@@ -6689,7 +6689,6 @@
     ['Kenney Nature Kit', '布景模型'],
     ['Quaternius Ultimate Modular Men', '主角模型'],
     ['Quaternius Animated Zombie、Animated Monster、Easy Enemy', '游魂、烬骸仆从、喷吐者等角色模型'],
-    ['Quaternius Universal Animation Library 1 / 2', '人形角色的走路、受击、倒地动作'],
   ];
   function menuCredits() {
     return (
