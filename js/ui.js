@@ -4402,9 +4402,9 @@
   }
   // 刻式改动的字段怎么写（悬停里逐条列「原式 → 刻式」）
   const VAR_FIELD = {
-    time: ['出手', '秒'], cd: ['冷却', '秒'], radius: ['半径', ''], explode: ['爆炸半径', ''], speed: ['弹速', ''], mana: ['魔力消耗', ''],
-    dur: ['持续', '秒'], pull: ['牵引', ''], delay: ['延迟', '秒'], range: ['范围', ''], chain: ['连锁', '次'], pierce: ['穿透', ''],
-    count: ['一次', '团'], rate: ['出手间隔', '秒'], move: ['移动', ''], dr: ['减伤', '%'], cleave: ['横斩带到', '个'], reserve: ['保留', '%'],
+    time: ['出手', ' 秒'], cd: ['冷却', ' 秒'], radius: ['半径', ''], explode: ['爆炸半径', ''], speed: ['弹速', ''], mana: ['魔力消耗', ''],
+    dur: ['持续', ' 秒'], pull: ['牵引', ''], delay: ['延迟', ' 秒'], range: ['范围', ''], chain: ['连锁', ' 次'], pierce: ['穿透', ''],
+    count: ['一次', ' 团'], rate: ['出手间隔', ' 秒'], move: ['移动', ''], dr: ['减伤', '%'], cleave: ['横斩带到', ' 个'], reserve: ['保留', '%'],
   };
   function variantTip(key) {
     const cut = key.lastIndexOf('.');
@@ -4449,7 +4449,7 @@
           rows.push('每一击伤害 ×' + (Math.round((avg(sk) / avg(base)) * 100) / 100));
         } else if (k === 'life' && sk.kind === 'summon') rows.push('召唤物生命 ' + base.life + ' → ' + fmt1(sk.life));
         else if (k === 'life') rows.push('飞行 ' + base.life + ' → ' + sk.life + ' 秒');
-        else if (f && typeof set[k] === 'number' && typeof base[k] === 'number' && set[k] !== base[k]) rows.push(f[0] + ' ' + fmt1(base[k]) + ' → ' + fmt1(set[k]) + f[1]);
+        else if (f && typeof set[k] === 'number' && typeof base[k] === 'number' && set[k] !== base[k]) rows.push(f[0] + ' ' + fmt1(base[k]) + ' → ' + fmt1(set[k]) + (k === 'count' && id === 'nails' ? ' 枚' : f[1]));
       }
     }
     const r = v === 'o' ? 1 : G.variantRatio(id, v);
@@ -6030,7 +6030,7 @@
     return (
       '<div class="sec-title">异兆</div>' +
       '<p><b>异兆</b>在小地图上是<b>灰色六边形</b>。轮回 1 起每次进区至少一个。</p>' +
-      '<p><b style="color:#b48cff">守隙</b>：清空房间后站进圈里坚守 30 秒。<b style="color:#ffd75e">缚匣</b>：崩开锁链，25 秒内打倒三只匣卫。' +
+      '<p><b style="color:#b48cff">守隙</b>：清空房间后站进圈里坚守 30 秒。<b style="color:#ffd75e">缚匣</b>：打开锁链箱，25 秒内打倒三只匣卫。' +
       '<b style="color:#ff9a3c">游荡者</b>：带名号的精英。<b style="color:#5fe0f0">祈坛</b>：按 <kbd>F</kbd> 得到一种增益。' +
       '<b style="color:#ff5a4a">试锋</b>：跨过符文开始限时试炼。<b style="color:#5fe07a">拾烬客</b>：按 <kbd>F</kbd> 交易。' +
       '<b style="color:#ff9a9a">残影</b>：清空房间后首领残影浮现。<b style="color:#ff8a3c">落烬</b>：触碰烬核，打碎四块烬晶。</p>' +

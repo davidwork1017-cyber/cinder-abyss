@@ -1464,16 +1464,16 @@
     chain: { name: '连锁', req: ['projectile', 'chaining'], no: ['minion'], cost: 1.25, eff: { chain: 2, more: -15 }, desc: '额外连锁 2 次，伤害减少 15%' },
     expanse: { name: '扩域', req: ['area'], cost: 1.2, eff: { area: 40 }, desc: '技能范围扩大 40%' },
     haste: { name: '迅捷', req: null, cost: 1.25, eff: { speed: 25 }, desc: '攻击与施法速度加快 25%' },
-    fire: { name: '灼炎注入', req: null, cost: 1.2, eff: { extra: { fire: 30 } }, desc: '附加等于伤害 30% 的火焰伤害' },
-    cold: { name: '寒霜注入', req: null, cost: 1.2, eff: { extra: { cold: 30 } }, desc: '附加等于伤害 30% 的冰霜伤害' },
-    light: { name: '雷霆注入', req: null, cost: 1.2, eff: { extra: { light: 30 } }, desc: '附加等于伤害 30% 的闪电伤害' },
-    chaos: { name: '混沌注入', req: null, cost: 1.2, eff: { extra: { chaos: 30 } }, desc: '附加等于伤害 30% 的混沌伤害' },
+    fire: { name: '灼炎注入', req: null, cost: 1.2, eff: { extra: { fire: 30 } }, desc: '附加相当于这一击 30% 的火焰伤害' },
+    cold: { name: '寒霜注入', req: null, cost: 1.2, eff: { extra: { cold: 30 } }, desc: '附加相当于这一击 30% 的冰霜伤害' },
+    light: { name: '雷霆注入', req: null, cost: 1.2, eff: { extra: { light: 30 } }, desc: '附加相当于这一击 30% 的闪电伤害' },
+    chaos: { name: '混沌注入', req: null, cost: 1.2, eff: { extra: { chaos: 30 } }, desc: '附加相当于这一击 30% 的混沌伤害' },
     brutal: { name: '蛮力', req: ['phys'], cost: 1.2, eff: { moreType: { phys: 35 } }, desc: '物理伤害额外提高 35%' },
     precise: { name: '致命', req: null, cost: 1.15, eff: { critFlat: 8, critMulti: 40 }, desc: '暴击率 +8%，暴击伤害 +40%' },
     leech: { name: '汲生', req: null, no: ['minion'], cost: 1.1, eff: { leech: 3 }, desc: '伤害的 3% 转为生命' },
     // 持续类法术原来一律镶不上回响；绵延上线后持续标签多了好几个技能，改成只有黑洞自己排除（noSup：两个黑洞对同一个敌人不叠跳）
     echo: { name: '回响', req: ['spell'], no: ['summon', 'aura'], cost: 1.4, eff: { echo: 1, more: -30 }, desc: '法术自动重复施放一次，伤害减少 30%' },
-    stagger: { name: '震慑', req: ['attack', 'minion'], cost: 1.15, eff: { stun: 0.7 }, desc: '击中使非首领敌人眩晕 0.7 秒' },
+    stagger: { name: '震慑', req: ['attack', 'minion'], cost: 1.15, eff: { stun: 0.7 }, desc: '命中时让非首领敌人眩晕 0.7 秒' },
     ailment: { name: '蚀染', req: null, cost: 1.1, eff: { ailment: 35 }, desc: '异常值累积速度加快 35%' },
     frugal: { name: '节流', req: null, cost: 0.6, eff: { cdr: 25 }, desc: '魔力消耗与光环保留减少 40%，冷却缩短 25%' },
     // 绵延：持续类效果（黑洞、黑旋风、雷桩、环刃、焰田……带「持续」标签的技能或刻式）存在的时间 × (1 + dur%)。
@@ -1511,7 +1511,7 @@
     breach: { name: '破障', req: null, cost: 1.15, eff: { pen: 25 }, desc: '元素伤害穿透 25% 抗性',
       alt: '每个区的敌人抗本区的元素 ' + G.ENEMY_RES.mob + '%（首领也是）。穿透能把抗性压到负数（最低 −' + Math.abs(G.ENEMY_RES.floor) + '%），对不抗的敌人也是 +25%。物理、混沌不受影响。' },
     // 开刃（skill-expand）：物理技能 / 物理召唤物的每一击附带一层流血（该击物理伤害的 bleed%，规则见 G.BLEED）。光环镶不上
-    serrate: { name: '开刃', req: ['phys'], no: ['aura'], cost: 1.15, eff: { bleed: 30 }, desc: '物理命中附带流血：4 秒内再造成该击物理伤害的 30%',
+    serrate: { name: '开刃', req: ['phys'], no: ['aura'], cost: 1.15, eff: { bleed: 30 }, desc: '物理命中附带流血：4 秒内再造成这一击物理伤害的 30%',
       alt: '和放血共用每个敌人 6 层的上限，满了顶掉最弱的一层。出手慢、单下重的技能收益最大。' },
     // 第二批：改玩法（分岔 / 溅击 / 断命 / 化元）。分岔的分支、溅击的溅射都不会再分岔 / 溅射（不会连锁放大）
     // 分岔不扣伤害（实测扣 10% 时打不过连锁：会爆炸的投射物在密集的怪群里分出来的多半撞上已经被炸过的敌人）；代价是魔力 ×1.25 和占一个孔
@@ -1824,9 +1824,9 @@
   G.SOULFIRE = { k: 0.15, r: 3, inherit: 1.5, gated: true, free: true };
   // 机制说明按上面的数值写（改数值时说明跟着变）
   const pc = (x) => Math.round(x * 100) + '%';
-  G.UNIQUES.jinduan.mechDesc = '暴击留下残刃；叠满 ' + G.MARK.max + ' 道引爆，造成 ' + pc(G.MARK.mult) + ' 武器伤害的物理伤害（必定暴击），' + G.MARK.r + ' 米内其他敌人受到其中 ' + pc(G.MARK.splash) + '。';
+  G.UNIQUES.jinduan.mechDesc = '暴击留下残刃；叠满 ' + G.MARK.max + ' 道引爆，造成 ' + pc(G.MARK.mult) + ' 武器伤害（物理，必定暴击），' + G.MARK.r + ' 米内其他敌人受到其中 ' + pc(G.MARK.splash) + '。';
   G.UNIQUES.jinduan.mechAlt = '带着残刃的敌人倒下时，残刃飞到 ' + G.MARK.jump + ' 米内最近的敌人身上。';
-  G.UNIQUES.sanxiang.mechDesc = '任何敌人触发冻结、爆燃或感电时，' + G.TRI.r + ' 米内的敌人获得另外两种元素各 ' + pc(G.TRI.k) + ' 条异常值。' +
+  G.UNIQUES.sanxiang.mechDesc = '任何敌人触发冻结、爆燃或感电时，' + G.TRI.r + ' 米内的敌人另外两种元素的异常值各加满条的 ' + pc(G.TRI.k) + '。' +
     (G.TRI.grow < 1 ? '首领的异常阈值不再变高。' : '');
   G.UNIQUES.sanxiang.mechAlt = '包括触发者自己。已在感电或冰缓中的改为续满时间；被灌爆的爆燃沿用源头的火焰伤害；共鸣灌满的异常不再引发共鸣。';
   G.UNIQUES.wanhun.mechDesc = '召唤物倒下时变成魂火，对 ' + G.SOULFIRE.r + ' 米内的敌人造成它最大生命 ' + pc(G.SOULFIRE.k) + ' 的火焰伤害。自动召唤不耗魔力。召唤物继承的武器伤害' +
@@ -1837,7 +1837,7 @@
   // 碎晶连跳（凛羽）：普攻的冰晶（basic_emberbow.spark）每跳额外灌入 ignite 条冰霜异常值
   G.EMBER_MECH = { ignite: 0.12 };
   G.UNIQUES.rongxin.mechDesc = '每轮最后一发必定暴击，并在命中处炸开，对 ' + G.CORE_ROUND.r + ' 米内其他敌人造成 ' + pc(G.CORE_ROUND.mult) + ' 的火焰伤害。';
-  G.UNIQUES.jinyu.mechDesc = '普攻的冰晶每跳额外灌入 ' + pc(G.EMBER_MECH.ignite) + ' 条冰霜异常值。';
+  G.UNIQUES.jinyu.mechDesc = '普攻的冰晶每跳额外灌入满条 ' + pc(G.EMBER_MECH.ignite) + ' 的冰霜异常值。';
   // 渊口（星蚀）：任何敌人触发渊缚时，脚下张开一道小黑洞：半径 radius、持续 dur 秒、牵引 × pull、每跳伤害按你的黑洞宝石的 dmg 倍
   //   （没学黑洞时按同等级的基础值）；同时最多 max 道，每 gap 秒最多新开一道
   G.VOID_MOUTH = { radius: 2.4, dur: 1.5, pull: 0.6, dmg: 0.5, max: 2, gap: 2, tick: 0.25 }; // tick：渊口自己的跳（黑洞改成 0.5 秒一跳后渊口照旧 0.25）
@@ -1998,7 +1998,7 @@
   G.relicDescs = function () {
     const M = G.RELIC_MECH, R = G.RELICS;
     const a = M.panzhong, c = M.duanyue, d = M.huixuan, h = M.yibian, t = M.tongshang, z = M.zhaohun, u = M.yuanfu;
-    R.panzhong.mechDesc = '翻滚落地时震地：对 ' + a.r + ' 米内的敌人造成 ' + pc(a.mult) + ' 武器伤害的物理攻击伤害，削架势并击退。翻滚冷却延长 ' + pc(a.rollCd) + '。';
+    R.panzhong.mechDesc = '翻滚落地时震地：对 ' + a.r + ' 米内的敌人造成 ' + pc(a.mult) + ' 武器伤害（物理攻击），削架势并击退。翻滚冷却延长 ' + pc(a.rollCd) + '。';
     R.panzhong.mechAlt = '半径吃范围加成；伤害吃你的伤害加成，不吃辅助宝石。两次至少间隔 ' + a.gap + ' 秒。';
     R.duanyue.mechDesc = '精英或首领破绽时，' + c.r + ' 米内的普通怪一起破绽 ' + c.t + ' 秒。处决时，目标 ' + c.sweepR + ' 米内破绽中的敌人各受处决伤害的 ' + pc(c.sweep) + '。';
     R.qianmu.mechDesc = '暴击不再随机：命中时累积暴击率，满 100% 必定暴击。暴击伤害 ' + M.qianmu.critMulti + '%。';
@@ -2016,7 +2016,7 @@
     VC('whirl').line = '每下 ' + pc(ti.pulse) + ' 并攒一层潮势；满 ' + ti.max + ' 层卷起潮涌，拽来 ' + SK.whirl.radius * ti.r + ' 米内的敌人，每层 ' + pc(ti.burst) + ' 一下。';
     VC('meteor').line = '放在技能栏上就自动落星，每 ' + st.iv + ' 秒砸向 ' + st.r + ' 米内敌人最密处，伤害 ' + pc(st.mult) + '；不耗魔力，保留 ' + st.reserve + '% 最大魔力。';
     VC('arc').line = '电弧经过的每一段都留下 ' + br.t + ' 秒电桥，每 ' + br.tick + ' 秒电一下碰到的敌人（' + pc(br.mult) + '）。';
-    VC('thrall').line = '只召唤一具骸王：生命 ×' + kg.life + '、伤害 ×' + kg.dmg + '，横斩 ' + kg.arc + '°，每刀最多砍到 ' + (kg.cleave + 1) + ' 个敌人。';
+    VC('thrall').line = '只召唤一具骸王，生命 ×' + kg.life + '、伤害 ×' + kg.dmg + '，横斩 ' + kg.arc + '°，每刀最多砍到 ' + (kg.cleave + 1) + ' 个敌人。';
     VC('blackhole').line = '黑洞开在你身上、跟着你走，每跳伤害 ' + pc(fo.dmg) + '，最多伤到离你最近的 ' + VC('blackhole').set.cap + ' 个；每 ' + fo.wave.iv + ' 秒把 ' + Math.round(SK.blackhole.radius * fo.radius * fo.wave.k) + ' 米内的敌人往你身边拽。';
     for (const rq of Object.keys(G.VARIANT_RELIC)) {
       const sid = G.VARIANT_RELIC[rq], V = G.VARIANTS[sid].c;
@@ -2038,7 +2038,7 @@
   G.RELIC_SALVAGE = { exalt: 2, chaos: 2, divine: 1, chisel: 1 };
 
   G.RARE_A = ['灰烬', '霜骨', '雷鸣', '渊影', '残月', '裂魂', '荆棘', '苍白', '余烬', '暮光', '锈蚀', '血誓'];
-  G.RARE_B = ['之握', '之誓', '之眼', '壁垒', '钩爪', '獠牙', '回响', '枷锁', '之冠', '骨刺', '印记', '之怒'];
+  G.RARE_B = ['之握', '之誓', '之眼', '壁垒', '钩爪', '獠牙', '回响', '枷锁', '之冠', '断刃', '印记', '之怒'];
   // 改名前的尾词：存档里已有的稀有物品名照旧认作稀有名（不重新起名），新掉的只从上面那组里取
   G.RARE_B_OLD = ['挽歌', '低语'];
 
