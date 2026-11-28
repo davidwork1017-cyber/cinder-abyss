@@ -45,7 +45,7 @@
     ridge: [2.4, 3.0], // 岩脊半宽
     minEdge: 7, // 比这短的公共边不算相邻（太窄，算角）
     door: 2.4, // 门的最小净宽（半宽）
-    startR: 8.2, arenaR: 15,
+    startR: 8, arenaR: 15, // 起点凹口 r = 8（和原来的起点契约一样：core.r = 圆的半径，测试按 circles[0].r 找背后的墙）
     packArea: 600, // 每多少 m² 一群
     check: { box: 290, areaMin: 9000, areaMax: 30000, gap: 0, packStart: 18 },
   };
@@ -969,13 +969,14 @@
       ctx.group.add(m);
       out.openGlow = m;
     }
-    if (OPEN.chunk !== false) out.chunks = chunkify(ctx.group);
+    if (OPEN.chunk !== false) out.chunks = chunkify(ctx.group, ctx.own);
     return out;
   }
   // ---------- 切块：大网格按 32 m 的格子分成几块，各自算包围球，镜头外的块不画 ----------
   // 静态网格（非实例化，> 6000 个三角形、外接框 > 60 m）：按三角形重心分到格子里，每块一个新的 index（共用顶点数据）。
   // 实例化网格（> 64 个实例、frustumCulled = false 的那些）：按实例位置分到格子里，每块一个 InstancedMesh。
-  function chunkify(group) {
+  // own：换区时一起释放（切出来的几何体 / 实例化网格不登记会每次进区漏一份）
+  function chunkify(group, own) {
     const CH = OPEN.chunkM || 40, stats = { meshes: 0, chunks: 0, inst: 0, ichunks: 0 };
     const kids = group.children.slice();
     for (const m of kids) {
@@ -994,7 +995,7 @@
         }
         if (buckets.size < 3) continue;
         for (const list of buckets.values()) {
-          const im = new T.InstancedMesh(g, m.material, list.length);
+          const im = own(new T.InstancedMesh(g, m.material, list.length));
           const box = new T.Box3();
           let sMax = 1;
           list.forEach((i, j) => {
@@ -1050,7 +1051,7 @@
       }
       if (buckets.size < 3) continue;
       for (const list of buckets.values()) {
-        const ng = new T.BufferGeometry();
+        const ng = own(new T.BufferGeometry());
         for (const name of Object.keys(g.attributes)) ng.setAttribute(name, g.attributes[name]);
         const I = pos.count > 65535 ? new Uint32Array(list) : new Uint16Array(list);
         ng.setIndex(new T.BufferAttribute(I, 1));
@@ -1155,6 +1156,9 @@
     b.getContext('2d').drawImage(cv, 0, 0);
     FOG.base = b;
     if (FOG.zone !== zone) fogReset(zone);
+    // 起点和首领场地一开始就揭开（首领在哪本来就告诉了玩家：烬塔下）
+    revealAt(zone.start.x, zone.start.z);
+    if (zone.arena) revealAt(zone.arena.x, zone.arena.z);
     if (P0()) revealAt(G.player.x, G.player.z);
     fogPaint();
   };

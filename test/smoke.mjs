@@ -11306,6 +11306,7 @@ async function mainBody() {
       await frames(3); // 新区域的着色器 / 贴图
       const r = await ev(() => {
         G.debug.hold(true);
+        if (G.spawnAllPlanned) G.spawnAllPlanned(); // 开放式地图（第 1 区）的怪群按距离懒生成：先把计划里的全刷出来再数
         const S = G.state, W = G.world, P = G.player;
         const out = {
           open: G.ui.isOpen(), idx: S.zoneIdx, tier: S.tier, level: S.zone.level, id: S.zone.def.id, n: S.enemies.length,
@@ -13589,7 +13590,9 @@ async function mainBody() {
       for (const id of G.ui.hints().all) s.tut[id] = 1;
       return JSON.stringify(s);
     });
-    const fresh = async (hold, save) => {
+    // 开放式地图（第 1 区默认）以后：指纹是在原来的房间 + 走廊布局上量的，打的时候用 ?openmap=0 载入（期望值不变）；开放式地图的场地另有一步
+    const OLD = GAME_URL + '?openmap=0';
+    const fresh = async (hold, save, url) => {
       await ev(
         ([KEY, s, hold]) => {
           // 每次重载都从同一个种子启动（测试随机数的种子记在 sessionStorage 里，不重置的话第二次重载会接着上一次 fingerprint 里播的种子启动）
@@ -13601,7 +13604,8 @@ async function mainBody() {
         },
         [KEY, save, hold]
       );
-      await page.reload({ timeout: 90000 });
+      if (url) await page.goto(url, { timeout: 90000 });
+      else await page.reload({ timeout: 90000 });
       await install();
       await until(() => !G.world.assetsPending(), null, 60000);
       // 首领包（boss-golem）平时等图标预热画完才加载：这里直接要，确保打的是新模型（在 main 上量期望值时没有这个包，跳过）
@@ -13612,20 +13616,20 @@ async function mainBody() {
     };
     let r, rl, rq = null, q0 = null;
     try {
-      await fresh(true, canon);
+      await fresh(true, canon, OLD);
       q0 = await ev(() => G.world.quality());
       r = await ev((kind) => T.fingerprint(kind), kind);
-      await fresh(true, canon);
+      await fresh(true, canon, OLD);
       rl = await ev((kind) => T.fingerprint(kind, 15, 4.2), kind);
       if (tiers) {
         const cq = JSON.parse(canon);
         cq.opts.quality = q0 === 'low' ? 'high' : 'low';
-        await fresh(true, JSON.stringify(cq));
+        await fresh(true, JSON.stringify(cq), OLD);
         rq = await ev((kind) => Object.assign(T.fingerprint(kind), { q: G.world.quality() }), kind);
         assert(rq.q !== q0, '换画质没换成：' + q0 + ' → ' + rq.q);
       }
     } finally {
-      await fresh(false, save0);
+      await fresh(false, save0, GAME_URL);
       await ev(() => {
         G.debug.hold(true);
         G.debug.god(true);
@@ -13650,6 +13654,101 @@ async function mainBody() {
   await bossFpStep('weaver', '霜织者', true);
   await bossFpStep('snuffer', '熄烛者', true);
   await bossFpStep('warden', '雷霆监察者', true);
+  // 开放式地图（第 1 区默认）的首领场地：熔渣巨像在区域自己的场地里打 15 秒（种子 808 / 1111 的布局），局面 + 取随机数次数的指纹逐位不变。
+  // 和上面的指纹同一套哈希（玩家、敌人、弹幕、预警圈 + 取随机数次数）；场地边上懒生成出来的怪也算在局面里。期望值在 map-open 上量的，换外观不许动到模拟
+  const OPEN_FP = {
+    808: null,
+    1111: null,
+  };
+  await step('首领指纹（开放式地图）：熔渣巨像在开放式地图的首领场地里（布局种子 808 / 1111）固定种子打 15 秒，局面和取随机数次数逐位不变', async () => {
+    const KEY = 'cinder-abyss-save-v1';
+    const save0 = await ev((KEY) => localStorage.getItem(KEY), KEY);
+    const canon = await ev(() => {
+      window.__testRand.seed('首领指纹·存档');
+      const s = G.newSave();
+      s.seenHelp = s.seenStory = true;
+      for (const id of G.ui.hints().all) s.tut[id] = 1;
+      return JSON.stringify(s);
+    });
+    const fresh = async (hold, save, url) => {
+      await ev(
+        ([KEY, s, hold]) => {
+          window.__testRand.seed('首领指纹·启动');
+          G.holdSave(true);
+          localStorage.setItem(KEY, s);
+          if (hold) sessionStorage.setItem('cinder-test-hold', '1');
+          else sessionStorage.removeItem('cinder-test-hold');
+        },
+        [KEY, save, hold]
+      );
+      await page.goto(url, { timeout: 90000 });
+      await install();
+      await until(() => !G.world.assetsPending(), null, 60000);
+      if (await ev(() => !!(G.world.bossRig && G.assets.known('boss-golem')))) {
+        await ev(() => G.assets.need(['boss-golem']));
+        await until(() => G.world.bossRig('golem'), null, 60000);
+      }
+    };
+    const got = {};
+    try {
+      for (const seed of Object.keys(OPEN_FP)) {
+        await fresh(true, canon, GAME_URL);
+        got[seed] = await ev((seed) => {
+          const P = G.player, S = G.state, W = G.world;
+          window.__testRand.seed('首领指纹·开放·' + seed);
+          G.debug.zoneSeed(+seed);
+          G.enterZone(0, 0);
+          P.god = true;
+          const open = !!S.zone.spec.open;
+          G.debug.tpBoss();
+          const b = S.boss;
+          b.awake = true;
+          const base = Math.random;
+          let calls = 0;
+          Math.random = function () { calls++; return base.call(this); };
+          const f = (v) => (typeof v === 'number' ? (Number.isFinite(v) ? v.toFixed(4) : String(v)) : v === undefined || v === null ? '-' : String(v));
+          const fnv = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0).toString(16).padStart(8, '0'); };
+          const state = () => {
+            const parts = ['P:' + [P.x, P.z, P.face, P.life, P.mana].map(f).join(',')];
+            for (const e of S.enemies) parts.push('E:' + e.type + ':' + [e.x, e.z, e.ang, e.hp, e.dead ? 1 : 0, e.state, e.stateT, e.busy, e.cd, e.lastPattern, e.enraged ? 1 : 0, e.poise, e.brokenT].map(f).join(','));
+            for (const p of S.projectiles || []) parts.push('J:' + [p.x, p.z, p.vx, p.vz, p.life].map(f).join(','));
+            for (const t of S.telegraphs || []) parts.push('T:' + [t.shape, t.x, t.z, t.r, t.w, t.len, t.ang, t.t, t.dur, t.dmg].map(f).join(','));
+            return parts.join('|') + '|R:' + calls;
+          };
+          const out = [];
+          const hp0 = b.hp;
+          try {
+            for (let i = 0; i < 15 * 60; i++) {
+              T.aim(b.x, b.z);
+              G.input.mouse.b[2] = true;
+              G.tick(1 / 60);
+              if (i % 60 === 59) out.push(fnv(state()));
+            }
+          } finally {
+            G.input.mouse.b[2] = false;
+            Math.random = base;
+          }
+          return { open, hash: fnv(out.join(',') + '|' + state()), calls, secs: out, dmg: Math.round(hp0 - b.hp), inArena: W.inArena(P.x, P.z) };
+        }, seed);
+      }
+    } finally {
+      await fresh(false, save0, GAME_URL);
+      await ev(() => {
+        G.debug.zoneSeed(null);
+        G.debug.hold(true);
+        G.debug.god(true);
+      });
+    }
+    for (const seed of Object.keys(OPEN_FP)) {
+      const x = got[seed], want = OPEN_FP[seed];
+      assert(x.open && x.inArena && x.dmg > 0, '种子 ' + seed + '：应在开放式地图的首领场地里打：' + JSON.stringify(x));
+      if (!want || x.hash !== want.hash || x.calls !== want.calls) {
+        const k = want ? x.secs.findIndex((h, i) => h !== want.secs[i]) : -1;
+        throw new Error('种子 ' + seed + ' 的指纹' + (want ? '变了' : '还没记') + '：' + JSON.stringify({ hash: x.hash, calls: x.calls, want: want && [want.hash, want.calls], firstDiffSec: k, secs: x.secs.join(',') }));
+      }
+    }
+    return Object.keys(got).map((s) => s + '：' + got[s].hash + ' / ' + got[s].calls + ' 次').join('，');
+  });
 
   // boss-golem：首领模型的三步（模型 / 出手对拍 / 死亡和破防），量的都是新模型（首领包到了以后建的骨架）
   const BOSS_BONES = JSON.parse(readFileSync(new URL('../art/rig.json', import.meta.url), 'utf8')).boss;
@@ -23277,7 +23376,23 @@ async function mainBody() {
     assert(r.redraw, '窗口变化后小地图应重画且不变：' + JSON.stringify(r));
     return r.out.map((z) => z.id + ' 路面差 ' + z.pathD + ' 轮廓 ' + z.ring + '（' + z.rays + '/32）').join('，');
   });
-  await step('区域 ash 布局：20 个种子都通过校验 + 进区刷怪正常 + 首领门外重生；熔岩河挡路不挡子弹，浅滩两边灼烧（玩家和小怪都烧）', async () => {
+  // 开放式地图（第 1 区默认）以后：测原来那个第 1 区生成器（房间 + 走廊、熔岩河、浅滩、环路规则）的步骤，先关掉开放式地图（W.openMapSet），跑完再打开；断言不变
+  const oldAsh = async (fn, reenter) => {
+    await ev(() => G.world.openMapSet && G.world.openMapSet(false));
+    try {
+      return await fn();
+    } finally {
+      await ev((reenter) => {
+        if (!G.world.openMapSet) return;
+        G.world.openMapSet(true);
+        if (reenter) {
+          G.debug.zoneSeed(null);
+          G.enterZone(0, 0);
+        }
+      }, !!reenter);
+    }
+  };
+  await step('区域 ash 布局：20 个种子都通过校验 + 进区刷怪正常 + 首领门外重生；熔岩河挡路不挡子弹，浅滩两边灼烧（玩家和小怪都烧）', async () => oldAsh(async () => {
     const r = await ev(() => {
       G.debug.hold(true);
       const W = G.world, P = G.player, S = G.state, out = { bad: [], n: 0 };
@@ -23346,7 +23461,7 @@ async function mainBody() {
     assert(!r.ford.mid && r.ford.edge && r.ford.walk && r.burn.mob > 0 && r.burn.player > 0, '浅滩两边应灼烧（玩家和小怪都掉血），中间安全：' + JSON.stringify(r));
     assert(r.died && Math.abs(r.door.off - 2) < 0.01 && r.door.atDoor < 0.01 && r.door.walk && r.door.alive, '首领战里倒下应重生在场地门外：' + JSON.stringify(r.door));
     return r.n + ' 个种子都过；怪 ' + r.mobs + '（精英 ' + r.elites + '）、宝箱 ' + r.chests + '；灼烧 怪 -' + Math.round(r.burn.mob) + ' 玩家 -' + Math.round(r.burn.player);
-  });
+  }, true));
 
   // ---------- 开放式地图（map-open）：第 1 区默认 ----------
   await step('开放式地图：W.genLayout 对 20 个种子都通过校验；0 条死路、可走 1.1–1.7 万 m²、熔岩河 2–3 座桥（三股路线由生成器自查）；同一种子哈希相同', async () => {
@@ -23923,7 +24038,7 @@ async function mainBody() {
 
   // map-loops：旁支不再全是死路。5 个区 × 20 个种子：每张图最多一条死路（只有一扇门的旁支，也是试锋的点位），它的回头路 ≤ 18 m
   //（从死路最远的一格走到首领门、和走进去的最短路重合的长度，W.terrain.branchStats）；其余旁支都有两扇门（环路），而且里面有东西（宝箱 / 精英 / 怪群）
-  await step('区域布局 环路：5 个区 × 20 个种子，每张图最多 1 条死路、死路回头路 ≤ 18 m；其余旁支都是有两扇门的环路，环路旁支里都有宝箱 / 精英 / 怪群', async () => {
+  await step('区域布局 环路：5 个区 × 20 个种子，每张图最多 1 条死路、死路回头路 ≤ 18 m；其余旁支都是有两扇门的环路，环路旁支里都有宝箱 / 精英 / 怪群', async () => oldAsh(async () => {
     const r = await ev(() => {
       const W = G.world, out = { bad: [], z: {} };
       for (const def of G.ZONES) {
@@ -23953,7 +24068,7 @@ async function mainBody() {
     });
     assert(!r.bad.length, '旁支的环路 / 死路不对：' + r.bad.slice(0, 6).join(' | '));
     return Object.keys(r.z).map((k) => k + ' 环路 ' + (r.z[k].loops / r.z[k].n).toFixed(1) + '、死路 ' + (r.z[k].dead / r.z[k].n).toFixed(1) + '（≤ ' + r.z[k].back + ' m）').join('；');
-  });
+  }));
 
   // 后面的块（title … tail）由 main() 接着跑，见 FUNC_BLOCKS
 }
@@ -27202,7 +27317,7 @@ async function titleSteps() {
     for (const k of Object.keys(Object.assign({}, a, b))) if ((b[k] || 0) !== (a[k] || 0)) d[k] = (b[k] || 0) - (a[k] || 0);
     return JSON.stringify(d);
   };
-  await step('主线：新存档显示第 1 步「沿路走到荒原尽头」，在小地图正下方；开场卡片 / 面板 / 暂停菜单时收起；走到首领场地门口 → 第 2 步，通货正好 微光尘 +2、增幅尘 +1', async () => {
+  await step('主线：新存档显示第 1 步「穿过荒原找到首领」，在小地图正下方；开场卡片 / 面板 / 暂停菜单时收起；走到首领场地门口 → 第 2 步，通货正好 微光尘 +2、增幅尘 +1', async () => {
     // 新开一个浏览器：前面标题画面那几步是带标题画面开的（title: true），这一组里刷新页面会停在标题画面上
     if (browser) await browser.close().catch(() => {});
     ({ browser, page, errors } = await launch({ width: 1440, height: 900 }));
@@ -27231,7 +27346,7 @@ async function titleSteps() {
     assert(r.q === '{"n":0,"off":false,"told":{}}' && r.n0 === 0, '新存档的主线应为 n 0：' + r.q);
     await frames(3);
     const v = await ev(() => Object.assign(G.ui.quest(), { box: T.rect('#quest'), vw: innerWidth }));
-    assert(v.on && v.k === '主线 1/11' && v.goal === '沿路走到荒原尽头' && v.how === '首领在路的尽头', '新存档应显示第 1 步：' + JSON.stringify(v));
+    assert(v.on && v.k === '主线 1/11' && v.goal === '穿过荒原找到首领' && v.how === '首领在烬塔下，看小地图上的橙色尖塔', '新存档应显示第 1 步：' + JSON.stringify(v));
     assert(v.box.t >= 186 && v.box.r <= v.vw && v.box.r >= v.vw - 20 && v.box.w <= 210, '追踪条应在右上小地图正下方（top ≥ 186、贴右边、宽 ≤ 210）：' + JSON.stringify(v.box));
     // 收起：开场卡片、面板（body.panel-open）、暂停菜单
     const hid = {};
