@@ -25355,6 +25355,7 @@ async function labSteps() {
           lab: localStorage.getItem('cinder-abyss-lab'), loaded: Object.assign({}, window.CA_LAB || {}),
           sw: px && mp ? { px: px.classList.contains('on'), map: mp.classList.contains('on'), grp: px.closest('.m-grp').querySelector('.m-gt').textContent, mgrp: mp.closest('.m-grp').querySelector('.m-gt').textContent, txt: px.innerText + ' | ' + mp.innerText, tip: px.dataset.tip || '', mtip: mp.dataset.tip || '' } : null,
           labGrp: [...document.querySelectorAll(root + ' .m-gt')].some((n) => n.textContent === '实验'),
+          qnote: ([...document.querySelectorAll(root + ' .m-row')].find((n) => (n.querySelector('.opt-text b') || {}).textContent === '画质') || { innerText: '' }).innerText,
           note: [...document.querySelectorAll(root + ' .lab-note')].map((n) => n.innerText).join(' | '), notes: document.querySelectorAll(root + ' .lab-note').length, reloadBtn: !!document.querySelector(root + ' [data-tact="labreload"]'), root,
           optsCanon: T.canon(G.save.opts), gopts: g && g.opts ? T.canon(g.opts) : null, slot: JSON.stringify(JSON.parse(localStorage.getItem(G.slotKey(0)) || 'null') ? T.canon(JSON.parse(localStorage.getItem(G.slotKey(0))).opts) : null),
         };
@@ -25369,6 +25370,7 @@ async function labSteps() {
     const s0 = await st();
     assert(s0.sw && s0.sw.grp === '画面' && s0.sw.mgrp === '地图' && s0.sw.px && s0.sw.map && s0.sw.txt.includes('像素画面') && s0.sw.txt.includes('关掉回到原来的立体画面') && !s0.sw.txt.includes('（实验）') && !s0.sw.tip && !s0.sw.mtip && !s0.labGrp, '「画面」一组应有开着的「像素画面」、「地图」一组应有开着的「开放式荒原」，没有「实验」一组、没有「可能有显示问题」：' + JSON.stringify(s0.sw) + ' 实验组 ' + s0.labGrp);
     assert(s0.loaded.px && s0.loaded.map && s0.pxJs && s0.mapJs && s0.gpx && s0.pxr === 'function' && s0.open && s0.lab === null && !s0.note, '默认：两个脚本都加载、不该有 cinder-abyss-lab：' + JSON.stringify(s0));
+    assert(s0.qnote.includes('像素画面下：调阴影、贴图和薄雾的细节'), '像素画面开着时「画质」的说明应写明只调阴影、贴图和薄雾：' + JSON.stringify(s0.qnote));
     cleanText(s0.sw.txt, '像素画面 / 开放式荒原开关');
     await page.click(root + ' [data-tact="labpx"]');
     await page.click(root + ' [data-tact="labmap"]');
@@ -25379,6 +25381,7 @@ async function labSteps() {
     await openLab();
     const s2 = await st();
     assert(!s2.loaded.px && !s2.loaded.map && !s2.pxJs && !s2.mapJs && !s2.gpx && s2.pxr === 'undefined' && !s2.open && !s2.sw.px && !s2.sw.map && !s2.note, '载入后两个脚本都不该加载、开关照存的、不再提示：' + JSON.stringify(s2));
+    assert(!s2.qnote.includes('像素画面下') && (s2.qnote.includes('电脑吃力时调低') || s2.qnote.includes('明显掉帧时会自动调低')), '像素画面关着时「画质」的说明应是原来的：' + JSON.stringify(s2.qnote));
     await page.click(root + ' [data-tact="labpx"]');
     await page.click(root + ' [data-tact="labmap"]');
     const s3 = await st();

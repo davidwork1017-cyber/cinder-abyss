@@ -40,7 +40,7 @@
   };
   num('pxh', 'h'); num('pxpal', 'pal'); num('pxdith', 'dith'); num('pxol', 'ol'); num('pxdark', 'dark');
   num('pxfog', 'fog'); num('pxcon', 'con'); num('pxsat', 'sat'); num('pxsnap', 'snap');
-  num('pxtel', 'tel'); num('pxstep', 'step'); num('pxdir', 'dir');
+  num('pxtel', 'tel'); num('pxstep', 'step'); num('pxdir', 'dir'); num('pxtorch', 'torch');
 
   // ----- 色板：自己定的 48 色暗色地牢色板（冷紫灰的石头、暖褐的土、火 / 余烬、敌对的血红、冷色魔法、毒绿 / 青、奥术紫、腐肉粉、皮肤、黄绿） -----
   const PAL = [
@@ -147,9 +147,12 @@
   };
 
   let rtA = null, rtB = null, rtS = null, rw = 0, rh = 0;
+  // 低分辨率目标 = 画布的绘图缓冲（pxCanvas 把画布的像素比设成 设备像素比 / m）：浏览器按整数倍 m 用最近邻（CSS image-rendering: pixelated）放大到屏幕，
+  // 画布本身不放大，不额外占内存（原来放大到 2 倍目标，手机上多占几十 MB）
+  const _bs = new T.Vector2();
   function targets() {
-    const v = W._px.view();
-    const h = Math.max(90, Math.round(cfg.h)), w = Math.max(90, Math.round((h * v.vw) / v.vh));
+    const sz = W.renderer.getDrawingBufferSize(_bs);
+    const h = Math.max(1, Math.round(sz.y)), w = Math.max(1, Math.round(sz.x));
     if (rtA && w === rw && h === rh) return;
     if (rtA) (rtA.dispose(), rtB.dispose(), rtS.dispose());
     rw = w;
@@ -162,14 +165,15 @@
   }
 
   // ----- 暗色地牢光照：火盆点光（固定 4 盏，换区不重编着色器）、主角的暖光、压暗的环境 / 主光 / 雾 -----
-  const NT = 4, torches = [];
+  const torches = [];
+  const NT = () => Math.max(0, Math.min(4, cfg.torch === undefined ? 4 : Math.round(cfg.torch))); // 火盆点光几盏（实验参数 pxtorch=0..4，默认 4）
   const DARK = { hemi: 0.3, sun: 0.42, fill: 0.55, exp: 0.92, lampI: 5.5, lampD: 13, torchI: 7, torchD: 11, fog: 0x060509, fogK: 0.85 };
   const _c = new T.Color(), _v = new T.Vector3(), _r = new T.Vector3(), _u = new T.Vector3(), _p = new T.Vector3();
   // 火盆点光：第一次画暗色画面时才建、加进场景；像素画面关掉（G.px.enable(false)）时拿出场景，场景里的灯和没加载 pixel.js 时一样。
   // 闪烁用时间的值噪声（按灯的序号错开相位），不取随机数：默认开着时也不动画面随机数（G.vr）的序列
   function ensureTorches() {
     if (!torches.length)
-      for (let i = 0; i < NT; i++) {
+      for (let i = 0; i < NT(); i++) {
         const L = new T.PointLight(0xff9a48, 0, DARK.torchD, 2);
         L.userData = { ph: i * 2.17 + 0.4, fl: 1 };
         torches.push(L);
@@ -197,7 +201,7 @@
   function placeTorches(on, dt) {
     const F = W._px.fires(), P = G.player, list = (on && F && F.list) || [];
     const near = list.map((f) => ({ f, d: (f.x - P.x) * (f.x - P.x) + (f.z - P.z) * (f.z - P.z) })).filter((o) => o.d < 22 * 22).sort((a, b) => a.d - b.d);
-    for (let i = 0; i < NT; i++) {
+    for (let i = 0; i < torches.length; i++) {
       const L = torches[i], o = near[i];
       if (!o) {
         L.intensity = 0;
@@ -243,13 +247,25 @@
     e.body.quaternion.copy(h.lq);
     e.body.scale.copy(h.ls);
   }
-  // 画布的像素比：放大那一步要至少 2 倍于低分辨率目标，像素才是整齐的方块（手机「低」档画布只有 341 高，比 360 的目标还小，
-  // 不改就成了缩小、糊掉）。只多一道放大的开销，场景本身画在低分辨率目标里。换算：画布高 ≥ 2 × 目标高，最多到设备像素比
+  // 画布的像素比：设备像素的行数 ÷ 整数 m（m 取最接近 cfg.h 行的那个），画布就是像素画本身，浏览器整数倍最近邻放大，像素是整齐的方块。
+  // 1280×720 桌面：640×360、放大 2 倍；iPhone 横屏 874×402 @3x：874×402、放大 3 倍。像素画面关掉时（G.px.enable(false)）由 W.resize 换回游戏自己的像素比
+  let pxM = 1;
   function pxCanvas() {
-    const R = W.renderer, v = W._px.view();
-    if (!R || !W.pxRender) return;
-    const want = Math.min(window.devicePixelRatio || 1, Math.max(v.glDpr, (2 * Math.max(90, Math.round(cfg.h))) / Math.max(1, v.vh)));
-    if (Math.abs(R.getPixelRatio() - want) > 1e-3) R.setPixelRatio(want);
+    const R = W.renderer;
+    if (!R || !W._px) return;
+    const cv = R.domElement;
+    if (!W.pxRender) {
+      if (cv.style.imageRendering) cv.style.imageRendering = '';
+      return;
+    }
+    const v = W._px.view(), dpr = window.devicePixelRatio || 1;
+    pxM = Math.max(1, Math.round((v.vh * dpr) / Math.max(90, cfg.h)));
+    const want = dpr / pxM;
+    if (Math.abs(R.getPixelRatio() - want) > 1e-4) R.setPixelRatio(want);
+    if (cv.style.imageRendering !== 'pixelated') {
+      cv.style.imageRendering = 'pixelated';
+      if (cv.style.imageRendering !== 'pixelated') cv.style.imageRendering = 'crisp-edges';
+    }
   }
   const rs0 = W.resize;
   W.resize = function () {
@@ -259,8 +275,8 @@
   };
   function pxRender() {
     const R = W.renderer, S = W.scene, cam = W.camera, H = W._px, v = H.view();
-    targets();
     pxCanvas();
+    targets();
     const now = performance.now(), dt = lastT ? Math.min(0.1, (now - lastT) / 1000) : 0.016;
     lastT = now;
     // 画面时钟：模拟在走就跟模拟时间（逐帧截图可复现）；模拟停了半秒以上（菜单、暂停）才跟真实时间，同一步里多画几次不算时间
@@ -398,6 +414,7 @@
     dark: DARK,
     palette: PAL,
     size: () => [rw, rh],
+    scale: () => pxM, // 浏览器把画布放大几倍（整数）
     set(o) {
       Object.assign(cfg, o || {});
       return Object.assign({}, cfg);
