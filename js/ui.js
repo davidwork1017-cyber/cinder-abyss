@@ -4061,7 +4061,7 @@
     const pc = (v) => Math.round(v * 100) + '%';
     return (
       '<div class="sec-title">元素异常值</div>' +
-      '<p>每个敌人有' + c('fire', '火焰') + '、' + c('cold', '冰霜') + '、' + c('light', '闪电') + '三条<b>异常值</b>（血条下三小段），命中时按元素伤害灌入：普通敌人受到其生命 ' + pc(B.th) + ' 的火焰伤害灌满，精英 ' + pc(B.thElite) + '，首领最慢且越打越难。' +
+      '<p>每个敌人有' + c('fire', '火焰') + '、' + c('cold', '冰霜') + '、' + c('light', '闪电') + '三条<b>异常值</b>（血条下三小段），灌满分别触发冻结、爆燃、感电。命中时按元素伤害灌入：普通敌人受到其生命 ' + pc(B.th) + ' 的火焰伤害灌满，精英 ' + pc(B.thElite) + '，首领最慢且越打越难。' +
       '累积速度：' + c('light', '闪电 ×' + B.rate.light) + '、' + c('cold', '冰霜 ×' + B.rate.cold) + '、' + c('fire', '火焰 ×' + B.rate.fire) + '。' +
       '几秒不受该元素伤害就回落。</p>' +
       '<p>' + c('cold', '冰霜 → 冻结') + '：冻住 ' + B.freeze + ' 秒（精英 ' + B.freezeElite + ' 秒）。首领改为 ' + B.bossChill + ' 秒重度冰缓，移动和出手慢 ' + pc(B.bossSlow) + '。未满时也有冰缓：挨一下冰就慢 ' + pc(B.chillMin) + '，越满越慢，最多 ' + pc(B.chill) + '（精英 ' + pc(B.chillMinElite) + '～' + pc(B.chillElite) + '，首领 ' + pc(B.chillMinBoss) + '～' + pc(B.chillBoss) + '）。</p>' +
@@ -4243,7 +4243,7 @@
       '<p>怪物掉落<b class="c-teal">技能宝石</b>，捡起来就学会。技能随角色等级成长，学会了的宝石再捡到会化成无铭宝石或通货。在技能页把技能拖到技能栏。</p>' +
       '<p><b class="c-blank">无铭技能宝石</b>可学会任一还没学会的技能。每个首领首次倒下必掉一颗。</p>' +
       '<p>每个技能有 3 个辅助槽。<b>辅助宝石</b>会改变镶着它的技能，魔力消耗也会变高。一颗只能镶一个技能，技能要带它要求的标签。</p>' +
-      '<p><b>刻式</b>：角色 ' + G.VARIANT_CHAR_LVL + ' 级起可选 A / B 两种刻式，各加一条新规则。首次免费，之后每换一次 ' + G.VARIANT_COST.n + ' 颗' + G.CURRENCY[G.VARIANT_COST.cur].name + '；' + G.VARIANT_SAFE_R + ' 米内有醒着的敌人时不能换。</p>' +
+      '<p><b>刻式</b>：技能的 A / B 两种改法，各加一条新规则，角色 ' + G.VARIANT_CHAR_LVL + ' 级起可选。首次免费，之后每换一次 ' + G.VARIANT_COST.n + ' 颗' + G.CURRENCY[G.VARIANT_COST.cur].name + '；' + G.VARIANT_SAFE_R + ' 米内有醒着的敌人时不能换。</p>' +
       '<p><b>光环</b>（' + (G.SKILLS.nova ? G.SKILLS.nova.name : '霜环') + '）放进技能栏即常驻生效，<b>保留</b>一部分最大魔力（以血为引时保留生命）。</p>' +
       helpSummon()
     ],
@@ -4258,7 +4258,7 @@
       '<div class="sec-title">区域与轮回</div>' +
       '<p>每个区域尽头有一名首领，击败后出现通往地图的传送门。</p>' +
       '<p>击败最后一个区域（' + G.ZONES[G.ZONES.length - 1].name + '）的首领开启<b>轮回层级</b>：每高一层，怪物等级 +' + G.TIER_LEVELS + '，物品等级随之提高。</p>' +
-      '<p><b>渊印</b>：轮回 1 起进区前选印。印纹越多越凶（<b class="c-red">橙红</b>签强化怪物，<b style="color:#c49cff">紫色</b>签削弱你），物品数量、稀有度和经验加得越多。总权重 ' + G.SEAL.lieW + ' 以上为<b>烈印</b>，首领可掉两件渊契。轮回 ' + G.FRAG_DROP.minTier + ' 起，印还决定<b>烛芯</b>几率：' + fragRates() + '。</p>' +
+      '<p><b>渊印</b>：轮回 1 起，进区前选一枚印给这一区加词缀。印纹越多越凶（<b class="c-red">橙红</b>签强化怪物，<b style="color:#c49cff">紫色</b>签削弱你），物品数量、稀有度和经验加得越多。总权重 ' + G.SEAL.lieW + ' 以上为<b>烈印</b>，首领可掉两件渊契。轮回 ' + G.FRAG_DROP.minTier + ' 起，印还决定<b>烛芯</b>几率：' + fragRates() + '。</p>' +
       '<p>游戏会自动存档。</p>'
     ],
     ['gear', '装备', () =>
@@ -6029,7 +6029,7 @@
   function helpEnc() {
     return (
       '<div class="sec-title">异兆</div>' +
-      '<p><b>异兆</b>在小地图上是<b>灰色六边形</b>。轮回 1 起每次进区至少一个。</p>' +
+      '<p><b>异兆</b>是区域里随机出现的小事件，在小地图上是<b>灰色六边形</b>。轮回 1 起每次进区至少一个。</p>' +
       '<p><b style="color:#b48cff">守隙</b>：清空房间后站进圈里坚守 30 秒。<b style="color:#ffd75e">缚匣</b>：打开锁链箱，25 秒内打倒三只匣卫。' +
       '<b style="color:#ff9a3c">游荡者</b>：带名号的精英。<b style="color:#5fe0f0">祈坛</b>：按 <kbd>F</kbd> 得到一种增益。' +
       '<b style="color:#ff5a4a">试锋</b>：跨过符文开始限时试炼。<b style="color:#5fe07a">拾烬客</b>：按 <kbd>F</kbd> 交易。' +
