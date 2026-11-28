@@ -432,6 +432,13 @@
       return true;
     },
     // 测试 / 平衡工具：on = true 时已学技能的等级读存档里记的数（改版前的口径，按「宝石 N 级」量数值用），false 时按游戏规则取成长下限（G.skillLvl）
+    // 测试：on = true 时装备等级要求整个不算（量别的东西的老步骤给低等级角色穿高等级装备时用；见 G.lvlFree）
+    lvlFree(on) {
+      if (G.lvlFree === !!on) return G.lvlFree;
+      G.lvlFree = !!on;
+      if (G.computeStats) G.computeStats();
+      return G.lvlFree;
+    },
     pinGems(on) {
       if (G.gemPin === !!on) return G.gemPin; // 没变就什么都不动（测试每一步开头都调一次）
       G.gemPin = !!on;
@@ -566,7 +573,7 @@
         basic: G.weaponBasic ? G.weaponBasic() : null, // 右键此刻的武器普攻
         rbuff: G.player.rbuff ? { id: G.player.rbuff.id, t: r2(G.player.rbuff.t) } : null,
         rstate: G.player.rstate ? { id: G.player.rstate.id, t: r2(G.player.rstate.t) } : null,
-        weapon: save.equip.weapon ? G.weaponStats(save.equip.weapon) : null,
+        weapon: save.equip.weapon ? G.weaponStats(G.liveWeapon()) : null,
         passives: G.passivePoints(),
       };
     },

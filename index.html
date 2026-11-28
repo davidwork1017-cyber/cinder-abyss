@@ -274,14 +274,15 @@
 <script src="js/vfx.js"></script>
 <script src="js/items.js"></script>
 <script src="js/world.js"></script>
-<!-- 实验（默认不加载、不改任何行为）：js/pixel.js 像素 + 暗色地牢画面，js/openmap.js 开放式第 1 区。
-     加载条件：网址参数（?px= / ?openmap=1）或「设置 → 实验」的开关（存在这台设备上：localStorage 'cinder-abyss-lab' = { px, map }，
-     两个都关时没有这个键；不进存档）；?proto=1 这一次两个都开，?proto=0 两个都关（都不改设置）。window.CA_LAB 记着这一次实际加载了哪个 -->
+<!-- 像素画面（实验）：js/pixel.js，默认不加载。开放式荒原（map-open）：js/openmap.js，第 1 区灰烬荒原默认就是开放式地图。
+     设置存在这台设备上（localStorage 'cinder-abyss-lab'：px: true = 像素开，map: false = 开放式荒原关；两个都是默认时没有这个键；不进存档）。
+     网址（这一次，不改设置）：?px= 开像素；?openmap=0 / ?openmap=1 关 / 开开放式荒原；?proto=1 两个都开（第 1 区固定种子 808）；?proto=0 关像素。
+     window.CA_LAB 记着这一次实际加载了哪个（url：这一次由网址决定） -->
 <script>(function () {
   var q = location.search, o = {};
   try { o = JSON.parse(localStorage.getItem('cinder-abyss-lab') || 'null') || {}; } catch (e) {}
-  var p0 = /[?&]proto=0\b/.test(q), p1 = /[?&]proto=1\b/.test(q);
-  var L = (window.CA_LAB = { px: !p0 && (p1 || /[?&]px=(?!0(&|$))/.test(q) || o.px === true), map: !p0 && (p1 || /[?&]openmap=1\b/.test(q) || o.map === true), url: p0 || p1 });
+  var p0 = /[?&]proto=0\b/.test(q), p1 = /[?&]proto=1\b/.test(q), m0 = /[?&]openmap=0\b/.test(q), m1 = /[?&]openmap=1\b/.test(q);
+  var L = (window.CA_LAB = { px: !p0 && (p1 || /[?&]px=(?!0(&|$))/.test(q) || o.px === true), map: p1 || m1 || (!m0 && o.map !== false), url: p0 || p1 || m0 || m1 });
   if (L.px) document.write('<script src="js/pixel.js"><\/script>');
   if (L.map) document.write('<script src="js/openmap.js"><\/script>');
 })();</script>

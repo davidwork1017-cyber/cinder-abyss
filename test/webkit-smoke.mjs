@@ -618,6 +618,8 @@ await step('内存：低档连走五个区三圈（每区打首领、清怪）�
         };
       }
     });
+    // 开放式地图（第 1 区）每次进区换随机布局，切块网格的个数跟着布局变：三圈都用同一个布局种子才能逐圈比（换布局释放干净由 test:func「资源（开放式地图）」查）
+    await ev(() => G.debug.zoneSeed(20251129));
     for (let lap = 0; lap < 3; lap++) {
       await ev(() => {
         __upl.max = 0;
@@ -659,6 +661,7 @@ await step('内存：低档连走五个区三圈（每区打首领、清怪）�
     }
   } finally {
     await ev((s) => {
+      G.debug.zoneSeed(null);
       if (window.__upl) for (const k in __upl.orig) WebGL2RenderingContext.prototype[k] = __upl.orig[k];
       G.world.setQuality(s.q);
       G.enterZone(s.zi, s.tier);
