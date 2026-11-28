@@ -2324,7 +2324,7 @@
     { id: 'abyss_boss', kind: 'boss', zone: 'abyss', lore: '裂口底下压着一颗烧着的星星。', nar: ['烬渊之主倒了，可灰还在往上冒。', '底下压着一颗烧着的星星，谁拖下来的？'] },
     { id: 'rift_in', kind: 'in', zone: 'rift', l2: '烬渊深处后面还有一区', lore: '天裂了，星星往下掉。', rw: { dust: 1, regal: 1 } },
     { id: 'rift_boss', kind: 'boss', zone: 'rift', l2: '打赢开启轮回层级 1', lore: '有东西把落下的星星往烬渊里拖。', nar: ['巨兽嘴里那颗星，灭了。', '可天上的裂口还在，星星还会落下来。'] },
-    { id: 'tier_one', kind: 'tier', l1: '进轮回层级 1', l2: '按 M，在地图上选层级 1', lore: '星星还会落下来，灰还会再冒出来。', rw: { alch: 2 }, nar: ['灰又冒上来了，比上回更厚。', '余烬未冷，再走一遍。'] },
+    { id: 'tier_one', kind: 'tier', l1: '进轮回层级 1', l2: '按 M，在地图上选层级 1', lore: '星星还会落下来，灰还会再冒出来。', rw: { alch: 2 }, nar: ['灰又冒上来了，比上回更厚。', '那就再走一遍。'] },
   ];
   G.QUEST_N = G.QUEST.length;
 

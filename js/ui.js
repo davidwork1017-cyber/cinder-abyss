@@ -804,7 +804,7 @@
       hud.death.el.classList.toggle('on', dead);
       const pin = st.pin && !st.pin.done ? st.pin : null; // 余烛殿：倒下熄一盏魂灯（toast-zero：写在这里，不弹 toast）
       if (dead && pin) hud.death.sub.textContent = pin.lives > 1 ? '熄了一盏魂灯 · 还剩 ' + (pin.lives - 1) + ' 盏 · 即将在门外重燃' : '最后一盏魂灯熄了 · 退还部分烛芯';
-      else if (dead) hud.death.sub.textContent = P.respawnAt ? '余烬未冷 · 即将在首领的竞技场门外重燃' : '余烬未冷 · 即将在区域入口重燃';
+      else if (dead) hud.death.sub.textContent = P.respawnAt ? '即将在首领的竞技场门外重燃' : '即将在区域入口重燃';
     }
 
     updateMinionBar();
@@ -6537,7 +6537,7 @@
     try {
       window.sessionStorage.setItem(LOAD_CHAR_KEY, '1');
     } catch (err) {
-      /* 存储不可用：重载后就看不到这层，标题画面自己有「余烬正在点燃」 */
+      /* 存储不可用：重载后就看不到这层，标题画面自己有「正在载入」 */
     }
   }
   function loadingOff() {
@@ -6678,7 +6678,7 @@
   function menuHelp() {
     return (
       '<div class="m-keys">' + (touchOn() ? HELP_TOUCH : HELP_KEYS).map((k) => '<div class="hk"><span class="hk-keys">' + k[0].map((x) => '<kbd>' + x + '</kbd>').join('') + '</span><span>' + k[1] + '</span></div>').join('') + '</div>' +
-      '<p class="m-note">沿着路一直向前，击败尽头的首领。战斗、宝石、天赋和通货的说明在游戏里按 <kbd>H</kbd> 查看。</p>'
+      '<p class="m-note">沿着路一直走，打倒尽头的首领。战斗、宝石、天赋和通货的说明在游戏里按 <kbd>H</kbd> 查看。</p>'
     );
   }
   // 素材致谢：和 assets/README.md 的清单一致（全部 CC0）
