@@ -25000,7 +25000,7 @@ async function itemLevelSteps() {
     return '需要等级 ' + ids.need + ' · 拒绝：' + s.msg;
   });
 
-  await step('装备等级·暂不生效（规则之前的存档）：3 级的角色穿着 40 级稀有太刀、30 级稀有戒指、8 级头盔——读档不卸、存档不变；戒指和太刀词缀不算，太刀按 8 级普通太刀算伤害（平均成色、隐含中值），头盔照常；卡片写「暂不生效：先按 8 级普通武器算伤害」；读档提示一次「有 2 件装备等级不够」，看过不再提示；万魂旗的烬铸技 / 机制不生效；升级后自动生效（25 级戒指、35 级太刀）', async () => {
+  await step('装备等级·暂不生效（规则之前的存档）：3 级的角色穿着 40 级稀有太刀、30 级稀有戒指、8 级头盔——读档不卸、存档不变；戒指和太刀词缀不算，太刀按 8 级普通太刀算伤害（平均成色、隐含中值），头盔照常；卡片写「暂不生效：按 8 级普通武器算 a–b」、伤害一节是替身的数；读档提示一次「有 2 件装备等级不够」，看过不再提示；万魂旗的烬铸技 / 机制不生效；升级后自动生效（25 级戒指、35 级太刀）', async () => {
     await loadRaw();
     const keep = await ev(() => {
       const bi = (t) => G.BASES.weapon.findIndex((b) => b.type === t);
@@ -25024,7 +25024,7 @@ async function itemLevelSteps() {
       const bk = G.BASES.weapon[k.baseIdx];
       out.si = { standIn: !!si.standIn, il: si.ilvl, aff: si.affixes.length, dmg: si.dmg.join('-'), want: G.weaponBaseDmg(k.baseIdx, 8).join('-'), imp: si.imp && si.imp.v, impWant: G.impMid(bk.imp, 8), type: G.wTypeOfItem(si) === G.wTypeOfItem(k) };
       out.live = { ring: G.liveGear('ring'), helm: G.liveGear('helm') === helm };
-      out.dps = { live: +G.weaponStats(si).dps.toFixed(2), real: +G.weaponStats(k).dps.toFixed(2), used: +G.debug.summary().weapon.dps.toFixed(2) };
+      out.dps = { live: +G.weaponStats(si).dps.toFixed(2), real: +G.weaponStats(k).dps.toFixed(2), used: +G.debug.summary().weapon.dps.toFixed(2), realDmg: G.weaponStats(k).min + '-' + G.weaponStats(k).max };
       // 属性：和「等级要求不算」时比，正好少了戒指、太刀的全部，多了替身的隐含属性
       const off = Object.assign({}, P.S);
       G.debug.lvlFree(true);
@@ -25051,7 +25051,8 @@ async function itemLevelSteps() {
     assert(cls === 'true,true,false', '装备格：太刀、戒指变灰，头盔不变：' + cls);
     await page.hover('.eq[data-slot="weapon"]');
     let tip = await ev(() => document.getElementById('tip').innerText);
-    assert(tip.includes('需要等级 35（你现在 3 级）') && tip.includes('暂不生效：先按 8 级普通武器算伤害'), '太刀的提示不对：' + tip);
+    const siTxt = r.si.dmg.replace('-', '–'), realTxt = r.dps.realDmg.replace('-', '–');
+    assert(tip.includes('需要等级 35（你现在 3 级）') && tip.includes('暂不生效：按 8 级普通武器算 ' + siTxt) && tip.split(siTxt).length - 1 >= 2 && !tip.includes(realTxt), '太刀的提示应写替身的数（' + siTxt + '），不写原来的 ' + realTxt + '：' + tip);
     await page.hover('.eq[data-slot="ring"]');
     tip = await ev(() => document.getElementById('tip').innerText);
     assert(tip.includes('需要等级 25（你现在 3 级）') && tip.includes('暂不生效，升到 25 级后生效'), '戒指的提示不对：' + tip);

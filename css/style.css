@@ -4216,7 +4216,8 @@ body.paused #reticle, body.paused #coach { display: none; }
 .cell.lvl-off .c-ilvl, .eq.lvl-off .c-ilvl { color: #ff8a76; }
 .ic-need { padding: 0 12px 4px; font-size: 12px; line-height: 18px; color: #d9b98a; }
 .ic-need.off { color: #ff9a86; }
-.icard.lvl-idle .ic-wpn, .icard.lvl-idle .ic-line, .icard.lvl-idle .ic-uq, .icard.lvl-idle .ic-perf { opacity: 0.5; }
+.icard.lvl-idle .ic-line, .icard.lvl-idle .ic-uq, .icard.lvl-idle .ic-perf { opacity: 0.5; }
+.icard.lvl-idle .ic-line.live { opacity: 1; }
 .sh-tabs { display: flex; gap: 6px; margin: 2px 0 8px; }
 .sh-tab { min-width: 40px; height: 26px; padding: 0 8px; font-size: 12.5px; color: var(--dim); background: #110c09; border: 1px solid var(--line); border-radius: 2px; cursor: pointer; }
 .sh-tab em { margin-left: 4px; font-style: normal; font-size: 11px; color: var(--faint); }

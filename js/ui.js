@@ -1376,10 +1376,14 @@
     // 需要等级（物品等级 − 5，1–60 级）：2 级起才写；不够时标红，穿在身上的再写一行暂不生效
     const need = G.itemNeedLvl ? G.itemNeedLvl(item) : 1;
     if (need > 1 || off) h += '<div class="ic-need' + (off ? ' off' : '') + '">需要等级 ' + need + (off ? '（你现在 ' + G.save.level + ' 级）' : '') + '</div>';
-    if (idle) h += '<div class="ic-need off idle">' + (isW ? '暂不生效：先按 ' + G.standInWeapon(item).ilvl + ' 级普通武器算伤害' : '暂不生效，升到 ' + need + ' 级后生效') + '</div>';
-    if (isW) h += weaponBlock(item, off ? null : o.cmp); // 等级不够的武器不和身上的比（装不上）
+    // 穿着、暂不生效的武器：伤害一节写替身的数（就是现在真正在用的），武器技也是替身的（烬铸技不生效）
+    const si = idle && isW ? G.standInWeapon(item) : null;
+    if (idle) h += '<div class="ic-need off idle">' + (si ? '暂不生效：按 ' + si.ilvl + ' 级普通武器算 ' + si.dmg[0] + '–' + si.dmg[1] : '暂不生效，升到 ' + need + ' 级后生效') + '</div>';
+    if (isW) h += weaponBlock(si || item, off ? null : o.cmp); // 等级不够的武器不和身上的比（装不上）
     if (L.armour) h += '<div class="ic-line arm">护甲 <b>' + L.armour + '</b></div>';
-    if (L.imp) h += '<div class="ic-line imp">' + esc(L.imp) + '</div>';
+    // 暂不生效的武器：隐含属性也写替身的（在用的那一条，不压暗）
+    if (si) h += si.imp ? '<div class="ic-line imp live">' + esc(G.itemLines(si).imp) + '</div>' : '';
+    else if (L.imp) h += '<div class="ic-line imp">' + esc(L.imp) + '</div>';
     const U = (item.rarity === 3 && G.UNIQUES[item.uq]) || (item.rarity === 4 && G.RELICS[item.rq]);
     if (U) {
       // 烬铸：词缀行后面写区间（固定行不写），再给完美度、机制、来历和「无法改造」
