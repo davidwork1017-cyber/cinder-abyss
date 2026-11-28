@@ -1727,7 +1727,15 @@ async function mainBody() {
     const r = await ev(() => {
       T.arena();
       const P = G.player, S = G.state, W = G.world;
-      const c = S.zone.circles[1];
+      let c = S.zone.circles[1];
+      if (S.zone.spec && S.zone.spec.open) {
+        // 开放式地图（第 1 区）：格子里有岩块 / 枯树 / 残墙，挑一个上下 11 m（玩家北 6.5、喷吐者南 4.5）都空着的主路线格子芯（房间 + 走廊布局的空地本来就是空的）
+        const clear = (x, z) => {
+          for (let k = 0; k <= 26; k++) for (const dx of [-1.5, 0, 1.5]) if (!W.walkable(x + dx, z - 7.5 + k * 0.5, 0.6)) return false;
+          return true;
+        };
+        c = S.zone.rooms.filter((rm) => rm.kind === 'room').map((rm) => rm.core).find((q) => clear(q.x, q.z)) || c;
+      }
       T.tp(c.x, c.z - 6.5);
       T.settle();
       const vw = innerWidth, vh = innerHeight;
@@ -11969,6 +11977,8 @@ async function mainBody() {
       }
       G.debug.hold(true);
       W.setQuality('high');
+      // 开放式地图（第 1 区）每次进区换一张随机布局，切块网格的个数跟着布局变：两圈都用同一个布局种子，布景对象 / 几何体才能逐圈比（真漏了照样会涨）
+      G.debug.zoneSeed(20251129);
       const laps = [], fresh = [];
       let deep = null;
       let hdAll = true;
@@ -12009,6 +12019,7 @@ async function mainBody() {
         const b = frame();
         return { laps, fresh, clash, keys: src.size, keep, hdAll, a, a2, b, deep };
       } finally {
+        G.debug.zoneSeed(null);
         W.setQuality(q0);
         G.enterZone(0, 1);
         G.debug.god(true);
