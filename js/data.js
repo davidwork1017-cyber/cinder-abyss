@@ -159,7 +159,7 @@
     nova: {
       name: '霜环', icon: '霜', color: '#86d8ff', tags: ['spell', 'area', 'cold', 'aura'], kind: 'aura',
       dmg: { cold: [3.2, 4.8] }, time: 0.5, mana: 0, reserve: 18, cd: 0, radius: 4.5, w: 0, kb: 0, poise: 0, // 保留 25 → 18（用户定：三个光环一起约 63%，见 G.auraFits）
-      desc: '光环：身边一圈寒气定时刺痛所有敌人，伤害低，但持续累积冰霜异常值，冰缓乃至冻结。',
+      desc: '光环：身边一圈寒气定时冻伤所有敌人。伤害低，但一直累积冰霜异常值，让敌人冰缓、冻结。',
     },
     arc: {
       name: '链雷', icon: '雷', color: '#ffe45e', tags: ['spell', 'chaining', 'light'], kind: 'chain',
@@ -170,7 +170,7 @@
       name: '陨火', icon: '陨', color: '#ff5a2c', tags: ['spell', 'area', 'fire'], kind: 'meteor',
       // 冷却 + 延迟落地（会被走开躲掉）：每一次的伤害要明显高过主力技能，穿插着放才划算
       dmg: { fire: [56, 78] }, time: 0.6, mana: 22, cd: 5, radius: 3.6, delay: 0.75, range: 15, w: 2, kb: 2.4, poise: 45,
-      desc: '在准星处召下陨石，短暂延迟后落地，造成巨量火焰伤害。',
+      desc: '在准星处召下陨石，稍后落地，火焰伤害很高。',
     },
     blink: {
       name: '闪袭', icon: '闪', color: '#c7a6ff', tags: ['attack', 'melee', 'area', 'phys', 'movement'], kind: 'blink',
@@ -267,7 +267,7 @@
       bounce: 4, tick: 0.2, cap: 3, splashCap: 2, bossCap: 4, hop: { r: 7 },
       // useMult：单体小怪每次施放实测平均 2.9 跳（chaos-tools/fx-hits.mjs，5 个种子共 112 次）；每跳伤害按「平均每跳 × 跳数」和第二轮的 4.6 × 2.5 相同定
       w: 0, kb: 0, poise: 3, useMult: 2.9,
-      desc: '放出三团飘忽的小黑旋风：吸附在敌人身上片刻，把周围小怪拽来一起绞，持续造成混沌伤害；撞墙反弹。',
+      desc: '放出三团小黑旋风：贴在敌人身上一会儿，把周围小怪拽来一起绞，持续造成混沌伤害；撞墙反弹。',
     },
     // 黑焰：光环（buff：不脉冲、自己不造成伤害）。你和召唤物的每一击额外造成 F% 的混沌伤害，
     //   F = min(cap, k0 + k1 × (技能等级 − 1)) × (1 + 黑焰效果%)，技能等级 = round(角色等级 × 0.75)：角色 40 级约 13%，49 级（技能 37）封顶 15%（蚀印同样 49 级封顶）；和注入一样按加成之后、暴击之前的伤害折算（相加，不再吃混沌加成）。
@@ -276,7 +276,7 @@
       name: '黑焰', icon: '冥', color: '#e04cc0', tags: ['spell', 'aura', 'chaos'], kind: 'aura', buff: true,
       mana: 0, reserve: 25, cd: 0, time: 1, w: 0, kb: 0, poise: 0, // 保留 35 → 25（同上）
       flame: { k0: 6, k1: 0.25, cap: 15 },
-      desc: '光环：你和召唤物的每一击附带一缕黑焰，造成该击一定比例的额外混沌伤害。',
+      desc: '光环：你和召唤物的每一击都带上黑焰，按这一击的一定比例追加混沌伤害。',
     },
 
     // ---------- 第一批新技能（skill-expand；设计稿 game-workspace/tasks/skill-expand/design-note.md） ----------
@@ -466,14 +466,14 @@
       thrust: { mult: 1.0, len: 5.5, width: 1.4, lunge: 1.0, kb: 1.0, poise: 16, stop: 50, w: 1 },
       sweep: { mult: 1.6, range: 3.4, kb: 1.6, poise: 26, stop: 90, w: 2 },
       useMult: 2.6,
-      desc: '朝准星突刺贯穿一条直线，随即回身横扫一圈。',
+      desc: '朝准星突刺，刺穿一条直线，接着回身横扫一圈。',
     },
     leyburst: {
       name: '地脉涌', icon: '涌', color: '#ffb07a', tags: ['weapon', 'spell', 'area'], kind: 'wstaff', weaponOnly: true, wtype: 'staff',
       edmg: [48, 72], elem: 'fire', time: 0.55, mana: 12, cd: 6, radius: 5.2, ailment: 60, w: 1, kb: 1.4, poise: 22, move: 0.3,
       wt: { phases: [0.38], cancel: 0.55, dur: 0.7 },
       useMult: 1,
-      desc: '顿地炸开一圈地脉之力，属性取你加成最高的元素，大幅累积该元素异常值。不穿墙。',
+      desc: '跺地震开一圈地脉冲击，属性取你加成最高的元素，大幅累积该元素异常值。不穿墙。',
     },
     arcvolley: {
       name: '秘弹连射', icon: '弹', color: '#c9b4ff', tags: ['weapon', 'spell', 'projectile'], kind: 'wwand', weaponOnly: true, wtype: 'wand',
@@ -792,7 +792,7 @@
       wclip: 'r_runebow',
       wt: { phases: [0.22], cancel: 0.4, dur: 0.5 },
       useMult: 0,
-      desc: '8 秒内箭矢化为元素（火、冰、雷轮流），异常值累积翻倍，命中处炸开同元素小爆炸。',
+      desc: '8 秒内箭带上元素（火、冰、雷轮流），异常值累积翻倍，命中处炸开同元素的小爆炸。',
     },
     emberstorm: {
       name: '凛冬', icon: '凛', color: '#9fd8ff', tags: ['weapon', 'attack', 'cold'], kind: 'rbuff', weaponOnly: true, wtype: 'emberbow', rgauge: true, uskill: true,
@@ -848,7 +848,7 @@
       wclip: 'u_banner',
       wt: { phases: [0.5], cancel: 0.75, dur: 1.0, clip: { dur: 1.05 } },
       useMult: 1,
-      desc: '召下 6 位英灵在准星一带厮杀 8 秒，消散时化作魂火炸开。同时治满你的召唤物，令其狂热 4 秒。', alt: '英灵落地时各砸出一圈冲击。伤害与生命按召唤物计算，吃召唤物加成与继承，不占仆从数量。',
+      desc: '在准星一带召来 6 位英灵打 8 秒，消失时变成魂火炸开。同时治满你的召唤物，让它们狂热 4 秒。', alt: '英灵落地时各砸出一圈冲击。伤害与生命按召唤物计算，吃召唤物加成与继承，不占仆从数量。',
     },
     // 灯海（长明的烬铸技，替换借火）：在身边一圈（半径 r）点起 n 盏灯，持续 dur 秒：阵里的敌人每 tick 秒挨 mult 倍 edmg 的灼烧，
     //   死在阵里的普通怪必定被续火点燃，召唤物在阵里攻速 +haste。冷却 cd 秒
@@ -1142,7 +1142,7 @@
     discharge: {
       a: {
         name: '闪迸', pack: '每下略轻；冲进怪堆再炸',
-        desc: '化作电光朝准星冲出至多 5 米，落地时电击身边 3.2 米内最近的 4 个敌人。', alt: '撞墙就停，冲到敌人身前 1 米停下。冲刺途中不无敌。',
+        desc: '变成一道电光朝准星冲出最多 5 米，落地时电击身边 3.2 米内最近的 4 个敌人。', alt: '撞墙就停，冲到敌人身前 1 米停下。冲刺途中不无敌。',
         set: { mech: 'dash', dmg: { light: [3.68, 21.16] }, dash: { max: 5, stop: 1.0 } },
       },
       b: {
@@ -1829,7 +1829,7 @@
   G.UNIQUES.sanxiang.mechDesc = '任何敌人触发冻结、爆燃或感电时，' + G.TRI.r + ' 米内的敌人获得另外两种元素各 ' + pc(G.TRI.k) + ' 条异常值。' +
     (G.TRI.grow < 1 ? '首领的异常阈值不再变高。' : '');
   G.UNIQUES.sanxiang.mechAlt = '包括触发者自己。已在感电或冰缓中的改为续满时间；被灌爆的爆燃沿用源头的火焰伤害；共鸣灌满的异常不再引发共鸣。';
-  G.UNIQUES.wanhun.mechDesc = '召唤物倒下时化作魂火，对 ' + G.SOULFIRE.r + ' 米内的敌人造成它最大生命 ' + pc(G.SOULFIRE.k) + ' 的火焰伤害。自动召唤不耗魔力。召唤物继承的武器伤害' +
+  G.UNIQUES.wanhun.mechDesc = '召唤物倒下时变成魂火，对 ' + G.SOULFIRE.r + ' 米内的敌人造成它最大生命 ' + pc(G.SOULFIRE.k) + ' 的火焰伤害。自动召唤不耗魔力。召唤物继承的武器伤害' +
     (G.SOULFIRE.gated ? '最多' : '') + '提高 ' + pc(G.SOULFIRE.inherit - 1) + '。';
   G.UNIQUES.wanhun.mechAlt = G.SOULFIRE.gated ? '继承的加成和继承本身一样，按武器的物品等级折算。' : '';
   // 熔芯弹：每一轮（6 发）的最后一发必定暴击，命中时在目标处炸开半径 r、mult 倍伤害的火焰爆炸（不伤目标本身）
