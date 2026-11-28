@@ -3359,7 +3359,7 @@
       popHtml();
     treeDock();
   }
-  const ptsNote = () => '每级 1 点；首次击败每个首领 +2 点。' + (G.clsDef && G.clsDef() ? '<br>' + G.clsDef().node.name + '是' + G.clsDef().name + '白送的，不占点数。' : '');
+  const ptsNote = () => '每级 1 点；首次击败每个首领 +2 点。' + (G.clsDef && G.clsDef() ? '<br>' + G.clsDef().node.name + '是' + G.clsDef().name + '自带的，不占天赋点。' : '');
   const resetBtn = (pts) =>
     '<button type="button" tabindex="-1" class="btn' + (ui.resetArmed ? ' danger' : '') + '" data-act="tree-reset"' + (pts.used > 0 ? '' : ' disabled') + '>' +
     (ui.resetArmed ? '再点一次确认重置' : '重置全部天赋') + '</button>';
@@ -3389,7 +3389,7 @@
     for (const k in n.stats) lines += '<div class="tnc-stat' + (!cn && G.statBad(k, n.stats[k]) ? ' bad' : '') + '">' + esc(G.fmtStat(k, n.stats[k])) + '</div>';
     let state, act = '';
     const B = (label, cls, dis) => '<button type="button" tabindex="-1" class="btn ' + cls + '" data-act="node-go"' + (dis ? ' disabled' : '') + '>' + label + '</button>';
-    if (cn) state = '<div class="tnc-st ok">' + cn.note + '</div><div class="tnc-st ok">职业白送 · 不花点数 · 摘不掉</div>';
+    if (cn) state = '<div class="tnc-st ok">' + cn.note + '</div><div class="tnc-st ok">职业自带 · 不花天赋点 · 不能退回</div>';
     else if (n.kind === 'start') state = '<div class="tnc-st">所有支路从这里出发</div>';
     else if (alloc) {
       state = '<div class="tnc-st ok">已点亮</div>';
@@ -3446,7 +3446,7 @@
         ui.treeMsgBad = false;
         G.sfx('click');
       } else if (G.clsNodeOf && G.clsNodeOf(id)) {
-        ui.treeMsg = '「' + G.clsNodeOf(id).name + '」是职业白送的起步天赋，摘不掉';
+        ui.treeMsg = '「' + G.clsNodeOf(id).name + '」是职业自带的起步天赋，不能退回';
         ui.treeMsgBad = true;
       } else {
         ui.treeMsg = '无法退回「' + n.name + '」：它后面的天赋会与起点断开';
@@ -4603,8 +4603,8 @@
         for (const k in n.stats) ls += '<div class="tc-stat">' + esc(G.fmtStat(k, n.stats[k])) + '</div>';
         return (
           '<div class="tcard" style="--c:' + G.clsDef().color + '"><div class="tc-name">' + cn.name + '</div>' +
-          '<div class="tc-kind">职业起步天赋 · 白送</div>' + ls + '<div class="tc-desc">' + cn.note + '</div>' +
-          '<div class="tc-hint ok">不花天赋点 · 摘不掉</div></div>'
+          '<div class="tc-kind">职业起步天赋 · 自带</div>' + ls + '<div class="tc-desc">' + cn.note + '</div>' +
+          '<div class="tc-hint ok">不花天赋点 · 不能退回</div></div>'
         );
       }
       const alloc = G.save.passives.includes(id);
@@ -6487,7 +6487,7 @@
     const st = Object.keys(n.stats).map((k) => G.fmtStat(k, n.stats[k])).join('，');
     return (
       '能用的技能宝石：' + gems.join('、') + '。<br>' +
-      '白送的起步天赋：' + C.node.name + '（' + st + '），不花天赋点。<br>' +
+      '自带的起步天赋：' + C.node.name + '（' + st + '），不花天赋点。<br>' +
       '掉落：武器多半是' + C.name + '的，技能宝石多半是能用的；用不上的技能宝石掉下来是无铭宝石。别的职业的武器可以放进共享仓库给别的角色。' +
       (menu.cls.mode === 'new' ? '<br>选定后不能改。' : menu.cls.mode === 'pick' ? '<br>东西一件不删。之后能在角色页免费改选一次。' : '<br>这是唯一一次免费改选，改完就不能再改。')
     );

@@ -2625,33 +2625,33 @@
   G.CLASSES = {
     guard: {
       name: '烬卫', color: '#e2705a', tags: ['近战'], weapons: ['blade', 'hammer', 'katana'],
-      line: '胸口的余烬烧得最旺，顶在最前面，替身后的火挡住灰。',
+      line: '心口的火烧得最旺，站在最前面，替后面的人挡住灰。',
       start: { type: 'blade', skill: 'rend' }, skLine: '交叉两刀，让敌人流血',
-      node: { id: 'sm0', name: '烬卫 · 不熄', note: '烬卫的起步天赋：胸口那团火，先替你多扛一下。' },
+      node: { id: 'sm0', name: '烬卫 · 不熄', note: '烬卫的起步天赋：最大生命更高。' },
     },
     hunt: {
       name: '夜猎', color: '#7ed67a', tags: ['近战', '远程'], weapons: ['daggers', 'huntbow', 'emberbow'],
       line: '灰把天遮住以后，在暗处和冰泥里追猎游魂，靠一双快手活下来。',
       start: { type: 'huntbow', skill: 'blade' }, skLine: '掷出旋转利刃，穿透 2 个敌人',
-      node: { id: 'dm0', name: '夜猎 · 快手', note: '夜猎的起步天赋：出手比别人快一点。' },
+      node: { id: 'dm0', name: '夜猎 · 快手', note: '夜猎的起步天赋：出手更快。' },
     },
     star: {
       name: '引星人', color: '#6fb2ff', tags: ['法术', '远程'], weapons: ['staff', 'runebow', 'eagle'],
-      line: '盯着天上的裂缝，从坠下的星火里借一点来烧敌人。',
+      line: '盯着天上的裂缝，借坠下来的星火烧敌人。',
       start: { type: 'staff', skill: 'ember' }, skLine: '掷出火团，命中后小范围爆炸',
-      node: { id: 'im0', name: '引星人 · 望天', note: '引星人的起步天赋：多攒一点借火用的魔力。' },
+      node: { id: 'im0', name: '引星人 · 望天', note: '引星人的起步天赋：最大魔力更高。' },
     },
     lamp: {
       name: '掌灯人', color: '#4fe3c8', tags: ['召唤', '法术'], weapons: ['banner', 'wand', 'lantern'],
       line: '把自己的余烬分给倒下的骸骨，让它们站起来替你打。',
       start: { type: 'banner', skill: 'thrall' }, skLine: '召唤骸骨剑士替你打',
-      node: { id: 'mm0', name: '掌灯人 · 分烬', note: '掌灯人的起步天赋：分出去的火烧得更旺，召唤物伤害更高。' },
+      node: { id: 'mm0', name: '掌灯人 · 分烬', note: '掌灯人的起步天赋：召唤物伤害更高。' },
     },
     forge: {
       name: '炉匠', color: '#ffb35a', tags: ['枪械', '远程'], weapons: ['gatling', 'flamer', 'revolver'],
-      line: '把首领剩下的火塞进铁膛，打成连发的火。',
+      line: '把首领剩下的火塞进枪膛，一发接一发地打出去。',
       start: { type: 'gatling', skill: 'nails' }, skLine: '扇形打出 7 枚铁钉',
-      node: { id: 'sm0', name: '炉匠 · 铁膂', note: '炉匠的起步天赋：扛得住铁膛的后坐力。' },
+      node: { id: 'sm0', name: '炉匠 · 铁膂', note: '炉匠的起步天赋：最大生命更高。' },
     },
   };
   // 武器类型的叫法（推荐理由、选择页用）
