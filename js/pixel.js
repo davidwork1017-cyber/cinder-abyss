@@ -1,5 +1,5 @@
 // style-pixel：像素风 + 暗色地牢的画面实验（只在网址带 ?px= 时由 index.html 加载，默认完全不加载）。
-// 只改画面：模拟、存档、随机序列都不碰（闪烁取 G.vr，不取 Math.random）。灯光的强度只在画这一帧时改、画完马上恢复。
+// 只改画面：模拟、存档、随机序列都不碰（闪烁用时间的值噪声，不取随机数）。灯光的强度只在画这一帧时改、画完马上恢复。
 //
 // 管线：场景 → 低分辨率目标（最近邻、不抗锯齿、带深度）→ 低分辨率处理一道（描边 / 调色 / 暗角 / 调色板 + 有序抖动）
 //      → 放大到画布（锐利放大：像素内部是平的，像素之间只过渡 1 个屏幕像素）。HUD 和血条叠加层仍是原生分辨率。
@@ -165,17 +165,35 @@
   const NT = 4, torches = [];
   const DARK = { hemi: 0.3, sun: 0.42, fill: 0.55, exp: 0.92, lampI: 5.5, lampD: 13, torchI: 7, torchD: 11, fog: 0x060509, fogK: 0.85 };
   const _c = new T.Color(), _v = new T.Vector3(), _r = new T.Vector3(), _u = new T.Vector3(), _p = new T.Vector3();
-  const init0 = W.init;
-  W.init = function () {
-    const r = init0.apply(this, arguments);
-    for (let i = 0; i < NT; i++) {
-      const L = new T.PointLight(0xff9a48, 0, DARK.torchD, 2);
-      L.userData = { ph: G.vr() * 6.283, fl: 1 };
-      W.scene.add(L);
-      torches.push(L);
-    }
-    return r;
-  };
+  // 火盆点光：第一次画暗色画面时才建、加进场景；像素画面关掉（G.px.enable(false)）时拿出场景，场景里的灯和没加载 pixel.js 时一样。
+  // 闪烁用时间的值噪声（按灯的序号错开相位），不取随机数：默认开着时也不动画面随机数（G.vr）的序列
+  function ensureTorches() {
+    if (!torches.length)
+      for (let i = 0; i < NT; i++) {
+        const L = new T.PointLight(0xff9a48, 0, DARK.torchD, 2);
+        L.userData = { ph: i * 2.17 + 0.4, fl: 1 };
+        torches.push(L);
+      }
+    for (const L of torches) if (L.parent !== W.scene) W.scene.add(L);
+  }
+  // W.init 里 world.js 给 W._px 赋值时场景已经建好、着色器还没预热：这时就把火盆点光加进场景，预热编出来的着色器已经带上它们，第一帧不用再编一遍
+  let pxH = null;
+  Object.defineProperty(W, '_px', {
+    configurable: true,
+    get: () => pxH,
+    set(v) {
+      pxH = v;
+      if (W.scene && W.pxRender && cfg.dark > 0) ensureTorches();
+    },
+  });
+  function dropTorches() {
+    for (const L of torches) if (L.parent) L.parent.remove(L);
+  }
+  const hash1 = (x) => { const v = Math.sin(x * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
+  function vnoise(x) {
+    const i = Math.floor(x), f = x - i, k = f * f * (3 - 2 * f);
+    return hash1(i) * (1 - k) + hash1(i + 1) * k;
+  }
   function placeTorches(on, dt) {
     const F = W._px.fires(), P = G.player, list = (on && F && F.list) || [];
     const near = list.map((f) => ({ f, d: (f.x - P.x) * (f.x - P.x) + (f.z - P.z) * (f.z - P.z) })).filter((o) => o.d < 22 * 22).sort((a, b) => a.d - b.d);
@@ -185,10 +203,9 @@
         L.intensity = 0;
         continue;
       }
-      // 闪烁：低通过的画面随机数（G.vr），加一点慢的正弦
-      const u = L.userData;
-      u.fl += (0.75 + G.vr() * 0.5 - u.fl) * Math.min(1, dt * 14);
-      const t = performance.now() * 0.001;
+      // 闪烁：时间的值噪声（低通），加一点慢的正弦
+      const u = L.userData, t = performance.now() * 0.001;
+      u.fl += (0.75 + vnoise(t * 9 + u.ph * 13) * 0.5 - u.fl) * Math.min(1, dt * 14);
       L.position.set(o.f.x, (o.f.y || 0) + 1.1, o.f.z);
       L.intensity = DARK.torchI * u.fl * (0.9 + 0.1 * Math.sin(t * 5.3 + u.ph));
       L.distance = DARK.torchD;
@@ -267,6 +284,7 @@
       S.fog.color.copy(_c);
       S.background.copy(_c);
     }
+    if (dark) ensureTorches();
     placeTorches(dark, dt);
     // 粒子按世界单位换算像素：换成低分辨率目标的高
     H.pScale.value = s0.ps * (rh / Math.max(1, v.vh * v.glDpr));
@@ -387,6 +405,7 @@
     // 实验工具用：整条像素管线开 / 关（关掉时画布像素比回到游戏自己的值）
     enable(on) {
       W.pxRender = on ? pxRender : null;
+      if (!on) dropTorches();
       W.resize();
       return !!W.pxRender;
     },

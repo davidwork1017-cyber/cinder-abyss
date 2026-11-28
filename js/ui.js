@@ -6642,36 +6642,36 @@
       );
     return setSw(OFFCLS_NAME, '捡到本职业用不了的武器时直接分解（不动仓库和身上的装备）', !!o.salvageOffCls, 'data-tact="offcls"');
   }
-  // 设置 → 地图「开放式荒原」（map-open，默认开）和 设置 → 实验「像素画面」（style-pixel，默认关）：存在这台设备上，不进存档，标题画面上还没有存档时也存得住。
-  // localStorage 'cinder-abyss-lab'：只记和默认不一样的（px: true = 像素开，map: false = 开放式荒原关），两个都是默认时删掉这个键；
-  // 老设备上的 { map: true } / { px: true } 照旧能用（开放式荒原开）。脚本在开机时由 index.html 按它加载，改了要重新载入才生效：
+  // 设置 → 画面「像素画面」（style-pixel，默认开）和 设置 → 地图「开放式荒原」（map-open，默认开）：存在这台设备上，不进存档，标题画面上还没有存档时也存得住。
+  // localStorage 'cinder-abyss-lab'：只记和默认不一样的（px: false = 像素关，map: false = 开放式荒原关），两个都是默认时删掉这个键；
+  // 老设备上的 { map: true } / { px: true } 照旧能用（就是默认：开）。脚本在开机时由 index.html 按它加载，改了要重新载入才生效：
   // 开关和这一次实际加载的不一样时，那一组下面多一行「重新载入后生效」+ 按钮。网址带 ?proto= / ?openmap= 时这一次以网址为准
-  const LAB_KEY = 'cinder-abyss-lab', LAB_TIP = '试玩中的新画面，可能有显示问题';
+  const LAB_KEY = 'cinder-abyss-lab';
   function labGet() {
     try {
       const o = JSON.parse(localStorage.getItem(LAB_KEY) || 'null');
-      return { px: !!(o && o.px === true), map: !(o && o.map === false) };
+      return { px: !(o && o.px === false), map: !(o && o.map === false) };
     } catch (e) {
-      return { px: false, map: true };
+      return { px: true, map: true };
     }
   }
   function labFlip(k) {
     const o = labGet();
     o[k] = !o[k];
     try {
-      if (o.px || !o.map) localStorage.setItem(LAB_KEY, JSON.stringify(Object.assign(o.px ? { px: true } : {}, o.map ? {} : { map: false })));
+      if (!o.px || !o.map) localStorage.setItem(LAB_KEY, JSON.stringify(Object.assign(o.px ? {} : { px: false }, o.map ? {} : { map: false })));
       else localStorage.removeItem(LAB_KEY);
     } catch (e) {}
   }
   function labNote(cur, loaded) {
     const L = window.CA_LAB || {};
-    if (L.url) return '<div class="m-row lab-note"><span class="opt-text"><b>这次由网址决定</b><span>网址里带了 proto / openmap 参数，开关下次打开游戏时生效</span></span></div>';
+    if (L.url) return '<div class="m-row lab-note"><span class="opt-text"><b>这次由网址决定</b><span>网址里带了 proto / px / openmap 参数，开关下次打开游戏时生效</span></span></div>';
     if (cur !== !!loaded) return '<div class="m-row lab-note"><span class="opt-text"><b>重新载入后生效</b><span>进度会先存好</span></span><button type="button" tabindex="-1" class="btn" data-tact="labreload">重新载入</button></div>';
     return '';
   }
-  function setLabRows() {
+  function setPxRows() {
     const cur = labGet();
-    return setSw('像素画面（实验）', '像素风画面，暗处只靠火光照亮', cur.px, 'data-tact="labpx" data-tip="txt:' + LAB_TIP + '"') + labNote(cur.px, (window.CA_LAB || {}).px);
+    return setSw('像素画面', '像素风画面，暗处靠火光照亮；关掉回到原来的立体画面', cur.px, 'data-tact="labpx"') + labNote(cur.px, (window.CA_LAB || {}).px);
   }
   function setMapRows() {
     const cur = labGet();
@@ -6685,7 +6685,9 @@
       setGrp('画面',
         setRow('画质', o.quality === 'auto' ? '自动选择，明显掉帧时会自动调低' : '电脑吃力时调低', setSeg(SET_Q, q, 'quality', 'q')) +
         // vf-vfx3：区域氛围（飘雪、余烬、远处的雷……），默认开
-        setSw('环境特效', '各区飘雪、余烬、远雷这类背景效果', o.ambience !== false, 'data-tact="opt" data-opt="ambience"')) +
+        setSw('环境特效', '各区飘雪、余烬、远雷这类背景效果', o.ambience !== false, 'data-tact="opt" data-opt="ambience"') +
+        // 像素画面（style-pixel）：默认开，存在这台设备上
+        setPxRows()) +
       // 触屏操作（mobile M1）：自动 = 手机、平板上打开；存在这台设备上（不进存档）。手机版 M2 的几项只在触屏模式下显示
       setGrp('操作', (G.touch ? setRow('触屏操作', '自动：手机、平板上打开', setSeg(SET_T, G.touch.mode, 'touchmode', 'm')) : '') + (touchOn() ? touchSettings() : '') +
         // hint-once：新手提示开关（所有角色共用）。关了只剩改版说明；帮助页「重新显示新手提示」会把它打开
@@ -6705,7 +6707,6 @@
         setSw('镜头震动', '大招落地、挨重击时镜头晃一下', o.shake !== false, 'data-tact="opt" data-opt="shake"')) +
       // sfx-synth：声音。滑条拖动时立即生效（onMenuInput），松手才存档
       setGrp('声音', setSw('静音', '关掉所有声音', !!o.mute, 'data-tact="opt" data-opt="mute"') + SET_VOL.map((v) => setRow(v[1], v[2], volSlider(v[0]))).join('')) +
-      setGrp('实验', setLabRows()) +
       (menu.title ? '' : setGrp('角色', setDelRow())) +
       '</div>' +
       (touchOn() ? '<p class="m-note">设置会存进存档；触屏的几项只存在这台设备上。</p>' + setDevRow() : '<p class="m-note">设置会存进存档。</p>')
@@ -6942,7 +6943,7 @@
     hideTitle();
   }
   const MENU_ACT = {
-    // 设置 → 实验：存在这台设备上（见 setLabRows），不改存档
+    // 设置 → 画面「像素画面」/ 地图「开放式荒原」：存在这台设备上（见 labGet），不改存档
     labpx() {
       labFlip('px');
       G.sfx('click');
