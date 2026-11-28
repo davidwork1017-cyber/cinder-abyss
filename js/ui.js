@@ -6642,36 +6642,40 @@
       );
     return setSw(OFFCLS_NAME, '捡到本职业用不了的武器时直接分解（不动仓库和身上的装备）', !!o.salvageOffCls, 'data-tact="offcls"');
   }
-  // 设置 → 实验（style-pixel / map-open）：两个开关存在这台设备上（localStorage 'cinder-abyss-lab' = { px, map }，两个都关时删掉这个键），不进存档，
-  // 标题画面上还没有存档时也存得住。脚本在开机时由 index.html 按它加载，所以改了要重新载入才生效：开关和这一次实际加载的不一样时，
-  // 下面多一行「重新载入后生效」+ 按钮。网址带 ?proto= 时这一次以网址为准
-  const LAB_KEY = 'cinder-abyss-lab', LAB_TIP = '试玩中的新画面和地图，可能有显示问题';
+  // 设置 → 地图「开放式荒原」（map-open，默认开）和 设置 → 实验「像素画面」（style-pixel，默认关）：存在这台设备上，不进存档，标题画面上还没有存档时也存得住。
+  // localStorage 'cinder-abyss-lab'：只记和默认不一样的（px: true = 像素开，map: false = 开放式荒原关），两个都是默认时删掉这个键；
+  // 老设备上的 { map: true } / { px: true } 照旧能用（开放式荒原开）。脚本在开机时由 index.html 按它加载，改了要重新载入才生效：
+  // 开关和这一次实际加载的不一样时，那一组下面多一行「重新载入后生效」+ 按钮。网址带 ?proto= / ?openmap= 时这一次以网址为准
+  const LAB_KEY = 'cinder-abyss-lab', LAB_TIP = '试玩中的新画面，可能有显示问题';
   function labGet() {
     try {
       const o = JSON.parse(localStorage.getItem(LAB_KEY) || 'null');
-      return { px: !!(o && o.px === true), map: !!(o && o.map === true) };
+      return { px: !!(o && o.px === true), map: !(o && o.map === false) };
     } catch (e) {
-      return { px: false, map: false };
+      return { px: false, map: true };
     }
   }
   function labFlip(k) {
     const o = labGet();
     o[k] = !o[k];
     try {
-      if (o.px || o.map) localStorage.setItem(LAB_KEY, JSON.stringify(Object.assign(o.px ? { px: true } : {}, o.map ? { map: true } : {})));
+      if (o.px || !o.map) localStorage.setItem(LAB_KEY, JSON.stringify(Object.assign(o.px ? { px: true } : {}, o.map ? {} : { map: false })));
       else localStorage.removeItem(LAB_KEY);
     } catch (e) {}
   }
+  function labNote(cur, loaded) {
+    const L = window.CA_LAB || {};
+    if (L.url) return '<div class="m-row lab-note"><span class="opt-text"><b>这次由网址决定</b><span>网址里带了 proto / openmap 参数，开关下次打开游戏时生效</span></span></div>';
+    if (cur !== !!loaded) return '<div class="m-row lab-note"><span class="opt-text"><b>重新载入后生效</b><span>进度会先存好</span></span><button type="button" tabindex="-1" class="btn" data-tact="labreload">重新载入</button></div>';
+    return '';
+  }
   function setLabRows() {
-    const L = window.CA_LAB || {}, cur = labGet(), px = cur.px, mp = cur.map;
-    const tip = ' data-tip="txt:' + LAB_TIP + '"';
-    let h =
-      setSw('像素画面（实验）', '像素风画面，暗处只靠火光照亮', px, 'data-tact="labpx"' + tip) +
-      setSw('开放式荒原（实验）', '灰烬荒原换成一整片连着的大地图，约现在 4 倍大', mp, 'data-tact="labmap"' + tip);
-    if (L.url) h += '<div class="m-row lab-note"><span class="opt-text"><b>这次由网址决定</b><span>网址里带了 proto 参数，开关下次打开游戏时生效</span></span></div>';
-    else if (px !== !!L.px || mp !== !!L.map)
-      h += '<div class="m-row lab-note"><span class="opt-text"><b>重新载入后生效</b><span>进度会先存好</span></span><button type="button" tabindex="-1" class="btn" data-tact="labreload">重新载入</button></div>';
-    return h;
+    const cur = labGet();
+    return setSw('像素画面（实验）', '像素风画面，暗处只靠火光照亮', cur.px, 'data-tact="labpx" data-tip="txt:' + LAB_TIP + '"') + labNote(cur.px, (window.CA_LAB || {}).px);
+  }
+  function setMapRows() {
+    const cur = labGet();
+    return setSw('开放式荒原', '灰烬荒原是一整片连着的大地图，路自己选；关掉回到原来的房间和走廊', cur.map, 'data-tact="labmap"') + labNote(cur.map, (window.CA_LAB || {}).map);
   }
   function menuSettings() {
     const S = G.save, o = S.opts, Q = S.quest;
@@ -6692,6 +6696,8 @@
         setOffClsRow(o) +
         // 主线（quest D2）：关了只藏追踪条、小地图上的金色记号和地图上的角标，进度和奖励照常记。主线走完以后不再显示这个开关
         (Q && Q.n < G.QUEST_N ? setSw('显示主线', '追踪条、小地图上的金色箭头和区域卡片上的角标。关了进度照常记', !Q.off, 'data-tact="quest"') : '')) +
+      // 开放式荒原（map-open）：默认开，存在这台设备上
+      setGrp('地图', setMapRows()) +
       // 打击手感（vf-vfx2）：三个开关，默认都开
       setGrp('打击手感',
         setSw('受击闪光', '敌人挨打时闪一下亮光', o.hitFlash !== false, 'data-tact="opt" data-opt="hitFlash"') +
@@ -6720,7 +6726,7 @@
   function menuHelp() {
     return (
       '<div class="m-keys">' + helpRows().map((k) => helpKey(k[0], k[1])).join('') + '</div>' +
-      '<p class="m-note">沿着路一直向前，击败尽头的首领。战斗、宝石、天赋和通货的说明在游戏里按 <kbd>H</kbd> 查看。</p>'
+      '<p class="m-note">' + (G.openMap ? '往小地图上的橙色尖塔走，击败塔下的首领。' : '沿着路一直向前，击败尽头的首领。') + '战斗、宝石、天赋和通货的说明在游戏里按 <kbd>H</kbd> 查看。</p>'
     );
   }
   // 素材致谢：和 assets/README.md 的清单一致（全部 CC0）
@@ -8475,7 +8481,8 @@
       id: 'move', basic: true, max: 40,
       known: () => coach.ever.moved > 5,
       get html() {
-        return touchOn() ? '在左下拖动<b>摇杆</b>移动，沿着路一直往前走' : '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动，沿着路一直往前走';
+        const go = G.openMap ? '往小地图上的橙色尖塔走' : '沿着路一直往前走'; // map-open：开放式地图没有「路」，首领在烬塔下
+        return touchOn() ? '在左下拖动<b>摇杆</b>移动，' + go : '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动，' + go;
       },
       when: () => true,
       done: () => coach.moved > 5,
