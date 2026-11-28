@@ -1192,6 +1192,10 @@
   // ============================================================
   // 物品相关的 HTML 片段
   // ============================================================
+  // 装备等级（item-level）：等级不够装不上；规则出来前就穿着的暂不生效（G.liveGear）
+  const lvlOff = (it) => !!(it && G.lvlOff && G.lvlOff(it));
+  const lvlNote = (it) => '等级不够：需要 ' + G.itemNeedLvl(it) + ' 级（你现在 ' + G.save.level + ' 级）';
+  const worn = (it) => { const e = it && G.save.equip[it.slot]; return !!e && (e === it || e.uid === it.uid); };
   function findItem(uid) {
     const S = G.save;
     for (const it of S.bag) if (it.uid === uid) return { item: it, equipped: false };
@@ -1247,6 +1251,7 @@
     const cur = save.equip[slot];
     if (cur === item || (cur && cur.uid === item.uid)) return null;
     if (G.offClassItem && G.offClassItem(item)) return null; // 别的职业的武器（class-d2）：装不上，不比
+    if (lvlOff(item)) return null; // 等级不够：装不上，不比
     const now = performance.now();
     const hit = vdCache.get(item.uid);
     if (hit && now - hit.t < VD_TTL) return hit.v;
@@ -1352,7 +1357,8 @@
   function itemCard(item, o) {
     o = o || {};
     const L = G.itemLines(item);
-    let h = '<div class="icard r' + item.rarity + '">';
+    const off = lvlOff(item), idle = off && worn(item); // idle：穿在身上、等级不够暂不生效
+    let h = '<div class="icard r' + item.rarity + (idle ? ' lvl-idle' : '') + '">';
     if (o.tag) h += '<div class="ic-tag">' + o.tag + '</div>';
     if (!o.noHead) {
       h += '<div class="ic-head">' + itemIcon(item) + '<div class="ic-ttl"><div class="ic-name">' + esc(item.name) + '</div>';
@@ -1367,7 +1373,11 @@
       const off = G.offClassItem(item);
       if (wc) h += '<div class="ic-cls' + (off ? ' off' : '') + '">职业：' + wc.name + (off ? ' · ' + G.clsDef().name + '装不上' : '') + '</div>';
     }
-    if (isW) h += weaponBlock(item, o.cmp);
+    // 需要等级（物品等级 − 5，1–60 级）：2 级起才写；不够时标红，穿在身上的再写一行暂不生效
+    const need = G.itemNeedLvl ? G.itemNeedLvl(item) : 1;
+    if (need > 1 || off) h += '<div class="ic-need' + (off ? ' off' : '') + '">需要等级 ' + need + (off ? '（你现在 ' + G.save.level + ' 级）' : '') + '</div>';
+    if (idle) h += '<div class="ic-need off idle">' + (isW ? '暂不生效：先按 ' + G.standInWeapon(item).ilvl + ' 级普通武器算伤害' : '暂不生效，升到 ' + need + ' 级后生效') + '</div>';
+    if (isW) h += weaponBlock(item, off ? null : o.cmp); // 等级不够的武器不和身上的比（装不上）
     if (L.armour) h += '<div class="ic-line arm">护甲 <b>' + L.armour + '</b></div>';
     if (L.imp) h += '<div class="ic-line imp">' + esc(L.imp) + '</div>';
     const U = (item.rarity === 3 && G.UNIQUES[item.uq]) || (item.rarity === 4 && G.RELICS[item.rq]);
@@ -1458,7 +1468,7 @@
   function bagCell(item, sel, idx) {
     const v = verdict(item);
     return (
-      '<div class="cell r' + item.rarity + (sel ? ' sel' : '') + (G.offClassItem && G.offClassItem(item) ? ' cls-off' : '') + '" data-act="sel" data-item="' + item.uid + '" data-idx="' + idx + '" data-tip="item:' + item.uid + '" data-drag="item:' + item.uid + '">' +
+      '<div class="cell r' + item.rarity + (sel ? ' sel' : '') + (G.offClassItem && G.offClassItem(item) ? ' cls-off' : '') + (lvlOff(item) ? ' lvl-off' : '') + '" data-act="sel" data-item="' + item.uid + '" data-idx="' + idx + '" data-tip="item:' + item.uid + '" data-drag="item:' + item.uid + '">' +
       IC.item(item) +
       '<span class="c-ilvl">' + item.ilvl + '</span>' +
       (v ? '<span class="c-vd vd-' + v.badge + '">' + VD_GLYPH[v.badge] + '</span>' : '') +
@@ -2005,7 +2015,7 @@
     const it = G.save.equip[slot];
     if (it)
       return (
-        '<div class="eq r' + it.rarity + (ui.sel === it.uid ? ' sel' : '') + (cls || '') + '" data-slot="' + slot + '" data-act="sel" data-item="' + it.uid + '" data-tip="item:' + it.uid + '" data-drag="item:' + it.uid + '">' +
+        '<div class="eq r' + it.rarity + (ui.sel === it.uid ? ' sel' : '') + (lvlOff(it) ? ' lvl-off' : '') + (cls || '') + '" data-slot="' + slot + '" data-act="sel" data-item="' + it.uid + '" data-tip="item:' + it.uid + '" data-drag="item:' + it.uid + '">' +
         IC.item(it) + '<span class="c-ilvl">' + it.ilvl + '</span>' +
         (it.lk ? '<span class="c-lk"><i class="lk-ico"></i></span>' : '') +
         '<span class="eq-name">' + G.SLOT_NAME[slot] + '</span></div>'
@@ -2105,7 +2115,7 @@
     for (let i = pg * P; i < (pg + 1) * P; i++) {
       const it = items[i];
       cells += it
-        ? '<div class="cell r' + it.rarity + (ui.card && ui.card.stash && ui.card.uid === it.uid ? ' sel' : '') + (G.offClassItem && G.offClassItem(it) ? ' cls-off' : '') + '" data-act="stash-take" data-uid="' + it.uid + '" data-tip="stash:' + it.uid + '"' + (compactUi() ? '' : ' data-drag="stash:' + it.uid + '"') + '>' + IC.item(it) + '<span class="c-ilvl">' + it.ilvl + '</span></div>'
+        ? '<div class="cell r' + it.rarity + (ui.card && ui.card.stash && ui.card.uid === it.uid ? ' sel' : '') + (G.offClassItem && G.offClassItem(it) ? ' cls-off' : '') + (lvlOff(it) ? ' lvl-off' : '') + '" data-act="stash-take" data-uid="' + it.uid + '" data-tip="stash:' + it.uid + '"' + (compactUi() ? '' : ' data-drag="stash:' + it.uid + '"') + '>' + IC.item(it) + '<span class="c-ilvl">' + it.ilvl + '</span></div>'
         : '<div class="cell empty"></div>';
     }
     return cells;
@@ -4735,6 +4745,8 @@
       G.sfx('pickup');
     } else if (G.offClassItem && G.offClassItem(item)) {
       ui.invMsg = '「' + item.name + '」是' + G.CLASSES[G.WTYPE_CLS[G.wTypeOfItem(item)]].name + '的武器，' + G.clsDef().name + '装不上';
+    } else if (lvlOff(item)) {
+      ui.invMsg = lvlNote(item);
     } else {
       ui.invMsg = '无法装备这件物品';
     }
@@ -7273,7 +7285,7 @@
     }
     if (drag.kind === 'item') {
       if (!drag.equipped) {
-        body.querySelectorAll('.eq').forEach((n) => n.classList.add(n.dataset.slot === drag.item.slot ? 'drop-ok' : 'drop-no'));
+        body.querySelectorAll('.eq').forEach((n) => n.classList.add(n.dataset.slot === drag.item.slot && !lvlOff(drag.item) ? 'drop-ok' : 'drop-no'));
       } else {
         const bag = body.querySelector('.bag');
         if (bag) bag.classList.add('drop-zone');
@@ -7343,6 +7355,7 @@
       if (eqEl) {
         if (drag.equipped) return NO_DROP;
         if (eqEl.dataset.slot !== item.slot) return { el: eqEl, ok: false, label: '这一格只能放' + G.SLOT_NAME[eqEl.dataset.slot], run: null };
+        if (lvlOff(item)) return { el: eqEl, ok: false, label: lvlNote(item), run: null };
         const old = save.equip[item.slot];
         return {
           el: eqEl, ok: true, label: old ? '替换 ' + old.name : '装备',
@@ -7380,6 +7393,7 @@
         }
         const other = cell.dataset.item ? findItem(cell.dataset.item) : null;
         if (other && other.item.slot === item.slot) {
+          if (lvlOff(other.item)) return { el: cell, ok: false, label: lvlNote(other.item), run: null };
           return {
             el: cell, ok: true, label: '换上 ' + other.item.name,
             run: () => {
@@ -7804,7 +7818,7 @@
         const wb = (G.skillBase && G.skillBase(id, lv).phys) || null;
         // 有冷却的攻击技能（闪袭）把武器攻速折进每一击（G.cdAps）：倍率后面也写上，和括号里的数对得上
         const cdA = !!(G.cdAps && G.cdAps(sk));
-        const aps = cdA ? G.weaponStats(save.equip.weapon).aps : 1;
+        const aps = cdA ? G.weaponStats(G.liveWeapon()).aps : 1;
         dmg = '武器伤害 × ' + Math.round(sk.wm * (1 + (G.ATTACK_GEM_LVL || 0.03) * (lv - 1)) * 100) + '%' +
           (cdA ? ' × 攻速 ' + aps.toFixed(2) : '') +
           (wb ? '（当前武器 <b style="color:' + G.TYPE_COLOR.phys + '">' + Math.round(wb[0]) + '–' + Math.round(wb[1]) + ' ' + G.TYPE_NAME.phys + '</b>）' : '');
@@ -8555,6 +8569,15 @@
       done: () => false,
     },
     {
+      // 装备等级要求（item-level）出来之前就穿着高等级装备的存档：读档时有暂不生效的装备，提示一次（件数见 game.js 的 lvlIdleN）
+      id: 'lvlnote', calm: true, note: true, max: 14,
+      get html() {
+        return '<b>装备等级</b>：有 ' + G.lvlIdleN + ' 件装备等级不够，暂不生效，升到需要的等级后自动生效';
+      },
+      when: () => G.lvlIdleN > 0,
+      done: () => false,
+    },
+    {
       // 铁水弹 / 雷楔 / 霜霰弹改成装填（imbue）之前学过它们的老存档：提示一次（见 game.js 的 imbNote）
       id: 'imbnote', calm: true, note: true, max: 14,
       html: '<b>铁水弹、雷楔、霜霰弹</b>改成了装填：按一下开着，枪和弓打出的子弹、箭都带上这种元素。宝石和等级都留着，换刻式免费一次',
@@ -8789,6 +8812,7 @@
       G.save.stNote = false;
       G.frenzyNerfed = 0;
     }
+    if (id === 'lvlnote') G.lvlIdleN = 0;
     if (id === 'dhnerf') {
       G.save.dhNote = false;
       G.kingNerfed = 0;

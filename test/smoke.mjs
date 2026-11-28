@@ -1073,6 +1073,7 @@ const FUNC_BLOCKS = [
       await d2b2Steps(); // 职业 D2b-2（class-d2b2）
       await imbueSteps(); // 装填 / 散钉 / 反冲弹 / 绊雷（imbue 批）
       await lootWarmStep(); // 掉落模型都在启动预热里建好（列车 2）
+      await itemLevelSteps(); // 装备等级（item-level）
     },
   },
 ];
@@ -24871,6 +24872,217 @@ async function d2b2Steps() {
 // 铁水弹 / 雷楔 / 霜霰弹改成开关式的装填；散钉拿枪按右键折算、7 枚；反冲弹命中炸开；绊雷连爆 / 到时炸。设计稿 game-workspace/notes/imbue/design-note.md
 // 列车 2：webkit 内存一步（三圈后几何体数不比第一圈多 3 个以上）偶尔不过——追猎弓 / 冰弓 / 符文弓 / 提灯的掉落模型不在启动预热里，
 // 第一次掉落时才烘焙、从此一直留着，第几圈第一次掉到就在第几圈多出来。现在 warmEntities 把每一种掉落模型都建好画过一帧
+// 装备等级（item-level）：需要等级 = 物品等级 − 5（1–60 级）。自己开一个浏览器，从干净的存档开始
+async function itemLevelSteps() {
+  const fresh = async () => {
+    if (browser) await browser.close().catch(() => {});
+    ({ browser, page, errors } = await launch({ width: 1280, height: 800 }));
+    await install();
+  };
+  // 往 localStorage 写一份 3 级烬卫的存档并读进来；mut(raw) 可以改存档对象
+  const loadRaw = (mut) =>
+    ev((code) => {
+      localStorage.clear();
+      const raw = JSON.parse(JSON.stringify(G.newClassSave('guard')));
+      raw.level = 3;
+      raw.xp = 0;
+      // eslint-disable-next-line no-eval
+      if (code) (0, eval)('(' + code + ')')(raw);
+      localStorage.setItem('cinder-abyss-save-v1', JSON.stringify(raw));
+      G.loadSave();
+      G.holdSave(true);
+      G.computeStats();
+      T.hintsSeen();
+      return G.save.level;
+    }, mut ? mut.toString() : null);
+  await fresh();
+
+  await step('装备等级·装不上：需要等级 = 物品等级 − 5（60 级封顶）；3 级的角色点「装备」、双击、拖到装备栏都穿不上 40 级的太刀（留在背包，背包写「等级不够：需要 35 级（你现在 3 级）」），格子变灰、卡片写「需要等级 35（你现在 3 级）」标红、没有对比箭头；9 级的头盔升到 4 级就能穿；选职业自动换武器只挑穿得上的', async () => {
+    await loadRaw();
+    const ids = await ev(() => {
+      const bi = (t) => G.BASES.weapon.findIndex((b) => b.type === t);
+      const S = G.save;
+      S.bag.length = 0;
+      const k40 = G.rollItem(40, 2, 'weapon', bi('katana')), helm = G.rollItem(9, 1, 'helm');
+      S.bag.push(k40, helm);
+      return {
+        k40: k40.uid, helm: helm.uid, w0: S.equip.weapon.uid,
+        need: [1, 6, 7, 40, 62, 65, 66, 82, 99].map((il) => G.itemNeedLvl({ ilvl: il })).join(),
+        can: [G.canEquip(k40), G.canEquip(helm)].join(), api: G.equip(k40), wAfter: S.equip.weapon.uid,
+      };
+    });
+    assert(ids.need === '1,1,2,35,57,60,60,60,60', '需要等级应是物品等级 − 5、1–60 级：' + ids.need);
+    assert(ids.can === 'false,false' && ids.api === false && ids.wAfter === ids.w0, '3 级时 40 级太刀 / 9 级头盔应装不上：' + JSON.stringify(ids));
+    const cell = (u) => '.cell[data-item="' + u + '"]';
+    const st = () => ev((ids) => ({ w: G.save.equip.weapon.uid, helm: (G.save.equip.helm || {}).uid || null, inBag: G.save.bag.some((i) => i.uid === ids.k40), msg: (document.querySelector('.inv-msg') || {}).textContent || '' }), ids);
+    await page.keyboard.press('KeyI');
+    const cells = await ev((ids) => ({ k: document.querySelector('.cell[data-item="' + ids.k40 + '"]').className, h: document.querySelector('.cell[data-item="' + ids.helm + '"]').className, eq: document.querySelector('.eq[data-slot="weapon"]').className }), ids);
+    assert(/\blvl-off\b/.test(cells.k) && /\blvl-off\b/.test(cells.h) && !/\blvl-off\b/.test(cells.eq), '等级不够的格子应变灰（lvl-off），身上那把不变：' + JSON.stringify(cells));
+    // 卡片里点「装备」
+    await clickCard(cell(ids.k40));
+    const card = await ev(() => ({ need: (document.querySelector('.detail-card .ic-need.off') || {}).textContent || '', vd: !!document.querySelector('.detail-card .vd, .detail-card [class*="vd-"]') }));
+    assert(card.need === '需要等级 35（你现在 3 级）' && !card.vd, '卡片应写「需要等级 35（你现在 3 级）」标红、没有对比：' + JSON.stringify(card));
+    await page.click('[data-act="equip"]');
+    let s = await st();
+    assert(s.w === ids.w0 && s.inBag && s.msg === '等级不够：需要 35 级（你现在 3 级）', '点「装备」应被拒并说明：' + JSON.stringify(s));
+    await page.keyboard.press('Escape');
+    // 悬停：提示里也写，没有 ▲
+    await page.hover(cell(ids.helm));
+    const tip = await ev(() => ({ on: document.getElementById('tip').classList.contains('on'), txt: document.getElementById('tip').innerText }));
+    assert(tip.on && tip.txt.includes('需要等级 4（你现在 3 级）') && !tip.txt.includes('▲'), '悬停提示应写「需要等级 4（你现在 3 级）」、不比：' + JSON.stringify(tip));
+    // 双击
+    const box = await page.locator(cell(ids.k40)).boundingBox();
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    s = await st();
+    assert(s.w === ids.w0 && s.inBag, '双击不该穿上：' + JSON.stringify(s));
+    await ev(() => { G.ui.close(); G.ui.open('inv'); });
+    // 拖到装备栏：落点标成不行，松手后不变、背包写原因
+    let mid = null;
+    await dragTo(cell(ids.k40), '.eq[data-slot="weapon"]', async () => {
+      mid = await ev(() => ({ bad: !!document.querySelector('.eq[data-slot="weapon"].drop-bad'), no: !!document.querySelector('.eq[data-slot="weapon"].drop-no'), cap: document.querySelector('#drag-ghost em').textContent }));
+    });
+    s = await st();
+    assert(mid.bad && mid.no && mid.cap === '等级不够：需要 35 级（你现在 3 级）' && s.w === ids.w0 && s.inBag && s.msg.includes('等级不够'), '拖到装备栏应被拒并说明：' + JSON.stringify({ mid, s }));
+    // 升到 4 级：头盔能穿，太刀还不行
+    const up = await ev((ids) => {
+      G.debug.setLevel(4);
+      const h = G.save.bag.find((i) => i.uid === ids.helm), k = G.save.bag.find((i) => i.uid === ids.k40);
+      return { h: G.equip(h), k: G.equip(k), helm: (G.save.equip.helm || {}).uid };
+    }, ids);
+    assert(up.h && !up.k && up.helm === ids.helm, '4 级时 9 级头盔能穿、40 级太刀还不行：' + JSON.stringify(up));
+    // 没有职业的老存档选职业：手里空着时只挑穿得上的武器
+    const pick = await ev(() => {
+      const bi = (t) => G.BASES.weapon.findIndex((b) => b.type === t);
+      localStorage.clear();
+      const raw = JSON.parse(JSON.stringify(G.newSave()));
+      raw.level = 3;
+      delete raw.equip.weapon;
+      const hi = G.rollItem(40, 2, 'weapon', bi('katana')), lo = G.rollItem(8, 1, 'weapon', bi('katana'));
+      raw.bag = [JSON.parse(JSON.stringify(hi)), JSON.parse(JSON.stringify(lo))];
+      localStorage.setItem('cinder-abyss-save-v1', JSON.stringify(raw));
+      G.loadSave();
+      G.holdSave(true);
+      T.hintsSeen();
+      const r = G.applyClass('guard', 'pick');
+      return { ok: r.ok, il: G.save.equip.weapon ? G.save.equip.weapon.ilvl : null, left: G.save.bag.map((i) => i.ilvl).join() };
+    });
+    assert(pick.ok && pick.il === 8 && pick.left === '40', '选职业自动换武器应挑 8 级那把（40 级的留在背包）：' + JSON.stringify(pick));
+    await ev(() => { G.ui.close(); localStorage.clear(); });
+    return '需要等级 ' + ids.need + ' · 拒绝：' + s.msg;
+  });
+
+  await step('装备等级·暂不生效（规则之前的存档）：3 级的角色穿着 40 级稀有太刀、30 级稀有戒指、8 级头盔——读档不卸、存档不变；戒指和太刀词缀不算，太刀按 8 级普通太刀算伤害（平均成色、隐含中值），头盔照常；卡片写「暂不生效：先按 8 级普通武器算伤害」；读档提示一次「有 2 件装备等级不够」，看过不再提示；万魂旗的烬铸技 / 机制不生效；升级后自动生效（25 级戒指、35 级太刀）', async () => {
+    await loadRaw();
+    const keep = await ev(() => {
+      const bi = (t) => G.BASES.weapon.findIndex((b) => b.type === t);
+      const k = G.rollItem(40, 2, 'weapon', bi('katana')), ring = G.rollItem(30, 2, 'ring'), helm = G.rollItem(8, 1, 'helm');
+      const raw = JSON.parse(localStorage.getItem('cinder-abyss-save-v1'));
+      raw.equip = { weapon: k, ring, helm };
+      delete raw.tut.lvlnote;
+      const s = JSON.stringify(raw);
+      localStorage.setItem('cinder-abyss-save-v1', s);
+      return s;
+    });
+    // 真读档：重新载入页面（harness 跳过标题，开局读档）
+    await page.reload();
+    await install();
+    const r = await ev((keep) => {
+      const S = G.save, P = G.player, raw = JSON.parse(keep);
+      const out = { lvl: S.level, n: G.lvlIdleN, cnt: G.lvlOffCount() };
+      out.same = ['weapon', 'ring', 'helm'].every((k) => S.equip[k] && S.equip[k].uid === raw.equip[k].uid && JSON.stringify(S.equip[k].affixes) === JSON.stringify(raw.equip[k].affixes) && S.equip[k].ilvl === raw.equip[k].ilvl);
+      const k = S.equip.weapon, ring = S.equip.ring, helm = S.equip.helm;
+      const si = G.liveWeapon();
+      const bk = G.BASES.weapon[k.baseIdx];
+      out.si = { standIn: !!si.standIn, il: si.ilvl, aff: si.affixes.length, dmg: si.dmg.join('-'), want: G.weaponBaseDmg(k.baseIdx, 8).join('-'), imp: si.imp && si.imp.v, impWant: G.impMid(bk.imp, 8), type: G.wTypeOfItem(si) === G.wTypeOfItem(k) };
+      out.live = { ring: G.liveGear('ring'), helm: G.liveGear('helm') === helm };
+      out.dps = { live: +G.weaponStats(si).dps.toFixed(2), real: +G.weaponStats(k).dps.toFixed(2), used: +G.debug.summary().weapon.dps.toFixed(2) };
+      // 属性：和「等级要求不算」时比，正好少了戒指、太刀的全部，多了替身的隐含属性
+      const off = Object.assign({}, P.S);
+      G.debug.lvlFree(true);
+      const free = Object.assign({}, P.S);
+      G.debug.lvlFree(false);
+      const want = Object.assign({}, free);
+      const sub = (st, s) => { for (const x in st) want[x] = (want[x] || 0) + s * st[x]; };
+      sub(G.itemStats(ring), -1);
+      sub(G.itemStats(k), -1);
+      sub(G.itemStats(si), 1);
+      out.statBad = Object.keys(want).filter((x) => Math.abs((want[x] || 0) - (off[x] || 0)) > 1e-9).map((x) => x + ':' + off[x] + '≠' + want[x]);
+      out.ws = G.weaponSkill();
+      return out;
+    }, keep);
+    assert(r.lvl === 3 && r.n === 2 && r.cnt === 2 && r.same, '读档应不卸、不改，记下 2 件暂不生效：' + JSON.stringify(r));
+    assert(r.si.standIn && r.si.il === 8 && r.si.aff === 0 && r.si.dmg === r.si.want && r.si.imp === r.si.impWant && r.si.type, '太刀应按 8 级普通太刀算：' + JSON.stringify(r.si));
+    assert(r.live.ring === null && r.live.helm, '戒指不生效、头盔（8 级，需要 3 级）照常：' + JSON.stringify(r.live));
+    assert(r.dps.live < r.dps.real && r.dps.used === r.dps.live, '用的是替身的秒伤：' + JSON.stringify(r.dps));
+    assert(!r.statBad.length, '属性应正好少了戒指和太刀、多了替身的隐含属性：' + r.statBad.join(' '));
+    assert(r.ws === 'flashcut', '武器技照旧是太刀的：' + r.ws);
+    // 界面：装备格变灰、卡片写明
+    await page.keyboard.press('KeyI');
+    const cls = await ev(() => ['weapon', 'ring', 'helm'].map((k) => /\blvl-off\b/.test(document.querySelector('.eq[data-slot="' + k + '"]').className)).join());
+    assert(cls === 'true,true,false', '装备格：太刀、戒指变灰，头盔不变：' + cls);
+    await page.hover('.eq[data-slot="weapon"]');
+    let tip = await ev(() => document.getElementById('tip').innerText);
+    assert(tip.includes('需要等级 35（你现在 3 级）') && tip.includes('暂不生效：先按 8 级普通武器算伤害'), '太刀的提示不对：' + tip);
+    await page.hover('.eq[data-slot="ring"]');
+    tip = await ev(() => document.getElementById('tip').innerText);
+    assert(tip.includes('需要等级 25（你现在 3 级）') && tip.includes('暂不生效，升到 25 级后生效'), '戒指的提示不对：' + tip);
+    // 卸下戒指以后穿不回去
+    const re = await ev(() => { G.unequip('ring'); const it = G.save.bag.find((i) => i.slot === 'ring'); return { back: G.equip(it), ring: !!G.save.equip.ring }; });
+    assert(!re.back && !re.ring, '卸下的戒指等级不够，应穿不回去：' + JSON.stringify(re));
+    await ev(() => { G.ui.close(); const it = G.save.bag.find((i) => i.slot === 'ring'); G.save.bag.splice(G.save.bag.indexOf(it), 1); G.save.equip.ring = it; G.computeStats(); });
+    // 读档提示：一次
+    await ev(() => { delete G.save.tut.lvlnote; G.debug.hold(false); });
+    await until(() => G.ui.hints().current === 'lvlnote' && G.ui.hints().state === 'show' && document.getElementById('coach').classList.contains('on'), null, 30000).catch(() => { throw new Error('读档提示没有出现'); });
+    const note = await ev(() => document.getElementById('coach').innerText);
+    assert(note.includes('装备等级') && note.includes('有 2 件装备等级不够，暂不生效，升到需要的等级后自动生效'), '提示文字不对：' + note);
+    await until(() => G.ui.hints().current !== 'lvlnote', null, 40000).catch(() => { throw new Error('提示没有收起'); });
+    const seen = await ev(() => {
+      G.debug.hold(true);
+      const o = { tut: !!G.save.tut.lvlnote, n: G.lvlIdleN };
+      G.persist();
+      G.loadSave();
+      o.again = G.lvlIdleN;
+      return o;
+    });
+    assert(seen.tut && seen.n === 0 && seen.again === 0, '看过以后不再提示：' + JSON.stringify(seen));
+    // 万魂旗：烬铸技 / 机制暂不生效，退回魂幡的魂潮
+    const uq = await ev(() => {
+      const S = G.save;
+      const keepW = S.equip.weapon;
+      S.equip.weapon = G.rollUnique('wanhun', 30, 0.5);
+      G.computeStats();
+      const o = { ws: G.weaponSkill(), mech: G.player.uMech };
+      G.debug.setLevel(25);
+      o.ws25 = G.weaponSkill();
+      o.mech25 = G.player.uMech;
+      G.debug.setLevel(3);
+      S.equip.weapon = keepW;
+      G.computeStats();
+      return o;
+    });
+    assert(uq.ws === 'soultide' && uq.mech === null && uq.ws25 === 'soulhost' && uq.mech25 === 'soul', '万魂旗：3 级时魂潮、没有机制；25 级恢复烬铸技和机制：' + JSON.stringify(uq));
+    // 升级后自动生效：25 级戒指生效、太刀替身变 30 级；从 34 级打怪升到 35 级太刀生效
+    const lv = await ev(() => {
+      const S = G.save;
+      G.debug.setLevel(25);
+      const o = { ring: G.liveGear('ring') === S.equip.ring, si: G.liveWeapon().ilvl, cnt: G.lvlOffCount() };
+      G.debug.setLevel(34);
+      o.si34 = G.liveWeapon().standIn ? G.liveWeapon().ilvl : 0;
+      G.gainXp(G.xpNeed(S.level) - S.xp + 1);
+      o.lvl = S.level;
+      o.live = G.liveWeapon() === S.equip.weapon;
+      o.dps = +G.debug.summary().weapon.dps.toFixed(2);
+      o.real = +G.weaponStats(S.equip.weapon).dps.toFixed(2);
+      o.cnt35 = G.lvlOffCount();
+      return o;
+    });
+    assert(lv.ring && lv.si === 30 && lv.cnt === 1 && lv.si34 === 39 && lv.lvl === 35 && lv.live && lv.dps === lv.real && lv.cnt35 === 0, '升级后应自动生效：' + JSON.stringify(lv));
+    await ev(() => { G.holdSave(false); localStorage.clear(); });
+    return '替身 ' + r.si.dmg + '（原 ' + r.dps.real + ' 秒伤 → ' + r.dps.live + '），升到 35 级恢复';
+  });
+}
+
 async function lootWarmStep() {
   await step('掉落模型（列车 2）：启动预热就建好每一种掉落的模型（含追猎弓 / 冰弓 / 符文弓 / 提灯）——每种掉一次再画，几何体数不涨；换区以后再掉一遍也不涨', async () => {
     const drop = () =>

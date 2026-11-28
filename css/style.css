@@ -4211,6 +4211,12 @@ body.paused #reticle, body.paused #coach { display: none; }
 .tn.clsn .shape { stroke: #fff1d2; stroke-width: 3; }
 .tl.cls { font-size: 20px; font-weight: 700; fill: var(--c); paint-order: stroke; stroke: #0b0806; stroke-width: 4px; }
 .cell.cls-off { filter: grayscale(0.6); }
+/* 装备等级（item-level）：等级不够的格子变灰、角上的物品等级标红；穿着但暂不生效的卡片词缀行压暗 */
+.cell.lvl-off, .eq.lvl-off { filter: grayscale(0.6); }
+.cell.lvl-off .c-ilvl, .eq.lvl-off .c-ilvl { color: #ff8a76; }
+.ic-need { padding: 0 12px 4px; font-size: 12px; line-height: 18px; color: #d9b98a; }
+.ic-need.off { color: #ff9a86; }
+.icard.lvl-idle .ic-wpn, .icard.lvl-idle .ic-line, .icard.lvl-idle .ic-uq, .icard.lvl-idle .ic-perf { opacity: 0.5; }
 .sh-tabs { display: flex; gap: 6px; margin: 2px 0 8px; }
 .sh-tab { min-width: 40px; height: 26px; padding: 0 8px; font-size: 12.5px; color: var(--dim); background: #110c09; border: 1px solid var(--line); border-radius: 2px; cursor: pointer; }
 .sh-tab em { margin-left: 4px; font-style: normal; font-size: 11px; color: var(--faint); }
