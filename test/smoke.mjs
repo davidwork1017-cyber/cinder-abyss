@@ -25385,7 +25385,9 @@ async function classSteps() {
     const cls = await ev(() => G.save.cls === undefined && !('clsLock' in G.save));
     assert(cls, '测试 harness 的存档不该有职业字段');
     assert(a.n === b.n && a.n > 1000, 'Math.random 调用次数变了：main ' + a.n + ' / 现在 ' + b.n);
-    assert(a.json === b.json, '没有职业时掉落序列变了（长度 ' + a.json.length + ' / ' + b.json.length + '）');
+    // copy-pass 把稀有物品名的两个尾词改了名（挽歌 → 钩爪、低语 → 断刃，随机数取法和次数不变）：旧版本那边的物品名按新尾词换过再比
+    const ren = (s) => s.replace(/("name":"[^"]*?)挽歌"/g, '$1钩爪"').replace(/("name":"[^"]*?)低语"/g, '$1断刃"');
+    assert(ren(a.json) === b.json, '没有职业时掉落序列变了（长度 ' + a.json.length + ' / ' + b.json.length + '）');
     return '物品 400 + 掉落 ' + b.nLoot + ' 件 + 货架 30 次，随机数 ' + b.n + ' 次';
   });
 
