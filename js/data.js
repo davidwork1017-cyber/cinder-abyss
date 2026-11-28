@@ -2020,7 +2020,7 @@
     VC('blackhole').line = '黑洞开在你身上、跟着你走，每跳伤害 ' + pc(fo.dmg) + '，最多伤到离你最近的 ' + VC('blackhole').set.cap + ' 个；每 ' + fo.wave.iv + ' 秒把 ' + Math.round(SK.blackhole.radius * fo.radius * fo.wave.k) + ' 米内的敌人往你身边拽。';
     for (const rq of Object.keys(G.VARIANT_RELIC)) {
       const sid = G.VARIANT_RELIC[rq], V = G.VARIANTS[sid].c;
-      R[rq].mechDesc = '解锁 ' + SK[sid].name + '·' + V.name + '：' + V.line;
+      R[rq].mechDesc = '解锁 ' + SK[sid].name + '·' + V.name + '（戴上自动换上）：' + V.line;
       R[rq].mechAlt = '在技能页（G）选用，切换免费；摘下后退回原来的刻式。';
     }
     R.huixuan.mechAlt = '弓和左轮的普攻也会折返，回程伤害 ' + pc(d.back) + '、射程缩短 ' + pc(1 - d.range) + '（机炮、会爆炸的箭、万矢分出的箭除外）。' + R.huixuan.mechAlt;
@@ -2301,7 +2301,6 @@
   // 老角色的 maxTier 原样保留：已经开启的层级照常能进，只是在最高层级要打通新的末区才开下一层
   G.NEW_ZONE_NOTICE = {
     id: 'zone5', zone: 'rift', after: 'abyss',
-    html: '<b>新区域</b>：烬渊深处之后新增<b>坠星裂谷</b>（怪物等级 17 起）。已开的轮回层级保留；每层怪物等级改为 +20，在最高层级击败裂谷首领才开下一层。<kbd>M</kbd> 打开地图',
   };
   G.zoneNoticeFor = function (raw) {
     const N = G.NEW_ZONE_NOTICE;

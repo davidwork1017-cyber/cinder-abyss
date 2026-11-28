@@ -2606,7 +2606,7 @@
       if (i === 1) {
         binds += '<span class="bind locked" data-tip="txt:右键固定是武器普攻，不能绑别的技能">' + KEY_LABEL[i] + '</span>';
         // 右键改版时三格都满、被收起来的技能：标一下，点任意一个按键标签绑上就取出来
-        if (S.rmbKeep === id) binds += '<span class="bind locked kept" data-tip="txt:武器普攻改版：右键固定是普攻，这个技能原来在右键上、当时没有空格，先收在这里。点左键 / Q / E 绑上">收起</span>';
+        if (S.rmbKeep === id) binds += '<span class="bind locked kept" data-tip="txt:没绑按键：点左键 / Q / E 绑上">收起</span>';
         continue;
       }
       binds +=
@@ -2805,7 +2805,7 @@
     }
     // 职业（class-d2）：放不出来的宝石变灰，写明原因（别的职业的：改选到能用的职业就恢复）
     const blk = G.castBlock ? G.castBlock(id) : null;
-    const lockLine = blk ? '<div class="sk-lock"><i></i>' + blk.text + (blk.why === 'cls' ? ' · 还学着，换到能用的职业就恢复' : ' · 换上合适的武器就能放') + '</div>' : '';
+    const lockLine = blk ? '<div class="sk-lock"><i></i>' + blk.text + '</div>' : '';
     const vn = sk.vname ? '<i class="sk-vn">' + sk.vname + '</i>' : '';
     const P = {
       cls: 'skill-card' + (blk ? ' cls-off' : ''),
@@ -2917,7 +2917,7 @@
   }
   function skListHtml(k, g) {
     let h = skRow(BASIC_KEY(), k === BASIC_KEY()) + skRow(SK_W, k === SK_W) + g.known.map((id) => skRow(id, id === k)).join('');
-    if (g.off.length) h += '<div class="sm-title cls-group">其他职业<span>' + g.C.name + '用不了，还学着、辅助也还镶着，改选到能用的职业就恢复</span></div>' + g.off.map((id) => skRow(id, id === k)).join('');
+    if (g.off.length) h += '<div class="sm-title cls-group">其他职业<span>' + g.C.name + '用不了</span></div>' + g.off.map((id) => skRow(id, id === k)).join('');
     return h;
   }
   // 没学会的技能宝石：有无铭宝石时每个都能点（第一下选中，再点一次才用掉）
@@ -3062,7 +3062,7 @@
     let body;
     if (pick) body = pickerHtml();
     else {
-      const keep = S.rmbKeep === k ? '<div class="sk-anote"><i></i><span>武器普攻改版时收起的技能：放到' + slotName(0) + ' / ' + slotName(2) + ' / ' + slotName(3) + '就取出来</span></div>' : '';
+      const keep = S.rmbKeep === k ? '<div class="sk-anote"><i></i><span>没绑按键：放到' + slotName(0) + ' / ' + slotName(2) + ' / ' + slotName(3) + '就能用</span></div>' : '';
       body = P.lock + (P.up ? '<div class="sk-up">' + P.up + '</div>' : '') + keep + P.socks + P.body;
     }
     ui.foldAlt = false;
@@ -4597,7 +4597,7 @@
       const sk = G.SKILLS[id];
       const blk = G.castBlock ? G.castBlock(id) : null; // 职业（class-d2）：变灰的写明原因
       return '<div class="tcard slim' + (blk ? ' cls-off' : '') + '" style="--c:' + sk.color + '"><div class="tc-name">' + sk.name + '</div>' +
-        (blk ? '<div class="tc-lock">' + blk.text + '</div><div class="tc-desc">' + (blk.why === 'cls' ? '放不出来。还学着、辅助也还镶着，改选到能用的职业就恢复。' : '放不出来。换上合适的武器就能放。') + '</div>' : '') +
+        (blk ? '<div class="tc-lock">' + blk.text + '</div>' : '') +
         '<div class="tc-hint">拖到技能栏的格子里绑定按键</div></div>';
     }
     if (kind === 'sock') {
@@ -8427,54 +8427,6 @@
       done: (b) => G.player.flask.life < b.flask - 0.5 || lifeFrac() > 0.9,
     },
     {
-      // 旧存档第一次读进来（武器补上了伤害）：说一次攻击技能改为吃武器伤害
-      id: 'wmig', calm: true, note: true, max: 14,
-      html: '<b>武器改版</b>：攻击技能的伤害改取自<b>手中武器</b>，旧武器已按等级折算。杖和魂幡的武器伤害低，走攻击路线请换刃、双匕、战锤、太刀或长弓。每种武器自带一招 <kbd>R</kbd> 键<b>武器技</b>',
-      when: () => !!G.weaponMigrated,
-      done: () => false,
-    },
-    {
-      // 成长改版前的老角色第一次读进来：天赋盘扩大、宝石 / 武器 / 词缀不再封顶
-      id: 'growth', calm: true, note: true, max: 16,
-      get html() {
-        const free = G.passivePoints().free;
-        const n = Object.keys(G.TREE).length - 1;
-        return '<b>成长改版</b>：天赋盘扩大到 <b>' + n + '</b> 个节点，原有天赋全部保留' + (free > 0 ? '，还有 <b class="c-gold">' + free + '</b> 点可用（<kbd>P</kbd>）' : '') +
-          '。技能等级上限提到 ' + G.MAX_GEM_LEVEL + ' 级，武器伤害随物品等级成长，物品等级 31 起出现更高阶词缀。' +
-          '比怪物高 3 级以上时经验迅速减少，经验条已折算';
-      },
-      when: () => !!G.growthMigrated,
-      done: () => false,
-    },
-    {
-      // 读档时有辅助对技能的哪种刻式都用不上了（标签改过）：已经取下放回宝石栏，说一声去了哪
-      id: 'sockdrop', calm: true, note: true, max: 20,
-      get html() {
-        const L = (G.sockDropped || []).filter((d) => G.SUPPORTS[d.sup] && G.SKILLS[d.id]);
-        return '<b>辅助宝石</b>：' + L.map((d) => '「' + G.SUPPORTS[d.sup].name + '」').join('、') + '对所镶的技能不再适用，已取下放回宝石栏（<kbd>G</kbd>）';
-      },
-      when: () => !!(G.sockDropped && G.sockDropped.length),
-      done: () => false,
-    },
-    {
-      // 武器普攻改版（右键固定是武器普攻、裂石击删除）之前的存档第一次读进来：说清右键变了什么、原来的东西去了哪
-      id: 'basicmig', calm: true, note: true, max: 20,
-      get html() {
-        const kn = ['左键', '右键', 'Q', 'E'];
-        let h = '<b>武器普攻改版</b>：<kbd>右键</kbd>固定为武器自己的普攻（近战是连招，不耗魔力）。';
-        const cr = G.cleaveRefund;
-        if (cr) h += '<b>裂石击</b>已移除，退还一颗 <b class="c-teal">无铭技能宝石</b>' + (cr.sups && cr.sups.length ? '，辅助已取下' : '') + '。';
-        for (const m of G.rmbMigrated || []) {
-          const sk = G.SKILLS[m.id];
-          if (!sk) continue;
-          h += '「' + sk.name + '」' + (m.to >= 0 ? '移到 <kbd>' + kn[m.to] + '</kbd>' : '已收起（技能栏满），在技能页重新绑定') + '。';
-        }
-        return h;
-      },
-      when: () => !!(G.cleaveRefund || (G.rmbMigrated && G.rmbMigrated.length)),
-      done: () => false,
-    },
-    {
       id: 'move', basic: true, max: 40,
       known: () => coach.ever.moved > 5,
       get html() {
@@ -8568,102 +8520,6 @@
         const rw = rangedNow();
         return !rw || !rw.gauge.full;
       },
-    },
-    {
-      // 远程改版前的存档里有长弓：读档时改成了鹰眼长弓（箭雨换成了一矢穿心）
-      id: 'bowmig', calm: true, note: true, max: 16,
-      html: '<b>远程改版</b>：长弓分为追猎弓、鹰眼长弓、符文弓，你的长弓已改为<b>鹰眼长弓</b>（伤害与词缀不变）。' +
-        '命中积攒<b class="c-gold">专注</b>，满了按 <kbd>R</kbd> 放「一矢穿心」',
-      when: () => G.bowMigrated > 0,
-      done: () => false,
-    },
-    {
-      // 刻式第二版之前的存档：A / B 整个重做了，免费那一次还给了每个技能
-      id: 'variant2', calm: true, note: true, max: 16,
-      html: '<b>刻式重做</b>：A / B 刻式都换成了新打法，原选择按位置保留。每个技能可<b class="c-gold">免费重选一次</b>（<kbd>G</kbd>）',
-      when: () => G.variantRedone > 0,
-      done: () => false,
-    },
-    {
-      // 渊式之前的存档：身上戴着的渊契原来直接改技能打法，读档时换成了这个技能的渊式（G.rqMigrated，见 game.js 的 sanitize）
-      id: 'rqvar', calm: true, note: true, max: 16,
-      html: '<b>渊式</b>：改技能打法的渊契换成了技能的第三种刻式，已替你选上；摘下渊契退回原来的刻式（<kbd>G</kbd>）',
-      when: () => G.rqMigrated > 0,
-      done: () => false,
-    },
-    {
-      // 旋涡斩加了「每下最多 9 个」之前、选着旋涡斩的老存档：提示一次（见 game.js 的 wsNote）
-      id: 'wsnerf', calm: true, note: true, max: 14,
-      html: '<b>旋涡斩</b>：每下最多绞到离你最近的 9 个敌人，怪聚成一团时伤害约 −40%；分散的怪和单体不变',
-      when: () => G.whirlNerfed > 0,
-      done: () => false,
-    },
-    {
-      // 黑洞加了「每跳最多伤到最近的 N 个」之前、学了黑洞的老存档：提示一次（见 game.js 的 bhNote）；按这一刻生效的刻式说
-      id: 'bhnerf', calm: true, note: true, max: 14,
-      get html() {
-        return G.holeNerfNote(G.variantOf('blackhole'));
-      },
-      when: () => G.holeNerfed > 0,
-      done: () => false,
-    },
-    {
-      // 魂潮狂热改成 12 秒 +15% 之前、拿着魂幡的老存档：提示一次（见 game.js 的 stNote）
-      id: 'stfz', calm: true, note: true, max: 14,
-      html: '<b>魂潮</b>：狂热改为 12 秒、攻击与移动速度 +15%，按冷却放时一直都在，平均和原来一样',
-      when: () => G.frenzyNerfed > 0,
-      done: () => false,
-    },
-    {
-      // 铁水弹 / 雷楔 / 霜霰弹改成装填（imbue）之前学过它们的老存档：提示一次（见 game.js 的 imbNote）
-      id: 'imbnote', calm: true, note: true, max: 14,
-      html: '<b>铁水弹、雷楔、霜霰弹</b>改成了装填：按一下开着，枪和弓打出的子弹、箭都带上这种元素。宝石和等级都留着，换刻式免费一次',
-      when: () => G.imbueRedone > 0,
-      done: () => false,
-    },
-    {
-      // 渊式独骸加了「每刀最多砍到 N 个」之前、选着独骸的老存档：提示一次（见 game.js 的 dhNote）；个数读数据，百分比是同装备实测（16 只挤成一团）
-      id: 'dhnerf', calm: true, note: true, max: 14,
-      get html() {
-        return G.kingNerfNote();
-      },
-      when: () => G.kingNerfed > 0,
-      done: () => false,
-    },
-    {
-      // 渊式回旋加了「每程最多伤到 N 个」之前、选着回旋的老存档：提示一次（见 game.js 的 hxNote）；只有怪排成一线、一程穿过 N 个以上时才少
-      id: 'hxnerf', calm: true, note: true, max: 14,
-      get html() {
-        return G.boomNerfNote();
-      },
-      when: () => G.boomNerfed > 0,
-      done: () => false,
-    },
-    {
-      // 旧版双生坠：读档时升成四行（见 game.js 的 migrateTwin）
-      id: 'sxmig', calm: true, note: true, max: 16,
-      html: '<b>双生坠升级</b>：多了暴击伤害和总伤害两行，原有两行按原来的成色换算到新数值；效果改为「余响」',
-      when: () => G.twinMigrated > 0,
-      done: () => false,
-    },
-    {
-      // 第五区上线前就打通过烬渊深处的老存档：提示一次多了一个区域（文字在数据里；读档时 sanitize 按 G.zoneNoticeFor 把 G.newZoneNotice 置上）
-      get id() {
-        return (G.NEW_ZONE_NOTICE && G.NEW_ZONE_NOTICE.id) || 'zone5';
-      },
-      calm: true, note: true, max: 16,
-      get html() {
-        return (G.NEW_ZONE_NOTICE && G.NEW_ZONE_NOTICE.html) || '<b>新区域</b>：烬渊深处之后新增一个区域。<kbd>M</kbd> 打开地图';
-      },
-      when: () => !!G.newZoneNotice,
-      done: () => false,
-    },
-    {
-      // 熄烛冠巅峰改版之前的存档里有熄烛冠：读档时原地升级（见 game.js 的 migrateXizhu），提示一次
-      id: 'xzmig', calm: true, note: true, max: 14,
-      html: '<b>熄烛冠已升级</b>：原有词缀按原品质提到新数值（冰霜抗性改为生命回复），新增一条「暗域增伤」，机制换成「暗域」',
-      when: () => G.xizhuMigrated > 0,
-      done: () => false,
     },
     {
       id: 'poise', max: 30,
@@ -8771,7 +8627,6 @@
   }
   function coachShow(h, now) {
     const P = G.player;
-    if (coach.cur && coach.cur.note && coach.cur !== h) coachNoteDone(coach.cur.id); // 被紧急提示顶掉的改版说明也算看完
     coach.cur = h;
     coach.state = 'show';
     coach.t = 0;
@@ -8799,7 +8654,6 @@
   // 收起当前这条（到时间、被点掉、打起来了、开关关了）：下一条至少隔 COACH_GAP_MS
   function coachHide(now) {
     const h = coach.cur;
-    if (h && h.note) coachNoteDone(h.id);
     coach.cur = null;
     coach.state = '';
     coach.gapT = now + COACH_GAP_MS;
@@ -8820,60 +8674,6 @@
     G.save.tut[id] = 1;
     G.persist();
   }
-  // 改版说明收起时：清掉存档里「这条说明还没看过」的标记（读档时这些标记都先看 save.tut，出现那一刻已经不会再出了；
-  // 放到收起时再清，是为了刚读档、说明正亮着时内存里的存档和刚存下的一样）
-  function coachNoteDone(id) {
-    if (id === 'sxmig') {
-      G.save.twinMig = false;
-      G.twinMigrated = 0;
-    }
-    if (id === 'bowmig') G.save.bowMig = false;
-    if (id === 'xzmig') G.save.xzMig = false;
-    if (id === 'variant2') {
-      G.save.varNote = false;
-      G.variantRedone = 0;
-    }
-    if (id === 'rqvar') {
-      G.save.rqNote = false;
-      G.rqMigrated = 0;
-    }
-    if (id === 'wsnerf') {
-      G.save.wsNote = false;
-      G.whirlNerfed = 0;
-    }
-    if (id === 'bhnerf') {
-      G.save.bhNote = false;
-      G.holeNerfed = 0;
-    }
-    if (id === 'stfz') {
-      G.save.stNote = false;
-      G.frenzyNerfed = 0;
-    }
-    if (id === 'dhnerf') {
-      G.save.dhNote = false;
-      G.kingNerfed = 0;
-    }
-    if (id === 'imbnote') {
-      G.save.imbNote = false;
-      G.imbueRedone = 0;
-    }
-    if (id === 'hxnerf') {
-      G.save.hxNote = false;
-      G.boomNerfed = 0;
-    }
-  }
-  // 渊式独骸 / 回旋改版提示里的百分比（同装备实测，rulea-fix：独骸 16 只挤成一团；回旋 怪沿飞行方向排得密的那张图）
-  G.NERF_PCT = { king: 35, boom: 30 }; // 独骸 1091 → 693 / 1005 → 693（−36 / −31%）；回旋只在怪沿飞行方向排得密的那张图上少：−10%（截断口径）～ −31%（稳态口径），其余不变
-  G.kingNerfNote = () => '<b>独骸</b>：骸王每刀最多砍到 ' + (G.VARIANTS.thrall.c.set.king.cleave + 1) + ' 个敌人，怪聚成一团时伤害约 −' + G.NERF_PCT.king + '%；分散的怪和单体不变';
-  G.boomNerfNote = () => '<b>回旋</b>：利刃去程、回程各最多伤到 ' + G.VARIANTS.blade.c.set.boom.cap + ' 个敌人，怪沿一条线排得很密时伤害最多约 −' + G.NERF_PCT.boom + '%；一般的怪群、分散的怪和单体不变';
-  // 黑洞改版提示的那一句（v = 'o' / 'a' / 'b' / 'c'）。百分比是同装备实测（16 只挤成一团 / 10 只散开），上限读数据
-  G.holeNerfNote = function (v) {
-    const sk = G.skillVariant('blackhole', v), N = sk.cap;
-    const name = '<b>黑洞' + (v === 'o' ? '' : '·' + sk.vname) + '</b>：';
-    if (v === 'b') return name + '每跳最多伤到最近的 ' + N + ' 个敌人，坍缩最多砸 ' + sk.collapse.hit + ' 个；怪聚成一团时伤害约 −52%，分散的怪约 −23%，单体不变';
-    if (v === 'c') return name + '每跳最多伤到离你最近的 ' + N + ' 个敌人，怪聚成一团时伤害约 −44%，分散的怪约 −10%；单体不变';
-    return name + '每跳最多伤到最近的 ' + N + ' 个敌人，怪聚成一团时伤害约 −19%（团越大减得越多）；分散的怪和单体不变';
-  };
   // 面板里接着提示的那一句（当前提示与这个页签有关时）
   function coachBanner(tab) {
     const h = coach.cur;

@@ -733,6 +733,10 @@
     const hadVar = Object.keys(s.variants).length > 0 || Object.keys(G.VARIANTS).some((id) => s.skills[id] >= G.VARIANT_LVL);
     s.varNote = !s.tut.variant2 && ((oldGen && hadVar) || raw.varNote === true);
     G.variantRedone = s.varNote ? 1 : 0;
+    // 改版说明（读档后弹一次的那类提示）已经删掉（copy-pass）：这些「说明还没看过」的标记只剩旧键，写回一律 false。
+    // 迁移本身照做；G.weaponMigrated / G.bowMigrated 这些只记这次读档有没有迁移过（测试看它们），界面不再读
+    s.twinMig = s.bowMig = s.xzMig = false;
+    s.rqNote = s.wsNote = s.bhNote = s.stNote = s.dhNote = s.hxNote = s.imbNote = s.varNote = false;
     // 身上 / 背包里已有的烬铸武器也算拾到过（旧数据缺图鉴时补上）
     for (const it of s.bag.concat(s.equip.weapon ? [s.equip.weapon] : [])) if (it.rarity === 3) noteUnique(it, s);
     // 渊契图鉴：同上，只认 G.RELICS 的 id 和保底的键（渊契 id、'seal'）；旧存档没有这一项就是空的。
@@ -3306,7 +3310,6 @@
           if (cur === 'a' || cur === 'b') save.variantPrev[id] = cur;
           else delete save.variantPrev[id];
           save.variants[id] = 'c';
-          if (G.ui && G.ui.toast) toast(G.SKILLS[id].name + '换成了渊式「' + G.VARIANTS[id].c.name + '」，技能页可换回', G.RELIC_COLOR);
         }
       }
       const eff = G.variantOf(id);
