@@ -416,16 +416,16 @@
       alt: '至少挡 0.25 秒才反砍。反砍基础 ×1.6，挡下相当于最大生命 10% 的伤害多 +0.6，最多 +4。说不出方向的打击（罩在头上的圈）也算正面。',
     },
     // 燎地（skill-rework，2026-11-28 用户：「把燎地改为远程技能……上挑发射火属性伤害的熔岩碎片，短暂后爆炸或者敌人碰到爆炸」）：
-    //   上挑甩出 shard.n 块熔岩碎片，朝准星扇形抛出（左右各 spread°，落点 dmin–range 米，撞墙停），飞 fly 秒落地；
+    //   上挑甩出 shard.n 块熔岩碎片，落在准星那一处、横着排开（左右各 wide 米；离你 dmin–range 米，撞墙停），飞 fly 秒落地；
     //   飞行途中或落地后敌人碰到（离碎片 trig 米以内）就当场炸，不然落地 fuse 秒后炸。每块炸开半径 r，wm 倍武器伤害；一半是火（conv）。
     //   不位移（不再和闪袭重叠）。一个敌人可以挨几块（单体按 useMult 块算）
     scorch: {
       name: '燎地', icon: '燎', color: '#ff8a4a', tags: ['attack', 'area', 'phys', 'fire'], kind: 'scorch', clsOnly: true, conv: { fire: 0.5 }, bclip: 'attack2',
       wm: 1.2, time: 0.5, mana: 10, cd: 2.5, w: 1, kb: 0.8, poise: 14, stop: 40,
-      shard: { n: 3, spread: 14, range: 9, dmin: 2.5, fly: 0.45, fuse: 0.9, trig: 0.6, r: 2, size: 1 },
+      shard: { n: 3, wide: 1.4, range: 9, dmin: 2.5, fly: 0.45, fuse: 0.9, trig: 0.6, r: 2, size: 1 },
       useMult: 3, // 单体：3 块都落在它身边
       desc: '上挑甩出 3 块熔岩碎片（每块 ×1.2），碰到敌人或落地 0.9 秒后爆炸，半径 2 米。一半伤害是火焰。',
-      alt: '碎片朝准星扇形抛出，最远 9 米，撞墙就落下；从前排头顶飞过，往下落时才会碰炸。一个敌人可以挨好几块。冷却 2.5 秒。',
+      alt: '碎片落在准星附近横着排开（宽约 3 米），最远 9 米，撞墙就落下；从前排头顶飞过，往下落时才会碰炸。一个敌人可以挨好几块。冷却 2.5 秒。',
     },
     // 心火：把胸口的火引到兵器上，持续 hbuff.dur 秒（一按管一群怪；再按从头计时）：你的攻击至少 conv% 是火（物理补成火；化元已经转的算在里面、不叠加），
     //   你亲手打死的敌人炸成一小圈余烬（burst：半径 r、k 份心火的伤害，全火焰；余烬炸死的不再炸）。每秒最多炸 burst.cap 次。
@@ -1285,7 +1285,7 @@
         name: '燎原', pack: '碎片多、炸得小；落地烧一片',
         desc: '甩出 5 块小碎片（每块 ×1，半径 1.4 米），炸开的地方烧 6 秒。', alt: '火地半径 1.6 米，每 0.5 秒 ×0.1；最多同时 6 片，几片叠着只烧一份。',
         set: {
-          mech: 'patch', wm: 1, shard: { n: 5, spread: 26, range: 9, dmin: 2.5, fly: 0.45, fuse: 0.9, trig: 0.5, r: 1.4, size: 0.75 },
+          mech: 'patch', wm: 1, shard: { n: 5, wide: 2.4, range: 9, dmin: 2.5, fly: 0.45, fuse: 0.9, trig: 0.5, r: 1.4, size: 0.75 },
           patch: { r: 1.6, dur: 6, tick: 0.5, mult: 0.1, max: 6 }, useMult: 3.5, // 单体：约 3 块挨上（3 × 1）+ 站在火里（每秒 0.2、摊到每次约 0.5），≈ 原式 3 × 1.2
           tags: ['attack', 'area', 'phys', 'fire', 'duration'],
         },
@@ -1293,7 +1293,7 @@
       b: {
         name: '熔核', pack: '只甩一块；引信长、炸得大',
         desc: '只甩一块大熔核（×3.6），碰到敌人或落地 1.4 秒后炸开，半径 2.6 米。', alt: '炸开时把敌人往外推，削大量架势。',
-        set: { mech: 'core', wm: 3.6, kb: 1.8, poise: 40, stop: 70, shard: { n: 1, spread: 0, range: 9, dmin: 2.5, fly: 0.55, fuse: 1.4, trig: 0.7, r: 2.6, size: 1.8 }, useMult: 1 },
+        set: { mech: 'core', wm: 3.6, kb: 1.8, poise: 40, stop: 70, shard: { n: 1, wide: 0, range: 9, dmin: 2.5, fly: 0.55, fuse: 1.4, trig: 0.7, r: 2.6, size: 1.8 }, useMult: 1 },
       },
     },
     // 心火 A 护火：不转火、不炸，每次近战命中叠一层护火（每层受到的伤害 −dr%，最多 max 层，keep 秒没打中就全掉），

@@ -10618,7 +10618,7 @@
   G.braceState = () => (P.cast && P.cast.brace ? P.cast : null);
 
   // ---------- 燎地（skill-rework：远程，熔岩碎片） ----------
-  // 上挑那一下（出手帧）甩出 shard.n 块碎片：朝准星扇形排开，落点 dmin–range 米（撞墙落在墙前），飞 fly 秒。
+  // 上挑那一下（出手帧）甩出 shard.n 块碎片：落点在准星那一处横着排开（左右各 wide 米），离你 dmin–range 米（撞墙落在墙前），飞 fly 秒。
   // 每块：往下落的那一段（飞行的后 30%）/ 落地后有敌人碰到（离碎片 ≤ trig + 敌人半径）就当场炸，不然落地 fuse 秒后炸。一块只炸一次。
   // 同一次施放的几块之间不去重：一个敌人可以挨好几块（单体按 useMult 块算）。碎片的位置只看时间（不吃随机数）
   SKILL_FX.scorch = function (ctx, a) {
@@ -10626,11 +10626,14 @@
     const aim = P.cast && P.cast.id === ctx.id ? P.cast.aim : a.ang;
     const d = G.clamp(a.dist, S.dmin, S.range);
     const cast = { n: 0, at: -9 }; // 同一次施放：第一块炸开放全套特效，紧跟着的几块只放小的（cluster calm）
+    const ax = Math.sin(aim), az = Math.cos(aim);
     for (let i = 0; i < S.n; i++) {
+      // 落点在准星那一处横着排开（左右各 wide 米，按米不按角度：远近都是这么宽，贴脸时几块不会全砸在同一只身上），两边的往回收一点，排成一道弧
       const f = S.n > 1 ? i / (S.n - 1) - 0.5 : 0; // −0.5..0.5
-      const ang = aim + f * 2 * S.spread * DEG;
-      const dd = d * (1 - 0.12 * Math.abs(f) * 2); // 两边的落得近一点，排成一道弧
-      const L = Math.max(0.8, rayLen(P.x, P.z, ang, dd, 0.25));
+      const off = f * 2 * S.wide, back = d - 0.4 * Math.abs(f) * 2;
+      const tx = ax * back + az * off, tz = az * back - ax * off;
+      const ang = Math.atan2(tx, tz);
+      const L = Math.max(0.8, rayLen(P.x, P.z, ang, Math.hypot(tx, tz), 0.25));
       shards.push({ x0: P.x, z0: P.z, x1: P.x + Math.sin(ang) * L, z1: P.z + Math.cos(ang) * L, x: P.x, z: P.z, t: 0, fly: S.fly, fuse: S.fuse, ang, ctx, cast, id: ++shardSeq, landed: false });
     }
     fxOpt('scorchLift', P.x, P.z, aim, 1.2);
