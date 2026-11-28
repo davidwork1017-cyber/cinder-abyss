@@ -1484,8 +1484,10 @@
   // 一键分解的范围：0 普通，1 含魔法，2 含稀有（含稀有时魔法也算上）
   const bulkCap = () => (G.save.opts.salvageRare ? 2 : G.save.opts.salvageMagic ? 1 : 0);
   // 换装评估为 ▲（装备后更强）的稀有物品留下，不一键分解（评估只读，和浮窗里的是同一个）
+  // 等级不够的稀有物品（item-level）没法评估，也留下：升级后可能用得上，不在一键分解里悄悄分掉
   const bulkKeep = (it) => {
     if (it.rarity !== 2) return false;
+    if (lvlOff(it)) return true;
     const v = verdict(it);
     return !!v && v.badge === 'up';
   };
@@ -1512,10 +1514,12 @@
   function bulkKeepText() {
     const bag = G.save.bag;
     const lk = bag.filter((it) => it.lk && it.rarity <= 2).length;
-    const up = bag.filter((it) => it.rarity === 2 && !it.lk && bulkKeep(it)).length;
+    const up = bag.filter((it) => it.rarity === 2 && !it.lk && !lvlOff(it) && bulkKeep(it)).length;
+    const lv = bag.filter((it) => it.rarity === 2 && !it.lk && lvlOff(it)).length;
     const top = bag.filter((it) => it.rarity >= 3).length;
     const parts = [];
     if (up) parts.push('更强（▲）的稀有 ' + up + ' 件');
+    if (lv) parts.push('等级不够的稀有 ' + lv + ' 件');
     if (lk) parts.push('锁定的 ' + lk + ' 件');
     if (top) parts.push('烬铸 / 渊契 ' + top + ' 件');
     return BULK_ARM_MS / 1000 + ' 秒内再点一次确认。' + (parts.length ? '会留下：' + parts.join('、') : '');
