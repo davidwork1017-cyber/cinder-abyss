@@ -25951,11 +25951,16 @@ async function classSteps() {
 // 以后的版本给存档加了字段（比如职业 cls），旧版本读档时会丢掉它们，这是退回旧代码时预期的，多出的字段在步骤结果里列出来
 const OLD_SAVE_BUILD = '2c0ec73';
 // 新代码的存档 a 和旧版本的存档 b（都是 JSON 文本）：{ ok：b 里每个字段在 a 里 JSON 相同，exact：整份一字不差，extra：a 多出的字段，bad：不同的字段 }
+// 改版说明删掉之后（copy-pass），「说明还没看过」的标记新代码一律写 false：旧版本里这几个键只比「新代码写的是 false」，
+// 整份一字不差也按旧版本的这几个键换成 false 之后比；别的字段照旧逐个相同
+const NOTE_KEYS = ['twinMig', 'bowMig', 'xzMig', 'rqNote', 'wsNote', 'bhNote', 'stNote', 'dhNote', 'hxNote', 'imbNote', 'varNote'];
 function saveVsOld(a, b) {
   const A = JSON.parse(a), B = JSON.parse(b);
-  const bad = Object.keys(B).filter((k) => JSON.stringify(A[k]) !== JSON.stringify(B[k]));
+  const bad = Object.keys(B).filter((k) => (NOTE_KEYS.includes(k) ? A[k] !== false : JSON.stringify(A[k]) !== JSON.stringify(B[k])));
   const extra = Object.keys(A).filter((k) => !(k in B));
-  return { ok: !bad.length, exact: a === b, extra, bad };
+  const B2 = JSON.parse(b);
+  for (const k of NOTE_KEYS) if (k in B2) B2[k] = false;
+  return { ok: !bad.length, exact: a === b || a === JSON.stringify(B2), extra, bad };
 }
 const sameAsOld = (a, b) => {
   const r = saveVsOld(a, b);
