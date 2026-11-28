@@ -17,16 +17,22 @@
   const TAU = Math.PI * 2;
   G.openMap = true;
   // 文案：开放式地图没有「路」，首领在烬塔下（小地图上的橙色尖塔）。主线第 1 步、开场卡片在这里改；新手提示、帮助页在 ui.js 按 G.openMap 选
-  {
-    const q = G.QUEST && G.QUEST.find((x) => x.id === 'ash_gate');
-    if (q) {
-      q.l1 = '穿过荒原找到首领';
-      q.l2 = '首领在烬塔下，看小地图上的橙色尖塔';
+  const TXT = {
+    quest: G.QUEST && G.QUEST.find((x) => x.id === 'ash_gate'),
+    old: null, intro: null,
+    on: { l1: '穿过荒原找到首领', l2: '首领在烬塔下，看小地图上的橙色尖塔', intro: '往小地图上的橙色尖塔走，击败塔下的首领。' },
+    off: { intro: '沿着路一直向前，击败盘踞在尽头的首领。' },
+  };
+  if (TXT.quest) TXT.old = { l1: TXT.quest.l1, l2: TXT.quest.l2 };
+  for (const p of document.querySelectorAll('p')) if (p.innerHTML.indexOf(TXT.off.intro) >= 0) TXT.intro = p;
+  function applyText(on) {
+    if (TXT.quest && TXT.old) {
+      TXT.quest.l1 = on ? TXT.on.l1 : TXT.old.l1;
+      TXT.quest.l2 = on ? TXT.on.l2 : TXT.old.l2;
     }
-    for (const p of document.querySelectorAll('p')) {
-      if (p.innerHTML.indexOf('沿着路一直向前，击败盘踞在尽头的首领。') >= 0) p.innerHTML = p.innerHTML.replace('沿着路一直向前，击败盘踞在尽头的首领。', '往小地图上的橙色尖塔走，击败塔下的首领。');
-    }
+    if (TXT.intro) TXT.intro.innerHTML = TXT.intro.innerHTML.replace(on ? TXT.off.intro : TXT.on.intro, on ? TXT.on.intro : TXT.off.intro);
   }
+  applyText(true);
 
   const OPEN = {
     fw: [122, 134], fh: [160, 172], // 场地（不含起点凹口、首领场地）：可走约 1.3–1.5 万 m²（现在的 2.6–3 倍）；纵深大，主路线 260–330 m
@@ -1074,8 +1080,17 @@
     if (ASH.fx) ASH.fx(dt, D, ctx);
     revealTick();
   }
-  ZONE_TERRAIN.ash = { gen: openGen, dress: openDress, fx: openFx, tick: ASH.tick };
+  const OPEN_T = { gen: openGen, dress: openDress, fx: openFx, tick: ASH.tick };
+  ZONE_TERRAIN.ash = OPEN_T;
   W.openOrigAsh = ASH;
+  // 运行时开关（测试用：原来第 1 区生成器的那几步关掉开放式地图跑，跑完再打开）。关掉以后进区就是原来的布局，文案也换回去；下次进区生效
+  W.openMapSet = function (on) {
+    on = !!on;
+    ZONE_TERRAIN.ash = on ? OPEN_T : ASH;
+    G.openMap = on;
+    applyText(on);
+    return on;
+  };
 
   // ---------- 小地图迷雾：走过的地方才显示（4 m 一格，半径 26 m），地标一直显示（框外的画在边上当指向） ----------
   const FOG = { cell: 4, r: 26, grid: null, base: null, nx: 0, nz: 0, x0: 0, z0: 0, dirty: false, t: 0, seen: 0, total: 0, zone: null };

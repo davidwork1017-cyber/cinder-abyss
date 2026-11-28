@@ -23348,6 +23348,181 @@ async function mainBody() {
     return r.n + ' 个种子都过；怪 ' + r.mobs + '（精英 ' + r.elites + '）、宝箱 ' + r.chests + '；灼烧 怪 -' + Math.round(r.burn.mob) + ' 玩家 -' + Math.round(r.burn.player);
   });
 
+  // ---------- 开放式地图（map-open）：第 1 区默认 ----------
+  await step('开放式地图：W.genLayout 对 20 个种子都通过校验；0 条死路、可走 1.1–1.7 万 m²、熔岩河 2–3 座桥（三股路线由生成器自查）；同一种子哈希相同', async () => {
+    const r = await ev(() => {
+      const W = G.world, out = { bad: [], n: 0, area: [], dead: 0, bridges: [], hash: null };
+      for (let s = 1; s <= 20; s++) {
+        let g;
+        try {
+          g = W.genLayout('ash', s * 7919 + 13);
+        } catch (e) {
+          out.bad.push(s + '：生成器出错 ' + e.message);
+          continue;
+        }
+        out.n++;
+        if (!g.ok) out.bad.push(g.seed + '：' + g.why.join('；'));
+        if (!g.spec.open) out.bad.push(g.seed + '：不是开放式地图');
+        else {
+          out.area.push(Math.round(g.area));
+          out.dead += g.spec.open.deadEnds.length;
+          out.bridges.push(g.spec.feats.filter((f) => f.kind === 'bridge').length);
+        }
+      }
+      const a = W.genLayout('ash', 4242), b = W.genLayout('ash', 4242);
+      out.hash = [a.hash, b.hash];
+      return out;
+    });
+    assert(r.n === 20 && !r.bad.length, '有种子没通过：' + r.bad.slice(0, 5).join(' | '));
+    assert(r.dead === 0, '开放式地图不该有死路：' + r.dead);
+    assert(r.area.every((x) => x >= 11000 && x <= 17000), '可走面积应在 1.1–1.7 万 m²：' + r.area.join(','));
+    assert(r.bridges.every((n) => n >= 2 && n <= 3), '熔岩河应有 2–3 座桥：' + r.bridges.join(','));
+    assert(r.hash[0] === r.hash[1], '同一种子的布局哈希应相同：' + r.hash.join(' / '));
+    return '面积 ' + Math.min(...r.area) + '–' + Math.max(...r.area) + ' m²，桥 ' + r.bridges.join('');
+  });
+  await step('开放式地图：怪群懒生成——瞬移过去和绕路走过去刷出来的同一群一模一样；刷怪不取全局随机数、建模型不取模拟随机数、Math.random 都换回来了', async () => {
+    const r = await ev(() => {
+      G.debug.hold(true);
+      const W = G.world, P = G.player, S = G.state, god0 = !!P.god;
+      G.debug.god(true);
+      const mk = (a) => () => {
+        a = (a + 0x6d2b79f5) >>> 0;
+        let t = a;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+      const orig = Math.random;
+      let cnt = 0;
+      const enter = () => {
+        const base = mk(4711);
+        Math.random = () => (cnt++, base());
+        G.debug.zoneSeed(20251128);
+        G.enterZone(0, 0);
+      };
+      const snap = (pk) => pk.list.map((m) => m.e && [m.e.type, +m.e.x.toFixed(3), +m.e.z.toFixed(3), m.e.elite, m.e.maxHp, +m.e.ang.toFixed(5), +m.e.blinkCd.toFixed(5), m.e.level].join(':')).join('|');
+      const out = {};
+      try {
+        enter();
+        const LZ = W.openLazy;
+        out.planned = LZ.members.length;
+        out.atEntry = S.enemies.filter((e) => !e.isBoss).length;
+        let pi = -1, bd = -1;
+        LZ.packs.forEach((pk, i) => {
+          const d = Math.hypot(pk.x - P.x, pk.z - P.z);
+          if (!pk.done && d > bd) (bd = d), (pi = i);
+        });
+        out.far = Math.round(bd);
+        const pkA = LZ.packs[pi];
+        out.beforeA = pkA.list.some((m) => m.e);
+        T.tp(pkA.x + 30, pkA.z);
+        G.tick(1 / 60);
+        const A = snap(pkA);
+        const c0 = cnt, v0 = LZ.stats.vis, f0 = LZ.stats.restoreFail;
+        out.rest = G.spawnAllPlanned();
+        out.globalDraws = cnt - c0;
+        out.vis = LZ.stats.vis - v0;
+        out.restoreFail = LZ.stats.restoreFail - f0;
+        out.order = S.enemies.filter((e) => e.planIdx !== undefined).every((e, i, a) => !i || a[i - 1].planIdx < e.planIdx);
+        // 第二次：同一个种子、同一串随机数进区，沿备选路线慢慢走过去（每步 7.2 m/s，路上的怪照常醒）
+        enter();
+        const LZ2 = W.openLazy, pkB = LZ2.packs[pi];
+        const route = (W.openAlt(2)[1] || W.openRouteLine()).concat([[pkB.x + 30, pkB.z]]);
+        let steps = 0;
+        for (let i = 1; i < route.length && !pkB.done && steps < 60 * 240; i++) {
+          for (;;) {
+            const dx = route[i][0] - P.x, dz = route[i][1] - P.z, d = Math.hypot(dx, dz);
+            if (d < 0.3 || pkB.done) break;
+            const k = Math.min(1, 0.12 / d);
+            T.tp(P.x + dx * k, P.z + dz * k);
+            G.tick(1 / 60);
+            steps++;
+          }
+        }
+        out.steps = steps;
+        out.same = pkB.done && snap(pkB) === A;
+      } finally {
+        Math.random = orig;
+        G.debug.god(god0);
+        G.debug.zoneSeed(null);
+        G.enterZone(0, 0);
+      }
+      out.restored = Math.random === orig;
+      return out;
+    });
+    assert(r.planned > 100 && r.atEntry < r.planned, '应当只刷起点附近的怪：' + JSON.stringify(r));
+    assert(!r.beforeA && r.far > 100, '最远的那群进区时不该刷出来：' + JSON.stringify(r));
+    assert(r.same, '两条路走过去刷出来的同一群应一模一样：' + JSON.stringify(r));
+    assert(r.globalDraws === 0 && r.vis === 0 && r.restoreFail === 0 && r.restored, '刷怪不该动全局随机数 / 画面代码不该取 Math.random：' + JSON.stringify(r));
+    assert(r.order, '刷出来的怪应按建区顺序排在怪物列表里：' + JSON.stringify(r));
+    return '计划 ' + r.planned + ' 只，进区刷 ' + r.atEntry + ' 只；最远一群 ' + r.far + ' m，绕路 ' + r.steps + ' 步';
+  });
+  await step('开放式地图：起点 → 主路线 → 首领走一遍——一路能走，首领在场地里醒，打死后开传送门，主线第 1 步完成', async () => {
+    const r = await ev(() => {
+      G.debug.hold(true);
+      const W = G.world, P = G.player, S = G.state, god0 = !!P.god;
+      G.debug.god(true);
+      const out = { blocked: 0 };
+      try {
+        G.debug.zoneSeed(20251128);
+        G.enterZone(0, 0);
+        const z = S.zone, route = W.openRouteLine(), q0 = G.save.quest ? G.save.quest.n : null;
+        out.open = !!z.spec.open;
+        let steps = 0;
+        for (let i = 1; i < route.length && steps < 60 * 150; i++) {
+          for (;;) {
+            const dx = route[i][0] - P.x, dz = route[i][1] - P.z, d = Math.hypot(dx, dz);
+            if (d < 0.3) break;
+            const k = Math.min(1, 0.12 / d), nx = P.x + dx * k, nz = P.z + dz * k;
+            if (!W.walkable(nx, nz, 0.3)) out.blocked++;
+            T.tp(nx, nz);
+            G.tick(1 / 60);
+            steps++;
+            for (const e of S.enemies) if (!e.dead && !e.isBoss && Math.hypot(e.x - P.x, e.z - P.z) < 2.5) G.killEnemy(e);
+          }
+        }
+        out.steps = steps;
+        G.debug.step(1);
+        out.awake = !!(S.boss && S.boss.awake);
+        out.inArena = W.inArena(P.x, P.z);
+        if (S.boss) G.killEnemy(S.boss);
+        G.debug.step(3);
+        out.portal = !!S.portal;
+        out.quest = [q0, G.save.quest ? G.save.quest.n : null];
+      } finally {
+        G.debug.god(god0);
+        G.debug.zoneSeed(null);
+        G.enterZone(0, 0);
+      }
+      return out;
+    });
+    assert(r.open && r.blocked === 0, '主路线应一路能走：' + JSON.stringify(r));
+    assert(r.inArena && r.awake && r.portal, '走到场地里首领应醒，打死后应开传送门：' + JSON.stringify(r));
+    assert(r.quest[1] > r.quest[0], '主线第 1 步应完成：' + JSON.stringify(r));
+    return r.steps + ' 步（' + Math.round(r.steps / 60) + ' 秒）走到首领';
+  });
+  await step('开放式地图：?openmap=0 关掉——不加载 openmap.js，第 1 区回到原来的房间 + 走廊布局（熔岩河、浅滩），文案换回「沿路」', async () => {
+    if (browser) await browser.close().catch(() => {});
+    ({ browser, page, errors } = await launch({ width: 1280, height: 800, url: GAME_URL + '?openmap=0' }));
+    await install();
+    const r = await ev(() => {
+      G.debug.zoneSeed(20251118);
+      G.enterZone(0, 0);
+      const z = G.state.zone, q = G.QUEST.find((x) => x.id === 'ash_gate');
+      const out = { flag: !!G.openMap, script: !!document.querySelector('script[src="js/openmap.js"]'), open: !!z.spec.open, river: z.feats.some((f) => f.kind === 'river'), ford: z.feats.some((f) => f.kind === 'ford'), l1: q.l1, lazy: !!G.spawnAllPlanned };
+      G.debug.zoneSeed(null);
+      return out;
+    });
+    if (browser) await browser.close().catch(() => {});
+    ({ browser, page, errors } = await launch({ width: 1280, height: 800 }));
+    await install();
+    const d = await ev(() => ({ flag: !!G.openMap, open: !!(G.state.zone.spec && G.state.zone.spec.open) }));
+    assert(!r.flag && !r.script && !r.open && r.river && r.ford && !r.lazy, '?openmap=0 应回到原来的布局：' + JSON.stringify(r));
+    assert(r.l1 === '沿路走到荒原尽头', '?openmap=0 的主线文案应是原来的：' + r.l1);
+    assert(d.flag && d.open, '不带参数应是开放式地图：' + JSON.stringify(d));
+    return '关掉：原来的布局；默认：开放式地图';
+  });
+
   await step('区域 frost 布局：20 个种子都通过校验 + 进区刷怪正常 + 首领门外重生；浅水 / 裂开的薄冰减速，薄冰有预警；深水挡人不挡子弹', async () => {
     const r = await ev(() => {
       G.debug.hold(true);
