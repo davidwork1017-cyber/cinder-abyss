@@ -3011,7 +3011,8 @@
 
   W.init = function () {
     const canvas = document.getElementById('gl');
-    renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    // 像素画面（js/pixel.js，开机时就定）：场景画进低分辨率目标，画布上只有两道全屏的放大，画布的多重采样用不上（手机上画布放大到 2 倍目标时，4× 多重采样白占几十 MB）
+    renderer = new T.WebGLRenderer({ canvas, antialias: !(window.CA_LAB && window.CA_LAB.px && W.pxRender), powerPreference: 'high-performance' });
     renderer.outputColorSpace = T.SRGBColorSpace;
     // 卡通色调曲线（保持色相的高光肩部 + 饱和度，见 TOON / patchToonChunks），代替 ACES：ACES 会把中间调压灰、把饱和色洗淡
     renderer.toneMapping = T.CustomToneMapping;
