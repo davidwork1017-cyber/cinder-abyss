@@ -1073,6 +1073,7 @@ const FUNC_BLOCKS = [
       await d2b2Steps(); // 职业 D2b-2（class-d2b2）
       await imbueSteps(); // 装填 / 散钉 / 反冲弹 / 绊雷（imbue 批）
       await lootWarmStep(); // 掉落模型都在启动预热里建好（列车 2）
+      await labSteps(); // 设置 → 实验：像素画面 / 开放式荒原（style-pixel / map-open）
     },
   },
 ];
@@ -4557,12 +4558,54 @@ async function mainBody() {
           spinMin = Math.min(spinMin, P.gun.spin);
         }
         G.input.mouse.b[2] = false;
+        // turret-align：每帧量一次画出来的炮管（实例矩阵 × 炮管尖 / 炮管轴）和射线：起点、方向、画到多远、转向中压暗了没有
+        G.world.turretProbe = true;
+        const al = { n: 0, dW: 0, ang: 0, rPx: 0, pastMin: 1e9, pastMax: -1e9, overLen: 0, kAmin: 1, kAend: 1 };
+        const M4 = new THREE.Matrix4(), tip = new THREE.Vector3(), ax = new THREE.Vector3(), bd = new THREE.Vector3();
+        const probe = (dist) => {
+          for (const tu of G.turretList()) {
+            const h = tu.fx;
+            if (!h || !h.on || !h.pb || !h.pbB) continue;
+            M4.fromArray(h.pb.m);
+            tip.fromArray(h.pb.tip).applyMatrix4(M4);
+            ax.fromArray(h.pb.ax).transformDirection(M4);
+            const b = h.pbB;
+            bd.set(b[3] - b[0], b[4] - b[1], b[5] - b[2]).normalize();
+            al.n++;
+            al.dW = Math.max(al.dW, Math.hypot(b[0] - tip.x, b[1] - tip.y, b[2] - tip.z));
+            al.ang = Math.max(al.ang, (Math.acos(Math.min(1, bd.dot(ax))) * 180) / Math.PI);
+            // 画出来的外焰带子（实例矩阵）的起点，在画面上离炮管尖多远（带子摊在镜头平面里，长度不对时起点会跑到炮管后面）
+            const ps = G.world.project(h.pbR[0], h.pbR[1], h.pbR[2]), pt = G.world.project(tip.x, tip.y, tip.z);
+            al.rPx = Math.max(al.rPx, Math.hypot(ps.x - pt.x, ps.y - pt.y));
+            al.kAmin = Math.min(al.kAmin, h.kA);
+            al.kAend = h.kA;
+            const vis = Math.hypot(b[3] - tu.x, b[5] - tu.z);
+            if (vis > tu.len + 0.01) al.overLen++;
+            if (!dist) continue;
+            // 线上最远的敌人（和 enemiesInLine 同一个判法）：射线画到它的中心再往后不到 1 米
+            const sn = Math.sin(tu.ang), cs = Math.cos(tu.ang);
+            let far = -1;
+            for (const e of S.enemies) {
+              if (e.dead) continue;
+              const dx = e.x - tu.x, dz = e.z - tu.z, along = dx * sn + dz * cs;
+              if (along < -e.r || along > tu.len + e.r || Math.abs(dx * cs - dz * sn) > G.SKILLS.meltray.turret.width / 2 + e.r) continue;
+              far = Math.max(far, along);
+            }
+            if (far > 0) {
+              al.pastMin = Math.min(al.pastMin, vis - Math.min(tu.len, far)); // 到得了那个敌人（被墙截短时到 len）
+              al.pastMax = Math.max(al.pastMax, vis - far); // 也不再往后伸出去（最多 1 米）
+            }
+          }
+        };
         const L0 = G.turretList();
         out.cast = { n: L0.length, casts: (S.stats.turretCasts || 0) - casts0, heat: +heatAt.toFixed(2), heatNow: +P.gauge.heat.toFixed(1), rangedAfter, spinMin: +spinMin.toFixed(2), side: L0.map((t) => Math.sign(+(t.z - P.z).toFixed(2))).sort().join(','), near: L0.every((t) => Math.hypot(t.x - P.x, t.z - P.z) < 2.2) };
         // 0.6 秒：没有集火目标 → 打最近的（一排木桩的头一个），射线贯穿整排（gun-gauge：炮台只活 3 秒，各段缩短）
         S.focusT = 0;
         const TD = G.SKILLS.meltray.turret.dur;
-        RW.run(60 * 0.6, aimR);
+        for (let i = 0; i < 36; i++) {
+          RW.run(1, aimR);
+          probe(i >= 12);
+        }
         out.line = line.map((e) => Math.round(e.maxHp - e.hp));
         out.offPre = Math.round(off.maxHp - off.hp);
         out.far = Math.round(far.maxHp - far.hp);
@@ -4575,7 +4618,11 @@ async function mainBody() {
         const t0 = L0[0], want = Math.atan2(off.x - t0.x, off.z - t0.z);
         out.turnGap = +Math.abs(Math.atan2(Math.sin(want - t0.ang), Math.cos(want - t0.ang))).toFixed(2);
         const offA = off.hp;
-        RW.run(60 * 0.8, aimR);
+        for (let i = 0; i < 48; i++) {
+          RW.run(1, aimR);
+          probe(false);
+        }
+        out.align = Object.fromEntries(Object.entries(al).map(([k, v]) => [k, +v.toFixed(3)]));
         out.tgtOff = L0.every((t) => t.tgt === off);
         out.offHit = Math.round(offA - off.hp);
         // 目标死了：重新挑（回到那排木桩）
@@ -4642,6 +4689,7 @@ async function mainBody() {
         out.wild.splash = (S.stats.wildSplash || 0) - sp0;
         out.wild.pair = Math.round(pair.maxHp - pair.hp);
       } finally {
+        G.world.turretProbe = false;
         G.BUILDUP.th = th0;
         G.input.keys.KeyD = false;
         save.equip.weapon = keepW;
@@ -4654,6 +4702,12 @@ async function mainBody() {
     assert(r.cast.rangedAfter >= 14 && r.cast.spinMin === 1, '放炮台时右键扫射不该断、机炮转速不掉：' + JSON.stringify(r.cast));
     assert(r.line.every((v) => v > 0) && r.offPre === 0 && r.far === 0, '炮台应打最近的敌人、射线贯穿那一排，不打别处的：' + JSON.stringify(r));
     assert(r.bu.fire > 0 && r.bu.light > 0, '炮台的射线应同时累积火与雷的异常值：' + JSON.stringify(r.bu));
+    // turret-align：射线起点 = 画出来的炮管尖（≤ 2 厘米，画出来的带子起点在画面上 ≤ 3 像素）、方向 = 炮管方向（≤ 0.5°）；只画到线上最远的敌人后面一点（不再整条伸到墙）、不超过 len；
+    // 转向集火目标的途中压暗（kA < 0.5），转到位后恢复
+    const A = r.align;
+    assert(A.n >= 100 && A.dW <= 0.02 && A.ang <= 0.5 && A.rPx <= 3, '炮台的射线应从画出来的炮管口起、顺着炮管走：' + JSON.stringify(A));
+    assert(A.overLen === 0 && A.pastMin >= -0.05 && A.pastMax <= 1, '射线应画到线上最远的敌人后面一点为止（不超过 len）：' + JSON.stringify(A));
+    assert(A.kAmin < 0.5 && A.kAend === 1, '炮台转向集火目标的途中射线应压暗、转到位后恢复：' + JSON.stringify(A));
     assert(r.turnGap > 0.5 && r.tgtOff && r.offHit > 0, '有集火目标时炮台应转过去打它（转向有上限、不瞬间对准）：' + JSON.stringify(r));
     assert(r.reTarget.offDead && r.reTarget.line0 > 0, '目标死了炮台应重新挑：' + JSON.stringify(r.reTarget));
     assert(r.after === 0 && r.afterDmg === 0, '到时间后炮台应收起、不再出伤害：' + JSON.stringify(r));
@@ -4661,7 +4715,7 @@ async function mainBody() {
     assert(r.nova.hit.every((v) => v > 0) && r.nova.far === 0 && r.nova.heat === 0 && r.nova.fields === 1 && r.nova.burn > 0, '焚天炎爆不对：' + JSON.stringify(r.nova));
     assert(r.wsU === 'wildfire' && r.wild.on && r.wild.heat === 0 && r.wild.during && !r.wild.end && r.wild.moved > 3, '乱射应开启、翻滚不断、照常走动、2 秒后结束：' + JSON.stringify(r.wild));
     assert(r.wild.hit.filter((v) => v > 0).length >= 2 && r.wild.shots >= 18 && r.wild.splash > 0 && r.wild.pair > 0, '乱射应自动打身边的敌人、弹片波及旁边的：' + JSON.stringify(r.wild));
-    return '炮台 ' + r.line.join('/') + '（转向差 ' + r.turnGap + '，集火 ' + r.offHit + '）· 炎爆 ' + r.nova.hit.join('/') + ' + 火场 ' + r.nova.burn + ' · 乱射 ' + r.wild.shots + ' 发';
+    return '炮台 ' + r.line.join('/') + '（转向差 ' + r.turnGap + '，集火 ' + r.offHit + '；射线离炮管口 ' + A.dW + ' 米 / 画面上 ' + A.rPx + ' 像素、偏 ' + A.ang + '°，画过最远的敌人 ' + A.pastMin + '～' + A.pastMax + ' 米，转向时亮度 ' + A.kAmin + '）· 炎爆 ' + r.nova.hit.join('/') + ' + 火场 ' + r.nova.burn + ' · 乱射 ' + r.wild.shots + ' 发';
   });
 
   await step('熔光炮台按机炮普攻折算：两座炮台打满 3 秒、都打在同一个木桩上，合计约等于机炮普攻扫射 basicSec 秒（不镶辅助、转满之后的秒伤），物品等级 10 和 40（带上附加伤害与攻速）都成立；技能卡上的「两座合计」和实际打出来的对得上', noRes(async () => {
@@ -24877,6 +24931,82 @@ async function d2b2Steps() {
 // 铁水弹 / 雷楔 / 霜霰弹改成开关式的装填；散钉拿枪按右键折算、7 枚；反冲弹命中炸开；绊雷连爆 / 到时炸。设计稿 game-workspace/notes/imbue/design-note.md
 // 列车 2：webkit 内存一步（三圈后几何体数不比第一圈多 3 个以上）偶尔不过——追猎弓 / 冰弓 / 符文弓 / 提灯的掉落模型不在启动预热里，
 // 第一次掉落时才烘焙、从此一直留着，第几圈第一次掉到就在第几圈多出来。现在 warmEntities 把每一种掉落模型都建好画过一帧
+async function labSteps() {
+  // style-pixel / map-open：设置 → 实验 的两个开关（像素画面、开放式荒原）。存在这台设备上（localStorage 'cinder-abyss-lab'），不进存档。
+  // 默认关：没有这个键，两个脚本都不加载；打开后写这个键，重新载入才生效（行里提示）；关掉后键删掉，再载入和开之前一样；存档 / 全局设置自始至终不变
+  await uiStep('设置·实验：「像素画面」「开放式荒原」两个开关默认关（没有键、不加载脚本）；打开后存在这台设备上、提示重新载入，载入后两个脚本都在；关掉后键删掉，载入后和打开前一样；存档和全局设置一字不变', async () => {
+    // 设置在哪：标题画面开着就走标题画面的「设置」（#t-view），否则走暂停菜单（#p-view）
+    let root = '#p-view';
+    const where = () => ev(() => ({ title: G.ui.titleOn(), open: G.ui.isOpen(), paused: G.ui.paused(), story: !!(G.ui.storyOn && G.ui.storyOn()), intro: document.getElementById('intro').classList.contains('on'), cls: document.documentElement.className.slice(0, 160) }));
+    const openLab = async () => {
+      const w = await where();
+      try {
+        if (w.title) {
+          // 标题画面上可能还开着别的页（角色、职业……）：按 Esc 退回主菜单，直到「设置」按钮露出来
+          const vis = () => ev(() => { const b = document.querySelector('#t-menu [data-tact="settings"]'); const r = b && b.getBoundingClientRect(); return !!(r && r.width > 0 && r.height > 0 && getComputedStyle(b).visibility !== 'hidden' && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) && b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2))); });
+          for (let k = 0; k < 4 && !(await vis()); k++) {
+            await page.keyboard.press('Escape');
+            await sleep(300);
+          }
+          await page.click('#t-menu [data-tact="settings"]');
+          root = '#t-view';
+        } else {
+          await openSettings();
+          root = '#p-view';
+        }
+      } catch (e) {
+        throw new Error('打不开设置：' + JSON.stringify(w) + ' ' + String(e && e.message).split('\n')[0]);
+      }
+    };
+    const closeLab = async () => (root === '#t-view' ? ev(() => G.ui.close()) : closeSettings());
+    const st = () =>
+      ev((root) => {
+        const g = JSON.parse(localStorage.getItem('cinder-abyss-global') || 'null');
+        const sw = (k) => document.querySelector(root + ' [data-tact="' + k + '"]');
+        const px = sw('labpx'), mp = sw('labmap');
+        return {
+          pxJs: !!document.querySelector('script[src$="js/pixel.js"]'), mapJs: !!document.querySelector('script[src$="js/openmap.js"]'),
+          gpx: !!G.px, pxr: typeof G.world.pxRender, open: !!G.openMap,
+          lab: localStorage.getItem('cinder-abyss-lab'), loaded: Object.assign({}, window.CA_LAB || {}),
+          sw: px && mp ? { px: px.classList.contains('on'), map: mp.classList.contains('on'), grp: px.closest('.m-grp').querySelector('.m-gt').textContent, txt: px.innerText + ' | ' + mp.innerText, tip: px.dataset.tip || '' } : null,
+          note: (document.querySelector(root + ' .lab-note') || { innerText: '' }).innerText, reloadBtn: !!document.querySelector(root + ' [data-tact="labreload"]'), root,
+          optsCanon: T.canon(G.save.opts), gopts: g && g.opts ? T.canon(g.opts) : null, slot: JSON.stringify(JSON.parse(localStorage.getItem(G.slotKey(0)) || 'null') ? T.canon(JSON.parse(localStorage.getItem(G.slotKey(0))).opts) : null),
+        };
+      }, root);
+    const reload = async () => {
+      await ev(() => G.persist());
+      await page.reload({ timeout: 90000 });
+      await install();
+      await ev(() => { G.debug.hold(true); G.debug.god(true); T.hintsSeen(); });
+    };
+    await openLab();
+    const s0 = await st();
+    assert(s0.sw && s0.sw.grp === '实验' && !s0.sw.px && !s0.sw.map && s0.sw.txt.includes('像素画面（实验）') && s0.sw.txt.includes('开放式荒原（实验）') && s0.sw.tip.includes('可能有显示问题'), '「实验」一组应有两个关着的开关：' + JSON.stringify(s0.sw));
+    assert(!s0.loaded.px && !s0.loaded.map && !s0.pxJs && !s0.mapJs && !s0.gpx && s0.pxr === 'undefined' && !s0.open && s0.lab === null && !s0.note, '默认关：不该加载脚本、不该有 cinder-abyss-lab：' + JSON.stringify(s0));
+    cleanText(s0.sw.txt, '实验开关');
+    await page.click(root + ' [data-tact="labpx"]');
+    await page.click(root + ' [data-tact="labmap"]');
+    const s1 = await st();
+    assert(s1.sw.px && s1.sw.map && s1.lab === '{"px":true,"map":true}' && s1.optsCanon === s0.optsCanon && s1.gopts === s0.gopts && s1.slot === s0.slot && s1.note.includes('重新载入后生效') && s1.reloadBtn && !s1.pxJs && !s1.mapJs, '打开后应存在这台设备上（存档 / 全局设置不变）、提示重新载入（这一次还没加载）：' + JSON.stringify(s1));
+    await closeLab();
+    await reload();
+    await openLab();
+    const s2 = await st();
+    assert(s2.loaded.px && s2.loaded.map && s2.pxJs && s2.mapJs && s2.gpx && s2.pxr === 'function' && s2.open && s2.sw.px && s2.sw.map && !s2.note, '载入后两个脚本都应加载、开关开着、不再提示：' + JSON.stringify(s2));
+    await page.click(root + ' [data-tact="labpx"]');
+    await page.click(root + ' [data-tact="labmap"]');
+    const s3 = await st();
+    assert(!s3.sw.px && !s3.sw.map && s3.lab === null && s3.note.includes('重新载入后生效'), '关掉后 cinder-abyss-lab 应删掉、提示重新载入：' + JSON.stringify(s3));
+    await closeLab();
+    await reload();
+    await openLab();
+    const s4 = await st();
+    assert(!s4.loaded.px && !s4.loaded.map && !s4.pxJs && !s4.mapJs && !s4.gpx && s4.pxr === 'undefined' && !s4.open && s4.lab === null && !s4.note && s4.optsCanon === s0.optsCanon && s4.gopts === s0.gopts && s4.slot === s0.slot, '关掉再载入后应和打开前一样（不加载、设置一字不差）：' + JSON.stringify({ s0: s0.optsCanon, s4: s4.optsCanon }));
+    await closeLab();
+    return '默认关 → 打开（存这台设备、提示重新载入）→ 载入后 pixel.js + openmap.js → 关掉 → 载入后和打开前一样，存档 / 全局设置不变';
+  });
+}
+
 async function lootWarmStep() {
   await step('掉落模型（列车 2）：启动预热就建好每一种掉落的模型（含追猎弓 / 冰弓 / 符文弓 / 提灯）——每种掉一次再画，几何体数不涨；换区以后再掉一遍也不涨', async () => {
     const drop = () =>
@@ -28620,6 +28750,41 @@ async function touchSteps() {
     return '兼容 mousedown ' + a.md + ' / ' + b.md;
   });
 
+  await step('触屏：按钮是图标（touch-icons）——顶栏 7 个、翻滚键、F 键画着 G.icons.ui 的图标、不写字，中文名在 aria-label；首领条里 F 的角标换成图标；帮助页的操作说明画出图标、写着中文名', async () => {
+    const r = await ev(() => {
+      const img = (e) => !!e && /^url\("?data:image\/png/.test(getComputedStyle(e).backgroundImage);
+      const shown = (e) => !!e && getComputedStyle(e).display !== 'none' && e.getClientRects().length > 0;
+      const top = Array.from(document.querySelectorAll('#t-top [data-tt]')).map((b) => ({ k: b.dataset.tt, txt: b.textContent.trim(), aria: b.getAttribute('aria-label') || '', img: img(b.querySelector('.t-ico')), w: Math.round(b.getBoundingClientRect().width), on: shown(b) }));
+      const d = document.getElementById('dodge'), ui = d.querySelector('.d-ui'), glyph = d.querySelector('.d-icon > span');
+      const f = document.getElementById('t-f');
+      return {
+        top,
+        roll: { img: img(ui), on: shown(ui), glyph: shown(glyph), aria: d.getAttribute('aria-label') },
+        f: { txt: f.textContent.trim(), img: img(f.querySelector('.t-ico')), aria: f.getAttribute('aria-label') || '' },
+        fk: { img: img(document.querySelector('#boss-break .t-fk')), kbd: shown(document.querySelector('#boss-break kbd')) },
+        list: G.icons.uiIcons().join(),
+        prewarm: G.icons.keys().filter((k) => /^ui-/.test(k)).length,
+      };
+    });
+    const names = r.top.map((b) => b.aria).join('|');
+    assert(r.top.length === 7 && r.top.every((b) => b.txt === '' && b.img && b.aria) && r.top.filter((b) => b.on).every((b) => b.w >= 44), '顶栏按钮应只有图标、名字在 aria-label、≥ 44 px：' + JSON.stringify(r.top));
+    for (const n of ['背包', '技能', '天赋', '地图', '名牌', '菜单', '方向']) assert(names.includes(n), '顶栏按钮的 aria-label 缺「' + n + '」：' + names);
+    assert(r.roll.img && r.roll.on && !r.roll.glyph && r.roll.aria === '翻滚', '触屏的翻滚键应画图标、不写「翻」：' + JSON.stringify(r.roll));
+    assert(r.f.txt === '' && r.f.img && /互动/.test(r.f.aria), 'F 键应画图标、不写字：' + JSON.stringify(r.f));
+    assert(r.fk.img && !r.fk.kbd, '首领条的破绽提示里 F 角标应换成图标：' + JSON.stringify(r.fk));
+    assert(r.prewarm === 0, '按钮图标不该进图标预热（keys()）：' + r.prewarm);
+    await ev(() => G.ui.open('help', 'keys'));
+    await until(() => document.querySelector('#panel-body .hk'), null, 10000);
+    const h = await ev(() => {
+      const rows = Array.from(document.querySelectorAll('#panel-body .hk'));
+      return { n: rows.length, ico: document.querySelectorAll('#panel-body .hk kbd.kb-ico .ico[class*="ico-ui-"]').length, txt: rows.map((e) => e.innerText.replace(/\s+/g, ' ')).join(' | '), keys: rows.map((e) => e.querySelector('.hk-keys').innerText.trim()).join('|') };
+    });
+    await ev(() => G.ui.close());
+    for (const w of ['翻滚', '互动', '背包 / 技能 / 天赋 / 地图', '名牌', '菜单']) assert(h.txt.includes(w), '触屏操作说明缺「' + w + '」：' + h.txt);
+    assert(h.ico >= 8 && !/(^|\|)(翻|包|F|≡)(\||$)/.test(h.keys), '触屏操作说明里按钮应画成图标（不再写 翻 / 包 / F / ≡）：' + JSON.stringify(h));
+    return '图标 ' + r.list + ' · 操作说明 ' + h.n + ' 行、图标 ' + h.ico + ' 个';
+  });
+
   await step('触屏：竖屏时盖上「请横屏游玩」、模拟暂停，转回横屏继续', async () => {
     await ev(() => G.debug.hold(false));
     await page.setViewportSize({ width: 390, height: 844 });
@@ -30139,7 +30304,7 @@ async function touchSteps() {
     return r.lines.length + ' 个画面，共量 ' + r.lines.reduce((n, l) => n + +l.split(' ').pop(), 0) + ' 个框';
   });
 
-  await step('触屏：桌面窗口不开触屏模式（没有 html.touch-ui / t-land / t-rot、没有触屏 DOM、G.touch.on 为假，G.viewW / viewH 就是窗口尺寸），开场卡片的「开始」在 1280×360 / 1024×360 里也在屏内', async () => {
+  await step('触屏：桌面窗口不开触屏模式（没有 html.touch-ui / t-land / t-rot、没有触屏 DOM、G.touch.on 为假，G.viewW / viewH 就是窗口尺寸），开场卡片的「开始」在 1280×360 / 1024×360 里也在屏内；翻滚键画图标（touch-icons），首领条的 F 照旧是按键', async () => {
     if (browser) await browser.close().catch(() => {});
     ({ browser, page, errors } = await launch({ width: 1280, height: 360 }));
     await install();
@@ -30164,12 +30329,15 @@ async function touchSteps() {
             vp: document.querySelector('meta[name=viewport]').content,
             aim: G.input.aim,
             go: go.top >= 0 && go.bottom <= innerHeight && go.left >= 0 && go.right <= innerWidth,
+            // touch-icons：翻滚键桌面也画图标（「翻」字藏起来、键名「空格」照旧）；首领条的 F 照旧是按键，手的图标不画
+            roll: /^url\("?data:image\/png/.test(getComputedStyle(document.querySelector('#dodge .d-ui')).backgroundImage) && getComputedStyle(document.querySelector('#dodge .d-icon > span')).display === 'none' && document.querySelector('#dodge .s-key').textContent === '空格',
+            fk: getComputedStyle(document.querySelector('#boss-break .t-fk')).display === 'none' && getComputedStyle(document.querySelector('#boss-break kbd')).display !== 'none',
           };
         })
       );
     }
-    const bad = out.filter((r) => r.on || r.cls || r.land || !r.view || r.dom || r.mf || r.aim !== null || r.vp !== 'width=device-width, initial-scale=1' || !r.go);
-    assert(!bad.length, '桌面不应开触屏、「开始」应在屏内：' + JSON.stringify(bad));
+    const bad = out.filter((r) => r.on || r.cls || r.land || !r.view || r.dom || r.mf || r.aim !== null || r.vp !== 'width=device-width, initial-scale=1' || !r.go || !r.roll || !r.fk);
+    assert(!bad.length, '桌面不应开触屏、「开始」应在屏内、翻滚键画图标、首领条的 F 照旧：' + JSON.stringify(bad));
     await ev(() => G.ui.close());
     return out.map((r) => r.size).join(' / ');
   });
