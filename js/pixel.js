@@ -57,34 +57,62 @@
     0x5e4a52, 0x8c7472, // 暖灰紫（受火光照的石地，过渡不跳色）
   ];
   const palV = PAL.map((h) => new T.Vector3(((h >> 16) & 255) / 255, ((h >> 8) & 255) / 255, (h & 255) / 255));
+  // 色板查表（1024 × 32 的贴图）：每个 32 级的颜色格存加权距离最近的色板颜色。原来着色器里逐个比 48 色，软件渲染下这个着色器第一次编译要一秒多，
+  // 压在进区的关键路径上（进区就绪 +1.3 秒）；查表只取一次贴图
+  function palLut() {
+    const d = new Uint8Array(1024 * 32 * 4);
+    for (let g = 0; g < 32; g++)
+      for (let b = 0; b < 32; b++)
+        for (let r = 0; r < 32; r++) {
+          const cr = r / 31, cg = g / 31, cb = b / 31;
+          let best = 1e9, bi = 0;
+          for (let k = 0; k < palV.length; k++) {
+            const p = palV[k], er = cr - p.x, eg = cg - p.y, eb = cb - p.z, dd = er * er * 0.3 + eg * eg * 0.55 + eb * eb * 0.15;
+            if (dd < best) (best = dd), (bi = k);
+          }
+          const o = (g * 1024 + b * 32 + r) * 4, h = PAL[bi];
+          d[o] = (h >> 16) & 255;
+          d[o + 1] = (h >> 8) & 255;
+          d[o + 2] = h & 255;
+          d[o + 3] = 255;
+        }
+    const t = new T.DataTexture(d, 1024, 32, T.RGBAFormat, T.UnsignedByteType);
+    t.minFilter = t.magFilter = T.NearestFilter;
+    t.generateMipmaps = false;
+    t.needsUpdate = true;
+    return t;
+  }
 
   // ----- 低分辨率处理：描边 → 调色 → 视野暗角 → 调色板 + 抖动（输入输出都是显示空间 sRGB） -----
   const procMat = new T.ShaderMaterial({
     uniforms: {
       tCol: { value: null }, tAll: { value: null }, uTel: { value: 0 }, tDep: { value: null }, uSrc: { value: new T.Vector2(1, 1) },
-      uNear: { value: 2 }, uFar: { value: 240 }, uOl: { value: 0 }, uPal: { value: palV }, uPalOn: { value: 0 }, uDith: { value: 0 },
+      uNear: { value: 2 }, uFar: { value: 240 }, uOl: { value: 0 }, tLut: { value: palLut() }, uPalOn: { value: 0 }, uDith: { value: 0 },
       uCon: { value: 1 }, uSat: { value: 1 }, uFog: { value: 0 }, uHero: { value: new T.Vector2(0.5, 0.5) }, uAsp: { value: 1.6 },
     },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
     fragmentShader: [
-      'uniform sampler2D tCol, tAll, tDep; uniform vec2 uSrc, uHero; uniform float uNear, uFar, uOl, uPalOn, uDith, uCon, uSat, uFog, uAsp, uTel;',
-      'uniform vec3 uPal[' + PAL.length + '];',
+      'uniform sampler2D tCol, tAll, tDep, tLut; uniform vec2 uSrc, uHero; uniform float uNear, uFar, uOl, uPalOn, uDith, uCon, uSat, uFog, uAsp, uTel;',
       'varying vec2 vUv;',
       'float lin(float d){ return uNear * uFar / (uFar - d * (uFar - uNear)); }',
       // 4×4 Bayer（位交错公式）：0..1
       'float bayer2(vec2 a){ a = floor(a); return fract(dot(a, vec2(0.5, a.y * 0.75))); }',
       'float bayer(vec2 a){ return bayer2(0.5 * a) * 0.25 + bayer2(a); }',
+      // 一个邻居：角色外面一圈 1 像素（eC）；场景深度边（eW，邻居明显在前面）。展开成 4 次调用、不用循环和局部数组（软件渲染下循环 + 数组下标让这个着色器编译慢一秒）
+      'void nb(vec2 uv, float d, float notC, inout float eC, inout float eW){',
+      '  vec4 n = texture2D(tCol, uv); float dn = lin(texture2D(tDep, uv).r);',
+      '  eC = max(eC, step(0.5, uOl) * notC * step(n.a, 0.4999) * step(dn, d));',
+      '  eW = max(eW, step(1.5, uOl) * notC * step(0.5, n.a) * step(0.025 * dn + 0.12, d - dn));',
+      '}',
       'void main(){',
       '  vec2 px = 1.0 / uSrc;',
       '  vec4 s = texture2D(tCol, vUv); vec3 c = s.rgb; float isC = step(s.a, 0.5);', // alpha < 0.5 = 角色像素（world.js 的 AO_MARK）
       '  float d = lin(texture2D(tDep, vUv).r);',
-      '  vec2 o[4]; o[0] = vec2(px.x, 0.0); o[1] = vec2(-px.x, 0.0); o[2] = vec2(0.0, px.y); o[3] = vec2(0.0, -px.y);',
-      '  float edgeC = 0.0, edgeW = 0.0;',
-      '  for (int k = 0; k < 4; k++) {',
-      '    vec4 n = texture2D(tCol, vUv + o[k]); float dn = lin(texture2D(tDep, vUv + o[k]).r);',
-      '    if (uOl > 0.5 && isC < 0.5 && n.a < 0.5 && dn < d) edgeC = 1.0;', // 角色外面一圈 1 像素
-      '    if (uOl > 1.5 && isC < 0.5 && n.a >= 0.5 && (d - dn) > 0.025 * dn + 0.12) edgeW = 1.0;', // 场景深度边：邻居明显在前面
-      '  }',
+      '  float edgeC = 0.0, edgeW = 0.0, notC = 1.0 - isC;',
+      '  nb(vUv + vec2(px.x, 0.0), d, notC, edgeC, edgeW);',
+      '  nb(vUv - vec2(px.x, 0.0), d, notC, edgeC, edgeW);',
+      '  nb(vUv + vec2(0.0, px.y), d, notC, edgeC, edgeW);',
+      '  nb(vUv - vec2(0.0, px.y), d, notC, edgeC, edgeW);',
       // 亮的像素（火、预警圈、技能芯）不压：它们要在暗处跳出来
       '  float br = smoothstep(0.55, 0.85, max(c.r, max(c.g, c.b)));',
       '  c = (c - 0.5) * uCon + 0.5;',
@@ -102,9 +130,9 @@
       '  c = clamp(c, 0.0, 1.0);',
       '  if (uPalOn > 0.5) {',
       '    c += (bayer(gl_FragCoord.xy) - 0.5) * uDith * 0.14;',
-      '    float best = 1e9; vec3 bc = c;',
-      '    for (int k = 0; k < ' + PAL.length + '; k++) { vec3 e = c - uPal[k]; float dd = dot(e * e, vec3(0.3, 0.55, 0.15)); if (dd < best) { best = dd; bc = uPal[k]; } }',
-      '    c = bc;',
+      // 查表：32 级 × 32 级 × 32 级，每格存最近的色板颜色（palLut）；蓝通道是第几块，红通道是块里的横坐标，绿通道是纵坐标
+      '    vec3 q = floor(clamp(c, 0.0, 1.0) * 31.0 + 0.5);',
+      '    c = texture2D(tLut, vec2((q.b * 32.0 + q.r + 0.5) / 1024.0, (q.g + 0.5) / 32.0)).rgb;',
       '  }',
       // 预警圈层：tAll = 场景 + 敌方预警圈，tCol = 不带预警圈的场景；差值原样叠回（不量化、不压暗角）：红边清楚，填充仍是半透明的一层
       '  if (uTel > 0.5) c = clamp(c + texture2D(tAll, vUv).rgb - s.rgb, 0.0, 1.0);',
@@ -166,7 +194,10 @@
 
   // ----- 暗色地牢光照：火盆点光（固定 4 盏，换区不重编着色器）、主角的暖光、压暗的环境 / 主光 / 雾 -----
   const torches = [];
-  const NT = () => Math.max(0, Math.min(4, cfg.torch === undefined ? 4 : Math.round(cfg.torch))); // 火盆点光几盏（实验参数 pxtorch=0..4，默认 4）
+  // 火盆点光几盏（实验参数 pxtorch=0..4）。默认 0：4 盏点光让每个受光的着色器多算 4 盏灯，软件渲染下进区编译慢 0.4 秒左右；
+  // 暗处的火盆改靠不受光的暖光晕（world.js 的 fires.glow，暗色画面里调亮）+ 地面烘好的暖光池 + 主角的暖光
+  const NT = () => Math.max(0, Math.min(4, cfg.torch === undefined ? 0 : Math.round(cfg.torch)));
+  const GLOW_K = 1.9; // 暗色画面里火盆光晕的不透明度倍数（封顶 1）
   const DARK = { hemi: 0.3, sun: 0.42, fill: 0.55, exp: 0.92, lampI: 5.5, lampD: 13, torchI: 7, torchD: 11, fog: 0x060509, fogK: 0.85 };
   const _c = new T.Color(), _v = new T.Vector3(), _r = new T.Vector3(), _u = new T.Vector3(), _p = new T.Vector3();
   // 火盆点光：第一次画暗色画面时才建、加进场景；像素画面关掉（G.px.enable(false)）时拿出场景，场景里的灯和没加载 pixel.js 时一样。
@@ -187,7 +218,7 @@
     get: () => pxH,
     set(v) {
       pxH = v;
-      if (W.scene && W.pxRender && cfg.dark > 0) ensureTorches();
+      if (W.scene && W.pxRender && cfg.dark > 0 && NT()) ensureTorches();
     },
   });
   function dropTorches() {
@@ -300,8 +331,11 @@
       S.fog.color.copy(_c);
       S.background.copy(_c);
     }
-    if (dark) ensureTorches();
+    if (dark && NT()) ensureTorches();
     placeTorches(dark, dt);
+    // 火盆光晕：不受光的加色贴片，暗色画面里调亮（画完恢复）
+    const Fx = H.fires(), glow = Fx && Fx.glow && Fx.glow.material, g0 = glow ? glow.opacity : 0;
+    if (glow && dark) glow.opacity = Math.min(1, g0 * GLOW_K);
     // 粒子按世界单位换算像素：换成低分辨率目标的高
     H.pScale.value = s0.ps * (rh / Math.max(1, v.vh * v.glDpr));
     H.aoMark.value = 1; // 角色像素在 alpha 里记 0（描边用）
@@ -375,6 +409,7 @@
     S.background.setHex(s0.bg);
     H.pScale.value = s0.ps;
     H.aoMark.value = s0.ao;
+    if (glow) glow.opacity = g0;
     for (const L of torches) L.intensity = 0; // 火盆点光只在这一帧亮（关掉 px 时原来的画面不受影响）
     // 低分辨率处理
     const u = procMat.uniforms;
@@ -407,6 +442,42 @@
     st.ms = performance.now() - now;
   };
   W.pxRender = pxRender;
+  // 像素管线自己的三个着色器（低分辨率处理、放大、拷贝）在 W.init 末尾各画一次 4×4 编好：这时首区的素材包还在路上（main.js 的 preloadZone 并行等），
+  // 编译不压在进区就绪的关键路径上。原来留到进区后的第一帧现编，软件渲染下第一帧多一秒左右
+  const init0 = W.init;
+  W.init = function () {
+    const r = init0.apply(this, arguments);
+    try {
+      const R = W.renderer, rt = (o) => new T.WebGLRenderTarget(4, 4, Object.assign({ format: T.RGBAFormat, type: T.UnsignedByteType }, o)); // check-three: ok（预热用的小目标；画场景的那一张下一行用 displayRT 包）
+      const a = W._px.displayRT(rt({ minFilter: T.NearestFilter, magFilter: T.NearestFilter }));
+      a.depthTexture = new T.DepthTexture(4, 4);
+      const b = rt({ minFilter: T.LinearFilter, magFilter: T.LinearFilter, depthBuffer: false }); // check-three: ok（预热用，不画场景）
+      const c = rt({ minFilter: T.NearestFilter, magFilter: T.NearestFilter, depthBuffer: false }); // check-three: ok（预热用，不画场景）
+      c.texture.internalFormat = 'RGBA8';
+      const u = procMat.uniforms;
+      R.setRenderTarget(a);
+      R.clear();
+      u.tCol.value = u.tAll.value = a.texture;
+      u.tDep.value = a.depthTexture;
+      quad.material = copyMat;
+      copyMat.uniforms.tSrc.value = a.texture;
+      R.setRenderTarget(c);
+      R.render(qScene, qCam);
+      quad.material = procMat;
+      R.setRenderTarget(b);
+      R.render(qScene, qCam);
+      quad.material = upMat;
+      upMat.uniforms.tSrc.value = b.texture;
+      R.setRenderTarget(null);
+      R.render(qScene, qCam);
+      R.getContext().finish();
+      for (const t of [a, b, c]) t.dispose();
+      u.tCol.value = u.tAll.value = u.tDep.value = copyMat.uniforms.tSrc.value = upMat.uniforms.tSrc.value = null;
+    } catch (e) {
+      if (window.console) console.warn('[像素画面] 着色器预热失败（第一帧再编）', e);
+    }
+    return r;
+  };
   const _v2 = new T.Vector2();
   G.px = {
     cfg,

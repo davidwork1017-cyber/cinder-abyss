@@ -2970,7 +2970,7 @@
     else for (const f of fires) gl.push(f.x, 0.06, f.z, 0, 0, 0, 2.6 * F.size, 1, 2.6 * F.size, 1);
     const gIM = instanced(gQuad(), gm, gl, false, null);
     if (gIM) gIM.renderOrder = 1;
-    const out = { im, list: fires, size: F.size, ar: _c.r, ag: _c.g, ab: _c.b };
+    const out = { im, glow: gIM, list: fires, size: F.size, ar: _c.r, ag: _c.g, ab: _c.b }; // glow：地面 / 灯头的暖光晕（style-pixel 的暗色画面里调亮）
     if (F.keep) out.rr = mulberry32((zone.vseed ^ 0x5f3759df) >>> 0);
     return out;
   }
