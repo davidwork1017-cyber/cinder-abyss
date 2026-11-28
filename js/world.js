@@ -33116,7 +33116,7 @@
         if (W.mmOverlay) W.mmOverlay(g, X, Z, inMM, mx, my, S); // map-open（实验）：地标 / 路标石
         // 宝箱：金色小方块，打开以后变暗
         for (const c of zn.chests) {
-          if (!inMM(X(c.x), Z(c.z))) continue;
+          if (!inMM(X(c.x), Z(c.z)) || (W.mmHide && W.mmHide(c.x, c.z))) continue; // map-open：迷雾里的宝箱不画
           g.fillStyle = c.open ? 'rgba(150,126,84,0.55)' : '#ffd75e';
           g.strokeStyle = 'rgba(0,0,0,0.8)';
           g.lineWidth = 1;

@@ -6678,7 +6678,7 @@
   function menuHelp() {
     return (
       '<div class="m-keys">' + (touchOn() ? HELP_TOUCH : HELP_KEYS).map((k) => '<div class="hk"><span class="hk-keys">' + k[0].map((x) => '<kbd>' + x + '</kbd>').join('') + '</span><span>' + k[1] + '</span></div>').join('') + '</div>' +
-      '<p class="m-note">沿着路一直向前，击败尽头的首领。战斗、宝石、天赋和通货的说明在游戏里按 <kbd>H</kbd> 查看。</p>'
+      '<p class="m-note">' + (G.openMap ? '往小地图上的橙色尖塔走，击败塔下的首领。' : '沿着路一直向前，击败尽头的首领。') + '战斗、宝石、天赋和通货的说明在游戏里按 <kbd>H</kbd> 查看。</p>'
     );
   }
   // 素材致谢：和 assets/README.md 的清单一致（全部 CC0）
@@ -8418,7 +8418,8 @@
       id: 'move', basic: true, max: 40,
       known: () => coach.ever.moved > 5,
       get html() {
-        return touchOn() ? '在左下拖动<b>摇杆</b>移动，沿着路一直往前走' : '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动，沿着路一直往前走';
+        const go = G.openMap ? '往小地图上的橙色尖塔走' : '沿着路一直往前走'; // map-open：开放式地图没有「路」，首领在烬塔下
+        return touchOn() ? '在左下拖动<b>摇杆</b>移动，' + go : '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动，' + go;
       },
       when: () => true,
       done: () => coach.moved > 5,

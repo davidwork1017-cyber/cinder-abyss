@@ -1,4 +1,4 @@
-// map-open（实验）：开放式地图。只有网址带 ?openmap=1 才加载这个文件（index.html），默认不加载、不改任何行为。
+// 开放式地图（map-open）：第 1 区灰烬荒原默认用它；网址带 ?openmap=0 时不加载这个文件（index.html），回到原来的布局。
 // 第 1 区（灰烬荒原）的地形换成 GEN.open：一整片连着的荒原，而不是房间 + 走廊。
 //
 // 做法：在 ~180 × 150 m 的场地上撒点、切 Voronoi 格子，每个格子是 spec 里的一个「房间」（寻路 W.navNext、刷怪、宝箱、异兆照旧按房间工作），
@@ -16,9 +16,22 @@
   const { GEN, ZONE_TERRAIN, MAT, primSd, mulberry32, lvFor } = L;
   const TAU = Math.PI * 2;
   G.openMap = true;
+  // 文案：开放式地图没有「路」，首领在烬塔下（小地图上的橙色尖塔）。主线第 1 步、开场卡片在这里改；新手提示、帮助页在 ui.js 按 G.openMap 选
+  {
+    const q = G.QUEST && G.QUEST.find((x) => x.id === 'ash_gate');
+    if (q) {
+      q.l1 = '穿过荒原找到首领';
+      q.l2 = '首领在烬塔下，看小地图上的橙色尖塔';
+    }
+    for (const p of document.querySelectorAll('p')) {
+      if (p.innerHTML.indexOf('沿着路一直向前，击败盘踞在尽头的首领。') >= 0) p.innerHTML = p.innerHTML.replace('沿着路一直向前，击败盘踞在尽头的首领。', '往小地图上的橙色尖塔走，击败塔下的首领。');
+    }
+  }
 
   const OPEN = {
-    fw: [158, 174], fh: [166, 182], // 场地（不含起点凹口、首领场地）：纵深比宽度大一点，主路线更长
+    fw: [122, 134], fh: [160, 172], // 场地（不含起点凹口、首领场地）：可走约 1.3–1.5 万 m²（现在的 2.6–3 倍）；纵深大，主路线 260–330 m
+    deadMax: 0, // 死路格（只有一扇门）最多几个
+    braid: 3, // 起点到首领至少几条互相错开的路线
     sp: 21, // 撒点间距
     mesa: 0.18, // 抬成岩台的格子比例
     river: [3.0, 3.8], // 熔岩河半宽
@@ -94,17 +107,28 @@
 
   // ---------- 生成器 ----------
   function openGen(R, def) {
+    installHooks();
     const sub = (R() * 4294967296) >>> 0;
     let last = null;
-    for (let att = 0; att < 24; att++) {
+    for (let att = 0; att < 40; att++) {
       const r = mulberry32((sub + Math.imul(att, 0x9e3779b1)) >>> 0);
       const out = openTry(r, def);
       if (out.ok) return out.spec;
       last = out.why;
     }
-    throw new Error('open: 24 次都没摆成（' + last + '）');
+    throw new Error('open: 40 次都没摆成（' + last + '）');
   }
   openGen.check = OPEN.check;
+  // 调试：从种子起 n 次尝试的失败原因统计
+  W.openDiag = function (seed, n) {
+    const out = {};
+    for (let i = 0; i < (n || 200); i++) {
+      const r = openTry(mulberry32((seed + Math.imul(i, 0x9e3779b1)) >>> 0), G.ZONES[0]);
+      const k = r.ok ? 'ok' : String(r.why).replace(/\d+/g, '#');
+      out[k] = (out[k] || 0) + 1;
+    }
+    return out;
+  };
 
   function openTry(R, def) {
     const rnd = (a, b) => a + R() * (b - a);
@@ -190,9 +214,14 @@
     // 4. 岩台：随机挑格子抬起来，始终保持连通
     // 岩台优先挑不贴场地边的格子（场地中间的岩台塑形更有意思），贴边的排在后面
     const interior = (c) => c.T.every((t) => t >= 0);
-    const inner = L.shuffleR(cells.filter(interior).map((c) => c.id), R), edge = L.shuffleR(cells.filter((c) => !interior(c)).map((c) => c.id), R);
+    // 中间的岩台：离场地中心越近越先挑（带随机），路线绕着它们编成几股；五分之一挑贴边的，边线更碎
+    // 熔岩河的中线先定（起点和首领中间）：河两岸 14 m 内不挑岩台，留出开阔的河岸和架桥的地方
+    const zt = (sc.site.z + bc.site.z) / 2 + rnd(-0.08, 0.08) * FH;
+    const ctrW = (c) => Math.hypot(c.site.x / FW, c.site.z / FH) + R() * 0.3 + (Math.abs(c.site.z - zt) < 14 ? 0.8 : 0);
+    const inner = cells.filter(interior).map((c) => ({ id: c.id, w: ctrW(c) })).sort((a, b) => a.w - b.w).map((q) => q.id);
+    const edge = L.shuffleR(cells.filter((c) => !interior(c)).map((c) => c.id), R);
     const order = [];
-    while (inner.length || edge.length) order.push(...(R() < 0.33 && edge.length ? edge.splice(0, 1) : inner.length ? inner.splice(0, 1) : edge.splice(0, 1)));
+    while (inner.length || edge.length) order.push(...(R() < 0.2 && edge.length ? edge.splice(0, 1) : inner.length ? inner.splice(0, 1) : edge.splice(0, 1)));
     let nMesa = Math.round(N * OPEN.mesa);
     for (const id of order) {
       if (nMesa <= 0) break;
@@ -258,30 +287,37 @@
     }
     const touches = (e, id) => e.a === id || e.b === id;
     // 6. 熔岩河：西 → 东，大致在起点和首领中间，不贴起点 / 首领格
-    const zt = (sc.site.z + bc.site.z) / 2 + rnd(-0.08, 0.08) * FH;
     const noise = new Map();
     for (const e of edges.values()) noise.set(e, rnd(0.75, 1.35));
     const rv = vPath([...verts.values()].filter((v) => onSide(v.p, 'W')), (v) => onSide(v.p, 'E'), (e, A, B) => {
       if (touches(e, sc.id) || touches(e, bc.id)) return Infinity;
-      if (!cells[e.a].alive && !cells[e.b].alive) return e.len * 0.6; // 沿岩台里面走（看不见，便宜）
+      if (!cells[e.a].alive && !cells[e.b].alive) return e.len * 2.2; // 岩台里面：贵，让河从可走的地上过（才有地方架桥）
       const mz = (A.p.z + B.p.z) / 2;
       return e.len * noise.get(e) * (1 + (4 * Math.abs(mz - zt)) / FH);
     });
     if (!rv || rv.length < 5) return fail('熔岩河找不到路');
     const rEdges = rv.filter((s) => s.e).map((s) => s.e);
-    // 过河点：两条两边都可走、够长的边，沿河 25–45% 和 55–80% 各一座
+    // 过河点：两座桥，都在河长 10–90% 之间、两边都可走、边长 ≥ 8 m，相隔 ≥ 河长的 22%
     const rLen = rEdges.reduce((a, e) => a + e.len, 0);
     let acc = 0;
-    const cand = [[], []];
+    const cand = [];
     for (const e of rEdges) {
       const mid = (acc + e.len / 2) / rLen;
       acc += e.len;
-      if (!cells[e.a].alive || !cells[e.b].alive || e.len < 9) continue;
-      if (mid > 0.2 && mid < 0.46) cand[0].push(e);
-      if (mid > 0.54 && mid < 0.82) cand[1].push(e);
+      if (!cells[e.a].alive || !cells[e.b].alive || e.len < 8 || mid < 0.1 || mid > 0.9) continue;
+      // 两头的格子除了这座桥还得有别的出口（不在河上的边、邻居活着），不然桥头是死路
+      const exits = (id) => nbrs(id).filter((j) => j !== (e.a === id ? e.b : e.a) && cells[j].alive && rEdges.indexOf(edges.get(eKey(id, j))) < 0).length;
+      if (exits(e.a) < 1 || exits(e.b) < 1) continue;
+      cand.push({ e, mid });
     }
-    if (!cand[0].length || !cand[1].length) return fail('熔岩河没有过河点');
-    const bridges = cand.map((c) => c[Math.floor(R() * c.length)]);
+    const pairs = [];
+    for (let i = 0; i < cand.length; i++) for (let j = i + 1; j < cand.length; j++) if (cand[j].mid - cand[i].mid >= 0.18) pairs.push([cand[i].e, cand[j].e]);
+    if (!pairs.length) return fail(cand.length ? '两座桥太近' : '熔岩河没有过河点');
+    const bridges = pairs[Math.floor(R() * pairs.length)].slice();
+    // 第三座桥（有地方就架）：离前两座都 ≥ 18%，路线才编得成三股
+    const m3 = (e) => cand.find((q) => q.e === e).mid;
+    const third = cand.filter((q) => bridges.every((b) => Math.abs(q.mid - m3(b)) >= 0.18));
+    if (third.length && R() < 0.85) bridges.push(third[Math.floor(R() * third.length)].e);
     for (const e of rEdges) e.block = bridges.indexOf(e) >= 0 ? null : 'lava';
     for (const e of bridges) e.bridge = true;
     // 河的折线：顶点链 + 两头伸出场地，平滑
@@ -329,10 +365,18 @@
       }
       const deg = (id) => nbrs(id).filter((j) => cells[j].alive && !edges.get(eKey(id, j)).block).length;
       const dead = cells.filter((c) => c.alive && c !== sc && c !== bc && deg(c.id) <= 1);
-      if (dead.length > 1) {
-        // 留离起点最远的那个（宝箱），其余抬起来
+      if (dead.length > OPEN.deadMax) {
+        // 留离起点最远的 deadMax 个（宝箱）。其余：先把旁边的一段岩脊打开（成了山口）；
+        // 是石桥一头的格子不能抬（桥就断了），这一次作废；别的抬成岩台
         dead.sort((a, b) => dist(b.site, sc.site) - dist(a.site, sc.site));
-        for (const c of dead.slice(1)) {
+        for (const c of dead.slice(OPEN.deadMax)) {
+          const rEdge = [...edges.values()].find((e) => e.block === 'ridge' && (e.a === c.id || e.b === c.id) && cells[e.a === c.id ? e.b : e.a].alive);
+          if (rEdge) {
+            rEdge.block = null;
+            rEdge.pass = true;
+            continue;
+          }
+          if (bridges.some((e) => e.a === c.id || e.b === c.id)) return fail('石桥一头是死路');
           c.alive = false;
           c.kind = 'mesa';
         }
@@ -342,7 +386,7 @@
     }
     let live = cells.filter((c) => c.alive);
     for (const c of live) c.grow = c.T.map((t) => t >= 0 && cells[t].alive);
-    if (live.length < 24) return fail('可走格子太少 ' + live.length);
+    if (live.length < 20) return fail('可走格子太少 ' + live.length);
     if (bridges.some((e) => !cells[e.a].alive || !cells[e.b].alive)) return fail('石桥一头被抬成了岩台');
     // 9. 挖空（障碍）
     const cuts = [], feats = [];
@@ -403,13 +447,13 @@
     }
     feats.push({ kind: 'river', pts: rs.map((p) => [p.x, p.z]), hw: rhw });
     // 岩脊
+    // 一条边一个胶囊；死路处理时打开的那段（山口）不挖
     if (ridge) {
-      const rr = chaikin(ridge.pts, 1);
-      for (let i = 0; i + 1 < rr.length; i++) {
-        const a = rr[i], b = rr[i + 1];
-        cuts.push({ prim: { t: 'capsule', ax: a.x, az: a.z, bx: b.x, bz: b.z, hw: rnd(OPEN.ridge[0], OPEN.ridge[1]) }, mat: MAT.ROCK });
+      for (const e of ridge.edges) {
+        if (e.pass) continue;
+        cuts.push({ prim: { t: 'capsule', ax: e.p0.x, az: e.p0.z, bx: e.p1.x, bz: e.p1.z, hw: rnd(OPEN.ridge[0], OPEN.ridge[1]) }, mat: MAT.ROCK });
       }
-      feats.push({ kind: 'ridge', pts: rr.map((p) => [p.x, p.z]) });
+      feats.push({ kind: 'ridge', pts: ridge.pts.map((p) => [p.x, p.z]) });
     }
     // 起点凹口、首领关口 + 场地（场地外面）
     const smx = (sSeg[0].x + sSeg[1].x) / 2, start = v2(smx, Z0 - 4);
@@ -596,6 +640,46 @@
       rooms[k].path = true;
       rooms[k].order = i + 1;
     });
+    // 编股：主路线经过的格子罚分后再找两条，每两条路线共用的格子不到较短那条的一半（起点格 / 首领格不算）
+    if (OPEN.braid > 1) {
+      const routes = [new Set(cellsOnRoute)], pen = new Float64Array(rooms.length).fill(1);
+      for (const k of cellsOnRoute) pen[k] = 4;
+      for (let t = 1; t < OPEN.braid; t++) {
+        const adj2 = rooms.map(() => []);
+        for (const lk of links) {
+          const A = rooms[lk.a].core, B = rooms[lk.b].core, d = lk.door;
+          const w = Math.hypot(A.x - d.x, A.z - d.z) * pen[lk.a] + Math.hypot(B.x - d.x, B.z - d.z) * pen[lk.b];
+          adj2[lk.a].push([lk.b, w]);
+          adj2[lk.b].push([lk.a, w]);
+        }
+        const D2 = new Float64Array(n).fill(Infinity), P2 = new Int32Array(n).fill(-1), dn = new Uint8Array(n);
+        D2[0] = 0;
+        for (;;) {
+          let u = -1;
+          for (let i = 0; i < n; i++) if (!dn[i] && D2[i] < Infinity && (u < 0 || D2[i] < D2[u])) u = i;
+          if (u < 0) break;
+          dn[u] = 1;
+          for (const [v, w] of adj2[u]) if (D2[u] + w < D2[v]) (D2[v] = D2[u] + w), (P2[v] = u);
+        }
+        const set = new Set();
+        for (let k = P2[aid]; k > 0; k = P2[k]) if (k !== gid) set.add(k);
+        for (const k of set) pen[k] *= 4;
+        routes.push(set);
+      }
+      // 起点格、首领格和它们的邻居不算（几条路线都得从那里出发 / 汇合）
+      const ends = new Set([sRoom, bRoom]);
+      for (const lk of links) {
+        if (lk.a === sRoom || lk.a === bRoom) ends.add(lk.b);
+        if (lk.b === sRoom || lk.b === bRoom) ends.add(lk.a);
+      }
+      for (let a = 0; a < routes.length; a++) {
+        for (let b = a + 1; b < routes.length; b++) {
+          const A = [...routes[a]].filter((k) => !ends.has(k)), B = new Set([...routes[b]].filter((k) => !ends.has(k)));
+          const sh = A.filter((k) => B.has(k)).length;
+          if (!A.length || !B.size || sh >= Math.min(A.length, B.size) * 0.6) return fail('路线不够分股');
+        }
+      }
+    }
     const nR = cellsOnRoute.length;
     rooms[gid].order = nR;
     rooms[aid].order = nR + 1;
@@ -606,7 +690,7 @@
     // 死路格（只有一扇门的 side）：放宝箱
     const degR = rooms.map(() => 0);
     for (const lk of links) (degR[lk.a]++), (degR[lk.b]++);
-    if (rooms.filter((rm) => rm.kind === 'side' && degR[rm.id] <= 1).length > 1) return fail('死路多于 1 条');
+    if (rooms.filter((rm) => rm.kind === 'side' && degR[rm.id] <= 1).length > OPEN.deadMax) return fail('死路多于 ' + OPEN.deadMax + ' 条');
     // 14. 兴趣点：营地 2–3 个（离主路线远的 side 格）、宝箱、路标石、地标
     const chests = [], packs = [];
     const sideRooms = rooms.filter((rm) => rm.kind === 'side');
@@ -842,6 +926,7 @@
   const stakeGeo = () => L.geo('open/stake', () => L.toonGradient(L.bake('open/stake0', [[L.gCone(0.16, 1.8, 4), OCOL.wood, 0, 0.9, 0]]).clone(), { bottom: OCOL.clothLo, top: 0xffffff, y0: 0, y1: 1.8 }));
 
   function openDress(zone, ctx) {
+    installHooks();
     const out = ASH.dress(zone, ctx) || {};
     const feats = zone.feats || [], rnd = mulberry32((zone.vseed ^ 0x6f70656e) >>> 0), r = (a, b) => a + (b - a) * rnd();
     const parts = [], glow = [];
@@ -1087,6 +1172,8 @@
     g.setTransform(1, 0, 0, 1, 0, 0);
     MM.vDirty = true;
   }
+  // 迷雾里的宝箱不画（揭开以后才有）
+  W.mmHide = (x, z) => !!(W.zone && W.zone.spec && W.zone.spec.open && !fogSeen(x, z));
   const LM_CSS = { spire: '#ff8a3c', tower: '#d8c8b0', tree: '#c8b08a' };
   W.mmOverlay = function (g, X, Z, inMM, mx, my, S) {
     const z = W.zone;
@@ -1151,19 +1238,246 @@
     return i >= 0 && j >= 0 && i < FOG.nx && j < FOG.nz && !!FOG.grid[j * FOG.nx + i];
   }
 
-  // ---------- 异兆：开放式地图大，进区掷 3 个（层级 ≥ 1 掷 4 个），点位照旧由 W.encSite 挑 ----------
-  const rollEnc0 = G.rollEncounters;
-  if (rollEnc0) {
+  // ---------- 钩子：game.js / enemies.js / main.js 在这个文件之后才加载，第一次建区时再装（openGen / openDress 开头调） ----------
+  let hooked = false;
+  function installHooks() {
+    if (hooked || !G.spawnZoneMobs || !G.updateEnemies || !G.rollEncounters) return;
+    hooked = true;
+    // 异兆：开放式地图大，进区掷 3 个（层级 ≥ 1 掷 4 个），点位照旧由 W.encSite 挑；等房间清空的异兆把还没刷出来的怪也算上
+    const rollEnc0 = G.rollEncounters;
     G.rollEncounters = function (zone, tier, force) {
-      if (force || !zone || !zone.spec || !zone.spec.open || (G.debug && G.debug.noEnc)) return rollEnc0.call(this, zone, tier, force);
-      const wi = (tier | 0) >= 1 ? 1 : 0, pool = G.ENC_IDS.filter((id) => G.ENCOUNTERS[id].w[wi] > 0), list = [];
-      for (let n = wi ? 4 : 3; n > 0 && pool.length; n--) {
-        const id = G.weighted(pool, (k) => G.ENCOUNTERS[k].w[wi]);
-        pool.splice(pool.indexOf(id), 1);
-        list.push(id);
+      let out;
+      if (force || !zone || !zone.spec || !zone.spec.open || (G.debug && G.debug.noEnc)) out = rollEnc0.call(this, zone, tier, force);
+      else {
+        const wi = (tier | 0) >= 1 ? 1 : 0, pool = G.ENC_IDS.filter((id) => G.ENCOUNTERS[id].w[wi] > 0), list = [];
+        for (let n = wi ? 4 : 3; n > 0 && pool.length; n--) {
+          const id = G.weighted(pool, (k) => G.ENCOUNTERS[k].w[wi]);
+          pool.splice(pool.indexOf(id), 1);
+          list.push(id);
+        }
+        out = rollEnc0.call(this, zone, tier, list);
       }
-      return rollEnc0.call(this, zone, tier, list);
+      if (LZ.zone === zone) for (const enc of G.state.enc || []) if (enc.roomMobs) for (const m of LZ.members) if (!m.e && W.roomAt(m.x, m.z) === enc.site.room) enc.roomMobs.push(m.proxy);
+      return out;
     };
+    const spawn0 = G.spawnZoneMobs;
+    G.spawnZoneMobs = function (zone) {
+      lzReset();
+      if (!zone || !zone.spec || !zone.spec.open || OPEN.lazy === false) return spawn0.call(this, zone);
+      return lzBuild(zone, spawn0, this);
+    };
+    const upd0 = G.updateEnemies;
+    G.updateEnemies = function (dt) {
+      const z = G.state.zone;
+      if (LZ.zone && LZ.zone === z && LZ.left) lzTick();
+      const r = upd0.call(this, dt);
+      if (z && z.spec && z.spec.open) leashTick();
+      return r;
+    };
+    const clr0 = G.clearEnemies;
+    if (clr0) {
+      G.clearEnemies = function () {
+        lzReset();
+        return clr0.apply(this, arguments);
+      };
+    }
+    const pre0 = W.precompile;
+    if (pre0) {
+      W.precompile = function () {
+        const r = pre0.apply(this, arguments);
+        lzWarmDone();
+        return r;
+      };
+    }
+    if (G.debug && G.debug.killAll) {
+      const ka0 = G.debug.killAll;
+      G.debug.killAll = function () {
+        G.spawnAllPlanned();
+        return ka0.apply(this, arguments);
+      };
+    }
+  }
+  W.openInstallHooks = installHooks;
+
+  // ---------- 怪群按距离懒生成（确定性） ----------
+  // 1. 建区（G.spawnZoneMobs，和现在同一时刻）：照原来的布怪代码跑一遍，只是把 G.spawnMob 临时换成记录器——
+  //    人数、站位、种类、加人、精英晋升取的随机数和原来同一顺序；每只再取一个 32 位种子（也在建区时、按顺序取）。不建网格、不进 state.enemies。
+  // 2. 刷出来：玩家离怪群中心 < SPAWN_D（72 m）就开始刷，每个模拟步每群刷 2 只；< FLUSH_D（60 m）或群里有怪醒了就把剩下的一次刷完。
+  //    updateEnemies 本来就整帧跳过离玩家 > 50 m 的怪（SKIP_DIST），所以一只怪在能被更新、唤醒、打到之前一定已经刷出来了。
+  // 3. 刷的时候 Math.random 临时换成这只怪自己的 mulberry32(种子)，刷完立刻换回：全局的模拟随机序列不受刷怪时机影响。
+  //    期间建模型（W.makeMob，画面代码）的 Math.random 再换成数数的哨兵（取 G.vr），不吃这只怪的模拟序列；实验室里断言哨兵 0 次、Math.random 已复原。
+  // 4. 刷出来的怪按建区时的顺序（planIdx）插进 state.enemies，不是追加到末尾：遍历顺序和「进区全刷」一样，只是少了还没刷的。
+  const SPAWN_D = 72, FLUSH_D = 60, PER_STEP = 2;
+  const LZ = { zone: null, members: [], packs: [], left: 0, warm: [], stats: { spawned: 0, vis: 0, restoreFail: 0, maxStepMs: 0, packs: 0 } };
+  W.openLazy = LZ;
+  function lzReset() {
+    LZ.zone = null;
+    LZ.members = [];
+    LZ.packs = [];
+    LZ.left = 0;
+  }
+  function lzBuild(zone, spawn0, self) {
+    const real = G.spawnMob, rec = [];
+    G.spawnMob = function (type, x, z, level, opts) {
+      const stub = {};
+      const m = { idx: rec.length, type, x, z, level, opts: Object.assign({}, opts || {}), seed: (Math.random() * 4294967296) >>> 0, stub, e: null };
+      m.proxy = { home: { x, z }, get dead() { return m.e ? m.e.dead : false; } };
+      rec.push(m);
+      return stub;
+    };
+    let out;
+    try {
+      out = spawn0.call(self, zone);
+    } finally {
+      G.spawnMob = real;
+    }
+    LZ.zone = zone;
+    LZ.members = rec;
+    const byPack = new Map();
+    for (const m of rec) {
+      const k = m.opts.pack == null ? 'solo' + m.idx : m.opts.pack;
+      if (!byPack.has(k)) byPack.set(k, { id: k, list: [], x: 0, z: 0, next: 0, started: false, done: false, leader: null });
+      byPack.get(k).list.push(m);
+    }
+    for (const pk of byPack.values()) {
+      for (const m of pk.list) (pk.x += m.x / pk.list.length), (pk.z += m.z / pk.list.length);
+      LZ.packs.push(pk);
+    }
+    LZ.left = rec.length;
+    LZ.stats.packs = LZ.packs.length;
+    // 领群（渊印）：建区时按计划定（同 sealLeaders：有精英先选精英，否则体型最大、生命最多的），刷出来时标上
+    if (G.runMods && G.runMods.aura) {
+      for (const pk of LZ.packs) {
+        if (pk.list.length < 2) continue;
+        let best = null, bs = -1;
+        for (const m of pk.list) {
+          const def = G.MOBS[m.type], el = !!m.opts.elite, r = def.r * (el ? 1.25 : 1);
+          const RM = G.runMods, hpK = RM.tough ? 1 + RM.tough.hp : 1;
+          const hp = Math.max(1, Math.round(def.hp * G.hpScale(m.level) * (el ? 4.5 : m.opts.horde ? G.BALANCE.mobHp : 1) * hpK));
+          const sc = (el ? 100 : 0) + r * 10 + hp / 1e6;
+          if (sc > bs) (bs = sc), (best = m);
+        }
+        pk.leader = best;
+      }
+    }
+    // 模型 / 材质预热：每种（种类, 精英）建一个，放在地下，进区预热（W.precompile）编好着色器后删掉
+    const seenT = new Set();
+    for (const m of rec) {
+      const k = m.type + (m.opts.elite ? '*' : '');
+      if (seenT.has(k)) continue;
+      seenT.add(k);
+      const ent = visOnly(() => W.makeMob(m.type, G.TYPE_HEX[zone.def.elem], !!m.opts.elite));
+      W.setEnt(ent, zone.start.x, zone.start.z, 0);
+      ent.group.position.y = -30;
+      LZ.warm.push(ent);
+    }
+    // 起点附近（< SPAWN_D）的怪群现在就刷
+    lzTick(true);
+    return out;
+  }
+  function lzWarmDone() {
+    for (const ent of LZ.warm) W.removeEnt(ent);
+    LZ.warm.length = 0;
+  }
+  // 画面代码：期间 Math.random 换成数数的哨兵（取画面随机数 G.vr），不吃模拟序列
+  function visOnly(fn) {
+    const r0 = Math.random;
+    Math.random = () => (LZ.stats.vis++, G.vr());
+    try {
+      return fn();
+    } finally {
+      Math.random = r0;
+    }
+  }
+  function spawnMember(m) {
+    const saved = Math.random, mk = W.makeMob, rng = mulberry32(m.seed);
+    Math.random = rng;
+    W.makeMob = function () {
+      const a = arguments;
+      return visOnly(() => mk.apply(W, a));
+    };
+    let e;
+    try {
+      e = G.spawnMob(m.type, m.x, m.z, m.level, m.opts);
+    } finally {
+      Math.random = saved;
+      W.makeMob = mk;
+    }
+    if (Math.random !== saved) LZ.stats.restoreFail++;
+    for (const k of Object.keys(m.stub)) e[k] = m.stub[k]; // 布怪代码在 spawnMob 之后写的（ambush / packExtra）
+    e.planIdx = m.idx;
+    m.e = e;
+    // 按 planIdx 插回原位
+    const arr = G.state.enemies;
+    if (arr[arr.length - 1] === e) {
+      arr.pop();
+      let at = 0;
+      for (let i = arr.length - 1; i >= 0; i--) {
+        if (arr[i].planIdx !== undefined && arr[i].planIdx < m.idx) {
+          at = i + 1;
+          break;
+        }
+      }
+      arr.splice(at, 0, e);
+    }
+    LZ.left--;
+    LZ.stats.spawned++;
+    return e;
+  }
+  function packDone(pk) {
+    pk.done = true;
+    if (pk.leader && pk.leader.e) {
+      const L0 = pk.leader.e;
+      L0.leader = true;
+      for (const m of pk.list) if (m.e && m.e !== L0) m.e.leaderOf = L0;
+      if (W.sealAura && G.sealLeaders) W.sealAura(G.sealLeaders());
+    }
+  }
+  function lzTick(sync) {
+    const P = G.player, t0 = performance.now();
+    if (!P) return;
+    for (const pk of LZ.packs) {
+      if (pk.done) continue;
+      const d = Math.hypot(P.x - pk.x, P.z - pk.z);
+      if (!pk.started) {
+        if (d >= SPAWN_D) continue;
+        pk.started = true;
+      }
+      const woke = pk.list.some((m) => m.e && (m.e.awake || m.e.hp < m.e.maxHp));
+      const n = sync || d < FLUSH_D || woke ? pk.list.length : PER_STEP;
+      for (let k = 0; k < n && pk.next < pk.list.length; k++) spawnMember(pk.list[pk.next++]);
+      if (pk.next >= pk.list.length) packDone(pk);
+    }
+    const ms = performance.now() - t0;
+    if (!sync && ms > LZ.stats.maxStepMs) LZ.stats.maxStepMs = ms;
+  }
+  // 测试 / 调试：把还没刷的全刷出来（按 planIdx 顺序）
+  G.spawnAllPlanned = function () {
+    if (!LZ.zone || LZ.zone !== G.state.zone || !LZ.left) return 0;
+    let n = 0;
+    for (const pk of LZ.packs) {
+      if (pk.done) continue;
+      pk.started = true;
+      while (pk.next < pk.list.length) (spawnMember(pk.list[pk.next++]), n++);
+      packDone(pk);
+    }
+    return n;
+  };
+  // 拴绳（只在开放式地图）：群里的怪离家 > 45 m、玩家又在 20 m 外，就失去目标走回家（和渊契「无光」的回家一样）
+  const LEASH = { home: 45, player: 20 };
+  function leashTick() {
+    const P = G.player;
+    for (const e of G.state.enemies) {
+      if (e.dead || e.isBoss || !e.awake || e.enc || e.summoned || e.pack == null || !e.home) continue;
+      if (Math.hypot(e.x - e.home.x, e.z - e.home.z) <= LEASH.home || Math.hypot(e.x - P.x, e.z - P.z) <= LEASH.player) continue;
+      e.awake = e.wasAwake = false;
+      e.homing = true;
+      e.foe = null;
+      e.state = 'idle';
+      e.stateT = 0;
+      if (G.cancelTelegraphs) G.cancelTelegraphs(e);
+      LZ.stats.leashed = (LZ.stats.leashed || 0) + 1;
+    }
   }
 
   // ---------- 调试 / 截图：整张图的俯视示意（可走地面、障碍、主路线、兴趣点、地标视线） ----------
