@@ -25016,7 +25016,47 @@ async function d2b2Steps() {
     assert(/^00\|/.test(r.huntbow), '猎弓两样都放不出来：' + r.huntbow);
     assert(r.who === 'shadestep:hunt whirl:guard', '谁能用不对：' + r.who);
     assert(r.none === '11', '没有职业的存档不限武器：' + r.none);
-    return '刃 / 战锤 / 太刀 ' + r.blade.split('|')[1] + '；双匕 ' + r.daggers.split('|')[2] + '；' + r.who;
+    // 读档：烬卫学过影步连斩 / 夜猎学过旋风斩 → 进锁定（还学着、变灰）；燎地上镶着的溅击（燎地不再是近战）取下放回宝石栏，不提示（sockDropped 里没有它）
+    const l = await ev(() => {
+      // 这一块里 holdSave 开着（G.persist 不写）：存档直接从内存拼，清空 localStorage 只放这一份再读档（同「职业·新建」）；完了读回原来那份、还原 localStorage
+      const KEY = 'cinder-abyss-save-v1', dump = {};
+      for (const k of Object.keys(localStorage)) dump[k] = localStorage.getItem(k);
+      const base = JSON.stringify(G.save);
+      const load = (txt) => {
+        localStorage.clear();
+        localStorage.setItem(KEY, txt);
+        G.loadSave();
+      };
+      const out = {};
+      for (const cls of ['guard', 'hunt']) {
+        const raw = JSON.parse(base);
+        raw.cls = cls;
+        delete raw.clsLock;
+        raw.skills.shadestep = Math.max(1, raw.skills.shadestep || 0);
+        raw.skills.whirl = Math.max(1, raw.skills.whirl || 0);
+        raw.skills.scorch = Math.max(1, raw.skills.scorch || 0);
+        if (raw.supports.indexOf('splash') < 0) raw.supports.push('splash');
+        for (const id of Object.keys(raw.sockets)) raw.sockets[id] = (raw.sockets[id] || []).map((x) => (x === 'splash' ? null : x));
+        raw.sockets.scorch = ['splash', null, null];
+        load(JSON.stringify(raw));
+        const S = G.save;
+        out[cls] = [!!S.clsLock.shadestep, !!S.clsLock.whirl, S.skills.shadestep > 0 && S.skills.whirl > 0, S.sockets.scorch.join(), S.supports.indexOf('splash') >= 0, JSON.stringify(G.sockDropped)].join('|');
+      }
+      // 还原：localStorage 放回原样，再读一次档让存档分栏的状态（当前栏）跟 localStorage 对上，然后把内存里的存档换回原来那份
+      localStorage.clear();
+      for (const k of Object.keys(dump)) localStorage.setItem(k, dump[k]);
+      G.loadSave();
+      const b0 = JSON.parse(base);
+      for (const k of Object.keys(G.save)) delete G.save[k];
+      Object.assign(G.save, b0);
+      G.computeStats();
+      out.back = G.save.cls === undefined && JSON.stringify(G.save.skills) === JSON.stringify(JSON.parse(base).skills);
+      return out;
+    });
+    assert(l.guard === 'true|false|true|,,|true|[]', '烬卫读档：影步连斩锁定（还学着）、溅击取下不提示：' + JSON.stringify(l));
+    assert(l.hunt === 'false|true|true|,,|true|[]', '夜猎读档：旋风斩锁定（还学着）、溅击取下不提示：' + JSON.stringify(l));
+    assert(l.back, '读档完应还原 harness 的存档（没有职业）：' + JSON.stringify(l));
+    return '刃 / 战锤 / 太刀 ' + r.blade.split('|')[1] + '；双匕 ' + r.daggers.split('|')[2] + '；' + r.who + '；读档锁定 / 溅击静默取下';
   });
 
   await step('D2b-2·图标和声音：5 个新宝石都有图标（不是字）和声音配方', async () => {
