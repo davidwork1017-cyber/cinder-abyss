@@ -1482,13 +1482,24 @@
     }
     return n;
   };
-  // 拴绳（只在开放式地图）：群里的怪离家 > 45 m、玩家又在 20 m 外，就失去目标走回家（和渊契「无光」的回家一样）
-  const LEASH = { home: 45, player: 20 };
+  // 拴绳（只在开放式地图）：群里的怪离家 > 45 m、玩家又在 20 m 外，或者玩家已经在 50 m 外，就失去目标走回家（和渊契「无光」的回家一样）
+  const LEASH = { home: 45, player: 20, far: 50 };
+  // 回家的怪离玩家 > 50 m（updateEnemies 整帧跳过它、镜头也看不到）就直接回到家里：不然它会停在半路，一直站在离家 35–45 m 的地方
   function leashTick() {
     const P = G.player;
     for (const e of G.state.enemies) {
+      if (e.homing && !e.awake && !e.dead && e.home && e.pack != null && Math.hypot(e.x - P.x, e.z - P.z) > 50) {
+        e.x = e.home.x;
+        e.z = e.home.z;
+        e.homing = false;
+        W.setEnt(e.ent, e.x, e.z, e.ang);
+        LZ.stats.homed = (LZ.stats.homed || 0) + 1;
+        continue;
+      }
       if (e.dead || e.isBoss || !e.awake || e.enc || e.summoned || e.pack == null || !e.home) continue;
-      if (Math.hypot(e.x - e.home.x, e.z - e.home.z) <= LEASH.home || Math.hypot(e.x - P.x, e.z - P.z) <= LEASH.player) continue;
+      const dp = Math.hypot(e.x - P.x, e.z - P.z);
+      // 离家太远且玩家不在跟前；或者玩家已经甩开到 50 m 外（updateEnemies 跳过它，醒着也只会停在原地）
+      if (dp <= LEASH.far && (Math.hypot(e.x - e.home.x, e.z - e.home.z) <= LEASH.home || dp <= LEASH.player)) continue;
       e.awake = e.wasAwake = false;
       e.homing = true;
       e.foe = null;
