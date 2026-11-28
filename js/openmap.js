@@ -1526,7 +1526,13 @@
     const o = z.spec.open, pts = [[z.start.x, z.start.z]];
     for (let i = 0; i + 1 < o.route.length; i++) {
       const a = o.route[i], b = o.route[i + 1], lk = z.links.find((q) => (q.a === a && q.b === b) || (q.a === b && q.b === a));
-      if (lk && lk.door) pts.push([lk.door.x, lk.door.z]);
+      if (lk && lk.door && lk.kind === 'bridge') {
+        // 过桥：沿桥的方向上桥、下桥（斜着穿过去会擦到桥边的熔岩）
+        const br = z.feats.filter((f) => f.kind === 'bridge').sort((p, q) => Math.hypot(p.x - lk.door.x, p.z - lk.door.z) - Math.hypot(q.x - lk.door.x, q.z - lk.door.z))[0];
+        const ux = Math.sin(br.ang), uz = Math.cos(br.ang), h = br.len / 2 + 1.5, prev = pts[pts.length - 1];
+        const s0 = (prev[0] - br.x) * ux + (prev[1] - br.z) * uz >= 0 ? 1 : -1;
+        pts.push([br.x + ux * h * s0, br.z + uz * h * s0], [br.x - ux * h * s0, br.z - uz * h * s0]);
+      } else if (lk && lk.door) pts.push([lk.door.x, lk.door.z]);
       if (i + 1 < o.route.length - 1) pts.push([z.rooms[b].core.x, z.rooms[b].core.z]);
     }
     pts.push([z.arena.x, z.arena.z]);

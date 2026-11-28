@@ -13657,7 +13657,7 @@ async function mainBody() {
   // 开放式地图（第 1 区默认）的首领场地：熔渣巨像在区域自己的场地里打 15 秒（种子 808 / 1111 的布局），局面 + 取随机数次数的指纹逐位不变。
   // 和上面的指纹同一套哈希（玩家、敌人、弹幕、预警圈 + 取随机数次数）；场地边上懒生成出来的怪也算在局面里。期望值在 map-open 上量的，换外观不许动到模拟
   const OPEN_FP = {
-    808: null,
+    808: { hash: 'f04e0f0f', calls: 185, secs: 'c4dccd69,a5a4f713,0e7b8f85,66e5e378,18dc05b3,00cbcf8c,73f18811,2136401d,b3eb482a,bf0086b8,5893cabf,d19d0e0d,d0d87f9a,8f091937,71ec77c7'.split(',') }, // map-open 64fa2b8 上量的
     1111: null,
   };
   await step('首领指纹（开放式地图）：熔渣巨像在开放式地图的首领场地里（布局种子 808 / 1111）固定种子打 15 秒，局面和取随机数次数逐位不变', async () => {
@@ -13739,14 +13739,16 @@ async function mainBody() {
         G.debug.god(true);
       });
     }
+    const bad = [];
     for (const seed of Object.keys(OPEN_FP)) {
       const x = got[seed], want = OPEN_FP[seed];
       assert(x.open && x.inArena && x.dmg > 0, '种子 ' + seed + '：应在开放式地图的首领场地里打：' + JSON.stringify(x));
       if (!want || x.hash !== want.hash || x.calls !== want.calls) {
         const k = want ? x.secs.findIndex((h, i) => h !== want.secs[i]) : -1;
-        throw new Error('种子 ' + seed + ' 的指纹' + (want ? '变了' : '还没记') + '：' + JSON.stringify({ hash: x.hash, calls: x.calls, want: want && [want.hash, want.calls], firstDiffSec: k, secs: x.secs.join(',') }));
+        bad.push('种子 ' + seed + ' 的指纹' + (want ? '变了' : '还没记') + '：' + JSON.stringify({ hash: x.hash, calls: x.calls, want: want && [want.hash, want.calls], firstDiffSec: k, secs: x.secs.join(',') }));
       }
     }
+    if (bad.length) throw new Error(bad.join(' || '));
     return Object.keys(got).map((s) => s + '：' + got[s].hash + ' / ' + got[s].calls + ' 次').join('，');
   });
 
@@ -23578,18 +23580,34 @@ async function mainBody() {
       const W = G.world, P = G.player, S = G.state, god0 = !!P.god;
       G.debug.god(true);
       const out = { blocked: 0 };
+      const quest0 = JSON.stringify(G.save.quest || null);
       try {
+        G.save.quest = { n: 0, off: false, told: {} }; // 主线从第 1 步开始（前面的步骤可能已经走远了），跑完还原
         G.debug.zoneSeed(20251128);
         G.enterZone(0, 0);
-        const z = S.zone, route = W.openRouteLine(), q0 = G.save.quest ? G.save.quest.n : null;
+        const z = S.zone, route = W.openRouteLine(), q0 = G.save.quest.n;
         out.open = !!z.spec.open;
         let steps = 0;
         for (let i = 1; i < route.length && steps < 60 * 150; i++) {
           for (;;) {
             const dx = route[i][0] - P.x, dz = route[i][1] - P.z, d = Math.hypot(dx, dz);
-            if (d < 0.3) break;
-            const k = Math.min(1, 0.12 / d), nx = P.x + dx * k, nz = P.z + dz * k;
-            if (!W.walkable(nx, nz, 0.3)) out.blocked++;
+            if (d < 0.3 || steps > 60 * 150) break;
+            const k = Math.min(1, 0.12 / d);
+            let nx = P.x + dx * k, nz = P.z + dz * k;
+            if (!W.walkable(nx, nz, 0.3)) {
+              // 贴着障碍：像走路一样往旁边让一点（±30° / 60° / 90°），都走不通才算堵住
+              let moved = false;
+              for (const a of [0.52, -0.52, 1.05, -1.05, 1.57, -1.57]) {
+                const c = Math.cos(a), sn = Math.sin(a), x = P.x + (dx * c + dz * sn) * k, zz = P.z + (dz * c - dx * sn) * k;
+                if (W.walkable(x, zz, 0.3)) {
+                  nx = x;
+                  nz = zz;
+                  moved = true;
+                  break;
+                }
+              }
+              if (!moved) out.blocked++;
+            }
             T.tp(nx, nz);
             G.tick(1 / 60);
             steps++;
@@ -23605,6 +23623,7 @@ async function mainBody() {
         out.portal = !!S.portal;
         out.quest = [q0, G.save.quest ? G.save.quest.n : null];
       } finally {
+        G.save.quest = JSON.parse(quest0);
         G.debug.god(god0);
         G.debug.zoneSeed(null);
         G.enterZone(0, 0);
@@ -27615,7 +27634,9 @@ async function titleSteps() {
         const st = JSON.stringify({ p: [P.x, P.z, P.life, P.mana], e: S.enemies.map((o) => [o.type, o.x, o.z, o.hp, o.dead]), loot: S.loot.length, t: S.time, xp: G.save.xp, calls });
         let h = 2166136261;
         for (let i = 0; i < st.length; i++) h = Math.imul(h ^ st.charCodeAt(i), 16777619);
-        return { hash: (h >>> 0).toString(16), calls, n0, n: G.questStep(), dcur: cur0 !== JSON.stringify(G.save.cur) };
+        const c0 = JSON.parse(cur0), dc = {};
+        for (const k of Object.keys(G.save.cur)) if ((G.save.cur[k] || 0) !== (c0[k] || 0)) dc[k] = (G.save.cur[k] || 0) - (c0[k] || 0);
+        return { hash: (h >>> 0).toString(16), calls, n0, n: G.questStep(), dcur: cur0 !== JSON.stringify(G.save.cur), dc };
       });
     let A, B, C;
     try {
@@ -27632,7 +27653,13 @@ async function titleSteps() {
         G.debug.god(true);
       });
     }
-    assert(A.n0 === 0 && A.n === 3 && A.dcur && B.n0 === 11 && B.n === 11 && !B.dcur, '这一仗里主线应从 0 走到 3（发了通货），走完的那遍不动：' + JSON.stringify({ A, B }));
+    // 通货：两遍掉落的随机数一样（指纹相同），捡到的掉落互相抵掉；A − B 正好是主线第 1–3 步的奖励（开放式地图的场地里首领死在拾取范围内，B 也会捡到掉落的通货，所以不再要求 B 不变）
+    const dq = {};
+    for (const k of new Set(Object.keys(A.dc).concat(Object.keys(B.dc)))) {
+      const v = (A.dc[k] || 0) - (B.dc[k] || 0);
+      if (v) dq[k] = v;
+    }
+    assert(A.n0 === 0 && A.n === 3 && B.n0 === 11 && B.n === 11 && JSON.stringify(dq) === JSON.stringify({ dust: 3, augment: 1, regal: 1 }), '这一仗里主线应从 0 走到 3、多出来的通货正好是第 1–3 步的奖励（微光尘 3、增幅尘 1、冠冕石 1），走完的那遍不动：' + JSON.stringify({ A, B, dq }));
     assert(A.hash === C.hash && A.calls === C.calls, '同一份存档打两遍不一样（测试本身不确定）：' + JSON.stringify({ A, C }));
     assert(A.hash === B.hash && A.calls === B.calls, '主线改了模拟或取了随机数：' + JSON.stringify({ A, B }));
     return '哈希 ' + A.hash + '，取随机数 ' + A.calls + ' 次（两遍相同）';
