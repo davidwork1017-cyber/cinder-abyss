@@ -12041,6 +12041,63 @@ async function mainBody() {
     return '几何体 ' + l1.geo + ' → ' + l2.geo + '，贴图 ' + l1.tex + ' → ' + l2.tex + '，程序 ' + l1.prog + ' → ' + l2.prog + '，布景对象 ' + l1.objs + ' → ' + l2.objs + ' ｜ 第二圈新编 ' + r.fresh.length + ' 个 ｜ 程序键 ' + r.keys + '、占位材质 ' + r.keep.mats + ' / ' + r.keep.max;
   });
 
+  // 开放式地图（第 1 区）每次进区换随机布局，切块网格 / 布景的个数跟着布局变：换 3 个布局种子进出第 1 区，每次出来（进第 2 区、固定种子）
+  // 几何体 / 贴图 / 布景对象都回到同一条区外基线——每张布局自己的切块网格都释放了（上一步「内存」两圈用同一个布局，查不到这个）
+  await step('资源（开放式地图）：第 1 区换 3 个布局种子进出，每次出来几何体 / 贴图 / 布景对象都回到同一条区外基线（每张布局的切块网格都释放了）', async () => {
+    const objs = () =>
+      ev(() => {
+        const S = G.state, W = G.world, skip = new Set(S.enemies.map((e) => e.ent && e.ent.group).filter(Boolean));
+        let n = 0;
+        const walk = (o) => {
+          if (skip.has(o)) return;
+          n++;
+          for (const c of o.children) walk(c);
+        };
+        walk(W.scene);
+        const m = W.renderer.info.memory;
+        return { geo: m.geometries, tex: m.textures, objs: n };
+      });
+    const enter = async (zi, seed) => {
+      await ev(([zi, seed]) => {
+        G.debug.hold(true);
+        G.debug.zoneSeed(seed);
+        G.enterZone(zi, 0);
+        G.debug.zoneSeed(null);
+      }, [zi, seed]);
+      // 图标预热（空闲时一个个建物品模型）也要等完：它途中建的几何体 / 贴图会被算成「多出来」
+      await until(() => !G.world.assetsPending() && G.world.gfxInfo().hd && (!G.icons || !G.icons.ready || G.icons.ready()), null, 90000);
+      await ev(() => {
+        G.debug.step(0.1);
+        G.world.render();
+      });
+    };
+    const zi0 = await ev(() => G.state.zoneIdx);
+    const out = { seeds: [], base: null, open: [] };
+    try {
+      // 先进出两遍（种子 4243 / 4244）：第一次建开放式地图时才有的缓存（几何体缓存、贴图包、第一次进出后才到的几张贴图）不算在里面
+      for (const w of [4243, 4244]) {
+        await enter(0, w);
+        await enter(1, 777);
+      }
+      out.base = await objs();
+      for (const seed of [11, 22, 33]) {
+        await enter(0, seed);
+        out.open.push(Object.assign({ seed, isOpen: await ev(() => !!G.state.zone.spec.open) }, await objs()));
+        await enter(1, 777);
+        out.seeds.push(Object.assign({ seed }, await objs()));
+      }
+    } finally {
+      await ev((z) => {
+        G.debug.zoneSeed(null);
+        G.enterZone(z, 0);
+      }, zi0);
+    }
+    const b = out.base;
+    assert(out.open.every((o) => o.isOpen), '第 1 区应是开放式地图：' + JSON.stringify(out.open));
+    assert(out.seeds.every((s) => s.geo === b.geo && s.tex === b.tex && s.objs === b.objs), '每次出来应回到同一条区外基线（几何体 / 贴图 / 布景对象）：' + JSON.stringify(out));
+    return '区外基线 几何体 ' + b.geo + ' / 贴图 ' + b.tex + ' / 对象 ' + b.objs + '；三张布局在区里 对象 ' + out.open.map((o) => o.objs).join(' / ') + '，出来都回到基线';
+  });
+
   // mem-hunt：tex-t2 的释放要是在解码还在路上的时候发生，原来下载 / 解析完照样解码、存进已经释放的包里（释放就不算数了），解码完被丢下的图也要等垃圾回收
   await step('贴图：解码还在路上时释放这个包——要的时候还没开始解码的不再解码，正在解码的解完直接放掉；之后包里没有解码图像，留着的只有当前区和下一区的', async () => {
     const r = await ev(async () => {
