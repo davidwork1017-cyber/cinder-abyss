@@ -20877,7 +20877,7 @@ async function mainBody() {
     assert(a.open && a.n === 4 && a.first && a.names[0] === '素印' && /^浅印/.test(a.names[1]) && /^深印/.test(a.names[2]) && /^烬印/.test(a.names[3]), '择印面板不对：' + JSON.stringify(a));
     assert(!b.open && b.zi === 0 && b.tier === 1 && b.g === 1 && b.name === a.names[2], '数字键 3 应选深印进区：' + JSON.stringify(b));
     assert(b.chips === b.mods + 1, 'HUD 小签条数不对：' + JSON.stringify(b));
-    assert(tip.length > 8 && /印纹/.test(tip), '小签悬停没有说明：' + tip);
+    assert(tip.length > 8 && /词缀/.test(tip), '小签悬停没有说明：' + tip);
     assert(mapTxt.indexOf('本次进区') >= 0 && mapTxt.indexOf(b.name) >= 0, '地图页没写这次的印');
     assert(!c.open && !c.pick && c.zi === 0 && c.tier === 0 && c.seal === null && c.chips === 0, '层级 0 不该弹面板 / 有小签：' + JSON.stringify(c));
     assert(a.frag === 0 && d === '烛芯 40%/烛芯 40%/烛芯 70%/烛芯 100%', '择印卡片的烛芯几率不对（层级 1 不写，层级 2 素印 / 浅印 / 深印 / 烬印）：' + a.frag + ' ' + d);
