@@ -14351,7 +14351,7 @@ async function mainBody() {
     await page.hover('#tree-svg [data-node="mk2"] .hit', { force: true });
     await until(() => document.getElementById('tip').classList.contains('on'));
     const tip = await ev(() => ({ txt: document.getElementById('tip').innerText, bad: Array.from(document.querySelectorAll('#tip .tc-stat.bad')).map((n) => n.textContent) }));
-    assert(tip.txt.includes('器魂共鸣') && tip.txt.includes('基石天赋') && tip.bad.length === 2 && tip.bad.some((t) => t.includes('最大生命额外 -15%')), '新基石的提示不对：' + JSON.stringify(tip));
+    assert(tip.txt.includes('器魂共鸣') && tip.txt.includes('基石天赋') && tip.bad.length === 2 && tip.bad.some((t) => t.includes('最大生命额外 −15%')), '新基石的提示不对：' + JSON.stringify(tip));
     await page.hover('#tree-svg [data-node="sk2"] .hit', { force: true });
     await until(() => document.getElementById('tip').innerText.includes('不动如山'));
     const t2 = await ev(() => document.getElementById('tip').innerText);
@@ -17070,7 +17070,7 @@ async function mainBody() {
       out.btn10 = btns.length;
       out.on = Array.from(btns).map((b) => (b.classList.contains('on') ? b.dataset.v : '')).join('');
       btns[0].click();
-      out.clicked = s.cur.chaos === 0 && !s.variants.ember && G.SKILLS.ember === G.SKILL_V.ember.o && /换成了「原式」/.test(T.bodyText());
+      out.clicked = s.cur.chaos === 0 && !s.variants.ember && G.SKILLS.ember === G.SKILL_V.ember.o && /换成了「原版」/.test(T.bodyText());
       G.ui.close();
       out.stored = s.skills.ember; // 存档里的 30 没被改写
       s.level = lv0;

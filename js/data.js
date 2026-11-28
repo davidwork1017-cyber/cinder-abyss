@@ -921,7 +921,7 @@
   })();
   G.VARIANT_COST = { cur: 'chaos', n: 1 }; // 每个技能第一次选免费，之后每换一次（含改回原式）付 1 颗乱流石
   G.VARIANT_SAFE_R = 25; // 这么远以内有醒着的怪就算在战斗中，不能换
-  G.VARIANT_NAME = { o: '原式', a: 'A', b: 'B' };
+  G.VARIANT_NAME = { o: '原版', a: 'A', b: 'B' };
   G.VARIANT_GEN = 2; // 刻式的版本：存档里记着的比它小，读档时清空免费那一次并提示一次（第二版整个重做了，旧的选择意思变了）
   G.VARIANTS = {
     ember: {
@@ -1254,7 +1254,7 @@
     //             原稿伤害 ×0.5：刻式的单体对等（±10%）要它和原式打单体一样，改成 ×0.9（wm 2.35）、只拴最近的 3 个（怪多时打得少）
     snare: {
       a: {
-        name: '连环', pack: '怪多时多炸两下；单体照原式',
+        name: '连环', pack: '怪多时多炸两下；单体照原版',
         desc: '绊雷炸开时朝两侧弹出 2 枚小雷，落地就炸（各 ×0.5）。绊雷本身炸得小一点（半径 1.8 米）。', alt: '小雷离绊雷 2.6 米、半径 1.6 米。',
         set: { mech: 'cluster', radius: 2.4, cluster: { n: 2, d: 2.6, r: 1.6, k: 0.5, delay: 0.3 } },
       },
@@ -1553,12 +1553,12 @@
     moreLife: '最大生命额外 {s}{v}%', allMore: '你和召唤物的总伤害额外 {s}{v}%', bloodMagic: '技能消耗生命而非魔力，光环改为保留生命',
     minionDmg: '召唤物伤害提高 {v}%', minionLife: '召唤物最大生命提高 {v}%',
     minionSpeed: '召唤物攻击与移动速度提高 {v}%', minionCap: '烬骸仆从数量上限 +{v}',
-    minionMore: '召唤物总伤害额外 {s}{v}%', ownLess: '你自身（非召唤物）的总伤害额外 -{v}%',
+    minionMore: '召唤物总伤害额外 {s}{v}%', ownLess: '你自身（非召唤物）的总伤害额外 −{v}%',
     minionArea: '召唤物的范围效果扩大 {v}%', minionCharge: '焚骨祭司攒焰蓄加快 {v}%',
     poiseDmg: '架势削减提高 {v}%', pierce: '投射物额外穿透 {v} 个敌人',
     moreElem: '元素伤害总额外 {s}{v}%', moreTaken: '受到的伤害增加 {v}%',
     // 在 75% 上限之后才扣：溢出的抗性抵消不了（基石「元素过载」的代价）
-    resLoss: '各项元素抗性 -{v}%（在 75% 上限之后扣除）',
+    resLoss: '各项元素抗性 −{v}%（在 75% 上限之后扣除）',
     // 召唤物继承你的装备（见 game.js 的 G.minionInherit）
     mWeapon: '召唤物每一击附加相当于你武器伤害 {v}% 的物理伤害（按武器物品等级折算）', mDef: '召唤物获得你 {v}% 的护甲与抗性（按装备物品等级折算）',
     mLife: '召唤物获得你装备上最大生命总和 {v}% 的额外生命（按装备物品等级折算）',
@@ -1587,8 +1587,8 @@
     }
     return f
       .replace('{s}', r >= 0 ? '+' : '')
-      .replace('+{v}', (r >= 0 ? '+' : '') + r)
-      .replace('{v}', r)
+      .replace('+{v}', (r >= 0 ? '+' : '') + String(r).replace('-', '−'))
+      .replace('{v}', String(r).replace('-', '−'))
       .replace('{a}', Math.max(1, Math.round(v * 0.7)))
       .replace('{b}', Math.max(2, Math.round(v * 1.3)));
   };
@@ -2029,9 +2029,9 @@
     const x = M.xizhu, s2 = M.shuangsheng;
     R.xizhu.mechDesc = '身周 ' + x.r + ' 米是暗域：域内敌人伤害降低 ' + pc(x.weak) + '。暗域增伤：你的伤害对所有敌人生效；召唤物打域内敌人时，这份增伤按 ' + pc(x.mk) + ' 算。';
     R.xizhu.mechAlt = '召唤物身周 ' + x.mr + ' 米也算暗域。首领在域内只降低 ' + pc(x.weakBoss) + '，熄烛者不受影响。' + x.far + ' 米外的怪不会因距离醒来；已醒的怪在 ' + x.far +
-      ' 米外连续 ' + x.lose + ' 秒看不到你就失去目标（首领不会）。对没发现你的敌人第一击必定暴击。暖光半径缩小 ' + pc(x.lamp) + '。';
+      ' 米外连续 ' + x.lose + ' 秒看不到你就失去目标（首领不会）。对没发现你的敌人第一击必定暴击。身边的亮光半径缩小 ' + pc(x.lamp) + '。';
     R.shuangsheng.mechDesc = '刻式技能每次命中，' + s2.delay + ' 秒后余响一次，造成该次伤害的 ' + pc(s2.k) + '。';
-    R.shuangsheng.mechAlt = '角色 ' + G.VARIANT_CHAR_LVL + ' 级起算刻式技能（原式也算）。召唤物、光环的命中和黑焰都算，和辅助宝石「回响」叠加。余响不暴击、不累积异常值、不触发命中效果、不攒层数；同一目标同时只挂一次，期间的命中累加进去。';
+    R.shuangsheng.mechAlt = '角色 ' + G.VARIANT_CHAR_LVL + ' 级起算刻式技能（原版也算）。召唤物、光环的命中和黑焰都算，和辅助宝石「回响」叠加。余响不暴击、不累积异常值、不触发命中效果、不攒层数；同一目标同时只挂一次，期间的命中累加进去。';
   };
   G.relicDescs();
   // 分解渊契固定得到的通货（同烬铸）
@@ -2530,7 +2530,7 @@
       name: '缚匣', site: 'nook', w: [25, 14], frag: 'box', relic: 'box',
       p: { touch: 1.4, n: 3, hp: 2.2, dmg: 1.15, xpW: 1.5, time: 25, anchor: 3 },
       rew: { elite: 2, rar: 2, cur: 1 }, rewFail: { elite: 1 },
-      desc: '锁链宝箱：打开后 25 秒内打倒三只匣卫，才能完整解缚。',
+      desc: '锁链宝箱：打开后 25 秒内打倒三只匣卫，才能拿到全部奖励。',
     },
     wanderer: {
       name: '游荡者', site: 'patrol', w: [15, 16], frag: 'vow', relic: 'wanderer',
@@ -2602,7 +2602,7 @@
     seal: { name: '印烛芯', color: '#f0a6d8', src: '击杀区域首领' },
     rift: { name: '隙烛芯', color: '#b48cff', src: '守隙成功' },
     vow: { name: '誓烛芯', color: '#ffae5c', src: '击杀游荡者' },
-    box: { name: '匣烛芯', color: '#ffd96a', src: '缚匣解缚、试锋「中」以上、落烬成功' },
+    box: { name: '匣烛芯', color: '#ffd96a', src: '缚匣限时内打完、试锋「中」以上、落烬成功' },
   };
   G.FRAG_IDS = Object.keys(G.FRAGS);
   G.FRAG_DROP = { minTier: 2, max: 99, bySeal: [0.4, 0.7, 1.0], plain: 0.4 };

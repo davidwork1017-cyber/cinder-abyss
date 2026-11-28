@@ -13171,7 +13171,7 @@
         if (enc.pend.length || aliveOf(enc.mobs)) return;
         const ok = enc.t > 0;
         enc.how = ok ? 'free' : 'late';
-        finish(enc, true, ok ? '解缚' : '残缚');
+        finish(enc, true, ok ? '完成' : '超时');
         enc.openT = 0;
         G.world.burst(s.x, 0.7, s.z, 0xffd36a, 24, 4.5, 0.6);
         if (ok) encWin(enc, G.ENCOUNTERS.box.rew, s.x, s.z);
