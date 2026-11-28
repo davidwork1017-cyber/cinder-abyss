@@ -2038,7 +2038,9 @@
   G.RELIC_SALVAGE = { exalt: 2, chaos: 2, divine: 1, chisel: 1 };
 
   G.RARE_A = ['灰烬', '霜骨', '雷鸣', '渊影', '残月', '裂魂', '荆棘', '苍白', '余烬', '暮光', '锈蚀', '血誓'];
-  G.RARE_B = ['之握', '之誓', '之眼', '壁垒', '挽歌', '獠牙', '回响', '枷锁', '之冠', '低语', '印记', '之怒'];
+  G.RARE_B = ['之握', '之誓', '之眼', '壁垒', '钩爪', '獠牙', '回响', '枷锁', '之冠', '骨刺', '印记', '之怒'];
+  // 改名前的尾词：存档里已有的稀有物品名照旧认作稀有名（不重新起名），新掉的只从上面那组里取
+  G.RARE_B_OLD = ['挽歌', '低语'];
 
   // ---------- 通货 ----------
   G.CURRENCY = {
@@ -2081,13 +2083,13 @@
         m: [['敏捷', { speed: 3 }], ['锐眼', { crit: 10 }], ['轻步', { moveSpeed: 3 }], ['敏捷', { speed: 4 }], ['锐眼', { crit: 12 }], ['猎手', { incAll: 6 }]],
         l: [['锐眼', { crit: 10 }], ['要害', { critMulti: 12 }], ['鹰眼', { crit: 30, critMulti: 25 }]],
         r: [['轻步', { moveSpeed: 3 }], ['敏捷', { speed: 4 }], ['疾风', { moveSpeed: 8, speed: 8, dodgeCd: 25 }]],
-        k: ['玻璃大炮', { moreDmg: 35, moreLife: -25 }],
+        k: ['孤注一掷', { moreDmg: 35, moreLife: -25 }],
       },
       {
         key: 'i', color: '#6fb2ff', ang: 210,
         m: [['心智', { mana: 15 }], ['元素亲和', { incElem: 8 }], ['冥想', { manaRegen: 15 }], ['元素亲和', { incElem: 10 }], ['延展', { area: 8 }], ['博识', { incMana: 8 }]],
         l: [['元素亲和', { incElem: 8 }], ['侵蚀', { ailment: 8 }], ['元素使', { incElem: 25, ailment: 15 }]],
-        r: [['心智', { mana: 15 }], ['精算', { costReduce: 5 }], ['奥能涌流', { mana: 40, manaRegen: 30, costReduce: 10 }]],
+        r: [['心智', { mana: 15 }], ['精算', { costReduce: 5 }], ['魔力充盈', { mana: 40, manaRegen: 30, costReduce: 10 }]],
         k: ['以血为引', { bloodMagic: 1, moreDmg: 20 }],
       },
     ];
@@ -2238,11 +2240,11 @@
     at(S2, 'gn0', 4.0, 112, '炽膛', { heatGain: 15 }, 'small', ['sl1']);
     at(S2, 'gn1', 4.7, 104, '赤热', { heatDmg: 15 }, 'small', ['gn0']);
     at(S2, 'gn2', 4.2, 94, '淬膛', { rDmg: 20 }, 'small', ['gn1']);
-    at(S2, 'gnn', 3.1, 100, '熔炉之心', { heatGain: 15, heatDmg: 10, rDmg: 25 }, 'notable', ['gn2']);
+    at(S2, 'gnn', 3.1, 100, '炉心', { heatGain: 15, heatDmg: 10, rDmg: 25 }, 'notable', ['gn2']);
     at(D, 'bw0', 3.8, 60, '凝神', { focusGain: 15 }, 'small', ['dr0']);
     at(D, 'bw1', 4.6, 67, '远射', { rangeDmg: 20 }, 'small', ['bw0']);
     at(D, 'bw2', 4.2, 78, '屏息', { buffDur: 15 }, 'small', ['bw1']);
-    at(D, 'bwn', 3.1, 80, '鹰隼之息', { focusGain: 15, buffDur: 20, rangeDmg: 15 }, 'notable', ['bw2']);
+    at(D, 'bwn', 3.1, 80, '百步穿杨', { focusGain: 15, buffDur: 20, rangeDmg: 15 }, 'notable', ['bw2']);
     // ---------- 噬渊（混沌流加的 9 个节点）----------
     // 正上方（270°）内圈原来空着的楔形：半径 1.3–5.2（两个旁支往外张开一点，核心 / 基石的名字在全览时互不压住，也不压住奥能涌流 / 灵契共振），夹在秘识的右旁支（≤ 232°）、统御的左旁支（≥ 303°）和上方交汇团（半径 6 起）之间。
     // 只从起点连出去，不连交汇团（不给上方交汇团开捷径）。旧节点一个不动。128 → 137 个节点（不含起点）
@@ -2252,7 +2254,7 @@
     at(C, 'cm2', 3.2, 270, '蚀心', { incChaos: 10 }, 'small', ['cm1']);
     at(C, 'cm3', 4.25, 270, '渊潮', { incChaos: 15, incElem: 8, area: 6 }, 'notable', ['cm2']);
     // 基石：混沌伤害总额外提高，代价是最大生命（纯混沌流也躲不开的代价）
-    at(C, 'ck', 5.2, 270, '万籁俱寂', { moreChaos: 25, moreLife: -15 }, 'keystone', ['cm3']);
+    at(C, 'ck', 5.2, 270, '以命换伤', { moreChaos: 25, moreLife: -15 }, 'keystone', ['cm3']);
     at(C, 'cl0', 3.0, 252, '噬光', { incChaos: 8, mana: 10 }, 'small', ['cm1']);
     at(C, 'cl1', 3.85, 243, '幽焰', { flameEff: 25, incChaos: 10 }, 'notable', ['cl0']);
     at(C, 'cr0', 2.95, 287, '沉坠', { bindAil: 10, holeDur: 10 }, 'small', ['cm1']);

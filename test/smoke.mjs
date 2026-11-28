@@ -16549,7 +16549,7 @@ async function mainBody() {
     assert(r.jump === false && r.path.every(Boolean) && r.flameEff === 25, '点天赋不对：' + JSON.stringify(r));
     assert(r.old === 129 && r.hash === 3380106782, '旧节点变了（id / 坐标 / 连线 / 属性）：' + JSON.stringify(r));
     assert(r.n === 9 && r.kinds === 'keystone,notable,notable,notable,small,small,small,small,small' && r.minDist >= 55, '噬渊的节点不对：' + JSON.stringify(r));
-    assert(r.key.moreChaos === 25 && r.key.moreLife === -15, '基石「万籁俱寂」不对：' + JSON.stringify(r.key));
+    assert(r.key.moreChaos === 25 && r.key.moreLife === -15, '基石「以命换伤」不对：' + JSON.stringify(r.key));
     return r.n + ' 个节点，最近 ' + r.minDist + ' 像素';
   });
 
