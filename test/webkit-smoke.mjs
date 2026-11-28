@@ -618,6 +618,8 @@ await step('内存：低档连走五个区三圈（每区打首领、清怪）�
         };
       }
     });
+    // 开放式地图（第 1 区）每次进区换随机布局，切块网格的个数跟着布局变：三圈都用同一个布局种子才能逐圈比（换布局释放干净由 test:func「资源（开放式地图）」查）
+    await ev(() => G.debug.zoneSeed(20251129));
     for (let lap = 0; lap < 3; lap++) {
       await ev(() => {
         __upl.max = 0;
@@ -659,6 +661,7 @@ await step('内存：低档连走五个区三圈（每区打首领、清怪）�
     }
   } finally {
     await ev((s) => {
+      G.debug.zoneSeed(null);
       if (window.__upl) for (const k in __upl.orig) WebGL2RenderingContext.prototype[k] = __upl.orig[k];
       G.world.setQuality(s.q);
       G.enterZone(s.zi, s.tier);
@@ -867,7 +870,7 @@ await step('新手提示卡（hint-once）：旋转横屏里「捡到通货」�
       txt: co.innerText.replace(/\s+/g, ' '), seen: !!G.save.tut.craft, stored: Object.keys(localStorage).filter((k) => /"tut":\{[^}]*"craft":1/.test(localStorage.getItem(k) || '')).join(), vis: G.ui.hints().visFor,
     };
   });
-  assert(r.b.t >= r.topB - 1 && r.b.l >= 0 && r.b.r <= r.W && !r.centre && r.lines <= 4 && r.txt.includes('通货') && r.txt.includes('「包」'), '提示卡应在顶栏下面、不压画面中央、最多四行：' + JSON.stringify(r));
+  assert(r.b.t >= r.topB - 1 && r.b.l >= 0 && r.b.r <= r.W && !r.centre && r.lines <= 4 && r.txt.includes('通货') && r.txt.includes('「背包」'), '提示卡应在顶栏下面、不压画面中央、最多四行：' + JSON.stringify(r));
   // 当前角色不一定在第 1 栏（这一页是转着新建的角色）；看过的提示也写进全局那份
   assert(r.seen && /cinder-abyss-global/.test(r.stored) && r.vis >= 6 && r.vis <= 8, '一出现就应记为看过（写进存档）、亮 6–8 秒：' + JSON.stringify(r));
   // 点之前在放的招（上一步按住主攻留下的）不算：只看点这一下有没有起新的招、有没有按下技能键

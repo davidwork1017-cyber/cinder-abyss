@@ -930,17 +930,18 @@
       },
     },
     storm: {
-      packs: ['zone-storm', 'rock-grey', 'ground'], // models-drop：摆放表里的 CC0 模型在这一区一个都摆不出来（多种子实测 0 个），不再加载 models 包
+      packs: ['zone-storm', 'ground'], // tex-rest：石板 / 砂砾 / 岩石换成脚本画的贴图（p_slab / p_grit / p_srock，tools/gen-paint-textures.mjs，在 zone-storm 包里），不再要照片的 rock-grey 包。models-drop：摆放表里的 CC0 模型在这一区一个都摆不出来（多种子实测 0 个），不再加载 models 包
       mats: [
         // zones-storm：石板紫的地砖（压掉贴图里偏粉的石块），路外的碎石地更暗；墙外整片是暗的「墙体」地面
-        { tex: 'monastery_stone_floor', tile: 4.6, con: 0.6, nrm: 1.0, rough: 1, k: 0.48, sat: 0.45, col: 0x5c5a70 },
-        { tex: 'rocky_trail', tile: 4.8, con: 0.8, nrm: 1.1, rough: 1, k: 0.44, sat: 0.5, col: 0x4a4860 },
-        { tex: 'Rock035', tile: 6.5, con: 0.8, nrm: 1.0, rough: 1, k: 0.8, sat: 0.6, col: 0x23202e },
+        // tex-rest：三套都换成脚本画的平铺贴图（错缝铺的切石板、崩角和裂开的板、缝里的砂砾；砂砾地；方正的层状岩块）
+        { tex: 'p_slab', tile: 5.5, con: 0.8, nrm: 1.0, rough: 1, k: 0.36, sat: 0.45, col: 0x5c5a70 }, // tex-rest：k 0.48 → 0.36（画的贴图对比低，同样的 k 显得亮；按分离表压回 25–35% 档里）
+        { tex: 'p_grit', tile: 5.0, con: 0.9, nrm: 1.1, rough: 1, k: 0.34, sat: 0.5, col: 0x4a4860 }, // tex-rest：k 0.44 → 0.34
+        { tex: 'p_srock', tile: 6.5, con: 0.9, nrm: 1.0, rough: 1, k: 0.75, sat: 0.6, col: 0x23202e },
       ],
       lava: null,
-      rock: { tex: 'Rock035', tile: 2.8, nrm: 1.1, cap: 0, capAll: 0 },
+      rock: { tex: 'p_srock', tile: 2.8, nrm: 1.1, cap: 0, capAll: 0 }, // tex-rest：Rock035 → p_srock
       grade: { sat: 1.12, con: 1.1, lift: 0x080418, gain: 0xfaf6ff, vig: 0.24, sh: 0x6a6ab0, hi: 0xfff0e4, tk: 0.1, shS: 0.85 },
-      blots: { k: 0.35, r: 0.7, op: 0.3, tex: 'crack' }, // zones-polish：地砖上是细裂纹，不是暗块。zones-storm：地砖上的污斑少一些、小一些（zones-ash 的开关）
+      blots: { k: 0.35, r: 0.58, op: 0.2, show: 0.5, tex: 'crack' }, // tex-rest：画的石板干净了，根须一样的暗裂纹块显得扎眼：只画一半、小一圈、淡三分之一（r 0.7 → 0.58，op 0.3 → 0.2；k 不动，随机数的取用次数不变）。zones-polish：地砖上是细裂纹，不是暗块。zones-storm：地砖上的污斑少一些、小一些（zones-ash 的开关）
       // vf-ground：地砖缝和墙脚积着风吹进来的砂砾；路外是碎砂带、碎石块和水渍
       layer: { tex: 'g_cover_storm', tile: 3.5, con: 0.6, rough: 1, k: 0.52, sat: 0.4, col: 0x4e4c5e, path: 0.6, pT: 0.56, edge: 1, jag: 1.2, blend: 0.08, edgeW: 0.6, mv: 0.14, mh: 0.08, scorch: 0.45, sT: 0.64, ao2: 0.12 }, // ao2 0.24 → 0.12、k 0.46 → 0.52：新布局下墙边地面掉到 23%、低档砂砾斑太暗 // scorch：成片的碎石地（粗糙地面那一套）
       deco: { cover: 0x5e5c6e, floor: 0.8, wild: 1, ao: 0.85, aoR: 0.9, scorch: 0, clusters: 0.6, kinds: [6, 7, 8, 11, 12, 13], tint: 0x4a4858 },
@@ -965,16 +966,17 @@
       },
     },
     abyss: {
-      packs: ['zone-abyss', 'rock-dark', 'ground'], // asset-zones：布景全是自产件（kit-abyss 跟着 zone-abyss 加载），不再要 models 包；余烛殿沿用这一行
+      packs: ['zone-abyss', 'ground'], // tex-rest：岩台 / 熔渣壳 / 柱状岩换成脚本画的贴图（p_basalt / p_cinder / p_drock，tools/gen-paint-textures.mjs，在 zone-abyss 包里），不再要照片的 rock-dark 包。asset-zones：布景全是自产件（kit-abyss 跟着 zone-abyss 加载），不再要 models 包；余烛殿沿用这一行
       // zones-abyss（owner 11-18：太红太饱和）：路面是低饱和的炭灰紫褐，路外是更暗的玄武岩壳，熔岩流贴图不再整片发光；
       // 红橙只留给路面上零星几片发光的裂缝（lava.patch）、余烬口、深渊底的熔岩缝和火星
       mats: [
-        { tex: 'dark_rock_02', tile: 5.0, con: 0.55, nrm: 0.9, rough: 1, k: 0.6, sat: 0.45, col: 0x57525c },
-        { tex: 'dark_rock_02', tile: 5.0, con: 0.62, nrm: 0.9, rough: 1, k: 0.5, sat: 0.4, col: 0x47424e }, // zones-polish：原来是 Lava001（熔岩流的暗纹在路面上是一块块脏斑），换成同一种石板的暗一档：斑块读成颜色深一点的石板，靠崖、靠墙的路边也暗一些
-        { tex: 'dark_rock', tile: 6.5, con: 0.8, nrm: 1.0, rough: 1, k: 0.9, col: 0x3a3442 }, // 岩壁外的岩顶：岩石之间露出来的地方也要落在岩壁那一档（15–25%）
+        // tex-rest：三套都换成脚本画的平铺贴图（层状的玄武岩台面，缝低、熔岩光沿缝走；积灰的熔渣壳；柱状节理的暗岩）
+        { tex: 'p_basalt', tile: 5.5, con: 0.8, nrm: 0.9, rough: 1, k: 0.43, sat: 0.45, col: 0x57525c }, // tex-rest：k 0.6 → 0.43（画的贴图对比低，同样的 k 显得亮；按分离表定档，高档地面 25–35%、首领不比 main 差）
+        { tex: 'p_cinder', tile: 4.5, con: 0.8, nrm: 0.9, rough: 1, k: 0.35, sat: 0.4, col: 0x47424e }, // tex-rest：dark_rock_02 的暗一档 → 积灰的熔渣壳，k 0.5 → 0.35。zones-polish：原来是 Lava001（熔岩流的暗纹在路面上是一块块脏斑），换成同一种石板的暗一档：斑块读成颜色深一点的石板，靠崖、靠墙的路边也暗一些
+        { tex: 'p_drock', tile: 6.5, con: 0.9, nrm: 1.0, rough: 1, k: 0.9, col: 0x3a3442 }, // 岩壁外的岩顶：岩石之间露出来的地方也要落在岩壁那一档（15–25%）
       ],
       lava: { mode: 1, color: 0xff6a22, k: 1.6, patch: [0, 0.72] },
-      rock: { tex: 'dark_rock', tile: 2.6, nrm: 1.2, cap: 0x5a5262, capAll: 0.18 }, // 朝上的面盖一层很淡的灰烬，岩石的顶面不至于一片死黑
+      rock: { tex: 'p_drock', tile: 2.6, nrm: 1.2, cap: 0x5a5262, capAll: 0.18 }, // tex-rest：dark_rock → p_drock。 朝上的面盖一层很淡的灰烬，岩石的顶面不至于一片死黑
       grade: { sat: 1.0, con: 1.08, lift: 0x0a0612, gain: 0xf8f4f8, vig: 0.26, sh: 0x5a5a98, hi: 0xffc89a, tk: 0.12, shS: 0.8 },
       bloom: { th: 0.97, k: 0.16, r: 0.32 }, // 卡通：泛光只留给最亮的特效核心，不再给整片画面罩一层雾
       mist: { color: 0x1c1622, a: 0.3 },
@@ -1003,15 +1005,16 @@
       },
     },
     rift: {
-      packs: ['zone-rift', 'rock-grey', 'ground'], // asset-zones：布景全是自产件（kit-rift 跟着 zone-rift 加载），不再要 1.4 MB 的 models 包
+      packs: ['zone-rift', 'ground'], // tex-rest：琉璃板 / 月岩碎屑 / 板岩换成脚本画的贴图（p_glass / p_regol / p_slate，tools/gen-paint-textures.mjs，在 zone-rift 包里），不再要照片的 rock-grey 包。asset-zones：布景全是自产件（kit-rift 跟着 zone-rift 加载），不再要 1.4 MB 的 models 包
       // 卡通（zones-rift）：路面是偏冷的青灰板岩（不再是满地的饱和绿），贴图起伏压低；路外是更暗的月岩，岩壁外近黑的青
       mats: [
-        { tex: 'slate_floor', tile: 5.5, con: 0.55, nrm: 0.8, rough: 0.7, k: 0.58, sat: 0.85, col: 0x3f5856 },
-        { tex: 'moon_01', tile: 6.0, con: 0.7, nrm: 1.1, rough: 1, k: 0.55, sat: 0.7, col: 0x394446 },
-        { tex: 'Rock035', tile: 6.5, con: 0.9, nrm: 1.0, rough: 1, k: 0.8, col: 0x1c2628 },
+        // tex-rest：三套都换成脚本画的平铺贴图（直边的熔融琉璃板、板里很淡的流纹；坑坑洼洼的月岩碎屑；劈开的板岩）
+        { tex: 'p_glass', tile: 6.0, con: 0.8, nrm: 0.8, rough: 0.7, k: 0.35, sat: 0.85, col: 0x3f5856 }, // tex-rest：k 0.58 → 0.35（main 的地面已经贴着 35% 的上限；按分离表压回档里，角色、怪、首领都和地面拉得更开）
+        { tex: 'p_regol', tile: 6.0, con: 0.9, nrm: 1.1, rough: 1, k: 0.34, sat: 0.7, col: 0x394446 }, // tex-rest：k 0.55 → 0.34
+        { tex: 'p_slate', tile: 6.5, con: 0.9, nrm: 1.0, rough: 1, k: 0.75, col: 0x1c2628 },
       ],
       lava: null,
-      rock: { tex: 'Rock035', tile: 2.8, nrm: 1.1, cap: 0, capAll: 0 },
+      rock: { tex: 'p_slate', tile: 2.8, nrm: 1.1, cap: 0, capAll: 0 }, // tex-rest：Rock035 → p_slate
       grade: { sat: 1.04, con: 1.1, lift: 0x020a10, gain: 0xf4fbff, vig: 0.24, sh: 0x4a80b0, hi: 0xfff2dc, tk: 0.1, shS: 0.85 },
       bloom: { th: 0.97, k: 0.16, r: 0.32 }, // 卡通：泛光只留给最亮的特效核心，不再给整片画面罩一层雾
       mist: { color: 0x16303a, a: 0.3 },
@@ -1021,7 +1024,7 @@
       layer: { tex: 'g_cover_rift', tile: 5, con: 0.55, rough: 1, k: 0.46, sat: 0.6, col: 0x47584f, path: 0.6, pT: 0.58, edge: 0.9, jag: 1.0, blend: 0.08, edgeW: 1.0, mv: 0.1, mh: 0.1, scorch: 0.45, sT: 0.64, ao2: 0.22 }, // scorch：成片的月岩地（mv 小一点：这一区 main 的地面已经在 33% 上下）
       deco: { cover: 0x46605a, floor: 0.8, wild: 1, ao: 0.85, aoR: 0.9, scorch: 0, clusters: 0.6, kinds: [13, 4, 7, 8, 11, 14], tint: 0x3a4a4a }, // 覆盖斑贴近板岩的明暗（原来 0x5a7a70 太亮，路面上一块块亮斑）
       pool: { col: 0x5ad8e8, k: 0.25, r: 3, gain: 1.2, glows: true }, // 晶簇周围映出电光青（淡一些：墙边晶簇多，地面别亮出 35%）
-      blots: { k: 0.4, r: 0.7, op: 0.3, tex: 'crack' }, // zones-polish：细裂纹代替暗块。污斑少一半多、小一点（zones-ash 加的旋钮）
+      blots: { k: 0.4, r: 0.58, op: 0.2, show: 0.5, tex: 'crack' }, // tex-rest：画的琉璃板干净了，根须一样的暗裂纹块显得扎眼：只画一半、小一圈、淡三分之一（r 0.7 → 0.58，op 0.3 → 0.2；k 不动，随机数的取用次数不变）。zones-polish：细裂纹代替暗块。污斑少一半多、小一点（zones-ash 加的旋钮）
       // 下面三个旋钮原来是 rift 的 dress 运行时找网格改的（zones-integrate 收进表里）：法阵缩到 0.45、电光青压淡；水晶和光晕电光青；
       // 通用岩石换成卡通材质（底色 = rockTop / def.rock，高画质 ×0.88、低画质 ×0.7），按低频噪声成簇留空
       sigil: { r: 0.378, col: 0x7aeeff, k: 0.55 },
@@ -3100,6 +3103,8 @@
     W.renderer = renderer;
     W.scene = scene;
     W.camera = camera;
+    // style-pixel（实验，默认关）：js/pixel.js 只在网址带 ?px= 时加载，拿这些句柄做低分辨率 + 暗色地牢的画面；平时 W.pxRender 不存在，什么都不变
+    W._px = { hemi, sun, fill, lamp, pScale: pMat.uniforms.uScale, aoMark: AO_MARK, displayRT, fires: () => zoneFx && zoneFx.fires, view: () => ({ vw, vh, dpr, glDpr: dpr * (qual.scale || 1), q: qualId, fov: BASE_FOV }) };
     initPost();
     applyAO();
     W.resize();
@@ -3257,8 +3262,47 @@
     p._s = Math.sin(a);
     p._a = a;
   }
+  // cpoly（map-open：凸多边形，开放式地图的格子用）：sd = -max(到各条边所在直线的有向距离) + round。里面精确（凸多边形内部到边界的距离 = 到最近的边线），
+  // 外面是下界的绝对值（离角远的地方偏小），sd = 0 的边界精确，走路 / 寻路的 pad 判定不受影响。按边的法线一次算好挂在图元上（不可枚举，不进 JSON）
+  function cpolyN(p) {
+    if (Object.prototype.hasOwnProperty.call(p, '_n') && p._np === p.pts) return p._n;
+    const P = p.pts, n = P.length, N = new Float64Array(n * 3);
+    // 法线一律背向顶点的重心（凸多边形里重心在每条边的内侧；外扩时被挤掉的短边顶点顺序会反过来，按绕向算会把法线算反）
+    let cx = 0, cz = 0;
+    for (let i = 0; i < n; i++) (cx += P[i][0] / n), (cz += P[i][1] / n);
+    for (let i = 0; i < n; i++) {
+      const a = P[i], b = P[(i + 1) % n], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz);
+      if (l < 1e-4) {
+        // 重合的顶点：这条边不算（法线为零会把整个多边形的 sd 压到 round）
+        N[i * 3] = N[i * 3 + 1] = 0;
+        N[i * 3 + 2] = -1e18;
+        continue;
+      }
+      let nx = dz / l, nz = -dx / l;
+      if (nx * (cx - a[0]) + nz * (cz - a[1]) > 0) (nx = -nx), (nz = -nz);
+      N[i * 3] = nx;
+      N[i * 3 + 1] = nz;
+      N[i * 3 + 2] = -(nx * a[0] + nz * a[1]);
+    }
+    if (!Object.prototype.hasOwnProperty.call(p, '_n')) {
+      Object.defineProperty(p, '_n', { value: N, writable: true, enumerable: false });
+      Object.defineProperty(p, '_np', { value: P, writable: true, enumerable: false });
+    }
+    p._n = N;
+    p._np = P;
+    return N;
+  }
   function primSd(p, x, z) {
     switch (p.t) {
+      case 'cpoly': {
+        const N = cpolyN(p);
+        let m = -1e18;
+        for (let i = 0; i < N.length; i += 3) {
+          const v = N[i] * x + N[i + 1] * z + N[i + 2];
+          if (v > m) m = v;
+        }
+        return (p.round || 0) - m;
+      }
       case 'circle': {
         const dx = x - p.x, dz = z - p.z;
         return p.r - Math.sqrt(dx * dx + dz * dz);
@@ -3314,8 +3358,9 @@
       case 'arc':
         return [p.x - p.r - p.hw, p.z - p.r - p.hw, p.x + p.r + p.hw, p.z + p.r + p.hw];
       case 'poly':
+      case 'cpoly':
       case 'path': {
-        const m = p.t === 'poly' ? p.round || 0 : typeof p.hw === 'number' ? p.hw : Math.max.apply(null, p.hw);
+        const m = p.t === 'poly' || p.t === 'cpoly' ? p.round || 0 : typeof p.hw === 'number' ? p.hw : Math.max.apply(null, p.hw);
         const b = [1e18, 1e18, -1e18, -1e18];
         for (const q of p.pts) {
           if (q[0] < b[0]) b[0] = q[0];
@@ -3519,6 +3564,18 @@
         const ox = qx > 0 ? qx : 0, oz = qz > 0 ? qz : 0;
         out[i] = rd - Math.sqrt(ox * ox + oz * oz) - Math.min(Math.max(qx, qz), 0);
       }
+    } else if (p.t === 'cpoly') {
+      // 每条边的有向距离沿一行是 x 的一次函数：先放第一条边，其余逐条取 max
+      const N = cpolyN(p), rd = p.round || 0, xs = x0 + i0 * h;
+      for (let k = 0; k < N.length; k += 3) {
+        const a = N[k] * xs + N[k + 1] * z + N[k + 2], b = N[k] * h;
+        if (k === 0) for (let i = 0; i < n; i++) out[i] = a + b * i;
+        else for (let i = 0; i < n; i++) {
+          const v = a + b * i;
+          if (v > out[i]) out[i] = v;
+        }
+      }
+      for (let i = 0; i < n; i++) out[i] = rd - out[i];
     } else for (let i = 0; i < n; i++) out[i] = primSd(p, x0 + (i0 + i) * h, z);
     return out;
   }
@@ -4366,7 +4423,7 @@
       }
     }
     // 不相邻的关键路径房间：边到边 ≥ gap（在 A 的格子上量到 B 的距离）
-    for (const w of pathGaps(spec, ck.gap)) why.push(w);
+    if (ck.gap > 0) for (const w of pathGaps(spec, ck.gap)) why.push(w); // map-open：开放式地图（实验）的格子房间彼此相邻，gap ≤ 0 时不查
     // 怪群槽位、宝箱：离起点、离门，不在灼烧 / 熔岩上
     const doors = spec.links.filter((L) => L.door).map((L) => L.door);
     const bad = (x, z) => pr.hp.some((hz) => hz.kind === 'burn' && primSd(hz.p, x, z) >= 0) || pr.cp.some((c) => c.mat === MAT.LAVA && primSd(c.p, x, z) >= 0);
@@ -4397,6 +4454,12 @@
     return { id: def.id, seed: seed >>> 0, spec, ok: v.ok, why: v.why, area: v.area, hash: specHash(spec), ms: performance.now() - t0 };
   };
   W.specHash = specHash;
+  // map-open（实验，?openmap=1 才加载 js/openmap.js）：开放式地图的生成器 / 外观要用的内部函数。默认关闭时没有任何代码读它
+  W._terrLab = () => ({
+    GEN, ZONE_TERRAIN, CHECK, mulberry32, shuffleR, primSd, primBox, MAT, HAZ, lvFor, validateSpec, rasterize, specHash, terrainOf,
+    geo, bake, gBox, gCyl, gCone, gIco, seg, toonGradient, makeToonMat, mixHex, lin, vnoise, ashMerge, ashBlockGeo, ashBoxGeo, ashSlabGeo, ashBigTreeGeo, ashSnagGeo, ASH_LAY,
+    MM, gridAt, matAt, scene: () => scene, camera: () => camera, renderer: () => renderer, zoneGroup: () => zoneGroup, own,
+  });
 
   // 进区时的布局：legacy 不固定种子时直接用 Math.random；其余用种子，校验失败 seed+1 重试，8 次都不行退回 legacy。永远不抛错
   let zoneSeq = 0, pinSeed = null;
@@ -4404,6 +4467,7 @@
     pinSeed = s === null || s === undefined ? null : s >>> 0;
     return pinSeed;
   };
+  W.pinnedZoneSeed = () => pinSeed; // 只读：现在固定的种子（没有是 null）
   function makeLayout(def) {
     const gen = terrainOf(def).gen;
     if (pinSeed === null && gen.live) return { seed: null, spec: gen(Math.random, def), gen };
@@ -13089,6 +13153,8 @@
       uTRim: { value: 1 }, // 卡通轮廓光的倍数（RIG_FRAG；首领按 BOSS_SPEC.trim）
     };
     ent.uBones = { value: ent.bones };
+    // style-pixel 实验（js/pixel.js，?px= / ?proto=1 才有 W.pxRender）：画面里按实体步进动画 / 量化朝向用。不可枚举：Object3D.copy 按 JSON 复制 userData 时跳过它
+    if (W.pxRender) Object.defineProperty(group.userData, 'pxEnt', { value: ent, configurable: true });
     ent.pose.set(rig.rest);
     ent.from.set(rig.rest);
     ent.out.set(rig.rest);
@@ -14665,8 +14731,6 @@
   };
   // 蜘蛛（Spider）：身体 / 头 / 腹三节，八条腿各三节同名；脚上的 IK 骨骼不参与
   const SP_MAP = { Root: 'root', Body: 'root', Thorax: 'thx', Head: 'head', Abdomen: 'abd' };
-  // 卡通：苔绿的甲壳（背上亮、腿根暗），在暖褐的地面上冷暖分得开，也和主角围巾的青绿不撞（旧的炭黑 / 深梅在卡通光照下是一团黑）
-  const SP_COL = [cLin(0x2e3a2a), cLin(0x7a8e4e)];
 
   // ----- 人形标准骨架（rig-std）：UAL / UBC 的 65 骨骼骨架（UE 风格骨骼名）当人形角色的统一命名层 -----
   // 运行时仍由程序化关节驱动，模型骨架只是交换格式。人形模型（游魂的 Zombie、烬骸仆从的 Skeleton）载入时按各自的 STD_ALIAS
@@ -15062,30 +15126,25 @@
       sock: { weapon: ['hR', 0, -0.05, 0.92], hand: ['hR', 0, -0.05, 0.03], head: ['head', 0, 0.3, 0.02], chest: ['chest', 0, 0.22, 0.06] },
       ankle: (rig) => rig.joints[rig.JI.ftL].py,
     },
-    // 喷吐者：Spider（Easy Enemy）。炭黑的身体，眼睛和腹背上的囊发着元素光；骨架是蜘蛛自己的（八条腿各三节），
-    // 动作用模型自带的走 / 待机 / 攻击 / 死亡采样成关键帧，失衡是程序化的
+    // 喷吐者：ai3d-spitter 起网格换成 AI 生成的蜘蛛（assets/ai/spitter/spitter.glb，art/ai/char_rig.py 贴到 Spider（Easy Enemy）原来的骨架上），
+    // 冷橄榄绿的甲壳、腹背上四个囊（Material.001，发元素光）；骨架、静止姿态、动作还是原来的（八条腿各三节），失衡是程序化的。
+    // 身高 0.9：模型最高点（囊顶）0.75 × 1.2，和原来模型的缩放一样（骨架尺寸不变）
     spitter: {
-      model: 'spider', height: 0.78, yaw: 0, center: 'Body',
+      model: 'spider', height: 0.9, yaw: 0, center: 'Body',
       map: (n) => (SP_MAP[n] !== undefined ? SP_MAP[n] : /Leg/.test(n) ? n : null),
       pivot: null, // spiderRig 里按骨骼逐个填
       keep: () => false,
+      // 颜色：GLB 里每角烘好的反照率（COLOR_0，线性），再按高度轻轻压暗腿根（和原来一样的 cShade）
       color: (mat, prim, base, vc, y, out) => {
-        const t = smooth01((y - 0.12) / 0.5);
-        for (let k = 0; k < 3; k++) out[k] = SP_COL[0][k] + (SP_COL[1][k] - SP_COL[0][k]) * t;
-        return cShade(out, out, y, 0.78, 0.15);
+        const c = vc || base;
+        for (let k = 0; k < 3; k++) out[k] = c[k];
+        return cShade(out, out, y, 0.9, 0.15);
       },
       surf: () => SURF.chitin,
-      glow: (mat) => (mat === 'Material.001' ? 1.1 : 0),
-      extra: (b, pos) => {
-        // 腹背上的余烬囊：半埋在腹部上方的一团（元素光），囊外两道暗色的甲环
-        const a = pos('Abdomen');
-        const x = a[0], y = a[1] + 0.33, z = a[2] - 0.34;
-        b.at('abd').g(gSph(0.13, 8, 6), 1.2, x, y, z, -0.25, 0, 0, 1.2, 0.45, 1.45);
-        b.surf(SURF.chitin, true).p(gTorus(0.12, 0.018, 4, 12), 0x15110f, x, y + 0.02, z + 0.07, HALF_PI - 0.3, 0, 0, 1.15, 1, 0.7);
-        b.p(gTorus(0.1, 0.016, 4, 12), 0x15110f, x, y - 0.01, z - 0.1, HALF_PI - 0.1, 0, 0, 1.2, 1, 0.7);
-      },
-      // Head 骨骼在身体中部：嘴（weapon / hand）挪到眼睛前下方的口器处，head 挪到眼睛上方
-      sock: { weapon: ['head', 0, -0.02, 0.4], hand: ['head', 0, -0.02, 0.4], head: ['head', 0, 0.14, 0.22], chest: ['root', 0, 0.2, 0.05] },
+      // 腹背上的囊（Material.001）：元素色发光；比原来的 1.1 亮一档（出手那一下比原来亮，元素色本身的亮度封顶，到不了 85%）
+      glow: (mat) => (mat === 'Material.001' ? 1.5 : 0),
+      // Head 骨骼在身体中部：嘴（weapon / hand）挪到口器（AI 外观的头比原来的往前），head 挪到眼睛上方
+      sock: { weapon: ['head', 0, 0, 0.5], hand: ['head', 0, 0, 0.5], head: ['head', 0, 0.14, 0.3], chest: ['root', 0, 0.2, 0.05] },
     },
   };
   // AI 生成的游魂 / 烬骸仆从（ai3d-enemies，art/ai/hero_rig.py 按 art/ai/enemy/*.json 生成）：盖在 CSPEC.husk / thrall 上，只改模型相关的几项。
@@ -28601,7 +28660,7 @@
   const TUR = [];
   W.turret = function (x, z, ang, dur, o) {
     o = o || {};
-    const h = { x, z, ang, dur, t: dur, len: 0, on: false, y: o.y || 0.95, side: o.side || 1, born: wtime, k: 0, rel: -9, scorch: 0 };
+    const h = { x, z, ang, dur, t: dur, len: 0, on: false, y: o.y || 0.95, side: o.side || 1, born: wtime, k: 0, rel: -9, scorch: 0, half: o.half || 0.6, tx: null, tz: null, vl: 0, kA: 1 };
     TUR.push(h);
     // 落地：脚下一圈细环（玩家色调的余烬橙）+ 几块碎石弹起
     if (PF.vShape) b2Ring(x, z, 0.9, 0xff9a40, 0x5a2410, 0.25);
@@ -29295,6 +29354,23 @@
   const SP_ = window.CA_SKILL_PIECES || {};
   const TU_AI = SP_.turret && SP_.turretHead && SP_.turretBarrel && SP_.turretBarrel.muzzle ? SP_.turretBarrel.muzzle : null;
   const TU_BK = 1.8; // 炮管沿炮管方向拉长的倍数（从炮管根部拉，根部不动）：游戏镜头 1.0× 下要读得出指向
+  // turret-align：炮口 = 炮管前端那一圈面的中心（炮管件本地坐标，拉长前），射线从它经炮管这一帧的矩阵变换后的位置起
+  const TU_TIP = (() => {
+    const B = SP_.turretBarrel;
+    if (!TU_AI || !B.p) return null;
+    let zm = -1e9, x = 0, y = 0, z = 0, n = 0;
+    for (let i = 2; i < B.p.length; i += 3) zm = Math.max(zm, B.p[i]);
+    for (let i = 0; i < B.p.length; i += 3) if (B.p[i + 2] >= zm - 0.03) { x += B.p[i]; y += B.p[i + 1]; z += B.p[i + 2]; n++; }
+    return [x / n, y / n, z / n];
+  })();
+  const TU_TIP_C = [0, 1, 0]; // 拼件炮管（冰晶件）的尖
+  const _tuTip = new T.Vector3(), _tuAx = new T.Vector3();
+  // 炮口和炮管方向（世界坐标）：用刚摆好的炮管矩阵 _pm 变换本地的尖和本地的轴（射线顺着画出来的炮管走，不另算一遍）
+  function tuMuzzle(h, tip, axis) {
+    _tuTip.set(tip[0], tip[1], tip[2]).applyMatrix4(_pm);
+    _tuAx.set(0, axis === 1 ? 1 : 0, axis === 2 ? 1 : 0).transformDirection(_pm);
+    if (W.turretProbe) h.pb = { m: _pm.toArray(), tip: tip.slice(), ax: axis === 2 ? [0, 0, 1] : [0, 1, 0] };
+  }
   function drawTurretAI(h, dt, sc, sn, cs, lo, kl) {
     const fire = h.on && h.len > 0, B = SP_.turretBarrel, z0 = B.z0;
     tuPose(h.x, 0, h.z, 0, h.ang, 0, sc, sc, sc);
@@ -29305,9 +29381,8 @@
     tuPose(h.x + sn * back, 0, h.z + cs * back, 0, h.ang, 0, sc, sc, sc * TU_BK);
     _tuC.set(0xb0561e).convertSRGBToLinear(); // 余烬色的炮管：开火时亮芯更热（射线仍是最亮的东西）
     vsNow(VSH.turretBarrel, _tuC.r * kl, _tuC.g * kl, _tuC.b * kl, fire ? 0.38 : 0.18, 0.4, 0);
-    // 炮口：拉长后的炮管口再往前 0.04 米
-    const mz0 = ((TU_AI[2] - z0) * TU_BK + z0 + 0.04) * sc, mx0 = TU_AI[0] * sc;
-    return turretBeam(h, dt, sc, sn, cs, lo, kl, h.x + mx0 * cs + mz0 * sn, TU_AI[1] * sc, h.z - mx0 * sn + mz0 * cs);
+    tuMuzzle(h, TU_TIP, 2); // 炮管朝本地 +z
+    return turretBeam(h, dt, sc, lo, kl);
   }
   function tuPose(x, y, z, rx, ry, rz, sx, sy, sz) {
     _tuE.set(rx, ry, rz, 'YXZ');
@@ -29344,6 +29419,7 @@
     const bx = h.x - sn * 0.22 * sc, bz = h.z - cs * 0.22 * sc, by = h.y * sc, bl = 1.0 * sc;
     pose(bx, by, bz, HALF_PI, h.ang, 0, 0.46 * sc, bl, 0.46 * sc);
     vsNow(VSH.crystal, _tuC.r, _tuC.g, _tuC.b, fire ? 0.32 : 0.15, 0.45, 0);
+    tuMuzzle(h, TU_TIP_C, 1); // 冰晶件的尖朝本地 +y
     if (!lo) {
       // 炮管根上一圈箍（两块小碎石）
       for (const sd of [1, -1]) {
@@ -29352,35 +29428,87 @@
       }
     }
     // 炮口：小团余烬光（开火时亮一些、一跳一跳）
-    return turretBeam(h, dt, sc, sn, cs, lo, kl, bx + sn * bl * 0.9, by, bz + cs * bl * 0.9);
+    return turretBeam(h, dt, sc, lo, kl);
   }
-  // 炮口的光团 + 射线（拼件炮台和 AI 炮台共用；mx / by / mz 是炮口的世界坐标）
-  function turretBeam(h, dt, sc, sn, cs, lo, kl, mx, by, mz) {
-    const fire = h.on && h.len > 0;
+  // 射线画到哪（只是画面，命中照旧按整条 len 结算）：线上最远的那个敌人（和 game.js 的 enemiesInLine 同一个判法）再往后一点；
+  // 线上没有敌人（还在转向目标）时画到目标那么远，最多 len。原来整条画到墙（最远 14 米）：两座炮台的射线在目标处交叉成 X、一直伸出画面
+  function turretReach(h) {
+    const sn = Math.sin(h.ang), cs = Math.cos(h.ang), es = (G.state && G.state.enemies) || [], half = h.half;
+    let far = -1;
+    for (let i = 0; i < es.length; i++) {
+      const e = es[i];
+      if (e.dead) continue;
+      const dx = e.x - h.x, dz = e.z - h.z, r = e.r || 0.5, along = dx * sn + dz * cs;
+      if (along < -r || along > h.len + r || Math.abs(dx * cs - dz * sn) > half + r) continue;
+      far = Math.max(far, along + r * 0.5);
+    }
+    if (far < 0) far = h.tx === null ? 2.5 : Math.hypot(h.tx - h.x, h.tz - h.z);
+    return Math.min(h.len, Math.max(0.6, far));
+  }
+  // 射线的带子：长轴就是真的这一段（中心 ± 方向 × l / 2），宽度轴和射线、镜头后向都垂直（正对镜头看是满宽）。
+  // mStretch 把长轴摊进镜头平面、长度给满 l：射线朝着 / 背着镜头时画出来比真的长（游戏镜头下约 1.3 倍）、透视下还偏几度，
+  // 两头都伸出去——起点跑到炮管后面、尽头越过目标（手机横屏上起点离炮管尖最多 37 像素）。这样画，带子的中线落在真的起点和尽头上（换哪个镜头看都一样）
+  function mBeam(x, y, z, dx, dy, dz, w, l) {
+    _by.set(dx, dy, dz);
+    _bx.crossVectors(_by, camB);
+    if (_bx.lengthSq() < 1e-8) _bx.set(1, 0, 0);
+    _bx.normalize();
+    _pm.makeBasis(_bx.multiplyScalar(w), _by.multiplyScalar(l), camB);
+    _pm.setPosition(x, y, z);
+  }
+  // 两点之间的一段射线带子（mBeam 的起点 / 尽头写法）：玩家的熔光射线用
+  function mSeg(x0, y0, z0, x1, y1, z1, w) {
+    const dx = x1 - x0, dy = y1 - y0, dz = z1 - z0, l = Math.max(1e-4, Math.hypot(dx, dy, dz));
+    mBeam((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, dx / l, dy / l, dz / l, w, l);
+  }
+  // 炮口的光团 + 射线（拼件炮台和 AI 炮台共用）：炮口 _tuTip、方向 _tuAx 都来自这一帧画出来的炮管（tuMuzzle）
+  function turretBeam(h, dt, sc, lo, kl) {
+    const fire = h.on && h.len > 0, mx = _tuTip.x, by = _tuTip.y, mz = _tuTip.z;
     h.k += ((fire ? 1 : 0) - h.k) * Math.min(1, dt * 12);
     const fl = 0.85 + 0.15 * Math.sin(wtime * 41 + h.side * 2);
     mBill(mx, by, mz, (0.22 + 0.18 * h.k) * fl * sc);
     pfPut('glow', (0.45 + 0.35 * h.k) * kl, (0.13 + 0.1 * h.k) * kl, 0.025 * kl);
     if (!fire) {
       h.wasOn = false;
+      if (W.turretProbe) h.pbB = null;
       return;
     }
-    if (!h.wasOn) h.rel = wtime; // 射线亮起的那一下：炮口一点近白，只亮 60 毫秒
+    // 射线顺着画出来的炮管（水平、和炮管同高），长度画到 turretReach（平滑跟着，敌人走动 / 换目标时不跳）
+    const ddx = _tuAx.x, ddz = _tuAx.z, dy = _tuAx.y, fwd = (mx - h.x) * ddx + (mz - h.z) * ddz;
+    const reach = turretReach(h);
+    if (!h.wasOn) {
+      h.rel = wtime; // 射线亮起的那一下：炮口一点近白，只亮 60 毫秒
+      h.vl = reach;
+    } else h.vl += (reach - h.vl) * Math.min(1, dt * 18);
     h.wasOn = true;
-    // 射线：比玩家那道细一半多（两道同时在场），外焰 → 内焰 → 细热芯，全是暗一档的余烬红，不混白
-    const len = h.len, x0 = mx, z0 = mz, y0 = by, x1 = h.x + sn * len, z1 = h.z + cs * len, y1 = 0.7;
-    const L = Math.max(0.3, Math.hypot(x1 - x0, z1 - z0)), dy = (y1 - y0) / L, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, cz = (z0 + z1) / 2;
-    const ddx = (x1 - x0) / L, ddz = (z1 - z0) / L;
-    const pulse = (1 + 0.1 * Math.sin(wtime * 47 + h.side) + 0.05 * Math.sin(wtime * 83)) * h.k;
-    mStretch(cx, cy, cz, ddx, dy, ddz, 0.3 * pulse, L);
-    pfPut('beam', 0.16 * kl, 0.016 * kl, 0.003 * kl);
-    mStretch(cx, cy, cz, ddx, dy, ddz, 0.13 * pulse, L);
-    pfPut('beam', 0.14 * kl, 0.018 * kl, 0.003 * kl);
-    mStretch(cx, cy, cz, ddx, dy, ddz, 0.04, L);
-    pfPut('beam', 0.3 * kl, 0.06 * kl, 0.011 * kl);
+    // 转向中（炮管离目标还差得远）：射线压暗、收细，不在空地上扫出一道亮线（命中照旧）
+    let kA = 1;
+    if (h.tx !== null) {
+      const ta = Math.atan2(h.tx - h.x, h.tz - h.z) - h.ang, err = Math.abs(Math.atan2(Math.sin(ta), Math.cos(ta)));
+      kA = Math.max(0.25, Math.min(1, 1 - (err - 0.35) / 0.9));
+    }
+    h.kA = kA;
+    // 射线：比玩家那道细一半多（两道同时在场），外焰 → 内焰 → 细热芯，全是暗一档的余烬红，不混白。
+    // 三层的尾巴一层比一层长一点（最长到 len）：尽头收成细尖，不是一刀切断
+    const room = Math.max(0.3, h.len - fwd), L = Math.min(room, Math.max(0.3, h.vl - fwd));
+    const x0 = mx, z0 = mz, y0 = by, x1 = x0 + ddx * L, z1 = z0 + ddz * L, y1 = y0 + dy * L;
+    const pulse = (1 + 0.1 * Math.sin(wtime * 47 + h.side) + 0.05 * Math.sin(wtime * 83)) * h.k * (0.6 + 0.4 * kA), kc = kl * kA;
+    const seg = (l, w, r, g, b) => {
+      mBeam(x0 + ddx * l * 0.5, y0 + dy * l * 0.5, z0 + ddz * l * 0.5, ddx, dy, ddz, w, l);
+      pfPut('beam', r, g, b);
+    };
+    seg(L, 0.3 * pulse, 0.16 * kc, 0.016 * kc, 0.003 * kc);
+    if (W.turretProbe) {
+      // 画出来的外焰带子的两头（实例矩阵的中心 ± 长轴的一半）
+      const e = _pm.elements;
+      h.pbB = [x0, y0, z0, x1, y1, z1];
+      h.pbR = [e[12] - e[4] / 2, e[13] - e[5] / 2, e[14] - e[6] / 2, e[12] + e[4] / 2, e[13] + e[5] / 2, e[14] + e[6] / 2];
+    }
+    seg(Math.min(room, L + 0.35), 0.13 * pulse, 0.14 * kc, 0.018 * kc, 0.003 * kc);
+    seg(Math.min(room, L + 0.7), 0.04, 0.3 * kc, 0.06 * kc, 0.011 * kc);
     if (wtime - h.rel < 0.06) {
       const cl = Math.min(0.8, L);
-      mStretch(x0 + ddx * cl * 0.5, y0 + dy * cl * 0.5, z0 + ddz * cl * 0.5, ddx, dy, ddz, 0.07, cl);
+      mBeam(x0 + ddx * cl * 0.5, y0 + dy * cl * 0.5, z0 + ddz * cl * 0.5, ddx, dy, ddz, 0.07, cl);
       pfPut('beam', 1.6, 1.4, 1.1);
     }
     // 缠在射线上的几道短电弧（雷），比玩家那道稀；低画质不画（电弧件常常整场只有它在用，省一次 draw call）
@@ -29390,12 +29518,12 @@
       const f = (i + hash2(Math.floor(wtime * 18), i + 17)) / nArc;
       _pq.copy(camQ).multiply(_pq2.setFromAxisAngle(Z_AXIS, Math.atan2(ddz, ddx) + rand(-0.5, 0.5)));
       mPose(x0 + ddx * L * f, y0 + dy * L * f, z0 + ddz * L * f, _pq, rand(0.6, 1.0), rand(0.2, 0.3), 1);
-      pfPut('arc', 0.36 * kl, 0.085 * kl, 0.02 * kl);
+      pfPut('arc', 0.36 * kc, 0.085 * kc, 0.02 * kc);
     }
     // 尽头：一小团光（不放大成亮团），偶尔一两颗火星
     mBill(x1, y1, z1, 0.5 * Math.min(1.2, pulse));
-    pfPut('glow', 0.5 * kl, 0.14 * kl, 0.025 * kl);
-    if (dt > 0 && !lo && vrnd() < dt * 14) {
+    pfPut('glow', 0.5 * kc, 0.14 * kc, 0.025 * kc);
+    if (dt > 0 && !lo && vrnd() < dt * 14 * kA) {
       const a = rand(0, TAU), v = rand(1.5, 4);
       spawnP(x1, y1, z1, Math.sin(a) * v - ddx * 1.5, rand(1, 3), Math.cos(a) * v - ddz * 1.5, rand(0.12, 0.25), rand(0.06, 0.1), 1, 0.5, 0.12, 8, 2);
     }
@@ -29416,11 +29544,11 @@
       len = 14;
       for (let d = 0.5; d <= 14; d += 0.5) if (!W.shotFree(x0 + dx * d, z0 + dz * d, 0)) { len = d; break; }
     }
-    const x1 = x0 + dx * len, z1 = z0 + dz * len, y1 = y0 - 0.25, mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, my = (y0 + y1) / 2;
+    const x1 = x0 + dx * len, z1 = z0 + dz * len, y1 = y0 - 0.25;
     if (L.ext >= wtime && L.charge >= 0) {
       // 蓄力：细细的瞄准线（越蓄越亮、越稳）+ 枪口聚起的光团，四周的光粒往枪口收
       const k = L.charge, fl = k >= 1 ? 1 : 0.6 + 0.4 * Math.abs(Math.sin(wtime * (20 + k * 30)));
-      mStretch(mx, my, mz, dx, (y1 - y0) / len, dz, 0.045 + 0.05 * k, len);
+      mSeg(x0, y0, z0, x1, y1, z1, 0.045 + 0.05 * k);
       pfPut('beam', (0.9 + k) * fl, (0.3 + 0.5 * k) * fl, 0.08 * fl);
       // skill-b2：枪口的光团收小、改成琥珀色（原来蓄满时是 1.1 米的光晕裹一颗近白的芯）
       mBill(x0, y0, z0, 0.25 + 0.45 * k);
@@ -29439,16 +29567,21 @@
     // skill-b3a：光束身是暗一档的余烬红（加色叠在地面上也只是红橙，不过色调压缩的肩），中间一道很细的热芯（橙黄、不混白）；
     // 近白只留枪口（放出后 60 毫秒）和落点的一小颗。低画质直接画到画布、没有色调压缩：再压两成
     const kl = qualId === 'low' ? 0.8 : 1;
-    mStretch(mx, my, mz, dx, (y1 - y0) / len, dz, 0.62 * pulse, len);
+    // turret-align：带子沿真的那一段画（mSeg / mBeam）。原来的 mStretch 把带子摊进镜头平面、长度给满，射线朝着 / 背着镜头时两头伸出去（起点跑到枪后面）
+    mSeg(x0, y0, z0, x1, y1, z1, 0.62 * pulse);
+    if (W.turretProbe) {
+      const e = _pm.elements;
+      W.laserPb = { b: [x0, y0, z0, x1, y1, z1], r: [e[12] - e[4] / 2, e[13] - e[5] / 2, e[14] - e[6] / 2, e[12] + e[4] / 2, e[13] + e[5] / 2, e[14] + e[6] / 2] };
+    }
     pfPut('beam', 0.2 * kl, 0.02 * kl, 0.004 * kl); // skill-b2：外焰压一点（原来 0.95 / 0.26 / 0.05）
-    mStretch(mx, my, mz, dx, (y1 - y0) / len, dz, 0.28 * pulse, len);
+    mSeg(x0, y0, z0, x1, y1, z1, 0.28 * pulse);
     pfPut('beam', 0.17 * kl, 0.022 * kl, 0.004 * kl); // skill-b2：内焰压两档（原来 1.4 / 0.75 / 0.22，叠在外焰上整条成了近白）
-    mStretch(mx, my, mz, dx, (y1 - y0) / len, dz, 0.07, len);
+    mSeg(x0, y0, z0, x1, y1, z1, 0.07);
     pfPut('beam', 0.32 * kl, 0.065 * kl, 0.012 * kl); // skill-b3a：细热芯（三层加地面也只到橙：地面本身约 0.4，光束只能再加约 0.5，过了就被色调压缩推成黄白）
     // skill-b2：白热的芯只留枪口那一段（≤ 1.2 米）、只在放出后的 60 毫秒里（原来是整条 12 米、0.4 秒的近白粗芯）
     if (wtime - (L.rel || -9) < 0.06) {
       const cl = Math.min(1.2, len), cf = cl / len;
-      mStretch(x0 + (x1 - x0) * cf * 0.5, y0 + (y1 - y0) * cf * 0.5, z0 + (z1 - z0) * cf * 0.5, dx, (y1 - y0) / len, dz, 0.12, cl);
+      mSeg(x0, y0, z0, x0 + (x1 - x0) * cf, y0 + (y1 - y0) * cf, z0 + (z1 - z0) * cf, 0.12);
       pfPut('beam', 2.2, 2.0, 1.6);
     }
     // 缠在光束上的电弧（雷）
@@ -32672,6 +32805,7 @@
       g.stroke();
     }
     g.globalAlpha = 1;
+    if (W.mmBuilt) W.mmBuilt(zone, cv, g); // map-open（实验）：小地图底图画好以后（迷雾 / 地标）
     if (MM.win) return; // 截取模式的边框每帧画在截取框上
     g.strokeStyle = 'rgba(214,160,92,0.55)';
     g.lineWidth = 1;
@@ -33145,9 +33279,10 @@
       if (zn) {
         g.fillStyle = 'rgba(255,255,255,0.35)';
         if (inMM(X(zn.start.x), Z(zn.start.z))) g.fillRect(X(zn.start.x) - 1.5, Z(zn.start.z) - 1.5, 3, 3);
+        if (W.mmOverlay) W.mmOverlay(g, X, Z, inMM, mx, my, S); // map-open（实验）：地标 / 路标石
         // 宝箱：金色小方块，打开以后变暗
         for (const c of zn.chests) {
-          if (!inMM(X(c.x), Z(c.z))) continue;
+          if (!inMM(X(c.x), Z(c.z)) || (W.mmHide && W.mmHide(c.x, c.z))) continue; // map-open：迷雾里的宝箱不画
           g.fillStyle = c.open ? 'rgba(150,126,84,0.55)' : '#ffd75e';
           g.strokeStyle = 'rgba(0,0,0,0.8)';
           g.lineWidth = 1;
@@ -33212,7 +33347,8 @@
     zoneFrames++;
     autoQualityWatch();
     ldFill();
-    if (post.ok && qual.post) post.composer.render();
+    if (W.pxRender) W.pxRender(); // style-pixel 实验（?px=），见 js/pixel.js
+    else if (post.ok && qual.post) post.composer.render();
     else if (post.fx && qual.fxaa) post.fx.render();
     else renderer.render(scene, camera);
     if (!vshChecked && PF.vShape && PF.vShape.mesh.visible) vshCheck();
