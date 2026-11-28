@@ -2528,12 +2528,12 @@
       name: '缚匣', site: 'nook', w: [25, 14], frag: 'box', relic: 'box',
       p: { touch: 1.4, n: 3, hp: 2.2, dmg: 1.15, xpW: 1.5, time: 25, anchor: 3 },
       rew: { elite: 2, rar: 2, cur: 1 }, rewFail: { elite: 1 },
-      desc: '锁链宝箱：崩开后 25 秒内打倒三只匣卫，才能完整解缚。',
+      desc: '锁链宝箱：打开后 25 秒内打倒三只匣卫，才能完整解缚。',
     },
     wanderer: {
       name: '游荡者', site: 'patrol', w: [15, 16], frag: 'vow', relic: 'wanderer',
       rew: { magic: 3, magicRar: 3, cur: 2 },
-      desc: '在两个房间间游荡的名号精英，各有独门手段。',
+      desc: '带名号的精英，在两个房间之间游荡，每个都有自己的招。',
     },
     shrine: {
       name: '祈坛', site: 'nook', w: [30, 10], p: { touch: 3.5 },
@@ -2555,7 +2555,7 @@
       name: '残影', site: 'core', w: [0, 10], relic: 'echo',
       p: { lv: 2, hp: 0.35, pats: 2, xpW: 4 },
       rew: { rare: 1, items: 1, cur: 3 },
-      desc: '清空房间后，本区首领的残影在中心浮现。',
+      desc: '清空房间后，房间中间会出现本区首领的残影。',
     },
     // 落烬：房间清空后摸一下中心的烬核开始。time 秒内每 every 秒落一团余烬（预警 r、warn 秒，落点在 area 内随机，aim 的几率瞄着玩家），
     // 打玩家 hitK 倍本区小怪一击、打怪 × mobK；同时 ≤ max 个预警。n 块烬晶立在 ring 环上（生命 = 本级游魂 × hp），全部打碎就成功
