@@ -25000,14 +25000,13 @@ async function itemLevelSteps() {
     return '需要等级 ' + ids.need + ' · 拒绝：' + s.msg;
   });
 
-  await step('装备等级·暂不生效（规则之前的存档）：3 级的角色穿着 40 级稀有太刀、30 级稀有戒指、8 级头盔——读档不卸、存档不变；戒指和太刀词缀不算，太刀按 8 级普通太刀算伤害（平均成色、隐含中值），头盔照常；卡片写「暂不生效：按 8 级普通武器算 a–b」、伤害一节是替身的数；读档提示一次「有 2 件装备等级不够」，看过不再提示；万魂旗的烬铸技 / 机制不生效；升级后自动生效（25 级戒指、35 级太刀）', async () => {
+  await step('装备等级·暂不生效（规则之前的存档）：3 级的角色穿着 40 级稀有太刀、30 级稀有戒指、8 级头盔——读档不卸、存档不变；戒指和太刀词缀不算，太刀按 8 级普通太刀算伤害（平均成色、隐含中值），头盔照常；卡片写「暂不生效：按 8 级普通武器算 a–b」、伤害一节是替身的数；读档不弹提示（只靠卡片和变灰的格子）；万魂旗的烬铸技 / 机制不生效；升级后自动生效（25 级戒指、35 级太刀）', async () => {
     await loadRaw();
     const keep = await ev(() => {
       const bi = (t) => G.BASES.weapon.findIndex((b) => b.type === t);
       const k = G.rollItem(40, 2, 'weapon', bi('katana')), ring = G.rollItem(30, 2, 'ring'), helm = G.rollItem(8, 1, 'helm');
       const raw = JSON.parse(localStorage.getItem('cinder-abyss-save-v1'));
       raw.equip = { weapon: k, ring, helm };
-      delete raw.tut.lvlnote;
       const s = JSON.stringify(raw);
       localStorage.setItem('cinder-abyss-save-v1', s);
       return s;
@@ -25017,7 +25016,7 @@ async function itemLevelSteps() {
     await install();
     const r = await ev((keep) => {
       const S = G.save, P = G.player, raw = JSON.parse(keep);
-      const out = { lvl: S.level, n: G.lvlIdleN, cnt: G.lvlOffCount() };
+      const out = { lvl: S.level, cnt: G.lvlOffCount() };
       out.same = ['weapon', 'ring', 'helm'].every((k) => S.equip[k] && S.equip[k].uid === raw.equip[k].uid && JSON.stringify(S.equip[k].affixes) === JSON.stringify(raw.equip[k].affixes) && S.equip[k].ilvl === raw.equip[k].ilvl);
       const k = S.equip.weapon, ring = S.equip.ring, helm = S.equip.helm;
       const si = G.liveWeapon();
@@ -25039,7 +25038,7 @@ async function itemLevelSteps() {
       out.ws = G.weaponSkill();
       return out;
     }, keep);
-    assert(r.lvl === 3 && r.n === 2 && r.cnt === 2 && r.same, '读档应不卸、不改，记下 2 件暂不生效：' + JSON.stringify(r));
+    assert(r.lvl === 3 && r.cnt === 2 && r.same, '读档应不卸、不改，记下 2 件暂不生效：' + JSON.stringify(r));
     assert(r.si.standIn && r.si.il === 8 && r.si.aff === 0 && r.si.dmg === r.si.want && r.si.imp === r.si.impWant && r.si.type, '太刀应按 8 级普通太刀算：' + JSON.stringify(r.si));
     assert(r.live.ring === null && r.live.helm, '戒指不生效、头盔（8 级，需要 3 级）照常：' + JSON.stringify(r.live));
     assert(r.dps.live < r.dps.real && r.dps.used === r.dps.live, '用的是替身的秒伤：' + JSON.stringify(r.dps));
@@ -25060,21 +25059,11 @@ async function itemLevelSteps() {
     const re = await ev(() => { G.unequip('ring'); const it = G.save.bag.find((i) => i.slot === 'ring'); return { back: G.equip(it), ring: !!G.save.equip.ring }; });
     assert(!re.back && !re.ring, '卸下的戒指等级不够，应穿不回去：' + JSON.stringify(re));
     await ev(() => { G.ui.close(); const it = G.save.bag.find((i) => i.slot === 'ring'); G.save.bag.splice(G.save.bag.indexOf(it), 1); G.save.equip.ring = it; G.computeStats(); });
-    // 读档提示：一次
-    await ev(() => { delete G.save.tut.lvlnote; G.debug.hold(false); });
-    await until(() => G.ui.hints().current === 'lvlnote' && G.ui.hints().state === 'show' && document.getElementById('coach').classList.contains('on'), null, 30000).catch(() => { throw new Error('读档提示没有出现'); });
-    const note = await ev(() => document.getElementById('coach').innerText);
-    assert(note.includes('装备等级') && note.includes('有 2 件装备等级不够，暂不生效，升到需要的等级后自动生效'), '提示文字不对：' + note);
-    await until(() => G.ui.hints().current !== 'lvlnote', null, 40000).catch(() => { throw new Error('提示没有收起'); });
-    const seen = await ev(() => {
-      G.debug.hold(true);
-      const o = { tut: !!G.save.tut.lvlnote, n: G.lvlIdleN };
-      G.persist();
-      G.loadSave();
-      o.again = G.lvlIdleN;
-      return o;
-    });
-    assert(seen.tut && seen.n === 0 && seen.again === 0, '看过以后不再提示：' + JSON.stringify(seen));
+    // 读档不弹提示（过程提示都删了）：没有这条新手提示 / 改版说明，实时跑 3 秒提示卡上也没有装备等级的字
+    await ev(() => G.debug.hold(false));
+    await sleep(3000);
+    const nn = await ev(() => { G.debug.hold(true); return { has: G.ui.hints().all.filter((id) => /lvl/.test(id)), tut: Object.keys(G.save.tut).filter((k) => /lvl/.test(k)), coach: document.getElementById('coach').innerText }; });
+    assert(!nn.has.length && !nn.tut.length && !nn.coach.includes('装备等级'), '读档不该弹装备等级的提示：' + JSON.stringify(nn));
     // 万魂旗：烬铸技 / 机制暂不生效，退回魂幡的魂潮
     const uq = await ev(() => {
       const S = G.save;

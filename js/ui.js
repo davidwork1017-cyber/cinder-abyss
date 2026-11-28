@@ -8577,15 +8577,6 @@
       done: () => false,
     },
     {
-      // 装备等级要求（item-level）出来之前就穿着高等级装备的存档：读档时有暂不生效的装备，提示一次（件数见 game.js 的 lvlIdleN）
-      id: 'lvlnote', calm: true, note: true, max: 14,
-      get html() {
-        return '<b>装备等级</b>：有 ' + G.lvlIdleN + ' 件装备等级不够，暂不生效，升到需要的等级后自动生效';
-      },
-      when: () => G.lvlIdleN > 0,
-      done: () => false,
-    },
-    {
       // 铁水弹 / 雷楔 / 霜霰弹改成装填（imbue）之前学过它们的老存档：提示一次（见 game.js 的 imbNote）
       id: 'imbnote', calm: true, note: true, max: 14,
       html: '<b>铁水弹、雷楔、霜霰弹</b>改成了装填：按一下开着，枪和弓打出的子弹、箭都带上这种元素。宝石和等级都留着，换刻式免费一次',
@@ -8820,7 +8811,6 @@
       G.save.stNote = false;
       G.frenzyNerfed = 0;
     }
-    if (id === 'lvlnote') G.lvlIdleN = 0;
     if (id === 'dhnerf') {
       G.save.dhNote = false;
       G.kingNerfed = 0;

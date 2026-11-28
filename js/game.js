@@ -710,9 +710,6 @@
     s.stNote = !s.tut.stfz && ((raw.stFz === undefined && G.weaponSkillOf(s.equip && s.equip.weapon) === 'soultide') || raw.stNote === true);
     s.stFz = 1;
     G.frenzyNerfed = s.stNote ? 1 : 0;
-    // 装备等级要求（item-level）出来之前就穿着高等级装备的存档：读档时身上有暂不生效的装备就提示一次（tut.lvlnote 看过就不再提示）；
-    // 件数每次读档现算，不另存
-    G.lvlIdleN = s.tut.lvlnote ? 0 : G.lvlOffCount(s);
     // 渊式独骸 / 回旋加上限（rulea-fix）之前的存档（没有 dhCap / hxCap）：选着这个渊式的提示一次（tut.dhnerf / tut.hxnerf 看过就不再提示）
     s.dhNote = !s.tut.dhnerf && ((raw.dhCap === undefined && s.variants.thrall === 'c') || raw.dhNote === true);
     s.dhCap = 1;
