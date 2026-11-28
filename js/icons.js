@@ -1295,23 +1295,24 @@
       g.restore();
       for (const [x, y] of [[-5, -6], [5, -9], [15, -12]]) spark(g, x * 1.2, y * 1.2, 4, '#fff4d8');
     },
-    // 燎地：一把往下拖的兵器（刃尖擦着地），后面拖着一串火苗
+    // 燎地（skill-rework）：一把往上挑的兵器（左下），刃尖甩出三块熔岩碎片沿一道弧往右上飞（暗壳亮缝），地上一道擦痕
     scorch(g, col) {
       g.save();
-      g.scale(1.2, 1.2);
-      const m = rot(118, 1.05, 6, 2);
-      line(g, (p) => p.M(-28, 21).L(14, 21), rgba(dark(col, 0.3), 0.7), 1.6);
-      for (let i = 0; i < 4; i++) {
-        const x = -24 + i * 9, h = 7 + i * 2.2;
-        const fl = (p) => p.M(x - 3, 21).Q(x - 3.4, 21 - h * 0.6, x, 21 - h).Q(x + 3.4, 21 - h * 0.6, x + 3, 21).Z();
-        glow(g, fl, col, { blur: 6, core: lite(col, 0.45) });
-        solid(g, fl, mix(col, '#5a1a08', 0.35 - i * 0.07), { hi: 0.5, lo: 0.35, lw: 1.4, bevel: 0.6 });
+      g.scale(1.15, 1.15);
+      line(g, (p) => p.M(-28, 22).L(-4, 22), rgba(dark(col, 0.3), 0.7), 1.6);
+      glow(g, (p) => p.M(-6, -2).Q(4, -20, 22, -20), col, { stroke: 2, blur: 5, core: lite(col, 0.4) });
+      const m = rot(-38, 1, -12, 6);
+      solid(g, (p) => p.M(-2.6, -20).L(2.6, -20).L(2.2, 12).L(0, 17).L(-2.2, 12).Z(), lite(C.steel, 0.1), { m, hi: 0.7, lo: 0.3, lw: 1.9, bevel: 0.9 });
+      solid(g, (p) => p.R(-6, 12, 12, 3, 1), C.gold, { m, bevel: 0.8, lw: 1.5 });
+      tube(g, (p) => p.M(0, 15).L(0, 23), C.leatherD, 3, { m });
+      const rock = (x, y, r) => (p) => p.M(x - r, y - r * 0.2).L(x - r * 0.3, y - r).L(x + r * 0.8, y - r * 0.6).L(x + r, y + r * 0.4).L(x + r * 0.1, y + r).L(x - r * 0.8, y + r * 0.6).Z();
+      for (const [x, y, r] of [[2, -14, 4.2], [13, -21, 5], [24, -16, 5.8]]) {
+        glow(g, rock(x, y, r), col, { blur: 7, core: lite(col, 0.45) });
+        solid(g, rock(x, y, r), mix(col, '#4a1206', 0.45), { hi: 0.55, lo: 0.4, lw: 1.5, bevel: 0.7 });
+        line(g, (p) => p.M(x - r * 0.5, y).L(x + r * 0.4, y - r * 0.2), '#ffcf8a', 1.1);
       }
-      solid(g, (p) => p.M(-2.6, -18).L(2.6, -18).L(2.2, 14).L(0, 19).L(-2.2, 14).Z(), lite(C.steel, 0.1), { m, hi: 0.7, lo: 0.3, lw: 1.9, bevel: 0.9 });
-      solid(g, (p) => p.R(-6, -20, 12, 3, 1), C.gold, { m, bevel: 0.8, lw: 1.5 });
-      tube(g, (p) => p.M(0, -21).L(0, -29), C.leatherD, 3, { m });
       g.restore();
-      spark(g, 18, 24, 4.8, '#ffe0b0');
+      spark(g, 30, -16, 4.2, '#ffe0b0');
     },
     // 心火：胸口的一团火（左下），一道火线往右边一把竖着的兵器上引，刃上缠着火
     heartfire(g, col) {

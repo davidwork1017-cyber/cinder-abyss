@@ -2786,7 +2786,9 @@
         note += '<div class="sk-anote"><i></i>' + (sk.mech === 'parry' ? '招架 ' + sk.parry.win + ' 秒 · 反刺 ×' + sk.parry.k + '（必定暴击）· 没招架到 ' + sk.parry.cd + ' 秒内不能再招架'
           : '正面减伤 ' + sk.block.dr + '% · 最多挡 ' + sk.block.max + ' 秒' + (sk.mech === 'jolt' ? ' · 每挡一下震一圈（半径 ' + sk.jolt.r + ' 米）' : ' · 反砍 ×' + sk.counter.base + ' ~ ×' + fmt1(sk.counter.base + sk.counter.cap))) + '</div>';
       } else if (sk.kind === 'scorch') {
-        note += '<div class="sk-anote"><i></i>' + (sk.dash ? '冲 ' + sk.dash.d + ' 米' : '原地横扫') + (sk.trail ? ' · 火痕 ' + fmt1(sk.trail.dur * ctx.durK) + ' 秒' : sk.fan ? ' · 火地 ' + fmt1(sk.fan.dur * ctx.durK) + ' 秒' : sk.boom ? ' · 上挑时火痕炸开' : '') + ' · 一半伤害是火焰</div>';
+        // skill-rework：熔岩碎片
+        const S = sk.shard;
+        note += '<div class="sk-anote"><i></i>' + (S.n > 1 ? S.n + ' 块碎片' : '一块熔核') + ' · 引信 ' + fmt1(S.fuse) + ' 秒 · 炸开半径 ' + fmt1(S.r * Math.sqrt(ctx.area)) + ' 米' + (sk.patch ? ' · 火地 ' + fmt1(sk.patch.dur * ctx.durK) + ' 秒' : '') + ' · 一半伤害是火焰</div>';
       } else if (sk.kind === 'heart') {
         note += '<div class="sk-anote"><i></i>持续 ' + fmt1(sk.hbuff.dur * ctx.durK) + ' 秒' + (sk.ward ? ' · 护火每层 −' + sk.ward.dr + '%（最多 ' + sk.ward.max + ' 层）' : ' · 物理转火 ' + sk.hbuff.conv + '% · 余烬半径 ' + sk.burst.r + ' 米') + '</div>';
       } else if (sk.kind === 'leap') {

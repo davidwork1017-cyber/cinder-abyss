@@ -33954,46 +33954,57 @@
     vsNow(VSH.tongue, _dc.r, _dc.g, _dc.b, 0.6 * k, 0.4, 0.3);
   }
   function burnDraw(b, t, lo) {
+    // 燎原的火地（skill-rework）：一小片圆的，外沿几块余烬 + 断续的暗边线（只画边，中间不铺面）
     const fade = Math.min(1, b.t / 0.8, (b.dur - b.t) / 0.2 + 0.3);
-    if (b.kind === 'trail') {
-      const dx = b.bx - b.ax, dz = b.bz - b.az, L = Math.hypot(dx, dz) || 1, n = Math.max(2, Math.round(L / (lo ? 1.1 : 0.55)));
-      const sx = -dz / L, sz = dx / L, ang = Math.atan2(dx, dz);
-      for (let i = 0; i <= n; i++) {
-        const f = i / n, w = ((i * 7) % 5) / 5 - 0.4;
-        emberAt(b.ax + dx * f + sx * w * b.w * 0.6, b.az + dz * f + sz * w * b.w * 0.6, fade, t, i * 1.9 + b.ax, lo, false);
-      }
-      // 两侧贴地的断续暗边线（宽度的提示，不铺面）
-      if (!lo) {
-        d2bLin(0x8a3412, 0.55 * fade);
-        const seg = (L / n) * 0.5;
-        for (const s of [-1, 1])
-          for (let i = 0; i < n; i++) {
-            const f = (i + 0.5) / n;
-            mFlat(b.ax + dx * f + sx * s * b.w * 0.5, 0.06, b.az + dz * f + sz * s * b.w * 0.5, ang, 0.045, seg);
-            vsNow(VSH.bar, _dc.r, _dc.g, _dc.b, 0.08, 0.3, 0);
-          }
-      }
-      return;
+    const n = lo ? 3 : 5, ph = b.x * 1.7 + b.z;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * TAU + ph;
+      emberAt(b.x + Math.sin(a) * b.r * 0.6, b.z + Math.cos(a) * b.r * 0.6, fade, t, i * 2.3 + ph, lo, false);
     }
-    // 燎原的火地：扇面外沿的断续边线 + 沿外沿和两条边的余烬
-    const half = (b.arc / 2) * DEG, nA = lo ? 5 : 10, seg = ((b.len * half * 2) / nA) * 0.55;
+    if (lo) return;
+    const nS = 8, seg = ((TAU * b.r) / nS) * 0.5;
     d2bLin(0x8a3412, 0.55 * fade);
-    if (!lo)
-      for (let i = 0; i < nA; i++) {
-        const a = b.ang - half + ((i + 0.5) / nA) * half * 2;
-        mFlat(b.x + Math.sin(a) * b.len, 0.06, b.z + Math.cos(a) * b.len, a + Math.PI / 2, 0.05, seg);
-        vsNow(VSH.bar, _dc.r, _dc.g, _dc.b, 0.08, 0.3, 0);
-      }
-    for (let i = 0; i <= nA; i++) {
-      const a = b.ang - half + (i / nA) * half * 2;
-      emberAt(b.x + Math.sin(a) * b.len * 0.92, b.z + Math.cos(a) * b.len * 0.92, fade, t, i * 2.3 + b.x, lo, false);
+    for (let i = 0; i < nS; i++) {
+      const a = (i / nS) * TAU + ph;
+      mFlat(b.x + Math.sin(a) * b.r, 0.06, b.z + Math.cos(a) * b.r, a + Math.PI / 2, 0.045, seg);
+      vsNow(VSH.bar, _dc.r, _dc.g, _dc.b, 0.08, 0.3, 0);
     }
-    const nS = lo ? 2 : 3;
-    for (const s of [-1, 1])
-      for (let i = 1; i <= nS; i++) {
-        const a = b.ang + s * half, d = (b.len * i) / (nS + 1);
-        emberAt(b.x + Math.sin(a) * d, b.z + Math.cos(a) * d, fade, t, i * 3.1 + s, lo, false);
-      }
+  }
+  // 燎地的熔岩碎片（skill-rework）：飞的时候是一块翻滚的熔岩块（暗壳、亮芯小）拖一道暗橙的短尾，沿抛物线落下；
+  // 落地后引信越到头越亮、跳得越快（引信提示），炸开半径上一圈暖色细边慢慢亮起来（玩家的颜色，只画边、不铺面）
+  const _shA = new T.Color(), _shB = new T.Color();
+  function shardDraw(s, t, lo) {
+    const S = s.ctx.sk.shard, sz = S.size || 1;
+    const x = s.x, z = s.z;
+    let y = 0.12 + 0.1 * sz;
+    if (!s.landed) {
+      const f = s.t / s.fly, H = 1.3 + 0.4 * sz, y0 = 1.2;
+      y = y0 + (y - y0) * f + H * 4 * f * (1 - f);
+      const vx = (s.x1 - s.x0) / s.fly, vz = (s.z1 - s.z0) / s.fly, vy = (0.16 - y0) / s.fly + (H * 4 * (1 - 2 * f)) / s.fly;
+      const L = Math.hypot(vx, vy, vz) || 1, tl = 0.5 * sz;
+      mStretch(x - (vx / L) * tl * 0.5, y - (vy / L) * tl * 0.5, z - (vz / L) * tl * 0.5, vx, vy, vz, 0.11 * sz, tl);
+      d2bLin(0xc8481a, 0.85);
+      vsNow(VSH.bar, _dc.r, _dc.g, _dc.b, 0.15, 0.45, 0);
+    }
+    const q = s.landed ? 1 - Math.max(0, s.fuse) / S.fuse : 0;
+    _kvp.set(x, y, z);
+    _kve.set(s.id * 0.7 + (s.landed ? 0 : t * 9), s.id * 1.3, s.id * 0.4, 'YXZ');
+    _kvq.setFromEuler(_kve);
+    _kvs.set(0.28 * sz, 0.2 * sz, 0.25 * sz);
+    _pm.compose(_kvp, _kvq, _kvs);
+    const pulse = s.landed ? 0.5 + 0.5 * Math.sin(t * (7 + 20 * q) + s.id) : 0.6;
+    _shA.setHex(0xb83c14);
+    _shB.setHex(0xff8a30);
+    _dc.copy(_shA.lerp(_shB, s.landed ? q : 0.35)).convertSRGBToLinear();
+    vsNow(VSH.chip, _dc.r, _dc.g, _dc.b, s.landed ? 0.2 + 0.5 * q * pulse : 0.15, 0.55, 0); // 暗描边重一点：暗壳、亮芯小（不发白）
+    if (!s.landed) return;
+    const R = S.r * Math.sqrt(s.ctx.area || 1), n = Math.max(8, Math.round((lo ? 10 : 18) * Math.min(1.4, R / 1.8))), seg = ((TAU * R) / n) * 0.45;
+    d2bLin(0xffa860, (0.3 + 0.45 * q * q) * (0.75 + 0.25 * pulse));
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * TAU + s.id;
+      mFlat(x + Math.sin(a) * R, 0.06, z + Math.cos(a) * R, a + Math.PI / 2, 0.05, seg);
+      vsNow(VSH.bar, _dc.r, _dc.g, _dc.b, 0.1 + 0.25 * q, 0.2, 0);
+    }
   }
   W.d2b2Draw = function () {
     if (!PF.vShape || !G.mineState) return;
@@ -34003,6 +34014,8 @@
     for (let i = 0; i < ms.length; i++) mineDraw(ms[i], t, lo, model);
     const bs = G.burnState();
     for (let i = 0; i < bs.length; i++) burnDraw(bs[i], t, lo);
+    const ss = G.shardState ? G.shardState() : [];
+    for (let i = 0; i < ss.length; i++) shardDraw(ss[i], t, lo);
     // 雷楔装填：敌人身上还留着的楔子——几枚就几根蓝紫的小钉，斜插在胸口一圈（低画质最多画 2 根）；放完电 / 散掉就没了
     const es = G.state && G.state.enemies;
     if (es) for (let i = 0; i < es.length; i++) {
@@ -34150,33 +34163,29 @@
     vsEmit(x0, 0.06, z0, x1 - x0, 0, z1 - z0, 0.3, 0.12);
   };
   W.braceCounter = function () {}; // 反砍的细弯月由近战的刀光画（W.slash）
-  W.scorchDrag = function (ent, on) {
-    if (!PF.vShape || !on || !ent) return;
-    b1Chips(G.player.x, 0.1, G.player.z, qualId === 'low' ? 1 : 3, 0.2, 1, 2, 0xa8401a, 0x3a1206, 0.04, 0.08);
-  };
   W.burnSet = function (b, on) {
     if (!PF.vShape || !on) return;
-    const lo = qualId === 'low';
-    if (b.kind === 'trail') {
-      const n = lo ? 2 : 4;
-      vsBrush(VSH.tongue, 1, 0, 0xffb04a, 0xb8401a, 0.3, 0.6, 0.4);
-      for (let i = 0; i < n; i++) {
-        const f = (i + 0.5) / n;
-        vsEmit(b.ax + (b.bx - b.ax) * f, 0.05, b.az + (b.bz - b.az) * f, 0, vr(0.5, 1), 0, vr(0.35, 0.45), 0.18, vr(0.4, 0.55), vr(-0.2, 0.2), 0, 0, 3);
-      }
-    } else b1Tongues(b.x + Math.sin(b.ang) * b.len * 0.6, b.z + Math.cos(b.ang) * b.len * 0.6, b.len * 0.5, lo ? 3 : 5, 0.45, 0.4, 0.3, 0xffb04a, 0xb8401a);
+    b1Tongues(b.x, b.z, b.r * 0.6, qualId === 'low' ? 1 : 3, 0.35, 0.4, 0.25, 0xffb04a, 0xb8401a);
   };
-  // 爆痕：整条火痕炸开——沿着两边往上窜的火舌（长在边上）+ 碎块，中间不铺亮面
-  W.scorchBoom = function (x0, z0, ang, L, w) {
+  // 熔岩碎片炸开（skill-rework）：一圈暖色细边（玩家的颜色）+ 往外崩的熔岩碎块，亮芯只有 0.25 米、50 毫秒；
+  // 同一次施放紧跟着的几块（small）只崩几块暗色碎块（cluster calm）。sz：碎片大小（熔核 1.8）
+  W.shardBoom = function (x, z, R, small, sz) {
     if (!PF.vShape) return;
-    const lo = qualId === 'low', n = Math.max(2, Math.round(L / (lo ? 1.4 : 0.8))), sx = Math.cos(ang), sz = -Math.sin(ang);
-    vsBrush(VSH.tongue, 1, 0, 0xffb04a, 0xa8301a, 0.3, 0.6, 0.4);
-    for (let i = 0; i < n; i++)
-      for (const s of [-1, 1]) {
-        const f = (i + 0.5) / n;
-        vsEmit(x0 + Math.sin(ang) * L * f + sx * s * w * 0.45, 0.05, z0 + Math.cos(ang) * L * f + sz * s * w * 0.45, sx * s * 0.6, vr(0.8, 1.4), sz * s * 0.6, vr(0.35, 0.5), 0.2, vr(0.5, 0.7), vr(-0.2, 0.2), 0, 0, 3);
-      }
-    b1Chips(x0 + Math.sin(ang) * L * 0.5, 0.2, z0 + Math.cos(ang) * L * 0.5, lo ? 3 : 6, L * 0.3, 1.5, 3.5, 0xa8401a, 0x3a1206, 0.05, 0.1);
+    const lo = qualId === 'low', k = sz || 1;
+    if (small) {
+      W.thinRing(x, z, R, 0xc87a40, 0x3a1608, 0.25, 10);
+      b1Chips(x, 0.25, z, lo ? 2 : 3, 0.15, 1.5, R * 1.3, 0xa8401a, 0x3a1206, 0.04, 0.08);
+      return;
+    }
+    W.thinRing(x, z, R, 0xffb070, 0x5a2410, 0.3, 14);
+    vsBrush(VSH.ring, 0, 0, 0xffd8a0, 0xff8a3a, 1, 0, 0.3);
+    vsEmit(x, 0.35, z, 0, 0, 0, 0.05, 0.25 * Math.min(1.4, k)); // 亮芯小、短
+    vsBrush(VSH.chip, 3, 0, 0xd8582a, 0x3a1206, 0.2, 0.5, 0.5);
+    for (let i = 0, n = (lo ? 4 : 8) + (k > 1.2 ? (lo ? 2 : 4) : 0); i < n; i++) {
+      const a = (i / n) * TAU + vr(-0.25, 0.25), v = R * vr(1.5, 2.2);
+      vsEmit(x, 0.3, z, Math.sin(a) * v, vr(1, 2.4), Math.cos(a) * v, vr(0.4, 0.55), vr(0.05, 0.09) * Math.min(1.5, k), undefined, vr(0, TAU), vr(-10, 10), 12, 1.8);
+    }
+    if (!lo) W.vDecal('scorch', x, z, R * 0.35, 2.2, 0x2a120a, { a: 0.7 });
   };
   // 上挑：刀光由近战画，这里只加几颗往上飞的暗芯火星
   W.scorchLift = function (x, z, ang, R) {
