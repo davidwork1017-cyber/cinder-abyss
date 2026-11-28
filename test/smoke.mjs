@@ -13658,7 +13658,7 @@ async function mainBody() {
   // 和上面的指纹同一套哈希（玩家、敌人、弹幕、预警圈 + 取随机数次数）；场地边上懒生成出来的怪也算在局面里。期望值在 map-open 上量的，换外观不许动到模拟
   const OPEN_FP = {
     808: { hash: 'f04e0f0f', calls: 185, secs: 'c4dccd69,a5a4f713,0e7b8f85,66e5e378,18dc05b3,00cbcf8c,73f18811,2136401d,b3eb482a,bf0086b8,5893cabf,d19d0e0d,d0d87f9a,8f091937,71ec77c7'.split(',') }, // map-open 64fa2b8 上量的
-    1111: null,
+    1111: { hash: 'dc0b247f', calls: 182, secs: '5328700f,f2e37f74,fdd857e1,3f6684b6,d323c97c,21d11541,4d8e0c24,d7324d9b,66beaab5,a6af6111,e267c75b,e8e9c9ec,f49c8cea,59e06ecc,00e2b734'.split(',') }, // map-open aa4072b 上量的
   };
   await step('首领指纹（开放式地图）：熔渣巨像在开放式地图的首领场地里（布局种子 808 / 1111）固定种子打 15 秒，局面和取随机数次数逐位不变', async () => {
     const KEY = 'cinder-abyss-save-v1';
