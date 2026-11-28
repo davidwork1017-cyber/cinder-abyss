@@ -1755,4 +1755,19 @@
     return out;
   }
   W.openAlt = (k) => (W.zone ? altRoutes(W.zone, k || 2) : null);
+
+  // ?proto=1（像素 + 开放式地图的原型）：第 1 区固定种子 808（审过的那一张），其它区照常随机。平时（默认 / 设置里的开关）每次进区随机，和别的区一样。
+  // 已经有人固定了种子（G.debug.zoneSeed / 测试）就不动它，建完区也不清掉别人固定的种子
+  if (window.CA_LAB && window.CA_LAB.map && /[?&]proto=1\b/.test(location.search)) {
+    const bz0 = W.buildZone;
+    W.buildZone = function (def) {
+      const mine = !!(def && def.id === 'ash') && W.pinnedZoneSeed() === null;
+      if (mine) W.pinZoneSeed(808);
+      try {
+        return bz0.apply(this, arguments);
+      } finally {
+        if (mine) W.pinZoneSeed(null);
+      }
+    };
+  }
 })();
