@@ -531,6 +531,8 @@
       }
       s.sockets[id] = arr;
     }
+    // skill-rework：燎地改成远程后不再是近战，镶着的溅击照样取下放回宝石栏，但不提示（用户：改版说明一律不出）
+    G.sockDropped = G.sockDropped.filter((d) => d.id !== 'scorch');
     // 武器普攻卡的 3 个孔（不属于哪个已学技能，换远程武器时不动）
     {
       const src = Array.isArray(rawSockets[G.BASIC_CARD]) ? rawSockets[G.BASIC_CARD] : [];

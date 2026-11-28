@@ -23979,7 +23979,7 @@ async function d2bSteps() {
     assert(r.lamp === 'banner,wand,lantern' && r.focus, '掌灯人应有三种武器、提灯算法器：' + JSON.stringify(r));
     assert(r.gems === 29 && r.pool0 === 20 && r.old && r.poolC === 29 && r.k0 === 1 && Math.abs(r.kC - 1.45) < 1e-9, '宝石池 / 掉率不对：' + JSON.stringify(r));
     assert(r.need === 'huntgun,huntgun,huntgun,gun' && r.clsOnly, '装填（铁水 / 雷楔 / 霜霰，imbue 批）枪 + 猎弓能用、反冲弹只能装在枪上，都只在有职业时掉：' + JSON.stringify(r));
-    assert(JSON.stringify(r.cnt) === JSON.stringify({ guard: 14, hunt: 18, star: 15, lamp: 14, forge: 13 }), '各职业能用的宝石数不对（imbue 批：装填给枪 + 猎弓，夜猎 +3）：' + JSON.stringify(r.cnt));
+    assert(JSON.stringify(r.cnt) === JSON.stringify({ guard: 13, hunt: 17, star: 15, lamp: 14, forge: 13 }), '各职业能用的宝石数不对（imbue 批：装填给枪 + 猎弓，夜猎 +3；skill-rework：影步连斩只给双匕、旋风斩只给重兵，烬卫 −1、夜猎 −1）：' + JSON.stringify(r.cnt));
     assert(r.per.lamp === 'banner:14,wand:14,lantern:14' && r.per.forge === 'gatling:13,flamer:13,revolver:13', '每把武器能用的宝石数不对：' + JSON.stringify(r.per));
     return JSON.stringify(r.cnt) + ' · 掌灯人 ' + r.per.lamp;
   });
@@ -24361,7 +24361,7 @@ async function d2b2Steps() {
     };
   };
 
-  await step('D2b-2·数据：5 个新宝石（各带刻式 A / B）只在有职业时掉（宝石池 20 / 29、掉率 ×29/20）；能用的宝石数 烬卫 14 / 夜猎 18 / 引星人 15 / 掌灯人 14 / 炉匠 13；每把武器 双匕 12、猎弓 13、重兵 14、枪 13（imbue 批：装填给猎弓）', async () => {
+  await step('D2b-2·数据：5 个新宝石（各带刻式 A / B）只在有职业时掉（宝石池 20 / 29、掉率 ×29/20）；能用的宝石数 烬卫 13 / 夜猎 17 / 引星人 15 / 掌灯人 14 / 炉匠 13；每把武器 双匕 11、猎弓 13、重兵 13、枪 13（imbue 批：装填给猎弓；skill-rework：影步连斩只给双匕、旋风斩只给重兵）', async () => {
     const r = await ev((NG) => {
       const cnt = {};
       for (const c of G.CLASS_IDS) cnt[c] = G.classGems(c).length;
@@ -24378,8 +24378,8 @@ async function d2b2Steps() {
     }, D2B2_GEMS);
     assert(r.gems === 29 && r.pool0 === 20 && r.old && r.poolC === 29 && r.k0 === 1 && Math.abs(r.kC - 1.45) < 1e-9, '宝石池 / 掉率不对：' + JSON.stringify(r));
     assert(r.cls && r.vars && r.need === 'huntgun,melee,heavy,heavy,hunt' && r.heavy === 'blade,hammer,katana', '新宝石应职业专属、带 A / B、按武器分组：' + JSON.stringify(r));
-    assert(JSON.stringify(r.cnt) === JSON.stringify({ guard: 14, hunt: 18, star: 15, lamp: 14, forge: 13 }), '各职业能用的宝石数不对（imbue 批：装填给枪 + 猎弓，夜猎 +3）：' + JSON.stringify(r.cnt));
-    assert(r.per.guard === 'blade:14,hammer:14,katana:14' && r.per.hunt === 'daggers:12,huntbow:13,emberbow:13' && r.per.forge === 'gatling:13,flamer:13,revolver:13', '每把武器能用的宝石数不对：' + JSON.stringify(r.per));
+    assert(JSON.stringify(r.cnt) === JSON.stringify({ guard: 13, hunt: 17, star: 15, lamp: 14, forge: 13 }), '各职业能用的宝石数不对（imbue 批：装填给枪 + 猎弓，夜猎 +3；skill-rework：影步连斩只给双匕、旋风斩只给重兵，烬卫 −1、夜猎 −1）：' + JSON.stringify(r.cnt));
+    assert(r.per.guard === 'blade:13,hammer:13,katana:13' && r.per.hunt === 'daggers:11,huntbow:13,emberbow:13' && r.per.forge === 'gatling:13,flamer:13,revolver:13', '每把武器能用的宝石数不对：' + JSON.stringify(r.per));
     assert(r.who === 'snare:hunt/forge brace:guard/hunt scorch:guard heartfire:guard leapshot:hunt', '谁能用不对：' + r.who);
     assert(r.dur === '7,3,16', '持续时间不对（绊雷 7 秒最多 3 枚、心火 16 秒）：' + r.dur);
     return JSON.stringify(r.cnt) + ' · ' + r.who;
@@ -24655,7 +24655,7 @@ async function d2b2Steps() {
     return '不挡 ' + r.none.taken + ' / 正面 ' + r.front.taken + ' / 背后 ' + r.back.taken + '；反砍 ×' + r.counter.k.toFixed(2) + '；拆招 0（身后），按早 ' + r.early.taken + '；首领 ' + r.bossNone.taken + ' / ' + r.bossBlock.taken + ' / ' + r.bossParry.taken;
   });
 
-  await step('D2b-2·位移：跳射往后跳 4 米、燎地往前冲 5 米，撞墙 / 场地边就停（五个首领场地 + 余烛殿，每个场地 8 个方向 × 贴着边 / 离边 2.2 米）；坠星裂谷的虚空边上也停；拆招闪到对方身后，站不住或出了场地就原地', async () => {
+  await step('D2b-2·位移：跳射往后跳 4 米，撞墙 / 场地边就停；燎地（skill-rework 起远程）原地不动（五个首领场地 + 余烛殿，每个场地 8 个方向 × 贴着边 / 离边 2.2 米）；坠星裂谷的虚空边上也停；拆招闪到对方身后，站不住或出了场地就原地', async () => {
     const r = await withCls('hunt', () =>
       ev(() => {
         const W = G.world, P = G.player, S = G.state, out = { rooms: [], bad: [], blinkN: 0, stayN: 0 };
@@ -24667,7 +24667,7 @@ async function d2b2Steps() {
           return { x: c.x + Math.sin(ang) * d, z: c.z + Math.cos(ang) * d };
         };
         const check = (tag, kind, x0, z0) => {
-          const moved = Math.hypot(P.x - x0, P.z - z0), lim = kind === 'leap' ? 4.05 : 5.05;
+          const moved = Math.hypot(P.x - x0, P.z - z0), lim = kind === 'leap' ? 4.05 : 0.05; // skill-rework：燎地不再冲
           if (!W.inArena(P.x, P.z) || !W.walkable(P.x, P.z, 0.45) || moved > lim) out.bad.push(tag + ' ' + kind + '：' + JSON.stringify({ moved: +moved.toFixed(2), inA: W.inArena(P.x, P.z), walk: W.walkable(P.x, P.z, 0.45) }));
           return moved;
         };
@@ -24685,7 +24685,7 @@ async function d2b2Steps() {
             T.tp(p.x, p.z);
             D2.cast('leapshot', c.x, c.z, 40);
             maxL = Math.max(maxL, check(tag + ' 方向 ' + k, 'leap', p.x, p.z));
-            // 燎地：朝场地外冲
+            // 燎地：朝场地外甩碎片，人不动（skill-rework）
             G.save.cls = 'guard';
             D2.wield('blade');
             T.tp(p.x, p.z);
@@ -24717,7 +24717,7 @@ async function d2b2Steps() {
           out.rooms.push(tag + ':' + n + '/' + maxL.toFixed(2) + '/' + maxS.toFixed(2));
         };
         G.debug.god(true);
-        // 空地上：跳满 4 米、冲满 5 米；拆招闪到身后
+        // 空地上：跳满 4 米；燎地原地不动（skill-rework）；拆招闪到身后
         T.lane();
         D2.wield('huntbow');
         let x0 = P.x;
@@ -24762,8 +24762,8 @@ async function d2b2Steps() {
         return out;
       })
     );
-    assert(Math.abs(r.openLeap - 4) < 0.12 && Math.abs(r.openDash - 5) < 0.12, '空地上应跳满 4 米、冲满 5 米：' + JSON.stringify(r));
-    assert(!r.bad.length, '跳出 / 冲出场地或进了墙：' + r.bad.slice(0, 4).join(' ｜ '));
+    assert(Math.abs(r.openLeap - 4) < 0.12 && Math.abs(r.openDash) < 0.05, '空地上应跳满 4 米、燎地原地不动：' + JSON.stringify(r));
+    assert(!r.bad.length, '跳出场地、进了墙或燎地动了：' + r.bad.slice(0, 4).join(' ｜ '));
     assert(r.rooms.length === 6 && r.rooms.every((s) => +s.split(':')[1].split('/')[0] >= 12), '每个场地至少测到 12 次：' + r.rooms.join(' '));
     assert(r.blinkN + r.stayN >= 40 && r.stayN > 0, '拆招在场地边上应有站不住原地反刺的情况：' + JSON.stringify({ b: r.blinkN, s: r.stayN }));
     assert(+r.rift.split('/')[0] >= 12, '坠星裂谷的边测得太少：' + r.rift);
@@ -24850,69 +24850,173 @@ async function d2b2Steps() {
     return '16 秒、转火 ' + r.fire + '、余烬 ' + r.bursts + ' 次、护火 ' + r.ward + ' 层（受伤 ×' + r.taken + '）、连烬 ' + r.chain + ' 次';
   });
 
-  await step('D2b-2·燎地：冲到头上挑、身后留火痕 6 秒（最多 2 道，叠着只烧一份）；燎原原地扇面火地；爆痕上挑时整条炸开、不留火痕', async () => {
+  await step('D2b-2·燎地（skill-rework 远程）：上挑甩出 3 块碎片，人不动；往下落时碰到敌人当场炸，飞过前排头顶不炸，落在空地上 0.9 秒后炸；落地后有敌人走过来也炸；一个敌人挨 3 块；燎原 5 块、每块留一片火地（最多 6 片，叠着只烧一份）；熔核 1 块，引信 1.4 秒、半径 2.6 米', async () => {
     const r = await withCls('guard', () =>
       ev(() => {
-        T.lane();
         const P = G.player, S = G.state, out = {};
-        D2.wield('hammer');
-        G.debug.god(true);
-        const L0 = { x: P.x, z: P.z };
-        for (let i = 0; i < 3; i++) {
-          T.tp(L0.x, L0.z + (i - 1) * 0.8);
-          D2.cast('scorch', P.x + 8, P.z, 50);
-        }
-        out.trails = G.burnState().filter((b) => b.kind === 'trail').length;
-        out.dur = +G.burnState()[0].dur.toFixed(2);
-        // 站在两道火痕交叉处的木桩：每 0.5 秒只挨一跳
-        G.clearEnemies();
-        const b0 = G.burnState()[1], e = T.mob('husk', 0, 0);
-        e.x = (b0.ax + b0.bx) / 2;
-        e.z = (b0.az + b0.bz) / 2;
-        let n = 0;
-        const orig = G.hitEnemy;
-        G.hitEnemy = function (x, ctx) {
-          if (x === e && ctx && ctx.id === 'scorch') n++;
-          return orig.apply(this, arguments);
+        const st = (k) => S.stats[k] || 0;
+        const pin = (list, n) => {
+          const home = list.map((e) => [e.x, e.z]);
+          for (let i = 0; i < n; i++) {
+            G.tick(1 / 60);
+            list.forEach((e, k) => { e.x = home[k][0]; e.z = home[k][1]; });
+          }
         };
-        const hx = e.x, hz = e.z;
-        for (let i = 0; i < 120; i++) {
-          G.tick(1 / 60);
-          e.x = hx; // 钉在两道火痕叠着的地方
-          e.z = hz;
-        }
-        G.hitEnemy = orig;
-        out.ticks2s = n;
-        D2.run(6);
-        out.gone = G.burnState().length;
+        // 等到上挑出手（出手帧随武器攻速变）：碎片出现为止，最多 1 秒；pinList 期间钉住这些怪
+        const launch = (list) => {
+          for (let i = 0; i < 60 && !G.shardState().length; i++) pin(list, 1);
+          return G.shardState().length;
+        };
+        const hitsOn = (e, fn) => {
+          let n = 0;
+          const orig = G.hitEnemy;
+          G.hitEnemy = function (x, ctx) {
+            if (x === e && ctx && ctx.id === 'scorch') n++;
+            return orig.apply(this, arguments);
+          };
+          try { fn(); } finally { G.hitEnemy = orig; }
+          return n;
+        };
+        G.debug.god(true);
+        D2.v('scorch', 'o');
+        // 1) 准星上 6 米一只：中间那块往下落时碰到它当场炸（还没落地），两边的落地后 0.9 秒炸、也炸到它 → 一共挨 3 块；人不动
+        T.lane();
+        D2.wield('hammer');
         G.clearEnemies();
+        const x0 = P.x, z0 = P.z;
+        const e1 = T.mob('husk', 6, 0);
+        const h0 = st('scorchHitBooms'), f0 = st('scorchFuseBooms');
+        out.hits1 = hitsOn(e1, () => {
+          D2.cast('scorch', P.x + 6, P.z, 0);
+          out.n = launch([e1]);
+          out.cd = +(P.cds.scorch || 0).toFixed(2);
+          pin([e1], 30); // 再飞 0.5 秒：都落地了，中间那块应已经在往下落时碰炸
+          out.hitEarly = st('scorchHitBooms') - h0;
+          out.left = G.shardState().length;
+          out.landed = G.shardState().filter((s) => s.landed).length;
+          pin([e1], 70);
+        });
+        out.fuse1 = st('scorchFuseBooms') - f0;
+        out.moved = +Math.hypot(P.x - x0, P.z - z0).toFixed(3);
+        // 2) 前排一只在 2 米、准星 6 米外：碎片从它头顶飞过（不碰炸、炸不到它），三块都落在空地上等引信
+        T.lane();
+        G.clearEnemies();
+        const e2 = T.mob('husk', 2, 0);
+        const f2 = st('scorchFuseBooms'), h2 = st('scorchHitBooms');
+        D2.cast('scorch', P.x + 6, P.z, 0);
+        launch([e2]);
+        pin([e2], 27 + 50); // 落地后 0.83 秒：还没炸
+        out.wait2 = G.shardState().length;
+        pin([e2], 15);
+        out.fuse2 = st('scorchFuseBooms') - f2;
+        out.hit2 = st('scorchHitBooms') - h2;
+        out.over2 = e2.maxHp - e2.hp;
+        // 3) 落地之后有敌人走到碎片跟前：当场炸
+        T.lane();
+        G.clearEnemies();
+        D2.cast('scorch', P.x + 6, P.z, 0);
+        launch([]);
+        D2.run(0.5);
+        const sh = G.shardState()[1];
+        out.down3 = !!(sh && sh.landed);
+        const h3 = st('scorchHitBooms');
+        const e3 = T.mob('husk', 0, 0);
+        e3.x = sh.x + 0.8;
+        e3.z = sh.z;
+        G.tick(1 / 60);
+        out.walk3 = st('scorchHitBooms') - h3;
+        out.gone3 = G.shardState().indexOf(sh) < 0;
+        D2.run(2);
+        // 4) 燎原：5 块，空地上各自炸开、各留一片火地（6 秒）；再甩一次火地封顶 6 片；站在几片叠着的地方每 0.5 秒只挨一跳
+        G.clearEnemies();
+        G.debug.step(7);
         D2.v('scorch', 'a');
         T.lane();
-        D2.wield('hammer');
-        const x0 = P.x;
-        D2.cast('scorch', P.x + 8, P.z, 50);
-        out.fan = G.burnState().filter((b) => b.kind === 'fan').length;
-        out.fanMove = +(P.x - x0).toFixed(2);
+        D2.cast('scorch', P.x + 6, P.z, 0);
+        out.nA = launch([]);
+        D2.run(1.5);
+        out.patches = G.burnState().filter((b) => b.kind === 'patch').length;
+        out.pdur = G.burnState().length ? +G.burnState()[0].dur.toFixed(2) : 0;
+        P.cds = {};
+        D2.cast('scorch', P.x + 6, P.z, 0);
+        launch([]);
+        D2.run(1.5);
+        out.patches2 = G.burnState().length;
+        const bs = G.burnState(), b0 = bs[bs.length - 1];
+        const e4 = T.mob('husk', 0, 0);
+        e4.x = b0.x;
+        e4.z = b0.z;
+        out.over4 = bs.filter((b) => Math.hypot(b.x - e4.x, b.z - e4.z) < b.r).length;
+        out.ticks2s = hitsOn(e4, () => pin([e4], 120));
+        G.clearEnemies();
         G.debug.step(7);
+        // 5) 熔核：1 块，落地 1.4 秒后炸；落点 2.3 米的挨到，3.3 米的挨不到
         D2.v('scorch', 'b');
         T.lane();
-        D2.wield('hammer');
-        const s0 = S.stats.scorchBooms || 0;
-        const row = [T.mob('husk', 1.2, 0.4), T.mob('husk', 2.2, -0.4)];
-        // 冲过去的路上有两只：冲到第一只身前就停，上挑；火痕炸开打到路上的
-        D2.cast('scorch', P.x + 8, P.z, 50);
-        out.booms = (S.stats.scorchBooms || 0) - s0;
-        out.bTrail = G.burnState().length;
-        out.bHit = row.filter((x) => x.maxHp - x.hp > 0).length;
+        D2.cast('scorch', P.x + 6, P.z, 0);
+        launch([]);
+        D2.run(0.58);
+        const core = G.shardState()[0];
+        out.nB = G.shardState().length;
+        out.landB = !!(core && core.landed);
+        const cx = core.x, cz = core.z;
+        const near = T.mob('husk', 0, 0), far = T.mob('husk', 0, 0);
+        near.x = cx; near.z = cz + 2.3;
+        far.x = cx; far.z = cz - 3.3;
+        const fb = st('scorchFuseBooms');
+        pin([near, far], 76); // 落地后约 1.3 秒：还没炸
+        out.waitB = G.shardState().length;
+        pin([near, far], 14);
+        out.fuseB = st('scorchFuseBooms') - fb;
+        out.nearB = near.maxHp - near.hp > 0;
+        out.farB = far.maxHp - far.hp > 0;
+        G.clearEnemies();
         D2.v('scorch', 'o');
         return out;
       })
     );
-    assert(r.trails === 2 && r.dur === 6 && r.gone === 0, '火痕最多 2 道、6 秒：' + JSON.stringify(r));
-    assert(r.ticks2s >= 3 && r.ticks2s <= 5, '叠着的火痕只烧一份（2 秒约 4 跳）：' + JSON.stringify(r));
-    assert(r.fan === 1 && Math.abs(r.fanMove) < 0.3, '燎原原地扇面火地：' + JSON.stringify(r));
-    assert(r.booms === 1 && r.bTrail === 0 && r.bHit === 2, '爆痕：上挑时炸开、不留火痕：' + JSON.stringify(r));
-    return '火痕 ' + r.trails + ' 道 ' + r.dur + ' 秒（叠着 2 秒 ' + r.ticks2s + ' 跳）；燎原 1 片；爆痕炸到 ' + r.bHit;
+    assert(r.n === 3 && r.moved < 0.01 && r.cd > 2, '原式：3 块、人不动、进冷却：' + JSON.stringify(r));
+    assert(r.hitEarly === 1 && r.left === 2 && r.landed === 2 && r.fuse1 === 2 && r.hits1 === 3, '碰到当场炸，另两块落地引信炸，一个敌人挨 3 块：' + JSON.stringify(r));
+    assert(r.wait2 === 3 && r.fuse2 === 3 && r.hit2 === 0 && r.over2 === 0, '飞过前排头顶、落地 0.9 秒后炸：' + JSON.stringify(r));
+    assert(r.down3 && r.walk3 === 1 && r.gone3, '落地后有敌人走过来就炸：' + JSON.stringify(r));
+    assert(r.nA === 5 && r.patches === 5 && r.pdur === 6 && r.patches2 === 6 && r.over4 >= 2 && r.ticks2s >= 3 && r.ticks2s <= 5, '燎原：5 块、火地 6 秒、封顶 6 片、叠着只烧一份：' + JSON.stringify(r));
+    assert(r.nB === 1 && r.landB && r.waitB === 1 && r.fuseB === 1 && r.nearB && !r.farB, '熔核：1 块、引信 1.4 秒、半径 2.6 米：' + JSON.stringify(r));
+    return '原式 3 块（碰炸 ' + r.hitEarly + '、引信 ' + r.fuse1 + '，同一只挨 ' + r.hits1 + '）；燎原火地 ' + r.patches + ' → ' + r.patches2 + ' 片（叠 ' + r.over4 + ' 片 2 秒 ' + r.ticks2s + ' 跳）；熔核 1 块';
+  });
+
+  await step('技能调整（skill-rework）：影步连斩只能用双匕（刃 / 战锤 / 太刀放不出来，写明需要双匕），旋风斩只能用重兵（双匕放不出来）；读档时按职业进锁定（还学着，见 sanitizeClass）；没有职业的存档不限', async () => {
+    const r = await ev(() => {
+      const S = G.save, keep = { cls: S.cls, w: S.equip.weapon, sk: Object.assign({}, S.skills), lock: S.clsLock };
+      const out = {};
+      const can = (id) => (G.canCast(id) ? 1 : 0);
+      S.skills.shadestep = Math.max(1, S.skills.shadestep || 0);
+      S.skills.whirl = Math.max(1, S.skills.whirl || 0);
+      for (const [c, t] of [['guard', 'blade'], ['guard', 'hammer'], ['guard', 'katana'], ['hunt', 'daggers'], ['hunt', 'huntbow']]) {
+        S.cls = c;
+        D2.wield(t);
+        const b = G.castBlock('shadestep'), bw = G.castBlock('whirl');
+        out[t] = can('shadestep') + '' + can('whirl') + '|' + (b ? b.text : '') + '|' + (bw ? bw.text : '');
+      }
+      out.who = ['shadestep', 'whirl'].map((id) => id + ':' + G.CLASS_IDS.filter((c) => G.classCanUse(c, id)).join('/')).join(' ');
+      // 没有职业：不限武器
+      delete S.cls;
+      D2.wield('blade');
+      out.none = can('shadestep');
+      D2.wield('daggers');
+      out.none += '' + can('whirl');
+      if (keep.cls) S.cls = keep.cls;
+      S.equip.weapon = keep.w;
+      S.skills = keep.sk;
+      if (keep.lock) S.clsLock = keep.lock;
+      G.computeStats();
+      return out;
+    });
+    for (const t of ['blade', 'hammer', 'katana']) assert(/^01\|[^|]*需要双匕[^|]*\|$/.test(r[t]), t + '：影步连斩应放不出来（需要双匕）、旋风斩能放：' + r[t]);
+    assert(/^10\|\|[^|]*需要重兵/.test(r.daggers), '双匕：影步连斩能放、旋风斩放不出来（需要重兵）：' + r.daggers);
+    assert(/^00\|/.test(r.huntbow), '猎弓两样都放不出来：' + r.huntbow);
+    assert(r.who === 'shadestep:hunt whirl:guard', '谁能用不对：' + r.who);
+    assert(r.none === '11', '没有职业的存档不限武器：' + r.none);
+    return '刃 / 战锤 / 太刀 ' + r.blade.split('|')[1] + '；双匕 ' + r.daggers.split('|')[2] + '；' + r.who;
   });
 
   await step('D2b-2·图标和声音：5 个新宝石都有图标（不是字）和声音配方', async () => {
@@ -25550,7 +25654,7 @@ async function classSteps() {
       assert(o.stable, c + '：读档再读一遍存档变了');
       gems[c] = o.gems;
     }
-    assert(JSON.stringify(gems) === JSON.stringify({ guard: 14, hunt: 18, star: 15, lamp: 14, forge: 13 }), '各职业能用的宝石数不对（散钉不给引星人；class-d2b1：炉匠 + 四种特殊弹；class-d2b2：烬卫 + 3、夜猎 + 3、炉匠 + 绊雷；imbue：装填给猎弓，夜猎 + 3）：' + JSON.stringify(gems));
+    assert(JSON.stringify(gems) === JSON.stringify({ guard: 13, hunt: 17, star: 15, lamp: 14, forge: 13 }), '各职业能用的宝石数不对（散钉不给引星人；class-d2b1：炉匠 + 四种特殊弹；class-d2b2：烬卫 + 3、夜猎 + 3、炉匠 + 绊雷；imbue：装填给猎弓，夜猎 + 3；skill-rework：烬卫 − 影步连斩、夜猎 − 旋风斩）：' + JSON.stringify(gems));
     return JSON.stringify(gems);
   });
 
@@ -25568,7 +25672,7 @@ async function classSteps() {
       S.bag.push(staff, kat);
       const o = { staff: G.equip(staff), staffBag: S.bag.indexOf(staff) >= 0, kat: G.equip(kat), katOn: S.equip.weapon === kat };
       // 链雷：烬卫用不了
-      for (const id of ['arc', 'whirl']) {
+      for (const id of ['arc', 'whirl', 'blink']) {
         S.skills[id] = 10;
         S.sockets[id] = [null, null, null];
       }
@@ -25591,13 +25695,13 @@ async function classSteps() {
       };
       o.arc = tryCast('arc');
       o.whirl = tryCast('whirl');
-      // 夜猎拿追猎弓：旋风斩（近战）变灰；换上双匕就能放
+      // 夜猎拿追猎弓：闪袭（近战）变灰；换上双匕就能放（skill-rework 之前这里用旋风斩，旋风斩现在只给重兵）
       S.cls = 'hunt';
       const bow = G.rollItem(10, 1, 'weapon', bi('huntbow')), dag = G.rollItem(10, 1, 'weapon', bi('daggers'));
       S.equip.weapon = bow;
-      o.huntBow = tryCast('whirl');
+      o.huntBow = tryCast('blink');
       S.equip.weapon = dag;
-      o.huntDag = tryCast('whirl');
+      o.huntDag = tryCast('blink');
       localStorage.clear();
       return o;
     });
@@ -25605,8 +25709,8 @@ async function classSteps() {
     assert(r.kat && r.katOn, '烬卫应能装太刀：' + JSON.stringify(r));
     assert(r.arc.cast === 0 && !r.arc.spent && /烬卫用不了/.test(r.arc.why || ''), '烬卫的链雷应放不出来、不耗魔力：' + JSON.stringify(r.arc));
     assert(r.whirl.cast > 0 && !r.whirl.why, '烬卫拿太刀应能放旋风斩：' + JSON.stringify(r.whirl));
-    assert(r.huntBow.cast === 0 && /需要近战武器/.test(r.huntBow.why || '') && r.huntDag.cast > 0, '夜猎：拿弓时旋风斩变灰、换双匕能放：' + JSON.stringify({ bow: r.huntBow, dag: r.huntDag }));
-    return '链雷：' + r.arc.why + '；追猎弓的旋风斩：' + r.huntBow.why;
+    assert(r.huntBow.cast === 0 && /需要近战武器/.test(r.huntBow.why || '') && r.huntDag.cast > 0, '夜猎：拿弓时闪袭变灰、换双匕能放：' + JSON.stringify({ bow: r.huntBow, dag: r.huntDag }));
+    return '链雷：' + r.arc.why + '；追猎弓的闪袭：' + r.huntBow.why;
   });
 
   await step('职业·老存档选职业（多存档的老存档样本）：选推荐的职业后物品 uid 集合、已学技能（连等级）一样，只多出职业字段和锁定标记；背包满时别的职业的武器进共享仓库；改选一次恢复锁定的技能、之后不能再改', async () => {

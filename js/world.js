@@ -33981,22 +33981,22 @@
       const f = s.t / s.fly, H = 1.3 + 0.4 * sz, y0 = 1.2;
       y = y0 + (y - y0) * f + H * 4 * f * (1 - f);
       const vx = (s.x1 - s.x0) / s.fly, vz = (s.z1 - s.z0) / s.fly, vy = (0.16 - y0) / s.fly + (H * 4 * (1 - 2 * f)) / s.fly;
-      const L = Math.hypot(vx, vy, vz) || 1, tl = 0.5 * sz;
-      mStretch(x - (vx / L) * tl * 0.5, y - (vy / L) * tl * 0.5, z - (vz / L) * tl * 0.5, vx, vy, vz, 0.11 * sz, tl);
-      d2bLin(0xc8481a, 0.85);
+      const L = Math.hypot(vx, vy, vz) || 1, tl = 0.7 * sz;
+      mStretch(x - (vx / L) * tl * 0.5, y - (vy / L) * tl * 0.5, z - (vz / L) * tl * 0.5, vx, vy, vz, 0.13 * sz, tl);
+      d2bLin(0xd8541a, 0.9);
       vsNow(VSH.bar, _dc.r, _dc.g, _dc.b, 0.15, 0.45, 0);
     }
     const q = s.landed ? 1 - Math.max(0, s.fuse) / S.fuse : 0;
     _kvp.set(x, y, z);
     _kve.set(s.id * 0.7 + (s.landed ? 0 : t * 9), s.id * 1.3, s.id * 0.4, 'YXZ');
     _kvq.setFromEuler(_kve);
-    _kvs.set(0.28 * sz, 0.2 * sz, 0.25 * sz);
+    _kvs.set(0.4 * sz, 0.28 * sz, 0.36 * sz); // 游戏镜头下飞出去的三块要看得清
     _pm.compose(_kvp, _kvq, _kvs);
     const pulse = s.landed ? 0.5 + 0.5 * Math.sin(t * (7 + 20 * q) + s.id) : 0.6;
-    _shA.setHex(0xb83c14);
-    _shB.setHex(0xff8a30);
-    _dc.copy(_shA.lerp(_shB, s.landed ? q : 0.35)).convertSRGBToLinear();
-    vsNow(VSH.chip, _dc.r, _dc.g, _dc.b, s.landed ? 0.2 + 0.5 * q * pulse : 0.15, 0.55, 0); // 暗描边重一点：暗壳、亮芯小（不发白）
+    _shA.setHex(0x5a1a08);
+    _shB.setHex(0xff7a24);
+    _dc.copy(_shA.lerp(_shB, s.landed ? 0.3 + 0.7 * q : 0.45)).convertSRGBToLinear();
+    vsNow(VSH.chip, _dc.r, _dc.g, _dc.b, s.landed ? 0.15 + 0.45 * q * pulse : 0.2, 0.6, 0); // 暗壳（深焦红）、暗描边重，亮芯小（不发白）
     if (!s.landed) return;
     const R = S.r * Math.sqrt(s.ctx.area || 1), n = Math.max(8, Math.round((lo ? 10 : 18) * Math.min(1.4, R / 1.8))), seg = ((TAU * R) / n) * 0.45;
     d2bLin(0xffa860, (0.3 + 0.45 * q * q) * (0.75 + 0.25 * pulse));
