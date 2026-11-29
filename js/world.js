@@ -34368,11 +34368,11 @@
     d2bLin(0x7c5232, 1);
     vsNow(VSH.crescent, _dc.r, _dc.g, _dc.b, 0.05, 0.7, 0.5);
     for (let row = 0; row < (lo ? 1 : 2); row++) {
-      const m = Math.max(4, Math.round(((lo ? 4 : 7) * H) / 1.1)) - row;
+      const m = Math.max(4, Math.round(((lo ? 5 : 8) * H) / 1.1)) - row;
       for (let i = 0; i < m; i++) {
-        const f = m > 1 ? i / (m - 1) - 0.5 : 0, ff = f * 2, lat = ff * H * (row ? 0.8 : 0.95), edge = 1 - Math.abs(ff) * 0.4;
-        const fl = 0.75 + 0.25 * Math.sin(t * 23 + i * 2.7 + row * 1.3 + w.id), h = (row ? 0.5 : 0.75 + 0.45 * edge) * fl * hc;
-        const back = ff * ff * H * 0.55 + 0.1 + row * 0.35;
+        const f = m > 1 ? i / (m - 1) - 0.5 : 0, ff = f * 2, lat = ff * H * (row ? 0.82 : 1.0), edge = 1 - Math.abs(ff) * 0.15; // 整道弧上火舌一样密、两头只矮一点：浪的宽度靠火舌铺满
+        const fl = 0.8 + 0.2 * Math.sin(t * 23 + i * 2.7 + row * 1.3 + w.id), h = (row ? 0.35 : 0.45 + 0.35 * edge) * fl * hc; // 矮一些：浪横着走时整道弧在屏幕上是竖的，火舌高了会叠成一根火柱
+        const back = ff * ff * H * 0.8 + 0.1 + row * 0.35;
         mFlame(fx + cs * lat - sn * back, 0.02 + h * 0.42, fz - sn * lat - cs * back, (row ? 0.2 : 0.26 + 0.1 * edge) * hk0, h);
         d2bLin(row ? 0xe8702a : i % 2 ? 0xe8702a : 0xf6a443, 1);
         vsNow(VSH.tongue, _dc.r, _dc.g, _dc.b, row ? 0.4 : 0.72, 0.45, 0.3); // 亮芯只在火舌中间那一小块
@@ -34420,7 +34420,7 @@
       if (age < COOLE && len > 0.05) {
         // 地面裂开：岩沿压在地面那一档（顶面和地面差不多亮、和地面齐平或略低，缝壁暗），浪头那一截张得最开（缝口 0.5–0.7 米），往后合拢
         const pop = age < 0.06 ? age / 0.06 : Math.max(0, 1 - (age - 0.06) / 0.2), sink = Math.max(0, (age - 0.8) / 0.35), fd = sink > 0.3 ? Math.min(0.99, (sink - 0.3) * 1.45) : 0;
-        const op = Math.min(1, age / 0.4), open = 1 - 0.6 * op * (2 - op) - 0.15 * sink; // 1 = 浪头张到最开
+        const op = Math.min(1, Math.max(0, age - 0.3) / 0.35), open = (1 - 0.15 * Math.min(1, age / 0.3)) * (1 - 0.6 * op * (2 - op)) - 0.15 * sink; // 1 = 张到最开：浪头过去 0.3 秒里一直张着（暗的裂口读得出来），之后 0.35 秒合拢
         const y = -0.03 + 0.03 * pop - 0.03 * sink; // 顶面在地面上下 1 厘米之内（浪头拱起那一下高一点点）
         const yaw = Math.atan2(dx, dz), cx = (px + x1) / 2, cz = (pz + z1) / 2;
         const lipW = (0.55 + 1.0 * open) * hk0 * (tipNow ? 0.8 : 1); // 岩沿件的总宽（米）：浪头 1.55 米、合拢后 0.75 米
@@ -34444,7 +34444,7 @@
           // 熔岩线：每米一整条、两头各多出 0.12 米压住下一条（分截画时每截两头的暗描边会把它切成一截一截的虚线），描边很淡
           const ex = (dx / len) * 0.12, ez = (dz / len) * 0.12;
           swRamp(0.12 + age * 0.8);
-          swSeg(px - ex, 0.064, pz - ez, dx + ex * 2, dz + ez * 2, gw * 0.36); // 比裂口高 4.6 厘米：线段件的三层按世界 y 叠（±0.02），低了会被裂口那一条的内层盖住、只露出亮芯 → 一截一截
+          swSeg(px - ex, 0.064, pz - ez, dx + ex * 2, dz + ez * 2, gw * (age < 0.3 ? 0.26 : 0.36)); // 张着的时候熔岩线细一点，暗的裂口露得多 // 比裂口高 4.6 厘米：线段件的三层按世界 y 叠（±0.02），低了会被裂口那一条的内层盖住、只露出亮芯 → 一截一截
           vsNow(VSH.bar, _swc.r, _swc.g, _swc.b, hot, 0.12, 0, fs);
           if (age < 0.2) {
             swRamp(0.03 + age * 0.4);
