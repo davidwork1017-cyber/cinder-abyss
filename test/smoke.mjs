@@ -22855,7 +22855,9 @@ async function mainBody() {
     elite.speed = 0;
     const smalls = [];
     const fill = () => {
-      for (let i = 0; i < 5; i++) if (!smalls[i] || smalls[i].dead) smalls[i] = mk('husk', 5 + (i % 3), (i - 2) * 1.3, {});
+      // brace-buff：烬甲的迸烬结束时只炸身边 3 米：小怪站近一点（别的技能照旧 5–7 米）
+      const d0 = id === 'brace' ? 1.4 : 5, w0 = id === 'brace' ? 0.6 : 1.3;
+      for (let i = 0; i < 5; i++) if (!smalls[i] || smalls[i].dead) smalls[i] = mk('husk', d0 + (i % 3) * (id === 'brace' ? 0.4 : 1), (i - 2) * w0, {});
     };
     fill();
     // 记下这个技能每一次够格的命中（自己的、召唤物的、光环的；不含异常触发）
