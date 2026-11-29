@@ -159,7 +159,7 @@
     nova: {
       name: '霜环', icon: '霜', color: '#86d8ff', tags: ['spell', 'area', 'cold', 'aura'], kind: 'aura',
       dmg: { cold: [3.2, 4.8] }, time: 0.5, mana: 0, reserve: 18, cd: 0, radius: 4.5, w: 0, kb: 0, poise: 0, // 保留 25 → 18（用户定：三个光环一起约 63%，见 G.auraFits）
-      desc: '光环：身边一圈寒气定时刺痛所有敌人，伤害低，但持续累积冰霜异常值，冰缓乃至冻结。',
+      desc: '光环：身边一圈寒气定时冻伤所有敌人。伤害低，但一直累积冰霜异常值，让敌人冰缓、冻结。',
     },
     arc: {
       name: '链雷', icon: '雷', color: '#ffe45e', tags: ['spell', 'chaining', 'light'], kind: 'chain',
@@ -170,7 +170,7 @@
       name: '陨火', icon: '陨', color: '#ff5a2c', tags: ['spell', 'area', 'fire'], kind: 'meteor',
       // 冷却 + 延迟落地（会被走开躲掉）：每一次的伤害要明显高过主力技能，穿插着放才划算
       dmg: { fire: [56, 78] }, time: 0.6, mana: 22, cd: 5, radius: 3.6, delay: 0.75, range: 15, w: 2, kb: 2.4, poise: 45,
-      desc: '在准星处召下陨石，短暂延迟后落地，造成巨量火焰伤害。',
+      desc: '在准星处召下陨石，稍后落地，火焰伤害很高。',
     },
     blink: {
       name: '闪袭', icon: '闪', color: '#c7a6ff', tags: ['attack', 'melee', 'area', 'phys', 'movement'], kind: 'blink',
@@ -267,7 +267,7 @@
       bounce: 4, tick: 0.2, cap: 3, splashCap: 2, bossCap: 4, hop: { r: 7 },
       // useMult：单体小怪每次施放实测平均 2.9 跳（chaos-tools/fx-hits.mjs，5 个种子共 112 次）；每跳伤害按「平均每跳 × 跳数」和第二轮的 4.6 × 2.5 相同定
       w: 0, kb: 0, poise: 3, useMult: 2.9,
-      desc: '放出三团飘忽的小黑旋风：吸附在敌人身上片刻，把周围小怪拽来一起绞，持续造成混沌伤害；撞墙反弹。',
+      desc: '放出三团小黑旋风：贴在敌人身上一会儿，把周围小怪拽来一起绞，持续造成混沌伤害；撞墙反弹。',
     },
     // 黑焰：光环（buff：不脉冲、自己不造成伤害）。你和召唤物的每一击额外造成 F% 的混沌伤害，
     //   F = min(cap, k0 + k1 × (技能等级 − 1)) × (1 + 黑焰效果%)，技能等级 = round(角色等级 × 0.75)：角色 40 级约 13%，49 级（技能 37）封顶 15%（蚀印同样 49 级封顶）；和注入一样按加成之后、暴击之前的伤害折算（相加，不再吃混沌加成）。
@@ -276,7 +276,7 @@
       name: '黑焰', icon: '冥', color: '#e04cc0', tags: ['spell', 'aura', 'chaos'], kind: 'aura', buff: true,
       mana: 0, reserve: 25, cd: 0, time: 1, w: 0, kb: 0, poise: 0, // 保留 35 → 25（同上）
       flame: { k0: 6, k1: 0.25, cap: 15 },
-      desc: '光环：你和召唤物的每一击附带一缕黑焰，造成该击一定比例的额外混沌伤害。',
+      desc: '光环：你和召唤物的每一击都带上黑焰，按这一击的一定比例追加混沌伤害。',
     },
 
     // ---------- 第一批新技能（skill-expand；设计稿 game-workspace/tasks/skill-expand/design-note.md） ----------
@@ -465,14 +465,14 @@
       thrust: { mult: 1.0, len: 5.5, width: 1.4, lunge: 1.0, kb: 1.0, poise: 16, stop: 50, w: 1 },
       sweep: { mult: 1.6, range: 3.4, kb: 1.6, poise: 26, stop: 90, w: 2 },
       useMult: 2.6,
-      desc: '朝准星突刺贯穿一条直线，随即回身横扫一圈。',
+      desc: '朝准星突刺，刺穿一条直线，接着回身横扫一圈。',
     },
     leyburst: {
       name: '地脉涌', icon: '涌', color: '#ffb07a', tags: ['weapon', 'spell', 'area'], kind: 'wstaff', weaponOnly: true, wtype: 'staff',
       edmg: [48, 72], elem: 'fire', time: 0.55, mana: 12, cd: 6, radius: 5.2, ailment: 60, w: 1, kb: 1.4, poise: 22, move: 0.3,
       wt: { phases: [0.38], cancel: 0.55, dur: 0.7 },
       useMult: 1,
-      desc: '顿地炸开一圈地脉之力，属性取你加成最高的元素，大幅累积该元素异常值。不穿墙。',
+      desc: '跺地震开一圈地脉冲击，属性取你加成最高的元素，大幅累积该元素异常值。不穿墙。',
     },
     arcvolley: {
       name: '秘弹连射', icon: '弹', color: '#c9b4ff', tags: ['weapon', 'spell', 'projectile'], kind: 'wwand', weaponOnly: true, wtype: 'wand',
@@ -791,7 +791,7 @@
       wclip: 'r_runebow',
       wt: { phases: [0.22], cancel: 0.4, dur: 0.5 },
       useMult: 0,
-      desc: '8 秒内箭矢化为元素（火、冰、雷轮流），异常值累积翻倍，命中处炸开同元素小爆炸。',
+      desc: '8 秒内箭带上元素（火、冰、雷轮流），异常值累积翻倍，命中处炸开同元素的小爆炸。',
     },
     emberstorm: {
       name: '凛冬', icon: '凛', color: '#9fd8ff', tags: ['weapon', 'attack', 'cold'], kind: 'rbuff', weaponOnly: true, wtype: 'emberbow', rgauge: true, uskill: true,
@@ -847,7 +847,7 @@
       wclip: 'u_banner',
       wt: { phases: [0.5], cancel: 0.75, dur: 1.0, clip: { dur: 1.05 } },
       useMult: 1,
-      desc: '召下 6 位英灵在准星一带厮杀 8 秒，消散时化作魂火炸开。同时治满你的召唤物，令其狂热 4 秒。', alt: '英灵落地时各砸出一圈冲击。伤害与生命按召唤物计算，吃召唤物加成与继承，不占仆从数量。',
+      desc: '在准星一带召来 6 位英灵打 8 秒，消失时变成魂火炸开。同时治满你的召唤物，让它们狂热 4 秒。', alt: '英灵落地时各砸出一圈冲击。伤害与生命按召唤物计算，吃召唤物加成与继承，不占仆从数量。',
     },
     // 灯海（长明的烬铸技，替换借火）：在身边一圈（半径 r）点起 n 盏灯，持续 dur 秒：阵里的敌人每 tick 秒挨 mult 倍 edmg 的灼烧，
     //   死在阵里的普通怪必定被续火点燃，召唤物在阵里攻速 +haste。冷却 cd 秒
@@ -920,7 +920,7 @@
   })();
   G.VARIANT_COST = { cur: 'chaos', n: 1 }; // 每个技能第一次选免费，之后每换一次（含改回原式）付 1 颗乱流石
   G.VARIANT_SAFE_R = 25; // 这么远以内有醒着的怪就算在战斗中，不能换
-  G.VARIANT_NAME = { o: '原式', a: 'A', b: 'B' };
+  G.VARIANT_NAME = { o: '原版', a: 'A', b: 'B' };
   G.VARIANT_GEN = 2; // 刻式的版本：存档里记着的比它小，读档时清空免费那一次并提示一次（第二版整个重做了，旧的选择意思变了）
   G.VARIANTS = {
     ember: {
@@ -1141,7 +1141,7 @@
     discharge: {
       a: {
         name: '闪迸', pack: '每下略轻；冲进怪堆再炸',
-        desc: '化作电光朝准星冲出至多 5 米，落地时电击身边 3.2 米内最近的 4 个敌人。', alt: '撞墙就停，冲到敌人身前 1 米停下。冲刺途中不无敌。',
+        desc: '变成一道电光朝准星冲出最多 5 米，落地时电击身边 3.2 米内最近的 4 个敌人。', alt: '撞墙就停，冲到敌人身前 1 米停下。冲刺途中不无敌。',
         set: { mech: 'dash', dmg: { light: [3.68, 21.16] }, dash: { max: 5, stop: 1.0 } },
       },
       b: {
@@ -1253,7 +1253,7 @@
     //             原稿伤害 ×0.5：刻式的单体对等（±10%）要它和原式打单体一样，改成 ×0.9（wm 2.35）、只拴最近的 3 个（怪多时打得少）
     snare: {
       a: {
-        name: '连环', pack: '怪多时多炸两下；单体照原式',
+        name: '连环', pack: '怪多时多炸两下；单体照原版',
         desc: '绊雷炸开时朝两侧弹出 2 枚小雷，落地就炸（各 ×0.5）。绊雷本身炸得小一点（半径 1.8 米）。', alt: '小雷离绊雷 2.6 米、半径 1.6 米。',
         set: { mech: 'cluster', radius: 2.4, cluster: { n: 2, d: 2.6, r: 1.6, k: 0.5, delay: 0.3 } },
       },
@@ -1279,7 +1279,7 @@
       },
     },
     // 燎地 A 燎原：碎片多而小（n 块、半径 r），每块炸开的地方烧成一小片火（半径 patch.r、存在 dur 秒、每 tick 秒 mult 份；同时最多 max 片，几片叠着只烧一份）
-    //      B 熔核：只甩一块大的，引信更长、炸得更大更重
+    //      B 熔块：只甩一大块，引信更长、炸得更大更重（陨火的 B 已经叫熔核，这里不重名）
     scorch: {
       a: {
         name: '燎原', pack: '碎片多、炸得小；落地烧一片',
@@ -1291,9 +1291,9 @@
         },
       },
       b: {
-        name: '熔核', pack: '只甩一块；引信长、炸得大',
-        desc: '只甩一块大熔核（×3.6），碰到敌人或落地 1.4 秒后炸开，半径 2.6 米。', alt: '炸开时把敌人往外推，削大量架势。',
-        set: { mech: 'core', wm: 3.6, kb: 1.8, poise: 40, stop: 70, shard: { n: 1, wide: 0, range: 9, dmin: 2.5, fly: 0.55, fuse: 1.4, trig: 0.7, r: 2.6, size: 1.8 }, useMult: 1 },
+        name: '熔块', pack: '只甩一块；引信长、炸得大',
+        desc: '只甩一大块熔岩（×3.6），碰到敌人或落地 1.4 秒后炸开，半径 2.6 米。', alt: '炸开时把敌人往外推，削大量架势。',
+        set: { mech: 'big', wm: 3.6, kb: 1.8, poise: 40, stop: 70, shard: { n: 1, wide: 0, range: 9, dmin: 2.5, fly: 0.55, fuse: 1.4, trig: 0.7, r: 2.6, size: 1.8 }, useMult: 1 },
       },
     },
     // 心火 A 护火：不转火、不炸，每次近战命中叠一层护火（每层受到的伤害 −dr%，最多 max 层，keep 秒没打中就全掉），
@@ -1463,16 +1463,16 @@
     chain: { name: '连锁', req: ['projectile', 'chaining'], no: ['minion'], cost: 1.25, eff: { chain: 2, more: -15 }, desc: '额外连锁 2 次，伤害减少 15%' },
     expanse: { name: '扩域', req: ['area'], cost: 1.2, eff: { area: 40 }, desc: '技能范围扩大 40%' },
     haste: { name: '迅捷', req: null, cost: 1.25, eff: { speed: 25 }, desc: '攻击与施法速度加快 25%' },
-    fire: { name: '灼炎注入', req: null, cost: 1.2, eff: { extra: { fire: 30 } }, desc: '附加等于伤害 30% 的火焰伤害' },
-    cold: { name: '寒霜注入', req: null, cost: 1.2, eff: { extra: { cold: 30 } }, desc: '附加等于伤害 30% 的冰霜伤害' },
-    light: { name: '雷霆注入', req: null, cost: 1.2, eff: { extra: { light: 30 } }, desc: '附加等于伤害 30% 的闪电伤害' },
-    chaos: { name: '混沌注入', req: null, cost: 1.2, eff: { extra: { chaos: 30 } }, desc: '附加等于伤害 30% 的混沌伤害' },
+    fire: { name: '灼炎注入', req: null, cost: 1.2, eff: { extra: { fire: 30 } }, desc: '附加相当于这一击 30% 的火焰伤害' },
+    cold: { name: '寒霜注入', req: null, cost: 1.2, eff: { extra: { cold: 30 } }, desc: '附加相当于这一击 30% 的冰霜伤害' },
+    light: { name: '雷霆注入', req: null, cost: 1.2, eff: { extra: { light: 30 } }, desc: '附加相当于这一击 30% 的闪电伤害' },
+    chaos: { name: '混沌注入', req: null, cost: 1.2, eff: { extra: { chaos: 30 } }, desc: '附加相当于这一击 30% 的混沌伤害' },
     brutal: { name: '蛮力', req: ['phys'], cost: 1.2, eff: { moreType: { phys: 35 } }, desc: '物理伤害额外提高 35%' },
     precise: { name: '致命', req: null, cost: 1.15, eff: { critFlat: 8, critMulti: 40 }, desc: '暴击率 +8%，暴击伤害 +40%' },
     leech: { name: '汲生', req: null, no: ['minion'], cost: 1.1, eff: { leech: 3 }, desc: '伤害的 3% 转为生命' },
     // 持续类法术原来一律镶不上回响；绵延上线后持续标签多了好几个技能，改成只有黑洞自己排除（noSup：两个黑洞对同一个敌人不叠跳）
     echo: { name: '回响', req: ['spell'], no: ['summon', 'aura'], cost: 1.4, eff: { echo: 1, more: -30 }, desc: '法术自动重复施放一次，伤害减少 30%' },
-    stagger: { name: '震慑', req: ['attack', 'minion'], cost: 1.15, eff: { stun: 0.7 }, desc: '击中使非首领敌人眩晕 0.7 秒' },
+    stagger: { name: '震慑', req: ['attack', 'minion'], cost: 1.15, eff: { stun: 0.7 }, desc: '命中时让非首领敌人眩晕 0.7 秒' },
     ailment: { name: '蚀染', req: null, cost: 1.1, eff: { ailment: 35 }, desc: '异常值累积速度加快 35%' },
     frugal: { name: '节流', req: null, cost: 0.6, eff: { cdr: 25 }, desc: '魔力消耗与光环保留减少 40%，冷却缩短 25%' },
     // 绵延：持续类效果（黑洞、黑旋风、雷桩、环刃、焰田……带「持续」标签的技能或刻式）存在的时间 × (1 + dur%)。
@@ -1510,7 +1510,7 @@
     breach: { name: '破障', req: null, cost: 1.15, eff: { pen: 25 }, desc: '元素伤害穿透 25% 抗性',
       alt: '每个区的敌人抗本区的元素 ' + G.ENEMY_RES.mob + '%（首领也是）。穿透能把抗性压到负数（最低 −' + Math.abs(G.ENEMY_RES.floor) + '%），对不抗的敌人也是 +25%。物理、混沌不受影响。' },
     // 开刃（skill-expand）：物理技能 / 物理召唤物的每一击附带一层流血（该击物理伤害的 bleed%，规则见 G.BLEED）。光环镶不上
-    serrate: { name: '开刃', req: ['phys'], no: ['aura'], cost: 1.15, eff: { bleed: 30 }, desc: '物理命中附带流血：4 秒内再造成该击物理伤害的 30%',
+    serrate: { name: '开刃', req: ['phys'], no: ['aura'], cost: 1.15, eff: { bleed: 30 }, desc: '物理命中附带流血：4 秒内再造成这一击物理伤害的 30%',
       alt: '和放血共用每个敌人 6 层的上限，满了顶掉最弱的一层。出手慢、单下重的技能收益最大。' },
     // 第二批：改玩法（分岔 / 溅击 / 断命 / 化元）。分岔的分支、溅击的溅射都不会再分岔 / 溅射（不会连锁放大）
     // 分岔不扣伤害（实测扣 10% 时打不过连锁：会爆炸的投射物在密集的怪群里分出来的多半撞上已经被炸过的敌人）；代价是魔力 ×1.25 和占一个孔
@@ -1552,12 +1552,12 @@
     moreLife: '最大生命额外 {s}{v}%', allMore: '你和召唤物的总伤害额外 {s}{v}%', bloodMagic: '技能消耗生命而非魔力，光环改为保留生命',
     minionDmg: '召唤物伤害提高 {v}%', minionLife: '召唤物最大生命提高 {v}%',
     minionSpeed: '召唤物攻击与移动速度提高 {v}%', minionCap: '烬骸仆从数量上限 +{v}',
-    minionMore: '召唤物总伤害额外 {s}{v}%', ownLess: '你自身（非召唤物）的总伤害额外 -{v}%',
+    minionMore: '召唤物总伤害额外 {s}{v}%', ownLess: '你自身（非召唤物）的总伤害额外 −{v}%',
     minionArea: '召唤物的范围效果扩大 {v}%', minionCharge: '焚骨祭司攒焰蓄加快 {v}%',
     poiseDmg: '架势削减提高 {v}%', pierce: '投射物额外穿透 {v} 个敌人',
     moreElem: '元素伤害总额外 {s}{v}%', moreTaken: '受到的伤害增加 {v}%',
     // 在 75% 上限之后才扣：溢出的抗性抵消不了（基石「元素过载」的代价）
-    resLoss: '各项元素抗性 -{v}%（在 75% 上限之后扣除）',
+    resLoss: '各项元素抗性 −{v}%（在 75% 上限之后扣除）',
     // 召唤物继承你的装备（见 game.js 的 G.minionInherit）
     mWeapon: '召唤物每一击附加相当于你武器伤害 {v}% 的物理伤害（按武器物品等级折算）', mDef: '召唤物获得你 {v}% 的护甲与抗性（按装备物品等级折算）',
     mLife: '召唤物获得你装备上最大生命总和 {v}% 的额外生命（按装备物品等级折算）',
@@ -1586,8 +1586,8 @@
     }
     return f
       .replace('{s}', r >= 0 ? '+' : '')
-      .replace('+{v}', (r >= 0 ? '+' : '') + r)
-      .replace('{v}', r)
+      .replace('+{v}', (r >= 0 ? '+' : '') + String(r).replace('-', '−'))
+      .replace('{v}', String(r).replace('-', '−'))
       .replace('{a}', Math.max(1, Math.round(v * 0.7)))
       .replace('{b}', Math.max(2, Math.round(v * 1.3)));
   };
@@ -1823,12 +1823,12 @@
   G.SOULFIRE = { k: 0.15, r: 3, inherit: 1.5, gated: true, free: true };
   // 机制说明按上面的数值写（改数值时说明跟着变）
   const pc = (x) => Math.round(x * 100) + '%';
-  G.UNIQUES.jinduan.mechDesc = '暴击留下残刃；叠满 ' + G.MARK.max + ' 道引爆，造成 ' + pc(G.MARK.mult) + ' 武器伤害的物理伤害（必定暴击），' + G.MARK.r + ' 米内其他敌人受到其中 ' + pc(G.MARK.splash) + '。';
+  G.UNIQUES.jinduan.mechDesc = '暴击留下残刃；叠满 ' + G.MARK.max + ' 道引爆，造成 ' + pc(G.MARK.mult) + ' 武器伤害（物理，必定暴击），' + G.MARK.r + ' 米内其他敌人受到其中 ' + pc(G.MARK.splash) + '。';
   G.UNIQUES.jinduan.mechAlt = '带着残刃的敌人倒下时，残刃飞到 ' + G.MARK.jump + ' 米内最近的敌人身上。';
-  G.UNIQUES.sanxiang.mechDesc = '任何敌人触发冻结、爆燃或感电时，' + G.TRI.r + ' 米内的敌人获得另外两种元素各 ' + pc(G.TRI.k) + ' 条异常值。' +
+  G.UNIQUES.sanxiang.mechDesc = '任何敌人触发冻结、爆燃或感电时，' + G.TRI.r + ' 米内的敌人另外两种元素的异常值各加满条的 ' + pc(G.TRI.k) + '。' +
     (G.TRI.grow < 1 ? '首领的异常阈值不再变高。' : '');
   G.UNIQUES.sanxiang.mechAlt = '包括触发者自己。已在感电或冰缓中的改为续满时间；被灌爆的爆燃沿用源头的火焰伤害；共鸣灌满的异常不再引发共鸣。';
-  G.UNIQUES.wanhun.mechDesc = '召唤物倒下时化作魂火，对 ' + G.SOULFIRE.r + ' 米内的敌人造成它最大生命 ' + pc(G.SOULFIRE.k) + ' 的火焰伤害。自动召唤不耗魔力。召唤物继承的武器伤害' +
+  G.UNIQUES.wanhun.mechDesc = '召唤物倒下时变成魂火，对 ' + G.SOULFIRE.r + ' 米内的敌人造成它最大生命 ' + pc(G.SOULFIRE.k) + ' 的火焰伤害。自动召唤不耗魔力。召唤物继承的武器伤害' +
     (G.SOULFIRE.gated ? '最多' : '') + '提高 ' + pc(G.SOULFIRE.inherit - 1) + '。';
   G.UNIQUES.wanhun.mechAlt = G.SOULFIRE.gated ? '继承的加成和继承本身一样，按武器的物品等级折算。' : '';
   // 熔芯弹：每一轮（6 发）的最后一发必定暴击，命中时在目标处炸开半径 r、mult 倍伤害的火焰爆炸（不伤目标本身）
@@ -1836,7 +1836,7 @@
   // 碎晶连跳（凛羽）：普攻的冰晶（basic_emberbow.spark）每跳额外灌入 ignite 条冰霜异常值
   G.EMBER_MECH = { ignite: 0.12 };
   G.UNIQUES.rongxin.mechDesc = '每轮最后一发必定暴击，并在命中处炸开，对 ' + G.CORE_ROUND.r + ' 米内其他敌人造成 ' + pc(G.CORE_ROUND.mult) + ' 的火焰伤害。';
-  G.UNIQUES.jinyu.mechDesc = '普攻的冰晶每跳额外灌入 ' + pc(G.EMBER_MECH.ignite) + ' 条冰霜异常值。';
+  G.UNIQUES.jinyu.mechDesc = '普攻的冰晶每跳额外灌入满条 ' + pc(G.EMBER_MECH.ignite) + ' 的冰霜异常值。';
   // 渊口（星蚀）：任何敌人触发渊缚时，脚下张开一道小黑洞：半径 radius、持续 dur 秒、牵引 × pull、每跳伤害按你的黑洞宝石的 dmg 倍
   //   （没学黑洞时按同等级的基础值）；同时最多 max 道，每 gap 秒最多新开一道
   G.VOID_MOUTH = { radius: 2.4, dur: 1.5, pull: 0.6, dmg: 0.5, max: 2, gap: 2, tick: 0.25 }; // tick：渊口自己的跳（黑洞改成 0.5 秒一跳后渊口照旧 0.25）
@@ -1997,10 +1997,10 @@
   G.relicDescs = function () {
     const M = G.RELIC_MECH, R = G.RELICS;
     const a = M.panzhong, c = M.duanyue, d = M.huixuan, h = M.yibian, t = M.tongshang, z = M.zhaohun, u = M.yuanfu;
-    R.panzhong.mechDesc = '翻滚落地时震地：对 ' + a.r + ' 米内的敌人造成 ' + pc(a.mult) + ' 武器伤害的物理攻击伤害，削架势并击退。翻滚冷却延长 ' + pc(a.rollCd) + '。';
+    R.panzhong.mechDesc = '翻滚落地时震地：对 ' + a.r + ' 米内的敌人造成 ' + pc(a.mult) + ' 武器伤害（物理攻击），削架势并击退。翻滚冷却延长 ' + pc(a.rollCd) + '。';
     R.panzhong.mechAlt = '半径吃范围加成；伤害吃你的伤害加成，不吃辅助宝石。两次至少间隔 ' + a.gap + ' 秒。';
     R.duanyue.mechDesc = '精英或首领破绽时，' + c.r + ' 米内的普通怪一起破绽 ' + c.t + ' 秒。处决时，目标 ' + c.sweepR + ' 米内破绽中的敌人各受处决伤害的 ' + pc(c.sweep) + '。';
-    R.qianmu.mechDesc = '暴击不再随机：命中时累积暴击率，满 100% 必定暴击。暴击伤害 ' + M.qianmu.critMulti + '%。';
+    R.qianmu.mechDesc = '暴击不再随机：命中时累积暴击率，满 100% 必定暴击。暴击伤害 ' + String(M.qianmu.critMulti).replace('-', '−') + '%。';
     R.qianmu.mechAlt = '暴击后扣掉 100%，多出的留着。必定暴击的招式照旧必暴，不动计数。召唤物不受影响。';
     R.yibian.mechDesc = '火焰、冰霜、闪电灌进同一条「混相」异常值；满时同时触发爆燃、冻结和感电，效果各 ' + pc(h.k) + '。';
     R.yibian.mechAlt = '首领改为重度冰缓，阈值每次只提高一次。佩戴时三相之心的共鸣不生效。';
@@ -2015,11 +2015,11 @@
     VC('whirl').line = '每下 ' + pc(ti.pulse) + ' 并攒一层潮势；满 ' + ti.max + ' 层卷起潮涌，拽来 ' + SK.whirl.radius * ti.r + ' 米内的敌人，每层 ' + pc(ti.burst) + ' 一下。';
     VC('meteor').line = '放在技能栏上就自动落星，每 ' + st.iv + ' 秒砸向 ' + st.r + ' 米内敌人最密处，伤害 ' + pc(st.mult) + '；不耗魔力，保留 ' + st.reserve + '% 最大魔力。';
     VC('arc').line = '电弧经过的每一段都留下 ' + br.t + ' 秒电桥，每 ' + br.tick + ' 秒电一下碰到的敌人（' + pc(br.mult) + '）。';
-    VC('thrall').line = '只召唤一具骸王：生命 ×' + kg.life + '、伤害 ×' + kg.dmg + '，横斩 ' + kg.arc + '°，每刀最多砍到 ' + (kg.cleave + 1) + ' 个敌人。';
+    VC('thrall').line = '只召唤一具骸王，生命 ×' + kg.life + '、伤害 ×' + kg.dmg + '，横斩 ' + kg.arc + '°，每刀最多砍到 ' + (kg.cleave + 1) + ' 个敌人。';
     VC('blackhole').line = '黑洞开在你身上、跟着你走，每跳伤害 ' + pc(fo.dmg) + '，最多伤到离你最近的 ' + VC('blackhole').set.cap + ' 个；每 ' + fo.wave.iv + ' 秒把 ' + Math.round(SK.blackhole.radius * fo.radius * fo.wave.k) + ' 米内的敌人往你身边拽。';
     for (const rq of Object.keys(G.VARIANT_RELIC)) {
       const sid = G.VARIANT_RELIC[rq], V = G.VARIANTS[sid].c;
-      R[rq].mechDesc = '解锁 ' + SK[sid].name + '·' + V.name + '：' + V.line;
+      R[rq].mechDesc = '解锁 ' + SK[sid].name + '·' + V.name + '（戴上自动换上）：' + V.line;
       R[rq].mechAlt = '在技能页（G）选用，切换免费；摘下后退回原来的刻式。';
     }
     R.huixuan.mechAlt = '弓和左轮的普攻也会折返，回程伤害 ' + pc(d.back) + '、射程缩短 ' + pc(1 - d.range) + '（机炮、会爆炸的箭、万矢分出的箭除外）。' + R.huixuan.mechAlt;
@@ -2028,16 +2028,18 @@
     const x = M.xizhu, s2 = M.shuangsheng;
     R.xizhu.mechDesc = '身周 ' + x.r + ' 米是暗域：域内敌人伤害降低 ' + pc(x.weak) + '。暗域增伤：你的伤害对所有敌人生效；召唤物打域内敌人时，这份增伤按 ' + pc(x.mk) + ' 算。';
     R.xizhu.mechAlt = '召唤物身周 ' + x.mr + ' 米也算暗域。首领在域内只降低 ' + pc(x.weakBoss) + '，熄烛者不受影响。' + x.far + ' 米外的怪不会因距离醒来；已醒的怪在 ' + x.far +
-      ' 米外连续 ' + x.lose + ' 秒看不到你就失去目标（首领不会）。对没发现你的敌人第一击必定暴击。暖光半径缩小 ' + pc(x.lamp) + '。';
+      ' 米外连续 ' + x.lose + ' 秒看不到你就失去目标（首领不会）。对没发现你的敌人第一击必定暴击。身边的亮光半径缩小 ' + pc(x.lamp) + '。';
     R.shuangsheng.mechDesc = '刻式技能每次命中，' + s2.delay + ' 秒后余响一次，造成该次伤害的 ' + pc(s2.k) + '。';
-    R.shuangsheng.mechAlt = '角色 ' + G.VARIANT_CHAR_LVL + ' 级起算刻式技能（原式也算）。召唤物、光环的命中和黑焰都算，和辅助宝石「回响」叠加。余响不暴击、不累积异常值、不触发命中效果、不攒层数；同一目标同时只挂一次，期间的命中累加进去。';
+    R.shuangsheng.mechAlt = '角色 ' + G.VARIANT_CHAR_LVL + ' 级起算刻式技能（原版也算）。召唤物、光环的命中和黑焰都算，和辅助宝石「回响」叠加。余响不暴击、不累积异常值、不触发命中效果、不攒层数；同一目标同时只挂一次，期间的命中累加进去。';
   };
   G.relicDescs();
   // 分解渊契固定得到的通货（同烬铸）
   G.RELIC_SALVAGE = { exalt: 2, chaos: 2, divine: 1, chisel: 1 };
 
   G.RARE_A = ['灰烬', '霜骨', '雷鸣', '渊影', '残月', '裂魂', '荆棘', '苍白', '余烬', '暮光', '锈蚀', '血誓'];
-  G.RARE_B = ['之握', '之誓', '之眼', '壁垒', '挽歌', '獠牙', '回响', '枷锁', '之冠', '低语', '印记', '之怒'];
+  G.RARE_B = ['之握', '之誓', '之眼', '壁垒', '钩爪', '獠牙', '回响', '枷锁', '之冠', '断刃', '印记', '之怒'];
+  // 改名前的尾词：存档里已有的稀有物品名照旧认作稀有名（不重新起名），新掉的只从上面那组里取
+  G.RARE_B_OLD = ['挽歌', '低语'];
 
   // ---------- 通货 ----------
   G.CURRENCY = {
@@ -2080,13 +2082,13 @@
         m: [['敏捷', { speed: 3 }], ['锐眼', { crit: 10 }], ['轻步', { moveSpeed: 3 }], ['敏捷', { speed: 4 }], ['锐眼', { crit: 12 }], ['猎手', { incAll: 6 }]],
         l: [['锐眼', { crit: 10 }], ['要害', { critMulti: 12 }], ['鹰眼', { crit: 30, critMulti: 25 }]],
         r: [['轻步', { moveSpeed: 3 }], ['敏捷', { speed: 4 }], ['疾风', { moveSpeed: 8, speed: 8, dodgeCd: 25 }]],
-        k: ['玻璃大炮', { moreDmg: 35, moreLife: -25 }],
+        k: ['孤注一掷', { moreDmg: 35, moreLife: -25 }],
       },
       {
         key: 'i', color: '#6fb2ff', ang: 210,
         m: [['心智', { mana: 15 }], ['元素亲和', { incElem: 8 }], ['冥想', { manaRegen: 15 }], ['元素亲和', { incElem: 10 }], ['延展', { area: 8 }], ['博识', { incMana: 8 }]],
         l: [['元素亲和', { incElem: 8 }], ['侵蚀', { ailment: 8 }], ['元素使', { incElem: 25, ailment: 15 }]],
-        r: [['心智', { mana: 15 }], ['精算', { costReduce: 5 }], ['奥能涌流', { mana: 40, manaRegen: 30, costReduce: 10 }]],
+        r: [['心智', { mana: 15 }], ['精算', { costReduce: 5 }], ['魔力充盈', { mana: 40, manaRegen: 30, costReduce: 10 }]],
         k: ['以血为引', { bloodMagic: 1, moreDmg: 20 }],
       },
     ];
@@ -2237,11 +2239,11 @@
     at(S2, 'gn0', 4.0, 112, '炽膛', { heatGain: 15 }, 'small', ['sl1']);
     at(S2, 'gn1', 4.7, 104, '赤热', { heatDmg: 15 }, 'small', ['gn0']);
     at(S2, 'gn2', 4.2, 94, '淬膛', { rDmg: 20 }, 'small', ['gn1']);
-    at(S2, 'gnn', 3.1, 100, '熔炉之心', { heatGain: 15, heatDmg: 10, rDmg: 25 }, 'notable', ['gn2']);
+    at(S2, 'gnn', 3.1, 100, '炉心', { heatGain: 15, heatDmg: 10, rDmg: 25 }, 'notable', ['gn2']);
     at(D, 'bw0', 3.8, 60, '凝神', { focusGain: 15 }, 'small', ['dr0']);
     at(D, 'bw1', 4.6, 67, '远射', { rangeDmg: 20 }, 'small', ['bw0']);
     at(D, 'bw2', 4.2, 78, '屏息', { buffDur: 15 }, 'small', ['bw1']);
-    at(D, 'bwn', 3.1, 80, '鹰隼之息', { focusGain: 15, buffDur: 20, rangeDmg: 15 }, 'notable', ['bw2']);
+    at(D, 'bwn', 3.1, 80, '百步穿杨', { focusGain: 15, buffDur: 20, rangeDmg: 15 }, 'notable', ['bw2']);
     // ---------- 噬渊（混沌流加的 9 个节点）----------
     // 正上方（270°）内圈原来空着的楔形：半径 1.3–5.2（两个旁支往外张开一点，核心 / 基石的名字在全览时互不压住，也不压住奥能涌流 / 灵契共振），夹在秘识的右旁支（≤ 232°）、统御的左旁支（≥ 303°）和上方交汇团（半径 6 起）之间。
     // 只从起点连出去，不连交汇团（不给上方交汇团开捷径）。旧节点一个不动。128 → 137 个节点（不含起点）
@@ -2251,7 +2253,7 @@
     at(C, 'cm2', 3.2, 270, '蚀心', { incChaos: 10 }, 'small', ['cm1']);
     at(C, 'cm3', 4.25, 270, '渊潮', { incChaos: 15, incElem: 8, area: 6 }, 'notable', ['cm2']);
     // 基石：混沌伤害总额外提高，代价是最大生命（纯混沌流也躲不开的代价）
-    at(C, 'ck', 5.2, 270, '万籁俱寂', { moreChaos: 25, moreLife: -15 }, 'keystone', ['cm3']);
+    at(C, 'ck', 5.2, 270, '以命换伤', { moreChaos: 25, moreLife: -15 }, 'keystone', ['cm3']);
     at(C, 'cl0', 3.0, 252, '噬光', { incChaos: 8, mana: 10 }, 'small', ['cm1']);
     at(C, 'cl1', 3.85, 243, '幽焰', { flameEff: 25, incChaos: 10 }, 'notable', ['cl0']);
     at(C, 'cr0', 2.95, 287, '沉坠', { bindAil: 10, holeDur: 10 }, 'small', ['cm1']);
@@ -2298,7 +2300,6 @@
   // 老角色的 maxTier 原样保留：已经开启的层级照常能进，只是在最高层级要打通新的末区才开下一层
   G.NEW_ZONE_NOTICE = {
     id: 'zone5', zone: 'rift', after: 'abyss',
-    html: '<b>新区域</b>：烬渊深处之后新增<b>坠星裂谷</b>（怪物等级 17 起）。已开的轮回层级保留；每层怪物等级改为 +20，在最高层级击败裂谷首领才开下一层。<kbd>M</kbd> 打开地图',
   };
   G.zoneNoticeFor = function (raw) {
     const N = G.NEW_ZONE_NOTICE;
@@ -2323,7 +2324,7 @@
     { id: 'abyss_boss', kind: 'boss', zone: 'abyss', lore: '裂口底下压着一颗烧着的星星。', nar: ['烬渊之主倒了，可灰还在往上冒。', '底下压着一颗烧着的星星，谁拖下来的？'] },
     { id: 'rift_in', kind: 'in', zone: 'rift', l2: '烬渊深处后面还有一区', lore: '天裂了，星星往下掉。', rw: { dust: 1, regal: 1 } },
     { id: 'rift_boss', kind: 'boss', zone: 'rift', l2: '打赢开启轮回层级 1', lore: '有东西把落下的星星往烬渊里拖。', nar: ['巨兽嘴里那颗星，灭了。', '可天上的裂口还在，星星还会落下来。'] },
-    { id: 'tier_one', kind: 'tier', l1: '进轮回层级 1', l2: '按 M，在地图上选层级 1', lore: '星星还会落下来，灰还会再冒出来。', rw: { alch: 2 }, nar: ['灰又冒上来了，比上回更厚。', '余烬未冷，再走一遍。'] },
+    { id: 'tier_one', kind: 'tier', l1: '进轮回层级 1', l2: '按 M，在地图上选层级 1', lore: '星星还会落下来，灰还会再冒出来。', rw: { alch: 2 }, nar: ['灰又冒上来了，比上回更厚。', '那就再走一遍。'] },
   ];
   G.QUEST_N = G.QUEST.length;
 
@@ -2527,12 +2528,12 @@
       name: '缚匣', site: 'nook', w: [25, 14], frag: 'box', relic: 'box',
       p: { touch: 1.4, n: 3, hp: 2.2, dmg: 1.15, xpW: 1.5, time: 25, anchor: 3 },
       rew: { elite: 2, rar: 2, cur: 1 }, rewFail: { elite: 1 },
-      desc: '锁链宝箱：崩开后 25 秒内打倒三只匣卫，才能完整解缚。',
+      desc: '锁链宝箱：打开后 25 秒内打倒三只匣卫，才能拿到全部奖励。',
     },
     wanderer: {
       name: '游荡者', site: 'patrol', w: [15, 16], frag: 'vow', relic: 'wanderer',
       rew: { magic: 3, magicRar: 3, cur: 2 },
-      desc: '在两个房间间游荡的名号精英，各有独门手段。',
+      desc: '带名号的精英，在两个房间之间游荡，每个都有自己的招。',
     },
     shrine: {
       name: '祈坛', site: 'nook', w: [30, 10], p: { touch: 3.5 },
@@ -2554,7 +2555,7 @@
       name: '残影', site: 'core', w: [0, 10], relic: 'echo',
       p: { lv: 2, hp: 0.35, pats: 2, xpW: 4 },
       rew: { rare: 1, items: 1, cur: 3 },
-      desc: '清空房间后，本区首领的残影在中心浮现。',
+      desc: '清空房间后，房间中间会出现本区首领的残影。',
     },
     // 落烬：房间清空后摸一下中心的烬核开始。time 秒内每 every 秒落一团余烬（预警 r、warn 秒，落点在 area 内随机，aim 的几率瞄着玩家），
     // 打玩家 hitK 倍本区小怪一击、打怪 × mobK；同时 ≤ max 个预警。n 块烬晶立在 ring 环上（生命 = 本级游魂 × hp），全部打碎就成功
@@ -2599,7 +2600,7 @@
     seal: { name: '印烛芯', color: '#f0a6d8', src: '击杀区域首领' },
     rift: { name: '隙烛芯', color: '#b48cff', src: '守隙成功' },
     vow: { name: '誓烛芯', color: '#ffae5c', src: '击杀游荡者' },
-    box: { name: '匣烛芯', color: '#ffd96a', src: '缚匣解缚、试锋「中」以上、落烬成功' },
+    box: { name: '匣烛芯', color: '#ffd96a', src: '缚匣限时内打完、试锋「中」以上、落烬成功' },
   };
   G.FRAG_IDS = Object.keys(G.FRAGS);
   G.FRAG_DROP = { minTier: 2, max: 99, bySeal: [0.4, 0.7, 1.0], plain: 0.4 };
@@ -2624,33 +2625,33 @@
   G.CLASSES = {
     guard: {
       name: '烬卫', color: '#e2705a', tags: ['近战'], weapons: ['blade', 'hammer', 'katana'],
-      line: '胸口的余烬烧得最旺，顶在最前面，替身后的火挡住灰。',
+      line: '心口的火烧得最旺，站在最前面，替后面的人挡住灰。',
       start: { type: 'blade', skill: 'rend' }, skLine: '交叉两刀，让敌人流血',
-      node: { id: 'sm0', name: '烬卫 · 不熄', note: '烬卫的起步天赋：胸口那团火，先替你多扛一下。' },
+      node: { id: 'sm0', name: '烬卫 · 不熄', note: '烬卫的起步天赋：最大生命更高。' },
     },
     hunt: {
       name: '夜猎', color: '#7ed67a', tags: ['近战', '远程'], weapons: ['daggers', 'huntbow', 'emberbow'],
       line: '灰把天遮住以后，在暗处和冰泥里追猎游魂，靠一双快手活下来。',
       start: { type: 'huntbow', skill: 'blade' }, skLine: '掷出旋转利刃，穿透 2 个敌人',
-      node: { id: 'dm0', name: '夜猎 · 快手', note: '夜猎的起步天赋：出手比别人快一点。' },
+      node: { id: 'dm0', name: '夜猎 · 快手', note: '夜猎的起步天赋：出手更快。' },
     },
     star: {
       name: '引星人', color: '#6fb2ff', tags: ['法术', '远程'], weapons: ['staff', 'runebow', 'eagle'],
-      line: '盯着天上的裂缝，从坠下的星火里借一点来烧敌人。',
+      line: '盯着天上的裂缝，借坠下来的星火烧敌人。',
       start: { type: 'staff', skill: 'ember' }, skLine: '掷出火团，命中后小范围爆炸',
-      node: { id: 'im0', name: '引星人 · 望天', note: '引星人的起步天赋：多攒一点借火用的魔力。' },
+      node: { id: 'im0', name: '引星人 · 望天', note: '引星人的起步天赋：最大魔力更高。' },
     },
     lamp: {
       name: '掌灯人', color: '#4fe3c8', tags: ['召唤', '法术'], weapons: ['banner', 'wand', 'lantern'],
       line: '把自己的余烬分给倒下的骸骨，让它们站起来替你打。',
       start: { type: 'banner', skill: 'thrall' }, skLine: '召唤骸骨剑士替你打',
-      node: { id: 'mm0', name: '掌灯人 · 分烬', note: '掌灯人的起步天赋：分出去的火烧得更旺，召唤物伤害更高。' },
+      node: { id: 'mm0', name: '掌灯人 · 分烬', note: '掌灯人的起步天赋：召唤物伤害更高。' },
     },
     forge: {
       name: '炉匠', color: '#ffb35a', tags: ['枪械', '远程'], weapons: ['gatling', 'flamer', 'revolver'],
-      line: '把首领剩下的火塞进铁膛，打成连发的火。',
+      line: '把首领剩下的火塞进枪膛，一发接一发地打出去。',
       start: { type: 'gatling', skill: 'nails' }, skLine: '扇形打出 7 枚铁钉',
-      node: { id: 'sm0', name: '炉匠 · 铁膂', note: '炉匠的起步天赋：扛得住铁膛的后坐力。' },
+      node: { id: 'sm0', name: '炉匠 · 铁膂', note: '炉匠的起步天赋：最大生命更高。' },
     },
   };
   // 武器类型的叫法（推荐理由、选择页用）

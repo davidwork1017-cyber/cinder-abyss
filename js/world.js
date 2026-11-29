@@ -2970,7 +2970,7 @@
     else for (const f of fires) gl.push(f.x, 0.06, f.z, 0, 0, 0, 2.6 * F.size, 1, 2.6 * F.size, 1);
     const gIM = instanced(gQuad(), gm, gl, false, null);
     if (gIM) gIM.renderOrder = 1;
-    const out = { im, list: fires, size: F.size, ar: _c.r, ag: _c.g, ab: _c.b };
+    const out = { im, glow: gIM, list: fires, size: F.size, ar: _c.r, ag: _c.g, ab: _c.b }; // glow：地面 / 灯头的暖光晕（style-pixel 的暗色画面里调亮）
     if (F.keep) out.rr = mulberry32((zone.vseed ^ 0x5f3759df) >>> 0);
     return out;
   }
@@ -3011,7 +3011,8 @@
 
   W.init = function () {
     const canvas = document.getElementById('gl');
-    renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    // 像素画面（js/pixel.js，开机时就定）：场景画进低分辨率目标，画布上只有两道全屏的放大，画布的多重采样用不上（手机上画布放大到 2 倍目标时，4× 多重采样白占几十 MB）
+    renderer = new T.WebGLRenderer({ canvas, antialias: !(window.CA_LAB && window.CA_LAB.px && W.pxRender), powerPreference: 'high-performance' });
     renderer.outputColorSpace = T.SRGBColorSpace;
     // 卡通色调曲线（保持色相的高光肩部 + 饱和度，见 TOON / patchToonChunks），代替 ACES：ACES 会把中间调压灰、把饱和色洗淡
     renderer.toneMapping = T.CustomToneMapping;
@@ -4467,6 +4468,7 @@
     pinSeed = s === null || s === undefined ? null : s >>> 0;
     return pinSeed;
   };
+  W.pinnedZoneSeed = () => pinSeed; // 只读：现在固定的种子（没有是 null）
   function makeLayout(def) {
     const gen = terrainOf(def).gen;
     if (pinSeed === null && gen.live) return { seed: null, spec: gen(Math.random, def), gen };
@@ -12490,7 +12492,7 @@
   //   2. 关节枢轴挪到模型对应骨骼的位置；没有对应骨骼的关节（武器、弓弦、幡布……）跟着父关节平移，挂在上面的程序化零件一起平移；
   //   3. 网格按摆好的姿势烘焙成静止姿态的顶点，每个顶点最多 4 根骨骼的权重换算到程序化关节上（多根骨骼并到同一关节的权重相加），
   //      和留下来的程序化零件（武器等）合成同一个几何体，着色器按 4 权重蒙皮（SKIN4）。
-  // 原有的 defClip 动作、步态、IK、挂点、受击、死亡于是原样驱动新网格；模型自带的动作也能经 cClipKeys 采样成同一套关节通道的关键帧。
+  // 原有的 defClip 动作、步态、IK、挂点、受击、死亡于是原样驱动新网格（模型文件里自带的动作不用：动作都是自己的，见「自制动作」）。
   // 任何一步失败都退回纯程序化骨架（cTry）。
   const CM = Object.create(null); // 模型 key → 解析结果（失败为 null）
   function cParse(b64) {
@@ -12522,7 +12524,7 @@
     for (let i = 0; i < nb; i++) B.push(new T.Matrix4().fromArray(ibm, i * 16).invert());
     const names = sk.joints.map((ni) => nodes[ni].name);
     const loc = sk.joints.map((ni) => ({ t: nodes[ni].translation || [0, 0, 0], q: nodes[ni].rotation || [0, 0, 0, 1] }));
-    // 只有骨架和动作、没有网格的 GLB（人形标准骨架的动作包 ual）：prims 为空
+    // 没有网格的 GLB：prims 为空
     const mats = (json.materials || []).map((m) => ({ name: m.name, c: m.pbrMetallicRoughness.baseColorFactor }));
     const prims = (json.meshes ? json.meshes[0].primitives : []).map((p) => ({
       name: (p.extras && p.extras.name) || '', mat: mats[p.material].name, base: mats[p.material].c,
@@ -12911,98 +12913,6 @@
       const q = cs.sock[k];
       sock(rig, k, q[0], q[1], q[2], q[3]);
     }
-  }
-
-  // 模型自带的动作 → 程序化关节通道的关键帧（defClip 的 keys）。drive：程序化关节 → 带动它的模型骨骼（默认用 cs.pivot 里的骨骼名）
-  // opts：{ from, to（截取的秒数）, fps（采样率，默认 20）, joints（只采这些关节）, trans（这些关节也采位移，默认只有 root）,
-  //   src（{ md, cp }：从另一副骨架的动作采样，例如人形标准骨架的动作包，见 stdSrc；这时只用 opts.drive）,
-  //   chord（{ 关节: [骨骼 a, 骨骼 b] }：这个关节的指向再按 a→b 的连线校正，见 stdChord）}
-  const _cA = [], _cl = new T.Matrix4(), _cpos = new T.Vector3(), _csc = new T.Vector3(1, 1, 1), _cc0 = new T.Vector3(), _cc1 = new T.Vector3(), _cc2 = new T.Vector3();
-  function cClipKeys(rig, cs, name, opts) {
-    const o = opts || {};
-    const md = o.src ? o.src.md : cs.md, clip = md.clips[name], cp = o.src ? o.src.cp : rig.cPose;
-    if (!clip || !cp) throw new Error('没有动作 ' + name);
-    const t0 = o.from || 0, t1 = Math.min(clip.dur, o.to === undefined ? clip.dur : o.to), fps = o.fps || 20;
-    const nF = Math.max(2, Math.round((t1 - t0) * fps) + 1);
-    const drive = Object.assign({}, o.drive || {});
-    if (!o.src) {
-      for (const jn in cs.pivot) if (drive[jn] === undefined && typeof cs.pivot[jn] === 'string') drive[jn] = cs.pivot[jn];
-      for (const jn in cs.drive || {}) if (drive[jn] === undefined) drive[jn] = cs.drive[jn];
-    }
-    const Jn = rig.joints, nJ = Jn.length;
-    const use = Jn.map((j) => drive[j.name] !== undefined && md.bi[drive[j.name]] !== undefined && (!o.joints || o.joints.indexOf(j.name) >= 0));
-    const trans = o.trans || ['root'];
-    const Pinv = cp.P.F.map((m) => m.clone().invert());
-    // chord：关节 → [a, b, 静止姿态里 a→b 的连线（摆好的骨架、程序化骨架的空间）]
-    const chord = [];
-    for (const jn in o.chord || {}) {
-      const c = o.chord[jn], ia = md.bi[c[0]], ib = md.bi[c[1]], ji = rig.JI[jn];
-      if (ia === undefined || ib === undefined || ji === undefined || !use[ji]) continue;
-      chord[ji] = [ia, ib, new T.Vector3().setFromMatrixPosition(cp.P.F[ib]).sub(new T.Vector3().setFromMatrixPosition(cp.P.F[ia]))];
-    }
-    const keys = Object.create(null);
-    const M = Jn.map(() => new T.Matrix4());
-    const loc = new Array(md.nb), W = new Array(md.nb);
-    const qa = new T.Quaternion(), qb = new T.Quaternion(), e = new T.Euler();
-    for (let f = 0; f < nF; f++) {
-      const t = t0 + ((t1 - t0) * f) / (nF - 1), k = f / (nF - 1);
-      // 采样每根骨骼的局部 TRS（逐帧线性插值，旋转 slerp）
-      const u = (t / clip.dur) * (clip.n - 1), i0 = Math.min(clip.n - 2, Math.floor(u)), fr = u - i0;
-      for (let b = 0; b < md.nb; b++) loc[b] = { t: md.loc[b].t, q: md.loc[b].q };
-      for (const c of clip.ch) {
-        const v = c.v;
-        if (c.path === 'rotation') {
-          qa.fromArray(v, i0 * 4); qb.fromArray(v, (i0 + 1) * 4);
-          qa.slerp(qb, fr);
-          loc[c.b] = { t: loc[c.b].t, q: [qa.x, qa.y, qa.z, qa.w] };
-        } else if (c.path === 'translation') {
-          const a = i0 * 3, b2 = a + 3;
-          loc[c.b] = { t: [v[a] + (v[b2] - v[a]) * fr, v[a + 1] + (v[b2 + 1] - v[a + 1]) * fr, v[a + 2] + (v[b2 + 2] - v[a + 2]) * fr], q: loc[c.b].q };
-        }
-      }
-      for (const b of md.order) {
-        const L = _cl.compose(_cpos.fromArray(loc[b].t), qa.fromArray(loc[b].q), _csc);
-        W[b] = md.parent[b] < 0 ? L.clone() : W[md.parent[b]].clone().multiply(L);
-      }
-      // 程序化关节的模型矩阵：带动它的骨骼的形变 × 平移(枢轴)；没有骨骼带动的关节保持静止姿态
-      for (let i = 0; i < nJ; i++) {
-        const j = Jn[i];
-        if (use[i]) {
-          const b = md.bi[drive[j.name]];
-          M[i].copy(cp.G).multiply(W[b]).multiply(cp.Gi).multiply(Pinv[b]).multiply(_cl.makeTranslation(j.px, j.py, j.pz));
-          const cd = chord[i];
-          if (cd) {
-            // 带动骨骼 b 是这一段最末的那根，中间的弯曲（spine_01→02→03）不在它的转动里：静止时的连线跟着 b 转过去以后，
-            // 再补一个摆动，让它对准动作里 a→b 的连线（程序化骨架的空间），绕关节的枢轴转
-            _cc0.copy(cd[2]).transformDirection(_cm.copy(M[i]));
-            _cc1.setFromMatrixPosition(_cm.copy(cp.G).multiply(W[cd[1]]));
-            _cc1.sub(_cc2.setFromMatrixPosition(_cm.copy(cp.G).multiply(W[cd[0]]))).normalize();
-            _cq.setFromUnitVectors(_cc0, _cc1);
-            _cc2.setFromMatrixPosition(M[i]);
-            M[i].premultiply(_cm.makeTranslation(-_cc2.x, -_cc2.y, -_cc2.z)).premultiply(_cm2.makeRotationFromQuaternion(_cq)).premultiply(_cm.makeTranslation(_cc2.x, _cc2.y, _cc2.z));
-          }
-        } else if (j.parent >= 0) M[i].copy(M[j.parent]).multiply(_cl.makeTranslation(j.lx, j.ly, j.lz));
-        else M[i].makeTranslation(j.px, j.py, j.pz);
-        if (!use[i]) continue;
-        const Lm = j.parent >= 0 ? _cl.copy(M[j.parent]).invert().multiply(M[i]) : _cl.copy(M[i]);
-        e.setFromRotationMatrix(Lm, 'XYZ');
-        _cpos.setFromMatrixPosition(Lm);
-        const vals = { rx: e.x, ry: e.y, rz: e.z };
-        if (trans.indexOf(j.name) >= 0) {
-          vals.ox = _cpos.x - j.lx; vals.oy = _cpos.y - j.ly; vals.oz = _cpos.z - j.lz;
-        }
-        for (const ch in vals) {
-          const key = j.name + '.' + ch, arr = keys[key] || (keys[key] = []);
-          let val = vals[ch];
-          if (ch[0] === 'r' && arr.length) {
-            const prev = arr[arr.length - 1];
-            val -= Math.round((val - prev) / TAU) * TAU; // 角度连续
-          }
-          arr.push(k, val);
-        }
-      }
-    }
-    return { keys, dur: (t1 - t0) / (o.speed || 1) };
   }
 
   // ----- 着色器注入：刚性蒙皮 + 逐顶点粗糙/金属度 + 轮廓光 + 消散 -----
@@ -13462,7 +13372,7 @@
           o[hj[i] + 2] -= ent.hitX * 0.32 * s * lag;
         }
       }
-      // 人形标准骨架的受击动作（UAL Hit_Chest，只有上身）：相对第一帧的变化量叠上去，压进这次受击的时长（rig-std，移植自 vf-chars 原型）
+      // 人形标准骨架的受击动作（自制，只有上身，见 AO_HIT）：相对第一帧的变化量叠上去，压进这次受击的时长
       const ht = rig.hitTrack;
       if (ht) {
         const hw = Math.min(1.2, s) * 0.9;
@@ -14731,16 +14641,14 @@
   // 蜘蛛（Spider）：身体 / 头 / 腹三节，八条腿各三节同名；脚上的 IK 骨骼不参与
   const SP_MAP = { Root: 'root', Body: 'root', Thorax: 'thx', Head: 'head', Abdomen: 'abd' };
 
-  // ----- 人形标准骨架（rig-std）：UAL / UBC 的 65 骨骼骨架（UE 风格骨骼名）当人形角色的统一命名层 -----
+  // ----- 人形标准骨架（rig-std）：一套 UE 风格的标准骨骼名当人形角色的统一命名层 -----
   // 运行时仍由程序化关节驱动，模型骨架只是交换格式。人形模型（游魂的 Zombie、烬骸仆从的 Skeleton）载入时按各自的 STD_ALIAS
-  // 把骨骼名换成标准名（stdRename），之后蒙皮、枢轴、摆姿势、采样动作都只认标准名：
+  // 把骨骼名换成标准名（stdRename），之后蒙皮、枢轴、摆姿势都只认标准名：
   //   STD_JOINT：标准骨骼 → 程序化关节；骨架里没有这个关节就按 STD_FALL 往上并（胸口并到 spine、手并到小臂）。手指一律并到手，不单独驱动
   //   STD_PIVOT：程序化关节的枢轴默认取哪根骨骼（模型里没有的跳过，配置可以再覆盖）
-  //   stdDrive：采样动作时哪根骨骼带动关节——取这一段最末的那根，这一段里的弯曲累计起来（游魂没有胸口关节，spine 由 spine_03 带）
   //   STD_MASK：逐骨骼的分区（lower 腿 / upper 其余），stdMask 换算成每副骨架的 rig.mask：
   //     程序化出手写 lower: rig.mask.lower 时，边走边打只管上身，腿留给模型的走路；受击动作只叠在 upper 上（脚不打滑）
-  // 动作来自 assets/ual/ual-clips.glb（tools/ual-pack.mjs 从 UAL1 / UAL2 挑出来的几段，手指和末端骨骼已去掉），
-  // stdSrc 把它摆到某副骨架的静止姿态上，再经 cClipKeys 采样成这副骨架的关节通道。
+  // 动作是自己生成的（见下面的「自制动作」），不用外来的动作包。
   const STD_JOINT = {
     pelvis: 'root', spine_01: 'spine', spine_02: 'chest', spine_03: 'chest', clavicle_l: 'chest', clavicle_r: 'chest', neck_01: 'head', Head: 'head', head_leaf: 'head',
     upperarm_l: 'uaL', lowerarm_l: 'faL', hand_l: 'hL', upperarm_r: 'uaR', lowerarm_r: 'faR', hand_r: 'hR',
@@ -14762,29 +14670,6 @@
     uaL: 'upperarm_l', faL: 'lowerarm_l', hL: 'hand_l', uaR: 'upperarm_r', faR: 'lowerarm_r', hR: 'hand_r',
     thL: 'thigh_l', shL: 'calf_l', ftL: 'foot_l', thR: 'thigh_r', shR: 'calf_r', ftR: 'foot_r',
   };
-  function stdDrive(rig) {
-    const d = {};
-    for (const jn in STD_PIVOT) if (rig.JI[jn] !== undefined) d[jn] = STD_PIVOT[jn];
-    if (rig.JI.chest === undefined && d.spine) d.spine = 'spine_03';
-    if (d.head) d.head = 'Head';
-    return d;
-  }
-  // 连线校正（静止姿态的修正，写在对照表里，不按动作）：关节的枢轴骨骼 a 和带动骨骼不是同一根时（游魂的 spine：枢轴 spine_01、
-  // 带动 spine_03），这一段里的弯曲不在带动骨骼的转动里，脊柱→头的连线会偏 12–30°，头和肩跟着挪位。
-  // 采样时让这个关节再补一个摆动，对准动作里 a → 下一个关节的枢轴骨骼 的连线（拧转仍取带动骨骼）。
-  // 只在模型真有骨骼 a（枢轴就在 a 上）时才校正：仆从的 spine 枢轴是程序化的、chest 由 spine_03 自己带，不受影响
-  const STD_CHILD = { spine: ['chest', 'head'], chest: ['head'] };
-  function stdChord(rig, drive) {
-    const c = {}, md = rig.cPose && rig.cPose.md;
-    if (!md) return c;
-    for (const jn in drive) {
-      const a = STD_PIVOT[jn];
-      if (!STD_CHILD[jn] || a === drive[jn] || md.bi[a] === undefined) continue;
-      const ch = STD_CHILD[jn].find((k) => rig.JI[k] !== undefined && md.bi[STD_PIVOT[k]] !== undefined);
-      if (ch) c[jn] = [a, STD_PIVOT[ch]];
-    }
-    return c;
-  }
   const STD_MASK = { thigh_l: 'lower', calf_l: 'lower', foot_l: 'lower', ball_l: 'lower', thigh_r: 'lower', calf_r: 'lower', foot_r: 'lower', ball_r: 'lower' };
   function stdMask(rig) {
     const lower = [], upper = [];
@@ -14826,68 +14711,319 @@
     md.names.forEach((nm, i) => (md.bi[nm] = i));
     md.std = alias;
   }
-  // 动作包摆到骨架 rig（已 cApply）的静止姿态上：按骨盆高度等比缩放（腿长比），骨盆对准 root；四肢、脊柱按这副骨架自己的 aim 摆
-  //（和模型摆姿势是同一张表，所以两边的「静止姿态」一致；目标骨骼包里没有时取它的第一个子骨骼）。返回 cClipKeys 的 src
-  function stdSrc(rig, cs) {
-    const md = cModel('ual');
-    if (!md || !rig.cPose) return null;
-    const Jn = rig.joints, r = Jn[rig.JI.root];
-    const piv0 = (n) => {
-      const j = Jn[rig.JI[n]];
-      return [j.px0 === undefined ? j.px : j.px0, j.py0 === undefined ? j.py : j.py0, j.pz0 === undefined ? j.pz : j.pz0];
-    };
-    const bp = new T.Vector3().setFromMatrixPosition(md.B[md.bi.pelvis]);
-    const s = r.py / bp.y;
-    const G = new T.Matrix4().makeTranslation(r.px - bp.x * s, 0, r.pz - bp.z * s).multiply(new T.Matrix4().makeScale(s, s, s));
-    const Gi = new T.Matrix4().makeScale(1 / s, 1 / s, 1 / s);
-    const Bg = md.B.map((m) => G.clone().multiply(m).multiply(Gi)), Bgi = Bg.map((m) => m.clone().invert());
-    const aim = (n) => {
-      const a = cs.aim && cs.aim(n);
-      if (!a) return null;
-      if (md.bi[a[0]] !== undefined) return a;
-      const i = md.bi[n], c = i === undefined ? -1 : md.parent.indexOf(i);
-      return c >= 0 ? [md.names[c], a[1]] : null;
-    };
-    return { md, s, cp: { G, Gi, P: cPose(md, { aim }, Bg, Bgi, piv0) } };
+  // 调试 / 冒烟测试用：标准骨架的对照表
+  W.std = { JOINT: STD_JOINT, PIVOT: STD_PIVOT, MASK: STD_MASK, joint: stdJoint, mask: stdMask,
+    // 退路的配置（AI 模型缺了 / 套用出错时用的 Quaternius 模型，cSpec(key, true)）：冒烟测试拿它查 STD_ALIAS 的改名
+    old: (key) => { const cs = cSpec(key, true); return cs && { model: cs.model, std: cs.md.std, names: cs.md.names.slice() }; } };
+
+  // ----- 自制动作（anim-own）：按骨架自己的几何现算的关键帧，不用外来的动作包 -----
+  // 人形（游魂、烬骸仆从）和喷吐者的动作都在这里生成：载入时按这副骨架的关节位置（腿长、髋宽、脚尖）解析 IK，
+  // 逐帧算出和 defClip 一样格式的关键帧（关节.通道 → [k, 值, …]），之后的播放、混合、受击叠加都走原来的路子。
+  // 动作只认关节名和关节位置，所以换了网格（AI 模型套同一副骨架）照样驱动。没有随机数，每次载入结果一样。
+  //   走 / 跑：脚在着地段钉在地面上往后滑（每个周期走 cyc 米，rig.stride 按它换算，脚不打滑），抬脚段弧线往前；
+  //     骨盆高度按两只着地脚够得着的位置往下压，膝盖不会反折、腿不会拉直过头
+  //   待机：两脚钉住，骨盆、上身慢慢晃
+  //   受击 / 死亡 / 蓄力 / 出手：几个关键姿势（写在下面的表里），蓄力、出手、死亡的时长和命中帧沿用原来的值
+  const AO_X = new T.Vector3(1, 0, 0), AO_Y = new T.Vector3(0, 1, 0);
+  const _aoM = new T.Matrix4(), _aoM2 = new T.Matrix4(), _aoE = new T.Euler(), _aoQ = new T.Quaternion(), _aoQ2 = new T.Quaternion();
+  const _aoV = [0, 1, 2, 3, 4, 5, 6, 7].map(() => new T.Vector3());
+  // 一副骨架的正向运动学（和 solveRig 同一套：局部矩阵 = 欧拉 XYZ，平移 = 静止时相对父关节的偏移 + 位移通道）
+  function aoFK(rig) {
+    const n = rig.joints.length;
+    return { rig, out: new Float32Array(rig.rest), mdl: new Float32Array(n * 12), bones: new Float32Array(n * 16) };
   }
-  // 把动作包里的动作装到骨架上。use：{ loco: [站立, 走], hit: 受击, death: [死亡, 起, 止（秒）] }
-  //   站立 / 走：盖在程序化的移动姿态上（没有骨骼带动的关节——下颌、破布——仍是程序化的）；走路的相位来自走过的距离
-  //     （rig.stride = 2π / 一个周期走多远，按动作包里记的周期距离 × 缩放），减速、冰缓时脚步跟着地面走，不打滑；
-  //   跑：use.run = [跑步动作, 起, 满（米 / 秒）]。动作包里只有骨盆和腿，速度从「起」到「满」由走路渐变成跑（上身仍是走路的佝偻、前伸）；
-  //     两段的起点都在左脚最靠前的一帧（ual-pack 的 align），共用一个相位，一个周期走多远按混合比例在两段之间插值，脚步不打滑；
-  //   受击：只采上身（rig.mask.upper），相对第一帧的变化量叠在程序化受击上（见 finishPose）；
-  //   死亡：换掉程序化死亡的关键帧，时长等其余参数照旧（死亡、掉落的时机不变）；没有骨骼带动的关节保留原来的关键帧。
-  //     骨盆的水平位移钉在倒下那一刻的位置（Death01 往后倒时骨盆后移约 0.5 米，尸体会落在死的地方后面）；高度和转动照旧
-  function stdAnim(rig, cs, use) {
-    const src = stdSrc(rig, cs);
-    if (!src) return false;
-    const drive = stdDrive(rig), chord = stdChord(rig, drive);
-    const keys = (name, o) => cClipKeys(rig, cs, name, Object.assign({ src, drive, chord }, o));
-    if (use.loco) {
-      const idle = keys(use.loco[0], { fps: 20 }), walk = keys(use.loco[1], { fps: 30 });
-      const idleT = cTrack(rig, idle.keys), walkT = cTrack(rig, walk.keys), proc = rig.loco;
-      const ex = src.md.clips[use.loco[1]].ex;
-      if (ex && ex.cycle) rig.stride = TAU / (ex.cycle * src.s);
-      const g = { walk: use.loco[1], cycW: TAU / rig.stride, durW: src.md.clips[use.loco[1]].dur, run: null };
-      let runT = null;
-      if (use.run && src.md.clips[use.run[0]]) {
-        // 只采骨盆和腿（包里这段只有这些通道；不限定的话没有通道的上身会被采成动作包的绑定姿态）
-        const rc = src.md.clips[use.run[0]], run = keys(use.run[0], { fps: 30, joints: ['root'].concat(rig.mask.lower) });
-        runT = cTrack(rig, run.keys);
-        Object.assign(g, { run: use.run[0], cycR: rc.ex.cycle * src.s, durR: rc.dur, lo: use.run[1], hi: use.run[2], runJ: [...new Set(runT.ci.map((i) => rig.joints[Math.floor(i / CH)].name))] });
+  const aoPos = (F, i, v) => v.set(F.mdl[i * 12 + 3], F.mdl[i * 12 + 7], F.mdl[i * 12 + 11]);
+  // 关节 i 的世界转动（3×3，放进 Matrix4）
+  function aoRot(F, i, m) {
+    const M = F.mdl, q = i * 12;
+    return m.set(M[q], M[q + 1], M[q + 2], 0, M[q + 4], M[q + 5], M[q + 6], 0, M[q + 8], M[q + 9], M[q + 10], 0, 0, 0, 0, 1);
+  }
+  const aoRestPos = (rig, i, v) => { const j = rig.joints[i]; return v.set(j.px, j.py, j.pz); };
+  // 局部转动矩阵 → 关节的 rx ry rz 通道
+  function aoSetRot(F, i, m) {
+    _aoE.setFromRotationMatrix(m, 'XYZ');
+    const c = i * CH;
+    F.out[c] = _aoE.x; F.out[c + 1] = _aoE.y; F.out[c + 2] = _aoE.z;
+  }
+  // 两组正交基之间的转动：把 (a0, n0) 转到 (a1, n1)（a 是骨段方向，n 是膝盖的铰链轴），结果放进 m
+  function aoAlign(a0, n0, a1, n1, m) {
+    const b0 = _aoV[6].crossVectors(a0, n0), b1 = _aoV[7].crossVectors(a1, n1);
+    _aoM2.makeBasis(a0, n0, b0).transpose();
+    return m.makeBasis(a1, n1, b1).multiply(_aoM2);
+  }
+  // 两节腿的解析 IK。leg：{ h 髋关节, k 膝关节, e 末端（静止姿态下的世界位置，跟着膝关节走：人形是踝，喷吐者是脚尖）,
+  //   a / b 两节的长度, s1 / s2 静止时的两节方向, n 静止时的铰链轴 }；tgt 末端的目标（世界），pole 膝盖往哪边顶（世界方向）。
+  // 调用前骨架的正向运动学要算到髋关节的父关节（髋、膝的通道先清零）
+  function aoLeg(F, leg, tgt, pole) {
+    const rig = F.rig, ph = rig.joints[leg.h].parent;
+    const H = aoPos(F, leg.h, _aoV[0]), Rp = aoRot(F, ph, _aoM);
+    const RpT = _aoM2.copy(Rp).transpose();
+    const t = _aoV[1].copy(tgt).sub(H).applyMatrix4(RpT), pl = _aoV[2].copy(pole).applyMatrix4(RpT);
+    const a = leg.a, b = leg.b;
+    let d = t.length();
+    d = Math.min(Math.max(d, Math.abs(a - b) + 1e-3), (a + b) * 0.999);
+    const e = t.normalize();
+    const u = pl.addScaledVector(e, -pl.dot(e)).normalize();
+    const al = Math.acos(Math.min(1, Math.max(-1, (a * a + d * d - b * b) / (2 * a * d))));
+    const s1 = _aoV[3].copy(e).multiplyScalar(Math.cos(al)).addScaledVector(u, Math.sin(al)); // 第一节的方向
+    const K = _aoV[4].copy(s1).multiplyScalar(a);
+    const s2 = _aoV[5].copy(e).multiplyScalar(d).sub(K).normalize();
+    const n1 = new T.Vector3().crossVectors(s1, s2).normalize();
+    const R1 = aoAlign(leg.s1, leg.n, s1, n1, new T.Matrix4());
+    aoSetRot(F, leg.h, R1);
+    // 第二节：在髋关节转过去以后的坐标里，绕铰链轴把静止的方向转到 s2
+    const s2l = s2.applyMatrix4(new T.Matrix4().copy(R1).transpose());
+    _aoQ.setFromUnitVectors(leg.s2, s2l);
+    aoSetRot(F, leg.k, _aoM.makeRotationFromQuaternion(_aoQ));
+  }
+  // 腿的静止几何。tipOf：末端的静止位置（缺省 = 第三个关节 / 踝的枢轴）
+  function aoLegDef(rig, h, k, e, tip) {
+    const H = aoRestPos(rig, rig.JI[h], new T.Vector3()), K = aoRestPos(rig, rig.JI[k], new T.Vector3());
+    const E = tip ? tip.clone() : aoRestPos(rig, rig.JI[e], new T.Vector3());
+    const s1 = K.clone().sub(H), s2 = E.clone().sub(K);
+    const leg = { h: rig.JI[h], k: rig.JI[k], ft: e ? rig.JI[e] : -1, a: s1.length(), b: s2.length(), H, E };
+    leg.s1 = s1.normalize();
+    leg.s2 = s2.normalize();
+    leg.n = new T.Vector3().crossVectors(leg.s1, leg.s2);
+    // 静止时几乎伸直的腿（人形）：铰链轴取身体的 +x（膝盖往前弯）
+    if (leg.n.length() < 0.05) leg.n.set(1, 0, 0).addScaledVector(leg.s1, -leg.s1.x);
+    leg.n.normalize();
+    return leg;
+  }
+  // 逐帧采样 → 关键帧。frame(k, F)：把这一帧的姿态写进 F.out；chans：要记录的「关节.通道」
+  function aoBake(rig, N, chans, frame, loop) {
+    const F = aoFK(rig), keys = {}, ix = [];
+    for (const key of chans) {
+      const d = key.indexOf('.'), j = rig.JI[key.slice(0, d)];
+      if (j === undefined) continue;
+      ix.push([key, j * CH + CHI[key.slice(d + 1)], key[d + 1] === 'r']);
+      keys[key] = [];
+    }
+    const n = loop ? N : N + 1;
+    for (let f = 0; f < n; f++) {
+      const k = f / N;
+      F.out.set(rig.rest);
+      frame(k, F);
+      for (const [key, c, rot] of ix) {
+        const arr = keys[key];
+        let v = F.out[c];
+        if (rot && arr.length) v -= Math.round((v - arr[arr.length - 1]) / TAU) * TAU;
+        arr.push(k, v);
       }
-      // 跑步的混合比例（按平滑后的速度）、一个周期走多远（米）
+    }
+    if (loop) for (const [key, , rot] of ix) {
+      const arr = keys[key];
+      let v = arr[1];
+      if (rot) v -= Math.round((v - arr[arr.length - 1]) / TAU) * TAU;
+      arr.push(1, v);
+    }
+    return keys;
+  }
+  const aoWrap = (x) => x - Math.floor(x);
+  const aoS = (x) => Math.sin(TAU * x), aoC = (x) => Math.cos(TAU * x);
+  // 轴角 → 欧拉 XYZ（喷吐者的腿朝四面八方，抬腿要绕这条腿自己的水平切线转）
+  function aoAxisRot(F, i, axis, ang, premul) {
+    _aoQ.setFromAxisAngle(axis, ang);
+    if (premul) _aoQ.multiply(premul);
+    aoSetRot(F, i, _aoM.makeRotationFromQuaternion(_aoQ));
+  }
+
+  // ---- 人形 ----
+  // 骨架的腿：thL/shL/ftL、thR/shR/ftR（踝 = ft 关节的枢轴）
+  function aoHumanLegs(rig) {
+    return [aoLegDef(rig, 'thL', 'shL', 'ftL'), aoLegDef(rig, 'thR', 'shR', 'ftR')];
+  }
+  // 一帧的下半身：骨盆（root 的六个通道）+ 两条腿踩到 feet[i] = { x, y, z, pitch }（相对骨盆静止位置的地面坐标，z 朝前）
+  // pelvis：{ y（骨盆相对静止高度的升降，会再按够得着的位置压低）, ox, oz, rx, ry, rz }
+  const AO_POLE = new T.Vector3();
+  function aoLower(F, legs, pelvis, feet) {
+    const rig = F.rig, r = rig.JI.root, c = r * CH, o = F.out;
+    o[c] = pelvis.rx || 0; o[c + 1] = pelvis.ry || 0; o[c + 2] = pelvis.rz || 0;
+    o[c + 3] = pelvis.ox || 0; o[c + 5] = pelvis.oz || 0;
+    // 骨盆够得着两只脚：髋到踝的距离不超过腿长的 97%
+    let oy = pelvis.y || 0;
+    for (let i = 0; i < 2; i++) {
+      const L = legs[i], f = feet[i], reach = (L.a + L.b) * 0.97;
+      const dx = L.E.x + f.x - (L.H.x + o[c + 3]), dz = L.E.z + f.z - (L.H.z + o[c + 5]);
+      const h2 = reach * reach - dx * dx - dz * dz;
+      const maxY = (h2 > 0 ? Math.sqrt(h2) : 0) + L.E.y + f.y - L.H.y;
+      if (oy > maxY) oy = maxY;
+    }
+    o[c + 4] = oy;
+    solveRig(F);
+    const yaw = pelvis.yaw !== undefined ? pelvis.yaw : pelvis.ry || 0;
+    AO_POLE.set(Math.sin(yaw), 0, Math.cos(yaw));
+    for (let i = 0; i < 2; i++) {
+      const L = legs[i], f = feet[i];
+      const tg = _aoV[0].set(L.E.x + f.x, L.E.y + f.y, L.E.z + f.z).clone();
+      aoLeg(F, L, tg, AO_POLE);
+    }
+    solveRig(F);
+    // 脚：朝向跟骨盆的偏航走，再按 pitch 抬脚尖 / 踮脚跟（正 = 脚尖朝上）
+    for (let i = 0; i < 2; i++) {
+      const L = legs[i];
+      if (L.ft < 0) continue;
+      const Rk = aoRot(F, L.k, new T.Matrix4()).transpose();
+      const want = new T.Matrix4().makeRotationFromEuler(_aoE.set(-(feet[i].pitch || 0), yaw + (feet[i].yaw || 0), 0, 'YXZ'));
+      aoSetRot(F, L.ft, Rk.multiply(want));
+    }
+  }
+  const AO_HUM_CH = ['root.rx', 'root.ry', 'root.rz', 'root.ox', 'root.oy', 'root.oz', 'thL.rx', 'thL.ry', 'thL.rz', 'shL.rx', 'shL.ry', 'shL.rz', 'ftL.rx', 'ftL.ry', 'ftL.rz', 'thR.rx', 'thR.ry', 'thR.rz', 'shR.rx', 'shR.ry', 'shR.rz', 'ftR.rx', 'ftR.ry', 'ftR.rz'];
+  const AO_UP_CH = ['spine', 'chest', 'head', 'uaL', 'faL', 'hL', 'uaR', 'faR', 'hR'].reduce((a, j) => a.concat([j + '.rx', j + '.ry', j + '.rz']), []);
+  // 步态：每个周期走 g.cyc 米；左脚在 k = 0 落地（最靠前），右脚在 k = 0.5。g：
+  //   duty 着地占周期的比例，lift [左, 右] 抬脚高度（米），width 两脚往外 / 往里收（米），toe 落地时脚尖翘起、push 蹬地时踮脚（弧度），
+  //   crouch 骨盆比静止低多少（米），bob 一步里骨盆的起伏，sway 左右挪重心（米），yaw / roll 胯的扭转、侧倾，lean 前倾（root.rx），
+  //   drag [左, 右] 抬脚段贴地拖着走的程度（0..1：游魂拖着一条腿），up(k, o, J) 上半身（写绝对值）
+  function aoGait(rig, g, legsOnly) {
+    const legs = aoHumanLegs(rig), J = rig.J;
+    const D = g.duty * g.cyc; // 着地段脚相对骨盆往后滑的距离 = 这段时间走的路
+    const foot = (ph, side) => {
+      const lift = g.lift[side], drag = g.drag ? g.drag[side] : 0;
+      if (ph < g.duty) {
+        const u = ph / g.duty;
+        const heel = smooth01((u - 0.62) / 0.38); // 蹬地：脚跟抬起
+        return { x: g.width * (side ? -1 : 1), y: heel * g.heel, z: D * (0.5 - u) + g.fwd, pitch: g.toe * (1 - smooth01(u / 0.22)) - g.push * heel };
+      }
+      const u = (ph - g.duty) / (1 - g.duty), s = smooth01(u);
+      const arc = Math.sin(Math.PI * Math.pow(u, 0.75)) * lift * (1 - drag * 0.7);
+      return { x: g.width * (side ? -1 : 1) * (1 - 0.3 * Math.sin(Math.PI * u)), y: g.heel * (1 - smooth01(u / 0.3)) + arc, z: D * (s - 0.5) + g.fwd, pitch: -g.push * (1 - smooth01(u / 0.45)) * (1 - drag) - drag * 0.35 * Math.sin(Math.PI * u) + g.toe * smooth01((u - 0.55) / 0.45) };
+    };
+    const chans = legsOnly ? ['root.rx', 'root.ry', 'root.rz', 'root.ox', 'root.oy', 'root.oz'].concat(rig.mask.lower.reduce((a, j) => a.concat([j + '.rx', j + '.ry', j + '.rz']), [])) : AO_HUM_CH.concat(AO_UP_CH);
+    return aoBake(rig, g.N || 40, chans, (k, F) => {
+      const fL = foot(aoWrap(k), 0), fR = foot(aoWrap(k + 0.5), 1);
+      const pel = {
+        y: -g.crouch - g.bob * (0.5 + 0.5 * aoC(2 * k - (g.bobLag || 0))) + (g.limpY || 0) * aoS(k + 0.15),
+        ox: g.sway * aoS(k - 0.02), oz: 0,
+        rx: g.lean + (g.leanBob || 0) * aoC(2 * k), ry: -g.yaw * aoC(k), rz: g.roll * aoS(k) + (g.tilt || 0),
+      };
+      aoLower(F, legs, pel, [fL, fR]);
+      if (!legsOnly && g.up) g.up(k, F.out, J);
+    }, true);
+  }
+  // 待机：两脚钉住（stance 里给 [左, 右] 的 { x, z, pitch }），骨盆慢慢晃，上半身 up(k, o, J)
+  function aoIdle(rig, g) {
+    const legs = aoHumanLegs(rig), J = rig.J;
+    return aoBake(rig, g.N || 48, AO_HUM_CH.concat(AO_UP_CH), (k, F) => {
+      const pel = { y: -g.crouch - g.bob * (0.5 + 0.5 * aoC(2 * k)), ox: g.sway * aoS(k), oz: g.oz || 0, rx: g.lean + 0.02 * aoS(2 * k), ry: g.yaw || 0, rz: (g.roll || 0) * aoS(k) + (g.tilt || 0) };
+      aoLower(F, legs, pel, g.stance.map((s) => ({ x: s.x, y: 0, z: s.z, pitch: s.pitch || 0, yaw: s.yaw || 0 })));
+      g.up(k, F.out, J);
+    }, true);
+  }
+  // 写上半身用的小工具：o 是姿态数组，J 是关节下标表（关节不存在时跳过）
+  const aoW = (o, J, jn, rx, ry, rz) => {
+    const i = J[jn];
+    if (i === undefined) return;
+    o[i] = rx; o[i + 1] = ry || 0; o[i + 2] = rz || 0;
+  };
+
+  // 游魂：佝偻、前伸着爪子的拖步。走 = 右腿拖着、身子往右一沉一沉；跑 = 弓着背扑过去，步子大、腾空短
+  function aoHuskClips(rig) {
+    const sp = (k, o, J) => {
+      // 上半身（走 / 跑共用）：前倾的背一步一沉，头往前探、晃，爪子半举着往前够，左右交替地抓
+      const a = aoS(k), b = aoC(k), a2 = aoS(2 * k);
+      aoW(o, J, 'spine', 0.42 + 0.06 * aoC(2 * k - 0.1), 0.16 * a, -0.06 + 0.07 * b);
+      aoW(o, J, 'head', -0.28 - 0.05 * a2, -0.14 * a, 0.12 * aoS(k + 0.2) + 0.06);
+      aoW(o, J, 'uaL', -0.85 + 0.32 * a, 0.08, 0.16 + 0.04 * b);
+      aoW(o, J, 'faL', -0.55 - 0.22 * Math.max(0, -a), 0, 0);
+      aoW(o, J, 'uaR', -0.7 - 0.28 * a, -0.06, -0.2 + 0.05 * b);
+      aoW(o, J, 'faR', -0.45 - 0.25 * Math.max(0, a), 0, 0);
+    };
+    const walk = aoGait(rig, { cyc: 1.6, duty: 0.64, lift: [0.13, 0.05], drag: [0, 0.75], width: 0.02, fwd: 0.04, toe: 0.22, push: 0.35, heel: 0.05, crouch: 0.06, bob: 0.035, sway: 0.045, yaw: 0.12, roll: 0.07, lean: 0.12, tilt: -0.03, limpY: 0.015, up: sp });
+    const run = aoGait(rig, { cyc: 3.2, duty: 0.36, lift: [0.36, 0.32], width: 0.0, fwd: 0.16, toe: 0.32, push: 0.85, heel: 0.1, crouch: 0.05, bob: 0.05, bobLag: 0.08, sway: 0.03, yaw: 0.22, roll: 0.05, lean: 0.44, leanBob: 0.04 }, true);
+    const idle = aoIdle(rig, {
+      crouch: 0.07, bob: 0.018, sway: 0.03, lean: 0.1, yaw: 0.12, roll: 0.025, tilt: -0.03,
+      stance: [{ x: 0.03, z: 0.12, pitch: 0, yaw: 0.15 }, { x: -0.05, z: -0.12, pitch: 0, yaw: -0.2 }],
+      up(k, o, J) {
+        const a = aoS(k), b = aoC(k), a2 = aoS(2 * k + 0.3);
+        aoW(o, J, 'spine', 0.4 + 0.035 * aoC(2 * k), -0.2 + 0.05 * a, -0.05 + 0.03 * b);
+        aoW(o, J, 'head', -0.22 + 0.06 * a2, 0.22 + 0.16 * aoS(k + 0.1), 0.1 + 0.08 * a);
+        aoW(o, J, 'uaL', -0.5 + 0.06 * aoS(k + 0.25), 0.05, 0.14 + 0.03 * b);
+        aoW(o, J, 'faL', -0.6 + 0.05 * a2, 0, 0);
+        aoW(o, J, 'uaR', -0.35 + 0.07 * aoS(k + 0.6), -0.05, -0.16 - 0.03 * b);
+        aoW(o, J, 'faR', -0.5 + 0.06 * aoS(2 * k + 0.8), 0, 0);
+      },
+    });
+    return { walk, run, idle, cycW: 1.6, cycR: 3.2, durI: 3.4 };
+  }
+  // 受击（人形，只有上半身，叠在程序化受击上：相对第一帧的变化量）：胸口被打得往后一仰、头甩出去、两臂往外一摊，再弹回来
+  const AO_HIT = {
+    'spine.rx': [0, 0, 0.18, -0.16, 0.5, 0.04, 1, 0], 'spine.rz': [0, 0, 0.2, 0.05, 1, 0],
+    'chest.rx': [0, 0, 0.16, -0.15, 0.5, 0.03, 1, 0], 'chest.ry': [0, 0, 0.2, 0.06, 1, 0],
+    'head.rx': [0, 0, 0.22, -0.22, 0.55, 0.08, 1, 0], 'head.ry': [0, 0, 0.25, 0.1, 1, 0], 'head.rz': [0, 0, 0.25, -0.06, 1, 0],
+    'uaL.rx': [0, 0, 0.2, 0.13, 0.6, -0.03, 1, 0], 'uaL.rz': [0, 0, 0.2, 0.17, 1, 0], 'faL.rx': [0, 0, 0.25, -0.17, 1, 0],
+    'uaR.rx': [0, 0, 0.22, 0.1, 0.6, -0.02, 1, 0], 'uaR.rz': [0, 0, 0.22, -0.16, 1, 0], 'faR.rx': [0, 0, 0.27, -0.15, 1, 0],
+  };
+  function aoHitTrack(rig) {
+    const keys = {};
+    for (const key in AO_HIT) if (rig.JI[key.slice(0, key.indexOf('.'))] !== undefined) keys[key] = AO_HIT[key];
+    return cTrack(rig, keys);
+  }
+  // 游魂的死亡（0.6 秒，时长和程序化的一样）：膝盖一软往下跪，身子一拧，仰面往后倒，四肢摊开落地。
+  // 骨盆的水平位置不动（倒在死的地方），只有高度和转动
+  // 逐帧烘焙（线性插值）：关键姿势表 A 给骨盆、上半身和躺平后的腿；倒下的前半段两只脚用 IK 钉在原地（膝盖一软、身子往后坐），
+  // 0.55–0.85 之间再过渡到表里躺平的腿，脚不会扎进地里。extra：表里没有的通道（下颌、破布）沿用原来的关键帧
+  function aoHuskDeath(rig, extra) {
+    const A = aoHuskDeathPose(rig), legs = aoHumanLegs(rig), J = rig.J, all = Object.assign({}, extra || {}, A);
+    const legCh = AO_HUM_CH.filter((c) => /^(th|sh|ft)/.test(c));
+    const ix = (key) => { const d = key.indexOf('.'); return J[key.slice(0, d)] === undefined ? -1 : J[key.slice(0, d)] + CHI[key.slice(d + 1)]; };
+    const ank0 = legs.map((L) => L.E.y);
+    return aoBake(rig, 36, Object.keys(all).concat(AO_HUM_CH), (k, F) => {
+      const o = F.out;
+      for (const key in all) { const i = ix(key); if (i >= 0) o[i] = kf(all[key], k); }
+      const w = smooth01((k - 0.5) / 0.4);
+      if (w >= 1) return;
+      // 表里这一帧的腿摆出来，踝在哪；IK 的目标从钉住的位置往它挪（不低于地面）
+      const r = J.root, ftCh = legCh.filter((c) => c[0] === 'f'), authFt = ftCh.map((c) => o[ix(c)]);
+      solveRig(F);
+      const feet = legs.map((L, n) => {
+        const a = aoPos(F, L.ft, new T.Vector3()), pin = [0.06, -0.04][n];
+        const x = L.E.x + (a.x - L.E.x) * w, y = Math.max(ank0[n], L.E.y + (a.y - L.E.y) * w), z = L.E.z + pin + (a.z - L.E.z - pin) * w;
+        return { x: x - L.E.x, y: y - L.E.y, z: z - L.E.z, pitch: 0 };
+      });
+      aoLower(F, legs, { rx: o[r], ry: o[r + 1], rz: o[r + 2], y: o[r + 4], yaw: 0 }, feet);
+      ftCh.forEach((c, n) => { const i = ix(c); o[i] += (authFt[n] - o[i]) * w; });
+    }, false);
+  }
+  function aoHuskDeathPose(rig) {
+    const dy = 0.2 - rig.joints[rig.JI.root].py; // 躺倒后骨盆离地约 0.2 米
+    return {
+      'root.rx': [0, 0, 0.3, 0.12, -0.78, -1.45, 0.9, -1.38, 1, -1.42],
+      // ry：骨盆往后仰以后它绕身体的长轴转（侧滚），倒下时往一边歪一下，落地后基本平躺
+      'root.ry': [0, 0, 0.35, -0.3, 0.78, -0.2, 1, -0.12],
+      'root.rz': [0, 0, 0.3, 0.06, 0.78, -0.12, 1, -0.1],
+      'root.oy': [0, 0, 0.3, -0.42, -0.78, dy + 0.03, 0.9, dy - 0.01, 1, dy],
+      'spine.rx': [0, 0.35, 0.3, 0.55, 0.7, -0.15, 0.85, -0.5, 1, -0.48], 'spine.ry': [0, 0, 0.4, 0.12, 1, 0.08],
+      'head.rx': [0, -0.2, 0.3, 0.4, 0.68, -0.55, 0.85, -0.1, 1, -0.3], 'head.ry': [0, 0, 0.5, 0.2, 1, 0.45], 'head.rz': [0, 0, 1, 0.3],
+      // 手臂：跪下时往前垂，往后倒时甩向两边，落地摊开
+      'uaL.rx': [0, -0.6, 0.3, -0.45, 0.6, -0.9, 0.85, 0.05, 1, 0.25], 'uaL.rz': [0, 0.15, 0.3, 0.3, 0.6, 1.0, 1, 1.2], 'faL.rx': [0, -0.6, 0.6, -0.5, 0.85, 0.1, 1, 0.35],
+      'uaR.rx': [0, -0.5, 0.3, -0.3, 0.62, -0.7, 0.85, 0.0, 1, 0.2], 'uaR.rz': [0, -0.15, 0.3, -0.35, 0.62, -1.1, 1, -1.25], 'faR.rx': [0, -0.5, 0.65, -0.8, 0.85, 0.05, 1, 0.3],
+      'thL.rx': [0, -0.15, 0.3, -1.2, 0.78, -0.45, 0.9, -0.6, 1, -0.4], 'thL.rz': [0, 0, 0.6, 0.18, 1, 0.22], 'shL.rx': [0, 0.2, 0.3, 1.9, 0.78, 0.5, 0.9, 0.85, 1, 0.65],
+      'thR.rx': [0, -0.05, 0.3, -0.7, 0.78, -0.28, 1, -0.26], 'thR.rz': [0, 0, 0.6, -0.15, 1, -0.2], 'shR.rx': [0, 0.2, 0.3, 1.5, 0.78, 0.36, 1, 0.34],
+      'ftL.rx': [0, 0, 0.3, -0.5, 1, 0.3], 'ftR.rx': [0, 0, 0.3, -0.4, 1, 0.4],
+    };
+  }
+  // 把自制动作装到人形骨架上（替代原来的 stdAnim）。use：{ loco: true, run: [起, 满（米 / 秒）], hit: true, death: true }
+  //   站立 / 走：盖在程序化移动姿态上（没有生成的关节——下颌、破布——仍是程序化的）；走路的相位来自走过的距离，脚不打滑；
+  //   跑：速度从「起」到「满」由走路渐变成跑（只换骨盆和腿，上身仍是走路的佝偻、前伸），两段共用一个相位，周期长度按混合比例插值；
+  //   受击：上半身的关键姿势叠在程序化受击上（见 finishPose 的 hitTrack）；
+  //   死亡：换掉程序化死亡的关键帧，时长等参数照旧（死亡、掉落的时机不变）；骨盆的水平位置钉在倒下那一刻
+  function ownAnim(rig, use) {
+    if (use.loco) {
+      const h = aoHuskClips(rig);
+      const idleT = cTrack(rig, h.idle, true), walkT = cTrack(rig, h.walk, true), runT = use.run ? cTrack(rig, h.run, true) : null, proc = rig.loco;
+      rig.stride = TAU / h.cycW;
+      const g = { walk: 'own', cycW: h.cycW, durW: h.cycW / 1.4, run: runT ? 'own' : null, cycR: runT ? h.cycR : 0, lo: use.run ? use.run[0] : 0, hi: use.run ? use.run[1] : 1 };
+      if (runT) g.runJ = [...new Set(runT.ci.map((i) => rig.joints[Math.floor(i / CH)].name))];
       g.w = (spd) => (runT ? smooth01((spd - g.lo) / (g.hi - g.lo)) : 0);
       g.cyc = (spd) => g.cycW + ((g.cycR || g.cycW) - g.cycW) * g.w(spd);
       rig.gaitStd = g;
       rig.loco = function (ent, p, t, sdt) {
         proc(ent, p, t, sdt);
-        cTrackEval(idleT, p, (((t + ent.phase * 3) / idle.dur) % 1 + 1) % 1, 1);
-        // 步态相位：ent.walk 按 rig.stride（走路的周期）累计走过的距离；这里换算成按当前混合周期推进的相位（倒退时反着走）
+        cTrackEval(idleT, p, (((t + ent.phase * 3) / h.durI) % 1 + 1) % 1, 1);
         const dw = ent.walk - ent.gWalk;
         ent.gWalk = ent.walk;
         if (dw === dw && Math.abs(dw) < TAU) ent.gPh += dw / rig.stride / g.cyc(ent.spd);
-        else ent.gPh = ent.walk / TAU; // 第一帧、或者相位被直接改过
+        else ent.gPh = ent.walk / TAU;
         if (ent.mv > 0.01) {
           const k = ((ent.gPh % 1) + 1) % 1, wm = Math.min(1, ent.mv * 1.2), wr = g.w(ent.spd);
           cTrackEval(walkT, p, k, wm);
@@ -14895,14 +15031,10 @@
         }
       };
     }
-    if (use.hit) rig.hitTrack = cTrack(rig, keys(use.hit, { fps: 30, joints: rig.mask.upper }).keys);
+    if (use.hit) rig.hitTrack = aoHitTrack(rig);
     if (use.death) {
-      const d = keys(use.death[0], { fps: 30, from: use.death[1], to: use.death[2] }), old = rig.clips.death, k = {};
-      delete d.keys['root.ox'];
-      delete d.keys['root.oz'];
-      if (old) for (const key in old.spec.keys) if (drive[key.slice(0, key.indexOf('.'))] === undefined) k[key] = old.spec.keys[key];
-      // 骨盆水平位移：留在倒下那一刻的位置（ent.from 是切进死亡时的姿态），过渡里也不动
-      const sp = Object.assign({}, old ? old.spec : { dur: 0.6, base: 'rest', hold: true, air: true, fade: 0.05 }, { keys: Object.assign(k, d.keys) }), fn0 = sp.fn, r0 = rig.J.root;
+      const old = rig.clips.death, k = aoHuskDeath(rig, old ? old.spec.keys : {});
+      const sp = Object.assign({}, old ? old.spec : { dur: 0.6, base: 'rest', hold: true, air: true, fade: 0.05 }, { keys: k, lin: true }), fn0 = sp.fn, r0 = rig.J.root;
       delete sp.keys['root.ox'];
       delete sp.keys['root.oz'];
       sp.fn = function (ent, p, kk, t) {
@@ -14912,13 +15044,174 @@
       };
       defClip(rig, 'death', sp);
     }
-    rig.std = use;
+    rig.std = Object.assign({ own: true }, use);
     return true;
   }
-  // 调试 / 冒烟测试用：标准骨架的对照表和动作包
-  W.std = { JOINT: STD_JOINT, PIVOT: STD_PIVOT, MASK: STD_MASK, joint: stdJoint, mask: stdMask, drive: stdDrive, chord: (rig) => stdChord(rig, stdDrive(rig)), pack: () => cModel('ual'),
-    // 退路的配置（AI 模型缺了 / 套用出错时用的 Quaternius 模型，cSpec(key, true)）：冒烟测试拿它查 STD_ALIAS 的改名
-    old: (key) => { const cs = cSpec(key, true); return cs && { model: cs.model, std: cs.md.std, names: cs.md.names.slice() }; } };
+
+  // 调试 / 冒烟测试用：自制动作的生成器（对一副已经建好的骨架重算一遍关键帧）
+  W.ao = {
+    husk: (rig) => aoHuskClips(rig), huskDeath: (rig) => aoHuskDeath(rig, {}), spider: (rig) => aoSpiderClips(rig), hit: AO_HIT,
+    // 喷吐者八个脚尖现在的世界坐标（[x, y, z] × 8）：静止时的脚尖跟着膝关节（L2）的骨骼矩阵走
+    tips(ent) {
+      const L = ent.rig.aoLegs;
+      if (!L) return null;
+      ent.group.updateMatrixWorld(true);
+      return L.map((l) => new T.Vector3().copy(l.E).applyMatrix4(_aoM.fromArray(ent.bones, l.k * 16)).applyMatrix4(ent.group.matrixWorld).toArray());
+    },
+  };
+  // ---- 喷吐者（八条腿：髋 L → 膝 L2 → 踝 L3 → 脚尖）----
+  // 脚尖取网格上跟着 L3 走的、离 L3 枢轴最远的那个顶点（换了网格也按新网格量）
+  function aoSpiderLegs(rig) {
+    const g = rig.geoBody, P = g.attributes.position.array, S = g.attributes.aSkin.array, Wt = g.attributes.aSkinW.array;
+    const legs = [];
+    SP_LEGS.forEach((L, li) => ['L', 'R'].forEach((s) => {
+      const j3 = rig.JI[L + '3' + s], piv = aoRestPos(rig, j3, new T.Vector3());
+      let best = null, bd = 0;
+      for (let v = 0; v < P.length / 3; v++) {
+        let w = 0;
+        for (let q = 0; q < 4; q++) if (Math.round(S[v * 4 + q]) === j3) w += Wt[v * 4 + q];
+        if (w < 0.5) continue;
+        const d = (P[v * 3] - piv.x) ** 2 + (P[v * 3 + 1] - piv.y) ** 2 + (P[v * 3 + 2] - piv.z) ** 2;
+        if (d > bd) { bd = d; best = new T.Vector3(P[v * 3], P[v * 3 + 1], P[v * 3 + 2]); }
+      }
+      if (!best) best = piv.clone().add(piv.clone().sub(aoRestPos(rig, rig.JI[L + '2' + s], new T.Vector3())).multiplyScalar(0.6));
+      const leg = aoLegDef(rig, L + s, L + '2' + s, null, best);
+      leg.j3 = j3;
+      leg.side = s === 'L' ? 1 : -1;
+      leg.i = li;
+      // 这条腿在地面上的方向（髋 → 脚尖）和水平切线（抬腿的转轴）
+      leg.out = new T.Vector3(best.x - leg.H.x, 0, best.z - leg.H.z).normalize();
+      leg.tan = new T.Vector3().crossVectors(AO_Y, leg.out).normalize();
+      legs.push(leg);
+    }));
+    let gy = 1e9;
+    for (const L of legs) gy = Math.min(gy, L.E.y);
+    legs.ground = gy;
+    return legs;
+  }
+  // 一帧：身体（root 六通道 + 胸、头、腹）+ 每条腿的脚尖目标 tip(leg) → { dx, dy, dz }（相对静止位置）
+  const AO_UPV = new T.Vector3();
+  function aoSpiderFrame(F, legs, body, tip) {
+    const o = F.out, J = F.rig.J;
+    const r = J.root;
+    o[r] = body.rx || 0; o[r + 1] = body.ry || 0; o[r + 2] = body.rz || 0;
+    o[r + 3] = body.ox || 0; o[r + 4] = body.oy || 0; o[r + 5] = body.oz || 0;
+    for (const jn of ['thx', 'head', 'abd']) if (body[jn]) aoW(o, J, jn, body[jn][0], body[jn][1], body[jn][2]);
+    solveRig(F);
+    // body.local：脚尖目标按身体自己的坐标给（翻过身的死亡用），膝盖朝身体的 pole 方向；否则按地面（世界）坐标、膝盖往上
+    const Bm = body.local ? new T.Matrix4().fromArray(F.bones, F.rig.JI.root * 16) : null;
+    const Rb = body.local ? aoRot(F, F.rig.JI.root, new T.Matrix4()) : null;
+    for (const L of legs) {
+      const d = tip(L);
+      const tg = new T.Vector3(L.E.x + d.dx, L.E.y + d.dy, L.E.z + d.dz);
+      AO_UPV.copy(AO_Y).multiplyScalar(body.pole || 1).addScaledVector(L.out, 0.35).normalize();
+      if (Bm) {
+        tg.applyMatrix4(Bm);
+        AO_UPV.applyMatrix4(Rb);
+      }
+      aoLeg(F, L, tg, AO_UPV);
+      if (d.fold) aoAxisRot(F, L.j3, L.tan, d.fold); // 末节往里勾（死亡蜷腿）
+    }
+  }
+  const AO_SP_CH = (rig) => {
+    const c = ['root.rx', 'root.ry', 'root.rz', 'root.ox', 'root.oy', 'root.oz', 'thx.rx', 'thx.ry', 'thx.rz', 'head.rx', 'head.ry', 'head.rz', 'abd.rx', 'abd.ry', 'abd.rz'];
+    for (const L of SP_LEGS) for (const s of ['L', 'R']) for (const n of [L + s, L + '2' + s, L + '3' + s]) c.push(n + '.rx', n + '.ry', n + '.rz');
+    return c;
+  };
+  // 交替的四足一组：左前、右二、左三、右后 一组，另外四条一组，两组差半个周期
+  const aoSpGroup = (L) => ((L.i + (L.side > 0 ? 0 : 1)) % 2) * 0.5;
+  function aoSpiderClips(rig) {
+    const legs = aoSpiderLegs(rig), ch = AO_SP_CH(rig);
+    rig.aoLegs = legs;
+    const cyc = 1.0, duty = 0.56, D = cyc * duty;
+    // 走：每条腿着地段沿身体往后滑 D，抬腿段弧线往前；同组的腿差一点相位（前腿先落），身子一步一颠、腹部左右摆
+    const walk = aoBake(rig, 72, ch, (k, F) => {
+      aoSpiderFrame(F, legs, {
+        oy: -0.03 - 0.018 * aoC(2 * k), rz: 0.035 * aoS(k), ry: 0.04 * aoS(k + 0.1), rx: 0.04,
+        abd: [0.05 + 0.04 * aoC(2 * k - 0.1), -0.12 * aoS(k - 0.08), 0], head: [-0.06 + 0.03 * aoS(2 * k), 0.06 * aoS(k), 0], thx: [0.02, 0.03 * aoS(k), 0],
+      }, (L) => {
+        const ph = aoWrap(k + aoSpGroup(L) + L.i * 0.04);
+        if (ph < duty) { const u = ph / duty; return { dx: 0, dy: 0, dz: D * (0.5 - u) }; }
+        const u = (ph - duty) / (1 - duty);
+        return { dx: L.out.x * 0.04 * Math.sin(Math.PI * u), dy: 0.14 * Math.sin(Math.PI * Math.pow(u, 0.7)), dz: D * (smooth01(u) - 0.5) };
+      });
+    }, true);
+    // 待机（2.8 秒一圈）：身子一起一伏地喘，腹部鼓一下，两条前腿轮流点一下地，头左右看
+    const idle = aoBake(rig, 42, ch, (k, F) => {
+      aoSpiderFrame(F, legs, {
+        oy: -0.015 * (0.5 + 0.5 * aoC(2 * k)), rx: 0.02 * aoS(2 * k), rz: 0.015 * aoS(k),
+        abd: [0.04 + 0.06 * Math.max(0, aoS(k + 0.1)), 0.05 * aoS(k), 0], head: [0.03 * aoS(2 * k + 0.2), 0.14 * aoS(k + 0.3), 0], thx: [0, 0.04 * aoS(k + 0.3), 0],
+      }, (L) => {
+        if (L.i !== 0) return { dx: 0, dy: 0, dz: 0 };
+        const t0 = L.side > 0 ? 0.15 : 0.6, u = (k - t0) / 0.16;
+        const tap = u > 0 && u < 1 ? Math.sin(Math.PI * u) : 0;
+        return { dx: 0, dy: 0.07 * tap, dz: 0.05 * tap };
+      });
+    }, true);
+    // 关键姿势（kf 缓入缓出）：poses = [[k, 身体, 每条腿的脚尖偏移 fn(L)], …]
+    const posed = (poses) => {
+      const keys = {};
+      const F = aoFK(rig);
+      const ix = ch.map((key) => { const d = key.indexOf('.'); return [key, rig.JI[key.slice(0, d)] * CH + CHI[key.slice(d + 1)]]; });
+      for (const [key] of ix) keys[key] = [];
+      for (const [k, body, tip] of poses) {
+        F.out.set(rig.rest);
+        aoSpiderFrame(F, legs, body, tip);
+        for (const [key, c] of ix) {
+          const arr = keys[key];
+          let v = F.out[c];
+          if (arr.length) v -= Math.round((v - arr[arr.length - 1]) / TAU) * TAU;
+          arr.push(k, v);
+        }
+      }
+      return keys;
+    };
+    const still = () => ({ dx: 0, dy: 0, dz: 0 });
+    // 蓄力（0.45 秒，定在最后一帧）：读招的提示——整个身子撑高、往后一坐、前半身昂起来，两条前腿高高举起往前张开，
+    // 第二对腿也抬离地面；后两对腿撑直。从游戏镜头（俯视）看是前腿往前张开、身子往后缩
+    const rear = (L) => (L.i === 0 ? { dx: L.out.x * 0.12, dy: 0.44, dz: 0.14 } : L.i === 1 ? { dx: L.out.x * 0.05, dy: 0.12, dz: 0.06 } : still());
+    const rearB = { oy: 0.13, oz: -0.1, rx: -0.4, abd: [0.28, 0, 0], head: [-0.3, 0, 0], thx: [-0.12, 0, 0] };
+    const windup = posed([
+      [0, {}, still],
+      [0.4, { oy: 0.07, oz: -0.05, rx: -0.2, abd: [0.14, 0, 0], head: [-0.15, 0, 0], thx: [-0.06, 0, 0] }, (L) => (L.i === 0 ? { dx: L.out.x * 0.06, dy: 0.24, dz: 0.07 } : L.i === 1 ? { dx: 0, dy: 0.05, dz: 0.03 } : still())],
+      [1, rearB, rear],
+    ]);
+    // 喷吐（0.55 秒，命中帧 k0 = 0.42）：从蓄力的姿势再往上一挺（k 0.25），命中帧整个前半身砸下来、前腿往前砸到地上、头往前探，
+    // 再缩回来站稳
+    const attack = posed([
+      [0, rearB, rear],
+      [0.25, { oy: 0.16, oz: -0.12, rx: -0.48, abd: [0.34, 0, 0], head: [-0.36, 0, 0], thx: [-0.15, 0, 0] }, (L) => (L.i === 0 ? { dx: L.out.x * 0.14, dy: 0.5, dz: 0.16 } : L.i === 1 ? { dx: L.out.x * 0.05, dy: 0.14, dz: 0.07 } : still())],
+      [-0.42, { oy: -0.1, oz: 0.12, rx: 0.24, abd: [-0.12, 0, 0], head: [0.34, 0, 0], thx: [0.14, 0, 0] }, (L) => (L.i === 0 ? { dx: 0, dy: 0, dz: 0.2 } : L.i === 1 ? { dx: 0, dy: 0, dz: 0.08 } : still())],
+      [0.62, { oy: -0.07, oz: 0.08, rx: 0.12, abd: [0, 0, 0], head: [0.14, 0, 0], thx: [0.06, 0, 0] }, (L) => (L.i === 0 ? { dx: 0, dy: 0, dz: 0.14 } : still())],
+      [1, {}, still],
+    ]);
+    // 死亡（0.75 秒，定在最后一帧）：一抽、往上一弹，侧着翻成四脚朝天，八条腿往里蜷起来
+    // 蜷腿（身体坐标）：脚尖往身体中线收、收到腹面下方，膝盖朝腹面外侧顶（翻过来以后朝天）
+    // 蜷的幅度按 AI 外观（腿粗、分段刚性绑定）调过：收得太狠八条腿会绞成一团，游戏镜头里看不出是只蜘蛛；现在腿朝天、略往里收、各自分得开
+    const curl = (amt) => (L) => ({ dx: -(L.E.x - L.H.x) * 0.31 * amt, dy: (L.H.y - 0.12 - L.E.y) * 0.4 * amt, dz: -(L.E.z - L.H.z) * 0.25 * amt, fold: 0.455 * amt });
+    const roll = Math.PI * 0.92;
+    // 翻过来以后背贴地：躯干（身、胸、头、腹）的顶点绕身体的枢轴转 roll 以后最低的那个落在地面上方 2 厘米（按网格量，换了网格也对）
+    let AO_SP_DY = -0.5;
+    {
+      const g = rig.geoBody, P = g.attributes.position.array, Sk = g.attributes.aSkin.array, r0 = rig.joints[rig.JI.root];
+      const torso = new Set(['root', 'thx', 'head', 'abd'].map((n) => rig.JI[n])), sn = Math.sin(roll), cn = Math.cos(roll);
+      let lo = 1e9;
+      for (let v = 0; v < P.length / 3; v++) {
+        if (!torso.has(Math.round(Sk[v * 4]))) continue;
+        lo = Math.min(lo, r0.py + (P[v * 3] - r0.px) * sn + (P[v * 3 + 1] - r0.py) * cn);
+      }
+      if (lo < 1e8) AO_SP_DY = -0.08 - lo; // 躺下的分量压一点（腹部软、贴着地）
+    }
+    const die = posed([
+      [0, {}, still],
+      [0.15, { oy: -0.08, rx: -0.12, abd: [0.3, 0, 0], head: [-0.25, 0, 0] }, (L) => ({ dx: L.out.x * 0.06, dy: 0.05, dz: L.out.z * 0.06 })],
+      [0.36, { oy: 0.06, rz: roll * 0.35, rx: 0.08, abd: [0.1, 0, 0.2], head: [0.2, 0.2, 0], local: true, pole: -1 }, curl(0.4)],
+      [-0.66, { oy: AO_SP_DY - 0.03, rz: roll, rx: 0.05, abd: [-0.2, 0, 0.1], head: [0.3, 0.3, 0], local: true, pole: -1 }, curl(0.9)],
+      [0.82, { oy: AO_SP_DY + 0.03, rz: roll * 0.97, rx: 0.05, abd: [-0.15, 0, 0.1], head: [0.25, 0.3, 0], local: true, pole: -1 }, curl(1)],
+      [1, { oy: AO_SP_DY, rz: roll, rx: 0.05, abd: [-0.18, 0, 0.1], head: [0.3, 0.3, 0], local: true, pole: -1 }, curl(1)],
+    ]);
+    return { walk, idle, windup, attack, die, cyc, durI: 2.8 };
+  }
 
   const CSPEC = {
     player: {
@@ -18138,7 +18431,7 @@
           'rag1.rx': [0, 0.15, 1, -0.2],
         },
       });
-      // 扑击：整个上身砸下来，双爪交叉着撕过去（边走边扑时腿继续走：模型的 Zombie_Walk 在下、程序化的扑击在上）
+      // 扑击：整个上身砸下来，双爪交叉着撕过去（边走边扑时腿继续走：自制步态在下、程序化的扑击在上）
       defClip(rig, 'attack', {
         dur: 0.4, k0: 0.3, fade: 0.03, out: 0.2, lower: rig.mask.lower,
         keys: {
@@ -18192,10 +18485,8 @@
           'rag1.rx': [0, 0.2, 0.5, 0.9, 1, -0.3], 'rag2.rx': [0, 0.2, 0.6, 0.8, 1, -0.2],
         },
       });
-      // 人形标准骨架的模型动作：UAL 的 Zombie_Idle / Zombie_Walk（佝偻、前倾的走路）、Hit_Chest 叠在上身、
-      // Death01 取 0.3–1.6 s（跳过开头慢慢跪下的一段，到倒地后两腿落下为止；1.3 s 时腿还弹在半空），压进上面程序化死亡的 0.6 s
-      // 跑：Zombie_Walk 是拖着腿的慢走（原速约 1.4 米 / 秒），追人的 5 米 / 秒要放快 3.5 倍；2–3 米 / 秒之间腿渐变成 Sprint（前倾和佝偻的走路接近，5 米 / 秒约原速 1.1 倍）
-      if (cs) stdAnim(rig, cs, { loco: ['Zombie_Idle', 'Zombie_Walk'], run: ['Sprint', 2, 3], hit: 'Hit_Chest', death: ['Death01', 0.3, 1.6] });
+      // 自制动作：佝偻、拖着右腿的走，弓背扑过去的跑（2–3 米 / 秒之间腿渐变成跑），受击叠在上身，死亡换成膝盖一软往后倒（时长仍是上面的 0.6 秒）
+      if (cs) ownAnim(rig, { loco: true, run: [2, 3], hit: true, death: true });
       return rig;
     }));
   }
@@ -18384,12 +18675,12 @@
   // 喷吐者：四条细腿托着低矮的分节甲壳，长颈顶着一朵张开的喇叭口，喉囊里蓄着元素液
   // ---------------------------------------------------------------------
   // ---------------------------------------------------------------------
-  // 喷吐者（C 模型）：蜘蛛。骨架照着模型的骨骼建（身体、胸、头、腹 + 八条腿各三节），动作取模型自带的
-  // 待机 / 走 / 攻击 / 死亡 / 跳（蓄力用跳之前那一下下蹲），失衡是程序化的。没有模型时用下面的程序化喷吐者
+  // 喷吐者（C 模型）：蜘蛛。骨架照着模型的骨骼建（身体、胸、头、腹 + 八条腿各三节），待机 / 走 / 蓄力 / 喷吐 / 死亡是自制动作
+  //（aoSpiderClips：按这副骨架的腿和脚尖解析 IK），失衡是程序化的。没有模型时用下面的程序化喷吐者
   // ---------------------------------------------------------------------
   const SP_LEGS = ['FrontLeg', 'MidFrontLeg', 'MidBackLeg', 'BackLeg'];
   // 一组采样好的关键帧 → 通道下标 + 关键帧（和 defClip 一样的格式），按归一化时间 k 写进姿态（w：混合权重）
-  function cTrack(rig, keys) {
+  function cTrack(rig, keys, lin) {
     const ci = [], cK = [];
     for (const key in keys) {
       const dot = key.indexOf('.'), j = rig.JI[key.slice(0, dot)];
@@ -18397,12 +18688,14 @@
       ci.push(j * CH + CHI[key.slice(dot + 1)]);
       cK.push(keys[key]);
     }
-    return { ci, cK };
+    return { ci, cK, lin: !!lin };
   }
+  // lin：关键帧是逐帧采样的（自制动作），相邻两帧之间线性插值；否则按 kf 缓入缓出
   function cTrackEval(tr, p, k, w) {
+    const f = tr.lin ? kfL : kf;
     for (let i = 0; i < tr.ci.length; i++) {
       const ix = tr.ci[i];
-      p[ix] += (kf(tr.cK[i], k) - p[ix]) * w;
+      p[ix] += (f(tr.cK[i], k) - p[ix]) * w;
     }
   }
   function spiderRig(cs) {
@@ -18418,10 +18711,10 @@
     const rig = b.build({ height: 0.8, reach: 1.4, stride: 4.4, shade: 0 }); // stride：按腿尖着地时的滑动量调的（模型走一个周期约 1.4 米）
     cApply(rig, cs);
     rig.hitJ = [rig.J.thx, rig.J.abd];
-    const idle = cClipKeys(rig, cs, 'Spider_Idle', { fps: 15 }), walk = cClipKeys(rig, cs, 'Spider_Walk', { fps: 30 });
-    const idleT = cTrack(rig, idle.keys), walkT = cTrack(rig, walk.keys);
+    const own = aoSpiderClips(rig), idleT = cTrack(rig, own.idle, true), walkT = cTrack(rig, own.walk, true);
+    rig.stride = TAU / own.cyc;
     rig.loco = function (ent, p, t) {
-      cTrackEval(idleT, p, (((t + ent.phase * 3) / idle.dur) % 1 + 1) % 1, 1);
+      cTrackEval(idleT, p, (((t + ent.phase * 3) / own.durI) % 1 + 1) % 1, 1);
       if (ent.mv > 0.01) cTrackEval(walkT, p, (((ent.walk / TAU) % 1) + 1) % 1, Math.min(1, ent.mv * 1.2));
     };
     rig.post = function (ent, o, t) {
@@ -18432,17 +18725,10 @@
       else if (c && c.name === 'attack') k += 1.2 * hump(ent.cK, 0, c.k0, c.k0 + 0.05, c.k0 + 0.35);
       setGlow(ent, k);
     };
-    // 蓄力：跳之前那一下下蹲、前腿抬起（定格）
-    const jump = cClipKeys(rig, cs, 'Spider_Jump', { fps: 30, to: 0.3 });
-    defClip(rig, 'windup', { dur: 0.45, hold: true, fade: 0.08, base: 'rest', keys: jump.keys });
-    // 喷吐：模型的扑咬，命中帧在前腿砸下、头往前探的那一刻
-    const atk = cClipKeys(rig, cs, 'Spider_Attack', { fps: 30 });
-    defClip(rig, 'attack', { dur: 0.55, k0: 0.42, fade: 0.05, out: 0.2, base: 'rest', keys: atk.keys });
-    const die = cClipKeys(rig, cs, 'Spider_Death', { fps: 30 });
-    // 模型的死亡动作先把身子弹起将近一个身高再翻过去：压成一下小跳
-    const dy = die.keys['root.oy'];
-    if (dy) for (let k = 1; k < dy.length; k += 2) if (dy[k] > 0) dy[k] *= 0.25;
-    defClip(rig, 'death', { dur: 0.75, base: 'rest', hold: true, fade: 0.05, keys: die.keys });
+    // 蓄力 / 喷吐 / 死亡：自制的关键姿势，时长、命中帧（k0）和以前一样
+    defClip(rig, 'windup', { dur: 0.45, hold: true, fade: 0.08, base: 'rest', keys: own.windup });
+    defClip(rig, 'attack', { dur: 0.55, k0: 0.42, fade: 0.05, out: 0.2, base: 'rest', keys: own.attack });
+    defClip(rig, 'death', { dur: 0.75, base: 'rest', hold: true, fade: 0.05, keys: own.die });
     // 失衡：身子趴低、八条腿往外摊开，打着晃
     const legJ = [];
     SP_LEGS.forEach((L, i) => ['L', 'R'].forEach((s) => legJ.push([rig.J[L + s], rig.J[L + '2' + s], s === 'L' ? 1 : -1, i])));
@@ -21850,8 +22136,8 @@
       };
       thrallClips(rig);
       if (bow) thrallBowClips(rig);
-      // 人形标准骨架：受击叠一层 UAL 的 Hit_Chest（上身）；持盾的步态和散架的死法是这个角色自己的，保留程序化
-      if (cs) stdAnim(rig, cs, { hit: 'Hit_Chest' });
+      // 受击叠一层自制的上身动作；持盾的步态和散架的死法是这个角色自己的，保留程序化
+      if (cs) ownAnim(rig, { hit: true });
       return rig;
     }));
   }
@@ -33281,7 +33567,7 @@
         if (W.mmOverlay) W.mmOverlay(g, X, Z, inMM, mx, my, S); // map-open（实验）：地标 / 路标石
         // 宝箱：金色小方块，打开以后变暗
         for (const c of zn.chests) {
-          if (!inMM(X(c.x), Z(c.z))) continue;
+          if (!inMM(X(c.x), Z(c.z)) || (W.mmHide && W.mmHide(c.x, c.z))) continue; // map-open：迷雾里的宝箱不画
           g.fillStyle = c.open ? 'rgba(150,126,84,0.55)' : '#ffd75e';
           g.strokeStyle = 'rgba(0,0,0,0.8)';
           g.lineWidth = 1;
@@ -34168,7 +34454,7 @@
     b1Tongues(b.x, b.z, b.r * 0.6, qualId === 'low' ? 1 : 3, 0.35, 0.4, 0.25, 0xffb04a, 0xb8401a);
   };
   // 熔岩碎片炸开（skill-rework）：一圈暖色细边（玩家的颜色）+ 往外崩的熔岩碎块，亮芯只有 0.25 米、50 毫秒；
-  // 同一次施放紧跟着的几块（small）只崩几块暗色碎块（cluster calm）。sz：碎片大小（熔核 1.8）
+  // 同一次施放紧跟着的几块（small）只崩几块暗色碎块（cluster calm）。sz：碎片大小（熔块 1.8）
   W.shardBoom = function (x, z, R, small, sz) {
     if (!PF.vShape) return;
     const lo = qualId === 'low', k = sz || 1;

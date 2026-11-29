@@ -14,17 +14,14 @@
 | `quaternius-modular-men/` | Quaternius Ultimate Modular Men（Adventurer），https://quaternius.com/packs/ultimatemodularcharacters.html | CC0（`License_ModularMen.txt`） |
 | `quaternius-animated-zombie/` | Quaternius Animated Zombie（Zombie），https://quaternius.com/packs/animatedzombie.html | CC0（包里没有许可证文件，按包页面的 CC0 记在 `License_AnimatedZombie.txt`） |
 | `quaternius-animated-monster/` | Quaternius Animated Monster（Skeleton），https://quaternius.com/packs/animatedmonster.html | CC0（`License_AnimatedMonster.txt`） |
-| `quaternius-easy-enemy/` | Quaternius Easy Enemy（Spider），https://quaternius.com/packs/easyenemy.html；ai3d-spitter 起喷吐者的网格换成 AI 生成的（见下面「AI 生成」），骨架、绑定姿态和动作还从这里的 `Spider.glb` 取 | CC0（`License_EasyEnemy.txt`） |
-| `ual/` | Quaternius Universal Animation Library [Standard]（https://opengameart.org/content/universal-animation-library ，`universal_animation_librarystandard.zip`）和 Universal Animation Library 2 [Standard]（https://opengameart.org/content/universal-animation-library-2 ，`universal_animation_library_2standard.zip`），作者本人在 OpenGameArt 的上传；sha256 记在 `tools/asset-sources.json` 的 `sources.ual` | CC0（下载包里的许可证文件原样复制：`License_UAL1.txt`、`License_UAL2.txt`） |
+| `quaternius-easy-enemy/` | Quaternius Easy Enemy（Spider），https://quaternius.com/packs/easyenemy.html；ai3d-spitter 起喷吐者的网格换成 AI 生成的（见下面「AI 生成」），骨架和绑定姿态还从这里的 `Spider.glb` 取（`art/ai/char_rig.py` 读它）；anim-own 起不再用这里的动作 | CC0（`License_EasyEnemy.txt`） |
 
 - 贴图的格式：每套三张 JPEG，`albedo.jpg`、`normal.jpg`（OpenGL 法线）、`arh.jpg`（R 遮蔽 / G 粗糙度 / B 高度）。清单在 `tools/asset-sources.json`。原来下载照片贴图的 `tools/prep-textures.mjs` 已经用不上，tex-rest 时删掉了，要看的话在 git 历史里。
 - 程序化贴图：`node tools/gen-ground-textures.mjs` 重新生成 `generated/` 下的贴图（像素在 `tools/ground-tex.mjs` 里只用 Node 按固定种子算，同样的代码出同样的像素；JPEG 编码借 playwright-core 的 Chrome），格式同上，但只出 `tools/asset-sources.json` 里 `kinds` 列的通道（贴花图集和覆盖层的法线游戏里不采样，不出）；贴花图集的 `arh.jpg` 的 G 通道是不透明度。每张图的生成函数、原始像素和 JPEG 的 sha256 记在 `generated/manifest.json`，`npm run check:art` 重新算像素核对（tex-t2）。
 - 贴图的画质档（tex-t2）：`tools/asset-sources.json` 的贴图条目可以写 `lo: true`（低档用 `<id>/lo/` 下的小图）或 `skipLow: true`（低档整套不解码，游戏给透明占位图，比如低档不画的贴花图集 `g_decals`）。贴图预算在 `art/budgets.json` 的 `textures`，check-art 按每区、每档算显存。
 - 画的平铺贴图：像素在 `tools/paint-tex.mjs`（只用 Node），`node tools/gen-paint-textures.mjs` 重新生成 `generated/p_*/`（512² 的 albedo / normal / arh，另有低档用的 256² `lo/albedo.jpg`、`lo/arh.jpg`，低档不传法线贴图）。JPEG 由清单里钉住的 Chrome 版本编码，版本不同会拒绝（换版本加 `--rebase`）；`node tools/gen-paint-textures.mjs --check` 只用 Node 重算像素、核对清单里的 sha256。2026-11-24（tex-t1）起第 0 区不再用照片贴图，只有第 0 区用过的 `mud_cracked_dry_03`、`burned_ground_01` 从 `polyhaven/` 删掉了（`dark_rock` 深渊还在用）。2026-11-26（tex-t3）起第 1 区也不再用照片贴图：`ambientcg/Ice002`、`Snow013` 只有第 1 区用过，删掉了；`Rock035` 雷鸣遗迹和坠星裂谷还在用（rock-grey 包），留着。2026-11-27（tex-rest）起第 2、3、4 区和余烛殿也不再用照片贴图：`polyhaven/`（dark_rock、dark_rock_02、monastery_stone_floor、rocky_trail、slate_floor、moon_01）和 `ambientcg/`（Rock035，还有从 zones-polish 起就没用的 Lava001）整个删掉了，连同许可证文件；rock-dark、rock-grey 两个包也不再打。
 - 模型：原样从各素材包复制（KayKit 的 `.gltf.glb` 改名为 `.glb`）。KayKit / Kenney 这三个包从 2026-11-22 起不再打包（`tools/asset-sources.json` 里没有 `models` 包了，布景全是 `ca/` 自产件）。`ca/` 下的自产件是生成物，不要手改：改 `art/` 下的脚本或 `art/catalog.py` 再重新生成，`npm run check:art`（也是 test:func 的第一步）核对预算、命名、原点和清单。
-- 人形标准骨架的动作（`ual/ual-clips.glb`）：`node tools/ual-pack.mjs <UAL1 的 AnimationLibrary_Godot_Standard.glb> <UAL2 的 UAL2_Standard.glb>` 从两个下载包里只挑用到的动作
-  （Zombie_Idle_Loop / Zombie_Walk_Fwd_Loop / Hit_Chest / Death01 的前 1.6 秒），骨架是 UAL2 的 65 骨骼去掉手指和末端骨骼（23 根），没有网格；
-  游戏端按 `js/world.js` 里「人形标准骨架」一节的对照表把它重定向到游魂、烬骸仆从的骨架上。下载包本身不进仓库。
+- 角色动作：全部自制。游魂、烬骸仆从、喷吐者的待机 / 走 / 跑 / 受击 / 死亡 / 蓄力 / 喷吐由 `js/world.js` 的「自制动作」一节按各自骨架的关节位置现算（解析 IK + 写在代码里的关键姿势），不用外来的动作包（2026-11-27 起；以前的 Universal Animation Library 动作包已删掉）。
 - 打包：`node tools/pack-assets.mjs` 把这里的文件转成 `js/assets/*.js`（base64），游戏从 `file://` 打开也能用。改了这里的文件要重新打包，生成的 JS 一起提交。
 - 角色模型（Quaternius 2018–2020 的免费包，CC0；2025 年以后的 Quaternius 包是 QAL 许可，不用）：源文件原样放在 `quaternius-*/`（`.gltf` / `.fbx`），
   `node tools/convert-chars.mjs`（无头 Chrome + three r128 的 FBXLoader / GLTFLoader，`tools/vendor/` 里是转换用的 r128 原版文件）转成同目录下精简的 `.glb`
@@ -62,7 +59,7 @@
   - 主角：`art/ai/hero_rig.py`（拟合在 `art/ai/hero_fit.py`）把 A 字站姿的源模型对到 53 根的标准人形骨架（UE / UAL 骨骼名），先做几处脚本修形（头放大 1.15、护膝压平），权重用 UniRig 算的再按区域改（头和头发、手掌、四指三节、拇指、护腕、后摆各有固定的规则），拳头烘进绑定姿态，减面到 `art/budgets.json` 的 `hero` 以内（高 10032、低 7632，低画质不比 Adventurer 的 8450 重）。颜色按角从反照率里取，再按定点改色把头发、围巾、衬衣、长裤调回游戏里主角的配色；脸上的暗条改回肤色，另贴两只小眼睛和细眉。导出时同色的角并成一个顶点，颜色存 8 位，没有贴图。`--ship` 把选定的一份复制到 `ai/hero/`。
   - 游魂、烬骸仆从：同一套 `hero_rig.py`，配置在 `art/ai/enemy/`（`g01.json`、`t06.json`）。骨骼集合换成现网模型的那一组（游魂 41 根、仆从 12 根，标准名，父子关系也一样），所以程序化关节和动作照旧；权重用 UniRig 的，手和锁骨按区域改；仆从的头缩到 0.88；游魂整体去饱和、往冷紫调，和米白的仆从分开。高画质 2400 个三角形，低画质不比原来的模型重（游魂 2100 对 Zombie 2116，仆从 1800 对 Skeleton 1810）。
   - 武器：`art/ai/weapon.py`（`gen='ai'`、外观 `fc`）逐面取色、发光区拆成单独的一层壳（按稀有度着色），不带贴图，见 `docs/art-pipeline.md`「AI 生成的武器」。烬骸仆从的剑和盾走同一条流程（`zone='aithrall'`），源模型上没有发光的部分，刃中线和盾心按位置补一层发光壳；低画质不比原来的脚本件重（剑 164、盾 339 个三角形，原来约 220 和 470）。
-  - 喷吐者：`art/ai/char_rig.py` 把源模型贴到 Spider 原来的骨架上（骨架、绑定姿态、动作都不变）：身体按段刚性绑定，每条腿三段各自转过去、沿骨骼拉伸，后腿用中后腿的拷贝；颜色烘进每角的顶点色（甲壳换成冷橄榄绿，和原来的苔绿一样在暖色地面上靠色相分得开），腹背上的囊单独一块按元素色发光。这一件不走 `npm run build:art`，命令写在 `ai/spitter/provenance.json` 里。
+  - 喷吐者：`art/ai/char_rig.py` 把源模型贴到 Spider 原来的骨架上（骨架、绑定姿态不变；anim-own 起用 `--anims 0` 写，GLB 里不带动作，动作见「角色动作」）：身体按段刚性绑定，每条腿三段各自转过去、沿骨骼拉伸，后腿用中后腿的拷贝；颜色烘进每角的顶点色（甲壳换成冷橄榄绿，和原来的苔绿一样在暖色地面上靠色相分得开），腹背上的囊单独一块按元素色发光。这一件不走 `npm run build:art`，命令写在 `ai/spitter/provenance.json` 里。
   - 布景件、巨像、监察者、巨兽和武器由 `npm run build:art` 调用，主角和两种小怪用 `hero_rig.py`、喷吐者用 `char_rig.py` 单独生成；源文件不在的机器上保留已提交的生成物。
 - **许可证**：生成时用到的每个组件都读过许可证原文：
   - ComfyUI：GPL-3.0，只是工具，输出不受约束；

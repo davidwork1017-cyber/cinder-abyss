@@ -156,7 +156,7 @@
   function isRareName(name) {
     if (typeof name !== 'string') return false;
     for (const a of G.RARE_A) {
-      if (name.indexOf(a) === 0 && G.RARE_B.indexOf(name.slice(a.length)) >= 0) return true;
+      if (name.indexOf(a) === 0 && (G.RARE_B.indexOf(name.slice(a.length)) >= 0 || G.RARE_B_OLD.indexOf(name.slice(a.length)) >= 0)) return true;
     }
     return false;
   }
@@ -167,6 +167,11 @@
     if (imp.fixed) return G.randInt(imp.lo, imp.hi) + (imp.step ? Math.min(1, Math.floor(ilvl / imp.step)) : 0);
     return Math.round(G.rand(imp.lo, imp.hi) * (1 + ilvl * 0.06));
   }
+  // 隐含属性在这个物品等级下的中值（不掷随机数）：装备等级不够时的替身武器用（见 game.js 的 G.standInWeapon）
+  G.impMid = function (imp, ilvl) {
+    if (imp.fixed) return Math.round((imp.lo + imp.hi) / 2) + (imp.step ? Math.min(1, Math.floor(ilvl / imp.step)) : 0);
+    return Math.round(((imp.lo + imp.hi) / 2) * (1 + ilvl * 0.06));
+  };
 
   // baseIdx（可选）：指定基底，缺省随机
   G.rollItem = function (ilvl, rarity, slot, baseIdx) {

@@ -1,5 +1,5 @@
 // style-pixel：像素风 + 暗色地牢的画面实验（只在网址带 ?px= 时由 index.html 加载，默认完全不加载）。
-// 只改画面：模拟、存档、随机序列都不碰（闪烁取 G.vr，不取 Math.random）。灯光的强度只在画这一帧时改、画完马上恢复。
+// 只改画面：模拟、存档、随机序列都不碰（闪烁用时间的值噪声，不取随机数）。灯光的强度只在画这一帧时改、画完马上恢复。
 //
 // 管线：场景 → 低分辨率目标（最近邻、不抗锯齿、带深度）→ 低分辨率处理一道（描边 / 调色 / 暗角 / 调色板 + 有序抖动）
 //      → 放大到画布（锐利放大：像素内部是平的，像素之间只过渡 1 个屏幕像素）。HUD 和血条叠加层仍是原生分辨率。
@@ -40,7 +40,7 @@
   };
   num('pxh', 'h'); num('pxpal', 'pal'); num('pxdith', 'dith'); num('pxol', 'ol'); num('pxdark', 'dark');
   num('pxfog', 'fog'); num('pxcon', 'con'); num('pxsat', 'sat'); num('pxsnap', 'snap');
-  num('pxtel', 'tel'); num('pxstep', 'step'); num('pxdir', 'dir');
+  num('pxtel', 'tel'); num('pxstep', 'step'); num('pxdir', 'dir'); num('pxtorch', 'torch');
 
   // ----- 色板：自己定的 48 色暗色地牢色板（冷紫灰的石头、暖褐的土、火 / 余烬、敌对的血红、冷色魔法、毒绿 / 青、奥术紫、腐肉粉、皮肤、黄绿） -----
   const PAL = [
@@ -57,34 +57,62 @@
     0x5e4a52, 0x8c7472, // 暖灰紫（受火光照的石地，过渡不跳色）
   ];
   const palV = PAL.map((h) => new T.Vector3(((h >> 16) & 255) / 255, ((h >> 8) & 255) / 255, (h & 255) / 255));
+  // 色板查表（1024 × 32 的贴图）：每个 32 级的颜色格存加权距离最近的色板颜色。原来着色器里逐个比 48 色，软件渲染下这个着色器第一次编译要一秒多，
+  // 压在进区的关键路径上（进区就绪 +1.3 秒）；查表只取一次贴图
+  function palLut() {
+    const d = new Uint8Array(1024 * 32 * 4);
+    for (let g = 0; g < 32; g++)
+      for (let b = 0; b < 32; b++)
+        for (let r = 0; r < 32; r++) {
+          const cr = r / 31, cg = g / 31, cb = b / 31;
+          let best = 1e9, bi = 0;
+          for (let k = 0; k < palV.length; k++) {
+            const p = palV[k], er = cr - p.x, eg = cg - p.y, eb = cb - p.z, dd = er * er * 0.3 + eg * eg * 0.55 + eb * eb * 0.15;
+            if (dd < best) (best = dd), (bi = k);
+          }
+          const o = (g * 1024 + b * 32 + r) * 4, h = PAL[bi];
+          d[o] = (h >> 16) & 255;
+          d[o + 1] = (h >> 8) & 255;
+          d[o + 2] = h & 255;
+          d[o + 3] = 255;
+        }
+    const t = new T.DataTexture(d, 1024, 32, T.RGBAFormat, T.UnsignedByteType);
+    t.minFilter = t.magFilter = T.NearestFilter;
+    t.generateMipmaps = false;
+    t.needsUpdate = true;
+    return t;
+  }
 
   // ----- 低分辨率处理：描边 → 调色 → 视野暗角 → 调色板 + 抖动（输入输出都是显示空间 sRGB） -----
   const procMat = new T.ShaderMaterial({
     uniforms: {
       tCol: { value: null }, tAll: { value: null }, uTel: { value: 0 }, tDep: { value: null }, uSrc: { value: new T.Vector2(1, 1) },
-      uNear: { value: 2 }, uFar: { value: 240 }, uOl: { value: 0 }, uPal: { value: palV }, uPalOn: { value: 0 }, uDith: { value: 0 },
+      uNear: { value: 2 }, uFar: { value: 240 }, uOl: { value: 0 }, tLut: { value: palLut() }, uPalOn: { value: 0 }, uDith: { value: 0 },
       uCon: { value: 1 }, uSat: { value: 1 }, uFog: { value: 0 }, uHero: { value: new T.Vector2(0.5, 0.5) }, uAsp: { value: 1.6 },
     },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
     fragmentShader: [
-      'uniform sampler2D tCol, tAll, tDep; uniform vec2 uSrc, uHero; uniform float uNear, uFar, uOl, uPalOn, uDith, uCon, uSat, uFog, uAsp, uTel;',
-      'uniform vec3 uPal[' + PAL.length + '];',
+      'uniform sampler2D tCol, tAll, tDep, tLut; uniform vec2 uSrc, uHero; uniform float uNear, uFar, uOl, uPalOn, uDith, uCon, uSat, uFog, uAsp, uTel;',
       'varying vec2 vUv;',
       'float lin(float d){ return uNear * uFar / (uFar - d * (uFar - uNear)); }',
       // 4×4 Bayer（位交错公式）：0..1
       'float bayer2(vec2 a){ a = floor(a); return fract(dot(a, vec2(0.5, a.y * 0.75))); }',
       'float bayer(vec2 a){ return bayer2(0.5 * a) * 0.25 + bayer2(a); }',
+      // 一个邻居：角色外面一圈 1 像素（eC）；场景深度边（eW，邻居明显在前面）。展开成 4 次调用、不用循环和局部数组（软件渲染下循环 + 数组下标让这个着色器编译慢一秒）
+      'void nb(vec2 uv, float d, float notC, inout float eC, inout float eW){',
+      '  vec4 n = texture2D(tCol, uv); float dn = lin(texture2D(tDep, uv).r);',
+      '  eC = max(eC, step(0.5, uOl) * notC * step(n.a, 0.4999) * step(dn, d));',
+      '  eW = max(eW, step(1.5, uOl) * notC * step(0.5, n.a) * step(0.025 * dn + 0.12, d - dn));',
+      '}',
       'void main(){',
       '  vec2 px = 1.0 / uSrc;',
       '  vec4 s = texture2D(tCol, vUv); vec3 c = s.rgb; float isC = step(s.a, 0.5);', // alpha < 0.5 = 角色像素（world.js 的 AO_MARK）
       '  float d = lin(texture2D(tDep, vUv).r);',
-      '  vec2 o[4]; o[0] = vec2(px.x, 0.0); o[1] = vec2(-px.x, 0.0); o[2] = vec2(0.0, px.y); o[3] = vec2(0.0, -px.y);',
-      '  float edgeC = 0.0, edgeW = 0.0;',
-      '  for (int k = 0; k < 4; k++) {',
-      '    vec4 n = texture2D(tCol, vUv + o[k]); float dn = lin(texture2D(tDep, vUv + o[k]).r);',
-      '    if (uOl > 0.5 && isC < 0.5 && n.a < 0.5 && dn < d) edgeC = 1.0;', // 角色外面一圈 1 像素
-      '    if (uOl > 1.5 && isC < 0.5 && n.a >= 0.5 && (d - dn) > 0.025 * dn + 0.12) edgeW = 1.0;', // 场景深度边：邻居明显在前面
-      '  }',
+      '  float edgeC = 0.0, edgeW = 0.0, notC = 1.0 - isC;',
+      '  nb(vUv + vec2(px.x, 0.0), d, notC, edgeC, edgeW);',
+      '  nb(vUv - vec2(px.x, 0.0), d, notC, edgeC, edgeW);',
+      '  nb(vUv + vec2(0.0, px.y), d, notC, edgeC, edgeW);',
+      '  nb(vUv - vec2(0.0, px.y), d, notC, edgeC, edgeW);',
       // 亮的像素（火、预警圈、技能芯）不压：它们要在暗处跳出来
       '  float br = smoothstep(0.55, 0.85, max(c.r, max(c.g, c.b)));',
       '  c = (c - 0.5) * uCon + 0.5;',
@@ -102,9 +130,9 @@
       '  c = clamp(c, 0.0, 1.0);',
       '  if (uPalOn > 0.5) {',
       '    c += (bayer(gl_FragCoord.xy) - 0.5) * uDith * 0.14;',
-      '    float best = 1e9; vec3 bc = c;',
-      '    for (int k = 0; k < ' + PAL.length + '; k++) { vec3 e = c - uPal[k]; float dd = dot(e * e, vec3(0.3, 0.55, 0.15)); if (dd < best) { best = dd; bc = uPal[k]; } }',
-      '    c = bc;',
+      // 查表：32 级 × 32 级 × 32 级，每格存最近的色板颜色（palLut）；蓝通道是第几块，红通道是块里的横坐标，绿通道是纵坐标
+      '    vec3 q = floor(clamp(c, 0.0, 1.0) * 31.0 + 0.5);',
+      '    c = texture2D(tLut, vec2((q.b * 32.0 + q.r + 0.5) / 1024.0, (q.g + 0.5) / 32.0)).rgb;',
       '  }',
       // 预警圈层：tAll = 场景 + 敌方预警圈，tCol = 不带预警圈的场景；差值原样叠回（不量化、不压暗角）：红边清楚，填充仍是半透明的一层
       '  if (uTel > 0.5) c = clamp(c + texture2D(tAll, vUv).rgb - s.rgb, 0.0, 1.0);',
@@ -147,9 +175,12 @@
   };
 
   let rtA = null, rtB = null, rtS = null, rw = 0, rh = 0;
+  // 低分辨率目标 = 画布的绘图缓冲（pxCanvas 把画布的像素比设成 设备像素比 / m）：浏览器按整数倍 m 用最近邻（CSS image-rendering: pixelated）放大到屏幕，
+  // 画布本身不放大，不额外占内存（原来放大到 2 倍目标，手机上多占几十 MB）
+  const _bs = new T.Vector2();
   function targets() {
-    const v = W._px.view();
-    const h = Math.max(90, Math.round(cfg.h)), w = Math.max(90, Math.round((h * v.vw) / v.vh));
+    const sz = W.renderer.getDrawingBufferSize(_bs);
+    const h = Math.max(1, Math.round(sz.y)), w = Math.max(1, Math.round(sz.x));
     if (rtA && w === rw && h === rh) return;
     if (rtA) (rtA.dispose(), rtB.dispose(), rtS.dispose());
     rw = w;
@@ -162,33 +193,54 @@
   }
 
   // ----- 暗色地牢光照：火盆点光（固定 4 盏，换区不重编着色器）、主角的暖光、压暗的环境 / 主光 / 雾 -----
-  const NT = 4, torches = [];
+  const torches = [];
+  // 火盆点光几盏（实验参数 pxtorch=0..4）。默认 0：4 盏点光让每个受光的着色器多算 4 盏灯，软件渲染下进区编译慢 0.4 秒左右；
+  // 暗处的火盆改靠不受光的暖光晕（world.js 的 fires.glow，暗色画面里调亮）+ 地面烘好的暖光池 + 主角的暖光
+  const NT = () => Math.max(0, Math.min(4, cfg.torch === undefined ? 0 : Math.round(cfg.torch)));
+  const GLOW_K = 1.9; // 暗色画面里火盆光晕的不透明度倍数（封顶 1）
   const DARK = { hemi: 0.3, sun: 0.42, fill: 0.55, exp: 0.92, lampI: 5.5, lampD: 13, torchI: 7, torchD: 11, fog: 0x060509, fogK: 0.85 };
   const _c = new T.Color(), _v = new T.Vector3(), _r = new T.Vector3(), _u = new T.Vector3(), _p = new T.Vector3();
-  const init0 = W.init;
-  W.init = function () {
-    const r = init0.apply(this, arguments);
-    for (let i = 0; i < NT; i++) {
-      const L = new T.PointLight(0xff9a48, 0, DARK.torchD, 2);
-      L.userData = { ph: G.vr() * 6.283, fl: 1 };
-      W.scene.add(L);
-      torches.push(L);
-    }
-    return r;
-  };
+  // 火盆点光：第一次画暗色画面时才建、加进场景；像素画面关掉（G.px.enable(false)）时拿出场景，场景里的灯和没加载 pixel.js 时一样。
+  // 闪烁用时间的值噪声（按灯的序号错开相位），不取随机数：默认开着时也不动画面随机数（G.vr）的序列
+  function ensureTorches() {
+    if (!torches.length)
+      for (let i = 0; i < NT(); i++) {
+        const L = new T.PointLight(0xff9a48, 0, DARK.torchD, 2);
+        L.userData = { ph: i * 2.17 + 0.4, fl: 1 };
+        torches.push(L);
+      }
+    for (const L of torches) if (L.parent !== W.scene) W.scene.add(L);
+  }
+  // W.init 里 world.js 给 W._px 赋值时场景已经建好、着色器还没预热：这时就把火盆点光加进场景，预热编出来的着色器已经带上它们，第一帧不用再编一遍
+  let pxH = null;
+  Object.defineProperty(W, '_px', {
+    configurable: true,
+    get: () => pxH,
+    set(v) {
+      pxH = v;
+      if (W.scene && W.pxRender && cfg.dark > 0 && NT()) ensureTorches();
+    },
+  });
+  function dropTorches() {
+    for (const L of torches) if (L.parent) L.parent.remove(L);
+  }
+  const hash1 = (x) => { const v = Math.sin(x * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
+  function vnoise(x) {
+    const i = Math.floor(x), f = x - i, k = f * f * (3 - 2 * f);
+    return hash1(i) * (1 - k) + hash1(i + 1) * k;
+  }
   function placeTorches(on, dt) {
     const F = W._px.fires(), P = G.player, list = (on && F && F.list) || [];
     const near = list.map((f) => ({ f, d: (f.x - P.x) * (f.x - P.x) + (f.z - P.z) * (f.z - P.z) })).filter((o) => o.d < 22 * 22).sort((a, b) => a.d - b.d);
-    for (let i = 0; i < NT; i++) {
+    for (let i = 0; i < torches.length; i++) {
       const L = torches[i], o = near[i];
       if (!o) {
         L.intensity = 0;
         continue;
       }
-      // 闪烁：低通过的画面随机数（G.vr），加一点慢的正弦
-      const u = L.userData;
-      u.fl += (0.75 + G.vr() * 0.5 - u.fl) * Math.min(1, dt * 14);
-      const t = performance.now() * 0.001;
+      // 闪烁：时间的值噪声（低通），加一点慢的正弦
+      const u = L.userData, t = performance.now() * 0.001;
+      u.fl += (0.75 + vnoise(t * 9 + u.ph * 13) * 0.5 - u.fl) * Math.min(1, dt * 14);
       L.position.set(o.f.x, (o.f.y || 0) + 1.1, o.f.z);
       L.intensity = DARK.torchI * u.fl * (0.9 + 0.1 * Math.sin(t * 5.3 + u.ph));
       L.distance = DARK.torchD;
@@ -226,13 +278,25 @@
     e.body.quaternion.copy(h.lq);
     e.body.scale.copy(h.ls);
   }
-  // 画布的像素比：放大那一步要至少 2 倍于低分辨率目标，像素才是整齐的方块（手机「低」档画布只有 341 高，比 360 的目标还小，
-  // 不改就成了缩小、糊掉）。只多一道放大的开销，场景本身画在低分辨率目标里。换算：画布高 ≥ 2 × 目标高，最多到设备像素比
+  // 画布的像素比：设备像素的行数 ÷ 整数 m（m 取最接近 cfg.h 行的那个），画布就是像素画本身，浏览器整数倍最近邻放大，像素是整齐的方块。
+  // 1280×720 桌面：640×360、放大 2 倍；iPhone 横屏 874×402 @3x：874×402、放大 3 倍。像素画面关掉时（G.px.enable(false)）由 W.resize 换回游戏自己的像素比
+  let pxM = 1;
   function pxCanvas() {
-    const R = W.renderer, v = W._px.view();
-    if (!R || !W.pxRender) return;
-    const want = Math.min(window.devicePixelRatio || 1, Math.max(v.glDpr, (2 * Math.max(90, Math.round(cfg.h))) / Math.max(1, v.vh)));
-    if (Math.abs(R.getPixelRatio() - want) > 1e-3) R.setPixelRatio(want);
+    const R = W.renderer;
+    if (!R || !W._px) return;
+    const cv = R.domElement;
+    if (!W.pxRender) {
+      if (cv.style.imageRendering) cv.style.imageRendering = '';
+      return;
+    }
+    const v = W._px.view(), dpr = window.devicePixelRatio || 1;
+    pxM = Math.max(1, Math.round((v.vh * dpr) / Math.max(90, cfg.h)));
+    const want = dpr / pxM;
+    if (Math.abs(R.getPixelRatio() - want) > 1e-4) R.setPixelRatio(want);
+    if (cv.style.imageRendering !== 'pixelated') {
+      cv.style.imageRendering = 'pixelated';
+      if (cv.style.imageRendering !== 'pixelated') cv.style.imageRendering = 'crisp-edges';
+    }
   }
   const rs0 = W.resize;
   W.resize = function () {
@@ -242,8 +306,8 @@
   };
   function pxRender() {
     const R = W.renderer, S = W.scene, cam = W.camera, H = W._px, v = H.view();
-    targets();
     pxCanvas();
+    targets();
     const now = performance.now(), dt = lastT ? Math.min(0.1, (now - lastT) / 1000) : 0.016;
     lastT = now;
     // 画面时钟：模拟在走就跟模拟时间（逐帧截图可复现）；模拟停了半秒以上（菜单、暂停）才跟真实时间，同一步里多画几次不算时间
@@ -267,7 +331,11 @@
       S.fog.color.copy(_c);
       S.background.copy(_c);
     }
+    if (dark && NT()) ensureTorches();
     placeTorches(dark, dt);
+    // 火盆光晕：不受光的加色贴片，暗色画面里调亮（画完恢复）
+    const Fx = H.fires(), glow = Fx && Fx.glow && Fx.glow.material, g0 = glow ? glow.opacity : 0;
+    if (glow && dark) glow.opacity = Math.min(1, g0 * GLOW_K);
     // 粒子按世界单位换算像素：换成低分辨率目标的高
     H.pScale.value = s0.ps * (rh / Math.max(1, v.vh * v.glDpr));
     H.aoMark.value = 1; // 角色像素在 alpha 里记 0（描边用）
@@ -341,6 +409,7 @@
     S.background.setHex(s0.bg);
     H.pScale.value = s0.ps;
     H.aoMark.value = s0.ao;
+    if (glow) glow.opacity = g0;
     for (const L of torches) L.intensity = 0; // 火盆点光只在这一帧亮（关掉 px 时原来的画面不受影响）
     // 低分辨率处理
     const u = procMat.uniforms;
@@ -373,6 +442,42 @@
     st.ms = performance.now() - now;
   };
   W.pxRender = pxRender;
+  // 像素管线自己的三个着色器（低分辨率处理、放大、拷贝）在 W.init 末尾各画一次 4×4 编好：这时首区的素材包还在路上（main.js 的 preloadZone 并行等），
+  // 编译不压在进区就绪的关键路径上。原来留到进区后的第一帧现编，软件渲染下第一帧多一秒左右
+  const init0 = W.init;
+  W.init = function () {
+    const r = init0.apply(this, arguments);
+    try {
+      const R = W.renderer, rt = (o) => new T.WebGLRenderTarget(4, 4, Object.assign({ format: T.RGBAFormat, type: T.UnsignedByteType }, o)); // check-three: ok（预热用的小目标；画场景的那一张下一行用 displayRT 包）
+      const a = W._px.displayRT(rt({ minFilter: T.NearestFilter, magFilter: T.NearestFilter }));
+      a.depthTexture = new T.DepthTexture(4, 4);
+      const b = rt({ minFilter: T.LinearFilter, magFilter: T.LinearFilter, depthBuffer: false }); // check-three: ok（预热用，不画场景）
+      const c = rt({ minFilter: T.NearestFilter, magFilter: T.NearestFilter, depthBuffer: false }); // check-three: ok（预热用，不画场景）
+      c.texture.internalFormat = 'RGBA8';
+      const u = procMat.uniforms;
+      R.setRenderTarget(a);
+      R.clear();
+      u.tCol.value = u.tAll.value = a.texture;
+      u.tDep.value = a.depthTexture;
+      quad.material = copyMat;
+      copyMat.uniforms.tSrc.value = a.texture;
+      R.setRenderTarget(c);
+      R.render(qScene, qCam);
+      quad.material = procMat;
+      R.setRenderTarget(b);
+      R.render(qScene, qCam);
+      quad.material = upMat;
+      upMat.uniforms.tSrc.value = b.texture;
+      R.setRenderTarget(null);
+      R.render(qScene, qCam);
+      R.getContext().finish();
+      for (const t of [a, b, c]) t.dispose();
+      u.tCol.value = u.tAll.value = u.tDep.value = copyMat.uniforms.tSrc.value = upMat.uniforms.tSrc.value = null;
+    } catch (e) {
+      if (window.console) console.warn('[像素画面] 着色器预热失败（第一帧再编）', e);
+    }
+    return r;
+  };
   const _v2 = new T.Vector2();
   G.px = {
     cfg,
@@ -380,6 +485,7 @@
     dark: DARK,
     palette: PAL,
     size: () => [rw, rh],
+    scale: () => pxM, // 浏览器把画布放大几倍（整数）
     set(o) {
       Object.assign(cfg, o || {});
       return Object.assign({}, cfg);
@@ -387,6 +493,7 @@
     // 实验工具用：整条像素管线开 / 关（关掉时画布像素比回到游戏自己的值）
     enable(on) {
       W.pxRender = on ? pxRender : null;
+      if (!on) dropTorches();
       W.resize();
       return !!W.pxRender;
     },
