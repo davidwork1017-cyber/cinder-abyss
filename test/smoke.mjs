@@ -1556,18 +1556,18 @@ async function mainBody() {
     });
   }
 
-  await step('人形标准骨架：游魂 / 烬骸仆从的骨骼换成标准名并按一张对照表接到关节上，手指并到手；动作包只有 23 根骨骼、5 段动作', async () => {
+  await step('人形标准骨架：游魂 / 烬骸仆从的骨骼换成标准名并按一张对照表接到关节上，手指并到手；没有外来的动作包', async () => {
     const r = await ev(() => {
       const W = G.world, S = W.std;
       const hk = W.makeMob('husk', 0xff8844, false), th = W.makeMinion('thrall');
-      const md = (e) => e.rig.cPose && e.rig.cPose.md, pk = S.pack();
+      const md = (e) => e.rig.cPose && e.rig.cPose.md, models = (window.CA_ASSETS.chars || {}).models || {};
       const out = {
         hkModel: hk.rig.cModel, thModel: th.rig.cModel, hkStd: md(hk) && md(hk).std, thStd: md(th) && md(th).std,
         hkNames: md(hk) ? md(hk).names : [], thNames: md(th) ? md(th).names : [],
-        pack: pk ? { names: pk.names, clips: Object.keys(pk.clips), prims: pk.prims.length } : null,
+        pack: { std: typeof S.pack, ual: 'ual' in models, models: Object.keys(models).sort().join(',') },
         // 手指并到手；骨架没有手关节（游魂）就再并到小臂；没有胸口关节就并到 spine
         fingerHk: S.joint('index_02_l', hk.rig.JI), fingerTh: S.joint('thumb_01_r', th.rig.JI), clavHk: S.joint('clavicle_l', hk.rig.JI), clavTh: S.joint('clavicle_l', th.rig.JI),
-        driveHk: S.drive(hk.rig), tris: [hk.rig.tris, th.rig.tris], q: W.quality(),
+        tris: [hk.rig.tris, th.rig.tris], q: W.quality(),
         // 退路（Quaternius 的 Zombie / Skeleton）：骨骼名照旧按 STD_ALIAS 的 Mixamo / Animated Monster 表换成标准名
         oldHk: S.old('husk'), oldTh: S.old('thrall'),
       };
@@ -1587,18 +1587,16 @@ async function mainBody() {
     }
     for (const [who, names] of [['仆从', r.thNames], ['仆从（退路）', r.oldTh.names]]) for (const n of ['pelvis', 'spine_03', 'neck_01', 'Head', 'upperarm_l', 'lowerarm_l', 'upperarm_r', 'lowerarm_r', 'thigh_l', 'calf_l', 'thigh_r', 'calf_r']) assert(names.includes(n), who + '缺标准骨骼 ' + n);
     assert(r.hkNames.slice().sort().join() === r.oldHk.names.slice().sort().join() && r.thNames.slice().sort().join() === r.oldTh.names.slice().sort().join(), 'AI 模型的骨骼集合应和退路的模型一样（AI_ENEMY 沿用同一套关节和动作）');
-    assert(r.pack && r.pack.names.length === 23 && r.pack.prims === 0, '动作包应是 23 根骨骼、没有网格：' + JSON.stringify(r.pack && [r.pack.names.length, r.pack.prims]));
-    assert(!r.pack.names.some((n) => /^(index|middle|ring|pinky|thumb)_|_leaf/.test(n)), '动作包里还有手指 / 末端骨骼');
-    assert(['Zombie_Idle', 'Zombie_Walk', 'Hit_Chest', 'Death01', 'Sprint'].every((c) => r.pack.clips.includes(c)) && r.pack.clips.length === 5, '动作包的动作不对：' + r.pack.clips);
+    // 动作都是自制的（「自制动作」），角色包里不再有外来的动作包
+    assert(r.pack.std === 'undefined' && !r.pack.ual, '还留着外来的动作包：' + JSON.stringify(r.pack));
     assert(r.fingerHk === 'faL' && r.fingerTh === 'hR', '手指没有并到手 / 小臂：' + r.fingerHk + ' / ' + r.fingerTh);
     assert(r.clavHk === 'spine' && r.clavTh === 'chest', '锁骨的关节不对：' + r.clavHk + ' / ' + r.clavTh);
-    assert(r.driveHk.spine === 'spine_03' && r.driveHk.head === 'Head' && r.driveHk.thL === 'thigh_l', '游魂的带动骨骼不对：' + JSON.stringify(r.driveHk));
     // 面数预算（这一步跑在测试默认的低画质：AI 模型的低档）：游魂是成群的杂兵（≤ 2500），仆从按精英一档（≤ 4000，带剑和盾）
     assert(r.tris[0] <= 2500 && r.tris[1] <= 4000, '面数超预算：' + r.tris);
     return '游魂 ' + r.hkNames.length + ' 根、仆从 ' + r.thNames.length + ' 根骨骼；三角形 ' + r.tris.join(' / ');
   });
 
-  await step('人形标准骨架·动作：游魂走路用 UAL 的 Zombie_Walk、出手叠在走路上只管上身；受击 Hit_Chest 只动上身；死亡 Death01 截短后仍是 0.6 秒', async () => {
+  await step('人形标准骨架·动作：游魂的走路是自制步态、出手叠在走路上只管上身；自制受击只动上身；自制死亡仍是 0.6 秒', async () => {
     const r = await ev(() => {
       const W = G.world;
       // A：边走边扑，B：只走，C：站着扑，D：站着受击，E：站着不动
@@ -1635,23 +1633,22 @@ async function mainBody() {
         death: rig.clips.death.dur, dieClip: E.dying && E.dying.clipDur, deathKeys: Object.keys(rig.clips.death.spec.keys),
         stride: rig.stride,
       };
-      // 步幅的期望值：动作包里记的一个周期的距离 × 动作包到游魂的缩放（按骨盆高度）
-      const pk = W.std.pack(), pb = new THREE.Vector3().setFromMatrixPosition(pk.B[pk.bi.pelvis]);
-      out.cycle = pk.clips.Zombie_Walk.ex.cycle * (rig.joints[rig.JI.root].py / pb.y);
+      // 步幅的期望值：自制步态一个周期走多远（rig.gaitStd.cycW，脚在着地段滑过的距离按它算）
+      out.cycle = rig.gaitStd ? rig.gaitStd.cycW : 0;
       const th = W.makeMinion('thrall');
       out.thHit = th.rig.hitTrack ? 1 : 0;
       W.removeEnt(th);
       for (const e of all) W.removeEnt(e);
       return out;
     });
-    assert(r.std && r.std.loco && r.std.loco[1] === 'Zombie_Walk' && r.std.hit === 'Hit_Chest' && r.std.death[0] === 'Death01', '游魂没有装上动作包的动作：' + JSON.stringify(r.std));
+    assert(r.std && r.std.own && r.std.loco && r.std.hit && r.std.death, '游魂没有装上自制动作：' + JSON.stringify(r.std));
     assert(r.legJ.length > 0 && r.lowJ === r.legJ, '扑击的腿没有让给步态（遮罩）：让出的 ' + r.lowJ + '，扑击里的腿 ' + r.legJ);
     assert(r.mask.lower.sort().join(',') === 'ftL,ftR,shL,shR,thL,thR' && !r.mask.upper.includes('thL') && r.mask.upper.includes('uaL') && r.mask.upper.includes('head'), '分区不对：' + JSON.stringify(r.mask));
     // 边走边扑：腿和只走的一样（步态），手臂和站着扑的一样（程序化出手）
     assert(r.f1.legAB < 0.01, '边走边扑时腿没有跟着走路：' + r.f1.legAB.toFixed(4));
     assert(r.f1.legAC > 0.05, '边走边扑时腿和站着扑一样，遮罩没起作用：' + r.f1.legAC.toFixed(4));
     assert(r.f1.armAC < 1e-6 && r.f1.armAB > 0.05, '边走边扑时手臂不是扑击的动作：' + r.f1.armAC.toFixed(4) + ' / ' + r.f1.armAB.toFixed(4));
-    // 受击：上身有 Hit_Chest 的变化，腿不动（不打滑）
+    // 受击：上身有自制受击的变化，腿不动（不打滑）
     assert(r.hit.length > 0 && !r.hit.some((j) => /^(th|sh|ft)|^root$/.test(j)), '受击动作应只有上身：' + r.hit);
     assert(r.f1.hitUp > 0.02 && r.f1.hitLow < 1e-6, '受击：上身变化 ' + r.f1.hitUp.toFixed(4) + '，腿变化 ' + r.f1.hitLow.toFixed(4));
     assert(r.thHit === 1, '烬骸仆从没有装上受击动作');
@@ -1662,88 +1659,94 @@ async function mainBody() {
     return '腿差 ' + r.f1.legAB.toFixed(4) + '，受击上身 ' + r.f1.hitUp.toFixed(3) + '，一个周期 ' + (2 * Math.PI / r.stride).toFixed(2) + ' 米';
   });
 
-  await step('人形标准骨架·打磨：游魂追人（5 米 / 秒）时腿换成跑步、播放倍率 0.8–1.7；倒地时骨盆水平不挪（< 0.1 米）；脊柱→头的连线和动作包差 < 5°', async () => {
+  await step('自制动作·打磨：游魂追人（5 米 / 秒）时腿换成跑步；走 / 跑着地的脚钉在地上（< 0.03 米 / 秒）；倒地时骨盆水平不挪（< 0.1 米）；喷吐者脚尖钉地、蓄力时前腿抬起；蓄力 / 出手 / 死亡的时长和命中帧不变', async () => {
     const r = await ev(() => {
-      const W = G.world, V3 = THREE.Vector3, Q = THREE.Quaternion, pk = W.std.pack(), TAU = 2 * Math.PI;
-      const mk = () => { const e = W.makeMob('husk', 0xff8844, false); W.setEnt(e, 0, 0, 0); e.phase = e.clock = e.walk = 0; return e; };
+      const W = G.world, V3 = THREE.Vector3, TAU = 2 * Math.PI;
+      const mk = (k) => { const e = W.makeMob(k || 'husk', 0xff8844, false); W.setEnt(e, 0, 0, 0); e.phase = e.clock = e.walk = 0; return e; };
       const jp = (e, j) => { const M = e.mdl, m = e.rig.JI[j] * 12; return new V3(M[m + 3], M[m + 7], M[m + 11]); };
-      const out = { gait: [], death: [], seg: [] };
-      // 1. 步态：按速度走 4 秒，量相位推进得多快 × 腿上那段动作的原长 = 播放倍率（相位：ent.gPh；没有时按 ent.walk / 2π）
-      const ph = (e) => (e.gPh !== undefined ? e.gPh : e.walk / TAU);
+      const wp = (e, i) => { const M = e.mdl; e.group.updateMatrixWorld(true); return new V3(M[i * 12 + 3], M[i * 12 + 7], M[i * 12 + 11]).applyMatrix4(e.group.matrixWorld); };
+      // 着地的脚 / 脚尖（离最低那个 2 厘米以内、上一帧也在地上）每帧的水平移动速度，取中位数（米 / 秒）
+      const slip = (rec) => {
+        const v = [];
+        for (let f = 1; f < rec.length; f++) {
+          let lo = 1e9;
+          for (const p of rec[f]) lo = Math.min(lo, p[1]);
+          for (let i = 0; i < rec[f].length; i++) if (rec[f][i][1] < lo + 0.02 && rec[f - 1][i][1] < lo + 0.03) v.push(Math.hypot(rec[f][i][0] - rec[f - 1][i][0], rec[f][i][2] - rec[f - 1][i][2]) * 60);
+        }
+        v.sort((x, y) => x - y);
+        return v.length ? v[Math.floor(v.length / 2)] : 99;
+      };
+      const out = { gait: [], death: [], slip: {} };
+      // 1. 步态：按速度走 4 秒；相位（ent.gPh）每米推进 1 / 一个周期的距离；跑步的混合比例；着地的脚不滑
       for (const spd of [1.4, 5]) {
-        const e = mk(), g = e.rig.gaitStd;
+        const e = mk(), g = e.rig.gaitStd, rec = [];
         let z = 0, p0 = 0;
         for (let i = 0; i < 300; i++) {
           z += spd / 60; W.setEnt(e, 0, z, 0); W.animEnt(e, 1 / 60, true);
-          if (i === 59) p0 = ph(e);
+          if (i === 59) p0 = e.gPh;
+          if (i >= 60) rec.push(e.rig.feet.map((f) => wp(e, f).toArray()));
         }
-        const leg = g && g.w(e.spd) >= 0.5 ? g.run : 'Zombie_Walk';
         out.runJ = g && g.runJ;
         out.lower = e.rig.mask.lower;
-        out.gait.push({ spd, leg, w: g ? g.w(e.spd) : 0, rate: ((ph(e) - p0) / 4) * pk.clips[leg].dur, perM: (ph(e) - p0) / (spd * 4), cyc: g ? g.cyc(e.spd) : TAU / e.rig.stride });
+        out.gait.push({ spd, w: g ? g.w(e.spd) : -1, perM: (e.gPh - p0) / (spd * 4), cyc: g ? g.cyc(e.spd) : 0, cycR: g ? g.cycR : 0 });
+        out.slip['游魂 ' + spd] = slip(rec);
         W.removeEnt(e);
       }
-      // 2. 倒地：站着 / 跑着死，骨盆（root 关节）从死前一帧到倒地结束的水平位移；骨盆落到地上、头摔出去（倒地还看得出来）
+      // 2. 倒地：站着 / 跑着死，骨盆（root 关节）从死前一帧到倒地结束的水平位移；骨盆落到地上、头摔出去；倒地过程中脚不扎进地里
       for (const spd of [0, 5]) {
         const e = mk();
         let z = 0;
         for (let i = 0; i < 90; i++) { if (spd) { z += spd / 60; W.setEnt(e, 0, z, 0); } W.animEnt(e, 1 / 60, !!spd); }
         const p0 = jp(e, 'root'), h0 = jp(e, 'head');
         W.play(e, 'death', { hold: true });
-        for (let i = 0; i < 60; i++) W.animEnt(e, 1 / 60, false);
+        let footLo = 9;
+        for (let i = 0; i < 60; i++) { W.animEnt(e, 1 / 60, false); for (const f of e.rig.feet) footLo = Math.min(footLo, jp(e, e.rig.joints[f].name).y); }
         const p1 = jp(e, 'root'), h1 = jp(e, 'head');
-        out.death.push({ spd, disp: Math.hypot(p1.x - p0.x, p1.z - p0.z), y: p1.y, head: h1.distanceTo(h0) });
+        out.death.push({ spd, disp: Math.hypot(p1.x - p0.x, p1.z - p0.z), y: p1.y, head: h1.distanceTo(h0), footLo, ankle: e.rig.ankle });
         W.removeEnt(e);
       }
-      // 3. 重定向：同一动作时刻，游魂 spine→head 两个枢轴的连线 vs 动作包 spine_01→neck_01 的连线（站立 4 个时刻、慢走 4 个相位）
-      const packAt = (cn, t) => {
-        const c = pk.clips[cn], L = pk.loc.map((l) => ({ t: l.t.slice(), q: l.q.slice() }));
-        const u = Math.min(c.n - 1.0001, Math.max(0, (t / c.dur) * (c.n - 1))), i0 = Math.floor(u), fr = u - i0;
-        for (const h of c.ch) {
-          if (h.path === 'rotation') { const qa = new Q().fromArray(h.v, i0 * 4), qb = new Q().fromArray(h.v, i0 * 4 + 4); qa.slerp(qb, fr); L[h.b].q = [qa.x, qa.y, qa.z, qa.w]; }
-          else if (h.path === 'translation') { const k = i0 * 3; L[h.b].t = [0, 1, 2].map((j) => h.v[k + j] + (h.v[k + 3 + j] - h.v[k + j]) * fr); }
-        }
-        const M = [];
-        for (const b of pk.order) { const m = new THREE.Matrix4().compose(new V3().fromArray(L[b].t), new Q().fromArray(L[b].q), new V3(1, 1, 1)); M[b] = pk.parent[b] < 0 ? m : M[pk.parent[b]].clone().multiply(m); }
-        return (n) => new V3().setFromMatrixPosition(M[pk.bi[n]]);
-      };
-      const deg = (e, pw) => {
-        const a = jp(e, 'head').sub(jp(e, 'spine')).normalize(), b = pw('neck_01').sub(pw('spine_01')).normalize();
-        return (Math.acos(Math.max(-1, Math.min(1, a.dot(b)))) * 180) / Math.PI;
-      };
-      const e = mk();
-      for (const t of [0.2, 0.55, 0.9, 1.25]) {
-        e.clock = t - 1e-6; e.mv = 0; e.clip = null; e.fadeT = e.fadeDur = 1;
-        W.animEnt(e, 1e-6, false);
-        out.seg.push(['站立 ' + t, deg(e, packAt('Zombie_Idle', t % pk.clips.Zombie_Idle.dur))]);
+      // 3. 喷吐者：走 3 秒，着地的脚尖不滑；蓄力定格时两条前腿的脚尖离地、身子前半昂起
+      {
+        const e = mk('spitter'), rec = [];
+        let z = 0;
+        for (let i = 0; i < 240; i++) { z += 4.2 / 60; W.setEnt(e, 0, z, 0); W.animEnt(e, 1 / 60, true); if (i >= 60) rec.push(W.ao.tips(e)); }
+        out.slip['喷吐者 4.2'] = slip(rec);
+        W.removeEnt(e);
+        const s = mk('spitter');
+        for (let i = 0; i < 40; i++) W.animEnt(s, 1 / 60, false);
+        const t0 = W.ao.tips(s);
+        W.play(s, 'windup', { dur: 0.45 });
+        for (let i = 0; i < 40; i++) W.animEnt(s, 1 / 60, false);
+        const t1 = W.ao.tips(s), L = s.rig.aoLegs;
+        out.wind = { front: L.map((l, i) => (l.i === 0 ? t1[i][1] - t0[i][1] : null)).filter((v) => v !== null), back: L.map((l, i) => (l.i >= 2 ? Math.abs(t1[i][1] - t0[i][1]) : null)).filter((v) => v !== null), pitch: s.out[s.rig.J.root] };
+        const c = s.rig.clips;
+        out.spTiming = [c.windup.dur, c.windup.hold, c.attack.dur, c.attack.k0, W.clipLead(s, 'attack'), c.death.dur, c.death.hold];
+        W.removeEnt(s);
       }
-      for (const k of [0, 0.25, 0.5, 0.75]) {
-        e.mv = 1; e.spd = 0; e.walk = k * TAU; e.gWalk = undefined; e.clip = null; e.fadeT = e.fadeDur = 1;
-        W.animEnt(e, 1e-6, false);
-        out.seg.push(['慢走 ' + k, deg(e, packAt('Zombie_Walk', k * pk.clips.Zombie_Walk.dur))]);
-      }
-      out.chord = W.std.chord ? W.std.chord(e.rig) : null;
-      W.removeEnt(e);
-      const th = W.makeMinion('thrall');
-      out.thChord = W.std.chord ? W.std.chord(th.rig) : null;
-      W.removeEnt(th);
+      const hk = mk();
+      out.hkTiming = [hk.rig.clips.windup.dur, hk.rig.clips.attack.dur, hk.rig.clips.attack.k0, hk.rig.clips.death.dur];
+      W.removeEnt(hk);
       return out;
     });
     const [slow, fast] = r.gait;
-    // 慢走仍是 Zombie_Walk 按原速左右（1.4 米 / 秒 ≈ 原速）；追人时腿是跑步，倍率不再是 3.5 倍
-    assert(slow.leg === 'Zombie_Walk' && slow.w === 0 && slow.rate > 0.8 && slow.rate < 1.25, '慢走的步态不对：' + JSON.stringify(slow));
-    assert(fast.leg !== 'Zombie_Walk' && fast.w === 1 && fast.rate >= 0.8 && fast.rate <= 1.7, '5 米 / 秒时腿上动作的播放倍率应在 0.8–1.7：' + JSON.stringify(fast));
-    // 跑步只换骨盆和腿，上身仍是 Zombie_Walk 的佝偻、前伸（不能混进动作包的绑定姿态）
+    // 慢走是走路（跑步混合为 0），追人时腿完全是跑步
+    assert(slow.w === 0 && fast.w === 1 && fast.cyc === fast.cycR && fast.cycR > slow.cyc, '步态混合不对：' + JSON.stringify(r.gait));
+    // 跑步只换骨盆和腿，上身仍是走路的佝偻、前伸
     assert(r.runJ && r.runJ.length > 1 && r.runJ.every((j) => j === 'root' || r.lower.includes(j)), '跑步动作带了上身的关节：' + JSON.stringify(r.runJ));
     // 相位跟着走过的距离：每米推进 1 / 一个周期的距离（脚不打滑）
     for (const g of r.gait) assert(Math.abs(g.perM * g.cyc - 1) < 0.02, '步态相位没有按走过的距离推进：' + JSON.stringify(g));
+    for (const k in r.slip) assert(r.slip[k] < 0.03, k + ' 米 / 秒：着地的脚在滑（中位数 ' + r.slip[k].toFixed(3) + ' 米 / 秒，应 < 0.03）');
     for (const d of r.death) {
       assert(d.disp < 0.1, (d.spd ? '跑着' : '站着') + '死时骨盆水平挪了 ' + d.disp.toFixed(3) + ' 米（应 < 0.1）');
       assert(d.y < 0.45 && d.head > 0.6, '倒地不明显：骨盆高 ' + d.y.toFixed(2) + '，头移动 ' + d.head.toFixed(2));
+      assert(d.footLo > d.ankle - 0.12, '倒地时脚扎进地里：踝最低 ' + d.footLo.toFixed(3) + ' 米');
     }
-    for (const [k, v] of r.seg) assert(v < 5, k + '：脊柱→头的连线和动作包差 ' + v.toFixed(1) + '°（应 < 5°）');
-    assert(r.chord && r.chord.spine && r.chord.spine.join() === 'spine_01,neck_01' && Object.keys(r.thChord).length === 0, '连线校正的对照不对：' + JSON.stringify([r.chord, r.thChord]));
-    return '5 米 / 秒倍率 ' + fast.rate.toFixed(2) + '（' + fast.leg + '），倒地位移 ' + r.death.map((d) => d.disp.toFixed(3)).join(' / ') + ' 米，连线最大差 ' + Math.max(...r.seg.map((x) => x[1])).toFixed(1) + '°';
+    // 喷吐者蓄力是读招的提示：两条前腿的脚尖抬起 ≥ 0.25 米，后两对腿不离地（< 0.03），身子前半昂起（root.rx < −0.25）
+    assert(r.wind.front.length === 2 && r.wind.front.every((v) => v >= 0.25) && r.wind.back.every((v) => v < 0.03) && r.wind.pitch < -0.25, '喷吐者的蓄力姿势看不出来：' + JSON.stringify(r.wind));
+    // 时长、命中帧和以前一样（模拟按 clipLead 提前播出手、按死亡时长掉落）
+    assert(JSON.stringify(r.spTiming.map((v) => (typeof v === 'number' ? +v.toFixed(4) : v))) === JSON.stringify([0.45, true, 0.55, 0.42, 0.231, 0.75, true]), '喷吐者动作的时长变了：' + JSON.stringify(r.spTiming));
+    assert(JSON.stringify(r.hkTiming) === JSON.stringify([0.35, 0.4, 0.3, 0.6]), '游魂动作的时长变了：' + JSON.stringify(r.hkTiming));
+    return '着地滑动 ' + Object.entries(r.slip).map(([k, v]) => k + ' ' + v.toFixed(3)).join('，') + ' 米 / 秒；倒地位移 ' + r.death.map((d) => d.disp.toFixed(3)).join(' / ') + ' 米；蓄力前腿抬 ' + r.wind.front.map((v) => v.toFixed(2)).join(' / ') + ' 米';
   });
 
   await step('镜头与远程怪：脚下能看到 7.5 以上、头顶 9.5 以上（卡通风格的近镜头）；屏幕下方画面外的喷吐者先走进画面再开火', async () => {

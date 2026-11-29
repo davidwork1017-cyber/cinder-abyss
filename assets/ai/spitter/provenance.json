@@ -1,5 +1,5 @@
 {
- "_comment": "喷吐者的 AI 生成外观（ai3d-spitter）的来源记录。源 GLB、概念图都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）。生成：art/ai/char_rig.py 按 art/ai/char/spitter_a03.json 的参数，把源模型贴到 Spider（Easy Enemy）原来的骨架上，写出 assets/ai/spitter/spitter.glb（骨骼、蒙皮、绑定姿态和动作取自 assets/quaternius-easy-enemy/Spider.glb）；chars 包里的 spider 指向它。",
+ "_comment": "喷吐者的 AI 生成外观（ai3d-spitter）的来源记录。源 GLB、概念图都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）。生成：art/ai/char_rig.py 按 art/ai/char/spitter_a03.json 的参数，把源模型贴到 Spider（Easy Enemy）原来的骨架上，写出 assets/ai/spitter/spitter.glb（骨骼、绑定姿态取自 assets/quaternius-easy-enemy/Spider.glb；anim-own 起用 --anims 0 写，不带动作，游戏里的动作是 js/world.js「自制动作」按骨架现算的）；chars 包里的 spider 指向它。",
  "id": "chars/spider",
  "title": "喷吐者（八条腿的蜘蛛形小怪，冷橄榄绿的甲壳，腹背上四个发光囊）",
  "source": {
@@ -113,14 +113,14 @@
   "audit": "编排者笔记 notes/ai3d/licence-audit.md：生成流程 CLEAR",
   "generation": "ComfyUI GPL-3.0（工具）、Z-Image Turbo / Qwen3-4B / VAE Apache-2.0、TRELLIS.2 / BiRefNet / MoGe-2 MIT、DINOv3 License（NAF Apache-2.0）：都不限制输出、不禁止商用、不要求在输出上署名",
   "rigging": "不用自动蒙皮：按段刚性绑定到原来的骨架上",
-  "skeleton_and_clips": "骨骼、绑定姿态和 5 段动作（Spider_Idle / Walk / Attack / Death / Jump）原样取自 Quaternius Easy Enemy 的 Spider（CC0，assets/quaternius-easy-enemy/License_EasyEnemy.txt）；换成自己的动作以后，char_rig.py --anims 0 写不带动作的版本，再去掉这个包",
+  "skeleton_and_clips": "骨骼和绑定姿态原样取自 Quaternius Easy Enemy 的 Spider（CC0，assets/quaternius-easy-enemy/License_EasyEnemy.txt），这个包因此留着（char_rig.py 从 Spider.glb 读骨架）。原来拷来的 5 段动作（Spider_Idle / Walk / Attack / Death / Jump）从 anim-own 起不再带：char_rig.py --anims 0 写不带动作的版本，动作改用 js/world.js「自制动作」",
   "re_review": "换生成流程 / 权重或者商业发行之前重新审一遍"
  },
  "processing": {
   "script": "art/ai/char_rig.py（+ art/ai/char_fit.py；读 / 减面 / 取样 / 调色调 art/ai/golem_rig.py 的函数）",
   "spec": "art/ai/char/spitter_a03.json",
   "blender": "5.2.4 LTS",
-  "command": "blender -b --factory-startup --python-exit-code 1 --python art/ai/char_rig.py -- --spec art/ai/char/spitter_a03.json --out assets/ai/spitter/spitter.glb",
+  "command": "blender -b --factory-startup --python-exit-code 1 --python art/ai/char_rig.py -- --spec art/ai/char/spitter_a03.json --out assets/ai/spitter/spitter.glb --anims 0",
   "fit": {
    "assign": {
     "BackLegL": 2,
@@ -172,10 +172,10 @@
     }
    ]
   },
-  "format": "和 convert-chars 的 GLB 一样的结构；位置 float32、骨骼 / 权重 / 颜色 8 位（权重四个加起来 255），位置 + 骨骼 + 权重相同的角并成一个顶点（颜色取平均），带索引；身体 1411 个顶点、囊 179 个；GLB 287 KB（其中 155 KB 是拷来的 5 段动作）"
+  "format": "和 convert-chars 的 GLB 一样的结构；位置 float32、骨骼 / 权重 / 颜色 8 位（权重四个加起来 255），位置 + 骨骼 + 权重相同的角并成一个顶点（颜色取平均），带索引；身体 1411 个顶点、囊 179 个；GLB 66 KB（anim-own 起不带动作；以前 287 KB，其中 155 KB 是拷来的 5 段动作）"
  },
  "outputs": {
-  "assets/ai/spitter/spitter.glb": "61eb5600c9e263c6c41b8783b7b11cbaddd40693e2580c041d3f0a8cde0a1325"
+  "assets/ai/spitter/spitter.glb": "dc0a2f7c1f8f59d0d17ae1dd6c42ed72cf048a1daa17a2bb76728765072977dd"
  },
  "review": {
   "resemblance": "通用的八条腿蜘蛛形怪：头小、腹大，腹背一排发光囊。提示词没有提任何游戏或作品；没有和已知游戏素材或 IP 的造型、配色、标志对得上的地方。",
