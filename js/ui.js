@@ -8240,7 +8240,8 @@
   //     或让开连击计数后会挤到区域名那一列的，挪进道里。
   //   道（没有按钮的那一边：右手在左边、区域名下面；左手在右边、小地图 / 追踪条下面）：挪过来的旁白卡 / 提示卡 → 大字提示（和它下面的一串）→ toast → 拾取记录。
   //     顶 = 量出来的下沿 + 6（渊印那一排小签、副标题折行都算），每一项宽到旁边中间一格 / 连击计数的边 − 8，最多 300 px；底 = 这一边最高的按钮。
-  //     放不下时先少放拾取记录的行（feedFit，按要紧程度挤），大字提示、toast 不让；卡片也放不下就先等着（旁白卡停住计时，提示卡先藏起来）。
+  //     放不下时先少放拾取记录的行（feedFit，按要紧程度挤），大字提示、toast 不让。卡片（不压摇杆区、按钮簇外框）依次试：中间一格 → 道 → 另一边那一列 →
+  //     没在打时照旧留在中间一格（碰到玩家也行，和原来一样）→ 打着时先等着（旁白卡停住计时，提示卡先藏起来、计时也停住）。
   //   详见 docs/ui.md「提示的摆放」
   // 桌面：中间一列 首领条 → 事件条 → toast；大字提示排在玩家脚下（不再盖在角色身上），旁白卡让到它下面；提示卡排在区域名 / 按键提示下面。
   // 只在有东西出现 / 收起 / 换字、改尺寸、转方向时重排（MutationObserver + resize），每帧不量布局；
@@ -8310,9 +8311,15 @@
       for (const e of document.querySelectorAll('[data-tb], #t-f.on')) if (mlShown(e)) btns.push(box(e));
       const cb = document.getElementById('combo');
       const combo = cb && cb.classList.contains('on') ? box(cb) : null;
+      // 卡片（提示卡点得到、旁白卡也是一整块）还不能压摇杆区和整个按钮簇的外框：压上去会抢摇杆 / 按钮的点按
+      const stE = document.getElementById('t-stick');
+      const stick = stE && mlShown(stE) ? box(stE) : null;
+      const clu = btns.length ? btns.reduce((u, k) => ({ l: Math.min(u.l, k.l), t: Math.min(u.t, k.t), r: Math.max(u.r, k.r), b: Math.max(u.b, k.b) })) : null;
+      const cardOK = (bx, overOK) => (overOK || !mlHit(bx, torso)) && !mlHit(bx, stick) && !mlHit(bx, clu) && !btns.some((k) => mlHit(bx, k));
       const top = document.getElementById('t-top');
       const zr = box(document.getElementById('zone-box'));
       const bossOn = !!(boss && boss.classList.contains('on'));
+      const fight = bossOn || !!combo || !!(enc && enc.classList.contains('on')); // 在打：这几样都看得见（DOM 上看得到，变了会重排）
       const br = bossOn ? box(boss) : null;
       let y = top ? box(top).b + 2 : 56;
       const centre = [];
@@ -8331,7 +8338,8 @@
         let dx = 0;
         if (combo && y < combo.b && y + h > combo.t && r > combo.l - ML_GAP) dx = combo.l - ML_GAP - r;
         const bx = { l: l + dx, r: r + dx, t: y, b: y + h };
-        if (card && (bx.l < zr.r + ML_GAP || mlHit(bx, torso) || btns.some((k) => mlHit(bx, k)))) return false;
+        if (card && (bx.l < zr.r + ML_GAP || !cardOK(bx, card === 'over'))) return false;
+        if (card === 'over' && mlHit(bx, torso)) info.over = (info.over || []).concat(e.id);
         mlSet(e, 'top', Math.round(y) + 'px');
         mlSet(e, 'translate', dx ? Math.round(dx) + 'px 0' : '');
         centre.push(Object.assign({ n: e.id }, bx));
@@ -8349,55 +8357,59 @@
         if (!place(coach, true)) lane.push(coach);
       } else mlSet(coach, 'top', '');
       if (coach && coach.dataset.wait && !lane.includes(coach)) delete coach.dataset.wait;
-      // 道：在没有按钮的那一边。右手（按钮在右下）：左边，区域名下面；左手（t-mirror，按钮在左下）：右边，小地图 / 追踪条 / 连击计数下面。
-      // 首领条亮着时道从它下面开始（不然整条道都只能到首领条左沿那么宽）
+      // 两边的列：左边从区域名下面开始，右边从小地图 / 追踪条下面开始；首领条亮着时都从它下面开始（不然整列都只能到首领条的边那么宽）。
+      // 道是没有按钮的那一边（右手：左边；左手 t-mirror：右边）；卡片在道里也放不下时试另一边（data-lane="alt"）
       const fr = mlFrame(feed);
-      let ly, x0, x1;
-      if (!mirror) {
-        x0 = fr.left;
-        x1 = x0 + Math.min(300, vw * 0.42);
-        ly = zr.b + ML_GAP;
-      } else {
-        const q = document.getElementById('quest');
-        const mm = G.world.mmTouch;
-        x1 = mm ? mm.x + 172 * mm.k : vw - 8;
-        x0 = x1 - Math.min(300, vw * 0.42);
-        ly = mm ? mm.y + 172 * mm.k + ML_GAP : 0;
-        if (q && q.classList.contains('on')) {
-          const qb = [...q.querySelectorAll('.q-k, .q-goal')].filter((k) => k.getClientRects().length && getComputedStyle(k).display !== 'none').map(mlFrame);
-          for (const k of qb) ly = Math.max(ly, k.bottom + ML_GAP);
-        }
+      const q = document.getElementById('quest');
+      const mm = G.world.mmTouch;
+      const colL = { right: false, x0: mirror ? zr.l : fr.left, top: zr.b + ML_GAP };
+      colL.x1 = colL.x0 + Math.min(300, vw * 0.42);
+      const colR = { right: true, x1: mm ? mm.x + 172 * mm.k : vw - 8, top: mm ? mm.y + 172 * mm.k + ML_GAP : 0 };
+      colR.x0 = colR.x1 - Math.min(300, vw * 0.42);
+      if (q && q.classList.contains('on')) {
+        const qb = [...q.querySelectorAll('.q-k, .q-goal')].filter((k) => k.getClientRects().length && getComputedStyle(k).display !== 'none').map(mlFrame);
+        for (const k of qb) colR.top = Math.max(colR.top, k.bottom + ML_GAP);
       }
-      if (br) ly = Math.max(ly, br.b + ML_GAP);
-      // 连击计数也挡道（左手时道在它那一边）：它旁边那一段道收窄，不用整条道都排到它下面
+      // 连击计数也挡（在右边）：它旁边那一段收窄，不用整列都排到它下面
       const obst = combo ? centre.concat([Object.assign({ n: 'combo' }, combo)]) : centre;
-      // 每一项的宽：它那一段高度里旁边有中间一格的东西，就到那东西的边 − 8 为止；下面没东西挡着就是整条道宽
-      const W0 = Math.max(120, Math.round(x1 - x0));
-      const laneW = (t, b) => {
-        let a0 = x0, a1 = x1;
-        for (const c of obst)
-          if (c.b > t && c.t < b) {
-            if (!mirror) a1 = Math.min(a1, c.l - 8);
-            else a0 = Math.max(a0, c.r + 8);
-          }
-        return Math.max(120, Math.round(a1 - a0));
-      };
-      const fit = (e, t) => {
-        e.style.setProperty('--lane-w', W0 + 'px');
+      for (const c of [colL, colR]) {
+        if (br) c.top = Math.max(c.top, br.b + ML_GAP);
+        c.W0 = Math.max(120, Math.round(c.x1 - c.x0));
+        // 每一项的宽：它那一段高度里旁边有中间一格的东西（连击计数），就到那东西的边 − 8 为止
+        c.w = (t, b) => {
+          let a0 = c.x0, a1 = c.x1;
+          for (const o of obst)
+            if (o.b > t && o.t < b) {
+              if (!c.right) a1 = Math.min(a1, o.l - 8);
+              else a0 = Math.max(a0, o.r + 8);
+            }
+          return Math.max(120, Math.round(a1 - a0));
+        };
+        // 底：这一列里最高的按钮上沿（F 键也算），没有按钮就到画面底边上 10 px
+        c.floor = vh - 10;
+        for (const k of btns) if (k.r > c.x0 && k.l < c.x1 && k.b > c.top) c.floor = Math.min(c.floor, k.t - ML_GAP);
+        c.y = c.top;
+      }
+      const ln = mirror ? colR : colL, alt = mirror ? colL : colR;
+      let ly = ln.top;
+      const W0 = ln.W0;
+      const laneW = ln.w;
+      const floor = ln.floor;
+      const lx0 = ln.x0, lx1 = ln.x1;
+      const fit = (e, t, c) => {
+        c = c || ln;
+        e.style.setProperty('--lane-w', c.W0 + 'px');
         let h = e.offsetHeight;
-        const w = laneW(t, t + h);
-        if (w < W0) {
+        const w = c.w(t, t + h);
+        if (w < c.W0) {
           e.style.setProperty('--lane-w', w + 'px');
           h = e.offsetHeight;
         }
         ml.styled.add(e);
-        return h;
+        return { h, w: Math.min(w, c.W0) };
       };
-      // 道的底：这一边最高的按钮上沿（F 键也算），没有按钮就到画面底边上 10 px
-      let floor = vh - 10;
-      const lx0 = mirror ? x1 - W0 : x0, lx1 = mirror ? x1 : x0 + W0;
-      for (const k of btns) if (k.r > lx0 && k.l < lx1 && k.b > ly) floor = Math.min(floor, k.t - ML_GAP);
-      // 先排要紧的（大字提示、toast 不让），挪进来的卡片放得下才进道，放不下留在中间一格
+      const colBox = (c, t, f) => (c.right ? { l: c.x1 - f.w, r: c.x1, t, b: t + f.h } : { l: c.x0, r: c.x0 + f.w, t, b: t + f.h });
+      // 先排要紧的（大字提示、toast 不让），挪进来的卡片放得下才进道
       const firm = [];
       if (big && big.classList.contains('on') && !big.classList.contains('out')) firm.push(big);
       else mlSet(big, 'top', '');
@@ -8406,29 +8418,46 @@
       if (!panel && toasts.children.length) firm.push(toasts);
       else mlSet(toasts, 'top', '');
       let need = 0;
-      for (const e of firm) need += fit(e, ly) + ML_GAP;
+      for (const e of firm) need += fit(e, ly).h + ML_GAP;
       const items = [];
       let narrWait = false;
       for (const c of lane) {
         mlLane(c, true);
-        const h = fit(c, ly);
-        if (ly + h + need > floor) {
-          // 道里也放不下：先等着，有地方了再出来（旁白卡停住计时；提示卡藏起来，和旁白卡放着时它让开一样）
-          mlLane(c, false);
-          c.style.removeProperty('--lane-w');
-          mlSet(c, 'top', '');
-          if (c === narr) narrWait = true;
-          else if (c.dataset.wait !== '1') c.dataset.wait = '1';
-          info.wait = (info.wait || []).concat(c.id);
+        const f = fit(c, ly);
+        if (ly + f.h + need <= floor && cardOK(colBox(ln, ly, f))) {
+          if (c === coach && coach.dataset.wait) delete coach.dataset.wait;
+          items.push(c);
           continue;
         }
-        if (c === coach && coach.dataset.wait) delete coach.dataset.wait;
-        items.push(c);
+        // 另一边那一列（左手时是区域名下面，右手时是追踪条下面）
+        if (c.dataset.lane !== 'alt') c.dataset.lane = 'alt';
+        const fa = fit(c, alt.y, alt);
+        if (alt.y + fa.h <= alt.floor && cardOK(colBox(alt, alt.y, fa))) {
+          mlSet(c, 'top', Math.round(alt.y) + 'px');
+          info.alt = (info.alt || []).concat(c.id);
+          alt.y += fa.h + ML_GAP;
+          if (c === coach && coach.dataset.wait) delete coach.dataset.wait;
+          continue;
+        }
+        // 哪儿都放不下：没在打（没有连击计数、首领条、事件条）时照旧留在中间一格，哪怕碰到玩家（和原来一样，几秒就收起）；
+        // 打着的时候先等着，有地方了再出来（旁白卡停住计时；提示卡藏起来、计时也停住，和旁白卡放着时它让开一样）
+        mlLane(c, false);
+        c.style.removeProperty('--lane-w');
+        if (!fight && place(c, 'over')) {
+          if (c === coach && coach.dataset.wait) delete coach.dataset.wait;
+          continue;
+        }
+        mlSet(c, 'top', '');
+        if (c === narr) narrWait = true;
+        else if (c.dataset.wait !== '1') c.dataset.wait = '1';
+        info.wait = (info.wait || []).concat(c.id);
       }
       ml.narrWait = narrWait;
+      // 旁白卡等着时提示卡也等着（平时旁白卡放着它就让开；等着的旁白卡是 held，不再把它藏起来）
+      if (narrWait && coach && coach.classList.contains('on') && coach.dataset.wait !== '1') coach.dataset.wait = '1';
       items.push(...firm);
       for (const e of items) {
-        const h = fit(e, ly);
+        const h = fit(e, ly).h;
         mlSet(e, 'top', Math.round(ly) + 'px');
         info.lane.push(e.id);
         ly += h + (e === toasts ? 3 : ML_GAP);
@@ -9161,7 +9190,7 @@
         coachHide(now);
         return;
       }
-      if (!st.paused) coach.t += dt;
+      if (!st.paused && !el.coach.dataset.wait) coach.t += dt; // msg-layout：手机上提示卡等着出来时（data-wait）不算亮着的时间
       // 需要清静的提示：打起来了就收起（已经算看过）
       if (h.calm && !st.paused && inFight()) {
         coach.fightT += dt;

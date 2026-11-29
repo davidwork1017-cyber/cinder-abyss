@@ -205,6 +205,17 @@ export function msgProbe(arg) {
       if (hud[i].n.startsWith('按钮') && hud[j].n.startsWith('按钮')) continue;
       if (area(hud[i].b, hud[j].b) > 0.5) hits.push({ k: 'fixed', a: hud[i].n, b: hud[j].n, ov: ov(hud[i].b, hud[j].b), A: R(hud[i].b), B: R(hud[j].b) });
     }
+  // 触屏：提示卡点得到（pointer-events: auto），还不能压摇杆区和整个按钮簇的外框（压上去会抢摇杆 / 按钮的点按）
+  if (touch) {
+    const st = document.getElementById('t-stick');
+    const bs = hud.filter((h) => h.n.startsWith('按钮')).map((h) => h.b);
+    const clu = bs.length ? uni(bs) : null;
+    for (const m of msg) {
+      if (!m.e || getComputedStyle(m.e).pointerEvents === 'none') continue;
+      if (st && vis(st) && area(m.b, box(st)) > 0.5) hits.push({ k: 'hud', a: m.n, b: '摇杆区', ov: ov(m.b, box(st)), A: R(m.b), B: R(box(st)) });
+      if (clu && area(m.b, clu) > 0.5) hits.push({ k: 'hud', a: m.n, b: '按钮簇外框', ov: ov(m.b, clu), A: R(m.b), B: R(clu) });
+    }
+  }
   // 触屏：按钮没被提示盖住
   if (touch)
     for (const h of hud) {
@@ -231,6 +242,8 @@ export function msgProbe(arg) {
 
 // 判：提示压固定 HUD（hud）、压别的提示（msg）、压玩家身体（player）、出画面（out）、盖住按钮中心（tap）都不合格；
 // fixed（固定 HUD 互相压）和 body（只压到头脚）只记下来
+// 例外：没在打的时候，提示卡 / 旁白卡哪儿都放不下（矮屏的长提示），照旧留在中间一格碰到玩家（msgLayout 记在 info.over 里，和原来一样几秒就收起）
 export function msgJudge(r, where) {
-  return r.hits.filter((h) => ['hud', 'msg', 'player', 'out', 'tap'].includes(h.k)).map((h) => where + '：' + h.a + ' [' + h.A + '] × ' + h.b + ' [' + h.B + '] ' + h.ov);
+  const over = ((r.info && r.info.over) || []).map((id) => (id === 'coach' ? '提示卡' : id === 'narr' ? '旁白卡' : id));
+  return r.hits.filter((h) => ['hud', 'msg', 'player', 'out', 'tap'].includes(h.k) && !(h.k === 'player' && over.includes(h.a))).map((h) => where + '：' + h.a + ' [' + h.A + '] × ' + h.b + ' [' + h.B + '] ' + h.ov);
 }

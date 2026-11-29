@@ -4625,6 +4625,11 @@ html.touch-ui.t-mirror #big-toast-stack { text-align: right; }
 html.touch-ui.t-mirror #big-toast-stack .bts-row { padding: 2px 8px 2px 20px; background: linear-gradient(270deg, rgba(10, 6, 4, 0.8), rgba(10, 6, 4, 0.5) 70%, transparent); }
 html.touch-ui.t-mirror #coach[data-lane] { left: auto; right: calc(var(--sa-r) + 8px); }
 html.touch-ui.t-mirror #narr[data-lane], html.touch-ui.t-mirror #narr[data-lane].on { left: auto; right: calc(var(--sa-r) + 8px); text-align: right; }
+/* 卡片在道里也放不下（摇杆区、按钮簇占着）时排到另一边那一列（data-lane="alt"）：右手时在追踪条下面靠右，左手时在区域名下面靠左 */
+html.touch-ui #coach[data-lane='alt'], html.touch-ui #narr[data-lane='alt'], html.touch-ui #narr[data-lane='alt'].on { left: auto; right: calc(var(--sa-r) + 8px); }
+html.touch-ui #narr[data-lane='alt'] { text-align: right; }
+html.touch-ui.t-mirror #coach[data-lane='alt'], html.touch-ui.t-mirror #narr[data-lane='alt'], html.touch-ui.t-mirror #narr[data-lane='alt'].on { left: calc(var(--sa-l) + 8px); right: auto; }
+html.touch-ui.t-mirror #narr[data-lane='alt'] { text-align: left; }
 
 /* ============================================================
    手机版 M2（只在 html.touch-ui 下）：长按 / 拖拽、按钮大小、左手模式（面板布局交给 UI-R，这里不动）
