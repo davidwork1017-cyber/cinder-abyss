@@ -34338,7 +34338,7 @@
         const fl = 0.8 + 0.2 * Math.sin(t * 21 + k * 1.7), h = (0.25 + 0.75 * fk) * fl * Math.min(1, 1.1 / H);
         mFlame(x1 + cs * lat, 0.02 + h * 0.42, z1 - sn * lat, (0.16 + 0.1 * fk) * hk0, h);
         d2bLin(fk > 0.5 ? 0xf6a443 : 0xe8702a, 1);
-        vsNow(VSH.tongue, _dc.r, _dc.g, _dc.b, 0.3 + 0.2 * fk, 0.45, 0.3);
+        vsNow(VSH.tongue, _dc.r, _dc.g, _dc.b, 0.35 + 0.35 * fk, 0.45, 0.3);
       }
       // 翻起的地壳：玄武岩块（AI 碎块件，逐面明暗），左右交替，每两段一块（低画质每三段）；浪头过去那 0.1 秒被拱起来、往外翘，之后落回去、沉下去
       if (k % (lo ? 3 : 2) === 0 && age < 0.6 && sEnd === s1) {
@@ -34372,7 +34372,7 @@
       const back = Math.abs(f) * H * 0.55 + 0.1;
       mFlame(fx + cs * lat - sn * back, 0.02 + h * 0.42, fz - sn * lat - cs * back, (0.26 + 0.12 * edge) * hk0, h);
       d2bLin(i % 2 ? 0xe8702a : 0xf6a443, 1);
-      vsNow(VSH.tongue, _dc.r, _dc.g, _dc.b, 0.5, 0.45, 0.3);
+      vsNow(VSH.tongue, _dc.r, _dc.g, _dc.b, 0.72, 0.45, 0.3); // 亮芯只在火舌中间那一小块
     }
     if (!lo) {
       mBill(fx - sn * 0.3, 0.4, fz - cs * 0.3, H * 1.7);
@@ -34444,7 +34444,7 @@
         const fl = 0.8 + 0.2 * Math.sin(t * 21 + k * 1.7 + j), h = (0.25 + 0.75 * fk) * fl * Math.min(1, 1.1 / H);
         mFlame(w.x0 + sn * al + cs * (lat + o), 0.02 + h * 0.42, w.z0 + cs * al - sn * (lat + o), (0.16 + 0.1 * fk) * hk0, h);
         d2bLin(fk > 0.5 ? 0xf6a443 : 0xe8702a, 1);
-        vsNow(VSH.tongue, _dc.r, _dc.g, _dc.b, 0.3 + 0.2 * fk, 0.45, 0.3);
+        vsNow(VSH.tongue, _dc.r, _dc.g, _dc.b, 0.35 + 0.35 * fk, 0.45, 0.3);
       }
       // 岔开的细缝（高画质，每三段一条）：一道斜着岔出去的细亮缝，冷得快
       if (!lo && k % 3 === 2 && sEnd === s1 && age < 0.7) {
@@ -34545,7 +34545,7 @@
   W.scorchErupt = function (x, z, R) {
     if (!PF.vShape) return;
     const lo = qualId === 'low';
-    W.thinRing(x, z, R, 0xf6a443, 0x8c2a16, 0.4, 18);
+    W.thinRing(x, z, R, 0xf6a443, 0x8c2a16, 0.4, 40); // 段数写死 40（低画质 20，每段一米出头）：按默认段数低画质只有 10 段、每段两米多，会散成一根根长线；环件放大到 3.5 米又是一条粗带
     vsBrush(VSH.ring, 0, 0, 0xffd37a, 0xe8702a, 1, 0, 0.3);
     vsEmit(x, 0.6, z, 0, 0, 0, 0.06, 0.35);
     vsBrush(VSH.tongue, 1, 0, 0xf6a443, 0xc4441c, 0.45, 0.45, 0.5);
@@ -34557,8 +34557,8 @@
       const a = (i / n) * TAU + vr(-0.3, 0.3), v = R * vr(0.8, 1.4);
       swChunk(x, 0.5, z, Math.sin(a) * v, vr(4, 6.5), Math.cos(a) * v, vr(0.7, 0.9), vr(0.1, 0.17), vr(0, TAU), vr(-8, 8), 16, 1);
     }
-    tPuffs(x, 0.3, z, lo ? 2 : 4, R * 0.8, 0.6, 0.55, 0.45, 0xa0703e, 0x5c3a24);
-    W.vDecal('scorch', x, z, R * 0.55, 3, 0x2a120a, { a: 0.7 });
+    tPuffs(x, 0.3, z, lo ? 1 : 2, R * 0.8, 0.6, 0.5, 0.4, 0xa0703e, 0x5c3a24);
+    if (!lo) W.vDecal('scorch', x, z, R * 0.3, 2.5, 0x2a120a, { a: 0.5 }); // 一小块淡焦痕（大的暗圆盘会读成一块实心的面）
   };
   // 烬甲开着时人物轮廓光（每个实体自己的 uRim，不新建材质）上叠一层暖色：一眼看得出「开着」，又不罩住人；最后 1 秒跟着碎片一闪一闪。
   // 每帧先扣掉上一帧加的量再加这一帧的（和受击轮廓闪各加各的，互不影响）；关了就全扣回
