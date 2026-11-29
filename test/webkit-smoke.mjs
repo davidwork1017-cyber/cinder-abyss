@@ -12,6 +12,8 @@ import { uiLayoutCheck, uiBlankPoint } from './ui-layout.mjs';
 import { cornerScenes, cornerHud, cornerCheck } from './corner-mask.mjs';
 import { STANDALONE_DEVICES, MOBILE_DEFAULT, standaloneContext, launch, questReady, questVisible, lateGrow, converged } from './devices.mjs';
 import { HUD_PARTS, PAINT_SRC, rotFrameProbe, rotFrameJudge, rotCanvasProbe, rotCanvasJudge } from './rot-standalone.mjs';
+import { comboPipProbe } from './combo-pips.mjs';
+import { sealWorst, sealFitProbe, panelSettled } from './seal-fit.mjs';
 
 let passed = 0, failed = 0;
 const lines = [];
@@ -1103,6 +1105,123 @@ await step('旋转横屏 · 主屏幕 App · 可见区（rot-safe）：iPhone 17
   }
   assert(!bad.length, bad.length + ' 处不合格：' + bad.slice(0, 6).join(' ｜ '));
   return out.join('，') + '；HUD 都在可见区里，设备信息点得开';
+});
+
+// combo-ui（2026-11-29）：用户报告「移动端普通攻击连段的显示被技能按钮挡住了」——旋转横屏的主屏幕 App 里，普攻键（右键格，触屏的 s1）的连段小格
+// 原来画在格子上方 17 px，正好在斜上方那颗技能键（s2）底下。这一步在 a16319b 上不过
+const sealBad = [], sealOut = []; // 择印面板一屏放下：上一步的页面里量（下面一步判）
+await step('连段指示不被按钮挡住（combo-ui）：iPhone 17 Pro 402×874 旋转横屏 cw / ccw（主屏幕 App）、横屏 844×390 / 734×338，按钮 M / L、左手开关——拿刃打出三段普攻连段时，普攻键的连段小格整个在自己的圆里、和每个触屏按钮的盒子交叠 0、没被盖住；每个技能格都有连段 / 储能格时也一样；连击计数不压按钮', async () => {
+  const bad = [];
+  const out = [];
+  const confs = [['402×874 cw', { rot: 'cw' }], ['402×874 ccw', { rot: 'ccw' }], ['844×390', { w: 844, h: 390 }], ['734×338', { w: 734, h: 338 }]];
+  for (const [name, cf] of confs) {
+    const c = cf.rot ? await standaloneContext(browser, MOBILE_DEFAULT, { rot: cf.rot }) : await browser.newContext(Object.assign({}, dev, { viewport: { width: cf.w, height: cf.h }, screen: { width: cf.w, height: cf.h } }));
+    const errs = [];
+    try {
+      const p = await c.newPage();
+      p.on('pageerror', (e) => errs.push('pageerror: ' + (e.stack || e.message)));
+      p.on('response', (r) => {
+        if (r.status() >= 400) errs.push('HTTP ' + r.status() + ' ' + r.url());
+      });
+      const pev = (f, a) => p.evaluate(f, a);
+      const ready = () => p.waitForFunction(() => window.G && G.ui && G.ui.titleOn && G.ui.titleOn() && document.getElementById('title').classList.contains('ready'), null, { timeout: 120000 });
+      const go = (f) => (cf.rot ? launch(p, MOBILE_DEFAULT, f) : f());
+      await go(async () => {
+        await p.goto(GAME_URL);
+        await ready();
+      });
+      // 烬卫拿刃：普攻三段连段
+      await pev(() => {
+        const x = G.newClassSave('guard');
+        x.level = 7;
+        x.seenHelp = x.seenStory = true;
+        localStorage.setItem('cinder-abyss-save-v1', JSON.stringify(x));
+        localStorage.setItem(G.touch.keys.HINT_KEY, '1');
+      });
+      await go(async () => {
+        await p.reload();
+        await ready();
+      });
+      await pev(() => G.ui.hideTitle());
+      await p.waitForFunction(() => G.touch.on && !G.ui.titleOn() && document.querySelector('.slot.basic.has-combo[data-tb]'), null, { timeout: 60000 });
+      if (cf.rot) {
+        const r = await pev(() => G.rot && G.rot.dir);
+        if (r !== cf.rot) bad.push(name + ' 没进旋转横屏：' + r);
+      }
+      // 打到第三段：停住模拟，连段停在「第三段出手中」（ui.js：lit = P.combo.step），连击 3
+      await pev(() => {
+        G.debug.hold(true);
+        const P = G.player;
+        P.combo.step = 3;
+        P.combo.t = 999;
+        P.combo.id = G.weaponBasic();
+        P.chain.n = 3;
+        P.chain.t = 2.4;
+      });
+      for (const size of ['m', 'l'])
+        for (const mirror of [false, true]) {
+          const where = name + ' ' + size.toUpperCase() + (mirror ? ' 左手' : '');
+          await pev(([size, mirror]) => {
+            G.touch.setPref('size', size);
+            G.touch.setPref('mirror', mirror);
+          }, [size, mirror]);
+          await p.waitForFunction(() => document.querySelectorAll('.slot.basic[data-tb] .s-combo > i.on').length === 3 && document.getElementById('combo').classList.contains('on'), null, { timeout: 10000 }).catch(() => bad.push(where + ' 三段连段没亮起来'));
+          await p.waitForTimeout(450); // 连击计数淡入 0.08 s、按钮大小的过渡
+          for (const [k, a] of [['', {}], ['（每格都有连段）', { all: true }], ['（每格都是储能）', { chg: true }]]) {
+            const r = await pev(comboPipProbe, a);
+            if (!r.seen.length) bad.push(where + k + ' 没量到连段小格');
+            bad.push(...r.bad.map((x) => where + k + ' ' + x));
+            if (!k && size === 'm' && !mirror) out.push(name + ' ' + r.seen.join('/') + (r.combo ? ' 连击 [' + r.combo + ']' : ''));
+          }
+        }
+      // 择印面板（下一步判）：同一个页面接着量，省得再开四个浏览器配置。轮回 1–3 各挑文字最多的那张卡所在的区域 / sealSeq，地图页点进去
+      await pev(() => {
+        G.touch.setPref('size', 'm');
+        G.touch.setPref('mirror', false);
+        G.save.maxTier = 3;
+        G.save.cleared = G.save.cleared || {};
+        for (const z of G.ZONES) if (z && z.id) G.save.cleared[z.id] = 3;
+      });
+      for (const tier of [1, 2, 3]) {
+        const where = name + ' 轮回 ' + tier;
+        await pev(() => {
+          G.ui.close();
+          G.ui.toggle('map');
+        });
+        await p.waitForSelector('[data-act="tier"][data-tier="' + tier + '"]', { timeout: 10000 });
+        await pev((t) => document.querySelector('[data-act="tier"][data-tier="' + t + '"]').click(), tier);
+        await p.waitForSelector('[data-act="tier"][data-tier="' + tier + '"].on', { timeout: 10000 });
+        const w = await pev(sealWorst, [tier, 120]);
+        await pev((zi) => {
+          const zc = document.querySelector('.zone.zc[data-zone="' + zi + '"]');
+          if (zc) zc.click();
+        }, w.zi);
+        await p.waitForSelector('.sheet [data-act="enter"], [data-act="enter"][data-zone="' + w.zi + '"]', { timeout: 10000 });
+        await pev((zi) => (document.querySelector('.sheet [data-act="enter"]') || document.querySelector('[data-act="enter"][data-zone="' + zi + '"]')).click(), w.zi);
+        const okPick = await p.waitForSelector('.seal-pick .seal-card', { timeout: 10000 }).then(() => true, () => false);
+        if (!okPick) sealBad.push(where + ' 择印面板没打开');
+        else {
+          await p.waitForTimeout(300);
+          await p.waitForFunction(panelSettled, null, { timeout: 10000 }).catch(() => sealBad.push(where + ' 面板的打开动画 10 秒没走完'));
+          const r = await pev(sealFitProbe);
+          sealBad.push(...r.bad.map((x) => where + ' ' + x));
+          if (tier === 3) sealOut.push(name + ' ' + r.info);
+        }
+        await pev(() => G.ui.close());
+      }
+      if (errs.length) bad.push(name + ' 页面报错：' + errs.join(' | '));
+    } finally {
+      await c.close();
+    }
+  }
+  assert(!bad.length, bad.length + ' 处不合格：' + bad.slice(0, 6).join(' ｜ '));
+  return out.join('，') + '；交叠 0、没被盖住';
+});
+// combo-ui：用户报告择印面板「看不全，下面还有内容」「能下滑看到，但是不应该需要下滑」。这一步在 a16319b 上不过（印这一排要滚、卡片底超出可见区）
+await step('择印面板一屏放下、不用滚（combo-ui）：iPhone 17 Pro 402×874 旋转横屏 cw / ccw、横屏 844×390 / 734×338，轮回 1–3 各取文字最多的那张卡——印这一排和面板都不用滚，每张卡的词缀、加成、危险度条、烛芯、可掉都在卡片框里、卡片整个在可见区里，字 ≥ 11 px、没有省略号', async () => {
+  assert(sealOut.length || sealBad.length, '上一步没量到择印面板（WEBKIT_ONLY 只跑这一步时要连上一步一起跑：WEBKIT_ONLY=combo-ui）');
+  assert(!sealBad.length, sealBad.length + ' 处不合格：' + sealBad.slice(0, 6).join(' ｜ '));
+  return '轮回 3：' + sealOut.join('；');
 });
 
 // rot-safe2（2026-11-25）：rot-safe 上线后真机（be309c4）还是不对：3D 画布只画到竖着的屏幕 y 812，下面一条暗边，叠加层上的小地图被切，
