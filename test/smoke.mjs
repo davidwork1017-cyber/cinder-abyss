@@ -10,6 +10,8 @@ import { checkArt } from '../tools/check-art.mjs';
 import { checkThree } from '../tools/check-three.mjs';
 import { uiLayoutCheck, uiBlankPoint, UI_SIZES, DESK_STYLE_SPEC, DESK_STYLE_MAIN, DESK_STYLE_B4A_SPEC, DESK_STYLE_B4A_MAIN, uiStyleRead, B4B_STYLE_SPEC, B4B_STYLE_MAIN, DESK_STYLE_SK_SPEC, DESK_STYLE_SK_MAIN } from './ui-layout.mjs';
 import { TREE_STYLE_SPEC, TREE_STYLE_MAIN } from './ui-style-tree.mjs';
+import { comboPipProbe } from './combo-pips.mjs';
+import { sealWorst, sealFitProbe, panelSettled as panelAnimDone } from './seal-fit.mjs';
 
 const SAVE_KEY = 'cinder-abyss-save-v1';
 let G_CUR_N = 8, G_UQ_COLOR = '#ff9b3d', G_SOUL_INH = 1.5, G_SOUL_K = 0.2;
@@ -12062,6 +12064,67 @@ async function mainBody() {
     assert(r.a === r.b, '留着的程序和重新编译的程序画出来不一样');
     assert(r.deep && r.deep.data === r.deep.canvas && r.deep.via === 'canvas', '烬渊深渊底的贴图：传像素和传画布应逐像素相同，Chrome 照旧传画布：' + JSON.stringify(r.deep));
     return '几何体 ' + l1.geo + ' → ' + l2.geo + '，贴图 ' + l1.tex + ' → ' + l2.tex + '，程序 ' + l1.prog + ' → ' + l2.prog + '，布景对象 ' + l1.objs + ' → ' + l2.objs + ' ｜ 第二圈新编 ' + r.fresh.length + ' 个 ｜ 程序键 ' + r.keys + '、占位材质 ' + r.keep.mats + ' / ' + r.keep.max;
+  });
+
+  // rock-dedupe：开放式地图的切块只切静态大网格。实例化网格（岩石之类）不切——建区后的空档任务（成簇的岩石）会把岩石换成新的实例化网格，
+  // 原来切过的旧块留在场景里，同一批岩石画两遍。这里查：空档任务跑完以后，没有切过的实例化网格；同一个几何体不会既有切块又有整张网格露着；
+  // 同一个几何体的所有实例里，同一个位置只出现一次（每块岩石只画一遍）
+  await step('开放式地图：实例化网格不切块——空档任务（成簇的岩石）跑完以后每块岩石只画一遍（同一几何体没有切块和整张网格同时露着、没有重复位置的实例）', async () => {
+    const zi0 = await ev(() => G.state.zoneIdx);
+    const out = [];
+    try {
+      for (const seed of [4242, 808]) {
+        await ev((seed) => {
+          G.debug.hold(true);
+          G.debug.zoneSeed(seed);
+          G.enterZone(0, 0);
+          G.debug.zoneSeed(null);
+        }, seed);
+        await until(() => !G.world.assetsPending() && G.world.gfxInfo().hd, null, 90000);
+        await sleep(300); // 建区后的空档任务（setTimeout 0）
+        out.push(await ev((seed) => {
+          const W = G.world, zg = W._terrLab().zoneGroup(), byGeo = new Map();
+          let instChunks = 0;
+          zg.traverse((o) => {
+            if (!o.isMesh || !o.visible) return;
+            const chunk = /#$/.test(o.name || '');
+            if (chunk && o.isInstancedMesh) instChunks++;
+            const k = o.geometry.uuid;
+            if (!byGeo.has(k)) byGeo.set(k, []);
+            byGeo.get(k).push({ o, chunk });
+          });
+          const mixed = [], dupPos = [];
+          const m4 = new THREE.Matrix4(), p = new THREE.Vector3();
+          for (const [k, list] of byGeo) {
+            if (list.some((q) => q.chunk) && list.some((q) => !q.chunk)) mixed.push(k.slice(0, 8));
+            const inst = list.filter((q) => q.o.isInstancedMesh);
+            if (!inst.length) continue;
+            const seen = new Set();
+            for (const { o } of inst) {
+              for (let i = 0; i < o.count; i++) {
+                o.getMatrixAt(i, m4);
+                p.setFromMatrixPosition(m4);
+                const key = p.x.toFixed(3) + ',' + p.y.toFixed(3) + ',' + p.z.toFixed(3);
+                if (key === '0.000,0.000,0.000') continue; // 预留的实例槽（特效池之类，没用到的都停在原点）
+                if (seen.has(key)) dupPos.push(k.slice(0, 8) + '@' + key);
+                seen.add(key);
+              }
+            }
+          }
+          return { seed, open: !!G.state.zone.spec.open, instChunks, mixed, dup: dupPos.length, dupEx: dupPos.slice(0, 3) };
+        }, seed));
+      }
+    } finally {
+      await ev((z) => {
+        G.debug.zoneSeed(null);
+        G.enterZone(z, 0);
+      }, zi0);
+    }
+    for (const r of out) {
+      assert(r.open, '第 1 区应是开放式地图：' + JSON.stringify(r));
+      assert(r.instChunks === 0 && !r.mixed.length && r.dup === 0, '实例化网格不该切块、岩石不该画两遍：' + JSON.stringify(r));
+    }
+    return out.map((r) => '种子 ' + r.seed + '：切块实例化网格 0、混着露的几何体 0、重复实例 0').join('；');
   });
 
   // 开放式地图（第 1 区）每次进区换随机布局，切块网格 / 布景的个数跟着布局变：换 3 个布局种子进出第 1 区，每次出来（进第 2 区、固定种子）
@@ -30498,6 +30561,15 @@ async function touchSteps() {
   await step('触屏：HUD 不打架（UI-R B4b）——844×340 / 734×338 / 667×320（安全区 0 和 59）、按钮 M / L、左手开关下，主线追踪条、小地图、按钮簇、区域名、顶栏、提示卡（两行 / 点开的长提示）和旁白卡两两不重叠；旁白卡放着时提示卡让开，放完回来', async () => {
     await touchPage({ width: 844, height: 340, mobile: { scale: 2 } });
     await until(() => !!document.querySelector('#quest.on'), null, 30000);
+    // 新存档开着真的新手提示（提示卡 8 秒后按墙钟自己收起）：收起时会把下面手写进 #coach 的测试提示卡一起清掉，量到哪一格全看机器快慢。
+    // 这一步里先换一份「全都看过」的 tut（换了对象，提示系统收起当前那条、不再出新的），步骤末尾换回原来那份；不动别的存档字段
+    await ev(() => {
+      window.__hudTut0 = G.save.tut;
+      const t = Object.assign({}, G.save.tut);
+      for (const id of G.ui.hints().all) t[id] = 1;
+      G.save.tut = t;
+    });
+    await frames(2);
     const probe = () =>
       ev(() => {
         const F = (r) => (G.rectToFrame ? G.rectToFrame(r) : r);
@@ -30583,10 +30655,135 @@ async function touchSteps() {
       G.touch.setPref('size', 'm');
       G.touch.setPref('mirror', false);
       for (const k of ['l', 'r']) document.documentElement.style.removeProperty('--t-safe-' + k);
+      if (window.__hudTut0) G.save.tut = window.__hudTut0; // 换回这一步开头的那份 tut
+      delete window.__hudTut0;
     });
     assert(back.coach, '旁白卡收起后提示卡应回来');
     assert(!bad.length, bad.length + ' 处重叠：' + bad.slice(0, 8).join(' ｜ '));
     return n + ' 个画面，两两不重叠';
+  });
+
+  // combo-ui（2026-11-29）：技能格的连段小格原来画在格子上方 17 px：普攻键（s1）的压在斜上方那颗技能键（s2）底下（用户在旋转横屏的 iPhone 上报的），
+  // 主攻键（s0）的压在正上方的 s3 底下。
+  // 触屏上改画在按钮自己的圆里；这一步在 a16319b 上不过
+  await step('触屏：连段指示不被按钮挡住（combo-ui）——844×390 / 734×338 / 667×320、旋转横屏 390×844 cw / ccw，按钮 S / M / L、左手开关下，拿刃打出三段普攻连段时连段小格整个在自己的圆里、和每个按钮的盒子交叠 0、没被盖住；每个技能格都有连段 / 储能格时也一样；连击计数不压按钮', async () => {
+    await touchPage({ width: 844, height: 390, mobile: { scale: 3 } });
+    // 换上标准的刃：普攻（右键格，触屏上是 s1）三段连段
+    const old = await ev(() => {
+      const o = T.blade(5);
+      T.oldW = o;
+      return !!o;
+    });
+    void old;
+    await frames(3);
+    const setCombo = () =>
+      ev(() => {
+        const P = G.player;
+        P.combo.step = 3; // ui.js：lit = P.combo.step（模拟停着，窗口不走）
+        P.combo.t = 999;
+        P.combo.id = G.weaponBasic();
+        P.chain.n = 3;
+        P.chain.t = 2.4;
+      });
+    const bad = [];
+    const seen = [];
+    let n = 0;
+    for (const [w, h, rot] of [[844, 390, null], [734, 338, null], [667, 320, null], [390, 844, 'cw'], [390, 844, 'ccw']]) {
+      await page.setViewportSize({ width: w, height: h });
+      await ev((rot) => G.touch.setRot(rot), rot);
+      await frames(3);
+      for (const size of ['s', 'm', 'l'])
+        for (const mirror of [false, true]) {
+          const where = w + '×' + h + (rot ? ' ' + rot : '') + ' ' + size.toUpperCase() + (mirror ? ' 左手' : '');
+          await ev(([size, mirror]) => {
+            G.touch.setPref('size', size);
+            G.touch.setPref('mirror', mirror);
+          }, [size, mirror]);
+          await setCombo();
+          await frames(3);
+          await sleep(450); // 连击计数淡入、按钮大小
+          const lit = await ev(() => ({ lit: document.querySelectorAll('.slot.basic[data-tb] .s-combo > i.on').length, on: document.getElementById('combo').classList.contains('on'), land: G.touch.state().portrait === false }));
+          if (lit.lit !== 3 || !lit.on || !lit.land) bad.push(where + ' 三段连段 / 连击计数没显示：' + JSON.stringify(lit));
+          for (const [k, a] of [['', {}], ['（每格都有连段）', { all: true }], ['（每格都是储能）', { chg: true }]]) {
+            const r = await ev(comboPipProbe, a);
+            n++;
+            if (!r.seen.length) bad.push(where + k + ' 没量到连段小格');
+            bad.push(...r.bad.map((x) => where + k + ' ' + x));
+            if (!k && size === 'm' && !mirror) seen.push(where.replace(' M', '') + ' ' + r.seen.join('/'));
+          }
+        }
+    }
+    await ev(() => {
+      G.touch.setRot(null);
+      G.touch.setPref('size', 'm');
+      G.touch.setPref('mirror', false);
+      T.unblade(T.oldW);
+      G.computeStats();
+      G.player.combo.step = 0;
+      G.player.combo.t = 0;
+      G.player.chain.n = 0;
+      G.player.chain.t = 0;
+    });
+    await page.setViewportSize({ width: 844, height: 390 });
+    await frames(3);
+    assert(!bad.length, bad.length + ' 处不合格：' + bad.slice(0, 6).join(' ｜ '));
+    return n + ' 次量，' + seen.join('，') + '；交叠 0、没被盖住';
+  });
+
+  // combo-ui：用户报告择印面板「看不全，下面还有内容」「能下滑看到，但是不应该需要下滑」（旋转横屏的 iPhone）。这一步在 a16319b 上不过
+  // 667×320（iPhone SE 一类加上 Safari 工具栏）放不下最长的烬印，那里整块面板兜底能滚（界面布局·地图那一步查滚得到），这一步不量
+  await step('触屏：择印面板一屏放下、不用滚（combo-ui）——844×390 / 844×340 / 734×338、旋转横屏 390×844 cw / ccw，轮回 1–3 各取文字最多的那张卡：印这一排和面板都不用滚，词缀、加成、危险度条、烛芯、可掉都在卡片框里、卡片整个在可见区里，字 ≥ 11 px、没有省略号', async () => {
+    const keep = await ev(() => {
+      const k = { maxTier: G.save.maxTier, cleared: JSON.stringify(G.save.cleared || {}), seq: G.save.sealSeq };
+      G.save.maxTier = 3;
+      G.save.cleared = G.save.cleared || {};
+      for (const z of G.ZONES) if (z && z.id) G.save.cleared[z.id] = 3;
+      return k;
+    });
+    const bad = [];
+    const out = [];
+    for (const [w, h, rot] of [[844, 390, null], [844, 340, null], [734, 338, null], [390, 844, 'cw'], [390, 844, 'ccw']]) {
+      await page.setViewportSize({ width: w, height: h });
+      await ev((rot) => G.touch.setRot(rot), rot);
+      await frames(3);
+      for (const tier of [1, 2, 3]) {
+        const where = w + '×' + h + (rot ? ' ' + rot : '') + ' 轮回 ' + tier;
+        await ev(() => {
+          G.ui.close();
+          G.ui.toggle('map');
+        });
+        await until((t) => !!document.querySelector('[data-act="tier"][data-tier="' + t + '"]'), tier, 10000);
+        await ev((t) => document.querySelector('[data-act="tier"][data-tier="' + t + '"]').click(), tier);
+        await until((t) => !!document.querySelector('[data-act="tier"][data-tier="' + t + '"].on'), tier, 10000);
+        const wz = await ev(sealWorst, [tier, 120]);
+        await ev((zi) => {
+          const zc = document.querySelector('.zone.zc[data-zone="' + zi + '"]');
+          if (zc) zc.click();
+        }, wz.zi);
+        await until((zi) => !!(document.querySelector('.sheet [data-act="enter"]') || document.querySelector('[data-act="enter"][data-zone="' + zi + '"]')), wz.zi, 10000);
+        await ev((zi) => (document.querySelector('.sheet [data-act="enter"]') || document.querySelector('[data-act="enter"][data-zone="' + zi + '"]')).click(), wz.zi);
+        const ok = await until(() => !!document.querySelector('.seal-pick .seal-card'), null, 10000).then(() => true, () => false);
+        if (!ok) bad.push(where + ' 择印面板没打开');
+        else {
+          await frames(2);
+          await until(panelAnimDone, null, 10000).catch(() => bad.push(where + ' 面板的打开动画 10 秒没走完'));
+          const r = await ev(sealFitProbe);
+          bad.push(...r.bad.map((x) => where + ' ' + x));
+          if (tier === 3) out.push(where.replace(' 轮回 3', '') + ' ' + r.info);
+        }
+        await ev(() => G.ui.close());
+      }
+    }
+    await ev((k) => {
+      G.touch.setRot(null);
+      G.save.maxTier = k.maxTier;
+      G.save.cleared = JSON.parse(k.cleared);
+      G.save.sealSeq = k.seq;
+    }, keep);
+    await page.setViewportSize({ width: 844, height: 390 });
+    await frames(3);
+    assert(!bad.length, bad.length + ' 处不合格：' + bad.slice(0, 6).join(' ｜ '));
+    return '轮回 3：' + out.join('；');
   });
 
   await step('触屏：主线追踪条收成一行（UI-R B4b）——667×320 用 L 档按钮时只剩目标（点按区高 44 px），点一下展开约 3 秒再收起，换成新的一步时也先展开（打着也一样）；844×340 M 档平时两行，打起来收成一行，打完停 2 秒展开', async () => {
