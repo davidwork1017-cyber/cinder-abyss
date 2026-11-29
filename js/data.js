@@ -415,18 +415,17 @@
       desc: '按住格挡：正面受到的伤害 −50%，走得很慢，最多 2 秒。松手朝身前反砍一刀，挡下的伤害越多越痛。',
       alt: '至少挡 0.25 秒才反砍。反砍基础 ×1.6，挡下相当于最大生命 10% 的伤害多 +0.6，最多 +4。说不出方向的打击（罩在头上的圈）也算正面。',
     },
-    // 燎地：拖着兵器朝准星冲 dash 米（准星更近就冲到准星，最少 dmin；撞墙 / 场地边就停，途中不无敌，穿过敌人），
-    //   身后留一道火痕（trail：宽 w、存在 dur 秒、每 tick 秒烧 mult 份；同时最多 max 道），冲到头一记上挑（st）把前面的怪挑飞。
-    //   一半伤害是火（conv）。火痕原稿 2.5 秒，按摆在地上的东西 6–8 秒改成 6 秒，每跳的倍率按时长折
+    // 燎地（skill-rework，2026-11-28 用户：「把燎地改为远程技能……上挑发射火属性伤害的熔岩碎片，短暂后爆炸或者敌人碰到爆炸」）：
+    //   上挑甩出 shard.n 块熔岩碎片，落在准星那一处、横着排开（左右各 wide 米；离你 dmin–range 米，撞墙停），飞 fly 秒落地；
+    //   飞行途中或落地后敌人碰到（离碎片 trig 米以内）就当场炸，不然落地 fuse 秒后炸。每块炸开半径 r，wm 倍武器伤害；一半是火（conv）。
+    //   不位移（不再和闪袭重叠）。一个敌人可以挨几块（单体按 useMult 块算）
     scorch: {
-      name: '燎地', icon: '燎', color: '#ff8a4a', tags: ['attack', 'melee', 'area', 'phys', 'fire', 'movement'], kind: 'scorch', clsOnly: true, conv: { fire: 0.5 },
-      wm: 3.4, time: 0.5, mana: 10, cd: 3, w: 2, kb: 1.6, poise: 30, stop: 70,
-      dash: { d: 5, dmin: 2, dur: 0.2 },
-      trail: { w: 1.6, dur: 6, tick: 0.5, mult: 0.06, max: 2 },
-      st: { shape: 'arc', range: 3.0, arc: 110, mult: 1, dir: -1, w: 2, stop: 70, kb: 1.6, poise: 30 },
-      useMult: 1.05, // 单体：上挑 1（火痕在身后，前面的敌人偶尔踩到）
-      desc: '拖着兵器朝准星冲 5 米，身后留一道火痕烧 6 秒，冲到头一记上挑把前面的怪挑飞。一半伤害是火焰。',
-      alt: '撞墙或到场地边就停，途中不无敌。火痕最多同时 2 道，几道叠着只烧一份。冷却 3 秒。',
+      name: '燎地', icon: '燎', color: '#ff8a4a', tags: ['attack', 'area', 'phys', 'fire'], kind: 'scorch', clsOnly: true, conv: { fire: 0.5 }, bclip: 'attack2',
+      wm: 1.2, time: 0.5, mana: 10, cd: 2.5, w: 1, kb: 0.8, poise: 14, stop: 40,
+      shard: { n: 3, wide: 1.4, range: 9, dmin: 2.5, fly: 0.45, fuse: 0.9, trig: 0.6, r: 2, size: 1 },
+      useMult: 3, // 单体：3 块都落在它身边
+      desc: '上挑甩出 3 块熔岩碎片（每块 ×1.2），碰到敌人或落地 0.9 秒后爆炸，半径 2 米。一半伤害是火焰。',
+      alt: '碎片落在准星附近横着排开（宽约 3 米），最远 9 米，撞墙就落下；从前排头顶飞过，往下落时才会碰炸。一个敌人可以挨好几块。冷却 2.5 秒。',
     },
     // 心火：把胸口的火引到兵器上，持续 hbuff.dur 秒（一按管一群怪；再按从头计时）：你的攻击至少 conv% 是火（物理补成火；化元已经转的算在里面、不叠加），
     //   你亲手打死的敌人炸成一小圈余烬（burst：半径 r、k 份心火的伤害，全火焰；余烬炸死的不再炸）。每秒最多炸 burst.cap 次。
@@ -1279,22 +1278,22 @@
         set: { mech: 'parry', block: null, parry: { win: 0.3, rec: 0.28, cd: 1.2, k: 1.6, whiff: 0.7, iframe: 0.35 }, sureCrit: true, useMult: 1.6 },
       },
     },
-    // 燎地 A 燎原：不冲，原地横扫身前 fan.arc° × fan.len 米的扇面（st），扇面烧成一片（存在 dur 秒、每 tick 秒 mult 份，同时最多 max 片）
-    //      B 爆痕：冲得短一些、穿过敌人（through），火痕上挑时整条一起炸开（每个敌人 boom.k 份），炸完就没了
+    // 燎地 A 燎原：碎片多而小（n 块、半径 r），每块炸开的地方烧成一小片火（半径 patch.r、存在 dur 秒、每 tick 秒 mult 份；同时最多 max 片，几片叠着只烧一份）
+    //      B 熔块：只甩一大块，引信更长、炸得更大更重（陨火的 B 已经叫熔核，这里不重名）
     scorch: {
       a: {
-        name: '燎原', pack: '不位移；身前一大片火',
-        desc: '不冲，原地横扫，身前 120° 扇面烧成一片，烧 6 秒。', alt: '扇面 4 米。火地最多同时 2 片，和火痕叠着只烧一份。',
+        name: '燎原', pack: '碎片多、炸得小；落地烧一片',
+        desc: '甩出 5 块小碎片（每块 ×1，半径 1.4 米），炸开的地方烧 6 秒。', alt: '火地半径 1.6 米，每 0.5 秒 ×0.1；最多同时 6 片，几片叠着只烧一份。',
         set: {
-          mech: 'sweep', dash: null, trail: null, fan: { arc: 120, len: 4, dur: 6, tick: 0.5, mult: 0.1, max: 2 }, wm: 2.1,
-          st: { shape: 'arc', range: 4, arc: 120, mult: 1, dir: 1, w: 1, stop: 60, kb: 0.5, poise: 30 }, useMult: 1.7, // 击退轻：横扫完怪还站在火里；按重击（不按终结技）：命中的星和斩痕小一号 // 单体：横扫 1 + 站在火地里每秒 0.2、摊到每次（约 3.5 秒）0.7
-          tags: ['attack', 'melee', 'area', 'phys', 'fire', 'duration'],
+          mech: 'patch', wm: 1, shard: { n: 5, wide: 2.4, range: 9, dmin: 2.5, fly: 0.45, fuse: 0.9, trig: 0.5, r: 1.4, size: 0.75 },
+          patch: { r: 1.6, dur: 6, tick: 0.5, mult: 0.1, max: 6 }, useMult: 3.5, // 单体：约 3 块挨上（3 × 1）+ 站在火里（每秒 0.2、摊到每次约 0.5），≈ 原式 3 × 1.2
+          tags: ['attack', 'area', 'phys', 'fire', 'duration'],
         },
       },
       b: {
-        name: '爆痕', pack: '火痕短；上挑时整条炸开',
-        desc: '冲 3.5 米（穿过敌人），火痕变短，上挑时整条火痕一起炸开。', alt: '火痕宽 2.2 米，炸开每个敌人 ×1.2（按这一下的伤害）。不留火痕。',
-        set: { mech: 'boom', dash: { d: 3.5, dmin: 2, dur: 0.16, through: true }, trail: null, boom: { w: 2.2, k: 1.2 }, wm: 1.65, useMult: 2.2 }, // 单体：冲到它身前，火痕和上挑都打得到（1.2 + 1）
+        name: '熔块', pack: '只甩一块；引信长、炸得大',
+        desc: '只甩一大块熔岩（×3.6），碰到敌人或落地 1.4 秒后炸开，半径 2.6 米。', alt: '炸开时把敌人往外推，削大量架势。',
+        set: { mech: 'big', wm: 3.6, kb: 1.8, poise: 40, stop: 70, shard: { n: 1, wide: 0, range: 9, dmin: 2.5, fly: 0.55, fuse: 1.4, trig: 0.7, r: 2.6, size: 1.8 }, useMult: 1 },
       },
     },
     // 心火 A 护火：不转火、不炸，每次近战命中叠一层护火（每层受到的伤害 −dr%，最多 max 层，keep 秒没打中就全掉），
@@ -2661,11 +2660,12 @@
   G.WTYPE_CLS = {};
   for (const c of G.CLASS_IDS) for (const t of G.CLASSES[c].weapons) G.WTYPE_CLS[t] = c;
   // 技能宝石要什么武器（不写进 G.SKILLS：刻式会重拼那张表）。null = 通用（掷焰、光环、召唤）。
-  // 武器分组：melee 近战（刃 / 战锤 / 太刀 / 双匕）；heavy 重兵（刃 / 战锤 / 太刀，class-d2b2）；bow 弓（四种弓）；hunt 猎弓（追猎弓 / 冰弓）；gun 枪（机炮 / 喷枪 / 左轮）；
+  // 武器分组：melee 近战（刃 / 战锤 / 太刀 / 双匕）；heavy 重兵（刃 / 战锤 / 太刀，class-d2b2）；daggers 双匕（skill-rework）；bow 弓（四种弓）；hunt 猎弓（追猎弓 / 冰弓）；gun 枪（机炮 / 喷枪 / 左轮）；
   // focus 法器（长杖 / 短杖 / 魂幡 / 提灯 + 引星人的符文弓 / 鹰眼长弓）
   G.WGROUPS = {
     melee: ['blade', 'hammer', 'katana', 'daggers'],
     heavy: ['blade', 'hammer', 'katana'],
+    daggers: ['daggers'],
     bow: ['huntbow', 'emberbow', 'eagle', 'runebow'],
     hunt: ['huntbow', 'emberbow'],
     gun: ['gatling', 'flamer', 'revolver'],
@@ -2673,14 +2673,14 @@
   };
   // need：宝石 → 能用它的武器分组（满足其一即可）；name：悬停里「需要 X」的说法
   G.GEM_NEED = {
-    whirl: 'melee', rend: 'melee', blink: 'melee', shadestep: 'melee',
+    whirl: 'heavy', rend: 'melee', blink: 'melee', shadestep: 'daggers', // skill-rework（2026-11-28 用户）：旋风斩不给双匕、影步连斩只给双匕
     blade: 'shot', nails: 'huntgun',
     molten: 'huntgun', wedge: 'huntgun', rime: 'huntgun', recoil: 'gun', // 装填（imbue，2026-11-25，dev-48 定：枪 + 猎弓，炉匠和夜猎）/ 反冲弹（class-d2b1）
     snare: 'huntgun', brace: 'melee', scorch: 'heavy', heartfire: 'heavy', leapshot: 'hunt', // class-d2b2
     arc: 'focus', meteor: 'focus', frostline: 'focus', icefall: 'focus', discharge: 'focus', tether: 'focus', blackhole: 'focus', vortex: 'focus',
   };
-  G.NEED_GROUPS = { gun: ['gun'], heavy: ['heavy'], hunt: ['hunt'], melee: ['melee'], shot: ['melee', 'bow', 'gun'], huntgun: ['hunt', 'gun'], focus: ['focus'] };
-  G.NEED_NAME = { gun: '枪（机炮、喷枪、左轮）', heavy: '重兵（刃、战锤、太刀）', hunt: '猎弓（追猎弓、冰弓）', melee: '近战武器', shot: '近战武器、弓或枪', huntgun: '猎弓或枪', focus: '法器（杖、魂幡、提灯、符文弓、鹰眼长弓）' };
+  G.NEED_GROUPS = { gun: ['gun'], heavy: ['heavy'], daggers: ['daggers'], hunt: ['hunt'], melee: ['melee'], shot: ['melee', 'bow', 'gun'], huntgun: ['hunt', 'gun'], focus: ['focus'] };
+  G.NEED_NAME = { gun: '枪（机炮、喷枪、左轮）', heavy: '重兵（刃、战锤、太刀）', daggers: '双匕', hunt: '猎弓（追猎弓、冰弓）', melee: '近战武器', shot: '近战武器、弓或枪', huntgun: '猎弓或枪', focus: '法器（杖、魂幡、提灯、符文弓、鹰眼长弓）' };
   // 某种武器类型能不能放某个宝石
   G.typeFitsNeed = function (type, need) {
     if (!need) return true;
