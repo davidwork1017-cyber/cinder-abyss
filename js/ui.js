@@ -127,6 +127,7 @@
   // 界面状态
   // ============================================================
   const ui = {
+    msgLife: 1, // 测试用（msg-layout 的重叠检查）：toast、大字提示、拾取记录、事件条结果句亮多久乘几倍，量布局时不在半路消失
     isOpen: false,
     tab: 'inv',
     sel: null, // 背包页选中的物品 uid
@@ -402,6 +403,7 @@
       if (ui.tipEl && el.tip.classList.contains('on')) placeTip(G.rectToFrame(ui.tipEl.getBoundingClientRect()));
       else if (ui.groundLoot) wui.tipX = -1;
     }
+    if (!ml.mo) msgLayoutInit();
     updateEncHud();
     updatePinHud();
     updateQuestHud(now);
@@ -1028,6 +1030,7 @@
       box = el.bigToastStack = document.createElement('div');
       box.id = 'big-toast-stack';
       document.body.appendChild(box);
+      msgWatch(box);
     }
     const now = performance.now();
     for (let i = btStack.length - 1; i >= 0; i--) if (btStack[i].until <= now) btStack.splice(i, 1);
@@ -1061,13 +1064,14 @@
       box = el.bigToast = document.createElement('div');
       box.id = 'big-toast';
       document.body.appendChild(box);
+      msgWatch(box);
     }
     const now = performance.now();
     if (btCur && btCur.until > now) {
-      btCur.until = Math.max(btCur.until, now + BT_KEEP);
+      btCur.until = Math.max(btCur.until, now + BT_KEEP * ui.msgLife);
       btStack.push(btCur);
     }
-    btCur = { title, name, color, until: now + BT_SHOW };
+    btCur = { title, name, color, until: now + BT_SHOW * ui.msgLife };
     btStackRender();
     box.innerHTML = '<div class="bt-t">' + esc(title) + '</div><div class="bt-n">' + esc(name) + '</div>' + (sub ? '<div class="bt-s">' + esc(sub) + '</div>' : '');
     if (color) box.style.setProperty('--c', color);
@@ -1077,8 +1081,8 @@
     box.classList.add('on');
     clearTimeout(box._t1);
     clearTimeout(box._t2);
-    box._t1 = setTimeout(() => box.classList.add('out'), 3600);
-    box._t2 = setTimeout(() => box.classList.remove('on', 'out'), 4300);
+    box._t1 = setTimeout(() => box.classList.add('out'), 3600 * ui.msgLife);
+    box._t2 = setTimeout(() => box.classList.remove('on', 'out'), 4300 * ui.msgLife);
   }
 
   // ============================================================
@@ -1131,7 +1135,7 @@
       if (toastCur && toastCur.key === key && !toastCur.out) {
         toastPaint(toastCur.el, msg, color, icon);
         toastCur.msg = msg;
-        toastTimer(TOAST_SHOW);
+        toastTimer(TOAST_SHOW * ui.msgLife);
         return;
       }
       const q = toastQueue.find((o) => o.key === key);
@@ -1180,7 +1184,7 @@
     lastToast = { msg: o.msg, t: performance.now() };
     toastStats.shown++;
     toastStats.keys[o.key] = (toastStats.keys[o.key] || 0) + 1;
-    toastTimer(TOAST_SHOW);
+    toastTimer(TOAST_SHOW * ui.msgLife);
   }
   function toastReset() {
     lvlToast.at = -1e9;
@@ -5822,7 +5826,8 @@
       if (nc.cur) narrSkip();
     }
     // 面板、暂停菜单、开场卡片、开场故事、标题画面盖着时：先藏起来、计时停住，关掉后接着放
-    const blocked = ui.isOpen || ui.intro || story.on || menu.title || menu.pause;
+    // ml.narrWait：手机上旁白卡这会儿哪儿都放不下（道里排满了大字提示 / toast，中间一格会压到玩家或按钮）：先等着，计时停住（msg-layout）
+    const blocked = ui.isOpen || ui.intro || story.on || menu.title || menu.pause || ml.narrWait;
     if (blocked !== nc.held) {
       nc.held = blocked;
       nc.root.classList.toggle('held', blocked);
@@ -5958,7 +5963,7 @@
       encHud.told[o.kind] = 1;
     }
     const now = performance.now();
-    encHud.note = Object.assign({}, o, { zone: G.state.zone, at: now, until: now + (o.st === 'go' ? ENC_GO_MS : o.st === 'hint' ? ENC_HINT_MS : ENC_NOTE_MS) });
+    encHud.note = Object.assign({}, o, { zone: G.state.zone, at: now, until: now + (o.st === 'go' ? ENC_GO_MS : o.st === 'hint' ? ENC_HINT_MS : ENC_NOTE_MS) * ui.msgLife });
     encHud.notes.push(o.kind + ':' + o.st + ':' + o.txt);
     if (encHud.notes.length > 20) encHud.notes.shift();
   }
@@ -6023,30 +6028,7 @@
       }
       encHud.bar.classList.toggle('on', on);
     }
-    // 触屏：事件条、首领条、旁白卡、提示卡都在顶上一排下面那一格（+56）。哪个亮着，事件条就挪到它们最低的下边再往下 8 px
-    // （首领条带名字和破绽条、旁白卡两到五行、提示卡高低不定：按画面里量的算，旋转横屏按转过的画面算），目标句不被盖住；都收起后回到原位。
-    // 量的是几个固定的框，最多 250 ms 量一次
-    if (on && touchOn()) {
-      if (now - (encHud.pushAt || 0) >= 250) {
-        encHud.pushAt = now;
-        let low = 0;
-        const nr = nc.root, coach = document.getElementById('coach');
-        const blk = [nr && nc.cur && nr.classList.contains('show') && !nr.classList.contains('held') ? nr : null, hud.boss.on ? hud.boss.box : null, coach && coach.classList.contains('on') && getComputedStyle(coach).visibility !== 'hidden' ? coach : null];
-        for (const e of blk) {
-          if (!e) continue;
-          const r = G.rectToFrame ? G.rectToFrame(e.getBoundingClientRect()) : e.getBoundingClientRect();
-          if (r.bottom > low) low = r.bottom;
-        }
-        const push = low > 0 ? Math.round(low + 8) + 'px' : '';
-        if (push !== encHud.push) {
-          encHud.push = push;
-          encHud.bar.style.top = push;
-        }
-      }
-    } else if (encHud.push) {
-      encHud.push = '';
-      encHud.bar.style.top = '';
-    }
+    // 触屏上事件条排在哪一格由 msgLayout 管（首领条下面，见「提示的摆放」）
     // 出现时、来了新的一句时亮一下
     const nat = N ? N.at : encHud.nat;
     if (on && (!encHud.on || nat !== encHud.nat)) encPulse();
@@ -8251,6 +8233,398 @@
     }
   }
 
+  // ---------- 提示的摆放（msg-layout） ----------
+  // 一条规则：固定 HUD 先占位，短暂的提示按顺序一个接一个往下排（上一个的下沿 + 6），不压固定 HUD、不压彼此、不压玩家身体。
+  // 触屏：
+  //   中间一格（顶栏下面）：首领条（固定）→ 事件条 → 旁白卡 / 提示卡。卡片右边让开连击计数；排在这里会压到玩家身体或按钮、
+  //     或让开连击计数后会挤到区域名那一列的，挪进道里。
+  //   道（没有按钮的那一边：右手在左边、区域名下面；左手在右边、小地图 / 追踪条下面）：挪过来的旁白卡 / 提示卡 → 大字提示（和它下面的一串）→ toast → 拾取记录。
+  //     顶 = 量出来的下沿 + 6（渊印那一排小签、副标题折行都算），每一项宽到旁边中间一格 / 连击计数的边 − 8，最多 300 px；底 = 这一边最高的按钮。
+  //     放不下时先少放拾取记录的行（feedFit，按要紧程度挤），大字提示、toast 不让。卡片（不压摇杆区、按钮簇外框）依次试：中间一格 → 道 → 另一边那一列 →
+  //     没在打时照旧留在中间一格（碰到玩家也行，和原来一样）→ 打着时先等着（旁白卡停住计时，提示卡先藏起来、计时也停住）。
+  //   详见 docs/ui.md「提示的摆放」
+  // 桌面：中间一列 首领条 → 事件条 → toast；大字提示排在玩家脚下（不再盖在角色身上），旁白卡让到它下面；提示卡排在区域名 / 按键提示下面。
+  // 只在有东西出现 / 收起 / 换字、改尺寸、转方向时重排（MutationObserver + resize），每帧不量布局；
+  // 进场动画（位移 6–14 px）走完后再补量一次
+  const ML_GAP = 6;
+  const ml = { mo: null, t2: 0, raf: 0, styled: new Set(), info: null, lane: null, narrWait: false };
+  const mlFrame = (e) => (G.rectToFrame ? G.rectToFrame(e.getBoundingClientRect()) : e.getBoundingClientRect());
+  const mlShown = (e) => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
+  function mlSet(e, k, v) {
+    if (!e) return;
+    if (e.style[k] !== v) e.style[k] = v;
+    if (v) ml.styled.add(e);
+  }
+  function mlLane(e, on) {
+    if (!e) return;
+    if (on) {
+      if (e.dataset.lane !== '1') e.dataset.lane = '1';
+    } else if (e.dataset.lane) delete e.dataset.lane;
+  }
+  // 玩家身体（腰到肩，0.4–1.6 m）投影到画面上的框，四周放宽 4 px
+  function mlTorso() {
+    const P = G.player;
+    if (!P || !G.world || !G.world.project) return null;
+    const a = G.world.project(P.x, 0.4, P.z), b = G.world.project(P.x, 1.6, P.z);
+    if (!a.ok || !b.ok) return null;
+    const hw = (Math.abs(a.y - b.y) / 1.2) * 2 * 0.25; // 2 m 高的 1/4
+    const cx = (a.x + b.x) / 2;
+    return { l: cx - hw - 4, r: cx + hw + 4, t: Math.min(a.y, b.y) - 4, b: Math.max(a.y, b.y) + 4 };
+  }
+  const mlHit = (A, B) => !!A && !!B && Math.min(A.r, B.r) - Math.max(A.l, B.l) > 0.5 && Math.min(A.b, B.b) - Math.max(A.t, B.t) > 0.5;
+  function mlClear() {
+    for (const e of ml.styled) {
+      e.style.top = '';
+      e.style.translate = '';
+      e.style.bottom = '';
+      e.style.removeProperty('--lane-w');
+    }
+    ml.styled.clear();
+    mlLane(el.coach, false);
+    mlLane(nc.root, false);
+  }
+  // again：有东西变了（不是补量那一次）时为真，480 ms 后补量一次
+  function msgLayout(again) {
+    clearTimeout(ml.t2);
+    ml.t2 = 0;
+    if (!ml.mo) return;
+    const coach = el.coach, narr = nc.root, enc = encHud.bar, boss = hud.boss && hud.boss.box, feed = wui.feed;
+    const toasts = el.toasts || (el.toasts = $('toasts'));
+    const big = el.bigToast, bigS = el.bigToastStack;
+    if (menu.title || !feed) {
+      mlClear();
+      ml.mo.takeRecords();
+      return;
+    }
+    const touch = touchOn();
+    const panel = ui.isOpen;
+    const hudEl = document.getElementById('hud');
+    // #hud 里的固定框按布局量（offset*，不带进场位移、闪动；#hud 铺满画面，坐标就是画面坐标）
+    const box = (e) =>
+      e.offsetParent === hudEl ? { l: e.offsetLeft, t: e.offsetTop, r: e.offsetLeft + e.offsetWidth, b: e.offsetTop + e.offsetHeight } : (({ left, top, right, bottom }) => ({ l: left, t: top, r: right, b: bottom }))(mlFrame(e));
+    const info = { touch, lane: [], centre: [] };
+    if (touch) {
+      const vw = G.viewW(), vh = G.viewH();
+      const torso = mlTorso();
+      const mirror = document.documentElement.classList.contains('t-mirror');
+      const btns = [];
+      for (const e of document.querySelectorAll('[data-tb], #t-f.on')) if (mlShown(e)) btns.push(box(e));
+      const cb = document.getElementById('combo');
+      const combo = cb && cb.classList.contains('on') ? box(cb) : null;
+      // 卡片（提示卡点得到、旁白卡也是一整块）还不能压摇杆区和整个按钮簇的外框：压上去会抢摇杆 / 按钮的点按
+      const stE = document.getElementById('t-stick');
+      const stick = stE && mlShown(stE) ? box(stE) : null;
+      const clu = btns.length ? btns.reduce((u, k) => ({ l: Math.min(u.l, k.l), t: Math.min(u.t, k.t), r: Math.max(u.r, k.r), b: Math.max(u.b, k.b) })) : null;
+      const cardOK = (bx, overOK) => (overOK || !mlHit(bx, torso)) && !mlHit(bx, stick) && !mlHit(bx, clu) && !btns.some((k) => mlHit(bx, k));
+      const top = document.getElementById('t-top');
+      const zr = box(document.getElementById('zone-box'));
+      const bossOn = !!(boss && boss.classList.contains('on'));
+      const fight = bossOn || !!combo || !!(enc && enc.classList.contains('on')); // 在打：这几样都看得见（DOM 上看得到，变了会重排）
+      const br = bossOn ? box(boss) : null;
+      let y = top ? box(top).b + 2 : 56;
+      const centre = [];
+      if (br) {
+        y = Math.max(y, br.b + ML_GAP);
+        centre.push(Object.assign({ n: 'boss' }, br));
+      }
+      // 卡片先回中间一格量宽度（在道里时宽度跟着道）
+      mlLane(coach, false);
+      mlLane(narr, false);
+      // 中间一格：一个接一个往下排；卡片右边让开连击计数，压到玩家身体或按钮、挤到区域名那一列的，挪进道里
+      const place = (e, card) => {
+        mlSet(e, 'translate', '');
+        const h = e.offsetHeight, w = e.offsetWidth;
+        const l = vw / 2 - w / 2, r = vw / 2 + w / 2;
+        let dx = 0;
+        if (combo && y < combo.b && y + h > combo.t && r > combo.l - ML_GAP) dx = combo.l - ML_GAP - r;
+        const bx = { l: l + dx, r: r + dx, t: y, b: y + h };
+        if (card && (bx.l < zr.r + ML_GAP || !cardOK(bx, card === 'over'))) return false;
+        if (card === 'over' && mlHit(bx, torso)) info.over = (info.over || []).concat(e.id);
+        mlSet(e, 'top', Math.round(y) + 'px');
+        mlSet(e, 'translate', dx ? Math.round(dx) + 'px 0' : '');
+        centre.push(Object.assign({ n: e.id }, bx));
+        y = bx.b + ML_GAP;
+        return true;
+      };
+      if (enc && enc.classList.contains('on')) place(enc, false);
+      else mlSet(enc, 'top', '');
+      const narrOn = !!narr && narr.classList.contains('show') && (!narr.classList.contains('held') || ml.narrWait);
+      const lane = [];
+      if (narrOn) {
+        if (!place(narr, true)) lane.push(narr);
+      } else mlSet(narr, 'top', '');
+      if (coach && coach.classList.contains('on') && !narrOn && !panel) {
+        if (!place(coach, true)) lane.push(coach);
+      } else mlSet(coach, 'top', '');
+      if (coach && coach.dataset.wait && !lane.includes(coach)) delete coach.dataset.wait;
+      // 两边的列：左边从区域名下面开始，右边从小地图 / 追踪条下面开始；首领条亮着时都从它下面开始（不然整列都只能到首领条的边那么宽）。
+      // 道是没有按钮的那一边（右手：左边；左手 t-mirror：右边）；卡片在道里也放不下时试另一边（data-lane="alt"）
+      const fr = mlFrame(feed);
+      const q = document.getElementById('quest');
+      const mm = G.world.mmTouch;
+      const colL = { right: false, x0: mirror ? zr.l : fr.left, top: zr.b + ML_GAP };
+      colL.x1 = colL.x0 + Math.min(300, vw * 0.42);
+      const colR = { right: true, x1: mm ? mm.x + 172 * mm.k : vw - 8, top: mm ? mm.y + 172 * mm.k + ML_GAP : 0 };
+      colR.x0 = colR.x1 - Math.min(300, vw * 0.42);
+      if (q && q.classList.contains('on')) {
+        const qb = [...q.querySelectorAll('.q-k, .q-goal')].filter((k) => k.getClientRects().length && getComputedStyle(k).display !== 'none').map(mlFrame);
+        for (const k of qb) colR.top = Math.max(colR.top, k.bottom + ML_GAP);
+      }
+      // 连击计数也挡（在右边）：它旁边那一段收窄，不用整列都排到它下面
+      const obst = combo ? centre.concat([Object.assign({ n: 'combo' }, combo)]) : centre;
+      for (const c of [colL, colR]) {
+        if (br) c.top = Math.max(c.top, br.b + ML_GAP);
+        c.W0 = Math.max(120, Math.round(c.x1 - c.x0));
+        // 每一项的宽：它那一段高度里旁边有中间一格的东西（连击计数），就到那东西的边 − 8 为止
+        c.w = (t, b) => {
+          let a0 = c.x0, a1 = c.x1;
+          for (const o of obst)
+            if (o.b > t && o.t < b) {
+              if (!c.right) a1 = Math.min(a1, o.l - 8);
+              else a0 = Math.max(a0, o.r + 8);
+            }
+          return Math.max(120, Math.round(a1 - a0));
+        };
+        // 底：这一列里最高的按钮上沿（F 键也算），没有按钮就到画面底边上 10 px
+        c.floor = vh - 10;
+        for (const k of btns) if (k.r > c.x0 && k.l < c.x1 && k.b > c.top) c.floor = Math.min(c.floor, k.t - ML_GAP);
+        c.y = c.top;
+      }
+      const ln = mirror ? colR : colL, alt = mirror ? colL : colR;
+      let ly = ln.top;
+      const W0 = ln.W0;
+      const laneW = ln.w;
+      const floor = ln.floor;
+      const lx0 = ln.x0, lx1 = ln.x1;
+      const fit = (e, t, c) => {
+        c = c || ln;
+        e.style.setProperty('--lane-w', c.W0 + 'px');
+        let h = e.offsetHeight;
+        const w = c.w(t, t + h);
+        if (w < c.W0) {
+          e.style.setProperty('--lane-w', w + 'px');
+          h = e.offsetHeight;
+        }
+        ml.styled.add(e);
+        return { h, w: Math.min(w, c.W0) };
+      };
+      const colBox = (c, t, f) => (c.right ? { l: c.x1 - f.w, r: c.x1, t, b: t + f.h } : { l: c.x0, r: c.x0 + f.w, t, b: t + f.h });
+      // 先排要紧的（大字提示、toast 不让），挪进来的卡片放得下才进道
+      const firm = [];
+      if (big && big.classList.contains('on') && !big.classList.contains('out')) firm.push(big);
+      else mlSet(big, 'top', '');
+      if (bigS && bigS.classList.contains('on')) firm.push(bigS);
+      else mlSet(bigS, 'top', '');
+      if (!panel && toasts.children.length) firm.push(toasts);
+      else mlSet(toasts, 'top', '');
+      let need = 0;
+      for (const e of firm) need += fit(e, ly).h + ML_GAP;
+      const items = [];
+      let narrWait = false;
+      for (const c of lane) {
+        mlLane(c, true);
+        const f = fit(c, ly);
+        if (ly + f.h + need <= floor && cardOK(colBox(ln, ly, f))) {
+          if (c === coach && coach.dataset.wait) delete coach.dataset.wait;
+          items.push(c);
+          continue;
+        }
+        // 另一边那一列（左手时是区域名下面，右手时是追踪条下面）
+        if (c.dataset.lane !== 'alt') c.dataset.lane = 'alt';
+        const fa = fit(c, alt.y, alt);
+        if (alt.y + fa.h <= alt.floor && cardOK(colBox(alt, alt.y, fa))) {
+          mlSet(c, 'top', Math.round(alt.y) + 'px');
+          info.alt = (info.alt || []).concat(c.id);
+          alt.y += fa.h + ML_GAP;
+          if (c === coach && coach.dataset.wait) delete coach.dataset.wait;
+          continue;
+        }
+        // 哪儿都放不下：没在打（没有连击计数、首领条、事件条）时照旧留在中间一格，哪怕碰到玩家（和原来一样，几秒就收起）；
+        // 打着的时候先等着，有地方了再出来（旁白卡停住计时；提示卡藏起来、计时也停住，和旁白卡放着时它让开一样）
+        mlLane(c, false);
+        c.style.removeProperty('--lane-w');
+        if (!fight && place(c, 'over')) {
+          if (c === coach && coach.dataset.wait) delete coach.dataset.wait;
+          continue;
+        }
+        mlSet(c, 'top', '');
+        if (c === narr) narrWait = true;
+        else if (c.dataset.wait !== '1') c.dataset.wait = '1';
+        info.wait = (info.wait || []).concat(c.id);
+      }
+      ml.narrWait = narrWait;
+      // 旁白卡等着时提示卡也等着（平时旁白卡放着它就让开；等着的旁白卡是 held，不再把它藏起来）
+      if (narrWait && coach && coach.classList.contains('on') && coach.dataset.wait !== '1') coach.dataset.wait = '1';
+      items.push(...firm);
+      for (const e of items) {
+        const h = fit(e, ly).h;
+        mlSet(e, 'top', Math.round(ly) + 'px');
+        info.lane.push(e.id);
+        ly += h + (e === toasts ? 3 : ML_GAP);
+      }
+      const lw = laneW(ly, floor);
+      feed.style.setProperty('--lane-w', lw + 'px');
+      ml.styled.add(feed);
+      mlSet(feed, 'top', Math.round(ly) + 'px');
+      info.lane.push('feed');
+      info.centre = centre.map((c) => c.n);
+      info.w = lw;
+      info.side = mirror ? 'right' : 'left';
+      ml.lane = { top: ly, floor, l: lx0, r: lx1, busy: items.length > 0 };
+      info.floor = Math.round(floor);
+      feedTrim();
+    } else {
+      ml.lane = null;
+      if (coach && coach.dataset.wait) delete coach.dataset.wait;
+      mlLane(coach, false);
+      mlLane(narr, false);
+      for (const e of [feed, toasts, big, bigS, coach, narr]) if (e) e.style.removeProperty('--lane-w');
+      mlSet(feed, 'top', '');
+      mlSet(enc, 'top', '');
+      mlSet(enc, 'translate', '');
+      mlSet(narr, 'translate', '');
+      mlSet(coach, 'translate', '');
+      // 中间一列：首领条 → 事件条 → toast
+      let y = 0;
+      for (const e of [boss, enc]) if (e && e.classList.contains('on')) y = Math.max(y, box(e).b + ML_GAP);
+      const zb = document.getElementById('zone-box');
+      const zr0 = zb ? box(zb) : null;
+      const zr = zr0 ? { right: zr0.r, bottom: zr0.b } : null;
+      let tb = null; // toast 的框
+      if (!panel && toasts.children.length) {
+        // 窄窗口里 toast 伸到左上那一列（区域名、按键提示）下面：排到那一列下面
+        const tw = toasts.offsetWidth;
+        if (zr && innerWidth / 2 - tw / 2 < zr.right + ML_GAP) y = Math.max(y, zr.bottom + ML_GAP);
+        if (y > 92) mlSet(toasts, 'top', Math.round(y) + 'px');
+        else mlSet(toasts, 'top', '');
+        y = Math.max(y, 92);
+        tb = { l: innerWidth / 2 - tw / 2, t: y, b: y + toasts.offsetHeight };
+        y = tb.b + ML_GAP;
+      } else mlSet(toasts, 'top', '');
+      // 提示卡：区域名 / 按键提示下面；事件条、toast 伸到这一列时排到它们下面
+      if (coach && coach.classList.contains('on') && zb) {
+        let ct = Math.max(122, zr.bottom + 8);
+        if (tb && tb.l < 22 + coach.offsetWidth + ML_GAP && tb.b + ML_GAP > ct) ct = tb.b + ML_GAP;
+        // 窄窗口里事件条伸到左上这一列：提示卡排到它下面
+        if (enc && enc.classList.contains('on')) {
+          const er = box(enc);
+          const el0 = innerWidth / 2 - enc.offsetWidth / 2; // 事件条居中（translate -50%）
+          if (el0 < 22 + coach.offsetWidth + ML_GAP && er.b + ML_GAP > ct) ct = er.b + ML_GAP;
+        }
+        mlSet(coach, 'top', Math.round(ct) + 'px');
+      } else mlSet(coach, 'top', '');
+      // 大字提示：玩家脚下（连同下面那一串、旁白卡，一起放在玩家脚下到技能栏 / 天赋点提醒之间）
+      const cbx = coach && coach.classList.contains('on') ? { t: coach.offsetTop, b: coach.offsetTop + coach.offsetHeight, r: 22 + coach.offsetWidth } : null;
+      // 居中的东西伸进左上那一列的提示卡：往右让开
+      const clear = (e, t, h) => {
+        const l = innerWidth / 2 - e.offsetWidth / 2;
+        const dx = cbx && t < cbx.b && t + h > cbx.t && l < cbx.r + ML_GAP ? Math.round(cbx.r + ML_GAP - l) : 0;
+        mlSet(e, 'translate', dx ? dx + 'px 0' : '');
+      };
+      let by = 0;
+      let fl = innerHeight - 8;
+      const con = document.getElementById('console');
+      const pp = document.getElementById('pp-remind');
+      for (const e of [con && con.querySelector('#bar'), pp && pp.classList.contains('on') ? pp : null]) if (e && e.getClientRects().length) fl = Math.min(fl, mlFrame(e).top - ML_GAP);
+      const torso = mlTorso();
+      const bigOn = !!big && big.classList.contains('on');
+      const stOn = !!bigS && bigS.classList.contains('on');
+      if (bigOn) {
+        const P = G.player;
+        const f = P && G.world && G.world.project ? G.world.project(P.x, 0, P.z) : null;
+        let t = Math.max(y, f && f.ok ? f.y + 16 : innerHeight * 0.47);
+        const h0 = big.offsetHeight;
+        const h = h0 + (stOn ? bigS.offsetHeight + 4 : 0);
+        if (t + h > fl) t = Math.max(y, fl - h);
+        mlSet(big, 'top', Math.round(t + h0 / 2) + 'px'); // 大字提示按中心摆（translate -50%）
+        clear(big, t, h0);
+        by = t + h0 + 4;
+        info.big = Math.round(t);
+      } else {
+        mlSet(big, 'top', '');
+        mlSet(big, 'translate', '');
+      }
+      if (stOn && by) {
+        mlSet(bigS, 'top', Math.round(by) + 'px');
+        clear(bigS, by, bigS.offsetHeight);
+        by += bigS.offsetHeight + ML_GAP;
+      } else {
+        mlSet(bigS, 'top', '');
+        mlSet(bigS, 'translate', '');
+      }
+      // 旁白卡在大字提示下面；那里放不下（矮窗口）就排到上面中间一列（toast 下面，不压玩家身体）；都放不下先等着（停住计时）
+      mlSet(narr, 'top', '');
+      mlSet(narr, 'bottom', '');
+      let wait = false;
+      const narrOn = !!narr && narr.classList.contains('show') && (!narr.classList.contains('held') || ml.narrWait);
+      if (narrOn && by && narr.offsetTop < by) {
+        const nh = narr.offsetHeight;
+        const ny = by + nh <= fl ? by : y + nh <= (torso ? torso.t : innerHeight * 0.3) ? y : -1;
+        if (ny >= 0) {
+          mlSet(narr, 'top', Math.round(ny) + 'px');
+          mlSet(narr, 'bottom', 'auto');
+          info.narr = Math.round(ny);
+        } else {
+          wait = true;
+          info.wait = ['narr'];
+        }
+      }
+      ml.narrWait = wait;
+    }
+    ml.info = info;
+    ml.mo.takeRecords(); // 上面自己改的不再触发一遍
+    // 进场动画还在走：走完再量一次
+    if (again === true) ml.t2 = setTimeout(msgLayout, 480);
+  }
+  // 有东西变了：同一轮里并成一次（微任务里跑，和改动落在同一帧，不闪）
+  function msgDirty() {
+    if (ml.raf) return;
+    ml.raf = 1;
+    queueMicrotask(() => {
+      ml.raf = 0;
+      msgLayout(true);
+    });
+  }
+  function msgLayoutInit() {
+    if (ml.mo || !wui.feed || !el.coach) return;
+    // html 的 style：touch.js 每隔几十帧把同样的变量再写一遍，值没变的不算
+    ml.mo = new MutationObserver((recs) => {
+      for (const r of recs) if (!(r.attributeName === 'style' && r.oldValue === r.target.getAttribute('style'))) return msgDirty();
+    });
+    const watch = (e, o) => e && ml.mo.observe(e, o);
+    const cls = { attributes: true, attributeFilter: ['class'] };
+    const all = { attributes: true, attributeFilter: ['class'], childList: true, subtree: true, characterData: true };
+    watch(document.documentElement, { attributes: true, attributeFilter: ['class', 'style'], attributeOldValue: true });
+    watch(document.body, cls);
+    watch(el.coach, all);
+    watch(nc.root, all);
+    watch(encHud.bar, cls);
+    watch(encHud.name, { childList: true, characterData: true, subtree: true });
+    watch(hud.boss && hud.boss.box, cls);
+    watch(document.getElementById('combo'), cls);
+    // 区域名那一列：区名、副标题、渊印小签换了字；异兆增益（每秒改倒计时的字）只看出现 / 收起
+    for (const id of ['zone-name', 'zone-sub', 'seal-chips']) watch(document.getElementById(id), { childList: true, subtree: true, characterData: true });
+    watch(encHud.buff, cls);
+    // 主线追踪条（左手时道在它下面）：收成一行 / 展开 / 完成、换了一步
+    const qe = document.getElementById('quest');
+    watch(qe, cls);
+    if (qe) for (const k of qe.querySelectorAll('.q-k, .q-goal')) watch(k, { childList: true, characterData: true, subtree: true });
+    watch(el.toasts || (el.toasts = $('toasts')), { childList: true });
+    watch(wui.feed, { childList: true });
+    watch(document.getElementById('panel'), cls);
+    // 大字提示是用到时才建的：建的时候（bigToast / btStackRender）各自 watch
+    const re = () => {
+      cancelAnimationFrame(ml.rz);
+      ml.rz = requestAnimationFrame(() => msgLayout(true)); // touch.js 先按新尺寸摆好
+    };
+    window.addEventListener('resize', re);
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', re);
+    msgDirty();
+  }
+  function msgWatch(e) {
+    if (ml.mo && e) ml.mo.observe(e, { attributes: true, attributeFilter: ['class'], childList: true, subtree: true, characterData: true });
+  }
+
   // ---------- 拾取记录（带图标；pickup-feed：拾取不弹 toast，一切拾取结果都只在这里，一件事最多一行） ----------
   // 一行一条、小图标小字；桌面最多 4 行、触屏 3 行；一行亮 2.2 秒，有同类并进来就再续 2.2 秒，到点淡出。
   // 合并：同一种通货 / 烛芯 / 重复宝石化成的通货按 key 合计 ×N；没有 ▲ 的普通、魔法物品各并成「普通物品 ×N」「魔法物品 ×N」（只有一件时写名字）；
@@ -8264,6 +8638,8 @@
     if (!touchOn()) return 4;
     const fe = wui.feed;
     if (!fe) return 3;
+    // msg-layout：道已经量好了（顶、底、左右）：拾取记录放到道底为止；道里还有大字提示 / toast / 卡片时可以一行都不放（它们先）
+    if (ml.lane) return Math.max(ml.lane.busy ? 0 : 1, Math.min(3, Math.floor((ml.lane.floor - ml.lane.top + 3) / FEED_ROW_TOUCH)));
     const F = (e) => (G.rectToFrame ? G.rectToFrame(e.getBoundingClientRect()) : e.getBoundingClientRect());
     const fr = F(fe);
     const mw = parseFloat(getComputedStyle(fe).maxWidth);
@@ -8311,7 +8687,7 @@
     const d = document.createElement('div');
     d.className = 'fd' + (o.cls ? ' ' + o.cls : '');
     d.style.setProperty('--c', o.color);
-    f = Object.assign({}, o, { el: d, n: o.n || 1, cnt: 1, die: 0, life: o.cls === 'warn' ? FEED_WARN_MS : FEED_MS, out: false });
+    f = Object.assign({}, o, { el: d, n: o.n || 1, cnt: 1, die: 0, life: (o.cls === 'warn' ? FEED_WARN_MS : FEED_MS) * ui.msgLife, out: false });
     feedPaint(f);
     wui.feed.appendChild(d);
     fl.push(f);
@@ -8814,7 +9190,7 @@
         coachHide(now);
         return;
       }
-      if (!st.paused) coach.t += dt;
+      if (!st.paused && !el.coach.dataset.wait) coach.t += dt; // msg-layout：手机上提示卡等着出来时（data-wait）不算亮着的时间
       // 需要清静的提示：打起来了就收起（已经算看过）
       if (h.calm && !st.paused && inFight()) {
         coach.fightT += dt;
@@ -9114,6 +9490,9 @@
     feedWarn, // 拾取时的警告（game.js）
     salvNote, // 手动分解的结果（game.js）
     feedClear, // 清空拾取记录（测试用）
+    msgLayout: () => msgLayout(true), // 测试用：马上按现在的样子重排一次
+    msgLayoutInfo: () => ml.info,
+    msgLife: (k) => (ui.msgLife = k > 0 ? k : 1), // 测试用：提示亮多久乘几倍（1 = 照旧） // 测试读：上次重排时各提示排在哪（touch：centre / lane）
     feedFit, // 现在最多几行（桌面 4；触屏 3，左边有按钮挡着时更少）
     bigToast,
     bigToastReset,

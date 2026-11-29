@@ -13,6 +13,7 @@ import { cornerScenes, cornerHud, cornerCheck } from './corner-mask.mjs';
 import { STANDALONE_DEVICES, MOBILE_DEFAULT, standaloneContext, launch, questReady, questVisible, lateGrow, converged } from './devices.mjs';
 import { HUD_PARTS, PAINT_SRC, rotFrameProbe, rotFrameJudge, rotCanvasProbe, rotCanvasJudge } from './rot-standalone.mjs';
 import { comboPipProbe } from './combo-pips.mjs';
+import { msgFill, msgSettle, msgProbe, msgClear, msgJudge } from './msg-layout.mjs';
 import { sealWorst, sealFitProbe, panelSettled } from './seal-fit.mjs';
 
 let passed = 0, failed = 0;
@@ -1222,6 +1223,88 @@ await step('择印面板一屏放下、不用滚（combo-ui）：iPhone 17 Pro 4
   assert(sealOut.length || sealBad.length, '上一步没量到择印面板（WEBKIT_ONLY 只跑这一步时要连上一步一起跑：WEBKIT_ONLY=combo-ui）');
   assert(!sealBad.length, sealBad.length + ' 处不合格：' + sealBad.slice(0, 6).join(' ｜ '));
   return '轮回 3：' + sealOut.join('；');
+});
+
+// msg-layout（2026-11-29）：用户报告「现在类似 背包满了 这类信息的 ui 跟其他 ui 重叠了」（旋转横屏的主屏幕 App）。手机上拾取记录钉在 +108，渊印局里区域名下面多一排小签，
+// 第一行（「背包满了」）压在小签上；升级 toast 在画面中间压连击计数、玩家、首领条；首领条出来时提示卡固定挪到 +112，压首领条下沿。
+// 改成 ui.js 的 msgLayout（中间一格按顺序往下排 + 没有按钮那一边的一条道）。这一步在 35af73e 上不过
+await step('提示不压 HUD（msg-layout）：iPhone 17 Pro 402×874 旋转横屏 cw / ccw（主屏幕 App）、横屏 844×390 / 734×338，按钮 M / L、左手开关——拾取记录 4 条（含「背包满了」、长名字）、toast、长提示卡、首领条、事件条、连击计数、主线完成、渊印小签同时出来，再加大字提示、或大字提示 + 旁白卡：提示和固定 HUD、提示和提示交叠 0，不压玩家身体、不出画面，按钮中心没被盖住', async () => {
+  const bad = [];
+  const out = [];
+  const STATES = [
+    ['全都出来', {}],
+    ['全都出来 + 大字提示', { big: true }],
+    ['大字提示 + 旁白卡', { big: true, narr: true, boss: false, coach: false }],
+  ];
+  const confs = [['402×874 cw', { rot: 'cw' }], ['402×874 ccw', { rot: 'ccw' }], ['844×390', { w: 844, h: 390 }], ['734×338', { w: 734, h: 338 }]];
+  for (const [name, cf] of confs) {
+    const c = cf.rot ? await standaloneContext(browser, MOBILE_DEFAULT, { rot: cf.rot }) : await browser.newContext(Object.assign({}, dev, { viewport: { width: cf.w, height: cf.h }, screen: { width: cf.w, height: cf.h } }));
+    const errs = [];
+    try {
+      const p = await c.newPage();
+      p.on('pageerror', (e) => errs.push('pageerror: ' + (e.stack || e.message)));
+      p.on('response', (r) => {
+        if (r.status() >= 400) errs.push('HTTP ' + r.status() + ' ' + r.url());
+      });
+      const pev = (f, a) => p.evaluate(f, a);
+      const ready = () => p.waitForFunction(() => window.G && G.ui && G.ui.titleOn && G.ui.titleOn() && document.getElementById('title').classList.contains('ready'), null, { timeout: 120000 });
+      const go = (f) => (cf.rot ? launch(p, MOBILE_DEFAULT, f) : f());
+      await go(async () => {
+        await p.goto(GAME_URL);
+        await ready();
+      });
+      // 20 级的老角色（不出教程 / 提示卡），背包满不满不影响：拾取记录由 msgFill 直接写
+      await pev(() => {
+        const x = G.newClassSave('guard');
+        x.level = 20;
+        x.seenHelp = x.seenStory = true;
+        localStorage.setItem('cinder-abyss-save-v1', JSON.stringify(x));
+        localStorage.setItem(G.touch.keys.HINT_KEY, '1');
+      });
+      await go(async () => {
+        await p.reload();
+        await ready();
+      });
+      await pev(() => G.ui.hideTitle());
+      await p.waitForFunction(() => G.touch.on && !G.ui.titleOn() && G.state && G.state.zone && G.player && G.player.ent, null, { timeout: 60000 });
+      if (cf.rot) {
+        const r = await pev(() => G.rot && G.rot.dir);
+        if (r !== cf.rot) bad.push(name + ' 没进旋转横屏：' + r);
+      }
+      await pev(() => {
+        const t = Object.assign({}, G.save.tut);
+        for (const id of G.ui.hints().all) t[id] = 1;
+        G.save.tut = t;
+        G.ui.close();
+        G.debug.god(true);
+        G.debug.hold(true);
+      });
+      for (const size of ['m', 'l'])
+        for (const mirror of [false, true]) {
+          const where0 = name + ' ' + size.toUpperCase() + (mirror ? ' 左手' : '');
+          await pev(([size, mirror]) => {
+            G.touch.setPref('size', size);
+            G.touch.setPref('mirror', mirror);
+          }, [size, mirror]);
+          await p.waitForTimeout(300); // 按钮大小的过渡
+          for (const [st, a] of STATES) {
+            const where = where0 + ' ' + st;
+            await pev(msgClear);
+            await pev(msgFill, a);
+            await pev(msgSettle);
+            const r = await pev(msgProbe);
+            if (!a.big && !r.msg.some((m) => m.includes('背包满了'))) bad.push(where + ' 没有「背包满了」那一行：' + r.msg.join(' / '));
+            bad.push(...msgJudge(r, where));
+            if (size === 'm' && !mirror && st === '全都出来') out.push(name + ' 道 ' + (r.info ? r.info.side + ' ' + r.info.lane.join('→') : '?'));
+          }
+        }
+      if (errs.length) bad.push(name + ' 页面报错：' + errs.join(' | ').slice(0, 300));
+    } finally {
+      await c.close();
+    }
+  }
+  assert(!bad.length, bad.length + ' 处不合格：' + bad.slice(0, 6).join(' ｜ '));
+  return out.join('，') + '；交叠 0';
 });
 
 // rot-safe2（2026-11-25）：rot-safe 上线后真机（be309c4）还是不对：3D 画布只画到竖着的屏幕 y 812，下面一条暗边，叠加层上的小地图被切，
