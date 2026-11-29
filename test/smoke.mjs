@@ -11,6 +11,7 @@ import { checkThree } from '../tools/check-three.mjs';
 import { uiLayoutCheck, uiBlankPoint, UI_SIZES, DESK_STYLE_SPEC, DESK_STYLE_MAIN, DESK_STYLE_B4A_SPEC, DESK_STYLE_B4A_MAIN, uiStyleRead, B4B_STYLE_SPEC, B4B_STYLE_MAIN, DESK_STYLE_SK_SPEC, DESK_STYLE_SK_MAIN } from './ui-layout.mjs';
 import { TREE_STYLE_SPEC, TREE_STYLE_MAIN } from './ui-style-tree.mjs';
 import { comboPipProbe } from './combo-pips.mjs';
+import { msgFill, msgSettle, msgProbe, msgClear, msgJudge } from './msg-layout.mjs';
 import { sealWorst, sealFitProbe, panelSettled as panelAnimDone } from './seal-fit.mjs';
 
 const SAVE_KEY = 'cinder-abyss-save-v1';
@@ -31270,6 +31271,59 @@ async function touchSteps() {
     await ev(() => G.ui.close());
     return out.map((r) => r.size).join(' / ');
   });
+  // msg-layout（2026-11-29）：用户报告「现在类似 背包满了 这类信息的 ui 跟其他 ui 重叠了」。手机上拾取记录钉在 +108，渊印局里区域名下面多一排小签（到 +117），
+  // 第一行（站在掉落上、背包满时就是「背包满了」）正压在小签上；升级 toast 在画面中间 +116，压连击计数、玩家、首领条下沿和拾取记录；
+  // 首领条出来时提示卡 / 旁白卡固定挪到 +112，首领条到 +126；大字提示在 30% 处盖住顶栏、首领条、按钮。
+  // 改成 ui.js 的 msgLayout（中间一格按顺序往下排 + 没有按钮那一边的一条道，见 docs/ui.md「提示的摆放」）。这一步在 35af73e 上不过
+  await step('触屏：提示不压 HUD（msg-layout）——844×390 / 734×338 / 667×320、旋转横屏 402×874 cw / ccw，按钮 S / M / L、左手开关下，拾取记录 4 条（含「背包满了」、长名字）、toast、长提示卡、首领条、事件条、连击计数、主线完成、渊印小签同时出来，再加大字提示、或大字提示 + 旁白卡：提示和固定 HUD、提示和提示交叠 0，不压玩家身体、不出画面，按钮中心没被盖住', async () => {
+    await touchPage({ width: 844, height: 390, mobile: { scale: 3 } });
+    const lv0 = await ev(() => G.save.level);
+    const STATES = [
+      ['全都出来', {}],
+      ['全都出来 + 大字提示', { big: true }],
+      ['大字提示 + 旁白卡', { big: true, narr: true, boss: false, coach: false }],
+    ];
+    const bad = [];
+    const seen = [];
+    let n = 0;
+    for (const [w, h, rot] of [[844, 390, null], [734, 338, null], [667, 320, null], [402, 874, 'cw'], [402, 874, 'ccw']]) {
+      await page.setViewportSize({ width: w, height: h });
+      await ev((rot) => G.touch.setRot(rot), rot);
+      await frames(3);
+      for (const size of ['s', 'm', 'l'])
+        for (const mirror of [false, true]) {
+          const where0 = w + '×' + h + (rot ? ' ' + rot : '') + ' ' + size.toUpperCase() + (mirror ? ' 左手' : '');
+          await ev(([size, mirror]) => {
+            G.touch.setPref('size', size);
+            G.touch.setPref('mirror', mirror);
+          }, [size, mirror]);
+          await frames(2);
+          for (const [st, a] of STATES) {
+            const where = where0 + ' ' + st;
+            await ev(msgClear);
+            await ev(msgFill, a);
+            await ev(msgSettle);
+            const r = await ev(msgProbe);
+            n++;
+            // 道里有大字提示时可以一行拾取记录都不放（大字提示、toast 先）；没有大字提示时「背包满了」（要紧程度最高的一行）要在
+            if (!a.big && !r.msg.some((m) => m.includes('背包满了'))) bad.push(where + ' 没有「背包满了」那一行：' + r.msg.join(' / '));
+            bad.push(...msgJudge(r, where));
+            if (size === 'm' && st === '全都出来') seen.push(where0.replace(' M', '') + ' 道 ' + (r.info ? r.info.side + ' ' + r.info.lane.join('→') : '?'));
+          }
+        }
+    }
+    await ev(msgClear, true);
+    await ev((lv) => {
+      G.touch.setRot(null);
+      G.touch.setPref('size', 'm');
+      G.touch.setPref('mirror', false);
+      G.save.level = lv;
+    }, lv0);
+    await page.setViewportSize({ width: 844, height: 390 });
+    await frames(3);
+    assert(!bad.length, bad.length + ' 处不合格：' + bad.slice(0, 6).join(' ｜ '));
+    return n + ' 个画面，' + seen.join('，');
+  });
   // 接下来的界面布局（uiSteps）：整套跑时由 main() 按 ui-t1 / ui-t2 / ui-desk 三块接着跑；--touch 时在这之后跑，见文件末尾
 }
 // 界面布局那一组（各面板的触屏 / 桌面布局、桌面样式、天赋页）：触屏组末尾跑；node test/smoke.mjs --ui 单独跑这一组
@@ -31289,6 +31343,51 @@ async function uiTouchSteps(a, b, keep) {
   if (!keep) await uiLayoutClose('touch');
 }
 // 桌面布局、桌面样式，以及界面布局那一组最后自己开浏览器的几步
+// msg-layout（2026-11-29）：桌面上 toast（top 92）正压在事件条上，1024 宽时还伸进区域名 / 按键提示和提示卡；提示卡压按键提示 10 px；大字提示（34%）盖在角色身上。
+// 改成 ui.js 的 msgLayout：中间一列 首领条 → 事件条 → toast 往下排，大字提示和旁白卡排在玩家脚下，提示卡排在区域名 / 按键提示下面。这一步在 35af73e 上不过
+async function msgDeskStep() {
+  await step('桌面：提示不压 HUD（msg-layout）——1280×800 / 1920×1080 / 1024×640，拾取记录 4 条（含「背包满了」、长名字）、toast、长提示卡、首领条、事件条、连击计数、主线完成、天赋点提醒、渊印小签同时出来，再加大字提示、或大字提示 + 旁白卡：提示和固定 HUD、提示和提示交叠 0，不压玩家身体、不出画面', async () => {
+    if (browser) await browser.close().catch(() => {});
+    ({ browser, page, errors } = await launch({ width: 1280, height: 800 }));
+    await install();
+    await ev(() => {
+      G.save.seenHelp = G.save.seenStory = true;
+      const t = Object.assign({}, G.save.tut);
+      for (const id of G.ui.hints().all) t[id] = 1;
+      G.save.tut = t;
+      G.ui.close();
+      G.debug.god(true);
+      G.debug.hold(true);
+    });
+    const STATES = [
+      ['全都出来', {}],
+      ['全都出来 + 大字提示', { big: true }],
+      ['大字提示 + 旁白卡', { big: true, narr: true, boss: false, coach: false }],
+    ];
+    const bad = [];
+    const seen = [];
+    let n = 0;
+    for (const [w, h] of [[1280, 800], [1920, 1080], [1024, 640]]) {
+      await page.setViewportSize({ width: w, height: h });
+      await frames(3);
+      for (const [st, a] of STATES) {
+        const where = w + '×' + h + ' ' + st;
+        await ev(msgClear);
+        await ev(msgFill, a);
+        await ev(msgSettle);
+        const r = await ev(msgProbe);
+        n++;
+        if (r.msg.filter((m) => m.startsWith('拾取记录')).length !== 4 || !r.msg.some((m) => m.includes('背包满了'))) bad.push(where + ' 拾取记录不是 4 行（含「背包满了」）：' + r.msg.join(' / '));
+        bad.push(...msgJudge(r, where));
+        if (st === '全都出来 + 大字提示') seen.push(w + '×' + h + ' ' + r.msg.length + ' 条提示');
+      }
+    }
+    await ev(msgClear, true);
+    assert(!bad.length, bad.length + ' 处不合格：' + bad.slice(0, 6).join(' ｜ '));
+    return n + ' 个画面，' + seen.join('，');
+  });
+}
+
 async function uiDeskSteps() {
   const desk = (p) => uiLayoutSteps(p, 'desk', p === 'bag' ? null : uiStepName(p, 'touch'));
   await desk('bag');
@@ -31309,6 +31408,7 @@ async function uiDeskSteps() {
   await uiTreeStyleStep();
   await uiTreeTouchZoomStep();
   await uiTipClampStep();
+  await msgDeskStep(); // msg-layout
 }
 
 // ------------------------------------------------------------------ 面板布局（UI-R，docs/ui.md「测试」）

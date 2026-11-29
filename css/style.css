@@ -2591,6 +2591,8 @@ body.dragging, body.dragging * { cursor: grabbing !important; }
 }
 /* hint-once：点一下提示卡就收起（鼠标、触屏都是）；只有点在画布上的才算游戏输入，点卡片不会放技能 */
 #coach.on { opacity: 1; transform: none; pointer-events: auto; cursor: pointer; }
+/* msg-layout：手机上这会儿哪儿都放不下（道里排满了大字提示 / toast）时先藏起来，有地方了再出来 */
+#coach.on[data-wait] { visibility: hidden; pointer-events: none; }
 body.panel-open #coach { display: none; }
 .co-tag { font-size: 11px; letter-spacing: 4px; color: var(--ember-2); }
 .co-body { margin-top: 3px; font-size: 13.5px; line-height: 23px; color: #f0e2c8; }
@@ -3241,6 +3243,8 @@ body.alt-on #quest .q-h { display: none; }
   visibility: hidden;
   background: radial-gradient(ellipse at center, rgba(40, 14, 4, 0.92), rgba(10, 6, 4, 0.75) 55%, transparent 75%);
 }
+/* 桌面：一行放下名字（left: 50% 时默认只有半屏宽、长名字折成两行，又高又压到技能栏） */
+html:not(.touch-ui) #big-toast { width: max-content; max-width: calc(calc(100 * var(--vw, 1vw)) - 48px); box-sizing: border-box; }
 #big-toast.on { visibility: visible; animation: bt-in 0.5s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
 #big-toast.out { opacity: 0 !important; transform: translate(-50%, -60%); transition: opacity 0.6s, transform 0.6s; }
 @keyframes bt-in {
@@ -4379,8 +4383,7 @@ html.touch-ui #boss-box.on { transform: none; }
 /* 异兆事件条（toast-zero：开始的目标句、结果都写在这里）：触屏上放到顶上一排下面那一格（和首领条同一格，不压在画面中间的角色上），收窄；
    首领条或新手提示卡占着那一格时往下让到 +112 */
 html.touch-ui #enc-bar { top: calc(var(--sa-t) + 56px); width: min(300px, calc(36 * var(--vw, 1vw))); }
-html.touch-ui.t-boss #enc-bar { top: calc(var(--sa-t) + 112px); }
-html.touch-ui:has(#coach.on) #enc-bar { top: calc(var(--sa-t) + 112px); } /* 单独一条：不认 :has 的浏览器只丢这一条 */
+/* 首领条、旁白卡、提示卡亮着时排到哪一格由 ui.js 的 msgLayout 按量出来的下沿摆（style.top） */
 html.touch-ui #enc-bar .eb-name { font-size: 14px; letter-spacing: 3px; }
 html.touch-ui #enc-bar .eb-track { height: 6px; margin: 3px 0 2px; }
 html.touch-ui #enc-bar .eb-txt { font-size: 11.5px; }
@@ -4406,7 +4409,8 @@ html.touch-ui .cb-bar { width: 64px; margin-top: 4px; }
 /* 提示卡：顶栏下方居中、不超过 40% 宽、整句显示（最多四行，改版说明才会到四行），点一下收起；不压摇杆区和按钮簇；首领条出来时排到它下面 */
 html.touch-ui #coach { --cw: min(calc(40 * var(--vw, 1vw)), 360px, calc(calc(100 * var(--vw, 1vw)) - 2 * max(var(--sa-l), var(--sa-r)) - 348px)); left: 50%; top: calc(var(--sa-t) + 56px); width: var(--cw); margin-left: calc(var(--cw) / -2); box-sizing: border-box; padding: 5px 10px 6px; border-left-width: 2px; }
 html.touch-ui #coach.on { pointer-events: auto; }
-html.touch-ui.t-boss #coach { top: calc(var(--sa-t) + 112px); }
+/* 首领条出来时提示卡排到它下面（msgLayout），排不下就挪进左边的道（data-lane） */
+html.touch-ui #coach[data-lane] { left: calc(var(--sa-l) + 8px); margin-left: 0; width: var(--lane-w, 300px); }
 html.touch-ui #coach .co-tag, html.touch-ui #coach .co-ok { display: none; }
 html.touch-ui .co-body { margin-top: 0; font-size: 12px; line-height: 17px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
 /* 首领条出来时卡片排在它下面、离摇杆区和按钮簇近：只留两行（打首领时只出紧急提示，都是一两行的短句） */
@@ -4414,13 +4418,34 @@ html.touch-ui.t-boss .co-body { -webkit-line-clamp: 2; }
 /* 拾取记录：区域名下面，最多 3 行 */
 html.touch-ui #feed { left: calc(var(--sa-l) + 8px); bottom: auto; top: calc(var(--sa-t) + 108px); max-width: min(300px, calc(calc(100 * var(--vw, 1vw)) * 0.42)); }
 /* 提示卡亮着（最多四行，可能低过 +108）或首领条出来（提示卡挪到 +112）时：拾取记录收窄，右边停在提示卡左边以外（提示卡最宽 min(40%, 360px)、居中） */
-html.touch-ui.t-boss #feed { max-width: min(300px, calc(50 * var(--vw, 1vw) - min(20 * var(--vw, 1vw), 180px) - var(--sa-l) - 18px)); }
-html.touch-ui:has(#coach.on) #feed { max-width: min(300px, calc(50 * var(--vw, 1vw) - min(20 * var(--vw, 1vw), 180px) - var(--sa-l) - 18px)); } /* 单独一条：不认 :has 的浏览器只丢这一条 */
+/* 道宽（--lane-w，msgLayout 量好写在 body 上）：到旁边中间一格（首领条、提示卡、旁白卡）的左沿 − 8 为止，最多 300 px */
+html.touch-ui #feed { max-width: var(--lane-w, min(300px, calc(calc(100 * var(--vw, 1vw)) * 0.42))); }
 html.touch-ui .fd { height: 22px; line-height: 22px; font-size: 12px; gap: 5px; padding-right: 8px; }
 html.touch-ui .fd .ibox { width: 18px; height: 18px; }
 html.touch-ui .fd-note { font-size: 11px; }
-html.touch-ui #toasts { top: calc(var(--sa-t) + 116px); }
-html.touch-ui #big-toast { top: 30%; }
+/* toast、大字提示（msg-layout）：触屏上排进左边的道（区域名下面、拾取记录上面，msgLayout 摆 top），左对齐；样子照旧（暗底、上下两道细线、颜色） */
+html.touch-ui #toasts { top: calc(var(--sa-t) + 116px); left: calc(var(--sa-l) + 8px); transform: none; align-items: flex-start; }
+html.touch-ui .toast { box-sizing: border-box; max-width: var(--lane-w, 300px); padding: 4px 26px 4px 9px; font-size: 13px; line-height: 18px; letter-spacing: 0.5px; white-space: normal;
+  background: linear-gradient(90deg, rgba(10, 6, 4, 0.88), rgba(10, 6, 4, 0.88) 70%, transparent);
+  border-image: linear-gradient(90deg, color-mix(in srgb, var(--c) 55%, transparent), color-mix(in srgb, var(--c) 55%, transparent) 70%, transparent) 1; }
+html.touch-ui .toast.has-icon { gap: 6px; }
+html.touch-ui .toast .ibox { flex: none; width: 20px; height: 20px; }
+html.touch-ui #panel.on ~ #toasts { left: 50%; transform: translateX(-50%); align-items: center; }
+html.touch-ui #big-toast { top: calc(var(--sa-t) + 116px); left: calc(var(--sa-l) + 8px); transform: none; box-sizing: border-box; max-width: var(--lane-w, 300px); padding: 5px 20px 6px 10px; text-align: left;
+  background: linear-gradient(90deg, rgba(40, 14, 4, 0.92), rgba(10, 6, 4, 0.78) 65%, transparent); }
+html.touch-ui #big-toast.rq { background: linear-gradient(90deg, rgba(4, 30, 22, 0.92), rgba(4, 10, 8, 0.78) 65%, transparent); }
+html.touch-ui #big-toast.on { animation: bt-in-lane 0.5s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+html.touch-ui #big-toast.out { transform: translateY(-10px); }
+html.touch-ui #big-toast .bt-t { font-size: 12px; letter-spacing: 4px; text-indent: 0; }
+html.touch-ui #big-toast .bt-n { margin: 1px 0; font-size: 28px; line-height: 34px; letter-spacing: 2px; text-indent: 0; }
+html.touch-ui #big-toast .bt-s { font-size: 11px; letter-spacing: 2px; text-indent: 0; }
+@keyframes bt-in-lane {
+  from { opacity: 0; transform: scale(1.35); transform-origin: left center; filter: blur(3px); }
+  to { opacity: 1; transform: none; transform-origin: left center; filter: none; }
+}
+html.touch-ui #big-toast-stack { top: calc(var(--sa-t) + 170px); left: calc(var(--sa-l) + 8px); transform: none; max-width: var(--lane-w, 300px); text-align: left; }
+html.touch-ui #big-toast-stack .bts-row { margin-top: 0; margin-bottom: 3px; padding: 2px 20px 2px 8px; font-size: 15px; letter-spacing: 2px; white-space: normal; background: linear-gradient(90deg, rgba(10, 6, 4, 0.8), rgba(10, 6, 4, 0.5) 70%, transparent); }
+html.touch-ui #big-toast-stack .bts-t { margin-right: 6px; font-size: 11px; letter-spacing: 2px; }
 
 /* 准星只在拖动瞄准时出现 */
 html.touch-ui #reticle { display: none !important; }
@@ -4577,7 +4602,29 @@ html.touch-ui #narr p { white-space: normal; }
    手机横屏两边有安全区时旁白卡只有 190 px 宽、会折成四五行，排在提示卡下面就压到按钮簇 */
 html.touch-ui body:has(#narr.show:not(.held)) #coach { visibility: hidden; }
 html.touch-ui #narr { top: calc(var(--sa-t) + 56px); }
-html.touch-ui.t-boss #narr { top: calc(var(--sa-t) + 112px); }
+html.touch-ui #narr[data-lane], html.touch-ui #narr[data-lane].on { left: calc(var(--sa-l) + 8px); transform: none; max-width: var(--lane-w, 300px); text-align: left; }
+/* 左手（t-mirror，按钮簇在左下）：道换到右边——小地图 / 追踪条 / 连击计数下面，靠右排，样子左右镜像 */
+html.touch-ui.t-mirror #feed { left: auto; right: calc(var(--sa-r) + 8px); align-items: flex-end; }
+html.touch-ui.t-mirror .fd { padding: 0 2px 0 8px; flex-direction: row-reverse; border-left: none; border-right: 2px solid var(--c); background: linear-gradient(270deg, rgba(12, 8, 6, 0.78), rgba(12, 8, 6, 0.32)); }
+html.touch-ui.t-mirror .fd.noic, html.touch-ui.t-mirror .fd.warn { padding-right: 8px; }
+html.touch-ui.t-mirror .fd.warn { background: linear-gradient(270deg, rgba(40, 10, 6, 0.82), rgba(40, 10, 6, 0.34)); }
+html.touch-ui.t-mirror #toasts, html.touch-ui.t-mirror #big-toast, html.touch-ui.t-mirror #big-toast-stack { left: auto; right: calc(var(--sa-r) + 8px); }
+html.touch-ui.t-mirror #toasts { align-items: flex-end; }
+html.touch-ui.t-mirror .toast { padding: 4px 9px 4px 26px; text-align: right;
+  background: linear-gradient(270deg, rgba(10, 6, 4, 0.88), rgba(10, 6, 4, 0.88) 70%, transparent);
+  border-image: linear-gradient(270deg, color-mix(in srgb, var(--c) 55%, transparent), color-mix(in srgb, var(--c) 55%, transparent) 70%, transparent) 1; }
+html.touch-ui.t-mirror .toast.has-icon { flex-direction: row-reverse; }
+html.touch-ui.t-mirror #big-toast { padding: 5px 10px 6px 20px; text-align: right; background: linear-gradient(270deg, rgba(40, 14, 4, 0.92), rgba(10, 6, 4, 0.78) 65%, transparent); }
+html.touch-ui.t-mirror #big-toast.rq { background: linear-gradient(270deg, rgba(4, 30, 22, 0.92), rgba(4, 10, 8, 0.78) 65%, transparent); }
+html.touch-ui.t-mirror #big-toast.on { animation-name: bt-in-lane-r; }
+@keyframes bt-in-lane-r {
+  from { opacity: 0; transform: scale(1.35); transform-origin: right center; filter: blur(3px); }
+  to { opacity: 1; transform: none; transform-origin: right center; filter: none; }
+}
+html.touch-ui.t-mirror #big-toast-stack { text-align: right; }
+html.touch-ui.t-mirror #big-toast-stack .bts-row { padding: 2px 8px 2px 20px; background: linear-gradient(270deg, rgba(10, 6, 4, 0.8), rgba(10, 6, 4, 0.5) 70%, transparent); }
+html.touch-ui.t-mirror #coach[data-lane] { left: auto; right: calc(var(--sa-r) + 8px); }
+html.touch-ui.t-mirror #narr[data-lane], html.touch-ui.t-mirror #narr[data-lane].on { left: auto; right: calc(var(--sa-r) + 8px); text-align: right; }
 
 /* ============================================================
    手机版 M2（只在 html.touch-ui 下）：长按 / 拖拽、按钮大小、左手模式（面板布局交给 UI-R，这里不动）
