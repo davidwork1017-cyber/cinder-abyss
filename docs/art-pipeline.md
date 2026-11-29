@@ -242,7 +242,7 @@ npm run build:art && git status --short assets/ca js/assets   # 没有输出 = �
 
 处理：`art/ai/pieces.py`（无头 Blender）读 `art/ai/pieces.json` 列的来源记录 `assets/ai/skill-<件>/provenance.json`，按 `processing.outputs` 一件件出：
 
-1. 导入、去碎块（和布景件共用 `art/ai/importer.py`）；`drop_islands_above` 可以去掉高处整块飘着的岛（雷桩顶上的球，游戏里另画发光的球）；`rot_deg` 摆正，`pca` 把最长的方向转到 +Z、尖的那头朝上；
+1. 导入、去碎块（和布景件共用 `art/ai/importer.py`）；`drop_islands_above` 可以去掉高处整块飘着的岛（雷桩顶上的球，游戏里另画发光的球）；`rot_deg` 摆正，`pca` 把最长的方向转到 +Z、尖的那头朝上；`plate`（板状件，燎地的地壳板：源模型是竖着放的）把最薄的方向转到 +Z，反照率偏暖的那一面朝下；
 2. 每个输出件按自己的 `fit` 缩放摆放（`base` / `center` / `span`），可以再转一次（`rot_deg`）；
 3. 减面：`hull` 的件取凸包，再按角度合并棱面，二分到三角形数刚好不超预算，得到平整的大棱面；不是凸的件（冰簇、雷桩）用 Decimate · Collapse；
 4. 取色：低模每个面取 4 个点，到高模上找最近点、插值 UV、读反照率，按用法烘成三种之一：
