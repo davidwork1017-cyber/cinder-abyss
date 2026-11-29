@@ -30588,6 +30588,15 @@ async function touchSteps() {
   await step('触屏：HUD 不打架（UI-R B4b）——844×340 / 734×338 / 667×320（安全区 0 和 59）、按钮 M / L、左手开关下，主线追踪条、小地图、按钮簇、区域名、顶栏、提示卡（两行 / 点开的长提示）和旁白卡两两不重叠；旁白卡放着时提示卡让开，放完回来', async () => {
     await touchPage({ width: 844, height: 340, mobile: { scale: 2 } });
     await until(() => !!document.querySelector('#quest.on'), null, 30000);
+    // 新存档开着真的新手提示（提示卡 8 秒后按墙钟自己收起）：收起时会把下面手写进 #coach 的测试提示卡一起清掉，量到哪一格全看机器快慢。
+    // 这一步里先换一份「全都看过」的 tut（换了对象，提示系统收起当前那条、不再出新的），步骤末尾换回原来那份；不动别的存档字段
+    await ev(() => {
+      window.__hudTut0 = G.save.tut;
+      const t = Object.assign({}, G.save.tut);
+      for (const id of G.ui.hints().all) t[id] = 1;
+      G.save.tut = t;
+    });
+    await frames(2);
     const probe = () =>
       ev(() => {
         const F = (r) => (G.rectToFrame ? G.rectToFrame(r) : r);
@@ -30673,6 +30682,8 @@ async function touchSteps() {
       G.touch.setPref('size', 'm');
       G.touch.setPref('mirror', false);
       for (const k of ['l', 'r']) document.documentElement.style.removeProperty('--t-safe-' + k);
+      if (window.__hudTut0) G.save.tut = window.__hudTut0; // 换回这一步开头的那份 tut
+      delete window.__hudTut0;
     });
     assert(back.coach, '旁白卡收起后提示卡应回来');
     assert(!bad.length, bad.length + ' 处重叠：' + bad.slice(0, 8).join(' ｜ '));
