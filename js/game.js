@@ -4353,7 +4353,7 @@
       W.hitReact(e.ent, ang, 0.9 + feel * 0.4, { frac: hit.total / Math.max(1, e.maxHp), heavyCrit: !!hit.crit && w >= 2, busy: e.busy > 0 || !!e.dash || e.brokenT > 0 });
       // 持续伤害的跳（黑洞 / 黑旋风，inf.tick）：只甩几片实例化的尖片，不留地面贴花、不打闪光（怪堆里每秒几十跳，贴花每片一次 draw call）
       if (inf.tick && W.chaosTick) W.chaosTick(e.x - sn * e.r * 0.7, h * 0.5, e.z - cs * e.r * 0.7, ang, hit.crit);
-      else if (inf.splash !== 2) {
+      else if (inf.splash !== 2 && !inf.noImpact) { // noImpact：技能自己画命中（燎地的浪 / 爆炸），不再叠一道命中弯月
         // skill-b3a：召唤物（英灵、骸仆……）的重击命中也换成细斩线：一群召唤物一起砍时满屏的近白弯月（只换画法）
         const hv = (inf.minion || ctx.minion) && feel >= 1 && W.impactStyleNow && !W.impactStyleNow();
         if (hv) W.impactStyle('heavy');
@@ -10269,8 +10269,6 @@
   // =====================================================================
   const mines = []; // 绊雷 { x, z, t, dur, arm, ang, ctx, id }
   const burns = []; // 燎原的火地 { kind 'patch', x, z, r, t, dur, tt, tick, mult, ctx }
-  const shards = []; // 燎地的熔岩碎片 { x0, z0, x1, z1, x, z, t, fly, fuse, ang, ctx, cast, id, landed }
-  let shardSeq = 0;
   let move2 = null; // 跳射的后跳 { kind, dx, dz, left, sp, arena, x0, z0, ctx, onEnd }
   let mineSeq = 0;
   let leapTok = 0;
@@ -10549,75 +10547,126 @@
   G.guardState = () => P.guard;
   G.braceState = G.guardState; // 老名字（外部工具 / 测试还在用的话）
 
-  // ---------- 燎地（skill-rework：远程，熔岩碎片） ----------
-  // 上挑那一下（出手帧）甩出 shard.n 块碎片：落点在准星那一处横着排开（左右各 wide 米），离你 dmin–range 米（撞墙落在墙前），飞 fly 秒。
-  // 每块：往下落的那一段（飞行的后 30%）/ 落地后有敌人碰到（离碎片 ≤ trig + 敌人半径）就当场炸，不然落地 fuse 秒后炸。一块只炸一次。
-  // 同一次施放的几块之间不去重：一个敌人可以挨好几块（单体按 useMult 块算）。碎片的位置只看时间（不吃随机数）
+  // ---------- 燎地（scorch-wave：贴地往前推的熔岩浪 + 命中爆炸） ----------
+  // 出手帧朝准星放 wave.n 道浪（n > 1 时在 ±fan/2 度的扇面里摊开）：浪头从脚前 0.4 米起，dur 秒推到 len 米（撞墙截断；B 停在准星那一处），
+  // 推的时候先快后慢（重）。浪头扫过的、离中线 half 米以内（算上敌人半径）的敌人挨一下（wm 倍武器伤害），一次施放里每个敌人只挨一次浪（几道浪共用）。
+  // 挨了浪的敌人 blast.delay 秒后在它身上炸开（半径 r，k 份），炸到身边的敌人；一次施放里每个敌人最多被 blast.cap 次爆炸炸到（含它自己的那一次）。
+  // 爆炸不会再引出爆炸。B：浪推到头喷发一次（erupt：半径 r、k 份）。A：每道浪身后留一条火沟（strip：宽 w、dur 秒、每 tick 秒 mult 份）。
+  // 浪的位置只看时间（不吃随机数）；这里的 Math.random 只有命中结算本身要的
+  const waves = []; // { x0, z0, ang, sn, cs, len, half, dur, t, d, ctx, cast, id, dead }
+  let waveSeq = 0;
+  const WAVE_COOL = 0.8; // 浪推完以后火沟还要冷却这么久（只给画面用：模拟上它已经不打人了）
   SKILL_FX.scorch = function (ctx, a) {
-    const sk = ctx.sk, S = sk.shard;
+    const sk = ctx.sk, Wv = sk.wave;
     const aim = P.cast && P.cast.id === ctx.id ? P.cast.aim : a.ang;
-    const d = G.clamp(a.dist, S.dmin, S.range);
-    const cast = { n: 0, at: -9 }; // 同一次施放：第一块炸开放全套特效，紧跟着的几块只放小的（cluster calm）
-    const ax = Math.sin(aim), az = Math.cos(aim);
-    for (let i = 0; i < S.n; i++) {
-      // 落点在准星那一处横着排开（左右各 wide 米，按米不按角度：远近都是这么宽，贴脸时几块不会全砸在同一只身上），两边的往回收一点，排成一道弧
-      const f = S.n > 1 ? i / (S.n - 1) - 0.5 : 0; // −0.5..0.5
-      const off = f * 2 * S.wide, back = d - 0.4 * Math.abs(f) * 2;
-      const tx = ax * back + az * off, tz = az * back - ax * off;
-      const ang = Math.atan2(tx, tz);
-      const L = Math.max(0.8, rayLen(P.x, P.z, ang, Math.hypot(tx, tz), 0.25));
-      shards.push({ x0: P.x, z0: P.z, x1: P.x + Math.sin(ang) * L, z1: P.z + Math.cos(ang) * L, x: P.x, z: P.z, t: 0, fly: S.fly, fuse: S.fuse, ang, ctx, cast, id: ++shardSeq, landed: false });
+    const ak = Math.sqrt(ctx.area);
+    const cast = { hit: new Set(), blasts: new Map(), erupts: new Map(), pend: [], full: -9, stop: false, ctx, id: ++waveSeq, n: 0 };
+    const n = Wv.n || 1;
+    for (let i = 0; i < n; i++) {
+      const ang = aim + (n > 1 ? (i / (n - 1) - 0.5) * (Wv.fan || 0) * DEG : 0);
+      let want = Wv.len;
+      if (Wv.toAim) want = G.clamp(a.dist + 0.5, Wv.dmin || 4, Wv.len);
+      const L = Math.max(1.2, rayLen(P.x, P.z, ang, want, 0.25));
+      waves.push({ x0: P.x + Math.sin(ang) * 0.4, z0: P.z + Math.cos(ang) * 0.4, ang, sn: Math.sin(ang), cs: Math.cos(ang), len: Math.max(0.8, L - 0.4), half: Wv.half * ak, dur: Wv.dur, t: 0, d: 0, ctx, cast, id: waveSeq * 4 + i, dead: false, i });
     }
-    fxOpt('scorchLift', P.x, P.z, aim, 1.2);
+    cast.n = n;
+    fxOpt('scorchCast', P.x, P.z, aim, sk.mech || 'o');
     G.sfx('cls2', { type: 'ignite' });
-    state.stats.scorchShards = (state.stats.scorchShards || 0) + S.n;
+    state.stats.scorchWaves = (state.stats.scorchWaves || 0) + n;
+    state.stats.scorchCasts = (state.stats.scorchCasts || 0) + 1;
   };
-  function shardBoom(s, why) {
-    const ctx = s.ctx, sk = ctx.sk, S = sk.shard, ak = Math.sqrt(ctx.area), R = S.r * ak;
-    const list = [];
-    for (const e of enemiesIn(s.x, s.z, R)) if (losClear(s.x, s.z, e.x, e.z)) list.push(e);
-    const calm = s.cast.n > 0 && state.time - s.cast.at < 0.3; // 同一次施放 0.3 秒内已经炸过一块：这一块只放小的
-    if (!calm) s.cast.at = state.time;
-    s.cast.n++;
-    groupHit(list, ctx, 1, (e) => ({ ang: Math.atan2(e.x - s.x, e.z - s.z), quiet: true }), !calm);
-    if (list.length && !s.cast.stop) {
-      s.cast.stop = true;
+  function waveHit(w, list) {
+    const ctx = w.ctx, sk = ctx.sk, c = w.cast, B = sk.blast;
+    groupHit(list, ctx, sk.wave.k === undefined ? 1 : sk.wave.k, () => ({ ang: w.ang, quiet: true, noImpact: true }), false);
+    if (!c.stop) {
+      c.stop = true;
       G.hitStop((sk.stop || 40) * ctx.stopK);
     }
-    if (sk.patch) {
-      const B = sk.patch;
-      addBurn({ kind: 'patch', x: s.x, z: s.z, r: B.r * ak, t: B.dur * ctx.durK, dur: B.dur * ctx.durK, tt: 0.15, tick: B.tick, mult: B.mult, ctx }, B.max + (ctx.durCap || 0));
+    for (const e of list) c.pend.push({ x: e.x, z: e.z, t: B.delay, e });
+    state.stats.scorchWaveHits = (state.stats.scorchWaveHits || 0) + list.length;
+  }
+  // 一次爆炸：半径 R 里（看得见的）还没被这次施放炸满 cap 次的敌人各挨 k 份；同一次施放 0.3 秒内已经炸过全套的，这一处只放小的（cluster calm）
+  function waveBlast(c, x, z, R, k, cap, big) {
+    const ctx = c.ctx, list = [], cnt = big ? c.erupts : c.blasts; // 喷发另算（不占命中爆炸的次数）
+    for (const e of enemiesIn(x, z, R)) {
+      if (!losClear(x, z, e.x, e.z)) continue;
+      const m = cnt.get(e) || 0;
+      if (m >= cap) continue;
+      cnt.set(e, m + 1);
+      list.push(e);
     }
-    fxOpt('shardBoom', s.x, s.z, R, calm, S.size || 1);
+    const calm = !big && state.time - c.full < 0.3;
+    if (!calm) c.full = state.time;
+    groupHit(list, ctx, k, (e) => ({ ang: Math.atan2(e.x - x, e.z - z), quiet: true, noFlash: true, noImpact: true, kb: big ? undefined : 0.3, poise: big ? undefined : 6 }), !calm); // 爆炸不闪白：一群连着炸时整群闪白会糊成一片（浪那一下照闪）
+    fxOpt(big ? 'scorchErupt' : 'scorchBlast', x, z, R, calm);
     if (!calm) G.sfx('cls2', { type: 'boom' });
-    state.stats.scorchBooms = (state.stats.scorchBooms || 0) + 1;
-    state.stats[why === 'hit' ? 'scorchHitBooms' : 'scorchFuseBooms'] = (state.stats[why === 'hit' ? 'scorchHitBooms' : 'scorchFuseBooms'] || 0) + 1;
+    state.stats[big ? 'scorchErupts' : 'scorchBlasts'] = (state.stats[big ? 'scorchErupts' : 'scorchBlasts'] || 0) + 1;
+    state.stats.scorchBlastHits = (state.stats.scorchBlastHits || 0) + list.length;
+    return list.length;
   }
-  function shardTouch(s) {
-    const T = s.ctx.sk.shard.trig;
-    for (const e of state.enemies) {
-      if (e.dead || e.friendly) continue;
-      if (Math.hypot(e.x - s.x, e.z - s.z) - (e.r || 0.5) <= T) return true;
+  function tickWaves(dt) {
+    const casts = new Set();
+    for (const w of waves.slice()) {
+      w.t += dt;
+      casts.add(w.cast);
+      if (w.dead) {
+        if (w.t > w.dur + WAVE_COOL) waves.splice(waves.indexOf(w), 1);
+        continue;
+      }
+      const u = Math.min(1, w.t / w.dur), d0 = w.d;
+      w.d = w.len * (1 - Math.pow(1 - u, 1.3)); // 先快后慢
+      const c = w.cast, list = [];
+      for (const e of state.enemies) {
+        if (e.dead || c.hit.has(e)) continue;
+        const dx = e.x - w.x0, dz = e.z - w.z0, along = dx * w.sn + dz * w.cs;
+        if (along < -e.r - 0.4 || along - e.r > w.d) continue; // 浪头还没到
+        if (Math.abs(dx * w.cs - dz * w.sn) > w.half + e.r) continue;
+        const ax = w.x0 + w.sn * Math.max(0, Math.min(w.len, along)), az = w.z0 + w.cs * Math.max(0, Math.min(w.len, along));
+        if (!losClear(ax, az, e.x, e.z)) continue;
+        c.hit.add(e);
+        list.push(e);
+      }
+      if (list.length) waveHit(w, list);
+      const sk = w.ctx.sk;
+      if (w.d > d0 + 1e-4) {
+        fxOpt('scorchStep', w, d0, w.d);
+        if (sk.strip) stripStep(w, d0, w.d);
+      }
+      if (u >= 1) {
+        w.dead = true;
+        if (sk.erupt) {
+          const E = sk.erupt, ak = Math.sqrt(w.ctx.area);
+          c.pend.push({ x: w.x0 + w.sn * w.len, z: w.z0 + w.cs * w.len, t: E.delay || 0, erupt: true, R: E.r * ak });
+        }
+      }
     }
-    return false;
-  }
-  function tickShards(dt) {
-    for (const s of shards.slice()) {
-      if (!s.landed) {
-        s.t = Math.min(s.fly, s.t + dt);
-        const f = s.t / s.fly;
-        s.x = s.x0 + (s.x1 - s.x0) * f;
-        s.z = s.z0 + (s.z1 - s.z0) * f;
-        if (f >= 1) s.landed = true;
-      } else s.fuse -= dt;
-      // 抛得高：飞行的后 30%（往下落、到腰这么高）才碰得到敌人，从怪群前排头顶上越过去落进怪堆里
-      const why = (s.landed || s.t >= s.fly * 0.7) && shardTouch(s) ? 'hit' : s.landed && s.fuse <= 0 ? 'fuse' : null;
-      if (!why) continue;
-      shards.splice(shards.indexOf(s), 1);
-      shardBoom(s, why);
+    for (const c of casts) {
+      for (let i = c.pend.length - 1; i >= 0; i--) {
+        const p = c.pend[i];
+        p.t -= dt;
+        if (p.t > 0) continue;
+        c.pend.splice(i, 1);
+        const sk = c.ctx.sk, ak = Math.sqrt(c.ctx.area);
+        if (p.erupt) waveBlast(c, p.x, p.z, p.R, sk.erupt.k, sk.erupt.cap || 1, true);
+        else {
+          const B = sk.blast, e = p.e;
+          const x = e && !e.dead ? e.x : p.x, z = e && !e.dead ? e.z : p.z; // 跟着被击退的敌人走；死了就在它挨浪的地方炸
+          waveBlast(c, x, z, B.r * ak, B.k, B.cap, false);
+        }
+      }
     }
   }
-  G.shardState = () => shards;
+  // 燎原：浪头推过的地方留一条火沟（每 1.2 米一段，段是一条短线段的火地，几段叠着只烧一份）
+  function stripStep(w, d0, d1) {
+    const S = w.ctx.sk.strip, seg = 1.2;
+    for (let k = Math.floor(d0 / seg); k < Math.floor(d1 / seg); k++) {
+      const a = k * seg, b = Math.min(w.len, a + seg);
+      const ctx = w.ctx, dur = S.dur * ctx.durK;
+      addBurn({ kind: 'strip', x: w.x0 + w.sn * (a + b) / 2, z: w.z0 + w.cs * (a + b) / 2, ax: w.x0 + w.sn * a, az: w.z0 + w.cs * a, bx: w.x0 + w.sn * b, bz: w.z0 + w.cs * b, r: S.w * 0.5 * Math.sqrt(ctx.area), t: dur, dur, tt: 0.15, tick: S.tick, mult: S.mult, ctx, wid: w.id }, S.max + (ctx.durCap || 0) * 6);
+    }
+  }
+  G.waveState = () => waves;
+  G.shardState = () => []; // 老名字（测试 / 外部工具）
   function addBurn(b, cap) {
     while (burns.filter((o) => o.kind === b.kind).length >= cap) {
       const i = burns.findIndex((o) => o.kind === b.kind);
@@ -10628,6 +10677,12 @@
     fxOpt('burnSet', b, true);
   }
   function inBurn(b, e) {
+    if (b.kind === 'strip') {
+      // 火沟：到线段的距离
+      const vx = b.bx - b.ax, vz = b.bz - b.az, L2 = vx * vx + vz * vz || 1;
+      const f = Math.max(0, Math.min(1, ((e.x - b.ax) * vx + (e.z - b.az) * vz) / L2));
+      return dist(e.x, e.z, b.ax + vx * f, b.az + vz * f) <= b.r + (e.r || 0.5) * 0.6;
+    }
     return dist(e.x, e.z, b.x, b.z) <= b.r + (e.r || 0.5) * 0.6;
   }
   function tickBurns(dt) {
@@ -10805,14 +10860,14 @@
     if (P.guard) tickGuard(dt);
     if (move2) tickMove2(dt);
     if (mines.length) tickMines(dt);
-    if (shards.length) tickShards(dt);
+    if (waves.length) tickWaves(dt);
     if (burns.length) tickBurns(dt);
     if (P.heart) tickHeart(dt);
   }
   function resetD2b2() {
     for (const m of mines) fxOpt('mineSet', m, false);
     mines.length = 0;
-    shards.length = 0;
+    waves.length = 0;
     for (const b of burns) fxOpt('burnSet', b, false);
     burns.length = 0;
     move2 = null;
@@ -10821,7 +10876,7 @@
     heartOff();
     if (P.guard) guardEnd(false); // 烬甲：换区域 / 重生时撤掉，不炸
   }
-  G.d2b2State = () => ({ mines: mines.length, shards: shards.length, burns: burns.length, move: !!move2, heart: heartOn() ? +P.heart.t.toFixed(2) : 0, ward: P.heart ? P.heart.ward : 0 });
+  G.d2b2State = () => ({ mines: mines.length, waves: waves.length, burns: burns.length, move: !!move2, heart: heartOn() ? +P.heart.t.toFixed(2) : 0, ward: P.heart ? P.heart.ward : 0 });
 
   // =====================================================================
   // 烬铸技（拿着烬铸武器时 R 上的那一招，见 data.js 的 ashcuts / tristorm / soulhost）

@@ -1299,24 +1299,32 @@
       }
       spark(g, 22, -20, 4, '#ffe0b0');
     },
-    // 燎地（skill-rework）：一把往上挑的兵器（左下），刃尖甩出三块熔岩碎片沿一道弧往右上飞（暗壳亮缝），地上一道擦痕
+    // 燎地（scorch-wave）：左下一柄砸进地里的锤头，一道锯齿状的熔缝从锤下往右上裂开（越远越细），缝边翘起几块暗岩，尽头窜起几根火舌
     scorch(g, col) {
       g.save();
-      g.scale(1.15, 1.15);
-      line(g, (p) => p.M(-28, 22).L(-4, 22), rgba(dark(col, 0.3), 0.7), 1.6);
-      glow(g, (p) => p.M(-6, -2).Q(4, -20, 22, -20), col, { stroke: 2, blur: 5, core: lite(col, 0.4) });
-      const m = rot(-38, 1, -12, 6);
-      solid(g, (p) => p.M(-2.6, -20).L(2.6, -20).L(2.2, 12).L(0, 17).L(-2.2, 12).Z(), lite(C.steel, 0.1), { m, hi: 0.7, lo: 0.3, lw: 1.9, bevel: 0.9 });
-      solid(g, (p) => p.R(-6, 12, 12, 3, 1), C.gold, { m, bevel: 0.8, lw: 1.5 });
-      tube(g, (p) => p.M(0, 15).L(0, 23), C.leatherD, 3, { m });
-      const rock = (x, y, r) => (p) => p.M(x - r, y - r * 0.2).L(x - r * 0.3, y - r).L(x + r * 0.8, y - r * 0.6).L(x + r, y + r * 0.4).L(x + r * 0.1, y + r).L(x - r * 0.8, y + r * 0.6).Z();
-      for (const [x, y, r] of [[2, -14, 4.2], [13, -21, 5], [24, -16, 5.8]]) {
-        glow(g, rock(x, y, r), col, { blur: 7, core: lite(col, 0.45) });
-        solid(g, rock(x, y, r), mix(col, '#4a1206', 0.45), { hi: 0.55, lo: 0.4, lw: 1.5, bevel: 0.7 });
-        line(g, (p) => p.M(x - r * 0.5, y).L(x + r * 0.4, y - r * 0.2), '#ffcf8a', 1.1);
+      g.scale(1.1, 1.1);
+      const crack = [[-12, 17], [-6, 12], [-3, 14], [3, 6], [8, 8], [13, 0], [17, 1], [22, -8]];
+      const path = (p) => {
+        p.M(crack[0][0], crack[0][1]);
+        for (let i = 1; i < crack.length; i++) p.L(crack[i][0], crack[i][1]);
+      };
+      line(g, path, rgba(dark(col, 0.75), 0.9), 5.2);
+      glow(g, path, col, { stroke: 2.6, blur: 6, core: lite(col, 0.45) });
+      line(g, (p) => p.M(3, 6).L(1, 0), rgba(col, 0.9), 1.3);
+      line(g, (p) => p.M(13, 0).L(16, 5), rgba(col, 0.9), 1.2);
+      const rock = (x, y, r, k) => (p) => p.M(x - r, y + r * 0.3).L(x - r * 0.4, y - r * k).L(x + r * 0.7, y - r * 0.5 * k).L(x + r, y + r * 0.4).Z();
+      for (const [x, y, r, k] of [[-4, 19, 3.6, 1.1], [7, 12, 3, 1], [1, 3, 2.8, 1.3], [18, 6, 2.4, 1]]) solid(g, rock(x, y, r, k), mix('#5e4a52', col, 0.15), { hi: 0.6, lo: 0.4, lw: 1.3, bevel: 0.6 });
+      const tongue = (x, y, h, w) => (p) => p.M(x, y - h).C(x + w, y - h * 0.5, x + w * 0.9, y, x, y + 1).C(x - w * 0.9, y, x - w, y - h * 0.5, x, y - h).Z();
+      for (const [x, y, h, w] of [[19, -6, 11, 3.6], [25, -9, 14, 4], [29, -6, 9, 3.2]]) {
+        glow(g, tongue(x, y, h, w), col, { blur: 6, core: lite(col, 0.4) });
+        solid(g, tongue(x, y, h, w), mix(col, '#ff6a2a', 0.3), { hi: 0.6, lo: 0.3, lw: 1.3, bevel: 0.5 });
       }
+      const m = rot(-28, 1, -18, 6);
+      tube(g, (p) => p.M(0, -2).L(0, -26), C.wood, 3.4, { m });
+      solid(g, (p) => p.R(-8, -2, 16, 9, 1.5), lite(C.steel, 0.05), { m, hi: 0.7, lo: 0.3, lw: 1.9, bevel: 0.9 });
+      solid(g, (p) => p.R(-8.5, 2, 17, 2.2, 0.6), C.gold, { m, bevel: 0.6, lw: 1.2 });
       g.restore();
-      spark(g, 30, -16, 4.2, '#ffe0b0');
+      spark(g, 30, -22, 4, '#ffe0b0');
     },
     // 心火：胸口的一团火（左下），一道火线往右边一把竖着的兵器上引，刃上缠着火
     heartfire(g, col) {

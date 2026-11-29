@@ -7,6 +7,10 @@
   "assets/ai/skill-ice-chunk/provenance.json",
   "assets/ai/skill-ice-cluster/provenance.json",
   "assets/ai/skill-turret/provenance.json",
-  "assets/ai/skill-pylon/provenance.json"
+  "assets/ai/skill-pylon/provenance.json",
+  "assets/ai/skill-fissure/provenance.json",
+  "assets/ai/skill-fissure-end/provenance.json",
+  "assets/ai/skill-heave-slab/provenance.json",
+  "assets/ai/skill-lava-chunk/provenance.json"
  ]
 }

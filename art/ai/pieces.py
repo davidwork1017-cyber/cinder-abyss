@@ -50,6 +50,27 @@ def _pca_align(bm):
         bmesh.ops.transform(bm, matrix=Matrix.Rotation(math.pi, 4, 'X'), verts=list(bm.verts))
 
 
+def _plate_align(bm, px, o):
+    """板状件（scorch-wave 的翻起地壳：源模型是竖着放的板）：最薄的方向（顶点分布最短的主轴）转到 +Z，偏暖的那一面（熔岩照亮的底面）朝下；
+    o = {k, min}：暖色判据（线性反照率 R > k·B 且 R > min）"""
+    P = np.array([tuple(v.co) for v in bm.verts], dtype=np.float64)
+    ax = np.linalg.svd(P - P.mean(axis=0), full_matrices=False)[2][2]
+    q = Vector(ax.tolist()).rotation_difference(Vector((0, 0, 1)))
+    bmesh.ops.transform(bm, matrix=q.to_matrix().to_4x4(), verts=list(bm.verts))
+    bm.normal_update()
+    uvl = bm.loops.layers.uv.active
+    nz = 0.0
+    for f in bm.faces:
+        uv = sum((np.array(tuple(l[uvl].uv), dtype=np.float64) for l in f.loops)) / len(f.loops)
+        uv[1] = 1.0 - uv[1]
+        c = importer.s2l(importer._sample(px, uv[None, :])[0].astype(np.float64))
+        if c[0] > o.get('k', 1.4) * c[2] and c[0] > o.get('min', 0.04):
+            nz += f.normal.z * f.calc_area()
+    if nz > 0:
+        bmesh.ops.transform(bm, matrix=Matrix.Rotation(math.pi, 4, 'X'), verts=list(bm.verts))
+    print('CA_PIECE_PLATE', 'warm_nz', round(nz, 5), 'flipped', nz > 0, flush=True)
+
+
 def _to_three(bm):
     """Blender（Z 朝上）→ three（Y 朝上）：(x, y, z) → (x, z, -y)"""
     bmesh.ops.transform(bm, matrix=Matrix(((1, 0, 0, 0), (0, 0, 1, 0), (0, -1, 0, 0), (0, 0, 0, 1))), verts=list(bm.verts))
@@ -405,6 +426,8 @@ def process(prov_rel, out, stats):
     bmesh.ops.transform(bm, matrix=Euler((rx, ry, rz), 'XYZ').to_matrix().to_4x4(), verts=list(bm.verts))
     if spec.get('pca'):
         _pca_align(bm)
+    if spec.get('plate'):
+        _plate_align(bm, px, spec['plate'])
     _to_three(bm)
     for o in obs:
         bpy.data.objects.remove(o)
@@ -537,7 +560,10 @@ def main():
         # 源文件不在这台机器上：保留已提交的 skill-pieces.js（和布景件一样）
         print('CA_PIECE 源文件不在（' + ', '.join(missing) + '），保留已提交的 ' + os.path.relpath(outp, ROOT), flush=True)
         return
+    only = a.get('only')  # --only 来源记录的 id 片段（逗号分隔）：只处理这几件，写到 --out 指定的地方（调参用，不覆盖正式输出）
     for p in lst['provenance']:
+        if only and not any(k in p for k in only.split(',')):
+            continue
         process(p, out, stats)
     keys = sorted(out)
     body = ',\n'.join('  ' + json.dumps(k) + ': ' + json.dumps(out[k], separators=(',', ':')) for k in keys)
