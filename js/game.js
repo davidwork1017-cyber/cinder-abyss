@@ -531,8 +531,8 @@
       }
       s.sockets[id] = arr;
     }
-    // skill-rework：燎地改成远程后不再是近战，镶着的溅击照样取下放回宝石栏，但不提示（用户：改版说明一律不出）
-    G.sockDropped = G.sockDropped.filter((d) => d.id !== 'scorch');
+    // skill-rework：燎地改成远程后不再是近战、烬甲（原来的硬接）不再是攻击，镶着用不上的辅助照样取下放回宝石栏，但不提示（用户：改版说明一律不出）
+    G.sockDropped = G.sockDropped.filter((d) => d.id !== 'scorch' && d.id !== 'brace');
     // 武器普攻卡的 3 个孔（不属于哪个已学技能，换远程武器时不动）
     {
       const src = Array.isArray(rawSockets[G.BASIC_CARD]) ? rawSockets[G.BASIC_CARD] : [];
@@ -1721,6 +1721,7 @@
   }
   G.variantRatio = function (id, v) {
     if (!G.SKILL_V[id]) return 1;
+    if (G.SKILL_V[id].o.kind === 'brace') return 0; // 烬甲（brace-buff）：原式只减伤不打人，单体对等不适用（三种的生存对比按实测，见 brace-buff 的提案）
     const prev = G.SKILLS[id];
     const val = (w) => {
       G.SKILLS[id] = G.skillVariant(id, w);
@@ -4427,6 +4428,7 @@
     lastHit.total = hit.total;
     lastHit.killed = false;
     if (P.heart && e.hp > 0) G.heartHit(e, ctx, inf, false); // 心火「护火」：叠层
+    if (P.guard) G.guardHit(e, ctx, inf); // 烬甲「回火」：打中回血
     if (e.hp <= 0) {
       lastHit.killed = true;
       // over：溢出的伤害相当于几倍最大生命——越多，尸体飞得越远、碎得越快
@@ -4593,14 +4595,6 @@
   G.hurtPlayer = function (amount, dtype, src) {
     if (P.dead || P.iframe > 0 || P.god) return false;
     if (!(amount > 0)) return false;
-    if (P.cast && P.cast.brace) {
-      // 硬接（class-d2b2）：正面格挡减伤 / 拆招招架住了就不挨这一下
-      amount = braceHurt(amount, src);
-      if (!(amount > 0)) {
-        combat.taken = state.time;
-        return false;
-      }
-    }
     combat.taken = state.time;
     if (P.relic.xizhu) amount *= G.darkWeakK(src); // 渊契「暗域」：域内的敌人伤害降低
     if (P.relic.tongshang) amount = G.relicShareHurt(amount, dtype, src); // 渊契「同殇」
@@ -4613,6 +4607,7 @@
     if (TI && src && !src.sealFx) dmg += amount * TI.frac * (1 - (P.res[TI.el] || 0) / 100);
     dmg *= 1 - Math.min(90, P.S.lessTaken || 0) / 100;
     if (P.heart) dmg *= G.heartTaken(); // 心火「护火」（class-d2b2）
+    if (P.guard) dmg = guardHurt(dmg); // 烬甲（brace-buff）：所有伤害都减
     dmg *= 1 + Math.max(0, P.S.moreTaken || 0) / 100; // 基石「刃舞」的代价
     dmg *= G.bastionK(P.x, P.z); // 刻式「磐垒」：站在护域里少受伤
     if (src && (src.pin || (src.owner && src.owner.pin))) dmg = Math.min(dmg, P.maxLife * G.PIN.hitCap); // 熄烛者：单次最多扣 hitCap（不会一下打空）
@@ -5385,12 +5380,6 @@
         if (startWeaponSkill(slot, ctx, ang)) return true;
         continue;
       }
-      if (sk.kind === 'brace') {
-        // 硬接（class-d2b2）：原式 / 反震按住格挡（持续施放），拆招是一下招架
-        G.input.tap[slot] = 0;
-        braceStart(slot, id, ctx, ang);
-        return true;
-      }
       if (sk.kind === 'flicker') {
         // 影步连斩：附近没有够得着的敌人就不起手（不扣魔力、原地不动）；选中的第一个目标露出破绽则直接处决
         if (!flickerPick(sk, null, _fs)) {
@@ -5753,7 +5742,6 @@
       updateWeaponCast(c, dt);
       return;
     }
-    if (c.brace && !c.fired) return updateBrace(c, dt); // 硬接（class-d2b2）：格挡 / 招架中；反砍之后是普通的收招
     if (c.channel) {
       if (c.ranged) updateRanged(c, dt);
       else if (c.flicker) updateFlicker(c, dt);
@@ -10286,12 +10274,6 @@
   let move2 = null; // 跳射的后跳 { kind, dx, dz, left, sp, arena, x0, z0, ctx, onEnd }
   let mineSeq = 0;
   let leapTok = 0;
-  let braceFx = false; // 格挡 / 招架的提示亮着（翻滚取消时由 tickD2b2 熄掉）
-  function braceFxSet(on, parry) {
-    if (!on && !braceFx) return;
-    braceFx = !!on;
-    fxOpt('braceOn', P.ent, !!on, !!parry);
-  }
   const heartBursts = []; // 心火：最近 1 秒里炸过的时刻（每秒上限）
   let heartCur = 0; // 正在炸的余烬是第几代（这期间引出的异常、尸爆打死的算同一代，不从头再传）
   let heartCurAt = null; // 正在炸的那一圈在哪（连烬画一道链）
@@ -10510,160 +10492,62 @@
   }
   G.mineState = () => mines;
 
-  // ---------- 硬接 ----------
-  // 打你的东西从哪个方向来：预警圈看施放者（没有就看圈心），投射物看来的方向，怪看它自己；返回 null = 说不出方向（算正面）
-  function hurtDir(src) {
-    let o = src;
-    if (src.shape && src.owner && !src.owner.dead) o = src.owner;
-    if (!(o && o.x !== undefined)) return null;
-    const d = Math.hypot(o.x - P.x, o.z - P.z);
-    return d > 0.3 ? Math.atan2(o.x - P.x, o.z - P.z) : null;
-  }
-  // 打你的敌人是谁（拆招闪到它身后）：预警圈 / 投射物的主人，或者怪本身
-  function hurtFoe(src) {
-    if (!src) return null;
-    if (src.hp !== undefined && src.r !== undefined) return src;
-    const o = src.owner;
-    return o && o.hp !== undefined && !o.dead ? o : null;
-  }
-  // G.hurtPlayer 里调：返回挡过之后的伤害（0 = 拆招招架住了）
-  function braceHurt(amount, src) {
-    const c = P.cast;
-    if (!c || !c.brace || c.done || !src) return amount; // 地形、余烬地这类没有来源的伤害不挡
-    const sk = G.SKILLS[c.id];
-    if (c.parry) {
-      c.done = true;
-      c.fired = true;
-      const PR = sk.parry;
-      P.iframe = Math.max(P.iframe, PR.iframe);
-      state.stats.parries = (state.stats.parries || 0) + 1;
-      braceFxSet(false);
-      parryCounter(c, hurtFoe(src));
-      return 0;
-    }
-    const ang = hurtDir(src);
-    const B = sk.block;
-    if (ang !== null && Math.abs(angDiff(ang, c.aim)) > B.arc * DEG) return amount; // 背后、侧面挨的不挡
-    c.blocked += amount;
-    c.nBlock++;
-    state.stats.blocked = (state.stats.blocked || 0) + amount;
-    fxOpt('braceClang', P.ent, ang === null ? c.aim : ang);
-    G.sfx('cls2', { type: 'clang' });
-    if (sk.mech === 'jolt' && state.time - c.joltAt >= sk.jolt.gap) {
-      c.joltAt = state.time;
-      const J = sk.jolt, ctx = G.skillCtx(c.id), R = J.r * Math.sqrt(ctx.area);
-      const k = J.base + Math.min(J.cap, (amount / Math.max(1, P.maxLife)) * J.per);
-      const list = enemiesIn(P.x, P.z, R);
-      groupHit(list, ctx, k, (e) => ({ ang: Math.atan2(e.x - P.x, e.z - P.z), w: 0, kb: 1.2, poise: 18, quiet: true }), false); // 命中特效按轻击（低画质上不炸成一大颗星）
-      fxOpt('braceJolt', P.x, P.z, R);
-      state.stats.jolts = (state.stats.jolts || 0) + 1;
-    }
-    return amount * (1 - B.dr / 100);
-  }
-  G.braceHurt = braceHurt;
-  // 拆招：闪到对方身后（站得住、路上没有墙或虚空、同在一个场地里），不然原地；稍后反刺（必定暴击）
-  function parryCounter(c, foe) {
-    const W = G.world, sk = G.SKILLS[c.id], PR = sk.parry;
-    const x0 = P.x, z0 = P.z;
-    let moved = false;
-    if (foe && !foe.dead) {
-      const dx = foe.x - P.x, dz = foe.z - P.z, d = Math.hypot(dx, dz) || 1;
-      const gap = (foe.r || 0.5) + 0.9;
-      const x = foe.x + (dx / d) * gap, z = foe.z + (dz / d) * gap;
-      const inA = W.zone && W.zone.arena && W.inArena(P.x, P.z);
-      if (W.walkable(x, z, PLAYER_PAD) && pathClear(P.x, P.z, x, z) && (!inA || W.inArena(x, z))) {
-        P.x = x;
-        P.z = z;
-        moved = true;
-      }
-    }
-    state.stats.parryBlink = moved ? (state.stats.parryBlink || 0) + 1 : state.stats.parryBlink || 0;
-    state.stats.parryStay = moved ? state.stats.parryStay || 0 : (state.stats.parryStay || 0) + 1;
-    const aim = foe && !foe.dead ? Math.atan2(foe.x - P.x, foe.z - P.z) : c.aim;
-    c.aim = aim;
-    P.face = aim;
-    fxOpt('parryFlash', x0, z0, P.x, P.z, moved);
-    G.sfx('cls2', { type: 'parry' });
-    G.world.play(P.ent, 'b_thrust', { dur: 0.42, contact: 0.12 });
-    c.dur = c.t + 0.45;
-    G.after(0.1, () => {
-      if (P.dead) return;
-      const ctx = Object.assign({}, G.skillCtx(c.id), { crit: 100 });
-      const st = { shape: 'line', len: 2.6, width: 1.6, mult: PR.k, w: 2, stop: 90, kb: 1.4, poise: 40 };
-      SKILL_FX.melee(ctx, { ang: aim, dx: Math.sin(aim), dz: Math.cos(aim), dist: 2 }, st);
-    });
-  }
-  function braceStart(slot, id, ctx, ang) {
-    const sk = ctx.sk;
-    payCost(ctx.cost);
-    comboReset();
-    if (sk.mech === 'parry') {
-      const PR = sk.parry;
-      P.cast = { slot, id, t: 0, fired: false, aim: ang, step: -1, st: null, brace: true, parry: true, done: false, win: PR.win, dur: PR.win + PR.rec, cancelT: Infinity, fireT: Infinity, mv: 0.5 };
-      G.world.play(P.ent, 'b_thrust', { dur: 1.2, contact: 1.1 });
-      braceFxSet(true, true);
-    } else {
-      P.cast = { slot, id, t: 0, fired: false, aim: ang, step: -1, st: null, channel: true, brace: true, done: false, blocked: 0, nBlock: 0, joltAt: -9, cancelT: Infinity, dur: Infinity, pulses: 0, move: sk.block.move };
-      G.world.play(P.ent, 'b_thrust', { dur: 4, contact: 3.9 }); // 后引的架势拉长成格挡姿态
-      braceFxSet(true, false);
-    }
-    P.face = ang;
-    state.stats.braceStarts = (state.stats.braceStarts || 0) + 1;
+  // ---------- 烬甲（brace-buff：原来的硬接，id 还是 brace） ----------
+  // 点一下（普通施放，出手帧生效）：P.guard = { t, dur, dr, mech, blocked, healAt, ctx }。开着时受到的所有伤害 −dr%（G.hurtPlayer 里），
+  // 挡下的那一份记进 blocked（迸烬结束时按它炸）。再放一次从头计时（迸烬先按已经挡下的炸掉）。倒下、换区域时直接撤掉（不炸）
+  SKILL_FX.brace = function (ctx) {
+    const sk = ctx.sk, Gd = sk.guard;
+    if (P.guard) guardEnd(true);
+    const dur = Gd.dur * ctx.durK;
+    P.guard = { t: dur, dur, dr: Gd.dr, mech: sk.mech || null, blocked: 0, healAt: -99, ctx };
+    fxOpt('guardOn', P.x, P.z, sk.mech || null);
     G.sfx('cls2', { type: 'brace' });
+    state.stats.guardCasts = (state.stats.guardCasts || 0) + 1;
+  };
+  function guardHurt(dmg) {
+    const g = P.guard, cut = (dmg * g.dr) / 100;
+    g.blocked += cut;
+    state.stats.guardCut = (state.stats.guardCut || 0) + cut;
+    return dmg - cut;
   }
-  function braceEnd(c) {
-    braceFxSet(false);
-    c.done = true;
+  // 结束：迸烬把挡下的炸回身边（半径 r、倍率 base + 挡下的 ÷ 最大生命 × per，额外最多 +cap）
+  function guardEnd(fire) {
+    const g = P.guard;
+    P.guard = null;
+    fxOpt('guardOff', P.x, P.z);
+    if (!fire || P.dead || g.mech !== 'burst') return;
+    const ctx = g.ctx, B = ctx.sk.burst, R = B.r * Math.sqrt(ctx.area);
+    const k = B.base + Math.min(B.cap, (g.blocked / Math.max(1, P.maxLife)) * B.per);
+    const list = [];
+    for (const e of enemiesIn(P.x, P.z, R)) if (losClear(P.x, P.z, e.x, e.z)) list.push(e);
+    groupHit(list, ctx, k, (e) => ({ ang: Math.atan2(e.x - P.x, e.z - P.z), quiet: true }), true);
+    if (list.length) G.hitStop((ctx.sk.stop || 60) * ctx.stopK);
+    fxOpt('guardBurst', P.x, P.z, R);
+    G.sfx('cls2', { type: 'boom' });
+    state.stats.guardBurstK = +k.toFixed(3);
+    state.stats.guardBursts = (state.stats.guardBursts || 0) + 1;
   }
-  function updateBrace(c, dt) {
-    c.t += dt;
-    const sk = G.SKILLS[c.id];
-    if (!sk) {
-      P.cast = null;
+  function tickGuard(dt) {
+    if (P.dead) {
+      guardEnd(false);
       return;
     }
-    if (!c.done) c.aim = aimInfo().ang;
-    P.face = c.aim;
-    if (c.parry) {
-      if (!c.done && c.t >= c.win) {
-        // 没招架到：补一刀轻的，之后 cd 秒不能再招架
-        braceEnd(c);
-        c.fired = true;
-        const PR = sk.parry;
-        P.cds[c.id] = PR.cd;
-        P.cdMax[c.id] = PR.cd;
-        const ctx = G.skillCtx(c.id);
-        G.world.play(P.ent, 'attack1', { dur: 0.36, contact: 0.1 });
-        SKILL_FX.melee(ctx, aimInfo(), Object.assign({}, sk.st, { mult: PR.whiff, w: 0, stop: 30 }));
-        state.stats.parryWhiff = (state.stats.parryWhiff || 0) + 1;
-      } else if (c.done && !c.fx) {
-        c.fx = true;
-        braceFxSet(false);
-      }
-      if (c.t >= c.dur) P.cast = null;
-      return;
-    }
-    const held = slotHeld(c.slot) && G.save.bar[c.slot] === c.id;
-    if ((held || c.t < sk.block.min) && c.t < sk.block.max) return;
-    // 松手（或挡满 max 秒）：原式朝身前反砍，反震不反砍
-    braceEnd(c);
-    state.stats.braceBlocked = c.blocked;
-    if (sk.mech === 'jolt') {
-      P.cast = null;
-      G.world.stop(P.ent, 0.15);
-      return;
-    }
-    const ctx = G.skillCtx(c.id), C = sk.counter;
-    const k = C.base + Math.min(C.cap, (c.blocked / Math.max(1, P.maxLife)) * C.per);
-    state.stats.braceCounter = k;
-    const aim = c.aim;
-    P.cast = { slot: c.slot, id: c.id, t: 0, fired: true, aim, step: -1, st: null, dur: ctx.time, fireT: 0, cancelT: ctx.time * 0.7, mv: 0.3 };
-    G.world.play(P.ent, 'attack2', { dur: ctx.time * 1.2, contact: 0.08 });
-    fxOpt('braceCounter', P.x, P.z, aim, k);
-    G.sfx('cls2', { type: 'counter' });
-    SKILL_FX.melee(ctx, { ang: aim, dx: Math.sin(aim), dz: Math.cos(aim), dist: 2 }, Object.assign({}, sk.st, { mult: k }));
+    P.guard.t -= dt;
+    if (P.guard.t <= 0) guardEnd(true);
   }
-  G.braceState = () => (P.cast && P.cast.brace ? P.cast : null);
+  // hitEnemy 里调：回火开着时，你亲手的一击回 heal% 最大生命（每 gap 秒最多一次；召唤物、异常、余烬这类不算）
+  G.guardHit = function (e, ctx, inf) {
+    const g = P.guard;
+    if (!g || g.mech !== 'mend' || inf.minion || ctx.minion || ctx.asMinion || ctx.proc || inf.proc || inf.faint) return;
+    const Gd = G.SKILLS.brace.guard;
+    if (!Gd.heal || state.time - g.healAt < Gd.gap - 1e-9) return;
+    g.healAt = state.time;
+    const v = (P.maxLife * Gd.heal) / 100;
+    G.healPlayer(v);
+    state.stats.guardHeal = (state.stats.guardHeal || 0) + v;
+  };
+  G.guardState = () => P.guard;
+  G.braceState = G.guardState; // 老名字（外部工具 / 测试还在用的话）
 
   // ---------- 燎地（skill-rework：远程，熔岩碎片） ----------
   // 上挑那一下（出手帧）甩出 shard.n 块碎片：落点在准星那一处横着排开（左右各 wide 米），离你 dmin–range 米（撞墙落在墙前），飞 fly 秒。
@@ -10918,7 +10802,7 @@
   // 每帧（tickD2b 里）和换区域时
   function tickD2b2(dt) {
     if (G.world.setImpactCalm) G.world.setImpactCalm(heartOn() || state.time < quietUntil); // 命中特效「一群只放一处」（见 world.js）
-    if (braceFx && !(P.cast && P.cast.brace && !P.cast.done)) braceFxSet(false);
+    if (P.guard) tickGuard(dt);
     if (move2) tickMove2(dt);
     if (mines.length) tickMines(dt);
     if (shards.length) tickShards(dt);
@@ -10935,6 +10819,7 @@
     leapTok++;
     heartBursts.length = 0;
     heartOff();
+    if (P.guard) guardEnd(false); // 烬甲：换区域 / 重生时撤掉，不炸
   }
   G.d2b2State = () => ({ mines: mines.length, shards: shards.length, burns: burns.length, move: !!move2, heart: heartOn() ? +P.heart.t.toFixed(2) : 0, ward: P.heart ? P.heart.ward : 0 });
 

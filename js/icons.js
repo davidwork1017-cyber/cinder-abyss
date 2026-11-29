@@ -1282,18 +1282,22 @@
       g.restore();
       spark(g, 6.5, -18, 4.4, '#ffe0c0');
     },
-    // 硬接：一把横着的兵器，挡住迎面三道斜线（碰上的地方迸出火星）
+    // 烬甲（brace-buff）：一块护胸甲（上宽下收、中间一道脊），甲片缝里透出暖光，外面绕着一圈余烬碎片
     brace(g, col) {
       g.save();
-      g.scale(1.2, 1.2);
-      const m = rot(-12, 1, 0, 6);
-      for (const [x, y] of [[-6, -8], [4, -11], [14, -14]]) glow(g, (p) => p.M(x + 12, y - 16).L(x + 1, y - 1), col, { stroke: 3, blur: 5, core: lite(col, 0.5) });
-      solid(g, (p) => p.M(-20, -3).L(17, -3).L(25, 0).L(17, 3).L(-20, 3).Z(), lite(C.steel, 0.15), { m, hi: 0.7, lo: 0.3, lw: 1.9, bevel: 0.9 });
-      solid(g, (p) => p.R(-23, -5, 3, 10, 1), C.gold, { m, bevel: 0.8, lw: 1.6 });
-      tube(g, (p) => p.M(-24, 0).L(-31, 0), C.leatherD, 3.2, { m });
-      line(g, (p) => p.M(-19, -1).L(17, -1), rgba('#ffffff', 0.55), 1, m);
+      g.scale(1.1, 1.1);
+      const plate = (p) => p.M(-17, -16).Q(0, -22, 17, -16).L(15, 4).Q(10, 18, 0, 24).Q(-10, 18, -15, 4).Z();
+      glow(g, plate, col, { blur: 8, core: lite(col, 0.4) });
+      solid(g, plate, mix(C.steel, '#3a2418', 0.35), { hi: 0.65, lo: 0.35, lw: 1.9, bevel: 0.9 });
+      line(g, (p) => p.M(0, -19).L(0, 22), rgba(dark(col, 0.2), 0.8), 1.6);
+      for (const y of [-6, 4, 13]) glow(g, (p) => p.M(-12 + Math.abs(y) * 0.2, y).Q(0, y + 3, 12 - Math.abs(y) * 0.2, y), col, { stroke: 1.6, blur: 4, core: lite(col, 0.5) });
       g.restore();
-      for (const [x, y] of [[-5, -6], [5, -9], [15, -12]]) spark(g, x * 1.2, y * 1.2, 4, '#fff4d8');
+      for (let i = 0; i < 7; i++) {
+        const a = (i / 7) * Math.PI * 2 + 0.4, r = 28 + (i % 2) * 3;
+        const x = Math.cos(a) * r, y = Math.sin(a) * r * 0.85;
+        solid(g, (p) => p.M(x - 2.6, y).L(x, y - 2.8).L(x + 2.8, y + 0.4).L(x + 0.4, y + 2.8).Z(), mix(col, '#5a1a08', 0.35), { hi: 0.5, lo: 0.4, lw: 1.1, bevel: 0.5 });
+      }
+      spark(g, 22, -20, 4, '#ffe0b0');
     },
     // 燎地（skill-rework）：一把往上挑的兵器（左下），刃尖甩出三块熔岩碎片沿一道弧往右上飞（暗壳亮缝），地上一道擦痕
     scorch(g, col) {

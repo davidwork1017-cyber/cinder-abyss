@@ -34292,6 +34292,25 @@
       vsNow(VSH.bar, _dc.r, _dc.g, _dc.b, 0.1 + 0.25 * q, 0.2, 0);
     }
   }
+  // 烬甲开着时人物轮廓光（每个实体自己的 uRim，不新建材质）上叠一层暖色：一眼看得出「开着」，又不罩住人；最后 1 秒跟着碎片一闪一闪。
+  // 每帧先扣掉上一帧加的量再加这一帧的（和受击轮廓闪各加各的，互不影响）；关了就全扣回
+  const _grAdd = new T.Color(0), _grCol = new T.Color();
+  let grEnt = null;
+  function guardRim(ent, Gd, t) {
+    if (grEnt && grEnt.uRim) {
+      const u = grEnt.uRim.value;
+      u.r = Math.max(0, u.r - _grAdd.r); u.g = Math.max(0, u.g - _grAdd.g); u.b = Math.max(0, u.b - _grAdd.b);
+    }
+    _grAdd.setRGB(0, 0, 0);
+    grEnt = null;
+    if (!Gd || !ent || ent.removed || !ent.uRim) return;
+    const fade = Math.min(1, (Gd.dur - Gd.t) / 0.2 + 0.2), blink = Gd.t < 1 ? 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(t * 18)) : 1;
+    _grCol.set(0xff9a4a).convertSRGBToLinear().multiplyScalar(1.5 * fade * blink);
+    _grAdd.copy(_grCol);
+    ent.uRim.value.add(_grAdd);
+    grEnt = ent;
+  }
+  W.guardRimInfo = () => (grEnt ? +_grAdd.r.toFixed(3) : 0); // 测试用
   W.d2b2Draw = function () {
     if (!PF.vShape || !G.mineState) return;
     const t = G.state ? G.state.time : 0, lo = qualId === 'low';
@@ -34348,20 +34367,32 @@
         }
       }
     }
-    // 硬接：格挡时刃边一道亮线 + 身前一道很淡的贴地弧（挡得住的方向）；拆招的窗口是一道往里收的金色弧，收没了窗口就关
-    const B = G.braceState();
-    if (B && !B.done) {
-      W.entSocket(ent, 'weapon', _bs);
-      mStretch(_bs.x, _bs.y + 0.05, _bs.z, 0, 1, 0, 0.035, 0.55);
-      d2bLin(B.parry ? 0xffe0a0 : 0xf0e2c0, 0.9);
-      vsNow(VSH.bar, _dc.r, _dc.g, _dc.b, 0.45, 0.2, 0);
-      const sk = G.SKILLS[B.id], arc = B.parry ? 70 * DEG : (sk.block ? sk.block.arc : 80) * DEG;
-      const R = B.parry ? 1.5 - 0.6 * Math.min(1, B.t / B.win) : 1.3, n = lo ? 4 : 8, seg = ((R * arc * 2) / n) * 0.6;
-      d2bLin(B.parry ? 0xd8a840 : 0x9a8a6a, B.parry ? 0.8 : 0.45);
+    // 烬甲（brace-buff）：身边一圈慢慢绕着转的暗橙余烬碎片（腰到肩那么高，两层错开），脚下一道很淡的暖色细圈；只画碎片和细边，不罩住人。
+    // 最后 1 秒碎片一闪一闪（快到时间）；迸烬按挡下的多少碎片越来越亮
+    const Gd = G.guardState ? G.guardState() : null;
+    guardRim(ent, Gd, t);
+    if (Gd) {
+      const left = Gd.t, fade = Math.min(1, (Gd.dur - left) / 0.2 + 0.2), blink = left < 1 ? 0.55 + 0.45 * Math.sin(t * 18) : 1;
+      const glow = Gd.mech === 'burst' ? Math.min(1, Gd.blocked / Math.max(1, P.maxLife) * 4) : 0;
+      const n = lo ? 8 : 10, h0 = (ent.height || 1.8) * 0.45;
       for (let i = 0; i < n; i++) {
-        const a = B.aim - arc + ((i + 0.5) / n) * arc * 2;
-        mFlat(P.x + Math.sin(a) * R, 0.07, P.z + Math.cos(a) * R, a + Math.PI / 2, 0.04, seg);
-        vsNow(VSH.bar, _dc.r, _dc.g, _dc.b, B.parry ? 0.25 : 0.06, 0.3, 0);
+        const ring = i & 1, a = (i / n) * TAU + t * (ring ? -0.9 : 1.2), r = ring ? 0.62 : 0.72, y = h0 + (ring ? 0.42 : 0) + 0.06 * Math.sin(t * 3 + i);
+        _kvp.set(P.x + Math.sin(a) * r, y, P.z + Math.cos(a) * r);
+        _kve.set(i * 0.9 + t * 2, a, i * 0.4, 'YXZ');
+        _kvq.setFromEuler(_kve);
+        _kvs.set(0.16, 0.11, 0.14); // 像素画面下要看得出是一圈碎片
+        _pm.compose(_kvp, _kvq, _kvs);
+        d2bLin(glow > 0 ? 0xff9a48 : 0xe0743a, fade * blink);
+        vsNow(VSH.chip, _dc.r, _dc.g, _dc.b, 0.3 + 0.35 * glow, 0.45, 0);
+      }
+      {
+        const m = lo ? 12 : 20, R = 0.85, seg = ((TAU * R) / m) * 0.5;
+        d2bLin(0xf0b07a, 0.6 * fade * blink);
+        for (let i = 0; i < m; i++) {
+          const a = (i / m) * TAU + t * 0.4;
+          mFlat(P.x + Math.sin(a) * R, 0.06, P.z + Math.cos(a) * R, a + Math.PI / 2, 0.055, seg);
+          vsNow(VSH.bar, _dc.r, _dc.g, _dc.b, 0.14, 0.2, 0);
+        }
       }
     }
   };
@@ -34425,30 +34456,32 @@
     vsBrush(VSH.chip, 3, 0, 0x5a5048, 0x2a2622, 0.2, 0.5, 1);
     vsEmit(x0, 0.4, z0, (x1 - x0) / t, 3 * t, (z1 - z0) / t, t, 0.08, undefined, 0, 9, 8);
   };
-  // 格挡挡下一击：刃边几颗火星 + 一道短亮线（朝来的方向）
-  W.braceClang = function (ent, ang) {
-    if (!PF.vShape || !ent) return;
-    W.entSocket(ent, 'weapon', _bs);
-    vsBrush(VSH.chip, 0, 0, 0xfff0c8, 0xb07030, 0.6, 0.2, 0.3);
-    for (let i = 0, n = qualId === 'low' ? 2 : 4; i < n; i++) vsEmit(_bs.x, _bs.y, _bs.z, Math.sin(ang + vr(-0.8, 0.8)) * vr(2, 4), vr(1, 3), Math.cos(ang + vr(-0.8, 0.8)) * vr(2, 4), vr(0.15, 0.25), 0.04, 0.04, 0, 0, 10);
-    vsBrush(VSH.bar, 4, 2, 0xfff4d8, 0xc8a060, 0.5, 0.2);
-    vsEmit(_bs.x - Math.cos(ang) * 0.3, _bs.y, _bs.z + Math.sin(ang) * 0.3, Math.cos(ang) * 0.6, 0, -Math.sin(ang) * 0.6, 0.08, 0.04);
-  };
-  W.braceJolt = function (x, z, R) {
+  // 烬甲披上（brace-buff）：脚下一道往外推的暖色细边 + 几块往上飘的余烬碎片，亮芯小、短
+  W.guardOn = function (x, z) {
     if (!PF.vShape) return;
-    W.thinRing(x, z, R, 0xe8d2a8, 0x4a3e30, 0.28, 14);
-    b1Chips(x, 0.2, z, qualId === 'low' ? 3 : 6, R * 0.4, 2, 4, 0x8a7a64, 0x3a3028, 0.05, 0.1);
+    const lo = qualId === 'low';
+    W.thinRing(x, z, 1.1, 0xf0b07a, 0x4a2410, 0.3, 12);
+    vsBrush(VSH.ring, 0, 0, 0xffd8a8, 0xe0803a, 1, 0, 0.3);
+    vsEmit(x, 1.0, z, 0, 0, 0, 0.05, 0.22);
+    b1Chips(x, 0.3, z, lo ? 3 : 6, 0.5, 0.6, 1.6, 0xc8622a, 0x3a1608, 0.04, 0.08);
   };
-  // 拆招：原地一下小金芯，闪过去的路上一道贴地的残影带
-  W.parryFlash = function (x0, z0, x1, z1, moved) {
+  // 烬甲到时间：几块暗色碎片往下掉
+  W.guardOff = function (x, z) {
     if (!PF.vShape) return;
-    vsBrush(VSH.ring, 0, 0, 0xfff0c0, 0xd8a040, 1, 0, 0.3);
-    vsEmit(x0, 1.1, z0, 0, 0, 0, 0.06, 0.4);
-    if (!moved) return;
-    vsBrush(VSH.bar, 5, 3, 0xd8c8a8, 0x4a4030, 0.05, 0.4, 0.4);
-    vsEmit(x0, 0.06, z0, x1 - x0, 0, z1 - z0, 0.3, 0.12);
+    b1Chips(x, 1.2, z, qualId === 'low' ? 2 : 4, 0.6, 0.4, 1.2, 0x8a3a1a, 0x2a1008, 0.04, 0.07);
   };
-  W.braceCounter = function () {}; // 反砍的细弯月由近战的刀光画（W.slash）
+  // 迸烬：一圈暖色细边（玩家的颜色）往外推 + 往外崩的余烬碎块，中间不铺亮面
+  W.guardBurst = function (x, z, R) {
+    if (!PF.vShape) return;
+    const lo = qualId === 'low';
+    W.thinRing(x, z, R, 0xffb070, 0x5a2410, 0.32, 16);
+    vsBrush(VSH.chip, 3, 0, 0xd8622a, 0x3a1206, 0.2, 0.5, 0.5);
+    for (let i = 0, n = lo ? 5 : 10; i < n; i++) {
+      const a = (i / n) * TAU + vr(-0.25, 0.25), v = R * vr(1.5, 2.2);
+      vsEmit(x, 0.8, z, Math.sin(a) * v, vr(0.8, 2), Math.cos(a) * v, vr(0.4, 0.55), vr(0.05, 0.09), undefined, vr(0, TAU), vr(-10, 10), 12, 1.8);
+    }
+    if (!lo) W.vDecal('scorch', x, z, R * 0.35, 2.2, 0x2a120a, { a: 0.6 });
+  };
   W.burnSet = function (b, on) {
     if (!PF.vShape || !on) return;
     b1Tongues(b.x, b.z, b.r * 0.6, qualId === 'low' ? 1 : 3, 0.35, 0.4, 0.25, 0xffb04a, 0xb8401a);
