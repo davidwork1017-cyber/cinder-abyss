@@ -10,6 +10,8 @@ import { checkArt } from '../tools/check-art.mjs';
 import { checkThree } from '../tools/check-three.mjs';
 import { uiLayoutCheck, uiBlankPoint, UI_SIZES, DESK_STYLE_SPEC, DESK_STYLE_MAIN, DESK_STYLE_B4A_SPEC, DESK_STYLE_B4A_MAIN, uiStyleRead, B4B_STYLE_SPEC, B4B_STYLE_MAIN, DESK_STYLE_SK_SPEC, DESK_STYLE_SK_MAIN } from './ui-layout.mjs';
 import { TREE_STYLE_SPEC, TREE_STYLE_MAIN } from './ui-style-tree.mjs';
+import { comboPipProbe } from './combo-pips.mjs';
+import { sealWorst, sealFitProbe, panelSettled as panelAnimDone } from './seal-fit.mjs';
 
 const SAVE_KEY = 'cinder-abyss-save-v1';
 let G_CUR_N = 8, G_UQ_COLOR = '#ff9b3d', G_SOUL_INH = 1.5, G_SOUL_K = 0.2;
@@ -30525,6 +30527,129 @@ async function touchSteps() {
     assert(back.coach, '旁白卡收起后提示卡应回来');
     assert(!bad.length, bad.length + ' 处重叠：' + bad.slice(0, 8).join(' ｜ '));
     return n + ' 个画面，两两不重叠';
+  });
+
+  // combo-ui（2026-11-29）：技能格的连段小格原来画在格子上方 17 px：普攻键（s1）的压在斜上方那颗技能键（s2）底下（用户在旋转横屏的 iPhone 上报的），
+  // 主攻键（s0）的压在正上方的 s3 底下。
+  // 触屏上改画在按钮自己的圆里；这一步在 a16319b 上不过
+  await step('触屏：连段指示不被按钮挡住（combo-ui）——844×390 / 734×338 / 667×320、旋转横屏 390×844 cw / ccw，按钮 S / M / L、左手开关下，拿刃打出三段普攻连段时连段小格整个在自己的圆里、和每个按钮的盒子交叠 0、没被盖住；每个技能格都有连段 / 储能格时也一样；连击计数不压按钮', async () => {
+    await touchPage({ width: 844, height: 390, mobile: { scale: 3 } });
+    // 换上标准的刃：普攻（右键格，触屏上是 s1）三段连段
+    const old = await ev(() => {
+      const o = T.blade(5);
+      T.oldW = o;
+      return !!o;
+    });
+    void old;
+    await frames(3);
+    const setCombo = () =>
+      ev(() => {
+        const P = G.player;
+        P.combo.step = 3; // ui.js：lit = P.combo.step（模拟停着，窗口不走）
+        P.combo.t = 999;
+        P.combo.id = G.weaponBasic();
+        P.chain.n = 3;
+        P.chain.t = 2.4;
+      });
+    const bad = [];
+    const seen = [];
+    let n = 0;
+    for (const [w, h, rot] of [[844, 390, null], [734, 338, null], [667, 320, null], [390, 844, 'cw'], [390, 844, 'ccw']]) {
+      await page.setViewportSize({ width: w, height: h });
+      await ev((rot) => G.touch.setRot(rot), rot);
+      await frames(3);
+      for (const size of ['s', 'm', 'l'])
+        for (const mirror of [false, true]) {
+          const where = w + '×' + h + (rot ? ' ' + rot : '') + ' ' + size.toUpperCase() + (mirror ? ' 左手' : '');
+          await ev(([size, mirror]) => {
+            G.touch.setPref('size', size);
+            G.touch.setPref('mirror', mirror);
+          }, [size, mirror]);
+          await setCombo();
+          await frames(3);
+          await sleep(450); // 连击计数淡入、按钮大小
+          const lit = await ev(() => ({ lit: document.querySelectorAll('.slot.basic[data-tb] .s-combo > i.on').length, on: document.getElementById('combo').classList.contains('on'), land: G.touch.state().portrait === false }));
+          if (lit.lit !== 3 || !lit.on || !lit.land) bad.push(where + ' 三段连段 / 连击计数没显示：' + JSON.stringify(lit));
+          for (const [k, a] of [['', {}], ['（每格都有连段）', { all: true }], ['（每格都是储能）', { chg: true }]]) {
+            const r = await ev(comboPipProbe, a);
+            n++;
+            if (!r.seen.length) bad.push(where + k + ' 没量到连段小格');
+            bad.push(...r.bad.map((x) => where + k + ' ' + x));
+            if (!k && size === 'm' && !mirror) seen.push(where.replace(' M', '') + ' ' + r.seen.join('/'));
+          }
+        }
+    }
+    await ev(() => {
+      G.touch.setRot(null);
+      G.touch.setPref('size', 'm');
+      G.touch.setPref('mirror', false);
+      T.unblade(T.oldW);
+      G.computeStats();
+      G.player.combo.step = 0;
+      G.player.combo.t = 0;
+      G.player.chain.n = 0;
+      G.player.chain.t = 0;
+    });
+    await page.setViewportSize({ width: 844, height: 390 });
+    await frames(3);
+    assert(!bad.length, bad.length + ' 处不合格：' + bad.slice(0, 6).join(' ｜ '));
+    return n + ' 次量，' + seen.join('，') + '；交叠 0、没被盖住';
+  });
+
+  // combo-ui：用户报告择印面板「看不全，下面还有内容」「能下滑看到，但是不应该需要下滑」（旋转横屏的 iPhone）。这一步在 a16319b 上不过
+  // 667×320（iPhone SE 一类加上 Safari 工具栏）放不下最长的烬印，那里整块面板兜底能滚（界面布局·地图那一步查滚得到），这一步不量
+  await step('触屏：择印面板一屏放下、不用滚（combo-ui）——844×390 / 844×340 / 734×338、旋转横屏 390×844 cw / ccw，轮回 1–3 各取文字最多的那张卡：印这一排和面板都不用滚，词缀、加成、危险度条、烛芯、可掉都在卡片框里、卡片整个在可见区里，字 ≥ 11 px、没有省略号', async () => {
+    const keep = await ev(() => {
+      const k = { maxTier: G.save.maxTier, cleared: JSON.stringify(G.save.cleared || {}), seq: G.save.sealSeq };
+      G.save.maxTier = 3;
+      G.save.cleared = G.save.cleared || {};
+      for (const z of G.ZONES) if (z && z.id) G.save.cleared[z.id] = 3;
+      return k;
+    });
+    const bad = [];
+    const out = [];
+    for (const [w, h, rot] of [[844, 390, null], [844, 340, null], [734, 338, null], [390, 844, 'cw'], [390, 844, 'ccw']]) {
+      await page.setViewportSize({ width: w, height: h });
+      await ev((rot) => G.touch.setRot(rot), rot);
+      await frames(3);
+      for (const tier of [1, 2, 3]) {
+        const where = w + '×' + h + (rot ? ' ' + rot : '') + ' 轮回 ' + tier;
+        await ev(() => {
+          G.ui.close();
+          G.ui.toggle('map');
+        });
+        await until((t) => !!document.querySelector('[data-act="tier"][data-tier="' + t + '"]'), tier, 10000);
+        await ev((t) => document.querySelector('[data-act="tier"][data-tier="' + t + '"]').click(), tier);
+        await until((t) => !!document.querySelector('[data-act="tier"][data-tier="' + t + '"].on'), tier, 10000);
+        const wz = await ev(sealWorst, [tier, 120]);
+        await ev((zi) => {
+          const zc = document.querySelector('.zone.zc[data-zone="' + zi + '"]');
+          if (zc) zc.click();
+        }, wz.zi);
+        await until((zi) => !!(document.querySelector('.sheet [data-act="enter"]') || document.querySelector('[data-act="enter"][data-zone="' + zi + '"]')), wz.zi, 10000);
+        await ev((zi) => (document.querySelector('.sheet [data-act="enter"]') || document.querySelector('[data-act="enter"][data-zone="' + zi + '"]')).click(), wz.zi);
+        const ok = await until(() => !!document.querySelector('.seal-pick .seal-card'), null, 10000).then(() => true, () => false);
+        if (!ok) bad.push(where + ' 择印面板没打开');
+        else {
+          await frames(2);
+          await until(panelAnimDone, null, 10000).catch(() => bad.push(where + ' 面板的打开动画 10 秒没走完'));
+          const r = await ev(sealFitProbe);
+          bad.push(...r.bad.map((x) => where + ' ' + x));
+          if (tier === 3) out.push(where.replace(' 轮回 3', '') + ' ' + r.info);
+        }
+        await ev(() => G.ui.close());
+      }
+    }
+    await ev((k) => {
+      G.touch.setRot(null);
+      G.save.maxTier = k.maxTier;
+      G.save.cleared = JSON.parse(k.cleared);
+      G.save.sealSeq = k.seq;
+    }, keep);
+    await page.setViewportSize({ width: 844, height: 390 });
+    await frames(3);
+    assert(!bad.length, bad.length + ' 处不合格：' + bad.slice(0, 6).join(' ｜ '));
+    return '轮回 3：' + out.join('；');
   });
 
   await step('触屏：主线追踪条收成一行（UI-R B4b）——667×320 用 L 档按钮时只剩目标（点按区高 44 px），点一下展开约 3 秒再收起，换成新的一步时也先展开（打着也一样）；844×340 M 档平时两行，打起来收成一行，打完停 2 秒展开', async () => {

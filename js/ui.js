@@ -504,6 +504,24 @@
         s.nc = nc;
         for (let k = 0; k < s.pips.length; k++) s.pips[k].className = (k >= nc ? 'x' : k < lit ? 'on' : '') + (k === nc - 1 ? ' fin' : '');
       }
+      // 触屏（combo-ui）：小格画成按钮圆里的一段弧，每格的角度（--a）和弧长（--l，度）在这里排：终结格长一点，整段弧居中，最长 120°；桌面的样式不读这两个值
+      const arcK = nc + (chg ? 'c' : '');
+      if (arcK !== s.arcK) {
+        s.arcK = arcK;
+        const seg = [];
+        let tot = 0;
+        for (let k = 0; k < nc; k++) {
+          seg.push(chg ? 24 : k === nc - 1 ? 28 : 20);
+          tot += seg[k] + (k ? 7 : 0);
+        }
+        const f = tot > 120 ? 120 / tot : 1;
+        let a = -tot / 2;
+        for (let k = 0; k < nc; k++) {
+          s.pips[k].style.setProperty('--a', ((a + seg[k] / 2) * f).toFixed(1) + 'deg');
+          s.pips[k].style.setProperty('--l', (seg[k] * f).toFixed(1));
+          a += seg[k] + 7;
+        }
+      }
       let cdq = 0;
       let numTxt = '';
       let na = false;
@@ -3828,8 +3846,8 @@
     const key = '<kbd>' + (i + 1) + '</kbd>';
     if (!seal) {
       return '<button type="button" tabindex="-1" class="seal-card plain" data-act="seal-pick" data-i="0">' + key +
-        '<div class="sk-name">素印</div><div class="sk-none">没有词缀和加成</div><div class="sk-fill"></div><div class="sk-rw dim">数量 +0% · 稀有度 +0% · 经验 +0%</div>' +
-        fragLine(null, ui.sealPick && ui.sealPick.tier, 'sk-frag') + '</button>';
+        '<div class="sk-name">素印</div><div class="sk-none">没有词缀和加成</div><div class="sk-fill"></div><div class="sk-foot"><div class="sk-rw dim">数量 +0% · 稀有度 +0% · 经验 +0%</div>' +
+        fragLine(null, ui.sealPick && ui.sealPick.tier, 'sk-frag') + '</div></button>';
     }
     const lie = seal.W >= G.SEAL.lieW, dz = G.sealDanger(seal), dk = G.clamp((dz - 1) / Math.max(0.01, T.budget - 1), 0, 1);
     let rows = '';
@@ -3842,10 +3860,11 @@
       (lie ? '<span class="sk-lie">烈</span>' : '') +
       '<div class="sk-name">' + G.sealName(seal) + '</div>' +
       '<div class="sk-mods">' + rows + '</div><div class="sk-fill"></div>' +
-      '<div class="sk-rw">' + sealRewardText(seal.W) + '</div>' +
+      // sk-foot：桌面上 display: contents（照旧一行一项）；窄屏 / 触屏的择印面板里这几项排成一段，危险度条跟在加成后面（combo-ui：四张卡一屏放下、不用滚）
+      '<div class="sk-foot"><div class="sk-rw">' + sealRewardText(seal.W) + '</div>' +
       '<div class="sk-danger"><span>危险度</span><div class="sk-bar"><i style="width:' + Math.round(dk * 100) + '%"></i></div></div>' +
       fragLine(seal, ui.sealPick && ui.sealPick.tier, 'sk-frag') +
-      (lie ? '<div class="sk-drop">可掉：陨织袍 · 渊缚链</div>' : '') + '</button>';
+      (lie ? '<div class="sk-drop">可掉：陨织袍 · 渊缚链</div>' : '') + '</div></button>';
   }
   function sealPickHtml() {
     const sp = ui.sealPick;
@@ -3854,12 +3873,15 @@
     let cards = sealCardHtml(null, 0, T);
     sp.seals.forEach((s, i) => (cards += sealCardHtml(s, i + 1, T)));
     // 窄屏 / 触屏（B4a）：铺满页面正文的一层，头部固定，几张印并排，印的这一排是唯一的滚动区
-    const cpt = compactUi();
-    return '<div class="seal-pick' + (cpt ? ' cpt' : '') + (portraitUi() ? ' por' : '') + '"><div class="sp-box">' +
+    const cpt = compactUi(), por = portraitUi();
+    // 横屏的窄屏 / 触屏（combo-ui）：四张印一屏放下，印这一排不再单独滚；屏幕实在太矮（667×320 这一类）放不下时，整块面板（.sp-box）兜底能滚。
+    // 竖屏照旧：头部固定，印这一排（.sp-cards）滚
+    const land = cpt && !por;
+    return '<div class="seal-pick' + (cpt ? ' cpt' : '') + (por ? ' por' : '') + '"><div class="sp-box' + (land ? ' scroll" data-list data-scroll="seal-box' : '') + '">' +
       '<div class="sp-head"><div class="sec-title">择印 · ' + z.name + ' · 轮回 ' + sp.tier + '</div>' +
       '<span class="sp-note">词缀越凶，掉落和经验越多。' + (touchOn() ? '点一张印进区' : '数字键 1–4 选择，Esc 返回') + '</span>' +
       '<button type="button" tabindex="-1" class="btn sm" data-act="seal-cancel">返回</button></div>' +
-      '<div class="sp-cards' + (cpt ? ' scroll" data-list data-scroll="seals' : '') + '">' + cards + '</div></div></div>';
+      '<div class="sp-cards' + (cpt && !land ? ' scroll" data-list data-scroll="seals' : '') + '">' + cards + '</div></div></div>';
   }
   function pickSeal(i) {
     const sp = ui.sealPick;
