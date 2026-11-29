@@ -22851,7 +22851,7 @@ async function mainBody() {
       e.buTh = Math.max(e.buTh || 0, 1);
       return e;
     };
-    const elite = mk('brute', 7, 0, { elite: true, hp: 1e9 });
+    const elite = mk('brute', id === 'brace' ? 2 : 7, 0, { elite: true, hp: 1e9 }); // brace-buff：迸烬一炸就把小怪炸死（挂在死怪身上的余响作废），打不死的精英也要站在 3 米内
     elite.speed = 0;
     const smalls = [];
     const fill = () => {
