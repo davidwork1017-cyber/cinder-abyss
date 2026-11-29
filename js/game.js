@@ -531,6 +531,8 @@
       }
       s.sockets[id] = arr;
     }
+    // skill-rework：燎地改成远程后不再是近战，镶着的溅击照样取下放回宝石栏，但不提示（用户：改版说明一律不出）
+    G.sockDropped = G.sockDropped.filter((d) => d.id !== 'scorch');
     // 武器普攻卡的 3 个孔（不属于哪个已学技能，换远程武器时不动）
     {
       const src = Array.isArray(rawSockets[G.BASIC_CARD]) ? rawSockets[G.BASIC_CARD] : [];
@@ -733,6 +735,10 @@
     const hadVar = Object.keys(s.variants).length > 0 || Object.keys(G.VARIANTS).some((id) => s.skills[id] >= G.VARIANT_LVL);
     s.varNote = !s.tut.variant2 && ((oldGen && hadVar) || raw.varNote === true);
     G.variantRedone = s.varNote ? 1 : 0;
+    // 改版说明（读档后弹一次的那类提示）已经删掉（copy-pass）：这些「说明还没看过」的标记只剩旧键，写回一律 false。
+    // 迁移本身照做；G.weaponMigrated / G.bowMigrated 这些只记这次读档有没有迁移过（测试看它们），界面不再读
+    s.twinMig = s.bowMig = s.xzMig = false;
+    s.rqNote = s.wsNote = s.bhNote = s.stNote = s.dhNote = s.hxNote = s.imbNote = s.varNote = false;
     // 身上 / 背包里已有的烬铸武器也算拾到过（旧数据缺图鉴时补上）
     for (const it of s.bag.concat(s.equip.weapon ? [s.equip.weapon] : [])) if (it.rarity === 3) noteUnique(it, s);
     // 渊契图鉴：同上，只认 G.RELICS 的 id 和保底的键（渊契 id、'seal'）；旧存档没有这一项就是空的。
@@ -3351,7 +3357,6 @@
           if (cur === 'a' || cur === 'b') save.variantPrev[id] = cur;
           else delete save.variantPrev[id];
           save.variants[id] = 'c';
-          if (G.ui && G.ui.toast) toast(G.SKILLS[id].name + '换成了渊式「' + G.VARIANTS[id].c.name + '」，技能页可换回', G.RELIC_COLOR);
         }
       }
       const eff = G.variantOf(id);
@@ -5468,9 +5473,10 @@
       const kind = sk.kind;
       const clip = st ? st.clip : cs ? cs.clip : sk.bclip || (kind === 'proj' || sk.mech === 'throw' ? 'throw' : kind === 'blink' ? 'blink' : kind === 'melee' ? 'attack1' : 'cast'); // 召唤也用施法动作；bclip：武器普攻自己的出手动作
       if (kind === 'round' && G.roundShape().move) c.mv = G.roundShape().move;
-      if (kind === 'scorch' || kind === 'leap') c.mv = 0; // 燎地 / 跳射（class-d2b2）：位移由技能自己推
-      if (kind === 'leap') c.dur = c.cancelT = c.fireT + sk.leap.dur; // 跳完才收招
-      else if (kind === 'scorch' && sk.dash) c.dur = c.cancelT = c.fireT + sk.dash.dur + 0.3; // 冲完上挑才收招 // 特殊弹 + 左轮：可以边走边打（照常经过上面的职业 / 魔力 / 冷却检查）
+      if (kind === 'leap') {
+        c.mv = 0; // 跳射（class-d2b2）：位移由技能自己推
+        c.dur = c.cancelT = c.fireT + sk.leap.dur; // 跳完才收招
+      }
       G.world.play(P.ent, clip, { dur: st ? c.dur + 0.1 : c.dur * 1.3, contact: c.fireT });
       if (st) {
         G.world.setTrail(G.TYPE_HEX[mainType(ctx)]);
@@ -10270,12 +10276,14 @@
 
   // =====================================================================
   // class-d2b2：绊雷 / 硬接 / 燎地 / 心火 / 跳射（职业专属宝石）
-  // 地上的东西都有同时存在的上限：绊雷 3 枚、火痕 / 燎原的火地 2 道（绵延各 +durCap）。心火每秒最多炸几次余烬。
+  // 地上的东西都有同时存在的上限：绊雷 3 枚、燎原的火地 6 片（绵延各 +durCap）。心火每秒最多炸几次余烬。
   // 特效的随机只用形状批自己的 vr（world.js），声音用 G.audio.rng；这里的 Math.random 只有命中结算本身要的（暴击，calcHit 里）
   // =====================================================================
   const mines = []; // 绊雷 { x, z, t, dur, arm, ang, ctx, id }
-  const burns = []; // 火痕 { kind 'trail', ax, az, bx, bz, w } / 燎原的火地 { kind 'fan', x, z, ang, arc, len }，共有 t, dur, tt, tick, mult, ctx
-  let move2 = null; // 燎地的冲刺 / 跳射的后跳 { kind, dx, dz, left, sp, arena, x0, z0, ctx, onEnd }
+  const burns = []; // 燎原的火地 { kind 'patch', x, z, r, t, dur, tt, tick, mult, ctx }
+  const shards = []; // 燎地的熔岩碎片 { x0, z0, x1, z1, x, z, t, fly, fuse, ang, ctx, cast, id, landed }
+  let shardSeq = 0;
+  let move2 = null; // 跳射的后跳 { kind, dx, dz, left, sp, arena, x0, z0, ctx, onEnd }
   let mineSeq = 0;
   let leapTok = 0;
   let braceFx = false; // 格挡 / 招架的提示亮着（翻滚取消时由 tickD2b2 熄掉）
@@ -10317,7 +10325,7 @@
     const r = (h >> 16) & 255, g = (h >> 8) & 255, b = h & 255;
     return (Math.round(r + (0x2a - r) * k) << 16) | (Math.round(g + (0x24 - g) * k) << 8) | Math.round(b + (0x20 - b) * k);
   }
-  // 位移（燎地往前冲、跳射往后跳）：每帧推一段，撞墙 / 出首领场地就停（起步时在场地里才限制，同反冲弹）；途中不无敌（跳射另给起跳无敌）
+  // 位移（跳射往后跳）：每帧推一段，撞墙 / 出首领场地就停（起步时在场地里才限制，同反冲弹）；途中不无敌（跳射另给起跳无敌）
   function move2Start(kind, dx, dz, d, dur, ctx, onEnd) {
     const W = G.world;
     if (move2 && move2.onEnd) move2.onEnd(move2, true);
@@ -10657,57 +10665,75 @@
   }
   G.braceState = () => (P.cast && P.cast.brace ? P.cast : null);
 
-  // ---------- 燎地 ----------
+  // ---------- 燎地（skill-rework：远程，熔岩碎片） ----------
+  // 上挑那一下（出手帧）甩出 shard.n 块碎片：落点在准星那一处横着排开（左右各 wide 米），离你 dmin–range 米（撞墙落在墙前），飞 fly 秒。
+  // 每块：往下落的那一段（飞行的后 30%）/ 落地后有敌人碰到（离碎片 ≤ trig + 敌人半径）就当场炸，不然落地 fuse 秒后炸。一块只炸一次。
+  // 同一次施放的几块之间不去重：一个敌人可以挨好几块（单体按 useMult 块算）。碎片的位置只看时间（不吃随机数）
   SKILL_FX.scorch = function (ctx, a) {
-    const sk = ctx.sk;
+    const sk = ctx.sk, S = sk.shard;
     const aim = P.cast && P.cast.id === ctx.id ? P.cast.aim : a.ang;
-    const dx = Math.sin(aim), dz = Math.cos(aim);
-    if (sk.mech === 'sweep') {
-      // 燎原：原地横扫，扇面烧成一片。一扫打中一群：只有第一只放全套命中特效（其余静音冒暗芯火星，见 melee 的 st.mute），刀光只画一道细边
-      quietUntil = state.time + 0.5;
-      SKILL_FX.melee(ctx, { ang: aim, dx, dz, dist: a.dist }, Object.assign({}, sk.st, { mute: true, fx: 'sweepEdge' }));
-      const F = sk.fan, ak = Math.sqrt(ctx.area);
-      addBurn({ kind: 'fan', x: P.x, z: P.z, ang: aim, arc: F.arc, len: F.len * ak, t: F.dur * ctx.durK, dur: F.dur * ctx.durK, tt: 0.15, tick: F.tick, mult: F.mult, ctx }, F.max + (ctx.durCap || 0));
-      G.sfx('cls2', { type: 'ignite' });
-      return;
+    const d = G.clamp(a.dist, S.dmin, S.range);
+    const cast = { n: 0, at: -9 }; // 同一次施放：第一块炸开放全套特效，紧跟着的几块只放小的（cluster calm）
+    const ax = Math.sin(aim), az = Math.cos(aim);
+    for (let i = 0; i < S.n; i++) {
+      // 落点在准星那一处横着排开（左右各 wide 米，按米不按角度：远近都是这么宽，贴脸时几块不会全砸在同一只身上），两边的往回收一点，排成一道弧
+      const f = S.n > 1 ? i / (S.n - 1) - 0.5 : 0; // −0.5..0.5
+      const off = f * 2 * S.wide, back = d - 0.4 * Math.abs(f) * 2;
+      const tx = ax * back + az * off, tz = az * back - ax * off;
+      const ang = Math.atan2(tx, tz);
+      const L = Math.max(0.8, rayLen(P.x, P.z, ang, Math.hypot(tx, tz), 0.25));
+      shards.push({ x0: P.x, z0: P.z, x1: P.x + Math.sin(ang) * L, z1: P.z + Math.cos(ang) * L, x: P.x, z: P.z, t: 0, fly: S.fly, fuse: S.fuse, ang, ctx, cast, id: ++shardSeq, landed: false });
     }
-    const D = sk.dash;
-    let d = G.clamp(a.dist, D.dmin, D.d);
-    // 冲到路上第一个敌人身前就停（上挑打它和它身后的）；爆痕穿过敌人（火痕铺过怪堆，上挑时一起炸）
-    if (!D.through) for (const e of state.enemies) {
-      if (e.dead) continue;
-      const ex = e.x - P.x, ez = e.z - P.z, along = ex * dx + ez * dz;
-      if (along <= 0 || along > d + e.r + 1) continue;
-      if (Math.abs(ex * dz - ez * dx) > e.r + 0.5) continue;
-      d = Math.min(d, Math.max(0, along - (e.r + 0.95)));
-    }
-    fxOpt('scorchDrag', P.ent, true);
-    G.sfx('cls2', { type: 'drag' });
-    move2Start('scorch', dx, dz, d, D.dur * (d / D.d || 0), ctx, (M, cut) => {
-      fxOpt('scorchDrag', P.ent, false);
-      if (cut) return;
-      scorchEnd(ctx, M, aim);
-    });
-  };
-  function scorchEnd(ctx, M, aim) {
-    const sk = ctx.sk, ak = Math.sqrt(ctx.area);
-    const x0 = M.x0, z0 = M.z0, x1 = P.x, z1 = P.z, len = dist(x0, z0, x1, z1);
-    if (sk.trail && len > 0.3) {
-      const T = sk.trail;
-      addBurn({ kind: 'trail', ax: x0, az: z0, bx: x1, bz: z1, w: T.w * ak, t: T.dur * ctx.durK, dur: T.dur * ctx.durK, tt: 0.1, tick: T.tick, mult: T.mult, ctx }, T.max + (ctx.durCap || 0));
-    }
-    if (sk.boom) {
-      // 爆痕：整条火痕一起炸开（从起点到上挑的地方，再往前一点）
-      const B = sk.boom, L = len + 0.8, list = enemiesInLine(x0, z0, aim, L, (B.w * ak) / 2);
-      groupHit(list, ctx, B.k, (e) => ({ ang: Math.atan2(e.x - x0, e.z - z0) + 0.6, w: 1, kb: 0.8, poise: 14, quiet: true }), true);
-      fxOpt('scorchBoom', x0, z0, aim, L, B.w * ak);
-      state.stats.scorchBooms = (state.stats.scorchBooms || 0) + 1;
-    }
-    G.world.play(P.ent, 'attack2', { dur: 0.42, contact: 0.1 });
-    SKILL_FX.melee(ctx, { ang: aim, dx: Math.sin(aim), dz: Math.cos(aim), dist: 2 }, sk.st);
-    fxOpt('scorchLift', P.x, P.z, aim, sk.st.range * ak);
+    fxOpt('scorchLift', P.x, P.z, aim, 1.2);
     G.sfx('cls2', { type: 'ignite' });
+    state.stats.scorchShards = (state.stats.scorchShards || 0) + S.n;
+  };
+  function shardBoom(s, why) {
+    const ctx = s.ctx, sk = ctx.sk, S = sk.shard, ak = Math.sqrt(ctx.area), R = S.r * ak;
+    const list = [];
+    for (const e of enemiesIn(s.x, s.z, R)) if (losClear(s.x, s.z, e.x, e.z)) list.push(e);
+    const calm = s.cast.n > 0 && state.time - s.cast.at < 0.3; // 同一次施放 0.3 秒内已经炸过一块：这一块只放小的
+    if (!calm) s.cast.at = state.time;
+    s.cast.n++;
+    groupHit(list, ctx, 1, (e) => ({ ang: Math.atan2(e.x - s.x, e.z - s.z), quiet: true }), !calm);
+    if (list.length && !s.cast.stop) {
+      s.cast.stop = true;
+      G.hitStop((sk.stop || 40) * ctx.stopK);
+    }
+    if (sk.patch) {
+      const B = sk.patch;
+      addBurn({ kind: 'patch', x: s.x, z: s.z, r: B.r * ak, t: B.dur * ctx.durK, dur: B.dur * ctx.durK, tt: 0.15, tick: B.tick, mult: B.mult, ctx }, B.max + (ctx.durCap || 0));
+    }
+    fxOpt('shardBoom', s.x, s.z, R, calm, S.size || 1);
+    if (!calm) G.sfx('cls2', { type: 'boom' });
+    state.stats.scorchBooms = (state.stats.scorchBooms || 0) + 1;
+    state.stats[why === 'hit' ? 'scorchHitBooms' : 'scorchFuseBooms'] = (state.stats[why === 'hit' ? 'scorchHitBooms' : 'scorchFuseBooms'] || 0) + 1;
   }
+  function shardTouch(s) {
+    const T = s.ctx.sk.shard.trig;
+    for (const e of state.enemies) {
+      if (e.dead || e.friendly) continue;
+      if (Math.hypot(e.x - s.x, e.z - s.z) - (e.r || 0.5) <= T) return true;
+    }
+    return false;
+  }
+  function tickShards(dt) {
+    for (const s of shards.slice()) {
+      if (!s.landed) {
+        s.t = Math.min(s.fly, s.t + dt);
+        const f = s.t / s.fly;
+        s.x = s.x0 + (s.x1 - s.x0) * f;
+        s.z = s.z0 + (s.z1 - s.z0) * f;
+        if (f >= 1) s.landed = true;
+      } else s.fuse -= dt;
+      // 抛得高：飞行的后 30%（往下落、到腰这么高）才碰得到敌人，从怪群前排头顶上越过去落进怪堆里
+      const why = (s.landed || s.t >= s.fly * 0.7) && shardTouch(s) ? 'hit' : s.landed && s.fuse <= 0 ? 'fuse' : null;
+      if (!why) continue;
+      shards.splice(shards.indexOf(s), 1);
+      shardBoom(s, why);
+    }
+  }
+  G.shardState = () => shards;
   function addBurn(b, cap) {
     while (burns.filter((o) => o.kind === b.kind).length >= cap) {
       const i = burns.findIndex((o) => o.kind === b.kind);
@@ -10718,10 +10744,7 @@
     fxOpt('burnSet', b, true);
   }
   function inBurn(b, e) {
-    if (b.kind === 'trail') return segDist(e.x, e.z, b.ax, b.az, b.bx, b.bz) <= b.w / 2 + (e.r || 0.5) * 0.6;
-    const d = dist(e.x, e.z, b.x, b.z);
-    if (d > b.len + (e.r || 0.5) * 0.6) return false;
-    return d < 0.8 || Math.abs(angDiff(Math.atan2(e.x - b.x, e.z - b.z), b.ang)) <= (b.arc / 2) * DEG;
+    return dist(e.x, e.z, b.x, b.z) <= b.r + (e.r || 0.5) * 0.6;
   }
   function tickBurns(dt) {
     for (let i = burns.length - 1; i >= 0; i--) {
@@ -10898,12 +10921,14 @@
     if (braceFx && !(P.cast && P.cast.brace && !P.cast.done)) braceFxSet(false);
     if (move2) tickMove2(dt);
     if (mines.length) tickMines(dt);
+    if (shards.length) tickShards(dt);
     if (burns.length) tickBurns(dt);
     if (P.heart) tickHeart(dt);
   }
   function resetD2b2() {
     for (const m of mines) fxOpt('mineSet', m, false);
     mines.length = 0;
+    shards.length = 0;
     for (const b of burns) fxOpt('burnSet', b, false);
     burns.length = 0;
     move2 = null;
@@ -10911,7 +10936,7 @@
     heartBursts.length = 0;
     heartOff();
   }
-  G.d2b2State = () => ({ mines: mines.length, burns: burns.length, move: !!move2, heart: heartOn() ? +P.heart.t.toFixed(2) : 0, ward: P.heart ? P.heart.ward : 0 });
+  G.d2b2State = () => ({ mines: mines.length, shards: shards.length, burns: burns.length, move: !!move2, heart: heartOn() ? +P.heart.t.toFixed(2) : 0, ward: P.heart ? P.heart.ward : 0 });
 
   // =====================================================================
   // 烬铸技（拿着烬铸武器时 R 上的那一招，见 data.js 的 ashcuts / tristorm / soulhost）
@@ -13218,7 +13243,7 @@
         if (enc.pend.length || aliveOf(enc.mobs)) return;
         const ok = enc.t > 0;
         enc.how = ok ? 'free' : 'late';
-        finish(enc, true, ok ? '解缚' : '残缚');
+        finish(enc, true, ok ? '完成' : '超时');
         enc.openT = 0;
         G.world.burst(s.x, 0.7, s.z, 0xffd36a, 24, 4.5, 0.6);
         if (ok) encWin(enc, G.ENCOUNTERS.box.rew, s.x, s.z);

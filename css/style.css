@@ -3147,6 +3147,7 @@ body.alt-on #quest .q-h { display: none; }
 .ibox.r3.unk > .ico { filter: brightness(0.15) sepia(1) hue-rotate(-20deg); opacity: 0.7; }
 .ic-line.aff.uq { color: #ffc58a; }
 .ic-rng { margin-left: 4px; font-style: normal; font-size: 11px; color: #9a7a5c; }
+.ic-rng.in { margin-left: 0; }
 .ic-perf { display: flex; align-items: center; gap: 8px; margin: 6px 12px 2px; font-size: 12px; color: #d9b68e; }
 .ic-perf b { color: #ffb066; font-size: 13px; }
 .ic-perf i { flex: 1; height: 4px; background: #2a1a10; border: 1px solid #4a2c16; position: relative; }

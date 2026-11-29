@@ -146,7 +146,9 @@ export async function questReady(p) {
 // 主线追踪条完全显出来（可见区一步，train 2）：原来 questReady 之后固定等 600 ms 再量，机器很忙时 WebKit 一秒只画一两帧，
 // 淡入（0.3 秒）还没画出来就量了，报「主线追踪条没出来」又说不清为什么。这里分两段等：
 //   1. 看到（墙钟最多 15 秒）：#quest.on、连同祖先的透明度 ≥ 0.95、不是 display:none、没有 body.panel-open、有尺寸（在不在 HUD 范围里仍由后面原样的 rotFrameJudge 判）；
-//   2. 稳住（墙钟最多再 15 秒）：看到以后至少再过 3 帧、且至少 500 ms，期间每帧都还是完全显着；中途掉了（真的被藏掉）照样不合格。
+//   2. 稳住（墙钟最多再 60 秒）：看到以后至少再过 3 帧、且至少 500 ms，期间每帧都还是完全显着；中途掉了（真的被藏掉）照样不合格。
+//      上限原来是 15 秒：bench 占着节点 1 时节点 0 上的 llvmpipe WebKit 15 秒只画两三帧（copy-pass 那次 n 3、seenAt 2），
+//      这一步要看的是「显出来、画面接着在画」，不是画得多快，所以只放宽这一段的等待上限，判法不变
 // 返回空串 = 好了；否则三种说法分开：一直没显出来 / 显出来以后又没了 / 画面卡（这么久只画了几帧），都带各项状态、各个隐藏条件和帧数
 export async function questVisible(p, holdFrames = 3, holdMs = 500) {
   await p.evaluate(() => {
@@ -188,13 +190,13 @@ export async function questVisible(p, holdFrames = 3, holdMs = 500) {
       const s = window.__qvState();
       if (!s.ok) return Object.assign(s, { n: S.n, seenAt: S.seen, dropped: true });
       return S.n - S.seen >= hf && performance.now() - S.seenT >= hm ? { ok: true } : false;
-    }, [holdFrames, holdMs], { polling: 'raf', timeout: 15000 })
+    }, [holdFrames, holdMs], { polling: 'raf', timeout: 60000 })
     .catch(() => null);
   if (h) {
     const r = await h.jsonValue();
     return r.ok ? '' : '主线追踪条完全显出来以后第 ' + (r.n - r.seenAt) + ' 帧又没了：' + JSON.stringify(r);
   }
-  return '主线追踪条显出来了，但画面卡住：15 秒里只画了几帧，没等满 ' + holdFrames + ' 帧：' + JSON.stringify(await snap());
+  return '主线追踪条显出来了，但画面卡住：60 秒里只画了几帧，没等满 ' + holdFrames + ' 帧：' + JSON.stringify(await snap());
 }
 // 重新打开（载入 / 重载）：先回到刚打开的视口，go() 等页面好了，再 settle()
 export async function launch(p, dev, go) {

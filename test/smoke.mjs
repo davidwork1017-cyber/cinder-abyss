@@ -1558,18 +1558,18 @@ async function mainBody() {
     });
   }
 
-  await step('人形标准骨架：游魂 / 烬骸仆从的骨骼换成标准名并按一张对照表接到关节上，手指并到手；动作包只有 23 根骨骼、5 段动作', async () => {
+  await step('人形标准骨架：游魂 / 烬骸仆从的骨骼换成标准名并按一张对照表接到关节上，手指并到手；没有外来的动作包', async () => {
     const r = await ev(() => {
       const W = G.world, S = W.std;
       const hk = W.makeMob('husk', 0xff8844, false), th = W.makeMinion('thrall');
-      const md = (e) => e.rig.cPose && e.rig.cPose.md, pk = S.pack();
+      const md = (e) => e.rig.cPose && e.rig.cPose.md, models = (window.CA_ASSETS.chars || {}).models || {};
       const out = {
         hkModel: hk.rig.cModel, thModel: th.rig.cModel, hkStd: md(hk) && md(hk).std, thStd: md(th) && md(th).std,
         hkNames: md(hk) ? md(hk).names : [], thNames: md(th) ? md(th).names : [],
-        pack: pk ? { names: pk.names, clips: Object.keys(pk.clips), prims: pk.prims.length } : null,
+        pack: { std: typeof S.pack, ual: 'ual' in models, models: Object.keys(models).sort().join(',') },
         // 手指并到手；骨架没有手关节（游魂）就再并到小臂；没有胸口关节就并到 spine
         fingerHk: S.joint('index_02_l', hk.rig.JI), fingerTh: S.joint('thumb_01_r', th.rig.JI), clavHk: S.joint('clavicle_l', hk.rig.JI), clavTh: S.joint('clavicle_l', th.rig.JI),
-        driveHk: S.drive(hk.rig), tris: [hk.rig.tris, th.rig.tris], q: W.quality(),
+        tris: [hk.rig.tris, th.rig.tris], q: W.quality(),
         // 退路（Quaternius 的 Zombie / Skeleton）：骨骼名照旧按 STD_ALIAS 的 Mixamo / Animated Monster 表换成标准名
         oldHk: S.old('husk'), oldTh: S.old('thrall'),
       };
@@ -1589,18 +1589,16 @@ async function mainBody() {
     }
     for (const [who, names] of [['仆从', r.thNames], ['仆从（退路）', r.oldTh.names]]) for (const n of ['pelvis', 'spine_03', 'neck_01', 'Head', 'upperarm_l', 'lowerarm_l', 'upperarm_r', 'lowerarm_r', 'thigh_l', 'calf_l', 'thigh_r', 'calf_r']) assert(names.includes(n), who + '缺标准骨骼 ' + n);
     assert(r.hkNames.slice().sort().join() === r.oldHk.names.slice().sort().join() && r.thNames.slice().sort().join() === r.oldTh.names.slice().sort().join(), 'AI 模型的骨骼集合应和退路的模型一样（AI_ENEMY 沿用同一套关节和动作）');
-    assert(r.pack && r.pack.names.length === 23 && r.pack.prims === 0, '动作包应是 23 根骨骼、没有网格：' + JSON.stringify(r.pack && [r.pack.names.length, r.pack.prims]));
-    assert(!r.pack.names.some((n) => /^(index|middle|ring|pinky|thumb)_|_leaf/.test(n)), '动作包里还有手指 / 末端骨骼');
-    assert(['Zombie_Idle', 'Zombie_Walk', 'Hit_Chest', 'Death01', 'Sprint'].every((c) => r.pack.clips.includes(c)) && r.pack.clips.length === 5, '动作包的动作不对：' + r.pack.clips);
+    // 动作都是自制的（「自制动作」），角色包里不再有外来的动作包
+    assert(r.pack.std === 'undefined' && !r.pack.ual, '还留着外来的动作包：' + JSON.stringify(r.pack));
     assert(r.fingerHk === 'faL' && r.fingerTh === 'hR', '手指没有并到手 / 小臂：' + r.fingerHk + ' / ' + r.fingerTh);
     assert(r.clavHk === 'spine' && r.clavTh === 'chest', '锁骨的关节不对：' + r.clavHk + ' / ' + r.clavTh);
-    assert(r.driveHk.spine === 'spine_03' && r.driveHk.head === 'Head' && r.driveHk.thL === 'thigh_l', '游魂的带动骨骼不对：' + JSON.stringify(r.driveHk));
     // 面数预算（这一步跑在测试默认的低画质：AI 模型的低档）：游魂是成群的杂兵（≤ 2500），仆从按精英一档（≤ 4000，带剑和盾）
     assert(r.tris[0] <= 2500 && r.tris[1] <= 4000, '面数超预算：' + r.tris);
     return '游魂 ' + r.hkNames.length + ' 根、仆从 ' + r.thNames.length + ' 根骨骼；三角形 ' + r.tris.join(' / ');
   });
 
-  await step('人形标准骨架·动作：游魂走路用 UAL 的 Zombie_Walk、出手叠在走路上只管上身；受击 Hit_Chest 只动上身；死亡 Death01 截短后仍是 0.6 秒', async () => {
+  await step('人形标准骨架·动作：游魂的走路是自制步态、出手叠在走路上只管上身；自制受击只动上身；自制死亡仍是 0.6 秒', async () => {
     const r = await ev(() => {
       const W = G.world;
       // A：边走边扑，B：只走，C：站着扑，D：站着受击，E：站着不动
@@ -1637,23 +1635,22 @@ async function mainBody() {
         death: rig.clips.death.dur, dieClip: E.dying && E.dying.clipDur, deathKeys: Object.keys(rig.clips.death.spec.keys),
         stride: rig.stride,
       };
-      // 步幅的期望值：动作包里记的一个周期的距离 × 动作包到游魂的缩放（按骨盆高度）
-      const pk = W.std.pack(), pb = new THREE.Vector3().setFromMatrixPosition(pk.B[pk.bi.pelvis]);
-      out.cycle = pk.clips.Zombie_Walk.ex.cycle * (rig.joints[rig.JI.root].py / pb.y);
+      // 步幅的期望值：自制步态一个周期走多远（rig.gaitStd.cycW，脚在着地段滑过的距离按它算）
+      out.cycle = rig.gaitStd ? rig.gaitStd.cycW : 0;
       const th = W.makeMinion('thrall');
       out.thHit = th.rig.hitTrack ? 1 : 0;
       W.removeEnt(th);
       for (const e of all) W.removeEnt(e);
       return out;
     });
-    assert(r.std && r.std.loco && r.std.loco[1] === 'Zombie_Walk' && r.std.hit === 'Hit_Chest' && r.std.death[0] === 'Death01', '游魂没有装上动作包的动作：' + JSON.stringify(r.std));
+    assert(r.std && r.std.own && r.std.loco && r.std.hit && r.std.death, '游魂没有装上自制动作：' + JSON.stringify(r.std));
     assert(r.legJ.length > 0 && r.lowJ === r.legJ, '扑击的腿没有让给步态（遮罩）：让出的 ' + r.lowJ + '，扑击里的腿 ' + r.legJ);
     assert(r.mask.lower.sort().join(',') === 'ftL,ftR,shL,shR,thL,thR' && !r.mask.upper.includes('thL') && r.mask.upper.includes('uaL') && r.mask.upper.includes('head'), '分区不对：' + JSON.stringify(r.mask));
     // 边走边扑：腿和只走的一样（步态），手臂和站着扑的一样（程序化出手）
     assert(r.f1.legAB < 0.01, '边走边扑时腿没有跟着走路：' + r.f1.legAB.toFixed(4));
     assert(r.f1.legAC > 0.05, '边走边扑时腿和站着扑一样，遮罩没起作用：' + r.f1.legAC.toFixed(4));
     assert(r.f1.armAC < 1e-6 && r.f1.armAB > 0.05, '边走边扑时手臂不是扑击的动作：' + r.f1.armAC.toFixed(4) + ' / ' + r.f1.armAB.toFixed(4));
-    // 受击：上身有 Hit_Chest 的变化，腿不动（不打滑）
+    // 受击：上身有自制受击的变化，腿不动（不打滑）
     assert(r.hit.length > 0 && !r.hit.some((j) => /^(th|sh|ft)|^root$/.test(j)), '受击动作应只有上身：' + r.hit);
     assert(r.f1.hitUp > 0.02 && r.f1.hitLow < 1e-6, '受击：上身变化 ' + r.f1.hitUp.toFixed(4) + '，腿变化 ' + r.f1.hitLow.toFixed(4));
     assert(r.thHit === 1, '烬骸仆从没有装上受击动作');
@@ -1664,88 +1661,94 @@ async function mainBody() {
     return '腿差 ' + r.f1.legAB.toFixed(4) + '，受击上身 ' + r.f1.hitUp.toFixed(3) + '，一个周期 ' + (2 * Math.PI / r.stride).toFixed(2) + ' 米';
   });
 
-  await step('人形标准骨架·打磨：游魂追人（5 米 / 秒）时腿换成跑步、播放倍率 0.8–1.7；倒地时骨盆水平不挪（< 0.1 米）；脊柱→头的连线和动作包差 < 5°', async () => {
+  await step('自制动作·打磨：游魂追人（5 米 / 秒）时腿换成跑步；走 / 跑着地的脚钉在地上（< 0.03 米 / 秒）；倒地时骨盆水平不挪（< 0.1 米）；喷吐者脚尖钉地、蓄力时前腿抬起；蓄力 / 出手 / 死亡的时长和命中帧不变', async () => {
     const r = await ev(() => {
-      const W = G.world, V3 = THREE.Vector3, Q = THREE.Quaternion, pk = W.std.pack(), TAU = 2 * Math.PI;
-      const mk = () => { const e = W.makeMob('husk', 0xff8844, false); W.setEnt(e, 0, 0, 0); e.phase = e.clock = e.walk = 0; return e; };
+      const W = G.world, V3 = THREE.Vector3, TAU = 2 * Math.PI;
+      const mk = (k) => { const e = W.makeMob(k || 'husk', 0xff8844, false); W.setEnt(e, 0, 0, 0); e.phase = e.clock = e.walk = 0; return e; };
       const jp = (e, j) => { const M = e.mdl, m = e.rig.JI[j] * 12; return new V3(M[m + 3], M[m + 7], M[m + 11]); };
-      const out = { gait: [], death: [], seg: [] };
-      // 1. 步态：按速度走 4 秒，量相位推进得多快 × 腿上那段动作的原长 = 播放倍率（相位：ent.gPh；没有时按 ent.walk / 2π）
-      const ph = (e) => (e.gPh !== undefined ? e.gPh : e.walk / TAU);
+      const wp = (e, i) => { const M = e.mdl; e.group.updateMatrixWorld(true); return new V3(M[i * 12 + 3], M[i * 12 + 7], M[i * 12 + 11]).applyMatrix4(e.group.matrixWorld); };
+      // 着地的脚 / 脚尖（离最低那个 2 厘米以内、上一帧也在地上）每帧的水平移动速度，取中位数（米 / 秒）
+      const slip = (rec) => {
+        const v = [];
+        for (let f = 1; f < rec.length; f++) {
+          let lo = 1e9;
+          for (const p of rec[f]) lo = Math.min(lo, p[1]);
+          for (let i = 0; i < rec[f].length; i++) if (rec[f][i][1] < lo + 0.02 && rec[f - 1][i][1] < lo + 0.03) v.push(Math.hypot(rec[f][i][0] - rec[f - 1][i][0], rec[f][i][2] - rec[f - 1][i][2]) * 60);
+        }
+        v.sort((x, y) => x - y);
+        return v.length ? v[Math.floor(v.length / 2)] : 99;
+      };
+      const out = { gait: [], death: [], slip: {} };
+      // 1. 步态：按速度走 4 秒；相位（ent.gPh）每米推进 1 / 一个周期的距离；跑步的混合比例；着地的脚不滑
       for (const spd of [1.4, 5]) {
-        const e = mk(), g = e.rig.gaitStd;
+        const e = mk(), g = e.rig.gaitStd, rec = [];
         let z = 0, p0 = 0;
         for (let i = 0; i < 300; i++) {
           z += spd / 60; W.setEnt(e, 0, z, 0); W.animEnt(e, 1 / 60, true);
-          if (i === 59) p0 = ph(e);
+          if (i === 59) p0 = e.gPh;
+          if (i >= 60) rec.push(e.rig.feet.map((f) => wp(e, f).toArray()));
         }
-        const leg = g && g.w(e.spd) >= 0.5 ? g.run : 'Zombie_Walk';
         out.runJ = g && g.runJ;
         out.lower = e.rig.mask.lower;
-        out.gait.push({ spd, leg, w: g ? g.w(e.spd) : 0, rate: ((ph(e) - p0) / 4) * pk.clips[leg].dur, perM: (ph(e) - p0) / (spd * 4), cyc: g ? g.cyc(e.spd) : TAU / e.rig.stride });
+        out.gait.push({ spd, w: g ? g.w(e.spd) : -1, perM: (e.gPh - p0) / (spd * 4), cyc: g ? g.cyc(e.spd) : 0, cycR: g ? g.cycR : 0 });
+        out.slip['游魂 ' + spd] = slip(rec);
         W.removeEnt(e);
       }
-      // 2. 倒地：站着 / 跑着死，骨盆（root 关节）从死前一帧到倒地结束的水平位移；骨盆落到地上、头摔出去（倒地还看得出来）
+      // 2. 倒地：站着 / 跑着死，骨盆（root 关节）从死前一帧到倒地结束的水平位移；骨盆落到地上、头摔出去；倒地过程中脚不扎进地里
       for (const spd of [0, 5]) {
         const e = mk();
         let z = 0;
         for (let i = 0; i < 90; i++) { if (spd) { z += spd / 60; W.setEnt(e, 0, z, 0); } W.animEnt(e, 1 / 60, !!spd); }
         const p0 = jp(e, 'root'), h0 = jp(e, 'head');
         W.play(e, 'death', { hold: true });
-        for (let i = 0; i < 60; i++) W.animEnt(e, 1 / 60, false);
+        let footLo = 9;
+        for (let i = 0; i < 60; i++) { W.animEnt(e, 1 / 60, false); for (const f of e.rig.feet) footLo = Math.min(footLo, jp(e, e.rig.joints[f].name).y); }
         const p1 = jp(e, 'root'), h1 = jp(e, 'head');
-        out.death.push({ spd, disp: Math.hypot(p1.x - p0.x, p1.z - p0.z), y: p1.y, head: h1.distanceTo(h0) });
+        out.death.push({ spd, disp: Math.hypot(p1.x - p0.x, p1.z - p0.z), y: p1.y, head: h1.distanceTo(h0), footLo, ankle: e.rig.ankle });
         W.removeEnt(e);
       }
-      // 3. 重定向：同一动作时刻，游魂 spine→head 两个枢轴的连线 vs 动作包 spine_01→neck_01 的连线（站立 4 个时刻、慢走 4 个相位）
-      const packAt = (cn, t) => {
-        const c = pk.clips[cn], L = pk.loc.map((l) => ({ t: l.t.slice(), q: l.q.slice() }));
-        const u = Math.min(c.n - 1.0001, Math.max(0, (t / c.dur) * (c.n - 1))), i0 = Math.floor(u), fr = u - i0;
-        for (const h of c.ch) {
-          if (h.path === 'rotation') { const qa = new Q().fromArray(h.v, i0 * 4), qb = new Q().fromArray(h.v, i0 * 4 + 4); qa.slerp(qb, fr); L[h.b].q = [qa.x, qa.y, qa.z, qa.w]; }
-          else if (h.path === 'translation') { const k = i0 * 3; L[h.b].t = [0, 1, 2].map((j) => h.v[k + j] + (h.v[k + 3 + j] - h.v[k + j]) * fr); }
-        }
-        const M = [];
-        for (const b of pk.order) { const m = new THREE.Matrix4().compose(new V3().fromArray(L[b].t), new Q().fromArray(L[b].q), new V3(1, 1, 1)); M[b] = pk.parent[b] < 0 ? m : M[pk.parent[b]].clone().multiply(m); }
-        return (n) => new V3().setFromMatrixPosition(M[pk.bi[n]]);
-      };
-      const deg = (e, pw) => {
-        const a = jp(e, 'head').sub(jp(e, 'spine')).normalize(), b = pw('neck_01').sub(pw('spine_01')).normalize();
-        return (Math.acos(Math.max(-1, Math.min(1, a.dot(b)))) * 180) / Math.PI;
-      };
-      const e = mk();
-      for (const t of [0.2, 0.55, 0.9, 1.25]) {
-        e.clock = t - 1e-6; e.mv = 0; e.clip = null; e.fadeT = e.fadeDur = 1;
-        W.animEnt(e, 1e-6, false);
-        out.seg.push(['站立 ' + t, deg(e, packAt('Zombie_Idle', t % pk.clips.Zombie_Idle.dur))]);
+      // 3. 喷吐者：走 3 秒，着地的脚尖不滑；蓄力定格时两条前腿的脚尖离地、身子前半昂起
+      {
+        const e = mk('spitter'), rec = [];
+        let z = 0;
+        for (let i = 0; i < 240; i++) { z += 4.2 / 60; W.setEnt(e, 0, z, 0); W.animEnt(e, 1 / 60, true); if (i >= 60) rec.push(W.ao.tips(e)); }
+        out.slip['喷吐者 4.2'] = slip(rec);
+        W.removeEnt(e);
+        const s = mk('spitter');
+        for (let i = 0; i < 40; i++) W.animEnt(s, 1 / 60, false);
+        const t0 = W.ao.tips(s);
+        W.play(s, 'windup', { dur: 0.45 });
+        for (let i = 0; i < 40; i++) W.animEnt(s, 1 / 60, false);
+        const t1 = W.ao.tips(s), L = s.rig.aoLegs;
+        out.wind = { front: L.map((l, i) => (l.i === 0 ? t1[i][1] - t0[i][1] : null)).filter((v) => v !== null), back: L.map((l, i) => (l.i >= 2 ? Math.abs(t1[i][1] - t0[i][1]) : null)).filter((v) => v !== null), pitch: s.out[s.rig.J.root] };
+        const c = s.rig.clips;
+        out.spTiming = [c.windup.dur, c.windup.hold, c.attack.dur, c.attack.k0, W.clipLead(s, 'attack'), c.death.dur, c.death.hold];
+        W.removeEnt(s);
       }
-      for (const k of [0, 0.25, 0.5, 0.75]) {
-        e.mv = 1; e.spd = 0; e.walk = k * TAU; e.gWalk = undefined; e.clip = null; e.fadeT = e.fadeDur = 1;
-        W.animEnt(e, 1e-6, false);
-        out.seg.push(['慢走 ' + k, deg(e, packAt('Zombie_Walk', k * pk.clips.Zombie_Walk.dur))]);
-      }
-      out.chord = W.std.chord ? W.std.chord(e.rig) : null;
-      W.removeEnt(e);
-      const th = W.makeMinion('thrall');
-      out.thChord = W.std.chord ? W.std.chord(th.rig) : null;
-      W.removeEnt(th);
+      const hk = mk();
+      out.hkTiming = [hk.rig.clips.windup.dur, hk.rig.clips.attack.dur, hk.rig.clips.attack.k0, hk.rig.clips.death.dur];
+      W.removeEnt(hk);
       return out;
     });
     const [slow, fast] = r.gait;
-    // 慢走仍是 Zombie_Walk 按原速左右（1.4 米 / 秒 ≈ 原速）；追人时腿是跑步，倍率不再是 3.5 倍
-    assert(slow.leg === 'Zombie_Walk' && slow.w === 0 && slow.rate > 0.8 && slow.rate < 1.25, '慢走的步态不对：' + JSON.stringify(slow));
-    assert(fast.leg !== 'Zombie_Walk' && fast.w === 1 && fast.rate >= 0.8 && fast.rate <= 1.7, '5 米 / 秒时腿上动作的播放倍率应在 0.8–1.7：' + JSON.stringify(fast));
-    // 跑步只换骨盆和腿，上身仍是 Zombie_Walk 的佝偻、前伸（不能混进动作包的绑定姿态）
+    // 慢走是走路（跑步混合为 0），追人时腿完全是跑步
+    assert(slow.w === 0 && fast.w === 1 && fast.cyc === fast.cycR && fast.cycR > slow.cyc, '步态混合不对：' + JSON.stringify(r.gait));
+    // 跑步只换骨盆和腿，上身仍是走路的佝偻、前伸
     assert(r.runJ && r.runJ.length > 1 && r.runJ.every((j) => j === 'root' || r.lower.includes(j)), '跑步动作带了上身的关节：' + JSON.stringify(r.runJ));
     // 相位跟着走过的距离：每米推进 1 / 一个周期的距离（脚不打滑）
     for (const g of r.gait) assert(Math.abs(g.perM * g.cyc - 1) < 0.02, '步态相位没有按走过的距离推进：' + JSON.stringify(g));
+    for (const k in r.slip) assert(r.slip[k] < 0.03, k + ' 米 / 秒：着地的脚在滑（中位数 ' + r.slip[k].toFixed(3) + ' 米 / 秒，应 < 0.03）');
     for (const d of r.death) {
       assert(d.disp < 0.1, (d.spd ? '跑着' : '站着') + '死时骨盆水平挪了 ' + d.disp.toFixed(3) + ' 米（应 < 0.1）');
       assert(d.y < 0.45 && d.head > 0.6, '倒地不明显：骨盆高 ' + d.y.toFixed(2) + '，头移动 ' + d.head.toFixed(2));
+      assert(d.footLo > d.ankle - 0.12, '倒地时脚扎进地里：踝最低 ' + d.footLo.toFixed(3) + ' 米');
     }
-    for (const [k, v] of r.seg) assert(v < 5, k + '：脊柱→头的连线和动作包差 ' + v.toFixed(1) + '°（应 < 5°）');
-    assert(r.chord && r.chord.spine && r.chord.spine.join() === 'spine_01,neck_01' && Object.keys(r.thChord).length === 0, '连线校正的对照不对：' + JSON.stringify([r.chord, r.thChord]));
-    return '5 米 / 秒倍率 ' + fast.rate.toFixed(2) + '（' + fast.leg + '），倒地位移 ' + r.death.map((d) => d.disp.toFixed(3)).join(' / ') + ' 米，连线最大差 ' + Math.max(...r.seg.map((x) => x[1])).toFixed(1) + '°';
+    // 喷吐者蓄力是读招的提示：两条前腿的脚尖抬起 ≥ 0.25 米，后两对腿不离地（< 0.03），身子前半昂起（root.rx < −0.25）
+    assert(r.wind.front.length === 2 && r.wind.front.every((v) => v >= 0.25) && r.wind.back.every((v) => v < 0.03) && r.wind.pitch < -0.25, '喷吐者的蓄力姿势看不出来：' + JSON.stringify(r.wind));
+    // 时长、命中帧和以前一样（模拟按 clipLead 提前播出手、按死亡时长掉落）
+    assert(JSON.stringify(r.spTiming.map((v) => (typeof v === 'number' ? +v.toFixed(4) : v))) === JSON.stringify([0.45, true, 0.55, 0.42, 0.231, 0.75, true]), '喷吐者动作的时长变了：' + JSON.stringify(r.spTiming));
+    assert(JSON.stringify(r.hkTiming) === JSON.stringify([0.35, 0.4, 0.3, 0.6]), '游魂动作的时长变了：' + JSON.stringify(r.hkTiming));
+    return '着地滑动 ' + Object.entries(r.slip).map(([k, v]) => k + ' ' + v.toFixed(3)).join('，') + ' 米 / 秒；倒地位移 ' + r.death.map((d) => d.disp.toFixed(3)).join(' / ') + ' 米；蓄力前腿抬 ' + r.wind.front.map((v) => v.toFixed(2)).join(' / ') + ' 米';
   });
 
   await step('镜头与远程怪：脚下能看到 7.5 以上、头顶 9.5 以上（卡通风格的近镜头）；屏幕下方画面外的喷吐者先走进画面再开火', async () => {
@@ -3675,7 +3678,7 @@ async function mainBody() {
     return '0 只 ' + Math.round(r.base) + ' / 3 只 ×' + r.three.toFixed(2) + ' / 封顶 ×' + r.many.k.toFixed(2);
   }));
 
-  await step('存档迁移（武器普攻改版）：学过的裂石击退成同等级的无铭技能宝石，镶在它上面的辅助回到手里；右键上的技能带着辅助挪到第一个空格，三格都满时收进 rmbKeep；改版前拿远程武器时收起来的 rmbKeep 放回空格；读档后会提示一次', lvlFree(async () => {
+  await step('存档迁移（武器普攻改版）：学过的裂石击退成同等级的无铭技能宝石，镶在它上面的辅助回到手里；右键上的技能带着辅助挪到第一个空格，三格都满时收进 rmbKeep；改版前拿远程武器时收起来的 rmbKeep 放回空格；不再提示（改版说明已删）', lvlFree(async () => {
     const r = await ev(() => {
       const KEY = 'cinder-abyss-save-v1';
       const keep = localStorage.getItem(KEY);
@@ -3727,7 +3730,7 @@ async function mainBody() {
     const c = r.c;
     assert(c.bar === 'ember,,arc,nova' && c.keep === null && c.basic === 'basic_eagle', '远程武器时收起来的链雷应放进空着的 Q：' + JSON.stringify(c));
     assert(r.again.refund === null && r.again.moved === null, '第二次读档不应再迁移 / 提示：' + JSON.stringify(r.again));
-    assert(r.hint, '应有「武器普攻改版」的提示');
+    assert(!r.hint, '「武器普攻改版」的改版说明已删（copy-pass），提示列表里不该再有 basicmig');
     return '裂石击 → Lv ' + a.refund.lvl + ' 无铭宝石；掷焰 → 左键；满格 → 收起';
   }));
 
@@ -9771,12 +9774,9 @@ async function mainBody() {
     await none(3000, '关掉「新手提示」后不应出新手提示');
     r = await ev(() => { localStorage.removeItem('cinder-abyss-ui-seen'); return true; });
     assert(!(await pageHint()), '关掉「新手提示」后背包页底部的一次性说明也不应出');
-    // 改版说明不是教学：关着也照出（每条一次）
-    await ev(() => { delete G.save.tut.zone5; G.newZoneNotice = true; G.ui.hintsGap(0); });
-    await until(() => G.ui.hints().current === 'zone5').catch(() => { throw new Error('关掉「新手提示」后改版说明也应照出'); });
-    await ev(() => { document.getElementById('coach').click(); G.newZoneNotice = false; });
+    // 改版说明已删（copy-pass）：提示列表里一条都不剩
     r = await hint();
-    assert(r.current === null && r.notes.includes('zone5') && !r.notes.includes('passive'), '点一下应收起改版说明：' + JSON.stringify(r));
+    assert(r.notes.length === 0, '改版说明已删，不该还有 note 类提示：' + JSON.stringify(r));
     // 4) 没动过开关的存档（没有 opts.hints）：10 级以上、进过轮回或打通烬渊深处的默认关，其余默认开；新存档没有这个键
       r = await ev(() => {
       const KEY = 'cinder-abyss-save-v1';
@@ -12064,6 +12064,67 @@ async function mainBody() {
     assert(r.a === r.b, '留着的程序和重新编译的程序画出来不一样');
     assert(r.deep && r.deep.data === r.deep.canvas && r.deep.via === 'canvas', '烬渊深渊底的贴图：传像素和传画布应逐像素相同，Chrome 照旧传画布：' + JSON.stringify(r.deep));
     return '几何体 ' + l1.geo + ' → ' + l2.geo + '，贴图 ' + l1.tex + ' → ' + l2.tex + '，程序 ' + l1.prog + ' → ' + l2.prog + '，布景对象 ' + l1.objs + ' → ' + l2.objs + ' ｜ 第二圈新编 ' + r.fresh.length + ' 个 ｜ 程序键 ' + r.keys + '、占位材质 ' + r.keep.mats + ' / ' + r.keep.max;
+  });
+
+  // rock-dedupe：开放式地图的切块只切静态大网格。实例化网格（岩石之类）不切——建区后的空档任务（成簇的岩石）会把岩石换成新的实例化网格，
+  // 原来切过的旧块留在场景里，同一批岩石画两遍。这里查：空档任务跑完以后，没有切过的实例化网格；同一个几何体不会既有切块又有整张网格露着；
+  // 同一个几何体的所有实例里，同一个位置只出现一次（每块岩石只画一遍）
+  await step('开放式地图：实例化网格不切块——空档任务（成簇的岩石）跑完以后每块岩石只画一遍（同一几何体没有切块和整张网格同时露着、没有重复位置的实例）', async () => {
+    const zi0 = await ev(() => G.state.zoneIdx);
+    const out = [];
+    try {
+      for (const seed of [4242, 808]) {
+        await ev((seed) => {
+          G.debug.hold(true);
+          G.debug.zoneSeed(seed);
+          G.enterZone(0, 0);
+          G.debug.zoneSeed(null);
+        }, seed);
+        await until(() => !G.world.assetsPending() && G.world.gfxInfo().hd, null, 90000);
+        await sleep(300); // 建区后的空档任务（setTimeout 0）
+        out.push(await ev((seed) => {
+          const W = G.world, zg = W._terrLab().zoneGroup(), byGeo = new Map();
+          let instChunks = 0;
+          zg.traverse((o) => {
+            if (!o.isMesh || !o.visible) return;
+            const chunk = /#$/.test(o.name || '');
+            if (chunk && o.isInstancedMesh) instChunks++;
+            const k = o.geometry.uuid;
+            if (!byGeo.has(k)) byGeo.set(k, []);
+            byGeo.get(k).push({ o, chunk });
+          });
+          const mixed = [], dupPos = [];
+          const m4 = new THREE.Matrix4(), p = new THREE.Vector3();
+          for (const [k, list] of byGeo) {
+            if (list.some((q) => q.chunk) && list.some((q) => !q.chunk)) mixed.push(k.slice(0, 8));
+            const inst = list.filter((q) => q.o.isInstancedMesh);
+            if (!inst.length) continue;
+            const seen = new Set();
+            for (const { o } of inst) {
+              for (let i = 0; i < o.count; i++) {
+                o.getMatrixAt(i, m4);
+                p.setFromMatrixPosition(m4);
+                const key = p.x.toFixed(3) + ',' + p.y.toFixed(3) + ',' + p.z.toFixed(3);
+                if (key === '0.000,0.000,0.000') continue; // 预留的实例槽（特效池之类，没用到的都停在原点）
+                if (seen.has(key)) dupPos.push(k.slice(0, 8) + '@' + key);
+                seen.add(key);
+              }
+            }
+          }
+          return { seed, open: !!G.state.zone.spec.open, instChunks, mixed, dup: dupPos.length, dupEx: dupPos.slice(0, 3) };
+        }, seed));
+      }
+    } finally {
+      await ev((z) => {
+        G.debug.zoneSeed(null);
+        G.enterZone(z, 0);
+      }, zi0);
+    }
+    for (const r of out) {
+      assert(r.open, '第 1 区应是开放式地图：' + JSON.stringify(r));
+      assert(r.instChunks === 0 && !r.mixed.length && r.dup === 0, '实例化网格不该切块、岩石不该画两遍：' + JSON.stringify(r));
+    }
+    return out.map((r) => '种子 ' + r.seed + '：切块实例化网格 0、混着露的几何体 0、重复实例 0').join('；');
   });
 
   // 开放式地图（第 1 区）每次进区换随机布局，切块网格 / 布景的个数跟着布局变：换 3 个布局种子进出第 1 区，每次出来（进第 2 区、固定种子）
@@ -14613,7 +14674,7 @@ async function mainBody() {
     await page.hover('#tree-svg [data-node="mk2"] .hit', { force: true });
     await until(() => document.getElementById('tip').classList.contains('on'));
     const tip = await ev(() => ({ txt: document.getElementById('tip').innerText, bad: Array.from(document.querySelectorAll('#tip .tc-stat.bad')).map((n) => n.textContent) }));
-    assert(tip.txt.includes('器魂共鸣') && tip.txt.includes('基石天赋') && tip.bad.length === 2 && tip.bad.some((t) => t.includes('最大生命额外 -15%')), '新基石的提示不对：' + JSON.stringify(tip));
+    assert(tip.txt.includes('器魂共鸣') && tip.txt.includes('基石天赋') && tip.bad.length === 2 && tip.bad.some((t) => t.includes('最大生命额外 −15%')), '新基石的提示不对：' + JSON.stringify(tip));
     await page.hover('#tree-svg [data-node="sk2"] .hit', { force: true });
     await until(() => document.getElementById('tip').innerText.includes('不动如山'));
     const t2 = await ev(() => document.getElementById('tip').innerText);
@@ -14642,7 +14703,7 @@ async function mainBody() {
     return '全览 ' + v0.map(Math.round).join(' ') + ' · 放大到 ' + Math.round((v0[2] / v1[2]) * 100) + '%';
   });
 
-  await step('旧存档：改版前点过的天赋原样保留并提示一次；物品等级 27 以上的旧武器按新成长放大一次；宝石补到新的成长下限；等级不变，经验条进度按新曲线折算', async () => {
+  await step('旧存档：改版前点过的天赋原样保留（改版说明已删，不提示）；物品等级 27 以上的旧武器按新成长放大一次；宝石补到新的成长下限；等级不变，经验条进度按新曲线折算', async () => {
     const r = await ev(() => {
       const KEY = 'cinder-abyss-save-v1';
       const keep = localStorage.getItem(KEY);
@@ -14684,38 +14745,20 @@ async function mainBody() {
     assert(r.wbase === r.want && r.again === r.want, '高物品等级的旧武器应按新成长放大一次：' + JSON.stringify(r));
     // 这份旧存档里的裂石击 20 级：退成一颗 Lv 20 的无铭技能宝石（不补成长下限，用的时候学会的技能照常补）
     assert(r.gems === '32,32' && r.cleave === undefined && r.blank.split(',').includes('20') && r.mig2 === null, '宝石应补到 42 级的成长下限 32（裂石击退成 Lv 20 无铭宝石），第二次读档不再提示：' + JSON.stringify(r));
-    // 提示：读进旧存档后出现一次「成长改版」
-    await ev(() => {
-      const KEY = 'cinder-abyss-save-v1';
-      const raw = JSON.parse(localStorage.getItem(KEY));
-      delete raw.gv;
-      raw.level = 45; // 多出 3 点可用天赋点
-      // 其余提示都标成看过：只等这一条
-      raw.tut = {};
-      for (const id of G.ui.hints().all) if (id !== 'growth') raw.tut[id] = 1;
-      localStorage.setItem(KEY, JSON.stringify(raw));
-      G.loadSave();
-      G.computeStats();
-      G.clearEnemies();
-      G.debug.hold(false);
-    });
-    await until(() => G.ui.hints().current === 'growth', null, 20000).catch(() => { throw new Error('读进旧存档后应提示一次成长改版'); });
-    const txt = await ev(() => document.getElementById('coach').innerText);
-    // 节点总数跟着天赋盘走（远程改版后是 125）
-    const nTree = await ev(() => Object.keys(G.TREE).length - 1);
-    assert(txt.includes(String(nTree)) && txt.includes('全部保留') && txt.includes('3'), '成长改版的提示不对：' + txt);
+    // 「成长改版」的改版说明已删（copy-pass）：迁移照做（上面几条），提示列表里不再有 growth
+    const noGrowth = await ev(() => G.ui.hints().all.indexOf('growth') < 0);
+    assert(noGrowth, '成长改版的改版说明已删，提示列表里不该再有 growth');
     await ev((keep) => {
       G.debug.hold(true);
       localStorage.setItem('cinder-abyss-save-v1', keep);
       G.loadSave();
-      G.save.tut.growth = 1;
       G.computeStats();
       G.persist();
     }, r.keep);
     return '49 个旧天赋保留 · 旧武器 ' + r.wbase + ' · 宝石 Lv ' + r.gems;
   });
 
-  await step('旧存档（第五区上线前）：打通过烬渊深处的 maxTier / 层级 / 通关记录原样保留，提示一次新区域（看过就不再提示）；在最高层级打烬渊深处不再开新层，打坠星裂谷才开；长弓改鹰眼长弓提示一次', async () => {
+  await step('旧存档（第五区上线前）：打通过烬渊深处的 maxTier / 层级 / 通关记录原样保留，新区域和远程改版的改版说明已删（copy-pass，不提示）；在最高层级打烬渊深处不再开新层，打坠星裂谷才开；长弓照常改成鹰眼长弓', async () => {
     const r = await ev(() => {
       const KEY = 'cinder-abyss-save-v1';
       const keep = localStorage.getItem(KEY);
@@ -14757,7 +14800,7 @@ async function mainBody() {
       out.afterRift = kill(4);
       out.riftLv = G.state.zone.level;
       G.debug.god(false);
-      // 改名后的存档在提示弹出前就存了一次再读（第一次会话很短）：长弓提示仍在
+      // 改名后存档再读：不留「说明还没看过」的标记（改版说明已删）
       G.persist();
       G.loadSave();
       out.bowMigKeep = G.bowMigrated + '/' + G.save.bowMig;
@@ -14776,48 +14819,14 @@ async function mainBody() {
       assert(r.notice === true && r.notice2 === false && !r.fresh, '打通过烬渊深处、没打过坠星裂谷的老存档应提示一次，看过 / 新存档 / 已打过第五区的不提示：' + JSON.stringify(r));
       assert(r.cards === 5 && r.lock2 === 0 && r.lock3 === 4 && r.txt3.includes('坠星裂谷') && new RegExp('怪物等级\\s*' + (17 + 3 * 20)).test(r.txt3), '地图：层级 2 五个区域都能进、层级 3 只开首区，第五区怪物等级 77：' + JSON.stringify(r));
       assert(r.afterAbyss === 3 && r.afterRift === 4 && r.riftLv === 77, '在最高层级打烬渊深处不应开新层，打坠星裂谷才开：' + JSON.stringify(r));
-      assert(r.bowMig === 1 && r.bowName === '鹰眼长弓' && r.bowMigKeep === '1/true' && r.bowMig2 === 0, '旧长弓应改成鹰眼长弓，提示看过之前重读存档也还在，看过后不再提示：' + JSON.stringify(r));
+      assert(r.bowMig === 1 && r.bowName === '鹰眼长弓' && r.bowMigKeep === '0/false' && r.bowMig2 === 0, '旧长弓应改成鹰眼长弓，存档里不留 bowMig 标记：' + JSON.stringify(r));
     } catch (err) {
       await ev((keep) => { localStorage.setItem('cinder-abyss-save-v1', keep); G.loadSave(); G.computeStats(); }, r.keep);
       throw err;
     }
-    // 提示：其余提示都标成看过，等「新区域」和「远程改版」两条依次出现
-    await ev(() => {
-      const KEY = 'cinder-abyss-save-v1';
-      const raw = JSON.parse(localStorage.getItem(KEY));
-      raw.tut = {};
-      for (const id of G.ui.hints().all) if (id !== 'zone5' && id !== 'bowmig') raw.tut[id] = 1;
-      raw.cleared = { ash: 2, frost: 2, storm: 2, abyss: 2 };
-      raw.maxTier = 3;
-      const bow = G.rollItem(30, 0, 'weapon', 5);
-      bow.baseName = G.BOW_OLD_NAMES[0];
-      raw.bag = [bow];
-      localStorage.setItem(KEY, JSON.stringify(raw));
-      G.loadSave();
-      G.computeStats();
-      G.enterZone(0, 0);
-      G.clearEnemies();
-      G.debug.hold(false);
-    });
-    const seen = {};
-    for (let i = 0; i < 2; i++) {
-      // hint-once：出现即记为看过（原来等 !G.save.tut[current]）；两条之间隔 30 秒，读完一条点掉并放行下一条
-      await until((ids) => ['zone5', 'bowmig'].includes(G.ui.hints().current) && !ids.includes(G.ui.hints().current), Object.keys(seen), 40000).catch(() => { throw new Error('读进旧存档后应依次提示新区域与远程改版：' + JSON.stringify(seen)); });
-      const h = await ev(() => ({ id: G.ui.hints().current, txt: document.getElementById('coach').innerText, tut: !!G.save.tut[G.ui.hints().current] }));
-      assert(h.tut, '改版说明一出现就应记为看过：' + JSON.stringify(h));
-      seen[h.id] = h.txt;
-      await ev(() => { document.getElementById('coach').click(); G.ui.hintsGap(0); });
-    }
-    await ev((keep) => {
-      G.debug.hold(true);
-      localStorage.setItem('cinder-abyss-save-v1', keep);
-      G.loadSave();
-      G.save.tut.zone5 = G.save.tut.bowmig = 1;
-      G.computeStats();
-      G.persist();
-    }, r.keep);
-    assert(seen.zone5 && seen.zone5.includes('坠星裂谷') && seen.zone5.includes('+20'), '新区域提示不对：' + JSON.stringify(seen));
-    assert(seen.bowmig && seen.bowmig.includes('鹰眼长弓'), '远程改版提示不对：' + JSON.stringify(seen));
+    await ev((keep) => { localStorage.setItem('cinder-abyss-save-v1', keep); G.loadSave(); G.computeStats(); G.persist(); }, r.keep);
+    const noNotes = await ev(() => ['zone5', 'bowmig'].every((id) => G.ui.hints().all.indexOf(id) < 0));
+    assert(noNotes, '新区域 / 远程改版的改版说明已删，提示列表里不该再有 zone5 / bowmig');
     return '层级 3 保留 · 打烬渊深处 → ' + r.afterAbyss + ' · 打坠星裂谷 → ' + r.afterRift + ' · 旧长弓 → ' + r.bowName;
   });
 
@@ -16811,7 +16820,7 @@ async function mainBody() {
     assert(r.jump === false && r.path.every(Boolean) && r.flameEff === 25, '点天赋不对：' + JSON.stringify(r));
     assert(r.old === 129 && r.hash === 3380106782, '旧节点变了（id / 坐标 / 连线 / 属性）：' + JSON.stringify(r));
     assert(r.n === 9 && r.kinds === 'keystone,notable,notable,notable,small,small,small,small,small' && r.minDist >= 55, '噬渊的节点不对：' + JSON.stringify(r));
-    assert(r.key.moreChaos === 25 && r.key.moreLife === -15, '基石「万籁俱寂」不对：' + JSON.stringify(r.key));
+    assert(r.key.moreChaos === 25 && r.key.moreLife === -15, '基石「以命换伤」不对：' + JSON.stringify(r.key));
     return r.n + ' 个节点，最近 ' + r.minDist + ' 像素';
   });
 
@@ -17332,7 +17341,7 @@ async function mainBody() {
       out.btn10 = btns.length;
       out.on = Array.from(btns).map((b) => (b.classList.contains('on') ? b.dataset.v : '')).join('');
       btns[0].click();
-      out.clicked = s.cur.chaos === 0 && !s.variants.ember && G.SKILLS.ember === G.SKILL_V.ember.o && /换成了「原式」/.test(T.bodyText());
+      out.clicked = s.cur.chaos === 0 && !s.variants.ember && G.SKILLS.ember === G.SKILL_V.ember.o && /换成了「原版」/.test(T.bodyText());
       G.ui.close();
       out.stored = s.skills.ember; // 存档里的 30 没被改写
       s.level = lv0;
@@ -18956,7 +18965,7 @@ async function mainBody() {
     assert(r.old === JSON.stringify({ ember: 'a' }) && r.plain, '只有老刻式的存档读档后新技能应是原式：' + JSON.stringify(r));
     return '存读 6 个新刻式；旧存档照常';
   });
-  await step('刻式 v2·旧存档：第二版之前的刻式按位置留着（a → a、b → b），免费重选一次还回来，并提示一次「刻式重做」', async () => {
+  await step('刻式 v2·旧存档：第二版之前的刻式按位置留着（a → a、b → b），免费重选一次还回来；不再提示（改版说明已删）', async () => {
     const r = await ev((keep) => {
       T.arena();
       const s = G.save, out = {};
@@ -18975,13 +18984,13 @@ async function mainBody() {
       out.free = T.canon(G.save.variantFree);
       out.cost = G.variantCost('ember') + G.variantCost('blade');
       out.names = G.SKILLS.ember.vname + '/' + G.SKILLS.blade.vname;
-      out.note = G.save.varNote === true && G.variantRedone === 1;
+      out.note = G.save.varNote === false && G.variantRedone === 1 && G.ui.hints().all.indexOf('variant2') < 0;
       out.gen = G.save.variantGen;
-      // 再读一次（提示还没看过）：免费那一次不会再被清，提示照样在
+      // 再读一次：免费那一次不会再被清；存档里没有「说明还没看过」的标记（改版说明已删）
       G.save.variantFree.ember = true;
       G.persist();
       G.loadSave();
-      out.keep = G.save.variantFree.ember === true && G.variantRedone === 1;
+      out.keep = G.save.variantFree.ember === true && G.variantRedone === 0;
       // 看过提示之后不再提示
       G.save.tut.variant2 = 1;
       G.save.varNote = false;
@@ -18994,7 +19003,7 @@ async function mainBody() {
       return out;
     }, varKeep);
     assert(r.vars === '{"blade":"b","ember":"a"}' && r.free === '{}' && r.cost === 0 && r.names === '跳焰/环刃' && r.gen === 2, '旧刻式应按位置保留、免费重选还回来：' + JSON.stringify(r));
-    assert(r.note && r.keep && r.seen, '「刻式重做」提示应只出一次：' + JSON.stringify(r));
+    assert(r.note && r.keep && r.seen, '刻式重做照常迁移、不留提示标记、不再有提示（改版说明已删）：' + JSON.stringify(r));
     return '旧 a / b 对到 ' + r.names + '，免费重选还回来，提示一次';
   });
 
@@ -20188,7 +20197,7 @@ async function mainBody() {
     return '余响认渊式 ' + r.twin.join('/') + ' · 摘下 ' + r.twinOff.join('/');
   }));
 
-  await step('渊式·旧存档：戴着改技能的渊契（电桥戒，链雷原选 B）→ 读档后选上渊式、B 记成替下的那种、提示一次「渊式」；只在背包里的不动；存档往返留着渊式和替下的那种，坏数据（没有渊式的技能选 c、替下的写成 c）被丢掉；看过提示不再提示', lvlFree(async () => {
+  await step('渊式·旧存档：戴着改技能的渊契（电桥戒，链雷原选 B）→ 读档后选上渊式、B 记成替下的那种（不再提示，改版说明已删）；只在背包里的不动；存档往返留着渊式和替下的那种，坏数据（没有渊式的技能选 c、替下的写成 c）被丢掉', lvlFree(async () => {
     const r = await ev((keep) => {
       T.arena();
       const s = G.save, out = {};
@@ -20240,8 +20249,8 @@ async function mainBody() {
       return out;
     }, varKeep);
     assert(r.vars === '{"arc":"c","blade":"a"}' && r.prev === '{"arc":"b"}' && r.skill.join() === 'bridge,钉刃', '戴着的渊契应迁移成渊式、B 记成替下的：' + JSON.stringify(r));
-    assert(r.note.join() === 'true,1', '应提示一次「渊式」：' + JSON.stringify(r.note));
-    assert(r.round[0] === r.vars && r.round[1] === r.prev && r.round[2] === 'bridge' && r.round[3] === 1, '存档往返应留着：' + JSON.stringify(r.round));
+    assert(r.note.join() === 'false,1', '迁移照做（G.rqMigrated 1），存档里不留 rqNote（改版说明已删）：' + JSON.stringify(r.note));
+    assert(r.round[0] === r.vars && r.round[1] === r.prev && r.round[2] === 'bridge' && r.round[3] === 0, '存档往返应留着（再读不算又迁移一次）：' + JSON.stringify(r.round));
     assert(r.bad[0] === '{"arc":"c","blade":"c"}' && r.bad[1] === '{"blade":"a"}' && r.bad[2] === '{"arc":true}' && r.bad[3] === 'a', '坏数据没修好：' + JSON.stringify(r.bad));
     assert(r.seen.join() === '0,false', '看过提示不该再提示：' + JSON.stringify(r.seen));
     return '链雷 B → 渊式「电桥」（替下 B），提示一次';
@@ -20495,7 +20504,7 @@ async function mainBody() {
     return '18 只：原式 / 双极 ' + r.o.t18 + ' / ' + r.a.t18 + '、坍缩 ' + r.b.t18 + '（坍缩砸 ' + r.b.c18 + '）、随核 ' + r.c.t18 + '；5 只全挨';
   }));
 
-  await step('旋涡斩改版的提示：选着旋涡斩的老存档（没有 wsCap）读档后提示一次「每下最多 9 个、聚怪约 −40%」，存档往返仍提示，看过不再提示；没选旋涡斩的老存档、新存档都不提示', async () => {
+  await step('旋涡斩加上限的老存档（没有 wsCap）：读档照常补上 wsCap，改版说明已删（copy-pass）——不再有 wsnerf 提示，wsNote 一律写 false；G.whirlNerfed 只记这次读档迁移过', async () => {
     const r = await ev((keep) => {
       const out = {};
       const load = (mut) => {
@@ -20526,17 +20535,18 @@ async function mainBody() {
         delete raw.wsCap;
         raw.variants = { whirl: 'b' };
       });
+      out.noHint = G.ui.hints().all.indexOf('wsnerf') < 0;
       if (keep) localStorage.setItem('cinder-abyss-save-v1', keep);
       G.loadSave();
       G.computeStats();
       return out;
     }, varKeep);
-    assert(r.oldB === '1,true,1' && r.round === '1,true,1', '选着旋涡斩的老存档应提示一次：' + JSON.stringify(r));
-    assert(r.oldA === '0,false,1' && r.fresh === '0,false,1' && r.seen === '0,false,1', '没选旋涡斩 / 新存档 / 看过的不该提示：' + JSON.stringify(r));
-    return '老存档（旋涡斩）提示一次，看过不再提示';
+    assert(r.oldB === '1,false,1' && r.round === '0,false,1' && r.noHint, '选着旋涡斩的老存档：迁移照做（wsCap 1），不留提示标记、不再有提示：' + JSON.stringify(r));
+    assert(r.oldA === '0,false,1' && r.fresh === '0,false,1' && r.seen === '0,false,1', '没选旋涡斩 / 新存档 / 看过的：' + JSON.stringify(r));
+    return '老存档（旋涡斩）照常迁移，不提示';
   });
 
-  await step('黑洞改版的提示：学了黑洞的老存档（没有 bhCap，哪种刻式都算）读档后提示一次，按生效的刻式写上限和聚怪 / 分散的降幅，存档往返仍提示，看过不再提示；没学黑洞的老存档、新存档都不提示', async () => {
+  await step('黑洞加上限的老存档（没有 bhCap）：读档照常补上 bhCap，改版说明已删（copy-pass）——不再有 bhnerf 提示，bhNote 一律写 false', async () => {
     const r = await ev((keep) => {
       const out = {};
       const load = (mut) => {
@@ -20555,12 +20565,8 @@ async function mainBody() {
         if (raw.tut) delete raw.tut.bhnerf;
       };
       out.oldO = load(old(12));
-      out.txtO = G.holeNerfNote(G.variantOf('blackhole'));
       out.round = load(() => {});
       out.oldB = load(old(12, 'b'));
-      out.txtB = G.holeNerfNote(G.variantOf('blackhole'));
-      out.txtA = G.holeNerfNote('a');
-      out.txtC = G.holeNerfNote('c');
       out.none = load((raw) => {
         old(12)(raw);
         delete raw.skills.blackhole; // 没学（等级 0 读档时会按 1 级算）
@@ -20576,20 +20582,17 @@ async function mainBody() {
         delete raw.bhCap;
         raw.skills.blackhole = 12;
       });
+      out.noHint = G.ui.hints().all.indexOf('bhnerf') < 0;
       if (keep) localStorage.setItem('cinder-abyss-save-v1', keep);
       G.loadSave();
       G.computeStats();
       return out;
     }, varKeep);
-    assert(r.oldO === '1,true,1' && r.round === '1,true,1' && r.oldB === '1,true,1', '学了黑洞的老存档应提示一次：' + JSON.stringify(r));
-    assert(r.none === '0,false,1' && r.fresh === '0,false,1' && r.seen === '0,false,1', '没学黑洞 / 新存档 / 看过的不该提示：' + JSON.stringify(r));
-    assert(r.txtO === '<b>黑洞</b>：每跳最多伤到最近的 13 个敌人，怪聚成一团时伤害约 −19%（团越大减得越多）；分散的怪和单体不变', '原式的提示不对：' + r.txtO);
-    assert(r.txtA === '<b>黑洞·双极</b>：每跳最多伤到最近的 13 个敌人，怪聚成一团时伤害约 −19%（团越大减得越多）；分散的怪和单体不变', '双极的提示不对：' + r.txtA);
-    assert(r.txtB === '<b>黑洞·坍缩</b>：每跳最多伤到最近的 8 个敌人，坍缩最多砸 7 个；怪聚成一团时伤害约 −52%，分散的怪约 −23%，单体不变', '坍缩的提示不对：' + r.txtB);
-    assert(r.txtC === '<b>黑洞·随核</b>：每跳最多伤到离你最近的 9 个敌人，怪聚成一团时伤害约 −44%，分散的怪约 −10%；单体不变', '随核的提示不对：' + r.txtC);
-    return '老存档（学了黑洞）提示一次，按刻式写降幅，看过不再提示';
+    assert(r.oldO === '1,false,1' && r.round === '0,false,1' && r.oldB === '1,false,1' && r.noHint, '学了黑洞的老存档：迁移照做（bhCap 1），不留提示标记、不再有提示：' + JSON.stringify(r));
+    assert(r.none === '0,false,1' && r.fresh === '0,false,1' && r.seen === '0,false,1', '没学黑洞 / 新存档 / 看过的：' + JSON.stringify(r));
+    return '老存档（学了黑洞）照常迁移，不提示';
   });
-  await step('独骸 / 回旋改版的提示：选着独骸（回旋）的老存档（没有 dhCap / hxCap）读档后各提示一次，写明上限和降幅，存档往返仍提示，看过不再提示；没选这个渊式的老存档、新存档都不提示', async () => {
+  await step('独骸 / 回旋加上限的老存档（没有 dhCap / hxCap）：读档照常补上上限标记，改版说明已删（copy-pass）——不再有 dhnerf / hxnerf 提示，dhNote / hxNote 一律写 false', async () => {
     const r = await ev((keep) => {
       const out = {};
       const load = (mut) => {
@@ -20632,22 +20635,19 @@ async function mainBody() {
         delete raw.hxCap;
         raw.variants = { thrall: 'c', blade: 'c' };
       });
-      out.txtK = G.kingNerfNote();
-      out.txtH = G.boomNerfNote();
+      out.noHint = G.ui.hints().all.indexOf('dhnerf') < 0 && G.ui.hints().all.indexOf('hxnerf') < 0;
       if (keep) localStorage.setItem('cinder-abyss-save-v1', keep);
       G.loadSave();
       G.computeStats();
       return out;
     }, varKeep);
-    assert(r.oldK === '1,true,1,0,false,1' && r.round === '1,true,1,0,false,1', '选着独骸的老存档应提示一次：' + JSON.stringify(r));
-    assert(r.oldH === '0,false,1,1,true,1' && r.both === '1,true,1,1,true,1', '选着回旋的老存档应提示一次：' + JSON.stringify(r));
-    assert(r.other === '0,false,1,0,false,1' && r.fresh === '0,false,1,0,false,1' && r.seen === '0,false,1,0,false,1', '没选这个渊式 / 新存档 / 看过的不该提示：' + JSON.stringify(r));
-    assert(r.txtK === '<b>独骸</b>：骸王每刀最多砍到 4 个敌人，怪聚成一团时伤害约 −35%；分散的怪和单体不变', '独骸的提示不对：' + r.txtK);
-    assert(r.txtH === '<b>回旋</b>：利刃去程、回程各最多伤到 8 个敌人，怪沿一条线排得很密时伤害最多约 −30%；一般的怪群、分散的怪和单体不变', '回旋的提示不对：' + r.txtH);
-    return '老存档（独骸 / 回旋）各提示一次，看过不再提示';
+    assert(r.oldK === '1,false,1,0,false,1' && r.round === '0,false,1,0,false,1' && r.noHint, '选着独骸的老存档：迁移照做，不留提示标记、不再有提示：' + JSON.stringify(r));
+    assert(r.oldH === '0,false,1,1,false,1' && r.both === '1,false,1,1,false,1', '选着回旋的老存档：迁移照做，不留提示标记：' + JSON.stringify(r));
+    assert(r.other === '0,false,1,0,false,1' && r.fresh === '0,false,1,0,false,1' && r.seen === '0,false,1,0,false,1', '没选这个渊式 / 新存档 / 看过的：' + JSON.stringify(r));
+    return '老存档（独骸 / 回旋）照常迁移，不提示';
   });
 
-  await step('魂潮改版的提示（dur-tune）：拿着魂幡（R 是魂潮）的老存档（没有 stFz）读档后提示一次「狂热 12 秒 +15%」，存档往返仍提示，看过不再提示；拿着别的武器 / 万魂旗的老存档、新存档都不提示', async () => {
+  await step('魂潮改版（dur-tune）的老存档（没有 stFz）：读档照常补上 stFz，改版说明已删（copy-pass）——不再有 stfz 提示，stNote 一律写 false', async () => {
     const r = await ev((keep) => {
       const out = {};
       const ban = JSON.parse(JSON.stringify(G.rollItem(9, 0, 'weapon', 7)));
@@ -20684,15 +20684,16 @@ async function mainBody() {
         delete raw.stFz;
         raw.equip.weapon = ban;
       });
+      out.noHint = G.ui.hints().all.indexOf('stfz') < 0;
       if (keep) localStorage.setItem('cinder-abyss-save-v1', keep);
       G.loadSave();
       G.computeStats();
       return out;
     }, varKeep);
     assert(r.ws === 'soultide,riposte,soulhost', '测试用的三把武器不对：' + JSON.stringify(r));
-    assert(r.oldBan === '1,true,1' && r.round === '1,true,1', '拿着魂幡的老存档应提示一次：' + JSON.stringify(r));
-    assert(r.oldBlade === '0,false,1' && r.oldFlag === '0,false,1' && r.fresh === '0,false,1' && r.seen === '0,false,1', '别的武器 / 万魂旗 / 新存档 / 看过的不该提示：' + JSON.stringify(r));
-    return '老存档（魂幡）提示一次，看过不再提示';
+    assert(r.oldBan === '1,false,1' && r.round === '0,false,1' && r.noHint, '拿着魂幡的老存档：迁移照做（stFz 1），不留提示标记、不再有提示：' + JSON.stringify(r));
+    assert(r.oldBlade === '0,false,1' && r.oldFlag === '0,false,1' && r.fresh === '0,false,1' && r.seen === '0,false,1', '别的武器 / 万魂旗 / 新存档 / 看过的：' + JSON.stringify(r));
+    return '老存档（魂幡）照常迁移，不提示';
   });
 
   await step('渊式·说明：六件渊契的机制说明都是「解锁 技能·渊式名：」+ 一句按参数拼的话（数值跟着 G.VARIANTS 变）、详情里写着在技能页选；提示卡和图鉴都显示这一句；没有渊式的渊契说明照旧；刻式悬停公式的渊式比值都高过 A / B', async () => {
@@ -20702,7 +20703,7 @@ async function mainBody() {
       const num = { huixuan: pc(G.VARIANTS.blade.c.set.boom.back), nuchao: pc(G.VARIANTS.whirl.c.set.tide.burst), zhuixing: pc(G.VARIANTS.meteor.c.set.star.mult), dianqiao: pc(G.VARIANTS.arc.c.set.bridge.mult), haiwang: '×' + G.VARIANTS.thrall.c.set.king.dmg, yinli: pc(G.VARIANTS.blackhole.c.set.follow.dmg) };
       for (const rq of Object.keys(G.VARIANT_RELIC)) {
         const id = G.VARIANT_RELIC[rq], R = G.RELICS[rq], V = G.VARIANTS[id].c;
-        const head = '解锁 ' + G.SKILLS[id].name + '·' + V.name + '：';
+        const head = '解锁 ' + G.SKILLS[id].name + '·' + V.name + '（戴上自动换上）：';
         if (R.mechDesc.indexOf(head) !== 0 || R.mechDesc.indexOf(num[rq]) < 0 || !/技能页/.test(R.mechAlt) || V.relic !== rq || R.mechName !== V.name) out.bad.push(rq + ':' + R.mechDesc);
         out.rows++;
       }
@@ -21133,7 +21134,7 @@ async function mainBody() {
     assert(a.open && a.n === 4 && a.first && a.names[0] === '素印' && /^浅印/.test(a.names[1]) && /^深印/.test(a.names[2]) && /^烬印/.test(a.names[3]), '择印面板不对：' + JSON.stringify(a));
     assert(!b.open && b.zi === 0 && b.tier === 1 && b.g === 1 && b.name === a.names[2], '数字键 3 应选深印进区：' + JSON.stringify(b));
     assert(b.chips === b.mods + 1, 'HUD 小签条数不对：' + JSON.stringify(b));
-    assert(tip.length > 8 && /印纹/.test(tip), '小签悬停没有说明：' + tip);
+    assert(tip.length > 8 && /词缀/.test(tip), '小签悬停没有说明：' + tip);
     assert(mapTxt.indexOf('本次进区') >= 0 && mapTxt.indexOf(b.name) >= 0, '地图页没写这次的印');
     assert(!c.open && !c.pick && c.zi === 0 && c.tier === 0 && c.seal === null && c.chips === 0, '层级 0 不该弹面板 / 有小签：' + JSON.stringify(c));
     assert(a.frag === 0 && d === '烛芯 40%/烛芯 40%/烛芯 70%/烛芯 100%', '择印卡片的烛芯几率不对（层级 1 不写，层级 2 素印 / 浅印 / 深印 / 烬印）：' + a.frag + ' ' + d);
@@ -22782,7 +22783,7 @@ async function mainBody() {
     return r.lines + ' · ×' + r.want;
   });
 
-  await step('旧双生坠读档升级：原有两行保留在旧区间里的成色，换算到新区间；新加的两行按物品 uid 定数（同一件每次一样）；记 rqv 2，只提示一次「双生坠升级」，再读档不再动；id 不变', async () => {
+  await step('旧双生坠读档升级：原有两行保留在旧区间里的成色，换算到新区间；新加的两行按物品 uid 定数（同一件每次一样）；记 rqv 2，不再提示（改版说明已删），再读档不再动；id 不变', async () => {
     const r = await ev((KEY) => {
       const out = {};
       RQT.begin(null);
@@ -22818,7 +22819,7 @@ async function mainBody() {
     }, SAVE_KEY);
     // 伤害提高 71 在 52–127 里是 0.253 → 78 + 0.253 × 95 = 102.1 → 102；速度 36 在 19–40 里是 0.810 → 25 + 0.810 × 25 = 45.2 → 45
     assert(/^incAll=102 speed=45 critMulti=\d+ uAllMore=1[0-4]$/.test(r.v) && r.rqv === '2 shuangsheng tw-mig-1', '升级后的词缀不对：' + JSON.stringify(r));
-    assert(r.note.indexOf('1 true ') === 0 && !/ -1$/.test(r.note) && r.same && r.again === '0 false true', '提示 / 确定性 / 不再迁移不对：' + JSON.stringify(r));
+    assert(r.note === '1 false -1' && r.same && r.again === '0 false true', '迁移照做、不留提示标记、没有 sxmig 提示 / 确定性 / 不再迁移不对：' + JSON.stringify(r));
     return r.v;
   });
 
@@ -23203,7 +23204,7 @@ async function mainBody() {
     return '增伤 ×' + r.you.split(',')[0] + ' · 域内伤害 ×' + r.weak.split(',')[0] + ' · 首领 ×0.9 · 上限 ' + r.cap;
   });
 
-  await step('熄烛冠改版的存档迁移：旧熄烛冠（生命 / 暴击 / 冰霜抗性）读档后原地升级，各行分位不变（冰霜抗性 → 生命回复），新增暗域增伤按 uid 固定；只迁一次、提示一次（看过不再出）；新掉的直接是新版', async () => {
+  await step('熄烛冠改版的存档迁移：旧熄烛冠（生命 / 暴击 / 冰霜抗性）读档后原地升级，各行分位不变（冰霜抗性 → 生命回复），新增暗域增伤按 uid 固定；只迁一次、不再提示（改版说明已删）；新掉的直接是新版', async () => {
     const r = await ev(() => {
       const out = {};
       const OLD = [['life', [1.2, 1.6]], ['crit', [1.2, 1.6]], ['resCold', [1.0, 1.3]]], tier = 8, il = 50;
@@ -23240,7 +23241,7 @@ async function mainBody() {
       const sig = JSON.stringify(A.affixes);
       G.persist();
       G.loadSave();
-      out.stable = JSON.stringify(G.save.equip.helm.affixes) === sig && G.xizhuMigrated === 1;
+      out.stable = JSON.stringify(G.save.equip.helm.affixes) === sig && G.xizhuMigrated === 0;
       // 看过提示：存档里的标记清掉，再读档不再提示
       G.save.tut.xzmig = 1;
       G.save.xzMig = false;
@@ -23259,7 +23260,7 @@ async function mainBody() {
     });
     assert(r.ids === 'life,crit,lifeRegen,darkDmg', '迁移后的词缀行不对：' + JSON.stringify(r));
     assert(r.qOk && r.dark && r.same, '分位 / 新词缀不对：' + JSON.stringify(r));
-    assert(r.flag === '2 true' && r.stable && r.after === '0 false' && r.fresh === 2, '只迁一次 / 提示一次不对：' + JSON.stringify(r));
+    assert(r.flag === '2 false' && r.stable && r.after === '0 false' && r.fresh === 2, '只迁一次 / 不留提示标记不对：' + JSON.stringify(r));
     return '分位 ' + r.qA + ' / ' + r.qB;
   });
 
@@ -24389,7 +24390,7 @@ async function d2bSteps() {
     assert(r.lamp === 'banner,wand,lantern' && r.focus, '掌灯人应有三种武器、提灯算法器：' + JSON.stringify(r));
     assert(r.gems === 29 && r.pool0 === 20 && r.old && r.poolC === 29 && r.k0 === 1 && Math.abs(r.kC - 1.45) < 1e-9, '宝石池 / 掉率不对：' + JSON.stringify(r));
     assert(r.need === 'huntgun,huntgun,huntgun,gun' && r.clsOnly, '装填（铁水 / 雷楔 / 霜霰，imbue 批）枪 + 猎弓能用、反冲弹只能装在枪上，都只在有职业时掉：' + JSON.stringify(r));
-    assert(JSON.stringify(r.cnt) === JSON.stringify({ guard: 14, hunt: 18, star: 15, lamp: 14, forge: 13 }), '各职业能用的宝石数不对（imbue 批：装填给枪 + 猎弓，夜猎 +3）：' + JSON.stringify(r.cnt));
+    assert(JSON.stringify(r.cnt) === JSON.stringify({ guard: 13, hunt: 17, star: 15, lamp: 14, forge: 13 }), '各职业能用的宝石数不对（imbue 批：装填给枪 + 猎弓，夜猎 +3；skill-rework：影步连斩只给双匕、旋风斩只给重兵，烬卫 −1、夜猎 −1）：' + JSON.stringify(r.cnt));
     assert(r.per.lamp === 'banner:14,wand:14,lantern:14' && r.per.forge === 'gatling:13,flamer:13,revolver:13', '每把武器能用的宝石数不对：' + JSON.stringify(r.per));
     return JSON.stringify(r.cnt) + ' · 掌灯人 ' + r.per.lamp;
   });
@@ -24771,7 +24772,7 @@ async function d2b2Steps() {
     };
   };
 
-  await step('D2b-2·数据：5 个新宝石（各带刻式 A / B）只在有职业时掉（宝石池 20 / 29、掉率 ×29/20）；能用的宝石数 烬卫 14 / 夜猎 18 / 引星人 15 / 掌灯人 14 / 炉匠 13；每把武器 双匕 12、猎弓 13、重兵 14、枪 13（imbue 批：装填给猎弓）', async () => {
+  await step('D2b-2·数据：5 个新宝石（各带刻式 A / B）只在有职业时掉（宝石池 20 / 29、掉率 ×29/20）；能用的宝石数 烬卫 13 / 夜猎 17 / 引星人 15 / 掌灯人 14 / 炉匠 13；每把武器 双匕 11、猎弓 13、重兵 13、枪 13（imbue 批：装填给猎弓；skill-rework：影步连斩只给双匕、旋风斩只给重兵）', async () => {
     const r = await ev((NG) => {
       const cnt = {};
       for (const c of G.CLASS_IDS) cnt[c] = G.classGems(c).length;
@@ -24788,8 +24789,8 @@ async function d2b2Steps() {
     }, D2B2_GEMS);
     assert(r.gems === 29 && r.pool0 === 20 && r.old && r.poolC === 29 && r.k0 === 1 && Math.abs(r.kC - 1.45) < 1e-9, '宝石池 / 掉率不对：' + JSON.stringify(r));
     assert(r.cls && r.vars && r.need === 'huntgun,melee,heavy,heavy,hunt' && r.heavy === 'blade,hammer,katana', '新宝石应职业专属、带 A / B、按武器分组：' + JSON.stringify(r));
-    assert(JSON.stringify(r.cnt) === JSON.stringify({ guard: 14, hunt: 18, star: 15, lamp: 14, forge: 13 }), '各职业能用的宝石数不对（imbue 批：装填给枪 + 猎弓，夜猎 +3）：' + JSON.stringify(r.cnt));
-    assert(r.per.guard === 'blade:14,hammer:14,katana:14' && r.per.hunt === 'daggers:12,huntbow:13,emberbow:13' && r.per.forge === 'gatling:13,flamer:13,revolver:13', '每把武器能用的宝石数不对：' + JSON.stringify(r.per));
+    assert(JSON.stringify(r.cnt) === JSON.stringify({ guard: 13, hunt: 17, star: 15, lamp: 14, forge: 13 }), '各职业能用的宝石数不对（imbue 批：装填给枪 + 猎弓，夜猎 +3；skill-rework：影步连斩只给双匕、旋风斩只给重兵，烬卫 −1、夜猎 −1）：' + JSON.stringify(r.cnt));
+    assert(r.per.guard === 'blade:13,hammer:13,katana:13' && r.per.hunt === 'daggers:11,huntbow:13,emberbow:13' && r.per.forge === 'gatling:13,flamer:13,revolver:13', '每把武器能用的宝石数不对：' + JSON.stringify(r.per));
     assert(r.who === 'snare:hunt/forge brace:guard/hunt scorch:guard heartfire:guard leapshot:hunt', '谁能用不对：' + r.who);
     assert(r.dur === '7,3,16', '持续时间不对（绊雷 7 秒最多 3 枚、心火 16 秒）：' + r.dur);
     return JSON.stringify(r.cnt) + ' · ' + r.who;
@@ -25065,7 +25066,7 @@ async function d2b2Steps() {
     return '不挡 ' + r.none.taken + ' / 正面 ' + r.front.taken + ' / 背后 ' + r.back.taken + '；反砍 ×' + r.counter.k.toFixed(2) + '；拆招 0（身后），按早 ' + r.early.taken + '；首领 ' + r.bossNone.taken + ' / ' + r.bossBlock.taken + ' / ' + r.bossParry.taken;
   }));
 
-  await step('D2b-2·位移：跳射往后跳 4 米、燎地往前冲 5 米，撞墙 / 场地边就停（五个首领场地 + 余烛殿，每个场地 8 个方向 × 贴着边 / 离边 2.2 米）；坠星裂谷的虚空边上也停；拆招闪到对方身后，站不住或出了场地就原地', lvlFree(async () => {
+  await step('D2b-2·位移：跳射往后跳 4 米，撞墙 / 场地边就停；燎地（skill-rework 起远程）原地不动（五个首领场地 + 余烛殿，每个场地 8 个方向 × 贴着边 / 离边 2.2 米）；坠星裂谷的虚空边上也停；拆招闪到对方身后，站不住或出了场地就原地', lvlFree(async () => {
     const r = await withCls('hunt', () =>
       ev(() => {
         const W = G.world, P = G.player, S = G.state, out = { rooms: [], bad: [], blinkN: 0, stayN: 0 };
@@ -25077,7 +25078,7 @@ async function d2b2Steps() {
           return { x: c.x + Math.sin(ang) * d, z: c.z + Math.cos(ang) * d };
         };
         const check = (tag, kind, x0, z0) => {
-          const moved = Math.hypot(P.x - x0, P.z - z0), lim = kind === 'leap' ? 4.05 : 5.05;
+          const moved = Math.hypot(P.x - x0, P.z - z0), lim = kind === 'leap' ? 4.05 : 0.05; // skill-rework：燎地不再冲
           if (!W.inArena(P.x, P.z) || !W.walkable(P.x, P.z, 0.45) || moved > lim) out.bad.push(tag + ' ' + kind + '：' + JSON.stringify({ moved: +moved.toFixed(2), inA: W.inArena(P.x, P.z), walk: W.walkable(P.x, P.z, 0.45) }));
           return moved;
         };
@@ -25095,7 +25096,7 @@ async function d2b2Steps() {
             T.tp(p.x, p.z);
             D2.cast('leapshot', c.x, c.z, 40);
             maxL = Math.max(maxL, check(tag + ' 方向 ' + k, 'leap', p.x, p.z));
-            // 燎地：朝场地外冲
+            // 燎地：朝场地外甩碎片，人不动（skill-rework）
             G.save.cls = 'guard';
             D2.wield('blade');
             T.tp(p.x, p.z);
@@ -25127,7 +25128,7 @@ async function d2b2Steps() {
           out.rooms.push(tag + ':' + n + '/' + maxL.toFixed(2) + '/' + maxS.toFixed(2));
         };
         G.debug.god(true);
-        // 空地上：跳满 4 米、冲满 5 米；拆招闪到身后
+        // 空地上：跳满 4 米；燎地原地不动（skill-rework）；拆招闪到身后
         T.lane();
         D2.wield('huntbow');
         let x0 = P.x;
@@ -25172,8 +25173,8 @@ async function d2b2Steps() {
         return out;
       })
     );
-    assert(Math.abs(r.openLeap - 4) < 0.12 && Math.abs(r.openDash - 5) < 0.12, '空地上应跳满 4 米、冲满 5 米：' + JSON.stringify(r));
-    assert(!r.bad.length, '跳出 / 冲出场地或进了墙：' + r.bad.slice(0, 4).join(' ｜ '));
+    assert(Math.abs(r.openLeap - 4) < 0.12 && Math.abs(r.openDash) < 0.05, '空地上应跳满 4 米、燎地原地不动：' + JSON.stringify(r));
+    assert(!r.bad.length, '跳出场地、进了墙或燎地动了：' + r.bad.slice(0, 4).join(' ｜ '));
     assert(r.rooms.length === 6 && r.rooms.every((s) => +s.split(':')[1].split('/')[0] >= 12), '每个场地至少测到 12 次：' + r.rooms.join(' '));
     assert(r.blinkN + r.stayN >= 40 && r.stayN > 0, '拆招在场地边上应有站不住原地反刺的情况：' + JSON.stringify({ b: r.blinkN, s: r.stayN }));
     assert(+r.rift.split('/')[0] >= 12, '坠星裂谷的边测得太少：' + r.rift);
@@ -25260,69 +25261,213 @@ async function d2b2Steps() {
     return '16 秒、转火 ' + r.fire + '、余烬 ' + r.bursts + ' 次、护火 ' + r.ward + ' 层（受伤 ×' + r.taken + '）、连烬 ' + r.chain + ' 次';
   }));
 
-  await step('D2b-2·燎地：冲到头上挑、身后留火痕 6 秒（最多 2 道，叠着只烧一份）；燎原原地扇面火地；爆痕上挑时整条炸开、不留火痕', lvlFree(async () => {
+  await step('D2b-2·燎地（skill-rework 远程）：上挑甩出 3 块碎片，人不动；往下落时碰到敌人当场炸，飞过前排头顶不炸，落在空地上 0.9 秒后炸；落地后有敌人走过来也炸；一个敌人挨 3 块；燎原 5 块、每块留一片火地（最多 6 片，叠着只烧一份）；熔块 1 块，引信 1.4 秒、半径 2.6 米', lvlFree(async () => {
     const r = await withCls('guard', () =>
       ev(() => {
-        T.lane();
         const P = G.player, S = G.state, out = {};
-        D2.wield('hammer');
-        G.debug.god(true);
-        const L0 = { x: P.x, z: P.z };
-        for (let i = 0; i < 3; i++) {
-          T.tp(L0.x, L0.z + (i - 1) * 0.8);
-          D2.cast('scorch', P.x + 8, P.z, 50);
-        }
-        out.trails = G.burnState().filter((b) => b.kind === 'trail').length;
-        out.dur = +G.burnState()[0].dur.toFixed(2);
-        // 站在两道火痕交叉处的木桩：每 0.5 秒只挨一跳
-        G.clearEnemies();
-        const b0 = G.burnState()[1], e = T.mob('husk', 0, 0);
-        e.x = (b0.ax + b0.bx) / 2;
-        e.z = (b0.az + b0.bz) / 2;
-        let n = 0;
-        const orig = G.hitEnemy;
-        G.hitEnemy = function (x, ctx) {
-          if (x === e && ctx && ctx.id === 'scorch') n++;
-          return orig.apply(this, arguments);
+        const st = (k) => S.stats[k] || 0;
+        const pin = (list, n) => {
+          const home = list.map((e) => [e.x, e.z]);
+          for (let i = 0; i < n; i++) {
+            G.tick(1 / 60);
+            list.forEach((e, k) => { e.x = home[k][0]; e.z = home[k][1]; });
+          }
         };
-        const hx = e.x, hz = e.z;
-        for (let i = 0; i < 120; i++) {
-          G.tick(1 / 60);
-          e.x = hx; // 钉在两道火痕叠着的地方
-          e.z = hz;
-        }
-        G.hitEnemy = orig;
-        out.ticks2s = n;
-        D2.run(6);
-        out.gone = G.burnState().length;
+        // 等到上挑出手（出手帧随武器攻速变）：碎片出现为止，最多 1 秒；pinList 期间钉住这些怪
+        const launch = (list) => {
+          for (let i = 0; i < 60 && !G.shardState().length; i++) pin(list, 1);
+          return G.shardState().length;
+        };
+        const hitsOn = (e, fn) => {
+          let n = 0;
+          const orig = G.hitEnemy;
+          G.hitEnemy = function (x, ctx) {
+            if (x === e && ctx && ctx.id === 'scorch') n++;
+            return orig.apply(this, arguments);
+          };
+          try { fn(); } finally { G.hitEnemy = orig; }
+          return n;
+        };
+        G.debug.god(true);
+        D2.v('scorch', 'o');
+        // 1) 准星上 6 米一只：中间那块往下落时碰到它当场炸（还没落地），两边的落地后 0.9 秒炸、也炸到它 → 一共挨 3 块；人不动
+        T.lane();
+        D2.wield('hammer');
         G.clearEnemies();
+        const x0 = P.x, z0 = P.z;
+        const e1 = T.mob('husk', 6, 0);
+        const h0 = st('scorchHitBooms'), f0 = st('scorchFuseBooms');
+        out.hits1 = hitsOn(e1, () => {
+          D2.cast('scorch', P.x + 6, P.z, 0);
+          out.n = launch([e1]);
+          out.cd = +(P.cds.scorch || 0).toFixed(2);
+          pin([e1], 30); // 再飞 0.5 秒：都落地了，中间那块应已经在往下落时碰炸
+          out.hitEarly = st('scorchHitBooms') - h0;
+          out.left = G.shardState().length;
+          out.landed = G.shardState().filter((s) => s.landed).length;
+          pin([e1], 70);
+        });
+        out.fuse1 = st('scorchFuseBooms') - f0;
+        out.moved = +Math.hypot(P.x - x0, P.z - z0).toFixed(3);
+        // 2) 前排一只在 2 米、准星 6 米外：碎片从它头顶飞过（不碰炸、炸不到它），三块都落在空地上等引信
+        T.lane();
+        G.clearEnemies();
+        const e2 = T.mob('husk', 2, 0);
+        const f2 = st('scorchFuseBooms'), h2 = st('scorchHitBooms');
+        D2.cast('scorch', P.x + 6, P.z, 0);
+        launch([e2]);
+        pin([e2], 27 + 50); // 落地后 0.83 秒：还没炸
+        out.wait2 = G.shardState().length;
+        pin([e2], 15);
+        out.fuse2 = st('scorchFuseBooms') - f2;
+        out.hit2 = st('scorchHitBooms') - h2;
+        out.over2 = e2.maxHp - e2.hp;
+        // 3) 落地之后有敌人走到碎片跟前：当场炸
+        T.lane();
+        G.clearEnemies();
+        D2.cast('scorch', P.x + 6, P.z, 0);
+        launch([]);
+        D2.run(0.5);
+        const sh = G.shardState()[1];
+        out.down3 = !!(sh && sh.landed);
+        const h3 = st('scorchHitBooms');
+        const e3 = T.mob('husk', 0, 0);
+        e3.x = sh.x + 0.8;
+        e3.z = sh.z;
+        G.tick(1 / 60);
+        out.walk3 = st('scorchHitBooms') - h3;
+        out.gone3 = G.shardState().indexOf(sh) < 0;
+        D2.run(2);
+        // 4) 燎原：5 块，空地上各自炸开、各留一片火地（6 秒）；再甩一次火地封顶 6 片；站在几片叠着的地方每 0.5 秒只挨一跳
+        G.clearEnemies();
+        G.debug.step(7);
         D2.v('scorch', 'a');
         T.lane();
-        D2.wield('hammer');
-        const x0 = P.x;
-        D2.cast('scorch', P.x + 8, P.z, 50);
-        out.fan = G.burnState().filter((b) => b.kind === 'fan').length;
-        out.fanMove = +(P.x - x0).toFixed(2);
+        D2.cast('scorch', P.x + 6, P.z, 0);
+        out.nA = launch([]);
+        D2.run(1.5);
+        out.patches = G.burnState().filter((b) => b.kind === 'patch').length;
+        out.pdur = G.burnState().length ? +G.burnState()[0].dur.toFixed(2) : 0;
+        P.cds = {};
+        D2.cast('scorch', P.x + 6, P.z, 0);
+        launch([]);
+        D2.run(1.5);
+        out.patches2 = G.burnState().length;
+        const bs = G.burnState(), b0 = bs[bs.length - 1];
+        const e4 = T.mob('husk', 0, 0);
+        e4.x = b0.x;
+        e4.z = b0.z;
+        out.over4 = bs.filter((b) => Math.hypot(b.x - e4.x, b.z - e4.z) < b.r).length;
+        out.ticks2s = hitsOn(e4, () => pin([e4], 120));
+        G.clearEnemies();
         G.debug.step(7);
+        // 5) 熔块：1 块，落地 1.4 秒后炸；落点 2.3 米的挨到，3.3 米的挨不到
         D2.v('scorch', 'b');
         T.lane();
-        D2.wield('hammer');
-        const s0 = S.stats.scorchBooms || 0;
-        const row = [T.mob('husk', 1.2, 0.4), T.mob('husk', 2.2, -0.4)];
-        // 冲过去的路上有两只：冲到第一只身前就停，上挑；火痕炸开打到路上的
-        D2.cast('scorch', P.x + 8, P.z, 50);
-        out.booms = (S.stats.scorchBooms || 0) - s0;
-        out.bTrail = G.burnState().length;
-        out.bHit = row.filter((x) => x.maxHp - x.hp > 0).length;
+        D2.cast('scorch', P.x + 6, P.z, 0);
+        launch([]);
+        D2.run(0.58);
+        const core = G.shardState()[0];
+        out.nB = G.shardState().length;
+        out.landB = !!(core && core.landed);
+        const cx = core.x, cz = core.z;
+        const near = T.mob('husk', 0, 0), far = T.mob('husk', 0, 0);
+        near.x = cx; near.z = cz + 2.3;
+        far.x = cx; far.z = cz - 3.3;
+        const fb = st('scorchFuseBooms');
+        pin([near, far], 76); // 落地后约 1.3 秒：还没炸
+        out.waitB = G.shardState().length;
+        pin([near, far], 14);
+        out.fuseB = st('scorchFuseBooms') - fb;
+        out.nearB = near.maxHp - near.hp > 0;
+        out.farB = far.maxHp - far.hp > 0;
+        G.clearEnemies();
         D2.v('scorch', 'o');
         return out;
       })
     );
-    assert(r.trails === 2 && r.dur === 6 && r.gone === 0, '火痕最多 2 道、6 秒：' + JSON.stringify(r));
-    assert(r.ticks2s >= 3 && r.ticks2s <= 5, '叠着的火痕只烧一份（2 秒约 4 跳）：' + JSON.stringify(r));
-    assert(r.fan === 1 && Math.abs(r.fanMove) < 0.3, '燎原原地扇面火地：' + JSON.stringify(r));
-    assert(r.booms === 1 && r.bTrail === 0 && r.bHit === 2, '爆痕：上挑时炸开、不留火痕：' + JSON.stringify(r));
-    return '火痕 ' + r.trails + ' 道 ' + r.dur + ' 秒（叠着 2 秒 ' + r.ticks2s + ' 跳）；燎原 1 片；爆痕炸到 ' + r.bHit;
+    assert(r.n === 3 && r.moved < 0.01 && r.cd > 2, '原式：3 块、人不动、进冷却：' + JSON.stringify(r));
+    assert(r.hitEarly === 1 && r.left === 2 && r.landed === 2 && r.fuse1 === 2 && r.hits1 === 3, '碰到当场炸，另两块落地引信炸，一个敌人挨 3 块：' + JSON.stringify(r));
+    assert(r.wait2 === 3 && r.fuse2 === 3 && r.hit2 === 0 && r.over2 === 0, '飞过前排头顶、落地 0.9 秒后炸：' + JSON.stringify(r));
+    assert(r.down3 && r.walk3 === 1 && r.gone3, '落地后有敌人走过来就炸：' + JSON.stringify(r));
+    assert(r.nA === 5 && r.patches === 5 && r.pdur === 6 && r.patches2 === 6 && r.over4 >= 2 && r.ticks2s >= 3 && r.ticks2s <= 5, '燎原：5 块、火地 6 秒、封顶 6 片、叠着只烧一份：' + JSON.stringify(r));
+    assert(r.nB === 1 && r.landB && r.waitB === 1 && r.fuseB === 1 && r.nearB && !r.farB, '熔块：1 块、引信 1.4 秒、半径 2.6 米：' + JSON.stringify(r));
+    return '原式 3 块（碰炸 ' + r.hitEarly + '、引信 ' + r.fuse1 + '，同一只挨 ' + r.hits1 + '）；燎原火地 ' + r.patches + ' → ' + r.patches2 + ' 片（叠 ' + r.over4 + ' 片 2 秒 ' + r.ticks2s + ' 跳）；熔块 1 块';
+  }));
+
+  await step('技能调整（skill-rework）：影步连斩只能用双匕（刃 / 战锤 / 太刀放不出来，写明需要双匕），旋风斩只能用重兵（双匕放不出来）；读档时按职业进锁定（还学着，见 sanitizeClass）；没有职业的存档不限', lvlFree(async () => {
+    const r = await ev(() => {
+      const S = G.save, keep = { cls: S.cls, w: S.equip.weapon, sk: Object.assign({}, S.skills), lock: S.clsLock };
+      const out = {};
+      const can = (id) => (G.canCast(id) ? 1 : 0);
+      S.skills.shadestep = Math.max(1, S.skills.shadestep || 0);
+      S.skills.whirl = Math.max(1, S.skills.whirl || 0);
+      for (const [c, t] of [['guard', 'blade'], ['guard', 'hammer'], ['guard', 'katana'], ['hunt', 'daggers'], ['hunt', 'huntbow']]) {
+        S.cls = c;
+        D2.wield(t);
+        const b = G.castBlock('shadestep'), bw = G.castBlock('whirl');
+        out[t] = can('shadestep') + '' + can('whirl') + '|' + (b ? b.text : '') + '|' + (bw ? bw.text : '');
+      }
+      out.who = ['shadestep', 'whirl'].map((id) => id + ':' + G.CLASS_IDS.filter((c) => G.classCanUse(c, id)).join('/')).join(' ');
+      // 没有职业：不限武器
+      delete S.cls;
+      D2.wield('blade');
+      out.none = can('shadestep');
+      D2.wield('daggers');
+      out.none += '' + can('whirl');
+      if (keep.cls) S.cls = keep.cls;
+      S.equip.weapon = keep.w;
+      S.skills = keep.sk;
+      if (keep.lock) S.clsLock = keep.lock;
+      G.computeStats();
+      return out;
+    });
+    for (const t of ['blade', 'hammer', 'katana']) assert(/^01\|[^|]*需要双匕[^|]*\|$/.test(r[t]), t + '：影步连斩应放不出来（需要双匕）、旋风斩能放：' + r[t]);
+    assert(/^10\|\|[^|]*需要重兵/.test(r.daggers), '双匕：影步连斩能放、旋风斩放不出来（需要重兵）：' + r.daggers);
+    assert(/^00\|/.test(r.huntbow), '猎弓两样都放不出来：' + r.huntbow);
+    assert(r.who === 'shadestep:hunt whirl:guard', '谁能用不对：' + r.who);
+    assert(r.none === '11', '没有职业的存档不限武器：' + r.none);
+    // 读档：烬卫学过影步连斩 / 夜猎学过旋风斩 → 进锁定（还学着、变灰）；燎地上镶着的溅击（燎地不再是近战）取下放回宝石栏，不提示（sockDropped 里没有它）
+    const l = await ev(() => {
+      // 这一块里 holdSave 开着（G.persist 不写）：存档直接从内存拼，清空 localStorage 只放这一份再读档（同「职业·新建」）；完了读回原来那份、还原 localStorage
+      const KEY = 'cinder-abyss-save-v1', dump = {};
+      for (const k of Object.keys(localStorage)) dump[k] = localStorage.getItem(k);
+      const base = JSON.stringify(G.save);
+      const load = (txt) => {
+        localStorage.clear();
+        localStorage.setItem(KEY, txt);
+        G.loadSave();
+      };
+      const out = {};
+      for (const cls of ['guard', 'hunt']) {
+        const raw = JSON.parse(base);
+        raw.cls = cls;
+        delete raw.clsLock;
+        raw.skills.shadestep = Math.max(1, raw.skills.shadestep || 0);
+        raw.skills.whirl = Math.max(1, raw.skills.whirl || 0);
+        raw.skills.scorch = Math.max(1, raw.skills.scorch || 0);
+        if (raw.supports.indexOf('splash') < 0) raw.supports.push('splash');
+        for (const id of Object.keys(raw.sockets)) raw.sockets[id] = (raw.sockets[id] || []).map((x) => (x === 'splash' ? null : x));
+        raw.sockets.scorch = ['splash', null, null];
+        load(JSON.stringify(raw));
+        const S = G.save;
+        out[cls] = [!!S.clsLock.shadestep, !!S.clsLock.whirl, S.skills.shadestep > 0 && S.skills.whirl > 0, S.sockets.scorch.join(), S.supports.indexOf('splash') >= 0, JSON.stringify(G.sockDropped)].join('|');
+      }
+      // 还原：localStorage 放回原样，再读一次档让存档分栏的状态（当前栏）跟 localStorage 对上，然后把内存里的存档换回原来那份
+      localStorage.clear();
+      for (const k of Object.keys(dump)) localStorage.setItem(k, dump[k]);
+      G.loadSave();
+      const b0 = JSON.parse(base);
+      for (const k of Object.keys(G.save)) delete G.save[k];
+      Object.assign(G.save, b0);
+      G.computeStats();
+      out.back = G.save.cls === undefined && JSON.stringify(G.save.skills) === JSON.stringify(JSON.parse(base).skills);
+      return out;
+    });
+    assert(l.guard === 'true|false|true|,,|true|[]', '烬卫读档：影步连斩锁定（还学着）、溅击取下不提示：' + JSON.stringify(l));
+    assert(l.hunt === 'false|true|true|,,|true|[]', '夜猎读档：旋风斩锁定（还学着）、溅击取下不提示：' + JSON.stringify(l));
+    assert(l.back, '读档完应还原 harness 的存档（没有职业）：' + JSON.stringify(l));
+    return '刃 / 战锤 / 太刀 ' + r.blade.split('|')[1] + '；双匕 ' + r.daggers.split('|')[2] + '；' + r.who + '；读档锁定 / 溅击静默取下';
   }));
 
   await step('D2b-2·图标和声音：5 个新宝石都有图标（不是字）和声音配方', async () => {
@@ -25896,7 +26041,7 @@ async function imbueSteps() {
     return '铁水 ' + r.molten.sp + ' 摊 / 雷楔放电 ' + r.wedge.zp + ' 次 / 冰屑 ' + r.rime.sh + ' 次，散钉放电 ' + r.nailsZap + '（留着 ' + r.nailsLeft + '）';
   }));
 
-  await step('装填·老存档：学过铁水弹 / 雷楔 / 霜霰弹的老存档（没有 imbGen）提示一次，免费换刻式还回来、刻式按位置留着；往返仍提示，看过不再提示；没学过的、新存档不提示；存档里的 imbue 读回来照旧、不认识的值丢掉', async () => {
+  await step('装填·老存档：学过铁水弹 / 雷楔 / 霜霰弹的老存档（没有 imbGen）照常迁移（不再提示，改版说明已删），免费换刻式还回来、刻式按位置留着；往返不再算迁移；存档里的 imbue 读回来照旧、不认识的值丢掉', async () => {
     const r = await ev(() => {
       const out = {};
       const load = (mut) => {
@@ -25950,9 +26095,9 @@ async function imbueSteps() {
       G.persist();
       return out;
     });
-    assert(r.old === '1,true,1,a,false,-', '学过雷楔的老存档：提示、刻式留着、免费换刻式还回来：' + JSON.stringify(r));
-    assert(r.round === '1,true,1,a,false,-', '存档往返仍提示、还回来的免费换刻式还在（imbFree）：' + JSON.stringify(r));
-    assert(r.used === 'true,0,0|1,true,1,b,true,-', '用掉还回来的那一次不花钱，之后读档算用过：' + JSON.stringify(r));
+    assert(r.old === '1,false,1,a,false,-', '学过雷楔的老存档：迁移照做（不留提示标记）、刻式留着、免费换刻式还回来：' + JSON.stringify(r));
+    assert(r.round === '0,false,1,a,false,-', '存档往返：不再算迁移，还回来的免费换刻式还在（imbFree）：' + JSON.stringify(r));
+    assert(r.used === 'true,0,0|0,false,1,b,true,-', '用掉还回来的那一次不花钱，之后读档算用过：' + JSON.stringify(r));
     assert(r.seen.startsWith('0,false,1,a'), '看过就不再提示：' + JSON.stringify(r));
     assert(r.none.startsWith('0,false,1'), '没学过的老存档不提示：' + JSON.stringify(r));
     assert(r.on.endsWith(',rime') && r.bad.endsWith(',-'), '存档里的 imbue：认识的读回来、不认识的丢掉：' + JSON.stringify(r));
@@ -26180,7 +26325,9 @@ async function classSteps() {
     const cls = await ev(() => G.save.cls === undefined && !('clsLock' in G.save));
     assert(cls, '测试 harness 的存档不该有职业字段');
     assert(a.n === b.n && a.n > 1000, 'Math.random 调用次数变了：main ' + a.n + ' / 现在 ' + b.n);
-    assert(a.json === b.json, '没有职业时掉落序列变了（长度 ' + a.json.length + ' / ' + b.json.length + '）');
+    // copy-pass 把稀有物品名的两个尾词改了名（挽歌 → 钩爪、低语 → 断刃，随机数取法和次数不变）：旧版本那边的物品名按新尾词换过再比
+    const ren = (s) => s.replace(/("name":"[^"]*?)挽歌"/g, '$1钩爪"').replace(/("name":"[^"]*?)低语"/g, '$1断刃"');
+    assert(ren(a.json) === b.json, '没有职业时掉落序列变了（长度 ' + a.json.length + ' / ' + b.json.length + '）');
     return '物品 400 + 掉落 ' + b.nLoot + ' 件 + 货架 30 次，随机数 ' + b.n + ' 次';
   });
 
@@ -26215,7 +26362,7 @@ async function classSteps() {
       assert(o.stable, c + '：读档再读一遍存档变了');
       gems[c] = o.gems;
     }
-    assert(JSON.stringify(gems) === JSON.stringify({ guard: 14, hunt: 18, star: 15, lamp: 14, forge: 13 }), '各职业能用的宝石数不对（散钉不给引星人；class-d2b1：炉匠 + 四种特殊弹；class-d2b2：烬卫 + 3、夜猎 + 3、炉匠 + 绊雷；imbue：装填给猎弓，夜猎 + 3）：' + JSON.stringify(gems));
+    assert(JSON.stringify(gems) === JSON.stringify({ guard: 13, hunt: 17, star: 15, lamp: 14, forge: 13 }), '各职业能用的宝石数不对（散钉不给引星人；class-d2b1：炉匠 + 四种特殊弹；class-d2b2：烬卫 + 3、夜猎 + 3、炉匠 + 绊雷；imbue：装填给猎弓，夜猎 + 3；skill-rework：烬卫 − 影步连斩、夜猎 − 旋风斩）：' + JSON.stringify(gems));
     return JSON.stringify(gems);
   });
 
@@ -26234,7 +26381,7 @@ async function classSteps() {
       S.bag.push(staff, kat);
       const o = { staff: G.equip(staff), staffBag: S.bag.indexOf(staff) >= 0, kat: G.equip(kat), katOn: S.equip.weapon === kat };
       // 链雷：烬卫用不了
-      for (const id of ['arc', 'whirl']) {
+      for (const id of ['arc', 'whirl', 'blink']) {
         S.skills[id] = 10;
         S.sockets[id] = [null, null, null];
       }
@@ -26257,13 +26404,13 @@ async function classSteps() {
       };
       o.arc = tryCast('arc');
       o.whirl = tryCast('whirl');
-      // 夜猎拿追猎弓：旋风斩（近战）变灰；换上双匕就能放
+      // 夜猎拿追猎弓：闪袭（近战）变灰；换上双匕就能放（skill-rework 之前这里用旋风斩，旋风斩现在只给重兵）
       S.cls = 'hunt';
       const bow = G.rollItem(10, 1, 'weapon', bi('huntbow')), dag = G.rollItem(10, 1, 'weapon', bi('daggers'));
       S.equip.weapon = bow;
-      o.huntBow = tryCast('whirl');
+      o.huntBow = tryCast('blink');
       S.equip.weapon = dag;
-      o.huntDag = tryCast('whirl');
+      o.huntDag = tryCast('blink');
       localStorage.clear();
       return o;
     });
@@ -26271,8 +26418,8 @@ async function classSteps() {
     assert(r.kat && r.katOn, '烬卫应能装太刀：' + JSON.stringify(r));
     assert(r.arc.cast === 0 && !r.arc.spent && /烬卫用不了/.test(r.arc.why || ''), '烬卫的链雷应放不出来、不耗魔力：' + JSON.stringify(r.arc));
     assert(r.whirl.cast > 0 && !r.whirl.why, '烬卫拿太刀应能放旋风斩：' + JSON.stringify(r.whirl));
-    assert(r.huntBow.cast === 0 && /需要近战武器/.test(r.huntBow.why || '') && r.huntDag.cast > 0, '夜猎：拿弓时旋风斩变灰、换双匕能放：' + JSON.stringify({ bow: r.huntBow, dag: r.huntDag }));
-    return '链雷：' + r.arc.why + '；追猎弓的旋风斩：' + r.huntBow.why;
+    assert(r.huntBow.cast === 0 && /需要近战武器/.test(r.huntBow.why || '') && r.huntDag.cast > 0, '夜猎：拿弓时闪袭变灰、换双匕能放：' + JSON.stringify({ bow: r.huntBow, dag: r.huntDag }));
+    return '链雷：' + r.arc.why + '；追猎弓的闪袭：' + r.huntBow.why;
   });
 
   await step('职业·老存档选职业（多存档的老存档样本）：选推荐的职业后物品 uid 集合、已学技能（连等级）一样，只多出职业字段和锁定标记；背包满时别的职业的武器进共享仓库；改选一次恢复锁定的技能、之后不能再改', async () => {
@@ -26678,11 +26825,16 @@ async function classSteps() {
 // 以后的版本给存档加了字段（比如职业 cls），旧版本读档时会丢掉它们，这是退回旧代码时预期的，多出的字段在步骤结果里列出来
 const OLD_SAVE_BUILD = '2c0ec73';
 // 新代码的存档 a 和旧版本的存档 b（都是 JSON 文本）：{ ok：b 里每个字段在 a 里 JSON 相同，exact：整份一字不差，extra：a 多出的字段，bad：不同的字段 }
+// 改版说明删掉之后（copy-pass），「说明还没看过」的标记新代码一律写 false：旧版本里这几个键只比「新代码写的是 false」，
+// 整份一字不差也按旧版本的这几个键换成 false 之后比；别的字段照旧逐个相同
+const NOTE_KEYS = ['twinMig', 'bowMig', 'xzMig', 'rqNote', 'wsNote', 'bhNote', 'stNote', 'dhNote', 'hxNote', 'imbNote', 'varNote'];
 function saveVsOld(a, b) {
   const A = JSON.parse(a), B = JSON.parse(b);
-  const bad = Object.keys(B).filter((k) => JSON.stringify(A[k]) !== JSON.stringify(B[k]));
+  const bad = Object.keys(B).filter((k) => (NOTE_KEYS.includes(k) ? A[k] !== false : JSON.stringify(A[k]) !== JSON.stringify(B[k])));
   const extra = Object.keys(A).filter((k) => !(k in B));
-  return { ok: !bad.length, exact: a === b, extra, bad };
+  const B2 = JSON.parse(b);
+  for (const k of NOTE_KEYS) if (k in B2) B2[k] = false;
+  return { ok: !bad.length, exact: a === b || a === JSON.stringify(B2), extra, bad };
 }
 const sameAsOld = (a, b) => {
   const r = saveVsOld(a, b);
@@ -28624,7 +28776,7 @@ async function titleSteps() {
   const NARR = {
     ash_boss: ['巨像倒了，它攒的火落到你手里。', '灰是从底下来的，接着往下走。'],
     rift_boss: ['巨兽嘴里那颗星，灭了。', '可天上的裂口还在，星星还会落下来。'],
-    tier_one: ['灰又冒上来了，比上回更厚。', '余烬未冷，再走一遍。'],
+    tier_one: ['灰又冒上来了，比上回更厚。', '那就再走一遍。'],
   };
   await step('主线旁白：真打死熔渣巨像 → 卡片先排着，还有醒着的敌人、敌方预警圈时不放，打完才放（两行）；开始放就记进 told 并存档；面板盖着时停住；点卡片跳过，点击不算游戏输入', async () => {
     await narrOn(true);
@@ -30438,6 +30590,15 @@ async function touchSteps() {
   await step('触屏：HUD 不打架（UI-R B4b）——844×340 / 734×338 / 667×320（安全区 0 和 59）、按钮 M / L、左手开关下，主线追踪条、小地图、按钮簇、区域名、顶栏、提示卡（两行 / 点开的长提示）和旁白卡两两不重叠；旁白卡放着时提示卡让开，放完回来', async () => {
     await touchPage({ width: 844, height: 340, mobile: { scale: 2 } });
     await until(() => !!document.querySelector('#quest.on'), null, 30000);
+    // 新存档开着真的新手提示（提示卡 8 秒后按墙钟自己收起）：收起时会把下面手写进 #coach 的测试提示卡一起清掉，量到哪一格全看机器快慢。
+    // 这一步里先换一份「全都看过」的 tut（换了对象，提示系统收起当前那条、不再出新的），步骤末尾换回原来那份；不动别的存档字段
+    await ev(() => {
+      window.__hudTut0 = G.save.tut;
+      const t = Object.assign({}, G.save.tut);
+      for (const id of G.ui.hints().all) t[id] = 1;
+      G.save.tut = t;
+    });
+    await frames(2);
     const probe = () =>
       ev(() => {
         const F = (r) => (G.rectToFrame ? G.rectToFrame(r) : r);
@@ -30523,6 +30684,8 @@ async function touchSteps() {
       G.touch.setPref('size', 'm');
       G.touch.setPref('mirror', false);
       for (const k of ['l', 'r']) document.documentElement.style.removeProperty('--t-safe-' + k);
+      if (window.__hudTut0) G.save.tut = window.__hudTut0; // 换回这一步开头的那份 tut
+      delete window.__hudTut0;
     });
     assert(back.coach, '旁白卡收起后提示卡应回来');
     assert(!bad.length, bad.length + ' 处重叠：' + bad.slice(0, 8).join(' ｜ '));

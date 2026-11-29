@@ -972,9 +972,9 @@
     if (OPEN.chunk !== false) out.chunks = chunkify(ctx.group, ctx.own);
     return out;
   }
-  // ---------- 切块：大网格按 32 m 的格子分成几块，各自算包围球，镜头外的块不画 ----------
+  // ---------- 切块：大网格按 40 m 的格子分成几块，各自算包围球，镜头外的块不画 ----------
   // 静态网格（非实例化，> 6000 个三角形、外接框 > 60 m）：按三角形重心分到格子里，每块一个新的 index（共用顶点数据）。
-  // 实例化网格（> 64 个实例、frustumCulled = false 的那些）：按实例位置分到格子里，每块一个 InstancedMesh。
+  // 实例化网格默认不切（rock-dedupe，见下面）；OPEN.chunkInst = true 时才按实例位置分到格子里（> 64 个实例、frustumCulled = false 的那些）。
   // own：换区时一起释放（切出来的几何体 / 实例化网格不登记会每次进区漏一份）
   function chunkify(group, own) {
     const CH = OPEN.chunkM || 40, stats = { meshes: 0, chunks: 0, inst: 0, ichunks: 0 };
@@ -982,6 +982,9 @@
     for (const m of kids) {
       if (m.userData.noChunk) continue;
       if (m.isInstancedMesh) {
+        // 实例化网格不切（rock-dedupe）：它们本来就有逐实例的远处剔除（icull）；而且建区后的空档任务（成簇的岩石）会把岩石换成新的实例化网格，
+        // 切过的旧块还留在场景里，同一批岩石画两遍、draw / 三角面白花，实例数还跟着 icull 的时机变（bench 高画质两种状态）
+        if (OPEN.chunkInst !== true) continue;
         if (m.count < 64 || m.frustumCulled) continue;
         const g = m.geometry;
         if (!g.boundingSphere) g.computeBoundingSphere();
