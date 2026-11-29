@@ -1721,6 +1721,7 @@
   }
   G.variantRatio = function (id, v) {
     if (!G.SKILL_V[id]) return 1;
+    if (G.SKILL_V[id].o.kind === 'brace') return 0; // 烬甲（brace-buff）：原式只减伤不打人，单体对等不适用（三种的生存对比按实测，见 brace-buff 的提案）
     const prev = G.SKILLS[id];
     const val = (w) => {
       G.SKILLS[id] = G.skillVariant(id, w);

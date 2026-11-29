@@ -17321,7 +17321,7 @@ async function mainBody() {
     return '40 个刻式选一遍再改回，G.SKILLS 深比较不变';
   });
 
-  await step('刻式：单体对等——游戏内 avgHit / useMult / time 算出 58 个比值都在 [0.9, 1.1]（霜环、黑焰按总秒伤 [0.95, 1.05]；磐垒不造成伤害，比值 0）', async () => {
+  await step('刻式：单体对等——游戏内 avgHit / useMult / time 算出 58 个比值都在 [0.9, 1.1]（霜环、黑焰按总秒伤 [0.95, 1.05]；磐垒、烬甲不比伤害，比值 0）', async () => {
     const r = await ev(() => {
       T.arena();
       const s = G.save;
@@ -17342,7 +17342,7 @@ async function mainBody() {
       return rows;
     });
     // 磐垒（2026-11-25 改版，用户定）：守像只扛不打，没有伤害可比，比值应正好是 0（规则 a 不适用）；其余照旧
-    const tank = (x) => x.id === 'colossus' && x.v === 'a';
+    const tank = (x) => (x.id === 'colossus' && x.v === 'a') || x.id === 'brace'; // brace-buff：烬甲只减伤，同样不比单体（比值 0）
     const bad = r.filter((x) => (tank(x) ? x.r !== 0 : x.total ? x.r < 0.95 || x.r > 1.05 : x.r < 0.9 || x.r > 1.1));
     assert(r.length === 58 && !bad.length, '比值超出范围：' + JSON.stringify(bad)); // class-d2b1：+ 四种特殊弹 × A / B；class-d2b2：+ 5 个 × A / B
     return r.map((x) => x.name + ' ' + x.r).join(' / ');
@@ -18228,7 +18228,7 @@ async function mainBody() {
       const keep = {};
       for (const id of G.GEM_SKILLS) keep[id] = G.SKILLS[id];
       // 渊式（c）：电桥带持续；随核跟着黑洞带持续；其余渊式不带
-      const want = { blackhole: 'oabc', vortex: 'o', arc: 'ac', blade: 'b', pyre: 'a', icefall: 'ob', snare: 'oab', scorch: 'a', heartfire: 'oab' }; // class-d2b2：绊雷（每枚 7 秒、最多 3 枚）、燎原（火地）、心火（16 秒）带「持续」 // class-d2b1：铁水弹原式（铁水）、雷楔 A 雷网带「持续」（imbue 批改成装填后不带了） // skill-expand：坠凌带「持续」；skill-batch2：随凌（坠凌 B）也带，重凌（A）一根冰凌不带
+      const want = { blackhole: 'oabc', vortex: 'o', arc: 'ac', blade: 'b', pyre: 'a', icefall: 'ob', snare: 'oab', scorch: 'a', heartfire: 'oab', brace: 'oab' }; // brace-buff：烬甲三种都带「持续」 // class-d2b2：绊雷（每枚 7 秒、最多 3 枚）、燎原（火地）、心火（16 秒）带「持续」 // class-d2b1：铁水弹原式（铁水）、雷楔 A 雷网带「持续」（imbue 批改成装填后不带了） // skill-expand：坠凌带「持续」；skill-batch2：随凌（坠凌 B）也带，重凌（A）一根冰凌不带
       const huwoAura = G.skillVariant('vortex', 'a').kind === 'aura'; // 护涡改成光环之后不吃绵延、也镶不上回响
       if (!huwoAura) want.vortex += 'a';
       const bad = [], echoBad = [];
@@ -22889,7 +22889,7 @@ async function mainBody() {
         G.input.mouse.b[0] = true;
         if (id === 'blackflame') G.input.mouse.b[2] = true; // 黑焰是附带在别的命中上：按住右键普攻
         if (i % 30 === 0) G.input.tap[0] = 0.2; // 每 0.5 秒补按一次：再按类（坍缩 / 掷旋）、手动召唤
-        // class-d2b2：硬接要挨打才有伤害（反震每挡一下震一圈）：每 0.5 秒让目标打你一下；
+        // class-d2b2：烬甲（原来的硬接）的迸烬按挡下的伤害炸：每 0.5 秒让目标打你一下；
         // 心火自己不打人，余烬要有敌人被你打死：每秒用心火的攻击上下文打死一只小怪
         if (id === 'brace' && i % 30 === 15) {
           const g0 = P.god;
@@ -22952,9 +22952,9 @@ async function mainBody() {
     if (out.qOff !== 0) out.bad.push('摘下时还挂着 ' + out.qOff);
     if (out.offGain !== 0) out.bad.push('摘着时还在余响 ' + out.offGain);
     const src = id === 'blackflame' ? 'blackflame' : id;
-    // 磐垒（2026-11-25 改版）：守像只扛不打，没有命中就没有余响，应正好是 0
-    if (id === 'colossus' && v === 'a') {
-      if (by[src] > 0) out.bad.push('磐垒不造成伤害，不该有余响 ' + Math.round(by[src]));
+    // 磐垒（2026-11-25 改版）：守像只扛不打，没有命中就没有余响，应正好是 0；烬甲（brace-buff）原式 / 回火只减伤不打人，同理（迸烬结束时炸开，照常有余响）
+    if ((id === 'colossus' && v === 'a') || (id === 'brace' && v !== 'b')) {
+      if (by[src] > 0) out.bad.push((id === 'brace' ? '烬甲' : '磐垒') + '不造成伤害，不该有余响 ' + Math.round(by[src]));
     } else if (!(by[src] > 0)) out.bad.push('没有余响记到 ' + src);
     for (const k in by) if (k !== id && k !== 'blackflame') out.bad.push('记到了别的技能 ' + k + '（' + (out.foreign || '?') + '）');
     if (id !== 'blackflame' && !(out.mine <= elig * 0.6 * 1.001 + 1)) out.bad.push('余响超过够格命中的 60%：' + out.mine + ' / ' + Math.round(elig));
@@ -24775,7 +24775,7 @@ async function d2b2Steps() {
     return '没有职业 ' + r.n0 + ' 颗（' + r.ids0 + ' 种）；有职业 29 种都掉过';
   });
 
-  await step('D2b-2·绑定：烬卫拿重兵能放硬接 / 燎地 / 心火；夜猎拿双匕能放硬接，拿猎弓能放绊雷 / 跳射；炉匠拿枪能放绊雷；武器不对时放不出来', lvlFree(async () => {
+  await step('D2b-2·绑定：烬卫拿重兵能放烬甲 / 燎地 / 心火；夜猎拿双匕能放烬甲，拿猎弓能放绊雷 / 跳射；炉匠拿枪能放绊雷；武器不对时放不出来', lvlFree(async () => {
     const r = await withCls('guard', () =>
       ev(() => {
         T.arena();
@@ -24877,7 +24877,7 @@ async function d2b2Steps() {
     return '上限 3、7 秒、触发 1.6 米；小雷 ' + r.bomblets + '；钉索 ' + r.stun.join('/') + '；首领减速 ' + r.boss.k;
   }));
 
-  await step('D2b-2·硬接：对着带预警的重击——格挡正面减伤 50%（背后不挡），松手反砍按挡下的伤害加倍；拆招在 0.3 秒窗口里挨打完全免伤、闪到对方身后反刺，按早了照常挨打、之后 1.2 秒不能再招架；首领的预警重击也一样', lvlFree(async () => {
+  await step('D2b-2·烬甲（brace-buff，原来的硬接）：点一下披上 6 秒、受到的伤害 −40%（所有伤害），冷却 15 秒；翻滚不打断，倒下 / 换区域撤掉；回火 8 秒 −25%、打中回 1% 最大生命（每 0.25 秒最多一次）；迸烬 4 秒 −55%、结束时按挡下的伤害炸开一圈', lvlFree(async () => {
     const r = await withCls('guard', () =>
       ev(() => {
         T.lane();
@@ -24885,128 +24885,114 @@ async function d2b2Steps() {
         D2.wield('blade');
         G.debug.god(false);
         P.god = false;
-        G.save.skills.brace = 20;
-        G.save.bar[0] = 'brace';
-        const slam = (e, dmg, lead) => G.telegraph({ shape: 'circle', x: P.x, z: P.z, r: 2.5, dur: lead, dmg, dtype: 'phys', owner: e, cancelIfOwnerDead: true });
-        // 一下重击（预警 0.6 秒）挨了多少：mode = 'none' 不挡 / 'block' 按住格挡（face 朝它 / 背对）/ 'parry' 提前 early 秒按招架
-        // 站位：对方身边 2.2 米、站得住（首领场地里还要在场地内）、离墙远一点的那一侧
-        const spotBy = (e) => {
-          const W = G.world, inA = W.zone.arena && W.inArena(e.x, e.z);
-          for (let k = 0; k < 16; k++) {
-            const a = -Math.PI / 2 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 8);
-            const x = e.x + Math.sin(a) * ((e.r || 0.5) + 1.7), z = e.z + Math.cos(a) * ((e.r || 0.5) + 1.7);
-            if (W.walkable(x, z, 0.9) && (!inA || W.inArena(x, z)) && !W.hazardAt(x, z)) return { x, z };
-          }
-          return { x: e.x - 2.2, z: e.z };
-        };
-        const hitTaken = (e, mode, face, early) => {
-          P.cast = null;
-          P.cds = {};
+        P.iframe = 0;
+        const hit = (amt) => {
           P.iframe = 0;
-          P.life = P.maxLife = 5000;
-          P.mana = P.maxMana = 1e4;
-          const sp = spotBy(e);
-          T.tp(sp.x, sp.z);
-          T.aim(face ? e.x : 2 * P.x - e.x, face ? e.z : 2 * P.z - e.z);
-          const tele = slam(e, 1000, 0.6);
-          // 只算这一下预警重击扣的血（首领醒过来自己出手的不算）
-          let taken = 0;
-          const h0 = G.hurtPlayer;
-          G.hurtPlayer = function (amt, dt, src) {
-            const l0 = P.life, r = h0.apply(this, arguments);
-            if (src === tele) taken += l0 - P.life;
-            return r;
-          };
-          let held = false;
-          const hx = e.x, hz = e.z;
-          for (let i = 0; i < 60; i++) {
-            const t = i / 60;
-            if (e.isBoss) {
-              // 首领钉在原地、不醒（只看这一下预警重击）
-              e.x = hx;
-              e.z = hz;
-              e.awake = false;
-            }
-            if (mode === 'block' && !held) {
-              G.input.tap[0] = 1;
-              G.input.mouse.b[0] = true;
-              held = true;
-            }
-            if (mode === 'parry' && !held && t >= 0.6 - early) {
-              G.input.tap[0] = 1;
-              held = true;
-            }
-            G.tick(1 / 60);
-            G.input.tap[0] = 0;
-          }
-          G.hurtPlayer = h0;
-          G.input.mouse.b[0] = false;
-          const c = G.braceState();
-          D2.run(0.8);
-          // behind：闪过去之后站在对方的另一侧（和起点隔着它）
-          const behind = (P.x - e.x) * (sp.x - e.x) + (P.z - e.z) * (sp.z - e.z) < 0;
-          return { taken: Math.round(taken), moved: +Math.hypot(P.x - sp.x, P.z - sp.z).toFixed(2), behind, k: S.stats.braceCounter, cd: +(P.cds.brace || 0).toFixed(2), wasBrace: !!c };
+          const l0 = P.life;
+          G.hurtPlayer(amt, 'phys', null);
+          const d = l0 - P.life;
+          P.life = P.maxLife;
+          return d;
         };
-        const e = T.mob('brute', 3, 0);
-        out.none = hitTaken(e, 'none');
-        out.front = hitTaken(e, 'block', true);
-        out.back = hitTaken(e, 'block', false);
-        S.stats.braceCounter = 0;
-        const c0 = e.maxHp - e.hp;
-        out.counter = hitTaken(e, 'block', true);
-        out.cdmg = e.maxHp - e.hp - c0;
-        D2.v('brace', 'b');
-        const s0 = Object.assign({}, S.stats);
-        out.parry = hitTaken(e, 'parry', true, 0.15);
-        out.parries = (S.stats.parries || 0) - (s0.parries || 0);
-        out.blink = (S.stats.parryBlink || 0) - (s0.parryBlink || 0);
-        out.early = hitTaken(e, 'parry', true, 0.55); // 按早了：窗口已经关了才落下
-        out.whiff = (S.stats.parryWhiff || 0) - (s0.parryWhiff || 0);
-        // 招架后 1.2 秒内再按不起手
-        P.cds.brace = 0;
-        D2.cast('brace', e.x, e.z, 40);
-        const cd1 = P.cds.brace, n1 = S.stats.braceStarts;
-        G.input.tap[0] = 1;
+        P.life = P.maxLife;
+        // 原式：不开时挨一下 / 开着挨一下（同样的伤害）
+        D2.v('brace', 'o');
+        const base = hit(200);
+        P.cds = {};
+        D2.cast('brace', P.x + 3, P.z, 30);
+        const g = G.guardState();
+        out.on = !!g;
+        out.dur = g ? +g.dur.toFixed(2) : 0;
+        out.cd = +(P.cds.brace || 0).toFixed(2);
+        out.ratio = +(hit(200) / base).toFixed(3);
+        out.terrain = (() => { P.iframe = 0; const l0 = P.life; G.hurtPlayer(200, 'fire', null); const d = l0 - P.life; P.life = P.maxLife; return d; })();
+        // 翻滚不打断
+        G.input.tapDodge = 1;
         G.tick(1 / 60);
-        G.input.tap[0] = 0;
-        out.lock = cd1 > 0.6 && S.stats.braceStarts === n1;
-        D2.run(1.2);
-        G.clearEnemies();
-        // 首领的预警重击：熔渣巨像当施放者
+        G.input.tapDodge = 0;
+        D2.run(0.6);
+        out.afterRoll = !!G.guardState();
+        // 6 秒后自己掉
+        D2.run(6);
+        out.off = !G.guardState();
+        out.ratioOff = +(hit(200) / base).toFixed(3);
+        // 冷却：刚放完再按放不出来
+        out.recast = (() => {
+          const n0 = S.stats.guardCasts || 0;
+          P.mana = P.maxMana;
+          G.input.tap[0] = 1;
+          G.tick(1 / 60);
+          G.input.tap[0] = 0;
+          D2.run(0.4);
+          return (S.stats.guardCasts || 0) - n0;
+        })(); // 不走 D2.cast（它会清冷却）
+        out.cdLeft = +(P.cds.brace || 0).toFixed(2);
+        // 换区域撤掉
+        P.cds = {};
+        D2.cast('brace', P.x + 3, P.z, 30);
+        out.onAgain = !!G.guardState();
         G.enterZone(0, 1);
-        D2.wield('blade');
-        P.god = false;
         G.debug.god(false);
-        const b = S.boss;
-        b.awake = false; // 只挨这一下预警重击：首领自己不出手
-        b.atkCd = 1e9;
-        b.speed = 0;
-        P.graceT = 999;
-        D2.v('brace', 'o');
-        out.bossNone = hitTaken(b, 'none');
-        out.bossBlock = hitTaken(b, 'block', true);
+        P.god = false;
+        out.zoneOff = !G.guardState();
+        T.lane();
+        D2.wield('blade');
+        // 回火：8 秒 −25%；打中回血（每 0.25 秒最多一次）
+        D2.v('brace', 'a');
+        P.cds = {};
+        D2.cast('brace', P.x + 3, P.z, 30);
+        const ga = G.guardState();
+        out.aDur = ga ? +ga.dur.toFixed(2) : 0;
+        out.aRatio = +(hit(200) / base).toFixed(3);
+        const e = T.mob('husk', 1.2, 0);
+        P.life = P.maxLife * 0.5;
+        const l0 = P.life;
+        const ctx = G.skillCtx('rend');
+        G.hitEnemy(e, ctx, 1, {});
+        G.hitEnemy(e, ctx, 1, {}); // 同一时刻第二下：不再回
+        out.heal1 = +((P.life - l0) / P.maxLife * 100).toFixed(2);
+        D2.run(0.3);
+        const l1 = P.life;
+        G.hitEnemy(e, ctx, 1, {});
+        out.heal2 = +((P.life - l1) / P.maxLife * 100).toFixed(2);
+        P.life = P.maxLife;
+        G.clearEnemies();
+        D2.run(8.2);
+        // 迸烬：4 秒 −55%，结束时炸开：3 米内的挨到，4 米外的挨不到；倍率按挡下的伤害
         D2.v('brace', 'b');
-        out.bossParry = hitTaken(b, 'parry', true, 0.15);
-        out.bossIn = G.world.inArena(P.x, P.z) && G.world.walkable(P.x, P.z, 0.4);
+        P.cds = {};
+        const near = T.mob('husk', 2.2, 0), far = T.mob('husk', -4.2, 0);
+        D2.cast('brace', P.x + 3, P.z, 30);
+        const gb = G.guardState();
+        out.bDur = gb ? +gb.dur.toFixed(2) : 0;
+        out.bRatio = +(hit(200) / base).toFixed(3);
+        hit(P.maxLife * 0.3); // 挡下一大下：炸开的倍率跟着涨
+        const b0 = S.stats.guardBursts || 0;
+        const hpN = near.hp, hpF = far.hp;
+        D2.run(4.2);
+        out.burst = (S.stats.guardBursts || 0) - b0;
+        out.k = S.stats.guardBurstK;
+        out.nearHit = near.hp < hpN;
+        out.farHit = far.hp < hpF;
+        G.clearEnemies();
         D2.v('brace', 'o');
-        G.enterZone(0, 1);
+        P.life = P.maxLife;
         G.debug.god(true);
         return out;
       })
     );
-    const half = (a, b) => Math.abs(a.taken / b.taken - 0.5) < 0.03;
-    assert(r.none.taken > 100 && half(r.front, r.none) && r.back.taken === r.none.taken, '格挡应只挡正面、减伤 50%：' + JSON.stringify([r.none, r.front, r.back]));
-    assert(r.counter.k > 1.7 && r.cdmg > 0, '松手应反砍、倍率按挡下的伤害加：' + JSON.stringify(r.counter) + ' ' + r.cdmg);
-    assert(r.parry.taken === 0 && r.parries === 1 && r.blink === 1 && r.parry.behind, '拆招应免伤并闪到身后：' + JSON.stringify(r.parry));
-    assert(r.early.taken === r.none.taken && r.whiff === 1 && r.lock, '按早了应照常挨打，之后 1.2 秒不能再招架：' + JSON.stringify(r.early) + ' lock ' + r.lock);
-    assert(half(r.bossBlock, r.bossNone) && r.bossParry.taken === 0 && r.bossIn, '首领的预警重击也应能挡 / 招架，闪过去不出场地：' + JSON.stringify([r.bossNone, r.bossBlock, r.bossParry, r.bossIn]));
-    return '不挡 ' + r.none.taken + ' / 正面 ' + r.front.taken + ' / 背后 ' + r.back.taken + '；反砍 ×' + r.counter.k.toFixed(2) + '；拆招 0（身后），按早 ' + r.early.taken + '；首领 ' + r.bossNone.taken + ' / ' + r.bossBlock.taken + ' / ' + r.bossParry.taken;
+    assert(r.on && r.dur === 6 && r.cd > 14 && Math.abs(r.ratio - 0.6) < 0.03, '原式：6 秒、冷却 15 秒、受到的伤害 −40%：' + JSON.stringify(r));
+    assert(r.terrain > 0 && r.afterRoll && r.off && Math.abs(r.ratioOff - 1) < 0.03, '翻滚不打断、6 秒后掉、掉了照常挨打：' + JSON.stringify(r));
+    assert(r.recast === 0 && r.cdLeft > 7 && r.onAgain && r.zoneOff, '冷却中放不出来；换区域撤掉：' + JSON.stringify(r));
+    assert(r.aDur === 8 && Math.abs(r.aRatio - 0.75) < 0.03 && Math.abs(r.heal1 - 1) < 0.05 && Math.abs(r.heal2 - 1) < 0.05, '回火：8 秒 −25%、打中回 1%（同一时刻只回一次）：' + JSON.stringify(r));
+    assert(r.bDur === 4 && Math.abs(r.bRatio - 0.45) < 0.03 && r.burst === 1 && r.nearHit && !r.farHit && r.k > 1.3 && r.k <= 4.2, '迸烬：4 秒 −55%、结束时炸开一圈、倍率按挡下的伤害：' + JSON.stringify(r));
+    return '原式 ×' + r.ratio + '（' + r.dur + ' 秒，冷却 ' + r.cd + '）；回火 ×' + r.aRatio + '、回 ' + r.heal1 + '%；迸烬 ' + r.bDur + ' 秒，炸开 ×' + r.k;
   }));
 
-  await step('D2b-2·位移：跳射往后跳 4 米，撞墙 / 场地边就停；燎地（skill-rework 起远程）原地不动（五个首领场地 + 余烛殿，每个场地 8 个方向 × 贴着边 / 离边 2.2 米）；坠星裂谷的虚空边上也停；拆招闪到对方身后，站不住或出了场地就原地', lvlFree(async () => {
+  await step('D2b-2·位移：跳射往后跳 4 米，撞墙 / 场地边就停；燎地（skill-rework 起远程）原地不动（五个首领场地 + 余烛殿，每个场地 8 个方向 × 贴着边 / 离边 2.2 米）；坠星裂谷的虚空边上也停', lvlFree(async () => {
     const r = await withCls('hunt', () =>
       ev(() => {
-        const W = G.world, P = G.player, S = G.state, out = { rooms: [], bad: [], blinkN: 0, stayN: 0 };
+        const W = G.world, P = G.player, S = G.state, out = { rooms: [], bad: [] };
         const edgeFrom = (c, ang, back) => {
           let d = 0;
           const ok = (dd) => W.inArena(c.x + Math.sin(ang) * dd, c.z + Math.cos(ang) * dd) && W.walkable(c.x + Math.sin(ang) * dd, c.z + Math.cos(ang) * dd, 0.5);
@@ -25039,33 +25025,12 @@ async function d2b2Steps() {
             T.tp(p.x, p.z);
             D2.cast('scorch', p.x + Math.sin(ang) * 6, p.z + Math.cos(ang) * 6, 50);
             maxS = Math.max(maxS, check(tag + ' 方向 ' + k, 'scorch', p.x, p.z));
-            // 拆招：对方站在边上（离边 0.6 米），你在里面 2 米；闪到它身后不能出场地 / 进墙
-            if (k < 8) {
-              D2.v('brace', 'b');
-              const q = edgeFrom(c, ang, 0.6), e = T.mob('brute', 0, 0);
-              e.x = q.x;
-              e.z = q.z;
-              T.tp(q.x - Math.sin(ang) * 2, q.z - Math.cos(ang) * 2);
-              P.cds = {};
-              P.iframe = 0;
-              D2.cast('brace', e.x, e.z, 3);
-              const b0 = S.stats.parryBlink || 0, s0 = S.stats.parryStay || 0;
-              P.god = false;
-              G.hurtPlayer(10, 'phys', e);
-              P.god = true;
-              if ((S.stats.parryBlink || 0) > b0) out.blinkN++;
-              if ((S.stats.parryStay || 0) > s0) out.stayN++;
-              if (!W.inArena(P.x, P.z) || !W.walkable(P.x, P.z, 0.45)) out.bad.push(tag + ' 拆招 ' + k + '：' + JSON.stringify({ inA: W.inArena(P.x, P.z), walk: W.walkable(P.x, P.z, 0.45) }));
-              D2.run(0.6);
-              G.clearEnemies();
-              D2.v('brace', 'o');
-            }
             n++;
           }
           out.rooms.push(tag + ':' + n + '/' + maxL.toFixed(2) + '/' + maxS.toFixed(2));
         };
         G.debug.god(true);
-        // 空地上：跳满 4 米；燎地原地不动（skill-rework）；拆招闪到身后
+        // 空地上：跳满 4 米；燎地原地不动（skill-rework）
         T.lane();
         D2.wield('huntbow');
         let x0 = P.x;
@@ -25113,9 +25078,8 @@ async function d2b2Steps() {
     assert(Math.abs(r.openLeap - 4) < 0.12 && Math.abs(r.openDash) < 0.05, '空地上应跳满 4 米、燎地原地不动：' + JSON.stringify(r));
     assert(!r.bad.length, '跳出场地、进了墙或燎地动了：' + r.bad.slice(0, 4).join(' ｜ '));
     assert(r.rooms.length === 6 && r.rooms.every((s) => +s.split(':')[1].split('/')[0] >= 12), '每个场地至少测到 12 次：' + r.rooms.join(' '));
-    assert(r.blinkN + r.stayN >= 40 && r.stayN > 0, '拆招在场地边上应有站不住原地反刺的情况：' + JSON.stringify({ b: r.blinkN, s: r.stayN }));
     assert(+r.rift.split('/')[0] >= 12, '坠星裂谷的边测得太少：' + r.rift);
-    return '空地 ' + r.openLeap + ' / ' + r.openDash + ' 米；' + r.rooms.join(' ') + '；裂谷 ' + r.rift + '；拆招 闪 ' + r.blinkN + ' / 原地 ' + r.stayN;
+    return '空地 ' + r.openLeap + ' / ' + r.openDash + ' 米；' + r.rooms.join(' ') + '；裂谷 ' + r.rift;
   }));
 
   await step('D2b-2·心火：持续 16 秒（再按从头计时），40% 物理转火（和化元不叠：已经是火的算在里面）；打死的敌人炸成余烬（每秒最多 6 次）；护火每次近战命中叠一层减伤（最多 8 层）；连烬接着炸一代；换下重兵就灭', lvlFree(async () => {
@@ -25386,9 +25350,14 @@ async function d2b2Steps() {
         if (raw.supports.indexOf('splash') < 0) raw.supports.push('splash');
         for (const id of Object.keys(raw.sockets)) raw.sockets[id] = (raw.sockets[id] || []).map((x) => (x === 'splash' ? null : x));
         raw.sockets.scorch = ['splash', null, null];
+        // brace-buff：烬甲哪种刻式都不是投射物，镶着的贯穿也照样静默取下
+        raw.skills.brace = Math.max(1, raw.skills.brace || 0);
+        if (raw.supports.indexOf('pierce') < 0) raw.supports.push('pierce');
+        for (const id of Object.keys(raw.sockets)) if (id !== 'scorch') raw.sockets[id] = (raw.sockets[id] || []).map((x) => (x === 'pierce' ? null : x));
+        raw.sockets.brace = ['pierce', null, null];
         load(JSON.stringify(raw));
         const S = G.save;
-        out[cls] = [!!S.clsLock.shadestep, !!S.clsLock.whirl, S.skills.shadestep > 0 && S.skills.whirl > 0, S.sockets.scorch.join(), S.supports.indexOf('splash') >= 0, JSON.stringify(G.sockDropped)].join('|');
+        out[cls] = [!!S.clsLock.shadestep, !!S.clsLock.whirl, S.skills.shadestep > 0 && S.skills.whirl > 0, S.sockets.scorch.join(), S.supports.indexOf('splash') >= 0, JSON.stringify(G.sockDropped)].join('|') + '|' + S.sockets.brace.join();
       }
       // 还原：localStorage 放回原样，再读一次档让存档分栏的状态（当前栏）跟 localStorage 对上，然后把内存里的存档换回原来那份
       localStorage.clear();
@@ -25401,8 +25370,8 @@ async function d2b2Steps() {
       out.back = G.save.cls === undefined && JSON.stringify(G.save.skills) === JSON.stringify(JSON.parse(base).skills);
       return out;
     });
-    assert(l.guard === 'true|false|true|,,|true|[]', '烬卫读档：影步连斩锁定（还学着）、溅击取下不提示：' + JSON.stringify(l));
-    assert(l.hunt === 'false|true|true|,,|true|[]', '夜猎读档：旋风斩锁定（还学着）、溅击取下不提示：' + JSON.stringify(l));
+    assert(l.guard === 'true|false|true|,,|true|[]|,,', '烬卫读档（brace-buff：烬甲上的贯穿也静默取下）：影步连斩锁定（还学着）、溅击取下不提示：' + JSON.stringify(l));
+    assert(l.hunt === 'false|true|true|,,|true|[]|,,', '夜猎读档：旋风斩锁定（还学着）、溅击取下不提示：' + JSON.stringify(l));
     assert(l.back, '读档完应还原 harness 的存档（没有职业）：' + JSON.stringify(l));
     return '刃 / 战锤 / 太刀 ' + r.blade.split('|')[1] + '；双匕 ' + r.daggers.split('|')[2] + '；' + r.who + '；读档锁定 / 溅击静默取下';
   }));

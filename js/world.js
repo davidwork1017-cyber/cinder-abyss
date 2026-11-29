@@ -34292,6 +34292,25 @@
       vsNow(VSH.bar, _dc.r, _dc.g, _dc.b, 0.1 + 0.25 * q, 0.2, 0);
     }
   }
+  // 烬甲开着时人物轮廓光（每个实体自己的 uRim，不新建材质）上叠一层暖色：一眼看得出「开着」，又不罩住人；最后 1 秒跟着碎片一闪一闪。
+  // 每帧先扣掉上一帧加的量再加这一帧的（和受击轮廓闪各加各的，互不影响）；关了就全扣回
+  const _grAdd = new T.Color(0), _grCol = new T.Color();
+  let grEnt = null;
+  function guardRim(ent, Gd, t) {
+    if (grEnt && grEnt.uRim) {
+      const u = grEnt.uRim.value;
+      u.r = Math.max(0, u.r - _grAdd.r); u.g = Math.max(0, u.g - _grAdd.g); u.b = Math.max(0, u.b - _grAdd.b);
+    }
+    _grAdd.setRGB(0, 0, 0);
+    grEnt = null;
+    if (!Gd || !ent || ent.removed || !ent.uRim) return;
+    const fade = Math.min(1, (Gd.dur - Gd.t) / 0.2 + 0.2), blink = Gd.t < 1 ? 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(t * 18)) : 1;
+    _grCol.set(0xff9a4a).convertSRGBToLinear().multiplyScalar(1.5 * fade * blink);
+    _grAdd.copy(_grCol);
+    ent.uRim.value.add(_grAdd);
+    grEnt = ent;
+  }
+  W.guardRimInfo = () => (grEnt ? +_grAdd.r.toFixed(3) : 0); // 测试用
   W.d2b2Draw = function () {
     if (!PF.vShape || !G.mineState) return;
     const t = G.state ? G.state.time : 0, lo = qualId === 'low';
@@ -34351,10 +34370,11 @@
     // 烬甲（brace-buff）：身边一圈慢慢绕着转的暗橙余烬碎片（腰到肩那么高，两层错开），脚下一道很淡的暖色细圈；只画碎片和细边，不罩住人。
     // 最后 1 秒碎片一闪一闪（快到时间）；迸烬按挡下的多少碎片越来越亮
     const Gd = G.guardState ? G.guardState() : null;
+    guardRim(ent, Gd, t);
     if (Gd) {
       const left = Gd.t, fade = Math.min(1, (Gd.dur - left) / 0.2 + 0.2), blink = left < 1 ? 0.55 + 0.45 * Math.sin(t * 18) : 1;
       const glow = Gd.mech === 'burst' ? Math.min(1, Gd.blocked / Math.max(1, P.maxLife) * 4) : 0;
-      const n = lo ? 6 : 10, h0 = (ent.height || 1.8) * 0.45;
+      const n = lo ? 8 : 10, h0 = (ent.height || 1.8) * 0.45;
       for (let i = 0; i < n; i++) {
         const ring = i & 1, a = (i / n) * TAU + t * (ring ? -0.9 : 1.2), r = ring ? 0.62 : 0.72, y = h0 + (ring ? 0.42 : 0) + 0.06 * Math.sin(t * 3 + i);
         _kvp.set(P.x + Math.sin(a) * r, y, P.z + Math.cos(a) * r);
