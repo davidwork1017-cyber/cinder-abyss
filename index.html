@@ -135,7 +135,7 @@
   <div class="death-inner">
     <div class="death-title">你倒下了</div>
     <div class="death-rule"></div>
-    <div class="death-sub">余烬未冷 · 即将在区域入口重燃</div>
+    <div class="death-sub">即将在区域入口重燃</div>
   </div>
 </div>
 
@@ -163,14 +163,14 @@
 <div id="intro">
   <div class="intro-card">
     <div class="intro-title">烬渊</div>
-    <div class="intro-sub">余烬未冷</div>
+    <div class="intro-sub">基本操作</div>
     <div class="intro-keys">
       <div><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span>移动</div>
       <div><span><kbd>右键</kbd></span>武器普攻（近战是连招）</div>
       <div><span><kbd>左键</kbd><kbd>Q</kbd><kbd>E</kbd></span>朝准星施放技能</div>
       <div><span><kbd>空格</kbd></span>翻滚闪避</div>
     </div>
-    <p>沿着路一直向前，击败盘踞在尽头的首领。<br>装备、通货、宝石和天赋，会在用得上的时候再告诉你。</p>
+    <p>沿着路一直走，打倒尽头的首领。<br>装备、通货、宝石和天赋，会在用得上的时候再告诉你。</p>
     <button type="button" id="intro-go" class="btn primary" tabindex="-1">开始<kbd>Enter</kbd></button>
     <div class="intro-foot">随时按 <kbd>H</kbd> 查看完整帮助</div>
   </div>
@@ -235,7 +235,7 @@
       <button type="button" class="m-btn" tabindex="-1" id="t-story" data-tact="story"><b>开场故事</b></button>
       <button type="button" class="m-btn" tabindex="-1" data-tact="settings"><b>设置</b></button>
       <button type="button" class="m-btn" tabindex="-1" data-tact="help"><b>操作说明</b></button>
-      <div class="t-wait">余烬正在点燃……</div>
+      <div class="t-wait">正在载入……</div>
     </div>
     <div class="m-host" id="t-view"></div>
   </div>
@@ -274,14 +274,16 @@
 <script src="js/vfx.js"></script>
 <script src="js/items.js"></script>
 <script src="js/world.js"></script>
-<!-- 实验（默认不加载、不改任何行为）：js/pixel.js 像素 + 暗色地牢画面，js/openmap.js 开放式第 1 区。
-     加载条件：网址参数（?px= / ?openmap=1）或「设置 → 实验」的开关（存在这台设备上：localStorage 'cinder-abyss-lab' = { px, map }，
-     两个都关时没有这个键；不进存档）；?proto=1 这一次两个都开，?proto=0 两个都关（都不改设置）。window.CA_LAB 记着这一次实际加载了哪个 -->
+<!-- 像素画面（style-pixel）：js/pixel.js，默认开。开放式荒原（map-open）：js/openmap.js，第 1 区灰烬荒原默认就是开放式地图。
+     设置存在这台设备上（localStorage 'cinder-abyss-lab'：只记和默认不一样的，px: false = 像素关，map: false = 开放式荒原关；两个都是默认时没有这个键；不进存档。
+     老设备上的 { px: true } / { map: true } 就是默认）。网址（这一次，不改设置）：?px=0 关像素、?px=a|b|c|d 选预设；?openmap=0 / ?openmap=1 关 / 开开放式荒原；
+     ?proto=1 两个都开（第 1 区固定种子 808）；?proto=0 关像素。
+     window.CA_LAB 记着这一次实际加载了哪个（url：这一次由网址决定） -->
 <script>(function () {
   var q = location.search, o = {};
   try { o = JSON.parse(localStorage.getItem('cinder-abyss-lab') || 'null') || {}; } catch (e) {}
-  var p0 = /[?&]proto=0\b/.test(q), p1 = /[?&]proto=1\b/.test(q);
-  var L = (window.CA_LAB = { px: !p0 && (p1 || /[?&]px=(?!0(&|$))/.test(q) || o.px === true), map: !p0 && (p1 || /[?&]openmap=1\b/.test(q) || o.map === true), url: p0 || p1 });
+  var p0 = /[?&]proto=0\b/.test(q), p1 = /[?&]proto=1\b/.test(q), m0 = /[?&]openmap=0\b/.test(q), m1 = /[?&]openmap=1\b/.test(q);
+  var L = (window.CA_LAB = { px: p1 || /[?&]px=(?!0(&|$))/.test(q) || (!p0 && !/[?&]px=0(&|$)/.test(q) && o.px !== false), map: p1 || m1 || (!m0 && o.map !== false), url: p0 || p1 || m0 || m1 || /[?&]px=/.test(q) });
   if (L.px) document.write('<script src="js/pixel.js"><\/script>');
   if (L.map) document.write('<script src="js/openmap.js"><\/script>');
 })();</script>

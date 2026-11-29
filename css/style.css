@@ -3147,6 +3147,7 @@ body.alt-on #quest .q-h { display: none; }
 .ibox.r3.unk > .ico { filter: brightness(0.15) sepia(1) hue-rotate(-20deg); opacity: 0.7; }
 .ic-line.aff.uq { color: #ffc58a; }
 .ic-rng { margin-left: 4px; font-style: normal; font-size: 11px; color: #9a7a5c; }
+.ic-rng.in { margin-left: 0; }
 .ic-perf { display: flex; align-items: center; gap: 8px; margin: 6px 12px 2px; font-size: 12px; color: #d9b68e; }
 .ic-perf b { color: #ffb066; font-size: 13px; }
 .ic-perf i { flex: 1; height: 4px; background: #2a1a10; border: 1px solid #4a2c16; position: relative; }
@@ -4211,6 +4212,13 @@ body.paused #reticle, body.paused #coach { display: none; }
 .tn.clsn .shape { stroke: #fff1d2; stroke-width: 3; }
 .tl.cls { font-size: 20px; font-weight: 700; fill: var(--c); paint-order: stroke; stroke: #0b0806; stroke-width: 4px; }
 .cell.cls-off { filter: grayscale(0.6); }
+/* 装备等级（item-level）：等级不够的格子变灰、角上的物品等级标红；穿着但暂不生效的卡片词缀行压暗 */
+.cell.lvl-off, .eq.lvl-off { filter: grayscale(0.6); }
+.cell.lvl-off .c-ilvl, .eq.lvl-off .c-ilvl { color: #ff8a76; }
+.ic-need { padding: 0 12px 4px; font-size: 12px; line-height: 18px; color: #d9b98a; }
+.ic-need.off { color: #ff9a86; }
+.icard.lvl-idle .ic-line, .icard.lvl-idle .ic-uq, .icard.lvl-idle .ic-perf { opacity: 0.5; }
+.icard.lvl-idle .ic-line.live { opacity: 1; }
 .sh-tabs { display: flex; gap: 6px; margin: 2px 0 8px; }
 .sh-tab { min-width: 40px; height: 26px; padding: 0 8px; font-size: 12.5px; color: var(--dim); background: #110c09; border: 1px solid var(--line); border-radius: 2px; cursor: pointer; }
 .sh-tab em { margin-left: 4px; font-style: normal; font-size: 11px; color: var(--faint); }

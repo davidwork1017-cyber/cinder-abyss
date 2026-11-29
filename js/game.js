@@ -733,6 +733,10 @@
     const hadVar = Object.keys(s.variants).length > 0 || Object.keys(G.VARIANTS).some((id) => s.skills[id] >= G.VARIANT_LVL);
     s.varNote = !s.tut.variant2 && ((oldGen && hadVar) || raw.varNote === true);
     G.variantRedone = s.varNote ? 1 : 0;
+    // 改版说明（读档后弹一次的那类提示）已经删掉（copy-pass）：这些「说明还没看过」的标记只剩旧键，写回一律 false。
+    // 迁移本身照做；G.weaponMigrated / G.bowMigrated 这些只记这次读档有没有迁移过（测试看它们），界面不再读
+    s.twinMig = s.bowMig = s.xzMig = false;
+    s.rqNote = s.wsNote = s.bhNote = s.stNote = s.dhNote = s.hxNote = s.imbNote = s.varNote = false;
     // 身上 / 背包里已有的烬铸武器也算拾到过（旧数据缺图鉴时补上）
     for (const it of s.bag.concat(s.equip.weapon ? [s.equip.weapon] : [])) if (it.rarity === 3) noteUnique(it, s);
     // 渊契图鉴：同上，只认 G.RELICS 的 id 和保底的键（渊契 id、'seal'）；旧存档没有这一项就是空的。
@@ -1284,8 +1288,53 @@
     return null;
   };
   G.canCast = (id) => !G.castBlock(id);
-  // 能不能装上这件物品（只限制武器：别的职业的武器装不上）
-  G.canEquip = (it) => !G.offClassItem(it);
+  // 装备等级（item-level）：需要等级 = 物品等级 − ITEM_LVL_OVER（落在 1…60 级），角色等级不够装不上。
+  // 60 级封顶：层级 3 起的掉落物品等级 61–80（余烛殿 62 / 82 / 102），不封顶的话谁都穿不上。
+  // 规则出来之前就穿在身上的不卸、暂不生效（G.liveGear）：护甲、首饰、渊契什么都不给；武器照样拿在手里（类型、普攻、
+  // 武器技、模型都不变），伤害按 min(物品等级, 角色等级 + 5) 的同类普通武器算（平均成色、隐含属性取中值、没有词缀），
+  // 烬铸技和机制不生效。升到需要的等级后自动生效。存档不变：全由物品等级和角色等级推出来
+  G.ITEM_LVL_OVER = 5;
+  G.itemNeedLvl = (it) => G.clamp((Math.round(it && it.ilvl) || 1) - G.ITEM_LVL_OVER, 1, MAX_LEVEL);
+  // 测试开关（G.debug.lvlFree）：量别的东西的老步骤给低等级角色穿高等级装备时打开，等级要求整个不算
+  G.lvlFree = false;
+  // 这件物品对（等级 lvl 的）角色来说等级是不是不够
+  G.lvlOff = (it, lvl) => !!it && !G.lvlFree && (lvl === undefined ? (G.save && G.save.level) || 1 : lvl) < G.itemNeedLvl(it);
+  // 能不能装上这件物品：别的职业的武器、等级不够的装备都装不上
+  G.canEquip = (it) => !G.offClassItem(it) && !G.lvlOff(it);
+  // 等级不够、暂不生效的武器的替身：同类普通武器，物品等级 min(原物品等级, 角色等级 + 5)，平均成色，隐含属性中值，没有词缀。
+  // 同一把武器、同一个等级反复问时返回同一个对象（每帧都要读）
+  let siSrc = null, siObj = null;
+  G.standInWeapon = function (w, lvl) {
+    const L = lvl === undefined ? (G.save && G.save.level) || 1 : lvl;
+    const cap = Math.max(1, Math.min(Math.round(w.ilvl) || 1, L + G.ITEM_LVL_OVER));
+    const bi = G.BASES.weapon[w.baseIdx | 0] ? w.baseIdx | 0 : 0;
+    if (siSrc === w && siObj && siObj.ilvl === cap && siObj.baseIdx === bi) return siObj;
+    const base = G.BASES.weapon[bi];
+    const bn = base.names[Math.min(G.nameTier(cap), base.names.length - 1)];
+    const si = {
+      uid: w.uid, slot: 'weapon', baseIdx: bi, baseName: bn, name: bn, rarity: 0, ilvl: cap, armour: 0,
+      imp: base.imp ? { stat: base.imp.stat, v: G.impMid(base.imp, cap) } : null,
+      affixes: [], wbase: G.weaponBaseDmg(bi, cap), standIn: true,
+    };
+    G.refreshWeapon(si);
+    siSrc = w;
+    siObj = si;
+    return si;
+  };
+  // 身上这个部位此刻生效的装备：等级够的原样返回；等级不够的武器返回替身，其余部位返回 null。凡是按装备算数值的地方都读它，
+  // 只看武器类型（普攻、远程量表、职业）和模型的地方照旧读 save.equip
+  G.liveGear = function (slot) {
+    const it = G.save && G.save.equip && G.save.equip[slot];
+    if (!it) return null;
+    if (!G.lvlOff(it)) return it;
+    return slot === 'weapon' ? G.standInWeapon(it) : null;
+  };
+  G.liveWeapon = () => G.liveGear('weapon');
+  // 身上等级不够、暂不生效的装备件数（save 缺省 = 当前存档）
+  G.lvlOffCount = (save) => {
+    const S = save || G.save;
+    return S && S.equip ? G.SLOTS.filter((k) => S.equip[k] && G.lvlOff(S.equip[k], S.level)).length : 0;
+  };
   // 「自动分解其他职业武器」（T36）会不会分掉这件：别的职业的武器，普通 / 魔法 / 稀有，没锁定。
   // 烬铸、渊契（固定掉落）永远不分；本职业的、没有职业时都不分。开关和来源（自己丢下的不分）在 G.pickup 里看
   G.offClsScrap = (it) => !!(it && it.slot === 'weapon' && it.rarity >= 0 && it.rarity <= 2 && !it.lk && !it.uq && !it.rq && G.offClassItem(it));
@@ -1410,7 +1459,7 @@
     if (!S.equip.weapon) {
       let best = -1;
       S.bag.forEach((it, i) => {
-        if (it.slot !== 'weapon' || G.offClassItem(it, cls)) return;
+        if (it.slot !== 'weapon' || G.offClassItem(it, cls) || G.lvlOff(it)) return;
         const b = best >= 0 ? S.bag[best] : null;
         if (!b || it.ilvl > b.ilvl || (it.ilvl === b.ilvl && it.rarity > b.rarity)) best = i;
       });
@@ -1567,7 +1616,7 @@
   G.variantRelicOn = function (id) {
     const V = G.VARIANTS[id] && G.VARIANTS[id].c, eq = G.save && G.save.equip;
     if (!V || !eq) return false;
-    const it = eq[G.RELICS[V.relic].slot];
+    const it = G.liveGear(G.RELICS[V.relic].slot); // 等级不够、暂不生效的渊契不解锁
     return !!(it && it.rarity === 4 && it.rq === V.relic);
   };
   const isVar = (id, v) => v === 'o' || v === 'a' || v === 'b' || (v === 'c' && !!G.VARIANTS[id] && !!G.VARIANTS[id].c);
@@ -1789,7 +1838,7 @@
       for (const k in stats) S[k] = (S[k] || 0) + stats[k];
     };
     for (const slot of G.SLOTS) {
-      const it = save.equip[slot];
+      const it = G.liveGear(slot); // 等级不够的装备暂不生效（武器换成替身）
       if (it) add(G.itemStats(it));
     }
     const gearLife = S.life;
@@ -1832,7 +1881,7 @@
       P.mana = Math.min(P.mana, P.maxMana);
     }
     // 手里烬铸武器的机制（blade 残刃 / tri 三相共鸣 / soul 魂火轮回），没有时 null
-    const w = save.equip.weapon;
+    const w = G.liveWeapon();
     P.uMech = w && w.rarity === 3 && G.UNIQUES[w.uq] ? G.UNIQUES[w.uq].mech : null;
     if (P.ent && !dry) G.world.setPlayerGear(save.equip); // 手里的武器模型跟着装备走
     return P;
@@ -1989,7 +2038,7 @@
     return (base && base.wskill && G.SKILLS[base.wskill] && base.wskill) || null;
   };
   G.weaponSkill = function () {
-    return G.weaponSkillOf(G.save && G.save.equip && G.save.equip.weapon);
+    return G.weaponSkillOf(G.save && G.save.equip && G.liveWeapon());
   };
   // 武器技共用一个冷却：换了武器技（换了另一类武器）时，把上一个武器技剩下的冷却按比例带到新的武器技上，
   // 免得在两类武器之间来回换就能连放。换装（commit）和每帧开头各对一次；同类武器之间换本来就是同一个 id
@@ -2020,7 +2069,7 @@
     const sk = G.SKILLS[id];
     if (!sk || !sk.weaponOnly) return 1;
     if (sk.tags.indexOf('attack') >= 0) return G.gemFloor();
-    const w = G.save.equip.weapon;
+    const w = G.liveWeapon();
     return G.clamp(Math.round((w ? w.ilvl : 1) * 0.75), 1, MAX_GEM_LEVEL);
   };
   // 元素伤害加成最高的元素（法术型武器技用它）；都一样高时取 def
@@ -2093,7 +2142,7 @@
   G.basicShots = function (sk) {
     const b = G.SKILLS[sk.basicOf || G.roundBasicId(sk)]; // 特殊弹（class-d2b1）按手里那把枪的右键折算
     if (!b) return 1;
-    const wp = G.weaponStats(G.save.equip.weapon);
+    const wp = G.weaponStats(G.liveWeapon());
     return ((sk.basicSec || sk.gunSec) * (P.speedMult || 1) * (wp.aps > 0 ? wp.aps : 1)) / b.time;
   };
   // 攻击技能实际的武器倍率：按普攻折算的 = 普攻的 wm × 折算的发数，其余就是 wm
@@ -2107,7 +2156,7 @@
     if (lvl === undefined) lvl = sk.weaponOnly ? G.weaponSkillLevel(id) : G.skillLvl(id) || 1;
     const out = {};
     if (sk.wm && sk.kind !== 'summon') {
-      const wp = G.weaponStats(G.save.equip.weapon);
+      const wp = G.weaponStats(G.liveWeapon());
       // 有冷却的攻击技能（闪袭）出手次数由冷却决定，攻速快也多打不了几下：把武器攻速折进每一击的伤害（G.cdAps），
       // 否则慢而重的战锤配冷却技能会比双匕强出四成
       const k = G.skillWm(sk) * (1 + G.ATTACK_GEM_LVL * (lvl - 1)) * (G.cdAps(sk) ? wp.aps : 1);
@@ -2142,7 +2191,7 @@
     const mScale = isMinion || !!sk.asMinion;
     // 攻击技能：伤害 = 武器伤害 × wm × (1 + ATTACK_GEM_LVL × (等级 − 1))，出手速度再乘武器攻速（武器技的节奏是按各自的武器定好的，不再乘）
     const isAttack = !mScale && !!sk.wm;
-    const wp = isAttack ? G.weaponStats(save.equip.weapon) : null;
+    const wp = isAttack ? G.weaponStats(G.liveWeapon()) : null;
 
     // 召唤物的基础伤害起点高、每级成长慢一些（G.MINION_DMG_LVL）：前期只有 3 具仆从、几乎没有加成时也打得动，后期不至于碾压首领
     const base = G.skillBase(id, lvl);
@@ -2355,7 +2404,7 @@
   G.minionInherit = function (sk) {
     const S = P.S;
     const k = (sk && sk.inherit) || 1;
-    const item = G.save.equip.weapon;
+    const item = G.liveWeapon();
     // 器魂随武器的物品等级成长（层级 0 的武器只继承一成左右）：召唤师靠后期的装备变强，而不是在层级 0 就把这条线点满
     const gate = item ? G.inheritGate(item.ilvl || 1) : 0;
     // 万魂旗（魂火轮回）：继承武器伤害的比例 × wMul，最多 SOULFIRE.inherit 倍；SOULFIRE.gated 时提高的部分也跟着上面的折算走
@@ -2369,7 +2418,7 @@
     // 防御 / 生命：按身上其余装备的平均物品等级折算（和武器一样靠后期的装备成长）
     let iSum = 0, iN = 0;
     for (const slot of G.SLOTS) {
-      const it = slot !== 'weapon' && G.save.equip[slot];
+      const it = slot !== 'weapon' && G.liveGear(slot);
       if (it) { iSum += it.ilvl || 1; iN++; }
     }
     const ilvlDef = iN ? Math.round(iSum / iN) : 0;
@@ -3139,7 +3188,7 @@
     if (!e || e.dead) return 0;
     const W = G.world;
     const S = P.S;
-    const ws = G.weaponStats(G.save.equip.weapon);
+    const ws = G.weaponStats(G.liveWeapon());
     const k = G.MARK.mult;
     const ctx = {
       sk: MARK_SK, base: { phys: [ws.min * k, ws.max * k] }, inc: { phys: (S.incAll || 0) + (S.incPhys || 0) }, moreType: { phys: 1 },
@@ -3266,7 +3315,7 @@
     const eq = G.save && G.save.equip;
     if (!eq) return r;
     for (const slot of G.SLOTS) {
-      const it = slot !== 'weapon' && eq[slot];
+      const it = slot !== 'weapon' && G.liveGear(slot); // 等级不够、暂不生效的渊契没有机制
       const R = it && it.rarity === 4 && G.RELICS[it.rq];
       if (R && R.slot === slot) {
         r[it.rq] = true;
@@ -3306,7 +3355,6 @@
           if (cur === 'a' || cur === 'b') save.variantPrev[id] = cur;
           else delete save.variantPrev[id];
           save.variants[id] = 'c';
-          if (G.ui && G.ui.toast) toast(G.SKILLS[id].name + '换成了渊式「' + G.VARIANTS[id].c.name + '」，技能页可换回', G.RELIC_COLOR);
         }
       }
       const eff = G.variantOf(id);
@@ -3574,7 +3622,7 @@
   G.relicRollK = () => 1 + (P.relic.panzhong ? RM.panzhong.rollCd : 0) + (P.relic.zhaohun ? RM.zhaohun.rollCd : 0);
   // 物理攻击的上下文（踏震、蓄潮之外的「武器一击」）：武器伤害 × mult，吃你的伤害属性、暴击，不吃任何辅助宝石
   function relicAtkCtx(mult, w, kb, poise) {
-    const S = P.S, wp = G.weaponStats(G.save.equip.weapon);
+    const S = P.S, wp = G.weaponStats(G.liveWeapon());
     const base = { phys: [wp.min * mult, wp.max * mult] };
     for (const t of TYPES) {
       const v = S['add' + G.CAP[t]] || 0;
@@ -11506,7 +11554,7 @@
     // 1.0 攻速的刃正好不变），不然同样秒伤的战锤处决会比双匕重近一半
     // 远程普攻：按秒伤折成「同样秒伤的刃挥一刀」（0.45 秒一刀）
     if (ctx.sk.basic) return G.skillDps(ctx) * 0.45;
-    if (ctx.sk.wm && ctx.sk.kind !== 'summon') return v * G.weaponStats(G.save.equip.weapon).aps;
+    if (ctx.sk.wm && ctx.sk.kind !== 'summon') return v * G.weaponStats(G.liveWeapon()).aps;
     return v;
   }
   function execBase() {
@@ -13173,7 +13221,7 @@
         if (enc.pend.length || aliveOf(enc.mobs)) return;
         const ok = enc.t > 0;
         enc.how = ok ? 'free' : 'late';
-        finish(enc, true, ok ? '解缚' : '残缚');
+        finish(enc, true, ok ? '完成' : '超时');
         enc.openT = 0;
         G.world.burst(s.x, 0.7, s.z, 0xffd36a, 24, 4.5, 0.6);
         if (ok) encWin(enc, G.ENCOUNTERS.box.rew, s.x, s.z);

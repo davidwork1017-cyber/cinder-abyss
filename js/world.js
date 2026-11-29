@@ -2970,7 +2970,7 @@
     else for (const f of fires) gl.push(f.x, 0.06, f.z, 0, 0, 0, 2.6 * F.size, 1, 2.6 * F.size, 1);
     const gIM = instanced(gQuad(), gm, gl, false, null);
     if (gIM) gIM.renderOrder = 1;
-    const out = { im, list: fires, size: F.size, ar: _c.r, ag: _c.g, ab: _c.b };
+    const out = { im, glow: gIM, list: fires, size: F.size, ar: _c.r, ag: _c.g, ab: _c.b }; // glow：地面 / 灯头的暖光晕（style-pixel 的暗色画面里调亮）
     if (F.keep) out.rr = mulberry32((zone.vseed ^ 0x5f3759df) >>> 0);
     return out;
   }
@@ -3011,7 +3011,8 @@
 
   W.init = function () {
     const canvas = document.getElementById('gl');
-    renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    // 像素画面（js/pixel.js，开机时就定）：场景画进低分辨率目标，画布上只有两道全屏的放大，画布的多重采样用不上（手机上画布放大到 2 倍目标时，4× 多重采样白占几十 MB）
+    renderer = new T.WebGLRenderer({ canvas, antialias: !(window.CA_LAB && window.CA_LAB.px && W.pxRender), powerPreference: 'high-performance' });
     renderer.outputColorSpace = T.SRGBColorSpace;
     // 卡通色调曲线（保持色相的高光肩部 + 饱和度，见 TOON / patchToonChunks），代替 ACES：ACES 会把中间调压灰、把饱和色洗淡
     renderer.toneMapping = T.CustomToneMapping;
@@ -4467,6 +4468,7 @@
     pinSeed = s === null || s === undefined ? null : s >>> 0;
     return pinSeed;
   };
+  W.pinnedZoneSeed = () => pinSeed; // 只读：现在固定的种子（没有是 null）
   function makeLayout(def) {
     const gen = terrainOf(def).gen;
     if (pinSeed === null && gen.live) return { seed: null, spec: gen(Math.random, def), gen };
@@ -33565,7 +33567,7 @@
         if (W.mmOverlay) W.mmOverlay(g, X, Z, inMM, mx, my, S); // map-open（实验）：地标 / 路标石
         // 宝箱：金色小方块，打开以后变暗
         for (const c of zn.chests) {
-          if (!inMM(X(c.x), Z(c.z))) continue;
+          if (!inMM(X(c.x), Z(c.z)) || (W.mmHide && W.mmHide(c.x, c.z))) continue; // map-open：迷雾里的宝箱不画
           g.fillStyle = c.open ? 'rgba(150,126,84,0.55)' : '#ffd75e';
           g.strokeStyle = 'rgba(0,0,0,0.8)';
           g.lineWidth = 1;

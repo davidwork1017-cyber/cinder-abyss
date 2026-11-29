@@ -805,7 +805,7 @@
       hud.death.el.classList.toggle('on', dead);
       const pin = st.pin && !st.pin.done ? st.pin : null; // 余烛殿：倒下熄一盏魂灯（toast-zero：写在这里，不弹 toast）
       if (dead && pin) hud.death.sub.textContent = pin.lives > 1 ? '熄了一盏魂灯 · 还剩 ' + (pin.lives - 1) + ' 盏 · 即将在门外重燃' : '最后一盏魂灯熄了 · 退还部分烛芯';
-      else if (dead) hud.death.sub.textContent = P.respawnAt ? '余烬未冷 · 即将在首领的竞技场门外重燃' : '余烬未冷 · 即将在区域入口重燃';
+      else if (dead) hud.death.sub.textContent = P.respawnAt ? '即将在首领的竞技场门外重燃' : '即将在区域入口重燃';
     }
 
     updateMinionBar();
@@ -1193,6 +1193,10 @@
   // ============================================================
   // 物品相关的 HTML 片段
   // ============================================================
+  // 装备等级（item-level）：等级不够装不上；规则出来前就穿着的暂不生效（G.liveGear）
+  const lvlOff = (it) => !!(it && G.lvlOff && G.lvlOff(it));
+  const lvlNote = (it) => '等级不够：需要 ' + G.itemNeedLvl(it) + ' 级（你现在 ' + G.save.level + ' 级）';
+  const worn = (it) => { const e = it && G.save.equip[it.slot]; return !!e && (e === it || e.uid === it.uid); };
   function findItem(uid) {
     const S = G.save;
     for (const it of S.bag) if (it.uid === uid) return { item: it, equipped: false };
@@ -1248,6 +1252,7 @@
     const cur = save.equip[slot];
     if (cur === item || (cur && cur.uid === item.uid)) return null;
     if (G.offClassItem && G.offClassItem(item)) return null; // 别的职业的武器（class-d2）：装不上，不比
+    if (lvlOff(item)) return null; // 等级不够：装不上，不比
     const now = performance.now();
     const hit = vdCache.get(item.uid);
     if (hit && now - hit.t < VD_TTL) return hit.v;
@@ -1353,7 +1358,8 @@
   function itemCard(item, o) {
     o = o || {};
     const L = G.itemLines(item);
-    let h = '<div class="icard r' + item.rarity + '">';
+    const off = lvlOff(item), idle = off && worn(item); // idle：穿在身上、等级不够暂不生效
+    let h = '<div class="icard r' + item.rarity + (idle ? ' lvl-idle' : '') + '">';
     if (o.tag) h += '<div class="ic-tag">' + o.tag + '</div>';
     if (!o.noHead) {
       h += '<div class="ic-head">' + itemIcon(item) + '<div class="ic-ttl"><div class="ic-name">' + esc(item.name) + '</div>';
@@ -1368,9 +1374,17 @@
       const off = G.offClassItem(item);
       if (wc) h += '<div class="ic-cls' + (off ? ' off' : '') + '">职业：' + wc.name + (off ? ' · ' + G.clsDef().name + '装不上' : '') + '</div>';
     }
-    if (isW) h += weaponBlock(item, o.cmp);
+    // 需要等级（物品等级 − 5，1–60 级）：2 级起才写；不够时标红，穿在身上的再写一行暂不生效
+    const need = G.itemNeedLvl ? G.itemNeedLvl(item) : 1;
+    if (need > 1 || off) h += '<div class="ic-need' + (off ? ' off' : '') + '">需要等级 ' + need + (off ? '（你现在 ' + G.save.level + ' 级）' : '') + '</div>';
+    // 穿着、暂不生效的武器：伤害一节写替身的数（就是现在真正在用的），武器技也是替身的（烬铸技不生效）
+    const si = idle && isW ? G.standInWeapon(item) : null;
+    if (idle) h += '<div class="ic-need off idle">' + (si ? '暂不生效：按 ' + si.ilvl + ' 级普通武器算 ' + si.dmg[0] + '–' + si.dmg[1] : '暂不生效，升到 ' + need + ' 级后生效') + '</div>';
+    if (isW) h += weaponBlock(si || item, off ? null : o.cmp); // 等级不够的武器不和身上的比（装不上）
     if (L.armour) h += '<div class="ic-line arm">护甲 <b>' + L.armour + '</b></div>';
-    if (L.imp) h += '<div class="ic-line imp">' + esc(L.imp) + '</div>';
+    // 暂不生效的武器：隐含属性也写替身的（在用的那一条，不压暗）
+    if (si) h += si.imp ? '<div class="ic-line imp live">' + esc(G.itemLines(si).imp) + '</div>' : '';
+    else if (L.imp) h += '<div class="ic-line imp">' + esc(L.imp) + '</div>';
     const U = (item.rarity === 3 && G.UNIQUES[item.uq]) || (item.rarity === 4 && G.RELICS[item.rq]);
     if (U) {
       // 烬铸：词缀行后面写区间（固定行不写），再给完美度、机制、来历和「无法改造」
@@ -1378,7 +1392,10 @@
       L.affixes.forEach((a, i) => {
         const r = G.uniqueRange(item, i);
         const fixed = U.lines[i] && U.lines[i].fixed !== undefined;
-        h += '<div class="ic-line aff uq">' + esc(a.text) + (fixed ? '' : '<em class="ic-rng">（' + r[0] + '–' + r[1] + '）</em>') + '</div>';
+        const rng = r[0] + '–' + r[1];
+        // 词缀本身以括号结尾（如「（含渊缚）」）：区间并进同一对括号，不连着写两对
+        const tail = !fixed && /）$/.test(a.text);
+        h += '<div class="ic-line aff uq">' + esc(tail ? a.text.slice(0, -1) : a.text) + (fixed ? '' : tail ? '<em class="ic-rng in">，' + rng + '</em>）' : '<em class="ic-rng">（' + rng + '）</em>') + '</div>';
       });
       const pf = Math.round(G.uniquePerfect(item) * 100);
       h += '<div class="ic-perf"><span>完美度 <b>' + pf + '%</b></span><i style="--p:' + pf + '%"></i></div>';
@@ -1459,7 +1476,7 @@
   function bagCell(item, sel, idx) {
     const v = verdict(item);
     return (
-      '<div class="cell r' + item.rarity + (sel ? ' sel' : '') + (G.offClassItem && G.offClassItem(item) ? ' cls-off' : '') + '" data-act="sel" data-item="' + item.uid + '" data-idx="' + idx + '" data-tip="item:' + item.uid + '" data-drag="item:' + item.uid + '">' +
+      '<div class="cell r' + item.rarity + (sel ? ' sel' : '') + (G.offClassItem && G.offClassItem(item) ? ' cls-off' : '') + (lvlOff(item) ? ' lvl-off' : '') + '" data-act="sel" data-item="' + item.uid + '" data-idx="' + idx + '" data-tip="item:' + item.uid + '" data-drag="item:' + item.uid + '">' +
       IC.item(item) +
       '<span class="c-ilvl">' + item.ilvl + '</span>' +
       (v ? '<span class="c-vd vd-' + v.badge + '">' + VD_GLYPH[v.badge] + '</span>' : '') +
@@ -1475,8 +1492,10 @@
   // 一键分解的范围：0 普通，1 含魔法，2 含稀有（含稀有时魔法也算上）
   const bulkCap = () => (G.save.opts.salvageRare ? 2 : G.save.opts.salvageMagic ? 1 : 0);
   // 换装评估为 ▲（装备后更强）的稀有物品留下，不一键分解（评估只读，和浮窗里的是同一个）
+  // 等级不够的稀有物品（item-level）没法评估，也留下：升级后可能用得上，不在一键分解里悄悄分掉
   const bulkKeep = (it) => {
     if (it.rarity !== 2) return false;
+    if (lvlOff(it)) return true;
     const v = verdict(it);
     return !!v && v.badge === 'up';
   };
@@ -1503,10 +1522,12 @@
   function bulkKeepText() {
     const bag = G.save.bag;
     const lk = bag.filter((it) => it.lk && it.rarity <= 2).length;
-    const up = bag.filter((it) => it.rarity === 2 && !it.lk && bulkKeep(it)).length;
+    const up = bag.filter((it) => it.rarity === 2 && !it.lk && !lvlOff(it) && bulkKeep(it)).length;
+    const lv = bag.filter((it) => it.rarity === 2 && !it.lk && lvlOff(it)).length;
     const top = bag.filter((it) => it.rarity >= 3).length;
     const parts = [];
     if (up) parts.push('更强（▲）的稀有 ' + up + ' 件');
+    if (lv) parts.push('等级不够的稀有 ' + lv + ' 件');
     if (lk) parts.push('锁定的 ' + lk + ' 件');
     if (top) parts.push('烬铸 / 渊契 ' + top + ' 件');
     return BULK_ARM_MS / 1000 + ' 秒内再点一次确认。' + (parts.length ? '会留下：' + parts.join('、') : '');
@@ -1559,7 +1580,7 @@
       const v = s('add' + G.CAP[t]);
       if (v) h += row('附加' + G.TYPE_NAME[t], Math.max(1, Math.round(v * 0.7)) + '–' + Math.max(2, Math.round(v * 1.3)), G.TYPE_COLOR[t]);
     }
-    if (s('ownLess')) h += row('自身总伤害', '-' + fmt1(s('ownLess')) + '%', '#ff7a6a');
+    if (s('ownLess')) h += row('自身总伤害', '−' + fmt1(s('ownLess')) + '%', '#ff7a6a');
     // 召唤物：学会了召唤技能，或者身上 / 天赋里有召唤物属性时才列出来
     const hasSummon = Object.keys(G.save.skills).some((id) => G.SKILLS[id] && G.SKILLS[id].kind === 'summon');
     if (hasSummon || MINION_STATS.some((k) => s(k)) || s('mWeapon') || s('mDef') || s('mLife')) {
@@ -1588,10 +1609,10 @@
     if (s('dodgeCd')) h += row('翻滚冷却', pct(-s('dodgeCd')), s('dodgeCd') > 0 ? null : '#ff7a6a');
     if (s('moreElem')) h += row('元素总伤害', pct(s('moreElem')), s('moreElem') > 0 ? '#ffb066' : '#ff7a6a');
     if (s('moreTaken')) h += row('承受伤害', '+' + fmt1(s('moreTaken')) + '%', '#ff7a6a');
-    if (s('resLoss')) h += row('元素抗性（上限后）', '-' + fmt1(s('resLoss')) + '%', '#ff7a6a');
+    if (s('resLoss')) h += row('元素抗性（上限后）', '−' + fmt1(s('resLoss')) + '%', '#ff7a6a');
     if (s('moreDmg')) h += row('总伤害', pct(s('moreDmg')), s('moreDmg') > 0 ? '#ffb066' : '#ff7a6a');
     if (s('allMore')) h += row('你和召唤物总伤害', pct(s('allMore')), '#ffb066');
-    if (s('lessTaken')) h += row('承受伤害', '-' + fmt1(s('lessTaken')) + '%', '#9fdc8a');
+    if (s('lessTaken')) h += row('承受伤害', '−' + fmt1(s('lessTaken')) + '%', '#9fdc8a');
     if (s('moreLife')) h += row('生命总量', pct(s('moreLife')), s('moreLife') > 0 ? '#9fdc8a' : '#ff7a6a');
     if (s('bloodMagic')) h += row('技能消耗', '生命', '#ff7a6a');
     h += '</div>';
@@ -1740,8 +1761,8 @@
     },
     // B4a：地图、帮助。渊印的图例放在地图的 [?] 里
     map: {
-      touch: { once: '点区域卡片看详情，再点「进入」', list: ['点区域卡片：怪物等级、首领和「进入」', '按住卡片：看浮窗', '轮回层级越高，怪物和物品等级越高', '<i class="sc mob">戾</i> 怪物侧印纹，强化怪物', '<i class="sc player">竭</i> 玩家侧印纹，削弱你', '<i class="lg-ring"></i> 小地图上的领群者', '拾取、画质、删除角色：菜单 → 设置'] },
-      desk: { once: '选好轮回层级，点区域卡片上的「进入」', list: ['选好轮回层级，点区域卡片上的「进入」', '轮回层级越高，怪物和物品等级越高', '<i class="sc mob">戾</i> 怪物侧印纹，强化怪物', '<i class="sc player">竭</i> 玩家侧印纹，削弱你', '<i class="lg-ring"></i> 小地图上的领群者', '拾取、画质、删除角色：Esc → 设置'] },
+      touch: { once: '点区域卡片看详情，再点「进入」', list: ['点区域卡片：怪物等级、首领和「进入」', '按住卡片：看浮窗', '轮回层级越高，怪物和物品等级越高', '<i class="sc mob">戾</i> 怪物侧词缀，强化怪物', '<i class="sc player">竭</i> 玩家侧词缀，削弱你', '<i class="lg-ring"></i> 小地图上的领头怪', '拾取、画质、删除角色：菜单 → 设置'] },
+      desk: { once: '选好轮回层级，点区域卡片上的「进入」', list: ['选好轮回层级，点区域卡片上的「进入」', '轮回层级越高，怪物和物品等级越高', '<i class="sc mob">戾</i> 怪物侧词缀，强化怪物', '<i class="sc player">竭</i> 玩家侧词缀，削弱你', '<i class="lg-ring"></i> 小地图上的领头怪', '拾取、画质、删除角色：Esc → 设置'] },
     },
     help: {
       touch: { once: '选一个话题看说明', list: ['选一个话题，旁边只显示这一节', '「操作」最下面可以重新显示新手提示'] },
@@ -2006,7 +2027,7 @@
     const it = G.save.equip[slot];
     if (it)
       return (
-        '<div class="eq r' + it.rarity + (ui.sel === it.uid ? ' sel' : '') + (cls || '') + '" data-slot="' + slot + '" data-act="sel" data-item="' + it.uid + '" data-tip="item:' + it.uid + '" data-drag="item:' + it.uid + '">' +
+        '<div class="eq r' + it.rarity + (ui.sel === it.uid ? ' sel' : '') + (lvlOff(it) ? ' lvl-off' : '') + (cls || '') + '" data-slot="' + slot + '" data-act="sel" data-item="' + it.uid + '" data-tip="item:' + it.uid + '" data-drag="item:' + it.uid + '">' +
         IC.item(it) + '<span class="c-ilvl">' + it.ilvl + '</span>' +
         (it.lk ? '<span class="c-lk"><i class="lk-ico"></i></span>' : '') +
         '<span class="eq-name">' + G.SLOT_NAME[slot] + '</span></div>'
@@ -2106,7 +2127,7 @@
     for (let i = pg * P; i < (pg + 1) * P; i++) {
       const it = items[i];
       cells += it
-        ? '<div class="cell r' + it.rarity + (ui.card && ui.card.stash && ui.card.uid === it.uid ? ' sel' : '') + (G.offClassItem && G.offClassItem(it) ? ' cls-off' : '') + '" data-act="stash-take" data-uid="' + it.uid + '" data-tip="stash:' + it.uid + '"' + (compactUi() ? '' : ' data-drag="stash:' + it.uid + '"') + '>' + IC.item(it) + '<span class="c-ilvl">' + it.ilvl + '</span></div>'
+        ? '<div class="cell r' + it.rarity + (ui.card && ui.card.stash && ui.card.uid === it.uid ? ' sel' : '') + (G.offClassItem && G.offClassItem(it) ? ' cls-off' : '') + (lvlOff(it) ? ' lvl-off' : '') + '" data-act="stash-take" data-uid="' + it.uid + '" data-tip="stash:' + it.uid + '"' + (compactUi() ? '' : ' data-drag="stash:' + it.uid + '"') + '>' + IC.item(it) + '<span class="c-ilvl">' + it.ilvl + '</span></div>'
         : '<div class="cell empty"></div>';
     }
     return cells;
@@ -2515,7 +2536,7 @@
       // 远程武器的量表技：没有冷却、不耗魔力，量表满了才能放
       if (ctx && sk.rgauge) {
         const rw = rangedNow(), g = rw && rw.gauge;
-        const gN = num(g ? g.name : '量表', g ? Math.floor(g.v) + ' / ' + g.max : '—', g && g.full ? 'full' : '');
+        const gN = num(g ? g.name : '能量条', g ? Math.floor(g.v) + ' / ' + g.max : '—', g && g.full ? 'full' : '');
         if (sk.buff) {
           const dur = sk.buff.dur * Math.max(0.1, 1 + ((G.player.S && G.player.S.buffDur) || 0) / 100);
           nums = num('增益持续', fmt1(dur) + ' 秒', 'hl') + gN + num('冷却', '无') + num('魔力消耗', '无') + num('暴击率', fmt1(ctx.crit) + '%') + num('等级', lvl ? 'Lv ' + lvl : '—');
@@ -2530,7 +2551,7 @@
       const gk = wGrowKind(sk);
       const bsk = sk.basicOf && G.SKILLS[sk.basicOf];
       const grow = gk === 'attack' && bsk && ctx
-        ? '攻击型：按普攻折算——' + (sk.turret
+        ? '攻击型：按普攻折算：' + (sk.turret
             ? '两座炮台打满 ' + sk.turret.dur + ' 秒 = 机炮转满之后扫射 <b>' + fmt1(sk.basicSec) + ' 秒</b>（每秒约 <b>' + fmt1(G.basicShots(sk) / sk.basicSec) + '</b> 发'
             : '火浪 = 喷枪持续喷射 <b>' + fmt1(sk.basicSec) + ' 秒</b>，火场烧满再加 <b>' + fmt1(sk.basicSec * ((sk.useMult || 1) - 1)) + ' 秒</b>（每秒约 <b>' + fmt1(G.basicShots(sk) / sk.basicSec) + '</b> 跳') +
           '），伤害取自武器' + (w ? ' <b>' + Math.round(w.min) + '–' + Math.round(w.max) + '</b>' : '') + '，等级随角色等级'
@@ -2603,7 +2624,7 @@
       if (i === 1) {
         binds += '<span class="bind locked" data-tip="txt:右键固定是武器普攻，不能绑别的技能">' + KEY_LABEL[i] + '</span>';
         // 右键改版时三格都满、被收起来的技能：标一下，点任意一个按键标签绑上就取出来
-        if (S.rmbKeep === id) binds += '<span class="bind locked kept" data-tip="txt:武器普攻改版：右键固定是普攻，这个技能原来在右键上、当时没有空格，先收在这里。点左键 / Q / E 绑上">收起</span>';
+        if (S.rmbKeep === id) binds += '<span class="bind locked kept" data-tip="txt:没绑按键：点左键 / Q / E 绑上">收起</span>';
         continue;
       }
       binds +=
@@ -2802,7 +2823,7 @@
     }
     // 职业（class-d2）：放不出来的宝石变灰，写明原因（别的职业的：改选到能用的职业就恢复）
     const blk = G.castBlock ? G.castBlock(id) : null;
-    const lockLine = blk ? '<div class="sk-lock"><i></i>' + blk.text + (blk.why === 'cls' ? ' · 还学着，换到能用的职业就恢复' : ' · 换上合适的武器就能放') + '</div>' : '';
+    const lockLine = blk ? '<div class="sk-lock"><i></i>' + blk.text + '</div>' : '';
     const vn = sk.vname ? '<i class="sk-vn">' + sk.vname + '</i>' : '';
     const P = {
       cls: 'skill-card' + (blk ? ' cls-off' : ''),
@@ -2914,7 +2935,7 @@
   }
   function skListHtml(k, g) {
     let h = skRow(BASIC_KEY(), k === BASIC_KEY()) + skRow(SK_W, k === SK_W) + g.known.map((id) => skRow(id, id === k)).join('');
-    if (g.off.length) h += '<div class="sm-title cls-group">其他职业<span>' + g.C.name + '用不了，还学着、辅助也还镶着，改选到能用的职业就恢复</span></div>' + g.off.map((id) => skRow(id, id === k)).join('');
+    if (g.off.length) h += '<div class="sm-title cls-group">其他职业<span>' + g.C.name + '用不了</span></div>' + g.off.map((id) => skRow(id, id === k)).join('');
     return h;
   }
   // 没学会的技能宝石：有无铭宝石时每个都能点（第一下选中，再点一次才用掉）
@@ -3059,7 +3080,7 @@
     let body;
     if (pick) body = pickerHtml();
     else {
-      const keep = S.rmbKeep === k ? '<div class="sk-anote"><i></i><span>武器普攻改版时收起的技能：放到' + slotName(0) + ' / ' + slotName(2) + ' / ' + slotName(3) + '就取出来</span></div>' : '';
+      const keep = S.rmbKeep === k ? '<div class="sk-anote"><i></i><span>没绑按键：放到' + slotName(0) + ' / ' + slotName(2) + ' / ' + slotName(3) + '就能用</span></div>' : '';
       body = P.lock + (P.up ? '<div class="sk-up">' + P.up + '</div>' : '') + keep + P.socks + P.body;
     }
     ui.foldAlt = false;
@@ -3360,7 +3381,7 @@
       popHtml();
     treeDock();
   }
-  const ptsNote = () => '每级 1 点；首次击败每个首领 +2 点。' + (G.clsDef && G.clsDef() ? '<br>' + G.clsDef().node.name + '是' + G.clsDef().name + '白送的，不占点数。' : '');
+  const ptsNote = () => '每级 1 点；首次击败每个首领 +2 点。' + (G.clsDef && G.clsDef() ? '<br>' + G.clsDef().node.name + '是' + G.clsDef().name + '自带的，不占天赋点。' : '');
   const resetBtn = (pts) =>
     '<button type="button" tabindex="-1" class="btn' + (ui.resetArmed ? ' danger' : '') + '" data-act="tree-reset"' + (pts.used > 0 ? '' : ' disabled') + '>' +
     (ui.resetArmed ? '再点一次确认重置' : '重置全部天赋') + '</button>';
@@ -3390,7 +3411,7 @@
     for (const k in n.stats) lines += '<div class="tnc-stat' + (!cn && G.statBad(k, n.stats[k]) ? ' bad' : '') + '">' + esc(G.fmtStat(k, n.stats[k])) + '</div>';
     let state, act = '';
     const B = (label, cls, dis) => '<button type="button" tabindex="-1" class="btn ' + cls + '" data-act="node-go"' + (dis ? ' disabled' : '') + '>' + label + '</button>';
-    if (cn) state = '<div class="tnc-st ok">' + cn.note + '</div><div class="tnc-st ok">职业白送 · 不花点数 · 摘不掉</div>';
+    if (cn) state = '<div class="tnc-st ok">' + cn.note + '</div><div class="tnc-st ok">职业自带 · 不花天赋点 · 不能退回</div>';
     else if (n.kind === 'start') state = '<div class="tnc-st">所有支路从这里出发</div>';
     else if (alloc) {
       state = '<div class="tnc-st ok">已点亮</div>';
@@ -3447,7 +3468,7 @@
         ui.treeMsgBad = false;
         G.sfx('click');
       } else if (G.clsNodeOf && G.clsNodeOf(id)) {
-        ui.treeMsg = '「' + G.clsNodeOf(id).name + '」是职业白送的起步天赋，摘不掉';
+        ui.treeMsg = '「' + G.clsNodeOf(id).name + '」是职业自带的起步天赋，不能退回';
         ui.treeMsgBad = true;
       } else {
         ui.treeMsg = '无法退回「' + n.name + '」：它后面的天赋会与起点断开';
@@ -3753,7 +3774,7 @@
     },
     burst: (p) => '普通怪死后 ' + p.delay + ' 秒炸开（半径 ' + p.r + ' 米；精英 ' + p.eR + ' 米、' + p.eDelay + ' 秒），伤害为它一击的 ' + sPct(p.k) + '，有预警圈',
     ailRes: (p) => '怪物异常阈值 ×' + p.th + '，冰缓 ×' + p.chillCap + '，冻结和渊缚时长 ×' + p.dur + '（首领只吃阈值）',
-    aura: (p) => '每群一只领群者（橙环）：' + p.r + ' 米内同群的怪伤害 +' + sPct(p.dmg) + '、受到的伤害 −' + sPct(p.dr) + '；领群者经验 ×' + p.xp,
+    aura: (p) => '每群一只领头怪（橙环）：' + p.r + ' 米内同群的怪伤害 +' + sPct(p.dmg) + '、受到的伤害 −' + sPct(p.dr) + '；领头怪经验 ×' + p.xp,
     tough: (p) => '怪物生命 +' + sPct(p.hp) + '（首领 +' + sPct(p.boss) + '）',
     fierce: (p) => '怪物伤害 +' + sPct(p.dmg) + '（首领 +' + sPct(p.boss) + '）',
     volley: (p) => '喷吐者、隙影每次出手射 ' + p.n + ' 发（夹角 ' + p.spread + '°），弹速 +' + sPct(p.speed),
@@ -3803,7 +3824,7 @@
     const m = seal.mods[+i];
     if (!m) return '';
     const d = G.SEAL_MODS[m.id], w = G.sealModW(m);
-    return '<div class="tcard seal-tc"><div class="tc-name">' + G.sealModName(m) + '</div><div class="tc-kind">' + (d.side === 'mob' ? '怪物侧' : '玩家侧') + '印纹 · 权重 ' + (w === 0 ? '0（对你无效）' : w) + '</div>' +
+    return '<div class="tcard seal-tc"><div class="tc-name">' + G.sealModName(m) + '</div><div class="tc-kind">' + (d.side === 'mob' ? '怪物侧' : '玩家侧') + '词缀 · 权重 ' + (w === 0 ? '0（对你无效）' : w) + '</div>' +
       '<div class="tc-desc">' + G.sealModDesc(m) + '</div></div>';
   }
   function sealCardHtml(seal, i, T) {
@@ -3838,7 +3859,7 @@
     // 窄屏 / 触屏（B4a）：铺满页面正文的一层，头部固定，几张印并排，印的这一排是唯一的滚动区
     const cpt = compactUi();
     return '<div class="seal-pick' + (cpt ? ' cpt' : '') + (portraitUi() ? ' por' : '') + '"><div class="sp-box">' +
-      '<div class="sp-head"><div class="sec-title">择印 · ' + z.name + ' · 轮回 ' + sp.tier + '</div>' +
+      '<div class="sp-head"><div class="sec-title">选印 · ' + z.name + ' · 轮回 ' + sp.tier + '</div>' +
       '<span class="sp-note">词缀越凶，掉落和经验越多。' + (touchOn() ? '点一张印进区' : '数字键 1–4 选择，Esc 返回') + '</span>' +
       '<button type="button" tabindex="-1" class="btn sm" data-act="seal-cancel">返回</button></div>' +
       '<div class="sp-cards' + (cpt ? ' scroll" data-list data-scroll="seals' : '') + '">' + cards + '</div></div></div>';
@@ -4062,7 +4083,7 @@
     const pc = (v) => Math.round(v * 100) + '%';
     return (
       '<div class="sec-title">元素异常值</div>' +
-      '<p>每个敌人有' + c('fire', '火焰') + '、' + c('cold', '冰霜') + '、' + c('light', '闪电') + '三条<b>异常值</b>（血条下三小段），命中时按元素伤害灌入：普通敌人受到其生命 ' + pc(B.th) + ' 的火焰伤害灌满，精英 ' + pc(B.thElite) + '，首领最慢且越打越难。' +
+      '<p>每个敌人有' + c('fire', '火焰') + '、' + c('cold', '冰霜') + '、' + c('light', '闪电') + '三条<b>异常值</b>（血条下三小段），灌满分别触发冻结、爆燃、感电。命中时按元素伤害灌入：普通敌人受到其生命 ' + pc(B.th) + ' 的火焰伤害灌满，精英 ' + pc(B.thElite) + '，首领最慢且越打越难。' +
       '累积速度：' + c('light', '闪电 ×' + B.rate.light) + '、' + c('cold', '冰霜 ×' + B.rate.cold) + '、' + c('fire', '火焰 ×' + B.rate.fire) + '。' +
       '几秒不受该元素伤害就回落。</p>' +
       '<p>' + c('cold', '冰霜 → 冻结') + '：冻住 ' + B.freeze + ' 秒（精英 ' + B.freezeElite + ' 秒）。首领改为 ' + B.bossChill + ' 秒重度冰缓，移动和出手慢 ' + pc(B.bossSlow) + '。未满时也有冰缓：挨一下冰就慢 ' + pc(B.chillMin) + '，越满越慢，最多 ' + pc(B.chill) + '（精英 ' + pc(B.chillMinElite) + '～' + pc(B.chillElite) + '，首领 ' + pc(B.chillMinBoss) + '～' + pc(B.chillBoss) + '）。</p>' +
@@ -4145,7 +4166,7 @@
     return (
       '<div class="sec-title">枪械与弓</div>' +
       '<p>拿着<b>枪械</b>或<b>弓</b>时，<kbd>右键</kbd>是这把武器的射击，按住连发。</p>' +
-      '<p><kbd>R</kbd> 被<b>量表</b>卡着（R 格左边的竖条），满了才亮，放出后清零。' +
+      '<p><kbd>R</kbd> 要等<b>能量条</b>（R 格左边的竖条）攒满才亮，放出后清零。' +
       '枪械攒<b style="color:#ffb36a">热度</b>：开火上涨，停火回落，R 是排空热度的大招。' +
       '弓攒<b style="color:#9fe0b8">专注</b>：命中上涨，暴击和' + (R.farD ? ' ' + R.farD + ' 米外' : '远距离') + '命中涨得更多，挨打会掉，R 是约 8 秒的增益（期间不涨）。</p>'
     );
@@ -4212,7 +4233,7 @@
     [['W', 'A', 'S', 'D'], '移动（方向键亦可）'],
     [['左键', 'Q', 'E'], '朝准星施放技能，可按住'],
     [['右键'], '武器普攻，随武器而变'],
-    [['R'], '武器技（枪械和弓要先攒满量表）'],
+    [['R'], '武器技（枪械和弓要先攒满能量条）'],
     [['空格'], '翻滚，短暂无敌，可取消挥砍'],
     [['1', '2'], '生命 / 魔力药剂'],
     [['F'], '处决破绽中的敌人，否则拾取'],
@@ -4239,7 +4260,7 @@
       '感电让三种元素抗性各降 ' + G.ENEMY_RES.shock + '%（不会降到 0 以下）；辅助<b>破障</b>和装备上的<b>元素穿透</b>能把抗性压到负数，最低 −' + Math.abs(G.ENEMY_RES.floor) + '%。</p>' +
       helpBuildUp() +
       '<p>屏幕边缘的箭头指向画面外的精英、首领和传送门。</p>' +
-      '<p><b>重燃</b>：你心口的余烬还亮着，倒下后在区域入口重燃（首领战则在竞技场门外），不损失经验和物品。怪物回到原位，首领回满生命。</p>'
+      '<p><b>重燃</b>：倒下后在区域入口重燃（首领战在竞技场门外），不损失经验和物品。怪物回到原位，首领回满生命。</p>'
     ],
     ['combo', '连击', () =>
       '<div class="sec-title">连击、架势与处决</div>' +
@@ -4252,8 +4273,8 @@
       '<div class="sec-title">技能与辅助宝石</div>' +
       '<p>怪物掉落<b class="c-teal">技能宝石</b>，捡起来就学会。技能随角色等级成长，学会了的宝石再捡到会化成无铭宝石或通货。在技能页把技能拖到技能栏。</p>' +
       '<p><b class="c-blank">无铭技能宝石</b>可学会任一还没学会的技能。每个首领首次倒下必掉一颗。</p>' +
-      '<p>每个技能有 3 个辅助槽。<b>辅助宝石</b>改变所镶的技能，代价是更高的魔力消耗。一颗只能镶一个技能，技能要带它要求的标签。</p>' +
-      '<p><b>刻式</b>：角色 ' + G.VARIANT_CHAR_LVL + ' 级起可选 A / B 两种刻式，各加一条新规则。首次免费，之后每换一次 ' + G.VARIANT_COST.n + ' 颗' + G.CURRENCY[G.VARIANT_COST.cur].name + '；' + G.VARIANT_SAFE_R + ' 米内有醒着的敌人时不能换。</p>' +
+      '<p>每个技能有 3 个辅助槽。<b>辅助宝石</b>会改变镶着它的技能，魔力消耗也会变高。一颗只能镶一个技能，技能要带它要求的标签。</p>' +
+      '<p><b>刻式</b>：技能的 A / B 两种改法，各加一条新规则，角色 ' + G.VARIANT_CHAR_LVL + ' 级起可选。首次免费，之后每换一次 ' + G.VARIANT_COST.n + ' 颗' + G.CURRENCY[G.VARIANT_COST.cur].name + '；' + G.VARIANT_SAFE_R + ' 米内有醒着的敌人时不能换。</p>' +
       '<p><b>光环</b>（' + (G.SKILLS.nova ? G.SKILLS.nova.name : '霜环') + '）放进技能栏即常驻生效，<b>保留</b>一部分最大魔力（以血为引时保留生命）。</p>' +
       helpSummon()
     ],
@@ -4268,7 +4289,7 @@
       '<div class="sec-title">区域与轮回</div>' +
       '<p>每个区域尽头有一名首领，击败后出现通往地图的传送门。</p>' +
       '<p>击败最后一个区域（' + G.ZONES[G.ZONES.length - 1].name + '）的首领开启<b>轮回层级</b>：每高一层，怪物等级 +' + G.TIER_LEVELS + '，物品等级随之提高。</p>' +
-      '<p><b>渊印</b>：轮回 1 起进区前选印。印纹越多越凶（<b class="c-red">橙红</b>签强化怪物，<b style="color:#c49cff">紫色</b>签削弱你），物品数量、稀有度和经验加得越多。总权重 ' + G.SEAL.lieW + ' 以上为<b>烈印</b>，首领可掉两件渊契。轮回 ' + G.FRAG_DROP.minTier + ' 起，印还决定<b>烛芯</b>几率：' + fragRates() + '。</p>' +
+      '<p><b>渊印</b>：轮回 1 起，进区前选一枚印给这一区加词缀。词缀越多越凶（<b class="c-red">橙红</b>签强化怪物，<b style="color:#c49cff">紫色</b>签削弱你），物品数量、稀有度和经验加得越多。总权重 ' + G.SEAL.lieW + ' 以上为<b>烈印</b>，首领可掉两件渊契。轮回 ' + G.FRAG_DROP.minTier + ' 起，印还决定<b>烛芯</b>几率：' + fragRates() + '。</p>' +
       '<p>游戏会自动存档。</p>'
     ],
     ['gear', '装备', () =>
@@ -4393,7 +4414,7 @@
     for (const v of ['o', 'a', 'b']) {
       btns +=
         '<button type="button" tabindex="-1" class="sv-btn' + (cur === v ? ' on' : '') + '" data-act="variant" data-skill="' + id + '" data-v="' + v + '" data-tip="var:' + id + '.' + v + '">' +
-        (v === 'o' ? '原式' : '<em>' + G.VARIANT_NAME[v] + '</em>' + V[v].name) + '</button>';
+        (v === 'o' ? '原版' : '<em>' + G.VARIANT_NAME[v] + '</em>' + V[v].name) + '</button>';
     }
     const price = cost
       ? '<span class="sv-cost' + (have < cost ? ' bad' : '') + '">换一次 ' + cost + ' ' + G.CURRENCY[VC.cur].name + '（持有 ' + have + '）</span>'
@@ -4412,9 +4433,9 @@
   }
   // 刻式改动的字段怎么写（悬停里逐条列「原式 → 刻式」）
   const VAR_FIELD = {
-    time: ['出手', '秒'], cd: ['冷却', '秒'], radius: ['半径', ''], explode: ['爆炸半径', ''], speed: ['弹速', ''], mana: ['魔力消耗', ''],
-    dur: ['持续', '秒'], pull: ['牵引', ''], delay: ['延迟', '秒'], range: ['范围', ''], chain: ['连锁', '次'], pierce: ['穿透', ''],
-    count: ['一次', '团'], rate: ['出手间隔', '秒'], move: ['移动', ''], dr: ['减伤', '%'], cleave: ['横斩带到', '个'], reserve: ['保留', '%'],
+    time: ['出手', ' 秒'], cd: ['冷却', ' 秒'], radius: ['半径', ''], explode: ['爆炸半径', ''], speed: ['弹速', ''], mana: ['魔力消耗', ''],
+    dur: ['持续', ' 秒'], pull: ['牵引', ''], delay: ['延迟', ' 秒'], range: ['范围', ''], chain: ['连锁', ' 次'], pierce: ['穿透', ''],
+    count: ['一次', ' 团'], rate: ['出手间隔', ' 秒'], move: ['移动', ''], dr: ['减伤', '%'], cleave: ['横斩带到', ' 个'], reserve: ['保留', '%'],
   };
   function variantTip(key) {
     const cut = key.lastIndexOf('.');
@@ -4459,7 +4480,7 @@
           rows.push('每一击伤害 ×' + (Math.round((avg(sk) / avg(base)) * 100) / 100));
         } else if (k === 'life' && sk.kind === 'summon') rows.push('召唤物生命 ' + base.life + ' → ' + fmt1(sk.life));
         else if (k === 'life') rows.push('飞行 ' + base.life + ' → ' + sk.life + ' 秒');
-        else if (f && typeof set[k] === 'number' && typeof base[k] === 'number' && set[k] !== base[k]) rows.push(f[0] + ' ' + fmt1(base[k]) + ' → ' + fmt1(set[k]) + f[1]);
+        else if (f && typeof set[k] === 'number' && typeof base[k] === 'number' && set[k] !== base[k]) rows.push(f[0] + ' ' + fmt1(base[k]) + ' → ' + fmt1(set[k]) + (k === 'count' && id === 'nails' ? ' 枚' : f[1]));
       }
     }
     const r = v === 'o' ? 1 : G.variantRatio(id, v);
@@ -4476,11 +4497,11 @@
         ? '<div class="tc-state dup">战斗中不能换（' + G.VARIANT_SAFE_R + ' 米内还有醒着的敌人）</div>'
         : '<div class="tc-state new">点击换成它：' + (cost ? cost + ' ' + G.CURRENCY[VC.cur].name + '（持有 ' + have + '）' : v === 'c' || sel === 'c' ? '免费（渊式切换不花钱）' : '免费（这个技能第一次选）') + '</div>';
     return (
-      '<div class="tcard" style="--c:' + base.color + '">' + tcHead('<div class="tc-skico">' + IC.skill(id) + '</div>', v === 'o' ? '原式' : V[v].name, base.name + ' · ' + (v === 'o' ? '不选刻式' : v === 'c' ? '渊式（' + G.RELICS[V.c.relic].name + '解锁）' : '刻式 ' + G.VARIANT_NAME[v])) +
+      '<div class="tcard" style="--c:' + base.color + '">' + tcHead('<div class="tc-skico">' + IC.skill(id) + '</div>', v === 'o' ? '原版' : V[v].name, base.name + ' · ' + (v === 'o' ? '不选刻式' : v === 'c' ? '渊式（' + G.RELICS[V.c.relic].name + '解锁）' : '刻式 ' + G.VARIANT_NAME[v])) +
       '<div class="tc-desc">' + (v === 'o' ? base.desc : V[v].desc) + '</div>' + altBox(v === 'o' ? base.alt : V[v].alt) +
       (rows.length ? '<div class="tc-foot">' + rows.join(' · ') + '</div>' : '') +
       '<div class="tc-stat">' + nums + '</div>' +
-      (v === 'o' ? '' : '<div class="tc-foot">' + (total ? '总秒伤' : '单体秒伤') + ' <b>×' + r.toFixed(2) + '</b>（相对原式）' + (total ? ' · ' + (sk.buff ? '按你自己每一击的黑焰比例' : '按主力技能 + 霜环') : toAura ? ' · 光环常驻，不占出手' : '') + '</div>' +
+      (v === 'o' ? '' : '<div class="tc-foot">' + (total ? '总秒伤' : '单体秒伤') + ' <b>×' + r.toFixed(2) + '</b>（相对原版）' + (total ? ' · ' + (sk.buff ? '按你自己每一击的黑焰比例' : '按主力技能 + 霜环') : toAura ? ' · 光环常驻，不占出手' : '') + '</div>' +
         '<div class="tc-foot">怪群：' + V[v].pack + '</div>') +
       state + '</div>'
     );
@@ -4594,7 +4615,7 @@
       const sk = G.SKILLS[id];
       const blk = G.castBlock ? G.castBlock(id) : null; // 职业（class-d2）：变灰的写明原因
       return '<div class="tcard slim' + (blk ? ' cls-off' : '') + '" style="--c:' + sk.color + '"><div class="tc-name">' + sk.name + '</div>' +
-        (blk ? '<div class="tc-lock">' + blk.text + '</div><div class="tc-desc">' + (blk.why === 'cls' ? '放不出来。还学着、辅助也还镶着，改选到能用的职业就恢复。' : '放不出来。换上合适的武器就能放。') + '</div>' : '') +
+        (blk ? '<div class="tc-lock">' + blk.text + '</div>' : '') +
         '<div class="tc-hint">拖到技能栏的格子里绑定按键</div></div>';
     }
     if (kind === 'sock') {
@@ -4613,8 +4634,8 @@
         for (const k in n.stats) ls += '<div class="tc-stat">' + esc(G.fmtStat(k, n.stats[k])) + '</div>';
         return (
           '<div class="tcard" style="--c:' + G.clsDef().color + '"><div class="tc-name">' + cn.name + '</div>' +
-          '<div class="tc-kind">职业起步天赋 · 白送</div>' + ls + '<div class="tc-desc">' + cn.note + '</div>' +
-          '<div class="tc-hint ok">不花天赋点 · 摘不掉</div></div>'
+          '<div class="tc-kind">职业起步天赋 · 自带</div>' + ls + '<div class="tc-desc">' + cn.note + '</div>' +
+          '<div class="tc-hint ok">不花天赋点 · 不能退回</div></div>'
         );
       }
       const alloc = G.save.passives.includes(id);
@@ -4745,6 +4766,8 @@
       G.sfx('pickup');
     } else if (G.offClassItem && G.offClassItem(item)) {
       ui.invMsg = '「' + item.name + '」是' + G.CLASSES[G.WTYPE_CLS[G.wTypeOfItem(item)]].name + '的武器，' + G.clsDef().name + '装不上';
+    } else if (lvlOff(item)) {
+      ui.invMsg = lvlNote(item);
     } else {
       ui.invMsg = '无法装备这件物品';
     }
@@ -5240,7 +5263,7 @@
       const id = d.skill;
       if (!G.VARIANTS[id]) return;
       const r = G.setVariant(id, d.v);
-      const nm = d.v === 'o' ? '原式' : G.VARIANTS[id][d.v].name;
+      const nm = d.v === 'o' ? '原版' : G.VARIANTS[id][d.v].name;
       const kept = r.ok && d.v !== 'c' && G.save.variants[id] === 'c'; // 渊式选着、渊契没戴：改的是替下的那种
       ui.varMsg = r.ok
         ? { id, text: r.same ? '已经是「' + nm + '」' : kept ? '渊契没戴时用「' + nm + '」，戴上恢复渊式' + (r.cost ? '（用掉 ' + r.cost + ' ' + G.CURRENCY[G.VARIANT_COST.cur].name + '）' : '') : '「' + G.SKILLS[id].name + '」换成了「' + nm + '」' + (r.cost ? '，用掉 ' + r.cost + ' ' + G.CURRENCY[G.VARIANT_COST.cur].name : '（免费）') }
@@ -5940,7 +5963,7 @@
       k = run.k;
       if (N && N.st === 'go' && N.kind === run.kind) txt = N.txt;
       else if (run.kind === 'guard') txt = '坚守 ' + Math.floor(run.t) + ' / ' + p.hold + ' 秒' + (run.away > 0.3 ? (run.away > p.grace ? ' · 正在倒退，回到圈里！' : ' · 回到圈里') : '');
-      else if (run.kind === 'box') txt = run.t > 0 ? '剩 ' + Math.ceil(run.t) + ' 秒 · 匣卫 ' + run.mobs.filter((e) => !e.dead).length + ' 只' : '超时：只能残缚';
+      else if (run.kind === 'box') txt = run.t > 0 ? '剩 ' + Math.ceil(run.t) + ' 秒 · 匣卫 ' + run.mobs.filter((e) => !e.dead).length + ' 只' : '超时：奖励变少';
       else if (run.kind === 'trial') txt = '剩 ' + Math.max(0, Math.ceil(run.t)) + ' 秒 · 第 ' + run.wave + ' / ' + p.n.length + ' 波' + (run.leaveT > 0.2 ? ' · 回到小室里！' : '');
       else if (run.kind === 'ember') txt = '剩 ' + Math.max(0, Math.ceil(run.t)) + ' 秒 · 烬晶 ' + (run.shards ? run.shards.filter((e) => !e.dead).length : p.n) + ' / ' + p.n;
     } else if (N && N.st !== 'go') {
@@ -6023,7 +6046,7 @@
     return (
       '<div class="tcard" style="--c:' + f.color + '">' + tcHead(ibox(IC.frag(id), 'curb'), f.name, '烛芯 · 持有 ' + n) +
       '<div class="tc-desc">开启熄烛者用，四种各需一个。来源：' + f.src + '（轮回 ' + D.minTier + ' 起）；拾烬客 ' + G.TRADER.swap + ' 换 1。</div>' +
-      '<div class="tc-hint">几率看择的印：' + fragRates() + '</div></div>'
+      '<div class="tc-hint">几率看选的印：' + fragRates() + '</div></div>'
     );
   }
   // 烛芯几率（G.fragChance）：「素印 40%、浅印 40%、深印 70%、烬印 100%」
@@ -6039,12 +6062,12 @@
   function helpEnc() {
     return (
       '<div class="sec-title">异兆</div>' +
-      '<p><b>异兆</b>在小地图上是<b>灰色六边形</b>。轮回 1 起每次进区至少一个。</p>' +
-      '<p><b style="color:#b48cff">守隙</b>：清空房间后站进圈里坚守 30 秒。<b style="color:#ffd75e">缚匣</b>：崩开锁链，25 秒内打倒三只匣卫。' +
+      '<p><b>异兆</b>是区域里随机出现的小事件，在小地图上是<b>灰色六边形</b>。轮回 1 起每次进区至少一个。</p>' +
+      '<p><b style="color:#b48cff">守隙</b>：清空房间后站进圈里坚守 30 秒。<b style="color:#ffd75e">缚匣</b>：打开锁链箱，25 秒内打倒三只匣卫。' +
       '<b style="color:#ff9a3c">游荡者</b>：带名号的精英。<b style="color:#5fe0f0">祈坛</b>：按 <kbd>F</kbd> 得到一种增益。' +
       '<b style="color:#ff5a4a">试锋</b>：跨过符文开始限时试炼。<b style="color:#5fe07a">拾烬客</b>：按 <kbd>F</kbd> 交易。' +
       '<b style="color:#ff9a9a">残影</b>：清空房间后首领残影浮现。<b style="color:#ff8a3c">落烬</b>：触碰烬核，打碎四块烬晶。</p>' +
-      '<p>轮回 ' + G.FRAG_DROP.minTier + ' 起，区域首领和异兆（守隙、游荡者、缚匣、试锋、落烬）会掉<b>烛芯</b>，用来开启巅峰首领。几率看这次进区择的印：' + fragRates() + '，没有保底。</p>' +
+      '<p>轮回 ' + G.FRAG_DROP.minTier + ' 起，区域首领和异兆（守隙、游荡者、缚匣、试锋、落烬）会掉<b>烛芯</b>，用来开启巅峰首领。几率看这次进区选的印：' + fragRates() + '，没有保底。</p>' +
       // 余烛殿（D5）
       '<div class="sec-title">余烛殿</div>' +
       '<p>最高轮回层级到 ' + G.PIN.minTier + ' 后，地图页出现<b style="color:#ffb24a">余烛殿</b>：印、隙、誓、匣四种烛芯各献 1 个，选好层级点「点燃」，挑战<b style="color:#ffd27a">熄烛者</b>（首领等级 = 17 + ' + G.TIER_LEVELS + ' × 层级 + ' + G.PIN.levelAdd + '）。</p>' +
@@ -6497,7 +6520,7 @@
     const st = Object.keys(n.stats).map((k) => G.fmtStat(k, n.stats[k])).join('，');
     return (
       '能用的技能宝石：' + gems.join('、') + '。<br>' +
-      '白送的起步天赋：' + C.node.name + '（' + st + '），不花天赋点。<br>' +
+      '自带的起步天赋：' + C.node.name + '（' + st + '），不花天赋点。<br>' +
       '掉落：武器多半是' + C.name + '的，技能宝石多半是能用的；用不上的技能宝石掉下来是无铭宝石。别的职业的武器可以放进共享仓库给别的角色。' +
       (menu.cls.mode === 'new' ? '<br>选定后不能改。' : menu.cls.mode === 'pick' ? '<br>东西一件不删。之后能在角色页免费改选一次。' : '<br>这是唯一一次免费改选，改完就不能再改。')
     );
@@ -6547,7 +6570,7 @@
     try {
       window.sessionStorage.setItem(LOAD_CHAR_KEY, '1');
     } catch (err) {
-      /* 存储不可用：重载后就看不到这层，标题画面自己有「余烬正在点燃」 */
+      /* 存储不可用：重载后就看不到这层，标题画面自己有「正在载入」 */
     }
   }
   function loadingOff() {
@@ -6642,36 +6665,40 @@
       );
     return setSw(OFFCLS_NAME, '捡到本职业用不了的武器时直接分解（不动仓库和身上的装备）', !!o.salvageOffCls, 'data-tact="offcls"');
   }
-  // 设置 → 实验（style-pixel / map-open）：两个开关存在这台设备上（localStorage 'cinder-abyss-lab' = { px, map }，两个都关时删掉这个键），不进存档，
-  // 标题画面上还没有存档时也存得住。脚本在开机时由 index.html 按它加载，所以改了要重新载入才生效：开关和这一次实际加载的不一样时，
-  // 下面多一行「重新载入后生效」+ 按钮。网址带 ?proto= 时这一次以网址为准
-  const LAB_KEY = 'cinder-abyss-lab', LAB_TIP = '试玩中的新画面和地图，可能有显示问题';
+  // 设置 → 画面「像素画面」（style-pixel，默认开）和 设置 → 地图「开放式荒原」（map-open，默认开）：存在这台设备上，不进存档，标题画面上还没有存档时也存得住。
+  // localStorage 'cinder-abyss-lab'：只记和默认不一样的（px: false = 像素关，map: false = 开放式荒原关），两个都是默认时删掉这个键；
+  // 老设备上的 { map: true } / { px: true } 照旧能用（就是默认：开）。脚本在开机时由 index.html 按它加载，改了要重新载入才生效：
+  // 开关和这一次实际加载的不一样时，那一组下面多一行「重新载入后生效」+ 按钮。网址带 ?proto= / ?openmap= 时这一次以网址为准
+  const LAB_KEY = 'cinder-abyss-lab';
   function labGet() {
     try {
       const o = JSON.parse(localStorage.getItem(LAB_KEY) || 'null');
-      return { px: !!(o && o.px === true), map: !!(o && o.map === true) };
+      return { px: !(o && o.px === false), map: !(o && o.map === false) };
     } catch (e) {
-      return { px: false, map: false };
+      return { px: true, map: true };
     }
   }
   function labFlip(k) {
     const o = labGet();
     o[k] = !o[k];
     try {
-      if (o.px || o.map) localStorage.setItem(LAB_KEY, JSON.stringify(Object.assign(o.px ? { px: true } : {}, o.map ? { map: true } : {})));
+      if (!o.px || !o.map) localStorage.setItem(LAB_KEY, JSON.stringify(Object.assign(o.px ? {} : { px: false }, o.map ? {} : { map: false })));
       else localStorage.removeItem(LAB_KEY);
     } catch (e) {}
   }
-  function setLabRows() {
-    const L = window.CA_LAB || {}, cur = labGet(), px = cur.px, mp = cur.map;
-    const tip = ' data-tip="txt:' + LAB_TIP + '"';
-    let h =
-      setSw('像素画面（实验）', '像素风画面，暗处只靠火光照亮', px, 'data-tact="labpx"' + tip) +
-      setSw('开放式荒原（实验）', '灰烬荒原换成一整片连着的大地图，约现在 4 倍大', mp, 'data-tact="labmap"' + tip);
-    if (L.url) h += '<div class="m-row lab-note"><span class="opt-text"><b>这次由网址决定</b><span>网址里带了 proto 参数，开关下次打开游戏时生效</span></span></div>';
-    else if (px !== !!L.px || mp !== !!L.map)
-      h += '<div class="m-row lab-note"><span class="opt-text"><b>重新载入后生效</b><span>进度会先存好</span></span><button type="button" tabindex="-1" class="btn" data-tact="labreload">重新载入</button></div>';
-    return h;
+  function labNote(cur, loaded) {
+    const L = window.CA_LAB || {};
+    if (L.url) return '<div class="m-row lab-note"><span class="opt-text"><b>这次由网址决定</b><span>网址里带了 proto / px / openmap 参数，开关下次打开游戏时生效</span></span></div>';
+    if (cur !== !!loaded) return '<div class="m-row lab-note"><span class="opt-text"><b>重新载入后生效</b><span>进度会先存好</span></span><button type="button" tabindex="-1" class="btn" data-tact="labreload">重新载入</button></div>';
+    return '';
+  }
+  function setPxRows() {
+    const cur = labGet();
+    return setSw('像素画面', '像素风画面，暗处靠火光照亮；关掉回到原来的立体画面', cur.px, 'data-tact="labpx"') + labNote(cur.px, (window.CA_LAB || {}).px);
+  }
+  function setMapRows() {
+    const cur = labGet();
+    return setSw('开放式荒原', '灰烬荒原是一整片连着的大地图，路自己选；关掉回到原来的房间和走廊', cur.map, 'data-tact="labmap"') + labNote(cur.map, (window.CA_LAB || {}).map);
   }
   function menuSettings() {
     const S = G.save, o = S.opts, Q = S.quest;
@@ -6679,9 +6706,12 @@
     return (
       '<div class="m-grps">' +
       setGrp('画面',
-        setRow('画质', o.quality === 'auto' ? '自动选择，明显掉帧时会自动调低' : '电脑吃力时调低', setSeg(SET_Q, q, 'quality', 'q')) +
+        // 像素画面下画质不管泛光 / 环境光遮蔽 / 抗锯齿（像素画面不走后期链），只调阴影、贴图和薄雾：说明行跟着改（style-pixel）
+        setRow('画质', G.px && G.world.pxRender ? (o.quality === 'auto' ? '自动选择，掉帧时自动调低；' : '') + '像素画面下：调阴影、贴图和薄雾的细节' : o.quality === 'auto' ? '自动选择，明显掉帧时会自动调低' : '电脑吃力时调低', setSeg(SET_Q, q, 'quality', 'q')) +
         // vf-vfx3：区域氛围（飘雪、余烬、远处的雷……），默认开
-        setSw('环境特效', '各区飘雪、余烬、远雷这类背景效果', o.ambience !== false, 'data-tact="opt" data-opt="ambience"')) +
+        setSw('环境特效', '各区飘雪、余烬、远雷这类背景效果', o.ambience !== false, 'data-tact="opt" data-opt="ambience"') +
+        // 像素画面（style-pixel）：默认开，存在这台设备上
+        setPxRows()) +
       // 触屏操作（mobile M1）：自动 = 手机、平板上打开；存在这台设备上（不进存档）。手机版 M2 的几项只在触屏模式下显示
       setGrp('操作', (G.touch ? setRow('触屏操作', '自动：手机、平板上打开', setSeg(SET_T, G.touch.mode, 'touchmode', 'm')) : '') + (touchOn() ? touchSettings() : '') +
         // hint-once：新手提示开关（所有角色共用）。关了只剩改版说明；帮助页「重新显示新手提示」会把它打开
@@ -6692,6 +6722,8 @@
         setOffClsRow(o) +
         // 主线（quest D2）：关了只藏追踪条、小地图上的金色记号和地图上的角标，进度和奖励照常记。主线走完以后不再显示这个开关
         (Q && Q.n < G.QUEST_N ? setSw('显示主线', '追踪条、小地图上的金色箭头和区域卡片上的角标。关了进度照常记', !Q.off, 'data-tact="quest"') : '')) +
+      // 开放式荒原（map-open）：默认开，存在这台设备上
+      setGrp('地图', setMapRows()) +
       // 打击手感（vf-vfx2）：三个开关，默认都开
       setGrp('打击手感',
         setSw('受击闪光', '敌人挨打时闪一下亮光', o.hitFlash !== false, 'data-tact="opt" data-opt="hitFlash"') +
@@ -6699,7 +6731,6 @@
         setSw('镜头震动', '大招落地、挨重击时镜头晃一下', o.shake !== false, 'data-tact="opt" data-opt="shake"')) +
       // sfx-synth：声音。滑条拖动时立即生效（onMenuInput），松手才存档
       setGrp('声音', setSw('静音', '关掉所有声音', !!o.mute, 'data-tact="opt" data-opt="mute"') + SET_VOL.map((v) => setRow(v[1], v[2], volSlider(v[0]))).join('')) +
-      setGrp('实验', setLabRows()) +
       (menu.title ? '' : setGrp('角色', setDelRow())) +
       '</div>' +
       (touchOn() ? '<p class="m-note">设置会存进存档；触屏的几项只存在这台设备上。</p>' + setDevRow() : '<p class="m-note">设置会存进存档。</p>')
@@ -6720,7 +6751,7 @@
   function menuHelp() {
     return (
       '<div class="m-keys">' + helpRows().map((k) => helpKey(k[0], k[1])).join('') + '</div>' +
-      '<p class="m-note">沿着路一直向前，击败尽头的首领。战斗、宝石、天赋和通货的说明在游戏里按 <kbd>H</kbd> 查看。</p>'
+      '<p class="m-note">' + (G.openMap ? '往小地图上的橙色尖塔走，击败塔下的首领。' : '沿着路一直走，打倒尽头的首领。') + '战斗、宝石、天赋和通货的说明在游戏里按 <kbd>H</kbd> 查看。</p>'
     );
   }
   // 素材致谢：和 assets/README.md 的清单一致（全部 CC0）
@@ -6935,7 +6966,7 @@
     hideTitle();
   }
   const MENU_ACT = {
-    // 设置 → 实验：存在这台设备上（见 setLabRows），不改存档
+    // 设置 → 画面「像素画面」/ 地图「开放式荒原」：存在这台设备上（见 labGet），不改存档
     labpx() {
       labFlip('px');
       G.sfx('click');
@@ -7329,7 +7360,7 @@
     }
     if (drag.kind === 'item') {
       if (!drag.equipped) {
-        body.querySelectorAll('.eq').forEach((n) => n.classList.add(n.dataset.slot === drag.item.slot ? 'drop-ok' : 'drop-no'));
+        body.querySelectorAll('.eq').forEach((n) => n.classList.add(n.dataset.slot === drag.item.slot && !lvlOff(drag.item) ? 'drop-ok' : 'drop-no'));
       } else {
         const bag = body.querySelector('.bag');
         if (bag) bag.classList.add('drop-zone');
@@ -7399,6 +7430,7 @@
       if (eqEl) {
         if (drag.equipped) return NO_DROP;
         if (eqEl.dataset.slot !== item.slot) return { el: eqEl, ok: false, label: '这一格只能放' + G.SLOT_NAME[eqEl.dataset.slot], run: null };
+        if (lvlOff(item)) return { el: eqEl, ok: false, label: lvlNote(item), run: null };
         const old = save.equip[item.slot];
         return {
           el: eqEl, ok: true, label: old ? '替换 ' + old.name : '装备',
@@ -7436,6 +7468,7 @@
         }
         const other = cell.dataset.item ? findItem(cell.dataset.item) : null;
         if (other && other.item.slot === item.slot) {
+          if (lvlOff(other.item)) return { el: cell, ok: false, label: lvlNote(other.item), run: null };
           return {
             el: cell, ok: true, label: '换上 ' + other.item.name,
             run: () => {
@@ -7860,7 +7893,7 @@
         const wb = (G.skillBase && G.skillBase(id, lv).phys) || null;
         // 有冷却的攻击技能（闪袭）把武器攻速折进每一击（G.cdAps）：倍率后面也写上，和括号里的数对得上
         const cdA = !!(G.cdAps && G.cdAps(sk));
-        const aps = cdA ? G.weaponStats(save.equip.weapon).aps : 1;
+        const aps = cdA ? G.weaponStats(G.liveWeapon()).aps : 1;
         dmg = '武器伤害 × ' + Math.round(sk.wm * (1 + (G.ATTACK_GEM_LVL || 0.03) * (lv - 1)) * 100) + '%' +
           (cdA ? ' × 攻速 ' + aps.toFixed(2) : '') +
           (wb ? '（当前武器 <b style="color:' + G.TYPE_COLOR.phys + '">' + Math.round(wb[0]) + '–' + Math.round(wb[1]) + ' ' + G.TYPE_NAME.phys + '</b>）' : '');
@@ -8423,58 +8456,11 @@
       done: (b) => G.player.flask.life < b.flask - 0.5 || lifeFrac() > 0.9,
     },
     {
-      // 旧存档第一次读进来（武器补上了伤害）：说一次攻击技能改为吃武器伤害
-      id: 'wmig', calm: true, note: true, max: 14,
-      html: '<b>武器改版</b>：攻击技能的伤害改取自<b>手中武器</b>，旧武器已按等级折算。杖和魂幡的武器伤害低，走攻击路线请换刃、双匕、战锤、太刀或长弓。每种武器自带一招 <kbd>R</kbd> 键<b>武器技</b>',
-      when: () => !!G.weaponMigrated,
-      done: () => false,
-    },
-    {
-      // 成长改版前的老角色第一次读进来：天赋盘扩大、宝石 / 武器 / 词缀不再封顶
-      id: 'growth', calm: true, note: true, max: 16,
-      get html() {
-        const free = G.passivePoints().free;
-        const n = Object.keys(G.TREE).length - 1;
-        return '<b>成长改版</b>：天赋盘扩大到 <b>' + n + '</b> 个节点，原有天赋全部保留' + (free > 0 ? '，还有 <b class="c-gold">' + free + '</b> 点可用（<kbd>P</kbd>）' : '') +
-          '。技能等级上限提到 ' + G.MAX_GEM_LEVEL + ' 级，武器伤害随物品等级成长，物品等级 31 起出现更高阶词缀。' +
-          '比怪物高 3 级以上时经验迅速减少，经验条已折算';
-      },
-      when: () => !!G.growthMigrated,
-      done: () => false,
-    },
-    {
-      // 读档时有辅助对技能的哪种刻式都用不上了（标签改过）：已经取下放回宝石栏，说一声去了哪
-      id: 'sockdrop', calm: true, note: true, max: 20,
-      get html() {
-        const L = (G.sockDropped || []).filter((d) => G.SUPPORTS[d.sup] && G.SKILLS[d.id]);
-        return '<b>辅助宝石</b>：' + L.map((d) => '「' + G.SUPPORTS[d.sup].name + '」').join('、') + '对所镶的技能不再适用，已取下放回宝石栏（<kbd>G</kbd>）';
-      },
-      when: () => !!(G.sockDropped && G.sockDropped.length),
-      done: () => false,
-    },
-    {
-      // 武器普攻改版（右键固定是武器普攻、裂石击删除）之前的存档第一次读进来：说清右键变了什么、原来的东西去了哪
-      id: 'basicmig', calm: true, note: true, max: 20,
-      get html() {
-        const kn = ['左键', '右键', 'Q', 'E'];
-        let h = '<b>武器普攻改版</b>：<kbd>右键</kbd>固定为武器自己的普攻（近战是连招，不耗魔力）。';
-        const cr = G.cleaveRefund;
-        if (cr) h += '<b>裂石击</b>已移除，退还一颗 <b class="c-teal">无铭技能宝石</b>' + (cr.sups && cr.sups.length ? '，辅助已取下' : '') + '。';
-        for (const m of G.rmbMigrated || []) {
-          const sk = G.SKILLS[m.id];
-          if (!sk) continue;
-          h += '「' + sk.name + '」' + (m.to >= 0 ? '移到 <kbd>' + kn[m.to] + '</kbd>' : '已收起（技能栏满），在技能页重新绑定') + '。';
-        }
-        return h;
-      },
-      when: () => !!(G.cleaveRefund || (G.rmbMigrated && G.rmbMigrated.length)),
-      done: () => false,
-    },
-    {
       id: 'move', basic: true, max: 40,
       known: () => coach.ever.moved > 5,
       get html() {
-        return touchOn() ? '在左下拖动<b>摇杆</b>移动，沿着路一直往前走' : '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动，沿着路一直往前走';
+        const go = G.openMap ? '往小地图上的橙色尖塔走' : '沿着路一直往前走'; // map-open：开放式地图没有「路」，首领在烬塔下
+        return touchOn() ? '在左下拖动<b>摇杆</b>移动，' + go : '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动，' + go;
       },
       when: () => true,
       done: () => coach.moved > 5,
@@ -8539,7 +8525,7 @@
         const rw = rangedNow();
         const gun = rw && rw.family === 'gun';
         const bk = rw && G.SKILLS[rw.basic];
-        const g = rw ? rw.gauge.name : '量表';
+        const g = rw ? rw.gauge.name : '能量条';
         return '拿上了' + (gun ? '<b>枪械</b>' : '<b>弓</b>') + '：<kbd>右键</kbd>现在是它的普攻「' + (bk ? bk.name : gun ? '开火' : '射击') + '」。' +
           (gun ? '开火' : '命中') + '积攒<b class="c-gold">' + g + '</b>（R 格旁的竖条），满了 <kbd>R</kbd> 才亮';
       },
@@ -8554,7 +8540,7 @@
       id: 'rgauge', urgent: true, need: 'ranged', max: 18,
       get html() {
         const rw = rangedNow(), id = curWSkill(), sk = id ? G.SKILLS[id] : null;
-        return '<b class="c-gold">' + (rw ? rw.gauge.name : '量表') + '满了</b>：按 <kbd>R</kbd> 放出' + (sk ? '「' + sk.name + '」' : '这把武器的 R 技');
+        return '<b class="c-gold">' + (rw ? rw.gauge.name : '能量条') + '满了</b>：按 <kbd>R</kbd> 放出' + (sk ? '「' + sk.name + '」' : '这把武器的 R 技');
       },
       when: () => {
         const rw = rangedNow();
@@ -8564,102 +8550,6 @@
         const rw = rangedNow();
         return !rw || !rw.gauge.full;
       },
-    },
-    {
-      // 远程改版前的存档里有长弓：读档时改成了鹰眼长弓（箭雨换成了一矢穿心）
-      id: 'bowmig', calm: true, note: true, max: 16,
-      html: '<b>远程改版</b>：长弓分为追猎弓、鹰眼长弓、符文弓，你的长弓已改为<b>鹰眼长弓</b>（伤害与词缀不变）。' +
-        '命中积攒<b class="c-gold">专注</b>，满了按 <kbd>R</kbd> 放「一矢穿心」',
-      when: () => G.bowMigrated > 0,
-      done: () => false,
-    },
-    {
-      // 刻式第二版之前的存档：A / B 整个重做了，免费那一次还给了每个技能
-      id: 'variant2', calm: true, note: true, max: 16,
-      html: '<b>刻式重做</b>：A / B 刻式都换成了新打法，原选择按位置保留。每个技能可<b class="c-gold">免费重选一次</b>（<kbd>G</kbd>）',
-      when: () => G.variantRedone > 0,
-      done: () => false,
-    },
-    {
-      // 渊式之前的存档：身上戴着的渊契原来直接改技能打法，读档时换成了这个技能的渊式（G.rqMigrated，见 game.js 的 sanitize）
-      id: 'rqvar', calm: true, note: true, max: 16,
-      html: '<b>渊式</b>：改技能打法的渊契换成了技能的第三种刻式，已替你选上；摘下渊契退回原来的刻式（<kbd>G</kbd>）',
-      when: () => G.rqMigrated > 0,
-      done: () => false,
-    },
-    {
-      // 旋涡斩加了「每下最多 9 个」之前、选着旋涡斩的老存档：提示一次（见 game.js 的 wsNote）
-      id: 'wsnerf', calm: true, note: true, max: 14,
-      html: '<b>旋涡斩</b>：每下最多绞到离你最近的 9 个敌人，怪聚成一团时伤害约 −40%；分散的怪和单体不变',
-      when: () => G.whirlNerfed > 0,
-      done: () => false,
-    },
-    {
-      // 黑洞加了「每跳最多伤到最近的 N 个」之前、学了黑洞的老存档：提示一次（见 game.js 的 bhNote）；按这一刻生效的刻式说
-      id: 'bhnerf', calm: true, note: true, max: 14,
-      get html() {
-        return G.holeNerfNote(G.variantOf('blackhole'));
-      },
-      when: () => G.holeNerfed > 0,
-      done: () => false,
-    },
-    {
-      // 魂潮狂热改成 12 秒 +15% 之前、拿着魂幡的老存档：提示一次（见 game.js 的 stNote）
-      id: 'stfz', calm: true, note: true, max: 14,
-      html: '<b>魂潮</b>：狂热改为 12 秒、攻击与移动速度 +15%，按冷却放时一直都在，平均和原来一样',
-      when: () => G.frenzyNerfed > 0,
-      done: () => false,
-    },
-    {
-      // 铁水弹 / 雷楔 / 霜霰弹改成装填（imbue）之前学过它们的老存档：提示一次（见 game.js 的 imbNote）
-      id: 'imbnote', calm: true, note: true, max: 14,
-      html: '<b>铁水弹、雷楔、霜霰弹</b>改成了装填：按一下开着，枪和弓打出的子弹、箭都带上这种元素。宝石和等级都留着，换刻式免费一次',
-      when: () => G.imbueRedone > 0,
-      done: () => false,
-    },
-    {
-      // 渊式独骸加了「每刀最多砍到 N 个」之前、选着独骸的老存档：提示一次（见 game.js 的 dhNote）；个数读数据，百分比是同装备实测（16 只挤成一团）
-      id: 'dhnerf', calm: true, note: true, max: 14,
-      get html() {
-        return G.kingNerfNote();
-      },
-      when: () => G.kingNerfed > 0,
-      done: () => false,
-    },
-    {
-      // 渊式回旋加了「每程最多伤到 N 个」之前、选着回旋的老存档：提示一次（见 game.js 的 hxNote）；只有怪排成一线、一程穿过 N 个以上时才少
-      id: 'hxnerf', calm: true, note: true, max: 14,
-      get html() {
-        return G.boomNerfNote();
-      },
-      when: () => G.boomNerfed > 0,
-      done: () => false,
-    },
-    {
-      // 旧版双生坠：读档时升成四行（见 game.js 的 migrateTwin）
-      id: 'sxmig', calm: true, note: true, max: 16,
-      html: '<b>双生坠升级</b>：多了暴击伤害和总伤害两行，原有两行按原来的成色换算到新数值；效果改为「余响」',
-      when: () => G.twinMigrated > 0,
-      done: () => false,
-    },
-    {
-      // 第五区上线前就打通过烬渊深处的老存档：提示一次多了一个区域（文字在数据里；读档时 sanitize 按 G.zoneNoticeFor 把 G.newZoneNotice 置上）
-      get id() {
-        return (G.NEW_ZONE_NOTICE && G.NEW_ZONE_NOTICE.id) || 'zone5';
-      },
-      calm: true, note: true, max: 16,
-      get html() {
-        return (G.NEW_ZONE_NOTICE && G.NEW_ZONE_NOTICE.html) || '<b>新区域</b>：烬渊深处之后新增一个区域。<kbd>M</kbd> 打开地图';
-      },
-      when: () => !!G.newZoneNotice,
-      done: () => false,
-    },
-    {
-      // 熄烛冠巅峰改版之前的存档里有熄烛冠：读档时原地升级（见 game.js 的 migrateXizhu），提示一次
-      id: 'xzmig', calm: true, note: true, max: 14,
-      html: '<b>熄烛冠已升级</b>：原有词缀按原品质提到新数值（冰霜抗性改为生命回复），新增一条「暗域增伤」，机制换成「暗域」',
-      when: () => G.xizhuMigrated > 0,
-      done: () => false,
     },
     {
       id: 'poise', max: 30,
@@ -8767,7 +8657,6 @@
   }
   function coachShow(h, now) {
     const P = G.player;
-    if (coach.cur && coach.cur.note && coach.cur !== h) coachNoteDone(coach.cur.id); // 被紧急提示顶掉的改版说明也算看完
     coach.cur = h;
     coach.state = 'show';
     coach.t = 0;
@@ -8795,7 +8684,6 @@
   // 收起当前这条（到时间、被点掉、打起来了、开关关了）：下一条至少隔 COACH_GAP_MS
   function coachHide(now) {
     const h = coach.cur;
-    if (h && h.note) coachNoteDone(h.id);
     coach.cur = null;
     coach.state = '';
     coach.gapT = now + COACH_GAP_MS;
@@ -8816,60 +8704,6 @@
     G.save.tut[id] = 1;
     G.persist();
   }
-  // 改版说明收起时：清掉存档里「这条说明还没看过」的标记（读档时这些标记都先看 save.tut，出现那一刻已经不会再出了；
-  // 放到收起时再清，是为了刚读档、说明正亮着时内存里的存档和刚存下的一样）
-  function coachNoteDone(id) {
-    if (id === 'sxmig') {
-      G.save.twinMig = false;
-      G.twinMigrated = 0;
-    }
-    if (id === 'bowmig') G.save.bowMig = false;
-    if (id === 'xzmig') G.save.xzMig = false;
-    if (id === 'variant2') {
-      G.save.varNote = false;
-      G.variantRedone = 0;
-    }
-    if (id === 'rqvar') {
-      G.save.rqNote = false;
-      G.rqMigrated = 0;
-    }
-    if (id === 'wsnerf') {
-      G.save.wsNote = false;
-      G.whirlNerfed = 0;
-    }
-    if (id === 'bhnerf') {
-      G.save.bhNote = false;
-      G.holeNerfed = 0;
-    }
-    if (id === 'stfz') {
-      G.save.stNote = false;
-      G.frenzyNerfed = 0;
-    }
-    if (id === 'dhnerf') {
-      G.save.dhNote = false;
-      G.kingNerfed = 0;
-    }
-    if (id === 'imbnote') {
-      G.save.imbNote = false;
-      G.imbueRedone = 0;
-    }
-    if (id === 'hxnerf') {
-      G.save.hxNote = false;
-      G.boomNerfed = 0;
-    }
-  }
-  // 渊式独骸 / 回旋改版提示里的百分比（同装备实测，rulea-fix：独骸 16 只挤成一团；回旋 怪沿飞行方向排得密的那张图）
-  G.NERF_PCT = { king: 35, boom: 30 }; // 独骸 1091 → 693 / 1005 → 693（−36 / −31%）；回旋只在怪沿飞行方向排得密的那张图上少：−10%（截断口径）～ −31%（稳态口径），其余不变
-  G.kingNerfNote = () => '<b>独骸</b>：骸王每刀最多砍到 ' + (G.VARIANTS.thrall.c.set.king.cleave + 1) + ' 个敌人，怪聚成一团时伤害约 −' + G.NERF_PCT.king + '%；分散的怪和单体不变';
-  G.boomNerfNote = () => '<b>回旋</b>：利刃去程、回程各最多伤到 ' + G.VARIANTS.blade.c.set.boom.cap + ' 个敌人，怪沿一条线排得很密时伤害最多约 −' + G.NERF_PCT.boom + '%；一般的怪群、分散的怪和单体不变';
-  // 黑洞改版提示的那一句（v = 'o' / 'a' / 'b' / 'c'）。百分比是同装备实测（16 只挤成一团 / 10 只散开），上限读数据
-  G.holeNerfNote = function (v) {
-    const sk = G.skillVariant('blackhole', v), N = sk.cap;
-    const name = '<b>黑洞' + (v === 'o' ? '' : '·' + sk.vname) + '</b>：';
-    if (v === 'b') return name + '每跳最多伤到最近的 ' + N + ' 个敌人，坍缩最多砸 ' + sk.collapse.hit + ' 个；怪聚成一团时伤害约 −52%，分散的怪约 −23%，单体不变';
-    if (v === 'c') return name + '每跳最多伤到离你最近的 ' + N + ' 个敌人，怪聚成一团时伤害约 −44%，分散的怪约 −10%；单体不变';
-    return name + '每跳最多伤到最近的 ' + N + ' 个敌人，怪聚成一团时伤害约 −19%（团越大减得越多）；分散的怪和单体不变';
-  };
   // 面板里接着提示的那一句（当前提示与这个页签有关时）
   function coachBanner(tab) {
     const h = coach.cur;
