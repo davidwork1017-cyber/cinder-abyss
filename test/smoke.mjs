@@ -8359,7 +8359,7 @@ async function mainBody() {
     const s0 = await snap();
     await ev(() => { window.__srRnd = 0; const f = Math.random; window.__srRf = f; Math.random = function () { window.__srRnd++; return f.call(this); }; });
     await page.click('[data-act="salvage-all"]');
-    r = await ev(() => {
+      r = await ev(() => {
       Math.random = window.__srRf;
       const aug = document.querySelector('.inv-tips.res.bulk-on .bulk-c[data-tip="cur:augment"]');
       return { n: window.__srRnd, foot: (document.querySelector('.inv-tips.res.bulk-on') || {}).innerText || '', aug: aug ? aug.textContent : '', tip: document.querySelector('[data-act="salvage-all"]').dataset.tip || '' };
@@ -8465,7 +8465,7 @@ async function mainBody() {
     assert(r.old.rare === false && r.fresh === false && r.old.lk === '-,1,-,-,-', '老存档应默认关、没锁，畸形的 lk 修掉：' + JSON.stringify(r));
 
     // 同一把种子：一键分解（含魔法 / 含稀有）的收获和原来逐件结算一样（按背包顺序，只对分掉的物品掷骰子）
-    r = await ev(() => {
+      r = await ev(() => {
       const save = G.save;
       const seeded = (a) => () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
       const rnd0 = Math.random;
@@ -8591,7 +8591,7 @@ async function mainBody() {
     await closeSettings();
 
     // 拾取：开着
-    r = await ev(() => {
+      r = await ev(() => {
       const save = G.save, out = {};
       const seeded = (a) => () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
       const rnd0 = Math.random;
@@ -8692,7 +8692,7 @@ async function mainBody() {
     assert(r.still.equip && r.still.bag && r.still.stash, '身上 / 背包里已有的 / 仓库里的不该动：' + JSON.stringify(r.still) + ' stash ' + r.stashOk);
 
     // 关着：别的职业的武器照常进背包，不调 salvageResult（Math.random 的调用和原来一样）
-    r = await ev(() => {
+      r = await ev(() => {
       const save = G.save;
       delete save.opts.salvageOffCls;
       T.clearLoot();
@@ -9331,7 +9331,7 @@ async function mainBody() {
     await until(() => document.querySelector('.arrow.on.boss') && document.querySelector('.arrow.on.portal')).catch(() => {
       throw new Error('画面外的首领 / 传送门没有箭头');
     });
-    r = await ev(() => {
+      r = await ev(() => {
       const hudRects = ['#zone-box', '#boss-box', '.orb-wrap.left', '.orb-wrap.right', '#console'].map((s) => document.querySelector(s).getBoundingClientRect());
       const hit = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
       const ar = Array.from(document.querySelectorAll('.arrow.on b')).map((n) => n.getBoundingClientRect());
@@ -9408,7 +9408,7 @@ async function mainBody() {
     r = await ret();
     assert(r.ping === p0 + 1 && r.tf === 'translate(780px, 420px)', '鼠标停了一阵再动应提示一次：' + JSON.stringify({ p0, r }));
     // 大字提示（烬铸武器）出现在画面中上部时，准星不能被它盖住
-    r = await ev(() => {
+      r = await ev(() => {
       G.ui.bigToast('测试', '测试', '#ff9b3d', '');
       return { ret: +getComputedStyle(document.getElementById('reticle')).zIndex, bt: +getComputedStyle(document.getElementById('big-toast')).zIndex, toasts: +getComputedStyle(document.getElementById('toasts')).zIndex, tip: +getComputedStyle(document.getElementById('tip')).zIndex };
     });
@@ -9478,7 +9478,7 @@ async function mainBody() {
     r = await ev(() => ({ api: G.useBlankGem('nova'), gems: G.save.blankGems.join(), lvl: G.save.skills.nova }));
     assert(r.api === null && r.gems === '7,5' && r.lvl === 3, '已学会的技能不应能用无铭宝石：' + JSON.stringify(r));
     // 用完最后一颗：顶部写「已用完」，「尚未获得」变回不可点的列表
-    r = await ev(() => {
+      r = await ev(() => {
       G.save.blankGems = [];
       G.ui.refresh();
       return { bar: (document.querySelector('.blank-bar') || {}).innerText || '', learn: document.querySelectorAll('.sm-learn').length, api: G.useBlankGem('arc') };
@@ -9776,7 +9776,7 @@ async function mainBody() {
     r = await hint();
     assert(r.current === null && r.notes.includes('zone5') && !r.notes.includes('passive'), '点一下应收起改版说明：' + JSON.stringify(r));
     // 4) 没动过开关的存档（没有 opts.hints）：10 级以上、进过轮回或打通烬渊深处的默认关，其余默认开；新存档没有这个键
-    r = await ev(() => {
+      r = await ev(() => {
       const KEY = 'cinder-abyss-save-v1';
       const base = localStorage.getItem(KEY);
       const out = { fresh: 'hints' in G.newSave().opts };
@@ -10094,7 +10094,7 @@ async function mainBody() {
     assert(r.on && r.txt.includes('敏捷') && r.txt.includes('3%'), '天赋提示不对：' + r.txt);
     // 基石：以血为引（消耗生命而非魔力）
     for (const id of ['im0', 'im1', 'im2', 'im3', 'im4', 'im5', 'ik']) await page.click(node(id), { force: true });
-    r = await ev(() => {
+      r = await ev(() => {
       const P = G.player;
       const out = { blood: P.S.bloodMagic, more: G.skillCtx('ember').more, free: G.passivePoints().free };
       T.arena();
@@ -10122,7 +10122,7 @@ async function mainBody() {
     r = await ev(() => ({ p: G.save.passives.slice(), life: G.player.maxLife, free: G.passivePoints().free, blood: G.player.S.bloodMagic }));
     assert(r.p.length === 1 && r.p[0] === 'start' && r.life === base.life && r.free === 11 && !r.blood, '重置天赋失败：' + JSON.stringify(r));
     // 没有点数时点不了
-    r = await ev(() => {
+      r = await ev(() => {
       G.save.level = 1;
       const ok = G.allocPassive('sm0');
       G.save.level = 12;
@@ -10404,7 +10404,7 @@ async function mainBody() {
     assert(b.at >= b.cancelT - 1e-6 && b.at < b.cancelT + 0.06 && b.at < b.dur - 0.05 && b.spent > 5, '缓冲的链雷应在挥砍可取消的那一刻（' + b.cancelT.toFixed(2) + ' 秒）放出，实际 ' + b.at.toFixed(2) + '：' + JSON.stringify(b));
     // 2. 终结技刚起手（+0.05 秒）就轻点 Q：缓冲要活到终结技可以接招的那一刻（0.62 秒）。
     //    回归：缓冲曾是固定的 0.3 秒，终结技和法术前半段轻点的按键会被悄悄吃掉
-    r = await ev(() => {
+      r = await ev(() => {
       const P = G.player;
       G.debug.step(1.5);
       P.combo.step = 2; // 直接出终结技：0.54 秒后才能接别的动作
@@ -10415,7 +10415,7 @@ async function mainBody() {
     });
     assert(r.step === 2 && r.cancelT > r.buf + 0.2 && r.t < 0.07, '没有进入终结技：' + JSON.stringify(r));
     await page.keyboard.press('KeyQ');
-    r = await ev(() => {
+      r = await ev(() => {
       const P = G.player;
       const c0 = P.cast, tap = G.input.tap[2], m0 = P.mana;
       let at = -1;
@@ -10454,7 +10454,7 @@ async function mainBody() {
     await page.keyboard.press('Space');
     await ev(() => { for (let i = 0; i < 6; i++) G.tick(1 / 60); });
     await page.mouse.click(...Object.values(await ev(() => { const p = T.scr(G.player.x + 4, G.player.z); return { x: Math.round(p.x), y: Math.round(p.y) }; })), { button: 'right' });
-    r = await ev(() => {
+      r = await ev(() => {
       const P = G.player;
       const rolling = P.roll.t > 0, cast0 = !!P.cast;
       let at = -1;
@@ -10465,7 +10465,7 @@ async function mainBody() {
     // 4. 翻滚冷却快好时按空格：冷却一到就滚；离得还远则作废
     await ev(() => { const P = G.player; G.debug.step(1.2); P.roll.cd = 0.2; P.roll.cdMax = 0.9; });
     await page.keyboard.press('Space');
-    r = await ev(() => {
+      r = await ev(() => {
       const P = G.player;
       const now = P.roll.t > 0, tap = G.input.tapDodge;
       let at = -1;
@@ -10511,7 +10511,7 @@ async function mainBody() {
     await page.keyboard.press('KeyI');
     await frames(3);
     await page.keyboard.press('Escape');
-    r = await ev(() => {
+      r = await ev(() => {
       const P = G.player;
       const o = { tap: G.input.tap.join(), dodge: G.input.tapDodge, exec: G.input.tapExec };
       const m0 = P.mana;
@@ -10523,7 +10523,7 @@ async function mainBody() {
     });
     assert(r.tap === '0,0,0,0,0' && r.dodge === 0 && r.exec === 0 && !r.nova && r.spent <= 0, '打开面板后缓冲的输入应全部清空：' + JSON.stringify(r));
     // 7. 也不会在死亡后放出
-    r = await ev(() => {
+      r = await ev(() => {
       const P = G.player;
       G.debug.step(0.5);
       G.debug.god(false);
@@ -11100,7 +11100,7 @@ async function mainBody() {
     assert((await ev(() => G.tryExecute())) === false, '没有破绽目标时 G.tryExecute 应返回 false');
     // 5. 隔着墙：够不着，提示变成「靠近处决」
     s = await setup({ dx: 5, god: true });
-    r = await ev(() => {
+      r = await ev(() => {
       const P = G.player, W = G.world, e = window.E;
       const ow = W.walkable, wallX = P.x + 2.2;
       W.walkable = function (x, z, pad) { return Math.abs(x - wallX) < 0.5 ? false : ow.call(W, x, z, pad); };
@@ -11113,7 +11113,7 @@ async function mainBody() {
     await ev(() => window.UNWALL());
     assert(p.on && p.far && p.txt === 'F靠近处决', '够不着时提示应变暗并改口：' + JSON.stringify(p));
     // 6. 冲刺途中目标死了：收手，不结算，马上能动
-    r = await ev(() => {
+      r = await ev(() => {
       const P = G.player, S = G.state, e = window.E;
       const st0 = S.stats.execs, life0 = P.life;
       const ok = G.tryExecute();
@@ -11132,7 +11132,7 @@ async function mainBody() {
     assert(r.ok && r.mid.exec && !r.exec && r.slow === 0 && r.iframe <= 0.25 && r.execs === 0 && r.gain < 0.1 && r.clip !== 'execute' && r.canAct, '目标中途死亡时应干净收手（不给处决奖励）：' + JSON.stringify(r));
     // 7. 冲刺途中目标被挪走：落点跟着目标重算，照样命中
     s = await setup({ dx: 6, god: true });
-    r = await ev(() => {
+      r = await ev(() => {
       const P = G.player, e = window.E;
       const hp0 = e.hp;
       G.tryExecute();
@@ -11145,7 +11145,7 @@ async function mainBody() {
     assert(r.hit && r.gap >= 0 && r.gap < 1.4 && !r.exec, '目标移动后处决应跟过去命中：' + JSON.stringify(r));
     // 8. 处决 / 顿帧 / 慢动作途中换区：全部归零，不留尾巴
     s = await setup({ dx: 6, god: true });
-    r = await ev(() => {
+      r = await ev(() => {
       const P = G.player, S = G.state;
       G.tryExecute();
       for (let i = 0; i < 5; i++) G.tick(1 / 60);
@@ -11225,7 +11225,7 @@ async function mainBody() {
     assert(r.boss && r.boss.same && r.boss.lead > 0.05 && Math.abs(r.boss.cT - r.boss.lead) < 0.04, '首领砸地的伤害应落在砸地动作的命中帧上：' + JSON.stringify(r.boss));
 
     // 2. 准星贴在身前、面前没有敌人时按住右键（近战普攻的连招）：踏步不越过准星，角色不会冲过头再原地掉头
-    r = await ev(() => {
+      r = await ev(() => {
       const P = G.player;
       T.lane();
       const x0 = P.x, z0 = P.z;
@@ -11251,7 +11251,7 @@ async function mainBody() {
     assert(r.far > 1.5, '准星在远处时踏步应照常：' + JSON.stringify(r));
 
     // 3. 顿帧随出手速度缩短（下限六成）；技能卡 / 换装评估的秒伤把顿帧算进去，和实际打出来的对得上
-    r = await ev(() => {
+      r = await ev(() => {
       const P = G.player;
       const out = {};
       T.fix(0.5);
@@ -11293,7 +11293,7 @@ async function mainBody() {
     const dpsFmt = r.base.real.toFixed(1) + ' / ' + r.base.est.toFixed(1) + '（迅捷 ' + r.haste.real.toFixed(1) + ' / ' + r.haste.est.toFixed(1) + '）';
 
     // 4. 翻滚：头和上身始终在地面以上
-    r = await ev(() => {
+      r = await ev(() => {
       const P = G.player, W = G.world;
       T.lane();
       P.roll.cd = 0;
@@ -11333,7 +11333,7 @@ async function mainBody() {
     r = await both();
     assert(r.bar === '破绽F靠近处决' && r.chip === 'F靠近处决' && r.far && r.chipFar, '够不着时两处提示都应改口「靠近处决」：' + JSON.stringify(r));
     // 把破绽中的敌人摆到小地图底下：牌子要让开
-    r = await ev(() => {
+      r = await ev(() => {
       const P = G.player, W = G.world, b = window.__B;
       b.brokenT = 4;
       let best = null;
@@ -13011,49 +13011,57 @@ async function mainBody() {
     return 'r' + r.rev + '，中心亮度 高 ' + r.hi + ' / 低 ' + r.lo + ' · SMAA ' + r.smaa + ' · FXAA ' + r.fxaa;
   });
   await step('画面：环境光遮蔽（n8ao）高 / 中开、低不开；只读深度，AO 由调色 pass 乘上（画面暗一点点）；角色不吃 AO 的替换在；画 AO 不取 Math.random', async () => {
-    const r = await ev(() => {
-      const W = G.world, R = W.renderer, gl = R.getContext(), q0 = W.quality(), out = {};
-      const luma = () => {
-        W.render();
-        const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, px = new Uint8Array(w * h * 4);
-        gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px); // 渲染完同一个任务里读
-        let s = 0, n = 0;
-        for (let i = 0; i < px.length; i += 16) (s += 0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2]), n++;
-        return s / n / 2.55;
-      };
-      const rnd = Math.random;
-      let calls = 0;
-      const countRenders = () => {
-        calls = 0;
-        Math.random = () => (calls++, rnd());
+    // 像素画面默认开以后（style-pixel）：这一步量的是立体画面的后期链（AO 乘在调色 pass 里），像素画面不走后期链，先关掉（G.px.enable(false)），量完再打开；断言不变
+    const pxOn = await ev(() => !!(G.px && G.world.pxRender));
+    if (pxOn) await ev(() => G.px.enable(false));
+    let r;
+    try {
+      r = await ev(() => {
+        const W = G.world, R = W.renderer, gl = R.getContext(), q0 = W.quality(), out = {};
+        const luma = () => {
+          W.render();
+          const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, px = new Uint8Array(w * h * 4);
+          gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px); // 渲染完同一个任务里读
+          let s = 0, n = 0;
+          for (let i = 0; i < px.length; i += 16) (s += 0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2]), n++;
+          return s / n / 2.55;
+        };
+        const rnd = Math.random;
+        let calls = 0;
+        const countRenders = () => {
+          calls = 0;
+          Math.random = () => (calls++, rnd());
+          try {
+            for (let i = 0; i < 3; i++) W.render();
+          } finally {
+            Math.random = rnd;
+          }
+          return calls;
+        };
+        G.debug.hold(true);
         try {
-          for (let i = 0; i < 3; i++) W.render();
+          for (const q of ['high', 'mid', 'low']) {
+            W.setQuality(q);
+            out[q] = W.aoInfo();
+          }
+          W.setQuality('high');
+          out.rndOn = countRenders();
+          out.lumaOn = luma();
+          window.CA_AO_OFF = 1;
+          W.aoTune();
+          out.offInfo = W.aoInfo();
+          out.rndOff = countRenders();
+          out.lumaOff = luma();
         } finally {
-          Math.random = rnd;
+          delete window.CA_AO_OFF;
+          W.setQuality(q0);
+          G.debug.hold(false);
         }
-        return calls;
-      };
-      G.debug.hold(true);
-      try {
-        for (const q of ['high', 'mid', 'low']) {
-          W.setQuality(q);
-          out[q] = W.aoInfo();
-        }
-        W.setQuality('high');
-        out.rndOn = countRenders();
-        out.lumaOn = luma();
-        window.CA_AO_OFF = 1;
-        W.aoTune();
-        out.offInfo = W.aoInfo();
-        out.rndOff = countRenders();
-        out.lumaOff = luma();
-      } finally {
-        delete window.CA_AO_OFF;
-        W.setQuality(q0);
-        G.debug.hold(false);
-      }
-      return out;
-    });
+        return out;
+      });
+    } finally {
+      if (pxOn) await ev(() => G.px.enable(true));
+    }
     assert(r.high.on && r.high.k > 0 && r.high.depth && r.mid.on && r.mid.k > 0, '高 / 中画质应开环境光遮蔽：' + JSON.stringify({ high: r.high, mid: r.mid }));
     assert(!r.low.on && r.low.k === 0, '低画质不应开环境光遮蔽：' + JSON.stringify(r.low));
     assert(r.high.charPatch, '角色不吃 AO 的着色器替换没生效（n8ao 升级后原文变了？见 world.js makeAOPass）');
@@ -15810,7 +15818,7 @@ async function mainBody() {
     await page.reload({ timeout: 90000 }); // 机器负载高时软件渲染加载很慢
     await install();
     await frames(2);
-    r = await ev(() => {
+      r = await ev(() => {
       const s = G.save;
       G.ui.open('inv');
       let t1 = T.bodyText();
@@ -25583,9 +25591,9 @@ async function itemLevelSteps() {
 }
 
 async function labSteps() {
-  // 设置 → 实验「像素画面」（style-pixel，默认关）和 设置 → 地图「开放式荒原」（map-open，默认开）。存在这台设备上（localStorage 'cinder-abyss-lab'，只记和默认不一样的），不进存档。
-  // 默认：没有这个键，不加载 pixel.js、加载 openmap.js；打开像素 / 关掉开放式荒原后写这个键，重新载入才生效（那一组下面提示）；都改回默认后键删掉，再载入和改之前一样；存档 / 全局设置自始至终不变
-  await uiStep('设置·实验 / 地图：「像素画面」默认关、「开放式荒原」默认开（没有键、只加载 openmap.js）；打开像素、关掉开放式荒原后存在这台设备上、提示重新载入，载入后只有 pixel.js；改回默认后键删掉，载入后和改之前一样；存档和全局设置一字不变', async () => {
+  // 设置 → 画面「像素画面」（style-pixel，默认开）和 设置 → 地图「开放式荒原」（map-open，默认开）。存在这台设备上（localStorage 'cinder-abyss-lab'，只记和默认不一样的），不进存档。
+  // 默认：没有这个键，pixel.js 和 openmap.js 都加载；两个都关掉后写这个键，重新载入才生效（各自那一组下面提示）；都改回默认后键删掉，再载入和改之前一样；存档 / 全局设置自始至终不变
+  await uiStep('设置·画面 / 地图：「像素画面」「开放式荒原」默认都开（没有键、两个脚本都加载、没有「实验」一组）；两个都关掉后存在这台设备上、提示重新载入，载入后两个脚本都不加载；改回默认后键删掉，载入后和改之前一样；存档和全局设置一字不变', async () => {
     // 设置在哪：标题画面开着就走标题画面的「设置」（#t-view），否则走暂停菜单（#p-view）
     let root = '#p-view';
     const where = () => ev(() => ({ title: G.ui.titleOn(), open: G.ui.isOpen(), paused: G.ui.paused(), story: !!(G.ui.storyOn && G.ui.storyOn()), intro: document.getElementById('intro').classList.contains('on'), cls: document.documentElement.className.slice(0, 160) }));
@@ -25620,6 +25628,8 @@ async function labSteps() {
           gpx: !!G.px, pxr: typeof G.world.pxRender, open: !!G.openMap,
           lab: localStorage.getItem('cinder-abyss-lab'), loaded: Object.assign({}, window.CA_LAB || {}),
           sw: px && mp ? { px: px.classList.contains('on'), map: mp.classList.contains('on'), grp: px.closest('.m-grp').querySelector('.m-gt').textContent, mgrp: mp.closest('.m-grp').querySelector('.m-gt').textContent, txt: px.innerText + ' | ' + mp.innerText, tip: px.dataset.tip || '', mtip: mp.dataset.tip || '' } : null,
+          labGrp: [...document.querySelectorAll(root + ' .m-gt')].some((n) => n.textContent === '实验'),
+          qnote: ([...document.querySelectorAll(root + ' .m-row')].find((n) => (n.querySelector('.opt-text b') || {}).textContent === '画质') || { innerText: '' }).innerText,
           note: [...document.querySelectorAll(root + ' .lab-note')].map((n) => n.innerText).join(' | '), notes: document.querySelectorAll(root + ' .lab-note').length, reloadBtn: !!document.querySelector(root + ' [data-tact="labreload"]'), root,
           optsCanon: T.canon(G.save.opts), gopts: g && g.opts ? T.canon(g.opts) : null, slot: JSON.stringify(JSON.parse(localStorage.getItem(G.slotKey(0)) || 'null') ? T.canon(JSON.parse(localStorage.getItem(G.slotKey(0))).opts) : null),
         };
@@ -25632,29 +25642,31 @@ async function labSteps() {
     };
     await openLab();
     const s0 = await st();
-    assert(s0.sw && s0.sw.grp === '实验' && s0.sw.mgrp === '地图' && !s0.sw.px && s0.sw.map && s0.sw.txt.includes('像素画面（实验）') && s0.sw.txt.includes('开放式荒原') && !s0.sw.txt.includes('开放式荒原（实验）') && s0.sw.tip.includes('可能有显示问题') && !s0.sw.mtip, '「实验」一组应有关着的「像素画面（实验）」、「地图」一组应有开着的「开放式荒原」：' + JSON.stringify(s0.sw));
-    assert(!s0.loaded.px && s0.loaded.map && !s0.pxJs && s0.mapJs && !s0.gpx && s0.pxr === 'undefined' && s0.open && s0.lab === null && !s0.note, '默认：只加载 openmap.js、不该有 cinder-abyss-lab：' + JSON.stringify(s0));
-    cleanText(s0.sw.txt, '实验开关');
+    assert(s0.sw && s0.sw.grp === '画面' && s0.sw.mgrp === '地图' && s0.sw.px && s0.sw.map && s0.sw.txt.includes('像素画面') && s0.sw.txt.includes('关掉回到原来的立体画面') && !s0.sw.txt.includes('（实验）') && !s0.sw.tip && !s0.sw.mtip && !s0.labGrp, '「画面」一组应有开着的「像素画面」、「地图」一组应有开着的「开放式荒原」，没有「实验」一组、没有「可能有显示问题」：' + JSON.stringify(s0.sw) + ' 实验组 ' + s0.labGrp);
+    assert(s0.loaded.px && s0.loaded.map && s0.pxJs && s0.mapJs && s0.gpx && s0.pxr === 'function' && s0.open && s0.lab === null && !s0.note, '默认：两个脚本都加载、不该有 cinder-abyss-lab：' + JSON.stringify(s0));
+    assert(s0.qnote.includes('像素画面下：调阴影、贴图和薄雾的细节'), '像素画面开着时「画质」的说明应写明只调阴影、贴图和薄雾：' + JSON.stringify(s0.qnote));
+    cleanText(s0.sw.txt, '像素画面 / 开放式荒原开关');
     await page.click(root + ' [data-tact="labpx"]');
     await page.click(root + ' [data-tact="labmap"]');
     const s1 = await st();
-    assert(s1.sw.px && !s1.sw.map && s1.lab === '{"px":true,"map":false}' && s1.optsCanon === s0.optsCanon && s1.gopts === s0.gopts && s1.slot === s0.slot && s1.notes === 2 && s1.note.includes('重新载入后生效') && s1.reloadBtn && !s1.pxJs && s1.mapJs, '打开像素、关掉开放式荒原后应存在这台设备上（存档 / 全局设置不变）、两组都提示重新载入（这一次还没变）：' + JSON.stringify(s1));
+    assert(!s1.sw.px && !s1.sw.map && s1.lab === '{"px":false,"map":false}' && s1.optsCanon === s0.optsCanon && s1.gopts === s0.gopts && s1.slot === s0.slot && s1.notes === 2 && s1.note.includes('重新载入后生效') && s1.reloadBtn && s1.pxJs && s1.mapJs, '两个都关掉后应存在这台设备上（存档 / 全局设置不变）、两组都提示重新载入（这一次还没变）：' + JSON.stringify(s1));
     await closeLab();
     await reload();
     await openLab();
     const s2 = await st();
-    assert(s2.loaded.px && !s2.loaded.map && s2.pxJs && !s2.mapJs && s2.gpx && s2.pxr === 'function' && !s2.open && s2.sw.px && !s2.sw.map && !s2.note, '载入后应只加载 pixel.js（开放式荒原关了）、开关照存的、不再提示：' + JSON.stringify(s2));
+    assert(!s2.loaded.px && !s2.loaded.map && !s2.pxJs && !s2.mapJs && !s2.gpx && s2.pxr === 'undefined' && !s2.open && !s2.sw.px && !s2.sw.map && !s2.note, '载入后两个脚本都不该加载、开关照存的、不再提示：' + JSON.stringify(s2));
+    assert(!s2.qnote.includes('像素画面下') && (s2.qnote.includes('电脑吃力时调低') || s2.qnote.includes('明显掉帧时会自动调低')), '像素画面关着时「画质」的说明应是原来的：' + JSON.stringify(s2.qnote));
     await page.click(root + ' [data-tact="labpx"]');
     await page.click(root + ' [data-tact="labmap"]');
     const s3 = await st();
-    assert(!s3.sw.px && s3.sw.map && s3.lab === null && s3.note.includes('重新载入后生效'), '改回默认后 cinder-abyss-lab 应删掉、提示重新载入：' + JSON.stringify(s3));
+    assert(s3.sw.px && s3.sw.map && s3.lab === null && s3.note.includes('重新载入后生效'), '改回默认后 cinder-abyss-lab 应删掉、提示重新载入：' + JSON.stringify(s3));
     await closeLab();
     await reload();
     await openLab();
     const s4 = await st();
-    assert(!s4.loaded.px && s4.loaded.map && !s4.pxJs && s4.mapJs && !s4.gpx && s4.pxr === 'undefined' && s4.open && s4.lab === null && !s4.note && s4.optsCanon === s0.optsCanon && s4.gopts === s0.gopts && s4.slot === s0.slot, '改回默认再载入后应和改之前一样（只加载 openmap.js、设置一字不差）：' + JSON.stringify({ s0: s0.optsCanon, s4: s4.optsCanon }));
+    assert(s4.loaded.px && s4.loaded.map && s4.pxJs && s4.mapJs && s4.gpx && s4.pxr === 'function' && s4.open && s4.lab === null && !s4.note && s4.optsCanon === s0.optsCanon && s4.gopts === s0.gopts && s4.slot === s0.slot, '改回默认再载入后应和改之前一样（两个脚本都加载、设置一字不差）：' + JSON.stringify({ s0: s0.optsCanon, s4: s4.optsCanon }));
     await closeLab();
-    return '默认（像素关、开放式荒原开）→ 像素开 + 荒原关（存这台设备、提示重新载入）→ 载入后只有 pixel.js → 改回默认 → 载入后和改之前一样，存档 / 全局设置不变';
+    return '默认（像素开、开放式荒原开）→ 两个都关（存这台设备、提示重新载入）→ 载入后两个脚本都不加载 → 改回默认 → 载入后和改之前一样，存档 / 全局设置不变';
   });
 }
 
