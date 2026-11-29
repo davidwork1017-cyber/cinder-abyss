@@ -12064,6 +12064,67 @@ async function mainBody() {
     return '几何体 ' + l1.geo + ' → ' + l2.geo + '，贴图 ' + l1.tex + ' → ' + l2.tex + '，程序 ' + l1.prog + ' → ' + l2.prog + '，布景对象 ' + l1.objs + ' → ' + l2.objs + ' ｜ 第二圈新编 ' + r.fresh.length + ' 个 ｜ 程序键 ' + r.keys + '、占位材质 ' + r.keep.mats + ' / ' + r.keep.max;
   });
 
+  // rock-dedupe：开放式地图的切块只切静态大网格。实例化网格（岩石之类）不切——建区后的空档任务（成簇的岩石）会把岩石换成新的实例化网格，
+  // 原来切过的旧块留在场景里，同一批岩石画两遍。这里查：空档任务跑完以后，没有切过的实例化网格；同一个几何体不会既有切块又有整张网格露着；
+  // 同一个几何体的所有实例里，同一个位置只出现一次（每块岩石只画一遍）
+  await step('开放式地图：实例化网格不切块——空档任务（成簇的岩石）跑完以后每块岩石只画一遍（同一几何体没有切块和整张网格同时露着、没有重复位置的实例）', async () => {
+    const zi0 = await ev(() => G.state.zoneIdx);
+    const out = [];
+    try {
+      for (const seed of [4242, 808]) {
+        await ev((seed) => {
+          G.debug.hold(true);
+          G.debug.zoneSeed(seed);
+          G.enterZone(0, 0);
+          G.debug.zoneSeed(null);
+        }, seed);
+        await until(() => !G.world.assetsPending() && G.world.gfxInfo().hd, null, 90000);
+        await sleep(300); // 建区后的空档任务（setTimeout 0）
+        out.push(await ev((seed) => {
+          const W = G.world, zg = W._terrLab().zoneGroup(), byGeo = new Map();
+          let instChunks = 0;
+          zg.traverse((o) => {
+            if (!o.isMesh || !o.visible) return;
+            const chunk = /#$/.test(o.name || '');
+            if (chunk && o.isInstancedMesh) instChunks++;
+            const k = o.geometry.uuid;
+            if (!byGeo.has(k)) byGeo.set(k, []);
+            byGeo.get(k).push({ o, chunk });
+          });
+          const mixed = [], dupPos = [];
+          const m4 = new THREE.Matrix4(), p = new THREE.Vector3();
+          for (const [k, list] of byGeo) {
+            if (list.some((q) => q.chunk) && list.some((q) => !q.chunk)) mixed.push(k.slice(0, 8));
+            const inst = list.filter((q) => q.o.isInstancedMesh);
+            if (!inst.length) continue;
+            const seen = new Set();
+            for (const { o } of inst) {
+              for (let i = 0; i < o.count; i++) {
+                o.getMatrixAt(i, m4);
+                p.setFromMatrixPosition(m4);
+                const key = p.x.toFixed(3) + ',' + p.y.toFixed(3) + ',' + p.z.toFixed(3);
+                if (key === '0.000,0.000,0.000') continue; // 预留的实例槽（特效池之类，没用到的都停在原点）
+                if (seen.has(key)) dupPos.push(k.slice(0, 8) + '@' + key);
+                seen.add(key);
+              }
+            }
+          }
+          return { seed, open: !!G.state.zone.spec.open, instChunks, mixed, dup: dupPos.length, dupEx: dupPos.slice(0, 3) };
+        }, seed));
+      }
+    } finally {
+      await ev((z) => {
+        G.debug.zoneSeed(null);
+        G.enterZone(z, 0);
+      }, zi0);
+    }
+    for (const r of out) {
+      assert(r.open, '第 1 区应是开放式地图：' + JSON.stringify(r));
+      assert(r.instChunks === 0 && !r.mixed.length && r.dup === 0, '实例化网格不该切块、岩石不该画两遍：' + JSON.stringify(r));
+    }
+    return out.map((r) => '种子 ' + r.seed + '：切块实例化网格 0、混着露的几何体 0、重复实例 0').join('；');
+  });
+
   // 开放式地图（第 1 区）每次进区换随机布局，切块网格 / 布景的个数跟着布局变：换 3 个布局种子进出第 1 区，每次出来（进第 2 区、固定种子）
   // 几何体 / 贴图 / 布景对象都回到同一条区外基线——每张布局自己的切块网格都释放了（上一步「内存」两圈用同一个布局，查不到这个）
   await step('资源（开放式地图）：第 1 区换 3 个布局种子进出，每次出来几何体 / 贴图 / 布景对象都回到同一条区外基线（每张布局的切块网格都释放了）', async () => {
@@ -30527,6 +30588,15 @@ async function touchSteps() {
   await step('触屏：HUD 不打架（UI-R B4b）——844×340 / 734×338 / 667×320（安全区 0 和 59）、按钮 M / L、左手开关下，主线追踪条、小地图、按钮簇、区域名、顶栏、提示卡（两行 / 点开的长提示）和旁白卡两两不重叠；旁白卡放着时提示卡让开，放完回来', async () => {
     await touchPage({ width: 844, height: 340, mobile: { scale: 2 } });
     await until(() => !!document.querySelector('#quest.on'), null, 30000);
+    // 新存档开着真的新手提示（提示卡 8 秒后按墙钟自己收起）：收起时会把下面手写进 #coach 的测试提示卡一起清掉，量到哪一格全看机器快慢。
+    // 这一步里先换一份「全都看过」的 tut（换了对象，提示系统收起当前那条、不再出新的），步骤末尾换回原来那份；不动别的存档字段
+    await ev(() => {
+      window.__hudTut0 = G.save.tut;
+      const t = Object.assign({}, G.save.tut);
+      for (const id of G.ui.hints().all) t[id] = 1;
+      G.save.tut = t;
+    });
+    await frames(2);
     const probe = () =>
       ev(() => {
         const F = (r) => (G.rectToFrame ? G.rectToFrame(r) : r);
@@ -30612,6 +30682,8 @@ async function touchSteps() {
       G.touch.setPref('size', 'm');
       G.touch.setPref('mirror', false);
       for (const k of ['l', 'r']) document.documentElement.style.removeProperty('--t-safe-' + k);
+      if (window.__hudTut0) G.save.tut = window.__hudTut0; // 换回这一步开头的那份 tut
+      delete window.__hudTut0;
     });
     assert(back.coach, '旁白卡收起后提示卡应回来');
     assert(!bad.length, bad.length + ' 处重叠：' + bad.slice(0, 8).join(' ｜ '));
