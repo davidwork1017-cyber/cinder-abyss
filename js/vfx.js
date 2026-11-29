@@ -506,8 +506,12 @@
   // 退回：没有顶点纹理单元、着色器编译 / 链接失败（V.shapeProbe），或网址带 vshape=merged 时，用原来的合并几何体（只有原来的 7 个形状，
   // 新形状号映射回原来的形状：冰凌 / 冰簇 / 雷桩 → 冰晶，冰碴 → 碎石；雷桩按原来的三根晶柱 + 三块暗石画，V.shapeSlots = false）
   // ai3d-turret：turret 熔光炮台的炮座 + 腿 / turretHead 炮头（暗铁）/ turretBarrel 炮管（余烬色，指着目标），底在 y = 0、高 1.25，炮管朝 +z，炮口位置在 CA_SKILL_PIECES.turretBarrel.muzzle；turretLens 留着形状号（现在不画）
-  V.SH = { tongue: 0, crescent: 1, bar: 2, chip: 3, ring: 4, blade: 5, crystal: 6, icicle: 7, ichip: 8, cluster: 9, pylon: 10, pylonBase: 11, turret: 12, turretLens: 13, turretHead: 14, turretBarrel: 15 };
-  const SH_N = 16;
+  // scorch-wave：燎地的件（都是 AI 件，art/ai/pieces.py）：fissure 一米长的熔缝岩沿（长轴 z，−0.5..0.5，中间一道凹槽；缝里的亮缝由 world.js 另画）/ fissureEnd 凹槽收尖的尽头；
+  // slab 翘起的地壳板（中心在原点，薄的方向是 y）/ slabLava 被照亮的底面；lchunk 碎岩（凸包，半径约 0.5）/ lchunkLava 带裂纹的几面。岩和熔岩分成两个形状：
+  // 形状批一个实例一种颜色，熔岩那块按冷却程度另上色（橙 → 暗红 → 灰），岩不动
+  V.SH = { tongue: 0, crescent: 1, bar: 2, chip: 3, ring: 4, blade: 5, crystal: 6, icicle: 7, ichip: 8, cluster: 9, pylon: 10, pylonBase: 11, turret: 12, turretLens: 13, turretHead: 14, turretBarrel: 15,
+    fissure: 16, fissureEnd: 17, slab: 18, slabLava: 19, lchunk: 20, lchunkLava: 21 };
+  const SH_N = 22;
   let shGeo = null, shMat = null, shTex = null, shSlot = 0;
   V.shapeSlots = false;
   V.shapeInfo = () => ({ slots: V.shapeSlots, slot: shSlot, tris: shGeo ? shGeo.getAttribute('position').count / 3 : 0 });
@@ -625,6 +629,12 @@
     ai(13, 'turretLens', 3);
     ai(14, 'turretHead', 6);
     ai(15, 'turretBarrel', 6);
+    ai(16, 'fissure', 3);
+    ai(17, 'fissureEnd', 3);
+    ai(18, 'slab', 3);
+    ai(19, 'slabLava', 3);
+    ai(20, 'lchunk', 3);
+    ai(21, 'lchunkLava', 3);
     return { L, old };
   }
   // 槽位布局能不能用：有顶点纹理单元、有 AI 件、网址没写 vshape=merged
@@ -653,7 +663,7 @@
   }
   function toMerged(why) {
     V.shapeSlots = false;
-    Object.assign(V.SH, { icicle: 6, ichip: 3, cluster: 6, pylon: 6, pylonBase: 3, turret: 6, turretLens: 3, turretHead: 6, turretBarrel: 6 });
+    Object.assign(V.SH, { icicle: 6, ichip: 3, cluster: 6, pylon: 6, pylonBase: 3, turret: 6, turretLens: 3, turretHead: 6, turretBarrel: 6, fissure: 3, fissureEnd: 3, slab: 3, slabLava: 3, lchunk: 3, lchunkLava: 3 }); // 燎地的件：退回时 world.js 改画原来的折线熔缝（看 G.vfx.shapeSlots）
     if (!shLog) {
       shLog = true;
       console.warn('[vfx] 形状批退回合并几何体：' + why);

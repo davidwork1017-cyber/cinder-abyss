@@ -34240,8 +34240,18 @@
     vsNow(VSH.tongue, _dc.r, _dc.g, _dc.b, 0.6 * k, 0.4, 0.3);
   }
   function burnDraw(b, t, lo) {
-    // 燎原的火地（skill-rework）：一小片圆的，外沿几块余烬 + 断续的暗边线（只画边，中间不铺面）
     const fade = Math.min(1, b.t / 0.8, (b.dur - b.t) / 0.2 + 0.3);
+    if (b.kind === 'strip') {
+      // 燎原的火沟（scorch-wave）：一段 1.2 米，沟里两处（低画质一处）一跳一跳的余烬小火苗，前 0.6 秒让熔缝自己亮着
+      if (b.dur - b.t < 0.5) return;
+      const ph = b.ax * 1.7 + b.az * 0.9;
+      for (let i = 0, n = lo ? 1 : 2; i < n; i++) {
+        const f = lo ? 0.5 : 0.25 + 0.5 * i;
+        emberAt(b.ax + (b.bx - b.ax) * f, b.az + (b.bz - b.az) * f, fade, t, ph + i * 2.3, lo, false);
+      }
+      return;
+    }
+    // 燎原的火地（skill-rework）：一小片圆的，外沿几块余烬 + 断续的暗边线（只画边，中间不铺面）
     const n = lo ? 3 : 5, ph = b.x * 1.7 + b.z;
     for (let i = 0; i < n; i++) {
       const a = (i / n) * TAU + ph;
@@ -34256,42 +34266,300 @@
       vsNow(VSH.bar, _dc.r, _dc.g, _dc.b, 0.08, 0.3, 0);
     }
   }
-  // 燎地的熔岩碎片（skill-rework）：飞的时候是一块翻滚的熔岩块（暗壳、亮芯小）拖一道暗橙的短尾，沿抛物线落下；
-  // 落地后引信越到头越亮、跳得越快（引信提示），炸开半径上一圈暖色细边慢慢亮起来（玩家的颜色，只画边、不铺面）
-  const _shA = new T.Color(), _shB = new T.Color();
-  function shardDraw(s, t, lo) {
-    const S = s.ctx.sk.shard, sz = S.size || 1;
-    const x = s.x, z = s.z;
-    let y = 0.12 + 0.1 * sz;
-    if (!s.landed) {
-      const f = s.t / s.fly, H = 1.3 + 0.4 * sz, y0 = 1.2;
-      y = y0 + (y - y0) * f + H * 4 * f * (1 - f);
-      const vx = (s.x1 - s.x0) / s.fly, vz = (s.z1 - s.z0) / s.fly, vy = (0.16 - y0) / s.fly + (H * 4 * (1 - 2 * f)) / s.fly;
-      const L = Math.hypot(vx, vy, vz) || 1, tl = 0.7 * sz;
-      mStretch(x - (vx / L) * tl * 0.5, y - (vy / L) * tl * 0.5, z - (vz / L) * tl * 0.5, vx, vy, vz, 0.13 * sz, tl);
-      d2bLin(0xd8541a, 0.9);
-      vsNow(VSH.bar, _dc.r, _dc.g, _dc.b, 0.15, 0.45, 0);
+  // ---------- 燎地的熔岩浪（scorch-wave） ----------
+  // 每帧按浪的状态画（位置只看时间、错落只看浪的编号做的哈希，不取随机数）：
+  //   裂缝：浪头身后沿着路径一道折来折去的熔缝（贴地的折线段，一段压着一段、宽窄不一，前头宽亮、越往后越细），
+  //         浪头扫过以后按「过去了多久」从亮橙 → 橙 → 暗红 → 灰褐冷下去，0.8 秒后挖洞渐隐；隔几段岔出一根细枝；
+  //   翻起的岩块：裂缝两边的低多边形岩块（碎石件，朝上的面亮、底下暗），浪头过去那一下被拱起来、往外翻，再落回去、慢慢沉下去；
+  //   浪头：一道平躺的亮橙弓形前沿（只是一条边），几根火舌跟着跳，脚下一点加色的热光。
+  // 低画质：段长一些、没有岔枝、岩块和火舌减半。火星 / 碎块 / 焦痕在模拟每一步按推过的距离放（W.scorchStep，fx-rng 按特效取种子）
+  const _swc = new T.Color(), _swd = new T.Color();
+  const swHash = (n) => {
+    const s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+    return s - Math.floor(s);
+  };
+  // 冷却的色带（sRGB，取色板上的火色一路下来，量化以后还是这几档）：亮芯 → 橙 → 红 → 暗红 → 灰褐
+  const SW_RAMP = [
+    [0, 0xffd37a], [0.08, 0xf6a443], [0.2, 0xe8702a], [0.36, 0xc4441c], [0.52, 0x8c2a16], [0.66, 0x5a1a12], [0.8, 0x3a2c2c],
+  ];
+  function swRamp(age) {
+    let i = 0;
+    while (i < SW_RAMP.length - 2 && age > SW_RAMP[i + 1][0]) i++;
+    const a = SW_RAMP[i], b = SW_RAMP[i + 1], f = Math.max(0, Math.min(1, (age - a[0]) / (b[0] - a[0])));
+    _swc.setHex(a[1]);
+    _swd.setHex(b[1]);
+    return _swc.lerp(_swd, f).convertSRGBToLinear();
+  }
+  // 贴地的一段：从 (x, z) 起往 (dx, dz)，宽 w（同形状批「贴地的固定线段」的摆法）
+  function swSeg(x, y, z, dx, dz, w) {
+    const L = Math.hypot(dx, dz) || 1;
+    _pm.set((-dz / L) * w, dx, 0, x, 0, 0, 1, y, (dx / L) * w, dz, 0, z, 0, 0, 0, 1);
+  }
+  // 浪头走到 s 米是第几秒（先快后慢：d = len · (1 − (1 − u)^1.3)）
+  const swAt = (w, s) => (1 - Math.pow(Math.max(0, 1 - s / w.len), 1 / 1.3)) * w.dur;
+  function waveDraw(w, t, lo) {
+    if (G.vfx.shapeSlots) return waveDrawAI(w, t, lo);
+    const sn = w.sn, cs = w.cs, H = w.half, front = w.d, step = lo ? 0.7 : 0.45, COOL = 0.95, hk0 = Math.min(1.4, H / 1.1);
+    const n = Math.max(2, Math.ceil(w.len / step)), sd = w.id * 13.7;
+    // 熔缝：沿路径每 step 米一个折点，横向在 ±0.2 × 半宽里错开（锯齿状的裂缝）。浪头刚过时是一道宽的熔槽，0.35 秒里合成一道细缝，
+    // 再从橙冷到暗红、灰褐，0.8 秒后挖洞渐隐。宽度按「过去了多久」连续变（同一时刻相邻两段差不多宽，不会一节一节的）。
+    // 亮芯只在刚裂开的 0.2 秒里。岔枝：隔两三段一根往外斜的细缝
+    let px = w.x0, pz = w.z0, po = 0;
+    for (let k = 1; k <= n; k++) {
+      const s1 = Math.min(w.len, k * step), s0 = (k - 1) * step;
+      if (s0 > front) break;
+      const sEnd = Math.min(s1, front);
+      const o1 = (swHash(sd + k) * 2 - 1) * H * 0.2 * Math.min(1, k / 3);
+      const f = (sEnd - s0) / (s1 - s0 || 1), o = po + (o1 - po) * f;
+      const x1 = w.x0 + sn * sEnd + cs * o, z1 = w.z0 + cs * sEnd - sn * o;
+      const age = w.t - swAt(w, (s0 + sEnd) / 2);
+      if (age < COOL) {
+        const dx = x1 - px, dz = z1 - pz, L = Math.hypot(dx, dz) || 1, ex = (dx / L) * 0.035, ez = (dz / L) * 0.035;
+        const fd = age > 0.7 ? (age - 0.7) / (COOL - 0.7) : 0;
+        const op = Math.min(1, age / 0.35), wid = H * (0.38 - 0.3 * op * (2 - op)) * (1 - 0.25 * Math.min(1, Math.max(0, age - 0.35) / 0.5));
+        swRamp(0.17 + age * 0.75); // 熔槽从橙起（亮黄只给中间的亮芯：浅色地面上奶黄色读不出来）
+        swSeg(px - ex, 0.066, pz - ez, dx + ex * 2, dz + ez * 2, wid);
+        vsNow(VSH.bar, _swc.r, _swc.g, _swc.b, age < 0.15 ? 0.25 : age < 0.35 ? 0.1 : 0, 0.85, 0, fd); // 描边压得很暗：读成裂缝的两壁，不是一根管子
+        if (age < 0.25) {
+          swRamp(0.06 + age * 0.5);
+          swSeg(px, 0.07, pz, dx, dz, wid * 0.38);
+          vsNow(VSH.bar, _swc.r, _swc.g, _swc.b, 0.5, 0.1, 0);
+        }
+        if (!lo && k % 3 === 1 && sEnd > 0.8 && age < 0.7) {
+          const side = swHash(sd + k * 1.9) > 0.5 ? 1 : -1, ba = w.ang + side * (0.55 + 0.45 * swHash(sd + k * 5.7)), bl = (0.45 + 0.45 * swHash(sd + k * 2.3)) * hk0;
+          swRamp(0.12 + age * 1.0);
+          swSeg(x1 - Math.sin(ba) * 0.05, 0.064, z1 - Math.cos(ba) * 0.05, Math.sin(ba) * bl, Math.cos(ba) * bl, Math.max(0.07, wid * 0.4));
+          vsNow(VSH.bar, _swc.r, _swc.g, _swc.b, 0.12, 0.55, 0, age > 0.45 ? Math.min(0.99, (age - 0.45) * 4) : 0);
+        }
+      }
+      // 浪身：刚裂开的那一截（0.28 秒内）沿缝窜着火舌，越往后越矮，浪头最高（低画质隔段一根）
+      if (age < 0.28 && (!lo || k % 2 === 0)) {
+        const fk = Math.pow(1 - age / 0.28, 1.3), sg = k % 2 ? 1 : -1, lat = sg * H * (0.12 + 0.18 * swHash(sd + k * 6.1));
+        const fl = 0.8 + 0.2 * Math.sin(t * 21 + k * 1.7), h = (0.25 + 0.75 * fk) * fl * Math.min(1, 1.1 / H);
+        mFlame(x1 + cs * lat, 0.02 + h * 0.42, z1 - sn * lat, (0.16 + 0.1 * fk) * hk0, h);
+        d2bLin(fk > 0.5 ? 0xf6a443 : 0xe8702a, 1);
+        vsNow(VSH.tongue, _dc.r, _dc.g, _dc.b, 0.3 + 0.2 * fk, 0.45, 0.3);
+      }
+      // 翻起的地壳：玄武岩块（AI 碎块件，逐面明暗），左右交替，每两段一块（低画质每三段）；浪头过去那 0.1 秒被拱起来、往外翘，之后落回去、沉下去
+      if (k % (lo ? 3 : 2) === 0 && age < 0.6 && sEnd === s1) {
+        const sg = (k / (lo ? 3 : 2)) % 2 ? 1 : -1, hk = swHash(sd + k * 4.1), lat = sg * H * (0.5 + 0.3 * hk), al = s0 + step * (0.2 + 0.6 * swHash(sd + k * 8.9));
+        const pop = age < 0.08 ? age / 0.08 : Math.max(0, 1 - (age - 0.08) / 0.25), sink = Math.min(1, Math.max(0, (age - 0.2) / 0.4)); // 只在浪头那一截拱起来，0.6 秒内沉回地里
+        const sz = (0.5 + 0.25 * hk) * hk0;
+        _kvp.set(w.x0 + sn * al + cs * lat, -0.15 + 0.12 * pop - sz * 0.7 * sink, w.z0 + cs * al - sn * lat);
+        _kve.set(0, w.ang + hk * 3, -sg * (0.45 + 0.35 * pop), 'YXZ'); // 岩刺（AI 晶刺件当岩块用）绕前进方向往外斜着顶出地面
+        _kvq.setFromEuler(_kve);
+        _kvs.set(sz * 0.7, sz * (0.4 + 0.6 * pop), sz * 0.6);
+        _pm.compose(_kvp, _kvq, _kvs);
+        const lit = Math.max(0, 1 - age / 0.3);
+        _swc.setHex(0x5e4a52).lerp(_swd.setHex(0xa0703e), lit * 0.5).convertSRGBToLinear(); // 暖灰的岩板（和褐色地面分得开），刚翻起来时被熔缝照暖一点
+        vsNow(VSH.crystal, _swc.r, _swc.g, _swc.b, 0, 0.6, 0, sink > 0.4 ? (sink - 0.4) * 1.6 : 0);
+      }
+      px = x1; pz = z1; po = o1;
     }
-    const q = s.landed ? 1 - Math.max(0, s.fuse) / S.fuse : 0;
-    _kvp.set(x, y, z);
-    _kve.set(s.id * 0.7 + (s.landed ? 0 : t * 9), s.id * 1.3, s.id * 0.4, 'YXZ');
-    _kvq.setFromEuler(_kve);
-    _kvs.set(0.4 * sz, 0.28 * sz, 0.36 * sz); // 游戏镜头下飞出去的三块要看得清
-    _pm.compose(_kvp, _kvq, _kvs);
-    const pulse = s.landed ? 0.5 + 0.5 * Math.sin(t * (7 + 20 * q) + s.id) : 0.6;
-    _shA.setHex(0x5a1a08);
-    _shB.setHex(0xff7a24);
-    _dc.copy(_shA.lerp(_shB, s.landed ? 0.3 + 0.7 * q : 0.45)).convertSRGBToLinear();
-    vsNow(VSH.chip, _dc.r, _dc.g, _dc.b, s.landed ? 0.15 + 0.45 * q * pulse : 0.2, 0.6, 0); // 暗壳（深焦红）、暗描边重，亮芯小（不发白）
-    if (!s.landed) return;
-    const R = S.r * Math.sqrt(s.ctx.area || 1), n = Math.max(8, Math.round((lo ? 10 : 18) * Math.min(1.4, R / 1.8))), seg = ((TAU * R) / n) * 0.45;
-    d2bLin(0xffa860, (0.3 + 0.45 * q * q) * (0.75 + 0.25 * pulse));
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * TAU + s.id;
-      mFlat(x + Math.sin(a) * R, 0.06, z + Math.cos(a) * R, a + Math.PI / 2, 0.05, seg);
-      vsNow(VSH.bar, _dc.r, _dc.g, _dc.b, 0.1 + 0.25 * q, 0.2, 0);
+    if (w.dead) return;
+    swCrest(w, t, lo, w.x0 + sn * front + cs * po, w.z0 + cs * front - sn * po);
+  }
+  // 浪头：贴地一道暗红的弓形前沿、一排跟着跳的火舌（中间高两边低）、一点热光
+  function swCrest(w, t, lo, fx, fz) {
+    const sn = w.sn, cs = w.cs, H = w.half, hk0 = Math.min(1.4, H / 1.1);
+    mFlat(fx - sn * H * 0.5, 0.08, fz - cs * H * 0.5, w.ang, H * 1.1, H * 0.55); // 贴地一道暗红的弓形前沿（只是一条边，被推开的地面）
+    d2bLin(0x8c2a16, 1);
+    vsNow(VSH.crescent, _dc.r, _dc.g, _dc.b, 0.05, 0.6, 0.5);
+    const m = Math.max(3, Math.round(((lo ? 3 : 5) * H) / 1.1)), hc = Math.min(1, 1.1 / H); // 宽的浪（熔涌）火舌多几根、矮一些：一道滚过去的火墙，不是一团篝火
+    for (let i = 0; i < m; i++) {
+      const f = m > 1 ? i / (m - 1) - 0.5 : 0, lat = f * H * 1.6, edge = 1 - Math.abs(f) * 1.2;
+      const fl = 0.75 + 0.25 * Math.sin(t * 23 + i * 2.7 + w.id), h = (0.55 + 0.75 * edge) * fl * hc;
+      const back = Math.abs(f) * H * 0.55 + 0.1;
+      mFlame(fx + cs * lat - sn * back, 0.02 + h * 0.42, fz - sn * lat - cs * back, (0.26 + 0.12 * edge) * hk0, h);
+      d2bLin(i % 2 ? 0xe8702a : 0xf6a443, 1);
+      vsNow(VSH.tongue, _dc.r, _dc.g, _dc.b, 0.5, 0.45, 0.3);
+    }
+    if (!lo) {
+      mBill(fx - sn * 0.3, 0.4, fz - cs * 0.3, H * 1.7);
+      pfPut('glow', 0.6, 0.22, 0.05);
     }
   }
+  // AI 件版的浪（形状批是槽位布局时；退回合并几何体时画上面的折线熔缝）：
+  //   熔缝：一米一段的 fissure 首尾接着铺（每段朝下一个折点、长度按两点的距离拉），浪头扫过那一下从地里顶出来；岩沿一直是暗玄武岩色，
+  //         缝里的熔岩（fissureLava，另一个实例、同一个矩阵）按「过去了多久」从亮橙冷到暗红、灰褐，最后岩和熔岩一起沉下去、挖洞渐隐；
+  //   浪头最前面那一段是收尖的 fissureEnd（尖朝前）：读成一道往前裂开的缝，推完了就停在尽头；
+  //   翘起的地壳：浪头两边拱起的 slab（底面 slabLava 被熔岩照亮），0.1 秒顶起来、往外翻，之后落回地里；火舌 / 热光同上
+  const SW_ROCK = 0x40281c; // 岩沿：暗褐（比地面暗一档，读成裂开的缝壁，不是一道灰色的石埂；AI 件烤出来近黑，靠实例色定这一档）
+  const _swq = new T.Quaternion(), _swe = new T.Euler(), _swp = new T.Vector3(), _sws = new T.Vector3();
+  // lw：熔岩那块横向再放宽几倍（源件的熔岩缝只有岩沿宽度的两成，游戏镜头 / 像素画面下会断成一截一截的亮点），稍微抬高一点压在岩沿之间
+  function swPiece(sh, shL, x, y, z, yaw, pitch, roll, sx, sy, sz, rock, lava, hotL, fd, lw) {
+    _swe.set(pitch, yaw, roll, 'YXZ');
+    _swq.setFromEuler(_swe);
+    _pm.compose(_swp.set(x, y, z), _swq, _sws.set(sx, sy, sz));
+    vsNow(sh, rock.r, rock.g, rock.b, 0.06, 0.6, 0, fd);
+    if (!lava) return;
+    if (lw && lw !== 1) _pm.compose(_swp.set(x, y + 0.012, z), _swq, _sws.set(sx * lw, sy, sz));
+    vsNow(shL, lava.r, lava.g, lava.b, hotL, 0.2, 0, fd);
+  }
+  const _swRock = new T.Color(), _swLava = new T.Color();
+  function waveDrawAI(w, t, lo) {
+    const sn = w.sn, cs = w.cs, H = w.half, front = w.d, L = 1, hk0 = Math.min(1.4, H / 1.1), sd = w.id * 13.7;
+    const n = Math.max(1, Math.ceil(w.len / L));
+    _swRock.setHex(SW_ROCK).convertSRGBToLinear();
+    const wx = 1.3 * hk0, wy = 1.6; // 熔缝的宽（源件 0.33 米宽）/ 高
+    let px = w.x0, pz = w.z0, po = 0;
+    for (let k = 1; k <= n; k++) {
+      const s0 = (k - 1) * L, s1 = Math.min(w.len, k * L);
+      if (s0 >= front - 0.05) break;
+      const sEnd = Math.min(s1, front), tipNow = !w.dead && sEnd < s1 + 1e-6 && front < w.len - 1e-3 && sEnd >= front - 1e-6, last = k === n || s1 >= w.len - 1e-3;
+      const o1 = k === n ? po * 0.5 : (swHash(sd + k) * 2 - 1) * H * 0.16;
+      const f = (sEnd - s0) / (s1 - s0 || 1), o = po + (o1 - po) * f;
+      const x1 = w.x0 + sn * sEnd + cs * o, z1 = w.z0 + cs * sEnd - sn * o;
+      const dx = x1 - px, dz = z1 - pz, len = Math.hypot(dx, dz);
+      const age = w.t - swAt(w, s0), COOLE = 1.15;
+      if (age < COOLE && len > 0.05) {
+        const rise = Math.min(1, age / 0.06), sink = Math.max(0, (age - 0.8) / 0.35), fd = sink > 0.3 ? Math.min(0.99, (sink - 0.3) * 1.45) : 0;
+        const y = -0.05 + 0.06 * rise - 0.06 * sink;
+        const yaw = Math.atan2(dx, dz), cx = (px + x1) / 2, cz = (pz + z1) / 2;
+        // 岩沿：最前面那一段（浪还在推 / 推到头的最后一段）用凹槽收尖的尽头件，尖朝前
+        if (tipNow || (w.dead && last)) swPiece(VSH.fissureEnd, 0, cx, y, cz, yaw, 0, 0, wx * 0.62, wy, len, _swRock, null, 0, fd);
+        else swPiece(VSH.fissure, 0, cx, y, cz, yaw + (swHash(sd + k * 2.9) > 0.5 ? Math.PI : 0), 0, 0, wx * (0.9 + 0.2 * swHash(sd + k * 3.1)), wy, len * 1.04, _swRock, null, 0, fd);
+        // 缝里的亮缝：两小截（中间折一下），宽度 / 颜色按「过去了多久」连续变（同折线版）：刚裂开是一道宽的熔槽，0.35 秒里合成细缝，再从橙冷到暗红、灰褐
+        if (age < 0.95) {
+          const op = Math.min(1, age / 0.35), wid = wx * 0.33 * (0.74 - 0.48 * op * (2 - op)) * (tipNow ? 0.7 : 1), fs = age > 0.7 ? (age - 0.7) / 0.25 : 0;
+          const mo = (swHash(sd + k * 7.7) * 2 - 1) * 0.05, mx = cx + Math.cos(yaw) * mo, mz = cz - Math.sin(yaw) * mo, ys = y + 0.075;
+          swRamp(0.17 + age * 0.75);
+          const hot = age < 0.15 ? 0.35 : age < 0.35 ? 0.12 : 0;
+          swSeg(px, ys, pz, mx - px, mz - pz, wid);
+          vsNow(VSH.bar, _swc.r, _swc.g, _swc.b, hot, 0.85, 0, fs);
+          swSeg(mx, ys, mz, x1 - mx, z1 - mz, wid);
+          vsNow(VSH.bar, _swc.r, _swc.g, _swc.b, hot, 0.85, 0, fs);
+          if (age < 0.25) {
+            swRamp(0.06 + age * 0.5);
+            swSeg(px, ys + 0.004, pz, x1 - px, z1 - pz, wid * 0.38);
+            vsNow(VSH.bar, _swc.r, _swc.g, _swc.b, 0.5, 0.1, 0);
+          }
+        }
+      }
+      // 浪身：刚裂开的那一截（0.28 秒内）沿缝窜着火舌，越往后越矮（每段两根、低画质一根）
+      for (let j = 0, m = lo ? 1 : 2; j < m && age < 0.32; j++) {
+        const fa = age - j * 0.5 * (L / Math.max(0.1, w.len / w.dur)); // 这一段里靠后那根稍微老一点
+        if (fa >= 0.28 || fa < 0) continue;
+        const fk = Math.pow(1 - fa / 0.28, 1.3), sg = (k + j) % 2 ? 1 : -1, lat = sg * H * (0.08 + 0.12 * swHash(sd + k * 6.1 + j)), al = Math.min(sEnd, s0 + (j + 0.5) * (L / m));
+        const fl = 0.8 + 0.2 * Math.sin(t * 21 + k * 1.7 + j), h = (0.25 + 0.75 * fk) * fl * Math.min(1, 1.1 / H);
+        mFlame(w.x0 + sn * al + cs * (lat + o), 0.02 + h * 0.42, w.z0 + cs * al - sn * (lat + o), (0.16 + 0.1 * fk) * hk0, h);
+        d2bLin(fk > 0.5 ? 0xf6a443 : 0xe8702a, 1);
+        vsNow(VSH.tongue, _dc.r, _dc.g, _dc.b, 0.3 + 0.2 * fk, 0.45, 0.3);
+      }
+      // 岔开的细缝（高画质，每三段一条）：一道斜着岔出去的细亮缝，冷得快
+      if (!lo && k % 3 === 2 && sEnd === s1 && age < 0.7) {
+        const side = swHash(sd + k * 1.9) > 0.5 ? 1 : -1, ba = w.ang + side * (0.6 + 0.4 * swHash(sd + k * 5.7)), bl = (0.5 + 0.4 * swHash(sd + k * 2.3)) * hk0;
+        swRamp(0.12 + age * 1.0);
+        swSeg(x1, 0.07, z1, Math.sin(ba) * bl, Math.cos(ba) * bl, 0.08 * hk0);
+        vsNow(VSH.bar, _swc.r, _swc.g, _swc.b, 0.12, 0.6, 0, age > 0.45 ? Math.min(0.99, (age - 0.45) * 4) : 0);
+      }
+      // 翘起的地壳：每段一块，左右交替（低画质隔段一块），浪头过去那 0.1 秒顶起来、往外翻，0.6 秒内落回地里
+      if ((!lo || k % 2 === 0) && age < 0.6 && sEnd === s1) {
+        const sg = k % 2 ? 1 : -1, hk = swHash(sd + k * 4.1), lat = sg * H * (0.5 + 0.25 * hk), al = s0 + L * (0.25 + 0.5 * swHash(sd + k * 8.9));
+        const pop = age < 0.08 ? age / 0.08 : Math.max(0, 1 - (age - 0.08) / 0.3), sink = Math.min(1, Math.max(0, (age - 0.25) / 0.35));
+        const sz = (0.42 + 0.18 * hk) * hk0;
+        const lava = swRamp(0.05 + age * 1.2);
+        _swLava.copy(lava);
+        swPiece(VSH.slab, VSH.slabLava, w.x0 + sn * al + cs * lat, -0.12 + 0.2 * pop - 0.15 * sink, w.z0 + cs * al - sn * lat, w.ang + (hk - 0.5) * 1.0, 0, -sg * (0.35 + 0.5 * pop), sz, sz, sz, _swRock, _swLava, 0.35 * pop, sink > 0.5 ? (sink - 0.5) * 1.95 : 0);
+      }
+      px = x1; pz = z1; po = o1;
+    }
+    if (w.dead) return;
+    swCrest(w, t, lo, w.x0 + sn * front + cs * po, w.z0 + cs * front - sn * po);
+  }
+  // 崩出去的熔岩碎块：AI 碎岩件（岩 + 带裂纹的几面两个实例，同样的运动），退回合并几何体时是一块碎石件
+  function swChunk(x, y, z, vx, vy, vz, life, s, rot, spin, grav, drag) {
+    if (G.vfx.shapeSlots) {
+      vsBrush(VSH.lchunk, 3, 0, SW_ROCK, 0x3a2c2c, 0.08, 0.6, 0.5);
+      vsEmit(x, y, z, vx, vy, vz, life, s * 1.6, undefined, rot, spin, grav, drag);
+      vsBrush(VSH.lchunkLava, 3, 0, 0xf6a443, 0x8c2a16, 0.5, 0.2, 0.45);
+      vsEmit(x, y, z, vx, vy, vz, life, s * 1.6, undefined, rot, spin, grav, drag);
+      return;
+    }
+    vsBrush(VSH.chip, 3, 0, 0xa0402a, 0x40281c, 0.2, 0.5, 0.3);
+    vsEmit(x, y, z, vx, vy, vz, life, s, undefined, rot, spin, grav, drag);
+  }
+  // 浪每推一步（模拟里调）：从浪头翻起几颗往上蹿的火星 + 往两边甩的岩屑；路径上每 1.6 米留一块淡焦痕
+  W.scorchStep = function (w, d0, d1) {
+    if (!PF.vShape) return;
+    const lo = qualId === 'low', sn = w.sn, cs = w.cs, H = w.half;
+    const k0 = Math.floor(d0 / 0.5), k1 = Math.floor(d1 / 0.5);
+    for (let k = k0; k < k1; k++) {
+      const s = (k + 1) * 0.5, x = w.x0 + sn * s, z = w.z0 + cs * s;
+      if (!lo || k % 2 === 0) {
+        vsBrush(VSH.bar, 0, 0, 0xffd37a, 0xe8702a, 0.6, 0.3, 0.4);
+        const lat = vr(-0.7, 0.7) * H, v = vr(2.5, 4.5);
+        vsEmit(x + cs * lat, 0.2, z - sn * lat, cs * vr(-1, 1) + sn * 1.5, v, -sn * vr(-1, 1) + cs * 1.5, vr(0.3, 0.5), 0.045, 0.16, 0, 0, 9, 1);
+      }
+      if (k % (lo ? 4 : 2) === 0) {
+        const sg = k % 4 < 2 ? 1 : -1, v = vr(1.5, 2.6);
+        swChunk(x + cs * H * 0.5 * sg, 0.3, z - sn * H * 0.5 * sg, cs * sg * v + sn, vr(2.5, 4), -sn * sg * v + cs, vr(0.5, 0.7), vr(0.07, 0.11), vr(0, TAU), vr(-9, 9), 14, 1.5);
+      }
+    }
+  };
+  // 出手：锤尖砸地的那一点一小团尘 + 一圈暗土色细边 + 几根往外的短裂纹（暗 → 橙），几块碎石
+  W.scorchCast = function (x, z, ang, mech) {
+    if (!PF.vShape) return;
+    const lo = qualId === 'low', tx = x + Math.sin(ang) * 1.2, tz = z + Math.cos(ang) * 1.2;
+    W.thinRing(tx, tz, mech === 'surge' ? 1.1 : 0.8, 0xa0703e, 0x40281c, 0.3, 10);
+    vsBrush(VSH.bar, 5, 3, 0xe8702a, 0x5a1a12, 0.3, 0.5, 0.25);
+    for (let i = 0, n = lo ? 3 : 5; i < n; i++) {
+      const a = ang + Math.PI + (i / n) * TAU * 0.8 - TAU * 0.4 + vr(-0.2, 0.2), l = vr(0.4, 0.7);
+      vsEmit(tx, 0.066, tz, Math.sin(a) * l, 0, Math.cos(a) * l, vr(0.45, 0.6), 0.07);
+    }
+    b1Chips(tx, 0.2, tz, lo ? 2 : 4, 0.2, 1.2, 2.4, 0x7c5232, 0x2a1a14, 0.05, 0.09);
+    tPuffs(tx, 0.2, tz, lo ? 1 : 3, 1.2, 0.5, 0.45, 0.32, 0xa0703e, 0x5c3a24);
+  };
+  // 命中爆炸：一圈往外推的暖色细边（玩家的颜色）+ 敌人脚边几根短火舌 + 往外崩的熔岩碎块和几颗火星，亮芯只有 0.25 米、50 毫秒；
+  // 同一次施放紧跟着的（calm）只放一圈暗一档的细边 + 两块碎块
+  W.scorchBlast = function (x, z, R, calm) {
+    if (!PF.vShape) return;
+    const lo = qualId === 'low';
+    if (calm) {
+      vsBrush(VSH.ring, 2, 1, 0x8c2a16, 0x5a1a12, 0, 0.5, 0.4); // 紧跟着的：暗一档、小一圈
+      vsEmit(x, 0.085, z, 0, 0, 0, 0.24, R * 0.7);
+      b1Chips(x, 0.3, z, lo ? 1 : 2, 0.2, 1.4, R * 1.2, 0xa0402a, 0x2a1a14, 0.04, 0.08);
+      return;
+    }
+    vsBrush(VSH.ring, 2, 1, 0xf6a443, 0xc4441c, 0.15, 0.45, 0.4); // 一道往外推的细环（半径 2 米，环件本身就细；thinRing 的分段在这个尺寸会散成一根根线）
+    vsEmit(x, 0.09, z, 0, 0, 0, 0.3, R);
+    vsBrush(VSH.ring, 0, 0, 0xffd37a, 0xe8702a, 1, 0, 0.3);
+    vsEmit(x, 0.5, z, 0, 0, 0, 0.05, 0.25);
+    vsBrush(VSH.tongue, 1, 0, 0xf6a443, 0xc4441c, 0.4, 0.45, 0.5);
+    for (let i = 0, n = lo ? 2 : 4; i < n; i++) {
+      const a = (i / n) * TAU + vr(-0.4, 0.4), r = vr(0.55, 0.8);
+      vsEmit(x + Math.sin(a) * r, 0.03, z + Math.cos(a) * r, Math.sin(a) * 0.8, vr(0.6, 1.2), Math.cos(a) * 0.8, vr(0.24, 0.32), vr(0.22, 0.3), vr(0.5, 0.7), 0, 0, 0, 3);
+    }
+    for (let i = 0, n = lo ? 2 : 4; i < n; i++) {
+      const a = (i / n) * TAU + vr(-0.3, 0.3), v = R * vr(1.4, 2);
+      swChunk(x, 0.4, z, Math.sin(a) * v, vr(1.2, 2.6), Math.cos(a) * v, vr(0.4, 0.55), vr(0.06, 0.1), vr(0, TAU), vr(-10, 10), 12, 1.8);
+    }
+    vsBrush(VSH.bar, 0, 0, 0xffd37a, 0xe8702a, 0.6, 0.3, 0.4);
+    for (let i = 0, n = lo ? 2 : 4; i < n; i++) {
+      const a = vr(0, TAU), v = vr(1, 2.2);
+      vsEmit(x, 0.6, z, Math.sin(a) * v, vr(2.5, 4), Math.cos(a) * v, vr(0.3, 0.45), 0.04, 0.14, 0, 0, 9, 1);
+    }
+    if (!lo) W.vDecal('scorch', x, z, R * 0.35, 2.2, 0x2a120a, { a: 0.6 });
+  };
+  // 熔涌推到头的喷发：外沿一圈高一些的火舌往上蹿（只在边上，中间不铺亮面）+ 一圈细边 + 往上抛的岩块，亮芯 0.35 米、60 毫秒
+  W.scorchErupt = function (x, z, R) {
+    if (!PF.vShape) return;
+    const lo = qualId === 'low';
+    W.thinRing(x, z, R, 0xf6a443, 0x8c2a16, 0.4, 18);
+    vsBrush(VSH.ring, 0, 0, 0xffd37a, 0xe8702a, 1, 0, 0.3);
+    vsEmit(x, 0.6, z, 0, 0, 0, 0.06, 0.35);
+    vsBrush(VSH.tongue, 1, 0, 0xf6a443, 0xc4441c, 0.45, 0.45, 0.5);
+    for (let i = 0, n = lo ? 5 : 9; i < n; i++) {
+      const a = (i / n) * TAU + vr(-0.2, 0.2), r = R * vr(0.55, 0.8);
+      vsEmit(x + Math.sin(a) * r, 0.03, z + Math.cos(a) * r, Math.sin(a) * 1.2, vr(1, 2), Math.cos(a) * 1.2, vr(0.32, 0.42), vr(0.3, 0.42), vr(0.9, 1.4), 0, 0, 0, 3);
+    }
+    for (let i = 0, n = lo ? 4 : 8; i < n; i++) {
+      const a = (i / n) * TAU + vr(-0.3, 0.3), v = R * vr(0.8, 1.4);
+      swChunk(x, 0.5, z, Math.sin(a) * v, vr(4, 6.5), Math.cos(a) * v, vr(0.7, 0.9), vr(0.1, 0.17), vr(0, TAU), vr(-8, 8), 16, 1);
+    }
+    tPuffs(x, 0.3, z, lo ? 2 : 4, R * 0.8, 0.6, 0.55, 0.45, 0xa0703e, 0x5c3a24);
+    W.vDecal('scorch', x, z, R * 0.55, 3, 0x2a120a, { a: 0.7 });
+  };
   // 烬甲开着时人物轮廓光（每个实体自己的 uRim，不新建材质）上叠一层暖色：一眼看得出「开着」，又不罩住人；最后 1 秒跟着碎片一闪一闪。
   // 每帧先扣掉上一帧加的量再加这一帧的（和受击轮廓闪各加各的，互不影响）；关了就全扣回
   const _grAdd = new T.Color(0), _grCol = new T.Color();
@@ -34319,8 +34587,8 @@
     for (let i = 0; i < ms.length; i++) mineDraw(ms[i], t, lo, model);
     const bs = G.burnState();
     for (let i = 0; i < bs.length; i++) burnDraw(bs[i], t, lo);
-    const ss = G.shardState ? G.shardState() : [];
-    for (let i = 0; i < ss.length; i++) shardDraw(ss[i], t, lo);
+    const ws = G.waveState ? G.waveState() : [];
+    for (let i = 0; i < ws.length; i++) waveDraw(ws[i], t, lo);
     // 雷楔装填：敌人身上还留着的楔子——几枚就几根蓝紫的小钉，斜插在胸口一圈（低画质最多画 2 根）；放完电 / 散掉就没了
     const es = G.state && G.state.enemies;
     if (es) for (let i = 0; i < es.length; i++) {
@@ -34483,37 +34751,8 @@
     if (!lo) W.vDecal('scorch', x, z, R * 0.35, 2.2, 0x2a120a, { a: 0.6 });
   };
   W.burnSet = function (b, on) {
-    if (!PF.vShape || !on) return;
+    if (!PF.vShape || !on || b.kind === 'strip') return; // 火沟：浪头自己有火舌
     b1Tongues(b.x, b.z, b.r * 0.6, qualId === 'low' ? 1 : 3, 0.35, 0.4, 0.25, 0xffb04a, 0xb8401a);
-  };
-  // 熔岩碎片炸开（skill-rework）：一圈暖色细边（玩家的颜色）+ 往外崩的熔岩碎块，亮芯只有 0.25 米、50 毫秒；
-  // 同一次施放紧跟着的几块（small）只崩几块暗色碎块（cluster calm）。sz：碎片大小（熔块 1.8）
-  W.shardBoom = function (x, z, R, small, sz) {
-    if (!PF.vShape) return;
-    const lo = qualId === 'low', k = sz || 1;
-    if (small) {
-      W.thinRing(x, z, R, 0xc87a40, 0x3a1608, 0.25, 10);
-      b1Chips(x, 0.25, z, lo ? 2 : 3, 0.15, 1.5, R * 1.3, 0xa8401a, 0x3a1206, 0.04, 0.08);
-      return;
-    }
-    W.thinRing(x, z, R, 0xffb070, 0x5a2410, 0.3, 14);
-    vsBrush(VSH.ring, 0, 0, 0xffd8a0, 0xff8a3a, 1, 0, 0.3);
-    vsEmit(x, 0.35, z, 0, 0, 0, 0.05, 0.25 * Math.min(1.4, k)); // 亮芯小、短
-    vsBrush(VSH.chip, 3, 0, 0xd8582a, 0x3a1206, 0.2, 0.5, 0.5);
-    for (let i = 0, n = (lo ? 4 : 8) + (k > 1.2 ? (lo ? 2 : 4) : 0); i < n; i++) {
-      const a = (i / n) * TAU + vr(-0.25, 0.25), v = R * vr(1.5, 2.2);
-      vsEmit(x, 0.3, z, Math.sin(a) * v, vr(1, 2.4), Math.cos(a) * v, vr(0.4, 0.55), vr(0.05, 0.09) * Math.min(1.5, k), undefined, vr(0, TAU), vr(-10, 10), 12, 1.8);
-    }
-    if (!lo) W.vDecal('scorch', x, z, R * 0.35, 2.2, 0x2a120a, { a: 0.7 });
-  };
-  // 上挑：刀光由近战画，这里只加几颗往上飞的暗芯火星
-  W.scorchLift = function (x, z, ang, R) {
-    if (!PF.vShape) return;
-    vsBrush(VSH.chip, 0, 0, 0xff9a4a, 0x5a1e10, 0.3, 0.2, 0.4);
-    for (let i = 0, n = qualId === 'low' ? 2 : 4; i < n; i++) {
-      const d = R * vr(0.4, 0.9);
-      vsEmit(x + Math.sin(ang) * d, 0.4, z + Math.cos(ang) * d, vr(-0.5, 0.5), vr(3, 5), vr(-0.5, 0.5), vr(0.5, 0.8), 0.06, 0.06, 0, 0, 6, 0.6);
-    }
   };
   W.heartOn = function (ent, on) {
     if (!PF.vShape || !on || !ent) return;
@@ -34611,7 +34850,7 @@
   // 这些入口每调一次，画面随机数（rand / vrnd / vr / textRand）从（名字, 模拟第几步, 这一步里这个名字的第几次）起一路新的（data.js 的 G.fxFn），
   // 返回后接着走调用处那一路。同一个特效在 高 / 低、特效多的时候少的时候看起来一样，也不牵动玩法的随机序列。
   // 每帧的更新（updateFires、spawnAmbient、余辉闪烁……）不在这里：它们取这一步自己的一路
-  const FX_SEEDED = 'arrowRain b2Strand b3PinScar b3PloughStep b3PylonZig b3SkipLand b3StickBoom ashBurst ashDash ashMark ashSheathe bindFx bleedDrip blinkBand blinkLand bolt breakFx burst cancelMeteor cbBurst cbPop champFade champLand chaosTick chill coreBlast dashCut dashFx decal die dischargeFx elemBurst emberGround emberSpark encProp fireNova flameCone flameHit focusZap foeHit frostLineSeg frostSparkle fxFlip gaugeFull iceRain iceRainFollow icicleLand icicleSlam impact lanceTip lootPick makeHole makeLoot makeProjectile makeVortex makeWisp markBurstFx markJumpFx meteorFall moltenSplash netWedge projImpact pyreBlast pyreCharge pyreMeteorLand relicBridgeOn relicStomp relicTideBurst removeHole rendWave riftBeam riftStrike riftWell rimeFan ring rvTideBurst seekerFx shadowStep shockwave slash smashFx smoke soulFireFx soulHeal soulHost soulTide spark spinBlades spinPulse summonFx sweepFx text thrustFx triFx triStrike updateVortex vDecal voidFx vortexBounce vSpikeRing vSuck wedgeStick wedgeZap wispBurst'.split(' ');
+  const FX_SEEDED = 'arrowRain b2Strand b3PinScar b3PloughStep b3PylonZig b3SkipLand b3StickBoom ashBurst ashDash ashMark ashSheathe bindFx bleedDrip blinkBand blinkLand bolt breakFx burst cancelMeteor cbBurst cbPop champFade champLand chaosTick chill coreBlast dashCut dashFx decal die dischargeFx elemBurst emberGround emberSpark encProp fireNova flameCone flameHit focusZap foeHit frostLineSeg frostSparkle fxFlip gaugeFull iceRain iceRainFollow icicleLand icicleSlam impact lanceTip lootPick makeHole makeLoot makeProjectile makeVortex makeWisp markBurstFx markJumpFx meteorFall moltenSplash netWedge projImpact pyreBlast pyreCharge pyreMeteorLand relicBridgeOn relicStomp relicTideBurst removeHole rendWave riftBeam riftStrike riftWell rimeFan ring rvTideBurst scorchBlast scorchCast scorchErupt scorchStep seekerFx shadowStep shockwave slash smashFx smoke soulFireFx soulHeal soulHost soulTide spark spinBlades spinPulse summonFx sweepFx text thrustFx triFx triStrike updateVortex vDecal voidFx vortexBounce vSpikeRing vSuck wedgeStick wedgeZap wispBurst'.split(' ');
   for (const k of FX_SEEDED) if (typeof W[k] === 'function') W[k] = G.fxFn(k, W[k]);
   W.fxSeeded = () => FX_SEEDED.filter((k) => typeof W[k] === 'function' && W[k].length >= 0); // 测试用
 })();

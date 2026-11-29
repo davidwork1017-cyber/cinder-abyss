@@ -2826,9 +2826,9 @@
         const Gd = sk.guard;
         note += '<div class="sk-anote"><i></i>持续 ' + fmt1(Gd.dur * ctx.durK) + ' 秒 · 受到的伤害 −' + Gd.dr + '%' + (sk.mech === 'mend' ? ' · 打中回 ' + Gd.heal + '% 生命' : sk.mech === 'burst' ? ' · 结束时炸开（半径 ' + fmt1(sk.burst.r * Math.sqrt(ctx.area)) + ' 米）' : '') + '</div>';
       } else if (sk.kind === 'scorch') {
-        // skill-rework：熔岩碎片
-        const S = sk.shard;
-        note += '<div class="sk-anote"><i></i>' + (S.n > 1 ? S.n + ' 块碎片' : '一大块熔岩') + ' · 引信 ' + fmt1(S.fuse) + ' 秒 · 炸开半径 ' + fmt1(S.r * Math.sqrt(ctx.area)) + ' 米' + (sk.patch ? ' · 火地 ' + fmt1(sk.patch.dur * ctx.durK) + ' 秒' : '') + ' · 一半伤害是火焰</div>';
+        // scorch-wave：熔岩浪 + 命中爆炸
+        const Wv = sk.wave, B = sk.blast, ak = Math.sqrt(ctx.area);
+        note += '<div class="sk-anote"><i></i>' + (Wv.n > 1 ? Wv.n + ' 道浪' : '一道浪') + ' · 长 ' + fmt1(Wv.len) + ' 米 · 宽 ' + fmt1(Wv.half * 2 * ak) + ' 米 · 爆炸半径 ' + fmt1(B.r * ak) + ' 米' + (sk.erupt ? ' · 喷发半径 ' + fmt1(sk.erupt.r * ak) + ' 米' : '') + (sk.strip ? ' · 火沟 ' + fmt1(sk.strip.dur * ctx.durK) + ' 秒' : '') + ' · 一半伤害是火焰</div>';
       } else if (sk.kind === 'heart') {
         note += '<div class="sk-anote"><i></i>持续 ' + fmt1(sk.hbuff.dur * ctx.durK) + ' 秒' + (sk.ward ? ' · 护火每层 −' + sk.ward.dr + '%（最多 ' + sk.ward.max + ' 层）' : ' · 物理转火 ' + sk.hbuff.conv + '% · 余烬半径 ' + sk.burst.r + ' 米') + '</div>';
       } else if (sk.kind === 'leap') {
