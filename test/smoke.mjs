@@ -25227,7 +25227,7 @@ async function d2b2Steps() {
     return '16 秒、转火 ' + r.fire + '、余烬 ' + r.bursts + ' 次、护火 ' + r.ward + ' 层（受伤 ×' + r.taken + '）、连烬 ' + r.chain + ' 次';
   }));
 
-  await step('D2b-2·燎地（skill-rework 远程）：上挑甩出 3 块碎片，人不动；往下落时碰到敌人当场炸，飞过前排头顶不炸，落在空地上 0.9 秒后炸；落地后有敌人走过来也炸；一个敌人挨 3 块；燎原 5 块、每块留一片火地（最多 6 片，叠着只烧一份）；熔块 1 块，引信 1.4 秒、半径 2.6 米', lvlFree(async () => {
+  await step('D2b-2·燎地（scorch-wave 熔岩浪）：砸地放出一道熔岩浪，人不动；浪 0.5 秒推到 11 米、宽 2 米多，每个敌人只挨一次浪，浪外的挨不到、超出长度的挨不到；挨了浪的敌人各炸一次（半径 2 米），同一个敌人一次施放最多被炸 2 次；燎原三道扇形浪共用「只挨一次」、身后留 3 秒火沟（叠着只烧一份）；熔涌推到准星那一处喷发（半径 3.5 米）', lvlFree(async () => {
     const r = await withCls('guard', () =>
       ev(() => {
         const P = G.player, S = G.state, out = {};
@@ -25239,126 +25239,126 @@ async function d2b2Steps() {
             list.forEach((e, k) => { e.x = home[k][0]; e.z = home[k][1]; });
           }
         };
-        // 等到上挑出手（出手帧随武器攻速变）：碎片出现为止，最多 1 秒；pinList 期间钉住这些怪
-        const launch = (list) => {
-          for (let i = 0; i < 60 && !G.shardState().length; i++) pin(list, 1);
-          return G.shardState().length;
-        };
-        const hitsOn = (e, fn) => {
-          let n = 0;
-          const orig = G.hitEnemy;
-          G.hitEnemy = function (x, ctx) {
-            if (x === e && ctx && ctx.id === 'scorch') n++;
+        // 每个敌人挨了几下：浪（info 不带 noFlash）/ 命中爆炸（noFlash、kb 0.3）/ 喷发（noFlash、没有 kb）/ 火沟（faint），以及第一下浪的时刻
+        const tally = (list, fn) => {
+          const m = new Map(), orig = G.hitEnemy;
+          G.hitEnemy = function (x, ctx, mult, info) {
+            if (ctx && ctx.id === 'scorch') {
+              const k = info && info.faint ? 'burn' : info && info.noFlash ? (info.kb === undefined ? 'erupt' : 'blast') : 'wave';
+              const c = m.get(x) || { wave: 0, blast: 0, erupt: 0, burn: 0, t: -1 };
+              c[k]++;
+              if (k === 'wave' && c.t < 0) c.t = +S.time.toFixed(3);
+              m.set(x, c);
+            }
             return orig.apply(this, arguments);
           };
           try { fn(); } finally { G.hitEnemy = orig; }
-          return n;
+          return list.map((e) => m.get(e) || { wave: 0, blast: 0, erupt: 0, burn: 0, t: -1 });
+        };
+        // 等到砸地出手（出手帧随武器攻速变）：浪出现为止，最多 1 秒
+        const launch = (list) => {
+          for (let i = 0; i < 60 && !G.waveState().length; i++) pin(list, 1);
+          return G.waveState().length;
+        };
+        const free = () => {
+          let d = 0;
+          while (d < 15 && G.world.walkable(P.x + d + 0.25, P.z, 0.3)) d += 0.25;
+          return d;
         };
         G.debug.god(true);
         D2.v('scorch', 'o');
-        // 1) 准星上 6 米一只：中间那块往下落时碰到它当场炸（还没落地），两边的落地后 0.9 秒炸、也炸到它 → 一共挨 3 块；人不动
+        // 1) 准星朝 +x：2.5 米、8 米各一只在浪上，5 米处一只偏 1.4 米（还在浪宽里），它旁边 1.8 米再一只（浪外、在它的爆炸里），13.5 米一只（超出浪长）；几只之间都隔开，炸不到别的
         T.lane();
         D2.wield('hammer');
         G.clearEnemies();
+        out.free = free();
         const x0 = P.x, z0 = P.z;
-        const e1 = T.mob('husk', 6, 0);
-        const h0 = st('scorchHitBooms'), f0 = st('scorchFuseBooms');
-        out.hits1 = hitsOn(e1, () => {
-          D2.cast('scorch', P.x + 6, P.z, 0);
-          out.n = launch([e1]);
+        const L1 = [T.mob('husk', 2.5, -0.4), T.mob('husk', 8, 0.4), T.mob('husk', 5, 1.4), T.mob('husk', 5, 3.2), T.mob('husk', Math.min(13.5, out.free - 0.5), 0)];
+        const b0 = st('scorchBlasts');
+        let t0 = 0;
+        const c1 = tally(L1, () => {
+          D2.cast('scorch', P.x + 8, P.z, 0);
+          out.n = launch(L1);
+          t0 = S.time;
+          out.len = +G.waveState()[0].len.toFixed(2);
           out.cd = +(P.cds.scorch || 0).toFixed(2);
-          pin([e1], 30); // 再飞 0.5 秒：都落地了，中间那块应已经在往下落时碰炸
-          out.hitEarly = st('scorchHitBooms') - h0;
-          out.left = G.shardState().length;
-          out.landed = G.shardState().filter((s) => s.landed).length;
-          pin([e1], 70);
+          pin(L1, 70);
         });
-        out.fuse1 = st('scorchFuseBooms') - f0;
+        out.c1 = c1.map((c) => c.wave + '/' + c.blast);
+        out.dt = c1.map((c) => (c.t < 0 ? -1 : +(c.t - t0).toFixed(3)));
+        out.blasts1 = st('scorchBlasts') - b0;
         out.moved = +Math.hypot(P.x - x0, P.z - z0).toFixed(3);
-        // 2) 前排一只在 2 米、准星 6 米外：碎片从它头顶飞过（不碰炸、炸不到它），三块都落在空地上等引信
+        out.left1 = G.waveState().length;
+        D2.run(1);
+        out.gone1 = G.waveState().length;
+        // 2) 一团 5 只挤在 6 米处（彼此 1 米以内）：每只挨 1 下浪、5 次爆炸里只吃 2 次；5 次爆炸都炸（一团连着炸），只有第一次放全套特效
         T.lane();
         G.clearEnemies();
-        const e2 = T.mob('husk', 2, 0);
-        const f2 = st('scorchFuseBooms'), h2 = st('scorchHitBooms');
-        D2.cast('scorch', P.x + 6, P.z, 0);
-        launch([e2]);
-        pin([e2], 27 + 50); // 落地后 0.83 秒：还没炸
-        out.wait2 = G.shardState().length;
-        pin([e2], 15);
-        out.fuse2 = st('scorchFuseBooms') - f2;
-        out.hit2 = st('scorchHitBooms') - h2;
-        out.over2 = e2.maxHp - e2.hp;
-        // 3) 落地之后有敌人走到碎片跟前：当场炸
-        T.lane();
+        const L2 = [[6, 0], [6.6, 0.4], [6.6, -0.4], [5.5, 0.5], [5.5, -0.5]].map(([dx, dz]) => T.mob('husk', dx, dz));
+        const b2 = st('scorchBlasts');
+        let full = 0, calm = 0;
+        const sb = G.world.scorchBlast;
+        G.world.scorchBlast = function (x, z, R, c) { if (c) calm++; else full++; return sb.apply(this, arguments); };
+        let c2;
+        try {
+          c2 = tally(L2, () => { D2.cast('scorch', P.x + 6, P.z, 0); launch(L2); pin(L2, 60); });
+        } finally { G.world.scorchBlast = sb; }
+        out.c2 = c2.map((c) => c.wave + '/' + c.blast).join(' ');
+        out.blasts2 = st('scorchBlasts') - b2;
+        out.full2 = full;
+        out.calm2 = calm;
         G.clearEnemies();
-        D2.cast('scorch', P.x + 6, P.z, 0);
-        launch([]);
-        D2.run(0.5);
-        const sh = G.shardState()[1];
-        out.down3 = !!(sh && sh.landed);
-        const h3 = st('scorchHitBooms');
-        const e3 = T.mob('husk', 0, 0);
-        e3.x = sh.x + 0.8;
-        e3.z = sh.z;
-        G.tick(1 / 60);
-        out.walk3 = st('scorchHitBooms') - h3;
-        out.gone3 = G.shardState().indexOf(sh) < 0;
-        D2.run(2);
-        // 4) 燎原：5 块，空地上各自炸开、各留一片火地（6 秒）；再甩一次火地封顶 6 片；站在几片叠着的地方每 0.5 秒只挨一跳
-        G.clearEnemies();
-        G.debug.step(7);
+        G.debug.step(3);
+        // 3) 燎原：三道扇形浪（±20°），6 米外三个方向各一只各挨 1 下浪；脚前 1.3 米一只三道浪都扫过、仍只挨 1 下浪；火沟 3 秒，站在三条沟交汇处每 0.5 秒只烧一跳
         D2.v('scorch', 'a');
         T.lane();
-        D2.cast('scorch', P.x + 6, P.z, 0);
-        out.nA = launch([]);
-        D2.run(1.5);
-        out.patches = G.burnState().filter((b) => b.kind === 'patch').length;
-        out.pdur = G.burnState().length ? +G.burnState()[0].dur.toFixed(2) : 0;
-        P.cds = {};
-        D2.cast('scorch', P.x + 6, P.z, 0);
-        launch([]);
-        D2.run(1.5);
-        out.patches2 = G.burnState().length;
-        const bs = G.burnState(), b0 = bs[bs.length - 1];
-        const e4 = T.mob('husk', 0, 0);
-        e4.x = b0.x;
-        e4.z = b0.z;
-        out.over4 = bs.filter((b) => Math.hypot(b.x - e4.x, b.z - e4.z) < b.r).length;
-        out.ticks2s = hitsOn(e4, () => pin([e4], 120));
         G.clearEnemies();
-        G.debug.step(7);
-        // 5) 熔块：1 块，落地 1.4 秒后炸；落点 2.3 米的挨到，3.3 米的挨不到
+        const a20 = (20 * Math.PI) / 180;
+        const L3 = [T.mob('husk', 6 * Math.cos(a20), 6 * Math.sin(a20)), T.mob('husk', 6, 0), T.mob('husk', 6 * Math.cos(a20), -6 * Math.sin(a20)), T.mob('husk', 1.3, 0)];
+        const c3 = tally(L3, () => {
+          D2.cast('scorch', P.x + 6, P.z, 0);
+          out.nA = launch(L3);
+          pin(L3, 40);
+          out.strips = G.burnState().filter((b) => b.kind === 'strip').length;
+          out.sdur = G.burnState().length ? +G.burnState()[0].dur.toFixed(2) : 0;
+          pin(L3, 120);
+        });
+        out.c3 = c3.map((c) => c.wave + '/' + c.burn).join(' ');
+        D2.run(2);
+        out.strips3 = G.burnState().filter((b) => b.kind === 'strip').length;
+        G.clearEnemies();
+        G.debug.step(3);
+        // 4) 熔涌：准星 6 米，浪推到 6.5 米停下喷发；准星上那只挨浪 + 爆炸 + 喷发；尽头旁边 3.3 米（浪外、它的爆炸也够不着）的挨喷发、4.4 米的挨不到
         D2.v('scorch', 'b');
         T.lane();
-        D2.cast('scorch', P.x + 6, P.z, 0);
-        launch([]);
-        D2.run(0.58);
-        const core = G.shardState()[0];
-        out.nB = G.shardState().length;
-        out.landB = !!(core && core.landed);
-        const cx = core.x, cz = core.z;
-        const near = T.mob('husk', 0, 0), far = T.mob('husk', 0, 0);
-        near.x = cx; near.z = cz + 2.3;
-        far.x = cx; far.z = cz - 3.3;
-        const fb = st('scorchFuseBooms');
-        pin([near, far], 76); // 落地后约 1.3 秒：还没炸
-        out.waitB = G.shardState().length;
-        pin([near, far], 14);
-        out.fuseB = st('scorchFuseBooms') - fb;
-        out.nearB = near.maxHp - near.hp > 0;
-        out.farB = far.maxHp - far.hp > 0;
+        G.clearEnemies();
+        const L4 = [T.mob('husk', 6, 0), T.mob('husk', 6.5, 3.3), T.mob('husk', 6.5, -4.4)];
+        const e0 = st('scorchErupts');
+        const c4 = tally(L4, () => {
+          D2.cast('scorch', P.x + 6, P.z, 0);
+          out.nB = launch(L4);
+          out.lenB = +G.waveState()[0].len.toFixed(2);
+          out.halfB = +G.waveState()[0].half.toFixed(2);
+          pin(L4, 80);
+        });
+        out.c4 = c4.map((c) => c.wave + '/' + c.blast + '/' + c.erupt).join(' ');
+        out.erupts = st('scorchErupts') - e0;
         G.clearEnemies();
         D2.v('scorch', 'o');
         return out;
       })
     );
-    assert(r.n === 3 && r.moved < 0.01 && r.cd > 2, '原式：3 块、人不动、进冷却：' + JSON.stringify(r));
-    assert(r.hitEarly === 1 && r.left === 2 && r.landed === 2 && r.fuse1 === 2 && r.hits1 === 3, '碰到当场炸，另两块落地引信炸，一个敌人挨 3 块：' + JSON.stringify(r));
-    assert(r.wait2 === 3 && r.fuse2 === 3 && r.hit2 === 0 && r.over2 === 0, '飞过前排头顶、落地 0.9 秒后炸：' + JSON.stringify(r));
-    assert(r.down3 && r.walk3 === 1 && r.gone3, '落地后有敌人走过来就炸：' + JSON.stringify(r));
-    assert(r.nA === 5 && r.patches === 5 && r.pdur === 6 && r.patches2 === 6 && r.over4 >= 2 && r.ticks2s >= 3 && r.ticks2s <= 5, '燎原：5 块、火地 6 秒、封顶 6 片、叠着只烧一份：' + JSON.stringify(r));
-    assert(r.nB === 1 && r.landB && r.waitB === 1 && r.fuseB === 1 && r.nearB && !r.farB, '熔块：1 块、引信 1.4 秒、半径 2.6 米：' + JSON.stringify(r));
-    return '原式 3 块（碰炸 ' + r.hitEarly + '、引信 ' + r.fuse1 + '，同一只挨 ' + r.hits1 + '）；燎原火地 ' + r.patches + ' → ' + r.patches2 + ' 片（叠 ' + r.over4 + ' 片 2 秒 ' + r.ticks2s + ' 跳）；熔块 1 块';
+    assert(r.free >= 12.5, '这条走道要有 12.5 米空地：' + JSON.stringify(r));
+    assert(r.n === 1 && r.moved < 0.01 && r.cd > 2 && Math.abs(r.len - 10.6) < 0.01, '原式：一道浪、长 11 米（从脚前 0.4 米起）、人不动、进冷却：' + JSON.stringify(r));
+    assert(r.c1.join(' ') === '1/1 1/1 1/1 0/1 0/0' && r.blasts1 === 3, '浪上的各挨 1 下浪、浪外的只挨爆炸、超出长度的挨不到；挨浪的各炸一次：' + JSON.stringify(r));
+    assert(r.dt[0] >= 0 && r.dt[0] < r.dt[2] && r.dt[2] < r.dt[1] && r.dt[1] <= 0.5 + 1 / 60 + 1e-6, '浪头由近到远、0.5 秒推到 8 米外：' + JSON.stringify(r));
+    assert(r.left1 === 1 && r.gone1 === 0, '推完以后留一会儿（冷却的熔缝），之后清掉：' + JSON.stringify(r));
+    assert(r.c2 === '1/2 1/2 1/2 1/2 1/2' && r.blasts2 === 5 && r.full2 === 1 && r.calm2 === 4, '一团：每只 1 下浪 + 最多 2 次爆炸，5 只都炸，只有第一次放全套：' + JSON.stringify(r));
+    assert(r.nA === 3 && r.c3.split(' ').every((c) => c.split('/')[0] === '1') && r.strips >= 12 && r.sdur === 3 && r.strips3 === 0, '燎原：三道浪、每只只挨 1 下浪、火沟 3 秒：' + JSON.stringify(r));
+    const burn = +r.c3.split(' ')[3].split('/')[1];
+    assert(burn >= 4 && burn <= 6, '燎原：站在三条火沟交汇处 2.7 秒里每 0.5 秒只烧一跳：' + JSON.stringify(r));
+    assert(r.nB === 1 && Math.abs(r.lenB - 6.1) < 0.01 && r.halfB === 1.6 && r.c4 === '1/1/1 0/0/1 0/0/0' && r.erupts === 1, '熔涌：推到准星那一处、喷发半径 3.5 米：' + JSON.stringify(r));
+    return '原式 ' + r.c1.join(' ') + '（浪 / 爆炸），一团 ' + r.c2 + '，燎原 ' + r.c3 + '（浪 / 火沟）、火沟 ' + r.strips + ' 段，熔涌 ' + r.c4;
   }));
 
   await step('技能调整（skill-rework）：影步连斩只能用双匕（刃 / 战锤 / 太刀放不出来，写明需要双匕），旋风斩只能用重兵（双匕放不出来）；读档时按职业进锁定（还学着，见 sanitizeClass）；没有职业的存档不限', lvlFree(async () => {
