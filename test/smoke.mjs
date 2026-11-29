@@ -3673,7 +3673,7 @@ async function mainBody() {
     return '0 只 ' + Math.round(r.base) + ' / 3 只 ×' + r.three.toFixed(2) + ' / 封顶 ×' + r.many.k.toFixed(2);
   }));
 
-  await step('存档迁移（武器普攻改版）：学过的裂石击退成同等级的无铭技能宝石，镶在它上面的辅助回到手里；右键上的技能带着辅助挪到第一个空格，三格都满时收进 rmbKeep；改版前拿远程武器时收起来的 rmbKeep 放回空格；读档后会提示一次', lvlFree(async () => {
+  await step('存档迁移（武器普攻改版）：学过的裂石击退成同等级的无铭技能宝石，镶在它上面的辅助回到手里；右键上的技能带着辅助挪到第一个空格，三格都满时收进 rmbKeep；改版前拿远程武器时收起来的 rmbKeep 放回空格；不再提示（改版说明已删）', lvlFree(async () => {
     const r = await ev(() => {
       const KEY = 'cinder-abyss-save-v1';
       const keep = localStorage.getItem(KEY);
@@ -3725,7 +3725,7 @@ async function mainBody() {
     const c = r.c;
     assert(c.bar === 'ember,,arc,nova' && c.keep === null && c.basic === 'basic_eagle', '远程武器时收起来的链雷应放进空着的 Q：' + JSON.stringify(c));
     assert(r.again.refund === null && r.again.moved === null, '第二次读档不应再迁移 / 提示：' + JSON.stringify(r.again));
-    assert(r.hint, '应有「武器普攻改版」的提示');
+    assert(!r.hint, '「武器普攻改版」的改版说明已删（copy-pass），提示列表里不该再有 basicmig');
     return '裂石击 → Lv ' + a.refund.lvl + ' 无铭宝石；掷焰 → 左键；满格 → 收起';
   }));
 
@@ -9769,12 +9769,9 @@ async function mainBody() {
     await none(3000, '关掉「新手提示」后不应出新手提示');
     r = await ev(() => { localStorage.removeItem('cinder-abyss-ui-seen'); return true; });
     assert(!(await pageHint()), '关掉「新手提示」后背包页底部的一次性说明也不应出');
-    // 改版说明不是教学：关着也照出（每条一次）
-    await ev(() => { delete G.save.tut.zone5; G.newZoneNotice = true; G.ui.hintsGap(0); });
-    await until(() => G.ui.hints().current === 'zone5').catch(() => { throw new Error('关掉「新手提示」后改版说明也应照出'); });
-    await ev(() => { document.getElementById('coach').click(); G.newZoneNotice = false; });
+    // 改版说明已删（copy-pass）：提示列表里一条都不剩
     r = await hint();
-    assert(r.current === null && r.notes.includes('zone5') && !r.notes.includes('passive'), '点一下应收起改版说明：' + JSON.stringify(r));
+    assert(r.notes.length === 0, '改版说明已删，不该还有 note 类提示：' + JSON.stringify(r));
     // 4) 没动过开关的存档（没有 opts.hints）：10 级以上、进过轮回或打通烬渊深处的默认关，其余默认开；新存档没有这个键
       r = await ev(() => {
       const KEY = 'cinder-abyss-save-v1';
@@ -14611,7 +14608,7 @@ async function mainBody() {
     await page.hover('#tree-svg [data-node="mk2"] .hit', { force: true });
     await until(() => document.getElementById('tip').classList.contains('on'));
     const tip = await ev(() => ({ txt: document.getElementById('tip').innerText, bad: Array.from(document.querySelectorAll('#tip .tc-stat.bad')).map((n) => n.textContent) }));
-    assert(tip.txt.includes('器魂共鸣') && tip.txt.includes('基石天赋') && tip.bad.length === 2 && tip.bad.some((t) => t.includes('最大生命额外 -15%')), '新基石的提示不对：' + JSON.stringify(tip));
+    assert(tip.txt.includes('器魂共鸣') && tip.txt.includes('基石天赋') && tip.bad.length === 2 && tip.bad.some((t) => t.includes('最大生命额外 −15%')), '新基石的提示不对：' + JSON.stringify(tip));
     await page.hover('#tree-svg [data-node="sk2"] .hit', { force: true });
     await until(() => document.getElementById('tip').innerText.includes('不动如山'));
     const t2 = await ev(() => document.getElementById('tip').innerText);
@@ -14640,7 +14637,7 @@ async function mainBody() {
     return '全览 ' + v0.map(Math.round).join(' ') + ' · 放大到 ' + Math.round((v0[2] / v1[2]) * 100) + '%';
   });
 
-  await step('旧存档：改版前点过的天赋原样保留并提示一次；物品等级 27 以上的旧武器按新成长放大一次；宝石补到新的成长下限；等级不变，经验条进度按新曲线折算', async () => {
+  await step('旧存档：改版前点过的天赋原样保留（改版说明已删，不提示）；物品等级 27 以上的旧武器按新成长放大一次；宝石补到新的成长下限；等级不变，经验条进度按新曲线折算', async () => {
     const r = await ev(() => {
       const KEY = 'cinder-abyss-save-v1';
       const keep = localStorage.getItem(KEY);
@@ -14682,38 +14679,20 @@ async function mainBody() {
     assert(r.wbase === r.want && r.again === r.want, '高物品等级的旧武器应按新成长放大一次：' + JSON.stringify(r));
     // 这份旧存档里的裂石击 20 级：退成一颗 Lv 20 的无铭技能宝石（不补成长下限，用的时候学会的技能照常补）
     assert(r.gems === '32,32' && r.cleave === undefined && r.blank.split(',').includes('20') && r.mig2 === null, '宝石应补到 42 级的成长下限 32（裂石击退成 Lv 20 无铭宝石），第二次读档不再提示：' + JSON.stringify(r));
-    // 提示：读进旧存档后出现一次「成长改版」
-    await ev(() => {
-      const KEY = 'cinder-abyss-save-v1';
-      const raw = JSON.parse(localStorage.getItem(KEY));
-      delete raw.gv;
-      raw.level = 45; // 多出 3 点可用天赋点
-      // 其余提示都标成看过：只等这一条
-      raw.tut = {};
-      for (const id of G.ui.hints().all) if (id !== 'growth') raw.tut[id] = 1;
-      localStorage.setItem(KEY, JSON.stringify(raw));
-      G.loadSave();
-      G.computeStats();
-      G.clearEnemies();
-      G.debug.hold(false);
-    });
-    await until(() => G.ui.hints().current === 'growth', null, 20000).catch(() => { throw new Error('读进旧存档后应提示一次成长改版'); });
-    const txt = await ev(() => document.getElementById('coach').innerText);
-    // 节点总数跟着天赋盘走（远程改版后是 125）
-    const nTree = await ev(() => Object.keys(G.TREE).length - 1);
-    assert(txt.includes(String(nTree)) && txt.includes('全部保留') && txt.includes('3'), '成长改版的提示不对：' + txt);
+    // 「成长改版」的改版说明已删（copy-pass）：迁移照做（上面几条），提示列表里不再有 growth
+    const noGrowth = await ev(() => G.ui.hints().all.indexOf('growth') < 0);
+    assert(noGrowth, '成长改版的改版说明已删，提示列表里不该再有 growth');
     await ev((keep) => {
       G.debug.hold(true);
       localStorage.setItem('cinder-abyss-save-v1', keep);
       G.loadSave();
-      G.save.tut.growth = 1;
       G.computeStats();
       G.persist();
     }, r.keep);
     return '49 个旧天赋保留 · 旧武器 ' + r.wbase + ' · 宝石 Lv ' + r.gems;
   });
 
-  await step('旧存档（第五区上线前）：打通过烬渊深处的 maxTier / 层级 / 通关记录原样保留，提示一次新区域（看过就不再提示）；在最高层级打烬渊深处不再开新层，打坠星裂谷才开；长弓改鹰眼长弓提示一次', async () => {
+  await step('旧存档（第五区上线前）：打通过烬渊深处的 maxTier / 层级 / 通关记录原样保留，新区域和远程改版的改版说明已删（copy-pass，不提示）；在最高层级打烬渊深处不再开新层，打坠星裂谷才开；长弓照常改成鹰眼长弓', async () => {
     const r = await ev(() => {
       const KEY = 'cinder-abyss-save-v1';
       const keep = localStorage.getItem(KEY);
@@ -14755,7 +14734,7 @@ async function mainBody() {
       out.afterRift = kill(4);
       out.riftLv = G.state.zone.level;
       G.debug.god(false);
-      // 改名后的存档在提示弹出前就存了一次再读（第一次会话很短）：长弓提示仍在
+      // 改名后存档再读：不留「说明还没看过」的标记（改版说明已删）
       G.persist();
       G.loadSave();
       out.bowMigKeep = G.bowMigrated + '/' + G.save.bowMig;
@@ -14774,48 +14753,14 @@ async function mainBody() {
       assert(r.notice === true && r.notice2 === false && !r.fresh, '打通过烬渊深处、没打过坠星裂谷的老存档应提示一次，看过 / 新存档 / 已打过第五区的不提示：' + JSON.stringify(r));
       assert(r.cards === 5 && r.lock2 === 0 && r.lock3 === 4 && r.txt3.includes('坠星裂谷') && new RegExp('怪物等级\\s*' + (17 + 3 * 20)).test(r.txt3), '地图：层级 2 五个区域都能进、层级 3 只开首区，第五区怪物等级 77：' + JSON.stringify(r));
       assert(r.afterAbyss === 3 && r.afterRift === 4 && r.riftLv === 77, '在最高层级打烬渊深处不应开新层，打坠星裂谷才开：' + JSON.stringify(r));
-      assert(r.bowMig === 1 && r.bowName === '鹰眼长弓' && r.bowMigKeep === '1/true' && r.bowMig2 === 0, '旧长弓应改成鹰眼长弓，提示看过之前重读存档也还在，看过后不再提示：' + JSON.stringify(r));
+      assert(r.bowMig === 1 && r.bowName === '鹰眼长弓' && r.bowMigKeep === '0/false' && r.bowMig2 === 0, '旧长弓应改成鹰眼长弓，存档里不留 bowMig 标记：' + JSON.stringify(r));
     } catch (err) {
       await ev((keep) => { localStorage.setItem('cinder-abyss-save-v1', keep); G.loadSave(); G.computeStats(); }, r.keep);
       throw err;
     }
-    // 提示：其余提示都标成看过，等「新区域」和「远程改版」两条依次出现
-    await ev(() => {
-      const KEY = 'cinder-abyss-save-v1';
-      const raw = JSON.parse(localStorage.getItem(KEY));
-      raw.tut = {};
-      for (const id of G.ui.hints().all) if (id !== 'zone5' && id !== 'bowmig') raw.tut[id] = 1;
-      raw.cleared = { ash: 2, frost: 2, storm: 2, abyss: 2 };
-      raw.maxTier = 3;
-      const bow = G.rollItem(30, 0, 'weapon', 5);
-      bow.baseName = G.BOW_OLD_NAMES[0];
-      raw.bag = [bow];
-      localStorage.setItem(KEY, JSON.stringify(raw));
-      G.loadSave();
-      G.computeStats();
-      G.enterZone(0, 0);
-      G.clearEnemies();
-      G.debug.hold(false);
-    });
-    const seen = {};
-    for (let i = 0; i < 2; i++) {
-      // hint-once：出现即记为看过（原来等 !G.save.tut[current]）；两条之间隔 30 秒，读完一条点掉并放行下一条
-      await until((ids) => ['zone5', 'bowmig'].includes(G.ui.hints().current) && !ids.includes(G.ui.hints().current), Object.keys(seen), 40000).catch(() => { throw new Error('读进旧存档后应依次提示新区域与远程改版：' + JSON.stringify(seen)); });
-      const h = await ev(() => ({ id: G.ui.hints().current, txt: document.getElementById('coach').innerText, tut: !!G.save.tut[G.ui.hints().current] }));
-      assert(h.tut, '改版说明一出现就应记为看过：' + JSON.stringify(h));
-      seen[h.id] = h.txt;
-      await ev(() => { document.getElementById('coach').click(); G.ui.hintsGap(0); });
-    }
-    await ev((keep) => {
-      G.debug.hold(true);
-      localStorage.setItem('cinder-abyss-save-v1', keep);
-      G.loadSave();
-      G.save.tut.zone5 = G.save.tut.bowmig = 1;
-      G.computeStats();
-      G.persist();
-    }, r.keep);
-    assert(seen.zone5 && seen.zone5.includes('坠星裂谷') && seen.zone5.includes('+20'), '新区域提示不对：' + JSON.stringify(seen));
-    assert(seen.bowmig && seen.bowmig.includes('鹰眼长弓'), '远程改版提示不对：' + JSON.stringify(seen));
+    await ev((keep) => { localStorage.setItem('cinder-abyss-save-v1', keep); G.loadSave(); G.computeStats(); G.persist(); }, r.keep);
+    const noNotes = await ev(() => ['zone5', 'bowmig'].every((id) => G.ui.hints().all.indexOf(id) < 0));
+    assert(noNotes, '新区域 / 远程改版的改版说明已删，提示列表里不该再有 zone5 / bowmig');
     return '层级 3 保留 · 打烬渊深处 → ' + r.afterAbyss + ' · 打坠星裂谷 → ' + r.afterRift + ' · 旧长弓 → ' + r.bowName;
   });
 
@@ -16809,7 +16754,7 @@ async function mainBody() {
     assert(r.jump === false && r.path.every(Boolean) && r.flameEff === 25, '点天赋不对：' + JSON.stringify(r));
     assert(r.old === 129 && r.hash === 3380106782, '旧节点变了（id / 坐标 / 连线 / 属性）：' + JSON.stringify(r));
     assert(r.n === 9 && r.kinds === 'keystone,notable,notable,notable,small,small,small,small,small' && r.minDist >= 55, '噬渊的节点不对：' + JSON.stringify(r));
-    assert(r.key.moreChaos === 25 && r.key.moreLife === -15, '基石「万籁俱寂」不对：' + JSON.stringify(r.key));
+    assert(r.key.moreChaos === 25 && r.key.moreLife === -15, '基石「以命换伤」不对：' + JSON.stringify(r.key));
     return r.n + ' 个节点，最近 ' + r.minDist + ' 像素';
   });
 
@@ -17330,7 +17275,7 @@ async function mainBody() {
       out.btn10 = btns.length;
       out.on = Array.from(btns).map((b) => (b.classList.contains('on') ? b.dataset.v : '')).join('');
       btns[0].click();
-      out.clicked = s.cur.chaos === 0 && !s.variants.ember && G.SKILLS.ember === G.SKILL_V.ember.o && /换成了「原式」/.test(T.bodyText());
+      out.clicked = s.cur.chaos === 0 && !s.variants.ember && G.SKILLS.ember === G.SKILL_V.ember.o && /换成了「原版」/.test(T.bodyText());
       G.ui.close();
       out.stored = s.skills.ember; // 存档里的 30 没被改写
       s.level = lv0;
@@ -18954,7 +18899,7 @@ async function mainBody() {
     assert(r.old === JSON.stringify({ ember: 'a' }) && r.plain, '只有老刻式的存档读档后新技能应是原式：' + JSON.stringify(r));
     return '存读 6 个新刻式；旧存档照常';
   });
-  await step('刻式 v2·旧存档：第二版之前的刻式按位置留着（a → a、b → b），免费重选一次还回来，并提示一次「刻式重做」', async () => {
+  await step('刻式 v2·旧存档：第二版之前的刻式按位置留着（a → a、b → b），免费重选一次还回来；不再提示（改版说明已删）', async () => {
     const r = await ev((keep) => {
       T.arena();
       const s = G.save, out = {};
@@ -18973,13 +18918,13 @@ async function mainBody() {
       out.free = T.canon(G.save.variantFree);
       out.cost = G.variantCost('ember') + G.variantCost('blade');
       out.names = G.SKILLS.ember.vname + '/' + G.SKILLS.blade.vname;
-      out.note = G.save.varNote === true && G.variantRedone === 1;
+      out.note = G.save.varNote === false && G.variantRedone === 1 && G.ui.hints().all.indexOf('variant2') < 0;
       out.gen = G.save.variantGen;
-      // 再读一次（提示还没看过）：免费那一次不会再被清，提示照样在
+      // 再读一次：免费那一次不会再被清；存档里没有「说明还没看过」的标记（改版说明已删）
       G.save.variantFree.ember = true;
       G.persist();
       G.loadSave();
-      out.keep = G.save.variantFree.ember === true && G.variantRedone === 1;
+      out.keep = G.save.variantFree.ember === true && G.variantRedone === 0;
       // 看过提示之后不再提示
       G.save.tut.variant2 = 1;
       G.save.varNote = false;
@@ -18992,7 +18937,7 @@ async function mainBody() {
       return out;
     }, varKeep);
     assert(r.vars === '{"blade":"b","ember":"a"}' && r.free === '{}' && r.cost === 0 && r.names === '跳焰/环刃' && r.gen === 2, '旧刻式应按位置保留、免费重选还回来：' + JSON.stringify(r));
-    assert(r.note && r.keep && r.seen, '「刻式重做」提示应只出一次：' + JSON.stringify(r));
+    assert(r.note && r.keep && r.seen, '刻式重做照常迁移、不留提示标记、不再有提示（改版说明已删）：' + JSON.stringify(r));
     return '旧 a / b 对到 ' + r.names + '，免费重选还回来，提示一次';
   });
 
@@ -20186,7 +20131,7 @@ async function mainBody() {
     return '余响认渊式 ' + r.twin.join('/') + ' · 摘下 ' + r.twinOff.join('/');
   }));
 
-  await step('渊式·旧存档：戴着改技能的渊契（电桥戒，链雷原选 B）→ 读档后选上渊式、B 记成替下的那种、提示一次「渊式」；只在背包里的不动；存档往返留着渊式和替下的那种，坏数据（没有渊式的技能选 c、替下的写成 c）被丢掉；看过提示不再提示', lvlFree(async () => {
+  await step('渊式·旧存档：戴着改技能的渊契（电桥戒，链雷原选 B）→ 读档后选上渊式、B 记成替下的那种（不再提示，改版说明已删）；只在背包里的不动；存档往返留着渊式和替下的那种，坏数据（没有渊式的技能选 c、替下的写成 c）被丢掉', lvlFree(async () => {
     const r = await ev((keep) => {
       T.arena();
       const s = G.save, out = {};
@@ -20238,8 +20183,8 @@ async function mainBody() {
       return out;
     }, varKeep);
     assert(r.vars === '{"arc":"c","blade":"a"}' && r.prev === '{"arc":"b"}' && r.skill.join() === 'bridge,钉刃', '戴着的渊契应迁移成渊式、B 记成替下的：' + JSON.stringify(r));
-    assert(r.note.join() === 'true,1', '应提示一次「渊式」：' + JSON.stringify(r.note));
-    assert(r.round[0] === r.vars && r.round[1] === r.prev && r.round[2] === 'bridge' && r.round[3] === 1, '存档往返应留着：' + JSON.stringify(r.round));
+    assert(r.note.join() === 'false,1', '迁移照做（G.rqMigrated 1），存档里不留 rqNote（改版说明已删）：' + JSON.stringify(r.note));
+    assert(r.round[0] === r.vars && r.round[1] === r.prev && r.round[2] === 'bridge' && r.round[3] === 0, '存档往返应留着（再读不算又迁移一次）：' + JSON.stringify(r.round));
     assert(r.bad[0] === '{"arc":"c","blade":"c"}' && r.bad[1] === '{"blade":"a"}' && r.bad[2] === '{"arc":true}' && r.bad[3] === 'a', '坏数据没修好：' + JSON.stringify(r.bad));
     assert(r.seen.join() === '0,false', '看过提示不该再提示：' + JSON.stringify(r.seen));
     return '链雷 B → 渊式「电桥」（替下 B），提示一次';
@@ -20493,7 +20438,7 @@ async function mainBody() {
     return '18 只：原式 / 双极 ' + r.o.t18 + ' / ' + r.a.t18 + '、坍缩 ' + r.b.t18 + '（坍缩砸 ' + r.b.c18 + '）、随核 ' + r.c.t18 + '；5 只全挨';
   }));
 
-  await step('旋涡斩改版的提示：选着旋涡斩的老存档（没有 wsCap）读档后提示一次「每下最多 9 个、聚怪约 −40%」，存档往返仍提示，看过不再提示；没选旋涡斩的老存档、新存档都不提示', async () => {
+  await step('旋涡斩加上限的老存档（没有 wsCap）：读档照常补上 wsCap，改版说明已删（copy-pass）——不再有 wsnerf 提示，wsNote 一律写 false；G.whirlNerfed 只记这次读档迁移过', async () => {
     const r = await ev((keep) => {
       const out = {};
       const load = (mut) => {
@@ -20524,17 +20469,18 @@ async function mainBody() {
         delete raw.wsCap;
         raw.variants = { whirl: 'b' };
       });
+      out.noHint = G.ui.hints().all.indexOf('wsnerf') < 0;
       if (keep) localStorage.setItem('cinder-abyss-save-v1', keep);
       G.loadSave();
       G.computeStats();
       return out;
     }, varKeep);
-    assert(r.oldB === '1,true,1' && r.round === '1,true,1', '选着旋涡斩的老存档应提示一次：' + JSON.stringify(r));
-    assert(r.oldA === '0,false,1' && r.fresh === '0,false,1' && r.seen === '0,false,1', '没选旋涡斩 / 新存档 / 看过的不该提示：' + JSON.stringify(r));
-    return '老存档（旋涡斩）提示一次，看过不再提示';
+    assert(r.oldB === '1,false,1' && r.round === '0,false,1' && r.noHint, '选着旋涡斩的老存档：迁移照做（wsCap 1），不留提示标记、不再有提示：' + JSON.stringify(r));
+    assert(r.oldA === '0,false,1' && r.fresh === '0,false,1' && r.seen === '0,false,1', '没选旋涡斩 / 新存档 / 看过的：' + JSON.stringify(r));
+    return '老存档（旋涡斩）照常迁移，不提示';
   });
 
-  await step('黑洞改版的提示：学了黑洞的老存档（没有 bhCap，哪种刻式都算）读档后提示一次，按生效的刻式写上限和聚怪 / 分散的降幅，存档往返仍提示，看过不再提示；没学黑洞的老存档、新存档都不提示', async () => {
+  await step('黑洞加上限的老存档（没有 bhCap）：读档照常补上 bhCap，改版说明已删（copy-pass）——不再有 bhnerf 提示，bhNote 一律写 false', async () => {
     const r = await ev((keep) => {
       const out = {};
       const load = (mut) => {
@@ -20553,12 +20499,8 @@ async function mainBody() {
         if (raw.tut) delete raw.tut.bhnerf;
       };
       out.oldO = load(old(12));
-      out.txtO = G.holeNerfNote(G.variantOf('blackhole'));
       out.round = load(() => {});
       out.oldB = load(old(12, 'b'));
-      out.txtB = G.holeNerfNote(G.variantOf('blackhole'));
-      out.txtA = G.holeNerfNote('a');
-      out.txtC = G.holeNerfNote('c');
       out.none = load((raw) => {
         old(12)(raw);
         delete raw.skills.blackhole; // 没学（等级 0 读档时会按 1 级算）
@@ -20574,20 +20516,17 @@ async function mainBody() {
         delete raw.bhCap;
         raw.skills.blackhole = 12;
       });
+      out.noHint = G.ui.hints().all.indexOf('bhnerf') < 0;
       if (keep) localStorage.setItem('cinder-abyss-save-v1', keep);
       G.loadSave();
       G.computeStats();
       return out;
     }, varKeep);
-    assert(r.oldO === '1,true,1' && r.round === '1,true,1' && r.oldB === '1,true,1', '学了黑洞的老存档应提示一次：' + JSON.stringify(r));
-    assert(r.none === '0,false,1' && r.fresh === '0,false,1' && r.seen === '0,false,1', '没学黑洞 / 新存档 / 看过的不该提示：' + JSON.stringify(r));
-    assert(r.txtO === '<b>黑洞</b>：每跳最多伤到最近的 13 个敌人，怪聚成一团时伤害约 −19%（团越大减得越多）；分散的怪和单体不变', '原式的提示不对：' + r.txtO);
-    assert(r.txtA === '<b>黑洞·双极</b>：每跳最多伤到最近的 13 个敌人，怪聚成一团时伤害约 −19%（团越大减得越多）；分散的怪和单体不变', '双极的提示不对：' + r.txtA);
-    assert(r.txtB === '<b>黑洞·坍缩</b>：每跳最多伤到最近的 8 个敌人，坍缩最多砸 7 个；怪聚成一团时伤害约 −52%，分散的怪约 −23%，单体不变', '坍缩的提示不对：' + r.txtB);
-    assert(r.txtC === '<b>黑洞·随核</b>：每跳最多伤到离你最近的 9 个敌人，怪聚成一团时伤害约 −44%，分散的怪约 −10%；单体不变', '随核的提示不对：' + r.txtC);
-    return '老存档（学了黑洞）提示一次，按刻式写降幅，看过不再提示';
+    assert(r.oldO === '1,false,1' && r.round === '0,false,1' && r.oldB === '1,false,1' && r.noHint, '学了黑洞的老存档：迁移照做（bhCap 1），不留提示标记、不再有提示：' + JSON.stringify(r));
+    assert(r.none === '0,false,1' && r.fresh === '0,false,1' && r.seen === '0,false,1', '没学黑洞 / 新存档 / 看过的：' + JSON.stringify(r));
+    return '老存档（学了黑洞）照常迁移，不提示';
   });
-  await step('独骸 / 回旋改版的提示：选着独骸（回旋）的老存档（没有 dhCap / hxCap）读档后各提示一次，写明上限和降幅，存档往返仍提示，看过不再提示；没选这个渊式的老存档、新存档都不提示', async () => {
+  await step('独骸 / 回旋加上限的老存档（没有 dhCap / hxCap）：读档照常补上上限标记，改版说明已删（copy-pass）——不再有 dhnerf / hxnerf 提示，dhNote / hxNote 一律写 false', async () => {
     const r = await ev((keep) => {
       const out = {};
       const load = (mut) => {
@@ -20630,22 +20569,19 @@ async function mainBody() {
         delete raw.hxCap;
         raw.variants = { thrall: 'c', blade: 'c' };
       });
-      out.txtK = G.kingNerfNote();
-      out.txtH = G.boomNerfNote();
+      out.noHint = G.ui.hints().all.indexOf('dhnerf') < 0 && G.ui.hints().all.indexOf('hxnerf') < 0;
       if (keep) localStorage.setItem('cinder-abyss-save-v1', keep);
       G.loadSave();
       G.computeStats();
       return out;
     }, varKeep);
-    assert(r.oldK === '1,true,1,0,false,1' && r.round === '1,true,1,0,false,1', '选着独骸的老存档应提示一次：' + JSON.stringify(r));
-    assert(r.oldH === '0,false,1,1,true,1' && r.both === '1,true,1,1,true,1', '选着回旋的老存档应提示一次：' + JSON.stringify(r));
-    assert(r.other === '0,false,1,0,false,1' && r.fresh === '0,false,1,0,false,1' && r.seen === '0,false,1,0,false,1', '没选这个渊式 / 新存档 / 看过的不该提示：' + JSON.stringify(r));
-    assert(r.txtK === '<b>独骸</b>：骸王每刀最多砍到 4 个敌人，怪聚成一团时伤害约 −35%；分散的怪和单体不变', '独骸的提示不对：' + r.txtK);
-    assert(r.txtH === '<b>回旋</b>：利刃去程、回程各最多伤到 8 个敌人，怪沿一条线排得很密时伤害最多约 −30%；一般的怪群、分散的怪和单体不变', '回旋的提示不对：' + r.txtH);
-    return '老存档（独骸 / 回旋）各提示一次，看过不再提示';
+    assert(r.oldK === '1,false,1,0,false,1' && r.round === '0,false,1,0,false,1' && r.noHint, '选着独骸的老存档：迁移照做，不留提示标记、不再有提示：' + JSON.stringify(r));
+    assert(r.oldH === '0,false,1,1,false,1' && r.both === '1,false,1,1,false,1', '选着回旋的老存档：迁移照做，不留提示标记：' + JSON.stringify(r));
+    assert(r.other === '0,false,1,0,false,1' && r.fresh === '0,false,1,0,false,1' && r.seen === '0,false,1,0,false,1', '没选这个渊式 / 新存档 / 看过的：' + JSON.stringify(r));
+    return '老存档（独骸 / 回旋）照常迁移，不提示';
   });
 
-  await step('魂潮改版的提示（dur-tune）：拿着魂幡（R 是魂潮）的老存档（没有 stFz）读档后提示一次「狂热 12 秒 +15%」，存档往返仍提示，看过不再提示；拿着别的武器 / 万魂旗的老存档、新存档都不提示', async () => {
+  await step('魂潮改版（dur-tune）的老存档（没有 stFz）：读档照常补上 stFz，改版说明已删（copy-pass）——不再有 stfz 提示，stNote 一律写 false', async () => {
     const r = await ev((keep) => {
       const out = {};
       const ban = JSON.parse(JSON.stringify(G.rollItem(9, 0, 'weapon', 7)));
@@ -20682,15 +20618,16 @@ async function mainBody() {
         delete raw.stFz;
         raw.equip.weapon = ban;
       });
+      out.noHint = G.ui.hints().all.indexOf('stfz') < 0;
       if (keep) localStorage.setItem('cinder-abyss-save-v1', keep);
       G.loadSave();
       G.computeStats();
       return out;
     }, varKeep);
     assert(r.ws === 'soultide,riposte,soulhost', '测试用的三把武器不对：' + JSON.stringify(r));
-    assert(r.oldBan === '1,true,1' && r.round === '1,true,1', '拿着魂幡的老存档应提示一次：' + JSON.stringify(r));
-    assert(r.oldBlade === '0,false,1' && r.oldFlag === '0,false,1' && r.fresh === '0,false,1' && r.seen === '0,false,1', '别的武器 / 万魂旗 / 新存档 / 看过的不该提示：' + JSON.stringify(r));
-    return '老存档（魂幡）提示一次，看过不再提示';
+    assert(r.oldBan === '1,false,1' && r.round === '0,false,1' && r.noHint, '拿着魂幡的老存档：迁移照做（stFz 1），不留提示标记、不再有提示：' + JSON.stringify(r));
+    assert(r.oldBlade === '0,false,1' && r.oldFlag === '0,false,1' && r.fresh === '0,false,1' && r.seen === '0,false,1', '别的武器 / 万魂旗 / 新存档 / 看过的：' + JSON.stringify(r));
+    return '老存档（魂幡）照常迁移，不提示';
   });
 
   await step('渊式·说明：六件渊契的机制说明都是「解锁 技能·渊式名：」+ 一句按参数拼的话（数值跟着 G.VARIANTS 变）、详情里写着在技能页选；提示卡和图鉴都显示这一句；没有渊式的渊契说明照旧；刻式悬停公式的渊式比值都高过 A / B', async () => {
@@ -20700,7 +20637,7 @@ async function mainBody() {
       const num = { huixuan: pc(G.VARIANTS.blade.c.set.boom.back), nuchao: pc(G.VARIANTS.whirl.c.set.tide.burst), zhuixing: pc(G.VARIANTS.meteor.c.set.star.mult), dianqiao: pc(G.VARIANTS.arc.c.set.bridge.mult), haiwang: '×' + G.VARIANTS.thrall.c.set.king.dmg, yinli: pc(G.VARIANTS.blackhole.c.set.follow.dmg) };
       for (const rq of Object.keys(G.VARIANT_RELIC)) {
         const id = G.VARIANT_RELIC[rq], R = G.RELICS[rq], V = G.VARIANTS[id].c;
-        const head = '解锁 ' + G.SKILLS[id].name + '·' + V.name + '：';
+        const head = '解锁 ' + G.SKILLS[id].name + '·' + V.name + '（戴上自动换上）：';
         if (R.mechDesc.indexOf(head) !== 0 || R.mechDesc.indexOf(num[rq]) < 0 || !/技能页/.test(R.mechAlt) || V.relic !== rq || R.mechName !== V.name) out.bad.push(rq + ':' + R.mechDesc);
         out.rows++;
       }
@@ -21131,7 +21068,7 @@ async function mainBody() {
     assert(a.open && a.n === 4 && a.first && a.names[0] === '素印' && /^浅印/.test(a.names[1]) && /^深印/.test(a.names[2]) && /^烬印/.test(a.names[3]), '择印面板不对：' + JSON.stringify(a));
     assert(!b.open && b.zi === 0 && b.tier === 1 && b.g === 1 && b.name === a.names[2], '数字键 3 应选深印进区：' + JSON.stringify(b));
     assert(b.chips === b.mods + 1, 'HUD 小签条数不对：' + JSON.stringify(b));
-    assert(tip.length > 8 && /印纹/.test(tip), '小签悬停没有说明：' + tip);
+    assert(tip.length > 8 && /词缀/.test(tip), '小签悬停没有说明：' + tip);
     assert(mapTxt.indexOf('本次进区') >= 0 && mapTxt.indexOf(b.name) >= 0, '地图页没写这次的印');
     assert(!c.open && !c.pick && c.zi === 0 && c.tier === 0 && c.seal === null && c.chips === 0, '层级 0 不该弹面板 / 有小签：' + JSON.stringify(c));
     assert(a.frag === 0 && d === '烛芯 40%/烛芯 40%/烛芯 70%/烛芯 100%', '择印卡片的烛芯几率不对（层级 1 不写，层级 2 素印 / 浅印 / 深印 / 烬印）：' + a.frag + ' ' + d);
@@ -22780,7 +22717,7 @@ async function mainBody() {
     return r.lines + ' · ×' + r.want;
   });
 
-  await step('旧双生坠读档升级：原有两行保留在旧区间里的成色，换算到新区间；新加的两行按物品 uid 定数（同一件每次一样）；记 rqv 2，只提示一次「双生坠升级」，再读档不再动；id 不变', async () => {
+  await step('旧双生坠读档升级：原有两行保留在旧区间里的成色，换算到新区间；新加的两行按物品 uid 定数（同一件每次一样）；记 rqv 2，不再提示（改版说明已删），再读档不再动；id 不变', async () => {
     const r = await ev((KEY) => {
       const out = {};
       RQT.begin(null);
@@ -22816,7 +22753,7 @@ async function mainBody() {
     }, SAVE_KEY);
     // 伤害提高 71 在 52–127 里是 0.253 → 78 + 0.253 × 95 = 102.1 → 102；速度 36 在 19–40 里是 0.810 → 25 + 0.810 × 25 = 45.2 → 45
     assert(/^incAll=102 speed=45 critMulti=\d+ uAllMore=1[0-4]$/.test(r.v) && r.rqv === '2 shuangsheng tw-mig-1', '升级后的词缀不对：' + JSON.stringify(r));
-    assert(r.note.indexOf('1 true ') === 0 && !/ -1$/.test(r.note) && r.same && r.again === '0 false true', '提示 / 确定性 / 不再迁移不对：' + JSON.stringify(r));
+    assert(r.note === '1 false -1' && r.same && r.again === '0 false true', '迁移照做、不留提示标记、没有 sxmig 提示 / 确定性 / 不再迁移不对：' + JSON.stringify(r));
     return r.v;
   });
 
@@ -23201,7 +23138,7 @@ async function mainBody() {
     return '增伤 ×' + r.you.split(',')[0] + ' · 域内伤害 ×' + r.weak.split(',')[0] + ' · 首领 ×0.9 · 上限 ' + r.cap;
   });
 
-  await step('熄烛冠改版的存档迁移：旧熄烛冠（生命 / 暴击 / 冰霜抗性）读档后原地升级，各行分位不变（冰霜抗性 → 生命回复），新增暗域增伤按 uid 固定；只迁一次、提示一次（看过不再出）；新掉的直接是新版', async () => {
+  await step('熄烛冠改版的存档迁移：旧熄烛冠（生命 / 暴击 / 冰霜抗性）读档后原地升级，各行分位不变（冰霜抗性 → 生命回复），新增暗域增伤按 uid 固定；只迁一次、不再提示（改版说明已删）；新掉的直接是新版', async () => {
     const r = await ev(() => {
       const out = {};
       const OLD = [['life', [1.2, 1.6]], ['crit', [1.2, 1.6]], ['resCold', [1.0, 1.3]]], tier = 8, il = 50;
@@ -23238,7 +23175,7 @@ async function mainBody() {
       const sig = JSON.stringify(A.affixes);
       G.persist();
       G.loadSave();
-      out.stable = JSON.stringify(G.save.equip.helm.affixes) === sig && G.xizhuMigrated === 1;
+      out.stable = JSON.stringify(G.save.equip.helm.affixes) === sig && G.xizhuMigrated === 0;
       // 看过提示：存档里的标记清掉，再读档不再提示
       G.save.tut.xzmig = 1;
       G.save.xzMig = false;
@@ -23257,7 +23194,7 @@ async function mainBody() {
     });
     assert(r.ids === 'life,crit,lifeRegen,darkDmg', '迁移后的词缀行不对：' + JSON.stringify(r));
     assert(r.qOk && r.dark && r.same, '分位 / 新词缀不对：' + JSON.stringify(r));
-    assert(r.flag === '2 true' && r.stable && r.after === '0 false' && r.fresh === 2, '只迁一次 / 提示一次不对：' + JSON.stringify(r));
+    assert(r.flag === '2 false' && r.stable && r.after === '0 false' && r.fresh === 2, '只迁一次 / 不留提示标记不对：' + JSON.stringify(r));
     return '分位 ' + r.qA + ' / ' + r.qB;
   });
 
@@ -25894,7 +25831,7 @@ async function imbueSteps() {
     return '铁水 ' + r.molten.sp + ' 摊 / 雷楔放电 ' + r.wedge.zp + ' 次 / 冰屑 ' + r.rime.sh + ' 次，散钉放电 ' + r.nailsZap + '（留着 ' + r.nailsLeft + '）';
   }));
 
-  await step('装填·老存档：学过铁水弹 / 雷楔 / 霜霰弹的老存档（没有 imbGen）提示一次，免费换刻式还回来、刻式按位置留着；往返仍提示，看过不再提示；没学过的、新存档不提示；存档里的 imbue 读回来照旧、不认识的值丢掉', async () => {
+  await step('装填·老存档：学过铁水弹 / 雷楔 / 霜霰弹的老存档（没有 imbGen）照常迁移（不再提示，改版说明已删），免费换刻式还回来、刻式按位置留着；往返不再算迁移；存档里的 imbue 读回来照旧、不认识的值丢掉', async () => {
     const r = await ev(() => {
       const out = {};
       const load = (mut) => {
@@ -25948,9 +25885,9 @@ async function imbueSteps() {
       G.persist();
       return out;
     });
-    assert(r.old === '1,true,1,a,false,-', '学过雷楔的老存档：提示、刻式留着、免费换刻式还回来：' + JSON.stringify(r));
-    assert(r.round === '1,true,1,a,false,-', '存档往返仍提示、还回来的免费换刻式还在（imbFree）：' + JSON.stringify(r));
-    assert(r.used === 'true,0,0|1,true,1,b,true,-', '用掉还回来的那一次不花钱，之后读档算用过：' + JSON.stringify(r));
+    assert(r.old === '1,false,1,a,false,-', '学过雷楔的老存档：迁移照做（不留提示标记）、刻式留着、免费换刻式还回来：' + JSON.stringify(r));
+    assert(r.round === '0,false,1,a,false,-', '存档往返：不再算迁移，还回来的免费换刻式还在（imbFree）：' + JSON.stringify(r));
+    assert(r.used === 'true,0,0|0,false,1,b,true,-', '用掉还回来的那一次不花钱，之后读档算用过：' + JSON.stringify(r));
     assert(r.seen.startsWith('0,false,1,a'), '看过就不再提示：' + JSON.stringify(r));
     assert(r.none.startsWith('0,false,1'), '没学过的老存档不提示：' + JSON.stringify(r));
     assert(r.on.endsWith(',rime') && r.bad.endsWith(',-'), '存档里的 imbue：认识的读回来、不认识的丢掉：' + JSON.stringify(r));
@@ -26178,7 +26115,9 @@ async function classSteps() {
     const cls = await ev(() => G.save.cls === undefined && !('clsLock' in G.save));
     assert(cls, '测试 harness 的存档不该有职业字段');
     assert(a.n === b.n && a.n > 1000, 'Math.random 调用次数变了：main ' + a.n + ' / 现在 ' + b.n);
-    assert(a.json === b.json, '没有职业时掉落序列变了（长度 ' + a.json.length + ' / ' + b.json.length + '）');
+    // copy-pass 把稀有物品名的两个尾词改了名（挽歌 → 钩爪、低语 → 断刃，随机数取法和次数不变）：旧版本那边的物品名按新尾词换过再比
+    const ren = (s) => s.replace(/("name":"[^"]*?)挽歌"/g, '$1钩爪"').replace(/("name":"[^"]*?)低语"/g, '$1断刃"');
+    assert(ren(a.json) === b.json, '没有职业时掉落序列变了（长度 ' + a.json.length + ' / ' + b.json.length + '）');
     return '物品 400 + 掉落 ' + b.nLoot + ' 件 + 货架 30 次，随机数 ' + b.n + ' 次';
   });
 
@@ -26676,11 +26615,16 @@ async function classSteps() {
 // 以后的版本给存档加了字段（比如职业 cls），旧版本读档时会丢掉它们，这是退回旧代码时预期的，多出的字段在步骤结果里列出来
 const OLD_SAVE_BUILD = '2c0ec73';
 // 新代码的存档 a 和旧版本的存档 b（都是 JSON 文本）：{ ok：b 里每个字段在 a 里 JSON 相同，exact：整份一字不差，extra：a 多出的字段，bad：不同的字段 }
+// 改版说明删掉之后（copy-pass），「说明还没看过」的标记新代码一律写 false：旧版本里这几个键只比「新代码写的是 false」，
+// 整份一字不差也按旧版本的这几个键换成 false 之后比；别的字段照旧逐个相同
+const NOTE_KEYS = ['twinMig', 'bowMig', 'xzMig', 'rqNote', 'wsNote', 'bhNote', 'stNote', 'dhNote', 'hxNote', 'imbNote', 'varNote'];
 function saveVsOld(a, b) {
   const A = JSON.parse(a), B = JSON.parse(b);
-  const bad = Object.keys(B).filter((k) => JSON.stringify(A[k]) !== JSON.stringify(B[k]));
+  const bad = Object.keys(B).filter((k) => (NOTE_KEYS.includes(k) ? A[k] !== false : JSON.stringify(A[k]) !== JSON.stringify(B[k])));
   const extra = Object.keys(A).filter((k) => !(k in B));
-  return { ok: !bad.length, exact: a === b, extra, bad };
+  const B2 = JSON.parse(b);
+  for (const k of NOTE_KEYS) if (k in B2) B2[k] = false;
+  return { ok: !bad.length, exact: a === b || a === JSON.stringify(B2), extra, bad };
 }
 const sameAsOld = (a, b) => {
   const r = saveVsOld(a, b);
@@ -28622,7 +28566,7 @@ async function titleSteps() {
   const NARR = {
     ash_boss: ['巨像倒了，它攒的火落到你手里。', '灰是从底下来的，接着往下走。'],
     rift_boss: ['巨兽嘴里那颗星，灭了。', '可天上的裂口还在，星星还会落下来。'],
-    tier_one: ['灰又冒上来了，比上回更厚。', '余烬未冷，再走一遍。'],
+    tier_one: ['灰又冒上来了，比上回更厚。', '那就再走一遍。'],
   };
   await step('主线旁白：真打死熔渣巨像 → 卡片先排着，还有醒着的敌人、敌方预警圈时不放，打完才放（两行）；开始放就记进 told 并存档；面板盖着时停住；点卡片跳过，点击不算游戏输入', async () => {
     await narrOn(true);

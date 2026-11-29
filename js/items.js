@@ -156,7 +156,7 @@
   function isRareName(name) {
     if (typeof name !== 'string') return false;
     for (const a of G.RARE_A) {
-      if (name.indexOf(a) === 0 && G.RARE_B.indexOf(name.slice(a.length)) >= 0) return true;
+      if (name.indexOf(a) === 0 && (G.RARE_B.indexOf(name.slice(a.length)) >= 0 || G.RARE_B_OLD.indexOf(name.slice(a.length)) >= 0)) return true;
     }
     return false;
   }
