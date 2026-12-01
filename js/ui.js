@@ -4316,6 +4316,12 @@
       '<p>每条支路有两个<b>基石天赋</b>，效果强但有代价。天赋可随时免费退回。</p>'
     ],
     ['enc', '异兆', () => helpEnc()],
+    // minimap-v2：小地图的图例（图标来自 js/mmicons.js 的像素图集）
+    ['mm', '小地图', () =>
+      '<div class="sec-title">小地图</div>' +
+      (G.mmIcons ? G.mmIcons.legendHtml() : '') +
+      '<p class="m-note">' + (touchOn() ? '按住小地图上的图标，看它是什么。' : '鼠标停在小地图的图标上，看它是什么。') + '</p>'
+    ],
     ['zone', '区域', () =>
       '<div class="sec-title">区域与轮回</div>' +
       '<p>每个区域尽头有一名首领，击败后出现通往地图的传送门。</p>' +

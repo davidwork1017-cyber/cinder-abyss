@@ -5350,3 +5350,10 @@ html.touch-ui .m-head .btn { min-width: 64px; height: 44px; }
 }
 html.touch-ui #pause.sub .m-view { padding: 4px 12px 6px; }
 html.touch-ui #pause .m-head { padding-bottom: 4px; }
+
+/* minimap-v2：帮助里「小地图」一页的图例（图标是像素图集按 2 倍画的，见 js/mmicons.js） */
+.mm-legend { display: grid; gap: 4px; margin: 6px 0 10px; }
+.mm-row { display: flex; align-items: center; gap: 10px; line-height: 1.35; }
+.mm-ic { flex: 0 0 48px; display: flex; justify-content: center; align-items: center; min-height: 30px; }
+.mm-dot { display: inline-block; width: 6px; height: 6px; background: rgba(214, 92, 76, 0.9); }
+.mm-qring { display: inline-block; width: 22px; height: 22px; border: 2px solid #ffcc4d; border-radius: 50%; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.75), inset 0 0 0 1px rgba(0, 0, 0, 0.75); box-sizing: border-box; }

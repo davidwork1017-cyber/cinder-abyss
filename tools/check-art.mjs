@@ -319,8 +319,44 @@ export function checkArt() {
   checkAiEnemies(budgets, bad);
   checkAiMobs(budgets, bad);
   checkPieces(bad);
+  checkMmAtlas(bad);
   checkRepoPrivacy(bad);
   return { fails, rows, count: man.assets.length };
+}
+
+// 小地图像素图标（minimap-v2）：js/assets/mm-atlas.js 里的图就是 assets/ui/mm-atlas.png（逐字节、sha 对得上）、尺寸和 map 一致；
+// js/data.js 里的每种怪（G.MOBS）、每个首领（G.BOSSES）都在 tools/mm-atlas/kinds.json 里、图集里有对应的图标（新怪忘了重新生成会在这里报）
+export function checkMmAtlas(bad) {
+  const id = '(小地图图集)', pf = path.join(root, 'assets/ui/mm-atlas.png'), jf = path.join(root, 'js/assets/mm-atlas.js');
+  if (!fs.existsSync(pf) || !fs.existsSync(jf)) return bad(id, '缺 assets/ui/mm-atlas.png 或 js/assets/mm-atlas.js（node tools/mm-atlas/gen.mjs）');
+  const png = fs.readFileSync(pf), js = fs.readFileSync(jf, 'utf8');
+  const m = /window\.CA_MM_ATLAS = (\{.*\});\n/.exec(js), src = /\.src = "data:image\/png;base64,([A-Za-z0-9+/=]+)"/.exec(js);
+  if (!m || !src) return bad(id, 'js/assets/mm-atlas.js 的格式不对（重新生成）');
+  const A = JSON.parse(m[1]);
+  if (Buffer.from(src[1], 'base64').compare(png) !== 0) bad(id, 'js/assets/mm-atlas.js 里的图和 assets/ui/mm-atlas.png 不一样（重新生成）');
+  if (A.sha !== crypto.createHash('sha256').update(png).digest('hex').slice(0, 16)) bad(id, 'sha 和图对不上');
+  const w = png.readUInt32BE(16), h = png.readUInt32BE(20);
+  if (w !== A.w || h !== A.h) bad(id, '图是 ' + w + '×' + h + '，map 写的是 ' + A.w + '×' + A.h);
+  for (const k in A.map) {
+    const r = A.map[k];
+    if (r[0] < 0 || r[1] < 0 || r[0] + r[2] > A.w || r[1] + r[3] > A.h) bad(id, k + ' 出了图集的边');
+  }
+  const spec = rd('tools/mm-atlas/kinds.json'), data = fs.readFileSync(path.join(root, 'js/data.js'), 'utf8');
+  const keysOf = (name) => {
+    const i = data.indexOf('G.' + name + ' = {'), j = data.indexOf('\n  };', i);
+    return i < 0 ? [] : [...data.slice(i, j).matchAll(/^ {4}([a-z][a-z0-9]*): \{/gm)].map((x) => x[1]);
+  };
+  for (const k of keysOf('MOBS')) {
+    if (!spec.mobs[k]) bad(id, '怪 ' + k + ' 不在 tools/mm-atlas/kinds.json 的 mobs 里');
+    else if (!A.map['elite_' + k] || !A.map['mini_' + k]) bad(id, '图集里没有怪 ' + k + ' 的图标（重新生成）');
+  }
+  for (const k of keysOf('BOSSES')) {
+    if (!spec.bosses[k]) bad(id, '首领 ' + k + ' 不在 tools/mm-atlas/kinds.json 的 bosses 里');
+    else if (!A.map['boss_' + k] || !A.map['ev_echo_' + k]) bad(id, '图集里没有首领 ' + k + ' 的图标（重新生成）');
+  }
+  const need = ['hero', 'chest', 'chest_open', 'portal', 'trader', 'shrine', 'shrine_dim', 'ev_unseen'].concat(['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw'].map((d) => 'chev_' + d));
+  for (const k in spec.events) if (k !== 'echo') need.push('ev_' + k, 'ev_' + k + '_dim');
+  for (const k of need) if (!A.map[k]) bad(id, '图集里缺 ' + k);
 }
 
 // 仓库卫生（main-scrub，2026-11-27）：git 跟踪的文件里不许有 Python 字节码（.pyc / __pycache__，里面带着生成时的绝对路径），
