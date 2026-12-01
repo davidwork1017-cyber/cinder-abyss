@@ -28881,10 +28881,8 @@ async function titleSteps() {
     }, o);
   const isGold = (p) => !!p && p[0] >= 200 && p[1] >= 150 && p[2] <= 120 && p[3] >= 200;
   await step('小地图：主线目标在截取框外时框边是金色小三角、尖朝目标；关掉「显示主线」后没有（追踪条也收起）；走到首领场地前一间换成套在门上的金色细圈', async () => {
-    // map-big：从熔岩原（第 1 片）开始，出口还封着：主线指出口前守关的小首领（kind 'gate'）。固定一张守关的离起点够远（在框外）的布局
-    await ev(() => G.debug.zoneSeed(20251206));
-    await qSet({ n: 0 });
-    await ev(() => G.debug.zoneSeed(null));
+    // map-big：灰烬荒原每片都和原来的整区差不多大，整张小地图放得下（不是截取模式），目标出不了框；框外小三角改在烬渊深处量（第 8 步「击败烬渊之主」，首领场地门在框外）
+    await qSet({ n: 7, cleared: { ash: 0, frost: 0, storm: 0 }, zone: 3 });
     await until(() => !G.world.assetsPending(), null, 60000);
     await frames(3);
     const a = await ev(() => {
@@ -28892,8 +28890,8 @@ async function titleSteps() {
       const pp = G.world.minimapXY(P.x, P.z), tp = G.world.minimapXY(t.x, t.z);
       return { m, t, pp, tp, px: m.on ? G.world.minimapPixel(m.x, m.y) : null, info: G.world.minimapInfo(), q: G.ui.quest().on };
     });
-    assert(a.info.win, '灰烬荒原的小地图应是截取模式（目标才能出框）：' + JSON.stringify(a.info));
-    assert(a.t.kind === 'gate' && a.m.on && a.m.edge, '第 1 步在入口：目标（出口前守关的）应在框外、画框边小三角：' + JSON.stringify(a));
+    assert(a.info.win, '烬渊深处的小地图应是截取模式（目标才能出框）：' + JSON.stringify(a.info));
+    assert(a.t.kind === 'gate' && a.m.on && a.m.edge, '第 8 步在入口：目标（首领场地门）应在框外、画框边小三角：' + JSON.stringify(a));
     assert(isGold(a.px), '框边小三角的像素应是金色：' + JSON.stringify(a.px));
     const dot = (a.m.x - a.pp.x) * (a.tp.x - a.pp.x) + (a.m.y - a.pp.y) * (a.tp.y - a.pp.y);
     assert(dot > 0, '小三角应在玩家朝目标的那一侧：' + JSON.stringify(a));
