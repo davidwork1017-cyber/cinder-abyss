@@ -41,6 +41,10 @@ function add(name, id, kind) {
 for (const z in P.zones) {
   man.zones[z] = {};
   for (const k of ['explore', 'fight', 'boss']) if (P.zones[z][k]) add(z + '_' + k, P.zones[z][k], k), (man.zones[z][k] = z + '_' + k);
+  // alias：这一区缺的槽位用同区的哪一首顶上（比如 storm 的 boss → fight），以后有了首领曲直接加上 boss、删掉 alias，代码不用改
+  if (P.zones[z].alias) man.zones[z].alias = P.zones[z].alias;
+  // stings：这一区的短音乐换成别的（比如坠星裂谷、余烛殿打死首领放 victory）
+  if (P.zones[z].stings) man.zones[z].stings = P.zones[z].stings;
 }
 for (const s in P.stings) add('sting_' + s, P.stings[s], 'sting'), (man.stings[s] = 'sting_' + s);
 fs.writeFileSync(path.join(outDir, 'manifest.json'), JSON.stringify(man, null, 1) + '\n');
@@ -51,11 +55,15 @@ const LIC = [
   { name: 'Qwen3-1.7B（内置的 5Hz 语言模型的底座）', licence: 'Apache-2.0', rev: 'huggingface.co/Qwen/Qwen3-1.7B @ 70d244cc86ccca08cf5af4e1e306ecf908b1ad5e' },
   { name: 'ComfyUI v0.43.0（只是工具）', licence: 'GPL-3.0', rev: 'v0.43.0' },
 ];
-fs.writeFileSync(path.join(outDir, 'provenance.json'), JSON.stringify({ kind: 'ai-music', components: LIC, licence_audit: '组件许可证都不限制生成的音频、不禁止商用；游戏只分发生成的音频，不分发模型。致谢页注明用了 AI 生成的音乐。', tracks: prov }, null, 1) + '\n');
+const tot = { ogg: 0, m4a: 0 };
+for (const p of prov) for (const f in p.files) tot[f.endsWith('.ogg') ? 'ogg' : 'm4a'] += fs.statSync(path.join(outDir, f)).size;
+const totMB = { ogg: +(tot.ogg / 1e6).toFixed(2), m4a: +(tot.m4a / 1e6).toFixed(2) };
+fs.writeFileSync(path.join(outDir, 'provenance.json'), JSON.stringify({ kind: 'ai-music', components: LIC, licence_audit: '组件许可证都不限制生成的音频、不禁止商用；游戏只分发生成的音频，不分发模型。致谢页注明用了 AI 生成的音乐。', total_mb: totMB, tracks: prov }, null, 1) + '\n');
 const md = ['# 录制音乐的来源记录', '', '这里的音乐由 ACE-Step 1.5 根据我们写的文字描述生成（2026-12-01 用户批准 AI 生成音乐），再由 `tools/music/build.mjs` 剪成循环、统一响度、编码。机器可读的同一份在 `provenance.json`，循环点和对齐指纹在 `manifest.json`。', '',
   '提示词只写乐器、情绪、速度、调和拍号，不提任何游戏、作曲家、乐队或歌曲；全是纯音乐（歌词 `[Instrumental]`）。源 FLAC 和每个候选都在审核仓库里，不进这个仓库。', '',
   '## 组件和许可证', '', '| 组件 | 许可证 | 版本 |', '| --- | --- | --- |', ...LIC.map((c) => '| ' + c.name + ' | ' + c.licence + ' | `' + c.rev + '` |'), '',
-  '这些组件都不限制生成的音频、不禁止商用。游戏只用生成的音频，不分发模型。', '', '## 每一首', ''];
+  '这些组件都不限制生成的音频、不禁止商用。游戏只用生成的音频，不分发模型。', '',
+  '合计 ' + totMB.ogg + ' MB（Ogg Opus）/ ' + totMB.m4a + ' MB（AAC），按区懒加载，每区一套不到 2.2 MB；客户端只下它能放的那一种。缺的槽位见 manifest.json 里各区的 alias（雷鸣遗迹的首领战接着放战斗曲）。', '', '## 每一首', ''];
 for (const p of prov) {
   const g = p.generation, q = p.processing;
   md.push('### `' + p.track + '`', '', '- 候选：`' + p.source.take + '`（种子 ' + g.seed + '，源文件 sha256 `' + p.source.sha256 + '`' + (p.source.review_repo_rev ? '，审核仓库 ' + p.source.review_repo_rev : '') + '）',

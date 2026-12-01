@@ -28253,12 +28253,14 @@ async function titleSteps() {
     return '区域 ' + out.zone0 + '，强度 0→1→0' + (out.iBoss !== undefined ? '、首领 2' : '') + '；峰值 ' + (20 * Math.log10(out.peak)).toFixed(1) + ' dBFS；lite ' + out.play.lite;
   });
 
-  await step('录制音乐（music-ai）：灰烬荒原的循环载好后由它出声（生成音乐那一路关掉、环境音照旧）；三首同步、强度变了在下一拍换；首领醒着才载首领曲；打死首领放短音乐；没有文件的区、选了「生成」、文件拉不到都退回生成音乐；静音时停、取消后接着放；不取 Math.random、不改存档；老存档默认录制；设置里能切换', async () => {
+  await step('录制音乐（music-ai）：标题画面放标题曲；灰烬荒原的循环载好后由它出声（生成音乐那一路关掉、环境音照旧）；三首同步、强度变了在下一拍换；首领醒着才载首领曲；打死首领放短音乐；某区缺探索曲、选了「生成」、文件拉不到都退回生成音乐；静音时停、取消后接着放；不取 Math.random、不改存档；老存档默认录制；设置里能切换', async () => {
     const src = readFileSync(new URL('../js/music-rec.js', import.meta.url), 'utf8');
     assert(!/Math\.random\(/.test(src), 'js/music-rec.js 里调用了 Math.random');
     if (await ev(() => G.ui.titleOn())) {
-      const t = await ev(() => (G.music.step(), G.musicRec.state()));
-      assert(!t.owns, '标题画面上不该放录制音乐：' + JSON.stringify(t));
+      // 标题画面放标题曲（music-zones）：生成音乐那一路关着，环境音照旧
+      await until(() => { G.music.step(); const r = G.musicRec.state(); return r.owns && r.zone === 'title' && r.cur === 'explore'; }, null, 60000);
+      const t = await ev(() => ({ r: G.musicRec.state(), m: G.music.state() }));
+      assert(t.r.tracks.explore.name === 'title_explore' && t.m.parts.join() === 'false,true', '标题画面应放标题曲、生成音乐那一路关着：' + JSON.stringify(t));
       await page.click('#title [data-tact="continue"]');
       await until(() => !G.ui.titleOn());
     }
@@ -28334,7 +28336,8 @@ async function titleSteps() {
           P.x = kb.x;
           P.z = kb.z;
         }
-        // 没有文件的区（霜骨沼泽）→ 生成音乐
+        // 某区没有探索曲（music-zones 起每个区都有文件了：从已载的清单里拿掉霜骨沼泽的探索曲来模拟）→ 生成音乐
+        MR.debug({ strip: { zone: 'frost', slot: 'explore' } });
         St.zoneIdx = 1;
         step();
         o.frost = { r: MR.state(), m: M.state() };
@@ -28429,7 +28432,7 @@ async function titleSteps() {
       assert(out.bossI === 2 && out.boss.cur === 'boss' && out.boss.tracks.boss.state === 'ready', '首领醒着、在旁边、刚交过手时应载首领曲并换过去：' + s([out.bossI, out.boss.cur, out.boss.tracks.boss]));
       assert(out.kill.st.stingCount === out.kill.n0 + 1 && out.kill.st.cur === null && out.kill.st.owns && out.killGains.every((g) => g < 0.05), '打死首领应放短音乐、循环降到 0：' + s([out.kill, out.killGains]));
     }
-    assert(!out.frost.r.owns && out.frost.r.none && out.frost.m.parts[0] === true, '没有文件的区应退回生成音乐：' + s(out.frost));
+    assert(!out.frost.r.owns && out.frost.r.zone === 'frost' && !out.frost.r.tracks.explore && out.frost.m.parts[0] === true, '某区没有探索曲时应退回生成音乐：' + s(out.frost));
     assert(!out.gen.r.owns && out.gen.r.src === 'gen' && out.gen.m.parts[0] === true, '选「生成」时应放生成音乐：' + s(out.gen));
     assert(!out.fail.r.owns && out.fail.r.err && out.fail.m.parts[0] === true, '文件拉不到时应退回生成音乐并记下错误：' + s(out.fail));
     assert(out.random === 0, '录制音乐取了 Math.random：' + out.random + ' 次');
@@ -28438,6 +28441,138 @@ async function titleSteps() {
     assert(out.sameSave, '录制音乐改了存档');
     assert(uiGen === 'gen' && uiRec, '设置里的「音乐来源」应能切到生成、再切回录制：' + s([uiGen, uiRec]));
     return '探索 ' + ex.fmt + ' @' + ex.rate + ' Hz（' + (lite ? 'lite' : '高') + '），解码 ' + out.play.decodeMs.join('/') + ' ms；换战斗在拍点 ' + sw.at.toFixed(2) + ' s' + (out.boss ? '；首领曲、击杀短音乐 ok' : '') + '；回退 3 种 ok';
+  });
+
+  await step('录制音乐（music-zones）：每个大区载好自己那一套（探索 + 战斗，中 / 低 32 kHz），强度 1 在下一拍换成战斗曲；换区后上一区的解码数据放掉；雷鸣遗迹没有首领曲，首领战按清单的 alias 接着放战斗曲；拿掉某区的首领曲时往下退到战斗曲；坠星裂谷打死首领放胜利短音乐', async () => {
+    await ev(() => {
+      const St = G.state;
+      window.__mzKeep = { zi: St.zoneIdx, pin: St.pin, god: G.player.god };
+      G.debug.hold(true);
+      G.debug.god(true);
+    });
+    let out;
+    try {
+      out = await ev(async () => {
+        const M = G.music, MR = G.musicRec, St = G.state, P = G.player;
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        const man = await (await fetch('assets/music/manifest.json')).json();
+        const enter = (rg) => {
+          if (rg === 'crown') St.pin = { fake: 1 };
+          else (St.pin = null), (St.zoneIdx = G.ZONES.findIndex((z) => z.id === rg));
+          G.debug.step(0.5);
+          M.step();
+        };
+        const until = async (f, ms) => {
+          const t0 = performance.now();
+          while (performance.now() - t0 < ms) {
+            M.step();
+            if (f(MR.state())) return true;
+            await wait(150);
+          }
+          return false;
+        };
+        const fight = () => {
+          G.debug.step(0.5);
+          P.god = false;
+          P.iframe = 0;
+          G.hurtPlayer(1, 'phys', null);
+          P.god = true;
+        };
+        const calm = () => {
+          G.combat.dealt = G.combat.taken = -1e9;
+          G.debug.step(8);
+          M.step();
+        };
+        const mb = (name, rate) => (man.tracks[name].frames * (rate / 48000) * 8) / 1048576;
+        const o = { zones: {} };
+        for (const rg of Object.keys(man.zones).filter((z) => z !== 'title')) {
+          calm();
+          enter(rg);
+          const ok = await until((r) => r.zone === rg && r.owns && r.cur === 'explore' && r.tracks.fight && r.tracks.fight.state === 'ready', 30000);
+          const r0 = MR.state();
+          const rate = r0.tracks.explore.rate;
+          // 这一区该有的：探索 + 战斗 + 已经载好的短音乐（载过的短音乐留着）
+          const want = mb(man.zones[rg].explore, rate) + mb(man.zones[rg].fight, rate) + Object.keys(r0.stings).filter((k) => r0.stings[k].state === 'ready').reduce((a, k) => a + mb(man.stings[k], rate), 0);
+          fight();
+          const t = G.audio.ctx().currentTime;
+          M.step();
+          const r1 = MR.state();
+          const sw = r1.switches[r1.switches.length - 1];
+          o.zones[rg] = { ok, rate, decodedMB: r0.decodedMB, wantMB: +want.toFixed(1), cur: r1.cur, sw, ctxNow: t, explore: r0.tracks.explore.name, fight: r0.tracks.fight.name };
+          // 首领：雷鸣遗迹 alias；坠星裂谷打死首领放胜利短音乐
+          const b = St.boss;
+          if ((rg === 'storm' || rg === 'rift') && b) {
+            const kb = { x: P.x, z: P.z, awake: b.awake, hp: b.hp };
+            P.x = b.x + 3;
+            P.z = b.z;
+            b.awake = true;
+            G.combat.dealt = St.time;
+            M.step();
+            if (rg === 'storm') {
+              await until((r) => r.cur === 'fight', 3000);
+              o.stormBoss = { I: M.state().intensity, r: MR.state() };
+            } else {
+              await until((r) => r.tracks.boss && r.tracks.boss.state === 'ready' && r.cur === 'boss' && r.stings.victory && r.stings.victory.state === 'ready', 20000);
+              const n0 = MR.state().stingCount;
+              b.hp = 0;
+              M.step();
+              b.hp = kb.hp;
+              o.riftKill = { n0, r: MR.state() };
+            }
+            b.awake = kb.awake;
+            P.x = kb.x;
+            P.z = kb.z;
+          }
+        }
+        // 拿掉 abyss 的首领曲：首领战往下退到战斗曲
+        calm();
+        enter('ash');
+        MR.debug({ strip: { zone: 'abyss', slot: 'boss' } });
+        enter('abyss');
+        await until((r) => r.zone === 'abyss' && r.owns && r.tracks.fight && r.tracks.fight.state === 'ready', 30000);
+        const b = St.boss;
+        if (b) {
+          const kb = { x: P.x, z: P.z, awake: b.awake };
+          P.x = b.x + 3;
+          P.z = b.z;
+          b.awake = true;
+          fight();
+          G.combat.dealt = St.time;
+          M.step();
+          await until((r) => r.cur === 'fight' && /missing/.test(r.via || ''), 3000);
+          o.missing = { I: M.state().intensity, r: MR.state() };
+          b.awake = kb.awake;
+          P.x = kb.x;
+          P.z = kb.z;
+        }
+        MR.debug({ base: 'assets/music/' }); // 清单重新拉，首领曲回来
+        o.titleInMan = !!man.zones.title;
+        return o;
+      });
+    } finally {
+      await ev(() => {
+        const k = window.__mzKeep, St = G.state;
+        St.zoneIdx = k.zi;
+        St.pin = k.pin;
+        G.player.god = k.god;
+        G.debug.step(0.5);
+        G.music.step();
+        G.debug.hold(false);
+      });
+    }
+    const s = (x) => JSON.stringify(x);
+    const regions = Object.keys(out.zones);
+    assert(regions.length === 6 && out.titleInMan, '清单里应有标题曲和六个大区：' + s(regions));
+    for (const rg of regions) {
+      const z = out.zones[rg];
+      assert(z.ok && z.explore === rg + '_explore' && z.fight === rg + '_fight', rg + '：应载好这一区的探索和战斗曲：' + s(z));
+      assert(z.decodedMB <= z.wantMB + 0.2, rg + '：解码数据应只有这一区的探索、战斗曲和载过的短音乐（换区后上一区的放掉了）：' + s(z));
+      assert(z.cur === 'fight' && z.sw && z.sw.to === 'fight' && (z.sw.beatPhase < 0.001 || z.sw.beatPhase > 0.999) && z.sw.at >= z.ctxNow, rg + '：强度 1 应在下一拍换成战斗曲：' + s(z));
+    }
+    if (out.stormBoss) assert(out.stormBoss.I === 2 && out.stormBoss.r.cur === 'fight' && /alias/.test(out.stormBoss.r.via) && out.stormBoss.r.alias.boss === 'fight', '雷鸣遗迹的首领战应按 alias 接着放战斗曲：' + s(out.stormBoss));
+    if (out.riftKill) assert(out.riftKill.r.stingCount === out.riftKill.n0 + 1 && out.riftKill.r.lastSting === 'victory', '坠星裂谷打死首领应放胜利短音乐：' + s(out.riftKill));
+    if (out.missing) assert(out.missing.I === 2 && out.missing.r.cur === 'fight' && /boss→fight \(missing\)/.test(out.missing.r.via), '拿掉首领曲后首领战应往下退到战斗曲：' + s(out.missing));
+    return regions.map((rg) => rg + ' ' + out.zones[rg].decodedMB + ' MB').join('，') + '（@' + out.zones.ash.rate + ' Hz）；雷鸣遗迹 alias、缺槽位往下退、坠星裂谷胜利短音乐 ok';
   });
 
   await step('确定性（music-ai）：同一个种子打一场，录制音乐 / 生成音乐 / 静音三遍，局面和 Math.random 次数逐位相同', async () => {

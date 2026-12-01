@@ -1,5 +1,5 @@
 // 试听包：从 build.mjs 的输出（<buildDir>/<slot>_<take>.wav/.json）做小的 m4a 给人听。
-// 用法：node tools/music/listen.mjs <buildDir> <outDir> <picks.json>
+// 用法：node tools/music/listen.mjs <buildDir> <outDir> <picks.json> [只做这些前缀的 take，逗号分隔]
 //   picks.json = { "explore": "ash_explore_take01", "fight": "...", "boss": "...", "bosskill": "...", "death": "..." }（推荐的那一组）
 // 产出：
 //   previews/<id>.m4a          每个 take 一个循环（短音乐整段）
@@ -12,7 +12,8 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { FF, SR, decode, writeWav, ffmpegInfo } from './lib.mjs';
 
-const [dir, out, picksFile] = process.argv.slice(2);
+const [dir, out, picksFile, onlyArg] = process.argv.slice(2);
+const only = onlyArg ? onlyArg.split(',') : null;
 const picks = JSON.parse(fs.readFileSync(picksFile, 'utf8'));
 for (const d of ['previews', 'seams', 'x3', 'demo']) fs.mkdirSync(path.join(out, d), { recursive: true });
 const tmp = path.join(out, '.tmp.wav');
@@ -25,7 +26,7 @@ const load = (id) => ({ meta: JSON.parse(fs.readFileSync(path.join(dir, id + '.j
 const loopOf = (t) => (t.meta.loopEnd ? t.chs.map((c) => c.subarray(t.meta.loopStart, t.meta.loopEnd)) : t.chs);
 console.log('ffmpeg', ffmpegInfo().version);
 
-const ids = fs.readdirSync(dir).filter((f) => /_take\d+\.json$/.test(f)).map((f) => f.replace('.json', '')).sort();
+const ids = fs.readdirSync(dir).filter((f) => /_take\d+\.json$/.test(f) && (!only || only.some((p) => f.startsWith(p)))).map((f) => f.replace('.json', '')).sort();
 for (const id of ids) {
   const t = load(id), L = loopOf(t);
   m4a(L, path.join(out, 'previews', id + '.m4a'), 112);
@@ -38,7 +39,7 @@ for (const id of ids) {
 
 // 同步演示：和游戏一样，三首从 t0 一起跑（战斗 / 首领循环是探索的一半），只动增益
 function demo(file, events, dur) {
-  const T = { explore: load(picks.explore), fight: load(picks.fight), boss: load(picks.boss) };
+  const T = { explore: load(picks.explore), fight: load(picks.fight), boss: load(picks.boss || picks.fight) }; // 没有首领曲：游戏里首领战接着放战斗曲
   const S = { bosskill: load(picks.bosskill), death: load(picks.death) };
   const n = Math.round(dur * SR), mix = [new Float32Array(n), new Float32Array(n)];
   const bpm = T.explore.meta.bpm, beat = 60 / bpm, bar = beat * T.explore.meta.beatsPerBar;
@@ -84,9 +85,7 @@ function demo(file, events, dur) {
   m4a(mix, file, 128);
   return log;
 }
-const beat = 60 / 70;
-const logA = demo(path.join(out, 'demo', 'lockstep.m4a'), [{ t: 18, to: 'fight' }, { t: 40, to: 'boss' }, { t: 62, sting: 'bosskill' }, { t: 62 + 0.3 + 5.2 + 2, to: 'explore' }], 84);
+const logA = demo(path.join(out, 'demo', 'lockstep.m4a'), [{ t: 18, to: 'fight' }, { t: 40, to: 'boss' }, { t: 62, sting: 'bosskill' }, { t: 62 + 0.3 + (picks.stingLen || 5.2) + 2, to: 'explore' }], 84);
 const logB = demo(path.join(out, 'demo', 'death.m4a'), [{ t: 16, to: 'fight' }, { t: 34, sting: 'death' }, { t: 44, to: 'explore' }], 62);
 fs.writeFileSync(path.join(out, 'demo', 'timeline.txt'), 'lockstep.m4a\n' + logA.join('\n') + '\n\ndeath.m4a\n' + logB.join('\n') + '\n');
 console.log(logA.join('\n') + '\n' + logB.join('\n'));
-void beat;
