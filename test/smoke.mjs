@@ -11505,7 +11505,7 @@ async function mainBody() {
           types: Array.from(new Set(S.enemies.filter((e) => !e.isBoss).map((e) => e.type))),
           bad: S.enemies.filter((e) => !W.walkable(e.x, e.z, 0) || Math.hypot(e.x - S.zone.start.x, e.z - S.zone.start.z) < 12).length,
           elites: S.enemies.filter((e) => e.elite).length,
-          eMax: S.zone.spec && S.zone.spec.open && W.openCfgFor ? W.openCfgFor(S.zone.def).eliteMax : 6, // map-big：开放图的精英上限按这一片的配置（灰烬荒原每片 5）
+          eMax: S.zone.spec && S.zone.spec.open && W.openCfgFor ? W.openCfgFor(S.zone.def).eliteMax || 5 : 6, // map-big：开放图的精英上限按这一片的配置（灰烬荒原每片 5）
           at: Math.hypot(P.x - S.zone.start.x, P.z - S.zone.start.z), full: P.life === P.maxLife && P.mana === P.maxMana,
           name: document.getElementById('zone-name').textContent, fr: T.frame(), last: G.save.lastZone,
           loose: S.loot.length + S.projectiles.length + S.telegraphs.length + S.timers.length, portal: S.portal,
@@ -12198,7 +12198,8 @@ async function mainBody() {
     const out = { seeds: [], base: null, open: [] };
     try {
       // 先进出两遍（种子 4243 / 4244）：第一次建开放式地图时才有的缓存（几何体缓存、贴图包、第一次进出后才到的几张贴图）不算在里面
-      for (const w of [4243, 4244]) {
+      // map-big：熔岩原的岩脊是随机有无的，第一次建带岩脊（岩石胶囊）的布局时世界外观多缓存一个几何体：预热里也带一张有岩脊的（种子 11）
+      for (const w of [4243, 4244, 11]) {
         await enter(0, w);
         await enter(1, 777);
       }
@@ -13913,7 +13914,7 @@ async function mainBody() {
     golem: { hash: '4fc99b3d', calls: 112, secs: '9e1090d0,a448b82d,d32dc0c0,cd636106,d1d75655,66e79a53,47bda2f4,c30ac709,617cb6b2,36a0a0ec,5a7ca4f7,f574dfb2,2095a119,b3f4a835,cdbea357'.split(',') },
     lord: { hash: '6bcd5507', calls: 114, secs: '24815422,e21feb3a,ebe73ddb,5d25957d,b63a99b0,8e38a8e6,7dba3ec4,c48bbb94,b7d35d0a,a5d6ea59,63f52b72,e7eac088,98c19b85,e738b0a0,4d2180d1'.split(',') }, // main 25e390e（fx-rng 之后，程序化外观）上量的；fx-rng 之前 main a2831c3 上是 5ed52b42 / 30070 次
     behemoth: { hash: 'f5f43ce4', calls: 123, secs: 'e18ee022,7352cd8d,5b43567a,a2cce81a,1519cee2,75635a63,c5bd0ee2,e0e76dc3,feb8fd4d,1cb6dd7f,f4ae329e,716bf23b,87f57802,31f02c47,44888a78'.split(',') }, // main 25e390e（程序化外观）上量的
-    weaver: { hash: '1109c818', calls: 238, secs: 'f42838b4,e60faab2,2f2c6293,2b60ae61,9216c109,4a88c052,70e6e7b4,f6960b6d,89cbe051,d25d7461,e082eb08,fa573d05,e87f94ef,f0619acf,8658255f'.split(',') }, // main 6fd2e4c（程序化外观）上量的
+    weaver: { hash: 'c7f6f87e', calls: 242, secs: 'f42838b4,e60faab2,2f2c6293,03676884,f9d412e3,a3240500,252396a2,e7660c0f,208b2620,94bfff01,fbbe363b,876195d7,80ce9fb7,da336ed6,6285104f'.split(',') }, // map-big 5dcb589 重录：指纹在启动区（灰烬荒原）里打，霜织者的召唤从这一区的怪表里挑，灰烬荒原的怪表加了爆裂虫（之前 1109c818 / 238）
     snuffer: { hash: '269b651b', calls: 132, secs: '320133f1,92477020,07f0ab2d,06c27abb,b0877336,f3698880,32c5cd91,8d29fd4b,660eb131,ed0b60af,db361c7a,103d7436,d1d2de83,ae2fe5c4,3d5167b0'.split(',') }, // main 78b6d09（程序化外观）上量的
     warden: { hash: '1149e1ef', calls: 124, secs: '9931cac1,1038154c,3f0a6ad0,ab2d858e,b816b37d,b73dfd9f,9cd78f4f,a396ad03,fa5fa5af,dd2bb8be,4fe5ad95,61b11e2a,d60c2ecd,8487480b,4c9a2b14'.split(',') }, // main 37701d1（程序化外观）上量的
   };
@@ -13996,8 +13997,8 @@ async function mainBody() {
   // 开放式地图（第 1 区默认）的首领场地：熔渣巨像在区域自己的场地里打 15 秒（种子 808 / 1111 的布局），局面 + 取随机数次数的指纹逐位不变。
   // 和上面的指纹同一套哈希（玩家、敌人、弹幕、预警圈 + 取随机数次数）；场地边上懒生成出来的怪也算在局面里。期望值在 map-open 上量的，换外观不许动到模拟
   const OPEN_FP = {
-    808: { hash: '80462bc4', calls: 190, secs: '8fc2a47e,52b01dd7,b72eb507,382add3f,39fab6c6,5962c49b,5b5cd9fc,f99d059f,4408ff88,4140f2b5,fd1a9a59,0ec69b87,a7261ae9,0e8fc9d8,9baa2c83'.split(',') }, // map-big 20f8b3a 上量的（布局拉长成三段，场地的位置 / 来路变了；map-open 64fa2b8 时是 f04e0f0f / 185）
-    1111: { hash: 'a73c4838', calls: 181, secs: 'cbcb4478,b27e1711,35a538b2,c3ac035b,5a4a9b83,896f3b0c,66a0b5dd,993593b0,6142148b,46ffbe7e,bdbede3b,76db2c91,512dfadc,65a05638,f847ebcc'.split(',') }, // map-big 20f8b3a 上量的（map-open aa4072b 时是 dc0b247f / 182）
+    808: { hash: '3e252f5f', calls: 177, secs: 'd6ddc3ca,b157542d,504f3600,ed9e2246,ff0ead23,673dca4f,ab455831,23faa52f,828b4f13,36732a08,2cca8e78,c5f02d7a,66961e1a,740c8331,1e32913e'.split(',') }, // map-big 5dcb589 上量的（首领在灰烬荒原的第 3 片炉口关；之前 map-big 20f8b3a 时是 80462bc4 / 190，map-open 64fa2b8 时是 f04e0f0f / 185）
+    1111: { hash: '290cab7a', calls: 194, secs: '945216bd,ac87c178,f5cf3780,c45c5f6b,10a5f9d3,4b557223,50d9d114,f3ae16e4,4bbfa18b,25abfef7,d27641cd,4514bb38,54d383de,d0bb3789,0b78cb9d'.split(',') }, // map-big 5dcb589 上量的（之前 a73c4838 / 181，map-open aa4072b 时是 dc0b247f / 182）
   };
   await step('首领指纹（开放式地图）：熔渣巨像在开放式地图的首领场地里（布局种子 808 / 1111）固定种子打 15 秒，局面和取随机数次数逐位不变', async () => {
     const KEY = 'cinder-abyss-save-v1';
@@ -24290,6 +24291,8 @@ async function mainBody() {
     const fix = readFileSync(new URL('./fixtures/save-oldworld-z3.json', import.meta.url), 'utf8');
     const save0 = await ev((KEY) => localStorage.getItem(KEY), KEY);
     const load = async (txt) => {
+      await page.goto(GAME_URL, { timeout: 90000 }); // 新页面：前面的步骤可能把这个页面的存储接口换掉了
+      await install();
       await ev(([KEY, s]) => {
         G.holdSave(true);
         localStorage.setItem(KEY, s);
@@ -28865,6 +28868,8 @@ async function titleSteps() {
       raw.tier = 0;
       raw.lastZone = o.zone || 0;
       raw.run = null;
+      raw.wp = o.wp || {}; // map-big：去过的地点跟着进度重置（读档时按通关补上）
+      raw.lastArea = 0;
       localStorage.setItem('cinder-abyss-save-v1', JSON.stringify(raw));
       G.loadSave();
       G.computeStats();
@@ -28874,13 +28879,8 @@ async function titleSteps() {
     }, o);
   const isGold = (p) => !!p && p[0] >= 200 && p[1] >= 150 && p[2] <= 120 && p[3] >= 200;
   await step('小地图：主线目标在截取框外时框边是金色小三角、尖朝目标；关掉「显示主线」后没有（追踪条也收起）；走到首领场地前一间换成套在门上的金色细圈', async () => {
+    // map-big：从熔岩原（第 1 片）开始，出口还封着：主线指出口前守关的小首领（kind 'gate'），在框外
     await qSet({ n: 0 });
-    // map-big：首领场地在灰烬荒原的第 3 片（炉口关）；前两片里主线指的是出口（守关的 / 传送门），见「开放式地图：出口」
-    await ev(() => {
-      G.debug.zoneSeed(20251201);
-      G.enterZone(0, 0, undefined, 'boss');
-      G.debug.zoneSeed(null);
-    });
     await until(() => !G.world.assetsPending(), null, 60000);
     await frames(3);
     const a = await ev(() => {
@@ -28889,7 +28889,7 @@ async function titleSteps() {
       return { m, t, pp, tp, px: m.on ? G.world.minimapPixel(m.x, m.y) : null, info: G.world.minimapInfo(), q: G.ui.quest().on };
     });
     assert(a.info.win, '灰烬荒原的小地图应是截取模式（目标才能出框）：' + JSON.stringify(a.info));
-    assert(a.t.kind === 'gate' && a.m.on && a.m.edge, '第 1 步在入口：目标（首领场地门）应在框外、画框边小三角：' + JSON.stringify(a));
+    assert(a.t.kind === 'gate' && a.m.on && a.m.edge, '第 1 步在入口：目标（出口前守关的）应在框外、画框边小三角：' + JSON.stringify(a));
     assert(isGold(a.px), '框边小三角的像素应是金色：' + JSON.stringify(a.px));
     const dot = (a.m.x - a.pp.x) * (a.tp.x - a.pp.x) + (a.m.y - a.pp.y) * (a.tp.y - a.pp.y);
     assert(dot > 0, '小三角应在玩家朝目标的那一侧：' + JSON.stringify(a));
