@@ -2281,7 +2281,8 @@
     {
       id: 'ash', name: '灰烬荒原', level: 1, elem: 'fire', boss: 'golem',
       fog: 0x1c130f, voidc: 0x130d0b, path: 0x7a6252, rock: 0x4b3a33, accent: 0xff6a2a, sky: 0xffc9a0,
-      mobs: ['husk', 'husk', 'spitter', 'brute'], desc: '烧光了的荒地。',
+      // map-big：灰烬荒原的怪按地貌配（火与灰）：游魂、爆裂虫、熔渣巨躯（巨躯）、余烬投手（暂用喷吐者的模型，等新模型）。mobName：这一区里的叫法
+      mobs: ['husk', 'husk', 'bomber', 'brute', 'spitter'], mobName: { brute: '熔渣巨躯', spitter: '余烬投手' }, desc: '烧光了的荒地。',
     },
     {
       id: 'frost', name: '霜骨沼泽', level: 5, elem: 'cold', boss: 'weaver',
@@ -2313,22 +2314,50 @@
   // ridges：岩脊条数；camps：营地数；eliteMax：普通怪群里的精英上限；enc：开放图掷几个异兆 [层级 0, 层级 ≥ 1]；
   // minis：小首领，n 每次进区几只（区间），roster 名册（见 G.MINI_BOSS）；packArea：每多少 m² 一群；xpK：这一区的怪（含小首领，不含首领 / 异兆）经验系数
   G.OPEN_ZONES = {
+    // 灰烬荒原：三片地图（熔岩原 → 焦木村 → 炉口关）。前两片是普通的开放图，出口前有一只守关的小首领（第一次打通前要打倒它出口才开），
+    // 另外可能有一只在支路上（可选）；炉口关是首领地图：一道崖壁的关口后面就是熔渣巨像的场地。lv：这一片的怪比区域等级高几级（首领照旧 = 区域等级 + 3）
     ash: {
-      fw: [124, 132], fh: [290, 302], sp: 21, mesa: 0.16, braid: 2, deadMax: 1, ridges: 2, camps: 4, eliteMax: 8, minRoute: 10, enc: [4, 5], packArea: 560, xpK: 0.45,
-      startX: [0.24, 0.36], bossX: [0.18, 0.32], gateX: 0.24, passW: 8, check: { box: 380, areaMin: 20000, areaMax: 45000, gap: 0, packStart: 18 },
-      bars: [
-        { at: 0.25, kind: 'lava', hw: [3.0, 3.8], cross: [2, 3] },
-        { at: 0.52, kind: 'cliff', hw: [2.8, 3.4], cross: [1, 1] },
-        { at: 0.78, kind: 'lava', hw: [2.6, 3.2], cross: [2, 2], side: 'start' },
+      xpK: 0.45, braid: 2, deadMax: 1,
+      areas: [
+        {
+          key: 'lava', name: '熔岩原', lv: 0,
+          cfg: { fw: [116, 124], fh: [140, 150], exit: true, minis: { n: [1, 2], gate: true, roster: ['ash_smith', 'ash_sac', 'ash_oath'] } },
+        },
+        {
+          key: 'ruin', name: '焦木村', lv: 1,
+          cfg: {
+            fw: [120, 128], fh: [148, 158], mesa: 0.2, ridges: 2, camps: 3, exit: true,
+            bars: [{ kind: 'lava', hw: [2.2, 2.8], cross: [2, 3], ditch: true }],
+            clutter: [0.12, 0.26, 0.48, 1], chimney: 0.45, // 小障碍：岩块 / 枯树 / 焦木 / 残墙的累积几率（这一片残墙多）；残墙旁边立烟囱的几率
+            minis: { n: [1, 2], gate: true, roster: ['ash_sac', 'ash_oath', 'ash_smith'] },
+          },
+        },
+        {
+          key: 'pass', name: '炉口关', lv: 2, boss: true,
+          cfg: {
+            fw: [100, 108], fh: [92, 102], sp: 19, mesa: 0.14, braid: 2, ridges: 0, camps: 1, minRoute: 3, minLive: 8, checkpoint: false,
+            startX: [0.15, 0.3], gateX: 0.12, passW: 8, bars: [{ at: 0.55, kind: 'cliff', hw: [2.8, 3.4], cross: [1, 1] }],
+            check: { areaMin: 3500, areaMax: 12000 }, enc: [1, 2],
+          },
+        },
       ],
-      minis: { n: [2, 3], roster: ['ash_smith', 'ash_hook', 'ash_oath'] },
     },
+  };
+  // 每个区域有几片地图（存档里「去过的地点」按它截位）。没有配 areas 的区域是一片（原来的整区）
+  G.AREA_N = (z) => {
+    const c = z && G.OPEN_ZONES[z.id];
+    return c && c.areas ? c.areas.length : 1;
+  };
+  // 这次运行实际用的地点表：开放式地图关掉（?openmap=0 / 设置里关）时每个区域只有原来那一片
+  G.areasOf = (z) => {
+    const c = z && G.OPEN_ZONES[z.id];
+    return G.openMap && c && c.areas ? c.areas : [{ key: 'main', name: z ? z.name : '', lv: 0, boss: true }];
   };
   // ---------- 小首领（开放式地图路上的场子，js/openmap.js）----------
   // 每区在 G.OPEN_ZONES[区].minis.roster 里列自己的几只。base：用哪种怪（本区怪物表里没有就用表里第一种）；lv：比所在格子高几级；
   // title：借 G.WANDERER.titles 的名号机制（拖烬 / 钩链 / 立誓 / 镜影）；size 体型；hp / dmg / poise：× 精英的生命 / 伤害 / 架势；xpW 经验权重；
   // slam：重砸，每 every 秒一次，圆形预警 r、warn 秒，伤害 dmg × 它的普攻；on 'self' 砸在身前 off 米，'target' 砸在玩家脚下；reach 玩家在这么近才砸；
-  // combo：生命降到 at 各连砸一轮，n 个圈往玩家方向一步 step 米、每个晚 gap 秒；rew：击败时在精英掉落表之外另给的（同异兆的写法：rare 件必定稀有，cur 颗通货）
+  // defOver：本体换掉的怪物数值（如爆裂虫的小首领不自爆：ai 换成 melee）；combo：生命降到 at 各连砸一轮，n 个圈往玩家方向一步 step 米、每个晚 gap 秒；rew：击败时在精英掉落表之外另给的（同异兆的写法：rare 件必定稀有，cur 颗通货）
   G.MINI_BOSS = {
     ash_smith: {
       name: '炉心督工', base: 'brute', lv: 1, title: 'cinder', size: 1.25, hp: 2.4, dmg: 1.15, poise: 2, xpW: 6,
@@ -2336,14 +2365,14 @@
       combo: { at: [0.3], n: 3, r: 2.4, warn: 1.0, gap: 0.35, step: 2.8, dmg: 0.9 },
       rew: { rare: 1, cur: 1 }, line: '拖着火走，隔一会儿砸地；半血放一圈火，三成血连砸三下。',
     },
-    ash_hook: {
-      name: '拽骨狱卒', base: 'brute', lv: 1, title: 'chain', size: 1.2, hp: 2.2, dmg: 1.1, poise: 1.8, xpW: 6,
-      slam: { every: 7, r: 3.0, warn: 1.0, dmg: 1.3, on: 'self', off: 2.0, reach: 6 },
-      combo: { at: [0.4], n: 3, r: 2.2, warn: 0.95, gap: 0.3, step: 2.6, dmg: 0.85 },
-      rew: { rare: 1, cur: 1 }, line: '甩钩链把人拽过去，再砸。',
+    ash_sac: {
+      name: '烬囊母虫', base: 'bomber', lv: 1, title: 'mirror', size: 1.3, hp: 5.5, dmg: 0.55, poise: 2, xpW: 6, defOver: { ai: 'melee', range: 2.2, windup: 0.6, cd: 1.8 },
+      slam: { every: 6, r: 3.0, warn: 1.1, dmg: 1.2, on: 'target', reach: 10 },
+      combo: { at: [0.45], n: 3, r: 2.2, warn: 1.0, gap: 0.35, step: 2.6, dmg: 0.8 },
+      rew: { rare: 1, cur: 1 }, line: '往人脚下吐火团；掉血会分出会自爆的小虫。',
     },
     ash_oath: {
-      name: '灰誓祭司', base: 'spitter', lv: 1, title: 'oath', size: 1.35, hp: 3.0, dmg: 1.0, poise: 1.6, xpW: 6,
+      name: '灰焰祭司', base: 'spitter', lv: 1, title: 'oath', size: 1.35, hp: 3.0, dmg: 1.0, poise: 1.6, xpW: 6,
       slam: { every: 6, r: 2.6, warn: 1.2, dmg: 1.2, on: 'target', reach: 14 },
       combo: { at: [0.6, 0.3], n: 3, r: 2.2, warn: 1.1, gap: 0.4, step: 2.5, dmg: 0.8 },
       rew: { rare: 1, cur: 1 }, line: '立图腾护身回血，往人脚下落火。',

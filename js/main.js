@@ -312,7 +312,7 @@
       bindInput();
       // 余烛殿（D5）：存档里挂着正在打的熄烛者就回余烛殿（首领满血，魂灯数照存档）；否则渊印：这一次进区的印接着用（区域 / 层级对不上就是素印）
       if (save.run && save.run.pin) G.enterPinnacle(save.run.pin.tier, 'resume');
-      else G.enterZone(save.lastZone, save.tier, 'resume');
+      else G.enterZone(save.lastZone, save.tier, 'resume', save.lastArea); // 分片的区域：回上次那一片的入口
       W.update(0); // 首次运行会先停在开场卡片：先把镜头和灯光摆到玩家身上
       if (!save.seenHelp) {
         // 开场卡片讲的是操作，所有角色共用一份「看过」（G.helpSeenGlobal）：别的角色看过，新角色只放开场故事、不再弹卡片

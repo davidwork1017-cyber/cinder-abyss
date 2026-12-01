@@ -646,8 +646,11 @@
       z.name.classList.remove('fresh');
       void z.name.offsetWidth;
       z.name.classList.add('fresh');
+      // 分片的区域：先写这是第几片（「熔岩原 1/3」），怪物等级按这一片算
+      const zd = st.zone.def;
       z.sub.innerHTML =
-        '怪物等级 <b>' + st.zone.level + '</b><i></i>轮回层级 <b>' + st.tier + '</b>';
+        (zd.areaName ? zd.areaName + ' <b>' + ((zd.area | 0) + 1) + '/' + zd.areaN + '</b><i></i>' : '') +
+        '怪物等级 <b>' + (st.zone.level + (zd.areaLv || 0)) + '</b><i></i>轮回层级 <b>' + st.tier + '</b>';
       if (z.seal) z.seal.innerHTML = sealChips(st.run && st.run.seal, 'hud');
     }
 
@@ -3902,7 +3905,7 @@
     if (i > 0 && !seal) return false;
     ui.sealPick = null;
     G.sfx('click');
-    G.enterZone(sp.zone, sp.tier, seal);
+    G.enterZone(sp.zone, sp.tier, seal, sp.area);
     close();
     return true;
   }
@@ -3945,23 +3948,109 @@
     };
   }
   const zoneVars = (z) => '--fog:' + hexCss(z.fog) + ';--acc:' + hexCss(z.accent) + ';--path:' + hexCss(z.path) + ';--rock:' + hexCss(z.rock) + ';--sky:' + hexCss(z.sky);
-  const zoneCls = (s) => (s.locked ? ' locked' : '') + (s.here ? ' here' : '') + (s.cleared ? ' cleared' : '');
-  function zoneArt(s, i) {
-    const z = s.z;
-    return (
-      '<div class="z-art"><div class="z-ridge b"></div><div class="z-ridge a"></div><span class="z-glyph">' + (ZONE_GLYPH[z.id] || z.name[0]) + '</span>' +
-      '<span class="z-ord">' + (ZONE_ORD[i] || '') + '</span>' +
-      (s.cleared ? '<span class="z-badge ok">已通关</span>' : s.locked ? '<span class="z-badge lock">未解锁</span>' : s.quest ? '<span class="z-badge quest">主线</span>' : '') +
-      (s.here ? '<span class="z-here">当前所在</span>' : '') +
-      '</div>'
-    );
-  }
   const zoneMeta = (s) => '<div class="z-meta"><span>怪物等级 <b>' + s.lvl + '</b></span><span style="color:' + G.TYPE_COLOR[s.z.elem] + '">' + G.TYPE_NAME[s.z.elem] + '</span></div>';
   const zoneBoss = (s) => '<div class="z-boss"><span>首领</span><b>' + s.boss.name + '</b>' + (G.save.bossKills[s.z.boss] ? '<em>曾击败</em>' : '') + '</div>';
   const zoneLock = (i) => '<div class="z-lock">先在本层级击败「' + G.ZONES[i - 1].name + '」的首领</div>';
   const zoneEnter = (s, i) => '<button type="button" tabindex="-1" class="btn primary" data-act="enter" data-zone="' + i + '">' + (s.here ? '重新进入' : '进入') + '</button>';
   // 余烛殿有几种烛芯在手里
   const pinFragN = () => G.FRAG_IDS.filter((id) => G.save.frags && G.save.frags[id] > 0).length;
+
+  // ---------- 世界地图（map-big）：五个区域沿一条往下走的路排开，每个区域几个地点（G.areasOf），余烛殿在最底下 ----------
+  // 地点的位置按区域写死（地图框的百分比），一个区域只有一片时用中间那个位置。底图是内联 SVG（区域一块配色的底 + 地貌纹样 + 连线），地点是按钮
+  const WM_POS = {
+    ash: [[11, 15], [23, 23], [35, 15]],
+    frost: [[50, 22], [62, 31], [74, 24]],
+    storm: [[87, 44], [75, 53], [63, 46]],
+    abyss: [[45, 57], [33, 66], [21, 59]],
+    rift: [[25, 82], [39, 89], [53, 82]],
+  };
+  const WM_PIN = [72, 86];
+  const wmMix = (a, b, k) => {
+    const c = (sh) => Math.round(((a >> sh) & 255) * (1 - k) + ((b >> sh) & 255) * k);
+    return (c(16) << 16) | (c(8) << 8) | c(0);
+  };
+  const wmPos = (z, a, n) => {
+    const p = WM_POS[z.id] || [[50, 50], [50, 50], [50, 50]];
+    return n === 1 ? p[1] : p[Math.min(a, p.length - 1)];
+  };
+  // 一个地点的状态：去过（路标石亮）、能不能进（区域在这一层解锁了，第 1 片或去过的）、在不在这里
+  function areaState(i, a, tier) {
+    const s = zoneState(i, tier), z = s.z, list = G.areasOf(z), A = list[a], n = list.length;
+    const lit = n === 1 ? !s.locked : !!(((G.save.wp && G.save.wp[z.id]) || 0) & (1 << a));
+    const open = !s.locked && (a === 0 || lit);
+    const here = s.here && (G.state.area | 0) === a;
+    return { s, z, A, a, n, i, lit, open, here, boss: !!A.boss, lvl: s.lvl + (A.lv || 0) };
+  }
+  // 选中的地点（桌面右边的卡片；窄屏是 ui.zcard）：没选过时 = 当前所在 → 主线要去的区域的第 1 片 → 灰烬荒原第 1 片
+  function wmDefaultKey(tier) {
+    const st = G.state;
+    if (st.zone && !st.pin && st.tier === tier) return st.zoneIdx + ':' + (st.area | 0);
+    return '0:0';
+  }
+  // 区域的地貌纹样（不取随机数：按区域序号的固定小哈希摆）
+  function wmPattern(z, cx, cy, rx, ry, k) {
+    let out = '', h = 1234567 + k * 7919;
+    const rnd = () => ((h = (h * 1103515245 + 12345) >>> 0) / 4294967296);
+    const acc = hexCss(z.accent);
+    for (let j = 0; j < 9; j++) {
+      const x = cx + (rnd() * 2 - 1) * rx * 0.8, y = cy + (rnd() * 2 - 1) * ry * 0.7, l = 1.5 + rnd() * 2.5;
+      if (z.id === 'ash') out += '<path d="M' + x.toFixed(1) + ' ' + y.toFixed(1) + ' q' + (l / 2).toFixed(1) + ' ' + (-l / 3).toFixed(1) + ' ' + l.toFixed(1) + ' 0" stroke="' + acc + '" stroke-opacity="0.55" fill="none" stroke-width="0.35"/>';
+      else if (z.id === 'frost') out += '<path d="M' + x.toFixed(1) + ' ' + y.toFixed(1) + ' l' + (l / 2).toFixed(1) + ' ' + (l / 3).toFixed(1) + ' l' + (l / 3).toFixed(1) + ' ' + (-l / 2).toFixed(1) + '" stroke="#cfefff" stroke-opacity="0.45" fill="none" stroke-width="0.25"/>';
+      else if (z.id === 'storm') out += '<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + l.toFixed(1) + '" height="' + (l * 0.6).toFixed(1) + '" stroke="' + acc + '" stroke-opacity="0.4" fill="none" stroke-width="0.25"/>';
+      else if (z.id === 'abyss') out += '<path d="M' + x.toFixed(1) + ' ' + y.toFixed(1) + ' l' + (l / 3).toFixed(1) + ' ' + l.toFixed(1) + '" stroke="#ff6a2a" stroke-opacity="0.45" fill="none" stroke-width="0.3"/>';
+      else out += '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + (l / 6).toFixed(2) + '" fill="' + acc + '" fill-opacity="0.6"/>';
+    }
+    return out;
+  }
+  function worldMapHtml(tier, cpt) {
+    const S = G.save, Q = S.quest, qs = Q && !Q.off && Q.n < G.QUEST_N ? G.QUEST[Q.n] : null;
+    const sel = cpt ? ui.zcard : ui.wsel || wmDefaultKey(tier);
+    let svg = '', nodes = '', labels = '', prev = null;
+    G.ZONES.forEach((z, i) => {
+      const list = G.areasOf(z), n = list.length, s = zoneState(i, tier);
+      const pts = list.map((_, a) => wmPos(z, a, n));
+      const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+      const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2, rx = (Math.max(...xs) - Math.min(...xs)) / 2 + 9, ry = (Math.max(...ys) - Math.min(...ys)) / 2 + 9;
+      svg += '<g class="wm-reg' + (s.locked ? ' locked' : '') + '"><ellipse cx="' + cx + '" cy="' + cy + '" rx="' + rx + '" ry="' + ry + '" fill="' + hexCss(wmMix(z.fog, z.path, 0.45)) + '" stroke="' + hexCss(z.accent) + '" stroke-opacity="0.5" stroke-width="0.35"/>' + wmPattern(z, cx, cy, rx, ry, i) + '</g>';
+      // 连线：上一个区域的最后一片 → 这个区域的第 1 片，区域里一片接一片
+      const line = (prev ? [prev] : []).concat(pts);
+      if (line.length > 1) svg += '<polyline points="' + line.map((p) => p[0] + ',' + p[1]).join(' ') + '" class="wm-path' + (s.locked ? ' locked' : '') + '"/>';
+      prev = pts[pts.length - 1];
+      labels += '<span class="wm-rname' + (s.locked ? ' locked' : '') + '" style="left:' + cx + '%;top:' + (cy - ry + 1.5) + '%">' + z.name + (s.cleared ? '<em>已通关</em>' : '') + '</span>';
+      list.forEach((A, a) => {
+        const st = areaState(i, a, tier), p = pts[a], key = i + ':' + a;
+        const quest = !!(qs && qs.zone === z.id && ((qs.kind === 'in' && a === 0) || ((qs.kind === 'gate' || qs.kind === 'boss') && st.boss)));
+        nodes +=
+          '<button type="button" tabindex="-1" class="wm-node' + (st.lit ? ' lit' : '') + (st.open ? '' : ' shut') + (st.boss ? ' boss' : '') + (st.here ? ' here' : '') + (sel === key ? ' sel' : '') + (quest ? ' q-dot' : '') + '"' +
+          ' data-act="wsel" data-key="' + key + '" style="left:' + p[0] + '%;top:' + p[1] + '%;' + zoneVars(z) + '"' + (quest ? ' data-tip="txt:主线要去这里"' : '') + '>' +
+          '<i class="wm-dot"></i><span class="wm-name">' + (n > 1 ? A.name : z.name) + '</span></button>';
+      });
+    });
+    // 余烛殿
+    if (G.pinOpen && G.pinOpen()) {
+      svg += '<polyline points="' + prev[0] + ',' + prev[1] + ' ' + WM_PIN[0] + ',' + WM_PIN[1] + '" class="wm-path"/>';
+      nodes += '<button type="button" tabindex="-1" class="wm-node pin lit' + (G.state.pin ? ' here' : '') + (sel === 'pin' ? ' sel' : '') + '" data-act="' + (cpt ? 'zone' : 'wsel') + '" data-' + (cpt ? 'zone' : 'key') + '="pin" style="left:' + WM_PIN[0] + '%;top:' + WM_PIN[1] + '%"><i class="wm-dot">烛</i><span class="wm-name">' + G.PINNACLE.name + '</span></button>';
+    }
+    return '<div class="wmap"><svg class="wm-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">' + svg + '</svg>' + labels + nodes + '</div>';
+  }
+  // 选中地点的卡片内容（桌面右侧 / 窄屏的区域卡共用）
+  function areaCard(key, tier) {
+    const [i, a] = String(key).split(':').map(Number), z = G.ZONES[i];
+    if (!z) return null;
+    const list = G.areasOf(z);
+    if (!(a >= 0 && a < list.length)) return null;
+    const st = areaState(i, a, tier), s = st.s, n = st.n;
+    const kind = (n > 1 ? z.name + ' · 第 ' + (a + 1) + ' / ' + n + ' 片' : ZONE_ORD[i] || '') + ' · 轮回 ' + tier + (st.here ? ' · 当前所在' : '');
+    const meta = '<div class="z-meta"><span>怪物等级 <b>' + st.lvl + '</b></span><span style="color:' + G.TYPE_COLOR[z.elem] + '">' + G.TYPE_NAME[z.elem] + '</span></div>';
+    const what = st.boss ? zoneBoss(s) : '<div class="z-boss"><span>出口</span><b>守关的小首领</b><em>' + (st.lit && list[a + 1] && areaState(i, a + 1, tier).lit ? '出口已开' : '打倒它出口才开') + '</em></div>';
+    const status = s.locked ? '' : st.lit ? '路标石已点亮，可以传送' : a === 0 ? '从这里进入' + z.name : '还没到过';
+    const btn = s.locked ? zoneLock(i) : st.open ? '<button type="button" tabindex="-1" class="btn primary" data-act="enter" data-zone="' + i + '" data-area="' + a + '">' + (st.here ? '重新进入' : st.lit && a > 0 ? '传送' : '进入') + '</button>' : '<div class="z-lock">先打通「' + list[a - 1].name + '」的出口</div>';
+    return {
+      head: '<span class="zs-g" style="' + zoneVars(z) + '">' + (ZONE_GLYPH[z.id] || z.name[0]) + '</span><div class="sh-ttl"><div class="sh-name">' + (n > 1 ? st.A.name : z.name) + '</div><div class="sh-kind">' + kind + '</div></div>',
+      body: '<div class="zs-in">' + meta + '<div class="z-desc">' + z.desc + '</div>' + what + (status ? '<div class="zs-st">' + status + (s.quest ? ' · 主线要去这里' : '') + '</div>' : '') + '</div>',
+      acts: btn, z,
+    };
+  }
 
   // 区域卡（窄屏 / 触屏，B4a）：点区域卡片从右侧滑出（竖屏从底部升起），里面是区域的全部信息和「进入」；余烛殿的卡片里是烛芯、层级和「点燃」
   function zoneSheet(tier) {
@@ -3990,6 +4079,11 @@
           (ui.pinMsg ? '<div class="pn-need bad">' + esc(ui.pinMsg) + '</div>' : '') + '</div>',
         acts: '<button type="button" tabindex="-1" class="btn primary pn-go" data-act="pin-light"' + (ready ? '' : ' disabled') + '>点燃</button>',
       });
+    }
+    if (String(k).indexOf(':') > 0) {
+      const c = areaCard(k, tier);
+      if (!c) return (ui.zcard = null), '';
+      return sheetHtml({ cls: 'zs', rc: hexCss(c.z.accent), head: c.head, body: c.body, acts: c.acts });
     }
     const i = +k, s = zoneState(i, tier), z = s.z;
     if (!z) return (ui.zcard = null), '';
@@ -4025,15 +4119,14 @@
       : '';
 
     if (!cpt) {
-      // 桌面：层级 + 五张区域卡（卡片里直接「进入」）+ 余烛殿。拾取、画质、删除角色挪进了设置
-      let cards = '';
-      G.ZONES.forEach((z, i) => {
-        const s = zoneState(i, tier);
-        cards +=
-          '<div class="zone' + zoneCls(s) + '"' + (touchOn() ? ' data-tip="zone:' + i + ':' + tier + '"' : '') + ' style="' + zoneVars(z) + '">' + zoneArt(s, i) +
-          '<div class="z-body"><div class="z-name">' + z.name + '</div>' + zoneMeta(s) + '<div class="z-desc">' + z.desc + '</div>' + zoneBoss(s) +
-          (s.locked ? zoneLock(i) : zoneEnter(s, i)) + '</div></div>';
-      });
+      // 桌面（map-big）：层级 + 世界地图（左）+ 选中地点的卡片（右，余烛殿选中时是点燃的那一块）。拾取、画质、删除角色挪进了设置
+      const key = ui.wsel || wmDefaultKey(tier);
+      let side = '';
+      if (key === 'pin' && G.pinOpen && G.pinOpen()) side = pinNodeHtml();
+      else {
+        const c = areaCard(key === 'pin' ? wmDefaultKey(tier) : key, tier) || areaCard('0:0', tier);
+        side = '<div class="wm-card zs" style="' + zoneVars(c.z) + '"><div class="sh-head">' + c.head + '</div>' + c.body + '<div class="act-row">' + c.acts + '</div></div>';
+      }
       el.body.innerHTML =
         '<div class="map wide">' +
         '<div class="map-in"' + ine + '>' +
@@ -4042,35 +4135,20 @@
         '<div class="tier-note">每高一层，怪物等级 +' + G.TIER_LEVELS + '，物品等级随之提高。' +
         (S.maxTier === 0 ? '击败最后一个区域的首领后开启下一层。' : '在最高层级击败最后一个区域的首领开启下一层。') + '</div></div>' +
         sealNow + '</div>' +
-        '<div class="zones" style="--nz:' + G.ZONES.length + '">' + cards + '</div>' +
-        pinNodeHtml() +
+        '<div class="wm-wrap">' + worldMapHtml(tier, false) + '<div class="wm-side">' + side + '</div></div>' +
         pageNote('map', '') +
         '</div>' +
         sealPickHtml() +
         '</div>' + popHtml();
       return;
     }
-    // 窄屏 / 触屏：层级一行 + 区域卡片一排（横屏横着滑，竖屏竖着滚，这是唯一的滚动区）；点卡片出区域卡
+    // 窄屏 / 触屏：层级一行 + 世界地图（铺满）；点地点出区域卡（右侧滑出 / 竖屏底部升起），余烛殿的卡照旧
     if (ui.sealPick) ui.zcard = null;
-    let cards = '';
-    G.ZONES.forEach((z, i) => {
-      const s = zoneState(i, tier);
-      cards +=
-        '<button type="button" tabindex="-1" class="zone zc' + zoneCls(s) + (ui.zcard === String(i) ? ' sel' : '') + '" data-act="zone" data-zone="' + i + '"' + (touchOn() ? ' data-tip="zone:' + i + ':' + tier + '"' : '') + ' style="' + zoneVars(z) + '">' + zoneArt(s, i) +
-        '<div class="z-body"><div class="z-name">' + z.name + '</div>' + zoneMeta(s) + '</div></button>';
-    });
-    if (G.pinOpen && G.pinOpen()) {
-      const ready = G.pinReady();
-      cards +=
-        '<button type="button" tabindex="-1" class="zone zc pin' + (ready ? ' ready' : '') + (st.pin ? ' here' : '') + (ui.zcard === 'pin' ? ' sel' : '') + '" data-act="zone" data-zone="pin">' +
-        '<div class="z-art pn-art"><span class="z-glyph">烛</span>' + (ready ? '<span class="z-badge ok">可点燃</span>' : '') + (st.pin ? '<span class="z-here">当前所在</span>' : '') + '</div>' +
-        '<div class="z-body"><div class="z-name">' + G.PINNACLE.name + '</div><div class="z-meta"><span>烛芯 <b>' + pinFragN() + ' / ' + G.FRAG_IDS.length + '</b></span></div></div></button>';
-    }
     el.body.innerHTML =
       '<div class="map cpt' + (por ? ' por' : '') + '">' +
       '<div class="map-in"' + ine + '>' +
       '<div class="map-bar"><span class="mb-k">轮回</span><div class="tiers">' + tiers + '</div>' + sealNow + (por ? helpBtn('in-page') : '') + '</div>' +
-      '<div class="zrow scroll" data-list data-scroll="zones">' + cards + '</div>' +
+      worldMapHtml(tier, true) +
       pageNote('map', '') +
       '</div>' +
       sealPickHtml() +
@@ -5408,6 +5486,14 @@
       G.sfx('click');
       render();
     },
+    // 世界地图：点地点。桌面换右边的卡片，窄屏开 / 收区域卡
+    wsel(d) {
+      if (compactUi()) ui.zcard = ui.zcard === d.key ? null : d.key;
+      else ui.wsel = d.key;
+      ui.pinMsg = '';
+      G.sfx('click');
+      render();
+    },
     tier(d) {
       ui.mapTier = +d.tier;
       G.sfx('click');
@@ -5415,14 +5501,21 @@
     },
     enter(d) {
       G.sfx('click');
+      const zi = +d.zone, area = d.area !== undefined ? +d.area : undefined, run = G.save.run;
+      // 同一个区域、同一层里换一片（传送 / 重进）：接着用这一次的印，不再择印
+      if (run && !run.pin && run.zone === zi && run.tier === ui.mapTier && G.state.zoneIdx === zi && G.state.tier === ui.mapTier && !G.state.pin) {
+        G.enterZone(zi, ui.mapTier, 'resume', area);
+        close();
+        return;
+      }
       // 渊印：轮回层级 ≥ 1 先弹择印面板（三枚印由 sealSeq 定，关掉再开还是这三枚），层级 0 直接进
       if (ui.mapTier >= 1) {
         ui.zcard = null;
-        ui.sealPick = { zone: +d.zone, tier: ui.mapTier, seals: G.rollSeals(+d.zone, ui.mapTier) };
+        ui.sealPick = { zone: zi, tier: ui.mapTier, area, seals: G.rollSeals(zi, ui.mapTier) };
         render();
         return;
       }
-      G.enterZone(+d.zone, ui.mapTier);
+      G.enterZone(zi, ui.mapTier, undefined, area);
       close();
     },
     'seal-pick'(d) {
@@ -6760,7 +6853,7 @@
   function menuHelp() {
     return (
       '<div class="m-keys">' + helpRows().map((k) => helpKey(k[0], k[1])).join('') + '</div>' +
-      '<p class="m-note">' + (G.openMap ? '往小地图上的橙色尖塔走，击败塔下的首领。' : '沿着路一直走，打倒尽头的首领。') + '战斗、宝石、天赋和通货的说明在游戏里按 <kbd>H</kbd> 查看。</p>'
+      '<p class="m-note">' + (G.openMap ? '每片地图打倒出口的守关者，走进传送门；第三片里是首领。' : '沿着路一直走，打倒尽头的首领。') + '战斗、宝石、天赋和通货的说明在游戏里按 <kbd>H</kbd> 查看。</p>'
     );
   }
   // 素材致谢：和 assets/README.md 的清单一致（全部 CC0）
@@ -8862,7 +8955,7 @@
       id: 'move', basic: true, max: 40,
       known: () => coach.ever.moved > 5,
       get html() {
-        const go = G.openMap ? '往小地图上的橙色尖塔走' : '沿着路一直往前走'; // map-open：开放式地图没有「路」，首领在烬塔下
+        const go = G.openMap ? '往出口走，打倒守关者' : '沿着路一直往前走'; // map-big：灰烬荒原分三片，每片出口有守关者
         return touchOn() ? '在左下拖动<b>摇杆</b>移动，' + go : '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动，' + go;
       },
       when: () => true,

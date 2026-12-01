@@ -20,7 +20,8 @@
   const TXT = {
     quest: G.QUEST && G.QUEST.find((x) => x.id === 'ash_gate'),
     old: null, intro: null,
-    on: { l1: '穿过荒原找到首领', l2: '首领在烬塔下，看小地图上的橙色尖塔', intro: '往小地图上的橙色尖塔走，击败塔下的首领。' },
+    // map-big：灰烬荒原分成三片（熔岩原 → 焦木村 → 炉口关），每片出口有守关的小首领
+    on: { l1: '穿过荒原找到首领', l2: '打倒出口的守关者，首领在炉口关', intro: '打倒每片地图出口的守关者，一路走到炉口关，击败那里的首领。' },
     off: { intro: '沿着路一直向前，击败盘踞在尽头的首领。' },
   };
   if (TXT.quest) TXT.old = { l1: TXT.quest.l1, l2: TXT.quest.l2 };
@@ -51,7 +52,11 @@
   };
   W.openCfg = OPEN;
   // 每区的配置（data.js 的 G.OPEN_ZONES[区 id]）盖在 OPEN 上：尺寸、屏障、营地数、精英上限、小首领名册……没写的照 OPEN
-  const cfgFor = (def) => Object.assign({}, OPEN, (G.OPEN_ZONES && def && G.OPEN_ZONES[def.id]) || {});
+  // 分片的区域（G.OPEN_ZONES[区].areas）：这一片的 cfg（def.areaCfg，game.js 进区时挂在 def 上）再盖一层；没有 def.areaCfg（测试直接拿 G.ZONES 里的 def）时按第 1 片
+  const cfgFor = (def) => {
+    const Z = (G.OPEN_ZONES && def && G.OPEN_ZONES[def.id]) || {}, A = def && def.areaCfg !== undefined ? def.areaCfg : Z.areas && Z.areas[0] ? Z.areas[0].cfg : null;
+    return Object.assign({}, OPEN, Z, A || {});
+  };
   W.openCfgFor = cfgFor;
   // 小首领：场子记录（spec.open.minis 的一项）→ 名册里的那一条（G.MINI_BOSS）
   const miniDefOf = (zone, m) => {
@@ -139,10 +144,10 @@
   // 校验阈值跟着这一区的配置走（validateSpec 在 openGen 之后读）
   Object.defineProperty(openGen, 'check', { get: () => curCheck });
   // 调试：从种子起 n 次尝试的失败原因统计
-  W.openDiag = function (seed, n) {
+  W.openDiag = function (seed, n, def) {
     const out = {};
     for (let i = 0; i < (n || 200); i++) {
-      const r = openTry(mulberry32((seed + Math.imul(i, 0x9e3779b1)) >>> 0), G.ZONES[0]);
+      const r = openTry(mulberry32((seed + Math.imul(i, 0x9e3779b1)) >>> 0), def || G.ZONES[0]);
       const k = r.ok ? 'ok' : String(r.why).replace(/\d+/g, '#');
       out[k] = (out[k] || 0) + 1;
     }
@@ -438,7 +443,7 @@
     }
     let live = cells.filter((c) => c.alive);
     for (const c of live) c.grow = c.T.map((t) => t >= 0 && cells[t].alive);
-    if (live.length < 20) return fail('可走格子太少 ' + live.length);
+    if (live.length < (C.minLive || 20)) return fail('可走格子太少 ' + live.length);
     if (bridges.some((e) => !cells[e.a].alive || !cells[e.b].alive)) return fail('石桥一头被抬成了岩台');
     // 9. 挖空（障碍）
     const cuts = [], feats = [];
@@ -501,7 +506,7 @@
       }
       B.hwList = rhw;
       // 第一条熔岩河是主河（ashDress 的熔岩带），后面的画成熔岩沟（ditch）
-      if (lava) feats.push({ kind: 'river', pts: rs.map((p) => [p.x, p.z]), hw: rhw, ditch: nLava++ > 0 });
+      if (lava) feats.push({ kind: 'river', pts: rs.map((p) => [p.x, p.z]), hw: rhw, ditch: nLava++ > 0 || !!B.ditch });
       else feats.push({ kind: 'cliff', pts: rs.map((p) => [p.x, p.z]) });
     }
     const rs0 = (BARS.find((b) => b.kind !== 'cliff') || BARS[0]).rs;
@@ -517,7 +522,9 @@
     // 起点凹口、首领关口 + 场地（场地外面）
     const smx = (sSeg[0].x + sSeg[1].x) / 2, start = v2(smx, Z0 - 4);
     const amx = Math.max(Math.min(bSeg[0].x, bSeg[1].x) + 5, Math.min(Math.max(bSeg[0].x, bSeg[1].x) - 5, (bSeg[0].x + bSeg[1].x) / 2));
-    const arenaC = v2(amx, Z1 + 9 + C.arenaR - 1);
+    // 出口地图（C.exit）：场地换成一个小的出口广场（半径 exitR），守关的小首领倒下后中间开传送门
+    const arenaR = C.exit ? C.exitR || 9 : C.arenaR;
+    const arenaC = v2(amx, Z1 + 9 + arenaR - 1);
     const avoidJag = (x, z, m) => Math.hypot(x - start.x, z - start.z) < C.startR + 6 + m || (Math.abs(x - amx) < 9 + m && z > Z1 - 10) || feats.some((f) => (f.kind === 'bridge' || f.kind === 'pass') && Math.hypot(f.x - x, f.z - z) < 7 + m + (f.kind === 'pass' ? 3 : 0));
     const phase = rnd(0, 100);
     // 岩台和场地边：一串圆形岩块咬进可走格子 1.5–4 m（打破 Voronoi 的直边）
@@ -635,11 +642,11 @@
       rid.set(c.id, rooms.length);
       rooms.push({ id: rooms.length, kind: 'side', order: 0, path: false, prims: [{ t: C.cpoly === false ? 'poly' : 'cpoly', pts: grow(c), round: 0.3 }], core: { x: c.core.x, z: c.core.z, r: Math.max(7, Math.min(11, c.inR * 0.9)) }, tags: [], cell: c.id });
     }
-    const gateA = v2(amx, Z1 - 3), gateB = v2(amx, arenaC.z - C.arenaR + 1);
+    const gateA = v2(amx, Z1 - 3), gateB = v2(amx, arenaC.z - arenaR + 1);
     const gid = rooms.length;
     rooms.push({ id: gid, kind: 'link', order: 0, path: true, prims: [{ t: 'capsule', ax: gateA.x, az: gateA.z, bx: gateB.x, bz: gateB.z, hw: 4.2 }], core: { x: amx, z: Z1 + 4, r: 4.2 }, axis: [[gateA.x, gateA.z], [gateB.x, gateB.z]], ends: [rid.get(bc.id), gid + 1], tags: [] });
     const aid = rooms.length;
-    rooms.push({ id: aid, kind: 'arena', order: 0, path: true, prims: [{ t: 'circle', x: arenaC.x, z: arenaC.z, r: C.arenaR }], core: { x: arenaC.x, z: arenaC.z, r: C.arenaR }, tags: [] });
+    rooms.push({ id: aid, kind: 'arena', order: 0, path: true, prims: [{ t: 'circle', x: arenaC.x, z: arenaC.z, r: arenaR }], core: { x: arenaC.x, z: arenaC.z, r: arenaR }, tags: [] });
     // 11. 格子里的小障碍：岩块、枯树、残墙（避开门、格子芯、门之间的连线）
     const doorsOf = (cid) => {
       const out = [];
@@ -666,16 +673,24 @@
           n--;
         }
       };
-      const roll = R();
-      if (roll < 0.42) tries(3.2, (x, z) => cuts.push({ prim: { t: 'circle', x, z, r: rnd(1.6, 3.0) }, mat: MAT.ROCK, small: true }), 1 + (R() < 0.35 ? 1 : 0));
-      else if (roll < 0.66) tries(1.4, (x, z) => (cuts.push({ prim: { t: 'circle', x, z, r: 0.9 }, mat: MAT.ROCK, small: true }), feats.push({ kind: 'tree', x, z, r: 1.3 })), 1);
-      else if (roll < 0.84) tries(1.4, (x, z) => { const tr = rnd(0.55, 0.8); cuts.push({ prim: { t: 'circle', x, z, r: tr }, mat: MAT.ROCK, small: true }); feats.push({ kind: 'trunk', x, z, r: tr }); }, 2 + Math.floor(R() * 2));
+      const roll = R(), CL = C.clutter || [0.42, 0.66, 0.84, 1];
+      if (roll < CL[0]) tries(3.2, (x, z) => cuts.push({ prim: { t: 'circle', x, z, r: rnd(1.6, 3.0) }, mat: MAT.ROCK, small: true }), 1 + (R() < 0.35 ? 1 : 0));
+      else if (roll < CL[1]) tries(1.4, (x, z) => (cuts.push({ prim: { t: 'circle', x, z, r: 0.9 }, mat: MAT.ROCK, small: true }), feats.push({ kind: 'tree', x, z, r: 1.3 })), 1);
+      else if (roll < CL[2]) tries(1.4, (x, z) => { const tr = rnd(0.55, 0.8); cuts.push({ prim: { t: 'circle', x, z, r: tr }, mat: MAT.ROCK, small: true }); feats.push({ kind: 'trunk', x, z, r: tr }); }, 2 + Math.floor(R() * 2));
       else {
         // 残墙：一两段矮墙（WALL），这一格记为「废墟」
         tries(3.4, (x, z, a) => {
           const ang = a + rnd(-0.4, 0.4), hz = rnd(1.8, 3.0);
           cuts.push({ prim: { t: 'rbox', x, z, hx: 0.45, hz, ang, round: 0.1 }, mat: MAT.WALL, small: true });
           feats.push({ kind: 'wall', x, z, ang, hx: 0.45, hz });
+          // 焦木村：残墙一头立一根烟囱（ashDress 的烟囱模型，碰撞是一个 1.1 m 的圆）
+          if (C.chimney && R() < C.chimney) {
+            const cx = x + Math.sin(ang) * (hz + 1.3), cz = z + Math.cos(ang) * (hz + 1.3);
+            if (clear(cx, cz, 1.2)) {
+              cuts.push({ prim: { t: 'circle', x: cx, z: cz, r: 1.1 }, mat: MAT.WALL, small: true });
+              feats.push({ kind: 'chimney', x: cx, z: cz, ang: ang + rnd(-0.3, 0.3), r: 1.1 });
+            }
+          }
         }, 2);
         rm.tags.push('ruin');
       }
@@ -688,7 +703,7 @@
     const sRoom = rid.get(sc.id), bRoom = rid.get(bc.id);
     const sDoor = v2(start.x, Z0 + 0.5);
     links.push({ a: 0, b: sRoom, door: { x: sDoor.x, z: sDoor.z }, kind: 'open' });
-    links.push({ a: bRoom, b: gid, door: { x: amx, z: Z1 - 1 }, kind: 'corr' }, { a: gid, b: aid, door: { x: amx, z: arenaC.z - C.arenaR }, kind: 'corr' });
+    links.push({ a: bRoom, b: gid, door: { x: amx, z: Z1 - 1 }, kind: 'corr' }, { a: gid, b: aid, door: { x: amx, z: arenaC.z - arenaR }, kind: 'corr' });
     // 13. 主路线（起点 → 首领）：房间图上的最短路；其余格子按离主路线最近的那格定 order
     const n = rooms.length, adj = rooms.map(() => []);
     for (const lk of links) {
@@ -770,7 +785,7 @@
     const dr = dij(cellsOnRoute);
     for (const rm of rooms) if (rm.kind === 'side') rm.order = rooms[dr.S[rm.id]] ? rooms[dr.S[rm.id]].order : 1;
     const nPath = nR + 2;
-    for (const rm of rooms) rm.lv = lvFor(rm.order, nPath);
+    for (const rm of rooms) rm.lv = lvFor(rm.order, nPath) + ((def && def.areaLv) || 0); // 分片的区域：这一片整体高 areaLv 级
     // 死路格（只有一扇门的 side）：放宝箱
     const degR = rooms.map(() => 0);
     for (const lk of links) (degR[lk.a]++), (degR[lk.b]++);
@@ -826,7 +841,9 @@
     }
     // 地标：首领场地后面的烬塔（最高），场地中部一块岩台上的断塔，另一侧岩台上的巨大枯树
     const lm = [];
-    lm.push({ kind: 'landmark', type: 'spire', x: arenaC.x + rnd(-3, 3), z: arenaC.z + C.arenaR + 7, h: 30 });
+    // 首领地图：场地后面的烬塔；出口地图：出口广场后面立一座石门（往下一片去的方向）
+    if (C.exit) lm.push({ kind: 'landmark', type: 'arch', x: arenaC.x, z: arenaC.z + arenaR + 4.5, h: 11, ang: Math.PI / 2, w: 8, exit: true });
+    else lm.push({ kind: 'landmark', type: 'spire', x: arenaC.x + rnd(-3, 3), z: arenaC.z + arenaR + 7, h: 30 });
     const mesas = cells.filter((c) => c.kind === 'mesa');
     const gateE = cross.find((e) => e.gate);
     if (gateE) {
@@ -848,7 +865,7 @@
     for (const q of lm) feats.push(q);
     // 中途路标石（检查点）：关口过去（首领那一侧）的格子里，离关口 9–12 m；摸到以后倒下就在这里站起来（G.respawn 的钩子）
     let checkpoint = null;
-    if (gateE) {
+    if (gateE && C.checkpoint !== false) {
       const ra = rooms[rid.get(gateE.a)], rb = rooms[rid.get(gateE.b)], far = ra.order >= rb.order ? ra : rb, gd = gateE.door;
       const a0 = Math.atan2(far.core.x - gd.x, far.core.z - gd.z);
       // 偏在路一侧：离「关口 → 那一格的芯」这条线 ≥ 3.5 m，不挡路
@@ -872,21 +889,23 @@
       if (gateE) bad.add(rid.get(gateE.a)).add(rid.get(gateE.b));
       for (const lk of links) for (const h of [sRoom, bRoom]) if (lk.a === h || lk.b === h) bad.add(lk.a === h ? lk.b : lk.a);
       const gp = gateE ? Math.max(prog(rid.get(gateE.a)), prog(rid.get(gateE.b))) : 0.5;
-      const okRoom = (rm) => {
+      const okRoom = (rm, ln) => {
         const c = cells[rm.cell];
-        return c && c.inR >= 8 && !bad.has(rm.id) && rm.tags.indexOf('camp') < 0 && !chests.some((q) => q.room === rm.id) && minis.every((m) => Math.hypot(m.x - rm.core.x, m.z - rm.core.z) >= 50);
+        return c && c.inR >= 8 && (ln === 'exit' ? rm.id !== sRoom : !bad.has(rm.id)) && rm.tags.indexOf('camp') < 0 && !chests.some((q) => q.room === rm.id) && minis.every((m) => Math.hypot(m.x - rm.core.x, m.z - rm.core.z) >= 50);
       };
       const lanes = {
         a: () => cellsOnRoute.filter((k) => prog(k) >= 0.18 && prog(k) <= gp - 0.06).map((k) => rooms[k]),
         b: () => cellsOnRoute.filter((k) => prog(k) >= gp + 0.06 && prog(k) <= 0.88).map((k) => rooms[k]),
         side: () => sideRooms.filter((rm) => farness(rm) >= 16 && degR[rm.id] >= 1),
+        // 守关（C.minis.gate）：出口前的那一格（连着出口通道的格子）优先，其次主路线后四成里离出口最近的
+        exit: () => [rooms[bRoom]].concat(cellsOnRoute.filter((k) => k !== bRoom && prog(k) >= 0.6).map((k) => rooms[k]).sort((p, q) => Math.hypot(p.core.x - arenaC.x, p.core.z - arenaC.z) - Math.hypot(q.core.x - arenaC.x, q.core.z - arenaC.z))),
       };
       const want = C.minis.n[0] + Math.floor(R() * (C.minis.n[1] - C.minis.n[0] + 1));
-      const order = R() < 0.5 ? ['a', 'side', 'b'] : ['b', 'side', 'a'];
+      const order = C.minis.gate ? ['exit', 'side'] : R() < 0.5 ? ['a', 'side', 'b'] : ['b', 'side', 'a'];
       const base = cuts.length;
       for (const ln of order) {
         if (minis.length >= want) break;
-        const list = lanes[ln]().filter(okRoom);
+        const list = lanes[ln]().filter((rm) => okRoom(rm, ln));
         // 格子芯附近搬走小障碍以后，空地够大的才行（≥ 7 m）
         const ready = [];
         for (const rm of list) {
@@ -896,9 +915,13 @@
           for (const q of cuts) if (keepCut(q)) d = Math.min(d, -primSd(q.prim, cx, cz));
           if (d >= 7) ready.push({ rm, d });
         }
-        if (!ready.length) continue;
-        ready.sort((p, q) => q.d - p.d);
-        const pick = ready[Math.floor(R() * Math.min(3, ready.length))], rm = pick.rm, c = cells[rm.cell];
+        if (!ready.length) {
+          if (ln === 'exit') return fail('出口前放不下守关的小首领');
+          continue;
+        }
+        // 守关的按出口远近挑第一个够大的；别的按空地大小在前三个里随机
+        if (ln !== 'exit') ready.sort((p, q) => q.d - p.d);
+        const pick = ln === 'exit' ? ready[0] : ready[Math.floor(R() * Math.min(3, ready.length))], rm = pick.rm, c = cells[rm.cell];
         for (let i = cuts.length - 1; i >= 0; i--) if (cuts[i].small && Math.hypot(cuts[i].prim.x - c.core.x, cuts[i].prim.z - c.core.z) < 11) cuts.splice(i, 1);
         cutsVer++;
         for (let i = feats.length - 1; i >= 0; i--) {
@@ -907,7 +930,7 @@
         }
         rm.tags.push('mini');
         const r = Math.min(10, Math.max(7, pick.d - 0.5));
-        minis.push({ room: rm.id, x: c.core.x, z: c.core.z, r, lane: ln, side: rm.kind === 'side', seed: (R() * 4294967296) >>> 0, pick: Math.floor(R() * C.minis.roster.length) });
+        minis.push({ room: rm.id, x: c.core.x, z: c.core.z, r, lane: ln, side: rm.kind === 'side', gate: ln === 'exit', seed: (R() * 4294967296) >>> 0, pick: Math.floor(R() * C.minis.roster.length) });
         feats.push({ kind: 'mini', x: c.core.x, z: c.core.z, r });
         // 圈外一圈立石（6 块，离门 ≥ 4.5 m、站得下的才立），有碰撞
         const sa = R() * TAU;
@@ -956,11 +979,11 @@
     const r1 = rooms[sRoom].core;
     const exA = Math.atan2(r1.x - start.x, r1.z - start.z);
     const spec = {
-      rooms, links, cuts, haz: [], feats, packs, chests, shotSplit: true,
+      rooms, links, cuts, haz: [], feats, packs, chests, shotSplit: true, exit: !!C.exit,
       start: { x: start.x, z: start.z, exit: { x: start.x + Math.sin(exA) * C.startR, z: start.z + Math.cos(exA) * C.startR, ang: exA } },
       arena: {
-        room: aid, x: arenaC.x, z: arenaC.z, r: C.arenaR, round: true,
-        door: { x: amx, z: arenaC.z - C.arenaR - 2 }, dir: { x: 0, z: 1 },
+        room: aid, x: arenaC.x, z: arenaC.z, r: arenaR, round: true,
+        door: { x: amx, z: arenaC.z - arenaR - 2 }, dir: { x: 0, z: 1 },
         tp: { x: arenaC.x, z: arenaC.z - 7 },
       },
       path: route,
@@ -1845,6 +1868,9 @@
       }
       if (!CP.spawn) CP.spawn = { x: CP.at.x, z: CP.at.z };
     }
+    MZ.exitOpen = false;
+    MZ.exitHint = false;
+    if (o && zone.spec.exit && exitFree(zone)) exitOpen(zone);
     if (!o || !o.minis || !o.minis.length) return;
     MZ.zone = zone;
     for (const m of o.minis) {
@@ -1859,6 +1885,12 @@
       if (q.e || q.done) continue;
       if (Math.hypot(P.x - q.m.x, P.z - q.m.z) >= MINI_SPAWN) continue;
       q.e = mzSpawn(q);
+    }
+    // 走到还封着的出口广场：提示一次去打守关者（小地图上暗底红边的菱形）
+    const ez = MZ.zone, ea = ez && ez.spec.exit ? ez.arena : null;
+    if (ea && !MZ.exitOpen && !MZ.exitHint && !P.dead && Math.hypot(P.x - ea.x, P.z - ea.z) <= ea.r + 1) {
+      MZ.exitHint = true;
+      W.text(P.x, P.z, '出口还封着：先打倒守关者', '#ffb070', 22, { kind: 'tag', y: 2.8 });
     }
     if (CP.at && !CP.on && !P.dead && Math.hypot(P.x - CP.at.x, P.z - CP.at.z) <= CP.at.r + 0.6) {
       CP.on = true;
@@ -1881,7 +1913,8 @@
     };
     let e;
     try {
-      e = G.spawnMob(type, m.x, m.z, lvl, { elite: true, awake: false, pack: null });
+      // defOver：换掉本体的一部分怪物数值（爆裂虫的小首领不自爆：ai 换成 melee）
+      e = G.spawnMob(type, m.x, m.z, lvl, { elite: true, awake: false, pack: null, def: D.defOver ? Object.assign({}, G.MOBS[type], D.defOver) : undefined });
       e.maxHp = e.hp = Math.max(1, Math.round(e.hp * D.hp));
       e.dmg = e.dmgBase = e.dmg * D.dmg;
       e.poiseBase = e.poiseMax = e.poise = Math.round((e.poiseMax || e.def.poise) * D.poise);
@@ -1958,10 +1991,25 @@
     e.atkCd = Math.max(e.atkCd, S.warn + 0.4);
     W.play(e.ent, 'windup', { dur: S.warn });
   }
+  // 出口（spec.exit）：守关的小首领倒下后在出口广场中间开传送门，走进去进下一片。这个区域打通过、或者下一片已经去过（路标石亮着），进来就开着
+  function exitOpen(zone) {
+    const S = G.state;
+    if (!zone || !zone.spec || !zone.spec.exit || S.zone !== zone || S.portal) return false;
+    const a = zone.arena;
+    S.portal = { x: a.x, z: a.z, mesh: W.makePortal(a.x, a.z), armed: true, to: { zone: S.zoneIdx, area: (S.area | 0) + 1 } };
+    MZ.exitOpen = true;
+    return true;
+  }
+  W.openExit = () => exitOpen(G.state.zone);
+  function exitFree(zone) {
+    const s = G.save, id = zone.def.id, nx = ((zone.def.area | 0) + 1);
+    return s.cleared[id] !== undefined || !!((s.wp && s.wp[id]) & (1 << nx));
+  }
   function miniWin(e) {
     const q = e.mini;
     q.done = true;
     MZ.stats.killed++;
+    if (q.m.gate) exitOpen(MZ.zone);
     G.encReward(q.def.rew, e.level, e.x, e.z);
     W.text(e.x, e.z, '已击败「' + q.def.name + '」', '#ffd28a', 24, { kind: 'tag', y: 3.8 });
     if (G.persist) G.persist();
