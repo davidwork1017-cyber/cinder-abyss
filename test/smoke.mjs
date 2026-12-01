@@ -24289,10 +24289,12 @@ async function mainBody() {
   await step('存档（世界结构 wv 2）：老格式存档一次性平移——角色 / 装备 / 宝石 / 技能 / 通货 / 通关 / 主线原样，灰烬荒原三片全亮、回雷鸣遗迹，地图上亮着；存回去带 wv 2；不认识的 wv 当坏档开新角色', async () => {
     const KEY = 'cinder-abyss-save-v1';
     const fix = readFileSync(new URL('./fixtures/save-oldworld-z3.json', import.meta.url), 'utf8');
+    // 新开一个浏览器：前面的步骤在这个页面上装过「存储不可用」的初始化脚本（下一步「?openmap=0」也是新开的）
+    if (browser) await browser.close().catch(() => {});
+    ({ browser, page, errors } = await launch({ width: 1280, height: 800 }));
+    await install();
     const save0 = await ev((KEY) => localStorage.getItem(KEY), KEY);
     const load = async (txt) => {
-      await page.goto(GAME_URL, { timeout: 90000 }); // 新页面：前面的步骤可能把这个页面的存储接口换掉了
-      await install();
       await ev(([KEY, s]) => {
         G.holdSave(true);
         localStorage.setItem(KEY, s);
@@ -28879,8 +28881,10 @@ async function titleSteps() {
     }, o);
   const isGold = (p) => !!p && p[0] >= 200 && p[1] >= 150 && p[2] <= 120 && p[3] >= 200;
   await step('小地图：主线目标在截取框外时框边是金色小三角、尖朝目标；关掉「显示主线」后没有（追踪条也收起）；走到首领场地前一间换成套在门上的金色细圈', async () => {
-    // map-big：从熔岩原（第 1 片）开始，出口还封着：主线指出口前守关的小首领（kind 'gate'），在框外
+    // map-big：从熔岩原（第 1 片）开始，出口还封着：主线指出口前守关的小首领（kind 'gate'）。固定一张守关的离起点够远（在框外）的布局
+    await ev(() => G.debug.zoneSeed(20251206));
     await qSet({ n: 0 });
+    await ev(() => G.debug.zoneSeed(null));
     await until(() => !G.world.assetsPending(), null, 60000);
     await frames(3);
     const a = await ev(() => {
