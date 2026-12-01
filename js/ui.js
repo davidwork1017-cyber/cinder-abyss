@@ -6083,7 +6083,7 @@
       '<div class="sec-title">异兆</div>' +
       '<p><b>异兆</b>是区域里随机出现的小事件，在小地图上是<b>灰色六边形</b>。轮回 1 起每次进区至少一个。</p>' +
       '<p><b style="color:#b48cff">守隙</b>：清空房间后站进圈里坚守 30 秒。<b style="color:#ffd75e">缚匣</b>：打开锁链箱，25 秒内打倒三只匣卫。' +
-      '<b style="color:#ff9a3c">游荡者</b>：带名号的精英。<b style="color:#5fe0f0">祈坛</b>：按 <kbd>F</kbd> 得到一种增益。' +
+      '<b style="color:#ff9a3c">游荡者</b>：带名号的精英。<b style="color:#5fe0f0">祈坛</b>：走近即可获得一种增益。' +
       '<b style="color:#ff5a4a">试锋</b>：跨过符文开始限时试炼。<b style="color:#5fe07a">拾烬客</b>：按 <kbd>F</kbd> 交易。' +
       '<b style="color:#ff9a9a">残影</b>：清空房间后首领残影浮现。<b style="color:#ff8a3c">落烬</b>：触碰烬核，打碎四块烬晶。</p>' +
       '<p>轮回 ' + G.FRAG_DROP.minTier + ' 起，区域首领和异兆（守隙、游荡者、缚匣、试锋、落烬）会掉<b>烛芯</b>，用来开启巅峰首领。几率看这次进区选的印：' + fragRates() + '，没有保底。</p>' +

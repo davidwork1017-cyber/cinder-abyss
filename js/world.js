@@ -5616,9 +5616,13 @@
         if (e.st === 'done' && (e.openT || 0) < 1) e.openT = (e.openT || 0) + dt;
       }
       if (H.orb) {
+        // 感应（enc.near 0..1，走到触发半径 2 倍以内开始）：坛顶的光稍微胀大、转快、浮得快一点（材质是共用的，只动这一个网格的位姿）
+        const nr = e.used ? 0 : e.near || 0;
+        H.ph = (H.ph || 0) + dt * (2.2 + 2.6 * nr);
         H.orb.visible = !e.used;
-        H.orb.position.y = 2.55 + 0.12 * Math.sin(t * 2.2);
-        H.orb.rotation.y += dt * 1.1;
+        H.orb.position.y = 2.55 + 0.12 * Math.sin(H.ph);
+        H.orb.rotation.y += dt * (1.1 + 2.4 * nr);
+        H.orb.scale.setScalar(1 + 0.3 * nr);
         H.orb.material.opacity = 0.75 + 0.2 * Math.sin(t * 4);
       }
       if (H.rune) {
@@ -5638,6 +5642,24 @@
         const f = 1 + 0.06 * Math.sin(t * 7.3) + 0.04 * Math.sin(t * 12.9 + 1.3);
         H.lamp.scale.setScalar(1.15 * f);
         H.pool.scale.set(4.6 * (0.98 + 0.02 * f), 1, 4.6 * (0.98 + 0.02 * f));
+      }
+    }
+  }
+  // 祈坛的触发圈（感应时）：地上一圈青色的细虚线，半径 = 触发半径，越走近越清楚（挖洞渐隐退掉）、慢慢转。
+  // 画进形状批（同一个实例网格、同一个着色器，不新增网格 / 材质；updateProjFx 的 pfBegin / pfEnd 之间调）；低画质段数减半
+  const _shC = new T.Color(0x4fb8d0).convertSRGBToLinear();
+  function encPfDraw() {
+    if (!PF.vShape || !encProps.length) return;
+    for (const H of encProps) {
+      const e = H.enc;
+      if (!H.orb || e.used || !(e.near > 0)) continue;
+      const nr = e.near, R = G.ENCOUNTERS.shrine.p.touch, n = qualId === 'low' ? 12 : 24, step = TAU / n, a0 = H.t * 0.25;
+      const k = 0.45 + 0.55 * nr, w = 0.06 + 0.03 * nr, x0 = e.site.x, z0 = e.site.z;
+      for (let i = 0; i < n; i++) {
+        const a = a0 + i * step, b = a + step * 0.55;
+        const px = x0 + Math.sin(a) * R, pz = z0 + Math.cos(a) * R, dx = Math.sin(b) * R + x0 - px, dz = Math.cos(b) * R + z0 - pz, L = Math.hypot(dx, dz) || 1;
+        _pm.set((-dz / L) * w, dx, 0, px, 0, 0, 1, 0.07, (dx / L) * w, dz, 0, pz, 0, 0, 0, 1);
+        vsNow(VSH.bar, _shC.r * k, _shC.g * k, _shC.b * k, 0.1 + 0.25 * nr, 0.25, 0, (1 - nr) * 0.85);
       }
     }
   }
@@ -28865,6 +28887,7 @@
     if (W.d2bDraw) W.d2bDraw(dt); // class-d2b1：小灯 / 灯海 / 铁水 / 雷网（同一个形状批）
     spinBladesDraw(dt);
     lootPfDraw(); // vf-vfx3：掉落物的地面环 / 光柱
+    encPfDraw(); // 祈坛感应时的触发圈（形状批）
     pfEnd();
     updateRibbons(dt);
   }

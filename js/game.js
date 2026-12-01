@@ -12349,7 +12349,7 @@
       }
     }
     if (bc) return G.openChest(bc);
-    // 再没有宝箱：3.5 m 内能互动的异兆（祈坛、缚匣、拾烬客、落烬的烬核）
+    // 再没有宝箱：3.5 m 内能互动的异兆（缚匣、拾烬客、落烬的烬核；祈坛走近自动激活，不用 F）
     const en = G.encNearest && G.encNearest(3.5);
     return en ? G.encUse(en) : false;
   };
@@ -13273,11 +13273,19 @@
         enc.st = 'idle';
         G.world.encProp(enc);
       },
-      tick() {},
+      // 走近就激活：活着、没在暂停 / 面板 / 标题画面（这几种时 main.js 本来就不推进模拟，这里再挡一下）。
+      // enc.near 0..1 只给画面用（world.js 的坛顶光和触发圈），不进模拟
+      tick(enc, dt, d) {
+        const D = G.ENCOUNTERS.shrine.p;
+        enc.near = enc.used ? 0 : G.clamp((D.near - d) / (D.near - D.touch), 0, 1);
+        if (enc.used || d > D.touch || P.dead || state.paused || (G.ui && G.ui.titleOn && G.ui.titleOn())) return;
+        ENC_RUN.shrine.use(enc);
+      },
       use(enc) {
         if (enc.used) return false;
         enc.used = true;
         enc.st = 'done';
+        enc.near = 0;
         const id = G.pick(G.SHRINE_IDS), B = G.SHRINE_BUFFS[id];
         G.encBuff(id);
         const W = G.world;
@@ -13576,7 +13584,7 @@
         enc.live = true;
         ENC_RUN[enc.kind].wake(enc);
         // 能互动的几种：醒来时提示一句怎么用（同一种只在这次进区提示一次）
-        const HINT = { shrine: '走近按 F 激活', trader: '走近按 F 交易', box: '走近崩开锁链（会惊醒匣卫）' };
+        const HINT = { shrine: '走近即可获得一种增益', trader: '走近按 F 交易', box: '走近崩开锁链（会惊醒匣卫）' };
         if (HINT[enc.kind]) encNote({ kind: enc.kind, txt: HINT[enc.kind], st: 'hint', once: true }); // 同一种这次游戏只提示一次
       }
       if (enc.pend.length) tickPend(enc, dt);
@@ -13591,10 +13599,10 @@
     G.computeStats();
     return true;
   };
-  // 能互动的异兆（祈坛、缚匣、拾烬客、落烬的烬核）：互动点和最大距离
+  // 能互动的异兆（缚匣、拾烬客、落烬的烬核）：互动点和最大距离。祈坛走近自动激活（ENC_RUN.shrine.tick），不在这里：
+  // F、点击、触屏的 F 键都不碰它
   function encUsable(enc) {
     if (!enc.live) return false;
-    if (enc.kind === 'shrine') return !enc.used;
     if (enc.kind === 'box') return enc.st === 'idle';
     if (enc.kind === 'trader') return true;
     if (enc.kind === 'ember') return enc.st === 'open';
