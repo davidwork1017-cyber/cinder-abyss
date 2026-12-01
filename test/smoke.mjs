@@ -24354,6 +24354,36 @@ async function mainBody() {
     assert(d.flag && d.open, '不带参数应是开放式地图：' + JSON.stringify(d));
     return '关掉：原来的布局；默认：开放式地图';
   });
+  await step('世界地图底图：启动时不请求，第一次打开地图才载（webp，铺满地图框，区域底变成半透明）；重画地图沿用同一张图；换页 / 关掉面板放掉（src 换成 1×1 GIF），再开再载', async () => {
+    if (browser) await browser.close().catch(() => {});
+    ({ browser, page, errors } = await launch({ width: 1280, height: 800 }));
+    await install();
+    const reqs = () => ev(() => performance.getEntriesByType('resource').filter((e) => /assets\/ui\/worldmap\.webp/.test(e.name)).length);
+    const boot = await reqs();
+    const st0 = await ev(() => G.ui.wmBgState());
+    await ev(() => { G.debug.hold(true); G.ui.open('map'); });
+    await until(() => G.ui.wmBgState().w > 1 && document.querySelector('.wmap.has-bg'), null, 30000);
+    const a = await ev(() => {
+      const wm = document.querySelector('.wmap'), im = wm.querySelector('.wm-bg'), r = im.getBoundingClientRect();
+      im.__mark = 1;
+      const ell = wm.querySelector('.wm-reg:not(.locked) ellipse');
+      // 重画：点另一个地点（桌面右边换卡片，地图整页重画）
+      const n = [...document.querySelectorAll('.wm-node')].find((b) => !b.classList.contains('sel'));
+      n.click();
+      const im2 = document.querySelector('.wmap .wm-bg');
+      return { st: G.ui.wmBgState(), nw: im.naturalWidth, nh: im.naturalHeight, w: r.width, h: r.height, cw: wm.clientWidth, ch: wm.clientHeight, fill: getComputedStyle(ell).fillOpacity, same: !!(im2 && im2.__mark), one: document.querySelectorAll('.wm-bg').length };
+    });
+    const opened = await reqs();
+    const b = await ev(() => { G.ui.open('inv'); const x = G.ui.wmBgState(); G.ui.open('map'); const y = G.ui.wmBgState(); G.ui.close(); const z = G.ui.wmBgState(); return { inv: x, map: y, closed: z }; });
+    assert(boot === 0 && !st0.made, '启动时不应请求底图：' + JSON.stringify({ boot, st0 }));
+    assert(a.st.on && a.st.inDom && a.nw === 1600 && a.nh === 1000 && opened >= 1, '打开地图应载好底图（1600×1000 webp）：' + JSON.stringify(a) + ' 请求 ' + opened);
+    assert(Math.abs(a.w - a.cw) <= 1 && Math.abs(a.h - a.ch) <= 1, '底图应铺满地图框（和 SVG 一样拉伸）：' + JSON.stringify(a));
+    assert(+a.fill < 0.5, '有底图时区域底应是半透明的：' + a.fill);
+    assert(a.same && a.one === 1, '重画地图应沿用同一张图：' + JSON.stringify(a));
+    assert(!b.inv.on && !b.inv.inDom && /^data:image\/gif/.test(b.inv.src), '换到别的页应放掉底图：' + JSON.stringify(b.inv));
+    assert(b.map.on && b.map.inDom && !b.closed.on && !b.closed.inDom && /^data:image\/gif/.test(b.closed.src), '再开再载、关掉放掉：' + JSON.stringify(b));
+    return '启动 0 次请求；打开 ' + a.nw + '×' + a.nh + '，铺满 ' + Math.round(a.w) + '×' + Math.round(a.h) + '；换页 / 关掉放掉';
+  });
 
   await step('区域 frost 布局：20 个种子都通过校验 + 进区刷怪正常 + 首领门外重生；浅水 / 裂开的薄冰减速，薄冰有预警；深水挡人不挡子弹', async () => {
     const r = await ev(() => {

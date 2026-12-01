@@ -5353,6 +5353,12 @@ html.touch-ui #pause .m-head { padding-bottom: 4px; }
   background: radial-gradient(ellipse 80% 70% at 45% 40%, #2a201c, #120d0c 75%); }
 .wm-svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .wm-reg.locked { opacity: 0.38; filter: grayscale(0.8); }
+/* 底图（地形俯拍拼成的 webp，和 SVG 一样按框拉伸，地点的百分比坐标对得上）：载好以后区域的底变成半透明的一层色，地形透出来；没解锁的区域压暗 */
+.wm-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; pointer-events: none; user-select: none; }
+.wmap.has-bg .wm-reg ellipse { fill-opacity: 0.22; stroke-opacity: 0.75; }
+.wmap.has-bg .wm-reg.locked { opacity: 1; filter: none; }
+.wmap.has-bg .wm-reg.locked ellipse { fill: #0c0908; fill-opacity: 0.62; stroke-opacity: 0.3; }
+.wmap.has-bg .wm-reg path, .wmap.has-bg .wm-reg rect, .wmap.has-bg .wm-reg circle { opacity: 0.45; }
 .wm-path { fill: none; stroke: #c8a878; stroke-opacity: 0.55; stroke-width: 2px; stroke-dasharray: 5 4; vector-effect: non-scaling-stroke; }
 .wm-path.locked { stroke-opacity: 0.2; }
 .wm-rname { position: absolute; transform: translate(-50%, 0); font-family: var(--serif); font-size: 15px; letter-spacing: 2px; color: #f0dcc0; text-shadow: 0 1px 3px #000, 0 0 6px #000; white-space: nowrap; pointer-events: none; }

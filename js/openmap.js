@@ -703,8 +703,10 @@
       let made = 0;
       for (const cid of order) {
         if (made >= want) break;
-        const c = cells[cid], ds = doorsOf(cid);
-        for (let t = 0; t < 12; t++) {
+        // 一个格子里摆 2–3 座挨着的（一片村子），座与座之间留 2.4 m 的巷子
+        const c = cells[cid], ds = doorsOf(cid), hp = [], cap = 2 + (R() < 0.5 ? 1 : 0);
+        let inCell = 0;
+        for (let t = 0; t < 30 && inCell < cap; t++) {
           const a = R() * TAU, d = rnd(0.25, 0.7) * c.inR, hx = rnd(2.4, 3.4), hz = rnd(2.0, 2.9), ang = R() * TAU;
           const cx = c.site.x + Math.sin(a) * d, cz = c.site.z + Math.cos(a) * d;
           const ca = Math.cos(ang), sa = Math.sin(ang);
@@ -725,17 +727,20 @@
           for (const q of segs) for (let k = -2; k <= 2; k++) pts.push({ x: q.x + Math.sin(q.ang) * q.hz * (k / 2), z: q.z + Math.cos(q.ang) * q.hz * (k / 2), r: 0.8 });
           pts.push({ x: corner.x, z: corner.z, r: 1.8 });
           const ok = pts.every((q) => inPoly(c.P, q.x, q.z) && cutSd(q.x, q.z) > q.r && Math.hypot(q.x - start.x, q.z - start.z) > 14 &&
-            ds.every((dd) => Math.hypot(dd.x - q.x, dd.z - q.z) > 3.5 && segDist(q.x, q.z, c.core, dd) > 1.8) && Math.hypot(q.x - c.core.x, q.z - c.core.z) > 2);
+            ds.every((dd) => Math.hypot(dd.x - q.x, dd.z - q.z) > 3.5 && segDist(q.x, q.z, c.core, dd) > 1.8) && Math.hypot(q.x - c.core.x, q.z - c.core.z) > 2 &&
+            hp.every((h) => Math.hypot(h.x - q.x, h.z - q.z) > 2.4));
           if (!ok) continue;
+          for (const q of pts) hp.push(q);
           for (const q of segs) {
             cuts.push({ prim: { t: 'rbox', x: q.x, z: q.z, hx: 0.42, hz: q.hz, ang: q.ang, round: 0.1 }, mat: MAT.WALL, small: true });
-            feats.push({ kind: 'wall', x: q.x, z: q.z, ang: q.ang, hx: 0.42, hz: q.hz });
+            feats.push({ kind: 'wall', x: q.x, z: q.z, ang: q.ang, hx: 0.42, hz: q.hz, house: 1 });
           }
           cuts.push({ prim: { t: 'circle', x: corner.x, z: corner.z, r: 1.0 }, mat: MAT.WALL, small: true });
           feats.push({ kind: 'chimney', x: corner.x, z: corner.z, ang: ang + rnd(-0.3, 0.3), r: 1.0 });
-          rooms[rid.get(cid)].tags.push('ruin');
+          feats.push({ kind: 'hfloor', x: cx, z: cz, ang, hx: hx - 0.5, hz: hz - 0.5 }); // 屋里烧黑的地板（走得过去，只是装饰）
+          if (!rooms[rid.get(cid)].tags.includes('ruin')) rooms[rid.get(cid)].tags.push('ruin');
           made++;
-          break;
+          if (made >= want || ++inCell >= cap) break;
         }
       }
     }

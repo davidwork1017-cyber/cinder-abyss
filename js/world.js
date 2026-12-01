@@ -6810,8 +6810,9 @@
     // 农舍残墙（zones-polish：原来是 wallRun 一节节方块，太方正）：按墙挖空的方块一层层砌倒角的石块（三层，块长不一、左右错缝），
     // 顶上一层缺块、一头塌低，墙顶搭一根烧黑的木梁（有的斜着塌下来），两头偶尔立一根焦木柱，墙脚散几块落石。并进静态零件网格，省掉墙那一次 draw
     for (const f of F('wall')) {
-      const ux = Math.sin(f.ang), uz = Math.cos(f.ang), L = f.hz * 2, th = f.hx * 2, crs = 3, ch = 0.4;
-      const drop = rnd() < 0.5 ? -1 : 1, lowK = r(0.35, 0.6); // 塌低的一头、塌到原高的几成
+      // 废屋的墙（openmap 的 houses）高一层、塌得少一点，远看是一圈房子而不是一道矮墙
+      const ux = Math.sin(f.ang), uz = Math.cos(f.ang), L = f.hz * 2, th = f.hx * 2, crs = f.house ? 4 : 3, ch = 0.4;
+      const drop = rnd() < 0.5 ? -1 : 1, lowK = f.house ? r(0.5, 0.8) : r(0.35, 0.6); // 塌低的一头、塌到原高的几成
       for (let c = 0; c < crs; c++) {
         let a = -L / 2, first = c % 2 === 1; // 奇数层先砌一块短的，和下一层错缝
         while (a < L / 2 - 0.05) {
@@ -6843,6 +6844,15 @@
     for (const t of F('tree')) parts.push([ashBigTreeGeo(), t.x, 0, t.z, 0, r(0, TAU), 0, r(0.95, 1.12), r(0.95, 1.1), r(0.95, 1.12), 1]);
     for (const c of F('chimney')) parts.push([ashChimneyGeo(), c.x, 0, c.z, 0, c.ang, 0, 1, r(0.9, 1.05), 1, 1]);
     const embers = [];
+    // 废屋里烧黑的地板：一条条木板，缺几块
+    for (const f of F('hfloor')) {
+      const ux = Math.sin(f.ang), uz = Math.cos(f.ang), vx = Math.cos(f.ang), vz = -Math.sin(f.ang), n = Math.max(3, Math.floor((f.hx * 2) / 0.42));
+      for (let k = 0; k < n; k++) {
+        if (rnd() < 0.22) continue;
+        const o = -f.hx + (k + 0.5) * ((f.hx * 2) / n), len = f.hz * 2 * r(0.6, 0.98), sh = (f.hz * 2 - len) * (rnd() - 0.5);
+        parts.push([ashBoxGeo(ASH_LAY.char), f.x + vx * o + ux * sh, 0.025, f.z + vz * o + uz * sh, 0, f.ang + r(-0.03, 0.03), 0, 0.36, 0.05, len, r(0.6, 0.85)]);
+      }
+    }
     for (const f of F('ford')) {
       const ux = Math.sin(f.ang), uz = Math.cos(f.ang), vx = Math.cos(f.ang), vz = -Math.sin(f.ang);
       parts.push([ashSlabGeo(ASH_LAY.crust), f.x, 0.0, f.z, 0, f.ang, 0, f.w - 0.1, 0.07, f.len, 1]);

@@ -3977,6 +3977,14 @@
     const p = WM_POS[z.id] || [[50, 50], [50, 50], [50, 50]];
     return n === 1 ? p[1] : p[Math.min(a, p.length - 1)];
   };
+  // 一个区域在地图上的位置：各地点 + 底的椭圆（地图框的百分比）。底图烘焙（tools/worldmap/bake.mjs）也用这一份，对得上
+  // full：按 WM_POS 里预留的全部 3 个位置算（底图烘焙用：以后区域分片了底图不用重烘）；不带时按现在有几片算（SVG 的底）
+  function wmRegion(z, full) {
+    const list = G.areasOf(z), n = list.length, pts = list.map((_, a) => wmPos(z, a, n));
+    const all = (full && WM_POS[z.id]) || pts, xs = all.map((p) => p[0]), ys = all.map((p) => p[1]);
+    return { pts, cx: (Math.min(...xs) + Math.max(...xs)) / 2, cy: (Math.min(...ys) + Math.max(...ys)) / 2, rx: (Math.max(...xs) - Math.min(...xs)) / 2 + 9, ry: (Math.max(...ys) - Math.min(...ys)) / 2 + 9 };
+  }
+  const wmLayout = () => ({ regions: G.ZONES.map((z) => Object.assign({ id: z.id }, wmRegion(z, true), { all: WM_POS[z.id] })), pin: WM_PIN });
   // 一个地点的状态：去过（路标石亮）、能不能进（区域在这一层解锁了，第 1 片或去过的）、在不在这里
   function areaState(i, a, tier) {
     const s = zoneState(i, tier), z = s.z, list = G.areasOf(z), A = list[a], n = list.length;
@@ -4012,9 +4020,7 @@
     let svg = '', nodes = '', labels = '', prev = null;
     G.ZONES.forEach((z, i) => {
       const list = G.areasOf(z), n = list.length, s = zoneState(i, tier);
-      const pts = list.map((_, a) => wmPos(z, a, n));
-      const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
-      const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2, rx = (Math.max(...xs) - Math.min(...xs)) / 2 + 9, ry = (Math.max(...ys) - Math.min(...ys)) / 2 + 9;
+      const { pts, cx, cy, rx, ry } = wmRegion(z);
       svg += '<g class="wm-reg' + (s.locked ? ' locked' : '') + '"><ellipse cx="' + cx + '" cy="' + cy + '" rx="' + rx + '" ry="' + ry + '" fill="' + hexCss(wmMix(z.fog, z.path, 0.45)) + '" stroke="' + hexCss(z.accent) + '" stroke-opacity="0.5" stroke-width="0.35"/>' + wmPattern(z, cx, cy, rx, ry, i) + '</g>';
       // 连线：上一个区域的最后一片 → 这个区域的第 1 片，区域里一片接一片
       const line = (prev ? [prev] : []).concat(pts);
@@ -4036,8 +4042,36 @@
       svg += '<polyline points="' + prev[0] + ',' + prev[1] + ' ' + WM_PIN[0] + ',' + WM_PIN[1] + '" class="wm-path"/>';
       nodes += '<button type="button" tabindex="-1" class="wm-node pin lit' + (G.state.pin ? ' here' : '') + (sel === 'pin' ? ' sel' : '') + '" data-act="' + (cpt ? 'zone' : 'wsel') + '" data-' + (cpt ? 'zone' : 'key') + '="pin" style="left:' + WM_PIN[0] + '%;top:' + WM_PIN[1] + '%"><i class="wm-dot">烛</i><span class="wm-name">' + G.PINNACLE.name + '</span></button>';
     }
-    return '<div class="wmap"><svg class="wm-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">' + svg + '</svg>' + labels + nodes + '</div>';
+    return '<div class="wmap"><i class="wm-bgslot"></i><svg class="wm-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">' + svg + '</svg>' + labels + nodes + '</div>';
   }
+  // 世界地图的底图（assets/ui/worldmap.webp，tools/worldmap/bake.mjs 用游戏自己的地形俯拍拼成）：第一次打开地图才载，启动时不载。
+  // 一张 <img> 反复用（地图页每次重画只把它挪进新的框里）；关掉面板 / 换到别的页时 src 换成 1×1 的 GIF，解码出来的那 6 MB 马上放掉（WebKit 不放就一直留着）
+  const WM_BG = 'assets/ui/worldmap.webp';
+  let wmBg = null;
+  function wmBgMount() {
+    const slot = el.body.querySelector('.wm-bgslot');
+    if (!slot) return;
+    if (!wmBg) {
+      wmBg = document.createElement('img');
+      wmBg.className = 'wm-bg';
+      wmBg.alt = '';
+      wmBg.decoding = 'async';
+      wmBg.onload = () => wmBg.parentNode && wmBg.parentNode.classList.add('has-bg');
+    }
+    if (wmBg.dataset.on !== '1') {
+      wmBg.dataset.on = '1';
+      wmBg.src = WM_BG;
+    }
+    slot.replaceWith(wmBg);
+    if (wmBg.complete && wmBg.naturalWidth > 1) wmBg.parentNode.classList.add('has-bg');
+  }
+  function wmBgFree() {
+    if (!wmBg || wmBg.dataset.on !== '1') return;
+    wmBg.dataset.on = '0';
+    wmBg.src = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==';
+    if (wmBg.parentNode) wmBg.parentNode.removeChild(wmBg);
+  }
+  const wmBgState = () => ({ made: !!wmBg, on: !!wmBg && wmBg.dataset.on === '1', src: wmBg ? wmBg.src.slice(0, 40) : '', w: wmBg ? wmBg.naturalWidth : 0, inDom: !!(wmBg && wmBg.isConnected) });
   // 选中地点的卡片内容（桌面右侧 / 窄屏的区域卡共用）
   function areaCard(key, tier) {
     const [i, a] = String(key).split(':').map(Number), z = G.ZONES[i];
@@ -4145,6 +4179,7 @@
         '</div>' +
         sealPickHtml() +
         '</div>' + popHtml();
+      wmBgMount();
       return;
     }
     // 窄屏 / 触屏：层级一行 + 世界地图（铺满）；点地点出区域卡（右侧滑出 / 竖屏底部升起），余烛殿的卡照旧
@@ -4158,6 +4193,7 @@
       '</div>' +
       sealPickHtml() +
       '</div>' + zoneSheet(tier) + popHtml();
+    wmBgMount();
   }
 
   // ============================================================
@@ -6343,6 +6379,7 @@
       if (tab === 'map') ui.mapTier = G.clamp(G.state.tier || 0, 0, G.save.maxTier);
     }
     if (tab === 'skills' && sub) skOpen(sub);
+    if (tab !== 'map') wmBgFree();
     ui.tab = tab;
     ui.isOpen = true;
     el.panel.classList.add('on');
@@ -6368,6 +6405,7 @@
     el.panel.classList.remove('on');
     el.confirm.classList.remove('on');
     document.body.classList.remove('panel-open');
+    wmBgFree();
     hideTip();
     hud.costT = -1e9;
     G.persist();
@@ -9546,6 +9584,8 @@
 
   G.ui = {
     init,
+    wmBgState, // 测试用：世界地图底图的状态（载没载、在不在页面里）
+    wmLayout, // 底图烘焙用：地点和区域底的位置
     update,
     open,
     close,
