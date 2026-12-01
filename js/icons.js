@@ -943,15 +943,21 @@
       solid(g, (p) => p.E(0, 0, 12.4).E(0, 0, 7.4), lite(col, 0.35), { rule: 'evenodd', hi: 0.6, bevel: 1.3, lw: 1.9 });
       spark(g, 0, 0, 6.4, '#ffffff');
     },
-    // 链雷：分叉的闪电与两端的落点
+    // 雷塔（storm-tower，原来的链雷）：台阶石座上一根收腰的塔身，顶上悬着一颗菱形晶体，绕着一道斜环；晶体朝右下劈出一道短雷
     arc(g, col) {
-      const bolt = (p) => p.P([-19, -24, -3, -11, -9, -6, 9, 5, 2, 8, 20, 25, -1, 12, 5, 8.6, -12, -1.4, -5.4, -6]);
-      glow(g, bolt, col, { blur: 9, core: col });
-      solid(g, bolt, lite(col, 0.5), { hi: 0.7, lo: 0.15, bevel: 1.1, lw: 2 });
-      glow(g, (p) => p.M(4, 1.6).L(14, -3).L(11.6, -8.6).L(22, -14), col, { stroke: 1.9, blur: 5, core: '#fffbe0' });
-      glow(g, (p) => p.M(-6, 3).L(-13, 10).L(-10.6, 15).L(-18, 21), col, { stroke: 1.5, blur: 5, core: '#fffbe0' });
-      spark(g, 22, -14, 4.6, '#ffffff');
-      spark(g, -19, 22, 3.8, '#ffffff');
+      const stone = '#5e5a78', bronze = '#b8863a';
+      solid(g, (p) => p.P([-16, 27, 16, 27, 13, 21, -13, 21]), dark(stone, 0.15), { hi: 0.4, lo: 0.45, lw: 1.9, bevel: 1.1 });
+      solid(g, (p) => p.P([-11, 21, 11, 21, 9, 16, -9, 16]), stone, { hi: 0.45, lo: 0.4, lw: 1.9, bevel: 1.1 });
+      solid(g, (p) => p.P([-6.4, 16, 6.4, 16, 4.4, -3, -4.4, -3]), lite(stone, 0.15), { hi: 0.5, lo: 0.45, lw: 1.9, bevel: 1.1 });
+      solid(g, (p) => p.P([-6, 8, 6, 8, 5.6, 5, -5.6, 5]), bronze, { hi: 0.6, lo: 0.3, lw: 1.4, bevel: 0.8 });
+      solid(g, (p) => p.P([-8, -3, 8, -3, 5, -7, -5, -7]), bronze, { hi: 0.6, lo: 0.3, lw: 1.6, bevel: 0.9 });
+      const gem = (p) => p.P([0, -27, 5.6, -17.4, 0, -10.6, -5.6, -17.4]);
+      glow(g, gem, col, { blur: 9, core: col });
+      solid(g, gem, lite(col, 0.45), { hi: 0.75, lo: 0.15, bevel: 1.1, lw: 1.9 });
+      line(g, (p) => p.E(0, -16, 10.5, 3.2), rgba(lite(col, 0.3), 0.9), 1.6, rot(-12, 1, 0, 0));
+      glow(g, (p) => p.M(5, -15).L(12, -9).L(9.6, -5.4).L(17, 0).L(14.6, 3.4).L(22, 9), col, { stroke: 1.9, blur: 5, core: '#fffbe0' });
+      spark(g, 22, 9, 4.2, '#ffffff');
+      spark(g, 0, -18.4, 3, '#ffffff');
     },
     // 陨火：带着火尾砸下来的石头
     meteor(g, col) {

@@ -45,6 +45,7 @@
     "kit-rift": { "kit": "rift" },
     "kit-gear": { "kit": "gear" },
     "kit-aithrall": { "kit": "aithrall", "_comment": "AI 生成的烬骸仆从剑和盾（ai3d-enemies）：index.html 同步引入（仆从骨架第一次建的时候就要）" },
+    "kit-aitower": { "kit": "aitower", "_comment": "AI 生成的雷塔塔座（storm-tower，逐面颜色、不带贴图）：技能哪个区都能放；放塔 / 技能栏上有雷塔时才加载，加载后常驻" },
     "kit-aiwpn": { "kit": "aiwpn", "_comment": "AI 生成的武器（ai3d-weapons 试点）：试验开关 &aiwpn=1 时由 index.html 同步引入，默认不加载" },
     "zone-rift": { "textures": ["p_glass", "p_regol", "p_slate", "g_cover_rift"], "with": ["kit-rift"] },
     "vfx": { "images": { "noiseA": "vfx/noise-a.png", "noiseB": "vfx/noise-b.png", "ramps": "vfx/ramps.png", "flipA": "vfx/flip-a.png", "flipB": "vfx/flip-b.png" } }

@@ -11,6 +11,8 @@
   "assets/ai/skill-fissure/provenance.json",
   "assets/ai/skill-fissure-end/provenance.json",
   "assets/ai/skill-heave-slab/provenance.json",
-  "assets/ai/skill-lava-chunk/provenance.json"
+  "assets/ai/skill-lava-chunk/provenance.json",
+  "assets/ai/skill-tower-crystal/provenance.json",
+  "assets/ai/skill-tower-ring/provenance.json"
  ]
 }
