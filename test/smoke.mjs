@@ -28880,9 +28880,10 @@ async function titleSteps() {
       G.debug.god(true);
     }, o);
   const isGold = (p) => !!p && p[0] >= 200 && p[1] >= 150 && p[2] <= 120 && p[3] >= 200;
-  await step('小地图：主线目标在截取框外时框边是金色小三角、尖朝目标；关掉「显示主线」后没有（追踪条也收起）；走到首领场地前一间换成套在门上的金色细圈', async () => {
-    // map-big：灰烬荒原每片都和原来的整区差不多大，整张小地图放得下（不是截取模式），目标出不了框；框外小三角改在烬渊深处量（第 8 步「击败烬渊之主」，首领场地门在框外）
-    await qSet({ n: 7, cleared: { ash: 0, frost: 0, storm: 0 }, zone: 3 });
+  // map-big：每片地图（灰烬荒原三片）和各区都比小地图的截取框（172 px ≈ 191 m，贴边夹住）小，主线目标在框外的情形现在走不到了：
+  // 第一段改成量框里的金色细圈（熔岩原，第 1 步指出口前守关的小首领），关掉 / 再打开「显示主线」照旧
+  await step('小地图：主线目标在框里画金色细圈、圈心在目标上（熔岩原：出口前守关的）；关掉「显示主线」后没有（追踪条也收起）、再打开回来；走到首领场地前一间换成套在门上的金色细圈', async () => {
+    await qSet({ n: 0 });
     await until(() => !G.world.assetsPending(), null, 60000);
     await frames(3);
     const a = await ev(() => {
@@ -28890,11 +28891,9 @@ async function titleSteps() {
       const pp = G.world.minimapXY(P.x, P.z), tp = G.world.minimapXY(t.x, t.z);
       return { m, t, pp, tp, px: m.on ? G.world.minimapPixel(m.x, m.y) : null, info: G.world.minimapInfo(), q: G.ui.quest().on };
     });
-    assert(a.info.win, '烬渊深处的小地图应是截取模式（目标才能出框）：' + JSON.stringify(a.info));
-    assert(a.t.kind === 'gate' && a.m.on && a.m.edge, '第 8 步在入口：目标（首领场地门）应在框外、画框边小三角：' + JSON.stringify(a));
-    assert(isGold(a.px), '框边小三角的像素应是金色：' + JSON.stringify(a.px));
-    const dot = (a.m.x - a.pp.x) * (a.tp.x - a.pp.x) + (a.m.y - a.pp.y) * (a.tp.y - a.pp.y);
-    assert(dot > 0, '小三角应在玩家朝目标的那一侧：' + JSON.stringify(a));
+    assert(a.t.kind === 'gate' && a.m.on && !a.m.edge && Math.abs(a.m.x - a.tp.x) < 1 && Math.abs(a.m.y - a.tp.y) < 1, '第 1 步：目标（出口前守关的）在框里应画细圈、圈心在目标上：' + JSON.stringify(a));
+    const ringA = await ev((m) => [G.world.minimapPixel(m.x + 9, m.y), G.world.minimapPixel(m.x - 9, m.y), G.world.minimapPixel(m.x, m.y + 9), G.world.minimapPixel(m.x, m.y - 9)], a.m);
+    assert(ringA.filter(isGold).length >= 3, '细圈上应取到金色：' + JSON.stringify(ringA));
     // 设置里的开关（B4a：从地图页挪进设置的「拾取」一组）：点掉
     await openSettings();
     await page.click('#p-view [data-tact="quest"]');
@@ -28910,7 +28909,7 @@ async function titleSteps() {
     await ev(() => G.ui.close());
     await frames(3);
     const c = await ev(() => ({ off: G.save.quest.off, m: G.world.questMark(), q: G.ui.quest().on }));
-    assert(c.off === false && c.m.on && c.m.edge && c.q, '再打开应回来：' + JSON.stringify(c));
+    assert(c.off === false && c.m.on && c.q, '再打开应回来：' + JSON.stringify(c));
     // 第 2 步（打首领）：站在首领场地前一间，门在框里 → 金色细圈（圆上取一点）
     await qSet({ n: 1 });
     const d = await ev(() => {
@@ -28935,7 +28934,7 @@ async function titleSteps() {
     await frames(2);
     const fm = await ev(() => G.world.questMark().on);
     assert(f.awake && !f.tgt && !fm, '首领醒着时不画金色记号：' + JSON.stringify(f));
-    return '框外小三角 ' + a.px.slice(0, 3).join(',') + '，细圈取到金色 ' + e.ring.filter(isGold).length + '/4';
+    return '熔岩原细圈取到金色 ' + ringA.filter(isGold).length + '/4，门上细圈 ' + e.ring.filter(isGold).length + '/4';
   });
 
   await step('主线：进区步传送门在时指传送门（金色细圈套在紫圈外），传送门没了不指；地图页「主线」角标在对的区域卡片上，第 11 步层级「1」按钮上有金点；关掉开关都不画', async () => {

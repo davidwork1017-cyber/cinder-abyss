@@ -8462,9 +8462,10 @@
       const q = document.getElementById('quest');
       const mm = G.world.mmTouch;
       const colL = { right: false, x0: mirror ? zr.l : fr.left, top: zr.b + ML_GAP };
-      colL.x1 = colL.x0 + Math.min(300, vw * 0.42);
+      colL.x1 = Math.min(vw - 8, colL.x0 + Math.min(300, vw * 0.42));
       const colR = { right: true, x1: mm ? mm.x + 172 * mm.k : vw - 8, top: mm ? mm.y + 172 * mm.k + ML_GAP : 0 };
-      colR.x0 = colR.x1 - Math.min(300, vw * 0.42);
+      // 列的两边夹在画面里（旋转横屏时小地图那一列可能很靠左：原来 x0 会是负的，卡片按列宽排出画面左边）
+      colR.x0 = Math.max(8, colR.x1 - Math.min(300, vw * 0.42));
       if (q && q.classList.contains('on')) {
         const qb = [...q.querySelectorAll('.q-k, .q-goal')].filter((k) => k.getClientRects().length && getComputedStyle(k).display !== 'none').map(mlFrame);
         for (const k of qb) colR.top = Math.max(colR.top, k.bottom + ML_GAP);
