@@ -92,7 +92,7 @@
       G.clickChest(chest);
       return true;
     }
-    // 点在异兆的互动点上（祈坛、缚匣、拾烬客、烬核）：同宝箱
+    // 点在异兆的互动点上（缚匣、拾烬客、烬核；祈坛走近自动激活）：同宝箱
     const enc = G.encAt(input.mouse.wx, input.mouse.wz);
     if (enc) {
       G.clickEnc(enc);
