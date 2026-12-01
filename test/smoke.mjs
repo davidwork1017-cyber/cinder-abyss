@@ -23901,9 +23901,10 @@ async function mainBody() {
   }, true));
 
   // ---------- 开放式地图（map-open）：第 1 区默认 ----------
-  await step('开放式地图：W.genLayout 对 20 个种子都通过校验；0 条死路、可走 1.1–1.7 万 m²、熔岩河 2–3 座桥（三股路线由生成器自查）；同一种子哈希相同', async () => {
+  // map-big：第 1 区的开放图拉长成三段（熔岩河 → 崖壁关口 → 熔岩沟），可走面积、桥数、死路（最多 1 条宝箱死路）都跟着改；另查关口 1 个、中途路标石、小首领 2–3 只
+  await step('开放式地图：W.genLayout 对 20 个种子都通过校验；死路 ≤ 1 条、可走 2.2–3.2 万 m²、熔岩 2 道共 4–5 座桥、崖壁 1 个关口 + 中途路标石、小首领 2–3 只（主路线上 ≥ 1 只）；同一种子哈希相同', async () => {
     const r = await ev(() => {
-      const W = G.world, out = { bad: [], n: 0, area: [], dead: 0, bridges: [], hash: null };
+      const W = G.world, out = { bad: [], n: 0, area: [], dead: [], bridges: [], passes: [], minis: [], onRoute: [], cp: 0, bars: [], hash: null };
       for (let s = 1; s <= 20; s++) {
         let g;
         try {
@@ -23916,9 +23917,15 @@ async function mainBody() {
         if (!g.ok) out.bad.push(g.seed + '：' + g.why.join('；'));
         if (!g.spec.open) out.bad.push(g.seed + '：不是开放式地图');
         else {
+          const o = g.spec.open;
           out.area.push(Math.round(g.area));
-          out.dead += g.spec.open.deadEnds.length;
+          out.dead.push(o.deadEnds.length);
           out.bridges.push(g.spec.feats.filter((f) => f.kind === 'bridge').length);
+          out.passes.push(g.spec.feats.filter((f) => f.kind === 'pass').length);
+          out.minis.push((o.minis || []).length);
+          out.onRoute.push((o.minis || []).filter((m) => !m.side).length);
+          out.cp += o.checkpoint ? 1 : 0;
+          out.bars.push((o.bars || []).map((b) => b.kind[0]).join(''));
         }
       }
       const a = W.genLayout('ash', 4242), b = W.genLayout('ash', 4242);
@@ -23926,11 +23933,14 @@ async function mainBody() {
       return out;
     });
     assert(r.n === 20 && !r.bad.length, '有种子没通过：' + r.bad.slice(0, 5).join(' | '));
-    assert(r.dead === 0, '开放式地图不该有死路：' + r.dead);
-    assert(r.area.every((x) => x >= 11000 && x <= 17000), '可走面积应在 1.1–1.7 万 m²：' + r.area.join(','));
-    assert(r.bridges.every((n) => n >= 2 && n <= 3), '熔岩河应有 2–3 座桥：' + r.bridges.join(','));
+    assert(r.dead.every((n) => n <= 1), '开放式地图最多 1 条死路：' + r.dead.join(','));
+    assert(r.area.every((x) => x >= 22000 && x <= 32000), '可走面积应在 2.2–3.2 万 m²：' + r.area.join(','));
+    assert(r.bars.every((b) => b === 'lcl'), '屏障应是熔岩河 → 崖壁 → 熔岩沟：' + r.bars.join(','));
+    assert(r.bridges.every((n) => n >= 4 && n <= 5), '两道熔岩共 4–5 座桥：' + r.bridges.join(','));
+    assert(r.passes.every((n) => n === 1) && r.cp === 20, '崖壁应有 1 个关口、关口后有中途路标石：' + r.passes.join(',') + ' / ' + r.cp);
+    assert(r.minis.every((n) => n >= 2 && n <= 3) && r.onRoute.every((n) => n >= 1), '小首领 2–3 只、主路线上至少 1 只：' + r.minis.join(',') + ' / ' + r.onRoute.join(','));
     assert(r.hash[0] === r.hash[1], '同一种子的布局哈希应相同：' + r.hash.join(' / '));
-    return '面积 ' + Math.min(...r.area) + '–' + Math.max(...r.area) + ' m²，桥 ' + r.bridges.join('');
+    return '面积 ' + Math.min(...r.area) + '–' + Math.max(...r.area) + ' m²，桥 ' + r.bridges.join('') + '，小首领 ' + r.minis.join('') + '，死路 ' + r.dead.join('');
   });
   await step('开放式地图：怪群懒生成——瞬移过去和绕路走过去刷出来的同一群一模一样；刷怪不取全局随机数、建模型不取模拟随机数、Math.random 都换回来了', async () => {
     const r = await ev(() => {
@@ -24069,6 +24079,158 @@ async function mainBody() {
     assert(r.inArena && r.awake && r.portal, '走到场地里首领应醒，打死后应开传送门：' + JSON.stringify(r));
     assert(r.quest[1] > r.quest[0], '主线第 1 步应完成：' + JSON.stringify(r));
     return r.steps + ' 步（' + Math.round(r.steps / 60) + ' 秒）走到首领';
+  });
+  // map-big：小首领（spec.open.minis，名册 G.MINI_BOSS）。走到 45 m 内才刷，刷的时候 Math.random 换成场子自己的种子序列（种子在布局里），
+  // 建模型取画面随机数；拴在场子那一格里；击败照常走精英的掉落表，另外必定一件稀有（物品等级 = 它的等级）
+  await step('开放式地图：小首领——走近才刷、刷的时候不取全局随机数，换一串全局随机数进区刷出来也一模一样；拴在场子里；击败掉精英的东西外加必定一件稀有（物品等级 = 它的等级），场子记为打完', async () => {
+    const r = await ev(() => {
+      G.debug.hold(true);
+      const W = G.world, P = G.player, S = G.state, god0 = !!P.god;
+      G.debug.god(true);
+      const mk = (a) => () => {
+        a = (a + 0x6d2b79f5) >>> 0;
+        let t = a;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+      const orig = Math.random;
+      let cnt = 0;
+      const enter = (rs) => {
+        const base = mk(rs);
+        Math.random = () => (cnt++, base());
+        G.debug.zoneSeed(20251128);
+        G.enterZone(0, 0);
+      };
+      const snap = (e) => [e.type, e.name, +e.x.toFixed(3), +e.z.toFixed(3), e.level, e.maxHp, +e.dmg.toFixed(4), +e.r.toFixed(3), e.title, +e.ang.toFixed(5)].join(':');
+      const out = {};
+      try {
+        enter(4711);
+        const MZ = W.openMinis, q = MZ.list[0], m = q.m;
+        out.n = MZ.list.length;
+        out.atEntry = !!q.e;
+        // 走到 40 m（場子外）：下一步刷出来
+        const a0 = Math.atan2(S.zone.start.x - m.x, S.zone.start.z - m.z);
+        const far = T.spotNear(m.x, m.z, 40, a0, [36, 44]);
+        T.tp(far.x, far.z);
+        const c0 = cnt, v0 = W.openLazy.stats.vis, f0 = W.openLazy.stats.restoreFail;
+        W.openSpawnMinis.call(null); // 直接走刷怪那一段，数全局随机数（tick 本身会取）
+        out.draws = cnt - c0;
+        out.vis = W.openLazy.stats.vis - v0;
+        out.restoreFail = W.openLazy.stats.restoreFail - f0;
+        const A = snap(q.e);
+        // 第二次：另一串全局随机数，走过去（tick 里刷）
+        enter(99991);
+        const q2 = W.openMinis.list[0];
+        T.tp(far.x, far.z);
+        for (let i = 0; i < 3 && !q2.e; i++) G.tick(1 / 60);
+        out.same = !!q2.e && snap(q2.e) === A;
+        out.spawnD = Math.round(Math.hypot(far.x - m.x, far.z - m.z));
+        // 拴绳：叫醒它，玩家站到场子外面（另一个房间、离它 14–24 m），走 6 秒：它一直在自己那一格里（或门口 3 m 内）
+        const e = q2.e;
+        e.awake = e.wasAwake = true;
+        let spot = null;
+        for (let k = 0; k < 48 && !spot; k++) {
+          const a = (k / 48) * Math.PI * 2, d = 14 + (k % 3) * 4, x = m.x + Math.sin(a) * d, z = m.z + Math.cos(a) * d;
+          if (W.walkable(x, z, 0.6) && W.roomAt(x, z) !== m.room && W.roomAt(x, z) >= 0) spot = { x, z };
+        }
+        out.spot = !!spot;
+        let outside = 0, maxD = 0;
+        const doors = S.zone.links.filter((l) => l.a === m.room || l.b === m.room).map((l) => l.door);
+        if (spot) {
+          T.tp(spot.x, spot.z);
+          for (let i = 0; i < 360; i++) {
+            G.tick(1 / 60);
+            const inRoom = W.roomAt(e.x, e.z) === m.room || doors.some((d) => Math.hypot(d.x - e.x, d.z - e.z) <= 3);
+            if (!inRoom) outside++;
+            maxD = Math.max(maxD, Math.hypot(e.x - m.x, e.z - m.z));
+          }
+        }
+        out.outside = outside;
+        out.maxD = Math.round(maxD * 10) / 10;
+        // 击败：精英掉落表 + 必定一件稀有，物品等级都是它的等级
+        const l0 = S.loot.length, k0 = W.openMinis.stats.killed;
+        G.killEnemy(e);
+        G.debug.step(0.5);
+        const items = S.loot.slice(l0).filter((l) => l.kind === 'item').map((l) => l.data);
+        out.items = items.length;
+        out.rare = items.filter((it) => it.rarity >= 2).length;
+        out.ilvl = items.every((it) => it.ilvl === Math.max(1, e.level));
+        out.done = q2.done && W.openMinis.stats.killed === k0 + 1;
+        out.name = q2.def.name;
+        for (const l of S.loot.slice(l0)) W.removeMesh(l.mesh);
+        S.loot.length = l0;
+      } finally {
+        Math.random = orig;
+        G.debug.god(god0);
+        G.debug.zoneSeed(null);
+        G.enterZone(0, 0);
+      }
+      out.restored = Math.random === orig;
+      return out;
+    });
+    assert(r.n >= 2 && r.n <= 3 && !r.atEntry, '应有 2–3 只小首领，进区时不刷：' + JSON.stringify(r));
+    assert(r.draws === 0 && r.vis === 0 && r.restoreFail === 0 && r.restored, '刷小首领不该取全局随机数 / 画面代码不该取 Math.random：' + JSON.stringify(r));
+    assert(r.same, '换一串全局随机数刷出来的小首领应一模一样：' + JSON.stringify(r));
+    assert(r.spot && r.outside === 0, '小首领应拴在自己的场子里：' + JSON.stringify(r));
+    assert(r.items >= 2 && r.rare >= 1 && r.ilvl && r.done, '击败应掉精英的东西 + 必定一件稀有（物品等级 = 它的等级），场子记为打完：' + JSON.stringify(r));
+    return r.name + '：' + r.spawnD + ' m 刷出，拴绳内最远 ' + r.maxD + ' m，掉 ' + r.items + ' 件（稀有 ' + r.rare + '）';
+  });
+  // map-big：中途路标石（spec.open.checkpoint，崖壁关口后面）：摸到点亮，之后倒下在它旁边站起来；首领战里倒下照旧回场地门外；不存档
+  await step('开放式地图：中途路标石——没点亮时倒下回起点；摸到点亮以后倒下在路标石旁站起；首领战里倒下照旧在场地门外', async () => {
+    const r = await ev(() => {
+      G.debug.hold(true);
+      const W = G.world, P = G.player, S = G.state, god0 = !!P.god, out = {};
+      const dist = (a, b) => Math.round(Math.hypot(a.x - b.x, a.z - b.z) * 10) / 10;
+      const die = () => {
+        P.god = false;
+        P.iframe = 0;
+        P.graceT = 0;
+        G.hurtPlayer(1e7, 'phys', null);
+        const dead = P.dead;
+        G.debug.step(2.2);
+        return { x: P.x, z: P.z, dead, alive: !P.dead };
+      };
+      const save0 = JSON.stringify(G.save.lastZone === undefined ? null : G.save.lastZone);
+      try {
+        G.debug.zoneSeed(20251128);
+        G.enterZone(0, 0);
+        const z = S.zone, cp = z.spec.open.checkpoint, CP = W.openCheckpoint;
+        out.cp = !!cp;
+        const d0 = die();
+        out.before = dist(d0, z.start);
+        out.d0 = d0.dead && d0.alive;
+        out.litBefore = CP.on;
+        T.tp(cp.x + 1.6, cp.z);
+        G.tick(1 / 60);
+        out.lit = CP.on;
+        T.tp(z.start.x, z.start.z);
+        const d1 = die();
+        out.after = dist(d1, cp);
+        out.d1 = d1.dead && d1.alive;
+        out.walk = W.walkable(d1.x, d1.z, 0.4);
+        // 首领战：走进场地叫醒首领，倒下回门外（门优先于路标石）
+        T.tp(z.arena.tp.x, z.arena.tp.z);
+        G.debug.step(1);
+        out.awake = !!(S.boss && S.boss.awake);
+        const door = z.bossDoor;
+        const d2 = die();
+        out.boss = door ? dist(d2, door) : -1;
+        out.saveSame = JSON.stringify(G.save.lastZone === undefined ? null : G.save.lastZone) === save0;
+        out.saveKeys = Object.keys(G.save).filter((k) => /checkpoint|waystone/i.test(k));
+      } finally {
+        P.dead = false;
+        G.debug.god(god0);
+        G.debug.zoneSeed(null);
+        G.enterZone(0, 0);
+      }
+      return out;
+    });
+    assert(r.cp && r.d0 && !r.litBefore && r.before <= 1, '没点亮时倒下应回起点：' + JSON.stringify(r));
+    assert(r.lit && r.d1 && r.after <= 2.8 && r.walk, '点亮以后倒下应在路标石旁（≤ 2.8 m）站起：' + JSON.stringify(r));
+    assert(r.awake && r.boss >= 0 && r.boss <= 1, '首领战里倒下应回场地门外：' + JSON.stringify(r));
+    assert(!r.saveKeys.length, '路标石不该写进存档：' + JSON.stringify(r));
+    return '起点 ' + r.before + ' m / 路标石 ' + r.after + ' m / 门外 ' + r.boss + ' m';
   });
   await step('开放式地图：?openmap=0 关掉——不加载 openmap.js，第 1 区回到原来的房间 + 走廊布局（熔岩河、浅滩），文案换回「沿路」', async () => {
     if (browser) await browser.close().catch(() => {});

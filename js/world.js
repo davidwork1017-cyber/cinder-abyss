@@ -3675,7 +3675,7 @@
     let shotG = null;
     const sd = new Float32Array(nx * nz).fill(SD_LO);
     for (const r of pr.rp) stampMax(sd, nx, nz, x0, z0, h, r.p, r.box, 4);
-    let sdShot = sd;
+    let sdShot = sd, nsDone = false;
     if (pr.hasShotCut) {
       if (pr.outsideShot) {
         // 区域外面是虚空 / 水 / 熔岩：只有实心的挖空挡子弹
@@ -3684,20 +3684,30 @@
         // 区域外面是岩壁 / 墙：挡子弹的 sd = max(房间, 透弹挖空的图元)，不在任何房间里的虚空 / 深水 / 熔岩也能飞过去（owner 决定 2；
         // zones-integrate：原来只是「不算透弹挖空的房间 sd」，abyss / rift 得把虚空再登记成房间才飞得过）
         if (hs) {
-          // 粗一倍的挡子弹网格：房间重新盖一遍（同 sd 的做法），再盖透弹挖空
+          // 粗一倍的挡子弹网格：先把不透弹的挖空盖进 sd，隔一个点取一个（格点正好重合 = min(房间, 不透弹挖空)），再盖透弹挖空（取 max）；
+          // 外接框挨着透弹挖空的那些不透弹挖空再盖一遍，结果和 min(max(房间, 透弹), 不透弹) 逐点相同（别处没有透弹挖空，本来就一样）。
+          // 不用把全部挖空在粗网格上再盖一遍（map-big：建区时间）。透弹挖空最后才盖进 sd
+          nsDone = true;
+          for (const c of pr.cp) if (!c.shot) stampCut(sd, nx, nz, x0, z0, h, c.p, c.box);
           const snx = Math.ceil((pr.x1 - x0) / hs) + 1, snz = Math.ceil((pr.z1 - z0) / hs) + 1;
           sdShot = new Float32Array(snx * snz).fill(SD_LO);
-          for (const r of pr.rp) stampMax(sdShot, snx, snz, x0, z0, hs, r.p, r.box, 4);
-          for (const c of pr.cp) if (c.shot) stampMax(sdShot, snx, snz, x0, z0, hs, c.p, c.box, 4);
+          for (let j = 0; j < snz && 2 * j < nz; j++) for (let i = 0; i < snx && 2 * i < nx; i++) sdShot[j * snx + i] = sd[2 * j * nx + 2 * i];
+          const sb = [], M = CUT_STAMP + 4;
+          for (const c of pr.cp) if (c.shot) (stampMax(sdShot, snx, snz, x0, z0, hs, c.p, c.box, 4), sb.push(c.box));
+          for (const c of pr.cp) {
+            if (c.shot) continue;
+            const b0 = c.box;
+            if (sb.some((b) => b0[0] - M <= b[2] && b0[2] + M >= b[0] && b0[1] - M <= b[3] && b0[3] + M >= b[1])) stampCut(sdShot, snx, snz, x0, z0, hs, c.p, c.box);
+          }
           shotG = { x0, z0, nx: snx, nz: snz, h: hs, inv: 1 / hs, band: hs * Math.SQRT1_2 * pr.lip + 0.01 };
         } else {
           sdShot = sd.slice();
           for (const c of pr.cp) if (c.shot) stampMax(sdShot, nx, nz, x0, z0, h, c.p, c.box, 4);
         }
       }
-      for (const c of pr.cp) if (!c.shot) stampCut(sdShot, shotG ? shotG.nx : nx, shotG ? shotG.nz : nz, x0, z0, shotG ? shotG.h : h, c.p, c.box);
+      if (!nsDone) for (const c of pr.cp) if (!c.shot) stampCut(sdShot, nx, nz, x0, z0, h, c.p, c.box);
     }
-    for (const c of pr.cp) stampCut(sd, nx, nz, x0, z0, h, c.p, c.box);
+    for (const c of pr.cp) if (!nsDone || c.shot) stampCut(sd, nx, nz, x0, z0, h, c.p, c.box);
     const tSd = performance.now();
     // 0.5 m 小网格：节点在 (x0 + i·0.5, z0 + j·0.5)，每个节点代表以它为中心的一格
     const h2 = CELL2, mx = Math.ceil((pr.x1 - x0) / h2) + 1, mz = Math.ceil((pr.z1 - z0) / h2) + 1;

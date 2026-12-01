@@ -2311,10 +2311,10 @@
   // kind 'lava'（熔岩河，cross 座石桥；side 'start'：桥都在起点那一半）/ 'cliff'（崖壁，只有一个关口，在起点对侧；关口后面立中途路标石）；
   // 首领默认在起点对侧（bossSide 'same'：同侧）；startX / bossX / gateX：起点、首领、关口离中线几成场地宽；
   // ridges：岩脊条数；camps：营地数；eliteMax：普通怪群里的精英上限；enc：开放图掷几个异兆 [层级 0, 层级 ≥ 1]；
-  // minis：小首领，n 每次进区几只（区间），roster 名册（见 G.MINI_BOSS）
+  // minis：小首领，n 每次进区几只（区间），roster 名册（见 G.MINI_BOSS）；packArea：每多少 m² 一群；xpK：这一区的怪（含小首领，不含首领 / 异兆）经验系数
   G.OPEN_ZONES = {
     ash: {
-      fw: [124, 132], fh: [290, 302], sp: 21, mesa: 0.16, braid: 2, deadMax: 1, ridges: 2, camps: 4, eliteMax: 8, minRoute: 10, enc: [4, 5],
+      fw: [124, 132], fh: [290, 302], sp: 21, mesa: 0.16, braid: 2, deadMax: 1, ridges: 2, camps: 4, eliteMax: 8, minRoute: 10, enc: [4, 5], packArea: 560, xpK: 0.45,
       startX: [0.24, 0.36], bossX: [0.18, 0.32], gateX: 0.24, passW: 8, check: { box: 380, areaMin: 20000, areaMax: 45000, gap: 0, packStart: 18 },
       bars: [
         { at: 0.25, kind: 'lava', hw: [3.0, 3.8], cross: [2, 3] },
@@ -2328,25 +2328,25 @@
   // 每区在 G.OPEN_ZONES[区].minis.roster 里列自己的几只。base：用哪种怪（本区怪物表里没有就用表里第一种）；lv：比所在格子高几级；
   // title：借 G.WANDERER.titles 的名号机制（拖烬 / 钩链 / 立誓 / 镜影）；size 体型；hp / dmg / poise：× 精英的生命 / 伤害 / 架势；xpW 经验权重；
   // slam：重砸，每 every 秒一次，圆形预警 r、warn 秒，伤害 dmg × 它的普攻；on 'self' 砸在身前 off 米，'target' 砸在玩家脚下；reach 玩家在这么近才砸；
-  // combo：生命降到 at 各连砸一轮，n 个圈往玩家方向一步 step 米、每个晚 gap 秒；rew：击败的奖励（同异兆：rare 件必定稀有，elite 次精英掉落，cur 颗通货）
+  // combo：生命降到 at 各连砸一轮，n 个圈往玩家方向一步 step 米、每个晚 gap 秒；rew：击败时在精英掉落表之外另给的（同异兆的写法：rare 件必定稀有，cur 颗通货）
   G.MINI_BOSS = {
     ash_smith: {
       name: '炉心督工', base: 'brute', lv: 1, title: 'cinder', size: 1.25, hp: 2.4, dmg: 1.15, poise: 2, xpW: 6,
       slam: { every: 5.5, r: 3.2, warn: 1.1, dmg: 1.4, on: 'self', off: 2.2, reach: 7 },
       combo: { at: [0.3], n: 3, r: 2.4, warn: 1.0, gap: 0.35, step: 2.8, dmg: 0.9 },
-      rew: { rare: 1, elite: 2, cur: 2 }, line: '拖着火走，隔一会儿砸地；半血放一圈火，三成血连砸三下。',
+      rew: { rare: 1, cur: 1 }, line: '拖着火走，隔一会儿砸地；半血放一圈火，三成血连砸三下。',
     },
     ash_hook: {
       name: '拽骨狱卒', base: 'brute', lv: 1, title: 'chain', size: 1.2, hp: 2.2, dmg: 1.1, poise: 1.8, xpW: 6,
       slam: { every: 7, r: 3.0, warn: 1.0, dmg: 1.3, on: 'self', off: 2.0, reach: 6 },
       combo: { at: [0.4], n: 3, r: 2.2, warn: 0.95, gap: 0.3, step: 2.6, dmg: 0.85 },
-      rew: { rare: 1, elite: 2, cur: 2 }, line: '甩钩链把人拽过去，再砸。',
+      rew: { rare: 1, cur: 1 }, line: '甩钩链把人拽过去，再砸。',
     },
     ash_oath: {
-      name: '灰誓祭司', base: 'spitter', lv: 1, title: 'oath', size: 1.35, hp: 2.6, dmg: 1.0, poise: 1.6, xpW: 6,
+      name: '灰誓祭司', base: 'spitter', lv: 1, title: 'oath', size: 1.35, hp: 3.0, dmg: 1.0, poise: 1.6, xpW: 6,
       slam: { every: 6, r: 2.6, warn: 1.2, dmg: 1.2, on: 'target', reach: 14 },
       combo: { at: [0.6, 0.3], n: 3, r: 2.2, warn: 1.1, gap: 0.4, step: 2.5, dmg: 0.8 },
-      rew: { rare: 1, elite: 2, cur: 2 }, line: '立图腾护身回血，往人脚下落火。',
+      rew: { rare: 1, cur: 1 }, line: '立图腾护身回血，往人脚下落火。',
     },
   };
   // 第五区上线之前就打通过烬渊深处的老存档：读档时提示一次「烬渊深处之后多了一个区域」。

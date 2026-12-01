@@ -13,7 +13,7 @@
   'use strict';
   const T = THREE;
   const W = G.world, L = W._terrLab();
-  const { GEN, ZONE_TERRAIN, MAT, primSd, mulberry32, lvFor } = L;
+  const { GEN, ZONE_TERRAIN, MAT, primSd, primBox, mulberry32, lvFor } = L;
   const TAU = Math.PI * 2;
   G.openMap = true;
   // 文案：开放式地图没有「路」，首领在烬塔下（小地图上的橙色尖塔）。主线第 1 步、开场卡片在这里改；新手提示、帮助页在 ui.js 按 G.openMap 选
@@ -187,11 +187,10 @@
         edges.set(eKey(c.id, t), { a: c.id, b: t, p0, p1, len: dist(p0, p1), block: null });
       }
     }
-    const nbrs = (i) => {
-      const out = [];
-      for (const e of edges.values()) if (e.len >= C.minEdge && (e.a === i || e.b === i)) out.push(e.a === i ? e.b : e.a);
-      return out;
-    };
+    // 每格的公共边（长度够的），按 edges 的插入顺序：nbrs / 连通检查不用每次扫全部的边（map-big：建区时间）
+    const cellE = cells.map(() => []);
+    for (const e of edges.values()) if (e.len >= C.minEdge) cellE[e.a].push(e), cellE[e.b].push(e);
+    const nbrs = (i) => cellE[i].map((e) => (e.a === i ? e.b : e.a));
     const sideSeg = (c, tag) => {
       for (let k = 0; k < c.P.length; k++) if (c.T[k] === tag) return [c.P[k], c.P[(k + 1) % c.P.length]];
       return null;
@@ -221,8 +220,8 @@
       const seen = new Set([sc.id]), q = [sc.id];
       while (q.length) {
         const u = q.pop();
-        for (const e of edges.values()) {
-          if (e.block || e.len < C.minEdge || (e.a !== u && e.b !== u)) continue;
+        for (const e of cellE[u]) {
+          if (e.block) continue;
           const v = e.a === u ? e.b : e.a;
           if (!cells[v].alive || seen.has(v)) continue;
           seen.add(v);
@@ -534,7 +533,7 @@
         let nx = uz, nz = -ux;
         if ((c.site.x - a.x) * nx + (c.site.z - a.z) * nz > 0) (nx = -nx), (nz = -nz);
         const onRect = t < 0;
-        for (let s = rnd(1, 4); s < l; s += rnd(4.2, 6.5)) {
+        for (let s = rnd(1, 4); s < l; s += onRect ? rnd(5, 7.6) : rnd(4.2, 6.5)) {
           // 场地矩形边：按沿边的低频噪声咬进 2–10 m（边线起伏，不是一条直线）；岩台边：1.2–3.8 m
           const wx = a.x + ux * s, wz = a.z + uz * s;
           const nz0 = onRect ? L.vnoise(wx * 0.04 + phase, wz * 0.04 - phase) * 0.65 + L.vnoise(wx * 0.11 - phase, wz * 0.11 + phase) * 0.35 : 0;
@@ -553,10 +552,32 @@
     }
     // 关口两侧的岩柱（门柱）
     for (const s of [-1, 1]) cuts.push({ prim: { t: 'circle', x: amx + s * 6.4, z: Z1 + 2, r: 2.3 }, mat: MAT.ROCK });
+    // 到挖空的距离（> 0：在挖空外面多远），最多量到 CUT_CAP m（用到它的地方都只比 ≤ 16 m 的阈值）。
+    // 挖空按 8 m 的桶分好（每个挖空登记到外接框外扩 CUT_CAP 盖到的桶里），只算这个点所在桶里的；cuts 变了（长度 / cutsVer）就重分
+    const CUT_CAP = 20, CB = 8, cidx = { n: -1, v: -1, map: null }, cbox = new WeakMap();
+    let cutsVer = 0;
     const cutSd = (x, z) => {
-      let d = 1e9;
-      for (const c of cuts) d = Math.min(d, -primSd(c.prim, x, z));
-      return d; // > 0：在挖空外面多远
+      if (cidx.n !== cuts.length || cidx.v !== cutsVer) {
+        cidx.n = cuts.length;
+        cidx.v = cutsVer;
+        cidx.map = new Map();
+        for (const c of cuts) {
+          let b = cbox.get(c);
+          if (!b) cbox.set(c, (b = primBox(c.prim)));
+          for (let j = Math.floor((b[1] - CUT_CAP) / CB); j <= Math.floor((b[3] + CUT_CAP) / CB); j++) {
+            for (let i = Math.floor((b[0] - CUT_CAP) / CB); i <= Math.floor((b[2] + CUT_CAP) / CB); i++) {
+              const k = i * 65536 + j;
+              let l = cidx.map.get(k);
+              if (!l) cidx.map.set(k, (l = []));
+              l.push(c);
+            }
+          }
+        }
+      }
+      const l = cidx.map.get(Math.floor(x / CB) * 65536 + Math.floor(z / CB));
+      let d = CUT_CAP;
+      if (l) for (const c of l) d = Math.min(d, -primSd(c.prim, x, z));
+      return d;
     };
     // 门：公共边上离挖空最远的点（9 个采样）
     for (const e of edges.values()) {
@@ -830,10 +851,11 @@
     if (gateE) {
       const ra = rooms[rid.get(gateE.a)], rb = rooms[rid.get(gateE.b)], far = ra.order >= rb.order ? ra : rb, gd = gateE.door;
       const a0 = Math.atan2(far.core.x - gd.x, far.core.z - gd.z);
-      for (let t = 0; t < 24 && !checkpoint; t++) {
-        const a = a0 + (t % 2 ? 1 : -1) * Math.ceil(t / 2) * 0.22, d = 9 + (t % 3);
+      // 偏在路一侧：离「关口 → 那一格的芯」这条线 ≥ 3.5 m，不挡路
+      for (let t = 0; t < 32 && !checkpoint; t++) {
+        const a = a0 + (t % 2 ? 1 : -1) * (0.5 + Math.floor(t / 2) * 0.12), d = 9 + (t % 3) * 1.5;
         const x = gd.x + Math.sin(a) * d, z = gd.z + Math.cos(a) * d;
-        if (cutSd(x, z) < 3 || links.some((q) => q !== null && Math.hypot(q.door.x - x, q.door.z - z) < 3)) continue;
+        if (cutSd(x, z) < 3 || segDist(x, z, gd, far.core) < 3.5 || links.some((q) => Math.hypot(q.door.x - x, q.door.z - z) < 4)) continue;
         checkpoint = { x, z, room: far.id, r: 3 };
       }
       if (!checkpoint) return fail('关口后面放不下路标石');
@@ -878,6 +900,7 @@
         ready.sort((p, q) => q.d - p.d);
         const pick = ready[Math.floor(R() * Math.min(3, ready.length))], rm = pick.rm, c = cells[rm.cell];
         for (let i = cuts.length - 1; i >= 0; i--) if (cuts[i].small && Math.hypot(cuts[i].prim.x - c.core.x, cuts[i].prim.z - c.core.z) < 11) cuts.splice(i, 1);
+        cutsVer++;
         for (let i = feats.length - 1; i >= 0; i--) {
           const f = feats[i];
           if ((f.kind === 'tree' || f.kind === 'trunk' || f.kind === 'wall') && Math.hypot(f.x - c.core.x, f.z - c.core.z) < 11) feats.splice(i, 1);
@@ -1235,23 +1258,44 @@
       const bb = g.boundingBox;
       if (bb.max.x - bb.min.x < 60 && bb.max.z - bb.min.z < 60) continue;
       if (m.matrixWorldNeedsUpdate || m.position.lengthSq() > 1e-6 || m.rotation.y !== 0 || m.scale.x !== 1) continue; // 只切没有变换的网格（世界坐标 = 顶点坐标）
-      const buckets = new Map(), vi = (t, k) => (idx ? idx.getX(t * 3 + k) : t * 3 + k);
+      // 直接读 typed array（BufferAttribute 的 getX 每次一个函数调用，十几万个三角形要几十毫秒；map-big：建区时间）。
+      // 两遍：先数每块多少个三角形，再按原来的三角形顺序填；块的先后 = 第一次出现的先后（和原来 Map 的插入顺序一样）
+      if (pos.isInterleavedBufferAttribute || (idx && idx.isInterleavedBufferAttribute)) continue;
+      const PA = pos.array, ps = pos.itemSize, IA = idx ? idx.array : null, tri = new Int32Array(nTri), keyOf = new Map(), cnt = [];
       for (let t = 0; t < nTri; t++) {
-        const a = vi(t, 0), b = vi(t, 1), c = vi(t, 2);
-        const cx = (pos.getX(a) + pos.getX(b) + pos.getX(c)) / 3, cz = (pos.getZ(a) + pos.getZ(b) + pos.getZ(c)) / 3;
-        const k = Math.floor(cx / CH) + ',' + Math.floor(cz / CH);
-        if (!buckets.has(k)) buckets.set(k, []);
-        const L2 = buckets.get(k);
-        L2.push(a, b, c);
+        const a = IA ? IA[t * 3] : t * 3, b = IA ? IA[t * 3 + 1] : t * 3 + 1, c = IA ? IA[t * 3 + 2] : t * 3 + 2;
+        const cx = (PA[a * ps] + PA[b * ps] + PA[c * ps]) / 3, cz = (PA[a * ps + 2] + PA[b * ps + 2] + PA[c * ps + 2]) / 3;
+        const k = Math.floor(cx / CH) * 65536 + Math.floor(cz / CH);
+        let q = keyOf.get(k);
+        if (q === undefined) keyOf.set(k, (q = cnt.length)), cnt.push(0);
+        cnt[q]++;
+        tri[t] = q;
       }
-      if (buckets.size < 3) continue;
-      for (const list of buckets.values()) {
+      if (cnt.length < 3) continue;
+      const big = pos.count > 65535, lists = cnt.map((n) => (big ? new Uint32Array(n * 3) : new Uint16Array(n * 3))), fill = new Int32Array(cnt.length);
+      for (let t = 0; t < nTri; t++) {
+        const q = tri[t], L2 = lists[q];
+        let f = fill[q];
+        L2[f++] = IA ? IA[t * 3] : t * 3;
+        L2[f++] = IA ? IA[t * 3 + 1] : t * 3 + 1;
+        L2[f++] = IA ? IA[t * 3 + 2] : t * 3 + 2;
+        fill[q] = f;
+      }
+      for (const I of lists) {
         const ng = own(new T.BufferGeometry());
         for (const name of Object.keys(g.attributes)) ng.setAttribute(name, g.attributes[name]);
-        const I = pos.count > 65535 ? new Uint32Array(list) : new Uint16Array(list);
         ng.setIndex(new T.BufferAttribute(I, 1));
-        const box = new T.Box3(), p = new T.Vector3();
-        for (const v of list) box.expandByPoint(p.fromBufferAttribute(pos, v));
+        let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+        for (let i = 0; i < I.length; i++) {
+          const o = I[i] * ps, x = PA[o], y = PA[o + 1], z = PA[o + 2];
+          if (x < x0) x0 = x;
+          if (x > x1) x1 = x;
+          if (y < y0) y0 = y;
+          if (y > y1) y1 = y;
+          if (z < z0) z0 = z;
+          if (z > z1) z1 = z;
+        }
+        const box = new T.Box3(new T.Vector3(x0, y0, z0), new T.Vector3(x1, y1, z1));
         ng.boundingBox = box;
         ng.boundingSphere = box.getBoundingSphere(new T.Sphere());
         const cm = new T.Mesh(ng, m.material);
@@ -1548,7 +1592,7 @@
     // 中途路标石（检查点）：摸到以后，倒下就在它旁边站起来（首领战里倒下照旧回场地门外）
     const resp0 = G.respawn;
     G.respawn = function () {
-      const P = G.player, cp = CP.zone === G.state.zone && CP.on ? CP.at : null;
+      const P = G.player, cp = CP.zone === G.state.zone && CP.on ? CP.spawn : null;
       if (cp && !P.respawnAt) P.respawnAt = { x: cp.x, z: cp.z };
       return resp0.apply(this, arguments);
     };
@@ -1587,7 +1631,7 @@
   //    期间建模型（W.makeMob，画面代码）的 Math.random 再换成数数的哨兵（取 G.vr），不吃这只怪的模拟序列；实验室里断言哨兵 0 次、Math.random 已复原。
   // 4. 刷出来的怪按建区时的顺序（planIdx）插进 state.enemies，不是追加到末尾：遍历顺序和「进区全刷」一样，只是少了还没刷的。
   const SPAWN_D = 72, FLUSH_D = 60, PER_STEP = 2;
-  const LZ = { zone: null, members: [], packs: [], left: 0, warm: [], stats: { spawned: 0, vis: 0, restoreFail: 0, maxStepMs: 0, packs: 0 } };
+  const LZ = { zone: null, members: [], packs: [], left: 0, xpK: 1, warm: [], stats: { spawned: 0, vis: 0, restoreFail: 0, maxStepMs: 0, packs: 0 } };
   W.openLazy = LZ;
   function lzReset() {
     LZ.zone = null;
@@ -1612,6 +1656,7 @@
     }
     LZ.zone = zone;
     LZ.members = rec;
+    LZ.xpK = cfgFor(zone.def).xpK || 1;
     const byPack = new Map();
     for (const m of rec) {
       const k = m.opts.pack == null ? 'solo' + m.idx : m.opts.pack;
@@ -1684,6 +1729,7 @@
     }
     if (Math.random !== saved) LZ.stats.restoreFail++;
     for (const k of Object.keys(m.stub)) e[k] = m.stub[k]; // 布怪代码在 spawnMob 之后写的（ambush / packExtra）
+    if (LZ.xpK !== 1) e.xpK = (e.xpK === undefined ? 1 : e.xpK) * LZ.xpK; // 这一区的经验系数（图大了怪多了，出区等级不变）
     e.planIdx = m.idx;
     m.e = e;
     // 按 planIdx 插回原位
@@ -1774,11 +1820,11 @@
   // 建区时（G.spawnZoneMobs）只记下场子；玩家走到 45 m 内才刷（updateEnemies 跳过 > 50 m 的怪，刷出来之前碰不到它）。
   // 刷的时候 Math.random 换成这个场子自己的 mulberry32(种子)（种子在布局里，跟着布局种子走），建模型的画面代码换成数数的哨兵（同怪群懒生成）。
   // 本体是一只精英：体型、生命、伤害、架势按名册放大，名号机制借游荡者的（G.makeWanderer，巡逻的两个端点都是场子中心 = 站着不动），
-  // 拴在场子那一格里；另加一记重砸和半血的连砸（圆形预警）。击败：必定一件稀有 + 精英掉落 + 通货（G.encReward），小地图上的标记变灰
+  // 拴在场子那一格里；另加一记重砸和半血的连砸（圆形预警）。击败：照常走精英的掉落表（物品等级 = 它的等级），另外必定一件稀有 + 通货（rew，G.encReward），小地图上的标记变灰
   const MINI_SPAWN = 45;
   const MZ = { zone: null, list: [], stats: { spawned: 0, killed: 0 } };
   W.openMinis = MZ;
-  const CP = { zone: null, at: null, on: false };
+  const CP = { zone: null, at: null, spawn: null, on: false };
   W.openCheckpoint = CP;
   function mzReset() {
     MZ.zone = null;
@@ -1790,6 +1836,15 @@
     CP.zone = zone;
     CP.at = o && o.checkpoint ? o.checkpoint : null;
     CP.on = false;
+    // 站起来的位置：路标石旁边 1.8–2.6 m 能站的一点（路标石本身有碰撞）
+    CP.spawn = null;
+    if (CP.at) {
+      for (let k = 0; k < 32 && !CP.spawn; k++) {
+        const a = (k / 16) * Math.PI, d = k < 16 ? 1.8 : 2.6, x = CP.at.x + Math.sin(a) * d, z = CP.at.z + Math.cos(a) * d;
+        if (W.walkable(x, z, 0.6)) CP.spawn = { x, z };
+      }
+      if (!CP.spawn) CP.spawn = { x: CP.at.x, z: CP.at.z };
+    }
     if (!o || !o.minis || !o.minis.length) return;
     MZ.zone = zone;
     for (const m of o.minis) {
@@ -1836,7 +1891,8 @@
       e.ent.k = D.size;
       e.ent.body.scale.setScalar(D.size);
       e.xpW = D.xpW;
-      e.encNoLoot = true; // 奖励走 miniWin
+      const xk = cfgFor(zone.def).xpK;
+      if (xk && xk !== 1) e.xpK = xk;
       e.name = D.name;
       e.mini = q;
       G.initBuildUp(e);
