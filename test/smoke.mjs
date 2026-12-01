@@ -28920,9 +28920,10 @@ async function titleSteps() {
     await frames(3);
     const c = await ev(() => ({ off: G.save.quest.off, m: G.world.questMark(), q: G.ui.quest().on }));
     assert(c.off === false && c.m.on && c.q, '再打开应回来：' + JSON.stringify(c));
-    // 第 2 步（打首领）：站在首领场地前一间，门在框里 → 金色细圈（圆上取一点）
+    // 第 2 步（打首领）：站在首领场地前一间，门在框里 → 金色细圈（圆上取一点）。map-big：首领场地在第 3 片（炉口关）
     await qSet({ n: 1 });
     const d = await ev(() => {
+      G.enterZone(0, 0, undefined, 'boss');
       const z = G.state.zone, p = z.path, room = z.rooms[p[p.length - 2]];
       T.tp(room.core.x, room.core.z);
       return { tp: [G.player.x, G.player.z] };
