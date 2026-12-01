@@ -1564,6 +1564,7 @@
 //   停：静音、总音量 0、环境音和音乐都是 0、标签页在后台、AudioContext 没在跑 → 引擎 pause()：没有定时器、没有在响的声部、
 //     区域的图从总线上断开。设置改了（G.audio.apply）、切回前台、AudioContext 状态变了时重新判断，恢复时从新的一小节接上
 //   画质：中 / 低 → lite（见下面的 LITE）；高 → 完整版（各区自己的长混响）
+//   录制音乐：js/music-rec.js（G.musicRec）在每次 step 里决定这一刻是不是由它出声；是的话这里只放环境音
 (function () {
   const G = typeof window !== 'undefined' ? window.G : null;
   if (!G || !window.CinderScore) return;
@@ -1579,7 +1580,7 @@
   const TICK = 200; // ms：调度 + 状态判断的周期
   const BOSS_R = 30, BOSS_HOLD = 12, FIGHT_IN = 4, FIGHT_HOLD = 6;
   const NOC = { dealt: -1e9, taken: -1e9 };
-  const M = { ctx: null, eng: null, mOut: null, aOut: null, lite: null, zone: null, timer: null, I: 0, calm: -1e9, boss: null, active: false, parts: [false, false], seed: 0, ticks: 0, ms: 0, maxMs: 0 };
+  const M = { ctx: null, eng: null, mOut: null, aOut: null, lite: null, zone: null, timer: null, I: 0, calm: -1e9, boss: null, ev: null, active: false, parts: [false, false], seed: 0, ticks: 0, ms: 0, maxMs: 0 };
 
   const quality = () => (G.world && G.world.quality ? G.world.quality() : (G.save && G.save.opts && G.save.opts.quality) || 'high');
   function zoneId() {
@@ -1614,6 +1615,7 @@
     if (mb && (mb.dead || !(mb.hp > 0))) {
       M.boss = null;
       M.calm = now; // 首领倒下：直接回到探索
+      M.ev = 'bosskill'; // 录制音乐（music-rec.js）在这一拍放打死首领的短音乐
       return 0;
     }
     const b = st.boss;
@@ -1647,10 +1649,13 @@
     }
     const L = G.audio.levels();
     const menu = G.ui && ((G.ui.titleOn && G.ui.titleOn()) || (G.ui.storyOn && G.ui.storyOn()));
-    const pm = L.music > 0 && !menu, pa = L.amb > 0;
-    if (pm !== M.parts[0] || pa !== M.parts[1]) E.setParts(pm, pa), (M.parts = [pm, pa]);
+    M.ev = null;
     const I = id ? intensity() : 0;
     if (I !== M.I) (M.I = I), E.setIntensity(I);
+    // 录制音乐（js/music-rec.js）：这一区的循环载好了就由它出声，生成音乐那一路关掉（setParts 0.5 秒淡出）；没载好 / 载不了就照旧
+    const rec = G.musicRec ? G.musicRec.step({ id, I, menu: !!menu, musicOn: L.music > 0, lite, ev: M.ev }) : false;
+    const pm = L.music > 0 && !menu && !rec, pa = L.amb > 0;
+    if (pm !== M.parts[0] || pa !== M.parts[1]) E.setParts(pm, pa), (M.parts = [pm, pa]);
     E.tick();
     const d = performance.now() - t0;
     M.ticks++;
@@ -1671,6 +1676,7 @@
       clearInterval(M.timer);
       M.timer = null;
       if (M.eng) M.eng.pause();
+      if (G.musicRec) G.musicRec.pause();
     }
   }
   G.audio.onStart((ctx) => {
@@ -1682,6 +1688,7 @@
     M.aOut = ctx.createGain();
     M.aOut.gain.value = OUT.amb;
     M.aOut.connect(G.audio.bus('amb'));
+    if (G.musicRec) G.musicRec.init(ctx, M.mOut); // 录制音乐和生成音乐走同一个输出增益（OUT.music）、同一条音乐总线
     if (ctx.addEventListener) ctx.addEventListener('statechange', refresh);
     refresh();
   });
