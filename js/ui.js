@@ -551,8 +551,8 @@
           const sk = G.SKILLS[id];
           const shift = !!(G.input.keys.ShiftLeft || G.input.keys.ShiftRight);
           if (sk.kind === 'aura') slotFx(s, s.aoff ? 'deny' : 'ready', s.aoff ? '保留不足' : '', now); // 光环：按了也只是亮一下，提示它一直生效（保留放不下时说明为什么没生效）
-          else if (sk.kind === 'summon' && !shift) slotFx(s, 'ready', '', now); // 召唤：按键是自动召唤的开关，不是施放
           else if (blk) slotFx(s, 'deny', blk.why === 'cls' ? '职业用不了' : '武器不对', now);
+          else if (sk.kind === 'summon' && !shift) slotFx(s, 'ready', '', now); // 召唤：按键是自动召唤的开关，不是施放
           else if (i === W_SLOT && rw && !rw.gauge.full) slotFx(s, 'deny', rw.gauge.name + '未满', now); // 远程武器的 R 要量表灌满
           else if (left > 0.15) slotFx(s, 'deny', '冷却中', now);
           else if (na) slotFx(s, 'deny', blood ? '生命不足' : '魔力不足', now);
@@ -606,7 +606,7 @@
         s.casting = casting;
         s.el.classList.toggle('casting', casting);
       }
-      const auto = i !== W_SLOT && !!id && G.SKILLS[id].kind === 'summon' && G.autoSummonOn(id);
+      const auto = i !== W_SLOT && !!id && G.SKILLS[id].kind === 'summon' && G.autoSummonOn(id) && !blk; // 变灰的不补，也不转光圈
       if (auto !== s.auto) {
         s.auto = auto;
         s.el.classList.toggle('auto', auto);
@@ -2640,6 +2640,8 @@
     const rate = G.skillRate(ctx); // 含命中时的顿帧，受冷却限制，和实际打出来的节奏一致
     const blood = G.player.S.bloodMagic > 0;
     const socks = S.sockets[id] || [null, null, null];
+    // 职业（class-d2）：放不出来的宝石变灰，写明原因（别的职业的：改选到能用的职业就恢复）
+    const blk = G.castBlock ? G.castBlock(id) : null;
 
     let binds = '';
     for (let i = 0; i < 4; i++) {
@@ -2697,7 +2699,7 @@
         bits.push('焰蓄 ' + pm.charge.max + ' 点：坠焰 ' + fmt1(pm.meteor.mult) + ' 倍 / 半径 ' + fmt1(pm.meteor.radius) + '，灼链 ' + fmt1(pm.beam.dur) + ' 秒 × 每跳 ' + fmt1(pm.beam.mult) + ' 倍');
       }
       if (mi.dps > 0) bits.push((mi.cap > 1 ? '满员秒伤约 ' : '秒伤约 ') + fmtInt(mi.dps) + (pm ? '（单体）' : ''));
-      note = '<div class="sk-mnote"><i></i>' + bits.join(' · ') + '</div>' + inheritNote(ctx) + (tower ? '' : autoRow(id));
+      note = '<div class="sk-mnote"><i></i>' + bits.join(' · ') + '</div>' + inheritNote(ctx) + (tower || blk ? '' : autoRow(id)); // 变灰的召唤宝石不给自动召唤开关
     } else if (sk.kind === 'imbue') {
       // 装填（imbue）：开关，不打人；卡片上是附带的元素伤害、保留和这种装填的效果
       const I = sk.imbue, add = I.add + I.addLv * ((G.skillLvl(id) || 1) - 1), on = G.imbueOn && G.imbueOn() === id;
@@ -2848,8 +2850,6 @@
       // 攻击技能：伤害取自手里的武器
       if (ctx.attack) note = attackNote(ctx) + note;
     }
-    // 职业（class-d2）：放不出来的宝石变灰，写明原因（别的职业的：改选到能用的职业就恢复）
-    const blk = G.castBlock ? G.castBlock(id) : null;
     const lockLine = blk ? '<div class="sk-lock"><i></i>' + blk.text + '</div>' : '';
     const vn = sk.vname ? '<i class="sk-vn">' + sk.vname + '</i>' : '';
     const P = {
