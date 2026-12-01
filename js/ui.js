@@ -1678,7 +1678,7 @@
     );
   }
   // 渊契图鉴（排在烬铸后面）：13 件普通渊契 + 2 件巅峰专属（G.RELIC_CODEX，巅峰的排在最后），拾到过的显示名字、图标和最高完美度；没拾到的是基底的暗剪影。
-  // 每件写来源（首领 / 异兆 / 烈印 / 熄烛者；来源还没开放时写「尚未开放」）和保底进度（烈印两件共用一份，巅峰两件共用 save.pinnacle.pity）
+  // 每件写来源（首领 / 异兆 / 烈印 / 熄烛者；来源还没开放时写「尚未开放」；在某个首领烈印组里的补一句，见 G.RELIC_SEAL_BOSS）和保底进度（烈印两件共用一份，巅峰两件共用 save.pinnacle.pity）
   function relicCodexHtml() {
     const U0 = G.save.relic || { found: {}, best: {}, pity: {} };
     const U = Object.assign({}, G.codexView ? G.codexView().relic : U0, { pity: U0.pity || {} });
@@ -1694,7 +1694,11 @@
       const max = pin ? D.pinnacle.pity : G.relicPityMax(key);
       const n = pin ? (G.save.pinnacle && G.save.pinnacle.pity) || 0 : U.pity[key] || 0;
       const open = pin || !!D.src[R.src];
-      const src = R.src === 'boss' ? esc(G.BOSSES[R.boss].name) + '（轮回 1 起）' : R.src === 'enc' ? '异兆「' + esc(G.RELIC_ENC_NAME[R.enc] || R.enc) + '」' : pin ? esc(G.BOSSES.snuffer.name) + '（巅峰，首杀必掉）' : '烈印下击杀首领';
+      // 烈印来源按 RELIC_DROP.seal.pool 生成：烈印专属的写「烈印下击杀<首领>」，首领 / 异兆那几件补一句（烈印开着时）
+      const sealBy = (G.RELIC_SEAL_BOSS && G.RELIC_SEAL_BOSS[id]) || [];
+      const sealNames = sealBy.map((k) => esc(G.BOSSES[k].name)).join('、');
+      const alsoSeal = R.src !== 'seal' && sealBy.length && D.src.seal ? '；烈印下击杀' + sealNames + '也可能掉' : '';
+      const src = (R.src === 'boss' ? esc(G.BOSSES[R.boss].name) + '（轮回 1 起）' : R.src === 'enc' ? '异兆「' + esc(G.RELIC_ENC_NAME[R.enc] || R.enc) + '」' : pin ? esc(G.BOSSES.snuffer.name) + '（巅峰，首杀必掉）' : '烈印下击杀' + (sealNames || '首领')) + alsoSeal;
       const icon = found ? IC.item({ slot: R.slot, baseIdx: R.base, baseName: '', rarity: 4, rq: id }) : IC.item({ slot: R.slot, baseIdx: R.base, baseName: G.BASES[R.slot][R.base].names[2], rarity: 0 });
       rows +=
         '<div class="cx-row rq' + (pin ? ' pin' : '') + (found ? ' found' : '') + '" data-rq="' + id + '">' +
