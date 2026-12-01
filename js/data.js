@@ -2296,8 +2296,8 @@
     {
       id: 'ash', name: '灰烬荒原', level: 1, elem: 'fire', boss: 'golem',
       fog: 0x1c130f, voidc: 0x130d0b, path: 0x7a6252, rock: 0x4b3a33, accent: 0xff6a2a, sky: 0xffc9a0,
-      // map-big：灰烬荒原的怪按地貌配（火与灰）：游魂、爆裂虫、熔渣巨躯（巨躯）、余烬投手（暂用喷吐者的模型，等新模型）。mobName：这一区里的叫法
-      mobs: ['husk', 'husk', 'bomber', 'brute', 'spitter'], mobName: { brute: '熔渣巨躯', spitter: '余烬投手' }, desc: '烧光了的荒地。',
+      // map-big：灰烬荒原的怪按地貌配（火与灰）：游魂、爆裂虫、熔渣巨躯（巨躯）、余烬投手（monsters-ai 的新模型，进区时按需载 mob-emberthrower 包）。mobName：这一区里的叫法
+      mobs: ['husk', 'husk', 'bomber', 'brute', 'emberthrower'], mobName: { brute: '熔渣巨躯' }, desc: '烧光了的荒地。',
     },
     {
       id: 'frost', name: '霜骨沼泽', level: 5, elem: 'cold', boss: 'weaver',

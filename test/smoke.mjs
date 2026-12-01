@@ -1517,7 +1517,7 @@ async function mainBody() {
     assert(r.awake0 === 0, '有 ' + r.awake0 + ' 只远处的怪醒着');
     assert(r.badPos === 0, r.badPos + ' 只怪生成在不可行走的位置');
     assert(r.nearStart === 0, '起点 12 以内有 ' + r.nearStart + ' 只怪');
-    assert(r.types.every((t) => ['husk', 'spitter', 'brute', 'bomber'].includes(t)), '灰烬荒原出现了不该有的怪：' + r.types); // map-big：灰烬荒原的怪表加了爆裂虫
+    assert(r.types.every((t) => ['husk', 'emberthrower', 'brute', 'bomber'].includes(t)), '灰烬荒原出现了不该有的怪：' + r.types); // map-big：灰烬荒原的怪表加了爆裂虫，喷吐者换成余烬投手（monsters-ai 的新怪）
     assert(r.packAwake && r.packN >= 2, '靠近后怪群没有整群苏醒');
     assert(r.inScene && r.p.ok && r.p.x > 0 && r.p.x < r.w && r.p.y > 0 && r.p.y < r.h, '怪物不在画面内：' + JSON.stringify(r.p));
     assert(r.fr.mean > 6, '画面过暗');
