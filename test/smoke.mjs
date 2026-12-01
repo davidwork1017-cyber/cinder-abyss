@@ -1753,17 +1753,18 @@ async function mainBody() {
     return '着地滑动 ' + Object.entries(r.slip).map(([k, v]) => k + ' ' + v.toFixed(3)).join('，') + ' 米 / 秒；倒地位移 ' + r.death.map((d) => d.disp.toFixed(3)).join(' / ') + ' 米；蓄力前腿抬 ' + r.wind.front.map((v) => v.toFixed(2)).join(' / ') + ' 米';
   });
 
-  await step('新怪（monsters-ai）：余烬投手 / 溺骨者 / 渊铠卫 / 铜壳哨兵 / 雷鬣 / 冰壳蟾 / 熔岩蠕虫的模型包按需加载（启动时不加载）、包没到先借外观后原地换、按画质挑档、动作齐全、面数在预算内', async () => {
+  await step('新怪（monsters-ai）：余烬投手 / 溺骨者 / 渊铠卫 / 铜壳哨兵 / 雷鬣 / 冰壳蟾 / 熔岩蠕虫的模型包按需加载（启动时只载启动所在区的怪表要的）、包没到先借外观后原地换、按画质挑档、动作齐全、面数在预算内', async () => {
     const r = await ev(async () => {
       const W = G.world, A = G.assets, kinds = W.mobKinds(), lo = W.quality() === 'low';
-      const out = { kinds, q: W.quality(), boot: {}, info: {}, ents: {}, swap: null, errs: [] };
+      // map-big：启动所在的灰烬荒原怪表里有余烬投手，它的包跟着这一区一起载（区域的怪表要的包进区就要）；其余新怪启动时不载
+      const out = { kinds, q: W.quality(), boot: {}, info: {}, ents: {}, swap: null, errs: [], bootKinds: W.defMobKinds(G.ZONES[0]) };
       const charsModels = Object.keys(((window.CA_ASSETS || {}).chars || {}).models || {});
       for (const k of kinds) {
         const pack = W.mobModelInfo(k).pack;
         out.boot[k] = { known: A.known(pack), loaded: A.settled([pack]) || A.loading(pack), inChars: charsModels.includes('ai' + k + '_hi') || charsModels.includes('ai' + k + '_lo'), def: G.MOBS[k] && G.MOBS[k].ai };
       }
-      // 包没到时借外观：先建一只余烬投手（借游魂的骨架），包到了以后闲着的时候原地换成自己的模型
-      const early = W.makeMob('emberthrower', 0xff8844, false);
+      // 包没到时借外观：先建一只溺骨者（借游魂的骨架），包到了以后闲着的时候原地换成自己的模型（map-big：余烬投手的包启动时已经跟着灰烬荒原载好，改用溺骨者）
+      const early = W.makeMob('drownbone', 0xff8844, false);
       W.setEnt(early, 0, 0, 0);
       const before = early.rig.cModel;
       await W.mobNeed(kinds);
@@ -1796,7 +1797,8 @@ async function mainBody() {
     assert(r.kinds.sort().join() === 'abyssguard,bronzesentry,drownbone,emberthrower,icetoad,lavaworm,stormhyena', '新怪的种类不对：' + r.kinds);
     for (const k of r.kinds) {
       const b = r.boot[k], i = r.info[k], e = r.ents[k];
-      assert(b.known && !b.loaded && !b.inChars, k + '：模型包应当登记了、但启动时没有加载、也不在 chars 包里：' + JSON.stringify(b));
+      const inBoot = r.bootKinds.includes(k);
+      assert(b.known && b.loaded === inBoot && !b.inChars, k + '：模型包应当登记了、' + (inBoot ? '跟着启动所在的区一起加载' : '启动时没有加载') + '、也不在 chars 包里：' + JSON.stringify(b));
       assert(['melee', 'ranged', 'slam', 'blink'].includes(b.def), k + '：AI 类型应当是现有的一种：' + b.def);
       assert(i.hi && i.lo && i.hi.tris <= 3000 && i.lo.tris <= 2000 && i.lo.tris < i.hi.tris, k + '：两档模型的面数不对：' + JSON.stringify([i.hi && i.hi.tris, i.lo && i.lo.tris]));
       assert(i.hi.bones.join() === i.lo.bones.join(), k + '：两档的骨骼不是同一组');
@@ -1807,7 +1809,7 @@ async function mainBody() {
       // 面数（含眼睛等附加零件）：高档 ≤ 3000 + 附件、低档 ≤ 2000 + 附件
       assert(e.tris <= (r.q === 'low' ? 2000 : 3000) + 64, k + '：实体面数超预算：' + e.tris);
     }
-    assert(r.swap.before === (r.q === 'low' ? 'aihusk_lo' : 'aihusk_hi') && r.swap.queued && r.swap.after === 'aiemberthrower' + (r.q === 'low' ? '_lo' : '_hi') && !r.swap.pending, '包没到时没有先借游魂外观再原地换：' + JSON.stringify(r.swap));
+    assert(r.swap.before === (r.q === 'low' ? 'aihusk_lo' : 'aihusk_hi') && r.swap.queued && r.swap.after === 'aidrownbone' + (r.q === 'low' ? '_lo' : '_hi') && !r.swap.pending, '包没到时没有先借游魂外观再原地换：' + JSON.stringify(r.swap));
     return r.kinds.map((k) => k + ' ' + r.info[k].hi.tris + '/' + r.info[k].lo.tris + ' 实体 ' + r.ents[k].tris).join('，');
   });
 
@@ -14055,8 +14057,8 @@ async function mainBody() {
   // 开放式地图（第 1 区默认）的首领场地：熔渣巨像在区域自己的场地里打 15 秒（种子 808 / 1111 的布局），局面 + 取随机数次数的指纹逐位不变。
   // 和上面的指纹同一套哈希（玩家、敌人、弹幕、预警圈 + 取随机数次数）；场地边上懒生成出来的怪也算在局面里。期望值在 map-open 上量的，换外观不许动到模拟
   const OPEN_FP = {
-    808: { hash: '3e252f5f', calls: 177, secs: 'd6ddc3ca,b157542d,504f3600,ed9e2246,ff0ead23,673dca4f,ab455831,23faa52f,828b4f13,36732a08,2cca8e78,c5f02d7a,66961e1a,740c8331,1e32913e'.split(',') }, // map-big 5dcb589 上量的（首领在灰烬荒原的第 3 片炉口关；之前 map-big 20f8b3a 时是 80462bc4 / 190，map-open 64fa2b8 时是 f04e0f0f / 185）
-    1111: { hash: '290cab7a', calls: 194, secs: '945216bd,ac87c178,f5cf3780,c45c5f6b,10a5f9d3,4b557223,50d9d114,f3ae16e4,4bbfa18b,25abfef7,d27641cd,4514bb38,54d383de,d0bb3789,0b78cb9d'.split(',') }, // map-big 5dcb589 上量的（之前 a73c4838 / 181，map-open aa4072b 时是 dc0b247f / 182）
+    808: { hash: '2e37b8b9', calls: 177, secs: '737c8f99,4f83daae,20203c19,aa3ea2c1,5a737ccc,d33a369a,69460cb8,87d922bc,4f0e996a,708c6e63,5e96992d,d7543bcb,bdcf1e59,aed50b62,ebea9133'.split(',') }, // map-big e173987 上量的：灰烬荒原的怪表把喷吐者换成余烬投手（emberthrower）以后，首领区里的怪种变了（只回退这一行就回到 5dcb589 的 3e252f5f / 177，二分确认）
+    1111: { hash: '0c2c519b', calls: 194, secs: '388b46c4,3c015867,bdcb3fc7,48e97810,b94864da,dc9188e6,7d131753,e820b893,fc630528,40e4f126,72c01cde,68c4d657,f40e0325,14a711b8,85e164f8'.split(',') }, // map-big e173987 上量的（同上；5dcb589 时 290cab7a / 194）
   };
   await step('首领指纹（开放式地图）：熔渣巨像在开放式地图的首领场地里（布局种子 808 / 1111）固定种子打 15 秒，局面和取随机数次数逐位不变', async () => {
     const KEY = 'cinder-abyss-save-v1';
@@ -24514,11 +24516,13 @@ async function mainBody() {
       const wm = document.querySelector('.wmap'), im = wm.querySelector('.wm-bg'), r = im.getBoundingClientRect();
       im.__mark = 1;
       const ell = wm.querySelector('.wm-reg:not(.locked) ellipse');
+      // 重画前先量（重画以后这个框就换掉了）
+      const cw = wm.clientWidth, ch = wm.clientHeight, fill = getComputedStyle(ell).fillOpacity;
       // 重画：点另一个地点（桌面右边换卡片，地图整页重画）
       const n = [...document.querySelectorAll('.wm-node')].find((b) => !b.classList.contains('sel'));
       n.click();
       const im2 = document.querySelector('.wmap .wm-bg');
-      return { st: G.ui.wmBgState(), nw: im.naturalWidth, nh: im.naturalHeight, w: r.width, h: r.height, cw: wm.clientWidth, ch: wm.clientHeight, fill: getComputedStyle(ell).fillOpacity, same: !!(im2 && im2.__mark), one: document.querySelectorAll('.wm-bg').length };
+      return { st: G.ui.wmBgState(), nw: im.naturalWidth, nh: im.naturalHeight, w: r.width, h: r.height, cw, ch, fill, same: !!(im2 && im2.__mark), one: document.querySelectorAll('.wm-bg').length };
     });
     const opened = await reqs();
     const b = await ev(() => { G.ui.open('inv'); const x = G.ui.wmBgState(); G.ui.open('map'); const y = G.ui.wmBgState(); G.ui.close(); const z = G.ui.wmBgState(); return { inv: x, map: y, closed: z }; });
