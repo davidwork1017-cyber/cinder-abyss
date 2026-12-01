@@ -28892,7 +28892,8 @@ async function titleSteps() {
       return { m, t, pp, tp, px: m.on ? G.world.minimapPixel(m.x, m.y) : null, info: G.world.minimapInfo(), q: G.ui.quest().on };
     });
     assert(a.t.kind === 'gate' && a.m.on && !a.m.edge && Math.abs(a.m.x - a.tp.x) < 1 && Math.abs(a.m.y - a.tp.y) < 1, '第 1 步：目标（出口前守关的）在框里应画细圈、圈心在目标上：' + JSON.stringify(a));
-    const ringA = await ev((m) => [G.world.minimapPixel(m.x + 9, m.y), G.world.minimapPixel(m.x - 9, m.y), G.world.minimapPixel(m.x, m.y + 9), G.world.minimapPixel(m.x, m.y - 9)], a.m);
+    // 每个方向在半径 8–10 px 上取，留最亮的那一个（整张图放得下时小地图的比例和截取模式不同，半径 9 正好落在抗锯齿的边上）
+    const ringA = await ev((m) => [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => [8, 9, 10].map((r) => G.world.minimapPixel(m.x + dx * r, m.y + dy * r)).reduce((a, b) => (b && (!a || b[0] + b[1] > a[0] + a[1]) ? b : a), null)), a.m);
     assert(ringA.filter(isGold).length >= 3, '细圈上应取到金色：' + JSON.stringify(ringA));
     // 设置里的开关（B4a：从地图页挪进设置的「拾取」一组）：点掉
     await openSettings();

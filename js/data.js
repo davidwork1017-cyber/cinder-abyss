@@ -2328,7 +2328,7 @@
           cfg: {
             fw: [120, 128], fh: [148, 158], mesa: 0.2, ridges: 2, camps: 3, exit: true,
             bars: [{ kind: 'lava', hw: [2.2, 2.8], cross: [2, 3], ditch: true }],
-            clutter: [0.12, 0.26, 0.48, 1], chimney: 0.45, // 小障碍：岩块 / 枯树 / 焦木 / 残墙的累积几率（这一片残墙多）；残墙旁边立烟囱的几率
+            clutter: [0.12, 0.26, 0.48, 1], chimney: 0.45, houses: [7, 10], // 小障碍：岩块 / 枯树 / 焦木 / 残墙的累积几率（这一片残墙多）；残墙旁边立烟囱的几率；废屋几座
             minis: { n: [1, 2], gate: true, roster: ['ash_sac', 'ash_oath', 'ash_smith'] },
           },
         },

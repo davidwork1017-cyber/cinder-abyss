@@ -4020,14 +4020,15 @@
       const line = (prev ? [prev] : []).concat(pts);
       if (line.length > 1) svg += '<polyline points="' + line.map((p) => p[0] + ',' + p[1]).join(' ') + '" class="wm-path' + (s.locked ? ' locked' : '') + '"/>';
       prev = pts[pts.length - 1];
-      labels += '<span class="wm-rname' + (s.locked ? ' locked' : '') + '" style="left:' + cx + '%;top:' + (cy - ry + 1.5) + '%">' + z.name + (s.cleared ? '<em>已通关</em>' : '') + '</span>';
+      // 区域名写在底的上沿外面（不压地点）；只有一片的区域地点不再写一遍名字
+      labels += '<span class="wm-rname' + (s.locked ? ' locked' : '') + '" style="left:' + cx + '%;top:' + Math.max(0.5, cy - ry - 5) + '%">' + z.name + (s.cleared ? '<em>已通关</em>' : '') + '</span>';
       list.forEach((A, a) => {
         const st = areaState(i, a, tier), p = pts[a], key = i + ':' + a;
         const quest = !!(qs && qs.zone === z.id && ((qs.kind === 'in' && a === 0) || ((qs.kind === 'gate' || qs.kind === 'boss') && st.boss)));
         nodes +=
           '<button type="button" tabindex="-1" class="wm-node' + (st.lit ? ' lit' : '') + (st.open ? '' : ' shut') + (st.boss ? ' boss' : '') + (st.here ? ' here' : '') + (sel === key ? ' sel' : '') + (quest ? ' q-dot' : '') + '"' +
           ' data-act="wsel" data-key="' + key + '" style="left:' + p[0] + '%;top:' + p[1] + '%;' + zoneVars(z) + '"' + (touchOn() ? ' data-tip="zone:' + i + ':' + tier + '"' : quest ? ' data-tip="txt:主线要去这里"' : '') + '>' +
-          '<i class="wm-dot"></i><span class="wm-name">' + (n > 1 ? A.name : z.name) + '</span></button>';
+          '<i class="wm-dot"></i>' + (n > 1 ? '<span class="wm-name">' + A.name + '</span>' : '') + '</button>';
       });
     });
     // 余烛殿

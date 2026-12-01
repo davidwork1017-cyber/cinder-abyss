@@ -695,6 +695,50 @@
         rm.tags.push('ruin');
       }
     }
+    // 11b. 废屋（C.houses = [最少, 最多]，焦木村）：几座塌了的屋子，每座 2–3 段残墙围出一个角 / 一个口字少一边，墙角立一根烟囱。
+    //      离门、门到格子芯的连线、起点、挖空都留出余地（不挡路、不卡寻路），用第 1 区原来的残墙 / 烟囱外观
+    if (C.houses) {
+      const want = C.houses[0] + Math.floor(R() * (C.houses[1] - C.houses[0] + 1));
+      const order = L.shuffleR(live.filter((c) => c !== sc && c !== bc).map((c) => c.id), R);
+      let made = 0;
+      for (const cid of order) {
+        if (made >= want) break;
+        const c = cells[cid], ds = doorsOf(cid);
+        for (let t = 0; t < 12; t++) {
+          const a = R() * TAU, d = rnd(0.25, 0.7) * c.inR, hx = rnd(2.4, 3.4), hz = rnd(2.0, 2.9), ang = R() * TAU;
+          const cx = c.site.x + Math.sin(a) * d, cz = c.site.z + Math.cos(a) * d;
+          const ca = Math.cos(ang), sa = Math.sin(ang);
+          const P2 = (lx, lz) => ({ x: cx + lx * ca + lz * sa, z: cz - lx * sa + lz * ca });
+          // 四条边：中点、半长、朝向（局部 x / z 轴）。留 2–3 条，每条砍掉一截（塌了的口子）
+          const sides = [
+            { m: P2(0, hz), h: hx, a: ang + Math.PI / 2 }, { m: P2(0, -hz), h: hx, a: ang + Math.PI / 2 },
+            { m: P2(hx, 0), h: hz, a: ang }, { m: P2(-hx, 0), h: hz, a: ang },
+          ];
+          const keep = L.shuffleR(sides.slice(), R).slice(0, 2 + (R() < 0.5 ? 1 : 0));
+          const segs = keep.map((sd) => {
+            const k = rnd(0.45, 0.85), off = (1 - k) * sd.h * (R() < 0.5 ? -1 : 1);
+            return { x: sd.m.x + Math.sin(sd.a) * off, z: sd.m.z + Math.cos(sd.a) * off, hz: sd.h * k, ang: sd.a };
+          });
+          const corner = P2(hx * (R() < 0.5 ? -1 : 1), hz * (R() < 0.5 ? -1 : 1));
+          // 沿每段墙取 5 个点 + 烟囱：都在格子里、在挖空外 0.8 m（烟囱 1.8 m）、离起点 14 m、离门 3.5 m、离「门 → 格子芯」的连线 1.8 m、离格子芯 2 m
+          const pts = [];
+          for (const q of segs) for (let k = -2; k <= 2; k++) pts.push({ x: q.x + Math.sin(q.ang) * q.hz * (k / 2), z: q.z + Math.cos(q.ang) * q.hz * (k / 2), r: 0.8 });
+          pts.push({ x: corner.x, z: corner.z, r: 1.8 });
+          const ok = pts.every((q) => inPoly(c.P, q.x, q.z) && cutSd(q.x, q.z) > q.r && Math.hypot(q.x - start.x, q.z - start.z) > 14 &&
+            ds.every((dd) => Math.hypot(dd.x - q.x, dd.z - q.z) > 3.5 && segDist(q.x, q.z, c.core, dd) > 1.8) && Math.hypot(q.x - c.core.x, q.z - c.core.z) > 2);
+          if (!ok) continue;
+          for (const q of segs) {
+            cuts.push({ prim: { t: 'rbox', x: q.x, z: q.z, hx: 0.42, hz: q.hz, ang: q.ang, round: 0.1 }, mat: MAT.WALL, small: true });
+            feats.push({ kind: 'wall', x: q.x, z: q.z, ang: q.ang, hx: 0.42, hz: q.hz });
+          }
+          cuts.push({ prim: { t: 'circle', x: corner.x, z: corner.z, r: 1.0 }, mat: MAT.WALL, small: true });
+          feats.push({ kind: 'chimney', x: corner.x, z: corner.z, ang: ang + rnd(-0.3, 0.3), r: 1.0 });
+          rooms[rid.get(cid)].tags.push('ruin');
+          made++;
+          break;
+        }
+      }
+    }
     // 12. 连接（房间图）
     for (const e of edges.values()) {
       if (!e.door || e.block || !cells[e.a].alive || !cells[e.b].alive) continue;
@@ -926,7 +970,7 @@
         cutsVer++;
         for (let i = feats.length - 1; i >= 0; i--) {
           const f = feats[i];
-          if ((f.kind === 'tree' || f.kind === 'trunk' || f.kind === 'wall') && Math.hypot(f.x - c.core.x, f.z - c.core.z) < 11) feats.splice(i, 1);
+          if ((f.kind === 'tree' || f.kind === 'trunk' || f.kind === 'wall' || f.kind === 'chimney') && Math.hypot(f.x - c.core.x, f.z - c.core.z) < 11) feats.splice(i, 1);
         }
         rm.tags.push('mini');
         const r = Math.min(10, Math.max(7, pick.d - 0.5));
