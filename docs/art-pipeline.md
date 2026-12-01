@@ -280,3 +280,15 @@ npm run build:art && git status --short assets/ca js/assets   # 没有输出 = �
 - 包要在建主角骨架之前就到，所以 `index.html` 同步引入；包里缺哪一种，那一种照旧用脚本件。
 
 烬骸仆从的剑和盾（ai3d-enemies）也走这条流程：`ca/aithrall_sword`、`ca/aithrall_shield`（各带 `_lo`），打进单独的 `kit-aithrall` 包，不搭 `kit-aiwpn`。`world.js` 的 `athGear` 把剑烘进仆从的右手（握把沿 +z、刃面竖着，和原来的脚本件一样），盾烘进左前臂外侧（盾面朝 +x）；高 / 中画质用 hi，低画质用 lo。源模型没有发光的部分，发光壳按位置补：刃中线一道（`b.x`，随元素变色），盾心一块（`b.g`，魂火青）。四件不全或 `window.CA_OLD_ENEMY = true` 时照旧建脚本件。
+
+## 区域重做的新怪（monsters-ai）
+
+七种新怪的模型来自用户的文生图 → 图生 3D（TRELLIS.2），许可证和来源记录的规矩同上，配置都在 `art/ai/enemy/`，生成物在 `assets/ai/<种>/`（`<种>.glb` 高 / 中画质、`<种>_lo.glb` 低画质、`provenance.json`）。每种单独打一个包 `js/assets/mob-<种>.js`（`tools/asset-sources.json` 里的 `mobs` 表），不在启动的 chars 包里：`world.js` 的 `mobNeed` 在进区（`def.mobs` / `def.roster` / `def.areas[].mobs` 里有它）、预取下一区、刷到它的时候才要包；包没到时先借现有的外观，包到了闲着的时候原地换（和首领包同一个办法）。实验室和测试用 `G.debug.newMob(种, x, z)`。
+
+| 种 | 工具 | 骨架 / 权重 | 备注 |
+| --- | --- | --- | --- |
+| 余烬投手 `e03`、溺骨者 `d01`、渊铠卫 `a03` | `art/ai/hero_rig.py` | 游魂的 41 根标准骨骼（`hero_fit.py` 拟合，骨架文本交给 Windows 那边跑 UniRig，蒙的是原始源网格），hybrid 权重 | `parts`：背篓 / 塔盾按包围盒切下来，整块绑 `spine_03` / `hand_r`，单独减面（`remesh` = 先加厚再按体素重建）；`shape.inflate`：沿法线鼓胀；`arm_radius`：拟合手臂时不看挂在手臂上的水草和宽袖；`glow`：发光面单独一个图元 `AIGlow` |
+| 铜壳哨兵 `s03` | `art/ai/prop_rig.py` | 刚性：底座 `pelvis`、炮塔 `spine_03`、两门炮 `upperarm_l / _r`、雷晶 `Head`，不用 UniRig | `turn`：炮绕炮根转到朝前；游戏端 `sentryRig` |
+| 冰壳蟾 `t02`、雷鬣 `h01`、熔岩蠕虫 `w02` | `art/ai/creature_rig.py` | 骨架写在配置里（单位化坐标，`snap` 贴到附近网格的中心；蠕虫的骨链沿身体中线按弧长放），权重按到骨段的距离、各骨骼只管 `mask` 里的那一块，不用 UniRig | 游戏端 `creatureRig`（关节和骨骼同名）+ 各自的程序化动作 |
+
+重新生成（devbox 上包一层 `cc-slot batch`）：`blender -b --factory-startup --python-exit-code 1 --python art/ai/<工具>.py -- --spec art/ai/enemy/<名>.json --out <目录> --ship assets/ai/<种>`，再 `node tools/pack-assets.mjs`。源文件在私有的 cinder-ai-src（`CA_AI_ROOT`），sha256 和配置里记的对不上就报错。check-art 的 `checkAiMobs` 查：sha256 和来源记录一致、包里就是这几份、不在 chars 包里、`art/budgets.json` 的 `mob` 预算（高 3000、低 2000）、人形的骨骼集合和游魂一样、每顶点 ≤ 4 根骨骼且和为 1、一角一色、来源记录里没有机器路径；拓扑：带符号的体积 > 0（法线朝外）、非流形边不超过 `mob.nonmanifold_max`、开口边不超过全部边的 `mob.open_max`（切件留下的开口在减面前后各补一遍，`hero_rig.decimate(fill=True)`）。补不严的种登记在 `mob.double`（写明原因：余烬投手的单层布、铜壳哨兵的炮根切面），游戏里用双面材质（`AI_MOB.double`）。

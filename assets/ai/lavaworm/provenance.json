@@ -1,0 +1,385 @@
+{
+ "_comment": "熔岩蠕虫的 AI 生成外观（monsters-ai，w02）的来源记录。源 GLB、概念图都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/creature_rig.py 按 art/ai/enemy/w02.json 生成 lavaworm.glb（高 / 中画质）和 lavaworm_lo.glb（低画质），权重是脚本算的（到骨段的距离，不用 UniRig），pack-assets 打进 js/assets/mob-lavaworm.js（按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。",
+ "source": {
+  "name": "enemy-lavaworm-02",
+  "file": "models/enemy-lavaworm-02/model.glb",
+  "sha256": "67e036a0e66de998bc838b79744fe5e62e674e01c24919213365f1db23d2ce52",
+  "committed": false,
+  "concept_image": {
+   "file": "models/enemy-lavaworm-02/concept.png",
+   "sha256": "d47a56e11d53963ea49b8863b33e2dd881eb21d1863c8def3c1d1e8c7a3236cc",
+   "committed": false,
+   "use": "没有用（只用源 GLB 的反照率）"
+  }
+ },
+ "generation": {
+  "prompt": "Stylized low-poly toon game enemy, a single huge segmented worm-like creature, original design, three-quarter side view, the whole long body lying on the ground in a gentle S-curve so every segment is visible, the front third raised up off the ground, plain white background. Body made of about ten thick ring segments of overlapping angular dark basalt-grey armour plates (mid grey with lighter edges, not black), with bright orange-yellow molten flesh visible in the joints between the rings. A blunt armoured head with a round mouth ringed by short stubby rock teeth, no eyes. The body tapers slightly toward a blunt tail end. Chunky solid shapes, strong simple silhouette. Matte, clean flat colour blocks, soft simple shading, mid-tone colours (not black), no text, no logos, no emblems, no effects, no lightning, no sparks, no rider, no saddle, no background.",
+  "negative_prompt": null,
+  "seed": 2363,
+  "text_to_image": {
+   "model": "Z-Image Turbo",
+   "weights": [
+    "z_image_turbo_int8_convrot.safetensors",
+    "qwen_3_4b_fp8_mixed.safetensors",
+    "ae.safetensors"
+   ]
+  },
+  "image_to_3d": {
+   "model": "TRELLIS.2",
+   "weights": [
+    "birefnet.safetensors",
+    "dino_v3_L_naf_fp32.safetensors",
+    "moge_2_vitl_normal_fp16.safetensors",
+    "trellis_2_int8_convrot.safetensors",
+    "trellis_2_shape_vae_bf16.safetensors",
+    "trellis_2_texture_vae_bf16.safetensors"
+   ]
+  },
+  "target_faces": 60000,
+  "texture_size": 1024,
+  "comfyui_version": "0.43.0",
+  "generated_at": "2026-12-01T03:10:17-0800",
+  "comfyui": {
+   "repo": "https://github.com/Comfy-Org/ComfyUI",
+   "release": "v0.43.0 (windows portable, nvidia)",
+   "commit": "426f5eea52a7ece1dd599fff4cb6cd1f352ddd24",
+   "license": "GPL-3.0"
+  },
+  "nodes": "全部是 ComfyUI 内置节点（comfy_extras/nodes_trellis2.py、nodes_bg_removal.py、nodes_mesh_postprocess.py），没有自定义节点",
+  "nvdiffrast": "未安装、未使用",
+  "weight_sources": {
+   "birefnet.safetensors": {
+    "hf": "Comfy-Org/BiRefNet",
+    "rev": "884af709e9b795d89dafbf97f29c8d6a2386f5c6",
+    "base": "ZhengPeng7/BiRefNet",
+    "license": "MIT"
+   },
+   "dino_v3_L_naf_fp32.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "Meta DINOv3 ViT-L（Comfy-Org 转换）",
+    "license": "DINOv3 License (https://ai.meta.com/resources/models-and-libraries/dinov3-license/)"
+   },
+   "moge_2_vitl_normal_fp16.safetensors": {
+    "hf": "Comfy-Org/MoGe",
+    "rev": "1484985258ba7ef45c314144fcf0e90924ffbf44",
+    "base": "Ruicheng MoGe-2 ViT-L（normal 版）",
+    "license": "MIT"
+   },
+   "trellis_2_int8_convrot.safetensors": {
+    "hf": "Comfy-Org/TRELLIS.2",
+    "rev": "430a9d09b2416687018c8fe8edced2ad4858a439",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "trellis_2_shape_vae_bf16.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "trellis_2_texture_vae_bf16.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "z_image_turbo_int8_convrot.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Tongyi-MAI/Z-Image-Turbo",
+    "license": "Apache-2.0"
+   },
+   "qwen_3_4b_fp8_mixed.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Qwen3-4B (Z-Image Turbo 文本编码器)",
+    "license": "Apache-2.0"
+   },
+   "ae.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Z-Image Turbo VAE",
+    "license": "Apache-2.0"
+   }
+  }
+ },
+ "licences": {
+  "outputs": "组件的许可证都不限制生成物（见 cinder-ai-src/README.md 和 game-workspace notes/ai3d/licence-audit.md）；DINOv3 License 要求注明 Built with DINOv3",
+  "tools_only": "ComfyUI GPL-3.0、UniRig 内嵌的 michelangelo GPL-3.0 只在本地当工具跑，不随游戏分发"
+ },
+ "skinning": "脚本权重：到骨段的距离（每根骨骼只管 mask 里的那一块），不用 UniRig",
+ "processing": {
+  "tool": "art/ai/creature_rig.py + art/ai/hero_rig.py（减面、取色、发光面）+ art/ai/glbw.py",
+  "blender": "5.2.4 LTS",
+  "numpy": "2.3.4",
+  "spec": {
+   "name": "w02",
+   "source": {
+    "name": "enemy-lavaworm-02",
+    "file": "model.glb",
+    "sha256": "67e036a0e66de998bc838b79744fe5e62e674e01c24919213365f1db23d2ce52"
+   },
+   "mat": "AIMob",
+   "glow_mat": "AIGlow",
+   "mesh": "ai_lavaworm",
+   "lab": "cinder monsters-ai",
+   "height": 1.05,
+   "yaw": 0,
+   "tris": {
+    "hi": 2600,
+    "lo": 1800
+   },
+   "bones": [
+    [
+     "origin",
+     null,
+     [
+      0,
+      0.0,
+      0
+     ],
+     {
+      "mask": [
+       [
+        9,
+        9,
+        9,
+        9,
+        9,
+        9
+       ]
+      ]
+     }
+    ],
+    [
+     "pelvis",
+     "origin",
+     [
+      -0.275,
+      0.204,
+      -0.52
+     ],
+     {
+      "tail": [
+       -0.558,
+       0.204,
+       -0.226
+      ]
+     }
+    ],
+    [
+     "spine_01",
+     "pelvis",
+     [
+      0.121,
+      0.203,
+      -0.627
+     ]
+    ],
+    [
+     "spine_02",
+     "spine_01",
+     [
+      0.435,
+      0.145,
+      -0.332
+     ]
+    ],
+    [
+     "spine_03",
+     "spine_02",
+     [
+      0.559,
+      0.331,
+      -0.051
+     ]
+    ],
+    [
+     "neck_01",
+     "spine_03",
+     [
+      0.532,
+      0.608,
+      0.137
+     ]
+    ],
+    [
+     "Head",
+     "neck_01",
+     [
+      0.46,
+      0.76,
+      0.3
+     ],
+     {
+      "tail": [
+       0.46,
+       0.8,
+       0.58
+      ]
+     }
+    ],
+    [
+     "tail_01",
+     "pelvis",
+     [
+      -0.558,
+      0.204,
+      -0.226
+     ]
+    ],
+    [
+     "tail_02",
+     "tail_01",
+     [
+      -0.614,
+      0.189,
+      0.137
+     ]
+    ],
+    [
+     "tail_03",
+     "tail_02",
+     [
+      -0.414,
+      0.214,
+      0.425
+     ],
+     {
+      "tail": [
+       -0.294,
+       0.165,
+       0.778
+      ]
+     }
+    ]
+   ],
+   "skin": {
+    "power": 4,
+    "top": 3
+   },
+   "colour": {
+    "grade": {
+     "lift": 1.25
+    }
+   },
+   "glow": [
+    {
+     "hue": [
+      0.03,
+      0.13
+     ],
+     "sat": 0.5,
+     "val": [
+      0.45,
+      1
+     ]
+    }
+   ],
+   "ship": {
+    "files": {
+     "hi": "lavaworm.glb",
+     "lo": "lavaworm_lo.glb"
+    },
+    "ids": [
+     "mob-lavaworm/ailavaworm_hi",
+     "mob-lavaworm/ailavaworm_lo"
+    ],
+    "provenance": "provenance.json",
+    "comment": "熔岩蠕虫的 AI 生成外观（monsters-ai，w02）的来源记录。源 GLB、概念图都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/creature_rig.py 按 art/ai/enemy/w02.json 生成 lavaworm.glb（高 / 中画质）和 lavaworm_lo.glb（低画质），权重是脚本算的（到骨段的距离，不用 UniRig），pack-assets 打进 js/assets/mob-lavaworm.js（按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。"
+   },
+   "resemblance": "a generic armour-ringed dark worm with glowing orange seams and a blunt toothed head. The prompt names no game or IP; no match seen to a known game creature design."
+  },
+  "bones": {
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "pelvis": [
+    -0.275,
+    0.204,
+    -0.52
+   ],
+   "spine_01": [
+    0.121,
+    0.203,
+    -0.627
+   ],
+   "spine_02": [
+    0.435,
+    0.145,
+    -0.332
+   ],
+   "spine_03": [
+    0.559,
+    0.331,
+    -0.051
+   ],
+   "neck_01": [
+    0.532,
+    0.608,
+    0.137
+   ],
+   "Head": [
+    0.46,
+    0.76,
+    0.3
+   ],
+   "tail_01": [
+    -0.558,
+    0.204,
+    -0.226
+   ],
+   "tail_02": [
+    -0.614,
+    0.189,
+    0.137
+   ],
+   "tail_03": [
+    -0.414,
+    0.214,
+    0.425
+   ]
+  },
+  "decimate": {
+   "hi": {
+    "target": 2600,
+    "tris": 2600,
+    "ratio": 0.043333,
+    "source_tris": 60000
+   },
+   "lo": {
+    "target": 1800,
+    "tris": 1800,
+    "ratio": 0.03,
+    "source_tris": 60000
+   }
+  },
+  "glow": {
+   "hi": {
+    "faces": 388,
+    "per_rule": [
+     388
+    ]
+   },
+   "lo": {
+    "faces": 300,
+    "per_rule": [
+     300
+    ]
+   }
+  }
+ },
+ "outputs": {
+  "lavaworm.glb": "4fc549c0852cb1365a01a4bbeeeedb34aa547ae10ae5f7eb3e9f5d91d22d3fd6",
+  "lavaworm_lo.glb": "5c60539d074fab58911bca1eea05ed95ce3dd3ed740e1eed40e1a57d01453bee"
+ },
+ "resemblance": "a generic armour-ringed dark worm with glowing orange seams and a blunt toothed head. The prompt names no game or IP; no match seen to a known game creature design.",
+ "not_committed_note": "概念图 concept.png、源 GLB、UniRig 的权重 GLB 只在私有的 cinder-ai-src 里",
+ "ids": [
+  "mob-lavaworm/ailavaworm_hi",
+  "mob-lavaworm/ailavaworm_lo"
+ ]
+}

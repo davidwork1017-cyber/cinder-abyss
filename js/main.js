@@ -371,6 +371,16 @@
       for (let i = 0; i < n; i++) sim(1 / 60);
       return G.state.time;
     },
+    // monsters-ai：刷一只区域重做的新怪（余烬投手 emberthrower / 溺骨者 drownbone / 渊铠卫 abyssguard / 铜壳哨兵 bronzesentry），先等它的模型包到，
+    // 返回 Promise（刷出来的敌人）。不给坐标时刷在主角前方 6 米。区域怪表接上以前，实验室和测试用它
+    newMob(kind, x, z, opts) {
+      if (!G.MOBS[kind]) return Promise.resolve(null);
+      return G.world.mobNeed([kind]).then(() => {
+        const P = G.player;
+        const px = x === undefined ? P.x + Math.sin(P.face || 0) * 6 : x, pz = z === undefined ? P.z + Math.cos(P.face || 0) * 6 : z;
+        return G.spawnMob(kind, px, pz, (opts && opts.level) || G.state.zone.level || 1, Object.assign({ awake: true }, opts || {}));
+      });
+    },
     god(on) {
       G.player.god = on === undefined ? true : !!on;
       return G.player.god;
