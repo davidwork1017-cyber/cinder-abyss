@@ -11497,6 +11497,7 @@ async function mainBody() {
           types: Array.from(new Set(S.enemies.filter((e) => !e.isBoss).map((e) => e.type))),
           bad: S.enemies.filter((e) => !W.walkable(e.x, e.z, 0) || Math.hypot(e.x - S.zone.start.x, e.z - S.zone.start.z) < 12).length,
           elites: S.enemies.filter((e) => e.elite).length,
+          eMax: S.zone.spec && S.zone.spec.open && G.OPEN_ZONES && G.OPEN_ZONES[S.zone.def.id] ? G.OPEN_ZONES[S.zone.def.id].eliteMax : 6, // map-big：开放图的精英上限按区配置（第 1 区 8）
           at: Math.hypot(P.x - S.zone.start.x, P.z - S.zone.start.z), full: P.life === P.maxLife && P.mana === P.maxMana,
           name: document.getElementById('zone-name').textContent, fr: T.frame(), last: G.save.lastZone,
           loose: S.loot.length + S.projectiles.length + S.telegraphs.length + S.timers.length, portal: S.portal,
@@ -11550,7 +11551,7 @@ async function mainBody() {
       assert(!r.open, '进入区域后面板应关闭');
       assert(r.idx === zi && r.id === Z.id && r.level === Z.level && r.tier === 0 && r.last === zi, '进入的区域不对：' + JSON.stringify(r));
       assert(r.name === Z.name, 'HUD 区域名没有更新：' + r.name);
-      assert(r.n >= 70 && r.elites <= 6, '怪物数量不对：' + r.n); // zones-polish：区域加长到 ×1.6，精英按面积保持密度，上限 4 → 6；zones-balance：每群 ×1.25，普通怪约 ×2，下限 20 → 70（五个区各 150 次最少 84）
+      assert(r.n >= 70 && r.elites <= r.eMax, '怪物数量不对：' + r.n + '（精英 ' + r.elites + ' / 上限 ' + r.eMax + '）'); // zones-polish：区域加长到 ×1.6，精英按面积保持密度，上限 4 → 6；zones-balance：每群 ×1.25，普通怪约 ×2，下限 20 → 70（五个区各 150 次最少 84）
       assert(r.boss === Z.boss && r.bossLv === Z.level + 3, '首领不对：' + r.boss);
       assert(r.types.every((t) => Z.mobs.includes(t)), '出现了不属于该区域的怪：' + r.types);
       assert(r.bad === 0, r.bad + ' 只怪的位置不合法');
@@ -13969,8 +13970,8 @@ async function mainBody() {
   // 开放式地图（第 1 区默认）的首领场地：熔渣巨像在区域自己的场地里打 15 秒（种子 808 / 1111 的布局），局面 + 取随机数次数的指纹逐位不变。
   // 和上面的指纹同一套哈希（玩家、敌人、弹幕、预警圈 + 取随机数次数）；场地边上懒生成出来的怪也算在局面里。期望值在 map-open 上量的，换外观不许动到模拟
   const OPEN_FP = {
-    808: { hash: 'f04e0f0f', calls: 185, secs: 'c4dccd69,a5a4f713,0e7b8f85,66e5e378,18dc05b3,00cbcf8c,73f18811,2136401d,b3eb482a,bf0086b8,5893cabf,d19d0e0d,d0d87f9a,8f091937,71ec77c7'.split(',') }, // map-open 64fa2b8 上量的
-    1111: { hash: 'dc0b247f', calls: 182, secs: '5328700f,f2e37f74,fdd857e1,3f6684b6,d323c97c,21d11541,4d8e0c24,d7324d9b,66beaab5,a6af6111,e267c75b,e8e9c9ec,f49c8cea,59e06ecc,00e2b734'.split(',') }, // map-open aa4072b 上量的
+    808: { hash: '80462bc4', calls: 190, secs: '8fc2a47e,52b01dd7,b72eb507,382add3f,39fab6c6,5962c49b,5b5cd9fc,f99d059f,4408ff88,4140f2b5,fd1a9a59,0ec69b87,a7261ae9,0e8fc9d8,9baa2c83'.split(',') }, // map-big 20f8b3a 上量的（布局拉长成三段，场地的位置 / 来路变了；map-open 64fa2b8 时是 f04e0f0f / 185）
+    1111: { hash: 'a73c4838', calls: 181, secs: 'cbcb4478,b27e1711,35a538b2,c3ac035b,5a4a9b83,896f3b0c,66a0b5dd,993593b0,6142148b,46ffbe7e,bdbede3b,76db2c91,512dfadc,65a05638,f847ebcc'.split(',') }, // map-big 20f8b3a 上量的（map-open aa4072b 时是 dc0b247f / 182）
   };
   await step('首领指纹（开放式地图）：熔渣巨像在开放式地图的首领场地里（布局种子 808 / 1111）固定种子打 15 秒，局面和取随机数次数逐位不变', async () => {
     const KEY = 'cinder-abyss-save-v1';
