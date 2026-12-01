@@ -5378,3 +5378,5 @@ html.touch-ui #pause .m-head { padding-bottom: 4px; }
 .map.cpt .wmap { flex: 1 1 auto; min-height: 0; margin-top: 6px; }
 .map.cpt .wm-rname { font-size: 13px; letter-spacing: 1px; }
 .map.cpt .wm-name { top: 35px; font-size: 11px; }
+/* 窄屏 / 触屏：地图框矮，地点的名字放在点的右边（放下面会被框底裁掉） */
+.map.cpt:not(.por) .wm-name { top: 50%; left: 36px; transform: translateY(-50%); }

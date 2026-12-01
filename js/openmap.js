@@ -1159,6 +1159,10 @@
 
   function openDress(zone, ctx) {
     installHooks();
+    // 开放图自己的几何体（地标 / 路标石 / 营地 / 小首领的场子）第一次建开放图时全建好（缓存）：哪张布局用到哪几种不一样，
+    // 不然换布局进出时缓存的个数跟着布局涨（资源步骤按「区外基线」比）
+    for (const t of ['spire', 'tower', 'tree', 'arch']) tallGeo(t);
+    waystoneGeo(), tentGeo(), fireGeo(), stakeGeo(), menhirGeo(), bowlGeo(), bowlFireGeo(), bannerGeo();
     const out = ASH.dress(zone, ctx) || {};
     const feats = zone.feats || [], rnd = mulberry32((zone.vseed ^ 0x6f70656e) >>> 0), r = (a, b) => a + (b - a) * rnd();
     const parts = [], glow = [];

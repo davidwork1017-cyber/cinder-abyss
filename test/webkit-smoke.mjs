@@ -628,8 +628,9 @@ await step('内存：低档连走五个区三圈（每区打首领、清怪）�
         __upl.max = 0;
         __upl.at = '';
       });
-      for (const zi of [0, 1, 2, 3, 4, 0]) {
-        await ev((zi) => G.enterZone(zi, 0), zi);
+      // map-big：灰烬荒原分三片，每圈走第 1 片（熔岩原）和首领那一片（炉口关），别的区照旧一片
+      for (const [zi, area] of [[0, 0], [0, 'boss'], [1], [2], [3], [4], [0, 0]]) {
+        await ev(([zi, area]) => G.enterZone(zi, 0, undefined, area), [zi, area]);
         await until(() => !G.world.assetsPending() && G.world.gfxInfo().hd, null, 60000);
         if (zi === 3 && !deep) deep = await ev(() => G.world.abyssDeepProbe());
         ups.push(await ev(() => (G.world.zoneUpInfo ? G.world.zoneUpInfo() : null)));

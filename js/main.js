@@ -469,6 +469,8 @@
     },
     tpBoss() {
       const P = G.player;
+      // map-big：分片的区域里这一片没有首领（出口地图）时，先去首领那一片（同一次进区的印）
+      if (!G.state.boss && G.state.zone && G.state.zone.spec && G.state.zone.spec.exit) G.enterZone(G.state.zoneIdx, G.state.tier, 'resume', 'boss');
       const zone = G.state.zone;
       const bp = zone.bossPos;
       // 站在竞技场内离中心 7 的位置（zone.arena.tp：场地中心朝门；legacy 是朝起点一侧），足以唤醒首领

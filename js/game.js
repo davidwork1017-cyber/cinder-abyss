@@ -4575,7 +4575,9 @@
         save.bossKills[kind] = true;
         toast('首次击败「' + e.name + '」：获得 2 点天赋点', '#ffd75e');
       } // 再打：首领条收起、掉落、传送门已经说明了，不弹 toast（toast-zero）
-      // 下一个区域的第 1 片在世界地图上亮起来（首领的传送门打开地图，从那里去）
+      // 这个区域每一片都亮（和读档时按通关推算的一致）；下一个区域的第 1 片在世界地图上亮起来（首领的传送门打开地图，从那里去）
+      const cz = G.ZONES[state.zoneIdx];
+      if (cz && G.AREA_N(cz) > 1) save.wp[cz.id] = (1 << G.AREA_N(cz)) - 1;
       const nz = G.ZONES[state.zoneIdx + 1];
       if (nz && G.AREA_N(nz) > 1) save.wp[nz.id] = (save.wp[nz.id] || 0) | 1;
       if (state.zoneIdx === G.ZONES.length - 1 && state.tier >= save.maxTier) {

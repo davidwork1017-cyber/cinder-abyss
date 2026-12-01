@@ -638,10 +638,14 @@
 
     // 区域信息
     const z = hud.zone;
-    if (st.zone !== z.ref || st.tier !== z.tier) {
+    const zcpt = compactUi();
+    if (st.zone !== z.ref || st.tier !== z.tier || zcpt !== z.cpt) {
       z.ref = st.zone;
       z.tier = st.tier;
-      z.name.textContent = st.zone.def.name;
+      z.cpt = zcpt;
+      // 分片的区域（map-big）：窄屏 / 触屏的名字行直接写这一片的名字（「熔岩原」），第二行照旧；桌面名字行写区域，第二行前面加「熔岩原 1/3」
+      const zd0 = st.zone.def;
+      z.name.textContent = zcpt && zd0.areaName ? zd0.areaName : zd0.name;
       // 进区（toast-zero：不再弹区名 toast）：区名亮一下，告诉玩家换了地方
       z.name.classList.remove('fresh');
       void z.name.offsetWidth;
@@ -649,7 +653,7 @@
       // 分片的区域：先写这是第几片（「熔岩原 1/3」），怪物等级按这一片算
       const zd = st.zone.def;
       z.sub.innerHTML =
-        (zd.areaName ? zd.areaName + ' <b>' + ((zd.area | 0) + 1) + '/' + zd.areaN + '</b><i></i>' : '') +
+        (zd.areaName && !zcpt ? zd.areaName + ' <b>' + ((zd.area | 0) + 1) + '/' + zd.areaN + '</b><i></i>' : '') +
         '怪物等级 <b>' + (st.zone.level + (zd.areaLv || 0)) + '</b><i></i>轮回层级 <b>' + st.tier + '</b>';
       if (z.seal) z.seal.innerHTML = sealChips(st.run && st.run.seal, 'hud');
     }
@@ -3958,13 +3962,13 @@
   // ---------- 世界地图（map-big）：五个区域沿一条往下走的路排开，每个区域几个地点（G.areasOf），余烛殿在最底下 ----------
   // 地点的位置按区域写死（地图框的百分比），一个区域只有一片时用中间那个位置。底图是内联 SVG（区域一块配色的底 + 地貌纹样 + 连线），地点是按钮
   const WM_POS = {
-    ash: [[11, 15], [23, 23], [35, 15]],
-    frost: [[50, 22], [62, 31], [74, 24]],
-    storm: [[87, 44], [75, 53], [63, 46]],
-    abyss: [[45, 57], [33, 66], [21, 59]],
-    rift: [[25, 82], [39, 89], [53, 82]],
+    ash: [[10, 14], [22, 21], [34, 14]],
+    frost: [[50, 22], [62, 29], [74, 23]],
+    storm: [[86, 41], [74, 48], [62, 42]],
+    abyss: [[45, 54], [33, 61], [21, 55]],
+    rift: [[24, 74], [38, 80], [52, 74]],
   };
-  const WM_PIN = [72, 86];
+  const WM_PIN = [70, 78];
   const wmMix = (a, b, k) => {
     const c = (sh) => Math.round(((a >> sh) & 255) * (1 - k) + ((b >> sh) & 255) * k);
     return (c(16) << 16) | (c(8) << 8) | c(0);
@@ -4022,7 +4026,7 @@
         const quest = !!(qs && qs.zone === z.id && ((qs.kind === 'in' && a === 0) || ((qs.kind === 'gate' || qs.kind === 'boss') && st.boss)));
         nodes +=
           '<button type="button" tabindex="-1" class="wm-node' + (st.lit ? ' lit' : '') + (st.open ? '' : ' shut') + (st.boss ? ' boss' : '') + (st.here ? ' here' : '') + (sel === key ? ' sel' : '') + (quest ? ' q-dot' : '') + '"' +
-          ' data-act="wsel" data-key="' + key + '" style="left:' + p[0] + '%;top:' + p[1] + '%;' + zoneVars(z) + '"' + (quest ? ' data-tip="txt:主线要去这里"' : '') + '>' +
+          ' data-act="wsel" data-key="' + key + '" style="left:' + p[0] + '%;top:' + p[1] + '%;' + zoneVars(z) + '"' + (touchOn() ? ' data-tip="zone:' + i + ':' + tier + '"' : quest ? ' data-tip="txt:主线要去这里"' : '') + '>' +
           '<i class="wm-dot"></i><span class="wm-name">' + (n > 1 ? A.name : z.name) + '</span></button>';
       });
     });

@@ -1505,6 +1505,8 @@
     return n;
   }
   // 留着解码图像的包：当前区 + 下一区（空闲时预取的那个）；余烛殿不在区域序列里，留出来以后回去的那个区
+  // 区域在 G.ZONES 里的序号：分片的区域每片用一个派生的 def（G.areaDef，原型是区域的 def），按 id 找；余烛殿不在里面（−1）
+  const zoneIdxOf = (def) => (def ? G.ZONES.findIndex((z) => z.id === def.id) : -1);
   function keepPacks(def) {
     const out = [];
     const add = (d) => {
@@ -1513,7 +1515,7 @@
     };
     add(def);
     if (G.assets && G.assets.known && G.assets.known('kit-aitower')) out.push('kit-aitower'); // 雷塔的塔座（storm-tower）：哪个区都可能放，不释放
-    const i = G.ZONES.indexOf(def);
+    const i = zoneIdxOf(def);
     if (i >= 0) add(G.ZONES[i + 1]);
     else if (G.state && G.ZONES[G.state.zoneIdx]) add(G.ZONES[G.state.zoneIdx]);
     return out;
@@ -2764,10 +2766,13 @@
   };
   function prefetchNext(def) {
     if (!G.assets) return;
-    const i = G.ZONES.indexOf(def);
+    const i = zoneIdxOf(def);
     if (i < 0) return; // 余烛殿：不在区域序列里，没有「下一个区域」
     const nd = G.ZONES[i + 1], gx = nd && ZONE_GFX[nd.id];
     const packs = gx ? gx.packs.slice() : [];
+    // map-big：分片区域的出口地图（这一片没有首领）：首领在后面那一片，它的首领包也先预取
+    const own = def.areaN && !def.areaBoss ? bossPackOf(def) : null;
+    if (own) packs.push(own);
     for (const d of [nd, G.pinOpen && G.pinOpen() && G.pinReady && G.pinReady() ? G.PINNACLE : null]) {
       const bp = bossPackOf(d);
       if (bp && packs.indexOf(bp) < 0) packs.push(bp);
@@ -4473,8 +4478,10 @@
   }
   const terrainOf = (def) => ZONE_TERRAIN[def.id] || TERRAIN_FALLBACK;
   // 只跑生成器 + 校验，不建网格、不建模型（测试批量校验种子用）
-  W.genLayout = function (id, seed) {
-    const def = G.ZONES.find((z) => z.id === id) || (G.PINNACLE && id === G.PINNACLE.id ? G.PINNACLE : G.ZONES[0]); // 余烛殿不在 G.ZONES 里
+  W.genLayout = function (id, seed, area) {
+    const def0 = G.ZONES.find((z) => z.id === id) || (G.PINNACLE && id === G.PINNACLE.id ? G.PINNACLE : G.ZONES[0]); // 余烛殿不在 G.ZONES 里
+    // area（map-big）：分片区域的第几片（G.areaDef）；不给时就是区域的 def（openmap.js 按第 1 片的配置）
+    const zi = G.ZONES.indexOf(def0), def = area !== undefined && zi >= 0 && G.areaDef ? G.areaDef(zi, area) : def0;
     const gen = terrainOf(def).gen;
     const t0 = performance.now();
     const spec = gen(mulberry32(seed >>> 0), def);
