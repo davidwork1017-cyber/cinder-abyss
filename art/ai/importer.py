@@ -156,7 +156,8 @@ def _transform(bm, spec):
     hi = Vector([max(v.co[i] for v in vs) for i in range(3)])
     s = spec['height'] / (hi.z - lo.z)
     c = (lo + hi) / 2
-    M = Matrix.Translation((0, 0, -spec.get('sink', 0.0))) @ Matrix.Diagonal((s, s, s, 1)) @ Matrix.Translation((-c.x, -c.y, -lo.z))
+    xs = s * spec.get('xz_scale', 1.0)  # storm-tower：细高的件水平方向放宽一点（游戏镜头 / 低画质像素风下不至于只剩一根线）；缺省 1，原有的件逐字节不变
+    M = Matrix.Translation((0, 0, -spec.get('sink', 0.0))) @ Matrix.Diagonal((xs, xs, s, 1)) @ Matrix.Translation((-c.x, -c.y, -lo.z))
     bmesh.ops.transform(bm, matrix=M, verts=vs)
 
 
@@ -330,11 +331,14 @@ def _lab(rgb_lin):
 # ---------- 入口（catalog 的 gen='ai'） ----------
 def ai(k, prov, lod='hi', mode='albedo', part=None):
     """k = core.Kit；prov = provenance.json 的仓库内路径；lod = processing.lods 里的哪一档；mode = albedo / vc / fc（武器：逐面取色 + 发光拆分，见 art/ai/weapon.py）"""
-    if mode == 'fc':
-        from ai import weapon
-        return weapon.build(k, prov, lod, part)
     P = load_prov(dict(prov=prov))
     spec = P['processing']
+    # fc 外观：AI 武器走 art/ai/weapon.py；processing.face_colors 的布景件（storm-tower 的雷塔塔座）留在这里：
+    # 减面后每个面在面内 4 个点按 BVH 找整理后的高模上最近的点、插值源 UV 取反照率（和 art/ai/pieces.py 的取色一样），写进面色；不要贴图。
+    # 源贴图的岛和岛之间填的是铜色，减面后的面角 UV 跨岛时采到铜色（柱身一块块铜锈色的斑），按高模取色就没有这个问题
+    if mode == 'fc' and not spec.get('face_colors'):
+        from ai import weapon
+        return weapon.build(k, prov, lod, part)
     log = {}
     obs = _import(source_path(dict(prov=prov)))
     # 合成一个 bmesh（世界坐标），面角带源 UV；记下每个面的材质 → 底色贴图
@@ -374,6 +378,8 @@ def ai(k, prov, lod='hi', mode='albedo', part=None):
     bm.to_mesh(me_src)
     bm.free()
     me_lod = _decimate(me_src, spec['lods'][lod], log, 'decimate')
+    if mode == 'fc':
+        return _fc_prop(k, P, spec, px, uvs_src, me_src, me_lod, mats, log, prov, lod, src_tris)
     if mode == 'albedo' and lod == spec.get('tex_lod', 'hi'):
         write_textures(px, uvs_src, spec, log)
     # 进 Kit：顶点、面按 Blender 网格的顺序（固定）。albedo 模式面角带源 UV；vc 模式不留 UV 层（core.to_object 会写调色板 UV）
@@ -408,6 +414,83 @@ def ai(k, prov, lod='hi', mode='albedo', part=None):
         if im.users == 0:
             bpy.data.images.remove(im)
     print('CA_AI ' + json.dumps(dict(prov=prov, lod=lod, mode=mode, src_tris=src_tris, **log), ensure_ascii=False), flush=True)
+
+
+def _fc_prop(k, P, spec, px, uvs_src, me_src, me_lod, mats, log, prov, lod, src_tris):
+    """processing.face_colors 的 fc 布景件：面色 = 高模上取的反照率（线性，面内 4 点平均），再按 face_colors.grade 调（gain 亮度、sat 饱和度、tint 各通道）。
+    face_colors.warm = {k, min}：偏暖的面（R > k·B 且 R > min，铜箍 / 铜盘）改用 grade_warm 调，其余（暗铁）用 grade——像素风的暖色板里暗铁不偏成锈红，铜当点缀色。
+    face_colors.top = {z, xy, rim}：高于 z（占总高的比例）的顶点水平缩到 xy 倍（塔顶的铜盘缩成一顶帽子，不是一只托盘），那一截里侧面（|法线 z| < 0.6）的颜色 × rim（暗边）"""
+    from ai import pieces
+    hb = bmesh.new()
+    hb.from_mesh(me_src)
+    bmesh.ops.triangulate(hb, faces=list(hb.faces), quad_method='FIXED', ngon_method='EAR_CLIP')
+    hb.faces.ensure_lookup_table()
+    uvl = hb.loops.layers.uv.active
+    hi_uv = []
+    for f in hb.faces:
+        t = [np.array(tuple(l[uvl].uv), dtype=np.float64) for l in f.loops]
+        for u in t:
+            u[1] = 1.0 - u[1]
+        hi_uv.append(t)
+    low = np.array([[tuple(me_lod.vertices[i].co) for i in p.vertices] for p in me_lod.polygons if len(p.vertices) == 3], dtype=np.float64)
+    cols = pieces._face_colors(low, hb, hi_uv, px)
+    hb.free()
+    FC = spec['face_colors']
+
+    def grade(c, G):
+        lum = c @ np.array([0.2126, 0.7152, 0.0722])
+        c = lum[:, None] + (c - lum[:, None]) * G.get('sat', 1.0)
+        return np.clip(c * G.get('gain', 1.0) * np.array(G.get('tint', [1, 1, 1])), 0, 1)
+    if FC.get('warm'):
+        Wm = FC['warm']
+        warm = (cols[:, 0] > Wm['k'] * cols[:, 2]) & (cols[:, 0] > Wm['min'])
+        cols = np.where(warm[:, None], grade(cols, FC.get('grade_warm', {})), grade(cols, FC.get('grade', {})))
+        log['fc_warm'] = int(warm.sum())
+    else:
+        cols = grade(cols, FC.get('grade', {}))
+    top = FC.get('top')
+    if top:
+        zs = low[:, :, 2]
+        z0, z1 = float(zs.min()), float(zs.max())
+        zc = z0 + top['z'] * (z1 - z0)
+        nz = np.abs(pieces._normals(low)[:, 2]) if hasattr(pieces, '_normals') else np.ones(len(low))
+        rim = (zs.mean(axis=1) > zc) & (nz < 0.6)
+        cols = np.where(rim[:, None], cols * top.get('rim', 1.0), cols)
+        log['fc_rim'] = int(rim.sum())
+    kb = k.bm
+    L_r, L_g, L_b = kb.faces.layers.float.new('fr'), kb.faces.layers.float.new('fg'), kb.faces.layers.float.new('fb')
+    vs = [kb.verts.new(v.co) for v in me_lod.vertices]
+    i = 0
+    nf = 0
+    for p in me_lod.polygons:
+        if len(p.vertices) != 3:
+            continue
+        c = cols[i]
+        i += 1
+        try:
+            f = kb.faces.new([vs[j] for j in p.vertices])
+        except ValueError:
+            continue
+        k.tag([f], 'iron', tone=0.5, jitter=0.0, glow=0.0, dust=0)
+        f[L_r], f[L_g], f[L_b] = (float(x) for x in c)
+        nf += 1
+    if top:
+        for v in vs:
+            if v.co.z > zc:
+                v.co.x *= top['xy']
+                v.co.y *= top['xy']
+    log['fc'] = dict(faces=nf)
+    k.ai_fc = True
+    k.ai_log = log
+    bpy.data.meshes.remove(me_lod)
+    bpy.data.meshes.remove(me_src)
+    for m in mats:
+        if m.users == 0:
+            bpy.data.materials.remove(m)
+    for im in list(bpy.data.images):
+        if im.users == 0:
+            bpy.data.images.remove(im)
+    print('CA_AI ' + json.dumps(dict(prov=prov, lod=lod, mode='fc', src_tris=src_tris, **log), ensure_ascii=False), flush=True)
 
 
 def _vc_tags(k, faces, fuv, px, spec, log):

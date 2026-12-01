@@ -1512,6 +1512,7 @@
       if (g) for (const p of g.packs) if (out.indexOf(p) < 0) out.push(p);
     };
     add(def);
+    if (G.assets && G.assets.known && G.assets.known('kit-aitower')) out.push('kit-aitower'); // 雷塔的塔座（storm-tower）：哪个区都可能放，不释放
     const i = G.ZONES.indexOf(def);
     if (i >= 0) add(G.ZONES[i + 1]);
     else if (G.state && G.ZONES[G.state.zoneIdx]) add(G.ZONES[G.state.zoneIdx]);
@@ -24068,6 +24069,7 @@
         minorN++;
         if (!oldMinor || b.t > oldMinor.t) oldMinor = b;
       }
+      if (b.held || b.linger) continue; // 引雷正牵着的那一道、雷桩之间常驻的电弧不顶掉（storm-tower）
       if (!oldAny || b.t > oldAny.t) oldAny = b;
     }
     if (minor && minorN >= BOLT_MINOR) return oldMinor;
@@ -24099,14 +24101,15 @@
     mesh.visible = false;
     mesh.renderOrder = 5;
     scene.add(mesh);
-    const b = { mesh, mat, u, pos, on: false, t: 0, n: 0, inX: new Float32Array(BOLT_MAXIN), inZ: new Float32Array(BOLT_MAXIN), path: new Float32Array(BOLT_MAXP * 2), wid: new Float32Array(BOLT_MAXP), jit: 0, minor: false, hex: 0 };
+    const b = { mesh, mat, u, pos, on: false, t: 0, n: 0, inX: new Float32Array(BOLT_MAXIN), inZ: new Float32Array(BOLT_MAXIN), path: new Float32Array(BOLT_MAXP * 2), wid: new Float32Array(BOLT_MAXP), py: new Float32Array(BOLT_MAXP), y0: 1.25, jit: 0, minor: false, hex: 0 };
     bolts.push(b);
     return b;
   }
   // 把输入折线细分成锯齿路径，再挤出成贴地朝上的带子；主干上再随机岔出几根渐细的分叉。
   // 各段之间用零宽的顶点对隔开（连接处的四边形面积为零），主干和分叉共用一条带子、一次 draw call
   function boltBuild(b) {
-    const path = b.path, wid = b.wid, HW = b.hw || 0.36; // 链雷（vf-vfx2）的主干细一些：横过被打的怪时少盖住一点
+    const path = b.path, wid = b.wid, py = b.py, HW = b.hw || 0.36; // 链雷（vf-vfx2）的主干细一些：横过被打的怪时少盖住一点
+    const y0 = b.y0 || 1.25; // storm-tower：第一段从 y0 斜着落到 1.25（雷塔从塔顶劈下来）；平时 1.25，和原来一样
     let np = 0;
     for (let i = 0; i < b.n - 1; i++) {
       const ax = b.inX[i], az = b.inZ[i], bx = b.inX[i + 1], bz = b.inZ[i + 1];
@@ -24120,12 +24123,14 @@
         path[np * 2] = ax + dx * t + nx * off;
         path[np * 2 + 1] = az + dz * t + nz * off;
         wid[np] = HW * (k === 0 ? 1.15 : rand(0.75, 1.1)); // 粗细略有起伏，像在噼啪作响
+        py[np] = i === 0 ? y0 + (1.25 - y0) * t : 1.25;
         np++;
       }
     }
     path[np * 2] = b.inX[b.n - 1];
     path[np * 2 + 1] = b.inZ[b.n - 1];
     wid[np] = HW;
+    py[np] = b.n > 2 ? 1.25 : 1.25;
     np++;
     const main = np;
     // 分叉：从主干上随机一点岔出去，偏开 0.5–1.1 弧度，3–4 折，越往外越细
@@ -24139,10 +24144,11 @@
       const ang = Math.atan2(tx / tl, tz / tl) + (vrnd() < 0.5 ? -1 : 1) * rand(0.5, 1.1);
       const flen = b.minor ? rand(0.4, 0.9) : rand(0.9, 2.4), segs = 3 + (vrnd() < 0.5 ? 1 : 0);
       let x = path[j * 2], z = path[j * 2 + 1];
+      const fy = py[j];
       // 零宽的隔断：上一段的末点、这一段的起点
-      path[np * 2] = path[(np - 1) * 2]; path[np * 2 + 1] = path[(np - 1) * 2 + 1]; wid[np] = 0; np++;
-      path[np * 2] = x; path[np * 2 + 1] = z; wid[np] = 0; np++;
-      path[np * 2] = x; path[np * 2 + 1] = z; wid[np] = HW * 0.55; np++;
+      path[np * 2] = path[(np - 1) * 2]; path[np * 2 + 1] = path[(np - 1) * 2 + 1]; wid[np] = 0; py[np] = py[np - 1]; np++;
+      path[np * 2] = x; path[np * 2 + 1] = z; wid[np] = 0; py[np] = fy; np++;
+      path[np * 2] = x; path[np * 2 + 1] = z; wid[np] = HW * 0.55; py[np] = fy; np++;
       let a = ang;
       for (let k = 1; k <= segs; k++) {
         a += rand(-0.45, 0.45);
@@ -24150,6 +24156,7 @@
         z += Math.cos(a) * (flen / segs);
         path[np * 2] = x; path[np * 2 + 1] = z;
         wid[np] = HW * 0.55 * (1 - k / segs) + 0.01;
+        py[np] = fy;
         np++;
       }
     }
@@ -24165,9 +24172,9 @@
       const l = Math.hypot(dx, dz) || 1;
       dx /= l;
       dz /= l;
-      const x = path[i * 2], z = path[i * 2 + 1], o = i * 6, w = wid[i];
-      pos[o] = x - dz * w; pos[o + 1] = 1.25; pos[o + 2] = z + dx * w;
-      pos[o + 3] = x + dz * w; pos[o + 4] = 1.25; pos[o + 5] = z - dx * w;
+      const x = path[i * 2], z = path[i * 2 + 1], o = i * 6, w = wid[i], y = py[i];
+      pos[o] = x - dz * w; pos[o + 1] = y; pos[o + 2] = z + dx * w;
+      pos[o + 3] = x + dz * w; pos[o + 4] = y; pos[o + 5] = z - dx * w;
     }
     b.mesh.geometry.attributes.position.needsUpdate = true;
     b.mesh.geometry.setDrawRange(0, (np - 1) * 6);
@@ -24194,6 +24201,7 @@
     b.t = 0;
     b.jit = 0;
     b.hex = hex;
+    b.y0 = (o && o.y0) || 1.25; // storm-tower：起点高度（雷塔的塔顶）
     const foe = !!(o && o.foe);
     // vf-vfx3：敌方的电弧（o.foe）：元素色、不往白混、细一些，芯只混一成白；落点不再一个个放星芒 / 闪光 / 近白火花，
     // 换成小号的雷系命中（折线放射），起点（首领身上）一记 ≤ 1.2 米、60 毫秒的亮芯
@@ -24208,7 +24216,7 @@
     boltBuild(b);
     b.mesh.visible = true;
     if (o && o.v2 && !minor) {
-      boltV2(b, hex);
+      boltV2(b, hex, !!o.calm);
       return;
     }
     if (foe) return boltFoe(b, hex, o.head);
@@ -24264,10 +24272,12 @@
       if (y < 0.05) break;
     }
   }
-  function boltV2(b, hex) {
+  // calm（storm-tower：雷塔一道雷劈 4 个、引雷一秒 5 跳）：落点的放射折线只有第一个目标放满，后面的目标各 2 根（低画质 1 根）、不留电灼纹，
+  // 一团怪身上不炸成一片白
+  function boltV2(b, hex, calm) {
     const lo = qualId === 'low', core = mixHex(hex, 0xffffff, 0.55), n = b.n, x0 = b.inX[0], z0 = b.inZ[0];
     vsBrush(VSH.bar, 4, 2, core, core, 0.6, 0.45);
-    for (let k = 0, m = lo ? 3 : 5; k < m; k++) zig(x0, 1.35, z0, vr(0, TAU), vr(-0.3, 0.5), 1, vr(0.3, 0.55), 0.1);
+    for (let k = 0, m = calm ? 2 : lo ? 3 : 5; k < m; k++) zig(x0, (b.y0 || 1.25) + 0.1, z0, vr(0, TAU), vr(-0.3, 0.5), 1, calm ? vr(0.18, 0.3) : vr(0.3, 0.55), calm ? 0.07 : 0.1);
     _c.set(hex);
     const cr = _c.r, cg = _c.g, cb = _c.b; // vsBrush 会改 _c：火花的颜色先存下来
     for (let i = 1; i < n; i++) {
@@ -24279,9 +24289,11 @@
         zig(px + (x - px) * t, 1.25, pz + (z - pz) * t, sa + (k % 2 ? 1 : -1) * vr(0.5, 1.2), -0.75, 3, 0.45, 0.11);
       }
       // 落点：往外下方放射的短折线 + 一颗小星
-      for (let k = 0, m = lo ? 3 : 5; k < m; k++) zig(x, 1.2, z, (k / m) * TAU + vr(-0.4, 0.4), vr(-0.6, 0.1), 2, vr(0.4, 0.6), 0.12);
-      tChunk(1, x, 1.25, z, 0, 0, 0, 0.1, 0.42, core, hex, 0);
-      for (let k = 0; k < 5; k++) spawnP(x, 1.2, z, rand(-4, 4), rand(0, 4), rand(-4, 4), rand(0.15, 0.35), 0.14, cr, cg, cb, 8, 2);
+      const quiet = calm && i > 1;
+      for (let k = 0, m = quiet ? (lo ? 1 : 2) : calm ? (lo ? 2 : 3) : lo ? 3 : 5; k < m; k++) zig(x, 1.2, z, (k / m) * TAU + vr(-0.4, 0.4), vr(-0.6, 0.1), 2, vr(0.4, 0.6), 0.12);
+      tChunk(1, x, 1.25, z, 0, 0, 0, 0.1, quiet ? 0.3 : 0.42, core, hex, 0);
+      for (let k = 0, m = quiet ? 2 : 5; k < m; k++) spawnP(x, 1.2, z, rand(-4, 4), rand(0, 4), rand(-4, 4), rand(0.15, 0.35), 0.14, cr, cg, cb, 8, 2);
+      if (quiet) continue;
       // 余波：地上的电灼纹（贴地的折线段，先亮后暗）
       vsBrush(VSH.bar, 5, 3, mixHex(hex, 0xffffff, 0.3), 0x24202e, 0.4, 0.4, 0.1);
       for (let k = 0, m = lo ? 2 : 3; k < m; k++) {
@@ -24301,10 +24313,22 @@
     for (let i = 0; i < bolts.length; i++) {
       const b = bolts[i];
       if (!b.on) continue;
+      if (b.linger) {
+        // 雷桩之间常驻的电弧（W.pylonLinks）：放电那一下亮，0.25 秒内暗到三成上下、偶尔闪一下；中途再分叉一次
+        b.t += dt;
+        const k = Math.min(1, b.t / 0.25), fl = vrnd();
+        b.u.uOpacity.value = (0.85 - 0.6 * k) * (fl < 0.12 ? 0.5 : 1);
+        if (b.jit === 0 && b.t > 0.14) {
+          b.jit = 1;
+          boltBuild(b);
+        }
+        continue;
+      }
       b.t += dt;
       const life = b.minor ? 0.17 : BOLT_LIFE;
       if (b.t >= life) {
         b.on = false;
+        b.held = false;
         b.mesh.visible = false;
         continue;
       }
@@ -28255,13 +28279,136 @@
       }
     }
   }
+  // 雷桩之间的电弧（storm-tower）：segs = [{ x0, z0, x1, z1, a }]（game.js 每帧给），zap = 这一帧有桩放电（重新分叉、亮一下）。
+  // 相连的段串成一条路径（3 根桩最多一条：三角形 / 折线），串不上的另起一条；每条路径一道常驻的电弧（细、元素色、芯不往白混太多），一次 draw
+  const LB = [];
+  const _lbP = [];
+  W.pylonLinks = function (segs, hex, zap) {
+    const paths = [];
+    if (segs && segs.length) {
+      const used = new Array(segs.length).fill(false), eq = (ax, az, bx, bz) => Math.abs(ax - bx) < 0.01 && Math.abs(az - bz) < 0.01;
+      for (let s = 0; s < segs.length; s++) {
+        if (used[s]) continue;
+        used[s] = true;
+        const p = [{ x: segs[s].x0, z: segs[s].z0 }, { x: segs[s].x1, z: segs[s].z1 }];
+        for (let grow = true; grow; ) {
+          grow = false;
+          const e = p[p.length - 1];
+          for (let t = 0; t < segs.length; t++) {
+            if (used[t]) continue;
+            const q = segs[t];
+            if (eq(q.x0, q.z0, e.x, e.z)) p.push({ x: q.x1, z: q.z1 });
+            else if (eq(q.x1, q.z1, e.x, e.z)) p.push({ x: q.x0, z: q.z0 });
+            else continue;
+            used[t] = grow = true;
+            break;
+          }
+        }
+        paths.push(p);
+      }
+    }
+    const lo = qualId === 'low';
+    for (let i = 0; i < paths.length; i++) {
+      let b = LB[i] && LB[i].on && LB[i].linger ? LB[i] : null;
+      const fresh = !b;
+      if (!b) {
+        b = boltGet(false);
+        if (!b) break;
+        LB[i] = b;
+        b.u.uSeed.value = vr(0, 1);
+      }
+      const p = paths[i];
+      let moved = fresh || b.n !== Math.min(p.length, BOLT_MAXIN);
+      b.n = Math.min(p.length, BOLT_MAXIN);
+      for (let j = 0; j < b.n; j++) {
+        if (b.inX[j] !== p[j].x || b.inZ[j] !== p[j].z) moved = true;
+        b.inX[j] = p[j].x;
+        b.inZ[j] = p[j].z;
+      }
+      b.on = true;
+      b.linger = true;
+      b.minor = false;
+      b.hex = hex;
+      b.y0 = 1.25;
+      if (fresh) {
+        if (lo) b.u.uColor.value.set(mixHex(hexOf(hex), 0x000000, 0.35)).convertSRGBToLinear();
+        else b.u.uColor.value.set(hex).lerp(_c2.set(0xffffff), 0.15).convertSRGBToLinear();
+        b.u.uWhite.value = lo ? 0.15 : 0.35;
+        b.hw = lo ? 0.11 : 0.13;
+        b.mesh.visible = true;
+      }
+      if (zap || moved) {
+        b.t = 0;
+        b.jit = 0;
+        boltBuild(b);
+      }
+    }
+    for (let i = paths.length; i < LB.length; i++) {
+      const b = LB[i];
+      if (b && b.linger) {
+        b.linger = false;
+        b.t = Math.max(b.t, 0.1); // 照普通电弧的余辉淡掉
+      }
+    }
+    LB.length = Math.min(LB.length, paths.length);
+  };
+
+  // 引雷（storm-tower，用户：「引雷可以复用链雷的特效，现在的特效不太行」）：和链雷同一套电弧（W.bolt 的带子 + 折线语言），
+  // 只是牵着的时候一直是同一道：每一跳（一秒 5 跳）把同一道电弧接到新的落点上、重新分叉（按住时只占一次 draw，不是每跳一道），
+  // 两跳之间照常按 BOLT_JIT 抖两下（隔几帧就换一次形状）。加成 k 越高越粗、芯越亮；叠满（原式 +80% / 锁雷 +150%）时沿着电弧多窜几根小火花。
+  // 落点的折线火花隔一跳放一次（低画质隔两跳），免得一秒 5 次的星芒把怪盖住。随机数全走 vr / vrand（画面专用）
+  let tbHeld = null, tbN = 0;
   W.tetherFx = function (pts, hex, k) {
     const lo = qualId === 'low';
-    tetherLine(pts, 0.08, mixHex(hex, 0xffffff, 0.45), lo ? 3 : 5, 0.35);
-    if (k >= 1.79 && !lo) tetherLine(pts, 0.05, mixHex(hex, 0x806010, 0.35), 5, 0.5);
-    if (k >= 2.4 && !lo) tetherLine(pts, 0.04, mixHex(hex, 0x604010, 0.5), 4, 0.65); // 刻式「锁雷」叠到 +140% 以上：第三股，更细更暗
-    const p = pts[pts.length > 1 ? 1 : 0];
-    tChunk(1, p.x, 1.2, p.z, 0, 0, 0, 0.05, 0.35, 0xfffbe0, hex, 0);
+    let b = tbHeld && tbHeld.on && tbHeld.held ? tbHeld : null;
+    if (!b) {
+      b = boltGet(false);
+      if (!b) return;
+      b.u.uSeed.value = vr(0, 1);
+    }
+    tbHeld = b;
+    b.held = true;
+    b.minor = false;
+    b.n = Math.min(pts.length, BOLT_MAXIN);
+    for (let i = 0; i < b.n; i++) {
+      b.inX[i] = pts[i].x;
+      b.inZ[i] = pts[i].z;
+    }
+    const pe = !W.emitOff ? pEnt() : null; // 从杖头起（和链雷一样只改画面）
+    if (pe) {
+      emitEst(pe, _em);
+      b.inX[0] = _em.x;
+      b.inZ[0] = _em.z;
+    }
+    const r = Math.max(0, Math.min(1, (k - 1) / 1.5)); // 0（刚接上）→ 1（锁雷叠满）
+    b.on = true;
+    b.t = 0;
+    b.jit = 0;
+    b.hex = hex;
+    b.y0 = 1.25;
+    if (lo) b.u.uColor.value.set(mixHex(hexOf(hex), 0x000000, 0.3 - 0.1 * r)).convertSRGBToLinear();
+    else b.u.uColor.value.set(hex).lerp(_c2.set(0xffffff), 0.3 + 0.1 * r).convertSRGBToLinear();
+    b.u.uWhite.value = lo ? 0.2 + 0.1 * r : 0.55 + 0.25 * r;
+    b.u.uOpacity.value = 1;
+    b.hw = 0.2 * (1 + 0.55 * r) * (lo ? 0.8 : 1);
+    boltBuild(b);
+    b.mesh.visible = true;
+    tbN++;
+    const full = k >= 1.79;
+    if (pts.length > 1 && tbN % (lo ? 3 : 2) === 0) boltV2(b, hex, true);
+    else if (pts.length > 1) {
+      // 不放整套落点火花的那一跳：只在第一个落点闪一颗小星
+      const p = pts[1];
+      tChunk(1, p.x, 1.2, p.z, 0, 0, 0, 0.05, 0.3, 0xfffbe0, hex, 0);
+    }
+    if (full && !lo && pts.length > 1) {
+      // 叠满：沿着电弧往外窜几根很短的小火花（锁雷叠到 +140% 以上再多一根）
+      vsBrush(VSH.bar, 4, 2, mixHex(hex, 0xffffff, 0.45), hex, 0.5, 0.45);
+      for (let i = 1, m = k >= 2.4 ? 3 : 2; i <= m; i++) {
+        const t = vr(0.2, 0.85), a = pts[0], c = pts[1];
+        zig(a.x + (c.x - a.x) * t, 1.25, a.z + (c.z - a.z) * t, vr(0, TAU), vr(-0.3, 0.3), 2, vr(0.25, 0.4), 0.08);
+      }
+    }
   };
   // 流血的一跳：从身上往下掉的暗红棱角碎屑（往下掉，和往上飘的火星分开；暗、不发光，亮度远低于预警圈，不会读成预警）。
   // 看图后（编排者，两轮）：原来每跳 1 块、很小，打起来分不出谁在流血 → 每跳 2 + 层数 / 3 块（最多 4 块），0.14–0.18 米，
@@ -29496,6 +29643,7 @@
     const L = RF.laser, lzOn = L.ext >= wtime || (ent && nm === 'w_gatling');
     if (lzOn && ent) drawLaser(ent, L, dt);
     for (let i = 0; i < TUR.length; i++) drawTurret(TUR[i], dt); // 熔光炮台
+    if (TOW.length || (towIM && towIM.visible)) drawTowers(dt); // 雷塔（storm-tower）：最后一座拿掉后再画一帧，把塔座的实例清掉
     // --- 乱射：game.js 没打出弹丸时，自动朝附近的敌人 / 四面八方甩出弹道 ---
     if (ent && (nm === 'r_revolver' || nm === 'w_revolver') && dt > 0) {
       RF.spray += dt * 13;
@@ -29714,6 +29862,195 @@
     }
     // 炮口：小团余烬光（开火时亮一些、一跳一跳）
     return turretBeam(h, dt, sc, lo, kl);
+  }
+
+  // ---------- 雷塔（storm-tower） ----------
+  // 链雷改成的召唤物（minions.js 的 kind 'tower'）。画法分两层：
+  //   塔座 + 塔身：一个共用的实例化网格（所有活着的塔一共一次 draw + 它的影子；场上没有塔时不画，+0）。现在是程序化的占位几何体，
+  //     AI 模型到了以后换成导入的网格（反照率贴图 512 高 / 256 低）；
+  //   塔顶的晶体、绕着它转的环、脚下一圈细环：形状批（每座几个实例，不加 draw），逐帧转、上下浮、蓄力时亮起来。
+  // 刻式「浮塔」只有晶体和环（没有塔座），飘在你身边。所有只管画面的随机数用 vr（不碰 Math.random）
+  const TOW = [];
+  const TOW_TOP = 2.36; // 塔座顶面（AI 塔座 2.4 米、埋进地里 0.04；晶体的四爪座立在上面）
+  // AI 塔座在 kit-aitower 包里（不是哪个区的包：哪个区都可能放塔）。要到塔的时候才下载（W.towerPrefetch：技能栏上有雷塔、或者第一次放塔），
+  // 包到之前、或者包坏了，画程序化的占位塔座；包常驻（区切换不释放，见 keepPacks）
+  const TOW_PACK = 'kit-aitower';
+  const towAiReady = () => !!(G.assets && G.assets.known && G.assets.known(TOW_PACK) && G.assets.ready([TOW_PACK]) && G.assets.geo('ca/aitower_base') && G.assets.geo('ca/aitower_base_lo'));
+  W.towerPrefetch = function () {
+    if (G.assets && G.assets.known && G.assets.known(TOW_PACK)) G.assets.need([TOW_PACK]);
+  };
+  W.towerAi = () => towAiReady();
+  W.makeTowerEnt = function () {
+    // 召唤物的共用逻辑（血条、受击、嘲讽、被选为攻击对象）要一个实体：借守像的骨架，网格全藏起来（不画、不投影）
+    const ent = W.makeMinion('colossus', 0xffe45e);
+    ent.group.traverse((o) => {
+      if (o.isMesh || o.isSprite) o.visible = false;
+    });
+    ent.barH = TOW_TOP + 0.95; // 血条画在晶体上方
+    ent.tower = true;
+    W.towerPrefetch();
+    return ent;
+  };
+  let towIM = null, towKey = '';
+  const _twM = new T.Matrix4(), _twC = new T.Color(), _twCol = new T.Color();
+  function towerGeo(lo) {
+    // 占位（等 AI 模型）：六棱石座 + 收腰的塔身 + 三道铜箍 + 托着晶体的铜盏。原点在底面，塔座顶面 TOW_TOP
+    const k = lo ? 6 : 8;
+    return geo(lo ? 'tower/base:lo' : 'tower/base', () => toonGradient(bake(lo ? 'tower/base0:lo' : 'tower/base0', [
+      [gCyl(0.78, 0.9, 0.34, 6), 0x4a465e, 0, 0.17, 0],
+      [gCyl(0.6, 0.72, 0.22, 6), 0x5a566e, 0, 0.45, 0],
+      [gCyl(0.3, 0.44, 1.5, k), 0x625e7a, 0, 1.3, 0],
+      [gTorus(0.4, 0.06, 4, 12), 0xc8963c, 0, 0.9, 0, Math.PI / 2],
+      [gTorus(0.34, 0.06, 4, 12), 0xc8963c, 0, 1.6, 0, Math.PI / 2],
+      [gCyl(0.46, 0.26, 0.3, k), 0x9a7434, 0, 2.17, 0],
+    ]).clone(), { bottom: 0x3a3456, top: 0xffffff, y0: 0, y1: 2.4 }));
+  }
+  function towerMesh() {
+    const lo = qualId === 'low', ai = towAiReady(), key = (ai ? 'ai' : 'ph') + ':' + qualId;
+    if (towIM && towKey === key) return towIM;
+    if (towIM) {
+      // 换了画质档 / AI 包刚到：换一个（几何体是缓存 / 包里的，不释放；材质和贴图是这里建的，释放）
+      scene.remove(towIM);
+      towIM.material.dispose();
+      towIM.dispose();
+      towIM = null;
+    }
+    towKey = key;
+    let g, m;
+    if (ai) {
+      // AI 塔座：逐面颜色（顶点色，fc 外观，打包时已经转成线性），平直着色，不带贴图
+      g = G.assets.geo(lo ? 'ca/aitower_base_lo' : 'ca/aitower_base');
+      m = makeToonMat({ vertexColors: true, flat: true });
+    } else {
+      g = towerGeo(lo);
+      m = makeToonMat({ vertexColors: true, flat: true });
+    }
+    towIM = new T.InstancedMesh(g, m, 4);
+    towIM.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    towIM.instanceColor = new T.InstancedBufferAttribute(new Float32Array(4 * 3).fill(1), 3);
+    towIM.castShadow = !lo;
+    towIM.receiveShadow = false;
+    towIM.frustumCulled = false;
+    towIM.count = 0;
+    scene.add(towIM);
+    return towIM;
+  }
+  // 放下一座塔（minions.js 调）。o：{ follow 浮塔, dur, y 浮塔的离地高度 }。返回画面句柄：minions.js 每帧写 x / z / rise / charge / left / hp / hurt / fire
+  W.towerOn = function (x, z, o) {
+    o = o || {};
+    const h = {
+      x, z, ang: 0, follow: !!o.follow, lift: o.y || 0, born: wtime, rise: 0, charge: 0, left: o.dur || 12, hp: 1, hurt: 0, fire: 0,
+      off: null, offT: 0, spin: vr(0, TAU), bob: vr(0, TAU), topY: o.follow ? (o.y || 0.9) + 1.35 : TOW_TOP + 0.45,
+    };
+    TOW.push(h);
+    if (!h.follow) {
+      if (PF.vShape) b2Ring(x, z, 1.0, 0xffe45e, 0x3a3010, 0.25);
+      W.burst(x, 0.3, z, 0x6a6480, qualId === 'low' ? 4 : 7, 1.6, 0.35);
+    }
+    return h;
+  };
+  // how：'fade' 沉下去散掉、'break' 碎开（被打碎）、'quiet' 直接拿掉
+  W.towerOff = function (h, how) {
+    if (!h || h.off) return;
+    if (how === 'quiet') {
+      const i = TOW.indexOf(h);
+      if (i >= 0) TOW.splice(i, 1);
+      return;
+    }
+    h.off = how;
+    h.offT = 0;
+    if (how === 'break' && !h.follow) {
+      // 碎开：几块暗石往外蹦
+      for (let k = 0; k < (qualId === 'low' ? 4 : 7); k++) {
+        const a = vr(0, TAU), v = vr(2, 4);
+        spawnP(h.x, vr(0.6, 1.8), h.z, Math.sin(a) * v, vr(2, 5), Math.cos(a) * v, vr(0.5, 0.8), vr(0.12, 0.2), 0.3, 0.29, 0.38, 14, 0.6);
+      }
+    }
+  };
+  W.towerCount = () => TOW.length;
+  function drawTowers(dt) {
+    const lo = qualId === 'low', kl = lo ? 0.8 : 1;
+    let n = 0;
+    const im = TOW.some((h) => !h.follow) ? towerMesh() : towIM;
+    for (let i = TOW.length - 1; i >= 0; i--) {
+      const h = TOW[i];
+      // 收起：fade 0.5 秒沉进地里，break 0.25 秒
+      let sink = 0, gone = 1;
+      if (h.off) {
+        h.offT += dt;
+        const dur = h.off === 'break' ? 0.25 : 0.5, f = Math.min(1, h.offT / dur);
+        sink = f * f;
+        gone = 1 - f;
+        if (f >= 1) {
+          TOW.splice(i, 1);
+          continue;
+        }
+      }
+      if (h.hurt > 0) h.hurt = Math.max(0, h.hurt - dt * 5);
+      if (h.fire > 0) h.fire = Math.max(0, h.fire - dt * 4);
+      const rise = h.rise < 1 ? 1 - (1 - h.rise) * (1 - h.rise) : 1; // 冒出来：先快后慢
+      const ch = h.charge, fz = h.fire;
+      // 寿命最后 1.5 秒：晶体一明一暗地闪（要散了）
+      const ending = !h.off && h.left < 1.5 ? 0.55 + 0.45 * Math.sin(wtime * (14 + (1.5 - h.left) * 10)) : 1;
+      h.spin += dt * (0.8 + ch * 5 + fz * 4);
+      let baseY = 0;
+      if (!h.follow) {
+        // 塔座（实例化网格）：冒出来时从地里升起，收起时沉下去
+        baseY = -2.4 * (1 - rise) - 2.6 * sink;
+        if (im && n < 4) {
+          _twM.makeRotationY(h.ang + 0.3).setPosition(h.x, baseY, h.z);
+          im.setMatrixAt(n, _twM);
+          const hk = 1 + h.hurt * 0.8;
+          im.setColorAt(n, _twC.setRGB(hk, hk, hk));
+          n++;
+        }
+        // 脚下一圈细环（雷的金色，很暗）：一眼认得出是自己放的
+        if (PF.vShape && !h.off) {
+          tuPose(h.x, 0.05, h.z, -HALF_PI, 0, 0, 0.78 * rise, 0.78 * rise, 1);
+          vsNow(VSH.ring, 0.42 * kl, 0.34 * kl, 0.08 * kl, 0.15 + ch * 0.25, 0.3, 0.75);
+        }
+      }
+      if (!PF.vShape) continue;
+      // 晶体（AI 件 towerCrystal，底在 0、高 1；它自带的四爪座 towerSocket 减到百来个面后读成一圈白刺，不画）：悬在塔顶的铜盘上方（浮塔：离地 lift），
+      // 慢慢转、上下浮；蓄力时再浮起一点、实例颜色从暗金走到亮金、亮芯从 0.15 升到 0.9；劈下去的那一下最亮
+      const bob = Math.sin(wtime * 2.2 + h.bob) * (h.follow ? 0.1 : 0.04);
+      const cs = (h.follow ? 1.0 : 1.1) * gone * (h.follow ? rise : 1); // 晶体是视觉焦点：比塔座的顶宽一圈
+      const sy = h.follow ? h.lift + bob : TOW_TOP + baseY + 0.6 * (1 - rise); // 座底
+      const lift = (0.02 + 0.08 * ch) * cs - 0.18 * cs; // 晶体的下半截（原来套在爪座里的 0.2）不露底：整体往下放，蓄力时浮起一点
+      h.topY = sy + (1 - 0.16 + 0.08 * ch) * cs;
+      // 平时是暖黄的晶体、芯一直微微亮着（一眼认得出是雷塔）；只有蓄力的那一段和劈下去的那一下往金白走
+      const glow = Math.min(1, (0.38 + 0.62 * ch * ch + fz) * ending);
+      _twCol.set(0xf0b828).lerp(_twC.set(0xfff4c0), Math.min(1, ch * ch * 0.8 + fz)).convertSRGBToLinear();
+      tuPose(h.x, sy + lift, h.z, 0, h.spin, 0, cs, cs, cs);
+      vsNow(VSH.towerCrystal, _twCol.r * kl, _twCol.g * kl, _twCol.b * kl, glow, 0.45, 0);
+      // 浮环（AI 件 towerRing，环轴 y、外半径 1）：绕着晶体中腰转，微微倾斜；蓄力时收紧、转快、符文钉亮起来（玩家这边的金色，不是敌人的红）
+      const rr = 0.4 * (1 - 0.18 * ch) * cs / 0.85, ry = sy + lift + 0.6 * cs;
+      tuPose(h.x, ry, h.z, 0.18 * Math.sin(h.spin * 0.7), -h.spin * 1.3, 0.12, rr, rr * 0.45, rr); // 环压扁一半：薄的一道箍，不是一圈帽檐
+      vsNow(VSH.towerRing, 0.3 * kl, 0.19 * kl, 0.08 * kl, 0.05, 0.45, 0);
+      // 环上的符文钉（AI 环减面后剩不下钉子，这里画 6 颗小亮点跟着环转）：平时暗黄，蓄力时一颗颗亮起来
+      for (let k = 0; k < (lo ? 4 : 6); k++) {
+        const a = -h.spin * 1.3 + (k / (lo ? 4 : 6)) * TAU, on = Math.min(1, Math.max(0, ch * 1.4 - k * 0.08) + fz);
+        tuPose(h.x + Math.sin(a) * rr * 1.02, ry, h.z + Math.cos(a) * rr * 1.02, 0, a, 0, 0.045 * cs, 0.06 * cs, 0.03 * cs);
+        vsNow(VSH.chip, (0.5 + 0.45 * on) * kl, (0.3 + 0.35 * on) * kl, 0.03 * kl, (0.1 + 0.8 * on) * ending, 0.3, 0);
+      }
+      if (h.follow && !lo) {
+        // 浮塔：座下面再一道小一点、反着转的环（没有塔座，轮廓靠两道环撑起来）
+        const r2 = 0.3 * cs / 0.78;
+        tuPose(h.x, sy + lift + 0.12 * cs, h.z, -0.15, h.spin * 1.6, 0, r2, r2 * 0.45, r2);
+        vsNow(VSH.towerRing, 0.26 * kl, 0.17 * kl, 0.07 * kl, Math.min(1, 0.05 + 0.4 * ch) * ending, 0.45, 0);
+      }
+      // 蓄满的最后 0.25 秒：晶体尖上窜几根很短的电火花（小而短，不是一大团白）
+      if (ch > 0.75 && !h.off && !h.follow && dt > 0 && vrnd() < (lo ? 0.25 : 0.45)) {
+        vsBrush(VSH.bar, 4, 2, mixHex(0xffe45e, 0xffffff, 0.2), 0xffe45e, 0.4, 0.45);
+        zig(h.x, h.topY, h.z, vr(0, TAU), vr(-0.2, 0.6), 1, vr(0.12, 0.22), 0.05);
+      }
+    }
+    if (im) {
+      im.count = n;
+      im.visible = n > 0;
+      im.instanceMatrix.needsUpdate = true;
+      if (im.instanceColor) im.instanceColor.needsUpdate = true;
+    }
   }
   // 射线画到哪（只是画面，命中照旧按整条 len 结算）：线上最远的那个敌人（和 game.js 的 enemiesInLine 同一个判法）再往后一点；
   // 线上没有敌人（还在转向目标）时画到目标那么远，最多 len。原来整条画到墙（最远 14 米）：两座炮台的射线在目标处交叉成 X、一直伸出画面
@@ -33314,7 +33651,7 @@
         const m = ms[i], ent = m && m.ent;
         if (!ent || m.dead || ent.removed || ent.dying || !(m.maxHp > 0)) continue;
         const gp = ent.group.position;
-        const p = projTo(gp.x, gp.y + ent.rig.height * ent.k * ent.group.scale.y + 0.3, gp.z);
+        const p = projTo(gp.x, gp.y + (ent.barH || ent.rig.height * ent.k * ent.group.scale.y) + 0.3, gp.z);
         if (!p.ok || p.x < -40 || p.x > vw + 40 || p.y < -20 || p.y > vh + 20) continue;
         const big = ent.kind === 'colossus', w = big ? 50 : 32, h = big ? 5 : 4;
         const x = Math.round(p.x - w / 2), y = Math.round(p.y);

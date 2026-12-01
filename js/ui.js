@@ -2669,19 +2669,21 @@
     const num = (label, val, cls) => '<div class="sk-num' + (cls ? ' ' + cls : '') + '"><span>' + label + '</span><b>' + val + '</b></div>';
     let nums;
     let note = '';
-    const mi = sk.kind === 'summon' ? minionStats(id, ctx) : null;
+    const tower = !!(sk.deploy && sk.mech !== 'pylon'); // 雷塔（storm-tower）：施放放下的召唤物，卡片同召唤技能，只是没有自动召唤
+    const mi = sk.kind === 'summon' || tower ? minionStats(id, ctx) : null;
     if (mi) {
       // 召唤技能：卡片上是召唤物自己的数值（每一击、出手频率、生命、现存数量 / 上限）
       const tank = !!(ctx.minion && ctx.minion.mech === 'bastion'); // 刻式「磐垒」：只扛不打，卡片上不写伤害
       nums =
         (tank ? num('伤害', '无', 'hl') : num('每击伤害', mi.dmgMin === mi.dmgMax ? fmtInt(mi.dmgMin) : fmtInt(mi.dmgMin) + '–' + fmtInt(mi.dmgMax), 'hl')) +
-        num('每秒攻击', mi.rate > 0 && !tank ? mi.rate.toFixed(2) : '—') +
-        num('召唤物生命', fmtInt(mi.life)) +
+        (tower ? num('每道雷间隔', fmt1(1 / Math.max(0.01, mi.rate)) + ' 秒') : num('每秒攻击', mi.rate > 0 && !tank ? mi.rate.toFixed(2) : '—')) +
+        (tower && ctx.minion.mech === 'follow' ? num('持续', fmt1(sk.tower.dur * ctx.durK) + ' 秒') : num('召唤物生命', fmtInt(mi.life))) +
         num('数量', mi.count + ' / ' + mi.cap, mi.count >= mi.cap ? 'full' : '') +
         num(blood ? '生命消耗' : '魔力消耗', ctx.cost > 0 ? fmt1(ctx.cost) : '无') +
         num('冷却', ctx.cd > 0 ? fmt1(ctx.cd) + ' 秒' : '无');
       const bits = ['施放 ' + fmt1(ctx.time) + ' 秒'];
-      if (mi.dr > 0) bits.push('减伤 ' + Math.round(mi.dr) + '%');
+      if (tower) bits.push((ctx.minion.mech === 'follow' ? '' : '持续 ' + fmt1(sk.tower.dur * ctx.durK) + ' 秒 · ') + '射程 ' + fmt1(ctx.minion.reach) + ' 米 · 连锁 ' + ctx.chain + ' 次');
+      if (mi.dr > 0 && !(tower && ctx.minion.mech === 'follow')) bits.push('减伤 ' + Math.round(mi.dr) + '%');
       if (ctx.minion && ctx.minion.mech === 'boulder' && ctx.minion.vx.taunt > 0) bits.push('命中嘲讽 ' + fmt1(ctx.minion.vx.taunt) + ' 秒'); // 刻式「掷岩」：砸中就嘲讽
       if (tank) {
         const B = ctx.minion.vx;
@@ -2695,7 +2697,7 @@
         bits.push('焰蓄 ' + pm.charge.max + ' 点：坠焰 ' + fmt1(pm.meteor.mult) + ' 倍 / 半径 ' + fmt1(pm.meteor.radius) + '，灼链 ' + fmt1(pm.beam.dur) + ' 秒 × 每跳 ' + fmt1(pm.beam.mult) + ' 倍');
       }
       if (mi.dps > 0) bits.push((mi.cap > 1 ? '满员秒伤约 ' : '秒伤约 ') + fmtInt(mi.dps) + (pm ? '（单体）' : ''));
-      note = '<div class="sk-mnote"><i></i>' + bits.join(' · ') + '</div>' + inheritNote(ctx) + autoRow(id);
+      note = '<div class="sk-mnote"><i></i>' + bits.join(' · ') + '</div>' + inheritNote(ctx) + (tower ? '' : autoRow(id));
     } else if (sk.kind === 'imbue') {
       // 装填（imbue）：开关，不打人；卡片上是附带的元素伤害、保留和这种装填的效果
       const I = sk.imbue, add = I.add + I.addLv * ((G.skillLvl(id) || 1) - 1), on = G.imbueOn && G.imbueOn() === id;
@@ -7892,7 +7894,7 @@
       const sk = G.SKILLS[id];
       const have = save.skills[id];
       const lv = G.gemFloor(); // 学会了就是这个等级（技能随角色等级成长，gem-nolvl）
-      const k = (sk.kind === 'summon' ? G.minionDmgK(lv) : 1 + 0.2 * (lv - 1)) * (sk.chaosEarly && G.chaosEarlyK ? G.chaosEarlyK(lv) : 1);
+      const k = (sk.kind === 'summon' || sk.deploy ? G.minionDmgK(lv) : 1 + 0.2 * (lv - 1)) * (sk.chaosEarly && G.chaosEarlyK ? G.chaosEarlyK(lv) : 1);
       const dmgs = sk.dmg || {};
       let dmg = Object.keys(dmgs).map((t) => '<b style="color:' + G.TYPE_COLOR[t] + '">' + Math.round(dmgs[t][0] * k) + '–' + Math.round(dmgs[t][1] * k) + ' ' + G.TYPE_NAME[t] + '</b>').join(' + ') || '无';
       if (sk.wm && sk.kind !== 'summon') {
@@ -7905,7 +7907,7 @@
           (cdA ? ' × 攻速 ' + aps.toFixed(2) : '') +
           (wb ? '（当前武器 <b style="color:' + G.TYPE_COLOR.phys + '">' + Math.round(wb[0]) + '–' + Math.round(wb[1]) + ' ' + G.TYPE_NAME.phys + '</b>）' : '');
       }
-      if (sk.kind === 'summon') {
+      if (sk.kind === 'summon' || (sk.deploy && sk.mech !== 'pylon')) {
         // 召唤宝石：写召唤物自己的基础数值（还没算召唤物属性和辅助）
         dmg = '<span class="c-ally">召唤物</span>每击 ' + dmg + (sk.life ? '<br>召唤物生命 ' + Math.round(sk.life * G.minionLifeK(lv)) : '') + (sk.cap ? (sk.cap > 1 ? ' · 基础上限 ' + sk.cap + ' 具' : ' · 只有 1 尊') : '');
       }

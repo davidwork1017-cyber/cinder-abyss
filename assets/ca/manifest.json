@@ -728,6 +728,94 @@
    "sha256": "b7a2600f4f0e416102d5a8d8d27bb99a456a0d527f782dc82cf8f7f6ab85f057"
   },
   {
+   "id": "ca/aitower_base",
+   "category": "aiprop",
+   "zone": "aitower",
+   "file": "assets/ca/aitower/aitower_base.glb",
+   "ship": true,
+   "replaces": null,
+   "tris": 3000,
+   "verts": 8998,
+   "materials": 1,
+   "textures": 0,
+   "bounds": {
+    "min": [
+     -0.729,
+     -0.04,
+     -0.676
+    ],
+    "max": [
+     0.729,
+     2.361,
+     0.676
+    ]
+   },
+   "h": 2.401,
+   "r": 0.729,
+   "y0": -0.04,
+   "source": {
+    "script": "art/ai/importer.py",
+    "gen": "ai",
+    "catalog": "art/catalog.py",
+    "seed": 2221,
+    "args": {
+     "prov": "assets/ai/storm_tower/provenance.json",
+     "lod": "hi",
+     "mode": "fc"
+    },
+    "bake": {},
+    "provenance": "assets/ai/storm_tower/provenance.json",
+    "sourceSha256": "aa9f29f06eceeeeb52dacdc623d555440b7f073ac5a2a65ace9e701108e72588"
+   },
+   "lod": "hi",
+   "mode": "fc",
+   "sha256": "8e7a394094c7621e9ea53aaed89574b2d1c2f72751351da3ddf989d75eb163cb"
+  },
+  {
+   "id": "ca/aitower_base_lo",
+   "category": "aiprop",
+   "zone": "aitower",
+   "file": "assets/ca/aitower/aitower_base_lo.glb",
+   "ship": true,
+   "replaces": null,
+   "tris": 1200,
+   "verts": 3600,
+   "materials": 1,
+   "textures": 0,
+   "bounds": {
+    "min": [
+     -0.73,
+     -0.04,
+     -0.676
+    ],
+    "max": [
+     0.729,
+     2.361,
+     0.676
+    ]
+   },
+   "h": 2.401,
+   "r": 0.73,
+   "y0": -0.04,
+   "source": {
+    "script": "art/ai/importer.py",
+    "gen": "ai",
+    "catalog": "art/catalog.py",
+    "seed": 2221,
+    "args": {
+     "prov": "assets/ai/storm_tower/provenance.json",
+     "lod": "lo",
+     "mode": "fc"
+    },
+    "bake": {},
+    "provenance": "assets/ai/storm_tower/provenance.json",
+    "sourceSha256": "aa9f29f06eceeeeb52dacdc623d555440b7f073ac5a2a65ace9e701108e72588"
+   },
+   "lod": "lo",
+   "mode": "fc",
+   "sha256": "f5f46385a1fb1c53db1be9bc3f32ac25ca1be21fc7b0fdc89deafca13861c99f"
+  },
+  {
    "id": "ca/aiwpn_amulet",
    "category": "aiweapon",
    "zone": "aiwpn",

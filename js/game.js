@@ -532,7 +532,8 @@
       s.sockets[id] = arr;
     }
     // skill-rework：燎地改成远程后不再是近战、烬甲（原来的硬接）不再是攻击，镶着用不上的辅助照样取下放回宝石栏，但不提示（用户：改版说明一律不出）
-    G.sockDropped = G.sockDropped.filter((d) => d.id !== 'scorch' && d.id !== 'brace');
+    // storm-tower：链雷改成召唤雷塔，回响、连锁、贯穿、汲生这些镶不上召唤物的辅助同样取下放回宝石栏、不提示
+    G.sockDropped = G.sockDropped.filter((d) => d.id !== 'scorch' && d.id !== 'brace' && d.id !== 'arc');
     // 武器普攻卡的 3 个孔（不属于哪个已学技能，换远程武器时不动）
     {
       const src = Array.isArray(rawSockets[G.BASIC_CARD]) ? rawSockets[G.BASIC_CARD] : [];
@@ -1887,6 +1888,7 @@
     const w = G.liveWeapon();
     P.uMech = w && w.rarity === 3 && G.UNIQUES[w.uq] ? G.UNIQUES[w.uq].mech : null;
     if (P.ent && !dry) G.world.setPlayerGear(save.equip); // 手里的武器模型跟着装备走
+    if (!dry && G.world && G.world.towerPrefetch && Array.isArray(save.bar) && save.bar.indexOf('arc') >= 0) G.world.towerPrefetch(); // 雷塔在技能栏上：先把 AI 塔座的包要来（storm-tower）
     return P;
   };
 
@@ -2166,7 +2168,7 @@
       out.phys = [wp.min * k, wp.max * k];
       return convertBase(sk, out);
     }
-    const scale = sk.kind === 'summon' || sk.asMinion || sk.champ ? G.minionDmgK(lvl) : 1 + 0.2 * (lvl - 1);
+    const scale = sk.kind === 'summon' || sk.asMinion || sk.champ || sk.deploy ? G.minionDmgK(lvl) : 1 + 0.2 * (lvl - 1);
     if (sk.edmg) {
       // 星蚀（渊口）：拿着它时短杖的秘弹连射固定为混沌
       // 施法武器的普攻（灵弹 / 疾咒）也只取火 / 冰 / 雷里加成最高的那种，不取混沌（编排者定：混沌吃三种元素各自的伤害提高，
@@ -2189,7 +2191,8 @@
     const isWs = !!sk.weaponOnly;
     const lvl = isWs ? G.weaponSkillLevel(id) : G.skillLvl(id) || 1;
     // champ：万魂降临的英灵——数值按召唤物算（ctx.minion），但它是武器技，不吃辅助宝石
-    const isMinion = sk.kind === 'summon' || !!sk.champ;
+    // deploy：施放放下的召唤物（雷塔，storm-tower）：数值同样按召唤物算，吃辅助宝石
+    const isMinion = sk.kind === 'summon' || !!sk.champ || !!sk.deploy;
     // mScale：伤害按召唤物算（召唤技能，以及魂潮这种 asMinion 的武器技）——只吃召唤物类属性
     const mScale = isMinion || !!sk.asMinion;
     // 攻击技能：伤害 = 武器伤害 × wm × (1 + ATTACK_GEM_LVL × (等级 − 1))，出手速度再乘武器攻速（武器技的节奏是按各自的武器定好的，不再乘）
@@ -2351,6 +2354,7 @@
       const spdK = Math.max(0.2, 1 + ((S.minionSpeed || 0) + mSpeed) / 100);
       const atkK = spdK * (1 + speedPct / 100);
       // 数量上限：仆从吃天赋 / 护符的「仆从数量」和镶着的群聚；焚骨祭司只吃镶在它身上的群聚；守像固定 1 尊
+      // 雷塔（storm-tower）：和守像一样固定 1 座（群聚镶不上，绵延只让它活得久，不加上限）：一座的上限翻倍等于秒伤翻倍，比给仆从 / 祭司 +1 狠得多
       const cap = sk.cap + (sk.minion === 'thrall' ? Math.max(0, Math.round((S.minionCap || 0) + mCap)) : sk.minion === 'pyre' ? Math.max(0, Math.round(mCap)) : 0);
       ctx.minion = {
         kind: sk.minion, cap,
@@ -2460,7 +2464,7 @@
   // 召唤技能：数量上限内的召唤物一起出手的秒伤（单体）
   // 冷却技能按冷却折算（单独循环施放时的秒伤）；光环是每秒脉冲次数 × 每跳伤害（单体）
   G.skillDps = function (ctx) {
-    const mi = ctx.minion;
+    const mi = ctx.sk.mech === 'pylon' ? null : ctx.minion; // 雷桩：按施放折算（桩不是召唤物实体，ctx.minion 只是数值按召唤物算）
     if (mi && mi.mech === 'bastion') return 0; // 刻式「磐垒」只扛不打
     if (mi && mi.mech === 'link') return G.avgHit(ctx) * mi.cap * (mi.vx.k1 / (mi.vx.tick * Math.min(1, mi.interval / ctx.sk.rate))); // 刻式「魂链」：烧满之后的灼链
     if (mi && mi.mech === 'field') {
@@ -2475,7 +2479,10 @@
       const cyc = mi.charge.max * mi.interval + mi.beam.dur;
       return (G.avgHit(ctx) * mi.cap * (mi.charge.max + ticks * mi.beam.mult)) / cyc;
     }
-    if (mi) return ((G.avgHit(ctx) * mi.cap) / Math.max(0.05, mi.interval) + G.bleedDps(ctx, mi.cap / Math.max(0.05, mi.interval))) * twinDpsK(ctx);
+    if (mi) {
+      const hv = mi.kind === 'tower' && ctx.sk.tower && ctx.sk.tower.heavy, hk = hv ? (hv.every - 1 + hv.k) / hv.every : 1; // 雷塔：每第 every 道是 k 倍的重雷
+      return ((G.avgHit(ctx) * hk * mi.cap) / Math.max(0.05, mi.interval) + G.bleedDps(ctx, mi.cap / Math.max(0.05, mi.interval))) * twinDpsK(ctx);
+    }
     const rate = G.skillRate(ctx);
     return (G.avgHit(ctx) * rate * G.durDpsK(ctx) + G.bleedDps(ctx, G.bleedHps(ctx, rate))) * twinDpsK(ctx);
   };
@@ -3687,7 +3694,7 @@
       let d = P.roll.t > 0 ? P.moveSpeed * 2.6 * P.roll.t : 0;
       while (d > 0 && !W.walkable(P.x + P.roll.dx * d, P.z + P.roll.dz * d, 0.6)) d -= 0.4;
       const lx = P.x + P.roll.dx * Math.max(0, d), lz = P.z + P.roll.dz * Math.max(0, d);
-      const ms = state.minions.filter((m) => !m.dead && !(m.rising > 0));
+      const ms = state.minions.filter((m) => !m.dead && !(m.rising > 0) && !m.anchor); // 雷塔立在原地不跟着闪
       const n = ms.length;
       ms.forEach((m, i) => {
         const a = P.face + Math.PI + (i - (n - 1) / 2) * (TAU / Math.max(3, n + 1));
@@ -4865,7 +4872,7 @@
     const z0 = Math.min(p.z, p.z + p.dz * total) - pad, z1 = Math.max(p.z, p.z + p.dz * total) + pad;
     for (let j = 0; j < ms.length; j++) {
       const m = ms[j];
-      if (m.dead || m.rising > 0 || m.x < x0 || m.x > x1 || m.z < z0 || m.z > z1) continue;
+      if (m.dead || m.rising > 0 || m.noFoe || m.x < x0 || m.x > x1 || m.z < z0 || m.z > z1) continue; // 浮塔不挡弹丸
       _mNear.push(m);
     }
     return _mNear.length;
@@ -5328,6 +5335,8 @@
       if (rc === 1) return true;
       if (rc === 2) continue;
       if (P.cds[id] > 0) continue;
+      // 雷塔（storm-tower）：按住不放不连着放（会一直顶掉刚立起来、还没劈过的塔）。自己的塔还在时只认轻点，塔没了按住照样会再放
+      if (G.SKILLS[id].deploy && G.SKILLS[id].mech !== 'pylon' && !(G.input.tap[slot] > 0) && G.towerUp && G.towerUp(id)) continue;
       if (isWs && G.SKILLS[id].rgauge && !G.gaugeReady()) {
         // 远程武器的 R：量表没满放不出来，轻点只提示一句
         if (G.input.tap[slot] > 0) {
@@ -6946,6 +6955,7 @@
       const sk = ctx.sk;
       const hex = sk.elemHex ? G.TYPE_HEX[mainType(ctx)] : hexOf(sk.color);
       if (sk.mech === 'pylon') return arcPylon(ctx, a); // 刻式「雷桩」：插一根导雷桩
+      if (sk.deploy) return G.castTower ? G.castTower(ctx, a) : undefined; // 雷塔（storm-tower）：放下一座塔 / 刻式「浮塔」召出一座跟着你的塔（minions.js）
       const ov = sk.mech === 'overload' ? sk.over : null; // 刻式「过载」：一跳比一跳痛，最后折回你身上
       // 首个目标：准星附近优先，其次是瞄准方向上最近的敌人
       let first = null;
@@ -7173,7 +7183,7 @@
     traps: [], // 钉刃：{ x, z, ctx, t, tt, fx, ring, ph }
     orbits: [], // 环刃：{ ctx, t, fx, hitAt: Map(敌人 → 时刻) }
     pylons: [], // 雷桩：{ x, z, ctx, t, tt, fx, top }
-    links: [], // 雷桩之间的电弧：band 句柄
+    links: [], // 雷桩之间的电弧：{ x0, z0, x1, z1, a }（画面交给 world 的 W.pylonLinks）
     cores: [], // 熔核：{ x, z, ctx, t, n, gap, fx, glow }
     ploughs: [], // 犁焰：{ x, z, dx, dz, d, len, sp, ctx, hit, fx, fd }
     decoys: [], // 残像：{ decoy, x, z, r, height, dead, rising, hp, t, ctx, ring }
@@ -7528,6 +7538,7 @@
   }
   function tickPylons(dt) {
     const L = VS.pylons;
+    let zap = false;
     for (let i = L.length - 1; i >= 0; i--) {
       const py = L[i];
       py.t -= dt;
@@ -7543,16 +7554,18 @@
         py.tt += py.ctx.sk.pylon.tick;
         pylonZap(py);
         pylonLinkTick(py);
+        zap = true;
       }
     }
-    // 桩与桩之间的电弧：相距 link 以内的每一对一道（最多 3 对），句柄按需增减
+    // 桩与桩之间的电弧：相距 link 以内的每一对一段。storm-tower：原来画成一条贴着的宽亮带（band），盖住站在中间的怪；
+    // 改成和链雷 / 引雷同一套电弧（W.pylonLinks：细的锯齿电弧，一两道常驻，有桩放电的那一帧重新分叉、亮一下，两跳之间暗着）。判定照旧按 lw 宽的线段
     let k = 0;
     for (let i = 0; i < L.length; i++) {
       for (let j = i + 1; j < L.length; j++) {
         const a = L[i], b = L[j];
         if (dist(a.x, a.z, b.x, b.z) > a.ctx.sk.pylon.link) continue;
-        if (!VS.links[k]) VS.links[k] = G.world.kv('band', { hex: 0xffe45e, w: a.ctx.sk.pylon.lw, y: 1.6 });
-        const h = VS.links[k++];
+        const h = VS.links[k] || (VS.links[k] = {});
+        k++;
         h.x0 = a.x;
         h.z0 = a.z;
         h.x1 = b.x;
@@ -7560,7 +7573,8 @@
         h.a = Math.min(a.t, b.t) < 0.4 ? 0.5 : 1;
       }
     }
-    while (VS.links.length > k) kvOff(VS.links.pop());
+    VS.links.length = k;
+    if (G.world.pylonLinks) G.world.pylonLinks(VS.links, 0xffe45e, zap);
   }
   // 电弧扫过：每根桩跳的时候结算它连着的那几道（每道只由编号小的那根结算一次）
   function pylonLinkTick(py) {
@@ -8463,6 +8477,7 @@
     for (const d of VS.decoys) d.dead = true;
     VS.decoys.length = 0;
     VS.links.length = 0;
+    if (G.world.pylonLinks) G.world.pylonLinks(null);
     for (const e of VS.marks) e.vMark = 0;
     VS.marks.clear();
     for (const e of VS.brands) e.vBrand = e.vBrandV = 0;

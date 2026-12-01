@@ -1,0 +1,161 @@
+{
+ "_comment": "AI 生成布景件的来源记录（storm-tower：雷塔的塔座，docs/art-pipeline.md「AI 生成的布景件」）。processing 是 art/ai/importer.py 的处理参数（npm run build:art 读这里）。源 GLB 不进仓库，只记 sha256；概念图不进仓库。",
+ "id": "ca/aitower_base",
+ "title": "雷塔的塔座（四道扶壁的暗铁底座、三道铜箍的立柱、顶上平的铜盘；晶体和浮环是另外两件技能件）",
+ "source": {
+  "name": "storm-tower-base-01",
+  "file": "model.glb",
+  "sha256": "aa9f29f06eceeeeb52dacdc623d555440b7f073ac5a2a65ace9e701108e72588",
+  "bytes": 1282832,
+  "faces": 20000,
+  "textures": "1024 JPEG（底色 / 金属粗糙度 / 法线，只用底色）",
+  "kept": "不进仓库：用户上传到编排者的收件箱，构建时用环境变量 CA_AI_INBOX 指过去",
+  "concept_image": "不进仓库"
+ },
+ "generation": {
+  "date": "2026-11-30",
+  "prompt": "the lower part of a lightning tower without its top, seen from a high three-quarter angle, upright, a heavy wide base of dark charcoal stone and blackened iron with four thick angular buttresses, a slim but sturdy tapering column wrapped in three thick copper-bronze coil bands, the column ends in a flat round iron top plate, nothing on top, no crystal, strong simple silhouette, stylized low-poly toon fantasy game prop, refined, adult-scale, chunky bold shapes, crisp large flat facets, clean flat colour blocks, soft simple shading, matte, no lightning, no sparks, no glow haze, no particles, no cast shadow, no text, no logos, original design, single object, isolated, plain neutral light grey background",
+  "negative_prompt": null,
+  "seed": 2221,
+  "text_to_image": {
+   "model": "Z-Image Turbo",
+   "weights": [
+    "z_image_turbo_int8_convrot.safetensors",
+    "qwen_3_4b_fp8_mixed.safetensors",
+    "ae.safetensors"
+   ]
+  },
+  "image_to_3d": {
+   "model": "TRELLIS.2",
+   "weights": [
+    "birefnet.safetensors",
+    "dino_v3_L_naf_fp32.safetensors",
+    "moge_2_vitl_normal_fp16.safetensors",
+    "trellis_2_int8_convrot.safetensors",
+    "trellis_2_shape_vae_bf16.safetensors",
+    "trellis_2_texture_vae_bf16.safetensors"
+   ],
+   "target_faces": 20000,
+   "texture_size": 1024
+  },
+  "tool": {
+   "name": "ComfyUI",
+   "version": "0.43.0",
+   "commit": "426f5eea52a7ece1dd599fff4cb6cd1f352ddd24",
+   "nodes": "全部是 ComfyUI 内置节点（comfy_extras/nodes_trellis2.py、nodes_bg_removal.py、nodes_mesh_postprocess.py），没有自定义节点"
+  },
+  "selection": "6 个概念种子（2221–2226）里选 2221（三道铜箍，配 01；顶部是平的铜圆盘）",
+  "known_issues": [
+   "顶部圆盘比立柱宽很多，可以直接放水晶 / 冠"
+  ]
+ },
+ "components": [
+  {
+   "name": "ComfyUI",
+   "rev": "Comfy-Org/ComfyUI@426f5eea52a7ece1dd599fff4cb6cd1f352ddd24",
+   "licence": "GPL-3.0",
+   "role": "运行环境（不随游戏分发，输出不受 GPL 约束）"
+  },
+  {
+   "name": "Z-Image Turbo",
+   "rev": "Comfy-Org/Z-Image-Turbo@6fc90a3b1b653e935a0d175e260736de25b84df5 ← Tongyi-MAI/Z-Image-Turbo",
+   "licence": "Apache-2.0",
+   "role": "文生图"
+  },
+  {
+   "name": "Qwen3-4B",
+   "rev": "Comfy-Org/Z-Image-Turbo@6fc90a3b1b653e935a0d175e260736de25b84df5 ← Qwen/Qwen3-4B",
+   "licence": "Apache-2.0",
+   "role": "文生图的文本编码器"
+  },
+  {
+   "name": "VAE ae.safetensors",
+   "rev": "Comfy-Org/Z-Image-Turbo@6fc90a3b1b653e935a0d175e260736de25b84df5（和 FLUX.1-schnell 的 ae 逐字节相同）",
+   "licence": "Apache-2.0",
+   "role": "文生图的 VAE"
+  },
+  {
+   "name": "BiRefNet",
+   "rev": "Comfy-Org/BiRefNet@884af709e9b795d89dafbf97f29c8d6a2386f5c6 ← ZhengPeng7/BiRefNet",
+   "licence": "MIT",
+   "role": "抠背景"
+  },
+  {
+   "name": "DINOv3 ViT-L/16（+ NAF 上采样器）",
+   "rev": "Comfy-Org/Pixal3D@f37641be376725d324c56626007cc477f1249a69 dino_v3_L_naf_fp32",
+   "licence": "DINOv3 License（NAF：Apache-2.0）",
+   "role": "图像编码器"
+  },
+  {
+   "name": "MoGe-2",
+   "rev": "Comfy-Org/MoGe@1484985258ba7ef45c314144fcf0e90924ffbf44 ← microsoft/MoGe",
+   "licence": "MIT",
+   "role": "几何估计"
+  },
+  {
+   "name": "TRELLIS.2",
+   "rev": "Comfy-Org/TRELLIS.2@430a9d09b2416687018c8fe8edced2ad4858a439 ← microsoft/TRELLIS.2-4B；两个 VAE 取自 Comfy-Org/Pixal3D@f37641be（和 TRELLIS.2 的逐字节相同）",
+   "licence": "MIT",
+   "role": "图生 3D"
+  }
+ ],
+ "review": {
+  "resemblance": "提示词不提任何现有游戏 / 作品；造型是通用的风化铁石塔座（扶壁 + 铜箍立柱 + 圆盘），游戏镜头下看不出像哪件已有的东西（storm-tower 自查）",
+  "licences": "各组件的许可证见 components（和 ai3d 试点同一套：输出不受限；nvdiffrast 未安装未使用）"
+ },
+ "processing": {
+  "pipeline": "TRELLIS.2（输出是正的，不用转）",
+  "rot_deg": [
+   0,
+   0,
+   0
+  ],
+  "level": false,
+  "height": 2.4,
+  "xz_scale": 1.15,
+  "sink": 0.04,
+  "weld": 1e-05,
+  "min_island": 0.002,
+  "float_h": 0.08,
+  "lods": {
+   "hi": 3000,
+   "lo": 1200
+  },
+  "notes": "高 2.4 m（塔顶铜盘上托晶体）；立柱细，水平放宽 15%；hi 3000 / lo 1200 个三角形。外观 fc（逐面颜色，按高模取色）：先试过反照率贴图（512 / 256），源贴图的岛和岛之间填的是铜色，减面后跨岛的面采到铜色，柱身一块块铜锈色的斑（2500 和 5000 面都一样），改成按高模逐面取色；暗铁和铜分开调：暗铁去饱和、偏冷、提亮到灰度 20–30%（像素风的暖色板里不读成锈红），铜保留当点缀；塔顶的铜盘水平缩到 0.7 倍、侧边压暗，读成帽子不是托盘",
+  "face_colors": {
+   "warm": {
+    "k": 1.6,
+    "min": 0.03
+   },
+   "grade": {
+    "tint": [
+     0.8,
+     0.9,
+     1.4
+    ],
+    "gain": 12.0,
+    "sat": 0.0
+   },
+   "grade_warm": {
+    "tint": [
+     1.0,
+     0.92,
+     0.72
+    ],
+    "gain": 0.65,
+    "sat": 0.75
+   },
+   "top": {
+    "z": 0.93,
+    "xy": 0.7,
+    "rim": 0.45
+   }
+  }
+ },
+ "licence_audit": {
+  "verdict": "所有组件都没有限制输出、没有禁止商用、也不要求在输出上署名",
+  "evidence": "编排者笔记 notes/ai3d/licence-audit.md 和 notes/ai3d/licences/（每份许可证原文，第一行是来源和版本），不在仓库里",
+  "nvdiffrast": "不在这条流程里（生成的机器上没装，ComfyUI 0.43.0 也不引用）。以后如果改用上游 TRELLIS.2 / Pixal3D 的导出（会用到 nvdiffrast + nvdiffrec，许可证只许研究或评估用途），上线前要重新审；商业发行前也要重新审",
+  "rereview": "换生成流程（别的节点、上游仓库、新权重）或商业发行之前重新审一遍"
+ }
+}

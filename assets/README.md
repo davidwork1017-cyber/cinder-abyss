@@ -45,6 +45,7 @@
 | 技能件：冰晶、冰凌、冰碴、冰簇、雷桩（晶柱 + 底座）、冰棱（刻式件、投射物零件各一份，投射物另有低画质减面版） | 冰系技能（冰脊、坠凌、冰棱、冰爆、冰系命中和碎块、冰片 / 冰棱投射物）、雷桩；`js/assets/skill-pieces.js`，几十到一百多个三角形、一面一色、没有贴图 | `ai/skill-ice-spike`、`skill-ice-icicle`、`skill-ice-chunk`、`skill-ice-cluster`、`skill-ice-shard`、`skill-pylon` 下的 `provenance.json` |
 | 技能件：熔光炮台（铁灰的炮座、三条腿和炮头 + 余烬色的炮管） | 熔光射线放下的炮台；`js/assets/skill-pieces.js`（炮座 150 + 炮头 150 + 炮管 99 个三角形、一面一色、没有贴图） | `ai/skill-turret/provenance.json` |
 | 技能件：燎地的熔缝岩沿和收尖的尽头、翘起的地壳板（带被熔岩照亮的底面）、熔岩碎块（带裂纹的几面） | 燎地的熔岩浪（缝两边的岩沿、浪头两边顶出来的断板、崩出去的碎块；缝里的亮缝游戏里另画）；`js/assets/skill-pieces.js`（岩沿 150、尽头 150、地壳板 150 + 99、碎块 92 + 28 个三角形，一面一色、没有贴图）；用的是 fissure-seg-02、fissure-end-01、heave-slab-02、lava-chunk-02（同一批里缝最干净、尽头最平、底面橙色最完整、裂纹最清楚的那件） | `ai/skill-fissure`、`skill-fissure-end`、`skill-heave-slab`、`skill-lava-chunk` 下的 `provenance.json` |
+| `ca/aitower_base`、`_lo`（雷塔的塔座：四道扶壁的暗铁底座、三道铜箍的立柱、顶上平的铜盘）；技能件 `towerCrystal`（双尖晶体）、`towerRing`（带符文钉的铜环） | 雷塔（链雷改成的召唤技能）：塔座在 `js/assets/kit-aitower.js`（高 / 中 3000、低 1200 个三角形，逐面颜色、没有贴图，放塔或技能栏上有雷塔时才加载）；晶体和浮环在 `js/assets/skill-pieces.js`（52 / 150 个三角形，一面一色），浮塔只用晶体和浮环。晶体自带的四爪座（`towerSocket`）减面后读成一圈白刺，导出了但不画 | `ai/storm_tower`、`ai/skill-tower-crystal`、`ai/skill-tower-ring` 下的 `provenance.json` |
 | `ca/gear_mine`（绊雷：暗铁圆盘、往上张开的爪，中间一个灯窝） | 夜猎 / 炉匠的绊雷，`js/assets/kit-gear.js` | `ai/gear_mine/provenance.json` |
 | 主角（银紫短发、青绿围巾、敞开的靛紫短袖夹克带两片到膝的后摆、米色衬衣、藏青长裤、棕靴）：`ai/hero/hero.glb`（高 / 中画质，10032 个三角形）、`ai/hero/hero_lo.glb`（低画质，7632） | 主角默认外观，打进 `js/assets/chars.js`（`aihero_hi` / `aihero_lo`）；包缺了、解析失败或套用出错时退回 Adventurer | `ai/hero/provenance.json` |
 | 游魂（灰白的瘦削尸鬼：光头、深眼窝、肩上一块破布、腰间破布裙、赤脚）：`ai/enemy/husk.glb`（高 / 中画质，2400 个三角形）、`ai/enemy/husk_lo.glb`（低画质，2100） | 游魂默认外观，打进 `js/assets/chars.js`（`aihusk_hi` / `aihusk_lo`）；包缺了、解析失败或套用出错时退回 Zombie | `ai/enemy/provenance-husk.json` |
@@ -53,7 +54,7 @@
 
 - **生成流程**：ComfyUI 0.43.0，只用内置节点。Z-Image Turbo 文生图，TRELLIS.2 图生 3D，另外用到 BiRefNet、DINOv3、MoGe-2。巨像、巨兽、主角、游魂和烬骸仆从的蒙皮用 UniRig（只算权重，骨架是我们自己拟合的骨架）；监察者全刚性，不用自动蒙皮。提示词、种子、每个组件的版本都在各自的来源记录里。
 - **处理**：
-  - 布景件：`art/ai/importer.py`（`gen='ai'`）摆正、去碎块、减面到 `art/budgets.json` 的 `aiprop`，反照率贴图在 `ai/<件>/albedo.jpg`。
+  - 布景件：`art/ai/importer.py`（`gen='ai'`）摆正、去碎块、减面到 `art/budgets.json` 的 `aiprop`，反照率贴图在 `ai/<件>/albedo.jpg`。雷塔的塔座走 `fc` 外观（来源记录里写 `face_colors`）：每个面在整理后的高模上按最近点插值源 UV 取色，不要贴图（源贴图的岛缝里填的是铜色，减面后跨岛的面会采成一块块铜锈色）。
   - 技能件：`art/ai/pieces.py` 按每件的坐标约定摆好，凸的件取凸包再合并棱面，别的减面，预算在 `art/budgets.json` 的 `pieces`（冰晶 / 冰凌 120、冰碴 / 冰簇 / 雷桩 150、炮台的炮座 150 + 炮头 150 + 炮管 99、冰棱 60、低画质冰棱 36）；颜色按面从反照率里取，烘成形状批的色阶、刻式件的明暗倍数或投射物的顶点色，不要贴图。绊雷走布景件的 `vc` 外观（三角形不超过原来的 508）。
   - 巨像：`art/ai/golem_rig.py`（`gen='golem_ai'`）把源模型对到巨像骨架上，减面到首领预算以内（高 7845、低 3837 个三角形），四肢和关节用 UniRig 的权重，头、烟囱、肩甲这些整块的地方按几何区域改成刚性，反照率贴图 512 带在 GLB 里，按游戏镜头的灰度调亮。
   - 监察者、巨兽：`art/ai/boss_rig.py`（`gen='boss_ai'`）。监察者按连通件分零件、全刚性（护手留左右两只，护盾板切下来摆三块，浮环多拷一道，眼匣往后仰，眼皮程序化），整体水平放大 1.1 倍让占地和原来的差不多；巨兽用 UniRig 的权重，脖子、腿根、背甲、星、头和角按区域纠正，沿身长拉长 1.15 倍。两只都减面到首领预算以内、反照率贴图 512，按游戏镜头的灰度调亮（暗部提、亮部压，身子和地面拉得开；巨兽的角另外压暗，监察者偏粉的青铜领环改成金色）。

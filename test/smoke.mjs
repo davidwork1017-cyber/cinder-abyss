@@ -3699,9 +3699,10 @@ async function mainBody() {
         // 1) 改版前的新角色：裂石击（Lv 6，镶着蛮力 / 迅捷）在左键、掷焰（镶着多重）在右键
         out.a = load({ equip: eq, skills: { cleave: 6, ember: 5 }, supports: ['brutal', 'haste', 'multi'], blankGems: [], rmbKeep: null,
           sockets: { cleave: ['brutal', 'haste', null], ember: ['multi', null, null], wbasic: [null, null, null] }, bar: ['cleave', 'ember', null, null] });
-        // 2) 右键上有技能（链雷，镶着连锁）、另外三格都满：收进 rmbKeep，技能和辅助都还在
-        out.b = load({ equip: eq, skills: { ember: 3, arc: 3, meteor: 3, blink: 3 }, supports: ['chain'], blankGems: [], rmbKeep: null,
-          sockets: { ember: [null, null, null], arc: ['chain', null, null], meteor: [null, null, null], blink: [null, null, null] }, bar: ['ember', 'arc', 'meteor', 'blink'] });
+        // 2) 右键上有技能（引雷，镶着连锁）、另外三格都满：收进 rmbKeep，技能和辅助都还在
+        //    storm-tower：原来是链雷；链雷改成召唤雷塔后连锁镶不上了，换成同样镶得上连锁的引雷
+        out.b = load({ equip: eq, skills: { ember: 3, tether: 3, meteor: 3, blink: 3 }, supports: ['chain'], blankGems: [], rmbKeep: null,
+          sockets: { ember: [null, null, null], tether: ['chain', null, null], meteor: [null, null, null], blink: [null, null, null] }, bar: ['ember', 'tether', 'meteor', 'blink'] });
         // 3) 改版前拿着远程武器存的档：右键空着、原来的右键技能收在 rmbKeep，Q 空着 → 放进 Q
         out.c = load({ equip: { weapon: Object.assign({}, base.equip.weapon, { baseIdx: 5 }) }, skills: { ember: 3, arc: 3, nova: 3 }, supports: [], blankGems: [2], rmbKeep: 'arc',
           sockets: { ember: [null, null, null], arc: [null, null, null], nova: [null, null, null] }, bar: ['ember', null, null, 'nova'] });
@@ -3727,7 +3728,7 @@ async function mainBody() {
     assert(a.sups === 'brutal,haste,multi' && !/brutal|haste/.test(a.sock), '镶在裂石击上的辅助应回到手里（仍拥有、不在任何孔里）：' + JSON.stringify(a));
     assert(a.bar === 'ember,,,' && JSON.parse(a.sock).ember[0] === 'multi' && a.basic === 'basic_blade' && a.moved.length === 1 && a.moved[0].id === 'ember' && a.moved[0].to === 0, '右键上的掷焰应带着多重挪到空出来的左键：' + JSON.stringify(a));
     const b = r.b;
-    assert(b.bar === 'ember,,meteor,blink' && b.keep === 'arc' && /"arc":\["chain"/.test(b.sock) && b.skills === 'arc,blink,ember,meteor', '三格都满时右键的链雷应收进 rmbKeep，技能和辅助（连锁）都在：' + JSON.stringify(b));
+    assert(b.bar === 'ember,,meteor,blink' && b.keep === 'tether' && /"tether":\["chain"/.test(b.sock) && b.skills === 'blink,ember,meteor,tether', '三格都满时右键的引雷应收进 rmbKeep，技能和辅助（连锁）都在：' + JSON.stringify(b));
     const c = r.c;
     assert(c.bar === 'ember,,arc,nova' && c.keep === null && c.basic === 'basic_eagle', '远程武器时收起来的链雷应放进空着的 Q：' + JSON.stringify(c));
     assert(r.again.refund === null && r.again.moved === null, '第二次读档不应再迁移 / 提示：' + JSON.stringify(r.again));
@@ -6056,7 +6057,7 @@ async function mainBody() {
       out.blink = one('blink');
       out.ember = one('ember');
       out.melee = one('basic_blade'); // 近战的主力：刃的右键连招「挥斩」（裂石击已删除）
-      out.arc = one('arc');
+      out.arc = one('tether'); // storm-tower：主力连锁法术的参照从链雷换成引雷（链雷改成了召唤雷塔）
       const card = (id) => { const c = T.skCard(id); return c ? c.innerText : ''; };
       out.card = card('meteor');
       G.ui.close();
@@ -6064,7 +6065,7 @@ async function mainBody() {
     });
     const m = r.meteor, b = r.blink;
     assert(Math.abs(m.rate - 1 / m.cd) < 1e-9 && Math.abs(b.rate - 1 / b.cd) < 1e-9, '冷却技能的出手频率应按冷却算：' + JSON.stringify(r));
-    assert(m.avg > r.ember.avg * 4 && m.avg > r.arc.avg * 4, '陨火每次的伤害应是掷焰 / 链雷一下的 4 倍以上：' + JSON.stringify(r));
+    assert(m.avg > r.ember.avg * 4 && m.avg > r.arc.avg * 4, '陨火每次的伤害应是掷焰 / 引雷一下的 4 倍以上：' + JSON.stringify(r));
     assert(b.avg > (r.melee.avg / 1.3) * 2.5, '闪袭每次的伤害应明显高于挥斩的一刀：' + JSON.stringify(r));
     assert(m.dps < r.ember.dps && m.dps < r.arc.dps && b.dps < r.melee.dps, '单独按冷却循环施放不应打过主力技能：' + JSON.stringify(r));
     // 穿插的收益：每个冷却周期多出一次大伤害，少放（施放时间 ÷ 主力出手间隔）下主力技能
@@ -8970,7 +8971,7 @@ async function mainBody() {
     assert(r.b[1] === null && r.pb === 1, '取下辅助宝石后 skillCtx 没有还原：' + JSON.stringify(r));
     const misc = await ev(() => ({
       unfit: G.socketSupport('ember', 1, 'brutal'),
-      echo: (G.socketSupport('arc', 0, 'echo'), G.skillCtx('arc').echo),
+      echo: (G.socketSupport('ember', 0, 'echo'), G.skillCtx('ember').echo), // storm-tower：原来镶在链雷上；链雷改成召唤雷塔后回响镶不上，换到掷焰
       auraEcho: G.socketSupport('nova', 0, 'echo'), // 光环不施放：回响镶不上
       area: (G.socketSupport('nova', 1, 'expanse'), G.skillCtx('nova').area),
       cdr: (G.socketSupport('meteor', 0, 'frugal'), G.skillCtx('meteor').cd),
@@ -9466,7 +9467,7 @@ async function mainBody() {
     await page.click('.sm-learn[data-skill="arc"]');
     r = await ev(() => ({ gems: G.save.blankGems.join(), arc: !!G.save.skills.arc, armed: document.querySelector('.sm-learn[data-skill="arc"]').classList.contains('armed'), txt: document.querySelector('.sm-learn[data-skill="arc"]').innerText, tip: document.getElementById('tip').innerText }));
     assert(r.gems === '7,5,2' && !r.arc && r.armed && r.txt.includes('再点一次'), '点第一下不应用掉宝石，而是等着确认：' + JSON.stringify(r));
-    assert(r.tip.includes('用掉一颗') && r.tip.includes('链雷') && r.tip.includes('技能随角色等级成长') && !/Lv|宝石等级/.test(r.tip), '悬停提示应写明用掉一颗学会链雷、不写等级：' + r.tip);
+    assert(r.tip.includes('用掉一颗') && r.tip.includes('雷塔') && r.tip.includes('技能随角色等级成长') && !/Lv|宝石等级/.test(r.tip), '悬停提示应写明用掉一颗学会雷塔、不写等级：' + r.tip);
     await page.click('.sm-learn[data-skill="meteor"]');
     r = await ev(() => ({ gems: G.save.blankGems.join(), arcArmed: document.querySelector('.sm-learn[data-skill="arc"]').classList.contains('armed'), metArmed: document.querySelector('.sm-learn[data-skill="meteor"]').classList.contains('armed') }));
     assert(r.gems === '7,5,2' && !r.arcArmed && r.metArmed, '点另一个技能应改为选中它，仍不用掉宝石：' + JSON.stringify(r));
@@ -10042,12 +10043,16 @@ async function mainBody() {
       T.arena();
       T.fix(0.5); // 随机数钉死：伤害取中值、不暴击
       const P = G.player;
-      G.bindSkill(2, 'arc'); // 链雷（镶着回响）放到 Q 上，顶掉霜环
+      // storm-tower：原来是链雷；链雷改成召唤雷塔后回响镶不上，换成同样出手当帧结算的迸电（回响从掷焰挪过来）
+      G.save.skills.discharge = Math.max(G.save.skills.discharge || 0, 1);
+      if (!Array.isArray(G.save.sockets.discharge)) G.save.sockets.discharge = [null, null, null];
+      G.socketSupport('discharge', 0, 'echo');
+      G.bindSkill(2, 'discharge'); // 迸电（镶着回响）放到 Q 上，顶掉霜环
       P.mana = P.maxMana;
-      T.dummy(3, 0); // 两下链雷灌不满闪电异常值（阈值是靶子生命的一半），不会多出电弧
+      T.dummy(2.4, 0); // 两下迸电灌不满闪电异常值（阈值是靶子生命的一半），不会多出电弧
       G.input.mouse.wx = T.d.x;
       G.input.mouse.wz = T.d.z;
-      const cost = G.skillCtx('arc').cost;
+      const cost = G.skillCtx('discharge').cost;
       G.input.tap[2] = 0.25; // 轻点一次 Q
       G.debug.step(0.31);
       const hp1 = T.d.hp, m1 = P.mana;
@@ -10060,7 +10065,8 @@ async function mainBody() {
     assert(r.first > 0 && r.second > 0 && r.later === 0, '回响应正好多打一次：' + JSON.stringify(r));
     assert(r.spent <= r.cost && r.spent > r.cost - 3, '回响不应额外扣魔力：' + JSON.stringify(r));
     await ev(() => {
-      G.socketSupport('arc', 0, null);
+      G.socketSupport('discharge', 0, null);
+      G.socketSupport('ember', 0, null);
       G.socketSupport('nova', 1, null);
       G.socketSupport('meteor', 0, null);
     });
@@ -10372,6 +10378,7 @@ async function mainBody() {
     return '倍率 ' + s.slice(0, 3).map((x) => x.mult.toFixed(2)).join(' / ') + '，顿帧 ' + s.slice(0, 3).map((x) => Math.round(x.stop * 1000)).join(' / ') + ' ms，击退初速 ' + s.slice(0, 3).map((x) => x.kv.toFixed(1)).join(' / ');
   });
 
+  // storm-tower：这一步原来用链雷当被缓冲的技能；链雷改成召唤雷塔以后每放一次都留下一座会自己劈的塔（把后面「翻滚不出伤害」那一下搅乱），换成当帧结算、不留东西的迸电
   await uiStep('输入缓冲与翻滚取消：动作途中按下的技能 / 攻击 / 翻滚在能出手的瞬间放出，过期作废；翻滚取消起手（不出伤害）和收招；缓冲的输入不会在死亡后或面板打开后放出', async () => {
     const aim = async () => {
       const p = await ev(() => T.scr(G.player.x + 4, G.player.z));
@@ -10382,7 +10389,9 @@ async function mainBody() {
       T.arena();
       G.debug.god(true);
       G.bindSkill(0, 'ember'); // 右键是刃的「挥斩」连招（裂石击已删除）；左键掷焰
-      G.bindSkill(2, 'arc');
+      G.save.skills.discharge = Math.max(G.save.skills.discharge || 0, 1);
+      if (!Array.isArray(G.save.sockets.discharge)) G.save.sockets.discharge = [null, null, null];
+      G.bindSkill(2, 'discharge');
       G.bindSkill(3, null);
       for (const k of Object.keys(G.save.sockets)) G.save.sockets[k] = [null, null, null];
       G.computeStats();
@@ -10390,7 +10399,7 @@ async function mainBody() {
       T.settle();
     });
     await aim();
-    // 1. 挥砍途中按 Q：收招一到可取消的时刻就放出链雷
+    // 1. 挥砍途中按 Q：收招一到可取消的时刻就放出迸电
     await page.mouse.click(...Object.values(await ev(() => { const p = T.scr(G.player.x + 4, G.player.z); return { x: Math.round(p.x), y: Math.round(p.y) }; })), { button: 'right' });
     let r = await ev(() => { for (let i = 0; i < 6; i++) G.tick(1 / 60); const c = G.player.cast; return { id: c && c.id, step: c && c.step, t: c && c.t, cancelT: c && c.cancelT, fireT: c && c.fireT }; });
     assert(r.id === 'basic_blade' && r.step === 0 && r.t < r.fireT, '点击右键没有开始第一段：' + JSON.stringify(r));
@@ -10399,12 +10408,12 @@ async function mainBody() {
       const P = G.player;
       const c0 = P.cast, tap = G.input.tap[2];
       let at = -1, mana0 = P.mana;
-      for (let i = 0; i < 60 && at < 0; i++) { G.tick(1 / 60); if (P.cast && P.cast.id === 'arc') at = c0.t; }
+      for (let i = 0; i < 60 && at < 0; i++) { G.tick(1 / 60); if (P.cast && P.cast.id === 'discharge') at = c0.t; }
       for (let i = 0; i < 40; i++) G.tick(1 / 60);
       return { tap, at, cancelT: c0.cancelT, dur: c0.dur, spent: mana0 - P.mana, held: !!G.input.keys.KeyQ };
     });
     assert(b.tap > 0.2 && !b.held, '按下 Q 应记入缓冲：' + JSON.stringify(b));
-    assert(b.at >= b.cancelT - 1e-6 && b.at < b.cancelT + 0.06 && b.at < b.dur - 0.05 && b.spent > 5, '缓冲的链雷应在挥砍可取消的那一刻（' + b.cancelT.toFixed(2) + ' 秒）放出，实际 ' + b.at.toFixed(2) + '：' + JSON.stringify(b));
+    assert(b.at >= b.cancelT - 1e-6 && b.at < b.cancelT + 0.06 && b.at < b.dur - 0.05 && b.spent > 5, '缓冲的迸电应在挥砍可取消的那一刻（' + b.cancelT.toFixed(2) + ' 秒）放出，实际 ' + b.at.toFixed(2) + '：' + JSON.stringify(b));
     // 2. 终结技刚起手（+0.05 秒）就轻点 Q：缓冲要活到终结技可以接招的那一刻（0.62 秒）。
     //    回归：缓冲曾是固定的 0.3 秒，终结技和法术前半段轻点的按键会被悄悄吃掉
       r = await ev(() => {
@@ -10422,12 +10431,12 @@ async function mainBody() {
       const P = G.player;
       const c0 = P.cast, tap = G.input.tap[2], m0 = P.mana;
       let at = -1;
-      for (let i = 0; i < 90 && at < 0; i++) { G.tick(1 / 60); if (P.cast && P.cast.id === 'arc') at = c0.t; }
+      for (let i = 0; i < 90 && at < 0; i++) { G.tick(1 / 60); if (P.cast && P.cast.id === 'discharge') at = c0.t; }
       for (let i = 0; i < 40; i++) G.tick(1 / 60);
       return { tap, at, cancelT: c0.cancelT, spent: m0 - P.mana, want: G.bufferTime('cast') };
     });
     assert(r.tap > r.cancelT - 0.06 && r.tap < 0.9, '终结技途中按下的输入，缓冲应覆盖到它可以接招为止：' + JSON.stringify(r));
-    assert(r.at >= r.cancelT - 1e-6 && r.at < r.cancelT + 0.06 && r.spent > 5, '终结技起手时轻点的链雷应在可接招的那一刻放出：' + JSON.stringify(r));
+    assert(r.at >= r.cancelT - 1e-6 && r.at < r.cancelT + 0.06 && r.spent > 5, '终结技起手时轻点的迸电应在可接招的那一刻放出：' + JSON.stringify(r));
     assert(Math.abs(r.want - 0.3) < 1e-6, '手上没有动作时缓冲应回到 0.3 秒：' + r.want);
     //    掷焰（法术，左键）途中轻点 Q 也一样
     await ev(() => { G.debug.step(1); G.player.mana = G.player.maxMana; });
@@ -10435,12 +10444,12 @@ async function mainBody() {
     r = await ev(() => { for (let i = 0; i < 2; i++) G.tick(1 / 60); const c = G.player.cast; return { id: c && c.id, t: c && c.t }; });
     assert(r.id === 'ember' && r.t < 0.06, '左键没有开始掷焰：' + JSON.stringify(r));
     await page.keyboard.press('KeyQ');
-    r = await ev(() => { const P = G.player; let nova = false; for (let i = 0; i < 70; i++) { G.tick(1 / 60); if (P.cast && P.cast.id === 'arc') nova = true; } return { nova }; });
-    assert(r.nova, '掷焰起手时轻点的链雷被吃掉了');
+    r = await ev(() => { const P = G.player; let nova = false; for (let i = 0; i < 70; i++) { G.tick(1 / 60); if (P.cast && P.cast.id === 'discharge') nova = true; } return { nova }; });
+    assert(r.nova, '掷焰起手时轻点的迸电被吃掉了');
     //    等不到的输入照样过期：技能还在冷却、离转好还远
-    await ev(() => { const P = G.player; G.debug.step(1); P.mana = P.maxMana; P.cds.arc = 2; P.cdMax.arc = 2; });
+    await ev(() => { const P = G.player; G.debug.step(1); P.mana = P.maxMana; P.cds.discharge = 2; P.cdMax.discharge = 2; });
     await page.keyboard.press('KeyQ');
-    r = await ev(() => { const P = G.player; const tap = G.input.tap[2], m0 = P.mana; let nova = false; for (let i = 0; i < 200; i++) { G.tick(1 / 60); if (P.cast && P.cast.id === 'arc') nova = true; } return { tap, nova, cd: P.cds.arc, spent: m0 - P.mana }; });
+    r = await ev(() => { const P = G.player; const tap = G.input.tap[2], m0 = P.mana; let nova = false; for (let i = 0; i < 200; i++) { G.tick(1 / 60); if (P.cast && P.cast.id === 'discharge') nova = true; } return { tap, nova, cd: P.cds.discharge, spent: m0 - P.mana }; });
     assert(r.tap > 0.2 && r.tap < 0.35 && !r.nova && r.cd === 0, '过期的缓冲不应再放出技能：' + JSON.stringify(r));
     //    挥砍途中按了 Q 又翻滚：翻滚之前缓冲着的技能作废，滚完不会突然放出来
     await ev(() => { const P = G.player; P.mana = P.maxMana; P.roll.cd = 0; });
@@ -10450,7 +10459,7 @@ async function mainBody() {
     r = await ev(() => ({ tap: G.input.tap[2], cast: G.player.cast && G.player.cast.id }));
     assert(r.tap > 0.2 && r.cast === 'basic_blade', '挥砍途中按 Q 应记入缓冲：' + JSON.stringify(r));
     await page.keyboard.press('Space');
-    r = await ev(() => { const P = G.player; const o = { tap: G.input.tap[2], roll: P.roll.t > 0 }; let nova = false; for (let i = 0; i < 80; i++) { G.tick(1 / 60); if (P.cast && P.cast.id === 'arc') nova = true; } o.nova = nova; return o; });
+    r = await ev(() => { const P = G.player; const o = { tap: G.input.tap[2], roll: P.roll.t > 0 }; let nova = false; for (let i = 0; i < 80; i++) { G.tick(1 / 60); if (P.cast && P.cast.id === 'discharge') nova = true; } o.nova = nova; return o; });
     assert(r.roll && r.tap === 0 && !r.nova, '翻滚应清掉之前缓冲的技能输入：' + JSON.stringify(r));
     // 3. 翻滚途中点攻击：滚完立刻出手
     await ev(() => { G.player.roll.cd = 0; });
@@ -10519,7 +10528,7 @@ async function mainBody() {
       const o = { tap: G.input.tap.join(), dodge: G.input.tapDodge, exec: G.input.tapExec };
       const m0 = P.mana;
       let nova = false;
-      for (let i = 0; i < 70; i++) { G.tick(1 / 60); if (P.cast && P.cast.id === 'arc') nova = true; }
+      for (let i = 0; i < 70; i++) { G.tick(1 / 60); if (P.cast && P.cast.id === 'discharge') nova = true; }
       o.nova = nova;
       o.spent = m0 - P.mana;
       return o;
@@ -10550,7 +10559,7 @@ async function mainBody() {
     assert(r.dead && r.tap === '0,0,0,0,0' && r.dodge === 0 && r.exec === 0, '倒下时应清空缓冲的输入：' + JSON.stringify(r));
     assert(r.stop === 0 && r.slow === 0 && r.k === 1, '倒下时顿帧 / 慢动作应一并结束：' + JSON.stringify(r));
     assert(r.alive && !r.acted, '重生后不应自动放出死前缓冲的动作：' + JSON.stringify(r));
-    return '链雷在 ' + b.at.toFixed(2) + ' 秒接上（可取消时刻 ' + b.cancelT.toFixed(2) + '）';
+    return '迸电在 ' + b.at.toFixed(2) + ' 秒接上（可取消时刻 ' + b.cancelT.toFixed(2) + '）';
   });
 
   await step('受击反馈：每次命中都有闪白 / 后仰 / 火花 / 数字，暴击与终结的数字另成一类；击退会撞墙，首领不被推动；重击打断小怪起手（过了收不住的时刻、皮糙肉厚的、精英除外）；死法随致命伤害类型', async () => {
@@ -10841,12 +10850,12 @@ async function mainBody() {
         s1: loss(() => G.hitEnemy(E, cl, combo[0].mult, { w: 0, poise: combo[0].poise })),
         s3: loss(() => G.hitEnemy(E, cl, combo[2].mult, { w: 2, poise: combo[2].poise })),
         ember: loss(() => G.hitEnemy(E, G.skillCtx('ember'), 1)),
-        arc: loss(() => G.hitEnemy(E, G.skillCtx('arc'), 1)),
+        arc: loss(() => G.hitEnemy(E, G.skillCtx('discharge'), 1)), // storm-tower：法术的参照从链雷换成迸电（链雷改成召唤雷塔了）
       };
       T.fix(0);
       out.loss.crit = loss(() => G.hitEnemy(E, cl, combo[0].mult, { w: 0, poise: combo[0].poise }));
       T.fix(0.5);
-      out.data = { s1: combo[0].poise, s3: combo[2].poise, ember: G.SKILLS.ember.poise, arc: G.SKILLS.arc.poise, critMult: PO.critMult };
+      out.data = { s1: combo[0].poise, s3: combo[2].poise, ember: G.SKILLS.ember.poise, arc: G.SKILLS.discharge.poise, critMult: PO.critMult };
       P.S.poiseDmg = 50;
       out.loss.pd50 = loss(() => G.hitEnemy(E, cl, combo[0].mult, { w: 0, poise: combo[0].poise }));
       P.S.poiseDmg = pd0;
@@ -13726,7 +13735,7 @@ async function mainBody() {
   // 高 / 低画质、以及高画质下特效全部静音（W.fxMute 钉死在开）+ 爆燃上限压到 0（全部走超出上限的路）+ 火把只留 1 盏，
   // 局面哈希和 Math.random 次数逐位相同；画面随机数取的次数各遍不一样（说明特效确实多了 / 少了）。
   // 反面对照：开打前多取一次 Math.random，哈希就变（这一步测得出差别）
-  await step('确定性（fx-rng）：画质 高 / 低、特效静音 + 爆燃上限压到 0 + 火把只留 1 盏，同一个种子打机炮 + 铁水装填 / 链雷 / 三相天灾 / 机炮 + 熔光炮台，局面和 Math.random 次数逐位相同；画面随机数不取 Math.random', async () => {
+  await step('确定性（fx-rng）：画质 高 / 低、特效静音 + 爆燃上限压到 0 + 火把只留 1 盏，同一个种子打机炮 + 铁水装填 / 雷塔 / 三相天灾 / 机炮 + 熔光炮台，局面和 Math.random 次数逐位相同；画面随机数不取 Math.random', async () => {
     const KEY = 'cinder-abyss-save-v1';
     const save0 = await ev((KEY) => localStorage.getItem(KEY), KEY);
     const god0 = await ev(() => !!G.player.god);
@@ -13822,7 +13831,7 @@ async function mainBody() {
                 G.input.mouse.b[2] = true;
                 if (i === 5) { G.debug.gauge(); G.input.tap[4] = 0.25; }
               }
-              else if (id === 'arc') { if (i % 20 === 0 && i < 120) G.input.tap[2] = 0.25; }
+              else if (id === 'arc') { if (i === 0) G.input.tap[2] = 0.25; } // storm-tower：链雷改成雷塔——放一座塔、让它劈（原来每 20 帧点一次链雷；再点会把还没劈的塔顶掉）
               else if (i === 0) G.input.tap[4] = 0.25;
               G.tick(1 / 60);
             }
@@ -17385,7 +17394,7 @@ async function mainBody() {
     return '40 个刻式选一遍再改回，G.SKILLS 深比较不变';
   });
 
-  await step('刻式：单体对等——游戏内 avgHit / useMult / time 算出 58 个比值都在 [0.9, 1.1]（霜环、黑焰按总秒伤 [0.95, 1.05]；磐垒、烬甲不比伤害，比值 0）', async () => {
+  await step('刻式：单体对等——游戏内 avgHit / useMult / time 算出 58 个比值都在 [0.9, 1.1]（霜环、黑焰按总秒伤 [0.95, 1.05]；磐垒、烬甲不比伤害，比值 0；浮塔站着打 [0.8, 0.95]）', async () => {
     const r = await ev(() => {
       T.arena();
       const s = G.save;
@@ -17407,7 +17416,10 @@ async function mainBody() {
     });
     // 磐垒（2026-11-25 改版，用户定）：守像只扛不打，没有伤害可比，比值应正好是 0（规则 a 不适用）；其余照旧
     const tank = (x) => (x.id === 'colossus' && x.v === 'a') || x.id === 'brace'; // brace-buff：烬甲只减伤，同样不比单体（比值 0）
-    const bad = r.filter((x) => (tank(x) ? x.r !== 0 : x.total ? x.r < 0.95 || x.r > 1.05 : x.r < 0.9 || x.r > 1.1));
+    // storm-tower：浮塔（雷塔 B）站着打是原式的 0.85 倍左右（编排者定：跟着你走、不用重放是它的好处，静止对等量不出来）。
+    //   这里的公式按 avgHit / 间隔算是 0.90（实测 0.84：每 0.55 秒一道，开头和收尾少几道），范围 [0.8, 0.95]
+    const follow = (x) => x.id === 'arc' && x.v === 'b';
+    const bad = r.filter((x) => (tank(x) ? x.r !== 0 : follow(x) ? x.r < 0.8 || x.r > 0.95 : x.total ? x.r < 0.95 || x.r > 1.05 : x.r < 0.9 || x.r > 1.1));
     assert(r.length === 58 && !bad.length, '比值超出范围：' + JSON.stringify(bad)); // class-d2b1：+ 四种特殊弹 × A / B；class-d2b2：+ 5 个 × A / B
     return r.map((x) => x.name + ' ' + x.r).join(' / ');
   });
@@ -17655,21 +17667,111 @@ async function mainBody() {
     assert(r.zaps >= 4 && r.linkHits >= 2 && r.near >= 1 && r.mid >= 2, '雷桩的电击 / 电弧不对：' + JSON.stringify(r));
     return '电击 ' + r.zaps + ' 次，电弧扫中 ' + r.linkHits + ' 次';
   });
-  await step('刻式 v2·链雷「过载」：一跳比一跳痛（×1.2 / ×1.44），最后折回给你雷盾', async () => {
+  // storm-tower：链雷改成召唤雷塔（原式立塔 / A 雷桩 / B 浮塔）。原来这里是刻式「过载」的一步（B 改成了浮塔）
+  await step('雷塔·原式：在准星处立起一座塔（召唤物、有生命、按召唤物算伤害），每秒劈一道雷连锁 3 次、每第 3 道是 2 倍的重雷、累积闪电异常；按住不连放、轻点替换旧塔；会嘲讽；12 秒后散掉', async () => {
+    await ev(TVDEF);
+    const r = await ev(() => {
+      TV.setup('arc');
+      T.fix(0.5);
+      const P = G.player;
+      const a = TV.mob(7, 0), b = TV.mob(9.5, 0), c = TV.mob(12, 0), d = TV.mob(14.5, 0), far = TV.mob(17, 4);
+      for (const e of [a, b, c, d, far]) {
+        TV.pin(e);
+        G.initBuildUp(e);
+        e.buTh = 1e15; // 异常值照样累积，但不触发感电（感电降抗，会让后面几道的伤害比对不准）
+      }
+      const ctx = G.skillCtx('arc');
+      const out = { minion: !!ctx.minion, kind: ctx.minion && ctx.minion.kind, levelK: +ctx.levelK.toFixed(3), mk: +G.minionDmgK(ctx.lvl).toFixed(3), cap: ctx.minion && ctx.minion.cap, interval: ctx.minion && +ctx.minion.interval.toFixed(2) };
+      TV.cast('arc', TV.at(6), 0.6);
+      const tw = () => G.state.minions.filter((m) => !m.dead && m.kind === 'tower');
+      const t0 = tw()[0];
+      out.towers = tw().length;
+      out.life = t0 ? t0.maxHp : 0;
+      out.lifeK = t0 ? +(t0.maxHp / ctx.minion.life).toFixed(2) : 0;
+      out.at = t0 ? +Math.hypot(t0.x - TV.at(6).x, t0.z - TV.at(6).z).toFixed(2) : -1;
+      const dmgs = [];
+      for (let i = 0; i < 252; i++) { const s0 = TV.st('towerStrikes'), d0 = TV.dmg(a); TV.run(1 / 60); if (TV.st('towerStrikes') > s0) dmgs.push(Math.round(TV.dmg(a) - d0)); }
+      out.strikes = TV.st('towerStrikes');
+      out.hits = TV.st('towerHits');
+      out.heavy = dmgs.length >= 3 ? +(dmgs[2] / dmgs[0]).toFixed(2) : 0; // 第 3 道 / 第 1 道（随机数钉在 0.5，同一个目标）
+      out.na = TV.n(a); out.nd = TV.n(d); out.far = TV.n(far);
+      out.shock = a.bu && a.bu.light > 0 ? 1 : 0; // 异常值是占阈值的比例（阈值放得很大，数很小），有就算
+      out.taunt = !!(a.tauntT > 0 || a.taunter === t0) || !!(t0 && t0.taunted > 0);
+      // 按住技能键 1.5 秒：塔还在时不再连着放
+      const c0 = TV.st('towers');
+      TV.hold(0, TV.at(6, 3), 1.5);
+      out.heldCasts = TV.st('towers') - c0;
+      out.same = tw()[0] === t0;
+      // 轻点：替换旧塔（只留 1 座）
+      TV.cast('arc', TV.at(6, -3), 0.6);
+      out.afterTap = tw().length;
+      out.replaced = tw()[0] !== t0;
+      TV.run(12.5);
+      out.left = tw().length;
+      TV.done();
+      return out;
+    });
+    assert(r.minion && r.kind === 'tower' && r.levelK === r.mk && r.cap === 1 && r.interval === 1, '雷塔应按召唤物算（minionDmgK）、上限 1、每秒一道：' + JSON.stringify(r));
+    assert(r.towers === 1 && r.life > 0 && r.lifeK === 1 && r.at < 0.6, '雷塔应立在准星处、带召唤物的生命：' + JSON.stringify(r));
+    assert(r.strikes >= 3 && r.hits === r.strikes * 4 && r.na >= 3 && r.nd >= 3 && r.far === 0 && r.heavy === 2, '每道雷应劈 4 个（连锁 3 次）、第 3 道是 2 倍的重雷、够不着的不中：' + JSON.stringify(r));
+    assert(r.shock > 0 && r.taunt, '雷塔应累积闪电异常、嘲讽身边的怪：' + JSON.stringify(r));
+    assert(r.heldCasts === 0 && r.same && r.afterTap === 1 && r.replaced && r.left === 0, '按住不连放、轻点替换、12 秒后散掉：' + JSON.stringify(r));
+    return '劈 ' + r.strikes + ' 道、每道 4 个；生命 ' + r.life + '；按住放了 ' + r.heldCasts + ' 次';
+  });
+  await step('雷塔·上限：固定 1 座——群聚镶不上（和守像一样），绵延只让塔活 12 → 15.6 秒、上限不加；连放两次场上还是 1 座', async () => {
+    await ev(TVDEF);
+    const r = await ev(() => {
+      TV.setup('arc');
+      const s = G.save;
+      for (const k of ['horde', 'lasting']) if (s.supports.indexOf(k) < 0) s.supports.push(k);
+      const out = { horde: G.supportFits('arc', 'horde'), hordeB: G.supportFits('arc', 'horde') || (G.useVariant('arc', 'b'), G.supportFits('arc', 'horde')), lastingFit: G.supportFits('arc', 'lasting') };
+      G.applyVariants();
+      out.sock = G.socketSupport('arc', 0, 'lasting');
+      const ctx = G.skillCtx('arc');
+      out.cap = ctx.minion.cap;
+      out.durK = ctx.durK;
+      TV.cast('arc', TV.at(6), 0.6);
+      TV.cast('arc', TV.at(6, 3), 0.6);
+      const tw = G.state.minions.filter((m) => !m.dead && m.kind === 'tower');
+      out.towers = tw.length;
+      out.life = tw[0] ? +(tw[0].expire - G.state.time + 0.6).toFixed(1) : 0;
+      s.sockets.arc = [null, null, null];
+      TV.done();
+      return out;
+    });
+    assert(r.horde === false && r.hordeB === false && r.lastingFit && r.sock, '群聚应镶不上雷塔（原式 / 浮塔），绵延镶得上：' + JSON.stringify(r));
+    assert(r.cap === 1 && r.durK === 1.3 && r.towers === 1 && Math.abs(r.life - 15.6) < 0.05, '绵延不加上限、只延长到 15.6 秒：' + JSON.stringify(r));
+    return '上限 ' + r.cap + ' 座，塔活 ' + r.life + ' 秒';
+  });
+  await step('雷塔·浮塔：跟着你飘（右后方 2 米内），敌人不选它、不挨打、不嘲讽；每 0.55 秒放一道电连锁 3 次', async () => {
     await ev(TVDEF);
     const r = await ev(() => {
       TV.setup('arc', 'b');
       T.fix(0.5);
-      const a = TV.mob(5, 0), b = TV.mob(9, 0), c = TV.mob(13, 0), d = TV.mob(17, 0);
-      TV.cast('arc', TV.at(5), 0.05);
       const P = G.player;
-      const out = { a: TV.dmg(a), k1: +(TV.dmg(b) / TV.dmg(a)).toFixed(3), k2: +(TV.dmg(c) / TV.dmg(a)).toFixed(3), d: TV.n(d), shield: P.vShield ? +(P.vShield.v / P.maxLife).toFixed(3) : 0 };
+      const a = TV.mob(5, 0), b = TV.mob(7, 0);
+      TV.pin(a); TV.pin(b);
+      TV.cast('arc', TV.at(5), 0.6);
+      const m = G.state.minions.find((q) => !q.dead && q.kind === 'tower');
+      const out = { follow: !!(m && m.follow && m.noFoe), interval: +G.skillCtx('arc').minion.interval.toFixed(2), taunt: !!G.skillCtx('arc').minion.taunt };
+      out.hurt = m ? G.hurtMinion(m, 999, 'phys', a) : null;
+      out.hp = m ? m.hp : -1;
+      // 你往旁边走 4 米：浮塔跟过来
+      const d = TV.d, x0 = P.x, z0 = P.z;
+      for (let i = 0; i < 80; i++) { P.x = x0 - d.z * 4 * (i / 79); P.z = z0 + d.x * 4 * (i / 79); TV.run(1 / 60); }
+      TV.run(0.6);
+      out.dist = m ? +Math.hypot(m.x - P.x, m.z - P.z).toFixed(2) : -1;
+      TV.run(4.0);
+      out.strikes = TV.st('towerStrikes');
+      out.hits = TV.st('towerHits');
+      out.tauntA = a.tauntT > 0;
       TV.done();
       return out;
     });
-    assert(Math.abs(r.k1 - 1.2) < 0.01 && Math.abs(r.k2 - 1.44) < 0.01 && r.d === 0, '过载每跳应 ×1.2、只连锁 2 次：' + JSON.stringify(r));
-    assert(Math.abs(r.shield - 0.12) < 0.005, '过载应给 3 × 4% 最大生命的雷盾：' + JSON.stringify(r));
-    return '三跳 ×1 / ×' + r.k1 + ' / ×' + r.k2 + '，雷盾 ' + r.shield + ' 倍最大生命';
+    assert(r.follow && r.interval === 0.55 && !r.taunt, '浮塔应跟着你、不是攻击对象、每 0.55 秒一道、不嘲讽：' + JSON.stringify(r));
+    assert(r.hurt === false && r.dist > 0.5 && r.dist < 2.2, '浮塔应不挨打、跟在身边 2 米内：' + JSON.stringify(r));
+    assert(r.strikes >= 6 && r.hits >= r.strikes * 2 && !r.tauntA, '浮塔应一秒快两道、连锁、不嘲讽：' + JSON.stringify(r));
+    return '跟在 ' + r.dist + ' 米，劈 ' + r.strikes + ' 道';
   });
   await step('刻式 v2·陨火「熔核」：落地留熔核；掷焰打中熔核旁的敌人时它再炸；6 秒后最后炸一下收起', async () => {
     await ev(TVDEF);
@@ -18285,14 +18387,15 @@ async function mainBody() {
     return '合并 ' + r.merges + ' 次，最高 ' + r.top + ' 层';
   });
   // ---- 绵延（持续辅助，dur-support）：适配哪些技能 / 刻式、真的更久、上限 +1、换刻式不生效、读档 ----
-  await step('绵延：只镶得上带「持续」的技能 / 刻式（黑洞全部、黑旋风原式、雷桩、环刃、焰田；汇涡不带）；回响只对黑洞排除（雷桩、黑旋风照旧能镶）；说明里的数字按数据拼', async () => {
+  await step('绵延：只镶得上带「持续」的技能 / 刻式（黑洞全部、黑旋风原式、雷塔全部、环刃、焰田；汇涡不带）；回响只对黑洞排除（黑旋风照旧能镶；雷塔整个算召唤物，回响镶不上）；说明里的数字按数据拼', async () => {
     const r = await ev(() => {
       const s = G.save, L = G.SUPPORTS.lasting;
       if (s.supports.indexOf('lasting') < 0) s.supports.push('lasting');
       const keep = {};
       for (const id of G.GEM_SKILLS) keep[id] = G.SKILLS[id];
       // 渊式（c）：电桥带持续；随核跟着黑洞带持续；其余渊式不带
-      const want = { blackhole: 'oabc', vortex: 'o', arc: 'ac', blade: 'b', pyre: 'a', icefall: 'ob', snare: 'oab', scorch: 'a', heartfire: 'oab', brace: 'oab' }; // brace-buff：烬甲三种都带「持续」 // class-d2b2：绊雷（每枚 7 秒、最多 3 枚）、燎原（火地）、心火（16 秒）带「持续」 // class-d2b1：铁水弹原式（铁水）、雷楔 A 雷网带「持续」（imbue 批改成装填后不带了） // skill-expand：坠凌带「持续」；skill-batch2：随凌（坠凌 B）也带，重凌（A）一根冰凌不带
+      // storm-tower：链雷改成雷塔以后原式 / 雷桩 / 浮塔 / 电桥都带「持续」（原来只有雷桩和电桥：'ac'）
+      const want = { blackhole: 'oabc', vortex: 'o', arc: 'oabc', blade: 'b', pyre: 'a', icefall: 'ob', snare: 'oab', scorch: 'a', heartfire: 'oab', brace: 'oab' }; // brace-buff：烬甲三种都带「持续」 // class-d2b2：绊雷（每枚 7 秒、最多 3 枚）、燎原（火地）、心火（16 秒）带「持续」 // class-d2b1：铁水弹原式（铁水）、雷楔 A 雷网带「持续」（imbue 批改成装填后不带了） // skill-expand：坠凌带「持续」；skill-batch2：随凌（坠凌 B）也带，重凌（A）一根冰凌不带
       const huwoAura = G.skillVariant('vortex', 'a').kind === 'aura'; // 护涡改成光环之后不吃绵延、也镶不上回响
       if (!huwoAura) want.vortex += 'a';
       const bad = [], echoBad = [];
@@ -18302,12 +18405,12 @@ async function mainBody() {
           const fit = G.supportFits(id, 'lasting');
           if (fit !== (want[id] || '').indexOf(v) >= 0) bad.push(id + '.' + v + (fit ? '+' : '-'));
           const e = G.supportFits(id, 'echo');
-          const eWant = id === 'blackhole' ? false : id === 'arc' || (id === 'vortex' && !(v === 'a' && huwoAura)) ? true : null;
+          const eWant = id === 'blackhole' || id === 'arc' ? false : id === 'vortex' && !(v === 'a' && huwoAura) ? true : null; // storm-tower：雷塔是召唤物，回响镶不上（原来链雷各种刻式都镶得上）
           if (eWant !== null && e !== eWant) echoBad.push(id + '.' + v + (e ? '+' : '-'));
         }
         G.SKILLS[id] = keep[id];
       }
-      // 换刻式才镶得上：链雷原式拒绝，雷桩可以
+      // storm-tower：雷塔原式、雷桩都镶得上（原来链雷原式不带持续，镶不上）
       s.skills.arc = Math.max(10, s.skills.arc || 0);
       const v0 = s.variants.arc;
       delete s.variants.arc;
@@ -18333,7 +18436,7 @@ async function mainBody() {
     assert(r.data && r.desc && r.alt, '绵延的数值 / 说明不对：' + JSON.stringify(r));
     assert(!r.bad.length, '绵延适配的技能 / 刻式不对（+ 多了、- 少了）：' + r.bad.join(' '));
     assert(!r.echoBad.length && r.others, '回响的适配变了：' + r.echoBad.join(' ') + ' ' + JSON.stringify(r));
-    assert(!r.sockO && r.sockA, '链雷原式应镶不上绵延、雷桩能镶：' + JSON.stringify(r));
+    assert(r.sockO && r.sockA, '雷塔原式、雷桩都应镶得上绵延：' + JSON.stringify(r));
     return '适配表对得上，回响只排除黑洞';
   });
   await step('绵延：实测更久——黑洞、雷桩、环刃、黑旋风、焰田的火地存在时间 ×1.3（黑洞的跳数跟着多）；雷桩、环刃上限 3 → 4', async () => {
@@ -18409,39 +18512,40 @@ async function mainBody() {
     assert(near(b.vortex, a.vortex, K) && near(b.field, a.field, K), '黑旋风 / 焰田的火地应 ×' + K + '：' + JSON.stringify(r));
     return '黑洞 ' + a.hole + ' → ' + b.hole + ' 秒（' + a.holeHits + ' → ' + b.holeHits + ' 跳），雷桩 ' + a.pylon + ' → ' + b.pylon + '，环刃 ' + a.orbit + ' → ' + b.orbit + '，上限 ' + a.pylonMax + ' → ' + b.pylonMax;
   });
-  await step('绵延：换到不带持续的刻式时照样镶着、显示「不生效」、不算消耗；提示卡有按住 Alt 的详情；读档时有一种刻式用得上就留着，哪种都用不上的取下放回宝石栏并提示；雷桩上的回响照旧生效', async () => {
+  // storm-tower：原来用链雷（原式不带持续、雷桩带）；链雷改成雷塔以后各种刻式都带持续、也镶不上回响，换成黑旋风（原式带持续、汇涡不带，都镶得上回响）
+  await step('绵延：换到不带持续的刻式时照样镶着、显示「不生效」、不算消耗；提示卡有按住 Alt 的详情；读档时有一种刻式用得上就留着，哪种都用不上的取下放回宝石栏并提示；黑旋风上的回响照旧生效', async () => {
     const keep = await ev(() => { G.persist(); return localStorage.getItem('cinder-abyss-save-v1'); });
     const r = await ev(() => {
       T.arena();
       const s = G.save, out = {};
       if (s.supports.indexOf('lasting') < 0) s.supports.push('lasting');
       for (const id of Object.keys(s.sockets)) s.sockets[id] = [null, null, null];
-      s.skills.arc = Math.max(10, s.skills.arc || 0);
-      s.variants.arc = 'a';
+      s.skills.vortex = Math.max(10, s.skills.vortex || 0);
+      delete s.variants.vortex;
       G.applyVariants();
       G.computeStats();
-      const base = G.skillCtx('arc').cost;
-      out.sock = G.socketSupport('arc', 0, 'lasting');
-      const on = G.skillCtx('arc');
+      const base = G.skillCtx('vortex').cost;
+      out.sock = G.socketSupport('vortex', 0, 'lasting');
+      const on = G.skillCtx('vortex');
       out.on = { durK: on.durK, cap: on.durCap, cost: on.cost > base, dpsK: +G.durDpsK(on).toFixed(3) };
-      delete s.variants.arc;
+      s.variants.vortex = 'b';
       G.applyVariants();
       G.computeStats();
-      const off = G.skillCtx('arc');
-      out.off = { durK: off.durK, cap: off.durCap, cost: off.cost === G.skillCtx('arc').cost, still: s.sockets.arc[0] };
-      s.sockets.arc[0] = null;
+      const off = G.skillCtx('vortex');
+      out.off = { durK: off.durK, cap: off.durCap, cost: off.cost === G.skillCtx('vortex').cost, still: s.sockets.vortex[0] };
+      s.sockets.vortex[0] = null;
       out.off.cost = off.cost;
-      out.costO = G.skillCtx('arc').cost;
-      s.sockets.arc[0] = 'lasting';
-      G.ui.open('skills', 'arc');
-      const sock = document.querySelector('.sock[data-skill="arc"][data-idx="0"]');
+      out.costO = G.skillCtx('vortex').cost;
+      s.sockets.vortex[0] = 'lasting';
+      G.ui.open('skills', 'vortex');
+      const sock = document.querySelector('.sock[data-skill="vortex"][data-idx="0"]');
       out.card = sock ? { idle: sock.classList.contains('idle'), txt: sock.innerText } : null;
       return out;
     });
-    // 先把链雷那张卡滚到中间（滚动会收起提示卡），停稳了再把鼠标挪上去
-    await ev(() => document.querySelector('.sock[data-skill="arc"][data-idx="0"]').scrollIntoView({ block: 'center' }));
+    // 先把黑旋风那张卡滚到中间（滚动会收起提示卡），停稳了再把鼠标挪上去
+    await ev(() => document.querySelector('.sock[data-skill="vortex"][data-idx="0"]').scrollIntoView({ block: 'center' }));
     await sleep(200);
-    const sp = await ev(() => T.rect('.sock[data-skill="arc"][data-idx="0"]'));
+    const sp = await ev(() => T.rect('.sock[data-skill="vortex"][data-idx="0"]'));
     await page.mouse.move(sp.x - 30, sp.y - 60);
     await page.mouse.move(sp.x, sp.y);
     await until(() => document.getElementById('tip').classList.contains('on')).catch(() => {
@@ -18457,42 +18561,42 @@ async function mainBody() {
       const raw = JSON.parse(localStorage.getItem('cinder-abyss-save-v1'));
       for (const k of ['lasting', 'echo']) if (raw.supports.indexOf(k) < 0) raw.supports.push(k); // 两颗都得在手里（前面的步骤可能换过辅助宝石栏）
       raw.sockets.ember = ['lasting', null, null];
-      raw.sockets.arc = [null, 'echo', null];
-      for (const id of Object.keys(raw.sockets)) if (id !== 'ember' && id !== 'arc') raw.sockets[id] = (raw.sockets[id] || []).map((x) => (x === 'lasting' || x === 'echo' ? null : x));
+      raw.sockets.vortex = [null, 'echo', null];
+      for (const id of Object.keys(raw.sockets)) if (id !== 'ember' && id !== 'vortex') raw.sockets[id] = (raw.sockets[id] || []).map((x) => (x === 'lasting' || x === 'echo' ? null : x));
       raw.variants = raw.variants || {};
-      delete raw.variants.arc;
+      raw.variants.vortex = 'b';
       localStorage.setItem('cinder-abyss-save-v1', JSON.stringify(raw));
       G.loadSave();
       G.computeStats();
       const s = G.save;
-      out.load1 = { arc: s.sockets.arc.join(), ember: s.sockets.ember.join(), owned: s.supports.indexOf('lasting') >= 0, dropped: JSON.stringify(G.sockDropped) };
-      // 读档②：链雷选着原式、镶着绵延（雷桩用得上）→ 留着、不生效；回响照旧
-      s.sockets.arc[0] = 'lasting';
+      out.load1 = { arc: s.sockets.vortex.join(), ember: s.sockets.ember.join(), owned: s.supports.indexOf('lasting') >= 0, dropped: JSON.stringify(G.sockDropped) };
+      // 读档②：黑旋风选着汇涡、镶着绵延（原式用得上）→ 留着、不生效；回响照旧
+      s.sockets.vortex[0] = 'lasting';
       G.persist();
       G.loadSave();
       G.computeStats();
-      out.load2 = { arc: G.save.sockets.arc.join(), dropped: G.sockDropped.length, durK: G.skillCtx('arc').durK, echo: G.skillCtx('arc').echo };
-      // 读档③：选着雷桩 → 绵延、回响都生效
-      G.save.variants.arc = 'a';
+      out.load2 = { arc: G.save.sockets.vortex.join(), dropped: G.sockDropped.length, durK: G.skillCtx('vortex').durK, echo: G.skillCtx('vortex').echo };
+      // 读档③：选回原式 → 绵延、回响都生效
+      delete G.save.variants.vortex;
       G.persist();
       G.loadSave();
       G.computeStats();
-      out.load3 = { arc: G.save.sockets.arc.join(), dropped: G.sockDropped.length, durK: G.skillCtx('arc').durK, echo: G.skillCtx('arc').echo };
+      out.load3 = { arc: G.save.sockets.vortex.join(), dropped: G.sockDropped.length, durK: G.skillCtx('vortex').durK, echo: G.skillCtx('vortex').echo };
       if (keep) localStorage.setItem('cinder-abyss-save-v1', keep);
       else localStorage.removeItem('cinder-abyss-save-v1');
       G.loadSave();
       G.computeStats();
       return out;
     }, keep);
-    assert(r.sock && r.on.durK === 1.3 && r.on.cap === 1 && r.on.cost && r.on.dpsK === 1.333, '雷桩镶上绵延应生效、算消耗，秒伤估算按 4 根：' + JSON.stringify(r));
-    assert(r.off.durK === 1 && r.off.cap === 0 && r.off.still === 'lasting' && r.off.cost === r.costO, '换回原式应镶着但不生效、不算消耗：' + JSON.stringify(r));
+    assert(r.sock && r.on.durK === 1.3 && r.on.cap === 1 && r.on.cost && r.on.dpsK === 1.3, '黑旋风原式镶上绵延应生效、算消耗，秒伤估算 ×1.3：' + JSON.stringify(r));
+    assert(r.off.durK === 1 && r.off.cap === 0 && r.off.still === 'lasting' && r.off.cost === r.costO, '换到汇涡应镶着但不生效、不算消耗：' + JSON.stringify(r));
     assert(r.card && r.card.idle && /不生效/.test(r.card.txt), '技能卡上应标「不生效」：' + JSON.stringify(r.card));
     assert(/持续时间 \+30%/.test(tip.txt) && /上限 \+1/.test(tip.txt) && /雷桩最多 4 根/.test(tip.alt) && /Alt/.test(tip.txt), '绵延提示卡不对：' + JSON.stringify(tip));
     const l1 = r2.load1, l2 = r2.load2, l3 = r2.load3;
     assert(l1.arc === ',echo,' && l1.ember === ',,' && l1.owned && l1.dropped === '[{"sup":"lasting","id":"ember"}]', '读档：哪种刻式都用不上的应取下放回宝石栏：' + JSON.stringify(r2));
-    assert(l2.arc === 'lasting,echo,' && l2.dropped === 0 && l2.durK === 1 && l2.echo === 1, '读档：原式下绵延应留着但不生效、回响生效：' + JSON.stringify(r2));
-    assert(l3.arc === 'lasting,echo,' && l3.dropped === 0 && l3.durK === 1.3 && l3.echo === 1, '读档：雷桩上绵延、回响都应生效：' + JSON.stringify(r2));
-    return '原式不生效（不算消耗），读档留下 / 取下各对';
+    assert(l2.arc === 'lasting,echo,' && l2.dropped === 0 && l2.durK === 1 && l2.echo === 1, '读档：汇涡下绵延应留着但不生效、回响生效：' + JSON.stringify(r2));
+    assert(l3.arc === 'lasting,echo,' && l3.dropped === 0 && l3.durK === 1.3 && l3.echo === 1, '读档：黑旋风原式上绵延、回响都应生效：' + JSON.stringify(r2));
+    return '汇涡不生效（不算消耗），读档留下 / 取下各对';
   });
   await step('刻式 v2·黑焰「蚀印」：每一击叠一层蚀印，6 层炸开；附带比例是原式的一半', async () => {
     await ev(TVDEF);
@@ -19519,23 +19623,32 @@ async function mainBody() {
     return '间隔 ' + r.iv + ' 秒 · 每发 ' + r.dmg[0];
   }));
 
-  await step('渊式·电桥（电桥解锁）：电弧走过的每一段（你 → 第一个、目标之间）各留一道电桥（4 只排一行 → 4 道），最多 9 道（实例化一次 draw call）；站在桥上的敌人每 0.25 秒吃一跳的 18%、累积闪电异常，不放感电电弧；1.5 秒后消失；摘下退回原式不留桥', lvlFree(async () => {
+  // storm-tower：链雷改成雷塔以后，电桥留在塔劈下的雷走过的每一段上（塔 → 第一个、目标之间）；原来是你的电弧（你 → 第一个）。
+  // 一跳的倍率按雷塔的基础伤害折算（原来 18% × 链雷的基础 = 现在 10.9% × 雷塔的基础（雷塔改成每秒一道后按 ×0.375 的基础再折一次），一跳的伤害不变）
+  await step('渊式·电桥（电桥解锁）：雷塔劈下的雷走过的每一段（塔 → 第一个、目标之间）各留一道电桥（4 只排一行 → 4 道），最多 9 道（实例化一次 draw call）；站在桥上的敌人每 0.25 秒吃一跳（雷塔基础的 10.9%）、累积闪电异常，不放感电电弧；1.5 秒后消失；摘下退回原式不留桥', lvlFree(async () => {
     const r = await ev(() => {
       RQT.begin('dianqiao');
       RQT.learn('arc', 0);
       const P = G.player, D = G.VARIANTS.arc.c.set.bridge;
       const d = T.openDir(16);
       const ms = [4, 7, 10, 13].map((k) => T.mob('husk', d.x * k, d.z * k));
-      T.aim(ms[0].x, ms[0].z);
+      T.aim(P.x + d.x * 2, P.z + d.z * 2);
       const ctx = G.skillCtx('arc');
+      // 劈下第 n 道雷为止（最多 10 秒）
+      const strikes = (n) => { const s0 = G.state.stats.towerStrikes || 0; for (let i = 0; i < 600 && (G.state.stats.towerStrikes || 0) - s0 < n; i++) { G.debug.step(1 / 60); for (const [k, m] of ms.entries()) { m.x = P.x + d.x * [4, 7, 10, 13][k]; m.z = P.z + d.z * [4, 7, 10, 13][k]; } } };
       G.execSkill(ctx);
-      const out = { n1: [G.relicState.bridges.length, G.world.relicBridgeCount()] };
-      G.execSkill(ctx);
-      G.execSkill(ctx);
+      strikes(1);
+      const out = { n1: [G.relicState.bridges.length, G.world.relicBridgeCount()], tower: G.state.minions.filter((m) => !m.dead && m.kind === 'tower').length };
+      // 上限：同一条路径再铺两遍（12 道 → 留最新的 9 道）
+      const tw = G.state.minions.find((m) => !m.dead && m.kind === 'tower');
+      const path = [{ x: tw.x, z: tw.z }].concat(ms.map((m) => ({ x: m.x, z: m.z })));
+      G.relicBridges(path, ctx);
+      G.relicBridges(path, ctx);
       out.cap = [G.relicState.bridges.length, G.world.relicBridgeCount()];
       G.relicReset();
       out.cleared = G.world.relicBridgeCount();
       G.clearEnemies();
+      G.clearMinions(); // 塔收起来：下面只量桥本身的跳
       // 桥上的靶子（两头没有敌人）：感电中的不放电弧，没感电的累积闪电异常
       const ax = P.x + d.x * 3 + d.z * 2, az = P.z + d.z * 3 - d.x * 2, bx = P.x + d.x * 9 + d.z * 2, bz = P.z + d.z * 9 - d.x * 2;
       const mid = T.mob('husk', (ax + bx) / 2 - P.x, (az + bz) / 2 - P.z);
@@ -19558,20 +19671,24 @@ async function mainBody() {
       out.gone = [G.relicState.bridges.length, G.world.relicBridgeCount()];
       // 摘下：退回原式，不留桥
       G.clearEnemies();
+      G.clearMinions();
       G.save.equip.ring = null;
       G.computeStats();
-      const ms2 = [4, 7].map((k) => T.mob('husk', d.x * k, d.z * k));
-      T.aim(ms2[0].x, ms2[0].z);
+      ms.length = 0;
+      ms.push(...[4, 7, 10, 13].map((k) => T.mob('husk', d.x * k, d.z * k)));
+      T.aim(P.x + d.x * 2, P.z + d.z * 2);
       G.execSkill(G.skillCtx('arc'));
-      out.plain = [G.relicState.bridges.length, G.SKILLS.arc.variant || 'o'];
+      const s1 = G.state.stats.towerStrikes || 0;
+      strikes(1);
+      out.plain = [G.relicState.bridges.length, G.SKILLS.arc.variant || 'o', (G.state.stats.towerStrikes || 0) - s1];
       RQT.end();
       return out;
     });
-    assert(r.n1.join() === '4,4', '4 只排一行应留 4 道电桥：' + r.n1);
+    assert(r.n1.join() === '4,4' && r.tower === 1, '塔劈 4 只排一行的雷应留 4 道电桥：' + JSON.stringify(r));
     assert(r.cap.join() === '9,9' && r.cleared === 0, '电桥最多 9 道：' + JSON.stringify(r));
     assert(r.ticks >= 4.95 && r.ticks <= 6.05 && r.off === 0 && r.build > 0, '桥上的跳数 / 范围 / 异常不对：' + JSON.stringify(r));
     assert(r.bolts === 0 && r.gone.join() === '0,0', '电桥不该放感电电弧、1.5 秒后应消失：' + JSON.stringify(r));
-    assert(r.plain.join() === '0,o', '摘下后应退回原式、不留桥：' + JSON.stringify(r.plain));
+    assert(r.plain.join() === '0,o,1', '摘下后应退回原式、劈雷不留桥：' + JSON.stringify(r.plain));
     return '桥上 ' + r.ticks + ' 跳';
   }));
 
@@ -19907,7 +20024,7 @@ async function mainBody() {
     return '选 / 退 / 摘 / 戴 / 卖 都对得上，乱流石 10 → ' + r.other[2];
   }));
 
-  await step('渊式·只在选渊式时生效：六件渊契各戴着，技能选原式 / A / B 时照常是那一种的打法（钉刃钉住、环刃绕身、掷旋飞出、旋涡斩砸地、熔核 / 犁焰、雷桩 / 过载、骸弓 / 骸爆、双极 / 坍缩），没有一点渊契的机制（不回旋、不攒潮势、不自动落星、不留桥、不变骸王、黑洞不跟着你）', lvlFree(async () => {
+  await step('渊式·只在选渊式时生效：六件渊契各戴着，技能选原式 / A / B 时照常是那一种的打法（钉刃钉住、环刃绕身、掷旋飞出、旋涡斩砸地、熔核 / 犁焰、雷塔 / 雷桩 / 浮塔、骸弓 / 骸爆、双极 / 坍缩），没有一点渊契的机制（不回旋、不攒潮势、不自动落星、不留桥、不变骸王、黑洞不跟着你）', lvlFree(async () => {
     const r = await ev(() => {
       const P = G.player, s = G.save, rows = {};
       const PAIRS = [['huixuan', 'blade'], ['nuchao', 'whirl'], ['zhuixing', 'meteor'], ['dianqiao', 'arc'], ['haiwang', 'thrall'], ['yinli', 'blackhole']];
@@ -19982,10 +20099,12 @@ async function mainBody() {
             free = P.reservePct === 0 && !G.relicNoCast(0, 'meteor') && dS('relicMeteors') === 0;
             info = [P.reservePct, dS('relicMeteors')].join('/');
           } else if (id === 'arc') {
+            // storm-tower：链雷改成雷塔——原式立塔劈雷、A 插雷桩、B 浮塔跟着劈（原来原式是你的电弧、B 是过载）；等塔劈过一道再看有没有留桥
             const ms = [mob(5, 0), mob(7, 0), mob(9, 0)];
-            cast(at(5));
-            G.debug.step(0.4);
-            sig = v === 'o' ? ms.every((e) => e.hp < e.maxHp) : v === 'a' ? dS('vPylons') >= 1 : dS('vOverloads') >= 1;
+            cast(at(4));
+            G.debug.step(v === 'a' ? 0.4 : 2.4);
+            const tw = G.state.minions.filter((m) => !m.dead && m.kind === 'tower');
+            sig = v === 'o' ? tw.length === 1 && !tw[0].follow && dS('towerStrikes') >= 1 && ms.every((e) => e.hp < e.maxHp) : v === 'a' ? dS('vPylons') >= 1 : tw.length === 1 && tw[0].follow && dS('towerStrikes') >= 1;
             free = G.relicState.bridges.length === 0 && G.world.relicBridgeCount() === 0;
             info = G.relicState.bridges.length + '';
           } else if (id === 'thrall') {
@@ -20198,7 +20317,7 @@ async function mainBody() {
     return '余响认渊式 ' + r.twin.join('/') + ' · 摘下 ' + r.twinOff.join('/');
   }));
 
-  await step('渊式·旧存档：戴着改技能的渊契（电桥戒，链雷原选 B）→ 读档后选上渊式、B 记成替下的那种（不再提示，改版说明已删）；只在背包里的不动；存档往返留着渊式和替下的那种，坏数据（没有渊式的技能选 c、替下的写成 c）被丢掉', lvlFree(async () => {
+  await step('渊式·旧存档：戴着改技能的渊契（电桥戒，雷塔原选 B）→ 读档后选上渊式、B 记成替下的那种（不再提示，改版说明已删）；只在背包里的不动；存档往返留着渊式和替下的那种，坏数据（没有渊式的技能选 c、替下的写成 c）被丢掉', lvlFree(async () => {
     const r = await ev((keep) => {
       T.arena();
       const s = G.save, out = {};
@@ -20254,7 +20373,7 @@ async function mainBody() {
     assert(r.round[0] === r.vars && r.round[1] === r.prev && r.round[2] === 'bridge' && r.round[3] === 0, '存档往返应留着（再读不算又迁移一次）：' + JSON.stringify(r.round));
     assert(r.bad[0] === '{"arc":"c","blade":"c"}' && r.bad[1] === '{"blade":"a"}' && r.bad[2] === '{"arc":true}' && r.bad[3] === 'a', '坏数据没修好：' + JSON.stringify(r.bad));
     assert(r.seen.join() === '0,false', '看过提示不该再提示：' + JSON.stringify(r.seen));
-    return '链雷 B → 渊式「电桥」（替下 B），提示一次';
+    return '雷塔 B → 渊式「电桥」（替下 B），提示一次';
   }));
 
   await step('旋涡斩 / 蓄潮每下最多打到离你最近的 9 个：贴身 14 只时每下 9 只挨打，蓄潮的潮涌也是 9 只；只有 5 只时每下、潮涌都 5 只全挨', lvlFree(async () => {
@@ -26707,7 +26826,7 @@ async function classSteps() {
     cleanText(v.txt, '职业选择');
     await page.click('.cl-card[data-cls="star"]');
     v = await ev(() => ({ sel: G.ui.classView().sel, gear: G.player.ent.gearType, alt: document.querySelector('#title [data-view="cls"] .alt-d').innerText, stored: localStorage.getItem('cinder-abyss-save-v1') }));
-    assert(v.sel === 'star' && v.alt.includes('能用的技能宝石：') && v.alt.includes('链雷') && v.alt.includes('引星人 · 望天'), '选中引星人后 Alt 详情不对：' + JSON.stringify(v));
+    assert(v.sel === 'star' && v.alt.includes('能用的技能宝石：') && v.alt.includes('雷塔') && v.alt.includes('引星人 · 望天'), '选中引星人后 Alt 详情不对：' + JSON.stringify(v));
     assert(v.stored === null, '选职业时还不该写存档');
     const gStaff = await ev(() => { const g = G.player.ent.gearType; G.world.setPlayerGear({ weapon: { slot: 'weapon', baseIdx: 1, rarity: 0 } }); return g === G.player.ent.gearType; });
     assert(gStaff, '选中引星人时主角手里应换成长杖');
@@ -26721,7 +26840,7 @@ async function classSteps() {
   });
 
   await step('职业·界面：角色页卡片显示职业 · 等级 / 区域 / 轮回；「重看开场」放开场故事；老角色（没有职业）换进去时先盖「正在载入角色…」，再停在选职业（推荐 + 理由、默认选中推荐的、卡上写保留什么）', async () => {
-    // 第 2 栏：一个没有职业的老角色（太刀 + 旋风斩，学了链雷）
+    // 第 2 栏：一个没有职业的老角色（太刀 + 旋风斩，学了雷塔）
     await ev(() => {
       const s = G.newSave();
       s.level = 14;
@@ -26758,20 +26877,20 @@ async function classSteps() {
     assert(lc0 === true || lc0 === 'nav', '点「进入」后应先盖上「正在载入角色…」：' + lc0);
     assert(v.lc && !v.lcNow, '重载后的页面一开始应盖着遮罩、区域建好后揭开：' + JSON.stringify({ lc: v.lc, now: v.lcNow }));
     assert(v.view.mode === 'pick' && v.view.sel === 'guard' && v.view.rec.cls === 'guard' && /太刀/.test(v.view.rec.why) && /旋风斩/.test(v.view.rec.why) && v.cls === undefined, '老角色应停在选职业、推荐烬卫：' + JSON.stringify(v.view));
-    assert(v.txt.includes('推荐') && v.txt.includes('变灰：链雷'), '选职业页应写推荐理由和会变灰的技能：' + v.txt.slice(0, 300));
+    assert(v.txt.includes('推荐') && v.txt.includes('变灰：雷塔'), '选职业页应写推荐理由和会变灰的技能：' + v.txt.slice(0, 300));
     assert(v.txt.includes('保留') && v.txt.includes('太刀 · 旋风斩') && !v.txt.includes('起手'), '老角色的卡上应写「保留：太刀 · 旋风斩」、不写起手：' + v.txt.slice(0, 300));
     cleanText(v.txt, '老角色选职业');
     await page.click('[data-tact="cl-ok"]');
     const a = await ev(() => ({ title: G.ui.titleOn(), cls: G.save.cls, re: G.save.clsRe, lock: Object.keys(G.save.clsLock).join(), skills: Object.keys(G.save.skills).sort().join(), stored: JSON.parse(localStorage.getItem('cinder-abyss-save-v1-s2')).cls }));
-    assert(!a.title && a.cls === 'guard' && a.re && a.lock === 'arc' && a.skills === 'arc,ember,whirl' && a.stored === 'guard', '选定后应进游戏、链雷锁定但还学着：' + JSON.stringify(a));
+    assert(!a.title && a.cls === 'guard' && a.re && a.lock === 'arc' && a.skills === 'arc,ember,whirl' && a.stored === 'guard', '选定后应进游戏、雷塔锁定但还学着：' + JSON.stringify(a));
     return v.view.rec.why;
   });
 
   await step('职业·界面：技能页「其他职业」一组变灰、悬停写明原因；天赋页的起步天赋按职业起名、白送摘不掉；角色页改选一次（变灰的恢复），用掉后按钮消失', async () => {
     await ev(() => G.debug.hold(true));
-    await ev(() => G.ui.open('skills', 'arc')); // UI-R B2：链雷那张卡要先选中
+    await ev(() => G.ui.open('skills', 'arc')); // UI-R B2：雷塔那张卡要先选中
     const sk = await ev(() => ({ grp: !!document.querySelector('.sm-title.cls-group'), off: [...document.querySelectorAll('.sk-list .sk-row.cls-off .skr-t b')].map((n) => n.innerText), lock: (document.querySelector('.skill-card.cls-off .sk-lock') || {}).innerText }));
-    assert(sk.grp && sk.off.length === 1 && /链雷/.test(sk.off[0]) && /烬卫用不了/.test(sk.lock || ''), '技能页应把链雷收进「其他职业」并写原因：' + JSON.stringify(sk));
+    assert(sk.grp && sk.off.length === 1 && /雷塔/.test(sk.off[0]) && /烬卫用不了/.test(sk.lock || ''), '技能页应把雷塔收进「其他职业」并写原因：' + JSON.stringify(sk));
     await page.hover('.skill-card.cls-off .sk-icon');
     await until(() => document.getElementById('tip').innerText.includes('用不了'), null, 5000);
     const tip = await ev(() => document.getElementById('tip').innerText);
@@ -26785,7 +26904,7 @@ async function classSteps() {
     await page.click('.cl-card[data-cls="star"]');
     await page.click('[data-tact="cl-ok"]');
     const re = await ev(() => ({ cls: G.save.cls, re: G.save.clsRe, lock: Object.keys(G.save.clsLock).join(), btn: !!document.querySelector('[data-tact="cl-re"]'), view: (document.querySelector('#title .m-view') || { dataset: {} }).dataset.view, skills: Object.keys(G.save.skills).sort().join() }));
-    assert(re.cls === 'star' && re.re === false && re.lock === 'whirl' && re.skills === 'arc,ember,whirl' && !re.btn && re.view === 'chars', '改选成引星人后链雷应恢复、旋风斩变灰，按钮消失：' + JSON.stringify(re));
+    assert(re.cls === 'star' && re.re === false && re.lock === 'whirl' && re.skills === 'arc,ember,whirl' && !re.btn && re.view === 'chars', '改选成引星人后雷塔应恢复、旋风斩变灰，按钮消失：' + JSON.stringify(re));
     return tip.replace(/\s+/g, ' ').slice(0, 80);
   });
 }
@@ -26841,7 +26960,7 @@ async function slotSteps() {
     m.passives = ['start'].concat(G.TREE.start.links.slice(0, 2));
     m.tut = Object.assign({}, m.tut, { move: 1 });
     S.mid = JSON.stringify(m);
-    // 毕业：烬铸 / 渊契（含巅峰的熄烛冠）/ 刻式 / 渊式（戴着电桥戒，链雷选渊式、替下 B）
+    // 毕业：烬铸 / 渊契（含巅峰的熄烛冠）/ 刻式 / 渊式（戴着电桥戒，雷塔选渊式、替下 B）
     const e = JSON.parse(S.mid);
     Object.assign(e, { level: 58, tier: 3, maxTier: 4, lastZone: 4, blankGems: [30, 12] });
     e.cleared = {};

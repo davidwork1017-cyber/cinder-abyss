@@ -541,7 +541,7 @@
     else if (G.hurtMinion) G.hurtMinion(tg, dmg, dtype, src);
   }
   function foeOk(m) {
-    return !!m && !m.dead && !(m.rising > 0);
+    return !!m && !m.dead && !(m.rising > 0) && !m.noFoe; // 刻式「浮塔」（storm-tower）：飘在你身边，敌人不选它
   }
   // 一只召唤物同时最多牵制几只小怪（仆从 2、守像 4；嘲讽不受这个限制）：多出来的怪照样冲着玩家去
   function minionHold(m) {
