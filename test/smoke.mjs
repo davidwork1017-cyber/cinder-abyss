@@ -26988,104 +26988,114 @@ async function classSteps() {
       // 这一步换了好几份存档：开头记下 localStorage、内存里的存档和无敌开关，结尾原样放回（后面的块接着用前面的角色）
       const LS0 = {};
       for (const k of Object.keys(localStorage)) LS0[k] = localStorage.getItem(k);
-      const save0 = JSON.stringify(G.save), cur0 = G.slots ? G.slots.cur() : 0, god0 = P.god;
-      out.who = SUM.map((id) => id + ':' + G.CLASS_IDS.filter((c) => G.classCanUse(c, id)).join('/')).join(' ');
-      out.need = SUM.map((id) => G.GEM_NEED[id]).join();
-      out.drop = SUM.every((id) => G.gemDropPool('guard').indexOf(id) >= 0 && G.classGems('guard').indexOf(id) < 0 && G.classGems('lamp').indexOf(id) >= 0);
-      const mk = (cls) => {
-        const s = G.newClassSave(cls);
-        s.skills.thrall = 5;
-        s.skills.colossus = 5;
-        s.bar = [s.bar[0], null, 'thrall', 'colossus'];
-        s.autoSummon = { thrall: true, colossus: true, pyre: false };
-        return s;
-      };
-      const load = (cls) => {
-        localStorage.clear();
-        localStorage.setItem(KEY, JSON.stringify(mk(cls)));
-        G.loadSave();
-        G.holdSave(true);
-        G.debug.god(true);
+      const save0 = JSON.stringify(G.save), cur0 = G.slots ? G.slots.cur() : 0, god0 = P.god, held0 = G.saveHeld();
+      // 上一步停在标题画面（角色页）：标题画面开着时面板打不开，先离开，结尾再回到标题画面
+      const title0 = !!(G.ui.titleOn && G.ui.titleOn());
+      if (title0) G.ui.hideTitle();
+      try {
+        out.who = SUM.map((id) => id + ':' + G.CLASS_IDS.filter((c) => G.classCanUse(c, id)).join('/')).join(' ');
+        out.need = SUM.map((id) => G.GEM_NEED[id]).join();
+        out.drop = SUM.every((id) => G.gemDropPool('guard').indexOf(id) >= 0 && G.classGems('guard').indexOf(id) < 0 && G.classGems('lamp').indexOf(id) >= 0);
+        const mk = (cls) => {
+          const s = G.newClassSave(cls);
+          s.skills.thrall = 5;
+          s.skills.colossus = 5;
+          s.bar = [s.bar[0] === 'thrall' ? null : s.bar[0], null, 'thrall', 'colossus']; // 掌灯人的起手就是仆从（在左键上）：同一个技能只能放一格
+          s.autoSummon = { thrall: true, colossus: true, pyre: false };
+          return s;
+        };
+        const load = (cls) => {
+          localStorage.clear();
+          localStorage.setItem(KEY, JSON.stringify(mk(cls)));
+          G.loadSave();
+          G.holdSave(true);
+          G.debug.god(true);
+          G.ui.close();
+          G.clearMinions();
+          G.clearEnemies();
+          G.computeStats();
+          P.mana = P.maxMana;
+          P.cds = {};
+        };
+        const cnt = () => G.minionCount('thrall') + G.minionCount('colossus');
+        const run = (n) => {
+          for (let i = 0; i < n; i++) G.tick(1 / 60);
+        };
+        const slot = (i) => {
+          G.ui.update();
+          const el = document.querySelectorAll('#slots .slot')[i];
+          return { off: el.classList.contains('cls-off'), auto: el.classList.contains('auto'), id: G.save.bar[i], on: G.autoSummonOn(G.save.bar[i]) };
+        };
+        // 老存档：烬卫
+        load('guard');
+        const S = G.save, a0 = G.state.stats.autoSummons || 0;
+        out.g = {
+          cls: S.cls, bar: S.bar.slice(1).join(), skills: Object.keys(S.skills).sort().join(), lock: Object.keys(S.clsLock).sort().join(),
+          auto: G.autoSummonOn('thrall') && G.autoSummonOn('colossus'), why: (G.castBlock('thrall') || {}).text, whyC: (G.castBlock('colossus') || {}).why,
+          blank: G.blankTargets().filter((id) => SUM.indexOf(id) >= 0).length,
+        };
+        run(180);
+        out.g.n1 = cnt();
+        out.g.autoRuns = (G.state.stats.autoSummons || 0) - a0;
+        G.pressSlot(2, false); // 不切开关（变灰），进缓冲后在施放那里说明原因
+        out.g.toggled = !G.autoSummonOn('thrall');
+        run(30);
+        const m0 = P.mana;
+        G.pressSlot(3, true); // Shift 手动召唤：放不出来、不耗魔力
+        run(30);
+        out.g.n2 = cnt();
+        out.g.spent = m0 - P.mana > 0.5;
+        out.g.slot = slot(2);
+        G.ui.open('skills', 'thrall');
+        const cards = [...document.querySelectorAll('.skill-card')];
+        const card = cards.find((c) => /^烬骸仆从/.test(((c.querySelector('.sk-name') || {}).textContent || '').trim()));
+        out.g.card = card
+          ? { off: card.classList.contains('cls-off'), lock: (card.querySelector('.sk-lock') || {}).innerText || '', autoBtn: !!card.querySelector('.sk-auto-btn') }
+          : { off: false, lock: '', autoBtn: false, shown: cards.map((c) => ((c.querySelector('.sk-name') || {}).textContent || '?').trim()).join('|') };
         G.ui.close();
+        // 内存里带着的召唤物（例如之前召出来的）：重生 / 进区域都走 regroupMinions，用不了的解散；之后也不再补
+        G.summonMinion('thrall', P.x + 2, P.z);
+        out.g.carried = G.minionCount('thrall');
+        out.g.srcOn = G.minionSourceOn({ skill: 'thrall' });
+        G.respawn();
+        out.g.afterRespawn = G.minionCount('thrall');
+        G.summonMinion('colossus', P.x + 2, P.z);
+        out.g.carriedC = G.minionCount('colossus');
+        G.regroupMinions();
+        run(180);
+        out.g.afterZone = cnt();
+        // 对照：掌灯人（起手提灯）照常自动召唤；引星人也能用
+        load('lamp');
+        out.l = { lock: Object.keys(G.save.clsLock).length, blk: !!G.castBlock('thrall') || !!G.castBlock('colossus') };
+        for (let i = 0; i < 240; i++) {
+          P.mana = P.maxMana; // 1 级的魔力不够一口气补满三具仆从 + 守像：这里只看召不召得出来
+          G.tick(1 / 60);
+        }
+        out.l.thrall = G.minionCount('thrall');
+        out.l.colossus = G.minionCount('colossus');
+        out.l.slot = slot(2);
+        G.respawn();
+        out.l.kept = G.minionCount('thrall');
+        load('star');
+        out.s = { lock: Object.keys(G.save.clsLock).length, blk: SUM.some((id) => !!G.castBlock(id)) };
+      } finally {
+        // 放回：先把开头的存档写进当时那一栏读回来，再把 localStorage 整个换回开头的样子（中途出错也放回，不带进后面的块）
         G.clearMinions();
-        G.clearEnemies();
+        localStorage.clear();
+        for (const k of Object.keys(LS0)) localStorage.setItem(k, LS0[k]);
+        localStorage.setItem(cur0 ? KEY + '-s' + (cur0 + 1) : KEY, save0);
+        G.loadSave();
+        localStorage.clear();
+        for (const k of Object.keys(LS0)) localStorage.setItem(k, LS0[k]);
+        G.holdSave(held0);
         G.computeStats();
-        P.mana = P.maxMana;
-        P.cds = {};
-      };
-      const cnt = () => G.minionCount('thrall') + G.minionCount('colossus');
-      const run = (n) => {
-        for (let i = 0; i < n; i++) G.tick(1 / 60);
-      };
-      const slot = (i) => {
-        G.ui.update();
-        const el = document.querySelectorAll('#slots .slot')[i];
-        return { off: el.classList.contains('cls-off'), auto: el.classList.contains('auto') };
-      };
-      // 老存档：烬卫
-      load('guard');
-      const S = G.save, a0 = G.state.stats.autoSummons || 0;
-      out.g = {
-        cls: S.cls, bar: S.bar.slice(1).join(), skills: Object.keys(S.skills).sort().join(), lock: Object.keys(S.clsLock).sort().join(),
-        auto: G.autoSummonOn('thrall') && G.autoSummonOn('colossus'), why: (G.castBlock('thrall') || {}).text, whyC: (G.castBlock('colossus') || {}).why,
-        blank: G.blankTargets().filter((id) => SUM.indexOf(id) >= 0).length,
-      };
-      run(180);
-      out.g.n1 = cnt();
-      out.g.autoRuns = (G.state.stats.autoSummons || 0) - a0;
-      G.pressSlot(2, false); // 不切开关（变灰），进缓冲后在施放那里说明原因
-      out.g.toggled = !G.autoSummonOn('thrall');
-      run(30);
-      const m0 = P.mana;
-      G.pressSlot(3, true); // Shift 手动召唤：放不出来、不耗魔力
-      run(30);
-      out.g.n2 = cnt();
-      out.g.spent = m0 - P.mana > 0.5;
-      out.g.slot = slot(2);
-      G.ui.open('skills', 'thrall');
-      const cards = [...document.querySelectorAll('.skill-card')];
-      const card = cards.find((c) => /^烬骸仆从/.test(((c.querySelector('.sk-name') || {}).textContent || '').trim()));
-      out.g.card = card
-        ? { off: card.classList.contains('cls-off'), lock: (card.querySelector('.sk-lock') || {}).innerText || '', autoBtn: !!card.querySelector('.sk-auto-btn') }
-        : { off: false, lock: '', autoBtn: false, shown: cards.map((c) => ((c.querySelector('.sk-name') || {}).textContent || '?').trim()).join('|') };
-      G.ui.close();
-      // 内存里带着的召唤物（例如之前召出来的）：重生 / 进区域都走 regroupMinions，用不了的解散；之后也不再补
-      G.summonMinion('thrall', P.x + 2, P.z);
-      out.g.carried = G.minionCount('thrall');
-      out.g.srcOn = G.minionSourceOn({ skill: 'thrall' });
-      G.respawn();
-      out.g.afterRespawn = G.minionCount('thrall');
-      G.summonMinion('colossus', P.x + 2, P.z);
-      out.g.carriedC = G.minionCount('colossus');
-      G.regroupMinions();
-      run(180);
-      out.g.afterZone = cnt();
-      // 对照：掌灯人（起手提灯）照常自动召唤；引星人也能用
-      load('lamp');
-      out.l = { lock: Object.keys(G.save.clsLock).length, blk: !!G.castBlock('thrall') || !!G.castBlock('colossus') };
-      for (let i = 0; i < 240; i++) {
-        P.mana = P.maxMana; // 1 级的魔力不够一口气补满三具仆从 + 守像：这里只看召不召得出来
-        G.tick(1 / 60);
+        P.god = god0;
+        const A = JSON.parse(save0), B = G.save;
+        if (A.clsRe === false && !('clsRe' in B)) B.clsRe = false; // 改选用掉后内存里是 false，读档只认 true（false 和没有一个意思）：原样放回
+        out.backDiff = Object.keys(Object.assign({}, A, B)).filter((k) => JSON.stringify(A[k]) !== JSON.stringify(B[k])).map((k) => k + '=' + String(JSON.stringify(A[k])).slice(0, 60) + '→' + String(JSON.stringify(B[k])).slice(0, 60));
+        out.back = !out.backDiff.length;
+        if (title0) G.ui.showTitle(true);
       }
-      out.l.thrall = G.minionCount('thrall');
-      out.l.colossus = G.minionCount('colossus');
-      out.l.slot = slot(2);
-      G.respawn();
-      out.l.kept = G.minionCount('thrall');
-      load('star');
-      out.s = { lock: Object.keys(G.save.clsLock).length, blk: SUM.some((id) => !!G.castBlock(id)) };
-      // 放回：先把开头的存档写进当时那一栏读回来，再把 localStorage 整个换回开头的样子
-      G.clearMinions();
-      localStorage.clear();
-      for (const k of Object.keys(LS0)) localStorage.setItem(k, LS0[k]);
-      localStorage.setItem(cur0 ? KEY + '-s' + (cur0 + 1) : KEY, save0);
-      G.loadSave();
-      localStorage.clear();
-      for (const k of Object.keys(LS0)) localStorage.setItem(k, LS0[k]);
-      G.holdSave(true);
-      G.computeStats();
-      P.god = god0;
-      out.back = JSON.stringify(G.save) === save0;
       return out;
     });
     assert(r.who === 'thrall:star/lamp colossus:star/lamp pyre:star/lamp' && r.need === 'focus,focus,focus', '召唤应只给引星人 / 掌灯人（法器）：' + JSON.stringify(r));
@@ -27098,7 +27108,7 @@ async function classSteps() {
     assert(g.carried === 1 && !g.srcOn && g.afterRespawn === 0 && g.carriedC === 1 && g.afterZone === 0, '烬卫：带着的召唤物在重生 / 进区域时应解散、之后不再补：' + JSON.stringify(g));
     assert(r.l.lock === 0 && !r.l.blk && r.l.thrall > 0 && r.l.colossus === 1 && !r.l.slot.off && r.l.slot.auto && r.l.kept === r.l.thrall, '掌灯人应照常自动召唤（重生时带着走）：' + JSON.stringify(r.l));
     assert(r.s.lock === 0 && !r.s.blk, '引星人应能用三个召唤：' + JSON.stringify(r.s));
-    assert(r.back, '这一步结束时应原样放回开头的存档');
+    assert(r.back, '这一步结束时应原样放回开头的存档：' + JSON.stringify(r.backDiff));
     return g.why + ' · 掌灯人自动召唤 仆从 ' + r.l.thrall + ' / 守像 ' + r.l.colossus;
   });
 }

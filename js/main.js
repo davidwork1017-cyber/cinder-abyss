@@ -275,6 +275,7 @@
     holdSave = !!on;
     return holdSave;
   };
+  G.saveHeld = () => holdSave; // 测试用：现在是不是先不写存档（改了存档的步骤结尾按它放回）
 
   function boot() {
     const hadSave = G.hasSave();
