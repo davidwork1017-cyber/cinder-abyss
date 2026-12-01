@@ -28885,6 +28885,11 @@ async function titleSteps() {
   await step('小地图：主线目标在框里画金色细圈、圈心在目标上（熔岩原：出口前守关的）；关掉「显示主线」后没有（追踪条也收起）、再打开回来；走到首领场地前一间换成套在门上的金色细圈', async () => {
     await qSet({ n: 0 });
     await until(() => !G.world.assetsPending(), null, 60000);
+    // 细圈是半透明的金色：守关的那一片在小地图上还是迷雾（暗底），先把目标那一块揭开再取色（迷雾本身不是这一步要量的）
+    await ev(() => {
+      const t = G.questTarget();
+      if (t && G.world.openReveal) G.world.openReveal(t.x, t.z);
+    });
     await frames(3);
     const a = await ev(() => {
       const m = G.world.questMark(), t = Object.assign({}, G.questTarget()), P = G.player;
