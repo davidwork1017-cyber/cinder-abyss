@@ -16,39 +16,153 @@
 
 这些组件都不限制生成的音频、不禁止商用。游戏只用生成的音频，不分发模型。
 
+合计 10.75 MB（Ogg Opus）/ 12.68 MB（AAC），按区懒加载，每区一套不到 2.2 MB；客户端只下它能放的那一种。缺的槽位见 manifest.json 里各区的 alias（雷鸣遗迹的首领战接着放战斗曲）。
+
 ## 每一首
+
+### `title_explore`
+
+- 候选：`title_main/take01`（种子 10036，源文件 sha256 `52c19c84dd6665fddf1f8242920c511068ec9156cdf8806e41b779a7b414f9e4`，审核仓库 db4a345）
+- 生成：ACE-Step 1.5 turbo (AIO, ComfyUI repack)，8 步，cfg 1，euler / simple，70 BPM，D minor (dorian)，4/4；保存前固定 -6 dB
+- 提示词：instrumental dark fantasy game title screen music, 70 BPM, 4/4 time, D dorian minor, ember-lit, solemn, quiet resolve, spacious, warm low plucked strings, soft sustained pad, distant frame drum, slow low horn swells, centred on the root note D, continuous, unbroken, steady, no intro build, no fade in, no fade out, no ending, no pauses, no silence, no breaks, no stops, no vocals, no lead singer, original composition
+- 处理：循环从 47.9768 s 起 16 小节（2633142 帧），首尾折叠 41143 帧；增益 4 dB，限幅 0 dB；-16.9 LUFS，真峰值 -1.7 dBTP；ffmpeg n8.1.3-1018-g945159fc5b-20261130
 
 ### `ash_explore`
 
-- 候选：`ash_explore/take01`（种子 4102，源文件 sha256 `3eb3ef124ad69069e67e03a75d400aaad71c76a89fdb88ee16568dea246d320c`，审核仓库 54f2375）
+- 候选：`ash_explore/take01`（种子 4102，源文件 sha256 `3eb3ef124ad69069e67e03a75d400aaad71c76a89fdb88ee16568dea246d320c`，审核仓库 db4a345）
 - 生成：ACE-Step 1.5 turbo (AIO, ComfyUI repack)，8 步，cfg 1，euler / simple，70 BPM，D minor (dorian)，4/4；保存前固定 -6 dB
 - 提示词：instrumental dark fantasy game exploration music, 70 BPM, 4/4 time, D dorian minor, dusty, warm, wandering, ember-glow, gentle oud-like and nylon-string plucked melody, soft hand frame drum pattern, low sustained drone underneath, continuous, unbroken, steady, no intro build, no fade in, no fade out, no ending, no pauses, no silence, no vocals, no lead singer, original composition
 - 处理：循环从 53.1531 s 起 16 小节（2633142 帧），首尾折叠 41143 帧；增益 2.6 dB，限幅 0 dB；-16.9 LUFS，真峰值 -1.9 dBTP；ffmpeg n8.1.3-1018-g945159fc5b-20261130
 
 ### `ash_fight`
 
-- 候选：`ash_fight/take02`（种子 4206，源文件 sha256 `53a27be75c1198790b71446fe45ebba77ecb614dadbca8ce388a44f8a8e13822`，审核仓库 54f2375）
+- 候选：`ash_fight/take02`（种子 4206，源文件 sha256 `53a27be75c1198790b71446fe45ebba77ecb614dadbca8ce388a44f8a8e13822`，审核仓库 db4a345）
 - 生成：ACE-Step 1.5 turbo (AIO, ComfyUI repack)，8 步，cfg 1，euler / simple，140 BPM，D minor (dorian)，4/4；保存前固定 -6 dB
 - 提示词：instrumental dark fantasy game combat music, 140 BPM, 4/4 time, D dorian minor, driving, resolute, gritty, low string ostinato, toms and frame drum groove, oud-like plucked accents, low drone, mid-focused mix that leaves room for sound effects, no cymbal wash, no bright hi-hats, not dense, steady, no intro build, no fade in, no fade out, no ending, no pauses, no silence, no vocals, no lead singer, original composition
 - 处理：循环从 51.4111 s 起 16 小节（1316571 帧），首尾折叠 20571 帧；增益 2.5 dB，限幅 1.48 dB；-16.8 LUFS，真峰值 -1.6 dBTP；ffmpeg n8.1.3-1018-g945159fc5b-20261130
 
 ### `ash_boss`
 
-- 候选：`ash_boss/take04`（种子 4367，源文件 sha256 `3176b4ce450b8d8a56d2cd033475a2ecc8f7bbd3b495a827f52bf7d8758d64b5`，审核仓库 54f2375）
+- 候选：`ash_boss/take04`（种子 4367，源文件 sha256 `3176b4ce450b8d8a56d2cd033475a2ecc8f7bbd3b495a827f52bf7d8758d64b5`，审核仓库 db4a345）
 - 生成：ACE-Step 1.5 turbo (AIO, ComfyUI repack)，8 步，cfg 1，euler / simple，140 BPM，D minor (dorian)，4/4；保存前固定 -6 dB
 - 提示词：instrumental dark fantasy game boss battle music, 140 BPM, 4/4 time, D dorian minor, centred firmly on the root note D with a constant low D drone, low register only, dark and warm, muffled heavy low end, deep cellos and double basses playing a continuous driving ostinato on D, low trombones and tubas, deep war drums and low toms on every beat, no high strings, no bright brass, no high percussion, darker and heavier than the regular fight music, steady relentless pulse that never stops, mid-focused mix that leaves room for sound effects, no cymbal wash, no bright hi-hats, not dense, no intro build, no fade in, no fade out, no ending, no pauses, no silence, no breaks, no stops, no vocals, no lead singer, original composition
 - 处理：循环从 10.2725 s 起 16 小节（1316571 帧），首尾折叠 20571 帧；增益 6.1 dB，限幅 2.44 dB；-17.2 LUFS，真峰值 -1.7 dBTP；ffmpeg n8.1.3-1018-g945159fc5b-20261130
 
+### `frost_explore`
+
+- 候选：`frost_explore/take01`（种子 20006，源文件 sha256 `30e1301f7597b8428b43d4de157606c261a977a7e19e68f631ca4e710a02abc1`，审核仓库 db4a345）
+- 生成：ACE-Step 1.5 turbo (AIO, ComfyUI repack)，8 步，cfg 1，euler / simple，63 BPM，E minor (dorian), 12/8 feel，4/4；保存前固定 -6 dB
+- 提示词：instrumental dark fantasy game exploration music, 63 BPM, 12/8 time, E dorian minor, still, glassy, misty, melancholic, soft glass bells, celesta, felt piano, bowed string harmonics, gentle triplet lilt, centred on the root note E, continuous, unbroken, steady, no intro build, no fade in, no fade out, no ending, no pauses, no silence, no breaks, no stops, no vocals, no lead singer, original composition
+- 处理：循环从 30.5206 s 起 16 小节（2925714 帧），首尾折叠 45714 帧；增益 5 dB，限幅 2.27 dB；-17.2 LUFS，真峰值 -2 dBTP；ffmpeg n8.1.3-1018-g945159fc5b-20261130
+
+### `frost_fight`
+
+- 候选：`frost_fight/take02`（种子 21006，源文件 sha256 `e66f67490b1cbda9078827100285aa5035ecaea8e3682991504d97cc4731e83c`，审核仓库 db4a345）
+- 生成：ACE-Step 1.5 turbo (AIO, ComfyUI repack)，8 步，cfg 1，euler / simple，126 BPM，E minor (dorian)，4/4；保存前固定 -6 dB
+- 提示词：instrumental dark fantasy game combat music, 126 BPM, 4/4 time, E dorian minor, tense, brittle, pressing, pizzicato string ostinato on E, muted toms, glassy bell accents, centred on the root note E, steady, mid-focused mix that leaves room for sound effects, no cymbal wash, no bright hi-hats, not dense, no intro build, no fade in, no fade out, no ending, no pauses, no silence, no breaks, no stops, no vocals, no lead singer, original composition
+- 处理：循环从 24.7666 s 起 16 小节（1462857 帧），首尾折叠 22857 帧；增益 4.4 dB，限幅 2.41 dB；-17 LUFS，真峰值 -1.6 dBTP；ffmpeg n8.1.3-1018-g945159fc5b-20261130
+
+### `frost_boss`
+
+- 候选：`frost_boss/take01`（种子 22067，源文件 sha256 `144329a0755600e715494c7bd8750c1f7cfc306704dd932ed43db9158ea0f867`，审核仓库 db4a345）
+- 生成：ACE-Step 1.5 turbo (AIO, ComfyUI repack)，8 步，cfg 1，euler / simple，126 BPM，E minor (dorian)，4/4；保存前固定 -6 dB
+- 提示词：instrumental dark fantasy game boss battle music, 126 BPM, 4/4 time, E dorian minor, tense and pressing, centred firmly on the root note E with a constant low E drone, pizzicato and low string ostinato on E, deep low bell tolls, muted toms and deep drums on every beat, low register only, dark and warm, muffled heavy low end, no high strings, no bright brass, no high percussion, darker and heavier than the regular fight music, steady relentless pulse that never stops, mid-focused mix that leaves room for sound effects, no cymbal wash, no bright hi-hats, not dense, no intro build, no fade in, no fade out, no ending, no pauses, no silence, no breaks, no stops, no vocals, no lead singer, original composition
+- 处理：循环从 45.6977 s 起 16 小节（1462857 帧），首尾折叠 22857 帧；增益 2 dB，限幅 0 dB；-17 LUFS，真峰值 -2.7 dBTP；ffmpeg n8.1.3-1018-g945159fc5b-20261130
+
+### `storm_explore`
+
+- 候选：`storm_explore/take01`（种子 30030，源文件 sha256 `8da90afcac5e2d8e7b28df5860121ca0e04935e0f96e6088da08ec5b68b88d3b`，审核仓库 db4a345）
+- 生成：ACE-Step 1.5 turbo (AIO, ComfyUI repack)，8 步，cfg 1，euler / simple，72 BPM，G phrygian dominant，4/4；保存前固定 -6 dB
+- 提示词：instrumental dark fantasy game exploration music, 72 BPM, 4/4 time, G phrygian dominant, charged, ominous, mechanical, low horns, soft tremolo strings, quiet clockwork-like ticking percussion, centred on the root note G, continuous, unbroken, steady, no intro build, no fade in, no fade out, no ending, no pauses, no silence, no breaks, no stops, no vocals, no lead singer, original composition
+- 处理：循环从 30.4159 s 起 16 小节（2560000 帧），首尾折叠 40000 帧；增益 5.43 dB，限幅 2.5 dB；-17.9 LUFS，真峰值 -1.8 dBTP；ffmpeg n8.1.3-1018-g945159fc5b-20261130
+
+### `storm_fight`
+
+- 候选：`storm_fight/take02`（种子 31005，源文件 sha256 `2b1368c17b46636d6ef42e049796e445ff4dae60eb46f3ff61c2d36dd2c57ef9`，审核仓库 db4a345）
+- 生成：ACE-Step 1.5 turbo (AIO, ComfyUI repack)，8 步，cfg 1，euler / simple，144 BPM，G phrygian dominant，4/4；保存前固定 -6 dB
+- 提示词：instrumental dark fantasy game combat music, 144 BPM, 4/4 time, G phrygian dominant, relentless, grand, crackling, driving tremolo strings, low horns, mechanical ticking percussion and toms, centred on the root note G, steady, mid-focused mix that leaves room for sound effects, no cymbal wash, no bright hi-hats, not dense, no intro build, no fade in, no fade out, no ending, no pauses, no silence, no breaks, no stops, no vocals, no lead singer, original composition
+- 处理：循环从 41.653 s 起 16 小节（1280000 帧），首尾折叠 20000 帧；增益 7.8 dB，限幅 0.69 dB；-17 LUFS，真峰值 -1.7 dBTP；ffmpeg n8.1.3-1018-g945159fc5b-20261130
+
+### `abyss_explore`
+
+- 候选：`abyss_explore/take02`（种子 40024，源文件 sha256 `52ea5df8608e025e515d9b698043a09649ca677e4700f43e912dd8990ae450a9`，审核仓库 db4a345）
+- 生成：ACE-Step 1.5 turbo (AIO, ComfyUI repack)，8 步，cfg 1，euler / simple，60 BPM，C# phrygian，4/4；保存前固定 -6 dB
+- 提示词：instrumental dark fantasy game exploration music, 60 BPM, 4/4 time, C sharp phrygian, hollow, smouldering, oppressive, vast, hollow low drones, low bells, soft sub pulse, breathy low wind instruments, centred on the root note C sharp, continuous, unbroken, steady, no intro build, no fade in, no fade out, no ending, no pauses, no silence, no breaks, no stops, no vocals, no lead singer, original composition
+- 处理：循环从 49.9913 s 起 16 小节（3072000 帧），首尾折叠 48000 帧；增益 10.9 dB，限幅 2.5 dB；-18.4 LUFS，真峰值 -2 dBTP；ffmpeg n8.1.3-1018-g945159fc5b-20261130
+
+### `abyss_fight`
+
+- 候选：`abyss_fight/take02`（种子 41012，源文件 sha256 `2895c204a263f6b9f607101f5a5ce66d0b5bccc10af987f0979d1ccd9e6d1fff`，审核仓库 db4a345）
+- 生成：ACE-Step 1.5 turbo (AIO, ComfyUI repack)，8 步，cfg 1，euler / simple，120 BPM，C# phrygian，4/4；保存前固定 -6 dB
+- 提示词：instrumental dark fantasy game combat music, 120 BPM, 4/4 time, C sharp phrygian, heavy, grinding, dread, low grinding string ostinato on C sharp, deep pulse, low bells, heavy drums, centred on the root note C sharp, steady, mid-focused mix that leaves room for sound effects, no cymbal wash, no bright hi-hats, not dense, no intro build, no fade in, no fade out, no ending, no pauses, no silence, no breaks, no stops, no vocals, no lead singer, original composition
+- 处理：循环从 49.9158 s 起 16 小节（1536000 帧），首尾折叠 24000 帧；增益 0.6 dB，限幅 0 dB；-16.9 LUFS，真峰值 -2.5 dBTP；ffmpeg n8.1.3-1018-g945159fc5b-20261130
+
+### `abyss_boss`
+
+- 候选：`abyss_boss/take03`（种子 42057，源文件 sha256 `24fa2af26a80b74629685783849ffc0e6f079fbcb4341c9f5bdba8e5da8248bd`，审核仓库 db4a345）
+- 生成：ACE-Step 1.5 turbo (AIO, ComfyUI repack)，8 步，cfg 1，euler / simple，120 BPM，C# phrygian，4/4；保存前固定 -6 dB
+- 提示词：instrumental dark fantasy game boss battle music, 120 BPM, 4/4 time, C sharp phrygian, heavy dread, centred firmly on the root note C sharp with a constant low drone, dissonant low brass, wordless low choir-like pad, grinding low strings, heavy deep drums, low register only, dark and warm, muffled heavy low end, no high strings, no bright brass, no high percussion, darker and heavier than the regular fight music, steady relentless pulse that never stops, mid-focused mix that leaves room for sound effects, no cymbal wash, no bright hi-hats, not dense, no intro build, no fade in, no fade out, no ending, no pauses, no silence, no breaks, no stops, no vocals, no lead singer, original composition
+- 处理：循环从 6.9959 s 起 16 小节（1536000 帧），首尾折叠 24000 帧；增益 7.5 dB，限幅 1.74 dB；-17.2 LUFS，真峰值 -2 dBTP；ffmpeg n8.1.3-1018-g945159fc5b-20261130
+
+### `rift_explore`
+
+- 候选：`rift_explore/take02`（种子 50031，源文件 sha256 `848866274e01497a7fd18c9c05b8956908e0649c2f0f54475616b3f1c57a0a8c`，审核仓库 db4a345）
+- 生成：ACE-Step 1.5 turbo (AIO, ComfyUI repack)，8 步，cfg 1，euler / simple，70 BPM，F lydian, 6/8，6/4；保存前固定 -6 dB
+- 提示词：instrumental dark fantasy game exploration music, 70 BPM, 6/8 time, F lydian, weightless, starlit, uneasy underneath, harp and crystal-like plucks, airy pads, soft shimmering bells, centred on the root note F, continuous, unbroken, steady, no intro build, no fade in, no fade out, no ending, no pauses, no silence, no breaks, no stops, no vocals, no lead singer, original composition
+- 处理：循环从 20.5433 s 起 12 小节（2962286 帧），首尾折叠 41143 帧；增益 3.3 dB，限幅 0 dB；-17 LUFS，真峰值 -1.9 dBTP；ffmpeg n8.1.3-1018-g945159fc5b-20261130
+
+### `rift_fight`
+
+- 候选：`rift_fight/take01`（种子 51003，源文件 sha256 `2811efeb819fcdcdb3fc7566c4e6d86bd999fdeb90c8cb44c2991f1ed5716aab`，审核仓库 db4a345）
+- 生成：ACE-Step 1.5 turbo (AIO, ComfyUI repack)，8 步，cfg 1，euler / simple，140 BPM，F minor，4/4；保存前固定 -9 dB
+- 提示词：instrumental dark fantasy game combat music, 140 BPM, 4/4 time, F minor, urgent, cosmic, darker not brighter, string ostinato on F, frame drums, airy pad underneath, centred on the root note F, steady, mid-focused mix that leaves room for sound effects, no cymbal wash, no bright hi-hats, not dense, no intro build, no fade in, no fade out, no ending, no pauses, no silence, no breaks, no stops, no vocals, no lead singer, original composition
+- 处理：循环从 29.1469 s 起 18 小节（1481143 帧），首尾折叠 20571 帧；增益 2.3 dB，限幅 0 dB；-21.4 LUFS，真峰值 -1.6 dBTP；ffmpeg n8.1.3-1018-g945159fc5b-20261130
+
+### `rift_boss`
+
+- 候选：`rift_boss/take03`（种子 52119，源文件 sha256 `f07a4e1c2bbcee814f390e128ec4df90d5640935b2acc90d4be1a1eeaac4689f`，审核仓库 db4a345）
+- 生成：ACE-Step 1.5 turbo (AIO, ComfyUI repack)，8 步，cfg 1，euler / simple，140 BPM，F minor，4/4；保存前固定 -6 dB
+- 提示词：instrumental dark fantasy game boss battle music, 140 BPM, 4/4 time, F minor, urgent and cosmic, centred firmly on the root note F with a constant low F drone, low string ostinato on F, wordless low choir-like pad, deep frame drums, low register only, dark and warm, muffled heavy low end, no high strings, no bright brass, no high percussion, darker and heavier than the regular fight music, steady relentless pulse that never stops, mid-focused mix that leaves room for sound effects, no cymbal wash, no bright hi-hats, not dense, a constant low drone on the root note under everything, the root note is the home note throughout, steady driving rhythm in every bar with no breaks, no intro build, no fade in, no fade out, no ending, no pauses, no silence, no breaks, no stops, no vocals, no lead singer, original composition
+- 处理：循环从 47.1509 s 起 18 小节（1481143 帧），首尾折叠 20571 帧；增益 1.7 dB，限幅 0 dB；-16.9 LUFS，真峰值 -6 dBTP；ffmpeg n8.1.3-1018-g945159fc5b-20261130
+
+### `crown_explore`
+
+- 候选：`crown_explore/take01`（种子 60001，源文件 sha256 `cae17d913b3ae85a39cdbdc74cc0c344a171f5310de099c4d32602de1969d554`，审核仓库 db4a345）
+- 生成：ACE-Step 1.5 turbo (AIO, ComfyUI repack)，8 步，cfg 1，euler / simple，66 BPM，B harmonic minor，4/4；保存前固定 -6 dB
+- 提示词：instrumental dark fantasy game exploration music, 66 BPM, 4/4 time, B harmonic minor, ceremonial, solemn, candle-lit, organ-like sustained pad, wordless low choir hum, low strings, centred on the root note B, continuous, unbroken, steady, no intro build, no fade in, no fade out, no ending, no pauses, no silence, no breaks, no stops, no vocals, no lead singer, original composition
+- 处理：循环从 61.8241 s 起 16 小节（2792728 帧），首尾折叠 43636 帧；增益 1.2 dB，限幅 0 dB；-17 LUFS，真峰值 -4.1 dBTP；ffmpeg n8.1.3-1018-g945159fc5b-20261130
+
+### `crown_fight`
+
+- 候选：`crown_fight/take03`（种子 61011，源文件 sha256 `7a3dddcb8789e2d3e279363517fcda3541985e29c2f6da3c4adde6451e527cae`，审核仓库 db4a345）
+- 生成：ACE-Step 1.5 turbo (AIO, ComfyUI repack)，8 步，cfg 1，euler / simple，132 BPM，B harmonic minor，4/4；保存前固定 -6 dB
+- 提示词：instrumental dark fantasy game combat music, 132 BPM, 4/4 time, B harmonic minor, defiant, driving, low string ostinato on B, taiko-like drums, organ-like pad underneath, centred on the root note B, steady, mid-focused mix that leaves room for sound effects, no cymbal wash, no bright hi-hats, not dense, no intro build, no fade in, no fade out, no ending, no pauses, no silence, no breaks, no stops, no vocals, no lead singer, original composition
+- 处理：循环从 46.3448 s 起 16 小节（1396364 帧），首尾折叠 21818 帧；增益 -0.4 dB，限幅 0 dB；-17 LUFS，真峰值 -5.3 dBTP；ffmpeg n8.1.3-1018-g945159fc5b-20261130
+
+### `crown_boss`
+
+- 候选：`crown_boss/take02`（种子 62031，源文件 sha256 `328baed00786a143d3a9a39d060db9d45659fd26ec9a6a55fb2973f5b3dfa200`，审核仓库 db4a345）
+- 生成：ACE-Step 1.5 turbo (AIO, ComfyUI repack)，8 步，cfg 1，euler / simple，132 BPM，B harmonic minor，4/4；保存前固定 -6 dB
+- 提示词：instrumental dark fantasy game boss battle music, 132 BPM, 4/4 time, B harmonic minor, final fury, centred firmly on the root note B with a constant low B drone, wordless low choir swells, low brass, low strings on B, taiko-like deep drums, low register only, dark and warm, muffled heavy low end, no high strings, no bright brass, no high percussion, darker and heavier than the regular fight music, steady relentless pulse that never stops, mid-focused mix that leaves room for sound effects, no cymbal wash, no bright hi-hats, not dense, no intro build, no fade in, no fade out, no ending, no pauses, no silence, no breaks, no stops, no vocals, no lead singer, original composition
+- 处理：循环从 48.1887 s 起 16 小节（1396364 帧），首尾折叠 21818 帧；增益 2.1 dB，限幅 0 dB；-16.9 LUFS，真峰值 -4.1 dBTP；ffmpeg n8.1.3-1018-g945159fc5b-20261130
+
 ### `sting_bosskill`
 
-- 候选：`sting_bosskill/take01`（种子 4401，源文件 sha256 `819534d6de0e933272841eef85ea11f8b813b9c35258f1461e460a1a0a558d43`，审核仓库 54f2375）
+- 候选：`sting_bosskill/take01`（种子 4401，源文件 sha256 `819534d6de0e933272841eef85ea11f8b813b9c35258f1461e460a1a0a558d43`，审核仓库 db4a345）
 - 生成：ACE-Step 1.5 turbo (AIO, ComfyUI repack)，8 步，cfg 1，euler / simple，70 BPM，D (open fifth D-A)，4/4；保存前固定 -6 dB
 - 提示词：instrumental short triumphant musical sting for a dark fantasy game, about 5 seconds of music, rising swell of low brass and strings with a frame drum hit, resolving on an open fifth chord of D and A, then natural decay ring-out to silence, 70 BPM, 4/4 time, D, no vocals, original composition
 - 处理：短音乐，取 0–5.15 s；增益 4.7 dB，限幅 0 dB；-17 LUFS，真峰值 -5.1 dBTP；ffmpeg n8.1.3-1018-g945159fc5b-20261130
 
 ### `sting_death`
 
-- 候选：`sting_death/take03`（种子 4502，源文件 sha256 `182bd4364d29e37a19c19479ca2d74e5de1477b79ac871c09b9958d57b00330a`，审核仓库 54f2375）
+- 候选：`sting_death/take03`（种子 4502，源文件 sha256 `182bd4364d29e37a19c19479ca2d74e5de1477b79ac871c09b9958d57b00330a`，审核仓库 db4a345）
 - 生成：ACE-Step 1.5 turbo (AIO, ComfyUI repack)，8 步，cfg 1，euler / simple，70 BPM，D minor，4/4；保存前固定 -6 dB
 - 提示词：instrumental short dark musical sting for a dark fantasy game, about 3 to 4 seconds of music, low descending phrase of low strings and low horn, falling, mournful and dark, then natural decay ring-out to silence, 70 BPM, 4/4 time, D minor, no vocals, original composition
 - 处理：短音乐，取 0–6.5 s；增益 12.8 dB，限幅 2.5 dB；-20.4 LUFS，真峰值 -2 dBTP；ffmpeg n8.1.3-1018-g945159fc5b-20261130
+
+### `sting_victory`
+
+- 候选：`sting_victory/take06`（种子 70005，源文件 sha256 `3b8333b221edb5176f51f64041d49c1e6ad35b72c0f01d9e6fd7e221c8014bd3`，审核仓库 db4a345）
+- 生成：ACE-Step 1.5 turbo (AIO, ComfyUI repack)，8 步，cfg 1，euler / simple，70 BPM，D，4/4；保存前固定 -6 dB
+- 提示词：instrumental short victory musical theme for a dark fantasy game, about 8 to 10 seconds of music, warm triumphant but solemn, low brass and strings rising, frame drum, resolving on a D chord, then natural decay ring-out to silence, 70 BPM, 4/4 time, D, no vocals, original composition
+- 处理：短音乐，取 0–10.3 s；增益 2.8 dB，限幅 0 dB；-17 LUFS，真峰值 -2.5 dBTP；ffmpeg n8.1.3-1018-g945159fc5b-20261130
