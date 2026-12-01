@@ -1753,6 +1753,64 @@ async function mainBody() {
     return '着地滑动 ' + Object.entries(r.slip).map(([k, v]) => k + ' ' + v.toFixed(3)).join('，') + ' 米 / 秒；倒地位移 ' + r.death.map((d) => d.disp.toFixed(3)).join(' / ') + ' 米；蓄力前腿抬 ' + r.wind.front.map((v) => v.toFixed(2)).join(' / ') + ' 米';
   });
 
+  await step('新怪（monsters-ai）：余烬投手 / 溺骨者 / 渊铠卫 / 铜壳哨兵 / 雷鬣 / 冰壳蟾 / 熔岩蠕虫的模型包按需加载（启动时不加载）、包没到先借外观后原地换、按画质挑档、动作齐全、面数在预算内', async () => {
+    const r = await ev(async () => {
+      const W = G.world, A = G.assets, kinds = W.mobKinds(), lo = W.quality() === 'low';
+      const out = { kinds, q: W.quality(), boot: {}, info: {}, ents: {}, swap: null, errs: [] };
+      const charsModels = Object.keys(((window.CA_ASSETS || {}).chars || {}).models || {});
+      for (const k of kinds) {
+        const pack = W.mobModelInfo(k).pack;
+        out.boot[k] = { known: A.known(pack), loaded: A.settled([pack]) || A.loading(pack), inChars: charsModels.includes('ai' + k + '_hi') || charsModels.includes('ai' + k + '_lo'), def: G.MOBS[k] && G.MOBS[k].ai };
+      }
+      // 包没到时借外观：先建一只余烬投手（借游魂的骨架），包到了以后闲着的时候原地换成自己的模型
+      const early = W.makeMob('emberthrower', 0xff8844, false);
+      W.setEnt(early, 0, 0, 0);
+      const before = early.rig.cModel;
+      await W.mobNeed(kinds);
+      const queued = !!early.swapTo;
+      for (let f = 0; f < 3; f++) W.animEnt(early, 1 / 60, false);
+      out.swap = { before, queued, after: early.rig.cModel, pending: !!early.swapTo };
+      W.removeEnt(early);
+      for (const k of kinds) {
+        out.info[k] = W.mobModelInfo(k);
+        const e = W.makeMob(k, 0xff8844, false);
+        W.setEnt(e, 0, 0, 0);
+        const clips = Object.keys(e.rig.clips);
+        let nan = 0;
+        try {
+          for (const c of ['windup', 'attack', 'broken', 'blink', 'appear', 'death']) {
+            if (!e.rig.clips[c]) continue;
+            W.play(e, c, c === 'windup' ? { dur: 0.5 } : undefined);
+            for (let f = 0; f < 12; f++) W.animEnt(e, 1 / 60, false);
+            for (let i = 0; i < e.out.length; i++) if (!Number.isFinite(e.out[i])) nan++;
+          }
+        } catch (err) {
+          out.errs.push(k + ': ' + err.message);
+        }
+        out.ents[k] = { model: e.rig.cModel, tris: e.rig.tris, clips: ['windup', 'attack', 'broken', 'death', 'stagger'].filter((c) => clips.includes(c)), nan, std: e.rig.cPose && e.rig.cPose.md.std };
+        W.removeEnt(e);
+      }
+      return out;
+    });
+    assert(!r.errs.length, '播动作出错：' + r.errs.join(' / '));
+    assert(r.kinds.sort().join() === 'abyssguard,bronzesentry,drownbone,emberthrower,icetoad,lavaworm,stormhyena', '新怪的种类不对：' + r.kinds);
+    for (const k of r.kinds) {
+      const b = r.boot[k], i = r.info[k], e = r.ents[k];
+      assert(b.known && !b.loaded && !b.inChars, k + '：模型包应当登记了、但启动时没有加载、也不在 chars 包里：' + JSON.stringify(b));
+      assert(['melee', 'ranged', 'slam', 'blink'].includes(b.def), k + '：AI 类型应当是现有的一种：' + b.def);
+      assert(i.hi && i.lo && i.hi.tris <= 3000 && i.lo.tris <= 2000 && i.lo.tris < i.hi.tris, k + '：两档模型的面数不对：' + JSON.stringify([i.hi && i.hi.tris, i.lo && i.lo.tris]));
+      assert(i.hi.bones.join() === i.lo.bones.join(), k + '：两档的骨骼不是同一组');
+      assert(e.model === 'ai' + k + (r.q === 'low' ? '_lo' : '_hi'), k + '：没有按画质用对的那一档：' + e.model + '（画质 ' + r.q + '）');
+      assert(['emberthrower', 'drownbone', 'abyssguard', 'bronzesentry'].indexOf(k) < 0 || e.std === 'std', k + '：骨骼不是标准名');
+      assert(['windup', 'attack', 'broken', 'death'].every((c) => e.clips.includes(c)), k + '：动作不全：' + e.clips);
+      assert(e.nan === 0, k + '：姿态里有 NaN');
+      // 面数（含眼睛等附加零件）：高档 ≤ 3000 + 附件、低档 ≤ 2000 + 附件
+      assert(e.tris <= (r.q === 'low' ? 2000 : 3000) + 64, k + '：实体面数超预算：' + e.tris);
+    }
+    assert(r.swap.before === (r.q === 'low' ? 'aihusk_lo' : 'aihusk_hi') && r.swap.queued && r.swap.after === 'aiemberthrower' + (r.q === 'low' ? '_lo' : '_hi') && !r.swap.pending, '包没到时没有先借游魂外观再原地换：' + JSON.stringify(r.swap));
+    return r.kinds.map((k) => k + ' ' + r.info[k].hi.tris + '/' + r.info[k].lo.tris + ' 实体 ' + r.ents[k].tris).join('，');
+  });
+
   await step('镜头与远程怪：脚下能看到 7.5 以上、头顶 9.5 以上（卡通风格的近镜头）；屏幕下方画面外的喷吐者先走进画面再开火', async () => {
     const r = await ev(() => {
       T.arena();
@@ -19358,21 +19416,21 @@ async function mainBody() {
       D.src.enc = D.src.seal = D.src.trader = false;
       U.pity.dianqiao = 99;
       U.pity.seal = 99;
-      out.off = [G.relicEncDrop('guard', 40, P.x, P.z), G.relicSealDrop({ isBoss: true, x: P.x, z: P.z }, 40), G.relicTraderPick()].map((v) => v === null).join();
+      out.off = [G.relicEncDrop('guard', 40, P.x, P.z), G.relicSealDrop({ isBoss: true, bossKind: 'lord', x: P.x, z: P.z }, 40), G.relicTraderPick()].map((v) => v === null).join();
       // 打开异兆来源：保底满了就掉（层级 ≥ 1）
       const src0 = srcOrig;
       D.src.enc = true;
       U.pity.dianqiao = D.enc.pity;
       const it = G.relicEncDrop('guard', 40, P.x, P.z);
       out.encOn = [it && it.rq, U.pity.dianqiao || 0];
-      // 烈印：W 不够不掉，够了按 'seal' 保底掉陨织袍 / 渊缚链
+      // 烈印：W 不够不掉，够了按 'seal' 保底掉这个首领烈印组里的一件（烬渊之主：骸王冠 / 渊缚链）
       D.src.seal = true;
       U.pity.seal = D.seal.pity;
-      out.sealLow = G.relicSealDrop({ isBoss: true, x: P.x, z: P.z }, 40) === null;
+      out.sealLow = G.relicSealDrop({ isBoss: true, bossKind: 'lord', x: P.x, z: P.z }, 40) === null;
       const rsw = G.runSealW; // 渊印提供的 G.runSealW：借用一下，最后放回（不能删）
       G.runSealW = () => 6;
-      const s2 = G.relicSealDrop({ isBoss: true, x: P.x, z: P.z }, 40);
-      out.sealOn = [s2 && D.seal.ids.indexOf(s2.rq) >= 0, U.pity.seal || 0];
+      const s2 = G.relicSealDrop({ isBoss: true, bossKind: 'lord', x: P.x, z: P.z }, 40);
+      out.sealOn = [s2 && D.seal.pool.lord.indexOf(s2.rq) >= 0, U.pity.seal || 0];
       G.runSealW = rsw;
       Object.assign(D.src, src0, srcOrig);
       S.tier = tier0;
@@ -19392,6 +19450,95 @@ async function mainBody() {
     assert(r.src === 'true,true,true,true' && r.off === 'true,true,true', '异兆 / 烈印 / 拾烬客来源应随 D3 / D4 打开、关掉时不掉：' + JSON.stringify(r));
     assert(r.encOn.join() === 'dianqiao,0' && r.sealLow && r.sealOn.join() === 'true,0', '打开来源后应按保底掉落：' + JSON.stringify(r));
     return '层级 1 ' + (r.r1 * 100).toFixed(1) + '% · 层级 2 ' + (r.r2 * 100).toFixed(1) + '% · 烈印 ' + (r.s1 * 100).toFixed(1) + '% / ' + (r.s2 * 100).toFixed(1) + '% · 保底第 ' + r.pity[0] + ' 次';
+  });
+
+  await step('烈印来源按首领分组（relic-seal-pool）：W ≥ 6 下每个区域首领的烈印那一掷只出自己那一组（巨像 磐踵 / 断岳 / 异变，监察者 怒潮 / 电桥 / 千目，霜织者 回旋 / 同殇甲 / 招魂带，烬渊之主 骸王冠 / 渊缚链，巨兽 引力核 / 陨织袍）；图鉴（所有角色合起来）没拾到的优先，都拾到过整组平均（每个首领 400 次）；保底照旧第 4 次必掉；不出巅峰专属，熄烛者不掷、不动保底；图鉴来源写出烈印首领', async () => {
+    const r = await ev(() => {
+      RQT.begin(null);
+      const P = G.player, U = G.save.relic, D = G.RELIC_DROP, S = D.seal;
+      const out = { bad: [] };
+      const rand0 = Math.random;
+      let a = 20261201;
+      Math.random = () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+      const srcOrig = Object.assign({}, D.src);
+      D.src.seal = true;
+      const rsw = G.runSealW, cv0 = G.codexView, pity0 = Object.assign({}, U.pity);
+      G.runSealW = () => 6;
+      // 图鉴拾到了哪些：直接换掉 G.codexView（掉落按它挑）；存档本身的 found 不动
+      let found = {};
+      G.codexView = () => ({ uniq: { found: {}, best: {} }, relic: { found, best: {} } });
+      // 强制成功：每次先把 'seal' 保底拉满
+      const roll = (kind) => { U.pity.seal = S.pity; const it = G.relicSealDrop({ isBoss: true, bossKind: kind, x: P.x, z: P.z }, 40); T.clearLoot(); return it ? it.rq : null; };
+      const kinds = ['golem', 'warden', 'weaver', 'lord', 'behemoth'];
+      out.pool = kinds.map((k) => k + ':' + S.pool[k].join('/')).join();
+      // (a) 什么都没拾到：200 次只出自己那一组；再把每组第一件记成拾到过：只出剩下没拾到的
+      out.a = {};
+      out.a2 = {};
+      for (const k of kinds) {
+        found = {};
+        const seen = {};
+        for (let i = 0; i < 200; i++) { const id = roll(k); seen[id] = (seen[id] || 0) + 1; if (S.pool[k].indexOf(id) < 0) out.bad.push('a:' + k + ':' + id); }
+        out.a[k] = Object.keys(seen).sort().join('/');
+        found = {};
+        for (const id of G.RELIC_IDS) if (id !== S.pool[k][1]) found[id] = true; // 只剩第二件没拾到
+        const s2 = {};
+        for (let i = 0; i < 50; i++) { const id = roll(k); s2[id] = 1; }
+        out.a2[k] = Object.keys(s2).join('/') === S.pool[k][1];
+      }
+      // (b) 全都拾到过：每个首领 400 次，整组平均（每件 ±40%），组外一件不出
+      found = {};
+      for (const id of G.RELIC_CODEX) found[id] = true;
+      out.b = {};
+      for (const k of kinds) {
+        const cnt = {};
+        for (let i = 0; i < 400; i++) { const id = roll(k); cnt[id] = (cnt[id] || 0) + 1; if (S.pool[k].indexOf(id) < 0) out.bad.push('b:' + k + ':' + id); }
+        const exp = 400 / S.pool[k].length;
+        out.b[k] = S.pool[k].map((id) => cnt[id] || 0);
+        out.b[k + 'Ok'] = S.pool[k].every((id) => Math.abs((cnt[id] || 0) - exp) <= exp * 0.4);
+      }
+      // 陨织袍 / 渊缚链只在各自的首领组里
+      out.sealOnly = kinds.filter((k) => S.pool[k].indexOf('zhuixing') >= 0).join() + '|' + kinds.filter((k) => S.pool[k].indexOf('yuanfu') >= 0).join();
+      // (c) 保底：永远不中，第 4 次必掉、掉了清零
+      Math.random = rand0;
+      T.fix(0.999);
+      delete U.pity.seal;
+      let n = 0, got = null;
+      while (!got && n < 30) { n++; got = G.relicSealDrop({ isBoss: true, bossKind: 'golem', x: P.x, z: P.z }, 40); }
+      out.pity = [n, U.pity.seal || 0, !!got && S.pool.golem.indexOf(got.rq) >= 0];
+      T.clearLoot();
+      // (d) 熄烛者 / 不认识的首领：不掷，保底不动；W 不够也不掷
+      U.pity.seal = 1;
+      out.snuff = [G.relicSealDrop({ isBoss: true, bossKind: 'snuffer', x: P.x, z: P.z }, 40), G.relicSealDrop({ isBoss: true, bossKind: 'nope', x: P.x, z: P.z }, 40), U.pity.seal];
+      G.runSealW = () => 5;
+      out.low = [G.relicSealDrop({ isBoss: true, bossKind: 'golem', x: P.x, z: P.z }, 40), U.pity.seal];
+      T.unfix();
+      out.pin = G.RELIC_PINNACLE.filter((id) => kinds.some((k) => S.pool[k].indexOf(id) >= 0)).length;
+      // 图鉴：烈印专属写「烈印下击杀<首领>」，组里的其它件补「烈印下击杀<首领>也可能掉」（拾没拾到都写）
+      G.ui.open('char', 'codex');
+      const sub = (id) => { const el = document.querySelector('.cx-row.rq[data-rq="' + id + '"] .cx-sub'); return el ? el.textContent : null; };
+      out.cx = { zhuixing: sub('zhuixing'), yuanfu: sub('yuanfu'), duanyue: sub('duanyue'), panzhong: sub('panzhong'), xizhu: sub('xizhu') };
+      G.ui.close();
+      G.codexView = cv0;
+      G.runSealW = rsw;
+      Object.assign(D.src, srcOrig);
+      Math.random = rand0;
+      T.clearLoot();
+      U.pity = pity0;
+      RQT.end();
+      return out;
+    });
+    const kinds = ['golem', 'warden', 'weaver', 'lord', 'behemoth'];
+    assert(r.pool === 'golem:panzhong/duanyue/yibian,warden:nuchao/dianqiao/qianmu,weaver:huixuan/tongshang/zhaohun,lord:haiwang/yuanfu,behemoth:yinli/zhuixing', '烈印分组不对：' + r.pool);
+    assert(r.bad.length === 0, '烈印掉了组外的渊契：' + r.bad.slice(0, 8).join());
+    assert(kinds.every((k) => r.a[k].split('/').length >= 2) && kinds.every((k) => r.a2[k]), '没拾到的应优先、在组里平均：' + JSON.stringify([r.a, r.a2]));
+    assert(kinds.every((k) => r.b[k + 'Ok']), '全拾到后应整组平均：' + JSON.stringify(r.b));
+    assert(r.sealOnly === 'behemoth|lord', '陨织袍 / 渊缚链应只在衔星巨兽 / 烬渊之主的组里：' + r.sealOnly);
+    assert(r.pity.join() === '4,0,true', '烈印保底应第 4 次必掉并清零：' + r.pity);
+    assert(r.snuff.join() === ',,1' && r.low.join() === ',1' && r.pin === 0, '熄烛者 / W 不够不该掷、不该动保底，也不该出巅峰专属：' + JSON.stringify(r));
+    const c = r.cx;
+    assert(c.zhuixing && c.zhuixing.includes('烈印下击杀衔星巨兽') && !c.zhuixing.includes('也可能掉') && c.yuanfu && c.yuanfu.includes('烈印下击杀烬渊之主'), '烈印专属的图鉴来源不对：' + JSON.stringify(c));
+    assert(c.duanyue && c.duanyue.includes('；烈印下击杀熔渣巨像也可能掉') && c.panzhong && c.panzhong.includes('熔渣巨像（轮回 1 起）；烈印下击杀熔渣巨像也可能掉') && c.xizhu && !c.xizhu.includes('烈印'), '组里其它件的图鉴来源不对：' + JSON.stringify(c));
+    return kinds.map((k) => k + ' ' + r.b[k].join('/')).join(' · ') + ' · 保底第 ' + r.pity[0] + ' 次';
   });
 
   await step('踏震（磐踵）：翻滚落地震地，半径 4.5 米（RELIC_MECH.panzhong.r）内的敌人吃 1.1 倍武器伤害（物理攻击，吃伤害加成），外面的不吃；两次至少隔 0.8 秒；翻滚冷却 +30%，摘下就恢复', lvlFree(async () => {
@@ -28487,6 +28634,415 @@ async function titleSteps() {
     await ev(() => G.debug.hold(false));
     await toTitle();
     return '区域 ' + out.zone0 + '，强度 0→1→0' + (out.iBoss !== undefined ? '、首领 2' : '') + '；峰值 ' + (20 * Math.log10(out.peak)).toFixed(1) + ' dBFS；lite ' + out.play.lite;
+  });
+
+  await step('录制音乐（music-ai）：标题画面放标题曲；灰烬荒原的循环载好后由它出声（生成音乐那一路关掉、环境音照旧）；三首同步、强度变了在下一拍换；首领醒着才载首领曲；打死首领放短音乐；某区缺探索曲、选了「生成」、文件拉不到都退回生成音乐；静音时停、取消后接着放；不取 Math.random、不改存档；老存档默认录制；设置里能切换', async () => {
+    const src = readFileSync(new URL('../js/music-rec.js', import.meta.url), 'utf8');
+    assert(!/Math\.random\(/.test(src), 'js/music-rec.js 里调用了 Math.random');
+    if (await ev(() => G.ui.titleOn())) {
+      // 标题画面放标题曲（music-zones）：生成音乐那一路关着，环境音照旧
+      await until(() => { G.music.step(); const r = G.musicRec.state(); return r.owns && r.zone === 'title' && r.cur === 'explore'; }, null, 60000);
+      const t = await ev(() => ({ r: G.musicRec.state(), m: G.music.state() }));
+      assert(t.r.tracks.explore.name === 'title_explore' && t.m.parts.join() === 'false,true', '标题画面应放标题曲、生成音乐那一路关着：' + JSON.stringify(t));
+      await page.click('#title [data-tact="continue"]');
+      await until(() => !G.ui.titleOn());
+    }
+    await ev(() => {
+      const St = G.state;
+      window.__mrKeep = { zi: St.zoneIdx, pin: St.pin, god: G.player.god, save: T.canon(G.save) };
+      G.debug.hold(true);
+      G.debug.god(true);
+      St.pin = null;
+      St.zoneIdx = 0; // 灰烬荒原（只改区域编号，不真的建区）
+      G.debug.killAll();
+      G.debug.step(8);
+    });
+    const recReady = () => until(() => { const r = G.musicRec.state(); return r.owns && r.cur === 'explore' && r.tracks.fight && r.tracks.fight.state === 'ready'; }, null, 90000);
+    let out;
+    try {
+      await recReady();
+      out = await ev(async () => {
+        const o = {}, M = G.music, MR = G.musicRec, St = G.state, P = G.player;
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        const rnd = Math.random;
+        let calls = 0;
+        const step = () => {
+          Math.random = function () { calls++; return rnd(); };
+          try {
+            M.step();
+          } finally {
+            Math.random = rnd;
+          }
+        };
+        o.man = await (await fetch('assets/music/manifest.json')).json();
+        step();
+        o.play = MR.state();
+        o.music = M.state();
+        o.ctxRate = G.audio.ctx().sampleRate;
+        // 受伤 → 强度 1 → 下一拍换成战斗（模拟停着时换区那一刻的时间就是「刚安静」的标记，先走半秒，不然这一下不算）
+        G.debug.step(0.5);
+        P.god = false;
+        P.iframe = 0;
+        G.hurtPlayer(1, 'phys', null);
+        P.god = true;
+        o.ctxNow = G.audio.ctx().currentTime;
+        step();
+        o.fight = MR.state();
+        // 首领：醒着、在旁边、刚交过手 → 强度 2，载首领曲，载好后换过去
+        const b = St.boss;
+        if (b) {
+          const kb = { x: P.x, z: P.z, awake: b.awake, hp: b.hp };
+          P.x = b.x + 3;
+          P.z = b.z;
+          b.awake = true;
+          G.combat.dealt = St.time;
+          step();
+          o.bossI = M.state().intensity;
+          const t0 = performance.now();
+          while (performance.now() - t0 < 20000) {
+            G.combat.dealt = St.time;
+            step();
+            const r = MR.state();
+            if (r.tracks.boss && r.tracks.boss.state === 'ready' && r.cur === 'boss') break;
+            await wait(200);
+          }
+          o.boss = MR.state();
+          // 打死首领（血量压到 0，判断完马上还原）：音乐 0.5 秒降下去，放短音乐
+          const n0 = MR.state().stingCount;
+          b.hp = 0;
+          step();
+          b.hp = kb.hp;
+          o.kill = { n0, st: MR.state() };
+          await wait(800);
+          o.killGains = Object.values(MR.state().tracks).filter((t) => t.gain !== null).map((t) => t.gain);
+          b.awake = kb.awake;
+          P.x = kb.x;
+          P.z = kb.z;
+        }
+        // 某区没有探索曲（music-zones 起每个区都有文件了：从已载的清单里拿掉霜骨沼泽的探索曲来模拟）→ 生成音乐
+        MR.debug({ strip: { zone: 'frost', slot: 'explore' } });
+        St.zoneIdx = 1;
+        step();
+        o.frost = { r: MR.state(), m: M.state() };
+        St.zoneIdx = 0;
+        step();
+        // 选「生成」→ 生成音乐
+        G.save.opts.musicSrc = 'gen';
+        step();
+        o.gen = { r: MR.state(), m: M.state() };
+        delete G.save.opts.musicSrc;
+        // 文件拉不到 → 生成音乐（只记一条错误，不重试）
+        MR.debug({ base: 'assets/no-such-dir/' });
+        const t1 = performance.now();
+        while (performance.now() - t1 < 8000) {
+          step();
+          if (MR.state().err) break;
+          await wait(200);
+        }
+        step();
+        o.fail = { r: MR.state(), m: M.state() };
+        MR.debug({ base: 'assets/music/' });
+        step();
+        o.random = calls;
+        return o;
+      });
+      // 故意拉不到的那一个清单（assets/no-such-dir/manifest.json）会在控制台留一条 404：只认这一条，别的照常算页面报错
+      const i404 = errors.findIndex((e) => /status of 404/.test(e));
+      if (i404 >= 0) errors.splice(i404, 1);
+      // 恢复后重新载好；然后静音 → 源都停，取消静音 → 接着放
+      await recReady();
+      const mute = await ev(async () => {
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        const set = (k) => (Object.assign(G.save.opts, k), G.audio.apply());
+        set({ mute: true });
+        await wait(450);
+        const m = G.musicRec.state();
+        set({ mute: false });
+        await wait(600);
+        G.music.step();
+        return { muted: m, back: G.musicRec.state() };
+      });
+      out.muted = mute.muted;
+      out.back = mute.back;
+      // 老存档：没有 musicSrc = 录制；'gen' 留着；乱写的值丢掉
+      out.old = await ev(() => {
+        const KEY = 'cinder-abyss-save-v1';
+        G.persist();
+        const keep = localStorage.getItem(KEY), o = {};
+        for (const v of [undefined, 'gen', 'xyz']) {
+          const raw = JSON.parse(keep);
+          if (v === undefined) delete raw.opts.musicSrc;
+          else raw.opts.musicSrc = v;
+          localStorage.setItem(KEY, JSON.stringify(raw));
+          G.loadSave();
+          o[String(v)] = G.save.opts.musicSrc === undefined ? 'none' : G.save.opts.musicSrc;
+        }
+        localStorage.setItem(KEY, keep);
+        G.loadSave();
+        G.computeStats();
+        G.audio.apply();
+        return o;
+      });
+    } finally {
+      await ev(() => {
+        const k = window.__mrKeep, St = G.state;
+        delete G.save.opts.musicSrc;
+        St.zoneIdx = k.zi;
+        St.pin = k.pin;
+        G.player.god = k.god;
+        G.musicRec.debug({ base: 'assets/music/' });
+        G.music.step();
+      });
+    }
+    out.sameSave = await ev(() => T.canon(G.save) === window.__mrKeep.save);
+    // 设置 → 声音 → 音乐来源
+    await ev(() => G.debug.hold(false));
+    await openSettings();
+    await page.locator('[data-tact="musicsrc"][data-v="gen"]:visible').click();
+    const uiGen = await ev(() => G.save.opts.musicSrc);
+    await page.locator('[data-tact="musicsrc"][data-v="rec"]:visible').click();
+    const uiRec = await ev(() => G.save.opts.musicSrc === undefined);
+    await closeSettings();
+    const s = (x) => JSON.stringify(x);
+    const ex = out.play.tracks.explore, m = out.man.tracks[out.man.zones.ash.explore];
+    const lite = out.play.lite, rate = lite ? 32000 : out.ctxRate;
+    assert(out.play.owns && out.play.cur === 'explore' && out.music.parts.join() === 'false,true' && out.play.zone === 'ash', '载好后应由录制音乐出声、生成音乐那一路关掉、环境音开着：' + s([out.play, out.music.parts]));
+    assert(ex.state === 'ready' && ex.fmt === 'ogg' && ex.rate === rate && Math.abs(ex.pos.loopEnd - ex.pos.loopStart - (m.loopEnd - m.loopStart) / 48000) <= 1.01 / rate && ex.pos.off === 0, '探索曲应按画质的采样率解码（中 / 低 32 kHz）、循环长度和清单一致、不用挪：' + s([ex, rate]));
+    const sw = out.fight.switches[out.fight.switches.length - 1], beat = 60 / m.bpm;
+    assert(out.fight.cur === 'fight' && sw.to === 'fight' && sw.why === 'I1' && (sw.beatPhase < 0.001 || sw.beatPhase > 0.999) && sw.at >= out.ctxNow && sw.at <= out.ctxNow + beat + 0.3, '强度 1 应在下一拍换成战斗曲：' + s([sw, out.ctxNow, beat]));
+    assert(out.fight.tracks.explore.playing && out.fight.tracks.fight.playing, '探索和战斗应该一起在跑（同步）：' + s(out.fight.tracks));
+    if (out.boss) {
+      assert(out.bossI === 2 && out.boss.cur === 'boss' && out.boss.tracks.boss.state === 'ready', '首领醒着、在旁边、刚交过手时应载首领曲并换过去：' + s([out.bossI, out.boss.cur, out.boss.tracks.boss]));
+      assert(out.kill.st.stingCount === out.kill.n0 + 1 && out.kill.st.cur === null && out.kill.st.owns && out.killGains.every((g) => g < 0.05), '打死首领应放短音乐、循环降到 0：' + s([out.kill, out.killGains]));
+    }
+    assert(!out.frost.r.owns && out.frost.r.zone === 'frost' && !out.frost.r.tracks.explore && out.frost.m.parts[0] === true, '某区没有探索曲时应退回生成音乐：' + s(out.frost));
+    assert(!out.gen.r.owns && out.gen.r.src === 'gen' && out.gen.m.parts[0] === true, '选「生成」时应放生成音乐：' + s(out.gen));
+    assert(!out.fail.r.owns && out.fail.r.err && out.fail.m.parts[0] === true, '文件拉不到时应退回生成音乐并记下错误：' + s(out.fail));
+    assert(out.random === 0, '录制音乐取了 Math.random：' + out.random + ' 次');
+    assert(!out.muted.playing && Object.values(out.muted.tracks).every((t) => !t.playing) && out.back.playing && out.back.owns, '静音时录制音乐应全停、取消后接着放：' + s([out.muted, out.back]));
+    assert(out.old.undefined === 'none' && out.old.gen === 'gen' && out.old.xyz === 'none', '老存档没有 musicSrc 应按录制读、gen 留着、乱写的丢掉：' + s(out.old));
+    assert(out.sameSave, '录制音乐改了存档');
+    assert(uiGen === 'gen' && uiRec, '设置里的「音乐来源」应能切到生成、再切回录制：' + s([uiGen, uiRec]));
+    return '探索 ' + ex.fmt + ' @' + ex.rate + ' Hz（' + (lite ? 'lite' : '高') + '），解码 ' + out.play.decodeMs.join('/') + ' ms；换战斗在拍点 ' + sw.at.toFixed(2) + ' s' + (out.boss ? '；首领曲、击杀短音乐 ok' : '') + '；回退 3 种 ok';
+  });
+
+  await step('录制音乐（music-zones）：每个大区载好自己那一套（探索 + 战斗，中 / 低 32 kHz），强度 1 在下一拍换成战斗曲；换区后上一区的解码数据放掉；雷鸣遗迹没有首领曲，首领战按清单的 alias 接着放战斗曲；拿掉某区的首领曲时往下退到战斗曲；坠星裂谷打死首领放胜利短音乐', async () => {
+    await ev(() => {
+      const St = G.state;
+      window.__mzKeep = { zi: St.zoneIdx, pin: St.pin, god: G.player.god };
+      G.debug.hold(true);
+      G.debug.god(true);
+    });
+    let out;
+    try {
+      out = await ev(async () => {
+        const M = G.music, MR = G.musicRec, St = G.state, P = G.player;
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        const man = await (await fetch('assets/music/manifest.json')).json();
+        const enter = (rg) => {
+          if (rg === 'crown') St.pin = { fake: 1 };
+          else (St.pin = null), (St.zoneIdx = G.ZONES.findIndex((z) => z.id === rg));
+          G.debug.step(0.5);
+          M.step();
+        };
+        const until = async (f, ms) => {
+          const t0 = performance.now();
+          while (performance.now() - t0 < ms) {
+            M.step();
+            if (f(MR.state())) return true;
+            await wait(150);
+          }
+          return false;
+        };
+        const fight = () => {
+          G.debug.step(0.5);
+          P.god = false;
+          P.iframe = 0;
+          G.hurtPlayer(1, 'phys', null);
+          P.god = true;
+        };
+        const calm = () => {
+          G.combat.dealt = G.combat.taken = -1e9;
+          G.debug.step(8);
+          M.step();
+        };
+        const mb = (name, rate) => (man.tracks[name].frames * (rate / 48000) * 8) / 1048576;
+        const o = { zones: {} };
+        for (const rg of Object.keys(man.zones).filter((z) => z !== 'title')) {
+          calm();
+          enter(rg);
+          const ok = await until((r) => r.zone === rg && r.owns && r.cur === 'explore' && r.tracks.fight && r.tracks.fight.state === 'ready', 30000);
+          const r0 = MR.state();
+          const rate = r0.tracks.explore.rate;
+          // 这一区该有的：探索 + 战斗 + 已经载好的短音乐（载过的短音乐留着）
+          const want = mb(man.zones[rg].explore, rate) + mb(man.zones[rg].fight, rate) + Object.keys(r0.stings).filter((k) => r0.stings[k].state === 'ready').reduce((a, k) => a + mb(man.stings[k], rate), 0);
+          fight();
+          const t = G.audio.ctx().currentTime;
+          M.step();
+          const r1 = MR.state();
+          const sw = r1.switches[r1.switches.length - 1];
+          o.zones[rg] = { ok, rate, decodedMB: r0.decodedMB, wantMB: +want.toFixed(1), cur: r1.cur, sw, ctxNow: t, explore: r0.tracks.explore.name, fight: r0.tracks.fight.name };
+          // 首领：雷鸣遗迹 alias；坠星裂谷打死首领放胜利短音乐
+          const b = St.boss;
+          if ((rg === 'storm' || rg === 'rift') && b) {
+            const kb = { x: P.x, z: P.z, awake: b.awake, hp: b.hp };
+            P.x = b.x + 3;
+            P.z = b.z;
+            b.awake = true;
+            G.combat.dealt = St.time;
+            M.step();
+            if (rg === 'storm') {
+              await until((r) => r.cur === 'fight', 3000);
+              o.stormBoss = { I: M.state().intensity, r: MR.state() };
+            } else {
+              await until((r) => r.tracks.boss && r.tracks.boss.state === 'ready' && r.cur === 'boss' && r.stings.victory && r.stings.victory.state === 'ready', 20000);
+              const n0 = MR.state().stingCount;
+              b.hp = 0;
+              M.step();
+              b.hp = kb.hp;
+              o.riftKill = { n0, r: MR.state() };
+            }
+            b.awake = kb.awake;
+            P.x = kb.x;
+            P.z = kb.z;
+          }
+        }
+        // 拿掉 abyss 的首领曲：首领战往下退到战斗曲
+        calm();
+        enter('ash');
+        MR.debug({ strip: { zone: 'abyss', slot: 'boss' } });
+        enter('abyss');
+        await until((r) => r.zone === 'abyss' && r.owns && r.tracks.fight && r.tracks.fight.state === 'ready', 30000);
+        const b = St.boss;
+        if (b) {
+          const kb = { x: P.x, z: P.z, awake: b.awake };
+          P.x = b.x + 3;
+          P.z = b.z;
+          b.awake = true;
+          fight();
+          G.combat.dealt = St.time;
+          M.step();
+          await until((r) => r.cur === 'fight' && /missing/.test(r.via || ''), 3000);
+          o.missing = { I: M.state().intensity, r: MR.state() };
+          b.awake = kb.awake;
+          P.x = kb.x;
+          P.z = kb.z;
+        }
+        MR.debug({ base: 'assets/music/' }); // 清单重新拉，首领曲回来
+        o.titleInMan = !!man.zones.title;
+        return o;
+      });
+    } finally {
+      await ev(() => {
+        const k = window.__mzKeep, St = G.state;
+        St.zoneIdx = k.zi;
+        St.pin = k.pin;
+        G.player.god = k.god;
+        G.debug.step(0.5);
+        G.music.step();
+        G.debug.hold(false);
+      });
+    }
+    const s = (x) => JSON.stringify(x);
+    const regions = Object.keys(out.zones);
+    assert(regions.length === 6 && out.titleInMan, '清单里应有标题曲和六个大区：' + s(regions));
+    for (const rg of regions) {
+      const z = out.zones[rg];
+      assert(z.ok && z.explore === rg + '_explore' && z.fight === rg + '_fight', rg + '：应载好这一区的探索和战斗曲：' + s(z));
+      assert(z.decodedMB <= z.wantMB + 0.2, rg + '：解码数据应只有这一区的探索、战斗曲和载过的短音乐（换区后上一区的放掉了）：' + s(z));
+      assert(z.cur === 'fight' && z.sw && z.sw.to === 'fight' && (z.sw.beatPhase < 0.001 || z.sw.beatPhase > 0.999) && z.sw.at >= z.ctxNow, rg + '：强度 1 应在下一拍换成战斗曲：' + s(z));
+    }
+    if (out.stormBoss) assert(out.stormBoss.I === 2 && out.stormBoss.r.cur === 'fight' && /alias/.test(out.stormBoss.r.via) && out.stormBoss.r.alias.boss === 'fight', '雷鸣遗迹的首领战应按 alias 接着放战斗曲：' + s(out.stormBoss));
+    if (out.riftKill) assert(out.riftKill.r.stingCount === out.riftKill.n0 + 1 && out.riftKill.r.lastSting === 'victory', '坠星裂谷打死首领应放胜利短音乐：' + s(out.riftKill));
+    if (out.missing) assert(out.missing.I === 2 && out.missing.r.cur === 'fight' && /boss→fight \(missing\)/.test(out.missing.r.via), '拿掉首领曲后首领战应往下退到战斗曲：' + s(out.missing));
+    return regions.map((rg) => rg + ' ' + out.zones[rg].decodedMB + ' MB').join('，') + '（@' + out.zones.ash.rate + ' Hz）；雷鸣遗迹 alias、缺槽位往下退、坠星裂谷胜利短音乐 ok';
+  });
+
+  await step('确定性（music-ai）：同一个种子打一场，录制音乐 / 生成音乐 / 静音三遍，局面和 Math.random 次数逐位相同', async () => {
+    const KEY = 'cinder-abyss-save-v1';
+    const save0 = await ev((KEY) => localStorage.getItem(KEY), KEY);
+    const fresh = async (hold, opts) => {
+      await ev(
+        ([KEY, s, hold, opts]) => {
+          G.holdSave(true);
+          const raw = JSON.parse(s);
+          for (const k in opts || {}) if (opts[k] === null) delete raw.opts[k]; else raw.opts[k] = opts[k];
+          localStorage.setItem(KEY, JSON.stringify(raw));
+          if (hold) sessionStorage.setItem('cinder-test-hold', '1');
+          else sessionStorage.removeItem('cinder-test-hold');
+        },
+        [KEY, save0, hold, opts || null]
+      );
+      await page.reload({ timeout: 90000 });
+      await install();
+      await until(() => !G.world.assetsPending(), null, 60000);
+      // 这一块的页面重载后先到标题画面（标题画面上不放音乐）：打的那三遍点「继续游戏」进去；最后还原那次留在标题画面（下一步从标题画面开始）
+      if (hold && (await ev(() => G.ui.titleOn()))) {
+        await until(() => document.getElementById('title').classList.contains('ready'), null, 60000);
+        await page.click('#title [data-tact="continue"]');
+        await until(() => !G.ui.titleOn());
+      }
+      if (!hold) return;
+      await ev(() => {
+        G.debug.zoneSeed(4242);
+        G.enterZone(0, 0);
+      });
+      await until(() => !G.world.assetsPending(), null, 60000);
+      await page.keyboard.press('Shift'); // 第一次按键建 AudioContext
+    };
+    const run = () =>
+      ev(() => {
+        const P = G.player, S = G.state;
+        window.__testRand.seed('确定性·音乐无关');
+        T.arena();
+        P.god = true;
+        const base = Math.random;
+        let calls = 0;
+        Math.random = function () { calls++; return base.call(this); };
+        const es = [[3, 0], [3.5, 1], [3.5, -1], [4.5, 0]].map(([dx, dz]) => {
+          const e = G.spawnMob('husk', P.x + dx, P.z + dz, 5, { awake: true });
+          e.wasAwake = true;
+          e.hp = e.maxHp = 1e6;
+          return e;
+        });
+        let ms = 0;
+        try {
+          for (let i = 0; i < 240; i++) {
+            T.aim(es[0].x, es[0].z);
+            G.input.mouse.b[0] = true;
+            G.tick(1 / 60);
+            if (i % 12 === 0) G.music.step(), ms++;
+          }
+        } finally {
+          Math.random = base;
+          G.input.mouse.b[0] = false;
+        }
+        const all = JSON.stringify({ p: [P.x, P.z, P.life, P.mana], e: S.enemies.map((e) => [e.x, e.z, e.hp, e.dead]), calls });
+        let h = 2166136261;
+        for (let i = 0; i < all.length; i++) h = Math.imul(h ^ all.charCodeAt(i), 16777619);
+        const r = G.musicRec.state(), m = G.music.state();
+        return { hash: (h >>> 0).toString(16), calls, dmg: Math.round(es.reduce((a, e) => a + (e.maxHp - e.hp), 0)), rec: r.owns, cur: r.cur, gen: m.active && m.parts[0], active: m.active, I: m.intensity };
+      });
+    const R = {};
+    try {
+      // 前面的步骤可能把音量调过：三遍都钉在默认音量（总 80 / 音乐 50 / 环境音 60），只换音乐来源和静音
+      const vol = { volMaster: 80, volMusic: 50, volAmb: 60 };
+      const why = () => ev(() => ({ rec: G.musicRec.state(), music: G.music.state(), lv: G.audio.levels(), ctx: G.audio.ctx() && G.audio.ctx().state }));
+      await fresh(true, Object.assign({ musicSrc: null, mute: false }, vol));
+      await until(() => G.musicRec.state().owns, null, 90000).catch(async (e) => { throw new Error('录制音乐没接上：' + JSON.stringify(await why()).slice(0, 900)); });
+      R.rec = await run();
+      await fresh(true, Object.assign({ musicSrc: 'gen', mute: false }, vol));
+      await until(() => G.music.state().active, null, 30000).catch(async (e) => { throw new Error('生成音乐没起来：' + JSON.stringify(await why()).slice(0, 900)); });
+      R.gen = await run();
+      await fresh(true, Object.assign({ musicSrc: null, mute: true }, vol));
+      R.mute = await run();
+    } finally {
+      await fresh(false);
+    }
+    const s = JSON.stringify(R);
+    assert(R.rec.rec && !R.gen.rec && R.gen.gen && !R.mute.active, '三遍应分别是录制音乐 / 生成音乐 / 没有音乐：' + s);
+    assert(R.rec.hash === R.gen.hash && R.gen.hash === R.mute.hash && R.rec.calls === R.gen.calls && R.gen.calls === R.mute.calls && R.rec.dmg > 0, '音乐开 / 关、录制 / 生成打出来不一样：' + s);
+    return '哈希 ' + R.rec.hash + '，Math.random ' + R.rec.calls + ' 次（三遍一样），伤害 ' + R.rec.dmg + '，录制那遍强度 ' + R.rec.I + '（' + R.rec.cur + '）';
   });
 
   await step('标题画面与暂停菜单在小窗口（1024×640）里放得下', async () => {

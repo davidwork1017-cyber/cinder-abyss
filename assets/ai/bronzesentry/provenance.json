@@ -1,0 +1,444 @@
+{
+ "_comment": "铜壳哨兵的 AI 生成外观（monsters-ai，s03）的来源记录。源 GLB、概念图都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/prop_rig.py 按 art/ai/enemy/s03.json 切件（底座 / 炮塔 / 两门炮 / 晶体，各自整块绑一根骨骼，炮转到朝前）、减面、取色，生成 bronzesentry.glb（高 / 中画质）和 bronzesentry_lo.glb（低画质），pack-assets 打进 js/assets/mob-bronzesentry.js（按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。",
+ "source": {
+  "name": "enemy-bronzesentry-03",
+  "file": "models/enemy-bronzesentry-03/model.glb",
+  "sha256": "9ff7f0af46ce6f8633016f0d9038c9869de29611cc4240871702d287baeec000",
+  "committed": false,
+  "concept_image": {
+   "file": "models/enemy-bronzesentry-03/concept.png",
+   "sha256": "0af805512bf3c1e42b3390080ad736c89cf8c828a7d7ffafe7ac42e8dcb6ca5d",
+   "committed": false,
+   "use": "没有用（只用源 GLB 的反照率）"
+  }
+ },
+ "generation": {
+  "prompt": "Stylized low-poly toon game enemy, a single stationary guardian construct, original design, three-quarter front view, symmetric, upright, plain white background. A heavy round base of mid-grey carved stone blocks, on it a compact rounded bronze shell body like a domed bell made of riveted overlapping bronze plates with verdigris green-blue patina in the seams, two short thick armoured bronze arm stubs ending in rounded cannon-like nozzles pointing forward, and on top instead of a head a large faceted pale-yellow crystal held in a bronze collar of four short prongs. Chunky solid shapes, strong simple silhouette, nothing thin. Matte, clean flat colour blocks, soft simple shading, mid-tone colours (not black), no text, no logos, no emblems, no effects, no lightning, no sparks, no rider, no saddle, no background.",
+  "negative_prompt": null,
+  "seed": 2344,
+  "text_to_image": {
+   "model": "Z-Image Turbo",
+   "weights": [
+    "z_image_turbo_int8_convrot.safetensors",
+    "qwen_3_4b_fp8_mixed.safetensors",
+    "ae.safetensors"
+   ]
+  },
+  "image_to_3d": {
+   "model": "TRELLIS.2",
+   "weights": [
+    "birefnet.safetensors",
+    "dino_v3_L_naf_fp32.safetensors",
+    "moge_2_vitl_normal_fp16.safetensors",
+    "trellis_2_int8_convrot.safetensors",
+    "trellis_2_shape_vae_bf16.safetensors",
+    "trellis_2_texture_vae_bf16.safetensors"
+   ]
+  },
+  "target_faces": 20000,
+  "texture_size": 1024,
+  "comfyui_version": "0.43.0",
+  "generated_at": "2026-12-01T03:04:05-0800",
+  "comfyui": {
+   "repo": "https://github.com/Comfy-Org/ComfyUI",
+   "release": "v0.43.0 (windows portable, nvidia)",
+   "commit": "426f5eea52a7ece1dd599fff4cb6cd1f352ddd24",
+   "license": "GPL-3.0"
+  },
+  "nodes": "全部是 ComfyUI 内置节点（comfy_extras/nodes_trellis2.py、nodes_bg_removal.py、nodes_mesh_postprocess.py），没有自定义节点",
+  "nvdiffrast": "未安装、未使用",
+  "weight_sources": {
+   "birefnet.safetensors": {
+    "hf": "Comfy-Org/BiRefNet",
+    "rev": "884af709e9b795d89dafbf97f29c8d6a2386f5c6",
+    "base": "ZhengPeng7/BiRefNet",
+    "license": "MIT"
+   },
+   "dino_v3_L_naf_fp32.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "Meta DINOv3 ViT-L（Comfy-Org 转换）",
+    "license": "DINOv3 License (https://ai.meta.com/resources/models-and-libraries/dinov3-license/)"
+   },
+   "moge_2_vitl_normal_fp16.safetensors": {
+    "hf": "Comfy-Org/MoGe",
+    "rev": "1484985258ba7ef45c314144fcf0e90924ffbf44",
+    "base": "Ruicheng MoGe-2 ViT-L（normal 版）",
+    "license": "MIT"
+   },
+   "trellis_2_int8_convrot.safetensors": {
+    "hf": "Comfy-Org/TRELLIS.2",
+    "rev": "430a9d09b2416687018c8fe8edced2ad4858a439",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "trellis_2_shape_vae_bf16.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "trellis_2_texture_vae_bf16.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "z_image_turbo_int8_convrot.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Tongyi-MAI/Z-Image-Turbo",
+    "license": "Apache-2.0"
+   },
+   "qwen_3_4b_fp8_mixed.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Qwen3-4B (Z-Image Turbo 文本编码器)",
+    "license": "Apache-2.0"
+   },
+   "ae.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Z-Image Turbo VAE",
+    "license": "Apache-2.0"
+   }
+  }
+ },
+ "licences": {
+  "outputs": "组件的许可证都不限制生成物（见 cinder-ai-src/README.md 和 game-workspace notes/ai3d/licence-audit.md）；DINOv3 License 要求注明 Built with DINOv3",
+  "tools_only": "ComfyUI GPL-3.0、UniRig 内嵌的 michelangelo GPL-3.0 只在本地当工具跑，不随游戏分发"
+ },
+ "skinning": "刚性：每个顶点整块绑一根骨骼（不用 UniRig）",
+ "processing": {
+  "tool": "art/ai/prop_rig.py + art/ai/hero_rig.py（减面、取色、发光面）+ art/ai/glbw.py",
+  "blender": "5.2.4 LTS",
+  "numpy": "2.3.4",
+  "spec": {
+   "name": "s03",
+   "source": {
+    "name": "enemy-bronzesentry-03",
+    "file": "model.glb",
+    "sha256": "9ff7f0af46ce6f8633016f0d9038c9869de29611cc4240871702d287baeec000"
+   },
+   "mat": "AIMob",
+   "glow_mat": "AIGlow",
+   "mesh": "ai_bronzesentry",
+   "lab": "cinder monsters-ai",
+   "height": 1.9,
+   "yaw": 180,
+   "tris": {
+    "hi": 1940,
+    "lo": 1360
+   },
+   "parts": [
+    {
+     "name": "crystal",
+     "bone": "Head",
+     "box": [
+      [
+       -0.2,
+       0.2,
+       0.7,
+       1.01,
+       -0.2,
+       0.2
+      ]
+     ],
+     "tris": {
+      "hi": 120,
+      "lo": 80
+     }
+    },
+    {
+     "name": "cannon_l",
+     "bone": "upperarm_l",
+     "box": [
+      [
+       0.24,
+       0.6,
+       0.47,
+       0.66,
+       0.0,
+       0.45
+      ]
+     ],
+     "tris": {
+      "hi": 220,
+      "lo": 150
+     },
+     "turn": {
+      "pivot": [
+       0.5,
+       1.0,
+       0.28
+      ],
+      "yaw": -25
+     }
+    },
+    {
+     "name": "cannon_r",
+     "bone": "upperarm_r",
+     "box": [
+      [
+       -0.6,
+       -0.24,
+       0.47,
+       0.66,
+       0.0,
+       0.45
+      ]
+     ],
+     "tris": {
+      "hi": 220,
+      "lo": 150
+     },
+     "turn": {
+      "pivot": [
+       -0.5,
+       1.0,
+       0.28
+      ],
+      "yaw": 25
+     }
+    },
+    {
+     "name": "base",
+     "bone": "pelvis",
+     "box": [
+      [
+       -0.6,
+       0.6,
+       -0.01,
+       0.165,
+       -0.6,
+       0.6
+      ]
+     ],
+     "tris": {
+      "hi": 300,
+      "lo": 220
+     }
+    }
+   ],
+   "rest": {
+    "bone": "spine_03",
+    "tris": {
+     "hi": 1080,
+     "lo": 760
+    }
+   },
+   "bones": [
+    [
+     "pelvis",
+     null,
+     [
+      0,
+      0.31,
+      0
+     ]
+    ],
+    [
+     "spine_03",
+     "pelvis",
+     [
+      0,
+      0.36,
+      0
+     ]
+    ],
+    [
+     "neck_01",
+     "spine_03",
+     [
+      0,
+      1.33,
+      0
+     ]
+    ],
+    [
+     "Head",
+     "neck_01",
+     [
+      0,
+      1.55,
+      0
+     ]
+    ],
+    [
+     "upperarm_l",
+     "spine_03",
+     [
+      0.5,
+      1.0,
+      0.28
+     ]
+    ],
+    [
+     "upperarm_r",
+     "spine_03",
+     [
+      -0.5,
+      1.0,
+      0.28
+     ]
+    ]
+   ],
+   "colour": {
+    "grade": {
+     "tint": [
+      0.78,
+      1.0,
+      0.98
+     ],
+     "sat": 0.7,
+     "lift": 1.25
+    },
+    "regions": {
+     "base": {
+      "sat": 0.9,
+      "lift": 1.1
+     },
+     "crystal": {
+      "sat": 0.0,
+      "post_tint": [
+       0.62,
+       0.8,
+       1.35
+      ],
+      "gain": 0.85
+     }
+    }
+   },
+   "glow": [
+    {
+     "region": "part_crystal",
+     "y": [
+      1.72,
+      2.0
+     ]
+    }
+   ],
+   "ship": {
+    "files": {
+     "hi": "bronzesentry.glb",
+     "lo": "bronzesentry_lo.glb"
+    },
+    "ids": [
+     "mob-bronzesentry/aibronzesentry_hi",
+     "mob-bronzesentry/aibronzesentry_lo"
+    ],
+    "provenance": "provenance.json",
+    "comment": "铜壳哨兵的 AI 生成外观（monsters-ai，s03）的来源记录。源 GLB、概念图都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/prop_rig.py 按 art/ai/enemy/s03.json 切件（底座 / 炮塔 / 两门炮 / 晶体，各自整块绑一根骨骼，炮转到朝前）、减面、取色，生成 bronzesentry.glb（高 / 中画质）和 bronzesentry_lo.glb（低画质），pack-assets 打进 js/assets/mob-bronzesentry.js（按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。"
+   },
+   "resemblance": "a generic bronze dome turret on a stone plinth with two short cannons and a pale crystal on top, verdigris in the seams. The prompt names no game or IP; no match seen to a known game design, colours or emblems."
+  },
+  "decimate": {
+   "hi_crystal": {
+    "target": 120,
+    "tris": 120,
+    "ratio": 0.061856,
+    "source_tris": 1940
+   },
+   "hi_cannon_l": {
+    "target": 220,
+    "tris": 220,
+    "ratio": 0.248307,
+    "source_tris": 886
+   },
+   "hi_cannon_r": {
+    "target": 220,
+    "tris": 190,
+    "ratio": 0.256706,
+    "source_tris": 849
+   },
+   "hi_base": {
+    "target": 300,
+    "tris": 300,
+    "ratio": 0.053629,
+    "source_tris": 5594
+   },
+   "hi_rest": {
+    "target": 1080,
+    "tris": 1079,
+    "ratio": 0.09707,
+    "source_tris": 11126
+   },
+   "lo_crystal": {
+    "target": 80,
+    "tris": 80,
+    "ratio": 0.041237,
+    "source_tris": 1940
+   },
+   "lo_cannon_l": {
+    "target": 150,
+    "tris": 150,
+    "ratio": 0.1693,
+    "source_tris": 886
+   },
+   "lo_cannon_r": {
+    "target": 150,
+    "tris": 150,
+    "ratio": 0.176678,
+    "source_tris": 849
+   },
+   "lo_base": {
+    "target": 220,
+    "tris": 220,
+    "ratio": 0.039328,
+    "source_tris": 5594
+   },
+   "lo_rest": {
+    "target": 760,
+    "tris": 759,
+    "ratio": 0.068308,
+    "source_tris": 11126
+   }
+  },
+  "parts": {
+   "crystal": {
+    "bone": "Head",
+    "source_tris": 1869
+   },
+   "cannon_l": {
+    "bone": "upperarm_l",
+    "source_tris": 822
+   },
+   "cannon_r": {
+    "bone": "upperarm_r",
+    "source_tris": 825
+   },
+   "base": {
+    "bone": "pelvis",
+    "source_tris": 5522
+   },
+   "rest": {
+    "bone": "spine_03",
+    "source_tris": 10960
+   }
+  },
+  "glow": {
+   "hi": {
+    "faces": 8,
+    "per_rule": [
+     8
+    ]
+   },
+   "lo": {
+    "faces": 5,
+    "per_rule": [
+     5
+    ]
+   }
+  }
+ },
+ "outputs": {
+  "bronzesentry.glb": "29acaa033de05f6e2a5794be7fa87f8ee899e120fdca1d7aa41e6b76e5ba2356",
+  "bronzesentry_lo.glb": "19ab9aa067bd1f92d6f7ba96326b565378ce852561d555c55339fc588fba1a64"
+ },
+ "resemblance": "a generic bronze dome turret on a stone plinth with two short cannons and a pale crystal on top, verdigris in the seams. The prompt names no game or IP; no match seen to a known game design, colours or emblems.",
+ "not_committed_note": "概念图 concept.png、源 GLB、UniRig 的权重 GLB 只在私有的 cinder-ai-src 里",
+ "ids": [
+  "mob-bronzesentry/aibronzesentry_hi",
+  "mob-bronzesentry/aibronzesentry_lo"
+ ]
+}

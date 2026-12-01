@@ -1,0 +1,167 @@
+{
+ "_doc": "每个槽位的名义参数。frames = 48 kHz 下循环的精确长度；探索 = 2 × 战斗 / 首领，三首可以同步跑（lockstep）。坠星裂谷的探索曲是 6/4（ACE-Step 只收 2 / 3 / 4 / 6 拍），12 小节 = 72 拍 = 战斗 18 小节的 2 倍长。sting = 一次性的短音乐，不循环。",
+ "ash_explore": {
+  "zone": "ash",
+  "state": "explore",
+  "bpm": 70,
+  "beatsPerBar": 4,
+  "bars": 16,
+  "frames": 2633142
+ },
+ "ash_fight": {
+  "zone": "ash",
+  "state": "fight",
+  "bpm": 140,
+  "beatsPerBar": 4,
+  "bars": 16,
+  "frames": 1316571
+ },
+ "ash_boss": {
+  "zone": "ash",
+  "state": "boss",
+  "bpm": 140,
+  "beatsPerBar": 4,
+  "bars": 16,
+  "frames": 1316571
+ },
+ "sting_bosskill": {
+  "sting": true,
+  "maxS": 7.5
+ },
+ "sting_death": {
+  "sting": true,
+  "maxS": 6.5
+ },
+ "title_main": {
+  "zone": "title",
+  "state": "explore",
+  "bpm": 70,
+  "beatsPerBar": 4,
+  "bars": 16,
+  "frames": 2633142
+ },
+ "frost_explore": {
+  "zone": "frost",
+  "state": "explore",
+  "bpm": 63,
+  "beatsPerBar": 4,
+  "bars": 16,
+  "frames": 2925714
+ },
+ "frost_fight": {
+  "zone": "frost",
+  "state": "fight",
+  "bpm": 126,
+  "beatsPerBar": 4,
+  "bars": 16,
+  "frames": 1462857
+ },
+ "frost_boss": {
+  "zone": "frost",
+  "state": "boss",
+  "bpm": 126,
+  "beatsPerBar": 4,
+  "bars": 16,
+  "frames": 1462857
+ },
+ "storm_explore": {
+  "zone": "storm",
+  "state": "explore",
+  "bpm": 72,
+  "beatsPerBar": 4,
+  "bars": 16,
+  "frames": 2560000
+ },
+ "storm_fight": {
+  "zone": "storm",
+  "state": "fight",
+  "bpm": 144,
+  "beatsPerBar": 4,
+  "bars": 16,
+  "frames": 1280000
+ },
+ "storm_boss": {
+  "zone": "storm",
+  "state": "boss",
+  "bpm": 144,
+  "beatsPerBar": 4,
+  "bars": 16,
+  "frames": 1280000
+ },
+ "abyss_explore": {
+  "zone": "abyss",
+  "state": "explore",
+  "bpm": 60,
+  "beatsPerBar": 4,
+  "bars": 16,
+  "frames": 3072000
+ },
+ "abyss_fight": {
+  "zone": "abyss",
+  "state": "fight",
+  "bpm": 120,
+  "beatsPerBar": 4,
+  "bars": 16,
+  "frames": 1536000
+ },
+ "abyss_boss": {
+  "zone": "abyss",
+  "state": "boss",
+  "bpm": 120,
+  "beatsPerBar": 4,
+  "bars": 16,
+  "frames": 1536000
+ },
+ "rift_explore": {
+  "zone": "rift",
+  "state": "explore",
+  "bpm": 70,
+  "beatsPerBar": 6,
+  "bars": 12,
+  "frames": 2962286
+ },
+ "rift_fight": {
+  "zone": "rift",
+  "state": "fight",
+  "bpm": 140,
+  "beatsPerBar": 4,
+  "bars": 18,
+  "frames": 1481143
+ },
+ "rift_boss": {
+  "zone": "rift",
+  "state": "boss",
+  "bpm": 140,
+  "beatsPerBar": 4,
+  "bars": 18,
+  "frames": 1481143
+ },
+ "crown_explore": {
+  "zone": "crown",
+  "state": "explore",
+  "bpm": 66,
+  "beatsPerBar": 4,
+  "bars": 16,
+  "frames": 2792728
+ },
+ "crown_fight": {
+  "zone": "crown",
+  "state": "fight",
+  "bpm": 132,
+  "beatsPerBar": 4,
+  "bars": 16,
+  "frames": 1396364
+ },
+ "crown_boss": {
+  "zone": "crown",
+  "state": "boss",
+  "bpm": 132,
+  "beatsPerBar": 4,
+  "bars": 16,
+  "frames": 1396364
+ },
+ "sting_victory": {
+  "sting": true,
+  "maxS": 11.5
+ }
+}

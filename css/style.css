@@ -4603,6 +4603,10 @@ html.touch-ui #narr p { white-space: normal; }
 html.touch-ui body:has(#narr.show:not(.held)) #coach { visibility: hidden; }
 html.touch-ui #narr { top: calc(var(--sa-t) + 56px); }
 html.touch-ui #narr[data-lane], html.touch-ui #narr[data-lane].on { left: calc(var(--sa-l) + 8px); transform: none; max-width: var(--lane-w, 300px); text-align: left; }
+/* 触屏下旁白卡只淡入淡出，transform 不过渡：msgLayout 把它挪进道（transform: none）或挪回中间（translate(-50%)）时是换位置，不是动画。
+   带着过渡的话卡片会横着滑半个宽度：刚出来时先按居中算了一次再进道，就从左边 −50% 宽的地方滑进来；从道里回到中间，又从中线往左滑，
+   半路压到追踪条和小地图（量布局的测试偶尔量到半路，玩家看到卡片一晃）。桌面上没有道，照旧带一点往上浮的进场 */
+html.touch-ui #narr, html.touch-ui #narr.on { transition-property: opacity; }
 /* 左手（t-mirror，按钮簇在左下）：道换到右边——小地图 / 追踪条 / 连击计数下面，靠右排，样子左右镜像 */
 html.touch-ui.t-mirror #feed { left: auto; right: calc(var(--sa-r) + 8px); align-items: flex-end; }
 html.touch-ui.t-mirror .fd { padding: 0 2px 0 8px; flex-direction: row-reverse; border-left: none; border-right: 2px solid var(--c); background: linear-gradient(270deg, rgba(12, 8, 6, 0.78), rgba(12, 8, 6, 0.32)); }

@@ -1685,7 +1685,7 @@
     );
   }
   // 渊契图鉴（排在烬铸后面）：13 件普通渊契 + 2 件巅峰专属（G.RELIC_CODEX，巅峰的排在最后），拾到过的显示名字、图标和最高完美度；没拾到的是基底的暗剪影。
-  // 每件写来源（首领 / 异兆 / 烈印 / 熄烛者；来源还没开放时写「尚未开放」）和保底进度（烈印两件共用一份，巅峰两件共用 save.pinnacle.pity）
+  // 每件写来源（首领 / 异兆 / 烈印 / 熄烛者；来源还没开放时写「尚未开放」；在某个首领烈印组里的补一句，见 G.RELIC_SEAL_BOSS）和保底进度（烈印两件共用一份，巅峰两件共用 save.pinnacle.pity）
   function relicCodexHtml() {
     const U0 = G.save.relic || { found: {}, best: {}, pity: {} };
     const U = Object.assign({}, G.codexView ? G.codexView().relic : U0, { pity: U0.pity || {} });
@@ -1701,7 +1701,11 @@
       const max = pin ? D.pinnacle.pity : G.relicPityMax(key);
       const n = pin ? (G.save.pinnacle && G.save.pinnacle.pity) || 0 : U.pity[key] || 0;
       const open = pin || !!D.src[R.src];
-      const src = R.src === 'boss' ? esc(G.BOSSES[R.boss].name) + '（轮回 1 起）' : R.src === 'enc' ? '异兆「' + esc(G.RELIC_ENC_NAME[R.enc] || R.enc) + '」' : pin ? esc(G.BOSSES.snuffer.name) + '（巅峰，首杀必掉）' : '烈印下击杀首领';
+      // 烈印来源按 RELIC_DROP.seal.pool 生成：烈印专属的写「烈印下击杀<首领>」，首领 / 异兆那几件补一句（烈印开着时）
+      const sealBy = (G.RELIC_SEAL_BOSS && G.RELIC_SEAL_BOSS[id]) || [];
+      const sealNames = sealBy.map((k) => esc(G.BOSSES[k].name)).join('、');
+      const alsoSeal = R.src !== 'seal' && sealBy.length && D.src.seal ? '；烈印下击杀' + sealNames + '也可能掉' : '';
+      const src = (R.src === 'boss' ? esc(G.BOSSES[R.boss].name) + '（轮回 1 起）' : R.src === 'enc' ? '异兆「' + esc(G.RELIC_ENC_NAME[R.enc] || R.enc) + '」' : pin ? esc(G.BOSSES.snuffer.name) + '（巅峰，首杀必掉）' : '烈印下击杀' + (sealNames || '首领')) + alsoSeal;
       const icon = found ? IC.item({ slot: R.slot, baseIdx: R.base, baseName: '', rarity: 4, rq: id }) : IC.item({ slot: R.slot, baseIdx: R.base, baseName: G.BASES[R.slot][R.base].names[2], rarity: 0 });
       rows +=
         '<div class="cx-row rq' + (pin ? ' pin' : '') + (found ? ' found' : '') + '" data-rq="' + id + '">' +
@@ -5265,6 +5269,16 @@
       G.sfx('click');
       render();
     },
+    // 音乐来源（music-ai）：录制 = assets/music 里做好的乐曲（默认，存档里没有这个键）；生成 = score.js 现场合成
+    musicsrc(d) {
+      const o = G.save.opts;
+      if (d.v === 'gen') o.musicSrc = 'gen';
+      else if (d.v === 'rec') delete o.musicSrc;
+      else return;
+      G.persist();
+      G.sfx('click');
+      render();
+    },
     normmode(d) {
       const o = G.save.opts;
       o.autoWhite = d.mode !== 'manual';
@@ -6761,6 +6775,7 @@
     ['volAmb', '环境音', '各区的风声、水声、火声'],
     ['volMusic', '音乐', '各区的背景音乐，交战时换成战斗段'],
   ];
+  const SET_MSRC = [['rec', '录制'], ['gen', '生成']];
   function volSlider(k) {
     const v = G.save.opts[k] | 0;
     return '<div class="vol"><input type="range" tabindex="-1" min="0" max="100" step="5" value="' + v + '" data-tact="vol" data-k="' + k + '"><output>' + v + '</output></div>';
@@ -6876,7 +6891,8 @@
         setSw('顿帧', '重击、暴击时画面停顿一瞬', o.hitStop !== false, 'data-tact="opt" data-opt="hitStop"') +
         setSw('镜头震动', '大招落地、挨重击时镜头晃一下', o.shake !== false, 'data-tact="opt" data-opt="shake"')) +
       // sfx-synth：声音。滑条拖动时立即生效（onMenuInput），松手才存档
-      setGrp('声音', setSw('静音', '关掉所有声音', !!o.mute, 'data-tact="opt" data-opt="mute"') + SET_VOL.map((v) => setRow(v[1], v[2], volSlider(v[0]))).join('')) +
+      setGrp('声音', setSw('静音', '关掉所有声音', !!o.mute, 'data-tact="opt" data-opt="mute"') + SET_VOL.map((v) => setRow(v[1], v[2], volSlider(v[0]))).join('') +
+        setRow('音乐来源', o.musicSrc === 'gen' ? '游戏实时生成的音乐' : '做好的乐曲，没加载好时先用实时生成的', setSeg(SET_MSRC, o.musicSrc === 'gen' ? 'gen' : 'rec', 'musicsrc', 'v'))) +
       (menu.title ? '' : setGrp('角色', setDelRow())) +
       '</div>' +
       (touchOn() ? '<p class="m-note">设置会存进存档；触屏的几项只存在这台设备上。</p>' + setDevRow() : '<p class="m-note">设置会存进存档。</p>')
@@ -6912,7 +6928,7 @@
   function menuCredits() {
     return (
       '<div class="m-credits">' + CREDITS.map((c) => '<div class="m-cr"><b>' + c[0] + '</b><span>' + c[1] + ' · CC0</span></div>').join('') + '</div>' +
-      '<p class="m-note">以上素材均以 CC0 授权公开，在此致谢。渲染用 three.js r186（MIT 许可）。部分场景模型由 AI 根据我们的文字描述生成，经脚本处理后使用。其余美术、音效与玩法均为原创。</p>'
+      '<p class="m-note">以上素材均以 CC0 授权公开，在此致谢。渲染用 three.js r186（MIT 许可）。部分场景模型由 AI 根据我们的文字描述生成，经脚本处理后使用。标题画面和各区的背景音乐由 AI（ACE-Step 1.5）根据我们的文字描述生成，经剪辑后使用；没加载好时先用游戏实时生成的音乐。其余美术、音乐、音效与玩法均为原创。</p>'
     );
   }
   const MENU_VIEW = {
@@ -7337,7 +7353,7 @@
       menu.devInfo = false;
       G.sfx('click');
       renderMenu();
-    } else if (k === 'quality' || k === 'opt' || k === 'normmode' || k === 'quest' || k === 'hints') {
+    } else if (k === 'quality' || k === 'opt' || k === 'normmode' || k === 'quest' || k === 'hints' || k === 'musicsrc') {
       ACT[k](d); // 和存档选项走同一套：立即生效并存档
       renderMenu();
     } else if (MENU_ACT[k]) MENU_ACT[k](d);

@@ -185,6 +185,35 @@ await step('触屏：摇杆往右拖就往右走、松手停；第一次松手�
   return '走了 ' + (k.x - x0).toFixed(2) + ' m，声音 ' + a.state;
 });
 
+await step('录制音乐（music-ai / music-zones）：灰烬荒原载好后由录制音乐出声（生成音乐那一路关掉）；清单里每一首（标题、六个大区、三段短音乐）的 .ogg 和 .m4a 在 WebKit 里都解得开（32 kHz，中 / 低画质的那条路；灰烬荒原探索曲另测 48 kHz），AAC 头尾裁得和 Chrome 不一样也能对齐到 0', async () => {
+  const st0 = await ev(() => ({ zone: G.music.state().zone, src: G.musicRec.state().src }));
+  assert(st0.zone === 'ash', '这一步要在灰烬荒原：' + JSON.stringify(st0));
+  await until(() => { const r = G.musicRec.state(); return r.owns && r.cur === 'explore'; }, null, 120000);
+  const r = await ev(async () => {
+    const R = G.musicRec.state(), man = await (await fetch('assets/music/manifest.json')).json();
+    const o = { fmt: R.fmt, rate: R.tracks.explore.rate, parts: G.music.state().parts, n: 0, bad: [], d: {} };
+    for (const name of Object.keys(man.tracks)) {
+      const m = man.tracks[name];
+      for (const ext of ['ogg', 'm4a']) {
+        const ab = await (await fetch('assets/music/' + m.file + '.' + ext)).arrayBuffer();
+        for (const sr of name === 'ash_explore' ? [48000, 32000] : [32000]) {
+          const buf = await new OfflineAudioContext(2, 1, sr).decodeAudioData(ab.slice(0));
+          const p = CinderMusicRec.place(buf, m);
+          o.n++;
+          if (ext === 'm4a') o.d[name] = p.dFrames;
+          // 循环点换算到这个采样率后最多差 1 个采样；对齐偏移 ≤ 1（32 kHz 下重采样的取整）
+          const want = m.loopEnd ? (m.loopEnd - m.loopStart) / 48000 : 0;
+          if (Math.abs(p.off) > 1 || (m.loopEnd && Math.abs(p.loopEnd - p.loopStart - want) > 1.01 / sr)) o.bad.push({ name, ext, sr, off: p.off, corr: p.corr, d: p.dFrames });
+        }
+      }
+    }
+    return o;
+  });
+  assert(r.parts.join() === 'false,true' && !r.bad.length && r.n >= 44, '录制音乐没接上，或解码后没对齐：' + JSON.stringify(r));
+  const ds = Object.values(r.d);
+  return '放的是 ' + r.fmt + ' @' + r.rate + ' Hz；解了 ' + r.n + ' 次，都对齐；AAC 比清单短 ' + -Math.max(...ds) + '–' + -Math.min(...ds) + ' 帧';
+});
+
 await step('触屏：按住主攻放出左键技能（每帧记下出手），点翻滚就滚', async () => {
   // 每帧看 P.cast：换了一个、而且是左键格的技能就算一次出手
   await ev(() => {

@@ -1951,13 +1951,25 @@
   // 掉落来源：src 是各来源的总开关（boss 现在开；enc 异兆、seal 烈印等 D4 / D3 上线再开；trader 拾烬客的货架随 D4）。
   // boss：每个区域首领一件、和烬铸分开掷，几率和保底跟烬铸（G.UNIQUE_DROP）一样：层级 1 为 chance[1]（15%）、层级 2 起 chance[2]（25%），
   //   烈印（W ≥ 6）再 × sealMul、最终几率不超过 sealCap（35%）；连续 pity（2）次没掉，下一次必掉（按渊契 id 计）
-  // enc：异兆成功才掷（层级 ≥ 1，15%、保底 3）；seal：烈印下击杀区域首领（10%、保底 3，陨织袍 / 渊缚链各半，按 'seal' 一起计保底）；trader：拾烬客货架（层级 ≥ 2）摆一件的几率
+  // enc：异兆成功才掷（层级 ≥ 1，15%、保底 3）；trader：拾烬客货架（层级 ≥ 2）摆一件的几率
+  // seal：烈印（W ≥ minW）下击杀区域首领再掷一次（10%、保底 3，5 个首领共用 'seal' 这一份保底）。掉哪件看 pool[首领]（G.relicSealPick）：
+  //   每个首领一组，含它自己那一件（再给一次机会）和两件异兆渊契 / 一件烈印专属；图鉴里这组还有没拾到的就在没拾到的里平均挑，都拾到过就整组平均挑。
+  //   陨织袍只出在衔星巨兽、渊缚链只出在烬渊之主（都只在烈印下）；pool 里没有的首领（熄烛者等）不掷、也不计保底
   // 旧存档里攒下的保底计数读档时截到新的 pity（见 game.js 的 sanitize），超过的下一次就必掉
   G.RELIC_DROP = {
     src: { boss: true, enc: false, seal: false, trader: false },
     boss: { chance: [0, 0.15, 0.25], pity: 2 },
     enc: { chance: 0.15, pity: 3, minTier: 1 },
-    seal: { chance: 0.1, pity: 3, minW: 6, ids: ['zhuixing', 'yuanfu'] },
+    seal: {
+      chance: 0.1, pity: 3, minW: 6,
+      pool: {
+        golem: ['panzhong', 'duanyue', 'yibian'],
+        warden: ['nuchao', 'dianqiao', 'qianmu'],
+        weaver: ['huixuan', 'tongshang', 'zhaohun'],
+        lord: ['haiwang', 'yuanfu'],
+        behemoth: ['yinli', 'zhuixing'],
+      },
+    },
     trader: { chance: 0.06, minTier: 2 },
     // 熄烛者（D5）：巅峰专属（熄烛冠 / 双生坠各半）首杀必掉，之后 chance、连续 pity 次没掉下一次必掉（保底按 'pinnacle' 存在 save.pinnacle.pity）；
     // 另外 normal 的几率掉一件随机普通渊契
@@ -1974,6 +1986,9 @@
     if (R.src === 'boss') G.RELIC_BY_BOSS[R.boss] = id;
     if (R.src === 'enc') G.RELIC_BY_ENC[R.enc] = id;
   }
+  // 每件渊契出在哪些首领的烈印组里（图鉴写来源用，按 RELIC_DROP.seal.pool 生成）
+  G.RELIC_SEAL_BOSS = {};
+  for (const kind of Object.keys(G.RELIC_DROP.seal.pool)) for (const id of G.RELIC_DROP.seal.pool[kind]) (G.RELIC_SEAL_BOSS[id] = G.RELIC_SEAL_BOSS[id] || []).push(kind);
   G.relicChance = (tier) => (tier >= 2 ? G.RELIC_DROP.boss.chance[2] : tier >= 1 ? G.RELIC_DROP.boss.chance[1] : 0);
   // 机制数值（game.js 的「渊契」一节读这里；改数值时说明跟着变）：
   // 踏震 panzhong：翻滚落地震地，半径 r（吃范围）、mult 倍武器伤害（物理攻击，吃你的加成、不吃辅助）、削架势 poise、击退 kb；两次至少隔 gap 秒；翻滚冷却 × (1 + rollCd)
@@ -2464,6 +2479,21 @@
     phaser: { name: '隙影', hp: 26, dmg: 10, speed: 4.4, r: 0.55, range: 12, windup: 0.45, cd: 2.6, xp: 1.5, ai: 'blink', mass: 0.8, poise: 90, h: 2.3 },
     // 陨角兽：中距离刨地蓄力（地上亮一条冲锋道），然后沿直线猛冲；撞墙会晕一下。贴身时用角顶
     charger: { name: '陨角兽', hp: 70, dmg: 16, speed: 4.2, r: 0.85, range: 10, windup: 0.8, cd: 3.6, xp: 2.0, ai: 'charge', mass: 1.8, poise: 130, h: 2.2 },
+    // 区域重做的新怪（monsters-ai，AI 生成的外观；模型按需加载，见 world.js 的 AI_MOB）。行动都用现有的 AI 类型
+    // 余烬投手（灰烬荒原）：远程，往人脚下扔余烬，和喷吐者同一档
+    emberthrower: { name: '余烬投手', hp: 24, dmg: 10, speed: 4.0, r: 0.5, range: 12, windup: 0.5, cd: 2.4, xp: 1.3, ai: 'ranged', mass: 0.8, poise: 90, h: 1.7 },
+    // 溺骨者（霜骨沼泽）：近战，泡胀的骨架，比游魂慢、耐打一点
+    drownbone: { name: '溺骨者', hp: 34, dmg: 8, speed: 4.4, r: 0.55, range: 1.8, windup: 0.4, cd: 1.2, xp: 1.1, ai: 'melee', mass: 1.1, poise: 100, h: 2.2 },
+    // 渊铠卫（烬渊深处）：近战，举盾砸人，慢而重
+    // 铜壳哨兵（雷鸣遗迹）：不会走的机关，从雷晶上打电弹；皮厚、推不动
+    bronzesentry: { name: '铜壳哨兵', hp: 30, dmg: 11, speed: 0, r: 0.75, range: 13, windup: 0.6, cd: 2.6, xp: 1.4, ai: 'ranged', mass: 4, poise: 130, h: 1.9 },
+    abyssguard: { name: '渊铠卫', hp: 40, dmg: 10, speed: 3.8, r: 0.6, range: 2.0, windup: 0.55, cd: 1.5, xp: 1.5, ai: 'melee', mass: 1.5, poise: 120, h: 2.4 },
+    // 雷鬣（雷鸣遗迹）：近战，成群扑咬，快而脆
+    stormhyena: { name: '雷鬣', hp: 22, dmg: 6, speed: 6.0, r: 0.65, range: 1.9, windup: 0.3, cd: 1.0, xp: 0.9, ai: 'melee', mass: 0.9, poise: 90, h: 1.5 },
+    // 冰壳蟾（霜骨沼泽）：重型，蹲下蓄力、跳起来砸地（和巨躯同一种砸地，预警圈沿用）
+    icetoad: { name: '冰壳蟾', hp: 90, dmg: 16, speed: 3.2, r: 1.0, range: 2.6, windup: 0.9, cd: 2.4, xp: 2.4, ai: 'slam', mass: 2.0, poise: 140, sturdy: true, h: 1.5 },
+    // 熔岩蠕虫（烬渊深处）：钻地挪位（= 隙影的闪身，落点先亮预警环），冒出来喷火弹
+    lavaworm: { name: '熔岩蠕虫', hp: 32, dmg: 10, speed: 3.6, r: 0.85, range: 11, windup: 0.5, cd: 2.8, xp: 1.6, ai: 'blink', mass: 2.5, poise: 110, h: 1.2 },
   };
   // 首领生命比 v1 高约 12%：补偿破绽易伤与处决，战斗时长大致不变
   G.BOSSES = {

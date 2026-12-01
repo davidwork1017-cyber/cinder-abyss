@@ -1,0 +1,380 @@
+{
+ "_comment": "余烬投手的 AI 生成外观（monsters-ai，e03）的来源记录。源 GLB、概念图、UniRig 的权重 GLB 都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/hero_rig.py 按 art/ai/enemy/e03.json 生成 emberthrower.glb（高 / 中画质）和 emberthrower_lo.glb（低画质的减面版），骨骼集合同游魂（41 根，标准名），pack-assets 打进 js/assets/mob-emberthrower.js（aiemberthrower_hi / aiemberthrower_lo，按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。",
+ "source": {
+  "name": "enemy-emberthrower-03",
+  "file": "models/enemy-emberthrower-03/model.glb",
+  "sha256": "dc0be54df1643b0da25a4f1e5c4e759ff9b950feb44fae74afe0bbed51d094f4",
+  "committed": false,
+  "concept_image": {
+   "file": "models/enemy-emberthrower-03/concept.png",
+   "sha256": "3305f4ae5b7da257d3a2d53e800f6d7e67d362227e063703ecd6402115e9f5d8",
+   "committed": false,
+   "use": "没有用（只用源 GLB 的反照率）"
+  }
+ },
+ "generation": {
+  "prompt": "full body, standing straight, A-pose, arms held clearly away from the body (about 30-45 degrees), open hands, legs straight and slightly apart, facing the viewer, not crouching, not in a fighting stance, a small hunched imp-like creature about two thirds of adult height, slightly hunched shoulders, short bowed legs, long thin arms with three-fingered hands, wrapped in a ragged hooded robe of light ash-grey cloth with frayed hem, a small wizened face with a long pointed nose and two small glowing ember-orange eyes under the hood, a large round woven wicker basket strapped on its back filled with chunky dark charcoal lumps with orange glowing cracks, leather straps across the chest, bare grey feet, no weapon, empty hands, single creature, symmetric, A-pose or rest pose, plain white background, stylized low-poly toon game character, clean flat colour blocks, soft simple shading, matte, mid-tone colours (not black), original design, no text, no logos, no emblems, no effects, no fire, no sparks, no background",
+  "negative_prompt": null,
+  "seed": 2306,
+  "text_to_image": {
+   "model": "Z-Image Turbo",
+   "weights": [
+    "z_image_turbo_int8_convrot.safetensors",
+    "qwen_3_4b_fp8_mixed.safetensors",
+    "ae.safetensors"
+   ]
+  },
+  "image_to_3d": {
+   "model": "TRELLIS.2",
+   "weights": [
+    "birefnet.safetensors",
+    "dino_v3_L_naf_fp32.safetensors",
+    "moge_2_vitl_normal_fp16.safetensors",
+    "trellis_2_int8_convrot.safetensors",
+    "trellis_2_shape_vae_bf16.safetensors",
+    "trellis_2_texture_vae_bf16.safetensors"
+   ]
+  },
+  "target_faces": 60000,
+  "texture_size": 1024,
+  "comfyui_version": "0.43.0",
+  "generated_at": "2026-12-01T02:45:30-0800",
+  "comfyui": {
+   "repo": "https://github.com/Comfy-Org/ComfyUI",
+   "release": "v0.43.0 (windows portable, nvidia)",
+   "commit": "426f5eea52a7ece1dd599fff4cb6cd1f352ddd24",
+   "license": "GPL-3.0"
+  },
+  "nodes": "全部是 ComfyUI 内置节点（comfy_extras/nodes_trellis2.py、nodes_bg_removal.py、nodes_mesh_postprocess.py），没有自定义节点",
+  "nvdiffrast": "未安装、未使用",
+  "weight_sources": {
+   "birefnet.safetensors": {
+    "hf": "Comfy-Org/BiRefNet",
+    "rev": "884af709e9b795d89dafbf97f29c8d6a2386f5c6",
+    "base": "ZhengPeng7/BiRefNet",
+    "license": "MIT"
+   },
+   "dino_v3_L_naf_fp32.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "Meta DINOv3 ViT-L（Comfy-Org 转换）",
+    "license": "DINOv3 License (https://ai.meta.com/resources/models-and-libraries/dinov3-license/)"
+   },
+   "moge_2_vitl_normal_fp16.safetensors": {
+    "hf": "Comfy-Org/MoGe",
+    "rev": "1484985258ba7ef45c314144fcf0e90924ffbf44",
+    "base": "Ruicheng MoGe-2 ViT-L（normal 版）",
+    "license": "MIT"
+   },
+   "trellis_2_int8_convrot.safetensors": {
+    "hf": "Comfy-Org/TRELLIS.2",
+    "rev": "430a9d09b2416687018c8fe8edced2ad4858a439",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "trellis_2_shape_vae_bf16.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "trellis_2_texture_vae_bf16.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "z_image_turbo_int8_convrot.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Tongyi-MAI/Z-Image-Turbo",
+    "license": "Apache-2.0"
+   },
+   "qwen_3_4b_fp8_mixed.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Qwen3-4B (Z-Image Turbo 文本编码器)",
+    "license": "Apache-2.0"
+   },
+   "ae.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Z-Image Turbo VAE",
+    "license": "Apache-2.0"
+   }
+  }
+ },
+ "licences": {
+  "outputs": "组件的许可证都不限制生成物（见 cinder-ai-src/README.md 和 game-workspace notes/ai3d/licence-audit.md）；DINOv3 License 要求注明 Built with DINOv3",
+  "tools_only": "ComfyUI GPL-3.0、UniRig 内嵌的 michelangelo GPL-3.0 只在本地当工具跑，不随游戏分发"
+ },
+ "skinning": {
+  "file": "rigtest/unirig/enemy-emberthrower-03/model_rigged.glb",
+  "sha256": "0a3797a0d3e407a384ce84cacc43fde039a5b7738074c9cf4043aea4ee310d8f",
+  "committed": false,
+  "tool": "UniRig（skin-only，使用 monsters-ai / devbox 拟合的骨架）",
+  "unirig": {
+   "repo": "https://github.com/VAST-AI-Research/UniRig",
+   "commit": "6793c6640ff01c8fb389f3993434124bb43d2933",
+   "license": "MIT（内嵌 michelangelo 为 GPL-3.0，仅本地当工具运行）",
+   "windows_patch": "PR #70（HurtzDonutStudios，提交 bc95f6e，未合并）：flash_attn 换成 PyTorch SDPA、Windows DLL 路径、CPU 回退；全文见 scripts/unirig_pr70_windows.patch"
+  },
+  "weights": {
+   "hf": "VAST-AI/UniRig",
+   "revision": "36842e2b5947e9e60f89275b83208c8e74071c63",
+   "file": "skin/articulation-xl/model.ckpt",
+   "sha256": "9d40cf42fb9d4c10d8b373d9f4f557c6fbbc5ebacae7ae6b3dce5a0d8a18bc33",
+   "license": "MIT"
+  },
+  "params": {
+   "seed": 12345,
+   "faces_target_count": 50000,
+   "voxel_skin": {
+    "grid": 196,
+    "backend": "open3d（没装 pyrender）"
+   },
+   "precision": "bf16-mixed"
+  }
+ },
+ "processing": {
+  "tool": "art/ai/hero_rig.py + art/ai/hero_fit.py + art/ai/glbw.py",
+  "blender": "5.2.4 LTS",
+  "numpy": "2.3.4",
+  "mode": "hybrid",
+  "spec": {
+   "name": "e03",
+   "source": {
+    "name": "enemy-emberthrower-03",
+    "file": "model.glb",
+    "sha256": "dc0be54df1643b0da25a4f1e5c4e759ff9b950feb44fae74afe0bbed51d094f4"
+   },
+   "rig": "husk",
+   "prefix": "emberthrower",
+   "mat": "AIMob",
+   "glow_mat": "AIGlow",
+   "mesh": "ai_emberthrower",
+   "lab": "cinder monsters-ai",
+   "tris": {
+    "hi": 2800,
+    "lo": 1940
+   },
+   "fit": {
+    "gap_l": [
+     0.15,
+     0.17
+    ],
+    "gap_r": [
+     0.15,
+     0.17
+    ],
+    "arm_ymin": 0.36
+   },
+   "parts": [
+    {
+     "name": "basket",
+     "bone": "spine_03",
+     "box": [
+      [
+       -0.27,
+       0.27,
+       0.36,
+       0.76,
+       -0.6,
+       0.035
+      ],
+      [
+       -0.3,
+       0.3,
+       0.76,
+       1.01,
+       -0.6,
+       0.15
+      ],
+      [
+       -0.27,
+       0.27,
+       0.66,
+       0.76,
+       -0.6,
+       0.075
+      ]
+     ],
+     "not": [
+      [
+       -0.065,
+       0.065,
+       0.6,
+       0.86,
+       0.03,
+       0.5
+      ],
+      [
+       0.185,
+       0.3,
+       0.36,
+       0.62,
+       -0.1,
+       0.1
+      ],
+      [
+       -0.3,
+       -0.185,
+       0.36,
+       0.62,
+       -0.1,
+       0.1
+      ]
+     ],
+     "tris": {
+      "hi": 700,
+      "lo": 450
+     },
+     "remesh": 0.03,
+     "turn": {
+      "pivot": "spine_03",
+      "rx": -28,
+      "scale": 0.68,
+      "dy": -0.3,
+      "dz": -0.06
+     }
+    }
+   ],
+   "regions": {
+    "coat": false
+   },
+   "fist": false,
+   "pack": {
+    "weld": 8
+   },
+   "colour": {
+    "grade": {
+     "sat": 0.9
+    }
+   },
+   "glow": [
+    {
+     "region": "part_basket",
+     "hue": [
+      0.95,
+      0.07
+     ],
+     "sat": 0.5,
+     "val": [
+      0.32,
+      1
+     ]
+    },
+    {
+     "region": [
+      "Head",
+      "neck_01"
+     ],
+     "hue": [
+      0.97,
+      0.12
+     ],
+     "sat": 0.55,
+     "val": [
+      0.35,
+      1
+     ]
+    }
+   ],
+   "weights": {
+    "mode": "hybrid",
+    "glb": "rigtest/unirig/enemy-emberthrower-03/model_rigged.glb",
+    "sha256": "0a3797a0d3e407a384ce84cacc43fde039a5b7738074c9cf4043aea4ee310d8f",
+    "strict": [
+     "clavicle_l",
+     "clavicle_r"
+    ]
+   },
+   "ship": {
+    "files": {
+     "hi": "emberthrower.glb",
+     "lo": "emberthrower_lo.glb"
+    },
+    "ids": [
+     "mob-emberthrower/aiemberthrower_hi",
+     "mob-emberthrower/aiemberthrower_lo"
+    ],
+    "provenance": "provenance.json",
+    "comment": "余烬投手的 AI 生成外观（monsters-ai，e03）的来源记录。源 GLB、概念图、UniRig 的权重 GLB 都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/hero_rig.py 按 art/ai/enemy/e03.json 生成 emberthrower.glb（高 / 中画质）和 emberthrower_lo.glb（低画质的减面版），骨骼集合同游魂（41 根，标准名），pack-assets 打进 js/assets/mob-emberthrower.js（aiemberthrower_hi / aiemberthrower_lo，按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。"
+   },
+   "resemblance": "a generic hunched imp in a ragged ash-grey hooded robe with a long beak-like mask (a common folk / plague-doctor motif, not a specific character), carrying a woven basket of glowing coals on its back, bare grey feet. The prompt names no game or IP; no match seen to a known game creature design, colours or emblems."
+  },
+  "shape": null,
+  "fit": {
+   "height": 1.9,
+   "scale": 2.184044,
+   "offset": [
+    -0.00014,
+    1.092518,
+    -0.26021
+   ]
+  },
+  "decimate": {
+   "hi": {
+    "target": 2100,
+    "tris": 2099,
+    "ratio": 0.079203,
+    "source_tris": 26514
+   },
+   "hi_basket": {
+    "target": 700,
+    "tris": 700,
+    "ratio": 0.0165,
+    "source_tris": 42424
+   },
+   "lo": {
+    "target": 1490,
+    "tris": 1490,
+    "ratio": 0.056197,
+    "source_tris": 26514
+   },
+   "lo_basket": {
+    "target": 450,
+    "tris": 450,
+    "ratio": 0.010607,
+    "source_tris": 42424
+   }
+  },
+  "weights": {
+   "hi": {
+    "band": 0,
+    "force": 637,
+    "mismatch": 63,
+    "kept": 432,
+    "strict": 6
+   },
+   "lo": {
+    "band": 0,
+    "force": 433,
+    "mismatch": 48,
+    "kept": 313,
+    "strict": 8
+   }
+  },
+  "coat": {
+   "hi": {
+    "faces": 0,
+    "split": 0
+   },
+   "lo": {
+    "faces": 0,
+    "split": 0
+   }
+  },
+  "fist": null
+ },
+ "outputs": {
+  "emberthrower.glb": "934e1e8412b33409f0aaee02a99f42a1c045d63597f711638dbee5520a64179a",
+  "emberthrower_lo.glb": "16a1b0b616c2f0302311ff529634187ec34e787555ceb1e21f2301d879030e35"
+ },
+ "resemblance": "a generic hunched imp in a ragged ash-grey hooded robe with a long beak-like mask (a common folk / plague-doctor motif, not a specific character), carrying a woven basket of glowing coals on its back, bare grey feet. The prompt names no game or IP; no match seen to a known game creature design, colours or emblems.",
+ "not_committed_note": "概念图 concept.png、源 GLB、UniRig 的权重 GLB 只在私有的 cinder-ai-src 里",
+ "ids": [
+  "mob-emberthrower/aiemberthrower_hi",
+  "mob-emberthrower/aiemberthrower_lo"
+ ]
+}

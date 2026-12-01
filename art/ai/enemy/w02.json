@@ -1,0 +1,178 @@
+{
+ "name": "w02",
+ "source": {
+  "name": "enemy-lavaworm-02",
+  "file": "model.glb",
+  "sha256": "67e036a0e66de998bc838b79744fe5e62e674e01c24919213365f1db23d2ce52"
+ },
+ "mat": "AIMob",
+ "glow_mat": "AIGlow",
+ "mesh": "ai_lavaworm",
+ "lab": "cinder monsters-ai",
+ "height": 1.05,
+ "yaw": 0,
+ "tris": {
+  "hi": 2600,
+  "lo": 1800
+ },
+ "bones": [
+  [
+   "origin",
+   null,
+   [
+    0,
+    0.0,
+    0
+   ],
+   {
+    "mask": [
+     [
+      9,
+      9,
+      9,
+      9,
+      9,
+      9
+     ]
+    ]
+   }
+  ],
+  [
+   "pelvis",
+   "origin",
+   [
+    -0.275,
+    0.204,
+    -0.52
+   ],
+   {
+    "tail": [
+     -0.558,
+     0.204,
+     -0.226
+    ]
+   }
+  ],
+  [
+   "spine_01",
+   "pelvis",
+   [
+    0.121,
+    0.203,
+    -0.627
+   ]
+  ],
+  [
+   "spine_02",
+   "spine_01",
+   [
+    0.435,
+    0.145,
+    -0.332
+   ]
+  ],
+  [
+   "spine_03",
+   "spine_02",
+   [
+    0.559,
+    0.331,
+    -0.051
+   ]
+  ],
+  [
+   "neck_01",
+   "spine_03",
+   [
+    0.532,
+    0.608,
+    0.137
+   ]
+  ],
+  [
+   "Head",
+   "neck_01",
+   [
+    0.46,
+    0.76,
+    0.3
+   ],
+   {
+    "tail": [
+     0.46,
+     0.8,
+     0.58
+    ]
+   }
+  ],
+  [
+   "tail_01",
+   "pelvis",
+   [
+    -0.558,
+    0.204,
+    -0.226
+   ]
+  ],
+  [
+   "tail_02",
+   "tail_01",
+   [
+    -0.614,
+    0.189,
+    0.137
+   ]
+  ],
+  [
+   "tail_03",
+   "tail_02",
+   [
+    -0.414,
+    0.214,
+    0.425
+   ],
+   {
+    "tail": [
+     -0.294,
+     0.165,
+     0.778
+    ]
+   }
+  ]
+ ],
+ "skin": {
+  "power": 4,
+  "top": 3
+ },
+ "colour": {
+  "grade": {
+   "lift": 1.25
+  }
+ },
+ "glow": [
+  {
+   "hue": [
+    0.03,
+    0.13
+   ],
+   "sat": 0.5,
+   "val": [
+    0.45,
+    1
+   ]
+  }
+ ],
+ "ship": {
+  "files": {
+   "hi": "lavaworm.glb",
+   "lo": "lavaworm_lo.glb"
+  },
+  "ids": [
+   "mob-lavaworm/ailavaworm_hi",
+   "mob-lavaworm/ailavaworm_lo"
+  ],
+  "provenance": "provenance.json",
+  "comment": "熔岩蠕虫的 AI 生成外观（monsters-ai，w02）的来源记录。源 GLB、概念图都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/creature_rig.py 按 art/ai/enemy/w02.json 生成 lavaworm.glb（高 / 中画质）和 lavaworm_lo.glb（低画质），权重是脚本算的（到骨段的距离，不用 UniRig），pack-assets 打进 js/assets/mob-lavaworm.js（按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。"
+ },
+ "resemblance": "a generic armour-ringed dark worm with glowing orange seams and a blunt toothed head. The prompt names no game or IP; no match seen to a known game creature design."
+}

@@ -2791,7 +2791,10 @@
       // ash-models-drop：也等启动时的图标预热画完（G.icons.ready()），预取下一区的贴图 / 自产件解析不和预热抢主线程（当时预取第 1 区要解析 models 包，
       // 赶在预热中间把图标就绪推迟了约 0.7 秒；models-drop 起不再有这个包，等一下也不亏）；预热一般在进区后几秒内画完，60 秒的上限不变
       const iconsBusy = !!(G.icons && G.icons.ready && !G.icons.ready());
-      if ((calmFor >= 3 && !iconsBusy) || ++waited >= 60) G.assets.need(nx.packs);
+      if ((calmFor >= 3 && !iconsBusy) || ++waited >= 60) {
+        G.assets.need(nx.packs);
+        mobNeed(defMobKinds(nd)); // monsters-ai：下一区的新怪也一起预取
+      }
       else setTimeout(tick, 1000);
     };
     setTimeout(tick, 1500);
@@ -11810,6 +11813,7 @@
       prefetchNext(def);
     }
     if (gx && !withProps) requestZoneAssets(zone, gx);
+    mobNeed(defMobKinds(def)); // monsters-ai：这一区会刷的新怪的包（没有新怪的区什么也不要）
 
     vrSection(10); // 外观随机序列按段重新起头（见 withVisualRandom）
     // 各区自己的布景（B 阶段在 ZONE_TERRAIN[id].dress 里写）
@@ -12618,9 +12622,13 @@
   function cModel(key) {
     if (key in CM) return CM[key];
     let m = null;
+    // monsters-ai：新怪的模型不在启动的 chars 包里，在各自的 mob-<种> 包（按需加载，见 AI_MOB / mobNeed）的 mobs 表里；
+    // 包还没到的时候不记「没有」，包到了再查一次
+    const ms = MOB_OF_MODEL[key] && window.CA_ASSETS && window.CA_ASSETS[MOB_OF_MODEL[key]];
+    const st = ms ? { models: ms.mobs } : window.CA_ASSETS && window.CA_ASSETS.chars;
+    const b64 = st && st.models && st.models[key];
+    if (!b64 && MOB_OF_MODEL[key]) return null;
     try {
-      const st = window.CA_ASSETS && window.CA_ASSETS.chars;
-      const b64 = st && st.models && st.models[key];
       if (b64) {
         m = cParse(b64);
         st.models[key] = null; // 解析完就放掉 base64 文本（约 0.6 MB），和 assets.js 处理其它资源包一样
@@ -13187,7 +13195,7 @@
       am.userData.fi = 1.25;
       ent.mats.push(am);
       ent.auxMat = am;
-      body.add(new T.Mesh(rig.geoAux, am));
+      body.add((ent.meshAux = new T.Mesh(rig.geoAux, am)));
     }
     // 变体零件：和本体共用材质与骨骼，平时隐藏，由 W.showVariant / applyGear 决定显示哪一组
     if (rig.geoVar) {
@@ -15549,6 +15557,72 @@
       },
     },
   };
+
+  // monsters-ai：区域重做的新怪（AI 生成的外观，art/ai/hero_rig.py 按 art/ai/enemy/<名>.json 生成，见 docs/art-pipeline.md）。
+  // 模型在各自的 mob-<种> 包里（js/assets/mob-*.js），这一种第一次要用时才加载（mobNeed：进有它的区、刷到它、调试刷怪），不在启动包里。
+  // 人形的三种借游魂的骨架和动作（41 根标准骨骼、husk 的程序化关节和 clips），各自的身高、发光面（AIGlow 图元，按元素色自发光）、眼睛；
+  // 铜壳哨兵是刚性的机关（sentryRig）。包没到时先借游魂的外观，包到了闲着的时候原地换（mobSwapLater，和首领包同一个办法）
+  const AI_MOB = {
+    // 余烬投手：灰袍、鸟喙面具、背上一篓烧着的炭（背篓整件跟着 spine_03）；炭缝发光，眼睛两点余火
+    // double：双面材质（art/budgets.json 的 mob.double 登记了原因：兜帽口、袖口、破下摆是单层的布）
+    emberthrower: { pack: 'mob-emberthrower', rig: 'husk', height: 1.66, glow: 1.3, eye: [0.035, 0.03, 0.15], double: true },
+    // 溺骨者：泡胀发白的骷髅，挂着水草和破网
+    drownbone: { pack: 'mob-drownbone', rig: 'husk', height: 2.15, glow: 0, eye: [0.035, 0.03, 0.09] },
+    // 渊铠卫：黑铁甲武士，右手扶着塔盾（盾整件跟着右手）；甲缝里的暗火发光，眼缝两点
+    abyssguard: { pack: 'mob-abyssguard', rig: 'husk', height: 2.35, glow: 1.6, eye: [0.04, 0.06, 0.12] },
+    // 铜壳哨兵：刚性机关（sentryRig），雷晶是发光面
+    bronzesentry: { pack: 'mob-bronzesentry', rig: 'sentry', height: 1.85, glow: 0.9, glowHex: 0x6fa8ff, double: true }, // glowHex：发光不跟区域元素色走，雷晶固定冷蓝；double：炮根切面补不严
+    // 第 2 批（art/ai/creature_rig.py 的脚本权重）：雷鬣鬃毛尖上一点电光；冰壳蟾不发光；熔岩蠕虫节缝里的熔岩发光
+    stormhyena: { pack: 'mob-stormhyena', rig: 'creature', height: 1.95, glow: 1.0 },
+    icetoad: { pack: 'mob-icetoad', rig: 'creature', height: 1.45, glow: 0 },
+    lavaworm: { pack: 'mob-lavaworm', rig: 'creature', height: 1.05, glow: 1.0 },
+  };
+  const MOB_OF_MODEL = Object.create(null); // 模型名 → mob 包
+  for (const k in AI_MOB) {
+    const m = AI_MOB[k];
+    MOB_OF_MODEL['ai' + k + '_hi'] = MOB_OF_MODEL['ai' + k + '_lo'] = m.pack;
+    if (m.rig !== 'husk') continue;
+    CSPEC[k] = CSPEC.husk;
+    AI_ENEMY[k] = Object.assign({}, AI_ENEMY.husk, {
+      height: m.height,
+      glow: (mat) => (mat === 'AIGlow' ? m.glow : 0),
+      extra: m.eye
+        ? (b, pos) => {
+            const h = pos('Head'), e = (window.CA_AI_EYES && window.CA_AI_EYES[k]) || m.eye;
+            b.at('head');
+            for (const s of [1, -1]) b.g(gOct(0.022), 1.25, h[0] + s * e[0], h[1] + e[1], h[2] + e[2], 0, 0, 0, 1, 0.7, 0.6);
+          }
+        : null,
+    });
+  }
+  CSPEC.bronzesentry = {
+    model: 'aibronzesentry_hi', alias: 'std', height: AI_MOB.bronzesentry.height, yaw: 0, center: 'pelvis',
+    map: stdJoint, keep: () => false,
+    color: aiColor(1.85, 0.12),
+    surf: () => SURF.metal,
+    glow: (mat) => (mat === 'AIGlow' ? AI_MOB.bronzesentry.glow : 0),
+  };
+  AI_ENEMY.bronzesentry = {}; // cSpec 按画质挑 aibronzesentry_hi / _lo
+  // 第 2 批：骨骼名就是程序化关节名（creatureRig 按模型的骨骼建同名关节）
+  const QUAD_LEGS = { FL: ['upperarm_l', 'lowerarm_l', 'hand_l'], FR: ['upperarm_r', 'lowerarm_r', 'hand_r'], BL: ['thigh_l', 'calf_l', 'foot_l'], BR: ['thigh_r', 'calf_r', 'foot_r'] };
+  const CREATURE_BONES = {
+    stormhyena: ['pelvis', 'spine_01', 'spine_02', 'neck_01', 'Head', 'tail_01', 'tail_02', 'tail_03'].concat(...Object.values(QUAD_LEGS)),
+    icetoad: ['pelvis', 'spine_03', 'Head', 'jaw'].concat(...Object.values(QUAD_LEGS)),
+    lavaworm: ['pelvis', 'spine_01', 'spine_02', 'spine_03', 'neck_01', 'Head', 'tail_01', 'tail_02', 'tail_03'],
+  };
+  for (const k in CREATURE_BONES) {
+    const bs = CREATURE_BONES[k], pv = {};
+    for (const n of bs) pv[n === 'pelvis' ? 'root' : n] = n; // 根关节叫 root（cApply 按它对齐模型）
+    CSPEC[k] = {
+      model: 'ai' + k + '_hi', height: AI_MOB[k].height, yaw: 0, center: 'origin', // origin：包围盒中心的地面点（不蒙皮），实体的位置 / 碰撞圆心落在身体中间
+      map: (n) => (n === 'pelvis' ? 'root' : bs.indexOf(n) >= 0 ? n : null), pivot: pv, keep: () => false,
+      color: aiColor(AI_MOB[k].height, 0.15), surf: () => SURF.hide,
+      glow: (mat) => (mat === 'AIGlow' ? AI_MOB[k].glow : 0),
+    };
+    AI_ENEMY[k] = {};
+  }
+  // 这一种的模型能不能用了（包到了、这一档的模型解析成功）
+  const mobReady = (k) => !AI_MOB[k] || !!cModel('ai' + k + (qualId === 'low' ? '_lo' : '_hi'));
 
   function playerRig() {
     return rigOf('player', () => cTry('player', (cs) => {
@@ -18359,8 +18433,171 @@
   // ---------------------------------------------------------------------
   // 游魂：佝偻的枯瘦躯体裹着破寿衣，鹿骨面具，过长的手臂拖着骨爪，肋骨间透出元素余火
   // ---------------------------------------------------------------------
-  function huskRig() {
-    return rigOf('husk', () => cTry('husk', (cs) => {
+  // ---------------------------------------------------------------------
+  // 铜壳哨兵（monsters-ai）：石座上的铜壳炮塔，两门短炮朝前，顶上一颗雷晶；不会走（speed 0），整只跟着朝向转。
+  // AI 生成的外观（art/ai/prop_rig.py 按 art/ai/enemy/s03.json 切件，每件整块绑一根骨骼：pelvis 底座、spine_03 炮塔、
+  // upperarm_l / _r 两门炮、neck_01 / Head 雷晶），骨骼按标准名对到这副程序化骨架（root / chest / uaL / uaR / head）。
+  // 包没到之前借灰誓者图腾的外观（同样是不动的石柱，一样的动作），包到了原地换
+  // ---------------------------------------------------------------------
+  function sentryRig() {
+    if (!mobReady('bronzesentry')) return totemRig();
+    return rigOf('bronzesentry', () => {
+      const cs = cSpec('bronzesentry');
+      const b = rigBuilder('bronzesentry', NB_SMALL, cs);
+      b.j('root', null, 0, 0.3, 0).j('chest', 'root', 0, 0.35, 0).j('head', 'chest', 0, 1.3, 0);
+      b.j('uaL', 'chest', 0.48, 0.98, 0.27).j('uaR', 'chest', -0.48, 0.98, 0.27);
+      const rig = b.build({ height: 1.85, reach: 0.5, stride: 1, shade: 0.2 });
+      rig.hitJ = [rig.J.chest];
+      // 电弹从雷晶上打出去（出手前在这里聚能，见 enemies.js 的 aiRanged）
+      sock(rig, 'weapon', 'head', 0, 0.3, 0);
+      sock(rig, 'hand', 'head', 0, 0.3, 0);
+      sock(rig, 'head', 'head', 0, 0.45, 0);
+      sock(rig, 'chest', 'chest', 0, 0.55, 0.2);
+      cApply(rig, cs);
+      const H = rig.J.head;
+      rig.loco = function (ent, p, t) {
+        p[H + 1] = t * 0.7 + ent.phase; // 雷晶慢慢转、上下浮一点
+        p[H + 4] = 0.03 * Math.sin(t * 2.2 + ent.phase);
+      };
+      // 蓄力：两门炮抬起来、雷晶升起；出手：炮往后一坐（后坐），炮塔一顿；受击的摇晃、倒下和石柱一样（沉下去、歪倒）
+      defClip(rig, 'windup', { dur: 0.55, hold: true, fade: 0.08, keys: { 'uaL.rx': [0, 0, 1, -0.32], 'uaR.rx': [0, 0, 1, -0.32], 'head.oy': [0, 0, 1, 0.1], 'chest.oy': [0, 0, 1, -0.03] } });
+      defClip(rig, 'attack', { dur: 0.35, hold: true, fade: 0.04, k0: 0.15, keys: { 'uaL.rx': [0, -0.32, 0.15, -0.1, 1, 0], 'uaR.rx': [0, -0.32, 0.15, -0.1, 1, 0], 'uaL.oz': [0, 0, 0.15, -0.09, 1, 0], 'uaR.oz': [0, 0, 0.15, -0.09, 1, 0], 'head.oy': [0, 0.1, 1, 0], 'chest.oz': [0, 0, 0.15, -0.04, 1, 0] } });
+      defClip(rig, 'stagger', { dur: 0.6, loop: true, fade: 0.1, out: 0.2, keys: { 'chest.rz': [0, 0, 0.25, 0.06, 0.75, -0.06, 1, 0] } });
+      defClip(rig, 'death', { dur: 0.5, base: 'rest', hold: true, fade: 0.04, keys: { 'root.oy': [0, 0, 1, -0.45], 'chest.rz': [0, 0, 1, 0.3], 'head.oy': [0, 0, 1, -0.25], 'root.s': [0, 1, 1, 0.75] } });
+      aliasClip(rig, 'broken', 'stagger');
+      return rig;
+    });
+  }
+
+  // ---------------------------------------------------------------------
+  // 非人形的新怪（monsters-ai 第 2 批，art/ai/creature_rig.py：骨骼按标准式的名字，程序化关节和骨骼同名，枢轴取模型的骨骼）。
+  // 雷鬣（melee：成群扑咬，对角小跑）、冰壳蟾（slam：蹲下蓄力、跳起来砸地）、熔岩蠕虫（blink：钻地 = 闪身，落点预警环沿用隙影的）。
+  // 包没到之前借现有的程序化外观（陨角兽 / 巨躯 / 隙影，动作名都齐），包到了原地换
+  // ---------------------------------------------------------------------
+  function creatureRig(kind, fallback, joints, setup) {
+    if (!mobReady(kind)) return fallback();
+    return rigOf(kind, () => {
+      const cs = cSpec(kind);
+      const b = rigBuilder(kind, NB_SMALL, cs);
+      for (const [n, pn, x, y, z] of joints) b.j(n, pn, x, y, z);
+      const rig = b.build({ height: AI_MOB[kind].height, reach: 1.2, stride: 2.4, shade: 0.25 });
+      setup(rig, cs);
+      cApply(rig, cs);
+      if (!rig.clips.broken) aliasClip(rig, 'broken', 'stagger');
+      return rig;
+    });
+  }
+  // 四足的关节（位置只是占位，cApply 换成模型骨骼的枢轴）：躯干 → extra（脖子、头、尾巴…，父关节要先出现）→ 四条腿各三节
+  const quadJoints = (pv, legs, extra, spine) => {
+    const out = [['root', null, 0, pv[0], pv[1]]];
+    if (spine !== false) out.push(['spine_01', 'root', 0, pv[0], pv[1] + 0.2], ['spine_02', 'spine_01', 0, pv[0], pv[1] + 0.4]);
+    out.push(...extra);
+    for (const L in QUAD_LEGS) {
+      const [a, bb, c] = QUAD_LEGS[L], sx = L[1] === 'L' ? 1 : -1, z = L[0] === 'F' ? pv[1] + 0.4 : pv[1];
+      out.push([a, L[0] === 'F' ? legs.front : 'root', sx * 0.2, pv[0] * 0.9, z], [bb, a, sx * 0.2, pv[0] * 0.5, z], [c, bb, sx * 0.2, pv[0] * 0.12, z]);
+    }
+    return out;
+  };
+  function hyenaRig() {
+    return creatureRig('stormhyena', chargerRig, quadJoints([0.95, -0.4], { front: 'spine_02' }, [
+      ['neck_01', 'spine_02', 0, 1.0, 0.45], ['Head', 'neck_01', 0, 1.2, 0.65], ['tail_01', 'root', 0, 0.98, -0.5], ['tail_02', 'tail_01', 0, 0.75, -0.7], ['tail_03', 'tail_02', 0, 0.5, -0.82],
+    ]), (rig) => {
+      rig.hitJ = [rig.J.Head, rig.J.spine_02];
+      sock(rig, 'weapon', 'Head', 0, -0.05, 0.3);
+      sock(rig, 'hand', 'Head', 0, -0.05, 0.3);
+      sock(rig, 'head', 'Head', 0, 0.25, 0);
+      sock(rig, 'chest', 'spine_02', 0, 0.1, 0.1);
+      const J = rig.J, LPH = { FL: 0, BR: 0, FR: Math.PI, BL: Math.PI }; // 对角小跑
+      rig.loco = function (ent, p, t) {
+        const mv = ent.mv, w = ent.walk, id = 1 - mv, run = Math.min(1.4, ent.spd / 5) * mv;
+        const a = Math.sin(t * 1.8 + ent.phase);
+        p[J.root + 4] = 0.04 * Math.cos(2 * w) * run + 0.01 * a * id;
+        p[J.spine_02] = 0.03 * Math.sin(2 * w) * run;
+        p[J.neck_01] = 0.05 * a * id - 0.1 * run;
+        p[J.Head] = 0.04 * Math.sin(t * 0.9 + ent.phase) + 0.08 * run;
+        p[J.Head + 1] = 0.3 * Math.sin(t * 0.6 + ent.phase) * id;
+        p[J.tail_01] = -0.2 + 0.1 * a;
+        p[J.tail_02 + 2] = 0.3 * Math.sin(t * 2.4 + ent.phase);
+        for (const L in QUAD_LEGS) {
+          const [u, d, f] = QUAD_LEGS[L], ph = w + LPH[L], sn = Math.sin(ph), up = Math.max(0, Math.cos(ph)), fr = L[0] === 'F' ? 1 : -1;
+          p[J[u]] += -0.6 * sn * run;
+          p[J[d]] += fr * 0.7 * up * run;
+          p[J[f]] += -fr * 0.3 * up * run;
+        }
+      };
+      // 蓄力：压低身子、脑袋前探、尾巴翘起；扑咬：往前一窜、张嘴一合（接触帧 k0）
+      defClip(rig, 'windup', { dur: 0.3, hold: true, fade: 0.06, keys: { 'root.oy': [0, 0, 1, -0.1], 'root.oz': [0, 0, 1, -0.12], 'spine_02.rx': [0, 0, 1, 0.12], 'neck_01.rx': [0, 0, 1, 0.25], 'Head.rx': [0, 0, 1, -0.15], 'tail_01.rx': [0, -0.2, 1, -0.6], 'thigh_l.rx': [0, 0, 1, -0.3], 'thigh_r.rx': [0, 0, 1, -0.3] } });
+      defClip(rig, 'attack', { dur: 0.42, k0: 0.4, fade: 0.04, out: 0.16, keys: { 'root.oz': [0, -0.12, 0.4, 0.45, 1, 0], 'root.oy': [0, -0.1, 0.25, 0.12, 0.5, 0, 1, 0], 'neck_01.rx': [0, 0.25, 0.4, -0.1, 1, 0], 'Head.rx': [0, -0.15, 0.3, -0.35, 0.45, 0.15, 1, 0], 'upperarm_l.rx': [0, 0, 0.3, -0.7, 1, 0], 'upperarm_r.rx': [0, 0, 0.3, -0.7, 1, 0], 'thigh_l.rx': [0, -0.3, 0.35, 0.5, 1, 0], 'thigh_r.rx': [0, -0.3, 0.35, 0.5, 1, 0] } });
+      defClip(rig, 'stagger', { dur: 0.6, loop: true, fade: 0.1, out: 0.2, keys: { 'root.rz': [0, 0, 0.25, 0.1, 0.75, -0.1, 1, 0], 'Head.rx': [0, 0.3, 1, 0.3] } });
+      defClip(rig, 'death', { dur: 0.6, base: 'rest', hold: true, fade: 0.05, keys: { 'root.rz': [0, 0, 1, 1.45], 'root.oy': [0, 0, 1, -0.45], 'Head.rx': [0, 0, 1, 0.4], 'tail_01.rx': [0, 0, 1, 0.5] } });
+    });
+  }
+  function toadRig() {
+    return creatureRig('icetoad', bruteRig, quadJoints([0.6, -0.4], { front: 'spine_03' }, [
+      ['spine_03', 'root', 0, 0.7, 0.1], ['Head', 'spine_03', 0, 1.0, 0.45], ['jaw', 'Head', 0, 0.85, 0.5],
+    ], false), (rig) => {
+      rig.hitJ = [rig.J.Head, rig.J.spine_03];
+      sock(rig, 'weapon', 'Head', 0, -0.2, 0.4);
+      sock(rig, 'hand', 'Head', 0, -0.2, 0.4);
+      sock(rig, 'head', 'Head', 0, 0.35, 0);
+      sock(rig, 'chest', 'spine_03', 0, 0.2, 0.2);
+      const J = rig.J;
+      rig.loco = function (ent, p, t) {
+        // 慢慢挪：身子一摇一摆，喉咙鼓动；走起来四条腿交替小步
+        const mv = ent.mv, w = ent.walk, id = 1 - mv, run = Math.min(1.2, ent.spd / 3) * mv;
+        const a = Math.sin(t * 2.4 + ent.phase);
+        p[J.jaw] = 0.01 + 0.02 * Math.max(0, a) * id;
+        p[J.root + 4] = 0.06 * Math.abs(Math.sin(w)) * run;
+        p[J.root + 2] = 0.06 * Math.sin(w) * run;
+        p[J.Head] = 0.03 * Math.sin(t * 0.8 + ent.phase);
+        for (const L in QUAD_LEGS) {
+          const [u, d] = QUAD_LEGS[L], ph = w + (L === 'FL' || L === 'BR' ? 0 : Math.PI), sn = Math.sin(ph);
+          p[J[u]] += -0.35 * sn * run;
+          p[J[d]] += 0.25 * Math.max(0, Math.cos(ph)) * run;
+        }
+      };
+      // 蓄力：伏低、后腿收紧、抬头张嘴；出手：一跳腾空、落地砸下（接触帧 = 落地，k0），落地压扁一下
+      defClip(rig, 'windup', { dur: 0.9, hold: true, fade: 0.08, keys: { 'root.oy': [0, 0, 1, -0.14], 'root.rx': [0, 0, 1, -0.08], 'Head.rx': [0, 0, 1, -0.2], 'jaw.rx': [0, 0.03, 1, 0.1], 'thigh_l.rx': [0, 0, 1, 0.3], 'thigh_r.rx': [0, 0, 1, 0.3], 'calf_l.rx': [0, 0, 1, -0.3], 'calf_r.rx': [0, 0, 1, -0.3] } });
+      defClip(rig, 'attack', { dur: 0.6, k0: 0.55, fade: 0.03, out: 0.2, keys: { 'root.oy': [0, -0.14, 0.28, 0.9, 0.55, 0, 0.68, -0.12, 1, 0], 'root.rx': [0, -0.08, 0.28, 0.12, 0.55, 0, 1, 0], 'root.sy': [0, 1, 0.55, 1, 0.65, 0.82, 1, 1], 'root.sx': [0, 1, 0.55, 1, 0.65, 1.12, 1, 1], 'root.sz': [0, 1, 0.55, 1, 0.65, 1.12, 1, 1], 'thigh_l.rx': [0, 0.3, 0.25, -0.5, 0.55, 0.1, 1, 0], 'thigh_r.rx': [0, 0.3, 0.25, -0.5, 0.55, 0.1, 1, 0], 'upperarm_l.rx': [0, 0, 0.3, -0.5, 0.55, 0.15, 1, 0], 'upperarm_r.rx': [0, 0, 0.3, -0.5, 0.55, 0.15, 1, 0], 'jaw.rx': [0, 0.1, 0.55, 0.03, 1, 0.02] } });
+      defClip(rig, 'stagger', { dur: 0.7, loop: true, fade: 0.1, out: 0.2, keys: { 'root.rz': [0, 0, 0.25, 0.07, 0.75, -0.07, 1, 0] } });
+      defClip(rig, 'death', { dur: 0.6, base: 'rest', hold: true, fade: 0.05, keys: { 'root.rz': [0, 0, 1, 1.4], 'root.oy': [0, 0, 0.4, 0.25, 1, 0.05], 'jaw.rx': [0, 0, 1, 0.06] } }); // 侧翻倒下（不翻成肚皮朝天：肚皮是一大片浅色）
+    });
+  }
+  function wormRig() {
+    const chain = ['root', 'spine_01', 'spine_02', 'spine_03', 'neck_01', 'Head', 'tail_01', 'tail_02', 'tail_03'];
+    return creatureRig('lavaworm', phaserRig, [
+      ['root', null, 0, 0.3, 0], ['spine_01', 'root', 0, 0.3, 0.3], ['spine_02', 'spine_01', 0, 0.3, 0.6], ['spine_03', 'spine_02', 0, 0.5, 0.8], ['neck_01', 'spine_03', 0, 0.9, 0.9], ['Head', 'neck_01', 0, 1.2, 1.0],
+      ['tail_01', 'root', 0, 0.3, -0.3], ['tail_02', 'tail_01', 0, 0.3, -0.6], ['tail_03', 'tail_02', 0, 0.3, -0.9],
+    ], (rig) => {
+      rig.hitJ = [rig.J.Head, rig.J.spine_03];
+      // 火弹从嘴里喷出来（出手前在嘴边聚能，见 enemies.js 的 aiRanged / aiBlink）
+      sock(rig, 'weapon', 'Head', 0, 0, 0.35);
+      sock(rig, 'hand', 'Head', 0, 0, 0.35);
+      sock(rig, 'head', 'Head', 0, 0.3, 0);
+      sock(rig, 'chest', 'spine_03', 0, 0.1, 0);
+      const J = rig.J;
+      rig.loco = function (ent, p, t) {
+        // 身子慢慢起伏（一节一节错开相位），脑袋左右张望
+        for (let i = 0; i < chain.length; i++) p[J[chain[i]] + 1] += 0.06 * Math.sin(t * 1.6 + ent.phase + i * 0.7);
+        p[J.Head + 1] += 0.2 * Math.sin(t * 0.7 + ent.phase);
+        p[J.neck_01] += 0.04 * Math.sin(t * 1.1 + ent.phase);
+      };
+      // 蓄力：脖子往后一仰；出手：探头喷一口（接触帧 k0）
+      defClip(rig, 'windup', { dur: 0.5, hold: true, fade: 0.08, keys: { 'neck_01.rx': [0, 0, 1, -0.65], 'spine_03.rx': [0, 0, 1, -0.3], 'spine_02.rx': [0, 0, 1, -0.12], 'Head.rx': [0, 0, 1, -0.35], 'root.oy': [0, 0, 1, 0.06] } });
+      defClip(rig, 'attack', { dur: 0.45, k0: 0.3, fade: 0.04, out: 0.2, keys: { 'neck_01.rx': [0, -0.65, 0.3, 0.5, 1, 0], 'spine_03.rx': [0, -0.3, 0.3, 0.25, 1, 0], 'spine_02.rx': [0, -0.12, 0.3, 0.1, 1, 0], 'Head.rx': [0, -0.35, 0.25, 0.35, 1, 0], 'root.oy': [0, 0.06, 1, 0] } });
+      // 钻地（闪身）：整条往地下沉（地面挡住），落点的预警环是隙影那一套（aiBlink 画）；现身：从地下顶出来
+      defClip(rig, 'blink', { dur: 0.45, hold: true, fade: 0.04, keys: { 'root.oy': [0, 0, 0.2, 0.08, 1, -1.6], 'neck_01.rx': [0, 0, 1, 0.5] } });
+      defClip(rig, 'appear', { dur: 0.35, fade: 0.01, out: 0.12, keys: { 'root.oy': [0, -1.6, 0.75, 0.12, 1, 0], 'neck_01.rx': [0, 0.5, 0.75, -0.2, 1, 0] } });
+      defClip(rig, 'stagger', { dur: 0.7, loop: true, fade: 0.1, out: 0.2, keys: { 'neck_01.rz': [0, 0, 0.25, 0.15, 0.75, -0.15, 1, 0] } });
+      defClip(rig, 'death', { dur: 0.6, base: 'rest', hold: true, fade: 0.05, keys: { 'neck_01.rx': [0, 0, 1, 1.0], 'spine_03.rx': [0, 0, 1, 0.55], 'Head.rx': [0, 0, 1, 0.3], 'root.oy': [0, 0, 1, -0.08] } });
+    });
+  }
+
+  function huskRig(kind) {
+    kind = kind || 'husk';
+    // 新怪（AI_MOB）的包还没到：先借游魂的骨架（W.makeMob 记下这只，包到了原地换），不按这一种缓存
+    if (kind !== 'husk' && !mobReady(kind)) return huskRig();
+    return rigOf(kind, () => cTry(kind, (cs) => {
       const HIDE = 0x8a7f76, HIDE_D = 0x4a4340, CLOTH = 0x2d2734, CLOTH_L = 0x4a4152, CLOTH_IN = 0x17141b, BONE = 0xded5ba, BONE_D = 0x9c927a;
       const b = rigBuilder('husk', NB_SMALL, cs);
       b.j('root', null, 0, 0.95, 0).j('spine', 'root', 0, 1.02, 0.02).j('head', 'spine', 0, 1.5, 0.3).j('jaw', 'head', 0, 1.47, 0.36);
@@ -19451,6 +19688,77 @@
   }
 
   const MOB_RIG = { husk: huskRig, brute: bruteRig, spitter: spitterRig, bomber: bomberRig, phaser: phaserRig, charger: chargerRig, totem: totemRig, shard: shardRig }; // totem / shard：异兆的静物
+  for (const k in AI_MOB)
+    if (AI_MOB[k].rig === 'husk')
+      MOB_RIG[k] = () => {
+        const r = huskRig(k);
+        if (!r.clips.broken) aliasClip(r, 'broken', 'stagger'); // 和 warmEntities 给现有小怪做的一样
+        return r;
+      };
+  MOB_RIG.bronzesentry = sentryRig;
+  MOB_RIG.stormhyena = hyenaRig;
+  MOB_RIG.icetoad = toadRig;
+  MOB_RIG.lavaworm = wormRig;
+
+  // monsters-ai：新怪的包（mob-<种>）。mobNeed(kinds) 要包（返回 Promise，全到了 / 失败都 resolve）；包到了，还借着游魂外观的那几只排队原地换
+  const mobWait = []; // 借着游魂外观、等包的实体
+  const mobAsked = Object.create(null);
+  function mobNeed(kinds) {
+    const packs = [];
+    for (const k of kinds || []) {
+      const m = AI_MOB[k];
+      if (m && G.assets && G.assets.known(m.pack) && packs.indexOf(m.pack) < 0) packs.push(m.pack);
+    }
+    if (!packs.length) return Promise.resolve(true);
+    for (const p of packs) mobAsked[p] = true;
+    return G.assets.need(packs).then((ok) => {
+      for (const k in AI_MOB) if (packs.indexOf(AI_MOB[k].pack) >= 0) mobQueueSwap(k);
+      return ok;
+    });
+  }
+  W.mobNeed = mobNeed;
+  // 一个区（或地点）的怪表里有哪些新怪：def.mobs，加上 def.roster / def.areas[].mobs（区域重做以后的地点怪表，有就算上）
+  function defMobKinds(def) {
+    const out = [];
+    const add = (l) => {
+      if (Array.isArray(l)) for (const k of l) if (AI_MOB[k] && out.indexOf(k) < 0) out.push(k);
+    };
+    if (!def) return out;
+    add(def.mobs);
+    add(def.roster);
+    if (Array.isArray(def.areas)) for (const a of def.areas) if (a) add(a.mobs);
+    return out;
+  }
+  W.defMobKinds = defMobKinds;
+  W.mobKinds = () => Object.keys(AI_MOB);
+  // 测试用：这一种两档模型的三角形数和骨骼（包要先到；会把两档都解析一遍）
+  W.mobModelInfo = (k) => {
+    const out = { pack: AI_MOB[k] && AI_MOB[k].pack };
+    for (const t of ['hi', 'lo']) {
+      const md = cModel('ai' + k + '_' + t);
+      out[t] = md ? { tris: md.prims.reduce((n, p) => n + p.I.length / 3, 0), bones: md.names.slice(), mats: md.prims.map((p) => p.mat), ymax: md.ymax } : null;
+    }
+    return out;
+  };
+  W.mobReady = (k) => mobReady(k);
+  W.mobPacks = () => Object.keys(mobAsked).filter((p) => G.assets && (G.assets.settled([p]) || G.assets.loading(p))); // 测试用：要过的 mob 包
+  // 双面材质（AI_MOB.double）：本体、发光、阴影深度三个材质都改成双面
+  function mobDouble(ent) {
+    for (const m of [ent.bodyMat, ent.glowMat, ent.depthMat]) if (m) { m.side = T.DoubleSide; m.needsUpdate = true; }
+  }
+  function mobQueueSwap(kind) {
+    if (!mobReady(kind)) return;
+    const r = MOB_RIG[kind]();
+    for (let i = mobWait.length - 1; i >= 0; i--) {
+      const e = mobWait[i];
+      if (e.removed) mobWait.splice(i, 1);
+      else if (e.kind === kind) {
+        e.swapTo = r; // animEnt 里闲着的时候换（bossSwapReady / bossSwap，mobSwap 不套首领的染色）
+        e.mobSwap = true;
+        mobWait.splice(i, 1);
+      }
+    }
+  }
 
   W.makeMob = function (type, elemHex, elite) {
     const eh = hexOf(elemHex);
@@ -19459,7 +19767,13 @@
     const warmGround = _c.r > 0.8 && _c.g < 0.6;
     // 卡通：染色收轻（旧的 0xc3cbe6 / 0xf6dfc4 是给暗色调压的，现在各怪的配色本身就按冷暖定好了）；
     // 冷色地面那一档几乎不偏暖（区域主光本来就是暖的，再染暖会把游魂的灰皮肤染成肉粉），只压暗一点，让主角仍是最亮的
-    const ent = newEnt(type, MOB_RIG[type](), warmGround ? 0xe2e6f4 : 0xece6e0, eh, 1.1);
+    const ent = newEnt(type, MOB_RIG[type](), warmGround ? 0xe2e6f4 : 0xece6e0, AI_MOB[type] && AI_MOB[type].glowHex ? AI_MOB[type].glowHex : eh, 1.1);
+    if (AI_MOB[type] && AI_MOB[type].double) mobDouble(ent);
+    if (AI_MOB[type] && !mobReady(type) && !window.CA_PROCEDURAL_CHARS) {
+      // 新怪的包还没到（直接刷出来的、存档停在这一区刚进来的）：先借游魂的外观，包到了原地换
+      mobWait.push(ent);
+      mobNeed([type]);
+    }
     if (warmGround) ent.uRim.value.setRGB(0.1, 0.13, 0.2);
     else ent.uRim.value.setRGB(0.2, 0.15, 0.1);
     // （旧：暗色的 C 模型轮廓光 ×1.5。卡通配色下角色不再是暗色，靠 TOON 的轮廓光分开，不再加强）
@@ -21539,6 +21853,13 @@
       m.needsUpdate = true;
     }
     solveRig(ent);
+    if (ent.mobSwap) {
+      // 新怪（借着游魂外观的）：游魂身上的附件（geoAux）也换掉
+      ent.mobSwap = false;
+      if (ent.meshAux) ent.meshAux.geometry = r.geoAux || new T.BufferGeometry();
+      if (W.onMobSwap) W.onMobSwap(ent);
+      return;
+    }
     if (!ent.echo) bossLook(ent);
     if (W.onBossSwap) W.onBossSwap(ent);
   }
@@ -22882,6 +23203,7 @@
   function warmEntities() {
     const made = [makePlayerEnt()];
     for (const t in MOB_RIG) {
+      if (AI_MOB[t]) continue; // monsters-ai：新怪的模型包按需加载，启动时不建（材质和游魂同一套，着色器已经由游魂编好）
       if (!MOB_RIG[t]().clips.broken) aliasClip(MOB_RIG[t](), 'broken', 'stagger');
       made.push(W.makeMob(t, 0xff8a3c, false));
     }

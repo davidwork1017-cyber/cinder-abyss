@@ -163,6 +163,19 @@ def landmarks(W, WF, o):
         c = body.mean(axis=0)
         u, s_, vt = np.linalg.svd(body - c, full_matrices=False)
         d = vt[0] if vt[0] @ (tip - c) > 0 else -vt[0]  # 朝指尖
+        # arm_radius：手臂上挂着的东西（水草条、垂下来的宽袖口）会把主成分拉偏：只留离轴不超过 arm_radius 的点重做几遍；
+        # 后面量腕、截面中点、手也只看这些点（挂件仍算这条手臂，按轴上的位置分权重）
+        core = av
+        ar = o.get('arm_radius')
+        if ar:
+            for _ in range(4):
+                q = body - c
+                keep = np.linalg.norm(q - np.outer(q @ d, d), axis=1) < ar
+                c = body[keep].mean(axis=0)
+                u, s_, vt = np.linalg.svd(body[keep] - c, full_matrices=False)
+                d = vt[0] if vt[0] @ (tip - c) > 0 else -vt[0]
+            q = W - c
+            core = av & (np.linalg.norm(q - np.outer(q @ d, d), axis=1) < ar)
         # 肩枢轴：轴上 x = 躯干外沿 − inset 的点
         inset = o.get('shoulder_inset', 0.02)
         ts = ((w_t - inset) * sg - c[0]) / d[0]
@@ -183,7 +196,7 @@ def landmarks(W, WF, o):
         ts_ = np.arange(0.62, 0.885, 0.01) * t_tip
         rad = []
         for tt in ts_:
-            sl = av & (np.abs(t_all - tt) < 0.006)
+            sl = core & (np.abs(t_all - tt) < 0.006)
             if sl.sum() < 6:
                 rad.append(9.0)
                 continue
@@ -193,7 +206,7 @@ def landmarks(W, WF, o):
         t_el = o.get('elbow_frac', 0.557) * t_wr
 
         def centre(tt, w=0.008):
-            sl = av & (np.abs(t_all - tt) < w)
+            sl = core & (np.abs(t_all - tt) < w)
             if sl.sum() < 6:
                 return sh + tt * d
             p = _mid(W[sl])
@@ -202,7 +215,7 @@ def landmarks(W, WF, o):
 
         wr, el = centre(t_wr), centre(t_el)
         # 手：腕以外；手长、掌前方向（+z 去掉沿轴的分量）、拇指
-        hand = av & (t_all > t_wr)
+        hand = core & (t_all > t_wr)
         Lh = t_tip - t_wr
         fwd = np.array([0.0, 0.0, 1.0]) - d * d[2]
         fwd /= np.linalg.norm(fwd)
@@ -389,6 +402,56 @@ def fit(V, F, spec=None):
                 W=Wg, WF=WF, inv=inv, keep=keep)
 
 
+def inflate(V, F, amt, yr=None):
+    """鼓胀（溺骨者的「泡胀」）：每个顶点沿（焊接后、按面积加权的）法线往外推 amt × 身高；yr = [y0, y1]（单位化高度）时只推这一段，两头 0.03 渐变。
+    只改源网格；UniRig 的权重网格不跟着推（权重按最近点取，差 1–2 厘米取到的还是同一根骨骼）"""
+    V = np.asarray(V, dtype=np.float64)
+    inv, WF, W = weld(V, np.asarray(F))
+    fn = np.cross(W[WF[:, 1]] - W[WF[:, 0]], W[WF[:, 2]] - W[WF[:, 0]])
+    vn = np.zeros_like(W)
+    for k in range(3):
+        np.add.at(vn, WF[:, k], fn)
+    vn /= np.maximum(np.linalg.norm(vn, axis=1, keepdims=True), 1e-12)
+    h = V[:, 1].max() - V[:, 1].min()
+    k = np.ones(len(W))
+    if yr:
+        u = (W[:, 1] - V[:, 1].min()) / h
+        k = np.clip((u - yr[0]) / 0.03, 0, 1) * np.clip((yr[1] - u) / 0.03, 0, 1)
+    return (W + vn * (amt * h * k)[:, None])[inv]
+
+
+def unit_frame(V):
+    """源顶点 → 单位化坐标（脚底 y = 0、身高 1、x / z 以包围盒为中心），和 fit 里量裆、空隙用的是同一套"""
+    V = np.asarray(V, dtype=np.float64)
+    y0, y1 = V[:, 1].min(), V[:, 1].max()
+    cx = 0.5 * (V[:, 0].min() + V[:, 0].max())
+    cz = 0.5 * (V[:, 2].min() + V[:, 2].max())
+    return (V - [cx, y0, cz]) / (y1 - y0)
+
+
+def split_parts(V, F, spec):
+    """spec['parts']：和身子连在一起、但要刚性跟着一根骨骼走的件（背篓、盾牌、炮管）。每件 {name, bone, box: [[x0, x1, y0, y1, z0, z1], ...], not: [...]}，
+    坐标是整个源网格的单位化坐标（unit_frame）；三角形的重心落在 box 里（且不在 not 里）就归这件，先写的件先挑。
+    返回 (身子的三角形掩码, [(件, 三角形掩码)])"""
+    parts = (spec or {}).get('parts') or []
+    U = unit_frame(V)
+    C = U[np.asarray(F)].mean(axis=1)
+    free = np.ones(len(F), dtype=bool)
+    out = []
+
+    def inside(bx):
+        m = np.zeros(len(C), dtype=bool)
+        for b in bx:
+            m |= (C[:, 0] >= b[0]) & (C[:, 0] <= b[1]) & (C[:, 1] >= b[2]) & (C[:, 1] <= b[3]) & (C[:, 2] >= b[4]) & (C[:, 2] <= b[5])
+        return m
+
+    for p in parts:
+        m = inside(p['box']) & ~inside(p.get('not', [])) & free
+        free &= ~m
+        out.append((p, m))
+    return free, out
+
+
 def to_source(p, f):
     return (np.asarray(p) - f['offset']) / f['scale']
 
@@ -420,6 +483,10 @@ def predeform(V, F, spec):
     sh = (spec or {}).get('shape', {})
     if not sh:
         return np.asarray(V, dtype=np.float64), (lambda X: np.asarray(X, dtype=np.float64)), {}
+    if set(sh) <= {'inflate', 'inflate_y'}:
+        # 只有鼓胀：不用先 fit（鼓胀只在 V2 上做，见下）
+        V2 = inflate(V, F, sh['inflate'], sh.get('inflate_y'))
+        return V2, (lambda X: np.asarray(X, dtype=np.float64)), dict(shape=sh)
     f0 = fit(V, F, spec)
     S = f0['src']
     sc, off = f0['scale'], f0['offset']
@@ -474,5 +541,7 @@ def predeform(V, F, spec):
         return (P - off) / sc
 
     V2 = g(V)
+    if sh.get('inflate'):
+        V2 = inflate(V2, F, sh['inflate'], sh.get('inflate_y'))
     rec.update(shape=sh, height_before=round(float((V[:, 1].max() - V[:, 1].min()) * sc), 4), height_after_unscaled=round(float((V2[:, 1].max() - V2[:, 1].min()) * sc), 4))
     return V2, g, rec
