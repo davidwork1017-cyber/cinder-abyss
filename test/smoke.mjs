@@ -142,6 +142,19 @@ const lvlFree = (fn) => async () => {
     await ev(() => G.debug.lvlFree(false)).catch(() => {});
   }
 };
+// loot-trim：精英 / 宝箱的装备件数是期望值（G.LOOT 的 n < 1，零头按几率）。要数「奖励掉了几件」的老步骤用它把件数定成整 1 件
+// （异兆按精英表掷 k 次就正好 k 件），断言照旧是确定的；步骤结束（含失败）换回原表
+const lootPin = (fn) => async () => {
+  await ev(() => {
+    window.__lootKeep = G.LOOT;
+    G.LOOT = Object.assign({}, G.LOOT, { elite: Object.assign({}, G.LOOT.elite, { n: 1 }), chest: Object.assign({}, G.LOOT.chest, { n: 1 }) });
+  });
+  try {
+    return await fn();
+  } finally {
+    await ev(() => { if (window.__lootKeep) G.LOOT = window.__lootKeep; window.__lootKeep = null; }).catch(() => {});
+  }
+};
 const sleep = (ms) => page.waitForTimeout(ms);
 // 等游戏主循环实际跑过 n 帧（无头软件渲染很慢，不能按固定时间等）
 const frames = (n) =>
@@ -11730,7 +11743,8 @@ async function mainBody() {
         return out;
       });
       assert(r.dead && r.removed, '首领没有死亡或尸体没有移除');
-      assert(r.kinds.item >= 2 && r.kinds.cur >= 4 && r.kinds.skill >= 1 && r.kinds.support >= 1, '首领掉落不对（loot-trim 起装备是保底 1 件稀有 + 1 件）：' + JSON.stringify(r.kinds));
+      // 技能宝石：本职业用不上的落地就是无铭技能宝石（class-d2），首杀另有保底的一颗无铭，所以「技能宝石或多出来的那颗无铭」算掉了
+      assert(r.kinds.item >= 2 && r.kinds.cur >= 4 && ((r.kinds.skill || 0) >= 1 || (r.kinds.blank || 0) >= (r.first ? 2 : 1)) && r.kinds.support >= 1, '首领掉落不对（loot-trim 起装备是保底 1 件稀有 + 1 件；技能宝石用不上的化为无铭）：' + JSON.stringify(r.kinds));
       assert(!r.first || r.kinds.blank >= 1, '首领首杀应必掉一颗无铭技能宝石：' + JSON.stringify(r.kinds));
       assert(r.rare && r.minRarity >= 1, '首领应至少掉 1 件稀有，其余至少魔法');
       assert(r.portal && r.portal.mesh && Math.abs(r.portal.x - r.bp.x) < 1e-6, '没有在场地中央生成传送门');
@@ -21715,7 +21729,7 @@ async function mainBody() {
     return r.map((o) => o.z + o.t + ':' + o.n + '只/' + o.on + '个').join(' ');
   });
 
-  await step('异兆「守隙」：房间清空才张开；站进圈开始，4 波 4 / 5 / 6 / 6 只 + 精英（层级 2 两只），同场 ≤ 8；离圈 5 秒后计时倒退，退到 0 再 6 秒失败；倒下失败；坚守 30 秒成功并掉落', async () => {
+  await step('异兆「守隙」：房间清空才张开；站进圈开始，4 波 4 / 5 / 6 / 6 只 + 精英（层级 2 两只），同场 ≤ 8；离圈 5 秒后计时倒退，退到 0 再 6 秒失败；倒下失败；坚守 30 秒成功并掉落', lootPin(async () => {
     await encKit();
     const r = await ev(() => {
       const S = G.state, P = G.player, out = {};
@@ -21776,13 +21790,13 @@ async function mainBody() {
     assert(r.sleep === 'sleep' && r.mobs0 === 0 && r.run === 'run', '守隙应在房间清空后才张开、走进圈开始：' + JSON.stringify(r));
     assert(r.st === 'done' && r.total === 4 + 5 + 6 + 6 + 2 && r.elites === 2, '守隙的波次不对（层级 2：21 只轻怪 + 2 精英）：' + JSON.stringify(r));
     assert(r.maxLive <= 8 && r.maxLive >= 6, '守隙同场应 ≤ 8：' + JSON.stringify(r));
-    assert(r.items >= 5, '守隙成功应掉落（精英表 2 次 + 1 件稀有）：' + JSON.stringify(r));
+    assert(r.items >= 3, '守隙成功应掉落（精英表 2 次 + 1 件稀有；loot-trim 起精英表每次 1 件，这一步定死）：' + JSON.stringify(r));
     assert(Math.abs(r.hold) < 0.05 && Math.abs(r.back - 0.75) < 0.1 && r.zero === 0 && r.stFail0 === 'run' && r.stFail === 'fail', '守隙离圈倒退 / 失败不对：' + JSON.stringify(r));
     assert(r.dead === 'fail', '守隙里倒下应失败：' + JSON.stringify(r));
     return '23 只（同场最多 ' + r.maxLive + '），离圈 6.5 秒倒退 ' + r.back + ' 秒';
-  });
+  }));
 
-  await step('异兆「缚匣」：走到跟前崩开锁链，3 只匣卫（普通怪 ×2.2 生命、经验权重 1.5）；25 秒内全杀是解缚（掉落多），超时是残缚', async () => {
+  await step('异兆「缚匣」：走到跟前崩开锁链，3 只匣卫（普通怪 ×2.2 生命、经验权重 1.5）；25 秒内全杀是解缚（掉落多），超时是残缚', lootPin(async () => {
     await encKit();
     const r = await ev(() => {
       const S = G.state, out = {};
@@ -21822,10 +21836,10 @@ async function mainBody() {
     });
     assert(r.idle === 'idle' && r.run === 'run' && r.n === 3, '缚匣应走到跟前才崩开、刷 3 只匣卫：' + JSON.stringify(r));
     assert(Math.abs(r.hpK - 2.2) < 0.02 && Math.abs(r.xpK - 0.75) < 0.02, '匣卫的生命 / 经验倍率不对（层级 0：权重 1.5 × 层级 0 的 0.5）：' + JSON.stringify(r));
-    assert(r.st === 'done' && r.how === 'free' && r.items >= 4, '25 秒内全杀应是解缚（精英表掷 2 次）：' + JSON.stringify(r));
-    assert(r.late0 === 'run' && r.late === 'late' && r.lateItems >= 2 && r.lateItems < r.items + 4, '超时应是残缚（只掷 1 次）：' + JSON.stringify(r));
+    assert(r.st === 'done' && r.how === 'free' && r.items >= 2, '25 秒内全杀应是解缚（精英表掷 2 次，每次 1 件）：' + JSON.stringify(r));
+    assert(r.late0 === 'run' && r.late === 'late' && r.lateItems >= 1 && r.lateItems < r.items + 2, '超时应是残缚（只掷 1 次，1 件）：' + JSON.stringify(r));
     return '解缚 ' + r.items + ' 件，残缚 ' + r.lateItems + ' 件';
-  });
+  }));
 
   await step('异兆「游荡者」：在巡逻段两个房间之间来回走、拴在里面；钩链打中拽 4 m、遇墙停；图腾立着时减伤 40%；分身随本体一起散；燃烧地面最多 10 块；击杀掉落', async () => {
     await encKit();
@@ -21976,7 +21990,7 @@ async function mainBody() {
     assert(Math.abs(r.hook - 4) < 0.01 && r.wallHook < 1.0, '钩链应拽 4 m、遇墙停：' + JSON.stringify(r));
     assert(r.tele === '11×1.4@0.85' && r.pulled > 3, '钩链的预警 / 打中拽人不对：' + JSON.stringify(r));
     assert(r.totems === 2 && r.dr === 0.4 && Math.abs(r.regen - 0.01) < 0.002 && r.dr2 === 0, '灰誓者的图腾 / 减伤 / 回血不对：' + JSON.stringify(r));
-    assert(r.clones === 1 && r.cloneHp === 0.3 && r.cloneXp === 0 && r.cloneGone && r.mirrorSt === 'done' && r.items >= 3, '镜影客的分身 / 击杀结算不对：' + JSON.stringify(r));
+    assert(r.clones === 1 && r.cloneHp === 0.3 && r.cloneXp === 0 && r.cloneGone && r.mirrorSt === 'done' && r.items >= 2, '镜影客的分身 / 击杀结算不对（游荡者的奖励 loot-trim 起是 2 件）：' + JSON.stringify(r));
     assert(r.cinders0 === 6 && r.cinders === 10 && r.ring === 8, '拖烬者的燃烧地面上限 / 烬环不对：' + JSON.stringify(r));
     return r.name + '，钩链 ' + r.hook + ' m（遇墙 ' + r.wallHook + ' m）';
   });
@@ -22432,7 +22446,7 @@ async function mainBody() {
     return '残影生命 ×' + r.hpK + '，掉落 ' + r.items + ' 件';
   });
 
-  await step('异兆「落烬」：房间清空后摸烬核开始；余烬预警同时 ≤ 3 个，打怪 ×3；4 块烬晶全打碎判成功并掉落；超时失败', async () => {
+  await step('异兆「落烬」：房间清空后摸烬核开始；余烬预警同时 ≤ 3 个，打怪 ×3；4 块烬晶全打碎判成功并掉落；超时失败', lootPin(async () => {
     await encKit();
     const r = await ev(() => {
       const S = G.state, P = G.player, out = {};
@@ -22501,9 +22515,9 @@ async function mainBody() {
     assert(r.sleep === 'sleep' && r.open === 'open' && r.run === 'run' && r.shards === 4, '落烬应清空房间后摸烬核开始、立 4 块烬晶：' + JSON.stringify(r));
     assert(r.maxTele >= 1 && r.maxTele <= 3, '余烬预警同时应 ≤ 3：' + JSON.stringify(r));
     assert(r.drops.length >= 1 && r.drops.every((d) => d >= 1 && Math.abs(d - Math.round(d)) < 1e-6), '余烬打怪应是 3 倍小怪一击，每一下都是整数团、没有别的伤害：' + JSON.stringify(r));
-    assert(r.st === 'done' && r.items >= 4 && r.late === 'fail' && r.gone, '落烬的成功 / 超时不对：' + JSON.stringify(r));
+    assert(r.st === 'done' && r.items >= 2 && r.late === 'fail' && r.gone, '落烬的成功 / 超时不对（精英表 2 次，每次 1 件）：' + JSON.stringify(r));
     return '预警最多 ' + r.maxTele + ' 个，打怪 ' + r.mobHit + ' 倍一击';
-  });
+  }));
 
   await step('异兆小地图：进区就画灰色六边形，走到 24 m 内换成这一种的图样（祈坛：青色十字），用过之后变暗', async () => {
     await encKit();
@@ -23897,7 +23911,7 @@ async function mainBody() {
     assert(r.spawned && r.gone && !r.crossed, '投射物应在假墙前销毁：' + JSON.stringify(r));
   });
 
-  await step('宝箱：走过去自动打开，掉落约等于一只精英，只开一次；小地图上是金色方块，打开后变暗', async () => {
+  await step('宝箱：走过去自动打开，掉落约等于一只精英，只开一次；小地图上是金色方块，打开后变暗', lootPin(async () => {
     await ev(() => T.lane());
     const r = await ev(() => {
       const P = G.player, S = G.state, W = G.world;
@@ -23938,11 +23952,11 @@ async function mainBody() {
       return { open0, still, open: c.open, items, cur, again, stats: S.stats.chests, before, after };
     });
     assert(!r.open0 && !r.still && r.open, '宝箱应在走到跟前时才打开：' + JSON.stringify(r));
-    assert(r.items === 2 && r.cur >= 1, '宝箱掉落应和精英一样（2 件装备 + 至少 1 个通货）：' + JSON.stringify(r));
+    assert(r.items === 1 && r.cur >= 1, '宝箱掉落：装备按 G.LOOT.chest（这一步定成 1 件）+ 至少 1 个通货：' + JSON.stringify(r));
     assert(r.again && r.stats === 1, '打开过的宝箱不应再掉东西：' + JSON.stringify(r));
     assert(r.before[0] > 200 && r.before[1] > 170 && r.after[0] < 190, '小地图上的宝箱应是金色、打开后变暗：' + JSON.stringify(r));
     return '掉落 ' + r.items + ' 件装备 + ' + r.cur + ' 个通货';
-  });
+  }));
 
   await step('宝箱：点一下也能打开（7 m 以内，不同时施法），远了提示走近；附近没有掉落时 F 键打开最近的宝箱', async () => {
     // zones-polish 加：点击打开和点掉落名牌一样
