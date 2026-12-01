@@ -1,0 +1,69 @@
+{
+ "name": "d01",
+ "source": {
+  "name": "enemy-drownbone-01",
+  "file": "model.glb",
+  "sha256": "582a60b564412e0c95aaa6c109371766c611516452b575492ebb64932e457682"
+ },
+ "rig": "husk",
+ "prefix": "drownbone",
+ "mat": "AIMob",
+ "glow_mat": "AIGlow",
+ "mesh": "ai_drownbone",
+ "lab": "cinder monsters-ai",
+ "tris": {
+  "hi": 2600,
+  "lo": 2000
+ },
+ "fit": {
+  "crotch": 0.47,
+  "arm_radius": 0.04
+ },
+ "shape": {
+  "inflate": 0.009,
+  "inflate_y": [
+   0.03,
+   0.85
+  ]
+ },
+ "regions": {
+  "coat": false
+ },
+ "fist": false,
+ "pack": {
+  "weld": 8
+ },
+ "colour": {
+  "grade": {
+   "sat": 0.0,
+   "post_tint": [
+    0.96,
+    0.99,
+    1.04
+   ],
+   "gain": 0.62
+  }
+ },
+ "weights": {
+  "mode": "hybrid",
+  "glb": "rigtest/unirig/enemy-drownbone-01/model_rigged.glb",
+  "sha256": "5e4320728c0c19a3b45cb525b6187c0ef777c6812fbeaae04f1023d9aecb7438",
+  "strict": [
+   "clavicle_l",
+   "clavicle_r"
+  ]
+ },
+ "ship": {
+  "files": {
+   "hi": "drownbone.glb",
+   "lo": "drownbone_lo.glb"
+  },
+  "ids": [
+   "mob-drownbone/aidrownbone_hi",
+   "mob-drownbone/aidrownbone_lo"
+  ],
+  "provenance": "provenance.json",
+  "comment": "溺骨者的 AI 生成外观（monsters-ai，d01）的来源记录。源 GLB、概念图、UniRig 的权重 GLB 都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/hero_rig.py 按 art/ai/enemy/d01.json 生成 drownbone.glb（高 / 中画质）和 drownbone_lo.glb（低画质的减面版），骨骼集合同游魂（41 根，标准名），pack-assets 打进 js/assets/mob-drownbone.js（aidrownbone_hi / aidrownbone_lo，按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。"
+ },
+ "resemblance": "a generic undead skeleton with dark waterweed strips and a torn net wrapped round the waist, bones inflated by our script to read swollen. The prompt names no game or IP; no match seen to a known game creature design, colours or emblems."
+}

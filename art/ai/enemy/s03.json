@@ -1,0 +1,219 @@
+{
+ "name": "s03",
+ "source": {
+  "name": "enemy-bronzesentry-03",
+  "file": "model.glb",
+  "sha256": "9ff7f0af46ce6f8633016f0d9038c9869de29611cc4240871702d287baeec000"
+ },
+ "mat": "AIMob",
+ "glow_mat": "AIGlow",
+ "mesh": "ai_bronzesentry",
+ "lab": "cinder monsters-ai",
+ "height": 1.9,
+ "yaw": 180,
+ "tris": {
+  "hi": 1940,
+  "lo": 1360
+ },
+ "parts": [
+  {
+   "name": "crystal",
+   "bone": "Head",
+   "box": [
+    [
+     -0.2,
+     0.2,
+     0.7,
+     1.01,
+     -0.2,
+     0.2
+    ]
+   ],
+   "tris": {
+    "hi": 120,
+    "lo": 80
+   }
+  },
+  {
+   "name": "cannon_l",
+   "bone": "upperarm_l",
+   "box": [
+    [
+     0.24,
+     0.6,
+     0.47,
+     0.66,
+     0.0,
+     0.45
+    ]
+   ],
+   "tris": {
+    "hi": 220,
+    "lo": 150
+   },
+   "turn": {
+    "pivot": [
+     0.5,
+     1.0,
+     0.28
+    ],
+    "yaw": -25
+   }
+  },
+  {
+   "name": "cannon_r",
+   "bone": "upperarm_r",
+   "box": [
+    [
+     -0.6,
+     -0.24,
+     0.47,
+     0.66,
+     0.0,
+     0.45
+    ]
+   ],
+   "tris": {
+    "hi": 220,
+    "lo": 150
+   },
+   "turn": {
+    "pivot": [
+     -0.5,
+     1.0,
+     0.28
+    ],
+    "yaw": 25
+   }
+  },
+  {
+   "name": "base",
+   "bone": "pelvis",
+   "box": [
+    [
+     -0.6,
+     0.6,
+     -0.01,
+     0.165,
+     -0.6,
+     0.6
+    ]
+   ],
+   "tris": {
+    "hi": 300,
+    "lo": 220
+   }
+  }
+ ],
+ "rest": {
+  "bone": "spine_03",
+  "tris": {
+   "hi": 1080,
+   "lo": 760
+  }
+ },
+ "bones": [
+  [
+   "pelvis",
+   null,
+   [
+    0,
+    0.31,
+    0
+   ]
+  ],
+  [
+   "spine_03",
+   "pelvis",
+   [
+    0,
+    0.36,
+    0
+   ]
+  ],
+  [
+   "neck_01",
+   "spine_03",
+   [
+    0,
+    1.33,
+    0
+   ]
+  ],
+  [
+   "Head",
+   "neck_01",
+   [
+    0,
+    1.55,
+    0
+   ]
+  ],
+  [
+   "upperarm_l",
+   "spine_03",
+   [
+    0.5,
+    1.0,
+    0.28
+   ]
+  ],
+  [
+   "upperarm_r",
+   "spine_03",
+   [
+    -0.5,
+    1.0,
+    0.28
+   ]
+  ]
+ ],
+ "colour": {
+  "grade": {
+   "tint": [
+    0.78,
+    1.0,
+    0.98
+   ],
+   "sat": 0.7,
+   "lift": 1.25
+  },
+  "regions": {
+   "base": {
+    "sat": 0.9,
+    "lift": 1.1
+   },
+   "crystal": {
+    "sat": 0.0,
+    "post_tint": [
+     0.62,
+     0.8,
+     1.35
+    ],
+    "gain": 0.85
+   }
+  }
+ },
+ "glow": [
+  {
+   "region": "part_crystal",
+   "y": [
+    1.72,
+    2.0
+   ]
+  }
+ ],
+ "ship": {
+  "files": {
+   "hi": "bronzesentry.glb",
+   "lo": "bronzesentry_lo.glb"
+  },
+  "ids": [
+   "mob-bronzesentry/aibronzesentry_hi",
+   "mob-bronzesentry/aibronzesentry_lo"
+  ],
+  "provenance": "provenance.json",
+  "comment": "铜壳哨兵的 AI 生成外观（monsters-ai，s03）的来源记录。源 GLB、概念图都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/prop_rig.py 按 art/ai/enemy/s03.json 切件（底座 / 炮塔 / 两门炮 / 晶体，各自整块绑一根骨骼，炮转到朝前）、减面、取色，生成 bronzesentry.glb（高 / 中画质）和 bronzesentry_lo.glb（低画质），pack-assets 打进 js/assets/mob-bronzesentry.js（按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。"
+ },
+ "resemblance": "a generic bronze dome turret on a stone plinth with two short cannons and a pale crystal on top, verdigris in the seams. The prompt names no game or IP; no match seen to a known game design, colours or emblems."
+}
