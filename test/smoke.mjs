@@ -21753,14 +21753,13 @@ async function mainBody() {
     return r.name + '，钩链 ' + r.hook + ' m（遇墙 ' + r.wallHook + ' m）';
   });
 
-  await step('异兆「祈坛」：按 F 激活随机一种；四种增益（疾风移速 / 出手、坚壁减伤不被拽、丰饶掉落 ×1.5、渊涌冷却 / 消耗）各自生效，到期恢复', async () => {
+  await step('异兆「祈坛」：走近自动激活随机一种；四种增益（疾风移速 / 出手、坚壁减伤不被拽、丰饶掉落 ×1.5、渊涌冷却 / 消耗）各自生效，到期恢复', async () => {
     await encKit();
     const r = await ev(() => {
       const S = G.state, P = G.player, out = {};
       const enc = EK.put('shrine', 1, 0);
-      T.tp(enc.site.x + 1.5, enc.site.z);
+      { const q = T.spotNear(enc.site.x, enc.site.z, 1.5, Math.PI / 2, [1, 2]); T.tp(q.x, q.z); }
       EK.step(0.1);
-      out.F = G.pickupNearest();
       out.used = enc.used && enc.st === 'done' && !!P.encBuff;
       out.again = G.encUse(enc);
       P.encBuff = null;
@@ -21798,13 +21797,85 @@ async function mainBody() {
       EK.done();
       return out;
     });
-    assert(r.F && r.used && !r.again, '祈坛应按 F 激活、只能用一次：' + JSON.stringify(r));
+    assert(r.used && !r.again, '祈坛应走近自动激活、只能用一次：' + JSON.stringify(r));
     assert(r.gale[0] === 25 && r.gale[1] === 15 && r.gale[2], '疾风不对（移速 +25%、攻击 / 施法速度 +15%）：' + JSON.stringify(r));
     assert(r.ward[0] === 25 && r.ward[1] === true, '坚壁不对：' + JSON.stringify(r));
     assert(Math.abs(r.surge[0] - 0.6) < 0.02 && (r.surge[2] < 4 || Math.abs(r.surge[1] - 0.5) < 0.15), '渊涌不对：' + JSON.stringify(r));
     assert(Math.abs(r.bounty[0] - 1.5) < 0.12 && Math.abs(r.bounty[1] - 1.5) < 0.12 && Math.abs(r.bounty[3] / r.bounty[2] - 1) < 0.15, '丰饶不对（物品 / 通货 ×1.5，宝石不变）：' + JSON.stringify(r));
     assert(r.expired, '增益到期没有恢复：' + JSON.stringify(r));
     return '丰饶 物品 ×' + r.bounty[0] + ' 通货 ×' + r.bounty[1];
+  });
+
+  await step('异兆「祈坛」走近激活（shrine-auto）：触发半径 2.2 m 外只感应（坛顶光 / 地上触发圈）不激活，F / 点击 / G.encUse 都不碰它；走进去激活一次（抽增益只用一次 Math.random）；用过的不再触发；倒下 / 打开面板时不触发', async () => {
+    await encKit();
+    const r = await ev(async () => {
+      G.debug.hold(true); // 模拟只由这一步推进（打开 / 关上面板那两帧主循环不跑模拟）
+      const S = G.state, P = G.player, D = G.ENCOUNTERS.shrine.p, out = { touch: D.touch, near: D.near };
+      const raf = () => new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res)));
+      let enc = EK.put('shrine', 1, 0);
+      const s = enc.site, dd = () => +Math.hypot(P.x - s.x, P.z - s.z).toFixed(2);
+      // 半径外（2.8–4 m）：醒来、感应，不激活
+      let q = T.spotNear(s.x, s.z, 3.3, Math.PI / 2, [2.8, 4]);
+      T.tp(q.x, q.z);
+      EK.step(0.5);
+      out.outD = dd();
+      out.out = { live: enc.live, used: !!enc.used, buff: !!P.encBuff, near: +(enc.near || 0).toFixed(2), vis: !!(enc.prop && enc.prop.orb.visible) };
+      // F（拾取 / 互动）、点击、G.encUse、触屏 F 键的判定：都不碰祈坛
+      out.F = G.pickupNearest();
+      out.nearest = !!G.encNearest(9);
+      out.at = !!G.encAt(s.x, s.z - 0.35);
+      out.click = G.clickEnc(enc);
+      out.use = G.encUse(enc);
+      out.afterF = !!enc.used || !!P.encBuff;
+      // 倒下时不触发（只推异兆这一步，不跑死亡流程）
+      q = T.spotNear(s.x, s.z, 1.4, Math.PI / 2, [0.9, 2]);
+      T.tp(q.x, q.z);
+      out.inD = dd();
+      P.dead = true;
+      G.updateEncounters(1 / 60);
+      P.dead = false;
+      out.dead = !!enc.used;
+      // 打开面板（模拟暂停）时不触发
+      G.ui.open('map');
+      await raf();
+      out.paused = S.paused;
+      G.updateEncounters(1 / 60);
+      out.panel = !!enc.used;
+      G.ui.close();
+      await raf();
+      // 走进去：激活一次，抽增益只用一次 Math.random（和以前按 F 时一样）
+      const mr = Math.random;
+      let n = 0;
+      Math.random = function () { n++; return mr.apply(this, arguments); };
+      try {
+        G.updateEncounters(1 / 60);
+      } finally {
+        Math.random = mr;
+      }
+      out.rnd = n;
+      EK.step(0.05); // 道具动画（坛顶的光收起）在 W.update 里
+      out.on = { used: !!enc.used, st: enc.st, buff: P.encBuff && P.encBuff.id, near: enc.near, vis: enc.prop.orb.visible };
+      // 用过的：站着不走、走开再回来都不再触发
+      P.encBuff = null;
+      G.computeStats();
+      EK.step(0.5);
+      q = T.spotNear(s.x, s.z, 8, Math.PI / 2, [6, 12]);
+      T.tp(q.x, q.z);
+      EK.step(0.2);
+      q = T.spotNear(s.x, s.z, 1.4, Math.PI / 2, [0.9, 2]);
+      T.tp(q.x, q.z);
+      EK.step(0.5);
+      out.again = !!P.encBuff;
+      EK.done();
+      return out;
+    });
+    assert(r.touch === 2.2 && r.near === 4.4, '祈坛的触发 / 感应半径应是 2.2 / 4.4 m：' + JSON.stringify(r));
+    assert(r.outD > r.touch && r.outD < r.near && r.out.live && !r.out.used && !r.out.buff && r.out.near > 0 && r.out.near < 1 && r.out.vis, '半径外应只感应、不激活：' + JSON.stringify(r));
+    assert(r.F === false && !r.nearest && !r.at && r.click === false && r.use === false && !r.afterF, 'F / 点击 / G.encUse 不应激活祈坛：' + JSON.stringify(r));
+    assert(r.inD <= r.touch && !r.dead && r.paused && !r.panel, '倒下 / 打开面板时不应触发：' + JSON.stringify(r));
+    assert(r.on.used && r.on.st === 'done' && ['gale', 'ward', 'bounty', 'surge'].includes(r.on.buff) && r.on.near === 0 && !r.on.vis && r.rnd === 1, '走进半径应激活一次（只用一次 Math.random）：' + JSON.stringify(r));
+    assert(!r.again, '用过的祈坛不应再触发：' + JSON.stringify(r));
+    return '半径 ' + r.touch + ' m · ' + r.outD + ' m 处感应 ' + r.out.near + ' · ' + r.inD + ' m 激活「' + r.on.buff + '」';
   });
 
   await step('异兆「试锋」：跨过门口的符文开始（站在门洞里不算），3 波 5 / 6 / 6（第 3 波 2 只精英），小室里的怪拴在房间里；打完按剩余时间评级；离开小室超过 4 秒弃权，没清掉的怪散掉', async () => {
@@ -21899,11 +21970,11 @@ async function mainBody() {
       out.quit = Object.assign(bar(), { how: enc.how });
       // 祈坛：醒来时写一次用法（这次游戏同一种只写一次）
       enc = EK.put('shrine', 1, 0);
-      T.tp(enc.site.x + 2, enc.site.z);
+      { const q = T.spotNear(enc.site.x, enc.site.z, 5, Math.PI / 2, [4.5, 8]); T.tp(q.x, q.z); } // 站在触发半径（2.2 m）外：走近就激活，激活后事件条写增益
       EK.step(0.2);
       await raf();
-      out.hint = bar();
-      G.ui.encNote({ kind: 'shrine', txt: '走近按 F 激活', st: 'hint', once: true });
+      out.hint = Object.assign(bar(), { used: !!enc.used });
+      G.ui.encNote({ kind: 'shrine', txt: '走近即可获得一种增益', st: 'hint', once: true });
       out.notes = G.ui.encNotes().filter((n) => n.startsWith('shrine:hint')).length;
       EK.done();
       // 空药剂：图标抖一下（每次按），拾取记录写一行（60 秒内只一次）
@@ -21944,7 +22015,7 @@ async function mainBody() {
     });
     assert(r.go.st === 'run' && r.go.on && r.go.name === '试锋' && r.go.txt === r.go.want, '试锋开始时事件条应先写目标句：' + JSON.stringify(r.go));
     assert(r.quit.how === 'quit' && r.quit.on && r.quit.mode === 'fail' && r.quit.txt === '弃权', '弃权应写在事件条上（灰）：' + JSON.stringify(r.quit));
-    assert(r.hint.on && r.hint.name === '祈坛' && r.hint.txt.includes('激活') && r.hint.mode === 'hint' && r.notes === 1, '祈坛的用法应只写一次：' + JSON.stringify(r));
+    assert(r.hint.on && r.hint.name === '祈坛' && r.hint.txt.includes('走近') && !/F/.test(r.hint.txt) && !r.hint.used && r.hint.mode === 'hint' && r.notes === 1, '祈坛的用法应只写一次（走近即可，不提按 F）：' + JSON.stringify(r));
     assert(r.flask.join() === 'false,false' && r.deny && r.feed.length === 1 && r.feed[0].includes('生命药剂空了'), '空药剂：图标抖一下、拾取记录只写一行：' + JSON.stringify(r));
     assert(r.lvl.cur === r.lvl.want && r.lvl.queued === 0 && r.lvl.n === 1, '连升两级应只有一条 toast、天赋点加在一起：' + JSON.stringify(r.lvl));
     assert(/还剩 2 盏/.test(r.pinSub), '余烛殿倒下应在死亡遮罩上写还剩几盏魂灯：' + r.pinSub);
@@ -31442,6 +31513,48 @@ async function touchSteps() {
     await frames(3);
     assert(!bad.length, bad.length + ' 处不合格：' + bad.slice(0, 6).join(' ｜ '));
     return n + ' 个画面，' + seen.join('，');
+  });
+  await step('触屏：祈坛走近自动激活（shrine-auto）——半径外感应时互动键 F 不出现，走进 2.2 m 激活一次，用过之后 F 也不出现', async () => {
+    await touchPage();
+    const a = await ev(() => {
+      // 同 D4 异兆那几步的 EK.put（encKit 在 mainBody 里，这里够不着）：进区并强制放一个祈坛
+      const S = G.state, P = G.player;
+      for (let k = 0; k < 8; k++) {
+        G.debug.zoneSeed(900 + k * 13);
+        G.enterZone(1, 0);
+        G.rollEncounters(S.zone, 0, ['shrine']);
+        if (S.enc.length) break;
+      }
+      G.debug.zoneSeed(null);
+      T.clearLoot();
+      const enc = S.enc[0], s = enc.site;
+      window.__shr = enc;
+      const q = T.spotNear(s.x, s.z, 3.3, Math.PI / 2, [2.8, 4]);
+      T.tp(q.x, q.z);
+      G.debug.step(0.5);
+      return { live: enc.live, used: !!enc.used, near: +(enc.near || 0).toFixed(2), d: +Math.hypot(P.x - s.x, P.z - s.z).toFixed(2) };
+    });
+    await frames(3);
+    const fa = await ev(() => ({ f: G.touch.state().f, on: document.getElementById('t-f').classList.contains('on') }));
+    const b = await ev(() => {
+      const P = G.player, enc = window.__shr, s = enc.site;
+      const q = T.spotNear(s.x, s.z, 1.4, Math.PI / 2, [0.9, 2]);
+      T.tp(q.x, q.z);
+      G.debug.step(0.1);
+      return { used: !!enc.used, buff: !!P.encBuff, d: +Math.hypot(P.x - s.x, P.z - s.z).toFixed(2) };
+    });
+    await frames(3);
+    const fb = await ev(() => ({ f: G.touch.state().f, on: document.getElementById('t-f').classList.contains('on') }));
+    await ev(() => {
+      delete window.__shr;
+      G.player.encBuff = null;
+      G.computeStats();
+      G.enterZone(0, 0);
+      T.clearLoot();
+    });
+    assert(a.live && !a.used && a.near > 0 && a.d > 2.2 && !fa.f && !fa.on, '触屏：半径外应只感应、互动键不出现：' + JSON.stringify({ a, fa }));
+    assert(b.used && b.buff && b.d <= 2.2 && !fb.f && !fb.on, '触屏：走进半径应自动激活、互动键不出现：' + JSON.stringify({ b, fb }));
+    return a.d + ' m 感应 ' + a.near + '，' + b.d + ' m 激活';
   });
   // 接下来的界面布局（uiSteps）：整套跑时由 main() 按 ui-t1 / ui-t2 / ui-desk 三块接着跑；--touch 时在这之后跑，见文件末尾
 }
