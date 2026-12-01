@@ -1,0 +1,380 @@
+{
+ "_comment": "渊铠卫的 AI 生成外观（monsters-ai，a03）的来源记录。源 GLB、概念图、UniRig 的权重 GLB 都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/hero_rig.py 按 art/ai/enemy/a03.json 生成 abyssguard.glb（高 / 中画质）和 abyssguard_lo.glb（低画质的减面版），骨骼集合同游魂（41 根，标准名），pack-assets 打进 js/assets/mob-abyssguard.js（aiabyssguard_hi / aiabyssguard_lo，按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。",
+ "source": {
+  "name": "enemy-abyssguard-03",
+  "file": "models/enemy-abyssguard-03/model.glb",
+  "sha256": "dd8d3be1d64370a50ac9a68d5a25a0dced698d91fa03d499010fc31780649dfc",
+  "committed": false,
+  "concept_image": {
+   "file": "models/enemy-abyssguard-03/concept.png",
+   "sha256": "4702a394e151b7e9fd4bc23f1228cf48aa08440a940df168197d3e2de139d1de",
+   "committed": false,
+   "use": "没有用（只用源 GLB 的反照率）"
+  }
+ },
+ "generation": {
+  "prompt": "full body, standing straight, A-pose, arms held clearly away from the body (about 30-45 degrees), open hands, legs straight and slightly apart, facing the viewer, not crouching, not in a fighting stance, a tall broad armoured warrior with adult human proportions and a small head (about one seventh of the height), full suit of heavy angular dark iron armour in charcoal grey with lighter grey edge highlights (not black), a closed helmet with a narrow eye slit, deep red-orange glowing light visible only inside the narrow gaps between the armour plates and in the eye slit, a large tall rectangular dark iron tower shield with a simple raised rim held on the left forearm away from the body, the right hand open and empty, thick armoured boots, a short tattered dark red cloth tabard hanging from the belt, single creature, symmetric, A-pose or rest pose, plain white background, stylized low-poly toon game character, clean flat colour blocks, soft simple shading, matte, mid-tone colours (not black), original design, no text, no logos, no emblems, no effects, no fire, no sparks, no background",
+  "negative_prompt": null,
+  "seed": 2355,
+  "text_to_image": {
+   "model": "Z-Image Turbo",
+   "weights": [
+    "z_image_turbo_int8_convrot.safetensors",
+    "qwen_3_4b_fp8_mixed.safetensors",
+    "ae.safetensors"
+   ]
+  },
+  "image_to_3d": {
+   "model": "TRELLIS.2",
+   "weights": [
+    "birefnet.safetensors",
+    "dino_v3_L_naf_fp32.safetensors",
+    "moge_2_vitl_normal_fp16.safetensors",
+    "trellis_2_int8_convrot.safetensors",
+    "trellis_2_shape_vae_bf16.safetensors",
+    "trellis_2_texture_vae_bf16.safetensors"
+   ]
+  },
+  "target_faces": 60000,
+  "texture_size": 1024,
+  "comfyui_version": "0.43.0",
+  "generated_at": "2026-12-01T03:07:19-0800",
+  "comfyui": {
+   "repo": "https://github.com/Comfy-Org/ComfyUI",
+   "release": "v0.43.0 (windows portable, nvidia)",
+   "commit": "426f5eea52a7ece1dd599fff4cb6cd1f352ddd24",
+   "license": "GPL-3.0"
+  },
+  "nodes": "全部是 ComfyUI 内置节点（comfy_extras/nodes_trellis2.py、nodes_bg_removal.py、nodes_mesh_postprocess.py），没有自定义节点",
+  "nvdiffrast": "未安装、未使用",
+  "weight_sources": {
+   "birefnet.safetensors": {
+    "hf": "Comfy-Org/BiRefNet",
+    "rev": "884af709e9b795d89dafbf97f29c8d6a2386f5c6",
+    "base": "ZhengPeng7/BiRefNet",
+    "license": "MIT"
+   },
+   "dino_v3_L_naf_fp32.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "Meta DINOv3 ViT-L（Comfy-Org 转换）",
+    "license": "DINOv3 License (https://ai.meta.com/resources/models-and-libraries/dinov3-license/)"
+   },
+   "moge_2_vitl_normal_fp16.safetensors": {
+    "hf": "Comfy-Org/MoGe",
+    "rev": "1484985258ba7ef45c314144fcf0e90924ffbf44",
+    "base": "Ruicheng MoGe-2 ViT-L（normal 版）",
+    "license": "MIT"
+   },
+   "trellis_2_int8_convrot.safetensors": {
+    "hf": "Comfy-Org/TRELLIS.2",
+    "rev": "430a9d09b2416687018c8fe8edced2ad4858a439",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "trellis_2_shape_vae_bf16.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "trellis_2_texture_vae_bf16.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "z_image_turbo_int8_convrot.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Tongyi-MAI/Z-Image-Turbo",
+    "license": "Apache-2.0"
+   },
+   "qwen_3_4b_fp8_mixed.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Qwen3-4B (Z-Image Turbo 文本编码器)",
+    "license": "Apache-2.0"
+   },
+   "ae.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Z-Image Turbo VAE",
+    "license": "Apache-2.0"
+   }
+  }
+ },
+ "licences": {
+  "outputs": "组件的许可证都不限制生成物（见 cinder-ai-src/README.md 和 game-workspace notes/ai3d/licence-audit.md）；DINOv3 License 要求注明 Built with DINOv3",
+  "tools_only": "ComfyUI GPL-3.0、UniRig 内嵌的 michelangelo GPL-3.0 只在本地当工具跑，不随游戏分发"
+ },
+ "skinning": {
+  "file": "rigtest/unirig/enemy-abyssguard-03/model_rigged.glb",
+  "sha256": "96254fc2d1a35aa0abebe75c17349fbd1a1f6aa6494b1a03b75fdb57e58b209a",
+  "committed": false,
+  "tool": "UniRig（skin-only，使用 monsters-ai / devbox 拟合的骨架）",
+  "unirig": {
+   "repo": "https://github.com/VAST-AI-Research/UniRig",
+   "commit": "6793c6640ff01c8fb389f3993434124bb43d2933",
+   "license": "MIT（内嵌 michelangelo 为 GPL-3.0，仅本地当工具运行）",
+   "windows_patch": "PR #70（HurtzDonutStudios，提交 bc95f6e，未合并）：flash_attn 换成 PyTorch SDPA、Windows DLL 路径、CPU 回退；全文见 scripts/unirig_pr70_windows.patch"
+  },
+  "weights": {
+   "hf": "VAST-AI/UniRig",
+   "revision": "36842e2b5947e9e60f89275b83208c8e74071c63",
+   "file": "skin/articulation-xl/model.ckpt",
+   "sha256": "9d40cf42fb9d4c10d8b373d9f4f557c6fbbc5ebacae7ae6b3dce5a0d8a18bc33",
+   "license": "MIT"
+  },
+  "params": {
+   "seed": 12345,
+   "faces_target_count": 50000,
+   "voxel_skin": {
+    "grid": 196,
+    "backend": "open3d（没装 pyrender）"
+   },
+   "precision": "bf16-mixed"
+  }
+ },
+ "processing": {
+  "tool": "art/ai/hero_rig.py + art/ai/hero_fit.py + art/ai/glbw.py",
+  "blender": "5.2.4 LTS",
+  "numpy": "2.3.4",
+  "mode": "hybrid",
+  "spec": {
+   "name": "a03",
+   "source": {
+    "name": "enemy-abyssguard-03",
+    "file": "model.glb",
+    "sha256": "dd8d3be1d64370a50ac9a68d5a25a0dced698d91fa03d499010fc31780649dfc"
+   },
+   "rig": "husk",
+   "prefix": "abyssguard",
+   "mat": "AIMob",
+   "glow_mat": "AIGlow",
+   "mesh": "ai_abyssguard",
+   "lab": "cinder monsters-ai",
+   "tris": {
+    "hi": 2920,
+    "lo": 1940
+   },
+   "fit": {
+    "arm_radius": 0.07,
+    "gap_l": [
+     0.13,
+     0.17
+    ],
+    "gap_r": [
+     0.14,
+     0.17
+    ],
+    "gap_band": [
+     0.56,
+     0.62
+    ],
+    "arm_ymin": 0.46,
+    "shoulder_drop": 0.07
+   },
+   "parts": [
+    {
+     "name": "shield",
+     "bone": "hand_r",
+     "box": [
+      [
+       -0.5,
+       -0.17,
+       0.1,
+       0.62,
+       0.03,
+       0.5
+      ],
+      [
+       -0.5,
+       -0.3,
+       0,
+       0.62,
+       -0.5,
+       0.5
+      ],
+      [
+       -0.5,
+       -0.17,
+       0.1,
+       0.45,
+       -0.5,
+       0.5
+      ],
+      [
+       -0.5,
+       -0.2,
+       0,
+       0.1,
+       -0.5,
+       0.5
+      ]
+     ],
+     "tris": {
+      "hi": 300,
+      "lo": 200
+     },
+     "not": [
+      [
+       -0.27,
+       -0.1,
+       0.545,
+       0.7,
+       -0.5,
+       0.5
+      ]
+     ]
+    }
+   ],
+   "regions": {
+    "coat": false
+   },
+   "fist": false,
+   "pack": {
+    "weld": 8
+   },
+   "colour": {
+    "grade": {
+     "sat": 0.8,
+     "post_tint": [
+      0.9,
+      0.96,
+      1.08
+     ],
+     "lift": 1.08
+    }
+   },
+   "glow": [
+    {
+     "not_region": [
+      "part_shield",
+      "Head",
+      "neck_01"
+     ],
+     "val": [
+      0,
+      0.12
+     ],
+     "darkest": 0.5,
+     "set": [
+      190,
+      58,
+      24
+     ]
+    },
+    {
+     "region": [
+      "Head"
+     ],
+     "hue": [
+      0.95,
+      0.06
+     ],
+     "sat": 0.5,
+     "val": [
+      0.25,
+      1
+     ]
+    }
+   ],
+   "weights": {
+    "mode": "hybrid",
+    "glb": "rigtest/unirig/enemy-abyssguard-03/model_rigged.glb",
+    "sha256": "96254fc2d1a35aa0abebe75c17349fbd1a1f6aa6494b1a03b75fdb57e58b209a",
+    "strict": [
+     "clavicle_l",
+     "clavicle_r"
+    ]
+   },
+   "ship": {
+    "files": {
+     "hi": "abyssguard.glb",
+     "lo": "abyssguard_lo.glb"
+    },
+    "ids": [
+     "mob-abyssguard/aiabyssguard_hi",
+     "mob-abyssguard/aiabyssguard_lo"
+    ],
+    "provenance": "provenance.json",
+    "comment": "渊铠卫的 AI 生成外观（monsters-ai，a03）的来源记录。源 GLB、概念图、UniRig 的权重 GLB 都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/hero_rig.py 按 art/ai/enemy/a03.json 生成 abyssguard.glb（高 / 中画质）和 abyssguard_lo.glb（低画质的减面版），骨骼集合同游魂（41 根，标准名），pack-assets 打进 js/assets/mob-abyssguard.js（aiabyssguard_hi / aiabyssguard_lo，按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。"
+   },
+   "resemblance": "a generic dark-iron armoured knight with a closed slit helmet, layered plates, a short dark-red tabard and a tall kite shield with a plain chevron (no emblem). The prompt names no game or IP; no match seen to a known game character design, colours or emblems."
+  },
+  "shape": null,
+  "fit": {
+   "height": 1.9,
+   "scale": 1.899433,
+   "offset": [
+    -0.032677,
+    0.950936,
+    0.03745
+   ]
+  },
+  "decimate": {
+   "hi": {
+    "target": 2620,
+    "tris": 2619,
+    "ratio": 0.04895,
+    "source_tris": 53524
+   },
+   "hi_shield": {
+    "target": 300,
+    "tris": 296,
+    "ratio": 0.040359,
+    "source_tris": 6690
+   },
+   "lo": {
+    "target": 1740,
+    "tris": 1722,
+    "ratio": 0.032147,
+    "source_tris": 53524
+   },
+   "lo_shield": {
+    "target": 200,
+    "tris": 199,
+    "ratio": 0.027153,
+    "source_tris": 6690
+   }
+  },
+  "weights": {
+   "hi": {
+    "band": 0,
+    "force": 300,
+    "mismatch": 106,
+    "kept": 785,
+    "strict": 47
+   },
+   "lo": {
+    "band": 0,
+    "force": 195,
+    "mismatch": 58,
+    "kept": 509,
+    "strict": 25
+   }
+  },
+  "coat": {
+   "hi": {
+    "faces": 0,
+    "split": 0
+   },
+   "lo": {
+    "faces": 0,
+    "split": 0
+   }
+  },
+  "fist": null
+ },
+ "outputs": {
+  "abyssguard.glb": "659c51b235fbd0eb39b9de822273e017ceccf8ad277eb74e9368161733a7cc43",
+  "abyssguard_lo.glb": "44fc4d57f0a88bbb1422a677953641488a41b423e089d1f81c606f5ee7d1a60f"
+ },
+ "resemblance": "a generic dark-iron armoured knight with a closed slit helmet, layered plates, a short dark-red tabard and a tall kite shield with a plain chevron (no emblem). The prompt names no game or IP; no match seen to a known game character design, colours or emblems.",
+ "not_committed_note": "概念图 concept.png、源 GLB、UniRig 的权重 GLB 只在私有的 cinder-ai-src 里",
+ "ids": [
+  "mob-abyssguard/aiabyssguard_hi",
+  "mob-abyssguard/aiabyssguard_lo"
+ ]
+}

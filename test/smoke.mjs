@@ -1752,6 +1752,64 @@ async function mainBody() {
     return '着地滑动 ' + Object.entries(r.slip).map(([k, v]) => k + ' ' + v.toFixed(3)).join('，') + ' 米 / 秒；倒地位移 ' + r.death.map((d) => d.disp.toFixed(3)).join(' / ') + ' 米；蓄力前腿抬 ' + r.wind.front.map((v) => v.toFixed(2)).join(' / ') + ' 米';
   });
 
+  await step('新怪（monsters-ai）：余烬投手 / 溺骨者 / 渊铠卫 / 铜壳哨兵 / 雷鬣 / 冰壳蟾 / 熔岩蠕虫的模型包按需加载（启动时不加载）、包没到先借外观后原地换、按画质挑档、动作齐全、面数在预算内', async () => {
+    const r = await ev(async () => {
+      const W = G.world, A = G.assets, kinds = W.mobKinds(), lo = W.quality() === 'low';
+      const out = { kinds, q: W.quality(), boot: {}, info: {}, ents: {}, swap: null, errs: [] };
+      const charsModels = Object.keys(((window.CA_ASSETS || {}).chars || {}).models || {});
+      for (const k of kinds) {
+        const pack = W.mobModelInfo(k).pack;
+        out.boot[k] = { known: A.known(pack), loaded: A.settled([pack]) || A.loading(pack), inChars: charsModels.includes('ai' + k + '_hi') || charsModels.includes('ai' + k + '_lo'), def: G.MOBS[k] && G.MOBS[k].ai };
+      }
+      // 包没到时借外观：先建一只余烬投手（借游魂的骨架），包到了以后闲着的时候原地换成自己的模型
+      const early = W.makeMob('emberthrower', 0xff8844, false);
+      W.setEnt(early, 0, 0, 0);
+      const before = early.rig.cModel;
+      await W.mobNeed(kinds);
+      const queued = !!early.swapTo;
+      for (let f = 0; f < 3; f++) W.animEnt(early, 1 / 60, false);
+      out.swap = { before, queued, after: early.rig.cModel, pending: !!early.swapTo };
+      W.removeEnt(early);
+      for (const k of kinds) {
+        out.info[k] = W.mobModelInfo(k);
+        const e = W.makeMob(k, 0xff8844, false);
+        W.setEnt(e, 0, 0, 0);
+        const clips = Object.keys(e.rig.clips);
+        let nan = 0;
+        try {
+          for (const c of ['windup', 'attack', 'broken', 'blink', 'appear', 'death']) {
+            if (!e.rig.clips[c]) continue;
+            W.play(e, c, c === 'windup' ? { dur: 0.5 } : undefined);
+            for (let f = 0; f < 12; f++) W.animEnt(e, 1 / 60, false);
+            for (let i = 0; i < e.out.length; i++) if (!Number.isFinite(e.out[i])) nan++;
+          }
+        } catch (err) {
+          out.errs.push(k + ': ' + err.message);
+        }
+        out.ents[k] = { model: e.rig.cModel, tris: e.rig.tris, clips: ['windup', 'attack', 'broken', 'death', 'stagger'].filter((c) => clips.includes(c)), nan, std: e.rig.cPose && e.rig.cPose.md.std };
+        W.removeEnt(e);
+      }
+      return out;
+    });
+    assert(!r.errs.length, '播动作出错：' + r.errs.join(' / '));
+    assert(r.kinds.sort().join() === 'abyssguard,bronzesentry,drownbone,emberthrower,icetoad,lavaworm,stormhyena', '新怪的种类不对：' + r.kinds);
+    for (const k of r.kinds) {
+      const b = r.boot[k], i = r.info[k], e = r.ents[k];
+      assert(b.known && !b.loaded && !b.inChars, k + '：模型包应当登记了、但启动时没有加载、也不在 chars 包里：' + JSON.stringify(b));
+      assert(['melee', 'ranged', 'slam', 'blink'].includes(b.def), k + '：AI 类型应当是现有的一种：' + b.def);
+      assert(i.hi && i.lo && i.hi.tris <= 3000 && i.lo.tris <= 2000 && i.lo.tris < i.hi.tris, k + '：两档模型的面数不对：' + JSON.stringify([i.hi && i.hi.tris, i.lo && i.lo.tris]));
+      assert(i.hi.bones.join() === i.lo.bones.join(), k + '：两档的骨骼不是同一组');
+      assert(e.model === 'ai' + k + (r.q === 'low' ? '_lo' : '_hi'), k + '：没有按画质用对的那一档：' + e.model + '（画质 ' + r.q + '）');
+      assert(['emberthrower', 'drownbone', 'abyssguard', 'bronzesentry'].indexOf(k) < 0 || e.std === 'std', k + '：骨骼不是标准名');
+      assert(['windup', 'attack', 'broken', 'death'].every((c) => e.clips.includes(c)), k + '：动作不全：' + e.clips);
+      assert(e.nan === 0, k + '：姿态里有 NaN');
+      // 面数（含眼睛等附加零件）：高档 ≤ 3000 + 附件、低档 ≤ 2000 + 附件
+      assert(e.tris <= (r.q === 'low' ? 2000 : 3000) + 64, k + '：实体面数超预算：' + e.tris);
+    }
+    assert(r.swap.before === (r.q === 'low' ? 'aihusk_lo' : 'aihusk_hi') && r.swap.queued && r.swap.after === 'aiemberthrower' + (r.q === 'low' ? '_lo' : '_hi') && !r.swap.pending, '包没到时没有先借游魂外观再原地换：' + JSON.stringify(r.swap));
+    return r.kinds.map((k) => k + ' ' + r.info[k].hi.tris + '/' + r.info[k].lo.tris + ' 实体 ' + r.ents[k].tris).join('，');
+  });
+
   await step('镜头与远程怪：脚下能看到 7.5 以上、头顶 9.5 以上（卡通风格的近镜头）；屏幕下方画面外的喷吐者先走进画面再开火', async () => {
     const r = await ev(() => {
       T.arena();

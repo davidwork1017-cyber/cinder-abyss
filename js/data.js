@@ -2392,6 +2392,21 @@
     phaser: { name: '隙影', hp: 26, dmg: 10, speed: 4.4, r: 0.55, range: 12, windup: 0.45, cd: 2.6, xp: 1.5, ai: 'blink', mass: 0.8, poise: 90, h: 2.3 },
     // 陨角兽：中距离刨地蓄力（地上亮一条冲锋道），然后沿直线猛冲；撞墙会晕一下。贴身时用角顶
     charger: { name: '陨角兽', hp: 70, dmg: 16, speed: 4.2, r: 0.85, range: 10, windup: 0.8, cd: 3.6, xp: 2.0, ai: 'charge', mass: 1.8, poise: 130, h: 2.2 },
+    // 区域重做的新怪（monsters-ai，AI 生成的外观；模型按需加载，见 world.js 的 AI_MOB）。行动都用现有的 AI 类型
+    // 余烬投手（灰烬荒原）：远程，往人脚下扔余烬，和喷吐者同一档
+    emberthrower: { name: '余烬投手', hp: 24, dmg: 10, speed: 4.0, r: 0.5, range: 12, windup: 0.5, cd: 2.4, xp: 1.3, ai: 'ranged', mass: 0.8, poise: 90, h: 1.7 },
+    // 溺骨者（霜骨沼泽）：近战，泡胀的骨架，比游魂慢、耐打一点
+    drownbone: { name: '溺骨者', hp: 34, dmg: 8, speed: 4.4, r: 0.55, range: 1.8, windup: 0.4, cd: 1.2, xp: 1.1, ai: 'melee', mass: 1.1, poise: 100, h: 2.2 },
+    // 渊铠卫（烬渊深处）：近战，举盾砸人，慢而重
+    // 铜壳哨兵（雷鸣遗迹）：不会走的机关，从雷晶上打电弹；皮厚、推不动
+    bronzesentry: { name: '铜壳哨兵', hp: 30, dmg: 11, speed: 0, r: 0.75, range: 13, windup: 0.6, cd: 2.6, xp: 1.4, ai: 'ranged', mass: 4, poise: 130, h: 1.9 },
+    abyssguard: { name: '渊铠卫', hp: 40, dmg: 10, speed: 3.8, r: 0.6, range: 2.0, windup: 0.55, cd: 1.5, xp: 1.5, ai: 'melee', mass: 1.5, poise: 120, h: 2.4 },
+    // 雷鬣（雷鸣遗迹）：近战，成群扑咬，快而脆
+    stormhyena: { name: '雷鬣', hp: 22, dmg: 6, speed: 6.0, r: 0.65, range: 1.9, windup: 0.3, cd: 1.0, xp: 0.9, ai: 'melee', mass: 0.9, poise: 90, h: 1.5 },
+    // 冰壳蟾（霜骨沼泽）：重型，蹲下蓄力、跳起来砸地（和巨躯同一种砸地，预警圈沿用）
+    icetoad: { name: '冰壳蟾', hp: 90, dmg: 16, speed: 3.2, r: 1.0, range: 2.6, windup: 0.9, cd: 2.4, xp: 2.4, ai: 'slam', mass: 2.0, poise: 140, sturdy: true, h: 1.5 },
+    // 熔岩蠕虫（烬渊深处）：钻地挪位（= 隙影的闪身，落点先亮预警环），冒出来喷火弹
+    lavaworm: { name: '熔岩蠕虫', hp: 32, dmg: 10, speed: 3.6, r: 0.85, range: 11, windup: 0.5, cd: 2.8, xp: 1.6, ai: 'blink', mass: 2.5, poise: 110, h: 1.2 },
   };
   // 首领生命比 v1 高约 12%：补偿破绽易伤与处决，战斗时长大致不变
   G.BOSSES = {

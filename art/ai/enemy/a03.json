@@ -1,0 +1,162 @@
+{
+ "name": "a03",
+ "source": {
+  "name": "enemy-abyssguard-03",
+  "file": "model.glb",
+  "sha256": "dd8d3be1d64370a50ac9a68d5a25a0dced698d91fa03d499010fc31780649dfc"
+ },
+ "rig": "husk",
+ "prefix": "abyssguard",
+ "mat": "AIMob",
+ "glow_mat": "AIGlow",
+ "mesh": "ai_abyssguard",
+ "lab": "cinder monsters-ai",
+ "tris": {
+  "hi": 2920,
+  "lo": 1940
+ },
+ "fit": {
+  "arm_radius": 0.07,
+  "gap_l": [
+   0.13,
+   0.17
+  ],
+  "gap_r": [
+   0.14,
+   0.17
+  ],
+  "gap_band": [
+   0.56,
+   0.62
+  ],
+  "arm_ymin": 0.46,
+  "shoulder_drop": 0.07
+ },
+ "parts": [
+  {
+   "name": "shield",
+   "bone": "hand_r",
+   "box": [
+    [
+     -0.5,
+     -0.17,
+     0.1,
+     0.62,
+     0.03,
+     0.5
+    ],
+    [
+     -0.5,
+     -0.3,
+     0,
+     0.62,
+     -0.5,
+     0.5
+    ],
+    [
+     -0.5,
+     -0.17,
+     0.1,
+     0.45,
+     -0.5,
+     0.5
+    ],
+    [
+     -0.5,
+     -0.2,
+     0,
+     0.1,
+     -0.5,
+     0.5
+    ]
+   ],
+   "tris": {
+    "hi": 300,
+    "lo": 200
+   },
+   "not": [
+    [
+     -0.27,
+     -0.1,
+     0.545,
+     0.7,
+     -0.5,
+     0.5
+    ]
+   ]
+  }
+ ],
+ "regions": {
+  "coat": false
+ },
+ "fist": false,
+ "pack": {
+  "weld": 8
+ },
+ "colour": {
+  "grade": {
+   "sat": 0.8,
+   "post_tint": [
+    0.9,
+    0.96,
+    1.08
+   ],
+   "lift": 1.08
+  }
+ },
+ "glow": [
+  {
+   "not_region": [
+    "part_shield",
+    "Head",
+    "neck_01"
+   ],
+   "val": [
+    0,
+    0.12
+   ],
+   "darkest": 0.5,
+   "set": [
+    190,
+    58,
+    24
+   ]
+  },
+  {
+   "region": [
+    "Head"
+   ],
+   "hue": [
+    0.95,
+    0.06
+   ],
+   "sat": 0.5,
+   "val": [
+    0.25,
+    1
+   ]
+  }
+ ],
+ "weights": {
+  "mode": "hybrid",
+  "glb": "rigtest/unirig/enemy-abyssguard-03/model_rigged.glb",
+  "sha256": "96254fc2d1a35aa0abebe75c17349fbd1a1f6aa6494b1a03b75fdb57e58b209a",
+  "strict": [
+   "clavicle_l",
+   "clavicle_r"
+  ]
+ },
+ "ship": {
+  "files": {
+   "hi": "abyssguard.glb",
+   "lo": "abyssguard_lo.glb"
+  },
+  "ids": [
+   "mob-abyssguard/aiabyssguard_hi",
+   "mob-abyssguard/aiabyssguard_lo"
+  ],
+  "provenance": "provenance.json",
+  "comment": "渊铠卫的 AI 生成外观（monsters-ai，a03）的来源记录。源 GLB、概念图、UniRig 的权重 GLB 都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/hero_rig.py 按 art/ai/enemy/a03.json 生成 abyssguard.glb（高 / 中画质）和 abyssguard_lo.glb（低画质的减面版），骨骼集合同游魂（41 根，标准名），pack-assets 打进 js/assets/mob-abyssguard.js（aiabyssguard_hi / aiabyssguard_lo，按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。"
+ },
+ "resemblance": "a generic dark-iron armoured knight with a closed slit helmet, layered plates, a short dark-red tabard and a tall kite shield with a plain chevron (no emblem). The prompt names no game or IP; no match seen to a known game character design, colours or emblems."
+}

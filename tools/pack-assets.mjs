@@ -135,6 +135,12 @@ for (const [name, pk] of Object.entries(manifest.packs)) {
         }
   // 角色模型（GLB，由 tools/convert-chars.mjs 生成）：游戏端同步解析，不经过 assets.js 的布景烘焙
   for (const [k, rel] of Object.entries(pk.chars || {})) data.models[k] = fs.readFileSync(path.join(root, 'assets', rel)).toString('base64');
+  // 新怪的模型（monsters-ai，mob-<种> 包）：和 chars 包的角色模型一样是 GLB 原文，游戏端 world.js 的 cModel 同步解析；
+  // 放在 mobs 表里（不叫 models：assets.js 会把 models 当布景件解析），包按需加载（world.js 的 mobNeed）
+  if (pk.mobs) {
+    data.mobs = {};
+    for (const [k, rel] of Object.entries(pk.mobs)) data.mobs[k] = fs.readFileSync(path.join(root, 'assets', rel)).toString('base64');
+  }
   // 特效贴图（PNG，由 tools/gen-vfx-textures.mjs 生成）：游戏端 js/vfx.js 当 data URI 用
   if (pk.images) {
     data.img = {};
@@ -147,7 +153,7 @@ for (const [name, pk] of Object.entries(manifest.packs)) {
   index.packs[name] = { file: 'js/assets/' + name + '.js', bytes: body.length };
   if (pk.with) index.packs[name].with = pk.with; // 依赖包：游戏要这个包时连带加载（zone-ash 带上 kit-ash，摆放表的 packs 不用改）
   total += body.length;
-  console.log(name.padEnd(12), (body.length / 1024).toFixed(0) + ' KB', Object.keys(data.tex).join(' '), Object.keys(data.models).length ? Object.keys(data.models).length + ' 个模型' : '', data.geo ? Object.keys(data.geo).length + ' 个预烘焙几何体' : '', data.boss ? '首领 ' + Object.keys(data.boss).join(' ') : '', data.img ? Object.keys(data.img).join(' ') : '');
+  console.log(name.padEnd(12), (body.length / 1024).toFixed(0) + ' KB', Object.keys(data.tex).join(' '), Object.keys(data.models).length ? Object.keys(data.models).length + ' 个模型' : '', data.geo ? Object.keys(data.geo).length + ' 个预烘焙几何体' : '', data.boss ? '首领 ' + Object.keys(data.boss).join(' ') : '', data.img ? Object.keys(data.img).join(' ') : '', data.mobs ? '新怪 ' + Object.keys(data.mobs).join(' ') : '');
 }
 fs.writeFileSync(
   path.join(outDir, 'index.js'),
