@@ -6751,7 +6751,7 @@
         setSw('镜头震动', '大招落地、挨重击时镜头晃一下', o.shake !== false, 'data-tact="opt" data-opt="shake"')) +
       // sfx-synth：声音。滑条拖动时立即生效（onMenuInput），松手才存档
       setGrp('声音', setSw('静音', '关掉所有声音', !!o.mute, 'data-tact="opt" data-opt="mute"') + SET_VOL.map((v) => setRow(v[1], v[2], volSlider(v[0]))).join('') +
-        setRow('音乐来源', o.musicSrc === 'gen' ? '游戏现场合成的音乐' : '做好的乐曲，没载好时先放现场合成的', setSeg(SET_MSRC, o.musicSrc === 'gen' ? 'gen' : 'rec', 'musicsrc', 'v'))) +
+        setRow('音乐来源', o.musicSrc === 'gen' ? '游戏实时生成的音乐' : '做好的乐曲，没加载好时先用实时生成的', setSeg(SET_MSRC, o.musicSrc === 'gen' ? 'gen' : 'rec', 'musicsrc', 'v'))) +
       (menu.title ? '' : setGrp('角色', setDelRow())) +
       '</div>' +
       (touchOn() ? '<p class="m-note">设置会存进存档；触屏的几项只存在这台设备上。</p>' + setDevRow() : '<p class="m-note">设置会存进存档。</p>')
@@ -6787,7 +6787,7 @@
   function menuCredits() {
     return (
       '<div class="m-credits">' + CREDITS.map((c) => '<div class="m-cr"><b>' + c[0] + '</b><span>' + c[1] + ' · CC0</span></div>').join('') + '</div>' +
-      '<p class="m-note">以上素材均以 CC0 授权公开，在此致谢。渲染用 three.js r186（MIT 许可）。部分场景模型由 AI 根据我们的文字描述生成，经脚本处理后使用。标题画面和各区的背景音乐由 AI（ACE-Step 1.5）根据我们的文字描述生成，经剪辑后使用；没载好时先放游戏现场合成的音乐。其余美术、音乐、音效与玩法均为原创。</p>'
+      '<p class="m-note">以上素材均以 CC0 授权公开，在此致谢。渲染用 three.js r186（MIT 许可）。部分场景模型由 AI 根据我们的文字描述生成，经脚本处理后使用。标题画面和各区的背景音乐由 AI（ACE-Step 1.5）根据我们的文字描述生成，经剪辑后使用；没加载好时先用游戏实时生成的音乐。其余美术、音乐、音效与玩法均为原创。</p>'
     );
   }
   const MENU_VIEW = {

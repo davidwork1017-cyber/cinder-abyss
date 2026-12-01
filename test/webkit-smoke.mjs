@@ -211,7 +211,7 @@ await step('录制音乐（music-ai / music-zones）：灰烬荒原载好后由�
   });
   assert(r.parts.join() === 'false,true' && !r.bad.length && r.n >= 44, '录制音乐没接上，或解码后没对齐：' + JSON.stringify(r));
   const ds = Object.values(r.d);
-  return '放的是 ' + r.fmt + ' @' + r.rate + ' Hz；解了 ' + r.n + ' 次，都对齐；AAC 比清单短 ' + Math.min(...ds) + '…' + Math.max(...ds) + ' 帧';
+  return '放的是 ' + r.fmt + ' @' + r.rate + ' Hz；解了 ' + r.n + ' 次，都对齐；AAC 比清单短 ' + -Math.max(...ds) + '–' + -Math.min(...ds) + ' 帧';
 });
 
 await step('触屏：按住主攻放出左键技能（每帧记下出手），点翻滚就滚', async () => {
