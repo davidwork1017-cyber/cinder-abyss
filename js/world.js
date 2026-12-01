@@ -3664,9 +3664,15 @@
     const pr = terrPrep(spec);
     let h = CELL;
     // 内存上限：sd + sdShot 每区不超过约 6.4 MB（zones-polish：区域加长到 ×1.6，原 4 MB / 50 万格；ash 的外接框到 205 × 170 m，0.25 m 格距约 60 万格）
-    while (((pr.x1 - pr.x0) / h + 1) * ((pr.z1 - pr.z0) / h + 1) > (pr.hasShotCut ? 800000 : 1600000)) h *= 2;
+    // map-big：spec.shotSplit 的区（大开放图）超了 80 万格时不把两张网格一起放粗，只把挡子弹的 sdShot 放到 2 倍格距（可走的 sd 照旧 0.25 m，
+    // sd 自己不超过 130 万格）：两张加起来还在 6.4 MB 以内。别的区不受影响
+    const cellsAt = (hh) => ((pr.x1 - pr.x0) / hh + 1) * ((pr.z1 - pr.z0) / hh + 1);
+    let hs = 0;
+    if (spec.shotSplit && pr.hasShotCut && !pr.outsideShot && cellsAt(h) > 800000 && cellsAt(h) <= 1300000) hs = h * 2;
+    else while (cellsAt(h) > (pr.hasShotCut ? 800000 : 1600000)) h *= 2;
     const x0 = pr.x0, z0 = pr.z0;
     const nx = Math.ceil((pr.x1 - x0) / h) + 1, nz = Math.ceil((pr.z1 - z0) / h) + 1;
+    let shotG = null;
     const sd = new Float32Array(nx * nz).fill(SD_LO);
     for (const r of pr.rp) stampMax(sd, nx, nz, x0, z0, h, r.p, r.box, 4);
     let sdShot = sd;
@@ -3677,10 +3683,19 @@
       } else {
         // 区域外面是岩壁 / 墙：挡子弹的 sd = max(房间, 透弹挖空的图元)，不在任何房间里的虚空 / 深水 / 熔岩也能飞过去（owner 决定 2；
         // zones-integrate：原来只是「不算透弹挖空的房间 sd」，abyss / rift 得把虚空再登记成房间才飞得过）
-        sdShot = sd.slice();
-        for (const c of pr.cp) if (c.shot) stampMax(sdShot, nx, nz, x0, z0, h, c.p, c.box, 4);
+        if (hs) {
+          // 粗一倍的挡子弹网格：房间重新盖一遍（同 sd 的做法），再盖透弹挖空
+          const snx = Math.ceil((pr.x1 - x0) / hs) + 1, snz = Math.ceil((pr.z1 - z0) / hs) + 1;
+          sdShot = new Float32Array(snx * snz).fill(SD_LO);
+          for (const r of pr.rp) stampMax(sdShot, snx, snz, x0, z0, hs, r.p, r.box, 4);
+          for (const c of pr.cp) if (c.shot) stampMax(sdShot, snx, snz, x0, z0, hs, c.p, c.box, 4);
+          shotG = { x0, z0, nx: snx, nz: snz, h: hs, inv: 1 / hs, band: hs * Math.SQRT1_2 * pr.lip + 0.01 };
+        } else {
+          sdShot = sd.slice();
+          for (const c of pr.cp) if (c.shot) stampMax(sdShot, nx, nz, x0, z0, h, c.p, c.box, 4);
+        }
       }
-      for (const c of pr.cp) if (!c.shot) stampCut(sdShot, nx, nz, x0, z0, h, c.p, c.box);
+      for (const c of pr.cp) if (!c.shot) stampCut(sdShot, shotG ? shotG.nx : nx, shotG ? shotG.nz : nz, x0, z0, shotG ? shotG.h : h, c.p, c.box);
     }
     for (const c of pr.cp) stampCut(sd, nx, nz, x0, z0, h, c.p, c.box);
     const tSd = performance.now();
@@ -3734,7 +3749,7 @@
       }
     }
     const map = {
-      h, inv: 1 / h, x0, z0, nx, nz, sd, sdShot,
+      h, inv: 1 / h, x0, z0, nx, nz, sd, sdShot, shotG,
       h2, mx, mz, room, haz, hazAny, mat: null, edges: null,
       band: h * Math.SQRT1_2 * pr.lip + 0.01, // 网格值离阈值不到这么多时改用精确求值（双线性对 1-Lipschitz 函数的误差上限 ≈ 0.71 格）
       pr, graph: roomGraph(spec),
@@ -3911,11 +3926,12 @@
         const fx = (x - m.x0) * m.inv, fz = (z - m.z0) * m.inv;
         if (!(fx >= 0 && fz >= 0 && fx < m.nx - 1 && fz < m.nz - 1)) return pad <= SD_HI;
       }
-      const s = gridAt(m, m.sdShot, x, z);
+      const sg = m.shotG || m; // map-big：挡子弹的网格可能粗一倍（自己的格距和误差带）
+      const s = gridAt(sg, m.sdShot, x, z);
       if (s > gridAt(m, m.sd, x, z) + 1e-4) {
         const e = s - pad;
-        if (e > m.band) return true;
-        if (e < -m.band) return false;
+        if (e > sg.band) return true;
+        if (e < -sg.band) return false;
         return exactSd(m.pr, x, z, true) >= pad;
       }
     }
@@ -4528,7 +4544,7 @@
       packs: z.packs.map((p) => ({ room: p.room, kind: p.kind || 'pack', x: r2(p.x), z: r2(p.z) })),
       chests: z.chests.map((c) => ({ room: c.room, x: r2(c.x), z: r2(c.z) })),
       arena: { room: z.arena.room, x: r2(z.arena.x), z: r2(z.arena.z), bossR: z.bossR, door: z.bossDoor },
-      grid: { nx: z.map.nx, nz: z.map.nz, h: z.map.h, ms: r2(z.map.ms), bytes: z.map.sd.byteLength * (z.map.sdShot === z.map.sd ? 1 : 2) + z.map.room.byteLength * 2 },
+      grid: { nx: z.map.nx, nz: z.map.nz, h: z.map.h, ms: r2(z.map.ms), bytes: z.map.sd.byteLength + (z.map.sdShot === z.map.sd ? 0 : z.map.sdShot.byteLength) + z.map.room.byteLength * 2 },
       hash: specHash(z.spec),
     };
   };

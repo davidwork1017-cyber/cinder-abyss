@@ -50,6 +50,16 @@
     check: { box: 290, areaMin: 9000, areaMax: 30000, gap: 0, packStart: 18 },
   };
   W.openCfg = OPEN;
+  // 每区的配置（data.js 的 G.OPEN_ZONES[区 id]）盖在 OPEN 上：尺寸、屏障、营地数、精英上限、小首领名册……没写的照 OPEN
+  const cfgFor = (def) => Object.assign({}, OPEN, (G.OPEN_ZONES && def && G.OPEN_ZONES[def.id]) || {});
+  W.openCfgFor = cfgFor;
+  // 小首领：场子记录（spec.open.minis 的一项）→ 名册里的那一条（G.MINI_BOSS）
+  const miniDefOf = (zone, m) => {
+    const C = cfgFor(zone && zone.def), ros = C.minis && C.minis.roster;
+    const id = ros ? ros[m.pick % ros.length] : null;
+    return id && G.MINI_BOSS && G.MINI_BOSS[id] ? Object.assign({ id }, G.MINI_BOSS[id]) : null;
+  };
+  const miniDef = (m) => miniDefOf(W.zone, m);
 
   // ---------- 小工具 ----------
   const v2 = (x, z) => ({ x, z });
@@ -112,8 +122,10 @@
   }
 
   // ---------- 生成器 ----------
+  let curCheck = OPEN.check;
   function openGen(R, def) {
     installHooks();
+    curCheck = Object.assign({}, OPEN.check, cfgFor(def).check || {});
     const sub = (R() * 4294967296) >>> 0;
     let last = null;
     for (let att = 0; att < 40; att++) {
@@ -124,7 +136,8 @@
     }
     throw new Error('open: 40 次都没摆成（' + last + '）');
   }
-  openGen.check = OPEN.check;
+  // 校验阈值跟着这一区的配置走（validateSpec 在 openGen 之后读）
+  Object.defineProperty(openGen, 'check', { get: () => curCheck });
   // 调试：从种子起 n 次尝试的失败原因统计
   W.openDiag = function (seed, n) {
     const out = {};
@@ -139,10 +152,11 @@
   function openTry(R, def) {
     const rnd = (a, b) => a + R() * (b - a);
     const fail = (why) => ({ ok: false, why });
-    const FW = rnd(OPEN.fw[0], OPEN.fw[1]), FH = rnd(OPEN.fh[0], OPEN.fh[1]);
+    const C = cfgFor(def);
+    const FW = rnd(C.fw[0], C.fw[1]), FH = rnd(C.fh[0], C.fh[1]);
     const X0 = -FW / 2, X1 = FW / 2, Z0 = -FH / 2, Z1 = FH / 2;
     // 1. 撒点（抖动网格）
-    const cols = Math.round(FW / OPEN.sp), rows = Math.round(FH / OPEN.sp), cw = FW / cols, ch = FH / rows;
+    const cols = Math.round(FW / C.sp), rows = Math.round(FH / C.sp), cw = FW / cols, ch = FH / rows;
     const sites = [];
     for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) sites.push(v2(X0 + (i + 0.5 + (R() - 0.5) * 0.62) * cw, Z0 + (j + 0.5 + (R() - 0.5) * 0.62) * ch));
     const N = sites.length;
@@ -152,7 +166,7 @@
       for (let j = 0; j < N; j++) {
         if (j === i) continue;
         const o = sites[j];
-        if (Math.abs(o.x - s.x) > OPEN.sp * 3 || Math.abs(o.z - s.z) > OPEN.sp * 3) continue;
+        if (Math.abs(o.x - s.x) > C.sp * 3 || Math.abs(o.z - s.z) > C.sp * 3) continue;
         const nx = o.x - s.x, nz = o.z - s.z, c = nx * (s.x + o.x) * 0.5 + nz * (s.z + o.z) * 0.5;
         const q = clipPoly(P, T, nx, nz, c, j);
         P = q.P;
@@ -175,7 +189,7 @@
     }
     const nbrs = (i) => {
       const out = [];
-      for (const e of edges.values()) if (e.len >= OPEN.minEdge && (e.a === i || e.b === i)) out.push(e.a === i ? e.b : e.a);
+      for (const e of edges.values()) if (e.len >= C.minEdge && (e.a === i || e.b === i)) out.push(e.a === i ? e.b : e.a);
       return out;
     };
     const sideSeg = (c, tag) => {
@@ -183,7 +197,7 @@
       return null;
     };
     // 3. 起点格（南边）和首领格（北边）
-    const tx = (R() < 0.5 ? -1 : 1) * rnd(0.12, 0.32) * FW; // 起点偏一侧
+    const tx = (R() < 0.5 ? -1 : 1) * rnd((C.startX || [0.12, 0.32])[0], (C.startX || [0.12, 0.32])[1]) * FW; // 起点偏一侧
     let sc = null, sSeg = null, best = 1e9;
     for (const c of cells) {
       const s = sideSeg(c, -1);
@@ -192,7 +206,7 @@
       if (v < best) (best = v), (sc = c), (sSeg = s);
     }
     if (!sc) return fail('没有起点格');
-    const bx = -Math.sign(tx) * rnd(0.12, 0.34) * FW; // 首领在对侧：斜穿整张图
+    const bx = (C.bossSide === 'same' ? 1 : -1) * Math.sign(tx) * rnd((C.bossX || [0.12, 0.34])[0], (C.bossX || [0.12, 0.34])[1]) * FW; // 首领在对侧：斜穿整张图（bossSide 'same'：和起点同侧，中间的关口在对侧，路线走成 S 形）
     let bc = null, bSeg = null;
     best = 1e9;
     for (const c of cells) {
@@ -208,7 +222,7 @@
       while (q.length) {
         const u = q.pop();
         for (const e of edges.values()) {
-          if (e.block || e.len < OPEN.minEdge || (e.a !== u && e.b !== u)) continue;
+          if (e.block || e.len < C.minEdge || (e.a !== u && e.b !== u)) continue;
           const v = e.a === u ? e.b : e.a;
           if (!cells[v].alive || seen.has(v)) continue;
           seen.add(v);
@@ -222,13 +236,16 @@
     const interior = (c) => c.T.every((t) => t >= 0);
     // 中间的岩台：离场地中心越近越先挑（带随机），路线绕着它们编成几股；五分之一挑贴边的，边线更碎
     // 熔岩河的中线先定（起点和首领中间）：河两岸 14 m 内不挑岩台，留出开阔的河岸和架桥的地方
-    const zt = (sc.site.z + bc.site.z) / 2 + rnd(-0.08, 0.08) * FH;
-    const ctrW = (c) => Math.hypot(c.site.x / FW, c.site.z / FH) + R() * 0.3 + (Math.abs(c.site.z - zt) < 14 ? 0.8 : 0);
+    // 屏障（C.bars）：每道一条从西到东的线，at = 场地纵深的几成（没写 at：起点和首领中间，原来那条熔岩河）
+    const BARS = (C.bars || [{ kind: 'lava', hw: C.river, cross: [2, 3] }]).map((b) => Object.assign({}, b, { zt: b.at == null ? (sc.site.z + bc.site.z) / 2 + rnd(-0.08, 0.08) * FH : Z0 + b.at * FH + rnd(-0.03, 0.03) * FH }));
+    const nearBar = (z, m) => BARS.some((b) => Math.abs(z - b.zt) < m);
+    const pullH = C.bars ? C.barPull || 170 : FH;
+    const ctrW = (c) => Math.hypot(c.site.x / FW, c.site.z / FH) + R() * 0.3 + (nearBar(c.site.z, 14) ? 0.8 : 0);
     const inner = cells.filter(interior).map((c) => ({ id: c.id, w: ctrW(c) })).sort((a, b) => a.w - b.w).map((q) => q.id);
     const edge = L.shuffleR(cells.filter((c) => !interior(c)).map((c) => c.id), R);
     const order = [];
     while (inner.length || edge.length) order.push(...(R() < 0.2 && edge.length ? edge.splice(0, 1) : inner.length ? inner.splice(0, 1) : edge.splice(0, 1)));
-    let nMesa = Math.round(N * OPEN.mesa);
+    let nMesa = Math.round(N * C.mesa);
     for (const id of order) {
       if (nMesa <= 0) break;
       if (keep.has(id)) continue;
@@ -292,72 +309,102 @@
       }
     }
     const touches = (e, id) => e.a === id || e.b === id;
-    // 6. 熔岩河：西 → 东，大致在起点和首领中间，不贴起点 / 首领格
+    // 6. 屏障：熔岩河（lava，2–3 座石桥）/ 崖壁（cliff，一个关口，在起点对侧）。都沿 Voronoi 边从西到东，靠着自己的 zt，
+    //    不贴起点 / 首领格，几道之间不共用顶点（不相交）
     const noise = new Map();
     for (const e of edges.values()) noise.set(e, rnd(0.75, 1.35));
-    const rv = vPath([...verts.values()].filter((v) => onSide(v.p, 'W')), (v) => onSide(v.p, 'E'), (e, A, B) => {
-      if (touches(e, sc.id) || touches(e, bc.id)) return Infinity;
-      if (!cells[e.a].alive && !cells[e.b].alive) return e.len * 2.2; // 岩台里面：贵，让河从可走的地上过（才有地方架桥）
-      const mz = (A.p.z + B.p.z) / 2;
-      return e.len * noise.get(e) * (1 + (4 * Math.abs(mz - zt)) / FH);
-    });
-    if (!rv || rv.length < 5) return fail('熔岩河找不到路');
-    const rEdges = rv.filter((s) => s.e).map((s) => s.e);
-    // 过河点：两座桥，都在河长 10–90% 之间、两边都可走、边长 ≥ 8 m，相隔 ≥ 河长的 22%
-    const rLen = rEdges.reduce((a, e) => a + e.len, 0);
-    let acc = 0;
-    const cand = [];
-    for (const e of rEdges) {
-      const mid = (acc + e.len / 2) / rLen;
-      acc += e.len;
-      if (!cells[e.a].alive || !cells[e.b].alive || e.len < 8 || mid < 0.1 || mid > 0.9) continue;
-      // 两头的格子除了这座桥还得有别的出口（不在河上的边、邻居活着），不然桥头是死路
-      const exits = (id) => nbrs(id).filter((j) => j !== (e.a === id ? e.b : e.a) && cells[j].alive && rEdges.indexOf(edges.get(eKey(id, j))) < 0).length;
-      if (exits(e.a) < 1 || exits(e.b) < 1) continue;
-      cand.push({ e, mid });
+    const barV = new Set(), cross = [], gateSide = -Math.sign(tx);
+    for (const B of BARS) {
+      const rv = vPath([...verts.values()].filter((v) => onSide(v.p, 'W') && !barV.has(v.k)), (v) => onSide(v.p, 'E'), (e, A, Bv) => {
+        if (touches(e, sc.id) || touches(e, bc.id) || e.bar || barV.has(Bv.k)) return Infinity;
+        if (!cells[e.a].alive && !cells[e.b].alive) return e.len * 2.2; // 岩台里面：贵，让河从可走的地上过（才有地方架桥）
+        const mz = (A.p.z + Bv.p.z) / 2;
+        return e.len * noise.get(e) * (1 + (4 * Math.abs(mz - B.zt)) / pullH);
+      });
+      if (!rv || rv.length < 5) return fail(B.kind + ' 找不到路');
+      const rEdges = rv.filter((q) => q.e).map((q) => q.e);
+      for (const e of rEdges) e.bar = B;
+      for (const q of rv) barV.add(q.v.k);
+      // 过屏障的点：河长 10–90% 之间、两边都可走、边长够；两头的格子除了这里还得有别的出口（不在屏障上的边、邻居活着），不然桥头是死路
+      const rLen = rEdges.reduce((acc0, e) => acc0 + e.len, 0);
+      let acc = 0;
+      const cand = [];
+      for (const e of rEdges) {
+        const mid = (acc + e.len / 2) / rLen;
+        acc += e.len;
+        if (!cells[e.a].alive || !cells[e.b].alive || e.len < 8 || mid < 0.1 || mid > 0.9) continue;
+        const exits = (id) => nbrs(id).filter((j) => j !== (e.a === id ? e.b : e.a) && cells[j].alive && !edges.get(eKey(id, j)).bar).length;
+        if (exits(e.a) < 1 || exits(e.b) < 1) continue;
+        cand.push({ e, mid });
+      }
+      let picks;
+      if (B.kind === 'cliff') {
+        // 关口：在起点对侧（离中线 ≥ 10% 场地宽，没有就只要在对侧），路线才走成 S 形
+        let cg = cand.filter((q) => ((q.e.p0.x + q.e.p1.x) / 2) * gateSide >= (C.gateX || 0.1) * FW);
+        if (!cg.length) cg = cand.filter((q) => ((q.e.p0.x + q.e.p1.x) / 2) * gateSide > 0);
+        if (!cg.length) return fail('崖壁没有关口');
+        picks = [cg[Math.floor(R() * cg.length)].e];
+      } else {
+        // side 'start'：石桥都在起点那一半（场地中线往对侧最多 4%），和对侧的关口错开，路线再横穿一次（Z 字）
+        const cs = B.side === 'start' ? cand.filter((q) => ((q.e.p0.x + q.e.p1.x) / 2) * Math.sign(tx) >= -0.04 * FW) : cand;
+        const pairs = [];
+        for (let i = 0; i < cs.length; i++) for (let j = i + 1; j < cs.length; j++) if (cs[j].mid - cs[i].mid >= (B.side ? 0.12 : 0.18)) pairs.push([cs[i].e, cs[j].e]);
+        if (!pairs.length) return fail(cand.length ? '两座桥太近' : '熔岩河没有过河点');
+        picks = pairs[Math.floor(R() * pairs.length)].slice();
+        // 第三座桥（有地方就架）：离前两座都 ≥ 18%，路线才编得成三股
+        const m3 = (e) => cand.find((q) => q.e === e).mid;
+        const third = cs.filter((q) => picks.every((b) => Math.abs(q.mid - m3(b)) >= 0.18));
+        if ((B.cross ? B.cross[1] : 3) >= 3 && third.length && R() < 0.85) picks.push(third[Math.floor(R() * third.length)].e);
+      }
+      for (const e of rEdges) e.block = picks.indexOf(e) >= 0 ? null : B.kind;
+      for (const e of picks) {
+        if (B.kind === 'cliff') e.gate = true;
+        else e.bridge = true;
+      }
+      // 折线：顶点链 + 两头伸出场地，平滑
+      const rp = rv.map((q) => v2(q.v.p.x, q.v.p.z));
+      rp.unshift(v2(rp[0].x - 8, rp[0].z));
+      rp.push(v2(rp[rp.length - 1].x + 8, rp[rp.length - 1].z));
+      B.rs = chaikin(rp, 2);
+      B.picks = picks;
+      cross.push(...picks);
     }
-    const pairs = [];
-    for (let i = 0; i < cand.length; i++) for (let j = i + 1; j < cand.length; j++) if (cand[j].mid - cand[i].mid >= 0.18) pairs.push([cand[i].e, cand[j].e]);
-    if (!pairs.length) return fail(cand.length ? '两座桥太近' : '熔岩河没有过河点');
-    const bridges = pairs[Math.floor(R() * pairs.length)].slice();
-    // 第三座桥（有地方就架）：离前两座都 ≥ 18%，路线才编得成三股
-    const m3 = (e) => cand.find((q) => q.e === e).mid;
-    const third = cand.filter((q) => bridges.every((b) => Math.abs(q.mid - m3(b)) >= 0.18));
-    if (third.length && R() < 0.85) bridges.push(third[Math.floor(R() * third.length)].e);
-    for (const e of rEdges) e.block = bridges.indexOf(e) >= 0 ? null : 'lava';
-    for (const e of bridges) e.bridge = true;
-    // 河的折线：顶点链 + 两头伸出场地，平滑
-    const rp = rv.map((s) => v2(s.v.p.x, s.v.p.z));
-    rp.unshift(v2(rp[0].x - 8, rp[0].z));
-    rp.push(v2(rp[rp.length - 1].x + 8, rp[rp.length - 1].z));
-    const rs = chaikin(rp, 2);
+    const bridges = cross; // 所有过屏障的点（石桥 + 关口）：两头的格子不能抬、不能没
     // 7. 岩脊：从一块岩台或东西场地边伸进来 3–5 条边（不碰河、起点、首领格）
-    const rvSet = new Set(rv.map((s) => s.v.k));
-    const ridgeSrc = [...verts.values()].filter((v) => !rvSet.has(v.k) && (v.adj.some((a) => !cells[a.e.a].alive || !cells[a.e.b].alive) || onSide(v.p, 'W') || onSide(v.p, 'E')) && Math.abs(v.p.z - zt) > 22);
-    let ridge = null;
-    for (let t = 0; t < 30 && !ridge; t++) {
-      const s0 = ridgeSrc[Math.floor(R() * ridgeSrc.length)];
-      if (!s0) break;
-      const chain = [s0], used = [];
-      let cur = s0;
-      const want = 3 + Math.floor(R() * 3);
-      for (let k = 0; k < want; k++) {
-        const opts = cur.adj.filter((a) => !rvSet.has(a.to.k) && chain.indexOf(a.to) < 0 && cells[a.e.a].alive && cells[a.e.b].alive && !a.e.block && !touches(a.e, sc.id) && !touches(a.e, bc.id) && a.e.len >= 6);
-        if (!opts.length) break;
-        const a = opts[Math.floor(R() * opts.length)];
-        chain.push(a.to);
-        used.push(a.e);
-        cur = a.to;
+    const rvSet = barV;
+    const ridges = [];
+    for (let nr = 0; nr < (C.ridges == null ? 1 : C.ridges); nr++) {
+      const ridgeSrc = [...verts.values()].filter((v) => !rvSet.has(v.k) && (v.adj.some((a) => !cells[a.e.a].alive || !cells[a.e.b].alive) || onSide(v.p, 'W') || onSide(v.p, 'E')) && !nearBar(v.p.z, 22) && !ridges.some((rg) => rg.pts.some((p) => Math.hypot(p.x - v.p.x, p.z - v.p.z) < 30)));
+      let ridge = null;
+      for (let t = 0; t < 30 && !ridge; t++) {
+        const s0 = ridgeSrc[Math.floor(R() * ridgeSrc.length)];
+        if (!s0) break;
+        const chain = [s0], used = [];
+        let cur = s0;
+        const want = 3 + Math.floor(R() * 3);
+        for (let k = 0; k < want; k++) {
+          const opts = cur.adj.filter((a) => !rvSet.has(a.to.k) && chain.indexOf(a.to) < 0 && cells[a.e.a].alive && cells[a.e.b].alive && !a.e.block && !touches(a.e, sc.id) && !touches(a.e, bc.id) && a.e.len >= 6);
+          if (!opts.length) break;
+          const a = opts[Math.floor(R() * opts.length)];
+          chain.push(a.to);
+          used.push(a.e);
+          cur = a.to;
+        }
+        if (used.length < 3) continue;
+        for (const e of used) e.block = 'ridge';
+        const seen = aliveConnected();
+        if (cells.some((c) => c.alive && !seen.has(c.id))) {
+          for (const e of used) e.block = null;
+          continue;
+        }
+        ridge = { pts: chain.map((v) => v2(v.p.x, v.p.z)), edges: used };
       }
-      if (used.length < 3) continue;
-      for (const e of used) e.block = 'ridge';
-      const seen = aliveConnected();
-      if (cells.some((c) => c.alive && !seen.has(c.id))) {
-        for (const e of used) e.block = null;
-        continue;
+      if (ridge) {
+        ridges.push(ridge);
+        for (const p of ridge.pts) rvSet.add(vk(p));
       }
-      ridge = { pts: chain.map((v) => v2(v.p.x, v.p.z)), edges: used };
     }
+    const ridge = ridges[0] || null;
     // 8. 连通 + 死路：到不了的格子抬成岩台；只剩一扇门的格子（死路）最多留 1 个（放宝箱），其余抬成岩台
     for (let it = 0; it < 40; it++) {
       const seen = aliveConnected();
@@ -371,11 +418,11 @@
       }
       const deg = (id) => nbrs(id).filter((j) => cells[j].alive && !edges.get(eKey(id, j)).block).length;
       const dead = cells.filter((c) => c.alive && c !== sc && c !== bc && deg(c.id) <= 1);
-      if (dead.length > OPEN.deadMax) {
+      if (dead.length > C.deadMax) {
         // 留离起点最远的 deadMax 个（宝箱）。其余：先把旁边的一段岩脊打开（成了山口）；
         // 是石桥一头的格子不能抬（桥就断了），这一次作废；别的抬成岩台
         dead.sort((a, b) => dist(b.site, sc.site) - dist(a.site, sc.site));
-        for (const c of dead.slice(OPEN.deadMax)) {
+        for (const c of dead.slice(C.deadMax)) {
           const rEdge = [...edges.values()].find((e) => e.block === 'ridge' && (e.a === c.id || e.b === c.id) && cells[e.a === c.id ? e.b : e.a].alive);
           if (rEdge) {
             rEdge.block = null;
@@ -396,39 +443,42 @@
     if (bridges.some((e) => !cells[e.a].alive || !cells[e.b].alive)) return fail('石桥一头被抬成了岩台');
     // 9. 挖空（障碍）
     const cuts = [], feats = [];
-    // 熔岩河：分段的 path（每段 ≤ 5 个点），桥的位置断开
-    const rhw = rs.map(() => rnd(OPEN.river[0], OPEN.river[1]));
-    const sAt = [0];
-    for (let i = 1; i < rs.length; i++) sAt.push(sAt[i - 1] + dist(rs[i], rs[i - 1]));
-    const gaps = bridges.map((e) => {
-      const m = v2((e.p0.x + e.p1.x) / 2, (e.p0.z + e.p1.z) / 2);
-      let bi = 0, bd = 1e9, bt = 0;
-      for (let i = 0; i + 1 < rs.length; i++) {
-        const a = rs[i], b = rs[i + 1], ex = b.x - a.x, ez = b.z - a.z, l2 = ex * ex + ez * ez;
-        let t = l2 > 0 ? ((m.x - a.x) * ex + (m.z - a.z) * ez) / l2 : 0;
-        t = Math.max(0, Math.min(1, t));
-        const d = Math.hypot(m.x - a.x - ex * t, m.z - a.z - ez * t);
-        if (d < bd) (bd = d), (bi = i), (bt = t);
-      }
-      const s = sAt[bi] + bt * (sAt[bi + 1] - sAt[bi]);
-      const a = rs[bi], b = rs[bi + 1], ang = Math.atan2(b.x - a.x, b.z - a.z) + Math.PI / 2;
-      const hw = rhw[bi];
-      const cx = a.x + (b.x - a.x) * bt, cz = a.z + (b.z - a.z) * bt;
-      e.door = v2(cx, cz);
-      feats.push({ kind: 'bridge', x: cx, z: cz, ang, len: 2 * hw + 2.6, w: OPEN.bridgeW });
-      const gh = OPEN.bridgeW / 2 + hw + 0.4; // path 的端头是半径 hw 的圆帽：缺口两边各让出 hw
-      return [s - gh, s + gh];
-    });
-    const atS = (s) => {
-      for (let i = 0; i + 1 < rs.length; i++) {
-        if (s <= sAt[i + 1] || i === rs.length - 2) {
-          const t = (s - sAt[i]) / Math.max(1e-6, sAt[i + 1] - sAt[i]);
-          return { p: [rs[i].x + (rs[i + 1].x - rs[i].x) * t, rs[i].z + (rs[i + 1].z - rs[i].z) * t], hw: rhw[i] + (rhw[i + 1] - rhw[i]) * t };
+    // 屏障：分段的 path（每段 ≤ 5 个点），过点（桥 / 关口）的位置断开。熔岩河挖熔岩、崖壁挖岩石
+    let nLava = 0;
+    for (const B of BARS) {
+      const rs = B.rs, lava = B.kind !== 'cliff', gapW = lava ? C.bridgeW : C.passW || 8;
+      const rhw = rs.map(() => rnd((B.hw || C.river)[0], (B.hw || C.river)[1]));
+      const sAt = [0];
+      for (let i = 1; i < rs.length; i++) sAt.push(sAt[i - 1] + dist(rs[i], rs[i - 1]));
+      const gaps = B.picks.map((e) => {
+        const m = v2((e.p0.x + e.p1.x) / 2, (e.p0.z + e.p1.z) / 2);
+        let bi = 0, bd = 1e9, bt = 0;
+        for (let i = 0; i + 1 < rs.length; i++) {
+          const a = rs[i], b = rs[i + 1], ex = b.x - a.x, ez = b.z - a.z, l2 = ex * ex + ez * ez;
+          let t = l2 > 0 ? ((m.x - a.x) * ex + (m.z - a.z) * ez) / l2 : 0;
+          t = Math.max(0, Math.min(1, t));
+          const d = Math.hypot(m.x - a.x - ex * t, m.z - a.z - ez * t);
+          if (d < bd) (bd = d), (bi = i), (bt = t);
         }
-      }
-      return null;
-    };
-    {
+        const s = sAt[bi] + bt * (sAt[bi + 1] - sAt[bi]);
+        const a = rs[bi], b = rs[bi + 1], ang = Math.atan2(b.x - a.x, b.z - a.z) + Math.PI / 2;
+        const hw = rhw[bi];
+        const cx = a.x + (b.x - a.x) * bt, cz = a.z + (b.z - a.z) * bt;
+        e.door = v2(cx, cz);
+        if (lava) feats.push({ kind: 'bridge', x: cx, z: cz, ang, len: 2 * hw + 2.6, w: C.bridgeW });
+        else feats.push({ kind: 'pass', x: cx, z: cz, ang, w: gapW, hw });
+        const gh = gapW / 2 + hw + 0.4; // path 的端头是半径 hw 的圆帽：缺口两边各让出 hw
+        return [s - gh, s + gh];
+      });
+      const atS = (s) => {
+        for (let i = 0; i + 1 < rs.length; i++) {
+          if (s <= sAt[i + 1] || i === rs.length - 2) {
+            const t = (s - sAt[i]) / Math.max(1e-6, sAt[i + 1] - sAt[i]);
+            return { p: [rs[i].x + (rs[i + 1].x - rs[i].x) * t, rs[i].z + (rs[i + 1].z - rs[i].z) * t], hw: rhw[i] + (rhw[i + 1] - rhw[i]) * t };
+          }
+        }
+        return null;
+      };
       const pieces = [];
       let cur = [];
       const pushPt = (q) => cur.push(q);
@@ -447,31 +497,35 @@
         for (let i = 0; i + 1 < pc.length; i += 4) {
           const part = pc.slice(i, i + 5);
           if (part.length < 2) continue;
-          cuts.push({ prim: { t: 'path', pts: part.map((q) => q.p.slice()), hw: part.map((q) => q.hw) }, mat: MAT.LAVA });
+          cuts.push({ prim: { t: 'path', pts: part.map((q) => q.p.slice()), hw: part.map((q) => q.hw) }, mat: lava ? MAT.LAVA : MAT.ROCK });
         }
       }
+      B.hwList = rhw;
+      // 第一条熔岩河是主河（ashDress 的熔岩带），后面的画成熔岩沟（ditch）
+      if (lava) feats.push({ kind: 'river', pts: rs.map((p) => [p.x, p.z]), hw: rhw, ditch: nLava++ > 0 });
+      else feats.push({ kind: 'cliff', pts: rs.map((p) => [p.x, p.z]) });
     }
-    feats.push({ kind: 'river', pts: rs.map((p) => [p.x, p.z]), hw: rhw });
+    const rs0 = (BARS.find((b) => b.kind !== 'cliff') || BARS[0]).rs;
     // 岩脊
     // 一条边一个胶囊；死路处理时打开的那段（山口）不挖
-    if (ridge) {
-      for (const e of ridge.edges) {
+    for (const rg of ridges) {
+      for (const e of rg.edges) {
         if (e.pass) continue;
-        cuts.push({ prim: { t: 'capsule', ax: e.p0.x, az: e.p0.z, bx: e.p1.x, bz: e.p1.z, hw: rnd(OPEN.ridge[0], OPEN.ridge[1]) }, mat: MAT.ROCK });
+        cuts.push({ prim: { t: 'capsule', ax: e.p0.x, az: e.p0.z, bx: e.p1.x, bz: e.p1.z, hw: rnd(C.ridge[0], C.ridge[1]) }, mat: MAT.ROCK });
       }
-      feats.push({ kind: 'ridge', pts: ridge.pts.map((p) => [p.x, p.z]) });
+      feats.push({ kind: 'ridge', pts: rg.pts.map((p) => [p.x, p.z]) });
     }
     // 起点凹口、首领关口 + 场地（场地外面）
     const smx = (sSeg[0].x + sSeg[1].x) / 2, start = v2(smx, Z0 - 4);
     const amx = Math.max(Math.min(bSeg[0].x, bSeg[1].x) + 5, Math.min(Math.max(bSeg[0].x, bSeg[1].x) - 5, (bSeg[0].x + bSeg[1].x) / 2));
-    const arenaC = v2(amx, Z1 + 9 + OPEN.arenaR - 1);
-    const avoidJag = (x, z, m) => Math.hypot(x - start.x, z - start.z) < OPEN.startR + 6 + m || (Math.abs(x - amx) < 9 + m && z > Z1 - 10) || feats.some((f) => f.kind === 'bridge' && Math.hypot(f.x - x, f.z - z) < 7 + m);
+    const arenaC = v2(amx, Z1 + 9 + C.arenaR - 1);
+    const avoidJag = (x, z, m) => Math.hypot(x - start.x, z - start.z) < C.startR + 6 + m || (Math.abs(x - amx) < 9 + m && z > Z1 - 10) || feats.some((f) => (f.kind === 'bridge' || f.kind === 'pass') && Math.hypot(f.x - x, f.z - z) < 7 + m + (f.kind === 'pass' ? 3 : 0));
     const phase = rnd(0, 100);
     // 岩台和场地边：一串圆形岩块咬进可走格子 1.5–4 m（打破 Voronoi 的直边）
     for (const c of live) {
       for (let k = 0; k < c.P.length; k++) {
         const t = c.T[k];
-        const outer = t < 0 || !cells[t].alive || (edges.get(eKey(c.id, t)) && edges.get(eKey(c.id, t)).len < OPEN.minEdge && false);
+        const outer = t < 0 || !cells[t].alive || (edges.get(eKey(c.id, t)) && edges.get(eKey(c.id, t)).len < C.minEdge && false);
         if (!outer) continue;
         const a = c.P[k], b = c.P[(k + 1) % c.P.length], l = dist(a, b);
         if (l < 1) continue;
@@ -506,7 +560,7 @@
     };
     // 门：公共边上离挖空最远的点（9 个采样）
     for (const e of edges.values()) {
-      if (e.block || e.len < OPEN.minEdge || !cells[e.a].alive || !cells[e.b].alive) continue;
+      if (e.block || e.len < C.minEdge || !cells[e.a].alive || !cells[e.b].alive) continue;
       if (e.door) continue;
       let bd = -1e9, bp = null;
       for (let k = 1; k <= 9; k++) {
@@ -514,7 +568,7 @@
         const v = Math.min(d, Math.min(t, 1 - t) * e.len);
         if (v > bd) (bd = v), (bp = v2(x, z));
       }
-      if (bd < OPEN.door) {
+      if (bd < C.door) {
         e.block = 'narrow';
         continue;
       }
@@ -554,17 +608,17 @@
     for (const c of live) c.grow = c.T.map((t) => t >= 0 && cells[t].alive);
     // 10. 房间：起点凹口（0）、各格子、关口、场地
     const rooms = [], links = [];
-    rooms.push({ id: 0, kind: 'start', order: 0, path: true, prims: [{ t: 'circle', x: start.x, z: start.z, r: OPEN.startR }], core: { x: start.x, z: start.z, r: 8 }, tags: [] });
+    rooms.push({ id: 0, kind: 'start', order: 0, path: true, prims: [{ t: 'circle', x: start.x, z: start.z, r: C.startR }], core: { x: start.x, z: start.z, r: 8 }, tags: [] });
     const rid = new Map();
     for (const c of live) {
       rid.set(c.id, rooms.length);
-      rooms.push({ id: rooms.length, kind: 'side', order: 0, path: false, prims: [{ t: OPEN.cpoly === false ? 'poly' : 'cpoly', pts: grow(c), round: 0.3 }], core: { x: c.core.x, z: c.core.z, r: Math.max(7, Math.min(11, c.inR * 0.9)) }, tags: [], cell: c.id });
+      rooms.push({ id: rooms.length, kind: 'side', order: 0, path: false, prims: [{ t: C.cpoly === false ? 'poly' : 'cpoly', pts: grow(c), round: 0.3 }], core: { x: c.core.x, z: c.core.z, r: Math.max(7, Math.min(11, c.inR * 0.9)) }, tags: [], cell: c.id });
     }
-    const gateA = v2(amx, Z1 - 3), gateB = v2(amx, arenaC.z - OPEN.arenaR + 1);
+    const gateA = v2(amx, Z1 - 3), gateB = v2(amx, arenaC.z - C.arenaR + 1);
     const gid = rooms.length;
     rooms.push({ id: gid, kind: 'link', order: 0, path: true, prims: [{ t: 'capsule', ax: gateA.x, az: gateA.z, bx: gateB.x, bz: gateB.z, hw: 4.2 }], core: { x: amx, z: Z1 + 4, r: 4.2 }, axis: [[gateA.x, gateA.z], [gateB.x, gateB.z]], ends: [rid.get(bc.id), gid + 1], tags: [] });
     const aid = rooms.length;
-    rooms.push({ id: aid, kind: 'arena', order: 0, path: true, prims: [{ t: 'circle', x: arenaC.x, z: arenaC.z, r: OPEN.arenaR }], core: { x: arenaC.x, z: arenaC.z, r: OPEN.arenaR }, tags: [] });
+    rooms.push({ id: aid, kind: 'arena', order: 0, path: true, prims: [{ t: 'circle', x: arenaC.x, z: arenaC.z, r: C.arenaR }], core: { x: arenaC.x, z: arenaC.z, r: C.arenaR }, tags: [] });
     // 11. 格子里的小障碍：岩块、枯树、残墙（避开门、格子芯、门之间的连线）
     const doorsOf = (cid) => {
       const out = [];
@@ -592,14 +646,14 @@
         }
       };
       const roll = R();
-      if (roll < 0.42) tries(3.2, (x, z) => cuts.push({ prim: { t: 'circle', x, z, r: rnd(1.6, 3.0) }, mat: MAT.ROCK }), 1 + (R() < 0.35 ? 1 : 0));
-      else if (roll < 0.66) tries(1.4, (x, z) => (cuts.push({ prim: { t: 'circle', x, z, r: 0.9 }, mat: MAT.ROCK }), feats.push({ kind: 'tree', x, z, r: 1.3 })), 1);
-      else if (roll < 0.84) tries(1.4, (x, z) => { const tr = rnd(0.55, 0.8); cuts.push({ prim: { t: 'circle', x, z, r: tr }, mat: MAT.ROCK }); feats.push({ kind: 'trunk', x, z, r: tr }); }, 2 + Math.floor(R() * 2));
+      if (roll < 0.42) tries(3.2, (x, z) => cuts.push({ prim: { t: 'circle', x, z, r: rnd(1.6, 3.0) }, mat: MAT.ROCK, small: true }), 1 + (R() < 0.35 ? 1 : 0));
+      else if (roll < 0.66) tries(1.4, (x, z) => (cuts.push({ prim: { t: 'circle', x, z, r: 0.9 }, mat: MAT.ROCK, small: true }), feats.push({ kind: 'tree', x, z, r: 1.3 })), 1);
+      else if (roll < 0.84) tries(1.4, (x, z) => { const tr = rnd(0.55, 0.8); cuts.push({ prim: { t: 'circle', x, z, r: tr }, mat: MAT.ROCK, small: true }); feats.push({ kind: 'trunk', x, z, r: tr }); }, 2 + Math.floor(R() * 2));
       else {
         // 残墙：一两段矮墙（WALL），这一格记为「废墟」
         tries(3.4, (x, z, a) => {
           const ang = a + rnd(-0.4, 0.4), hz = rnd(1.8, 3.0);
-          cuts.push({ prim: { t: 'rbox', x, z, hx: 0.45, hz, ang, round: 0.1 }, mat: MAT.WALL });
+          cuts.push({ prim: { t: 'rbox', x, z, hx: 0.45, hz, ang, round: 0.1 }, mat: MAT.WALL, small: true });
           feats.push({ kind: 'wall', x, z, ang, hx: 0.45, hz });
         }, 2);
         rm.tags.push('ruin');
@@ -613,7 +667,7 @@
     const sRoom = rid.get(sc.id), bRoom = rid.get(bc.id);
     const sDoor = v2(start.x, Z0 + 0.5);
     links.push({ a: 0, b: sRoom, door: { x: sDoor.x, z: sDoor.z }, kind: 'open' });
-    links.push({ a: bRoom, b: gid, door: { x: amx, z: Z1 - 1 }, kind: 'corr' }, { a: gid, b: aid, door: { x: amx, z: arenaC.z - OPEN.arenaR }, kind: 'corr' });
+    links.push({ a: bRoom, b: gid, door: { x: amx, z: Z1 - 1 }, kind: 'corr' }, { a: gid, b: aid, door: { x: amx, z: arenaC.z - C.arenaR }, kind: 'corr' });
     // 13. 主路线（起点 → 首领）：房间图上的最短路；其余格子按离主路线最近的那格定 order
     const n = rooms.length, adj = rooms.map(() => []);
     for (const lk of links) {
@@ -640,17 +694,17 @@
     for (let k = aid; k >= 0; k = d0.P[k]) route.push(k);
     route.reverse(); // [0, 格子…, 关口, 场地]
     const cellsOnRoute = route.filter((k) => k !== 0 && k !== gid && k !== aid);
-    if (cellsOnRoute.length < 5) return fail('主路线太短');
+    if (cellsOnRoute.length < (C.minRoute || 5)) return fail('主路线太短');
     cellsOnRoute.forEach((k, i) => {
       rooms[k].kind = 'room';
       rooms[k].path = true;
       rooms[k].order = i + 1;
     });
     // 编股：主路线经过的格子罚分后再找两条，每两条路线共用的格子不到较短那条的一半（起点格 / 首领格不算）
-    if (OPEN.braid > 1) {
+    if (C.braid > 1) {
       const routes = [new Set(cellsOnRoute)], pen = new Float64Array(rooms.length).fill(1);
       for (const k of cellsOnRoute) pen[k] = 4;
-      for (let t = 1; t < OPEN.braid; t++) {
+      for (let t = 1; t < C.braid; t++) {
         const adj2 = rooms.map(() => []);
         for (const lk of links) {
           const A = rooms[lk.a].core, B = rooms[lk.b].core, d = lk.door;
@@ -673,10 +727,13 @@
         routes.push(set);
       }
       // 起点格、首领格和它们的邻居不算（几条路线都得从那里出发 / 汇合）
+      // 关口（崖壁唯一的过点）两头的格子也一样：所有路线都得从那里过
       const ends = new Set([sRoom, bRoom]);
+      for (const e of cross) if (e.gate) ends.add(rid.get(e.a)).add(rid.get(e.b));
+      const hubs = [...ends];
       for (const lk of links) {
-        if (lk.a === sRoom || lk.a === bRoom) ends.add(lk.b);
-        if (lk.b === sRoom || lk.b === bRoom) ends.add(lk.a);
+        if (hubs.indexOf(lk.a) >= 0) ends.add(lk.b);
+        if (hubs.indexOf(lk.b) >= 0) ends.add(lk.a);
       }
       for (let a = 0; a < routes.length; a++) {
         for (let b = a + 1; b < routes.length; b++) {
@@ -696,14 +753,14 @@
     // 死路格（只有一扇门的 side）：放宝箱
     const degR = rooms.map(() => 0);
     for (const lk of links) (degR[lk.a]++), (degR[lk.b]++);
-    if (rooms.filter((rm) => rm.kind === 'side' && degR[rm.id] <= 1).length > OPEN.deadMax) return fail('死路多于 ' + OPEN.deadMax + ' 条');
+    if (rooms.filter((rm) => rm.kind === 'side' && degR[rm.id] <= 1).length > C.deadMax) return fail('死路多于 ' + C.deadMax + ' 条');
     // 14. 兴趣点：营地 2–3 个（离主路线远的 side 格）、宝箱、路标石、地标
     const chests = [], packs = [];
     const sideRooms = rooms.filter((rm) => rm.kind === 'side');
     const farness = (rm) => Math.min(...cellsOnRoute.map((k) => Math.hypot(rooms[k].core.x - rm.core.x, rooms[k].core.z - rm.core.z)));
     const camps = [];
     for (const rm of sideRooms.slice().sort((a, b) => farness(b) - farness(a))) {
-      if (camps.length >= 3) break;
+      if (camps.length >= (C.camps || 3)) break;
       if (camps.some((c) => Math.hypot(c.core.x - rm.core.x, c.core.z - rm.core.z) < 45)) continue;
       if (rm.tags.indexOf('ruin') >= 0) continue;
       camps.push(rm);
@@ -748,22 +805,115 @@
     }
     // 地标：首领场地后面的烬塔（最高），场地中部一块岩台上的断塔，另一侧岩台上的巨大枯树
     const lm = [];
-    lm.push({ kind: 'landmark', type: 'spire', x: arenaC.x + rnd(-3, 3), z: arenaC.z + OPEN.arenaR + 7, h: 30 });
+    lm.push({ kind: 'landmark', type: 'spire', x: arenaC.x + rnd(-3, 3), z: arenaC.z + C.arenaR + 7, h: 30 });
     const mesas = cells.filter((c) => c.kind === 'mesa');
-    const mid = v2((start.x + arenaC.x) / 2, (start.z + arenaC.z) / 2);
-    mesas.sort((a, b) => dist(a.site, mid) - dist(b.site, mid));
-    if (mesas[0]) lm.push({ kind: 'landmark', type: 'tower', x: mesas[0].site.x, z: mesas[0].site.z, h: 17 });
-    const m2 = mesas.slice(1).sort((a, b) => dist(b.site, mesas[0].site) - dist(a.site, mesas[0].site))[0];
-    if (m2) lm.push({ kind: 'landmark', type: 'tree', x: m2.site.x, z: m2.site.z, h: 14 });
+    const gateE = cross.find((e) => e.gate);
+    if (gateE) {
+      // 有关口（分段的大图）：关口两边立一对石门（地标），断塔在起点和关口中间，巨大枯树在关口和首领中间
+      const gd = gateE.door, pf = feats.find((f) => f.kind === 'pass' && Math.hypot(f.x - gd.x, f.z - gd.z) < 0.5);
+      lm.push({ kind: 'landmark', type: 'arch', x: gd.x, z: gd.z, h: 11, ang: pf ? pf.ang : 0, w: pf ? pf.w : 8 });
+      const near = (p, ex) => mesas.filter((c) => ex.indexOf(c) < 0).sort((a, b) => dist(a.site, p) - dist(b.site, p))[0];
+      const m1 = near(v2((start.x + gd.x) / 2, (start.z + gd.z) / 2), []);
+      if (m1) lm.push({ kind: 'landmark', type: 'tower', x: m1.site.x, z: m1.site.z, h: 17 });
+      const m2 = near(v2((gd.x + arenaC.x) / 2, (gd.z + arenaC.z) / 2), m1 ? [m1] : []);
+      if (m2) lm.push({ kind: 'landmark', type: 'tree', x: m2.site.x, z: m2.site.z, h: 14 });
+    } else {
+      const mid = v2((start.x + arenaC.x) / 2, (start.z + arenaC.z) / 2);
+      mesas.sort((a, b) => dist(a.site, mid) - dist(b.site, mid));
+      if (mesas[0]) lm.push({ kind: 'landmark', type: 'tower', x: mesas[0].site.x, z: mesas[0].site.z, h: 17 });
+      const m2 = mesas.slice(1).sort((a, b) => dist(b.site, mesas[0].site) - dist(a.site, mesas[0].site))[0];
+      if (m2) lm.push({ kind: 'landmark', type: 'tree', x: m2.site.x, z: m2.site.z, h: 14 });
+    }
     for (const q of lm) feats.push(q);
+    // 中途路标石（检查点）：关口过去（首领那一侧）的格子里，离关口 9–12 m；摸到以后倒下就在这里站起来（G.respawn 的钩子）
+    let checkpoint = null;
+    if (gateE) {
+      const ra = rooms[rid.get(gateE.a)], rb = rooms[rid.get(gateE.b)], far = ra.order >= rb.order ? ra : rb, gd = gateE.door;
+      const a0 = Math.atan2(far.core.x - gd.x, far.core.z - gd.z);
+      for (let t = 0; t < 24 && !checkpoint; t++) {
+        const a = a0 + (t % 2 ? 1 : -1) * Math.ceil(t / 2) * 0.22, d = 9 + (t % 3);
+        const x = gd.x + Math.sin(a) * d, z = gd.z + Math.cos(a) * d;
+        if (cutSd(x, z) < 3 || links.some((q) => q !== null && Math.hypot(q.door.x - x, q.door.z - z) < 3)) continue;
+        checkpoint = { x, z, room: far.id, r: 3 };
+      }
+      if (!checkpoint) return fail('关口后面放不下路标石');
+      feats.push({ kind: 'waystone', x: checkpoint.x, z: checkpoint.z, r: 0.9, cp: true });
+      cuts.push({ prim: { t: 'circle', x: checkpoint.x, z: checkpoint.z, r: 0.75 }, mat: MAT.ROCK });
+      POI.push({ kind: 'checkpoint', x: checkpoint.x, z: checkpoint.z, room: far.id });
+    }
+    // 14b. 小首领的场子（C.minis）：主路线上关口前、关口后各挑一格，再挑一个离主路线远的 side 格（支路）；
+    //      场子里格子里的小障碍搬走，留出 ≥ 7 m 的空地；不刷普通怪群
+    const minis = [];
+    if (C.minis && C.minis.n && C.minis.roster && C.minis.roster.length) {
+      const nr = cellsOnRoute.length, prog = (k) => cellsOnRoute.indexOf(k) / Math.max(1, nr - 1);
+      const bad = new Set([sRoom, bRoom]);
+      if (gateE) bad.add(rid.get(gateE.a)).add(rid.get(gateE.b));
+      for (const lk of links) for (const h of [sRoom, bRoom]) if (lk.a === h || lk.b === h) bad.add(lk.a === h ? lk.b : lk.a);
+      const gp = gateE ? Math.max(prog(rid.get(gateE.a)), prog(rid.get(gateE.b))) : 0.5;
+      const okRoom = (rm) => {
+        const c = cells[rm.cell];
+        return c && c.inR >= 8 && !bad.has(rm.id) && rm.tags.indexOf('camp') < 0 && !chests.some((q) => q.room === rm.id) && minis.every((m) => Math.hypot(m.x - rm.core.x, m.z - rm.core.z) >= 50);
+      };
+      const lanes = {
+        a: () => cellsOnRoute.filter((k) => prog(k) >= 0.18 && prog(k) <= gp - 0.06).map((k) => rooms[k]),
+        b: () => cellsOnRoute.filter((k) => prog(k) >= gp + 0.06 && prog(k) <= 0.88).map((k) => rooms[k]),
+        side: () => sideRooms.filter((rm) => farness(rm) >= 16 && degR[rm.id] >= 1),
+      };
+      const want = C.minis.n[0] + Math.floor(R() * (C.minis.n[1] - C.minis.n[0] + 1));
+      const order = R() < 0.5 ? ['a', 'side', 'b'] : ['b', 'side', 'a'];
+      const base = cuts.length;
+      for (const ln of order) {
+        if (minis.length >= want) break;
+        const list = lanes[ln]().filter(okRoom);
+        // 格子芯附近搬走小障碍以后，空地够大的才行（≥ 7 m）
+        const ready = [];
+        for (const rm of list) {
+          const c = cells[rm.cell], cx = c.core.x, cz = c.core.z;
+          const keepCut = (q) => !(q.small && Math.hypot(q.prim.x - cx, q.prim.z - cz) < 11);
+          let d = 1e9;
+          for (const q of cuts) if (keepCut(q)) d = Math.min(d, -primSd(q.prim, cx, cz));
+          if (d >= 7) ready.push({ rm, d });
+        }
+        if (!ready.length) continue;
+        ready.sort((p, q) => q.d - p.d);
+        const pick = ready[Math.floor(R() * Math.min(3, ready.length))], rm = pick.rm, c = cells[rm.cell];
+        for (let i = cuts.length - 1; i >= 0; i--) if (cuts[i].small && Math.hypot(cuts[i].prim.x - c.core.x, cuts[i].prim.z - c.core.z) < 11) cuts.splice(i, 1);
+        for (let i = feats.length - 1; i >= 0; i--) {
+          const f = feats[i];
+          if ((f.kind === 'tree' || f.kind === 'trunk' || f.kind === 'wall') && Math.hypot(f.x - c.core.x, f.z - c.core.z) < 11) feats.splice(i, 1);
+        }
+        rm.tags.push('mini');
+        const r = Math.min(10, Math.max(7, pick.d - 0.5));
+        minis.push({ room: rm.id, x: c.core.x, z: c.core.z, r, lane: ln, side: rm.kind === 'side', seed: (R() * 4294967296) >>> 0, pick: Math.floor(R() * C.minis.roster.length) });
+        feats.push({ kind: 'mini', x: c.core.x, z: c.core.z, r });
+        // 圈外一圈立石（6 块，离门 ≥ 4.5 m、站得下的才立），有碰撞
+        const sa = R() * TAU;
+        for (let i = 0; i < 6; i++) {
+          const a = sa + (i / 6) * TAU, x = c.core.x + Math.sin(a) * (r + 1.0), z = c.core.z + Math.cos(a) * (r + 1.0);
+          if (links.some((q) => Math.hypot(q.door.x - x, q.door.z - z) < 4.5) || cutSd(x, z) < 1.6) continue;
+          cuts.push({ prim: { t: 'circle', x, z, r: 0.6 }, mat: MAT.ROCK });
+          feats.push({ kind: 'menhir', x, z, ang: a });
+        }
+      }
+      // 名册里同一种不重复（够的话）
+      const used = new Set();
+      for (const m of minis) {
+        let k = m.pick;
+        for (let t = 0; t < C.minis.roster.length && used.has(k); t++) k = (k + 1) % C.minis.roster.length;
+        used.add(k);
+        m.pick = k;
+      }
+      void base;
+    }
     // 15. 怪群：每格按面积 1–2 群，散开；离起点 ≥ 20 m、离门 ≥ 4.5 m、离挖空 ≥ 2.6 m；营地一群大的带精英
     let elites = 0;
     for (const rm of rooms) {
       if (rm.cell === undefined) continue;
       const c = cells[rm.cell], ds = doorsOf(c.id);
       const isCamp = rm.tags.indexOf('camp') >= 0;
+      if (rm.tags.indexOf('mini') >= 0) continue; // 小首领的场子：不刷普通怪群
       // 主路线上的格子至少一群；旁边的格子按面积掷，可以空着（整张图的怪数和节奏都靠它）
-      const want = isCamp ? 2 : Math.max(rm.path ? 1 : 0, Math.min(2, Math.round(c.area / OPEN.packArea + (R() - 0.5) * 0.9)));
+      const want = isCamp ? 2 : Math.max(rm.path ? 1 : 0, Math.min(2, Math.round(c.area / C.packArea + (R() - 0.5) * 0.9)));
       const mine = [];
       for (let t = 0; t < 40 && mine.length < want; t++) {
         const a = R() * TAU, d = (isCamp && !mine.length ? rnd(2, 4) : rnd(0, 0.85) * c.inR + rnd(0, 4)), x = c.site.x + Math.sin(a) * d, z = c.site.z + Math.cos(a) * d;
@@ -773,7 +923,7 @@
         if (packs.concat(mine).some((p) => Math.hypot(p.x - x, p.z - z) < 10)) continue;
         if (chests.some((q) => Math.hypot(q.x - x, q.z - z) < 3)) continue;
         if (feats.some((f) => f.kind === 'bridge' && Math.hypot(f.x - x, f.z - z) < 6)) continue;
-        const el = elites < 5 && (isCamp ? !mine.length : R() < (rm.path ? 0.22 : 0.12));
+        const el = elites < (C.eliteMax || 5) && (isCamp ? !mine.length : R() < (rm.path ? 0.22 : 0.12));
         if (el) elites++;
         mine.push({ room: rm.id, x, z, n: isCamp && !mine.length ? [5, 7] : [3, 5], r: isCamp ? 3 : 2.6, elite: el, ambush: false });
       }
@@ -783,18 +933,18 @@
     const r1 = rooms[sRoom].core;
     const exA = Math.atan2(r1.x - start.x, r1.z - start.z);
     const spec = {
-      rooms, links, cuts, haz: [], feats, packs, chests,
-      start: { x: start.x, z: start.z, exit: { x: start.x + Math.sin(exA) * OPEN.startR, z: start.z + Math.cos(exA) * OPEN.startR, ang: exA } },
+      rooms, links, cuts, haz: [], feats, packs, chests, shotSplit: true,
+      start: { x: start.x, z: start.z, exit: { x: start.x + Math.sin(exA) * C.startR, z: start.z + Math.cos(exA) * C.startR, ang: exA } },
       arena: {
-        room: aid, x: arenaC.x, z: arenaC.z, r: OPEN.arenaR, round: true,
-        door: { x: amx, z: arenaC.z - OPEN.arenaR - 2 }, dir: { x: 0, z: 1 },
+        room: aid, x: arenaC.x, z: arenaC.z, r: C.arenaR, round: true,
+        door: { x: amx, z: arenaC.z - C.arenaR - 2 }, dir: { x: 0, z: 1 },
         tp: { x: arenaC.x, z: arenaC.z - 7 },
       },
       path: route,
       open: {
         field: [X0, Z0, X1, Z1], cells: cells.map((c) => ({ id: c.id, P: c.P.map((p) => [p.x, p.z]), alive: c.alive, kind: c.kind, room: rid.has(c.id) ? rid.get(c.id) : -1 })),
-        river: rs.map((p) => [p.x, p.z]), ridge: ridge ? ridge.pts.map((p) => [p.x, p.z]) : null, poi: POI, landmarks: lm.map((q) => ({ type: q.type, x: q.x, z: q.z, h: q.h })),
-        route, gate: gid, deadEnds: rooms.filter((rm) => rm.tags.indexOf('spur') >= 0).map((rm) => rm.id),
+        river: rs0.map((p) => [p.x, p.z]), ridge: ridge ? ridge.pts.map((p) => [p.x, p.z]) : null, bars: BARS.map((b) => ({ kind: b.kind, pts: b.rs.map((p) => [p.x, p.z]) })), poi: POI, landmarks: lm.map((q) => ({ type: q.type, x: q.x, z: q.z, h: q.h })),
+        route, gate: gid, checkpoint, minis, deadEnds: rooms.filter((rm) => rm.tags.indexOf('spur') >= 0).map((rm) => rm.id),
       },
     };
     // 起点挪到 (0, 0)
@@ -902,6 +1052,15 @@
       P.push([L.gCyl(2.2, 3.4, 10, 7), C.stone, 0, 5, 0], [L.gCyl(1.4, 2.1, 9, 7), C.stone, 0.3, 14.5, 0, 0, 0, 0.04], [L.gCyl(0.5, 1.3, 8, 6), C.stone, 0.6, 23, 0, 0, 0, 0.06]);
       P.push([L.gBox(0.25, 7, 0.25), C.ember, 1.9, 6, 1.4], [L.gBox(0.22, 6, 0.22), C.ember, -1.2, 15, 1.3], [L.gIco(1.1, 0), C.ember, 0.9, 27.8, 0]);
       P.push([L.gCyl(4, 5, 1.2, 8), C.stoneLo, 0, 0.6, 0]);
+    } else if (type === 'arch') {
+      // 石门（崖壁关口的地标）：两根方石柱立在缺口两边（局部 x = 沿崖壁），上面一道断了一截的横梁，梁下挂两盏余烬
+      const hx = 5.0;
+      for (const sx of [-1, 1]) {
+        P.push([L.gBox(2.0, 9, 2.0), C.stone, sx * hx, 4.5, 0, 0, 0, sx * 0.03], [L.gBox(2.6, 0.8, 2.6), C.stoneLo, sx * hx, 0.4, 0], [L.gBox(2.4, 0.6, 2.4), C.stoneLo, sx * hx, 9.2, 0]);
+        P.push([L.gBox(0.18, 4.5, 0.18), C.ember, sx * (hx - 1.01), 4.2, 0.6]);
+      }
+      P.push([L.gBox(7.4, 1.3, 1.8), C.stone, -1.3, 10.1, 0, 0, 0, 0.05], [L.gBox(2.6, 1.1, 1.6), C.stone, 4.2, 9.9, 0.1, 0.1, 0.2, -0.25]);
+      P.push([L.gIco(0.45, 0), C.ember, -2.2, 8.6, 0], [L.gIco(0.4, 0), C.ember, 1.6, 8.9, 0]);
     } else if (type === 'tower') {
       // 断塔：方石塔，一侧塌掉，顶上歪着一截
       P.push([L.gBox(4.4, 11, 4.4), C.stone, 0, 5.5, 0], [L.gBox(3.6, 4.5, 2.2), C.stone, 0, 13.2, -1.0, 0.1, 0, 0], [L.gBox(5.2, 0.6, 5.2), C.stoneLo, 0, 11.1, 0]);
@@ -913,6 +1072,27 @@
     }
     return L.toonGradient(L.bake('open/lm0/' + type, P).clone(), { bottom: OCOL.stoneLo, top: 0xffffff, y0: 0, y1: type === 'spire' ? 20 : 10 });
   });
+  // 小首领的场子：一圈立石（有碰撞，布局里挖了 0.6 m 的圆）、两只火盆、一根挂布的旗杆
+  const menhirGeo = () => L.geo('open/menhir', () => L.toonGradient(L.bake('open/menhir0', [
+    [L.gBox(0.95, 2.7, 0.7), OCOL.stone, 0, 1.35, 0, 0.04, 0, -0.05],
+    [L.gBox(0.75, 0.5, 0.55), OCOL.stone, 0.05, 2.85, 0, 0.1, 0.3, 0.12],
+    [L.gBox(0.12, 1.3, 0.06), 0xff6a2a, 0, 1.5, 0.36],
+  ]).clone(), { bottom: OCOL.stoneLo, top: 0xffffff, y0: 0, y1: 3 }));
+  const bowlGeo = () => L.geo('open/bowl', () => L.toonGradient(L.bake('open/bowl0', [
+    [L.gCyl(0.55, 0.3, 0.45, 7), 0x3a302e, 0, 1.05, 0],
+    [L.gCyl(0.12, 0.16, 0.85, 5), 0x2e2826, 0, 0.42, 0],
+    [L.gCyl(0.45, 0.5, 0.1, 6), 0x2e2826, 0, 0.05, 0],
+  ]).clone(), { bottom: OCOL.stoneLo, top: 0xffffff, y0: 0, y1: 1.3 }));
+  const bowlFireGeo = () => L.geo('open/bowlfire', () => L.bake('open/bowlfire0', [
+    [L.gCone(0.38, 0.7, 5), 0xff8a3c, 0, 1.6, 0],
+    [L.gCone(0.2, 0.9, 5), 0xffc070, 0.06, 1.66, 0.04],
+  ]));
+  const bannerGeo = () => L.geo('open/banner', () => L.toonGradient(L.bake('open/banner0', [
+    [L.gCyl(0.07, 0.09, 4.6, 5), OCOL.wood, 0, 2.3, 0],
+    [L.gBox(1.3, 0.08, 0.08), OCOL.wood, 0.55, 4.3, 0],
+    [L.gBox(1.1, 1.9, 0.05), 0x7a2a22, 0.6, 3.3, 0, 0, 0, 0.04],
+    [L.gBox(0.5, 0.5, 0.06), 0x1e1414, 0.6, 3.5, 0.03],
+  ]).clone(), { bottom: OCOL.clothLo, top: 0xffffff, y0: 0, y1: 4.6 }));
   const waystoneGeo = () => L.geo('open/waystone', () => L.toonGradient(L.bake('open/waystone0', [
     [L.gCyl(1.2, 1.5, 0.4, 8), OCOL.stoneLo, 0, 0.2, 0],
     [L.gCyl(0.42, 0.6, 3.2, 6), OCOL.stone, 0, 2.0, 0],
@@ -937,7 +1117,19 @@
     const feats = zone.feats || [], rnd = mulberry32((zone.vseed ^ 0x6f70656e) >>> 0), r = (a, b) => a + (b - a) * rnd();
     const parts = [], glow = [];
     for (const f of feats) {
-      if (f.kind === 'landmark') parts.push([tallGeo(f.type), f.x, 0, f.z, 0, r(0, TAU), 0, 1, 1, 1, 1]);
+      if (f.kind === 'landmark') parts.push([tallGeo(f.type), f.x, 0, f.z, 0, f.type === 'arch' ? f.ang : r(0, TAU), 0, 1, 1, 1, 1]);
+      else if (f.kind === 'menhir') parts.push([menhirGeo(), f.x, 0, f.z, 0, f.ang + r(-0.2, 0.2), 0, r(0.9, 1.1), r(0.85, 1.15), r(0.9, 1.1), 1]);
+      else if (f.kind === 'mini') {
+        // 场子：两只火盆（发光的火苗另一个网格）+ 一根旗杆，都在圈边上、不挡路（没有碰撞的小件，离立石 / 门远一点）
+        const a0 = r(0, TAU);
+        for (let i = 0; i < 2; i++) {
+          const a = a0 + i * Math.PI + r(-0.3, 0.3), x = f.x + Math.sin(a) * (f.r - 1.2), z = f.z + Math.cos(a) * (f.r - 1.2);
+          parts.push([bowlGeo(), x, 0, z, 0, r(0, TAU), 0, 1, 1, 1, 1]);
+          glow.push([bowlFireGeo(), x, 0, z, 0, r(0, TAU), 0, 1, 1, 1, 1]);
+        }
+        const ab = a0 + Math.PI / 2, bx = f.x + Math.sin(ab) * (f.r - 0.8), bz = f.z + Math.cos(ab) * (f.r - 0.8);
+        parts.push([bannerGeo(), bx, 0, bz, 0, ab + Math.PI / 2, 0, 1, 1, 1, 1]);
+      }
       else if (f.kind === 'waystone') {
         parts.push([waystoneGeo(), f.x, 0, f.z, 0, r(0, TAU), 0, 1, 1, 1, 1]);
       } else if (f.kind === 'camp') {
@@ -1196,7 +1388,7 @@
   }
   // 迷雾里的宝箱不画（揭开以后才有）
   W.mmHide = (x, z) => !!(W.zone && W.zone.spec && W.zone.spec.open && !fogSeen(x, z));
-  const LM_CSS = { spire: '#ff8a3c', tower: '#d8c8b0', tree: '#c8b08a' };
+  const LM_CSS = { spire: '#ff8a3c', tower: '#d8c8b0', tree: '#c8b08a', arch: '#e0d0b8' };
   W.mmOverlay = function (g, X, Z, inMM, mx, my, S) {
     const z = W.zone;
     if (!z || !z.spec || !z.spec.open) return;
@@ -1214,6 +1406,43 @@
       g.lineTo(x - 3, y);
       g.closePath();
       g.fill();
+    }
+    // 中途路标石：青色菱形，没点亮时只画边
+    for (const p of o.poi) {
+      if (p.kind !== 'checkpoint') continue;
+      const x = X(p.x), y = Z(p.z);
+      if (!inMM(x, y)) continue;
+      const lit = CP.zone === z && CP.on;
+      g.beginPath();
+      g.moveTo(x, y - 4);
+      g.lineTo(x + 3.4, y);
+      g.lineTo(x, y + 4);
+      g.lineTo(x - 3.4, y);
+      g.closePath();
+      g.lineWidth = 1.6;
+      g.strokeStyle = '#7fe6ff';
+      g.stroke();
+      if (lit) {
+        g.fillStyle = '#7fe6ff';
+        g.fill();
+      }
+    }
+    // 小首领：暗底红边的菱形，一直显示（框外不画）；打败了变灰
+    for (const m of o.minis || []) {
+      const x = X(m.x), y = Z(m.z);
+      if (!inMM(x, y)) continue;
+      const q = MZ.zone === z ? MZ.list.find((k) => k.m === m) : null, done = !!(q && q.done);
+      g.beginPath();
+      g.moveTo(x, y - 5);
+      g.lineTo(x + 4.2, y);
+      g.lineTo(x, y + 5);
+      g.lineTo(x - 4.2, y);
+      g.closePath();
+      g.fillStyle = done ? '#3a3636' : '#2a1010';
+      g.fill();
+      g.lineWidth = 1.8;
+      g.strokeStyle = done ? '#807878' : '#ff4a3a';
+      g.stroke();
     }
     // 营地（揭开以后）：橙色小三角
     for (const p of o.poi) {
@@ -1272,7 +1501,8 @@
       if (force || !zone || !zone.spec || !zone.spec.open || (G.debug && G.debug.noEnc)) out = rollEnc0.call(this, zone, tier, force);
       else {
         const wi = (tier | 0) >= 1 ? 1 : 0, pool = G.ENC_IDS.filter((id) => G.ENCOUNTERS[id].w[wi] > 0), list = [];
-        for (let n = wi ? 4 : 3; n > 0 && pool.length; n--) {
+        const ne = cfgFor(zone.def).enc;
+        for (let n = ne ? ne[wi] : wi ? 4 : 3; n > 0 && pool.length; n--) {
           const id = G.weighted(pool, (k) => G.ENCOUNTERS[k].w[wi]);
           pool.splice(pool.indexOf(id), 1);
           list.push(id);
@@ -1282,9 +1512,20 @@
       if (LZ.zone === zone) for (const enc of G.state.enc || []) if (enc.roomMobs) for (const m of LZ.members) if (!m.e && W.roomAt(m.x, m.z) === enc.site.room) enc.roomMobs.push(m.proxy);
       return out;
     };
+    // 异兆不放进小首领的场子，也不贴着中途路标石（14 m）
+    const site0 = W.encSite;
+    if (site0) {
+      W.encSite = function (type, taken, filter) {
+        const z = W.zone, o = z && z.spec && z.spec.open;
+        if (!o || (!(o.minis && o.minis.length) && !o.checkpoint)) return site0.apply(this, arguments);
+        const bad = (s) => (o.minis || []).some((m) => m.room === s.room || Math.hypot(m.x - s.x, m.z - s.z) < m.r + 6) || (o.checkpoint && Math.hypot(o.checkpoint.x - s.x, o.checkpoint.z - s.z) < 14);
+        return site0.call(this, type, taken, (s) => (!filter || filter(s)) && !bad(s));
+      };
+    }
     const spawn0 = G.spawnZoneMobs;
     G.spawnZoneMobs = function (zone) {
       lzReset();
+      mzBuild(zone);
       if (!zone || !zone.spec || !zone.spec.open || OPEN.lazy === false) return spawn0.call(this, zone);
       return lzBuild(zone, spawn0, this);
     };
@@ -1292,14 +1533,30 @@
     G.updateEnemies = function (dt) {
       const z = G.state.zone;
       if (LZ.zone && LZ.zone === z && LZ.left) lzTick();
+      if (MZ.zone && MZ.zone === z) mzTick();
       const r = upd0.call(this, dt);
       if (z && z.spec && z.spec.open) leashTick();
       return r;
+    };
+    const kill0 = G.killEnemy;
+    G.killEnemy = function (e) {
+      const was = !!(e && !e.dead);
+      const r = kill0.apply(this, arguments);
+      if (was && e.dead && e.mini && !e.mini.done) miniWin(e);
+      return r;
+    };
+    // 中途路标石（检查点）：摸到以后，倒下就在它旁边站起来（首领战里倒下照旧回场地门外）
+    const resp0 = G.respawn;
+    G.respawn = function () {
+      const P = G.player, cp = CP.zone === G.state.zone && CP.on ? CP.at : null;
+      if (cp && !P.respawnAt) P.respawnAt = { x: cp.x, z: cp.z };
+      return resp0.apply(this, arguments);
     };
     const clr0 = G.clearEnemies;
     if (clr0) {
       G.clearEnemies = function () {
         lzReset();
+        mzReset();
         return clr0.apply(this, arguments);
       };
     }
@@ -1513,6 +1770,153 @@
     }
   }
 
+  // ---------- 小首领（spec.open.minis，名册见 data.js 的 G.MINI_BOSS）----------
+  // 建区时（G.spawnZoneMobs）只记下场子；玩家走到 45 m 内才刷（updateEnemies 跳过 > 50 m 的怪，刷出来之前碰不到它）。
+  // 刷的时候 Math.random 换成这个场子自己的 mulberry32(种子)（种子在布局里，跟着布局种子走），建模型的画面代码换成数数的哨兵（同怪群懒生成）。
+  // 本体是一只精英：体型、生命、伤害、架势按名册放大，名号机制借游荡者的（G.makeWanderer，巡逻的两个端点都是场子中心 = 站着不动），
+  // 拴在场子那一格里；另加一记重砸和半血的连砸（圆形预警）。击败：必定一件稀有 + 精英掉落 + 通货（G.encReward），小地图上的标记变灰
+  const MINI_SPAWN = 45;
+  const MZ = { zone: null, list: [], stats: { spawned: 0, killed: 0 } };
+  W.openMinis = MZ;
+  const CP = { zone: null, at: null, on: false };
+  W.openCheckpoint = CP;
+  function mzReset() {
+    MZ.zone = null;
+    MZ.list = [];
+  }
+  function mzBuild(zone) {
+    mzReset();
+    const o = zone && zone.spec && zone.spec.open;
+    CP.zone = zone;
+    CP.at = o && o.checkpoint ? o.checkpoint : null;
+    CP.on = false;
+    if (!o || !o.minis || !o.minis.length) return;
+    MZ.zone = zone;
+    for (const m of o.minis) {
+      const def = miniDefOf(zone, m);
+      if (def) MZ.list.push({ m, def, e: null, done: false });
+    }
+  }
+  function mzTick() {
+    const P = G.player;
+    if (!P) return;
+    for (const q of MZ.list) {
+      if (q.e || q.done) continue;
+      if (Math.hypot(P.x - q.m.x, P.z - q.m.z) >= MINI_SPAWN) continue;
+      q.e = mzSpawn(q);
+    }
+    if (CP.at && !CP.on && !P.dead && Math.hypot(P.x - CP.at.x, P.z - CP.at.z) <= CP.at.r + 0.6) {
+      CP.on = true;
+      W.ring(CP.at.x, CP.at.z, 2.2, 0x7fe6ff, 0.6);
+      W.burst(CP.at.x, 2.2, CP.at.z, 0x9ff0ff, 18, 4, 0.6);
+      W.text(P.x, P.z, '路标石已点亮', '#9ff0ff', 22, { kind: 'tag', y: 2.6 });
+      if (G.sfx) G.sfx('gem');
+    }
+  }
+  function mzSpawn(q) {
+    const zone = MZ.zone, m = q.m, D = q.def;
+    const type = zone.def.mobs.indexOf(D.base) >= 0 ? D.base : zone.def.mobs[0];
+    const rm = zone.rooms[m.room];
+    const lvl = zone.level + (rm && rm.lv !== undefined ? rm.lv : 0) + (D.lv || 0);
+    const saved = Math.random, mk = W.makeMob;
+    Math.random = mulberry32(m.seed);
+    W.makeMob = function () {
+      const a = arguments;
+      return visOnly(() => mk.apply(W, a));
+    };
+    let e;
+    try {
+      e = G.spawnMob(type, m.x, m.z, lvl, { elite: true, awake: false, pack: null });
+      e.maxHp = e.hp = Math.max(1, Math.round(e.hp * D.hp));
+      e.dmg = e.dmgBase = e.dmg * D.dmg;
+      e.poiseBase = e.poiseMax = e.poise = Math.round((e.poiseMax || e.def.poise) * D.poise);
+      e.r = e.def.r * D.size;
+      e.height = (e.def.h || (type === 'brute' ? 2.8 : 2)) * D.size;
+      e.reach = e.def.range + (e.r - e.def.r);
+      e.ent.k = D.size;
+      e.ent.body.scale.setScalar(D.size);
+      e.xpW = D.xpW;
+      e.encNoLoot = true; // 奖励走 miniWin
+      e.name = D.name;
+      e.mini = q;
+      G.initBuildUp(e);
+      const doors = zone.links.filter((l) => l.a === m.room || l.b === m.room).map((l) => l.door);
+      G.makeWanderer(e, D.title, [m.room], doors, m, m);
+      const base = e.encAi;
+      e.encAi = function (en, dt, tg, td) {
+        base(en, dt, tg, td);
+        miniAi(en, dt, tg);
+      };
+      e.slamT = D.slam ? D.slam.every * 0.5 : 0;
+      e.comboStep = 0;
+    } finally {
+      Math.random = saved;
+      W.makeMob = mk;
+    }
+    if (Math.random !== saved) LZ.stats.restoreFail++;
+    MZ.stats.spawned++;
+    return e;
+  }
+  // 重砸 / 连砸：和首领一样的圆形预警（敌方红边），落下时结算伤害
+  function miniCircle(e, x, z, r, warn, k) {
+    const seq = e.seq, el = e.elem || 'phys';
+    G.telegraph({
+      shape: 'circle', x, z, r, dur: warn, dmg: e.dmg * k, dtype: el, owner: e, cancelIfOwnerDead: true, friendly: false,
+      onFire() {
+        if (e.dead || e.seq !== seq) return;
+        W.foeHit(x, z, r, el, { k: 0.7 });
+      },
+    });
+  }
+  function miniAi(e, dt, tg) {
+    const D = e.mini.def, P = G.player, S = D.slam;
+    if (!S || P.dead || tg !== P) return;
+    const d = Math.hypot(P.x - e.x, P.z - e.z), a = Math.atan2(P.x - e.x, P.z - e.z);
+    const CB = D.combo;
+    if (CB && e.comboStep < CB.at.length && e.hp / e.maxHp < CB.at[e.comboStep] && e.state === 'idle') {
+      e.comboStep++;
+      let n = 0;
+      for (let i = 0; i < CB.n; i++) {
+        const k = 1.6 + i * CB.step, x = e.x + Math.sin(a) * k, z = e.z + Math.cos(a) * k;
+        if (!W.walkable(x, z, 0)) break;
+        miniCircle(e, x, z, CB.r, CB.warn + i * CB.gap, CB.dmg);
+        n++;
+      }
+      e.ang = a;
+      e.atkCd = Math.max(e.atkCd, CB.warn + n * CB.gap + 0.4);
+      W.play(e.ent, 'windup', { dur: CB.warn });
+      W.text(e.x, e.z, '连砸', '#ffb070', 22, { kind: 'tag', y: 3.6 });
+      e.slamT = Math.max(e.slamT, S.every * 0.7);
+      return;
+    }
+    e.slamT -= dt;
+    if (e.slamT > 0 || d > S.reach || e.state !== 'idle') return;
+    e.slamT = S.every;
+    let x = P.x, z = P.z;
+    if (S.on !== 'target') {
+      x = e.x + Math.sin(a) * S.off;
+      z = e.z + Math.cos(a) * S.off;
+    }
+    e.ang = a;
+    miniCircle(e, x, z, S.r, S.warn, S.dmg);
+    e.atkCd = Math.max(e.atkCd, S.warn + 0.4);
+    W.play(e.ent, 'windup', { dur: S.warn });
+  }
+  function miniWin(e) {
+    const q = e.mini;
+    q.done = true;
+    MZ.stats.killed++;
+    G.encReward(q.def.rew, e.level, e.x, e.z);
+    W.text(e.x, e.z, '已击败「' + q.def.name + '」', '#ffd28a', 24, { kind: 'tag', y: 3.8 });
+    if (G.persist) G.persist();
+  }
+  // 调试 / 测试：把场子里的小首领现在就刷出来（不管距离），返回刷出来的个数
+  W.openSpawnMinis = function () {
+    let n = 0;
+    for (const q of MZ.list) if (!q.e && !q.done) (q.e = mzSpawn(q)), n++;
+    return n;
+  };
+
   // ---------- 调试 / 截图：整张图的俯视示意（可走地面、障碍、主路线、兴趣点、地标视线） ----------
   W.openInfo = function () {
     const z = W.zone;
@@ -1685,13 +2089,31 @@
         g.closePath();
         g.fill();
         label(X(p.x) + 12, Y(p.z) + 5, 'camp', '#ffb070');
-      } else if (p.kind === 'waystone') {
+      } else if (p.kind === 'waystone' || p.kind === 'checkpoint') {
         g.fillStyle = '#7fe6ff';
         g.beginPath();
         g.arc(X(p.x), Y(p.z), 7, 0, TAU);
         g.fill();
-        label(X(p.x) + 10, Y(p.z) + 5, 'waystone', '#9ff0ff');
+        label(X(p.x) + 10, Y(p.z) + 5, p.kind, '#9ff0ff');
       }
+    }
+    for (const m of op.minis || []) {
+      const D = miniDef(m);
+      g.strokeStyle = '#ff3a2a';
+      g.lineWidth = 3;
+      g.beginPath();
+      g.arc(X(m.x), Y(m.z), m.r * px, 0, TAU);
+      g.stroke();
+      g.fillStyle = '#2a1414';
+      g.beginPath();
+      g.moveTo(X(m.x), Y(m.z) - 9);
+      g.lineTo(X(m.x) + 8, Y(m.z));
+      g.lineTo(X(m.x), Y(m.z) + 9);
+      g.lineTo(X(m.x) - 8, Y(m.z));
+      g.closePath();
+      g.fill();
+      g.stroke();
+      label(X(m.x) + 12, Y(m.z) + 5, 'mini ' + (D ? D.id : '?') + (m.side ? ' (side)' : ''), '#ff9a8a');
     }
     for (const q of op.landmarks) {
       g.fillStyle = LM_CSS[q.type];
@@ -1707,6 +2129,7 @@
       label(X(q.x) + 11, Y(q.z) - 2, q.type + ' ' + q.h + 'm · ' + Math.round(Math.hypot(q.x - z.start.x, q.z - z.start.z)) + 'm', '#fff');
     }
     label(X(z.start.x) + 12, Y(z.start.z) + 5, 'START', '#cfe8ff');
+    void 0;
     label(X(z.arena.x) + 18, Y(z.arena.z), 'BOSS', '#ff8a7a');
     // 比例尺 + 图例
     const ly = h - 50;
