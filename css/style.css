@@ -5359,6 +5359,8 @@ html.touch-ui #pause .m-head { padding-bottom: 4px; }
 .wmap.has-bg .wm-reg.locked { opacity: 1; filter: none; }
 .wmap.has-bg .wm-reg.locked ellipse { fill: #0c0908; fill-opacity: 0.62; stroke-opacity: 0.3; }
 .wmap.has-bg .wm-reg path, .wmap.has-bg .wm-reg rect, .wmap.has-bg .wm-reg circle { opacity: 0.45; }
+.wm-pinlock { display: none; }
+.wmap.has-bg .wm-pinlock { display: inline; }
 .wm-path { fill: none; stroke: #c8a878; stroke-opacity: 0.55; stroke-width: 2px; stroke-dasharray: 5 4; vector-effect: non-scaling-stroke; }
 .wm-path.locked { stroke-opacity: 0.2; }
 .wm-rname { position: absolute; transform: translate(-50%, 0); font-family: var(--serif); font-size: 15px; letter-spacing: 2px; color: #f0dcc0; text-shadow: 0 1px 3px #000, 0 0 6px #000; white-space: nowrap; pointer-events: none; }

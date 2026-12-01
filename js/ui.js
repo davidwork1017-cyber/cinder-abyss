@@ -4037,7 +4037,8 @@
           '<i class="wm-dot"></i>' + (n > 1 ? '<span class="wm-name">' + A.name + '</span>' : '') + '</button>';
       });
     });
-    // 余烛殿
+    // 余烛殿：没开时地点不画，底图上那块殿的地形压成一片暗影（和没解锁的区域一样暗，不像缺了一个地点）
+    if (!(G.pinOpen && G.pinOpen())) svg += '<defs><radialGradient id="wm-pinlk"><stop offset="0.55" stop-color="#0c0908" stop-opacity="0.72"/><stop offset="1" stop-color="#0c0908" stop-opacity="0"/></radialGradient></defs><ellipse class="wm-pinlock" cx="' + WM_PIN[0] + '" cy="' + WM_PIN[1] + '" rx="9.5" ry="13.5" fill="url(#wm-pinlk)"/>';
     if (G.pinOpen && G.pinOpen()) {
       svg += '<polyline points="' + prev[0] + ',' + prev[1] + ' ' + WM_PIN[0] + ',' + WM_PIN[1] + '" class="wm-path"/>';
       nodes += '<button type="button" tabindex="-1" class="wm-node pin lit' + (G.state.pin ? ' here' : '') + (sel === 'pin' ? ' sel' : '') + '" data-act="' + (cpt ? 'zone' : 'wsel') + '" data-' + (cpt ? 'zone' : 'key') + '="pin" style="left:' + WM_PIN[0] + '%;top:' + WM_PIN[1] + '%"><i class="wm-dot">烛</i><span class="wm-name">' + G.PINNACLE.name + '</span></button>';
