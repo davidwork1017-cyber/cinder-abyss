@@ -15,6 +15,12 @@
  *     生成音乐那一路由 G.music 关掉（setParts，0.5 秒淡出）。环境音一直是生成的。
  *   设置：save.opts.musicSrc = 'gen' 时完全不用录制音乐（设置 → 声音 → 音乐来源）；没有这个键 = 录制。
  *   短音乐：打死首领 → 音乐 0.5 秒降下去，放 sting_bosskill，结束 2 秒后在小节线上回到探索；玩家倒下 → 1.5 秒淡出、放 sting_death，复活后回到探索。
+ *     哪一区换别的短音乐写在清单里（zones.<区>.stings，比如坠星裂谷、余烛殿打死首领放 victory），短音乐要用到才载。
+ *   区：音乐按大区（ash / frost / storm / abyss / rift / crown）分套，regionOf(区域 id) 把游戏里的区域换成大区；同一大区里的各块地方共用一套。
+ *   缺槽位：清单里 zones.<区>.alias 写明用同区哪一首顶上（雷鸣遗迹没有首领曲：boss → fight，同调同步，接着放战斗曲）；
+ *     没写 alias 又缺的，按 首领 → 战斗 → 探索 往下退。以后补上首领曲，清单里加 boss、删 alias 就行。
+ *   标题画面 / 开场故事：放清单里的 title（只有一首探索曲）。等标题画面能点了（#title.ready）、有过一次按键（AudioContext 建好）才拉，
+ *     不等区域素材、不占开机时的首屏和图标预热；进游戏时 2 秒淡出，换成这一区的。
  */
 (function (root) {
   'use strict';
@@ -102,6 +108,11 @@
   const BOSS_NEAR = 45; // 米：首领醒着且在这个距离内就开始载首领曲
   const GATE_DELAY = 1000; // ms：区域素材都到、图标预热完之后再等这么久才开始拉音乐文件
   const IN_FADE = 2.0, ZONE_FADE = 2.0;
+  const TITLE_DELAY = 500; // ms：标题画面能点了以后再等这么久
+  // 游戏里的区域 id → 音乐的大区 id。现在区域就是大区；地图改成「大区 → 几块地方」以后在这里换成查表（只此一处）
+  function regionOf(zoneId) {
+    return zoneId;
+  }
 
   const R = {
     ctx: null, out: null, man: null, manP: null, manErr: null, fmt: null, Z: null, old: [], lite: null,
@@ -135,6 +146,15 @@
   }
   // 区域就绪的门：素材包都到了、开机图标预热完了（不和区域加载、预热抢主线程和网络），再等 GATE_DELAY
   let gateAt = 0;
+  // 标题画面的门：标题画面能点了（或者在放开场故事），再等 TITLE_DELAY；不看区域素材和图标预热
+  function titleGateOpen() {
+    const T = typeof document !== 'undefined' && document.getElementById('title');
+    const ok = (G.ui && G.ui.storyOn && G.ui.storyOn()) || (T && T.classList.contains('ready'));
+    const t = performance.now();
+    if (!ok) return (gateAt = 0), false;
+    if (!gateAt) gateAt = t + TITLE_DELAY;
+    return t >= gateAt;
+  }
   function gateOpen() {
     const W = G.world;
     const busy = (W && W.assetsPending && W.assetsPending()) || (G.icons && G.icons.ready && !G.icons.ready());
@@ -188,7 +208,7 @@
   function newZone(id) {
     const zm = R.man.zones && R.man.zones[id];
     if (!zm) return { id, none: true };
-    const Z = { id, t0: 0, playing: false, tr: {} };
+    const Z = { id, t0: 0, playing: false, tr: {}, alias: zm.alias || {}, stings: zm.stings || {} };
     for (const k of ['explore', 'fight', 'boss']) if (zm[k]) Z.tr[k] = track(zm[k]);
     return Z;
   }
@@ -239,12 +259,15 @@
     tr.src = s;
     tr.g = g;
   }
-  // 强度 → 用哪一首（没载好的往下退）
+  // 强度 → 用哪一首：先要这一档的，没有就看清单里的 alias，再按 首领 → 战斗 → 探索 往下退（没载好的也往下退）。R.via 记下为什么
   function pick(Z, I) {
     const ok = (k) => Z.tr[k] && Z.tr[k].state === 'ready';
-    if (I >= 2 && ok('boss')) return 'boss';
-    if (I >= 1 && ok('fight')) return 'fight';
-    return 'explore';
+    const want = I >= 2 ? 'boss' : I >= 1 ? 'fight' : 'explore';
+    const a = Z.alias[want];
+    if (ok(want)) return (R.via = want), want;
+    if (a && ok(a)) return (R.via = want + '→' + a + ' (alias)'), a;
+    for (const k of want === 'boss' ? ['fight', 'explore'] : ['explore']) if (ok(k)) return (R.via = want + '→' + k + (Z.tr[want] ? ' (not loaded)' : ' (missing)')), k;
+    return (R.via = 'explore'), 'explore';
   }
   // 下一个拍点 / 小节线（按探索曲的网格；战斗 / 首领的拍正好是它的一半，所以也落在它们的拍上）
   function nextGrid(Z, t, bars) {
@@ -279,8 +302,11 @@
     }
     R.cur = null;
   }
+  // 这一区的这个短音乐用清单里哪一首（zones.<区>.stings 可以换）
+  const stingOf = (Z, name) => (Z && Z.stings[name]) || name;
   function sting(name) {
     const S = R.stingBuf && R.stingBuf[name];
+    R.lastSting = name;
     if (!S || S.state !== 'ready') return 0;
     const s = R.ctx.createBufferSource(), g = R.ctx.createGain();
     s.buffer = S.buf;
@@ -298,10 +324,12 @@
     };
     return t + (S.buf.duration - S.pos.start);
   }
-  function loadStings() {
-    if (R.stingBuf || !R.man || !R.man.stings) return;
-    R.stingBuf = {};
-    for (const k in R.man.stings) {
+  // 这一区要用的短音乐（打死首领、倒下）没载过就载；载过的留着（几秒长，不大）
+  function loadStings(Z) {
+    if (!R.man || !R.man.stings) return;
+    R.stingBuf = R.stingBuf || {};
+    for (const k of [stingOf(Z, 'bosskill'), stingOf(Z, 'death')]) {
+      if (R.stingBuf[k] || !R.man.stings[k]) continue;
       const tr = track(R.man.stings[k]);
       if (tr) (R.stingBuf[k] = tr), load(tr, R.fmt);
     }
@@ -317,10 +345,13 @@
   // info: { id（区域）, I（强度）, menu（标题 / 开场故事）, musicOn（音乐音量 > 0）, lite, ev（'bosskill' 或 null） }
   function step(info) {
     if (!R.ctx) return false;
-    if (src() !== 'rec' || !info.musicOn || info.menu || !info.id) {
+    if (src() !== 'rec' || !info.musicOn || (!info.id && !info.menu)) {
       if (R.Z) dropZone(R.Z, 0.5), (R.Z = null);
       return (R.owns = false);
     }
+    const title = !!info.menu;
+    const id = title ? 'title' : regionOf(info.id);
+    if (title) info = Object.assign({}, info, { I: 0, ev: null });
     if (!R.fmt) R.fmt = pickFmt();
     if (!manifest()) {
       if (R.Z) dropZone(R.Z, 0.5), (R.Z = null); // 清单拉不到（或换了资源目录还没拉到）：不留在响的旧源
@@ -331,9 +362,9 @@
       if (R.Z) dropZone(R.Z, ZONE_FADE), (R.Z = null);
       R.lite = info.lite;
     }
-    if (!R.Z || R.Z.id !== info.id) {
+    if (!R.Z || R.Z.id !== id) {
       if (R.Z) dropZone(R.Z, ZONE_FADE);
-      R.Z = newZone(info.id);
+      R.Z = newZone(id);
       R.cur = null;
       R.holdUntil = 0;
       gateAt = 0;
@@ -341,13 +372,13 @@
     const Z = R.Z;
     if (Z.none) return (R.owns = false);
     // 载：门开了先载探索，再载战斗；首领曲在首领醒着、离得近（或已经在打首领）时载；短音乐跟着第一区
-    if (gateOpen()) {
+    if (title ? titleGateOpen() : gateOpen()) {
       const ex = Z.tr.explore;
       if (ex && ex.state === 'idle') load(ex, R.fmt);
-      else if (ex && ex.state === 'ready') {
+      else if (ex && ex.state === 'ready' && !title) {
         if (Z.tr.fight && Z.tr.fight.state === 'idle') load(Z.tr.fight, R.fmt);
         if (Z.tr.boss && Z.tr.boss.state === 'idle' && (info.I >= 2 || bossNear())) load(Z.tr.boss, R.fmt);
-        loadStings();
+        loadStings(Z);
       }
     }
     const ex = Z.tr.explore;
@@ -378,15 +409,15 @@
       bt.state = 'idle';
     }
     // 事件：打死首领 / 倒下 / 复活
-    const dead = !!(G.player && G.player.dead);
+    const dead = !title && !!(G.player && G.player.dead);
     if (info.ev === 'bosskill') {
       silenceAll(Z, 0.5);
-      const end = sting('bosskill');
+      const end = sting(stingOf(Z, 'bosskill'));
       R.holdUntil = Math.max(t + 1, end + 2);
     }
     if (dead && !R.dead) {
       silenceAll(Z, 1.5);
-      sting('death');
+      sting(stingOf(Z, 'death'));
       R.holdUntil = Infinity;
     }
     if (!dead && R.dead) R.holdUntil = t; // 复活：马上回到探索（下一小节）
@@ -428,9 +459,15 @@
     step,
     pause, // AudioContext 停 / 标签页切到后台 / 静音：停掉所有源（解码数据留着），恢复时从新的 t0 接上
     owns: () => R.owns,
-    // 测试用：base 换资源目录（换了要等下一次换区才生效）
+    regionOf,
+    // 测试用：base 换资源目录；strip 从已载的清单里拿掉某区的一个槽位和它的 alias（验证缺槽位时往下退）。都要等下一次换区才生效
     debug(o) {
       if (o && typeof o.base === 'string') (BASE = o.base), (R.man = null), (R.manP = null), (R.manErr = null), (R.err = null), (R.stingBuf = null);
+      if (o && o.strip && R.man && R.man.zones[o.strip.zone]) {
+        const zm = R.man.zones[o.strip.zone];
+        delete zm[o.strip.slot];
+        if (zm.alias) delete zm.alias[o.strip.slot];
+      }
       return { base: BASE };
     },
     state() {
@@ -441,10 +478,14 @@
           if (x) tr[k] = { name: x.name, state: x.state, fmt: x.fmt || null, rate: x.buf ? x.buf.sampleRate : null, len: x.buf ? x.buf.length : null, pos: x.pos, playing: !!x.src, gain: x.g ? +x.g.gain.value.toFixed(4) : null, err: x.err || null };
         }
       const st = {};
-      for (const k in R.stingBuf || {}) st[k] = { state: R.stingBuf[k].state, pos: R.stingBuf[k].pos };
+      let bytes = 0;
+      const sz = (b) => (b ? b.length * b.numberOfChannels * 4 : 0);
+      if (Z && Z.tr) for (const k in Z.tr) if (Z.tr[k]) bytes += sz(Z.tr[k].buf);
+      for (const k in R.stingBuf || {}) (st[k] = { state: R.stingBuf[k].state, pos: R.stingBuf[k].pos }), (bytes += sz(R.stingBuf[k].buf));
       return {
         src: src(), fmt: R.fmt, lite: R.lite, manifest: !!R.man, zone: Z ? Z.id : null, none: !!(Z && Z.none), playing: !!(Z && Z.playing), owns: R.owns,
-        cur: R.cur, t0: Z ? Z.t0 : null, tracks: tr, stings: st, stingCount: R.stings, err: R.err, loads: R.loads, decodeMs: R.decodeMs.slice(), switches: R.switches.slice(),
+        cur: R.cur, via: R.via || null, alias: Z && Z.alias ? Object.assign({}, Z.alias) : null, t0: Z ? Z.t0 : null, tracks: tr, stings: st, stingCount: R.stings, lastSting: R.lastSting || null,
+        decodedMB: +(bytes / 1048576).toFixed(1), err: R.err, loads: R.loads, decodeMs: R.decodeMs.slice(), switches: R.switches.slice(),
       };
     },
   };

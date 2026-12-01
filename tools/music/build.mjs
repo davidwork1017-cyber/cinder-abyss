@@ -213,6 +213,7 @@ export function buildTake(src, outDir, id) {
       const s = Math.round((first + k * barS) * SR);
       if (s + L + X + Math.round(2 * barS * SR) > n) break;
       const f0 = Math.round(s / F.hop), f1 = Math.round((s + L) / F.hop);
+      if (f1 + winF > F.bands.length) break; // 特征帧在文件尾少一个 FFT 窗
       let cb = 0, cc = 0, dl = 0;
       for (let j = 0; j < winF; j++) { cb += cos(F.bands[f0 + j], F.bands[f1 + j]); cc += cos(F.chroma[f0 + j], F.chroma[f1 + j]); dl += Math.abs(F.rms[f0 + j] - F.rms[f1 + j]); }
       cb /= winF; cc /= winF; dl /= winF;
@@ -231,7 +232,9 @@ export function buildTake(src, outDir, id) {
     });
     // 按得分从高到低试，取第一个接缝检查通过的（最多 10 个）；都不过就用得分最高的，json 里 seamMaster.ok = false
     let c = cands[0], loop = null, tried = [];
-    for (const cc of cands.slice(0, 10)) {
+    // MUSIC_SKIP='<slot>/<take>:<k>,…'：跳过某个候选（比如母带和 Opus 的接缝过了、AAC 的差一点），用下一个
+    const skip = new Set(String(process.env.MUSIC_SKIP || '').split(',').filter((x) => x.startsWith(id + ':')).map((x) => +x.split(':')[1]));
+    for (const cc of cands.filter((x) => !skip.has(x.k)).slice(0, 10)) {
       const lp = foldAt(cc), sc = seamCheck(lp, L, SR, S.bars);
       tried.push({ k: cc.k, score: cc.score, ok: sc.ok });
       if (sc.ok) { c = cc; loop = lp; break; }
@@ -283,7 +286,13 @@ if (import.meta.url === 'file://' + process.argv[1]) {
   console.log('ffmpeg ' + info.version + ' · ' + info.libopus + ' · ' + info.path);
   for (const id of ids) {
     const t = Date.now();
-    const M = buildTake(src, outDir, id);
+    let M;
+    try {
+      M = buildTake(src, outDir, id);
+    } catch (e) {
+      console.log(id + ' · FAILED · ' + (e && e.message));
+      continue;
+    }
     const e = M.encoded;
     const sm = M.seamMaster ? ' · seam ' + (M.seamMaster.ok ? 'ok' : 'FAIL') + ' ' + JSON.stringify(M.seamMaster) : '';
     console.log(id + ' · ' + (M.loop ? 'start ' + M.loop.startS + 's score ' + M.loop.cand.score + ' db pos ' + M.downbeat.pos + ' conf ' + M.downbeat.conf.toFixed(2) : 'cut ' + JSON.stringify(M.cut)) + ' · gain ' + M.gainDb + ' dB GR ' + M.norm.grDb + ' dB · I ' + M.master.I + ' TP ' + M.master.TP + sm);
