@@ -28195,6 +28195,280 @@ async function titleSteps() {
     return '区域 ' + out.zone0 + '，强度 0→1→0' + (out.iBoss !== undefined ? '、首领 2' : '') + '；峰值 ' + (20 * Math.log10(out.peak)).toFixed(1) + ' dBFS；lite ' + out.play.lite;
   });
 
+  await step('录制音乐（music-ai）：灰烬荒原的循环载好后由它出声（生成音乐那一路关掉、环境音照旧）；三首同步、强度变了在下一拍换；首领醒着才载首领曲；打死首领放短音乐；没有文件的区、选了「生成」、文件拉不到都退回生成音乐；静音时停、取消后接着放；不取 Math.random、不改存档；老存档默认录制；设置里能切换', async () => {
+    const src = readFileSync(new URL('../js/music-rec.js', import.meta.url), 'utf8');
+    assert(!/Math\.random\(/.test(src), 'js/music-rec.js 里调用了 Math.random');
+    if (await ev(() => G.ui.titleOn())) {
+      const t = await ev(() => (G.music.step(), G.musicRec.state()));
+      assert(!t.owns, '标题画面上不该放录制音乐：' + JSON.stringify(t));
+      await page.click('#title [data-tact="continue"]');
+      await until(() => !G.ui.titleOn());
+    }
+    await ev(() => {
+      const St = G.state;
+      window.__mrKeep = { zi: St.zoneIdx, pin: St.pin, god: G.player.god, save: T.canon(G.save) };
+      G.debug.hold(true);
+      G.debug.god(true);
+      St.pin = null;
+      St.zoneIdx = 0; // 灰烬荒原（只改区域编号，不真的建区）
+      G.debug.killAll();
+      G.debug.step(8);
+    });
+    const recReady = () => until(() => { const r = G.musicRec.state(); return r.owns && r.cur === 'explore' && r.tracks.fight && r.tracks.fight.state === 'ready'; }, null, 90000);
+    let out;
+    try {
+      await recReady();
+      out = await ev(async () => {
+        const o = {}, M = G.music, MR = G.musicRec, St = G.state, P = G.player;
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        const rnd = Math.random;
+        let calls = 0;
+        const step = () => {
+          Math.random = function () { calls++; return rnd(); };
+          try {
+            M.step();
+          } finally {
+            Math.random = rnd;
+          }
+        };
+        o.man = await (await fetch('assets/music/manifest.json')).json();
+        step();
+        o.play = MR.state();
+        o.music = M.state();
+        o.ctxRate = G.audio.ctx().sampleRate;
+        // 受伤 → 强度 1 → 下一拍换成战斗（模拟停着时换区那一刻的时间就是「刚安静」的标记，先走半秒，不然这一下不算）
+        G.debug.step(0.5);
+        P.god = false;
+        P.iframe = 0;
+        G.hurtPlayer(1, 'phys', null);
+        P.god = true;
+        o.ctxNow = G.audio.ctx().currentTime;
+        step();
+        o.fight = MR.state();
+        // 首领：醒着、在旁边、刚交过手 → 强度 2，载首领曲，载好后换过去
+        const b = St.boss;
+        if (b) {
+          const kb = { x: P.x, z: P.z, awake: b.awake, hp: b.hp };
+          P.x = b.x + 3;
+          P.z = b.z;
+          b.awake = true;
+          G.combat.dealt = St.time;
+          step();
+          o.bossI = M.state().intensity;
+          const t0 = performance.now();
+          while (performance.now() - t0 < 20000) {
+            G.combat.dealt = St.time;
+            step();
+            const r = MR.state();
+            if (r.tracks.boss && r.tracks.boss.state === 'ready' && r.cur === 'boss') break;
+            await wait(200);
+          }
+          o.boss = MR.state();
+          // 打死首领（血量压到 0，判断完马上还原）：音乐 0.5 秒降下去，放短音乐
+          const n0 = MR.state().stingCount;
+          b.hp = 0;
+          step();
+          b.hp = kb.hp;
+          o.kill = { n0, st: MR.state() };
+          await wait(800);
+          o.killGains = Object.values(MR.state().tracks).filter((t) => t.gain !== null).map((t) => t.gain);
+          b.awake = kb.awake;
+          P.x = kb.x;
+          P.z = kb.z;
+        }
+        // 没有文件的区（霜骨沼泽）→ 生成音乐
+        St.zoneIdx = 1;
+        step();
+        o.frost = { r: MR.state(), m: M.state() };
+        St.zoneIdx = 0;
+        step();
+        // 选「生成」→ 生成音乐
+        G.save.opts.musicSrc = 'gen';
+        step();
+        o.gen = { r: MR.state(), m: M.state() };
+        delete G.save.opts.musicSrc;
+        // 文件拉不到 → 生成音乐（只记一条错误，不重试）
+        MR.debug({ base: 'assets/no-such-dir/' });
+        const t1 = performance.now();
+        while (performance.now() - t1 < 8000) {
+          step();
+          if (MR.state().err) break;
+          await wait(200);
+        }
+        step();
+        o.fail = { r: MR.state(), m: M.state() };
+        MR.debug({ base: 'assets/music/' });
+        step();
+        o.random = calls;
+        return o;
+      });
+      // 故意拉不到的那一个清单（assets/no-such-dir/manifest.json）会在控制台留一条 404：只认这一条，别的照常算页面报错
+      const i404 = errors.findIndex((e) => /status of 404/.test(e));
+      if (i404 >= 0) errors.splice(i404, 1);
+      // 恢复后重新载好；然后静音 → 源都停，取消静音 → 接着放
+      await recReady();
+      const mute = await ev(async () => {
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        const set = (k) => (Object.assign(G.save.opts, k), G.audio.apply());
+        set({ mute: true });
+        await wait(450);
+        const m = G.musicRec.state();
+        set({ mute: false });
+        await wait(600);
+        G.music.step();
+        return { muted: m, back: G.musicRec.state() };
+      });
+      out.muted = mute.muted;
+      out.back = mute.back;
+      // 老存档：没有 musicSrc = 录制；'gen' 留着；乱写的值丢掉
+      out.old = await ev(() => {
+        const KEY = 'cinder-abyss-save-v1';
+        G.persist();
+        const keep = localStorage.getItem(KEY), o = {};
+        for (const v of [undefined, 'gen', 'xyz']) {
+          const raw = JSON.parse(keep);
+          if (v === undefined) delete raw.opts.musicSrc;
+          else raw.opts.musicSrc = v;
+          localStorage.setItem(KEY, JSON.stringify(raw));
+          G.loadSave();
+          o[String(v)] = G.save.opts.musicSrc === undefined ? 'none' : G.save.opts.musicSrc;
+        }
+        localStorage.setItem(KEY, keep);
+        G.loadSave();
+        G.computeStats();
+        G.audio.apply();
+        return o;
+      });
+    } finally {
+      await ev(() => {
+        const k = window.__mrKeep, St = G.state;
+        delete G.save.opts.musicSrc;
+        St.zoneIdx = k.zi;
+        St.pin = k.pin;
+        G.player.god = k.god;
+        G.musicRec.debug({ base: 'assets/music/' });
+        G.music.step();
+      });
+    }
+    out.sameSave = await ev(() => T.canon(G.save) === window.__mrKeep.save);
+    // 设置 → 声音 → 音乐来源
+    await ev(() => G.debug.hold(false));
+    await openSettings();
+    await page.locator('[data-tact="musicsrc"][data-v="gen"]:visible').click();
+    const uiGen = await ev(() => G.save.opts.musicSrc);
+    await page.locator('[data-tact="musicsrc"][data-v="rec"]:visible').click();
+    const uiRec = await ev(() => G.save.opts.musicSrc === undefined);
+    await closeSettings();
+    const s = (x) => JSON.stringify(x);
+    const ex = out.play.tracks.explore, m = out.man.tracks[out.man.zones.ash.explore];
+    const lite = out.play.lite, rate = lite ? 32000 : out.ctxRate;
+    assert(out.play.owns && out.play.cur === 'explore' && out.music.parts.join() === 'false,true' && out.play.zone === 'ash', '载好后应由录制音乐出声、生成音乐那一路关掉、环境音开着：' + s([out.play, out.music.parts]));
+    assert(ex.state === 'ready' && ex.fmt === 'ogg' && ex.rate === rate && Math.abs(ex.pos.loopEnd - ex.pos.loopStart - (m.loopEnd - m.loopStart) / 48000) <= 1.01 / rate && ex.pos.off === 0, '探索曲应按画质的采样率解码（中 / 低 32 kHz）、循环长度和清单一致、不用挪：' + s([ex, rate]));
+    const sw = out.fight.switches[out.fight.switches.length - 1], beat = 60 / m.bpm;
+    assert(out.fight.cur === 'fight' && sw.to === 'fight' && sw.why === 'I1' && (sw.beatPhase < 0.001 || sw.beatPhase > 0.999) && sw.at >= out.ctxNow && sw.at <= out.ctxNow + beat + 0.3, '强度 1 应在下一拍换成战斗曲：' + s([sw, out.ctxNow, beat]));
+    assert(out.fight.tracks.explore.playing && out.fight.tracks.fight.playing, '探索和战斗应该一起在跑（同步）：' + s(out.fight.tracks));
+    if (out.boss) {
+      assert(out.bossI === 2 && out.boss.cur === 'boss' && out.boss.tracks.boss.state === 'ready', '首领醒着、在旁边、刚交过手时应载首领曲并换过去：' + s([out.bossI, out.boss.cur, out.boss.tracks.boss]));
+      assert(out.kill.st.stingCount === out.kill.n0 + 1 && out.kill.st.cur === null && out.kill.st.owns && out.killGains.every((g) => g < 0.05), '打死首领应放短音乐、循环降到 0：' + s([out.kill, out.killGains]));
+    }
+    assert(!out.frost.r.owns && out.frost.r.none && out.frost.m.parts[0] === true, '没有文件的区应退回生成音乐：' + s(out.frost));
+    assert(!out.gen.r.owns && out.gen.r.src === 'gen' && out.gen.m.parts[0] === true, '选「生成」时应放生成音乐：' + s(out.gen));
+    assert(!out.fail.r.owns && out.fail.r.err && out.fail.m.parts[0] === true, '文件拉不到时应退回生成音乐并记下错误：' + s(out.fail));
+    assert(out.random === 0, '录制音乐取了 Math.random：' + out.random + ' 次');
+    assert(!out.muted.playing && Object.values(out.muted.tracks).every((t) => !t.playing) && out.back.playing && out.back.owns, '静音时录制音乐应全停、取消后接着放：' + s([out.muted, out.back]));
+    assert(out.old.undefined === 'none' && out.old.gen === 'gen' && out.old.xyz === 'none', '老存档没有 musicSrc 应按录制读、gen 留着、乱写的丢掉：' + s(out.old));
+    assert(out.sameSave, '录制音乐改了存档');
+    assert(uiGen === 'gen' && uiRec, '设置里的「音乐来源」应能切到生成、再切回录制：' + s([uiGen, uiRec]));
+    return '探索 ' + ex.fmt + ' @' + ex.rate + ' Hz（' + (lite ? 'lite' : '高') + '），解码 ' + out.play.decodeMs.join('/') + ' ms；换战斗在拍点 ' + sw.at.toFixed(2) + ' s' + (out.boss ? '；首领曲、击杀短音乐 ok' : '') + '；回退 3 种 ok';
+  });
+
+  await step('确定性（music-ai）：同一个种子打一场，录制音乐 / 生成音乐 / 静音三遍，局面和 Math.random 次数逐位相同', async () => {
+    const KEY = 'cinder-abyss-save-v1';
+    const save0 = await ev((KEY) => localStorage.getItem(KEY), KEY);
+    const fresh = async (hold, opts) => {
+      await ev(
+        ([KEY, s, hold, opts]) => {
+          G.holdSave(true);
+          const raw = JSON.parse(s);
+          for (const k in opts || {}) if (opts[k] === null) delete raw.opts[k]; else raw.opts[k] = opts[k];
+          localStorage.setItem(KEY, JSON.stringify(raw));
+          if (hold) sessionStorage.setItem('cinder-test-hold', '1');
+          else sessionStorage.removeItem('cinder-test-hold');
+        },
+        [KEY, save0, hold, opts || null]
+      );
+      await page.reload({ timeout: 90000 });
+      await install();
+      await until(() => !G.world.assetsPending(), null, 60000);
+      // 这一块的页面重载后先到标题画面（标题画面上不放音乐）：打的那三遍点「继续游戏」进去；最后还原那次留在标题画面（下一步从标题画面开始）
+      if (hold && (await ev(() => G.ui.titleOn()))) {
+        await until(() => document.getElementById('title').classList.contains('ready'), null, 60000);
+        await page.click('#title [data-tact="continue"]');
+        await until(() => !G.ui.titleOn());
+      }
+      if (!hold) return;
+      await ev(() => {
+        G.debug.zoneSeed(4242);
+        G.enterZone(0, 0);
+      });
+      await until(() => !G.world.assetsPending(), null, 60000);
+      await page.keyboard.press('Shift'); // 第一次按键建 AudioContext
+    };
+    const run = () =>
+      ev(() => {
+        const P = G.player, S = G.state;
+        window.__testRand.seed('确定性·音乐无关');
+        T.arena();
+        P.god = true;
+        const base = Math.random;
+        let calls = 0;
+        Math.random = function () { calls++; return base.call(this); };
+        const es = [[3, 0], [3.5, 1], [3.5, -1], [4.5, 0]].map(([dx, dz]) => {
+          const e = G.spawnMob('husk', P.x + dx, P.z + dz, 5, { awake: true });
+          e.wasAwake = true;
+          e.hp = e.maxHp = 1e6;
+          return e;
+        });
+        let ms = 0;
+        try {
+          for (let i = 0; i < 240; i++) {
+            T.aim(es[0].x, es[0].z);
+            G.input.mouse.b[0] = true;
+            G.tick(1 / 60);
+            if (i % 12 === 0) G.music.step(), ms++;
+          }
+        } finally {
+          Math.random = base;
+          G.input.mouse.b[0] = false;
+        }
+        const all = JSON.stringify({ p: [P.x, P.z, P.life, P.mana], e: S.enemies.map((e) => [e.x, e.z, e.hp, e.dead]), calls });
+        let h = 2166136261;
+        for (let i = 0; i < all.length; i++) h = Math.imul(h ^ all.charCodeAt(i), 16777619);
+        const r = G.musicRec.state(), m = G.music.state();
+        return { hash: (h >>> 0).toString(16), calls, dmg: Math.round(es.reduce((a, e) => a + (e.maxHp - e.hp), 0)), rec: r.owns, cur: r.cur, gen: m.active && m.parts[0], active: m.active, I: m.intensity };
+      });
+    const R = {};
+    try {
+      // 前面的步骤可能把音量调过：三遍都钉在默认音量（总 80 / 音乐 50 / 环境音 60），只换音乐来源和静音
+      const vol = { volMaster: 80, volMusic: 50, volAmb: 60 };
+      const why = () => ev(() => ({ rec: G.musicRec.state(), music: G.music.state(), lv: G.audio.levels(), ctx: G.audio.ctx() && G.audio.ctx().state }));
+      await fresh(true, Object.assign({ musicSrc: null, mute: false }, vol));
+      await until(() => G.musicRec.state().owns, null, 90000).catch(async (e) => { throw new Error('录制音乐没接上：' + JSON.stringify(await why()).slice(0, 900)); });
+      R.rec = await run();
+      await fresh(true, Object.assign({ musicSrc: 'gen', mute: false }, vol));
+      await until(() => G.music.state().active, null, 30000).catch(async (e) => { throw new Error('生成音乐没起来：' + JSON.stringify(await why()).slice(0, 900)); });
+      R.gen = await run();
+      await fresh(true, Object.assign({ musicSrc: null, mute: true }, vol));
+      R.mute = await run();
+    } finally {
+      await fresh(false);
+    }
+    const s = JSON.stringify(R);
+    assert(R.rec.rec && !R.gen.rec && R.gen.gen && !R.mute.active, '三遍应分别是录制音乐 / 生成音乐 / 没有音乐：' + s);
+    assert(R.rec.hash === R.gen.hash && R.gen.hash === R.mute.hash && R.rec.calls === R.gen.calls && R.gen.calls === R.mute.calls && R.rec.dmg > 0, '音乐开 / 关、录制 / 生成打出来不一样：' + s);
+    return '哈希 ' + R.rec.hash + '，Math.random ' + R.rec.calls + ' 次（三遍一样），伤害 ' + R.rec.dmg + '，录制那遍强度 ' + R.rec.I + '（' + R.rec.cur + '）';
+  });
+
   await step('标题画面与暂停菜单在小窗口（1024×640）里放得下', async () => {
     await page.setViewportSize({ width: 1024, height: 640 });
     await frames(2);

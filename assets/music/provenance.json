@@ -1,0 +1,363 @@
+{
+ "kind": "ai-music",
+ "components": [
+  {
+   "name": "ACE-Step 1.5（上游代码）",
+   "licence": "MIT",
+   "rev": "github.com/ACE-Music/ACE-Step-1.5 @ ca1e85fe9430179831e6bc6be790c332190a3866"
+  },
+  {
+   "name": "ACE-Step 1.5（上游模型说明）",
+   "licence": "MIT",
+   "rev": "huggingface.co/ACE-Music/Ace-Step1.5 @ 19671f406d603126926c1b7e2adc169acbcade22"
+  },
+  {
+   "name": "ACE-Step 1.5 turbo AIO（ComfyUI 重新打包，实际用的权重）",
+   "licence": "Apache-2.0",
+   "rev": "huggingface.co/Comfy-Org/ACE-Step-1.5 @ 371bb1680f8c88d8c1083f6ffb6330d3d55bff76"
+  },
+  {
+   "name": "Qwen3-1.7B（内置的 5Hz 语言模型的底座）",
+   "licence": "Apache-2.0",
+   "rev": "huggingface.co/Qwen/Qwen3-1.7B @ 70d244cc86ccca08cf5af4e1e306ecf908b1ad5e"
+  },
+  {
+   "name": "ComfyUI v0.43.0（只是工具）",
+   "licence": "GPL-3.0",
+   "rev": "v0.43.0"
+  }
+ ],
+ "licence_audit": "组件许可证都不限制生成的音频、不禁止商用；游戏只分发生成的音频，不分发模型。致谢页注明用了 AI 生成的音乐。",
+ "tracks": [
+  {
+   "track": "ash_explore",
+   "files": {
+    "ash_explore.ogg": "674633af90a4876bcf47adad60df207c85341294c1125e9e7b1c18bd2c250253",
+    "ash_explore.m4a": "1db8fba88be81076d2c64431eead27b5b7f5ddcae77060e25a5937aded1e0ba1"
+   },
+   "source": {
+    "take": "ash_explore/take01",
+    "sha256": "3eb3ef124ad69069e67e03a75d400aaad71c76a89fdb88ee16568dea246d320c",
+    "review_repo_rev": "54f2375"
+   },
+   "generation": {
+    "model": "ACE-Step 1.5 turbo (AIO, ComfyUI repack)",
+    "checkpoint": "ace_step_1.5_turbo_aio.safetensors",
+    "checkpoint_source": "huggingface.co/Comfy-Org/ACE-Step-1.5 @ 371bb1680f8c88d8c1083f6ffb6330d3d55bff76",
+    "checkpoint_sha256": "67b0f43aa5c51c840bd0228e6a935d8ff416ec87e5df2fc0637da17a561252bc",
+    "workflow": "ComfyUI v0.43.0 built-in nodes only: CheckpointLoaderSimple, TextEncodeAceStepAudio1.5, ModelSamplingAuraFlow, EmptyAceStep1.5LatentAudio, ConditioningZeroOut, KSampler, VAEDecodeAudio, AudioAdjustVolume, SaveAudio",
+    "prompt": "instrumental dark fantasy game exploration music, 70 BPM, 4/4 time, D dorian minor, dusty, warm, wandering, ember-glow, gentle oud-like and nylon-string plucked melody, soft hand frame drum pattern, low sustained drone underneath, continuous, unbroken, steady, no intro build, no fade in, no fade out, no ending, no pauses, no silence, no vocals, no lead singer, original composition",
+    "lyrics": "[Instrumental]",
+    "seed": 4102,
+    "steps": 8,
+    "cfg": 1,
+    "sampler": "euler",
+    "scheduler": "simple",
+    "model_sampling": "AuraFlow shift 3",
+    "text_encoder_settings": {
+     "cfg_scale": 2,
+     "temperature": 0.85,
+     "top_p": 0.9,
+     "top_k": 0,
+     "min_p": 0,
+     "generate_audio_codes": true,
+     "language": "en"
+    },
+    "duration_requested_s": 150,
+    "bpm": 70,
+    "key": "D minor (dorian)",
+    "meter": "4/4",
+    "date": "2026-11-30",
+    "gain_db_before_save": -6
+   },
+   "processing": {
+    "tool": "tools/music/build.mjs",
+    "ffmpeg": "n8.1.3-1018-g945159fc5b-20261130",
+    "libopus": "libopus unknown",
+    "tempo": {
+     "measured": 70,
+     "errPct": 0,
+     "wobbleMs": 3
+    },
+    "loop": {
+     "start_s": 53.1531,
+     "bars": 16,
+     "frames": 2633142,
+     "fold_frames": 41143
+    },
+    "cut": null,
+    "gain_db": 2.6,
+    "limiter_db": 0,
+    "lufs": -16.9,
+    "true_peak_dbtp": -1.9,
+    "hf_above_4k_pct": 0.12,
+    "encode": {
+     "ogg": "libopus 96k VBR",
+     "m4a": "aac 128k"
+    }
+   }
+  },
+  {
+   "track": "ash_fight",
+   "files": {
+    "ash_fight.ogg": "fc54ad36353bbe342195b226985cbdf09d5068db42751ca7c48412eec6cd764f",
+    "ash_fight.m4a": "343ed378197195f2e355e9f5e198dc2ad97858507e5193bcfe541224a101a97e"
+   },
+   "source": {
+    "take": "ash_fight/take02",
+    "sha256": "53a27be75c1198790b71446fe45ebba77ecb614dadbca8ce388a44f8a8e13822",
+    "review_repo_rev": "54f2375"
+   },
+   "generation": {
+    "model": "ACE-Step 1.5 turbo (AIO, ComfyUI repack)",
+    "checkpoint": "ace_step_1.5_turbo_aio.safetensors",
+    "checkpoint_source": "huggingface.co/Comfy-Org/ACE-Step-1.5 @ 371bb1680f8c88d8c1083f6ffb6330d3d55bff76",
+    "checkpoint_sha256": "67b0f43aa5c51c840bd0228e6a935d8ff416ec87e5df2fc0637da17a561252bc",
+    "workflow": "ComfyUI v0.43.0 built-in nodes only: CheckpointLoaderSimple, TextEncodeAceStepAudio1.5, ModelSamplingAuraFlow, EmptyAceStep1.5LatentAudio, ConditioningZeroOut, KSampler, VAEDecodeAudio, AudioAdjustVolume, SaveAudio",
+    "prompt": "instrumental dark fantasy game combat music, 140 BPM, 4/4 time, D dorian minor, driving, resolute, gritty, low string ostinato, toms and frame drum groove, oud-like plucked accents, low drone, mid-focused mix that leaves room for sound effects, no cymbal wash, no bright hi-hats, not dense, steady, no intro build, no fade in, no fade out, no ending, no pauses, no silence, no vocals, no lead singer, original composition",
+    "lyrics": "[Instrumental]",
+    "seed": 4206,
+    "steps": 8,
+    "cfg": 1,
+    "sampler": "euler",
+    "scheduler": "simple",
+    "model_sampling": "AuraFlow shift 3",
+    "text_encoder_settings": {
+     "cfg_scale": 2,
+     "temperature": 0.85,
+     "top_p": 0.9,
+     "top_k": 0,
+     "min_p": 0,
+     "generate_audio_codes": true,
+     "language": "en"
+    },
+    "duration_requested_s": 100,
+    "bpm": 140,
+    "key": "D minor (dorian)",
+    "meter": "4/4",
+    "date": "2026-11-30",
+    "gain_db_before_save": -6
+   },
+   "processing": {
+    "tool": "tools/music/build.mjs",
+    "ffmpeg": "n8.1.3-1018-g945159fc5b-20261130",
+    "libopus": "libopus unknown",
+    "tempo": {
+     "measured": 140,
+     "errPct": 0,
+     "wobbleMs": 2
+    },
+    "loop": {
+     "start_s": 51.4111,
+     "bars": 16,
+     "frames": 1316571,
+     "fold_frames": 20571
+    },
+    "cut": null,
+    "gain_db": 2.5,
+    "limiter_db": 1.48,
+    "lufs": -16.8,
+    "true_peak_dbtp": -1.6,
+    "hf_above_4k_pct": 0.62,
+    "encode": {
+     "ogg": "libopus 96k VBR",
+     "m4a": "aac 128k"
+    }
+   }
+  },
+  {
+   "track": "ash_boss",
+   "files": {
+    "ash_boss.ogg": "5aeab65b786118464de69d6c787d386a0f9125a714b6ae2b0a1f7c2d061865ff",
+    "ash_boss.m4a": "b3a2acec66ac74ef2fef2ecd91eb9dcf89bfce5861521aa614b528dbe56e4f92"
+   },
+   "source": {
+    "take": "ash_boss/take04",
+    "sha256": "3176b4ce450b8d8a56d2cd033475a2ecc8f7bbd3b495a827f52bf7d8758d64b5",
+    "review_repo_rev": "54f2375"
+   },
+   "generation": {
+    "model": "ACE-Step 1.5 turbo (AIO, ComfyUI repack)",
+    "checkpoint": "ace_step_1.5_turbo_aio.safetensors",
+    "checkpoint_source": "huggingface.co/Comfy-Org/ACE-Step-1.5 @ 371bb1680f8c88d8c1083f6ffb6330d3d55bff76",
+    "checkpoint_sha256": "67b0f43aa5c51c840bd0228e6a935d8ff416ec87e5df2fc0637da17a561252bc",
+    "workflow": "ComfyUI v0.43.0 built-in nodes only: CheckpointLoaderSimple, TextEncodeAceStepAudio1.5, ModelSamplingAuraFlow, EmptyAceStep1.5LatentAudio, ConditioningZeroOut, KSampler, VAEDecodeAudio, AudioAdjustVolume, SaveAudio",
+    "prompt": "instrumental dark fantasy game boss battle music, 140 BPM, 4/4 time, D dorian minor, centred firmly on the root note D with a constant low D drone, low register only, dark and warm, muffled heavy low end, deep cellos and double basses playing a continuous driving ostinato on D, low trombones and tubas, deep war drums and low toms on every beat, no high strings, no bright brass, no high percussion, darker and heavier than the regular fight music, steady relentless pulse that never stops, mid-focused mix that leaves room for sound effects, no cymbal wash, no bright hi-hats, not dense, no intro build, no fade in, no fade out, no ending, no pauses, no silence, no breaks, no stops, no vocals, no lead singer, original composition",
+    "lyrics": "[Instrumental]",
+    "seed": 4367,
+    "steps": 8,
+    "cfg": 1,
+    "sampler": "euler",
+    "scheduler": "simple",
+    "model_sampling": "AuraFlow shift 3",
+    "text_encoder_settings": {
+     "cfg_scale": 2,
+     "temperature": 0.7,
+     "top_p": 0.9,
+     "top_k": 0,
+     "min_p": 0,
+     "generate_audio_codes": true,
+     "language": "en"
+    },
+    "duration_requested_s": 100,
+    "bpm": 140,
+    "key": "D minor (dorian)",
+    "meter": "4/4",
+    "date": "2026-11-30",
+    "gain_db_before_save": -6
+   },
+   "processing": {
+    "tool": "tools/music/build.mjs",
+    "ffmpeg": "n8.1.3-1018-g945159fc5b-20261130",
+    "libopus": "libopus unknown",
+    "tempo": {
+     "measured": 140,
+     "errPct": 0,
+     "wobbleMs": 6
+    },
+    "loop": {
+     "start_s": 10.2725,
+     "bars": 16,
+     "frames": 1316571,
+     "fold_frames": 20571
+    },
+    "cut": null,
+    "gain_db": 6.1,
+    "limiter_db": 2.44,
+    "lufs": -17.2,
+    "true_peak_dbtp": -1.7,
+    "hf_above_4k_pct": 0.34,
+    "encode": {
+     "ogg": "libopus 96k VBR",
+     "m4a": "aac 128k"
+    }
+   }
+  },
+  {
+   "track": "sting_bosskill",
+   "files": {
+    "sting_bosskill.ogg": "015b19cdf11ca0f72802d4c8d738434f7fae2d01172d14267ff5adb01f25d3e3",
+    "sting_bosskill.m4a": "cea2daaccdf55d39b244c3c4ce6668f527fc448364ee5efa5f49c6d1ab3b26b4"
+   },
+   "source": {
+    "take": "sting_bosskill/take01",
+    "sha256": "819534d6de0e933272841eef85ea11f8b813b9c35258f1461e460a1a0a558d43",
+    "review_repo_rev": "54f2375"
+   },
+   "generation": {
+    "model": "ACE-Step 1.5 turbo (AIO, ComfyUI repack)",
+    "checkpoint": "ace_step_1.5_turbo_aio.safetensors",
+    "checkpoint_source": "huggingface.co/Comfy-Org/ACE-Step-1.5 @ 371bb1680f8c88d8c1083f6ffb6330d3d55bff76",
+    "checkpoint_sha256": "67b0f43aa5c51c840bd0228e6a935d8ff416ec87e5df2fc0637da17a561252bc",
+    "workflow": "ComfyUI v0.43.0 built-in nodes only: CheckpointLoaderSimple, TextEncodeAceStepAudio1.5, ModelSamplingAuraFlow, EmptyAceStep1.5LatentAudio, ConditioningZeroOut, KSampler, VAEDecodeAudio, AudioAdjustVolume, SaveAudio",
+    "prompt": "instrumental short triumphant musical sting for a dark fantasy game, about 5 seconds of music, rising swell of low brass and strings with a frame drum hit, resolving on an open fifth chord of D and A, then natural decay ring-out to silence, 70 BPM, 4/4 time, D, no vocals, original composition",
+    "lyrics": "[Instrumental]",
+    "seed": 4401,
+    "steps": 8,
+    "cfg": 1,
+    "sampler": "euler",
+    "scheduler": "simple",
+    "model_sampling": "AuraFlow shift 3",
+    "text_encoder_settings": {
+     "cfg_scale": 2,
+     "temperature": 0.85,
+     "top_p": 0.9,
+     "top_k": 0,
+     "min_p": 0,
+     "generate_audio_codes": true,
+     "language": "en"
+    },
+    "duration_requested_s": 10,
+    "bpm": 70,
+    "key": "D (open fifth D-A)",
+    "meter": "4/4",
+    "date": "2026-11-30",
+    "gain_db_before_save": -6
+   },
+   "processing": {
+    "tool": "tools/music/build.mjs",
+    "ffmpeg": "n8.1.3-1018-g945159fc5b-20261130",
+    "libopus": "libopus unknown",
+    "tempo": null,
+    "loop": null,
+    "cut": {
+     "startS": 0,
+     "endS": 5.15,
+     "lenS": 5.15
+    },
+    "gain_db": 4.7,
+    "limiter_db": 0,
+    "lufs": -17,
+    "true_peak_dbtp": -5.1,
+    "hf_above_4k_pct": 0.66,
+    "encode": {
+     "ogg": "libopus 96k VBR",
+     "m4a": "aac 128k"
+    }
+   }
+  },
+  {
+   "track": "sting_death",
+   "files": {
+    "sting_death.ogg": "0d5fff5561e5ce3c052b252d5e8ddf7c027b9bbfe5e777fb8ac2ed1dd72ca3f7",
+    "sting_death.m4a": "c12df6b858f4632d92cbd33de5acaf7e0044c1a22c7b03fa4d7ba38efcc85c17"
+   },
+   "source": {
+    "take": "sting_death/take03",
+    "sha256": "182bd4364d29e37a19c19479ca2d74e5de1477b79ac871c09b9958d57b00330a",
+    "review_repo_rev": "54f2375"
+   },
+   "generation": {
+    "model": "ACE-Step 1.5 turbo (AIO, ComfyUI repack)",
+    "checkpoint": "ace_step_1.5_turbo_aio.safetensors",
+    "checkpoint_source": "huggingface.co/Comfy-Org/ACE-Step-1.5 @ 371bb1680f8c88d8c1083f6ffb6330d3d55bff76",
+    "checkpoint_sha256": "67b0f43aa5c51c840bd0228e6a935d8ff416ec87e5df2fc0637da17a561252bc",
+    "workflow": "ComfyUI v0.43.0 built-in nodes only: CheckpointLoaderSimple, TextEncodeAceStepAudio1.5, ModelSamplingAuraFlow, EmptyAceStep1.5LatentAudio, ConditioningZeroOut, KSampler, VAEDecodeAudio, AudioAdjustVolume, SaveAudio",
+    "prompt": "instrumental short dark musical sting for a dark fantasy game, about 3 to 4 seconds of music, low descending phrase of low strings and low horn, falling, mournful and dark, then natural decay ring-out to silence, 70 BPM, 4/4 time, D minor, no vocals, original composition",
+    "lyrics": "[Instrumental]",
+    "seed": 4502,
+    "steps": 8,
+    "cfg": 1,
+    "sampler": "euler",
+    "scheduler": "simple",
+    "model_sampling": "AuraFlow shift 3",
+    "text_encoder_settings": {
+     "cfg_scale": 2,
+     "temperature": 0.85,
+     "top_p": 0.9,
+     "top_k": 0,
+     "min_p": 0,
+     "generate_audio_codes": true,
+     "language": "en"
+    },
+    "duration_requested_s": 8,
+    "bpm": 70,
+    "key": "D minor",
+    "meter": "4/4",
+    "date": "2026-11-30",
+    "gain_db_before_save": -6
+   },
+   "processing": {
+    "tool": "tools/music/build.mjs",
+    "ffmpeg": "n8.1.3-1018-g945159fc5b-20261130",
+    "libopus": "libopus unknown",
+    "tempo": null,
+    "loop": null,
+    "cut": {
+     "startS": 0,
+     "endS": 6.5,
+     "lenS": 6.5
+    },
+    "gain_db": 12.8,
+    "limiter_db": 2.5,
+    "lufs": -20.4,
+    "true_peak_dbtp": -2,
+    "hf_above_4k_pct": 0,
+    "encode": {
+     "ogg": "libopus 96k VBR",
+     "m4a": "aac 128k"
+    }
+   }
+  }
+ ]
+}

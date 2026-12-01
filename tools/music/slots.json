@@ -1,0 +1,8 @@
+{
+  "_doc": "每个槽位的名义参数。frames = 48 kHz 下循环的精确长度；explore = 2 × fight / boss，三首可以同步跑（lockstep）。sting = 一次性的短音乐，不循环。",
+  "ash_explore": { "zone": "ash", "state": "explore", "bpm": 70, "beatsPerBar": 4, "bars": 16, "frames": 2633142 },
+  "ash_fight": { "zone": "ash", "state": "fight", "bpm": 140, "beatsPerBar": 4, "bars": 16, "frames": 1316571 },
+  "ash_boss": { "zone": "ash", "state": "boss", "bpm": 140, "beatsPerBar": 4, "bars": 16, "frames": 1316571 },
+  "sting_bosskill": { "sting": true, "maxS": 7.5 },
+  "sting_death": { "sting": true, "maxS": 6.5 }
+}

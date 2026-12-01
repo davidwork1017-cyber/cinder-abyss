@@ -5145,6 +5145,16 @@
       G.sfx('click');
       render();
     },
+    // 音乐来源（music-ai）：录制 = assets/music 里做好的乐曲（默认，存档里没有这个键）；生成 = score.js 现场合成
+    musicsrc(d) {
+      const o = G.save.opts;
+      if (d.v === 'gen') o.musicSrc = 'gen';
+      else if (d.v === 'rec') delete o.musicSrc;
+      else return;
+      G.persist();
+      G.sfx('click');
+      render();
+    },
     normmode(d) {
       const o = G.save.opts;
       o.autoWhite = d.mode !== 'manual';
@@ -6624,6 +6634,7 @@
     ['volAmb', '环境音', '各区的风声、水声、火声'],
     ['volMusic', '音乐', '各区的背景音乐，交战时换成战斗段'],
   ];
+  const SET_MSRC = [['rec', '录制'], ['gen', '生成']];
   function volSlider(k) {
     const v = G.save.opts[k] | 0;
     return '<div class="vol"><input type="range" tabindex="-1" min="0" max="100" step="5" value="' + v + '" data-tact="vol" data-k="' + k + '"><output>' + v + '</output></div>';
@@ -6739,7 +6750,8 @@
         setSw('顿帧', '重击、暴击时画面停顿一瞬', o.hitStop !== false, 'data-tact="opt" data-opt="hitStop"') +
         setSw('镜头震动', '大招落地、挨重击时镜头晃一下', o.shake !== false, 'data-tact="opt" data-opt="shake"')) +
       // sfx-synth：声音。滑条拖动时立即生效（onMenuInput），松手才存档
-      setGrp('声音', setSw('静音', '关掉所有声音', !!o.mute, 'data-tact="opt" data-opt="mute"') + SET_VOL.map((v) => setRow(v[1], v[2], volSlider(v[0]))).join('')) +
+      setGrp('声音', setSw('静音', '关掉所有声音', !!o.mute, 'data-tact="opt" data-opt="mute"') + SET_VOL.map((v) => setRow(v[1], v[2], volSlider(v[0]))).join('') +
+        setRow('音乐来源', o.musicSrc === 'gen' ? '游戏现场合成的音乐' : '做好的乐曲，没载好时先放现场合成的', setSeg(SET_MSRC, o.musicSrc === 'gen' ? 'gen' : 'rec', 'musicsrc', 'v'))) +
       (menu.title ? '' : setGrp('角色', setDelRow())) +
       '</div>' +
       (touchOn() ? '<p class="m-note">设置会存进存档；触屏的几项只存在这台设备上。</p>' + setDevRow() : '<p class="m-note">设置会存进存档。</p>')
@@ -6775,7 +6787,7 @@
   function menuCredits() {
     return (
       '<div class="m-credits">' + CREDITS.map((c) => '<div class="m-cr"><b>' + c[0] + '</b><span>' + c[1] + ' · CC0</span></div>').join('') + '</div>' +
-      '<p class="m-note">以上素材均以 CC0 授权公开，在此致谢。渲染用 three.js r186（MIT 许可）。部分场景模型由 AI 根据我们的文字描述生成，经脚本处理后使用。其余美术、音效与玩法均为原创。</p>'
+      '<p class="m-note">以上素材均以 CC0 授权公开，在此致谢。渲染用 three.js r186（MIT 许可）。部分场景模型由 AI 根据我们的文字描述生成，经脚本处理后使用。灰烬荒原的背景音乐由 AI（ACE-Step 1.5）根据我们的文字描述生成，经剪辑后使用。其余美术、音乐、音效与玩法均为原创。</p>'
     );
   }
   const MENU_VIEW = {
@@ -7200,7 +7212,7 @@
       menu.devInfo = false;
       G.sfx('click');
       renderMenu();
-    } else if (k === 'quality' || k === 'opt' || k === 'normmode' || k === 'quest' || k === 'hints') {
+    } else if (k === 'quality' || k === 'opt' || k === 'normmode' || k === 'quest' || k === 'hints' || k === 'musicsrc') {
       ACT[k](d); // 和存档选项走同一套：立即生效并存档
       renderMenu();
     } else if (MENU_ACT[k]) MENU_ACT[k](d);

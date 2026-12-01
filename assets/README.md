@@ -1,4 +1,4 @@
-# 外部素材（CC0，另有 AI 生成的件：一件布景、三只首领的外观、主角和三种小怪的外观、一批技能件和绊雷、武器和装备掉落）
+# 外部素材（CC0，另有 AI 生成的件：一件布景、三只首领的外观、主角和三种小怪的外观、一批技能件和绊雷、武器和装备掉落、灰烬荒原的音乐）
 
 地面和岩石的贴图从 2026-11-27（tex-rest）起全由我们自己的脚本生成，仓库里没有第三方贴图了。
 
@@ -6,6 +6,7 @@
 | --- | --- | --- |
 | `generated/` | `tools/gen-ground-textures.mjs` 按固定种子程序化生成的地面覆盖层（`g_cover_*`）和贴花图集（`g_decals`）；`tools/gen-paint-textures.mjs` 按固定种子画的平铺贴图（`p_mud` 龟裂焦土、`p_burn` 焦痕碎石、`p_rock` 棱面石头，第 0 区的路面 / 粗糙地面 / 虚空地面和岩石三向投影；`p_ice` 冰面、`p_snow` 带雪的冻泥、`p_frock` 层状岩，第 1 区的同样几处；`p_slab` 错缝的切石板、`p_grit` 砂砾地、`p_srock` 方正的层状岩块，第 2 区的同样几处；`p_basalt` 层状的玄武岩台面、`p_cinder` 积灰的熔渣壳、`p_drock` 柱状节理的暗岩，第 3 区（余烛殿沿用）的同样几处；`p_glass` 熔融琉璃板、`p_regol` 月岩碎屑地、`p_slate` 劈开的板岩，第 4 区的同样几处；种子写在 `tools/paint-tex.mjs` 每张图的 `seed` 里：p_mud 211、p_burn 307、p_rock 101、p_ice 401、p_snow 503、p_frock 607、p_slab 701、p_grit 809、p_srock 907、p_basalt 1103、p_cinder 1201、p_drock 1307、p_glass 1409、p_regol 1511、p_slate 1613），清单 `generated/manifest.json` 记着生成器、种子、原始像素和 JPEG 的 sha256 | 原创（我们自己画的，不是第三方素材） |
 | `ca/` | 自产布景件：`art/` 下的 Blender 生成脚本按固定种子生成（`npm run build:art`，见 `docs/art-pipeline.md`），清单 `ca/manifest.json` 记着每件的生成器、参数、种子和 sha256；`ship` 为 true 的件打进 `js/assets/kit-<区>.js` | 原创（我们自己的脚本生成，不是第三方素材） |
+| `music/` | AI 生成的音乐（2026-12-01 起，先做灰烬荒原：探索 / 战斗 / 首领三首循环和打死首领、倒下两段短音乐；见下面「AI 生成」）：ACE-Step 1.5 按我们写的文字描述生成，`tools/music/build.mjs` 剪成循环、统一到 −17 LUFS、编码成 Ogg Opus 和 AAC 两份，`js/music-rec.js` 播放；清单 `music/manifest.json`，来源记录 `music/provenance.json` / `music/PROVENANCE.md` | 组件许可证见下面「AI 生成」；输出不受限制 |
 | `ai/` | AI 生成的布景件和武器（试点，2026-11-26 起；见下面「AI 生成」）：用户用文生图 → 图生 3D 生成源模型，`art/ai/importer.py`（武器走 `art/ai/weapon.py`）处理成游戏用的件，每件一个目录（来源记录 `provenance.json`，布景件另有反照率贴图） | 组件许可证见下面「AI 生成」；输出不受限制 |
 | `story/` | 开场故事的画格（`js/story.js` 放的时候才加载）：`tools/story/bake.mjs` 用游戏自己的引擎摆拍（角色、区域、首领都是游戏里现成的，用到的第三方模型就是上面这些 CC0 包），再加墨线 / 平涂分阶 / 网点烘成分层 webp，见 `tools/story/README.md` | 原创（游戏画面的渲染图，不是第三方素材） |
 | `kaykit-dungeon-remastered/` | KayKit Dungeon Remastered 1.0，Kay Lousberg，https://kaylousberg.itch.io/kaykit-dungeon-remastered | CC0（`LICENSE.txt`）；2026-11-22（models-drop）起不再打进游戏，源文件和许可证留作记录 |
@@ -71,6 +72,7 @@
   - UniRig：代码和权重都是 MIT（里面带的 michelangelo 是 GPL-3.0，只在本地当工具跑）；训练数据 Articulation-XL2.0 是 CC-BY-4.0，对我们的输出没有义务。
 
   这些组件都不限制输出、不禁止商用，也不要求在输出上署名。nvdiffrast（只许研究或评估用途）不在这条流程里；Puppeteer 的蒙皮用到 NVIDIA PartField（只许非商业研究用途），不用。换生成流程、换权重或者商业发行之前，要重新审一遍。
+- **音乐**（2026-12-01 起，用户批准只用 AI 生成音乐）：ACE-Step 1.5 turbo（ComfyUI 重新打包的一体权重，ComfyUI v0.43.0 内置节点），提示词只写乐器、情绪、速度、调和拍号，不提任何游戏、作曲家、乐队或歌曲，全是纯音乐。每个槽位生成几个候选放在审核仓库里，按接缝、节拍、亮度、调性和有没有怪声挑一个（`tools/music/analyze.mjs`、`build.mjs`、`check.mjs`），处理和每首的提示词、种子见 `music/PROVENANCE.md`。许可证：上游代码和模型说明 MIT，实际用的重新打包权重 Apache-2.0，内置语言模型的底座 Qwen3 Apache-2.0，ComfyUI GPL-3.0 只是工具；都不限制生成的音频、不禁止商用，游戏不分发模型。致谢页注明用了 AI 生成的音乐。源 FLAC 不进仓库。
 - **凭据**：许可证审查表和每份许可证原文（第一行是来源和版本）在编排者的笔记 `notes/ai3d/` 里，不进仓库；每件的来源记录里记着结论。
 - **不进仓库的东西**：源 GLB、概念图、UniRig 的权重 GLB（都只记 sha256）。仓库里只有处理后的游戏用件、反照率贴图和来源记录。
 - **审核**：和脚本件 / 脚本首领一样看灰度、风格和预算（首领另看出手帧：挂点落在预警里；武器是 `art/budgets.json` 的 `aiweapon`），另外做一次相似度检查：不能像任何已有游戏的素材或 IP，提示词里也不提别的游戏或 IP。
