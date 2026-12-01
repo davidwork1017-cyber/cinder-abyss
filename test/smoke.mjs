@@ -26135,7 +26135,7 @@ async function itemLevelSteps() {
     await ev(() => { G.enterZone(0, 0); G.holdSave(false); localStorage.clear(); });
     const bad = rows.filter((r) => r.bad.length);
     const n = rows.reduce((a, r) => a + r.n, 0);
-    assert(n > 100 && rows.every((r) => r.n > 0), '每个区域都应掉装备：' + rows.map((r) => r.zl + ':' + r.n).join(' '));
+    assert(n > 60 && rows.every((r) => r.n > 0), '每个区域都应掉装备（loot-trim 起件数约是原来的三分之一）：' + rows.map((r) => r.zl + ':' + r.n).join(' '));
     assert(!bad.length, '正常升级时不该掉出穿不上的装备：' + JSON.stringify(bad.map((r) => ({ zl: r.zl, bad: r.bad.slice(0, 4) }))));
     return n + ' 件掉落都穿得上；每区最小余量（角色等级 − 需要等级）' + rows.map((r) => r.zl + ':' + r.minMargin).join(' ') + '；清完等级 ' + rows.map((r) => r.exit).join('/');
   });
@@ -26725,7 +26725,19 @@ async function classSteps() {
     const a = await ev(dropSeq);
     await page.goto(GAME_URL);
     await install();
-    const b = await ev(dropSeq);
+    // loot-trim 改了掉落的件数（G.LOOT / G.BALANCE.loot.item），这一步守的是「职业不改没有职业的存档的掉落」：
+    // 现在这边换回改之前的数值（精英 2 件 × 2、普通怪物品 0.38、不砍普通），取随机数的顺序和次数就和改之前逐位一样，再和旧版本比
+    await ev(() => {
+      window.__lootOld = { L: G.LOOT, item: G.BALANCE.loot.item };
+      G.LOOT = Object.assign({}, G.LOOT, { elite: { n: 2, rar: 2 }, normCut: null });
+      G.BALANCE.loot.item = 0.38;
+    });
+    let b;
+    try {
+      b = await ev(dropSeq);
+    } finally {
+      await ev(() => { const k = window.__lootOld; if (k) { G.LOOT = k.L; G.BALANCE.loot.item = k.item; } window.__lootOld = null; }).catch(() => {});
+    }
     const cls = await ev(() => G.save.cls === undefined && !('clsLock' in G.save));
     assert(cls, '测试 harness 的存档不该有职业字段');
     assert(a.n === b.n && a.n > 1000, 'Math.random 调用次数变了：main ' + a.n + ' / 现在 ' + b.n);
