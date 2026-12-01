@@ -1951,13 +1951,25 @@
   // 掉落来源：src 是各来源的总开关（boss 现在开；enc 异兆、seal 烈印等 D4 / D3 上线再开；trader 拾烬客的货架随 D4）。
   // boss：每个区域首领一件、和烬铸分开掷，几率和保底跟烬铸（G.UNIQUE_DROP）一样：层级 1 为 chance[1]（15%）、层级 2 起 chance[2]（25%），
   //   烈印（W ≥ 6）再 × sealMul、最终几率不超过 sealCap（35%）；连续 pity（2）次没掉，下一次必掉（按渊契 id 计）
-  // enc：异兆成功才掷（层级 ≥ 1，15%、保底 3）；seal：烈印下击杀区域首领（10%、保底 3，陨织袍 / 渊缚链各半，按 'seal' 一起计保底）；trader：拾烬客货架（层级 ≥ 2）摆一件的几率
+  // enc：异兆成功才掷（层级 ≥ 1，15%、保底 3）；trader：拾烬客货架（层级 ≥ 2）摆一件的几率
+  // seal：烈印（W ≥ minW）下击杀区域首领再掷一次（10%、保底 3，5 个首领共用 'seal' 这一份保底）。掉哪件看 pool[首领]（G.relicSealPick）：
+  //   每个首领一组，含它自己那一件（再给一次机会）和两件异兆渊契 / 一件烈印专属；图鉴里这组还有没拾到的就在没拾到的里平均挑，都拾到过就整组平均挑。
+  //   陨织袍只出在衔星巨兽、渊缚链只出在烬渊之主（都只在烈印下）；pool 里没有的首领（熄烛者等）不掷、也不计保底
   // 旧存档里攒下的保底计数读档时截到新的 pity（见 game.js 的 sanitize），超过的下一次就必掉
   G.RELIC_DROP = {
     src: { boss: true, enc: false, seal: false, trader: false },
     boss: { chance: [0, 0.15, 0.25], pity: 2 },
     enc: { chance: 0.15, pity: 3, minTier: 1 },
-    seal: { chance: 0.1, pity: 3, minW: 6, ids: ['zhuixing', 'yuanfu'] },
+    seal: {
+      chance: 0.1, pity: 3, minW: 6,
+      pool: {
+        golem: ['panzhong', 'duanyue', 'yibian'],
+        warden: ['nuchao', 'dianqiao', 'qianmu'],
+        weaver: ['huixuan', 'tongshang', 'zhaohun'],
+        lord: ['haiwang', 'yuanfu'],
+        behemoth: ['yinli', 'zhuixing'],
+      },
+    },
     trader: { chance: 0.06, minTier: 2 },
     // 熄烛者（D5）：巅峰专属（熄烛冠 / 双生坠各半）首杀必掉，之后 chance、连续 pity 次没掉下一次必掉（保底按 'pinnacle' 存在 save.pinnacle.pity）；
     // 另外 normal 的几率掉一件随机普通渊契
@@ -1974,6 +1986,9 @@
     if (R.src === 'boss') G.RELIC_BY_BOSS[R.boss] = id;
     if (R.src === 'enc') G.RELIC_BY_ENC[R.enc] = id;
   }
+  // 每件渊契出在哪些首领的烈印组里（图鉴写来源用，按 RELIC_DROP.seal.pool 生成）
+  G.RELIC_SEAL_BOSS = {};
+  for (const kind of Object.keys(G.RELIC_DROP.seal.pool)) for (const id of G.RELIC_DROP.seal.pool[kind]) (G.RELIC_SEAL_BOSS[id] = G.RELIC_SEAL_BOSS[id] || []).push(kind);
   G.relicChance = (tier) => (tier >= 2 ? G.RELIC_DROP.boss.chance[2] : tier >= 1 ? G.RELIC_DROP.boss.chance[1] : 0);
   // 机制数值（game.js 的「渊契」一节读这里；改数值时说明跟着变）：
   // 踏震 panzhong：翻滚落地震地，半径 r（吃范围）、mult 倍武器伤害（物理攻击，吃你的加成、不吃辅助）、削架势 poise、击退 kb；两次至少隔 gap 秒；翻滚冷却 × (1 + rollCd)

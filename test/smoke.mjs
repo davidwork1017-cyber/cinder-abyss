@@ -19322,21 +19322,21 @@ async function mainBody() {
       D.src.enc = D.src.seal = D.src.trader = false;
       U.pity.dianqiao = 99;
       U.pity.seal = 99;
-      out.off = [G.relicEncDrop('guard', 40, P.x, P.z), G.relicSealDrop({ isBoss: true, x: P.x, z: P.z }, 40), G.relicTraderPick()].map((v) => v === null).join();
+      out.off = [G.relicEncDrop('guard', 40, P.x, P.z), G.relicSealDrop({ isBoss: true, bossKind: 'lord', x: P.x, z: P.z }, 40), G.relicTraderPick()].map((v) => v === null).join();
       // 打开异兆来源：保底满了就掉（层级 ≥ 1）
       const src0 = srcOrig;
       D.src.enc = true;
       U.pity.dianqiao = D.enc.pity;
       const it = G.relicEncDrop('guard', 40, P.x, P.z);
       out.encOn = [it && it.rq, U.pity.dianqiao || 0];
-      // 烈印：W 不够不掉，够了按 'seal' 保底掉陨织袍 / 渊缚链
+      // 烈印：W 不够不掉，够了按 'seal' 保底掉这个首领烈印组里的一件（烬渊之主：骸王冠 / 渊缚链）
       D.src.seal = true;
       U.pity.seal = D.seal.pity;
-      out.sealLow = G.relicSealDrop({ isBoss: true, x: P.x, z: P.z }, 40) === null;
+      out.sealLow = G.relicSealDrop({ isBoss: true, bossKind: 'lord', x: P.x, z: P.z }, 40) === null;
       const rsw = G.runSealW; // 渊印提供的 G.runSealW：借用一下，最后放回（不能删）
       G.runSealW = () => 6;
-      const s2 = G.relicSealDrop({ isBoss: true, x: P.x, z: P.z }, 40);
-      out.sealOn = [s2 && D.seal.ids.indexOf(s2.rq) >= 0, U.pity.seal || 0];
+      const s2 = G.relicSealDrop({ isBoss: true, bossKind: 'lord', x: P.x, z: P.z }, 40);
+      out.sealOn = [s2 && D.seal.pool.lord.indexOf(s2.rq) >= 0, U.pity.seal || 0];
       G.runSealW = rsw;
       Object.assign(D.src, src0, srcOrig);
       S.tier = tier0;
@@ -19356,6 +19356,95 @@ async function mainBody() {
     assert(r.src === 'true,true,true,true' && r.off === 'true,true,true', '异兆 / 烈印 / 拾烬客来源应随 D3 / D4 打开、关掉时不掉：' + JSON.stringify(r));
     assert(r.encOn.join() === 'dianqiao,0' && r.sealLow && r.sealOn.join() === 'true,0', '打开来源后应按保底掉落：' + JSON.stringify(r));
     return '层级 1 ' + (r.r1 * 100).toFixed(1) + '% · 层级 2 ' + (r.r2 * 100).toFixed(1) + '% · 烈印 ' + (r.s1 * 100).toFixed(1) + '% / ' + (r.s2 * 100).toFixed(1) + '% · 保底第 ' + r.pity[0] + ' 次';
+  });
+
+  await step('烈印来源按首领分组（relic-seal-pool）：W ≥ 6 下每个区域首领的烈印那一掷只出自己那一组（巨像 磐踵 / 断岳 / 异变，监察者 怒潮 / 电桥 / 千目，霜织者 回旋 / 同殇甲 / 招魂带，烬渊之主 骸王冠 / 渊缚链，巨兽 引力核 / 陨织袍）；图鉴（所有角色合起来）没拾到的优先，都拾到过整组平均（每个首领 400 次）；保底照旧第 4 次必掉；不出巅峰专属，熄烛者不掷、不动保底；图鉴来源写出烈印首领', async () => {
+    const r = await ev(() => {
+      RQT.begin(null);
+      const P = G.player, U = G.save.relic, D = G.RELIC_DROP, S = D.seal;
+      const out = { bad: [] };
+      const rand0 = Math.random;
+      let a = 20261201;
+      Math.random = () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+      const srcOrig = Object.assign({}, D.src);
+      D.src.seal = true;
+      const rsw = G.runSealW, cv0 = G.codexView, pity0 = Object.assign({}, U.pity);
+      G.runSealW = () => 6;
+      // 图鉴拾到了哪些：直接换掉 G.codexView（掉落按它挑）；存档本身的 found 不动
+      let found = {};
+      G.codexView = () => ({ uniq: { found: {}, best: {} }, relic: { found, best: {} } });
+      // 强制成功：每次先把 'seal' 保底拉满
+      const roll = (kind) => { U.pity.seal = S.pity; const it = G.relicSealDrop({ isBoss: true, bossKind: kind, x: P.x, z: P.z }, 40); T.clearLoot(); return it ? it.rq : null; };
+      const kinds = ['golem', 'warden', 'weaver', 'lord', 'behemoth'];
+      out.pool = kinds.map((k) => k + ':' + S.pool[k].join('/')).join();
+      // (a) 什么都没拾到：200 次只出自己那一组；再把每组第一件记成拾到过：只出剩下没拾到的
+      out.a = {};
+      out.a2 = {};
+      for (const k of kinds) {
+        found = {};
+        const seen = {};
+        for (let i = 0; i < 200; i++) { const id = roll(k); seen[id] = (seen[id] || 0) + 1; if (S.pool[k].indexOf(id) < 0) out.bad.push('a:' + k + ':' + id); }
+        out.a[k] = Object.keys(seen).sort().join('/');
+        found = {};
+        for (const id of G.RELIC_IDS) if (id !== S.pool[k][1]) found[id] = true; // 只剩第二件没拾到
+        const s2 = {};
+        for (let i = 0; i < 50; i++) { const id = roll(k); s2[id] = 1; }
+        out.a2[k] = Object.keys(s2).join('/') === S.pool[k][1];
+      }
+      // (b) 全都拾到过：每个首领 400 次，整组平均（每件 ±40%），组外一件不出
+      found = {};
+      for (const id of G.RELIC_CODEX) found[id] = true;
+      out.b = {};
+      for (const k of kinds) {
+        const cnt = {};
+        for (let i = 0; i < 400; i++) { const id = roll(k); cnt[id] = (cnt[id] || 0) + 1; if (S.pool[k].indexOf(id) < 0) out.bad.push('b:' + k + ':' + id); }
+        const exp = 400 / S.pool[k].length;
+        out.b[k] = S.pool[k].map((id) => cnt[id] || 0);
+        out.b[k + 'Ok'] = S.pool[k].every((id) => Math.abs((cnt[id] || 0) - exp) <= exp * 0.4);
+      }
+      // 陨织袍 / 渊缚链只在各自的首领组里
+      out.sealOnly = kinds.filter((k) => S.pool[k].indexOf('zhuixing') >= 0).join() + '|' + kinds.filter((k) => S.pool[k].indexOf('yuanfu') >= 0).join();
+      // (c) 保底：永远不中，第 4 次必掉、掉了清零
+      Math.random = rand0;
+      T.fix(0.999);
+      delete U.pity.seal;
+      let n = 0, got = null;
+      while (!got && n < 30) { n++; got = G.relicSealDrop({ isBoss: true, bossKind: 'golem', x: P.x, z: P.z }, 40); }
+      out.pity = [n, U.pity.seal || 0, !!got && S.pool.golem.indexOf(got.rq) >= 0];
+      T.clearLoot();
+      // (d) 熄烛者 / 不认识的首领：不掷，保底不动；W 不够也不掷
+      U.pity.seal = 1;
+      out.snuff = [G.relicSealDrop({ isBoss: true, bossKind: 'snuffer', x: P.x, z: P.z }, 40), G.relicSealDrop({ isBoss: true, bossKind: 'nope', x: P.x, z: P.z }, 40), U.pity.seal];
+      G.runSealW = () => 5;
+      out.low = [G.relicSealDrop({ isBoss: true, bossKind: 'golem', x: P.x, z: P.z }, 40), U.pity.seal];
+      T.unfix();
+      out.pin = G.RELIC_PINNACLE.filter((id) => kinds.some((k) => S.pool[k].indexOf(id) >= 0)).length;
+      // 图鉴：烈印专属写「烈印下击杀<首领>」，组里的其它件补「烈印下击杀<首领>也可能掉」（拾没拾到都写）
+      G.ui.open('char', 'codex');
+      const sub = (id) => { const el = document.querySelector('.cx-row.rq[data-rq="' + id + '"] .cx-sub'); return el ? el.textContent : null; };
+      out.cx = { zhuixing: sub('zhuixing'), yuanfu: sub('yuanfu'), duanyue: sub('duanyue'), panzhong: sub('panzhong'), xizhu: sub('xizhu') };
+      G.ui.close();
+      G.codexView = cv0;
+      G.runSealW = rsw;
+      Object.assign(D.src, srcOrig);
+      Math.random = rand0;
+      T.clearLoot();
+      U.pity = pity0;
+      RQT.end();
+      return out;
+    });
+    const kinds = ['golem', 'warden', 'weaver', 'lord', 'behemoth'];
+    assert(r.pool === 'golem:panzhong/duanyue/yibian,warden:nuchao/dianqiao/qianmu,weaver:huixuan/tongshang/zhaohun,lord:haiwang/yuanfu,behemoth:yinli/zhuixing', '烈印分组不对：' + r.pool);
+    assert(r.bad.length === 0, '烈印掉了组外的渊契：' + r.bad.slice(0, 8).join());
+    assert(kinds.every((k) => r.a[k].split('/').length >= 2) && kinds.every((k) => r.a2[k]), '没拾到的应优先、在组里平均：' + JSON.stringify([r.a, r.a2]));
+    assert(kinds.every((k) => r.b[k + 'Ok']), '全拾到后应整组平均：' + JSON.stringify(r.b));
+    assert(r.sealOnly === 'behemoth|lord', '陨织袍 / 渊缚链应只在衔星巨兽 / 烬渊之主的组里：' + r.sealOnly);
+    assert(r.pity.join() === '4,0,true', '烈印保底应第 4 次必掉并清零：' + r.pity);
+    assert(r.snuff.join() === ',,1' && r.low.join() === ',1' && r.pin === 0, '熄烛者 / W 不够不该掷、不该动保底，也不该出巅峰专属：' + JSON.stringify(r));
+    const c = r.cx;
+    assert(c.zhuixing && c.zhuixing.includes('烈印下击杀衔星巨兽') && !c.zhuixing.includes('也可能掉') && c.yuanfu && c.yuanfu.includes('烈印下击杀烬渊之主'), '烈印专属的图鉴来源不对：' + JSON.stringify(c));
+    assert(c.duanyue && c.duanyue.includes('；烈印下击杀熔渣巨像也可能掉') && c.panzhong && c.panzhong.includes('熔渣巨像（轮回 1 起）；烈印下击杀熔渣巨像也可能掉') && c.xizhu && !c.xizhu.includes('烈印'), '组里其它件的图鉴来源不对：' + JSON.stringify(c));
+    return kinds.map((k) => k + ' ' + r.b[k].join('/')).join(' · ') + ' · 保底第 ' + r.pity[0] + ' 次';
   });
 
   await step('踏震（磐踵）：翻滚落地震地，半径 4.5 米（RELIC_MECH.panzhong.r）内的敌人吃 1.1 倍武器伤害（物理攻击，吃伤害加成），外面的不吃；两次至少隔 0.8 秒；翻滚冷却 +30%，摘下就恢复', lvlFree(async () => {

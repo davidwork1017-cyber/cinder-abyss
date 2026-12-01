@@ -3440,12 +3440,22 @@
     G.relicSealDrop(e, ilvl);
     return item;
   };
-  // 烈印（W ≥ minW）下击杀区域首领：陨织袍 / 渊缚链各半，两件共用 'seal' 保底。来源开关 src.seal 由 D3 打开
+  // 烈印来源掉哪件：这个首领的那一组（RELIC_DROP.seal.pool[kind]）里，图鉴（所有角色合起来，和图鉴界面同一份）还没拾到的优先、
+  // 平均挑；都拾到过就整组平均挑。没有组的首领返回 null。是掉落（sim），只用 Math.random
+  G.relicSealPick = function (kind) {
+    const pool = G.RELIC_DROP.seal.pool[kind];
+    if (!pool || !pool.length) return null;
+    const found = (G.codexView ? G.codexView().relic.found : G.save.relic && G.save.relic.found) || {};
+    const miss = pool.filter((id) => !found[id]);
+    return G.pick(miss.length ? miss : pool);
+  };
+  // 烈印（W ≥ minW）下击杀区域首领：再掷一次，5 个首领共用 'seal' 保底，掉哪件见 G.relicSealPick；
+  // 没有烈印组的首领（熄烛者等）不掷、不动保底。来源开关 src.seal 由 D3 打开
   G.relicSealDrop = function (e, ilvl) {
     const D = G.RELIC_DROP, S = D.seal;
-    if (!D.src.seal || !e || !e.isBoss || !(sealW() >= S.minW)) return null;
+    if (!D.src.seal || !e || !e.isBoss || !S.pool[e.bossKind] || !(sealW() >= S.minW)) return null;
     if (!relicRoll('seal', S.chance, S.pity)) return null;
-    return relicSpawn(G.pick(S.ids), ilvl, e.x, e.z);
+    return relicSpawn(G.relicSealPick(e.bossKind), ilvl, e.x, e.z);
   };
   // 异兆成功：这种异兆对应的那一件（D4 的异兆运行时调用；来源开关 src.enc 由 D4 打开）
   G.relicEncDrop = function (enc, ilvl, x, z) {
