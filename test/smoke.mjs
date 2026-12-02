@@ -1802,7 +1802,7 @@ async function mainBody() {
         } catch (err) {
           out.errs.push(k + ': ' + err.message);
         }
-        out.ents[k] = { model: e.rig.cModel, tris: e.rig.tris, clips: ['windup', 'attack', 'broken', 'death', 'stagger'].filter((c) => clips.includes(c)), nan, std: e.rig.cPose && e.rig.cPose.md.std };
+        out.ents[k] = { model: e.rig.cModel, rq: W.rigQual(k), tris: e.rig.tris, clips: ['windup', 'attack', 'broken', 'death', 'stagger'].filter((c) => clips.includes(c)), nan, std: e.rig.cPose && e.rig.cPose.md.std };
         W.removeEnt(e);
       }
       return out;
@@ -1816,7 +1816,9 @@ async function mainBody() {
       assert(['melee', 'ranged', 'slam', 'blink'].includes(b.def), k + '：AI 类型应当是现有的一种：' + b.def);
       assert(i.hi && i.lo && i.hi.tris <= 3000 && i.lo.tris <= 2000 && i.lo.tris < i.hi.tris, k + '：两档模型的面数不对：' + JSON.stringify([i.hi && i.hi.tris, i.lo && i.lo.tris]));
       assert(i.hi.bones.join() === i.lo.bones.join(), k + '：两档的骨骼不是同一组');
-      assert(e.model === 'ai' + k + (r.q === 'low' ? '_lo' : '_hi'), k + '：没有按画质用对的那一档：' + e.model + '（画质 ' + r.q + '）');
+      // 区域重做（P2）：高 / 低档在建骨架时挑定（换画质不重建），前面进过这一区的步骤可能是在高档建的：按建骨架时的画质档对
+      const rq = e.rq || r.q;
+      assert(e.model === 'ai' + k + (rq === 'low' ? '_lo' : '_hi'), k + '：没有按画质用对的那一档：' + e.model + '（建骨架时画质 ' + rq + '，现在 ' + r.q + '）');
       assert(['emberthrower', 'drownbone', 'abyssguard', 'bronzesentry'].indexOf(k) < 0 || e.std === 'std', k + '：骨骼不是标准名');
       assert(['windup', 'attack', 'broken', 'death'].every((c) => e.clips.includes(c)), k + '：动作不全：' + e.clips);
       assert(e.nan === 0, k + '：姿态里有 NaN');

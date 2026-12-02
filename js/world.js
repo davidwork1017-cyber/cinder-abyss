@@ -12548,7 +12548,8 @@
     return B;
   }
   const rigCache = Object.create(null);
-  const rigOf = (key, make) => rigCache[key] || (rigCache[key] = make());
+  const rigQual = Object.create(null); // 测试用（W.rigQual）：这一种骨架建的时候是哪个画质档（AI 模型的高 / 低档在建骨架时挑定，换画质不重建）
+  const rigOf = (key, make) => rigCache[key] || ((rigQual[key] = qualId), (rigCache[key] = make()));
 
   // ----- 关键帧 -----
   // K = [k0, v0, k1, v1, ...]，段内默认缓入缓出；时间写成负数表示「加速冲到这一帧」（出手、落地）
@@ -19856,6 +19857,7 @@
     return mobNeed(defMobKinds(def));
   }
   W.mobZones = () => mobZones.slice();
+  W.rigQual = (key) => rigQual[key] || null;
   W.mobKinds = () => Object.keys(AI_MOB);
   // 测试用：这一种两档模型的三角形数和骨骼（包要先到；会把两档都解析一遍）
   W.mobModelInfo = (k) => {
