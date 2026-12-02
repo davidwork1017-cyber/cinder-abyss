@@ -2589,24 +2589,25 @@
       combo: { at: [0.6, 0.3], n: 3, r: 2.4, warn: 1.0, gap: 0.35, step: 2.6, dmg: 0.85 },
       rew: { rare: 1, cur: 1 }, line: '钻地换位，冒头喷火；不时甩尾把人拽到身前，六成、三成血时各连砸三下。',
     },
-    // 坠星裂谷（p2-rift）：坠星猎手（陨角兽 + 钩链）、碎镜隙影（隙影 + 镜影）、晶背巨躯王（晶背巨躯 + 立誓，晶簇当图腾）
+    // 坠星裂谷（p2-rift）：坠星猎手（陨角兽 + 钩链）、碎镜隙影（隙影 + 镜影）、晶背巨躯王（晶背巨躯，不带称号，两轮连砸）。
+    // 这一区怪物等级高，同样的倍率打得更疼：伤害倍率压到 0.7 / 0.7 / 0.62（minilab：单下最多 37% 生命，击杀 13–28 秒）；巨躯王原来带立誓，图腾减伤 + 回血拖到 50–77 秒，换成两轮连砸（同老蠕虫）
     rift_hunter: {
-      name: '坠星猎手', base: 'charger', lv: 1, title: 'chain', size: 1.3, hp: 2.6, dmg: 1.0, poise: 2.2, xpW: 6,
+      name: '坠星猎手', base: 'charger', lv: 1, title: 'chain', size: 1.3, hp: 2.4, dmg: 0.7, poise: 2.2, xpW: 6,
       slam: { every: 5.5, r: 3.0, warn: 1.1, dmg: 1.3, on: 'self', off: 2.2, reach: 7 },
       combo: { at: [0.4], n: 3, r: 2.4, warn: 1.0, gap: 0.35, step: 2.8, dmg: 0.9 },
       rew: { rare: 1, cur: 1 }, line: '低头冲撞，甩钩链把人拽到跟前；隔一会儿砸地，四成血连砸三下。',
     },
     rift_mirror: {
-      name: '碎镜隙影', base: 'phaser', lv: 1, title: 'mirror', size: 1.3, hp: 3.4, dmg: 1.0, poise: 1.6, xpW: 6,
+      name: '碎镜隙影', base: 'phaser', lv: 1, title: 'mirror', size: 1.3, hp: 4.5, dmg: 0.7, poise: 1.6, xpW: 6,
       slam: { every: 6, r: 2.6, warn: 1.2, dmg: 1.2, on: 'target', reach: 14 },
       combo: { at: [0.45], n: 3, r: 2.2, warn: 1.1, gap: 0.4, step: 2.5, dmg: 0.8 },
       rew: { rare: 1, cur: 1 }, line: '闪身换位，往人脚下落星；六成、三成血时各分出一个残影。',
     },
     rift_king: {
-      name: '晶背巨躯王', base: 'brute', lv: 1, title: 'oath', size: 1.25, hp: 2.0, dmg: 1.1, poise: 2, xpW: 6,
-      slam: { every: 5.5, r: 3.2, warn: 1.1, dmg: 1.4, on: 'self', off: 2.2, reach: 7 },
-      combo: { at: [0.35], n: 3, r: 2.4, warn: 1.0, gap: 0.35, step: 2.8, dmg: 0.9 },
-      rew: { rare: 1, cur: 1 }, line: '立晶簇护身回血，隔一会儿砸地；三成五血连砸三下。',
+      name: '晶背巨躯王', base: 'brute', lv: 1, title: null, size: 1.25, hp: 0.92, dmg: 0.62, poise: 2, xpW: 6,
+      slam: { every: 5.5, r: 3.2, warn: 1.1, dmg: 1.0, on: 'self', off: 2.2, reach: 7 },
+      combo: { at: [0.7, 0.4], n: 3, r: 2.4, warn: 1.1, gap: 0.4, step: 2.8, dmg: 0.7 },
+      rew: { rare: 1, cur: 1 }, line: '隔一会儿砸地；七成、四成血各连砸三下。',
     },
   };
   // 第五区上线之前就打通过烬渊深处的老存档：读档时提示一次「烬渊深处之后多了一个区域」。
