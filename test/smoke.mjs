@@ -21591,8 +21591,10 @@ async function mainBody() {
       try {
         G.save.maxTier = Math.max(1, G.save.maxTier || 0); // 层级 1 要先解锁（读档时 tier 截到 maxTier）
         for (const id of ['storm', 'frost']) {
-          const zi = G.ZONES.findIndex((z) => z.id === id);
-          G.enterZone(zi, 1);
+          const zi = G.ZONES.findIndex((z) => z.id === id), split = G.areasOf(G.ZONES[zi]).length > 1;
+          // map-big：分片的区域（P2 以后）在首领那一片里存档（读档回到同一片），怪数连懒生成计划里的一起数；没分片的照旧
+          if (split) G.enterZone(zi, 1, undefined, 'boss');
+          else G.enterZone(zi, 1);
           const d = T.openDir(10);
           T.tp(P.x + d.x * 8, P.z + d.z * 8); // 走进区里再存
           G.persist();
@@ -21609,8 +21611,10 @@ async function mainBody() {
           out[id] = {
             zone: Z.def.id, tier: G.state.tier, run: JSON.stringify(G.save.run) === run0,
             walk: W.walkable(P.x, P.z, 0.4), atStart: Math.hypot(P.x - Z.start.x, P.z - Z.start.z) < 2,
-            junk: 'player' in G.save || 'pos' in G.save, boss: !!G.state.boss, enemies: G.state.enemies.length,
+            junk: 'player' in G.save || 'pos' in G.save, boss: !!G.state.boss, split,
           };
+          if (split && G.spawnAllPlanned) G.spawnAllPlanned();
+          out[id].enemies = G.state.enemies.length;
         }
       } finally {
         if (keep) localStorage.setItem('cinder-abyss-save-v1', keep);
