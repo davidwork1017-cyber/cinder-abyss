@@ -24037,7 +24037,7 @@ async function mainBody() {
           }
         return n ? ok / n : -1;
       };
-      const saved = { qt: G.questTarget, portal: S.portal, enc: S.enc, chests: zn.chests.slice(), px: P.x, pz: P.z, face: P.face, start: { x: zn.start.x, z: zn.start.z }, hide: W.mmHide };
+      const saved = { qt: G.questTarget, portal: S.portal, enc: S.enc, chests: zn.chests.slice(), px: P.x, pz: P.z, face: P.face, start: { x: zn.start.x, z: zn.start.z }, hide: W.mmHide, ov: W.mmOverlay };
       W.mmHide = null; // 开放式地图的迷雾会藏住还没揭开的宝箱：这一步不看迷雾
       const es = S.enemies.filter((e) => !e.dead && !e.isBoss && !e.mini), eSaved = es.map((e) => ({ e, x: e.x, z: e.z, awake: e.awake, elite: e.elite, leader: e.leader }));
       const boss = S.boss, bSaved = boss ? { x: boss.x, z: boss.z, dead: boss.dead } : null;
@@ -24048,11 +24048,14 @@ async function mainBody() {
       const s = W.minimapInfo().s, at = (dx, dy) => ({ x: P.x + dx / s, z: P.z + dy / s });
       const shot = (name, expect) => {
         W.render();
-        dpr = W.mmLayer().dpr;
+        const ly = W.mmLayer();
+        dpr = ly.dpr;
+        if (!ly.shown || Math.abs(ly.box.x - ly.x) > 1 || Math.abs(ly.box.y - ly.y) > 1 || Math.abs(ly.box.w - ly.size) > 1) out.bad.push(name + ':图标层没显示在框上 ' + JSON.stringify(ly));
         const L = W.minimapIcons().list, ids = L.map((d) => d.id);
         out.scenes[name] = ids;
         for (const id of expect) if (ids.indexOf(id) < 0) out.miss.push(name + ':' + id);
         for (const d of L) {
+          if (expect.indexOf(d.id) < 0) continue; // 只比这一步自己摆的（区域里本来的异兆、小首领可能和它们叠在一起）
           const m = match(d);
           if (m >= 0 && m < 0.6) out.bad.push(name + ':' + d.id + '=' + m.toFixed(2));
         }
@@ -24074,6 +24077,7 @@ async function mainBody() {
         } else out.miss.push('gate:没有守关的小首领');
         P.x = mid ? mid.x : saved.px;
         P.z = mid ? mid.z : saved.pz;
+        W.mmOverlay = null; // 场景 2、3 不画地标 / 路标石 / 小首领（区域里本来的东西别和摆的图标叠在一起）
         // 场景 2：精英、领群、首领、传送门、宝箱、近处和远处的小怪
         const pick = es.slice(0, 4), put = (o2, dx, dy) => Object.assign(o2, at(dx, dy));
         if (pick.length < 4) out.miss.push('ent:怪不够');
@@ -24113,6 +24117,7 @@ async function mainBody() {
         shot('enc', ['ev_guard', 'ev_box', 'ev_trial', 'ev_ember', 'ev_echo_' + zn.def.boss, 'trader', 'shrine', 'ev_unseen', 'shrine_dim', 'ev_trial_dim']);
       } finally {
         W.mmHide = saved.hide;
+        W.mmOverlay = saved.ov;
         G.questTarget = saved.qt;
         S.portal = saved.portal;
         S.enc = saved.enc;

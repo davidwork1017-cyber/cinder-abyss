@@ -33917,7 +33917,7 @@
   const IL = { x: -1, y: -1, s: -1, d: 0, on: false };
   function mmLayer(x0, y0, sz) {
     const d = Math.min(window.devicePixelRatio || 1, 3), xr = Math.round(x0 * d) / d, yr = Math.round(y0 * d) / d;
-    if (!IL.on) (icv.style.display = ''), (IL.on = true);
+    if (!IL.on) (icv.style.display = 'block'), (IL.on = true); // style.css 里默认 display: none
     if (IL.s !== sz || IL.d !== d) {
       icv.width = Math.round(sz * d);
       icv.height = Math.round(sz * d);
@@ -33941,7 +33941,11 @@
     icv.style.display = 'none';
     IL.on = false;
   }
-  W.mmLayer = () => ({ on: IL.on, x: IL.x, y: IL.y, size: IL.s, dpr: IL.d, canvas: icv ? [icv.width, icv.height] : null });
+  // 测试用：图标层摆在哪、多大、像素比，和它在画面上真的显示出来没有（computed display、盒子换回画面坐标）
+  W.mmLayer = () => {
+    const b = icv ? G.rectToFrame(icv.getBoundingClientRect()) : null;
+    return { on: IL.on, x: IL.x, y: IL.y, size: IL.s, dpr: IL.d, canvas: icv ? [icv.width, icv.height] : null, shown: !!icv && getComputedStyle(icv).display !== 'none', box: b ? { x: b.left, y: b.top, w: b.width, h: b.height } : null };
+  };
   function mmFlush(g, k, fx, fy, mx, my, S) {
     const MI = G.mmIcons, c = MMQ.clip;
     c.x0 = fx + mx * k;

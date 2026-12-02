@@ -1198,19 +1198,24 @@ await step('小地图图标 · 旋转横屏（minimap-v2）：iPhone 17 Pro 402�
       zn.chests.length = 0; // 只留这一个宝箱（区域里别的宝箱不和它叠在一起）
       zn.chests.push(Object.assign({ open: false, room: 0, ang: 0 }, at(-30, 26)));
       G.questTarget = () => null;
+      S.enc = []; // 区域里本来的异兆、小首领、地标不画（别和摆的图标叠在一起；这一步的页面用完就关）
+      W.mmOverlay = null;
       W.mmHide = null; // 开放式地图的迷雾会藏住还没揭开的宝箱
       W.render();
       dpr = W.mmLayer().dpr;
       out.layer = W.mmLayer();
       if (dpr !== 3) out.bad.push('图标层应按设备像素比 3 画：' + JSON.stringify(out.layer));
+      const ly = out.layer, I0 = W.minimapIcons().clip;
+      if (!ly.shown || Math.abs(ly.box.x - I0.x0) > 1 || Math.abs(ly.box.y - I0.y0) > 1 || Math.abs(ly.box.w - (I0.x1 - I0.x0)) > 1) out.bad.push('图标层没显示在小地图框上：' + JSON.stringify({ ly, I0 }));
       const I = W.minimapIcons();
       out.ids = I.list.map((d) => d.id);
       out.clip = I.clip;
       out.k = k;
-      for (const want of ['elite_' + el.type, 'chest', 'portal', 'hero'].concat(S.boss ? ['boss_' + S.boss.bossKind] : [])) if (out.ids.indexOf(want) < 0) out.bad.push('没画 ' + want);
+      const wants = ['elite_' + el.type, 'chest', 'portal', 'hero'].concat(S.boss ? ['boss_' + S.boss.bossKind] : []);
+      for (const want of wants) if (out.ids.indexOf(want) < 0) out.bad.push('没画 ' + want);
       for (const d of I.list) {
         const a = A.map[d.id];
-        if (!a) continue;
+        if (!a || wants.indexOf(d.id) < 0) continue; // 只比自己摆的（小首领可能和它们叠在一起）
         const x0 = Math.round((d.x - a[4]) * dpr) / dpr, y0 = Math.round((d.y - a[5]) * dpr) / dpr;
         if (x0 < I.clip.x0 - 0.5 || y0 < I.clip.y0 - 0.5 || x0 + a[2] > I.clip.x1 + 0.5 || y0 + a[3] > I.clip.y1 + 0.5) out.bad.push(d.id + ' 出了框');
         let n = 0, ok = 0;
