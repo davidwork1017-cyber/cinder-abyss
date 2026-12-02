@@ -31621,6 +31621,51 @@ async function touchSteps() {
     return '左手模式能走能滚；震动 ' + out.vib.l4.join(' / ') + '、限频 ' + out.vib.burst + ' 次、关掉 0 次';
   });
 
+  // wm-focus：窄屏 / 触屏的区域卡停在地图一边（横屏右边、竖屏下边）。点哪个地点，那个地点（点 + 名字）都要露在卡片外面、在地图框里（地图内容平移过去）；关掉卡片移回原位
+  await step('触屏：世界地图——区域卡开着时选中的地点（连名字）露在卡片外、在地图框里（横屏 844×390、竖屏 390×844、旋转横屏各一遍，每个地点点一遍）；关掉卡片地图移回原位', async () => {
+    const out = [];
+    for (const [w, h, rot] of [[844, 390, null], [390, 844, null], [390, 844, 'cw']]) {
+      await touchPage({ width: w, height: h });
+      if (rot) {
+        await ev((rot) => G.touch.setRot(rot), rot);
+        await until(() => !!G.touch.state().rot, null, 10000);
+        await sleep(300);
+      }
+      await ev(() => G.ui.open('map'));
+      await frames(2);
+      const keys = await ev(() => [...document.querySelectorAll('#panel .wmap .wm-node[data-key]')].map((n) => n.dataset.key));
+      const bad = [];
+      let moved = 0;
+      for (const k of keys) {
+        await ev((k) => document.querySelector('#panel .wm-node[data-key="' + k + '"]').click(), k);
+        // 平移有 0.18 秒的过渡（量地点时布局按旧的平移算了一遍，所以新位置是滑过去的）：等过渡放完再量
+        await until(() => { const m = document.querySelector('#panel .wmap'); return !!m && !m.getAnimations({ subtree: true }).some((a) => a.transitionProperty === 'translate'); }, null, 10000);
+        const r = await ev((k) => {
+          const R = (q) => {
+            const e = typeof q === 'string' ? document.querySelector(q) : q;
+            if (!e) return null;
+            const b = e.getBoundingClientRect();
+            return [b.left, b.top, b.right, b.bottom].map((v) => Math.round(v));
+          };
+          const n = document.querySelector('#panel .wm-node[data-key="' + k + '"]');
+          return { map: R('#panel .wmap'), sheet: R('#panel .sheet.zs'), sel: !!(n && n.classList.contains('sel')), dot: R(n && n.querySelector('.wm-dot')), name: R(n && n.querySelector('.wm-name')), pan: getComputedStyle(document.querySelector('#panel .wmap > .wm-svg')).translate };
+        }, k);
+        // 旋转横屏下矩形是转过的屏幕坐标：包含 / 相交的关系转了以后不变，照样能比
+        const inside = (a, b) => a && b && a[0] >= b[0] - 1 && a[1] >= b[1] - 1 && a[2] <= b[2] + 1 && a[3] <= b[3] + 1;
+        const hit = (a, b) => a && b && a[0] < b[2] - 1 && a[2] > b[0] + 1 && a[1] < b[3] - 1 && a[3] > b[1] + 1;
+        if (r.pan && r.pan !== 'none' && r.pan !== '0px') moved++;
+        if (!r.sheet || !r.sel || !inside(r.dot, r.map) || hit(r.dot, r.sheet) || (r.name && (!inside(r.name, r.map) || hit(r.name, r.sheet)))) bad.push(k + ' ' + JSON.stringify(r));
+      }
+      // 关掉卡片：地图移回原位
+      await ev(() => document.querySelector('#panel .sheet.zs [data-act="card-close"]').click());
+      await until(() => { const m = document.querySelector('#panel .wmap'); return !!m && !m.getAnimations({ subtree: true }).some((a) => a.transitionProperty === 'translate'); }, null, 10000);
+      const back = await ev(() => ({ sheet: !!document.querySelector('#panel .sheet.zs'), pan: getComputedStyle(document.querySelector('#panel .wmap > .wm-svg')).translate }));
+      assert(!bad.length, w + '×' + h + (rot ? ' 旋转' : '') + '：区域卡盖住了选中的地点：' + bad.slice(0, 3).join(' | '));
+      assert(!back.sheet && (back.pan === 'none' || back.pan === '0px' || back.pan === '0px 0px'), w + '×' + h + (rot ? ' 旋转' : '') + '：关掉卡片后地图应移回原位：' + JSON.stringify(back));
+      out.push(w + '×' + h + (rot ? ' 旋转' : '') + ' ' + keys.length + ' 个地点、平移 ' + moved + ' 次');
+    }
+    return out.join('；');
+  });
   await step('触屏：横屏开始——竖着拿手机，竖屏提示里点「横屏开始」，锁不了横屏就把画面转 90°（html.t-rot）；转着时摇杆方向、按钮、拖动瞄准（< 0.3 m）、面板都按转过的画面算；⟲ 换方向；手机真横过来自动退出；标题画面也有这个按钮', async () => {
     await touchPage({ width: 390, height: 844 });
     // 画面坐标 ↔ 屏幕坐标（CDP 发的触摸是屏幕坐标）

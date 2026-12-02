@@ -4047,7 +4047,9 @@
       svg += '<polyline points="' + prev[0] + ',' + prev[1] + ' ' + WM_PIN[0] + ',' + WM_PIN[1] + '" class="wm-path"/>';
       nodes += '<button type="button" tabindex="-1" class="wm-node pin lit' + (G.state.pin ? ' here' : '') + (sel === 'pin' ? ' sel' : '') + '" data-act="' + (cpt ? 'zone' : 'wsel') + '" data-' + (cpt ? 'zone' : 'key') + '="pin" style="left:' + WM_PIN[0] + '%;top:' + WM_PIN[1] + '%"><i class="wm-dot">烛</i><span class="wm-name">' + G.PINNACLE.name + '</span></button>';
     }
-    return '<div class="wmap"><i class="wm-bgslot"></i><svg class="wm-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">' + svg + '</svg>' + labels + nodes + '</div>';
+    // wm-focus：窄屏 / 触屏时带上次的平移（重画以后从原来的位置滑到新位置，不先跳回 0），见 wmFocus
+    const pan = cpt && ui.wmPan ? ' style="--wm-px:' + ui.wmPan[0] + 'px;--wm-py:' + ui.wmPan[1] + 'px"' : '';
+    return '<div class="wmap"' + pan + '><i class="wm-bgslot"></i><svg class="wm-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">' + svg + '</svg>' + labels + nodes + '</div>';
   }
   // 世界地图的底图（assets/ui/worldmap.webp，tools/worldmap/bake.mjs 用游戏自己的地形俯拍拼成）：第一次打开地图才载，启动时不载。
   // 一张 <img> 反复用（地图页每次重画只把它挪进新的框里）；关掉面板 / 换到别的页时 src 换成 1×1 的 GIF，解码出来的那 6 MB 马上放掉（WebKit 不放就一直留着）
@@ -4199,6 +4201,43 @@
       sealPickHtml() +
       '</div>' + zoneSheet(tier) + popHtml();
     wmBgMount();
+    wmFocus();
+  }
+  // wm-focus：窄屏 / 触屏的区域卡停在地图的一边（横屏在右边、竖屏在下边），会盖住那一侧的地点。卡片开着时把卡片对应的地点（连名字）
+  // 平移进没被盖住的那一块（只移地图框里的内容：--wm-px / --wm-py，框和别处的排版不动）；本来就看得见就不移，关掉卡片移回原位。
+  // 量的是排版坐标（offsetLeft / offsetTop，不受旋转横屏的整体旋转影响）
+  let wmFocusInfo = null;
+  function wmFocus() {
+    const map = el.body.querySelector('.map.cpt .wmap');
+    if (!map) return;
+    const sh = el.body.querySelector('.sheet.dock.zs');
+    const k = ui.zcard;
+    const node = sh && k !== null && k !== undefined ? map.querySelector(k === 'pin' ? '.wm-node.pin' : '.wm-node[data-key="' + k + '"]') : null;
+    let px = 0, py = 0;
+    if (node) {
+      const off = (e) => {
+        let x = 0, y = 0;
+        for (let n = e; n; n = n.offsetParent) (x += n.offsetLeft), (y += n.offsetTop);
+        return [x, y];
+      };
+      const W = map.clientWidth, H = map.clientHeight, m = off(map), s = off(sh), PAD = 8;
+      const side = sh.classList.contains('side');
+      // 地点的中心（按钮 left / top 是百分比，transform 的 -50% 不算进 offset）和它连名字占的范围（横屏名字在点的右边，竖屏在点的下面）
+      const cx = node.offsetLeft, cy = node.offsetTop, nm = node.querySelector('.wm-name');
+      const nw = nm ? nm.offsetWidth : 0, nh = nm ? nm.offsetHeight : 0, por = !!map.closest('.por');
+      const box = por ? [cx - Math.max(22, nw / 2), cy - 22, cx + Math.max(22, nw / 2), cy + 15 + nh] : [cx - 22, cy - 22, Math.max(cx + 22, cx + 14 + nw), cy + 22];
+      // 没被盖住的那块：卡片左边（横屏）/ 上边（竖屏）以内
+      const vis = side ? Math.min(W, s[0] - m[0] - map.clientLeft) : Math.min(H, s[1] - m[1] - map.clientTop);
+      if (side && vis > 0 && box[2] + PAD > vis) px = Math.max(vis - W, Math.min(0, vis - PAD - box[2]));
+      if (!side && vis > 0 && box[3] + PAD > vis) py = Math.max(vis - H, Math.min(0, vis - PAD - box[3]));
+      px = Math.round(px);
+      py = Math.round(py);
+      wmFocusInfo = { k, side, vis, box, px, py };
+    } else wmFocusInfo = null;
+    ui.wmPan = px || py ? [px, py] : null;
+    map.style.setProperty('--wm-px', px + 'px');
+    map.style.setProperty('--wm-py', py + 'px');
+    map.classList.toggle('panned', !!(px || py));
   }
 
   // ============================================================
@@ -9603,6 +9642,7 @@
     init,
     wmBgState, // 测试用：世界地图底图的状态（载没载、在不在页面里）
     wmLayout, // 底图烘焙用：地点和区域底的位置
+    wmFocusInfo: () => wmFocusInfo, // 测试用：wm-focus 上一次量到的（地点、卡片、没被盖住的那块）
     update,
     open,
     close,

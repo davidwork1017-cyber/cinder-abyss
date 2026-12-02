@@ -5388,6 +5388,9 @@ html.touch-ui #pause .m-head { padding-bottom: 4px; }
 .wm-card .act-row { display: flex; }
 .wm-card .act-row .btn, .wm-card .act-row .z-lock { flex: 1; }
 .map.cpt .wmap { flex: 1 1 auto; min-height: 0; margin-top: 6px; }
+/* wm-focus：区域卡盖住地图一边时，地图里的内容（底图、区域、连线、地点）一起平移，让选中的地点露出来（ui.js wmFocus）；框不动 */
+.map.cpt .wmap > * { translate: var(--wm-px, 0px) var(--wm-py, 0px); transition: translate 0.18s ease-out; }
+@media (prefers-reduced-motion: reduce) { .map.cpt .wmap > * { transition: none; } }
 .map.cpt .wm-rname { font-size: 13px; letter-spacing: 1px; }
 .map.cpt .wm-name { top: 35px; font-size: 11px; }
 /* 窄屏 / 触屏：地图框矮，地点的名字放在点的右边（放下面会被框底裁掉） */
