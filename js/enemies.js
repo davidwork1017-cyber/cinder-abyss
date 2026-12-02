@@ -221,7 +221,7 @@
     const hp = Math.max(1, Math.round(def.hp * G.hpScale(level) * (elite ? 4.5 : horde ? G.BALANCE.mobHp : 1) * hpK)); // 精英血量 4 → 4.5：补偿破绽易伤与处决
     const r = def.r * (elite ? 1.25 : 1);
     const e = runtimeFields({
-      type, def, name: elite ? '精英' + def.name : def.name, x, z, r, hp, maxHp: hp,
+      type, def, name: (elite ? '精英' : '') + ((zone.def.mobName && !o.def && zone.def.mobName[type]) || def.name), x, z, r, hp, maxHp: hp, // mobName：这一区的叫法（灰烬荒原的熔渣巨躯 / 余烬投手）
       dmg: def.dmg * G.dmgScale(level) * (elite ? 1.3 : 1) * dmgK, level, speed: def.speed * spdK, elem, elite, horde, hordeK,
       isBoss: false, bossKind: null, pack: o.pack == null ? null : o.pack, awake: !!o.awake,
       dead: false, deathT: 0, height: (def.h || (type === 'brute' ? 2.8 : 2)) * (elite ? 1.35 : 1),
@@ -473,7 +473,8 @@
       }
       const leaders = G.runMods.aura ? sealLeaders() : null;
       if (G.world.sealAura) G.world.sealAura(leaders); // 领群光环（实例化，整局一个网格；没有领群时清空）
-      const boss = G.spawnBoss(zone.def.boss, zone.bossPos.x, zone.bossPos.z, zone.level + 3);
+      // 分片区域的前几片（出口地图，spec.exit）没有首领：场地是出口广场
+      const boss = zone.spec && zone.spec.exit ? null : G.spawnBoss(zone.def.boss, zone.bossPos.x, zone.bossPos.z, zone.level + 3);
       if (boss) boss.leash = true; // 区域首领拴在场地里（G.TERRAIN.bossLeash）
     } finally {
       spawnZone = null;

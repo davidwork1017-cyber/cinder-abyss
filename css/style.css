@@ -5350,3 +5350,45 @@ html.touch-ui .m-head .btn { min-width: 64px; height: 44px; }
 }
 html.touch-ui #pause.sub .m-view { padding: 4px 12px 6px; }
 html.touch-ui #pause .m-head { padding-bottom: 4px; }
+
+/* ---------- 世界地图（map-big）：区域的底 + 连线是内联 SVG，地点是按钮（按百分比摆在地图框里） ---------- */
+.wm-wrap { flex: 1 1 auto; min-height: 0; display: flex; gap: 12px; margin-top: 10px; }
+.wmap { position: relative; flex: 1 1 auto; min-height: 360px; border: 1px solid #3d2c1e; border-radius: 3px; overflow: hidden;
+  background: radial-gradient(ellipse 80% 70% at 45% 40%, #2a201c, #120d0c 75%); }
+.wm-svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.wm-reg.locked { opacity: 0.38; filter: grayscale(0.8); }
+/* 底图（地形俯拍拼成的 webp，和 SVG 一样按框拉伸，地点的百分比坐标对得上）：载好以后区域的底变成半透明的一层色，地形透出来；没解锁的区域压暗 */
+.wm-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; pointer-events: none; user-select: none; }
+.wmap.has-bg .wm-reg ellipse { fill-opacity: 0.22; stroke-opacity: 0.75; }
+.wmap.has-bg .wm-reg.locked { opacity: 1; filter: none; }
+.wmap.has-bg .wm-reg.locked ellipse { fill: #0c0908; fill-opacity: 0.62; stroke-opacity: 0.3; }
+.wmap.has-bg .wm-reg path, .wmap.has-bg .wm-reg rect, .wmap.has-bg .wm-reg circle { opacity: 0.45; }
+.wm-pinlock { display: none; }
+.wmap.has-bg .wm-pinlock { display: inline; }
+.wm-path { fill: none; stroke: #c8a878; stroke-opacity: 0.55; stroke-width: 2px; stroke-dasharray: 5 4; vector-effect: non-scaling-stroke; }
+.wm-path.locked { stroke-opacity: 0.2; }
+.wm-rname { position: absolute; transform: translate(-50%, 0); font-family: var(--serif); font-size: 15px; letter-spacing: 2px; color: #f0dcc0; text-shadow: 0 1px 3px #000, 0 0 6px #000; white-space: nowrap; pointer-events: none; }
+.wm-rname.locked { color: #8a7a6c; }
+.wm-rname em { margin-left: 6px; font-style: normal; font-size: 11px; letter-spacing: 0; color: #9fe39f; }
+.wm-node { position: absolute; transform: translate(-50%, -50%); width: 44px; height: 44px; padding: 0; border: 0; background: none; display: grid; place-items: center; cursor: pointer; }
+.wm-dot { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--acc, #c8a878); background: #1a1412; display: grid; place-items: center; font-style: normal; font-family: var(--serif); font-size: 12px; color: #ffd8a0; box-sizing: border-box; }
+.wm-node.lit .wm-dot { background: color-mix(in srgb, var(--acc, #c8a878) 75%, #000); }
+.wm-node.boss .wm-dot { border-radius: 2px; transform: rotate(45deg); width: 17px; height: 17px; }
+.wm-node.pin .wm-dot { width: 24px; height: 24px; border-color: #b08650; background: radial-gradient(circle at 50% 70%, rgba(255, 178, 74, 0.55), #18121e 70%); }
+.wm-node.shut { opacity: 0.5; }
+.wm-node.here .wm-dot { box-shadow: 0 0 0 3px rgba(255, 236, 190, 0.85), 0 0 10px rgba(255, 200, 120, 0.6); }
+.wm-node.sel .wm-dot { outline: 2px solid #ffe7b0; outline-offset: 4px; }
+.wm-node.q-dot::after { content: ''; position: absolute; right: 6px; top: 6px; width: 8px; height: 8px; border-radius: 50%; background: #ffcc4d; box-shadow: 0 0 0 1.5px #1a100a, 0 0 8px rgba(255, 204, 77, 0.8); }
+.wm-name { position: absolute; top: 37px; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: var(--fs-sm, 12px); color: #e8dcc8; text-shadow: 0 1px 2px #000, 0 0 4px #000; pointer-events: none; }
+.wm-node.shut .wm-name { color: #9a8a7c; }
+.wm-side { flex: none; width: 272px; display: flex; flex-direction: column; min-height: 0; }
+.wm-card { display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 1px solid #3d2c1e; border-radius: 3px; background: rgba(20, 14, 12, 0.92); }
+.wm-card .sh-head { display: flex; align-items: center; gap: 10px; }
+.wm-card .zs-in { padding: 4px 0; }
+.wm-card .act-row { display: flex; }
+.wm-card .act-row .btn, .wm-card .act-row .z-lock { flex: 1; }
+.map.cpt .wmap { flex: 1 1 auto; min-height: 0; margin-top: 6px; }
+.map.cpt .wm-rname { font-size: 13px; letter-spacing: 1px; }
+.map.cpt .wm-name { top: 35px; font-size: 11px; }
+/* 窄屏 / 触屏：地图框矮，地点的名字放在点的右边（放下面会被框底裁掉） */
+.map.cpt:not(.por) .wm-name { top: 50%; left: 36px; transform: translateY(-50%); }

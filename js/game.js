@@ -184,6 +184,8 @@
       xzMig: false, // 读档时把旧熄烛冠原地升级了、提示还没看过（见 migrateXizhu）
       passives: ['start'], cleared: {}, bossKills: {},
       tier: 0, maxTier: 0, lastZone: 0,
+      // 世界结构（map-big）：wv 2 = 区域 / 地点。wp：去过的地点 { 区域 id: 位掩码 }（世界地图上亮着、能传送）；lastArea：上次在区域里的第几片
+      wv: 2, wp: { ash: 1 }, lastArea: 0,
       // 选项：自动拾取普通物品 / 折叠普通物品的名牌 / 拾取时自动分解普通物品 / 一键分解是否包含魔法物品 / 是否包含稀有物品
       // salvageRare 开着时魔法物品也一起分解（界面上「含魔法」显示为勾上且不能点），salvageMagic 本身不改，关掉「含稀有」就回到原来的状态
       // quality：画质档位 high / mid / low（世界层读取，见 G.world.setQuality）；auto = 玩家还没选过，每次启动按设备推断，掉帧时自动降档
@@ -482,6 +484,7 @@
     G.newZoneNotice = G.zoneNoticeFor(raw); // 第五区上线前打通过烬渊深处的老存档：界面层提示一次新区域
     const d = G.newSave();
     if (!isObj(raw) || raw.v !== 1) return d;
+    if (raw.wv !== undefined && raw.wv !== 2) return d; // 世界结构版本不认识（以后的版本 / 坏的）：和坏档一样，新角色
     const s = d;
 
     s.level = toInt(raw.level, 1, MAX_LEVEL, 1);
@@ -783,6 +786,22 @@
     const rfr = isObj(raw.frags) ? raw.frags : {};
     s.frags = {};
     for (const id of G.FRAG_IDS) s.frags[id] = toInt(rfr[id], 0, G.FRAG_DROP.max, 0);
+    // 世界结构（map-big）：wv 2 读 wp / lastArea；没有 wv 的老存档一次性平移（不提示）：通关过的区域每片都亮，所在的区域亮第 1 片，回第 1 片。
+    // 不管哪种：通关过的区域补满、所在区域至少第 1 片亮（只加不减），位掩码按 G.AREA_N 截掉多余的位
+    s.wv = 2;
+    s.wp = {};
+    const rwp = raw.wv === 2 && isObj(raw.wp) ? raw.wp : {};
+    G.ZONES.forEach((z, i) => {
+      const n = G.AREA_N(z), full = (1 << n) - 1;
+      if (n < 2) return;
+      let m = toInt(rwp[z.id], 0, full, 0);
+      if (s.cleared[z.id] !== undefined) m = full;
+      if (i === s.lastZone || (i > 0 && s.cleared[G.ZONES[i - 1].id] !== undefined)) m |= 1;
+      if (i === 0) m |= 1;
+      if (m) s.wp[z.id] = m;
+    });
+    s.lastArea = raw.wv === 2 ? toInt(raw.lastArea, 0, G.AREA_N(G.ZONES[s.lastZone]) - 1, 0) : 0;
+    if (!((s.wp[G.ZONES[s.lastZone].id] || 1) & (1 << s.lastArea))) s.lastArea = 0;
     // 主线：老存档没有这一项（或被老代码读档再存时丢掉了）→ 从现有进度推算，取两者大的（只增不减）。推算出来的步骤不补发奖励
     const rq = isObj(raw.quest) ? raw.quest : {};
     s.quest = { n: Math.max(toInt(rq.n, 0, G.QUEST_N, 0), questDerive(s)), off: rq.off === true, told: {} };
@@ -4567,6 +4586,11 @@
         save.bossKills[kind] = true;
         toast('首次击败「' + e.name + '」：获得 2 点天赋点', '#ffd75e');
       } // 再打：首领条收起、掉落、传送门已经说明了，不弹 toast（toast-zero）
+      // 这个区域每一片都亮（和读档时按通关推算的一致）；下一个区域的第 1 片在世界地图上亮起来（首领的传送门打开地图，从那里去）
+      const cz = G.ZONES[state.zoneIdx];
+      if (cz && G.AREA_N(cz) > 1) save.wp[cz.id] = (1 << G.AREA_N(cz)) - 1;
+      const nz = G.ZONES[state.zoneIdx + 1];
+      if (nz && G.AREA_N(nz) > 1) save.wp[nz.id] = (save.wp[nz.id] || 0) | 1;
       if (state.zoneIdx === G.ZONES.length - 1 && state.tier >= save.maxTier) {
         save.maxTier = state.tier + 1;
         toast('轮回层级 ' + save.maxTier + ' 已解锁', '#d98cff');
@@ -11975,11 +11999,15 @@
       if (W.clipOf(P.ent) === 'spin') W.stop(P.ent, 0.16);
     }
 
-    // 传送门：走近打开地图，离开后重新待命
+    // 传送门：走近打开地图，离开后重新待命；出口的传送门（portal.to）直接进下一片
     const portal = state.portal;
     if (portal) {
       const d = dist(P.x, P.z, portal.x, portal.z);
-      if (portal.armed && d < 1.8) {
+      if (portal.armed && d < 1.8 && portal.to) {
+        portal.armed = false;
+        G.enterZone(portal.to.zone, state.tier, 'resume', portal.to.area);
+        return;
+      } else if (portal.armed && d < 1.8) {
         portal.armed = false;
         G.ui.open('map');
       } else if (!portal.armed && d > 3.5) {
@@ -14023,7 +14051,7 @@
     state.pinRefund = back.slice(); // 界面 / 测试读
     save.run = null;
     pinClear();
-    G.enterZone(save.lastZone, save.tier);
+    G.enterZone(save.lastZone, save.tier, undefined, save.lastArea);
     toast('魂灯燃尽。退还了 ' + back.map((id) => '「' + G.FRAGS[id].name + '」').join(''), '#ffd27a');
     if (G.ui && G.ui.open) G.ui.open('map');
   };
@@ -14095,7 +14123,7 @@
   G.questStep = () => (G.save.quest ? G.save.quest.n : G.QUEST_N);
   // 第 1 步：在灰烬荒原走到首领场地门口（和「前方是首领竞技场」提示同一个判定）。只读，不分配
   function questGate() {
-    return !!(state.zone && state.zoneIdx === 0 && !state.pin && !P.dead && G.world.nearArena(P.x, P.z));
+    return !!(state.zone && state.zoneIdx === 0 && !state.pin && !P.dead && !(state.zone.spec && state.zone.spec.exit) && G.world.nearArena(P.x, P.z));
   }
   // live：这次游戏里真的做到了（进区、首领倒下、走到门口）→ 推进并发奖励；不是 live（读档）只推进。
   // 推算（questDerive）早在读档时并进 n 了，所以这里发的只会是读档之后新完成的步骤。返回这次推进了几步
@@ -14154,6 +14182,20 @@
     const Q = G.save.quest;
     if (!Q || Q.off || Q.n >= G.QUEST_N || !state.zone || state.pin) return null;
     const q = G.QUEST[Q.n];
+    if ((q.kind === 'gate' || q.kind === 'boss') && state.zoneIdx === questZi[Q.n] && state.zone.spec && state.zone.spec.exit) {
+      // 分片的区域还没到首领那一片：指出口（守关倒下前指它的场子）
+      const o = state.zone.spec.open, g = o && o.minis && o.minis.find((m) => m.gate), q2 = g && G.world.openMinis && G.world.openMinis.list.find((k) => k.m === g);
+      if (state.portal) {
+        questAim.x = state.portal.x;
+        questAim.z = state.portal.z;
+        questAim.kind = 'portal';
+      } else if (g && !(q2 && q2.done)) {
+        questAim.x = g.x;
+        questAim.z = g.z;
+        questAim.kind = 'gate';
+      } else return null;
+      return questAim;
+    }
     if ((q.kind === 'gate' || q.kind === 'boss') && state.zoneIdx === questZi[Q.n]) {
       const b = state.boss, a = G.world.zone && G.world.zone.arena;
       if (!a || (b && b.awake && !b.dead)) return null;
@@ -14174,14 +14216,23 @@
   // =====================================================================
   // seal（可选）：这次进区的渊印（择印面板选的那一枚，见 G.rollSeals）；'resume' = 读档时接着存档里的那一次
   // （区域 / 层级对得上才接着用，否则当素印重进）。不带 = 素印：没有任何印纹效果（测试和层级 0 都走这里）
-  G.enterZone = function (idx, tier, seal) {
+  // area（map-big）：区域里的第几片地图（G.areasOf；缺省第 1 片，'boss' = 首领那一片）。分片的区域每片用一个从区域 def 派生的 def：
+  // id / 名字 / 元素 / 怪物表 / 首领都是区域的，另挂 area（第几片）、areaName、areaCfg（openmap.js 读）、areaLv（这一片的怪高几级）、areaBoss
+  G.areaDef = function (idx, area) {
+    const z = G.ZONES[idx], list = G.areasOf(z);
+    const ai = area === 'boss' ? list.length - 1 : toInt(area, 0, list.length - 1, 0), A = list[ai];
+    if (list.length === 1) return z;
+    return Object.assign(Object.create(z), { area: ai, areaName: A.name, areaCfg: A.cfg || null, areaLv: A.lv || 0, areaBoss: !!A.boss, areaN: list.length });
+  };
+  G.enterZone = function (idx, tier, seal, area) {
     P.graceT = 0;
     resetAction(); // 顿帧 / 慢动作 / 处决 / 缓冲的输入都不带进下一个区域
     const W = G.world;
     const save = G.save;
     idx = toInt(idx, 0, G.ZONES.length - 1, 0);
     tier = toInt(tier, 0, 999, 0);
-    const def = G.ZONES[idx];
+    const def = G.areaDef(idx, area);
+    const ai = def.area | 0;
     // 渊印：先定下这一次的印纹（刷怪时就要读）。真正新进一次区 sealSeq +1（择印面板的种子随之换掉）
     let run = null;
     if (seal === 'resume') {
@@ -14213,6 +14264,7 @@
     state.zone = W.buildZone(def, level);
     if (W.setGloom) W.setGloom(G.runMods.gloom || null); // 渊印「幽晦」：雾和暖光收近；不是幽晦就复位
     state.zoneIdx = idx;
+    state.area = ai;
     state.tier = tier;
     G.spawnZoneMobs(state.zone);
     const te = performance.now();
@@ -14237,7 +14289,10 @@
     if (W.precompile) W.precompile(); // 着色器 / 贴图在进区时就准备好，不留到第一场仗（zones-integrate；mem-hunt 起每次进区都做，留着的程序不再编译）
 
     save.lastZone = idx;
+    save.lastArea = ai;
     save.tier = tier;
+    // 去过的地点（世界地图上亮着、能传送）：进来就点亮这一片的路标石
+    if (G.AREA_N(def) > 1) save.wp[def.id] = (save.wp[def.id] || 0) | (1 << ai);
     G.questSync(true); // 主线：进区步、进轮回层级（lastZone / tier 刚写入）
     G.persist();
     // 区名 / 怪物等级 / 轮回层级：左上的区域信息常驻，进区时亮一下（toast-zero：不弹 toast）
