@@ -2315,8 +2315,8 @@
       // zones-integrate：配色改成 zones-abyss 定的炭灰紫底子（原 fog 0x1a0c10、voidc 0x0f0709、path 0x6e4a4a、rock 0x3f2a2c、accent 0xff3a4a，太红太饱和），红橙只做点缀
       id: 'abyss', name: '烬渊深处', level: 13, elem: 'fire', boss: 'lord',
       fog: 0x18121e, voidc: 0x0c0810, path: 0x57525c, rock: 0x48424f, accent: 0xff6a2a, sky: 0xffb0a0,
-      // p2-abyss：烬渊的怪按地貌配（深火与影）：渊铠卫、熔岩蠕虫（monsters-ai 的新模型，进区时按需载包）、影焰鬼（隙影换叫法，染成本区的火色）
-      mobs: ['abyssguard', 'abyssguard', 'lavaworm', 'phaser'], mobName: { phaser: '影焰鬼' }, desc: '灰烬从这里来。',
+      // p2-abyss：烬渊的怪按地貌配（深火与影）：渊铠卫、熔岩蠕虫（monsters-ai 的新模型，进区时按需载包）、影焰鬼（隙影换叫法、换配色：mobPal，见 world.js 的 MOB_PALS）
+      mobs: ['abyssguard', 'abyssguard', 'lavaworm', 'phaser'], mobName: { phaser: '影焰鬼' }, mobPal: { phaser: 'ember' }, desc: '灰烬从这里来。',
     },
     {
       // 第五区：烬渊之下，天穹裂开、星骸坠落的谷地。地面是墨绿的熔融琉璃，裂纹里流着星辉

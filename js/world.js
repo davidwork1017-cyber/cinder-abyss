@@ -19431,9 +19431,12 @@
   // 隙影：没有腿的兜帽身影，罩袍收成一条拖尾悬在地面上方；裂开的瓷面具上竖着一道发亮的裂口，
   // 细长的手臂末端是三根碎晶指，身边绕着三片小碎晶
   // ---------------------------------------------------------------------
-  function phaserRig() {
-    return rigOf('phaser', () => {
-      const ROBE = 0x2e4866, ROBE_L = 0x4c6c92, ROBE_IN = 0x141c28, MASK = 0xe2e0d2, MASK_D = 0x9a9a8c, GLASS = 0xa6cdc2, GLASS_D = 0x58786f, DARK = 0x1a2030; // 卡通：袍子从炭灰换成钢蓝
+  // pal：区域的配色（G.ZONES 的 mobPal，见 MOB_PALS；p2-abyss：烬渊深处的影焰鬼），各配色单独缓存一套骨架
+  function phaserRig(pal) {
+    const C = (pal && MOB_PALS.phaser[pal]) || null;
+    return rigOf(C ? 'phaser:' + pal : 'phaser', () => {
+      let ROBE = 0x2e4866, ROBE_L = 0x4c6c92, ROBE_IN = 0x141c28, MASK = 0xe2e0d2, MASK_D = 0x9a9a8c, GLASS = 0xa6cdc2, GLASS_D = 0x58786f, DARK = 0x1a2030; // 卡通：袍子从炭灰换成钢蓝
+      if (C) ({ ROBE, ROBE_L, ROBE_IN, MASK, MASK_D, GLASS, GLASS_D, DARK } = C);
       const b = rigBuilder('phaser', NB_SMALL);
       b.j('root', null, 0, 1.15, 0).j('body', 'root', 0, 1.45, 0.02).j('head', 'body', 0, 1.98, 0.08);
       b.j('uaL', 'body', 0.27, 1.8, 0.04).j('faL', 'uaL', 0.42, 1.42, 0.12).j('uaR', 'body', -0.27, 1.8, 0.04).j('faR', 'uaR', -0.42, 1.42, 0.12);
@@ -19741,6 +19744,17 @@
     });
   }
 
+  // 区域配色：只换颜色、不换形状的叫法（G.ZONES 的 mobPal: { 种: 配色名 }）；只有这里列了的骨架认 pal 参数
+  const MOB_PALS = {
+    phaser: {
+      // 影焰鬼（烬渊深处，p2-abyss）：烟褐的袍子、受光面泛暖，碎晶和指尖是余烬的橙；面具压成灰白，不和主角抢最亮
+      ember: { ROBE: 0x5a3844, ROBE_L: 0xa8686a, ROBE_IN: 0x1c1016, MASK: 0xd6ccc0, MASK_D: 0x8c8278, GLASS: 0xffb070, GLASS_D: 0xa85432, DARK: 0x24141a },
+    },
+  };
+  const mobPalOf = (type) => {
+    const p = W.zone && W.zone.def && W.zone.def.mobPal && W.zone.def.mobPal[type];
+    return p && MOB_PALS[type] && MOB_PALS[type][p] ? p : null;
+  };
   const MOB_RIG = { husk: huskRig, brute: bruteRig, spitter: spitterRig, bomber: bomberRig, phaser: phaserRig, charger: chargerRig, totem: totemRig, shard: shardRig }; // totem / shard：异兆的静物
   for (const k in AI_MOB)
     if (AI_MOB[k].rig === 'husk')
@@ -19830,7 +19844,8 @@
     const warmGround = _c.r > 0.8 && _c.g < 0.6;
     // 卡通：染色收轻（旧的 0xc3cbe6 / 0xf6dfc4 是给暗色调压的，现在各怪的配色本身就按冷暖定好了）；
     // 冷色地面那一档几乎不偏暖（区域主光本来就是暖的，再染暖会把游魂的灰皮肤染成肉粉），只压暗一点，让主角仍是最亮的
-    const ent = newEnt(type, MOB_RIG[type](), warmGround ? 0xe2e6f4 : 0xece6e0, AI_MOB[type] && AI_MOB[type].glowHex ? AI_MOB[type].glowHex : eh, 1.1);
+    const pal = mobPalOf(type);
+    const ent = newEnt(type, pal ? MOB_RIG[type](pal) : MOB_RIG[type](), warmGround ? 0xe2e6f4 : 0xece6e0, AI_MOB[type] && AI_MOB[type].glowHex ? AI_MOB[type].glowHex : eh, 1.1);
     if (AI_MOB[type] && AI_MOB[type].double) mobDouble(ent);
     if (AI_MOB[type] && !mobReady(type) && !window.CA_PROCEDURAL_CHARS) {
       // 新怪的包还没到（直接刷出来的、存档停在这一区刚进来的）：先借游魂的外观，包到了原地换
