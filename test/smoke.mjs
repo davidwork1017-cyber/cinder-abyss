@@ -26424,11 +26424,18 @@ async function itemLevelSteps() {
           }
           return orig.apply(this, arguments);
         };
+        // loot-trim：这一步看的是每件掉落的等级要求，不是件数。打怪时临时换回改之前的件数（精英 / 宝箱 / 小首领 2 件、首领 1 + 2 件、
+        // 普通怪物品 0.38），16 个区样本够多、每区都有掉落；稀有度和物品等级的规则不变
+        const LK = { L: G.LOOT, item: G.BALANCE.loot.item }, old = { n: 2, rar: 2 };
+        G.LOOT = Object.assign({}, G.LOOT, { elite: old, chest: old, mini: old, boss: { n: 2, rar: 1 } });
+        G.BALANCE.loot.item = 0.38;
         try {
           const list = G.state.enemies.filter((e) => !e.dead).sort((a, b) => (a.isBoss - b.isBoss) || (a.level - b.level));
           for (const e of list) G.killEnemy(e);
         } finally {
           G.spawnLoot = orig;
+          G.LOOT = LK.L;
+          G.BALANCE.loot.item = LK.item;
         }
         T.clearLoot();
         S.bag.length = 0;
@@ -26441,7 +26448,7 @@ async function itemLevelSteps() {
     await ev(() => { G.enterZone(0, 0); G.holdSave(false); localStorage.clear(); });
     const bad = rows.filter((r) => r.bad.length);
     const n = rows.reduce((a, r) => a + r.n, 0);
-    assert(n > 60 && rows.every((r) => r.n > 0), '每个区域都应掉装备（loot-trim 起件数约是原来的三分之一）：' + rows.map((r) => r.zl + ':' + r.n).join(' '));
+    assert(n > 100 && rows.every((r) => r.n > 0), '每个区域都应掉装备（打怪时用改之前的件数）：' + rows.map((r) => r.zl + ':' + r.n).join(' '));
     assert(!bad.length, '正常升级时不该掉出穿不上的装备：' + JSON.stringify(bad.map((r) => ({ zl: r.zl, bad: r.bad.slice(0, 4) }))));
     return n + ' 件掉落都穿得上；每区最小余量（角色等级 − 需要等级）' + rows.map((r) => r.zl + ':' + r.minMargin).join(' ') + '；清完等级 ' + rows.map((r) => r.exit).join('/');
   });
