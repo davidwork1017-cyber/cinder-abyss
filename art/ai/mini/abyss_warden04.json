@@ -1,0 +1,142 @@
+{
+ "name": "abyss_warden04",
+ "source": {
+  "name": "mini-abyss_warden-04",
+  "file": "model.glb",
+  "sha256": "f3a21f9d934cd1552b6c1244cfa59f70b634b127c1167998ace93ec07300d6a7"
+ },
+ "rig": "husk",
+ "prefix": "mini_abyss_warden",
+ "mat": "AIMob",
+ "glow_mat": "AIGlow",
+ "mesh": "ai_mini_abyss_warden",
+ "lab": "cinder mini-anim",
+ "tris": {
+  "hi": 3000,
+  "lo": 2000
+ },
+ "parts": [
+  {
+   "name": "shield",
+   "bone": "hand_r",
+   "box": [
+    [
+     -0.41,
+     -0.35,
+     0.0,
+     0.575,
+     -0.08,
+     0.25
+    ],
+    [
+     -0.35,
+     -0.31,
+     0.0,
+     0.575,
+     -0.035,
+     0.25
+    ],
+    [
+     -0.31,
+     -0.27,
+     0.0,
+     0.575,
+     0.018,
+     0.25
+    ],
+    [
+     -0.27,
+     -0.23,
+     0.0,
+     0.3,
+     0.072,
+     0.25
+    ],
+    [
+     -0.27,
+     -0.23,
+     0.3,
+     0.575,
+     0.1,
+     0.25
+    ],
+    [
+     -0.23,
+     -0.19,
+     0.0,
+     0.575,
+     0.098,
+     0.25
+    ],
+    [
+     -0.19,
+     -0.15,
+     0.0,
+     0.575,
+     0.12,
+     0.25
+    ]
+   ],
+   "tris": {
+    "hi": 260,
+    "lo": 160
+   }
+  }
+ ],
+ "regions": {
+  "coat": false
+ },
+ "fist": false,
+ "pack": {
+  "weld": 8
+ },
+ "glow": [
+  {
+   "mask": "glow_mask.png"
+  }
+ ],
+ "fit": {
+  "tip_low": true,
+  "gap_band": [
+   0.44,
+   0.47
+  ],
+  "gap_l": [
+   0.185,
+   0.24
+  ],
+  "gap_r": [
+   0.135,
+   0.17
+  ],
+  "crotch": 0.25,
+  "hip_y": 0.45,
+  "torso_band": [
+   0.55,
+   0.6
+  ],
+  "shoulder_inset_r": -0.03
+ },
+ "resemblance": "a generic heavy armoured warden in gunmetal plate with a horned great helm, a dark red tabard, glowing orange ember seams and a tall tower shield. The prompt names no game or IP; no match seen to a known game design.",
+ "ship": {
+  "files": {
+   "hi": "mini_abyss_warden.glb",
+   "lo": "mini_abyss_warden_lo.glb"
+  },
+  "ids": [
+   "mob-mini_abyss_warden/aimini_abyss_warden_hi",
+   "mob-mini_abyss_warden/aimini_abyss_warden_lo"
+  ],
+  "provenance": "provenance.json",
+  "comment": "小首领渊口看守的 AI 生成外观（mini-anim，abyss_warden04）的来源记录。源 GLB、概念图、发光遮罩都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/hero_rig.py 按 art/ai/mini/abyss_warden04.json 生成 mini_abyss_warden.glb（高 / 中画质）和 mini_abyss_warden_lo.glb（低画质的减面版），骨骼集合同游魂（41 根，标准名），权重取 UniRig 算的蒙皮（hybrid，按标准骨骼名对上；锁骨只认 UniRig 的）；塔盾整件跟着右手（hand_r）；铠甲缝里的余烬按 ai3d 的 glow_mask.png 发光；pack-assets 打进 js/assets/mob-mini_abyss_warden.js（aimini_abyss_warden_hi / aimini_abyss_warden_lo，进烬渊深处时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。"
+ },
+ "weights": {
+  "mode": "hybrid",
+  "glb": "models/mini-abyss_warden-04/model_rigged.glb",
+  "sha256": "5a51cae8a233c93309bd1815622f86d3970f72cdb6d3c89b9594431c740b7648",
+  "strict": [
+   "clavicle_l",
+   "clavicle_r"
+  ]
+ }
+}

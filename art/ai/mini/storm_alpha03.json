@@ -444,7 +444,12 @@
  },
  "glow": [
   {
-   "mask": "glow_mask.png"
+   "mask": "glow_mask.png",
+   "set": [
+    80,
+    200,
+    240
+   ]
   }
  ],
  "ship": {

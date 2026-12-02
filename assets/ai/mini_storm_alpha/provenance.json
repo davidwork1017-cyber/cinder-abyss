@@ -567,7 +567,12 @@
    },
    "glow": [
     {
-     "mask": "glow_mask.png"
+     "mask": "glow_mask.png",
+     "set": [
+      80,
+      200,
+      240
+     ]
     }
    ],
    "ship": {
@@ -726,8 +731,8 @@
   }
  },
  "outputs": {
-  "mini_storm_alpha.glb": "a6d40fb135224b1ce8df0368006089ebf1df8f9cf9e4039193d152667c3ac93e",
-  "mini_storm_alpha_lo.glb": "b6c4ea9cd8cbc32973ad28f5386c92c300a0e8b355bdc4d03c686df24effdd7c"
+  "mini_storm_alpha.glb": "6ca9cdf5aa1ad9cebc83e3e8a37600f7dc11aafcda325cc5458a039f11efae19",
+  "mini_storm_alpha_lo.glb": "5548e6b69a9c748313cf053bb3c55c205f12a94b8122c7df1542905fc780d4de"
  },
  "resemblance": "a generic lean charcoal hyena-like beast with a crest of cyan crystal spikes along the neck and a brown-grey back stripe. The prompt names no game or IP; no match seen to a known game creature design.",
  "not_committed_note": "概念图 concept.png、源 GLB、UniRig 的权重 GLB 只在私有的 cinder-ai-src 里",

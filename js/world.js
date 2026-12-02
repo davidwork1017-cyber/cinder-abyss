@@ -16110,6 +16110,8 @@
     mini_ash_smith: { pack: 'mob-mini_ash_smith', rig: 'husk', base: 'brute', height: 2.3, glow: 1.4 },
     // 守枢人：石身铜箍的魁梧守卫，胸口一个蓝色圆口（发光），左前臂铜套下挂钩和铁链（整件跟着左手）
     mini_storm_keeper: { pack: 'mob-mini_storm_keeper', rig: 'husk', base: 'brute', height: 2.3, glow: 1.3, glowHex: 0x6fd8ff },
+    // 渊口看守：枪灰重甲、角盔、暗红腰布，甲缝里的余烬发光；右手一面塔盾（整件跟着右手）
+    mini_abyss_warden: { pack: 'mob-mini_abyss_warden', rig: 'husk', base: 'abyssguard', height: 2.35, glow: 1.2, double: true },
     // 灰焰祭司：高瘦的灰袍祭司，骨白面具，右手一根顶着火盆的长杖（杖整件跟着右手，火盆里的火发光）；袍子下摆单层
     mini_ash_oath: { pack: 'mob-mini_ash_oath', rig: 'husk', base: 'emberthrower', height: 2.0, glow: 1.4, eye: [0.03, 0.03, 0.13], double: true },
     // 影焰祭：兜帽长袍、没有腿（下摆收成一个尖，腿骨带着两半下摆摆），胸口余烬和兜帽里两点眼光按发光遮罩发光
@@ -16120,7 +16122,7 @@
     mini_frost_mother: { pack: 'mob-mini_frost_mother', rig: 'creature', base: 'spitter', height: 1.25, glow: 0 },
     mini_ash_sac: { pack: 'mob-mini_ash_sac', rig: 'creature', base: 'bomber', height: 0.8, glow: 1.3 },
     mini_frost_toad: { pack: 'mob-mini_frost_toad', rig: 'creature', base: 'icetoad', height: 1.6, glow: 0 },
-    mini_storm_alpha: { pack: 'mob-mini_storm_alpha', rig: 'creature', base: 'stormhyena', height: 2.1, glow: 1.0 },
+    mini_storm_alpha: { pack: 'mob-mini_storm_alpha', rig: 'creature', base: 'stormhyena', height: 2.1, glow: 0.6, glowHex: 0x6fa8ff }, // 晶冠固定青蓝（不跟区域元素色，雷色偏白会糊成一团奶白）
     mini_storm_captain: { pack: 'mob-mini_storm_captain', rig: 'sentry', base: 'bronzesentry', height: 2.0, glow: 1.0, glowHex: 0x6fd8ff },
   };
   const MINI_RIG = {}; // creature / sentry 家族：键 → 建骨架的函数（导入模型时加）
