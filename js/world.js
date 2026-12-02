@@ -2793,7 +2793,7 @@
       const iconsBusy = !!(G.icons && G.icons.ready && !G.icons.ready());
       if ((calmFor >= 3 && !iconsBusy) || ++waited >= 60) {
         G.assets.need(nx.packs);
-        mobNeed(defMobKinds(nd)); // monsters-ai：下一区的新怪也一起预取
+        zoneMobNeed(nd); // monsters-ai：下一区的新怪也一起预取
       }
       else setTimeout(tick, 1000);
     };
@@ -12021,7 +12021,7 @@
       prefetchNext(def);
     }
     if (gx && !withProps) requestZoneAssets(zone, gx);
-    mobNeed(defMobKinds(def)); // monsters-ai：这一区会刷的新怪的包（没有新怪的区什么也不要）
+    zoneMobNeed(def); // monsters-ai：这一区会刷的新怪的包（没有新怪的区什么也不要）
 
     vrSection(10); // 外观随机序列按段重新起头（见 withVisualRandom）
     // 各区自己的布景（B 阶段在 ZONE_TERRAIN[id].dress 里写）
@@ -12638,7 +12638,8 @@
     return B;
   }
   const rigCache = Object.create(null);
-  const rigOf = (key, make) => rigCache[key] || (rigCache[key] = make());
+  const rigQual = Object.create(null); // 测试用（W.rigQual）：这一种骨架建的时候是哪个画质档（AI 模型的高 / 低档在建骨架时挑定，换画质不重建）
+  const rigOf = (key, make) => rigCache[key] || ((rigQual[key] = qualId), (rigCache[key] = make()));
 
   // ----- 关键帧 -----
   // K = [k0, v0, k1, v1, ...]，段内默认缓入缓出；时间写成负数表示「加速冲到这一帧」（出手、落地）
@@ -15830,7 +15831,8 @@
     AI_ENEMY[k] = {};
   }
   // 这一种的模型能不能用了（包到了、这一档的模型解析成功）
-  const mobReady = (k) => !AI_MOB[k] || !!cModel('ai' + k + (qualId === 'low' ? '_lo' : '_hi'));
+  const mobHeld = new Set(); // 测试用（W.mobHold）：按住的种类当作包还没到，借游魂外观、不换
+  const mobReady = (k) => !AI_MOB[k] || (!mobHeld.has(k) && !!cModel('ai' + k + (qualId === 'low' ? '_lo' : '_hi')));
 
   function playerRig() {
     return rigOf('player', () => cTry('player', (cs) => {
@@ -19938,6 +19940,14 @@
     return out;
   }
   W.defMobKinds = defMobKinds;
+  // 进区 / 预取下一区时按区要新怪包；记下要过的区（测试用 W.mobZones：哪些新怪包是因为进过 / 预取过哪个区才载的）
+  const mobZones = [];
+  function zoneMobNeed(def) {
+    if (def && mobZones.indexOf(def.id) < 0) mobZones.push(def.id);
+    return mobNeed(defMobKinds(def));
+  }
+  W.mobZones = () => mobZones.slice();
+  W.rigQual = (key) => rigQual[key] || null;
   W.mobKinds = () => Object.keys(AI_MOB);
   // 测试用：这一种两档模型的三角形数和骨骼（包要先到；会把两档都解析一遍）
   W.mobModelInfo = (k) => {
@@ -19949,6 +19959,7 @@
     return out;
   };
   W.mobReady = (k) => mobReady(k);
+  W.mobHold = (k, on) => { if (on) mobHeld.add(k); else mobHeld.delete(k); }; // 测试用：不管包载没载，先当它没到（「包没到先借外观」那一步不依赖哪种怪碰巧还没载）
   W.mobPacks = () => Object.keys(mobAsked).filter((p) => G.assets && (G.assets.settled([p]) || G.assets.loading(p))); // 测试用：要过的 mob 包
   // 双面材质（AI_MOB.double）：本体、发光、阴影深度三个材质都改成双面
   function mobDouble(ent) {
