@@ -5613,6 +5613,7 @@
       H.lid.scale.setScalar(1.15);
       H.chain = add(encMesh(encChainGeo(enc.anchors.map((a) => a - ang)), encToon(), s.x, s.z, 0, ang));
       H.ang = ang;
+      H.headY = 1.45; // 互动提示（ui.js addPrompt）挂的高度：匣盖上方
     } else if (kind === 'shrine') {
       H.stone = add(encMesh(encStoneGeo(), encToon(), s.x, s.z, 0, vrnd() * TAU));
       H.orb = add(encMesh(encOrbGeo(), encGlowMat('orb', 0xffffff), s.x, s.z, 2.55));
@@ -5623,6 +5624,7 @@
       H.rune.renderOrder = 2;
     } else if (kind === 'ember') {
       H.core = add(encMesh(encCoreGeo(), encGlowMat('core', 0xffffff), s.x, s.z, 0, vrnd() * TAU));
+      H.headY = 2.3; // 互动提示挂在烬核尖上方
     } else if (kind === 'trader') {
       const ent = W.makeMob('husk', 0x7ad08a, false);
       // 躯体提亮一档的暖色（游魂的皮和破袍本来就暗），自发光换成灯笼的暖黄，轮廓光也偏暖：像是被灯照着（只改 uniform）
@@ -5646,6 +5648,7 @@
       W.setEnt(ent, s.x, s.z, s.face || 0);
       encNpcs.push(ent);
       H.npc = ent;
+      H.headY = 2.95; // 互动提示挂在兜帽上方（换模型时跟着改）
     }
     encProps.push(H);
     enc.prop = H;
