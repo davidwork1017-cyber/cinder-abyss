@@ -2437,7 +2437,7 @@
     // 别的区域的小首领（P2）各写在自己那一行（<区>_<名>: { … }，至少 3 只），别的行不动
     // frost（P2）
     // storm（P2）
-    // 烬渊深处（p2-abyss）：渊口看守（渊铠卫 + 拖烬）、影焰祭（影焰鬼 = 隙影 + 镜影）、老蠕虫（熔岩蠕虫 + 连砸）
+    // 烬渊深处（p2-abyss）：渊口看守（渊铠卫 + 拖烬）、影焰祭（影焰鬼 = 隙影 + 镜影）、老蠕虫（熔岩蠕虫 + 钩链 + 连砸）
     abyss_warden: {
       name: '渊口看守', base: 'abyssguard', lv: 1, title: 'cinder', size: 1.25, hp: 2.6, dmg: 1.0, poise: 2, xpW: 6,
       slam: { every: 5.5, r: 3.2, warn: 1.1, dmg: 1.4, on: 'self', off: 2.2, reach: 7 },
@@ -2451,10 +2451,10 @@
       rew: { rare: 1, cur: 1 }, line: '闪身放火弹，往人脚下落火；掉血分出残影。',
     },
     abyss_worm: {
-      name: '老蠕虫', base: 'lavaworm', lv: 1, title: 'oath', size: 1.3, hp: 2.0, dmg: 0.9, poise: 2, xpW: 6,
+      name: '老蠕虫', base: 'lavaworm', lv: 1, title: 'chain', size: 1.3, hp: 2.0, dmg: 0.9, poise: 2, xpW: 6,
       slam: { every: 6, r: 3.0, warn: 1.1, dmg: 1.15, on: 'target', reach: 12 },
       combo: { at: [0.6, 0.3], n: 3, r: 2.4, warn: 1.0, gap: 0.35, step: 2.6, dmg: 0.85 },
-      rew: { rare: 1, cur: 1 }, line: '钻地挪位，冒头喷火；立图腾护身回血，掉血连砸三下。',
+      rew: { rare: 1, cur: 1 }, line: '钻地挪位，冒头喷火；隔一会儿甩尾把人拽到跟前，掉血连砸三下。',
     },
     // rift（P2）
   };
