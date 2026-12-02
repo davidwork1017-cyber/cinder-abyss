@@ -23968,11 +23968,12 @@ async function mainBody() {
       const c = G.debug.chest(P.x + 8, P.z);
       P.face = -Math.PI / 2;
       W.render();
-      // 小地图上宝箱的图标（minimap-v2：暗铜色细边的小箱子，金边只给精英）：图标列表里有它，图标右半边（你在西边 8 m、朝西站）里最亮的像素
+      // 小地图上宝箱的图标（minimap-v2：暗铜色细边的小箱子，金边只给精英）：图标列表里有它，图标东边 3–5 px 那一截里最亮的像素
+      // （你在西边 8 m / 打开后 6 m、朝西站：你的圆框半径 7.5 px，打开后它的东边到宝箱中心东边 2.1 px，所以从 3 px 起取）
       const px = () => {
         const m = W.minimapXY(c.x, c.z), ic = W.minimapIcons().list.find((d) => Math.abs(d.x - m.x) < 1.5 && Math.abs(d.y - m.y) < 1.5);
         let best = null;
-        for (let dy = -4; dy <= 4; dy++) for (let dx = 1; dx <= 4; dx++) {
+        for (let dy = -4; dy <= 4; dy++) for (let dx = 3; dx <= 5; dx++) {
           const q = W.minimapPixel(Math.round(m.x) + dx, Math.round(m.y) + dy);
           if (!best || q[0] + q[1] + q[2] > best[0] + best[1] + best[2]) best = q;
         }
