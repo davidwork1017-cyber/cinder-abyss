@@ -18232,6 +18232,14 @@ async function mainBody() {
       // 预警圈的红：在护域里放一个敌方预警圈，量它的边（亮的那一圈；中心本来就很淡、还在动），铺底开 / 关各一次；再量没有预警圈时铺底让地面变了多少（渲染完同一个任务里读）
       G.clearEnemies();
       const gl = W.renderer.getContext(), fill = c.vfx.find((h) => h.k < 0), cx = c.x + 1.5, cz = c.z + 1.5;
+      // 量点上不能站着人：守像跟上来停在哪儿随场地变（p2-rift：坑沿的空地方向正好让玩家停在量点上，人挡住预警圈的边）。
+      // 玩家挪到量点后面（离镜头更远）1.6–2.6 米的可走处：挡不到量点，玩家的光照仍在旁边
+      {
+        const sp = [[0, -1.8], [-1.2, -1.6], [1.2, -1.6], [0, -2.6]].find(([dx, dz]) => W.walkable(cx + 1.3 + dx, cz + dz, 0.4)) || [0, -1.8];
+        P.x = cx + 1.3 + sp[0];
+        P.z = cz + sp[1];
+        W.setEnt(P.ent, P.x, P.z, P.ent.group.rotation.y);
+      }
       const px = (x, z) => {
         G.debug.step(1 / 60);
         W.render();
