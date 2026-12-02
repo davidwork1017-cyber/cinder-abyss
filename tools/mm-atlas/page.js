@@ -86,10 +86,89 @@
   }
   const keyOf = (ramp) => { const r = ramp.map(hex); return { h: hsv(r[1])[0], ramp: r, flame: false }; };
 
+  // ---------- 定住：同一棵树每次生成的图集逐字节相同（tools/mm-atlas/README.md「确定性」） ----------
+  // 每张小图的随机数从（来源, 仰角）起一路固定的序列：建模型时取的 Math.random（体型、配色、零件）和画面随机数 G.vr / vrand
+  // （G.look 打开时转给 Math.random：建外观的待机相位、闪烁之类）都只看这一路，和之前渲过哪些、页面开了多久无关
+  function seedRandom(key) {
+    let a = 2166136261;
+    for (let i = 0; i < key.length; i++) a = Math.imul(a ^ key.charCodeAt(i), 16777619) >>> 0;
+    const R0 = Math.random;
+    Math.random = function () {
+      a = (a + 0x6d2b79f5) >>> 0;
+      let t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    G.look(true);
+    return () => {
+      Math.random = R0;
+      G.look(false);
+    };
+  }
+  // 生成期间：要用的怪模型包先全部到齐（渲染里不再等包、不让出主线程），实时循环停住（requestAnimationFrame 先收着，生成完再还回去），
+  // 画面时钟定在 10（W.debugTime：发光圈的呼吸、熔岩、火光闪烁的相位和页面开了多久无关）。返回「恢复」
+  async function freeze(spec) {
+    const W = G.world;
+    const need = Object.keys(spec.mobs || {});
+    for (const k in spec.minis || {}) if (k[0] !== '_' && G.MINI_BOSS[k]) need.push(G.MINI_BOSS[k].base);
+    for (const k in spec.events || {}) { const e = spec.events[k]; if (/^mob:/.test(e.src || '')) need.push(e.src.slice(4)); } // 异兆借用的怪（游荡者 = mob:husk）
+    if (W.mobNeed && need.length) await W.mobNeed(need);
+    const raf0 = window.requestAnimationFrame, held = [];
+    window.requestAnimationFrame = (cb) => held.push(cb);
+    // 已经排上的那一帧照常跑完（它再要下一帧时被收着），之后场景、灯光、镜头都不再变
+    await new Promise((r) => raf0(() => raf0(r)));
+    if (W.debugTime) W.debugTime(10);
+    // 渲染地点固定在 SPOT（不在主角出生点：区域布局每次随机，卡通材质的笔触纹理按世界坐标取，阴影贴图按位置吸附）。
+    // 跟着主角走的两盏灯一起搬过去：太阳（投影的方向光，目标点 + 固定偏移）和主角头顶的暖光；相对位置和游戏里一样
+    const P = G.player, back = [], keep = (v) => back.push([v, v.clone()]);
+    W.scene.traverse((x) => {
+      if (!x.isLight) return;
+      if (x.isDirectionalLight && x.castShadow) {
+        const off = x.position.clone().sub(x.target.position);
+        off.set(Math.round(off.x * 1e4) / 1e4, Math.round(off.y * 1e4) / 1e4, Math.round(off.z * 1e4) / 1e4);
+        keep(x.position);
+        keep(x.target.position);
+        x.target.position.set(SPOT.x, 0, SPOT.z - 0.8);
+        x.position.copy(x.target.position).add(off);
+        x.target.updateMatrixWorld();
+        x.updateMatrixWorld();
+      } else if (x.isPointLight && Math.abs(x.position.x - P.x) < 1e-3 && Math.abs(x.position.z - P.z - 0.6) < 1e-3) {
+        keep(x.position);
+        x.position.set(SPOT.x, Math.round(x.position.y * 1e4) / 1e4, SPOT.z + 0.6);
+        x.updateMatrixWorld();
+      }
+    });
+    return () => {
+      for (const [v, v0] of back) v.copy(v0);
+      window.requestAnimationFrame = raf0;
+      for (const cb of held.splice(0)) raf0(cb);
+    };
+  }
+  const SPOT = { x: 0, z: 0 };
+  let HERO_WEAPON = 0, YAW = {};
+
   // ---------- 渲染：一件东西 → RES² RGBA（sRGB，第一行在上） ----------
   let RT = null, CAM = null, BUF = null;
-  async function render(spec, RES, opts) {
-    const W = G.world, T = THREE, R = W.renderer, sc = W.scene, P = G.player;
+  // 每张小图只看自己：场景里所有灯的亮度 / 开关 / 位置渲染完都还原（传送门会把游戏的传送门紫光点亮，原来一直亮着，之后渲的商人、神龛都被照紫）
+  function render(src, RES, opts) {
+    const lights = [];
+    G.world.scene.traverse((x) => { if (x.isLight) lights.push([x, x.intensity, x.visible, x.position.clone()]); });
+    const done = seedRandom(src + '@' + opts.el);
+    try {
+      return renderRaw(src, RES, opts);
+    } finally {
+      done();
+      for (const [x, i, v, p] of lights) {
+        x.intensity = i;
+        x.visible = v;
+        x.position.copy(p);
+        x.updateMatrixWorld();
+      }
+    }
+  }
+  function renderRaw(spec, RES, opts) {
+    const W = G.world, T = THREE, R = W.renderer, sc = W.scene;
     if (!RT || RT.width !== RES) {
       RT = new T.WebGLRenderTarget(RES, RES);
       RT.texture.colorSpace = T.SRGBColorSpace;
@@ -98,16 +177,25 @@
     }
     const gdir = new T.Vector3();
     W.camera.getWorldDirection(gdir);
-    const X0 = P.x, Z0 = P.z;
+    const X0 = SPOT.x, Z0 = SPOT.z;
     let objs = [], ent = null, cleanup = () => {};
     const [kind, key] = spec.split(':');
-    if (kind === 'player') ent = P.ent;
+    // 主角：另建一个，不拿正在场上的 P.ent（那一个身上带着开局实时帧留下的动作状态，帧数每次不一样）。
+    // 手里的武器按清单的 hero.weapon（武器底材序号）定：新开局的起始武器是随机的（铁刃 / 木杖 / 骨杖），不定的话图标跟着变。
+    // W.makePlayer 按存档的 equip 挂武器，这里临时换一下、建完马上换回。副作用：刀光改跟这个新建的（生成页用完就关，不要紧）
+    if (kind === 'player') {
+      const sv = G.save, eq = sv && sv.equip;
+      if (sv) sv.equip = Object.assign({}, eq, { weapon: HERO_WEAPON === null ? null : { baseIdx: HERO_WEAPON, rarity: 0 } });
+      try {
+        ent = W.makePlayer();
+      } finally {
+        if (sv) sv.equip = eq;
+      }
+    }
     else if (kind === 'mob') {
-      if (W.mobNeed) await W.mobNeed([key]);
       ent = W.makeMob(key, 0xff8844, false);
     } else if (kind === 'mini') {
       const D = G.MINI_BOSS[key];
-      if (W.mobNeed) await W.mobNeed([D.base]);
       // 区域配色（G.ZONES 的 mobPal，如烬渊深处的影焰鬼）：小首领 id 以区 id 开头，按那一区的配色建
       const zd = G.ZONES.find((z) => key.indexOf(z.id + '_') === 0), def = W.zone.def, keep = def.mobPal;
       def.mobPal = zd && zd.mobPal;
@@ -123,6 +211,8 @@
     } else if (kind === 'enc') {
       const enc = { kind: key, id: key, st: 'go', site: { x: X0, z: Z0, ang: 0.5, face: 0, rune: { x: X0, z: Z0, ang: 0 } }, anchors: [0, 2.1, 4.2] };
       const H = W.encProp(enc);
+      // 石碑的朝向在游戏里是随机的（画面随机数），清单可以写死一个（props.shrine.yaw，弧度），让刻符那一面朝镜头
+      if (YAW[spec] !== undefined && H.stone) H.stone.rotation.y = YAW[spec];
       if (H.chain) H.chain.visible = false;
       if (H.pool) H.pool.visible = false;
       objs.push(...H.meshes);
@@ -135,6 +225,7 @@
     if (ent) {
       W.setEnt(ent, X0, Z0, opts.face);
       ent.group.visible = true;
+      ent.phase = 0; ent.clock = 0; ent.walk = 0; // 动作相位定死（newEnt 按画面随机数给，开局用掉多少不一定）：同一棵树每次生成的图集逐字节相同
       for (let i = 0; i < 30; i++) W.animEnt(ent, 1 / 60, false, i / 60);
       objs.push(ent.group);
     }
@@ -190,7 +281,7 @@
     sc.fog = fog;
     for (const [x, m] of saved) x.layers.mask = m;
     for (const x of hid) x.visible = true;
-    if (ent && kind !== 'player' && kind !== 'enc') W.removeEnt(ent);
+    if (ent && kind !== 'enc') W.removeEnt(ent);
     cleanup();
     const out = new Uint8ClampedArray(RES * RES * 4);
     for (let j = 0; j < RES; j++) out.set(BUF.subarray((RES - 1 - j) * RES * 4, (RES - j) * RES * 4), j * RES * 4);
@@ -455,14 +546,25 @@
 
   // ---------- 主流程 ----------
   window.__mmAtlas = async function (spec) {
+    const thaw = await freeze(spec);
+    try {
+      return build(spec);
+    } finally {
+      thaw();
+    }
+  };
+  function build(spec) {
     const RES = spec.res || 128, tiles = {}, notes = [], cache = {};
-    const shot = async (src, el) => {
+    HERO_WEAPON = spec.hero.weapon !== undefined ? spec.hero.weapon : 0;
+    YAW = {};
+    if (spec.props && spec.props.shrine && spec.props.shrine.yaw !== undefined) YAW['enc:shrine'] = spec.props.shrine.yaw;
+    const shot = (src, el) => {
       const k = src + '@' + el;
-      if (!cache[k]) cache[k] = await render(src, RES, { face: /^(player|mob|boss|mini)/.test(src) || src === 'enc:trader' ? 0.6 : 0, el });
+      if (!cache[k]) cache[k] = render(src, RES, { face: /^(player|mob|boss|mini)/.test(src) || src === 'enc:trader' ? 0.6 : 0, el });
       return cache[k];
     };
-    const make = async (id, src, n, o) => {
-      const img = await shot(src, o.el || 32);
+    const make = (id, src, n, o) => {
+      const img = shot(src, o.el || 32);
       const sp = shrink(img, RES, n);
       if (!sp) { notes.push(id + '：渲染是空的'); return; }
       let cnt = 0;
@@ -471,33 +573,33 @@
       tiles[id] = compose(sp, colourise(sp, o), o);
     };
     // 你：全图唯一的圆框（暗底 + 1 px 白边），一眼就能找到；朝向小箭头在 world.js 里贴着圆框画
-    await make('hero', 'player', spec.hero.n, { rim: 'white', frame: 'disc', N: spec.hero.N || 15, gain: spec.hero.gain });
+    make('hero', 'player', spec.hero.n, { rim: 'white', frame: 'disc', N: spec.hero.N || 15, gain: spec.hero.gain });
     for (let d = 0; d < 8; d++) tiles['chev_' + ['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw'][d]] = chevron(d, 9);
     for (const k in spec.mobs) {
       const o = spec.mobs[k];
-      await make('elite_' + k, 'mob:' + k, o.n || spec.elite.n, Object.assign({ rim: 'gold' }, spec.elite, o));
+      make('elite_' + k, 'mob:' + k, o.n || spec.elite.n, Object.assign({ rim: 'gold' }, spec.elite, o));
     }
     // 小首领（map-big）：一齿王冠；守关的（出口前那一只）两齿；打倒了变暗
     for (const k in spec.minis) {
       if (k[0] === '_') continue;
       const o = spec.minis[k], n = o.n || spec.minis._n || 12;
       for (const dim of [false, true]) {
-        await make('mini_' + k + (dim ? '_dim' : ''), 'mini:' + k, n, Object.assign({ rim: 'red', crown: 1, dim }, o));
-        await make('gate_' + k + (dim ? '_dim' : ''), 'mini:' + k, n, Object.assign({ rim: 'red', crown: 2, dim }, o));
+        make('mini_' + k + (dim ? '_dim' : ''), 'mini:' + k, n, Object.assign({ rim: 'red', crown: 1, dim }, o));
+        make('gate_' + k + (dim ? '_dim' : ''), 'mini:' + k, n, Object.assign({ rim: 'red', crown: 2, dim }, o));
       }
     }
     for (const k in spec.bosses) {
       const o = spec.bosses[k];
-      await make('boss_' + k, 'boss:' + k, o.n || spec.boss.n, Object.assign({ rim: 'red', crown: 3 }, spec.boss, o));
+      make('boss_' + k, 'boss:' + k, o.n || spec.boss.n, Object.assign({ rim: 'red', crown: 3 }, spec.boss, o));
     }
     const PR = spec.props;
     // 宝箱：常见、一张图四五个，压低一档——暗铜色细边、小一号、颜色收灰（金边只留给精英）
-    await make('chest', 'enc:box', PR.chest.n, { rim: PR.chest.rim, mute: PR.chest.mute });
-    await make('chest_open', 'enc:box', PR.chest.n, { rim: PR.chest.rim, mute: PR.chest.mute, dim: true });
-    await make('portal', 'portal', PR.portal.n, { rim: 'purple', frame: 'sq', N: PR.portal.N, el: 40 });
-    await make('trader', 'enc:trader', PR.trader.n, { rim: 'green' });
-    await make('shrine', 'enc:shrine', PR.shrine.n, { rim: 'cyan' });
-    await make('shrine_dim', 'enc:shrine', PR.shrine.n, { rim: 'cyan', dim: true });
+    make('chest', 'enc:box', PR.chest.n, { rim: PR.chest.rim, mute: PR.chest.mute });
+    make('chest_open', 'enc:box', PR.chest.n, { rim: PR.chest.rim, mute: PR.chest.mute, dim: true });
+    make('portal', 'portal', PR.portal.n, { rim: 'purple', frame: 'sq', N: PR.portal.N, el: 40 });
+    make('trader', 'enc:trader', PR.trader.n, { rim: 'green' });
+    make('shrine', 'enc:shrine', PR.shrine.n, { rim: 'cyan' });
+    make('shrine_dim', 'enc:shrine', PR.shrine.n, { rim: 'cyan', dim: true });
     const EV = spec.events, HEX = { rim: 'purple', frame: 'hex', N: 15 };
     for (const k in EV) {
       const e = EV[k];
@@ -510,19 +612,19 @@
           tiles[id] = compose(sp, rgb, Object.assign({ dim }, HEX));
         } else if (e.src === 'bosses') {
           for (const b in spec.bosses) {
-            const sp = shrink(await shot('boss:' + b, 32), RES, 9);
+            const sp = shrink(shot('boss:' + b, 32), RES, 9);
             tiles['ev_echo_' + b + (dim ? '_dim' : '')] = compose(sp, colourise(sp, { tint: e.tint, dim }), Object.assign({ dim }, HEX));
           }
         } else {
           const src = e.src === 'chest' ? 'enc:box' : e.src;
-          const sp = shrink(await shot(src, 32), RES, 9);
+          const sp = shrink(shot(src, 32), RES, 9);
           tiles[id] = compose(sp, colourise(sp, { tint: e.tint, dim }), Object.assign({ dim }, HEX));
         }
       }
     }
     tiles.ev_unseen = compose(null, null, { rim: 'grey', frame: 'hex', N: 12 });
     // 排版：按高度从高到低一行行排，宽 160
-    const ids = Object.keys(tiles).sort((a, b) => tiles[b].h - tiles[a].h || a.localeCompare(b));
+    const ids = Object.keys(tiles).sort((a, b) => tiles[b].h - tiles[a].h || a.localeCompare(b, 'en'));  // 排序规则写死 'en'：不随机器的语言设置变
     const WMAX = 160, map = {};
     let x = 0, y = 0, rowh = 0;
     for (const id of ids) {
@@ -541,5 +643,5 @@
       g.putImageData(new ImageData(t.px, t.w, t.h), tx, ty);
     }
     return { png: cv.toDataURL('image/png'), w: WMAX, h: H, map, notes };
-  };
+  }
 })();
