@@ -3307,6 +3307,18 @@
     p._np = P;
     return N;
   }
+  // cpoly 的 exact（p2-storm，直角格子里被区域边裁过的格子用）：外面换成真实距离——凸多边形外一点的最近点落在「朝着它的边」（有向距离 > 0）上，
+  // 只对这几条边算到线段的距离取最小。里面不变（凸多边形里本来就精确）。没写 exact 的 cpoly 照旧（外面是下界）
+  function cpolyOut(p, N, x, z) {
+    const P = p.pts, n = P.length;
+    let d = 1e18;
+    for (let i = 0; i < n; i++) {
+      if (N[i * 3 + 2] === -1e18 || N[i * 3] * x + N[i * 3 + 1] * z + N[i * 3 + 2] <= 0) continue;
+      const a = P[i], b = P[(i + 1) % n], v = segD(x, z, a[0], a[1], b[0], b[1]);
+      if (v < d) d = v;
+    }
+    return d;
+  }
   function primSd(p, x, z) {
     switch (p.t) {
       case 'cpoly': {
@@ -3316,6 +3328,7 @@
           const v = N[i] * x + N[i + 1] * z + N[i + 2];
           if (v > m) m = v;
         }
+        if (p.exact && m > 0) return (p.round || 0) - cpolyOut(p, N, x, z);
         return (p.round || 0) - m;
       }
       case 'circle': {
@@ -3590,7 +3603,8 @@
           if (v > out[i]) out[i] = v;
         }
       }
-      for (let i = 0; i < n; i++) out[i] = rd - out[i];
+      if (p.exact) for (let i = 0; i < n; i++) out[i] = out[i] > 0 ? rd - cpolyOut(p, N, xs + i * h, z) : rd - out[i];
+      else for (let i = 0; i < n; i++) out[i] = rd - out[i];
     } else for (let i = 0; i < n; i++) out[i] = primSd(p, x0 + (i0 + i) * h, z);
     return out;
   }
@@ -5806,6 +5820,15 @@
       ent.glowMat.userData.e0 = ent.glowMat.emissive.clone();
     }
     ent.uRim.value.setRGB(0.5, 0.36, 0.8);
+  };
+
+  // 小首领的外观收一档（G.MINI_BOSS[id].look）：body 本体颜色、glow 发光强度、rim 精英金边各乘一个倍数。
+  // 体型放大后背上的亮面和冠毛的发光跟着变大，手机的俯视镜头下会盖过主角；材质是每只自己的，换模型（包到了原地换）时不重建，染色留着
+  W.miniLook = function (ent, L) {
+    if (!ent || !L) return;
+    if (L.body != null && ent.bodyMat) ent.bodyMat.color.multiplyScalar(L.body);
+    if (L.glow != null && ent.glowMat) (ent.glowK = (ent.glowK || 1) * L.glow), setGlow(ent, 1);
+    if (L.rim != null && ent.uRim) ent.uRim.value.multiplyScalar(L.rim);
   };
 
   // ---------- 小地图图样（drawOverlay 的小地图段，宝箱后面调）----------
@@ -9009,7 +9032,8 @@
       }
     }
   }
-  function stormDress(zone, ctx) {
+  // extraIn（开放图，p2-storm）：再加几段墙身实例（门框柱、过梁），格式同 wallRun 的 extra
+  function stormDress(zone, ctx, extraIn) {
     const F = zone.feats, low = ctx.low, out = { wheels: null };
     const camSide = (nz) => smooth01((nz - 0.15) / 0.5); // 外法线朝镜头（+z）的墙：在房间的南边，压矮免得挡住战场
     // 墙 / 柱子的石头材质：背光面只有冷紫的半球光，太黑（7–11%），加一点自发光把背光面抬到墙的 15–25% 档，受光的压檐不至于更亮
@@ -9017,6 +9041,7 @@
     // --- 墙：沿 WALL 边每 2 m 一段，带压檐；高度有成段的残缺（低频噪声），南边的墙压成矮墙 ---
     const extra = [];
     // 门框柱：方柱，和墙同一个实例化网格；关键路径的门再横一根过梁（门在南墙上不加，免得挡视线）
+    if (extraIn) for (let i = 0; i < extraIn.length; i++) extra.push(extraIn[i]);
     const frames = F.filter((f) => f.kind === 'frame');
     for (const f of frames) {
       const s = f.big ? 1.5 : 1.1, h = (f.big ? 4.2 : 3.2) * (1 - 0.55 * camSide(-Math.cos(f.ang)));
@@ -9240,6 +9265,129 @@
     }
   }
   ZONE_TERRAIN.storm = { gen: stormGen, dress: stormDress, fx: stormFx, tick: stormTick };
+  // ---------- 开放式地图（p2-storm）：外廷 / 机关廊 / 监察厅 ----------
+  // 布局是 openmap.js 的开放式生成器（直角格子、墙屏障，配置在 data.js 的 G.OPEN_ZONES.storm）。这里是这一区自己的两件：
+  // openSpec（生成器最后一步，可以取 R）：剩下的岩石挖空换成墙；摆雷枢（主路线上的格子里横跨一对柱子，WALL 圆 + feat node，原来的 stormTick / stormFx 照旧按 feat 工作）、
+  //   立灯（feat lamp，格子北墙里，buildProps 按它摆、stormDress 按它压矮墙）、首领厅的四根粗柱；短的残墙拉长到 wallRun 画得到的长度
+  // openDress：开放图的 feat 换成原来外观认的：断柱 / 残柱（tree / trunk）→ 柱子，门洞（bridge / pass）→ 门框柱 + 过梁，其余照原来的 stormDress
+  const STORM_OPEN = { pylonR: 0.75, lineMax: 18, lineMin: 7, doorGap: 4.5, packGap: 4, startGap: 24, lampOut: 0.5, lampDoor: 3.2, arenaCol: { off: 8, r: 1.2, h: 4.2 } };
+  ZONE_TERRAIN.storm.openSpec = function (spec, R, C) {
+    const O = STORM_OPEN, op = spec.open;
+    for (const c of spec.cuts) if (c.mat === MAT.ROCK) c.mat = MAT.WALL;
+    // 残墙（小障碍）短于 4.4 m 的拉到 4.4 m：闭合边圈周长 ≥ 10 m，wallRun（minLoop 10）才画得到，不然是看不见的墙
+    for (const c of spec.cuts) if (c.small && c.mat === MAT.WALL && c.prim.t === 'rbox' && c.prim.hz < 2.2) c.prim.hz = 2.2;
+    for (const f of spec.feats) if (f.kind === 'wall' && f.hz < 2.2) f.hz = 2.2;
+    // 地标：遗迹里没有枯树，换成断塔（只换样子，位置 / 高度照旧）
+    for (const f of spec.feats) if (f.kind === 'landmark' && f.type === 'tree') (f.type = 'tower'), (f.h = 17);
+    const ang = op.grid ? op.grid.ang : 0, eu = [Math.cos(ang), -Math.sin(ang)], ev = [Math.sin(ang), Math.cos(ang)];
+    const sd = (x, z) => {
+      let a = -1e9;
+      for (const rm of spec.rooms) for (const p of rm.prims) a = Math.max(a, primSd(p, x, z));
+      for (const c of spec.cuts) a = Math.min(a, -primSd(c.prim, x, z));
+      return a;
+    };
+    const doors = spec.links.map((l) => l.door);
+    const segD = (x, z, a, b) => {
+      const ex = b[0] - a[0], ez = b[1] - a[1], l2 = ex * ex + ez * ez, t = l2 > 0 ? Math.max(0, Math.min(1, ((x - a[0]) * ex + (z - a[1]) * ez) / l2)) : 0;
+      return Math.hypot(x - a[0] - ex * t, z - a[1] - ez * t);
+    };
+    // 从 (x, z) 沿方向 d 走到离墙 stop m 的地方（最多 30 m）
+    const march = (x, z, d, stop) => {
+      let t = 0;
+      while (t < 30 && sd(x + d[0] * (t + 0.25), z + d[1] * (t + 0.25)) > stop) t += 0.25;
+      return t;
+    };
+    // ---- 雷枢 ----
+    const nodes = [], want = C.nodes ? C.nodes[0] + Math.floor(R() * (C.nodes[1] - C.nodes[0] + 1)) : 0;
+    const miniRooms = new Set(op.minis.map((m) => m.room)), campRooms = new Set(op.poi.filter((q) => q.kind === 'camp').map((q) => q.room));
+    const cand = op.route.filter((id) => {
+      const rm = spec.rooms[id];
+      return rm && rm.cell !== undefined && !miniRooms.has(id) && !campRooms.has(id) && Math.hypot(rm.core.x, rm.core.z) > O.startGap;
+    });
+    // 主路线上的格子摆不够时再看旁边的格子（同样不占小首领 / 营地的场子、离起点够远）：少扔掉整张布局（每扔一张要从头再生成一遍，建图慢）
+    const side = spec.rooms.filter((rm) => rm.cell !== undefined && op.route.indexOf(rm.id) < 0 && !miniRooms.has(rm.id) && !campRooms.has(rm.id) && Math.hypot(rm.core.x, rm.core.z) > O.startGap).map((rm) => rm.id);
+    // 两遍：先主路线上的格子；不到下限 nodes[0] 才看旁边的格子（第二遍才洗牌，主路线够用的布局和原来一模一样）
+    for (let pass = 0; pass < 2 && nodes.length < (pass ? (C.nodes ? C.nodes[0] : 0) : want); pass++) {
+      const order = pass ? shuffleR(side, R) : shuffleR(cand.slice(), R);
+      for (const id of order) {
+        if (nodes.length >= want) break;
+        const rm = spec.rooms[id], c = rm.core;
+        if (nodes.some((N) => Math.hypot((N.ax + N.bx) / 2 - c.x, (N.az + N.bz) / 2 - c.z) < 30)) continue;
+        let best = null;
+        for (const ax of [eu, ev]) {
+          const lt = [-ax[1], ax[0]];
+          for (const s of [0, 2.5, -2.5, 5, -5]) {
+            const ox = c.x + lt[0] * s, oz = c.z + lt[1] * s;
+            if (sd(ox, oz) < 2) continue;
+            const ta = march(ox, oz, ax, 1.0), tb = march(ox, oz, [-ax[0], -ax[1]], 1.0), len = ta + tb;
+            if (len < O.lineMin || len > O.lineMax) continue;
+            const a = [ox + ax[0] * ta, oz + ax[1] * ta], b = [ox - ax[0] * tb, oz - ax[1] * tb];
+            if (doors.some((d) => Math.hypot(d.x - a[0], d.z - a[1]) < O.doorGap || Math.hypot(d.x - b[0], d.z - b[1]) < O.doorGap)) continue;
+            if (spec.packs.some((p) => segD(p.x, p.z, a, b) < O.packGap) || spec.chests.some((q) => segD(q.x, q.z, a, b) < 3)) continue;
+            if (op.poi.some((q) => (q.kind === 'waystone' || q.kind === 'checkpoint') && segD(q.x, q.z, a, b) < 5)) continue;
+            if (segD(0, 0, a, b) < O.startGap) continue;
+            const v = len + (s ? 0 : 3); // 偏好横穿格子芯
+            if (!best || v > best.v) best = { a, b, v };
+          }
+        }
+        if (!best) continue;
+        nodes.push({ ax: best.a[0], az: best.a[1], bx: best.b[0], bz: best.b[1], room: id });
+      }
+    }
+    if (C.nodes && nodes.length < C.nodes[0]) return false; // 雷枢没摆够：这张布局不要，生成器换个种子重来
+    nodes.forEach((N, i) => {
+      spec.feats.push({ kind: 'node', ax: N.ax, az: N.az, bx: N.bx, bz: N.bz, room: N.room, ph: i * 1.7 });
+      for (const [x, z] of [[N.ax, N.az], [N.bx, N.bz]]) spec.cuts.push({ prim: { t: 'circle', x, z, r: O.pylonR }, mat: MAT.WALL });
+    });
+    // ---- 首领厅：场地四根粗柱（和原来的监察大厅一样，r 1.2、离中心 ±8 m） ----
+    if (!spec.exit && spec.arena) {
+      const A = spec.arena, K = O.arenaCol;
+      for (const a of [-1, 1]) for (const b of [-1, 1]) {
+        const x = A.x + a * K.off, z = A.z + b * K.off;
+        spec.cuts.push({ prim: { t: 'circle', x, z, r: K.r }, mat: MAT.WALL });
+        spec.feats.push({ kind: 'col', x, z, r: K.r, h: K.h, arena: true });
+      }
+    }
+    // ---- 立灯：起点格、主路线格子、场地的北墙里各两盏（墙身中线，边外 0.5 m），离门 / 雷枢远一点 ----
+    const north = [eu, ev, [-eu[0], -eu[1]], [-ev[0], -ev[1]]].sort((p, q) => p[1] - q[1])[0];
+    const lamps = [];
+    const lampRooms = op.route.filter((id) => spec.rooms[id] && spec.rooms[id].cell !== undefined).concat(spec.arena ? [spec.arena.room] : []);
+    const hash = (a, b) => {
+      let h = Math.imul(a | 0, 0x9e3779b1) ^ Math.imul(b | 0, 0x85ebca77);
+      h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d);
+      return ((h ^ (h >>> 13)) >>> 0) / 4294967296;
+    };
+    for (const id of lampRooms) {
+      const c = spec.rooms[id].core, lt = [-north[1], north[0]];
+      for (const s of id === (spec.arena && spec.arena.room) ? [-0.6, -0.2, 0.2, 0.6] : [-0.45, 0.45]) {
+        const dir = s < 0 ? [-lt[0], -lt[1]] : lt, half = march(c.x, c.z, dir, 1.5);
+        const ox = c.x + dir[0] * Math.abs(s) * half * 1.3, oz = c.z + dir[1] * Math.abs(s) * half * 1.3;
+        if (sd(ox, oz) < 1) continue;
+        const t = march(ox, oz, north, 0), x = ox + north[0] * (t + O.lampOut), z = oz + north[1] * (t + O.lampOut);
+        if (t > 25 || sd(x, z) > -0.35) continue;
+        if (doors.some((d) => Math.hypot(d.x - x, d.z - z) < O.lampDoor) || lamps.some((L) => Math.hypot(L.x - x, L.z - z) < 4.5)) continue;
+        if (nodes.some((N) => segD(x, z, [N.ax, N.az], [N.bx, N.bz]) < 3)) continue;
+        lamps.push({ x, z });
+        spec.feats.push({ kind: 'lamp', x, z, room: id, ang: Math.atan2(-north[0], -north[1]), k: +hash(Math.round(x * 8), Math.round(z * 8)).toFixed(4) });
+      }
+    }
+    return true;
+  };
+  ZONE_TERRAIN.storm.openDress = function (zone, ctx) {
+    const F = zone.feats, out = [], extra = [];
+    for (const f of F) {
+      if (f.kind === 'tree') out.push({ kind: 'col', x: f.x, z: f.z, r: 0.9, h: 3.4 });
+      else if (f.kind === 'trunk') out.push({ kind: 'col', x: f.x, z: f.z, r: f.r, h: 1.2 + f.r });
+      else if (f.kind === 'bridge' || f.kind === 'pass') {
+        // 门洞：两根门框柱立在缺口两头的墙端（墙的圆头里），门框之间一根过梁（stormDress 按成对的 frame 加过梁，门朝镜头时不加）
+        const big = f.kind === 'pass', half = (f.w || 5.5) / 2 + 0.4 + 0.5, wx = Math.cos(f.ang), wz = -Math.sin(f.ang);
+        // 穿门的方向大致南北（门在一道东西向的墙上，墙面朝镜头）：ang 翻到朝 -z，stormDress 就不加过梁、门框压矮（同原来南墙上的门）
+        const fa = Math.cos(f.ang) > 0 ? f.ang + Math.PI : f.ang;
+        for (const sg of [-1, 1]) out.push({ kind: 'frame', x: f.x + wx * half * sg, z: f.z + wz * half * sg, r: 0.55, h: 0, ang: fa, big });
+      } else out.push(f);
+    }
+    return stormDress(Object.assign(Object.create(zone), { feats: out }), ctx, extra);
+  };
   W.stormNodeCfg = STORM.node; // 测试 / C 阶段调数值用
   W.stormFails = stormFails;
   // ===== 区域地形：storm 结束 =====

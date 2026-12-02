@@ -208,6 +208,36 @@
     },
     "frost_ferry": {},
     "frost_toad": {},
+    "storm_keeper": {
+      "keys": [
+        [
+          "#7c5232",
+          "#9a6a4e",
+          "#d4a07a"
+        ]
+      ],
+      "keyTint": 0.3
+    },
+    "storm_alpha": {
+      "keys": [
+        [
+          "#2a6a6c",
+          "#58b0a8",
+          "#a8d0f0"
+        ]
+      ],
+      "keyTint": 0.3
+    },
+    "storm_captain": {
+      "keys": [
+        [
+          "#7c5232",
+          "#a0703e",
+          "#d4a07a"
+        ]
+      ],
+      "keyFrac": 0.3
+    },
     "abyss_warden": {
       "keys": [
         [
