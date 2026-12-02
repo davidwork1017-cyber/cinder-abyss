@@ -22369,6 +22369,9 @@ async function mainBody() {
   });
 
   await step('异兆「残影」：房间清空后浮现本区首领的残影（首领生命 35%、等级 +2、只用前两种招式、不狂暴、拴在房间里）；不改 G.state.boss，打死不开传送门、不记首杀', async () => {
+    // p2-abyss：烬渊深处的第 1 片（崖路）没有首领、房间是开放式地图的格子，残影放不下；这一步测残影本身（本区首领的残影），在原来的生成器上测
+    await ev(() => G.world.openMapSet && G.world.openMapSet(false, 'abyss'));
+    try {
     await encKit();
     const r = await ev(() => {
       const S = G.state, P = G.player, sv = G.save, out = {};
@@ -22405,6 +22408,9 @@ async function mainBody() {
     assert(Math.abs(r.hpK - 0.35) < 0.01 && r.lv === 2 && r.pats && r.leash && r.awake && !r.rage, '残影的数值 / 招式 / 拴绳 / 狂暴不对：' + JSON.stringify(r));
     assert(r.st === 'done' && !r.portal && r.kills && r.items >= 2, '残影的击杀结算不对：' + JSON.stringify(r));
     return '残影生命 ×' + r.hpK + '，掉落 ' + r.items + ' 件';
+    } finally {
+      await ev(() => G.world.openMapSet && G.world.openMapSet(true, 'abyss'));
+    }
   });
 
   await step('异兆「落烬」：房间清空后摸烬核开始；余烬预警同时 ≤ 3 个，打怪 ×3；4 块烬晶全打碎判成功并掉落；超时失败', async () => {
@@ -22539,6 +22545,9 @@ async function mainBody() {
   });
 
   await step('异兆出现规则 + 烛芯：层级 0 只有 40% 出 1 个、池里没有守隙 / 试锋 / 残影；层级 ≥ 1 一个、40% 两个；烛芯只在层级 ≥ 2 掉、几率按择的印（素印 = 浅印 40%、深印 70%、烬印 100%，没有保底），六个来源都一样；印烛芯非烈印的首领也掉；存档读回、旧存档为 0、旧的 fragPity 丢掉不再存', async () => {
+    // p2-abyss：烬渊深处改成开放式地图后进区的异兆个数走开放式地图自己的规则（每片 cfg.enc）；这一步测原来生成器的出现规则，先关掉烬渊深处的开放式地图
+    await ev(() => G.world.openMapSet && G.world.openMapSet(false, 'abyss'));
+    try {
     const r = await ev(() => {
       const S = G.state, sv = G.save, out = {};
       G.debug.zoneSeed(5150);
@@ -22632,6 +22641,9 @@ async function mainBody() {
     assert(!r.lie && r.boss === 1 && r.boss1 === 0, '非烈印的区域首领应掉印烛芯、层级 1 不掉：' + JSON.stringify(r));
     assert(!r.fresh && r.load === '{"seal":2,"rift":99,"vow":0,"box":1}false' && !r.resaved && r.old === '{"seal":0,"rift":0,"vow":0,"box":0}false', '烛芯的存档不对（fragPity 应丢掉）：' + JSON.stringify(r));
     return '层级 0 出现 ' + r.p0 + '，层级 1 两个 ' + r.p2 + '，烛芯 ' + r.chance;
+    } finally {
+      await ev(() => G.world.openMapSet && G.world.openMapSet(true, 'abyss'));
+    }
   });
 
   // 「区域 N」的泄漏检查数基线前会先把醒来的异兆收掉（不然懒生成会让基线时有时无），所以「醒来的异兆换区时收干净」单独在这里测
@@ -24657,7 +24669,7 @@ async function mainBody() {
         // 整片的怪全刷出来：种类只有本区的三种（层级 0 不混进裂谷的怪）
         G.spawnAllPlanned();
         const kinds = {};
-        for (const x of S.enemies) if (!x.isBoss && !x.mini && !x.dead) kinds[x.type + ':' + x.name.replace(/^精英/, '')] = 1;
+        for (const x of S.enemies) if (!x.isBoss && !x.mini && !x.dead && x.pack != null) kinds[x.type + ':' + x.name.replace(/^精英/, '')] = 1; // 怪群里的（异兆的游荡者有自己的名号）
         out.kinds = Object.keys(kinds).sort();
       } finally {
         Math.random = orig;
