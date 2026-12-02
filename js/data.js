@@ -2365,7 +2365,7 @@
     // 屏障是深水沟（water：栈道 / 冰桥过水）；冰湖的屏障是一整片湖（lake：只有一座冰桥）。浅水岸、薄冰在 world.js 的 frost.openSpec 里摆。
     // deck：过水的桥画成什么（walk 木栈道 / ice 冰桥，world.js 的 openDress 读）
     frost: {
-      xpK: 0.41, braid: 2, deadMax: 1, outside: 'WATER', jagMat: 'WATER', ridges: 0, bridgeW: 4.6,
+      xpK: 0.28, braid: 2, deadMax: 1, outside: 'WATER', jagMat: 'WATER', ridges: 0, bridgeW: 4.6,
       areas: [
         {
           key: 'mud', name: '冰泥滩', lv: 0,

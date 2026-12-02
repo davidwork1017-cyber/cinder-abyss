@@ -14601,16 +14601,34 @@ async function mainBody() {
       out.nz = G.ZONES.length;
       out.tl = G.TIER_LEVELS;
       // map-big：分片的区域每一片都清（开放图懒生成的怪群、小首领先全刷出来）；首领在最后一片
-      for (let t = 0; t < 3; t++) for (let z = 0; z < G.ZONES.length; z++) {
-        const na = G.areasOf(G.ZONES[z]).length;
-        for (let a = 0; a < na; a++) {
-          G.enterZone(z, t, undefined, a);
-          if (G.spawnAllPlanned) G.spawnAllPlanned();
-          if (G.world.openSpawnMinis) G.world.openSpawnMinis();
-          const list = G.state.enemies.filter((q) => !q.dead).sort((a, b) => (a.isBoss - b.isBoss) || (a.level - b.level));
-          for (const q of list) gain(G.killXp(q, lvl));
+      // p2-xp-fix：每一片的布局种子和这一片里的 Math.random 都固定（种子 XP_SEED + 层级 × 1009 + 区 × 101 + 片 × 13），这一步每次结果一样；
+      // XP_SEED 挑的是 12 个种子的扫描里各行都落在中位数附近的那个（第 45 级那一行 52.26，中位数 52.26），不是最好看的那个
+      const XP_SEED = 10000;
+      const seeded = (seed) => {
+        let h = seed >>> 0;
+        return () => { h = (h + 0x6d2b79f5) >>> 0; let x = h; x = Math.imul(x ^ (x >>> 15), x | 1); x ^= x + Math.imul(x ^ (x >>> 7), x | 61); return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
+      };
+      const orig = Math.random;
+      try {
+        for (let t = 0; t < 3; t++) for (let z = 0; z < G.ZONES.length; z++) {
+          const na = G.areasOf(G.ZONES[z]).length;
+          for (let a = 0; a < na; a++) {
+            const seed = XP_SEED + t * 1009 + z * 101 + a * 13;
+            Math.random = seeded(seed);
+            G.debug.zoneSeed(seed);
+            G.enterZone(z, t, undefined, a);
+            G.debug.zoneSeed(null);
+            if (G.spawnAllPlanned) G.spawnAllPlanned();
+            if (G.world.openSpawnMinis) G.world.openSpawnMinis();
+            const list = G.state.enemies.filter((q) => !q.dead).sort((a, b) => (a.isBoss - b.isBoss) || (a.level - b.level));
+            for (const q of list) gain(G.killXp(q, lvl));
+            Math.random = orig;
+          }
+          out.rows.push({ zl: G.state.zone.level, lvl });
         }
-        out.rows.push({ zl: G.state.zone.level, lvl });
+      } finally {
+        Math.random = orig;
+        G.debug.zoneSeed(null);
       }
       G.enterZone(keep.zi, keep.tier);
       return out;
