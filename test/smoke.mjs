@@ -24513,7 +24513,8 @@ async function mainBody() {
     await ev(() => { G.debug.hold(true); G.ui.open('map'); });
     await until(() => G.ui.wmBgState().w > 1 && document.querySelector('.wmap.has-bg'), null, 30000);
     const a = await ev(() => {
-      const wm = document.querySelector('.wmap'), im = wm.querySelector('.wm-bg'), r = im.getBoundingClientRect();
+      // 量布局尺寸（offset / client），不量 getBoundingClientRect：面板打开时有一小段缩放动画（scale 0.99）
+      const wm = document.querySelector('.wmap'), im = wm.querySelector('.wm-bg'), r = { width: im.offsetWidth, height: im.offsetHeight };
       im.__mark = 1;
       const ell = wm.querySelector('.wm-reg:not(.locked) ellipse');
       // 重画前先量（重画以后这个框就换掉了）
