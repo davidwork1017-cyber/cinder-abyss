@@ -131,6 +131,7 @@
     if (ent) {
       W.setEnt(ent, X0, Z0, opts.face);
       ent.group.visible = true;
+      ent.phase = 0; ent.clock = 0; ent.walk = 0; // 动作相位定死（newEnt 按画面随机数给，开局用掉多少不一定）：同一棵树每次生成的图集逐字节相同
       for (let i = 0; i < 30; i++) W.animEnt(ent, 1 / 60, false, i / 60);
       objs.push(ent.group);
     }
