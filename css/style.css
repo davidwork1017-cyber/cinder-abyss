@@ -5390,6 +5390,10 @@ html.touch-ui #pause .m-head { padding-bottom: 4px; }
 .wm-card .act-row { display: flex; }
 .wm-card .act-row .btn, .wm-card .act-row .z-lock { flex: 1; }
 .map.cpt .wmap { flex: 1 1 auto; min-height: 0; margin-top: 6px; }
+/* wm-focus：地图的内容放在 .wm-in 里（平时铺满框）。窄屏 / 触屏的区域卡盖住地图一边时，.wm-in 从那一边收窄，让选中的地点露出来（ui.js wmFocus）；框不动 */
+.wm-in { position: absolute; inset: 0; }
+.map.cpt .wm-in { transition: right 0.18s ease-out, bottom 0.18s ease-out; }
+@media (prefers-reduced-motion: reduce) { .map.cpt .wm-in { transition: none; } }
 .map.cpt .wm-rname { font-size: 13px; letter-spacing: 1px; }
 .map.cpt .wm-name { top: 35px; font-size: 11px; }
 /* 窄屏 / 触屏：地图框矮，地点的名字放在点的右边（放下面会被框底裁掉） */
