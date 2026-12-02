@@ -1,12 +1,16 @@
 // 择印面板一屏放下、不用滚（combo-ui，2026-11-29）。用户在旋转横屏的 iPhone 上：「看不全，下面还有内容」「能下滑看到，但是不应该需要下滑」。
 // sealWorst 和 sealFitProbe 都在页面里跑（page.evaluate）。
 
-// 文字最多的那张卡所在的 区域 / sealSeq（地图页上有卡片的区域、seq 0..n-1；按词缀名 + 说明的字数，烈印另加「可掉」那一行）。
-// 地图页开着、层级已选好时调用；选好后把 G.save.sealSeq 设成它（择印面板按 sealSeq 掷印）
+// 文字最多的那张卡所在的 区域 / sealSeq（地图页上能进的区域、seq 0..n-1；按词缀名 + 说明的字数，烈印另加「可掉」那一行）。
+// 地图页开着、层级已选好时调用；选好后把 G.save.sealSeq 设成它（择印面板按 sealSeq 掷印）。
+// 能进的区域 = 世界地图上这个区域的第 1 片地点在、而且没关着（.wm-node[data-key="z:0"]:not(.shut)）：调用的步骤就是点它再按「进入」。
+// 一个都没找到时 len = -1、zi = seq = 0：调用的步骤要断言 len > 0（以前的选择器是老地图页的 .zone.zc，换成世界地图以后一个都对不上，
+// 一直静悄悄地量第 0 区 seq 0，没再量到文字最多的那张卡）
 export function sealWorst([tier, n]) {
-  let best = -1, zi = 0, seq = 0;
+  let best = -1, zi = 0, seq = 0, zones = 0;
   for (let z = 0; z < G.ZONES.length; z++) {
-    if (!G.ZONES[z] || !document.querySelector('.zone.zc[data-zone="' + z + '"], [data-act="enter"][data-zone="' + z + '"]')) continue;
+    if (!G.ZONES[z] || !document.querySelector('.wm-node[data-key="' + z + ':0"]:not(.shut)')) continue;
+    zones++;
     for (let s = 0; s < n; s++)
       for (const seal of G.rollSeals(z, tier, s)) {
         const len = seal.mods.reduce((a, m) => a + G.sealModName(m).length + String(G.sealModDesc(m)).replace(/<[^>]+>/g, '').length + 4, 0) + (seal.W >= G.SEAL.lieW ? 14 : 0);
@@ -18,7 +22,7 @@ export function sealWorst([tier, n]) {
       }
   }
   G.save.sealSeq = seq;
-  return { zi, seq, len: best };
+  return { zi, seq, len: best, zones };
 }
 
 // 面板的打开动画（panel-in：translateY(8px) scale(0.99)，0.16 s）走完了没有：量之前等它（机器忙时 WebKit 一秒只画几帧，动画会拖长）
