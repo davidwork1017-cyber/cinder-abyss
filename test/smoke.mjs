@@ -32861,7 +32861,7 @@ async function touchSteps() {
       const hit = (a, b) => a[0] < b[2] - 1 && a[2] > b[0] + 1 && a[1] < b[3] - 1 && a[3] > b[1] + 1;
       const items = [], out = [], miss = [];
       for (const n of document.querySelectorAll('#panel .wm-node')) {
-        const key = n.dataset.key || n.dataset.zone, d = R(n.querySelector('.wm-dot')), nm = n.querySelector('.wm-name');
+        const key = n.dataset.key || n.dataset.zone, d = R(n.querySelector('.wm-dot')), n0 = n.querySelector('.wm-name'), nm = n0 && n0.getClientRects().length ? n0 : null; // 最挤时没地方放的名字不显示
         items.push({ id: key + '·点', own: key, r: d });
         if (nm) items.push({ id: key + '·名', own: key, r: R(nm) });
         for (const r of nm ? [d, R(nm)] : [d]) if (!inside(r, map) || (card && hit(r, card))) out.push(key);
@@ -32893,7 +32893,7 @@ async function touchSteps() {
       assert(keys.length === want, tag + '：地图上的地点数应等于各区域的片数之和 ' + want + '：' + keys.join(' '));
       const base = new Set((await look()).over); // 卡片关着、铺满时就叠着的（原来的排版，不算）
       const bad = [], all = [], miss = [], over = new Set(), sqs = new Set(), byEdge = {};
-      let sq = 0, tight = 0;
+      let sq = 0, tight = 0, hid = 0;
       for (const k of keys) {
         await ev((k) => document.querySelector('#panel .wm-node[data-key="' + k + '"]').click(), k);
         await settled();
@@ -32904,7 +32904,9 @@ async function touchSteps() {
             return [b.left, b.top, b.right, b.bottom].map((v) => Math.round(v));
           };
           const n = document.querySelector('#panel .wm-node[data-key="' + k + '"]'), cs = getComputedStyle(document.querySelector('#panel .wm-in'));
-          return { map: R(document.querySelector('#panel .wmap')), sheet: R(document.querySelector('#panel .sheet.zs')), sel: !!(n && n.classList.contains('sel')), dot: R(n && n.querySelector('.wm-dot')), name: R(n && n.querySelector('.wm-name')), sq: [cs.right, cs.bottom] };
+          // wm-all：最挤的小屏上放不下的地点名先不显示（卡片标题里有）：名字只在显示着时量
+          const nm = n && n.querySelector('.wm-name');
+          return { map: R(document.querySelector('#panel .wmap')), sheet: R(document.querySelector('#panel .sheet.zs')), sel: !!(n && n.classList.contains('sel')), dot: R(n && n.querySelector('.wm-dot')), name: nm && nm.getClientRects().length ? R(nm) : null, sq: [cs.right, cs.bottom] };
         }, k);
         // 旋转横屏下矩形是转过的屏幕坐标：包含 / 相交的关系转了以后不变，照样能比
         const inside = (a, b) => a && b && a[0] >= b[0] - 1 && a[1] >= b[1] - 1 && a[2] <= b[2] + 1 && a[3] <= b[3] + 1;
@@ -32921,6 +32923,7 @@ async function touchSteps() {
         if (L.miss.length) miss.push(k + '：' + L.miss.join(','));
         for (const o of L.over) if (!base.has(o)) over.add(k + '：' + o);
         tight = Math.max(tight, (L.info && L.info.tight) || 0);
+        hid = Math.max(hid, (L.info && L.info.hide) || 0);
       }
       // 卡片的 ✕：收起卡片，地图放回铺满
       await ev(() => document.querySelector('#panel .sheet.zs [data-act="card-close"]').click());
@@ -32931,11 +32934,13 @@ async function touchSteps() {
       assert(!all.length, tag + '：区域卡开着时有地点 / 区域名被卡片盖住或出了地图框：' + all.slice(0, 3).join(' | '));
       assert(!miss.length, tag + '：区域卡开着时在地点中心按下去没打到那个地点（点不到）：' + miss.slice(0, 3).join(' | '));
       assert(!over.size, tag + '：收窄以后新添了重叠：' + [...over].slice(0, 3).join(' | '));
+      // 地点名只在哪儿都放不下时才不显示：只有最挤的 667×320 会这样，别的尺寸每个名字都要在
+      if (!(w === 667 && h === 320)) assert(!hid, tag + '：地点名不该被藏起来（只有 667×320 这种最挤的小屏才允许）：最多藏了 ' + hid + ' 个');
       const jump = Object.entries(byEdge).filter(([, v]) => v.size > 1);
       assert(!jump.length, tag + '：卡片的边没变、只换了地点，地图收窄的量应不变：' + jump.map(([e, v]) => e + ' → ' + [...v].join(' / ')).join(' | '));
       if (w > h || rot) assert(sqs.size === 1, tag + '：横屏卡片整高，换地点时地图收窄的量应不变：' + [...sqs].join(' / '));
       assert(!back.sheet && back.sq === '0px,0px', tag + '：点卡片的 ✕ 应收起卡片、地图放回铺满：' + JSON.stringify(back));
-      out.push(tag + ' ' + keys.length + ' 个地点、收窄 ' + [...sqs].join(' / ') + (tight ? '、字收 ' + tight + ' 级' : '') + (base.size ? '（原来就叠着 ' + base.size + ' 处）' : ''));
+      out.push(tag + ' ' + keys.length + ' 个地点、收窄 ' + [...sqs].join(' / ') + (tight ? '、字收 ' + tight + ' 级' : '') + (hid ? '、最多藏 ' + hid + ' 个地点名' : '') + (base.size ? '（原来就叠着 ' + base.size + ' 处）' : ''));
     }
     return out.join('；');
   });
