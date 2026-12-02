@@ -23788,7 +23788,16 @@ async function mainBody() {
     return r.map((z) => z.id + ' 误差 ' + z.cust.maxErr + ' / legacy ' + z.leg.maxErr + ' 光栅化 ' + z.cust.ms + 'ms').join('，');
   });
 
-  await step('区域地形：同一种子生成的布局说明哈希相同，固定种子进区布局不变', async () => {
+  // p2-frost：第 1 区（霜骨沼泽）改成开放式地图三片以后，这一步比的「岛链」设计是原来那个生成器的，整步关掉霜骨沼泽的开放图跑（同 oldZone，它在后面才定义；断言不变）
+  const oldFrost = async (fn) => {
+    await ev(() => G.world.openMapSet && G.world.openMapSet(false, 'frost'));
+    try {
+      return await fn();
+    } finally {
+      await ev(() => G.world.openMapSet && G.world.openMapSet(true, 'frost'));
+    }
+  };
+  await step('区域地形：同一种子生成的布局说明哈希相同，固定种子进区布局不变', async () => oldFrost(async () => {
     const r = await ev(() => {
       G.debug.hold(true);
       const W = G.world, out = { same: true, diff: 0, ids: [] };
@@ -23829,7 +23838,7 @@ async function mainBody() {
     // 不固定种子：每次进区都换布局（owner 决定 10），种子是新取的
     assert(r.unpinned === null && typeof r.seed0 === 'number' && r.seed0 !== 777 && r.seed1 !== r.seed0 && r.fresh && r.tp, 'zoneSeed(null) 后应恢复每次进区换布局，tpRoom 应落在房间里：' + JSON.stringify(r));
     return r.ids.join(' ');
-  });
+  }));
 
   await step('区域地形：W.genLayout 对 5 个区 × 20 个种子都通过校验', async () => {
     const r = await ev(() => {
