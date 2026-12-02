@@ -2366,17 +2366,17 @@
     // 屏障是直角的墙：外廷、机关廊各一道开 2–3 个门洞的墙（wall），监察厅一道只有一个关口的墙（wallgate）。雷枢（定时放雷线的一对柱子）、立灯、首领厅的四根粗柱
     // 由 world.js 的 ZONE_TERRAIN.storm.openSpec 摆（nodes：每片几对雷枢）
     storm: {
-      xpK: 0.32, braid: 2, deadMax: 1, cells: 'grid', outside: 'WALL', jagMat: 'WALL', sp: 21, minEdge: 6, mesa: 0.2,
+      xpK: 0.37, braid: 2, deadMax: 1, cells: 'grid', outside: 'WALL', jagMat: 'WALL', sp: 21, minEdge: 6, mesa: 0.2,
       grid: { rot: [0.12, 0.42] }, crossLen: 6, crossGap: 0.14, clutter: [0, 0.3, 0.62, 1], // 小障碍：没有岩块；断柱（tree）/ 残柱（trunk）/ 残墙
       areas: [
         {
           key: 'court', name: '外廷', lv: 0,
-          cfg: { fw: [116, 124], fh: [140, 150], exit: true, camps: 2, nodes: [1, 2], bars: [{ kind: 'wall', hw: [2.1, 2.5], cross: [2, 3] }], minis: { n: [1, 2], gate: true, roster: ['storm_keeper', 'storm_alpha', 'storm_captain'] } },
+          cfg: { fw: [110, 118], fh: [134, 144], exit: true, camps: 2, nodes: [1, 2], bars: [{ kind: 'wall', hw: [2.1, 2.5], cross: [2, 3] }], minis: { n: [1, 2], gate: true, roster: ['storm_keeper', 'storm_alpha', 'storm_captain'] } },
         },
         {
           key: 'works', name: '机关廊', lv: 1,
           cfg: {
-            fw: [118, 126], fh: [148, 156], mesa: 0.22, ridges: 2, camps: 2, exit: true, nodes: [2, 3], clutter: [0, 0.45, 0.8, 1],
+            fw: [114, 122], fh: [144, 152], mesa: 0.22, ridges: 2, camps: 2, exit: true, nodes: [2, 3], clutter: [0, 0.45, 0.8, 1],
             bars: [{ kind: 'wall', hw: [2.1, 2.5], cross: [2, 3] }],
             minis: { n: [1, 2], gate: true, roster: ['storm_alpha', 'storm_captain', 'storm_keeper'] },
           },

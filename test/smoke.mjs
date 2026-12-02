@@ -24641,7 +24641,7 @@ async function mainBody() {
       assert(L.every((q) => q.nodes >= nd[0] && q.nodes <= nd[1] && q.lamps >= 2), nm + ' 的雷枢应有 ' + nd.join('–') + ' 对、立灯至少 2 盏：' + J(L.filter((q) => !(q.nodes >= nd[0] && q.nodes <= nd[1] && q.lamps >= 2))));
     }
     assert(C.every((q) => !q.exit && q.minis === 0 && q.passes === 1 && !q.doors && !q.cp && q.dead <= 1 && q.bars === 'wallgate' && q.cols === 4 && q.nodes <= r.cfg[2][1] && q.lamps >= 2), '监察厅应是首领地图：墙上 1 个关口、四根粗柱、没有小首领 / 路标石：' + J(C));
-    assert(A.every((q) => q.area >= 8500 && q.area <= 15500) && B.every((q) => q.area >= 9500 && q.area <= 16500) && C.every((q) => q.area >= 3300 && q.area <= 7500), // 目标 1.0× / 1.1× / 0.5× 熔岩原（9939–12375）；实测见步骤输出
+    assert(A.every((q) => q.area >= 8500 && q.area <= 15500) && B.every((q) => q.area >= 9500 && q.area <= 16500) && C.every((q) => q.area >= 3300 && q.area <= 7500), // 目标 1.0× / 1.1× / 0.5× 熔岩原（均值约 11.1k）；这 12 个种子实测 10579–12696 / 10856–13447 / 4863–6585
       '面积不在范围里：' + [A, B, C].map((L) => L.map((q) => q.area).join(',')).join(' | '));
     assert(r.hash[0] === r.hash[1], '同一种子的布局哈希应相同：' + r.hash.join(' / '));
     const rg = (L) => Math.min(...L.map((q) => q.area)) + '–' + Math.max(...L.map((q) => q.area));
