@@ -9022,7 +9022,7 @@
       id: 'move', basic: true, max: 40,
       known: () => coach.ever.moved > 5,
       get html() {
-        const go = G.openMap ? '往出口走，打倒守关者' : '沿着路一直往前走'; // map-big：灰烬荒原分三片，每片出口有守关者
+        const go = G.openOn('ash') ? '往出口走，打倒守关者' : '沿着路一直往前走'; // map-big：灰烬荒原分三片，每片出口有守关者（新手提示只在第 1 区出现）
         return touchOn() ? '在左下拖动<b>摇杆</b>移动，' + go : '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动，' + go;
       },
       when: () => true,

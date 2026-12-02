@@ -15,25 +15,35 @@
   const W = G.world, L = W._terrLab();
   const { GEN, ZONE_TERRAIN, MAT, primSd, primBox, mulberry32, lvFor } = L;
   const TAU = Math.PI * 2;
-  G.openMap = true;
-  // 文案：开放式地图没有「路」，首领在烬塔下（小地图上的橙色尖塔）。主线第 1 步、开场卡片在这里改；新手提示、帮助页在 ui.js 按 G.openMap 选
+  // 文案：开放式地图没有「路」。按区域：quest = 主线里这一区那一步的 id（开放图时换成 on.l1 / l2，关掉换回原来的）；intro：开场卡片里那句（只有灰烬荒原有）。
+  // 新手提示、帮助页在 ui.js 按 G.openOn(id) / G.openMap 选。各区（P2）在自己那一行加，没有要换的文案就不写
   const TXT = {
-    quest: G.QUEST && G.QUEST.find((x) => x.id === 'ash_gate'),
-    old: null, intro: null,
     // map-big：灰烬荒原分成三片（熔岩原 → 焦木村 → 炉口关），每片出口有守关的小首领
-    on: { l1: '穿过荒原找到首领', l2: '打倒出口的守关者，首领在炉口关', intro: '打倒每片地图出口的守关者，一路走到炉口关，击败那里的首领。' },
-    off: { intro: '沿着路一直向前，击败盘踞在尽头的首领。' },
+    ash: {
+      quest: 'ash_gate',
+      on: { l1: '穿过荒原找到首领', l2: '打倒出口的守关者，首领在炉口关', intro: '打倒每片地图出口的守关者，一路走到炉口关，击败那里的首领。' },
+      off: { intro: '沿着路一直向前，击败盘踞在尽头的首领。' },
+    },
+    // frost（P2）
+    // storm（P2）
+    // abyss（P2）
+    // rift（P2）
   };
-  if (TXT.quest) TXT.old = { l1: TXT.quest.l1, l2: TXT.quest.l2 };
-  for (const p of document.querySelectorAll('p')) if (p.innerHTML.indexOf(TXT.off.intro) >= 0) TXT.intro = p;
-  function applyText(on) {
-    if (TXT.quest && TXT.old) {
-      TXT.quest.l1 = on ? TXT.on.l1 : TXT.old.l1;
-      TXT.quest.l2 = on ? TXT.on.l2 : TXT.old.l2;
-    }
-    if (TXT.intro) TXT.intro.innerHTML = TXT.intro.innerHTML.replace(on ? TXT.off.intro : TXT.on.intro, on ? TXT.on.intro : TXT.off.intro);
+  for (const id in TXT) {
+    const t = TXT[id];
+    t.q = (G.QUEST && t.quest && G.QUEST.find((x) => x.id === t.quest)) || null;
+    t.old = t.q ? { l1: t.q.l1, l2: t.q.l2 } : null;
+    t.p = null;
+    if (t.off && t.off.intro) for (const p of document.querySelectorAll('p')) if (p.innerHTML.indexOf(t.off.intro) >= 0) t.p = p;
   }
-  applyText(true);
+  function applyText(id, on) {
+    const t = TXT[id];
+    if (t.q && t.old && t.on) {
+      t.q.l1 = on ? t.on.l1 : t.old.l1;
+      t.q.l2 = on ? t.on.l2 : t.old.l2;
+    }
+    if (t.p && t.on && t.on.intro) t.p.innerHTML = t.p.innerHTML.replace(on ? t.off.intro : t.on.intro, on ? t.on.intro : t.off.intro);
+  }
 
   const OPEN = {
     fw: [122, 134], fh: [160, 172], // 场地（不含起点凹口、首领场地）：可走约 1.3–1.5 万 m²（现在的 2.6–3 倍）；纵深大，主路线 260–330 m
@@ -51,6 +61,23 @@
     check: { box: 290, areaMin: 9000, areaMax: 30000, gap: 0, packStart: 18 },
   };
   W.openCfg = OPEN;
+  // 屏障的种类（map-prep）：C.bars 里每道的 kind 查这张表。cross：怎么过（'bridge' = 两三座桥，过点记 feat bridge；'gate' = 一个关口，记 feat pass、
+  // 关口那条边是 gate）；mat()：屏障挖成什么材质（挡不挡子弹跟着材质走）；line(B, pts, hw, n)：这道屏障的线记成什么 feat（外观按它画，n = 这一种的第几道）。
+  // 生成器的随机数取法和种类无关：加新种类不改已有区的布局。各区（P2）在自己那一行加自己的种类，别的行不动
+  const BAR_KINDS = {
+    lava: { cross: 'bridge', mat: () => MAT.LAVA, line: (B, pts, hw, n) => ({ kind: 'river', pts, hw, ditch: n > 0 || !!B.ditch }) },
+    cliff: { cross: 'gate', mat: () => MAT.ROCK, line: (B, pts) => ({ kind: 'cliff', pts }) },
+    // frost（P2）
+    // storm（P2）
+    // abyss（P2）
+    // rift（P2）
+  };
+  W.openBarKinds = BAR_KINDS;
+  const barK = (B) => {
+    const K = BAR_KINDS[B.kind];
+    if (!K) throw new Error('开放式地图：不认识的屏障种类 ' + B.kind);
+    return K;
+  };
   // 每区的配置（data.js 的 G.OPEN_ZONES[区 id]）盖在 OPEN 上：尺寸、屏障、营地数、精英上限、小首领名册……没写的照 OPEN
   // 分片的区域（G.OPEN_ZONES[区].areas）：这一片的 cfg（def.areaCfg，game.js 进区时挂在 def 上）再盖一层；没有 def.areaCfg（测试直接拿 G.ZONES 里的 def）时按第 1 片
   const cfgFor = (def) => {
@@ -241,7 +268,7 @@
     // 中间的岩台：离场地中心越近越先挑（带随机），路线绕着它们编成几股；五分之一挑贴边的，边线更碎
     // 熔岩河的中线先定（起点和首领中间）：河两岸 14 m 内不挑岩台，留出开阔的河岸和架桥的地方
     // 屏障（C.bars）：每道一条从西到东的线，at = 场地纵深的几成（没写 at：起点和首领中间，原来那条熔岩河）
-    const BARS = (C.bars || [{ kind: 'lava', hw: C.river, cross: [2, 3] }]).map((b) => Object.assign({}, b, { zt: b.at == null ? (sc.site.z + bc.site.z) / 2 + rnd(-0.08, 0.08) * FH : Z0 + b.at * FH + rnd(-0.03, 0.03) * FH }));
+    const BARS = (C.bars || [{ kind: 'lava', hw: C.river, cross: [2, 3] }]).map((b) => (barK(b), b)).map((b) => Object.assign({}, b, { zt: b.at == null ? (sc.site.z + bc.site.z) / 2 + rnd(-0.08, 0.08) * FH : Z0 + b.at * FH + rnd(-0.03, 0.03) * FH }));
     const nearBar = (z, m) => BARS.some((b) => Math.abs(z - b.zt) < m);
     const pullH = C.bars ? C.barPull || 170 : FH;
     const ctrW = (c) => Math.hypot(c.site.x / FW, c.site.z / FH) + R() * 0.3 + (nearBar(c.site.z, 14) ? 0.8 : 0);
@@ -342,7 +369,7 @@
         cand.push({ e, mid });
       }
       let picks;
-      if (B.kind === 'cliff') {
+      if (barK(B).cross === 'gate') {
         // 关口：在起点对侧（离中线 ≥ 10% 场地宽，没有就只要在对侧），路线才走成 S 形
         let cg = cand.filter((q) => ((q.e.p0.x + q.e.p1.x) / 2) * gateSide >= (C.gateX || 0.1) * FW);
         if (!cg.length) cg = cand.filter((q) => ((q.e.p0.x + q.e.p1.x) / 2) * gateSide > 0);
@@ -362,7 +389,7 @@
       }
       for (const e of rEdges) e.block = picks.indexOf(e) >= 0 ? null : B.kind;
       for (const e of picks) {
-        if (B.kind === 'cliff') e.gate = true;
+        if (barK(B).cross === 'gate') e.gate = true;
         else e.bridge = true;
       }
       // 折线：顶点链 + 两头伸出场地，平滑
@@ -448,9 +475,9 @@
     // 9. 挖空（障碍）
     const cuts = [], feats = [];
     // 屏障：分段的 path（每段 ≤ 5 个点），过点（桥 / 关口）的位置断开。熔岩河挖熔岩、崖壁挖岩石
-    let nLava = 0;
+    const nLine = {};
     for (const B of BARS) {
-      const rs = B.rs, lava = B.kind !== 'cliff', gapW = lava ? C.bridgeW : C.passW || 8;
+      const K = barK(B), rs = B.rs, lava = K.cross !== 'gate', gapW = lava ? C.bridgeW : C.passW || 8;
       const rhw = rs.map(() => rnd((B.hw || C.river)[0], (B.hw || C.river)[1]));
       const sAt = [0];
       for (let i = 1; i < rs.length; i++) sAt.push(sAt[i - 1] + dist(rs[i], rs[i - 1]));
@@ -501,15 +528,16 @@
         for (let i = 0; i + 1 < pc.length; i += 4) {
           const part = pc.slice(i, i + 5);
           if (part.length < 2) continue;
-          cuts.push({ prim: { t: 'path', pts: part.map((q) => q.p.slice()), hw: part.map((q) => q.hw) }, mat: lava ? MAT.LAVA : MAT.ROCK });
+          cuts.push({ prim: { t: 'path', pts: part.map((q) => q.p.slice()), hw: part.map((q) => q.hw) }, mat: K.mat() });
         }
       }
       B.hwList = rhw;
-      // 第一条熔岩河是主河（ashDress 的熔岩带），后面的画成熔岩沟（ditch）
-      if (lava) feats.push({ kind: 'river', pts: rs.map((p) => [p.x, p.z]), hw: rhw, ditch: nLava++ > 0 || !!B.ditch });
-      else feats.push({ kind: 'cliff', pts: rs.map((p) => [p.x, p.z]) });
+      // 屏障的线也记进 feats（外观按它画）：第一条熔岩河是主河（ashDress 的熔岩带），后面的画成熔岩沟（ditch）。n：这一种是第几道
+      const n = nLine[B.kind] | 0;
+      nLine[B.kind] = n + 1;
+      feats.push(K.line(B, rs.map((p) => [p.x, p.z]), rhw, n));
     }
-    const rs0 = (BARS.find((b) => b.kind !== 'cliff') || BARS[0]).rs;
+    const rs0 = (BARS.find((b) => barK(b).cross !== 'gate') || BARS[0]).rs;
     // 岩脊
     // 一条边一个胶囊；死路处理时打开的那段（山口）不挖
     for (const rg of ridges) {
@@ -1137,7 +1165,9 @@
   GEN.open = openGen;
 
   // ---------- 外观 ----------
-  // 第 1 区原来的外观（熔岩河、石桥、枯树、残墙、焦木）照旧用 ashDress 画；这里另加：路标石、营地、地标，以及把大网格按 32 m 切块（视锥裁剪）
+  // 区域自己的外观照旧用它原来的 dress 画（灰烬荒原：ashDress 画熔岩河、石桥、枯树、残墙、焦木）；这里另加：路标石、营地、地标，以及把大网格按 32 m 切块（视锥裁剪）。
+  // map-prep：开放式生成器按区域装（见下面的 OPEN_INSTALL），每区原来的地形对象（ZONE_TERRAIN[id]）留着：B = 那一区原来的。
+  // 原来的对象上可以另写 openDress / openFx / openTick（world.js 里各区自己的地形旁边，能用到那一区的私有工具）：开放图用这几个，没写就用原来的 dress / fx / tick
   const ASH = ZONE_TERRAIN.ash;
   const OCOL = { stone: 0x5e5856, stoneLo: 0x433c55, rune: 0x7fe6ff, ember: 0xff8a3c, cloth: 0x6a3a2c, clothLo: 0x3a2230, wood: 0x3a2c26 };
   const tallGeo = (type) => L.geo('open/lm/' + type, () => {
@@ -1206,13 +1236,13 @@
   ]));
   const stakeGeo = () => L.geo('open/stake', () => L.toonGradient(L.bake('open/stake0', [[L.gCone(0.16, 1.8, 4), OCOL.wood, 0, 0.9, 0]]).clone(), { bottom: OCOL.clothLo, top: 0xffffff, y0: 0, y1: 1.8 }));
 
-  function openDress(zone, ctx) {
+  function openDress(zone, ctx, B) {
     installHooks();
     // 开放图自己的几何体（地标 / 路标石 / 营地 / 小首领的场子）第一次建开放图时全建好（缓存）：哪张布局用到哪几种不一样，
     // 不然换布局进出时缓存的个数跟着布局涨（资源步骤按「区外基线」比）
     for (const t of ['spire', 'tower', 'tree', 'arch']) tallGeo(t);
     waystoneGeo(), tentGeo(), fireGeo(), stakeGeo(), menhirGeo(), bowlGeo(), bowlFireGeo(), bannerGeo();
-    const out = ASH.dress(zone, ctx) || {};
+    const out = (B.openDress || B.dress)(zone, ctx) || {};
     const feats = zone.feats || [], rnd = mulberry32((zone.vseed ^ 0x6f70656e) >>> 0), r = (a, b) => a + (b - a) * rnd();
     const parts = [], glow = [];
     for (const f of feats) {
@@ -1392,19 +1422,47 @@
     }
     return stats;
   }
-  function openFx(dt, D, ctx) {
-    if (ASH.fx) ASH.fx(dt, D, ctx);
-    revealTick();
+  // 一区的开放图地形：生成器共用 openGen（按 G.OPEN_ZONES[id] 配置），外观 / 动画 / 定时机关先走那一区原来的（或它的 openDress / openFx / openTick）
+  const openTerrain = (B) => {
+    const fx = B.openFx || B.fx;
+    return {
+      gen: openGen,
+      dress: (zone, ctx) => openDress(zone, ctx, B),
+      fx: (dt, D, ctx) => {
+        if (fx) fx(dt, D, ctx);
+        revealTick();
+      },
+      tick: B.openTick || B.tick,
+      orig: B,
+    };
+  };
+  // map-prep：装开放式生成器的区域 = G.OPEN_ZONES 里写了 areas（分片）的那些，而且 world.js 里有它原来的地形。
+  // 网址 ?openmap=-frost,storm：这几区这一次不装（照旧原来的布局，单张地图）；?openmap=0 整个文件不加载（index.html），所有区都是原来的
+  const OPEN_SKIP = ((location.search.match(/[?&]openmap=-([a-z,]+)/) || [])[1] || '').split(',').filter(Boolean);
+  const OPEN_INSTALL = {};
+  for (const id of Object.keys(G.OPEN_ZONES || {})) {
+    if (!G.OPEN_ZONES[id].areas || !ZONE_TERRAIN[id] || OPEN_SKIP.indexOf(id) >= 0) continue;
+    OPEN_INSTALL[id] = { orig: ZONE_TERRAIN[id], open: openTerrain(ZONE_TERRAIN[id]) };
+    ZONE_TERRAIN[id] = OPEN_INSTALL[id].open;
+    G.OPEN_ON[id] = true;
   }
-  const OPEN_T = { gen: openGen, dress: openDress, fx: openFx, tick: ASH.tick };
-  ZONE_TERRAIN.ash = OPEN_T;
+  for (const id in OPEN_INSTALL) if (TXT[id]) applyText(id, true);
+  G.openMap = Object.keys(G.OPEN_ON).some((id) => G.OPEN_ON[id]);
   W.openOrigAsh = ASH;
-  // 运行时开关（测试用：原来第 1 区生成器的那几步关掉开放式地图跑，跑完再打开）。关掉以后进区就是原来的布局，文案也换回去；下次进区生效
-  W.openMapSet = function (on) {
+  W.openOrig = (id) => (OPEN_INSTALL[id] ? OPEN_INSTALL[id].orig : ZONE_TERRAIN[id]);
+  W.openZones = () => Object.keys(OPEN_INSTALL);
+  // 运行时开关（测试用：测原来生成器的那几步关掉开放式地图跑，跑完再打开）。id：只开关这一区；不写 = 装过的所有区。
+  // 关掉以后进区就是原来的布局（单张地图），灰烬荒原的文案也换回去；下次进区生效。G.openMap = 还有没有区开着
+  W.openMapSet = function (on, id) {
     on = !!on;
-    ZONE_TERRAIN.ash = on ? OPEN_T : ASH;
-    G.openMap = on;
-    applyText(on);
+    for (const k of id ? [id] : Object.keys(OPEN_INSTALL)) {
+      const I = OPEN_INSTALL[k];
+      if (!I) continue;
+      ZONE_TERRAIN[k] = on ? I.open : I.orig;
+      G.OPEN_ON[k] = on;
+      if (TXT[k]) applyText(k, on);
+    }
+    G.openMap = Object.keys(G.OPEN_ON).some((k) => G.OPEN_ON[k]);
     return on;
   };
 

@@ -2359,16 +2359,24 @@
         },
       ],
     },
+    // 别的区域分片（P2）各写在自己那一行（换成 id: { … }），别的行不动；写了 areas 的区域 openmap.js 进游戏时就装开放式生成器
+    // frost（P2）
+    // storm（P2）
+    // abyss（P2）
+    // rift（P2）
   };
+  // 这次运行哪些区域用开放式地图（openmap.js 装的时候记上；?openmap=0 不加载 openmap.js 时全是空的；W.openMapSet 测试用开关）
+  G.OPEN_ON = {};
+  G.openOn = (id) => !!G.OPEN_ON[id];
   // 每个区域有几片地图（存档里「去过的地点」按它截位）。没有配 areas 的区域是一片（原来的整区）
   G.AREA_N = (z) => {
     const c = z && G.OPEN_ZONES[z.id];
     return c && c.areas ? c.areas.length : 1;
   };
-  // 这次运行实际用的地点表：开放式地图关掉（?openmap=0 / 设置里关）时每个区域只有原来那一片
+  // 这次运行实际用的地点表：这一区的开放式地图关掉（?openmap=0 / ?openmap=-id / 设置里关）时只有原来那一片
   G.areasOf = (z) => {
     const c = z && G.OPEN_ZONES[z.id];
-    return G.openMap && c && c.areas ? c.areas : [{ key: 'main', name: z ? z.name : '', lv: 0, boss: true }];
+    return z && G.openOn(z.id) && c && c.areas ? c.areas : [{ key: 'main', name: z ? z.name : '', lv: 0, boss: true }];
   };
   // ---------- 小首领（开放式地图路上的场子，js/openmap.js）----------
   // 每区在 G.OPEN_ZONES[区].minis.roster 里列自己的几只。base：用哪种怪（本区怪物表里没有就用表里第一种）；lv：比所在格子高几级；
@@ -2394,6 +2402,11 @@
       combo: { at: [0.6, 0.3], n: 3, r: 2.2, warn: 1.1, gap: 0.4, step: 2.5, dmg: 0.8 },
       rew: { rare: 1, cur: 1 }, line: '立图腾护身回血，往人脚下落火。',
     },
+    // 别的区域的小首领（P2）各写在自己那一行（<区>_<名>: { … }，至少 3 只），别的行不动
+    // frost（P2）
+    // storm（P2）
+    // abyss（P2）
+    // rift（P2）
   };
   // 第五区上线之前就打通过烬渊深处的老存档：读档时提示一次「烬渊深处之后多了一个区域」。
   // 判定看原始存档：烬渊深处有通关记录、坠星裂谷还没有、而且这条提示没看过（save.tut[id]）。
