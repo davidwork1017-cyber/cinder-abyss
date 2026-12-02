@@ -2365,7 +2365,7 @@
     // 余烬口：一道崖壁只留一个关口，满地余烬口（vents，按周期喷火，world.js abyssTick）；渊心台：短短一段地形，过石桥是悬在深渊上的首领场地（arenaGap 拉长那座桥）。
     // vents：world.js 的 ZONE_TERRAIN.abyss.openSpec 按它在可走格子里撒余烬口（n 个、半径 r）
     abyss: {
-      xpK: 0.35, braid: 2, deadMax: 1,
+      xpK: 0.29, braid: 2, deadMax: 1,
       areas: [
         {
           key: 'ledge', name: '崖路', lv: 0,
@@ -2437,20 +2437,20 @@
     // storm（P2）
     // 烬渊深处（p2-abyss）：渊口看守（渊铠卫 + 拖烬）、影焰祭（影焰鬼 = 隙影 + 镜影）、老蠕虫（熔岩蠕虫 + 连砸）
     abyss_warden: {
-      name: '渊口看守', base: 'abyssguard', lv: 1, title: 'cinder', size: 1.25, hp: 2.4, dmg: 1.1, poise: 2, xpW: 6,
+      name: '渊口看守', base: 'abyssguard', lv: 1, title: 'cinder', size: 1.25, hp: 2.6, dmg: 1.0, poise: 2, xpW: 6,
       slam: { every: 5.5, r: 3.2, warn: 1.1, dmg: 1.4, on: 'self', off: 2.2, reach: 7 },
       combo: { at: [0.3], n: 3, r: 2.4, warn: 1.0, gap: 0.35, step: 2.8, dmg: 0.9 },
       rew: { rare: 1, cur: 1 }, line: '举盾砸地，走过的地方留火；半血放一圈火，三成血连砸三下。',
     },
     abyss_flame: {
-      name: '影焰祭', base: 'phaser', lv: 1, title: 'mirror', size: 1.3, hp: 3.0, dmg: 1.0, poise: 1.6, xpW: 6,
+      name: '影焰祭', base: 'phaser', lv: 1, title: 'mirror', size: 1.3, hp: 3.4, dmg: 1.0, poise: 1.6, xpW: 6,
       slam: { every: 6, r: 2.6, warn: 1.2, dmg: 1.2, on: 'target', reach: 14 },
       combo: { at: [0.45], n: 3, r: 2.2, warn: 1.1, gap: 0.4, step: 2.5, dmg: 0.8 },
       rew: { rare: 1, cur: 1 }, line: '闪身放火弹，往人脚下落火；掉血分出残影。',
     },
     abyss_worm: {
-      name: '老蠕虫', base: 'lavaworm', lv: 1, title: 'oath', size: 1.3, hp: 2.8, dmg: 1.05, poise: 2, xpW: 6,
-      slam: { every: 6, r: 3.0, warn: 1.1, dmg: 1.3, on: 'target', reach: 12 },
+      name: '老蠕虫', base: 'lavaworm', lv: 1, title: 'oath', size: 1.3, hp: 2.4, dmg: 0.9, poise: 2, xpW: 6,
+      slam: { every: 6, r: 3.0, warn: 1.1, dmg: 1.15, on: 'target', reach: 12 },
       combo: { at: [0.6, 0.3], n: 3, r: 2.4, warn: 1.0, gap: 0.35, step: 2.6, dmg: 0.85 },
       rew: { rare: 1, cur: 1 }, line: '钻地挪位，冒头喷火；立图腾护身回血，掉血连砸三下。',
     },
