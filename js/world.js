@@ -9954,10 +9954,10 @@
       }
     }
     g.putImageData(im, 0, 0);
-    // 熔岩缝：沿 feats.seam 画三层线（边 → 中 → 芯），再撒一点火星
-    const seam = zone.feats.find((f) => f.kind === 'seam');
+    // 熔岩缝：沿 feats.seam 画三层线（边 → 中 → 芯），再撒一点火星。开放式地图（p2-abyss）没有 seam，沿深渊屏障的线（feat chasm）画
+    const seams = zone.feats.filter((f) => f.kind === 'seam' || f.kind === 'chasm');
     const px = (x) => ((x - m.x0) / m.h2) * S, pz = (z) => ((z - m.z0) / m.h2) * S;
-    if (seam) {
+    for (const seam of seams) {
       g.lineCap = 'round';
       g.lineJoin = 'round';
       g.setLineDash([10 * S, 16 * S]); // 断续的几段，不是一条贯穿全区的亮线
@@ -10025,7 +10025,7 @@
   }
   // 平台外的「岩顶」（区域外面的虚空底板）在虚空处挖洞：1 m 的格子，虚空格的顶点沉到深渊底，岩顶边缘自然成了往下的斜崖；
   // 整块是平的格子按行合并，只有边上的格子单独出三角形（约 2–3 千个三角形）。返回新的几何体，替换 buildVisuals 的虚空底板
-  function abyssPlateau(zone, hd, oldGeo) {
+  function abyssPlateau(zone, hd, oldGeo, outVoid) {
     const m = zone.map, mat = matGrid(m), step = 1, k2 = Math.round(step / m.h2);
     const nx = Math.floor((m.mx - 1) / k2), nz = Math.floor((m.mz - 1) / k2);
     const isVoid = (i, j) => {
@@ -10077,8 +10077,10 @@
     }
     // 网格范围外的四块（和原来的虚空底板一样延伸 220 m）
     const xa = X0 - 220, xb = X0 + nx * step, xc = xb + 220, za = Z0 - 220, zb = Z0 + nz * step, zc = zb + 220;
+    // outVoid（开放式地图的渊心台：区域外面整片是虚空）：这四块也沉到深渊底
+    const YO = outVoid ? YD : Y0;
     for (const [x0, z0, x1, z1] of [[xa, za, xc, Z0], [xa, zb, xc, zc], [xa, Z0, X0, zb], [xb, Z0, xc, zb]]) {
-      const p = vert(x0, Y0, z0), q = vert(x1, Y0, z0), r = vert(x1, Y0, z1), s = vert(x0, Y0, z1);
+      const p = vert(x0, YO, z0, outVoid), q = vert(x1, YO, z0, outVoid), r = vert(x1, YO, z1, outVoid), s = vert(x0, YO, z1, outVoid);
       idx.push(p, s, r, p, r, q);
     }
     const g2 = own(new T.BufferGeometry());
@@ -10128,16 +10130,16 @@
   }
   // 崖面：沿外侧是虚空的边往下挂一圈岩面（受光的卡通材质，竖向渐暗，几层横向的凹凸像岩层），桥的两侧不挂（桥是薄的）。
   // 本区自己的工具：共用的 cliffBand 是不受光的一整片，而且会在桥下挂出一面黑墙
-  function abyssCliff(zone, ctx) {
+  function abyssCliff(zone, ctx, onBridge) {
     // [y, 往外凸多少, 颜色]：zones-polish 在崖口上面加了一道石唇（前两行，平铺在路面上 0.03 m，往里 0.45 m），
     // 崖面从石唇下沿起往下更快地压暗（原来是 [0,0] [-0.9] [-2.6] [-深] 四行、按 t^0.7 渐暗，一大片暗红紫的斜面看不出深）
     const top = new T.Color(ABYSS_PAL.cliffTop), bot = new T.Color(ABYSS_PAL.cliffBot), lipC = new T.Color(ABYSS_PAL.lip), lipE = new T.Color(ABYSS_PAL.lipEdge);
     const rows = [[0.03, -0.45, lipC], [0.03, 0.04, lipE], [-0.32, 0.16, top], [-0.9, 0.35, top.clone().lerp(bot, 0.45)], [-2.6, -0.2, top.clone().lerp(bot, 0.85)], [-ABYSS_DEEP, 0.5, bot]];
     const pos = [], col = [], idx = [];
-    const isBridge = (x, z) => {
+    const isBridge = onBridge || ((x, z) => {
       const r = W.roomAt(x, z);
       return r >= 0 && zone.rooms[r].tags && zone.rooms[r].tags.indexOf('bridge') >= 0;
-    };
+    });
     for (const run of ctx.gfx.edgeRuns([MAT.VOID])) {
       let prev = -1;
       for (let i = 0; i < run.length; i += 2) {
@@ -10169,8 +10171,11 @@
     ctx.group.add(m);
     return m;
   }
-  function abyssDress(zone, ctx) {
+  // opt（开放式地图，见下面的 abyssOpenDress）：bridges = [{ pts, w }] 代替 feat bridge 的 pts，onBridge(x, z) 代替按房间标签判桥，
+  // outVoid = 区域外面整片是虚空（深渊底和岩顶往外铺开）。不传 = 原来的布局，一点不变
+  function abyssDress(zone, ctx, opt) {
     const gfx = ctx.gfx, low = ctx.low, out = { vents: [], k: 0, base: null };
+    const O = opt || {};
     // ① 共享材质换成本区的配色：岩石色在 data.js（第 3 区 rock 0x48424f），晶簇 / 光晕 / 法阵 / 环境火星 / 污斑走 ZONE_GFX.abyss 的旋钮（zones-integrate）
     if (ctx.mats.prop) {
       // 程序化的棘刺摆件：原调色板偏红，乘一层冷紫灰；自发光改成很淡的余烬橙
@@ -10182,10 +10187,19 @@
     if (ground) out.moved = abyssEdgeGround(zone, ground, ctx.sd);
     if (voidMesh) {
       const old = voidMesh.geometry;
-      voidMesh.geometry = abyssPlateau(zone, ctx.hd, old);
+      voidMesh.geometry = abyssPlateau(zone, ctx.hd, old, O.outVoid);
       old.dispose();
     }
-    abyssCliff(zone, ctx);
+    abyssCliff(zone, ctx, O.onBridge);
+    if (O.outVoid) {
+      // 网格外面的深渊底：一整块暗色平面，比贴图那块低一点（不打架）
+      const m = zone.map, w = (m.mx - 1) * m.h2, h = (m.mz - 1) * m.h2;
+      const pg = own(new T.PlaneGeometry(w + 440, h + 440).rotateX(-Math.PI / 2));
+      pg.translate(m.x0 + w / 2, -ABYSS_DEEP - 0.05, m.z0 + h / 2);
+      const far = new T.Mesh(pg, own(new T.MeshBasicMaterial({ color: lin(ABYSS_PAL.deep) })));
+      far.frustumCulled = false;
+      ctx.group.add(far);
+    }
     {
       const m = zone.map, w = (m.mx - 1) * m.h2, h = (m.mz - 1) * m.h2;
       const pg = own(new T.PlaneGeometry(w, h).rotateX(-Math.PI / 2));
@@ -10199,8 +10213,8 @@
     }
     // ③ 石桥：每 0.9 m 一块厚石板（桥身往下 0.9 m，侧面看得出是桥），两侧每隔一段一块矮护栏石
     const slabs = [];
-    for (const f of zone.feats) {
-      if (f.kind !== 'bridge') continue;
+    for (const f of O.bridges || zone.feats) {
+      if (f.kind !== 'bridge' && !O.bridges) continue;
       const a = f.pts[0], b = f.pts[f.pts.length - 1], dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz), ang = Math.atan2(dx, dz);
       const ux = dx / L, uz = dz / L, n = Math.max(2, Math.round(L / 1.5));
       for (let k = 0; k < n; k++) {
@@ -10338,6 +10352,101 @@
     }
   }
   ZONE_TERRAIN.abyss = { gen: abyssGen, dress: abyssDress, fx: abyssFx, tick: abyssTick };
+  // ---- 开放式地图（p2-abyss：崖路 / 余烬口 / 渊心台，生成器在 openmap.js）----
+  // openSpec：布局的最后一步（spec 已是游戏坐标），按 cfg.vents 在可走格子里撒余烬口（feat vent，喷发照旧由 abyssTick 结算）。
+  // 避开起点（24 m）、门、怪群中心、宝箱、小首领的场子、营地、石桥、路标石、地标、首领场地 / 出口广场；彼此 ≥ 6 m；离挖空 ≥ r + 1.5 m。放不够不算失败
+  function abyssOpenSpec(spec, R, C) {
+    const V = C && C.vents;
+    if (!V) return true;
+    const r = V.r || ABYSS.vent.r, want = V.n[0] + Math.floor(R() * (V.n[1] - V.n[0] + 1)), out = [];
+    const cuts = spec.cuts.map((c) => ({ p: c.prim, b: primBox(c.prim) }));
+    const cutD = (x, z) => {
+      let d = 99;
+      for (const c of cuts) if (x > c.b[0] - 12 && x < c.b[2] + 12 && z > c.b[1] - 12 && z < c.b[3] + 12) d = Math.min(d, -primSd(c.p, x, z));
+      return d;
+    };
+    const o = spec.open || {}, A = spec.arena, far = (list, m) => list.every((q) => Math.hypot(q.x - X, q.z - Z) >= m);
+    let X = 0, Z = 0;
+    const pool = spec.rooms.filter((rm) => rm.cell !== undefined && rm.tags.indexOf('mini') < 0 && rm.tags.indexOf('camp') < 0);
+    for (let t = 0; t < want * 40 && out.length < want && pool.length; t++) {
+      const rm = pool[Math.floor(R() * pool.length)], a = R() * TAU, d = R() * (rm.core.r + 5);
+      X = rm.core.x + Math.sin(a) * d;
+      Z = rm.core.z + Math.cos(a) * d;
+      if (primSd(rm.prims[0], X, Z) < r + 0.8 || cutD(X, Z) < r + 1.5 || Math.hypot(X - spec.start.x, Z - spec.start.z) < 24) continue;
+      if (A && Math.hypot(X - A.x, Z - A.z) < A.r + 5) continue;
+      if (!far(spec.links.map((q) => q.door), r + 3.2) || !far(spec.packs, 4.5) || !far(spec.chests, 3.5) || !far(out, 6)) continue;
+      if ((o.minis || []).some((m) => Math.hypot(m.x - X, m.z - Z) < m.r + 3)) continue;
+      if (spec.feats.some((f) => (f.kind === 'bridge' && Math.hypot(f.x - X, f.z - Z) < 7) || (f.kind === 'waystone' && Math.hypot(f.x - X, f.z - Z) < 6) || (f.kind === 'landmark' && Math.hypot(f.x - X, f.z - Z) < 8))) continue;
+      out.push({ kind: 'vent', x: X, z: Z, r, ph: R() * ABYSS.vent.period });
+    }
+    spec.feats.push(...out);
+    return true;
+  }
+  // 开放图的小件（openmap.js 的 tree / trunk / wall 在这一区换成本区的样子）：
+  // tree → 黑曜石尖刺（脚下几粒闷烧的晶簇），trunk → 一撮玄武岩短柱，wall → 塌了半截的玄武岩矮墙
+  const abyssSpikeGeo = () => geo('abyss/open/spike', () => toonGradient(bake('abyss/open/spike0', [
+    [gCone(0.7, 3.4, 6), ABYSS_PAL.basalt, 0, 1.7, 0, 0.05, 0, -0.06],
+    [gCone(0.45, 2.2, 5), ABYSS_PAL.basaltLo, 0.75, 1.1, 0.2, 0.1, 0.4, 0.28],
+    [gCone(0.38, 1.6, 5), ABYSS_PAL.basalt, -0.6, 0.8, -0.35, -0.2, 0.2, -0.32],
+    [gOct(0.22), ABYSS_PAL.crystal, 0.35, 0.18, 0.62, 0, 0.3, 0, 0.8, 1.6, 0.8],
+    [gOct(0.16), ABYSS_PAL.crystal, -0.55, 0.14, 0.4, 0.2, 0.9, 0, 0.8, 1.5, 0.8],
+  ]).clone(), { bottom: ABYSS_PAL.basaltLo, top: 0xffffff, y0: 0, y1: 3.4 }));
+  const abyssStubGeo = () => geo('abyss/open/stub', () => toonGradient(bake('abyss/open/stub0', [
+    [gCyl(0.42, 0.46, 1.9, 6), ABYSS_PAL.basalt, 0, 0.95, 0],
+    [gCyl(0.36, 0.4, 1.3, 6), ABYSS_PAL.basalt, 0.62, 0.65, 0.2, 0, 0.5, 0.04],
+    [gCyl(0.34, 0.38, 0.8, 6), ABYSS_PAL.basaltLo, -0.3, 0.4, 0.58, 0, 0.2, -0.05],
+  ]).clone(), { bottom: ABYSS_PAL.basaltLo, top: 0xffffff, y0: 0, y1: 1.9 }));
+  const abyssBlockGeo = () => geo('abyss/open/block', () => toonGradient(bake('abyss/open/block0', [[gBox(1, 1, 1), ABYSS_PAL.stone, 0, 0, 0]]).clone(), { bottom: ABYSS_PAL.basaltLo, top: 0xffffff, y0: -0.5, y1: 0.5 }));
+  // openDress：开放式地图用原来的 abyssDress（崖面带、深渊底、岩顶挖洞、余烬口、崖沿碎石、玄武岩柱），桥换成开放图的 feat bridge（中心 + 朝向 + 长度），
+  // 渊心台（区域外面整片虚空）往首领场地的那条通道也铺成石桥；另加上面三种小件
+  function abyssOpenDress(zone, ctx) {
+    const feats = zone.feats || [], bridges = [];
+    for (const f of feats) {
+      if (f.kind !== 'bridge') continue;
+      const dx = (Math.sin(f.ang) * f.len) / 2, dz = (Math.cos(f.ang) * f.len) / 2;
+      bridges.push({ pts: [[f.x - dx, f.z - dz], [f.x + dx, f.z + dz]], w: f.w });
+    }
+    const outVoid = !!(zone.map && zone.map.pr && zone.map.pr.outside === MAT.VOID);
+    if (outVoid) for (const rm of zone.rooms) if (rm.kind === 'link' && rm.axis && rm.prims[0]) bridges.push({ pts: rm.axis.map((p) => p.slice()), w: rm.prims[0].hw * 2 });
+    const onBridge = (x, z) =>
+      bridges.some((b) => {
+        const a = b.pts[0], c = b.pts[b.pts.length - 1], ex = c[0] - a[0], ez = c[1] - a[1], l2 = ex * ex + ez * ez || 1, t = ((x - a[0]) * ex + (z - a[1]) * ez) / l2;
+        return t > -0.02 && t < 1.02 && Math.abs((x - a[0]) * ez - (z - a[1]) * ex) / Math.sqrt(l2) < b.w / 2 + 0.35;
+      });
+    const out = abyssDress(zone, ctx, { bridges, onBridge, outVoid });
+    const rr = mulberry32(((zone.vseed >>> 0) ^ 0x61627973) >>> 0), r = (a, b) => a + (b - a) * rr(), parts = [];
+    for (const f of feats) {
+      if (f.kind === 'tree') parts.push([abyssSpikeGeo(), f.x, 0, f.z, 0, r(0, TAU), 0, r(0.9, 1.15), r(0.85, 1.2), r(0.9, 1.15), 1]);
+      else if (f.kind === 'trunk') parts.push([abyssStubGeo(), f.x, 0, f.z, 0, r(0, TAU), 0, f.r * 1.4, f.r * r(1.1, 1.6), f.r * 1.4, r(0.85, 1.05)]);
+      else if (f.kind === 'wall' || f.kind === 'chimney') {
+        // 两层错缝的方石，一头塌低；墙脚两三块落石
+        const L2 = (f.hz || 1) * 2, th = (f.hx || 0.45) * 2, ux = Math.sin(f.ang), uz = Math.cos(f.ang), drop = rr() < 0.5 ? -1 : 1;
+        for (let c = 0; c < 3; c++) {
+          let a = -L2 / 2 + (c % 2 ? r(0.15, 0.4) : 0);
+          while (a < L2 / 2 - 0.1) {
+            const bl = Math.min(L2 / 2 - a, r(0.55, 1.0)), mid = a + bl / 2, t = (mid / L2 + 0.5) * drop * 0.5 + 0.5;
+            a += bl;
+            if (c * 0.45 > 1.35 * (0.4 + 0.6 * Math.min(1, t * 1.6)) || (c === 2 && rr() < 0.35)) continue;
+            parts.push([abyssBlockGeo(), f.x + ux * mid, c * 0.45 + 0.22, f.z + uz * mid, r(-0.03, 0.03), f.ang + r(-0.05, 0.05), r(-0.04, 0.04), th * r(0.95, 1.08), 0.44, bl * 0.95, r(0.8, 1.05)]);
+          }
+        }
+        for (let k = 0; k < 2 + Math.floor(rr() * 2); k++) {
+          const sd = rr() < 0.5 ? -1 : 1, al = -drop * L2 * r(0.1, 0.5);
+          parts.push([abyssBlockGeo(), f.x + ux * al + uz * sd * (th / 2 + r(0.3, 0.7)), 0.12, f.z + uz * al - ux * sd * (th / 2 + r(0.3, 0.7)), r(-0.3, 0.3), r(0, TAU), r(-0.3, 0.3), r(0.3, 0.5), r(0.2, 0.3), r(0.3, 0.55), r(0.75, 0.95)]);
+        }
+      }
+    }
+    if (parts.length) {
+      const m = new T.Mesh(ashMerge(parts), own(makeToonMat({ brush: 0.14, brushScale: 0.6, soft: 0.1 })));
+      m.castShadow = m.receiveShadow = true;
+      m.name = 'abyssProps';
+      ctx.group.add(m);
+      out.props = m;
+    }
+    return out;
+  }
+  ZONE_TERRAIN.abyss.openSpec = abyssOpenSpec;
+  ZONE_TERRAIN.abyss.openDress = abyssOpenDress;
   // ===== 区域地形：abyss 结束 =====
 
   // ===== 区域地形：rift（坠星裂谷）—— zones-rift 只改这一节 =====
@@ -19669,9 +19778,12 @@
   // 隙影：没有腿的兜帽身影，罩袍收成一条拖尾悬在地面上方；裂开的瓷面具上竖着一道发亮的裂口，
   // 细长的手臂末端是三根碎晶指，身边绕着三片小碎晶
   // ---------------------------------------------------------------------
-  function phaserRig() {
-    return rigOf('phaser', () => {
-      const ROBE = 0x2e4866, ROBE_L = 0x4c6c92, ROBE_IN = 0x141c28, MASK = 0xe2e0d2, MASK_D = 0x9a9a8c, GLASS = 0xa6cdc2, GLASS_D = 0x58786f, DARK = 0x1a2030; // 卡通：袍子从炭灰换成钢蓝
+  // pal：区域的配色（G.ZONES 的 mobPal，见 MOB_PALS；p2-abyss：烬渊深处的影焰鬼），各配色单独缓存一套骨架
+  function phaserRig(pal) {
+    const C = (pal && MOB_PALS.phaser[pal]) || null;
+    return rigOf(C ? 'phaser:' + pal : 'phaser', () => {
+      let ROBE = 0x2e4866, ROBE_L = 0x4c6c92, ROBE_IN = 0x141c28, MASK = 0xe2e0d2, MASK_D = 0x9a9a8c, GLASS = 0xa6cdc2, GLASS_D = 0x58786f, DARK = 0x1a2030; // 卡通：袍子从炭灰换成钢蓝
+      if (C) ({ ROBE, ROBE_L, ROBE_IN, MASK, MASK_D, GLASS, GLASS_D, DARK } = C);
       const b = rigBuilder('phaser', NB_SMALL);
       b.j('root', null, 0, 1.15, 0).j('body', 'root', 0, 1.45, 0.02).j('head', 'body', 0, 1.98, 0.08);
       b.j('uaL', 'body', 0.27, 1.8, 0.04).j('faL', 'uaL', 0.42, 1.42, 0.12).j('uaR', 'body', -0.27, 1.8, 0.04).j('faR', 'uaR', -0.42, 1.42, 0.12);
@@ -19979,6 +20091,17 @@
     });
   }
 
+  // 区域配色：只换颜色、不换形状的叫法（G.ZONES 的 mobPal: { 种: 配色名 }）；只有这里列了的骨架认 pal 参数
+  const MOB_PALS = {
+    phaser: {
+      // 影焰鬼（烬渊深处，p2-abyss）：烟褐的袍子、受光面泛暖，碎晶和指尖是余烬的橙；面具压成灰白，不和主角抢最亮
+      ember: { ROBE: 0x5a3844, ROBE_L: 0xa8686a, ROBE_IN: 0x1c1016, MASK: 0xd6ccc0, MASK_D: 0x8c8278, GLASS: 0xffb070, GLASS_D: 0xa85432, DARK: 0x24141a },
+    },
+  };
+  const mobPalOf = (type) => {
+    const p = W.zone && W.zone.def && W.zone.def.mobPal && W.zone.def.mobPal[type];
+    return p && MOB_PALS[type] && MOB_PALS[type][p] ? p : null;
+  };
   const MOB_RIG = { husk: huskRig, brute: bruteRig, spitter: spitterRig, bomber: bomberRig, phaser: phaserRig, charger: chargerRig, totem: totemRig, shard: shardRig }; // totem / shard：异兆的静物
   for (const k in AI_MOB)
     if (AI_MOB[k].rig === 'husk')
@@ -20068,7 +20191,8 @@
     const warmGround = _c.r > 0.8 && _c.g < 0.6;
     // 卡通：染色收轻（旧的 0xc3cbe6 / 0xf6dfc4 是给暗色调压的，现在各怪的配色本身就按冷暖定好了）；
     // 冷色地面那一档几乎不偏暖（区域主光本来就是暖的，再染暖会把游魂的灰皮肤染成肉粉），只压暗一点，让主角仍是最亮的
-    const ent = newEnt(type, MOB_RIG[type](), warmGround ? 0xe2e6f4 : 0xece6e0, AI_MOB[type] && AI_MOB[type].glowHex ? AI_MOB[type].glowHex : eh, 1.1);
+    const pal = mobPalOf(type);
+    const ent = newEnt(type, pal ? MOB_RIG[type](pal) : MOB_RIG[type](), warmGround ? 0xe2e6f4 : 0xece6e0, AI_MOB[type] && AI_MOB[type].glowHex ? AI_MOB[type].glowHex : eh, 1.1);
     if (AI_MOB[type] && AI_MOB[type].double) mobDouble(ent);
     if (AI_MOB[type] && !mobReady(type) && !window.CA_PROCEDURAL_CHARS) {
       // 新怪的包还没到（直接刷出来的、存档停在这一区刚进来的）：先借游魂的外观，包到了原地换

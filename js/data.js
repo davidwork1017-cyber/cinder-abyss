@@ -2317,7 +2317,8 @@
       // zones-integrate：配色改成 zones-abyss 定的炭灰紫底子（原 fog 0x1a0c10、voidc 0x0f0709、path 0x6e4a4a、rock 0x3f2a2c、accent 0xff3a4a，太红太饱和），红橙只做点缀
       id: 'abyss', name: '烬渊深处', level: 13, elem: 'fire', boss: 'lord',
       fog: 0x18121e, voidc: 0x0c0810, path: 0x57525c, rock: 0x48424f, accent: 0xff6a2a, sky: 0xffb0a0,
-      mobs: ['husk', 'bomber', 'spitter', 'brute', 'brute'], desc: '灰烬从这里来。',
+      // p2-abyss：烬渊的怪按地貌配（深火与影）：渊铠卫、熔岩蠕虫（monsters-ai 的新模型，进区时按需载包）、影焰鬼（隙影换叫法、换配色：mobPal，见 world.js 的 MOB_PALS）
+      mobs: ['abyssguard', 'abyssguard', 'lavaworm', 'phaser'], mobName: { phaser: '影焰鬼' }, mobPal: { phaser: 'ember' }, desc: '灰烬从这里来。',
     },
     {
       // 第五区：烬渊之下，天穹裂开、星骸坠落的谷地。地面是墨绿的熔融琉璃，裂纹里流着星辉
@@ -2426,7 +2427,38 @@
         },
       ],
     },
-    // abyss（P2）
+    // 烬渊深处（p2-abyss）：三片地图（崖路 → 余烬口 → 渊心台）。崖路：一道深渊（void，挡人不挡子弹）横在中间，两三座石桥；
+    // 余烬口：一道崖壁只留一个关口，满地余烬口（vents，按周期喷火，world.js abyssTick）；渊心台：短短一段地形，过石桥是悬在深渊上的首领场地（arenaGap 拉长那座桥）。
+    // vents：world.js 的 ZONE_TERRAIN.abyss.openSpec 按它在可走格子里撒余烬口（n 个、半径 r）
+    abyss: {
+      xpK: 0.28, braid: 2, deadMax: 1, cpoly: false, // cpoly: false：格子外面也按真实距离算（cpoly 在外面只是下界，网格深处停在 -4，和精确 sd 差出精修带宽）
+      areas: [
+        {
+          key: 'ledge', name: '崖路', lv: 0,
+          cfg: {
+            fw: [116, 124], fh: [140, 150], exit: true, chimney: 0, clutter: [0.4, 0.55, 0.8, 1], vents: { n: [4, 6], r: 1.6 },
+            bars: [{ kind: 'void', hw: [3.0, 3.8], cross: [2, 3] }],
+            minis: { n: [1, 2], gate: true, roster: ['abyss_warden', 'abyss_flame', 'abyss_worm'] },
+          },
+        },
+        {
+          key: 'vents', name: '余烬口', lv: 1,
+          cfg: {
+            fw: [126, 134], fh: [154, 164], mesa: 0.22, ridges: 2, camps: 3, exit: true, checkpoint: false, chimney: 0, clutter: [0.45, 0.6, 0.85, 1], vents: { n: [12, 16], r: 1.6 },
+            gateX: 0.1, passW: 8, bars: [{ at: 0.5, kind: 'cliff', hw: [2.8, 3.4], cross: [1, 1] }],
+            minis: { n: [1, 2], gate: true, roster: ['abyss_worm', 'abyss_warden', 'abyss_flame'] },
+          },
+        },
+        {
+          key: 'heart', name: '渊心台', lv: 2, boss: true,
+          cfg: {
+            fw: [90, 98], fh: [80, 88], sp: 19, mesa: 0.14, braid: 2, ridges: 0, camps: 1, minRoute: 3, minLive: 8, checkpoint: false, chimney: 0, clutter: [0.5, 0.6, 0.85, 1],
+            startX: [0.15, 0.3], arenaGap: 20, outside: 'VOID', jagMat: 'VOID', vents: { n: [3, 4], r: 1.6 }, bars: [{ at: 0.45, kind: 'void', hw: [2.6, 3.2], cross: [2, 2] }],
+            check: { areaMin: 3500, areaMax: 12000 }, enc: [1, 2],
+          },
+        },
+      ],
+    },
     // rift（P2）
   };
   // 这次运行哪些区域用开放式地图（openmap.js 装的时候记上；?openmap=0 不加载 openmap.js 时全是空的；W.openMapSet 测试用开关）
@@ -2506,7 +2538,25 @@
       combo: { at: [0.6, 0.3], n: 3, r: 2.2, warn: 1.1, gap: 0.4, step: 2.5, dmg: 0.8 },
       rew: { rare: 1, cur: 1 }, line: '站着不动打电弹，甩钩链拽人；隔一会儿往人脚下落雷。',
     },
-    // abyss（P2）
+    // 烬渊深处（p2-abyss）：渊口看守（渊铠卫 + 拖烬）、影焰祭（影焰鬼 = 隙影 + 镜影）、老蠕虫（熔岩蠕虫 + 钩链 + 连砸）
+    abyss_warden: {
+      name: '渊口看守', base: 'abyssguard', lv: 1, title: 'cinder', size: 1.25, hp: 2.6, dmg: 1.0, poise: 2, xpW: 6,
+      slam: { every: 5.5, r: 3.2, warn: 1.1, dmg: 1.4, on: 'self', off: 2.2, reach: 7 },
+      combo: { at: [0.3], n: 3, r: 2.4, warn: 1.0, gap: 0.35, step: 2.8, dmg: 0.9 },
+      rew: { rare: 1, cur: 1 }, line: '举盾砸地，走过的地方留火；半血放一圈火，三成血连砸三下。',
+    },
+    abyss_flame: {
+      name: '影焰祭', base: 'phaser', lv: 1, title: 'mirror', size: 1.3, hp: 3.4, dmg: 1.0, poise: 1.6, xpW: 6,
+      slam: { every: 6, r: 2.6, warn: 1.2, dmg: 1.2, on: 'target', reach: 14 },
+      combo: { at: [0.45], n: 3, r: 2.2, warn: 1.1, gap: 0.4, step: 2.5, dmg: 0.8 },
+      rew: { rare: 1, cur: 1 }, line: '闪身放火弹，往人脚下落火；六成、三成血时各分出一个残影。',
+    },
+    abyss_worm: {
+      name: '老蠕虫', base: 'lavaworm', lv: 1, title: 'chain', size: 1.3, hp: 2.0, dmg: 0.9, poise: 2, xpW: 6,
+      slam: { every: 6, r: 3.0, warn: 1.1, dmg: 1.15, on: 'target', reach: 12 },
+      combo: { at: [0.6, 0.3], n: 3, r: 2.4, warn: 1.0, gap: 0.35, step: 2.6, dmg: 0.85 },
+      rew: { rare: 1, cur: 1 }, line: '钻地换位，冒头喷火；不时甩尾把人拽到身前，六成、三成血时各连砸三下。',
+    },
     // rift（P2）
   };
   // 第五区上线之前就打通过烬渊深处的老存档：读档时提示一次「烬渊深处之后多了一个区域」。
