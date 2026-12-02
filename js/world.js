@@ -16109,6 +16109,8 @@
     mini_storm_keeper: { pack: 'mob-mini_storm_keeper', rig: 'husk', base: 'brute', height: 2.3, glow: 1.3, glowHex: 0x6fd8ff },
     // 灰焰祭司：高瘦的灰袍祭司，骨白面具，右手一根顶着火盆的长杖（杖整件跟着右手，火盆里的火发光）；袍子下摆单层
     mini_ash_oath: { pack: 'mob-mini_ash_oath', rig: 'husk', base: 'emberthrower', height: 2.0, glow: 1.4, eye: [0.03, 0.03, 0.13], double: true },
+    // 影焰祭：兜帽长袍、没有腿（下摆收成一个尖，腿骨带着两半下摆摆），胸口余烬和兜帽里两点眼光按发光遮罩发光
+    mini_abyss_flame: { pack: 'mob-mini_abyss_flame', rig: 'husk', base: 'phaser', height: 2.1, glow: 1.4, double: true },
     // 溺骨船夫：兜帽破斗篷的摆渡亡灵，骨面具，右手一根顶着铁钩和短链的长杆（杆整件跟着右手），腰间一盏冷青色的灯笼（跟着骨盆，玻璃发光）
     mini_frost_ferry: { pack: 'mob-mini_frost_ferry', rig: 'husk', base: 'drownbone', height: 2.2, glow: 1.3, glowHex: 0x7fe6ff, double: true },
     // 沼母：锈红甲壳的蟹形六足，背上驮着一个冰茧（茧前一只冰晶眼）；不发光（creature_rig.py 的脚本权重，见 motherRig）

@@ -1,0 +1,263 @@
+{
+ "_comment": "小首领影焰祭的 AI 生成外观（mini-anim，abyss_flame01）的来源记录。源 GLB、概念图、发光遮罩都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/hero_rig.py 按 art/ai/mini/abyss_flame01.json 生成 mini_abyss_flame.glb（高 / 中画质）和 mini_abyss_flame_lo.glb（低画质的减面版），骨骼集合同游魂（41 根，标准名）；没有腿，长袍下摆分左右两半由腿骨带着摆；权重暂按位置分带（band；UniRig 的权重到了改 hybrid）；胸口的余烬按 ai3d 的 glow_mask.png 发光，兜帽里两点眼光是游戏里加的；pack-assets 打进 js/assets/mob-mini_abyss_flame.js（aimini_abyss_flame_hi / aimini_abyss_flame_lo，进烬渊深处时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。",
+ "source": {
+  "name": "mini-abyss_flame-01",
+  "file": "models/mini-abyss_flame-01/model.glb",
+  "sha256": "2aad265b3299e676ab4ea4892b70bfe5d2a331ed96f87a8815b8ff851865d023",
+  "committed": false,
+  "concept_image": {
+   "file": "models/mini-abyss_flame-01/concept.png",
+   "sha256": "e52e68e7105cefc48da55202a3f4f699f00536f4a1653eeb2bee933600d85987",
+   "committed": false,
+   "use": "没有用（只用源 GLB 的反照率）"
+  }
+ },
+ "glow_masks": [
+  {
+   "file": "models/mini-abyss_flame-01/glow_mask.png",
+   "sha256": "408976b25797156ffa509266e597227bab4766e17d140f3ffed7e9aabc51a25c",
+   "committed": false,
+   "use": "发光面：面上采样点在遮罩里的平均值 ≥ 0.5"
+  }
+ ],
+ "generation": {
+  "prompt": "full body, floating upright, A-pose, arms held clearly away from the body (about 30-45 degrees), open clawed hands, facing the viewer, a tall thin shadowy priest-wraith with adult human upper-body proportions and a small head, a deep pointed hood hiding the face completely in shadow except for two small bright violet-orange glowing eyes, a long layered hooded cloak of dark smoky purple-grey cloth (mid-tone, not black) with tattered edges, no legs, the long robe tapers downward into a single ragged pointed hem hanging just above the ground, long thin grey clawed hands, a few thin dark iron chains hanging across the chest, a small dark-fire ember glowing deep orange in the middle of the chest, single creature, symmetric, A-pose or rest pose, plain white background, stylized low-poly toon game character, clean flat colour blocks, soft simple shading, matte, mid-tone colours (not black), original design, no text, no logos, no emblems, no effects, no smoke, no fire, no sparks, no background",
+  "negative_prompt": null,
+  "seed": 3411,
+  "text_to_image": {
+   "model": "Z-Image Turbo",
+   "weights": [
+    "z_image_turbo_int8_convrot.safetensors",
+    "qwen_3_4b_fp8_mixed.safetensors",
+    "ae.safetensors"
+   ]
+  },
+  "image_to_3d": {
+   "model": "TRELLIS.2",
+   "weights": [
+    "birefnet.safetensors",
+    "dino_v3_L_naf_fp32.safetensors",
+    "moge_2_vitl_normal_fp16.safetensors",
+    "trellis_2_int8_convrot.safetensors",
+    "trellis_2_shape_vae_bf16.safetensors",
+    "trellis_2_texture_vae_bf16.safetensors"
+   ]
+  },
+  "target_faces": 60000,
+  "texture_size": 1024,
+  "comfyui_version": "0.43.0",
+  "generated_at": "2026-12-02T13:22:56-0800",
+  "comfyui": {
+   "repo": "https://github.com/Comfy-Org/ComfyUI",
+   "release": "v0.43.0 (windows portable, nvidia)",
+   "commit": "426f5eea52a7ece1dd599fff4cb6cd1f352ddd24",
+   "license": "GPL-3.0"
+  },
+  "nodes": "全部是 ComfyUI 内置节点（comfy_extras/nodes_trellis2.py、nodes_bg_removal.py、nodes_mesh_postprocess.py），没有自定义节点",
+  "nvdiffrast": "未安装、未使用",
+  "weight_sources": {
+   "birefnet.safetensors": {
+    "hf": "Comfy-Org/BiRefNet",
+    "rev": "884af709e9b795d89dafbf97f29c8d6a2386f5c6",
+    "base": "ZhengPeng7/BiRefNet",
+    "license": "MIT"
+   },
+   "dino_v3_L_naf_fp32.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "Meta DINOv3 ViT-L（Comfy-Org 转换）",
+    "license": "DINOv3 License (https://ai.meta.com/resources/models-and-libraries/dinov3-license/)"
+   },
+   "moge_2_vitl_normal_fp16.safetensors": {
+    "hf": "Comfy-Org/MoGe",
+    "rev": "1484985258ba7ef45c314144fcf0e90924ffbf44",
+    "base": "Ruicheng MoGe-2 ViT-L（normal 版）",
+    "license": "MIT"
+   },
+   "trellis_2_int8_convrot.safetensors": {
+    "hf": "Comfy-Org/TRELLIS.2",
+    "rev": "430a9d09b2416687018c8fe8edced2ad4858a439",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "trellis_2_shape_vae_bf16.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "trellis_2_texture_vae_bf16.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "z_image_turbo_int8_convrot.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Tongyi-MAI/Z-Image-Turbo",
+    "license": "Apache-2.0"
+   },
+   "qwen_3_4b_fp8_mixed.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Qwen3-4B (Z-Image Turbo 文本编码器)",
+    "license": "Apache-2.0"
+   },
+   "ae.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Z-Image Turbo VAE",
+    "license": "Apache-2.0"
+   }
+  }
+ },
+ "licences": {
+  "outputs": "组件的许可证都不限制生成物（见 cinder-ai-src/README.md 和 game-workspace notes/ai3d/licence-audit.md）；DINOv3 License 要求注明 Built with DINOv3",
+  "tools_only": "ComfyUI GPL-3.0、UniRig 内嵌的 michelangelo GPL-3.0 只在本地当工具跑，不随游戏分发"
+ },
+ "skinning": null,
+ "processing": {
+  "tool": "art/ai/hero_rig.py + art/ai/hero_fit.py + art/ai/glbw.py",
+  "blender": "5.2.4 LTS",
+  "numpy": "2.3.4",
+  "mode": "band",
+  "spec": {
+   "name": "abyss_flame01",
+   "source": {
+    "name": "mini-abyss_flame-01",
+    "file": "model.glb",
+    "sha256": "2aad265b3299e676ab4ea4892b70bfe5d2a331ed96f87a8815b8ff851865d023"
+   },
+   "rig": "husk",
+   "prefix": "mini_abyss_flame",
+   "mat": "AIMob",
+   "glow_mat": "AIGlow",
+   "mesh": "ai_mini_abyss_flame",
+   "lab": "cinder mini-anim",
+   "tris": {
+    "hi": 3000,
+    "lo": 2000
+   },
+   "parts": [],
+   "regions": {
+    "coat": false
+   },
+   "fist": false,
+   "pack": {
+    "weld": 8
+   },
+   "glow": [
+    {
+     "mask": "glow_mask.png"
+    }
+   ],
+   "fit": {
+    "crotch": 0.44,
+    "gap_band": [
+     0.745,
+     0.755
+    ],
+    "gap_l": [
+     0.17,
+     0.23
+    ],
+    "gap_r": [
+     0.17,
+     0.23
+    ],
+    "pca_ymin": 0.7,
+    "arm_radius": 0.04,
+    "shoulder_inset": 0.045,
+    "shoulder_y": 0.742,
+    "shoulder_z": 0.03,
+    "elbow_l": [
+     0.235,
+     0.722,
+     0.045
+    ],
+    "elbow_r": [
+     -0.235,
+     0.722,
+     0.045
+    ],
+    "wrist_range": [
+     0.3,
+     0.62
+    ]
+   },
+   "resemblance": "a generic tall hooded figure in a ragged plum-purple robe that tapers to a point instead of legs, bell sleeves, open upturned hands, a chain across the chest and an ember glow at the chest; the face inside the hood is black. The prompt names no game or IP; no match seen to a known game design.",
+   "ship": {
+    "files": {
+     "hi": "mini_abyss_flame.glb",
+     "lo": "mini_abyss_flame_lo.glb"
+    },
+    "ids": [
+     "mob-mini_abyss_flame/aimini_abyss_flame_hi",
+     "mob-mini_abyss_flame/aimini_abyss_flame_lo"
+    ],
+    "provenance": "provenance.json",
+    "comment": "小首领影焰祭的 AI 生成外观（mini-anim，abyss_flame01）的来源记录。源 GLB、概念图、发光遮罩都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/hero_rig.py 按 art/ai/mini/abyss_flame01.json 生成 mini_abyss_flame.glb（高 / 中画质）和 mini_abyss_flame_lo.glb（低画质的减面版），骨骼集合同游魂（41 根，标准名）；没有腿，长袍下摆分左右两半由腿骨带着摆；权重暂按位置分带（band；UniRig 的权重到了改 hybrid）；胸口的余烬按 ai3d 的 glow_mask.png 发光，兜帽里两点眼光是游戏里加的；pack-assets 打进 js/assets/mob-mini_abyss_flame.js（aimini_abyss_flame_hi / aimini_abyss_flame_lo，进烬渊深处时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。"
+   }
+  },
+  "shape": null,
+  "fit": {
+   "height": 1.9,
+   "scale": 1.899281,
+   "offset": [
+    -0.000413,
+    0.950581,
+    -0.067087
+   ]
+  },
+  "decimate": {
+   "hi": {
+    "target": 3000,
+    "tris": 3000,
+    "ratio": 0.050003,
+    "source_tris": 59996
+   },
+   "lo": {
+    "target": 2000,
+    "tris": 2000,
+    "ratio": 0.033336,
+    "source_tris": 59996
+   }
+  },
+  "weights": {
+   "hi": {
+    "band": 1456,
+    "force": 0,
+    "mismatch": 0,
+    "kept": 0
+   },
+   "lo": {
+    "band": 956,
+    "force": 0,
+    "mismatch": 0,
+    "kept": 0
+   }
+  },
+  "coat": {
+   "hi": {
+    "faces": 0,
+    "split": 0
+   },
+   "lo": {
+    "faces": 0,
+    "split": 0
+   }
+  },
+  "fist": null
+ },
+ "outputs": {
+  "mini_abyss_flame.glb": "038fbafff6d2d5d0f60a884ff654da331f2cfc8107f1c54b63d4e551d6a10a71",
+  "mini_abyss_flame_lo.glb": "2858689ac31a362af75c2949bac4766642c942cf763bad6073108e05c7af1607"
+ },
+ "resemblance": "a generic tall hooded figure in a ragged plum-purple robe that tapers to a point instead of legs, bell sleeves, open upturned hands, a chain across the chest and an ember glow at the chest; the face inside the hood is black. The prompt names no game or IP; no match seen to a known game design.",
+ "not_committed_note": "概念图 concept.png、源 GLB、UniRig 的权重 GLB 只在私有的 cinder-ai-src 里",
+ "ids": [
+  "mob-mini_abyss_flame/aimini_abyss_flame_hi",
+  "mob-mini_abyss_flame/aimini_abyss_flame_lo"
+ ]
+}

@@ -1,0 +1,78 @@
+{
+ "name": "abyss_flame01",
+ "source": {
+  "name": "mini-abyss_flame-01",
+  "file": "model.glb",
+  "sha256": "2aad265b3299e676ab4ea4892b70bfe5d2a331ed96f87a8815b8ff851865d023"
+ },
+ "rig": "husk",
+ "prefix": "mini_abyss_flame",
+ "mat": "AIMob",
+ "glow_mat": "AIGlow",
+ "mesh": "ai_mini_abyss_flame",
+ "lab": "cinder mini-anim",
+ "tris": {
+  "hi": 3000,
+  "lo": 2000
+ },
+ "parts": [],
+ "regions": {
+  "coat": false
+ },
+ "fist": false,
+ "pack": {
+  "weld": 8
+ },
+ "glow": [
+  {
+   "mask": "glow_mask.png"
+  }
+ ],
+ "fit": {
+  "crotch": 0.44,
+  "gap_band": [
+   0.745,
+   0.755
+  ],
+  "gap_l": [
+   0.17,
+   0.23
+  ],
+  "gap_r": [
+   0.17,
+   0.23
+  ],
+  "pca_ymin": 0.7,
+  "arm_radius": 0.04,
+  "shoulder_inset": 0.045,
+  "shoulder_y": 0.742,
+  "shoulder_z": 0.03,
+  "elbow_l": [
+   0.235,
+   0.722,
+   0.045
+  ],
+  "elbow_r": [
+   -0.235,
+   0.722,
+   0.045
+  ],
+  "wrist_range": [
+   0.3,
+   0.62
+  ]
+ },
+ "resemblance": "a generic tall hooded figure in a ragged plum-purple robe that tapers to a point instead of legs, bell sleeves, open upturned hands, a chain across the chest and an ember glow at the chest; the face inside the hood is black. The prompt names no game or IP; no match seen to a known game design.",
+ "ship": {
+  "files": {
+   "hi": "mini_abyss_flame.glb",
+   "lo": "mini_abyss_flame_lo.glb"
+  },
+  "ids": [
+   "mob-mini_abyss_flame/aimini_abyss_flame_hi",
+   "mob-mini_abyss_flame/aimini_abyss_flame_lo"
+  ],
+  "provenance": "provenance.json",
+  "comment": "小首领影焰祭的 AI 生成外观（mini-anim，abyss_flame01）的来源记录。源 GLB、概念图、发光遮罩都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/hero_rig.py 按 art/ai/mini/abyss_flame01.json 生成 mini_abyss_flame.glb（高 / 中画质）和 mini_abyss_flame_lo.glb（低画质的减面版），骨骼集合同游魂（41 根，标准名）；没有腿，长袍下摆分左右两半由腿骨带着摆；权重暂按位置分带（band；UniRig 的权重到了改 hybrid）；胸口的余烬按 ai3d 的 glow_mask.png 发光，兜帽里两点眼光是游戏里加的；pack-assets 打进 js/assets/mob-mini_abyss_flame.js（aimini_abyss_flame_hi / aimini_abyss_flame_lo，进烬渊深处时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。"
+ }
+}
