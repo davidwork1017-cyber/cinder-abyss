@@ -32161,6 +32161,9 @@ async function touchSteps() {
       await ev(() => G.ui.open('map'));
       await frames(2);
       const keys = await ev(() => [...document.querySelectorAll('#panel .wmap .wm-node[data-key]')].map((n) => n.dataset.key));
+      // 每个区域的每一片都要有地点（拆成几片的区域，如霜骨沼泽 3 片，片片都点到）
+      const want = await ev(() => G.ZONES.reduce((n, z) => n + G.areasOf(z).length, 0));
+      assert(keys.length === want, tag + '：地图上的地点数应等于各区域的片数之和 ' + want + '：' + keys.join(' '));
       const bad = [];
       let sq = 0;
       for (const k of keys) {
