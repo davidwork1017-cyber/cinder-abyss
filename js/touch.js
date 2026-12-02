@@ -192,6 +192,19 @@
   const btns = new Map(); // touch identifier → 按钮的按住状态
   let stick = null; // 摇杆：{ id, ox, oy, x, y, sec, t0, moved }
   const taps = new Map(); // 画布上的轻点：identifier → { x, y, t0, moved }
+  // minimap-v2：按住小地图（落在框里、不挪、按满 MM_HOLD 毫秒）时返回手指的位置，world.js 在框左边写出那个图标是什么；松手就没了。
+  // 只读 taps（按住不挪不会触发轻点：轻点要 400 毫秒内松手，长按门槛高于它）
+  const MM_HOLD = 420;
+  T.mmHold = function () {
+    const mm = W.mmTouch;
+    if (!mm || !taps.size) return null;
+    const now = performance.now(), S = MM_SIZE;
+    for (const tp of taps.values()) {
+      if (tp.moved || now - tp.t0 < MM_HOLD) continue;
+      if (tp.x >= mm.x && tp.x <= mm.x + S && tp.y >= mm.y && tp.y <= mm.y + S) return tp;
+    }
+    return null;
+  };
   let lastTouch = -1e9;
   let aimClearAt = 0;
   let labelsOn = false;
