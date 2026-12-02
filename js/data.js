@@ -2307,7 +2307,8 @@
     {
       id: 'storm', name: '雷鸣遗迹', level: 9, elem: 'light', boss: 'warden',
       fog: 0x14131f, voidc: 0x0c0b14, path: 0x6a6480, rock: 0x3d3a52, accent: 0xffe45e, sky: 0xe0d8ff,
-      mobs: ['husk', 'spitter', 'bomber', 'brute', 'spitter'], desc: '老机关还在转，雷没停过。',
+      // p2-storm：雷鸣遗迹的怪按地貌配（机关 / 带电的兽）：雷鬣、铜壳哨兵（monsters-ai 的新模型，进区时按需载 mob-<种> 包）、雷枢石卫（巨躯换名）。爆裂虫只留在灰烬荒原
+      mobs: ['stormhyena', 'stormhyena', 'brute', 'bronzesentry', 'bronzesentry'], mobName: { brute: '雷枢石卫' }, desc: '老机关还在转，雷没停过。',
     },
     {
       // zones-integrate：配色改成 zones-abyss 定的炭灰紫底子（原 fog 0x1a0c10、voidc 0x0f0709、path 0x6e4a4a、rock 0x3f2a2c、accent 0xff3a4a，太红太饱和），红橙只做点缀
@@ -2332,7 +2333,7 @@
     // 灰烬荒原：三片地图（熔岩原 → 焦木村 → 炉口关）。前两片是普通的开放图，出口前有一只守关的小首领（第一次打通前要打倒它出口才开），
     // 另外可能有一只在支路上（可选）；炉口关是首领地图：一道崖壁的关口后面就是熔渣巨像的场地。lv：这一片的怪比区域等级高几级（首领照旧 = 区域等级 + 3）
     ash: {
-      xpK: 0.35, braid: 2, deadMax: 1,
+      xpK: 0.32, braid: 2, deadMax: 1,
       areas: [
         {
           key: 'lava', name: '熔岩原', lv: 0,
@@ -2359,7 +2360,35 @@
     },
     // 别的区域分片（P2）各写在自己那一行（换成 id: { … }），别的行不动；写了 areas 的区域 openmap.js 进游戏时就装开放式生成器
     // frost（P2）
-    // storm（P2）
+    // 雷鸣遗迹（p2-storm）：三片地图（外廷 → 机关廊 → 监察厅）。格子是转过一个角度的直角格子（cells 'grid'），区域外面和岩台格整片是墙（outside WALL），
+    // 屏障是直角的墙：外廷、机关廊各一道开 2–3 个门洞的墙（wall），监察厅一道只有一个关口的墙（wallgate）。雷枢（定时放雷线的一对柱子）、立灯、首领厅的四根粗柱
+    // 由 world.js 的 ZONE_TERRAIN.storm.openSpec 摆（nodes：每片几对雷枢）
+    storm: {
+      xpK: 0.32, braid: 2, deadMax: 1, cells: 'grid', outside: 'WALL', jagMat: 'WALL', sp: 21, minEdge: 6, mesa: 0.2,
+      grid: { rot: [0.12, 0.42] }, crossLen: 6, crossGap: 0.14, clutter: [0, 0.3, 0.62, 1], // 小障碍：没有岩块；断柱（tree）/ 残柱（trunk）/ 残墙
+      areas: [
+        {
+          key: 'court', name: '外廷', lv: 0,
+          cfg: { fw: [116, 124], fh: [140, 150], exit: true, camps: 2, nodes: [1, 2], bars: [{ kind: 'wall', hw: [2.1, 2.5], cross: [2, 3] }], minis: { n: [1, 2], gate: true, roster: ['storm_keeper', 'storm_alpha', 'storm_captain'] } },
+        },
+        {
+          key: 'works', name: '机关廊', lv: 1,
+          cfg: {
+            fw: [118, 126], fh: [148, 156], mesa: 0.22, ridges: 2, camps: 2, exit: true, nodes: [2, 3], clutter: [0, 0.45, 0.8, 1],
+            bars: [{ kind: 'wall', hw: [2.1, 2.5], cross: [2, 3] }],
+            minis: { n: [1, 2], gate: true, roster: ['storm_alpha', 'storm_captain', 'storm_keeper'] },
+          },
+        },
+        {
+          key: 'hall', name: '监察厅', lv: 2, boss: true,
+          cfg: {
+            fw: [86, 92], fh: [80, 88], sp: 19, mesa: 0.14, braid: 1, ridges: 0, camps: 1, minRoute: 3, minLive: 8, checkpoint: false, nodes: [1, 1],
+            startX: [0.15, 0.3], gateX: 0.12, passW: 7, bars: [{ at: 0.55, kind: 'wallgate', hw: [2.1, 2.5], cross: [1, 1] }],
+            check: { areaMin: 3500, areaMax: 12000 }, enc: [1, 2],
+          },
+        },
+      ],
+    },
     // abyss（P2）
     // rift（P2）
   };
@@ -2402,7 +2431,25 @@
     },
     // 别的区域的小首领（P2）各写在自己那一行（<区>_<名>: { … }，至少 3 只），别的行不动
     // frost（P2）
-    // storm（P2）
+    // 雷鸣遗迹（p2-storm）
+    storm_keeper: {
+      name: '守枢人', base: 'brute', lv: 1, title: 'oath', size: 1.25, hp: 2.4, dmg: 1.1, poise: 2, xpW: 6,
+      slam: { every: 5.5, r: 3.2, warn: 1.1, dmg: 1.4, on: 'self', off: 2.2, reach: 7 },
+      combo: { at: [0.4], n: 3, r: 2.4, warn: 1.0, gap: 0.35, step: 2.8, dmg: 0.9 },
+      rew: { rare: 1, cur: 1 }, line: '立图腾护身回血，隔一会儿砸地；四成血连砸三下。',
+    },
+    storm_alpha: {
+      name: '雷鬣头狼', base: 'stormhyena', lv: 1, title: 'mirror', size: 1.5, hp: 5.0, dmg: 0.9, poise: 2, xpW: 6,
+      slam: { every: 6, r: 2.8, warn: 1.1, dmg: 1.2, on: 'target', reach: 10 },
+      combo: { at: [0.5], n: 3, r: 2.2, warn: 1.0, gap: 0.35, step: 2.6, dmg: 0.8 },
+      rew: { rare: 1, cur: 1 }, line: '扑得快，往人脚下落雷；掉血会分出幻影。',
+    },
+    storm_captain: {
+      name: '哨兵长', base: 'bronzesentry', lv: 1, title: 'chain', size: 1.3, hp: 2.6, dmg: 0.9, poise: 2, xpW: 6,
+      slam: { every: 5, r: 2.6, warn: 1.2, dmg: 1.3, on: 'target', reach: 14 },
+      combo: { at: [0.6, 0.3], n: 3, r: 2.2, warn: 1.1, gap: 0.4, step: 2.5, dmg: 0.8 },
+      rew: { rare: 1, cur: 1 }, line: '站着不动打电弹，甩钩链拽人；隔一会儿往人脚下落雷。',
+    },
     // abyss（P2）
     // rift（P2）
   };
