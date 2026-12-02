@@ -652,13 +652,19 @@ await step('内存：低档连走五个区三圈（每区打首领、清怪）�
     });
     // 开放式地图（第 1 区）每次进区换随机布局，切块网格的个数跟着布局变：三圈都用同一个布局种子才能逐圈比（换布局释放干净由 test:func「资源（开放式地图）」查）
     await ev(() => G.debug.zoneSeed(20251129));
+    // map-big：分片的区域每圈走第 1 片和首领那一片，别的区照旧一片，最后回第 1 区第 1 片。map-prep：按 G.areasOf 算（P2 分片的区域自动加进来）
+    const lapStops = await ev(() => {
+      const L = [];
+      G.ZONES.forEach((z, i) => (G.areasOf(z).length > 1 ? L.push([i, 0], [i, 'boss']) : L.push([i])));
+      L.push([0, 0]);
+      return L;
+    });
     for (let lap = 0; lap < 3; lap++) {
       await ev(() => {
         __upl.max = 0;
         __upl.at = '';
       });
-      // map-big：灰烬荒原分三片，每圈走第 1 片（熔岩原）和首领那一片（炉口关），别的区照旧一片
-      for (const [zi, area] of [[0, 0], [0, 'boss'], [1], [2], [3], [4], [0, 0]]) {
+      for (const [zi, area] of lapStops) {
         await ev(([zi, area]) => G.enterZone(zi, 0, undefined, area), [zi, area]);
         await until(() => !G.world.assetsPending() && G.world.gfxInfo().hd, null, 60000);
         if (zi === 3 && !deep) deep = await ev(() => G.world.abyssDeepProbe());

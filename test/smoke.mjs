@@ -24104,7 +24104,17 @@ async function mainBody() {
     assert(r.redraw, '窗口变化后小地图应重画且不变：' + JSON.stringify(r));
     return r.out.map((z) => z.id + ' 路面差 ' + z.pathD + ' 轮廓 ' + z.ring + '（' + z.rays + '/32）').join('，');
   });
-  // 开放式地图（第 1 区默认）以后：测原来那个第 1 区生成器（房间 + 走廊、熔岩河、浅滩、环路规则）的步骤，先关掉开放式地图（W.openMapSet），跑完再打开；断言不变
+  // map-prep：测某一区原来那个生成器的步骤（区域 frost / storm / abyss / rift 布局）先只关掉这一区的开放式地图（W.openMapSet(false, id)），跑完再打开。
+  // 那一区还没装开放式生成器时（没写 G.OPEN_ZONES[id].areas）什么也不做；关的只是这一区，步骤最后回第 1 区照旧是开放图
+  const oldZone = async (id, fn) => {
+    await ev((id) => G.world.openMapSet && G.world.openMapSet(false, id), id);
+    try {
+      return await fn();
+    } finally {
+      await ev((id) => G.world.openMapSet && G.world.openMapSet(true, id), id);
+    }
+  };
+  // 开放式地图（第 1 区默认）以后：测原来那个第 1 区生成器（房间 + 走廊、熔岩河、浅滩、环路规则）的步骤，先关掉开放式地图（W.openMapSet：装过的所有区），跑完再打开；断言不变
   const oldAsh = async (fn, reenter) => {
     await ev(() => G.world.openMapSet && G.world.openMapSet(false));
     try {
@@ -24536,6 +24546,16 @@ async function mainBody() {
     assert(r.openAgain, '焦木村去过以后再进熔岩原，出口应直接开着：' + JSON.stringify(r));
     return '守关「' + r.gateName + '」倒下 → 传送门 → ' + r.next[2] + '；去过的地点 ' + r.next[3];
   });
+  // map-prep：别的区域分片以后（P2）各自的步骤（3 片 × 12 个种子的布局、首领那一片走一遍、小首领、出口……）写在自己那一行下面，别的行不动。
+  // 通用的部分不用另写：「区域 N：通过地图进入」、经验曲线、存档平移（分片的区域自动算进来）、原来生成器的布局步骤（oldZone）都已经按区域走
+  // frost（P2）
+
+  // storm（P2）
+
+  // abyss（P2）
+
+  // rift（P2）
+
   // map-big：世界结构版本 wv 2（区域 / 地点）。test/fixtures/save-oldworld-z3.json 是改版之前的代码生成的老格式存档（没有 wv）：
   // 12 级、打通灰烬荒原 / 霜骨沼泽、上次在雷鸣遗迹、主线第 6 步。读进来一次性平移、不提示；不认识的 wv（以后的版本）按坏档处理（新角色）
   await step('存档（世界结构 wv 2）：老格式存档一次性平移——角色 / 装备 / 宝石 / 技能 / 通货 / 通关 / 主线原样，灰烬荒原三片全亮、回雷鸣遗迹，地图上亮着；存回去带 wv 2；不认识的 wv 当坏档开新角色', async () => {
@@ -24568,8 +24588,10 @@ async function mainBody() {
         }
         G.ui.open('map');
         const lit = document.querySelectorAll('.wm-node.lit[data-key^="0:"]').length;
+        // map-prep：每个分片的区域（G.AREA_N ≥ 2，P2 分片的区域也自动算进来）：存档里的位掩码、世界地图上亮着的地点数
+        const regs = G.ZONES.map((z, i) => ({ id: z.id, i, n: G.AREA_N(z), wp: s.wp[z.id] | 0, lit: document.querySelectorAll('.wm-node.lit[data-key^="' + i + ':"]').length, cleared: f.cleared[z.id] !== undefined, prev: i > 0 && f.cleared[G.ZONES[i - 1].id] !== undefined })).filter((q) => q.n >= 2);
         G.ui.close();
-        return { fixWv: 'wv' in f, wv: s.wv, wp: s.wp, lastArea: s.lastArea, zone: st.zoneIdx, area: st.area | 0, diff, quest: [s.quest.n, f.quest.n], back, lit, notice: document.querySelectorAll('.toast').length };
+        return { fixWv: 'wv' in f, wv: s.wv, wp: s.wp, lastArea: s.lastArea, zone: st.zoneIdx, area: st.area | 0, diff, quest: [s.quest.n, f.quest.n], back, lit, regs, lastZone: f.lastZone, notice: document.querySelectorAll('.toast').length };
       }, fix);
       const b = JSON.parse(fix);
       b.wv = 3;
@@ -24582,10 +24604,16 @@ async function mainBody() {
     assert(!r.diff.length && r.quest[0] === r.quest[1], '角色、装备、宝石、技能、通货、通关、主线应原样：' + JSON.stringify(r));
     assert(r.wp.ash === 7 && r.lastArea === 0 && r.zone === 2 && r.area === 0 && r.lit === 3, '灰烬荒原三片应全亮、回雷鸣遗迹：' + JSON.stringify(r));
     assert(r.back, '存回去应带 wv 2 / lastArea：' + JSON.stringify(r));
+    // 分片的区域一律：通关过的每片都亮；所在的区域、第 1 区、通关区域的下一区亮第 1 片；别的不亮。亮着的地点数 = 位掩码里的位数
+    const bits = (m) => m.toString(2).replace(/0/g, '').length;
+    for (const q of r.regs) {
+      const want = q.cleared ? (1 << q.n) - 1 : q.i === r.lastZone || q.i === 0 || q.prev ? 1 : 0;
+      assert(q.wp === want && q.lit === bits(want), q.id + ' 的地点应 ' + want.toString(2) + '（亮 ' + bits(want) + ' 个）：' + JSON.stringify(q));
+    }
     assert(bad.level === 1 && bad.cleared === 0 && bad.wv === 2 && bad.zone === 0, '不认识的 wv 应按坏档开新角色：' + JSON.stringify(bad));
     return '平移：wp ' + JSON.stringify(r.wp) + '，回第 ' + (r.zone + 1) + ' 区；wv 3 → 新角色';
   });
-  await step('开放式地图：?openmap=0 关掉——不加载 openmap.js，第 1 区回到原来的房间 + 走廊布局（熔岩河、浅滩），文案换回「沿路」', async () => {
+  await step('开放式地图：?openmap=0 关掉——不加载 openmap.js，第 1 区回到原来的房间 + 走廊布局（熔岩河、浅滩），文案换回「沿路」；?openmap=-ash 只关这一区；W.openMapSet 按区开关', async () => {
     if (browser) await browser.close().catch(() => {});
     ({ browser, page, errors } = await launch({ width: 1280, height: 800, url: GAME_URL + '?openmap=0' }));
     await install();
@@ -24597,14 +24625,41 @@ async function mainBody() {
       G.debug.zoneSeed(null);
       return out;
     });
+    // map-prep：?openmap=-<区>：openmap.js 照常加载，只有这几区这一次不装开放式生成器
+    if (browser) await browser.close().catch(() => {});
+    ({ browser, page, errors } = await launch({ width: 1280, height: 800, url: GAME_URL + '?openmap=-ash' }));
+    await install();
+    const m = await ev(() => {
+      G.debug.zoneSeed(20251118);
+      G.enterZone(0, 0);
+      const z = G.state.zone;
+      const out = { flag: !!G.openMap, on: G.openOn('ash'), zones: G.world.openZones(), script: !!document.querySelector('script[src="js/openmap.js"]'), open: !!z.spec.open, river: z.feats.some((f) => f.kind === 'river'), areas: G.areasOf(G.ZONES[0]).length, l1: G.QUEST.find((x) => x.id === 'ash_gate').l1 };
+      G.debug.zoneSeed(null);
+      return out;
+    });
     if (browser) await browser.close().catch(() => {});
     ({ browser, page, errors } = await launch({ width: 1280, height: 800 }));
     await install();
-    const d = await ev(() => ({ flag: !!G.openMap, open: !!(G.state.zone.spec && G.state.zone.spec.open) }));
+    // 默认：开放式地图；W.openMapSet(on, id) 只开关这一区（地点表、文案跟着变），没装的区开关什么也不做
+    const d = await ev(() => {
+      const st = () => [G.openOn('ash'), !!G.openMap, G.areasOf(G.ZONES[0]).length, G.QUEST.find((x) => x.id === 'ash_gate').l1];
+      const o = { flag: !!G.openMap, open: !!(G.state.zone.spec && G.state.zone.spec.open), zones: G.world.openZones(), bars: Object.keys(G.world.openBarKinds) };
+      G.world.openMapSet(false, 'ash');
+      o.off = st();
+      G.world.openMapSet(true, 'ash');
+      o.back = st();
+      G.world.openMapSet(false, 'frost');
+      o.frost = [G.openOn('frost'), G.areasOf(G.ZONES[1]).length].concat(st());
+      G.world.openMapSet(true, 'frost');
+      return o;
+    });
     assert(!r.flag && !r.script && !r.open && r.river && r.ford && !r.lazy, '?openmap=0 应回到原来的布局：' + JSON.stringify(r));
     assert(r.l1 === '沿路走到荒原尽头', '?openmap=0 的主线文案应是原来的：' + r.l1);
-    assert(d.flag && d.open, '不带参数应是开放式地图：' + JSON.stringify(d));
-    return '关掉：原来的布局；默认：开放式地图';
+    assert(m.script && !m.flag && !m.on && !m.zones.length && !m.open && m.river && m.areas === 1 && m.l1 === '沿路走到荒原尽头', '?openmap=-ash 应只把灰烬荒原退回原来的布局：' + JSON.stringify(m));
+    assert(d.flag && d.open && d.zones.join() === 'ash' && d.bars.join() === 'lava,cliff', '不带参数应是开放式地图（装了灰烬荒原）：' + JSON.stringify(d));
+    assert(JSON.stringify(d.off) === JSON.stringify([false, false, 1, '沿路走到荒原尽头']) && JSON.stringify(d.back) === JSON.stringify([true, true, 3, '穿过荒原找到首领']), 'openMapSet 按区开关不对：' + JSON.stringify(d));
+    assert(JSON.stringify(d.frost) === JSON.stringify([false, 1, true, true, 3, '穿过荒原找到首领']), '没装的区开关不应动别的区：' + JSON.stringify(d.frost));
+    return '关掉：原来的布局；只关灰烬荒原：原来的布局、一片；默认：开放式地图，按区开关正常';
   });
   await step('世界地图底图：启动时不请求，第一次打开地图才载（webp，铺满地图框，区域底变成半透明）；重画地图沿用同一张图；换页 / 关掉面板放掉（src 换成 1×1 GIF），再开再载', async () => {
     if (browser) await browser.close().catch(() => {});
@@ -24640,7 +24695,7 @@ async function mainBody() {
     return '启动 0 次请求；打开 ' + a.nw + '×' + a.nh + '，铺满 ' + Math.round(a.w) + '×' + Math.round(a.h) + '；换页 / 关掉放掉';
   });
 
-  await step('区域 frost 布局：20 个种子都通过校验 + 进区刷怪正常 + 首领门外重生；浅水 / 裂开的薄冰减速，薄冰有预警；深水挡人不挡子弹', async () => {
+  await step('区域 frost 布局：20 个种子都通过校验 + 进区刷怪正常 + 首领门外重生；浅水 / 裂开的薄冰减速，薄冰有预警；深水挡人不挡子弹', async () => oldZone('frost', async () => {
     const r = await ev(() => {
       G.debug.hold(true);
       const W = G.world, out = { bad: [] };
@@ -24752,9 +24807,9 @@ async function mainBody() {
     assert(r.woke && r.dead && R.alive && Math.abs(R.door - 2) < 0.01 && R.walk && !R.inArena, '首领战倒下应重生在场地门外：' + JSON.stringify(r));
     assert(R.bossHome < 0.01 && !R.bossAwake && R.bossFull, '首领没有复位：' + JSON.stringify(R));
     return '怪 ' + Z.n + '（精英 ' + Z.elites + '），浅水 ×' + r.slow.shallow + '，薄冰 ×' + th.speed + '，门距 ' + R.door;
-  });
+  }));
 
-  await step('区域 storm 布局：20 个种子都通过校验 + 进区刷怪正常 + 首领门外重生；雷枢先长条预警、再同时打到玩家和小怪', async () => {
+  await step('区域 storm 布局：20 个种子都通过校验 + 进区刷怪正常 + 首领门外重生；雷枢先长条预警、再同时打到玩家和小怪', async () => oldZone('storm', async () => {
     const r = await ev(() => {
       G.debug.hold(true);
       const W = G.world, S = G.state, P = G.player, out = { bad: [], seeds: 0 };
@@ -24871,9 +24926,9 @@ async function mainBody() {
     assert(r.node.playerHit > 0 && r.node.huskHit > 0, '雷枢落雷应同时打到玩家和小怪：' + JSON.stringify(r.node));
     assert(r.awake && !r.respawn.dead && Math.abs(r.respawn.door - 2) < 0.01 && r.respawn.walk, '倒在首领战里应重生在门外 2 m：' + JSON.stringify(r));
     return '怪 ' + z.n + ' 只，雷枢 ' + r.node.warnAt + ' 秒起手，玩家 -' + r.node.playerHit + ' / 游魂 -' + r.node.huskHit + '；灯 ' + r.lamps.n + ' / ' + r.lamps.want;
-  });
+  }));
 
-  await step('区域 abyss 布局：20 个种子都通过校验 + 进区刷怪正常 + 首领门外重生；L 形深渊 7 个平台、4 座桥、3 个洞，怪物等级按路径比例；虚空不挡子弹；余烬口先预警再喷发，伤玩家也伤怪', async () => {
+  await step('区域 abyss 布局：20 个种子都通过校验 + 进区刷怪正常 + 首领门外重生；L 形深渊 7 个平台、4 座桥、3 个洞，怪物等级按路径比例；虚空不挡子弹；余烬口先预警再喷发，伤玩家也伤怪', async () => oldZone('abyss', async () => {
     const r = await ev(() => {
       G.debug.hold(true);
       const W = G.world, S = G.state, P = G.player, out = { bad: [] };
@@ -24960,9 +25015,9 @@ async function mainBody() {
     assert(r.hasVents && r.vent.tel === 1 && Math.abs(r.vent.r - 1.6) < 1e-6 && r.vent.dur > 0.5, '余烬口应先出一个预警圈：' + JSON.stringify(r.vent));
     assert(r.vent.left === 0 && r.vent.life < r.vent.life0 && r.vent.hp < r.vent.hp0, '余烬口喷发应伤到玩家和怪：' + JSON.stringify(r.vent));
     return '平台 ' + Z.plats + '，怪 ' + Z.n + '（精英 ' + Z.elites + '），余烬口 ' + Z.vents + '，喷发打掉玩家 ' + (r.vent.life0 - r.vent.life).toFixed(0) + '、游魂 ' + (r.vent.hp0 - r.vent.hp).toFixed(0);
-  });
+  }));
 
-  await step('区域 rift 布局：20 个种子都通过校验 + 进区刷怪正常 + 首领门外重生（单向 C 形两圈、关键路径约 290 m、外圈内侧虚空挡人不挡子弹）', async () => {
+  await step('区域 rift 布局：20 个种子都通过校验 + 进区刷怪正常 + 首领门外重生（单向 C 形两圈、关键路径约 290 m、外圈内侧虚空挡人不挡子弹）', async () => oldZone('rift', async () => {
     const r = await ev(() => {
       const W = G.world, bad = [], stats = [];
       const zi = G.ZONES.findIndex((z) => z.id === 'rift');
@@ -25036,7 +25091,7 @@ async function mainBody() {
     assert(r.resp.bossHome, '首领没有复位回满：' + JSON.stringify(r.resp));
     const avg = (k) => (r.stats.reduce((a, s) => a + s[k], 0) / r.stats.length).toFixed(0);
     return '20 个种子：面积 ' + avg('area') + ' m²、关键路径 ' + avg('len') + ' m、怪 ' + avg('mobs') + '；进区怪 ' + r.enter.map((e) => e.n + '（布局 + 光栅化 ' + e.ms + 'ms）').join(' / ');
-  });
+  }));
 
   // map-loops：旁支不再全是死路。5 个区 × 20 个种子：每张图最多一条死路（只有一扇门的旁支，也是试锋的点位），它的回头路 ≤ 18 m
   //（从死路最远的一格走到首领门、和走进去的最短路重合的长度，W.terrain.branchStats）；其余旁支都有两扇门（环路），而且里面有东西（宝箱 / 精英 / 怪群）
