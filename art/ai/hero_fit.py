@@ -188,7 +188,8 @@ def landmarks(W, WF, o):
             q = W - c
             core = av & (np.linalg.norm(q - np.outer(q @ d, d), axis=1) < ar)
         # 肩枢轴：轴上 x = 躯干外沿 − inset 的点
-        inset = o.get('shoulder_inset', 0.02)
+        # shoulder_inset_l / _r：两边躯干外沿量得不一样时（背带、长袍贴着手臂）分开给
+        inset = o.get('shoulder_inset_' + side, o.get('shoulder_inset', 0.02))
         ts = ((w_t - inset) * sg - c[0]) / d[0]
         sh = c + ts * d
         # 肩的高度：不高于这一列（x ≈ 枢轴）肩膀表面最高点往下 shoulder_drop（A 字角度小的时候，轴往里延长会冒出肩膀）
@@ -200,38 +201,52 @@ def landmarks(W, WF, o):
                 sh[2] = float(_mid(W[colz][:, 2:3])[0])
         if 'shoulder_y' in o:
             sh[1] = o['shoulder_y']
+        if 'shoulder_z' in o:
+            # 背着大包 / 背带：这一列的表面中点落在包上，肩的前后位置直接给
+            sh[2] = o['shoulder_z']
+        # elbow_l / _r（单位化坐标）：肘弯着的模型（前臂往前伸、手握杖）。肩照常定；腕、手、手指改沿「给定的肘 → 指尖」这条前臂轴量
+        ax0 = sh
+        if ('elbow_' + side) in o:
+            ax0 = np.asarray(o['elbow_' + side], dtype=np.float64)
+            d = (tip - ax0) / np.linalg.norm(tip - ax0)
+            q = W - ax0
+            core = av & (np.linalg.norm(q - np.outer(q @ d, d), axis=1) < o.get('arm_radius', 0.06)) & (q @ d > -0.01)
         # 轴参数（从肩枢轴量起）
-        t_all = (W - sh) @ d
-        t_tip = float((tip - sh) @ d)
+        t_all = (W - ax0) @ d
+        t_tip = float((tip - ax0) @ d)
         # 腕：62%–88% 段里截面最细（截面点到轴的距离的 90 分位）
-        ts_ = np.arange(0.62, 0.885, 0.01) * t_tip
+        ts_ = np.arange(*o.get('wrist_range', [0.62, 0.885]), 0.01) * t_tip
         rad = []
         for tt in ts_:
             sl = core & (np.abs(t_all - tt) < 0.006)
             if sl.sum() < 6:
                 rad.append(9.0)
                 continue
-            q = W[sl] - (sh + np.outer(t_all[sl], d))
+            q = W[sl] - (ax0 + np.outer(t_all[sl], d))
             rad.append(float(np.percentile(np.linalg.norm(q, axis=1), 90)))
         t_wr = o.get('wrist_t', float(ts_[int(np.argmin(rad))]) / t_tip) * t_tip
         t_el = o.get('elbow_frac', 0.557) * t_wr
+        if ax0 is not sh:
+            t_el = 0.0
 
         def centre(tt, w=0.008):
             sl = core & (np.abs(t_all - tt) < w)
             if sl.sum() < 6:
-                return sh + tt * d
+                return ax0 + tt * d
             p = _mid(W[sl])
             # 中点投回轴的垂面
-            return p - ((p - sh) @ d - tt) * d
+            return p - ((p - ax0) @ d - tt) * d
 
         wr, el = centre(t_wr), centre(t_el)
+        if ax0 is not sh:
+            el = ax0.copy()
         # 手：腕以外；手长、掌前方向（+z 去掉沿轴的分量）、拇指
         hand = core & (t_all > t_wr)
         Lh = t_tip - t_wr
         fwd = np.array([0.0, 0.0, 1.0]) - d * d[2]
         fwd /= np.linalg.norm(fwd)
         lat = np.cross(d, fwd)
-        rel = W - sh - np.outer(t_all, d)
+        rel = W - ax0 - np.outer(t_all, d)
         th = (t_all - t_wr) / max(Lh, 1e-6)
         fing = hand & (th > 0.6) & (th < 0.92)
         # 指节线（四指并排的方向）= 手指段截面里最宽的方向（垂直于手的轴）
