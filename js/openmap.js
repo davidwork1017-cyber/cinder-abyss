@@ -1264,7 +1264,10 @@
     const out = (B.openDress || B.dress)(zone, ctx) || {};
     const feats = zone.feats || [], rnd = mulberry32((zone.vseed ^ 0x6f70656e) >>> 0), r = (a, b) => a + (b - a) * rnd();
     const parts = [], glow = [];
+    // B.openOwn：这一区自己画的开放图件（{ landmark: true } 之类），这里就不再画通用的那一份（碰撞照旧在布局里）
+    const own = B.openOwn || {};
     for (const f of feats) {
+      if (own[f.kind]) continue;
       if (f.kind === 'landmark') parts.push([tallGeo(f.type), f.x, 0, f.z, 0, f.type === 'arch' ? f.ang : r(0, TAU), 0, 1, 1, 1, 1]);
       else if (f.kind === 'menhir') parts.push([menhirGeo(), f.x, 0, f.z, 0, f.ang + r(-0.2, 0.2), 0, r(0.9, 1.1), r(0.85, 1.15), r(0.9, 1.1), 1]);
       else if (f.kind === 'mini') {
