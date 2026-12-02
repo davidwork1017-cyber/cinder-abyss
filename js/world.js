@@ -3307,6 +3307,18 @@
     p._np = P;
     return N;
   }
+  // cpoly 的 exact（p2-storm，直角格子里被区域边裁过的格子用）：外面换成真实距离——凸多边形外一点的最近点落在「朝着它的边」（有向距离 > 0）上，
+  // 只对这几条边算到线段的距离取最小。里面不变（凸多边形里本来就精确）。没写 exact 的 cpoly 照旧（外面是下界）
+  function cpolyOut(p, N, x, z) {
+    const P = p.pts, n = P.length;
+    let d = 1e18;
+    for (let i = 0; i < n; i++) {
+      if (N[i * 3 + 2] === -1e18 || N[i * 3] * x + N[i * 3 + 1] * z + N[i * 3 + 2] <= 0) continue;
+      const a = P[i], b = P[(i + 1) % n], v = segD(x, z, a[0], a[1], b[0], b[1]);
+      if (v < d) d = v;
+    }
+    return d;
+  }
   function primSd(p, x, z) {
     switch (p.t) {
       case 'cpoly': {
@@ -3316,6 +3328,7 @@
           const v = N[i] * x + N[i + 1] * z + N[i + 2];
           if (v > m) m = v;
         }
+        if (p.exact && m > 0) return (p.round || 0) - cpolyOut(p, N, x, z);
         return (p.round || 0) - m;
       }
       case 'circle': {
@@ -3590,7 +3603,8 @@
           if (v > out[i]) out[i] = v;
         }
       }
-      for (let i = 0; i < n; i++) out[i] = rd - out[i];
+      if (p.exact) for (let i = 0; i < n; i++) out[i] = out[i] > 0 ? rd - cpolyOut(p, N, xs + i * h, z) : rd - out[i];
+      else for (let i = 0; i < n; i++) out[i] = rd - out[i];
     } else for (let i = 0; i < n; i++) out[i] = primSd(p, x0 + (i0 + i) * h, z);
     return out;
   }
