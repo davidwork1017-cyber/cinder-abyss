@@ -1,0 +1,176 @@
+{
+ "name": "trader02",
+ "source": {
+  "name": "npc-trader-02",
+  "file": "model.glb",
+  "sha256": "7f902ba6ace1d80f29d3e60f7ce085aaf67692b21e13a2f04d5a733491553465"
+ },
+ "rig": "husk",
+ "prefix": "trader",
+ "mat": "AIMob",
+ "glow_mat": "AIGlow",
+ "mesh": "ai_trader",
+ "lab": "cinder trader-v2",
+ "tris": {
+  "hi": 3000,
+  "lo": 2000
+ },
+ "parts": [
+  {
+   "name": "pole",
+   "bone": "hand_r",
+   "box": [
+    [
+     -0.3,
+     -0.2,
+     -0.01,
+     0.5,
+     -0.25,
+     0.25
+    ],
+    [
+     -0.282,
+     -0.244,
+     0.5,
+     0.575,
+     -0.25,
+     0.25
+    ],
+    [
+     -0.29,
+     -0.25,
+     0.575,
+     0.68,
+     -0.25,
+     0.25
+    ],
+    [
+     -0.43,
+     -0.255,
+     0.68,
+     1.01,
+     -0.25,
+     0.25
+    ],
+    [
+     -0.43,
+     -0.31,
+     0.62,
+     0.68,
+     -0.25,
+     0.25
+    ]
+   ],
+   "tris": {
+    "hi": 320,
+    "lo": 200
+   },
+   "turn": {
+    "pivot": "hand_r",
+    "rx": -42.65,
+    "ry": -2.58,
+    "rz": -1.96
+   }
+  },
+  {
+   "name": "pack",
+   "bone": "spine_03",
+   "box": [
+    [
+     -0.25,
+     0.3,
+     0.42,
+     0.86,
+     -0.26,
+     -0.06
+    ],
+    [
+     -0.25,
+     0.3,
+     0.86,
+     1.01,
+     -0.26,
+     -0.1
+    ]
+   ],
+   "tris": {
+    "hi": 300,
+    "lo": 200
+   }
+  }
+ ],
+ "regions": {
+  "coat": false
+ },
+ "fist": false,
+ "pack": {
+  "weld": 8
+ },
+ "glow": [
+  {
+   "mask": "glow_mask.png",
+   "val": [
+    0.6,
+    1
+   ]
+  }
+ ],
+ "fit": {
+  "gap_band": [
+   0.58,
+   0.64
+  ],
+  "gap_l": [
+   0.1,
+   0.115
+  ],
+  "gap_r": [
+   0.2,
+   0.215
+  ],
+  "arm_ymin": 0.5,
+  "arm_radius": 0.05,
+  "crotch": 0.46,
+  "shoulder_inset_l": -0.025,
+  "shoulder_inset_r": -0.006,
+  "shoulder_y": 0.755,
+  "pca_ymin": 0.58,
+  "shoulder_z": 0.045,
+  "elbow_l": [
+   0.19,
+   0.62,
+   0.04
+  ],
+  "elbow_r": [
+   -0.235,
+   0.645,
+   0.0
+  ],
+  "wrist_range": [
+   0.4,
+   0.8
+  ]
+ },
+ "weights": {
+  "mode": "hybrid",
+  "glb": "models/npc-trader-02/model_rigged.glb",
+  "sha256": "d6fea22d6f562833cdac3f74d2505b7d0c75620aa101c40002121b8612262bf1",
+  "strict": [
+   "clavicle_l",
+   "clavicle_r"
+  ]
+ },
+ "resemblance": "a generic travelling scavenger merchant: sand-coloured hood and cloak, green scarf and sash, a tan backpack with a rolled bedroll, a brown crook pole with a small square lantern in the right hand (a common wandering pedlar archetype, not a specific character). The prompt names no game or IP; no match seen to a known game character design, colours or emblems.",
+ "ship": {
+  "files": {
+   "hi": "trader.glb",
+   "lo": "trader_lo.glb"
+  },
+  "ids": [
+   "mob-trader/aitrader_hi",
+   "mob-trader/aitrader_lo"
+  ],
+  "provenance": "provenance.json",
+  "comment": "异兆「拾烬客」的 AI 生成外观（trader-v2，npc-trader-02）的来源记录。源 GLB、概念图、发光遮罩、UniRig 的权重 GLB 都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/hero_rig.py 按 art/ai/npc/trader02.json 生成 trader.glb（高 / 中画质）和 trader_lo.glb（低画质的减面版），骨骼集合同游魂（41 根，标准名），权重取 UniRig 算的蒙皮（hybrid，按标准骨骼名对上；锁骨只认 UniRig 的）；弯杖和灯笼整件跟着右手（hand_r），背包和铺盖卷整件跟着 spine_03；灯笼按 ai3d 的 glow_mask.png 发光；pack-assets 打进 js/assets/mob-trader.js（aitrader_hi / aitrader_lo，遇到拾烬客时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。"
+ }
+}
