@@ -2451,7 +2451,7 @@
       rew: { rare: 1, cur: 1 }, line: '闪身放火弹，往人脚下落火；掉血分出残影。',
     },
     abyss_worm: {
-      name: '老蠕虫', base: 'lavaworm', lv: 1, title: 'oath', size: 1.3, hp: 2.4, dmg: 0.9, poise: 2, xpW: 6,
+      name: '老蠕虫', base: 'lavaworm', lv: 1, title: 'oath', size: 1.3, hp: 2.0, dmg: 0.9, poise: 2, xpW: 6,
       slam: { every: 6, r: 3.0, warn: 1.1, dmg: 1.15, on: 'target', reach: 12 },
       combo: { at: [0.6, 0.3], n: 3, r: 2.4, warn: 1.0, gap: 0.35, step: 2.6, dmg: 0.85 },
       rew: { rare: 1, cur: 1 }, line: '钻地挪位，冒头喷火；立图腾护身回血，掉血连砸三下。',
