@@ -2324,7 +2324,8 @@
       // 第五区：烬渊之下，天穹裂开、星骸坠落的谷地。地面是墨绿的熔融琉璃，裂纹里流着星辉
       id: 'rift', name: '坠星裂谷', level: 17, elem: 'light', boss: 'behemoth',
       fog: 0x0a1613, voidc: 0x050c0a, path: 0x44685a, rock: 0x263a35, accent: 0x6effc8, sky: 0xc4ffe6,
-      mobs: ['husk', 'phaser', 'charger', 'spitter', 'brute', 'phaser', 'charger'], desc: '天裂了，星星往下掉。',
+      // p2-rift：裂谷的怪按地貌配（星辉 / 水晶）：隙影、陨角兽，加上晶背巨躯（巨躯换叫法、换成水晶背的琉璃配色：mobPal，见 world.js 的 MOB_PALS）。游魂、喷吐者不留在这一区
+      mobs: ['phaser', 'charger', 'brute', 'phaser', 'charger'], mobName: { brute: '晶背巨躯' }, mobPal: { brute: 'crystal' }, desc: '天裂了，星星往下掉。',
     },
   ];
   // ---------- 开放式地图（js/openmap.js）的每区配置 ----------
@@ -2459,7 +2460,38 @@
         },
       ],
     },
-    // rift（P2）
+    // 坠星裂谷（p2-rift）：三片地图（坑沿 → 晶簇谷 → 坑底）。坑沿：一道星裂（void，挡人不挡子弹，用烬渊的那一种）横在中间，两三座石桥；
+    // 晶簇谷：一道水晶墙（crystal，WALL）开两三个口子；坑底：短短一段地形，一道水晶墙只留一个关口，后面是衔星巨兽的坑底场地（arenaR 16，和原来的坑底一样大）。
+    // 岩台格画成陨坑、岩脊画成水晶墙（world.js 的 ZONE_TERRAIN.rift.openSpec / openDress）
+    rift: {
+      xpK: 0.3, braid: 2, deadMax: 1, cpoly: false, chimney: 0, // cpoly: false：同烬渊（格子外面按真实距离算）
+      areas: [
+        {
+          key: 'rim', name: '坑沿', lv: 0,
+          cfg: {
+            fw: [116, 124], fh: [140, 150], exit: true, clutter: [0.4, 0.66, 0.92, 1],
+            bars: [{ kind: 'void', hw: [3.0, 3.8], cross: [2, 3] }],
+            minis: { n: [1, 2], gate: true, roster: ['rift_hunter', 'rift_mirror', 'rift_king'] },
+          },
+        },
+        {
+          key: 'glass', name: '晶簇谷', lv: 1,
+          cfg: {
+            fw: [120, 128], fh: [148, 158], mesa: 0.2, ridges: 2, camps: 3, exit: true, clutter: [0.25, 0.6, 0.9, 1],
+            bars: [{ kind: 'crystal', hw: [1.8, 2.2], cross: [2, 3] }],
+            minis: { n: [1, 2], gate: true, roster: ['rift_king', 'rift_hunter', 'rift_mirror'] },
+          },
+        },
+        {
+          key: 'floor', name: '坑底', lv: 2, boss: true,
+          cfg: {
+            fw: [90, 98], fh: [86, 94], sp: 19, mesa: 0.14, braid: 2, ridges: 0, camps: 1, minRoute: 3, minLive: 8, checkpoint: false, clutter: [0.4, 0.66, 0.92, 1],
+            startX: [0.15, 0.3], gateX: 0.12, passW: 7, arenaR: 16, bars: [{ at: 0.55, kind: 'crystalgate', hw: [1.8, 2.2], cross: [1, 1] }],
+            check: { areaMin: 3500, areaMax: 12000 }, enc: [1, 2],
+          },
+        },
+      ],
+    },
   };
   // 这次运行哪些区域用开放式地图（openmap.js 装的时候记上；?openmap=0 不加载 openmap.js 时全是空的；W.openMapSet 测试用开关）
   G.OPEN_ON = {};
@@ -2557,7 +2589,25 @@
       combo: { at: [0.6, 0.3], n: 3, r: 2.4, warn: 1.0, gap: 0.35, step: 2.6, dmg: 0.85 },
       rew: { rare: 1, cur: 1 }, line: '钻地换位，冒头喷火；不时甩尾把人拽到身前，六成、三成血时各连砸三下。',
     },
-    // rift（P2）
+    // 坠星裂谷（p2-rift）：坠星猎手（陨角兽 + 钩链）、碎镜隙影（隙影 + 镜影）、晶背巨躯王（晶背巨躯 + 立誓，晶簇当图腾）
+    rift_hunter: {
+      name: '坠星猎手', base: 'charger', lv: 1, title: 'chain', size: 1.3, hp: 2.6, dmg: 1.0, poise: 2.2, xpW: 6,
+      slam: { every: 5.5, r: 3.0, warn: 1.1, dmg: 1.3, on: 'self', off: 2.2, reach: 7 },
+      combo: { at: [0.4], n: 3, r: 2.4, warn: 1.0, gap: 0.35, step: 2.8, dmg: 0.9 },
+      rew: { rare: 1, cur: 1 }, line: '低头冲撞，甩钩链把人拽到跟前；隔一会儿砸地，四成血连砸三下。',
+    },
+    rift_mirror: {
+      name: '碎镜隙影', base: 'phaser', lv: 1, title: 'mirror', size: 1.3, hp: 3.4, dmg: 1.0, poise: 1.6, xpW: 6,
+      slam: { every: 6, r: 2.6, warn: 1.2, dmg: 1.2, on: 'target', reach: 14 },
+      combo: { at: [0.45], n: 3, r: 2.2, warn: 1.1, gap: 0.4, step: 2.5, dmg: 0.8 },
+      rew: { rare: 1, cur: 1 }, line: '闪身换位，往人脚下落星；六成、三成血时各分出一个残影。',
+    },
+    rift_king: {
+      name: '晶背巨躯王', base: 'brute', lv: 1, title: 'oath', size: 1.25, hp: 2.0, dmg: 1.1, poise: 2, xpW: 6,
+      slam: { every: 5.5, r: 3.2, warn: 1.1, dmg: 1.4, on: 'self', off: 2.2, reach: 7 },
+      combo: { at: [0.35], n: 3, r: 2.4, warn: 1.0, gap: 0.35, step: 2.8, dmg: 0.9 },
+      rew: { rare: 1, cur: 1 }, line: '立晶簇护身回血，隔一会儿砸地；三成五血连砸三下。',
+    },
   };
   // 第五区上线之前就打通过烬渊深处的老存档：读档时提示一次「烬渊深处之后多了一个区域」。
   // 判定看原始存档：烬渊深处有通关记录、坠星裂谷还没有、而且这条提示没看过（save.tut[id]）。
