@@ -13344,8 +13344,12 @@ async function mainBody() {
         while (!f() && performance.now() - t < ms) await new Promise((res) => setTimeout(res, 50));
         return f();
       };
+      // 固定布局种子（每区一个）：这一步看的是布景的来源和摆法，不是生成器的覆盖面；不固定时第 3 区约 1% 的布局一个火坑都没有（9859ffb 上 90 张里 1 张）
       const look = async (i) => {
+        const prev = W.pinnedZoneSeed();
+        G.debug.zoneSeed(7700 + i);
         G.enterZone(i, 0);
+        G.debug.zoneSeed(prev);
         await wait(() => !W.assetsPending(), 40000);
         // storm-lamps：远处实例剔除（≥ 12 个实例的网格）先复原，按完整的实例数比（雷鸣遗迹的立灯多了，也会被剔）
         W.icull(false);
