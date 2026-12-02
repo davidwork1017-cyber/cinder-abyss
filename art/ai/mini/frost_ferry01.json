@@ -99,7 +99,13 @@
   "arm_radius": 0.05
  },
  "weights": {
-  "mode": "band"
+  "mode": "hybrid",
+  "glb": "models/mini-frost_ferry-01/model_rigged.glb",
+  "sha256": "ab1c0129c32972d69a4df3c7b93f06e7b868f77a5467f98b8ad9fae9c73e86a1",
+  "strict": [
+   "clavicle_l",
+   "clavicle_r"
+  ]
  },
  "resemblance": "a hooded ferryman wraith in a ragged teal cloak with a skull-like bone mask, bare bony feet, a long wooden pole topped with an iron hook and a short chain, and a small cold-glowing lantern at the hip (a generic ferryman / grim-wanderer archetype, not a specific character). The prompt names no game or IP; no match seen to a known game character design, colours or emblems.",
  "ship": {

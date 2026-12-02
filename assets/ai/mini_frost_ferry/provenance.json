@@ -116,12 +116,16 @@
   "outputs": "组件的许可证都不限制生成物（见 cinder-ai-src/README.md 和 game-workspace notes/ai3d/licence-audit.md）；DINOv3 License 要求注明 Built with DINOv3",
   "tools_only": "ComfyUI GPL-3.0、UniRig 内嵌的 michelangelo GPL-3.0 只在本地当工具跑，不随游戏分发"
  },
- "skinning": null,
+ "skinning": {
+  "file": "models/mini-frost_ferry-01/model_rigged.glb",
+  "sha256": "ab1c0129c32972d69a4df3c7b93f06e7b868f77a5467f98b8ad9fae9c73e86a1",
+  "committed": false
+ },
  "processing": {
   "tool": "art/ai/hero_rig.py + art/ai/hero_fit.py + art/ai/glbw.py",
   "blender": "5.2.4 LTS",
   "numpy": "2.3.4",
-  "mode": "band",
+  "mode": "hybrid",
   "spec": {
    "name": "frost_ferry01",
    "source": {
@@ -223,7 +227,13 @@
     "arm_radius": 0.05
    },
    "weights": {
-    "mode": "band"
+    "mode": "hybrid",
+    "glb": "models/mini-frost_ferry-01/model_rigged.glb",
+    "sha256": "ab1c0129c32972d69a4df3c7b93f06e7b868f77a5467f98b8ad9fae9c73e86a1",
+    "strict": [
+     "clavicle_l",
+     "clavicle_r"
+    ]
    },
    "resemblance": "a hooded ferryman wraith in a ragged teal cloak with a skull-like bone mask, bare bony feet, a long wooden pole topped with an iron hook and a short chain, and a small cold-glowing lantern at the hip (a generic ferryman / grim-wanderer archetype, not a specific character). The prompt names no game or IP; no match seen to a known game character design, colours or emblems.",
    "ship": {
@@ -289,16 +299,18 @@
   },
   "weights": {
    "hi": {
-    "band": 1152,
-    "force": 0,
-    "mismatch": 0,
-    "kept": 0
+    "band": 0,
+    "force": 293,
+    "mismatch": 89,
+    "kept": 720,
+    "strict": 50
    },
    "lo": {
-    "band": 765,
-    "force": 0,
-    "mismatch": 0,
-    "kept": 0
+    "band": 0,
+    "force": 189,
+    "mismatch": 62,
+    "kept": 479,
+    "strict": 35
    }
   },
   "coat": {
@@ -314,8 +326,8 @@
   "fist": null
  },
  "outputs": {
-  "mini_frost_ferry.glb": "1e2ef17a6d77b32baea6c6405d916d60934046efc88a47677571f11ef6474424",
-  "mini_frost_ferry_lo.glb": "a719c2ff8e6e3b8e0ac66cbcd25be98ce9e10356980849854d5e518b31f77e59"
+  "mini_frost_ferry.glb": "241bd3eb6ea49a0e2caea6ccf743f57d8ddbc043822802e765d94d816698790c",
+  "mini_frost_ferry_lo.glb": "9e83f884a23f46ae115936982621934620f9c106df713a0df1cc2d386481800b"
  },
  "resemblance": "a hooded ferryman wraith in a ragged teal cloak with a skull-like bone mask, bare bony feet, a long wooden pole topped with an iron hook and a short chain, and a small cold-glowing lantern at the hip (a generic ferryman / grim-wanderer archetype, not a specific character). The prompt names no game or IP; no match seen to a known game character design, colours or emblems.",
  "not_committed_note": "概念图 concept.png、源 GLB、UniRig 的权重 GLB 只在私有的 cinder-ai-src 里",

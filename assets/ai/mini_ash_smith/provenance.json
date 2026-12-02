@@ -159,6 +159,14 @@
        0.33,
        -0.08,
        0.2
+      ],
+      [
+       -0.235,
+       -0.205,
+       -0.01,
+       0.17,
+       0.09,
+       0.235
       ]
      ],
      "tris": {
@@ -213,26 +221,26 @@
    "hi": {
     "target": 2740,
     "tris": 2739,
-    "ratio": 0.04805,
-    "source_tris": 57024
+    "ratio": 0.048395,
+    "source_tris": 56618
    },
    "hi_hammer": {
     "target": 260,
-    "tris": 259,
-    "ratio": 0.083041,
-    "source_tris": 3131
+    "tris": 260,
+    "ratio": 0.075428,
+    "source_tris": 3447
    },
    "lo": {
     "target": 1840,
-    "tris": 1840,
-    "ratio": 0.032267,
-    "source_tris": 57024
+    "tris": 1838,
+    "ratio": 0.032498,
+    "source_tris": 56618
    },
    "lo_hammer": {
     "target": 160,
     "tris": 159,
-    "ratio": 0.051102,
-    "source_tris": 3131
+    "ratio": 0.046417,
+    "source_tris": 3447
    }
   },
   "weights": {
@@ -243,7 +251,7 @@
     "kept": 0
    },
    "lo": {
-    "band": 903,
+    "band": 902,
     "force": 0,
     "mismatch": 0,
     "kept": 0
@@ -262,8 +270,8 @@
   "fist": null
  },
  "outputs": {
-  "mini_ash_smith.glb": "0bfd83072bc25f49301af79cef6b8492c868d90898ec90821422dccfbbae4a7f",
-  "mini_ash_smith_lo.glb": "b4aba623eb5424a758a3e3121e2cb6b8ffcf410e54d3aa640bd19782b0969945"
+  "mini_ash_smith.glb": "8f4590ff1997ed442950221eb0ea9f9d35715b7ce4845a6efd0e49075b50f3c4",
+  "mini_ash_smith_lo.glb": "1448027a6c93793c4862b5672cf1746cf56833b6cf0777c85bd26a67e205b770"
  },
  "resemblance": "a heavy-set bald forge foreman with a braided beard, soot-grey iron apron with a glowing furnace grate on the chest, riveted elbow gauntlets and a two-handed forge hammer (a generic blacksmith archetype, not a specific character). The prompt names no game or IP; no match seen to a known game character design, colours or emblems.",
  "not_committed_note": "概念图 concept.png、源 GLB、UniRig 的权重 GLB 只在私有的 cinder-ai-src 里",
