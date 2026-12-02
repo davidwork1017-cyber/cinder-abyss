@@ -73,6 +73,20 @@
    "mob-mini_abyss_flame/aimini_abyss_flame_lo"
   ],
   "provenance": "provenance.json",
-  "comment": "小首领影焰祭的 AI 生成外观（mini-anim，abyss_flame01）的来源记录。源 GLB、概念图、发光遮罩都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/hero_rig.py 按 art/ai/mini/abyss_flame01.json 生成 mini_abyss_flame.glb（高 / 中画质）和 mini_abyss_flame_lo.glb（低画质的减面版），骨骼集合同游魂（41 根，标准名）；没有腿，长袍下摆分左右两半由腿骨带着摆；权重暂按位置分带（band；UniRig 的权重到了改 hybrid）；胸口的余烬按 ai3d 的 glow_mask.png 发光，兜帽里两点眼光是游戏里加的；pack-assets 打进 js/assets/mob-mini_abyss_flame.js（aimini_abyss_flame_hi / aimini_abyss_flame_lo，进烬渊深处时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。"
+  "comment": "小首领影焰祭的 AI 生成外观（mini-anim，abyss_flame01）的来源记录。源 GLB、概念图、发光遮罩都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/hero_rig.py 按 art/ai/mini/abyss_flame01.json 生成 mini_abyss_flame.glb（高 / 中画质）和 mini_abyss_flame_lo.glb（低画质的减面版），骨骼集合同游魂（41 根，标准名）；没有腿，长袍下摆分左右两半由腿骨带着摆；权重取 UniRig 算的蒙皮（hybrid，按标准骨骼名对上；锁骨只认 UniRig 的）；胸口的余烬按 ai3d 的 glow_mask.png 发光，兜帽里两点眼光是游戏里加的；pack-assets 打进 js/assets/mob-mini_abyss_flame.js（aimini_abyss_flame_hi / aimini_abyss_flame_lo，进烬渊深处时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。"
+ },
+ "colour": {
+  "grade": {
+   "lift": 1.8
+  }
+ },
+ "weights": {
+  "mode": "hybrid",
+  "glb": "models/mini-abyss_flame-01/model_rigged.glb",
+  "sha256": "2981f45cc971c81501f0aec607b1d516569770bd98e7b26cae46bba9667a319c",
+  "strict": [
+   "clavicle_l",
+   "clavicle_r"
+  ]
  }
 }

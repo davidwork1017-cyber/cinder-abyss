@@ -582,7 +582,12 @@
     "provenance": "provenance.json",
     "comment": "小首领雷鬣头狼的 AI 生成外观（mini-anim，storm_alpha03）的来源记录。源 GLB、概念图都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/creature_rig.py 按 art/ai/mini/storm_alpha03.json 生成 mini_storm_alpha.glb（高 / 中画质）和 mini_storm_alpha_lo.glb（低画质），骨骼和雷鬣同一套（躯干三节、脖子、头、尾巴三节、四条腿各三节），动作也借雷鬣的，权重是脚本算的（到骨段的距离，不用 UniRig），pack-assets 打进 js/assets/mob-mini_storm_alpha.js（aimini_storm_alpha_hi / aimini_storm_alpha_lo，进雷鸣遗迹时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。"
    },
-   "resemblance": "a generic lean charcoal hyena-like beast with a crest of cyan crystal spikes along the neck and a brown-grey back stripe. The prompt names no game or IP; no match seen to a known game creature design."
+   "resemblance": "a generic lean charcoal hyena-like beast with a crest of cyan crystal spikes along the neck and a brown-grey back stripe. The prompt names no game or IP; no match seen to a known game creature design.",
+   "colour": {
+    "grade": {
+     "lift": 1.6
+    }
+   }
   },
   "bones": {
    "origin": [
@@ -721,8 +726,8 @@
   }
  },
  "outputs": {
-  "mini_storm_alpha.glb": "d11109296999d005ea038c10202b7d75c1a16d7804850c7eba51340e2ca02dbf",
-  "mini_storm_alpha_lo.glb": "38164697dff71b72a36ba5cf884570cc0cd41fe5a83d8c1c41cd1c3d8a12ea3b"
+  "mini_storm_alpha.glb": "a6d40fb135224b1ce8df0368006089ebf1df8f9cf9e4039193d152667c3ac93e",
+  "mini_storm_alpha_lo.glb": "b6c4ea9cd8cbc32973ad28f5386c92c300a0e8b355bdc4d03c686df24effdd7c"
  },
  "resemblance": "a generic lean charcoal hyena-like beast with a crest of cyan crystal spikes along the neck and a brown-grey back stripe. The prompt names no game or IP; no match seen to a known game creature design.",
  "not_committed_note": "概念图 concept.png、源 GLB、UniRig 的权重 GLB 只在私有的 cinder-ai-src 里",

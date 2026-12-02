@@ -1,5 +1,5 @@
 {
- "_comment": "小首领影焰祭的 AI 生成外观（mini-anim，abyss_flame01）的来源记录。源 GLB、概念图、发光遮罩都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/hero_rig.py 按 art/ai/mini/abyss_flame01.json 生成 mini_abyss_flame.glb（高 / 中画质）和 mini_abyss_flame_lo.glb（低画质的减面版），骨骼集合同游魂（41 根，标准名）；没有腿，长袍下摆分左右两半由腿骨带着摆；权重暂按位置分带（band；UniRig 的权重到了改 hybrid）；胸口的余烬按 ai3d 的 glow_mask.png 发光，兜帽里两点眼光是游戏里加的；pack-assets 打进 js/assets/mob-mini_abyss_flame.js（aimini_abyss_flame_hi / aimini_abyss_flame_lo，进烬渊深处时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。",
+ "_comment": "小首领影焰祭的 AI 生成外观（mini-anim，abyss_flame01）的来源记录。源 GLB、概念图、发光遮罩都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/hero_rig.py 按 art/ai/mini/abyss_flame01.json 生成 mini_abyss_flame.glb（高 / 中画质）和 mini_abyss_flame_lo.glb（低画质的减面版），骨骼集合同游魂（41 根，标准名）；没有腿，长袍下摆分左右两半由腿骨带着摆；权重取 UniRig 算的蒙皮（hybrid，按标准骨骼名对上；锁骨只认 UniRig 的）；胸口的余烬按 ai3d 的 glow_mask.png 发光，兜帽里两点眼光是游戏里加的；pack-assets 打进 js/assets/mob-mini_abyss_flame.js（aimini_abyss_flame_hi / aimini_abyss_flame_lo，进烬渊深处时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。",
  "source": {
   "name": "mini-abyss_flame-01",
   "file": "models/mini-abyss_flame-01/model.glb",
@@ -116,12 +116,16 @@
   "outputs": "组件的许可证都不限制生成物（见 cinder-ai-src/README.md 和 game-workspace notes/ai3d/licence-audit.md）；DINOv3 License 要求注明 Built with DINOv3",
   "tools_only": "ComfyUI GPL-3.0、UniRig 内嵌的 michelangelo GPL-3.0 只在本地当工具跑，不随游戏分发"
  },
- "skinning": null,
+ "skinning": {
+  "file": "models/mini-abyss_flame-01/model_rigged.glb",
+  "sha256": "2981f45cc971c81501f0aec607b1d516569770bd98e7b26cae46bba9667a319c",
+  "committed": false
+ },
  "processing": {
   "tool": "art/ai/hero_rig.py + art/ai/hero_fit.py + art/ai/glbw.py",
   "blender": "5.2.4 LTS",
   "numpy": "2.3.4",
-  "mode": "band",
+  "mode": "hybrid",
   "spec": {
    "name": "abyss_flame01",
    "source": {
@@ -197,7 +201,21 @@
      "mob-mini_abyss_flame/aimini_abyss_flame_lo"
     ],
     "provenance": "provenance.json",
-    "comment": "小首领影焰祭的 AI 生成外观（mini-anim，abyss_flame01）的来源记录。源 GLB、概念图、发光遮罩都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/hero_rig.py 按 art/ai/mini/abyss_flame01.json 生成 mini_abyss_flame.glb（高 / 中画质）和 mini_abyss_flame_lo.glb（低画质的减面版），骨骼集合同游魂（41 根，标准名）；没有腿，长袍下摆分左右两半由腿骨带着摆；权重暂按位置分带（band；UniRig 的权重到了改 hybrid）；胸口的余烬按 ai3d 的 glow_mask.png 发光，兜帽里两点眼光是游戏里加的；pack-assets 打进 js/assets/mob-mini_abyss_flame.js（aimini_abyss_flame_hi / aimini_abyss_flame_lo，进烬渊深处时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。"
+    "comment": "小首领影焰祭的 AI 生成外观（mini-anim，abyss_flame01）的来源记录。源 GLB、概念图、发光遮罩都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/hero_rig.py 按 art/ai/mini/abyss_flame01.json 生成 mini_abyss_flame.glb（高 / 中画质）和 mini_abyss_flame_lo.glb（低画质的减面版），骨骼集合同游魂（41 根，标准名）；没有腿，长袍下摆分左右两半由腿骨带着摆；权重取 UniRig 算的蒙皮（hybrid，按标准骨骼名对上；锁骨只认 UniRig 的）；胸口的余烬按 ai3d 的 glow_mask.png 发光，兜帽里两点眼光是游戏里加的；pack-assets 打进 js/assets/mob-mini_abyss_flame.js（aimini_abyss_flame_hi / aimini_abyss_flame_lo，进烬渊深处时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。"
+   },
+   "colour": {
+    "grade": {
+     "lift": 1.8
+    }
+   },
+   "weights": {
+    "mode": "hybrid",
+    "glb": "models/mini-abyss_flame-01/model_rigged.glb",
+    "sha256": "2981f45cc971c81501f0aec607b1d516569770bd98e7b26cae46bba9667a319c",
+    "strict": [
+     "clavicle_l",
+     "clavicle_r"
+    ]
    }
   },
   "shape": null,
@@ -226,16 +244,18 @@
   },
   "weights": {
    "hi": {
-    "band": 1456,
-    "force": 0,
-    "mismatch": 0,
-    "kept": 0
+    "band": 0,
+    "force": 342,
+    "mismatch": 269,
+    "kept": 666,
+    "strict": 179
    },
    "lo": {
-    "band": 956,
-    "force": 0,
-    "mismatch": 0,
-    "kept": 0
+    "band": 0,
+    "force": 227,
+    "mismatch": 174,
+    "kept": 445,
+    "strict": 110
    }
   },
   "coat": {
@@ -251,8 +271,8 @@
   "fist": null
  },
  "outputs": {
-  "mini_abyss_flame.glb": "038fbafff6d2d5d0f60a884ff654da331f2cfc8107f1c54b63d4e551d6a10a71",
-  "mini_abyss_flame_lo.glb": "2858689ac31a362af75c2949bac4766642c942cf763bad6073108e05c7af1607"
+  "mini_abyss_flame.glb": "5f10e4b923630ba8175058186feee8b85858c3a87811a8a476e7f946eb2a4d2e",
+  "mini_abyss_flame_lo.glb": "28201df0fffcc8d498dd8986152403b66e5643b0b38b364ae00cf4b868b0ffbe"
  },
  "resemblance": "a generic tall hooded figure in a ragged plum-purple robe that tapers to a point instead of legs, bell sleeves, open upturned hands, a chain across the chest and an ember glow at the chest; the face inside the hood is black. The prompt names no game or IP; no match seen to a known game design.",
  "not_committed_note": "概念图 concept.png、源 GLB、UniRig 的权重 GLB 只在私有的 cinder-ai-src 里",

@@ -505,7 +505,12 @@
     "provenance": "provenance.json",
     "comment": "小首领老冰蟾的 AI 生成外观（mini-anim，frost_toad01）的来源记录。源 GLB、概念图都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/creature_rig.py 按 art/ai/mini/frost_toad01.json 生成 mini_frost_toad.glb（高 / 中画质）和 mini_frost_toad_lo.glb（低画质），骨骼和冰壳蟾同一套（pelvis、spine_03、Head、jaw、四条腿各三节），动作也借冰壳蟾的，权重是脚本算的（到骨段的距离，不用 UniRig），pack-assets 打进 js/assets/mob-mini_frost_toad.js（aimini_frost_toad_hi / aimini_frost_toad_lo，进冻土时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。"
    },
-   "resemblance": "a generic squat slate-green toad with a ridge of pale ice spikes on its back and an icicle beard; shoulder plates. The prompt names no game or IP; no match seen to a known game creature design."
+   "resemblance": "a generic squat slate-green toad with a ridge of pale ice spikes on its back and an icicle beard; shoulder plates. The prompt names no game or IP; no match seen to a known game creature design.",
+   "colour": {
+    "grade": {
+     "lift": 1.3
+    }
+   }
   },
   "bones": {
    "origin": [
@@ -611,8 +616,8 @@
   "glow": null
  },
  "outputs": {
-  "mini_frost_toad.glb": "771b9fb48d017231b571346a3d84f4de6e9ec12b0091061c6f55ff974d4b663f",
-  "mini_frost_toad_lo.glb": "de17a8f2db1b6d5fe8304e34d0e9c04195c5268eaca4dba6550f3d1d21fcaad4"
+  "mini_frost_toad.glb": "9c50fa5dff265d301ea29a1fea1e1e06f7df2d7f145612950277e95f153553ba",
+  "mini_frost_toad_lo.glb": "cf97f3a40e39af23d8bca59156e1248e095c5fae1d79e9dec1ad34c05781ab64"
  },
  "resemblance": "a generic squat slate-green toad with a ridge of pale ice spikes on its back and an icicle beard; shoulder plates. The prompt names no game or IP; no match seen to a known game creature design.",
  "not_committed_note": "概念图 concept.png、源 GLB、UniRig 的权重 GLB 只在私有的 cinder-ai-src 里",
