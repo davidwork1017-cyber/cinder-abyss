@@ -3973,6 +3973,8 @@
     rift: [[24, 74], [38, 80], [52, 74]],
   };
   const WM_PIN = [70, 78];
+  // 区域名写在底的下沿外面的区域（p2-rift：坠星裂谷分成三片后底变高，名字写在上沿会压到烬渊深处的「余烬口」）
+  const WM_RNAME_BELOW = { rift: 1 };
   const wmMix = (a, b, k) => {
     const c = (sh) => Math.round(((a >> sh) & 255) * (1 - k) + ((b >> sh) & 255) * k);
     return (c(16) << 16) | (c(8) << 8) | c(0);
@@ -4031,7 +4033,7 @@
       if (line.length > 1) svg += '<polyline points="' + line.map((p) => p[0] + ',' + p[1]).join(' ') + '" class="wm-path' + (s.locked ? ' locked' : '') + '"/>';
       prev = pts[pts.length - 1];
       // 区域名写在底的上沿外面（不压地点）；只有一片的区域地点不再写一遍名字
-      labels += '<span class="wm-rname' + (s.locked ? ' locked' : '') + '" style="left:' + cx + '%;top:' + Math.max(0.5, cy - ry - 5) + '%">' + z.name + (s.cleared ? '<em>已通关</em>' : '') + '</span>';
+      labels += '<span class="wm-rname' + (s.locked ? ' locked' : '') + '" style="left:' + cx + '%;top:' + (WM_RNAME_BELOW[z.id] ? cy + ry + 1 : Math.max(0.5, cy - ry - 5)) + '%">' + z.name + (s.cleared ? '<em>已通关</em>' : '') + '</span>';
       list.forEach((A, a) => {
         const st = areaState(i, a, tier), p = pts[a], key = i + ':' + a;
         const quest = !!(qs && qs.zone === z.id && ((qs.kind === 'in' && a === 0) || ((qs.kind === 'gate' || qs.kind === 'boss') && st.boss)));
