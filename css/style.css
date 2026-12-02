@@ -5398,6 +5398,13 @@ html.touch-ui #pause .m-head { padding-bottom: 4px; }
 .map.cpt .wm-name { top: 35px; font-size: 11px; }
 /* 窄屏 / 触屏：地图框矮，地点的名字放在点的右边（放下面会被框底裁掉） */
 .map.cpt:not(.por) .wm-name { top: 50%; left: 36px; transform: translateY(-50%); }
+/* wm-all：区域卡开着、地图收窄后字挤到一起时一级级收（ui.js wmFocus / wmFit 算好再加）：tight 小一号，tight2 再去掉区域名后的「已通关」，below 再把地点名挪到点的下面（还挤的放到点上面：.nm-up） */
+.map.cpt .wmap.tight .wm-rname { font-size: 11px; letter-spacing: 0; }
+.map.cpt .wmap.tight .wm-rname em { margin-left: 3px; font-size: 10px; }
+.map.cpt .wmap.tight .wm-name { font-size: 10px; }
+.map.cpt .wmap.tight2 .wm-rname em { display: none; }
+.map.cpt:not(.por) .wmap.below .wm-name { top: 35px; left: 50%; transform: translateX(-50%); }
+.map.cpt:not(.por) .wmap.below .wm-node.nm-up .wm-name { top: auto; bottom: 35px; }
 
 /* minimap-v2：帮助里「小地图」一页的图例（图标是像素图集按 2 倍画的，见 js/mmicons.js） */
 .mm-legend { display: grid; gap: 4px; margin: 6px 0 10px; }

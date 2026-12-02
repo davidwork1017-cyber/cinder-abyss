@@ -4203,19 +4203,24 @@
     wmBgMount();
     wmFocus();
   }
-  // wm-focus：窄屏 / 触屏的区域卡停在地图的一边（横屏在右边、竖屏在下边），会盖住那一侧的地点。卡片开着时，地图的内容那一层（.wm-in）
-  // 从卡片那边收窄到刚好让卡片对应的地点（连名字）露出来：地点按百分比摆，跟着收拢，不会被挤出框外；本来就看得见就不收，关掉卡片放回铺满。
+  // wm-focus / wm-all：窄屏 / 触屏的区域卡停在地图的一边（横屏在右边、竖屏在下边），会盖住那一侧的地点。卡片开着时，地图的内容那一层（.wm-in）
+  // 从卡片那边收窄到刚好让**每个**地点（连名字）都露在卡片外、点得到：开着卡片直接点别的地点就换卡片，不用先收起。地点按百分比摆，跟着收拢，
+  // 不会被挤出框外；收多少只看排版、和选了哪个地点无关（换地点时地图不动）；关掉卡片放回铺满。
   // 框和别处的排版不动；桌面（地图和卡片并排）不走这里。量的是排版坐标（offsetLeft / offsetTop，不受旋转横屏的整体旋转影响）
+  // 字太挤时一级级收：tight = 名字小一号（区域名 11px、地点名 10px），tight2 = 再去掉区域名后面的「已通关」小字（地点亮着已经看得出来），
+  // below = 再把地点名从点的右边挪到点的下面（竖屏窄排版本来就这么放）；下面还挤的那几个名字放到点的上面（.nm-up）
+  const WM_TIGHT = ['', 'tight', 'tight tight2', 'tight tight2 below'];
   let wmFocusInfo = null;
   function wmFocus() {
     const map = el.body.querySelector('.map.cpt .wmap'), inner = map && map.querySelector('.wm-in');
     if (!inner) return;
     const sh = el.body.querySelector('.sheet.dock.zs');
     const k = ui.zcard;
-    const node = sh && k !== null && k !== undefined ? inner.querySelector(k === 'pin' ? '.wm-node.pin' : '.wm-node[data-key="' + k + '"]') : null;
-    let sr = 0, sb = 0;
+    let sr = 0, sb = 0, lv = 0;
     wmFocusInfo = null;
-    if (node) {
+    map.classList.remove('tight', 'tight2', 'below');
+    for (const n of map.querySelectorAll('.wm-node.nm-up')) n.classList.remove('nm-up');
+    if (sh && k !== null && k !== undefined) {
       const off = (e) => {
         let x = 0, y = 0;
         for (let n = e; n; n = n.offsetParent) (x += n.offsetLeft), (y += n.offsetTop);
@@ -4223,24 +4228,83 @@
       };
       const W = map.clientWidth, H = map.clientHeight, m = off(map), s = off(sh), PAD = 8;
       const side = sh.classList.contains('side'), por = !!map.closest('.por');
-      // 地点在框里的位置（百分比，和现在收窄了多少无关）和它连名字往卡片那边伸出去多少（横屏名字在点的右边，竖屏在点的下面）
-      const fx = parseFloat(node.style.left) / 100, fy = parseFloat(node.style.top) / 100, nm = node.querySelector('.wm-name');
-      const nw = nm ? nm.offsetWidth : 0, nh = nm ? nm.offsetHeight : 0;
-      const ext = side ? (por ? Math.max(22, nw / 2) : Math.max(22, 14 + nw)) : por ? 15 + nh : 22;
-      // 没被盖住的那块：卡片左边（横屏）/ 上边（竖屏）以内；收窄后的宽 / 高 = 让地点 + ext 落在里面的最大值
+      // 没被盖住的那块：卡片左边（横屏）/ 上边（竖屏）以内
       const vis = side ? Math.min(W, s[0] - m[0] - map.clientLeft) : Math.min(H, s[1] - m[1] - map.clientTop);
-      const full = side ? W : H, f = side ? fx : fy;
-      if (vis > 0 && f > 0 && f * full + ext + PAD > vis) {
-        const fit = Math.max(Math.min(full, vis) * 0.5, (vis - PAD - ext) / f); // 最多收到一半（地点太靠边时宁可露一部分，也不把整张图挤成一条）
+      const full = side ? W : H;
+      let g = null;
+      if (vis > 0) {
+        // 卡片关着（铺满、原来的字号）时就已经叠着的不算：那是原来的排版，这里只管收窄带来的
+        const base = new Set(wmFit(inner, side, por, W, H, 0, PAD, false).clash.map((c) => c.s));
+        const up = new Set();
+        for (lv = 0; lv < WM_TIGHT.length; lv++) {
+          if (lv) map.classList.add(...WM_TIGHT[lv].split(' '));
+          for (let tries = 0; tries < 3; tries++) {
+            g = wmFit(inner, side, por, W, H, vis, PAD, lv === 3, up);
+            g.clash = g.clash.filter((c) => !base.has(c.s));
+            const flip = lv === 3 ? g.clash.flatMap((c) => c.names).filter((n) => !up.has(n)) : [];
+            if (!g.clash.length || !flip.length) break;
+            for (const n of flip) up.add(n);
+          }
+          if (!g.clash.length) break;
+        }
+        for (const n of up) n.classList.add('nm-up');
+      }
+      if (lv === WM_TIGHT.length) lv--; // 收到最紧还挤：留在最紧的一级（测试会报出来）
+      const fit = g ? g.fit : full;
+      if (fit < full) {
         if (side) sr = Math.round(full - fit);
         else sb = Math.round(full - fit);
       }
-      wmFocusInfo = { k, side, vis, f, ext, sr, sb };
+      wmFocusInfo = { k, side, vis, full, worst: g && g.worst, clash: g && g.clash.length ? g.clash.map((c) => c.s) : null, tight: lv, up: map.querySelectorAll('.wm-node.nm-up').length, sr, sb };
     }
     ui.wmSq = sr || sb ? [sr, sb] : null;
     inner.style.right = sr + 'px';
     inner.style.bottom = sb + 'px';
     map.classList.toggle('squeezed', !!(sr || sb));
+  }
+  // 按现在的字号算：收窄到多少（fit：.wm-in 收窄后的宽 / 高）才能让每个地点、名字、区域名都落在卡片外；收窄以后的排版里有没有东西叠在一起或被裁（clash）。
+  // 地点、区域名按百分比摆在 .wm-in 里，名字和区域名的大小是固定像素，所以收窄以后的位置直接算得出来，不用等过渡放完再量。
+  // vis = 0：不收窄、只列出铺满时叠在一起的（当底数）；below：地点名在点的下面，up 里的地点名在点的上面
+  function wmFit(inner, side, por, W, H, vis, PAD, below, up) {
+    const full = side ? W : H, items = [];
+    for (const n of inner.querySelectorAll('.wm-node')) {
+      const nm = n.querySelector('.wm-name');
+      items.push({ o: n, fx: parseFloat(n.style.left) / 100, fy: parseFloat(n.style.top) / 100, kind: 'dot', w: 24, h: 24 });
+      if (nm) items.push({ o: n, fx: parseFloat(n.style.left) / 100, fy: parseFloat(n.style.top) / 100, kind: 'name', w: nm.offsetWidth, h: nm.offsetHeight });
+    }
+    for (const l of inner.querySelectorAll('.wm-rname')) items.push({ o: l, fx: parseFloat(l.style.left) / 100, fy: parseFloat(l.style.top) / 100, kind: 'reg', w: l.offsetWidth, h: l.offsetHeight });
+    // 每一项在 .wm-in 里的框（iw × ih 是收窄以后的大小）
+    const box = (it, iw, ih) => {
+      const x = it.fx * iw, y = it.fy * ih;
+      if (it.kind === 'dot') return [x - 12, y - 12, x + 12, y + 12];
+      if (it.kind === 'reg') return [x - it.w / 2, y, x + it.w / 2, y + it.h];
+      if (below && up && up.has(it.o)) return [x - it.w / 2, y - 13 - it.h, x + it.w / 2, y - 13];
+      return por || below ? [x - it.w / 2, y + 13, x + it.w / 2, y + 13 + it.h] : [x + 14, y - it.h / 2, x + 14 + it.w, y + it.h / 2];
+    };
+    // 往卡片那边最远伸到哪：x0 + fit × f ≤ vis − PAD，f 是这一项的百分比位置，x0 是它往卡片那边伸出去的像素
+    let fit = full, worst = null;
+    if (vis > 0)
+      for (const it of items) {
+        const f = side ? it.fx : it.fy;
+        if (!(f > 0)) continue;
+        const b = box(it, side ? 1 : W, side ? H : 1), ext = side ? b[2] - it.fx : b[3] - it.fy;
+        const lim = (vis - PAD - ext) / f;
+        if (lim < fit) (fit = lim), (worst = it.o.dataset.key || it.o.dataset.zone || it.o.textContent);
+      }
+    if (vis > 0) fit = Math.max(Math.min(full, vis) * 0.5, Math.min(full, fit)); // 最多收到一半（不把整张图挤成一条）
+    const lim = vis > 0 ? vis : Infinity;
+    const iw = side ? fit : W, ih = side ? H : fit;
+    const bs = items.map((it) => box(it, iw, ih));
+    const hit = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
+    const id = (it) => it.kind + ' ' + (it.o.dataset.key || it.o.dataset.zone || it.o.textContent.replace('已通关', ''));
+    const clash = [];
+    for (let i = 0; i < items.length; i++) {
+      const b = bs[i];
+      const nm = (...xs) => xs.filter((x) => x.kind === 'name').map((x) => x.o);
+      if (b[0] < 0 || b[1] < 0 || b[2] > Math.min(iw, side ? lim : iw) || b[3] > Math.min(ih, side ? ih : lim)) clash.push({ s: 'clip ' + id(items[i]), names: nm(items[i]) });
+      for (let j = i + 1; j < items.length; j++) if (items[j].o !== items[i].o && hit(b, bs[j])) clash.push({ s: id(items[i]) + ' × ' + id(items[j]), names: nm(items[i], items[j]) });
+    }
+    return { fit, worst, clash };
   }
 
   // ============================================================
