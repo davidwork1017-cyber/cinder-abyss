@@ -9173,6 +9173,7 @@
       if (!best) continue;
       nodes.push({ ax: best.a[0], az: best.a[1], bx: best.b[0], bz: best.b[1], room: id });
     }
+    if (C.nodes && nodes.length < C.nodes[0]) return false; // 雷枢没摆够：这张布局不要，生成器换个种子重来
     nodes.forEach((N, i) => {
       spec.feats.push({ kind: 'node', ax: N.ax, az: N.az, bx: N.bx, bz: N.bz, room: N.room, ph: i * 1.7 });
       for (const [x, z] of [[N.ax, N.az], [N.bx, N.bz]]) spec.cuts.push({ prim: { t: 'circle', x, z, r: O.pylonR }, mat: MAT.WALL });

@@ -22226,6 +22226,8 @@ async function mainBody() {
       const oRew = G.encReward;
       out.rewItems = 0;
       G.encReward = function () { const n0 = EK.items(); const v = oRew.apply(this, arguments); out.rewItems += EK.items() - n0; return v; };
+      // 交到手上的件数 = 地上的 + 这段时间进背包的（玩家站在小室中间，落在 1.6 m 内的稀有会被自动捡走，捡没捡到看布局，p2-storm）
+      const bag0 = G.save.bag.length;
       for (let w = 0; w < 3; w++) {
         EK.kill(enc.mobs);
         EK.step(1.0);
@@ -22236,7 +22238,7 @@ async function mainBody() {
       out.elites = enc.mobs.filter((e) => e.elite).length;
       out.st = enc.st;
       out.how = enc.how;
-      out.items = EK.items();
+      out.items = EK.items() + G.save.bag.slice(bag0).filter((it) => it && it.slot).length; // 只数装备（宝石不算）
       // 弃权
       enc = EK.put('trial', 2, 1);
       T.tp(enc.site.x, enc.site.z);
@@ -24758,7 +24760,7 @@ async function mainBody() {
               G.debug.step(0.5);
               const items = S.loot.slice(l0).filter((l) => l.kind === 'item').map((l) => l.data);
               out.kills = (out.kills || 0) + 1;
-              if (!(items.length >= 2 && items.some((it) => it.rarity >= 2) && MZ.list[0].done && MZ.stats.killed === k0 + 1)) out.bad.push('掉落 ' + MZ.list[0].def.id + ' ' + items.length);
+              if (!(items.length >= 1 && items.some((it) => it.rarity >= 2) && MZ.list[0].done && MZ.stats.killed === k0 + 1)) out.bad.push('掉落 ' + MZ.list[0].def.id + ' ' + items.length); // loot-trim 起精英表的件数按 G.LOOT.mini，至少那件必定的稀有
               for (const l of S.loot.slice(l0)) W.removeMesh(l.mesh);
               S.loot.length = l0;
             }
