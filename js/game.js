@@ -12398,6 +12398,21 @@
     return en ? G.encUse(en) : false;
   };
 
+  // F 现在按下去会做什么（先后同 main.js 的 press('KeyF')：处决 → 3.5 m 内的掉落 → 没打开的宝箱 → 能互动的异兆）。
+  // 只读，不改状态；触屏互动键的显隐和头上的互动提示都按它，所以和真按下去的结果一致。返回 { kind, ref }（复用同一个对象）或 null
+  const _ft = { kind: '', ref: null };
+  G.fTarget = function () {
+    if (P.dead || !state.zone) return null;
+    const ft = (kind, ref) => ((_ft.kind = kind), (_ft.ref = ref), _ft);
+    const ex = G.execTarget(G.POISE.execRange);
+    if (ex) return ft('exec', ex);
+    for (const l of state.loot) if (dist(l.x, l.z, P.x, P.z) <= 3.5) return ft('loot', l);
+    const list = state.zone.chests;
+    if (list) for (const c of list) if (!c.open && dist(c.x, c.z, P.x, P.z) <= 3.5) return ft('chest', c);
+    const en = G.encNearest && G.encNearest(3.5);
+    return en ? ft('enc', en) : null;
+  };
+
   G.updateLoot = function (dt) {
     const save = G.save;
     const list = state.loot;

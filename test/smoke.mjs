@@ -22458,6 +22458,109 @@ async function mainBody() {
     return '体型 ×' + r.k + '，名牌在 ' + r.tag.join(',');
   });
 
+  // trader-v2：走近能用 F 互动的异兆（拾烬客、缚匣、烬核），它头上浮一张「[F] 交易 / 崩开锁链 / 开始落烬」的小签。
+  // 只在 F 真会做这件事时亮（G.fTarget 指着它）；进 3.1 m 亮、出 3.5 m（F 的距离）才灭；面板开着、倒下时不亮
+  await step('互动提示（trader-v2）：走近拾烬客 / 缚匣 / 烬核时头上浮「F 交易 / 崩开锁链 / 开始落烬」；进 3.1 m 亮、出 3.5 m 灭（边上不闪）；F 先捡掉落时不亮；面板开着、倒下时不亮', async () => {
+    await encKit();
+    const r = await ev(() => {
+      const P = G.player, S = G.state, out = {};
+      G.debug.hold(true);
+      const st = (id) => G.ui.promptState().find((p) => p.id === id);
+      const look = (id) => {
+        G.ui.update();
+        const p = st(id), el = document.querySelector('.ipr[data-ip="' + id + '"]');
+        const kb = el && el.querySelector('kbd'), hand = el && el.querySelector('.t-fk');
+        return {
+          on: p.on && !!el && el.classList.contains('on'),
+          label: p.label,
+          key: kb && getComputedStyle(kb).display !== 'none' ? kb.textContent : '',
+          hand: !!hand && getComputedStyle(hand).display !== 'none',
+          vis: !!el && getComputedStyle(el).visibility,
+        };
+      };
+      try {
+        // 拾烬客：站在它南边，按距离走一遍
+        let enc = EK.put('trader', 0, 2);
+        const s = enc.site, at = (d) => (T.tp(s.x, s.z + d), EK.step(1 / 60));
+        at(2.4);
+        out.near = look('trader');
+        out.ft = G.fTarget() && G.fTarget().ref === enc;
+        out.others = G.ui.promptState().filter((p) => p.on).map((p) => p.id).join();
+        at(5);
+        out.far = look('trader').on;
+        const seq = [];
+        for (const d of [3.3, 3.0, 3.2, 3.45, 3.3, 3.6, 3.4, 3.05]) (at(d), seq.push(look('trader').on ? 1 : 0));
+        out.seq = seq.join('');
+        // 边上来回走（每帧 ±0.15 m，3.25–3.45 m）：亮了以后不灭
+        at(3.0);
+        look('trader');
+        let flips = 0, last = true;
+        for (let i = 0; i < 40; i++) {
+          at(3.35 + (i % 2 ? 0.1 : -0.1));
+          const on = look('trader').on;
+          if (on !== last) flips++;
+          last = on;
+        }
+        out.flips = flips;
+        // F 会先捡 3.5 m 内的掉落：小签不亮（亮着就是说谎）
+        at(2.4);
+        look('trader');
+        G.spawnLoot('cur', 'dust', P.x + 1, P.z);
+        out.loot = look('trader').on;
+        out.lootFt = G.fTarget() && G.fTarget().kind;
+        T.clearLoot();
+        out.back = look('trader').on;
+        // 面板开着：不亮；关掉又亮
+        out.F = G.pickupNearest();
+        out.panel = G.ui.isOpen() && look('trader').on;
+        G.ui.close();
+        out.closed = look('trader').on;
+        // 倒下：不亮
+        P.dead = true;
+        out.dead = look('trader').on;
+        P.dead = false;
+        out.alive = look('trader').on;
+        // 缚匣（锁着）：2.5 m 亮「崩开锁链」；崩开以后不亮
+        enc = EK.put('box', 0, 2);
+        T.tp(enc.site.x, enc.site.z + 2.5);
+        EK.step(1 / 60);
+        out.box = look('box');
+        out.boxHint = (() => {
+          const n = G.ui.encNotes();
+          return n.length ? n[n.length - 1] : '';
+        })();
+        G.encUse(enc);
+        out.boxRun = look('box').on;
+        // 烬核：房间清空、张开后 2.5 m 亮「开始落烬」（1.4 m 内摸到就开始，不用 F）
+        enc = EK.put('ember', 0, 2);
+        T.tp(enc.site.x + 2.5, enc.site.z);
+        EK.step(0.2);
+        out.emberSleep = look('ember').on;
+        EK.clearRoom(enc);
+        EK.step(0.1);
+        out.emberSt = enc.st;
+        out.ember = look('ember');
+      } finally {
+        G.debug.hold(false);
+        EK.done();
+      }
+      G.ui.update();
+      out.after = G.ui.promptState().filter((p) => p.on).map((p) => p.id).join();
+      return out;
+    });
+    const N = r.near;
+    assert(N.on && N.label === '交易' && N.key === 'F' && !N.hand && N.vis === 'visible' && r.ft && r.others === 'trader', '走近拾烬客（2.4 m）应只亮一张「F 交易」（桌面是 F 键帽，不是手形）：' + JSON.stringify(r));
+    assert(!r.far, '5 m 外不该亮：' + JSON.stringify(r));
+    // 3.3 灭（还没进 3.1）→ 3.0 亮 → 3.2 / 3.45 亮着（没出 3.5）→ 3.3 亮 → 3.6 灭 → 3.4 灭（要进 3.1 才再亮）→ 3.05 亮
+    assert(r.seq === '01111001' && r.flips === 0, '亮灭的距离不对（进 3.1 亮、出 3.5 灭）：' + JSON.stringify(r));
+    assert(!r.loot && r.lootFt === 'loot' && r.back, 'F 先捡掉落时小签不该亮，掉落没了再亮：' + JSON.stringify(r));
+    assert(r.F && !r.panel && r.closed && !r.dead && r.alive, '按 F 打开货架时小签应收起、关掉再亮；倒下时不亮：' + JSON.stringify(r));
+    assert(r.box.on && r.box.label === '崩开锁链' && r.box.key === 'F' && !r.boxRun, '缚匣锁着时应亮「F 崩开锁链」，崩开后不亮：' + JSON.stringify(r));
+    assert(!r.emberSleep && r.emberSt === 'open' && r.ember.on && r.ember.label === '开始落烬' && r.ember.key === 'F', '烬核张开后应亮「F 开始落烬」，没张开时不亮：' + JSON.stringify(r));
+    assert(r.after === '', '收尾后不该留着亮的小签：' + JSON.stringify(r));
+    return '交易 / 崩开锁链 / 开始落烬，亮灭 ' + r.seq;
+  });
+
   await step('异兆「残影」的浮现点：玩家站在房间芯南边（芯在画面顶上、残影的头出画）时，浮现点挪到房间里画面看得见的地方（离玩家 5–9 m、脚下和头顶都在画面里），预警环和残影都在那里；芯本来就在画面里时不挪', async () => {
     await encKit();
     const r = await ev(() => {
@@ -33363,6 +33466,73 @@ async function touchSteps() {
   // combo-ui（2026-11-29）：技能格的连段小格原来画在格子上方 17 px：普攻键（s1）的压在斜上方那颗技能键（s2）底下（用户在旋转横屏的 iPhone 上报的），
   // 主攻键（s0）的压在正上方的 s3 底下。
   // 触屏上改画在按钮自己的圆里；这一步在 a16319b 上不过
+  // trader-v2：触屏上拾烬客头上的小签用互动键的手形图标（和右下的互动键一样），不写 F；字 ≥ 11 px，在画面里，不压顶栏、按钮和小地图
+  await step('触屏：互动提示（trader-v2）——844×390 和旋转横屏 402×874 cw 下，走近拾烬客时头上是「手形 交易」（不写 F），互动键同时亮；字 ≥ 11 px、整个在画面里、不压顶栏 / 按钮 / 小地图；打开货架后收起', async () => {
+    const out = [];
+    for (const [w, h, rot] of [[844, 390, null], [402, 874, 'cw']]) {
+      await touchPage({ width: w, height: h, mobile: { scale: 3 } });
+      if (rot) {
+        await ev((rot) => G.touch.setRot(rot), rot);
+        await until(() => !!G.touch.state().rot, null, 10000);
+        await sleep(300);
+      }
+      // 进区并强制放一个拾烬客（同主块的 EK.put；触屏这几步在主块外面，没有 encKit）
+      await ev(() => {
+        const S = G.state;
+        for (let k = 0; k < 8 && !S.enc.length; k++) {
+          G.debug.zoneSeed(900 + k * 13);
+          G.enterZone(0, 2);
+          G.rollEncounters(S.zone, 2, ['trader']);
+        }
+        G.debug.zoneSeed(null);
+        T.clearLoot();
+        const enc = S.enc[0];
+        T.tp(enc.site.x, enc.site.z + 2.4);
+        G.debug.step(1 / 60);
+      });
+      await frames(3);
+      const r = await ev(() => {
+        const fr = (e) => {
+          const b = G.rectToFrame(e.getBoundingClientRect());
+          return { l: b.left, t: b.top, r: b.right, b: b.bottom };
+        };
+        const hit = (a, b) => a.l < b.r && a.r > b.l && a.t < b.b && a.b > b.t;
+        const el = document.querySelector('.ipr[data-ip="trader"]'), ep = el && el.querySelector('.ep');
+        const p = G.ui.promptState().find((q) => q.id === 'trader');
+        const o = { on: p.on && el.classList.contains('on'), label: p.label, side: p.side };
+        if (!o.on) return o;
+        const kb = el.querySelector('kbd'), hand = el.querySelector('.t-fk');
+        o.kbd = getComputedStyle(kb).display !== 'none';
+        o.hand = getComputedStyle(hand).display !== 'none' && hand.getBoundingClientRect().width > 10;
+        o.fs = parseFloat(getComputedStyle(ep).fontSize);
+        o.f = document.getElementById('t-f').classList.contains('on');
+        const c = fr(ep), vw = G.viewW(), vh = G.viewH();
+        o.box = [c.l, c.t, c.r, c.b].map(Math.round).join(',');
+        o.inside = c.l >= 0 && c.t >= 0 && c.r <= vw && c.b <= vh;
+        o.hits = [];
+        const top = document.getElementById('t-top');
+        if (top && hit(c, fr(top))) o.hits.push('顶栏');
+        for (const b of document.querySelectorAll('[data-tb], #t-f')) if (b.getClientRects().length && getComputedStyle(b).display !== 'none' && hit(c, fr(b))) o.hits.push(b.dataset.tb || b.id);
+        const mm = G.world.mmTouch;
+        if (mm && hit(c, { l: mm.x, t: mm.y, r: mm.x + 172 * mm.k, b: mm.y + 172 * mm.k })) o.hits.push('小地图');
+        G.pickupNearest();
+        G.ui.update();
+        o.panel = G.ui.isOpen() && G.ui.promptState().find((q) => q.id === 'trader').on;
+        G.ui.close();
+        return o;
+      });
+      await ev(() => (G.enterZone(0, 0), T.clearLoot()));
+      out.push(Object.assign({ w, h, rot }, r));
+    }
+    for (const o of out) {
+      const at = o.w + '×' + o.h + (o.rot ? ' ' + o.rot : '');
+      assert(o.on && o.label === '交易' && !o.kbd && o.hand && o.f, at + '：走近拾烬客时应亮「手形 交易」（不写 F），右下的互动键也亮：' + JSON.stringify(o));
+      assert(o.fs >= 11 && o.inside && !o.hits.length, at + '：小签的字太小、出了画面，或压到了顶栏 / 按钮 / 小地图：' + JSON.stringify(o));
+      assert(o.panel === false, at + '：打开货架后小签应收起：' + JSON.stringify(o));
+    }
+    return out.map((o) => o.w + '×' + o.h + (o.rot ? ' ' + o.rot : '') + (o.side ? ' 名牌旁' : ' 名牌上') + ' ' + o.box).join(' · ');
+  });
+
   await step('触屏：连段指示不被按钮挡住（combo-ui）——844×390 / 734×338 / 667×320、旋转横屏 390×844 cw / ccw，按钮 S / M / L、左手开关下，拿刃打出三段普攻连段时连段小格整个在自己的圆里、和每个按钮的盒子交叠 0、没被盖住；每个技能格都有连段 / 储能格时也一样；连击计数不压按钮', async () => {
     await touchPage({ width: 844, height: 390, mobile: { scale: 3 } });
     // 换上标准的刃：普攻（右键格，触屏上是 s1）三段连段
