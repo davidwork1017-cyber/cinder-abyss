@@ -142,6 +142,19 @@ const lvlFree = (fn) => async () => {
     await ev(() => G.debug.lvlFree(false)).catch(() => {});
   }
 };
+// loot-trim：精英 / 宝箱的装备件数是期望值（G.LOOT 的 n < 1，零头按几率）。要数「奖励掉了几件」的老步骤用它把件数定成整 1 件
+// （异兆按精英表掷 k 次就正好 k 件），断言照旧是确定的；步骤结束（含失败）换回原表
+const lootPin = (fn) => async () => {
+  await ev(() => {
+    window.__lootKeep = G.LOOT;
+    G.LOOT = Object.assign({}, G.LOOT, { elite: Object.assign({}, G.LOOT.elite, { n: 1 }), chest: Object.assign({}, G.LOOT.chest, { n: 1 }) });
+  });
+  try {
+    return await fn();
+  } finally {
+    await ev(() => { if (window.__lootKeep) G.LOOT = window.__lootKeep; window.__lootKeep = null; }).catch(() => {});
+  }
+};
 const sleep = (ms) => page.waitForTimeout(ms);
 // 等游戏主循环实际跑过 n 帧（无头软件渲染很慢，不能按固定时间等）
 const frames = (n) =>
@@ -1923,7 +1936,11 @@ async function mainBody() {
       // 离玩家远一点：掉落会散在落点 2.4 以内，太近会被自动拾取，下一步就找不到了
       G.spawnMob('husk', 7, 0, 1, { elite: true, awake: true });
       for (let i = 0; i < 3; i++) G.spawnMob('husk', 6, i - 1, 1, { awake: true });
-      const n = G.debug.killAll();
+      // loot-trim：精英的装备件数是期望值（G.LOOT.elite.n = 0.75，零头按几率），这里定成正好 1 件，只看「掉了、数据完整」
+      const LE = G.LOOT.elite;
+      G.LOOT.elite = Object.assign({}, LE, { n: 1 });
+      let n;
+      try { n = G.debug.killAll(); } finally { G.LOOT.elite = LE; }
       const kinds = {};
       for (const l of S.loot) kinds[l.kind] = (kinds[l.kind] || 0) + 1;
       const bad = S.loot.filter((l) => !l.label || /undefined|NaN/.test(l.label) || !/^#[0-9a-f]{6}$/i.test(l.color) || !l.mesh || !G.world.walkable(l.x, l.z, 0)).length;
@@ -1934,7 +1951,7 @@ async function mainBody() {
     });
     assert(r.n === 4 && r.alive === 0, 'killAll 应杀掉 4 只');
     assert(r.level === 1 && Math.abs(r.xp - 60) < 1e-6, '经验应为 10×3（精英）+ 10×3 = 60，实际 ' + r.xp);
-    assert(r.kinds.item >= 2 && r.kinds.cur >= 1 && r.kinds.support >= 1, '精英掉落不对：' + JSON.stringify(r.kinds));
+    assert(r.kinds.item >= 1 && r.kinds.cur >= 1 && r.kinds.support >= 1, '精英掉落不对（装备件数定成 1 件）：' + JSON.stringify(r.kinds));
     assert(r.bad === 0, '有 ' + r.bad + ' 个掉落物数据不完整');
     assert(r.left === 0, '尸体没有被移除');
     return '掉落 ' + JSON.stringify(r.kinds);
@@ -11749,7 +11766,8 @@ async function mainBody() {
         return out;
       });
       assert(r.dead && r.removed, '首领没有死亡或尸体没有移除');
-      assert(r.kinds.item >= 3 && r.kinds.cur >= 4 && r.kinds.skill >= 1 && r.kinds.support >= 1, '首领掉落不对：' + JSON.stringify(r.kinds));
+      // 技能宝石：本职业用不上的落地就是无铭技能宝石（class-d2），首杀另有保底的一颗无铭，所以「技能宝石或多出来的那颗无铭」算掉了
+      assert(r.kinds.item >= 2 && r.kinds.cur >= 4 && ((r.kinds.skill || 0) >= 1 || (r.kinds.blank || 0) >= (r.first ? 2 : 1)) && r.kinds.support >= 1, '首领掉落不对（loot-trim 起装备是保底 1 件稀有 + 1 件；技能宝石用不上的化为无铭）：' + JSON.stringify(r.kinds));
       assert(!r.first || r.kinds.blank >= 1, '首领首杀应必掉一颗无铭技能宝石：' + JSON.stringify(r.kinds));
       assert(r.rare && r.minRarity >= 1, '首领应至少掉 1 件稀有，其余至少魔法');
       assert(r.portal && r.portal.mesh && Math.abs(r.portal.x - r.bp.x) < 1e-6, '没有在场地中央生成传送门');
@@ -14621,16 +14639,17 @@ async function mainBody() {
       out.xpZone = +(G.killXp(Object.assign({}, sm, { horde: true, hordeK: 1.13 }), 9) / G.mobXp(9)).toFixed(4);
       out.xp = { horde: +(G.killXp(sm.horde ? sm : Object.assign({}, sm, { horde: true }), 9) / G.mobXp(9)).toFixed(4), plain: +(G.killXp(sm, 9) / G.mobXp(9)).toFixed(4), elite: +(G.killXp(Object.assign({}, sm, { elite: true, horde: false }), 9) / G.mobXp(9)).toFixed(4) };
       // 掉落几率：同一只怪带 / 不带 horde 各掷 N 次，比物品 / 通货 / 宝石的个数
-      const N = 40000, cnt = (horde) => {
+      const N = 40000, NH = 4, cnt = (horde, n = N) => {
         const c = { item: 0, cur: 0, gem: 0 }, s0 = G.spawnLoot, r0 = G.rollItem, c0 = G.rollCurrency;
         G.spawnLoot = (k) => { c[k === 'item' ? 'item' : k === 'cur' ? 'cur' : 'gem']++; return null; };
         G.rollItem = () => ({ rarity: 0 });
         G.rollCurrency = () => 'dust';
-        try { for (let i = 0; i < N; i++) G.dropLoot({ level: 9, x: 0, z: 0, elite: false, isBoss: false, horde }); } finally { G.spawnLoot = s0; G.rollItem = r0; G.rollCurrency = c0; }
+        try { for (let i = 0; i < n; i++) G.dropLoot({ level: 9, x: 0, z: 0, elite: false, isBoss: false, horde }); } finally { G.spawnLoot = s0; G.rollItem = r0; G.rollCurrency = c0; }
         return c;
       };
       out.lootPlain = cnt(false);
-      out.lootHorde = cnt(true);
+      out.lootHorde = cnt(true, NH * N); // loot-trim：打折后的物品几率只有 0.84 %，horde 这边抽 4 倍，抽样误差仍在 3 % 左右
+      out.NH = NH;
       sm.dead = true;
       G.world.removeEnt(sm.ent);
       G.state.enemies.splice(G.state.enemies.indexOf(sm), 1);
@@ -14657,8 +14676,8 @@ async function mainBody() {
     assert(!r.summon.horde && r.summon.full, '召唤 / 直接刷的怪不该打折：' + JSON.stringify(r.summon));
     assert(Math.abs(r.xpZone - r.B.mobXp * 1.13) < 1e-3 && Object.values(r.B.zoneK).every((k) => k > 0.8 && k < 1.25), '经验应再乘本区系数（各区系数在 0.8–1.25 之间）：' + JSON.stringify({ xpZone: r.xpZone, zoneK: r.B.zoneK }));
     assert(Math.abs(r.xp.horde - r.B.mobXp) < 1e-9 && r.xp.plain === 1 && r.xp.elite === 3 && r.B.mobXp > 0.3 && r.B.mobXp < 1, '经验：普通怪 ×mobXp、直接刷的 ×1、精英 ×3：' + JSON.stringify(r.xp));
-    // 期望个数：物品 0.14·N、通货 0.09·N；打折后的比例和倍率差 15% 以内（N = 40000 时抽样误差约 2–3%）
-    const rel = (k) => r.lootHorde[k] / r.lootPlain[k] / r.B.loot[k];
+    // 期望个数：物品 0.14·N、通货 0.09·N；打折后的比例和倍率差 15% 以内（N = 40000、horde 一边 4·N 时抽样误差约 2–3%）
+    const rel = (k) => r.lootHorde[k] / r.NH / r.lootPlain[k] / r.B.loot[k];
     assert(r.lootPlain.item > 5000 && r.lootPlain.item < 6200 && r.lootPlain.cur > 3200 && r.lootPlain.cur < 4000, '不打折的掉落几率应和原来一样（物品 14%、通货 9%）：' + JSON.stringify(r.lootPlain));
     assert(['item', 'cur', 'gem'].every((k) => Math.abs(rel(k) - 1) < 0.15) && r.B.loot.item < 1 && r.B.loot.cur < 1 && r.B.loot.gem < 1, '普通怪的掉落几率应按 G.BALANCE.loot 打折：' + JSON.stringify({ plain: r.lootPlain, horde: r.lootHorde, loot: r.B.loot }));
     // 同样的布局：怪群数不变，怪的总数约 ×1.25（随机取整的期望正好是倍率；站位半径跟着放大，几乎都摆得下）
@@ -14667,6 +14686,90 @@ async function mainBody() {
     // 多出来的人手只放轻怪：packSize = 1 时没有加出来的；1.25 时加出来的约占两成，其中一只巨躯 / 陨角兽 / 爆裂虫都没有
     assert(r.size1.extra === 0 && r.sizeK.extra >= r.sizeK.n * 0.12 && r.sizeK.heavy === 0, '怪群加人时多出来的应全是轻怪：' + JSON.stringify({ size1: r.size1, sizeK: r.sizeK }));
     return '普通 ' + r.cnt.horde + ' 只 / 精英 ' + r.cnt.elite + ' 只 · 经验 ×' + r.B.mobXp + ' · 掉落 物品 ×' + rel('item').toFixed(2) + ' 通货 ×' + rel('cur').toFixed(2) + '（相对倍率）· 人数 ' + r.size1.n + ' → ' + r.sizeK.n + '（×' + kN.toFixed(2) + '）· 加出来的 ' + r.sizeK.extra + ' 只（重手 ' + r.sizeK.heavy + '）';
+  });
+
+  // loot-trim：装备掉落的件数。不开区、不建掉落物：把 G.spawnLoot / G.rollItem 换成计数，按实测的整片清怪数逐只调 G.dropLoot。
+  // 击杀数是 loot-trim 在 map-big 合进来以后（main 3bcacd1）真实战斗清整片（层级 0，每片 3–6 个种子）量的均值：
+  // 灰烬荒原三片（熔岩原 / 焦木村 / 炉口关，前两片各有守关和支路的小首领）+ 其余四区（还是一整片）
+  await step('装备掉落件数（G.LOOT）：按实测击杀数固定种子模拟——灰烬荒原一整个区域（三片 + 小首领 + 首领）13–19 件、稀有 8.5–12.5 件且占六成以上、普通不到 2.5 件；其余各区一整片 4–7 件；异兆奖励每次不超过 2.2 件；渊印 Q +50 % 件数约 ×1.5、R +50 % 稀有变多；宝箱 / 精英 / 小首领 / 异兆奖励每次至少 1 颗通货；分解稀有物品另给微光尘', async () => {
+    const r = await ev(() => {
+      // [普通怪, 召唤小怪, 精英, 宝箱, 小首领, 首领]
+      const ASH = [[124, 0, 4.7, 4.2, 1.7, 0], [124, 0, 4.8, 4.7, 1.7, 0], [74, 0, 3.7, 2.5, 0, 1]];
+      const ZONE = { frost: [95, 11, 4.3, 3, 0, 1], storm: [89, 0, 5.3, 3, 0, 1], abyss: [88, 23, 5.3, 3, 0, 1], rift: [95, 0, 3.7, 3, 0, 1] };
+      const P = G.player, keep = { sp: G.spawnLoot, ri: G.rollItem, fr: G.fragSealDrop, rm: G.runMods, rar: P.S.rarity };
+      const miniRew = G.MINI_BOSS[Object.keys(G.MINI_BOSS)[0]].rew;
+      let bin = null;
+      G.spawnLoot = (kind, data) => {
+        if (bin) { if (kind === 'item') bin.r[data.rarity]++; else if (kind === 'cur') bin.cur++; else bin.gem++; }
+        return { kind, data };
+      };
+      G.rollItem = (il, rarity) => ({ rarity });
+      G.fragSealDrop = null;
+      P.S.rarity = 0;
+      const mods = (q, rr) => (G.runMods = Object.assign({}, keep.rm, { qty: q, rar: rr }));
+      const frac = (v) => Math.floor(v) + (Math.random() < v - Math.floor(v) ? 1 : 0);
+      // 一整片：K 是上面的一行，zid 定区域系数，lv 是这一片的怪物等级
+      const area = (K, zid, lv, b) => {
+        const zk = G.BALANCE.zoneK[zid] || 1, at = { level: lv, x: 0, z: 0 };
+        for (let i = 0; i < K[0]; i++) G.dropLoot(Object.assign({ horde: true, hordeK: zk }, at));
+        for (let i = 0; i < K[1]; i++) G.dropLoot(Object.assign({ summoned: true }, at));
+        for (let i = 0, n = frac(K[2]); i < n; i++) G.dropLoot(Object.assign({ elite: true }, at));
+        for (let i = 0, n = frac(K[3]); i < n; i++) G.dropLoot(Object.assign({ elite: true, chest: true }, at));
+        for (let i = 0, n = frac(K[4]); i < n; i++) { G.dropLoot(Object.assign({ elite: true, mini: {} }, at, { level: lv + 1 })); G.encReward(miniRew, lv + 1, 0, 0); }
+        if (K[5]) G.dropLoot(Object.assign({ isBoss: true }, at, { level: lv + 3 }));
+        return b;
+      };
+      const avg = (fn, runs, q, rr) => {
+        mods(q, rr);
+        const s = { N: 0, M: 0, R: 0 };
+        for (let k = 0; k < runs; k++) { const b = (bin = { r: [0, 0, 0], cur: 0, gem: 0 }); fn(b); bin = null; s.N += b.r[0]; s.M += b.r[1]; s.R += b.r[2]; }
+        for (const k of ['N', 'M', 'R']) s[k] = +(s[k] / runs).toFixed(2);
+        s.n = +(s.N + s.M + s.R).toFixed(2);
+        return s;
+      };
+      const ashRegion = (b) => ASH.forEach((K, a) => area(K, 'ash', 1 + a, b));
+      const out = { zones: {}, loot: JSON.parse(JSON.stringify(G.LOOT)) };
+      try {
+        out.ash = avg(ashRegion, 200, 0, 0);
+        for (const id in ZONE) { const z = G.ZONES.find((d) => d.id === id); out.zones[id] = avg(() => area(ZONE[id], id, z.level), 200, 0, 0); }
+        out.q = avg(ashRegion, 200, 0.5, 0);
+        out.rr = avg(ashRegion, 200, 0, 0.5);
+        mods(0, 0);
+        // 每一次都至少 1 颗通货（装备掷空了也不空手）；异兆奖励的装备件数
+        const cnt = (fn, n) => { let empty = 0, gear = 0; for (let i = 0; i < n; i++) { const b = (bin = { r: [0, 0, 0], cur: 0, gem: 0 }); fn(); bin = null; if (!b.cur) empty++; gear += b.r[0] + b.r[1] + b.r[2]; } return { empty, gear: +(gear / n).toFixed(2) }; };
+        out.chest = cnt(() => G.dropLoot({ level: 9, x: 0, z: 0, elite: true, chest: true }), 400);
+        out.elite = cnt(() => G.dropLoot({ level: 9, x: 0, z: 0, elite: true }), 400);
+        out.mini = cnt(() => G.dropLoot({ level: 9, x: 0, z: 0, elite: true, mini: {} }), 200);
+        out.enc = {};
+        const E = G.ENCOUNTERS;
+        for (const [k, rew] of [['guard', E.guard.rew], ['box', E.box.rew], ['boxFail', E.box.rewFail], ['ember', E.ember.rew], ['wanderer', E.wanderer.rew], ['trial', E.trial.rew], ['trialMid', E.trial.rewMid], ['echo', E.echo.rew]]) out.enc[k] = cnt(() => G.encReward(rew, 9, 0, 0), 200);
+      } finally {
+        bin = null;
+        G.spawnLoot = keep.sp;
+        G.rollItem = keep.ri;
+        G.fragSealDrop = keep.fr;
+        G.runMods = keep.rm;
+        P.S.rarity = keep.rar;
+      }
+      const rare = G.rollItem(9, 2, 'ring');
+      out.salv = { res: G.salvageResult(rare), exp: G.salvageExpect(rare), dust: G.SALVAGE_RARE_DUST };
+      return out;
+    });
+    const A = r.ash;
+    assert(A.n >= 13 && A.n <= 19 && A.R >= 8.5 && A.R <= 12.5 && A.R / A.n >= 0.6 && A.N < 2.5, '灰烬荒原一整个区域（三片 + 小首领 + 首领）应掉 13–19 件、稀有 8.5–12.5 件且占六成以上、普通不到 2.5 件：' + JSON.stringify(A));
+    for (const id in r.zones) {
+      const z = r.zones[id];
+      assert(z.n >= 4 && z.n <= 7 && z.R / z.n >= 0.55 && z.N < 1, id + ' 一整片应掉 4–7 件、稀有占五成半以上、普通不到 1 件：' + JSON.stringify(z));
+    }
+    const kq = r.q.n / A.n, kr = r.rr.R / A.R;
+    assert(kq > 1.35 && kq < 1.65, '渊印 Q +50 % 时装备件数应约 ×1.5：' + JSON.stringify({ base: A, q: r.q, kq }));
+    assert(kr > 1.2, '渊印 R +50 % 时稀有件数应明显变多：' + JSON.stringify({ base: A, rr: r.rr, kr }));
+    const encBad = Object.entries(r.enc).filter(([, v]) => v.empty || v.gear > 2.2);
+    assert(!encBad.length, '异兆奖励每次至少 1 颗通货、装备不超过 2.2 件：' + JSON.stringify(r.enc));
+    assert(r.chest.empty === 0 && r.elite.empty === 0 && r.mini.empty === 0, '宝箱 / 精英 / 小首领每次都应至少给 1 颗通货：' + JSON.stringify({ chest: r.chest, elite: r.elite, mini: r.mini }));
+    assert(Math.abs(r.chest.gear - r.loot.chest.n) < 0.12 && Math.abs(r.elite.gear - r.loot.elite.n) < 0.12 && Math.abs(r.mini.gear - r.loot.mini.n) < 0.12, '宝箱 / 精英 / 小首领的装备件数应约等于 G.LOOT 的期望值：' + JSON.stringify({ chest: r.chest, elite: r.elite, mini: r.mini, loot: r.loot }));
+    assert(r.salv.dust >= 1 && r.salv.res.dust === r.salv.dust && r.salv.exp.dust === r.salv.dust && r.salv.res.augment === 1, '分解稀有物品应另给微光尘（结果和期望一致）：' + JSON.stringify(r.salv));
+    return '灰烬荒原一整个区域 ' + A.n + ' 件（稀有 ' + A.R + '，普通 ' + A.N + '）· ' + Object.entries(r.zones).map(([id, z]) => id + ' ' + z.n).join(' / ') + ' · Q+50% ×' + kq.toFixed(2) + ' · R+50% 稀有 ×' + kr.toFixed(2) + ' · 异兆 ' + Object.entries(r.enc).map(([k, v]) => k + ' ' + v.gear).join(' ');
   });
 
   await step('词缀：物品等级 31 / 38 / 46 / 55 解锁第 7–10 阶，按同样的倍率接着涨（抗性 / 速度类放缓）；24 级以内的 6 阶不变；高阶词缀在物品详情里显示 T7–T10', async () => {
@@ -21672,7 +21775,7 @@ async function mainBody() {
     return r.map((o) => o.z + o.t + ':' + o.n + '只/' + o.on + '个').join(' ');
   });
 
-  await step('异兆「守隙」：房间清空才张开；站进圈开始，4 波 4 / 5 / 6 / 6 只 + 精英（层级 2 两只），同场 ≤ 8；离圈 5 秒后计时倒退，退到 0 再 6 秒失败；倒下失败；坚守 30 秒成功并掉落', async () => {
+  await step('异兆「守隙」：房间清空才张开；站进圈开始，4 波 4 / 5 / 6 / 6 只 + 精英（层级 2 两只），同场 ≤ 8；离圈 5 秒后计时倒退，退到 0 再 6 秒失败；倒下失败；坚守 30 秒成功并掉落', lootPin(async () => {
     await encKit();
     const r = await ev(() => {
       const S = G.state, P = G.player, out = {};
@@ -21733,13 +21836,13 @@ async function mainBody() {
     assert(r.sleep === 'sleep' && r.mobs0 === 0 && r.run === 'run', '守隙应在房间清空后才张开、走进圈开始：' + JSON.stringify(r));
     assert(r.st === 'done' && r.total === 4 + 5 + 6 + 6 + 2 && r.elites === 2, '守隙的波次不对（层级 2：21 只轻怪 + 2 精英）：' + JSON.stringify(r));
     assert(r.maxLive <= 8 && r.maxLive >= 6, '守隙同场应 ≤ 8：' + JSON.stringify(r));
-    assert(r.items >= 5, '守隙成功应掉落（精英表 2 次 + 1 件稀有）：' + JSON.stringify(r));
+    assert(r.items >= 3, '守隙成功应掉落（精英表 2 次 + 1 件稀有；loot-trim 起精英表每次 1 件，这一步定死）：' + JSON.stringify(r));
     assert(Math.abs(r.hold) < 0.05 && Math.abs(r.back - 0.75) < 0.1 && r.zero === 0 && r.stFail0 === 'run' && r.stFail === 'fail', '守隙离圈倒退 / 失败不对：' + JSON.stringify(r));
     assert(r.dead === 'fail', '守隙里倒下应失败：' + JSON.stringify(r));
     return '23 只（同场最多 ' + r.maxLive + '），离圈 6.5 秒倒退 ' + r.back + ' 秒';
-  });
+  }));
 
-  await step('异兆「缚匣」：走到跟前崩开锁链，3 只匣卫（普通怪 ×2.2 生命、经验权重 1.5）；25 秒内全杀是解缚（掉落多），超时是残缚', async () => {
+  await step('异兆「缚匣」：走到跟前崩开锁链，3 只匣卫（普通怪 ×2.2 生命、经验权重 1.5）；25 秒内全杀是解缚（掉落多），超时是残缚', lootPin(async () => {
     await encKit();
     const r = await ev(() => {
       const S = G.state, out = {};
@@ -21779,10 +21882,10 @@ async function mainBody() {
     });
     assert(r.idle === 'idle' && r.run === 'run' && r.n === 3, '缚匣应走到跟前才崩开、刷 3 只匣卫：' + JSON.stringify(r));
     assert(Math.abs(r.hpK - 2.2) < 0.02 && Math.abs(r.xpK - 0.75) < 0.02, '匣卫的生命 / 经验倍率不对（层级 0：权重 1.5 × 层级 0 的 0.5）：' + JSON.stringify(r));
-    assert(r.st === 'done' && r.how === 'free' && r.items >= 4, '25 秒内全杀应是解缚（精英表掷 2 次）：' + JSON.stringify(r));
-    assert(r.late0 === 'run' && r.late === 'late' && r.lateItems >= 2 && r.lateItems < r.items + 4, '超时应是残缚（只掷 1 次）：' + JSON.stringify(r));
+    assert(r.st === 'done' && r.how === 'free' && r.items >= 2, '25 秒内全杀应是解缚（精英表掷 2 次，每次 1 件）：' + JSON.stringify(r));
+    assert(r.late0 === 'run' && r.late === 'late' && r.lateItems >= 1 && r.lateItems < r.items + 2, '超时应是残缚（只掷 1 次，1 件）：' + JSON.stringify(r));
     return '解缚 ' + r.items + ' 件，残缚 ' + r.lateItems + ' 件';
-  });
+  }));
 
   await step('异兆「游荡者」：在巡逻段两个房间之间来回走、拴在里面；钩链打中拽 4 m、遇墙停；图腾立着时减伤 40%；分身随本体一起散；燃烧地面最多 10 块；击杀掉落', async () => {
     await encKit();
@@ -21933,7 +22036,7 @@ async function mainBody() {
     assert(Math.abs(r.hook - 4) < 0.01 && r.wallHook < 1.0, '钩链应拽 4 m、遇墙停：' + JSON.stringify(r));
     assert(r.tele === '11×1.4@0.85' && r.pulled > 3, '钩链的预警 / 打中拽人不对：' + JSON.stringify(r));
     assert(r.totems === 2 && r.dr === 0.4 && Math.abs(r.regen - 0.01) < 0.002 && r.dr2 === 0, '灰誓者的图腾 / 减伤 / 回血不对：' + JSON.stringify(r));
-    assert(r.clones === 1 && r.cloneHp === 0.3 && r.cloneXp === 0 && r.cloneGone && r.mirrorSt === 'done' && r.items >= 3, '镜影客的分身 / 击杀结算不对：' + JSON.stringify(r));
+    assert(r.clones === 1 && r.cloneHp === 0.3 && r.cloneXp === 0 && r.cloneGone && r.mirrorSt === 'done' && r.items >= 1, '镜影客的分身 / 击杀结算不对（游荡者的奖励 loot-trim 起是 1 件）：' + JSON.stringify(r));
     assert(r.cinders0 === 6 && r.cinders === 10 && r.ring === 8, '拖烬者的燃烧地面上限 / 烬环不对：' + JSON.stringify(r));
     return r.name + '，钩链 ' + r.hook + ' m（遇墙 ' + r.wallHook + ' m）';
   });
@@ -22125,7 +22228,7 @@ async function mainBody() {
     assert(r.outside && r.idle === 'idle' && r.doorway === 'idle' && r.run === 'run' && r.w1 === 5, '试锋应跨过门口的符文才开始（门洞里不算）、第一波 5 只：' + JSON.stringify(r));
     assert(r.leash, '试锋的怪应拴在小室里：' + JSON.stringify(r));
     // 「上」档奖励 rew.rare = 2：奖励那一下至少掉 2 件稀有（中档只有 1 件）；原来的 items >= 3 要靠 17 只怪 / 渊契再随机多掉一件，随机序列一变就不成立
-    assert(r.waves.join(',') === '5,11,17,17' && r.elites === 2 && r.st === 'done' && r.how === 'top' && r.rewItems >= 2 && r.items >= r.rewItems, '试锋的波次 / 评级不对：' + JSON.stringify(r));
+    assert(r.waves.join(',') === '5,11,17,17' && r.elites === 2 && r.st === 'done' && r.how === 'top' && r.rewItems >= 1 && r.items >= r.rewItems, '试锋的波次 / 评级不对（loot-trim 起「上」给 1 件稀有）：' + JSON.stringify(r));
     assert(r.quit0 === 'run' && r.quit === 'quit' && r.gone, '离开小室超过 4 秒应弃权、怪散掉：' + JSON.stringify(r));
     return '波次 ' + r.waves.join(' → ') + '，评级 ' + r.how;
   });
@@ -22385,11 +22488,11 @@ async function mainBody() {
     });
     assert(r.sleep === 'sleep' && r.spawned && r.bossSame, '残影应在房间清空后浮现、不改 G.state.boss：' + JSON.stringify(r));
     assert(Math.abs(r.hpK - 0.35) < 0.01 && r.lv === 2 && r.pats && r.leash && r.awake && !r.rage, '残影的数值 / 招式 / 拴绳 / 狂暴不对：' + JSON.stringify(r));
-    assert(r.st === 'done' && !r.portal && r.kills && r.items >= 2, '残影的击杀结算不对：' + JSON.stringify(r));
+    assert(r.st === 'done' && !r.portal && r.kills && r.items >= 1, '残影的击杀结算不对（loot-trim 起只给 1 件稀有）：' + JSON.stringify(r));
     return '残影生命 ×' + r.hpK + '，掉落 ' + r.items + ' 件';
   });
 
-  await step('异兆「落烬」：房间清空后摸烬核开始；余烬预警同时 ≤ 3 个，打怪 ×3；4 块烬晶全打碎判成功并掉落；超时失败', async () => {
+  await step('异兆「落烬」：房间清空后摸烬核开始；余烬预警同时 ≤ 3 个，打怪 ×3；4 块烬晶全打碎判成功并掉落；超时失败', lootPin(async () => {
     await encKit();
     const r = await ev(() => {
       const S = G.state, P = G.player, out = {};
@@ -22458,9 +22561,9 @@ async function mainBody() {
     assert(r.sleep === 'sleep' && r.open === 'open' && r.run === 'run' && r.shards === 4, '落烬应清空房间后摸烬核开始、立 4 块烬晶：' + JSON.stringify(r));
     assert(r.maxTele >= 1 && r.maxTele <= 3, '余烬预警同时应 ≤ 3：' + JSON.stringify(r));
     assert(r.drops.length >= 1 && r.drops.every((d) => d >= 1 && Math.abs(d - Math.round(d)) < 1e-6), '余烬打怪应是 3 倍小怪一击，每一下都是整数团、没有别的伤害：' + JSON.stringify(r));
-    assert(r.st === 'done' && r.items >= 4 && r.late === 'fail' && r.gone, '落烬的成功 / 超时不对：' + JSON.stringify(r));
+    assert(r.st === 'done' && r.items >= 2 && r.late === 'fail' && r.gone, '落烬的成功 / 超时不对（精英表 2 次，每次 1 件）：' + JSON.stringify(r));
     return '预警最多 ' + r.maxTele + ' 个，打怪 ' + r.mobHit + ' 倍一击';
-  });
+  }));
 
   await step('异兆小地图：进区就画灰色六边形，走到 24 m 内换成这一种的图标（祈坛：青边的祈坛像素图标），用过之后变暗', async () => {
     await encKit();
@@ -23855,7 +23958,7 @@ async function mainBody() {
     assert(r.spawned && r.gone && !r.crossed, '投射物应在假墙前销毁：' + JSON.stringify(r));
   });
 
-  await step('宝箱：走过去自动打开，掉落约等于一只精英，只开一次；小地图上是宝箱图标（暗铜色细边），打开后换成变暗的那个', async () => {
+  await step('宝箱：走过去自动打开，掉落约等于一只精英，只开一次；小地图上是宝箱图标（暗铜色细边），打开后换成变暗的那个', lootPin(async () => {
     await ev(() => T.lane());
     const r = await ev(() => {
       const P = G.player, S = G.state, W = G.world;
@@ -23898,11 +24001,11 @@ async function mainBody() {
       return { open0, still, open: c.open, items, cur, again, stats: S.stats.chests, before, after };
     });
     assert(!r.open0 && !r.still && r.open, '宝箱应在走到跟前时才打开：' + JSON.stringify(r));
-    assert(r.items === 2 && r.cur >= 1, '宝箱掉落应和精英一样（2 件装备 + 至少 1 个通货）：' + JSON.stringify(r));
+    assert(r.items === 1 && r.cur >= 1, '宝箱掉落：装备按 G.LOOT.chest（这一步定成 1 件）+ 至少 1 个通货：' + JSON.stringify(r));
     assert(r.again && r.stats === 1, '打开过的宝箱不应再掉东西：' + JSON.stringify(r));
     assert(r.before.id === 'chest' && r.after.id === 'chest_open' && r.after.lum < r.before.lum * 0.8, '小地图上应是宝箱图标、打开后换成变暗的那个：' + JSON.stringify({ before: r.before, after: r.after }));
     return '掉落 ' + r.items + ' 件装备 + ' + r.cur + ' 个通货';
-  });
+  }));
 
   await step('宝箱：点一下也能打开（7 m 以内，不同时施法），远了提示走近；附近没有掉落时 F 键打开最近的宝箱', async () => {
     // zones-polish 加：点击打开和点掉落名牌一样
@@ -24505,7 +24608,7 @@ async function mainBody() {
     assert(r.draws === 0 && r.vis === 0 && r.restoreFail === 0 && r.restored, '刷小首领不该取全局随机数 / 画面代码不该取 Math.random：' + JSON.stringify(r));
     assert(r.same, '换一串全局随机数刷出来的小首领应一模一样：' + JSON.stringify(r));
     assert(r.spot && r.outside === 0, '小首领应拴在自己的场子里：' + JSON.stringify(r));
-    assert(r.items >= 2 && r.rare >= 1 && r.ilvl && r.done, '击败应掉精英的东西 + 必定一件稀有（物品等级 = 它的等级），场子记为打完：' + JSON.stringify(r));
+    assert(r.items >= 1 && r.rare >= 1 && r.ilvl && r.done, '击败应掉精英的东西 + 必定一件稀有（物品等级 = 它的等级；loot-trim 起精英表的装备件数按 G.LOOT.mini），场子记为打完：' + JSON.stringify(r));
     return r.name + '：' + r.spawnD + ' m 刷出，拴绳内最远 ' + r.maxD + ' m，掉 ' + r.items + ' 件（稀有 ' + r.rare + '）';
   });
   // map-big：出口（spec.exit）。守关的小首领倒下前出口广场空着；倒下后中间开传送门，走进去到下一片（同一层、同一次的印）；
@@ -26460,11 +26563,18 @@ async function itemLevelSteps() {
           }
           return orig.apply(this, arguments);
         };
+        // loot-trim：这一步看的是每件掉落的等级要求，不是件数。打怪时临时换回改之前的件数（精英 / 宝箱 / 小首领 2 件、首领 1 + 2 件、
+        // 普通怪物品 0.38），16 个区样本够多、每区都有掉落；稀有度和物品等级的规则不变
+        const LK = { L: G.LOOT, item: G.BALANCE.loot.item }, old = { n: 2, rar: 2 };
+        G.LOOT = Object.assign({}, G.LOOT, { elite: old, chest: old, mini: old, boss: { n: 2, rar: 1 } });
+        G.BALANCE.loot.item = 0.38;
         try {
           const list = G.state.enemies.filter((e) => !e.dead).sort((a, b) => (a.isBoss - b.isBoss) || (a.level - b.level));
           for (const e of list) G.killEnemy(e);
         } finally {
           G.spawnLoot = orig;
+          G.LOOT = LK.L;
+          G.BALANCE.loot.item = LK.item;
         }
         T.clearLoot();
         S.bag.length = 0;
@@ -26477,7 +26587,7 @@ async function itemLevelSteps() {
     await ev(() => { G.enterZone(0, 0); G.holdSave(false); localStorage.clear(); });
     const bad = rows.filter((r) => r.bad.length);
     const n = rows.reduce((a, r) => a + r.n, 0);
-    assert(n > 100 && rows.every((r) => r.n > 0), '每个区域都应掉装备：' + rows.map((r) => r.zl + ':' + r.n).join(' '));
+    assert(n > 100 && rows.every((r) => r.n > 0), '每个区域都应掉装备（打怪时用改之前的件数）：' + rows.map((r) => r.zl + ':' + r.n).join(' '));
     assert(!bad.length, '正常升级时不该掉出穿不上的装备：' + JSON.stringify(bad.map((r) => ({ zl: r.zl, bad: r.bad.slice(0, 4) }))));
     return n + ' 件掉落都穿得上；每区最小余量（角色等级 − 需要等级）' + rows.map((r) => r.zl + ':' + r.minMargin).join(' ') + '；清完等级 ' + rows.map((r) => r.exit).join('/');
   });
@@ -27067,7 +27177,19 @@ async function classSteps() {
     const a = await ev(dropSeq);
     await page.goto(GAME_URL);
     await install();
-    const b = await ev(dropSeq);
+    // loot-trim 改了掉落的件数（G.LOOT / G.BALANCE.loot.item），这一步守的是「职业不改没有职业的存档的掉落」：
+    // 现在这边换回改之前的数值（精英 2 件 × 2、普通怪物品 0.38、不砍普通），取随机数的顺序和次数就和改之前逐位一样，再和旧版本比
+    await ev(() => {
+      window.__lootOld = { L: G.LOOT, item: G.BALANCE.loot.item };
+      G.LOOT = Object.assign({}, G.LOOT, { elite: { n: 2, rar: 2 }, normCut: null });
+      G.BALANCE.loot.item = 0.38;
+    });
+    let b;
+    try {
+      b = await ev(dropSeq);
+    } finally {
+      await ev(() => { const k = window.__lootOld; if (k) { G.LOOT = k.L; G.BALANCE.loot.item = k.item; } window.__lootOld = null; }).catch(() => {});
+    }
     const cls = await ev(() => G.save.cls === undefined && !('clsLock' in G.save));
     assert(cls, '测试 harness 的存档不该有职业字段');
     assert(a.n === b.n && a.n > 1000, 'Math.random 调用次数变了：main ' + a.n + ' / 现在 ' + b.n);
