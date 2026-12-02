@@ -2793,7 +2793,7 @@
       const iconsBusy = !!(G.icons && G.icons.ready && !G.icons.ready());
       if ((calmFor >= 3 && !iconsBusy) || ++waited >= 60) {
         G.assets.need(nx.packs);
-        mobNeed(defMobKinds(nd)); // monsters-ai：下一区的新怪也一起预取
+        zoneMobNeed(nd); // monsters-ai：下一区的新怪也一起预取
       }
       else setTimeout(tick, 1000);
     };
@@ -11931,7 +11931,7 @@
       prefetchNext(def);
     }
     if (gx && !withProps) requestZoneAssets(zone, gx);
-    mobNeed(defMobKinds(def)); // monsters-ai：这一区会刷的新怪的包（没有新怪的区什么也不要）
+    zoneMobNeed(def); // monsters-ai：这一区会刷的新怪的包（没有新怪的区什么也不要）
 
     vrSection(10); // 外观随机序列按段重新起头（见 withVisualRandom）
     // 各区自己的布景（B 阶段在 ZONE_TERRAIN[id].dress 里写）
@@ -19849,6 +19849,13 @@
     return out;
   }
   W.defMobKinds = defMobKinds;
+  // 进区 / 预取下一区时按区要新怪包；记下要过的区（测试用 W.mobZones：哪些新怪包是因为进过 / 预取过哪个区才载的）
+  const mobZones = [];
+  function zoneMobNeed(def) {
+    if (def && mobZones.indexOf(def.id) < 0) mobZones.push(def.id);
+    return mobNeed(defMobKinds(def));
+  }
+  W.mobZones = () => mobZones.slice();
   W.mobKinds = () => Object.keys(AI_MOB);
   // 测试用：这一种两档模型的三角形数和骨骼（包要先到；会把两档都解析一遍）
   W.mobModelInfo = (k) => {
