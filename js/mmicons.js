@@ -247,7 +247,7 @@
     return '<i class="mm-ico" style="width:' + a[2] * 2 + 'px;height:' + a[3] * 2 + 'px;background-position:-' + a[0] * 2 + 'px -' + a[1] * 2 + 'px"></i>';
   }
   const LEGEND = [
-    ['hero', '你：金色小箭头指着你面朝的方向'],
+    ['hero', '你：白边圆框，伸出来的金色小箭头指着你面朝的方向'],
     ['boss_golem', '首领：带三齿王冠，每个首领各是自己的样子'],
     ['gate_ash_smith', '小首领：一齿王冠；出口前守关的两齿，打倒了变暗'],
     ['elite_husk', '精英：金边'],

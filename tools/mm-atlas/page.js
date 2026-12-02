@@ -17,7 +17,7 @@
     0x5e4a52, 0x8c7472,
   ].map((h) => [(h >> 16) & 255, (h >> 8) & 255, h & 255]);
   const INK = [21, 13, 9];
-  const RIM = { red: [224, 64, 74], gold: [255, 204, 77], green: [95, 224, 122], cyan: [95, 224, 240], purple: [176, 138, 224], grey: [184, 184, 184] };
+  const RIM = { white: [255, 246, 228], red: [224, 64, 74], gold: [255, 204, 77], green: [95, 224, 122], cyan: [95, 224, 240], purple: [176, 138, 224], grey: [184, 184, 184] };
   const DIMRIM = [110, 104, 112];
   const BACK = [28, 23, 34];
   const hex = (s) => [parseInt(s.slice(1, 3), 16), parseInt(s.slice(3, 5), 16), parseInt(s.slice(5, 7), 16)];
@@ -344,7 +344,8 @@
     const g = c.getContext('2d'), m = (N * S) / 2, R = (N / 2 - 0.6) * S;
     g.fillStyle = '#fff';
     g.beginPath();
-    if (shape === 'hex') for (let i = 0; i < 6; i++) { const a = (i * Math.PI) / 3 + Math.PI / 6; i ? g.lineTo(m + R * Math.cos(a), m + R * Math.sin(a)) : g.moveTo(m + R * Math.cos(a), m + R * Math.sin(a)); }
+    if (shape === 'disc') g.arc(m, m, R, 0, Math.PI * 2);
+    else if (shape === 'hex') for (let i = 0; i < 6; i++) { const a = (i * Math.PI) / 3 + Math.PI / 6; i ? g.lineTo(m + R * Math.cos(a), m + R * Math.sin(a)) : g.moveTo(m + R * Math.cos(a), m + R * Math.sin(a)); }
     else { const r = R * 0.3, w = R, h = R * 0.86; g.roundRect(m - w, m - h, 2 * w, 2 * h, r); }
     g.closePath();
     g.fill();
@@ -463,7 +464,8 @@
       if (cnt < n) notes.push(id + '：只有 ' + cnt + ' 个像素');
       tiles[id] = compose(sp, colourise(sp, o), o);
     };
-    await make('hero', 'player', spec.hero.n, { rim: 'gold', gain: spec.hero.gain });
+    // 你：全图唯一的圆框（暗底 + 1 px 白边），一眼就能找到；朝向小箭头在 world.js 里贴着圆框画
+    await make('hero', 'player', spec.hero.n, { rim: 'white', frame: 'disc', N: spec.hero.N || 15, gain: spec.hero.gain });
     for (let d = 0; d < 8; d++) tiles['chev_' + ['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw'][d]] = chevron(d, 9);
     for (const k in spec.mobs) {
       const o = spec.mobs[k];

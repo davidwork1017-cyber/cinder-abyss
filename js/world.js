@@ -33885,6 +33885,7 @@
   // 图集（js/assets/mm-atlas.js）没好时画 js/mmicons.js 的矢量图形。不分配：队列的项和参数对象都复用；不取随机数
   const MM_NEAR = 40; // 小怪只画这么近的（米）
   const MM_LEAD = { lead: true }, MM_DIM = { dim: true };
+  const MM_LAYER = { elite: 1, mini: 2, boss: 3 }; // 画的先后（其余 0）
   const MM_EV = {}; // 异兆矢量图形的参数：kind → [平时, 用过]
   const MMQ = { n: 0, list: [], drawn: [], nd: 0, clip: { x0: 0, y0: 0, x1: 0, y1: 0 }, face: { face: 0 } };
   const MMID = {}; // 'elite_' + 种类 这类 id 记下来，每帧不拼字符串
@@ -33952,24 +33953,31 @@
     c.y0 = fy + my * k;
     c.x1 = c.x0 + S * k;
     c.y1 = c.y0 + S * k;
+    // 分层画：宝箱 / 异兆 / 传送门 → 精英 → 小首领 → 首领（重要的压在上面；主线记号和你在这之后画）
     for (let i = 0; i < MMQ.n; i++) {
-      const q = MMQ.list[i], x = fx + q.x * k, y = fy + q.y * k;
-      mmDrawn(i, q.id, x, y);
-      if (!MI) continue;
-      if (!MI.sprite(g, q.id, x, y, IL.d, c)) {
-        if (x < c.x0 - 2 || x > c.x1 + 2 || y < c.y0 - 2 || y > c.y1 + 2) continue;
-        MI.glyph(g, q.glyph, x, y, q.a);
-      }
-      if (q.a === MM_LEAD) {
-        // 渊印「领群」的精英：图标外面一圈橙环
-        g.strokeStyle = 'rgba(0,0,0,0.8)';
-        g.lineWidth = 3;
-        g.beginPath();
-        g.arc(x, y, 9.5, 0, TAU);
-        g.stroke();
-        g.strokeStyle = '#ff9a3c';
-        g.lineWidth = 1.2;
-        g.stroke();
+      const q = MMQ.list[i];
+      mmDrawn(i, q.id, fx + q.x * k, fy + q.y * k);
+    }
+    for (let ly = 0; ly < 4; ly++) {
+      for (let i = 0; i < MMQ.n; i++) {
+        const q = MMQ.list[i], x = fx + q.x * k, y = fy + q.y * k;
+        if ((MM_LAYER[q.glyph] || 0) !== ly) continue;
+        if (!MI) continue;
+        if (!MI.sprite(g, q.id, x, y, IL.d, c)) {
+          if (x < c.x0 - 2 || x > c.x1 + 2 || y < c.y0 - 2 || y > c.y1 + 2) continue;
+          MI.glyph(g, q.glyph, x, y, q.a);
+        }
+        if (q.a === MM_LEAD) {
+          // 渊印「领群」的精英：图标外面一圈橙环
+          g.strokeStyle = 'rgba(0,0,0,0.8)';
+          g.lineWidth = 3;
+          g.beginPath();
+          g.arc(x, y, 9.5, 0, TAU);
+          g.stroke();
+          g.strokeStyle = '#ff9a3c';
+          g.lineWidth = 1.2;
+          g.stroke();
+        }
       }
     }
     MMQ.nd = MMQ.n;
@@ -34381,8 +34389,11 @@
       // 你：主角的像素图标 + 朝向小箭头（图集没好时是矢量箭头），最后画
       const ppx = fx + X(P.x) * k, ppy = fy + Z(P.z) * k, MI = G.mmIcons;
       if (P.dead) ig.globalAlpha = 0.5;
-      if (MI && MI.sprite(ig, 'hero', ppx, ppy, IL.d, MMQ.clip)) MI.chevron(ig, ppx, ppy, P.face || 0, IL.d, 11, MMQ.clip);
-      else if (MI) MI.glyph(ig, 'player', ppx, ppy, mmFace(P.face || 0));
+      // 朝向小箭头先画、压在圆框下面：只露出框外的那一截，看着是从框上伸出来的
+      if (MI && MI.ready() && MI.has('hero')) {
+        MI.chevron(ig, ppx, ppy, P.face || 0, IL.d, 9, MMQ.clip);
+        MI.sprite(ig, 'hero', ppx, ppy, IL.d, MMQ.clip);
+      } else if (MI) MI.glyph(ig, 'player', ppx, ppy, mmFace(P.face || 0));
       ig.globalAlpha = 1;
       mmDrawn(MMQ.n, 'hero', ppx, ppy);
       mmTip(g);
