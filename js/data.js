@@ -2431,7 +2431,7 @@
     // 余烬口：一道崖壁只留一个关口，满地余烬口（vents，按周期喷火，world.js abyssTick）；渊心台：短短一段地形，过石桥是悬在深渊上的首领场地（arenaGap 拉长那座桥）。
     // vents：world.js 的 ZONE_TERRAIN.abyss.openSpec 按它在可走格子里撒余烬口（n 个、半径 r）
     abyss: {
-      xpK: 0.28, braid: 2, deadMax: 1,
+      xpK: 0.28, braid: 2, deadMax: 1, cpoly: false, // cpoly: false：格子外面也按真实距离算（cpoly 在外面只是下界，网格深处停在 -4，和精确 sd 差出精修带宽）
       areas: [
         {
           key: 'ledge', name: '崖路', lv: 0,
