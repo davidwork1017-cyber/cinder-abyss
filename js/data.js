@@ -2433,13 +2433,13 @@
     // frost（P2）
     // 雷鸣遗迹（p2-storm）
     storm_keeper: {
-      name: '守枢人', base: 'brute', lv: 1, title: 'oath', size: 1.25, hp: 2.4, dmg: 1.1, poise: 2, xpW: 6,
-      slam: { every: 5.5, r: 3.2, warn: 1.1, dmg: 1.4, on: 'self', off: 2.2, reach: 7 },
+      name: '守枢人', base: 'brute', lv: 1, title: 'chain', size: 1.25, hp: 1.0, dmg: 0.75, poise: 2, xpW: 6,
+      slam: { every: 5.5, r: 3.2, warn: 1.1, dmg: 1.3, on: 'self', off: 2.2, reach: 7 },
       combo: { at: [0.4], n: 3, r: 2.4, warn: 1.0, gap: 0.35, step: 2.8, dmg: 0.9 },
-      rew: { rare: 1, cur: 1 }, line: '立图腾护身回血，隔一会儿砸地；四成血连砸三下。',
+      rew: { rare: 1, cur: 1 }, line: '甩钩链把人拽到跟前，隔一会儿砸地；四成血连砸三下。',
     },
     storm_alpha: {
-      name: '雷鬣头狼', base: 'stormhyena', lv: 1, title: 'mirror', size: 1.5, hp: 5.0, dmg: 0.9, poise: 2, xpW: 6,
+      name: '雷鬣头狼', base: 'stormhyena', lv: 1, title: 'mirror', size: 1.5, hp: 5.0, dmg: 0.9, poise: 3, xpW: 6,
       slam: { every: 6, r: 2.8, warn: 1.1, dmg: 1.2, on: 'target', reach: 10 },
       combo: { at: [0.5], n: 3, r: 2.2, warn: 1.0, gap: 0.35, step: 2.6, dmg: 0.8 },
       rew: { rare: 1, cur: 1 }, line: '扑得快，往人脚下落雷；掉血会分出幻影。',
