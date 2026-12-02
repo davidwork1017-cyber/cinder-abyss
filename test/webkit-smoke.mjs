@@ -1138,6 +1138,115 @@ await step('旋转横屏 · 主屏幕 App · 可见区（rot-safe）：iPhone 17
   return out.join('，') + '；HUD 都在可见区里，设备信息点得开';
 });
 
+// minimap-v2：旋转横屏的主屏幕 App 里，小地图框缩到 110 px，图标不跟着缩（1 个图标像素 = 1 个 CSS 像素、和图集逐像素对得上）、整个在框里；
+// 按住小地图上的图标 0.42 秒以上，框左边写出它是什么，松手就没了
+await step('小地图图标 · 旋转横屏（minimap-v2）：iPhone 17 Pro 402×874 cw 主屏幕 App——精英、宝箱、传送门、首领和你的图标按原大画在 110 px 的框里（和图集逐像素对得上，不出框）；按住图标出名字、松手收起', async () => {
+  const dev = MOBILE_DEFAULT, c = await standaloneContext(browser, dev, { rot: 'cw' });
+  const errs = [];
+  try {
+    const p = await c.newPage();
+    p.on('pageerror', (e) => errs.push('pageerror: ' + (e.stack || e.message)));
+    p.on('response', (r) => {
+      if (r.status() >= 400) errs.push('HTTP ' + r.status() + ' ' + r.url());
+    });
+    const pev = (f, a) => p.evaluate(f, a);
+    const ready = () => p.waitForFunction(() => window.G && G.ui && G.ui.titleOn && G.ui.titleOn() && document.getElementById('title').classList.contains('ready'), null, { timeout: 120000 });
+    await launch(p, dev, async () => {
+      await p.goto(GAME_URL);
+      await ready();
+    });
+    await pev(() => {
+      const x = G.newClassSave('hunt');
+      x.level = 7;
+      x.seenHelp = x.seenStory = true;
+      localStorage.setItem('cinder-abyss-save-v1', JSON.stringify(x));
+      localStorage.setItem(G.touch.keys.HINT_KEY, '1');
+    });
+    await launch(p, dev, async () => {
+      await p.reload();
+      await ready();
+    });
+    await pev(() => G.ui.hideTitle());
+    await p.waitForFunction(() => G.state && G.state.zone && G.mmIcons && (G.mmIcons.load(), G.mmIcons.ready()), null, { timeout: 60000 });
+    const r = await pev(async () => {
+      const W = G.world, MI = G.mmIcons, S = G.state, P = G.player, zn = W.zone, out = { bad: [] };
+      G.debug.hold(true);
+      const A = MI.atlas(), im = new Image();
+      im.src = A.src;
+      await im.decode();
+      const ac = document.createElement('canvas');
+      ac.width = A.w;
+      ac.height = A.h;
+      const ag = ac.getContext('2d');
+      ag.drawImage(im, 0, 0);
+      const AP = ag.getImageData(0, 0, A.w, A.h).data, dpr = W.viewSize().ov[0] / G.viewW();
+      const s = W.minimapInfo().s, k = W.mmTouch.k, at = (dx, dy) => ({ x: P.x + dx / s / k, z: P.z + dy / s / k }); // dx / dy：画面上离你多少像素
+      const es = S.enemies.filter((e) => !e.dead && !e.isBoss && !e.mini);
+      for (const e of es) e.awake = false;
+      const el = es[0];
+      Object.assign(el, at(-30, -28), { awake: true, elite: true, leader: false });
+      if (S.boss) Object.assign(S.boss, at(30, -30), { dead: false });
+      S.portal = at(32, 22);
+      zn.chests.push(Object.assign({ open: false, room: 0, ang: 0 }, at(-30, 26)));
+      G.questTarget = () => null;
+      W.render();
+      const I = W.minimapIcons();
+      out.ids = I.list.map((d) => d.id);
+      out.clip = I.clip;
+      out.k = k;
+      for (const want of ['elite_' + el.type, 'chest', 'portal', 'hero'].concat(S.boss ? ['boss_' + S.boss.bossKind] : [])) if (out.ids.indexOf(want) < 0) out.bad.push('没画 ' + want);
+      for (const d of I.list) {
+        const a = A.map[d.id];
+        if (!a) continue;
+        const x0 = Math.round((d.x - a[4]) * dpr) / dpr, y0 = Math.round((d.y - a[5]) * dpr) / dpr;
+        if (x0 < I.clip.x0 - 0.5 || y0 < I.clip.y0 - 0.5 || x0 + a[2] > I.clip.x1 + 0.5 || y0 + a[3] > I.clip.y1 + 0.5) out.bad.push(d.id + ' 出了框');
+        let n = 0, ok = 0;
+        for (let j = 0; j < a[3]; j++)
+          for (let i = 0; i < a[2]; i++) {
+            const q = ((a[1] + j) * A.w + a[0] + i) * 4;
+            if (AP[q + 3] < 250 || (i + j) % 3) continue;
+            const px = W.minimapPixel(x0 + i + 0.5, y0 + j + 0.5);
+            n++;
+            if (Math.abs(px[0] - AP[q]) + Math.abs(px[1] - AP[q + 1]) + Math.abs(px[2] - AP[q + 2]) < 40) ok++;
+          }
+        if (n && ok / n < 0.6) out.bad.push(d.id + ' 和图集对不上 ' + (ok / n).toFixed(2));
+      }
+      const e0 = I.list.find((d) => d.id === 'elite_' + el.type);
+      out.press = e0 ? G.toScreen(e0.x, e0.y) : null;
+      out.name = G.MOBS[el.type].name;
+      return out;
+    });
+    const bad = r.bad.slice();
+    // 按住精英的图标（合成触摸事件：WebKit 只有 tap）
+    if (r.press) {
+      const touchAt = (type) =>
+        pev(([type, x, y]) => {
+          const n = document.getElementById('gl');
+          const pt = { identifier: 9, target: n, clientX: x, clientY: y, pageX: x, pageY: y };
+          const evn = new Event(type, { bubbles: true, cancelable: true });
+          Object.defineProperty(evn, 'changedTouches', { value: [pt] });
+          Object.defineProperty(evn, 'touches', { value: type === 'touchend' ? [] : [pt] });
+          n.dispatchEvent(evn);
+        }, [type, r.press.x, r.press.y]);
+      await touchAt('touchstart');
+      await p.waitForTimeout(150);
+      const early = await pev(() => (G.world.render(), G.world.minimapIcons().tip));
+      await p.waitForTimeout(500);
+      const held = await pev(() => (G.world.render(), { tip: G.world.minimapIcons().tip }));
+      await touchAt('touchend');
+      const after = await pev(() => (G.world.render(), G.world.minimapIcons().tip));
+      if (early) bad.push('还没按满就出了名字：' + early);
+      if (!held.tip || !/^elite_/.test(held.tip)) bad.push('按住精英的图标没出名字：' + JSON.stringify(held));
+      if (after) bad.push('松手后名字没收起：' + after);
+    } else bad.push('没找到精英图标的位置');
+    if (errs.length) bad.push('页面报错：' + errs.join(' | '));
+    assert(!bad.length, bad.join('；') + ' ' + JSON.stringify({ ids: r.ids, k: r.k }));
+    return '框 ' + Math.round(r.clip.x1 - r.clip.x0) + ' px（k ' + r.k.toFixed(2) + '），图标 ' + r.ids.length + ' 个按原大画在框里，按住出名字';
+  } finally {
+    await c.close();
+  }
+});
+
 // combo-ui（2026-11-29）：用户报告「移动端普通攻击连段的显示被技能按钮挡住了」——旋转横屏的主屏幕 App 里，普攻键（右键格，触屏的 s1）的连段小格
 // 原来画在格子上方 17 px，正好在斜上方那颗技能键（s2）底下。这一步在 a16319b 上不过
 const sealBad = [], sealOut = []; // 择印面板一屏放下：上一步的页面里量（下面一步判）

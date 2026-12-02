@@ -1,5 +1,5 @@
 {
-  "_doc": "小地图像素图标的清单（tools/mm-atlas/gen.mjs 读）。新的怪 / 首领只要在 mobs / bosses 里加一项；keys 是要保住的主色（色带：暗、中、亮，取自像素色板），不写时自动找模型上最饱和的那一种颜色。",
+  "_doc": "小地图像素图标的清单（tools/mm-atlas/gen.mjs 读）。新的怪 / 首领 / 小首领只要在 mobs / bosses / minis 里加一项（minis 的本体模型读 G.MINI_BOSS[id].base）；keys 是要保住的主色（色带：暗、中、亮，取自像素色板），不写时自动找模型上最饱和的那一种颜色。",
   "res": 128,
   "hero": {
     "n": 11,
@@ -8,9 +8,6 @@
   "elite": {
     "n": 11,
     "keyTint": 0.15
-  },
-  "mini": {
-    "n": 12
   },
   "boss": {
     "n": 14,
@@ -162,6 +159,39 @@
     "echo": {
       "src": "bosses",
       "tint": "#b08ae0"
+    }
+  },
+  "minis": {
+    "_n": 12,
+    "ash_smith": {
+      "keys": [
+        [
+          "#8c2a16",
+          "#e8702a",
+          "#f6a443"
+        ]
+      ],
+      "keyTint": 0.3
+    },
+    "ash_sac": {
+      "keys": [
+        [
+          "#6e1420",
+          "#c4441c",
+          "#f6a443"
+        ]
+      ],
+      "keyTint": 0.3
+    },
+    "ash_oath": {
+      "keys": [
+        [
+          "#4e4654",
+          "#a39a98",
+          "#cfc6bb"
+        ]
+      ],
+      "keyTint": 0.4
     }
   }
 }

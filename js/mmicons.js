@@ -21,26 +21,39 @@
     img.onerror = () => { failed = true; };
     img.src = A.src;
   }
-  function sprite(g, id, x, y, dpr) {
+  // clip（可选）：{ x0, y0, x1, y1 } 画面坐标的框，图标贴着框边时把源矩形裁掉出框的那一截（不用 g.clip，便宜）
+  function sprite(g, id, x, y, dpr, clip) {
     if (!ok) {
       if (!img) load();
       return false;
     }
     const a = A.map[id];
     if (!a) return false;
-    const dx = Math.round((x - a[4]) * dpr) / dpr, dy = Math.round((y - a[5]) * dpr) / dpr;
+    let sx = a[0], sy = a[1], w = a[2], h = a[3];
+    let dx = Math.round((x - a[4]) * dpr) / dpr, dy = Math.round((y - a[5]) * dpr) / dpr;
+    if (clip) {
+      const l = Math.max(0, Math.ceil(clip.x0 - dx)), t = Math.max(0, Math.ceil(clip.y0 - dy));
+      const r = Math.max(0, Math.ceil(dx + w - clip.x1)), b = Math.max(0, Math.ceil(dy + h - clip.y1));
+      if (l + r >= w || t + b >= h) return true; // 整个在框外：算画过了（不画矢量的）
+      sx += l;
+      sy += t;
+      dx += l;
+      dy += t;
+      w -= l + r;
+      h -= t + b;
+    }
     const sm = g.imageSmoothingEnabled;
     g.imageSmoothingEnabled = false;
-    g.drawImage(img, a[0], a[1], a[2], a[3], dx, dy, a[2], a[3]);
+    g.drawImage(img, sx, sy, w, h, dx, dy, w, h);
     g.imageSmoothingEnabled = sm;
     return true;
   }
   // 8 个方向：face 是世界里的朝向（sin(face), cos(face)) = (x, z)；小地图上 +x 向右、+z 向下
   const DIRS = ['s', 'se', 'e', 'ne', 'n', 'nw', 'w', 'sw'];
-  function chevron(g, x, y, face, dpr, r) {
+  function chevron(g, x, y, face, dpr, r, clip) {
     const o = ((Math.round((Math.atan2(Math.sin(face), Math.cos(face)) / TAU) * 8) % 8) + 8) % 8, ang = (o / 8) * TAU;
     const cx = x + Math.sin(ang) * r, cy = y + Math.cos(ang) * r;
-    if (sprite(g, 'chev_' + DIRS[o], cx, cy, dpr)) return;
+    if (sprite(g, 'chev_' + DIRS[o], cx, cy, dpr, clip)) return;
     glyph(g, 'player', x, y, { face });
   }
 
@@ -94,9 +107,9 @@
       poly(g, [-5, -4, -5, -10, -2.5, -7, 0, -11, 2.5, -7, 5, -10, 5, -4], x, y - 1);
       inkFill(g, '#ffcc4d', 2);
     },
-    mini(g, x, y) {
+    mini(g, x, y, a) {
       poly(g, [0, -3.5, 5, 1.5, 0, 6.5, -5, 1.5], x, y);
-      inkFill(g, '#e0404a');
+      inkFill(g, a && a.dim ? '#6a5e5e' : '#e0404a');
       poly(g, [-3.5, -2.8, -3.5, -7, 0, -4.8, 3.5, -7, 3.5, -2.8], x, y);
       inkFill(g, '#ffcc4d', 2);
     },
@@ -207,7 +220,10 @@
     if (id === 'hero') return '你';
     let m = /^elite_(.+)$/.exec(id);
     if (m) return '精英 · ' + ((G.MOBS[m[1]] && G.MOBS[m[1]].name) || '');
-    if ((m = /^mini_(.+)$/.exec(id))) return '守关 · ' + ((G.MOBS[m[1]] && G.MOBS[m[1]].name) || '');
+    if ((m = /^(mini|gate)_(.+?)(_dim)?$/.exec(id))) {
+      const D = G.MINI_BOSS && G.MINI_BOSS[m[2]];
+      return (m[1] === 'gate' ? '守关 · ' : '小首领 · ') + (D ? D.name : '') + (m[3] ? ' · 已打倒' : '');
+    }
     if ((m = /^boss_(.+)$/.exec(id))) return '首领 · ' + ((G.BOSSES[m[1]] && G.BOSSES[m[1]].name) || '');
     if ((m = /^ev_echo_/.exec(id))) return '异兆 · ' + G.ENCOUNTERS.echo.name;
     if (id === 'ev_unseen') return '异兆 · 还没走近';
@@ -233,7 +249,7 @@
   const LEGEND = [
     ['hero', '你：金色小箭头指着你面朝的方向'],
     ['boss_golem', '首领：带三齿王冠，每个首领各是自己的样子'],
-    ['mini_brute', '守关的怪：一齿王冠'],
+    ['gate_ash_smith', '小首领：一齿王冠；出口前守关的两齿，打倒了变暗'],
     ['elite_husk', '精英：金边'],
     ['dot', '小怪：红点，只显示你附近的'],
     ['chest', '宝箱：开过的变暗'],

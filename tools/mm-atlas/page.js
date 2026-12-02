@@ -105,6 +105,10 @@
     else if (kind === 'mob') {
       if (W.mobNeed) await W.mobNeed([key]);
       ent = W.makeMob(key, 0xff8844, false);
+    } else if (kind === 'mini') {
+      const D = G.MINI_BOSS[key];
+      if (W.mobNeed) await W.mobNeed([D.base]);
+      ent = W.makeMob(D.base, 0xff8844, true);
     } else if (kind === 'boss') {
       const z = G.ZONES.find((zz) => zz.boss === key);
       ent = W.makeBoss(key, z ? z.accent : 0xff6a2a);
@@ -387,7 +391,7 @@
     }
     let H = N, px = body, ay = N / 2;
     if (o.crown) {
-      const top = 4, cw = o.crown === 3 ? 7 : 3, x0 = Math.floor((N - cw) / 2);
+      const top = 4, cw = o.crown === 3 ? 7 : o.crown === 2 ? 5 : 3, x0 = Math.floor((N - cw) / 2);
       H = N + top;
       px = new Uint8ClampedArray(N * H * 4);
       px.set(body, N * top * 4);
@@ -395,7 +399,7 @@
       outer: for (let j = 0; j < N; j++) for (let i = x0; i < x0 + cw; i++) if (body[(j * N + i) * 4 + 3]) { first = j; break outer; }
       const b0 = Math.max(2, top + first - 1), cm = new Uint8Array(N * H);
       for (let j = b0; j < b0 + 2; j++) for (let i = x0; i < x0 + cw; i++) cm[j * N + i] = 1;
-      const teeth = o.crown === 3 ? [x0, x0 + 3, x0 + 6] : [x0 + 1];
+      const teeth = o.crown === 3 ? [x0, x0 + 3, x0 + 6] : o.crown === 2 ? [x0, x0 + 4] : [x0 + 1];
       for (const x of teeth) for (let j = b0 - 2; j < b0; j++) cm[j * N + x] = 1;
       const ol = new Uint8Array(N * H);
       for (let j = 0; j < H; j++)
@@ -447,7 +451,7 @@
     const RES = spec.res || 128, tiles = {}, notes = [], cache = {};
     const shot = async (src, el) => {
       const k = src + '@' + el;
-      if (!cache[k]) cache[k] = await render(src, RES, { face: /^(player|mob|boss)/.test(src) || src === 'enc:trader' ? 0.6 : 0, el });
+      if (!cache[k]) cache[k] = await render(src, RES, { face: /^(player|mob|boss|mini)/.test(src) || src === 'enc:trader' ? 0.6 : 0, el });
       return cache[k];
     };
     const make = async (id, src, n, o) => {
@@ -464,7 +468,15 @@
     for (const k in spec.mobs) {
       const o = spec.mobs[k];
       await make('elite_' + k, 'mob:' + k, o.n || spec.elite.n, Object.assign({ rim: 'gold' }, spec.elite, o));
-      await make('mini_' + k, 'mob:' + k, (o.n || spec.elite.n) + 1, Object.assign({ rim: 'red', crown: 1 }, spec.elite, o));
+    }
+    // 小首领（map-big）：一齿王冠；守关的（出口前那一只）两齿；打倒了变暗
+    for (const k in spec.minis) {
+      if (k[0] === '_') continue;
+      const o = spec.minis[k], n = o.n || spec.minis._n || 12;
+      for (const dim of [false, true]) {
+        await make('mini_' + k + (dim ? '_dim' : ''), 'mini:' + k, n, Object.assign({ rim: 'red', crown: 1, dim }, o));
+        await make('gate_' + k + (dim ? '_dim' : ''), 'mini:' + k, n, Object.assign({ rim: 'red', crown: 2, dim }, o));
+      }
     }
     for (const k in spec.bosses) {
       const o = spec.bosses[k];

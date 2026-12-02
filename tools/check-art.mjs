@@ -344,11 +344,15 @@ export function checkMmAtlas(bad) {
   const spec = rd('tools/mm-atlas/kinds.json'), data = fs.readFileSync(path.join(root, 'js/data.js'), 'utf8');
   const keysOf = (name) => {
     const i = data.indexOf('G.' + name + ' = {'), j = data.indexOf('\n  };', i);
-    return i < 0 ? [] : [...data.slice(i, j).matchAll(/^ {4}([a-z][a-z0-9]*): \{/gm)].map((x) => x[1]);
+    return i < 0 ? [] : [...data.slice(i, j).matchAll(/^ {4}([a-z][a-z0-9_]*): \{/gm)].map((x) => x[1]);
   };
   for (const k of keysOf('MOBS')) {
     if (!spec.mobs[k]) bad(id, '怪 ' + k + ' 不在 tools/mm-atlas/kinds.json 的 mobs 里');
-    else if (!A.map['elite_' + k] || !A.map['mini_' + k]) bad(id, '图集里没有怪 ' + k + ' 的图标（重新生成）');
+    else if (!A.map['elite_' + k]) bad(id, '图集里没有怪 ' + k + ' 的图标（重新生成）');
+  }
+  for (const k of keysOf('MINI_BOSS')) {
+    if (!spec.minis || !spec.minis[k]) bad(id, '小首领 ' + k + ' 不在 tools/mm-atlas/kinds.json 的 minis 里');
+    else for (const v of ['mini_', 'gate_']) for (const d of ['', '_dim']) if (!A.map[v + k + d]) bad(id, '图集里没有小首领的 ' + v + k + d + '（重新生成）');
   }
   for (const k of keysOf('BOSSES')) {
     if (!spec.bosses[k]) bad(id, '首领 ' + k + ' 不在 tools/mm-atlas/kinds.json 的 bosses 里');

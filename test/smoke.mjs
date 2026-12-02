@@ -22462,7 +22462,7 @@ async function mainBody() {
     return '预警最多 ' + r.maxTele + ' 个，打怪 ' + r.mobHit + ' 倍一击';
   });
 
-  await step('异兆小地图：进区就画灰色六边形，走到 24 m 内换成这一种的图样（祈坛：青色十字），用过之后变暗', async () => {
+  await step('异兆小地图：进区就画灰色六边形，走到 24 m 内换成这一种的图标（祈坛：青边的祈坛像素图标），用过之后变暗', async () => {
     await encKit();
     const r = await ev(() => {
       const S = G.state, P = G.player, W = G.world, out = {};
@@ -22504,20 +22504,18 @@ async function mainBody() {
       W.update(0);
       W.render();
       out.seen1 = enc.seen;
-      out.cyan1 = scan(s.x, s.z, 5, cyan);
-      const m = W.minimapXY(s.x, s.z);
-      out.c1 = W.minimapPixel(Math.round(m.x), Math.round(m.y));
+      out.cyan1 = scan(s.x, s.z, 7, cyan);
       enc.used = true;
       enc.st = 'done';
       W.render();
-      out.c2 = W.minimapPixel(Math.round(m.x), Math.round(m.y));
+      out.cyan2 = scan(s.x, s.z, 7, cyan); // minimap-v2：图标的中心是祈坛本身（石头），青色在图标的边上，按青色像素数判
       EK.done();
       return out;
     });
     assert(!r.seen0 && r.grey0 >= 6 && r.cyan0 === 0, '远处应是灰色六边形：' + JSON.stringify(r));
-    assert(r.seen1 && r.cyan1 >= 10 && r.c1[1] > 170 && r.c1[2] > 170 && r.c1[0] < 150, '走近后应换成青色十字：' + JSON.stringify(r));
-    assert(r.c2[1] < r.c1[1] - 30, '用过之后图样应变暗：' + JSON.stringify(r));
-    return '六边形 ' + r.grey0 + ' 像素 → 十字 ' + r.cyan1 + ' 像素';
+    assert(r.seen1 && r.cyan1 >= 10, '走近后应换成青边的祈坛图标：' + JSON.stringify(r));
+    assert(r.cyan2 * 4 < r.cyan1, '用过之后图标应变暗（青边没了）：' + JSON.stringify(r));
+    return '六边形 ' + r.grey0 + ' 像素 → 青边 ' + r.cyan1 + ' 像素 → 用过 ' + r.cyan2;
   });
 
   await step('异兆出现规则 + 烛芯：层级 0 只有 40% 出 1 个、池里没有守隙 / 试锋 / 残影；层级 ≥ 1 一个、40% 两个；烛芯只在层级 ≥ 2 掉、几率按择的印（素印 = 浅印 40%、深印 70%、烬印 100%，没有保底），六个来源都一样；印烛芯非烈印的首领也掉；存档读回、旧存档为 0、旧的 fragPity 丢掉不再存', async () => {
@@ -23857,7 +23855,7 @@ async function mainBody() {
     assert(r.spawned && r.gone && !r.crossed, '投射物应在假墙前销毁：' + JSON.stringify(r));
   });
 
-  await step('宝箱：走过去自动打开，掉落约等于一只精英，只开一次；小地图上是金色方块，打开后变暗', async () => {
+  await step('宝箱：走过去自动打开，掉落约等于一只精英，只开一次；小地图上是金边的宝箱图标，打开后变暗', async () => {
     await ev(() => T.lane());
     const r = await ev(() => {
       const P = G.player, S = G.state, W = G.world;
@@ -23865,12 +23863,13 @@ async function mainBody() {
       S.loot.length = 0;
       const cur0 = Object.values(G.save.cur).reduce((a, b) => a + b, 0), bag0 = G.save.bag.length;
       const c = G.debug.chest(P.x + 8, P.z);
+      P.face = -Math.PI / 2;
       W.render();
-      // 小地图上宝箱那一块 3×3 里最「金」的像素（离玩家的圆点 8 m，不会被盖住）
+      // 小地图上宝箱图标东边那一截（金边在那里；你的图标在西边 8 m，朝西站，朝向小箭头也在西边）里最「金」的像素
       const px = () => {
         const m = W.minimapXY(c.x, c.z);
         let best = null;
-        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        for (let dy = -6; dy <= 6; dy++) for (let dx = 4; dx <= 7; dx++) {
           const q = W.minimapPixel(Math.round(m.x) + dx, Math.round(m.y) + dy);
           if (!best || q[0] + q[1] - q[2] > best[0] + best[1] - best[2]) best = q;
         }
@@ -23892,7 +23891,8 @@ async function mainBody() {
       T.tp(c.x - 0.9, c.z);
       for (let i = 0; i < 30; i++) G.tick(1 / 60);
       const again = total() === n1;
-      T.tp(c.x - 6, c.z); // 小地图上玩家的圆点别盖住宝箱
+      T.tp(c.x - 6, c.z); // 小地图上玩家的图标别盖住宝箱
+      P.face = -Math.PI / 2;
       W.render();
       const after = px();
       return { open0, still, open: c.open, items, cur, again, stats: S.stats.chests, before, after };
@@ -24000,6 +24000,132 @@ async function mainBody() {
     }
     assert(r.redraw, '窗口变化后小地图应重画且不变：' + JSON.stringify(r));
     return r.out.map((z) => z.id + ' 路面差 ' + z.pathD + ' 轮廓 ' + z.ring + '（' + z.rays + '/32）').join('，');
+  });
+
+  // minimap-v2：小地图的像素图标。三个场景只画不推进模拟（W.render），画完把动过的东西全部还原
+  await step('小地图图标（minimap-v2）：守关 / 小首领、精英（领群加橙环）、首领、宝箱（开过的变暗）、传送门、拾烬客、祈坛（用过的变暗）、六种异兆（完成后变暗）、没走近的异兆、你，都按图集原样画（1 个图标像素 = 1 个 CSS 像素）；小怪只画 40 m 内的小点；鼠标停在图标上，框左边写出名字', async () => {
+    const r = await ev(async () => {
+      const W = G.world, MI = G.mmIcons, S = G.state, P = G.player, zn = W.zone, out = { scenes: {}, miss: [], bad: [] };
+      for (let i = 0; i < 300 && !MI.ready(); i++) {
+        MI.load();
+        await new Promise((res) => requestAnimationFrame(res));
+      }
+      out.ready = MI.ready();
+      const A = MI.atlas(), im = new Image();
+      im.src = A.src;
+      await im.decode();
+      const ac = document.createElement('canvas');
+      ac.width = A.w;
+      ac.height = A.h;
+      const ag = ac.getContext('2d');
+      ag.drawImage(im, 0, 0);
+      const AP = ag.getImageData(0, 0, A.w, A.h).data, dpr = W.viewSize().ov[0] / G.viewW();
+      // 一个图标画得对不对：图集里这块的不透明像素，在叠加层上同一处（按设备像素对齐的左上角 + 像素偏移）颜色差不多
+      const match = (d) => {
+        const a = A.map[d.id];
+        if (!a) return -1;
+        const x0 = Math.round((d.x - a[4]) * dpr) / dpr, y0 = Math.round((d.y - a[5]) * dpr) / dpr;
+        let n = 0, ok = 0;
+        for (let j = 0; j < a[3]; j++)
+          for (let i = 0; i < a[2]; i++) {
+            const k = ((a[1] + j) * A.w + a[0] + i) * 4;
+            if (AP[k + 3] < 250 || (i + j) % 3) continue;
+            const q = W.minimapPixel(x0 + i + 0.5, y0 + j + 0.5);
+            n++;
+            if (Math.abs(q[0] - AP[k]) + Math.abs(q[1] - AP[k + 1]) + Math.abs(q[2] - AP[k + 2]) < 40) ok++;
+          }
+        return n ? ok / n : -1;
+      };
+      const saved = { qt: G.questTarget, portal: S.portal, enc: S.enc, chests: zn.chests.slice(), px: P.x, pz: P.z, face: P.face, start: { x: zn.start.x, z: zn.start.z } };
+      const es = S.enemies.filter((e) => !e.dead && !e.isBoss && !e.mini), eSaved = es.map((e) => ({ e, x: e.x, z: e.z, awake: e.awake, elite: e.elite, leader: e.leader }));
+      const boss = S.boss, bSaved = boss ? { x: boss.x, z: boss.z, dead: boss.dead } : null;
+      const s = W.minimapInfo().s, at = (dx, dy) => ({ x: P.x + dx / s, z: P.z + dy / s });
+      const shot = (name, expect) => {
+        W.render();
+        const L = W.minimapIcons().list, ids = L.map((d) => d.id);
+        out.scenes[name] = ids;
+        for (const id of expect) if (ids.indexOf(id) < 0) out.miss.push(name + ':' + id);
+        for (const d of L) {
+          const m = match(d);
+          if (m >= 0 && m < 0.6) out.bad.push(name + ':' + d.id + '=' + m.toFixed(2));
+        }
+        return L;
+      };
+      try {
+        for (const e of es) e.awake = false;
+        G.questTarget = () => null;
+        // 场景 1：守关的小首领（灰烬荒原第一片的出口前）
+        const o = zn.spec && zn.spec.open, g = o && o.minis && o.minis.find((m) => m.gate);
+        if (g) {
+          P.x = g.x + 16;
+          P.z = g.z + 6;
+          const q = W.openMinis.list.find((k) => k.m === g);
+          shot('gate', ['gate_' + q.def.id, 'hero']);
+          q.done = true;
+          shot('gate-done', ['gate_' + q.def.id + '_dim']);
+          q.done = false;
+        } else out.miss.push('gate:没有守关的小首领');
+        P.x = saved.px;
+        P.z = saved.pz;
+        // 场景 2：精英、领群、首领、传送门、宝箱、近处和远处的小怪
+        const pick = es.slice(0, 4), put = (o2, dx, dy) => Object.assign(o2, at(dx, dy));
+        if (pick.length < 4) out.miss.push('ent:怪不够');
+        else {
+          put(pick[0], -50, -40), Object.assign(pick[0], { awake: true, elite: true, leader: false });
+          put(pick[1], 0, -55), Object.assign(pick[1], { awake: true, elite: true, leader: true });
+          put(pick[2], -20 * s, 25 * s), Object.assign(pick[2], { awake: true, elite: false, leader: false }); // 20 m：画小点
+          put(pick[3], 55 * s, 0), Object.assign(pick[3], { awake: true, elite: false, leader: false }); // 55 m：不画
+        }
+        if (boss) put(boss, 50, -50), (boss.dead = false);
+        S.portal = at(55, 40);
+        zn.chests.length = 0;
+        zn.chests.push(Object.assign({ open: false, room: 0, ang: 0 }, at(-55, 30)), Object.assign({ open: true, room: 0, ang: 0 }, at(-30, 55)));
+        const L2 = shot('ent', ['elite_' + pick[0].type, 'elite_' + pick[1].type, boss ? 'boss_' + boss.bossKind : 'hero', 'portal', 'chest', 'chest_open', 'hero']);
+        out.dots = { near: W.minimapPixel(W.minimapXY(pick[2].x, pick[2].z).x, W.minimapXY(pick[2].x, pick[2].z).y), far: W.minimapPixel(W.minimapXY(pick[3].x, pick[3].z).x, W.minimapXY(pick[3].x, pick[3].z).y) };
+        // 鼠标停在第一个精英上：提示写它的名字
+        const el = L2.find((d) => d.id === 'elite_' + pick[0].type);
+        if (el) {
+          const m0 = { x: G.input.mouse.x, y: G.input.mouse.y };
+          G.input.mouse.x = el.x;
+          G.input.mouse.y = el.y;
+          W.render();
+          out.tip = { id: W.minimapIcons().tip, label: MI.label(el.id), name: G.MOBS[pick[0].type].name };
+          G.input.mouse.x = m0.x;
+          G.input.mouse.y = m0.y;
+        }
+        // 场景 3：异兆（看到了的六种 + 两种人物 / 道具 + 没走近的 + 完成的）
+        for (const e of es) e.awake = false;
+        if (boss) boss.x = P.x + 900;
+        S.portal = null;
+        zn.chests.length = 0;
+        const kinds = ['guard', 'box', 'trial', 'ember', 'echo', 'trader', 'shrine'], n = kinds.length + 2;
+        S.enc = kinds.map((k, i) => ({ kind: k, id: k, seen: true, st: 'go', site: at(Math.cos((i / n) * 6.283) * 58, Math.sin((i / n) * 6.283) * 58) }));
+        S.enc.push({ kind: 'guard', id: 'guard', seen: false, st: 'sleep', site: at(Math.cos((7 / n) * 6.283) * 58, Math.sin((7 / n) * 6.283) * 58) });
+        S.enc.push({ kind: 'shrine', id: 'shrine', seen: true, st: 'done', site: at(Math.cos((8 / n) * 6.283) * 58, Math.sin((8 / n) * 6.283) * 58) });
+        S.enc.push({ kind: 'trial', id: 'trial', seen: true, st: 'done', site: at(-25, -25) });
+        shot('enc', ['ev_guard', 'ev_box', 'ev_trial', 'ev_ember', 'ev_echo_' + zn.def.boss, 'trader', 'shrine', 'ev_unseen', 'shrine_dim', 'ev_trial_dim']);
+      } finally {
+        G.questTarget = saved.qt;
+        S.portal = saved.portal;
+        S.enc = saved.enc;
+        zn.chests.length = 0;
+        for (const c of saved.chests) zn.chests.push(c);
+        P.x = saved.px;
+        P.z = saved.pz;
+        P.face = saved.face;
+        for (const v of eSaved) Object.assign(v.e, { x: v.x, z: v.z, awake: v.awake, elite: v.elite, leader: v.leader });
+        if (boss) Object.assign(boss, bSaved);
+        W.render();
+      }
+      return out;
+    });
+    assert(r.ready, '图集没载好');
+    assert(!r.miss.length, '这些图标没画出来：' + r.miss.join('、') + ' ' + JSON.stringify(r.scenes));
+    assert(!r.bad.length, '这些图标和图集对不上（缩放了或没对齐）：' + r.bad.join('、'));
+    const dot = (q) => q[0] > 170 && q[1] < 120 && q[2] < 110;
+    assert(dot(r.dots.near) && !dot(r.dots.far), '小怪应只画 40 m 内的（20 m 有红点、55 m 没有）：' + JSON.stringify(r.dots));
+    assert(r.tip && r.tip.id && r.tip.label === '精英 · ' + r.tip.name, '鼠标停在精英上应写出「精英 · 名字」：' + JSON.stringify(r.tip));
+    return Object.entries(r.scenes).map(([k, v]) => k + ' ' + v.length).join('，');
   });
   // 开放式地图（第 1 区默认）以后：测原来那个第 1 区生成器（房间 + 走廊、熔岩河、浅滩、环路规则）的步骤，先关掉开放式地图（W.openMapSet），跑完再打开；断言不变
   const oldAsh = async (fn, reenter) => {
