@@ -91,6 +91,6 @@
    "mob-mini_ash_oath/aimini_ash_oath_lo"
   ],
   "provenance": "provenance.json",
-  "comment": "小首领灰焰祭司的 AI 生成外观（mini-anim，ash_oath03）的来源记录。源 GLB、概念图、发光遮罩都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/hero_rig.py 按 art/ai/mini/ash_oath03.json 生成 mini_ash_oath.glb（高 / 中画质）和 mini_ash_oath_lo.glb（低画质的减面版），骨骼集合同游魂（41 根，标准名），权重暂按位置分带（band；UniRig 的权重到了改 hybrid）；法杖（含顶上的火盆）整件跟着右手（hand_r）；火盆里的火按 ai3d 的 glow_mask.png 发光；pack-assets 打进 js/assets/mob-mini_ash_oath.js（aimini_ash_oath_hi / aimini_ash_oath_lo，进灰烬荒原时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。"
+  "comment": "小首领灰焰祭司的 AI 生成外观（mini-anim，ash_oath03）的来源记录。源 GLB、概念图、发光遮罩都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/hero_rig.py 按 art/ai/mini/ash_oath03.json 生成 mini_ash_oath.glb（高 / 中画质）和 mini_ash_oath_lo.glb（低画质的减面版），骨骼集合同游魂（41 根，标准名），权重取 UniRig 算的蒙皮（hybrid，按标准骨骼名对上；锁骨只认 UniRig 的）；法杖（含顶上的火盆）整件跟着右手（hand_r）；火盆里的火按 ai3d 的 glow_mask.png 发光；pack-assets 打进 js/assets/mob-mini_ash_oath.js（aimini_ash_oath_hi / aimini_ash_oath_lo，进灰烬荒原时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。"
  }
 }

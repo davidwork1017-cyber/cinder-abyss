@@ -16105,6 +16105,8 @@
   const MINI_MOB = {
     // 炉心督工：魁梧的炉工头，铁围裙胸口一格炉栅（炭火发光），右手拖着长柄锻锤（锤子整件跟着右手）
     mini_ash_smith: { pack: 'mob-mini_ash_smith', rig: 'husk', base: 'brute', height: 2.3, glow: 1.4 },
+    // 守枢人：石身铜箍的魁梧守卫，胸口一个蓝色圆口（发光），左前臂铜套下挂钩和铁链（整件跟着左手）
+    mini_storm_keeper: { pack: 'mob-mini_storm_keeper', rig: 'husk', base: 'brute', height: 2.3, glow: 1.3, glowHex: 0x6fd8ff },
     // 灰焰祭司：高瘦的灰袍祭司，骨白面具，右手一根顶着火盆的长杖（杖整件跟着右手，火盆里的火发光）；袍子下摆单层
     mini_ash_oath: { pack: 'mob-mini_ash_oath', rig: 'husk', base: 'emberthrower', height: 2.0, glow: 1.4, eye: [0.03, 0.03, 0.13], double: true },
     // 溺骨船夫：兜帽破斗篷的摆渡亡灵，骨面具，右手一根顶着铁钩和短链的长杆（杆整件跟着右手），腰间一盏冷青色的灯笼（跟着骨盆，玻璃发光）

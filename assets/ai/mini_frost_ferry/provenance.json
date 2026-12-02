@@ -1,5 +1,5 @@
 {
- "_comment": "小首领溺骨船夫的 AI 生成外观（mini-anim，frost_ferry01）的来源记录。源 GLB、概念图、发光遮罩都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/hero_rig.py 按 art/ai/mini/frost_ferry01.json 生成 mini_frost_ferry.glb（高 / 中画质）和 mini_frost_ferry_lo.glb（低画质的减面版），骨骼集合同游魂（41 根，标准名），权重暂按位置分带（band；UniRig 的权重到了改 hybrid）；长杆（顶上的铁钩和链子）整件跟着右手（hand_r），腰间的灯笼整件跟着骨盆（pelvis）；灯笼玻璃按 ai3d 的 glow_mask.png 发光；pack-assets 打进 js/assets/mob-mini_frost_ferry.js（aimini_frost_ferry_hi / aimini_frost_ferry_lo，进冻土时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。",
+ "_comment": "小首领溺骨船夫的 AI 生成外观（mini-anim，frost_ferry01）的来源记录。源 GLB、概念图、发光遮罩都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/hero_rig.py 按 art/ai/mini/frost_ferry01.json 生成 mini_frost_ferry.glb（高 / 中画质）和 mini_frost_ferry_lo.glb（低画质的减面版），骨骼集合同游魂（41 根，标准名），权重取 UniRig 算的蒙皮（hybrid，按标准骨骼名对上；锁骨只认 UniRig 的）；长杆（顶上的铁钩和链子）整件跟着右手（hand_r），腰间的灯笼整件跟着骨盆（pelvis）；灯笼玻璃按 ai3d 的 glow_mask.png 发光；pack-assets 打进 js/assets/mob-mini_frost_ferry.js（aimini_frost_ferry_hi / aimini_frost_ferry_lo，进冻土时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。",
  "source": {
   "name": "mini-frost_ferry-01",
   "file": "models/mini-frost_ferry-01/model.glb",
@@ -246,7 +246,7 @@
      "mob-mini_frost_ferry/aimini_frost_ferry_lo"
     ],
     "provenance": "provenance.json",
-    "comment": "小首领溺骨船夫的 AI 生成外观（mini-anim，frost_ferry01）的来源记录。源 GLB、概念图、发光遮罩都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/hero_rig.py 按 art/ai/mini/frost_ferry01.json 生成 mini_frost_ferry.glb（高 / 中画质）和 mini_frost_ferry_lo.glb（低画质的减面版），骨骼集合同游魂（41 根，标准名），权重暂按位置分带（band；UniRig 的权重到了改 hybrid）；长杆（顶上的铁钩和链子）整件跟着右手（hand_r），腰间的灯笼整件跟着骨盆（pelvis）；灯笼玻璃按 ai3d 的 glow_mask.png 发光；pack-assets 打进 js/assets/mob-mini_frost_ferry.js（aimini_frost_ferry_hi / aimini_frost_ferry_lo，进冻土时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。"
+    "comment": "小首领溺骨船夫的 AI 生成外观（mini-anim，frost_ferry01）的来源记录。源 GLB、概念图、发光遮罩都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/hero_rig.py 按 art/ai/mini/frost_ferry01.json 生成 mini_frost_ferry.glb（高 / 中画质）和 mini_frost_ferry_lo.glb（低画质的减面版），骨骼集合同游魂（41 根，标准名），权重取 UniRig 算的蒙皮（hybrid，按标准骨骼名对上；锁骨只认 UniRig 的）；长杆（顶上的铁钩和链子）整件跟着右手（hand_r），腰间的灯笼整件跟着骨盆（pelvis）；灯笼玻璃按 ai3d 的 glow_mask.png 发光；pack-assets 打进 js/assets/mob-mini_frost_ferry.js（aimini_frost_ferry_hi / aimini_frost_ferry_lo，进冻土时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。"
    }
   },
   "shape": null,
