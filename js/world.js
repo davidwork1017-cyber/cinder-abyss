@@ -35,6 +35,7 @@
 
   let renderer, scene, camera, hemi, sun, fill, lamp, fxLight, portalLight;
   let ocv, octx;
+  let icv = null, ictx = null; // minimap-v2：小地图图标层（按设备像素比的小画布，叠在叠加层上，见 mmLayer）
   let vw = 1, vh = 1, dpr = 1;
   W.mmTouch = null; // 触屏 HUD 的小地图摆放（见下面画小地图的地方）
   let wtime = 0;
@@ -3109,6 +3110,10 @@
 
     ocv = document.getElementById('overlay');
     octx = ocv.getContext('2d');
+    icv = document.createElement('canvas');
+    icv.id = 'mm-icons';
+    ocv.after(icv);
+    ictx = icv.getContext('2d');
 
     W.renderer = renderer;
     W.scene = scene;
@@ -5817,10 +5822,10 @@
       }
       const dim = e.st === 'done' || e.st === 'fail', sfx = dim ? '_dim' : '';
       if (e.kind === 'trader') mmPush('trader', px, pz, 'trader', null);
-      else if (e.kind === 'shrine') mmPush('shrine' + sfx, px, pz, 'shrine', dim ? MM_DIM : null);
+      else if (e.kind === 'shrine') mmPush(dim ? 'shrine_dim' : 'shrine', px, pz, 'shrine', dim ? MM_DIM : null);
       else {
         const ea = MM_EV[e.kind] || (MM_EV[e.kind] = [{ kind: e.kind, dim: false }, { kind: e.kind, dim: true }]);
-        mmPush(e.kind === 'echo' ? 'ev_echo_' + boss + sfx : 'ev_' + e.kind + sfx, px, pz, 'event', ea[dim ? 1 : 0]);
+        mmPush(e.kind === 'echo' ? mmId('ev_echo_', boss + sfx) : mmId('ev_', e.kind + sfx), px, pz, 'event', ea[dim ? 1 : 0]);
       }
     }
   }
@@ -33769,7 +33774,16 @@
       const g = MM.cv.getContext('2d'), mx = vw - MM.size - 14 - MM.vx, my = 14 - MM.vy;
       return Array.from(g.getImageData(Math.floor((cx - mx) * dpr), Math.floor((cy - my) * dpr), 1, 1).data);
     }
-    return Array.from(octx.getImageData(Math.floor(cx * dpr), Math.floor(cy * dpr), 1, 1).data);
+    const o = Array.from(octx.getImageData(Math.floor(cx * dpr), Math.floor(cy * dpr), 1, 1).data);
+    // minimap-v2：图标层盖在上面（画面上看到的是两层叠起来的颜色）
+    if (icv && IL.on) {
+      const ix = Math.floor((cx - IL.x) * IL.d), iy = Math.floor((cy - IL.y) * IL.d);
+      if (ix >= 0 && iy >= 0 && ix < icv.width && iy < icv.height) {
+        const q = ictx.getImageData(ix, iy, 1, 1).data, a = q[3] / 255;
+        if (a > 0) return [0, 1, 2].map((i) => Math.round(o[i] * (1 - a) + q[i] * a)).concat(Math.round(255 - (255 - o[3]) * (1 - a)));
+      }
+    }
+    return o;
   };
 
   // 敌人头顶血条下的异常值三小段；返回下一行的 y
@@ -33873,6 +33887,11 @@
   const MM_LEAD = { lead: true }, MM_DIM = { dim: true };
   const MM_EV = {}; // 异兆矢量图形的参数：kind → [平时, 用过]
   const MMQ = { n: 0, list: [], drawn: [], nd: 0, clip: { x0: 0, y0: 0, x1: 0, y1: 0 }, face: { face: 0 } };
+  const MMID = {}; // 'elite_' + 种类 这类 id 记下来，每帧不拼字符串
+  const mmId = (pre, k) => {
+    const t = MMID[pre] || (MMID[pre] = {});
+    return t[k] || (t[k] = pre + k);
+  };
   function mmPush(id, x, y, glyph, a) {
     let q = MMQ.list[MMQ.n];
     if (!q) q = MMQ.list[MMQ.n] = { id: '', x: 0, y: 0, glyph: '', a: null };
@@ -33893,6 +33912,36 @@
     MMQ.nd = i + 1;
   }
   const mmFace = (f) => ((MMQ.face.face = f), MMQ.face);
+  // 图标层：叠加层按画质封顶的像素比画（低档 1、高档 1.5），3 倍屏上像素图标会被放大糊掉。图标、主线记号和你画在一张盖住小地图框的小画布上，
+  // 按设备像素比（最多 3）；左上角对齐到设备像素。框的大小 / 位置变了才改画布（不每帧动 DOM）
+  const IL = { x: -1, y: -1, s: -1, d: 0, on: false };
+  function mmLayer(x0, y0, sz) {
+    const d = Math.min(window.devicePixelRatio || 1, 3), xr = Math.round(x0 * d) / d, yr = Math.round(y0 * d) / d;
+    if (!IL.on) (icv.style.display = ''), (IL.on = true);
+    if (IL.s !== sz || IL.d !== d) {
+      icv.width = Math.round(sz * d);
+      icv.height = Math.round(sz * d);
+      icv.style.width = icv.style.height = sz + 'px';
+      IL.s = sz;
+      IL.d = d;
+    }
+    if (IL.x !== xr || IL.y !== yr) {
+      icv.style.left = xr + 'px';
+      icv.style.top = yr + 'px';
+      IL.x = xr;
+      IL.y = yr;
+    }
+    ictx.setTransform(1, 0, 0, 1, 0, 0);
+    ictx.clearRect(0, 0, icv.width, icv.height);
+    ictx.setTransform(d, 0, 0, d, -xr * d, -yr * d); // 画的时候照旧用画面坐标
+    return ictx;
+  }
+  function mmLayerOff() {
+    if (!IL.on || !icv) return;
+    icv.style.display = 'none';
+    IL.on = false;
+  }
+  W.mmLayer = () => ({ on: IL.on, x: IL.x, y: IL.y, size: IL.s, dpr: IL.d, canvas: icv ? [icv.width, icv.height] : null });
   function mmFlush(g, k, fx, fy, mx, my, S) {
     const MI = G.mmIcons, c = MMQ.clip;
     c.x0 = fx + mx * k;
@@ -33903,7 +33952,7 @@
       const q = MMQ.list[i], x = fx + q.x * k, y = fy + q.y * k;
       mmDrawn(i, q.id, x, y);
       if (!MI) continue;
-      if (!MI.sprite(g, q.id, x, y, dpr, c)) {
+      if (!MI.sprite(g, q.id, x, y, IL.d, c)) {
         if (x < c.x0 - 2 || x > c.x1 + 2 || y < c.y0 - 2 || y > c.y1 + 2) continue;
         MI.glyph(g, q.glyph, x, y, q.a);
       }
@@ -34260,7 +34309,7 @@
         const e = es[i];
         if (e.dead || e.isBoss || !e.awake || e.mini || !inMM(X(e.x), Z(e.z))) continue; // 小首领由 openmap.js 的 mmOverlay 排进来
         if (e.elite) {
-          mmPush('elite_' + e.type, X(e.x), Z(e.z), 'elite', e.leader ? MM_LEAD : null);
+          mmPush(mmId('elite_', e.type), X(e.x), Z(e.z), 'elite', e.leader ? MM_LEAD : null);
           continue;
         }
         if (Math.hypot(e.x - P.x, e.z - P.z) > MM_NEAR) continue;
@@ -34310,31 +34359,30 @@
         qAvoid.boss.on = true;
         qAvoid.boss.x = bx;
         qAvoid.boss.y = bz;
-        mmPush('boss_' + st.boss.bossKind, bx, bz, 'boss', null);
+        mmPush(mmId('boss_', st.boss.bossKind), bx, bz, 'boss', null);
       }
       if (mt) g.restore();
       const k = mt ? mt.k : 1, fx = mt ? mt.x : 0, fy = mt ? mt.y : 0;
-      mmFlush(g, k, fx, fy, mx, my, S);
-      // 主线指路（quest D2 / map-big）：目标在框里画金色细圈（套在目标的图标外面），出了框就在框边画金色小三角指过去
+      const ig = mmLayer(fx + mx * k, fy + my * k, S * k);
+      mmFlush(ig, k, fx, fy, mx, my, S);
+      // 主线指路（quest D2 / map-big）：目标在框里画金色细圈（套在目标的图标外面），出了框就在框边画金色小三角指过去（画在图标层上，压在图标上面）
       const qt = G.questTarget ? G.questTarget() : null;
       if (qt) {
-        if (mt) {
-          g.save();
-          g.translate(mt.x, mt.y);
-          g.scale(mt.k, mt.k);
-        }
-        drawQuestMark(g, X(qt.x), Z(qt.z), X(P.x), Z(P.z), mx, my, S, mmRingR(X(qt.x), Z(qt.z), k));
-        if (mt) g.restore();
+        ig.save();
+        ig.translate(fx, fy);
+        ig.scale(k, k);
+        drawQuestMark(ig, X(qt.x), Z(qt.z), X(P.x), Z(P.z), mx, my, S, mmRingR(X(qt.x), Z(qt.z), k));
+        ig.restore();
       } else qMark.on = false;
       // 你：主角的像素图标 + 朝向小箭头（图集没好时是矢量箭头），最后画
       const ppx = fx + X(P.x) * k, ppy = fy + Z(P.z) * k, MI = G.mmIcons;
-      if (P.dead) g.globalAlpha = 0.5;
-      if (MI && MI.sprite(g, 'hero', ppx, ppy, dpr, MMQ.clip)) MI.chevron(g, ppx, ppy, P.face || 0, dpr, 11, MMQ.clip);
-      else if (MI) MI.glyph(g, 'player', ppx, ppy, mmFace(P.face || 0));
-      g.globalAlpha = 1;
+      if (P.dead) ig.globalAlpha = 0.5;
+      if (MI && MI.sprite(ig, 'hero', ppx, ppy, IL.d, MMQ.clip)) MI.chevron(ig, ppx, ppy, P.face || 0, IL.d, 11, MMQ.clip);
+      else if (MI) MI.glyph(ig, 'player', ppx, ppy, mmFace(P.face || 0));
+      ig.globalAlpha = 1;
       mmDrawn(MMQ.n, 'hero', ppx, ppy);
       mmTip(g);
-    }
+    } else mmLayerOff();
   }
 
   // 自动画质（存档里是 'auto'，即玩家没手动选过）：连续 4 秒平均帧间隔超过 24 毫秒（明显掉帧）就降一档，只在本次运行有效

@@ -1179,7 +1179,8 @@ await step('小地图图标 · 旋转横屏（minimap-v2）：iPhone 17 Pro 402�
       ac.height = A.h;
       const ag = ac.getContext('2d');
       ag.drawImage(im, 0, 0);
-      const AP = ag.getImageData(0, 0, A.w, A.h).data, dpr = W.viewSize().ov[0] / G.viewW();
+      const AP = ag.getImageData(0, 0, A.w, A.h).data;
+      let dpr = 1; // 图标层的像素比（W.mmLayer().dpr，画过一帧以后才有）
       // 你站到地图中间一块空地上（截取框贴边时会把框外的标记切掉）
       const b = zn.bounds, cx = (b.minX + b.maxX) / 2, cz = (b.minZ + b.maxZ) / 2;
       for (let rr = 0, done = false; rr < 80 && !done; rr += 2)
@@ -1199,6 +1200,9 @@ await step('小地图图标 · 旋转横屏（minimap-v2）：iPhone 17 Pro 402�
       G.questTarget = () => null;
       W.mmHide = null; // 开放式地图的迷雾会藏住还没揭开的宝箱
       W.render();
+      dpr = W.mmLayer().dpr;
+      out.layer = W.mmLayer();
+      if (dpr !== 3) out.bad.push('图标层应按设备像素比 3 画：' + JSON.stringify(out.layer));
       const I = W.minimapIcons();
       out.ids = I.list.map((d) => d.id);
       out.clip = I.clip;

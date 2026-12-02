@@ -24,7 +24,7 @@ let passed = 0;
 // CSS 布局和鼠标坐标不变），CINDER_FULL=1 关掉；test:timed 一直按原样。下面这些步骤要看像素 / 画面数值 / 指定尺寸下的布局，临时改回 1
 const CHEAP_DPR = 0.5;
 let cheap = false;
-const FULL_RES = ['首屏：', '怪物：远处沉睡', '区域 ', '首领「', '画面：', '存档：刷新页面后', '技能卡版式：', '标题画面与暂停菜单在小窗口', '异兆小地图：', '宝箱：', '小地图：', '特效贴图库'];
+const FULL_RES = ['首屏：', '怪物：远处沉睡', '区域 ', '首领「', '画面：', '存档：刷新页面后', '技能卡版式：', '标题画面与暂停菜单在小窗口', '异兆小地图：', '宝箱：', '小地图：', '小地图图标', '特效贴图库'];
 // 随机数（test/README.md「随机数」）：每一步开始时按步骤名重新播种（step() 里），这一步里新开的浏览器也用这一步的名字当种子。
 // 这样每一步拿到的随机序列和前面跑过什么无关；CINDER_RANDOM=1 关掉（照旧用浏览器自己的随机数，找只在某些随机情况下才出的问题时用）
 // CINDER_SEED=<任意字符串>：换一套种子（每步的种子 = 它 + 步骤名），查某一步是不是只在这一套随机数下碰巧能过
@@ -24019,7 +24019,8 @@ async function mainBody() {
       ac.height = A.h;
       const ag = ac.getContext('2d');
       ag.drawImage(im, 0, 0);
-      const AP = ag.getImageData(0, 0, A.w, A.h).data, dpr = W.viewSize().ov[0] / G.viewW();
+      const AP = ag.getImageData(0, 0, A.w, A.h).data;
+      let dpr = 1; // 图标层的像素比（W.mmLayer().dpr，画过一帧以后才有）
       // 一个图标画得对不对：图集里这块的不透明像素，在叠加层上同一处（按设备像素对齐的左上角 + 像素偏移）颜色差不多
       const match = (d) => {
         const a = A.map[d.id];
@@ -24047,6 +24048,7 @@ async function mainBody() {
       const s = W.minimapInfo().s, at = (dx, dy) => ({ x: P.x + dx / s, z: P.z + dy / s });
       const shot = (name, expect) => {
         W.render();
+        dpr = W.mmLayer().dpr;
         const L = W.minimapIcons().list, ids = L.map((d) => d.id);
         out.scenes[name] = ids;
         for (const id of expect) if (ids.indexOf(id) < 0) out.miss.push(name + ':' + id);
