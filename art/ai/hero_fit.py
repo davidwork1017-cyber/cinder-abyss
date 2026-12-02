@@ -310,6 +310,11 @@ def landmarks(W, WF, o):
     for side, sg in (('l', 1.0), ('r', -1.0)):
         sx = sg * x
         leg = (sx > 0.004) & (y < crotch) & (arm_of == 0)
+        # leg_x / leg_z（[lo, hi]，x 按这一侧量）：披风 / 长袍下摆垂在腿边、腿前时，只把这个范围里的点算作腿（定腿骨的位置；披风照样按腿骨分权重）
+        if 'leg_x' in o:
+            leg &= (sx >= o['leg_x'][0]) & (sx <= o['leg_x'][1])
+        if 'leg_z' in o:
+            leg &= (z >= o['leg_z'][0]) & (z <= o['leg_z'][1])
 
         def lcen(yy, w=0.012):
             sl = leg & (np.abs(y - yy) < w)
