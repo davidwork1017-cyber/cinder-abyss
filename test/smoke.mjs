@@ -24,7 +24,7 @@ let passed = 0;
 // CSS 布局和鼠标坐标不变），CINDER_FULL=1 关掉；test:timed 一直按原样。下面这些步骤要看像素 / 画面数值 / 指定尺寸下的布局，临时改回 1
 const CHEAP_DPR = 0.5;
 let cheap = false;
-const FULL_RES = ['首屏：', '怪物：远处沉睡', '区域 ', '首领「', '画面：', '存档：刷新页面后', '技能卡版式：', '标题画面与暂停菜单在小窗口', '异兆小地图：', '宝箱：', '小地图：', '特效贴图库'];
+const FULL_RES = ['首屏：', '怪物：远处沉睡', '区域 ', '首领「', '画面：', '存档：刷新页面后', '技能卡版式：', '标题画面与暂停菜单在小窗口', '异兆小地图：', '宝箱：', '小地图：', '小地图图标', '特效贴图库'];
 // 随机数（test/README.md「随机数」）：每一步开始时按步骤名重新播种（step() 里），这一步里新开的浏览器也用这一步的名字当种子。
 // 这样每一步拿到的随机序列和前面跑过什么无关；CINDER_RANDOM=1 关掉（照旧用浏览器自己的随机数，找只在某些随机情况下才出的问题时用）
 // CINDER_SEED=<任意字符串>：换一套种子（每步的种子 = 它 + 步骤名），查某一步是不是只在这一套随机数下碰巧能过
@@ -22591,7 +22591,7 @@ async function mainBody() {
     return '预警最多 ' + r.maxTele + ' 个，打怪 ' + r.mobHit + ' 倍一击';
   }));
 
-  await step('异兆小地图：进区就画灰色六边形，走到 24 m 内换成这一种的图样（祈坛：青色十字），用过之后变暗', async () => {
+  await step('异兆小地图：进区就画灰色六边形，走到 24 m 内换成这一种的图标（祈坛：青边的祈坛像素图标），用过之后变暗', async () => {
     await encKit();
     const r = await ev(() => {
       const S = G.state, P = G.player, W = G.world, out = {};
@@ -22633,20 +22633,18 @@ async function mainBody() {
       W.update(0);
       W.render();
       out.seen1 = enc.seen;
-      out.cyan1 = scan(s.x, s.z, 5, cyan);
-      const m = W.minimapXY(s.x, s.z);
-      out.c1 = W.minimapPixel(Math.round(m.x), Math.round(m.y));
+      out.cyan1 = scan(s.x, s.z, 7, cyan);
       enc.used = true;
       enc.st = 'done';
       W.render();
-      out.c2 = W.minimapPixel(Math.round(m.x), Math.round(m.y));
+      out.cyan2 = scan(s.x, s.z, 7, cyan); // minimap-v2：图标的中心是祈坛本身（石头），青色在图标的边上，按青色像素数判
       EK.done();
       return out;
     });
     assert(!r.seen0 && r.grey0 >= 6 && r.cyan0 === 0, '远处应是灰色六边形：' + JSON.stringify(r));
-    assert(r.seen1 && r.cyan1 >= 10 && r.c1[1] > 170 && r.c1[2] > 170 && r.c1[0] < 150, '走近后应换成青色十字：' + JSON.stringify(r));
-    assert(r.c2[1] < r.c1[1] - 30, '用过之后图样应变暗：' + JSON.stringify(r));
-    return '六边形 ' + r.grey0 + ' 像素 → 十字 ' + r.cyan1 + ' 像素';
+    assert(r.seen1 && r.cyan1 >= 10, '走近后应换成青边的祈坛图标：' + JSON.stringify(r));
+    assert(r.cyan2 * 4 < r.cyan1, '用过之后图标应变暗（青边没了）：' + JSON.stringify(r));
+    return '六边形 ' + r.grey0 + ' 像素 → 青边 ' + r.cyan1 + ' 像素 → 用过 ' + r.cyan2;
   });
 
   await step('异兆出现规则 + 烛芯：层级 0 只有 40% 出 1 个、池里没有守隙 / 试锋 / 残影；层级 ≥ 1 一个、40% 两个；烛芯只在层级 ≥ 2 掉、几率按择的印（素印 = 浅印 40%、深印 70%、烬印 100%，没有保底），六个来源都一样；印烛芯非烈印的首领也掉；存档读回、旧存档为 0、旧的 fragPity 丢掉不再存', async () => {
@@ -23995,7 +23993,7 @@ async function mainBody() {
     assert(r.spawned && r.gone && !r.crossed, '投射物应在假墙前销毁：' + JSON.stringify(r));
   });
 
-  await step('宝箱：走过去自动打开，掉落约等于一只精英，只开一次；小地图上是金色方块，打开后变暗', lootPin(async () => {
+  await step('宝箱：走过去自动打开，掉落约等于一只精英，只开一次；小地图上是宝箱图标（暗铜色细边），打开后换成变暗的那个', lootPin(async () => {
     await ev(() => T.lane());
     const r = await ev(() => {
       const P = G.player, S = G.state, W = G.world;
@@ -24003,16 +24001,18 @@ async function mainBody() {
       S.loot.length = 0;
       const cur0 = Object.values(G.save.cur).reduce((a, b) => a + b, 0), bag0 = G.save.bag.length;
       const c = G.debug.chest(P.x + 8, P.z);
+      P.face = -Math.PI / 2;
       W.render();
-      // 小地图上宝箱那一块 3×3 里最「金」的像素（离玩家的圆点 8 m，不会被盖住）
+      // 小地图上宝箱的图标（minimap-v2：暗铜色细边的小箱子，金边只给精英）：图标列表里有它，图标东边 3–5 px 那一截里最亮的像素
+      // （你在西边 8 m / 打开后 6 m、朝西站：你的圆框半径 7.5 px，打开后它的东边到宝箱中心东边 2.1 px，所以从 3 px 起取）
       const px = () => {
-        const m = W.minimapXY(c.x, c.z);
+        const m = W.minimapXY(c.x, c.z), ic = W.minimapIcons().list.find((d) => Math.abs(d.x - m.x) < 1.5 && Math.abs(d.y - m.y) < 1.5);
         let best = null;
-        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        for (let dy = -4; dy <= 4; dy++) for (let dx = 3; dx <= 5; dx++) {
           const q = W.minimapPixel(Math.round(m.x) + dx, Math.round(m.y) + dy);
-          if (!best || q[0] + q[1] - q[2] > best[0] + best[1] - best[2]) best = q;
+          if (!best || q[0] + q[1] + q[2] > best[0] + best[1] + best[2]) best = q;
         }
-        return best;
+        return { id: ic ? ic.id : null, px: best, lum: best[0] + best[1] + best[2] };
       };
       const before = px();
       const open0 = c.open;
@@ -24030,7 +24030,8 @@ async function mainBody() {
       T.tp(c.x - 0.9, c.z);
       for (let i = 0; i < 30; i++) G.tick(1 / 60);
       const again = total() === n1;
-      T.tp(c.x - 6, c.z); // 小地图上玩家的圆点别盖住宝箱
+      T.tp(c.x - 6, c.z); // 小地图上玩家的图标别盖住宝箱
+      P.face = -Math.PI / 2;
       W.render();
       const after = px();
       return { open0, still, open: c.open, items, cur, again, stats: S.stats.chests, before, after };
@@ -24038,7 +24039,7 @@ async function mainBody() {
     assert(!r.open0 && !r.still && r.open, '宝箱应在走到跟前时才打开：' + JSON.stringify(r));
     assert(r.items === 1 && r.cur >= 1, '宝箱掉落：装备按 G.LOOT.chest（这一步定成 1 件）+ 至少 1 个通货：' + JSON.stringify(r));
     assert(r.again && r.stats === 1, '打开过的宝箱不应再掉东西：' + JSON.stringify(r));
-    assert(r.before[0] > 200 && r.before[1] > 170 && r.after[0] < 190, '小地图上的宝箱应是金色、打开后变暗：' + JSON.stringify(r));
+    assert(r.before.id === 'chest' && r.after.id === 'chest_open' && r.after.lum < r.before.lum * 0.8, '小地图上应是宝箱图标、打开后换成变暗的那个：' + JSON.stringify({ before: r.before, after: r.after }));
     return '掉落 ' + r.items + ' 件装备 + ' + r.cur + ' 个通货';
   }));
 
@@ -24138,6 +24139,145 @@ async function mainBody() {
     }
     assert(r.redraw, '窗口变化后小地图应重画且不变：' + JSON.stringify(r));
     return r.out.map((z) => z.id + ' 路面差 ' + z.pathD + ' 轮廓 ' + z.ring + '（' + z.rays + '/32）').join('，');
+  });
+
+  // minimap-v2：小地图的像素图标。三个场景只画不推进模拟（W.render），画完把动过的东西全部还原
+  await step('小地图图标（minimap-v2）：守关 / 小首领、精英（领群加橙环）、首领、宝箱（开过的变暗）、传送门、拾烬客、祈坛（用过的变暗）、六种异兆（完成后变暗）、没走近的异兆、你，都按图集原样画（1 个图标像素 = 1 个 CSS 像素）；小怪只画 40 m 内的小点；鼠标停在图标上，框左边写出名字', async () => {
+    const r = await ev(async () => {
+      const W = G.world, MI = G.mmIcons, S = G.state, P = G.player, zn = W.zone, out = { scenes: {}, miss: [], bad: [] };
+      for (let i = 0; i < 300 && !MI.ready(); i++) {
+        MI.load();
+        await new Promise((res) => requestAnimationFrame(res));
+      }
+      out.ready = MI.ready();
+      const A = MI.atlas(), im = new Image();
+      im.src = A.src;
+      await im.decode();
+      const ac = document.createElement('canvas');
+      ac.width = A.w;
+      ac.height = A.h;
+      const ag = ac.getContext('2d');
+      ag.drawImage(im, 0, 0);
+      const AP = ag.getImageData(0, 0, A.w, A.h).data;
+      let dpr = 1; // 图标层的像素比（W.mmLayer().dpr，画过一帧以后才有）
+      // 一个图标画得对不对：图集里这块的不透明像素，在叠加层上同一处（按设备像素对齐的左上角 + 像素偏移）颜色差不多
+      const match = (d) => {
+        const a = A.map[d.id];
+        if (!a) return -1;
+        const x0 = Math.round((d.x - a[4]) * dpr) / dpr, y0 = Math.round((d.y - a[5]) * dpr) / dpr;
+        let n = 0, ok = 0;
+        for (let j = 0; j < a[3]; j++)
+          for (let i = 0; i < a[2]; i++) {
+            const k = ((a[1] + j) * A.w + a[0] + i) * 4;
+            if (AP[k + 3] < 250 || (i + j) % 3) continue;
+            const q = W.minimapPixel(x0 + i + 0.5, y0 + j + 0.5);
+            n++;
+            if (Math.abs(q[0] - AP[k]) + Math.abs(q[1] - AP[k + 1]) + Math.abs(q[2] - AP[k + 2]) < 40) ok++;
+          }
+        return n ? ok / n : -1;
+      };
+      const saved = { qt: G.questTarget, portal: S.portal, enc: S.enc, chests: zn.chests.slice(), px: P.x, pz: P.z, face: P.face, start: { x: zn.start.x, z: zn.start.z }, hide: W.mmHide, ov: W.mmOverlay };
+      W.mmHide = null; // 开放式地图的迷雾会藏住还没揭开的宝箱：这一步不看迷雾
+      const es = S.enemies.filter((e) => !e.dead && !e.isBoss && !e.mini), eSaved = es.map((e) => ({ e, x: e.x, z: e.z, awake: e.awake, elite: e.elite, leader: e.leader }));
+      const boss = S.boss, bSaved = boss ? { x: boss.x, z: boss.z, dead: boss.dead } : null;
+      // 你站到地图中间一块空地上（截取框贴边时会把框外的标记切掉）；最后还原
+      const b = zn.bounds, cx = (b.minX + b.maxX) / 2, cz = (b.minZ + b.maxZ) / 2;
+      let mid = null;
+      for (let rr = 0; rr < 80 && !mid; rr += 2) for (let a = 0; a < 24 && !mid; a++) if (W.walkable(cx + Math.cos(a * 0.2618) * rr, cz + Math.sin(a * 0.2618) * rr, 1.2)) mid = { x: cx + Math.cos(a * 0.2618) * rr, z: cz + Math.sin(a * 0.2618) * rr };
+      const s = W.minimapInfo().s, at = (dx, dy) => ({ x: P.x + dx / s, z: P.z + dy / s });
+      const shot = (name, expect) => {
+        W.render();
+        const ly = W.mmLayer();
+        dpr = ly.dpr;
+        if (!ly.shown || Math.abs(ly.box.x - ly.x) > 1 || Math.abs(ly.box.y - ly.y) > 1 || Math.abs(ly.box.w - ly.size) > 1) out.bad.push(name + ':图标层没显示在框上 ' + JSON.stringify(ly));
+        const L = W.minimapIcons().list, ids = L.map((d) => d.id);
+        out.scenes[name] = ids;
+        for (const id of expect) if (ids.indexOf(id) < 0) out.miss.push(name + ':' + id);
+        for (const d of L) {
+          if (expect.indexOf(d.id) < 0) continue; // 只比这一步自己摆的（区域里本来的异兆、小首领可能和它们叠在一起）
+          const m = match(d);
+          if (m >= 0 && m < 0.6) out.bad.push(name + ':' + d.id + '=' + m.toFixed(2));
+        }
+        return L;
+      };
+      try {
+        for (const e of es) e.awake = false;
+        G.questTarget = () => null;
+        // 场景 1：守关的小首领（灰烬荒原第一片的出口前）
+        const o = zn.spec && zn.spec.open, g = o && o.minis && o.minis.find((m) => m.gate);
+        if (g) {
+          P.x = g.x + 16;
+          P.z = g.z + 6;
+          const q = W.openMinis.list.find((k) => k.m === g);
+          shot('gate', ['gate_' + q.def.id, 'hero']);
+          q.done = true;
+          shot('gate-done', ['gate_' + q.def.id + '_dim']);
+          q.done = false;
+        } else out.miss.push('gate:没有守关的小首领');
+        P.x = mid ? mid.x : saved.px;
+        P.z = mid ? mid.z : saved.pz;
+        W.mmOverlay = null; // 场景 2、3 不画地标 / 路标石 / 小首领（区域里本来的东西别和摆的图标叠在一起）
+        // 场景 2：精英、领群、首领、传送门、宝箱、近处和远处的小怪
+        const pick = es.slice(0, 4), put = (o2, dx, dy) => Object.assign(o2, at(dx, dy));
+        if (pick.length < 4) out.miss.push('ent:怪不够');
+        else {
+          put(pick[0], -50, -40), Object.assign(pick[0], { awake: true, elite: true, leader: false });
+          put(pick[1], 0, -55), Object.assign(pick[1], { awake: true, elite: true, leader: true });
+          put(pick[2], -20 * s, 25 * s), Object.assign(pick[2], { awake: true, elite: false, leader: false }); // 20 m：画小点
+          put(pick[3], 55 * s, 0), Object.assign(pick[3], { awake: true, elite: false, leader: false }); // 55 m：不画
+        }
+        if (boss) put(boss, 50, -50), (boss.dead = false);
+        S.portal = at(55, 40);
+        zn.chests.length = 0;
+        zn.chests.push(Object.assign({ open: false, room: 0, ang: 0 }, at(-55, 30)), Object.assign({ open: true, room: 0, ang: 0 }, at(-30, 55)));
+        const L2 = shot('ent', ['elite_' + pick[0].type, 'elite_' + pick[1].type, boss ? 'boss_' + boss.bossKind : 'hero', 'portal', 'chest', 'chest_open', 'hero']);
+        out.dots = { near: W.minimapPixel(W.minimapXY(pick[2].x, pick[2].z).x, W.minimapXY(pick[2].x, pick[2].z).y), far: W.minimapPixel(W.minimapXY(pick[3].x, pick[3].z).x, W.minimapXY(pick[3].x, pick[3].z).y) };
+        // 鼠标停在第一个精英上：提示写它的名字
+        const el = L2.find((d) => d.id === 'elite_' + pick[0].type);
+        if (el) {
+          const m0 = { x: G.input.mouse.x, y: G.input.mouse.y };
+          G.input.mouse.x = el.x;
+          G.input.mouse.y = el.y;
+          W.render();
+          out.tip = { id: W.minimapIcons().tip, label: MI.label(el.id), name: G.MOBS[pick[0].type].name };
+          G.input.mouse.x = m0.x;
+          G.input.mouse.y = m0.y;
+        }
+        // 场景 3：异兆（看到了的六种 + 两种人物 / 道具 + 没走近的 + 完成的）
+        for (const e of es) e.awake = false;
+        if (boss) boss.x = P.x + 900;
+        S.portal = null;
+        zn.chests.length = 0;
+        const kinds = ['guard', 'box', 'trial', 'ember', 'echo', 'trader', 'shrine'], n = kinds.length + 2;
+        S.enc = kinds.map((k, i) => ({ kind: k, id: k, seen: true, st: 'go', site: at(Math.cos((i / n) * 6.283) * 58, Math.sin((i / n) * 6.283) * 58) }));
+        S.enc.push({ kind: 'guard', id: 'guard', seen: false, st: 'sleep', site: at(Math.cos((7 / n) * 6.283) * 58, Math.sin((7 / n) * 6.283) * 58) });
+        S.enc.push({ kind: 'shrine', id: 'shrine', seen: true, st: 'done', site: at(Math.cos((8 / n) * 6.283) * 58, Math.sin((8 / n) * 6.283) * 58) });
+        S.enc.push({ kind: 'trial', id: 'trial', seen: true, st: 'done', site: at(-25, -25) });
+        shot('enc', ['ev_guard', 'ev_box', 'ev_trial', 'ev_ember', 'ev_echo_' + zn.def.boss, 'trader', 'shrine', 'ev_unseen', 'shrine_dim', 'ev_trial_dim']);
+      } finally {
+        W.mmHide = saved.hide;
+        W.mmOverlay = saved.ov;
+        G.questTarget = saved.qt;
+        S.portal = saved.portal;
+        S.enc = saved.enc;
+        zn.chests.length = 0;
+        for (const c of saved.chests) zn.chests.push(c);
+        P.x = saved.px;
+        P.z = saved.pz;
+        P.face = saved.face;
+        for (const v of eSaved) Object.assign(v.e, { x: v.x, z: v.z, awake: v.awake, elite: v.elite, leader: v.leader });
+        if (boss) Object.assign(boss, bSaved);
+        W.render();
+      }
+      return out;
+    });
+    assert(r.ready, '图集没载好');
+    assert(!r.miss.length, '这些图标没画出来：' + r.miss.join('、') + ' ' + JSON.stringify(r.scenes));
+    assert(!r.bad.length, '这些图标和图集对不上（缩放了或没对齐）：' + r.bad.join('、'));
+    const dot = (q) => q[0] > 170 && q[1] < 120 && q[2] < 110;
+    assert(dot(r.dots.near) && !dot(r.dots.far), '小怪应只画 40 m 内的（20 m 有红点、55 m 没有）：' + JSON.stringify(r.dots));
+    assert(r.tip && r.tip.id && r.tip.label === '精英 · ' + r.tip.name, '鼠标停在精英上应写出「精英 · 名字」：' + JSON.stringify(r.tip));
+    return Object.entries(r.scenes).map(([k, v]) => k + ' ' + v.length).join('，');
   });
   // map-prep：测某一区原来那个生成器的步骤（区域 frost / storm / abyss / rift 布局）先只关掉这一区的开放式地图（W.openMapSet(false, id)），跑完再打开。
   // 那一区还没装开放式生成器时（没写 G.OPEN_ZONES[id].areas）什么也不做；关的只是这一区，步骤最后回第 1 区照旧是开放图
@@ -30181,8 +30321,9 @@ async function titleSteps() {
       return { m, t, pp, tp, px: m.on ? G.world.minimapPixel(m.x, m.y) : null, info: G.world.minimapInfo(), q: G.ui.quest().on };
     });
     assert(a.t.kind === 'gate' && a.m.on && !a.m.edge && Math.abs(a.m.x - a.tp.x) < 1 && Math.abs(a.m.y - a.tp.y) < 1, '第 1 步：目标（出口前守关的）在框里应画细圈、圈心在目标上：' + JSON.stringify(a));
-    // 每个方向在半径 5–12 px 上取，留最亮的那一个（细圈 1.5 px 宽、外面一圈黑边；按画面的缩放半径不一定正好落在 9 px 上）
-    const ringA = await ev((m) => [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => [5, 6, 7, 8, 9, 10, 11, 12].map((r) => G.world.minimapPixel(m.x + dx * r, m.y + dy * r)).reduce((a, b) => (b && (!a || b[0] + b[1] > a[0] + a[1]) ? b : a), null)), a.m);
+    // 每个方向在细圈的半径 ±1 px 上取，留最亮的那一个（细圈 1.5 px 宽、外面一圈黑边）。minimap-v2：守关的是个像素图标，细圈套在图标外面，
+    // 半径按图标大小放大（questMark().r），不再在 5–12 px 里找（图标自己的橙色 / 金色像素会混进来）
+    const ringA = await ev((m) => [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => [m.r - 1, m.r, m.r + 1].map((r) => G.world.minimapPixel(m.x + dx * r, m.y + dy * r)).reduce((a, b) => (b && (!a || b[0] + b[1] > a[0] + a[1]) ? b : a), null)), a.m);
     // 这一段（map-big 新加的框里细圈）按色相判金色：这个状态下小地图叠加层整体压暗约 1/4（[193,154,59] 是 #ffcc4d × 0.76），亮度门槛用不上，颜色照样是金的
     const goldish = (p) => !!p && p[0] >= 170 && p[0] > p[1] && p[1] > p[2] && p[2] <= 100 && p[3] >= 200;
     assert(ringA.filter(goldish).length >= 3, '细圈上应取到金色：' + JSON.stringify(ringA));
@@ -30192,9 +30333,10 @@ async function titleSteps() {
     const off = await ev(() => ({ off: G.save.quest.off, sw: document.querySelector('#p-view [data-tact="quest"]').classList.contains('on') }));
     await ev(() => G.ui.close());
     await frames(3);
-    const b = await ev((m) => ({ m: G.world.questMark(), px: G.world.minimapPixel(m.x, m.y), q: G.ui.quest().on, tgt: G.questTarget() }), a.m);
+    // minimap-v2：目标中心现在是守关的图标（它自己有橙 / 金色像素），看细圈原来那一圈上还有没有金色
+    const b = await ev((m) => ({ m: G.world.questMark(), ring: [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => G.world.minimapPixel(m.x + dx * m.r, m.y + dy * m.r)), q: G.ui.quest().on, tgt: G.questTarget() }), a.m);
     assert(off.off === true && off.sw === false, '点开关应把 save.quest.off 设成 true：' + JSON.stringify(off));
-    assert(!b.m.on && !b.tgt && !isGold(b.px) && b.q === false, '关掉后小地图上不应再有金色记号、追踪条收起：' + JSON.stringify(b));
+    assert(!b.m.on && !b.tgt && !b.ring.some(isGold) && b.q === false, '关掉后小地图上不应再有金色记号、追踪条收起：' + JSON.stringify(b));
     // 再点开：回来
     await openSettings();
     await page.click('#p-view [data-tact="quest"]');
