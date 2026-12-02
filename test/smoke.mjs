@@ -1758,10 +1758,9 @@ async function mainBody() {
       const W = G.world, A = G.assets, kinds = W.mobKinds(), lo = W.quality() === 'low';
       // map-big：启动所在的灰烬荒原怪表里有余烬投手，它的包跟着这一区一起载（区域的怪表要的包进区就要）；其余新怪启动时不载
       const out = { kinds, q: W.quality(), boot: {}, info: {}, ents: {}, swap: null, errs: [], bootKinds: W.defMobKinds(G.ZONES[0]) };
-      // 区域重做（P2）：前面的步骤进过别的区（贴图那几步挨个进第 1–4 区），进区 / 预取时连那一区怪表要的新怪包一起要。区的贴图包要过（载好或在载）的，
-      // 它怪表里的新怪也算「要过」；启动所在区的必须载了，其余新怪只有在要过的区里才可以载
-      const asked = (p) => A.settled([p]) || A.loading(p);
-      out.touched = G.ZONES.filter((d, i) => i > 0 && (W.zonePacks(d.id) || []).some((p) => /^zone-/.test(p) && asked(p))).map((d) => d.id);
+      // 区域重做（P2）：前面的步骤进过别的区（贴图那几步挨个进第 1–4 区），进区 / 预取时连那一区怪表要的新怪包一起要（W.mobZones 记着要过的区）。
+      // 启动所在区的必须载了，其余新怪只有在要过的区的怪表里才可以载
+      out.touched = W.mobZones().filter((id) => id !== G.ZONES[0].id);
       out.touchedKinds = [].concat(...G.ZONES.filter((d) => out.touched.indexOf(d.id) >= 0).map((d) => W.defMobKinds(d)));
       const charsModels = Object.keys(((window.CA_ASSETS || {}).chars || {}).models || {});
       for (const k of kinds) {
@@ -14911,7 +14910,7 @@ async function mainBody() {
       // 在最高层级（3）打烬渊深处：不开新层；打坠星裂谷：开层级 4
       G.debug.god(true);
       const kill = (zi) => {
-        G.enterZone(zi, 3);
+        G.enterZone(zi, 3, undefined, 'boss'); // 区域重做（P2）：分片的区首领在最后一片
         const b = G.state.boss;
         let n = 0;
         while (!b.dead && n < 50) { G.hitEnemy(b, G.skillCtx('basic_blade'), 1e6); n++; }
@@ -21510,7 +21509,11 @@ async function mainBody() {
           return n;
         },
         clearRoom(enc) {
-          for (const e of enc.roomMobs || []) if (!e.dead) G.killEnemy(e);
+          // 开放式地图：还没刷出来的怪在 roomMobs 里是只读的占位（dead 跟着真身走），先全刷出来，再按家在这个房间杀怪群里的真身（异兆自己刷的怪不在怪群里）
+          const lazy = (enc.roomMobs || []).some((e) => !('hp' in e));
+          if (lazy && G.spawnAllPlanned) G.spawnAllPlanned();
+          for (const e of enc.roomMobs || []) if (!e.dead && 'hp' in e) G.killEnemy(e);
+          if (lazy) for (const e of S.enemies.slice()) if (!e.dead && !e.isBoss && e.pack != null && G.world.roomAt(e.home.x, e.home.z) === enc.site.room) G.killEnemy(e);
         },
         kill(list) {
           for (const e of list) if (!e.dead) G.killEnemy(e);
@@ -24560,6 +24563,7 @@ async function mainBody() {
       o.off = st();
       G.world.openMapSet(true, 'ash');
       o.back = st();
+      // 关霜骨沼泽（装没装都一样：关掉后它是原来的一片），灰烬荒原不受影响
       G.world.openMapSet(false, 'frost');
       o.frost = [G.openOn('frost'), G.areasOf(G.ZONES[1]).length].concat(st());
       G.world.openMapSet(true, 'frost');
@@ -24567,10 +24571,12 @@ async function mainBody() {
     });
     assert(!r.flag && !r.script && !r.open && r.river && r.ford && !r.lazy, '?openmap=0 应回到原来的布局：' + JSON.stringify(r));
     assert(r.l1 === '沿路走到荒原尽头', '?openmap=0 的主线文案应是原来的：' + r.l1);
-    assert(m.script && !m.flag && !m.on && !m.zones.length && !m.open && m.river && m.areas === 1 && m.l1 === '沿路走到荒原尽头', '?openmap=-ash 应只把灰烬荒原退回原来的布局：' + JSON.stringify(m));
-    assert(d.flag && d.open && d.zones.join() === 'ash' && d.bars.join() === 'lava,cliff', '不带参数应是开放式地图（装了灰烬荒原）：' + JSON.stringify(d));
-    assert(JSON.stringify(d.off) === JSON.stringify([false, false, 1, '沿路走到荒原尽头']) && JSON.stringify(d.back) === JSON.stringify([true, true, 3, '穿过荒原找到首领']), 'openMapSet 按区开关不对：' + JSON.stringify(d));
-    assert(JSON.stringify(d.frost) === JSON.stringify([false, 1, true, true, 3, '穿过荒原找到首领']), '没装的区开关不应动别的区：' + JSON.stringify(d.frost));
+    // 区域重做（P2）：别的区也会装开放式生成器。只关灰烬荒原时它不在装了的区里，G.openMap 跟着「还有没有别的区装着」走；
+    // 默认装的区里第一个是灰烬荒原，屏障种类至少有它的熔岩 / 崖壁（别的区加的种类不管）
+    assert(m.script && m.flag === m.zones.length > 0 && !m.on && m.zones.indexOf('ash') < 0 && !m.open && m.river && m.areas === 1 && m.l1 === '沿路走到荒原尽头', '?openmap=-ash 应只把灰烬荒原退回原来的布局：' + JSON.stringify(m));
+    assert(d.flag && d.open && d.zones[0] === 'ash' && d.zones.length === m.zones.length + 1 && ['lava', 'cliff'].every((k) => d.bars.indexOf(k) >= 0), '不带参数应是开放式地图（装了灰烬荒原）：' + JSON.stringify(d));
+    assert(JSON.stringify(d.off) === JSON.stringify([false, d.zones.length > 1, 1, '沿路走到荒原尽头']) && JSON.stringify(d.back) === JSON.stringify([true, true, 3, '穿过荒原找到首领']), 'openMapSet 按区开关不对：' + JSON.stringify(d));
+    assert(JSON.stringify(d.frost) === JSON.stringify([false, 1, true, true, 3, '穿过荒原找到首领']), '别的区的开关不应动灰烬荒原：' + JSON.stringify(d.frost));
     return '关掉：原来的布局；只关灰烬荒原：原来的布局、一片；默认：开放式地图，按区开关正常';
   });
   await step('世界地图底图：启动时不请求，第一次打开地图才载（webp，铺满地图框，区域底变成半透明）；重画地图沿用同一张图；换页 / 关掉面板放掉（src 换成 1×1 GIF），再开再载', async () => {
