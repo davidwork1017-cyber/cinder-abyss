@@ -12105,8 +12105,8 @@
       return;
     }
     if (e.elite) {
-      // 装备：精英 / 宝箱各按 G.LOOT 的期望件数和稀有度（loot-trim）；下面的通货、宝石不变，宝箱至少 1 颗通货
-      const LE = e.chest ? G.LOOT.chest : G.LOOT.elite;
+      // 装备：精英 / 宝箱 / 小首领各按 G.LOOT 的期望件数和稀有度（loot-trim）；下面的通货、宝石不变，每次至少 1 颗通货
+      const LE = e.chest ? G.LOOT.chest : e.mini ? G.LOOT.mini : G.LOOT.elite;
       for (let i = 0, n = sealCount(LE.n); i < n; i++) G.spawnLoot('item', G.rollItem(ilvl, G.rollRarity(rm * LE.rar)), x, z);
       for (let i = 0, n = sealCount(1); i < n; i++) G.spawnLoot('cur', G.rollCurrency(), x, z);
       // 还没有任何辅助宝石时，第一只精英必掉一颗
