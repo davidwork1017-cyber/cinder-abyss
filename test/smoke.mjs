@@ -24816,7 +24816,7 @@ async function mainBody() {
   // 预警期间站住不动（以前蓄力的姿势一路滑着追人）；立誓 / 镜影当场放施法动作；蓄力的姿势不会在走路时留着。
   // 灰焰祭司的本体是余烬投手（以前名册写的喷吐者不在灰烬荒原的怪表里，悄悄变成了游魂）；烬囊母虫近战换成扑咬（不再是引信 / 引爆）。
   // 外观钩子：G.MINI_BOSS[id].model 只换外观（G.spawnMob 的 look），模拟仍按 base，分身跟着用这个外观
-  await step('开放式地图：小首领的出招动作（mini-anim）——重砸 / 连砸 / 钩链 / 烬环每一记都对出手动作、预警期间站住、施法动作、走路不带蓄力姿势；灰焰祭司是余烬投手；各自的 AI 外观（model 只换外观）', async () => {
+  await step('开放式地图：小首领的出招动作（mini-anim）——重砸 / 连砸 / 钩链 / 烬环每一记都对出手动作、预警期间站住、施法动作、走路不带蓄力姿势；灰焰祭司是余烬投手；各自的 AI 外观（model 只换外观）；蓄力中被打出破绽，这一记撤掉', async () => {
     // 小首领自己的外观包（按需加载）先要齐：下面查的是各自的模型骨架上的动作；替身借溺骨者的包
     await ev(() => G.world.mobNeed(['mini_ash_smith', 'mini_ash_oath', 'mini_ash_sac', 'mini_frost_ferry', 'mini_storm_captain', 'drownbone']));
     const r = await ev(() => {
@@ -24893,6 +24893,67 @@ async function mainBody() {
         }
         return o;
       };
+      // 架势打空打断出招：蓄力当中被打出破绽，这一记的预警圈当场撤掉、不结算（G.breakEnemy → G.cancelTelegraphs），出手动作也不再放
+      const brk = (id) => {
+        const reg = id.split('_')[0], OZ = G.OPEN_ZONES[reg], MB = G.MINI_BOSS[id];
+        const ai = OZ.areas.findIndex((a) => a.cfg && a.cfg.minis && a.cfg.minis.roster.indexOf(id) >= 0);
+        const o = { id }, hurt0 = G.hurtPlayer;
+        try {
+          G.debug.zoneSeed(20251202);
+          G.enterZone(ZI[reg], 0, undefined, ai);
+          const L = W.openMinis.list, q = L[0];
+          q.m.pick = OZ.areas[ai].cfg.minis.roster.indexOf(id);
+          q.def = Object.assign({ id }, MB);
+          for (const x of L) if (x !== q) x.done = true;
+          W.openSpawnMinis();
+          const e = q.e, m = q.m;
+          for (const x of S.enemies) if (x !== e && !x.dead) (x.freeze = 1e9), (x.awake = false);
+          const sp = T.spotNear(e.x, e.z, 4, Math.atan2(m.x - e.x, m.z - e.z) + 1, [3, 8]);
+          T.tp(sp.x, sp.z);
+          e.awake = e.wasAwake = true;
+          e.slamT = 0;
+          let tg = null;
+          for (let i = 0; i < 60 * 8 && !tg; i++) {
+            P.life = P.maxLife;
+            G.tick(1 / 60);
+            tg = S.telegraphs.find((t) => t.owner === e && t.shape === 'circle' && t.dmg > 0) || null;
+          }
+          o.got = !!tg;
+          if (!tg) return o;
+          let fired = 0, hits = 0;
+          const of = tg.onFire;
+          tg.onFire = function (t) {
+            fired++;
+            if (of) of.call(this, t);
+          };
+          G.hurtPlayer = function (amt, dt_, src) {
+            if (src === tg) hits++;
+            return hurt0.apply(this, arguments);
+          };
+          for (let i = 0; i < 12; i++) G.tick(1 / 60); // 蓄力走了一小段
+          o.anim0 = !!e.mAnim;
+          G.debug.god(false);
+          o.broke = G.breakEnemy(e);
+          o.gone = S.telegraphs.indexOf(tg) < 0;
+          const strikes = [];
+          for (let i = 0; i < Math.ceil((tg.dur + 0.6) * 60); i++) {
+            T.tp(tg.x, tg.z); // 站在圈正中：要是还结算就一定打中
+            P.life = P.maxLife;
+            G.tick(1 / 60);
+            const c = W.clipOf(e.ent);
+            if (STRIKE.indexOf(c) >= 0) strikes.push(c);
+          }
+          o.fired = fired;
+          o.hits = hits;
+          o.strikeClips = strikes.length;
+          o.broken = +(e.brokenT || 0).toFixed(2);
+          G.clearEnemies();
+        } finally {
+          G.hurtPlayer = hurt0;
+          G.debug.god(true);
+        }
+        return o;
+      };
       try {
         out.smith = run('ash_smith', undefined, 'low'); // 重砸（身前）+ 烬环 + 连砸，巨躯骨架（旧）
         out.oath = run('ash_oath', undefined, 'low'); // 余烬投手（游魂骨架，有 cast）：落在脚下的重砸 + 立誓 + 连砸
@@ -24900,6 +24961,7 @@ async function mainBody() {
         out.ferry = run('frost_ferry', undefined, 'full'); // 钩链 + 重砸，游魂骨架（溺骨者）
         out.captain = run('storm_captain', undefined, 'full'); // 机关（哨兵）：落雷 + 钩链
         out.standin = run('ash_sac', 'drownbone', 'low'); // 外观钩子：借现成的溺骨者外观当替身，分身跟着用
+        out.brk = brk('ash_smith'); // 重砸蓄力当中打出破绽
       } finally {
         G.debug.god(god0);
         G.debug.zoneSeed(null);
@@ -24919,6 +24981,7 @@ async function mainBody() {
     const own = { smith: 'mini_ash_smith', oath: 'mini_ash_oath', sac: 'mini_ash_sac', ferry: 'mini_frost_ferry', captain: 'mini_storm_captain' };
     for (const k in own) assert(r[k].entKind === own[k], r[k].id + '：应换上自己的 AI 外观 ' + own[k] + '：' + JSON.stringify(r[k]));
     assert(r.sac.type === 'bomber' && r.sac.titleClip, '烬囊母虫的模拟仍是爆裂虫（近战），分身时放动作：' + JSON.stringify(r.sac));
+    assert(r.brk.got && r.brk.anim0 && r.brk.broke && r.brk.gone && r.brk.fired === 0 && r.brk.hits === 0 && r.brk.strikeClips === 0, '蓄力当中被打出破绽：这一记的预警圈应当场撤掉、不结算、不再放出手动作：' + JSON.stringify(r.brk));
     assert(r.ferry.rect >= 1 && r.captain.rect >= 1, '溺骨船夫 / 哨兵长应甩过钩链：' + JSON.stringify([r.ferry, r.captain]));
     assert(r.standin.type === 'bomber' && r.standin.look === 'drownbone' && r.standin.entKind === 'drownbone' && r.standin.clone === 'drownbone', 'model 只换外观（模拟仍是爆裂虫），分身跟着用这个外观：' + JSON.stringify(r.standin));
     return all.map((k) => r[k].id + ' ' + r[k].fires + ' 记（' + r[k].clips.join('/') + '）').join('；');
