@@ -2444,7 +2444,7 @@
       rew: { rare: 1, cur: 1 }, line: '立冰茧护身回血，往人脚下吐冰泥。',
     },
     frost_ferry: {
-      name: '溺骨船夫', base: 'drownbone', lv: 1, title: 'chain', size: 1.3, hp: 4.0, dmg: 1.1, poise: 2, xpW: 6,
+      name: '溺骨船夫', base: 'drownbone', lv: 1, title: 'chain', size: 1.3, hp: 3.0, dmg: 1.1, poise: 2.6, xpW: 6,
       slam: { every: 5.5, r: 3.0, warn: 1.1, dmg: 1.3, on: 'self', off: 2.0, reach: 7 },
       combo: { at: [0.35], n: 3, r: 2.4, warn: 1.0, gap: 0.35, step: 2.8, dmg: 0.9 },
       rew: { rare: 1, cur: 1 }, line: '甩钩链把人拽到跟前，隔一会儿砸地；三成血连砸三下。',
