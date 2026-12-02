@@ -5808,6 +5808,15 @@
     ent.uRim.value.setRGB(0.5, 0.36, 0.8);
   };
 
+  // 小首领的外观收一档（G.MINI_BOSS[id].look）：body 本体颜色、glow 发光强度、rim 精英金边各乘一个倍数。
+  // 体型放大后背上的亮面和冠毛的发光跟着变大，手机的俯视镜头下会盖过主角；材质是每只自己的，换模型（包到了原地换）时不重建，染色留着
+  W.miniLook = function (ent, L) {
+    if (!ent || !L) return;
+    if (L.body != null && ent.bodyMat) ent.bodyMat.color.multiplyScalar(L.body);
+    if (L.glow != null && ent.glowMat) (ent.glowK = (ent.glowK || 1) * L.glow), setGlow(ent, 1);
+    if (L.rim != null && ent.uRim) ent.uRim.value.multiplyScalar(L.rim);
+  };
+
   // ---------- 小地图图样（drawOverlay 的小地图段，宝箱后面调）----------
   // minimap-v2：排进小地图的图标队列（世界坐标 → 框坐标由调用方给 X / Z）。没走近：灰色六边形；走近（enc.seen）：紫框里这件事的样子；
   // 拾烬客、祈坛是人物 / 道具的图标；残影用本区首领的样子；完成 / 失败之后变暗

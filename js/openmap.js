@@ -2190,6 +2190,7 @@
       e.reach = e.def.range + (e.r - e.def.r);
       e.ent.k = D.size;
       e.ent.body.scale.setScalar(D.size);
+      if (D.look && W.miniLook) W.miniLook(e.ent, D.look); // 外观收一档（见 G.MINI_BOSS 的 look）
       e.xpW = D.xpW;
       const xk = cfgFor(zone.def).xpK;
       if (xk && xk !== 1) e.xpK = xk;
