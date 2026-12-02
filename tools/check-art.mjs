@@ -320,6 +320,7 @@ export function checkArt() {
   checkAiMobs(budgets, bad);
   checkPieces(bad);
   checkMmAtlas(bad);
+  checkMiniBase(bad);
   checkRepoPrivacy(bad);
   return { fails, rows, count: man.assets.length };
 }
@@ -364,6 +365,24 @@ export function checkMmAtlas(bad) {
   const need = ['hero', 'chest', 'chest_open', 'portal', 'trader', 'shrine', 'shrine_dim', 'ev_unseen'].concat(['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw'].map((d) => 'chev_' + d));
   for (const k in spec.events) if (k !== 'echo') need.push('ev_' + k, 'ev_' + k + '_dim');
   for (const k of need) if (!A.map[k]) bad(id, '图集里缺 ' + k);
+}
+
+// 小首领的 base（mini-anim）：每只 G.MINI_BOSS 的 base 必须在它那一区（id 前缀）的怪物表 G.ZONES[].mobs 里。
+// 不在表里时 openmap.js 的 mzSpawn 退回表里第一种：灰焰祭司（base 喷吐者）就这样在灰烬荒原悄悄变成了游魂
+export function checkMiniBase(bad) {
+  const id = '(小首领 base)', data = fs.readFileSync(path.join(root, 'js/data.js'), 'utf8');
+  const zm = {};
+  for (const m of data.matchAll(/^ {6}id: '([a-z]+)',[^\n]*\n(?:[^\n]*\n){0,4}? {6}mobs: \[([^\]]*)\]/gm)) zm[m[1]] = [...m[2].matchAll(/'([a-z]+)'/g)].map((x) => x[1]);
+  const i = data.indexOf('G.MINI_BOSS = {'), j = data.indexOf('\n  };', i);
+  if (i < 0) return bad(id, 'js/data.js 里找不到 G.MINI_BOSS');
+  let n = 0;
+  for (const m of data.slice(i, j).matchAll(/^ {4}([a-z][a-z0-9_]*): \{\n {6}name: '[^']*', base: '([a-z]+)'/gm)) {
+    n++;
+    const reg = m[1].split('_')[0], mobs = zm[reg];
+    if (!mobs) bad(id, m[1] + '：找不到区域 ' + reg + ' 的怪物表');
+    else if (mobs.indexOf(m[2]) < 0) bad(id, m[1] + ' 的 base ' + m[2] + ' 不在 ' + reg + ' 的怪物表（' + mobs.join(' / ') + '）里');
+  }
+  if (!n) bad(id, 'G.MINI_BOSS 一只都没解析出来（格式变了？）');
 }
 
 // 仓库卫生（main-scrub，2026-11-27）：git 跟踪的文件里不许有 Python 字节码（.pyc / __pycache__，里面带着生成时的绝对路径），

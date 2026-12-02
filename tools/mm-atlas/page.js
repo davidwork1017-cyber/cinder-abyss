@@ -111,7 +111,7 @@
   async function freeze(spec) {
     const W = G.world;
     const need = Object.keys(spec.mobs || {});
-    for (const k in spec.minis || {}) if (k[0] !== '_' && G.MINI_BOSS[k]) need.push(G.MINI_BOSS[k].base);
+    for (const k in spec.minis || {}) if (k[0] !== '_' && G.MINI_BOSS[k]) need.push(G.MINI_BOSS[k].model || G.MINI_BOSS[k].base); // model：小首领自己的外观（mini-anim）
     for (const k in spec.events || {}) { const e = spec.events[k]; if (/^mob:/.test(e.src || '')) need.push(e.src.slice(4)); } // 异兆借用的怪（游荡者 = mob:husk）
     if (W.mobNeed && need.length) await W.mobNeed(need);
     const raf0 = window.requestAnimationFrame, held = [];
@@ -199,7 +199,7 @@
       // 区域配色（G.ZONES 的 mobPal，如烬渊深处的影焰鬼）：小首领 id 以区 id 开头，按那一区的配色建
       const zd = G.ZONES.find((z) => key.indexOf(z.id + '_') === 0), def = W.zone.def, keep = def.mobPal;
       def.mobPal = zd && zd.mobPal;
-      ent = W.makeMob(D.base, 0xff8844, true);
+      ent = W.makeMob(D.model && W.hasMobLook && W.hasMobLook(D.model) ? D.model : D.base, 0xff8844, true); // 有自己的模型就画它（mini-anim）
       def.mobPal = keep;
     } else if (kind === 'boss') {
       const z = G.ZONES.find((zz) => zz.boss === key);

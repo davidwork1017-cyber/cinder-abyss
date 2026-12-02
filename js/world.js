@@ -12873,6 +12873,15 @@
   //   trail：[k0, k1] 这段归一化时间里武器拖出刀光（只有玩家用）
   //   clear：[[关节, x, y, z, 半径], ...] 这些球不许钻进地面——腾空的翻滚里头朝下那一段，骨盆会被自动托高
   //   fn(ent, p, k, t)：关键帧之后的程序化补充
+  // mini-anim：同一副骨架上的另一套同名动作（rig.alt[set][名字]，name 仍是 AI 播的名字），给个别实体换着用（W.miniClips → ent.gearClips）。
+  // 例：爆裂虫骨架的 melee 一套（烬囊母虫近战时的蓄力 / 出手）。源动作从 rig.clips 里拿掉，别的实体照旧播原来的
+  function altClips(rig, set, map) {
+    const o = ((rig.alt || (rig.alt = {}))[set] = {});
+    for (const n in map) {
+      o[n] = Object.assign({}, rig.clips[map[n]], { name: n });
+      delete rig.clips[map[n]];
+    }
+  }
   function defClip(rig, name, spec) {
     const ci = [], cK = [], cLow = [];
     for (const key in spec.keys || {}) {
@@ -13724,6 +13733,9 @@
     ent.clock += sdt;
     const t = ent.clock;
     ent.mv += ((moving ? 1 : 0) - ent.mv) * Math.min(1, sdt * 10);
+    // mini-anim：步态按身体的比例走。精英（×1.35）、小首领（size）的身子放大了，腿一步迈得更远，
+    // 每米的步数要跟着少（按 ent.k 折算回原始骨架的米数）；不然脚在着地段也跟着身子往前滑（只动画面）
+    if (ent.k > 0 && ent.k !== 1) dist /= ent.k;
     if (moving && sdt > 0) {
       ent.walk += dist * rig.stride * (ent.back ? -1 : 1); // 倒退时步态反着走
       ent.spd += (dist / sdt - ent.spd) * Math.min(1, sdt * 10);
@@ -13940,6 +13952,14 @@
     ent.cContact = opts && opts.contact > 0 ? Math.min(opts.contact, ent.cDur * 0.97) : -1;
     return true;
   };
+  // mini-anim：这只实体改播骨架上 rig.alt[set] 那一套同名动作（没有这一套时不变，返回 false）。只动画面
+  W.miniClips = function (ent, set) {
+    const a = ent && ent.rig && ent.rig.alt && ent.rig.alt[set];
+    if (!a) return false;
+    ent.gearClips = a;
+    ent.clipSet = set;
+    return true;
+  };
   // 中止当前动作，过渡回站立 / 移动（不触发 onDone）
   W.stop = function (ent, fade) {
     if (!ent || !ent.clip) return;
@@ -13955,7 +13975,7 @@
   // 某个动作按默认时长播放时，从第一帧到「命中帧」要多少秒（没有这个动作返回 0）。
   // 敌人的出手动作据此提前开始播，让命中帧落在伤害结算的那一刻。
   W.clipLead = function (ent, name) {
-    const c = ent && !ent.removed && ent.rig.clips[name];
+    const c = ent && !ent.removed && ((ent.gearClips && ent.gearClips[name]) || ent.rig.clips[name]); // gearClips：这只换掉的同名动作（W.miniClips）
     return c ? c.k0 * c.dur : 0;
   };
   // 受击反应：ang 是这一击行进的方向（世界朝向角），strength 约 0.5（轻）~ 2（终结技）
@@ -15977,6 +15997,24 @@
     icetoad: { pack: 'mob-icetoad', rig: 'creature', height: 1.45, glow: 0 },
     lavaworm: { pack: 'mob-lavaworm', rig: 'creature', height: 1.05, glow: 1.0 },
   };
+  // mini-anim：小首领自己的 AI 外观（G.MINI_BOSS[id].model = 这里的键，约定 mini_<id>）。和上面的新怪同一套：各自一个 mob-mini_<id> 包、
+  // 按需加载（进它那一区就要，见 defMobKinds）、按画质挑档（ai<键>_hi / _lo）、包到了闲着的时候原地换。
+  // 和新怪不同：包没到时先借本体（base，模拟用的那种怪）的外观，不借游魂；模拟仍按 base 走（G.spawnMob 的 opts.look 只换外观）。
+  // rig：骨架家族 husk（游魂的 41 根标准骨骼、人形动作，含 cast_w / cast）/ creature / sentry（这两种的关节和动作各自写在 MINI_RIG[键]，导入时加）。
+  // 其余同 AI_MOB：height 模型身高、glow 发光面强度、eye 眼睛（husk）、glowHex、double
+  const MINI_MOB = {
+    // 炉心督工：魁梧的炉工头，铁围裙胸口一格炉栅（炭火发光），右手拖着长柄锻锤（锤子整件跟着右手）
+    mini_ash_smith: { pack: 'mob-mini_ash_smith', rig: 'husk', base: 'brute', height: 2.3, glow: 1.4 },
+    // 灰焰祭司：高瘦的灰袍祭司，骨白面具，右手一根顶着火盆的长杖（杖整件跟着右手，火盆里的火发光）；袍子下摆单层
+    mini_ash_oath: { pack: 'mob-mini_ash_oath', rig: 'husk', base: 'emberthrower', height: 2.0, glow: 1.4, eye: [0.03, 0.03, 0.13], double: true },
+    // 溺骨船夫：兜帽破斗篷的摆渡亡灵，骨面具，右手一根顶着铁钩和短链的长杆（杆整件跟着右手），腰间一盏冷青色的灯笼（跟着骨盆，玻璃发光）
+    mini_frost_ferry: { pack: 'mob-mini_frost_ferry', rig: 'husk', base: 'drownbone', height: 2.2, glow: 1.3, glowHex: 0x7fe6ff, double: true },
+    // 沼母：锈红甲壳的蟹形六足，背上驮着一个冰茧（茧前一只冰晶眼）；不发光（creature_rig.py 的脚本权重，见 motherRig）
+    mini_frost_mother: { pack: 'mob-mini_frost_mother', rig: 'creature', base: 'spitter', height: 1.25, glow: 0 },
+  };
+  const MINI_RIG = {}; // creature / sentry 家族：键 → 建骨架的函数（导入模型时加）
+  if (window.CA_MINI_MOB) Object.assign(MINI_MOB, window.CA_MINI_MOB); // 测试用：实验室在载入前塞一条（包里没有这个模型时一直借 base 的外观）
+  for (const k in MINI_MOB) AI_MOB[k] = Object.assign({ mini: true }, MINI_MOB[k]);
   const MOB_OF_MODEL = Object.create(null); // 模型名 → mob 包
   for (const k in AI_MOB) {
     const m = AI_MOB[k];
@@ -16004,11 +16042,14 @@
   };
   AI_ENEMY.bronzesentry = {}; // cSpec 按画质挑 aibronzesentry_hi / _lo
   // 第 2 批：骨骼名就是程序化关节名（creatureRig 按模型的骨骼建同名关节）
+  // mini-anim：沼母（蟹形六足）的腿：名字 → 往外的水平方向（单位化坐标里脚尖的方向，左 = +x）；两组三角步态 A / B
+  const CRAB_LEGS = { leg1_l: [0.41, 0.91, 0], leg2_r: [-1, 0, 0], leg3_l: [0.38, -0.93, 0], leg1_r: [-0.61, 0.79, 1], leg2_l: [1, 0, 1], leg3_r: [-0.47, -0.88, 1] };
   const QUAD_LEGS = { FL: ['upperarm_l', 'lowerarm_l', 'hand_l'], FR: ['upperarm_r', 'lowerarm_r', 'hand_r'], BL: ['thigh_l', 'calf_l', 'foot_l'], BR: ['thigh_r', 'calf_r', 'foot_r'] };
   const CREATURE_BONES = {
     stormhyena: ['pelvis', 'spine_01', 'spine_02', 'neck_01', 'Head', 'tail_01', 'tail_02', 'tail_03'].concat(...Object.values(QUAD_LEGS)),
     icetoad: ['pelvis', 'spine_03', 'Head', 'jaw'].concat(...Object.values(QUAD_LEGS)),
     lavaworm: ['pelvis', 'spine_01', 'spine_02', 'spine_03', 'neck_01', 'Head', 'tail_01', 'tail_02', 'tail_03'],
+    mini_frost_mother: ['pelvis', 'spine_03'].concat(...Object.keys(CRAB_LEGS).map((L) => [L, L + '_k'])), // 沼母：身子、背上的冰茧、六条腿各两节
   };
   for (const k in CREATURE_BONES) {
     const bs = CREATURE_BONES[k], pv = {};
@@ -18865,6 +18906,9 @@
       defClip(rig, 'attack', { dur: 0.35, hold: true, fade: 0.04, k0: 0.15, keys: { 'uaL.rx': [0, -0.32, 0.15, -0.1, 1, 0], 'uaR.rx': [0, -0.32, 0.15, -0.1, 1, 0], 'uaL.oz': [0, 0, 0.15, -0.09, 1, 0], 'uaR.oz': [0, 0, 0.15, -0.09, 1, 0], 'head.oy': [0, 0.1, 1, 0], 'chest.oz': [0, 0, 0.15, -0.04, 1, 0] } });
       defClip(rig, 'stagger', { dur: 0.6, loop: true, fade: 0.1, out: 0.2, keys: { 'chest.rz': [0, 0, 0.25, 0.06, 0.75, -0.06, 1, 0] } });
       defClip(rig, 'death', { dur: 0.5, base: 'rest', hold: true, fade: 0.04, keys: { 'root.oy': [0, 0, 1, -0.45], 'chest.rz': [0, 0, 1, 0.3], 'head.oy': [0, 0, 1, -0.25], 'root.s': [0, 1, 1, 0.75] } });
+      // mini-anim：施法（哨兵长往人脚下落雷、甩钩）：蓄力雷晶升高、两门炮朝天；出手雷晶一沉、炮往下一压（接触帧 k0）
+      defClip(rig, 'cast_w', { dur: 0.5, hold: true, fade: 0.08, keys: { 'uaL.rx': [0, 0, 1, -0.6], 'uaR.rx': [0, 0, 1, -0.6], 'head.oy': [0, 0, 1, 0.22], 'chest.oy': [0, 0, 1, -0.04] } });
+      defClip(rig, 'cast', { dur: 0.45, k0: 0.3, fade: 0.04, keys: { 'uaL.rx': [0, -0.6, 0.3, 0.1, 1, 0], 'uaR.rx': [0, -0.6, 0.3, 0.1, 1, 0], 'head.oy': [0, 0.22, 0.3, -0.04, 1, 0], 'chest.oy': [0, -0.04, 0.3, -0.07, 1, 0], 'chest.oz': [0, 0, 0.3, -0.04, 1, 0] } });
       aliasClip(rig, 'broken', 'stagger');
       return rig;
     });
@@ -18930,6 +18974,9 @@
       defClip(rig, 'windup', { dur: 0.3, hold: true, fade: 0.06, keys: { 'root.oy': [0, 0, 1, -0.1], 'root.oz': [0, 0, 1, -0.12], 'spine_02.rx': [0, 0, 1, 0.12], 'neck_01.rx': [0, 0, 1, 0.25], 'Head.rx': [0, 0, 1, -0.15], 'tail_01.rx': [0, -0.2, 1, -0.6], 'thigh_l.rx': [0, 0, 1, -0.3], 'thigh_r.rx': [0, 0, 1, -0.3] } });
       defClip(rig, 'attack', { dur: 0.42, k0: 0.4, fade: 0.04, out: 0.16, keys: { 'root.oz': [0, -0.12, 0.4, 0.45, 1, 0], 'root.oy': [0, -0.1, 0.25, 0.12, 0.5, 0, 1, 0], 'neck_01.rx': [0, 0.25, 0.4, -0.1, 1, 0], 'Head.rx': [0, -0.15, 0.3, -0.35, 0.45, 0.15, 1, 0], 'upperarm_l.rx': [0, 0, 0.3, -0.7, 1, 0], 'upperarm_r.rx': [0, 0, 0.3, -0.7, 1, 0], 'thigh_l.rx': [0, -0.3, 0.35, 0.5, 1, 0], 'thigh_r.rx': [0, -0.3, 0.35, 0.5, 1, 0] } });
       defClip(rig, 'stagger', { dur: 0.6, loop: true, fade: 0.1, out: 0.2, keys: { 'root.rz': [0, 0, 0.25, 0.1, 0.75, -0.1, 1, 0], 'Head.rx': [0, 0.3, 1, 0.3] } });
+      // mini-anim：施法（雷鬣头狼分身 / 往人脚下落雷）：蓄力抬头、尾巴竖起；出手仰头一嚎（接触帧 k0）
+      defClip(rig, 'cast_w', { dur: 0.5, hold: true, fade: 0.08, keys: { 'root.oy': [0, 0, 1, -0.06], 'neck_01.rx': [0, 0, 1, -0.3], 'Head.rx': [0, 0, 1, -0.2], 'tail_01.rx': [0, -0.2, 1, -0.7], 'thigh_l.rx': [0, 0, 1, -0.2], 'thigh_r.rx': [0, 0, 1, -0.2] } });
+      defClip(rig, 'cast', { dur: 0.6, k0: 0.35, fade: 0.04, out: 0.2, keys: { 'root.oy': [0, -0.06, 0.35, 0.08, 1, 0], 'neck_01.rx': [0, -0.3, 0.35, -0.75, 0.7, -0.7, 1, 0], 'Head.rx': [0, -0.2, 0.35, -0.55, 0.7, -0.5, 1, 0], 'tail_01.rx': [0, -0.7, 0.35, -0.9, 1, -0.2], 'upperarm_l.rx': [0, 0, 0.35, -0.35, 1, 0], 'upperarm_r.rx': [0, 0, 0.35, -0.35, 1, 0] } });
       defClip(rig, 'death', { dur: 0.6, base: 'rest', hold: true, fade: 0.05, keys: { 'root.rz': [0, 0, 1, 1.45], 'root.oy': [0, 0, 1, -0.45], 'Head.rx': [0, 0, 1, 0.4], 'tail_01.rx': [0, 0, 1, 0.5] } });
     });
   }
@@ -18964,6 +19011,54 @@
       defClip(rig, 'death', { dur: 0.6, base: 'rest', hold: true, fade: 0.05, keys: { 'root.rz': [0, 0, 1, 1.4], 'root.oy': [0, 0, 0.4, 0.25, 1, 0.05], 'jaw.rx': [0, 0, 1, 0.06] } }); // 侧翻倒下（不翻成肚皮朝天：肚皮是一大片浅色）
     });
   }
+  // mini-anim：沼母。六条腿两组三角步态（一组抬起往前划、另一组撑地），腿按各自往外的方向抬；背上的冰茧是「头」（喷吐、立图腾都从茧上出）
+  function motherRig() {
+    const legs = Object.keys(CRAB_LEGS), joints = [['root', null, 0, 0.4, 0], ['spine_03', 'root', 0, 0.75, 0.02]];
+    for (const L of legs) {
+      const [ux, uz] = CRAB_LEGS[L];
+      joints.push([L, 'root', ux * 0.27, 0.37, uz * 0.27], [L + '_k', L, ux * 0.55, 0.35, uz * 0.55]);
+    }
+    return creatureRig('mini_frost_mother', spitterRig, joints, (rig) => {
+      rig.hitJ = [rig.J.spine_03, rig.J.root];
+      sock(rig, 'weapon', 'spine_03', 0, 0.05, 0.38);
+      sock(rig, 'hand', 'spine_03', 0, 0.05, 0.38);
+      sock(rig, 'head', 'spine_03', 0, 0.45, 0);
+      sock(rig, 'chest', 'root', 0, 0.15, 0);
+      const J = rig.J;
+      // 一条腿抬起 a 弧度（绕水平的切线轴，脚尖往上）/ 往前划 b 弧度（绕 y）
+      const lift = (p, L, a) => { const [ux, uz] = CRAB_LEGS[L]; p[J[L]] += -a * uz; p[J[L] + 2] += a * ux; };
+      rig.loco = function (ent, p, t) {
+        const mv = ent.mv, w = ent.walk, id = 1 - mv, run = Math.min(1.3, ent.spd / 3.5) * mv;
+        p[J.root + 4] = 0.025 * Math.abs(Math.sin(2 * w)) * run + 0.008 * Math.sin(t * 1.6 + ent.phase) * id;
+        p[J.root + 2] = 0.03 * Math.sin(w) * run;
+        p[J.spine_03 + 1] = 0.05 * Math.sin(t * 0.7 + ent.phase) * id;
+        for (const L of legs) {
+          const ph = w + (CRAB_LEGS[L][2] ? Math.PI : 0), up = Math.max(0, Math.cos(ph));
+          p[J[L] + 1] += 0.28 * Math.sin(ph) * run;
+          lift(p, L, 0.32 * up * run);
+          p[J[L + '_k'] + 2] -= 0.12 * up * run * Math.sign(CRAB_LEGS[L][0] || 1);
+        }
+      };
+      const legKeys = (front, mid, back) => {
+        const k = {};
+        for (const L of legs) {
+          const [ux, uz] = CRAB_LEGS[L], a = L[3] === '1' ? front : L[3] === '2' ? mid : back;
+          k[L + '.rx'] = a.map((v, i) => (i % 2 ? -v * uz : v));
+          k[L + '.rz'] = a.map((v, i) => (i % 2 ? v * ux : v));
+        }
+        return k;
+      };
+      // 蓄力：前半身昂起、两条前腿高高举起，冰茧鼓起；出手：前腿砸下、身子往前一扑（接触帧 k0）
+      defClip(rig, 'windup', { dur: 0.6, hold: true, fade: 0.08, keys: Object.assign({ 'root.rx': [0, 0, 1, -0.22], 'root.oy': [0, 0, 1, 0.06], 'spine_03.s': [0, 1, 1, 1.06] }, legKeys([0, 0, 1, 0.9], [0, 0, 1, 0.1], [0, 0, 1, -0.12])) });
+      defClip(rig, 'attack', { dur: 0.5, k0: 0.35, fade: 0.03, out: 0.2, keys: Object.assign({ 'root.rx': [0, -0.22, 0.35, 0.16, 1, 0], 'root.oy': [0, 0.06, 0.35, -0.06, 1, 0], 'root.oz': [0, 0, 0.35, 0.18, 1, 0], 'spine_03.s': [0, 1.06, 0.35, 0.94, 1, 1] }, legKeys([0, 0.9, 0.35, -0.15, 1, 0], [0, 0.1, 0.35, -0.05, 1, 0], [0, -0.12, 1, 0])) });
+      // 施法（往人脚下落冰、立冰茧图腾）：冰茧胀大、身子抬高、六条腿撑开；出手：冰茧一缩、身子一沉、六条腿一齐跺地（接触帧 k0）
+      defClip(rig, 'cast_w', { dur: 0.55, hold: true, fade: 0.08, keys: Object.assign({ 'root.oy': [0, 0, 1, 0.1], 'spine_03.s': [0, 1, 1, 1.14], 'spine_03.rx': [0, 0, 1, -0.12] }, legKeys([0, 0, 1, 0.3], [0, 0, 1, 0.3], [0, 0, 1, 0.3])) });
+      defClip(rig, 'cast', { dur: 0.55, k0: 0.35, fade: 0.04, out: 0.2, keys: Object.assign({ 'root.oy': [0, 0.1, 0.35, -0.08, 1, 0], 'spine_03.s': [0, 1.14, 0.35, 0.9, 0.7, 1.04, 1, 1], 'spine_03.rx': [0, -0.12, 0.35, 0.1, 1, 0] }, legKeys([0, 0.3, 0.35, -0.12, 1, 0], [0, 0.3, 0.35, -0.12, 1, 0], [0, 0.3, 0.35, -0.12, 1, 0])) });
+      defClip(rig, 'stagger', { dur: 0.6, loop: true, fade: 0.1, out: 0.2, keys: { 'root.rz': [0, 0, 0.25, 0.08, 0.75, -0.08, 1, 0], 'spine_03.rz': [0, 0, 0.25, -0.06, 0.75, 0.06, 1, 0] } });
+      // 死亡：六条腿蜷起来、身子塌到地上、往一侧歪
+      defClip(rig, 'death', { dur: 0.7, base: 'rest', hold: true, fade: 0.05, keys: Object.assign({ 'root.oy': [0, 0, 1, -0.22], 'root.rz': [0, 0, 1, 0.22], 'spine_03.rz': [0, 0, 1, -0.15] }, legKeys([0, 0, 1, 0.75], [0, 0, 1, 0.75], [0, 0, 1, 0.75])) });
+    });
+  }
   function wormRig() {
     const chain = ['root', 'spine_01', 'spine_02', 'spine_03', 'neck_01', 'Head', 'tail_01', 'tail_02', 'tail_03'];
     return creatureRig('lavaworm', phaserRig, [
@@ -18990,6 +19085,9 @@
       defClip(rig, 'blink', { dur: 0.45, hold: true, fade: 0.04, keys: { 'root.oy': [0, 0, 0.2, 0.08, 1, -1.6], 'neck_01.rx': [0, 0, 1, 0.5] } });
       defClip(rig, 'appear', { dur: 0.35, fade: 0.01, out: 0.12, keys: { 'root.oy': [0, -1.6, 0.75, 0.12, 1, 0], 'neck_01.rx': [0, 0.5, 0.75, -0.2, 1, 0] } });
       defClip(rig, 'stagger', { dur: 0.7, loop: true, fade: 0.1, out: 0.2, keys: { 'neck_01.rz': [0, 0, 0.25, 0.15, 0.75, -0.15, 1, 0] } });
+      // mini-anim：施法（老蠕虫甩钩、往人脚下落火）：蓄力整条立起来往后仰；出手往前一甩（接触帧 k0）
+      defClip(rig, 'cast_w', { dur: 0.5, hold: true, fade: 0.08, keys: { 'neck_01.rx': [0, 0, 1, -0.8], 'spine_03.rx': [0, 0, 1, -0.45], 'spine_02.rx': [0, 0, 1, -0.2], 'Head.rx': [0, 0, 1, -0.2], 'root.oy': [0, 0, 1, 0.1], 'tail_02.ry': [0, 0, 1, 0.4] } });
+      defClip(rig, 'cast', { dur: 0.5, k0: 0.35, fade: 0.04, out: 0.2, keys: { 'neck_01.rx': [0, -0.8, 0.35, 0.55, 1, 0], 'spine_03.rx': [0, -0.45, 0.35, 0.3, 1, 0], 'spine_02.rx': [0, -0.2, 0.35, 0.12, 1, 0], 'Head.rx': [0, -0.2, 0.35, 0.4, 1, 0], 'root.oy': [0, 0.1, 1, 0], 'tail_02.ry': [0, 0.4, 0.35, -0.5, 1, 0] } });
       defClip(rig, 'death', { dur: 0.6, base: 'rest', hold: true, fade: 0.05, keys: { 'neck_01.rx': [0, 0, 1, 1.0], 'spine_03.rx': [0, 0, 1, 0.55], 'Head.rx': [0, 0, 1, 0.3], 'root.oy': [0, 0, 1, -0.08] } });
     });
   }
@@ -19149,6 +19247,26 @@
           'thL.rx': [0, -0.6, -0.3, -1.0, 0.65, -0.9, 1, -0.12], 'shL.rx': [0, 0.95, -0.3, 1.0, 0.65, 0.9, 1, 0.25],
           'thR.rx': [0, -0.2, -0.3, 0.35, 0.65, 0.3, 1, -0.12], 'shR.rx': [0, 0.9, -0.3, 0.4, 1, 0.25],
           'rag1.rx': [0, -0.2, -0.3, 0.8, 1, 0.15], 'rag2.rx': [0, 0, -0.36, 0.7, 1, 0.15],
+        },
+      });
+      // mini-anim：施法（小首领往人脚下落火、立图腾、分身、钩链）。蓄力：右手高举过头、左手往前探、上身后仰抬头；
+      // 出手：右手朝前下方一挥（接触帧 k0 = 指向落点的那一下），上身前倾。人形的 AI 外观（游魂骨架）都用这一套
+      defClip(rig, 'cast_w', {
+        dur: 0.5, hold: true, fade: 0.08, lower: rig.mask.lower,
+        keys: {
+          'spine.rx': [0, 0.15, 1, -0.3], 'head.rx': [0, -0.15, 1, -0.35], 'jaw.rx': [0, 0.15, 1, 0.4],
+          'uaR.rx': [0, -0.8, 1, -2.95], 'uaR.rz': [0, -0.15, 1, -0.25], 'faR.rx': [0, -0.5, 1, -0.35],
+          'uaL.rx': [0, -0.8, 1, -1.2], 'uaL.rz': [0, 0.15, 1, 0.35], 'faL.rx': [0, -0.5, 1, -0.3],
+          'rag1.rx': [0, 0.15, 1, -0.1],
+        },
+      });
+      defClip(rig, 'cast', {
+        dur: 0.55, k0: 0.35, fade: 0.04, out: 0.22, lower: rig.mask.lower,
+        keys: {
+          'spine.rx': [0, -0.3, 0.35, 0.4, 0.7, 0.32, 1, 0.15], 'head.rx': [0, -0.35, 0.35, 0.05, 1, -0.15], 'jaw.rx': [0, 0.4, 0.35, 0.6, 1, 0.15],
+          'uaR.rx': [0, -2.95, 0.35, -1.35, 0.7, -1.25, 1, -0.6], 'uaR.rz': [0, -0.25, 0.35, 0.1, 1, -0.12], 'faR.rx': [0, -0.35, 0.35, -0.05, 1, -0.45],
+          'uaL.rx': [0, -1.2, 0.35, -0.3, 1, -0.6], 'uaL.rz': [0, 0.35, 0.35, 0.5, 1, 0.12], 'faL.rx': [0, -0.3, 0.35, -0.6, 1, -0.45],
+          'rag1.rx': [0, -0.1, 0.35, 0.5, 1, 0.15],
         },
       });
       // 失衡：瘫软地弓着背，脑袋和双臂晃荡
@@ -19770,6 +19888,25 @@
           'antL.rx': [0, -0.5, 1, 0.9], 'antR.rx': [0, -0.5, 1, 0.9],
         },
       });
+      // mini-anim：近战版（烬囊母虫，defOver ai melee）的蓄力 / 出手。原来的蓄力是引信（腹囊胀大、发抖）、出手是引爆（撑到最大、停住），
+      // 近战咬人时一直像要炸却不炸。换成：前半身抬起、前腿张开、头往后缩；出手往前一扑、头一啄（接触帧 k0）。腹囊不胀
+      defClip(rig, 'm_windup', {
+        dur: 0.6, hold: true, fade: 0.08,
+        keys: {
+          'root.oy': [0, 0, 1, 0.1], 'root.oz': [0, 0, 1, -0.12], 'root.rx': [0, 0, 1, -0.3],
+          'head.rx': [0, 0.05, 1, -0.35], 'antL.rx': [0, 0, 1, -0.7], 'antR.rx': [0, 0, 1, -0.7],
+          'legL0.rz': [0, 0, 1, -0.6], 'legR0.rz': [0, 0, 1, 0.6], 'legL0.rx': [0, 0, 1, -0.5], 'legR0.rx': [0, 0, 1, -0.5],
+        },
+      });
+      defClip(rig, 'm_attack', {
+        dur: 0.42, k0: 0.4, fade: 0.03, out: 0.2,
+        keys: {
+          'root.oy': [0, 0.1, 0.4, -0.02, 1, 0], 'root.oz': [0, -0.12, 0.4, 0.42, 1, 0], 'root.rx': [0, -0.3, 0.4, 0.22, 1, 0],
+          'head.rx': [0, -0.35, 0.35, 0.45, 1, 0.05], 'antL.rx': [0, -0.7, 0.4, 0.3, 1, 0], 'antR.rx': [0, -0.7, 0.4, 0.3, 1, 0],
+          'legL0.rz': [0, -0.6, 0.4, 0.15, 1, 0], 'legR0.rz': [0, 0.6, 0.4, -0.15, 1, 0], 'legL0.rx': [0, -0.5, 0.4, 0.4, 1, 0], 'legR0.rx': [0, -0.5, 0.4, 0.4, 1, 0],
+        },
+      });
+      altClips(rig, 'melee', { windup: 'm_windup', attack: 'm_attack' });
       return rig;
     });
   }
@@ -20114,6 +20251,19 @@
   MOB_RIG.stormhyena = hyenaRig;
   MOB_RIG.icetoad = toadRig;
   MOB_RIG.lavaworm = wormRig;
+  MINI_RIG.mini_frost_mother = motherRig;
+  // 小首领的外观（MINI_MOB）：包到了用自己的骨架，没到（或这一档解析失败）用本体那种怪的骨架（按这一区的配色）
+  for (const k in AI_MOB) {
+    const m = AI_MOB[k];
+    if (!m.mini) continue;
+    const own = m.rig === 'husk' ? MOB_RIG[k] : MINI_RIG[k];
+    MOB_RIG[k] = () => {
+      if (own && mobReady(k)) return own();
+      const pal = mobPalOf(m.base);
+      return pal ? MOB_RIG[m.base](pal) : MOB_RIG[m.base]();
+    };
+  }
+  W.hasMobLook = (k) => !!(k && MOB_RIG[k]); // 测试 / openmap 用：这个外观键能不能建
 
   // monsters-ai：新怪的包（mob-<种>）。mobNeed(kinds) 要包（返回 Promise，全到了 / 失败都 resolve）；包到了，还借着游魂外观的那几只排队原地换
   const mobWait = []; // 借着游魂外观、等包的实体
@@ -20142,6 +20292,8 @@
     add(def.mobs);
     add(def.roster);
     if (Array.isArray(def.areas)) for (const a of def.areas) if (a) add(a.mobs);
+    // mini-anim：这一区小首领自己的外观（G.MINI_BOSS[<区>_名].model），进区就要包（和这一区的新怪一起）
+    if (def.id && G.MINI_BOSS) for (const id in G.MINI_BOSS) if (id.indexOf(def.id + '_') === 0) add([G.MINI_BOSS[id].model]);
     return out;
   }
   W.defMobKinds = defMobKinds;
@@ -20153,7 +20305,8 @@
   }
   W.mobZones = () => mobZones.slice();
   W.rigQual = (key) => rigQual[key] || null;
-  W.mobKinds = () => Object.keys(AI_MOB);
+  W.mobKinds = () => Object.keys(AI_MOB).filter((k) => !AI_MOB[k].mini); // 新怪（G.MOBS 里有的种）；小首领的外观见 W.miniLooks
+  W.miniLooks = () => Object.keys(AI_MOB).filter((k) => AI_MOB[k].mini);
   // 测试用：这一种两档模型的三角形数和骨骼（包要先到；会把两档都解析一遍）
   W.mobModelInfo = (k) => {
     const out = { pack: AI_MOB[k] && AI_MOB[k].pack };
@@ -20184,6 +20337,8 @@
     }
   }
 
+  // 外观键 → 怪的数据（半径等）：小首领的外观键（MINI_MOB）按它的本体（base）找
+  const mobDefOf = (type) => G.MOBS[type] || (AI_MOB[type] && G.MOBS[AI_MOB[type].base]) || G.MOBS.husk;
   W.makeMob = function (type, elemHex, elite) {
     const eh = hexOf(elemHex);
     // 躯体染一层和地面相反的冷暖色：火焰区地面偏暖 → 怪偏冷灰；其余区域地面偏冷 → 怪偏暖
@@ -20212,7 +20367,7 @@
       // C 模型的面大而平，同样强度的金边会把整个身子染成土黄：收一点
       const rk = ent.rig.skin4 ? 0.42 : 1;
       ent.uRim.value.setRGB(0.5 * rk, 0.36 * rk, 0.12 * rk);
-      ent.ring = groundDisc(ent, dashRingTex(), mixHex(eh, 0xffe9b0, 0.3), G.MOBS[type].r * 1.35 + 0.75, 0.6); // vf-vfx3：精英常见，脚下的虚线环收淡（0.85 → 0.6、少混一点白），只留边
+      ent.ring = groundDisc(ent, dashRingTex(), mixHex(eh, 0xffe9b0, 0.3), mobDefOf(type).r * 1.35 + 0.75, 0.6); // vf-vfx3：精英常见，脚下的虚线环收淡（0.85 → 0.6、少混一点白），只留边
     }
     return ent;
   };
@@ -22261,6 +22416,7 @@
     ent.swapTo = null;
     const n = r.rest.length;
     ent.rig = r;
+    if (ent.clipSet) ent.gearClips = (r.alt && r.alt[ent.clipSet]) || null; // mini-anim：换了骨架，换着用的那套动作跟着换（新骨架没有就不用）
     ent.pose = new Float32Array(n);
     ent.from = new Float32Array(n);
     ent.out = new Float32Array(n);

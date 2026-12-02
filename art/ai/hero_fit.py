@@ -152,6 +152,11 @@ def landmarks(W, WF, o):
         else:
             root = components(n, edges, sx > xg)
             av = root == root[tip_i]
+        if o.get('tip_low'):
+            # 手臂垂着、贴身的模型（护臂比拳头还宽）：最外侧的点落在护臂边上，不是指尖；改取手臂分量里（裆以上）最低的点
+            idx = np.where(av & (y > crotch))[0]
+            tip_i = int(idx[np.argmin(y[idx])])
+            tip = W[tip_i]
         AP = W[av]
         # 躯干外沿：胸口高度、不在手臂分量里的点
         sh_band = o.get('torso_band', [0.66, 0.72])
@@ -160,6 +165,12 @@ def landmarks(W, WF, o):
         # 手臂轴：手臂分量里离指尖 0.12 以上的点（去掉手）做主成分
         dt = np.linalg.norm(AP - tip, axis=1)
         body = AP[dt > o.get('hand_guess', 0.12)]
+        # pca_ymin（_l / _r）：宽袖口垂在手臂下面时，主成分会顺着袖子往下斜；只用这个高度以上的点定轴（袖子仍算这条手臂，按轴上的位置分权重）
+        pym = o.get('pca_ymin_' + side, o.get('pca_ymin'))
+        if pym is not None:
+            if not (body[:, 1] > pym).any():
+                raise RuntimeError('fit.pca_ymin_%s = %.3f 以上没有手臂的点（手臂这段的高度 %.3f–%.3f，指尖 %s）' % (side, pym, body[:, 1].min(), body[:, 1].max(), np.round(tip, 3)))
+            body = body[body[:, 1] > pym]
         c = body.mean(axis=0)
         u, s_, vt = np.linalg.svd(body - c, full_matrices=False)
         d = vt[0] if vt[0] @ (tip - c) > 0 else -vt[0]  # 朝指尖

@@ -226,7 +226,7 @@
       isBoss: false, bossKind: null, pack: o.pack == null ? null : o.pack, awake: !!o.awake,
       dead: false, deathT: 0, height: (def.h || (type === 'brute' ? 2.8 : 2)) * (elite ? 1.35 : 1),
       freeze: 0, stunT: 0, slowK: 1, iced: false,
-      ent: G.world.makeMob(type, G.TYPE_HEX[elem], elite),
+      ent: G.world.makeMob(o.look || type, G.TYPE_HEX[elem], elite), // o.look：只换外观的键（小首领自己的模型，见 world.js MINI_MOB），模拟仍按 type
       ang: Math.random() * TAU,
       reach: def.range + (r - def.r), // 攻击距离随体型略增
       mass: def.mass * (elite ? 1.7 : 1), poiseMax: elite ? def.poise : 0,
@@ -1929,6 +1929,7 @@
     if (e.isBoss || e.fixed) return 0; // fixed：异兆的静物（图腾、烬晶）钉在原地
     if (e.brokenT > 0) return 0; // 破绽中钉在原地（处决的落点才对得上）
     if (e.state === 'windup' || e.state === 'fuse' || e.state === 'dash' || e.state === 'blink') return 0; // 出手中不被挤动，预警位置才对得上
+    if (e.castT > 0) return 0; // 小首领出招站住时同样不被挤动（mini-anim）
     if (e.freeze > 0 || e.stunT > 0) return 0.2;
     return 1;
   }
@@ -2097,6 +2098,10 @@
       if (e.freeze > 0) e.freeze -= dt;
       if (e.stunT > 0) e.stunT -= dt;
       if (e.stagT > 0) e.stagT -= dt;
+      // castT：小首领（开放式地图）放重砸 / 连砸 / 钩链 / 立誓这些招时站住不动的剩余秒数（按它自己的冰缓时钟走，和预警圈同步）。
+      // 期间不跑本体的 AI（不追、不普攻），只有 openmap.js 的 miniAi 会设它
+      if (e.castT > 0) e.castT -= dt * e.slowK;
+      if (e.mAnim && G.miniAnim) G.miniAnim(e); // 小首领：到点换出手动作（每帧都走：被打得一顿 / AI 暂停 / 离镜头远时也不漏，见 openmap.js；只动画面）
       const iced = e.freeze > 0;
       if (iced !== e.iced) {
         e.iced = iced;
@@ -2119,6 +2124,7 @@
       const spd = e.speed * e.slowK * tk;
 
       // 击退：带着撞墙检测滑出去，速度按指数衰减
+      if (e.castT > 0) e.kvx = e.kvz = 0; // 小首领出招站住时（mini-anim）：出招前带进来的击退、处决的推开都不滑（预警圈的位置才对得上）
       if (e.kvx !== 0 || e.kvz !== 0) {
         if (!tryMove(e, e.kvx * dt, e.kvz * dt)) e.kvx = e.kvz = 0;
         const dr = Math.exp(-dt * G.KB_DECAY);
@@ -2150,7 +2156,7 @@
           // （移动 = 速度 × 这个时钟，所以传原速；预警圈在 G.updateTelegraphs 里按同一个倍率走，动作在下面按同一个倍率播）
           const ldt = dt * e.slowK;
           if (e.atkCd > 0) e.atkCd -= ldt * hasteK; // 渊印「疾躁」：出手间隔 −15%（起手 / 预警时长不变）
-          MOB_AI[e.def.ai](e, ldt, tg, td, e.speed);
+          if (!(e.castT > 0)) MOB_AI[e.def.ai](e, ldt, tg, td, e.speed);
         }
       } else {
         if (e.tauntT > 0) e.tauntT -= dt;
@@ -2177,7 +2183,8 @@
       const s = Math.sin(e.ang), c = Math.cos(e.ang);
       W.setEnt(e.ent, e.x + s * e.vis, e.z + c * e.vis, e.ang);
       // 眩晕 / 被重击后的踉跄：播失衡动作；冻结：模型定格；破绽中的动作由 G.breakEnemy 播，这里不插手
-      const stunned = (e.stunT > 0 || e.stagT > 0.1) && !(e.freeze > 0) && !e.isBoss && !(e.brokenT > 0);
+      // 小首领出招中（e.mAnim：还有没落下的预警圈）被打一下不播踉跄：招照样落下，出手动作不能被踉跄盖掉（mini-anim；只动画面）
+      const stunned = (e.stunT > 0 || (e.stagT > 0.1 && !e.mAnim)) && !(e.freeze > 0) && !e.isBoss && !(e.brokenT > 0);
       if (stunned && !e.stunAnim) {
         e.stunAnim = true;
         W.play(e.ent, 'stagger');
@@ -2259,7 +2266,7 @@
     if (e.title === 'chain') {
       e.encT -= dt;
       const d = Math.hypot(P.x - e.x, P.z - e.z);
-      if (e.encT <= 0 && tg === P && d <= T.len && d > 2.2 && e.state === 'idle' && !P.dead) {
+      if (e.encT <= 0 && tg === P && d <= T.len && d > 2.2 && e.state === 'idle' && !(e.castT > 0) && !P.dead) {
         e.encT = T.every;
         const a = angTo(e, P.x, P.z), cx = e.x + Math.sin(a) * T.len * 0.5, cz = e.z + Math.cos(a) * T.len * 0.5;
         const seq = e.seq;
@@ -2388,6 +2395,8 @@
       e.breaks = 0;
       e.executed = e.execLock = false;
       e.fan = e.gore = false;
+      e.castT = 0; // 小首领出招时的站住（openmap.js miniAi）
+      e.mAnim = null;
       e.blinkCd = G.rand(1.5, 3);
       e.goreCd = 0;
       W.stop(e.ent, 0);

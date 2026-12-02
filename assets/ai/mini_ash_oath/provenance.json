@@ -1,0 +1,287 @@
+{
+ "_comment": "小首领灰焰祭司的 AI 生成外观（mini-anim，ash_oath03）的来源记录。源 GLB、概念图、发光遮罩都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/hero_rig.py 按 art/ai/mini/ash_oath03.json 生成 mini_ash_oath.glb（高 / 中画质）和 mini_ash_oath_lo.glb（低画质的减面版），骨骼集合同游魂（41 根，标准名），权重暂按位置分带（band；UniRig 的权重到了改 hybrid）；法杖（含顶上的火盆）整件跟着右手（hand_r）；火盆里的火按 ai3d 的 glow_mask.png 发光；pack-assets 打进 js/assets/mob-mini_ash_oath.js（aimini_ash_oath_hi / aimini_ash_oath_lo，进灰烬荒原时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。",
+ "source": {
+  "name": "mini-ash_oath-03",
+  "file": "models/mini-ash_oath-03/model.glb",
+  "sha256": "0c024cb6dfd548567941dd093290fb9adc8b0d40f7abd2403032d6c38b6d8971",
+  "committed": false,
+  "concept_image": {
+   "file": "models/mini-ash_oath-03/concept.png",
+   "sha256": "5b0aeac335ea947e2d8e0650b84c3efb84a1ae9b062cd99a1e410c6536afe743",
+   "committed": false,
+   "use": "没有用（只用源 GLB 的反照率）"
+  }
+ },
+ "glow_masks": [
+  {
+   "file": "models/mini-ash_oath-03/glow_mask.png",
+   "sha256": "47984fee3bdacb0d56e5bcc6b174073c6262b277532265edab76334f2cf79bc8",
+   "committed": false,
+   "use": "发光面：面上采样点在遮罩里的平均值 ≥ 0.5"
+  }
+ ],
+ "generation": {
+  "prompt": "full body, standing straight, A-pose, arms held clearly away from the body (about 30-45 degrees), legs straight and slightly apart, facing the viewer, not crouching, not in a fighting stance, a tall gaunt thin priest with adult human proportions and a small head (about one seventh of the height), long ragged layered robes of pale ash-grey and dusty charcoal cloth with a frayed hem reaching the ankles, a pale bone-white mask covering the whole face with two narrow eye holes showing small orange glowing eyes, a tall pointed hood, thin bony grey hands, a string of small bone beads across the chest, a very tall straight dark wooden staff held upright in the right hand with its foot on the ground beside the right foot, topped with a small round iron brazier bowl filled with bright orange glowing coals, the left hand open and empty, bare grey feet, single creature, symmetric, A-pose or rest pose, plain white background, stylized low-poly toon game character, clean flat colour blocks, soft simple shading, matte, mid-tone colours (not black), original design, no text, no logos, no emblems, no effects, no fire, no flames, no sparks, no smoke, no background",
+  "negative_prompt": null,
+  "seed": 3125,
+  "text_to_image": {
+   "model": "Z-Image Turbo",
+   "weights": [
+    "z_image_turbo_int8_convrot.safetensors",
+    "qwen_3_4b_fp8_mixed.safetensors",
+    "ae.safetensors"
+   ]
+  },
+  "image_to_3d": {
+   "model": "TRELLIS.2",
+   "weights": [
+    "birefnet.safetensors",
+    "dino_v3_L_naf_fp32.safetensors",
+    "moge_2_vitl_normal_fp16.safetensors",
+    "trellis_2_int8_convrot.safetensors",
+    "trellis_2_shape_vae_bf16.safetensors",
+    "trellis_2_texture_vae_bf16.safetensors"
+   ]
+  },
+  "target_faces": 60000,
+  "texture_size": 1024,
+  "comfyui_version": "0.43.0",
+  "generated_at": "2026-12-02T11:50:59-0800",
+  "comfyui": {
+   "repo": "https://github.com/Comfy-Org/ComfyUI",
+   "release": "v0.43.0 (windows portable, nvidia)",
+   "commit": "426f5eea52a7ece1dd599fff4cb6cd1f352ddd24",
+   "license": "GPL-3.0"
+  },
+  "nodes": "全部是 ComfyUI 内置节点（comfy_extras/nodes_trellis2.py、nodes_bg_removal.py、nodes_mesh_postprocess.py），没有自定义节点",
+  "nvdiffrast": "未安装、未使用",
+  "weight_sources": {
+   "birefnet.safetensors": {
+    "hf": "Comfy-Org/BiRefNet",
+    "rev": "884af709e9b795d89dafbf97f29c8d6a2386f5c6",
+    "base": "ZhengPeng7/BiRefNet",
+    "license": "MIT"
+   },
+   "dino_v3_L_naf_fp32.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "Meta DINOv3 ViT-L（Comfy-Org 转换）",
+    "license": "DINOv3 License (https://ai.meta.com/resources/models-and-libraries/dinov3-license/)"
+   },
+   "moge_2_vitl_normal_fp16.safetensors": {
+    "hf": "Comfy-Org/MoGe",
+    "rev": "1484985258ba7ef45c314144fcf0e90924ffbf44",
+    "base": "Ruicheng MoGe-2 ViT-L（normal 版）",
+    "license": "MIT"
+   },
+   "trellis_2_int8_convrot.safetensors": {
+    "hf": "Comfy-Org/TRELLIS.2",
+    "rev": "430a9d09b2416687018c8fe8edced2ad4858a439",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "trellis_2_shape_vae_bf16.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "trellis_2_texture_vae_bf16.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "z_image_turbo_int8_convrot.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Tongyi-MAI/Z-Image-Turbo",
+    "license": "Apache-2.0"
+   },
+   "qwen_3_4b_fp8_mixed.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Qwen3-4B (Z-Image Turbo 文本编码器)",
+    "license": "Apache-2.0"
+   },
+   "ae.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Z-Image Turbo VAE",
+    "license": "Apache-2.0"
+   }
+  }
+ },
+ "licences": {
+  "outputs": "组件的许可证都不限制生成物（见 cinder-ai-src/README.md 和 game-workspace notes/ai3d/licence-audit.md）；DINOv3 License 要求注明 Built with DINOv3",
+  "tools_only": "ComfyUI GPL-3.0、UniRig 内嵌的 michelangelo GPL-3.0 只在本地当工具跑，不随游戏分发"
+ },
+ "skinning": null,
+ "processing": {
+  "tool": "art/ai/hero_rig.py + art/ai/hero_fit.py + art/ai/glbw.py",
+  "blender": "5.2.4 LTS",
+  "numpy": "2.3.4",
+  "mode": "band",
+  "spec": {
+   "name": "ash_oath03",
+   "source": {
+    "name": "mini-ash_oath-03",
+    "file": "model.glb",
+    "sha256": "0c024cb6dfd548567941dd093290fb9adc8b0d40f7abd2403032d6c38b6d8971"
+   },
+   "rig": "husk",
+   "prefix": "mini_ash_oath",
+   "mat": "AIMob",
+   "glow_mat": "AIGlow",
+   "mesh": "ai_mini_ash_oath",
+   "lab": "cinder mini-anim",
+   "tris": {
+    "hi": 3000,
+    "lo": 2000
+   },
+   "parts": [
+    {
+     "name": "staff",
+     "bone": "hand_r",
+     "box": [
+      [
+       -0.36,
+       -0.245,
+       -0.01,
+       0.53,
+       -0.2,
+       0.2
+      ],
+      [
+       -0.37,
+       -0.2,
+       0.77,
+       1.01,
+       -0.2,
+       0.2
+      ]
+     ],
+     "tris": {
+      "hi": 360,
+      "lo": 220
+     }
+    }
+   ],
+   "regions": {
+    "coat": false
+   },
+   "fist": false,
+   "pack": {
+    "weld": 8
+   },
+   "glow": [
+    {
+     "mask": "glow_mask.png"
+    }
+   ],
+   "fit": {
+    "gap_band": [
+     0.58,
+     0.62
+    ],
+    "gap_l": [
+     0.016,
+     0.085
+    ],
+    "gap_r": [
+     0.19,
+     0.232
+    ],
+    "arm_radius": 0.05,
+    "pca_ymin_l": 0.665
+   },
+   "weights": {
+    "mode": "band"
+   },
+   "resemblance": "a tall gaunt priest in ragged ash-grey layered robes and a pointed hood, a bone-white skull-like mask, a bead string, and a tall wooden staff topped with a small iron brazier (a generic hooded cultist / priest archetype, not a specific character). The prompt names no game or IP; no match seen to a known game character design, colours or emblems.",
+   "ship": {
+    "files": {
+     "hi": "mini_ash_oath.glb",
+     "lo": "mini_ash_oath_lo.glb"
+    },
+    "ids": [
+     "mob-mini_ash_oath/aimini_ash_oath_hi",
+     "mob-mini_ash_oath/aimini_ash_oath_lo"
+    ],
+    "provenance": "provenance.json",
+    "comment": "小首领灰焰祭司的 AI 生成外观（mini-anim，ash_oath03）的来源记录。源 GLB、概念图、发光遮罩都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/hero_rig.py 按 art/ai/mini/ash_oath03.json 生成 mini_ash_oath.glb（高 / 中画质）和 mini_ash_oath_lo.glb（低画质的减面版），骨骼集合同游魂（41 根，标准名），权重暂按位置分带（band；UniRig 的权重到了改 hybrid）；法杖（含顶上的火盆）整件跟着右手（hand_r）；火盆里的火按 ai3d 的 glow_mask.png 发光；pack-assets 打进 js/assets/mob-mini_ash_oath.js（aimini_ash_oath_hi / aimini_ash_oath_lo，进灰烬荒原时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。"
+   }
+  },
+  "shape": null,
+  "fit": {
+   "height": 1.9,
+   "scale": 2.064941,
+   "offset": [
+    0.029271,
+    1.032469,
+    0.09292
+   ]
+  },
+  "decimate": {
+   "hi": {
+    "target": 2640,
+    "tris": 2640,
+    "ratio": 0.051476,
+    "source_tris": 51286
+   },
+   "hi_staff": {
+    "target": 360,
+    "tris": 360,
+    "ratio": 0.040881,
+    "source_tris": 8806
+   },
+   "lo": {
+    "target": 1780,
+    "tris": 1780,
+    "ratio": 0.034707,
+    "source_tris": 51286
+   },
+   "lo_staff": {
+    "target": 220,
+    "tris": 216,
+    "ratio": 0.024291,
+    "source_tris": 8806
+   }
+  },
+  "weights": {
+   "hi": {
+    "band": 1295,
+    "force": 0,
+    "mismatch": 0,
+    "kept": 0
+   },
+   "lo": {
+    "band": 865,
+    "force": 0,
+    "mismatch": 0,
+    "kept": 0
+   }
+  },
+  "coat": {
+   "hi": {
+    "faces": 0,
+    "split": 0
+   },
+   "lo": {
+    "faces": 0,
+    "split": 0
+   }
+  },
+  "fist": null
+ },
+ "outputs": {
+  "mini_ash_oath.glb": "a0bb4ebca8bda4df051fde45917bb2836fd5dd1d6a7e5066630fd1d00d9a56f1",
+  "mini_ash_oath_lo.glb": "b9254e68ddc085f42e2397fe1afcc66da707d9a3bcb16927e0aa6fe98b7bd24a"
+ },
+ "resemblance": "a tall gaunt priest in ragged ash-grey layered robes and a pointed hood, a bone-white skull-like mask, a bead string, and a tall wooden staff topped with a small iron brazier (a generic hooded cultist / priest archetype, not a specific character). The prompt names no game or IP; no match seen to a known game character design, colours or emblems.",
+ "not_committed_note": "概念图 concept.png、源 GLB、UniRig 的权重 GLB 只在私有的 cinder-ai-src 里",
+ "ids": [
+  "mob-mini_ash_oath/aimini_ash_oath_hi",
+  "mob-mini_ash_oath/aimini_ash_oath_lo"
+ ]
+}

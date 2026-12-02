@@ -2847,6 +2847,7 @@
     if (!(dist > 0) || e.isBoss || e.dead) return;
     // 砸地 / 引信蓄力中的怪钉在原地（预警圈的位置才对得上）；被打断的不在此列
     if (e.state === 'fuse' || e.state === 'dash' || (e.state === 'windup' && e.def.ai === 'slam')) return; // 陨角兽冲锋中也不被推离冲锋道
+    if (e.castT > 0) return; // mini-anim：小首领出招站住时（重砸 / 连砸 / 钩链 / 烬环的预警）同样钉在原地
     let v = (dist * KB_DECAY) / (e.mass || 1);
     if (e.freeze > 0 || e.brokenT > 0 || e.bindT > 0) v *= 0.35; // 渊缚中也只推三成多，免得刚拽进来又被打飞
     e.kvx += Math.sin(ang) * v;
@@ -13569,7 +13570,7 @@
   G.encSpawnClone = function (w, T) {
     const W = G.world;
     const q = ringSpot(w.x, w.z, 1.5, 3.5, 0.8, undefined, 12) || { x: w.x + 1.5, z: w.z };
-    const c = G.spawnMob(w.type, q.x, q.z, w.level, { elite: false, awake: true, pack: null });
+    const c = G.spawnMob(w.type, q.x, q.z, w.level, { elite: false, awake: true, pack: null, look: w.look }); // look：小首领自己的外观，分身跟着用（游荡者没有）
     c.maxHp = c.hp = Math.max(1, Math.round(w.maxHp * T.hp));
     c.dmg = (w.dmgBase || w.dmg) * T.dmg;
     c.dmgBase = c.dmg; // 渊印的濒狂 / 领群按 dmgBase 重算 e.dmg

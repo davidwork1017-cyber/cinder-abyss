@@ -1,0 +1,90 @@
+{
+ "name": "ash_oath03",
+ "source": {
+  "name": "mini-ash_oath-03",
+  "file": "model.glb",
+  "sha256": "0c024cb6dfd548567941dd093290fb9adc8b0d40f7abd2403032d6c38b6d8971"
+ },
+ "rig": "husk",
+ "prefix": "mini_ash_oath",
+ "mat": "AIMob",
+ "glow_mat": "AIGlow",
+ "mesh": "ai_mini_ash_oath",
+ "lab": "cinder mini-anim",
+ "tris": {
+  "hi": 3000,
+  "lo": 2000
+ },
+ "parts": [
+  {
+   "name": "staff",
+   "bone": "hand_r",
+   "box": [
+    [
+     -0.36,
+     -0.245,
+     -0.01,
+     0.53,
+     -0.2,
+     0.2
+    ],
+    [
+     -0.37,
+     -0.2,
+     0.77,
+     1.01,
+     -0.2,
+     0.2
+    ]
+   ],
+   "tris": {
+    "hi": 360,
+    "lo": 220
+   }
+  }
+ ],
+ "regions": {
+  "coat": false
+ },
+ "fist": false,
+ "pack": {
+  "weld": 8
+ },
+ "glow": [
+  {
+   "mask": "glow_mask.png"
+  }
+ ],
+ "fit": {
+  "gap_band": [
+   0.58,
+   0.62
+  ],
+  "gap_l": [
+   0.016,
+   0.085
+  ],
+  "gap_r": [
+   0.19,
+   0.232
+  ],
+  "arm_radius": 0.05,
+  "pca_ymin_l": 0.665
+ },
+ "weights": {
+  "mode": "band"
+ },
+ "resemblance": "a tall gaunt priest in ragged ash-grey layered robes and a pointed hood, a bone-white skull-like mask, a bead string, and a tall wooden staff topped with a small iron brazier (a generic hooded cultist / priest archetype, not a specific character). The prompt names no game or IP; no match seen to a known game character design, colours or emblems.",
+ "ship": {
+  "files": {
+   "hi": "mini_ash_oath.glb",
+   "lo": "mini_ash_oath_lo.glb"
+  },
+  "ids": [
+   "mob-mini_ash_oath/aimini_ash_oath_hi",
+   "mob-mini_ash_oath/aimini_ash_oath_lo"
+  ],
+  "provenance": "provenance.json",
+  "comment": "小首领灰焰祭司的 AI 生成外观（mini-anim，ash_oath03）的来源记录。源 GLB、概念图、发光遮罩都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/hero_rig.py 按 art/ai/mini/ash_oath03.json 生成 mini_ash_oath.glb（高 / 中画质）和 mini_ash_oath_lo.glb（低画质的减面版），骨骼集合同游魂（41 根，标准名），权重暂按位置分带（band；UniRig 的权重到了改 hybrid）；法杖（含顶上的火盆）整件跟着右手（hand_r）；火盆里的火按 ai3d 的 glow_mask.png 发光；pack-assets 打进 js/assets/mob-mini_ash_oath.js（aimini_ash_oath_hi / aimini_ash_oath_lo，进灰烬荒原时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。"
+ }
+}

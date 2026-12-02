@@ -1,0 +1,326 @@
+{
+ "_comment": "小首领溺骨船夫的 AI 生成外观（mini-anim，frost_ferry01）的来源记录。源 GLB、概念图、发光遮罩都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/hero_rig.py 按 art/ai/mini/frost_ferry01.json 生成 mini_frost_ferry.glb（高 / 中画质）和 mini_frost_ferry_lo.glb（低画质的减面版），骨骼集合同游魂（41 根，标准名），权重暂按位置分带（band；UniRig 的权重到了改 hybrid）；长杆（顶上的铁钩和链子）整件跟着右手（hand_r），腰间的灯笼整件跟着骨盆（pelvis）；灯笼玻璃按 ai3d 的 glow_mask.png 发光；pack-assets 打进 js/assets/mob-mini_frost_ferry.js（aimini_frost_ferry_hi / aimini_frost_ferry_lo，进冻土时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。",
+ "source": {
+  "name": "mini-frost_ferry-01",
+  "file": "models/mini-frost_ferry-01/model.glb",
+  "sha256": "f1dc38d6989edde74687c6c662d10a65d3cda48c8e96c74de3f2db1c91e62b8e",
+  "committed": false,
+  "concept_image": {
+   "file": "models/mini-frost_ferry-01/concept.png",
+   "sha256": "325bdddc6954fcff9e946d950e55baa4b73f0b6b44fc7218114a7bbdc4084025",
+   "committed": false,
+   "use": "没有用（只用源 GLB 的反照率）"
+  }
+ },
+ "glow_masks": [
+  {
+   "file": "models/mini-frost_ferry-01/glow_mask.png",
+   "sha256": "9ce111da3e12a6fd3d0497893d59c1921ef515ad6579f86b98c0ec965ce0f747",
+   "committed": false,
+   "use": "发光面：面上采样点在遮罩里的平均值 ≥ 0.5"
+  }
+ ],
+ "generation": {
+  "prompt": "full body, standing straight, A-pose, arms held clearly away from the body (about 30-45 degrees), legs straight and slightly apart, facing the viewer, not crouching, not in a fighting stance, a tall drowned skeleton ferryman with adult human proportions and a small head (about one seventh of the height), a pale greenish bone skull with two small cold cyan glowing eye lights, a long tattered hooded cloak of dark sodden teal-grey cloth (mid-tone, not black) with a ragged hem reaching the shins, bony arms and bony feet, strands of dark green waterweed hanging from the shoulders, a small square iron lantern with a cold cyan glowing pane hanging from the belt at the left hip, a very long straight wooden ferry pole held upright in the right hand with its foot on the ground beside the right foot, topped with a big chunky iron hook, a short thick heavy iron chain of a few large links wrapped around the pole below the hook, the left hand open and empty, single creature, symmetric, A-pose or rest pose, plain white background, stylized low-poly toon game character, clean flat colour blocks, soft simple shading, matte, mid-tone colours (not black), original design, no text, no logos, no emblems, no effects, no water splashes, no sparks, no background",
+  "negative_prompt": null,
+  "seed": 3211,
+  "text_to_image": {
+   "model": "Z-Image Turbo",
+   "weights": [
+    "z_image_turbo_int8_convrot.safetensors",
+    "qwen_3_4b_fp8_mixed.safetensors",
+    "ae.safetensors"
+   ]
+  },
+  "image_to_3d": {
+   "model": "TRELLIS.2",
+   "weights": [
+    "birefnet.safetensors",
+    "dino_v3_L_naf_fp32.safetensors",
+    "moge_2_vitl_normal_fp16.safetensors",
+    "trellis_2_int8_convrot.safetensors",
+    "trellis_2_shape_vae_bf16.safetensors",
+    "trellis_2_texture_vae_bf16.safetensors"
+   ]
+  },
+  "target_faces": 60000,
+  "texture_size": 1024,
+  "comfyui_version": "0.43.0",
+  "generated_at": "2026-12-02T12:07:00-0800",
+  "comfyui": {
+   "repo": "https://github.com/Comfy-Org/ComfyUI",
+   "release": "v0.43.0 (windows portable, nvidia)",
+   "commit": "426f5eea52a7ece1dd599fff4cb6cd1f352ddd24",
+   "license": "GPL-3.0"
+  },
+  "nodes": "全部是 ComfyUI 内置节点（comfy_extras/nodes_trellis2.py、nodes_bg_removal.py、nodes_mesh_postprocess.py），没有自定义节点",
+  "nvdiffrast": "未安装、未使用",
+  "weight_sources": {
+   "birefnet.safetensors": {
+    "hf": "Comfy-Org/BiRefNet",
+    "rev": "884af709e9b795d89dafbf97f29c8d6a2386f5c6",
+    "base": "ZhengPeng7/BiRefNet",
+    "license": "MIT"
+   },
+   "dino_v3_L_naf_fp32.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "Meta DINOv3 ViT-L（Comfy-Org 转换）",
+    "license": "DINOv3 License (https://ai.meta.com/resources/models-and-libraries/dinov3-license/)"
+   },
+   "moge_2_vitl_normal_fp16.safetensors": {
+    "hf": "Comfy-Org/MoGe",
+    "rev": "1484985258ba7ef45c314144fcf0e90924ffbf44",
+    "base": "Ruicheng MoGe-2 ViT-L（normal 版）",
+    "license": "MIT"
+   },
+   "trellis_2_int8_convrot.safetensors": {
+    "hf": "Comfy-Org/TRELLIS.2",
+    "rev": "430a9d09b2416687018c8fe8edced2ad4858a439",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "trellis_2_shape_vae_bf16.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "trellis_2_texture_vae_bf16.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "z_image_turbo_int8_convrot.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Tongyi-MAI/Z-Image-Turbo",
+    "license": "Apache-2.0"
+   },
+   "qwen_3_4b_fp8_mixed.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Qwen3-4B (Z-Image Turbo 文本编码器)",
+    "license": "Apache-2.0"
+   },
+   "ae.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Z-Image Turbo VAE",
+    "license": "Apache-2.0"
+   }
+  }
+ },
+ "licences": {
+  "outputs": "组件的许可证都不限制生成物（见 cinder-ai-src/README.md 和 game-workspace notes/ai3d/licence-audit.md）；DINOv3 License 要求注明 Built with DINOv3",
+  "tools_only": "ComfyUI GPL-3.0、UniRig 内嵌的 michelangelo GPL-3.0 只在本地当工具跑，不随游戏分发"
+ },
+ "skinning": null,
+ "processing": {
+  "tool": "art/ai/hero_rig.py + art/ai/hero_fit.py + art/ai/glbw.py",
+  "blender": "5.2.4 LTS",
+  "numpy": "2.3.4",
+  "mode": "band",
+  "spec": {
+   "name": "frost_ferry01",
+   "source": {
+    "name": "mini-frost_ferry-01",
+    "file": "model.glb",
+    "sha256": "f1dc38d6989edde74687c6c662d10a65d3cda48c8e96c74de3f2db1c91e62b8e"
+   },
+   "rig": "husk",
+   "prefix": "mini_frost_ferry",
+   "mat": "AIMob",
+   "glow_mat": "AIGlow",
+   "mesh": "ai_mini_frost_ferry",
+   "lab": "cinder mini-anim",
+   "tris": {
+    "hi": 3000,
+    "lo": 2000
+   },
+   "parts": [
+    {
+     "name": "pole",
+     "bone": "hand_r",
+     "box": [
+      [
+       -0.31,
+       -0.235,
+       -0.01,
+       0.5,
+       -0.2,
+       0.2
+      ],
+      [
+       -0.305,
+       -0.262,
+       0.5,
+       0.665,
+       -0.2,
+       0.2
+      ],
+      [
+       -0.37,
+       -0.19,
+       0.74,
+       1.01,
+       -0.2,
+       0.2
+      ]
+     ],
+     "tris": {
+      "hi": 320,
+      "lo": 200
+     }
+    },
+    {
+     "name": "lantern",
+     "bone": "pelvis",
+     "box": [
+      [
+       -0.16,
+       -0.03,
+       0.37,
+       0.6,
+       0.045,
+       0.25
+      ]
+     ],
+     "tris": {
+      "hi": 260,
+      "lo": 160
+     }
+    }
+   ],
+   "regions": {
+    "coat": false
+   },
+   "fist": false,
+   "pack": {
+    "weld": 8
+   },
+   "glow": [
+    {
+     "mask": "glow_mask.png"
+    }
+   ],
+   "fit": {
+    "gap_band": [
+     0.55,
+     0.6
+    ],
+    "gap_l": [
+     0.1,
+     0.138
+    ],
+    "gap_r": [
+     0.12,
+     0.142
+    ],
+    "arm_ymin": 0.5,
+    "pca_ymin": 0.655,
+    "arm_radius": 0.05
+   },
+   "weights": {
+    "mode": "band"
+   },
+   "resemblance": "a hooded ferryman wraith in a ragged teal cloak with a skull-like bone mask, bare bony feet, a long wooden pole topped with an iron hook and a short chain, and a small cold-glowing lantern at the hip (a generic ferryman / grim-wanderer archetype, not a specific character). The prompt names no game or IP; no match seen to a known game character design, colours or emblems.",
+   "ship": {
+    "files": {
+     "hi": "mini_frost_ferry.glb",
+     "lo": "mini_frost_ferry_lo.glb"
+    },
+    "ids": [
+     "mob-mini_frost_ferry/aimini_frost_ferry_hi",
+     "mob-mini_frost_ferry/aimini_frost_ferry_lo"
+    ],
+    "provenance": "provenance.json",
+    "comment": "小首领溺骨船夫的 AI 生成外观（mini-anim，frost_ferry01）的来源记录。源 GLB、概念图、发光遮罩都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/hero_rig.py 按 art/ai/mini/frost_ferry01.json 生成 mini_frost_ferry.glb（高 / 中画质）和 mini_frost_ferry_lo.glb（低画质的减面版），骨骼集合同游魂（41 根，标准名），权重暂按位置分带（band；UniRig 的权重到了改 hybrid）；长杆（顶上的铁钩和链子）整件跟着右手（hand_r），腰间的灯笼整件跟着骨盆（pelvis）；灯笼玻璃按 ai3d 的 glow_mask.png 发光；pack-assets 打进 js/assets/mob-mini_frost_ferry.js（aimini_frost_ferry_hi / aimini_frost_ferry_lo，进冻土时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。"
+   }
+  },
+  "shape": null,
+  "fit": {
+   "height": 1.9,
+   "scale": 1.928405,
+   "offset": [
+    -0.000672,
+    0.960044,
+    0.051423
+   ]
+  },
+  "decimate": {
+   "hi": {
+    "target": 2420,
+    "tris": 2396,
+    "ratio": 0.04706,
+    "source_tris": 50534
+   },
+   "hi_pole": {
+    "target": 320,
+    "tris": 318,
+    "ratio": 0.067993,
+    "source_tris": 4173
+   },
+   "hi_lantern": {
+    "target": 260,
+    "tris": 260,
+    "ratio": 0.048202,
+    "source_tris": 5394
+   },
+   "lo": {
+    "target": 1640,
+    "tris": 1622,
+    "ratio": 0.031934,
+    "source_tris": 50534
+   },
+   "lo_pole": {
+    "target": 200,
+    "tris": 198,
+    "ratio": 0.045917,
+    "source_tris": 4173
+   },
+   "lo_lantern": {
+    "target": 160,
+    "tris": 160,
+    "ratio": 0.029663,
+    "source_tris": 5394
+   }
+  },
+  "weights": {
+   "hi": {
+    "band": 1152,
+    "force": 0,
+    "mismatch": 0,
+    "kept": 0
+   },
+   "lo": {
+    "band": 765,
+    "force": 0,
+    "mismatch": 0,
+    "kept": 0
+   }
+  },
+  "coat": {
+   "hi": {
+    "faces": 0,
+    "split": 0
+   },
+   "lo": {
+    "faces": 0,
+    "split": 0
+   }
+  },
+  "fist": null
+ },
+ "outputs": {
+  "mini_frost_ferry.glb": "1e2ef17a6d77b32baea6c6405d916d60934046efc88a47677571f11ef6474424",
+  "mini_frost_ferry_lo.glb": "a719c2ff8e6e3b8e0ac66cbcd25be98ce9e10356980849854d5e518b31f77e59"
+ },
+ "resemblance": "a hooded ferryman wraith in a ragged teal cloak with a skull-like bone mask, bare bony feet, a long wooden pole topped with an iron hook and a short chain, and a small cold-glowing lantern at the hip (a generic ferryman / grim-wanderer archetype, not a specific character). The prompt names no game or IP; no match seen to a known game character design, colours or emblems.",
+ "not_committed_note": "概念图 concept.png、源 GLB、UniRig 的权重 GLB 只在私有的 cinder-ai-src 里",
+ "ids": [
+  "mob-mini_frost_ferry/aimini_frost_ferry_hi",
+  "mob-mini_frost_ferry/aimini_frost_ferry_lo"
+ ]
+}

@@ -1,0 +1,274 @@
+{
+ "_comment": "小首领炉心督工的 AI 生成外观（mini-anim，ash_smith01）的来源记录。源 GLB、概念图、发光遮罩都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/hero_rig.py 按 art/ai/mini/ash_smith01.json 生成 mini_ash_smith.glb（高 / 中画质）和 mini_ash_smith_lo.glb（低画质的减面版），骨骼集合同游魂（41 根，标准名），权重暂按位置分带（band；UniRig 的权重到了改 hybrid）；锤子整件跟着右手（hand_r）；胸口炉栅的炭火按 ai3d 的 glow_mask.png 发光；pack-assets 打进 js/assets/mob-mini_ash_smith.js（aimini_ash_smith_hi / aimini_ash_smith_lo，进灰烬荒原时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。",
+ "source": {
+  "name": "mini-ash_smith-01",
+  "file": "models/mini-ash_smith-01/model.glb",
+  "sha256": "2f4271690683973e89c4473d200af7222257b143488f9e752e6358698380ac7a",
+  "committed": false,
+  "concept_image": {
+   "file": "models/mini-ash_smith-01/concept.png",
+   "sha256": "5a515c4c846dfd753ac0dde3cd8f773594cac1c75c57ecafb94eb0ee511e0496",
+   "committed": false,
+   "use": "没有用（只用源 GLB 的反照率）"
+  }
+ },
+ "glow_masks": [
+  {
+   "file": "models/mini-ash_smith-01/glow_mask.png",
+   "sha256": "df6b0fb63fa64fb9c680f43a8c8f64c48d328a8e4cf7230140e7411775d4c3f0",
+   "committed": false,
+   "use": "发光面：面上采样点在遮罩里的平均值 ≥ 0.5"
+  }
+ ],
+ "generation": {
+  "prompt": "full body, standing straight, A-pose, arms held clearly away from the body (about 30-45 degrees), legs straight and slightly apart, facing the viewer, not crouching, not in a fighting stance, a huge heavy-set brute of a forge foreman with adult human proportions, very broad shoulders and thick arms, a small bald head with a soot-smudged scowling face and a short braided dark beard, a thick soot-black iron apron (charcoal grey with lighter grey edges, not black) covering the chest and legs, in the middle of the chest a square iron furnace grate with bright orange-yellow glowing coals visible behind its bars, huge riveted iron gauntlets up to the elbows, heavy leather boots, a long two-handed forge hammer with a massive rectangular iron head and a thick wooden handle held in the right hand pointing straight down with the head resting on the ground beside the right foot, the left hand open and empty, single creature, symmetric, A-pose or rest pose, plain white background, stylized low-poly toon game character, clean flat colour blocks, soft simple shading, matte, mid-tone colours (not black), original design, no text, no logos, no emblems, no effects, no fire, no sparks, no smoke, no background",
+  "negative_prompt": null,
+  "seed": 3101,
+  "text_to_image": {
+   "model": "Z-Image Turbo",
+   "weights": [
+    "z_image_turbo_int8_convrot.safetensors",
+    "qwen_3_4b_fp8_mixed.safetensors",
+    "ae.safetensors"
+   ]
+  },
+  "image_to_3d": {
+   "model": "TRELLIS.2",
+   "weights": [
+    "birefnet.safetensors",
+    "dino_v3_L_naf_fp32.safetensors",
+    "moge_2_vitl_normal_fp16.safetensors",
+    "trellis_2_int8_convrot.safetensors",
+    "trellis_2_shape_vae_bf16.safetensors",
+    "trellis_2_texture_vae_bf16.safetensors"
+   ]
+  },
+  "target_faces": 60000,
+  "texture_size": 1024,
+  "comfyui_version": "0.43.0",
+  "generated_at": "2026-12-02T11:35:29-0800",
+  "comfyui": {
+   "repo": "https://github.com/Comfy-Org/ComfyUI",
+   "release": "v0.43.0 (windows portable, nvidia)",
+   "commit": "426f5eea52a7ece1dd599fff4cb6cd1f352ddd24",
+   "license": "GPL-3.0"
+  },
+  "nodes": "全部是 ComfyUI 内置节点（comfy_extras/nodes_trellis2.py、nodes_bg_removal.py、nodes_mesh_postprocess.py），没有自定义节点",
+  "nvdiffrast": "未安装、未使用",
+  "weight_sources": {
+   "birefnet.safetensors": {
+    "hf": "Comfy-Org/BiRefNet",
+    "rev": "884af709e9b795d89dafbf97f29c8d6a2386f5c6",
+    "base": "ZhengPeng7/BiRefNet",
+    "license": "MIT"
+   },
+   "dino_v3_L_naf_fp32.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "Meta DINOv3 ViT-L（Comfy-Org 转换）",
+    "license": "DINOv3 License (https://ai.meta.com/resources/models-and-libraries/dinov3-license/)"
+   },
+   "moge_2_vitl_normal_fp16.safetensors": {
+    "hf": "Comfy-Org/MoGe",
+    "rev": "1484985258ba7ef45c314144fcf0e90924ffbf44",
+    "base": "Ruicheng MoGe-2 ViT-L（normal 版）",
+    "license": "MIT"
+   },
+   "trellis_2_int8_convrot.safetensors": {
+    "hf": "Comfy-Org/TRELLIS.2",
+    "rev": "430a9d09b2416687018c8fe8edced2ad4858a439",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "trellis_2_shape_vae_bf16.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "trellis_2_texture_vae_bf16.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "z_image_turbo_int8_convrot.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Tongyi-MAI/Z-Image-Turbo",
+    "license": "Apache-2.0"
+   },
+   "qwen_3_4b_fp8_mixed.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Qwen3-4B (Z-Image Turbo 文本编码器)",
+    "license": "Apache-2.0"
+   },
+   "ae.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Z-Image Turbo VAE",
+    "license": "Apache-2.0"
+   }
+  }
+ },
+ "licences": {
+  "outputs": "组件的许可证都不限制生成物（见 cinder-ai-src/README.md 和 game-workspace notes/ai3d/licence-audit.md）；DINOv3 License 要求注明 Built with DINOv3",
+  "tools_only": "ComfyUI GPL-3.0、UniRig 内嵌的 michelangelo GPL-3.0 只在本地当工具跑，不随游戏分发"
+ },
+ "skinning": null,
+ "processing": {
+  "tool": "art/ai/hero_rig.py + art/ai/hero_fit.py + art/ai/glbw.py",
+  "blender": "5.2.4 LTS",
+  "numpy": "2.3.4",
+  "mode": "band",
+  "spec": {
+   "name": "ash_smith01",
+   "source": {
+    "name": "mini-ash_smith-01",
+    "file": "model.glb",
+    "sha256": "2f4271690683973e89c4473d200af7222257b143488f9e752e6358698380ac7a"
+   },
+   "rig": "husk",
+   "prefix": "mini_ash_smith",
+   "mat": "AIMob",
+   "glow_mat": "AIGlow",
+   "mesh": "ai_mini_ash_smith",
+   "lab": "cinder mini-anim",
+   "tris": {
+    "hi": 3000,
+    "lo": 2000
+   },
+   "parts": [
+    {
+     "name": "hammer",
+     "bone": "hand_r",
+     "box": [
+      [
+       -0.41,
+       -0.235,
+       -0.01,
+       0.17,
+       0.07,
+       0.235
+      ],
+      [
+       -0.33,
+       -0.245,
+       0.17,
+       0.33,
+       -0.08,
+       0.2
+      ]
+     ],
+     "tris": {
+      "hi": 260,
+      "lo": 160
+     }
+    }
+   ],
+   "regions": {
+    "coat": false
+   },
+   "fist": false,
+   "pack": {
+    "weld": 8
+   },
+   "glow": [
+    {
+     "mask": "glow_mask.png"
+    }
+   ],
+   "fit": {
+    "tip_low": true
+   },
+   "weights": {
+    "mode": "band"
+   },
+   "resemblance": "a heavy-set bald forge foreman with a braided beard, soot-grey iron apron with a glowing furnace grate on the chest, riveted elbow gauntlets and a two-handed forge hammer (a generic blacksmith archetype, not a specific character). The prompt names no game or IP; no match seen to a known game character design, colours or emblems.",
+   "ship": {
+    "files": {
+     "hi": "mini_ash_smith.glb",
+     "lo": "mini_ash_smith_lo.glb"
+    },
+    "ids": [
+     "mob-mini_ash_smith/aimini_ash_smith_hi",
+     "mob-mini_ash_smith/aimini_ash_smith_lo"
+    ],
+    "provenance": "provenance.json",
+    "comment": "小首领炉心督工的 AI 生成外观（mini-anim，ash_smith01）的来源记录。源 GLB、概念图、发光遮罩都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/hero_rig.py 按 art/ai/mini/ash_smith01.json 生成 mini_ash_smith.glb（高 / 中画质）和 mini_ash_smith_lo.glb（低画质的减面版），骨骼集合同游魂（41 根，标准名），权重暂按位置分带（band；UniRig 的权重到了改 hybrid）；锤子整件跟着右手（hand_r）；胸口炉栅的炭火按 ai3d 的 glow_mask.png 发光；pack-assets 打进 js/assets/mob-mini_ash_smith.js（aimini_ash_smith_hi / aimini_ash_smith_lo，进灰烬荒原时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。"
+   }
+  },
+  "shape": null,
+  "fit": {
+   "height": 1.9,
+   "scale": 1.898132,
+   "offset": [
+    -0.030215,
+    0.950421,
+    0.146969
+   ]
+  },
+  "decimate": {
+   "hi": {
+    "target": 2740,
+    "tris": 2739,
+    "ratio": 0.04805,
+    "source_tris": 57024
+   },
+   "hi_hammer": {
+    "target": 260,
+    "tris": 259,
+    "ratio": 0.083041,
+    "source_tris": 3131
+   },
+   "lo": {
+    "target": 1840,
+    "tris": 1840,
+    "ratio": 0.032267,
+    "source_tris": 57024
+   },
+   "lo_hammer": {
+    "target": 160,
+    "tris": 159,
+    "ratio": 0.051102,
+    "source_tris": 3131
+   }
+  },
+  "weights": {
+   "hi": {
+    "band": 1355,
+    "force": 0,
+    "mismatch": 0,
+    "kept": 0
+   },
+   "lo": {
+    "band": 903,
+    "force": 0,
+    "mismatch": 0,
+    "kept": 0
+   }
+  },
+  "coat": {
+   "hi": {
+    "faces": 0,
+    "split": 0
+   },
+   "lo": {
+    "faces": 0,
+    "split": 0
+   }
+  },
+  "fist": null
+ },
+ "outputs": {
+  "mini_ash_smith.glb": "0bfd83072bc25f49301af79cef6b8492c868d90898ec90821422dccfbbae4a7f",
+  "mini_ash_smith_lo.glb": "b4aba623eb5424a758a3e3121e2cb6b8ffcf410e54d3aa640bd19782b0969945"
+ },
+ "resemblance": "a heavy-set bald forge foreman with a braided beard, soot-grey iron apron with a glowing furnace grate on the chest, riveted elbow gauntlets and a two-handed forge hammer (a generic blacksmith archetype, not a specific character). The prompt names no game or IP; no match seen to a known game character design, colours or emblems.",
+ "not_committed_note": "概念图 concept.png、源 GLB、UniRig 的权重 GLB 只在私有的 cinder-ai-src 里",
+ "ids": [
+  "mob-mini_ash_smith/aimini_ash_smith_hi",
+  "mob-mini_ash_smith/aimini_ash_smith_lo"
+ ]
+}
