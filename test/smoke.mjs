@@ -26847,6 +26847,7 @@ async function itemLevelSteps() {
         if (G.lvlFree) return { free: true };
         G.debug.god(true);
         G.enterZone(z, t);
+        if (G.spawnAllPlanned) G.spawnAllPlanned(); // 开放式地图的怪群是走近才刷的：先全刷出来，每一片的怪都打到（不然只打到起点附近那几群，掉落件数看运气）
         const S = G.save, orig = G.spawnLoot;
         const o = { zl: G.state.zone.level, t, entry: S.level, n: 0, minMargin: 99, bad: [] };
         G.spawnLoot = function (kind, data) {
