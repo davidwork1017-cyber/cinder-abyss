@@ -4047,9 +4047,9 @@
       svg += '<polyline points="' + prev[0] + ',' + prev[1] + ' ' + WM_PIN[0] + ',' + WM_PIN[1] + '" class="wm-path"/>';
       nodes += '<button type="button" tabindex="-1" class="wm-node pin lit' + (G.state.pin ? ' here' : '') + (sel === 'pin' ? ' sel' : '') + '" data-act="' + (cpt ? 'zone' : 'wsel') + '" data-' + (cpt ? 'zone' : 'key') + '="pin" style="left:' + WM_PIN[0] + '%;top:' + WM_PIN[1] + '%"><i class="wm-dot">烛</i><span class="wm-name">' + G.PINNACLE.name + '</span></button>';
     }
-    // wm-focus：窄屏 / 触屏时带上次的平移（重画以后从原来的位置滑到新位置，不先跳回 0），见 wmFocus
-    const pan = cpt && ui.wmPan ? ' style="--wm-px:' + ui.wmPan[0] + 'px;--wm-py:' + ui.wmPan[1] + 'px"' : '';
-    return '<div class="wmap"' + pan + '><i class="wm-bgslot"></i><svg class="wm-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">' + svg + '</svg>' + labels + nodes + '</div>';
+    // wm-focus：地图的内容（底图、区域、连线、地点）放在里面一层 .wm-in（平时铺满框）；窄屏 / 触屏时带上次收窄的量（重画以后从原来的大小过渡，不先跳回铺满），见 wmFocus
+    const sq = cpt && ui.wmSq ? ' style="right:' + ui.wmSq[0] + 'px;bottom:' + ui.wmSq[1] + 'px"' : '';
+    return '<div class="wmap"><div class="wm-in"' + sq + '><i class="wm-bgslot"></i><svg class="wm-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">' + svg + '</svg>' + labels + nodes + '</div></div>';
   }
   // 世界地图的底图（assets/ui/worldmap.webp，tools/worldmap/bake.mjs 用游戏自己的地形俯拍拼成）：第一次打开地图才载，启动时不载。
   // 一张 <img> 反复用（地图页每次重画只把它挪进新的框里）；关掉面板 / 换到别的页时 src 换成 1×1 的 GIF，解码出来的那 6 MB 马上放掉（WebKit 不放就一直留着）
@@ -4063,14 +4063,14 @@
       wmBg.className = 'wm-bg';
       wmBg.alt = '';
       wmBg.decoding = 'async';
-      wmBg.onload = () => wmBg.parentNode && wmBg.parentNode.classList.add('has-bg');
+      wmBg.onload = () => wmBg.closest('.wmap') && wmBg.closest('.wmap').classList.add('has-bg');
     }
     if (wmBg.dataset.on !== '1') {
       wmBg.dataset.on = '1';
       wmBg.src = WM_BG;
     }
     slot.replaceWith(wmBg);
-    if (wmBg.complete && wmBg.naturalWidth > 1) wmBg.parentNode.classList.add('has-bg');
+    if (wmBg.complete && wmBg.naturalWidth > 1) wmBg.closest('.wmap').classList.add('has-bg');
   }
   function wmBgFree() {
     if (!wmBg || wmBg.dataset.on !== '1') return;
@@ -4203,17 +4203,18 @@
     wmBgMount();
     wmFocus();
   }
-  // wm-focus：窄屏 / 触屏的区域卡停在地图的一边（横屏在右边、竖屏在下边），会盖住那一侧的地点。卡片开着时把卡片对应的地点（连名字）
-  // 平移进没被盖住的那一块（只移地图框里的内容：--wm-px / --wm-py，框和别处的排版不动）；本来就看得见就不移，关掉卡片移回原位。
-  // 量的是排版坐标（offsetLeft / offsetTop，不受旋转横屏的整体旋转影响）
+  // wm-focus：窄屏 / 触屏的区域卡停在地图的一边（横屏在右边、竖屏在下边），会盖住那一侧的地点。卡片开着时，地图的内容那一层（.wm-in）
+  // 从卡片那边收窄到刚好让卡片对应的地点（连名字）露出来：地点按百分比摆，跟着收拢，不会被挤出框外；本来就看得见就不收，关掉卡片放回铺满。
+  // 框和别处的排版不动；桌面（地图和卡片并排）不走这里。量的是排版坐标（offsetLeft / offsetTop，不受旋转横屏的整体旋转影响）
   let wmFocusInfo = null;
   function wmFocus() {
-    const map = el.body.querySelector('.map.cpt .wmap');
-    if (!map) return;
+    const map = el.body.querySelector('.map.cpt .wmap'), inner = map && map.querySelector('.wm-in');
+    if (!inner) return;
     const sh = el.body.querySelector('.sheet.dock.zs');
     const k = ui.zcard;
-    const node = sh && k !== null && k !== undefined ? map.querySelector(k === 'pin' ? '.wm-node.pin' : '.wm-node[data-key="' + k + '"]') : null;
-    let px = 0, py = 0;
+    const node = sh && k !== null && k !== undefined ? inner.querySelector(k === 'pin' ? '.wm-node.pin' : '.wm-node[data-key="' + k + '"]') : null;
+    let sr = 0, sb = 0;
+    wmFocusInfo = null;
     if (node) {
       const off = (e) => {
         let x = 0, y = 0;
@@ -4221,23 +4222,25 @@
         return [x, y];
       };
       const W = map.clientWidth, H = map.clientHeight, m = off(map), s = off(sh), PAD = 8;
-      const side = sh.classList.contains('side');
-      // 地点的中心（按钮 left / top 是百分比，transform 的 -50% 不算进 offset）和它连名字占的范围（横屏名字在点的右边，竖屏在点的下面）
-      const cx = node.offsetLeft, cy = node.offsetTop, nm = node.querySelector('.wm-name');
-      const nw = nm ? nm.offsetWidth : 0, nh = nm ? nm.offsetHeight : 0, por = !!map.closest('.por');
-      const box = por ? [cx - Math.max(22, nw / 2), cy - 22, cx + Math.max(22, nw / 2), cy + 15 + nh] : [cx - 22, cy - 22, Math.max(cx + 22, cx + 14 + nw), cy + 22];
-      // 没被盖住的那块：卡片左边（横屏）/ 上边（竖屏）以内
+      const side = sh.classList.contains('side'), por = !!map.closest('.por');
+      // 地点在框里的位置（百分比，和现在收窄了多少无关）和它连名字往卡片那边伸出去多少（横屏名字在点的右边，竖屏在点的下面）
+      const fx = parseFloat(node.style.left) / 100, fy = parseFloat(node.style.top) / 100, nm = node.querySelector('.wm-name');
+      const nw = nm ? nm.offsetWidth : 0, nh = nm ? nm.offsetHeight : 0;
+      const ext = side ? (por ? Math.max(22, nw / 2) : Math.max(22, 14 + nw)) : por ? 15 + nh : 22;
+      // 没被盖住的那块：卡片左边（横屏）/ 上边（竖屏）以内；收窄后的宽 / 高 = 让地点 + ext 落在里面的最大值
       const vis = side ? Math.min(W, s[0] - m[0] - map.clientLeft) : Math.min(H, s[1] - m[1] - map.clientTop);
-      if (side && vis > 0 && box[2] + PAD > vis) px = Math.max(vis - W, Math.min(0, vis - PAD - box[2]));
-      if (!side && vis > 0 && box[3] + PAD > vis) py = Math.max(vis - H, Math.min(0, vis - PAD - box[3]));
-      px = Math.round(px);
-      py = Math.round(py);
-      wmFocusInfo = { k, side, vis, box, px, py };
-    } else wmFocusInfo = null;
-    ui.wmPan = px || py ? [px, py] : null;
-    map.style.setProperty('--wm-px', px + 'px');
-    map.style.setProperty('--wm-py', py + 'px');
-    map.classList.toggle('panned', !!(px || py));
+      const full = side ? W : H, f = side ? fx : fy;
+      if (vis > 0 && f > 0 && f * full + ext + PAD > vis) {
+        const fit = Math.max(Math.min(full, vis) * 0.5, (vis - PAD - ext) / f); // 最多收到一半（地点太靠边时宁可露一部分，也不把整张图挤成一条）
+        if (side) sr = Math.round(full - fit);
+        else sb = Math.round(full - fit);
+      }
+      wmFocusInfo = { k, side, vis, f, ext, sr, sb };
+    }
+    ui.wmSq = sr || sb ? [sr, sb] : null;
+    inner.style.right = sr + 'px';
+    inner.style.bottom = sb + 'px';
+    map.classList.toggle('squeezed', !!(sr || sb));
   }
 
   // ============================================================
@@ -5120,6 +5123,7 @@
     // ---- 卡片和小菜单（docs/ui.md）----
     'card-close'() {
       closeCard();
+      ui.zcard = null; // wm-focus：地图的区域卡 / 余烛殿卡的 ✕ 也收起（以前只收物品卡，点了不动）
       G.sfx('click');
       render();
     },
