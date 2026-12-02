@@ -1758,19 +1758,34 @@ async function mainBody() {
       const W = G.world, A = G.assets, kinds = W.mobKinds(), lo = W.quality() === 'low';
       // map-big：启动所在的灰烬荒原怪表里有余烬投手，它的包跟着这一区一起载（区域的怪表要的包进区就要）；其余新怪启动时不载
       const out = { kinds, q: W.quality(), boot: {}, info: {}, ents: {}, swap: null, errs: [], bootKinds: W.defMobKinds(G.ZONES[0]) };
+      // 区域重做（P2）：前面的步骤进过别的区（贴图那几步挨个进第 1–4 区），进区 / 预取时连那一区怪表要的新怪包一起要。区的贴图包要过（载好或在载）的，
+      // 它怪表里的新怪也算「要过」；启动所在区的必须载了，其余新怪只有在要过的区里才可以载
+      const asked = (p) => A.settled([p]) || A.loading(p);
+      out.touched = G.ZONES.filter((d, i) => i > 0 && (W.zonePacks(d.id) || []).some((p) => /^zone-/.test(p) && asked(p))).map((d) => d.id);
+      out.touchedKinds = [].concat(...G.ZONES.filter((d) => out.touched.indexOf(d.id) >= 0).map((d) => W.defMobKinds(d)));
       const charsModels = Object.keys(((window.CA_ASSETS || {}).chars || {}).models || {});
       for (const k of kinds) {
         const pack = W.mobModelInfo(k).pack;
         out.boot[k] = { known: A.known(pack), loaded: A.settled([pack]) || A.loading(pack), inChars: charsModels.includes('ai' + k + '_hi') || charsModels.includes('ai' + k + '_lo'), def: G.MOBS[k] && G.MOBS[k].ai };
       }
       // 包没到时借外观：先建一只溺骨者（借游魂的骨架），包到了以后闲着的时候原地换成自己的模型（map-big：余烬投手的包启动时已经跟着灰烬荒原载好，改用溺骨者）
-      const early = W.makeMob('drownbone', 0xff8844, false);
-      W.setEnt(early, 0, 0, 0);
-      const before = early.rig.cModel;
-      await W.mobNeed(kinds);
+      // 区域重做（P2）：各区的怪表都换上了新怪，跑到这一步时溺骨者的包可能早就载好了。W.mobHold 按住它：不管包到没到都先当没到（借游魂外观、到了也不换），
+      // 松开再要一次包，原地换成自己的模型
+      let early = null, before = null, held = null;
+      W.mobHold('drownbone', true);
+      try {
+        early = W.makeMob('drownbone', 0xff8844, false);
+        W.setEnt(early, 0, 0, 0);
+        before = early.rig.cModel;
+        await W.mobNeed(kinds);
+        held = !!early.swapTo;
+      } finally {
+        W.mobHold('drownbone', false);
+      }
+      await W.mobNeed(['drownbone']);
       const queued = !!early.swapTo;
       for (let f = 0; f < 3; f++) W.animEnt(early, 1 / 60, false);
-      out.swap = { before, queued, after: early.rig.cModel, pending: !!early.swapTo };
+      out.swap = { before, held, queued, after: early.rig.cModel, pending: !!early.swapTo };
       W.removeEnt(early);
       for (const k of kinds) {
         out.info[k] = W.mobModelInfo(k);
@@ -1797,8 +1812,8 @@ async function mainBody() {
     assert(r.kinds.sort().join() === 'abyssguard,bronzesentry,drownbone,emberthrower,icetoad,lavaworm,stormhyena', '新怪的种类不对：' + r.kinds);
     for (const k of r.kinds) {
       const b = r.boot[k], i = r.info[k], e = r.ents[k];
-      const inBoot = r.bootKinds.includes(k);
-      assert(b.known && b.loaded === inBoot && !b.inChars, k + '：模型包应当登记了、' + (inBoot ? '跟着启动所在的区一起加载' : '启动时没有加载') + '、也不在 chars 包里：' + JSON.stringify(b));
+      const inBoot = r.bootKinds.includes(k), byZone = r.touchedKinds.includes(k);
+      assert(b.known && (inBoot ? b.loaded : !b.loaded || byZone) && !b.inChars, k + '：模型包应当登记了、' + (inBoot ? '跟着启动所在的区一起加载' : '启动时没有加载（进过的区 ' + r.touched.join('/') + ' 要的除外）') + '、也不在 chars 包里：' + JSON.stringify(b));
       assert(['melee', 'ranged', 'slam', 'blink'].includes(b.def), k + '：AI 类型应当是现有的一种：' + b.def);
       assert(i.hi && i.lo && i.hi.tris <= 3000 && i.lo.tris <= 2000 && i.lo.tris < i.hi.tris, k + '：两档模型的面数不对：' + JSON.stringify([i.hi && i.hi.tris, i.lo && i.lo.tris]));
       assert(i.hi.bones.join() === i.lo.bones.join(), k + '：两档的骨骼不是同一组');
@@ -1809,7 +1824,7 @@ async function mainBody() {
       // 面数（含眼睛等附加零件）：高档 ≤ 3000 + 附件、低档 ≤ 2000 + 附件
       assert(e.tris <= (r.q === 'low' ? 2000 : 3000) + 64, k + '：实体面数超预算：' + e.tris);
     }
-    assert(r.swap.before === (r.q === 'low' ? 'aihusk_lo' : 'aihusk_hi') && r.swap.queued && r.swap.after === 'aidrownbone' + (r.q === 'low' ? '_lo' : '_hi') && !r.swap.pending, '包没到时没有先借游魂外观再原地换：' + JSON.stringify(r.swap));
+    assert(r.swap.before === (r.q === 'low' ? 'aihusk_lo' : 'aihusk_hi') && r.swap.held === false && r.swap.queued && r.swap.after === 'aidrownbone' + (r.q === 'low' ? '_lo' : '_hi') && !r.swap.pending, '包没到时没有先借游魂外观再原地换：' + JSON.stringify(r.swap));
     return r.kinds.map((k) => k + ' ' + r.info[k].hi.tris + '/' + r.info[k].lo.tris + ' 实体 ' + r.ents[k].tris).join('，');
   });
 
