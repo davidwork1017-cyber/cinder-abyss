@@ -108,7 +108,11 @@
     } else if (kind === 'mini') {
       const D = G.MINI_BOSS[key];
       if (W.mobNeed) await W.mobNeed([D.base]);
+      // 区域配色（G.ZONES 的 mobPal，如烬渊深处的影焰鬼）：小首领 id 以区 id 开头，按那一区的配色建
+      const zd = G.ZONES.find((z) => key.indexOf(z.id + '_') === 0), def = W.zone.def, keep = def.mobPal;
+      def.mobPal = zd && zd.mobPal;
       ent = W.makeMob(D.base, 0xff8844, true);
+      def.mobPal = keep;
     } else if (kind === 'boss') {
       const z = G.ZONES.find((zz) => zz.boss === key);
       ent = W.makeBoss(key, z ? z.accent : 0xff6a2a);
