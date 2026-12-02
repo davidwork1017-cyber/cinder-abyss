@@ -1,0 +1,198 @@
+{
+  "_doc": "小地图像素图标的清单（tools/mm-atlas/gen.mjs 读）。新的怪 / 首领 / 小首领只要在 mobs / bosses / minis 里加一项（minis 的本体模型读 G.MINI_BOSS[id].base）；keys 是要保住的主色（色带：暗、中、亮，取自像素色板），不写时自动找模型上最饱和的那一种颜色。",
+  "res": 128,
+  "hero": {
+    "n": 11,
+    "gain": 1.45
+  },
+  "elite": {
+    "n": 11,
+    "keyTint": 0.15
+  },
+  "boss": {
+    "n": 14,
+    "keyFrac": 0.28,
+    "keyTint": 0.35
+  },
+  "mobs": {
+    "husk": {},
+    "brute": {},
+    "spitter": {
+      "n": 12
+    },
+    "bomber": {},
+    "phaser": {},
+    "charger": {},
+    "emberthrower": {
+      "keys": [
+        [
+          "#8c2a16",
+          "#e8702a",
+          "#f6a443"
+        ]
+      ]
+    },
+    "drownbone": {},
+    "bronzesentry": {
+      "keys": [
+        [
+          "#7c5232",
+          "#a0703e",
+          "#d4a07a"
+        ]
+      ],
+      "keyFrac": 0.3
+    },
+    "abyssguard": {},
+    "stormhyena": {},
+    "icetoad": {},
+    "lavaworm": {}
+  },
+  "bosses": {
+    "golem": {
+      "keys": [
+        [
+          "#8c2a16",
+          "#e8702a",
+          "#f6a443"
+        ]
+      ]
+    },
+    "warden": {
+      "keys": [
+        [
+          "#a0703e",
+          "#f6a443",
+          "#ffd37a"
+        ],
+        [
+          "#3a5c8a",
+          "#6a94c4",
+          "#a8d0f0"
+        ]
+      ]
+    },
+    "weaver": {
+      "keys": [
+        [
+          "#3a5c8a",
+          "#a8d0f0",
+          "#cfc6bb"
+        ]
+      ],
+      "keyTint": 0.6,
+      "keyFrac": 0.4
+    },
+    "lord": {
+      "keys": [
+        [
+          "#6e1420",
+          "#a82230",
+          "#e0404a"
+        ]
+      ]
+    },
+    "behemoth": {
+      "keys": [
+        [
+          "#2a6a6c",
+          "#58b0a8",
+          "#a8d0f0"
+        ]
+      ]
+    },
+    "snuffer": {
+      "keys": [
+        [
+          "#ffd37a",
+          "#ffd37a",
+          "#fff1c8"
+        ]
+      ],
+      "flame": true,
+      "base": [
+        "#120e16",
+        "#2a2430",
+        "#4e4654"
+      ]
+    }
+  },
+  "props": {
+    "chest": {
+      "n": 8,
+      "rim": "bronze",
+      "mute": 0.45,
+      "dim": true
+    },
+    "portal": {
+      "n": 11,
+      "frame": "sq",
+      "N": 14,
+      "rim": "purple"
+    },
+    "trader": {
+      "n": 11,
+      "rim": "green"
+    },
+    "shrine": {
+      "n": 11,
+      "rim": "cyan",
+      "dim": true
+    }
+  },
+  "events": {
+    "guard": {
+      "glyph": "guard"
+    },
+    "trial": {
+      "glyph": "trial"
+    },
+    "ember": {
+      "glyph": "ember"
+    },
+    "box": {
+      "src": "chest"
+    },
+    "wanderer": {
+      "src": "mob:husk",
+      "tint": "#ff9a3c"
+    },
+    "echo": {
+      "src": "bosses",
+      "tint": "#b08ae0"
+    }
+  },
+  "minis": {
+    "_n": 12,
+    "ash_smith": {
+      "keys": [
+        [
+          "#8c2a16",
+          "#e8702a",
+          "#f6a443"
+        ]
+      ],
+      "keyTint": 0.3
+    },
+    "ash_sac": {
+      "keys": [
+        [
+          "#6e1420",
+          "#c4441c",
+          "#f6a443"
+        ]
+      ],
+      "keyTint": 0.3
+    },
+    "ash_oath": {
+      "keys": [
+        [
+          "#4e4654",
+          "#a39a98",
+          "#cfc6bb"
+        ]
+      ],
+      "keyTint": 0.4
+    }
+  }
+}

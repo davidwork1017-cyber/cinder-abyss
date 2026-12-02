@@ -1592,6 +1592,7 @@
   // 迷雾里的宝箱不画（揭开以后才有）
   W.mmHide = (x, z) => !!(W.zone && W.zone.spec && W.zone.spec.open && !fogSeen(x, z));
   const LM_CSS = { spire: '#ff8a3c', tower: '#d8c8b0', tree: '#c8b08a', arch: '#e0d0b8' };
+  const MINI_DIM = { dim: true };
   W.mmOverlay = function (g, X, Z, inMM, mx, my, S) {
     const z = W.zone;
     if (!z || !z.spec || !z.spec.open) return;
@@ -1630,11 +1631,18 @@
         g.fill();
       }
     }
-    // 小首领：暗底红边的菱形，一直显示（框外不画）；打败了变灰
+    // 小首领：一直显示（框外不画）；打败了变暗。minimap-v2：排进小地图的像素图标（本体的样子 + 一齿王冠，出口前守关的两齿），
+    // 醒着的时候跟着本体走；没有图标队列（W.mmPush）时照旧画暗底红边的菱形
     for (const m of o.minis || []) {
-      const x = X(m.x), y = Z(m.z);
-      if (!inMM(x, y)) continue;
       const q = MZ.zone === z ? MZ.list.find((k) => k.m === m) : null, done = !!(q && q.done);
+      const live = q && q.e && !q.e.dead && q.e.awake;
+      const x = X(live ? q.e.x : m.x), y = Z(live ? q.e.z : m.z);
+      if (!inMM(x, y)) continue;
+      if (W.mmPush) {
+        const D = q ? q.def : miniDefOf(z, m);
+        W.mmPush((m.gate ? 'gate_' : 'mini_') + (D ? D.id : '') + (done ? '_dim' : ''), x, y, 'mini', done ? MINI_DIM : null);
+        continue;
+      }
       g.beginPath();
       g.moveTo(x, y - 5);
       g.lineTo(x + 4.2, y);
