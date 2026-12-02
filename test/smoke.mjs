@@ -26097,6 +26097,38 @@ async function mainBody() {
     assert(r.ids.join() === 'rift:坑沿,rift:晶簇谷,rift:坑底' && r.cap === 7 && /behemoth/.test(r.uniq), '三片都应是坠星裂谷（区 id rift），群首上限 / 烈印首领照旧：' + JSON.stringify(r));
     return '水晶墙 ' + r.wall[0] + ' 点、口子 ' + r.gaps.length + ' 个；' + r.ids.join(' / ');
   });
+  // 老存档停在坠星裂谷：没有 wv 的（裂谷还是一张图的时候）和 wv 2 的（只亮着第 1 片）都回坑沿；亮过的片照常回
+  await step('坠星裂谷（开放式地图）：老存档停在裂谷——没有 wv 的、wv 2 只亮第 1 片的都回坑沿；存档记着没亮的片也回坑沿，亮过的片照常回', async () => {
+    const r = await ev((KEY) => {
+      G.persist();
+      const keep = localStorage.getItem(KEY), out = {};
+      try {
+        const base = JSON.parse(keep);
+        const load = (o) => {
+          const raw = Object.assign(JSON.parse(keep), { lastZone: 4, tier: 0 }, o);
+          for (const k in o) if (o[k] === undefined) delete raw[k];
+          localStorage.setItem(KEY, JSON.stringify(raw));
+          G.loadSave();
+          return [G.save.lastZone, G.save.lastArea, (G.save.wp.rift | 0)];
+        };
+        out.noWv = load({ wv: undefined, lastArea: undefined, wp: undefined });
+        out.wv2 = load({ wv: 2, lastArea: 0, wp: Object.assign({}, base.wp, { rift: 1 }) });
+        out.unlit = load({ wv: 2, lastArea: 2, wp: Object.assign({}, base.wp, { rift: 1 }) });
+        out.lit = load({ wv: 2, lastArea: 1, wp: Object.assign({}, base.wp, { rift: 3 }) });
+      } finally {
+        localStorage.setItem(KEY, keep);
+        G.loadSave();
+        G.computeStats();
+      }
+      out.back = [G.save.lastZone, G.save.lastArea];
+      return out;
+    }, SAVE_KEY);
+    const J = JSON.stringify(r);
+    assert(r.noWv[0] === 4 && r.noWv[1] === 0 && (r.noWv[2] & 1), '没有 wv 的老存档停在裂谷应回坑沿（第 1 片亮着）：' + J);
+    assert(r.wv2[0] === 4 && r.wv2[1] === 0 && r.unlit[0] === 4 && r.unlit[1] === 0, 'wv 2 的存档只亮第 1 片：应回坑沿：' + J);
+    assert(r.lit[0] === 4 && r.lit[1] === 1, '亮过的晶簇谷应照常回晶簇谷：' + J);
+    return '没有 wv → ' + r.noWv.slice(0, 2).join(':') + '，wv 2 → ' + r.wv2.slice(0, 2).join(':') + ' / 没亮的片 → ' + r.unlit.slice(0, 2).join(':') + ' / 亮过的片 → ' + r.lit.slice(0, 2).join(':');
+  });
 
   // map-big：世界结构版本 wv 2（区域 / 地点）。test/fixtures/save-oldworld-z3.json 是改版之前的代码生成的老格式存档（没有 wv）：
   // 12 级、打通灰烬荒原 / 霜骨沼泽、上次在雷鸣遗迹、主线第 6 步。读进来一次性平移、不提示；不认识的 wv（以后的版本）按坏档处理（新角色）
@@ -27455,6 +27487,8 @@ async function d2b2Steps() {
         G.debug.god(true);
         room('crown');
         // 坠星裂谷的虚空边：从入口往 24 个方向走到站不住的地方（虚空 / 墙），贴着边朝里射，往外跳
+        // p2-rift：测的是原来那张图入口外圈的虚空边，关掉裂谷的开放图测（同 oldZone），断言不变
+        if (W.openMapSet) W.openMapSet(false, 'rift');
         G.enterZone(4, 1);
         G.debug.god(true);
         G.save.cls = 'hunt';
@@ -27474,6 +27508,7 @@ async function d2b2Steps() {
           if (!W.walkable(P.x, P.z, 0.45) || mv > 4.05) out.bad.push('rift 方向 ' + k + '：' + JSON.stringify({ moved: +mv.toFixed(2) }));
         }
         out.rift = rift.n + '/' + rift.max.toFixed(2) + '/' + (W.zone.map.pr.outsideShot ? 'void' : 'wall');
+        if (W.openMapSet) W.openMapSet(true, 'rift');
         G.enterZone(0, 1);
         G.debug.god(true);
         return out;

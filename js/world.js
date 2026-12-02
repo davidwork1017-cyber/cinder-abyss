@@ -11258,10 +11258,10 @@
     });
   // 水晶墙的一簇（高 1、底在 y = 0）：一根主晶柱 + 两根斜出的小柱，墨绿到青的琉璃（不发光：整道墙都发光就和特效抢最亮，只在柱头零星点几颗发光的小晶）
   const riftShardGeo = () =>
-    geo('rift/open/shard', () => toonGradient(bake('rift/open/shard0', [
-      [gOct(1), 0x7cb8ac, 0, 0.5, 0, 0.05, 0, 0.04, 0.3, 0.5, 0.3],
-      [gOct(1), 0x4f8a80, 0.26, 0.3, 0.06, 0.1, 0.5, -0.42, 0.18, 0.32, 0.18],
-      [gOct(1), 0x5f9c90, -0.22, 0.26, -0.1, -0.15, 1.2, 0.46, 0.16, 0.28, 0.16],
+    geo('rift/open/shard1', () => toonGradient(bake('rift/open/shard1', [
+      [gOct(1), 0x4e7e76, 0, 0.5, 0, 0.05, 0, 0.04, 0.3, 0.5, 0.3],
+      [gOct(1), 0x355f58, 0.26, 0.3, 0.06, 0.1, 0.5, -0.42, 0.18, 0.32, 0.18],
+      [gOct(1), 0x40706a, -0.22, 0.26, -0.1, -0.15, 1.2, 0.46, 0.16, 0.28, 0.16],
     ]).clone(), { bottom: 0x1a2a34, top: 0xffffff, y0: 0, y1: 1 }));
   // 倒下的星骸碑（openmap.js 的 wall / chimney：0.9 m 厚的矮墙）：一块横躺的石板，顶上一道发光的符线
   const riftSlabGeo = () => geo('rift/open/slab', () => toonGradient(bake('rift/open/slab0', [[gBox(1, 1, 1), 0x3a4c4a, 0, 0, 0]]).clone(), { bottom: RIFT_PAL.meteorBot, top: 0xffffff, y0: -0.5, y1: 0.5 }));
@@ -11323,21 +11323,25 @@
     const isMat = (x, z, M) => W.matAt(x, z) === M;
     for (const f of feats) {
       if (f.kind !== 'xwall' && f.kind !== 'ridge') continue;
-      const wall = f.kind === 'xwall', P = f.pts, step = wall ? (low ? 1.5 : 1.05) : 2.4;
+      const wall = f.kind === 'xwall', P = f.pts, step = wall ? (low ? 2.0 : 1.5) : 2.4;
       for (let i = 0; i + 1 < P.length; i++) {
         const a = P[i], b = P[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]), hw = !wall ? 1.6 : Array.isArray(f.hw) ? f.hw[i] || 2 : f.hw || 2; // 屏障线的 hw 是每个点一个数
         if (L < 1e-3) continue;
         const ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L;
         for (let s = r(0, step); s < L; s += step) {
-          const o = r(-hw, hw) * 0.55, x = a[0] + ux * s - uz * o, z = a[1] + uz * s + ux * o;
-          if (!isMat(x, z, wall ? MAT.WALL : MAT.ROCK) || ctx.sd(x, z) > -0.35) continue;
-          const lk = ctx.lowK(x, z);
-          if (wall) {
-            const h = r(2.2, 3.8) * (lk < 1 ? 0.55 : 1), sw = r(1.6, 2.4);
-            shards.push(x, -0.1, z, r(-0.12, 0.12), r(0, TAU), r(-0.12, 0.12), sw, h, sw, r(0.8, 1.05));
-            if (rr() < 0.18) crystal(x + r(-0.3, 0.3), z + r(-0.3, 0.3), r(0.5, 0.8), 0.1, r(0.2, 0.5), r(0, TAU));
-            if (rr() < 0.35) rock(x + r(-0.9, 0.9), z + r(-0.9, 0.9), r(0.6, 1.0), r(0.6, 0.8));
-          } else if (rr() < 0.6) shards.push(x, -0.1, z, r(-0.2, 0.2), r(0, TAU), r(-0.2, 0.2), r(1.0, 1.5), r(1.0, 2.2) * (lk < 1 ? 0.55 : 1), r(1.0, 1.5), r(0.75, 0.95));
+          // 水晶墙：每一步摆前后两排（墙宽的两侧各一根，错开），墙才有 4 m 厚的样子；岩脊只一排
+          for (let k = 0; k < (wall ? 2 : 1); k++) {
+            const o = wall ? (k ? 1 : -1) * r(0.2, 0.6) * hw : r(-hw, hw) * 0.55, sk = wall ? s + (k ? step * 0.5 : 0) : s;
+            const x = a[0] + ux * sk - uz * o, z = a[1] + uz * sk + ux * o;
+            if (!isMat(x, z, wall ? MAT.WALL : MAT.ROCK) || ctx.sd(x, z) > -0.35) continue;
+            const lk = ctx.lowK(x, z);
+            if (wall) {
+              const h = r(2.8, 4.6) * (k ? 0.8 : 1) * (lk < 1 ? 0.55 : 1), sw = r(2.6, 3.6);
+              shards.push(x, -0.1, z, r(-0.12, 0.12), r(0, TAU), r(-0.12, 0.12), sw, h, sw, r(0.8, 1.05));
+              if (rr() < 0.14) crystal(x + r(-0.3, 0.3), z + r(-0.3, 0.3), r(0.5, 0.8), 0.1, r(0.2, 0.5), r(0, TAU));
+              if (rr() < 0.25) rock(x + r(-0.9, 0.9), z + r(-0.9, 0.9), r(0.6, 1.0), r(0.6, 0.8));
+            } else if (rr() < 0.6) shards.push(x, -0.1, z, r(-0.2, 0.2), r(0, TAU), r(-0.2, 0.2), r(1.0, 1.5), r(1.0, 2.2) * (lk < 1 ? 0.55 : 1), r(1.0, 1.5), r(0.75, 0.95));
+          }
         }
       }
     }

@@ -2464,7 +2464,7 @@
     // 晶簇谷：一道水晶墙（crystal，WALL）开两三个口子；坑底：短短一段地形，一道水晶墙只留一个关口，后面是衔星巨兽的坑底场地（arenaR 16，和原来的坑底一样大）。
     // 岩台格画成陨坑、岩脊画成水晶墙（world.js 的 ZONE_TERRAIN.rift.openSpec / openDress）
     rift: {
-      xpK: 0.3, braid: 2, deadMax: 1, cpoly: false, chimney: 0, // cpoly: false：同烬渊（格子外面按真实距离算）
+      xpK: 0.18, braid: 2, deadMax: 1, chimney: 0, // xpK：经验那一步（三片全清）各行和改版前持平（17 级的怪清完 24.1 级，原来 24.0）
       areas: [
         {
           key: 'rim', name: '坑沿', lv: 0,
