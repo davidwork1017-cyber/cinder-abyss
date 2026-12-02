@@ -2310,13 +2310,15 @@
     {
       id: 'storm', name: '雷鸣遗迹', level: 9, elem: 'light', boss: 'warden',
       fog: 0x14131f, voidc: 0x0c0b14, path: 0x6a6480, rock: 0x3d3a52, accent: 0xffe45e, sky: 0xe0d8ff,
-      mobs: ['husk', 'spitter', 'bomber', 'brute', 'spitter'], desc: '老机关还在转，雷没停过。',
+      // p2-storm：雷鸣遗迹的怪按地貌配（机关 / 带电的兽）：雷鬣、铜壳哨兵（monsters-ai 的新模型，进区时按需载 mob-<种> 包）、雷枢石卫（巨躯换名）。爆裂虫只留在灰烬荒原
+      mobs: ['stormhyena', 'stormhyena', 'brute', 'bronzesentry', 'bronzesentry'], mobName: { brute: '雷枢石卫' }, desc: '老机关还在转，雷没停过。',
     },
     {
       // zones-integrate：配色改成 zones-abyss 定的炭灰紫底子（原 fog 0x1a0c10、voidc 0x0f0709、path 0x6e4a4a、rock 0x3f2a2c、accent 0xff3a4a，太红太饱和），红橙只做点缀
       id: 'abyss', name: '烬渊深处', level: 13, elem: 'fire', boss: 'lord',
       fog: 0x18121e, voidc: 0x0c0810, path: 0x57525c, rock: 0x48424f, accent: 0xff6a2a, sky: 0xffb0a0,
-      mobs: ['husk', 'bomber', 'spitter', 'brute', 'brute'], desc: '灰烬从这里来。',
+      // p2-abyss：烬渊的怪按地貌配（深火与影）：渊铠卫、熔岩蠕虫（monsters-ai 的新模型，进区时按需载包）、影焰鬼（隙影换叫法、换配色：mobPal，见 world.js 的 MOB_PALS）
+      mobs: ['abyssguard', 'abyssguard', 'lavaworm', 'phaser'], mobName: { phaser: '影焰鬼' }, mobPal: { phaser: 'ember' }, desc: '灰烬从这里来。',
     },
     {
       // 第五区：烬渊之下，天穹裂开、星骸坠落的谷地。地面是墨绿的熔融琉璃，裂纹里流着星辉
@@ -2365,7 +2367,7 @@
     // 屏障是深水沟（water：栈道 / 冰桥过水）；冰湖的屏障是一整片湖（lake：只有一座冰桥）。浅水岸、薄冰在 world.js 的 frost.openSpec 里摆。
     // deck：过水的桥画成什么（walk 木栈道 / ice 冰桥，world.js 的 openDress 读）
     frost: {
-      xpK: 0.41, braid: 2, deadMax: 1, outside: 'WATER', jagMat: 'WATER', ridges: 0, bridgeW: 4.6,
+      xpK: 0.28, braid: 2, deadMax: 1, outside: 'WATER', jagMat: 'WATER', ridges: 0, bridgeW: 4.6,
       areas: [
         {
           key: 'mud', name: '冰泥滩', lv: 0,
@@ -2396,8 +2398,67 @@
         },
       ],
     },
-    // storm（P2）
-    // abyss（P2）
+    // 雷鸣遗迹（p2-storm）：三片地图（外廷 → 机关廊 → 监察厅）。格子是转过一个角度的直角格子（cells 'grid'），区域外面和岩台格整片是墙（outside WALL），
+    // 屏障是直角的墙：外廷、机关廊各一道开 2–3 个门洞的墙（wall），监察厅一道只有一个关口的墙（wallgate）。雷枢（定时放雷线的一对柱子）、立灯、首领厅的四根粗柱
+    // 由 world.js 的 ZONE_TERRAIN.storm.openSpec 摆（nodes：每片几对雷枢）
+    storm: {
+      xpK: 0.33, braid: 2, deadMax: 1, cells: 'grid', cpoly: false, packArea: 520, outside: 'WALL', jagMat: 'WALL', sp: 21, minEdge: 6, mesa: 0.2,
+      grid: { rot: [0.12, 0.42] }, crossLen: 6, crossGap: 0.12, clutter: [0, 0.3, 0.62, 1], // 小障碍：没有岩块；断柱（tree）/ 残柱（trunk）/ 残墙
+      areas: [
+        {
+          key: 'court', name: '外廷', lv: 0,
+          cfg: { fw: [110, 118], fh: [134, 144], exit: true, camps: 2, nodes: [1, 2], bars: [{ kind: 'wall', hw: [2.1, 2.5], cross: [2, 3] }], minis: { n: [1, 2], gate: true, roster: ['storm_keeper', 'storm_alpha', 'storm_captain'] } },
+        },
+        {
+          key: 'works', name: '机关廊', lv: 1,
+          cfg: {
+            fw: [114, 122], fh: [144, 152], sp: 19, mesa: 0.18, ridges: 1, camps: 2, exit: true, nodes: [2, 3], clutter: [0, 0.45, 0.8, 1],
+            bars: [{ kind: 'wall', hw: [2.1, 2.5], cross: [2, 3] }],
+            minis: { n: [1, 2], gate: true, roster: ['storm_alpha', 'storm_captain', 'storm_keeper'] },
+          },
+        },
+        {
+          key: 'hall', name: '监察厅', lv: 2, boss: true,
+          cfg: {
+            fw: [86, 92], fh: [80, 88], sp: 19, mesa: 0.14, braid: 1, ridges: 0, camps: 1, minRoute: 3, minLive: 8, checkpoint: false, nodes: [0, 1],
+            startX: [0.15, 0.3], gateX: 0.12, passW: 7, bars: [{ at: 0.55, kind: 'wallgate', hw: [2.1, 2.5], cross: [1, 1] }],
+            check: { areaMin: 3500, areaMax: 12000 }, enc: [1, 2],
+          },
+        },
+      ],
+    },
+    // 烬渊深处（p2-abyss）：三片地图（崖路 → 余烬口 → 渊心台）。崖路：一道深渊（void，挡人不挡子弹）横在中间，两三座石桥；
+    // 余烬口：一道崖壁只留一个关口，满地余烬口（vents，按周期喷火，world.js abyssTick）；渊心台：短短一段地形，过石桥是悬在深渊上的首领场地（arenaGap 拉长那座桥）。
+    // vents：world.js 的 ZONE_TERRAIN.abyss.openSpec 按它在可走格子里撒余烬口（n 个、半径 r）
+    abyss: {
+      xpK: 0.28, braid: 2, deadMax: 1, cpoly: false, // cpoly: false：格子外面也按真实距离算（cpoly 在外面只是下界，网格深处停在 -4，和精确 sd 差出精修带宽）
+      areas: [
+        {
+          key: 'ledge', name: '崖路', lv: 0,
+          cfg: {
+            fw: [116, 124], fh: [140, 150], exit: true, chimney: 0, clutter: [0.4, 0.55, 0.8, 1], vents: { n: [4, 6], r: 1.6 },
+            bars: [{ kind: 'void', hw: [3.0, 3.8], cross: [2, 3] }],
+            minis: { n: [1, 2], gate: true, roster: ['abyss_warden', 'abyss_flame', 'abyss_worm'] },
+          },
+        },
+        {
+          key: 'vents', name: '余烬口', lv: 1,
+          cfg: {
+            fw: [126, 134], fh: [154, 164], mesa: 0.22, ridges: 2, camps: 3, exit: true, checkpoint: false, chimney: 0, clutter: [0.45, 0.6, 0.85, 1], vents: { n: [12, 16], r: 1.6 },
+            gateX: 0.1, passW: 8, bars: [{ at: 0.5, kind: 'cliff', hw: [2.8, 3.4], cross: [1, 1] }],
+            minis: { n: [1, 2], gate: true, roster: ['abyss_worm', 'abyss_warden', 'abyss_flame'] },
+          },
+        },
+        {
+          key: 'heart', name: '渊心台', lv: 2, boss: true,
+          cfg: {
+            fw: [90, 98], fh: [80, 88], sp: 19, mesa: 0.14, braid: 2, ridges: 0, camps: 1, minRoute: 3, minLive: 8, checkpoint: false, chimney: 0, clutter: [0.5, 0.6, 0.85, 1],
+            startX: [0.15, 0.3], arenaGap: 20, outside: 'VOID', jagMat: 'VOID', vents: { n: [3, 4], r: 1.6 }, bars: [{ at: 0.45, kind: 'void', hw: [2.6, 3.2], cross: [2, 2] }],
+            check: { areaMin: 3500, areaMax: 12000 }, enc: [1, 2],
+          },
+        },
+      ],
+    },
     // rift（P2）
   };
   // 这次运行哪些区域用开放式地图（openmap.js 装的时候记上；?openmap=0 不加载 openmap.js 时全是空的；W.openMapSet 测试用开关）
@@ -2415,6 +2476,7 @@
   };
   // ---------- 小首领（开放式地图路上的场子，js/openmap.js）----------
   // 每区在 G.OPEN_ZONES[区].minis.roster 里列自己的几只。base：用哪种怪（本区怪物表里没有就用表里第一种）；lv：比所在格子高几级；
+  // look：外观收一档（本体颜色 body、发光 glow、精英金边 rim 各乘的倍数；体型大的亮色怪在手机俯视下不盖过主角）；
   // title：借 G.WANDERER.titles 的名号机制（拖烬 / 钩链 / 立誓 / 镜影）；size 体型；hp / dmg / poise：× 精英的生命 / 伤害 / 架势；xpW 经验权重；
   // slam：重砸，每 every 秒一次，圆形预警 r、warn 秒，伤害 dmg × 它的普攻；on 'self' 砸在身前 off 米，'target' 砸在玩家脚下；reach 玩家在这么近才砸；
   // defOver：本体换掉的怪物数值（如爆裂虫的小首领不自爆：ai 换成 melee）；combo：生命降到 at 各连砸一轮，n 个圈往玩家方向一步 step 米、每个晚 gap 秒；rew：击败时在精英掉落表之外另给的（同异兆的写法：rare 件必定稀有，cur 颗通货）
@@ -2457,8 +2519,44 @@
       combo: { at: [0.7, 0.4], n: 3, r: 2.6, warn: 1.1, gap: 0.4, step: 2.8, dmg: 0.85 },
       rew: { rare: 1, cur: 1 }, line: '跳起来砸人脚下；七成、四成血各连砸三下。',
     },
-    // storm（P2）
-    // abyss（P2）
+    // 雷鸣遗迹（p2-storm）
+    storm_keeper: {
+      name: '守枢人', base: 'brute', lv: 1, title: 'chain', size: 1.25, hp: 1.0, dmg: 0.75, poise: 2, xpW: 6,
+      slam: { every: 5.5, r: 3.2, warn: 1.1, dmg: 1.3, on: 'self', off: 2.2, reach: 7 },
+      combo: { at: [0.4], n: 3, r: 2.4, warn: 1.0, gap: 0.35, step: 2.8, dmg: 0.9 },
+      rew: { rare: 1, cur: 1 }, line: '甩钩链把人拽到跟前，隔一会儿砸地；四成血连砸三下。',
+    },
+    storm_alpha: {
+      name: '雷鬣头狼', base: 'stormhyena', lv: 1, title: 'mirror', size: 1.5, hp: 5.0, dmg: 0.9, poise: 3, xpW: 6, look: { body: 0.8, glow: 0.55, rim: 0.55 },
+      slam: { every: 6, r: 2.8, warn: 1.1, dmg: 1.2, on: 'target', reach: 10 },
+      combo: { at: [0.5], n: 3, r: 2.2, warn: 1.0, gap: 0.35, step: 2.6, dmg: 0.8 },
+      rew: { rare: 1, cur: 1 }, line: '扑得快，往人脚下落雷；掉血会分出幻影。',
+    },
+    storm_captain: {
+      name: '哨兵长', base: 'bronzesentry', lv: 1, title: 'chain', size: 1.3, hp: 2.6, dmg: 0.9, poise: 2, xpW: 6,
+      slam: { every: 5, r: 2.6, warn: 1.2, dmg: 1.3, on: 'target', reach: 14 },
+      combo: { at: [0.6, 0.3], n: 3, r: 2.2, warn: 1.1, gap: 0.4, step: 2.5, dmg: 0.8 },
+      rew: { rare: 1, cur: 1 }, line: '站着不动打电弹，甩钩链拽人；隔一会儿往人脚下落雷。',
+    },
+    // 烬渊深处（p2-abyss）：渊口看守（渊铠卫 + 拖烬）、影焰祭（影焰鬼 = 隙影 + 镜影）、老蠕虫（熔岩蠕虫 + 钩链 + 连砸）
+    abyss_warden: {
+      name: '渊口看守', base: 'abyssguard', lv: 1, title: 'cinder', size: 1.25, hp: 2.6, dmg: 1.0, poise: 2, xpW: 6,
+      slam: { every: 5.5, r: 3.2, warn: 1.1, dmg: 1.4, on: 'self', off: 2.2, reach: 7 },
+      combo: { at: [0.3], n: 3, r: 2.4, warn: 1.0, gap: 0.35, step: 2.8, dmg: 0.9 },
+      rew: { rare: 1, cur: 1 }, line: '举盾砸地，走过的地方留火；半血放一圈火，三成血连砸三下。',
+    },
+    abyss_flame: {
+      name: '影焰祭', base: 'phaser', lv: 1, title: 'mirror', size: 1.3, hp: 3.4, dmg: 1.0, poise: 1.6, xpW: 6,
+      slam: { every: 6, r: 2.6, warn: 1.2, dmg: 1.2, on: 'target', reach: 14 },
+      combo: { at: [0.45], n: 3, r: 2.2, warn: 1.1, gap: 0.4, step: 2.5, dmg: 0.8 },
+      rew: { rare: 1, cur: 1 }, line: '闪身放火弹，往人脚下落火；六成、三成血时各分出一个残影。',
+    },
+    abyss_worm: {
+      name: '老蠕虫', base: 'lavaworm', lv: 1, title: 'chain', size: 1.3, hp: 2.0, dmg: 0.9, poise: 2, xpW: 6,
+      slam: { every: 6, r: 3.0, warn: 1.1, dmg: 1.15, on: 'target', reach: 12 },
+      combo: { at: [0.6, 0.3], n: 3, r: 2.4, warn: 1.0, gap: 0.35, step: 2.6, dmg: 0.85 },
+      rew: { rare: 1, cur: 1 }, line: '钻地换位，冒头喷火；不时甩尾把人拽到身前，六成、三成血时各连砸三下。',
+    },
     // rift（P2）
   };
   // 第五区上线之前就打通过烬渊深处的老存档：读档时提示一次「烬渊深处之后多了一个区域」。

@@ -26,9 +26,17 @@ export function sealWorst([tier, n]) {
 }
 
 // 面板的打开动画（panel-in：translateY(8px) scale(0.99)，0.16 s）走完了没有：量之前等它（机器忙时 WebKit 一秒只画几帧，动画会拖长）
+// WebKit 在机器忙时会把动画停在第一帧（translateY 8 px）一秒左右，这时量到的卡片底比放好时低约 4 px（844×390 上曾报「卡片底 391 超出可见区 390」）：
+// 除了没有在播的动画，还要面板的 transform / opacity 已经是终态，并且择印面板的位置连续两次轮询一样
 export function panelSettled() {
   const pw = document.getElementById('panel-win');
-  return !!pw && !pw.getAnimations().some((a) => a.playState === 'running' || a.playState === 'pending');
+  if (!pw || pw.getAnimations().some((a) => a.playState === 'running' || a.playState === 'pending')) return false;
+  const cs = getComputedStyle(pw);
+  if (cs.transform !== 'none' || cs.opacity !== '1') return false;
+  const r = (pw.querySelector('.seal-pick') || pw).getBoundingClientRect(), k = [r.left, r.top, r.right, r.bottom].join(',');
+  const same = window.__panelSettleK === k;
+  window.__panelSettleK = k;
+  return same;
 }
 
 // 打开着的择印面板：

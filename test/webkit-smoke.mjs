@@ -652,6 +652,16 @@ await step('内存：低档连走五个区三圈（每区打首领、清怪）�
     });
     // 开放式地图（第 1 区）每次进区换随机布局，切块网格的个数跟着布局变：三圈都用同一个布局种子才能逐圈比（换布局释放干净由 test:func「资源（开放式地图）」查）
     await ev(() => G.debug.zoneSeed(20251129));
+    // 怪和首领的模型包都是懒加载的：进区就绪（assetsPending）不等它们——新怪包没到先借游魂外观，首领包等图标预热画完才开始载（WebKit 上要一两圈），
+    // 第一圈打完时真模型可能还没画过，第二圈才第一次上传、之后一直缓存，看起来像「没回到第一圈」。开圈前先把所有怪的包和各区首领的包要齐（最多 90 秒），
+    // 第一圈就画真模型（p2-storm：雷鸣遗迹拆片以后，第一片的新怪表和首领包在前面的步骤里没碰全，这一步多出 +5 个几何体）
+    const pre = await ev(() =>
+      Promise.race([
+        Promise.all([G.world.mobNeed(Object.keys(G.MOBS)), G.assets.need(G.ZONES.map((z) => 'boss-' + z.boss).filter((p) => G.assets.known(p)))]).then((r) => r.every(Boolean)),
+        new Promise((res) => setTimeout(() => res('超时'), 90000)),
+      ])
+    );
+    assert(pre === true, '开圈前怪 / 首领的模型包没要齐：' + pre);
     // map-big：分片的区域每圈走第 1 片和首领那一片，别的区照旧一片，最后回第 1 区第 1 片。map-prep：按 G.areasOf 算（P2 分片的区域自动加进来）
     const lapStops = await ev(() => {
       const L = [];

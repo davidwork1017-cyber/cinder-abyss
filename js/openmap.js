@@ -71,8 +71,12 @@
     // 关口的缺口画成冰桥，见 world.js 的 frost.openDress）
     water: { cross: 'bridge', mat: () => MAT.WATER, line: (B, pts, hw) => ({ kind: 'water', pts, hw }) },
     lake: { cross: 'gate', mat: () => MAT.WATER, line: (B, pts, hw) => ({ kind: 'water', pts, hw, lake: true }) },
-    // storm（P2）
-    // abyss（P2）
+    // 雷鸣遗迹（p2-storm）：直角的墙（WALL，挡人挡子弹）。wall 开 2–3 个门洞（过点记 feat bridge，外观画成门框）；wallgate 只有一个关口（feat pass）。
+    // smooth: false：沿直角格子的边走，不倒圆。线记成 feat swall（外观由 wallRun 沿 WALL 边画，这条只给门洞 / 墙头的装饰用）
+    wall: { cross: 'bridge', smooth: false, mat: () => MAT.WALL, line: (B, pts, hw) => ({ kind: 'swall', pts, hw }) },
+    wallgate: { cross: 'gate', smooth: false, mat: () => MAT.WALL, line: (B, pts, hw) => ({ kind: 'swall', pts, hw, gate: true }) },
+    // abyss（p2-abyss）：深渊（VOID：挡人不挡子弹），石桥过；flank 把桥两边补齐成直的桥面。线记成 feat chasm（外观由各区画），rift 也用它
+    void: { cross: 'bridge', flank: true, mat: () => MAT.VOID, line: (B, pts, hw, n) => ({ kind: 'chasm', pts, hw, n }) },
     // rift（P2）
   };
   W.openBarKinds = BAR_KINDS;
@@ -192,19 +196,99 @@
     return out;
   };
 
+  // 直角格子（cfg cells: 'grid'，雷鸣遗迹）：整片网格转过一个角度 th（局部坐标 (u, v)，世界 = (u·cos + v·sin, −u·sin + v·cos)，和雷鸣遗迹原来的生成器同一个转法，
+  // rbox 的 ang = th 就和格子对齐）。列宽、每一列的行高各自抖动，相邻两列的行缝错开（丁字缝）：每格是局部坐标里的一个矩形，
+  // 左右两条边按邻列的行缝断开（每段一个邻居 tag，和 Voronoi 格子的约定一样），转回世界坐标后用场地矩形裁剪（场地边的 tag -1 南 / -2 东 / -3 北 / -4 西）。
+  // 裁剪剩下太碎的格子（面积 < minA · sp²、内切半径 < 4 m）一开始就是岩台（不可走、整块是墙），但留在格子表里：Voronoi 顶点图（屏障沿它走）到场地边还是连着的。
+  // cfg.grid：rot 转角区间（弧度，正负随机）、w / h 列宽 / 行高（× sp）、minA、grow 房间外扩（m）
+  function gridCells(R, C, X0, X1, Z0, Z1) {
+    const GD = Object.assign({ rot: [0.2, 0.6], w: [0.8, 1.3], h: [0.75, 1.45], minA: 0.3, grow: 1.2 }, C.grid || {});
+    const rnd = (a, b) => a + R() * (b - a), sp = C.sp;
+    const th = (R() < 0.5 ? -1 : 1) * rnd(GD.rot[0], GD.rot[1]), cs = Math.cos(th), sn = Math.sin(th);
+    const toW = (u, v) => v2(u * cs + v * sn, -u * sn + v * cs);
+    let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9;
+    for (const [x, z] of [[X0, Z0], [X1, Z0], [X1, Z1], [X0, Z1]]) {
+      const u = x * cs - z * sn, v = x * sn + z * cs;
+      u0 = Math.min(u0, u), u1 = Math.max(u1, u), v0 = Math.min(v0, v), v1 = Math.max(v1, v);
+    }
+    // 列缝 cu[i]，每列的行缝 rv[i][j]
+    const cu = [u0 - rnd(0, 0.5) * sp];
+    while (cu[cu.length - 1] < u1) cu.push(cu[cu.length - 1] + sp * rnd(GD.w[0], GD.w[1]));
+    const rv = [];
+    for (let i = 0; i + 1 < cu.length; i++) {
+      const r = [v0 - rnd(0, 0.9) * sp];
+      while (r[r.length - 1] < v1) r.push(r[r.length - 1] + sp * rnd(GD.h[0], GD.h[1]));
+      rv.push(r);
+    }
+    const base = [];
+    let nId = 0;
+    for (let i = 0; i < rv.length; i++) base.push(rv[i].slice(1).map(() => nId++));
+    // 邻列里盖住 v 的那一格
+    const cellAt = (i, v) => {
+      if (i < 0 || i >= rv.length) return -9;
+      const r = rv[i];
+      for (let j = 0; j + 1 < r.length; j++) if (v >= r[j] && v < r[j + 1]) return base[i][j];
+      return -9;
+    };
+    const raw = [];
+    for (let i = 0; i < rv.length; i++) {
+      const r = rv[i], ua = cu[i], ub = cu[i + 1];
+      for (let j = 0; j + 1 < r.length; j++) {
+        const va = r[j], vb = r[j + 1], P = [], T = [];
+        // 下边 → 右边（往上，按右列的行缝断开）→ 上边 → 左边（往下，按左列的行缝断开）
+        P.push(toW(ua, va)), T.push(j > 0 ? base[i][j - 1] : -9);
+        const cutsR = (rv[i + 1] || []).filter((q) => q > va + 0.01 && q < vb - 0.01);
+        let lo = va;
+        P.push(toW(ub, va));
+        for (const q of cutsR) T.push(cellAt(i + 1, (lo + q) / 2)), P.push(toW(ub, q)), (lo = q);
+        T.push(cellAt(i + 1, (lo + vb) / 2));
+        P.push(toW(ub, vb)), T.push(j + 2 < r.length ? base[i][j + 1] : -9);
+        const cutsL = (rv[i - 1] || []).filter((q) => q > va + 0.01 && q < vb - 0.01).reverse();
+        let hi = vb;
+        P.push(toW(ua, vb));
+        for (const q of cutsL) T.push(cellAt(i - 1, (hi + q) / 2)), P.push(toW(ua, q)), (hi = q);
+        T.push(cellAt(i - 1, (hi + va) / 2));
+        let Q = { P, T };
+        for (const [nx, nz, c, tag] of [[0, -1, -Z0, -1], [1, 0, X1, -2], [0, 1, Z1, -3], [-1, 0, -X0, -4]]) Q = clipPoly(Q.P, Q.T, nx, nz, c, tag);
+        raw.push({ old: base[i][j], P: Q.P, T: Q.T });
+      }
+    }
+    // 整格在场地外的去掉、重新编号；碎格记成岩台
+    const keep = [], remap = new Map();
+    for (const q of raw) {
+      if (q.P.length < 3) continue;
+      const area = polyArea(q.P);
+      if (area < 1) continue;
+      let cx = 0, cz = 0;
+      for (const p of q.P) (cx += p.x), (cz += p.z);
+      const site = v2(cx / q.P.length, cz / q.P.length);
+      let inR = 1e9;
+      for (let k = 0; k < q.P.length; k++) inR = Math.min(inR, segDist(site.x, site.z, q.P[k], q.P[(k + 1) % q.P.length]));
+      const ok = area >= GD.minA * sp * sp && inR >= 4;
+      remap.set(q.old, keep.length);
+      keep.push({ id: keep.length, site, P: q.P, T: q.T, area, inR, alive: ok, kind: ok ? 'cell' : 'mesa', sliver: !ok, tags: [], rect: true, growAll: GD.grow });
+    }
+    for (const c of keep) c.T = c.T.map((t) => (t >= 0 ? (remap.has(t) ? remap.get(t) : -5) : t <= -5 ? -5 : t));
+    return { cells: keep, th };
+  }
   function openTry(R, def) {
     const rnd = (a, b) => a + R() * (b - a);
     const fail = (why) => ({ ok: false, why });
     const C = cfgFor(def);
     const FW = rnd(C.fw[0], C.fw[1]), FH = rnd(C.fh[0], C.fh[1]);
     const X0 = -FW / 2, X1 = FW / 2, Z0 = -FH / 2, Z1 = FH / 2;
+    // 1–2. 格子。C.cells === 'grid'（雷鸣遗迹）：转过一个角度的直角格子（gridCells）；缺省：抖动网格撒点切 Voronoi
+    const GC = C.cells === 'grid' ? gridCells(R, C, X0, X1, Z0, Z1) : null, gth = GC ? GC.th : 0;
+    let cells, N;
+    if (GC) (cells = GC.cells), (N = cells.filter((c) => c.alive).length);
+    else {
     // 1. 撒点（抖动网格）
     const cols = Math.round(FW / C.sp), rows = Math.round(FH / C.sp), cw = FW / cols, ch = FH / rows;
     const sites = [];
     for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) sites.push(v2(X0 + (i + 0.5 + (R() - 0.5) * 0.62) * cw, Z0 + (j + 0.5 + (R() - 0.5) * 0.62) * ch));
-    const N = sites.length;
+    N = sites.length;
     // 2. Voronoi 格子（场地矩形裁剪）。场地边的 tag：-1 南、-2 东、-3 北、-4 西
-    const cells = sites.map((s, i) => {
+    cells = sites.map((s, i) => {
       let P = [v2(X0, Z0), v2(X1, Z0), v2(X1, Z1), v2(X0, Z1)], T = [-1, -2, -3, -4];
       for (let j = 0; j < N; j++) {
         if (j === i) continue;
@@ -219,6 +303,7 @@
       for (let k = 0; k < P.length; k++) inR = Math.min(inR, segDist(s.x, s.z, P[k], P[(k + 1) % P.length]));
       return { id: i, site: s, P, T, area: polyArea(P), inR, alive: true, kind: 'cell', tags: [] };
     });
+    }
     // 公共边
     const edges = new Map(); // key 'a,b'（a < b）→ { a, b, p0, p1, len }
     const eKey = (a, b) => (a < b ? a + ',' + b : b + ',' + a);
@@ -242,6 +327,7 @@
     const tx = (R() < 0.5 ? -1 : 1) * rnd((C.startX || [0.12, 0.32])[0], (C.startX || [0.12, 0.32])[1]) * FW; // 起点偏一侧
     let sc = null, sSeg = null, best = 1e9;
     for (const c of cells) {
+      if (!c.alive) continue; // 直角格子的碎格一开始就是岩台（Voronoi 格子这时都活着）
       const s = sideSeg(c, -1);
       if (!s || dist(s[0], s[1]) < 17) continue;
       const mx = (s[0].x + s[1].x) / 2, v = Math.abs(mx - tx);
@@ -252,6 +338,7 @@
     let bc = null, bSeg = null;
     best = 1e9;
     for (const c of cells) {
+      if (!c.alive) continue;
       const s = sideSeg(c, -3);
       if (!s || dist(s[0], s[1]) < 14) continue;
       const mx = (s[0].x + s[1].x) / 2, v = Math.abs(mx - bx);
@@ -273,6 +360,11 @@
       }
       return seen;
     };
+    // 直角格子：碎格一开始就是岩台，被它们隔开、到不了起点格的格子也抬成岩台（不然下面「始终保持连通」一格也抬不了）
+    if (GC) {
+      const seen = aliveConnected();
+      for (const c of cells) if (c.alive && !seen.has(c.id)) (c.alive = false), (c.kind = 'mesa');
+    }
     // 4. 岩台：随机挑格子抬起来，始终保持连通
     // 岩台优先挑不贴场地边的格子（场地中间的岩台塑形更有意思），贴边的排在后面
     const interior = (c) => c.T.every((t) => t >= 0);
@@ -283,8 +375,8 @@
     const nearBar = (z, m) => BARS.some((b) => Math.abs(z - b.zt) < m);
     const pullH = C.bars ? C.barPull || 170 : FH;
     const ctrW = (c) => Math.hypot(c.site.x / FW, c.site.z / FH) + R() * 0.3 + (nearBar(c.site.z, 14) ? 0.8 : 0);
-    const inner = cells.filter(interior).map((c) => ({ id: c.id, w: ctrW(c) })).sort((a, b) => a.w - b.w).map((q) => q.id);
-    const edge = L.shuffleR(cells.filter((c) => !interior(c)).map((c) => c.id), R);
+    const inner = cells.filter((c) => c.alive && interior(c)).map((c) => ({ id: c.id, w: ctrW(c) })).sort((a, b) => a.w - b.w).map((q) => q.id);
+    const edge = L.shuffleR(cells.filter((c) => c.alive && !interior(c)).map((c) => c.id), R);
     const order = [];
     while (inner.length || edge.length) order.push(...(R() < 0.2 && edge.length ? edge.splice(0, 1) : inner.length ? inner.splice(0, 1) : edge.splice(0, 1)));
     let nMesa = Math.round(N * C.mesa);
@@ -374,7 +466,7 @@
       for (const e of rEdges) {
         const mid = (acc + e.len / 2) / rLen;
         acc += e.len;
-        if (!cells[e.a].alive || !cells[e.b].alive || e.len < 8 || mid < 0.1 || mid > 0.9) continue;
+        if (!cells[e.a].alive || !cells[e.b].alive || e.len < (C.crossLen || 8) || mid < 0.1 || mid > 0.9) continue; // cfg.crossLen：过点的边至少多长（默认 8 m）
         const exits = (id) => nbrs(id).filter((j) => j !== (e.a === id ? e.b : e.a) && cells[j].alive && !edges.get(eKey(id, j)).bar).length;
         if (exits(e.a) < 1 || exits(e.b) < 1) continue;
         cand.push({ e, mid });
@@ -390,12 +482,12 @@
         // side 'start'：石桥都在起点那一半（场地中线往对侧最多 4%），和对侧的关口错开，路线再横穿一次（Z 字）
         const cs = B.side === 'start' ? cand.filter((q) => ((q.e.p0.x + q.e.p1.x) / 2) * Math.sign(tx) >= -0.04 * FW) : cand;
         const pairs = [];
-        for (let i = 0; i < cs.length; i++) for (let j = i + 1; j < cs.length; j++) if (cs[j].mid - cs[i].mid >= (B.side ? 0.12 : 0.18)) pairs.push([cs[i].e, cs[j].e]);
+        for (let i = 0; i < cs.length; i++) for (let j = i + 1; j < cs.length; j++) if (cs[j].mid - cs[i].mid >= (B.side ? 0.12 : C.crossGap || 0.18)) pairs.push([cs[i].e, cs[j].e]);
         if (!pairs.length) return fail(cand.length ? '两座桥太近' : '熔岩河没有过河点');
         picks = pairs[Math.floor(R() * pairs.length)].slice();
         // 第三座桥（有地方就架）：离前两座都 ≥ 18%，路线才编得成三股
         const m3 = (e) => cand.find((q) => q.e === e).mid;
-        const third = cs.filter((q) => picks.every((b) => Math.abs(q.mid - m3(b)) >= 0.18));
+        const third = cs.filter((q) => picks.every((b) => Math.abs(q.mid - m3(b)) >= (C.crossGap || 0.18))); // cfg.crossGap：几座桥之间至少隔屏障长度的几成（默认 0.18）
         if ((B.cross ? B.cross[1] : 3) >= 3 && third.length && R() < 0.85) picks.push(third[Math.floor(R() * third.length)].e);
       }
       for (const e of rEdges) e.block = picks.indexOf(e) >= 0 ? null : B.kind;
@@ -407,7 +499,7 @@
       const rp = rv.map((q) => v2(q.v.p.x, q.v.p.z));
       rp.unshift(v2(rp[0].x - 8, rp[0].z));
       rp.push(v2(rp[rp.length - 1].x + 8, rp[rp.length - 1].z));
-      B.rs = chaikin(rp, 2);
+      B.rs = barK(B).smooth === false ? rp : chaikin(rp, 2); // smooth: false（直角的墙）：顶点链原样，不倒圆
       B.picks = picks;
       cross.push(...picks);
     }
@@ -510,6 +602,11 @@
         if (lava) feats.push({ kind: 'bridge', x: cx, z: cz, ang, len: 2 * hw + 2.6, w: C.bridgeW });
         else feats.push({ kind: 'pass', x: cx, z: cz, ang, w: gapW, hw });
         const gh = gapW / 2 + hw + 0.4; // path 的端头是半径 hw 的圆帽：缺口两边各让出 hw
+        // K.flank（p2-abyss，深渊）：桥两边各补一块屏障材质的方块，把圆帽让出来的那两个弯口填平，过点是一条直的桥面（不取随机数）
+        if (K.flank) {
+          const s0 = gapW / 2, s1 = gh + 0.6, ox = Math.cos(ang) * (s0 + s1) / 2, oz = -Math.sin(ang) * (s0 + s1) / 2;
+          for (const sg of [-1, 1]) cuts.push({ prim: { t: 'rbox', x: cx + sg * ox, z: cz + sg * oz, hx: (s1 - s0) / 2, hz: hw, ang, round: 0.1 }, mat: K.mat() });
+        }
         return [s - gh, s + gh];
       });
       const atS = (s) => {
@@ -563,12 +660,44 @@
     const amx = Math.max(Math.min(bSeg[0].x, bSeg[1].x) + 5, Math.min(Math.max(bSeg[0].x, bSeg[1].x) - 5, (bSeg[0].x + bSeg[1].x) / 2));
     // 出口地图（C.exit）：场地换成一个小的出口广场（半径 exitR），守关的小首领倒下后中间开传送门
     const arenaR = C.exit ? C.exitR || 9 : C.arenaR;
-    const arenaC = v2(amx, Z1 + 9 + arenaR - 1);
+    const arenaC = v2(amx, Z1 + (C.arenaGap || 9) + arenaR - 1); // arenaGap：场地离场地边多远（p2-abyss：渊心台的石桥加长）
     // cfg.jagMat：岩台 / 场地边咬进来的圆块和四角的大圆块用什么材质（缺省岩壁；区域外面是水 / 虚空的区写成和外面一样，边线就是水岸 / 崖边）
     const jagMat = matOf(C.jagMat, MAT.ROCK);
     const avoidJag = (x, z, m) => Math.hypot(x - start.x, z - start.z) < C.startR + 6 + m || (Math.abs(x - amx) < 9 + m && z > Z1 - 10) || feats.some((f) => (f.kind === 'bridge' || f.kind === 'pass') && Math.hypot(f.x - x, f.z - z) < 7 + m + (f.kind === 'pass' ? 3 : 0));
     const phase = rnd(0, 100);
     // 岩台和场地边：一串圆形岩块咬进可走格子 1.5–4 m（打破 Voronoi 的直边）
+    // 直角格子（GC）：换成和格子对齐的方块（ang = gth）：岩台边是贴墙的扶壁（沿墙 1.6–4.4 m 宽、凸出 0.9–2.4 m），场地边是一级级的方块（台阶状的边线）
+    if (GC) {
+      const eu = v2(Math.cos(gth), -Math.sin(gth)), ev = v2(Math.sin(gth), Math.cos(gth)); // 局部 u / v 轴在世界里的方向
+      for (const c of live) {
+        for (let k = 0; k < c.P.length; k++) {
+          const t = c.T[k];
+          if (!(t < 0 || !cells[t].alive)) continue;
+          const a = c.P[k], b = c.P[(k + 1) % c.P.length], l = dist(a, b);
+          if (l < 1) continue;
+          const ux = (b.x - a.x) / l, uz = (b.z - a.z) / l;
+          let nx = uz, nz = -ux;
+          if ((c.site.x - a.x) * nx + (c.site.z - a.z) * nz > 0) (nx = -nx), (nz = -nz);
+          const onRect = t < 0 && t > -5, alongU = Math.abs(ux * eu.x + uz * eu.z) > Math.abs(ux * ev.x + uz * ev.z);
+          for (let s = rnd(1.5, 5); s < l - 1; s += onRect ? rnd(5, 7.6) : rnd(5.5, 9)) {
+            const wx = a.x + ux * s, wz = a.z + uz * s;
+            let x, z, hx, hz, rr;
+            if (onRect) {
+              const nz0 = L.vnoise(wx * 0.04 + phase, wz * 0.04 - phase) * 0.65 + L.vnoise(wx * 0.11 - phase, wz * 0.11 + phase) * 0.35;
+              const intr = 1.5 + (12 * Math.max(0, nz0 - 0.28)) / 0.72 + rnd(-0.6, 0.6), h = Math.max(2.5, Math.min(7, intr * 0.6 + rnd(1, 2.2)));
+              const reach = h * (Math.abs(nx * eu.x + nz * eu.z) + Math.abs(nx * ev.x + nz * ev.z)), off = reach - intr;
+              (x = wx + nx * off), (z = wz + nz * off), (hx = h), (hz = h), (rr = h * 1.42);
+            } else {
+              if (R() < 0.35) continue;
+              const intr = rnd(0.9, 2.4), w = rnd(0.8, 2.2), hd = (intr + 1.5) / 2, off = (1.5 - intr) / 2;
+              (x = wx + nx * off), (z = wz + nz * off), (hx = alongU ? w : hd), (hz = alongU ? hd : w), (rr = Math.hypot(w, hd));
+            }
+            if (avoidJag(x, z, rr) || Math.hypot(x - c.site.x, z - c.site.z) < rr + 6.5) continue;
+            cuts.push({ prim: { t: 'rbox', x, z, hx, hz, ang: gth, round: 0.1 }, mat: jagMat });
+          }
+        }
+      }
+    } else
     for (const c of live) {
       for (let k = 0; k < c.P.length; k++) {
         const t = c.T[k];
@@ -596,7 +725,10 @@
     // 场地四角：大岩块把直角磨圆
     for (const [cx, cz] of [[X0, Z0], [X1, Z0], [X1, Z1], [X0, Z1]]) {
       const rr = rnd(11, 17);
-      if (!avoidJag(cx, cz, rr)) cuts.push({ prim: { t: 'circle', x: cx + Math.sign(-cx) * rnd(0, 3), z: cz + Math.sign(-cz) * rnd(0, 3), r: rr }, mat: jagMat });
+      if (!avoidJag(cx, cz, rr)) {
+        const x = cx + Math.sign(-cx) * rnd(0, 3), z = cz + Math.sign(-cz) * rnd(0, 3);
+        cuts.push({ prim: GC ? { t: 'rbox', x, z, hx: rr * 0.72, hz: rr * 0.72, ang: gth, round: 0.1 } : { t: 'circle', x, z, r: rr }, mat: jagMat }); // 直角格子：四角也是方块
+      }
     }
     // 关口两侧的岩柱（门柱）
     for (const s of [-1, 1]) cuts.push({ prim: { t: 'circle', x: amx + s * 6.4, z: Z1 + 2, r: 2.3 }, mat: MAT.ROCK });
@@ -681,7 +813,7 @@
     const rid = new Map();
     for (const c of live) {
       rid.set(c.id, rooms.length);
-      rooms.push({ id: rooms.length, kind: 'side', order: 0, path: false, prims: [{ t: C.cpoly === false ? 'poly' : 'cpoly', pts: grow(c), round: 0.3 }], core: { x: c.core.x, z: c.core.z, r: Math.max(7, Math.min(11, c.inR * 0.9)) }, tags: [], cell: c.id });
+      rooms.push({ id: rooms.length, kind: 'side', order: 0, path: false, prims: [C.cpoly === false ? cellPrim(grow(c), 0.3) : { t: 'cpoly', pts: grow(c), round: 0.3 }], core: { x: c.core.x, z: c.core.z, r: Math.max(7, Math.min(11, c.inR * 0.9)) }, tags: [], cell: c.id });
     }
     const gateA = v2(amx, Z1 - 3), gateB = v2(amx, arenaC.z - arenaR + 1);
     const gid = rooms.length;
@@ -721,7 +853,7 @@
       else {
         // 残墙：一两段矮墙（WALL），这一格记为「废墟」
         tries(3.4, (x, z, a) => {
-          const ang = a + rnd(-0.4, 0.4), hz = rnd(1.8, 3.0);
+          const ja = rnd(-0.4, 0.4), ang = GC ? gth + (ja < 0 ? 0 : Math.PI / 2) : a + ja, hz = rnd(1.8, 3.0); // 直角格子：残墙顺着格子（取数不变）
           cuts.push({ prim: { t: 'rbox', x, z, hx: 0.45, hz, ang, round: 0.1 }, mat: MAT.WALL, small: true });
           feats.push({ kind: 'wall', x, z, ang, hx: 0.45, hz });
           // 焦木村：残墙一头立一根烟囱（ashDress 的烟囱模型，碰撞是一个 1.1 m 的圆）
@@ -1082,6 +1214,7 @@
         field: [X0, Z0, X1, Z1], cells: cells.map((c) => ({ id: c.id, P: c.P.map((p) => [p.x, p.z]), alive: c.alive, kind: c.kind, room: rid.has(c.id) ? rid.get(c.id) : -1 })),
         river: rs0.map((p) => [p.x, p.z]), ridge: ridge ? ridge.pts.map((p) => [p.x, p.z]) : null, bars: BARS.map((b) => ({ kind: b.kind, pts: b.rs.map((p) => [p.x, p.z]) })), poi: POI, landmarks: lm.map((q) => ({ type: q.type, x: q.x, z: q.z, h: q.h })),
         route, gate: gid, checkpoint, minis, deadEnds: rooms.filter((rm) => rm.tags.indexOf('spur') >= 0).map((rm) => rm.id),
+        ...(GC ? { grid: { ang: gth } } : {}), // 直角格子的朝向（rbox 的 ang；mirrorZ 一起翻）
       },
     };
     // 起点挪到 (0, 0)
@@ -1099,13 +1232,41 @@
   // 公共边就成了一道看不见的墙；外扩以后公共边上 sd ≈ OVL。外扩边和不动边的交点落在 Voronoi 第三格里（等距线越过顶点进的是第三格），
   // 那一格是岩台时由不动的那条边挡着，不会长进岩台
   const OVL = 4;
+  // cfg.cpoly === false（直角格子用）：格子的图元换成外面也精确的 sd。cpoly 在外面是下界（直角的角上斜着看只有真实距离的 0.71 倍），
+  // 光栅化只在外接框 + 4 m 里盖值，角外 4–5.7 m 的地方网格停在 -4，和精确求值对不上。去掉共线点后是矩形的 → rbox（尺寸外扩 rd、圆角 rd，
+  // 和 poly + rd 同一个形状，算起来便宜）；不是矩形的（贴着区域边被裁过的格子，仍是凸的）→ cpoly + exact（外面按真实距离算，见 world.js 的 cpolyOut）
+  function cellPrim(pts, rd) {
+    const P = [];
+    for (let k = 0; k < pts.length; k++) {
+      const a = pts[(k + pts.length - 1) % pts.length], b = pts[k], c = pts[(k + 1) % pts.length];
+      const cr = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]), la = Math.hypot(b[0] - a[0], b[1] - a[1]), lc = Math.hypot(c[0] - b[0], c[1] - b[1]);
+      if (la > 1e-4 && lc > 1e-4 && Math.abs(cr) > 1e-3 * la * lc) P.push(b);
+    }
+    if (P.length === 4) {
+      const e = (i) => [P[(i + 1) % 4][0] - P[i][0], P[(i + 1) % 4][1] - P[i][1]];
+      let rect = true;
+      for (let i = 0; i < 4; i++) {
+        const u = e(i), v = e((i + 1) % 4);
+        if (Math.abs(u[0] * v[0] + u[1] * v[1]) > 1e-3 * Math.hypot(u[0], u[1]) * Math.hypot(v[0], v[1])) rect = false;
+      }
+      if (rect) {
+        const u = e(0), v = e(1), lu = Math.hypot(u[0], u[1]), lv = Math.hypot(v[0], v[1]);
+        const cx = (P[0][0] + P[1][0] + P[2][0] + P[3][0]) / 4, cz = (P[0][1] + P[1][1] + P[2][1] + P[3][1]) / 4;
+        // 局部 +z = (sin a, cos a) 沿第一条边，hz 是它的一半；hx 是另一条边的一半
+        return { t: 'rbox', x: cx, z: cz, hx: lv / 2 + rd, hz: lu / 2 + rd, ang: Math.atan2(u[0], u[1]), round: rd };
+      }
+    }
+    return { t: 'cpoly', pts: P.length >= 3 ? P : pts, round: rd, exact: true };
+  }
   function grow(c) {
     const P = c.P, n = P.length, lines = [];
     for (let k = 0; k < n; k++) {
       const a = P[k], b = P[(k + 1) % n], l = dist(a, b) || 1;
       let nx = (b.z - a.z) / l, nz = -(b.x - a.x) / l;
       if ((c.site.x - a.x) * nx + (c.site.z - a.z) * nz > 0) (nx = -nx), (nz = -nz);
-      const off = c.T[k] >= 0 && c.grow && c.grow[k] ? OVL : 0;
+      // 直角格子（gridCells）：每条边都外扩 growAll（几 m）。丁字缝上同一条直线断成两段，按邻居外扩会在断点处折出一道斜边、多边形也不再是凸的；
+      // 全外扩只是把岩台 / 场地边的墙面往里推一点（仍是直角），公共边、丁字缝、四格交点上都盖到 growAll 那么深（> 走路的 pad）
+      const off = c.growAll != null ? c.growAll : c.T[k] >= 0 && c.grow && c.grow[k] ? OVL : 0;
       lines.push({ nx, nz, c: nx * a.x + nz * a.z + off, a, off });
     }
     const out = [];
@@ -2064,6 +2225,7 @@
       e.reach = e.def.range + (e.r - e.def.r);
       e.ent.k = D.size;
       e.ent.body.scale.setScalar(D.size);
+      if (D.look && W.miniLook) W.miniLook(e.ent, D.look); // 外观收一档（见 G.MINI_BOSS 的 look）
       e.xpW = D.xpW;
       const xk = cfgFor(zone.def).xpK;
       if (xk && xk !== 1) e.xpK = xk;

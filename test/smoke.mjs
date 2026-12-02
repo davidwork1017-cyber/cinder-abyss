@@ -13344,8 +13344,12 @@ async function mainBody() {
         while (!f() && performance.now() - t < ms) await new Promise((res) => setTimeout(res, 50));
         return f();
       };
+      // 固定布局种子（每区一个）：这一步看的是布景的来源和摆法，不是生成器的覆盖面；不固定时第 3 区约 1% 的布局一个火坑都没有（9859ffb 上 90 张里 1 张）
       const look = async (i) => {
+        const prev = W.pinnedZoneSeed();
+        G.debug.zoneSeed(7700 + i);
         G.enterZone(i, 0);
+        G.debug.zoneSeed(prev);
         await wait(() => !W.assetsPending(), 40000);
         // storm-lamps：远处实例剔除（≥ 12 个实例的网格）先复原，按完整的实例数比（雷鸣遗迹的立灯多了，也会被剔）
         W.icull(false);
@@ -14601,16 +14605,34 @@ async function mainBody() {
       out.nz = G.ZONES.length;
       out.tl = G.TIER_LEVELS;
       // map-big：分片的区域每一片都清（开放图懒生成的怪群、小首领先全刷出来）；首领在最后一片
-      for (let t = 0; t < 3; t++) for (let z = 0; z < G.ZONES.length; z++) {
-        const na = G.areasOf(G.ZONES[z]).length;
-        for (let a = 0; a < na; a++) {
-          G.enterZone(z, t, undefined, a);
-          if (G.spawnAllPlanned) G.spawnAllPlanned();
-          if (G.world.openSpawnMinis) G.world.openSpawnMinis();
-          const list = G.state.enemies.filter((q) => !q.dead).sort((a, b) => (a.isBoss - b.isBoss) || (a.level - b.level));
-          for (const q of list) gain(G.killXp(q, lvl));
+      // p2-xp-fix：每一片的布局种子和这一片里的 Math.random 都固定（种子 XP_SEED + 层级 × 1009 + 区 × 101 + 片 × 13），这一步每次结果一样；
+      // XP_SEED 挑的是 12 个种子的扫描里各行都落在中位数附近的那个（第 45 级那一行 52.26，中位数 52.26），不是最好看的那个
+      const XP_SEED = 10000;
+      const seeded = (seed) => {
+        let h = seed >>> 0;
+        return () => { h = (h + 0x6d2b79f5) >>> 0; let x = h; x = Math.imul(x ^ (x >>> 15), x | 1); x ^= x + Math.imul(x ^ (x >>> 7), x | 61); return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
+      };
+      const orig = Math.random;
+      try {
+        for (let t = 0; t < 3; t++) for (let z = 0; z < G.ZONES.length; z++) {
+          const na = G.areasOf(G.ZONES[z]).length;
+          for (let a = 0; a < na; a++) {
+            const seed = XP_SEED + t * 1009 + z * 101 + a * 13;
+            Math.random = seeded(seed);
+            G.debug.zoneSeed(seed);
+            G.enterZone(z, t, undefined, a);
+            G.debug.zoneSeed(null);
+            if (G.spawnAllPlanned) G.spawnAllPlanned();
+            if (G.world.openSpawnMinis) G.world.openSpawnMinis();
+            const list = G.state.enemies.filter((q) => !q.dead).sort((a, b) => (a.isBoss - b.isBoss) || (a.level - b.level));
+            for (const q of list) gain(G.killXp(q, lvl));
+            Math.random = orig;
+          }
+          out.rows.push({ zl: G.state.zone.level, lvl });
         }
-        out.rows.push({ zl: G.state.zone.level, lvl });
+      } finally {
+        Math.random = orig;
+        G.debug.zoneSeed(null);
       }
       G.enterZone(keep.zi, keep.tier);
       return out;
@@ -22227,6 +22249,8 @@ async function mainBody() {
       const oRew = G.encReward;
       out.rewItems = 0;
       G.encReward = function () { const n0 = EK.items(); const v = oRew.apply(this, arguments); out.rewItems += EK.items() - n0; return v; };
+      // 交到手上的件数 = 地上的 + 这段时间进背包的（玩家站在小室中间，落在 1.6 m 内的稀有会被自动捡走，捡没捡到看布局，p2-storm）
+      const bag0 = G.save.bag.length;
       for (let w = 0; w < 3; w++) {
         EK.kill(enc.mobs);
         EK.step(1.0);
@@ -22237,7 +22261,7 @@ async function mainBody() {
       out.elites = enc.mobs.filter((e) => e.elite).length;
       out.st = enc.st;
       out.how = enc.how;
-      out.items = EK.items();
+      out.items = EK.items() + G.save.bag.slice(bag0).filter((it) => it && it.slot).length; // 只数装备（宝石不算）
       // 弃权
       enc = EK.put('trial', 2, 1);
       T.tp(enc.site.x, enc.site.z);
@@ -22480,6 +22504,9 @@ async function mainBody() {
   });
 
   await step('异兆「残影」：房间清空后浮现本区首领的残影（首领生命 35%、等级 +2、只用前两种招式、不狂暴、拴在房间里）；不改 G.state.boss，打死不开传送门、不记首杀', async () => {
+    // p2-abyss：烬渊深处的第 1 片（崖路）没有首领、房间是开放式地图的格子，残影放不下；这一步测残影本身（本区首领的残影），在原来的生成器上测
+    await ev(() => G.world.openMapSet && G.world.openMapSet(false, 'abyss'));
+    try {
     await encKit();
     const r = await ev(() => {
       const S = G.state, P = G.player, sv = G.save, out = {};
@@ -22516,6 +22543,9 @@ async function mainBody() {
     assert(Math.abs(r.hpK - 0.35) < 0.01 && r.lv === 2 && r.pats && r.leash && r.awake && !r.rage, '残影的数值 / 招式 / 拴绳 / 狂暴不对：' + JSON.stringify(r));
     assert(r.st === 'done' && !r.portal && r.kills && r.items >= 1, '残影的击杀结算不对（loot-trim 起只给 1 件稀有）：' + JSON.stringify(r));
     return '残影生命 ×' + r.hpK + '，掉落 ' + r.items + ' 件';
+    } finally {
+      await ev(() => G.world.openMapSet && G.world.openMapSet(true, 'abyss'));
+    }
   });
 
   await step('异兆「落烬」：房间清空后摸烬核开始；余烬预警同时 ≤ 3 个，打怪 ×3；4 块烬晶全打碎判成功并掉落；超时失败', lootPin(async () => {
@@ -22648,6 +22678,9 @@ async function mainBody() {
   });
 
   await step('异兆出现规则 + 烛芯：层级 0 只有 40% 出 1 个、池里没有守隙 / 试锋 / 残影；层级 ≥ 1 一个、40% 两个；烛芯只在层级 ≥ 2 掉、几率按择的印（素印 = 浅印 40%、深印 70%、烬印 100%，没有保底），六个来源都一样；印烛芯非烈印的首领也掉；存档读回、旧存档为 0、旧的 fragPity 丢掉不再存', async () => {
+    // p2-abyss：烬渊深处改成开放式地图后进区的异兆个数走开放式地图自己的规则（每片 cfg.enc）；这一步测原来生成器的出现规则，先关掉烬渊深处的开放式地图
+    await ev(() => G.world.openMapSet && G.world.openMapSet(false, 'abyss'));
+    try {
     const r = await ev(() => {
       const S = G.state, sv = G.save, out = {};
       G.debug.zoneSeed(5150);
@@ -22741,6 +22774,9 @@ async function mainBody() {
     assert(!r.lie && r.boss === 1 && r.boss1 === 0, '非烈印的区域首领应掉印烛芯、层级 1 不掉：' + JSON.stringify(r));
     assert(!r.fresh && r.load === '{"seal":2,"rift":99,"vow":0,"box":1}false' && !r.resaved && r.old === '{"seal":0,"rift":0,"vow":0,"box":0}false', '烛芯的存档不对（fragPity 应丢掉）：' + JSON.stringify(r));
     return '层级 0 出现 ' + r.p0 + '，层级 1 两个 ' + r.p2 + '，烛芯 ' + r.chance;
+    } finally {
+      await ev(() => G.world.openMapSet && G.world.openMapSet(true, 'abyss'));
+    }
   });
 
   // 「区域 N」的泄漏检查数基线前会先把醒来的异兆收掉（不然懒生成会让基线时有时无），所以「醒来的异兆换区时收干净」单独在这里测
@@ -25068,8 +25104,673 @@ async function mainBody() {
   });
 
   // storm（P2）
+  // p2-storm：雷鸣遗迹分三片（外廷 / 机关廊 / 监察厅），开放式生成器的直角格子（cells 'grid'）+ 墙屏障（wall 2–3 个门洞 / wallgate 1 个关口），区域外面整片是墙。
+  // 每片 12 个种子：外廷 / 机关廊是出口地图（守关的小首领 1 只 + 支路 0–1 只），监察厅是首领地图（一个关口、四根粗柱、没有小首领）；
+  // 挖空全是墙（没有岩石），格子顺着同一个角度；雷枢对数在配置的区间里；同一种子哈希相同
+  await step('开放式地图：雷鸣遗迹三片 × 12 个种子都通过校验；外廷 / 机关廊是出口地图（守关的小首领 1 只、墙上 2–3 个门洞），监察厅是首领地图（墙上 1 个关口、四根粗柱）；直角格子、挖空全是墙、外面是墙；雷枢对数对；面积在各自的范围里；同一种子哈希相同', async () => {
+    const r = await ev(() => {
+      const W = G.world, MAT = W.MAT, out = { bad: [], n: 0, per: [[], [], []], hash: null };
+      const cfg = G.OPEN_ZONES.storm.areas.map((a) => a.cfg.nodes);
+      for (let a = 0; a < 3; a++) {
+        for (let s = 1; s <= 12; s++) {
+          let g;
+          try {
+            g = W.genLayout('storm', s * 7919 + 29 + a, a);
+          } catch (e) {
+            out.bad.push(a + '/' + s + '：生成器出错 ' + e.message);
+            continue;
+          }
+          out.n++;
+          if (!g.ok) out.bad.push(a + '/' + g.seed + '：' + g.why.join('；'));
+          const o = g.spec.open;
+          if (!o) {
+            out.bad.push(a + '/' + g.seed + '：不是开放式地图');
+            continue;
+          }
+          const f = (k) => g.spec.feats.filter((q) => q.kind === k).length;
+          // 房间格子的边都顺着同一个角度（局部坐标里只有横竖两种方向；场地边裁出来的斜边不算）
+          const ang = o.grid ? o.grid.ang : null;
+          let skew = 0;
+          if (ang !== null) {
+            for (const c of o.cells) {
+              if (!c.alive) continue;
+              for (let k = 0; k < c.P.length; k++) {
+                const p = c.P[k], q = c.P[(k + 1) % c.P.length], dx = q[0] - p[0], dz = q[1] - p[1], l = Math.hypot(dx, dz);
+                if (l < 1) continue;
+                const onField = [p, q].every((v) => Math.abs(v[0] - o.field[0]) < 0.05 || Math.abs(v[0] - o.field[2]) < 0.05) || [p, q].every((v) => Math.abs(v[1] - o.field[1]) < 0.05 || Math.abs(v[1] - o.field[3]) < 0.05);
+                if (onField) continue;
+                const u = (dx * Math.cos(ang) - dz * Math.sin(ang)) / l, v = (dx * Math.sin(ang) + dz * Math.cos(ang)) / l;
+                if (Math.min(Math.abs(u), Math.abs(v)) > 0.01) skew++;
+              }
+            }
+          }
+          out.per[a].push({
+            area: Math.round(g.area), exit: !!g.spec.exit, gate: (o.minis || []).filter((m) => m.gate).length, minis: (o.minis || []).length,
+            doors: f('bridge'), passes: f('pass'), cp: !!o.checkpoint, dead: o.deadEnds.length, nodes: f('node'), cols: f('col'), lamps: f('lamp'),
+            grid: ang !== null, skew, outside: g.spec.outside === MAT.WALL, rock: g.spec.cuts.filter((c) => c.mat === MAT.ROCK).length,
+            bars: (o.bars || []).map((b) => b.kind).join(), roster: (o.minis || []).every((m) => G.MINI_BOSS[G.OPEN_ZONES.storm.areas[a].cfg.minis.roster[m.pick]]),
+          });
+        }
+      }
+      const x = W.genLayout('storm', 4242, 1), y = W.genLayout('storm', 4242, 1);
+      out.hash = [x.hash, y.hash];
+      out.cfg = cfg;
+      return out;
+    });
+    assert(r.n === 36 && !r.bad.length, '有种子没通过：' + r.bad.slice(0, 5).join(' | '));
+    const [A, B, C] = r.per, J = (L) => JSON.stringify(L.slice(0, 3));
+    const all = A.concat(B, C);
+    assert(all.every((q) => q.grid && q.skew === 0 && q.outside && q.rock === 0), '应是直角格子（边都顺着同一个角度）、区域外面是墙、挖空里没有岩石：' + J(all.filter((q) => !(q.grid && q.skew === 0 && q.outside && q.rock === 0))));
+    for (const [L, nm, nd] of [[A, '外廷', r.cfg[0]], [B, '机关廊', r.cfg[1]]]) {
+      assert(L.every((q) => q.exit && q.gate === 1 && q.minis >= 1 && q.minis <= 2 && q.roster && q.doors >= 2 && q.doors <= 3 && !q.passes && !q.cp && q.dead <= 1 && q.bars === 'wall' && !q.cols), nm + ' 应是出口地图：守关 1 只、支路 0–1 只、墙上 2–3 个门洞：' + J(L.filter((q) => !(q.exit && q.gate === 1 && q.doors >= 2 && q.doors <= 3))));
+      assert(L.every((q) => q.nodes >= nd[0] && q.nodes <= nd[1] && q.lamps >= 2), nm + ' 的雷枢应有 ' + nd.join('–') + ' 对、立灯至少 2 盏：' + J(L.filter((q) => !(q.nodes >= nd[0] && q.nodes <= nd[1] && q.lamps >= 2))));
+    }
+    assert(C.every((q) => !q.exit && q.minis === 0 && q.passes === 1 && !q.doors && !q.cp && q.dead <= 1 && q.bars === 'wallgate' && q.cols === 4 && q.nodes <= r.cfg[2][1] && q.lamps >= 2), '监察厅应是首领地图：墙上 1 个关口、四根粗柱、没有小首领 / 路标石：' + J(C));
+    assert(A.every((q) => q.area >= 8500 && q.area <= 15500) && B.every((q) => q.area >= 9500 && q.area <= 16500) && C.every((q) => q.area >= 3300 && q.area <= 7500), // 目标 1.0× / 1.1× / 0.5× 熔岩原（均值约 11.1k）；这 12 个种子实测 10579–12515 / 11751–13973 / 4863–6585
+      '面积不在范围里：' + [A, B, C].map((L) => L.map((q) => q.area).join(',')).join(' | '));
+    assert(r.hash[0] === r.hash[1], '同一种子的布局哈希应相同：' + r.hash.join(' / '));
+    const rg = (L) => Math.min(...L.map((q) => q.area)) + '–' + Math.max(...L.map((q) => q.area));
+    return '面积 外廷 ' + rg(A) + ' / 机关廊 ' + rg(B) + ' / 监察厅 ' + rg(C) + ' m²；雷枢 ' + all.reduce((s, q) => s + q.nodes, 0) + ' 对；支路小首领 ' + A.concat(B).filter((q) => q.minis === 2).length + ' / 24';
+  });
+  // p2-storm：监察厅（首领那一片）沿主路线走一遍：一路能走（墙上的关口、雷枢的柱子、场地四根粗柱不挡路），雷霆监察者在场地里醒，打死后开传送门，主线「击败监察者」完成
+  await step('开放式地图：监察厅（雷鸣遗迹首领那一片）起点 → 主路线 → 首领走一遍——一路能走，首领在场地里醒，打死后开传送门，主线这一步完成', async () => {
+    const r = await ev(() => {
+      G.debug.hold(true);
+      const W = G.world, P = G.player, S = G.state, god0 = !!P.god;
+      G.debug.god(true);
+      const out = { blocked: 0 };
+      const quest0 = JSON.stringify(G.save.quest || null);
+      try {
+        const qn = G.QUEST.findIndex((q) => q.id === 'storm_boss');
+        G.save.quest = { n: qn, off: false, told: {} };
+        G.debug.zoneSeed(20251202);
+        G.enterZone(2, 0, undefined, 'boss');
+        const z = S.zone, route = W.openRouteLine(), q0 = G.save.quest.n;
+        out.open = !!z.spec.open;
+        out.name = z.def.areaName;
+        let steps = 0;
+        for (let i = 1; i < route.length && steps < 60 * 150; i++) {
+          for (;;) {
+            const dx = route[i][0] - P.x, dz = route[i][1] - P.z, d = Math.hypot(dx, dz);
+            if (d < 0.3 || steps > 60 * 150) break;
+            const k = Math.min(1, 0.12 / d);
+            let nx = P.x + dx * k, nz = P.z + dz * k;
+            if (!W.walkable(nx, nz, 0.3)) {
+              let moved = false;
+              for (const a of [0.52, -0.52, 1.05, -1.05, 1.57, -1.57]) {
+                const c = Math.cos(a), sn = Math.sin(a), x = P.x + (dx * c + dz * sn) * k, zz = P.z + (dz * c - dx * sn) * k;
+                if (W.walkable(x, zz, 0.3)) {
+                  nx = x;
+                  nz = zz;
+                  moved = true;
+                  break;
+                }
+              }
+              if (!moved) out.blocked++;
+            }
+            T.tp(nx, nz);
+            G.tick(1 / 60);
+            steps++;
+            for (const e of S.enemies) if (!e.dead && !e.isBoss && Math.hypot(e.x - P.x, e.z - P.z) < 2.5) G.killEnemy(e);
+          }
+        }
+        out.steps = steps;
+        G.debug.step(1);
+        out.awake = !!(S.boss && S.boss.awake);
+        out.bossType = S.boss && S.boss.type;
+        out.inArena = W.inArena(P.x, P.z);
+        if (S.boss) G.killEnemy(S.boss);
+        G.debug.step(3);
+        out.portal = !!S.portal;
+        out.quest = [q0, G.save.quest ? G.save.quest.n : null];
+      } finally {
+        G.save.quest = JSON.parse(quest0);
+        G.debug.god(god0);
+        G.debug.zoneSeed(null);
+        G.enterZone(0, 0);
+      }
+      return out;
+    });
+    assert(r.open && r.name === '监察厅' && r.blocked === 0, '监察厅的主路线应一路能走：' + JSON.stringify(r));
+    assert(r.inArena && r.awake && r.bossType === 'warden' && r.portal, '走到场地里雷霆监察者应醒，打死后应开传送门：' + JSON.stringify(r));
+    assert(r.quest[1] > r.quest[0], '主线「击败监察者」应完成：' + JSON.stringify(r));
+    return r.steps + ' 步（' + Math.round(r.steps / 60) + ' 秒）走到首领';
+  });
+  // p2-storm：三只小首领（守枢人 / 雷鬣头狼 / 哨兵长）。本体就是名册里写的那种怪（base 在这一区的怪物表里，不会退成第一种）、名号对，
+  // 走近才刷、换一串全局随机数刷出来一模一样；击败掉精英的东西 + 必定一件稀有，场子记为打完
+  await step('开放式地图：雷鸣遗迹的小首领——守枢人 / 雷鬣头狼 / 哨兵长的本体就是名册里那种怪（在这一区的怪物表里）、名号对；刷的时候不取全局随机数、换一串全局随机数刷出来一模一样；击败掉精英的东西外加必定一件稀有', async () => {
+    const r = await ev(() => {
+      G.debug.hold(true);
+      const W = G.world, P = G.player, S = G.state, god0 = !!P.god;
+      G.debug.god(true);
+      const mk = (a) => () => {
+        a = (a + 0x6d2b79f5) >>> 0;
+        let t = a;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+      const orig = Math.random;
+      let cnt = 0;
+      const snap = (e) => [e.type, e.name, +e.x.toFixed(3), +e.z.toFixed(3), e.level, e.maxHp, +e.dmg.toFixed(4), +e.r.toFixed(3), e.title].join(':');
+      const out = { seen: {}, bad: [], same: 0, tried: 0, draws: 0 };
+      try {
+        const mobs = G.ZONES[2].mobs;
+        out.bases = ['storm_keeper', 'storm_alpha', 'storm_captain'].map((id) => [id, G.MINI_BOSS[id].base, mobs.indexOf(G.MINI_BOSS[id].base) >= 0]);
+        for (let s = 0; s < 12 && Object.keys(out.seen).length < 3; s++) {
+          const a = s % 2;
+          for (const rs of [4711, 99991]) {
+            Math.random = ((base) => () => (cnt++, base()))(mk(rs + s));
+            G.debug.zoneSeed(20251202 + s);
+            G.enterZone(2, 0, undefined, a);
+            const MZ = W.openMinis;
+            const c0 = cnt;
+            W.openSpawnMinis();
+            out.draws += cnt - c0;
+            const sig = MZ.list.map((q) => (q.e ? snap(q.e) : 'none')).join('|');
+            if (rs === 4711) out.prev = sig;
+            else {
+              out.tried++;
+              if (sig === out.prev) out.same++;
+            }
+            for (const q of MZ.list) {
+              const e = q.e;
+              if (!e) continue;
+              if (e.type !== q.def.base || e.name !== q.def.name || !e.elite) out.bad.push([q.def.id, e.type, e.name, e.elite].join(':'));
+              out.seen[q.def.id] = out.seen[q.def.id] || { type: e.type, name: e.name, title: e.title, lvl: e.level, zl: S.zone.level, hp: e.maxHp };
+            }
+            if (rs === 99991 && MZ.list[0] && MZ.list[0].e) {
+              // 击败第一只：精英掉落表 + 必定一件稀有
+              const e = MZ.list[0].e, l0 = S.loot.length, k0 = MZ.stats.killed;
+              G.killEnemy(e);
+              G.debug.step(0.5);
+              const items = S.loot.slice(l0).filter((l) => l.kind === 'item').map((l) => l.data);
+              out.kills = (out.kills || 0) + 1;
+              if (!(items.length >= 1 && items.some((it) => it.rarity >= 2) && MZ.list[0].done && MZ.stats.killed === k0 + 1)) out.bad.push('掉落 ' + MZ.list[0].def.id + ' ' + items.length); // loot-trim 起精英表的件数按 G.LOOT.mini，至少那件必定的稀有
+              for (const l of S.loot.slice(l0)) W.removeMesh(l.mesh);
+              S.loot.length = l0;
+            }
+          }
+        }
+      } finally {
+        Math.random = orig;
+        G.debug.god(god0);
+        G.debug.zoneSeed(null);
+        G.enterZone(0, 0);
+      }
+      out.restored = Math.random === orig;
+      return out;
+    });
+    assert(r.bases.every((b) => b[2]), '小首领的本体应在雷鸣遗迹的怪物表里：' + JSON.stringify(r.bases));
+    assert(Object.keys(r.seen).length === 3 && !r.bad.length, '三只小首领都应刷出来，本体 / 名字 / 精英对，击败掉落对：' + JSON.stringify(r));
+    assert(r.seen.storm_keeper.type === 'brute' && r.seen.storm_alpha.type === 'stormhyena' && r.seen.storm_captain.type === 'bronzesentry', '本体种类不对：' + JSON.stringify(r.seen));
+    assert(r.draws === 0 && r.restored && r.same === r.tried && r.tried > 0, '刷小首领不该取全局随机数，换一串全局随机数刷出来应一模一样：' + JSON.stringify(r));
+    return Object.keys(r.seen).map((k) => r.seen[k].name + '（' + r.seen[k].type + ' ' + r.seen[k].lvl + ' 级）').join('、') + '；击败 ' + r.kills + ' 只';
+  });
+  // p2-storm：出口。外廷守关的倒下 → 传送门 → 机关廊；机关廊守关的倒下 → 传送门 → 监察厅（同一次的印），去过的地点记上；倒下回这一片的入口
+  await step('开放式地图：雷鸣遗迹的出口——外廷守关的倒下后开传送门到机关廊，机关廊守关的倒下后开传送门到监察厅（同一次的印）；去过的地点记上；倒下回这一片的入口', async () => {
+    const r = await ev(() => {
+      G.debug.hold(true);
+      const W = G.world, P = G.player, S = G.state, god0 = !!P.god, out = { hops: [] };
+      const save0 = { wp: JSON.stringify(G.save.wp), cleared: G.save.cleared.storm, lastArea: G.save.lastArea };
+      try {
+        G.save.wp = Object.assign({}, G.save.wp, { storm: 1 });
+        delete G.save.cleared.storm;
+        G.debug.god(true);
+        G.debug.zoneSeed(20251202);
+        G.enterZone(2, 0, undefined, 0);
+        const z = S.zone;
+        out.closed = !S.portal && !!z.spec.exit && !S.boss;
+        const rl = W.openRouteLine(), mid = rl[rl.length >> 1];
+        T.tp(mid[0], mid[1]);
+        P.god = false;
+        P.iframe = 0;
+        G.hurtPlayer(1e7, 'phys', null);
+        G.debug.step(2.2);
+        out.respawn = Math.round(Math.hypot(P.x - z.start.x, P.z - z.start.z) * 10) / 10;
+        G.debug.god(true);
+        const run0 = G.save.run && G.save.run.seq;
+        for (let a = 0; a < 2; a++) {
+          const zz = S.zone, h = { from: zz.def.areaName };
+          W.openSpawnMinis();
+          const q = W.openMinis.list.find((k) => k.m.gate);
+          h.guard = q && q.def.name;
+          G.killEnemy(q.e);
+          G.debug.step(0.2);
+          h.portal = !!S.portal && !!S.portal.to && S.portal.to.area === a + 1;
+          T.tp(S.portal.x + 4, S.portal.z);
+          G.tick(1 / 60);
+          T.tp(S.portal.x, S.portal.z);
+          G.tick(1 / 60);
+          h.to = [S.zoneIdx, S.area, S.zone.def.areaName, G.save.wp.storm, G.save.lastArea];
+          out.hops.push(h);
+        }
+        out.sameRun = !!G.save.run && G.save.run.seq === run0;
+        out.boss = !!S.boss;
+      } finally {
+        G.save.wp = JSON.parse(save0.wp);
+        if (save0.cleared === undefined) delete G.save.cleared.storm;
+        else G.save.cleared.storm = save0.cleared;
+        G.save.lastArea = save0.lastArea;
+        P.dead = false;
+        G.debug.god(god0);
+        G.debug.zoneSeed(null);
+        G.enterZone(0, 0);
+      }
+      return out;
+    });
+    assert(r.closed, '外廷应是没有首领的出口地图，出口一开始封着：' + JSON.stringify(r));
+    assert(r.respawn <= 1, '倒下应回这一片的入口：' + JSON.stringify(r));
+    const [h1, h2] = r.hops;
+    assert(h1.portal && h1.to.join() === '2,1,机关廊,3,1', '外廷守关的倒下后应开传送门到机关廊：' + JSON.stringify(h1));
+    assert(h2.portal && h2.to.join() === '2,2,监察厅,7,2' && r.sameRun && r.boss, '机关廊守关的倒下后应开传送门到监察厅（同一次的印，有首领）：' + JSON.stringify(r));
+    return h1.guard + ' → ' + h1.to[2] + '，' + h2.guard + ' → ' + h2.to[2] + '；去过的地点 ' + h2.to[3];
+  });
+  // p2-storm：雷枢（开放图里由 ZONE_TERRAIN.storm.openSpec 摆，原来的 stormTick 照旧按 feat node 工作）：玩家走近先长条预警，到点同时打到站在雷线里的小怪；
+  // 雷枢的柱子有碰撞（墙）、雷线上没有墙
+  await step('开放式地图：雷鸣遗迹的雷枢——柱子有碰撞、两柱之间走得通；玩家走近先长条预警，到点打到站在雷线里的小怪（首领不挨）', async () => {
+    const r = await ev(() => {
+      G.debug.hold(true);
+      const W = G.world, P = G.player, S = G.state, god0 = !!P.god, out = {};
+      try {
+        G.debug.god(true);
+        let N = null;
+        for (let s = 0; s < 8 && !N; s++) {
+          G.debug.zoneSeed(20251202 + s);
+          G.enterZone(2, 0, undefined, 1);
+          N = S.zone.feats.find((f) => f.kind === 'node');
+        }
+        out.node = !!N;
+        const mx = (N.ax + N.bx) / 2, mz = (N.az + N.bz) / 2, len = Math.hypot(N.bx - N.ax, N.bz - N.az);
+        out.len = Math.round(len * 10) / 10;
+        out.pylon = !W.walkable(N.ax, N.az, 0) && !W.walkable(N.bx, N.bz, 0);
+        let open = 0;
+        for (let k = 2; k <= 8; k++) if (W.walkable(N.ax + ((N.bx - N.ax) * k) / 10, N.az + ((N.bz - N.az) * k) / 10, 0.3)) open++;
+        out.lineOpen = open;
+        // 玩家站在雷线旁 5 m，一只小怪站在雷线中点
+        const ux = (N.bx - N.ax) / len, uz = (N.bz - N.az) / len;
+        T.tp(mx - uz * 5, mz + ux * 5);
+        const e = G.spawnMob(G.ZONES[2].mobs[0], mx, mz, S.zone.level, { awake: false });
+        e.hp = e.maxHp = 1e6;
+        const t0 = (G.state.telegraphs || []).length;
+        let warned = false, hit = false;
+        for (let i = 0; i < 60 * 8 && !hit; i++) {
+          e.x = mx;
+          e.z = mz;
+          G.tick(1 / 60);
+          if (!warned && (S.zone.stormRt && S.zone.stormRt.list.some((q) => q.f === N && q.warn > 0))) warned = true;
+          if (e.hp < 1e6) hit = true;
+        }
+        out.warned = warned;
+        out.hit = hit;
+        out.list = S.zone.stormRt ? S.zone.stormRt.list.length : 0;
+        out.feats = S.zone.feats.filter((f) => f.kind === 'node').length;
+        void t0;
+      } finally {
+        G.debug.god(god0);
+        G.debug.zoneSeed(null);
+        G.enterZone(0, 0);
+      }
+      return out;
+    });
+    assert(r.node && r.pylon && r.lineOpen === 7, '雷枢的两根柱子应有碰撞，两柱之间走得通：' + JSON.stringify(r));
+    assert(r.list === r.feats && r.warned && r.hit, '玩家走近雷枢应先预警，到点打到雷线里的小怪：' + JSON.stringify(r));
+    return '雷线 ' + r.len + ' m，预警后打到小怪';
+  });
+  // p2-storm：雷鸣遗迹的怪按地貌配：雷鬣 / 铜壳哨兵 / 雷枢石卫（巨躯换名），没有爆裂虫 / 游魂 / 喷吐者；进雷鸣遗迹时新怪的模型包到了
+  await step('开放式地图：雷鸣遗迹的怪——雷鬣、铜壳哨兵、雷枢石卫（巨躯在这一区的叫法），没有爆裂虫 / 游魂 / 喷吐者；进区后新怪的模型包载好', async () => {
+    const r = await ev(async () => {
+      G.debug.hold(true);
+      const W = G.world, S = G.state, out = {};
+      try {
+        G.debug.zoneSeed(20251202);
+        G.enterZone(2, 0, undefined, 0);
+        if (G.spawnAllPlanned) G.spawnAllPlanned();
+        const kinds = {}, names = {};
+        for (const e of S.enemies) if (!e.isBoss) (kinds[e.type] = (kinds[e.type] || 0) + 1), (names[e.type] = e.name.replace(/^精英/, ''));
+        out.kinds = kinds;
+        out.names = names;
+        out.mobs = G.ZONES[2].mobs.slice();
+        const t0 = performance.now();
+        while (!(W.mobReady('stormhyena') && W.mobReady('bronzesentry')) && performance.now() - t0 < 60000) await new Promise((res) => setTimeout(res, 100));
+        out.ready = W.mobReady('stormhyena') && W.mobReady('bronzesentry');
+      } finally {
+        G.debug.zoneSeed(null);
+        G.enterZone(0, 0);
+      }
+      return out;
+    });
+    assert(r.mobs.indexOf('bomber') < 0 && r.mobs.indexOf('husk') < 0 && r.mobs.indexOf('spitter') < 0, '雷鸣遗迹的怪物表里不该有爆裂虫 / 游魂 / 喷吐者：' + JSON.stringify(r.mobs));
+    assert(r.kinds.stormhyena > 0 && r.kinds.bronzesentry > 0 && r.kinds.brute > 0 && Object.keys(r.kinds).every((k) => ['stormhyena', 'bronzesentry', 'brute'].indexOf(k) >= 0), '外廷里应刷雷鬣 / 铜壳哨兵 / 雷枢石卫：' + JSON.stringify(r.kinds));
+    assert(r.names.brute === '雷枢石卫' && r.names.stormhyena === '雷鬣' && r.names.bronzesentry === '铜壳哨兵', '名字不对：' + JSON.stringify(r.names));
+    assert(r.ready, '进雷鸣遗迹以后雷鬣 / 铜壳哨兵的模型包应载好：' + JSON.stringify(r));
+    return Object.keys(r.kinds).map((k) => r.names[k] + ' ' + r.kinds[k]).join('，');
+  });
 
   // abyss（P2）
+  // p2-abyss：烬渊深处三片（崖路 → 余烬口 → 渊心台）。布局 3 片 × 12 个种子；渊心台走一遍到首领；小首领（崖路）；出口（崖路 → 余烬口）；
+  // 深渊不挡子弹、余烬口先预警再喷发、深渊底贴图探针在开放图上照旧可用；怪表只有本区的三种
+  await step('烬渊深处（开放式地图）：三片 × 12 个种子都通过校验；崖路 / 余烬口是出口地图（守关 1 只），崖路一道深渊 2–3 座石桥、余烬口一道崖壁 1 个关口 + 12–16 个余烬口，渊心台是首领地图（外面整片虚空、深渊 2 座桥）；面积在各自的范围里；同一种子哈希相同', async () => {
+    const r = await ev(() => {
+      const W = G.world, out = { bad: [], n: 0, per: [[], [], []], hash: null };
+      for (let a = 0; a < 3; a++) {
+        for (let s = 1; s <= 12; s++) {
+          let g;
+          try {
+            g = W.genLayout('abyss', s * 7919 + 13 + a, a);
+          } catch (e) {
+            out.bad.push(a + '/' + s + '：生成器出错 ' + e.message);
+            continue;
+          }
+          out.n++;
+          if (!g.ok) out.bad.push(a + '/' + g.seed + '：' + g.why.join('；'));
+          const o = g.spec.open;
+          if (!o) {
+            out.bad.push(a + '/' + g.seed + '：不是开放式地图');
+            continue;
+          }
+          const f = (k) => g.spec.feats.filter((q) => q.kind === k).length;
+          out.per[a].push({
+            area: Math.round(g.area), exit: !!g.spec.exit, gate: (o.minis || []).filter((m) => m.gate).length, minis: (o.minis || []).length,
+            bridges: f('bridge'), chasm: f('chasm'), passes: f('pass'), vents: f('vent'), cp: !!o.checkpoint, dead: o.deadEnds.length, voidOut: g.spec.outside === W.MAT.VOID,
+            lm: o.landmarks.map((q) => q.type).filter((t) => t === 'spire' || t === 'arch').join(''),
+          });
+        }
+      }
+      const x = W.genLayout('abyss', 4242, 1), y = W.genLayout('abyss', 4242, 1);
+      out.hash = [x.hash, y.hash];
+      return out;
+    });
+    assert(r.n === 36 && !r.bad.length, '有种子没通过：' + r.bad.slice(0, 5).join(' | '));
+    const [A, B, C] = r.per, J = (L) => JSON.stringify(L.slice(0, 3));
+    assert(A.every((q) => q.exit && q.gate === 1 && q.minis <= 2 && q.bridges >= 2 && q.bridges <= 3 && q.chasm === 1 && !q.passes && q.vents >= 4 && q.vents <= 6 && !q.cp && q.dead <= 1 && q.lm === 'arch' && !q.voidOut), '崖路应是出口地图：守关 1 只、一道深渊 2–3 座桥、4–6 个余烬口、石门：' + J(A));
+    assert(B.every((q) => q.exit && q.gate === 1 && q.minis <= 2 && !q.bridges && q.passes === 1 && q.vents >= 12 && q.vents <= 16 && !q.cp && q.dead <= 1 && q.lm.indexOf('arch') >= 0 && !q.voidOut), '余烬口应是出口地图：守关 1 只、崖壁 1 个关口、12–16 个余烬口、没有中途路标石：' + J(B));
+    assert(C.every((q) => !q.exit && q.minis === 0 && q.bridges === 2 && q.chasm === 1 && !q.passes && q.vents >= 3 && q.vents <= 4 && !q.cp && q.dead <= 1 && q.lm.indexOf('spire') >= 0 && q.voidOut), '渊心台应是首领地图：外面整片虚空、深渊 2 座桥、3–4 个余烬口、烬塔、没有小首领 / 路标石：' + J(C));
+    assert(A.every((q) => q.area >= 9000 && q.area <= 13300) && B.every((q) => q.area >= 10000 && q.area <= 14800) && C.every((q) => q.area >= 4700 && q.area <= 7600), // 每片 30 个种子实测 9705–12338 / 10856–13795 / 5225–6945，上下各留约 7%
+      '面积不在范围里：' + [A, B, C].map((L) => L.map((q) => q.area).join(',')).join(' | '));
+    assert(r.hash[0] === r.hash[1], '同一种子的布局哈希应相同：' + r.hash.join(' / '));
+    const rg = (L) => Math.min(...L.map((q) => q.area)) + '–' + Math.max(...L.map((q) => q.area));
+    return '面积 崖路 ' + rg(A) + ' / 余烬口 ' + rg(B) + ' / 渊心台 ' + rg(C) + ' m²；余烬口 ' + rg(B.map((q) => ({ area: q.vents }))) + ' 个；支路小首领 ' + A.concat(B).filter((q) => q.minis === 2).length + ' / 24';
+  });
+  await step('烬渊深处（开放式地图）：渊心台起点 → 主路线 → 石桥 → 首领走一遍——一路能走，桥两边是虚空（挡人不挡子弹），首领在悬空的场地里醒，打死后开传送门', async () => {
+    const r = await ev(() => {
+      G.debug.hold(true);
+      const W = G.world, P = G.player, S = G.state, god0 = !!P.god;
+      G.debug.god(true);
+      const out = { blocked: 0 };
+      try {
+        G.debug.zoneSeed(20251202);
+        G.enterZone(3, 0, undefined, 'boss');
+        const z = S.zone, route = W.openRouteLine();
+        out.name = z.def.areaName;
+        out.open = !!z.spec.open;
+        // 通往场地的石桥：门往回 6 m，两边各 7 m 是虚空
+        const d = z.arena.door, dz = -6;
+        out.side = [-7, 7].map((dx) => [W.walkable(d.x + dx, d.z - dz, 0), W.shotFree(d.x + dx, d.z - dz, -0.4), W.matAt(d.x + dx, d.z - dz) === W.MAT.VOID]);
+        out.deck = W.walkable(d.x, d.z - dz, 0.6);
+        let steps = 0;
+        for (let i = 1; i < route.length && steps < 60 * 150; i++) {
+          for (;;) {
+            const dx = route[i][0] - P.x, dz2 = route[i][1] - P.z, dd = Math.hypot(dx, dz2);
+            if (dd < 0.3 || steps > 60 * 150) break;
+            const k = Math.min(1, 0.12 / dd);
+            let nx = P.x + dx * k, nz = P.z + dz2 * k;
+            if (!W.walkable(nx, nz, 0.3)) {
+              let moved = false;
+              for (const a of [0.52, -0.52, 1.05, -1.05, 1.57, -1.57]) {
+                const c = Math.cos(a), sn = Math.sin(a), x = P.x + (dx * c + dz2 * sn) * k, zz = P.z + (dz2 * c - dx * sn) * k;
+                if (W.walkable(x, zz, 0.3)) {
+                  nx = x;
+                  nz = zz;
+                  moved = true;
+                  break;
+                }
+              }
+              if (!moved) out.blocked++;
+            }
+            T.tp(nx, nz);
+            G.tick(1 / 60);
+            steps++;
+            for (const e of S.enemies) if (!e.dead && !e.isBoss && Math.hypot(e.x - P.x, e.z - P.z) < 2.5) G.killEnemy(e);
+          }
+        }
+        out.steps = steps;
+        G.debug.step(1);
+        out.boss = S.boss ? [S.boss.bossKind, S.boss.level, z.def.level + G.QUEST_BOSS_LV] : null;
+        out.awake = !!(S.boss && S.boss.awake);
+        out.inArena = W.inArena(P.x, P.z);
+        if (S.boss) G.killEnemy(S.boss);
+        G.debug.step(3);
+        out.portal = !!S.portal;
+      } finally {
+        G.debug.god(god0);
+        G.debug.zoneSeed(null);
+        G.enterZone(0, 0);
+      }
+      return out;
+    });
+    assert(r.open && r.name === '渊心台' && r.blocked === 0, '主路线应一路能走：' + JSON.stringify(r));
+    assert(r.deck && r.side.every((q) => !q[0] && q[1] && q[2]), '通往场地的石桥两边应是虚空（不可走、子弹能飞过）：' + JSON.stringify(r));
+    assert(r.boss && r.boss[0] === 'lord' && r.boss[1] === r.boss[2], '首领应是烬渊之主、等级 = 区域等级 + 3：' + JSON.stringify(r.boss));
+    assert(r.inArena && r.awake && r.portal, '走到场地里首领应醒，打死后应开传送门：' + JSON.stringify(r));
+    return r.steps + ' 步（' + Math.round(r.steps / 60) + ' 秒）走到首领';
+  });
+  await step('烬渊深处（开放式地图）：崖路的小首领——名册三只的本体都在本区的怪表里；走近才刷、刷的时候不取全局随机数，换一串全局随机数刷出来也一模一样；拴在场子里；击败掉精英的东西外加必定一件稀有；进区的怪只有渊铠卫 / 熔岩蠕虫 / 影焰鬼', async () => {
+    const r = await ev(() => {
+      G.debug.hold(true);
+      const W = G.world, P = G.player, S = G.state, god0 = !!P.god;
+      G.debug.god(true);
+      const mk = (a) => () => {
+        a = (a + 0x6d2b79f5) >>> 0;
+        let t = a;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+      const orig = Math.random;
+      let cnt = 0;
+      const enter = (rs) => {
+        const base = mk(rs);
+        Math.random = () => (cnt++, base());
+        G.debug.zoneSeed(20251202);
+        G.enterZone(3, 0, undefined, 0);
+      };
+      const snap = (e) => [e.type, e.name, +e.x.toFixed(3), +e.z.toFixed(3), e.level, e.maxHp, +e.dmg.toFixed(4), +e.r.toFixed(3), e.title, +e.ang.toFixed(5)].join(':');
+      const out = {};
+      const mobs = G.ZONES[3].mobs, ros = new Set();
+      for (const A of G.OPEN_ZONES.abyss.areas) for (const id of (A.cfg.minis && A.cfg.minis.roster) || []) ros.add(id);
+      out.roster = [...ros].map((id) => [id, G.MINI_BOSS[id] && G.MINI_BOSS[id].base, !!G.MINI_BOSS[id] && mobs.indexOf(G.MINI_BOSS[id].base) >= 0]);
+      try {
+        enter(4711);
+        const MZ = W.openMinis, q = MZ.list[0], m = q.m;
+        out.n = MZ.list.length;
+        out.gate = !!m.gate;
+        out.atEntry = !!q.e;
+        const a0 = Math.atan2(S.zone.start.x - m.x, S.zone.start.z - m.z);
+        const far = T.spotNear(m.x, m.z, 40, a0, [36, 44]);
+        T.tp(far.x, far.z);
+        const c0 = cnt, v0 = W.openLazy.stats.vis, f0 = W.openLazy.stats.restoreFail;
+        W.openSpawnMinis.call(null);
+        out.draws = cnt - c0;
+        out.vis = W.openLazy.stats.vis - v0;
+        out.restoreFail = W.openLazy.stats.restoreFail - f0;
+        out.base = [q.e.type, q.def.base];
+        const A = snap(q.e);
+        enter(99991);
+        const q2 = W.openMinis.list[0];
+        T.tp(far.x, far.z);
+        for (let i = 0; i < 3 && !q2.e; i++) G.tick(1 / 60);
+        out.same = !!q2.e && snap(q2.e) === A;
+        out.spawnD = Math.round(Math.hypot(far.x - m.x, far.z - m.z));
+        const e = q2.e;
+        e.awake = e.wasAwake = true;
+        let spot = null;
+        for (let k = 0; k < 48 && !spot; k++) {
+          const a = (k / 48) * Math.PI * 2, d = 14 + (k % 3) * 4, x = m.x + Math.sin(a) * d, z = m.z + Math.cos(a) * d;
+          if (W.walkable(x, z, 0.6) && W.roomAt(x, z) !== m.room && W.roomAt(x, z) >= 0) spot = { x, z };
+        }
+        out.spot = !!spot;
+        let outside = 0, maxD = 0;
+        const doors = S.zone.links.filter((l) => l.a === m.room || l.b === m.room).map((l) => l.door);
+        if (spot) {
+          T.tp(spot.x, spot.z);
+          for (let i = 0; i < 360; i++) {
+            G.tick(1 / 60);
+            const inRoom = W.roomAt(e.x, e.z) === m.room || doors.some((d) => Math.hypot(d.x - e.x, d.z - e.z) <= 3);
+            if (!inRoom) outside++;
+            maxD = Math.max(maxD, Math.hypot(e.x - m.x, e.z - m.z));
+          }
+        }
+        out.outside = outside;
+        out.maxD = Math.round(maxD * 10) / 10;
+        const l0 = S.loot.length, k0 = W.openMinis.stats.killed;
+        G.killEnemy(e);
+        G.debug.step(0.5);
+        const items = S.loot.slice(l0).filter((l) => l.kind === 'item').map((l) => l.data);
+        out.items = items.length;
+        out.rare = items.filter((it) => it.rarity >= 2).length;
+        out.ilvl = items.every((it) => it.ilvl === Math.max(1, e.level));
+        out.done = q2.done && W.openMinis.stats.killed === k0 + 1;
+        out.name = q2.def.name;
+        for (const l of S.loot.slice(l0)) W.removeMesh(l.mesh);
+        S.loot.length = l0;
+        // 整片的怪全刷出来：种类只有本区的三种（层级 0 不混进裂谷的怪）
+        G.spawnAllPlanned();
+        const kinds = {};
+        for (const x of S.enemies) if (!x.isBoss && !x.mini && !x.dead && x.pack != null) kinds[x.type + ':' + x.name.replace(/^精英/, '')] = 1; // 怪群里的（异兆的游荡者有自己的名号）
+        out.kinds = Object.keys(kinds).sort();
+      } finally {
+        Math.random = orig;
+        G.debug.god(god0);
+        G.debug.zoneSeed(null);
+        G.enterZone(0, 0);
+      }
+      out.restored = Math.random === orig;
+      return out;
+    });
+    assert(r.roster.length === 3 && r.roster.every((q) => q[2]), '小首领的本体应都在烬渊的怪表里：' + JSON.stringify(r.roster));
+    assert(r.n >= 1 && r.n <= 2 && r.gate && !r.atEntry, '崖路应有守关的小首领（另有支路上的 0–1 只），进区时不刷：' + JSON.stringify(r));
+    assert(r.base[0] === r.base[1], '小首领应是名册写的那种怪：' + JSON.stringify(r.base));
+    assert(r.draws === 0 && r.vis === 0 && r.restoreFail === 0 && r.restored, '刷小首领不该取全局随机数 / 画面代码不该取 Math.random：' + JSON.stringify(r));
+    assert(r.same, '换一串全局随机数刷出来的小首领应一模一样：' + JSON.stringify(r));
+    assert(r.spot && r.outside === 0, '小首领应拴在自己的场子里：' + JSON.stringify(r));
+    assert(r.items >= 1 && r.rare >= 1 && r.ilvl && r.done, '击败应掉精英的东西 + 必定一件稀有（物品等级 = 它的等级；loot-trim 起精英表的装备件数按 G.LOOT.mini，和灰烬荒原那一步一样），场子记为打完：' + JSON.stringify(r));
+    const okK = new Set(['abyssguard:渊铠卫', 'lavaworm:熔岩蠕虫', 'phaser:影焰鬼']);
+    assert(r.kinds.length >= 2 && r.kinds.every((k) => okK.has(k)), '烬渊的怪应只有渊铠卫 / 熔岩蠕虫 / 影焰鬼：' + JSON.stringify(r.kinds));
+    return r.name + '：' + r.spawnD + ' m 刷出，拴绳内最远 ' + r.maxD + ' m，掉 ' + r.items + ' 件（稀有 ' + r.rare + '）；怪 ' + r.kinds.map((k) => k.split(':')[1]).join(' / ');
+  });
+  await step('烬渊深处（开放式地图）：出口——崖路守关的倒下前出口封着，倒下后开传送门、走进去到余烬口；余烬口去过以后再进崖路出口直接开着；倒下回这一片的入口', async () => {
+    const r = await ev(() => {
+      G.debug.hold(true);
+      const W = G.world, P = G.player, S = G.state, god0 = !!P.god, out = {};
+      const save0 = { wp: JSON.stringify(G.save.wp), cleared: G.save.cleared.abyss, lastArea: G.save.lastArea };
+      try {
+        G.save.wp = Object.assign({}, G.save.wp, { abyss: 1 });
+        delete G.save.cleared.abyss;
+        G.debug.god(true);
+        G.debug.zoneSeed(20251202);
+        G.enterZone(3, 0, undefined, 0);
+        const z = S.zone;
+        out.name = z.def.areaName;
+        out.exit = !!z.spec.exit;
+        out.boss = !!S.boss;
+        out.closed = !S.portal;
+        T.tp(z.arena.x, z.arena.z - 20);
+        P.god = false;
+        P.iframe = 0;
+        G.hurtPlayer(1e7, 'phys', null);
+        G.debug.step(2.2);
+        out.respawn = Math.round(Math.hypot(P.x - z.start.x, P.z - z.start.z) * 10) / 10;
+        G.debug.god(true);
+        W.openSpawnMinis();
+        const q = W.openMinis.list.find((k) => k.m.gate);
+        out.gateName = q && q.def.name;
+        G.killEnemy(q.e);
+        G.debug.step(0.2);
+        out.open = !!S.portal && !!S.portal.to && S.portal.to.area === 1;
+        out.at = S.portal ? Math.round(Math.hypot(S.portal.x - z.arena.x, S.portal.z - z.arena.z) * 10) / 10 : -1;
+        const run0 = G.save.run && G.save.run.seq;
+        T.tp(S.portal.x + 4, S.portal.z);
+        G.tick(1 / 60);
+        T.tp(S.portal.x, S.portal.z);
+        G.tick(1 / 60);
+        out.next = [S.zoneIdx, S.area, S.zone.def.areaName, G.save.wp.abyss, G.save.lastArea];
+        out.sameRun = !!G.save.run && G.save.run.seq === run0;
+        out.boss2 = !!S.boss;
+        G.enterZone(3, 0, undefined, 0);
+        out.openAgain = !!S.portal;
+      } finally {
+        G.save.wp = JSON.parse(save0.wp);
+        if (save0.cleared === undefined) delete G.save.cleared.abyss;
+        else G.save.cleared.abyss = save0.cleared;
+        G.save.lastArea = save0.lastArea;
+        P.dead = false;
+        G.debug.god(god0);
+        G.debug.zoneSeed(null);
+        G.enterZone(0, 0);
+      }
+      return out;
+    });
+    assert(r.name === '崖路' && r.exit && !r.boss && r.closed, '崖路应是没有首领的出口地图，出口一开始封着：' + JSON.stringify(r));
+    assert(r.respawn <= 1, '倒下应回这一片的入口：' + JSON.stringify(r));
+    assert(r.open && r.at <= 0.5, '守关的倒下后出口广场中间应开去第 2 片的传送门：' + JSON.stringify(r));
+    assert(r.next[0] === 3 && r.next[1] === 1 && r.next[2] === '余烬口' && r.next[3] === 3 && r.next[4] === 1 && r.sameRun && !r.boss2, '走进传送门应到余烬口（同一次的印），去过的地点记上：' + JSON.stringify(r));
+    assert(r.openAgain, '余烬口去过以后再进崖路，出口应直接开着：' + JSON.stringify(r));
+    return '守关「' + r.gateName + '」倒下 → 传送门 → ' + r.next[2] + '；去过的地点 ' + r.next[3];
+  });
+  await step('烬渊深处（开放式地图）：崖路的深渊挡人不挡子弹、石桥能走；余烬口的余烬口先预警再喷发，伤玩家也伤怪；深渊底贴图探针在开放图上照旧可用（传像素 / 传画布逐像素相同）', async () => {
+    const r = await ev(() => {
+      G.debug.hold(true);
+      const W = G.world, P = G.player, S = G.state, god0 = !!P.god, out = {};
+      try {
+        G.debug.god(true);
+        G.debug.zoneSeed(20251202);
+        G.enterZone(3, 0, undefined, 0);
+        let z = S.zone;
+        const br = z.feats.find((f) => f.kind === 'bridge'), px = Math.cos(br.ang), pz = -Math.sin(br.ang), o = br.w / 2 + 2;
+        out.deck = W.walkable(br.x, br.z, 0.6);
+        out.void = [-1, 1].map((s) => [W.walkable(br.x + px * o * s, br.z + pz * o * s, 0), W.shotFree(br.x + px * o * s, br.z + pz * o * s, -0.4), W.matAt(br.x + px * o * s, br.z + pz * o * s) === W.MAT.VOID]);
+        out.deep = W.abyssDeepProbe();
+        G.enterZone(3, 0, undefined, 1);
+        z = S.zone;
+        out.name = z.def.areaName;
+        for (const e of S.enemies.slice()) if (!e.isBoss) G.killEnemy(e);
+        G.tick(1 / 60);
+        const v = z.abyssVents && z.abyssVents[0];
+        out.hasVents = !!v && z.abyssVents.length >= 12;
+        if (v) {
+          T.tp(v.x + 0.3, v.z);
+          const e = G.spawnMob('abyssguard', v.x - 0.3, v.z, z.level, { awake: true });
+          e.speed = 0;
+          e.atkCd = 1e9;
+          const hp0 = e.hp, n0 = S.telegraphs.length;
+          G.debug.god(false);
+          P.life = P.maxLife;
+          P.iframe = 0;
+          v.t = 6 - 1 / 120;
+          G.tick(1 / 60);
+          const tel = S.telegraphs.filter((q) => q.x === v.x && q.z === v.z);
+          out.vent = { tel: S.telegraphs.length - n0, r: tel[0] && tel[0].r, dur: tel[0] && tel[0].dur, hp0, life0: P.life };
+          for (let i = 0; i < 60; i++) G.tick(1 / 60);
+          out.vent.hp = e.dead ? 0 : e.hp;
+          out.vent.life = P.life;
+          out.vent.left = S.telegraphs.filter((q) => q.x === v.x && q.z === v.z).length;
+          G.debug.god(true);
+          P.life = P.maxLife;
+        }
+      } finally {
+        G.debug.god(god0);
+        G.debug.zoneSeed(null);
+        G.enterZone(0, 0);
+      }
+      return out;
+    });
+    assert(r.deck && r.void.every((q) => !q[0] && q[1] && q[2]), '石桥应能走、桥两边的深渊不可走但子弹能飞过：' + JSON.stringify(r));
+    assert(r.deep && r.deep.data === r.deep.canvas && r.deep.via === 'canvas', '深渊底的贴图：传像素和传画布应逐像素相同，Chrome 照旧传画布：' + JSON.stringify(r.deep));
+    assert(r.name === '余烬口' && r.hasVents && r.vent.tel === 1 && Math.abs(r.vent.r - 1.6) < 1e-6 && r.vent.dur > 0.5, '余烬口应先出一个预警圈：' + JSON.stringify(r));
+    assert(r.vent.left === 0 && r.vent.life < r.vent.life0 && r.vent.hp < r.vent.hp0, '余烬口喷发应伤到玩家和怪：' + JSON.stringify(r.vent));
+    return '喷发打掉玩家 ' + (r.vent.life0 - r.vent.life).toFixed(0) + '、渊铠卫 ' + (r.vent.hp0 - r.vent.hp).toFixed(0) + '；深渊底 ' + r.deep.data;
+  });
 
   // rift（P2）
 

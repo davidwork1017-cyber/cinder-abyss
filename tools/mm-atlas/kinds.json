@@ -1,9 +1,10 @@
 {
-  "_doc": "小地图像素图标的清单（tools/mm-atlas/gen.mjs 读）。新的怪 / 首领 / 小首领只要在 mobs / bosses / minis 里加一项（minis 的本体模型读 G.MINI_BOSS[id].base）；keys 是要保住的主色（色带：暗、中、亮，取自像素色板），不写时自动找模型上最饱和的那一种颜色。",
+  "_doc": "小地图像素图标的清单（tools/mm-atlas/gen.mjs 读）。新的怪 / 首领 / 小首领只要在 mobs / bosses / minis 里加一项（minis 的本体模型读 G.MINI_BOSS[id].base）；keys 是要保住的主色（色带：暗、中、亮，取自像素色板），不写时自动找模型上最饱和的那一种颜色。hero.weapon 是主角图标手里武器的底材序号（新开局的起始武器是随机的，这里写死，图集才逐字节可复现；2 = 骨杖）。props.shrine.yaw 是石碑的朝向（弧度，游戏里随机），写死成刻符朝镜头的那一面。",
   "res": 128,
   "hero": {
     "n": 11,
-    "gain": 1.45
+    "gain": 1.45,
+    "weapon": 2
   },
   "elite": {
     "n": 11,
@@ -137,7 +138,8 @@
     "shrine": {
       "n": 11,
       "rim": "cyan",
-      "dim": true
+      "dim": true,
+      "yaw": 2.618
     }
   },
   "events": {
@@ -205,6 +207,70 @@
       "keyTint": 0.3
     },
     "frost_ferry": {},
-    "frost_toad": {}
+    "frost_toad": {},
+    "storm_keeper": {
+      "keys": [
+        [
+          "#7c5232",
+          "#9a6a4e",
+          "#d4a07a"
+        ]
+      ],
+      "keyTint": 0.3
+    },
+    "storm_alpha": {
+      "keys": [
+        [
+          "#2a6a6c",
+          "#58b0a8",
+          "#a8d0f0"
+        ]
+      ],
+      "keyTint": 0.3
+    },
+    "storm_captain": {
+      "keys": [
+        [
+          "#7c5232",
+          "#a0703e",
+          "#d4a07a"
+        ]
+      ],
+      "keyFrac": 0.3
+    },
+    "abyss_warden": {
+      "keys": [
+        [
+          "#8c2a16",
+          "#e8702a",
+          "#f6a443"
+        ]
+      ],
+      "keyFrac": 0.08
+    },
+    "abyss_flame": {
+      "keys": [
+        [
+          "#8c2a16",
+          "#e8702a",
+          "#ffd37a"
+        ],
+        [
+          "#6a3a48",
+          "#a8606e",
+          "#d898a0"
+        ]
+      ]
+    },
+    "abyss_worm": {
+      "keys": [
+        [
+          "#c4441c",
+          "#e8702a",
+          "#f6a443"
+        ]
+      ],
+      "keyFrac": 0.08
+    }
   }
 }
