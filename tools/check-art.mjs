@@ -317,6 +317,7 @@ export function checkArt() {
   }
   checkAiHero(budgets, bad);
   checkAiEnemies(budgets, bad);
+  checkAiMobs(budgets, bad);
   checkPieces(bad);
   checkRepoPrivacy(bad);
   return { fails, rows, count: man.assets.length };
@@ -426,6 +427,97 @@ function checkAiEnemies(budgets, bad) {
       if (s.textures > cat.textures) bad(id, '贴图 ' + s.textures + ' 张，超过 ' + cat.textures);
       if (h < cat.h[0] || h > cat.h[1]) bad(id, '高度 ' + h.toFixed(3) + ' 不在 ' + cat.h.join('–'));
       if (s.bones.slice().sort().join(',') !== want) bad(id, '骨骼集合和现网模型不一样（world.js 的 AI_ENEMY 要求同一组标准名）');
+      for (const pr of g.json.meshes[0].primitives) {
+        const W = accessor(g, pr.attributes.WEIGHTS_0);
+        let over = 0, sum = 0;
+        for (const w of W) {
+          if (w.filter((x) => x > 0).length > 4) over++;
+          if (Math.abs(w.reduce((a, b) => a + b, 0) - 1) > 0.006) sum++;
+        }
+        if (over) bad(id, over + ' 个顶点超过 4 根骨骼');
+        if (sum) bad(id, sum + ' 个顶点权重和不是 1');
+        if (pr.attributes.COLOR_0 === undefined) bad(id, '没有 COLOR_0（一角一色）');
+      }
+    }
+  }
+}
+
+// 区域重做的新怪（monsters-ai）：tools/asset-sources.json 里带 mobs 的 mob-<种> 包，每种 assets/ai/<种>/ 下高 / 低两档 + provenance.json。
+// sha256 和来源记录一致、js/assets/mob-<种>.js 里就是这几份文件、启动的 chars 包里没有它们（按需加载）、budgets.json 的 mob 预算（高 / 低档的三角形上限）、
+// 人形的骨骼集合和游魂一样（world.js 借游魂的程序化关节和动作）、每个顶点 ≤ 4 根骨骼且和为 1、一角一色、来源记录里没有机器路径
+// 网格的拓扑（位置焊接以后）：开口边（只属于一个三角形的边）、非流形边（三个以上三角形共用）、带符号的体积（> 0 = 法线朝外）
+function meshTopo(g) {
+  const key = new Map(), F = [];
+  let vol = 0;
+  for (const pr of g.json.meshes[0].primitives) {
+    const P = accessor(g, pr.attributes.POSITION), I = accessor(g, pr.indices).map((x) => x[0]);
+    const id = P.map((p) => {
+      const k = p.map((x) => Math.round(x * 1e5)).join(',');
+      if (!key.has(k)) key.set(k, key.size);
+      return key.get(k);
+    });
+    for (let t = 0; t < I.length; t += 3) {
+      const a = P[I[t]], b = P[I[t + 1]], c = P[I[t + 2]];
+      vol += (a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) + a[2] * (b[0] * c[1] - b[1] * c[0])) / 6;
+      F.push([id[I[t]], id[I[t + 1]], id[I[t + 2]]]);
+    }
+  }
+  const E = new Map();
+  for (const f of F) for (let k = 0; k < 3; k++) {
+    const u = f[k], v = f[(k + 1) % 3];
+    if (u === v) continue;
+    const kk = u < v ? u + ',' + v : v + ',' + u;
+    E.set(kk, (E.get(kk) || 0) + 1);
+  }
+  let boundary = 0, nonmanifold = 0;
+  for (const c of E.values()) {
+    if (c === 1) boundary++;
+    else if (c > 2) nonmanifold++;
+  }
+  return { boundary, nonmanifold, edges: E.size, volume: vol };
+}
+
+function checkAiMobs(budgets, bad) {
+  const src = JSON.parse(fs.readFileSync(path.join(root, 'tools/asset-sources.json'), 'utf8'));
+  const cat = budgets.categories.mob;
+  const charsSrc = fs.readFileSync(path.join(root, 'js/assets/chars.js'), 'utf8');
+  for (const [pack, pk] of Object.entries(src.packs)) {
+    if (!pk.mobs) continue;
+    const kind = pack.replace(/^mob-/, '');
+    const id0 = 'ai/' + kind;
+    if (!cat) { bad(id0, 'art/budgets.json 没有 mob 预算'); return; }
+    const pf = path.join(root, 'assets/ai', kind, 'provenance.json');
+    if (!fs.existsSync(pf)) { bad(id0, '没有来源记录 provenance.json'); continue; }
+    const provTxt = fs.readFileSync(pf, 'utf8'), prov = JSON.parse(provTxt);
+    if (/\/home\/|\/Users\/|[A-Z]:\\/.test(provTxt)) bad(id0, '来源记录里有机器路径');
+    const packFile = path.join(root, 'js/assets', pack + '.js');
+    if (!fs.existsSync(packFile)) { bad(id0, '没有 js/assets/' + pack + '.js（跑 node tools/pack-assets.mjs）'); continue; }
+    const ps = fs.readFileSync(packFile, 'utf8'), data = JSON.parse(ps.slice(ps.indexOf('= {') + 2, ps.lastIndexOf(';')));
+    let bones0 = null;
+    for (const [key, rel] of Object.entries(pk.mobs)) {
+      const fn = path.basename(rel), id = 'ai/' + kind + '/' + fn, f = path.join(root, 'assets', rel), lo = key.endsWith('_lo');
+      if (!fs.existsSync(f)) { bad(id, '文件不在'); continue; }
+      const buf = fs.readFileSync(f), sha = crypto.createHash('sha256').update(buf).digest('hex');
+      if (!prov.outputs || prov.outputs[fn] !== sha) bad(id, 'sha256 和 provenance.json 记的不一致（重新生成以后要一起更新来源记录）');
+      if (!data.mobs || data.mobs[key] !== buf.toString('base64')) bad(id, 'js/assets/' + pack + '.js 里的 ' + key + ' 不是这份文件（重新跑 node tools/pack-assets.mjs）');
+      if (charsSrc.indexOf('"' + key + '"') >= 0) bad(id, key + ' 在启动的 chars 包里（新怪的模型要按需加载）');
+      const g = readGlb(buf), s = stats(g), h = s.max[1] - s.min[1];
+      const lim = lo ? cat.tris_lo : cat.tris;
+      if (s.tris > lim) bad(id, '三角形 ' + s.tris + ' 超过 mob 预算 ' + lim + (lo ? '（低档）' : ''));
+      if (s.materials > cat.materials) bad(id, '材质 ' + s.materials + ' 个，超过 ' + cat.materials);
+      if (s.textures > cat.textures) bad(id, '贴图 ' + s.textures + ' 张，超过 ' + cat.textures);
+      if (h < cat.h[0] || h > cat.h[1]) bad(id, '高度 ' + h.toFixed(3) + ' 不在 ' + cat.h.join('–'));
+      if (!s.bones.length) bad(id, '没有蒙皮');
+      const bs = s.bones.slice().sort().join(',');
+      if (bones0 === null) bones0 = bs;
+      else if (bs !== bones0) bad(id, '高 / 低两档的骨骼不是同一组');
+      // 拓扑：法线朝外（体积 > 0）、开口边和非流形边在预算内（mob.open_max 是占全部边的比例）；budgets 的 mob.double 里登记过的种（单层的布：兜帽、袖口、破下摆）
+      // 游戏里用双面材质，开口边不限，但体积照样要 > 0
+      const tp = meshTopo(g), dbl = (cat.double || {})[kind];
+      if (!(tp.volume > 0)) bad(id, '带符号的体积 ' + tp.volume.toFixed(4) + ' ≤ 0（法线朝里）');
+      if (!dbl && tp.boundary > cat.open_max * tp.edges) bad(id, '开口边 ' + tp.boundary + ' 条，超过全部边（' + tp.edges + '）的 ' + (cat.open_max * 100).toFixed(1) + '%（切件的开口要补上，或登记成双面材质）');
+      if (tp.nonmanifold > cat.nonmanifold_max) bad(id, '非流形边 ' + tp.nonmanifold + ' 条，超过 ' + cat.nonmanifold_max);
+      if (s.bones.indexOf('clavicle_l') >= 0 && bs !== AI_ENEMY_BONES.husk.slice().sort().join(',')) bad(id, '人形新怪的骨骼集合和游魂不一样（world.js 借游魂的骨架）');
       for (const pr of g.json.meshes[0].primitives) {
         const W = accessor(g, pr.attributes.WEIGHTS_0);
         let over = 0, sum = 0;

@@ -1190,13 +1190,14 @@ async function mainBody() {
     await install();
     await ev(() => G.debug.hold(false));
     await frames(3); // 着色器编译 + 首帧
-    const s = await ev(() => ({ open: G.ui.isOpen(), intro: T.introOpen(), tab: T.tab(), sum: G.debug.summary(), key: !!localStorage.getItem('cinder-abyss-save-v1'), txt: document.getElementById('intro').innerText, card: T.rect('.intro-card'), w: innerWidth, h: innerHeight }));
+    const s = await ev(() => ({ open: G.ui.isOpen(), intro: T.introOpen(), tab: T.tab(), sum: G.debug.summary(), key: !!localStorage.getItem('cinder-abyss-save-v1'), txt: document.getElementById('intro').innerText, card: T.rect('.intro-card'), w: innerWidth, h: innerHeight, area: G.state.area, areaName: G.state.zone.def.areaName, exit: !!(G.state.zone.spec && G.state.zone.spec.exit) }));
     assert(s.open && s.intro && s.tab === null, '首次运行应弹出开场卡片而不是面板：' + JSON.stringify({ open: s.open, intro: s.intro, tab: s.tab }));
     assert(s.txt.includes('移动') && s.txt.includes('翻滚') && s.txt.length < 220, '开场卡片应当只有寥寥几句：' + s.txt.length + ' 字');
     assert(s.card.l >= 0 && s.card.t >= 0 && s.card.r <= s.w && s.card.b <= s.h, '开场卡片超出屏幕');
     assert(s.sum.zone && s.sum.zone.id === 'ash' && s.sum.zone.level === 1, '初始区域不对');
     assert(s.sum.enemies.total >= 20, '怪物太少：' + s.sum.enemies.total);
-    assert(s.sum.boss && s.sum.boss.kind === 'golem' && !s.sum.boss.awake, '首领状态不对');
+    // map-big：新角色从灰烬荒原的第 1 片（熔岩原）开始，这一片没有首领（出口有守关的小首领），熔渣巨像在第 3 片（炉口关）
+    assert(!s.sum.boss && s.area === 0 && s.areaName === '熔岩原' && s.exit, '新角色应从熔岩原（没有首领的第 1 片）开始：' + JSON.stringify({ boss: s.sum.boss, area: s.area, name: s.areaName }));
     assert(s.sum.player.level === 1 && s.sum.player.life === 100 && s.sum.player.mana === 60, '初始角色数值不对');
     assert(s.sum.bar.join() === 'ember,,,' && Object.keys(s.sum.skills).join() === 'ember' && /^basic_(blade|staff|wand)$/.test(s.sum.basic) && s.sum.cur.dust === 2, '新存档内容不对：' + JSON.stringify({ bar: s.sum.bar, skills: s.sum.skills, basic: s.sum.basic }));
     assert(s.key, '启动后应已写入存档');
@@ -1516,7 +1517,7 @@ async function mainBody() {
     assert(r.awake0 === 0, '有 ' + r.awake0 + ' 只远处的怪醒着');
     assert(r.badPos === 0, r.badPos + ' 只怪生成在不可行走的位置');
     assert(r.nearStart === 0, '起点 12 以内有 ' + r.nearStart + ' 只怪');
-    assert(r.types.every((t) => ['husk', 'spitter', 'brute'].includes(t)), '灰烬荒原出现了不该有的怪：' + r.types);
+    assert(r.types.every((t) => ['husk', 'emberthrower', 'brute', 'bomber'].includes(t)), '灰烬荒原出现了不该有的怪：' + r.types); // map-big：灰烬荒原的怪表加了爆裂虫，喷吐者换成余烬投手（monsters-ai 的新怪）
     assert(r.packAwake && r.packN >= 2, '靠近后怪群没有整群苏醒');
     assert(r.inScene && r.p.ok && r.p.x > 0 && r.p.x < r.w && r.p.y > 0 && r.p.y < r.h, '怪物不在画面内：' + JSON.stringify(r.p));
     assert(r.fr.mean > 6, '画面过暗');
@@ -1750,6 +1751,66 @@ async function mainBody() {
     assert(JSON.stringify(r.spTiming.map((v) => (typeof v === 'number' ? +v.toFixed(4) : v))) === JSON.stringify([0.45, true, 0.55, 0.42, 0.231, 0.75, true]), '喷吐者动作的时长变了：' + JSON.stringify(r.spTiming));
     assert(JSON.stringify(r.hkTiming) === JSON.stringify([0.35, 0.4, 0.3, 0.6]), '游魂动作的时长变了：' + JSON.stringify(r.hkTiming));
     return '着地滑动 ' + Object.entries(r.slip).map(([k, v]) => k + ' ' + v.toFixed(3)).join('，') + ' 米 / 秒；倒地位移 ' + r.death.map((d) => d.disp.toFixed(3)).join(' / ') + ' 米；蓄力前腿抬 ' + r.wind.front.map((v) => v.toFixed(2)).join(' / ') + ' 米';
+  });
+
+  await step('新怪（monsters-ai）：余烬投手 / 溺骨者 / 渊铠卫 / 铜壳哨兵 / 雷鬣 / 冰壳蟾 / 熔岩蠕虫的模型包按需加载（启动时只载启动所在区的怪表要的）、包没到先借外观后原地换、按画质挑档、动作齐全、面数在预算内', async () => {
+    const r = await ev(async () => {
+      const W = G.world, A = G.assets, kinds = W.mobKinds(), lo = W.quality() === 'low';
+      // map-big：启动所在的灰烬荒原怪表里有余烬投手，它的包跟着这一区一起载（区域的怪表要的包进区就要）；其余新怪启动时不载
+      const out = { kinds, q: W.quality(), boot: {}, info: {}, ents: {}, swap: null, errs: [], bootKinds: W.defMobKinds(G.ZONES[0]) };
+      const charsModels = Object.keys(((window.CA_ASSETS || {}).chars || {}).models || {});
+      for (const k of kinds) {
+        const pack = W.mobModelInfo(k).pack;
+        out.boot[k] = { known: A.known(pack), loaded: A.settled([pack]) || A.loading(pack), inChars: charsModels.includes('ai' + k + '_hi') || charsModels.includes('ai' + k + '_lo'), def: G.MOBS[k] && G.MOBS[k].ai };
+      }
+      // 包没到时借外观：先建一只溺骨者（借游魂的骨架），包到了以后闲着的时候原地换成自己的模型（map-big：余烬投手的包启动时已经跟着灰烬荒原载好，改用溺骨者）
+      const early = W.makeMob('drownbone', 0xff8844, false);
+      W.setEnt(early, 0, 0, 0);
+      const before = early.rig.cModel;
+      await W.mobNeed(kinds);
+      const queued = !!early.swapTo;
+      for (let f = 0; f < 3; f++) W.animEnt(early, 1 / 60, false);
+      out.swap = { before, queued, after: early.rig.cModel, pending: !!early.swapTo };
+      W.removeEnt(early);
+      for (const k of kinds) {
+        out.info[k] = W.mobModelInfo(k);
+        const e = W.makeMob(k, 0xff8844, false);
+        W.setEnt(e, 0, 0, 0);
+        const clips = Object.keys(e.rig.clips);
+        let nan = 0;
+        try {
+          for (const c of ['windup', 'attack', 'broken', 'blink', 'appear', 'death']) {
+            if (!e.rig.clips[c]) continue;
+            W.play(e, c, c === 'windup' ? { dur: 0.5 } : undefined);
+            for (let f = 0; f < 12; f++) W.animEnt(e, 1 / 60, false);
+            for (let i = 0; i < e.out.length; i++) if (!Number.isFinite(e.out[i])) nan++;
+          }
+        } catch (err) {
+          out.errs.push(k + ': ' + err.message);
+        }
+        out.ents[k] = { model: e.rig.cModel, tris: e.rig.tris, clips: ['windup', 'attack', 'broken', 'death', 'stagger'].filter((c) => clips.includes(c)), nan, std: e.rig.cPose && e.rig.cPose.md.std };
+        W.removeEnt(e);
+      }
+      return out;
+    });
+    assert(!r.errs.length, '播动作出错：' + r.errs.join(' / '));
+    assert(r.kinds.sort().join() === 'abyssguard,bronzesentry,drownbone,emberthrower,icetoad,lavaworm,stormhyena', '新怪的种类不对：' + r.kinds);
+    for (const k of r.kinds) {
+      const b = r.boot[k], i = r.info[k], e = r.ents[k];
+      const inBoot = r.bootKinds.includes(k);
+      assert(b.known && b.loaded === inBoot && !b.inChars, k + '：模型包应当登记了、' + (inBoot ? '跟着启动所在的区一起加载' : '启动时没有加载') + '、也不在 chars 包里：' + JSON.stringify(b));
+      assert(['melee', 'ranged', 'slam', 'blink'].includes(b.def), k + '：AI 类型应当是现有的一种：' + b.def);
+      assert(i.hi && i.lo && i.hi.tris <= 3000 && i.lo.tris <= 2000 && i.lo.tris < i.hi.tris, k + '：两档模型的面数不对：' + JSON.stringify([i.hi && i.hi.tris, i.lo && i.lo.tris]));
+      assert(i.hi.bones.join() === i.lo.bones.join(), k + '：两档的骨骼不是同一组');
+      assert(e.model === 'ai' + k + (r.q === 'low' ? '_lo' : '_hi'), k + '：没有按画质用对的那一档：' + e.model + '（画质 ' + r.q + '）');
+      assert(['emberthrower', 'drownbone', 'abyssguard', 'bronzesentry'].indexOf(k) < 0 || e.std === 'std', k + '：骨骼不是标准名');
+      assert(['windup', 'attack', 'broken', 'death'].every((c) => e.clips.includes(c)), k + '：动作不全：' + e.clips);
+      assert(e.nan === 0, k + '：姿态里有 NaN');
+      // 面数（含眼睛等附加零件）：高档 ≤ 3000 + 附件、低档 ≤ 2000 + 附件
+      assert(e.tris <= (r.q === 'low' ? 2000 : 3000) + 64, k + '：实体面数超预算：' + e.tris);
+    }
+    assert(r.swap.before === (r.q === 'low' ? 'aihusk_lo' : 'aihusk_hi') && r.swap.queued && r.swap.after === 'aidrownbone' + (r.q === 'low' ? '_lo' : '_hi') && !r.swap.pending, '包没到时没有先借游魂外观再原地换：' + JSON.stringify(r.swap));
+    return r.kinds.map((k) => k + ' ' + r.info[k].hi.tris + '/' + r.info[k].lo.tris + ' 实体 ' + r.ents[k].tris).join('，');
   });
 
   await step('镜头与远程怪：脚下能看到 7.5 以上、头顶 9.5 以上（卡通风格的近镜头）；屏幕下方画面外的喷吐者先走进画面再开火', async () => {
@@ -9248,7 +9309,8 @@ async function mainBody() {
       throw new Error('指着敌人时准星 / 名牌没有反应');
     });
     r = await ev(() => ({ txt: document.getElementById('nameplate').innerText, cls: document.getElementById('nameplate').className, icons: document.querySelectorAll('#nameplate .ail .ico').length, box: T.rect('#nameplate'), w: innerWidth }));
-    assert(r.cls.includes('elite') && r.txt.includes('精英巨躯') && r.txt.includes('Lv 3') && r.txt.includes('精英') && r.txt.includes('爆燃') && r.txt.includes('冻结') && r.txt.includes('感电') && r.icons === 3, '名牌内容不对：' + r.txt);
+    assert(r.cls.includes('elite') && r.txt.includes('精英熔渣巨躯') && // map-big：灰烬荒原里巨躯叫熔渣巨躯
+      r.txt.includes('Lv 3') && r.txt.includes('精英') && r.txt.includes('爆燃') && r.txt.includes('冻结') && r.txt.includes('感电') && r.icons === 3, '名牌内容不对：' + r.txt);
     assert(r.box.t >= 0 && r.box.l >= 0 && r.box.r <= r.w, '名牌超出屏幕');
     await page.mouse.move(1000, 620);
     await until(() => document.getElementById('reticle').className === 'aim' && !document.getElementById('nameplate').classList.contains('on')).catch(() => {
@@ -11471,16 +11533,22 @@ async function mainBody() {
   });
 
   // ------------------------------------------------------------------ 区域 / 首领
-  const ZONES = await ev(() => G.ZONES.map((z) => ({ id: z.id, name: z.name, level: z.level, boss: z.boss, mobs: z.mobs, patterns: G.BOSSES[z.boss].patterns })));
+  const ZONES = await ev(() => G.ZONES.map((z) => ({ id: z.id, name: z.name, level: z.level, boss: z.boss, mobs: z.mobs, patterns: G.BOSSES[z.boss].patterns, areas: G.areasOf(z).length })));
+  // map-big：地图页是世界地图。点一个地点（「区域序号:第几片」），桌面右边的卡片换成它；返回卡片的字和有没有「进入 / 传送」
+  const mapCard = async (key) => {
+    await page.click('.wm-node[data-key="' + key + '"]');
+    return ev(() => ({ txt: (document.querySelector('.wm-card') || {}).innerText || '', enter: !!document.querySelector('.wm-card [data-act="enter"]') }));
+  };
   for (let zi = 0; zi < ZONES.length; zi++) {
     const Z = ZONES[zi];
     await step('区域 ' + (zi + 1) + '「' + Z.name + '」：通过地图进入，布怪与画面正常，重复进入不泄漏', async () => {
       if (!(await ev(() => G.ui.isOpen()))) await page.keyboard.press('KeyM');
       assert((await ev(() => T.tab())) === 'map', '地图页没有打开');
       cleanText(await ev(() => T.bodyText()), '地图页');
-      const sel = '[data-act="enter"][data-zone="' + zi + '"]';
-      assert(await ev((s) => !!document.querySelector(s), sel), '区域 ' + zi + ' 还没解锁');
-      if (zi < ZONES.length - 1) assert(!(await ev((s) => !!document.querySelector(s), '[data-act="enter"][data-zone="' + (zi + 1) + '"]')), '下一个区域不应提前解锁');
+      // map-big：世界地图上先看下一个区域的第 1 片（卡片里不该有「进入」），再选这个区域的第 1 片进入
+      if (zi < ZONES.length - 1) assert(!(await mapCard(zi + 1 + ':0')).enter, '下一个区域不应提前解锁');
+      assert((await mapCard(zi + ':0')).enter, '区域 ' + zi + ' 还没解锁');
+      const sel = '.wm-card [data-act="enter"][data-zone="' + zi + '"]';
       await page.click(sel);
       await ev(() => {
         G.debug.hold(false);
@@ -11492,11 +11560,12 @@ async function mainBody() {
         if (G.spawnAllPlanned) G.spawnAllPlanned(); // 开放式地图（第 1 区）的怪群按距离懒生成：先把计划里的全刷出来再数
         const S = G.state, W = G.world, P = G.player;
         const out = {
-          open: G.ui.isOpen(), idx: S.zoneIdx, tier: S.tier, level: S.zone.level, id: S.zone.def.id, n: S.enemies.length,
+          open: G.ui.isOpen(), idx: S.zoneIdx, area: S.area | 0, tier: S.tier, level: S.zone.level, id: S.zone.def.id, n: S.enemies.length,
           boss: S.boss && S.boss.bossKind, bossLv: S.boss && S.boss.level,
           types: Array.from(new Set(S.enemies.filter((e) => !e.isBoss).map((e) => e.type))),
           bad: S.enemies.filter((e) => !W.walkable(e.x, e.z, 0) || Math.hypot(e.x - S.zone.start.x, e.z - S.zone.start.z) < 12).length,
           elites: S.enemies.filter((e) => e.elite).length,
+          eMax: S.zone.spec && S.zone.spec.open && W.openCfgFor ? W.openCfgFor(S.zone.def).eliteMax || 5 : 6, // map-big：开放图的精英上限按这一片的配置（灰烬荒原每片 5）
           at: Math.hypot(P.x - S.zone.start.x, P.z - S.zone.start.z), full: P.life === P.maxLife && P.mana === P.maxMana,
           name: document.getElementById('zone-name').textContent, fr: T.frame(), last: G.save.lastZone,
           loose: S.loot.length + S.projectiles.length + S.telegraphs.length + S.timers.length, portal: S.portal,
@@ -11550,8 +11619,10 @@ async function mainBody() {
       assert(!r.open, '进入区域后面板应关闭');
       assert(r.idx === zi && r.id === Z.id && r.level === Z.level && r.tier === 0 && r.last === zi, '进入的区域不对：' + JSON.stringify(r));
       assert(r.name === Z.name, 'HUD 区域名没有更新：' + r.name);
-      assert(r.n >= 70 && r.elites <= 6, '怪物数量不对：' + r.n); // zones-polish：区域加长到 ×1.6，精英按面积保持密度，上限 4 → 6；zones-balance：每群 ×1.25，普通怪约 ×2，下限 20 → 70（五个区各 150 次最少 84）
-      assert(r.boss === Z.boss && r.bossLv === Z.level + 3, '首领不对：' + r.boss);
+      assert(r.n >= 70 && r.elites <= r.eMax, '怪物数量不对：' + r.n + '（精英 ' + r.elites + ' / 上限 ' + r.eMax + '）'); // zones-polish：区域加长到 ×1.6，精英按面积保持密度，上限 4 → 6；zones-balance：每群 ×1.25，普通怪约 ×2，下限 20 → 70（五个区各 150 次最少 84）
+      // map-big：分片的区域从第 1 片进来，这一片没有首领（出口有守关的小首领），首领在最后一片（下面跳过去查）
+      if (Z.areas > 1) assert(r.area === 0 && !r.boss, '分片的区域应从没有首领的第 1 片进来：' + JSON.stringify({ area: r.area, boss: r.boss }));
+      else assert(r.boss === Z.boss && r.bossLv === Z.level + 3, '首领不对：' + r.boss);
       assert(r.types.every((t) => Z.mobs.includes(t)), '出现了不属于该区域的怪：' + r.types);
       assert(r.bad === 0, r.bad + ' 只怪的位置不合法');
       assert(r.at < 0.01 && r.full, '玩家应在起点且满状态');
@@ -11561,6 +11632,16 @@ async function mainBody() {
       if (r.leakDiff) console.log('     泄漏诊断：' + JSON.stringify(r.leakDiff).slice(0, 4000));
       assert(r.leak === 0, '重新进入后场景里多了 ' + r.leak + ' 个对象');
       assert(r.loose2 === 0, '换区后仍有残留的运行时对象');
+      // 分片的区域：直接去首领那一片（同一次进区的印），下面几步在那里打首领
+      if (Z.areas > 1) {
+        const b = await ev(() => {
+          G.enterZone(G.state.zoneIdx, G.state.tier, 'resume', 'boss');
+          G.debug.step(0.1);
+          const S = G.state;
+          return { area: S.area, boss: S.boss && S.boss.bossKind, bossLv: S.boss && S.boss.level, name: S.zone.def.areaName };
+        });
+        assert(b.area === Z.areas - 1 && b.boss === Z.boss && b.bossLv === Z.level + 3, '首领那一片的首领不对：' + JSON.stringify(b));
+      }
       return '怪物 ' + r.n + '，精英 ' + r.elites + '，亮度 ' + r.fr.mean.toFixed(1) + (r.encWoke.length ? '，进区时已醒的异兆 ' + r.encWoke.join('/') : '');
     });
 
@@ -11706,11 +11787,9 @@ async function mainBody() {
         return { a, b: G.ui.isOpen() };
       });
       assert(!again.a && again.b, '传送门的重新待命逻辑不对：' + JSON.stringify(again));
-      const m = await ev((zi) => ({
-        next: !!document.querySelector('[data-act="enter"][data-zone="' + (zi + 1) + '"]'),
-        cleared: document.querySelectorAll('.zone.cleared').length,
-        tiers: document.querySelectorAll('[data-act="tier"]').length,
-      }), zi);
+      // map-big：世界地图上数「已通关」的区域名、选下一个区域的第 1 片看卡片里有没有「进入」
+      const m = await ev(() => ({ cleared: Array.from(document.querySelectorAll('.wm-rname em')).length, tiers: document.querySelectorAll('[data-act="tier"]').length }));
+      if (zi < ZONES.length - 1) m.next = (await mapCard(zi + 1 + ':0')).enter;
       assert(m.cleared === zi + 1, '地图上的通关标记数量不对：' + m.cleared);
       if (zi < ZONES.length - 1) assert(m.next && m.tiers === 1, '下一个区域没有解锁');
       else assert(m.tiers === 2, '没有出现轮回层级 1 的按钮');
@@ -11719,15 +11798,15 @@ async function mainBody() {
 
   await step('轮回：选择层级 1 进入灰烬荒原，怪物等级接着上一层的末区往上走（+TIER_LEVELS）', async () => {
     await page.click('[data-act="tier"][data-tier="1"]');
-    const m = await ev(() => ({
-      txt: T.bodyText(),
-      locked: document.querySelectorAll('.zone.locked').length,
-      enter: document.querySelectorAll('[data-act="enter"]').length,
-    }));
+    // map-big：世界地图——末区第 1 片的卡片看等级（锁着、没有「进入」），首区第 1 片的卡片能进；锁着的区域底是灰的
+    const last = await mapCard(ZONES.length - 1 + ':0'), first = await mapCard('0:0');
+    const m = await ev(() => ({ locked: document.querySelectorAll('.wm-reg.locked').length }));
+    m.txt = first.txt + ' ' + last.txt;
+    m.enter = (first.enter ? 1 : 0) + (last.enter ? 1 : 0);
     const lv = await ev(() => ({ step: G.TIER_LEVELS, first: G.ZONES[0].level, last: G.ZONES[G.ZONES.length - 1].level, n: G.ZONES.length }));
     const L1 = lv.first + lv.step, L9 = lv.last + lv.step;
     // 先进区域再断言：断言失败时不把地图面板留在那里，连累后面的步骤
-    if (m.enter >= 1) await page.click('[data-act="enter"][data-zone="0"]');
+    if (first.enter) await page.click('.wm-card [data-act="enter"][data-zone="0"]');
     // 渊印（D3）：层级 ≥ 1 点「进入」先弹择印面板，这里选第一张「素印」（没有任何词缀，下面的断言照旧）
     if (await ev(() => !!document.querySelector('.seal-pick'))) await page.keyboard.press('Digit1');
     assert(new RegExp('怪物等级\\s*' + L1).test(m.txt) && new RegExp('怪物等级\\s*' + L9).test(m.txt), '层级 1 的地图没有显示怪物等级 ' + L1 + ' … ' + L9);
@@ -11735,12 +11814,19 @@ async function mainBody() {
     assert(m.enter === 1 && m.locked === lv.n - 1, '层级 1 应只解锁第一个区域');
     const r = await ev(() => {
       const S = G.state;
-      return { open: G.ui.isOpen(), tier: S.tier, level: S.zone.level, bossLv: S.boss.level, hp: S.boss.maxHp, saveTier: G.save.tier, sub: document.getElementById('zone-sub').textContent };
+      return { open: G.ui.isOpen(), tier: S.tier, level: S.zone.level, saveTier: G.save.tier, sub: document.getElementById('zone-sub').textContent };
     });
-    assert(!r.open && r.tier === 1 && r.level === L1 && r.bossLv === L1 + 3 && r.saveTier === 1, '轮回层级进入不对：' + JSON.stringify(r));
+    assert(!r.open && r.tier === 1 && r.level === L1 && r.saveTier === 1, '轮回层级进入不对：' + JSON.stringify(r));
     await until((L1) => new RegExp(String(L1)).test(document.getElementById('zone-sub').textContent), L1).catch(() => {
       throw new Error('HUD 怪物等级没有更新');
     });
+    // map-big：首领在灰烬荒原的最后一片（同一次进区的印）
+    const b = await ev(() => {
+      const S = G.state;
+      G.enterZone(S.zoneIdx, S.tier, 'resume', 'boss');
+      return { bossLv: S.boss && S.boss.level, area: S.area };
+    });
+    assert(b.bossLv === L1 + 3, '轮回层级 1 的首领等级不对：' + JSON.stringify(b));
   });
 
   // ------------------------------------------------------------------ 死亡 / 重生
@@ -11996,8 +12082,9 @@ async function mainBody() {
         G.input.aim = null;
         G.debug.step(3);
       };
-      const enter = async (zi) => {
-        G.enterZone(zi, 0);
+      // map-big：灰烬荒原分三片，每圈走第 1 片（熔岩原，开放图）和首领那一片（炉口关），别的区照旧一片
+      const enter = async (zi, area) => {
+        G.enterZone(zi, 0, undefined, area);
         const hd = await wait(() => !W.assetsPending() && W.gfxInfo().hd, 40000); // 防卡死的上限，不是计时断言
         G.debug.step(0.1);
         W.render();
@@ -12019,16 +12106,16 @@ async function mainBody() {
       let hdAll = true;
       try {
         for (let lap = 0; lap < 2; lap++) {
-          for (let zi = 0; zi < 5; zi++) {
+          for (const [zi, area] of [[0, 0], [0, 'boss'], [1], [2], [3], [4]]) {
             const id0 = maxId();
-            hdAll = (await enter(zi)) && hdAll;
+            hdAll = (await enter(zi, area)) && hdAll;
             if (zi === 3 && !deep) deep = W.abyssDeepProbe(); // 烬渊：深渊底贴图传像素 / 传画布，显存里逐像素相同
             fight();
             W.render();
             noteSrc();
             if (lap === 1) for (const p of R.info.programs) if (p.id > id0) fresh.push(G.ZONES[zi].id + ':' + p.name);
           }
-          hdAll = (await enter(0)) && hdAll;
+          hdAll = (await enter(0, 0)) && hdAll;
           noteSrc();
           const m = R.info.memory;
           laps.push({ geo: m.geometries, tex: m.textures, prog: R.info.programs.length, objs: objs() });
@@ -12171,7 +12258,8 @@ async function mainBody() {
     const out = { seeds: [], base: null, open: [] };
     try {
       // 先进出两遍（种子 4243 / 4244）：第一次建开放式地图时才有的缓存（几何体缓存、贴图包、第一次进出后才到的几张贴图）不算在里面
-      for (const w of [4243, 4244]) {
+      // map-big：熔岩原的岩脊是随机有无的，第一次建带岩脊（岩石胶囊）的布局时世界外观多缓存一个几何体：预热里也带一张有岩脊的（种子 11）
+      for (const w of [4243, 4244, 11]) {
         await enter(0, w);
         await enter(1, 777);
       }
@@ -12268,7 +12356,7 @@ async function mainBody() {
         const have = G.world.bossPacks();
         const i = G.ZONES.findIndex((z) => have.indexOf('boss-' + z.boss) < 0);
         if (i < 0) return -1;
-        G.enterZone(i, 0);
+        G.enterZone(i, 0, undefined, 'boss'); // map-big：分片的区域进首领那一片
         return i;
       });
       let entry = null;
@@ -13886,7 +13974,7 @@ async function mainBody() {
     golem: { hash: '4fc99b3d', calls: 112, secs: '9e1090d0,a448b82d,d32dc0c0,cd636106,d1d75655,66e79a53,47bda2f4,c30ac709,617cb6b2,36a0a0ec,5a7ca4f7,f574dfb2,2095a119,b3f4a835,cdbea357'.split(',') },
     lord: { hash: '6bcd5507', calls: 114, secs: '24815422,e21feb3a,ebe73ddb,5d25957d,b63a99b0,8e38a8e6,7dba3ec4,c48bbb94,b7d35d0a,a5d6ea59,63f52b72,e7eac088,98c19b85,e738b0a0,4d2180d1'.split(',') }, // main 25e390e（fx-rng 之后，程序化外观）上量的；fx-rng 之前 main a2831c3 上是 5ed52b42 / 30070 次
     behemoth: { hash: 'f5f43ce4', calls: 123, secs: 'e18ee022,7352cd8d,5b43567a,a2cce81a,1519cee2,75635a63,c5bd0ee2,e0e76dc3,feb8fd4d,1cb6dd7f,f4ae329e,716bf23b,87f57802,31f02c47,44888a78'.split(',') }, // main 25e390e（程序化外观）上量的
-    weaver: { hash: '1109c818', calls: 238, secs: 'f42838b4,e60faab2,2f2c6293,2b60ae61,9216c109,4a88c052,70e6e7b4,f6960b6d,89cbe051,d25d7461,e082eb08,fa573d05,e87f94ef,f0619acf,8658255f'.split(',') }, // main 6fd2e4c（程序化外观）上量的
+    weaver: { hash: 'c7f6f87e', calls: 242, secs: 'f42838b4,e60faab2,2f2c6293,03676884,f9d412e3,a3240500,252396a2,e7660c0f,208b2620,94bfff01,fbbe363b,876195d7,80ce9fb7,da336ed6,6285104f'.split(',') }, // map-big 5dcb589 重录：指纹在启动区（灰烬荒原）里打，霜织者的召唤从这一区的怪表里挑，灰烬荒原的怪表加了爆裂虫（之前 1109c818 / 238）
     snuffer: { hash: '269b651b', calls: 132, secs: '320133f1,92477020,07f0ab2d,06c27abb,b0877336,f3698880,32c5cd91,8d29fd4b,660eb131,ed0b60af,db361c7a,103d7436,d1d2de83,ae2fe5c4,3d5167b0'.split(',') }, // main 78b6d09（程序化外观）上量的
     warden: { hash: '1149e1ef', calls: 124, secs: '9931cac1,1038154c,3f0a6ad0,ab2d858e,b816b37d,b73dfd9f,9cd78f4f,a396ad03,fa5fa5af,dd2bb8be,4fe5ad95,61b11e2a,d60c2ecd,8487480b,4c9a2b14'.split(',') }, // main 37701d1（程序化外观）上量的
   };
@@ -13969,8 +14057,8 @@ async function mainBody() {
   // 开放式地图（第 1 区默认）的首领场地：熔渣巨像在区域自己的场地里打 15 秒（种子 808 / 1111 的布局），局面 + 取随机数次数的指纹逐位不变。
   // 和上面的指纹同一套哈希（玩家、敌人、弹幕、预警圈 + 取随机数次数）；场地边上懒生成出来的怪也算在局面里。期望值在 map-open 上量的，换外观不许动到模拟
   const OPEN_FP = {
-    808: { hash: 'f04e0f0f', calls: 185, secs: 'c4dccd69,a5a4f713,0e7b8f85,66e5e378,18dc05b3,00cbcf8c,73f18811,2136401d,b3eb482a,bf0086b8,5893cabf,d19d0e0d,d0d87f9a,8f091937,71ec77c7'.split(',') }, // map-open 64fa2b8 上量的
-    1111: { hash: 'dc0b247f', calls: 182, secs: '5328700f,f2e37f74,fdd857e1,3f6684b6,d323c97c,21d11541,4d8e0c24,d7324d9b,66beaab5,a6af6111,e267c75b,e8e9c9ec,f49c8cea,59e06ecc,00e2b734'.split(',') }, // map-open aa4072b 上量的
+    808: { hash: '2e37b8b9', calls: 177, secs: '737c8f99,4f83daae,20203c19,aa3ea2c1,5a737ccc,d33a369a,69460cb8,87d922bc,4f0e996a,708c6e63,5e96992d,d7543bcb,bdcf1e59,aed50b62,ebea9133'.split(',') }, // map-big e173987 上量的：灰烬荒原的怪表把喷吐者换成余烬投手（emberthrower）以后，首领区里的怪种变了（只回退这一行就回到 5dcb589 的 3e252f5f / 177，二分确认）
+    1111: { hash: '0c2c519b', calls: 194, secs: '388b46c4,3c015867,bdcb3fc7,48e97810,b94864da,dc9188e6,7d131753,e820b893,fc630528,40e4f126,72c01cde,68c4d657,f40e0325,14a711b8,85e164f8'.split(',') }, // map-big e173987 上量的（同上；5dcb589 时 290cab7a / 194）
   };
   await step('首领指纹（开放式地图）：熔渣巨像在开放式地图的首领场地里（布局种子 808 / 1111）固定种子打 15 秒，局面和取随机数次数逐位不变', async () => {
     const KEY = 'cinder-abyss-save-v1';
@@ -14009,7 +14097,7 @@ async function mainBody() {
           const P = G.player, S = G.state, W = G.world;
           window.__testRand.seed('首领指纹·开放·' + seed);
           G.debug.zoneSeed(+seed);
-          G.enterZone(0, 0);
+          G.enterZone(0, 0, undefined, 'boss'); // map-big：首领在灰烬荒原的第 3 片（炉口关）
           P.god = true;
           const open = !!S.zone.spec.open;
           G.debug.tpBoss();
@@ -14477,10 +14565,16 @@ async function mainBody() {
       out.rows = [];
       out.nz = G.ZONES.length;
       out.tl = G.TIER_LEVELS;
+      // map-big：分片的区域每一片都清（开放图懒生成的怪群、小首领先全刷出来）；首领在最后一片
       for (let t = 0; t < 3; t++) for (let z = 0; z < G.ZONES.length; z++) {
-        G.enterZone(z, t);
-        const list = G.state.enemies.filter((q) => !q.dead).sort((a, b) => (a.isBoss - b.isBoss) || (a.level - b.level));
-        for (const q of list) gain(G.killXp(q, lvl));
+        const na = G.areasOf(G.ZONES[z]).length;
+        for (let a = 0; a < na; a++) {
+          G.enterZone(z, t, undefined, a);
+          if (G.spawnAllPlanned) G.spawnAllPlanned();
+          if (G.world.openSpawnMinis) G.world.openSpawnMinis();
+          const list = G.state.enemies.filter((q) => !q.dead).sort((a, b) => (a.isBoss - b.isBoss) || (a.level - b.level));
+          for (const q of list) gain(G.killXp(q, lvl));
+        }
         out.rows.push({ zl: G.state.zone.level, lvl });
       }
       G.enterZone(keep.zi, keep.tier);
@@ -14791,10 +14885,12 @@ async function mainBody() {
       // 地图：层级 2 里坠星裂谷已经能进（烬渊深处在层级 2 打通过），层级 3 里只开第一个区域
       G.ui.open('map');
       document.querySelector('[data-act="tier"][data-tier="2"]').click();
-      out.lock2 = document.querySelectorAll('.zone.locked').length;
-      out.cards = document.querySelectorAll('.map .zone').length;
+      // map-big：世界地图——锁着的区域底是灰的（.wm-reg.locked）；层级 3 选坠星裂谷看卡片上的怪物等级
+      out.lock2 = document.querySelectorAll('.wm-reg.locked').length;
+      out.cards = document.querySelectorAll('.map .wm-reg').length;
       document.querySelector('[data-act="tier"][data-tier="3"]').click();
-      out.lock3 = document.querySelectorAll('.zone.locked').length;
+      out.lock3 = document.querySelectorAll('.wm-reg.locked').length;
+      document.querySelector('.wm-node[data-key="4:0"]').click();
       out.txt3 = document.querySelector('.map').innerText;
       G.ui.close();
       // 在最高层级（3）打烬渊深处：不开新层；打坠星裂谷：开层级 4
@@ -19322,21 +19418,21 @@ async function mainBody() {
       D.src.enc = D.src.seal = D.src.trader = false;
       U.pity.dianqiao = 99;
       U.pity.seal = 99;
-      out.off = [G.relicEncDrop('guard', 40, P.x, P.z), G.relicSealDrop({ isBoss: true, x: P.x, z: P.z }, 40), G.relicTraderPick()].map((v) => v === null).join();
+      out.off = [G.relicEncDrop('guard', 40, P.x, P.z), G.relicSealDrop({ isBoss: true, bossKind: 'lord', x: P.x, z: P.z }, 40), G.relicTraderPick()].map((v) => v === null).join();
       // 打开异兆来源：保底满了就掉（层级 ≥ 1）
       const src0 = srcOrig;
       D.src.enc = true;
       U.pity.dianqiao = D.enc.pity;
       const it = G.relicEncDrop('guard', 40, P.x, P.z);
       out.encOn = [it && it.rq, U.pity.dianqiao || 0];
-      // 烈印：W 不够不掉，够了按 'seal' 保底掉陨织袍 / 渊缚链
+      // 烈印：W 不够不掉，够了按 'seal' 保底掉这个首领烈印组里的一件（烬渊之主：骸王冠 / 渊缚链）
       D.src.seal = true;
       U.pity.seal = D.seal.pity;
-      out.sealLow = G.relicSealDrop({ isBoss: true, x: P.x, z: P.z }, 40) === null;
+      out.sealLow = G.relicSealDrop({ isBoss: true, bossKind: 'lord', x: P.x, z: P.z }, 40) === null;
       const rsw = G.runSealW; // 渊印提供的 G.runSealW：借用一下，最后放回（不能删）
       G.runSealW = () => 6;
-      const s2 = G.relicSealDrop({ isBoss: true, x: P.x, z: P.z }, 40);
-      out.sealOn = [s2 && D.seal.ids.indexOf(s2.rq) >= 0, U.pity.seal || 0];
+      const s2 = G.relicSealDrop({ isBoss: true, bossKind: 'lord', x: P.x, z: P.z }, 40);
+      out.sealOn = [s2 && D.seal.pool.lord.indexOf(s2.rq) >= 0, U.pity.seal || 0];
       G.runSealW = rsw;
       Object.assign(D.src, src0, srcOrig);
       S.tier = tier0;
@@ -19356,6 +19452,95 @@ async function mainBody() {
     assert(r.src === 'true,true,true,true' && r.off === 'true,true,true', '异兆 / 烈印 / 拾烬客来源应随 D3 / D4 打开、关掉时不掉：' + JSON.stringify(r));
     assert(r.encOn.join() === 'dianqiao,0' && r.sealLow && r.sealOn.join() === 'true,0', '打开来源后应按保底掉落：' + JSON.stringify(r));
     return '层级 1 ' + (r.r1 * 100).toFixed(1) + '% · 层级 2 ' + (r.r2 * 100).toFixed(1) + '% · 烈印 ' + (r.s1 * 100).toFixed(1) + '% / ' + (r.s2 * 100).toFixed(1) + '% · 保底第 ' + r.pity[0] + ' 次';
+  });
+
+  await step('烈印来源按首领分组（relic-seal-pool）：W ≥ 6 下每个区域首领的烈印那一掷只出自己那一组（巨像 磐踵 / 断岳 / 异变，监察者 怒潮 / 电桥 / 千目，霜织者 回旋 / 同殇甲 / 招魂带，烬渊之主 骸王冠 / 渊缚链，巨兽 引力核 / 陨织袍）；图鉴（所有角色合起来）没拾到的优先，都拾到过整组平均（每个首领 400 次）；保底照旧第 4 次必掉；不出巅峰专属，熄烛者不掷、不动保底；图鉴来源写出烈印首领', async () => {
+    const r = await ev(() => {
+      RQT.begin(null);
+      const P = G.player, U = G.save.relic, D = G.RELIC_DROP, S = D.seal;
+      const out = { bad: [] };
+      const rand0 = Math.random;
+      let a = 20261201;
+      Math.random = () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+      const srcOrig = Object.assign({}, D.src);
+      D.src.seal = true;
+      const rsw = G.runSealW, cv0 = G.codexView, pity0 = Object.assign({}, U.pity);
+      G.runSealW = () => 6;
+      // 图鉴拾到了哪些：直接换掉 G.codexView（掉落按它挑）；存档本身的 found 不动
+      let found = {};
+      G.codexView = () => ({ uniq: { found: {}, best: {} }, relic: { found, best: {} } });
+      // 强制成功：每次先把 'seal' 保底拉满
+      const roll = (kind) => { U.pity.seal = S.pity; const it = G.relicSealDrop({ isBoss: true, bossKind: kind, x: P.x, z: P.z }, 40); T.clearLoot(); return it ? it.rq : null; };
+      const kinds = ['golem', 'warden', 'weaver', 'lord', 'behemoth'];
+      out.pool = kinds.map((k) => k + ':' + S.pool[k].join('/')).join();
+      // (a) 什么都没拾到：200 次只出自己那一组；再把每组第一件记成拾到过：只出剩下没拾到的
+      out.a = {};
+      out.a2 = {};
+      for (const k of kinds) {
+        found = {};
+        const seen = {};
+        for (let i = 0; i < 200; i++) { const id = roll(k); seen[id] = (seen[id] || 0) + 1; if (S.pool[k].indexOf(id) < 0) out.bad.push('a:' + k + ':' + id); }
+        out.a[k] = Object.keys(seen).sort().join('/');
+        found = {};
+        for (const id of G.RELIC_IDS) if (id !== S.pool[k][1]) found[id] = true; // 只剩第二件没拾到
+        const s2 = {};
+        for (let i = 0; i < 50; i++) { const id = roll(k); s2[id] = 1; }
+        out.a2[k] = Object.keys(s2).join('/') === S.pool[k][1];
+      }
+      // (b) 全都拾到过：每个首领 400 次，整组平均（每件 ±40%），组外一件不出
+      found = {};
+      for (const id of G.RELIC_CODEX) found[id] = true;
+      out.b = {};
+      for (const k of kinds) {
+        const cnt = {};
+        for (let i = 0; i < 400; i++) { const id = roll(k); cnt[id] = (cnt[id] || 0) + 1; if (S.pool[k].indexOf(id) < 0) out.bad.push('b:' + k + ':' + id); }
+        const exp = 400 / S.pool[k].length;
+        out.b[k] = S.pool[k].map((id) => cnt[id] || 0);
+        out.b[k + 'Ok'] = S.pool[k].every((id) => Math.abs((cnt[id] || 0) - exp) <= exp * 0.4);
+      }
+      // 陨织袍 / 渊缚链只在各自的首领组里
+      out.sealOnly = kinds.filter((k) => S.pool[k].indexOf('zhuixing') >= 0).join() + '|' + kinds.filter((k) => S.pool[k].indexOf('yuanfu') >= 0).join();
+      // (c) 保底：永远不中，第 4 次必掉、掉了清零
+      Math.random = rand0;
+      T.fix(0.999);
+      delete U.pity.seal;
+      let n = 0, got = null;
+      while (!got && n < 30) { n++; got = G.relicSealDrop({ isBoss: true, bossKind: 'golem', x: P.x, z: P.z }, 40); }
+      out.pity = [n, U.pity.seal || 0, !!got && S.pool.golem.indexOf(got.rq) >= 0];
+      T.clearLoot();
+      // (d) 熄烛者 / 不认识的首领：不掷，保底不动；W 不够也不掷
+      U.pity.seal = 1;
+      out.snuff = [G.relicSealDrop({ isBoss: true, bossKind: 'snuffer', x: P.x, z: P.z }, 40), G.relicSealDrop({ isBoss: true, bossKind: 'nope', x: P.x, z: P.z }, 40), U.pity.seal];
+      G.runSealW = () => 5;
+      out.low = [G.relicSealDrop({ isBoss: true, bossKind: 'golem', x: P.x, z: P.z }, 40), U.pity.seal];
+      T.unfix();
+      out.pin = G.RELIC_PINNACLE.filter((id) => kinds.some((k) => S.pool[k].indexOf(id) >= 0)).length;
+      // 图鉴：烈印专属写「烈印下击杀<首领>」，组里的其它件补「烈印下击杀<首领>也可能掉」（拾没拾到都写）
+      G.ui.open('char', 'codex');
+      const sub = (id) => { const el = document.querySelector('.cx-row.rq[data-rq="' + id + '"] .cx-sub'); return el ? el.textContent : null; };
+      out.cx = { zhuixing: sub('zhuixing'), yuanfu: sub('yuanfu'), duanyue: sub('duanyue'), panzhong: sub('panzhong'), xizhu: sub('xizhu') };
+      G.ui.close();
+      G.codexView = cv0;
+      G.runSealW = rsw;
+      Object.assign(D.src, srcOrig);
+      Math.random = rand0;
+      T.clearLoot();
+      U.pity = pity0;
+      RQT.end();
+      return out;
+    });
+    const kinds = ['golem', 'warden', 'weaver', 'lord', 'behemoth'];
+    assert(r.pool === 'golem:panzhong/duanyue/yibian,warden:nuchao/dianqiao/qianmu,weaver:huixuan/tongshang/zhaohun,lord:haiwang/yuanfu,behemoth:yinli/zhuixing', '烈印分组不对：' + r.pool);
+    assert(r.bad.length === 0, '烈印掉了组外的渊契：' + r.bad.slice(0, 8).join());
+    assert(kinds.every((k) => r.a[k].split('/').length >= 2) && kinds.every((k) => r.a2[k]), '没拾到的应优先、在组里平均：' + JSON.stringify([r.a, r.a2]));
+    assert(kinds.every((k) => r.b[k + 'Ok']), '全拾到后应整组平均：' + JSON.stringify(r.b));
+    assert(r.sealOnly === 'behemoth|lord', '陨织袍 / 渊缚链应只在衔星巨兽 / 烬渊之主的组里：' + r.sealOnly);
+    assert(r.pity.join() === '4,0,true', '烈印保底应第 4 次必掉并清零：' + r.pity);
+    assert(r.snuff.join() === ',,1' && r.low.join() === ',1' && r.pin === 0, '熄烛者 / W 不够不该掷、不该动保底，也不该出巅峰专属：' + JSON.stringify(r));
+    const c = r.cx;
+    assert(c.zhuixing && c.zhuixing.includes('烈印下击杀衔星巨兽') && !c.zhuixing.includes('也可能掉') && c.yuanfu && c.yuanfu.includes('烈印下击杀烬渊之主'), '烈印专属的图鉴来源不对：' + JSON.stringify(c));
+    assert(c.duanyue && c.duanyue.includes('；烈印下击杀熔渣巨像也可能掉') && c.panzhong && c.panzhong.includes('熔渣巨像（轮回 1 起）；烈印下击杀熔渣巨像也可能掉') && c.xizhu && !c.xizhu.includes('烈印'), '组里其它件的图鉴来源不对：' + JSON.stringify(c));
+    return kinds.map((k) => k + ' ' + r.b[k].join('/')).join(' · ') + ' · 保底第 ' + r.pity[0] + ' 次';
   });
 
   await step('踏震（磐踵）：翻滚落地震地，半径 4.5 米（RELIC_MECH.panzhong.r）内的敌人吃 1.1 倍武器伤害（物理攻击，吃伤害加成），外面的不吃；两次至少隔 0.8 秒；翻滚冷却 +30%，摘下就恢复', lvlFree(async () => {
@@ -22469,12 +22654,14 @@ async function mainBody() {
       const keep = { maxTier: sv.maxTier, frags: JSON.stringify(sv.frags) };
       sv.maxTier = 1;
       G.ui.open('map');
+      if (document.querySelector('.wm-node.pin')) document.querySelector('.wm-node.pin').click(); // map-big：世界地图上点余烛殿，右边出点燃的那一块
       out.node1 = !!document.querySelector('.pin-node');
       G.ui.close();
       sv.maxTier = 3;
       for (const id of G.FRAG_IDS) sv.frags[id] = 1;
       sv.frags.vow = 0;
       G.ui.open('map');
+      if (document.querySelector('.wm-node.pin')) document.querySelector('.wm-node.pin').click(); // map-big：世界地图上点余烛殿，右边出点燃的那一块
       out.node3 = !!document.querySelector('.pin-node');
       const btn = document.querySelector('[data-act="pin-light"]');
       out.disabled = !!(btn && btn.disabled);
@@ -22485,6 +22672,7 @@ async function mainBody() {
       out.refuse1 = !G.lightPinnacle(1).ok && S.zone.def.id !== 'crown';
       const zi = S.zoneIdx;
       G.ui.open('map');
+      if (document.querySelector('.wm-node.pin')) document.querySelector('.wm-node.pin').click(); // map-big：世界地图上点余烛殿，右边出点燃的那一块
       document.querySelector('[data-act="pin-tier"][data-tier="3"]').click();
       document.querySelector('[data-act="pin-light"]').click();
       out.closed = T.tab() === null;
@@ -23901,36 +24089,50 @@ async function mainBody() {
   }, true));
 
   // ---------- 开放式地图（map-open）：第 1 区默认 ----------
-  await step('开放式地图：W.genLayout 对 20 个种子都通过校验；0 条死路、可走 1.1–1.7 万 m²、熔岩河 2–3 座桥（三股路线由生成器自查）；同一种子哈希相同', async () => {
+  // map-big：灰烬荒原分三片（熔岩原 / 焦木村 / 炉口关）。每片 12 个种子：前两片是出口地图（出口广场 + 石门地标、守关的小首领 1 只 + 支路 0–1 只、
+  // 熔岩 2–3 座桥），炉口关是首领地图（崖壁 1 个关口、烬塔、没有小首领）；都没有中途路标石；死路 ≤ 1；同一种子哈希相同
+  await step('开放式地图：灰烬荒原三片 × 12 个种子都通过校验；熔岩原 / 焦木村是出口地图（守关的小首领 1 只、熔岩 2–3 座桥），炉口关是首领地图（崖壁 1 个关口、烬塔）；面积在各自的范围里；同一种子哈希相同', async () => {
     const r = await ev(() => {
-      const W = G.world, out = { bad: [], n: 0, area: [], dead: 0, bridges: [], hash: null };
-      for (let s = 1; s <= 20; s++) {
-        let g;
-        try {
-          g = W.genLayout('ash', s * 7919 + 13);
-        } catch (e) {
-          out.bad.push(s + '：生成器出错 ' + e.message);
-          continue;
-        }
-        out.n++;
-        if (!g.ok) out.bad.push(g.seed + '：' + g.why.join('；'));
-        if (!g.spec.open) out.bad.push(g.seed + '：不是开放式地图');
-        else {
-          out.area.push(Math.round(g.area));
-          out.dead += g.spec.open.deadEnds.length;
-          out.bridges.push(g.spec.feats.filter((f) => f.kind === 'bridge').length);
+      const W = G.world, out = { bad: [], n: 0, per: [[], [], []], hash: null };
+      for (let a = 0; a < 3; a++) {
+        for (let s = 1; s <= 12; s++) {
+          let g;
+          try {
+            g = W.genLayout('ash', s * 7919 + 13 + a, a);
+          } catch (e) {
+            out.bad.push(a + '/' + s + '：生成器出错 ' + e.message);
+            continue;
+          }
+          out.n++;
+          if (!g.ok) out.bad.push(a + '/' + g.seed + '：' + g.why.join('；'));
+          const o = g.spec.open;
+          if (!o) {
+            out.bad.push(a + '/' + g.seed + '：不是开放式地图');
+            continue;
+          }
+          const f = (k) => g.spec.feats.filter((q) => q.kind === k).length;
+          out.per[a].push({
+            area: Math.round(g.area), exit: !!g.spec.exit, gate: (o.minis || []).filter((m) => m.gate).length, minis: (o.minis || []).length,
+            bridges: f('bridge'), passes: f('pass'), cp: !!o.checkpoint, dead: o.deadEnds.length,
+            lm: o.landmarks.map((q) => q.type).filter((t) => t === 'spire' || t === 'arch').join(''),
+          });
         }
       }
-      const a = W.genLayout('ash', 4242), b = W.genLayout('ash', 4242);
-      out.hash = [a.hash, b.hash];
+      const x = W.genLayout('ash', 4242, 1), y = W.genLayout('ash', 4242, 1);
+      out.hash = [x.hash, y.hash];
       return out;
     });
-    assert(r.n === 20 && !r.bad.length, '有种子没通过：' + r.bad.slice(0, 5).join(' | '));
-    assert(r.dead === 0, '开放式地图不该有死路：' + r.dead);
-    assert(r.area.every((x) => x >= 11000 && x <= 17000), '可走面积应在 1.1–1.7 万 m²：' + r.area.join(','));
-    assert(r.bridges.every((n) => n >= 2 && n <= 3), '熔岩河应有 2–3 座桥：' + r.bridges.join(','));
+    assert(r.n === 36 && !r.bad.length, '有种子没通过：' + r.bad.slice(0, 5).join(' | '));
+    const [A, B, C] = r.per, J = (L) => JSON.stringify(L.slice(0, 3));
+    for (const [L, nm] of [[A, '熔岩原'], [B, '焦木村']]) {
+      assert(L.every((q) => q.exit && q.gate === 1 && q.minis >= 1 && q.minis <= 2 && q.bridges >= 2 && q.bridges <= 3 && !q.passes && !q.cp && q.dead <= 1 && q.lm === 'arch'), nm + ' 应是出口地图：守关 1 只、支路 0–1 只、2–3 座桥、石门：' + J(L.filter((q) => !(q.exit && q.gate === 1))));
+    }
+    assert(C.every((q) => !q.exit && q.minis === 0 && q.passes === 1 && !q.cp && q.dead <= 1 && q.lm.indexOf('spire') >= 0), '炉口关应是首领地图：崖壁 1 个关口、烬塔、没有小首领 / 路标石：' + J(C));
+    assert(A.every((q) => q.area >= 8500 && q.area <= 14000) && B.every((q) => q.area >= 9500 && q.area <= 15500) && C.every((q) => q.area >= 5000 && q.area <= 10000), // 30 个种子实测：9939–12375 / 11093–13860 / 6208–8329
+      '面积不在范围里：' + [A, B, C].map((L) => L.map((q) => q.area).join(',')).join(' | '));
     assert(r.hash[0] === r.hash[1], '同一种子的布局哈希应相同：' + r.hash.join(' / '));
-    return '面积 ' + Math.min(...r.area) + '–' + Math.max(...r.area) + ' m²，桥 ' + r.bridges.join('');
+    const rg = (L) => Math.min(...L.map((q) => q.area)) + '–' + Math.max(...L.map((q) => q.area));
+    return '面积 熔岩原 ' + rg(A) + ' / 焦木村 ' + rg(B) + ' / 炉口关 ' + rg(C) + ' m²；支路小首领 ' + A.concat(B).filter((q) => q.minis === 2).length + ' / 24';
   });
   await step('开放式地图：怪群懒生成——瞬移过去和绕路走过去刷出来的同一群一模一样；刷怪不取全局随机数、建模型不取模拟随机数、Math.random 都换回来了', async () => {
     const r = await ev(() => {
@@ -24009,7 +24211,7 @@ async function mainBody() {
     assert(r.order, '刷出来的怪应按建区顺序排在怪物列表里：' + JSON.stringify(r));
     return '计划 ' + r.planned + ' 只，进区刷 ' + r.atEntry + ' 只；最远一群 ' + r.far + ' m，绕路 ' + r.steps + ' 步';
   });
-  await step('开放式地图：起点 → 主路线 → 首领走一遍——一路能走，首领在场地里醒，打死后开传送门，主线第 1 步完成', async () => {
+  await step('开放式地图：炉口关（首领那一片）起点 → 主路线 → 首领走一遍——一路能走，首领在场地里醒，打死后开传送门，主线第 1 步完成', async () => {
     const r = await ev(() => {
       G.debug.hold(true);
       const W = G.world, P = G.player, S = G.state, god0 = !!P.god;
@@ -24019,7 +24221,7 @@ async function mainBody() {
       try {
         G.save.quest = { n: 0, off: false, told: {} }; // 主线从第 1 步开始（前面的步骤可能已经走远了），跑完还原
         G.debug.zoneSeed(20251128);
-        G.enterZone(0, 0);
+        G.enterZone(0, 0, undefined, 'boss'); // map-big：首领在灰烬荒原的第 3 片（炉口关）
         const z = S.zone, route = W.openRouteLine(), q0 = G.save.quest.n;
         out.open = !!z.spec.open;
         let steps = 0;
@@ -24070,6 +24272,216 @@ async function mainBody() {
     assert(r.quest[1] > r.quest[0], '主线第 1 步应完成：' + JSON.stringify(r));
     return r.steps + ' 步（' + Math.round(r.steps / 60) + ' 秒）走到首领';
   });
+  // map-big：小首领（spec.open.minis，名册 G.MINI_BOSS）。走到 45 m 内才刷，刷的时候 Math.random 换成场子自己的种子序列（种子在布局里），
+  // 建模型取画面随机数；拴在场子那一格里；击败照常走精英的掉落表，另外必定一件稀有（物品等级 = 它的等级）
+  await step('开放式地图：小首领——走近才刷、刷的时候不取全局随机数，换一串全局随机数进区刷出来也一模一样；拴在场子里；击败掉精英的东西外加必定一件稀有（物品等级 = 它的等级），场子记为打完', async () => {
+    const r = await ev(() => {
+      G.debug.hold(true);
+      const W = G.world, P = G.player, S = G.state, god0 = !!P.god;
+      G.debug.god(true);
+      const mk = (a) => () => {
+        a = (a + 0x6d2b79f5) >>> 0;
+        let t = a;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+      const orig = Math.random;
+      let cnt = 0;
+      const enter = (rs) => {
+        const base = mk(rs);
+        Math.random = () => (cnt++, base());
+        G.debug.zoneSeed(20251128);
+        G.enterZone(0, 0);
+      };
+      const snap = (e) => [e.type, e.name, +e.x.toFixed(3), +e.z.toFixed(3), e.level, e.maxHp, +e.dmg.toFixed(4), +e.r.toFixed(3), e.title, +e.ang.toFixed(5)].join(':');
+      const out = {};
+      try {
+        enter(4711);
+        const MZ = W.openMinis, q = MZ.list[0], m = q.m;
+        out.n = MZ.list.length;
+        out.gate = !!m.gate; // 守关的排在第一个
+        out.atEntry = !!q.e;
+        // 走到 40 m（場子外）：下一步刷出来
+        const a0 = Math.atan2(S.zone.start.x - m.x, S.zone.start.z - m.z);
+        const far = T.spotNear(m.x, m.z, 40, a0, [36, 44]);
+        T.tp(far.x, far.z);
+        const c0 = cnt, v0 = W.openLazy.stats.vis, f0 = W.openLazy.stats.restoreFail;
+        W.openSpawnMinis.call(null); // 直接走刷怪那一段，数全局随机数（tick 本身会取）
+        out.draws = cnt - c0;
+        out.vis = W.openLazy.stats.vis - v0;
+        out.restoreFail = W.openLazy.stats.restoreFail - f0;
+        const A = snap(q.e);
+        // 第二次：另一串全局随机数，走过去（tick 里刷）
+        enter(99991);
+        const q2 = W.openMinis.list[0];
+        T.tp(far.x, far.z);
+        for (let i = 0; i < 3 && !q2.e; i++) G.tick(1 / 60);
+        out.same = !!q2.e && snap(q2.e) === A;
+        out.spawnD = Math.round(Math.hypot(far.x - m.x, far.z - m.z));
+        // 拴绳：叫醒它，玩家站到场子外面（另一个房间、离它 14–24 m），走 6 秒：它一直在自己那一格里（或门口 3 m 内）
+        const e = q2.e;
+        e.awake = e.wasAwake = true;
+        let spot = null;
+        for (let k = 0; k < 48 && !spot; k++) {
+          const a = (k / 48) * Math.PI * 2, d = 14 + (k % 3) * 4, x = m.x + Math.sin(a) * d, z = m.z + Math.cos(a) * d;
+          if (W.walkable(x, z, 0.6) && W.roomAt(x, z) !== m.room && W.roomAt(x, z) >= 0) spot = { x, z };
+        }
+        out.spot = !!spot;
+        let outside = 0, maxD = 0;
+        const doors = S.zone.links.filter((l) => l.a === m.room || l.b === m.room).map((l) => l.door);
+        if (spot) {
+          T.tp(spot.x, spot.z);
+          for (let i = 0; i < 360; i++) {
+            G.tick(1 / 60);
+            const inRoom = W.roomAt(e.x, e.z) === m.room || doors.some((d) => Math.hypot(d.x - e.x, d.z - e.z) <= 3);
+            if (!inRoom) outside++;
+            maxD = Math.max(maxD, Math.hypot(e.x - m.x, e.z - m.z));
+          }
+        }
+        out.outside = outside;
+        out.maxD = Math.round(maxD * 10) / 10;
+        // 击败：精英掉落表 + 必定一件稀有，物品等级都是它的等级
+        const l0 = S.loot.length, k0 = W.openMinis.stats.killed;
+        G.killEnemy(e);
+        G.debug.step(0.5);
+        const items = S.loot.slice(l0).filter((l) => l.kind === 'item').map((l) => l.data);
+        out.items = items.length;
+        out.rare = items.filter((it) => it.rarity >= 2).length;
+        out.ilvl = items.every((it) => it.ilvl === Math.max(1, e.level));
+        out.done = q2.done && W.openMinis.stats.killed === k0 + 1;
+        out.name = q2.def.name;
+        for (const l of S.loot.slice(l0)) W.removeMesh(l.mesh);
+        S.loot.length = l0;
+      } finally {
+        Math.random = orig;
+        G.debug.god(god0);
+        G.debug.zoneSeed(null);
+        G.enterZone(0, 0);
+      }
+      out.restored = Math.random === orig;
+      return out;
+    });
+    assert(r.n >= 1 && r.n <= 2 && r.gate && !r.atEntry, '熔岩原应有守关的小首领（另有支路上的 0–1 只），进区时不刷：' + JSON.stringify(r));
+    assert(r.draws === 0 && r.vis === 0 && r.restoreFail === 0 && r.restored, '刷小首领不该取全局随机数 / 画面代码不该取 Math.random：' + JSON.stringify(r));
+    assert(r.same, '换一串全局随机数刷出来的小首领应一模一样：' + JSON.stringify(r));
+    assert(r.spot && r.outside === 0, '小首领应拴在自己的场子里：' + JSON.stringify(r));
+    assert(r.items >= 2 && r.rare >= 1 && r.ilvl && r.done, '击败应掉精英的东西 + 必定一件稀有（物品等级 = 它的等级），场子记为打完：' + JSON.stringify(r));
+    return r.name + '：' + r.spawnD + ' m 刷出，拴绳内最远 ' + r.maxD + ' m，掉 ' + r.items + ' 件（稀有 ' + r.rare + '）';
+  });
+  // map-big：出口（spec.exit）。守关的小首领倒下前出口广场空着；倒下后中间开传送门，走进去到下一片（同一层、同一次的印）；
+  // 下一片去过以后（路标石亮了）再进这一片，出口一进来就开着；倒下回这一片的入口
+  await step('开放式地图：出口——守关的小首领倒下前出口封着，倒下后出口广场开传送门、走进去到焦木村；焦木村去过以后再进熔岩原出口直接开着；倒下回这一片的入口', async () => {
+    const r = await ev(() => {
+      G.debug.hold(true);
+      const W = G.world, P = G.player, S = G.state, god0 = !!P.god, out = {};
+      const save0 = { wp: JSON.stringify(G.save.wp), cleared: G.save.cleared.ash, lastArea: G.save.lastArea };
+      try {
+        G.save.wp = { ash: 1 };
+        delete G.save.cleared.ash;
+        G.debug.god(true);
+        G.debug.zoneSeed(20251128);
+        G.enterZone(0, 0, undefined, 0);
+        const z = S.zone;
+        out.name = z.def.areaName;
+        out.exit = !!z.spec.exit;
+        out.boss = !!S.boss;
+        out.closed = !S.portal;
+        // 倒下：回这一片的入口
+        T.tp(z.arena.x, z.arena.z - 20);
+        P.god = false;
+        P.iframe = 0;
+        G.hurtPlayer(1e7, 'phys', null);
+        G.debug.step(2.2);
+        out.respawn = Math.round(Math.hypot(P.x - z.start.x, P.z - z.start.z) * 10) / 10;
+        G.debug.god(true);
+        // 打倒守关的：开传送门
+        W.openSpawnMinis();
+        const q = W.openMinis.list.find((k) => k.m.gate);
+        out.gateName = q && q.def.name;
+        G.killEnemy(q.e);
+        G.debug.step(0.2);
+        out.open = !!S.portal && !!S.portal.to && S.portal.to.area === 1;
+        out.at = S.portal ? Math.round(Math.hypot(S.portal.x - z.arena.x, S.portal.z - z.arena.z) * 10) / 10 : -1;
+        const run0 = G.save.run && G.save.run.seq;
+        T.tp(S.portal.x + 4, S.portal.z);
+        G.tick(1 / 60);
+        T.tp(S.portal.x, S.portal.z);
+        G.tick(1 / 60);
+        out.next = [S.zoneIdx, S.area, S.zone.def.areaName, G.save.wp.ash, G.save.lastArea];
+        out.sameRun = !!G.save.run && G.save.run.seq === run0;
+        out.boss2 = !!S.boss;
+        // 再进熔岩原：焦木村已经去过，出口直接开着
+        G.enterZone(0, 0, undefined, 0);
+        out.openAgain = !!S.portal;
+      } finally {
+        G.save.wp = JSON.parse(save0.wp);
+        if (save0.cleared === undefined) delete G.save.cleared.ash;
+        else G.save.cleared.ash = save0.cleared;
+        G.save.lastArea = save0.lastArea;
+        P.dead = false;
+        G.debug.god(god0);
+        G.debug.zoneSeed(null);
+        G.enterZone(0, 0);
+      }
+      return out;
+    });
+    assert(r.name === '熔岩原' && r.exit && !r.boss && r.closed, '熔岩原应是没有首领的出口地图，出口一开始封着：' + JSON.stringify(r));
+    assert(r.respawn <= 1, '倒下应回这一片的入口：' + JSON.stringify(r));
+    assert(r.open && r.at <= 0.5, '守关的倒下后出口广场中间应开去第 2 片的传送门：' + JSON.stringify(r));
+    assert(r.next[0] === 0 && r.next[1] === 1 && r.next[2] === '焦木村' && r.next[3] === 3 && r.next[4] === 1 && r.sameRun && !r.boss2, '走进传送门应到焦木村（同一次的印），去过的地点记上：' + JSON.stringify(r));
+    assert(r.openAgain, '焦木村去过以后再进熔岩原，出口应直接开着：' + JSON.stringify(r));
+    return '守关「' + r.gateName + '」倒下 → 传送门 → ' + r.next[2] + '；去过的地点 ' + r.next[3];
+  });
+  // map-big：世界结构版本 wv 2（区域 / 地点）。test/fixtures/save-oldworld-z3.json 是改版之前的代码生成的老格式存档（没有 wv）：
+  // 12 级、打通灰烬荒原 / 霜骨沼泽、上次在雷鸣遗迹、主线第 6 步。读进来一次性平移、不提示；不认识的 wv（以后的版本）按坏档处理（新角色）
+  await step('存档（世界结构 wv 2）：老格式存档一次性平移——角色 / 装备 / 宝石 / 技能 / 通货 / 通关 / 主线原样，灰烬荒原三片全亮、回雷鸣遗迹，地图上亮着；存回去带 wv 2；不认识的 wv 当坏档开新角色', async () => {
+    const KEY = 'cinder-abyss-save-v1';
+    const fix = readFileSync(new URL('./fixtures/save-oldworld-z3.json', import.meta.url), 'utf8');
+    // 新开一个浏览器：前面的步骤在这个页面上装过「存储不可用」的初始化脚本（下一步「?openmap=0」也是新开的）
+    if (browser) await browser.close().catch(() => {});
+    ({ browser, page, errors } = await launch({ width: 1280, height: 800 }));
+    await install();
+    const save0 = await ev((KEY) => localStorage.getItem(KEY), KEY);
+    const load = async (txt) => {
+      await ev(([KEY, s]) => {
+        G.holdSave(true);
+        localStorage.setItem(KEY, s);
+      }, [KEY, txt]);
+      await page.goto(GAME_URL, { timeout: 90000 });
+      await install();
+    };
+    let r, bad;
+    try {
+      await load(fix);
+      r = await ev((fixTxt) => {
+        const f = JSON.parse(fixTxt), s = G.save, st = G.state;
+        const diff = ['level', 'equip', 'bag', 'skills', 'sockets', 'bar', 'cur', 'cleared', 'bossKills', 'passives', 'tier', 'maxTier', 'lastZone'].filter((k) => JSON.stringify(s[k]) !== JSON.stringify(f[k]));
+        G.persist();
+        let back = false;
+        for (let i = 0; i < localStorage.length; i++) {
+          const v = localStorage.getItem(localStorage.key(i));
+          if (v && v.indexOf('"cleared"') >= 0 && v.indexOf('"wv":2') >= 0 && v.indexOf('"lastArea":0') >= 0) back = true;
+        }
+        G.ui.open('map');
+        const lit = document.querySelectorAll('.wm-node.lit[data-key^="0:"]').length;
+        G.ui.close();
+        return { fixWv: 'wv' in f, wv: s.wv, wp: s.wp, lastArea: s.lastArea, zone: st.zoneIdx, area: st.area | 0, diff, quest: [s.quest.n, f.quest.n], back, lit, notice: document.querySelectorAll('.toast').length };
+      }, fix);
+      const b = JSON.parse(fix);
+      b.wv = 3;
+      await load(JSON.stringify(b));
+      bad = await ev(() => ({ level: G.save.level, cleared: Object.keys(G.save.cleared).length, wv: G.save.wv, zone: G.state.zoneIdx }));
+    } finally {
+      await load(save0);
+    }
+    assert(!r.fixWv && r.wv === 2, '夹具应是老格式（没有 wv），读进来是 wv 2：' + JSON.stringify(r));
+    assert(!r.diff.length && r.quest[0] === r.quest[1], '角色、装备、宝石、技能、通货、通关、主线应原样：' + JSON.stringify(r));
+    assert(r.wp.ash === 7 && r.lastArea === 0 && r.zone === 2 && r.area === 0 && r.lit === 3, '灰烬荒原三片应全亮、回雷鸣遗迹：' + JSON.stringify(r));
+    assert(r.back, '存回去应带 wv 2 / lastArea：' + JSON.stringify(r));
+    assert(bad.level === 1 && bad.cleared === 0 && bad.wv === 2 && bad.zone === 0, '不认识的 wv 应按坏档开新角色：' + JSON.stringify(bad));
+    return '平移：wp ' + JSON.stringify(r.wp) + '，回第 ' + (r.zone + 1) + ' 区；wv 3 → 新角色';
+  });
   await step('开放式地图：?openmap=0 关掉——不加载 openmap.js，第 1 区回到原来的房间 + 走廊布局（熔岩河、浅滩），文案换回「沿路」', async () => {
     if (browser) await browser.close().catch(() => {});
     ({ browser, page, errors } = await launch({ width: 1280, height: 800, url: GAME_URL + '?openmap=0' }));
@@ -24090,6 +24502,39 @@ async function mainBody() {
     assert(r.l1 === '沿路走到荒原尽头', '?openmap=0 的主线文案应是原来的：' + r.l1);
     assert(d.flag && d.open, '不带参数应是开放式地图：' + JSON.stringify(d));
     return '关掉：原来的布局；默认：开放式地图';
+  });
+  await step('世界地图底图：启动时不请求，第一次打开地图才载（webp，铺满地图框，区域底变成半透明）；重画地图沿用同一张图；换页 / 关掉面板放掉（src 换成 1×1 GIF），再开再载', async () => {
+    if (browser) await browser.close().catch(() => {});
+    ({ browser, page, errors } = await launch({ width: 1280, height: 800 }));
+    await install();
+    const reqs = () => ev(() => performance.getEntriesByType('resource').filter((e) => /assets\/ui\/worldmap\.webp/.test(e.name)).length);
+    const boot = await reqs();
+    const st0 = await ev(() => G.ui.wmBgState());
+    await ev(() => { G.debug.hold(true); G.ui.open('map'); });
+    await until(() => G.ui.wmBgState().w > 1 && document.querySelector('.wmap.has-bg'), null, 30000);
+    const a = await ev(() => {
+      // 量布局尺寸（offset / client），不量 getBoundingClientRect：面板打开时有一小段缩放动画（scale 0.99）
+      const wm = document.querySelector('.wmap'), im = wm.querySelector('.wm-bg'), r = { width: im.offsetWidth, height: im.offsetHeight };
+      im.__mark = 1;
+      const ell = wm.querySelector('.wm-reg:not(.locked) ellipse');
+      // 重画前先量（重画以后这个框就换掉了）
+      const cw = wm.clientWidth, ch = wm.clientHeight, fill = getComputedStyle(ell).fillOpacity;
+      // 重画：点另一个地点（桌面右边换卡片，地图整页重画）
+      const n = [...document.querySelectorAll('.wm-node')].find((b) => !b.classList.contains('sel'));
+      n.click();
+      const im2 = document.querySelector('.wmap .wm-bg');
+      return { st: G.ui.wmBgState(), nw: im.naturalWidth, nh: im.naturalHeight, w: r.width, h: r.height, cw, ch, fill, same: !!(im2 && im2.__mark), one: document.querySelectorAll('.wm-bg').length };
+    });
+    const opened = await reqs();
+    const b = await ev(() => { G.ui.open('inv'); const x = G.ui.wmBgState(); G.ui.open('map'); const y = G.ui.wmBgState(); G.ui.close(); const z = G.ui.wmBgState(); return { inv: x, map: y, closed: z }; });
+    assert(boot === 0 && !st0.made, '启动时不应请求底图：' + JSON.stringify({ boot, st0 }));
+    assert(a.st.on && a.st.inDom && a.nw === 1600 && a.nh === 1000 && opened >= 1, '打开地图应载好底图（1600×1000 webp）：' + JSON.stringify(a) + ' 请求 ' + opened);
+    assert(Math.abs(a.w - a.cw) <= 1 && Math.abs(a.h - a.ch) <= 1, '底图应铺满地图框（和 SVG 一样拉伸）：' + JSON.stringify(a));
+    assert(+a.fill < 0.5, '有底图时区域底应是半透明的：' + a.fill);
+    assert(a.same && a.one === 1, '重画地图应沿用同一张图：' + JSON.stringify(a));
+    assert(!b.inv.on && !b.inv.inDom && /^data:image\/gif/.test(b.inv.src), '换到别的页应放掉底图：' + JSON.stringify(b.inv));
+    assert(b.map.on && b.map.inDom && !b.closed.on && !b.closed.inDom && /^data:image\/gif/.test(b.closed.src), '再开再载、关掉放掉：' + JSON.stringify(b));
+    return '启动 0 次请求；打开 ' + a.nw + '×' + a.nh + '，铺满 ' + Math.round(a.w) + '×' + Math.round(a.h) + '；换页 / 关掉放掉';
   });
 
   await step('区域 frost 布局：20 个种子都通过校验 + 进区刷怪正常 + 首领门外重生；浅水 / 裂开的薄冰减速，薄冰有预警；深水挡人不挡子弹', async () => {
@@ -25111,7 +25556,7 @@ async function d2b2Steps() {
         out.stun = mx.map((v) => +v.toFixed(2));
         out.hit = ms.map((x) => (x.maxHp - x.hp > 0 ? 1 : 0)).join('');
         G.clearEnemies();
-        G.enterZone(0, 1);
+        G.enterZone(0, 1, undefined, 'boss'); // map-big：首领在灰烬荒原的第 3 片
         D2.wield('huntbow');
         G.debug.god(true);
         const b = S.boss;
@@ -27941,6 +28386,7 @@ async function titleSteps() {
       G.debug.setLevel(12);
       G.save.maxTier = Math.max(1, G.save.maxTier);
       G.save.cleared[G.ZONES[0].id] = 1; // 第二个区域在层级 1 解锁
+      G.save.wp[G.ZONES[0].id] = (1 << G.AREA_N(G.ZONES[0])) - 1; // map-big：通关的区域每片都亮（读档时也这样推算，和内存里的一致）
       G.enterZone(1, 1);
       G.persist();
       return { canon: T.canon(G.save), zone: G.ZONES[1].name, lvl: G.state.zone.level };
@@ -28794,7 +29240,7 @@ async function titleSteps() {
     assert(r.q === '{"n":0,"off":false,"told":{}}' && r.n0 === 0, '新存档的主线应为 n 0：' + r.q);
     await frames(3);
     const v = await ev(() => Object.assign(G.ui.quest(), { box: T.rect('#quest'), vw: innerWidth }));
-    assert(v.on && v.k === '主线 1/11' && v.goal === '穿过荒原找到首领' && v.how === '首领在烬塔下，看小地图上的橙色尖塔', '新存档应显示第 1 步：' + JSON.stringify(v));
+    assert(v.on && v.k === '主线 1/11' && v.goal === '穿过荒原找到首领' && v.how === '打倒出口的守关者，首领在炉口关', '新存档应显示第 1 步：' + JSON.stringify(v));
     assert(v.box.t >= 186 && v.box.r <= v.vw && v.box.r >= v.vw - 20 && v.box.w <= 210, '追踪条应在右上小地图正下方（top ≥ 186、贴右边、宽 ≤ 210）：' + JSON.stringify(v.box));
     // 收起：开场卡片、面板（body.panel-open）、暂停菜单
     const hid = {};
@@ -28818,6 +29264,8 @@ async function titleSteps() {
     const g = await ev(() => {
       G.debug.step(1);
       const before = G.questStep();
+      G.enterZone(0, 0, undefined, 'boss'); // map-big：首领场地在灰烬荒原的第 3 片（炉口关）；出口地图的出口广场不算门口
+      G.debug.step(0.1);
       G.debug.tpBoss();
       const near = G.world.nearArena(G.player.x, G.player.z);
       G.debug.step(0.55);
@@ -29146,6 +29594,8 @@ async function titleSteps() {
       raw.tier = 0;
       raw.lastZone = o.zone || 0;
       raw.run = null;
+      raw.wp = o.wp || {}; // map-big：去过的地点跟着进度重置（读档时按通关补上）
+      raw.lastArea = 0;
       localStorage.setItem('cinder-abyss-save-v1', JSON.stringify(raw));
       G.loadSave();
       G.computeStats();
@@ -29154,20 +29604,30 @@ async function titleSteps() {
       G.debug.god(true);
     }, o);
   const isGold = (p) => !!p && p[0] >= 200 && p[1] >= 150 && p[2] <= 120 && p[3] >= 200;
-  await step('小地图：主线目标在截取框外时框边是金色小三角、尖朝目标；关掉「显示主线」后没有（追踪条也收起）；走到首领场地前一间换成套在门上的金色细圈', async () => {
+  // map-big：每片地图（灰烬荒原三片）和各区都比小地图的截取框（172 px ≈ 191 m，贴边夹住）小，主线目标在框外的情形现在走不到了：
+  // 第一段改成量框里的金色细圈（熔岩原，第 1 步指出口前守关的小首领），关掉 / 再打开「显示主线」照旧
+  await step('小地图：主线目标在框里画金色细圈、圈心在目标上（熔岩原：出口前守关的）；关掉「显示主线」后没有（追踪条也收起）、再打开回来；走到首领场地前一间换成套在门上的金色细圈', async () => {
     await qSet({ n: 0 });
     await until(() => !G.world.assetsPending(), null, 60000);
+    // 站到出口前一间（和下面第 2 步同一个位置），守关的在框里；把那一块的迷雾揭开再取色（迷雾本身不是这一步要量的）
+    await ev(() => {
+      const z = G.state.zone, p = z.path, room = z.rooms[p[p.length - 2]];
+      T.tp(room.core.x, room.core.z);
+      const t = G.questTarget();
+      if (t && G.world.openReveal) G.world.openReveal(t.x, t.z);
+    });
     await frames(3);
     const a = await ev(() => {
       const m = G.world.questMark(), t = Object.assign({}, G.questTarget()), P = G.player;
       const pp = G.world.minimapXY(P.x, P.z), tp = G.world.minimapXY(t.x, t.z);
       return { m, t, pp, tp, px: m.on ? G.world.minimapPixel(m.x, m.y) : null, info: G.world.minimapInfo(), q: G.ui.quest().on };
     });
-    assert(a.info.win, '灰烬荒原的小地图应是截取模式（目标才能出框）：' + JSON.stringify(a.info));
-    assert(a.t.kind === 'gate' && a.m.on && a.m.edge, '第 1 步在入口：目标（首领场地门）应在框外、画框边小三角：' + JSON.stringify(a));
-    assert(isGold(a.px), '框边小三角的像素应是金色：' + JSON.stringify(a.px));
-    const dot = (a.m.x - a.pp.x) * (a.tp.x - a.pp.x) + (a.m.y - a.pp.y) * (a.tp.y - a.pp.y);
-    assert(dot > 0, '小三角应在玩家朝目标的那一侧：' + JSON.stringify(a));
+    assert(a.t.kind === 'gate' && a.m.on && !a.m.edge && Math.abs(a.m.x - a.tp.x) < 1 && Math.abs(a.m.y - a.tp.y) < 1, '第 1 步：目标（出口前守关的）在框里应画细圈、圈心在目标上：' + JSON.stringify(a));
+    // 每个方向在半径 5–12 px 上取，留最亮的那一个（细圈 1.5 px 宽、外面一圈黑边；按画面的缩放半径不一定正好落在 9 px 上）
+    const ringA = await ev((m) => [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => [5, 6, 7, 8, 9, 10, 11, 12].map((r) => G.world.minimapPixel(m.x + dx * r, m.y + dy * r)).reduce((a, b) => (b && (!a || b[0] + b[1] > a[0] + a[1]) ? b : a), null)), a.m);
+    // 这一段（map-big 新加的框里细圈）按色相判金色：这个状态下小地图叠加层整体压暗约 1/4（[193,154,59] 是 #ffcc4d × 0.76），亮度门槛用不上，颜色照样是金的
+    const goldish = (p) => !!p && p[0] >= 170 && p[0] > p[1] && p[1] > p[2] && p[2] <= 100 && p[3] >= 200;
+    assert(ringA.filter(goldish).length >= 3, '细圈上应取到金色：' + JSON.stringify(ringA));
     // 设置里的开关（B4a：从地图页挪进设置的「拾取」一组）：点掉
     await openSettings();
     await page.click('#p-view [data-tact="quest"]');
@@ -29183,10 +29643,11 @@ async function titleSteps() {
     await ev(() => G.ui.close());
     await frames(3);
     const c = await ev(() => ({ off: G.save.quest.off, m: G.world.questMark(), q: G.ui.quest().on }));
-    assert(c.off === false && c.m.on && c.m.edge && c.q, '再打开应回来：' + JSON.stringify(c));
-    // 第 2 步（打首领）：站在首领场地前一间，门在框里 → 金色细圈（圆上取一点）
+    assert(c.off === false && c.m.on && c.q, '再打开应回来：' + JSON.stringify(c));
+    // 第 2 步（打首领）：站在首领场地前一间，门在框里 → 金色细圈（圆上取一点）。map-big：首领场地在第 3 片（炉口关）
     await qSet({ n: 1 });
     const d = await ev(() => {
+      G.enterZone(0, 0, undefined, 'boss');
       const z = G.state.zone, p = z.path, room = z.rooms[p[p.length - 2]];
       T.tp(room.core.x, room.core.z);
       return { tp: [G.player.x, G.player.z] };
@@ -29208,13 +29669,14 @@ async function titleSteps() {
     await frames(2);
     const fm = await ev(() => G.world.questMark().on);
     assert(f.awake && !f.tgt && !fm, '首领醒着时不画金色记号：' + JSON.stringify(f));
-    return '框外小三角 ' + a.px.slice(0, 3).join(',') + '，细圈取到金色 ' + e.ring.filter(isGold).length + '/4';
+    return '熔岩原细圈取到金色 ' + ringA.filter(isGold).length + '/4，门上细圈 ' + e.ring.filter(isGold).length + '/4';
   });
 
   await step('主线：进区步传送门在时指传送门（金色细圈套在紫圈外），传送门没了不指；地图页「主线」角标在对的区域卡片上，第 11 步层级「1」按钮上有金点；关掉开关都不画', async () => {
     // 首领倒下 → 第 3 步，传送门在首领处
     await qSet({ n: 1 });
     const a = await ev(() => {
+      G.enterZone(0, 0, undefined, 'boss'); // map-big：首领在灰烬荒原的第 3 片
       G.killEnemy(G.state.boss);
       const pt = G.state.portal;
       T.tp(pt.x, pt.z + 6);
@@ -29223,8 +29685,8 @@ async function titleSteps() {
     await frames(3);
     const am = await ev(() => G.world.questMark());
     assert(a.n === 2 && a.t.kind === 'portal' && a.t.x === a.portal[0] && am.on && !am.edge, '第 3 步应指传送门：' + JSON.stringify({ a, am }));
-    // 重进灰烬荒原：传送门没了 → 不指，追踪条第 3 行「按 M 打开地图选它」
-    await ev(() => G.enterZone(0, 0));
+    // 重进灰烬荒原（首领那一片，首领又在了）：传送门没了 → 不指，追踪条第 3 行「按 M 打开地图选它」
+    await ev(() => G.enterZone(0, 0, undefined, 'boss'));
     await frames(3);
     // 重进区域时素材还在载入，追踪条先藏着、第 3 行要等就绪后才写上：按帧等它写上（最多 120 帧，等不到照样走下面的断言报错）。
     // 原来固定等 3 帧，机器忙时读到空串（和 8d44dd3 的 questReady 同一类）
@@ -29240,10 +29702,11 @@ async function titleSteps() {
         G.save.maxTier = o.maxTier || 0;
         G.ui.open('map');
         await new Promise((res) => requestAnimationFrame(res));
-        const cards = [...document.querySelectorAll('#panel .zone')];
+        // map-big：世界地图上主线要去的地点带金点（q-dot，悬停 / 长按写「主线要去这里」）；按区域序号记
+        const nodes = [...document.querySelectorAll('#panel .wm-node.q-dot')];
         const r = {
-          badge: cards.map((c, i) => (c.querySelector('.z-badge.quest') ? i : -1)).filter((i) => i >= 0),
-          txt: (document.querySelector('#panel .z-badge.quest') || {}).textContent || '',
+          badge: [...new Set(nodes.map((n) => +n.dataset.key.split(':')[0]))],
+          txt: nodes[0] ? ((nodes[0].dataset.tip || '').indexOf('主线') >= 0 ? '主线' : nodes[0].dataset.tip || '') : '',
           dot: [...document.querySelectorAll('#panel .tier.q-dot')].map((b) => b.dataset.tier),
           sw: false,
         };
@@ -29486,6 +29949,7 @@ async function titleSteps() {
     await narrOn(true);
     try {
       await qSet({ n: 1 });
+      await ev(() => G.enterZone(0, 0, undefined, 'boss')); // map-big：首领在灰烬荒原的第 3 片（炉口关）
       await until(() => !G.world.assetsPending(), null, 60000);
       await narrWatch();
       const a = await ev(() => {
@@ -29573,7 +30037,7 @@ async function titleSteps() {
       assert(!a.noNarr && a.told && a.n === 2 && a.nl === 0 && !a.v.on && a.v.queued.length === 0, '刷新后不应再放：' + JSON.stringify(a));
       // 再真打死一次熔渣巨像（已经放过）：不排
       const b = await ev(() => {
-        G.enterZone(0, 0);
+        G.enterZone(0, 0, undefined, 'boss'); // map-big：首领在第 3 片
         G.debug.hold(true);
         G.debug.god(true);
         G.killEnemy(G.state.boss);
@@ -29652,7 +30116,7 @@ async function titleSteps() {
       const b = await ev(() => {
         G.ui.close();
         G.save.seenHelp = G.save.seenStory = true;
-        G.enterZone(0, 0);
+        G.enterZone(0, 0, undefined, 'boss'); // map-big：首领在第 3 片（新角色进去打一次）
         G.debug.hold(true);
         G.debug.god(true);
         return { cur: G.slots.cur(), n: G.questStep(), told: JSON.stringify(G.save.quest.told) };
@@ -30552,10 +31016,10 @@ async function touchSteps() {
     }
     await ev(() => {
       G.ui.open('map');
-      document.querySelector('#panel .zone.zc[data-zone="0"]').click();
+      document.querySelector('#panel .wm-node[data-key="0:0"]').click(); // map-big：世界地图上的地点
     });
     await frames(2);
-    assert(await ev(() => !!document.querySelector('#panel .sheet.zs')), '触屏地图：点区域卡片应出区域卡');
+    assert(await ev(() => !!document.querySelector('#panel .sheet.zs')), '触屏地图：点地点应出区域卡');
     bad = bad.concat(await scan('地图·区域卡'));
     // UI-R B3：天赋页第一次打开的那一行、[?] 的说明、汇总卡、节点卡（触屏点节点出卡片）
     await ev(() => {
@@ -30640,7 +31104,7 @@ async function touchSteps() {
       const tab0 = await tabNow();
       const hd = await ev(() => {
         const body = document.getElementById('panel-body'), b = body.getBoundingClientRect();
-        const tg = Array.from(document.querySelectorAll('#panel button, #panel [data-act], #panel .cell, #panel .eq, #panel [data-tip], #panel .zone')).filter((n) => n.getClientRects().length).map((n) => n.getBoundingClientRect());
+        const tg = Array.from(document.querySelectorAll('#panel button, #panel [data-act], #panel .cell, #panel .eq, #panel [data-tip], #panel .zone, #panel .wm-node')).filter((n) => n.getClientRects().length).map((n) => n.getBoundingClientRect());
         const gap = (x, y, r) => Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom));
         let best = null;
         for (let y = b.top + 3; y < b.bottom - 3; y += 4)
@@ -30682,11 +31146,11 @@ async function touchSteps() {
     await ev(() => G.ui.open('map'));
     await frames(3);
     const zName = await ev(() => G.ZONES[1].name);
-    out.zone = await press('.zone[data-tip="zone:1:0"]');
+    out.zone = await press('.wm-node[data-tip="zone:1:0"]'); // map-big：世界地图上的地点，长按出区域的浮窗
     out.zoneOff = await dismiss();
     // 轻点（不到 450 ms）不出浮窗：按下 120 ms 就松手，松手之后再看（中途去页面里读状态会把按住的时间拖长）
     {
-      const r0 = await ev(() => T.rect('.zone[data-tip="zone:0:0"]'));
+      const r0 = await ev(() => T.rect('.wm-node[data-tip="zone:0:0"]'));
       await touch.press(r0.x, r0.y, 120); // 两个事件的时间戳正好隔 120 ms：机器忙时松手的事件到得再晚也是 120 ms 的轻点
       await frames(2);
       await sleep(600); // 计时器要是还在跑，这时候早该弹出来了
@@ -31490,11 +31954,11 @@ async function touchSteps() {
         await until((t) => !!document.querySelector('[data-act="tier"][data-tier="' + t + '"].on'), tier, 10000);
         const wz = await ev(sealWorst, [tier, 120]);
         await ev((zi) => {
-          const zc = document.querySelector('.zone.zc[data-zone="' + zi + '"]');
+          const zc = document.querySelector('.wm-node[data-key="' + zi + ':0"]'); // map-big：世界地图上的地点
           if (zc) zc.click();
         }, wz.zi);
-        await until((zi) => !!(document.querySelector('.sheet [data-act="enter"]') || document.querySelector('[data-act="enter"][data-zone="' + zi + '"]')), wz.zi, 10000);
-        await ev((zi) => (document.querySelector('.sheet [data-act="enter"]') || document.querySelector('[data-act="enter"][data-zone="' + zi + '"]')).click(), wz.zi);
+        await until(() => !!document.querySelector('.sheet [data-act="enter"], .wm-card [data-act="enter"]'), null, 10000);
+        await ev(() => document.querySelector('.sheet [data-act="enter"], .wm-card [data-act="enter"]').click());
         const ok = await until(() => !!document.querySelector('.seal-pick .seal-card'), null, 10000).then(() => true, () => false);
         if (!ok) bad.push(where + ' 择印面板没打开');
         else {
@@ -32240,8 +32704,8 @@ const UI_PANELS = {
       { id: '地图', go: (D) => D.open('map') },
       { id: '轮回 3', go: async (D) => { await uiMapLate(); await D.open('map'); } },
       { id: '说明', go: async (D) => { await uiMapLate(); await D.open('map'); await D.tap(D.portrait ? '#panel-body [data-act="hint"]' : '#panel-q', '.ui-pop'); } },
-      { id: '区域卡', card: true, only: 'compact', go: async (D) => { await uiMapLate(); await D.open('map'); await D.tap('.zone.zc[data-zone="1"]', '.sheet.zs'); } },
-      { id: '余烛殿', card: true, only: 'compact', go: async (D) => { await uiMapLate(); await D.open('map'); await D.tap('.zone.zc[data-zone="pin"]', '.sheet.zs.pin'); } },
+      { id: '区域卡', card: true, only: 'compact', go: async (D) => { await uiMapLate(); await D.open('map'); await D.tap('.wm-node[data-key="1:0"]', '.sheet.zs'); } },
+      { id: '余烛殿', card: true, only: 'compact', go: async (D) => { await uiMapLate(); await D.open('map'); await D.tap('.wm-node[data-zone="pin"]', '.sheet.zs.pin'); } },
       {
         id: '择印',
         go: async (D) => {
@@ -32249,9 +32713,12 @@ const UI_PANELS = {
           await D.open('map');
           await D.tap('[data-act="tier"][data-tier="1"]', '[data-act="tier"][data-tier="1"].on');
           if (D.compact) {
-            await D.tap('.zone.zc[data-zone="0"]', '.sheet.zs');
+            await D.tap('.wm-node[data-key="0:0"]', '.sheet.zs');
             await D.tap('.sheet [data-act="enter"]', '.seal-pick');
-          } else await D.tap('[data-act="enter"][data-zone="0"]', '.seal-pick');
+          } else {
+            await D.tap('.wm-node[data-key="0:0"]', '.wm-card [data-act="enter"]');
+            await D.tap('.wm-card [data-act="enter"][data-zone="0"]', '.seal-pick');
+          }
         },
       },
     ],

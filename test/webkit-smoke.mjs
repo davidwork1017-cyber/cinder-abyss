@@ -276,7 +276,7 @@ await step('面板布局（UI-R B1 + B4a）：844×340 / 390×844 下背包（�
       ['图鉴', ['char', 'stats'], ['[data-act="sub"][data-sub="codex"]']],
       // UI-R B4a：地图（区域卡片一排、区域卡、说明）、帮助（话题）、暂停菜单 → 设置
       ['地图', ['map'], []],
-      ['区域卡', ['map'], ['.zone.zc[data-zone="1"]'], true],
+      ['区域卡', ['map'], ['.wm-node[data-key="1:0"]'], true], // map-big：世界地图上的地点
       ['地图说明', ['map'], [w <= 600 ? '#panel-body [data-act="hint"]' : '#panel-q']],
       ['帮助', ['help', 'keys'], []],
       ['帮助·武器', ['help', 'keys'], ['[data-act="topic"][data-topic="weapon"]']],
@@ -657,8 +657,9 @@ await step('内存：低档连走五个区三圈（每区打首领、清怪）�
         __upl.max = 0;
         __upl.at = '';
       });
-      for (const zi of [0, 1, 2, 3, 4, 0]) {
-        await ev((zi) => G.enterZone(zi, 0), zi);
+      // map-big：灰烬荒原分三片，每圈走第 1 片（熔岩原）和首领那一片（炉口关），别的区照旧一片
+      for (const [zi, area] of [[0, 0], [0, 'boss'], [1], [2], [3], [4], [0, 0]]) {
+        await ev(([zi, area]) => G.enterZone(zi, 0, undefined, area), [zi, area]);
         await until(() => !G.world.assetsPending() && G.world.gfxInfo().hd, null, 60000);
         if (zi === 3 && !deep) deep = await ev(() => G.world.abyssDeepProbe());
         ups.push(await ev(() => (G.world.zoneUpInfo ? G.world.zoneUpInfo() : null)));
@@ -728,12 +729,12 @@ await step('M2：iPhone 没有震动接口，设置里不显示「震动」；�
     G.ui.open('map');
   });
   await page.waitForTimeout(500);
-  await touch('touchstart', '.zone[data-tip="zone:1:0"]');
+  await touch('touchstart', '.wm-node[data-tip="zone:1:0"]'); // map-big：世界地图上的地点
   // 按住到长按触发（机器忙时 WebKit 一帧几百毫秒，计时器会晚到）再松手
   await until(() => G.touch.state().lp === 'on', null, 5000).catch(() => {});
   await page.waitForTimeout(150);
   const a = await ev(() => ({ tip: getComputedStyle(document.getElementById('tip')).display !== 'none' && document.getElementById('tip').textContent.length > 0, lp: G.touch.state().lp }));
-  await touch('touchend', '.zone[data-tip="zone:1:0"]');
+  await touch('touchend', '.wm-node[data-tip="zone:1:0"]');
   await page.waitForTimeout(300);
   const b = await ev(() => ({ tip: getComputedStyle(document.getElementById('tip')).display !== 'none', lp: G.touch.state().lp }));
   await ev(() => G.ui.close());
@@ -1223,11 +1224,11 @@ await step('连段指示不被按钮挡住（combo-ui）：iPhone 17 Pro 402×87
         await p.waitForSelector('[data-act="tier"][data-tier="' + tier + '"].on', { timeout: 10000 });
         const w = await pev(sealWorst, [tier, 120]);
         await pev((zi) => {
-          const zc = document.querySelector('.zone.zc[data-zone="' + zi + '"]');
+          const zc = document.querySelector('.wm-node[data-key="' + zi + ':0"]'); // map-big：世界地图上的地点
           if (zc) zc.click();
         }, w.zi);
-        await p.waitForSelector('.sheet [data-act="enter"], [data-act="enter"][data-zone="' + w.zi + '"]', { timeout: 10000 });
-        await pev((zi) => (document.querySelector('.sheet [data-act="enter"]') || document.querySelector('[data-act="enter"][data-zone="' + zi + '"]')).click(), w.zi);
+        await p.waitForSelector('.sheet [data-act="enter"], .wm-card [data-act="enter"]', { timeout: 10000 });
+        await pev(() => document.querySelector('.sheet [data-act="enter"], .wm-card [data-act="enter"]').click());
         const okPick = await p.waitForSelector('.seal-pick .seal-card', { timeout: 10000 }).then(() => true, () => false);
         if (!okPick) sealBad.push(where + ' 择印面板没打开');
         else {
