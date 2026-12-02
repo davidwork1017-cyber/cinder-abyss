@@ -11259,9 +11259,9 @@
   // 水晶墙的一簇（高 1、底在 y = 0）：一根主晶柱 + 两根斜出的小柱，墨绿到青的琉璃（不发光：整道墙都发光就和特效抢最亮，只在柱头零星点几颗发光的小晶）
   const riftShardGeo = () =>
     geo('rift/open/shard1', () => toonGradient(bake('rift/open/shard1', [
-      [gOct(1), 0x4e7e76, 0, 0.5, 0, 0.05, 0, 0.04, 0.3, 0.5, 0.3],
-      [gOct(1), 0x355f58, 0.26, 0.3, 0.06, 0.1, 0.5, -0.42, 0.18, 0.32, 0.18],
-      [gOct(1), 0x40706a, -0.22, 0.26, -0.1, -0.15, 1.2, 0.46, 0.16, 0.28, 0.16],
+      [gOct(1), 0x40685f, 0, 0.5, 0, 0.05, 0, 0.04, 0.3, 0.5, 0.3],
+      [gOct(1), 0x2c4e48, 0.26, 0.3, 0.06, 0.1, 0.5, -0.42, 0.18, 0.32, 0.18],
+      [gOct(1), 0x355c57, -0.22, 0.26, -0.1, -0.15, 1.2, 0.46, 0.16, 0.28, 0.16],
     ]).clone(), { bottom: 0x1a2a34, top: 0xffffff, y0: 0, y1: 1 }));
   // 倒下的星骸碑（openmap.js 的 wall / chimney：0.9 m 厚的矮墙）：一块横躺的石板，顶上一道发光的符线
   const riftSlabGeo = () => geo('rift/open/slab', () => toonGradient(bake('rift/open/slab0', [[gBox(1, 1, 1), 0x3a4c4a, 0, 0, 0]]).clone(), { bottom: RIFT_PAL.meteorBot, top: 0xffffff, y0: -0.5, y1: 0.5 }));
@@ -11418,7 +11418,7 @@
     const rockMat = own(makeToonMat({ flat: true, brush: 0.16, brushScale: 0.5 }));
     out.rocks = ctx.instanced(riftMeteorGeo(), rockMat, rocks, true, new T.Color(1, 1, 1));
     out.crys = ctx.instanced(gOct(1), ctx.mats.crystal, crys, false, null);
-    if (shards.length) out.shards = ctx.instanced(riftShardGeo(), own(makeToonMat({ flat: true, brush: 0.12, brushScale: 0.5, emissive: 0x5ef0e0, emissiveIntensity: 0.05 })), shards, true, new T.Color(1, 1, 1));
+    if (shards.length) out.shards = ctx.instanced(riftShardGeo(), own(makeToonMat({ flat: true, brush: 0.12, brushScale: 0.5, emissive: 0x5ef0e0, emissiveIntensity: 0.035 })), shards, true, new T.Color(1, 1, 1));
     if (glows.length) {
       out.glows = ctx.instanced(gQuad(), ctx.mats.glow, glows, false, null);
       if (out.glows) out.glows.renderOrder = 1;

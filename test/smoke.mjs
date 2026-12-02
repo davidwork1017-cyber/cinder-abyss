@@ -14659,6 +14659,7 @@ async function mainBody() {
       out.cnt = { horde: 0, elite: 0 };
       for (let z = 0; z < G.ZONES.length; z++) {
         G.enterZone(z, 0);
+        if (G.spawnAllPlanned) G.spawnAllPlanned(); // 开放式地图的怪群按距离懒生成（p2-rift 起裂谷也是）：先把计划里的全刷出来再核对
         for (const e of G.state.enemies) {
           if (e.isBoss) continue;
           const base = e.def.hp * G.hpScale(e.level);
@@ -26099,6 +26100,10 @@ async function mainBody() {
   });
   // 老存档停在坠星裂谷：没有 wv 的（裂谷还是一张图的时候）和 wv 2 的（只亮着第 1 片）都回坑沿；亮过的片照常回
   await step('坠星裂谷（开放式地图）：老存档停在裂谷——没有 wv 的、wv 2 只亮第 1 片的都回坑沿；存档记着没亮的片也回坑沿，亮过的片照常回', async () => {
+    // 新开一个浏览器：前面「localStorage 不可用」那一步在这个页面上装过存储不可用的初始化脚本（同下面「存档（世界结构 wv 2）」）
+    if (browser) await browser.close().catch(() => {});
+    ({ browser, page, errors } = await launch({ width: 1280, height: 800 }));
+    await install();
     const r = await ev((KEY) => {
       G.persist();
       const keep = localStorage.getItem(KEY), out = {};
@@ -28041,13 +28046,15 @@ async function itemLevelSteps() {
     await loadRaw((raw) => { raw.level = 1; });
     const rows = [];
     const plan = [];
-    for (let t = 0; t < 3; t++) for (let z = 0; z < 5; z++) plan.push([z, t]);
+    // 分片的区域（区域重做 P2）每片都清、首领那一片最后（p2-rift 起五个区都分片：只清第 1 片就一个首领都打不到，角色比正常玩落后 5–6 级）
+    const NA = await ev(() => G.ZONES.slice(0, 5).map((d) => (G.areasOf ? G.areasOf(d).length : 1)));
+    for (let t = 0; t < 3; t++) for (let z = 0; z < 5; z++) for (let a = 0; a < NA[z]; a++) plan.push([z, t, NA[z] > 1 ? a : undefined]);
     plan.push([0, 3]);
-    for (const [z, t] of plan) {
-      const row = await ev(([z, t]) => {
+    for (const [z, t, a] of plan) {
+      const row = await ev(([z, t, a]) => {
         if (G.lvlFree) return { free: true };
         G.debug.god(true);
-        G.enterZone(z, t);
+        G.enterZone(z, t, undefined, a);
         if (G.spawnAllPlanned) G.spawnAllPlanned(); // 开放式地图的怪群是走近才刷的：先全刷出来，每一片的怪都打到（不然只打到起点附近那几群，掉落件数看运气）
         const S = G.save, orig = G.spawnLoot;
         const o = { zl: G.state.zone.level, t, entry: S.level, n: 0, minMargin: 99, bad: [] };
@@ -28077,7 +28084,7 @@ async function itemLevelSteps() {
         S.bag.length = 0;
         o.exit = S.level;
         return o;
-      }, [z, t]);
+      }, [z, t, a]);
       assert(!row.free, '这一步不该开着 lvlFree');
       rows.push(row);
     }
@@ -31821,6 +31828,7 @@ async function titleSteps() {
     await narrOn(true);
     try {
       await qSet({ n: 9, cleared: { ash: 0, frost: 0, storm: 0, abyss: 0 }, zone: 4 });
+      await ev(() => { G.enterZone(4, 0, undefined, 'boss'); G.debug.hold(true); G.debug.god(true); }); // p2-rift：裂谷分片后首领在第 3 片（坑底）
       await until(() => !G.world.assetsPending(), null, 90000);
       await narrWatch();
       const a = await ev(() => {
