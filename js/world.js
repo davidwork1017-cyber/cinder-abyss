@@ -21846,7 +21846,11 @@
     ent.fadeT = ent.fadeDur = 0;
     ent.coreK = 1;
     ent.meshBody.geometry = r.geoBody;
-    if (ent.meshGlow) ent.meshGlow.geometry = r.geoGlow;
+    // 借着游魂外观的新怪：游魂有发光层，换上的新模型（溺骨者 / 冰壳蟾这些）可能没有（geoGlow 为空），发光层换成空几何体并藏起来（几何体为 null 时视锥剔除会报错）
+    if (ent.meshGlow) {
+      ent.meshGlow.geometry = r.geoGlow || new T.BufferGeometry();
+      ent.meshGlow.visible = !!r.geoGlow;
+    }
     if (r.map) bossMapOn(ent.bodyMat, r.map); // ai3d-golem：带贴图的首领包
     for (const m of [ent.bodyMat, ent.glowMat, ent.depthMat]) {
       m.defines.SKIN4 = 1;
