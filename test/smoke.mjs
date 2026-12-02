@@ -32191,7 +32191,7 @@ async function touchSteps() {
       const want = await ev(() => G.ZONES.reduce((n, z) => n + G.areasOf(z).length, 0));
       assert(keys.length === want, tag + '：地图上的地点数应等于各区域的片数之和 ' + want + '：' + keys.join(' '));
       const base = new Set((await look()).over); // 卡片关着、铺满时就叠着的（原来的排版，不算）
-      const bad = [], all = [], miss = [], over = new Set(), sqs = new Set();
+      const bad = [], all = [], miss = [], over = new Set(), sqs = new Set(), byEdge = {};
       let sq = 0, tight = 0;
       for (const k of keys) {
         await ev((k) => document.querySelector('#panel .wm-node[data-key="' + k + '"]').click(), k);
@@ -32210,6 +32210,9 @@ async function touchSteps() {
         const hit = (a, b) => a && b && a[0] < b[2] - 1 && a[2] > b[0] + 1 && a[1] < b[3] - 1 && a[3] > b[1] + 1;
         if (r.sq.join() !== '0px,0px') sq++;
         sqs.add(r.sq.join());
+        // 收窄的量只跟卡片的边走（横屏卡片整高、边不变；竖屏卡片高矮跟内容走），和选了哪个地点无关
+        const edge = r.sheet ? (r.sq[0] !== '0px' || w > h || rot ? 'x' + r.sheet[0] + ',' + r.sheet[1] : 'y' + r.sheet[1] + ',' + r.sheet[3]) : '-';
+        (byEdge[edge] = byEdge[edge] || new Set()).add(r.sq.join());
         if (!r.sheet || !r.sel || !inside(r.dot, r.map) || hit(r.dot, r.sheet) || (r.name && (!inside(r.name, r.map) || hit(r.name, r.sheet)))) bad.push(k + ' ' + JSON.stringify(r));
         // wm-all：卡片开着（选中 k）时，所有地点都露着、点得到，没有新添的重叠
         const L = await look();
@@ -32227,9 +32230,11 @@ async function touchSteps() {
       assert(!all.length, tag + '：区域卡开着时有地点 / 区域名被卡片盖住或出了地图框：' + all.slice(0, 3).join(' | '));
       assert(!miss.length, tag + '：区域卡开着时在地点中心按下去没打到那个地点（点不到）：' + miss.slice(0, 3).join(' | '));
       assert(!over.size, tag + '：收窄以后新添了重叠：' + [...over].slice(0, 3).join(' | '));
-      assert(sqs.size === 1, tag + '：换地点时地图收窄的量应不变：' + [...sqs].join(' / '));
+      const jump = Object.entries(byEdge).filter(([, v]) => v.size > 1);
+      assert(!jump.length, tag + '：卡片的边没变、只换了地点，地图收窄的量应不变：' + jump.map(([e, v]) => e + ' → ' + [...v].join(' / ')).join(' | '));
+      if (w > h || rot) assert(sqs.size === 1, tag + '：横屏卡片整高，换地点时地图收窄的量应不变：' + [...sqs].join(' / '));
       assert(!back.sheet && back.sq === '0px,0px', tag + '：点卡片的 ✕ 应收起卡片、地图放回铺满：' + JSON.stringify(back));
-      out.push(tag + ' ' + keys.length + ' 个地点、收窄 ' + [...sqs][0] + (tight ? '、字收 ' + tight + ' 级' : '') + (base.size ? '（原来就叠着 ' + base.size + ' 处）' : ''));
+      out.push(tag + ' ' + keys.length + ' 个地点、收窄 ' + [...sqs].join(' / ') + (tight ? '、字收 ' + tight + ' 级' : '') + (base.size ? '（原来就叠着 ' + base.size + ' 处）' : ''));
     }
     return out.join('；');
   });
