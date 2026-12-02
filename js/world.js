@@ -3676,16 +3676,25 @@
     // sd 自己不超过 130 万格）：两张加起来还在 6.4 MB 以内。别的区不受影响
     const cellsAt = (hh) => ((pr.x1 - pr.x0) / hh + 1) * ((pr.z1 - pr.z0) / hh + 1);
     let hs = 0;
-    if (spec.shotSplit && pr.hasShotCut && !pr.outsideShot && cellsAt(h) > 800000 && cellsAt(h) <= 1300000) hs = h * 2;
+    // 区域外面透弹（虚空 / 水 / 熔岩，pr.outsideShot）的大开放图也一样：sdShot 那张（整片 SD_HI 减去不透弹的挖空）放到 2 倍格距
+    if (spec.shotSplit && pr.hasShotCut && cellsAt(h) > 800000 && cellsAt(h) <= 1300000) hs = h * 2;
     else while (cellsAt(h) > (pr.hasShotCut ? 800000 : 1600000)) h *= 2;
     const x0 = pr.x0, z0 = pr.z0;
     const nx = Math.ceil((pr.x1 - x0) / h) + 1, nz = Math.ceil((pr.z1 - z0) / h) + 1;
     let shotG = null;
     const sd = new Float32Array(nx * nz).fill(SD_LO);
     for (const r of pr.rp) stampMax(sd, nx, nz, x0, z0, h, r.p, r.box, 4);
-    let sdShot = sd, nsDone = false;
+    let sdShot = sd, nsDone = false, shotOwn = false;
     if (pr.hasShotCut) {
-      if (pr.outsideShot) {
+      if (pr.outsideShot && hs) {
+        // 区域外面透弹、格数又超了（shotSplit）：粗一倍的网格整片 SD_HI，只盖不透弹的挖空（格点上和细网格逐点相同）；
+        // 细网格 sd 的挖空照旧在最后一起盖（nsDone 不设）
+        shotOwn = true;
+        const snx = Math.ceil((pr.x1 - x0) / hs) + 1, snz = Math.ceil((pr.z1 - z0) / hs) + 1;
+        sdShot = new Float32Array(snx * snz).fill(SD_HI);
+        for (const c of pr.cp) if (!c.shot) stampCut(sdShot, snx, snz, x0, z0, hs, c.p, c.box);
+        shotG = { x0, z0, nx: snx, nz: snz, h: hs, inv: 1 / hs, band: hs * Math.SQRT1_2 * pr.lip + 0.01 };
+      } else if (pr.outsideShot) {
         // 区域外面是虚空 / 水 / 熔岩：只有实心的挖空挡子弹
         sdShot = new Float32Array(nx * nz).fill(SD_HI);
       } else {
@@ -3713,7 +3722,7 @@
           for (const c of pr.cp) if (c.shot) stampMax(sdShot, nx, nz, x0, z0, h, c.p, c.box, 4);
         }
       }
-      if (!nsDone) for (const c of pr.cp) if (!c.shot) stampCut(sdShot, nx, nz, x0, z0, h, c.p, c.box);
+      if (!nsDone && !shotOwn) for (const c of pr.cp) if (!c.shot) stampCut(sdShot, nx, nz, x0, z0, h, c.p, c.box);
     }
     for (const c of pr.cp) if (!nsDone || c.shot) stampCut(sd, nx, nz, x0, z0, h, c.p, c.box);
     const tSd = performance.now();

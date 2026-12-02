@@ -73,6 +73,14 @@
     // rift（P2）
   };
   W.openBarKinds = BAR_KINDS;
+  // 材质的配置值（cfg.outside / cfg.jagMat）：写 MAT 的名字（'WATER'）或数字都行；没写用 d
+  const matOf = (v, d) => {
+    if (v == null) return d;
+    const m = typeof v === 'string' ? MAT[v] : v;
+    if (typeof m !== 'number') throw new Error('开放式地图：不认识的材质 ' + v);
+    return m;
+  };
+  W.openMatOf = matOf;
   const barK = (B) => {
     const K = BAR_KINDS[B.kind];
     if (!K) throw new Error('开放式地图：不认识的屏障种类 ' + B.kind);
@@ -553,6 +561,8 @@
     // 出口地图（C.exit）：场地换成一个小的出口广场（半径 exitR），守关的小首领倒下后中间开传送门
     const arenaR = C.exit ? C.exitR || 9 : C.arenaR;
     const arenaC = v2(amx, Z1 + 9 + arenaR - 1);
+    // cfg.jagMat：岩台 / 场地边咬进来的圆块和四角的大圆块用什么材质（缺省岩壁；区域外面是水 / 虚空的区写成和外面一样，边线就是水岸 / 崖边）
+    const jagMat = matOf(C.jagMat, MAT.ROCK);
     const avoidJag = (x, z, m) => Math.hypot(x - start.x, z - start.z) < C.startR + 6 + m || (Math.abs(x - amx) < 9 + m && z > Z1 - 10) || feats.some((f) => (f.kind === 'bridge' || f.kind === 'pass') && Math.hypot(f.x - x, f.z - z) < 7 + m + (f.kind === 'pass' ? 3 : 0));
     const phase = rnd(0, 100);
     // 岩台和场地边：一串圆形岩块咬进可走格子 1.5–4 m（打破 Voronoi 的直边）
@@ -576,14 +586,14 @@
           const rr = onRect ? Math.max(3, Math.min(9, intr * 0.75 + rnd(1, 2.5))) : rnd(2.2, 4.6), off = rr - intr;
           const x = a.x + ux * s + nx * off, z = a.z + uz * s + nz * off;
           if (avoidJag(x, z, rr) || Math.hypot(x - c.site.x, z - c.site.z) < rr + 6.5) continue;
-          cuts.push({ prim: { t: 'circle', x, z, r: rr }, mat: MAT.ROCK });
+          cuts.push({ prim: { t: 'circle', x, z, r: rr }, mat: jagMat });
         }
       }
     }
     // 场地四角：大岩块把直角磨圆
     for (const [cx, cz] of [[X0, Z0], [X1, Z0], [X1, Z1], [X0, Z1]]) {
       const rr = rnd(11, 17);
-      if (!avoidJag(cx, cz, rr)) cuts.push({ prim: { t: 'circle', x: cx + Math.sign(-cx) * rnd(0, 3), z: cz + Math.sign(-cz) * rnd(0, 3), r: rr }, mat: MAT.ROCK });
+      if (!avoidJag(cx, cz, rr)) cuts.push({ prim: { t: 'circle', x: cx + Math.sign(-cx) * rnd(0, 3), z: cz + Math.sign(-cz) * rnd(0, 3), r: rr }, mat: jagMat });
     }
     // 关口两侧的岩柱（门柱）
     for (const s of [-1, 1]) cuts.push({ prim: { t: 'circle', x: amx + s * 6.4, z: Z1 + 2, r: 2.3 }, mat: MAT.ROCK });
@@ -1057,6 +1067,7 @@
     const exA = Math.atan2(r1.x - start.x, r1.z - start.z);
     const spec = {
       rooms, links, cuts, haz: [], feats, packs, chests, shotSplit: true, exit: !!C.exit,
+      ...(C.outside != null ? { outside: matOf(C.outside) } : {}), // cfg.outside：区域外面（岩台格、场地外）的材质；没写 = 缺省的岩壁（挡不挡子弹跟着材质走，见 world.js 的 outsideShot）
       start: { x: start.x, z: start.z, exit: { x: start.x + Math.sin(exA) * C.startR, z: start.z + Math.cos(exA) * C.startR, ang: exA } },
       arena: {
         room: aid, x: arenaC.x, z: arenaC.z, r: arenaR, round: true,
