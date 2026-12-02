@@ -903,7 +903,7 @@
       mats: [
         // zones-frost：冻土岛，冷青灰（不按 def.path 推），贴图起伏压低；粗糙地面是带雪的冻泥，略亮略暖一点，把大片的冰面打散
         // tex-t3：三套都换成脚本画的平铺贴图（大块冰板 + 几道压裂缝、风吹的积雪、层状岩；低频，没有照片那种细碎的裂网）
-        { tex: 'p_ice', tile: 7.5, con: 1.0, nrm: 0.5, rough: 0.7, k: 0.25, sat: 0.8, col: 0x4c6e8e }, // tex-t3：k 0.36 → 0.25（画的贴图对比低，同样的 k 显得亮；压回 25–35% 档里，角色、怪和地面拉开）；画的冰面没有照片那种高光纹，颜色换成更蓝的冰色（0x55707c → 0x4c6e8e、sat 0.7 → 0.8），冰下的深浅起伏放满（con 0.34 → 1），读得出是冰
+        { tex: 'p_ice', tile: 7.5, con: 1.0, nrm: 0.5, rough: 1.0, k: 0.25, sat: 0.8, col: 0x4c6e8e }, // p2-frost：rough 0.7 → 1.0（镜头前方地上那块高光比角色亮面还亮，压到角色以下，冰面的淡光泽还在）。// tex-t3：k 0.36 → 0.25（画的贴图对比低，同样的 k 显得亮；压回 25–35% 档里，角色、怪和地面拉开）；画的冰面没有照片那种高光纹，颜色换成更蓝的冰色（0x55707c → 0x4c6e8e、sat 0.7 → 0.8），冰下的深浅起伏放满（con 0.34 → 1），读得出是冰
         { tex: 'p_snow', tile: 4.5, con: 0.9, nrm: 1.2, rough: 1, k: 0.26, sat: 0.45, col: 0x5e6c78 }, // tex-t3：k 0.38 → 0.26、sat 0.6 → 0.45（蓝的冰面旁边，雪地别显得发褐）
         { tex: 'p_frock', tile: 6.5, con: 1.0, nrm: 1.0, rough: 1, k: 1.0 },
       ],
@@ -913,7 +913,7 @@
       bloom: { th: 0.97, k: 0.16, r: 0.32 }, // 卡通：泛光只留给最亮的特效核心，不再给整片画面罩一层雾
       patch: 0.15, // zones-polish：岛上的粗糙地面斑块像泥印子，0.55 → 0.15
       // vf-ground：冻土上一片片霜壳（略亮略冷），岸边和石头脚下结得厚；路外撒霜点、结晶和碎石
-      layer: { tex: 'g_cover_frost', tile: 6, con: 0.6, rough: 0.8, k: 0.26, sat: 0.5, col: 0x6e8490, /* tex-t3：k 0.37 → 0.26，霜壳跟着冰面压暗 */ path: 0.7, pT: 0.6, edge: 0.9, jag: 1.6, blend: 0.08, edgeW: 0.6, mv: 0.14, mh: 0.1, scorch: 0.5, sT: 0.62, ao2: 0.22 }, // scorch 在这一区是成片的积雪（粗糙地面那一套是雪）
+      layer: { tex: 'g_cover_frost', tile: 6, con: 0.6, rough: 1.05, k: 0.26, sat: 0.5, col: 0x6e8490, /* tex-t3：k 0.37 → 0.26，霜壳跟着冰面压暗 */ path: 0.7, pT: 0.6, edge: 0.9, jag: 1.6, blend: 0.08, edgeW: 0.6, mv: 0.14, mh: 0.1, scorch: 0.5, sT: 0.62, ao2: 0.22 }, // scorch 在这一区是成片的积雪（粗糙地面那一套是雪）
       deco: { cover: 0x8aa0ac, floor: 0.8, wild: 1, ao: 0.8, aoR: 0.9, scorch: 0, clusters: 0.6, kinds: [14, 13, 7, 8, 4], tint: 0x56646e },
       blots: { k: 0.35, r: 0.58, op: 0.18, show: 0.5, tex: 'crack' }, // tex-t3：画的冰面干净了，根须一样的暗裂纹块显得扎眼：只画一半、小一圈、淡三分之一（r 0.7 → 0.58，op 0.28 → 0.18；k 不动，随机数的取用次数不变）。zones-polish：冻土上的细冰裂，不是暗块。zones-frost：岛上的污斑少一半多、小一圈（zones-ash 加的旋钮）
       sigil: { k: 0.4 }, // zones-frost：冰湖上的法阵颜色压到 4 成（加色混合，等于淡一半多），不那么像界面
@@ -6941,7 +6941,7 @@
     area: [3850, 4950], // 生成器自己先按估算面积筛一遍（校验按 0.5 m 网格精确量 3800–5100）
     cells: 480000, // 网格格数上限：区域外面是虚空（有透弹挖空），rasterize 超过 50 万格就把格距放大一倍，留点余量
     mobs: [76, 100], // 全区怪数（按每群的平均数估）：少于 76 补一群，多于 100 撤一群，补完仍少于 72 换一组（改版前 47 / 62 / 45 的约 1.6 倍）
-    noBrute: ['husk', 'spitter', 'bomber'], // 栈道中点的小群不放蛮兵（populatePack 认 slot.mobs，zones-integrate 起生效）
+    noBrute: ['drownbone', 'spitter'], // 栈道中点的小群不放重型怪（populatePack 认 slot.mobs，zones-integrate 起生效；p2-frost：怪表换成溺骨者 / 沼蛛 / 冰壳蟾，原来是游魂 / 喷吐者 / 爆裂虫）
   };
   // 一次尝试：摆不下（重叠、太大、面积不对）就返回 null，外面换一组随机数再来
   // 调试：每种摆不下的原因计数（frostGen.fails）
@@ -7742,7 +7742,7 @@
         add(ctx.own(frostTaper(cv, 12, 6, (t) => 0.13 + 0.09 * Math.pow(Math.abs(t * 2 - 1), 1.5))), B, new T.Matrix4());
       } else if (f.kind === 'skull') {
         // 头骨：局部 +z 朝 ang（岛心）
-        const S = 1.05, base = frostM4(f.x, -0.25, f.z, 0, f.ang, 0, S);
+        const S = 1.05 * (f.s || 1), base = frostM4(f.x, -0.25 * (f.s || 1), f.z, 0, f.ang, 0, S); // s：开放图的地标头骨放大（p2-frost），原来的没有 s
         const pc = (g, col, x, y, z, rx, ry, rz, sx, sy, sz) => add(g, col, base.clone().multiply(frostM4(x, y, z, rx, ry, rz, sx, sy, sz)));
         // asset-zones：自产件包（kit-frost）到了就整组换成自产的巨兽头骨（同一个局部坐标、同样的大小；颜色用它自己烘好的顶点色）
         const kitSkull = G.assets && G.assets.geo('ca/frost_skull');
@@ -7754,6 +7754,29 @@
           pc(gCone(0.16, 1.1, 5), B, sg * 0.62, 0.55, 2.0, 1.35, 0, sg * -0.2, 1); // 獠牙（从吻侧往前下方伸出；缩放要给，原来漏了，frostM4 拿到 undefined 整个看不见）
           pc(gCone(0.3, 2.4, 5), B, sg * 1.35, 2.35, -1.1, -0.95, 0, sg * 0.75, 1); // 角（颅顶两侧往后上方）
         }
+      } else if (f.kind === 'tusk') {
+        // 开放图的「枯树」（p2-frost）：冰里斜插的一根獠牙，场地肋骨柱的小号；碰撞是开放图那块 0.9 m 的岩
+        const a = rand(0, TAU), ox = Math.sin(a), oz = Math.cos(a), h = rand(2.6, 3.4);
+        const cv = new T.QuadraticBezierCurve3(new T.Vector3(f.x, -0.2, f.z), new T.Vector3(f.x - ox * 0.2, h * 0.7, f.z - oz * 0.2), new T.Vector3(f.x + ox * 1.1, h, f.z + oz * 1.1));
+        add(ctx.own(frostTaper(cv, 10, 7, (t) => 0.44 - 0.36 * Math.pow(t, 0.85))), B, new T.Matrix4());
+        add(gIco(0.78, 1), B, frostM4(f.x, 0.1, f.z, 0, a, 0, 0.7, 0.42, 0.7));
+        for (let k = 0; k < 3; k++) {
+          const b = a + Math.PI * 0.6 + k * 1.7 + rand(-0.3, 0.3), d = rand(0.55, 0.8), hh = rand(0.7, 1.2), rk = rand(0.7, 1.1);
+          add(gCone(0.27, 1, 5), k % 2 ? FROST_PAL.iceShard : FROST_PAL.iceEdge, frostM4(f.x + Math.sin(b) * d, hh * 0.4, f.z + Math.cos(b) * d, rand(0.25, 0.45), b, 0, rk, hh, rk));
+        }
+      } else if (f.kind === 'shard') {
+        // 开放图的「树桩」（p2-frost）：一簇冰棱，粗细跟着碰撞圈（0.55–0.8 m）
+        const k0 = f.r / 0.7;
+        for (let k = 0; k < 4; k++) {
+          const b = rand(0, TAU), d = k ? rand(0.25, 0.5) * k0 : 0, hh = (k ? rand(0.8, 1.3) : rand(1.5, 1.9)) * k0, rk = (k ? rand(0.75, 1.0) : 1.3) * k0;
+          add(gCone(0.27, 1, 5), k % 2 ? FROST_PAL.iceShard : FROST_PAL.iceEdge, frostM4(f.x + Math.sin(b) * d, hh * 0.42, f.z + Math.cos(b) * d, k ? rand(0.15, 0.35) : rand(0, 0.12), b, 0, rk, hh, rk));
+        }
+      } else if (f.kind === 'fallen') {
+        // 开放图的「残墙」（p2-frost）：一根倒在地上的巨肋，沿着碰撞框低低拱起（框 0.45 × hz）
+        const ux = Math.sin(f.ang), uz = Math.cos(f.ang), h = rand(1.1, 1.5);
+        const cv = new T.QuadraticBezierCurve3(new T.Vector3(f.x - ux * f.hz, -0.15, f.z - uz * f.hz), new T.Vector3(f.x, h * 2, f.z), new T.Vector3(f.x + ux * f.hz, -0.25, f.z + uz * f.hz));
+        add(ctx.own(frostTaper(cv, 12, 6, (t) => 0.2 + 0.14 * Math.pow(Math.abs(t * 2 - 1), 1.5))), B, new T.Matrix4());
+        add(gIco(0.5, 0), B, frostM4(f.x - ux * f.hz, 0.05, f.z - uz * f.hz, 0, f.ang, 0, 1, 0.6, 1));
       } else if (f.kind === 'pillar') {
         // 肋骨柱（zones-polish：原来是等粗的管子插在八棱冰座上，像一根褐色木棍）：冰里拔起的一根巨兽獠牙 / 肋骨——
         // 根部一个骨节，往上越来越细、一圈圈生长纹（略粗的环），朝场地中心弯过去收成尖；根部一圈斜插的冰棱和一块冰壳（同一个网格，不再另画冰座）
@@ -8034,6 +8057,182 @@
         L.t = 0;
       }
     },
+  };
+  // ---------- 霜骨沼泽的开放式地图（p2-frost；生成器是 openmap.js 的 openGen，配置在 data.js 的 G.OPEN_ZONES.frost）----------
+  // 区域外面和岩台格是深水（cfg.outside / jagMat），屏障是深水沟（BAR_KINDS.water / lake）。这里补两样：
+  //   openSpec：浅水岸（减速，岸边一溜，水面画成浅水）、薄冰（站久了裂开减速）、冰湖场地里的 4 根肋骨柱（WALL，可以躲弹幕，和原来的场地一样），
+  //     进出口广场 / 首领场地的通道收窄成一座桥宽（原来 8.4 m 宽的一条陆地，水面上看着像堤）；
+  //   openDress：开放图的件换成这一区原来的外观（栈道 / 冰桥 / 立灯 / 巨兽骨），再交给原来的 dress 画（水面、岸、薄冰、路标石 ……）
+  const FROST_OPEN = { slowR: [3.2, 4.4], thinR: [3, 4.2], linkHw: 2.6, deckHw: 2.5 };
+  ZONE_TERRAIN.frost.openSpec = function (spec, R, C) {
+    const rnd = (a, b) => a + R() * (b - a), S = C.shore || {}, O = spec.open;
+    let pr = terrPrep(spec);
+    const sdW = (x, z) => exactSd(pr, x, z, false), sdS = (x, z) => exactSd(pr, x, z, true);
+    const st = spec.start, doors = spec.links.map((l) => l.door);
+    const keepOut = []; // [x, z, r]：浅水 / 薄冰都不放的地方
+    keepOut.push([st.x, st.z, 14]);
+    for (const f of spec.feats) {
+      if (f.kind === 'bridge' || f.kind === 'pass') keepOut.push([f.x, f.z, (f.len || 2 * (f.hw || 3) + 2.6) / 2 + 3]);
+      else if (f.kind === 'mini') keepOut.push([f.x, f.z, f.r + 2.5]);
+      else if (f.kind === 'waystone' || f.kind === 'camp') keepOut.push([f.x, f.z, f.kind === 'camp' ? 9 : 4]);
+    }
+    for (const c of spec.chests) keepOut.push([c.x, c.z, 3]);
+    if (spec.arena) keepOut.push([spec.arena.x, spec.arena.z, spec.arena.r + 6]);
+    const free = (x, z, r) => keepOut.every((k) => Math.hypot(k[0] - x, k[1] - z) >= k[2] + r);
+    const [fx0, fz0, fx1, fz1] = O.field;
+    // 岸线：场地矩形边上还是直的那几段（往里 2.5 m 内就是陆地），咬进去几口深水（2–4.5 m），水岸不像一条运河。
+    // 离起点 / 桥 / 通道 / 怪群 / 小首领 / 宝箱 / 门 / 格子芯都留出余地，咬完背后还剩 ≥ 7 m 宽的陆地
+    const lk0 = spec.rooms[O.gate], avoid = keepOut.slice();
+    if (lk0 && lk0.axis) for (const q of lk0.axis) avoid.push([q[0], q[1], 9]);
+    for (const pk of spec.packs) avoid.push([pk.x, pk.z, 3.5]);
+    for (const rm of spec.rooms) if (rm.core && rm.cell !== undefined) avoid.push([rm.core.x, rm.core.z, 2]);
+    for (const d of doors) avoid.push([d.x, d.z, 4]);
+    const bites = [];
+    for (const [ax, az, bx, bz] of [[fx0, fz0, fx1, fz0], [fx1, fz0, fx1, fz1], [fx1, fz1, fx0, fz1], [fx0, fz1, fx0, fz0]]) {
+      const l = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / l, uz = (bz - az) / l;
+      const nx = (fx0 + fx1) / 2 - ax, nz = (fz0 + fz1) / 2 - az, k = ux * nx + uz * nz, ix0 = nx - ux * k, iz0 = nz - uz * k, il = Math.hypot(ix0, iz0), ix = ix0 / il, iz = iz0 / il;
+      for (let t = rnd(3, 7); t < l - 3; t += rnd(6, 9.5)) {
+        const ex = ax + ux * t, ez = az + uz * t;
+        let land = -1;
+        for (let d = 0; d <= 2.5; d += 0.5) if (sdW(ex + ix * d, ez + iz * d) > 0.2) { land = d; break; }
+        if (land < 0 || R() < 0.2) continue;
+        const intr = land + rnd(2, 4.5), r = rnd(3, 5.5), cx = ex + ix * (intr - r), cz = ez + iz * (intr - r);
+        if (avoid.some((q) => Math.hypot(q[0] - cx, q[1] - cz) < q[2] + r)) continue;
+        if (sdW(ex + ix * (intr + 3.5), ez + iz * (intr + 3.5)) < 3.5) continue;
+        bites.push({ prim: { t: 'circle', x: cx, z: cz, r }, mat: MAT.WATER });
+      }
+    }
+    if (bites.length) {
+      spec.cuts.push(...bites);
+      pr = terrPrep(spec);
+    }
+    // 浅水岸：在岸边（离水 0.6–1.8 m 的陆地，附近没有实心的挖空）撒点，按随机顺序挑，彼此隔开 16 m
+    const want = S.slow ? S.slow[0] + Math.floor(R() * (S.slow[1] - S.slow[0] + 1)) : 0, shallow = [];
+    if (want) {
+      const cand = [];
+      for (let t = 0; t < 900 && cand.length < 160; t++) {
+        const x = rnd(fx0, fx1), z = rnd(fz0, fz1), d = sdW(x, z);
+        if (d < 0.6 || d > 1.8 || sdS(x, z) < 6) continue;
+        cand.push([x, z]);
+      }
+      for (const [x, z] of cand) {
+        if (shallow.length >= want) break;
+        const r = rnd(FROST_OPEN.slowR[0], FROST_OPEN.slowR[1]);
+        if (!free(x, z, r) || shallow.some((q) => Math.hypot(q.x - x, q.z - z) < 16)) continue;
+        shallow.push({ x, z, r });
+      }
+      for (const q of shallow) {
+        spec.haz.push({ prim: { t: 'circle', x: q.x, z: q.z, r: q.r }, kind: 'slow' });
+        spec.feats.push({ kind: 'shallow', x: q.x, z: q.z, r: q.r });
+        keepOut.push([q.x, q.z, q.r + 1]);
+      }
+    }
+    // 薄冰：开阔的地上（整块离障碍 ≥ 0.6 m），离门 ≥ r + 2.2 m，先挑路线外的格子（side），不够再挑路线上的
+    const nThin = S.thin ? S.thin[0] + Math.floor(R() * (S.thin[1] - S.thin[0] + 1)) : 0, thins = [];
+    if (nThin) {
+      const rooms = spec.rooms.filter((rm) => rm.cell !== undefined && !rm.tags.includes('mini'));
+      const side = shuffleR(rooms.filter((rm) => rm.kind === 'side'), R), path = shuffleR(rooms.filter((rm) => rm.kind !== 'side'), R);
+      for (const rm of side.concat(path)) {
+        if (thins.length >= nThin) break;
+        const r = rnd(FROST_OPEN.thinR[0], FROST_OPEN.thinR[1]);
+        for (let t = 0; t < 12; t++) {
+          const a = R() * TAU, d = R() * Math.max(1, rm.core.r - 1), x = rm.core.x + Math.sin(a) * d, z = rm.core.z + Math.cos(a) * d;
+          if (sdW(x, z) < r + 0.6 || !free(x, z, r) || doors.some((q) => Math.hypot(q.x - x, q.z - z) < r + 2.2) || thins.some((q) => Math.hypot(q.x - x, q.z - z) < 20)) continue;
+          thins.push({ x, z, r, room: rm.id });
+          keepOut.push([x, z, r + 1]);
+          break;
+        }
+      }
+      if (thins.length < S.thin[0]) return false;
+      for (const q of thins) {
+        spec.haz.push({ prim: { t: 'circle', x: q.x, z: q.z, r: q.r }, kind: 'thin' });
+        spec.feats.push({ kind: 'thin', x: q.x, z: q.z, r: q.r, room: q.room });
+      }
+    }
+    // 进出口广场 / 首领场地的通道：收窄成桥宽
+    const lk = spec.rooms[O.gate];
+    if (lk && lk.prims[0] && lk.prims[0].t === 'capsule') {
+      lk.prims[0].hw = FROST_OPEN.linkHw;
+      lk.core.r = FROST_OPEN.linkHw;
+    }
+    // 首领场地（不是出口图）：4 根肋骨柱，避开门的方向（和原来的冰湖一样，45° 起每 90° 一根）
+    if (!spec.exit && spec.arena) {
+      const a0 = spec.arena, dA = Math.atan2(a0.door.x - a0.x, a0.door.z - a0.z);
+      for (let k = 0; k < 4; k++) {
+        const a = dA + Math.PI / 4 + (k * Math.PI) / 2 + rnd(-0.15, 0.15), r = rnd(8, 9);
+        const x = a0.x + Math.sin(a) * r, z = a0.z + Math.cos(a) * r;
+        spec.cuts.push({ prim: { t: 'circle', x, z, r: 0.8 }, mat: MAT.WALL });
+        spec.feats.push({ kind: 'pillar', x, z, r: 0.8, ang: a });
+      }
+    }
+    return true;
+  };
+  // 开放图的件 → 这一区原来的外观件（只给 dress 看，不进布局）
+  function frostOpenFeats(zone) {
+    const C = G.world.openCfgFor ? G.world.openCfgFor(zone.def) : {}, deck = C.deck || 'walk', out = [];
+    const ice = (pts, hw) => out.push({ kind: 'bridge', pts, hw });
+    const walk = (pts, hw) => {
+      out.push({ kind: 'walk', pts, hw });
+      // 栈道两头各一盏立灯（和原来一样，在栈道外侧）
+      for (const [p, q] of [[pts[1], pts[2]], [pts[pts.length - 2], pts[pts.length - 3]]]) {
+        const dx = q[0] - p[0], dz = q[1] - p[1], l = Math.hypot(dx, dz) || 1;
+        out.push({ kind: 'lamp', x: p[0] + (dz / l) * (hw + 0.25), z: p[1] - (dx / l) * (hw + 0.25) });
+      }
+    };
+    // 沿 (sin a, cos a) 方向横跨 len 的一座桥；栈道的折线两头各多一个伸进岸里的点（frostDeck 的约定）
+    const span = (x, z, a, len, hw, kind) => {
+      const ux = Math.sin(a), uz = Math.cos(a), h = len / 2;
+      if (kind === 'walk') walk([[x - ux * (h + 0.6), z - uz * (h + 0.6)], [x - ux * h, z - uz * h], [x + ux * h, z + uz * h], [x + ux * (h + 0.6), z + uz * (h + 0.6)]], hw);
+      else ice([[x - ux * h, z - uz * h], [x + ux * h, z + uz * h]], hw);
+    };
+    const ribArch = (x, z, a, w) => {
+      // 一排三根拱过路的肋骨（局部 x = 沿屏障，路沿局部 z）
+      const vx = Math.cos(a), vz = -Math.sin(a), ux = Math.sin(a), uz = Math.cos(a);
+      for (let k = -1; k <= 1; k++) out.push({ kind: 'rib', ax: x + vx * w + ux * k * 1.4, az: z + vz * w + uz * k * 1.4, bx: x - vx * w + ux * k * 1.4, bz: z - vz * w + uz * k * 1.4, ang: a });
+    };
+    let spineDone = false;
+    for (const f of zone.feats) {
+      if (f.kind === 'bridge') span(f.x, f.z, f.ang, f.len, FROST_OPEN.deckHw, deck);
+      else if (f.kind === 'pass') span(f.x, f.z, f.ang, 2 * f.hw + 2.6, f.w / 2 + 0.1, 'ice');
+      else if (f.kind === 'landmark') {
+        if (f.type === 'arch') ribArch(f.x, f.z, f.ang, (f.w || 8) / 2 + 1.6);
+        else if (f.type === 'tower' || f.type === 'spire') out.push({ kind: 'skull', x: f.x, z: f.z, r: 2.5, ang: Math.atan2(-f.x, -f.z), s: f.type === 'spire' ? 2.3 : 1.7 });
+        else if (f.type === 'tree' && !spineDone) {
+          // 半沉在水里的一段巨兽脊椎（朝场地中线横着躺），两侧的肋骨拱出水面
+          spineDone = true;
+          const a = Math.atan2(f.x, f.z) + Math.PI / 2, ux = Math.sin(a), uz = Math.cos(a), pts = [];
+          for (let k = -4; k <= 4; k++) {
+            const x = f.x + ux * k * 2.8, z = f.z + uz * k * 2.8;
+            if (G.world.sdAt(x, z) > -0.8) continue;
+            pts.push([x, z]);
+            if (k % 2 === 0) out.push({ kind: 'rib', ax: x + uz * 3.6, az: z - ux * 3.6, bx: x - uz * 3.6, bz: z + ux * 3.6, ang: a });
+          }
+          out.push({ kind: 'spine', pts, side: 1 });
+        }
+      }
+    }
+    // 散件：枯树 → 獠牙，树桩 → 冰棱，残墙 → 倒下的肋骨（碰撞还是开放图那几块）
+    for (const f of zone.feats) {
+      if (f.kind === 'tree') out.push({ kind: 'tusk', x: f.x, z: f.z });
+      else if (f.kind === 'trunk') out.push({ kind: 'shard', x: f.x, z: f.z, r: f.r });
+      else if (f.kind === 'wall') out.push({ kind: 'fallen', x: f.x, z: f.z, ang: f.ang, hz: f.hz });
+    }
+    // 进出口广场 / 首领场地的通道：栈道（出口图）或冰桥（首领图），沿通道的轴
+    const lk = zone.spec.open && zone.rooms[zone.spec.open.gate];
+    if (lk && lk.axis) {
+      const [p, q] = lk.axis, dx = q[0] - p[0], dz = q[1] - p[1];
+      span((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, Math.atan2(dx, dz), Math.hypot(dx, dz) + 2, FROST_OPEN.linkHw, zone.spec.exit ? 'walk' : 'ice');
+    }
+    return out;
+  }
+  const FROST_T = ZONE_TERRAIN.frost; // 原来的地形对象（装了开放图以后 ZONE_TERRAIN.frost 换成开放图的，它的 dress 又会调回这里）
+  FROST_T.openOwn = { landmark: true }; // 地标（石门 / 烬塔 / 枯树 / 尖塔）换成肋骨拱 / 头骨 / 脊椎，通用的那一份不画
+  FROST_T.openDress = function (zone, ctx) {
+    const z2 = Object.create(zone);
+    z2.feats = zone.feats.filter((f) => !(f.kind === 'bridge' && !f.pts)).concat(frostOpenFeats(zone)); // 开放图的石桥（x / z / ang / len）换成栈道 / 冰桥（pts）
+    const st = FROST_T.dress(z2, ctx);
+    if (frostLive && frostLive.zone === z2) frostLive.zone = zone; // 薄冰的结算 / 外观按真的 zone 认
+    return st;
   };
   // ===== 区域地形：frost 结束 =====
 
@@ -21929,7 +22128,11 @@
     ent.fadeT = ent.fadeDur = 0;
     ent.coreK = 1;
     ent.meshBody.geometry = r.geoBody;
-    if (ent.meshGlow) ent.meshGlow.geometry = r.geoGlow;
+    // 借着游魂外观的新怪：游魂有发光层，换上的新模型（溺骨者 / 冰壳蟾这些）可能没有（geoGlow 为空），发光层换成空几何体并藏起来（几何体为 null 时视锥剔除会报错）
+    if (ent.meshGlow) {
+      ent.meshGlow.geometry = r.geoGlow || new T.BufferGeometry();
+      ent.meshGlow.visible = !!r.geoGlow;
+    }
     if (r.map) bossMapOn(ent.bodyMat, r.map); // ai3d-golem：带贴图的首领包
     for (const m of [ent.bodyMat, ent.glowMat, ent.depthMat]) {
       m.defines.SKIN4 = 1;

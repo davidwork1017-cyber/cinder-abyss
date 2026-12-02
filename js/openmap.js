@@ -67,7 +67,10 @@
   const BAR_KINDS = {
     lava: { cross: 'bridge', mat: () => MAT.LAVA, line: (B, pts, hw, n) => ({ kind: 'river', pts, hw, ditch: n > 0 || !!B.ditch }) },
     cliff: { cross: 'gate', mat: () => MAT.ROCK, line: (B, pts) => ({ kind: 'cliff', pts }) },
-    // frost（P2）
+    // 霜骨沼泽（p2-frost）：深水沟（water：挡路不挡子弹，过水是栈道 / 冰桥，外观按 cfg.deck）；冰湖（lake：一整片湖，只有一座冰桥 = 关口，
+    // 关口的缺口画成冰桥，见 world.js 的 frost.openDress）
+    water: { cross: 'bridge', mat: () => MAT.WATER, line: (B, pts, hw) => ({ kind: 'water', pts, hw }) },
+    lake: { cross: 'gate', mat: () => MAT.WATER, line: (B, pts, hw) => ({ kind: 'water', pts, hw, lake: true }) },
     // 雷鸣遗迹（p2-storm）：直角的墙（WALL，挡人挡子弹）。wall 开 2–3 个门洞（过点记 feat bridge，外观画成门框）；wallgate 只有一个关口（feat pass）。
     // smooth: false：沿直角格子的边走，不倒圆。线记成 feat swall（外观由 wallRun 沿 WALL 边画，这条只给门洞 / 墙头的装饰用）
     wall: { cross: 'bridge', smooth: false, mat: () => MAT.WALL, line: (B, pts, hw) => ({ kind: 'swall', pts, hw }) },
