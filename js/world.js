@@ -8141,8 +8141,8 @@
     // 离起点 / 桥 / 通道 / 怪群 / 小首领 / 宝箱 / 门 / 格子芯都留出余地，咬完背后还剩 ≥ 7 m 宽的陆地
     const lk0 = spec.rooms[O.gate], avoid = keepOut.slice();
     if (lk0 && lk0.axis) for (const q of lk0.axis) avoid.push([q[0], q[1], 9]);
-    for (const pk of spec.packs) avoid.push([pk.x, pk.z, 5]);
-    for (const rm of spec.rooms) if (rm.core && rm.cell !== undefined) avoid.push([rm.core.x, rm.core.z, 3]);
+    for (const pk of spec.packs) avoid.push([pk.x, pk.z, 3.5]);
+    for (const rm of spec.rooms) if (rm.core && rm.cell !== undefined) avoid.push([rm.core.x, rm.core.z, 2]);
     for (const d of doors) avoid.push([d.x, d.z, 4]);
     const bites = [];
     for (const [ax, az, bx, bz] of [[fx0, fz0, fx1, fz0], [fx1, fz0, fx1, fz1], [fx1, fz1, fx0, fz1], [fx0, fz1, fx0, fz0]]) {
@@ -8283,6 +8283,7 @@
     return out;
   }
   const FROST_T = ZONE_TERRAIN.frost; // 原来的地形对象（装了开放图以后 ZONE_TERRAIN.frost 换成开放图的，它的 dress 又会调回这里）
+  FROST_T.openOwn = { landmark: true }; // 地标（石门 / 烬塔 / 枯树 / 尖塔）换成肋骨拱 / 头骨 / 脊椎，通用的那一份不画
   FROST_T.openDress = function (zone, ctx) {
     const z2 = Object.create(zone);
     z2.feats = zone.feats.filter((f) => !(f.kind === 'bridge' && !f.pts)).concat(frostOpenFeats(zone)); // 开放图的石桥（x / z / ang / len）换成栈道 / 冰桥（pts）
