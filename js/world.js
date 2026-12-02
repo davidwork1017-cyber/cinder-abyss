@@ -8123,7 +8123,7 @@
   const FROST_OPEN = { slowR: [3.2, 4.4], thinR: [3, 4.2], linkHw: 2.6, deckHw: 2.5 };
   ZONE_TERRAIN.frost.openSpec = function (spec, R, C) {
     const rnd = (a, b) => a + R() * (b - a), S = C.shore || {}, O = spec.open;
-    const pr = terrPrep(spec);
+    let pr = terrPrep(spec);
     const sdW = (x, z) => exactSd(pr, x, z, false), sdS = (x, z) => exactSd(pr, x, z, true);
     const st = spec.start, doors = spec.links.map((l) => l.door);
     const keepOut = []; // [x, z, r]：浅水 / 薄冰都不放的地方
@@ -8137,6 +8137,32 @@
     if (spec.arena) keepOut.push([spec.arena.x, spec.arena.z, spec.arena.r + 6]);
     const free = (x, z, r) => keepOut.every((k) => Math.hypot(k[0] - x, k[1] - z) >= k[2] + r);
     const [fx0, fz0, fx1, fz1] = O.field;
+    // 岸线：场地矩形边上还是直的那几段（往里 2.5 m 内就是陆地），咬进去几口深水（2–4.5 m），水岸不像一条运河。
+    // 离起点 / 桥 / 通道 / 怪群 / 小首领 / 宝箱 / 门 / 格子芯都留出余地，咬完背后还剩 ≥ 7 m 宽的陆地
+    const lk0 = spec.rooms[O.gate], avoid = keepOut.slice();
+    if (lk0 && lk0.axis) for (const q of lk0.axis) avoid.push([q[0], q[1], 9]);
+    for (const pk of spec.packs) avoid.push([pk.x, pk.z, 5]);
+    for (const rm of spec.rooms) if (rm.core && rm.cell !== undefined) avoid.push([rm.core.x, rm.core.z, 3]);
+    for (const d of doors) avoid.push([d.x, d.z, 4]);
+    const bites = [];
+    for (const [ax, az, bx, bz] of [[fx0, fz0, fx1, fz0], [fx1, fz0, fx1, fz1], [fx1, fz1, fx0, fz1], [fx0, fz1, fx0, fz0]]) {
+      const l = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / l, uz = (bz - az) / l;
+      const nx = (fx0 + fx1) / 2 - ax, nz = (fz0 + fz1) / 2 - az, k = ux * nx + uz * nz, ix0 = nx - ux * k, iz0 = nz - uz * k, il = Math.hypot(ix0, iz0), ix = ix0 / il, iz = iz0 / il;
+      for (let t = rnd(3, 7); t < l - 3; t += rnd(6, 9.5)) {
+        const ex = ax + ux * t, ez = az + uz * t;
+        let land = -1;
+        for (let d = 0; d <= 2.5; d += 0.5) if (sdW(ex + ix * d, ez + iz * d) > 0.2) { land = d; break; }
+        if (land < 0 || R() < 0.2) continue;
+        const intr = land + rnd(2, 4.5), r = rnd(3, 5.5), cx = ex + ix * (intr - r), cz = ez + iz * (intr - r);
+        if (avoid.some((q) => Math.hypot(q[0] - cx, q[1] - cz) < q[2] + r)) continue;
+        if (sdW(ex + ix * (intr + 3.5), ez + iz * (intr + 3.5)) < 3.5) continue;
+        bites.push({ prim: { t: 'circle', x: cx, z: cz, r }, mat: MAT.WATER });
+      }
+    }
+    if (bites.length) {
+      spec.cuts.push(...bites);
+      pr = terrPrep(spec);
+    }
     // 浅水岸：在岸边（离水 0.6–1.8 m 的陆地，附近没有实心的挖空）撒点，按随机顺序挑，彼此隔开 16 m
     const want = S.slow ? S.slow[0] + Math.floor(R() * (S.slow[1] - S.slow[0] + 1)) : 0, shallow = [];
     if (want) {
