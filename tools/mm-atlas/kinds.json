@@ -194,6 +194,18 @@
       ],
       "keyTint": 0.4
     },
+    "frost_mother": {
+      "keys": [
+        [
+          "#2a6a6c",
+          "#58b0a8",
+          "#a8d0f0"
+        ]
+      ],
+      "keyTint": 0.3
+    },
+    "frost_ferry": {},
+    "frost_toad": {},
     "abyss_warden": {
       "keys": [
         [
