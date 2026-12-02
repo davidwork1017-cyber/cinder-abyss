@@ -1074,6 +1074,11 @@
     shiftSpec(spec, -start.x, -start.z);
     // 镜头朝 -z 看（画面上方 = -z），场地往 -z 方向铺开：首领在画面上方，往前走看得更远
     mirrorZ(spec);
+    // 区域自己的布局件（P2）：那一区原来的地形对象上写了 openSpec(spec, R, C, def) 就在这里调（world.js 里各区自己的地形旁边）。
+    // 约定：最后一步（spec 已经是游戏里的坐标：起点在 (0, 0)、首领在 -z 方向），可以往 spec.feats / spec.cuts / spec.haz 里加东西，可以从 R 取随机数
+    // （排在所有已有的取数后面，没写 openSpec 的区布局不变）；返回 false = 这一次没摆成，换下一次尝试（和别的失败一样）
+    const OS = def && OPEN_INSTALL[def.id] && OPEN_INSTALL[def.id].orig.openSpec;
+    if (OS && OS(spec, R, C, def) === false) return fail(def.id + ' openSpec 没摆成');
     return { ok: true, spec };
   }
   // 格子多边形往活着的邻居那边外扩 OVL m（其余边不动）。两个 sd 取 max 在公共边上只有 round 那么大，比走路 / 寻路的 pad（0.6）还小，
