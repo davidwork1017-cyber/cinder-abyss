@@ -67,7 +67,10 @@
   const BAR_KINDS = {
     lava: { cross: 'bridge', mat: () => MAT.LAVA, line: (B, pts, hw, n) => ({ kind: 'river', pts, hw, ditch: n > 0 || !!B.ditch }) },
     cliff: { cross: 'gate', mat: () => MAT.ROCK, line: (B, pts) => ({ kind: 'cliff', pts }) },
-    // frost（P2）
+    // 霜骨沼泽（p2-frost）：深水沟（water：挡路不挡子弹，过水是栈道 / 冰桥，外观按 cfg.deck）；冰湖（lake：一整片湖，只有一座冰桥 = 关口，
+    // 关口的缺口画成冰桥，见 world.js 的 frost.openDress）
+    water: { cross: 'bridge', mat: () => MAT.WATER, line: (B, pts, hw) => ({ kind: 'water', pts, hw }) },
+    lake: { cross: 'gate', mat: () => MAT.WATER, line: (B, pts, hw) => ({ kind: 'water', pts, hw, lake: true }) },
     // storm（P2）
     // abyss（P2）
     // rift（P2）
