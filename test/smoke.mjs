@@ -1797,7 +1797,7 @@ async function mainBody() {
       await W.mobNeed(['drownbone']);
       const queued = !!early.swapTo;
       for (let f = 0; f < 3; f++) W.animEnt(early, 1 / 60, false);
-      out.swap = { before, held, queued, after: early.rig.cModel, pending: !!early.swapTo };
+      out.swap = { before, held, queued, after: early.rig.cModel, pending: !!early.swapTo, rqBefore: W.rigQual('husk'), rqAfter: W.rigQual('drownbone') }; // 两边的档按各自建骨架时的画质（见下面「按画质挑档」）
       W.removeEnt(early);
       for (const k of kinds) {
         out.info[k] = W.mobModelInfo(k);
@@ -1838,7 +1838,8 @@ async function mainBody() {
       // 面数（含眼睛等附加零件）：高档 ≤ 3000 + 附件、低档 ≤ 2000 + 附件
       assert(e.tris <= (rq === 'low' ? 2000 : 3000) + 64, k + '：实体面数超预算：' + e.tris + '（建骨架时画质 ' + rq + '）');
     }
-    assert(r.swap.before === (r.q === 'low' ? 'aihusk_lo' : 'aihusk_hi') && r.swap.held === false && r.swap.queued && r.swap.after === 'aidrownbone' + (r.q === 'low' ? '_lo' : '_hi') && !r.swap.pending, '包没到时没有先借游魂外观再原地换：' + JSON.stringify(r.swap));
+    const tier = (q) => ((q || r.q) === 'low' ? '_lo' : '_hi');
+    assert(r.swap.before === 'aihusk' + tier(r.swap.rqBefore) && r.swap.held === false && r.swap.queued && r.swap.after === 'aidrownbone' + tier(r.swap.rqAfter) && !r.swap.pending, '包没到时没有先借游魂外观再原地换：' + JSON.stringify(r.swap));
     return r.kinds.map((k) => k + ' ' + r.info[k].hi.tris + '/' + r.info[k].lo.tris + ' 实体 ' + r.ents[k].tris).join('，');
   });
 
