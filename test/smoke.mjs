@@ -1758,19 +1758,33 @@ async function mainBody() {
       const W = G.world, A = G.assets, kinds = W.mobKinds(), lo = W.quality() === 'low';
       // map-big：启动所在的灰烬荒原怪表里有余烬投手，它的包跟着这一区一起载（区域的怪表要的包进区就要）；其余新怪启动时不载
       const out = { kinds, q: W.quality(), boot: {}, info: {}, ents: {}, swap: null, errs: [], bootKinds: W.defMobKinds(G.ZONES[0]) };
+      // 区域重做（P2）：前面的步骤进过别的区（贴图那几步挨个进第 1–4 区），进区 / 预取时连那一区怪表要的新怪包一起要（W.mobZones 记着要过的区）。
+      // 启动所在区的必须载了，其余新怪只有在要过的区的怪表里才可以载
+      out.touched = W.mobZones().filter((id) => id !== G.ZONES[0].id);
+      out.touchedKinds = [].concat(...G.ZONES.filter((d) => out.touched.indexOf(d.id) >= 0).map((d) => W.defMobKinds(d)));
       const charsModels = Object.keys(((window.CA_ASSETS || {}).chars || {}).models || {});
       for (const k of kinds) {
         const pack = W.mobModelInfo(k).pack;
         out.boot[k] = { known: A.known(pack), loaded: A.settled([pack]) || A.loading(pack), inChars: charsModels.includes('ai' + k + '_hi') || charsModels.includes('ai' + k + '_lo'), def: G.MOBS[k] && G.MOBS[k].ai };
       }
       // 包没到时借外观：先建一只溺骨者（借游魂的骨架），包到了以后闲着的时候原地换成自己的模型（map-big：余烬投手的包启动时已经跟着灰烬荒原载好，改用溺骨者）
-      const early = W.makeMob('drownbone', 0xff8844, false);
-      W.setEnt(early, 0, 0, 0);
-      const before = early.rig.cModel;
-      await W.mobNeed(kinds);
+      // 区域重做（P2）：各区的怪表都换上了新怪，跑到这一步时溺骨者的包可能早就载好了。W.mobHold 按住它：不管包到没到都先当没到（借游魂外观、到了也不换），
+      // 松开再要一次包，原地换成自己的模型
+      let early = null, before = null, held = null;
+      W.mobHold('drownbone', true);
+      try {
+        early = W.makeMob('drownbone', 0xff8844, false);
+        W.setEnt(early, 0, 0, 0);
+        before = early.rig.cModel;
+        await W.mobNeed(kinds);
+        held = !!early.swapTo;
+      } finally {
+        W.mobHold('drownbone', false);
+      }
+      await W.mobNeed(['drownbone']);
       const queued = !!early.swapTo;
       for (let f = 0; f < 3; f++) W.animEnt(early, 1 / 60, false);
-      out.swap = { before, queued, after: early.rig.cModel, pending: !!early.swapTo };
+      out.swap = { before, held, queued, after: early.rig.cModel, pending: !!early.swapTo };
       W.removeEnt(early);
       for (const k of kinds) {
         out.info[k] = W.mobModelInfo(k);
@@ -1788,7 +1802,7 @@ async function mainBody() {
         } catch (err) {
           out.errs.push(k + ': ' + err.message);
         }
-        out.ents[k] = { model: e.rig.cModel, tris: e.rig.tris, clips: ['windup', 'attack', 'broken', 'death', 'stagger'].filter((c) => clips.includes(c)), nan, std: e.rig.cPose && e.rig.cPose.md.std };
+        out.ents[k] = { model: e.rig.cModel, rq: W.rigQual(k), tris: e.rig.tris, clips: ['windup', 'attack', 'broken', 'death', 'stagger'].filter((c) => clips.includes(c)), nan, std: e.rig.cPose && e.rig.cPose.md.std };
         W.removeEnt(e);
       }
       return out;
@@ -1797,19 +1811,21 @@ async function mainBody() {
     assert(r.kinds.sort().join() === 'abyssguard,bronzesentry,drownbone,emberthrower,icetoad,lavaworm,stormhyena', '新怪的种类不对：' + r.kinds);
     for (const k of r.kinds) {
       const b = r.boot[k], i = r.info[k], e = r.ents[k];
-      const inBoot = r.bootKinds.includes(k);
-      assert(b.known && b.loaded === inBoot && !b.inChars, k + '：模型包应当登记了、' + (inBoot ? '跟着启动所在的区一起加载' : '启动时没有加载') + '、也不在 chars 包里：' + JSON.stringify(b));
+      const inBoot = r.bootKinds.includes(k), byZone = r.touchedKinds.includes(k);
+      assert(b.known && (inBoot ? b.loaded : !b.loaded || byZone) && !b.inChars, k + '：模型包应当登记了、' + (inBoot ? '跟着启动所在的区一起加载' : '启动时没有加载（进过的区 ' + r.touched.join('/') + ' 要的除外）') + '、也不在 chars 包里：' + JSON.stringify(b));
       assert(['melee', 'ranged', 'slam', 'blink'].includes(b.def), k + '：AI 类型应当是现有的一种：' + b.def);
       assert(i.hi && i.lo && i.hi.tris <= 3000 && i.lo.tris <= 2000 && i.lo.tris < i.hi.tris, k + '：两档模型的面数不对：' + JSON.stringify([i.hi && i.hi.tris, i.lo && i.lo.tris]));
       assert(i.hi.bones.join() === i.lo.bones.join(), k + '：两档的骨骼不是同一组');
-      assert(e.model === 'ai' + k + (r.q === 'low' ? '_lo' : '_hi'), k + '：没有按画质用对的那一档：' + e.model + '（画质 ' + r.q + '）');
+      // 区域重做（P2）：高 / 低档在建骨架时挑定（换画质不重建），前面进过这一区的步骤可能是在高档建的：按建骨架时的画质档对
+      const rq = e.rq || r.q;
+      assert(e.model === 'ai' + k + (rq === 'low' ? '_lo' : '_hi'), k + '：没有按画质用对的那一档：' + e.model + '（建骨架时画质 ' + rq + '，现在 ' + r.q + '）');
       assert(['emberthrower', 'drownbone', 'abyssguard', 'bronzesentry'].indexOf(k) < 0 || e.std === 'std', k + '：骨骼不是标准名');
       assert(['windup', 'attack', 'broken', 'death'].every((c) => e.clips.includes(c)), k + '：动作不全：' + e.clips);
       assert(e.nan === 0, k + '：姿态里有 NaN');
       // 面数（含眼睛等附加零件）：高档 ≤ 3000 + 附件、低档 ≤ 2000 + 附件
-      assert(e.tris <= (r.q === 'low' ? 2000 : 3000) + 64, k + '：实体面数超预算：' + e.tris);
+      assert(e.tris <= (rq === 'low' ? 2000 : 3000) + 64, k + '：实体面数超预算：' + e.tris + '（建骨架时画质 ' + rq + '）');
     }
-    assert(r.swap.before === (r.q === 'low' ? 'aihusk_lo' : 'aihusk_hi') && r.swap.queued && r.swap.after === 'aidrownbone' + (r.q === 'low' ? '_lo' : '_hi') && !r.swap.pending, '包没到时没有先借游魂外观再原地换：' + JSON.stringify(r.swap));
+    assert(r.swap.before === (r.q === 'low' ? 'aihusk_lo' : 'aihusk_hi') && r.swap.held === false && r.swap.queued && r.swap.after === 'aidrownbone' + (r.q === 'low' ? '_lo' : '_hi') && !r.swap.pending, '包没到时没有先借游魂外观再原地换：' + JSON.stringify(r.swap));
     return r.kinds.map((k) => k + ' ' + r.info[k].hi.tris + '/' + r.info[k].lo.tris + ' 实体 ' + r.ents[k].tris).join('，');
   });
 
@@ -14896,7 +14912,7 @@ async function mainBody() {
       // 在最高层级（3）打烬渊深处：不开新层；打坠星裂谷：开层级 4
       G.debug.god(true);
       const kill = (zi) => {
-        G.enterZone(zi, 3);
+        G.enterZone(zi, 3, undefined, 'boss'); // 区域重做（P2）：分片的区首领在最后一片
         const b = G.state.boss;
         let n = 0;
         while (!b.dead && n < 50) { G.hitEnemy(b, G.skillCtx('basic_blade'), 1e6); n++; }
@@ -21495,7 +21511,11 @@ async function mainBody() {
           return n;
         },
         clearRoom(enc) {
-          for (const e of enc.roomMobs || []) if (!e.dead) G.killEnemy(e);
+          // 开放式地图：还没刷出来的怪在 roomMobs 里是只读的占位（dead 跟着真身走），先全刷出来，再按家在这个房间杀怪群里的真身（异兆自己刷的怪不在怪群里）
+          const lazy = (enc.roomMobs || []).some((e) => !('hp' in e));
+          if (lazy && G.spawnAllPlanned) G.spawnAllPlanned();
+          for (const e of enc.roomMobs || []) if (!e.dead && 'hp' in e) G.killEnemy(e);
+          if (lazy) for (const e of S.enemies.slice()) if (!e.dead && !e.isBoss && e.pack != null && G.world.roomAt(e.home.x, e.home.z) === enc.site.room) G.killEnemy(e);
         },
         kill(list) {
           for (const e of list) if (!e.dead) G.killEnemy(e);
@@ -24550,6 +24570,7 @@ async function mainBody() {
       o.off = st();
       G.world.openMapSet(true, 'ash');
       o.back = st();
+      // 关霜骨沼泽（装没装都一样：关掉后它是原来的一片），灰烬荒原不受影响
       G.world.openMapSet(false, 'frost');
       o.frost = [G.openOn('frost'), G.areasOf(G.ZONES[1]).length].concat(st());
       G.world.openMapSet(true, 'frost');
@@ -24557,10 +24578,12 @@ async function mainBody() {
     });
     assert(!r.flag && !r.script && !r.open && r.river && r.ford && !r.lazy, '?openmap=0 应回到原来的布局：' + JSON.stringify(r));
     assert(r.l1 === '沿路走到荒原尽头', '?openmap=0 的主线文案应是原来的：' + r.l1);
-    assert(m.script && !m.flag && !m.on && !m.zones.length && !m.open && m.river && m.areas === 1 && m.l1 === '沿路走到荒原尽头', '?openmap=-ash 应只把灰烬荒原退回原来的布局：' + JSON.stringify(m));
-    assert(d.flag && d.open && d.zones.join() === 'ash' && d.bars.join() === 'lava,cliff', '不带参数应是开放式地图（装了灰烬荒原）：' + JSON.stringify(d));
-    assert(JSON.stringify(d.off) === JSON.stringify([false, false, 1, '沿路走到荒原尽头']) && JSON.stringify(d.back) === JSON.stringify([true, true, 3, '穿过荒原找到首领']), 'openMapSet 按区开关不对：' + JSON.stringify(d));
-    assert(JSON.stringify(d.frost) === JSON.stringify([false, 1, true, true, 3, '穿过荒原找到首领']), '没装的区开关不应动别的区：' + JSON.stringify(d.frost));
+    // 区域重做（P2）：别的区也会装开放式生成器。只关灰烬荒原时它不在装了的区里，G.openMap 跟着「还有没有别的区装着」走；
+    // 默认装的区里第一个是灰烬荒原，屏障种类至少有它的熔岩 / 崖壁（别的区加的种类不管）
+    assert(m.script && m.flag === m.zones.length > 0 && !m.on && m.zones.indexOf('ash') < 0 && !m.open && m.river && m.areas === 1 && m.l1 === '沿路走到荒原尽头', '?openmap=-ash 应只把灰烬荒原退回原来的布局：' + JSON.stringify(m));
+    assert(d.flag && d.open && d.zones[0] === 'ash' && d.zones.length === m.zones.length + 1 && ['lava', 'cliff'].every((k) => d.bars.indexOf(k) >= 0), '不带参数应是开放式地图（装了灰烬荒原）：' + JSON.stringify(d));
+    assert(JSON.stringify(d.off) === JSON.stringify([false, d.zones.length > 1, 1, '沿路走到荒原尽头']) && JSON.stringify(d.back) === JSON.stringify([true, true, 3, '穿过荒原找到首领']), 'openMapSet 按区开关不对：' + JSON.stringify(d));
+    assert(JSON.stringify(d.frost) === JSON.stringify([false, 1, true, true, 3, '穿过荒原找到首领']), '别的区的开关不应动灰烬荒原：' + JSON.stringify(d.frost));
     return '关掉：原来的布局；只关灰烬荒原：原来的布局、一片；默认：开放式地图，按区开关正常';
   });
   await step('世界地图底图：启动时不请求，第一次打开地图才载（webp，铺满地图框，区域底变成半透明）；重画地图沿用同一张图；换页 / 关掉面板放掉（src 换成 1×1 GIF），再开再载', async () => {
