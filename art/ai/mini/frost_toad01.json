@@ -1,0 +1,394 @@
+{
+ "name": "frost_toad01",
+ "source": {
+  "name": "mini-frost_toad-01",
+  "file": "model.glb",
+  "sha256": "283995dc455b35c2f8a4904285df5d464df5cd86a12fbcbe04fbb74bff8892bf"
+ },
+ "mat": "AIMob",
+ "glow_mat": "AIGlow",
+ "mesh": "ai_mini_frost_toad",
+ "lab": "cinder mini-anim",
+ "height": 1.6,
+ "yaw": 0,
+ "tris": {
+  "hi": 2800,
+  "lo": 1900
+ },
+ "bones": [
+  [
+   "origin",
+   null,
+   [
+    0,
+    0,
+    0
+   ],
+   {
+    "mask": [
+     [
+      9,
+      9,
+      9,
+      9,
+      9,
+      9
+     ]
+    ]
+   }
+  ],
+  [
+   "pelvis",
+   "origin",
+   [
+    0,
+    0.35,
+    -0.2
+   ]
+  ],
+  [
+   "spine_03",
+   "pelvis",
+   [
+    0,
+    0.45,
+    0.08
+   ]
+  ],
+  [
+   "Head",
+   "spine_03",
+   [
+    0,
+    0.62,
+    0.3
+   ],
+   {
+    "tail": [
+     0,
+     0.68,
+     0.5
+    ]
+   }
+  ],
+  [
+   "jaw",
+   "Head",
+   [
+    0,
+    0.45,
+    0.32
+   ],
+   {
+    "mask": [
+     [
+      -0.36,
+      0.36,
+      0.25,
+      0.52,
+      0.25,
+      0.6
+     ]
+    ],
+    "tail": [
+     0,
+     0.38,
+     0.52
+    ]
+   }
+  ],
+  [
+   "upperarm_l",
+   "spine_03",
+   [
+    0.25,
+    0.35,
+    0.2
+   ],
+   {
+    "mask": [
+     [
+      0.14,
+      0.6,
+      -0.01,
+      0.4,
+      0.03,
+      0.6
+     ]
+    ]
+   }
+  ],
+  [
+   "lowerarm_l",
+   "upperarm_l",
+   [
+    0.28,
+    0.18,
+    0.22
+   ],
+   {
+    "mask": [
+     [
+      0.14,
+      0.6,
+      -0.01,
+      0.4,
+      0.03,
+      0.6
+     ]
+    ],
+    "snap": 0.1
+   }
+  ],
+  [
+   "hand_l",
+   "lowerarm_l",
+   [
+    0.28,
+    0.05,
+    0.24
+   ],
+   {
+    "mask": [
+     [
+      0.14,
+      0.6,
+      -0.01,
+      0.4,
+      0.03,
+      0.6
+     ]
+    ],
+    "snap": 0.1,
+    "tail": [
+     0.3,
+     0,
+     0.34
+    ]
+   }
+  ],
+  [
+   "thigh_l",
+   "pelvis",
+   [
+    0.3,
+    0.3,
+    -0.15
+   ],
+   {
+    "mask": [
+     [
+      0.16,
+      0.6,
+      -0.01,
+      0.34,
+      -0.6,
+      0.03
+     ]
+    ]
+   }
+  ],
+  [
+   "calf_l",
+   "thigh_l",
+   [
+    0.32,
+    0.15,
+    -0.1
+   ],
+   {
+    "mask": [
+     [
+      0.16,
+      0.6,
+      -0.01,
+      0.34,
+      -0.6,
+      0.03
+     ]
+    ]
+   }
+  ],
+  [
+   "foot_l",
+   "calf_l",
+   [
+    0.27,
+    0.05,
+    -0.2
+   ],
+   {
+    "mask": [
+     [
+      0.16,
+      0.6,
+      -0.01,
+      0.34,
+      -0.6,
+      0.03
+     ]
+    ],
+    "tail": [
+     0.27,
+     0,
+     -0.05
+    ]
+   }
+  ],
+  [
+   "upperarm_r",
+   "spine_03",
+   [
+    -0.25,
+    0.35,
+    0.2
+   ],
+   {
+    "mask": [
+     [
+      -0.6,
+      -0.14,
+      -0.01,
+      0.4,
+      0.03,
+      0.6
+     ]
+    ]
+   }
+  ],
+  [
+   "lowerarm_r",
+   "upperarm_r",
+   [
+    -0.28,
+    0.18,
+    0.22
+   ],
+   {
+    "mask": [
+     [
+      -0.6,
+      -0.14,
+      -0.01,
+      0.4,
+      0.03,
+      0.6
+     ]
+    ],
+    "snap": 0.1
+   }
+  ],
+  [
+   "hand_r",
+   "lowerarm_r",
+   [
+    -0.28,
+    0.05,
+    0.24
+   ],
+   {
+    "mask": [
+     [
+      -0.6,
+      -0.14,
+      -0.01,
+      0.4,
+      0.03,
+      0.6
+     ]
+    ],
+    "snap": 0.1,
+    "tail": [
+     -0.3,
+     0,
+     0.34
+    ]
+   }
+  ],
+  [
+   "thigh_r",
+   "pelvis",
+   [
+    -0.3,
+    0.3,
+    -0.15
+   ],
+   {
+    "mask": [
+     [
+      -0.6,
+      -0.16,
+      -0.01,
+      0.34,
+      -0.6,
+      0.03
+     ]
+    ]
+   }
+  ],
+  [
+   "calf_r",
+   "thigh_r",
+   [
+    -0.32,
+    0.15,
+    -0.1
+   ],
+   {
+    "mask": [
+     [
+      -0.6,
+      -0.16,
+      -0.01,
+      0.34,
+      -0.6,
+      0.03
+     ]
+    ]
+   }
+  ],
+  [
+   "foot_r",
+   "calf_r",
+   [
+    -0.27,
+    0.05,
+    -0.2
+   ],
+   {
+    "mask": [
+     [
+      -0.6,
+      -0.16,
+      -0.01,
+      0.34,
+      -0.6,
+      0.03
+     ]
+    ],
+    "tail": [
+     -0.27,
+     0,
+     -0.05
+    ]
+   }
+  ]
+ ],
+ "skin": {
+  "power": 4,
+  "top": 3
+ },
+ "ship": {
+  "files": {
+   "hi": "mini_frost_toad.glb",
+   "lo": "mini_frost_toad_lo.glb"
+  },
+  "ids": [
+   "mob-mini_frost_toad/aimini_frost_toad_hi",
+   "mob-mini_frost_toad/aimini_frost_toad_lo"
+  ],
+  "provenance": "provenance.json",
+  "comment": "小首领老冰蟾的 AI 生成外观（mini-anim，frost_toad01）的来源记录。源 GLB、概念图都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/creature_rig.py 按 art/ai/mini/frost_toad01.json 生成 mini_frost_toad.glb（高 / 中画质）和 mini_frost_toad_lo.glb（低画质），骨骼和冰壳蟾同一套（pelvis、spine_03、Head、jaw、四条腿各三节），动作也借冰壳蟾的，权重是脚本算的（到骨段的距离，不用 UniRig），pack-assets 打进 js/assets/mob-mini_frost_toad.js（aimini_frost_toad_hi / aimini_frost_toad_lo，进冻土时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。"
+ },
+ "resemblance": "a generic squat slate-green toad with a ridge of pale ice spikes on its back and an icicle beard; shoulder plates. The prompt names no game or IP; no match seen to a known game creature design."
+}

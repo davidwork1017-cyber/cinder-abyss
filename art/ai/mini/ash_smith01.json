@@ -67,7 +67,13 @@
   "tip_low": true
  },
  "weights": {
-  "mode": "band"
+  "mode": "hybrid",
+  "glb": "models/mini-ash_smith-01/model_rigged.glb",
+  "sha256": "87e1d061fd678b9eaef5e10e043c8bb146bf1c4cdfa2fd31561212dcbf3de758",
+  "strict": [
+   "clavicle_l",
+   "clavicle_r"
+  ]
  },
  "resemblance": "a heavy-set bald forge foreman with a braided beard, soot-grey iron apron with a glowing furnace grate on the chest, riveted elbow gauntlets and a two-handed forge hammer (a generic blacksmith archetype, not a specific character). The prompt names no game or IP; no match seen to a known game character design, colours or emblems.",
  "ship": {

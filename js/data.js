@@ -2488,7 +2488,7 @@
       rew: { rare: 1, cur: 1 }, line: '拖着火走，隔一会儿砸地；半血放一圈火，三成血连砸三下。',
     },
     ash_sac: {
-      name: '烬囊母虫', base: 'bomber', lv: 1, title: 'mirror', size: 1.3, hp: 6.6, dmg: 0.55, poise: 2, xpW: 6, defOver: { ai: 'melee', range: 2.2, windup: 0.6, cd: 1.8 }, clips: 'melee',
+      name: '烬囊母虫', base: 'bomber', lv: 1, title: 'mirror', size: 1.3, hp: 6.6, dmg: 0.55, poise: 2.5, xpW: 6, defOver: { ai: 'melee', range: 2.2, windup: 0.6, cd: 1.8 }, clips: 'melee',
       slam: { every: 6, r: 3.0, warn: 1.1, dmg: 1.2, on: 'target', reach: 10 },
       combo: { at: [0.45], n: 3, r: 2.2, warn: 1.0, gap: 0.35, step: 2.6, dmg: 0.8 },
       rew: { rare: 1, cur: 1 }, line: '往人脚下吐火团；掉血会分出会自爆的小虫。',
@@ -2514,7 +2514,7 @@
       rew: { rare: 1, cur: 1 }, line: '甩钩链把人拽到跟前，隔一会儿砸地；三成血连砸三下。',
     },
     frost_toad: {
-      name: '老冰蟾', base: 'icetoad', lv: 1, title: null, size: 1.25, hp: 2.6, dmg: 1.0, poise: 2, xpW: 6,
+      name: '老冰蟾', base: 'icetoad', lv: 1, title: null, size: 1.25, hp: 2.6, dmg: 1.0, poise: 2, xpW: 6, model: 'mini_frost_toad',
       slam: { every: 6.5, r: 3.4, warn: 1.2, dmg: 1.3, on: 'target', reach: 9 },
       combo: { at: [0.7, 0.4], n: 3, r: 2.6, warn: 1.1, gap: 0.4, step: 2.8, dmg: 0.85 },
       rew: { rare: 1, cur: 1 }, line: '跳起来砸人脚下；七成、四成血各连砸三下。',
@@ -2527,13 +2527,13 @@
       rew: { rare: 1, cur: 1 }, line: '甩钩链把人拽到跟前，隔一会儿砸地；四成血连砸三下。',
     },
     storm_alpha: {
-      name: '雷鬣头狼', base: 'stormhyena', lv: 1, title: 'mirror', size: 1.5, hp: 5.0, dmg: 0.9, poise: 3, xpW: 6, look: { body: 0.8, glow: 0.55, rim: 0.55 },
+      name: '雷鬣头狼', base: 'stormhyena', lv: 1, title: 'mirror', size: 1.5, hp: 5.0, dmg: 0.9, poise: 3, xpW: 6, model: 'mini_storm_alpha',
       slam: { every: 6, r: 2.8, warn: 1.1, dmg: 1.2, on: 'target', reach: 10 },
       combo: { at: [0.5], n: 3, r: 2.2, warn: 1.0, gap: 0.35, step: 2.6, dmg: 0.8 },
       rew: { rare: 1, cur: 1 }, line: '扑得快，往人脚下落雷；掉血会分出幻影。',
     },
     storm_captain: {
-      name: '哨兵长', base: 'bronzesentry', lv: 1, title: 'chain', size: 1.3, hp: 2.6, dmg: 0.9, poise: 2, xpW: 6,
+      name: '哨兵长', base: 'bronzesentry', lv: 1, title: 'chain', size: 1.3, hp: 2.6, dmg: 0.9, poise: 2, xpW: 6, model: 'mini_storm_captain',
       slam: { every: 5, r: 2.6, warn: 1.2, dmg: 1.3, on: 'target', reach: 14 },
       combo: { at: [0.6, 0.3], n: 3, r: 2.2, warn: 1.1, gap: 0.4, step: 2.5, dmg: 0.8 },
       rew: { rare: 1, cur: 1 }, line: '站着不动打电弹，甩钩链拽人；隔一会儿往人脚下落雷。',
@@ -2546,7 +2546,7 @@
       rew: { rare: 1, cur: 1 }, line: '举盾砸地，走过的地方留火；半血放一圈火，三成血连砸三下。',
     },
     abyss_flame: {
-      name: '影焰祭', base: 'phaser', lv: 1, title: 'mirror', size: 1.3, hp: 2.9, dmg: 1.0, poise: 1.6, xpW: 6,
+      name: '影焰祭', base: 'phaser', lv: 1, title: 'mirror', size: 1.3, hp: 4.0, dmg: 0.8, poise: 1.9, xpW: 6,
       slam: { every: 6, r: 2.6, warn: 1.2, dmg: 1.2, on: 'target', reach: 14 },
       combo: { at: [0.45], n: 3, r: 2.2, warn: 1.1, gap: 0.4, step: 2.5, dmg: 0.8 },
       rew: { rare: 1, cur: 1 }, line: '闪身放火弹，往人脚下落火；六成、三成血时各分出一个残影。',

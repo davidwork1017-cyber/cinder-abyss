@@ -116,12 +116,16 @@
   "outputs": "组件的许可证都不限制生成物（见 cinder-ai-src/README.md 和 game-workspace notes/ai3d/licence-audit.md）；DINOv3 License 要求注明 Built with DINOv3",
   "tools_only": "ComfyUI GPL-3.0、UniRig 内嵌的 michelangelo GPL-3.0 只在本地当工具跑，不随游戏分发"
  },
- "skinning": null,
+ "skinning": {
+  "file": "models/mini-ash_smith-01/model_rigged.glb",
+  "sha256": "87e1d061fd678b9eaef5e10e043c8bb146bf1c4cdfa2fd31561212dcbf3de758",
+  "committed": false
+ },
  "processing": {
   "tool": "art/ai/hero_rig.py + art/ai/hero_fit.py + art/ai/glbw.py",
   "blender": "5.2.4 LTS",
   "numpy": "2.3.4",
-  "mode": "band",
+  "mode": "hybrid",
   "spec": {
    "name": "ash_smith01",
    "source": {
@@ -191,7 +195,13 @@
     "tip_low": true
    },
    "weights": {
-    "mode": "band"
+    "mode": "hybrid",
+    "glb": "models/mini-ash_smith-01/model_rigged.glb",
+    "sha256": "87e1d061fd678b9eaef5e10e043c8bb146bf1c4cdfa2fd31561212dcbf3de758",
+    "strict": [
+     "clavicle_l",
+     "clavicle_r"
+    ]
    },
    "resemblance": "a heavy-set bald forge foreman with a braided beard, soot-grey iron apron with a glowing furnace grate on the chest, riveted elbow gauntlets and a two-handed forge hammer (a generic blacksmith archetype, not a specific character). The prompt names no game or IP; no match seen to a known game character design, colours or emblems.",
    "ship": {
@@ -245,16 +255,18 @@
   },
   "weights": {
    "hi": {
-    "band": 1355,
-    "force": 0,
-    "mismatch": 0,
-    "kept": 0
+    "band": 0,
+    "force": 477,
+    "mismatch": 123,
+    "kept": 737,
+    "strict": 18
    },
    "lo": {
-    "band": 902,
-    "force": 0,
-    "mismatch": 0,
-    "kept": 0
+    "band": 0,
+    "force": 303,
+    "mismatch": 87,
+    "kept": 501,
+    "strict": 11
    }
   },
   "coat": {
@@ -270,8 +282,8 @@
   "fist": null
  },
  "outputs": {
-  "mini_ash_smith.glb": "8f4590ff1997ed442950221eb0ea9f9d35715b7ce4845a6efd0e49075b50f3c4",
-  "mini_ash_smith_lo.glb": "1448027a6c93793c4862b5672cf1746cf56833b6cf0777c85bd26a67e205b770"
+  "mini_ash_smith.glb": "2fbb6065a1e21b4f0b16263329ec7b355b7cff1029b0d1513d47bd2c52e95b61",
+  "mini_ash_smith_lo.glb": "53de8b2848826f4487f2e1c4293c8598f5e6f7f344544c08064766aa261167ae"
  },
  "resemblance": "a heavy-set bald forge foreman with a braided beard, soot-grey iron apron with a glowing furnace grate on the chest, riveted elbow gauntlets and a two-handed forge hammer (a generic blacksmith archetype, not a specific character). The prompt names no game or IP; no match seen to a known game character design, colours or emblems.",
  "not_committed_note": "概念图 concept.png、源 GLB、UniRig 的权重 GLB 只在私有的 cinder-ai-src 里",

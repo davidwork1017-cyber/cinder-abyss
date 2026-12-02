@@ -1,0 +1,623 @@
+{
+ "_comment": "小首领老冰蟾的 AI 生成外观（mini-anim，frost_toad01）的来源记录。源 GLB、概念图都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/creature_rig.py 按 art/ai/mini/frost_toad01.json 生成 mini_frost_toad.glb（高 / 中画质）和 mini_frost_toad_lo.glb（低画质），骨骼和冰壳蟾同一套（pelvis、spine_03、Head、jaw、四条腿各三节），动作也借冰壳蟾的，权重是脚本算的（到骨段的距离，不用 UniRig），pack-assets 打进 js/assets/mob-mini_frost_toad.js（aimini_frost_toad_hi / aimini_frost_toad_lo，进冻土时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。",
+ "source": {
+  "name": "mini-frost_toad-01",
+  "file": "models/mini-frost_toad-01/model.glb",
+  "sha256": "283995dc455b35c2f8a4904285df5d464df5cd86a12fbcbe04fbb74bff8892bf",
+  "committed": false,
+  "concept_image": {
+   "file": "models/mini-frost_toad-01/concept.png",
+   "sha256": "021c0b7008824a1657856fa8597d112d7ee6e812da49c97970d9d9631ba82162",
+   "committed": false,
+   "use": "没有用（只用源 GLB 的反照率）"
+  }
+ },
+ "generation": {
+  "prompt": "Stylized low-poly toon game boss creature, a single huge ancient battle-scarred toad, original design, three-quarter front view, low crouching rest pose with all four legs planted on the ground and clearly visible, plain white background. Massive wide heavy body and a huge flat wide head with a grim downturned broad mouth, heavy wrinkled brow over two narrow old eyes with small pale cyan pupils, muddy dark olive and slate blue-grey warty wrinkled skin with a dirty pale belly. A thick heavy armour of big jagged pale blue-white ice plates covers its whole back and runs up over the head into a short ridge of thick ice spikes like a crown. A long heavy beard of many thick pale blue icicles hangs down from the whole lower jaw almost to the ground. Thick short legs with wide webbed feet, three toes each. Chunky solid shapes, strong simple silhouette, menacing, not cute. Matte, clean flat colour blocks, soft simple shading, mid-tone colours (not black), no text, no logos, no emblems, no effects, no snowflakes, no sparks, no rider, no saddle, no background.",
+  "negative_prompt": null,
+  "seed": 3231,
+  "text_to_image": {
+   "model": "Z-Image Turbo",
+   "weights": [
+    "z_image_turbo_int8_convrot.safetensors",
+    "qwen_3_4b_fp8_mixed.safetensors",
+    "ae.safetensors"
+   ]
+  },
+  "image_to_3d": {
+   "model": "TRELLIS.2",
+   "weights": [
+    "birefnet.safetensors",
+    "dino_v3_L_naf_fp32.safetensors",
+    "moge_2_vitl_normal_fp16.safetensors",
+    "trellis_2_int8_convrot.safetensors",
+    "trellis_2_shape_vae_bf16.safetensors",
+    "trellis_2_texture_vae_bf16.safetensors"
+   ]
+  },
+  "target_faces": 60000,
+  "texture_size": 1024,
+  "comfyui_version": "0.43.0",
+  "generated_at": "2026-12-02T12:13:20-0800",
+  "comfyui": {
+   "repo": "https://github.com/Comfy-Org/ComfyUI",
+   "release": "v0.43.0 (windows portable, nvidia)",
+   "commit": "426f5eea52a7ece1dd599fff4cb6cd1f352ddd24",
+   "license": "GPL-3.0"
+  },
+  "nodes": "全部是 ComfyUI 内置节点（comfy_extras/nodes_trellis2.py、nodes_bg_removal.py、nodes_mesh_postprocess.py），没有自定义节点",
+  "nvdiffrast": "未安装、未使用",
+  "weight_sources": {
+   "birefnet.safetensors": {
+    "hf": "Comfy-Org/BiRefNet",
+    "rev": "884af709e9b795d89dafbf97f29c8d6a2386f5c6",
+    "base": "ZhengPeng7/BiRefNet",
+    "license": "MIT"
+   },
+   "dino_v3_L_naf_fp32.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "Meta DINOv3 ViT-L（Comfy-Org 转换）",
+    "license": "DINOv3 License (https://ai.meta.com/resources/models-and-libraries/dinov3-license/)"
+   },
+   "moge_2_vitl_normal_fp16.safetensors": {
+    "hf": "Comfy-Org/MoGe",
+    "rev": "1484985258ba7ef45c314144fcf0e90924ffbf44",
+    "base": "Ruicheng MoGe-2 ViT-L（normal 版）",
+    "license": "MIT"
+   },
+   "trellis_2_int8_convrot.safetensors": {
+    "hf": "Comfy-Org/TRELLIS.2",
+    "rev": "430a9d09b2416687018c8fe8edced2ad4858a439",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "trellis_2_shape_vae_bf16.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "trellis_2_texture_vae_bf16.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "z_image_turbo_int8_convrot.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Tongyi-MAI/Z-Image-Turbo",
+    "license": "Apache-2.0"
+   },
+   "qwen_3_4b_fp8_mixed.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Qwen3-4B (Z-Image Turbo 文本编码器)",
+    "license": "Apache-2.0"
+   },
+   "ae.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Z-Image Turbo VAE",
+    "license": "Apache-2.0"
+   }
+  }
+ },
+ "licences": {
+  "outputs": "组件的许可证都不限制生成物（见 cinder-ai-src/README.md 和 game-workspace notes/ai3d/licence-audit.md）；DINOv3 License 要求注明 Built with DINOv3",
+  "tools_only": "ComfyUI GPL-3.0、UniRig 内嵌的 michelangelo GPL-3.0 只在本地当工具跑，不随游戏分发"
+ },
+ "skinning": "脚本权重：到骨段的距离（每根骨骼只管 mask 里的那一块），不用 UniRig",
+ "processing": {
+  "tool": "art/ai/creature_rig.py + art/ai/hero_rig.py（减面、取色、发光面）+ art/ai/glbw.py",
+  "blender": "5.2.4 LTS",
+  "numpy": "2.3.4",
+  "spec": {
+   "name": "frost_toad01",
+   "source": {
+    "name": "mini-frost_toad-01",
+    "file": "model.glb",
+    "sha256": "283995dc455b35c2f8a4904285df5d464df5cd86a12fbcbe04fbb74bff8892bf"
+   },
+   "mat": "AIMob",
+   "glow_mat": "AIGlow",
+   "mesh": "ai_mini_frost_toad",
+   "lab": "cinder mini-anim",
+   "height": 1.6,
+   "yaw": 0,
+   "tris": {
+    "hi": 2800,
+    "lo": 1900
+   },
+   "bones": [
+    [
+     "origin",
+     null,
+     [
+      0,
+      0,
+      0
+     ],
+     {
+      "mask": [
+       [
+        9,
+        9,
+        9,
+        9,
+        9,
+        9
+       ]
+      ]
+     }
+    ],
+    [
+     "pelvis",
+     "origin",
+     [
+      0,
+      0.35,
+      -0.2
+     ]
+    ],
+    [
+     "spine_03",
+     "pelvis",
+     [
+      0,
+      0.45,
+      0.08
+     ]
+    ],
+    [
+     "Head",
+     "spine_03",
+     [
+      0,
+      0.62,
+      0.3
+     ],
+     {
+      "tail": [
+       0,
+       0.68,
+       0.5
+      ]
+     }
+    ],
+    [
+     "jaw",
+     "Head",
+     [
+      0,
+      0.45,
+      0.32
+     ],
+     {
+      "mask": [
+       [
+        -0.36,
+        0.36,
+        0.25,
+        0.52,
+        0.25,
+        0.6
+       ]
+      ],
+      "tail": [
+       0,
+       0.38,
+       0.52
+      ]
+     }
+    ],
+    [
+     "upperarm_l",
+     "spine_03",
+     [
+      0.25,
+      0.35,
+      0.2
+     ],
+     {
+      "mask": [
+       [
+        0.14,
+        0.6,
+        -0.01,
+        0.4,
+        0.03,
+        0.6
+       ]
+      ]
+     }
+    ],
+    [
+     "lowerarm_l",
+     "upperarm_l",
+     [
+      0.28,
+      0.18,
+      0.22
+     ],
+     {
+      "mask": [
+       [
+        0.14,
+        0.6,
+        -0.01,
+        0.4,
+        0.03,
+        0.6
+       ]
+      ],
+      "snap": 0.1
+     }
+    ],
+    [
+     "hand_l",
+     "lowerarm_l",
+     [
+      0.28,
+      0.05,
+      0.24
+     ],
+     {
+      "mask": [
+       [
+        0.14,
+        0.6,
+        -0.01,
+        0.4,
+        0.03,
+        0.6
+       ]
+      ],
+      "snap": 0.1,
+      "tail": [
+       0.3,
+       0,
+       0.34
+      ]
+     }
+    ],
+    [
+     "thigh_l",
+     "pelvis",
+     [
+      0.3,
+      0.3,
+      -0.15
+     ],
+     {
+      "mask": [
+       [
+        0.16,
+        0.6,
+        -0.01,
+        0.34,
+        -0.6,
+        0.03
+       ]
+      ]
+     }
+    ],
+    [
+     "calf_l",
+     "thigh_l",
+     [
+      0.32,
+      0.15,
+      -0.1
+     ],
+     {
+      "mask": [
+       [
+        0.16,
+        0.6,
+        -0.01,
+        0.34,
+        -0.6,
+        0.03
+       ]
+      ]
+     }
+    ],
+    [
+     "foot_l",
+     "calf_l",
+     [
+      0.27,
+      0.05,
+      -0.2
+     ],
+     {
+      "mask": [
+       [
+        0.16,
+        0.6,
+        -0.01,
+        0.34,
+        -0.6,
+        0.03
+       ]
+      ],
+      "tail": [
+       0.27,
+       0,
+       -0.05
+      ]
+     }
+    ],
+    [
+     "upperarm_r",
+     "spine_03",
+     [
+      -0.25,
+      0.35,
+      0.2
+     ],
+     {
+      "mask": [
+       [
+        -0.6,
+        -0.14,
+        -0.01,
+        0.4,
+        0.03,
+        0.6
+       ]
+      ]
+     }
+    ],
+    [
+     "lowerarm_r",
+     "upperarm_r",
+     [
+      -0.28,
+      0.18,
+      0.22
+     ],
+     {
+      "mask": [
+       [
+        -0.6,
+        -0.14,
+        -0.01,
+        0.4,
+        0.03,
+        0.6
+       ]
+      ],
+      "snap": 0.1
+     }
+    ],
+    [
+     "hand_r",
+     "lowerarm_r",
+     [
+      -0.28,
+      0.05,
+      0.24
+     ],
+     {
+      "mask": [
+       [
+        -0.6,
+        -0.14,
+        -0.01,
+        0.4,
+        0.03,
+        0.6
+       ]
+      ],
+      "snap": 0.1,
+      "tail": [
+       -0.3,
+       0,
+       0.34
+      ]
+     }
+    ],
+    [
+     "thigh_r",
+     "pelvis",
+     [
+      -0.3,
+      0.3,
+      -0.15
+     ],
+     {
+      "mask": [
+       [
+        -0.6,
+        -0.16,
+        -0.01,
+        0.34,
+        -0.6,
+        0.03
+       ]
+      ]
+     }
+    ],
+    [
+     "calf_r",
+     "thigh_r",
+     [
+      -0.32,
+      0.15,
+      -0.1
+     ],
+     {
+      "mask": [
+       [
+        -0.6,
+        -0.16,
+        -0.01,
+        0.34,
+        -0.6,
+        0.03
+       ]
+      ]
+     }
+    ],
+    [
+     "foot_r",
+     "calf_r",
+     [
+      -0.27,
+      0.05,
+      -0.2
+     ],
+     {
+      "mask": [
+       [
+        -0.6,
+        -0.16,
+        -0.01,
+        0.34,
+        -0.6,
+        0.03
+       ]
+      ],
+      "tail": [
+       -0.27,
+       0,
+       -0.05
+      ]
+     }
+    ]
+   ],
+   "skin": {
+    "power": 4,
+    "top": 3
+   },
+   "ship": {
+    "files": {
+     "hi": "mini_frost_toad.glb",
+     "lo": "mini_frost_toad_lo.glb"
+    },
+    "ids": [
+     "mob-mini_frost_toad/aimini_frost_toad_hi",
+     "mob-mini_frost_toad/aimini_frost_toad_lo"
+    ],
+    "provenance": "provenance.json",
+    "comment": "小首领老冰蟾的 AI 生成外观（mini-anim，frost_toad01）的来源记录。源 GLB、概念图都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/creature_rig.py 按 art/ai/mini/frost_toad01.json 生成 mini_frost_toad.glb（高 / 中画质）和 mini_frost_toad_lo.glb（低画质），骨骼和冰壳蟾同一套（pelvis、spine_03、Head、jaw、四条腿各三节），动作也借冰壳蟾的，权重是脚本算的（到骨段的距离，不用 UniRig），pack-assets 打进 js/assets/mob-mini_frost_toad.js（aimini_frost_toad_hi / aimini_frost_toad_lo，进冻土时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。"
+   },
+   "resemblance": "a generic squat slate-green toad with a ridge of pale ice spikes on its back and an icicle beard; shoulder plates. The prompt names no game or IP; no match seen to a known game creature design."
+  },
+  "bones": {
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "pelvis": [
+    0.0,
+    0.35,
+    -0.2
+   ],
+   "spine_03": [
+    0.0,
+    0.45,
+    0.08
+   ],
+   "Head": [
+    0.0,
+    0.62,
+    0.3
+   ],
+   "jaw": [
+    0.0,
+    0.45,
+    0.32
+   ],
+   "upperarm_l": [
+    0.25,
+    0.35,
+    0.2
+   ],
+   "lowerarm_l": [
+    0.2613,
+    0.18,
+    0.2454
+   ],
+   "hand_l": [
+    0.2976,
+    0.05,
+    0.2634
+   ],
+   "thigh_l": [
+    0.3,
+    0.3,
+    -0.15
+   ],
+   "calf_l": [
+    0.32,
+    0.15,
+    -0.1
+   ],
+   "foot_l": [
+    0.27,
+    0.05,
+    -0.2
+   ],
+   "upperarm_r": [
+    -0.25,
+    0.35,
+    0.2
+   ],
+   "lowerarm_r": [
+    -0.2616,
+    0.18,
+    0.246
+   ],
+   "hand_r": [
+    -0.2931,
+    0.05,
+    0.2647
+   ],
+   "thigh_r": [
+    -0.3,
+    0.3,
+    -0.15
+   ],
+   "calf_r": [
+    -0.32,
+    0.15,
+    -0.1
+   ],
+   "foot_r": [
+    -0.27,
+    0.05,
+    -0.2
+   ]
+  },
+  "decimate": {
+   "hi": {
+    "target": 2800,
+    "tris": 2800,
+    "ratio": 0.04667,
+    "source_tris": 59996
+   },
+   "lo": {
+    "target": 1900,
+    "tris": 1900,
+    "ratio": 0.031669,
+    "source_tris": 59996
+   }
+  },
+  "glow": null
+ },
+ "outputs": {
+  "mini_frost_toad.glb": "771b9fb48d017231b571346a3d84f4de6e9ec12b0091061c6f55ff974d4b663f",
+  "mini_frost_toad_lo.glb": "de17a8f2db1b6d5fe8304e34d0e9c04195c5268eaca4dba6550f3d1d21fcaad4"
+ },
+ "resemblance": "a generic squat slate-green toad with a ridge of pale ice spikes on its back and an icicle beard; shoulder plates. The prompt names no game or IP; no match seen to a known game creature design.",
+ "not_committed_note": "概念图 concept.png、源 GLB、UniRig 的权重 GLB 只在私有的 cinder-ai-src 里",
+ "ids": [
+  "mob-mini_frost_toad/aimini_frost_toad_hi",
+  "mob-mini_frost_toad/aimini_frost_toad_lo"
+ ]
+}

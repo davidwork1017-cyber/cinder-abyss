@@ -16128,6 +16128,9 @@
     mini_frost_ferry: { pack: 'mob-mini_frost_ferry', rig: 'husk', base: 'drownbone', height: 2.2, glow: 1.3, glowHex: 0x7fe6ff, double: true },
     // 沼母：锈红甲壳的蟹形六足，背上驮着一个冰茧（茧前一只冰晶眼）；不发光（creature_rig.py 的脚本权重，见 motherRig）
     mini_frost_mother: { pack: 'mob-mini_frost_mother', rig: 'creature', base: 'spitter', height: 1.25, glow: 0 },
+    mini_frost_toad: { pack: 'mob-mini_frost_toad', rig: 'creature', base: 'icetoad', height: 1.6, glow: 0 },
+    mini_storm_alpha: { pack: 'mob-mini_storm_alpha', rig: 'creature', base: 'stormhyena', height: 2.1, glow: 1.0 },
+    mini_storm_captain: { pack: 'mob-mini_storm_captain', rig: 'sentry', base: 'bronzesentry', height: 2.0, glow: 1.0, glowHex: 0x6fd8ff },
   };
   const MINI_RIG = {}; // creature / sentry 家族：键 → 建骨架的函数（导入模型时加）
   if (window.CA_MINI_MOB) Object.assign(MINI_MOB, window.CA_MINI_MOB); // 测试用：实验室在载入前塞一条（包里没有这个模型时一直借 base 的外观）
@@ -16158,6 +16161,11 @@
     glow: (mat) => (mat === 'AIGlow' ? AI_MOB.bronzesentry.glow : 0),
   };
   AI_ENEMY.bronzesentry = {}; // cSpec 按画质挑 aibronzesentry_hi / _lo
+  CSPEC.mini_storm_captain = Object.assign({}, CSPEC.bronzesentry, {
+    model: 'aimini_storm_captain_hi', height: AI_MOB.mini_storm_captain.height,
+    glow: (mat) => (mat === 'AIGlow' ? AI_MOB.mini_storm_captain.glow : 0),
+  });
+  AI_ENEMY.mini_storm_captain = {};
   // 第 2 批：骨骼名就是程序化关节名（creatureRig 按模型的骨骼建同名关节）
   // mini-anim：沼母（蟹形六足）的腿：名字 → 往外的水平方向（单位化坐标里脚尖的方向，左 = +x）；两组三角步态 A / B
   const CRAB_LEGS = { leg1_l: [0.41, 0.91, 0], leg2_r: [-1, 0, 0], leg3_l: [0.38, -0.93, 0], leg1_r: [-0.61, 0.79, 1], leg2_l: [1, 0, 1], leg3_r: [-0.47, -0.88, 1] };
@@ -16166,6 +16174,8 @@
     stormhyena: ['pelvis', 'spine_01', 'spine_02', 'neck_01', 'Head', 'tail_01', 'tail_02', 'tail_03'].concat(...Object.values(QUAD_LEGS)),
     icetoad: ['pelvis', 'spine_03', 'Head', 'jaw'].concat(...Object.values(QUAD_LEGS)),
     lavaworm: ['pelvis', 'spine_01', 'spine_02', 'spine_03', 'neck_01', 'Head', 'tail_01', 'tail_02', 'tail_03'],
+    mini_frost_toad: ['pelvis', 'spine_03', 'Head', 'jaw'].concat(...Object.values(QUAD_LEGS)), // 老冰蟾：和冰壳蟾同一套骨骼
+    mini_storm_alpha: ['pelvis', 'spine_01', 'spine_02', 'neck_01', 'Head', 'tail_01', 'tail_02', 'tail_03'].concat(...Object.values(QUAD_LEGS)), // 雷鬣头狼：和雷鬣同一套
     mini_frost_mother: ['pelvis', 'spine_03'].concat(...Object.keys(CRAB_LEGS).map((L) => [L, L + '_k'])), // 沼母：身子、背上的冰茧、六条腿各两节
   };
   for (const k in CREATURE_BONES) {
@@ -19029,6 +19039,39 @@
       aliasClip(rig, 'broken', 'stagger');
       return rig;
     });
+  }  // mini-anim：哨兵长（刚性的铜壳机关人，prop_rig 切件）：关节、动作和铜壳哨兵一样，只是头不转
+  function captainRig() {
+    if (!mobReady('mini_storm_captain')) return sentryRig();
+    return rigOf('mini_storm_captain', () => {
+      const cs = cSpec('mini_storm_captain');
+      const b = rigBuilder('mini_storm_captain', NB_SMALL, cs);
+      b.j('root', null, 0, 0.3, 0).j('chest', 'root', 0, 0.35, 0).j('head', 'chest', 0, 1.3, 0);
+      b.j('uaL', 'chest', 0.48, 0.98, 0.27).j('uaR', 'chest', -0.48, 0.98, 0.27);
+      const rig = b.build({ height: AI_MOB.mini_storm_captain.height, reach: 0.5, stride: 1, shade: 0.2 });
+      rig.hitJ = [rig.J.chest];
+      // 电弹从雷晶上打出去（出手前在这里聚能，见 enemies.js 的 aiRanged）
+      sock(rig, 'weapon', 'head', 0, 0.3, 0);
+      sock(rig, 'hand', 'head', 0, 0.3, 0);
+      sock(rig, 'head', 'head', 0, 0.45, 0);
+      sock(rig, 'chest', 'chest', 0, 0.55, 0.2);
+      cApply(rig, cs);
+      const H = rig.J.head;
+      rig.loco = function (ent, p, t) {
+        // 哨兵长的头是头盔（不是雷晶）：不转，只左右看一点、上下轻轻一沉
+        p[H + 1] = 0.25 * Math.sin(t * 0.5 + ent.phase);
+        p[H + 4] = 0.015 * Math.sin(t * 2.2 + ent.phase);
+      };
+      // 蓄力：两门炮抬起来、雷晶升起；出手：炮往后一坐（后坐），炮塔一顿；受击的摇晃、倒下和石柱一样（沉下去、歪倒）
+      defClip(rig, 'windup', { dur: 0.55, hold: true, fade: 0.08, keys: { 'uaL.rx': [0, 0, 1, -0.32], 'uaR.rx': [0, 0, 1, -0.32], 'head.oy': [0, 0, 1, 0.1], 'chest.oy': [0, 0, 1, -0.03] } });
+      defClip(rig, 'attack', { dur: 0.35, hold: true, fade: 0.04, k0: 0.15, keys: { 'uaL.rx': [0, -0.32, 0.15, -0.1, 1, 0], 'uaR.rx': [0, -0.32, 0.15, -0.1, 1, 0], 'uaL.oz': [0, 0, 0.15, -0.09, 1, 0], 'uaR.oz': [0, 0, 0.15, -0.09, 1, 0], 'head.oy': [0, 0.1, 1, 0], 'chest.oz': [0, 0, 0.15, -0.04, 1, 0] } });
+      defClip(rig, 'stagger', { dur: 0.6, loop: true, fade: 0.1, out: 0.2, keys: { 'chest.rz': [0, 0, 0.25, 0.06, 0.75, -0.06, 1, 0] } });
+      defClip(rig, 'death', { dur: 0.5, base: 'rest', hold: true, fade: 0.04, keys: { 'root.oy': [0, 0, 1, -0.45], 'chest.rz': [0, 0, 1, 0.3], 'head.oy': [0, 0, 1, -0.25], 'root.s': [0, 1, 1, 0.75] } });
+      // mini-anim：施法（哨兵长往人脚下落雷、甩钩）：蓄力雷晶升高、两门炮朝天；出手雷晶一沉、炮往下一压（接触帧 k0）
+      defClip(rig, 'cast_w', { dur: 0.5, hold: true, fade: 0.08, keys: { 'uaL.rx': [0, 0, 1, -0.6], 'uaR.rx': [0, 0, 1, -0.6], 'head.oy': [0, 0, 1, 0.22], 'chest.oy': [0, 0, 1, -0.04] } });
+      defClip(rig, 'cast', { dur: 0.45, k0: 0.3, fade: 0.04, keys: { 'uaL.rx': [0, -0.6, 0.3, 0.1, 1, 0], 'uaR.rx': [0, -0.6, 0.3, 0.1, 1, 0], 'head.oy': [0, 0.22, 0.3, -0.04, 1, 0], 'chest.oy': [0, -0.04, 0.3, -0.07, 1, 0], 'chest.oz': [0, 0, 0.3, -0.04, 1, 0] } });
+      aliasClip(rig, 'broken', 'stagger');
+      return rig;
+    });
   }
 
   // ---------------------------------------------------------------------
@@ -19060,8 +19103,9 @@
     }
     return out;
   };
-  function hyenaRig() {
-    return creatureRig('stormhyena', chargerRig, quadJoints([0.95, -0.4], { front: 'spine_02' }, [
+  // kind：小首领借这套骨架和动作（MINI_RIG）时传自己的外观键；MOB_RIG 调用时传的是配色（对象）或什么都不传
+  function hyenaRig(kind) {
+    return creatureRig(typeof kind === 'string' ? kind : 'stormhyena', chargerRig, quadJoints([0.95, -0.4], { front: 'spine_02' }, [
       ['neck_01', 'spine_02', 0, 1.0, 0.45], ['Head', 'neck_01', 0, 1.2, 0.65], ['tail_01', 'root', 0, 0.98, -0.5], ['tail_02', 'tail_01', 0, 0.75, -0.7], ['tail_03', 'tail_02', 0, 0.5, -0.82],
     ]), (rig) => {
       rig.hitJ = [rig.J.Head, rig.J.spine_02];
@@ -19097,8 +19141,8 @@
       defClip(rig, 'death', { dur: 0.6, base: 'rest', hold: true, fade: 0.05, keys: { 'root.rz': [0, 0, 1, 1.45], 'root.oy': [0, 0, 1, -0.45], 'Head.rx': [0, 0, 1, 0.4], 'tail_01.rx': [0, 0, 1, 0.5] } });
     });
   }
-  function toadRig() {
-    return creatureRig('icetoad', bruteRig, quadJoints([0.6, -0.4], { front: 'spine_03' }, [
+  function toadRig(kind) {
+    return creatureRig(typeof kind === 'string' ? kind : 'icetoad', bruteRig, quadJoints([0.6, -0.4], { front: 'spine_03' }, [
       ['spine_03', 'root', 0, 0.7, 0.1], ['Head', 'spine_03', 0, 1.0, 0.45], ['jaw', 'Head', 0, 0.85, 0.5],
     ], false), (rig) => {
       rig.hitJ = [rig.J.Head, rig.J.spine_03];
@@ -20369,6 +20413,9 @@
   MOB_RIG.icetoad = toadRig;
   MOB_RIG.lavaworm = wormRig;
   MINI_RIG.mini_frost_mother = motherRig;
+  MINI_RIG.mini_frost_toad = () => toadRig('mini_frost_toad');
+  MINI_RIG.mini_storm_alpha = () => hyenaRig('mini_storm_alpha');
+  MINI_RIG.mini_storm_captain = captainRig;
   // 小首领的外观（MINI_MOB）：包到了用自己的骨架，没到（或这一档解析失败）用本体那种怪的骨架（按这一区的配色）
   for (const k in AI_MOB) {
     const m = AI_MOB[k];
