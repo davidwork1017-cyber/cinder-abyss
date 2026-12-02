@@ -1358,6 +1358,9 @@ await step('连段指示不被按钮挡住（combo-ui）：iPhone 17 Pro 402×87
         await pev((t) => document.querySelector('[data-act="tier"][data-tier="' + t + '"]').click(), tier);
         await p.waitForSelector('[data-act="tier"][data-tier="' + tier + '"].on', { timeout: 10000 });
         const w = await pev(sealWorst, [tier, 120]);
+        // 要真找到文字最多的那张卡（地图上能进的区域 ≥ 1、字数 > 0），不然就是又在静悄悄地量第 0 区 seq 0
+        if (!(w.len > 0 && w.zones > 0)) sealBad.push(where + ' 没找到文字最多的那张卡（地图上能进的区域 ' + w.zones + ' 个，字数 ' + w.len + '）');
+        if (tier === 3) sealOut.push(name + ' 最长：区域 ' + w.zi + ' seq ' + w.seq + '（' + w.len + ' 字）');
         await pev((zi) => {
           const zc = document.querySelector('.wm-node[data-key="' + zi + ':0"]'); // map-big：世界地图上的地点
           if (zc) zc.click();

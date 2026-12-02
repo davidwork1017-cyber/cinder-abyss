@@ -32747,6 +32747,9 @@ async function touchSteps() {
         await ev((t) => document.querySelector('[data-act="tier"][data-tier="' + t + '"]').click(), tier);
         await until((t) => !!document.querySelector('[data-act="tier"][data-tier="' + t + '"].on'), tier, 10000);
         const wz = await ev(sealWorst, [tier, 120]);
+        // 要真找到文字最多的那张卡（地图上能进的区域 ≥ 1、字数 > 0），不然就是又在静悄悄地量第 0 区 seq 0
+        if (!(wz.len > 0 && wz.zones > 0)) bad.push(where + ' 没找到文字最多的那张卡（地图上能进的区域 ' + wz.zones + ' 个，字数 ' + wz.len + '）');
+        if (tier === 3 && !rot && w === 844 && h === 390) out.push('最长：区域 ' + wz.zi + ' seq ' + wz.seq + '（' + wz.len + ' 字，' + wz.zones + ' 个区域里挑）');
         await ev((zi) => {
           const zc = document.querySelector('.wm-node[data-key="' + zi + ':0"]'); // map-big：世界地图上的地点
           if (zc) zc.click();
