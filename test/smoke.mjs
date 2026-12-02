@@ -1771,19 +1771,33 @@ async function mainBody() {
       const W = G.world, A = G.assets, kinds = W.mobKinds(), lo = W.quality() === 'low';
       // map-big：启动所在的灰烬荒原怪表里有余烬投手，它的包跟着这一区一起载（区域的怪表要的包进区就要）；其余新怪启动时不载
       const out = { kinds, q: W.quality(), boot: {}, info: {}, ents: {}, swap: null, errs: [], bootKinds: W.defMobKinds(G.ZONES[0]) };
+      // 区域重做（P2）：前面的步骤进过别的区（贴图那几步挨个进第 1–4 区），进区 / 预取时连那一区怪表要的新怪包一起要（W.mobZones 记着要过的区）。
+      // 启动所在区的必须载了，其余新怪只有在要过的区的怪表里才可以载
+      out.touched = W.mobZones().filter((id) => id !== G.ZONES[0].id);
+      out.touchedKinds = [].concat(...G.ZONES.filter((d) => out.touched.indexOf(d.id) >= 0).map((d) => W.defMobKinds(d)));
       const charsModels = Object.keys(((window.CA_ASSETS || {}).chars || {}).models || {});
       for (const k of kinds) {
         const pack = W.mobModelInfo(k).pack;
         out.boot[k] = { known: A.known(pack), loaded: A.settled([pack]) || A.loading(pack), inChars: charsModels.includes('ai' + k + '_hi') || charsModels.includes('ai' + k + '_lo'), def: G.MOBS[k] && G.MOBS[k].ai };
       }
       // 包没到时借外观：先建一只溺骨者（借游魂的骨架），包到了以后闲着的时候原地换成自己的模型（map-big：余烬投手的包启动时已经跟着灰烬荒原载好，改用溺骨者）
-      const early = W.makeMob('drownbone', 0xff8844, false);
-      W.setEnt(early, 0, 0, 0);
-      const before = early.rig.cModel;
-      await W.mobNeed(kinds);
+      // 区域重做（P2）：各区的怪表都换上了新怪，跑到这一步时溺骨者的包可能早就载好了。W.mobHold 按住它：不管包到没到都先当没到（借游魂外观、到了也不换），
+      // 松开再要一次包，原地换成自己的模型
+      let early = null, before = null, held = null;
+      W.mobHold('drownbone', true);
+      try {
+        early = W.makeMob('drownbone', 0xff8844, false);
+        W.setEnt(early, 0, 0, 0);
+        before = early.rig.cModel;
+        await W.mobNeed(kinds);
+        held = !!early.swapTo;
+      } finally {
+        W.mobHold('drownbone', false);
+      }
+      await W.mobNeed(['drownbone']);
       const queued = !!early.swapTo;
       for (let f = 0; f < 3; f++) W.animEnt(early, 1 / 60, false);
-      out.swap = { before, queued, after: early.rig.cModel, pending: !!early.swapTo };
+      out.swap = { before, held, queued, after: early.rig.cModel, pending: !!early.swapTo, rqBefore: W.rigQual('husk'), rqAfter: W.rigQual('drownbone') }; // 两边的档按各自建骨架时的画质（见下面「按画质挑档」）
       W.removeEnt(early);
       for (const k of kinds) {
         out.info[k] = W.mobModelInfo(k);
@@ -1801,7 +1815,7 @@ async function mainBody() {
         } catch (err) {
           out.errs.push(k + ': ' + err.message);
         }
-        out.ents[k] = { model: e.rig.cModel, tris: e.rig.tris, clips: ['windup', 'attack', 'broken', 'death', 'stagger'].filter((c) => clips.includes(c)), nan, std: e.rig.cPose && e.rig.cPose.md.std };
+        out.ents[k] = { model: e.rig.cModel, rq: W.rigQual(k), tris: e.rig.tris, clips: ['windup', 'attack', 'broken', 'death', 'stagger'].filter((c) => clips.includes(c)), nan, std: e.rig.cPose && e.rig.cPose.md.std };
         W.removeEnt(e);
       }
       return out;
@@ -1810,19 +1824,22 @@ async function mainBody() {
     assert(r.kinds.sort().join() === 'abyssguard,bronzesentry,drownbone,emberthrower,icetoad,lavaworm,stormhyena', '新怪的种类不对：' + r.kinds);
     for (const k of r.kinds) {
       const b = r.boot[k], i = r.info[k], e = r.ents[k];
-      const inBoot = r.bootKinds.includes(k);
-      assert(b.known && b.loaded === inBoot && !b.inChars, k + '：模型包应当登记了、' + (inBoot ? '跟着启动所在的区一起加载' : '启动时没有加载') + '、也不在 chars 包里：' + JSON.stringify(b));
+      const inBoot = r.bootKinds.includes(k), byZone = r.touchedKinds.includes(k);
+      assert(b.known && (inBoot ? b.loaded : !b.loaded || byZone) && !b.inChars, k + '：模型包应当登记了、' + (inBoot ? '跟着启动所在的区一起加载' : '启动时没有加载（进过的区 ' + r.touched.join('/') + ' 要的除外）') + '、也不在 chars 包里：' + JSON.stringify(b));
       assert(['melee', 'ranged', 'slam', 'blink'].includes(b.def), k + '：AI 类型应当是现有的一种：' + b.def);
       assert(i.hi && i.lo && i.hi.tris <= 3000 && i.lo.tris <= 2000 && i.lo.tris < i.hi.tris, k + '：两档模型的面数不对：' + JSON.stringify([i.hi && i.hi.tris, i.lo && i.lo.tris]));
       assert(i.hi.bones.join() === i.lo.bones.join(), k + '：两档的骨骼不是同一组');
-      assert(e.model === 'ai' + k + (r.q === 'low' ? '_lo' : '_hi'), k + '：没有按画质用对的那一档：' + e.model + '（画质 ' + r.q + '）');
+      // 区域重做（P2）：高 / 低档在建骨架时挑定（换画质不重建），前面进过这一区的步骤可能是在高档建的：按建骨架时的画质档对
+      const rq = e.rq || r.q;
+      assert(e.model === 'ai' + k + (rq === 'low' ? '_lo' : '_hi'), k + '：没有按画质用对的那一档：' + e.model + '（建骨架时画质 ' + rq + '，现在 ' + r.q + '）');
       assert(['emberthrower', 'drownbone', 'abyssguard', 'bronzesentry'].indexOf(k) < 0 || e.std === 'std', k + '：骨骼不是标准名');
       assert(['windup', 'attack', 'broken', 'death'].every((c) => e.clips.includes(c)), k + '：动作不全：' + e.clips);
       assert(e.nan === 0, k + '：姿态里有 NaN');
       // 面数（含眼睛等附加零件）：高档 ≤ 3000 + 附件、低档 ≤ 2000 + 附件
-      assert(e.tris <= (r.q === 'low' ? 2000 : 3000) + 64, k + '：实体面数超预算：' + e.tris);
+      assert(e.tris <= (rq === 'low' ? 2000 : 3000) + 64, k + '：实体面数超预算：' + e.tris + '（建骨架时画质 ' + rq + '）');
     }
-    assert(r.swap.before === (r.q === 'low' ? 'aihusk_lo' : 'aihusk_hi') && r.swap.queued && r.swap.after === 'aidrownbone' + (r.q === 'low' ? '_lo' : '_hi') && !r.swap.pending, '包没到时没有先借游魂外观再原地换：' + JSON.stringify(r.swap));
+    const tier = (q) => ((q || r.q) === 'low' ? '_lo' : '_hi');
+    assert(r.swap.before === 'aihusk' + tier(r.swap.rqBefore) && r.swap.held === false && r.swap.queued && r.swap.after === 'aidrownbone' + tier(r.swap.rqAfter) && !r.swap.pending, '包没到时没有先借游魂外观再原地换：' + JSON.stringify(r.swap));
     return r.kinds.map((k) => k + ' ' + r.info[k].hi.tris + '/' + r.info[k].lo.tris + ' 实体 ' + r.ents[k].tris).join('，');
   });
 
@@ -14999,7 +15016,7 @@ async function mainBody() {
       // 在最高层级（3）打烬渊深处：不开新层；打坠星裂谷：开层级 4
       G.debug.god(true);
       const kill = (zi) => {
-        G.enterZone(zi, 3);
+        G.enterZone(zi, 3, undefined, 'boss'); // 区域重做（P2）：分片的区首领在最后一片
         const b = G.state.boss;
         let n = 0;
         while (!b.dead && n < 50) { G.hitEnemy(b, G.skillCtx('basic_blade'), 1e6); n++; }
@@ -21598,7 +21615,11 @@ async function mainBody() {
           return n;
         },
         clearRoom(enc) {
-          for (const e of enc.roomMobs || []) if (!e.dead) G.killEnemy(e);
+          // 开放式地图：还没刷出来的怪在 roomMobs 里是只读的占位（dead 跟着真身走），先全刷出来，再按家在这个房间杀怪群里的真身（异兆自己刷的怪不在怪群里）
+          const lazy = (enc.roomMobs || []).some((e) => !('hp' in e));
+          if (lazy && G.spawnAllPlanned) G.spawnAllPlanned();
+          for (const e of enc.roomMobs || []) if (!e.dead && 'hp' in e) G.killEnemy(e);
+          if (lazy) for (const e of S.enemies.slice()) if (!e.dead && !e.isBoss && e.pack != null && G.world.roomAt(e.home.x, e.home.z) === enc.site.room) G.killEnemy(e);
         },
         kill(list) {
           for (const e of list) if (!e.dead) G.killEnemy(e);
@@ -21694,8 +21715,10 @@ async function mainBody() {
       try {
         G.save.maxTier = Math.max(1, G.save.maxTier || 0); // 层级 1 要先解锁（读档时 tier 截到 maxTier）
         for (const id of ['storm', 'frost']) {
-          const zi = G.ZONES.findIndex((z) => z.id === id);
-          G.enterZone(zi, 1);
+          const zi = G.ZONES.findIndex((z) => z.id === id), split = G.areasOf(G.ZONES[zi]).length > 1;
+          // map-big：分片的区域（P2 以后）在首领那一片里存档（读档回到同一片），怪数连懒生成计划里的一起数；没分片的照旧
+          if (split) G.enterZone(zi, 1, undefined, 'boss');
+          else G.enterZone(zi, 1);
           const d = T.openDir(10);
           T.tp(P.x + d.x * 8, P.z + d.z * 8); // 走进区里再存
           G.persist();
@@ -21706,14 +21729,16 @@ async function mainBody() {
           const run0 = JSON.stringify(raw.run);
           G.loadSave();
           // 读档后进区和 main.js 的读档一样：接着存档里的那一次
-          G.enterZone(G.save.lastZone, G.save.tier, 'resume');
+          G.enterZone(G.save.lastZone, G.save.tier, 'resume', split ? G.save.lastArea : undefined); // 分片的区域和 main.js 一样回上次那一片
           G.computeStats();
           const Z = G.state.zone;
           out[id] = {
             zone: Z.def.id, tier: G.state.tier, run: JSON.stringify(G.save.run) === run0,
             walk: W.walkable(P.x, P.z, 0.4), atStart: Math.hypot(P.x - Z.start.x, P.z - Z.start.z) < 2,
-            junk: 'player' in G.save || 'pos' in G.save, boss: !!G.state.boss, enemies: G.state.enemies.length,
+            junk: 'player' in G.save || 'pos' in G.save, boss: !!G.state.boss, split, area: G.state.area, bossArea: G.areasOf(G.ZONES[zi]).length - 1,
           };
+          if (split && G.spawnAllPlanned) G.spawnAllPlanned();
+          out[id].enemies = G.state.enemies.length;
         }
       } finally {
         if (keep) localStorage.setItem('cinder-abyss-save-v1', keep);
@@ -21728,6 +21753,7 @@ async function mainBody() {
       const o = r[id];
       assert(o && o.zone === id && o.tier === 1 && o.run, id + '：读档后区域 / 层级 / 渊印应接着用：' + JSON.stringify(o));
       assert(o.walk && o.atStart && !o.junk && o.boss && o.enemies > 20, id + '：读档后应从入口进区、站在可走的地上，存档里不该有坐标：' + JSON.stringify(o));
+      assert(!o.split || o.area === o.bossArea, id + '：分片的区域读档后应回到存档时那一片（首领那一片）：' + JSON.stringify(o));
     }
     return '雷枢 / 霜骨：读档从入口进区、站在可走的地上';
   });
@@ -23864,7 +23890,16 @@ async function mainBody() {
     return r.map((z) => z.id + ' 误差 ' + z.cust.maxErr + ' / legacy ' + z.leg.maxErr + ' 光栅化 ' + z.cust.ms + 'ms').join('，');
   });
 
-  await step('区域地形：同一种子生成的布局说明哈希相同，固定种子进区布局不变', async () => {
+  // p2-frost：第 1 区（霜骨沼泽）改成开放式地图三片以后，这一步比的「岛链」设计是原来那个生成器的，整步关掉霜骨沼泽的开放图跑（同 oldZone，它在后面才定义；断言不变）
+  const oldFrost = async (fn) => {
+    await ev(() => G.world.openMapSet && G.world.openMapSet(false, 'frost'));
+    try {
+      return await fn();
+    } finally {
+      await ev(() => G.world.openMapSet && G.world.openMapSet(true, 'frost'));
+    }
+  };
+  await step('区域地形：同一种子生成的布局说明哈希相同，固定种子进区布局不变', async () => oldFrost(async () => {
     const r = await ev(() => {
       G.debug.hold(true);
       const W = G.world, out = { same: true, diff: 0, ids: [] };
@@ -23905,7 +23940,7 @@ async function mainBody() {
     // 不固定种子：每次进区都换布局（owner 决定 10），种子是新取的
     assert(r.unpinned === null && typeof r.seed0 === 'number' && r.seed0 !== 777 && r.seed1 !== r.seed0 && r.fresh && r.tp, 'zoneSeed(null) 后应恢复每次进区换布局，tpRoom 应落在房间里：' + JSON.stringify(r));
     return r.ids.join(' ');
-  });
+  }));
 
   await step('区域地形：W.genLayout 对 5 个区 × 20 个种子都通过校验', async () => {
     const r = await ev(() => {
@@ -24689,6 +24724,348 @@ async function mainBody() {
   // map-prep：别的区域分片以后（P2）各自的步骤（3 片 × 12 个种子的布局、首领那一片走一遍、小首领、出口……）写在自己那一行下面，别的行不动。
   // 通用的部分不用另写：「区域 N：通过地图进入」、经验曲线、存档平移（分片的区域自动算进来）、原来生成器的布局步骤（oldZone）都已经按区域走
   // frost（P2）
+  // p2-frost：霜骨沼泽分三片（冰泥滩 → 骨脊湖 → 冰湖）。每片 12 个种子：前两片是出口地图（守关的小首领 1 只 + 支路 0–1 只、深水沟上 2–3 座桥），
+  // 冰湖是首领地图（一整片湖、只有一座冰桥、场地 4 根肋骨柱）；区域外面是深水；每片都有浅水岸、1–2 块薄冰；死路 ≤ 1；同一种子哈希相同
+  await step('开放式地图：霜骨沼泽三片 × 12 个种子都通过校验；冰泥滩 / 骨脊湖是出口地图（守关的小首领 1 只、深水沟上 2–3 座桥），冰湖是首领地图（一座冰桥、4 根肋骨柱）；外面是深水，每片有浅水岸和 1–2 块薄冰；同一种子哈希相同', async () => {
+    const r = await ev(() => {
+      const W = G.world, M = W.MAT, out = { bad: [], n: 0, per: [[], [], []], hash: null };
+      for (let a = 0; a < 3; a++) {
+        for (let s = 1; s <= 12; s++) {
+          let g;
+          try {
+            g = W.genLayout('frost', s * 7919 + 13 + a, a);
+          } catch (e) {
+            out.bad.push(a + '/' + s + '：生成器出错 ' + e.message);
+            continue;
+          }
+          out.n++;
+          if (!g.ok) out.bad.push(a + '/' + g.seed + '：' + g.why.join('；'));
+          const o = g.spec.open;
+          if (!o) {
+            out.bad.push(a + '/' + g.seed + '：不是开放式地图');
+            continue;
+          }
+          const f = (k) => g.spec.feats.filter((q) => q.kind === k).length, hz = (k) => g.spec.haz.filter((h) => h.kind === k).length;
+          out.per[a].push({
+            area: Math.round(g.area), exit: !!g.spec.exit, gate: (o.minis || []).filter((m) => m.gate).length, minis: (o.minis || []).length,
+            bridges: f('bridge'), passes: f('pass'), cp: !!o.checkpoint, dead: o.deadEnds.length, bars: o.bars.map((b) => b.kind).join(),
+            water: g.spec.outside === M.WATER, rock: g.spec.cuts.filter((c) => c.mat === M.ROCK && !c.small && c.prim.r > 2.4).length,
+            slow: hz('slow'), thin: hz('thin'), pillars: g.spec.cuts.filter((c) => c.mat === M.WALL && c.prim.r === 0.8).length,
+          });
+        }
+      }
+      const x = W.genLayout('frost', 4242, 1), y = W.genLayout('frost', 4242, 1);
+      out.hash = [x.hash, y.hash];
+      return out;
+    });
+    assert(r.n === 36 && !r.bad.length, '有种子没通过：' + r.bad.slice(0, 5).join(' | '));
+    const [A, B, C] = r.per, J = (L) => JSON.stringify(L.slice(0, 3));
+    for (const [L, nm, sl] of [[A, '冰泥滩', 7], [B, '骨脊湖', 4]]) {
+      assert(L.every((q) => q.exit && q.gate === 1 && q.minis >= 1 && q.minis <= 2 && q.bridges >= 2 && q.bridges <= 3 && !q.passes && !q.cp && q.dead <= 1 && q.bars === 'water'), nm + ' 应是出口地图：守关 1 只、支路 0–1 只、深水沟上 2–3 座桥：' + J(L));
+      assert(L.every((q) => q.slow >= sl && q.thin >= 1 && q.thin <= 2 && !q.pillars), nm + ' 应有浅水岸（≥ ' + sl + ' 段）和 1–2 块薄冰：' + J(L));
+    }
+    assert(C.every((q) => !q.exit && q.minis === 0 && q.passes === 1 && !q.bridges && !q.cp && q.dead <= 1 && q.bars === 'lake' && q.pillars === 4 && q.slow >= 3 && q.thin === 1), '冰湖应是首领地图：一座冰桥、4 根肋骨柱、没有小首领 / 路标石：' + J(C));
+    assert([A, B, C].every((L) => L.every((q) => q.water && q.rock <= 6)), '区域外面应是深水（场地边上不该是一圈岩块）：' + J(A));
+    assert(A.every((q) => q.area >= 9500 && q.area <= 14500) && B.every((q) => q.area >= 10000 && q.area <= 15000) && C.every((q) => q.area >= 4000 && q.area <= 8500), // 30 个种子实测：见下面的范围
+      '面积不在范围里：' + [A, B, C].map((L) => L.map((q) => q.area).join(',')).join(' | '));
+    assert(r.hash[0] === r.hash[1], '同一种子的布局哈希应相同：' + r.hash.join(' / '));
+    const rg = (L) => Math.min(...L.map((q) => q.area)) + '–' + Math.max(...L.map((q) => q.area));
+    return '面积 冰泥滩 ' + rg(A) + ' / 骨脊湖 ' + rg(B) + ' / 冰湖 ' + rg(C) + ' m²；支路小首领 ' + A.concat(B).filter((q) => q.minis === 2).length + ' / 24';
+  });
+  // 深水沟 / 区域外面的水挡人不挡子弹；浅水岸减速到约 0.65，薄冰站一会儿裂开（外观状态同步）、裂开后减速、离开复原；刷的怪都在这一区的怪表里，喷吐者在这里叫沼蛛
+  await step('开放式地图：霜骨沼泽（冰泥滩）——深水沟和外面的水挡人不挡子弹；浅水岸减速到约 0.65；薄冰有预警、站久了裂开减速、离开复原；怪都是溺骨者 / 沼蛛 / 冰壳蟾', async () => {
+    const zi = await ev(() => G.ZONES.findIndex((z) => z.id === 'frost'));
+    const r = await ev((zi) => {
+      G.debug.hold(true);
+      const W = G.world, P = G.player, S = G.state, god0 = !!P.god, out = {};
+      try {
+        G.debug.god(true);
+        G.debug.zoneSeed(4242);
+        G.enterZone(zi, 0, undefined, 0);
+        const z = S.zone;
+        out.name = z.def.areaName;
+        G.spawnAllPlanned();
+        const mobs = S.enemies.filter((e) => !e.isBoss);
+        out.types = [...new Set(mobs.map((e) => e.type))].sort().join();
+        out.inRoster = mobs.every((e) => z.def.mobs.includes(e.type));
+        const sp = mobs.find((e) => e.type === 'spitter' && !e.elite);
+        out.spName = sp ? sp.name : null;
+        // 深水：屏障线中间那一点；区域外面：场地框外 6 m
+        const wl = z.feats.find((f) => f.kind === 'water'), wp = wl.pts[wl.pts.length >> 1];
+        out.bar = { walk: W.walkable(wp[0], wp[1], 0), shot: W.shotFree(wp[0], wp[1], 0) };
+        const fd = z.spec.open.field;
+        out.outside = { walk: W.walkable(fd[0] - 6, (fd[1] + fd[3]) / 2, 0), shot: W.shotFree(fd[0] - 6, (fd[1] + fd[3]) / 2, 0) };
+        const walk = (x, zz) => {
+          T.tp(x, zz);
+          G.debug.step(0.05);
+          G.input.keys.KeyD = true;
+          G.debug.step(0.25);
+          G.input.keys.KeyD = false;
+          return Math.hypot(P.x - x, P.z - zz);
+        };
+        G.clearEnemies();
+        const core = z.start.exit, base = walk(core.x, core.z);
+        // 浅水：找一段往东（按住 D）0.6 m 内都还在浅水里的点
+        let sh = null;
+        for (const f of z.feats.filter((q) => q.kind === 'shallow')) {
+          for (let t = 0; t < 40 && !sh; t++) {
+            const a = (t / 40) * Math.PI * 2, d = (t % 4) * 0.6, x = f.x + Math.sin(a) * d, zz = f.z + Math.cos(a) * d;
+            if (W.walkable(x, zz, 0.6) && W.walkable(x + 0.8, zz, 0.6) && W.hazardAt(x, zz) & 1 && W.hazardAt(x + 0.8, zz) & 1) sh = { x, z: zz };
+          }
+          if (sh) break;
+        }
+        out.slow = { base: +base.toFixed(2), shallow: sh ? +(walk(sh.x, sh.z) / base).toFixed(2) : null };
+        const th = z.feats.find((f) => f.kind === 'thin');
+        T.tp(core.x, core.z);
+        G.debug.step(0.1);
+        W.update(1 / 60);
+        const s0 = W.frostState(), i0 = s0.ids.findIndex((id) => id === W.hazPrimAt(th.x, th.z, 'thin')), k0 = s0.k[i0];
+        T.tp(th.x, th.z);
+        G.debug.step(0.7);
+        W.update(1 / 60);
+        const s1 = W.frostState(), k1 = s1.k[i0];
+        G.debug.step(0.6);
+        W.update(1 / 60);
+        const s2 = W.frostState();
+        out.thin = { id: s0.ids[i0], tid: s1.tid, cracked: s2.cracked.includes(s0.ids[i0]), rest: +k0.toFixed(2), half: +k1.toFixed(2), crackedK: +s2.k[i0].toFixed(2), speed: +(walk(th.x - 0.6, th.z) / base).toFixed(2) };
+        T.tp(core.x, core.z);
+        G.debug.step(4.6);
+        W.update(1 / 60);
+        out.thin.back = !W.frostState().cracked.length;
+      } finally {
+        G.debug.god(god0);
+        G.debug.zoneSeed(null);
+        G.enterZone(0, 0);
+      }
+      return out;
+    }, zi);
+    assert(r.name === '冰泥滩' && r.inRoster && r.types === 'drownbone,icetoad,spitter' && r.spName === '沼蛛', '冰泥滩的怪应是溺骨者 / 沼蛛 / 冰壳蟾：' + JSON.stringify(r));
+    assert(!r.bar.walk && r.bar.shot && !r.outside.walk && r.outside.shot, '深水沟 / 区域外面的水应挡人、不挡子弹：' + JSON.stringify(r));
+    assert(r.slow.shallow > 0.55 && r.slow.shallow < 0.75, '浅水岸应减速到约 0.65：' + JSON.stringify(r.slow));
+    const th = r.thin;
+    assert(th.tid === th.id && th.half > th.rest + 0.2 && th.cracked && th.crackedK > th.rest + 0.3, '薄冰的预警 / 裂开状态不对：' + JSON.stringify(th));
+    assert(th.speed > 0.55 && th.speed < 0.75 && th.back, '裂开的薄冰应减速、离开后复原：' + JSON.stringify(th));
+    return '怪 ' + r.types + '；浅水 ×' + r.slow.shallow + '，薄冰 ×' + th.speed;
+  });
+  await step('开放式地图：冰湖（霜骨沼泽首领那一片）起点 → 主路线 → 冰桥 → 霜织者走一遍——一路能走，首领在湖心场地里醒，打死后开传送门', async () => {
+    const zi = await ev(() => G.ZONES.findIndex((z) => z.id === 'frost'));
+    const r = await ev((zi) => {
+      G.debug.hold(true);
+      const W = G.world, P = G.player, S = G.state, god0 = !!P.god;
+      G.debug.god(true);
+      const out = { blocked: 0 };
+      const keep = JSON.stringify({ cleared: G.save.cleared, bossKills: G.save.bossKills, wp: G.save.wp, lastArea: G.save.lastArea, lastZone: G.save.lastZone, quest: G.save.quest || null });
+      try {
+        G.debug.zoneSeed(20251128);
+        G.enterZone(zi, 0, undefined, 'boss');
+        const z = S.zone, route = W.openRouteLine();
+        out.name = z.def.areaName;
+        out.boss = S.boss && S.boss.bossKind;
+        out.pillars = z.feats.filter((f) => f.kind === 'pillar').length;
+        let steps = 0, onBridge = 0;
+        const pf = z.feats.find((f) => f.kind === 'pass');
+        for (let i = 1; i < route.length && steps < 60 * 150; i++) {
+          for (;;) {
+            const dx = route[i][0] - P.x, dz = route[i][1] - P.z, d = Math.hypot(dx, dz);
+            if (d < 0.3 || steps > 60 * 150) break;
+            const k = Math.min(1, 0.12 / d);
+            let nx = P.x + dx * k, nz = P.z + dz * k;
+            if (!W.walkable(nx, nz, 0.3)) {
+              let moved = false;
+              for (const a of [0.52, -0.52, 1.05, -1.05, 1.57, -1.57]) {
+                const c = Math.cos(a), sn = Math.sin(a), x = P.x + (dx * c + dz * sn) * k, zz = P.z + (dz * c - dx * sn) * k;
+                if (W.walkable(x, zz, 0.3)) {
+                  nx = x;
+                  nz = zz;
+                  moved = true;
+                  break;
+                }
+              }
+              if (!moved) out.blocked++;
+            }
+            T.tp(nx, nz);
+            if (pf && Math.hypot(P.x - pf.x, P.z - pf.z) < 2) onBridge++;
+            G.tick(1 / 60);
+            steps++;
+            for (const e of S.enemies) if (!e.dead && !e.isBoss && Math.hypot(e.x - P.x, e.z - P.z) < 2.5) G.killEnemy(e);
+          }
+        }
+        out.steps = steps;
+        out.bridge = onBridge > 0;
+        G.debug.step(1);
+        out.awake = !!(S.boss && S.boss.awake);
+        out.inArena = W.inArena(P.x, P.z);
+        if (S.boss) G.killEnemy(S.boss);
+        G.debug.step(3);
+        out.portal = !!S.portal;
+      } finally {
+        const k = JSON.parse(keep);
+        G.save.cleared = k.cleared;
+        G.save.bossKills = k.bossKills;
+        G.save.wp = k.wp;
+        G.save.lastArea = k.lastArea;
+        G.save.lastZone = k.lastZone;
+        G.save.quest = k.quest;
+        G.debug.god(god0);
+        G.debug.zoneSeed(null);
+        G.enterZone(0, 0);
+      }
+      return out;
+    }, zi);
+    assert(r.name === '冰湖' && r.boss === 'weaver' && r.pillars === 4, '冰湖应是霜织者的首领地图（场地 4 根肋骨柱）：' + JSON.stringify(r));
+    assert(r.blocked === 0 && r.bridge, '主路线应一路能走、从冰桥上过：' + JSON.stringify(r));
+    assert(r.inArena && r.awake && r.portal, '走到场地里首领应醒，打死后应开传送门：' + JSON.stringify(r));
+    return r.steps + ' 步（' + Math.round(r.steps / 60) + ' 秒）走到霜织者';
+  });
+  await step('开放式地图：霜骨沼泽的小首领——冰泥滩的守关者排第一个、走近才刷、换一串全局随机数刷出来一模一样；本体是名册写的那种怪（在区域的怪表里）、拴在场子里；击败掉精英的东西外加一件稀有', async () => {
+    const zi = await ev(() => G.ZONES.findIndex((z) => z.id === 'frost'));
+    const r = await ev((zi) => {
+      G.debug.hold(true);
+      const W = G.world, P = G.player, S = G.state, god0 = !!P.god;
+      G.debug.god(true);
+      const mk = (a) => () => {
+        a = (a + 0x6d2b79f5) >>> 0;
+        let t = a;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+      const orig = Math.random;
+      let cnt = 0;
+      const enter = (rs) => {
+        const base = mk(rs);
+        Math.random = () => (cnt++, base());
+        G.debug.zoneSeed(20251128);
+        G.enterZone(zi, 0, undefined, 0);
+      };
+      const snap = (e) => [e.type, e.name, +e.x.toFixed(3), +e.z.toFixed(3), e.level, e.maxHp, +e.dmg.toFixed(4), +e.r.toFixed(3), e.title, +e.ang.toFixed(5)].join(':');
+      const out = {};
+      try {
+        enter(4711);
+        const MZ = W.openMinis, q = MZ.list[0], m = q.m;
+        out.n = MZ.list.length;
+        out.gate = !!m.gate;
+        out.atEntry = !!q.e;
+        const a0 = Math.atan2(S.zone.start.x - m.x, S.zone.start.z - m.z);
+        const far = T.spotNear(m.x, m.z, 40, a0, [36, 44]);
+        T.tp(far.x, far.z);
+        const c0 = cnt;
+        W.openSpawnMinis();
+        out.draws = cnt - c0;
+        const A = snap(q.e);
+        out.bases = MZ.list.map((k) => (k.e ? k.e.type + '/' + k.def.base : '-/' + k.def.base)).join();
+        out.allIn = MZ.list.every((k) => !k.e || (k.e.type === k.def.base && S.zone.def.mobs.includes(k.def.base)));
+        enter(99991);
+        const q2 = W.openMinis.list[0];
+        T.tp(far.x, far.z);
+        for (let i = 0; i < 3 && !q2.e; i++) G.tick(1 / 60);
+        out.same = !!q2.e && snap(q2.e) === A;
+        const e = q2.e;
+        e.awake = e.wasAwake = true;
+        let spot = null;
+        for (let k = 0; k < 48 && !spot; k++) {
+          const a = (k / 48) * Math.PI * 2, d = 14 + (k % 3) * 4, x = m.x + Math.sin(a) * d, z = m.z + Math.cos(a) * d;
+          if (W.walkable(x, z, 0.6) && W.roomAt(x, z) !== m.room && W.roomAt(x, z) >= 0) spot = { x, z };
+        }
+        out.spot = !!spot;
+        let outside = 0;
+        const doors = S.zone.links.filter((l) => l.a === m.room || l.b === m.room).map((l) => l.door);
+        if (spot) {
+          T.tp(spot.x, spot.z);
+          for (let i = 0; i < 360; i++) {
+            G.tick(1 / 60);
+            if (!(W.roomAt(e.x, e.z) === m.room || doors.some((d) => Math.hypot(d.x - e.x, d.z - e.z) <= 3))) outside++;
+          }
+        }
+        out.outside = outside;
+        const l0 = S.loot.length;
+        G.killEnemy(e);
+        G.debug.step(0.5);
+        const items = S.loot.slice(l0).filter((l) => l.kind === 'item').map((l) => l.data);
+        out.items = items.length;
+        out.rare = items.filter((it) => it.rarity >= 2).length;
+        out.done = q2.done;
+        out.name = q2.def.name;
+        for (const l of S.loot.slice(l0)) W.removeMesh(l.mesh);
+        S.loot.length = l0;
+      } finally {
+        Math.random = orig;
+        G.debug.god(god0);
+        G.debug.zoneSeed(null);
+        G.enterZone(0, 0);
+      }
+      out.restored = Math.random === orig;
+      return out;
+    }, zi);
+    assert(r.n >= 1 && r.n <= 2 && r.gate && !r.atEntry, '冰泥滩应有守关的小首领（另有支路上的 0–1 只），进区时不刷：' + JSON.stringify(r));
+    assert(['沼母', '溺骨船夫', '老冰蟾'].includes(r.name) && r.allIn, '小首领应是霜骨沼泽的名册、本体是名册写的那种怪：' + JSON.stringify(r));
+    assert(r.draws === 0 && r.restored && r.same, '刷小首领不该取全局随机数，换一串全局随机数刷出来应一模一样：' + JSON.stringify(r));
+    assert(r.spot && r.outside === 0, '小首领应拴在自己的场子里：' + JSON.stringify(r));
+    assert(r.items >= 1 && r.rare >= 1 && r.done, '击败应掉精英的东西 + 必定一件稀有（loot-trim 起精英表的装备件数按 G.LOOT.mini），场子记为打完：' + JSON.stringify(r));
+    return r.name + '（' + r.bases + '），掉 ' + r.items + ' 件（稀有 ' + r.rare + '）';
+  });
+  await step('开放式地图：霜骨沼泽的出口——冰泥滩的守关者倒下前出口封着，倒下后出口广场开传送门、走进去到骨脊湖；骨脊湖去过以后再进冰泥滩出口直接开着；倒下回这一片的入口', async () => {
+    const zi = await ev(() => G.ZONES.findIndex((z) => z.id === 'frost'));
+    const r = await ev((zi) => {
+      G.debug.hold(true);
+      const W = G.world, P = G.player, S = G.state, god0 = !!P.god, out = {};
+      const save0 = { wp: JSON.stringify(G.save.wp), cleared: G.save.cleared.frost, lastArea: G.save.lastArea, lastZone: G.save.lastZone };
+      try {
+        G.save.wp = Object.assign({}, G.save.wp, { frost: 1 });
+        delete G.save.cleared.frost;
+        G.debug.god(true);
+        G.debug.zoneSeed(20251128);
+        G.enterZone(zi, 0, undefined, 0);
+        const z = S.zone;
+        out.name = z.def.areaName;
+        out.exit = !!z.spec.exit;
+        out.boss = !!S.boss;
+        out.closed = !S.portal;
+        T.tp(z.arena.x, z.arena.z - 20);
+        if (!W.walkable(P.x, P.z, 0.4)) T.tp(z.start.exit.x, z.start.exit.z);
+        P.god = false;
+        P.iframe = 0;
+        G.hurtPlayer(1e7, 'phys', null);
+        G.debug.step(2.2);
+        out.respawn = Math.round(Math.hypot(P.x - z.start.x, P.z - z.start.z) * 10) / 10;
+        G.debug.god(true);
+        W.openSpawnMinis();
+        const q = W.openMinis.list.find((k) => k.m.gate);
+        out.gateName = q && q.def.name;
+        G.killEnemy(q.e);
+        G.debug.step(0.2);
+        out.open = !!S.portal && !!S.portal.to && S.portal.to.area === 1;
+        out.at = S.portal ? Math.round(Math.hypot(S.portal.x - z.arena.x, S.portal.z - z.arena.z) * 10) / 10 : -1;
+        const run0 = G.save.run && G.save.run.seq;
+        T.tp(S.portal.x + 2, S.portal.z);
+        G.tick(1 / 60);
+        T.tp(S.portal.x, S.portal.z);
+        G.tick(1 / 60);
+        out.next = [S.zoneIdx, S.area, S.zone.def.areaName, G.save.wp.frost, G.save.lastArea];
+        out.sameRun = !!G.save.run && G.save.run.seq === run0;
+        out.boss2 = !!S.boss;
+        G.enterZone(zi, 0, undefined, 0);
+        out.openAgain = !!S.portal;
+      } finally {
+        G.save.wp = JSON.parse(save0.wp);
+        if (save0.cleared === undefined) delete G.save.cleared.frost;
+        else G.save.cleared.frost = save0.cleared;
+        G.save.lastArea = save0.lastArea;
+        G.save.lastZone = save0.lastZone;
+        P.dead = false;
+        G.debug.god(god0);
+        G.debug.zoneSeed(null);
+        G.enterZone(0, 0);
+      }
+      return out;
+    }, zi);
+    assert(r.name === '冰泥滩' && r.exit && !r.boss && r.closed, '冰泥滩应是没有首领的出口地图，出口一开始封着：' + JSON.stringify(r));
+    assert(r.respawn <= 1, '倒下应回这一片的入口：' + JSON.stringify(r));
+    assert(r.open && r.at <= 0.5, '守关的倒下后出口广场中间应开去第 2 片的传送门：' + JSON.stringify(r));
+    assert(r.next[1] === 1 && r.next[2] === '骨脊湖' && r.next[3] === 3 && r.next[4] === 1 && r.sameRun && !r.boss2, '走进传送门应到骨脊湖（同一次的印），去过的地点记上：' + JSON.stringify(r));
+    assert(r.openAgain, '骨脊湖去过以后再进冰泥滩，出口应直接开着：' + JSON.stringify(r));
+    return '守关「' + r.gateName + '」倒下 → 传送门 → ' + r.next[2] + '；去过的地点 ' + r.next[3];
+  });
 
   // storm（P2）
 
@@ -24788,6 +25165,7 @@ async function mainBody() {
       o.off = st();
       G.world.openMapSet(true, 'ash');
       o.back = st();
+      // 关霜骨沼泽（装没装都一样：关掉后它是原来的一片），灰烬荒原不受影响
       G.world.openMapSet(false, 'frost');
       o.frost = [G.openOn('frost'), G.areasOf(G.ZONES[1]).length].concat(st());
       G.world.openMapSet(true, 'frost');
@@ -24795,10 +25173,12 @@ async function mainBody() {
     });
     assert(!r.flag && !r.script && !r.open && r.river && r.ford && !r.lazy, '?openmap=0 应回到原来的布局：' + JSON.stringify(r));
     assert(r.l1 === '沿路走到荒原尽头', '?openmap=0 的主线文案应是原来的：' + r.l1);
-    assert(m.script && !m.flag && !m.on && !m.zones.length && !m.open && m.river && m.areas === 1 && m.l1 === '沿路走到荒原尽头', '?openmap=-ash 应只把灰烬荒原退回原来的布局：' + JSON.stringify(m));
-    assert(d.flag && d.open && d.zones.join() === 'ash' && d.bars.join() === 'lava,cliff', '不带参数应是开放式地图（装了灰烬荒原）：' + JSON.stringify(d));
-    assert(JSON.stringify(d.off) === JSON.stringify([false, false, 1, '沿路走到荒原尽头']) && JSON.stringify(d.back) === JSON.stringify([true, true, 3, '穿过荒原找到首领']), 'openMapSet 按区开关不对：' + JSON.stringify(d));
-    assert(JSON.stringify(d.frost) === JSON.stringify([false, 1, true, true, 3, '穿过荒原找到首领']), '没装的区开关不应动别的区：' + JSON.stringify(d.frost));
+    // 区域重做（P2）：别的区也会装开放式生成器。只关灰烬荒原时它不在装了的区里，G.openMap 跟着「还有没有别的区装着」走；
+    // 默认装的区里第一个是灰烬荒原，屏障种类至少有它的熔岩 / 崖壁（别的区加的种类不管）
+    assert(m.script && m.flag === m.zones.length > 0 && !m.on && m.zones.indexOf('ash') < 0 && !m.open && m.river && m.areas === 1 && m.l1 === '沿路走到荒原尽头', '?openmap=-ash 应只把灰烬荒原退回原来的布局：' + JSON.stringify(m));
+    assert(d.flag && d.open && d.zones[0] === 'ash' && d.zones.length === m.zones.length + 1 && ['lava', 'cliff'].every((k) => d.bars.indexOf(k) >= 0), '不带参数应是开放式地图（装了灰烬荒原）：' + JSON.stringify(d));
+    assert(JSON.stringify(d.off) === JSON.stringify([false, d.zones.length > 1, 1, '沿路走到荒原尽头']) && JSON.stringify(d.back) === JSON.stringify([true, true, 3, '穿过荒原找到首领']), 'openMapSet 按区开关不对：' + JSON.stringify(d));
+    assert(JSON.stringify(d.frost) === JSON.stringify([false, 1, true, true, 3, '穿过荒原找到首领']), '别的区的开关不应动灰烬荒原：' + JSON.stringify(d.frost));
     return '关掉：原来的布局；只关灰烬荒原：原来的布局、一片；默认：开放式地图，按区开关正常';
   });
   await step('世界地图底图：启动时不请求，第一次打开地图才载（webp，铺满地图框，区域底变成半透明）；重画地图沿用同一张图；换页 / 关掉面板放掉（src 换成 1×1 GIF），再开再载', async () => {
@@ -26608,6 +26988,7 @@ async function itemLevelSteps() {
         if (G.lvlFree) return { free: true };
         G.debug.god(true);
         G.enterZone(z, t);
+        if (G.spawnAllPlanned) G.spawnAllPlanned(); // 开放式地图的怪群是走近才刷的：先全刷出来，每一片的怪都打到（不然只打到起点附近那几群，掉落件数看运气）
         const S = G.save, orig = G.spawnLoot;
         const o = { zl: G.state.zone.level, t, entry: S.level, n: 0, minMargin: 99, bad: [] };
         G.spawnLoot = function (kind, data) {

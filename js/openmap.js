@@ -67,12 +67,23 @@
   const BAR_KINDS = {
     lava: { cross: 'bridge', mat: () => MAT.LAVA, line: (B, pts, hw, n) => ({ kind: 'river', pts, hw, ditch: n > 0 || !!B.ditch }) },
     cliff: { cross: 'gate', mat: () => MAT.ROCK, line: (B, pts) => ({ kind: 'cliff', pts }) },
-    // frost（P2）
+    // 霜骨沼泽（p2-frost）：深水沟（water：挡路不挡子弹，过水是栈道 / 冰桥，外观按 cfg.deck）；冰湖（lake：一整片湖，只有一座冰桥 = 关口，
+    // 关口的缺口画成冰桥，见 world.js 的 frost.openDress）
+    water: { cross: 'bridge', mat: () => MAT.WATER, line: (B, pts, hw) => ({ kind: 'water', pts, hw }) },
+    lake: { cross: 'gate', mat: () => MAT.WATER, line: (B, pts, hw) => ({ kind: 'water', pts, hw, lake: true }) },
     // storm（P2）
     // abyss（P2）
     // rift（P2）
   };
   W.openBarKinds = BAR_KINDS;
+  // 材质的配置值（cfg.outside / cfg.jagMat）：写 MAT 的名字（'WATER'）或数字都行；没写用 d
+  const matOf = (v, d) => {
+    if (v == null) return d;
+    const m = typeof v === 'string' ? MAT[v] : v;
+    if (typeof m !== 'number') throw new Error('开放式地图：不认识的材质 ' + v);
+    return m;
+  };
+  W.openMatOf = matOf;
   const barK = (B) => {
     const K = BAR_KINDS[B.kind];
     if (!K) throw new Error('开放式地图：不认识的屏障种类 ' + B.kind);
@@ -553,6 +564,8 @@
     // 出口地图（C.exit）：场地换成一个小的出口广场（半径 exitR），守关的小首领倒下后中间开传送门
     const arenaR = C.exit ? C.exitR || 9 : C.arenaR;
     const arenaC = v2(amx, Z1 + 9 + arenaR - 1);
+    // cfg.jagMat：岩台 / 场地边咬进来的圆块和四角的大圆块用什么材质（缺省岩壁；区域外面是水 / 虚空的区写成和外面一样，边线就是水岸 / 崖边）
+    const jagMat = matOf(C.jagMat, MAT.ROCK);
     const avoidJag = (x, z, m) => Math.hypot(x - start.x, z - start.z) < C.startR + 6 + m || (Math.abs(x - amx) < 9 + m && z > Z1 - 10) || feats.some((f) => (f.kind === 'bridge' || f.kind === 'pass') && Math.hypot(f.x - x, f.z - z) < 7 + m + (f.kind === 'pass' ? 3 : 0));
     const phase = rnd(0, 100);
     // 岩台和场地边：一串圆形岩块咬进可走格子 1.5–4 m（打破 Voronoi 的直边）
@@ -576,14 +589,14 @@
           const rr = onRect ? Math.max(3, Math.min(9, intr * 0.75 + rnd(1, 2.5))) : rnd(2.2, 4.6), off = rr - intr;
           const x = a.x + ux * s + nx * off, z = a.z + uz * s + nz * off;
           if (avoidJag(x, z, rr) || Math.hypot(x - c.site.x, z - c.site.z) < rr + 6.5) continue;
-          cuts.push({ prim: { t: 'circle', x, z, r: rr }, mat: MAT.ROCK });
+          cuts.push({ prim: { t: 'circle', x, z, r: rr }, mat: jagMat });
         }
       }
     }
     // 场地四角：大岩块把直角磨圆
     for (const [cx, cz] of [[X0, Z0], [X1, Z0], [X1, Z1], [X0, Z1]]) {
       const rr = rnd(11, 17);
-      if (!avoidJag(cx, cz, rr)) cuts.push({ prim: { t: 'circle', x: cx + Math.sign(-cx) * rnd(0, 3), z: cz + Math.sign(-cz) * rnd(0, 3), r: rr }, mat: MAT.ROCK });
+      if (!avoidJag(cx, cz, rr)) cuts.push({ prim: { t: 'circle', x: cx + Math.sign(-cx) * rnd(0, 3), z: cz + Math.sign(-cz) * rnd(0, 3), r: rr }, mat: jagMat });
     }
     // 关口两侧的岩柱（门柱）
     for (const s of [-1, 1]) cuts.push({ prim: { t: 'circle', x: amx + s * 6.4, z: Z1 + 2, r: 2.3 }, mat: MAT.ROCK });
@@ -1057,6 +1070,7 @@
     const exA = Math.atan2(r1.x - start.x, r1.z - start.z);
     const spec = {
       rooms, links, cuts, haz: [], feats, packs, chests, shotSplit: true, exit: !!C.exit,
+      ...(C.outside != null ? { outside: matOf(C.outside) } : {}), // cfg.outside：区域外面（岩台格、场地外）的材质；没写 = 缺省的岩壁（挡不挡子弹跟着材质走，见 world.js 的 outsideShot）
       start: { x: start.x, z: start.z, exit: { x: start.x + Math.sin(exA) * C.startR, z: start.z + Math.cos(exA) * C.startR, ang: exA } },
       arena: {
         room: aid, x: arenaC.x, z: arenaC.z, r: arenaR, round: true,
@@ -1074,6 +1088,11 @@
     shiftSpec(spec, -start.x, -start.z);
     // 镜头朝 -z 看（画面上方 = -z），场地往 -z 方向铺开：首领在画面上方，往前走看得更远
     mirrorZ(spec);
+    // 区域自己的布局件（P2）：那一区原来的地形对象上写了 openSpec(spec, R, C, def) 就在这里调（world.js 里各区自己的地形旁边）。
+    // 约定：最后一步（spec 已经是游戏里的坐标：起点在 (0, 0)、首领在 -z 方向），可以往 spec.feats / spec.cuts / spec.haz 里加东西，可以从 R 取随机数
+    // （排在所有已有的取数后面，没写 openSpec 的区布局不变）；返回 false = 这一次没摆成，换下一次尝试（和别的失败一样）
+    const OS = def && OPEN_INSTALL[def.id] && OPEN_INSTALL[def.id].orig.openSpec;
+    if (OS && OS(spec, R, C, def) === false) return fail(def.id + ' openSpec 没摆成');
     return { ok: true, spec };
   }
   // 格子多边形往活着的邻居那边外扩 OVL m（其余边不动）。两个 sd 取 max 在公共边上只有 round 那么大，比走路 / 寻路的 pad（0.6）还小，
@@ -1245,7 +1264,10 @@
     const out = (B.openDress || B.dress)(zone, ctx) || {};
     const feats = zone.feats || [], rnd = mulberry32((zone.vseed ^ 0x6f70656e) >>> 0), r = (a, b) => a + (b - a) * rnd();
     const parts = [], glow = [];
+    // B.openOwn：这一区自己画的开放图件（{ landmark: true } 之类），这里就不再画通用的那一份（碰撞照旧在布局里）
+    const own = B.openOwn || {};
     for (const f of feats) {
+      if (own[f.kind]) continue;
       if (f.kind === 'landmark') parts.push([tallGeo(f.type), f.x, 0, f.z, 0, f.type === 'arch' ? f.ang : r(0, TAU), 0, 1, 1, 1, 1]);
       else if (f.kind === 'menhir') parts.push([menhirGeo(), f.x, 0, f.z, 0, f.ang + r(-0.2, 0.2), 0, r(0.9, 1.1), r(0.85, 1.15), r(0.9, 1.1), 1]);
       else if (f.kind === 'mini') {
