@@ -2082,6 +2082,8 @@
   G.BOSS_FIRST_CUR = ['exalt', 'chaos'];
   // 分解稀有物品时额外给出升华石或乱流石（各占一半）的几率
   G.SALVAGE_RARE_HI = 0.2;
+  // 分解稀有物品另给的微光尘（loot-trim：魔法物品掉得少了，分解得到的微光尘少了约四成，补在稀有物品上，补完每区约 −10 %）
+  G.SALVAGE_RARE_DUST = 1;
   G.CUR_IDS = Object.keys(G.CURRENCY);
 
   // ---------- 无铭技能宝石：没有刻下技能的空白宝石；在技能页挑一个还没学会的技能学会它（宝石没有等级，gem-nolvl） ----------
@@ -2576,13 +2578,37 @@
   };
   // 区域加大后的小怪（zones-balance）：关键路径 / 面积约 ×1.6，怪群数跟着面积走（×1.6），每群的人数再 ×packSize，
   // 普通怪总数约 ×2。区域刷出来的普通怪（e.horde）更脆，每只的经验 / 掉落几率打折，一整区合计约为改版前的 ×1.15。
-  // 精英、首领、首领召唤的小怪、宝箱都不打折；怪物伤害不变。
+  // 精英、首领、首领召唤的小怪、宝箱都不打折（loot-trim 起召唤小怪的物品几率例外，见 G.LOOT.summon）；怪物伤害不变。
   //   mobHp：普通怪生命倍率；packSize：生成器怪群人数的倍率（随机取整，期望值正好 ×packSize），站位半径 ×√packSize；
   //   多出来的人手只放轻怪（游魂 / 喷吐者 / 隙影），巨躯、陨角兽、爆裂虫的数量和以前一样（见 enemies.js 的 populatePack）；
   //   mobXp：普通怪经验倍率；loot：普通怪掉落几率的倍率（item 物品、cur 通货、gem 技能 / 辅助 / 无铭宝石）
   //   zoneK：各区普通怪的经验 / 掉落再乘一个系数，补各区布局加长后普通怪 / 精英涨得不一样多（普通怪灰烬、霜骨约 ×2.2，雷鸣、烬渊、裂谷约 ×1.9），
   //   让每区合计都落在 ×1.15 附近
-  G.BALANCE = { mobHp: 0.55, packSize: 1.25, mobXp: 0.6, loot: { item: 0.38, cur: 0.5, gem: 0.57 }, zoneK: { ash: 1, frost: 0.97, storm: 1.08, abyss: 1.15, rift: 1.15 } };
+  //   loot.item：loot-trim 起从 0.38 降到 0.04（物品见下面的 G.LOOT；通货、宝石的倍率不变）
+  G.BALANCE = { mobHp: 0.55, packSize: 1.25, mobXp: 0.6, loot: { item: 0.04, cur: 0.5, gem: 0.57 }, zoneK: { ash: 1, frost: 0.97, storm: 1.08, abyss: 1.15, rift: 1.15 } };
+
+  // ---------- 装备掉落的件数（loot-trim）----------
+  // 改之前清一整区掉 22–32 件装备（精英 / 宝箱各 2 件占六成），背包（40 格）一区就快满；map-big 把灰烬荒原拆成三片地图以后
+  // 一整个区域（三片 + 小首领 + 异兆）按原来的数值要掉 97–109 件。改成件数少、稀有度高：一整个区域连异兆全做约 20–24 件，
+  // 每片地图 5–10 件，稀有占六成以上，按战斗时间算的稀有件数和 map-big 之前一样（约每分钟 1.6 件），普通物品每区域 1–2 件。
+  // 通货、宝石、烬铸、渊契、烛芯都不变。
+  //   mob：普通怪掉物品的底数（区域刷的普通怪再 × G.BALANCE.loot.item × 区域系数；直接刷的怪按底数）
+  //   summon：首领召来的普通小怪（e.summoned）物品几率也按区域普通怪打折（通货、宝石照旧）
+  //   normCut：普通怪掉的物品，物品等级 > il 时「普通」那一份 × k，其余算魔法（只多一个判断，不多取随机数）
+  //   elite / chest：期望件数 n（走 sealCount：零头按几率补一件，渊印 Q 按比例放大），稀有度倍率 rar（× 渊印 R、物品稀有度）。
+  //     rar 8：稀有 64 %、魔法 36 %、没有普通（渊印 R 到 +56 % 时精英掉的全是稀有）。精英 / 宝箱的通货、宝石照旧（每次至少 1 颗通货，不会空着）
+  //     异兆里「按精英掉落表掷」（缚匣 / 落烬 / 守隙）也走 elite
+  //   mini：小首领（开放式地图）走精英掉落表时的装备件数；它另有必定一件稀有（G.MINI_BOSS 的 rew），通货、宝石照旧
+  //   boss：保底 1 件稀有，另外 n 件至少魔法（稀有度 × rar）
+  G.LOOT = {
+    mob: 0.14,
+    summon: true,
+    normCut: { il: 8, k: 0.3 },
+    elite: { n: 0.4, rar: 8 },
+    chest: { n: 0.25, rar: 8 },
+    mini: { n: 0, rar: 8 },
+    boss: { n: 1, rar: 8 },
+  };
   // 怪物成长：MOB_KNEE（16，前四个区域的最高怪物等级）以内是原来的 1.2 / 1.15 倍每级，一位不差；
   // 再往上分三段，对上轮回层级里角色的实际成长（宝石 / 武器 / 词缀阶 / 生命都不再封顶，经验曲线也让角色等级跟着怪物等级走），
   // 用平衡机器人在层级 0 末区（第五区）、层级 1 中段与末区、层级 2 中段与末区量出来（每层 5 个区域、+TIER_LEVELS = 20 级）：
@@ -2711,7 +2737,7 @@
     },
     wanderer: {
       name: '游荡者', site: 'patrol', w: [15, 16], frag: 'vow', relic: 'wanderer',
-      rew: { magic: 3, magicRar: 3, cur: 2 },
+      rew: { magic: 1, magicRar: 9, cur: 2 }, // loot-trim：3 件 × 3 → 1 件 × 9（稀有 72 %）
       desc: '带名号的精英，在两个房间之间游荡，每个都有自己的招。',
     },
     // 祈坛：走到 touch 以内自动激活（不用按键）；near 以内开始「感应」（坛顶的光变亮、地上现出触发圈）
@@ -2723,7 +2749,7 @@
     trial: {
       name: '试锋', site: 'side', w: [0, 12], frag: 'box', relic: 'trial',
       p: { time: 45, n: [5, 6, 6], elite: 2, leave: 4, good: 15, door: 3, rune: 1.6 },
-      rew: { rare: 2, cur: 3, gem: 1 }, rewMid: { rare: 1, cur: 2 }, rewFail: { cur: 1 },
+      rew: { rare: 1, cur: 3, gem: 1 }, rewMid: { rare: 1, cur: 2 }, rewFail: { cur: 1 }, // loot-trim：上 2 件稀有 → 1 件（上比中多通货和宝石）
       desc: '跨过符文开始限时试炼，剩余时间越多奖励越好。',
     },
     trader: {
@@ -2734,7 +2760,7 @@
     echo: {
       name: '残影', site: 'core', w: [0, 10], relic: 'echo',
       p: { lv: 2, hp: 0.35, pats: 2, xpW: 4 },
-      rew: { rare: 1, items: 1, cur: 3 },
+      rew: { rare: 1, cur: 3 }, // loot-trim：去掉另给的 1 件随机物品
       desc: '清空房间后，房间中间会出现本区首领的残影。',
     },
     // 落烬：房间清空后摸一下中心的烬核开始。time 秒内每 every 秒落一团余烬（预警 r、warn 秒，落点在 area 内随机，aim 的几率瞄着玩家），
@@ -2839,7 +2865,7 @@
   G.wTypeLabel = (t) => G.WTYPE_LABEL[t] || '武器';
   G.WTYPE_CLS = {};
   for (const c of G.CLASS_IDS) for (const t of G.CLASSES[c].weapons) G.WTYPE_CLS[t] = c;
-  // 技能宝石要什么武器（不写进 G.SKILLS：刻式会重拼那张表）。null = 通用（掷焰、光环、召唤）。
+  // 技能宝石要什么武器（不写进 G.SKILLS：刻式会重拼那张表）。null = 通用（掷焰、光环等）。召唤（仆从 / 守像 / 祭司）只给法器（summon-casters，2026-12-01 用户：只有法系能用）。
   // 武器分组：melee 近战（刃 / 战锤 / 太刀 / 双匕）；heavy 重兵（刃 / 战锤 / 太刀，class-d2b2）；daggers 双匕（skill-rework）；bow 弓（四种弓）；hunt 猎弓（追猎弓 / 冰弓）；gun 枪（机炮 / 喷枪 / 左轮）；
   // focus 法器（长杖 / 短杖 / 魂幡 / 提灯 + 引星人的符文弓 / 鹰眼长弓）
   G.WGROUPS = {
@@ -2857,6 +2883,7 @@
     blade: 'shot', nails: 'huntgun',
     molten: 'huntgun', wedge: 'huntgun', rime: 'huntgun', recoil: 'gun', // 装填（imbue，2026-11-25，dev-48 定：枪 + 猎弓，炉匠和夜猎）/ 反冲弹（class-d2b1）
     snare: 'huntgun', brace: 'melee', scorch: 'heavy', heartfire: 'heavy', leapshot: 'hunt', // class-d2b2
+    thrall: 'focus', colossus: 'focus', pyre: 'focus', // summon-casters：召唤只给引星人 / 掌灯人
     arc: 'focus', meteor: 'focus', frostline: 'focus', icefall: 'focus', discharge: 'focus', tether: 'focus', blackhole: 'focus', vortex: 'focus',
   };
   G.NEED_GROUPS = { gun: ['gun'], heavy: ['heavy'], daggers: ['daggers'], hunt: ['hunt'], melee: ['melee'], shot: ['melee', 'bow', 'gun'], huntgun: ['hunt', 'gun'], focus: ['focus'] };

@@ -1376,7 +1376,7 @@
   };
 
   // 选职业时的推荐：装备着的武器所属职业 +3；技能栏上每个要武器的宝石，能用它的职业各 +1；同分按武器。
-  // 手里没武器、技能栏上只有通用宝石时：召唤宝石偏掌灯人、掷焰 / 光环偏引星人（各 +0.5 / +0.25，只用来分先后），都没有就烬卫。
+  // 召唤宝石（法器）另给掌灯人 +0.5（引星人和掌灯人同分时偏掌灯人）；手里没武器、技能栏上只有通用宝石时：掷焰 / 光环偏引星人（+0.25，只用来分先后），都没有就烬卫。
   // 返回 { cls, why（卡片上的推荐理由）, score }
   G.classRecommend = function (s) {
     const S = s || G.save;
@@ -1391,8 +1391,8 @@
       if (G.GEM_NEED[id]) {
         bound.push(id);
         for (const c of G.CLASS_IDS) if (G.classCanUse(c, id)) score[c] += 1;
-      } else if (G.SKILLS[id].kind === 'summon') score.lamp += 0.5;
-      else score.star += 0.25;
+        if (G.SKILLS[id].kind === 'summon') score.lamp += 0.5;
+      } else score.star += 0.25;
     }
     let best = G.CLASS_IDS[0], bs = -1;
     for (const c of G.CLASS_IDS) {
@@ -1403,7 +1403,7 @@
       }
     }
     const wName = wt ? G.wTypeLabel(wt) : null;
-    const gems = bar.filter((id) => G.classCanUse(best, id) && (G.GEM_NEED[id] || (best === 'lamp' && G.SKILLS[id].kind === 'summon') || best === 'star')).map((id) => G.SKILLS[id].name);
+    const gems = bar.filter((id) => G.classCanUse(best, id) && (G.GEM_NEED[id] || best === 'star')).map((id) => G.SKILLS[id].name);
     let why;
     if (bs <= 0) why = '手里没有武器，技能栏上也没有要武器的技能：先从烬卫开始，刃最好上手';
     else if (wc === best && gems.length) why = '你现在用的是' + wName + '和' + gems.slice(0, 2).join('、');
@@ -9045,6 +9045,7 @@
   };
   function autoSummonReady(id) {
     if (!G.autoSummonOn(id) || !G.save.skills[id] || P.cds[id] > 0) return null;
+    if (G.save.cls && G.castBlock(id)) return null; // 职业 / 武器用不了（变灰）的召唤宝石：开关留着，不补
     const ctx = G.skillCtx(id);
     if (!ctx.minion || G.minionCount(id) >= ctx.minion.cap) return null;
     if (P.uMech === 'soul' && G.SOULFIRE.free) ctx.cost = 0; // 万魂旗：自动召唤不消耗魔力
@@ -11843,7 +11844,7 @@
   };
 
   // ---------- 宝箱 ----------
-  // 走到 CHEST_R 以内自动打开；掉落约等于打死一只精英（按精英的掉落表掷一次，物品等级 = 宝箱所在房间的怪物等级）。
+  // 走到 CHEST_R 以内自动打开；通货 / 宝石按精英的掉落表掷一次，装备按 G.LOOT.chest（物品等级 = 宝箱所在房间的怪物等级）。
   // 只对这次进区有效（布局不存档）
   const CHEST_R = 1.4;
   G.openChest = function (c) {
@@ -11852,7 +11853,7 @@
     c.open = true;
     const rm = zone.rooms && zone.rooms[c.room];
     const level = zone.level + (rm && rm.lv !== undefined ? rm.lv : Math.floor((rm ? rm.order : 0) / 2)); // rm.lv：和房间里的怪同一个等级（zones-polish，加长后的区域按路径比例折算）
-    G.dropLoot({ elite: true, level, x: c.x, z: c.z });
+    G.dropLoot({ elite: true, chest: true, level, x: c.x, z: c.z });
     G.world.openChest(c);
     G.sfx('pickup');
     state.stats.chests = (state.stats.chests || 0) + 1;
@@ -12087,8 +12088,10 @@
     const z = e.z;
 
     if (e.isBoss) {
+      // 装备：保底 1 件稀有 + G.LOOT.boss.n 件至少魔法（loot-trim）
+      const LB = G.LOOT.boss;
       G.spawnLoot('item', G.rollItem(ilvl, 2), x, z);
-      for (let i = 0, n = sealCount(3) - 1; i < n; i++) G.spawnLoot('item', G.rollItem(ilvl, Math.max(1, G.rollRarity(rm))), x, z);
+      for (let i = 0, n = sealCount(LB.n); i < n; i++) G.spawnLoot('item', G.rollItem(ilvl, Math.max(1, G.rollRarity(rm * LB.rar))), x, z);
       for (let i = 0, n = sealCount(4); i < n; i++) G.spawnLoot('cur', G.rollCurrency(), x, z);
       // 首领第一次倒下：另外保底升华石、乱流石各一颗
       if (e.bossKind && !save.bossKills[e.bossKind]) for (const id of G.BOSS_FIRST_CUR) G.spawnLoot('cur', id, x, z);
@@ -12103,7 +12106,9 @@
       return;
     }
     if (e.elite) {
-      for (let i = 0, n = sealCount(2); i < n; i++) G.spawnLoot('item', G.rollItem(ilvl, G.rollRarity(rm * 2)), x, z);
+      // 装备：精英 / 宝箱 / 小首领各按 G.LOOT 的期望件数和稀有度（loot-trim）；下面的通货、宝石不变，每次至少 1 颗通货
+      const LE = e.chest ? G.LOOT.chest : e.mini ? G.LOOT.mini : G.LOOT.elite;
+      for (let i = 0, n = sealCount(LE.n); i < n; i++) G.spawnLoot('item', G.rollItem(ilvl, G.rollRarity(rm * LE.rar)), x, z);
       for (let i = 0, n = sealCount(1); i < n; i++) G.spawnLoot('cur', G.rollCurrency(), x, z);
       // 还没有任何辅助宝石时，第一只精英必掉一颗
       const needFirst = save.supports.length === 0 && !state.loot.some((l) => l.kind === 'support');
@@ -12113,9 +12118,10 @@
       return;
     }
     // 区域刷的普通怪（horde）掉落几率按 G.BALANCE.loot 打折：怪多了一倍，一整区合计约 ×1.15
+    // 首领召来的普通小怪（summoned）：物品几率也按区域普通怪打折（G.LOOT.summon，loot-trim）；通货、宝石照旧
     const L = e.horde ? G.BALANCE.loot : null;
-    const zk = L ? e.hordeK || 1 : 1, kItem = L ? L.item * zk : 1, kCur = L ? L.cur * zk : 1, kGem = L ? L.gem * zk : 1;
-    if (Math.random() < 0.14 * kItem * qk) G.spawnLoot('item', G.rollItem(ilvl, G.rollRarity(rm)), x, z);
+    const zk = L ? e.hordeK || 1 : 1, kItem = L ? L.item * zk : e.summoned && G.LOOT.summon ? G.BALANCE.loot.item : 1, kCur = L ? L.cur * zk : 1, kGem = L ? L.gem * zk : 1;
+    if (Math.random() < G.LOOT.mob * kItem * qk) G.spawnLoot('item', G.rollItem(ilvl, G.rollRarity(rm, ilvl)), x, z);
     if (Math.random() < 0.09 * kCur * qk) G.spawnLoot('cur', G.rollCurrency(), x, z);
     if (Math.random() < SKILL_DROP.mob * kGem * G.gemDropK(save.cls)) G.spawnLoot('skill', pickSkillGem(0.7), x, z);
     if (Math.random() < SUPPORT_DROP.mob * kGem) G.spawnLoot('support', pickSupportGem(0.7), x, z);
@@ -13083,8 +13089,8 @@
     return (1 + (P.S.rarity || 0) / 100) * (1 + G.runMods.rar);
   }
   function eliteRoll(lvl, x, z, rk) {
-    const rm = encRm() * (rk || 1);
-    for (let i = 0, n = sealCount(2); i < n; i++) G.spawnLoot('item', G.rollItem(lvl, G.rollRarity(rm * 2)), x, z);
+    const rm = encRm() * (rk || 1), LE = G.LOOT.elite; // 装备件数 / 稀有度同精英（loot-trim）；通货照旧，每次至少 1 颗
+    for (let i = 0, n = sealCount(LE.n); i < n; i++) G.spawnLoot('item', G.rollItem(lvl, G.rollRarity(rm * LE.rar)), x, z);
     for (let i = 0, n = sealCount(1); i < n; i++) G.spawnLoot('cur', G.rollCurrency(), x, z);
     if (Math.random() < SUPPORT_DROP.elite) G.spawnLoot('support', pickSupportGem(0.7), x, z);
     if (Math.random() < BLANK_DROP.elite) G.spawnLoot('blank', blankData(), x, z);

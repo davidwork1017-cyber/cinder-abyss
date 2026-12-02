@@ -176,9 +176,10 @@
   // ---------- 来源：召唤物只在它的来源还在时存在 ----------
   // 召唤技能：学会了，而且放在技能栏上（拿下来、收进右键备用都不算）；英灵（万魂降临，有 m.expire）：手里还拿着给这招的武器。
   // 判断只在这里：以后装备给的召唤 / 刻式要加条件，改 sourceOn 这一处即可
+  // 职业用不了的（summon-casters：召唤只给法器职业）也算不在：不带进新区域、骸爆不再拼回来。只看职业不看手里的武器（换武器时不解散）
   function skillOn(id) {
     const save = G.save;
-    return !!(save && save.skills[id] && Array.isArray(save.bar) && save.bar.indexOf(id) >= 0);
+    return !!(save && save.skills[id] && Array.isArray(save.bar) && save.bar.indexOf(id) >= 0 && !(save.cls && G.CLASSES[save.cls] && !G.classCanUse(save.cls, id)));
   }
   function sourceOn(m) {
     if (m.relit) return P.uMech === 'relight'; // 续火的骸骨：手里还拿着长明（class-d2b1）
