@@ -2366,7 +2366,7 @@
     // 屏障是直角的墙：外廷、机关廊各一道开 2–3 个门洞的墙（wall），监察厅一道只有一个关口的墙（wallgate）。雷枢（定时放雷线的一对柱子）、立灯、首领厅的四根粗柱
     // 由 world.js 的 ZONE_TERRAIN.storm.openSpec 摆（nodes：每片几对雷枢）
     storm: {
-      xpK: 0.35, braid: 2, deadMax: 1, cells: 'grid', outside: 'WALL', jagMat: 'WALL', sp: 21, minEdge: 6, mesa: 0.2,
+      xpK: 0.33, braid: 2, deadMax: 1, cells: 'grid', cpoly: false, packArea: 520, outside: 'WALL', jagMat: 'WALL', sp: 21, minEdge: 6, mesa: 0.2,
       grid: { rot: [0.12, 0.42] }, crossLen: 6, crossGap: 0.12, clutter: [0, 0.3, 0.62, 1], // 小障碍：没有岩块；断柱（tree）/ 残柱（trunk）/ 残墙
       areas: [
         {

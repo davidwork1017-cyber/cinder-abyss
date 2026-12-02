@@ -804,7 +804,7 @@
     const rid = new Map();
     for (const c of live) {
       rid.set(c.id, rooms.length);
-      rooms.push({ id: rooms.length, kind: 'side', order: 0, path: false, prims: [{ t: C.cpoly === false ? 'poly' : 'cpoly', pts: grow(c), round: 0.3 }], core: { x: c.core.x, z: c.core.z, r: Math.max(7, Math.min(11, c.inR * 0.9)) }, tags: [], cell: c.id });
+      rooms.push({ id: rooms.length, kind: 'side', order: 0, path: false, prims: [C.cpoly === false ? cellPrim(grow(c), 0.3) : { t: 'cpoly', pts: grow(c), round: 0.3 }], core: { x: c.core.x, z: c.core.z, r: Math.max(7, Math.min(11, c.inR * 0.9)) }, tags: [], cell: c.id });
     }
     const gateA = v2(amx, Z1 - 3), gateB = v2(amx, arenaC.z - arenaR + 1);
     const gid = rooms.length;
@@ -1223,6 +1223,32 @@
   // 公共边就成了一道看不见的墙；外扩以后公共边上 sd ≈ OVL。外扩边和不动边的交点落在 Voronoi 第三格里（等距线越过顶点进的是第三格），
   // 那一格是岩台时由不动的那条边挡着，不会长进岩台
   const OVL = 4;
+  // cfg.cpoly === false（直角格子用）：格子的图元换成外面也精确的 sd。cpoly 在外面是下界（直角的角上斜着看只有真实距离的 0.71 倍），
+  // 光栅化只在外接框 + 4 m 里盖值，角外 4–5.7 m 的地方网格停在 -4，和精确求值对不上。去掉共线点后是矩形的 → rbox（尺寸外扩 rd、圆角 rd，
+  // 和 poly + rd 同一个形状，算起来便宜）；不是矩形的（贴着区域边被裁过的格子）→ poly（到各条边的真实距离）
+  function cellPrim(pts, rd) {
+    const P = [];
+    for (let k = 0; k < pts.length; k++) {
+      const a = pts[(k + pts.length - 1) % pts.length], b = pts[k], c = pts[(k + 1) % pts.length];
+      const cr = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]), la = Math.hypot(b[0] - a[0], b[1] - a[1]), lc = Math.hypot(c[0] - b[0], c[1] - b[1]);
+      if (la > 1e-4 && lc > 1e-4 && Math.abs(cr) > 1e-3 * la * lc) P.push(b);
+    }
+    if (P.length === 4) {
+      const e = (i) => [P[(i + 1) % 4][0] - P[i][0], P[(i + 1) % 4][1] - P[i][1]];
+      let rect = true;
+      for (let i = 0; i < 4; i++) {
+        const u = e(i), v = e((i + 1) % 4);
+        if (Math.abs(u[0] * v[0] + u[1] * v[1]) > 1e-3 * Math.hypot(u[0], u[1]) * Math.hypot(v[0], v[1])) rect = false;
+      }
+      if (rect) {
+        const u = e(0), v = e(1), lu = Math.hypot(u[0], u[1]), lv = Math.hypot(v[0], v[1]);
+        const cx = (P[0][0] + P[1][0] + P[2][0] + P[3][0]) / 4, cz = (P[0][1] + P[1][1] + P[2][1] + P[3][1]) / 4;
+        // 局部 +z = (sin a, cos a) 沿第一条边，hz 是它的一半；hx 是另一条边的一半
+        return { t: 'rbox', x: cx, z: cz, hx: lv / 2 + rd, hz: lu / 2 + rd, ang: Math.atan2(u[0], u[1]), round: rd };
+      }
+    }
+    return { t: 'poly', pts, round: rd };
+  }
   function grow(c) {
     const P = c.P, n = P.length, lines = [];
     for (let k = 0; k < n; k++) {
