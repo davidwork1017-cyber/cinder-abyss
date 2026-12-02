@@ -3309,8 +3309,51 @@
   }
   // cpoly 的 exact（p2-storm，直角格子里被区域边裁过的格子用）：外面换成真实距离——凸多边形外一点的最近点落在「朝着它的边」（有向距离 > 0）上，
   // 只对这几条边算到线段的距离取最小。里面不变（凸多边形里本来就精确）。没写 exact 的 cpoly 照旧（外面是下界）
+  // sd-band：外扩时被挤掉的短边顶点顺序会反过来（grow 里相邻两条外扩边线的交点越过了这条短边），这时 pts 不再是凸多边形的边界，
+  // 按 pts 的线段算距离会算到不在边界上的线段上（sd 有跳变、边外多出一条可走的细缝）。pts 的每个顶点都满足全部边线约束 = pts 本身就是
+  // 凸的边界，照旧用 pts（结果逐位不变）；否则换成边线约束围成的真实凸多边形（各对边线交点里满足全部约束的，绕重心排序）
+  function cpolyHull(p) {
+    if (Object.prototype.hasOwnProperty.call(p, '_hl') && p._hl.pts === p.pts) return p._hl;
+    const N = cpolyN(p), P = p.pts, n = P.length, ok = (x, z, e) => {
+      for (let k = 0; k < N.length; k += 3) if (N[k + 2] !== -1e18 && N[k] * x + N[k + 1] * z + N[k + 2] > e) return false;
+      return true;
+    };
+    let H = { pts: P, raw: true, P: null, N: null };
+    if (!P.every((q) => ok(q[0], q[1], 1e-6))) {
+      const V = [];
+      for (let i = 0; i < N.length; i += 3) {
+        if (N[i + 2] === -1e18) continue;
+        for (let j = i + 3; j < N.length; j += 3) {
+          if (N[j + 2] === -1e18) continue;
+          const det = N[i] * N[j + 1] - N[i + 1] * N[j];
+          if (Math.abs(det) < 1e-9) continue;
+          const x = (-N[i + 2] * N[j + 1] + N[i + 1] * N[j + 2]) / det, z = (-N[i] * N[j + 2] + N[i + 2] * N[j]) / det;
+          if (ok(x, z, 1e-6) && !V.some((v) => Math.abs(v[0] - x) < 1e-6 && Math.abs(v[1] - z) < 1e-6)) V.push([x, z]);
+        }
+      }
+      if (V.length >= 3) {
+        let cx = 0, cz = 0;
+        for (const v of V) (cx += v[0] / V.length), (cz += v[1] / V.length);
+        V.sort((a, b) => Math.atan2(a[1] - cz, a[0] - cx) - Math.atan2(b[1] - cz, b[0] - cx));
+        const m = V.length, HN = new Float64Array(m * 3);
+        for (let i = 0; i < m; i++) {
+          const a = V[i], b = V[(i + 1) % m], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+          let nx = (b[1] - a[1]) / l, nz = -(b[0] - a[0]) / l;
+          if (nx * (cx - a[0]) + nz * (cz - a[1]) > 0) (nx = -nx), (nz = -nz);
+          HN[i * 3] = nx;
+          HN[i * 3 + 1] = nz;
+          HN[i * 3 + 2] = -(nx * a[0] + nz * a[1]);
+        }
+        H = { pts: P, raw: false, P: V, N: HN };
+      }
+    }
+    if (!Object.prototype.hasOwnProperty.call(p, '_hl')) Object.defineProperty(p, '_hl', { value: H, writable: true, enumerable: false });
+    return (p._hl = H);
+  }
   function cpolyOut(p, N, x, z) {
-    const P = p.pts, n = P.length;
+    const H = cpolyHull(p);
+    if (!H.raw) N = H.N;
+    const P = H.raw ? p.pts : H.P, n = P.length;
     let d = 1e18;
     for (let i = 0; i < n; i++) {
       if (N[i * 3 + 2] === -1e18 || N[i * 3] * x + N[i * 3 + 1] * z + N[i * 3 + 2] <= 0) continue;
@@ -3318,6 +3361,61 @@
       if (v < d) d = v;
     }
     return d;
+  }
+  // cpoly 的「够得着的框」（sd-band）：sd > -d 的那片（各条边线往外推 round + d 围成的凸多边形）的外接框。cpoly 在外面是下界，
+  // 尖角外沿角平分线 t 处只有 t·sin(α/2)，sd > -d 的地方会伸出 primBox ± d（角越尖伸得越远），光栅化 / 分桶按 primBox ± d 取范围会漏掉，
+  // 网格停在 -4 而精确求值是 -3.x。框 = 各对边线交点里满足全部约束的那些的外接框（边数少，建一次挂在图元上）。primSd 本身不变
+  function cpolyReach(p, d) {
+    if (!Object.prototype.hasOwnProperty.call(p, '_rch')) Object.defineProperty(p, '_rch', { value: null, writable: true, enumerable: false });
+    if (!p._rch || p._rch.pts !== p.pts) p._rch = { pts: p.pts };
+    const key = 'd' + d;
+    if (p._rch[key]) return p._rch[key];
+    const N = cpolyN(p), D = (p.round || 0) + d, n = N.length / 3, b = [1e18, 1e18, -1e18, -1e18];
+    for (let i = 0; i < n; i++) {
+      if (N[i * 3 + 2] === -1e18) continue;
+      for (let j = i + 1; j < n; j++) {
+        if (N[j * 3 + 2] === -1e18) continue;
+        const ax = N[i * 3], az = N[i * 3 + 1], bx = N[j * 3], bz = N[j * 3 + 1], det = ax * bz - az * bx;
+        if (Math.abs(det) < 1e-9) continue;
+        const ri = D - N[i * 3 + 2], rj = D - N[j * 3 + 2], x = (ri * bz - az * rj) / det, z = (ax * rj - ri * bx) / det;
+        let ok = true;
+        for (let k = 0; k < n && ok; k++) if (N[k * 3 + 2] !== -1e18 && N[k * 3] * x + N[k * 3 + 1] * z + N[k * 3 + 2] > D + 1e-6) ok = false;
+        if (!ok) continue;
+        if (x < b[0]) b[0] = x;
+        if (z < b[1]) b[1] = z;
+        if (x > b[2]) b[2] = x;
+        if (z > b[3]) b[3] = z;
+      }
+    }
+    // 退化（没有交点）：不设限，交给调用方按网格 / 分桶的边界裁
+    if (!(b[0] <= b[2])) (b[0] = b[1] = -1e9), (b[2] = b[3] = 1e9);
+    // exact 的 cpoly 外面是真实距离，sd > -d 本来就在 primBox ± d 里，取两者的交（同一片，只是更紧）
+    if (p.exact) {
+      const q = primBox(p);
+      b[0] = Math.max(b[0], q[0] - d);
+      b[1] = Math.max(b[1], q[1] - d);
+      b[2] = Math.min(b[2], q[2] + d);
+      b[3] = Math.min(b[3], q[3] + d);
+    }
+    return (p._rch[key] = b);
+  }
+  // 图元 sd > -d 的范围（盖章 / 分桶用）：cpoly 用够得着的框，别的图元 = primBox ± d（box 是已算好的 primBox）
+  function reachBox(p, box, d) {
+    return p.t === 'cpoly' ? cpolyReach(p, d) : [box[0] - d, box[1] - d, box[2] + d, box[3] + d];
+  }
+  // cpoly 在一行 z 上 sd > -d 的 x 区间 [lo, hi]（凸的：逐条边线取交）；空行返回 null
+  function cpolySpan(p, d, z) {
+    const N = cpolyN(p), D = (p.round || 0) + d + 1e-6;
+    let lo = -1e18, hi = 1e18;
+    for (let k = 0; k < N.length; k += 3) {
+      if (N[k + 2] === -1e18) continue;
+      const a = N[k], r = D - N[k + 2] - N[k + 1] * z;
+      if (Math.abs(a) < 1e-12) {
+        if (r < 0) return null;
+      } else if (a > 0) hi = Math.min(hi, r / a);
+      else lo = Math.max(lo, r / a);
+    }
+    return lo <= hi ? [lo, hi] : null;
   }
   function primSd(p, x, z) {
     switch (p.t) {
@@ -3454,9 +3552,10 @@
     const bx0 = x0 - CUT_M, bz0 = z0 - CUT_M;
     const bnx = Math.ceil((x1 - x0 + 2 * CUT_M) / BIN) + 1, bnz = Math.ceil((z1 - z0 + 2 * CUT_M) / BIN) + 1;
     const lists = new Array(bnx * bnz);
-    const put = (box, m, idx, key) => {
-      const i0 = Math.max(0, Math.floor((box[0] - m - bx0) / BIN)), i1 = Math.min(bnx - 1, Math.floor((box[2] + m - bx0) / BIN));
-      const j0 = Math.max(0, Math.floor((box[1] - m - bz0) / BIN)), j1 = Math.min(bnz - 1, Math.floor((box[3] + m - bz0) / BIN));
+    const put = (p, box, m, idx, key) => {
+      const r = reachBox(p, box, m);
+      const i0 = Math.max(0, Math.floor((r[0] - bx0) / BIN)), i1 = Math.min(bnx - 1, Math.floor((r[2] - bx0) / BIN));
+      const j0 = Math.max(0, Math.floor((r[1] - bz0) / BIN)), j1 = Math.min(bnz - 1, Math.floor((r[3] - bz0) / BIN));
       for (let j = j0; j <= j1; j++) {
         for (let i = i0; i <= i1; i++) {
           const k = j * bnx + i;
@@ -3465,11 +3564,13 @@
         }
       }
     };
-    rp.forEach((r, i) => put(r.box, ROOM_M, i, 'r'));
-    cp.forEach((c, i) => put(c.box, CUT_M, i, 'c'));
+    rp.forEach((r, i) => put(r.p, r.box, ROOM_M, i, 'r'));
+    cp.forEach((c, i) => put(c.p, c.box, CUT_M, i, 'c'));
     const outside = spec.outside === undefined ? MAT.ROCK : spec.outside;
     return {
       rp, cp, hp, lip, x0, z0, x1, z1, rbox: [rx0, rz0, rx1, rz1],
+      // 伸出网格的 cpoly 够得着的框（sd > -4 的地方；exact 的 cpoly 外面是真实距离，不会伸出去）：网格外只在这些框里改用精确求值（gridAt）
+      outR: rp.filter((r) => r.p.t === 'cpoly' && !r.p.exact).map((r) => cpolyReach(r.p, -SD_LO)).filter((q) => q[0] < x0 || q[1] < z0 || q[2] > x1 || q[3] > z1),
       bins: { x0: bx0, z0: bz0, nx: bnx, nz: bnz, lists },
       hasShotCut: cp.some((c) => c.shot) || isShotMat(outside),
       outsideShot: isShotMat(outside),
@@ -3483,9 +3584,10 @@
   function farBins(pr) {
     if (pr.far) return pr.far;
     const b = pr.bins, lists = new Array(b.nx * b.nz);
-    const put = (box, m, idx, key) => {
-      const i0 = Math.max(0, Math.floor((box[0] - m - b.x0) / BIN)), i1 = Math.min(b.nx - 1, Math.floor((box[2] + m - b.x0) / BIN));
-      const j0 = Math.max(0, Math.floor((box[1] - m - b.z0) / BIN)), j1 = Math.min(b.nz - 1, Math.floor((box[3] + m - b.z0) / BIN));
+    const put = (p, box, m, idx, key) => {
+      const r = reachBox(p, box, m);
+      const i0 = Math.max(0, Math.floor((r[0] - b.x0) / BIN)), i1 = Math.min(b.nx - 1, Math.floor((r[2] - b.x0) / BIN));
+      const j0 = Math.max(0, Math.floor((r[1] - b.z0) / BIN)), j1 = Math.min(b.nz - 1, Math.floor((r[3] - b.z0) / BIN));
       for (let j = j0; j <= j1; j++) {
         for (let i = i0; i <= i1; i++) {
           const k = j * b.nx + i;
@@ -3493,8 +3595,8 @@
         }
       }
     };
-    pr.rp.forEach((r, i) => put(r.box, FAR_M, i, 'r'));
-    pr.cp.forEach((c, i) => put(c.box, CUT_M, i, 'c'));
+    pr.rp.forEach((r, i) => put(r.p, r.box, FAR_M, i, 'r'));
+    pr.cp.forEach((c, i) => put(c.p, c.box, CUT_M, i, 'c'));
     return (pr.far = { x0: b.x0, z0: b.z0, nx: b.nx, nz: b.nz, lists });
   }
   function visSd(pr, x, z) {
@@ -3608,14 +3710,22 @@
     } else for (let i = 0; i < n; i++) out[i] = primSd(p, x0 + (i0 + i) * h, z);
     return out;
   }
+  // 盖 sd > -m 的格子（m ≥ -SD_LO：更远的格子取值 ≤ -m，盖了也不会变）。cpoly 按够得着的框 + 每行的精确区间（sd-band）
   function stampMax(sd, nx, nz, x0, z0, h, p, box, m) {
-    const i0 = Math.max(0, Math.ceil((box[0] - m - x0) / h)), i1 = Math.min(nx - 1, Math.floor((box[2] + m - x0) / h));
-    const j0 = Math.max(0, Math.ceil((box[1] - m - z0) / h)), j1 = Math.min(nz - 1, Math.floor((box[3] + m - z0) / h));
+    const rb = reachBox(p, box, m);
+    const i0 = Math.max(0, Math.ceil((rb[0] - x0) / h)), i1 = Math.min(nx - 1, Math.floor((rb[2] - x0) / h));
+    const j0 = Math.max(0, Math.ceil((rb[1] - z0) / h)), j1 = Math.min(nz - 1, Math.floor((rb[3] - z0) / h));
     if (i1 < i0) return;
-    const circ = p.t === 'circle', R2 = circ ? (p.r + m) * (p.r + m) : 0;
+    const circ = p.t === 'circle', R2 = circ ? (p.r + m) * (p.r + m) : 0, cpo = p.t === 'cpoly';
     for (let j = j0; j <= j1; j++) {
       let a = i0, b = i1;
-      if (circ) {
+      if (cpo) {
+        const sp = cpolySpan(p, m, z0 + j * h);
+        if (!sp) continue;
+        a = Math.max(i0, Math.ceil((sp[0] - x0) / h));
+        b = Math.min(i1, Math.floor((sp[1] - x0) / h));
+        if (b < a) continue;
+      } else if (circ) {
         // 圆：离圆心超过 r + m 的格子取值 ≤ -m，盖了也不会变，只算这一行落在圆盘里的那一段（结果逐位相同）
         const dz = z0 + j * h - p.z, w2 = R2 - dz * dz;
         if (w2 <= 0) continue;
@@ -3636,9 +3746,9 @@
   // 所以 min(网格, CUT_STAMP) 处处精确。用到网格值的地方（walkable 的 pad + band、外观直接取网格的上限）都在这以内（zones-integrate：原来按 SD_HI 8 m）
   const CUT_STAMP = 5;
   function stampCut(sd, nx, nz, x0, z0, h, p, box) {
-    const m = CUT_STAMP;
-    const i0 = Math.max(0, Math.ceil((box[0] - m - x0) / h)), i1 = Math.min(nx - 1, Math.floor((box[2] + m - x0) / h));
-    const j0 = Math.max(0, Math.ceil((box[1] - m - z0) / h)), j1 = Math.min(nz - 1, Math.floor((box[3] + m - z0) / h));
+    const rb = reachBox(p, box, CUT_STAMP);
+    const i0 = Math.max(0, Math.ceil((rb[0] - x0) / h)), i1 = Math.min(nx - 1, Math.floor((rb[2] - x0) / h));
+    const j0 = Math.max(0, Math.ceil((rb[1] - z0) / h)), j1 = Math.min(nz - 1, Math.floor((rb[3] - z0) / h));
     if (i1 < i0) return;
     for (let j = j0; j <= j1; j++) {
       const row = evalRow(p, x0, h, i0, i1, z0 + j * h);
@@ -3805,10 +3915,17 @@
     map.msParts = { sd: tSd - t0, room: tRoom - tSd, rest: performance.now() - tRoom };
     return map;
   }
-  // 双线性取网格值；网格外一律当 -4
+  // 双线性取网格值；网格外一律当 -4。sd-band：cpoly 尖角外 sd > -4 的地方可能伸出网格（房间外接框 + 4 m），可走 sd（m.sd）在这些
+  // 伸出去的框（pr.outR）里改用精确求值（夹到 [-4, 8]）。网格不往外补（换原点会让格点坐标差最后一位，正好落在边界上的格点 sd 变号）。
+  // 别的图元在网格外本来就 ≤ -4，结果不变
   function gridAt(m, a, x, z) {
     const fx = (x - m.x0) * m.inv, fz = (z - m.z0) * m.inv;
-    if (!(fx >= 0 && fz >= 0 && fx < m.nx - 1 && fz < m.nz - 1)) return SD_LO;
+    if (!(fx >= 0 && fz >= 0 && fx < m.nx - 1 && fz < m.nz - 1)) {
+      const R = a === m.sd && m.pr ? m.pr.outR : null;
+      if (!R || !R.some((q) => x >= q[0] && x <= q[2] && z >= q[1] && z <= q[3])) return SD_LO;
+      const e = exactSd(m.pr, x, z, false);
+      return e < SD_LO ? SD_LO : e > SD_HI ? SD_HI : e;
+    }
     const i = fx | 0, j = fz | 0, u = fx - i, v = fz - j, k = j * m.nx + i, n = m.nx;
     const a0 = a[k] + (a[k + 1] - a[k]) * u, a1 = a[k + n] + (a[k + n + 1] - a[k + n]) * u;
     return a0 + (a1 - a0) * v;
