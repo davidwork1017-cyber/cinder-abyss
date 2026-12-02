@@ -24860,7 +24860,7 @@ async function mainBody() {
     assert(['沼母', '溺骨船夫', '老冰蟾'].includes(r.name) && r.allIn, '小首领应是霜骨沼泽的名册、本体是名册写的那种怪：' + JSON.stringify(r));
     assert(r.draws === 0 && r.restored && r.same, '刷小首领不该取全局随机数，换一串全局随机数刷出来应一模一样：' + JSON.stringify(r));
     assert(r.spot && r.outside === 0, '小首领应拴在自己的场子里：' + JSON.stringify(r));
-    assert(r.items >= 2 && r.rare >= 1 && r.done, '击败应掉精英的东西 + 必定一件稀有，场子记为打完：' + JSON.stringify(r));
+    assert(r.items >= 1 && r.rare >= 1 && r.done, '击败应掉精英的东西 + 必定一件稀有（loot-trim 起精英表的装备件数按 G.LOOT.mini），场子记为打完：' + JSON.stringify(r));
     return r.name + '（' + r.bases + '），掉 ' + r.items + ' 件（稀有 ' + r.rare + '）';
   });
   await step('开放式地图：霜骨沼泽的出口——冰泥滩的守关者倒下前出口封着，倒下后出口广场开传送门、走进去到骨脊湖；骨脊湖去过以后再进冰泥滩出口直接开着；倒下回这一片的入口', async () => {
