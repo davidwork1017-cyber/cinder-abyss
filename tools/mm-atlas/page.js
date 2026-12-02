@@ -17,7 +17,7 @@
     0x5e4a52, 0x8c7472,
   ].map((h) => [(h >> 16) & 255, (h >> 8) & 255, h & 255]);
   const INK = [21, 13, 9];
-  const RIM = { white: [255, 246, 228], red: [224, 64, 74], gold: [255, 204, 77], green: [95, 224, 122], cyan: [95, 224, 240], purple: [176, 138, 224], grey: [184, 184, 184] };
+  const RIM = { bronze: [92, 62, 40], white: [255, 246, 228], red: [224, 64, 74], gold: [255, 204, 77], green: [95, 224, 122], cyan: [95, 224, 240], purple: [176, 138, 224], grey: [184, 184, 184] };
   const DIMRIM = [110, 104, 112];
   const BACK = [28, 23, 34];
   const hex = (s) => [parseInt(s.slice(1, 3), 16), parseInt(s.slice(3, 5), 16), parseInt(s.slice(5, 7), 16)];
@@ -287,6 +287,8 @@
         });
       }
     }
+    // mute：往灰里收、压暗一点（宝箱这类常见的东西放在精英下面一档）
+    if (o.mute) for (let i = 0; i < out.length; i++) { const g = lum(out[i]); out[i] = palMap(out[i].map((v) => (g * o.mute + v * (1 - o.mute)) * 0.82)); }
     if (o.dim) for (let i = 0; i < out.length; i++) { const g = lum(out[i]); out[i] = palMap(out[i].map((v) => (g * 0.7 + v * 0.3) * 0.62)); }
     const rgb = new Array(sp.mask.length).fill(null);
     idx.forEach((p, j) => (rgb[p] = out[j]));
@@ -485,8 +487,9 @@
       await make('boss_' + k, 'boss:' + k, o.n || spec.boss.n, Object.assign({ rim: 'red', crown: 3 }, spec.boss, o));
     }
     const PR = spec.props;
-    await make('chest', 'enc:box', PR.chest.n, { rim: 'gold' });
-    await make('chest_open', 'enc:box', PR.chest.n, { rim: 'gold', dim: true });
+    // 宝箱：常见、一张图四五个，压低一档——暗铜色细边、小一号、颜色收灰（金边只留给精英）
+    await make('chest', 'enc:box', PR.chest.n, { rim: PR.chest.rim, mute: PR.chest.mute });
+    await make('chest_open', 'enc:box', PR.chest.n, { rim: PR.chest.rim, mute: PR.chest.mute, dim: true });
     await make('portal', 'portal', PR.portal.n, { rim: 'purple', frame: 'sq', N: PR.portal.N, el: 40 });
     await make('trader', 'enc:trader', PR.trader.n, { rim: 'green' });
     await make('shrine', 'enc:shrine', PR.shrine.n, { rim: 'cyan' });

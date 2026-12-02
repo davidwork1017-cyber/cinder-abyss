@@ -129,11 +129,11 @@
     chest(g, x, y, a) {
       const open = a && a.dim;
       g.beginPath();
-      g.roundRect(x - 5.5, y - 4, 11, 8.5, 1.5);
-      inkFill(g, open ? '#7a6a52' : '#ffd75e');
-      g.fillStyle = open ? '#4a4034' : '#8c5a1e';
-      g.fillRect(x - 5, y - 1, 10, 1.4);
-      g.fillRect(x - 0.8, y - 1.5, 1.6, 3);
+      g.roundRect(x - 4.5, y - 3.5, 9, 7, 1.5);
+      inkFill(g, open ? '#5e5448' : '#9a7a56');
+      g.fillStyle = open ? '#3e362e' : '#5c3a24';
+      g.fillRect(x - 4, y - 0.8, 8, 1.2);
+      g.fillRect(x - 0.7, y - 1.3, 1.4, 2.6);
     },
     portal(g, x, y) {
       g.beginPath();
@@ -250,9 +250,9 @@
     ['hero', '你：白边圆框，伸出来的金色小箭头指着你面朝的方向'],
     ['boss_golem', '首领：带三齿王冠，每个首领各是自己的样子'],
     ['gate_ash_smith', '小首领：一齿王冠；出口前守关的两齿，打倒了变暗'],
-    ['elite_husk', '精英：金边'],
+    ['elite_husk', '精英：金边（金边只表示精英）'],
     ['dot', '小怪：红点，只显示你附近的'],
-    ['chest', '宝箱：开过的变暗'],
+    ['chest', '宝箱：暗铜色细边的小箱子，开过的变暗'],
     ['portal', '传送门'],
     ['trader', '拾烬客：买卖装备'],
     ['shrine', '祈坛：碰一下拿一段增益'],

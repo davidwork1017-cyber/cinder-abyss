@@ -119,8 +119,9 @@
   },
   "props": {
     "chest": {
-      "n": 10,
-      "rim": "gold",
+      "n": 8,
+      "rim": "bronze",
+      "mute": 0.45,
       "dim": true
     },
     "portal": {

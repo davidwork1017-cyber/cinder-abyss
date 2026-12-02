@@ -23855,7 +23855,7 @@ async function mainBody() {
     assert(r.spawned && r.gone && !r.crossed, '投射物应在假墙前销毁：' + JSON.stringify(r));
   });
 
-  await step('宝箱：走过去自动打开，掉落约等于一只精英，只开一次；小地图上是金边的宝箱图标，打开后变暗', async () => {
+  await step('宝箱：走过去自动打开，掉落约等于一只精英，只开一次；小地图上是宝箱图标（暗铜色细边），打开后换成变暗的那个', async () => {
     await ev(() => T.lane());
     const r = await ev(() => {
       const P = G.player, S = G.state, W = G.world;
@@ -23865,15 +23865,15 @@ async function mainBody() {
       const c = G.debug.chest(P.x + 8, P.z);
       P.face = -Math.PI / 2;
       W.render();
-      // 小地图上宝箱图标东边那一截（金边在那里；你的图标在西边 8 m，朝西站，朝向小箭头也在西边）里最「金」的像素
+      // 小地图上宝箱的图标（minimap-v2：暗铜色细边的小箱子，金边只给精英）：图标列表里有它，图标右半边（你在西边 8 m、朝西站）里最亮的像素
       const px = () => {
-        const m = W.minimapXY(c.x, c.z);
+        const m = W.minimapXY(c.x, c.z), ic = W.minimapIcons().list.find((d) => Math.abs(d.x - m.x) < 1.5 && Math.abs(d.y - m.y) < 1.5);
         let best = null;
-        for (let dy = -6; dy <= 6; dy++) for (let dx = 4; dx <= 7; dx++) {
+        for (let dy = -4; dy <= 4; dy++) for (let dx = 1; dx <= 4; dx++) {
           const q = W.minimapPixel(Math.round(m.x) + dx, Math.round(m.y) + dy);
-          if (!best || q[0] + q[1] - q[2] > best[0] + best[1] - best[2]) best = q;
+          if (!best || q[0] + q[1] + q[2] > best[0] + best[1] + best[2]) best = q;
         }
-        return best;
+        return { id: ic ? ic.id : null, px: best, lum: best[0] + best[1] + best[2] };
       };
       const before = px();
       const open0 = c.open;
@@ -23900,7 +23900,7 @@ async function mainBody() {
     assert(!r.open0 && !r.still && r.open, '宝箱应在走到跟前时才打开：' + JSON.stringify(r));
     assert(r.items === 2 && r.cur >= 1, '宝箱掉落应和精英一样（2 件装备 + 至少 1 个通货）：' + JSON.stringify(r));
     assert(r.again && r.stats === 1, '打开过的宝箱不应再掉东西：' + JSON.stringify(r));
-    assert(r.before[0] > 200 && r.before[1] > 170 && r.after[0] < 190, '小地图上的宝箱应是金色、打开后变暗：' + JSON.stringify(r));
+    assert(r.before.id === 'chest' && r.after.id === 'chest_open' && r.after.lum < r.before.lum * 0.8, '小地图上应是宝箱图标、打开后换成变暗的那个：' + JSON.stringify({ before: r.before, after: r.after }));
     return '掉落 ' + r.items + ' 件装备 + ' + r.cur + ' 个通货';
   });
 
