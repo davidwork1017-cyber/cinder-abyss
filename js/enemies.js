@@ -893,6 +893,7 @@
       const x = P.x + Math.sin(a) * d, z = P.z + Math.cos(a) * d;
       if (!W.walkable(x, z, e.r + 0.4) || !W.inView(x, z)) continue;
       if (Math.hypot(x - e.x, z - e.z) < 3 || !lineClear(x, z, P.x, P.z, 0.3)) continue;
+      if (!leashOk(e, x, z)) continue; // 拴着的（异兆的怪、小首领）不闪出自己的房间（p2-abyss：老蠕虫闪出场子）
       let crowd = false;
       for (let j = 0; j < es.length && !crowd; j++) {
         const o = es[j];

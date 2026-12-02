@@ -75,7 +75,8 @@
     // smooth: false：沿直角格子的边走，不倒圆。线记成 feat swall（外观由 wallRun 沿 WALL 边画，这条只给门洞 / 墙头的装饰用）
     wall: { cross: 'bridge', smooth: false, mat: () => MAT.WALL, line: (B, pts, hw) => ({ kind: 'swall', pts, hw }) },
     wallgate: { cross: 'gate', smooth: false, mat: () => MAT.WALL, line: (B, pts, hw) => ({ kind: 'swall', pts, hw, gate: true }) },
-    // abyss（P2）
+    // abyss（p2-abyss）：深渊（VOID：挡人不挡子弹），石桥过；flank 把桥两边补齐成直的桥面。线记成 feat chasm（外观由各区画），rift 也用它
+    void: { cross: 'bridge', flank: true, mat: () => MAT.VOID, line: (B, pts, hw, n) => ({ kind: 'chasm', pts, hw, n }) },
     // rift（P2）
   };
   W.openBarKinds = BAR_KINDS;
@@ -601,6 +602,11 @@
         if (lava) feats.push({ kind: 'bridge', x: cx, z: cz, ang, len: 2 * hw + 2.6, w: C.bridgeW });
         else feats.push({ kind: 'pass', x: cx, z: cz, ang, w: gapW, hw });
         const gh = gapW / 2 + hw + 0.4; // path 的端头是半径 hw 的圆帽：缺口两边各让出 hw
+        // K.flank（p2-abyss，深渊）：桥两边各补一块屏障材质的方块，把圆帽让出来的那两个弯口填平，过点是一条直的桥面（不取随机数）
+        if (K.flank) {
+          const s0 = gapW / 2, s1 = gh + 0.6, ox = Math.cos(ang) * (s0 + s1) / 2, oz = -Math.sin(ang) * (s0 + s1) / 2;
+          for (const sg of [-1, 1]) cuts.push({ prim: { t: 'rbox', x: cx + sg * ox, z: cz + sg * oz, hx: (s1 - s0) / 2, hz: hw, ang, round: 0.1 }, mat: K.mat() });
+        }
         return [s - gh, s + gh];
       });
       const atS = (s) => {
@@ -654,7 +660,7 @@
     const amx = Math.max(Math.min(bSeg[0].x, bSeg[1].x) + 5, Math.min(Math.max(bSeg[0].x, bSeg[1].x) - 5, (bSeg[0].x + bSeg[1].x) / 2));
     // 出口地图（C.exit）：场地换成一个小的出口广场（半径 exitR），守关的小首领倒下后中间开传送门
     const arenaR = C.exit ? C.exitR || 9 : C.arenaR;
-    const arenaC = v2(amx, Z1 + 9 + arenaR - 1);
+    const arenaC = v2(amx, Z1 + (C.arenaGap || 9) + arenaR - 1); // arenaGap：场地离场地边多远（p2-abyss：渊心台的石桥加长）
     // cfg.jagMat：岩台 / 场地边咬进来的圆块和四角的大圆块用什么材质（缺省岩壁；区域外面是水 / 虚空的区写成和外面一样，边线就是水岸 / 崖边）
     const jagMat = matOf(C.jagMat, MAT.ROCK);
     const avoidJag = (x, z, m) => Math.hypot(x - start.x, z - start.z) < C.startR + 6 + m || (Math.abs(x - amx) < 9 + m && z > Z1 - 10) || feats.some((f) => (f.kind === 'bridge' || f.kind === 'pass') && Math.hypot(f.x - x, f.z - z) < 7 + m + (f.kind === 'pass' ? 3 : 0));
