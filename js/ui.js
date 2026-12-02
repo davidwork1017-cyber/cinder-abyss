@@ -4440,6 +4440,12 @@
       '<p>每条支路有两个<b>基石天赋</b>，效果强但有代价。天赋可随时免费退回。</p>'
     ],
     ['enc', '异兆', () => helpEnc()],
+    // minimap-v2：小地图的图例（图标来自 js/mmicons.js 的像素图集）
+    ['mm', '小地图', () =>
+      '<div class="sec-title">小地图</div>' +
+      (G.mmIcons ? G.mmIcons.legendHtml() : '') +
+      '<p class="m-note">' + (touchOn() ? '按住小地图上的图标，看它是什么。' : '鼠标停在小地图的图标上，看它是什么。') + '</p>'
+    ],
     ['zone', '区域', () =>
       '<div class="sec-title">区域与轮回</div>' +
       '<p>每个区域尽头有一名首领，击败后出现通往地图的传送门。</p>' +
@@ -6220,7 +6226,7 @@
   function helpEnc() {
     return (
       '<div class="sec-title">异兆</div>' +
-      '<p><b>异兆</b>是区域里随机出现的小事件，在小地图上是<b>灰色六边形</b>。轮回 1 起每次进区至少一个。</p>' +
+      '<p><b>异兆</b>是区域里随机出现的小事件，在小地图上是<b>六边形</b>：灰色的还没走近，走近后紫框里画着这件事的样子。轮回 1 起每次进区至少一个。</p>' +
       '<p><b style="color:#b48cff">守隙</b>：清空房间后站进圈里坚守 30 秒。<b style="color:#ffd75e">缚匣</b>：打开锁链箱，25 秒内打倒三只匣卫。' +
       '<b style="color:#ff9a3c">游荡者</b>：带名号的精英。<b style="color:#5fe0f0">祈坛</b>：走近即可获得一种增益。' +
       '<b style="color:#ff5a4a">试锋</b>：跨过符文开始限时试炼。<b style="color:#5fe07a">拾烬客</b>：按 <kbd>F</kbd> 交易。' +
