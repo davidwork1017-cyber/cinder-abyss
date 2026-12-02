@@ -24713,7 +24713,9 @@ async function mainBody() {
   // 预警期间站住不动（以前蓄力的姿势一路滑着追人）；立誓 / 镜影当场放施法动作；蓄力的姿势不会在走路时留着。
   // 灰焰祭司的本体是余烬投手（以前名册写的喷吐者不在灰烬荒原的怪表里，悄悄变成了游魂）；烬囊母虫近战换成扑咬（不再是引信 / 引爆）。
   // 外观钩子：G.MINI_BOSS[id].model 只换外观（G.spawnMob 的 look），模拟仍按 base，分身跟着用这个外观
-  await step('开放式地图：小首领的出招动作（mini-anim）——重砸 / 连砸 / 钩链 / 烬环每一记都对出手动作、预警期间站住、施法动作、走路不带蓄力姿势；灰焰祭司是余烬投手、烬囊母虫近战是扑咬；model 只换外观', async () => {
+  await step('开放式地图：小首领的出招动作（mini-anim）——重砸 / 连砸 / 钩链 / 烬环每一记都对出手动作、预警期间站住、施法动作、走路不带蓄力姿势；灰焰祭司是余烬投手；各自的 AI 外观（model 只换外观）', async () => {
+    // 小首领自己的外观包（按需加载）先要齐：下面查的是各自的模型骨架上的动作；替身借溺骨者的包
+    await ev(() => G.world.mobNeed(['mini_ash_smith', 'mini_ash_oath', 'mini_ash_sac', 'mini_frost_ferry', 'mini_storm_captain', 'drownbone']));
     const r = await ev(() => {
       G.debug.hold(true);
       const W = G.world, P = G.player, S = G.state, god0 = !!P.god;
@@ -24738,7 +24740,6 @@ async function mainBody() {
           o.type = e.type;
           o.entKind = e.ent.kind;
           o.look = e.look || null;
-          o.alt = !!(e.ent.gearClips && e.ent.rig.alt && e.ent.gearClips === e.ent.rig.alt.melee);
           const sp = T.spotNear(e.x, e.z, D.slam.on === 'target' ? 6 : 4, Math.atan2(m.x - e.x, m.z - e.z) + 1, [3, 8]);
           T.tp(sp.x, sp.z);
           e.awake = e.wasAwake = true;
@@ -24792,7 +24793,7 @@ async function mainBody() {
       try {
         out.smith = run('ash_smith', undefined, 'low'); // 重砸（身前）+ 烬环 + 连砸，巨躯骨架（旧）
         out.oath = run('ash_oath', undefined, 'low'); // 余烬投手（游魂骨架，有 cast）：落在脚下的重砸 + 立誓 + 连砸
-        out.sac = run('ash_sac', undefined, 'low'); // 爆裂虫骨架的近战：扑咬；镜影
+        out.sac = run('ash_sac', undefined, 'low'); // 自己的六足外观（借沼母的骨架和动作）；近战；镜影
         out.ferry = run('frost_ferry', undefined, 'full'); // 钩链 + 重砸，游魂骨架（溺骨者）
         out.captain = run('storm_captain', undefined, 'full'); // 机关（哨兵）：落雷 + 钩链
         out.standin = run('ash_sac', 'drownbone', 'low'); // 外观钩子：借现成的溺骨者外观当替身，分身跟着用
@@ -24812,9 +24813,11 @@ async function mainBody() {
     }
     assert(r.smith.type === 'brute' && r.smith.fires >= 1 + 8 + 2, '炉心督工应放了重砸、烬环（8 圈）和连砸：' + JSON.stringify(r.smith));
     assert(r.oath.type === 'emberthrower' && r.oath.cast && r.oath.titleClip === 'cast', '灰焰祭司的本体应是余烬投手（游魂骨架，有施法动作），立誓时放施法动作：' + JSON.stringify(r.oath));
-    assert(r.sac.type === 'bomber' && r.sac.alt && r.sac.titleClip, '烬囊母虫应换上爆裂虫骨架的近战动作，分身时放动作：' + JSON.stringify(r.sac));
+    const own = { smith: 'mini_ash_smith', oath: 'mini_ash_oath', sac: 'mini_ash_sac', ferry: 'mini_frost_ferry', captain: 'mini_storm_captain' };
+    for (const k in own) assert(r[k].entKind === own[k], r[k].id + '：应换上自己的 AI 外观 ' + own[k] + '：' + JSON.stringify(r[k]));
+    assert(r.sac.type === 'bomber' && r.sac.titleClip, '烬囊母虫的模拟仍是爆裂虫（近战），分身时放动作：' + JSON.stringify(r.sac));
     assert(r.ferry.rect >= 1 && r.captain.rect >= 1, '溺骨船夫 / 哨兵长应甩过钩链：' + JSON.stringify([r.ferry, r.captain]));
-    assert(r.standin.type === 'bomber' && r.standin.look === 'drownbone' && r.standin.entKind === 'drownbone' && r.standin.clone === 'drownbone' && !r.standin.alt, 'model 只换外观（模拟仍是爆裂虫），分身跟着用这个外观：' + JSON.stringify(r.standin));
+    assert(r.standin.type === 'bomber' && r.standin.look === 'drownbone' && r.standin.entKind === 'drownbone' && r.standin.clone === 'drownbone', 'model 只换外观（模拟仍是爆裂虫），分身跟着用这个外观：' + JSON.stringify(r.standin));
     return all.map((k) => r[k].id + ' ' + r[k].fires + ' 记（' + r[k].clips.join('/') + '）').join('；');
   });
   // map-big：出口（spec.exit）。守关的小首领倒下前出口广场空着；倒下后中间开传送门，走进去到下一片（同一层、同一次的印）；

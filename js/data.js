@@ -2479,7 +2479,7 @@
   // look：外观收一档（本体颜色 body、发光 glow、精英金边 rim 各乘的倍数；体型大的亮色怪在手机俯视下不盖过主角）；
   // title：借 G.WANDERER.titles 的名号机制（拖烬 / 钩链 / 立誓 / 镜影）；size 体型；hp / dmg / poise：× 精英的生命 / 伤害 / 架势；xpW 经验权重；
   // slam：重砸，每 every 秒一次，圆形预警 r、warn 秒，伤害 dmg × 它的普攻；on 'self' 砸在身前 off 米，'target' 砸在玩家脚下；reach 玩家在这么近才砸；
-  // defOver：本体换掉的怪物数值（如爆裂虫的小首领不自爆：ai 换成 melee）；clips：骨架上换着用的一套同名动作（W.miniClips，如爆裂虫骨架的 melee：扑咬，不再是引信 / 引爆）；model：自己的 AI 外观（world.js 的 MINI_MOB 键，按需加载；没到 / 没有就用 base 的外观，模拟始终按 base）；h：自己的模型的身高（血条位置，和 base 不同时写）；combo：生命降到 at 各连砸一轮，n 个圈往玩家方向一步 step 米、每个晚 gap 秒；rew：击败时在精英掉落表之外另给的（同异兆的写法：rare 件必定稀有，cur 颗通货）
+  // defOver：本体换掉的怪物数值（如爆裂虫的小首领不自爆：ai 换成 melee）；model：自己的 AI 外观（world.js 的 MINI_MOB 键，按需加载；没到 / 没有就用 base 的外观，模拟始终按 base）；h：自己的模型的身高（血条位置，和 base 不同时写）；combo：生命降到 at 各连砸一轮，n 个圈往玩家方向一步 step 米、每个晚 gap 秒；rew：击败时在精英掉落表之外另给的（同异兆的写法：rare 件必定稀有，cur 颗通货）
   G.MINI_BOSS = {
     ash_smith: {
       name: '炉心督工', base: 'brute', model: 'mini_ash_smith', lv: 1, title: 'cinder', size: 1.25, hp: 2.4, dmg: 1.15, poise: 2, xpW: 6,
@@ -2488,7 +2488,7 @@
       rew: { rare: 1, cur: 1 }, line: '拖着火走，隔一会儿砸地；半血放一圈火，三成血连砸三下。',
     },
     ash_sac: {
-      name: '烬囊母虫', base: 'bomber', lv: 1, title: 'mirror', size: 1.3, hp: 6.6, dmg: 0.55, poise: 2.5, xpW: 6, defOver: { ai: 'melee', range: 2.2, windup: 0.6, cd: 1.8 }, clips: 'melee',
+      name: '烬囊母虫', base: 'bomber', lv: 1, title: 'mirror', size: 1.3, hp: 6.6, dmg: 0.55, poise: 2.5, xpW: 6, defOver: { ai: 'melee', range: 2.2, windup: 0.6, cd: 1.8 }, model: 'mini_ash_sac',
       slam: { every: 6, r: 3.0, warn: 1.1, dmg: 1.2, on: 'target', reach: 10 },
       combo: { at: [0.45], n: 3, r: 2.2, warn: 1.0, gap: 0.35, step: 2.6, dmg: 0.8 },
       rew: { rare: 1, cur: 1 }, line: '往人脚下吐火团；掉血会分出会自爆的小虫。',

@@ -2230,7 +2230,6 @@
       e.ent.k = D.size;
       e.ent.body.scale.setScalar(D.size);
       if (D.look && W.miniLook) W.miniLook(e.ent, D.look); // 外观收一档（见 G.MINI_BOSS 的 look）
-      if (D.clips && W.miniClips) W.miniClips(e.ent, D.clips); // 换着用的一套同名动作（mini-anim，只动画面）
       e.xpW = D.xpW;
       const xk = cfgFor(zone.def).xpK;
       if (xk && xk !== 1) e.xpK = xk;
@@ -2269,7 +2268,7 @@
   // 每一记落下的预警圈对一次出手动作，命中帧对在预警圈结算的那一刻（和 enemies.js 的 strikeAnim 同一个办法）：
   // 先播蓄力（hold，停在举起的姿势），剩下「出手动作的前半段」那么久时换成出手动作；连砸每一记各出手一次。
   // 动作名按骨架有没有挑：砸在自己身前 slam → attack；落在玩家脚下 / 名号的招 cast → attack；蓄力 slam_w / cast_w → windup。
-  // 骨架没有某个动作时退回 windup → attack（旧的程序化骨架）；ent.gearClips 是这只怪换掉的同名动作（烬囊母虫的近战，见 W.miniClips）
+  // 骨架没有某个动作时退回 windup → attack（旧的程序化骨架）；ent.gearClips 是这只换掉的同名动作
   const hasClip = (e, n) => !!((e.ent.gearClips && e.ent.gearClips[n]) || e.ent.rig.clips[n]);
   const pickClip = (e, a, b) => (hasClip(e, a) ? a : b);
   function miniStrikes(e, wclip, sclip, tgs, gap) {

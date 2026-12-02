@@ -12990,15 +12990,6 @@
   //   trail：[k0, k1] 这段归一化时间里武器拖出刀光（只有玩家用）
   //   clear：[[关节, x, y, z, 半径], ...] 这些球不许钻进地面——腾空的翻滚里头朝下那一段，骨盆会被自动托高
   //   fn(ent, p, k, t)：关键帧之后的程序化补充
-  // mini-anim：同一副骨架上的另一套同名动作（rig.alt[set][名字]，name 仍是 AI 播的名字），给个别实体换着用（W.miniClips → ent.gearClips）。
-  // 例：爆裂虫骨架的 melee 一套（烬囊母虫近战时的蓄力 / 出手）。源动作从 rig.clips 里拿掉，别的实体照旧播原来的
-  function altClips(rig, set, map) {
-    const o = ((rig.alt || (rig.alt = {}))[set] = {});
-    for (const n in map) {
-      o[n] = Object.assign({}, rig.clips[map[n]], { name: n });
-      delete rig.clips[map[n]];
-    }
-  }
   function defClip(rig, name, spec) {
     const ci = [], cK = [], cLow = [];
     for (const key in spec.keys || {}) {
@@ -14069,14 +14060,6 @@
     ent.cContact = opts && opts.contact > 0 ? Math.min(opts.contact, ent.cDur * 0.97) : -1;
     return true;
   };
-  // mini-anim：这只实体改播骨架上 rig.alt[set] 那一套同名动作（没有这一套时不变，返回 false）。只动画面
-  W.miniClips = function (ent, set) {
-    const a = ent && ent.rig && ent.rig.alt && ent.rig.alt[set];
-    if (!a) return false;
-    ent.gearClips = a;
-    ent.clipSet = set;
-    return true;
-  };
   // 中止当前动作，过渡回站立 / 移动（不触发 onDone）
   W.stop = function (ent, fade) {
     if (!ent || !ent.clip) return;
@@ -14092,7 +14075,7 @@
   // 某个动作按默认时长播放时，从第一帧到「命中帧」要多少秒（没有这个动作返回 0）。
   // 敌人的出手动作据此提前开始播，让命中帧落在伤害结算的那一刻。
   W.clipLead = function (ent, name) {
-    const c = ent && !ent.removed && ((ent.gearClips && ent.gearClips[name]) || ent.rig.clips[name]); // gearClips：这只换掉的同名动作（W.miniClips）
+    const c = ent && !ent.removed && ((ent.gearClips && ent.gearClips[name]) || ent.rig.clips[name]); // gearClips：这只换掉的同名动作（武器动作）
     return c ? c.k0 * c.dur : 0;
   };
   // 受击反应：ang 是这一击行进的方向（世界朝向角），strength 约 0.5（轻）~ 2（终结技）
@@ -16128,6 +16111,7 @@
     mini_frost_ferry: { pack: 'mob-mini_frost_ferry', rig: 'husk', base: 'drownbone', height: 2.2, glow: 1.3, glowHex: 0x7fe6ff, double: true },
     // 沼母：锈红甲壳的蟹形六足，背上驮着一个冰茧（茧前一只冰晶眼）；不发光（creature_rig.py 的脚本权重，见 motherRig）
     mini_frost_mother: { pack: 'mob-mini_frost_mother', rig: 'creature', base: 'spitter', height: 1.25, glow: 0 },
+    mini_ash_sac: { pack: 'mob-mini_ash_sac', rig: 'creature', base: 'bomber', height: 0.8, glow: 1.3 },
     mini_frost_toad: { pack: 'mob-mini_frost_toad', rig: 'creature', base: 'icetoad', height: 1.6, glow: 0 },
     mini_storm_alpha: { pack: 'mob-mini_storm_alpha', rig: 'creature', base: 'stormhyena', height: 2.1, glow: 1.0 },
     mini_storm_captain: { pack: 'mob-mini_storm_captain', rig: 'sentry', base: 'bronzesentry', height: 2.0, glow: 1.0, glowHex: 0x6fd8ff },
@@ -16177,6 +16161,7 @@
     mini_frost_toad: ['pelvis', 'spine_03', 'Head', 'jaw'].concat(...Object.values(QUAD_LEGS)), // 老冰蟾：和冰壳蟾同一套骨骼
     mini_storm_alpha: ['pelvis', 'spine_01', 'spine_02', 'neck_01', 'Head', 'tail_01', 'tail_02', 'tail_03'].concat(...Object.values(QUAD_LEGS)), // 雷鬣头狼：和雷鬣同一套
     mini_frost_mother: ['pelvis', 'spine_03'].concat(...Object.keys(CRAB_LEGS).map((L) => [L, L + '_k'])), // 沼母：身子、背上的冰茧、六条腿各两节
+    mini_ash_sac: ['pelvis', 'spine_03'].concat(...Object.keys(CRAB_LEGS).map((L) => [L, L + '_k'])), // 烬囊母虫：身子、头（spine_03）、六条腿各两节，借沼母的骨架和动作
   };
   for (const k in CREATURE_BONES) {
     const bs = CREATURE_BONES[k], pv = {};
@@ -19173,13 +19158,13 @@
     });
   }
   // mini-anim：沼母。六条腿两组三角步态（一组抬起往前划、另一组撑地），腿按各自往外的方向抬；背上的冰茧是「头」（喷吐、立图腾都从茧上出）
-  function motherRig() {
+  function motherRig(kind) {
     const legs = Object.keys(CRAB_LEGS), joints = [['root', null, 0, 0.4, 0], ['spine_03', 'root', 0, 0.75, 0.02]];
     for (const L of legs) {
       const [ux, uz] = CRAB_LEGS[L];
       joints.push([L, 'root', ux * 0.27, 0.37, uz * 0.27], [L + '_k', L, ux * 0.55, 0.35, uz * 0.55]);
     }
-    return creatureRig('mini_frost_mother', spitterRig, joints, (rig) => {
+    return creatureRig(typeof kind === 'string' ? kind : 'mini_frost_mother', spitterRig, joints, (rig) => {
       rig.hitJ = [rig.J.spine_03, rig.J.root];
       sock(rig, 'weapon', 'spine_03', 0, 0.05, 0.38);
       sock(rig, 'hand', 'spine_03', 0, 0.05, 0.38);
@@ -20049,25 +20034,6 @@
           'antL.rx': [0, -0.5, 1, 0.9], 'antR.rx': [0, -0.5, 1, 0.9],
         },
       });
-      // mini-anim：近战版（烬囊母虫，defOver ai melee）的蓄力 / 出手。原来的蓄力是引信（腹囊胀大、发抖）、出手是引爆（撑到最大、停住），
-      // 近战咬人时一直像要炸却不炸。换成：前半身抬起、前腿张开、头往后缩；出手往前一扑、头一啄（接触帧 k0）。腹囊不胀
-      defClip(rig, 'm_windup', {
-        dur: 0.6, hold: true, fade: 0.08,
-        keys: {
-          'root.oy': [0, 0, 1, 0.1], 'root.oz': [0, 0, 1, -0.12], 'root.rx': [0, 0, 1, -0.3],
-          'head.rx': [0, 0.05, 1, -0.35], 'antL.rx': [0, 0, 1, -0.7], 'antR.rx': [0, 0, 1, -0.7],
-          'legL0.rz': [0, 0, 1, -0.6], 'legR0.rz': [0, 0, 1, 0.6], 'legL0.rx': [0, 0, 1, -0.5], 'legR0.rx': [0, 0, 1, -0.5],
-        },
-      });
-      defClip(rig, 'm_attack', {
-        dur: 0.42, k0: 0.4, fade: 0.03, out: 0.2,
-        keys: {
-          'root.oy': [0, 0.1, 0.4, -0.02, 1, 0], 'root.oz': [0, -0.12, 0.4, 0.42, 1, 0], 'root.rx': [0, -0.3, 0.4, 0.22, 1, 0],
-          'head.rx': [0, -0.35, 0.35, 0.45, 1, 0.05], 'antL.rx': [0, -0.7, 0.4, 0.3, 1, 0], 'antR.rx': [0, -0.7, 0.4, 0.3, 1, 0],
-          'legL0.rz': [0, -0.6, 0.4, 0.15, 1, 0], 'legR0.rz': [0, 0.6, 0.4, -0.15, 1, 0], 'legL0.rx': [0, -0.5, 0.4, 0.4, 1, 0], 'legR0.rx': [0, -0.5, 0.4, 0.4, 1, 0],
-        },
-      });
-      altClips(rig, 'melee', { windup: 'm_windup', attack: 'm_attack' });
       return rig;
     });
   }
@@ -20413,6 +20379,7 @@
   MOB_RIG.icetoad = toadRig;
   MOB_RIG.lavaworm = wormRig;
   MINI_RIG.mini_frost_mother = motherRig;
+  MINI_RIG.mini_ash_sac = () => motherRig('mini_ash_sac');
   MINI_RIG.mini_frost_toad = () => toadRig('mini_frost_toad');
   MINI_RIG.mini_storm_alpha = () => hyenaRig('mini_storm_alpha');
   MINI_RIG.mini_storm_captain = captainRig;
@@ -22580,7 +22547,6 @@
     ent.swapTo = null;
     const n = r.rest.length;
     ent.rig = r;
-    if (ent.clipSet) ent.gearClips = (r.alt && r.alt[ent.clipSet]) || null; // mini-anim：换了骨架，换着用的那套动作跟着换（新骨架没有就不用）
     ent.pose = new Float32Array(n);
     ent.from = new Float32Array(n);
     ent.out = new Float32Array(n);
