@@ -1376,7 +1376,7 @@
   };
 
   // 选职业时的推荐：装备着的武器所属职业 +3；技能栏上每个要武器的宝石，能用它的职业各 +1；同分按武器。
-  // 手里没武器、技能栏上只有通用宝石时：召唤宝石偏掌灯人、掷焰 / 光环偏引星人（各 +0.5 / +0.25，只用来分先后），都没有就烬卫。
+  // 召唤宝石（法器）另给掌灯人 +0.5（引星人和掌灯人同分时偏掌灯人）；手里没武器、技能栏上只有通用宝石时：掷焰 / 光环偏引星人（+0.25，只用来分先后），都没有就烬卫。
   // 返回 { cls, why（卡片上的推荐理由）, score }
   G.classRecommend = function (s) {
     const S = s || G.save;
@@ -1391,8 +1391,8 @@
       if (G.GEM_NEED[id]) {
         bound.push(id);
         for (const c of G.CLASS_IDS) if (G.classCanUse(c, id)) score[c] += 1;
-      } else if (G.SKILLS[id].kind === 'summon') score.lamp += 0.5;
-      else score.star += 0.25;
+        if (G.SKILLS[id].kind === 'summon') score.lamp += 0.5;
+      } else score.star += 0.25;
     }
     let best = G.CLASS_IDS[0], bs = -1;
     for (const c of G.CLASS_IDS) {
@@ -1403,7 +1403,7 @@
       }
     }
     const wName = wt ? G.wTypeLabel(wt) : null;
-    const gems = bar.filter((id) => G.classCanUse(best, id) && (G.GEM_NEED[id] || (best === 'lamp' && G.SKILLS[id].kind === 'summon') || best === 'star')).map((id) => G.SKILLS[id].name);
+    const gems = bar.filter((id) => G.classCanUse(best, id) && (G.GEM_NEED[id] || best === 'star')).map((id) => G.SKILLS[id].name);
     let why;
     if (bs <= 0) why = '手里没有武器，技能栏上也没有要武器的技能：先从烬卫开始，刃最好上手';
     else if (wc === best && gems.length) why = '你现在用的是' + wName + '和' + gems.slice(0, 2).join('、');
@@ -9045,6 +9045,7 @@
   };
   function autoSummonReady(id) {
     if (!G.autoSummonOn(id) || !G.save.skills[id] || P.cds[id] > 0) return null;
+    if (G.save.cls && G.castBlock(id)) return null; // 职业 / 武器用不了（变灰）的召唤宝石：开关留着，不补
     const ctx = G.skillCtx(id);
     if (!ctx.minion || G.minionCount(id) >= ctx.minion.cap) return null;
     if (P.uMech === 'soul' && G.SOULFIRE.free) ctx.cost = 0; // 万魂旗：自动召唤不消耗魔力
