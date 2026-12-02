@@ -36,7 +36,8 @@
   function pressSlot(slot, shift) {
     const id = slot < 4 ? G.save.bar[slot] : null;
     const sk = id ? G.SKILLS[id] : null;
-    if (sk && sk.kind === 'summon' && G.save.skills[id] && !shift) {
+    // 变灰（职业 / 武器用不了）的召唤宝石不切开关，照常进缓冲：施放那里说明原因
+    if (sk && sk.kind === 'summon' && G.save.skills[id] && !shift && !(G.save.cls && G.castBlock(id))) {
       G.toggleAutoSummon(id);
       return;
     }
@@ -274,6 +275,7 @@
     holdSave = !!on;
     return holdSave;
   };
+  G.saveHeld = () => holdSave; // 测试用：现在是不是先不写存档（改了存档的步骤结尾按它放回）
 
   function boot() {
     const hadSave = G.hasSave();

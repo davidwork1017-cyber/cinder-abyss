@@ -503,6 +503,7 @@
     } else if (item.rarity === 1) {
       if (Math.random() < 0.5) out.dust = 1;
     } else if (item.rarity === 2) {
+      if (G.SALVAGE_RARE_DUST) out.dust = G.SALVAGE_RARE_DUST; // 先写微光尘：键的顺序和 G.CUR_IDS 一致（拾取记录 / 合计按这个顺序）
       out.augment = 1;
       if (Math.random() < 0.3) out.regal = 1;
       if (Math.random() < G.SALVAGE_RARE_HI) out[Math.random() < 0.5 ? 'exalt' : 'chaos'] = 1;
@@ -517,6 +518,7 @@
     else if (item.rarity === 4) Object.assign(out, G.RELIC_SALVAGE);
     else if (item.rarity === 1) out.dust = 0.5;
     else if (item.rarity === 2) {
+      if (G.SALVAGE_RARE_DUST) out.dust = G.SALVAGE_RARE_DUST;
       out.augment = 1;
       out.regal = 0.3;
       out.exalt = G.SALVAGE_RARE_HI * 0.5;
@@ -525,9 +527,13 @@
     return out;
   };
 
-  G.rollRarity = function (mult) {
-    const r = Math.random() / (mult > 0 ? mult : 1);
-    return r < 0.08 ? 2 : r < 0.4 ? 1 : 0;
+  // ilvl（可选，只有普通怪的掉落传）：物品等级 > G.LOOT.normCut.il 时「普通」那一份 × k，其余算魔法。同一个随机数，不多取
+  G.rollRarity = function (mult, ilvl) {
+    const m = mult > 0 ? mult : 1, u = Math.random(), r = u / m;
+    if (r < 0.08) return 2;
+    if (r < 0.4) return 1;
+    const C = ilvl !== undefined && G.LOOT && G.LOOT.normCut;
+    return C && ilvl > C.il && u < 1 - C.k * (1 - 0.4 * m) ? 1 : 0;
   };
 
   G.rollCurrency = function () {
