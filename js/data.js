@@ -2773,7 +2773,7 @@
   G.wTypeLabel = (t) => G.WTYPE_LABEL[t] || '武器';
   G.WTYPE_CLS = {};
   for (const c of G.CLASS_IDS) for (const t of G.CLASSES[c].weapons) G.WTYPE_CLS[t] = c;
-  // 技能宝石要什么武器（不写进 G.SKILLS：刻式会重拼那张表）。null = 通用（掷焰、光环、召唤）。
+  // 技能宝石要什么武器（不写进 G.SKILLS：刻式会重拼那张表）。null = 通用（掷焰、光环等）。召唤（仆从 / 守像 / 祭司）只给法器（summon-casters，2026-12-01 用户：只有法系能用）。
   // 武器分组：melee 近战（刃 / 战锤 / 太刀 / 双匕）；heavy 重兵（刃 / 战锤 / 太刀，class-d2b2）；daggers 双匕（skill-rework）；bow 弓（四种弓）；hunt 猎弓（追猎弓 / 冰弓）；gun 枪（机炮 / 喷枪 / 左轮）；
   // focus 法器（长杖 / 短杖 / 魂幡 / 提灯 + 引星人的符文弓 / 鹰眼长弓）
   G.WGROUPS = {
@@ -2791,6 +2791,7 @@
     blade: 'shot', nails: 'huntgun',
     molten: 'huntgun', wedge: 'huntgun', rime: 'huntgun', recoil: 'gun', // 装填（imbue，2026-11-25，dev-48 定：枪 + 猎弓，炉匠和夜猎）/ 反冲弹（class-d2b1）
     snare: 'huntgun', brace: 'melee', scorch: 'heavy', heartfire: 'heavy', leapshot: 'hunt', // class-d2b2
+    thrall: 'focus', colossus: 'focus', pyre: 'focus', // summon-casters：召唤只给引星人 / 掌灯人
     arc: 'focus', meteor: 'focus', frostline: 'focus', icefall: 'focus', discharge: 'focus', tether: 'focus', blackhole: 'focus', vortex: 'focus',
   };
   G.NEED_GROUPS = { gun: ['gun'], heavy: ['heavy'], daggers: ['daggers'], hunt: ['hunt'], melee: ['melee'], shot: ['melee', 'bow', 'gun'], huntgun: ['hunt', 'gun'], focus: ['focus'] };
