@@ -335,6 +335,9 @@ export function checkMmAtlas(bad) {
   const A = JSON.parse(m[1]);
   if (Buffer.from(src[1], 'base64').compare(png) !== 0) bad(id, 'js/assets/mm-atlas.js 里的图和 assets/ui/mm-atlas.png 不一样（重新生成）');
   if (A.sha !== crypto.createHash('sha256').update(png).digest('hex').slice(0, 16)) bad(id, 'sha 和图对不上');
+  // 输入指纹（mm-atlas-det）：清单或 page.js 改过（包括合并了两边的 kinds.json）就要重新生成，生成器是确定性的，旧图标不会动
+  const inHash = crypto.createHash('sha1').update(Buffer.concat(['tools/mm-atlas/kinds.json', 'tools/mm-atlas/page.js'].map((f) => fs.readFileSync(path.join(root, f))))).digest('hex').slice(0, 16);
+  if (A.in !== inHash) bad(id, 'tools/mm-atlas/kinds.json 或 page.js 改过，图集没重新生成（cc-slot pool <名字> shots -- node tools/mm-atlas/gen.mjs）');
   const w = png.readUInt32BE(16), h = png.readUInt32BE(20);
   if (w !== A.w || h !== A.h) bad(id, '图是 ' + w + '×' + h + '，map 写的是 ' + A.w + '×' + A.h);
   for (const k in A.map) {
