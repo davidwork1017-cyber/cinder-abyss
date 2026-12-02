@@ -21605,13 +21605,13 @@ async function mainBody() {
           const run0 = JSON.stringify(raw.run);
           G.loadSave();
           // 读档后进区和 main.js 的读档一样：接着存档里的那一次
-          G.enterZone(G.save.lastZone, G.save.tier, 'resume');
+          G.enterZone(G.save.lastZone, G.save.tier, 'resume', split ? G.save.lastArea : undefined); // 分片的区域和 main.js 一样回上次那一片
           G.computeStats();
           const Z = G.state.zone;
           out[id] = {
             zone: Z.def.id, tier: G.state.tier, run: JSON.stringify(G.save.run) === run0,
             walk: W.walkable(P.x, P.z, 0.4), atStart: Math.hypot(P.x - Z.start.x, P.z - Z.start.z) < 2,
-            junk: 'player' in G.save || 'pos' in G.save, boss: !!G.state.boss, split,
+            junk: 'player' in G.save || 'pos' in G.save, boss: !!G.state.boss, split, area: G.state.area, bossArea: G.areasOf(G.ZONES[zi]).length - 1,
           };
           if (split && G.spawnAllPlanned) G.spawnAllPlanned();
           out[id].enemies = G.state.enemies.length;
@@ -21629,6 +21629,7 @@ async function mainBody() {
       const o = r[id];
       assert(o && o.zone === id && o.tier === 1 && o.run, id + '：读档后区域 / 层级 / 渊印应接着用：' + JSON.stringify(o));
       assert(o.walk && o.atStart && !o.junk && o.boss && o.enemies > 20, id + '：读档后应从入口进区、站在可走的地上，存档里不该有坐标：' + JSON.stringify(o));
+      assert(!o.split || o.area === o.bossArea, id + '：分片的区域读档后应回到存档时那一片（首领那一片）：' + JSON.stringify(o));
     }
     return '雷枢 / 霜骨：读档从入口进区、站在可走的地上';
   });
