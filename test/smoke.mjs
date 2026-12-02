@@ -24036,9 +24036,14 @@ async function mainBody() {
           }
         return n ? ok / n : -1;
       };
-      const saved = { qt: G.questTarget, portal: S.portal, enc: S.enc, chests: zn.chests.slice(), px: P.x, pz: P.z, face: P.face, start: { x: zn.start.x, z: zn.start.z } };
+      const saved = { qt: G.questTarget, portal: S.portal, enc: S.enc, chests: zn.chests.slice(), px: P.x, pz: P.z, face: P.face, start: { x: zn.start.x, z: zn.start.z }, hide: W.mmHide };
+      W.mmHide = null; // 开放式地图的迷雾会藏住还没揭开的宝箱：这一步不看迷雾
       const es = S.enemies.filter((e) => !e.dead && !e.isBoss && !e.mini), eSaved = es.map((e) => ({ e, x: e.x, z: e.z, awake: e.awake, elite: e.elite, leader: e.leader }));
       const boss = S.boss, bSaved = boss ? { x: boss.x, z: boss.z, dead: boss.dead } : null;
+      // 你站到地图中间一块空地上（截取框贴边时会把框外的标记切掉）；最后还原
+      const b = zn.bounds, cx = (b.minX + b.maxX) / 2, cz = (b.minZ + b.maxZ) / 2;
+      let mid = null;
+      for (let rr = 0; rr < 80 && !mid; rr += 2) for (let a = 0; a < 24 && !mid; a++) if (W.walkable(cx + Math.cos(a * 0.2618) * rr, cz + Math.sin(a * 0.2618) * rr, 1.2)) mid = { x: cx + Math.cos(a * 0.2618) * rr, z: cz + Math.sin(a * 0.2618) * rr };
       const s = W.minimapInfo().s, at = (dx, dy) => ({ x: P.x + dx / s, z: P.z + dy / s });
       const shot = (name, expect) => {
         W.render();
@@ -24065,8 +24070,8 @@ async function mainBody() {
           shot('gate-done', ['gate_' + q.def.id + '_dim']);
           q.done = false;
         } else out.miss.push('gate:没有守关的小首领');
-        P.x = saved.px;
-        P.z = saved.pz;
+        P.x = mid ? mid.x : saved.px;
+        P.z = mid ? mid.z : saved.pz;
         // 场景 2：精英、领群、首领、传送门、宝箱、近处和远处的小怪
         const pick = es.slice(0, 4), put = (o2, dx, dy) => Object.assign(o2, at(dx, dy));
         if (pick.length < 4) out.miss.push('ent:怪不够');
@@ -24105,6 +24110,7 @@ async function mainBody() {
         S.enc.push({ kind: 'trial', id: 'trial', seen: true, st: 'done', site: at(-25, -25) });
         shot('enc', ['ev_guard', 'ev_box', 'ev_trial', 'ev_ember', 'ev_echo_' + zn.def.boss, 'trader', 'shrine', 'ev_unseen', 'shrine_dim', 'ev_trial_dim']);
       } finally {
+        W.mmHide = saved.hide;
         G.questTarget = saved.qt;
         S.portal = saved.portal;
         S.enc = saved.enc;
@@ -29616,8 +29622,9 @@ async function titleSteps() {
       return { m, t, pp, tp, px: m.on ? G.world.minimapPixel(m.x, m.y) : null, info: G.world.minimapInfo(), q: G.ui.quest().on };
     });
     assert(a.t.kind === 'gate' && a.m.on && !a.m.edge && Math.abs(a.m.x - a.tp.x) < 1 && Math.abs(a.m.y - a.tp.y) < 1, '第 1 步：目标（出口前守关的）在框里应画细圈、圈心在目标上：' + JSON.stringify(a));
-    // 每个方向在半径 5–12 px 上取，留最亮的那一个（细圈 1.5 px 宽、外面一圈黑边；按画面的缩放半径不一定正好落在 9 px 上）
-    const ringA = await ev((m) => [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => [5, 6, 7, 8, 9, 10, 11, 12].map((r) => G.world.minimapPixel(m.x + dx * r, m.y + dy * r)).reduce((a, b) => (b && (!a || b[0] + b[1] > a[0] + a[1]) ? b : a), null)), a.m);
+    // 每个方向在细圈的半径 ±1 px 上取，留最亮的那一个（细圈 1.5 px 宽、外面一圈黑边）。minimap-v2：守关的是个像素图标，细圈套在图标外面，
+    // 半径按图标大小放大（questMark().r），不再在 5–12 px 里找（图标自己的橙色 / 金色像素会混进来）
+    const ringA = await ev((m) => [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => [m.r - 1, m.r, m.r + 1].map((r) => G.world.minimapPixel(m.x + dx * r, m.y + dy * r)).reduce((a, b) => (b && (!a || b[0] + b[1] > a[0] + a[1]) ? b : a), null)), a.m);
     // 这一段（map-big 新加的框里细圈）按色相判金色：这个状态下小地图叠加层整体压暗约 1/4（[193,154,59] 是 #ffcc4d × 0.76），亮度门槛用不上，颜色照样是金的
     const goldish = (p) => !!p && p[0] >= 170 && p[0] > p[1] && p[1] > p[2] && p[2] <= 100 && p[3] >= 200;
     assert(ringA.filter(goldish).length >= 3, '细圈上应取到金色：' + JSON.stringify(ringA));
@@ -29627,9 +29634,10 @@ async function titleSteps() {
     const off = await ev(() => ({ off: G.save.quest.off, sw: document.querySelector('#p-view [data-tact="quest"]').classList.contains('on') }));
     await ev(() => G.ui.close());
     await frames(3);
-    const b = await ev((m) => ({ m: G.world.questMark(), px: G.world.minimapPixel(m.x, m.y), q: G.ui.quest().on, tgt: G.questTarget() }), a.m);
+    // minimap-v2：目标中心现在是守关的图标（它自己有橙 / 金色像素），看细圈原来那一圈上还有没有金色
+    const b = await ev((m) => ({ m: G.world.questMark(), ring: [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => G.world.minimapPixel(m.x + dx * m.r, m.y + dy * m.r)), q: G.ui.quest().on, tgt: G.questTarget() }), a.m);
     assert(off.off === true && off.sw === false, '点开关应把 save.quest.off 设成 true：' + JSON.stringify(off));
-    assert(!b.m.on && !b.tgt && !isGold(b.px) && b.q === false, '关掉后小地图上不应再有金色记号、追踪条收起：' + JSON.stringify(b));
+    assert(!b.m.on && !b.tgt && !b.ring.some(isGold) && b.q === false, '关掉后小地图上不应再有金色记号、追踪条收起：' + JSON.stringify(b));
     // 再点开：回来
     await openSettings();
     await page.click('#p-view [data-tact="quest"]');

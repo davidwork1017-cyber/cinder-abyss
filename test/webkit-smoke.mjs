@@ -1180,6 +1180,13 @@ await step('小地图图标 · 旋转横屏（minimap-v2）：iPhone 17 Pro 402�
       const ag = ac.getContext('2d');
       ag.drawImage(im, 0, 0);
       const AP = ag.getImageData(0, 0, A.w, A.h).data, dpr = W.viewSize().ov[0] / G.viewW();
+      // 你站到地图中间一块空地上（截取框贴边时会把框外的标记切掉）
+      const b = zn.bounds, cx = (b.minX + b.maxX) / 2, cz = (b.minZ + b.maxZ) / 2;
+      for (let rr = 0, done = false; rr < 80 && !done; rr += 2)
+        for (let a = 0; a < 24 && !done; a++) {
+          const x = cx + Math.cos(a * 0.2618) * rr, z = cz + Math.sin(a * 0.2618) * rr;
+          if (W.walkable(x, z, 1.2)) (P.x = x), (P.z = z), (done = true);
+        }
       const s = W.minimapInfo().s, k = W.mmTouch.k, at = (dx, dy) => ({ x: P.x + dx / s / k, z: P.z + dy / s / k }); // dx / dy：画面上离你多少像素
       const es = S.enemies.filter((e) => !e.dead && !e.isBoss && !e.mini);
       for (const e of es) e.awake = false;
@@ -1187,8 +1194,10 @@ await step('小地图图标 · 旋转横屏（minimap-v2）：iPhone 17 Pro 402�
       Object.assign(el, at(-30, -28), { awake: true, elite: true, leader: false });
       if (S.boss) Object.assign(S.boss, at(30, -30), { dead: false });
       S.portal = at(32, 22);
+      zn.chests.length = 0; // 只留这一个宝箱（区域里别的宝箱不和它叠在一起）
       zn.chests.push(Object.assign({ open: false, room: 0, ang: 0 }, at(-30, 26)));
       G.questTarget = () => null;
+      W.mmHide = null; // 开放式地图的迷雾会藏住还没揭开的宝箱
       W.render();
       const I = W.minimapIcons();
       out.ids = I.list.map((d) => d.id);
@@ -1219,6 +1228,7 @@ await step('小地图图标 · 旋转横屏（minimap-v2）：iPhone 17 Pro 402�
     const bad = r.bad.slice();
     // 按住精英的图标（合成触摸事件：WebKit 只有 tap）
     if (r.press) {
+      // 按下和刚按下时的那一帧在同一次 evaluate 里（机器忙时两次调用之间可能就隔了 0.4 秒）
       const touchAt = (type) =>
         pev(([type, x, y]) => {
           const n = document.getElementById('gl');
@@ -1227,15 +1237,16 @@ await step('小地图图标 · 旋转横屏（minimap-v2）：iPhone 17 Pro 402�
           Object.defineProperty(evn, 'changedTouches', { value: [pt] });
           Object.defineProperty(evn, 'touches', { value: type === 'touchend' ? [] : [pt] });
           n.dispatchEvent(evn);
+          // 刚按下：还不算按住（不在这里画一帧——WebKit 忙时一帧就要 0.4 秒以上）
+          const h = G.touch.mmHold();
+          return h ? JSON.stringify(h) : null;
         }, [type, r.press.x, r.press.y]);
-      await touchAt('touchstart');
-      await p.waitForTimeout(150);
-      const early = await pev(() => (G.world.render(), G.world.minimapIcons().tip));
-      await p.waitForTimeout(500);
+      const early = await touchAt('touchstart');
+      await p.waitForTimeout(650);
       const held = await pev(() => (G.world.render(), { tip: G.world.minimapIcons().tip }));
       await touchAt('touchend');
       const after = await pev(() => (G.world.render(), G.world.minimapIcons().tip));
-      if (early) bad.push('还没按满就出了名字：' + early);
+      if (early) bad.push('刚按下就算按住了：' + early);
       if (!held.tip || !/^elite_/.test(held.tip)) bad.push('按住精英的图标没出名字：' + JSON.stringify(held));
       if (after) bad.push('松手后名字没收起：' + after);
     } else bad.push('没找到精英图标的位置');
