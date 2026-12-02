@@ -2363,7 +2363,7 @@
     // 屏障是深水沟（water：栈道 / 冰桥过水）；冰湖的屏障是一整片湖（lake：只有一座冰桥）。浅水岸、薄冰在 world.js 的 frost.openSpec 里摆。
     // deck：过水的桥画成什么（walk 木栈道 / ice 冰桥，world.js 的 openDress 读）
     frost: {
-      xpK: 0.35, braid: 2, deadMax: 1, outside: 'WATER', jagMat: 'WATER', ridges: 0, bridgeW: 4.6,
+      xpK: 0.41, braid: 2, deadMax: 1, outside: 'WATER', jagMat: 'WATER', ridges: 0, bridgeW: 4.6,
       areas: [
         {
           key: 'mud', name: '冰泥滩', lv: 0,
@@ -2444,7 +2444,7 @@
       rew: { rare: 1, cur: 1 }, line: '立冰茧护身回血，往人脚下吐冰泥。',
     },
     frost_ferry: {
-      name: '溺骨船夫', base: 'drownbone', lv: 1, title: 'chain', size: 1.3, hp: 3.0, dmg: 1.1, poise: 2, xpW: 6,
+      name: '溺骨船夫', base: 'drownbone', lv: 1, title: 'chain', size: 1.3, hp: 3.4, dmg: 1.1, poise: 2, xpW: 6,
       slam: { every: 5.5, r: 3.0, warn: 1.1, dmg: 1.3, on: 'self', off: 2.0, reach: 7 },
       combo: { at: [0.35], n: 3, r: 2.4, warn: 1.0, gap: 0.35, step: 2.8, dmg: 0.9 },
       rew: { rare: 1, cur: 1 }, line: '甩钩链把人拽到跟前，隔一会儿砸地；三成血连砸三下。',
