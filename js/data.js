@@ -2304,7 +2304,8 @@
     {
       id: 'frost', name: '霜骨沼泽', level: 5, elem: 'cold', boss: 'weaver',
       fog: 0x0e161c, voidc: 0x0a1014, path: 0x56707a, rock: 0x33454f, accent: 0x7fd4ff, sky: 0xbfe6ff,
-      mobs: ['husk', 'spitter', 'bomber', 'brute'], desc: '冰下全是骨头。',
+      // p2-frost：霜骨沼泽的怪按地貌配（骨 / 冰 / 泥）：溺骨者（近战）、冰壳蟾（重型）、沼蛛（喷吐者，这一区叫沼蛛）。爆裂虫只留在灰烬荒原
+      mobs: ['drownbone', 'drownbone', 'spitter', 'icetoad'], mobName: { spitter: '沼蛛' }, desc: '冰下全是骨头。',
     },
     {
       id: 'storm', name: '雷鸣遗迹', level: 9, elem: 'light', boss: 'warden',
@@ -2360,7 +2361,41 @@
       ],
     },
     // 别的区域分片（P2）各写在自己那一行（换成 id: { … }），别的行不动；写了 areas 的区域 openmap.js 进游戏时就装开放式生成器
-    // frost（P2）
+    // 霜骨沼泽（p2-frost）：三片地图（冰泥滩 → 骨脊湖 → 冰湖）。区域外面和岩台格都是深水（outside / jagMat：挡路不挡子弹），
+    // 屏障是深水沟（water：栈道 / 冰桥过水）；冰湖的屏障是一整片湖（lake：只有一座冰桥）。浅水岸、薄冰在 world.js 的 frost.openSpec 里摆。
+    // deck：过水的桥画成什么（walk 木栈道 / ice 冰桥，world.js 的 openDress 读）
+    frost: {
+      xpK: 0.41, braid: 2, deadMax: 1, outside: 'WATER', jagMat: 'WATER', ridges: 0, bridgeW: 4.6,
+      areas: [
+        {
+          key: 'mud', name: '冰泥滩', lv: 0,
+          cfg: {
+            fw: [116, 124], fh: [140, 150], mesa: 0.16, exit: true, deck: 'walk', clutter: [0.3, 0.56, 0.86, 1],
+            bars: [{ kind: 'water', hw: [2.4, 3.0], cross: [2, 3] }],
+            shore: { slow: [7, 10], thin: [1, 2] }, // 浅水岸几段、薄冰几块（world.js frost.openSpec）
+            minis: { n: [1, 2], gate: true, roster: ['frost_mother', 'frost_ferry', 'frost_toad'] },
+          },
+        },
+        {
+          key: 'bone', name: '骨脊湖', lv: 1,
+          cfg: {
+            fw: [120, 128], fh: [148, 158], mesa: 0.2, camps: 3, exit: true, deck: 'ice', clutter: [0.24, 0.44, 0.8, 1],
+            bars: [{ kind: 'water', hw: [3.2, 4.0], cross: [2, 3] }],
+            shore: { slow: [4, 7], thin: [1, 2] },
+            minis: { n: [1, 2], gate: true, roster: ['frost_ferry', 'frost_toad', 'frost_mother'] },
+          },
+        },
+        {
+          key: 'lake', name: '冰湖', lv: 2, boss: true,
+          cfg: {
+            fw: [96, 104], fh: [86, 94], sp: 19, mesa: 0.14, braid: 2, camps: 1, minRoute: 3, minLive: 8, checkpoint: false, deck: 'ice',
+            startX: [0.15, 0.3], gateX: 0.12, passW: 5.6, bars: [{ at: 0.55, kind: 'lake', hw: [3.6, 4.4], cross: [1, 1] }],
+            shore: { slow: [3, 5], thin: [1, 1] },
+            check: { areaMin: 3500, areaMax: 12000 }, enc: [1, 2],
+          },
+        },
+      ],
+    },
     // storm（P2）
     // abyss（P2）
     // rift（P2）
@@ -2403,7 +2438,25 @@
       rew: { rare: 1, cur: 1 }, line: '立图腾护身回血，往人脚下落火。',
     },
     // 别的区域的小首领（P2）各写在自己那一行（<区>_<名>: { … }，至少 3 只），别的行不动
-    // frost（P2）
+    // 霜骨沼泽（p2-frost）：沼母（沼蛛 + 立誓，冰茧当图腾）、溺骨船夫（溺骨者 + 钩链）、老冰蟾（冰壳蟾 + 连砸，没有名号）
+    frost_mother: {
+      name: '沼母', base: 'spitter', lv: 1, title: 'oath', size: 1.5, hp: 3.0, dmg: 1.0, poise: 1.6, xpW: 6,
+      slam: { every: 6, r: 2.6, warn: 1.2, dmg: 1.2, on: 'target', reach: 14 },
+      combo: { at: [0.6, 0.3], n: 3, r: 2.2, warn: 1.1, gap: 0.4, step: 2.5, dmg: 0.8 },
+      rew: { rare: 1, cur: 1 }, line: '立冰茧护身回血，往人脚下吐冰泥。',
+    },
+    frost_ferry: {
+      name: '溺骨船夫', base: 'drownbone', lv: 1, title: 'chain', size: 1.3, hp: 3.0, dmg: 1.1, poise: 2.6, xpW: 6,
+      slam: { every: 5.5, r: 3.0, warn: 1.1, dmg: 1.3, on: 'self', off: 2.0, reach: 7 },
+      combo: { at: [0.35], n: 3, r: 2.4, warn: 1.0, gap: 0.35, step: 2.8, dmg: 0.9 },
+      rew: { rare: 1, cur: 1 }, line: '甩钩链把人拽到跟前，隔一会儿砸地；三成血连砸三下。',
+    },
+    frost_toad: {
+      name: '老冰蟾', base: 'icetoad', lv: 1, title: null, size: 1.25, hp: 2.6, dmg: 1.0, poise: 2, xpW: 6,
+      slam: { every: 6.5, r: 3.4, warn: 1.2, dmg: 1.3, on: 'target', reach: 9 },
+      combo: { at: [0.7, 0.4], n: 3, r: 2.6, warn: 1.1, gap: 0.4, step: 2.8, dmg: 0.85 },
+      rew: { rare: 1, cur: 1 }, line: '跳起来砸人脚下；七成、四成血各连砸三下。',
+    },
     // storm（P2）
     // abyss（P2）
     // rift（P2）
