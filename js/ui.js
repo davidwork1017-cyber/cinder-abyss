@@ -8389,6 +8389,119 @@
     }
   }
 
+  // ---------- 互动提示（trader-v2）----------
+  // 走近能互动的东西时，它头上浮一张小签：桌面「[F] 交易」，触屏把键帽换成互动键的手形图标（写法同 #execp）。
+  // 只在 F 真按下去会做这件事时显示：G.fTarget() 指着的就是它（触屏互动键的显隐也按 G.fTarget，两边不会说法不一）。
+  // 走进 range − hyst 才出现，走出 range 才收起：站在边上不闪。range 就是 F 的距离，所以亮着时按 F 一定有用。
+  // addPrompt({ id, key, label, range, hyst, target(ft) → 这次 F 指着的、归这张签管的东西或 null, at(c) → 头顶的世界坐标 { x, y, z } })
+  //   可选 tag(c) → 它头上已经画着的名牌的屏幕位置 [x, y]（文字中线）和 tagHalf（名牌半宽）：小签叠在名牌上面，不压字；onShow(c)：亮起的那一帧调一次
+  // label 可以是字符串或 (c) => 字符串。每帧只写 transform / class，不量布局
+  const prompts = [];
+  function addPrompt(o) {
+    const p = Object.assign({ key: 'F', range: 3.5, hyst: 0.4 }, o, { el: null, txt: null, cur: null, on: false, side: false, x: -1, y: -1, lbl: '' });
+    prompts.push(p);
+    return p;
+  }
+  function promptEl(p) {
+    const root = $('wui');
+    if (!root) return null;
+    const el = document.createElement('div');
+    el.className = 'ipr';
+    el.dataset.ip = p.id;
+    el.innerHTML = '<div class="ep"><kbd></kbd><i class="ico ico-ui-hand ui-in t-fk"></i><span></span></div><i></i>';
+    el.querySelector('kbd').textContent = p.key;
+    p.txt = el.querySelector('span');
+    root.appendChild(el);
+    return (p.el = el);
+  }
+  // 顶上固定 HUD 的下沿：触屏是顶栏（#t-top），桌面顶上中间是空的。只在画面尺寸 / 触屏开关 / 旋转变了时量一次，每帧不读布局
+  const PR_H = 26;
+  const prTop = { sig: '', y: 8 };
+  function promptTop() {
+    const touch = document.documentElement.classList.contains('touch-ui');
+    const sig = G.viewW() + 'x' + G.viewH() + (touch ? 't' : '') + (G.rot ? 'r' : '');
+    if (sig !== prTop.sig) {
+      prTop.sig = sig;
+      const t = touch && $('t-top');
+      prTop.y = t && t.getClientRects().length ? Math.round(mlFrame(t).bottom) + 4 : 8;
+    }
+    return prTop.y;
+  }
+  function updatePrompts(can) {
+    if (!prompts.length) return;
+    const P = G.player, W = G.world;
+    const ft = can && G.fTarget ? G.fTarget() : null;
+    for (const p of prompts) {
+      let c = ft ? p.target(ft) : null;
+      let at = null;
+      if (c) {
+        at = p.at(c);
+        const d = Math.hypot(at.x - P.x, at.z - P.z);
+        if (d > (p.on && c === p.cur ? p.range : p.range - p.hyst)) c = null;
+      }
+      const on = !!c;
+      if (on && !p.el && !promptEl(p)) continue;
+      if (on !== p.on) {
+        p.on = on;
+        if (p.el) p.el.classList.toggle('on', on);
+        if (on && p.onShow) p.onShow(c);
+      }
+      p.cur = c;
+      if (!on) continue;
+      const lbl = typeof p.label === 'function' ? p.label(c) : p.label;
+      if (lbl !== p.lbl) p.txt.textContent = p.lbl = lbl;
+      // 有名牌（world 画在画布上的，例如「拾烬客」）：叠在名牌正上方；名牌被压在画面上沿、上面放不下时，挪到名牌右边并排
+      // 顶上让开固定 HUD（触屏的顶栏）：小签的上沿不高过 top；小签底边在 qy − 12，高约 PR_H
+      const tag = p.tag ? p.tag(c) : null, top = promptTop();
+      let qx, qy, side = false;
+      if (tag) {
+        qx = tag[0];
+        qy = tag[1] - 11;
+        if (qy - 12 - PR_H < top) (side = true), (qx = tag[0] + (p.tagHalf || 24) + 6), (qy = Math.max(tag[1], top + PR_H / 2));
+      } else {
+        const q = W.project(at.x, at.y, at.z);
+        qx = q.x;
+        qy = Math.max(q.y, top + 12 + PR_H);
+      }
+      qx = Math.round(G.clamp(qx, side ? 8 : 60, G.viewW() - 60));
+      // 压到中间那一列的卡片（事件条、首领条、提示卡…）：挪到卡片下面（卡片按从上到下排好，一张张让）
+      const hw = (34 + lbl.length * 16) / 2, xl = side ? qx : qx - hw, xr = side ? qx + 2 * hw : qx + hw;
+      for (const k of ml.cards) {
+        const yt = side ? qy - PR_H / 2 : qy - 12 - PR_H, yb = yt + PR_H;
+        if (xr > k.l - 4 && xl < k.r + 4 && yb > k.t - 4 && yt < k.b + 4) qy += k.b + 4 - yt;
+      }
+      qy = Math.round(Math.min(qy, G.viewH() - 40));
+      if (side !== p.side) {
+        p.side = side;
+        p.el.classList.toggle('side', side);
+      }
+      if (qx !== p.x || qy !== p.y) {
+        p.x = qx;
+        p.y = qy;
+        p.el.style.transform = 'translate(' + qx + 'px,' + qy + 'px)';
+      }
+    }
+  }
+  // 测试 / 样张用：每张签现在的状态
+  const promptState = () => prompts.map((p) => ({ id: p.id, on: p.on, key: p.key, label: p.lbl, x: p.x, y: p.y, side: p.side, kind: p.cur && p.cur.kind }));
+  // 能用 F 互动的三种异兆（G.encNearest 管的那几种）：拾烬客、缚匣、落烬的烬核。说的是按下去会发生什么
+  const ENC_PROMPT = { trader: '交易', box: '崩开锁链', ember: '开始落烬' };
+  for (const k in ENC_PROMPT) {
+    addPrompt({
+      id: k,
+      label: ENC_PROMPT[k],
+      target: (ft) => (ft.kind === 'enc' && ft.ref.kind === k ? ft.ref : null),
+      at: (enc) => ({ x: enc.site.x, y: (enc.prop && enc.prop.headY) || 2, z: enc.site.z }),
+      tag: (enc) => (enc.prop && enc.prop.tagAt) || null, // 拾烬客头上有名牌（world.js H.tagAt）；缚匣、烬核没有
+      tagHalf: 22,
+      // 事件条上还写着同一种的用法（「走近按 F 交易」，醒来时提示 3.2 秒）：小签已经说了，那句提前收起，不和小签抢中间那一块
+      onShow: (enc) => {
+        const N = encHud.note;
+        if (N && N.st === 'hint' && N.kind === enc.kind) N.until = performance.now();
+      },
+    });
+  }
+
   function updateWorldUi(now) {
     const P = G.player;
     const W = G.world;
@@ -8516,6 +8629,8 @@
       }
     }
 
+    updatePrompts(live && !P.dead && !P.exec && !menu.pause && !menu.title && !story.on);
+
     // 拾取记录：到点淡出
     const fl = wui.feedList;
     for (let i = fl.length - 1; i >= 0; i--) {
@@ -8545,7 +8660,7 @@
   // 只在有东西出现 / 收起 / 换字、改尺寸、转方向时重排（MutationObserver + resize），每帧不量布局；
   // 进场动画（位移 6–14 px）走完后再补量一次
   const ML_GAP = 6;
-  const ml = { mo: null, t2: 0, raf: 0, styled: new Set(), info: null, lane: null, narrWait: false };
+  const ml = { mo: null, t2: 0, raf: 0, styled: new Set(), info: null, lane: null, narrWait: false, cards: [] };
   const mlFrame = (e) => (G.rectToFrame ? G.rectToFrame(e.getBoundingClientRect()) : e.getBoundingClientRect());
   const mlShown = (e) => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
   function mlSet(e, k, v) {
@@ -8590,6 +8705,7 @@
     const toasts = el.toasts || (el.toasts = $('toasts'));
     const big = el.bigToast, bigS = el.bigToastStack;
     if (menu.title || !feed) {
+      ml.cards = [];
       mlClear();
       ml.mo.takeRecords();
       return;
@@ -8871,6 +8987,12 @@
       ml.narrWait = wait;
     }
     ml.info = info;
+    // 互动提示（updatePrompts）要让开的中间那一列卡片：首领条、事件条、中间一格里的旁白卡 / 提示卡、桌面的 toast。在这里顺手记下（每帧不量）
+    const cards = [];
+    for (const e of [boss, enc]) if (e && e.classList.contains('on')) cards.push(mlFrame(e));
+    for (const e of [narr, coach]) if (touch && e && mlShown(e) && !e.dataset.lane && (e === coach ? e.classList.contains('on') : e.classList.contains('show'))) cards.push(mlFrame(e));
+    if (!touch && !panel && toasts.children.length) cards.push(mlFrame(toasts));
+    ml.cards = cards.map((r) => ({ l: r.left, t: r.top, r: r.right, b: r.bottom }));
     ml.mo.takeRecords(); // 上面自己改的不再触发一遍
     // 进场动画还在走：走完再量一次
     if (again === true) ml.t2 = setTimeout(msgLayout, 480);
@@ -9754,6 +9876,8 @@
     isOpen: () => ui.isOpen || ui.intro || menu.pause || menu.title || story.on, // 面板、开场卡片、暂停菜单、标题画面或开场故事开着：游戏暂停
     playStory,
     storyOn: () => story.on,
+    addPrompt, // 互动提示：别的互动物以后也可以挂一张（见 updatePrompts 上面的说明）
+    promptState, // 测试用：每张互动提示现在亮没亮、写的什么、在哪
     refresh,
     toast,
     toastReset,

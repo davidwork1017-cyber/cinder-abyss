@@ -4502,14 +4502,41 @@ html.touch-ui #flask-mana[data-tb] { --x: 214; }
 #t-f .t-ico { width: 72%; height: 72%; }
 #t-rot-flip .t-ico { width: 30px; height: 30px; }
 .ui-in { display: inline-block; width: 1.5em; height: 1.5em; margin: -0.32em 0.08em -0.38em; vertical-align: baseline; }
+/* ---- 互动提示（trader-v2）：能用 F 互动的东西头上的小签，比处决提示安静（不闪、不发光），只淡入淡出（每帧改 transform 定位，不能给 transform 加过渡） ---- */
+.ipr { position: absolute; left: 0; top: 0; width: 0; height: 0; opacity: 0; visibility: hidden; transition: opacity 0.14s ease-out, visibility 0s linear 0.14s; }
+.ipr.on { opacity: 1; visibility: visible; transition: opacity 0.14s ease-out; }
+.ipr .ep {
+  position: absolute;
+  left: 0;
+  bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px 3px 4px;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 2px;
+  color: #f3e2c0;
+  background: rgba(20, 14, 9, 0.88);
+  border: 1px solid #b08a4e;
+  border-radius: 3px;
+  transform: translateX(-50%);
+}
+.ipr .ep kbd { min-width: 20px; font-size: 12px; line-height: 17px; letter-spacing: 0; color: #2a1a04; background: linear-gradient(180deg, #ffe9a8, #ffc04a); border-color: #fff3c0; }
+.ipr > i { position: absolute; left: -4px; bottom: 5px; width: 8px; height: 8px; background: #b08a4e; transform: rotate(45deg); }
+.ipr.side .ep { bottom: auto; top: 0; transform: translateY(-50%); }
+.ipr.side > i { display: none; }
 .t-fk { display: none; }
 .d-icon > .d-ui { display: block; width: 76%; height: 76%; }
 .d-icon > span { display: none; } /* 「翻」字留在 DOM 里：图标没画出来（比如 icons.js 出错）时，删掉这一条就回到字 */
 #dodge.cooling .d-ui { filter: brightness(0.6) saturate(0.45); }
 html.touch-ui .t-fk { display: inline-block; }
-html.touch-ui #boss-break kbd, html.touch-ui #execp .ep kbd { display: none; }
+html.touch-ui #boss-break kbd, html.touch-ui #execp .ep kbd, html.touch-ui .ipr .ep kbd { display: none; }
 #boss-break .t-fk { width: 22px; height: 22px; margin: -5px 4px -6px 8px; }
 #execp .ep .t-fk { width: 22px; height: 22px; margin: -3px 0; }
+.ipr .ep .t-fk { width: 20px; height: 20px; margin: -2px 0; }
+html.touch-ui .ipr .ep { font-size: 14px; }
 #execp.far .ep .t-fk { filter: saturate(0.4) brightness(0.8); }
 .hk kbd.kb-ico { min-width: 0; padding: 0 2px; line-height: 0; }
 .kb-ico .ui-in { width: 20px; height: 20px; margin: 0; vertical-align: top; }

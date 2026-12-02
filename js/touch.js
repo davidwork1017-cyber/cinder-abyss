@@ -1191,14 +1191,11 @@
   }
 
   // ---------- 每帧：竖屏遮罩、提示卡、按住时重新选目标、F 显隐、血条 ----------
+  // 互动键：F 现在有事可做时才显示（G.fTarget：处决 → 掉落 → 宝箱 → 异兆，和头上的互动提示同一个来源）
   function fShow() {
     const P = G.player;
     if (!P || P.dead || !G.state.zone) return false;
-    if (G.execTarget && G.execTarget(G.POISE.execRange)) return true;
-    for (const l of G.state.loot) if (Math.hypot(l.x - P.x, l.z - P.z) <= 3.5) return true;
-    const cs = G.state.zone.chests;
-    if (cs) for (const c of cs) if (!c.open && Math.hypot(c.x - P.x, c.z - P.z) <= 3.5) return true;
-    return !!(G.encNearest && G.encNearest(3.5));
+    return !!G.fTarget();
   }
   function fighting() {
     const P = G.player, st = G.state;
