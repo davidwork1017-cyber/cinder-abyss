@@ -9304,30 +9304,35 @@
       const rm = spec.rooms[id];
       return rm && rm.cell !== undefined && !miniRooms.has(id) && !campRooms.has(id) && Math.hypot(rm.core.x, rm.core.z) > O.startGap;
     });
-    const order = shuffleR(cand.slice(), R);
-    for (const id of order) {
-      if (nodes.length >= want) break;
-      const rm = spec.rooms[id], c = rm.core;
-      if (nodes.some((N) => Math.hypot((N.ax + N.bx) / 2 - c.x, (N.az + N.bz) / 2 - c.z) < 30)) continue;
-      let best = null;
-      for (const ax of [eu, ev]) {
-        const lt = [-ax[1], ax[0]];
-        for (const s of [0, 2.5, -2.5, 5, -5]) {
-          const ox = c.x + lt[0] * s, oz = c.z + lt[1] * s;
-          if (sd(ox, oz) < 2) continue;
-          const ta = march(ox, oz, ax, 1.0), tb = march(ox, oz, [-ax[0], -ax[1]], 1.0), len = ta + tb;
-          if (len < O.lineMin || len > O.lineMax) continue;
-          const a = [ox + ax[0] * ta, oz + ax[1] * ta], b = [ox - ax[0] * tb, oz - ax[1] * tb];
-          if (doors.some((d) => Math.hypot(d.x - a[0], d.z - a[1]) < O.doorGap || Math.hypot(d.x - b[0], d.z - b[1]) < O.doorGap)) continue;
-          if (spec.packs.some((p) => segD(p.x, p.z, a, b) < O.packGap) || spec.chests.some((q) => segD(q.x, q.z, a, b) < 3)) continue;
-          if (op.poi.some((q) => (q.kind === 'waystone' || q.kind === 'checkpoint') && segD(q.x, q.z, a, b) < 5)) continue;
-          if (segD(0, 0, a, b) < O.startGap) continue;
-          const v = len + (s ? 0 : 3); // 偏好横穿格子芯
-          if (!best || v > best.v) best = { a, b, v };
+    // 主路线上的格子摆不够时再看旁边的格子（同样不占小首领 / 营地的场子、离起点够远）：少扔掉整张布局（每扔一张要从头再生成一遍，建图慢）
+    const side = spec.rooms.filter((rm) => rm.cell !== undefined && op.route.indexOf(rm.id) < 0 && !miniRooms.has(rm.id) && !campRooms.has(rm.id) && Math.hypot(rm.core.x, rm.core.z) > O.startGap).map((rm) => rm.id);
+    // 两遍：先主路线上的格子；不到下限 nodes[0] 才看旁边的格子（第二遍才洗牌，主路线够用的布局和原来一模一样）
+    for (let pass = 0; pass < 2 && nodes.length < (pass ? (C.nodes ? C.nodes[0] : 0) : want); pass++) {
+      const order = pass ? shuffleR(side, R) : shuffleR(cand.slice(), R);
+      for (const id of order) {
+        if (nodes.length >= want) break;
+        const rm = spec.rooms[id], c = rm.core;
+        if (nodes.some((N) => Math.hypot((N.ax + N.bx) / 2 - c.x, (N.az + N.bz) / 2 - c.z) < 30)) continue;
+        let best = null;
+        for (const ax of [eu, ev]) {
+          const lt = [-ax[1], ax[0]];
+          for (const s of [0, 2.5, -2.5, 5, -5]) {
+            const ox = c.x + lt[0] * s, oz = c.z + lt[1] * s;
+            if (sd(ox, oz) < 2) continue;
+            const ta = march(ox, oz, ax, 1.0), tb = march(ox, oz, [-ax[0], -ax[1]], 1.0), len = ta + tb;
+            if (len < O.lineMin || len > O.lineMax) continue;
+            const a = [ox + ax[0] * ta, oz + ax[1] * ta], b = [ox - ax[0] * tb, oz - ax[1] * tb];
+            if (doors.some((d) => Math.hypot(d.x - a[0], d.z - a[1]) < O.doorGap || Math.hypot(d.x - b[0], d.z - b[1]) < O.doorGap)) continue;
+            if (spec.packs.some((p) => segD(p.x, p.z, a, b) < O.packGap) || spec.chests.some((q) => segD(q.x, q.z, a, b) < 3)) continue;
+            if (op.poi.some((q) => (q.kind === 'waystone' || q.kind === 'checkpoint') && segD(q.x, q.z, a, b) < 5)) continue;
+            if (segD(0, 0, a, b) < O.startGap) continue;
+            const v = len + (s ? 0 : 3); // 偏好横穿格子芯
+            if (!best || v > best.v) best = { a, b, v };
+          }
         }
+        if (!best) continue;
+        nodes.push({ ax: best.a[0], az: best.a[1], bx: best.b[0], bz: best.b[1], room: id });
       }
-      if (!best) continue;
-      nodes.push({ ax: best.a[0], az: best.a[1], bx: best.b[0], bz: best.b[1], room: id });
     }
     if (C.nodes && nodes.length < C.nodes[0]) return false; // 雷枢没摆够：这张布局不要，生成器换个种子重来
     nodes.forEach((N, i) => {

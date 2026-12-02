@@ -1228,7 +1228,7 @@
   const OVL = 4;
   // cfg.cpoly === false（直角格子用）：格子的图元换成外面也精确的 sd。cpoly 在外面是下界（直角的角上斜着看只有真实距离的 0.71 倍），
   // 光栅化只在外接框 + 4 m 里盖值，角外 4–5.7 m 的地方网格停在 -4，和精确求值对不上。去掉共线点后是矩形的 → rbox（尺寸外扩 rd、圆角 rd，
-  // 和 poly + rd 同一个形状，算起来便宜）；不是矩形的（贴着区域边被裁过的格子）→ poly（到各条边的真实距离）
+  // 和 poly + rd 同一个形状，算起来便宜）；不是矩形的（贴着区域边被裁过的格子，仍是凸的）→ cpoly + exact（外面按真实距离算，见 world.js 的 cpolyOut）
   function cellPrim(pts, rd) {
     const P = [];
     for (let k = 0; k < pts.length; k++) {
@@ -1250,7 +1250,7 @@
         return { t: 'rbox', x: cx, z: cz, hx: lv / 2 + rd, hz: lu / 2 + rd, ang: Math.atan2(u[0], u[1]), round: rd };
       }
     }
-    return { t: 'poly', pts, round: rd };
+    return { t: 'cpoly', pts: P.length >= 3 ? P : pts, round: rd, exact: true };
   }
   function grow(c) {
     const P = c.P, n = P.length, lines = [];
