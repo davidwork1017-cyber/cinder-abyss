@@ -15740,7 +15740,8 @@
     AI_ENEMY[k] = {};
   }
   // 这一种的模型能不能用了（包到了、这一档的模型解析成功）
-  const mobReady = (k) => !AI_MOB[k] || !!cModel('ai' + k + (qualId === 'low' ? '_lo' : '_hi'));
+  const mobHeld = new Set(); // 测试用（W.mobHold）：按住的种类当作包还没到，借游魂外观、不换
+  const mobReady = (k) => !AI_MOB[k] || (!mobHeld.has(k) && !!cModel('ai' + k + (qualId === 'low' ? '_lo' : '_hi')));
 
   function playerRig() {
     return rigOf('player', () => cTry('player', (cs) => {
@@ -19859,6 +19860,7 @@
     return out;
   };
   W.mobReady = (k) => mobReady(k);
+  W.mobHold = (k, on) => { if (on) mobHeld.add(k); else mobHeld.delete(k); }; // 测试用：不管包载没载，先当它没到（「包没到先借外观」那一步不依赖哪种怪碰巧还没载）
   W.mobPacks = () => Object.keys(mobAsked).filter((p) => G.assets && (G.assets.settled([p]) || G.assets.loading(p))); // 测试用：要过的 mob 包
   // 双面材质（AI_MOB.double）：本体、发光、阴影深度三个材质都改成双面
   function mobDouble(ent) {
