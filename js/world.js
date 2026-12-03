@@ -16416,6 +16416,7 @@
     mini_ash_sac: { pack: 'mob-mini_ash_sac', rig: 'creature', base: 'bomber', height: 0.8, glow: 1.3 },
     mini_frost_toad: { pack: 'mob-mini_frost_toad', rig: 'creature', base: 'icetoad', height: 1.6, glow: 0 },
     mini_storm_alpha: { pack: 'mob-mini_storm_alpha', rig: 'creature', base: 'stormhyena', height: 2.1, glow: 0.6, glowHex: 0x6fa8ff }, // 晶冠固定青蓝（不跟区域元素色，雷色偏白会糊成一团奶白）
+    mini_abyss_worm: { pack: 'mob-mini_abyss_worm', rig: 'creature', base: 'lavaworm', height: 1.5, glow: 1.0 }, // 老蠕虫：源网格盘成坡道，导入时压平到地上（头仍抬着），骨骼和动作同熔岩蠕虫
     mini_rift_hunter: { pack: 'mob-mini_rift_hunter', rig: 'creature', base: 'charger', height: 1.7, glow: 0.8, glowHex: 0xb48cff }, // 坠星猎手：独角和背上的晶簇按发光遮罩发光，固定淡紫（不跟区域色）
     mini_rift_mirror: { pack: 'mob-mini_rift_mirror', rig: 'husk', base: 'phaser', height: 2.2 }, // 碎镜隙影：镜片拼的高瘦人形，披风跟上身走，没有发光面
     mini_rift_king: { pack: 'mob-mini_rift_king', rig: 'husk', base: 'brute', height: 2.3, glow: 3, glowHex: 0x5ad8e8 }, // 晶背巨躯王：头埋在两肩之间，上胸和背脊跟上身走（转头只动头）；背上的晶脊、王冠、前臂晶片发光，和手下的晶背巨躯同一种区域晶光（青），在像素调色板里落到最亮的冰蓝那格，比身子亮一档（紫色最亮那格和身子一样亮）
@@ -16465,6 +16466,7 @@
     lavaworm: ['pelvis', 'spine_01', 'spine_02', 'spine_03', 'neck_01', 'Head', 'tail_01', 'tail_02', 'tail_03'],
     mini_frost_toad: ['pelvis', 'spine_03', 'Head', 'jaw'].concat(...Object.values(QUAD_LEGS)), // 老冰蟾：和冰壳蟾同一套骨骼
     mini_storm_alpha: ['pelvis', 'spine_01', 'spine_02', 'neck_01', 'Head', 'tail_01', 'tail_02', 'tail_03'].concat(...Object.values(QUAD_LEGS)), // 雷鬣头狼：和雷鬣同一套
+    mini_abyss_worm: ['pelvis', 'spine_01', 'spine_02', 'spine_03', 'neck_01', 'Head', 'tail_01', 'tail_02', 'tail_03'],
     mini_rift_hunter: ['pelvis', 'spine_01', 'spine_02', 'neck_01', 'Head', 'tail_01', 'tail_02', 'tail_03'].concat(...Object.values(QUAD_LEGS)), // 坠星猎手：和雷鬣同一套
     mini_frost_mother: ['pelvis', 'spine_03'].concat(...Object.keys(CRAB_LEGS).map((L) => [L, L + '_k'])), // 沼母：身子、背上的冰茧、六条腿各两节
     mini_ash_sac: ['pelvis', 'spine_03'].concat(...Object.keys(CRAB_LEGS).map((L) => [L, L + '_k'])), // 烬囊母虫：身子、头（spine_03）、六条腿各两节，借沼母的骨架和动作
@@ -19511,9 +19513,10 @@
       defClip(rig, 'death', { dur: 0.7, base: 'rest', hold: true, fade: 0.05, keys: Object.assign({ 'root.oy': [0, 0, 1, -0.22], 'root.rz': [0, 0, 1, 0.22], 'spine_03.rz': [0, 0, 1, -0.15] }, legKeys([0, 0, 1, 0.75], [0, 0, 1, 0.75], [0, 0, 1, 0.75])) });
     });
   }
-  function wormRig() {
+  function wormRig(kind) {
     const chain = ['root', 'spine_01', 'spine_02', 'spine_03', 'neck_01', 'Head', 'tail_01', 'tail_02', 'tail_03'];
-    return creatureRig('lavaworm', phaserRig, [
+    // kind：小首领自己的模型键（MINI_MOB，同一套骨骼和动作）；不认识的参数（区域配色名等）一律当熔岩蠕虫
+    return creatureRig(typeof kind === 'string' && AI_MOB[kind] ? kind : 'lavaworm', phaserRig, [
       ['root', null, 0, 0.3, 0], ['spine_01', 'root', 0, 0.3, 0.3], ['spine_02', 'spine_01', 0, 0.3, 0.6], ['spine_03', 'spine_02', 0, 0.5, 0.8], ['neck_01', 'spine_03', 0, 0.9, 0.9], ['Head', 'neck_01', 0, 1.2, 1.0],
       ['tail_01', 'root', 0, 0.3, -0.3], ['tail_02', 'tail_01', 0, 0.3, -0.6], ['tail_03', 'tail_02', 0, 0.3, -0.9],
     ], (rig) => {
@@ -20695,6 +20698,7 @@
   MINI_RIG.mini_ash_sac = () => motherRig('mini_ash_sac');
   MINI_RIG.mini_frost_toad = () => toadRig('mini_frost_toad');
   MINI_RIG.mini_storm_alpha = () => hyenaRig('mini_storm_alpha');
+  MINI_RIG.mini_abyss_worm = () => wormRig('mini_abyss_worm');
   MINI_RIG.mini_rift_hunter = () => hyenaRig('mini_rift_hunter'); // 冲锋兽的动作（hyenaRig 就是 chargerRig 加四足关节）
   MINI_RIG.mini_storm_captain = captainRig;
   // 小首领的外观（MINI_MOB）：包到了用自己的骨架，没到（或这一档解析失败）用本体那种怪的骨架（按这一区的配色）

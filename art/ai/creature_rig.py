@@ -9,6 +9,10 @@
 #   bones：[[名字, 父骨骼或 null, [x, y, z]（单位化坐标：高 = 1）, 选项]]，选项 {tail: [x, y, z]（末端骨骼的段尾）, snap: r（枢轴的 x / z 挪到
 #          这一高度 ±0.02、半径 r 里的网格中心）, mask: [[x0, x1, y0, y1, z0, z1], ...]（这根骨骼只管这里面的顶点，单位化坐标）}
 #   skin：{power（缺省 4）, top（缺省 3）}
+#   flatten（可选，盘成坡道的源网格压平到地上，abyss_worm08）：{path: [[关节名, [x, y, z]], …]（单位化坐标，尾尖 → 头尖，身体中线）,
+#          head: {box: [x0, x1, y0, y1, z0, z1], from: 关节名, keep: 关节名}, ease: 0.22}：每个顶点取到中线最近点的弧长参数 t，往下挪
+#          centre(t) − target(t)；target = 这一段身体截面的半径（贴地），keep 关节之前 ease（占全长的比例）那一段渐变回原高度，keep 之后整个头不动。
+#          head.box 里的顶点只认 from 以后的中线段、box 外的只认 from 以前的（头悬在尾巴上方，下巴底下那圈身体不会被算成头）。骨骼枢轴同样挪
 #   colour / glow / mat / glow_mat：同 hero_rig（区域名是顶点权重最大的骨骼名）
 # 产物：<名>_hi.glb / <名>_lo.glb、build.json、provenance-scripted.json（--ship 时复制成 provenance.json）
 import json
@@ -41,6 +45,65 @@ def seg_dist(P, a, b):
     L = float(d @ d)
     t = np.clip(((P - a) @ d) / L, 0, 1) if L > 1e-12 else np.zeros(len(P))
     return np.linalg.norm(P - (a + t[:, None] * d), axis=1)
+
+
+def _smooth(x):
+    x = np.clip(x, 0.0, 1.0)
+    return x * x * (3 - 2 * x)
+
+
+def make_flatten(U, fl, log):
+    """spec.flatten：返回 (压平后的单位化坐标, 同一变换作用到任意点上的函数)。纯 numpy、确定性"""
+    names = [p[0] for p in fl['path']]
+    P = np.array([p[1] for p in fl['path']], dtype=np.float64)
+    seg = np.linalg.norm(np.diff(P, axis=0), axis=1)
+    Lt = np.r_[0.0, np.cumsum(seg)] / seg.sum()
+    hd = fl['head']
+    sh = names.index(hd['from'])
+    th = Lt[names.index(hd['keep'])]
+    ease = fl.get('ease', 0.15)
+    b = hd['box']
+
+    def project(X):
+        inh = (X[:, 0] >= b[0]) & (X[:, 0] <= b[1]) & (X[:, 1] >= b[2]) & (X[:, 1] <= b[3]) & (X[:, 2] >= b[4]) & (X[:, 2] <= b[5])
+        best = np.full(len(X), np.inf)
+        T = np.zeros(len(X))
+        cy = np.zeros(len(X))
+        for k in range(len(P) - 1):
+            a, d = P[k], P[k + 1] - P[k]
+            u = np.clip(((X - a) @ d) / (d @ d), 0, 1)
+            q = a + u[:, None] * d
+            dist = np.linalg.norm(X - q, axis=1)
+            dist[inh != (k >= sh)] = np.inf
+            m = dist < best
+            best[m], T[m], cy[m] = dist[m], Lt[k] + u[m] * (Lt[k + 1] - Lt[k]), q[m, 1]
+        return T, cy, best, inh
+
+    T, cy, D, inh = project(U)
+    nb = fl.get('bins', 50)
+    tb = np.minimum((T * nb).astype(int), nb - 1)
+    r = np.array([np.median(D[tb == k]) if (tb == k).sum() > 20 else np.nan for k in range(nb)])
+    ok = ~np.isnan(r)
+    r = np.interp(np.arange(nb), np.where(ok)[0], r[ok])
+    r = np.convolve(np.r_[r[:2][::-1], r, r[-2:][::-1]], np.ones(5) / 5, 'valid')
+    tc = (np.arange(nb) + 0.5) / nb
+
+    def dy(t, c):
+        return (c - np.interp(t, tc, r)) * (1 - _smooth((t - (th - ease)) / ease))
+
+    Uf = U.copy()
+    Uf[:, 1] -= dy(T, cy)
+    y0 = Uf[:, 1].min()
+    Uf[:, 1] -= y0
+
+    def apply(X):
+        X = np.atleast_2d(np.asarray(X, dtype=np.float64)).copy()
+        t, c, _, _ = project(X)
+        X[:, 1] -= dy(t, c) + y0
+        return X
+
+    log['flatten'] = dict(head_verts=int(inh.sum()), radius=[round(float(x), 4) for x in r[::5]], height=round(float(Uf[:, 1].max()), 4), ease=ease)
+    return Uf, apply
 
 
 def fit_bones(U, spec, log):
@@ -93,10 +156,19 @@ def build(spec, src, out, log):
     d = hr.load(src)
     V = _yaw(d['V'], spec.get('yaw', 0.0))
     U = hf.unit_frame(V)
+    flat = None
+    if spec.get('flatten'):
+        U, flat = make_flatten(U, spec['flatten'], log)
     H = spec.get('height', 1.5)
     G = U * H
     smp = hr.Sampler(G, d['F'], d)
     piv, par, opt, tail = fit_bones(U, spec, log)
+    if flat is not None:
+        # 枢轴和段尾是按压平前的源网格写的（中线上的关节），跟着网格一起挪
+        # 不在中线上的骨骼（origin 这种根）写 flat: false，不挪
+        piv = {n: flat(v)[0] if opt[n].get('flat', True) else v for n, v in piv.items()}
+        tail = {n: flat(v)[0] if opt[n].get('flat', True) else v for n, v in tail.items()}
+        log['bones'] = {n: [round(float(x), 4) for x in piv[n]] for n in piv}
     names = list(piv)
     bones = [(n, par[n], tuple(float(x) * H for x in piv[n])) for n in names]
     bi = {n: i for i, n in enumerate(names)}
