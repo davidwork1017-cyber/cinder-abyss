@@ -3673,7 +3673,7 @@ html:not(.touch-ui) #big-toast { width: max-content; max-width: calc(calc(100 * 
 /* 窄横屏（≤ 780 px，667×320 / 734×338）：四个子页签收紧（仍 ≥ 44 px、字号不变），卡片打开时子页签整排露在卡片左边，旁边留得出点一下收起卡片的空白 */
 @media (max-width: 780px) {
   .trp .subtabs { gap: 2px; }
-  .trp .subtab { padding: 0 6px 8px; letter-spacing: 0; }
+  .trp .subtab { padding: 0 4px 8px; letter-spacing: 0; }
 }
 .frag-row { grid-template-columns: repeat(4, 1fr); }
 
