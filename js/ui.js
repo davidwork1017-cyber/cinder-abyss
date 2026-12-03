@@ -4213,7 +4213,7 @@
   // 框和别处的排版不动；桌面（地图和卡片并排）不走这里。量的是排版坐标（offsetLeft / offsetTop，不受旋转横屏的整体旋转影响）
   // 字太挤时一级级收（触屏字号不低于 11px）：tight = 区域名缩到 11px、字距收紧，tight2 = 再去掉区域名后面的「已通关」小字（地点亮着已经看得出来），
   // below = 再把地点名从点的右边挪到点的下面（竖屏窄排版本来就这么放）；下面还挤的名字一个个挑空着的位置：上面（.nm-up）、左边（.nm-left）或右边（.nm-right，横屏、不碰卡片时）；
-  // 哪儿都放不下的名字先不显示（.nm-hide；点一下卡片标题里就是它的名字。只在最挤的 667×320 一类小屏、区域卡开着时出现）。
+  // 挑不到空位的名字先试着挪开挡路的那一个名字（wm-names）；还放不下才先不显示（.nm-hide；点一下卡片标题里就是它的名字。现在的地点和尺寸里不会出现，667×320 也都放得下）。
   // 卡片关着时（wm-bake）：只挪压到别的东西的地点名（默认的位置 → 下面 / 上面 / 左边，.nm-below / .nm-up / .nm-left），不收窄、不缩字、不藏名字
   const WM_TIGHT = ['', 'tight', 'tight tight2', 'tight tight2 below'];
   let wmFocusInfo = null;
@@ -4287,8 +4287,10 @@
       if (it.kind === 'dot') return [x - 12, y - 12, x + 12, y + 12];
       if (it.kind === 'reg') return [x - it.w / 2, y, x + it.w / 2, y + it.h];
       const pos = it.pos || (por || below ? 'below' : 'right');
-      if (pos === 'up') return [x - it.w / 2, y - 13 - it.h, x + it.w / 2, y - 13];
-      if (pos === 'below') return [x - it.w / 2, y + 13, x + it.w / 2, y + 13 + it.h];
+      // 上下离点心 13px；below 一级名字的行高收到 12px（框矮 4px）、框往外挪 2px（CSS 37px），字还在原来的地方
+      const O = below ? 15 : 13;
+      if (pos === 'up') return [x - it.w / 2, y - O - it.h, x + it.w / 2, y - O];
+      if (pos === 'below') return [x - it.w / 2, y + O, x + it.w / 2, y + O + it.h];
       if (pos === 'left') return [x - 14 - it.w, y - it.h / 2, x - 14, y + it.h / 2];
       return [x + 14, y - it.h / 2, x + 14 + it.w, y + it.h / 2];
     };
@@ -4308,35 +4310,66 @@
     const hit = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
     const id = (it) => it.kind + ' ' + (it.o.dataset.key || it.o.dataset.zone || it.o.textContent.replace('已通关', ''));
     // 挤的名字一个个挑位置：下面 → 上面 → 左边 → 右边（右边只在横屏、而且不伸进卡片 / 框外时），挑第一个不和别的东西叠、不出框的；
-    // 都不行：名字先不显示
+    // 都不行：先试着挪开挡路的那一个名字（见下），还不行名字先不显示
     let place = null;
     if ((below && vis > 0) || place0) {
       place = new Map();
-      const free = (it, b) => {
-        if (b[0] < 0 || b[1] < 0 || b[2] > Math.min(iw, side ? lim : iw) || b[3] > Math.min(ih, side ? ih : lim)) return false;
+      // 名字放在现在挑的位置上时挡着它的东西（出框 / 伸进卡片返回 null）；还没挑位置的名字、藏起来的、卡片关着时本来就叠着的不算
+      const blockers = (it) => {
+        const b = box(it, iw, ih);
+        if (b[0] < 0 || b[1] < 0 || b[2] > Math.min(iw, side ? lim : iw) || b[3] > Math.min(ih, side ? ih : lim)) return null;
+        const out = [];
         for (const o of items) {
-          if (o === it || o.o === it.o || o.pos === 'hide' || (o.kind === 'name' && o.pos === undefined && items.indexOf(o) > items.indexOf(it))) continue;
+          if (o === it || o.o === it.o || o.pos === 'hide' || (o.kind === 'name' && o.pos === undefined)) continue;
           if (!hit(b, box(o, iw, ih))) continue;
           if (base && base.has(id(it) + ' × ' + id(o)) || (base && base.has(id(o) + ' × ' + id(it)))) continue;
-          return false;
+          out.push(o);
         }
-        return true;
+        return out;
       };
+      const free = (it) => {
+        const bl = blockers(it);
+        return !!bl && !bl.length;
+      };
+      const def = por || below ? 'below' : 'right';
+      const order = place0 ? (por ? ['below', 'up', 'left'] : ['right', 'below', 'up', 'left']) : por ? ['below', 'up', 'left'] : ['below', 'up', 'left', 'right'];
       for (const it of items) {
         if (it.kind !== 'name') continue;
         let pick = null;
-        const def = por || below ? 'below' : 'right';
-        for (const pos of place0 ? (por ? ['below', 'up', 'left'] : ['right', 'below', 'up', 'left']) : por ? ['below', 'up', 'left'] : ['below', 'up', 'left', 'right']) {
+        for (const pos of order) {
           it.pos = pos;
-          if (free(it, box(it, iw, ih))) {
+          if (free(it)) {
             pick = pos;
             break;
           }
         }
-        if (!pick) pick = place0 ? def : 'hide'; // 哪儿都放不下：名字先不显示（选中的那个，卡片标题里就是它的名字）；卡片关着时留在原处
-        it.pos = pick;
-        if (pick !== def) place.set(it.o, pick);
+        it.pos = pick || (place0 ? def : 'hide'); // 哪儿都放不下：名字先不显示（选中的那个，卡片标题里就是它的名字）；卡片关着时留在原处
       }
+      // wm-names：放不下的名字再试一次——它的某个位置只被**一个**已经放好的名字挡着、那个名字能挪到它别的空位上，就挪开它、占这个位置。
+      // 只挪一层（不连锁），按地点的顺序、位置的先后试，结果固定（667×320 上中间一排的四个名字原来全藏，这样都放得下）
+      if (!place0)
+        for (const it of items) {
+          if (it.kind !== 'name' || it.pos !== 'hide') continue;
+          let done = false;
+          for (const pos of order) {
+            it.pos = pos;
+            const bl = blockers(it);
+            if (!bl || bl.length !== 1 || bl[0].kind !== 'name') continue;
+            const o = bl[0], was = o.pos;
+            for (const q of order) {
+              if (q === was) continue;
+              o.pos = q;
+              if (free(o) && free(it)) {
+                done = true;
+                break;
+              }
+            }
+            if (done) break;
+            o.pos = was;
+          }
+          if (!done) it.pos = 'hide';
+        }
+      for (const it of items) if (it.kind === 'name' && it.pos !== def) place.set(it.o, it.pos);
     }
     const bs = items.map((it) => (it.pos === 'hide' ? [-1e6, -1e6, -1e6, -1e6] : box(it, iw, ih)));
     const clash = [];
