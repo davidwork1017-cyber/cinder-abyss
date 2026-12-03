@@ -1,0 +1,391 @@
+{
+ "_comment": "异兆「拾烬客」的 AI 生成外观（trader-v2，npc-trader-02）的来源记录。源 GLB、概念图、发光遮罩、UniRig 的权重 GLB 都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/hero_rig.py 按 art/ai/npc/trader02.json 生成 trader.glb（高 / 中画质）和 trader_lo.glb（低画质的减面版），骨骼集合同游魂（41 根，标准名），权重取 UniRig 算的蒙皮（hybrid，按标准骨骼名对上；锁骨只认 UniRig 的）；弯杖和灯笼整件跟着右手（hand_r），背包和铺盖卷整件跟着 spine_03；灯笼按 ai3d 的 glow_mask.png 发光；pack-assets 打进 js/assets/mob-trader.js（aitrader_hi / aitrader_lo，遇到拾烬客时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。",
+ "source": {
+  "name": "npc-trader-02",
+  "file": "models/npc-trader-02/model.glb",
+  "sha256": "7f902ba6ace1d80f29d3e60f7ce085aaf67692b21e13a2f04d5a733491553465",
+  "committed": false,
+  "concept_image": {
+   "file": "models/npc-trader-02/concept.png",
+   "sha256": "5f0b1326cf15eaeee06139df3dc5a2558ed5dd54aa9d30f8d66560fbdfd77b5f",
+   "committed": false,
+   "use": "没有用（只用源 GLB 的反照率）"
+  }
+ },
+ "glow_masks": [
+  {
+   "file": "models/npc-trader-02/glow_mask.png",
+   "sha256": "25b88ff2537abd90b51ee3d9522e7e41f047e519bc83defceb7d468b06bd390a",
+   "committed": false,
+   "use": "发光面：面上采样点在遮罩里的平均值 ≥ 0.5"
+  }
+ ],
+ "generation": {
+  "prompt": "full body, standing straight, A-pose, arms held clearly away from the body (about 30-45 degrees), legs straight and slightly apart, facing the viewer, not crouching, calm friendly pose, a wandering scavenger merchant with adult human proportions and a small head (about one seventh of the height), a deep hood of light sand-coloured cloth with a friendly weathered middle-aged face with a short grey stubble beard and a kind tired smile, partly shadowed by the hood, a light sand-coloured travelling cloak over darker brown robes, a bright clear green scarf wrapped around the neck and a wide bright green sash tied around the waist, worn leather boots, a huge scavenger backpack on the back stacked high with a rolled bedroll on top and small salvaged trinkets, pots and tools dangling from it on cords, a long bent wooden pole held upright in the right hand with its foot on the ground beside the right foot and its top curving over like a crook, a square iron lantern with warm yellow glowing glass hanging from the tip of the pole, the left hand open and empty, single person, symmetric, A-pose or rest pose, plain white background, stylized low-poly toon game character, clean flat colour blocks, soft simple shading, matte, mid-tone colours (not black), original design, no text, no logos, no emblems, no effects, no fire, no sparks, no weapon, no mask, no background",
+  "negative_prompt": null,
+  "seed": 3905,
+  "text_to_image": {
+   "model": "Z-Image Turbo",
+   "weights": [
+    "z_image_turbo_int8_convrot.safetensors",
+    "qwen_3_4b_fp8_mixed.safetensors",
+    "ae.safetensors"
+   ]
+  },
+  "image_to_3d": {
+   "model": "TRELLIS.2",
+   "weights": [
+    "birefnet.safetensors",
+    "dino_v3_L_naf_fp32.safetensors",
+    "moge_2_vitl_normal_fp16.safetensors",
+    "trellis_2_int8_convrot.safetensors",
+    "trellis_2_shape_vae_bf16.safetensors",
+    "trellis_2_texture_vae_bf16.safetensors"
+   ]
+  },
+  "target_faces": 60000,
+  "texture_size": 1024,
+  "comfyui_version": "0.43.0",
+  "generated_at": "2026-12-02T12:45:45-0800",
+  "comfyui": {
+   "repo": "https://github.com/Comfy-Org/ComfyUI",
+   "release": "v0.43.0 (windows portable, nvidia)",
+   "commit": "426f5eea52a7ece1dd599fff4cb6cd1f352ddd24",
+   "license": "GPL-3.0"
+  },
+  "nodes": "全部是 ComfyUI 内置节点（comfy_extras/nodes_trellis2.py、nodes_bg_removal.py、nodes_mesh_postprocess.py），没有自定义节点",
+  "nvdiffrast": "未安装、未使用",
+  "weight_sources": {
+   "birefnet.safetensors": {
+    "hf": "Comfy-Org/BiRefNet",
+    "rev": "884af709e9b795d89dafbf97f29c8d6a2386f5c6",
+    "base": "ZhengPeng7/BiRefNet",
+    "license": "MIT"
+   },
+   "dino_v3_L_naf_fp32.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "Meta DINOv3 ViT-L（Comfy-Org 转换）",
+    "license": "DINOv3 License (https://ai.meta.com/resources/models-and-libraries/dinov3-license/)"
+   },
+   "moge_2_vitl_normal_fp16.safetensors": {
+    "hf": "Comfy-Org/MoGe",
+    "rev": "1484985258ba7ef45c314144fcf0e90924ffbf44",
+    "base": "Ruicheng MoGe-2 ViT-L（normal 版）",
+    "license": "MIT"
+   },
+   "trellis_2_int8_convrot.safetensors": {
+    "hf": "Comfy-Org/TRELLIS.2",
+    "rev": "430a9d09b2416687018c8fe8edced2ad4858a439",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "trellis_2_shape_vae_bf16.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "trellis_2_texture_vae_bf16.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "z_image_turbo_int8_convrot.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Tongyi-MAI/Z-Image-Turbo",
+    "license": "Apache-2.0"
+   },
+   "qwen_3_4b_fp8_mixed.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Qwen3-4B (Z-Image Turbo 文本编码器)",
+    "license": "Apache-2.0"
+   },
+   "ae.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Z-Image Turbo VAE",
+    "license": "Apache-2.0"
+   }
+  }
+ },
+ "licences": {
+  "outputs": "组件的许可证都不限制生成物（见 cinder-ai-src/README.md 和 game-workspace notes/ai3d/licence-audit.md）；DINOv3 License 要求注明 Built with DINOv3",
+  "tools_only": "ComfyUI GPL-3.0、UniRig 内嵌的 michelangelo GPL-3.0 只在本地当工具跑，不随游戏分发"
+ },
+ "skinning": {
+  "file": "models/npc-trader-02/model_rigged.glb",
+  "sha256": "d6fea22d6f562833cdac3f74d2505b7d0c75620aa101c40002121b8612262bf1",
+  "committed": false
+ },
+ "processing": {
+  "tool": "art/ai/hero_rig.py + art/ai/hero_fit.py + art/ai/glbw.py",
+  "blender": "5.2.4 LTS",
+  "numpy": "2.3.4",
+  "mode": "hybrid",
+  "spec": {
+   "name": "trader02",
+   "source": {
+    "name": "npc-trader-02",
+    "file": "model.glb",
+    "sha256": "7f902ba6ace1d80f29d3e60f7ce085aaf67692b21e13a2f04d5a733491553465"
+   },
+   "rig": "husk",
+   "prefix": "trader",
+   "mat": "AIMob",
+   "glow_mat": "AIGlow",
+   "mesh": "ai_trader",
+   "lab": "cinder trader-v2",
+   "tris": {
+    "hi": 3000,
+    "lo": 2000
+   },
+   "parts": [
+    {
+     "name": "pole",
+     "bone": "hand_r",
+     "box": [
+      [
+       -0.3,
+       -0.2,
+       -0.01,
+       0.5,
+       -0.25,
+       0.25
+      ],
+      [
+       -0.282,
+       -0.244,
+       0.5,
+       0.575,
+       -0.25,
+       0.25
+      ],
+      [
+       -0.29,
+       -0.25,
+       0.575,
+       0.68,
+       -0.25,
+       0.25
+      ],
+      [
+       -0.43,
+       -0.255,
+       0.68,
+       1.01,
+       -0.25,
+       0.25
+      ],
+      [
+       -0.43,
+       -0.31,
+       0.62,
+       0.68,
+       -0.25,
+       0.25
+      ]
+     ],
+     "tris": {
+      "hi": 320,
+      "lo": 200
+     },
+     "turn": {
+      "pivot": "hand_r",
+      "rx": -42.65,
+      "ry": -2.58,
+      "rz": -1.96
+     }
+    },
+    {
+     "name": "pack",
+     "bone": "spine_03",
+     "box": [
+      [
+       -0.25,
+       0.3,
+       0.42,
+       0.86,
+       -0.26,
+       -0.06
+      ],
+      [
+       -0.25,
+       0.3,
+       0.86,
+       1.01,
+       -0.26,
+       -0.1
+      ]
+     ],
+     "tris": {
+      "hi": 300,
+      "lo": 200
+     }
+    }
+   ],
+   "regions": {
+    "coat": false
+   },
+   "fist": false,
+   "pack": {
+    "weld": 8
+   },
+   "glow": [
+    {
+     "mask": "glow_mask.png",
+     "val": [
+      0.6,
+      1
+     ]
+    }
+   ],
+   "fit": {
+    "gap_band": [
+     0.58,
+     0.64
+    ],
+    "gap_l": [
+     0.1,
+     0.115
+    ],
+    "gap_r": [
+     0.2,
+     0.215
+    ],
+    "arm_ymin": 0.5,
+    "arm_radius": 0.05,
+    "crotch": 0.46,
+    "shoulder_inset_l": -0.025,
+    "shoulder_inset_r": -0.006,
+    "shoulder_y": 0.755,
+    "pca_ymin": 0.58,
+    "shoulder_z": 0.045,
+    "elbow_l": [
+     0.19,
+     0.62,
+     0.04
+    ],
+    "elbow_r": [
+     -0.235,
+     0.645,
+     0.0
+    ],
+    "wrist_range": [
+     0.4,
+     0.8
+    ]
+   },
+   "weights": {
+    "mode": "hybrid",
+    "glb": "models/npc-trader-02/model_rigged.glb",
+    "sha256": "d6fea22d6f562833cdac3f74d2505b7d0c75620aa101c40002121b8612262bf1",
+    "strict": [
+     "clavicle_l",
+     "clavicle_r"
+    ]
+   },
+   "resemblance": "a generic travelling scavenger merchant: sand-coloured hood and cloak, green scarf and sash, a tan backpack with a rolled bedroll, a brown crook pole with a small square lantern in the right hand (a common wandering pedlar archetype, not a specific character). The prompt names no game or IP; no match seen to a known game character design, colours or emblems.",
+   "ship": {
+    "files": {
+     "hi": "trader.glb",
+     "lo": "trader_lo.glb"
+    },
+    "ids": [
+     "mob-trader/aitrader_hi",
+     "mob-trader/aitrader_lo"
+    ],
+    "provenance": "provenance.json",
+    "comment": "异兆「拾烬客」的 AI 生成外观（trader-v2，npc-trader-02）的来源记录。源 GLB、概念图、发光遮罩、UniRig 的权重 GLB 都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/hero_rig.py 按 art/ai/npc/trader02.json 生成 trader.glb（高 / 中画质）和 trader_lo.glb（低画质的减面版），骨骼集合同游魂（41 根，标准名），权重取 UniRig 算的蒙皮（hybrid，按标准骨骼名对上；锁骨只认 UniRig 的）；弯杖和灯笼整件跟着右手（hand_r），背包和铺盖卷整件跟着 spine_03；灯笼按 ai3d 的 glow_mask.png 发光；pack-assets 打进 js/assets/mob-trader.js（aitrader_hi / aitrader_lo，遇到拾烬客时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。"
+   }
+  },
+  "shape": null,
+  "fit": {
+   "height": 1.9,
+   "scale": 1.900441,
+   "offset": [
+    -0.083485,
+    0.950234,
+    -0.198246
+   ]
+  },
+  "decimate": {
+   "hi": {
+    "target": 2380,
+    "tris": 2380,
+    "ratio": 0.05755,
+    "source_tris": 41355
+   },
+   "hi_pole": {
+    "target": 320,
+    "tris": 320,
+    "ratio": 0.037497,
+    "source_tris": 8534
+   },
+   "hi_pack": {
+    "target": 300,
+    "tris": 300,
+    "ratio": 0.023428,
+    "source_tris": 10683
+   },
+   "lo": {
+    "target": 1600,
+    "tris": 1599,
+    "ratio": 0.038689,
+    "source_tris": 41355
+   },
+   "lo_pole": {
+    "target": 200,
+    "tris": 200,
+    "ratio": 0.023436,
+    "source_tris": 8534
+   },
+   "lo_pack": {
+    "target": 200,
+    "tris": 164,
+    "ratio": 0.018635,
+    "source_tris": 10683
+   }
+  },
+  "weights": {
+   "hi": {
+    "band": 0,
+    "force": 310,
+    "mismatch": 188,
+    "kept": 691,
+    "strict": 128
+   },
+   "lo": {
+    "band": 0,
+    "force": 210,
+    "mismatch": 112,
+    "kept": 468,
+    "strict": 86
+   }
+  },
+  "coat": {
+   "hi": {
+    "faces": 0,
+    "split": 0
+   },
+   "lo": {
+    "faces": 0,
+    "split": 0
+   }
+  },
+  "fist": null
+ },
+ "outputs": {
+  "trader.glb": "004f1ed6df1846c8047815c8419954b1ad8bb08d689ff26ca1f9c8236b80e641",
+  "trader_lo.glb": "17760e207315cd698945b090b913bbd971b974c064f95fc9d7ddf345c14ae0c8"
+ },
+ "resemblance": "a generic travelling scavenger merchant: sand-coloured hood and cloak, green scarf and sash, a tan backpack with a rolled bedroll, a brown crook pole with a small square lantern in the right hand (a common wandering pedlar archetype, not a specific character). The prompt names no game or IP; no match seen to a known game character design, colours or emblems.",
+ "not_committed_note": "概念图 concept.png、源 GLB、UniRig 的权重 GLB 只在私有的 cinder-ai-src 里",
+ "ids": [
+  "mob-trader/aitrader_hi",
+  "mob-trader/aitrader_lo"
+ ]
+}
