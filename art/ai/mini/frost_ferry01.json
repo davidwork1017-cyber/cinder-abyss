@@ -1,0 +1,123 @@
+{
+ "name": "frost_ferry01",
+ "source": {
+  "name": "mini-frost_ferry-01",
+  "file": "model.glb",
+  "sha256": "f1dc38d6989edde74687c6c662d10a65d3cda48c8e96c74de3f2db1c91e62b8e"
+ },
+ "rig": "husk",
+ "prefix": "mini_frost_ferry",
+ "mat": "AIMob",
+ "glow_mat": "AIGlow",
+ "mesh": "ai_mini_frost_ferry",
+ "lab": "cinder mini-anim",
+ "tris": {
+  "hi": 3000,
+  "lo": 2000
+ },
+ "parts": [
+  {
+   "name": "pole",
+   "bone": "hand_r",
+   "box": [
+    [
+     -0.31,
+     -0.235,
+     -0.01,
+     0.5,
+     -0.2,
+     0.2
+    ],
+    [
+     -0.305,
+     -0.262,
+     0.5,
+     0.665,
+     -0.2,
+     0.2
+    ],
+    [
+     -0.37,
+     -0.19,
+     0.74,
+     1.01,
+     -0.2,
+     0.2
+    ]
+   ],
+   "tris": {
+    "hi": 320,
+    "lo": 200
+   }
+  },
+  {
+   "name": "lantern",
+   "bone": "pelvis",
+   "box": [
+    [
+     -0.16,
+     -0.03,
+     0.37,
+     0.6,
+     0.045,
+     0.25
+    ]
+   ],
+   "tris": {
+    "hi": 260,
+    "lo": 160
+   }
+  }
+ ],
+ "regions": {
+  "coat": false
+ },
+ "fist": false,
+ "pack": {
+  "weld": 8
+ },
+ "glow": [
+  {
+   "mask": "glow_mask.png"
+  }
+ ],
+ "fit": {
+  "gap_band": [
+   0.55,
+   0.6
+  ],
+  "gap_l": [
+   0.1,
+   0.138
+  ],
+  "gap_r": [
+   0.12,
+   0.142
+  ],
+  "arm_ymin": 0.5,
+  "pca_ymin": 0.655,
+  "arm_radius": 0.05
+ },
+ "weights": {
+  "mode": "hybrid",
+  "glb": "models/mini-frost_ferry-01/model_rigged.glb",
+  "sha256": "ab1c0129c32972d69a4df3c7b93f06e7b868f77a5467f98b8ad9fae9c73e86a1",
+  "strict": [
+   "clavicle_l",
+   "clavicle_r"
+  ]
+ },
+ "resemblance": "a hooded ferryman wraith in a ragged teal cloak with a skull-like bone mask, bare bony feet, a long wooden pole topped with an iron hook and a short chain, and a small cold-glowing lantern at the hip (a generic ferryman / grim-wanderer archetype, not a specific character). The prompt names no game or IP; no match seen to a known game character design, colours or emblems.",
+ "ship": {
+  "files": {
+   "hi": "mini_frost_ferry.glb",
+   "lo": "mini_frost_ferry_lo.glb"
+  },
+  "ids": [
+   "mob-mini_frost_ferry/aimini_frost_ferry_hi",
+   "mob-mini_frost_ferry/aimini_frost_ferry_lo"
+  ],
+  "provenance": "provenance.json",
+  "comment": "小首领溺骨船夫的 AI 生成外观（mini-anim，frost_ferry01）的来源记录。源 GLB、概念图、发光遮罩都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/hero_rig.py 按 art/ai/mini/frost_ferry01.json 生成 mini_frost_ferry.glb（高 / 中画质）和 mini_frost_ferry_lo.glb（低画质的减面版），骨骼集合同游魂（41 根，标准名），权重取 UniRig 算的蒙皮（hybrid，按标准骨骼名对上；锁骨只认 UniRig 的）；长杆（顶上的铁钩和链子）整件跟着右手（hand_r），腰间的灯笼整件跟着骨盆（pelvis）；灯笼玻璃按 ai3d 的 glow_mask.png 发光；pack-assets 打进 js/assets/mob-mini_frost_ferry.js（aimini_frost_ferry_hi / aimini_frost_ferry_lo，进冻土时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。"
+ }
+}

@@ -1,0 +1,345 @@
+{
+ "_comment": "小首领渊口看守的 AI 生成外观（mini-anim，abyss_warden04）的来源记录。源 GLB、概念图、发光遮罩都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/hero_rig.py 按 art/ai/mini/abyss_warden04.json 生成 mini_abyss_warden.glb（高 / 中画质）和 mini_abyss_warden_lo.glb（低画质的减面版），骨骼集合同游魂（41 根，标准名），权重取 UniRig 算的蒙皮（hybrid，按标准骨骼名对上；锁骨只认 UniRig 的）；塔盾整件跟着右手（hand_r）；铠甲缝里的余烬按 ai3d 的 glow_mask.png 发光；pack-assets 打进 js/assets/mob-mini_abyss_warden.js（aimini_abyss_warden_hi / aimini_abyss_warden_lo，进烬渊深处时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。",
+ "source": {
+  "name": "mini-abyss_warden-04",
+  "file": "models/mini-abyss_warden-04/model.glb",
+  "sha256": "f3a21f9d934cd1552b6c1244cfa59f70b634b127c1167998ace93ec07300d6a7",
+  "committed": false,
+  "concept_image": {
+   "file": "models/mini-abyss_warden-04/concept.png",
+   "sha256": "8639222c2650fd3c891c970f2837769dc7b2082cb79ae02d3d2af89b09e61ca0",
+   "committed": false,
+   "use": "没有用（只用源 GLB 的反照率）"
+  }
+ },
+ "glow_masks": [
+  {
+   "file": "models/mini-abyss_warden-04/glow_mask.png",
+   "sha256": "ba21b3c710b7868637704896b4b97d2fe481b4f2e7cdc39b09096fc3b575d73e",
+   "committed": false,
+   "use": "发光面：面上采样点在遮罩里的平均值 ≥ 0.5"
+  }
+ ],
+ "generation": {
+  "prompt": "full body, standing straight, A-pose, arms held clearly away from the body (about 30-45 degrees), legs straight and slightly apart, facing the viewer, not crouching, not in a fighting stance, a huge heavy armoured warden boss, much bigger and bulkier than a normal soldier, adult human proportions with very broad shoulders and a small head, a tall great-helm with two thick curved horns and a narrow visor slit glowing bright orange-red, massive layered plate armour in dark gunmetal blue-grey (mid-grey, clearly lighter than black) with light silver-grey worn edges and scratches, clearly visible bright glowing orange-red ember lines running along every seam between the armour plates on the chest, shoulders, arms and legs, huge rounded pauldrons, a dark red cloth sash and tabard hanging from the belt to the knees, a massive tall tower shield of dark gunmetal held on the left forearm clearly away from the body with a visible gap, the shield has a thick raised rim and a big raised round emblem plate in the centre split by a bright glowing orange molten crack running down its middle, the right hand open and empty, heavy armoured boots, single creature, symmetric, A-pose or rest pose, plain white background, stylized low-poly toon game character, clean flat colour blocks, soft simple shading, matte, mid-tone colours (not black), original design, no text, no logos, no emblems with letters, no effects, no fire, no sparks, no background",
+  "negative_prompt": null,
+  "seed": 3431,
+  "text_to_image": {
+   "model": "Z-Image Turbo",
+   "weights": [
+    "z_image_turbo_int8_convrot.safetensors",
+    "qwen_3_4b_fp8_mixed.safetensors",
+    "ae.safetensors"
+   ]
+  },
+  "image_to_3d": {
+   "model": "TRELLIS.2",
+   "weights": [
+    "birefnet.safetensors",
+    "dino_v3_L_naf_fp32.safetensors",
+    "moge_2_vitl_normal_fp16.safetensors",
+    "trellis_2_int8_convrot.safetensors",
+    "trellis_2_shape_vae_bf16.safetensors",
+    "trellis_2_texture_vae_bf16.safetensors"
+   ]
+  },
+  "target_faces": 60000,
+  "texture_size": 1024,
+  "comfyui_version": "0.43.0",
+  "generated_at": "2026-12-02T13:46:13-0800",
+  "comfyui": {
+   "repo": "https://github.com/Comfy-Org/ComfyUI",
+   "release": "v0.43.0 (windows portable, nvidia)",
+   "commit": "426f5eea52a7ece1dd599fff4cb6cd1f352ddd24",
+   "license": "GPL-3.0"
+  },
+  "nodes": "全部是 ComfyUI 内置节点（comfy_extras/nodes_trellis2.py、nodes_bg_removal.py、nodes_mesh_postprocess.py），没有自定义节点",
+  "nvdiffrast": "未安装、未使用",
+  "weight_sources": {
+   "birefnet.safetensors": {
+    "hf": "Comfy-Org/BiRefNet",
+    "rev": "884af709e9b795d89dafbf97f29c8d6a2386f5c6",
+    "base": "ZhengPeng7/BiRefNet",
+    "license": "MIT"
+   },
+   "dino_v3_L_naf_fp32.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "Meta DINOv3 ViT-L（Comfy-Org 转换）",
+    "license": "DINOv3 License (https://ai.meta.com/resources/models-and-libraries/dinov3-license/)"
+   },
+   "moge_2_vitl_normal_fp16.safetensors": {
+    "hf": "Comfy-Org/MoGe",
+    "rev": "1484985258ba7ef45c314144fcf0e90924ffbf44",
+    "base": "Ruicheng MoGe-2 ViT-L（normal 版）",
+    "license": "MIT"
+   },
+   "trellis_2_int8_convrot.safetensors": {
+    "hf": "Comfy-Org/TRELLIS.2",
+    "rev": "430a9d09b2416687018c8fe8edced2ad4858a439",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "trellis_2_shape_vae_bf16.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "trellis_2_texture_vae_bf16.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "z_image_turbo_int8_convrot.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Tongyi-MAI/Z-Image-Turbo",
+    "license": "Apache-2.0"
+   },
+   "qwen_3_4b_fp8_mixed.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Qwen3-4B (Z-Image Turbo 文本编码器)",
+    "license": "Apache-2.0"
+   },
+   "ae.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Z-Image Turbo VAE",
+    "license": "Apache-2.0"
+   }
+  }
+ },
+ "licences": {
+  "outputs": "组件的许可证都不限制生成物（见 cinder-ai-src/README.md 和 game-workspace notes/ai3d/licence-audit.md）；DINOv3 License 要求注明 Built with DINOv3",
+  "tools_only": "ComfyUI GPL-3.0、UniRig 内嵌的 michelangelo GPL-3.0 只在本地当工具跑，不随游戏分发"
+ },
+ "skinning": {
+  "file": "models/mini-abyss_warden-04/model_rigged.glb",
+  "sha256": "5a51cae8a233c93309bd1815622f86d3970f72cdb6d3c89b9594431c740b7648",
+  "committed": false
+ },
+ "processing": {
+  "tool": "art/ai/hero_rig.py + art/ai/hero_fit.py + art/ai/glbw.py",
+  "blender": "5.2.4 LTS",
+  "numpy": "2.3.4",
+  "mode": "hybrid",
+  "spec": {
+   "name": "abyss_warden04",
+   "source": {
+    "name": "mini-abyss_warden-04",
+    "file": "model.glb",
+    "sha256": "f3a21f9d934cd1552b6c1244cfa59f70b634b127c1167998ace93ec07300d6a7"
+   },
+   "rig": "husk",
+   "prefix": "mini_abyss_warden",
+   "mat": "AIMob",
+   "glow_mat": "AIGlow",
+   "mesh": "ai_mini_abyss_warden",
+   "lab": "cinder mini-anim",
+   "tris": {
+    "hi": 3000,
+    "lo": 2000
+   },
+   "parts": [
+    {
+     "name": "shield",
+     "bone": "hand_r",
+     "box": [
+      [
+       -0.41,
+       -0.35,
+       0.0,
+       0.575,
+       -0.08,
+       0.25
+      ],
+      [
+       -0.35,
+       -0.31,
+       0.0,
+       0.575,
+       -0.035,
+       0.25
+      ],
+      [
+       -0.31,
+       -0.27,
+       0.0,
+       0.575,
+       0.018,
+       0.25
+      ],
+      [
+       -0.27,
+       -0.23,
+       0.0,
+       0.3,
+       0.072,
+       0.25
+      ],
+      [
+       -0.27,
+       -0.23,
+       0.3,
+       0.575,
+       0.1,
+       0.25
+      ],
+      [
+       -0.23,
+       -0.19,
+       0.0,
+       0.575,
+       0.098,
+       0.25
+      ],
+      [
+       -0.19,
+       -0.15,
+       0.0,
+       0.575,
+       0.12,
+       0.25
+      ]
+     ],
+     "tris": {
+      "hi": 260,
+      "lo": 160
+     }
+    }
+   ],
+   "regions": {
+    "coat": false
+   },
+   "fist": false,
+   "pack": {
+    "weld": 8
+   },
+   "glow": [
+    {
+     "mask": "glow_mask.png"
+    }
+   ],
+   "fit": {
+    "tip_low": true,
+    "gap_band": [
+     0.44,
+     0.47
+    ],
+    "gap_l": [
+     0.185,
+     0.24
+    ],
+    "gap_r": [
+     0.135,
+     0.17
+    ],
+    "crotch": 0.25,
+    "hip_y": 0.45,
+    "torso_band": [
+     0.55,
+     0.6
+    ],
+    "shoulder_inset_r": -0.03
+   },
+   "resemblance": "a generic heavy armoured warden in gunmetal plate with a horned great helm, a dark red tabard, glowing orange ember seams and a tall tower shield. The prompt names no game or IP; no match seen to a known game design.",
+   "ship": {
+    "files": {
+     "hi": "mini_abyss_warden.glb",
+     "lo": "mini_abyss_warden_lo.glb"
+    },
+    "ids": [
+     "mob-mini_abyss_warden/aimini_abyss_warden_hi",
+     "mob-mini_abyss_warden/aimini_abyss_warden_lo"
+    ],
+    "provenance": "provenance.json",
+    "comment": "小首领渊口看守的 AI 生成外观（mini-anim，abyss_warden04）的来源记录。源 GLB、概念图、发光遮罩都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/hero_rig.py 按 art/ai/mini/abyss_warden04.json 生成 mini_abyss_warden.glb（高 / 中画质）和 mini_abyss_warden_lo.glb（低画质的减面版），骨骼集合同游魂（41 根，标准名），权重取 UniRig 算的蒙皮（hybrid，按标准骨骼名对上；锁骨只认 UniRig 的）；塔盾整件跟着右手（hand_r）；铠甲缝里的余烬按 ai3d 的 glow_mask.png 发光；pack-assets 打进 js/assets/mob-mini_abyss_warden.js（aimini_abyss_warden_hi / aimini_abyss_warden_lo，进烬渊深处时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。"
+   },
+   "weights": {
+    "mode": "hybrid",
+    "glb": "models/mini-abyss_warden-04/model_rigged.glb",
+    "sha256": "5a51cae8a233c93309bd1815622f86d3970f72cdb6d3c89b9594431c740b7648",
+    "strict": [
+     "clavicle_l",
+     "clavicle_r"
+    ]
+   }
+  },
+  "shape": null,
+  "fit": {
+   "height": 1.9,
+   "scale": 1.899277,
+   "offset": [
+    -0.068456,
+    0.950978,
+    -0.019715
+   ]
+  },
+  "decimate": {
+   "hi": {
+    "target": 2740,
+    "tris": 2740,
+    "ratio": 0.051858,
+    "source_tris": 52837
+   },
+   "hi_shield": {
+    "target": 260,
+    "tris": 257,
+    "ratio": 0.034654,
+    "source_tris": 7233
+   },
+   "lo": {
+    "target": 1840,
+    "tris": 1822,
+    "ratio": 0.033814,
+    "source_tris": 52837
+   },
+   "lo_shield": {
+    "target": 160,
+    "tris": 159,
+    "ratio": 0.021497,
+    "source_tris": 7233
+   }
+  },
+  "weights": {
+   "hi": {
+    "band": 0,
+    "force": 330,
+    "mismatch": 171,
+    "kept": 853,
+    "strict": 49
+   },
+   "lo": {
+    "band": 0,
+    "force": 201,
+    "mismatch": 116,
+    "kept": 566,
+    "strict": 27
+   }
+  },
+  "coat": {
+   "hi": {
+    "faces": 0,
+    "split": 0
+   },
+   "lo": {
+    "faces": 0,
+    "split": 0
+   }
+  },
+  "fist": null
+ },
+ "outputs": {
+  "mini_abyss_warden.glb": "64c805fe9ac981d8c908a5b45499f279b9880286df454465958df6ece0d1a12b",
+  "mini_abyss_warden_lo.glb": "57128b4186d827edba6061fe47984102411b0f094caf2b4319d86c76ec73e282"
+ },
+ "resemblance": "a generic heavy armoured warden in gunmetal plate with a horned great helm, a dark red tabard, glowing orange ember seams and a tall tower shield. The prompt names no game or IP; no match seen to a known game design.",
+ "not_committed_note": "概念图 concept.png、源 GLB、UniRig 的权重 GLB 只在私有的 cinder-ai-src 里",
+ "ids": [
+  "mob-mini_abyss_warden/aimini_abyss_warden_hi",
+  "mob-mini_abyss_warden/aimini_abyss_warden_lo"
+ ]
+}

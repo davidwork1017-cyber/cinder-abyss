@@ -1,0 +1,291 @@
+{
+ "_comment": "小首领守枢人的 AI 生成外观（mini-anim，storm_keeper03）的来源记录。源 GLB、概念图、发光遮罩都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/hero_rig.py 按 art/ai/mini/storm_keeper03.json 生成 mini_storm_keeper.glb（高 / 中画质）和 mini_storm_keeper_lo.glb（低画质的减面版），骨骼集合同游魂（41 根，标准名），权重取 UniRig 算的蒙皮（hybrid，按标准骨骼名对上；锁骨只认 UniRig 的）；钩子连铁链整件跟着左手（hand_l）；胸口的蓝色圆口按 ai3d 的 glow_mask.png 发光；pack-assets 打进 js/assets/mob-mini_storm_keeper.js（aimini_storm_keeper_hi / aimini_storm_keeper_lo，进雷鸣遗迹时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。",
+ "source": {
+  "name": "mini-storm_keeper-03",
+  "file": "models/mini-storm_keeper-03/model.glb",
+  "sha256": "4dede12670ad0c32622f08af101516fb8fead94e37866c1cea4de0a79f412d3b",
+  "committed": false,
+  "concept_image": {
+   "file": "models/mini-storm_keeper-03/concept.png",
+   "sha256": "831522edb1454dcb53b9fffbff87dd0c3460b3cdcbd1266a58164371fc0997a8",
+   "committed": false,
+   "use": "没有用（只用源 GLB 的反照率）"
+  }
+ },
+ "glow_masks": [
+  {
+   "file": "models/mini-storm_keeper-03/glow_mask.png",
+   "sha256": "109fe7e516d88adf92bea7cdc29472f96ab1f2f1590ae065e160d0ea89d9b1d4",
+   "committed": false,
+   "use": "发光面：面上采样点在遮罩里的平均值 ≥ 0.5"
+  }
+ ],
+ "generation": {
+  "prompt": "full body, standing straight, A-pose, arms held clearly away from the body (about 30-45 degrees), legs straight and slightly apart, facing the viewer, not crouching, not in a fighting stance, a huge heavy stone-and-bronze guardian construct with adult humanoid proportions, very broad shoulders and a small head, a body of big carved mid-grey stone blocks joined by riveted bronze bands with green-blue verdigris in the seams, a small stone head with a bronze faceplate and a narrow glowing electric-blue eye slit, a round bronze-ringed opening in the middle of the chest holding a bright glowing electric-blue crystal core, the left arm a normal thick stone arm with a bronze gauntlet and an open hand, the right forearm replaced by a thick solid bronze cylinder ending in a big chunky iron hook, with a short coil of thick heavy chain links wrapped around that forearm, thick stone legs with bronze-banded feet, single creature, symmetric, A-pose or rest pose, plain white background, stylized low-poly toon game character, clean flat colour blocks, soft simple shading, matte, mid-tone colours (not black), original design, no text, no logos, no emblems, no effects, no lightning, no sparks, no background",
+  "negative_prompt": null,
+  "seed": 3305,
+  "text_to_image": {
+   "model": "Z-Image Turbo",
+   "weights": [
+    "z_image_turbo_int8_convrot.safetensors",
+    "qwen_3_4b_fp8_mixed.safetensors",
+    "ae.safetensors"
+   ]
+  },
+  "image_to_3d": {
+   "model": "TRELLIS.2",
+   "weights": [
+    "birefnet.safetensors",
+    "dino_v3_L_naf_fp32.safetensors",
+    "moge_2_vitl_normal_fp16.safetensors",
+    "trellis_2_int8_convrot.safetensors",
+    "trellis_2_shape_vae_bf16.safetensors",
+    "trellis_2_texture_vae_bf16.safetensors"
+   ]
+  },
+  "target_faces": 60000,
+  "texture_size": 1024,
+  "comfyui_version": "0.43.0",
+  "generated_at": "2026-12-02T13:02:27-0800",
+  "comfyui": {
+   "repo": "https://github.com/Comfy-Org/ComfyUI",
+   "release": "v0.43.0 (windows portable, nvidia)",
+   "commit": "426f5eea52a7ece1dd599fff4cb6cd1f352ddd24",
+   "license": "GPL-3.0"
+  },
+  "nodes": "全部是 ComfyUI 内置节点（comfy_extras/nodes_trellis2.py、nodes_bg_removal.py、nodes_mesh_postprocess.py），没有自定义节点",
+  "nvdiffrast": "未安装、未使用",
+  "weight_sources": {
+   "birefnet.safetensors": {
+    "hf": "Comfy-Org/BiRefNet",
+    "rev": "884af709e9b795d89dafbf97f29c8d6a2386f5c6",
+    "base": "ZhengPeng7/BiRefNet",
+    "license": "MIT"
+   },
+   "dino_v3_L_naf_fp32.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "Meta DINOv3 ViT-L（Comfy-Org 转换）",
+    "license": "DINOv3 License (https://ai.meta.com/resources/models-and-libraries/dinov3-license/)"
+   },
+   "moge_2_vitl_normal_fp16.safetensors": {
+    "hf": "Comfy-Org/MoGe",
+    "rev": "1484985258ba7ef45c314144fcf0e90924ffbf44",
+    "base": "Ruicheng MoGe-2 ViT-L（normal 版）",
+    "license": "MIT"
+   },
+   "trellis_2_int8_convrot.safetensors": {
+    "hf": "Comfy-Org/TRELLIS.2",
+    "rev": "430a9d09b2416687018c8fe8edced2ad4858a439",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "trellis_2_shape_vae_bf16.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "trellis_2_texture_vae_bf16.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "z_image_turbo_int8_convrot.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Tongyi-MAI/Z-Image-Turbo",
+    "license": "Apache-2.0"
+   },
+   "qwen_3_4b_fp8_mixed.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Qwen3-4B (Z-Image Turbo 文本编码器)",
+    "license": "Apache-2.0"
+   },
+   "ae.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Z-Image Turbo VAE",
+    "license": "Apache-2.0"
+   }
+  }
+ },
+ "licences": {
+  "outputs": "组件的许可证都不限制生成物（见 cinder-ai-src/README.md 和 game-workspace notes/ai3d/licence-audit.md）；DINOv3 License 要求注明 Built with DINOv3",
+  "tools_only": "ComfyUI GPL-3.0、UniRig 内嵌的 michelangelo GPL-3.0 只在本地当工具跑，不随游戏分发"
+ },
+ "skinning": {
+  "file": "models/mini-storm_keeper-03/model_rigged.glb",
+  "sha256": "3469e0a9c9e5287503db612ec96ef24097b47a5ea19594ed1c31864b100a6a39",
+  "committed": false
+ },
+ "processing": {
+  "tool": "art/ai/hero_rig.py + art/ai/hero_fit.py + art/ai/glbw.py",
+  "blender": "5.2.4 LTS",
+  "numpy": "2.3.4",
+  "mode": "hybrid",
+  "spec": {
+   "name": "storm_keeper03",
+   "source": {
+    "name": "mini-storm_keeper-03",
+    "file": "model.glb",
+    "sha256": "4dede12670ad0c32622f08af101516fb8fead94e37866c1cea4de0a79f412d3b"
+   },
+   "rig": "husk",
+   "prefix": "mini_storm_keeper",
+   "mat": "AIMob",
+   "glow_mat": "AIGlow",
+   "mesh": "ai_mini_storm_keeper",
+   "lab": "cinder mini-anim",
+   "tris": {
+    "hi": 3000,
+    "lo": 2000
+   },
+   "parts": [
+    {
+     "name": "hook",
+     "bone": "hand_l",
+     "box": [
+      [
+       0.25,
+       0.44,
+       0.13,
+       0.325,
+       -0.07,
+       0.07
+      ]
+     ],
+     "tris": {
+      "hi": 200,
+      "lo": 130
+     }
+    }
+   ],
+   "regions": {
+    "coat": false
+   },
+   "fist": false,
+   "pack": {
+    "weld": 8
+   },
+   "glow": [
+    {
+     "mask": "glow_mask.png"
+    }
+   ],
+   "fit": {
+    "tip_low": true,
+    "gap_band": [
+     0.44,
+     0.56
+    ],
+    "gap_l": [
+     0.198,
+     0.21
+    ],
+    "gap_r": [
+     0.209,
+     0.236
+    ],
+    "ankle_frac": 0.28
+   },
+   "weights": {
+    "mode": "hybrid",
+    "glb": "models/mini-storm_keeper-03/model_rigged.glb",
+    "sha256": "3469e0a9c9e5287503db612ec96ef24097b47a5ea19594ed1c31864b100a6a39",
+    "strict": [
+     "clavicle_l",
+     "clavicle_r"
+    ]
+   },
+   "resemblance": "a generic bulky stone-and-bronze golem warden with riveted brass bands, a round blue chest port, and a bronze forearm sleeve ending in a hook with a coiled chain. The prompt names no game or IP; no match seen to a known game design.",
+   "ship": {
+    "files": {
+     "hi": "mini_storm_keeper.glb",
+     "lo": "mini_storm_keeper_lo.glb"
+    },
+    "ids": [
+     "mob-mini_storm_keeper/aimini_storm_keeper_hi",
+     "mob-mini_storm_keeper/aimini_storm_keeper_lo"
+    ],
+    "provenance": "provenance.json",
+    "comment": "小首领守枢人的 AI 生成外观（mini-anim，storm_keeper03）的来源记录。源 GLB、概念图、发光遮罩都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/hero_rig.py 按 art/ai/mini/storm_keeper03.json 生成 mini_storm_keeper.glb（高 / 中画质）和 mini_storm_keeper_lo.glb（低画质的减面版），骨骼集合同游魂（41 根，标准名），权重取 UniRig 算的蒙皮（hybrid，按标准骨骼名对上；锁骨只认 UniRig 的）；钩子连铁链整件跟着左手（hand_l）；胸口的蓝色圆口按 ai3d 的 glow_mask.png 发光；pack-assets 打进 js/assets/mob-mini_storm_keeper.js（aimini_storm_keeper_hi / aimini_storm_keeper_lo，进雷鸣遗迹时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。"
+   }
+  },
+  "shape": null,
+  "fit": {
+   "height": 1.9,
+   "scale": 1.897656,
+   "offset": [
+    0.036417,
+    0.950123,
+    0.011687
+   ]
+  },
+  "decimate": {
+   "hi": {
+    "target": 2800,
+    "tris": 2800,
+    "ratio": 0.04752,
+    "source_tris": 58922
+   },
+   "hi_hook": {
+    "target": 200,
+    "tris": 200,
+    "ratio": 0.174825,
+    "source_tris": 1144
+   },
+   "lo": {
+    "target": 1870,
+    "tris": 1870,
+    "ratio": 0.031737,
+    "source_tris": 58922
+   },
+   "lo_hook": {
+    "target": 130,
+    "tris": 130,
+    "ratio": 0.113636,
+    "source_tris": 1144
+   }
+  },
+  "weights": {
+   "hi": {
+    "band": 0,
+    "force": 647,
+    "mismatch": 109,
+    "kept": 599,
+    "strict": 8
+   },
+   "lo": {
+    "band": 0,
+    "force": 426,
+    "mismatch": 69,
+    "kept": 397,
+    "strict": 6
+   }
+  },
+  "coat": {
+   "hi": {
+    "faces": 0,
+    "split": 0
+   },
+   "lo": {
+    "faces": 0,
+    "split": 0
+   }
+  },
+  "fist": null
+ },
+ "outputs": {
+  "mini_storm_keeper.glb": "624ec7a5a7a5b8bc5471722aada84d2142d95a37380790a580f2165d0955232a",
+  "mini_storm_keeper_lo.glb": "85e1d0f81e60552a0e2f22b6e0da20877588206e4b052f46ec1777b419dd8623"
+ },
+ "resemblance": "a generic bulky stone-and-bronze golem warden with riveted brass bands, a round blue chest port, and a bronze forearm sleeve ending in a hook with a coiled chain. The prompt names no game or IP; no match seen to a known game design.",
+ "not_committed_note": "概念图 concept.png、源 GLB、UniRig 的权重 GLB 只在私有的 cinder-ai-src 里",
+ "ids": [
+  "mob-mini_storm_keeper/aimini_storm_keeper_hi",
+  "mob-mini_storm_keeper/aimini_storm_keeper_lo"
+ ]
+}
