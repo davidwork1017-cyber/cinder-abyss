@@ -1,0 +1,473 @@
+{
+ "name": "rift_hunter01",
+ "source": {
+  "name": "mini-rift_hunter-01",
+  "file": "model.glb",
+  "sha256": "96e28ece9261fdf7f6b57f831d325a8117c8113824e79eff9821c900693cc105"
+ },
+ "mat": "AIMob",
+ "glow_mat": "AIGlow",
+ "mesh": "ai_mini_rift_hunter",
+ "lab": "cinder mini-anim",
+ "height": 1.7,
+ "yaw": 0,
+ "tris": {
+  "hi": 2800,
+  "lo": 1900
+ },
+ "bones": [
+  [
+   "origin",
+   null,
+   [
+    0,
+    0,
+    0
+   ],
+   {
+    "mask": [
+     [
+      9,
+      9,
+      9,
+      9,
+      9,
+      9
+     ]
+    ]
+   }
+  ],
+  [
+   "pelvis",
+   "origin",
+   [
+    0,
+    0.52,
+    -0.25
+   ]
+  ],
+  [
+   "spine_01",
+   "pelvis",
+   [
+    0,
+    0.55,
+    -0.05
+   ]
+  ],
+  [
+   "spine_02",
+   "spine_01",
+   [
+    0,
+    0.58,
+    0.15
+   ]
+  ],
+  [
+   "neck_01",
+   "spine_02",
+   [
+    0,
+    0.62,
+    0.32
+   ]
+  ],
+  [
+   "Head",
+   "neck_01",
+   [
+    0,
+    0.66,
+    0.42
+   ],
+   {
+    "tail": [
+     0,
+     0.66,
+     0.6
+    ]
+   }
+  ],
+  [
+   "tail_01",
+   "pelvis",
+   [
+    0,
+    0.45,
+    -0.36
+   ],
+   {
+    "mask": [
+     [
+      -0.12,
+      0.12,
+      0.15,
+      0.6,
+      -0.66,
+      -0.32
+     ]
+    ]
+   }
+  ],
+  [
+   "tail_02",
+   "tail_01",
+   [
+    0,
+    0.38,
+    -0.46
+   ],
+   {
+    "mask": [
+     [
+      -0.12,
+      0.12,
+      0.15,
+      0.6,
+      -0.66,
+      -0.32
+     ]
+    ]
+   }
+  ],
+  [
+   "tail_03",
+   "tail_02",
+   [
+    0,
+    0.33,
+    -0.54
+   ],
+   {
+    "mask": [
+     [
+      -0.12,
+      0.12,
+      0.15,
+      0.6,
+      -0.66,
+      -0.32
+     ]
+    ],
+    "tail": [
+     0,
+     0.29,
+     -0.61
+    ]
+   }
+  ],
+  [
+   "upperarm_l",
+   "spine_02",
+   [
+    0.19,
+    0.38,
+    0.2
+   ],
+   {
+    "mask": [
+     [
+      0.08,
+      0.32,
+      -0.01,
+      0.38,
+      0.04,
+      0.42
+     ]
+    ]
+   }
+  ],
+  [
+   "lowerarm_l",
+   "upperarm_l",
+   [
+    0.19,
+    0.22,
+    0.21
+   ],
+   {
+    "mask": [
+     [
+      0.08,
+      0.32,
+      -0.01,
+      0.38,
+      0.04,
+      0.42
+     ]
+    ],
+    "snap": 0.08
+   }
+  ],
+  [
+   "hand_l",
+   "lowerarm_l",
+   [
+    0.19,
+    0.06,
+    0.22
+   ],
+   {
+    "mask": [
+     [
+      0.08,
+      0.32,
+      -0.01,
+      0.38,
+      0.04,
+      0.42
+     ]
+    ],
+    "snap": 0.08,
+    "tail": [
+     0.19,
+     0,
+     0.29
+    ]
+   }
+  ],
+  [
+   "thigh_l",
+   "pelvis",
+   [
+    0.19,
+    0.38,
+    -0.25
+   ],
+   {
+    "mask": [
+     [
+      0.08,
+      0.32,
+      -0.01,
+      0.38,
+      -0.44,
+      -0.08
+     ]
+    ]
+   }
+  ],
+  [
+   "calf_l",
+   "thigh_l",
+   [
+    0.19,
+    0.22,
+    -0.26
+   ],
+   {
+    "mask": [
+     [
+      0.08,
+      0.32,
+      -0.01,
+      0.38,
+      -0.44,
+      -0.08
+     ]
+    ],
+    "snap": 0.08
+   }
+  ],
+  [
+   "foot_l",
+   "calf_l",
+   [
+    0.19,
+    0.06,
+    -0.28
+   ],
+   {
+    "mask": [
+     [
+      0.08,
+      0.32,
+      -0.01,
+      0.38,
+      -0.44,
+      -0.08
+     ]
+    ],
+    "snap": 0.08,
+    "tail": [
+     0.19,
+     0,
+     -0.22
+    ]
+   }
+  ],
+  [
+   "upperarm_r",
+   "spine_02",
+   [
+    -0.19,
+    0.38,
+    0.2
+   ],
+   {
+    "mask": [
+     [
+      -0.32,
+      -0.08,
+      -0.01,
+      0.38,
+      0.04,
+      0.42
+     ]
+    ]
+   }
+  ],
+  [
+   "lowerarm_r",
+   "upperarm_r",
+   [
+    -0.19,
+    0.22,
+    0.21
+   ],
+   {
+    "mask": [
+     [
+      -0.32,
+      -0.08,
+      -0.01,
+      0.38,
+      0.04,
+      0.42
+     ]
+    ],
+    "snap": 0.08
+   }
+  ],
+  [
+   "hand_r",
+   "lowerarm_r",
+   [
+    -0.19,
+    0.06,
+    0.22
+   ],
+   {
+    "mask": [
+     [
+      -0.32,
+      -0.08,
+      -0.01,
+      0.38,
+      0.04,
+      0.42
+     ]
+    ],
+    "snap": 0.08,
+    "tail": [
+     -0.19,
+     0,
+     0.29
+    ]
+   }
+  ],
+  [
+   "thigh_r",
+   "pelvis",
+   [
+    -0.19,
+    0.38,
+    -0.25
+   ],
+   {
+    "mask": [
+     [
+      -0.32,
+      -0.08,
+      -0.01,
+      0.38,
+      -0.44,
+      -0.08
+     ]
+    ]
+   }
+  ],
+  [
+   "calf_r",
+   "thigh_r",
+   [
+    -0.19,
+    0.22,
+    -0.26
+   ],
+   {
+    "mask": [
+     [
+      -0.32,
+      -0.08,
+      -0.01,
+      0.38,
+      -0.44,
+      -0.08
+     ]
+    ],
+    "snap": 0.08
+   }
+  ],
+  [
+   "foot_r",
+   "calf_r",
+   [
+    -0.19,
+    0.06,
+    -0.28
+   ],
+   {
+    "mask": [
+     [
+      -0.32,
+      -0.08,
+      -0.01,
+      0.38,
+      -0.44,
+      -0.08
+     ]
+    ],
+    "snap": 0.08,
+    "tail": [
+     -0.19,
+     0,
+     -0.22
+    ]
+   }
+  ]
+ ],
+ "skin": {
+  "power": 4,
+  "top": 3
+ },
+ "glow": [
+  {
+   "mask": "glow_mask.png"
+  }
+ ],
+ "ship": {
+  "files": {
+   "hi": "mini_rift_hunter.glb",
+   "lo": "mini_rift_hunter_lo.glb"
+  },
+  "ids": [
+   "mob-mini_rift_hunter/aimini_rift_hunter_hi",
+   "mob-mini_rift_hunter/aimini_rift_hunter_lo"
+  ],
+  "provenance": "provenance.json",
+  "comment": "小首领坠星猎手的 AI 生成外观（mini-anim2，rift_hunter01）的来源记录。源 GLB、概念图都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/creature_rig.py 按 art/ai/mini/rift_hunter01.json 生成 mini_rift_hunter.glb（高 / 中画质）和 mini_rift_hunter_lo.glb（低画质），骨骼和动作借冲锋兽那一套（躯干三节、脖子、头、尾巴三节、四条腿各三节），权重是脚本算的（到骨段的距离，不用 UniRig），独角和背上的晶簇按 ai3d 的发光遮罩发光；pack-assets 打进 js/assets/mob-mini_rift_hunter.js（aimini_rift_hunter_hi / aimini_rift_hunter_lo，进坠星裂谷时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。"
+ },
+ "resemblance": "a generic heavy violet-grey rhino-wolf beast with one forward faceted crystal horn and small crystal shards along the spine. The prompt names no game or IP; no match seen to a known game creature design.",
+ "colour": {
+  "grade": {
+   "tint": [
+    0.82,
+    0.92,
+    1.08
+   ],
+   "sat": 0.8
+  }
+ }
+}

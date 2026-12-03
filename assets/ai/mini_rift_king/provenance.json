@@ -1,0 +1,378 @@
+{
+ "_comment": "小首领晶背巨躯王的 AI 生成外观（mini-anim2，rift_king01）的来源记录。源 GLB、概念图、发光遮罩都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/hero_rig.py 按 art/ai/mini/rift_king01.json 生成 mini_rift_king.glb（高 / 中画质）和 mini_rift_king_lo.glb（低画质的减面版），骨骼集合同游魂（41 根，标准名），权重取 UniRig 算的蒙皮（hybrid，按标准骨骼名对上；锁骨只认 UniRig 的）；头埋在两肩之间，UniRig 把上胸、斜方肌和背上的晶脊分给了头和脖子，这里把头部方框以外归头 / 脖子的权重挪给 spine_03（往下渐变到 spine_02，weights.reassign），转头时只有探出来的头跟着动；晶脊、王冠、前臂的晶片按 ai3d 的 glow_mask.png 发光；pack-assets 打进 js/assets/mob-mini_rift_king.js（aimini_rift_king_hi / aimini_rift_king_lo，进坠星裂谷时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。",
+ "source": {
+  "name": "mini-rift_king-01",
+  "file": "models/mini-rift_king-01/model.glb",
+  "sha256": "c67402d4f6281551386c26331ba709625406213df226f832ea6a92f1f395d477",
+  "committed": false,
+  "concept_image": {
+   "file": "models/mini-rift_king-01/concept.png",
+   "sha256": "84fa39026aaad061ce35d7f364186595af0a0ea1ba753e60381022d11a959b05",
+   "committed": false,
+   "use": "没有用（只用源 GLB 的反照率）"
+  }
+ },
+ "glow_masks": [
+  {
+   "file": "models/mini-rift_king-01/glow_mask.png",
+   "sha256": "6bcbab88ede6f960a4f605f609b0912c545969ef5fd9c429abad96e1ced01c40",
+   "committed": false,
+   "use": "发光面：面上采样点在遮罩里的平均值 ≥ 0.5"
+  }
+ ],
+ "generation": {
+  "prompt": "full body, standing straight, A-pose, arms held clearly away from the body (about 30-45 degrees), open hands, legs straight and slightly apart, facing the viewer, not crouching, not in a fighting stance, a huge hulking brute giant with adult proportions, massive shoulders and very long thick arms with big fists, a small head sunk low between the shoulders with a heavy brow, a crown of short jagged violet crystals on the head, dusky slate-blue rocky skin (mid-tone, not black), a tall ridge of big angular glowing pale-violet crystals growing out of the upper back and shoulders, a few crystal shards on the forearms, a thick dark leather loincloth with a heavy belt, thick legs with bare stony feet, single creature, symmetric, A-pose or rest pose, plain white background, stylized low-poly toon game character, clean flat colour blocks, soft simple shading, matte, mid-tone colours (not black), original design, no text, no logos, no emblems, no effects, no sparkles, no stars, no background",
+  "negative_prompt": null,
+  "seed": 3521,
+  "text_to_image": {
+   "model": "Z-Image Turbo",
+   "weights": [
+    "z_image_turbo_int8_convrot.safetensors",
+    "qwen_3_4b_fp8_mixed.safetensors",
+    "ae.safetensors"
+   ]
+  },
+  "image_to_3d": {
+   "model": "TRELLIS.2",
+   "weights": [
+    "birefnet.safetensors",
+    "dino_v3_L_naf_fp32.safetensors",
+    "moge_2_vitl_normal_fp16.safetensors",
+    "trellis_2_int8_convrot.safetensors",
+    "trellis_2_shape_vae_bf16.safetensors",
+    "trellis_2_texture_vae_bf16.safetensors"
+   ]
+  },
+  "target_faces": 60000,
+  "texture_size": 1024,
+  "comfyui_version": "0.43.0",
+  "generated_at": "2026-12-02T13:44:35-0800",
+  "comfyui": {
+   "repo": "https://github.com/Comfy-Org/ComfyUI",
+   "release": "v0.43.0 (windows portable, nvidia)",
+   "commit": "426f5eea52a7ece1dd599fff4cb6cd1f352ddd24",
+   "license": "GPL-3.0"
+  },
+  "nodes": "全部是 ComfyUI 内置节点（comfy_extras/nodes_trellis2.py、nodes_bg_removal.py、nodes_mesh_postprocess.py），没有自定义节点",
+  "nvdiffrast": "未安装、未使用",
+  "weight_sources": {
+   "birefnet.safetensors": {
+    "hf": "Comfy-Org/BiRefNet",
+    "rev": "884af709e9b795d89dafbf97f29c8d6a2386f5c6",
+    "base": "ZhengPeng7/BiRefNet",
+    "license": "MIT"
+   },
+   "dino_v3_L_naf_fp32.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "Meta DINOv3 ViT-L（Comfy-Org 转换）",
+    "license": "DINOv3 License (https://ai.meta.com/resources/models-and-libraries/dinov3-license/)"
+   },
+   "moge_2_vitl_normal_fp16.safetensors": {
+    "hf": "Comfy-Org/MoGe",
+    "rev": "1484985258ba7ef45c314144fcf0e90924ffbf44",
+    "base": "Ruicheng MoGe-2 ViT-L（normal 版）",
+    "license": "MIT"
+   },
+   "trellis_2_int8_convrot.safetensors": {
+    "hf": "Comfy-Org/TRELLIS.2",
+    "rev": "430a9d09b2416687018c8fe8edced2ad4858a439",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "trellis_2_shape_vae_bf16.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "trellis_2_texture_vae_bf16.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "z_image_turbo_int8_convrot.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Tongyi-MAI/Z-Image-Turbo",
+    "license": "Apache-2.0"
+   },
+   "qwen_3_4b_fp8_mixed.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Qwen3-4B (Z-Image Turbo 文本编码器)",
+    "license": "Apache-2.0"
+   },
+   "ae.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Z-Image Turbo VAE",
+    "license": "Apache-2.0"
+   }
+  }
+ },
+ "licences": {
+  "outputs": "组件的许可证都不限制生成物（见 cinder-ai-src/README.md 和 game-workspace notes/ai3d/licence-audit.md）；DINOv3 License 要求注明 Built with DINOv3",
+  "tools_only": "ComfyUI GPL-3.0、UniRig 内嵌的 michelangelo GPL-3.0 只在本地当工具跑，不随游戏分发"
+ },
+ "skinning": {
+  "file": "models/mini-rift_king-01/model_rigged.glb",
+  "sha256": "52f8a4259d05b339fac30b26cd29b26a5d1f6a2d260a1ee2fafc8fd20b09b0a2",
+  "committed": false
+ },
+ "processing": {
+  "tool": "art/ai/hero_rig.py + art/ai/hero_fit.py + art/ai/glbw.py",
+  "blender": "5.2.4 LTS",
+  "numpy": "2.3.4",
+  "mode": "hybrid",
+  "spec": {
+   "name": "rift_king01",
+   "source": {
+    "name": "mini-rift_king-01",
+    "file": "model.glb",
+    "sha256": "c67402d4f6281551386c26331ba709625406213df226f832ea6a92f1f395d477"
+   },
+   "rig": "husk",
+   "prefix": "mini_rift_king",
+   "mat": "AIMob",
+   "glow_mat": "AIGlow",
+   "mesh": "ai_mini_rift_king",
+   "lab": "cinder mini-anim2",
+   "tris": {
+    "hi": 3000,
+    "lo": 2000
+   },
+   "regions": {
+    "coat": false
+   },
+   "fist": false,
+   "pack": {
+    "weld": 8
+   },
+   "glow": [
+    {
+     "mask": "glow_mask.png",
+     "set": [
+      90,
+      216,
+      232
+     ]
+    },
+    {
+     "region": "Head",
+     "y": [
+      1.79,
+      2.0
+     ],
+     "set": [
+      90,
+      216,
+      232
+     ]
+    },
+    {
+     "not_region": "Head",
+     "y": [
+      1.62,
+      2.0
+     ],
+     "val": [
+      0.6,
+      1.0
+     ],
+     "sat": 0.2,
+     "set": [
+      90,
+      216,
+      232
+     ]
+    },
+    {
+     "box": [
+      [
+       -0.31,
+       -0.2,
+       0.85,
+       1.0,
+       -0.01,
+       0.09
+      ],
+      [
+       0.14,
+       0.2,
+       0.88,
+       0.97,
+       -0.03,
+       0.05
+      ]
+     ],
+     "set": [
+      90,
+      216,
+      232
+     ]
+    }
+   ],
+   "parts": [],
+   "fit": {
+    "hip_y": 0.36,
+    "shoulder_y": 0.74,
+    "shoulder_z": -0.03,
+    "shoulder_inset": -0.05,
+    "pivots": {
+     "neck_01": [
+      0,
+      1.44,
+      -0.02
+     ],
+     "Head": [
+      0,
+      1.53,
+      0.12
+     ],
+     "head_leaf": [
+      0,
+      1.8,
+      0.14
+     ]
+    }
+   },
+   "weights": {
+    "mode": "hybrid",
+    "glb": "models/mini-rift_king-01/model_rigged.glb",
+    "sha256": "52f8a4259d05b339fac30b26cd29b26a5d1f6a2d260a1ee2fafc8fd20b09b0a2",
+    "strict": [
+     "clavicle_l",
+     "clavicle_r"
+    ],
+    "reassign": {
+     "from": [
+      "Head",
+      "head_leaf",
+      "neck_01"
+     ],
+     "keep": [
+      [
+       -0.085,
+       0.085,
+       0.795,
+       1.02,
+       0.02,
+       0.2
+      ]
+     ],
+     "to": "spine_03",
+     "low": {
+      "bone": "spine_02",
+      "y": [
+       0.6,
+       0.7
+      ]
+     }
+    }
+   },
+   "ship": {
+    "files": {
+     "hi": "mini_rift_king.glb",
+     "lo": "mini_rift_king_lo.glb"
+    },
+    "ids": [
+     "mob-mini_rift_king/aimini_rift_king_hi",
+     "mob-mini_rift_king/aimini_rift_king_lo"
+    ],
+    "provenance": "provenance.json",
+    "comment": "小首领晶背巨躯王的 AI 生成外观（mini-anim2，rift_king01）的来源记录。源 GLB、概念图、发光遮罩都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/hero_rig.py 按 art/ai/mini/rift_king01.json 生成 mini_rift_king.glb（高 / 中画质）和 mini_rift_king_lo.glb（低画质的减面版），骨骼集合同游魂（41 根，标准名），权重取 UniRig 算的蒙皮（hybrid，按标准骨骼名对上；锁骨只认 UniRig 的）；头埋在两肩之间，UniRig 把上胸、斜方肌和背上的晶脊分给了头和脖子，这里把头部方框以外归头 / 脖子的权重挪给 spine_03（往下渐变到 spine_02，weights.reassign），转头时只有探出来的头跟着动；晶脊、王冠、前臂的晶片按 ai3d 的 glow_mask.png 发光；pack-assets 打进 js/assets/mob-mini_rift_king.js（aimini_rift_king_hi / aimini_rift_king_lo，进坠星裂谷时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。"
+   },
+   "resemblance": "a generic hulking crystal-backed brute king with a small sunken head under a crystal crown, long arms with big fists and violet crystal shards along the back and forearms. The prompt names no game or IP; no match seen to a known game character design.",
+   "colour": {
+    "paint": [
+     {
+      "box": [
+       -0.075,
+       0.075,
+       0.38,
+       0.51,
+       0.11,
+       0.21
+      ],
+      "red": [
+       1.5,
+       1.3
+      ]
+     }
+    ],
+    "grade": {
+     "tint": [
+      0.88,
+      0.94,
+      1.06
+     ],
+     "sat": 0.85,
+     "lift": 1.15
+    }
+   }
+  },
+  "shape": null,
+  "fit": {
+   "height": 1.9,
+   "scale": 1.900745,
+   "offset": [
+    0.000245,
+    0.950582,
+    -0.054922
+   ]
+  },
+  "decimate": {
+   "hi": {
+    "target": 3000,
+    "tris": 3000,
+    "ratio": 0.050005,
+    "source_tris": 59994
+   },
+   "lo": {
+    "target": 2000,
+    "tris": 1998,
+    "ratio": 0.033337,
+    "source_tris": 59994
+   }
+  },
+  "weights": {
+   "hi": {
+    "band": 0,
+    "force": 530,
+    "mismatch": 114,
+    "kept": 805,
+    "strict": 16
+   },
+   "lo": {
+    "band": 0,
+    "force": 350,
+    "mismatch": 75,
+    "kept": 527,
+    "strict": 12
+   }
+  },
+  "coat": {
+   "hi": {
+    "faces": 0,
+    "split": 0
+   },
+   "lo": {
+    "faces": 0,
+    "split": 0
+   }
+  },
+  "fist": null
+ },
+ "outputs": {
+  "mini_rift_king.glb": "495391c35f4eddf355f58749ed3c7ac34c3dc19b4951d0cb850ffb31a5970214",
+  "mini_rift_king_lo.glb": "44aa87b95ce524228470ad8e2837d3d1179d84943810fa1afd6777d7e150a425"
+ },
+ "resemblance": "a generic hulking crystal-backed brute king with a small sunken head under a crystal crown, long arms with big fists and violet crystal shards along the back and forearms. The prompt names no game or IP; no match seen to a known game character design.",
+ "not_committed_note": "概念图 concept.png、源 GLB、UniRig 的权重 GLB 只在私有的 cinder-ai-src 里",
+ "ids": [
+  "mob-mini_rift_king/aimini_rift_king_hi",
+  "mob-mini_rift_king/aimini_rift_king_lo"
+ ]
+}

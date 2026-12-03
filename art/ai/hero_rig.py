@@ -343,6 +343,28 @@ def combine(reg, band, kind, auto, mode, st):
     return top or band
 
 
+def reassign_one(w, u, r):
+    """spec.weights.reassign（可选）：UniRig 按空间远近分权重、区域也按高度划，头埋在两肩之间的体型上，上胸 / 斜方肌 / 背脊会归到头和脖子（rift_king）。
+    r = {from: [骨骼…], keep: [[x0, x1, y0, y1, z0, z1], …]（源网格的单位化坐标，和 parts.box 一样）, to: 骨骼, low: {bone, y: [y0, y1]}}：
+    顶点（单位化坐标 u）在 keep 外面的，from 那几根骨骼的权重挪给 to；给了 low 时，y0 以下全给 low.bone、y1 以上全给 to、中间按 smoothstep 分。别的骨骼不动。
+    返回 (新权重, 挪了多少)"""
+    for b in r.get('keep', []):
+        if b[0] <= u[0] <= b[1] and b[2] <= u[1] <= b[3] and b[4] <= u[2] <= b[5]:
+            return w, 0.0
+    src = set(r['from'])
+    m = sum(v for k, v in w.items() if k in src)
+    if m <= 0:
+        return w, 0.0
+    e = {k: v for k, v in w.items() if k not in src}
+    lo = r.get('low')
+    t = 1.0 if not lo else float(smooth((u[1] - lo['y'][0]) / (lo['y'][1] - lo['y'][0])))
+    if t > 0:
+        e[r['to']] = e.get(r['to'], 0.0) + m * t
+    if t < 1:
+        e[lo['bone']] = e.get(lo['bone'], 0.0) + m * (1 - t)
+    return e, m
+
+
 def quant4(w):
     """最多 4 根、量化到 1/255、补差额到最重的那根：返回 [(骨骼, 0–255 整数)]"""
     top = sorted(((k, v) for k, v in w.items() if v > 0), key=lambda kv: (-kv[1], kv[0]))[:4]
@@ -512,6 +534,27 @@ def corner_colours(Vd, Fd, smp, g, fg=None):
     return out
 
 
+def paint_out(Vd, Fd, cc, Wsrc, rules, log, key):
+    """spec.colour.paint（可选）：源贴图上的小瑕疵（rift_king 腰扣上一小块红）按角涂掉。每条 {box: [x0, x1, y0, y1, z0, z1]（源网格的单位化坐标，和 parts.box 一样）,
+    red: [r/g, r/b]}：角在 box 里、红通道比绿 / 蓝高出这两个倍数的，换成同一个 box 里其余角颜色的中位数（逐通道）"""
+    lo, hi = Wsrc.min(axis=0), Wsrc.max(axis=0)
+    U = (Vd - [0.5 * (lo[0] + hi[0]), lo[1], 0.5 * (lo[2] + hi[2])]) / (hi[1] - lo[1])
+    n = 0
+    for r in rules:
+        b = r['box']
+        ib = (U[:, 0] >= b[0]) & (U[:, 0] <= b[1]) & (U[:, 1] >= b[2]) & (U[:, 1] <= b[3]) & (U[:, 2] >= b[4]) & (U[:, 2] <= b[5])
+        inb = ib[Fd]
+        rg, rb = r.get('red', [1.5, 1.3])
+        red = (cc[..., 0] > rg * cc[..., 1]) & (cc[..., 0] > rb * cc[..., 2]) & inb
+        ok = inb & ~red
+        if not red.any() or not ok.any():
+            continue
+        cc[red] = np.median(cc[ok], axis=0)
+        n += int(red.sum())
+    log.setdefault('paint', {})[key] = n
+    return cc
+
+
 def weld_corners(Fd, cc, tol, sel=None):
     """一角一色的顶点：同一个位置上颜色差不超过 tol（0–255 的通道差）的角并成一个顶点（颜色取平均，量化到 8 位）。
     sel：只处理这些面（发光面 / 本体分开导出）。返回 (每个新顶点的原位置序号, 颜色 0–1, 每个面三个角的新顶点序号)"""
@@ -610,6 +653,15 @@ def glow_faces(Vd, Fd, cc, FR, spec, log, key, smp=None):
             m &= (HSV[:, 2] >= r['val'][0]) & (HSV[:, 2] <= r['val'][1])
         if 'y' in r:
             m &= (cy >= r['y'][0]) & (cy <= r['y'][1])
+        if 'box' in r:
+            # box：[[x0, x1, y0, y1, z0, z1], …]，面重心落在其中一个里（减面后网格的单位化坐标：脚底 y = 0、身高 1、x / z 以包围盒为中心）。
+            # 颜色和身子一样、只能按位置挑的件用（rift_king 左肩那两根灰晶）
+            vlo, vhi = Vd.min(axis=0), Vd.max(axis=0)
+            U = (Vd[Fd].mean(axis=1) - [0.5 * (vlo[0] + vhi[0]), vlo[1], 0.5 * (vlo[2] + vhi[2])]) / (vhi[1] - vlo[1])
+            ib = np.zeros(len(Fd), dtype=bool)
+            for b in r['box']:
+                ib |= (U[:, 0] >= b[0]) & (U[:, 0] <= b[1]) & (U[:, 1] >= b[2]) & (U[:, 1] <= b[3]) & (U[:, 2] >= b[4]) & (U[:, 2] <= b[5])
+            m &= ib
         if r.get('darkest') and m.any():
             idx = np.where(m)[0]
             keep = idx[np.argsort(HSV[idx, 2], kind='stable')[:max(1, int(round(r['darkest'] * len(idx))))]]
@@ -805,6 +857,13 @@ def build_lod(key, target, Wsrc, WF, f, regs, bands, kinds, auto_src, mode, smp,
     st = dict(band=0, force=0, mismatch=0, kept=0)
     VW = []
     VR = []
+    RE = spec.get('weights', {}).get('reassign')
+    if RE:
+        # 单位化坐标（hf.unit_frame）：焊接后的源网格是源 GLB 等比缩放、平移过来的，按它的包围盒算和按源 GLB 算是同一套
+        ulo, uhi = Wsrc.min(axis=0), Wsrc.max(axis=0)
+        uc = np.array([0.5 * (ulo[0] + uhi[0]), ulo[1], 0.5 * (ulo[2] + uhi[2])])
+        uh = uhi[1] - ulo[1]
+        rst = dict(verts=0, weight=0.0)
 
     def bary(G, Fx, tree, p):
         loc, nrm, fi, d = tree.find_nearest(Vector(p))
@@ -847,9 +906,17 @@ def build_lod(key, target, Wsrc, WF, f, regs, bands, kinds, auto_src, mode, smp,
             VW.append(quant4({'thigh_' + sd: c, 'pelvis': 1 - c}))
             st['force'] += 1
         else:
-            VW.append(quant4(combine(reg, band, kind, auto, mode, st)))
+            w = combine(reg, band, kind, auto, mode, st)
+            if RE:
+                w, mv = reassign_one(w, (np.asarray(p) - uc) / uh, RE)
+                if mv > 0:
+                    rst['verts'] += 1
+                    rst['weight'] += mv
+            VW.append(quant4(w))
         VR.append(reg)
     log.setdefault('weights', {})[key] = st
+    if RE:
+        log.setdefault('reassign', {})[key] = dict(verts=rst['verts'], weight=round(rst['weight'], 3))
     for (p_, Gp, Fp), tg in zip(pgeo, ptg):
         Vp, Fq = decimate(Gp, Fp, tg, log, key + '_' + p_['name'], p_.get('remesh'), fill=True)
         base = len(Vd)
@@ -861,6 +928,8 @@ def build_lod(key, target, Wsrc, WF, f, regs, bands, kinds, auto_src, mode, smp,
     crg = spec.get('colour', {}).get('regions', {})  # 区域调色：{区域名或前缀*: grade}，先写的先匹配
     fg = [next((g_ for rr, g_ in crg.items() if _rmatch(FR[i], rr)), None) for i in range(len(Fd))] if crg else None
     cc = corner_colours(Vd, Fd, smp, spec.get('colour', {}).get('grade', {}), fg)
+    if spec.get('colour', {}).get('paint'):
+        cc = paint_out(Vd, Fd, cc, Wsrc, spec['colour']['paint'], log, key)
     gmask = glow_faces(Vd, Fd, cc, FR, spec, log, key, smp)
     # 刚性件的摆放修正（parts[i].turn：{pivot: 骨骼名或 [x, y, z] 米, rx, ry（度）, scale}）：颜色按原位置取好以后再挪，
     # 背篓往后仰、缩一点，兜帽在游戏镜头里才露得出来

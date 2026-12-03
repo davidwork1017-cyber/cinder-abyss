@@ -1,0 +1,70 @@
+{
+ "name": "rift_mirror01",
+ "source": {
+  "name": "mini-rift_mirror-01",
+  "file": "model.glb",
+  "sha256": "99b82891cf9747b1c6dbeb592f471bc199034c2dc9847d9bf339553746eeb223"
+ },
+ "rig": "husk",
+ "prefix": "mini_rift_mirror",
+ "mat": "AIMob",
+ "glow_mat": "AIGlow",
+ "mesh": "ai_mini_rift_mirror",
+ "lab": "cinder mini-anim2",
+ "tris": {
+  "hi": 3000,
+  "lo": 2000
+ },
+ "regions": {
+  "coat": false
+ },
+ "fist": false,
+ "pack": {
+  "weld": 8
+ },
+ "parts": [],
+ "fit": {
+  "gap_band": [
+   0.54,
+   0.58
+  ],
+  "gap_l": [
+   0.2,
+   0.265
+  ],
+  "gap_r": [
+   0.2,
+   0.265
+  ],
+  "leg_x": [
+   0.004,
+   0.14
+  ],
+  "leg_z": [
+   -0.07,
+   0.2
+  ]
+ },
+ "weights": {
+  "mode": "hybrid",
+  "glb": "models/mini-rift_mirror-01/model_rigged.glb",
+  "sha256": "51382f41f16900cc93e68b5f3f427453265d30f12a05a897ae1413ad8012fb44",
+  "strict": [
+   "clavicle_l",
+   "clavicle_r"
+  ]
+ },
+ "ship": {
+  "files": {
+   "hi": "mini_rift_mirror.glb",
+   "lo": "mini_rift_mirror_lo.glb"
+  },
+  "ids": [
+   "mob-mini_rift_mirror/aimini_rift_mirror_hi",
+   "mob-mini_rift_mirror/aimini_rift_mirror_lo"
+  ],
+  "provenance": "provenance.json",
+  "comment": "小首领碎镜隙影的 AI 生成外观（mini-anim2，rift_mirror01）的来源记录。源 GLB、概念图都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/hero_rig.py 按 art/ai/mini/rift_mirror01.json 生成 mini_rift_mirror.glb（高 / 中画质）和 mini_rift_mirror_lo.glb（低画质的减面版），骨骼集合同游魂（41 根，标准名），权重取 UniRig 算的蒙皮（hybrid，按标准骨骼名对上；锁骨只认 UniRig 的）；披风是身体的一部分（跟上身走），腿的取点只在披风里面（leg_x / leg_z）；没有发光面；pack-assets 打进 js/assets/mob-mini_rift_mirror.js（aimini_rift_mirror_hi / aimini_rift_mirror_lo，进坠星裂谷时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。"
+ },
+ "resemblance": "a generic tall slender wraith built from flat silver-violet mirror shards with a cape and a faceless shard head. The prompt names no game or IP; no match seen to a known game character design."
+}

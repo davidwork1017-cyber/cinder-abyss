@@ -270,7 +270,8 @@
           "#f6a443"
         ]
       ],
-      "keyFrac": 0.08
+      "keyFrac": 0.15,
+      "keyTint": 0.25
     },
     "rift_hunter": {},
     "rift_mirror": {},

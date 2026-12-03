@@ -1,0 +1,547 @@
+{
+ "_comment": "小首领老蠕虫的 AI 生成外观（mini-anim2，abyss_worm08）的来源记录。源 GLB、概念图、发光遮罩都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；源网格盘成往上绕的坡道，导入时按脚本压平（flattened by script，spec 的 flatten：每个顶点按到身体中线的弧长往下挪到贴地的高度，脖子那一段渐变回原高度，头不动）；art/ai/creature_rig.py 按 art/ai/mini/abyss_worm08.json 生成 mini_abyss_worm.glb（高 / 中画质）和 mini_abyss_worm_lo.glb（低画质），骨骼同熔岩蠕虫，权重是脚本算的（到骨段的距离，不用 UniRig），头只归 Head、头底下那圈身体不归头；发光按 ai3d 的 glow_mask.png；pack-assets 打进 js/assets/mob-mini_abyss_worm.js（进烬渊深处时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。",
+ "source": {
+  "name": "mini-abyss_worm-08",
+  "file": "models/mini-abyss_worm-08/model.glb",
+  "sha256": "3f87b982cf036b9c70d70e205fb7080029fa8b44621d9a94f8867049e4fe7a25",
+  "committed": false,
+  "concept_image": {
+   "file": "models/mini-abyss_worm-08/concept.png",
+   "sha256": "4f4087f9534efad1ea2fec2e8e652999fa117a68ff9acb7198fe0ee906274ac8",
+   "committed": false,
+   "use": "没有用（只用源 GLB 的反照率）"
+  }
+ },
+ "glow_masks": [
+  {
+   "file": "models/mini-abyss_worm-08/glow_mask.png",
+   "sha256": "c303c6532dde63e4774adb3e6924ace94113c274f77fd9bfbdf9e7cbe5d8d759",
+   "committed": false,
+   "use": "发光面：面上采样点在遮罩里的平均值 ≥ 0.5"
+  }
+ ],
+ "generation": {
+  "prompt": "Stylized low-poly toon game boss creature seen from a high three-quarter top-down camera, looking down at the ground from above, a single colossal ancient segmented worm, original design, the whole long body lies flat on the ground in one gentle curve running diagonally across the image from the lower left to the upper right, so the full length of the body is visible from above, one continuous body that never crosses, loops or doubles back, the head end at the upper right raised a little off the ground, the tail end at the lower left tapering to a curved rock hook, plain white background. About twelve massive thick ring segments covered with big cracked angular basalt plates in dark charcoal grey with lighter grey edges (not black), a row of jagged rock spikes along the back, bright orange molten glow in the cracks and between the rings. A huge blunt armoured head with a wide open round maw ringed by short stubby rock teeth, the inside of the mouth glowing bright orange like molten lava, no eyes, no legs. Chunky solid shapes, strong simple silhouette. Matte, clean flat colour blocks, soft simple shading, mid-tone colours (not black), no text, no logos, no emblems, no effects, no lava splashes, no sparks, no shadow on the ground, no rider, no background.",
+  "negative_prompt": null,
+  "seed": 3465,
+  "text_to_image": {
+   "model": "Z-Image Turbo",
+   "weights": [
+    "z_image_turbo_int8_convrot.safetensors",
+    "qwen_3_4b_fp8_mixed.safetensors",
+    "ae.safetensors"
+   ]
+  },
+  "image_to_3d": {
+   "model": "TRELLIS.2",
+   "weights": [
+    "birefnet.safetensors",
+    "dino_v3_L_naf_fp32.safetensors",
+    "moge_2_vitl_normal_fp16.safetensors",
+    "trellis_2_int8_convrot.safetensors",
+    "trellis_2_shape_vae_bf16.safetensors",
+    "trellis_2_texture_vae_bf16.safetensors"
+   ]
+  },
+  "target_faces": 60000,
+  "texture_size": 1024,
+  "comfyui_version": "0.43.0",
+  "generated_at": "2026-12-02T14:38:47-0800",
+  "comfyui": {
+   "repo": "https://github.com/Comfy-Org/ComfyUI",
+   "release": "v0.43.0 (windows portable, nvidia)",
+   "commit": "426f5eea52a7ece1dd599fff4cb6cd1f352ddd24",
+   "license": "GPL-3.0"
+  },
+  "nodes": "全部是 ComfyUI 内置节点（comfy_extras/nodes_trellis2.py、nodes_bg_removal.py、nodes_mesh_postprocess.py），没有自定义节点",
+  "nvdiffrast": "未安装、未使用",
+  "weight_sources": {
+   "birefnet.safetensors": {
+    "hf": "Comfy-Org/BiRefNet",
+    "rev": "884af709e9b795d89dafbf97f29c8d6a2386f5c6",
+    "base": "ZhengPeng7/BiRefNet",
+    "license": "MIT"
+   },
+   "dino_v3_L_naf_fp32.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "Meta DINOv3 ViT-L（Comfy-Org 转换）",
+    "license": "DINOv3 License (https://ai.meta.com/resources/models-and-libraries/dinov3-license/)"
+   },
+   "moge_2_vitl_normal_fp16.safetensors": {
+    "hf": "Comfy-Org/MoGe",
+    "rev": "1484985258ba7ef45c314144fcf0e90924ffbf44",
+    "base": "Ruicheng MoGe-2 ViT-L（normal 版）",
+    "license": "MIT"
+   },
+   "trellis_2_int8_convrot.safetensors": {
+    "hf": "Comfy-Org/TRELLIS.2",
+    "rev": "430a9d09b2416687018c8fe8edced2ad4858a439",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "trellis_2_shape_vae_bf16.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "trellis_2_texture_vae_bf16.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "z_image_turbo_int8_convrot.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Tongyi-MAI/Z-Image-Turbo",
+    "license": "Apache-2.0"
+   },
+   "qwen_3_4b_fp8_mixed.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Qwen3-4B (Z-Image Turbo 文本编码器)",
+    "license": "Apache-2.0"
+   },
+   "ae.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Z-Image Turbo VAE",
+    "license": "Apache-2.0"
+   }
+  }
+ },
+ "licences": {
+  "outputs": "组件的许可证都不限制生成物（见 cinder-ai-src/README.md 和 game-workspace notes/ai3d/licence-audit.md）；DINOv3 License 要求注明 Built with DINOv3",
+  "tools_only": "ComfyUI GPL-3.0、UniRig 内嵌的 michelangelo GPL-3.0 只在本地当工具跑，不随游戏分发"
+ },
+ "skinning": "脚本权重：到骨段的距离（每根骨骼只管 mask 里的那一块），不用 UniRig",
+ "processing": {
+  "tool": "art/ai/creature_rig.py + art/ai/hero_rig.py（减面、取色、发光面）+ art/ai/glbw.py",
+  "blender": "5.2.4 LTS",
+  "numpy": "2.3.4",
+  "spec": {
+   "name": "abyss_worm08",
+   "source": {
+    "name": "mini-abyss_worm-08",
+    "file": "model.glb",
+    "sha256": "3f87b982cf036b9c70d70e205fb7080029fa8b44621d9a94f8867049e4fe7a25"
+   },
+   "mat": "AIMob",
+   "glow_mat": "AIGlow",
+   "mesh": "ai_mini_abyss_worm",
+   "lab": "cinder mini-anim2",
+   "height": 1.5,
+   "yaw": 90,
+   "tris": {
+    "hi": 2800,
+    "lo": 1900
+   },
+   "flatten": {
+    "path": [
+     [
+      "tailtip",
+      [
+       -0.648,
+       0.089,
+       0.533
+      ]
+     ],
+     [
+      "tail_03",
+      [
+       -0.284,
+       0.167,
+       0.602
+      ]
+     ],
+     [
+      "tail_02",
+      [
+       0.226,
+       0.192,
+       0.622
+      ]
+     ],
+     [
+      "tail_01",
+      [
+       0.361,
+       0.361,
+       0.235
+      ]
+     ],
+     [
+      "pelvis",
+      [
+       -0.075,
+       0.441,
+       -0.004
+      ]
+     ],
+     [
+      "spine_01",
+      [
+       -0.413,
+       0.56,
+       -0.362
+      ]
+     ],
+     [
+      "spine_02",
+      [
+       -0.042,
+       0.664,
+       -0.671
+      ]
+     ],
+     [
+      "spine_03",
+      [
+       0.408,
+       0.682,
+       -0.578
+      ]
+     ],
+     [
+      "neck_01",
+      [
+       0.652,
+       0.73,
+       -0.228
+      ]
+     ],
+     [
+      "Head",
+      [
+       0.614,
+       0.832,
+       0.131
+      ]
+     ],
+     [
+      "headtip",
+      [
+       0.601,
+       0.555,
+       0.331
+      ]
+     ]
+    ],
+    "head": {
+     "box": [
+      0.35,
+      0.8,
+      0.5,
+      1.01,
+      -0.3,
+      0.5
+     ],
+     "from": "neck_01",
+     "keep": "Head"
+    },
+    "ease": 0.22
+   },
+   "bones": [
+    [
+     "origin",
+     null,
+     [
+      0,
+      0,
+      0
+     ],
+     {
+      "mask": [
+       [
+        9,
+        9,
+        9,
+        9,
+        9,
+        9
+       ]
+      ],
+      "flat": false
+     }
+    ],
+    [
+     "pelvis",
+     "origin",
+     [
+      -0.075,
+      0.441,
+      -0.004
+     ],
+     {
+      "tail": [
+       0.361,
+       0.361,
+       0.235
+      ],
+      "mask": [
+       [
+        -2,
+        2,
+        -1,
+        0.45,
+        -2,
+        2
+       ]
+      ]
+     }
+    ],
+    [
+     "spine_01",
+     "pelvis",
+     [
+      -0.413,
+      0.56,
+      -0.362
+     ],
+     {
+      "mask": [
+       [
+        -2,
+        2,
+        -1,
+        0.45,
+        -2,
+        2
+       ]
+      ]
+     }
+    ],
+    [
+     "spine_02",
+     "spine_01",
+     [
+      -0.042,
+      0.664,
+      -0.671
+     ]
+    ],
+    [
+     "spine_03",
+     "spine_02",
+     [
+      0.408,
+      0.682,
+      -0.578
+     ]
+    ],
+    [
+     "neck_01",
+     "spine_03",
+     [
+      0.652,
+      0.73,
+      -0.228
+     ]
+    ],
+    [
+     "Head",
+     "neck_01",
+     [
+      0.614,
+      0.832,
+      0.131
+     ],
+     {
+      "tail": [
+       0.601,
+       0.555,
+       0.331
+      ],
+      "mask": [
+       [
+        0.35,
+        0.8,
+        0.54,
+        1.2,
+        -0.3,
+        0.5
+       ]
+      ]
+     }
+    ],
+    [
+     "tail_01",
+     "pelvis",
+     [
+      0.361,
+      0.361,
+      0.235
+     ],
+     {
+      "mask": [
+       [
+        -2,
+        2,
+        -1,
+        0.45,
+        -2,
+        2
+       ]
+      ]
+     }
+    ],
+    [
+     "tail_02",
+     "tail_01",
+     [
+      0.226,
+      0.192,
+      0.622
+     ],
+     {
+      "mask": [
+       [
+        -2,
+        2,
+        -1,
+        0.45,
+        -2,
+        2
+       ]
+      ]
+     }
+    ],
+    [
+     "tail_03",
+     "tail_02",
+     [
+      -0.284,
+      0.167,
+      0.602
+     ],
+     {
+      "tail": [
+       -0.648,
+       0.089,
+       0.533
+      ]
+     }
+    ]
+   ],
+   "skin": {
+    "power": 4,
+    "top": 3
+   },
+   "colour": {
+    "grade": {
+     "lift": 1.25
+    }
+   },
+   "glow": [
+    {
+     "mask": "glow_mask.png"
+    }
+   ],
+   "ship": {
+    "files": {
+     "hi": "mini_abyss_worm.glb",
+     "lo": "mini_abyss_worm_lo.glb"
+    },
+    "ids": [
+     "mob-mini_abyss_worm/aimini_abyss_worm_hi",
+     "mob-mini_abyss_worm/aimini_abyss_worm_lo"
+    ],
+    "provenance": "provenance.json",
+    "comment": "小首领老蠕虫的 AI 生成外观（mini-anim2，abyss_worm08）的来源记录。源 GLB、概念图、发光遮罩都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；源网格盘成往上绕的坡道，导入时按脚本压平（flattened by script，spec 的 flatten：每个顶点按到身体中线的弧长往下挪到贴地的高度，脖子那一段渐变回原高度，头不动）；art/ai/creature_rig.py 按 art/ai/mini/abyss_worm08.json 生成 mini_abyss_worm.glb（高 / 中画质）和 mini_abyss_worm_lo.glb（低画质），骨骼同熔岩蠕虫，权重是脚本算的（到骨段的距离，不用 UniRig），头只归 Head、头底下那圈身体不归头；发光按 ai3d 的 glow_mask.png；pack-assets 打进 js/assets/mob-mini_abyss_worm.js（进烬渊深处时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。"
+   },
+   "resemblance": "a generic giant armour-plated segmented worm with spiked ridges and a toothed serpent-like head raised above its coiled body. The prompt names no game or IP; no match seen to a known game creature design."
+  },
+  "bones": {
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "pelvis": [
+    -0.075,
+    0.1708,
+    -0.004
+   ],
+   "spine_01": [
+    -0.413,
+    0.157,
+    -0.362
+   ],
+   "spine_02": [
+    -0.042,
+    0.162,
+    -0.671
+   ],
+   "spine_03": [
+    0.408,
+    0.2066,
+    -0.578
+   ],
+   "neck_01": [
+    0.652,
+    0.5788,
+    -0.228
+   ],
+   "Head": [
+    0.614,
+    0.879,
+    0.131
+   ],
+   "tail_01": [
+    0.361,
+    0.1853,
+    0.235
+   ],
+   "tail_02": [
+    0.226,
+    0.171,
+    0.622
+   ],
+   "tail_03": [
+    -0.284,
+    0.178,
+    0.602
+   ]
+  },
+  "decimate": {
+   "hi": {
+    "target": 2800,
+    "tris": 2800,
+    "ratio": 0.046671,
+    "source_tris": 59994
+   },
+   "lo": {
+    "target": 1900,
+    "tris": 1900,
+    "ratio": 0.03167,
+    "source_tris": 59994
+   }
+  },
+  "glow": {
+   "hi": {
+    "faces": 134,
+    "per_rule": [
+     134
+    ]
+   },
+   "lo": {
+    "faces": 77,
+    "per_rule": [
+     77
+    ]
+   }
+  }
+ },
+ "outputs": {
+  "mini_abyss_worm.glb": "0a579915edc52166f08282a0d3db541e7882d39b250312d2c928ec30ddfcdf61",
+  "mini_abyss_worm_lo.glb": "a7e432c169bdacda4ef58316d8813ddf9dcad51299938df9e4c387973acd8899"
+ },
+ "resemblance": "a generic giant armour-plated segmented worm with spiked ridges and a toothed serpent-like head raised above its coiled body. The prompt names no game or IP; no match seen to a known game creature design.",
+ "not_committed_note": "概念图 concept.png、源 GLB、UniRig 的权重 GLB 只在私有的 cinder-ai-src 里",
+ "ids": [
+  "mob-mini_abyss_worm/aimini_abyss_worm_hi",
+  "mob-mini_abyss_worm/aimini_abyss_worm_lo"
+ ]
+}

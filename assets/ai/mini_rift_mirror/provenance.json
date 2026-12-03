@@ -1,0 +1,253 @@
+{
+ "_comment": "小首领碎镜隙影的 AI 生成外观（mini-anim2，rift_mirror01）的来源记录。源 GLB、概念图都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/hero_rig.py 按 art/ai/mini/rift_mirror01.json 生成 mini_rift_mirror.glb（高 / 中画质）和 mini_rift_mirror_lo.glb（低画质的减面版），骨骼集合同游魂（41 根，标准名），权重取 UniRig 算的蒙皮（hybrid，按标准骨骼名对上；锁骨只认 UniRig 的）；披风是身体的一部分（跟上身走），腿的取点只在披风里面（leg_x / leg_z）；没有发光面；pack-assets 打进 js/assets/mob-mini_rift_mirror.js（aimini_rift_mirror_hi / aimini_rift_mirror_lo，进坠星裂谷时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。",
+ "source": {
+  "name": "mini-rift_mirror-01",
+  "file": "models/mini-rift_mirror-01/model.glb",
+  "sha256": "99b82891cf9747b1c6dbeb592f471bc199034c2dc9847d9bf339553746eeb223",
+  "committed": false,
+  "concept_image": {
+   "file": "models/mini-rift_mirror-01/concept.png",
+   "sha256": "081dccac48257d0ec83fe402d74f3eebf0c2af801f34882b52525e6795f2dda9",
+   "committed": false,
+   "use": "没有用（只用源 GLB 的反照率）"
+  }
+ },
+ "generation": {
+  "prompt": "full body, standing straight, A-pose, arms held clearly away from the body (about 30-45 degrees), open clawed hands, legs straight and slightly apart, facing the viewer, not crouching, not in a fighting stance, a tall slender wraith-like humanoid with adult human proportions and a small head, its whole body built from many large flat angular shards of pale silver-violet mirror glass fitted together like broken armour plates, with thin dark violet gaps between the shards, a smooth featureless faceted mirror-shard face with two small glowing violet eye slits, a tattered short cape of dark indigo cloth from the shoulders, long thin shard fingers, single creature, symmetric, A-pose or rest pose, plain white background, stylized low-poly toon game character, clean flat colour blocks, soft simple shading, matte, mid-tone colours (not black), original design, no text, no logos, no emblems, no effects, no sparkles, no reflections of other things, no background",
+  "negative_prompt": null,
+  "seed": 3512,
+  "text_to_image": {
+   "model": "Z-Image Turbo",
+   "weights": [
+    "z_image_turbo_int8_convrot.safetensors",
+    "qwen_3_4b_fp8_mixed.safetensors",
+    "ae.safetensors"
+   ]
+  },
+  "image_to_3d": {
+   "model": "TRELLIS.2",
+   "weights": [
+    "birefnet.safetensors",
+    "dino_v3_L_naf_fp32.safetensors",
+    "moge_2_vitl_normal_fp16.safetensors",
+    "trellis_2_int8_convrot.safetensors",
+    "trellis_2_shape_vae_bf16.safetensors",
+    "trellis_2_texture_vae_bf16.safetensors"
+   ]
+  },
+  "target_faces": 60000,
+  "texture_size": 1024,
+  "comfyui_version": "0.43.0",
+  "generated_at": "2026-12-02T13:40:53-0800",
+  "comfyui": {
+   "repo": "https://github.com/Comfy-Org/ComfyUI",
+   "release": "v0.43.0 (windows portable, nvidia)",
+   "commit": "426f5eea52a7ece1dd599fff4cb6cd1f352ddd24",
+   "license": "GPL-3.0"
+  },
+  "nodes": "全部是 ComfyUI 内置节点（comfy_extras/nodes_trellis2.py、nodes_bg_removal.py、nodes_mesh_postprocess.py），没有自定义节点",
+  "nvdiffrast": "未安装、未使用",
+  "weight_sources": {
+   "birefnet.safetensors": {
+    "hf": "Comfy-Org/BiRefNet",
+    "rev": "884af709e9b795d89dafbf97f29c8d6a2386f5c6",
+    "base": "ZhengPeng7/BiRefNet",
+    "license": "MIT"
+   },
+   "dino_v3_L_naf_fp32.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "Meta DINOv3 ViT-L（Comfy-Org 转换）",
+    "license": "DINOv3 License (https://ai.meta.com/resources/models-and-libraries/dinov3-license/)"
+   },
+   "moge_2_vitl_normal_fp16.safetensors": {
+    "hf": "Comfy-Org/MoGe",
+    "rev": "1484985258ba7ef45c314144fcf0e90924ffbf44",
+    "base": "Ruicheng MoGe-2 ViT-L（normal 版）",
+    "license": "MIT"
+   },
+   "trellis_2_int8_convrot.safetensors": {
+    "hf": "Comfy-Org/TRELLIS.2",
+    "rev": "430a9d09b2416687018c8fe8edced2ad4858a439",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "trellis_2_shape_vae_bf16.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "trellis_2_texture_vae_bf16.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "z_image_turbo_int8_convrot.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Tongyi-MAI/Z-Image-Turbo",
+    "license": "Apache-2.0"
+   },
+   "qwen_3_4b_fp8_mixed.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Qwen3-4B (Z-Image Turbo 文本编码器)",
+    "license": "Apache-2.0"
+   },
+   "ae.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Z-Image Turbo VAE",
+    "license": "Apache-2.0"
+   }
+  }
+ },
+ "licences": {
+  "outputs": "组件的许可证都不限制生成物（见 cinder-ai-src/README.md 和 game-workspace notes/ai3d/licence-audit.md）；DINOv3 License 要求注明 Built with DINOv3",
+  "tools_only": "ComfyUI GPL-3.0、UniRig 内嵌的 michelangelo GPL-3.0 只在本地当工具跑，不随游戏分发"
+ },
+ "skinning": {
+  "file": "models/mini-rift_mirror-01/model_rigged.glb",
+  "sha256": "51382f41f16900cc93e68b5f3f427453265d30f12a05a897ae1413ad8012fb44",
+  "committed": false
+ },
+ "processing": {
+  "tool": "art/ai/hero_rig.py + art/ai/hero_fit.py + art/ai/glbw.py",
+  "blender": "5.2.4 LTS",
+  "numpy": "2.3.4",
+  "mode": "hybrid",
+  "spec": {
+   "name": "rift_mirror01",
+   "source": {
+    "name": "mini-rift_mirror-01",
+    "file": "model.glb",
+    "sha256": "99b82891cf9747b1c6dbeb592f471bc199034c2dc9847d9bf339553746eeb223"
+   },
+   "rig": "husk",
+   "prefix": "mini_rift_mirror",
+   "mat": "AIMob",
+   "glow_mat": "AIGlow",
+   "mesh": "ai_mini_rift_mirror",
+   "lab": "cinder mini-anim2",
+   "tris": {
+    "hi": 3000,
+    "lo": 2000
+   },
+   "regions": {
+    "coat": false
+   },
+   "fist": false,
+   "pack": {
+    "weld": 8
+   },
+   "parts": [],
+   "fit": {
+    "gap_band": [
+     0.54,
+     0.58
+    ],
+    "gap_l": [
+     0.2,
+     0.265
+    ],
+    "gap_r": [
+     0.2,
+     0.265
+    ],
+    "leg_x": [
+     0.004,
+     0.14
+    ],
+    "leg_z": [
+     -0.07,
+     0.2
+    ]
+   },
+   "weights": {
+    "mode": "hybrid",
+    "glb": "models/mini-rift_mirror-01/model_rigged.glb",
+    "sha256": "51382f41f16900cc93e68b5f3f427453265d30f12a05a897ae1413ad8012fb44",
+    "strict": [
+     "clavicle_l",
+     "clavicle_r"
+    ]
+   },
+   "ship": {
+    "files": {
+     "hi": "mini_rift_mirror.glb",
+     "lo": "mini_rift_mirror_lo.glb"
+    },
+    "ids": [
+     "mob-mini_rift_mirror/aimini_rift_mirror_hi",
+     "mob-mini_rift_mirror/aimini_rift_mirror_lo"
+    ],
+    "provenance": "provenance.json",
+    "comment": "小首领碎镜隙影的 AI 生成外观（mini-anim2，rift_mirror01）的来源记录。源 GLB、概念图都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/hero_rig.py 按 art/ai/mini/rift_mirror01.json 生成 mini_rift_mirror.glb（高 / 中画质）和 mini_rift_mirror_lo.glb（低画质的减面版），骨骼集合同游魂（41 根，标准名），权重取 UniRig 算的蒙皮（hybrid，按标准骨骼名对上；锁骨只认 UniRig 的）；披风是身体的一部分（跟上身走），腿的取点只在披风里面（leg_x / leg_z）；没有发光面；pack-assets 打进 js/assets/mob-mini_rift_mirror.js（aimini_rift_mirror_hi / aimini_rift_mirror_lo，进坠星裂谷时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。"
+   },
+   "resemblance": "a generic tall slender wraith built from flat silver-violet mirror shards with a cape and a faceless shard head. The prompt names no game or IP; no match seen to a known game character design."
+  },
+  "shape": null,
+  "fit": {
+   "height": 1.9,
+   "scale": 1.898663,
+   "offset": [
+    0.00028,
+    0.950719,
+    -0.054265
+   ]
+  },
+  "decimate": {
+   "hi": {
+    "target": 3000,
+    "tris": 3000,
+    "ratio": 0.050002,
+    "source_tris": 59998
+   },
+   "lo": {
+    "target": 2000,
+    "tris": 2000,
+    "ratio": 0.033334,
+    "source_tris": 59998
+   }
+  },
+  "weights": {
+   "hi": {
+    "band": 0,
+    "force": 555,
+    "mismatch": 253,
+    "kept": 606,
+    "strict": 82
+   },
+   "lo": {
+    "band": 0,
+    "force": 374,
+    "mismatch": 172,
+    "kept": 403,
+    "strict": 47
+   }
+  },
+  "coat": {
+   "hi": {
+    "faces": 0,
+    "split": 0
+   },
+   "lo": {
+    "faces": 0,
+    "split": 0
+   }
+  },
+  "fist": null
+ },
+ "outputs": {
+  "mini_rift_mirror.glb": "2e1ebb051cf2e06c4c56bc1c68297b0d52d31c1de449523c2350b291a5a7cea4",
+  "mini_rift_mirror_lo.glb": "a1b2b1103097a1dd4011d7953249d8c7fe55d818b656c046d90f5639c7e52761"
+ },
+ "resemblance": "a generic tall slender wraith built from flat silver-violet mirror shards with a cape and a faceless shard head. The prompt names no game or IP; no match seen to a known game character design.",
+ "not_committed_note": "概念图 concept.png、源 GLB、UniRig 的权重 GLB 只在私有的 cinder-ai-src 里",
+ "ids": [
+  "mob-mini_rift_mirror/aimini_rift_mirror_hi",
+  "mob-mini_rift_mirror/aimini_rift_mirror_lo"
+ ]
+}
