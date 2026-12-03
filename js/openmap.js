@@ -77,7 +77,10 @@
     wallgate: { cross: 'gate', smooth: false, mat: () => MAT.WALL, line: (B, pts, hw) => ({ kind: 'swall', pts, hw, gate: true }) },
     // abyss（p2-abyss）：深渊（VOID：挡人不挡子弹），石桥过；flank 把桥两边补齐成直的桥面。线记成 feat chasm（外观由各区画），rift 也用它
     void: { cross: 'bridge', flank: true, mat: () => MAT.VOID, line: (B, pts, hw, n) => ({ kind: 'chasm', pts, hw, n }) },
-    // rift（P2）
+    // 坠星裂谷（p2-rift）：水晶墙（WALL，挡人挡子弹）。crystal 开 2–3 个口子（过点记 feat bridge）；crystalgate 只有一个关口（feat pass）。
+    // 线记成 feat xwall（外观由 world.js 的 rift.openDress 沿线摆晶簇）。星裂用上面烬渊的 void
+    crystal: { cross: 'bridge', mat: () => MAT.WALL, line: (B, pts, hw) => ({ kind: 'xwall', pts, hw }) },
+    crystalgate: { cross: 'gate', mat: () => MAT.WALL, line: (B, pts, hw) => ({ kind: 'xwall', pts, hw, gate: true }) },
   };
   W.openBarKinds = BAR_KINDS;
   // 材质的配置值（cfg.outside / cfg.jagMat）：写 MAT 的名字（'WATER'）或数字都行；没写用 d
