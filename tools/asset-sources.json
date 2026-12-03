@@ -66,6 +66,7 @@
     "mob-icetoad": { "mobs": { "aiicetoad_hi": "ai/icetoad/icetoad.glb", "aiicetoad_lo": "ai/icetoad/icetoad_lo.glb" }, "_comment": "AI 生成的新怪冰壳蟾（monsters-ai）：这一种第一次要用时才加载（world.js 的 mobNeed：进有它的区、刷到它），不在启动包里" },
     "mob-lavaworm": { "mobs": { "ailavaworm_hi": "ai/lavaworm/lavaworm.glb", "ailavaworm_lo": "ai/lavaworm/lavaworm_lo.glb" }, "_comment": "AI 生成的新怪熔岩蠕虫（monsters-ai）：这一种第一次要用时才加载（world.js 的 mobNeed：进有它的区、刷到它），不在启动包里" },
     "mob-abyssguard": { "mobs": { "aiabyssguard_hi": "ai/abyssguard/abyssguard.glb", "aiabyssguard_lo": "ai/abyssguard/abyssguard_lo.glb" }, "_comment": "AI 生成的新怪渊铠卫（monsters-ai）：这一种第一次要用时才加载（world.js 的 mobNeed：进有它的区、刷到它），不在启动包里" },
+    "mob-trader": { "mobs": { "aitrader_hi": "ai/trader/trader.glb", "aitrader_lo": "ai/trader/trader_lo.glb" }, "_comment": "异兆「拾烬客」的 AI 生成外观（trader-v2）：区里有拾烬客时才加载（game.js 进区 / world.js 的 mobNeed），不在启动包里；没到时先借游魂外观加兜帽，到了原地换" },
     "vfx": { "images": { "noiseA": "vfx/noise-a.png", "noiseB": "vfx/noise-b.png", "ramps": "vfx/ramps.png", "flipA": "vfx/flip-a.png", "flipB": "vfx/flip-b.png" } }
   }
 }

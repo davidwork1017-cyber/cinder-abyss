@@ -871,6 +871,9 @@ def build_lod(key, target, Wsrc, WF, f, regs, bands, kinds, auto_src, mode, smp,
         pv = np.array(f['src'][t['pivot']] if isinstance(t['pivot'], str) else t['pivot'], dtype=np.float64)
         sel = np.array([r == 'part_' + p_['name'] for r in VR])
         R = _rot([0, 1, 0], math.radians(t.get('ry', 0))) @ _rot([1, 0, 0], math.radians(t.get('rx', 0)))
+        if t.get('rz'):
+            # trader-v2：再绕 z 转（R = Ry · Rx · Rz，先转 z）。不给 rz 时和原来逐字节一样
+            R = R @ _rot([0, 0, 1], math.radians(t['rz']))
         Vd = Vd.copy()
         Vd[sel] = (Vd[sel] - pv) @ R.T * t.get('scale', 1.0) + pv + np.array([0.0, t.get('dy', 0.0), t.get('dz', 0.0)])
         log.setdefault('turn', {})[key + '_' + p_['name']] = dict(verts=int(sel.sum()), **t)

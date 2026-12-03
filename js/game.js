@@ -13012,7 +13012,11 @@
       enc.anchors = [0, 1, 2].map((i) => a0 + (i * TAU) / 3);
       site.ang = Math.random() * TAU;
     }
-    if (kind === 'trader') site.face = Math.atan2(zone.start.x - site.x, zone.start.z - site.z);
+    if (kind === 'trader') {
+      site.face = Math.atan2(zone.start.x - site.x, zone.start.z - site.z);
+      // trader-v2：拾烬客的 AI 外观在 mob-trader 包里，掷出来就开始要（道具醒来时多半已经到了；没到先借游魂外观，到了原地换）
+      if (G.world.mobNeed) G.world.mobNeed(['trader']);
+    }
     if (kind === 'wanderer') enc.title = G.pick(G.WANDERER_TITLES);
     return enc;
   }

@@ -22439,7 +22439,9 @@ async function mainBody() {
     return '货架 ' + r.rare + ' 件稀有，2 换 1：' + r.frags;
   });
 
-  await step('异兆「拾烬客」看得清：体型放大、头顶画着「拾烬客」名牌、提着一盏灯（加色的发光贴片 + 脚下一圈暖光，场景里不多一盏灯）；换区后一起清掉', async () => {
+  // trader-v2：拾烬客换成 AI 外观（2.5 m 原大，灯光贴片跟着右手的灯笼，不再挂在 body 上）；包没到时还是游魂 ×1.3 + 兜帽，灯挂 body。
+  // 体型改成看身高（rig.height · k ≥ 2.4 m，旧外观 2.73），灯按两种外观各自的挂法查
+  await step('异兆「拾烬客」看得清：个子比玩家高一截（≥ 2.4 m）、头顶画着「拾烬客」名牌、提着一盏灯（加色的发光贴片 + 脚下一圈暖光，场景里不多一盏灯）；换区后一起清掉', async () => {
     await encKit();
     const r = await ev(() => {
       const W = G.world, out = {};
@@ -22457,10 +22459,12 @@ async function mainBody() {
         W.render();
         const H = enc.prop;
         out.k = H && H.npc ? +H.npc.body.scale.x.toFixed(2) : 0;
+        out.h = H && H.npc ? +(H.npc.rig.height * H.npc.k).toFixed(2) : 0;
+        out.ai = !!(H && H.ai);
         out.tag = H && H.tagAt;
         const foot = W.project(enc.site.x, 0, enc.site.z);
         out.tagOk = !!out.tag && out.tag[1] > 0 && out.tag[1] < foot.y - 40 && Math.abs(out.tag[0] - foot.x) < 40;
-        out.lamp = !!(H && H.lamp && H.lamp.visible && H.lamp.material.blending === THREE.AdditiveBlending && H.lamp.parent === H.npc.body);
+        out.lamp = !!(H && H.lamp && H.lamp.visible && H.lamp.material.blending === THREE.AdditiveBlending && (H.ai ? !!H.lamp.parent && H.lamp.parent.parent === W.scene : H.lamp.parent === H.npc.body));
         out.pool = !!(H && H.pool && H.pool.visible && H.pool.material.blending === THREE.AdditiveBlending && !H.pool.castShadow);
         out.lights = lights() - l0;
         G.enterZone(0, 0);
@@ -22470,8 +22474,59 @@ async function mainBody() {
       }
       return out;
     });
-    assert(r.k >= 1.25 && r.tagOk && r.lamp && r.pool && r.lights === 0 && r.gone, '拾烬客的体型 / 名牌 / 灯不对：' + JSON.stringify(r));
-    return '体型 ×' + r.k + '，名牌在 ' + r.tag.join(',');
+    assert(r.h >= 2.4 && r.tagOk && r.lamp && r.pool && r.lights === 0 && r.gone, '拾烬客的体型 / 名牌 / 灯不对：' + JSON.stringify(r));
+    return (r.ai ? 'AI 外观' : '借游魂外观') + ' 身高 ' + r.h + ' m（×' + r.k + '），名牌在 ' + r.tag.join(',');
+  });
+
+  // trader-v2：拾烬客的 AI 外观（npc-trader-02，art/ai/npc/trader02.json）。模型在 mob-trader 包，区里掷出拾烬客才要；包没到借游魂外观，到了原地换
+  await step('拾烬客的 AI 外观（trader-v2）：mob-trader 包按需加载（不在启动包里、不算新怪），两档面数在预算内、骨骼和游魂一样；包没到先借游魂外观加兜帽（×1.3），到了原地换成新模型：收掉兜帽、原大 2.5 m、灯光贴片跟着右手的灯笼、互动提示的高度跟着身高', async () => {
+    await encKit();
+    const r = await ev(async () => {
+      const W = G.world, A = G.assets, out = {};
+      const charsModels = Object.keys(((window.CA_ASSETS || {}).chars || {}).models || {});
+      out.pack = { known: A.known('mob-trader'), inChars: charsModels.some((k) => /^aitrader_/.test(k)), mobKind: W.mobKinds().indexOf('trader') >= 0 };
+      await W.mobNeed(['trader']);
+      out.info = W.mobModelInfo('trader');
+      out.huskBones = (W.mobModelInfo('husk').hi || {}).bones;
+      const lantern = new THREE.Vector3();
+      try {
+        W.mobHold('trader', true);
+        const enc = EK.put('trader', 0, 2);
+        T.tp(enc.site.x + 5, enc.site.z + 1);
+        EK.step(0.3);
+        const H = enc.prop, e = H.npc;
+        const look = () => ({
+          model: e.rig.cModel, k: +e.k.toFixed(2), h: +(e.rig.height * e.k).toFixed(2), headY: +H.headY.toFixed(2), ai: !!H.ai,
+          hood: !!(H.hood && H.hood.parent === e.body), lampBody: H.lamp.parent === e.body, lampScene: !!H.lamp.parent && H.lamp.parent.parent === W.scene,
+        });
+        out.held = look();
+        W.mobHold('trader', false);
+        await W.mobNeed(['trader']);
+        EK.step(0.1);
+        out.swapped = look();
+        out.rq = W.rigQual('trader');
+        // 灯光贴片在灯笼上：贴片的世界位置 = 灯笼挂点（右手上，按这一帧的姿势），高度在手和头之间，离站位不到 1.6 m（灯笼挑在身侧一臂远）
+        const s = W.entSocket(e, 'lamp');
+        H.lamp.getWorldPosition(lantern);
+        out.lamp = { d: +lantern.distanceTo(new THREE.Vector3(s.x, s.y, s.z)).toFixed(3), y: +s.y.toFixed(2), r: +Math.hypot(s.x - enc.site.x, s.z - enc.site.z).toFixed(2) };
+        let nan = 0;
+        for (let i = 0; i < e.out.length; i++) if (!Number.isFinite(e.out[i])) nan++;
+        out.nan = nan;
+      } finally {
+        W.mobHold('trader', false);
+        EK.done();
+      }
+      return out;
+    });
+    const i = r.info, H0 = r.held, H1 = r.swapped;
+    assert(r.pack.known && !r.pack.inChars && !r.pack.mobKind, 'mob-trader 包应当登记了、不在 chars 包里、也不算新怪（W.mobKinds）：' + JSON.stringify(r.pack));
+    assert(i.hi && i.lo && i.hi.tris <= 3000 && i.lo.tris <= 2000 && i.lo.tris < i.hi.tris && i.hi.bones.join() === i.lo.bones.join(), '两档模型的面数 / 骨骼不对：' + JSON.stringify([i.hi && i.hi.tris, i.lo && i.lo.tris]));
+    assert(r.huskBones && i.hi.bones.slice().sort().join() === r.huskBones.slice().sort().join(), '骨骼集合应和游魂一样（借游魂的骨架和动作）');
+    assert(/^aihusk_/.test(H0.model) && H0.k === 1.3 && H0.hood && H0.lampBody && !H0.ai, '包没到时应借游魂外观、放大 1.3、罩兜帽、灯挂在 body 上：' + JSON.stringify(H0));
+    assert(H1.model === 'aitrader' + (r.rq === 'low' ? '_lo' : '_hi') && H1.ai && H1.k === 1 && !H1.hood && H1.lampScene && H1.h === 2.5 && H1.headY === 2.65, '包到了应原地换成新模型（按建骨架时的画质挑档）、收掉兜帽、原大 2.5 m、灯放进场景、提示高度 2.65：' + JSON.stringify(H1) + ' rq ' + r.rq);
+    assert(r.lamp.d < 0.01 && r.lamp.y > 1.0 && r.lamp.y < 2.2 && r.lamp.r < 1.6, '灯光贴片应在右手的灯笼上：' + JSON.stringify(r.lamp));
+    assert(r.nan === 0, '姿态里有 NaN');
+    return '高 / 低 ' + i.hi.tris + ' / ' + i.lo.tris + ' 面；借外观 ' + H0.model + ' → ' + H1.model + '；灯笼高 ' + r.lamp.y + ' m';
   });
 
   // trader-v2：走近能用 F 互动的异兆（拾烬客、缚匣、烬核），它头上浮一张「[F] 交易 / 崩开锁链 / 开始落烬」的小签。
