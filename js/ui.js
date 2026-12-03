@@ -4033,8 +4033,9 @@
       const line = (prev ? [prev] : []).concat(pts);
       if (line.length > 1) svg += '<polyline points="' + line.map((p) => p[0] + ',' + p[1]).join(' ') + '" class="wm-path' + (s.locked ? ' locked' : '') + '"/>';
       prev = pts[pts.length - 1];
-      // 区域名写在底的上沿外面（不压地点）；只有一片的区域地点不再写一遍名字
-      labels += '<span class="wm-rname' + (s.locked ? ' locked' : '') + '" style="left:' + cx + '%;top:' + (WM_RNAME_BELOW[z.id] ? cy + ry + 1 : Math.max(0.5, cy - ry - 5)) + '%">' + z.name + (s.cleared ? '<em>已通关</em>' : '') + '</span>';
+      // 区域名写在底的上沿外面（不压地点）；只有一片的区域地点不再写一遍名字。
+      // 区域名带一点区域的主题色（地点名是统一的米白）：缩到和地点名一样大时（卡片开着的窄排版）也分得出哪个是区域、哪个是地点
+      labels += '<span class="wm-rname' + (s.locked ? ' locked' : '') + '" style="left:' + cx + '%;top:' + (WM_RNAME_BELOW[z.id] ? cy + ry + 1 : Math.max(0.5, cy - ry - 5)) + '%' + (s.locked ? '' : ';color:' + hexCss(wmMix(0xf0dcc0, z.accent, 0.6))) + '">' + z.name + (s.cleared ? '<em>已通关</em>' : '') + '</span>';
       list.forEach((A, a) => {
         const st = areaState(i, a, tier), p = pts[a], key = i + ':' + a;
         const quest = !!(qs && qs.zone === z.id && ((qs.kind === 'in' && a === 0) || ((qs.kind === 'gate' || qs.kind === 'boss') && st.boss)));
