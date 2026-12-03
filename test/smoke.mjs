@@ -32156,10 +32156,17 @@ async function titleSteps() {
       return { pending: G.world.assetsPending(), on: G.ui.quest().on, cls: el.classList.contains('on'), op: cs.opacity, tr: cs.transitionDuration, strip: document.getElementById('zone-loading').classList.contains('on') };
     });
     assert(a.pending && a.n === 3 && b.pending && b.strip && !b.on && !b.cls, '素材载入中应不显示追踪条：' + JSON.stringify({ a, b }));
-    await ev(() => window.__qRel());
-    await until(() => !G.world.assetsPending(), null, 20000);
-    await frames(3);
-    const c = await ev(() => ({ on: G.ui.quest().on, k: G.ui.quest().k, tr: getComputedStyle(document.getElementById('quest')).transitionDuration }));
+    // 放行后在页面里逐帧看，记下追踪条第一次亮起那一帧的字：完成提示只亮 1.5 / 3 秒（墙钟），从 node 这边 until + 等几帧再读，机器忙时会错过（lang-en 的分片跑出过一次「主线 4/11」）
+    const c = await ev(() => new Promise((res) => {
+      window.__qRel();
+      const t0 = performance.now();
+      const f = () => {
+        const q = G.ui.quest();
+        if (q.on || performance.now() - t0 > 20000) return res({ on: q.on, k: q.k, tr: getComputedStyle(document.getElementById('quest')).transitionDuration, pending: G.world.assetsPending() });
+        requestAnimationFrame(f);
+      };
+      requestAnimationFrame(f);
+    }));
     // toast-zero：就绪后先亮 3 秒「主线 3/11 完成」（载入时排着没放），再换成第 4 步
     assert(c.on && c.k === '主线 3/11 完成' && c.tr === '0.3s', '就绪后应显示（0.3 秒淡入），先亮完成提示：' + JSON.stringify(c));
     await until(() => G.ui.quest().k === '主线 4/11', null, 10000);
@@ -33967,6 +33974,8 @@ async function touchSteps() {
     const ib = await ev(() => T.rect('[data-tt="inv"]'));
     await touch.tap(ib.x, ib.y);
     await frames(3);
+    // 等打开动画（panel-in：0.16 秒从 scale 0.99 放大）放完再量；机器忙时 3 帧还在动画开头（lang-en 的分片量到过 837 宽）
+    await ev(async () => { const w = document.getElementById('panel-win'); if (w) for (const a of w.getAnimations()) await a.finished.catch(() => {}); });
     const pw = await ev(() => ({ open: G.ui.isOpen(), r: G.rectToFrame(document.getElementById('panel-win').getBoundingClientRect()) }));
     await ev(() => G.ui.close());
     await frames(2);
