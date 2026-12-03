@@ -2052,7 +2052,7 @@
     tongshang: { share: 0.3, r: 10, life: 25, heal: 0.08 },
     zhaohun: { delay: 0.15, r: 1.6, mult: 1.5, multBig: 1.0, rollCd: 0.15 },
     yuanfu: { max: 6, share: 0.2 },
-    rongzhang: { conv: 0.6, kb: 0.5 },
+    rongzhang: { conv: 0.5, kb: 0.5, icd: 1.5 },
     shuangxiao: { n: 3, r: 8, k: 0.2, bossCap: 0.05 },
     silei: { extra: 1, fill: 0.3 },
     yuanlun: { max: 3, more: 0.7, hold: 1.5 },
@@ -2094,7 +2094,7 @@
     R.yuanfu.mechAlt = '分到的伤害不暴击、不触发命中效果、不累积异常值、不带黑焰。渊缚结束即断开。首领不会被渊缚。';
     const rz = M.rongzhang, sx = M.shuangxiao, sl = M.silei, yl = M.yuanlun, cx = M.chenxing;
     R.rongzhang.mechDesc = '物理伤害也累积火焰异常值（按 ' + pc(rz.conv) + '），能打出爆燃。';
-    R.rongzhang.mechAlt = '你和召唤物都算。伤害类型不变，物理照样吃物理加成；爆燃的伤害按灌进去的量算，戴着时爆燃炸开的力道减半（熔渣黏住）。戴着异变时灌进混相条。';
+    R.rongzhang.mechAlt = '你和召唤物都算。伤害类型不变，物理照样吃物理加成；爆燃的伤害按灌进去的量算，戴着时爆燃炸开的力道减半（熔渣黏住）；同一个敌人爆燃后 ' + rz.icd + ' 秒内不再灌。戴着异变时灌进混相条。';
     R.shuangxiao.mechDesc = '冻住的敌人死时碎成 ' + sx.n + ' 枚冰梭，各打死者生命的 ' + pc(sx.k) + '。';
     R.shuangxiao.mechAlt = '冰梭射向 ' + sx.r + ' 米内最近的 ' + sx.n + ' 个敌人（一个一枚），是冰霜伤害，会累积冰霜异常值，能再冻住别的敌人；连锁最多 ' + G.BUILDUP.deathGen +
       ' 代。不暴击、不触发命中效果。打首领每枚最多它最大生命的 ' + pc(sx.bossCap) + '。首领不会被冻结。';

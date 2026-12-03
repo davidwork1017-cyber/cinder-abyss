@@ -3023,6 +3023,7 @@
       return false;
     }
     e.bu[t] = 0;
+    if (t === 'fire' && P.relic.rongzhang) e.rzT = RM.rongzhang.icd; // 渣火：这只敌人刚爆燃过，熔渣要隔一会儿才接着灌
     queueProc(procs, { t, e, fire: t === 'fire' ? blastDmg(e) : 0, raw: t === 'fire' ? (e.buFire / Math.max(1, e.buFireN)) * BU.blast : 0 }); // raw：没封顶的（烈爆按它重算）
     if (t === 'fire') e.buFire = e.buFireN = 0; // 闪电的平均每击不清：感电中死掉也要放电（回落到底才清）
     return true;
@@ -3035,7 +3036,7 @@
   function addBuildUp(e, parts, ailment, procs, bindAil) {
     if (!e.bu) G.initBuildUp(e);
     const k = Math.max(0, 1 + (ailment || 0) / 100);
-    const slag = P.relic.rongzhang && parts.phys > 0 ? parts.phys * RM.rongzhang.conv : 0; // 渊契「渣火」：物理也灌火焰
+    const slag = P.relic.rongzhang && parts.phys > 0 && !(e.rzT > 0) ? parts.phys * RM.rongzhang.conv : 0; // 渊契「渣火」：物理也灌火焰（同一只敌人爆燃后隔 icd 秒）
     for (const t of G.BUILD_TYPES) {
       const v = t === 'fire' && slag > 0 ? (parts.fire || 0) + slag : parts[t];
       if (!(v > 0)) continue;
@@ -4350,6 +4351,7 @@
     }
     if (e.shockT > 0) e.shockT -= dt;
     if (e.cxT > 0) e.cxT -= dt; // 渊契「坍引」的间隔
+    if (e.rzT > 0) e.rzT -= dt; // 渊契「渣火」的间隔
     if (e.shockCd > 0) e.shockCd -= dt;
     if (e.bossChill > 0) e.bossChill -= dt;
     if (e.blastT > 0) e.blastT -= dt;
