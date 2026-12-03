@@ -3670,6 +3670,11 @@ html:not(.touch-ui) #big-toast { width: max-content; max-width: calc(calc(100 * 
   .trp .gmb-go { min-height: 46px; padding: 0 0 0 6px; box-sizing: border-box; }
   .trp .gmb-go .btn.sm { width: 76px; height: 44px; padding: 0; font-size: var(--fs-base); letter-spacing: 1px; }
 }
+/* 窄横屏（≤ 780 px，667×320 / 734×338）：四个子页签收紧（仍 ≥ 44 px、字号不变），卡片打开时子页签整排露在卡片左边，旁边留得出点一下收起卡片的空白 */
+@media (max-width: 780px) {
+  .trp .subtabs { gap: 2px; }
+  .trp .subtab { padding: 0 6px 8px; letter-spacing: 0; }
+}
 .frag-row { grid-template-columns: repeat(4, 1fr); }
 
 /* ===== 余烛殿（D5）：HUD 左上的魂灯、地图页的余烛殿节点 ===== */
