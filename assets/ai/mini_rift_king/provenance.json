@@ -154,9 +154,9 @@
     {
      "mask": "glow_mask.png",
      "set": [
-      176,
-      138,
-      224
+      90,
+      216,
+      232
      ]
     },
     {
@@ -166,9 +166,9 @@
       2.0
      ],
      "set": [
-      176,
-      138,
-      224
+      90,
+      216,
+      232
      ]
     },
     {
@@ -183,9 +183,9 @@
      ],
      "sat": 0.2,
      "set": [
-      176,
-      138,
-      224
+      90,
+      216,
+      232
      ]
     },
     {
@@ -208,9 +208,9 @@
       ]
      ],
      "set": [
-      176,
-      138,
-      224
+      90,
+      216,
+      232
      ]
     }
    ],
@@ -366,8 +366,8 @@
   "fist": null
  },
  "outputs": {
-  "mini_rift_king.glb": "2c5c2a2037a55e9c4fcb4c8b00a67f033cd466403536c988d103cdced55b3200",
-  "mini_rift_king_lo.glb": "e91ea234ed06f539f7af6b01bf8a219b53ea71b3b77f2c2d291aae4fd09ceaf7"
+  "mini_rift_king.glb": "495391c35f4eddf355f58749ed3c7ac34c3dc19b4951d0cb850ffb31a5970214",
+  "mini_rift_king_lo.glb": "44aa87b95ce524228470ad8e2837d3d1179d84943810fa1afd6777d7e150a425"
  },
  "resemblance": "a generic hulking crystal-backed brute king with a small sunken head under a crystal crown, long arms with big fists and violet crystal shards along the back and forearms. The prompt names no game or IP; no match seen to a known game character design.",
  "not_committed_note": "概念图 concept.png、源 GLB、UniRig 的权重 GLB 只在私有的 cinder-ai-src 里",
