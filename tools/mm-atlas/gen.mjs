@@ -42,11 +42,18 @@ try {
   await p.goto(GAME_URL);
   await p.waitForFunction(() => window.G && G.state && G.state.zone && G.player && G.world && G.world.renderer && G.ui, null, { timeout: 180000 });
   await p.evaluate(() => { G.ui.close(); G.debug.god(true); G.debug.hold(true); });
-  // 首领包（各区首领的模型）先要齐
-  await p.evaluate(async () => {
-    const packs = Object.keys(G.BOSSES).map((k) => 'boss-' + k).filter((k) => G.assets && G.assets.known && G.assets.known(k));
-    if (packs.length) await G.assets.need(packs);
+  // 首领包（各区首领的模型）和所有按需加载的怪 / 小首领 / npc 包（mob-*，如拾烬客、小首领自己的外观）先要齐：
+  // 按需包没到时 makeMob 先借别的骨架，到了再换，图标就看包和渲染谁先到（拾烬客的图标时新时旧）。资源索引里的 mob-* 一个不漏，
+  // 再按包名走一遍 W.mobNeed（键 = 包名去掉 mob-），让它记下包已要过
+  const lazy = await p.evaluate(async () => {
+    const known = (k) => G.assets && G.assets.known && G.assets.known(k);
+    const mobs = Object.keys((window.CA_ASSET_INDEX && CA_ASSET_INDEX.packs) || {}).filter((k) => /^mob-/.test(k) && known(k));
+    const packs = Object.keys(G.BOSSES).map((k) => 'boss-' + k).filter(known).concat(mobs);
+    const ok = packs.length ? await G.assets.need(packs) : true;
+    if (G.world.mobNeed && mobs.length) await G.world.mobNeed(mobs.map((k) => k.slice(4)));
+    return { packs: packs.length, mobs: mobs.length, ok };
   });
+  if (!lazy.ok) throw new Error('mm-atlas：模型包没加载齐 ' + JSON.stringify(lazy));
   await p.addScriptTag({ content: PAGE });
   const t0 = Date.now();
   res = await p.evaluate((s) => window.__mmAtlas(s), spec);

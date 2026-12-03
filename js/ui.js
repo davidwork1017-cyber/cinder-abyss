@@ -1781,8 +1781,8 @@
       desk: { once: '点技能看详情，把图标拖进技能栏', list: ['点列表里的技能：中间显示它的卡片', '把技能图标拖进技能栏，或点卡上的按键标签', '点空的辅助槽选宝石，或把右边的辅助宝石拖进槽里', '点镶着的辅助宝石：取下', '按住 Alt：看详细说明'] },
     },
     trader: {
-      touch: { once: '点一行看详情和对比，按钮直接买卖', list: ['货架：这次带来的货，通货够就能买', '卖出：按分解价收，魔法以上多给 1 颗微光尘', '稀有以上要点两次才卖，锁定的不卖', '烛芯：轮回 2 起，任意 2 个换 1 个指定种类'] },
-      desk: { once: '点「买下」「卖」直接成交，悬停看详情', list: ['货架：这次带来的货，通货够就能买', '卖出：按分解价收，魔法以上多给 1 颗微光尘', '稀有以上要点两次才卖，锁定的不卖', '烛芯：轮回 2 起，任意 2 个换 1 个指定种类'] },
+      touch: { once: '点一行看详情和对比，按钮直接买卖', list: ['货架：这次带来的货，通货够就能买', '碰运气：挑一个部位付通货，随机拿一件，同一个拾烬客每次涨价', '卖出：按分解价收，魔法以上多给 1 颗微光尘', '稀有以上要点两次才卖，锁定的不卖', '烛芯：轮回 2 起，任意 2 个换 1 个指定种类'] },
+      desk: { once: '点「买下」「卖」直接成交，悬停看详情', list: ['货架：这次带来的货，通货够就能买', '碰运气：挑一个部位付通货，随机拿一件，同一个拾烬客每次涨价', '卖出：按分解价收，魔法以上多给 1 颗微光尘', '稀有以上要点两次才卖，锁定的不卖', '烛芯：轮回 2 起，任意 2 个换 1 个指定种类'] },
     },
     tree: {
       touch: { once: '点天赋看详情，按「点亮」才花点数', list: [TREE_LEGEND, '点天赋：看详情，按「点亮」或「退回」', '点亮后卡片不关，接着点下一个', '双指缩放，放大后单指拖动', '左上的点数：各支路进度、已获得的加成、重置'] },
@@ -5142,6 +5142,18 @@
       }
       render();
     },
+    // 碰运气（trader-gamble）：挑种类 / 碰一次
+    'gmb-pick'(d) {
+      G.sfx('click');
+      ui.gmbPick = d.g;
+      ui.trdMsg = '';
+      render();
+    },
+    'gmb-go'() {
+      const r = G.traderGamble(ui.gmbPick);
+      ui.trdMsg = r && typeof r === 'object' ? '碰到了' + G.RARITY_NAME[r.rarity] + '「' + r.name + '」，已放进背包' : r === 'cost' ? '通货不够' : r === 'bag' ? '背包已满' : '';
+      render();
+    },
     'trd-swap'(d) {
       const r = G.traderSwap(d.frag);
       ui.trdMsg = r ? '换得 1 个' + G.FRAGS[d.frag].name : '烛芯不够（要 ' + G.TRADER.swap + ' 个其它种类的）';
@@ -6405,6 +6417,39 @@
     if (o.kind === 'skill') return { icon: IC.skill(o.data.id), name: '技能宝石 · ' + G.SKILLS[o.data.id].name, color: '#3fe0c8' };
     return { icon: IC.sup(o.data), name: '辅助宝石 · ' + G.SUPPORTS[o.data].name, color: '#f0f0f4' };
   }
+  // 碰运气（trader-gamble）：挑种类的一排图标、几率、价格和「碰一次」。桌面在右列卖出上面（左列货架 + 烛芯不加长、不出滚动），窄屏是单独的子页签
+  function gambleHtml(enc, compact) {
+    const g = G.GAMBLE, opts = G.gambleOpts();
+    if (!opts.includes(ui.gmbPick)) {
+      // 默认挑身上武器的类型（本职业能用时），否则第一种
+      const w = G.save.equip.weapon, b = w && G.BASES.weapon[w.baseIdx];
+      ui.gmbPick = b && opts.includes('w:' + b.type) ? 'w:' + b.type : opts[0];
+    }
+    let chips = '';
+    for (const id of opts) {
+      const o = G.gambleOpt(id);
+      const ic = o.baseIdx !== undefined ? IC.html('it-weapon-' + o.baseIdx + '-0') : IC.slot(o.slot);
+      chips += '<button type="button" tabindex="-1" class="gmb-o' + (id === ui.gmbPick ? ' on' : '') + '" data-act="gmb-pick" data-g="' + id + '">' + ibox(ic) + '<span>' + o.label + '</span></button>';
+    }
+    const odds = g.odds.map((p, r) => '<span style="color:' + G.RARITY_COLOR[r] + '">' + G.RARITY_NAME[r] + ' ' + Math.round(p * 100) + '%</span>').join('');
+    const price = G.gamblePrice(enc), ok = G.traderCanPay(price);
+    const k = enc.gk | 0;
+    const alt = '物品等级跟货架一样（' + enc.level + '），词缀和怪物掉的一样；不会出烬铸和' + G.RELIC_NAME + '。' + (G.clsDef() ? '武器只有你这个职业能用的几种。' : '') +
+      '同一个拾烬客每碰一次，价格涨原价的 ' + Math.round(g.step * 100) + '%；换一个拾烬客，从原价算起。';
+    const fold = ui.foldAlt;
+    ui.foldAlt = compact || !!(G.touch && G.touch.on); // 触屏：详情做成点开的折叠，不靠长按
+    const box = altBox(alt);
+    ui.foldAlt = fold;
+    return (
+      '<div class="gmb">' +
+      '<div class="gmb-lead">付通货，随机拿一件你挑的部位 · 物品等级 ' + enc.level + '</div>' +
+      '<div class="gmb-opts">' + chips + '</div>' +
+      '<div class="gmb-odds">' + odds + '</div>' +
+      '<div class="gmb-go"><span class="gmb-k">' + (k ? '第 ' + (k + 1) + ' 次' : '原价') + '</span><span class="trd-price">' + trdPrice(price) + '</span>' +
+      '<button type="button" tabindex="-1" class="btn sm" data-act="gmb-go"' + (ok ? '' : ' disabled') + '>碰一次</button></div>' +
+      box + '</div>'
+    );
+  }
   function renderTrader() {
     const enc = G.state.trader, S = G.save;
     const compact = compactUi();
@@ -6451,17 +6496,18 @@
         '<div class="col scroll" data-list data-scroll="trd1"><div class="sec-title">拾烬客的货架<span class="sec-note">物品等级 ' + enc.level + '</span></div>' + stock +
         '<div class="sec-title">烛芯换取<span class="sec-note">' + swapNote + '</span></div><div class="trd-frags">' + frags + '</div>' +
         '<p class="trd-msg">' + esc(ui.trdMsg || '') + '</p></div>' +
-        '<div class="col scroll" data-list data-scroll="trd2"><div class="sec-title">卖给拾烬客<span class="sec-note">' + sellNote + '</span></div>' + (sell || '<p class="trd-none">背包是空的</p>') + '</div>' +
+        '<div class="col scroll" data-list data-scroll="trd2"><div class="sec-title">碰运气<span class="sec-note">每碰一次涨价 ' + Math.round(G.GAMBLE.step * 100) + '%</span></div>' + gambleHtml(enc, false) +
+        '<div class="sec-title">卖给拾烬客<span class="sec-note">' + sellNote + '</span></div>' + (sell || '<p class="trd-none">背包是空的</p>') + '</div>' +
         pageNote('trader', '') +
         '</div>' + popHtml();
       return;
     }
-    const v = ui.trdView === 'sell' || ui.trdView === 'frag' ? ui.trdView : 'stock';
+    const v = ui.trdView === 'sell' || ui.trdView === 'frag' || ui.trdView === 'gmb' ? ui.trdView : 'stock';
     const portrait = portraitUi();
-    const note = v === 'stock' ? '物品等级 ' + enc.level : v === 'sell' ? sellNote : swapNote;
+    const note = v === 'stock' ? '物品等级 ' + enc.level : v === 'gmb' ? '每碰一次涨价 ' + Math.round(G.GAMBLE.step * 100) + '%' : v === 'sell' ? sellNote : swapNote;
     const sub = (k, label, n) => '<button type="button" tabindex="-1" class="subtab' + (v === k ? ' on' : '') + '" data-act="trd-view" data-v="' + k + '">' + label + (n !== undefined ? '<em>' + n + '</em>' : '') + '</button>';
-    const subs = '<div class="subtabs">' + sub('stock', '货架') + sub('sell', '卖出', S.bag.length) + sub('frag', '烛芯') + (portrait ? helpBtn('in-page') : '<span class="sub-note">' + note + '</span>') + '</div>';
-    const list = v === 'stock' ? stock : v === 'sell' ? sell || '<p class="trd-none">背包是空的</p>' : '<div class="trd-frags">' + frags + '</div>';
+    const subs = '<div class="subtabs">' + sub('stock', '货架') + sub('gmb', '碰运气') + sub('sell', '卖出', S.bag.length) + sub('frag', '烛芯') + (portrait ? helpBtn('in-page') : '<span class="sub-note">' + note + '</span>') + '</div>';
+    const list = v === 'stock' ? stock : v === 'gmb' ? gambleHtml(enc, true) : v === 'sell' ? sell || '<p class="trd-none">背包是空的</p>' : '<div class="trd-frags">' + frags + '</div>';
     const msg = ui.trdMsg && !ui.card ? pageNote('trader', '<span class="inv-msg ok">' + esc(ui.trdMsg) + '</span>', 'res', true) : pageNote('trader', '', '', true);
     el.body.innerHTML =
       '<div class="trp cpt' + (portrait ? ' por' : '') + '" data-v="' + v + '">' + subs +

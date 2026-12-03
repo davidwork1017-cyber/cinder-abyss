@@ -2507,26 +2507,26 @@
     return z && G.openOn(z.id) && c && c.areas ? c.areas : [{ key: 'main', name: z ? z.name : '', lv: 0, boss: true }];
   };
   // ---------- 小首领（开放式地图路上的场子，js/openmap.js）----------
-  // 每区在 G.OPEN_ZONES[区].minis.roster 里列自己的几只。base：用哪种怪（本区怪物表里没有就用表里第一种）；lv：比所在格子高几级；
+  // 每区在 G.OPEN_ZONES[区].minis.roster 里列自己的几只。base：用哪种怪（必须在本区的怪物表 G.ZONES[].mobs 里，check-art 查；万一没有就用表里第一种并在控制台警告）；lv：比所在格子高几级；
   // look：外观收一档（本体颜色 body、发光 glow、精英金边 rim 各乘的倍数；体型大的亮色怪在手机俯视下不盖过主角）；
   // title：借 G.WANDERER.titles 的名号机制（拖烬 / 钩链 / 立誓 / 镜影）；size 体型；hp / dmg / poise：× 精英的生命 / 伤害 / 架势；xpW 经验权重；
   // slam：重砸，每 every 秒一次，圆形预警 r、warn 秒，伤害 dmg × 它的普攻；on 'self' 砸在身前 off 米，'target' 砸在玩家脚下；reach 玩家在这么近才砸；
-  // defOver：本体换掉的怪物数值（如爆裂虫的小首领不自爆：ai 换成 melee）；combo：生命降到 at 各连砸一轮，n 个圈往玩家方向一步 step 米、每个晚 gap 秒；rew：击败时在精英掉落表之外另给的（同异兆的写法：rare 件必定稀有，cur 颗通货）
+  // defOver：本体换掉的怪物数值（如爆裂虫的小首领不自爆：ai 换成 melee）；model：自己的 AI 外观（world.js 的 MINI_MOB 键，按需加载；没到 / 没有就用 base 的外观，模拟始终按 base）；h：自己的模型的身高（血条位置，和 base 不同时写）；combo：生命降到 at 各连砸一轮，n 个圈往玩家方向一步 step 米、每个晚 gap 秒；rew：击败时在精英掉落表之外另给的（同异兆的写法：rare 件必定稀有，cur 颗通货）
   G.MINI_BOSS = {
     ash_smith: {
-      name: '炉心督工', base: 'brute', lv: 1, title: 'cinder', size: 1.25, hp: 2.4, dmg: 1.15, poise: 2, xpW: 6,
+      name: '炉心督工', base: 'brute', model: 'mini_ash_smith', lv: 1, title: 'cinder', size: 1.25, hp: 2.4, dmg: 1.15, poise: 2, xpW: 6,
       slam: { every: 5.5, r: 3.2, warn: 1.1, dmg: 1.4, on: 'self', off: 2.2, reach: 7 },
       combo: { at: [0.3], n: 3, r: 2.4, warn: 1.0, gap: 0.35, step: 2.8, dmg: 0.9 },
       rew: { rare: 1, cur: 1 }, line: '拖着火走，隔一会儿砸地；半血放一圈火，三成血连砸三下。',
     },
     ash_sac: {
-      name: '烬囊母虫', base: 'bomber', lv: 1, title: 'mirror', size: 1.3, hp: 5.5, dmg: 0.55, poise: 2, xpW: 6, defOver: { ai: 'melee', range: 2.2, windup: 0.6, cd: 1.8 },
+      name: '烬囊母虫', base: 'bomber', lv: 1, title: 'mirror', size: 1.3, hp: 6.6, dmg: 0.55, poise: 2.5, xpW: 6, defOver: { ai: 'melee', range: 2.2, windup: 0.6, cd: 1.8 }, model: 'mini_ash_sac',
       slam: { every: 6, r: 3.0, warn: 1.1, dmg: 1.2, on: 'target', reach: 10 },
       combo: { at: [0.45], n: 3, r: 2.2, warn: 1.0, gap: 0.35, step: 2.6, dmg: 0.8 },
       rew: { rare: 1, cur: 1 }, line: '往人脚下吐火团；掉血会分出会自爆的小虫。',
     },
     ash_oath: {
-      name: '灰焰祭司', base: 'spitter', lv: 1, title: 'oath', size: 1.35, hp: 3.0, dmg: 1.0, poise: 1.6, xpW: 6,
+      name: '灰焰祭司', base: 'emberthrower', model: 'mini_ash_oath', lv: 1, title: 'oath', size: 1.35, hp: 3.0, dmg: 1.0, poise: 1.6, xpW: 6,
       slam: { every: 6, r: 2.6, warn: 1.2, dmg: 1.2, on: 'target', reach: 14 },
       combo: { at: [0.6, 0.3], n: 3, r: 2.2, warn: 1.1, gap: 0.4, step: 2.5, dmg: 0.8 },
       rew: { rare: 1, cur: 1 }, line: '立图腾护身回血，往人脚下落火。',
@@ -2534,51 +2534,51 @@
     // 别的区域的小首领（P2）各写在自己那一行（<区>_<名>: { … }，至少 3 只），别的行不动
     // 霜骨沼泽（p2-frost）：沼母（沼蛛 + 立誓，冰茧当图腾）、溺骨船夫（溺骨者 + 钩链）、老冰蟾（冰壳蟾 + 连砸，没有名号）
     frost_mother: {
-      name: '沼母', base: 'spitter', lv: 1, title: 'oath', size: 1.5, hp: 3.0, dmg: 1.0, poise: 1.6, xpW: 6,
+      name: '沼母', base: 'spitter', model: 'mini_frost_mother', lv: 1, title: 'oath', size: 1.5, hp: 3.0, dmg: 1.0, poise: 1.6, xpW: 6,
       slam: { every: 6, r: 2.6, warn: 1.2, dmg: 1.2, on: 'target', reach: 14 },
       combo: { at: [0.6, 0.3], n: 3, r: 2.2, warn: 1.1, gap: 0.4, step: 2.5, dmg: 0.8 },
       rew: { rare: 1, cur: 1 }, line: '立冰茧护身回血，往人脚下吐冰泥。',
     },
     frost_ferry: {
-      name: '溺骨船夫', base: 'drownbone', lv: 1, title: 'chain', size: 1.3, hp: 3.0, dmg: 1.1, poise: 2.6, xpW: 6,
+      name: '溺骨船夫', base: 'drownbone', model: 'mini_frost_ferry', lv: 1, title: 'chain', size: 1.3, hp: 3.0, dmg: 1.1, poise: 2.6, xpW: 6,
       slam: { every: 5.5, r: 3.0, warn: 1.1, dmg: 1.3, on: 'self', off: 2.0, reach: 7 },
       combo: { at: [0.35], n: 3, r: 2.4, warn: 1.0, gap: 0.35, step: 2.8, dmg: 0.9 },
       rew: { rare: 1, cur: 1 }, line: '甩钩链把人拽到跟前，隔一会儿砸地；三成血连砸三下。',
     },
     frost_toad: {
-      name: '老冰蟾', base: 'icetoad', lv: 1, title: null, size: 1.25, hp: 2.6, dmg: 1.0, poise: 2, xpW: 6,
+      name: '老冰蟾', base: 'icetoad', lv: 1, title: null, size: 1.25, hp: 2.6, dmg: 1.0, poise: 2, xpW: 6, model: 'mini_frost_toad',
       slam: { every: 6.5, r: 3.4, warn: 1.2, dmg: 1.3, on: 'target', reach: 9 },
       combo: { at: [0.7, 0.4], n: 3, r: 2.6, warn: 1.1, gap: 0.4, step: 2.8, dmg: 0.85 },
       rew: { rare: 1, cur: 1 }, line: '跳起来砸人脚下；七成、四成血各连砸三下。',
     },
     // 雷鸣遗迹（p2-storm）
     storm_keeper: {
-      name: '守枢人', base: 'brute', lv: 1, title: 'chain', size: 1.25, hp: 1.0, dmg: 0.75, poise: 2, xpW: 6,
+      name: '守枢人', base: 'brute', lv: 1, title: 'chain', size: 1.25, hp: 0.8, dmg: 0.75, poise: 1.6, xpW: 6, model: 'mini_storm_keeper',
       slam: { every: 5.5, r: 3.2, warn: 1.1, dmg: 1.3, on: 'self', off: 2.2, reach: 7 },
       combo: { at: [0.4], n: 3, r: 2.4, warn: 1.0, gap: 0.35, step: 2.8, dmg: 0.9 },
       rew: { rare: 1, cur: 1 }, line: '甩钩链把人拽到跟前，隔一会儿砸地；四成血连砸三下。',
     },
     storm_alpha: {
-      name: '雷鬣头狼', base: 'stormhyena', lv: 1, title: 'mirror', size: 1.5, hp: 5.0, dmg: 0.9, poise: 3, xpW: 6, look: { body: 0.8, glow: 0.55, rim: 0.55 },
+      name: '雷鬣头狼', base: 'stormhyena', lv: 1, title: 'mirror', size: 1.5, hp: 5.0, dmg: 0.9, poise: 3, xpW: 6, model: 'mini_storm_alpha',
       slam: { every: 6, r: 2.8, warn: 1.1, dmg: 1.2, on: 'target', reach: 10 },
       combo: { at: [0.5], n: 3, r: 2.2, warn: 1.0, gap: 0.35, step: 2.6, dmg: 0.8 },
       rew: { rare: 1, cur: 1 }, line: '扑得快，往人脚下落雷；掉血会分出幻影。',
     },
     storm_captain: {
-      name: '哨兵长', base: 'bronzesentry', lv: 1, title: 'chain', size: 1.3, hp: 2.6, dmg: 0.9, poise: 2, xpW: 6,
+      name: '哨兵长', base: 'bronzesentry', lv: 1, title: 'chain', size: 1.3, hp: 2.6, dmg: 0.9, poise: 2, xpW: 6, model: 'mini_storm_captain',
       slam: { every: 5, r: 2.6, warn: 1.2, dmg: 1.3, on: 'target', reach: 14 },
       combo: { at: [0.6, 0.3], n: 3, r: 2.2, warn: 1.1, gap: 0.4, step: 2.5, dmg: 0.8 },
       rew: { rare: 1, cur: 1 }, line: '站着不动打电弹，甩钩链拽人；隔一会儿往人脚下落雷。',
     },
     // 烬渊深处（p2-abyss）：渊口看守（渊铠卫 + 拖烬）、影焰祭（影焰鬼 = 隙影 + 镜影）、老蠕虫（熔岩蠕虫 + 钩链 + 连砸）
     abyss_warden: {
-      name: '渊口看守', base: 'abyssguard', lv: 1, title: 'cinder', size: 1.25, hp: 2.6, dmg: 1.0, poise: 2, xpW: 6,
+      name: '渊口看守', base: 'abyssguard', lv: 1, title: 'cinder', size: 1.25, hp: 2.6, dmg: 1.0, poise: 2, xpW: 6, model: 'mini_abyss_warden',
       slam: { every: 5.5, r: 3.2, warn: 1.1, dmg: 1.4, on: 'self', off: 2.2, reach: 7 },
       combo: { at: [0.3], n: 3, r: 2.4, warn: 1.0, gap: 0.35, step: 2.8, dmg: 0.9 },
       rew: { rare: 1, cur: 1 }, line: '举盾砸地，走过的地方留火；半血放一圈火，三成血连砸三下。',
     },
     abyss_flame: {
-      name: '影焰祭', base: 'phaser', lv: 1, title: 'mirror', size: 1.3, hp: 3.4, dmg: 1.0, poise: 1.6, xpW: 6,
+      name: '影焰祭', base: 'phaser', lv: 1, title: 'mirror', size: 1.3, hp: 4.3, dmg: 0.7, poise: 2.05, model: 'mini_abyss_flame', xpW: 6,
       slam: { every: 6, r: 2.6, warn: 1.2, dmg: 1.2, on: 'target', reach: 14 },
       combo: { at: [0.45], n: 3, r: 2.2, warn: 1.1, gap: 0.4, step: 2.5, dmg: 0.8 },
       rew: { rare: 1, cur: 1 }, line: '闪身放火弹，往人脚下落火；六成、三成血时各分出一个残影。',
@@ -2969,6 +2969,14 @@
   G.TRADER = {
     items: 3, fragTier: 2, swap: 2,
     price: { rare: { regal: 2, exalt: 1 }, magic: { dust: 3 }, gem: { augment: 2 }, relic: { exalt: 4, chaos: 4, divine: 2 } },
+  };
+  // 拾烬客「碰运气」（trader-gamble）：挑一个部位（武器按本职业的武器类型），付通货，拿一件拾烬客所在地点物品等级的随机装备。
+  // odds：普通 / 魔法 / 稀有的几率（不出烬铸 / 渊契）；price：第一次的价；同一个拾烬客每碰一次，价格 × (1 + step × 已碰次数)，向上取整。
+  // 涨价记在这次遭遇的拾烬客身上（enc.gk，不存档），换一个拾烬客从原价起。价格只用堆着用不掉的通货（见 trader-gamble 的测量）
+  G.GAMBLE = {
+    odds: [0.2, 0.55, 0.25],
+    price: { dust: 6, augment: 3 },
+    step: 0.25,
   };
 
   // ---------- 职业（class-d2）----------

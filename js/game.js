@@ -2847,6 +2847,7 @@
     if (!(dist > 0) || e.isBoss || e.dead) return;
     // 砸地 / 引信蓄力中的怪钉在原地（预警圈的位置才对得上）；被打断的不在此列
     if (e.state === 'fuse' || e.state === 'dash' || (e.state === 'windup' && e.def.ai === 'slam')) return; // 陨角兽冲锋中也不被推离冲锋道
+    if (e.castT > 0) return; // mini-anim：小首领出招站住时（重砸 / 连砸 / 钩链 / 烬环的预警）同样钉在原地
     let v = (dist * KB_DECAY) / (e.mass || 1);
     if (e.freeze > 0 || e.brokenT > 0 || e.bindT > 0) v *= 0.35; // 渊缚中也只推三成多，免得刚拽进来又被打飞
     e.kvx += Math.sin(ang) * v;
@@ -13588,7 +13589,7 @@
   G.encSpawnClone = function (w, T) {
     const W = G.world;
     const q = ringSpot(w.x, w.z, 1.5, 3.5, 0.8, undefined, 12) || { x: w.x + 1.5, z: w.z };
-    const c = G.spawnMob(w.type, q.x, q.z, w.level, { elite: false, awake: true, pack: null });
+    const c = G.spawnMob(w.type, q.x, q.z, w.level, { elite: false, awake: true, pack: null, look: w.look }); // look：小首领自己的外观，分身跟着用（游荡者没有）
     c.maxHp = c.hp = Math.max(1, Math.round(w.maxHp * T.hp));
     c.dmg = (w.dmgBase || w.dmg) * T.dmg;
     c.dmgBase = c.dmg; // 渊印的濒狂 / 领群按 dmgBase 重算 e.dmg
@@ -13776,6 +13777,54 @@
     G.sfx('pickup');
     G.persist();
     return true;
+  };
+  // ---------- 碰运气（trader-gamble）----------
+  // 能挑的种类：有职业时是本职业的几种武器（'w:<类型>'）+ 其余七个部位；没有职业时武器不分类型（'weapon'，基底照掉落的权重）
+  G.gambleOpts = function () {
+    const C = G.clsDef();
+    const w = C ? C.weapons.map((t) => 'w:' + t) : ['weapon'];
+    return w.concat(G.SLOTS.filter((s) => s !== 'weapon'));
+  };
+  // 一个种类 → { slot, baseIdx（武器类型才有）, label }
+  G.gambleOpt = function (id) {
+    if (typeof id !== 'string') return null;
+    if (id.startsWith('w:')) {
+      const t = id.slice(2), bi = G.BASES.weapon.findIndex((b) => b.type === t);
+      return bi < 0 ? null : { slot: 'weapon', baseIdx: bi, label: G.wTypeLabel(t) };
+    }
+    return G.SLOTS.includes(id) ? { slot: id, baseIdx: undefined, label: G.SLOT_NAME[id] } : null;
+  };
+  // 下一次的价：原价 × (1 + step × 这个拾烬客已经碰过的次数)，每种向上取整
+  G.gamblePrice = function (enc) {
+    const g = G.GAMBLE, k = (enc && enc.gk) | 0, out = {};
+    for (const id in g.price) out[id] = Math.ceil(g.price[id] * (1 + g.step * k) - 1e-9);
+    return out;
+  };
+  // u ∈ [0, 1) → 稀有度（按 G.GAMBLE.odds）
+  G.gambleRarity = function (u) {
+    const o = G.GAMBLE.odds;
+    let acc = 0;
+    for (let r = 0; r < o.length; r++) if (u < (acc += o[r])) return r;
+    return o.length - 1;
+  };
+  // 碰一次：返回拿到的物品，或失败原因 'none'（不在拾烬客这里）/ 'type'（这个种类不能挑）/ 'cost' / 'bag'。
+  // 菜单里的操作：随机数走 Math.random（不碰战斗的随机序列）
+  G.traderGamble = function (id) {
+    const enc = state.trader, save = G.save;
+    if (!enc || !enc.stock) return 'none';
+    const opt = G.gambleOpts().includes(id) && G.gambleOpt(id);
+    if (!opt) return 'type';
+    const price = G.gamblePrice(enc);
+    if (!G.traderCanPay(price)) return 'cost';
+    if (save.bag.length >= BAG_SIZE) return 'bag';
+    for (const c in price) save.cur[c] -= price[c];
+    enc.gk = (enc.gk | 0) + 1;
+    const item = G.rollItem(enc.level, G.gambleRarity(Math.random()), opt.slot, opt.baseIdx);
+    save.bag.push(item);
+    if (G.ui && G.ui.onPickup) G.ui.onPickup({ kind: 'item', data: item }, false);
+    G.sfx('pickup');
+    G.persist();
+    return item;
   };
   // 卖：背包里的一件，按分解的价收（魔法以上再加 1 颗微光尘）
   G.traderSell = function (item) {

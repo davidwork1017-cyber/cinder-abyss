@@ -507,6 +507,7 @@ await step('面板布局（UI-R B4b）：844×340 / 390×844 下拾烬客（货�
     await page.waitForTimeout(300);
     const states = [
       ['货架', 'trader', []],
+      ['碰运气', 'trader', ['[data-act="trd-view"][data-v="gmb"]']],
       ['卖出', 'trader', ['[data-act="trd-view"][data-v="sell"]']],
       ['烛芯', 'trader', ['[data-act="trd-view"][data-v="frag"]']],
       ['货架物品卡', 'trader', ['.trd-row[data-act="trd-card"]'], true],

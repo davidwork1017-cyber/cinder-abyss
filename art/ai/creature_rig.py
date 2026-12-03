@@ -113,7 +113,7 @@ def build(spec, src, out, log):
         crg = spec.get('colour', {}).get('regions', {})
         fg = [next((g_ for rr, g_ in crg.items() if hr._rmatch(FR[i], rr)), None) for i in range(len(Fd))] if crg else None
         cc = hr.corner_colours(Vd, Fd, smp, spec.get('colour', {}).get('grade', {}), fg)
-        gmask = hr.glow_faces(Vd, Fd, cc, FR, spec, log, key)
+        gmask = hr.glow_faces(Vd, Fd, cc, FR, spec, log, key, smp)
         prims = []
         for sel, mat, nm in ((~gmask, spec.get('mat', 'AIMob'), '_body'), (gmask, spec.get('glow_mat', 'AIGlow'), '_glow')):
             if not sel.any():

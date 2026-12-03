@@ -2208,6 +2208,7 @@
   function mzSpawn(q) {
     const zone = MZ.zone, m = q.m, D = q.def;
     const type = zone.def.mobs.indexOf(D.base) >= 0 ? D.base : zone.def.mobs[0];
+    if (type !== D.base) console.warn('[openmap] 小首领 ' + D.id + ' 的 base ' + D.base + ' 不在 ' + zone.def.id + ' 的怪物表里，退回 ' + type); // mini-anim：灰焰祭司曾经这样悄悄变成了游魂
     const rm = zone.rooms[m.room];
     const lvl = zone.level + (rm && rm.lv !== undefined ? rm.lv : 0) + (D.lv || 0);
     const saved = Math.random, mk = W.makeMob;
@@ -2219,12 +2220,15 @@
     let e;
     try {
       // defOver：换掉本体的一部分怪物数值（爆裂虫的小首领不自爆：ai 换成 melee）
-      e = G.spawnMob(type, m.x, m.z, lvl, { elite: true, awake: false, pack: null, def: D.defOver ? Object.assign({}, G.MOBS[type], D.defOver) : undefined });
+      // model：小首领自己的外观（world.js 的 MINI_MOB；包没到先借 base 的外观），模拟照旧按 base（type）
+      const look = D.model && W.hasMobLook && W.hasMobLook(D.model) ? D.model : undefined;
+      e = G.spawnMob(type, m.x, m.z, lvl, { elite: true, awake: false, pack: null, look, def: D.defOver ? Object.assign({}, G.MOBS[type], D.defOver) : undefined });
+      e.look = look;
       e.maxHp = e.hp = Math.max(1, Math.round(e.hp * D.hp));
       e.dmg = e.dmgBase = e.dmg * D.dmg;
       e.poiseBase = e.poiseMax = e.poise = Math.round((e.poiseMax || e.def.poise) * D.poise);
       e.r = e.def.r * D.size;
-      e.height = (e.def.h || (type === 'brute' ? 2.8 : 2)) * D.size;
+      e.height = (D.h || e.def.h || (type === 'brute' ? 2.8 : 2)) * D.size; // D.h：自己的模型和 base 一样高时不用写
       e.reach = e.def.range + (e.r - e.def.r);
       e.ent.k = D.size;
       e.ent.body.scale.setScalar(D.size);
@@ -2252,10 +2256,10 @@
     MZ.stats.spawned++;
     return e;
   }
-  // 重砸 / 连砸：和首领一样的圆形预警（敌方红边），落下时结算伤害
+  // 重砸 / 连砸：和首领一样的圆形预警（敌方红边），落下时结算伤害。返回预警圈（出手动作按它对命中帧）
   function miniCircle(e, x, z, r, warn, k) {
     const seq = e.seq, el = e.elem || 'phys';
-    G.telegraph({
+    return G.telegraph({
       shape: 'circle', x, z, r, dur: warn, dmg: e.dmg * k, dtype: el, owner: e, cancelIfOwnerDead: true, friendly: false,
       onFire() {
         if (e.dead || e.seq !== seq) return;
@@ -2263,39 +2267,110 @@
       },
     });
   }
+  // ---------- 小首领的出手动作（mini-anim；只动画面，不取随机数）----------
+  // 每一记落下的预警圈对一次出手动作，命中帧对在预警圈结算的那一刻（和 enemies.js 的 strikeAnim 同一个办法）：
+  // 先播蓄力（hold，停在举起的姿势），剩下「出手动作的前半段」那么久时换成出手动作；连砸每一记各出手一次。
+  // 动作名按骨架有没有挑：砸在自己身前 slam → attack；落在玩家脚下 / 名号的招 cast → attack；蓄力 slam_w / cast_w → windup。
+  // 骨架没有某个动作时退回 windup → attack（旧的程序化骨架）；ent.gearClips 是这只换掉的同名动作
+  const hasClip = (e, n) => !!((e.ent.gearClips && e.ent.gearClips[n]) || e.ent.rig.clips[n]);
+  const pickClip = (e, a, b) => (hasClip(e, a) ? a : b);
+  function miniStrikes(e, wclip, sclip, tgs, gap) {
+    const ent = e.ent;
+    if (!ent || ent.removed || !tgs.length) return;
+    const lead = W.clipLead(ent, sclip), first = tgs[0].dur;
+    W.play(ent, wclip, { dur: Math.max(0.1, first - lead), hold: true });
+    e.mAnim = { q: tgs.map((tg, i) => ({ tg, clip: sclip, dur: i && gap ? Math.max(0.24, gap * 1.15) : 0 })) };
+  }
+  function miniAnim(e) {
+    const A = e.mAnim, ent = e.ent;
+    if (!A) return;
+    if (!ent || ent.removed || e.dead || e.stunAnim || e.brokenT > 0) {
+      // 破绽 / 眩晕：没有自己破绽动作的旧骨架还停在举起的蓄力姿势上，放掉
+      if (ent && !ent.removed && !e.dead && /^(windup|slam_w|cast_w)$/.test(W.clipOf(ent) || '')) W.stop(ent, 0.15);
+      e.mAnim = null;
+      return;
+    }
+    const TG = G.state.telegraphs;
+    while (A.q.length) {
+      const h = A.q[0], tg = h.tg, left = tg.dur - tg.t;
+      if (TG.indexOf(tg) < 0) {
+        A.q.shift(); // 已经结算 / 被清掉（主人死了、换区）
+        continue;
+      }
+      if (left > W.clipLead(ent, h.clip)) break;
+      W.play(ent, h.clip, { contact: Math.max(left, 0.001), dur: h.dur || undefined, hold: false });
+      A.q.shift();
+    }
+    if (!A.q.length) e.mAnim = null;
+  }
+  // 名号的招（拖烬的烬环、灰誓的立誓、镜影的分身、钩链）：wandererAi 在 base() 里放，这里看它的计数变了没有，补上动作并站住
+  function miniTitle(e) {
+    const T = e.title && G.WANDERER.titles[e.title];
+    if (!T) return false;
+    const step = e.encStep | 0, encT = e.encT || 0, prevT = e.mEncT;
+    e.mEncT = encT;
+    if (e.title === 'chain') {
+      if (prevT === undefined || encT <= prevT + 1) return false;
+      // 刚甩出钩链（encT 重新计时）：wandererAi 播了 windup，这里补上甩出去那一下，站住到钩链结算
+      const tg = G.state.telegraphs.filter((t) => t.owner === e && t.shape === 'rect').pop();
+      e.castT = Math.max(e.castT || 0, T.warn + 0.2);
+      if (tg) miniStrikes(e, 'windup', pickClip(e, 'cast', 'attack'), [tg], 0);
+      return true;
+    }
+    if (e.mStep === undefined) e.mStep = 0;
+    if (step === e.mStep) return false;
+    e.mStep = step;
+    if (e.title === 'cinder') {
+      // 烬环：一圈预警，T.warn 秒后一起落下；站住，举手 → 落下时出手
+      const tgs = G.state.telegraphs.filter((t) => t.owner === e && t.shape === 'circle' && Math.abs(t.dur - T.warn) < 1e-6 && t.t < 0.05);
+      e.castT = Math.max(e.castT || 0, T.warn + 0.2);
+      if (tgs.length) miniStrikes(e, pickClip(e, 'cast_w', 'windup'), pickClip(e, 'cast', 'attack'), [tgs[0]], 0);
+    } else {
+      // 立誓（图腾）/ 镜影（分身）：当场生成，放一下施法动作，站住一会儿
+      e.castT = Math.max(e.castT || 0, 0.6);
+      if (!e.mAnim) W.play(e.ent, pickClip(e, 'cast', 'attack'), {}); // 正在连砸 / 重砸（还有没落下的圈）就不打断那一串出手动作
+    }
+    return true;
+  }
+  G.miniAnim = miniAnim; // enemies.js 每帧（画面那一段）调用：AI 被打断 / 暂停时出手动作也按时换上
   function miniAi(e, dt, tg) {
+    if (miniTitle(e)) return;
     const D = e.mini.def, P = G.player, S = D.slam;
     if (!S || P.dead || tg !== P) return;
     const d = Math.hypot(P.x - e.x, P.z - e.z), a = Math.atan2(P.x - e.x, P.z - e.z);
     const CB = D.combo;
-    if (CB && e.comboStep < CB.at.length && e.hp / e.maxHp < CB.at[e.comboStep] && e.state === 'idle') {
+    if (CB && e.comboStep < CB.at.length && e.hp / e.maxHp < CB.at[e.comboStep] && e.state === 'idle' && !(e.castT > 0)) {
       e.comboStep++;
-      let n = 0;
+      const tgs = [];
       for (let i = 0; i < CB.n; i++) {
         const k = 1.6 + i * CB.step, x = e.x + Math.sin(a) * k, z = e.z + Math.cos(a) * k;
         if (!W.walkable(x, z, 0)) break;
-        miniCircle(e, x, z, CB.r, CB.warn + i * CB.gap, CB.dmg);
-        n++;
+        tgs.push(miniCircle(e, x, z, CB.r, CB.warn + i * CB.gap, CB.dmg));
       }
+      const n = tgs.length;
       e.ang = a;
       e.atkCd = Math.max(e.atkCd, CB.warn + n * CB.gap + 0.4);
-      W.play(e.ent, 'windup', { dur: CB.warn });
+      e.castT = Math.max(e.castT || 0, CB.warn + Math.max(0, n - 1) * CB.gap + 0.2); // 连砸时站住（mini-anim）
+      miniStrikes(e, pickClip(e, 'slam_w', 'windup'), pickClip(e, 'slam', 'attack'), tgs, CB.gap);
       W.text(e.x, e.z, '连砸', '#ffb070', 22, { kind: 'tag', y: 3.6 });
       e.slamT = Math.max(e.slamT, S.every * 0.7);
       return;
     }
     e.slamT -= dt;
-    if (e.slamT > 0 || d > S.reach || e.state !== 'idle') return;
+    if (e.slamT > 0 || d > S.reach || e.state !== 'idle' || e.castT > 0) return;
     e.slamT = S.every;
     let x = P.x, z = P.z;
-    if (S.on !== 'target') {
+    const self = S.on !== 'target';
+    if (self) {
       x = e.x + Math.sin(a) * S.off;
       z = e.z + Math.cos(a) * S.off;
     }
     e.ang = a;
-    miniCircle(e, x, z, S.r, S.warn, S.dmg);
+    const t = miniCircle(e, x, z, S.r, S.warn, S.dmg);
     e.atkCd = Math.max(e.atkCd, S.warn + 0.4);
-    W.play(e.ent, 'windup', { dur: S.warn });
+    e.castT = Math.max(e.castT || 0, S.warn + 0.2); // 重砸时站住（mini-anim）：以前预警期间照样追人，蓄力的姿势一路滑着走
+    if (self) miniStrikes(e, pickClip(e, 'slam_w', 'windup'), pickClip(e, 'slam', 'attack'), [t], 0);
+    else miniStrikes(e, pickClip(e, 'cast_w', 'windup'), pickClip(e, 'cast', 'attack'), [t], 0);
   }
   // 出口（spec.exit）：守关的小首领倒下后在出口广场中间开传送门，走进去进下一片。这个区域打通过、或者下一片已经去过（路标石亮着），进来就开着
   function exitOpen(zone) {

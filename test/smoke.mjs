@@ -1709,6 +1709,21 @@ async function mainBody() {
         out.slip['游魂 ' + spd] = slip(rec);
         W.removeEnt(e);
       }
+      // mini-anim：精英（身子放大 ×1.35）跑起来着地的脚也钉在地上：步态按 ent.k 折算回原始骨架的米数（以前每米步数不变，脚跟着身子往前滑）
+      {
+        const e = W.makeMob('husk', 0xff8844, true), rec = [];
+        W.setEnt(e, 0, 0, 0);
+        e.phase = e.clock = e.walk = 0;
+        const wb = (i) => { const M = e.mdl; e.group.updateMatrixWorld(true); return new V3(M[i * 12 + 3], M[i * 12 + 7], M[i * 12 + 11]).applyMatrix4(e.body.matrixWorld); };
+        let z = 0;
+        for (let i = 0; i < 300; i++) {
+          z += 5 / 60; W.setEnt(e, 0, z, 0); W.animEnt(e, 1 / 60, true);
+          if (i >= 60) rec.push(e.rig.feet.map((f) => wb(f).toArray()));
+        }
+        out.eliteK = e.k;
+        out.slip['精英游魂 5'] = slip(rec);
+        W.removeEnt(e);
+      }
       // 2. 倒地：站着 / 跑着死，骨盆（root 关节）从死前一帧到倒地结束的水平位移；骨盆落到地上、头摔出去；倒地过程中脚不扎进地里
       for (const spd of [0, 5]) {
         const e = mk();
@@ -1752,7 +1767,8 @@ async function mainBody() {
     assert(r.runJ && r.runJ.length > 1 && r.runJ.every((j) => j === 'root' || r.lower.includes(j)), '跑步动作带了上身的关节：' + JSON.stringify(r.runJ));
     // 相位跟着走过的距离：每米推进 1 / 一个周期的距离（脚不打滑）
     for (const g of r.gait) assert(Math.abs(g.perM * g.cyc - 1) < 0.02, '步态相位没有按走过的距离推进：' + JSON.stringify(g));
-    for (const k in r.slip) assert(r.slip[k] < 0.03, k + ' 米 / 秒：着地的脚在滑（中位数 ' + r.slip[k].toFixed(3) + ' 米 / 秒，应 < 0.03）');
+    // 精英的身子放大 ×eliteK：脚的位移按世界米量，界线跟着放大
+    for (const k in r.slip) { const lim = 0.03 * (/^精英/.test(k) ? r.eliteK : 1); assert(r.slip[k] < lim, k + ' 米 / 秒：着地的脚在滑（中位数 ' + r.slip[k].toFixed(3) + ' 米 / 秒，应 < ' + +lim.toFixed(3) + '）'); }
     for (const d of r.death) {
       assert(d.disp < 0.1, (d.spd ? '跑着' : '站着') + '死时骨盆水平挪了 ' + d.disp.toFixed(3) + ' 米（应 < 0.1）');
       assert(d.y < 0.45 && d.head > 0.6, '倒地不明显：骨盆高 ' + d.y.toFixed(2) + '，头移动 ' + d.head.toFixed(2));
@@ -22432,6 +22448,104 @@ async function mainBody() {
     return '货架 ' + r.rare + ' 件稀有，2 换 1：' + r.frags;
   });
 
+  // trader-gamble：拾烬客的「碰运气」。挑部位（武器按本职业的类型）付通货，拿一件拾烬客物品等级的随机装备；同一个拾烬客每碰一次涨价，换一个从原价起
+  await step('碰运气（trader-gamble）：只列本职业能用的武器类型 + 其余七个部位（没有职业时武器不分类型）；没钱 / 背包满 / 不能挑的种类不扣钱；扣对通货；物品的部位 / 武器类型 / 物品等级 / 装备等级对；同一个拾烬客每次涨价、换一个回原价；N = 4000 次（种子固定）稀有度合表（±3σ）；涨价不进存档、存档不多字段', async () => {
+    await encKit();
+    const r = await ev(() => {
+      const sv = G.save, g = G.GAMBLE, out = {};
+      const cur0 = JSON.stringify(sv.cur), bag0 = sv.bag.slice(), cls0 = sv.cls, rnd = Math.random, keys0 = Object.keys(sv).filter((k) => k !== 'cls').sort().join();
+      const seeded = (a) => () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+      const fill = (n) => { for (const id in g.price) sv.cur[id] = n; };
+      try {
+        sv.cls = 'hunt';
+        out.opts = G.gambleOpts().join();
+        sv.cls = undefined;
+        delete sv.cls;
+        out.optsNone = G.gambleOpts().join();
+        sv.cls = 'hunt';
+        out.noTrader = G.traderGamble('w:huntbow');
+        let enc = EK.put('trader', 3, 2);
+        T.tp(enc.site.x + 1.5, enc.site.z);
+        EK.step(0.1);
+        G.encUse(enc);
+        out.level = enc.level;
+        sv.bag.length = 0;
+        for (const k in sv.cur) sv.cur[k] = 0;
+        out.poor = G.traderGamble('w:huntbow');
+        out.poorK = enc.gk | 0;
+        fill(1000);
+        out.wrong = [G.traderGamble('w:staff'), G.traderGamble('weapon'), G.traderGamble('nope')].join();
+        out.p0 = JSON.stringify(G.gamblePrice(enc));
+        const before = JSON.stringify(sv.cur);
+        const it = G.traderGamble('w:huntbow');
+        out.item = it && { slot: it.slot, type: G.BASES.weapon[it.baseIdx].type, ilvl: it.ilvl, rar: it.rarity, need: G.itemNeedLvl(it), inBag: sv.bag.includes(it) };
+        out.paid = Object.keys(g.price).every((id) => JSON.parse(before)[id] - sv.cur[id] === g.price[id]);
+        out.others = G.CUR_IDS.filter((id) => !(id in g.price)).every((id) => sv.cur[id] === JSON.parse(before)[id]);
+        // 涨价：第 k 次（从 0 数）= ceil(原价 × (1 + step × k))
+        const seq = [JSON.parse(out.p0)];
+        for (let k = 1; k < 6; k++) {
+          const p = G.gamblePrice(enc);
+          seq.push(p);
+          const b = JSON.stringify(sv.cur);
+          const got = G.traderGamble(k % 2 ? 'ring' : 'helm');
+          out['slot' + k] = got.slot;
+          if (!Object.keys(p).every((id) => JSON.parse(b)[id] - sv.cur[id] === p[id])) out.badPay = k;
+        }
+        out.seq = seq.map((p) => Object.keys(p).map((id) => p[id]).join('/')).join(' ');
+        out.seqOk = seq.every((p, k) => Object.keys(g.price).every((id) => p[id] === Math.ceil(g.price[id] * (1 + g.step * k) - 1e-9)));
+        out.k = enc.gk;
+        // 背包满：不扣钱、不涨价
+        while (sv.bag.length < G.BAG_SIZE) sv.bag.push(G.rollItem(3, 0, 'belt'));
+        const bf = JSON.stringify(sv.cur);
+        out.full = G.traderGamble('boots');
+        out.fullSame = JSON.stringify(sv.cur) === bf && enc.gk === out.k;
+        sv.bag.length = 0;
+        // 面板：桌面的「碰运气」一节有 10 个种类，点「碰一次」进背包
+        out.chips = document.querySelectorAll('#panel-body .gmb .gmb-o').length;
+        out.saveClean = !/"gk"/.test(JSON.stringify(sv)) && Object.keys(sv).filter((k) => k !== 'cls').sort().join() === keys0; // 存档不多字段：老存档照旧读
+        // 换一个拾烬客：回原价
+        G.ui.close();
+        enc = EK.put('trader', 3, 2);
+        T.tp(enc.site.x + 1.5, enc.site.z);
+        EK.step(0.1);
+        G.encUse(enc);
+        out.reset = JSON.stringify(G.gamblePrice(enc)) === out.p0;
+        // 稀有度分布：N 次真碰（种子固定），每次补钱、清背包、清涨价
+        const N = 4000, n = [0, 0, 0];
+        Math.random = seeded(7311);
+        for (let i = 0; i < N; i++) {
+          fill(1000);
+          enc.gk = 0;
+          sv.bag.length = 0;
+          const x = G.traderGamble(G.gambleOpts()[i % 10]);
+          n[x.rarity]++;
+          if (x.ilvl !== enc.level) out.badLvl = x.ilvl;
+        }
+        Math.random = rnd;
+        out.n = n;
+        out.dist = n.every((c, r) => Math.abs(c - N * g.odds[r]) <= 3 * Math.sqrt(N * g.odds[r] * (1 - g.odds[r])));
+        G.ui.close();
+      } finally {
+        Math.random = rnd;
+        sv.cur = JSON.parse(cur0);
+        sv.bag = bag0;
+        if (cls0 === undefined) delete sv.cls;
+        else sv.cls = cls0;
+        EK.done();
+      }
+      return out;
+    });
+    assert(r.opts === 'w:daggers,w:huntbow,w:emberbow,helm,body,gloves,boots,belt,ring,amulet' && r.optsNone === 'weapon,helm,body,gloves,boots,belt,ring,amulet', '能挑的种类不对：' + JSON.stringify([r.opts, r.optsNone]));
+    assert(r.noTrader === 'none' && r.poor === 'cost' && r.poorK === 0 && r.wrong === 'type,type,type', '不在拾烬客 / 没钱 / 不能挑的种类应拒绝：' + JSON.stringify(r));
+    assert(r.item && r.item.slot === 'weapon' && r.item.type === 'huntbow' && r.item.ilvl === r.level && r.item.rar >= 0 && r.item.rar <= 2 && r.item.need === Math.max(1, r.level - 5) && r.item.inBag, '碰到的物品不对：' + JSON.stringify(r.item));
+    assert(r.paid && r.others && !r.badPay && r.slot1 === 'ring' && r.slot2 === 'helm', '扣的通货不对：' + JSON.stringify(r));
+    assert(r.seqOk && r.k === 6, '涨价不对：' + r.seq);
+    assert(r.full === 'bag' && r.fullSame, '背包满时不应扣钱、涨价：' + JSON.stringify(r));
+    assert(r.chips === 10 && r.saveClean && r.reset, '面板 / 存档 / 换拾烬客回原价不对：' + JSON.stringify(r));
+    assert(r.dist && !r.badLvl, '稀有度分布不合表：' + JSON.stringify(r.n));
+    return '价 ' + r.seq + ' · 4000 次 普通 / 魔法 / 稀有 ' + r.n.join(' / ');
+  });
+
   // trader-v2：拾烬客换成 AI 外观（2.5 m 原大，灯光贴片跟着右手的灯笼，不再挂在 body 上）；包没到时还是游魂 ×1.3 + 兜帽，灯挂 body。
   // 体型改成看身高（rig.height · k ≥ 2.4 m，旧外观 2.73），灯按两种外观各自的挂法查
   await step('异兆「拾烬客」看得清：个子比玩家高一截（≥ 2.4 m）、头顶画着「拾烬客」名牌、提着一盏灯（加色的发光贴片 + 脚下一圈暖光，场景里不多一盏灯）；换区后一起清掉', async () => {
@@ -24859,6 +24973,180 @@ async function mainBody() {
     assert(r.spot && r.outside === 0, '小首领应拴在自己的场子里：' + JSON.stringify(r));
     assert(r.items >= 1 && r.rare >= 1 && r.ilvl && r.done, '击败应掉精英的东西 + 必定一件稀有（物品等级 = 它的等级；loot-trim 起精英表的装备件数按 G.LOOT.mini），场子记为打完：' + JSON.stringify(r));
     return r.name + '：' + r.spawnD + ' m 刷出，拴绳内最远 ' + r.maxD + ' m，掉 ' + r.items + ' 件（稀有 ' + r.rare + '）';
+  });
+  // mini-anim：小首领的出招动作。重砸 / 连砸 / 名号的招（钩链、烬环）每一记落下的预警圈都对一次出手动作（命中帧在结算那一刻），
+  // 预警期间站住不动（以前蓄力的姿势一路滑着追人）；立誓 / 镜影当场放施法动作；蓄力的姿势不会在走路时留着。
+  // 灰焰祭司的本体是余烬投手（以前名册写的喷吐者不在灰烬荒原的怪表里，悄悄变成了游魂）；烬囊母虫近战换成扑咬（不再是引信 / 引爆）。
+  // 外观钩子：G.MINI_BOSS[id].model 只换外观（G.spawnMob 的 look），模拟仍按 base，分身跟着用这个外观
+  await step('开放式地图：小首领的出招动作（mini-anim）——重砸 / 连砸 / 钩链 / 烬环每一记都对出手动作、预警期间站住、施法动作、走路不带蓄力姿势；灰焰祭司是余烬投手；各自的 AI 外观（model 只换外观）；蓄力中被打出破绽，这一记撤掉', async () => {
+    // 小首领自己的外观包（按需加载）先要齐：下面查的是各自的模型骨架上的动作；替身借溺骨者的包
+    await ev(() => G.world.mobNeed(['mini_ash_smith', 'mini_ash_oath', 'mini_ash_sac', 'mini_frost_ferry', 'mini_storm_captain', 'drownbone']));
+    const r = await ev(() => {
+      G.debug.hold(true);
+      const W = G.world, P = G.player, S = G.state, god0 = !!P.god;
+      G.debug.god(true);
+      const ZI = { ash: 0, frost: 1, storm: 2, abyss: 3 }, out = {};
+      const STRIKE = ['attack', 'slam', 'cast'];
+      const run = (id, look, kind) => {
+        const reg = id.split('_')[0], OZ = G.OPEN_ZONES[reg], MB = G.MINI_BOSS[id], keep = MB.model;
+        const ai = OZ.areas.findIndex((a) => a.cfg && a.cfg.minis && a.cfg.minis.roster.indexOf(id) >= 0);
+        if (look !== undefined) MB.model = look;
+        const o = { id };
+        try {
+          G.debug.zoneSeed(20251202);
+          G.enterZone(ZI[reg], 0, undefined, ai);
+          const L = W.openMinis.list, q = L[0];
+          q.m.pick = OZ.areas[ai].cfg.minis.roster.indexOf(id);
+          q.def = Object.assign({ id }, MB);
+          for (const x of L) if (x !== q) x.done = true;
+          W.openSpawnMinis();
+          const e = q.e, D = q.def, m = q.m;
+          for (const x of S.enemies) if (x !== e && !x.dead) (x.freeze = 1e9), (x.awake = false);
+          o.type = e.type;
+          o.entKind = e.ent.kind;
+          o.look = e.look || null;
+          const sp = T.spotNear(e.x, e.z, D.slam.on === 'target' ? 6 : 4, Math.atan2(m.x - e.x, m.z - e.z) + 1, [3, 8]);
+          T.tp(sp.x, sp.z);
+          e.awake = e.wasAwake = true;
+          if (D.title === 'chain') e.encT = Math.min(e.encT || 0, 1.5); // 钩链的第一甩放进这 14 秒里（这里查的是动作，不是出手间隔）
+          const tgs = new Map(), fires = [];
+          let walkWind = 0, ticks = 0, castAt = null, titleSeen = 0;
+          const tt0 = (e.encTotems || []).length + (e.encClones || []).length;
+          for (let i = 0; i < 60 * 14 && !e.dead; i++) {
+            // 第一记重砸之后压血：过连砸（和名号）的阈值
+            if (kind === 'low' && fires.length >= 1 && e.hp > e.maxHp * 0.25) e.hp = Math.round(e.maxHp * 0.25);
+            if (i % 30 === 0) {
+              // 钩链拽过去的拉回原地，站在它够得着的地方；钩链的（近战本体会一直贴上来）每次放到离它 5 米，钩链才甩得出来（要 > 2.2 米）
+              const q = D.title === 'chain' ? T.spotNear(e.x, e.z, 5, Math.atan2(P.x - e.x, P.z - e.z), [3, 7]) : sp;
+              T.tp(q.x, q.z);
+            }
+            P.life = P.maxLife;
+            G.tick(1 / 60);
+            ticks++;
+            const clip = W.clipOf(e.ent);
+            if (e.moving && /^(windup|slam_w|cast_w)$/.test(clip || '') && e.state === 'idle') walkWind++;
+            for (const tg of S.telegraphs) if (tg.owner === e && !tgs.has(tg)) tgs.set(tg, { x: e.x, z: e.z, shape: tg.shape, clip: null });
+            for (const [tg, rec] of tgs) {
+              if (rec.done) continue;
+              if (S.telegraphs.indexOf(tg) >= 0) {
+                rec.clip = clip;
+                rec.left = tg.dur - tg.t;
+                continue;
+              }
+              rec.done = true;
+              fires.push({ shape: rec.shape, slide: +Math.hypot(e.x - rec.x, e.z - rec.z).toFixed(3), clip: rec.clip, left: +(rec.left || 0).toFixed(3) });
+            }
+            const nt = (e.encTotems || []).length + (e.encClones || []).length;
+            if (nt > tt0 && castAt === null) castAt = i;
+            if (castAt !== null && i === castAt + 1) titleSeen = clip;
+          }
+          o.fires = fires.length;
+          o.slide = fires.reduce((a, f) => Math.max(a, f.slide), 0);
+          o.strike = fires.filter((f) => STRIKE.indexOf(f.clip) >= 0).length;
+          o.clips = [...new Set(fires.map((f) => f.clip))];
+          o.rect = fires.filter((f) => f.shape === 'rect').length;
+          o.walkWind = walkWind;
+          o.titleClip = titleSeen;
+          o.clone = e.encClones && e.encClones[0] ? e.encClones[0].ent.kind : null;
+          o.cast = !!e.ent.rig.clips.cast;
+          G.clearEnemies();
+        } finally {
+          MB.model = keep;
+        }
+        return o;
+      };
+      // 架势打空打断出招：蓄力当中被打出破绽，这一记的预警圈当场撤掉、不结算（G.breakEnemy → G.cancelTelegraphs），出手动作也不再放
+      const brk = (id) => {
+        const reg = id.split('_')[0], OZ = G.OPEN_ZONES[reg], MB = G.MINI_BOSS[id];
+        const ai = OZ.areas.findIndex((a) => a.cfg && a.cfg.minis && a.cfg.minis.roster.indexOf(id) >= 0);
+        const o = { id }, hurt0 = G.hurtPlayer;
+        try {
+          G.debug.zoneSeed(20251202);
+          G.enterZone(ZI[reg], 0, undefined, ai);
+          const L = W.openMinis.list, q = L[0];
+          q.m.pick = OZ.areas[ai].cfg.minis.roster.indexOf(id);
+          q.def = Object.assign({ id }, MB);
+          for (const x of L) if (x !== q) x.done = true;
+          W.openSpawnMinis();
+          const e = q.e, m = q.m;
+          for (const x of S.enemies) if (x !== e && !x.dead) (x.freeze = 1e9), (x.awake = false);
+          const sp = T.spotNear(e.x, e.z, 4, Math.atan2(m.x - e.x, m.z - e.z) + 1, [3, 8]);
+          T.tp(sp.x, sp.z);
+          e.awake = e.wasAwake = true;
+          e.slamT = 0;
+          let tg = null;
+          for (let i = 0; i < 60 * 8 && !tg; i++) {
+            P.life = P.maxLife;
+            G.tick(1 / 60);
+            tg = S.telegraphs.find((t) => t.owner === e && t.shape === 'circle' && t.dmg > 0) || null;
+          }
+          o.got = !!tg;
+          if (!tg) return o;
+          let fired = 0, hits = 0;
+          const of = tg.onFire;
+          tg.onFire = function (t) {
+            fired++;
+            if (of) of.call(this, t);
+          };
+          G.hurtPlayer = function (amt, dt_, src) {
+            if (src === tg) hits++;
+            return hurt0.apply(this, arguments);
+          };
+          for (let i = 0; i < 12; i++) G.tick(1 / 60); // 蓄力走了一小段
+          o.anim0 = !!e.mAnim;
+          G.debug.god(false);
+          o.broke = G.breakEnemy(e);
+          o.gone = S.telegraphs.indexOf(tg) < 0;
+          const strikes = [];
+          for (let i = 0; i < Math.ceil((tg.dur + 0.6) * 60); i++) {
+            T.tp(tg.x, tg.z); // 站在圈正中：要是还结算就一定打中
+            P.life = P.maxLife;
+            G.tick(1 / 60);
+            const c = W.clipOf(e.ent);
+            if (STRIKE.indexOf(c) >= 0) strikes.push(c);
+          }
+          o.fired = fired;
+          o.hits = hits;
+          o.strikeClips = strikes.length;
+          o.broken = +(e.brokenT || 0).toFixed(2);
+          G.clearEnemies();
+        } finally {
+          G.hurtPlayer = hurt0;
+          G.debug.god(true);
+        }
+        return o;
+      };
+      try {
+        out.smith = run('ash_smith', undefined, 'low'); // 重砸（身前）+ 烬环 + 连砸，巨躯骨架（旧）
+        out.oath = run('ash_oath', undefined, 'low'); // 余烬投手（游魂骨架，有 cast）：落在脚下的重砸 + 立誓 + 连砸
+        out.sac = run('ash_sac', undefined, 'low'); // 自己的六足外观（借沼母的骨架和动作）；近战；镜影
+        out.ferry = run('frost_ferry', undefined, 'full'); // 钩链 + 重砸，游魂骨架（溺骨者）
+        out.captain = run('storm_captain', undefined, 'full'); // 机关（哨兵）：落雷 + 钩链
+        out.standin = run('ash_sac', 'drownbone', 'low'); // 外观钩子：借现成的溺骨者外观当替身，分身跟着用
+        out.brk = brk('ash_smith'); // 重砸蓄力当中打出破绽
+      } finally {
+        G.debug.god(god0);
+        G.debug.zoneSeed(null);
+        G.enterZone(0, 0);
+      }
+      return out;
+    });
+    const all = ['smith', 'oath', 'sac', 'ferry', 'captain', 'standin'];
+    for (const k of all) {
+      const o = r[k];
+      assert(o.fires >= 1 && o.strike === o.fires, o.id + '：每一记落下的预警圈都应对着出手动作（attack / slam / cast），实际 ' + JSON.stringify(o));
+      assert(o.slide <= 0.05, o.id + '：预警期间应站住不动（最远挪了 ' + o.slide + ' m）：' + JSON.stringify(o));
+      assert(o.walkWind === 0, o.id + '：走路时不该带着蓄力的姿势（' + o.walkWind + ' 帧）：' + JSON.stringify(o));
+    }
+    assert(r.smith.type === 'brute' && r.smith.fires >= 1 + 8 + 2, '炉心督工应放了重砸、烬环（8 圈）和连砸：' + JSON.stringify(r.smith));
+    assert(r.oath.type === 'emberthrower' && r.oath.cast && r.oath.titleClip === 'cast', '灰焰祭司的本体应是余烬投手（游魂骨架，有施法动作），立誓时放施法动作：' + JSON.stringify(r.oath));
+    const own = { smith: 'mini_ash_smith', oath: 'mini_ash_oath', sac: 'mini_ash_sac', ferry: 'mini_frost_ferry', captain: 'mini_storm_captain' };
+    for (const k in own) assert(r[k].entKind === own[k], r[k].id + '：应换上自己的 AI 外观 ' + own[k] + '：' + JSON.stringify(r[k]));
+    assert(r.sac.type === 'bomber' && r.sac.titleClip, '烬囊母虫的模拟仍是爆裂虫（近战），分身时放动作：' + JSON.stringify(r.sac));
+    assert(r.brk.got && r.brk.anim0 && r.brk.broke && r.brk.gone && r.brk.fired === 0 && r.brk.hits === 0 && r.brk.strikeClips === 0, '蓄力当中被打出破绽：这一记的预警圈应当场撤掉、不结算、不再放出手动作：' + JSON.stringify(r.brk));
+    assert(r.ferry.rect >= 1 && r.captain.rect >= 1, '溺骨船夫 / 哨兵长应甩过钩链：' + JSON.stringify([r.ferry, r.captain]));
+    assert(r.standin.type === 'bomber' && r.standin.look === 'drownbone' && r.standin.entKind === 'drownbone' && r.standin.clone === 'drownbone', 'model 只换外观（模拟仍是爆裂虫），分身跟着用这个外观：' + JSON.stringify(r.standin));
+    return all.map((k) => r[k].id + ' ' + r[k].fires + ' 记（' + r[k].clips.join('/') + '）').join('；');
   });
   // map-big：出口（spec.exit）。守关的小首领倒下前出口广场空着；倒下后中间开传送门，走进去到下一片（同一层、同一次的印）；
   // 下一片去过以后（路标石亮了）再进这一片，出口一进来就开着；倒下回这一片的入口
@@ -32908,7 +33196,7 @@ async function touchSteps() {
     });
     await frames(2);
     bad = bad.concat(await scan('拾烬客·货架'));
-    for (const c of ['#panel-q', '[data-act="trd-view"][data-v="sell"]', '[data-act="trd-view"][data-v="frag"]', '[data-act="trd-view"][data-v="stock"]', '.trd-row[data-act="trd-card"]']) {
+    for (const c of ['#panel-q', '[data-act="trd-view"][data-v="gmb"]', '[data-act="trd-view"][data-v="sell"]', '[data-act="trd-view"][data-v="frag"]', '[data-act="trd-view"][data-v="stock"]', '.trd-row[data-act="trd-card"]']) {
       await ev((c) => document.querySelector(c).click(), c);
       await frames(2);
       bad = bad.concat(await scan('拾烬客·' + c));
@@ -34870,6 +35158,7 @@ const UI_PANELS = {
     states: [
       { id: '货架', go: (D) => D.trader() },
       { id: '说明', go: async (D) => { await D.trader(); await D.tap(D.portrait ? '#panel-body [data-act="hint"]' : '#panel-q', '.ui-pop'); } },
+      { id: '碰运气', only: 'compact', go: async (D) => { await D.trader(); await D.tap('[data-act="trd-view"][data-v="gmb"]', '.trp[data-v="gmb"] .gmb'); } },
       { id: '卖出', only: 'compact', go: async (D) => { await D.trader(); await D.tap('[data-act="trd-view"][data-v="sell"]', '.trp[data-v="sell"]'); } },
       { id: '烛芯', only: 'compact', go: async (D) => { await D.trader(); await D.tap('[data-act="trd-view"][data-v="frag"]', '.trp[data-v="frag"]'); } },
       { id: '货架物品卡', card: true, only: 'compact', go: async (D) => { await D.trader(); await D.tap('.trd-row[data-act="trd-card"]', '.sheet.trd'); } },

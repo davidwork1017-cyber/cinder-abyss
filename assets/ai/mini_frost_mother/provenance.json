@@ -1,0 +1,600 @@
+{
+ "_comment": "小首领沼母的 AI 生成外观（mini-anim，frost_mother03）的来源记录。源 GLB、概念图都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/creature_rig.py 按 art/ai/mini/frost_mother03.json 生成 mini_frost_mother.glb（高 / 中画质）和 mini_frost_mother_lo.glb（低画质），骨骼：身子 pelvis、背上的冰茧 spine_03、六条腿各两节（leg1–3_l / _r 和 _k），权重是脚本算的（到骨段的距离，不用 UniRig），pack-assets 打进 js/assets/mob-mini_frost_mother.js（aimini_frost_mother_hi / aimini_frost_mother_lo，进冻土时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。",
+ "source": {
+  "name": "mini-frost_mother-03",
+  "file": "models/mini-frost_mother-03/model.glb",
+  "sha256": "282b4f40a228138d7c8b0004d96699bb69472f594b30fdf880f7e72f20ddb1e4",
+  "committed": false,
+  "concept_image": {
+   "file": "models/mini-frost_mother-03/concept.png",
+   "sha256": "75f62a2ac75910618a65172761bb5ca6f58fba2054ba7eb6b4b851c7383487d1",
+   "committed": false,
+   "use": "没有用（只用源 GLB 的反照率）"
+  }
+ },
+ "generation": {
+  "prompt": "Stylized low-poly toon game boss creature, a single huge crab-like swamp matriarch, original design, three-quarter front view, standing on six thick jointed legs in three clearly separated pairs all planted on the ground and clearly visible, body low and wide, plain white background. A wide flat oval carapace of frozen mud: muddy brown-grey plates crusted with pale blue-white frost and a few short angular ice spikes along the rim, a small armoured head at the front with a cluster of small pale cyan glowing eyes and two short thick pincer-like fangs, and on top of the back a large round milky pale-blue ice cocoon sac wrapped in thick frosty strands, glowing faint cyan from inside. Thick chunky legs with pointed tips. Chunky solid shapes, strong simple silhouette, nothing thin. Matte, clean flat colour blocks, soft simple shading, mid-tone colours (not black), no text, no logos, no emblems, no effects, no snowflakes, no sparks, no rider, no saddle, no background.",
+  "negative_prompt": null,
+  "seed": 3205,
+  "text_to_image": {
+   "model": "Z-Image Turbo",
+   "weights": [
+    "z_image_turbo_int8_convrot.safetensors",
+    "qwen_3_4b_fp8_mixed.safetensors",
+    "ae.safetensors"
+   ]
+  },
+  "image_to_3d": {
+   "model": "TRELLIS.2",
+   "weights": [
+    "birefnet.safetensors",
+    "dino_v3_L_naf_fp32.safetensors",
+    "moge_2_vitl_normal_fp16.safetensors",
+    "trellis_2_int8_convrot.safetensors",
+    "trellis_2_shape_vae_bf16.safetensors",
+    "trellis_2_texture_vae_bf16.safetensors"
+   ]
+  },
+  "target_faces": 60000,
+  "texture_size": 1024,
+  "comfyui_version": "0.43.0",
+  "generated_at": "2026-12-02T12:05:53-0800",
+  "comfyui": {
+   "repo": "https://github.com/Comfy-Org/ComfyUI",
+   "release": "v0.43.0 (windows portable, nvidia)",
+   "commit": "426f5eea52a7ece1dd599fff4cb6cd1f352ddd24",
+   "license": "GPL-3.0"
+  },
+  "nodes": "全部是 ComfyUI 内置节点（comfy_extras/nodes_trellis2.py、nodes_bg_removal.py、nodes_mesh_postprocess.py），没有自定义节点",
+  "nvdiffrast": "未安装、未使用",
+  "weight_sources": {
+   "birefnet.safetensors": {
+    "hf": "Comfy-Org/BiRefNet",
+    "rev": "884af709e9b795d89dafbf97f29c8d6a2386f5c6",
+    "base": "ZhengPeng7/BiRefNet",
+    "license": "MIT"
+   },
+   "dino_v3_L_naf_fp32.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "Meta DINOv3 ViT-L（Comfy-Org 转换）",
+    "license": "DINOv3 License (https://ai.meta.com/resources/models-and-libraries/dinov3-license/)"
+   },
+   "moge_2_vitl_normal_fp16.safetensors": {
+    "hf": "Comfy-Org/MoGe",
+    "rev": "1484985258ba7ef45c314144fcf0e90924ffbf44",
+    "base": "Ruicheng MoGe-2 ViT-L（normal 版）",
+    "license": "MIT"
+   },
+   "trellis_2_int8_convrot.safetensors": {
+    "hf": "Comfy-Org/TRELLIS.2",
+    "rev": "430a9d09b2416687018c8fe8edced2ad4858a439",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "trellis_2_shape_vae_bf16.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "trellis_2_texture_vae_bf16.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "z_image_turbo_int8_convrot.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Tongyi-MAI/Z-Image-Turbo",
+    "license": "Apache-2.0"
+   },
+   "qwen_3_4b_fp8_mixed.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Qwen3-4B (Z-Image Turbo 文本编码器)",
+    "license": "Apache-2.0"
+   },
+   "ae.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Z-Image Turbo VAE",
+    "license": "Apache-2.0"
+   }
+  }
+ },
+ "licences": {
+  "outputs": "组件的许可证都不限制生成物（见 cinder-ai-src/README.md 和 game-workspace notes/ai3d/licence-audit.md）；DINOv3 License 要求注明 Built with DINOv3",
+  "tools_only": "ComfyUI GPL-3.0、UniRig 内嵌的 michelangelo GPL-3.0 只在本地当工具跑，不随游戏分发"
+ },
+ "skinning": "脚本权重：到骨段的距离（每根骨骼只管 mask 里的那一块），不用 UniRig",
+ "processing": {
+  "tool": "art/ai/creature_rig.py + art/ai/hero_rig.py（减面、取色、发光面）+ art/ai/glbw.py",
+  "blender": "5.2.4 LTS",
+  "numpy": "2.3.4",
+  "spec": {
+   "name": "frost_mother03",
+   "source": {
+    "name": "mini-frost_mother-03",
+    "file": "model.glb",
+    "sha256": "282b4f40a228138d7c8b0004d96699bb69472f594b30fdf880f7e72f20ddb1e4"
+   },
+   "mat": "AIMob",
+   "glow_mat": "AIGlow",
+   "mesh": "ai_mini_frost_mother",
+   "lab": "cinder mini-anim",
+   "height": 1.25,
+   "yaw": 0,
+   "tris": {
+    "hi": 2800,
+    "lo": 1900
+   },
+   "bones": [
+    [
+     "origin",
+     null,
+     [
+      0,
+      0,
+      0
+     ],
+     {
+      "mask": [
+       [
+        9,
+        9,
+        9,
+        9,
+        9,
+        9
+       ]
+      ]
+     }
+    ],
+    [
+     "pelvis",
+     "origin",
+     [
+      0,
+      0.32,
+      0
+     ]
+    ],
+    [
+     "spine_03",
+     "pelvis",
+     [
+      0,
+      0.6,
+      0.02
+     ],
+     {
+      "mask": [
+       [
+        -0.4,
+        0.4,
+        0.52,
+        1.01,
+        -0.4,
+        0.45
+       ]
+      ],
+      "tail": [
+       0,
+       0.95,
+       0.02
+      ]
+     }
+    ],
+    [
+     "leg1_l",
+     "pelvis",
+     [
+      0.09,
+      0.3,
+      0.201
+     ],
+     {
+      "mask": [
+       [
+        0.071,
+        0.289,
+        0.14,
+        0.345,
+        0.228,
+        0.58
+       ]
+      ]
+     }
+    ],
+    [
+     "leg1_l_k",
+     "leg1_l",
+     [
+      0.21,
+      0.28,
+      0.47
+     ],
+     {
+      "mask": [
+       [
+        0.11,
+        0.31,
+        -0.01,
+        0.345,
+        0.37,
+        0.57
+       ]
+      ],
+      "snap": 0.09,
+      "tail": [
+       0.21,
+       0.0,
+       0.47
+      ]
+     }
+    ],
+    [
+     "leg1_r",
+     "pelvis",
+     [
+      -0.134,
+      0.3,
+      0.175
+     ],
+     {
+      "mask": [
+       [
+        -0.422,
+        -0.134,
+        0.14,
+        0.345,
+        0.191,
+        0.533
+       ]
+      ]
+     }
+    ],
+    [
+     "leg1_r_k",
+     "leg1_r",
+     [
+      -0.33,
+      0.28,
+      0.43
+     ],
+     {
+      "mask": [
+       [
+        -0.43,
+        -0.23,
+        -0.01,
+        0.345,
+        0.33,
+        0.53
+       ]
+      ],
+      "snap": 0.09,
+      "tail": [
+       -0.33,
+       0.0,
+       0.43
+      ]
+     }
+    ],
+    [
+     "leg2_l",
+     "pelvis",
+     [
+      0.22,
+      0.3,
+      0.0
+     ],
+     {
+      "mask": [
+       [
+        0.255,
+        0.585,
+        0.14,
+        0.345,
+        -0.055,
+        0.055
+       ]
+      ]
+     }
+    ],
+    [
+     "leg2_l_k",
+     "leg2_l",
+     [
+      0.47,
+      0.28,
+      0.0
+     ],
+     {
+      "mask": [
+       [
+        0.37,
+        0.57,
+        -0.01,
+        0.345,
+        -0.1,
+        0.1
+       ]
+      ],
+      "snap": 0.09,
+      "tail": [
+       0.47,
+       0.0,
+       0.0
+      ]
+     }
+    ],
+    [
+     "leg2_r",
+     "pelvis",
+     [
+      -0.22,
+      0.3,
+      0.0
+     ],
+     {
+      "mask": [
+       [
+        -0.585,
+        -0.255,
+        0.14,
+        0.345,
+        -0.055,
+        0.055
+       ]
+      ]
+     }
+    ],
+    [
+     "leg2_r_k",
+     "leg2_r",
+     [
+      -0.47,
+      0.28,
+      0.0
+     ],
+     {
+      "mask": [
+       [
+        -0.57,
+        -0.37,
+        -0.01,
+        0.345,
+        -0.1,
+        0.1
+       ]
+      ],
+      "snap": 0.09,
+      "tail": [
+       -0.47,
+       0.0,
+       0.0
+      ]
+     }
+    ],
+    [
+     "leg3_l",
+     "pelvis",
+     [
+      0.083,
+      0.3,
+      -0.204
+     ],
+     {
+      "mask": [
+       [
+        0.062,
+        0.258,
+        0.14,
+        0.345,
+        -0.551,
+        -0.232
+       ]
+      ]
+     }
+    ],
+    [
+     "leg3_l_k",
+     "leg3_l",
+     [
+      0.18,
+      0.28,
+      -0.44
+     ],
+     {
+      "mask": [
+       [
+        0.08,
+        0.28,
+        -0.01,
+        0.345,
+        -0.54,
+        -0.34
+       ]
+      ],
+      "snap": 0.09,
+      "tail": [
+       0.18,
+       0.0,
+       -0.44
+      ]
+     }
+    ],
+    [
+     "leg3_r",
+     "pelvis",
+     [
+      -0.104,
+      0.3,
+      -0.194
+     ],
+     {
+      "mask": [
+       [
+        -0.313,
+        -0.091,
+        0.14,
+        0.345,
+        -0.538,
+        -0.218
+       ]
+      ]
+     }
+    ],
+    [
+     "leg3_r_k",
+     "leg3_r",
+     [
+      -0.23,
+      0.28,
+      -0.43
+     ],
+     {
+      "mask": [
+       [
+        -0.33,
+        -0.13,
+        -0.01,
+        0.345,
+        -0.53,
+        -0.33
+       ]
+      ],
+      "snap": 0.09,
+      "tail": [
+       -0.23,
+       0.0,
+       -0.43
+      ]
+     }
+    ]
+   ],
+   "skin": {
+    "power": 4,
+    "top": 3
+   },
+   "resemblance": "a crab-like six-legged creature with a rust-red hexagonal shell rimmed with ice spikes, carrying a rounded ice cocoon on its back with one crystal eye at the front (a generic giant-crab / brood-carrier creature, not a specific character). The prompt names no game or IP; no match seen to a known game creature design, colours or emblems.",
+   "ship": {
+    "files": {
+     "hi": "mini_frost_mother.glb",
+     "lo": "mini_frost_mother_lo.glb"
+    },
+    "ids": [
+     "mob-mini_frost_mother/aimini_frost_mother_hi",
+     "mob-mini_frost_mother/aimini_frost_mother_lo"
+    ],
+    "provenance": "provenance.json",
+    "comment": "小首领沼母的 AI 生成外观（mini-anim，frost_mother03）的来源记录。源 GLB、概念图都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/creature_rig.py 按 art/ai/mini/frost_mother03.json 生成 mini_frost_mother.glb（高 / 中画质）和 mini_frost_mother_lo.glb（低画质），骨骼：身子 pelvis、背上的冰茧 spine_03、六条腿各两节（leg1–3_l / _r 和 _k），权重是脚本算的（到骨段的距离，不用 UniRig），pack-assets 打进 js/assets/mob-mini_frost_mother.js（aimini_frost_mother_hi / aimini_frost_mother_lo，进冻土时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。"
+   }
+  },
+  "bones": {
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "pelvis": [
+    0.0,
+    0.32,
+    0.0
+   ],
+   "spine_03": [
+    0.0,
+    0.6,
+    0.02
+   ],
+   "leg1_l": [
+    0.09,
+    0.3,
+    0.201
+   ],
+   "leg1_l_k": [
+    0.2409,
+    0.28,
+    0.4159
+   ],
+   "leg1_r": [
+    -0.134,
+    0.3,
+    0.175
+   ],
+   "leg1_r_k": [
+    -0.3302,
+    0.28,
+    0.377
+   ],
+   "leg2_l": [
+    0.22,
+    0.3,
+    0.0
+   ],
+   "leg2_l_k": [
+    0.4501,
+    0.28,
+    0.0003
+   ],
+   "leg2_r": [
+    -0.22,
+    0.3,
+    0.0
+   ],
+   "leg2_r_k": [
+    -0.4574,
+    0.28,
+    -0.0208
+   ],
+   "leg3_l": [
+    0.083,
+    0.3,
+    -0.204
+   ],
+   "leg3_l_k": [
+    0.1943,
+    0.28,
+    -0.417
+   ],
+   "leg3_r": [
+    -0.104,
+    0.3,
+    -0.194
+   ],
+   "leg3_r_k": [
+    -0.2423,
+    0.28,
+    -0.4027
+   ]
+  },
+  "decimate": {
+   "hi": {
+    "target": 2800,
+    "tris": 2800,
+    "ratio": 0.04667,
+    "source_tris": 59996
+   },
+   "lo": {
+    "target": 1900,
+    "tris": 1900,
+    "ratio": 0.031669,
+    "source_tris": 59996
+   }
+  },
+  "glow": null
+ },
+ "outputs": {
+  "mini_frost_mother.glb": "7741e2050cc5eea53d2eb1895b402a6e04bcff1eb4271bd96f1a8baf89c642e8",
+  "mini_frost_mother_lo.glb": "1c948dbd059cb2e2c61389f118adcb5965ed97af4a62bf91f150be151f3bac7d"
+ },
+ "resemblance": "a crab-like six-legged creature with a rust-red hexagonal shell rimmed with ice spikes, carrying a rounded ice cocoon on its back with one crystal eye at the front (a generic giant-crab / brood-carrier creature, not a specific character). The prompt names no game or IP; no match seen to a known game creature design, colours or emblems.",
+ "not_committed_note": "概念图 concept.png、源 GLB、UniRig 的权重 GLB 只在私有的 cinder-ai-src 里",
+ "ids": [
+  "mob-mini_frost_mother/aimini_frost_mother_hi",
+  "mob-mini_frost_mother/aimini_frost_mother_lo"
+ ]
+}

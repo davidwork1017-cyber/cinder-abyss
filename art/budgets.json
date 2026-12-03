@@ -3,7 +3,7 @@
   "categories": {
     "hero":    { "tris": 12000, "materials": 2, "textures": 1, "h": [1.2, 2.6], "rigged": true },
     "enemy":   { "tris": 5000,  "materials": 2, "textures": 1, "h": [0.3, 6.0], "rigged": true },
-    "mob":     { "tris": 3000, "tris_lo": 2000, "materials": 2, "textures": 0, "h": [0.3, 3.0], "rigged": true, "open_max": 0.03, "nonmanifold_max": 40, "double": { "emberthrower": "单层的布：兜帽口、袖口、破下摆在源模型里就是一层面", "trader": "单层的布：兜帽口、腰带垂下的两条在源模型里就是一层面；背包、弯杖切下来以后肩背和右手握处的切口补不严（被背包、杖挡着）", "bronzesentry": "刚性机关：炮管转过的炮根切面、铆钉碎片补不严（不变形，只有后坐时炮根露一点）" }, "_comment": "区域重做的新怪（monsters-ai，assets/ai/<种>/）：普通小怪，高档 ≤ 3000、低档 ≤ 2000 个三角形（游魂 2416 / 2116、仆从 3187 / 2431、喷吐者 2674），一角一色不带贴图" },
+    "mob":     { "tris": 3000, "tris_lo": 2000, "materials": 2, "textures": 0, "h": [0.3, 3.0], "rigged": true, "open_max": 0.03, "nonmanifold_max": 40, "double": { "emberthrower": "单层的布：兜帽口、袖口、破下摆在源模型里就是一层面", "mini_ash_oath": "单层的布：兜帽口、宽袖口、破下摆在源模型里就是一层面", "mini_frost_ferry": "单层的布：兜帽口、破斗篷的碎条下摆在源模型里就是一层面", "mini_abyss_warden": "塔盾从前臂和手上切下来，手臂背面的切口补不严（在盾后面，刚性件跟着右手）", "trader": "单层的布：兜帽口、腰带垂下的两条在源模型里就是一层面；背包、弯杖切下来以后肩背和右手握处的切口补不严（被背包、杖挡着）", "bronzesentry": "刚性机关：炮管转过的炮根切面、铆钉碎片补不严（不变形，只有后坐时炮根露一点）" }, "_comment": "区域重做的新怪（monsters-ai，assets/ai/<种>/）：普通小怪，高档 ≤ 3000、低档 ≤ 2000 个三角形（游魂 2416 / 2116、仆从 3187 / 2431、喷吐者 2674），一角一色不带贴图" },
     "prop":    { "tris": 1500,  "materials": 1, "textures": 1, "h": [0.03, 8.0] },
     "scatter": { "tris": 400,   "materials": 1, "textures": 1, "h": [0.03, 2.5] },
     "kit":     { "tris": 2000,  "materials": 1, "textures": 1, "h": [0.05, 12.0] },
