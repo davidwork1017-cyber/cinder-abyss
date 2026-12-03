@@ -1894,7 +1894,7 @@
       lore: '扔出去的总会回来。',
     },
     zhuixing: {
-      name: '陨织袍', slot: 'body', base: 0, src: 'seal', mechName: '星雨',
+      name: '陨织袍', slot: 'body', base: 0, src: 'seal', sealOnly: true, mechName: '星雨',
       lines: [{ id: 'life', k: [1.0, 1.4] }, { id: 'resFire', k: [1.2, 1.6] }, { id: 'lifeRegen', k: [1.0, 1.3] }],
       lore: '下摆缀满了星星。',
     },
@@ -1926,7 +1926,7 @@
       lore: '个头小，分量重。',
     },
     yuanfu: {
-      name: '渊缚链', slot: 'gloves', base: 0, src: 'seal', mechName: '锁链',
+      name: '渊缚链', slot: 'gloves', base: 0, src: 'seal', sealOnly: true, mechName: '锁链',
       lines: [{ id: 'addChaos', k: [1.2, 1.6] }, { id: 'bindAil', k: [1.2, 1.6] }, { id: 'life', k: [1.0, 1.3] }],
     },
     // 巅峰专属（只有熄烛者掉，D5）：不进 G.RELIC_IDS（随机掉落、拾烬客都不出），图鉴另列在普通渊契后面（G.RELIC_CODEX）
@@ -1948,6 +1948,8 @@
   G.RELIC_IDS = Object.keys(G.RELICS).filter((id) => !G.RELICS[id].pinnacle);
   G.RELIC_PINNACLE = Object.keys(G.RELICS).filter((id) => G.RELICS[id].pinnacle);
   G.RELIC_CODEX = G.RELIC_IDS.concat(G.RELIC_PINNACLE); // 图鉴、图标按这个列表（巅峰专属排在最后）
+  // sealOnly：只在烈印下从首领的烈印组里掉（G.relicSealDrop）。拾烬客的货架、熄烛者顺带的普通渊契都只从 RELIC_OPEN 里挑
+  G.RELIC_OPEN = G.RELIC_IDS.filter((id) => !G.RELICS[id].sealOnly);
   // 掉落来源：src 是各来源的总开关（boss 现在开；enc 异兆、seal 烈印等 D4 / D3 上线再开；trader 拾烬客的货架随 D4）。
   // boss：每个区域首领一件、和烬铸分开掷，几率和保底跟烬铸（G.UNIQUE_DROP）一样：层级 1 为 chance[1]（15%）、层级 2 起 chance[2]（25%），
   //   烈印（W ≥ 6）再 × sealMul、最终几率不超过 sealCap（35%）；连续 pity（2）次没掉，下一次必掉（按渊契 id 计）

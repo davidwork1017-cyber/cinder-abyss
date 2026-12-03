@@ -3485,11 +3485,11 @@
     if (!relicRoll(id, D.enc.chance, D.enc.pity)) return null;
     return relicSpawn(id, ilvl, x, z);
   };
-  // 拾烬客的货架（层级 ≥ 2）：返回要摆上的渊契 id，没有时 null（来源开关 src.trader 随 D4）
+  // 拾烬客的货架（层级 ≥ 2）：返回要摆上的渊契 id，没有时 null（来源开关 src.trader 随 D4）。烈印专属（sealOnly）不上架
   G.relicTraderPick = function () {
     const D = G.RELIC_DROP;
     if (!D.src.trader || !((state.tier || 0) >= D.trader.minTier) || Math.random() >= D.trader.chance) return null;
-    return G.pick(G.RELIC_IDS);
+    return G.pick(G.RELIC_OPEN);
   };
 
   // ---------- 技能上下文（skillCtx 末尾的一行钩子） ----------
@@ -14124,6 +14124,8 @@
     toast('魂灯燃尽。退还了 ' + back.map((id) => '「' + G.FRAGS[id].name + '」').join(''), '#ffd27a');
     if (G.ui && G.ui.open) G.ui.open('map');
   };
+  // 熄烛者顺带的那件普通渊契挑哪件：烈印专属（sealOnly）不在这里出
+  G.relicPinNormal = () => G.pick(G.RELIC_OPEN);
   // 击杀（killEnemy 的首领分支）：首杀记录、掉落（§6.6）、传送门；场地熄火亮灯
   G.pinKill = function (e) {
     const save = G.save, W = G.world, S = state.pin, D = G.RELIC_DROP.pinnacle;
@@ -14147,7 +14149,7 @@
       pid = G.pick(miss.length ? miss : G.RELIC_PINNACLE);
       relicSpawn(pid, ilvl, x, z);
     } else PK.pity++;
-    if (Math.random() < D.normal) relicSpawn(G.pick(G.RELIC_IDS), ilvl, x, z);
+    if (Math.random() < D.normal) relicSpawn(G.relicPinNormal(), ilvl, x, z);
     lampDrop(ilvl, x, z);
     PK.kills++;
     state.stats.pinKills = (state.stats.pinKills || 0) + 1;

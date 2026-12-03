@@ -19710,6 +19710,41 @@ async function mainBody() {
     return kinds.map((k) => k + ' ' + r.b[k].join('/')).join(' · ') + ' · 保底第 ' + r.pity[0] + ' 次';
   });
 
+  await step('烈印专属不外流（seal-relics）：sealOnly 的渊契（陨织袍 / 渊缚链……）只在烈印组里；拾烬客的货架（层级 2、几率拉满 3000 次）和熄烛者顺带的普通渊契（3000 次）一件都不出，其余普通渊契都出得到', async () => {
+    const r = await ev(() => {
+      const D = G.RELIC_DROP, S = G.state;
+      const out = {};
+      const rand0 = Math.random;
+      let a = 20261203;
+      Math.random = () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+      const seal = G.RELIC_IDS.filter((id) => G.RELICS[id].sealOnly);
+      out.seal = seal.join('/');
+      const inPool = (id) => Object.keys(D.seal.pool).some((k) => D.seal.pool[k].indexOf(id) >= 0);
+      out.sealSrc = seal.every((id) => G.RELICS[id].src === 'seal' && inPool(id));
+      out.open = G.RELIC_OPEN.length + G.RELIC_PINNACLE.length + seal.length === G.RELIC_CODEX.length && G.RELIC_OPEN.every((id) => !G.RELICS[id].sealOnly);
+      const src0 = D.src.trader, ch0 = D.trader.chance, tier0 = S.tier;
+      D.src.trader = true;
+      D.trader.chance = 1;
+      S.tier = 2;
+      const tr = {}, pn = {};
+      for (let i = 0; i < 3000; i++) { const id = G.relicTraderPick(); tr[id] = (tr[id] || 0) + 1; }
+      for (let i = 0; i < 3000; i++) { const id = G.relicPinNormal(); pn[id] = (pn[id] || 0) + 1; }
+      D.src.trader = src0;
+      D.trader.chance = ch0;
+      S.tier = tier0;
+      Math.random = rand0;
+      out.trBad = Object.keys(tr).filter((id) => !G.RELICS[id] || G.RELICS[id].sealOnly || G.RELICS[id].pinnacle);
+      out.pnBad = Object.keys(pn).filter((id) => !G.RELICS[id] || G.RELICS[id].sealOnly || G.RELICS[id].pinnacle);
+      out.trAll = G.RELIC_OPEN.every((id) => tr[id] > 0);
+      out.pnAll = G.RELIC_OPEN.every((id) => pn[id] > 0);
+      return out;
+    });
+    assert(r.seal.split('/').indexOf('zhuixing') >= 0 && r.seal.split('/').indexOf('yuanfu') >= 0 && r.sealSrc && r.open, '烈印专属的标记不对：' + JSON.stringify(r));
+    assert(r.trBad.length === 0 && r.pnBad.length === 0, '拾烬客 / 熄烛者出了烈印专属：' + JSON.stringify(r));
+    assert(r.trAll && r.pnAll, '其余普通渊契应都出得到：' + JSON.stringify(r));
+    return '烈印专属 ' + r.seal + ' · 拾烬客 / 熄烛者各 3000 次没出';
+  });
+
   await step('踏震（磐踵）：翻滚落地震地，半径 4.5 米（RELIC_MECH.panzhong.r）内的敌人吃 1.1 倍武器伤害（物理攻击，吃伤害加成），外面的不吃；两次至少隔 0.8 秒；翻滚冷却 +30%，摘下就恢复', lvlFree(async () => {
     const r = await ev(() => {
       RQT.begin('panzhong');
