@@ -10,7 +10,7 @@
 | `ai/` | AI 生成的布景件和武器（试点，2026-11-26 起；见下面「AI 生成」）：用户用文生图 → 图生 3D 生成源模型，`art/ai/importer.py`（武器走 `art/ai/weapon.py`）处理成游戏用的件，每件一个目录（来源记录 `provenance.json`，布景件另有反照率贴图） | 组件许可证见下面「AI 生成」；输出不受限制 |
 | `ui/` | `mm-atlas.png`：小地图的像素图标图集（minimap-v2）。`tools/mm-atlas/gen.mjs` 在游戏页面里用游戏自己的构造函数建出每种怪 / 首领 / 道具，渲染后按脚本缩成像素图标（限色到像素色板、描边、王冠 / 六边形框；清单 `tools/mm-atlas/kinds.json`），同时写出 `js/assets/mm-atlas.js`。全是脚本生成的，不手画像素、不用 AI 画图；来源的模型各自的许可见本表其他行。新的怪 / 首领在清单里加一项再跑一遍（要开 Chrome），`tools/check-art.mjs` 会查图集和清单、`js/data.js` 对得上 | 自产 |
 | `story/` | 开场故事的画格（`js/story.js` 放的时候才加载）：`tools/story/bake.mjs` 用游戏自己的引擎摆拍（角色、区域、首领都是游戏里现成的，用到的第三方模型就是上面这些 CC0 包），再加墨线 / 平涂分阶 / 网点烘成分层 webp，见 `tools/story/README.md` | 原创（游戏画面的渲染图，不是第三方素材） |
-| `ui/worldmap.webp` | 世界地图的底图（第一次打开地图页才加载，关掉就放掉）：`tools/worldmap/bake.mjs` 用游戏自己的引擎给每个区域建一张固定种子的布局、俯拍地形，按地图上区域底的位置拼起来，加土路、压暗、四周渐暗；同一份代码出同一张图 | 原创（游戏画面的渲染图，不是第三方素材） |
+| `ui/worldmap.webp` | 世界地图的底图（第一次打开地图页才加载，关掉就放掉）：`tools/worldmap/bake.mjs` 用游戏自己的引擎给每个区域的每一片（15 个地点）建一张固定种子的布局、俯拍地形，每一片贴在自己的地点底下、按地图上区域底的位置拼起来，加土路、压暗、四周渐暗；同一份代码出同一张图 | 原创（游戏画面的渲染图，不是第三方素材） |
 | `kaykit-dungeon-remastered/` | KayKit Dungeon Remastered 1.0，Kay Lousberg，https://kaylousberg.itch.io/kaykit-dungeon-remastered | CC0（`LICENSE.txt`）；2026-11-22（models-drop）起不再打进游戏，源文件和许可证留作记录 |
 | `kaykit-halloween-bits/` | KayKit Halloween Bits 1.0，Kay Lousberg，https://kaylousberg.itch.io/halloween-bits | CC0（`LICENSE.txt`）；2026-11-22（models-drop）起不再打进游戏，源文件和许可证留作记录 |
 | `kenney-nature-kit/` | Kenney Nature Kit 2.1，https://kenney.nl/assets/nature-kit | CC0（`License.txt`）；2026-11-22（models-drop）起不再打进游戏，源文件和许可证留作记录 |

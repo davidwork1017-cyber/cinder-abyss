@@ -3973,8 +3973,9 @@
     rift: [[24, 74], [38, 80], [52, 74]],
   };
   const WM_PIN = [70, 78];
-  // 区域名写在底的下沿外面的区域（p2-rift：坠星裂谷分成三片后底变高，名字写在上沿会压到烬渊深处的「余烬口」）
-  const WM_RNAME_BELOW = { rift: 1 };
+  // 区域名写在底的下沿外面的区域（p2-rift：坠星裂谷分成三片后底变高，名字写在上沿会压到烬渊深处的「余烬口」；
+  // wm-bake：雷鸣遗迹写在上沿会压到霜骨沼泽的「骨脊湖」「冰湖」，挪到下沿，下面是空地）
+  const WM_RNAME_BELOW = { storm: 1, rift: 1 };
   const wmMix = (a, b, k) => {
     const c = (sh) => Math.round(((a >> sh) & 255) * (1 - k) + ((b >> sh) & 255) * k);
     return (c(16) << 16) | (c(8) << 8) | c(0);
@@ -4032,8 +4033,9 @@
       const line = (prev ? [prev] : []).concat(pts);
       if (line.length > 1) svg += '<polyline points="' + line.map((p) => p[0] + ',' + p[1]).join(' ') + '" class="wm-path' + (s.locked ? ' locked' : '') + '"/>';
       prev = pts[pts.length - 1];
-      // 区域名写在底的上沿外面（不压地点）；只有一片的区域地点不再写一遍名字
-      labels += '<span class="wm-rname' + (s.locked ? ' locked' : '') + '" style="left:' + cx + '%;top:' + (WM_RNAME_BELOW[z.id] ? cy + ry + 1 : Math.max(0.5, cy - ry - 5)) + '%">' + z.name + (s.cleared ? '<em>已通关</em>' : '') + '</span>';
+      // 区域名写在底的上沿外面（不压地点）；只有一片的区域地点不再写一遍名字。
+      // 区域名带一点区域的主题色（地点名是统一的米白）：缩到和地点名一样大时（卡片开着的窄排版）也分得出哪个是区域、哪个是地点
+      labels += '<span class="wm-rname' + (s.locked ? ' locked' : '') + '" style="left:' + cx + '%;top:' + (WM_RNAME_BELOW[z.id] ? cy + ry + 1 : Math.max(0.5, cy - ry - 5)) + '%' + (s.locked ? '' : ';color:' + hexCss(wmMix(0xf0dcc0, z.accent, 0.6))) + '">' + z.name + (s.cleared ? '<em>已通关</em>' : '') + '</span>';
       list.forEach((A, a) => {
         const st = areaState(i, a, tier), p = pts[a], key = i + ':' + a;
         const quest = !!(qs && qs.zone === z.id && ((qs.kind === 'in' && a === 0) || ((qs.kind === 'gate' || qs.kind === 'boss') && st.boss)));
@@ -4211,7 +4213,8 @@
   // 框和别处的排版不动；桌面（地图和卡片并排）不走这里。量的是排版坐标（offsetLeft / offsetTop，不受旋转横屏的整体旋转影响）
   // 字太挤时一级级收（触屏字号不低于 11px）：tight = 区域名缩到 11px、字距收紧，tight2 = 再去掉区域名后面的「已通关」小字（地点亮着已经看得出来），
   // below = 再把地点名从点的右边挪到点的下面（竖屏窄排版本来就这么放）；下面还挤的名字一个个挑空着的位置：上面（.nm-up）、左边（.nm-left）或右边（.nm-right，横屏、不碰卡片时）；
-  // 哪儿都放不下的名字先不显示（.nm-hide；点一下卡片标题里就是它的名字。只在最挤的 667×320 一类小屏、区域卡开着时出现）
+  // 哪儿都放不下的名字先不显示（.nm-hide；点一下卡片标题里就是它的名字。只在最挤的 667×320 一类小屏、区域卡开着时出现）。
+  // 卡片关着时（wm-bake）：只挪压到别的东西的地点名（默认的位置 → 下面 / 上面 / 左边，.nm-below / .nm-up / .nm-left），不收窄、不缩字、不藏名字
   const WM_TIGHT = ['', 'tight', 'tight tight2', 'tight tight2 below'];
   let wmFocusInfo = null;
   function wmFocus() {
@@ -4222,7 +4225,7 @@
     let sr = 0, sb = 0, lv = 0;
     wmFocusInfo = null;
     map.classList.remove('tight', 'tight2', 'below');
-    for (const n of map.querySelectorAll('.wm-node.nm-up, .wm-node.nm-left, .wm-node.nm-right, .wm-node.nm-hide')) n.classList.remove('nm-up', 'nm-left', 'nm-right', 'nm-hide');
+    for (const n of map.querySelectorAll('.wm-node.nm-below, .wm-node.nm-up, .wm-node.nm-left, .wm-node.nm-right, .wm-node.nm-hide')) n.classList.remove('nm-below', 'nm-up', 'nm-left', 'nm-right', 'nm-hide');
     if (sh && k !== null && k !== undefined) {
       const off = (e) => {
         let x = 0, y = 0;
@@ -4253,6 +4256,12 @@
         else sb = Math.round(full - fit);
       }
       wmFocusInfo = { k, side, vis, full, worst: g && g.worst, clash: g && g.clash.length ? g.clash.map((c) => c.s) : null, tight: lv, up: map.querySelectorAll('.wm-node.nm-up').length, right: map.querySelectorAll('.wm-node.nm-right').length, hide: map.querySelectorAll('.wm-node.nm-hide').length, sr, sb };
+    } else {
+      // 卡片关着：铺满、原来的字号；压到区域名 / 别的地点的名字挑个空位（667×320 一类小屏上区域名贴着框的上沿，第一个地点的名字会顶上去）
+      const por = !!map.closest('.por');
+      const g0 = wmFit(inner, true, por, map.clientWidth, map.clientHeight, 0, 8, false, null, true);
+      if (g0.place) for (const [n, pos] of g0.place) n.classList.add('nm-' + pos);
+      wmFocusInfo = { k: null, closed: true, moved: g0.place ? g0.place.size : 0, clash: g0.clash.length ? g0.clash.map((c) => c.s) : null };
     }
     ui.wmSq = sr || sb ? [sr, sb] : null;
     inner.style.right = sr + 'px';
@@ -4263,7 +4272,8 @@
   // 地点、区域名按百分比摆在 .wm-in 里，名字和区域名的大小是固定像素，所以收窄以后的位置直接算得出来，不用等过渡放完再量。
   // vis = 0：不收窄、只列出铺满时叠在一起的（当底数）；below：地点名默认在点的下面，挤的名字再挑上面 / 右边（返回 place：地点 → 'up' | 'right'），
   // base 里的（卡片关着时本来就叠着的）不算挤
-  function wmFit(inner, side, por, W, H, vis, PAD, below, base) {
+  // place0（卡片关着）：不收窄，只给压到别的东西的名字挑位置，从默认的位置（横屏点的右边、竖屏点的下面）开始挑
+  function wmFit(inner, side, por, W, H, vis, PAD, below, base, place0) {
     const full = side ? W : H, items = [];
     for (const n of inner.querySelectorAll('.wm-node')) {
       const nm = n.querySelector('.wm-name');
@@ -4300,7 +4310,7 @@
     // 挤的名字一个个挑位置：下面 → 上面 → 左边 → 右边（右边只在横屏、而且不伸进卡片 / 框外时），挑第一个不和别的东西叠、不出框的；
     // 都不行：名字先不显示
     let place = null;
-    if (below && vis > 0) {
+    if ((below && vis > 0) || place0) {
       place = new Map();
       const free = (it, b) => {
         if (b[0] < 0 || b[1] < 0 || b[2] > Math.min(iw, side ? lim : iw) || b[3] > Math.min(ih, side ? ih : lim)) return false;
@@ -4315,16 +4325,17 @@
       for (const it of items) {
         if (it.kind !== 'name') continue;
         let pick = null;
-        for (const pos of por ? ['below', 'up', 'left'] : ['below', 'up', 'left', 'right']) {
+        const def = por || below ? 'below' : 'right';
+        for (const pos of place0 ? (por ? ['below', 'up', 'left'] : ['right', 'below', 'up', 'left']) : por ? ['below', 'up', 'left'] : ['below', 'up', 'left', 'right']) {
           it.pos = pos;
           if (free(it, box(it, iw, ih))) {
             pick = pos;
             break;
           }
         }
-        if (!pick) pick = 'hide'; // 哪儿都放不下：名字先不显示（选中的那个，卡片标题里就是它的名字）
+        if (!pick) pick = place0 ? def : 'hide'; // 哪儿都放不下：名字先不显示（选中的那个，卡片标题里就是它的名字）；卡片关着时留在原处
         it.pos = pick;
-        if (pick !== 'below') place.set(it.o, pick);
+        if (pick !== def) place.set(it.o, pick);
       }
     }
     const bs = items.map((it) => (it.pos === 'hide' ? [-1e6, -1e6, -1e6, -1e6] : box(it, iw, ih)));
