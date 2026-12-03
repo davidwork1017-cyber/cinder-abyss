@@ -2845,10 +2845,13 @@
   // 把敌人朝 ang 方向推开 dist（世界单位，按体重折算）；真正的位移在 updateEnemies 里带着撞墙检测做
   function knock(e, ang, dist, src) {
     if (!(dist > 0) || e.isBoss || e.dead) return;
-    if (P.relic.chenxing) {
+    if (P.relic.chenxing && !(e.cxT > 0)) {
       // 渊契「坍引」：往回拉。src（你 / 召唤物）给了时朝它拉、到它身前 min 米为止（算上已经在往这边滑的那段）
+      // 同一个敌人每 gap 秒拉一次：中间的命中照常推开（连发武器才拉得动的话，整群就黏在脸上了）
       const C = RM.chenxing;
-      dist *= C.k;
+      e.cxT = C.gap;
+      dist *= src ? C.k : C.procK; // 触发（爆燃之类）往爆心拉的力道单独一档
+      if (!(dist > 0)) return;
       if (src) {
         ang = Math.atan2(src.x - e.x, src.z - e.z);
         const room = Math.hypot(e.x - src.x, e.z - src.z) - e.r - C.min - Math.max(0, (e.kvx * Math.sin(ang) + e.kvz * Math.cos(ang)) / KB_DECAY);
@@ -3316,7 +3319,8 @@
     if (!(dmg > 0)) return;
     const ctx = procCtx('fire', dmg);
     // skill-b3a：一圈挨炸的只有第一只放命中特效，其余静音只冒暗芯火星（原来每只都甩一把火星 + 余烬 + 烟团）
-    groupHit(enemiesIn(x, z, R), ctx, 1, (o) => ({ ang: Math.atan2(o.x - x, o.z - z), w: 1, kb: 1.2, poise: 0, quiet: true, proc: true, noBuild: true }), true);
+    const kb = P.relic.rongzhang ? 1.2 * RM.rongzhang.kb : 1.2; // 渊契「渣火」：熔渣黏住，爆燃不再把敌人炸开
+    groupHit(enemiesIn(x, z, R), ctx, 1, (o) => ({ ang: Math.atan2(o.x - x, o.z - z), w: 1, kb, poise: 0, quiet: true, proc: true, noBuild: true }), true);
   }
   // e 身边 R 以内最近的至多 n 个别的（活着的）敌人
   // fresh：没感电的排在前面（渊契「传雷」）
@@ -3350,7 +3354,7 @@
   // metT 星雨距离下一次自动落下的秒数；bridges 电桥；chainT 锁链特效的节流；kingT 骸王外形的检查间隔；shareT 同殇连线的节流
   // varEff：有渊式的技能上一次对账时生效的刻式（戴上 / 摘下渊契时据此判断要不要换定义）
   // twinQ / twinFx：双生坠挂着待发双生一击的敌人、正在播的双月特效
-  const RQ = { lunN: 0, lunLast: null, lunOn: null, lunT: 0, crit: 0, spin: 0, spinCtx: null, spinR: 0, spinFull: false, slamT: 0, metT: 0, bridges: [], chainT: 0, kingT: 0, shareT: 0, twinQ: new Set(), twinFx: [], varEff: {} };
+  const RQ = { lunN: 0, lunUsed: [], lunOn: null, lunT: 0, crit: 0, spin: 0, spinCtx: null, spinR: 0, spinFull: false, slamT: 0, metT: 0, bridges: [], chainT: 0, kingT: 0, shareT: 0, twinQ: new Set(), twinFx: [], varEff: {} };
   G.relicState = RQ; // 测试 / 调试用
 
   // computeStats 里调用：按身上的装备汇总 P.relic（同一种机制穿两件也只算一次）
@@ -4175,7 +4179,7 @@
   G.relicShardsFor = (e) => relicShards({ e }); // 测试用：直接让一具尸体碎一次
 
   // ---------- 轮转（渊轮）：tryStartCast 里的一行钩子。返回这次施放吃不吃满层 ----------
-  // 满层时下一个能吃的技能（不是普攻 / 召唤 / 装填）吃掉；否则和上一个不同就 +1 层
+  // 满层时下一个能吃的技能（不是普攻 / 召唤 / 装填）吃掉；否则这一轮里头一次用的技能 +1 层（两个技能来回换攒不满，要 3 个）
   G.relicWheel = function (id) {
     const Y = RM.yuanlun, sk = G.SKILLS[id];
     if (!sk) return false;
@@ -4185,16 +4189,17 @@
     let on = false;
     if (RQ.lunN >= Y.max && eat) {
       RQ.lunN = 0;
+      RQ.lunUsed.length = 0;
       RQ.lunOn = id;
       RQ.lunT = Y.hold;
       on = true;
-      G.world.ring(P.x, P.z, 1.6, G.ALLY_HEX || 0x4fe3c8, 0.3);
+      if (G.world.thinRing) G.world.thinRing(P.x, P.z, 1.5, 0xc4fff0, 0x2a8a78, 0.3); // 吃满层：脚下一道细环（玩家色，只描边）
       state.stats.relicWheel = (state.stats.relicWheel || 0) + 1;
-    } else if (id !== RQ.lunLast) {
-      RQ.lunN = Math.min(Y.max, RQ.lunN + 1);
-      if (RQ.lunN >= Y.max) G.world.ring(P.x, P.z, 1.1, G.ALLY_HEX || 0x4fe3c8, 0.22);
+    } else if (RQ.lunN < Y.max && RQ.lunUsed.indexOf(id) < 0) {
+      RQ.lunUsed.push(id);
+      RQ.lunN = RQ.lunUsed.length;
+      if (RQ.lunN >= Y.max && G.world.thinRing) G.world.thinRing(P.x, P.z, 1, 0x8ff0dc, 0x1e6a5c, 0.22); // 攒满：更小更暗的一道
     }
-    RQ.lunLast = id;
     return on;
   };
 
@@ -4228,7 +4233,8 @@
     RQ.metT = 0.6;
     RQ.slamT = 0;
     RQ.lunN = 0;
-    RQ.lunLast = RQ.lunOn = null;
+    RQ.lunUsed.length = 0;
+    RQ.lunOn = null;
     RQ.lunT = 0;
     twinClear();
   };
@@ -4343,6 +4349,7 @@
       }
     }
     if (e.shockT > 0) e.shockT -= dt;
+    if (e.cxT > 0) e.cxT -= dt; // 渊契「坍引」的间隔
     if (e.shockCd > 0) e.shockCd -= dt;
     if (e.bossChill > 0) e.bossChill -= dt;
     if (e.blastT > 0) e.blastT -= dt;

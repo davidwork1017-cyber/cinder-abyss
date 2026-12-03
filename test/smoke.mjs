@@ -20460,7 +20460,7 @@ async function mainBody() {
     return '电弧 ' + r.off.n + ' → ' + r.on.n;
   }));
 
-  await step('轮转（渊轮）：放的技能和上一个不同才攒 1 层（同一个连放不攒；普攻、召唤也攒），满 3 层后下一个技能（不是普攻、召唤）伤害 ×1.7、层数清零；持续施放 1.5 秒后失效；下一次施放不再吃；摘下不加', lvlFree(async () => {
+  await step('轮转（渊轮）：这一轮里头一次用的技能才攒 1 层（同一个再用不攒，只两个技能来回换攒不满；普攻、召唤也攒），满 3 层后下一个技能（不是普攻、召唤）伤害 ×1.7、层数清零；持续施放 1.5 秒后失效；下一次施放不再吃；摘下不加', lvlFree(async () => {
     const r = await ev(() => {
       RQT.begin('yuanlun');
       const Y = G.RELIC_MECH.yuanlun, Q = G.relicState;
@@ -20473,8 +20473,11 @@ async function mainBody() {
       out.other = +(G.skillCtx('blade').more / b0).toFixed(3);
       G.relicTick(Y.hold + 0.1);
       out.expired = [Q.lunOn, +(G.skillCtx('ember').more / m0).toFixed(3)].join();
+      // 两个技能来回换：攒到 2 层就不涨了；换第三个才满
+      out.ping = ['blade', 'nova', 'blade', 'nova', 'blade'].map((id) => (G.relicWheel(id) ? 'E' : '') + Q.lunN).join(' ');
+      G.relicWheel('ember');
+      out.ping += ' ' + Q.lunN;
       // 吃过一次以后，下一次施放（攒层）把这一次收掉
-      for (const id of ['blade', 'nova', 'blade']) G.relicWheel(id);
       G.relicWheel('ember');
       out.on2 = Q.lunOn;
       G.relicWheel('blade');
@@ -20491,11 +20494,11 @@ async function mainBody() {
       return out;
     });
     assert(r.seq === '1 1 2 3 3 3 E0' && r.on === 'ember' && r.k === 1.7 && r.other === 1, '攒层 / 吃满层不对：' + JSON.stringify(r));
-    assert(r.expired === ',1' && r.on2 === 'ember' && r.cut === ',1' && r.armed === 'ember' && r.off === 1, '失效 / 下一次施放 / 摘下不对：' + JSON.stringify(r));
+    assert(r.expired === ',1' && r.ping === '1 2 2 2 2 3' && r.on2 === 'ember' && r.cut === ',1' && r.armed === 'ember' && r.off === 1, '失效 / 下一次施放 / 摘下不对：' + JSON.stringify(r));
     return r.seq + ' · ×' + r.k;
   }));
 
-  await step('坍引（沉星）：命中不再推开、改往回拉（原击退 × 0.7）：5 米外的被拉向你；贴近的最多拉到你身前 1.5 米（算目标的边缘），半径 1.6 的大个子贴着时不拉；首领不动；爆燃之类的触发往爆心（反方向）拉；摘下照常推开', lvlFree(async () => {
+  await step('坍引（沉星）：命中把敌人往回拉（原击退 × 0.7）、同一个敌人每 0.5 秒一次（中间照常推开）：5 米外的被拉向你；贴近的最多拉到你身前 1.5 米（算目标的边缘），半径 1.6 的大个子贴着时不拉；首领不动；爆燃之类的触发按 0.35 倍往爆心（反方向）拉；摘下照常推开', lvlFree(async () => {
     const r = await ev(() => {
       RQT.begin('chenxing');
       const C = G.RELIC_MECH.chenxing, P = G.player, KD = G.KB_DECAY;
@@ -20524,7 +20527,18 @@ async function mainBody() {
       G.clearEnemies();
       const f = mk(0, -6);
       hit(f, { proc: true, kb: 1.2, ang: 0 });
-      out.proc = +f.kvz.toFixed(3);
+      out.proc = [+f.kvz.toFixed(3), +(-(1.2 * C.procK * KD) / (f.mass || 1)).toFixed(3)];
+      // 间隔：拉过之后 gap 秒内的命中照常推开，过了又拉
+      const h = mk(0, -5);
+      hit(h);
+      const h1 = toward(h) > 0;
+      h.kvx = h.kvz = 0;
+      hit(h);
+      const h2 = toward(h) < 0;
+      for (let i = 0; i < Math.ceil(C.gap * 60) + 2; i++) G.tick(1 / 60);
+      h.kvx = h.kvz = 0;
+      hit(h);
+      out.gap = [h1, h2, toward(h) > 0].join();
       // 摘下：照常推开
       G.save.equip.boots = null;
       G.computeStats();
@@ -20537,7 +20551,8 @@ async function mainBody() {
     });
     assert(Math.abs(r.far[0] - r.far[1]) < 0.01, '5 米外应按 0.7 倍击退往回拉：' + JSON.stringify(r));
     assert(Math.abs(r.near[0] - r.near[1]) < 0.02 && r.big === 0 && r.boss === 0, '贴近时最多拉到身前 1.5 米、大个子贴着不拉、首领不动：' + JSON.stringify(r));
-    assert(r.proc < 0 && r.off < 0, '触发应往回拉、摘下应推开：' + JSON.stringify(r));
+    assert(Math.abs(r.proc[0] - r.proc[1]) < 0.01 && r.off < 0, '触发应按 0.35 倍往爆心拉、摘下应推开：' + JSON.stringify(r));
+    assert(r.gap === 'true,true,true', '拉过之后 0.5 秒内应照常推开、过了又拉：' + JSON.stringify(r));
     return '拉 ' + r.far[0] + ' · 贴近 ' + r.near[0] + ' 米';
   }));
 
