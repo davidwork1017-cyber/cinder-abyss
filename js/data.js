@@ -2100,7 +2100,7 @@
       ' 代。不暴击、不触发命中效果。打首领每枚最多它最大生命的 ' + pc(sx.bossCap) + '。首领不会被冻结。';
     R.silei.mechDesc = '感电的电弧多 ' + sl.extra + ' 道，先找没感电的，每道灌 ' + pc(sl.fill) + ' 闪电异常值。';
     R.silei.mechAlt = '电弧伤害不变（这一击的 ' + pc(G.BUILDUP.bolt) + '）。正在感电的敌人不再累积。';
-    R.yuanlun.mechDesc = '换着用技能攒层，满 ' + yl.max + ' 层后下一个技能伤害 +' + pc(yl.more) + '。';
+    R.yuanlun.mechDesc = '轮着用 ' + yl.max + ' 种技能攒满层，下一个技能伤害 +' + pc(yl.more) + '。';
     R.yuanlun.mechAlt = '每轮里头一次用的技能攒 1 层，同一个再用不攒（只两个技能来回换攒不满）。普攻、武器技都算一种；召唤、装填只攒层，不吃满层，普攻也不吃；光环不算。持续施放的技能前 ' + yl.hold + ' 秒都加。满层留到用掉为止。';
     R.chenxing.mechDesc = '命中把敌人往回拉（原击退的 ' + pc(cx.k) + '），每 ' + cx.gap + ' 秒一次。';
     R.chenxing.mechAlt = '近战和投射物往你这边拉，召唤物往它自己那边拉，爆炸往爆心拉（力道按 ' + pc(cx.procK) + '）；最近拉到出手者身前 ' + cx.min + ' 米。同一个敌人拉过之后 ' + cx.gap + ' 秒内的命中照常推开。首领本来就推不动。';
