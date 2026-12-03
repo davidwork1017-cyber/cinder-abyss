@@ -16,7 +16,7 @@
 
 这些组件都不限制生成的音频、不禁止商用。游戏只用生成的音频，不分发模型。
 
-合计 10.75 MB（Ogg Opus）/ 12.68 MB（AAC），按区懒加载，每区一套不到 2.2 MB；客户端只下它能放的那一种。缺的槽位见 manifest.json 里各区的 alias（雷鸣遗迹的首领战接着放战斗曲）。
+合计 11.13 MB（Ogg Opus）/ 13.16 MB（AAC），按区懒加载，每区一套不到 2.2 MB；客户端只下它能放的那一种。缺槽位时按 manifest.json 里各区的 alias 用同区另一首顶上（现在六个大区都齐了，没有 alias）。
 
 ## 每一首
 
@@ -82,6 +82,13 @@
 - 生成：ACE-Step 1.5 turbo (AIO, ComfyUI repack)，8 步，cfg 1，euler / simple，144 BPM，G phrygian dominant，4/4；保存前固定 -6 dB
 - 提示词：instrumental dark fantasy game combat music, 144 BPM, 4/4 time, G phrygian dominant, relentless, grand, crackling, driving tremolo strings, low horns, mechanical ticking percussion and toms, centred on the root note G, steady, mid-focused mix that leaves room for sound effects, no cymbal wash, no bright hi-hats, not dense, no intro build, no fade in, no fade out, no ending, no pauses, no silence, no breaks, no stops, no vocals, no lead singer, original composition
 - 处理：循环从 41.653 s 起 16 小节（1280000 帧），首尾折叠 20000 帧；增益 7.8 dB，限幅 0.69 dB；-17 LUFS，真峰值 -1.7 dBTP；ffmpeg n8.1.3-1018-g945159fc5b-20261130
+
+### `storm_boss`
+
+- 候选：`storm_boss/take02`（种子 32141，源文件 sha256 `ae8a2bf53022e3c3e9e51f00876ecce2046ddc26fedfd1711ff17f842ce6af58`，审核仓库 703e8b9）
+- 生成：ACE-Step 1.5 turbo (AIO, ComfyUI repack)，8 步，cfg 1，euler / simple，144 BPM，G phrygian dominant，4/4；保存前固定 -6 dB
+- 提示词：instrumental dark fantasy game boss battle music, 144 BPM, 4/4 time, G phrygian dominant, grand and relentless, driving steady four-on-the-floor low drums, tight rhythm, locked tempo, string-led, a strong tight kick drum and a low taiko pulse on every beat, driving low string ostinato in steady eighth notes on G, cellos and basses, low brass accents, centred firmly on the root note G with a constant low G drone, low register only, dark and warm, muffled heavy low end, no high strings, no bright brass, no high percussion, darker and heavier than the regular fight music, steady relentless pulse that never stops, mid-focused mix that leaves room for sound effects, no cymbal wash, no bright hi-hats, not dense, no intro build, no fade in, no fade out, no ending, no pauses, no silence, no breaks, no stops, no vocals, no lead singer, original composition
+- 处理：循环从 37.4786 s 起 16 小节（1280000 帧），首尾折叠 20000 帧；增益 2.6 dB，限幅 0 dB；-16.9 LUFS，真峰值 -2.8 dBTP；ffmpeg n8.1.3-1018-g945159fc5b-20261130
 
 ### `abyss_explore`
 
