@@ -21602,7 +21602,7 @@ async function mainBody() {
       localStorage.setItem(KEY, JSON.stringify(raw));
       G.loadSave();
       out.old = T.canon(G.save.relic);
-      // 图鉴（UI-R B1 起在「属性·图鉴」，之前在背包页）：13 + 巅峰 2 = 15 行（D5 把熄烛冠 / 双生坠接进图鉴）、拾到 0
+      // 图鉴（UI-R B1 起在「属性·图鉴」，之前在背包页）：18 + 巅峰 2 = 20 行（D5 把熄烛冠 / 双生坠接进图鉴）、拾到 0
       G.ui.open('char', 'codex');
       out.rows = document.querySelectorAll('.cx-row.rq').length;
       // multisave-d1：图鉴显示所有角色合起来的（全局那份 + 当前角色），这个旧角色自己的图鉴是空的（上面 out.old），
@@ -24438,7 +24438,7 @@ async function mainBody() {
     return '分位 ' + r.qA + ' / ' + r.qB;
   });
 
-  await step('巅峰渊契：熄烛冠 / 双生坠 × 3 个物品等级都合法（isItem 认、存档往返留着）；图标 it-rq-xizhu / it-rq-shuangsheng 画得出来；图鉴 15 行（巅峰的排在最后、写着熄烛者）；不进随机掉落的池子', async () => {
+  await step('巅峰渊契：熄烛冠 / 双生坠 × 3 个物品等级都合法（isItem 认、存档往返留着）；图标 it-rq-xizhu / it-rq-shuangsheng 画得出来；图鉴 20 行（巅峰的排在最后、写着熄烛者）；不进随机掉落的池子', async () => {
     const r = await ev(() => {
       const out = { bad: [] };
       for (const id of G.RELIC_PINNACLE) {
@@ -24448,7 +24448,7 @@ async function mainBody() {
           if (!(it.rarity === 4 && it.rq === id && it.slot === R.slot && it.affixes.length === R.lines.length && it.name === R.name)) out.bad.push(id + '@' + il);
         }
       }
-      out.pool = G.RELIC_PINNACLE.every((id) => G.RELIC_IDS.indexOf(id) < 0) && G.RELIC_CODEX.length === 15;
+      out.pool = G.RELIC_PINNACLE.every((id) => G.RELIC_IDS.indexOf(id) < 0) && G.RELIC_CODEX.length === 20;
       const urls = G.RELIC_PINNACLE.map((id) => G.icons.url('it-rq-' + id));
       out.icons = urls.every((u) => /^data:image\/png;base64,/.test(u) && u.length > 1500) && urls[0] !== urls[1];
       out.key = G.icons.itemKey(G.rollRelic('xizhu', 50));
@@ -24466,7 +24466,7 @@ async function mainBody() {
       return out;
     });
     assert(r.bad.length === 0 && r.pool && r.icons && r.key === 'it-rq-xizhu' && r.desc && r.kept === 2, '巅峰渊契数据 / 图标不对：' + JSON.stringify(r));
-    assert(r.rows === '15 xizhu,shuangsheng true', '图鉴不对：' + r.rows);
+    assert(r.rows === '20 xizhu,shuangsheng true', '图鉴不对：' + r.rows);
     return '图鉴 ' + r.rows;
   });
 
