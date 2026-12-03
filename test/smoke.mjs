@@ -33696,7 +33696,19 @@ async function touchSteps() {
       }
       const over = [];
       for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++) if ((items[i].own === null || items[i].own !== items[j].own) && hit(items[i].r, items[j].r)) over.push(items[i].id + ' × ' + items[j].id);
-      return { out: [...new Set(out)], miss, over, info: G.ui.wmFocusInfo() };
+      // wm-names：显示着的地点名真画在它挑的那一边（.nm-up 在点的上面……），框有高度。横屏 below 一级的选择器曾压过 .nm-*：挑了「上面」的名字画在点的下面、框高 0，上面的重叠检查量不到
+      // 比的是转回画面里的坐标（旋转横屏时屏幕矩形转过 90°，上下左右换了）
+      const fr = (e) => { const b = e.getBoundingClientRect(), p = G.toFrame(b.left, b.top), q = G.toFrame(b.right, b.bottom); return [Math.min(p.x, q.x), Math.min(p.y, q.y), Math.max(p.x, q.x), Math.max(p.y, q.y)]; };
+      const wmap = document.querySelector('#panel .wmap'), side = [];
+      for (const n of document.querySelectorAll('#panel .wm-node')) {
+        const nm = n.querySelector('.wm-name');
+        if (!nm || !nm.getClientRects().length) continue;
+        const d = fr(n.querySelector('.wm-dot')), r = fr(nm), c = n.className;
+        const pos = (/\bnm-(below|up|left|right)\b/.exec(c) || [])[1] || (n.closest('.por') || wmap.classList.contains('below') ? 'below' : 'right');
+        const ok = r[3] - r[1] >= 10 && (pos === 'up' ? r[3] <= d[1] + 1 : pos === 'below' ? r[1] >= d[3] - 1 : pos === 'left' ? r[2] <= d[0] + 1 : r[0] >= d[2] - 1);
+        if (!ok) side.push((n.dataset.key || n.dataset.zone) + ' ' + pos + ' 点 ' + d.map(Math.round).join(',') + ' 名 ' + r.map(Math.round).join(','));
+      }
+      return { out: [...new Set(out)], miss, over, side, info: G.ui.wmFocusInfo() };
     });
     for (const [w, h, rot] of [[844, 390, null], [390, 844, null], [390, 844, 'cw'], [667, 320, null]]) {
       const tag = w + '×' + h + (rot ? ' 旋转' : '');
@@ -33712,8 +33724,9 @@ async function touchSteps() {
       // 每个区域的每一片都要有地点（拆成几片的区域，如霜骨沼泽 3 片，片片都点到）
       const want = await ev(() => G.ZONES.reduce((n, z) => n + G.areasOf(z).length, 0));
       assert(keys.length === want, tag + '：地图上的地点数应等于各区域的片数之和 ' + want + '：' + keys.join(' '));
-      const base = new Set((await look()).over); // 卡片关着、铺满时就叠着的（原来的排版，不算）
-      const bad = [], all = [], miss = [], over = new Set(), sqs = new Set(), byEdge = {};
+      const L0 = await look();
+      const base = new Set(L0.over); // 卡片关着、铺满时就叠着的（原来的排版，不算）
+      const bad = [], all = [], miss = [], over = new Set(), sqs = new Set(), byEdge = {}, side = L0.side.map((x) => '关着：' + x);
       let sq = 0, tight = 0, hid = 0;
       for (const k of keys) {
         await ev((k) => document.querySelector('#panel .wm-node[data-key="' + k + '"]').click(), k);
@@ -33743,6 +33756,7 @@ async function touchSteps() {
         if (L.out.length) all.push(k + '：' + L.out.join(','));
         if (L.miss.length) miss.push(k + '：' + L.miss.join(','));
         for (const o of L.over) if (!base.has(o)) over.add(k + '：' + o);
+        for (const x of L.side) side.push(k + '：' + x);
         tight = Math.max(tight, (L.info && L.info.tight) || 0);
         hid = Math.max(hid, (L.info && L.info.hide) || 0);
       }
@@ -33755,6 +33769,7 @@ async function touchSteps() {
       assert(!all.length, tag + '：区域卡开着时有地点 / 区域名被卡片盖住或出了地图框：' + all.slice(0, 3).join(' | '));
       assert(!miss.length, tag + '：区域卡开着时在地点中心按下去没打到那个地点（点不到）：' + miss.slice(0, 3).join(' | '));
       assert(!over.size, tag + '：收窄以后新添了重叠：' + [...over].slice(0, 3).join(' | '));
+      assert(!side.length, tag + '：地点名没画在它挑的那一边（或框高为 0）：' + side.slice(0, 3).join(' | '));
       // 地点名只在哪儿都放不下时才不显示：只有最挤的 667×320 会这样，别的尺寸每个名字都要在
       if (!(w === 667 && h === 320)) assert(!hid, tag + '：地点名不该被藏起来（只有 667×320 这种最挤的小屏才允许）：最多藏了 ' + hid + ' 个');
       const jump = Object.entries(byEdge).filter(([, v]) => v.size > 1);

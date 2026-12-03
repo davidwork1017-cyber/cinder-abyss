@@ -5454,12 +5454,13 @@ html.touch-ui #pause .m-head { padding-bottom: 4px; }
 .map.cpt .wmap.tight .wm-rname em { margin-left: 3px; }
 .map.cpt .wmap.tight2 .wm-rname em { display: none; }
 .map.cpt:not(.por) .wmap.below .wm-name { top: 35px; left: 50%; transform: translateX(-50%); }
-/* 地点名挑的位置（ui.js wmFit 挑好再加；卡片开着时在 below 一级、卡片关着时压到别的东西才挪）：下面 / 上面 / 左边 / 右边 / 先不显示 */
-.map.cpt .wm-node.nm-below .wm-name { top: 35px; bottom: auto; left: 50%; right: auto; transform: translateX(-50%); }
-.map.cpt .wm-node.nm-up .wm-name { top: auto; bottom: 35px; left: 50%; right: auto; transform: translateX(-50%); }
-.map.cpt .wm-node.nm-right .wm-name { top: 50%; bottom: auto; left: 36px; right: auto; transform: translateY(-50%); }
-.map.cpt .wm-node.nm-left .wm-name { top: 50%; bottom: auto; left: auto; right: 36px; transform: translateY(-50%); }
-.map.cpt .wm-node.nm-hide .wm-name { display: none; }
+/* 地点名挑的位置（ui.js wmFit 挑好再加；卡片开着时在 below 一级、卡片关着时压到别的东西才挪）：下面 / 上面 / 左边 / 右边 / 先不显示。
+   选择器带上 .wmap：要压过上面横屏 below 一级的 .map.cpt:not(.por) .wmap.below .wm-name（不然横屏挑了「上面」的名字还画在点的下面、框高 0，测重叠时量不到） */
+.map.cpt .wmap .wm-node.nm-below .wm-name { top: 35px; bottom: auto; left: 50%; right: auto; transform: translateX(-50%); }
+.map.cpt .wmap .wm-node.nm-up .wm-name { top: auto; bottom: 35px; left: 50%; right: auto; transform: translateX(-50%); }
+.map.cpt .wmap .wm-node.nm-right .wm-name { top: 50%; bottom: auto; left: 36px; right: auto; transform: translateY(-50%); }
+.map.cpt .wmap .wm-node.nm-left .wm-name { top: 50%; bottom: auto; left: auto; right: 36px; transform: translateY(-50%); }
+.map.cpt .wmap .wm-node.nm-hide .wm-name { display: none; }
 
 /* minimap-v2：帮助里「小地图」一页的图例（图标是像素图集按 2 倍画的，见 js/mmicons.js） */
 .mm-legend { display: grid; gap: 4px; margin: 6px 0 10px; }
