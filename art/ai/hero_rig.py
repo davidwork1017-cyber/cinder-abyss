@@ -653,6 +653,15 @@ def glow_faces(Vd, Fd, cc, FR, spec, log, key, smp=None):
             m &= (HSV[:, 2] >= r['val'][0]) & (HSV[:, 2] <= r['val'][1])
         if 'y' in r:
             m &= (cy >= r['y'][0]) & (cy <= r['y'][1])
+        if 'box' in r:
+            # box：[[x0, x1, y0, y1, z0, z1], …]，面重心落在其中一个里（减面后网格的单位化坐标：脚底 y = 0、身高 1、x / z 以包围盒为中心）。
+            # 颜色和身子一样、只能按位置挑的件用（rift_king 左肩那两根灰晶）
+            vlo, vhi = Vd.min(axis=0), Vd.max(axis=0)
+            U = (Vd[Fd].mean(axis=1) - [0.5 * (vlo[0] + vhi[0]), vlo[1], 0.5 * (vlo[2] + vhi[2])]) / (vhi[1] - vlo[1])
+            ib = np.zeros(len(Fd), dtype=bool)
+            for b in r['box']:
+                ib |= (U[:, 0] >= b[0]) & (U[:, 0] <= b[1]) & (U[:, 1] >= b[2]) & (U[:, 1] <= b[3]) & (U[:, 2] >= b[4]) & (U[:, 2] <= b[5])
+            m &= ib
         if r.get('darkest') and m.any():
             idx = np.where(m)[0]
             keep = idx[np.argsort(HSV[idx, 2], kind='stable')[:max(1, int(round(r['darkest'] * len(idx))))]]
