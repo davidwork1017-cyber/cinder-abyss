@@ -31183,10 +31183,13 @@ async function titleSteps() {
     return '探索 ' + ex.fmt + ' @' + ex.rate + ' Hz（' + (lite ? 'lite' : '高') + '），解码 ' + out.play.decodeMs.join('/') + ' ms；换战斗在拍点 ' + sw.at.toFixed(2) + ' s' + (out.boss ? '；首领曲、击杀短音乐 ok' : '') + '；回退 3 种 ok';
   });
 
-  await step('录制音乐（music-zones）：每个大区载好自己那一套（探索 + 战斗，中 / 低 32 kHz），强度 1 在下一拍换成战斗曲；换区后上一区的解码数据放掉；雷鸣遗迹没有首领曲，首领战按清单的 alias 接着放战斗曲；拿掉某区的首领曲时往下退到战斗曲；坠星裂谷打死首领放胜利短音乐', async () => {
+  await step('录制音乐（music-zones）：每个大区载好自己那一套（探索 + 战斗，中 / 低 32 kHz），强度 1 在下一拍换成战斗曲；换区后上一区的解码数据放掉；雷鸣遗迹的首领战放它自己的首领曲（storm-music 起，清单里没有 alias 了），在拍点上从战斗曲换过去；拿掉某区的首领曲时往下退到战斗曲；坠星裂谷打死首领放胜利短音乐', async () => {
     await ev(() => {
       const St = G.state;
-      window.__mzKeep = { zi: St.zoneIdx, pin: St.pin, god: G.player.god };
+      // 首领那几段要真有首领（St.boss）：分片的区域首领在最后一片，进那一片（G.enterZone … 'boss'）；结束时回原来那一片，存档字段和本地存档原样放回
+      const sv = G.save;
+      window.__mzKeep = { zi: St.zoneIdx, tier: St.tier, area: St.area, pin: St.pin, god: G.player.god, entered: false, ls: localStorage.getItem('cinder-abyss-save-v1'),
+        save: JSON.stringify({ cleared: sv.cleared, bossKills: sv.bossKills, wp: sv.wp, lastArea: sv.lastArea, lastZone: sv.lastZone, tier: sv.tier, quest: sv.quest || null, run: sv.run || null, sealSeq: sv.sealSeq || 0 }) };
       G.debug.hold(true);
       G.debug.god(true);
     });
@@ -31196,9 +31199,15 @@ async function titleSteps() {
         const M = G.music, MR = G.musicRec, St = G.state, P = G.player;
         const wait = (ms) => new Promise((r) => setTimeout(r, ms));
         const man = await (await fetch('assets/music/manifest.json')).json();
-        const enter = (rg) => {
+        const enter = (rg, boss) => {
           if (rg === 'crown') St.pin = { fake: 1 };
-          else (St.pin = null), (St.zoneIdx = G.ZONES.findIndex((z) => z.id === rg));
+          else if (boss) {
+            St.pin = null;
+            window.__mzKeep.entered = true;
+            G.debug.zoneSeed(20261203);
+            G.enterZone(G.ZONES.findIndex((z) => z.id === rg), 0, undefined, 'boss');
+            G.debug.zoneSeed(null);
+          } else (St.pin = null), (St.zoneIdx = G.ZONES.findIndex((z) => z.id === rg));
           G.debug.step(0.5);
           M.step();
         };
@@ -31227,7 +31236,7 @@ async function titleSteps() {
         const o = { zones: {} };
         for (const rg of Object.keys(man.zones).filter((z) => z !== 'title')) {
           calm();
-          enter(rg);
+          enter(rg, rg === 'storm' || rg === 'rift');
           const ok = await until((r) => r.zone === rg && r.owns && r.cur === 'explore' && r.tracks.fight && r.tracks.fight.state === 'ready', 30000);
           const r0 = MR.state();
           const rate = r0.tracks.explore.rate;
@@ -31239,7 +31248,7 @@ async function titleSteps() {
           const r1 = MR.state();
           const sw = r1.switches[r1.switches.length - 1];
           o.zones[rg] = { ok, rate, decodedMB: r0.decodedMB, wantMB: +want.toFixed(1), cur: r1.cur, sw, ctxNow: t, explore: r0.tracks.explore.name, fight: r0.tracks.fight.name };
-          // 首领：雷鸣遗迹 alias；坠星裂谷打死首领放胜利短音乐
+          // 首领：雷鸣遗迹放自己的首领曲（拍点上换）；坠星裂谷打死首领放胜利短音乐
           const b = St.boss;
           if ((rg === 'storm' || rg === 'rift') && b) {
             const kb = { x: P.x, z: P.z, awake: b.awake, hp: b.hp };
@@ -31249,8 +31258,11 @@ async function titleSteps() {
             G.combat.dealt = St.time;
             M.step();
             if (rg === 'storm') {
-              await until((r) => r.cur === 'fight', 3000);
-              o.stormBoss = { I: M.state().intensity, r: MR.state() };
+              const tb = G.audio.ctx().currentTime;
+              const okB = await until((r) => r.tracks.boss && r.tracks.boss.state === 'ready' && r.cur === 'boss', 20000);
+              const r = MR.state();
+              const wantB = want + mb(man.zones[rg].boss, rate);
+              o.stormBoss = { ok: okB, I: M.state().intensity, r, sw: r.switches.filter((x) => x.to === 'boss').pop() || null, ctxNow: tb, wantMB: +wantB.toFixed(1), manBoss: man.zones[rg].boss || null, manAlias: man.zones[rg].alias || null };
             } else {
               await until((r) => r.tracks.boss && r.tracks.boss.state === 'ready' && r.cur === 'boss' && r.stings.victory && r.stings.victory.state === 'ready', 20000);
               const n0 = MR.state().stingCount;
@@ -31268,7 +31280,7 @@ async function titleSteps() {
         calm();
         enter('ash');
         MR.debug({ strip: { zone: 'abyss', slot: 'boss' } });
-        enter('abyss');
+        enter('abyss', true);
         await until((r) => r.zone === 'abyss' && r.owns && r.tracks.fight && r.tracks.fight.state === 'ready', 30000);
         const b = St.boss;
         if (b) {
@@ -31292,6 +31304,12 @@ async function titleSteps() {
     } finally {
       await ev(() => {
         const k = window.__mzKeep, St = G.state;
+        if (k.entered) {
+          G.enterZone(k.zi, k.tier, undefined, k.area);
+          Object.assign(G.save, JSON.parse(k.save));
+          if (k.ls === null) localStorage.removeItem('cinder-abyss-save-v1');
+          else localStorage.setItem('cinder-abyss-save-v1', k.ls);
+        }
         St.zoneIdx = k.zi;
         St.pin = k.pin;
         G.player.god = k.god;
@@ -31309,10 +31327,16 @@ async function titleSteps() {
       assert(z.decodedMB <= z.wantMB + 0.2, rg + '：解码数据应只有这一区的探索、战斗曲和载过的短音乐（换区后上一区的放掉了）：' + s(z));
       assert(z.cur === 'fight' && z.sw && z.sw.to === 'fight' && (z.sw.beatPhase < 0.001 || z.sw.beatPhase > 0.999) && z.sw.at >= z.ctxNow, rg + '：强度 1 应在下一拍换成战斗曲：' + s(z));
     }
-    if (out.stormBoss) assert(out.stormBoss.I === 2 && out.stormBoss.r.cur === 'fight' && /alias/.test(out.stormBoss.r.via) && out.stormBoss.r.alias.boss === 'fight', '雷鸣遗迹的首领战应按 alias 接着放战斗曲：' + s(out.stormBoss));
+    const sb = out.stormBoss;
+    assert(sb, '雷鸣遗迹应有首领（首领战那一段没跑）');
+    assert(sb.manBoss === 'storm_boss' && !sb.manAlias, '清单里雷鸣遗迹应有自己的首领曲、没有 alias：' + s({ boss: sb.manBoss, alias: sb.manAlias }));
+    assert(sb.ok && sb.I === 2 && sb.r.cur === 'boss' && sb.r.via === 'boss' && sb.r.tracks.boss.name === 'storm_boss' && !Object.keys(sb.r.alias || {}).length, '雷鸣遗迹的首领战应放自己的首领曲：' + s({ ok: sb.ok, I: sb.I, cur: sb.r.cur, via: sb.r.via, boss: sb.r.tracks.boss, alias: sb.r.alias }));
+    assert(sb.sw && (sb.sw.beatPhase < 0.001 || sb.sw.beatPhase > 0.999) && sb.sw.at >= sb.ctxNow, '雷鸣遗迹换到首领曲应落在拍点上：' + s({ sw: sb.sw, ctxNow: sb.ctxNow }));
+    assert(sb.r.decodedMB <= sb.wantMB + 0.2, '雷鸣遗迹载了首领曲后解码数据应只有这一区的三首和载过的短音乐：' + s({ decodedMB: sb.r.decodedMB, wantMB: sb.wantMB }));
+    assert(out.riftKill && out.missing, '坠星裂谷打死首领、烬渊深处缺首领曲两段应都跑到：' + s({ riftKill: !!out.riftKill, missing: !!out.missing }));
     if (out.riftKill) assert(out.riftKill.r.stingCount === out.riftKill.n0 + 1 && out.riftKill.r.lastSting === 'victory', '坠星裂谷打死首领应放胜利短音乐：' + s(out.riftKill));
     if (out.missing) assert(out.missing.I === 2 && out.missing.r.cur === 'fight' && /boss→fight \(missing\)/.test(out.missing.r.via), '拿掉首领曲后首领战应往下退到战斗曲：' + s(out.missing));
-    return regions.map((rg) => rg + ' ' + out.zones[rg].decodedMB + ' MB').join('，') + '（@' + out.zones.ash.rate + ' Hz）；雷鸣遗迹 alias、缺槽位往下退、坠星裂谷胜利短音乐 ok';
+    return regions.map((rg) => rg + ' ' + out.zones[rg].decodedMB + ' MB').join('，') + '（@' + out.zones.ash.rate + ' Hz）；雷鸣遗迹载上首领曲 ' + sb.r.decodedMB + ' MB，拍点上换到 storm_boss；缺槽位往下退、坠星裂谷胜利短音乐 ok';
   });
 
   await step('确定性（music-ai）：同一个种子打一场，录制音乐 / 生成音乐 / 静音三遍，局面和 Math.random 次数逐位相同', async () => {

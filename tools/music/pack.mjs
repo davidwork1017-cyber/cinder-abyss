@@ -3,6 +3,7 @@
 //   另写 provenance.json（每首的提示词、种子、模型、参数、源文件 sha256、剪辑参数）和 PROVENANCE.md（给人看的同一份）
 //   picks.json = { "explore": "ash_explore_take01", "fight": ..., "boss": ..., "bosskill": "sting_bosskill_take01", "death": ... }
 //   或者按区：{ "zones": { "ash": { "explore": id, "fight": id, "boss": id } }, "stings": { "bosskill": id, "death": id } }
+//   "revs": { "<id>": "<提交号>" } 给后来补进审核仓库的 take 记它自己的提交号（没写的用命令行上的提交号）
 // 游戏里的电平：文件都是 −17 LUFS，GAIN_DB 把它们放到生成音乐引擎输出的电平（探索 −23 LUFS，见 tools/score/README.md），
 //   于是同一个 OUT.music、同一条总线下，录制音乐和生成音乐一样响（探索比密集战斗音效低 12 LU 以上）。
 import fs from 'node:fs';
@@ -24,7 +25,7 @@ function add(name, id, kind) {
   const sha = (f) => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
   prov.push({
     track: name, files: Object.fromEntries(['ogg', 'm4a'].map((e) => [name + '.' + e, sha(path.join(outDir, name + '.' + e))])),
-    source: { take: m.slot + '/' + m.take, sha256: t.file_sha256 || m.src.sha256, review_repo_rev: srcRev || null },
+    source: { take: m.slot + '/' + m.take, sha256: t.file_sha256 || m.src.sha256, review_repo_rev: (P.revs && P.revs[id]) || srcRev || null },
     generation: { model: t.model, checkpoint: t.checkpoint, checkpoint_source: t.checkpoint_source, checkpoint_sha256: t.checkpoint_sha256, workflow: t.workflow, prompt: t.prompt, lyrics: t.lyrics, seed: t.seed, steps: t.steps, cfg: t.cfg, sampler: t.sampler, scheduler: t.scheduler, model_sampling: t.model_sampling, text_encoder_settings: t.text_encoder_settings, duration_requested_s: t.duration_requested_s, bpm: t.bpm, key: t.key, meter: t.meter, date: t.date, gain_db_before_save: t.processing && t.processing.gain_db_before_save },
     processing: {
       tool: 'tools/music/build.mjs', ffmpeg: m.ffmpeg && m.ffmpeg.version, libopus: m.ffmpeg && m.ffmpeg.libopus,
@@ -63,7 +64,7 @@ const md = ['# 录制音乐的来源记录', '', '这里的音乐由 ACE-Step 1.
   '提示词只写乐器、情绪、速度、调和拍号，不提任何游戏、作曲家、乐队或歌曲；全是纯音乐（歌词 `[Instrumental]`）。源 FLAC 和每个候选都在审核仓库里，不进这个仓库。', '',
   '## 组件和许可证', '', '| 组件 | 许可证 | 版本 |', '| --- | --- | --- |', ...LIC.map((c) => '| ' + c.name + ' | ' + c.licence + ' | `' + c.rev + '` |'), '',
   '这些组件都不限制生成的音频、不禁止商用。游戏只用生成的音频，不分发模型。', '',
-  '合计 ' + totMB.ogg + ' MB（Ogg Opus）/ ' + totMB.m4a + ' MB（AAC），按区懒加载，每区一套不到 2.2 MB；客户端只下它能放的那一种。缺的槽位见 manifest.json 里各区的 alias（雷鸣遗迹的首领战接着放战斗曲）。', '', '## 每一首', ''];
+  '合计 ' + totMB.ogg + ' MB（Ogg Opus）/ ' + totMB.m4a + ' MB（AAC），按区懒加载，每区一套不到 2.2 MB；客户端只下它能放的那一种。缺槽位时按 manifest.json 里各区的 alias 用同区另一首顶上（现在六个大区都齐了，没有 alias）。', '', '## 每一首', ''];
 for (const p of prov) {
   const g = p.generation, q = p.processing;
   md.push('### `' + p.track + '`', '', '- 候选：`' + p.source.take + '`（种子 ' + g.seed + '，源文件 sha256 `' + p.source.sha256 + '`' + (p.source.review_repo_rev ? '，审核仓库 ' + p.source.review_repo_rev : '') + '）',
