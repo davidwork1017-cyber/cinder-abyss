@@ -16418,6 +16418,7 @@
     mini_storm_alpha: { pack: 'mob-mini_storm_alpha', rig: 'creature', base: 'stormhyena', height: 2.1, glow: 0.6, glowHex: 0x6fa8ff }, // 晶冠固定青蓝（不跟区域元素色，雷色偏白会糊成一团奶白）
     mini_rift_hunter: { pack: 'mob-mini_rift_hunter', rig: 'creature', base: 'charger', height: 1.7, glow: 0.8, glowHex: 0xb48cff }, // 坠星猎手：独角和背上的晶簇按发光遮罩发光，固定淡紫（不跟区域色）
     mini_rift_mirror: { pack: 'mob-mini_rift_mirror', rig: 'husk', base: 'phaser', height: 2.2 }, // 碎镜隙影：镜片拼的高瘦人形，披风跟上身走，没有发光面
+    mini_rift_king: { pack: 'mob-mini_rift_king', rig: 'husk', base: 'brute', height: 2.3, glow: 1.0, glowHex: 0xb48cff }, // 晶背巨躯王：头埋在两肩之间，上胸和背脊跟上身走（转头只动头）；背上的晶脊、王冠、前臂晶片发光，固定淡紫
     mini_storm_captain: { pack: 'mob-mini_storm_captain', rig: 'sentry', base: 'bronzesentry', height: 2.0, glow: 1.0, glowHex: 0x6fd8ff },
   };
   const MINI_RIG = {}; // creature / sentry 家族：键 → 建骨架的函数（导入模型时加）

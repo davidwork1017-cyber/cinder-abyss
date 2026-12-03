@@ -2604,7 +2604,7 @@
       rew: { rare: 1, cur: 1 }, line: '闪身换位，往人脚下落星；六成、三成血时各分出一个残影。',
     },
     rift_king: {
-      name: '晶背巨躯王', base: 'brute', lv: 1, title: null, size: 1.25, hp: 0.92, dmg: 0.62, poise: 2, xpW: 6,
+      name: '晶背巨躯王', base: 'brute', lv: 1, title: null, size: 1.25, hp: 0.92, dmg: 0.62, poise: 2, xpW: 6, model: 'mini_rift_king',
       slam: { every: 5.5, r: 3.2, warn: 1.1, dmg: 1.0, on: 'self', off: 2.2, reach: 7 },
       combo: { at: [0.7, 0.4], n: 3, r: 2.4, warn: 1.1, gap: 0.4, step: 2.8, dmg: 0.7 },
       rew: { rare: 1, cur: 1 }, line: '隔一会儿砸地；七成、四成血各连砸三下。',
