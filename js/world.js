@@ -5547,6 +5547,7 @@
   const ENC_PURPLE = 0xa98cff, ENC_GOLD = 0xffd26a;
   let encGroup = null;
   const encProps = [], encNpcs = [], encDisp = [];
+  const _encLamp = { x: 0, y: 0, z: 0 };
   const encOwn = (m) => (encDisp.push(m), m); // 每个异兆自己的一份材质（颜色随进度变）：换区时释放
   function encRoot() {
     if (!encGroup) {
@@ -5711,6 +5712,62 @@
     encRoot().add(m);
     return m;
   }
+  // 拾烬客的外观（trader-v2）：H.npc 现在的骨架是 AI 模型（aitrader_*）还是借来的游魂。骨架换了才调整：
+  //   游魂：放大 TRADER_K、罩兜帽，灯光贴片挂在 body 上（TRADER_LAMP）；
+  //   AI 模型：原大（身高 AI_MOB.trader.height），灯光贴片放进场景，每帧按灯笼挂点（rig.sockets.lamp，跟着右手）摆；脚下的光圈照旧在站位中心
+  // H.headY（互动提示的高度）= 头顶上方一点
+  const TRADER_LAMP_AI = 0.62; // AI 灯笼小：灯光贴片的大小（游魂那盏 1.15）
+  function traderLampSock(rig) {
+    // 灯笼挂点：发光层（只有灯笼，AI_MOB.trader 没有眼睛）静止姿态的顶点平均位置，挂在它们最多的那根关节上（灯笼整件绑右手）
+    const g = rig.geoGlow, P = g && g.attributes.position, J = g && g.attributes.aSkin;
+    if (!P || !J || !P.count) return null;
+    const cnt = {};
+    let x = 0, y = 0, z = 0, best = -1;
+    for (let i = 0; i < P.count; i++) {
+      x += P.getX(i); y += P.getY(i); z += P.getZ(i);
+      const j = J.getX(i);
+      cnt[j] = (cnt[j] || 0) + 1;
+      if (best < 0 || cnt[j] > cnt[best]) best = j;
+    }
+    const jt = rig.joints[best]; // 挂点坐标相对关节枢轴（entSocket 按关节矩阵 R · s + 枢轴的世界位置算，和蒙皮 R · (p − 枢轴) + … 同一套）
+    return { j: best, x: x / P.count - jt.px, y: y / P.count - jt.py, z: z / P.count - jt.pz };
+  }
+  function traderLook(H) {
+    const ent = H.npc;
+    if (H.rig === ent.rig) return;
+    H.rig = ent.rig;
+    H.ai = /^aitrader_/.test(ent.rig.cModel || '');
+    if (H.lamp.parent) H.lamp.parent.remove(H.lamp);
+    if (H.ai) {
+      if (H.hood) {
+        ent.body.remove(H.hood);
+        H.hood.geometry.dispose();
+        H.hood = null;
+      }
+      ent.k = 1;
+      ent.body.scale.setScalar(1);
+      ent.bodyMat.color.copy(H.tint0); // AI 模型本身是浅沙色，不再提亮（提亮会被区域的暖光烧成橙色）
+      // 借的游魂骨架身高记的是 2.1，模型按 AI_MOB.trader.height 缩放：名牌（rig.height · k + 0.75）和互动提示按模型的真实身高放（这副骨架只有拾烬客用）
+      ent.rig.height = AI_MOB.trader.height;
+      if (!('lamp' in ent.rig.sockets)) ent.rig.sockets.lamp = traderLampSock(ent.rig);
+      H.lampK = TRADER_LAMP_AI;
+      encRoot().add(H.lamp);
+    } else {
+      ent.k = TRADER_K;
+      ent.body.scale.setScalar(TRADER_K);
+      ent.bodyMat.color.setRGB(1.15, 1.08, 0.92); // 游魂的皮和破袍本来就暗：提亮一档的暖色
+      if (!H.hood) {
+        H.hood = new T.Mesh(encHoodGeo(), encToon());
+        H.hood.castShadow = true;
+        ent.body.add(H.hood);
+      }
+      H.lampK = 1.15;
+      H.lamp.position.set(TRADER_LAMP[0], TRADER_LAMP[1], TRADER_LAMP[2]);
+      ent.body.add(H.lamp);
+    }
+    H.lamp.scale.setScalar(H.lampK);
+    H.headY = ent.rig.height * ent.k + 0.15;
+  }
   // 建一个异兆的道具（game.js 在它醒来时调一次）
   W.encProp = function (enc) {
     const s = enc.site, kind = enc.kind, H = { enc, t: 0, meshes: [] };
@@ -5743,21 +5800,15 @@
       H.core = add(encMesh(encCoreGeo(), encGlowMat('core', 0xffffff), s.x, s.z, 0, vrnd() * TAU));
       H.headY = 2.3; // 互动提示挂在烬核尖上方
     } else if (kind === 'trader') {
-      const ent = W.makeMob('husk', 0x7ad08a, false);
-      // 躯体提亮一档的暖色（游魂的皮和破袍本来就暗），自发光换成灯笼的暖黄，轮廓光也偏暖：像是被灯照着（只改 uniform）
-      ent.bodyMat.color.setRGB(1.15, 1.08, 0.92);
+      // trader-v2：AI 生成的外观（AI_MOB.trader，mob-trader 包）。包没到时 makeMob 先借游魂的骨架，这里再罩上旧的兜帽 / 斗篷 / 挑灯杆（traderLook），
+      // 包到了闲着的时候原地换成新模型（mobSwap），encUpdate 里看到骨架换了就收掉兜帽、灯光挂到灯笼上
+      const ent = W.makeMob('trader', 0x7ad08a, false);
+      // 自发光换成灯笼的暖黄，轮廓光也偏暖：像是被灯照着（只改 uniform）；躯体的染色见 traderLook（借游魂时提亮一档）
+      H.tint0 = ent.bodyMat.color.clone();
       if (ent.glowMat) ent.glowMat.emissive.copy(lin(0xffc86a));
       ent.uRim.value.setRGB(0.34, 0.26, 0.12);
-      ent.k = TRADER_K;
-      ent.body.scale.setScalar(TRADER_K);
-      const hood = new T.Mesh(encHoodGeo(), encToon());
-      hood.castShadow = true;
-      ent.body.add(hood);
       // 灯笼的光：灯罩上一团暖黄的发光贴片 + 脚下一圈暖光（都是加色的面片，不加真的灯：不多编着色器，低画质也不多一盏投影灯）
       H.lamp = new T.Sprite(spriteMat(0xffb04a));
-      H.lamp.position.set(TRADER_LAMP[0], TRADER_LAMP[1], TRADER_LAMP[2]);
-      H.lamp.scale.setScalar(1.15);
-      ent.body.add(H.lamp);
       H.pool = add(encMesh(gQuad(), encFlatMat('lampPool', glowTex(), 0xb8682a, true), s.x, s.z, 0.05));
       H.pool.scale.set(4.6, 1, 4.6);
       H.pool.renderOrder = 2;
@@ -5765,7 +5816,7 @@
       W.setEnt(ent, s.x, s.z, s.face || 0);
       encNpcs.push(ent);
       H.npc = ent;
-      H.headY = 2.95; // 互动提示挂在兜帽上方（换模型时跟着改）
+      traderLook(H);
     }
     encProps.push(H);
     enc.prop = H;
@@ -5820,12 +5871,20 @@
         H.core.material.opacity = e.st === 'done' || e.st === 'fail' ? 0.3 : 0.7 + 0.25 * Math.sin(t * (e.st === 'run' ? 9 : 2.5));
         H.core.position.y = e.st === 'run' ? 0.15 + 0.1 * Math.sin(t * 6) : 0;
       }
-      if (H.npc && !H.npc.removed) W.animEnt(H.npc, dt, false, wtime);
+      if (H.npc && !H.npc.removed) {
+        W.animEnt(H.npc, dt, false, wtime);
+        traderLook(H); // 包到了、骨架原地换成 AI 模型（mobSwap）以后换一次外观
+      }
       if (H.lamp) {
         // 灯火：两个不同频的正弦叠出轻微的跳动（只缩放，材质是共用的）
         const f = 1 + 0.06 * Math.sin(t * 7.3) + 0.04 * Math.sin(t * 12.9 + 1.3);
-        H.lamp.scale.setScalar(1.15 * f);
+        H.lamp.scale.setScalar(H.lampK * f);
         H.pool.scale.set(4.6 * (0.98 + 0.02 * f), 1, 4.6 * (0.98 + 0.02 * f));
+        if (H.ai && H.npc.rig.sockets.lamp) {
+          // AI 外观：灯光贴片跟着右手的灯笼（姿势摆好以后的挂点）
+          const q = W.entSocket(H.npc, 'lamp', _encLamp);
+          H.lamp.position.set(q.x, q.y, q.z);
+        }
       }
     }
   }
@@ -16327,6 +16386,9 @@
     stormhyena: { pack: 'mob-stormhyena', rig: 'creature', height: 1.95, glow: 1.0 },
     icetoad: { pack: 'mob-icetoad', rig: 'creature', height: 1.45, glow: 0 },
     lavaworm: { pack: 'mob-lavaworm', rig: 'creature', height: 1.05, glow: 1.0 },
+    // 异兆「拾烬客」（trader-v2，npc-trader-02）：沙色兜帽斗篷、绿围巾，背包捆着铺盖，右手拄一根挂灯笼的弯杖（杖和灯笼整件跟着右手，背包跟着 spine_03）；
+    // 灯笼按发光遮罩发光。npc：不是怪，不进 W.mobKinds（怪表 / 新怪测试只管怪），区里掷出拾烬客时才要包（game.js makeEnc）
+    trader: { pack: 'mob-trader', rig: 'husk', height: 2.5, glow: 0.7, npc: true, double: true }, // double：兜帽口、腰带是单层的布，切件的口补不严（art/budgets.json 的 mob.double）
   };
   const MOB_OF_MODEL = Object.create(null); // 模型名 → mob 包
   for (const k in AI_MOB) {
@@ -20511,7 +20573,7 @@
   }
   W.mobZones = () => mobZones.slice();
   W.rigQual = (key) => rigQual[key] || null;
-  W.mobKinds = () => Object.keys(AI_MOB);
+  W.mobKinds = () => Object.keys(AI_MOB).filter((k) => !AI_MOB[k].npc);
   // 测试用：这一种两档模型的三角形数和骨骼（包要先到；会把两档都解析一遍）
   W.mobModelInfo = (k) => {
     const out = { pack: AI_MOB[k] && AI_MOB[k].pack };

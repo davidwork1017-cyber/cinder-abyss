@@ -444,6 +444,13 @@ class Sampler:
         w = np.clip(np.array([1 - wb - wc, wb, wc]), 0, 1)
         return fi, w / w.sum()
 
+    def mask_at(self, p, img):
+        """源网格上 p 点在一张和反照率同 UV 的灰度图（0–1，行从上往下）里的值（最近像素）"""
+        fi, w = self.bary(p)
+        uv = w @ self.d['UV'][fi]
+        h, wd = img.shape
+        return float(img[min(h - 1, max(0, int(uv[1] * h))), min(wd - 1, max(0, int(uv[0] * wd)))])
+
     def at(self, p):
         fi, w = self.bary(p)
         if self.d['kind'] == 'vc':
@@ -554,7 +561,21 @@ def _rmatch(reg, want):
     return any(reg == w or (w.endswith('*') and reg.startswith(w[:-1])) for w in ws)
 
 
-def glow_faces(Vd, Fd, cc, FR, spec, log, key):
+_MASKS = {}
+
+
+def load_mask(spec, rule):
+    """glow 规则的 mask：源模型目录里的 8 位灰度图（白 = 发光，和反照率同尺寸、同 UV）→ 0–1 数组（行和 Sampler 一样从上往下）"""
+    path = os.path.join(os.path.dirname(source_path(spec)), rule['mask'])
+    bim = bpy.data.images.load(path)
+    w, h = bim.size
+    px = np.empty(w * h * 4, dtype=np.float32)
+    bim.pixels.foreach_get(px)
+    bpy.data.images.remove(bim)
+    return px.reshape(h, w, 4)[::-1, :, 0].astype(np.float64)
+
+
+def glow_faces(Vd, Fd, cc, FR, spec, log, key, smp=None):
     """spec.glow：发光面（游戏端按元素色自发光的第二个图元）。每条规则 {region, not_region, hue [lo, hi]（0–1，可跨 0）, sat, val [lo, hi], y [lo, hi]（米）,
     darkest（只取符合条件里最暗的这一比例）, set（发光面的颜色，sRGB 0–255）}；面色 = 三个角的平均（sRGB），按 HSV 判断。返回每个面是否发光"""
     import colorsys
@@ -568,6 +589,17 @@ def glow_faces(Vd, Fd, cc, FR, spec, log, key):
     stat = []
     for r in rules:
         m = np.array([_rmatch(FR[i], r.get('region')) and not (r.get('not_region') and _rmatch(FR[i], r['not_region'])) for i in range(len(Fd))])
+        if 'mask' in r:
+            # 发光遮罩（mini-anim：ai3d 随模型给的 glow_mask.png）：面上 GRID 那些采样点在遮罩里的平均值 ≥ thr（缺省 0.5）就发光
+            if smp is None or smp.d['kind'] != 'tex':
+                raise RuntimeError('glow.mask 要带反照率贴图的源网格')
+            img = _MASKS.get(r['mask'])
+            if img is None:
+                img = _MASKS[r['mask']] = load_mask(spec, r)
+            thr = r.get('thr', 0.5)
+            for i in np.where(m)[0]:
+                P = Vd[Fd[i]]
+                m[i] = np.mean([smp.mask_at(w[0] * P[0] + w[1] * P[1] + w[2] * P[2], img) for w in GRID]) >= thr
         if 'hue' in r:
             lo, hi = r['hue']
             h = HSV[:, 0]
@@ -829,7 +861,7 @@ def build_lod(key, target, Wsrc, WF, f, regs, bands, kinds, auto_src, mode, smp,
     crg = spec.get('colour', {}).get('regions', {})  # 区域调色：{区域名或前缀*: grade}，先写的先匹配
     fg = [next((g_ for rr, g_ in crg.items() if _rmatch(FR[i], rr)), None) for i in range(len(Fd))] if crg else None
     cc = corner_colours(Vd, Fd, smp, spec.get('colour', {}).get('grade', {}), fg)
-    gmask = glow_faces(Vd, Fd, cc, FR, spec, log, key)
+    gmask = glow_faces(Vd, Fd, cc, FR, spec, log, key, smp)
     # 刚性件的摆放修正（parts[i].turn：{pivot: 骨骼名或 [x, y, z] 米, rx, ry（度）, scale}）：颜色按原位置取好以后再挪，
     # 背篓往后仰、缩一点，兜帽在游戏镜头里才露得出来
     for p_, _, _ in pgeo:
@@ -839,6 +871,9 @@ def build_lod(key, target, Wsrc, WF, f, regs, bands, kinds, auto_src, mode, smp,
         pv = np.array(f['src'][t['pivot']] if isinstance(t['pivot'], str) else t['pivot'], dtype=np.float64)
         sel = np.array([r == 'part_' + p_['name'] for r in VR])
         R = _rot([0, 1, 0], math.radians(t.get('ry', 0))) @ _rot([1, 0, 0], math.radians(t.get('rx', 0)))
+        if t.get('rz'):
+            # trader-v2：再绕 z 转（R = Ry · Rx · Rz，先转 z）。不给 rz 时和原来逐字节一样
+            R = R @ _rot([0, 0, 1], math.radians(t['rz']))
         Vd = Vd.copy()
         Vd[sel] = (Vd[sel] - pv) @ R.T * t.get('scale', 1.0) + pv + np.array([0.0, t.get('dy', 0.0), t.get('dz', 0.0)])
         log.setdefault('turn', {})[key + '_' + p_['name']] = dict(verts=int(sel.sum()), **t)
@@ -1064,6 +1099,9 @@ def write_provenance(out, spec, src, mode, log, wsrc):
         'source': dict(name=spec.get('source', {}).get('name'), file='models/%s/%s' % (spec.get('source', {}).get('name'), spec.get('source', {}).get('file', 'model.glb')),
                        sha256=log['source_sha256'], committed=False,
                        concept_image=dict(file='models/%s/concept.png' % spec.get('source', {}).get('name'), sha256=sha256(cpath) if os.path.exists(cpath) else None, committed=False, use='没有用（只用源 GLB 的反照率）')),
+        # glow.mask：ai3d 随模型给的发光遮罩（同 UV 的灰度图），只记 sha256，不进仓库
+        **({'glow_masks': [dict(file='models/%s/%s' % (spec['source']['name'], r['mask']), sha256=sha256(os.path.join(os.path.dirname(src), r['mask'])), committed=False,
+                                use='发光面：面上采样点在遮罩里的平均值 ≥ %s' % r.get('thr', 0.5)) for r in (spec.get('glow') or []) if 'mask' in r]} if any('mask' in r for r in (spec.get('glow') or [])) else {}),
         'generation': gen,
         'licences': {
             'outputs': '组件的许可证都不限制生成物（见 cinder-ai-src/README.md 和 game-workspace notes/ai3d/licence-audit.md）；DINOv3 License 要求注明 Built with DINOv3',
