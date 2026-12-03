@@ -10110,16 +10110,19 @@
     deep: 0x0c0810, deepRim: 0x150f1b, // 深渊底：中间、靠崖壁一侧
     core: 0xffd08a, mid: 0xff7a2a, edge: 0xc8341c, // 余烬：芯 / 中 / 边
     crystal: 0xff6a2a, // 岩壁上的晶簇改成闷烧的余烬橙（原来是区域强调色的正红）
+    spark: '#ffb060', spark2: '#c8441c', // 深渊底零星的火星点（亮 / 暗两种）
   };
   const ABYSS_DEEP = 7.2; // 深渊底的深度（只是视觉）
   // 深渊底：整个网格范围一张平面，贴图按材质网格烘：虚空处暗紫，沿深渊中线一道发亮的熔岩缝（远处被雾压暗），零星的火星点
   const DEEP_VIA_DATA = /Apple/.test(navigator.vendor || ''); // WebKit 内核（navigator.vendor 是 Apple）：深渊底贴图传像素，见下
-  // asCanvas：测试用，true = 传画布、false = 传像素（用来逐像素比）；不传就按内核选
-  function abyssDeepTex(zone, asCanvas) {
+  // asCanvas：测试用，true = 传画布、false = 传像素（用来逐像素比）；不传就按内核选。
+  // P：配色（p2-rift：坠星裂谷的星裂借这一套画法，换成自己的颜色）；不传 = ABYSS_PAL，烬渊一点不变
+  function abyssDeepTex(zone, asCanvas, P) {
+    P = P || ABYSS_PAL;
     // 1 m 一个像素（深渊底在雾里，0.5 m 的精度看不出来，烘贴图的时间少四分之三）；S = 每个 0.5 m 小格占几个像素
     const m = zone.map, mat = matGrid(m), w = m.mx, h = m.mz, S = 0.5, cw = Math.ceil(w * S), ch = Math.ceil(h * S);
     const c = makeCanvas(cw, ch), g = c.getContext('2d'), im = g.createImageData(cw, ch), d = im.data;
-    const a = new T.Color(ABYSS_PAL.deep), b = new T.Color(ABYSS_PAL.deepRim); // 画布按 sRGB 写（贴图标成 SRGBColorSpace）
+    const a = new T.Color(P.deep), b = new T.Color(P.deepRim); // 画布按 sRGB 写（贴图标成 SRGBColorSpace）
     for (let j = 0; j < ch; j++) {
       for (let i = 0; i < cw; i++) {
         const x = m.x0 + (i / S) * m.h2, z = m.z0 + (j / S) * m.h2, sd = gridAt(m, m.sd, x, z);
@@ -10140,7 +10143,7 @@
       g.lineCap = 'round';
       g.lineJoin = 'round';
       g.setLineDash([10 * S, 16 * S]); // 断续的几段，不是一条贯穿全区的亮线
-      for (const [col, wd, al] of [[ABYSS_PAL.edge, 5, 0.14], [ABYSS_PAL.mid, 2, 0.3], [ABYSS_PAL.core, 0.8, 0.45]]) {
+      for (const [col, wd, al] of [[P.edge, 5, 0.14], [P.mid, 2, 0.3], [P.core, 0.8, 0.45]]) {
         g.strokeStyle = '#' + col.toString(16).padStart(6, '0');
         g.globalAlpha = al;
         g.lineWidth = wd * S;
@@ -10156,7 +10159,7 @@
     for (let k = 0; k < 260; k++) {
       const i = Math.floor(rr() * w), j = Math.floor(rr() * h);
       if (mat[j * w + i] !== MAT.VOID) continue;
-      g.fillStyle = rr() < 0.3 ? '#ffb060' : '#c8441c';
+      g.fillStyle = rr() < 0.3 ? P.spark : P.spark2;
       g.globalAlpha = 0.35 + rr() * 0.5;
       g.fillRect(Math.floor(i * S), Math.floor(j * S), 1, 1);
     }
@@ -10197,8 +10200,8 @@
     out.via = DEEP_VIA_DATA ? 'data' : 'canvas';
     return out;
   };
-  function deepMat(zone) {
-    const m = own(new T.MeshBasicMaterial({ map: abyssDeepTex(zone) }));
+  function deepMat(zone, P) {
+    const m = own(new T.MeshBasicMaterial({ map: abyssDeepTex(zone, undefined, P) }));
     m.defines = { DECODE_VIDEO_TEXTURE: '' }; // 内置材质的构造参数里不收 defines（setValues 会跳过），建好以后再设
     return m;
   }
@@ -10309,10 +10312,11 @@
   }
   // 崖面：沿外侧是虚空的边往下挂一圈岩面（受光的卡通材质，竖向渐暗，几层横向的凹凸像岩层），桥的两侧不挂（桥是薄的）。
   // 本区自己的工具：共用的 cliffBand 是不受光的一整片，而且会在桥下挂出一面黑墙
-  function abyssCliff(zone, ctx, onBridge) {
+  function abyssCliff(zone, ctx, onBridge, P) {
+    P = P || ABYSS_PAL; // p2-rift：配色（见 abyssDeepTex）
     // [y, 往外凸多少, 颜色]：zones-polish 在崖口上面加了一道石唇（前两行，平铺在路面上 0.03 m，往里 0.45 m），
     // 崖面从石唇下沿起往下更快地压暗（原来是 [0,0] [-0.9] [-2.6] [-深] 四行、按 t^0.7 渐暗，一大片暗红紫的斜面看不出深）
-    const top = new T.Color(ABYSS_PAL.cliffTop), bot = new T.Color(ABYSS_PAL.cliffBot), lipC = new T.Color(ABYSS_PAL.lip), lipE = new T.Color(ABYSS_PAL.lipEdge);
+    const top = new T.Color(P.cliffTop), bot = new T.Color(P.cliffBot), lipC = new T.Color(P.lip), lipE = new T.Color(P.lipEdge);
     const rows = [[0.03, -0.45, lipC], [0.03, 0.04, lipE], [-0.32, 0.16, top], [-0.9, 0.35, top.clone().lerp(bot, 0.45)], [-2.6, -0.2, top.clone().lerp(bot, 0.85)], [-ABYSS_DEEP, 0.5, bot]];
     const pos = [], col = [], idx = [];
     const isBridge = onBridge || ((x, z) => {
@@ -11271,6 +11275,233 @@
       riftIsleFrame(st.isles, st.t);
     },
   };
+  // ---- 开放式地图（p2-rift：坑沿 / 晶簇谷 / 坑底，生成器在 openmap.js，配置在 data.js 的 G.OPEN_ZONES.rift）----
+  // 星裂（屏障 void）借烬渊的画法（崖面带、岩顶挖洞、深渊底，abyssCliff / abyssPlateau / deepMat），换成本区的配色：
+  // 崖面墨绿、深处近黑的青，沿裂缝的中线一道断续的星辉（电光青），零星的白点像落进去的星屑
+  const RIFT_CHASM = {
+    cliffTop: RIFT_PAL.cliffTop, cliffBot: RIFT_PAL.cliffBot, lip: RIFT_PAL.cliffLip, lipEdge: 0x5f8278,
+    deep: RIFT_PAL.abyss, deepRim: 0x0c1c20, edge: 0x2a8a9a, mid: RIFT_PAL.glow, core: RIFT_PAL.star,
+    spark: '#bffcff', spark2: '#3a9aa8', stone: 0x4a5a58, stoneLo: 0x1c2630,
+  };
+  // openSpec：布局的最后一步（spec 已是游戏坐标）。坑底（首领那一片）的场地里照原来的坑底摆 3 簇水晶（WALL，可当掩体，
+  // 离场地中心 13 m、避开门的方向、每 120° 一簇；和原来的布局同一套尺寸），首领战的场地和原来等价
+  function riftOpenSpec(spec, R) {
+    const A = spec.arena, K = RIFT_G, D = Math.PI / 180;
+    if (spec.exit || !A || !A.door) return true;
+    const ph2 = Math.atan2(A.door.x - A.x, A.door.z - A.z);
+    for (let k = 0; k < 3; k++) {
+      const ph = ph2 + (60 + 120 * k + (R() * 24 - 12)) * D, r = K.crystal[0] + R() * (K.crystal[1] - K.crystal[0]);
+      const x = A.x + Math.sin(ph) * K.crystalR, z = A.z + Math.cos(ph) * K.crystalR;
+      spec.cuts.push({ prim: { t: 'circle', x, z, r }, mat: MAT.WALL });
+      spec.feats.push({ kind: 'crystal', x, z, s: r });
+    }
+    return true;
+  }
+  // 地标（openmap.js 的 landmark 在这一区换成本区的样子，碰撞照旧在布局里）：spire（首领场地后面）→ 一根斜插的巨大星骸晶柱；
+  // tower（岩台上）→ 半埋在陨坑里的陨石，上面戳出几根晶刺；tree（岩台上）→ 一大簇往外张的水晶；arch（关口 / 出口）→ 两根斜靠的晶柱夹着一块横着的碎晶
+  const riftLmGeo = (type) =>
+    geo('rift/open/lm/' + type, () => {
+      const G1 = 0x8fc8bc, G2 = 0x4f7a72, S = RIFT_PAL.meteor, P = [];
+      if (type === 'spire') {
+        P.push([gOct(1), G1, 0, 9, 0, 0.12, 0.4, 0.08, 2.4, 10, 2.4], [gOct(1), G2, 2.4, 5, 0.8, 0, 0.2, -0.35, 1.4, 5.6, 1.4], [gOct(1), G1, -2.2, 4, -0.6, 0.2, 1.1, 0.4, 1.2, 4.6, 1.2]);
+        P.push([gIco(3.2, 0), S, 0.3, 0.4, 0.4, 0.3, 0.2, 0, 1.3, 0.55, 1.2], [gIco(1.6, 0), S, -2.6, 0.3, 1.4, 0, 0.6, 0.2, 1, 0.6, 1]);
+      } else if (type === 'arch') {
+        for (const sx of [-1, 1]) P.push([gOct(1), G1, sx * 4.6, 5, 0, 0, sx * 0.3, sx * 0.16, 1.3, 5.6, 1.3], [gIco(1.5, 0), S, sx * 5.0, 0.3, 0, 0.2, sx, 0, 1.2, 0.55, 1.2]);
+        P.push([gOct(1), G2, -0.4, 10, 0, 0, 0, Math.PI / 2 + 0.08, 1.0, 5.4, 1.0]);
+      } else if (type === 'tower') {
+        P.push([gIco(4.4, 1), S, 0, 1.6, 0, 0.3, 0.5, 0.2, 1.1, 0.8, 1], [gIco(2.2, 0), RIFT_PAL.meteorTop, 1.6, 4.0, 0.8, 0.4, 0.1, 0, 1, 0.7, 1]);
+        P.push([gOct(1), G1, -1.2, 6, 0.6, 0.3, 0, 0.35, 0.8, 3.6, 0.8], [gOct(1), G2, 2.4, 5.2, -1.1, -0.2, 0, -0.5, 0.6, 2.8, 0.6], [gOct(1), G1, 0.4, 6.4, -1.8, -0.5, 0, 0.1, 0.5, 2.4, 0.5]);
+      } else {
+        const L = [[0, 6.5, 0, 0, 0, 1.6, 6.5], [2.8, 4.6, 0.6, 0.15, -0.5, 1.1, 4.8], [-2.6, 4.2, 0.9, 0.1, 0.55, 1.0, 4.4], [0.8, 3.8, -2.6, -0.5, -0.1, 0.9, 4.0], [-1.0, 3.2, 2.4, 0.45, 0.2, 0.8, 3.4]];
+        for (const [x, y, z, rx, rz, w, h] of L) P.push([gOct(1), w > 1.2 ? G1 : G2, x, y, z, rx, 0, rz, w, h, w]);
+        P.push([gIco(2.6, 0), S, 0, 0.3, 0, 0.2, 0.3, 0, 1.4, 0.5, 1.4]);
+      }
+      return toonGradient(bake('rift/open/lm0/' + type, P).clone(), { bottom: RIFT_PAL.meteorBot, top: 0xffffff, y0: 0, y1: type === 'spire' ? 18 : 10 });
+    });
+  // 水晶墙的一簇（高 1、底在 y = 0）：一根主晶柱 + 两根斜出的小柱，墨绿到青的琉璃（不发光：整道墙都发光就和特效抢最亮，只在柱头零星点几颗发光的小晶）
+  const riftShardGeo = () =>
+    geo('rift/open/shard1', () => toonGradient(bake('rift/open/shard1', [
+      [gOct(1), 0x40685f, 0, 0.5, 0, 0.05, 0, 0.04, 0.3, 0.5, 0.3],
+      [gOct(1), 0x2c4e48, 0.26, 0.3, 0.06, 0.1, 0.5, -0.42, 0.18, 0.32, 0.18],
+      [gOct(1), 0x355c57, -0.22, 0.26, -0.1, -0.15, 1.2, 0.46, 0.16, 0.28, 0.16],
+    ]).clone(), { bottom: 0x1a2a34, top: 0xffffff, y0: 0, y1: 1 }));
+  // 倒下的星骸碑（openmap.js 的 wall / chimney：0.9 m 厚的矮墙）：一块横躺的石板，顶上一道发光的符线
+  const riftSlabGeo = () => geo('rift/open/slab', () => toonGradient(bake('rift/open/slab0', [[gBox(1, 1, 1), 0x3a4c4a, 0, 0, 0]]).clone(), { bottom: RIFT_PAL.meteorBot, top: 0xffffff, y0: -0.5, y1: 0.5 }));
+  // openDress：原来的 riftDress 只认原来的坑形布局（没有 feat pit 就什么也不画），开放图用这一份：
+  // ① 星裂（feat chasm，屏障 void）：崖面带、岩顶挖洞、深渊底（烬渊的画法，本区的配色）+ 石桥；
+  // ② 水晶墙（feat xwall，屏障 crystal / crystalgate，WALL）：沿线两排晶柱 + 脚下的陨石块；岩脊（feat ridge，ROCK）上零星的晶刺；
+  // ③ 小件：tree → 一簇水晶，trunk → 一块陨石，wall / chimney → 倒下的星骸碑；坑底场地里的 3 簇水晶（feat crystal）；
+  // ④ 岩台格：大的画成陨坑（一圈碎石的坑沿 + 发亮的坑沿环 + 坑心几根晶刺），岩台上的地标换成本区的；
+  // ⑤ 坑底（首领那一片）：场地门口一段台阶贴花（往下走进坑底），越往场地中心地面越暗
+  function riftOpenDress(zone, ctx) {
+    const feats = zone.feats || [], low = ctx.low, out = {}, sp = zone.spec || {};
+    const rr = mulberry32(((zone.vseed >>> 0) ^ 0x72696674) >>> 0), r = (a, b) => a + (b - a) * rr();
+    const rocks = [], crys = [], glows = [], parts = [], shards = [];
+    const crystal = (x, z, h, w, lean, ang) => crys.push(x, h * 0.42, z, Math.cos(ang) * lean, r(0, TAU), -Math.sin(ang) * lean, w, h, w, 1);
+    const rock = (x, z, s, k) => rocks.push(x, s * 0.18, z, r(-0.25, 0.25), r(0, TAU), r(-0.25, 0.25), s, s * r(0.7, 0.9), s, k || r(0.85, 1.05));
+    // ① 星裂
+    const bridges = [];
+    for (const f of feats) {
+      if (f.kind !== 'bridge') continue;
+      const dx = (Math.sin(f.ang) * f.len) / 2, dz = (Math.cos(f.ang) * f.len) / 2;
+      bridges.push({ pts: [[f.x - dx, f.z - dz], [f.x + dx, f.z + dz]], w: f.w });
+    }
+    if (feats.some((f) => f.kind === 'chasm')) {
+      const onBridge = (x, z) =>
+        bridges.some((b) => {
+          const a = b.pts[0], c = b.pts[1], ex = c[0] - a[0], ez = c[1] - a[1], l2 = ex * ex + ez * ez || 1, t = ((x - a[0]) * ex + (z - a[1]) * ez) / l2;
+          return t > -0.02 && t < 1.02 && Math.abs((x - a[0]) * ez - (z - a[1]) * ex) / Math.sqrt(l2) < b.w / 2 + 0.35;
+        });
+      if (ctx.ground) out.moved = abyssEdgeGround(zone, ctx.ground, ctx.sd);
+      if (ctx.voidMesh) {
+        const old = ctx.voidMesh.geometry;
+        ctx.voidMesh.geometry = abyssPlateau(zone, ctx.hd, old, false);
+        old.dispose();
+      }
+      out.cliff = abyssCliff(zone, ctx, onBridge, RIFT_CHASM);
+      const m = zone.map, w = (m.mx - 1) * m.h2, h = (m.mz - 1) * m.h2;
+      const pg = own(new T.PlaneGeometry(w, h).rotateX(-Math.PI / 2));
+      const uv = pg.attributes.uv;
+      for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - uv.getY(i));
+      pg.translate(m.x0 + w / 2, -ABYSS_DEEP, m.z0 + h / 2);
+      const deep = new T.Mesh(pg, deepMat(zone, RIFT_CHASM));
+      deep.frustumCulled = false;
+      ctx.group.add(deep);
+      out.deep = deep;
+      // 石桥：每 1.5 m 一块厚石板，两侧一溜矮护栏石（同烬渊的桥，本区的冷青灰）
+      const slabs = [];
+      for (const b of bridges) {
+        const a = b.pts[0], c = b.pts[1], dx = c[0] - a[0], dz = c[1] - a[1], L = Math.hypot(dx, dz), ang = Math.atan2(dx, dz), ux = dx / L, uz = dz / L, n = Math.max(2, Math.round(L / 1.5));
+        for (let k = 0; k < n; k++) {
+          const t = (k + 0.5) / n, x = a[0] + dx * t, z = a[1] + dz * t;
+          slabs.push(x, -0.42, z, r(-0.012, 0.012), ang + r(-0.02, 0.02), r(-0.015, 0.015), b.w * r(0.98, 1.02), 0.9, (L / n) * 0.97, r(0.8, 0.98));
+          if (k > 0 && k < n - 1) for (const s of [-1, 1]) slabs.push(x - uz * s * (b.w * 0.5 - 0.18), 0.12, z + ux * s * (b.w * 0.5 - 0.18), 0, ang + r(-0.1, 0.1), 0, 0.34, 0.36, 0.7, r(0.75, 0.95));
+        }
+      }
+      const stoneMat = own(makeToonMat({ color: RIFT_CHASM.stone, brush: 0.16, vertexColors: false, grad: [RIFT_CHASM.stoneLo, 0xffffff, -0.9, 0.05] }));
+      if (slabs.length) out.bridges = ctx.instanced(gBox(1, 1, 1), stoneMat, slabs, true, new T.Color(1, 1, 1));
+    }
+    // ② 水晶墙、岩脊
+    const isMat = (x, z, M) => W.matAt(x, z) === M;
+    for (const f of feats) {
+      if (f.kind !== 'xwall' && f.kind !== 'ridge') continue;
+      const wall = f.kind === 'xwall', P = f.pts, step = wall ? (low ? 2.0 : 1.5) : 2.4;
+      for (let i = 0; i + 1 < P.length; i++) {
+        const a = P[i], b = P[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]), hw = !wall ? 1.6 : Array.isArray(f.hw) ? f.hw[i] || 2 : f.hw || 2; // 屏障线的 hw 是每个点一个数
+        if (L < 1e-3) continue;
+        const ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L;
+        for (let s = r(0, step); s < L; s += step) {
+          // 水晶墙：每一步摆前后两排（墙宽的两侧各一根，错开），墙才有 4 m 厚的样子；岩脊只一排
+          for (let k = 0; k < (wall ? 2 : 1); k++) {
+            const o = wall ? (k ? 1 : -1) * r(0.2, 0.6) * hw : r(-hw, hw) * 0.55, sk = wall ? s + (k ? step * 0.5 : 0) : s;
+            const x = a[0] + ux * sk - uz * o, z = a[1] + uz * sk + ux * o;
+            if (!isMat(x, z, wall ? MAT.WALL : MAT.ROCK) || ctx.sd(x, z) > -0.35) continue;
+            const lk = ctx.lowK(x, z);
+            if (wall) {
+              const h = r(2.8, 4.6) * (k ? 0.8 : 1) * (lk < 1 ? 0.55 : 1), sw = r(2.6, 3.6);
+              shards.push(x, -0.1, z, r(-0.12, 0.12), r(0, TAU), r(-0.12, 0.12), sw, h, sw, r(0.8, 1.05));
+              if (rr() < 0.14) crystal(x + r(-0.3, 0.3), z + r(-0.3, 0.3), r(0.5, 0.8), 0.1, r(0.2, 0.5), r(0, TAU));
+              if (rr() < 0.25) rock(x + r(-0.9, 0.9), z + r(-0.9, 0.9), r(0.6, 1.0), r(0.6, 0.8));
+            } else if (rr() < 0.6) shards.push(x, -0.1, z, r(-0.2, 0.2), r(0, TAU), r(-0.2, 0.2), r(1.0, 1.5), r(1.0, 2.2) * (lk < 1 ? 0.55 : 1), r(1.0, 1.5), r(0.75, 0.95));
+          }
+        }
+      }
+    }
+    // ③ 小件
+    for (const f of feats) {
+      if (f.kind === 'tree') {
+        const n = low ? 3 : 5, a0 = r(0, TAU);
+        for (let k = 0; k < n; k++) {
+          const a = a0 + (k / n) * TAU + r(-0.3, 0.3), d = k === 0 ? 0 : r(0.35, 0.8);
+          crystal(f.x + Math.sin(a) * d, f.z + Math.cos(a) * d, k === 0 ? r(2.4, 3.2) : r(1.1, 2.0), k === 0 ? 0.36 : r(0.18, 0.28), k === 0 ? 0.06 : r(0.3, 0.6), a);
+        }
+        if (!low) glows.push(f.x, 0.05, f.z, 0, 0, 0, 2.4, 1, 2.4, 1);
+      } else if (f.kind === 'trunk') {
+        rock(f.x, f.z, f.r * 1.35);
+        crystal(f.x + r(-0.3, 0.3), f.z + r(-0.3, 0.3), r(0.6, 1.1), r(0.12, 0.18), r(0.3, 0.6), r(0, TAU));
+      } else if (f.kind === 'wall' || f.kind === 'chimney') {
+        const L2 = (f.hz || 1) * 2, th = (f.hx || 0.45) * 2, ux = Math.sin(f.ang), uz = Math.cos(f.ang), tilt = r(-0.08, 0.08);
+        parts.push([riftSlabGeo(), f.x, 0.32, f.z, tilt, f.ang + r(-0.04, 0.04), r(-0.05, 0.05), th * 1.05, 0.7, L2 * 0.97, r(0.8, 1.0)]);
+        for (let k = 0; k < 2; k++) {
+          const al = (k ? 1 : -1) * L2 * r(0.15, 0.35);
+          crys.push(f.x + ux * al, 0.7, f.z + uz * al, HALF_PI, f.ang, 0, 0.06, L2 * r(0.18, 0.3), 0.06, 1);
+        }
+        if (rr() < 0.6) rock(f.x + ux * (L2 / 2 + 0.5) + r(-0.4, 0.4), f.z + uz * (L2 / 2 + 0.5) + r(-0.4, 0.4), r(0.35, 0.6));
+      } else if (f.kind === 'crystal') {
+        const n = low ? 4 : 6;
+        for (let k = 0; k < n; k++) {
+          const a = (k / n) * TAU + r(-0.4, 0.4), d = k === 0 ? 0 : f.s * r(0.3, 0.75);
+          crystal(f.x + Math.sin(a) * d, f.z + Math.cos(a) * d, (k === 0 ? 2.8 : r(1.2, 2.2)) * (0.9 + f.s * 0.2), k === 0 ? 0.42 : r(0.22, 0.34), k === 0 ? 0.05 : r(0.2, 0.5), a);
+        }
+        glows.push(f.x, 0.05, f.z, 0, 0, 0, 3.4, 1, 3.4, 1);
+      } else if (f.kind === 'landmark') {
+        parts.push([riftLmGeo(f.type), f.x, 0, f.z, 0, f.type === 'arch' ? f.ang : r(0, TAU), 0, 1, 1, 1, 1]);
+      }
+    }
+    // ④ 陨坑：岩台格（离路 ≥ 7 m 的那些）画一圈碎石的坑沿、一圈发亮的坑沿环、坑心几根晶刺；岩台上立着陨石地标的那一格坑沿围着陨石
+    const craters = [];
+    const cells = (sp.open && sp.open.cells) || [];
+    for (const c of cells) {
+      if (c.kind !== 'mesa' || !c.P || c.P.length < 3) continue;
+      let cx = 0, cz = 0;
+      for (const p of c.P) (cx += p[0]), (cz += p[1]);
+      (cx /= c.P.length), (cz /= c.P.length);
+      const e = -ctx.sd(cx, cz);
+      if (e < 7) continue;
+      const rc = Math.min(9, (e - 2) * 0.8), lm = feats.find((f) => f.kind === 'landmark' && Math.hypot(f.x - cx, f.z - cz) < rc);
+      if (lm && lm.type !== 'tower') continue;
+      const n = Math.round(rc * (low ? 1.0 : 1.6));
+      for (let k = 0; k < n; k++) {
+        const a = (k / n) * TAU + r(-0.15, 0.15), d = rc * r(0.92, 1.08);
+        rock(cx + Math.sin(a) * d, cz + Math.cos(a) * d, r(0.6, 1.2) * Math.min(1.3, rc / 6), r(0.7, 0.9));
+      }
+      craters.push(cx, 0.035, cz, 0, r(0, TAU), 0, rc * 1.05, 1, rc * 1.05, 1);
+      if (!lm) for (let k = 0; k < (low ? 2 : 3); k++) crystal(cx + r(-1.2, 1.2), cz + r(-1.2, 1.2), r(0.9, 1.8), r(0.16, 0.26), r(0.2, 0.5), r(0, TAU));
+    }
+    // ⑤ 坑底（首领那一片）
+    const A = sp.arena;
+    if (A && !sp.exit) {
+      const ground = ctx.ground;
+      if (ground) {
+        const pa = ground.geometry.attributes.position, ca = ground.geometry.attributes.color, R0 = A.r + 10;
+        if (ca) {
+          for (let i = 0; i < pa.count; i++) {
+            const d = Math.hypot(pa.getX(i) - A.x, pa.getZ(i) - A.z);
+            if (d > R0) continue;
+            const k = 0.82 + 0.18 * smooth01((d - 4) / (R0 - 4));
+            ca.setXYZ(i, ca.getX(i) * k, ca.getY(i) * k, ca.getZ(i) * (0.96 + 0.04 * k));
+          }
+          ca.needsUpdate = true;
+        }
+      }
+      const dx = A.door.x - A.x, dz = A.door.z - A.z, l = Math.hypot(dx, dz) || 1;
+      out.stairs = ctx.gfx.stairDecal([{ x: A.x + (dx / l) * (A.r + 0.5), z: A.z + (dz / l) * (A.r + 0.5), ang: Math.atan2(dx, dz), w: 6.4 }], { color: 0x2c3e40 });
+    }
+    const rockMat = own(makeToonMat({ flat: true, brush: 0.16, brushScale: 0.5 }));
+    out.rocks = ctx.instanced(riftMeteorGeo(), rockMat, rocks, true, new T.Color(1, 1, 1));
+    out.crys = ctx.instanced(gOct(1), ctx.mats.crystal, crys, false, null);
+    if (shards.length) out.shards = ctx.instanced(riftShardGeo(), own(makeToonMat({ flat: true, brush: 0.12, brushScale: 0.5, emissive: 0x5ef0e0, emissiveIntensity: 0.035 })), shards, true, new T.Color(1, 1, 1));
+    if (glows.length) {
+      out.glows = ctx.instanced(gQuad(), ctx.mats.glow, glows, false, null);
+      if (out.glows) out.glows.renderOrder = 1;
+    }
+    if (craters.length) {
+      const crMat = own(new T.MeshBasicMaterial({ map: craterTex(), color: lin(RIFT_PAL.spark), transparent: true, opacity: 0.35, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false }));
+      out.craters = ctx.instanced(gQuad(), crMat, craters, false, null);
+      if (out.craters) out.craters.renderOrder = 1;
+    }
+    if (parts.length) {
+      const m = new T.Mesh(ashMerge(parts), own(makeToonMat({ brush: 0.14, brushScale: 0.6, soft: 0.1 })));
+      m.castShadow = m.receiveShadow = true;
+      m.name = 'riftProps';
+      ctx.group.add(m);
+      out.props = m;
+    }
+    return out;
+  }
+  ZONE_TERRAIN.rift.openSpec = riftOpenSpec;
+  ZONE_TERRAIN.rift.openDress = riftOpenDress;
+  ZONE_TERRAIN.rift.openOwn = { landmark: true };
   // ===== 区域地形：rift 结束 =====
 
   // ===== 区域地形：crown（余烛殿，熄烛者的场地，D5）—— pinnacle 只改这一节 =====
@@ -19380,10 +19611,13 @@
   // ---------------------------------------------------------------------
   // 巨躯：山一样的肩背，小脑袋埋在肩窝里，一双石锤似的前臂拖到地面，背上顶着元素晶簇
   // ---------------------------------------------------------------------
-  function bruteRig() {
-    return rigOf('brute', () => {
+  // pal：区域的配色（G.ZONES 的 mobPal，见 MOB_PALS；p2-rift：坠星裂谷的晶背巨躯），各配色单独缓存一套骨架
+  function bruteRig(pal) {
+    const C = (pal && MOB_PALS.brute[pal]) || null;
+    return rigOf(C ? 'brute:' + pal : 'brute', () => {
       // 卡通：皮换成冷的板岩蓝灰（旧的粉褐和暖褐地面混在一起），背上的石块浅一档，腰布是一块浓红
-      const HIDE = 0x6c76aa, HIDE_D = 0x3a406e, BELLY = 0x98a0c2, DARK = 0x2a2834, STONE = 0x8a86a2, STONE_D = 0x504c68, BONE = 0xd8ccb0, IRON = 0x4e4e5c, CLOTH = 0x9a2e28, CLOTH_IN = 0x3a1414;
+      let HIDE = 0x6c76aa, HIDE_D = 0x3a406e, BELLY = 0x98a0c2, DARK = 0x2a2834, STONE = 0x8a86a2, STONE_D = 0x504c68, BONE = 0xd8ccb0, IRON = 0x4e4e5c, CLOTH = 0x9a2e28, CLOTH_IN = 0x3a1414;
+      if (C) ({ HIDE, HIDE_D, BELLY, DARK, STONE, STONE_D, BONE, IRON, CLOTH, CLOTH_IN } = C);
       const b = rigBuilder('brute', NB_SMALL);
       b.j('root', null, 0, 1.12, 0).j('chest', 'root', 0, 1.45, 0).j('head', 'chest', 0, 2.2, 0.45).j('jaw', 'head', 0, 2.14, 0.55);
       b.j('uaL', 'chest', 0.92, 2.12, 0.05).j('faL', 'uaL', 1.18, 1.5, 0.12).j('uaR', 'chest', -0.92, 2.12, 0.05).j('faR', 'uaR', -1.18, 1.5, 0.12);
@@ -20278,6 +20512,10 @@
     phaser: {
       // 影焰鬼（烬渊深处，p2-abyss）：烟褐的袍子、受光面泛暖，碎晶和指尖是余烬的橙；面具压成灰白，不和主角抢最亮
       ember: { ROBE: 0x5a3844, ROBE_L: 0xa8686a, ROBE_IN: 0x1c1016, MASK: 0xd6ccc0, MASK_D: 0x8c8278, GLASS: 0xffb070, GLASS_D: 0xa85432, DARK: 0x24141a },
+    },
+    brute: {
+      // 晶背巨躯（坠星裂谷，p2-rift）：皮是暗的青灰，肩背的石块换成墨绿的琉璃、獠牙和骨刺是浅青的晶质，腰布换成深紫（不和地面的青绿混在一起）
+      crystal: { HIDE: 0x4c6670, HIDE_D: 0x24343e, BELLY: 0x7c949a, DARK: 0x1a2428, STONE: 0x5e9c90, STONE_D: 0x2c5650, BONE: 0xb8e6dc, IRON: 0x3c4650, CLOTH: 0x5a3c8a, CLOTH_IN: 0x221838 },
     },
   };
   const mobPalOf = (type) => {

@@ -14659,6 +14659,7 @@ async function mainBody() {
       out.cnt = { horde: 0, elite: 0 };
       for (let z = 0; z < G.ZONES.length; z++) {
         G.enterZone(z, 0);
+        if (G.spawnAllPlanned) G.spawnAllPlanned(); // 开放式地图的怪群按距离懒生成（p2-rift 起裂谷也是）：先把计划里的全刷出来再核对
         for (const e of G.state.enemies) {
           if (e.isBoss) continue;
           const base = e.def.hp * G.hpScale(e.level);
@@ -18231,6 +18232,14 @@ async function mainBody() {
       // 预警圈的红：在护域里放一个敌方预警圈，量它的边（亮的那一圈；中心本来就很淡、还在动），铺底开 / 关各一次；再量没有预警圈时铺底让地面变了多少（渲染完同一个任务里读）
       G.clearEnemies();
       const gl = W.renderer.getContext(), fill = c.vfx.find((h) => h.k < 0), cx = c.x + 1.5, cz = c.z + 1.5;
+      // 量点上不能站着人：守像跟上来停在哪儿随场地变（p2-rift：坑沿的空地方向正好让玩家停在量点上，人挡住预警圈的边）。
+      // 玩家挪到量点后面（离镜头更远）1.6–2.6 米的可走处：挡不到量点，玩家的光照仍在旁边
+      {
+        const sp = [[0, -1.8], [-1.2, -1.6], [1.2, -1.6], [0, -2.6]].find(([dx, dz]) => W.walkable(cx + 1.3 + dx, cz + dz, 0.4)) || [0, -1.8];
+        P.x = cx + 1.3 + sp[0];
+        P.z = cz + sp[1];
+        W.setEnt(P.ent, P.x, P.z, P.ent.group.rotation.y);
+      }
       const px = (x, z) => {
         G.debug.step(1 / 60);
         W.render();
@@ -25931,6 +25940,366 @@ async function mainBody() {
   });
 
   // rift（P2）
+  // p2-rift：坠星裂谷三片（坑沿 → 晶簇谷 → 坑底）。布局 3 片 × 12 个种子；坑底走一遍到首领（场地里照原来摆 3 簇水晶）；小首领（坑沿）；出口（坑沿 → 晶簇谷）；
+  // 星裂不挡子弹、水晶墙挡人挡子弹、晶背巨躯换配色；怪表只有本区的三种
+  await step('坠星裂谷（开放式地图）：三片 × 12 个种子都通过校验；坑沿 / 晶簇谷是出口地图（守关 1 只），坑沿一道星裂 2–3 座石桥、晶簇谷一道水晶墙 2–3 个口子，坑底是首领地图（水晶墙 1 个关口，场地里 3 簇水晶）；面积在各自的范围里；同一种子哈希相同', async () => {
+    const r = await ev(() => {
+      const W = G.world, out = { bad: [], n: 0, per: [[], [], []], hash: null };
+      for (let a = 0; a < 3; a++) {
+        for (let s = 1; s <= 12; s++) {
+          let g;
+          try {
+            g = W.genLayout('rift', s * 7919 + 13 + a, a);
+          } catch (e) {
+            out.bad.push(a + '/' + s + '：生成器出错 ' + e.message);
+            continue;
+          }
+          out.n++;
+          if (!g.ok) out.bad.push(a + '/' + g.seed + '：' + g.why.join('；'));
+          const o = g.spec.open;
+          if (!o) {
+            out.bad.push(a + '/' + g.seed + '：不是开放式地图');
+            continue;
+          }
+          const f = (k) => g.spec.feats.filter((q) => q.kind === k).length;
+          out.per[a].push({
+            area: Math.round(g.area), exit: !!g.spec.exit, gate: (o.minis || []).filter((m) => m.gate).length, minis: (o.minis || []).length,
+            bridges: f('bridge'), chasm: f('chasm'), xwall: f('xwall'), passes: f('pass'), crystal: f('crystal'), cp: !!o.checkpoint, dead: o.deadEnds.length,
+            lm: o.landmarks.map((q) => q.type).filter((t) => t === 'spire' || t === 'arch').join(''),
+          });
+        }
+      }
+      const x = W.genLayout('rift', 4242, 1), y = W.genLayout('rift', 4242, 1);
+      out.hash = [x.hash, y.hash];
+      return out;
+    });
+    assert(r.n === 36 && !r.bad.length, '有种子没通过：' + r.bad.slice(0, 5).join(' | '));
+    const [A, B, C] = r.per, J = (L) => JSON.stringify(L.slice(0, 3));
+    assert(A.every((q) => q.exit && q.gate === 1 && q.minis <= 2 && q.bridges >= 2 && q.bridges <= 3 && q.chasm === 1 && !q.xwall && !q.passes && !q.cp && q.dead <= 1 && q.lm === 'arch'), '坑沿应是出口地图：守关 1 只、一道星裂 2–3 座桥、石门：' + J(A));
+    assert(B.every((q) => q.exit && q.gate === 1 && q.minis <= 2 && q.bridges >= 2 && q.bridges <= 3 && q.xwall === 1 && !q.chasm && !q.passes && !q.cp && q.dead <= 1 && q.lm.indexOf('arch') >= 0), '晶簇谷应是出口地图：守关 1 只、一道水晶墙 2–3 个口子：' + J(B));
+    assert(C.every((q) => !q.exit && q.minis === 0 && !q.bridges && q.passes === 1 && q.xwall === 1 && q.crystal === 3 && !q.cp && q.dead <= 1 && q.lm.indexOf('spire') >= 0), '坑底应是首领地图：水晶墙 1 个关口、场地里 3 簇水晶、晶柱地标、没有小首领 / 路标石：' + J(C));
+    assert(A.every((q) => q.area >= 9000 && q.area <= 13300) && B.every((q) => q.area >= 10300 && q.area <= 14900) && C.every((q) => q.area >= 4550 && q.area <= 7850), // 每片 40 个种子实测 9705–12340 / 11143–13915 / 4909–7327，上下各留约 7%
+      '面积不在范围里：' + [A, B, C].map((L) => L.map((q) => q.area).join(',')).join(' | '));
+    assert(r.hash[0] === r.hash[1], '同一种子的布局哈希应相同：' + r.hash.join(' / '));
+    const rg = (L) => Math.min(...L.map((q) => q.area)) + '–' + Math.max(...L.map((q) => q.area));
+    return '面积 坑沿 ' + rg(A) + ' / 晶簇谷 ' + rg(B) + ' / 坑底 ' + rg(C) + ' m²；支路小首领 ' + A.concat(B).filter((q) => q.minis === 2).length + ' / 24';
+  });
+  await step('坠星裂谷（开放式地图）：坑底起点 → 主路线 → 水晶墙的关口 → 首领走一遍——一路能走，关口两边是水晶墙（挡人挡子弹），场地里照原来离中心 13 m 摆 3 簇水晶（挡人挡子弹），首领在场地里醒，打死后开传送门', async () => {
+    const r = await ev(() => {
+      G.debug.hold(true);
+      const W = G.world, P = G.player, S = G.state, god0 = !!P.god;
+      G.debug.god(true);
+      const out = { blocked: 0 };
+      try {
+        G.debug.zoneSeed(20251202);
+        G.enterZone(4, 0, undefined, 'boss');
+        const z = S.zone, route = W.openRouteLine();
+        out.name = z.def.areaName;
+        out.open = !!z.spec.open;
+        // 水晶墙的关口：关口中间能走，沿墙两边各 w / 2 + 1.5 m 是水晶墙（WALL）
+        const ps = z.feats.find((f) => f.kind === 'pass'), px = Math.cos(ps.ang), pz = -Math.sin(ps.ang), o = ps.w / 2 + 1.5;
+        out.deck = W.walkable(ps.x, ps.z, 0.6);
+        out.side = [-1, 1].map((s) => [W.walkable(ps.x + px * o * s, ps.z + pz * o * s, 0), W.shotFree(ps.x + px * o * s, ps.z + pz * o * s, -0.4), W.matAt(ps.x + px * o * s, ps.z + pz * o * s) === W.MAT.WALL]);
+        // 场地里的 3 簇水晶：离场地中心 13 m，是挡子弹的 WALL；场地中心 10 m 内空着
+        const A = z.arena;
+        out.crys = z.feats.filter((f) => f.kind === 'crystal').map((f) => [+Math.hypot(f.x - A.x, f.z - A.z).toFixed(2), W.matAt(f.x, f.z) === W.MAT.WALL, W.shotFree(f.x, f.z, -0.4)]);
+        out.core = [0, 2, 4, 6, 8, 10].every((d) => [0, 1, 2, 3, 4, 5, 6, 7].every((k) => W.walkable(A.x + Math.sin(k * 0.785) * d, A.z + Math.cos(k * 0.785) * d, 0.3)));
+        let steps = 0;
+        for (let i = 1; i < route.length && steps < 60 * 150; i++) {
+          for (;;) {
+            const dx = route[i][0] - P.x, dz2 = route[i][1] - P.z, dd = Math.hypot(dx, dz2);
+            if (dd < 0.3 || steps > 60 * 150) break;
+            const k = Math.min(1, 0.12 / dd);
+            let nx = P.x + dx * k, nz = P.z + dz2 * k;
+            if (!W.walkable(nx, nz, 0.3)) {
+              let moved = false;
+              for (const a of [0.52, -0.52, 1.05, -1.05, 1.57, -1.57]) {
+                const c = Math.cos(a), sn = Math.sin(a), x = P.x + (dx * c + dz2 * sn) * k, zz = P.z + (dz2 * c - dx * sn) * k;
+                if (W.walkable(x, zz, 0.3)) {
+                  nx = x;
+                  nz = zz;
+                  moved = true;
+                  break;
+                }
+              }
+              if (!moved) out.blocked++;
+            }
+            T.tp(nx, nz);
+            G.tick(1 / 60);
+            steps++;
+            for (const e of S.enemies) if (!e.dead && !e.isBoss && Math.hypot(e.x - P.x, e.z - P.z) < 2.5) G.killEnemy(e);
+          }
+        }
+        out.steps = steps;
+        G.debug.step(1);
+        out.boss = S.boss ? [S.boss.bossKind, S.boss.level, z.def.level + G.QUEST_BOSS_LV] : null;
+        out.awake = !!(S.boss && S.boss.awake);
+        out.inArena = W.inArena(P.x, P.z);
+        if (S.boss) G.killEnemy(S.boss);
+        G.debug.step(3);
+        out.portal = !!S.portal;
+      } finally {
+        G.debug.god(god0);
+        G.debug.zoneSeed(null);
+        G.enterZone(0, 0);
+      }
+      return out;
+    });
+    assert(r.open && r.name === '坑底' && r.blocked === 0, '主路线应一路能走：' + JSON.stringify(r));
+    assert(r.deck && r.side.every((q) => !q[0] && !q[1] && q[2]), '关口应能走、两边是水晶墙（不可走、挡子弹）：' + JSON.stringify(r));
+    assert(r.crys.length === 3 && r.crys.every((q) => Math.abs(q[0] - 13) < 0.01 && q[1] && !q[2]) && r.core, '场地里应有 3 簇离中心 13 m 的水晶（WALL），中心 10 m 内空着：' + JSON.stringify(r));
+    assert(r.boss && r.boss[0] === 'behemoth' && r.boss[1] === r.boss[2], '首领应是衔星巨兽、等级 = 区域等级 + 3：' + JSON.stringify(r.boss));
+    assert(r.inArena && r.awake && r.portal, '走到场地里首领应醒，打死后应开传送门：' + JSON.stringify(r));
+    return r.steps + ' 步（' + Math.round(r.steps / 60) + ' 秒）走到首领';
+  });
+  await step('坠星裂谷（开放式地图）：坑沿的小首领——名册三只的本体都在本区的怪表里；走近才刷、刷的时候不取全局随机数，换一串全局随机数刷出来也一模一样；拴在场子里；击败掉精英的东西外加必定一件稀有；进区的怪只有隙影 / 陨角兽 / 晶背巨躯', async () => {
+    const r = await ev(() => {
+      G.debug.hold(true);
+      const W = G.world, P = G.player, S = G.state, god0 = !!P.god;
+      G.debug.god(true);
+      const mk = (a) => () => {
+        a = (a + 0x6d2b79f5) >>> 0;
+        let t = a;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+      const orig = Math.random;
+      let cnt = 0;
+      const enter = (rs) => {
+        const base = mk(rs);
+        Math.random = () => (cnt++, base());
+        G.debug.zoneSeed(20251202);
+        G.enterZone(4, 0, undefined, 0);
+      };
+      const snap = (e) => [e.type, e.name, +e.x.toFixed(3), +e.z.toFixed(3), e.level, e.maxHp, +e.dmg.toFixed(4), +e.r.toFixed(3), e.title, +e.ang.toFixed(5)].join(':');
+      const out = {};
+      const mobs = G.ZONES[4].mobs, ros = new Set();
+      for (const A of G.OPEN_ZONES.rift.areas) for (const id of (A.cfg.minis && A.cfg.minis.roster) || []) ros.add(id);
+      out.roster = [...ros].map((id) => [id, G.MINI_BOSS[id] && G.MINI_BOSS[id].base, !!G.MINI_BOSS[id] && mobs.indexOf(G.MINI_BOSS[id].base) >= 0]);
+      try {
+        enter(4711);
+        const MZ = W.openMinis, q = MZ.list[0], m = q.m;
+        out.n = MZ.list.length;
+        out.gate = !!m.gate;
+        out.atEntry = !!q.e;
+        const a0 = Math.atan2(S.zone.start.x - m.x, S.zone.start.z - m.z);
+        const far = T.spotNear(m.x, m.z, 40, a0, [36, 44]);
+        T.tp(far.x, far.z);
+        const c0 = cnt, v0 = W.openLazy.stats.vis, f0 = W.openLazy.stats.restoreFail;
+        W.openSpawnMinis.call(null);
+        out.draws = cnt - c0;
+        out.vis = W.openLazy.stats.vis - v0;
+        out.restoreFail = W.openLazy.stats.restoreFail - f0;
+        out.base = [q.e.type, q.def.base];
+        const A = snap(q.e);
+        enter(99991);
+        const q2 = W.openMinis.list[0];
+        T.tp(far.x, far.z);
+        for (let i = 0; i < 3 && !q2.e; i++) G.tick(1 / 60);
+        out.same = !!q2.e && snap(q2.e) === A;
+        out.spawnD = Math.round(Math.hypot(far.x - m.x, far.z - m.z));
+        const e = q2.e;
+        e.awake = e.wasAwake = true;
+        let spot = null;
+        for (let k = 0; k < 48 && !spot; k++) {
+          const a = (k / 48) * Math.PI * 2, d = 14 + (k % 3) * 4, x = m.x + Math.sin(a) * d, z = m.z + Math.cos(a) * d;
+          if (W.walkable(x, z, 0.6) && W.roomAt(x, z) !== m.room && W.roomAt(x, z) >= 0) spot = { x, z };
+        }
+        out.spot = !!spot;
+        let outside = 0, maxD = 0;
+        const doors = S.zone.links.filter((l) => l.a === m.room || l.b === m.room).map((l) => l.door);
+        if (spot) {
+          T.tp(spot.x, spot.z);
+          for (let i = 0; i < 360; i++) {
+            G.tick(1 / 60);
+            const inRoom = W.roomAt(e.x, e.z) === m.room || doors.some((d) => Math.hypot(d.x - e.x, d.z - e.z) <= 3);
+            if (!inRoom) outside++;
+            maxD = Math.max(maxD, Math.hypot(e.x - m.x, e.z - m.z));
+          }
+        }
+        out.outside = outside;
+        out.maxD = Math.round(maxD * 10) / 10;
+        const l0 = S.loot.length, k0 = W.openMinis.stats.killed;
+        G.killEnemy(e);
+        G.debug.step(0.5);
+        const items = S.loot.slice(l0).filter((l) => l.kind === 'item').map((l) => l.data);
+        out.items = items.length;
+        out.rare = items.filter((it) => it.rarity >= 2).length;
+        out.ilvl = items.every((it) => it.ilvl === Math.max(1, e.level));
+        out.done = q2.done && W.openMinis.stats.killed === k0 + 1;
+        out.name = q2.def.name;
+        for (const l of S.loot.slice(l0)) W.removeMesh(l.mesh);
+        S.loot.length = l0;
+        // 整片的怪全刷出来：种类只有本区的三种（游魂、喷吐者不在这一区）
+        G.spawnAllPlanned();
+        const kinds = {};
+        for (const x of S.enemies) if (!x.isBoss && !x.mini && !x.dead && x.pack != null) kinds[x.type + ':' + x.name.replace(/^精英/, '')] = 1; // 怪群里的（异兆的游荡者有自己的名号）
+        out.kinds = Object.keys(kinds).sort();
+      } finally {
+        Math.random = orig;
+        G.debug.god(god0);
+        G.debug.zoneSeed(null);
+        G.enterZone(0, 0);
+      }
+      out.restored = Math.random === orig;
+      return out;
+    });
+    assert(r.roster.length === 3 && r.roster.every((q) => q[2]), '小首领的本体应都在裂谷的怪表里：' + JSON.stringify(r.roster));
+    assert(r.n >= 1 && r.n <= 2 && r.gate && !r.atEntry, '坑沿应有守关的小首领（另有支路上的 0–1 只），进区时不刷：' + JSON.stringify(r));
+    assert(r.base[0] === r.base[1], '小首领应是名册写的那种怪：' + JSON.stringify(r.base));
+    assert(r.draws === 0 && r.vis === 0 && r.restoreFail === 0 && r.restored, '刷小首领不该取全局随机数 / 画面代码不该取 Math.random：' + JSON.stringify(r));
+    assert(r.same, '换一串全局随机数刷出来的小首领应一模一样：' + JSON.stringify(r));
+    assert(r.spot && r.outside === 0, '小首领应拴在自己的场子里：' + JSON.stringify(r));
+    assert(r.items >= 1 && r.rare >= 1 && r.ilvl && r.done, '击败应掉精英的东西 + 必定一件稀有（物品等级 = 它的等级；loot-trim 起精英表的装备件数按 G.LOOT.mini，和灰烬荒原那一步一样），场子记为打完：' + JSON.stringify(r));
+    const okK = new Set(['phaser:隙影', 'charger:陨角兽', 'brute:晶背巨躯']);
+    assert(r.kinds.length >= 2 && r.kinds.every((k) => okK.has(k)), '裂谷的怪应只有隙影 / 陨角兽 / 晶背巨躯：' + JSON.stringify(r.kinds));
+    return r.name + '：' + r.spawnD + ' m 刷出，拴绳内最远 ' + r.maxD + ' m，掉 ' + r.items + ' 件（稀有 ' + r.rare + '）；怪 ' + r.kinds.map((k) => k.split(':')[1]).join(' / ');
+  });
+  await step('坠星裂谷（开放式地图）：出口——坑沿守关的倒下前出口封着，倒下后开传送门、走进去到晶簇谷；晶簇谷去过以后再进坑沿出口直接开着；倒下回这一片的入口', async () => {
+    const r = await ev(() => {
+      G.debug.hold(true);
+      const W = G.world, P = G.player, S = G.state, god0 = !!P.god, out = {};
+      const save0 = { wp: JSON.stringify(G.save.wp), cleared: G.save.cleared.rift, lastArea: G.save.lastArea };
+      try {
+        G.save.wp = Object.assign({}, G.save.wp, { rift: 1 });
+        delete G.save.cleared.rift;
+        G.debug.god(true);
+        G.debug.zoneSeed(20251202);
+        G.enterZone(4, 0, undefined, 0);
+        const z = S.zone;
+        out.name = z.def.areaName;
+        out.exit = !!z.spec.exit;
+        out.boss = !!S.boss;
+        out.closed = !S.portal;
+        T.tp(z.arena.x, z.arena.z - 20);
+        P.god = false;
+        P.iframe = 0;
+        G.hurtPlayer(1e7, 'phys', null);
+        G.debug.step(2.2);
+        out.respawn = Math.round(Math.hypot(P.x - z.start.x, P.z - z.start.z) * 10) / 10;
+        G.debug.god(true);
+        W.openSpawnMinis();
+        const q = W.openMinis.list.find((k) => k.m.gate);
+        out.gateName = q && q.def.name;
+        G.killEnemy(q.e);
+        G.debug.step(0.2);
+        out.open = !!S.portal && !!S.portal.to && S.portal.to.area === 1;
+        out.at = S.portal ? Math.round(Math.hypot(S.portal.x - z.arena.x, S.portal.z - z.arena.z) * 10) / 10 : -1;
+        const run0 = G.save.run && G.save.run.seq;
+        T.tp(S.portal.x + 4, S.portal.z);
+        G.tick(1 / 60);
+        T.tp(S.portal.x, S.portal.z);
+        G.tick(1 / 60);
+        out.next = [S.zoneIdx, S.area, S.zone.def.areaName, G.save.wp.rift, G.save.lastArea];
+        out.sameRun = !!G.save.run && G.save.run.seq === run0;
+        out.boss2 = !!S.boss;
+        G.enterZone(4, 0, undefined, 0);
+        out.openAgain = !!S.portal;
+      } finally {
+        G.save.wp = JSON.parse(save0.wp);
+        if (save0.cleared === undefined) delete G.save.cleared.rift;
+        else G.save.cleared.rift = save0.cleared;
+        G.save.lastArea = save0.lastArea;
+        P.dead = false;
+        G.debug.god(god0);
+        G.debug.zoneSeed(null);
+        G.enterZone(0, 0);
+      }
+      return out;
+    });
+    assert(r.name === '坑沿' && r.exit && !r.boss && r.closed, '坑沿应是没有首领的出口地图，出口一开始封着：' + JSON.stringify(r));
+    assert(r.respawn <= 1, '倒下应回这一片的入口：' + JSON.stringify(r));
+    assert(r.open && r.at <= 0.5, '守关的倒下后出口广场中间应开去第 2 片的传送门：' + JSON.stringify(r));
+    assert(r.next[0] === 4 && r.next[1] === 1 && r.next[2] === '晶簇谷' && r.next[3] === 3 && r.next[4] === 1 && r.sameRun && !r.boss2, '走进传送门应到晶簇谷（同一次的印），去过的地点记上：' + JSON.stringify(r));
+    assert(r.openAgain, '晶簇谷去过以后再进坑沿，出口应直接开着：' + JSON.stringify(r));
+    return '守关「' + r.gateName + '」倒下 → 传送门 → ' + r.next[2] + '；去过的地点 ' + r.next[3];
+  });
+  await step('坠星裂谷（开放式地图）：坑沿的星裂挡人不挡子弹、石桥能走；晶簇谷的水晶墙挡人挡子弹、口子能走；晶背巨躯是巨躯换了配色（和别区的巨躯不是同一套骨架）；三片都算在坠星裂谷里（主线「进入」、烈印的首领区、群首的精英上限照区 id）', async () => {
+    const r = await ev(() => {
+      G.debug.hold(true);
+      const W = G.world, P = G.player, S = G.state, god0 = !!P.god, out = {};
+      try {
+        G.debug.god(true);
+        G.debug.zoneSeed(20251202);
+        G.enterZone(0, 0, undefined, 0);
+        const ashRig = G.spawnMob('brute', S.zone.start.x + 3, S.zone.start.z, 1, {}).ent.rig;
+        out.ids = [];
+        G.enterZone(4, 0, undefined, 0);
+        let z = S.zone;
+        out.ids.push(z.def.id + ':' + z.def.areaName);
+        const br = z.feats.find((f) => f.kind === 'bridge'), px = Math.cos(br.ang), pz = -Math.sin(br.ang), o = br.w / 2 + 2;
+        out.deck = W.walkable(br.x, br.z, 0.6);
+        out.void = [-1, 1].map((s) => [W.walkable(br.x + px * o * s, br.z + pz * o * s, 0), W.shotFree(br.x + px * o * s, br.z + pz * o * s, -0.4), W.matAt(br.x + px * o * s, br.z + pz * o * s) === W.MAT.VOID]);
+        const b1 = G.spawnMob('brute', z.start.x + 3, z.start.z, z.level, {});
+        out.name = b1.name;
+        out.rig = [b1.ent.rig !== ashRig, b1.ent.rig === G.spawnMob('brute', z.start.x - 3, z.start.z, z.level, {}).ent.rig];
+        G.enterZone(4, 0, undefined, 1);
+        z = S.zone;
+        out.ids.push(z.def.id + ':' + z.def.areaName);
+        const xw = z.feats.find((f) => f.kind === 'xwall'), gaps = z.feats.filter((f) => f.kind === 'bridge');
+        let wall = 0, n = 0;
+        for (let i = 0; i < xw.pts.length; i++) {
+          const [x, zz] = xw.pts[i];
+          if (W.matAt(x, zz) !== W.MAT.WALL || W.sdAt(x, zz) > -0.5) continue; // 墙里面（离边 0.5 m 以上）的点
+          n++;
+          if (!W.walkable(x, zz, 0) && !W.shotFree(x, zz, -0.4)) wall++;
+        }
+        out.wall = [wall, n];
+        out.gaps = gaps.map((f) => W.walkable(f.x, f.z, 0.6));
+        G.enterZone(4, 0, undefined, 'boss');
+        out.ids.push(S.zone.def.id + ':' + S.zone.def.areaName);
+        out.cap = G.SEAL_ELITE_CAP[S.zone.def.id];
+        out.uniq = (G.UNIQUE_BY_BOSS.behemoth || '') + '|' + G.UNIQUE_IDS.filter((id) => G.UNIQUES[id].bossZone === 'rift').map((id) => G.UNIQUES[id].boss).join();
+      } finally {
+        G.debug.god(god0);
+        G.debug.zoneSeed(null);
+        G.enterZone(0, 0);
+      }
+      return out;
+    });
+    assert(r.deck && r.void.every((q) => !q[0] && q[1] && q[2]), '石桥应能走、桥两边的星裂不可走但子弹能飞过：' + JSON.stringify(r));
+    assert(r.wall[1] >= 10 && r.wall[0] === r.wall[1] && r.gaps.length >= 2 && r.gaps.every(Boolean), '水晶墙应挡人挡子弹、口子能走：' + JSON.stringify(r));
+    assert(r.name === '晶背巨躯' && r.rig[0] && r.rig[1], '裂谷的巨躯应叫晶背巨躯、用换了配色的那一套骨架（同区共用一套）：' + JSON.stringify(r));
+    assert(r.ids.join() === 'rift:坑沿,rift:晶簇谷,rift:坑底' && r.cap === 7 && /behemoth/.test(r.uniq), '三片都应是坠星裂谷（区 id rift），群首上限 / 烈印首领照旧：' + JSON.stringify(r));
+    return '水晶墙 ' + r.wall[0] + ' 点、口子 ' + r.gaps.length + ' 个；' + r.ids.join(' / ');
+  });
+  // 老存档停在坠星裂谷：没有 wv 的（裂谷还是一张图的时候）和 wv 2 的（只亮着第 1 片）都回坑沿；亮过的片照常回
+  await step('坠星裂谷（开放式地图）：老存档停在裂谷——没有 wv 的、wv 2 只亮第 1 片的都回坑沿；存档记着没亮的片也回坑沿，亮过的片照常回', async () => {
+    // 新开一个浏览器：前面「localStorage 不可用」那一步在这个页面上装过存储不可用的初始化脚本（同下面「存档（世界结构 wv 2）」）
+    if (browser) await browser.close().catch(() => {});
+    ({ browser, page, errors } = await launch({ width: 1280, height: 800 }));
+    await install();
+    const r = await ev((KEY) => {
+      G.persist();
+      const keep = localStorage.getItem(KEY), out = {};
+      try {
+        const base = JSON.parse(keep);
+        const load = (o) => {
+          const raw = Object.assign(JSON.parse(keep), { lastZone: 4, tier: 0 }, o);
+          for (const k in o) if (o[k] === undefined) delete raw[k];
+          localStorage.setItem(KEY, JSON.stringify(raw));
+          G.loadSave();
+          return [G.save.lastZone, G.save.lastArea, (G.save.wp.rift | 0)];
+        };
+        out.noWv = load({ wv: undefined, lastArea: undefined, wp: undefined });
+        out.wv2 = load({ wv: 2, lastArea: 0, wp: Object.assign({}, base.wp, { rift: 1 }) });
+        out.unlit = load({ wv: 2, lastArea: 2, wp: Object.assign({}, base.wp, { rift: 1 }) });
+        out.lit = load({ wv: 2, lastArea: 1, wp: Object.assign({}, base.wp, { rift: 3 }) });
+      } finally {
+        localStorage.setItem(KEY, keep);
+        G.loadSave();
+        G.computeStats();
+      }
+      out.back = [G.save.lastZone, G.save.lastArea];
+      return out;
+    }, SAVE_KEY);
+    const J = JSON.stringify(r);
+    assert(r.noWv[0] === 4 && r.noWv[1] === 0 && (r.noWv[2] & 1), '没有 wv 的老存档停在裂谷应回坑沿（第 1 片亮着）：' + J);
+    assert(r.wv2[0] === 4 && r.wv2[1] === 0 && r.unlit[0] === 4 && r.unlit[1] === 0, 'wv 2 的存档只亮第 1 片：应回坑沿：' + J);
+    assert(r.lit[0] === 4 && r.lit[1] === 1, '亮过的晶簇谷应照常回晶簇谷：' + J);
+    return '没有 wv → ' + r.noWv.slice(0, 2).join(':') + '，wv 2 → ' + r.wv2.slice(0, 2).join(':') + ' / 没亮的片 → ' + r.unlit.slice(0, 2).join(':') + ' / 亮过的片 → ' + r.lit.slice(0, 2).join(':');
+  });
 
   // map-big：世界结构版本 wv 2（区域 / 地点）。test/fixtures/save-oldworld-z3.json 是改版之前的代码生成的老格式存档（没有 wv）：
   // 12 级、打通灰烬荒原 / 霜骨沼泽、上次在雷鸣遗迹、主线第 6 步。读进来一次性平移、不提示；不认识的 wv（以后的版本）按坏档处理（新角色）
@@ -27289,6 +27658,8 @@ async function d2b2Steps() {
         G.debug.god(true);
         room('crown');
         // 坠星裂谷的虚空边：从入口往 24 个方向走到站不住的地方（虚空 / 墙），贴着边朝里射，往外跳
+        // p2-rift：测的是原来那张图入口外圈的虚空边，关掉裂谷的开放图测（同 oldZone），断言不变
+        if (W.openMapSet) W.openMapSet(false, 'rift');
         G.enterZone(4, 1);
         G.debug.god(true);
         G.save.cls = 'hunt';
@@ -27308,6 +27679,7 @@ async function d2b2Steps() {
           if (!W.walkable(P.x, P.z, 0.45) || mv > 4.05) out.bad.push('rift 方向 ' + k + '：' + JSON.stringify({ moved: +mv.toFixed(2) }));
         }
         out.rift = rift.n + '/' + rift.max.toFixed(2) + '/' + (W.zone.map.pr.outsideShot ? 'void' : 'wall');
+        if (W.openMapSet) W.openMapSet(true, 'rift');
         G.enterZone(0, 1);
         G.debug.god(true);
         return out;
@@ -27840,13 +28212,15 @@ async function itemLevelSteps() {
     await loadRaw((raw) => { raw.level = 1; });
     const rows = [];
     const plan = [];
-    for (let t = 0; t < 3; t++) for (let z = 0; z < 5; z++) plan.push([z, t]);
+    // 分片的区域（区域重做 P2）每片都清、首领那一片最后（p2-rift 起五个区都分片：只清第 1 片就一个首领都打不到，角色比正常玩落后 5–6 级）
+    const NA = await ev(() => G.ZONES.slice(0, 5).map((d) => (G.areasOf ? G.areasOf(d).length : 1)));
+    for (let t = 0; t < 3; t++) for (let z = 0; z < 5; z++) for (let a = 0; a < NA[z]; a++) plan.push([z, t, NA[z] > 1 ? a : undefined]);
     plan.push([0, 3]);
-    for (const [z, t] of plan) {
-      const row = await ev(([z, t]) => {
+    for (const [z, t, a] of plan) {
+      const row = await ev(([z, t, a]) => {
         if (G.lvlFree) return { free: true };
         G.debug.god(true);
-        G.enterZone(z, t);
+        G.enterZone(z, t, undefined, a);
         if (G.spawnAllPlanned) G.spawnAllPlanned(); // 开放式地图的怪群是走近才刷的：先全刷出来，每一片的怪都打到（不然只打到起点附近那几群，掉落件数看运气）
         const S = G.save, orig = G.spawnLoot;
         const o = { zl: G.state.zone.level, t, entry: S.level, n: 0, minMargin: 99, bad: [] };
@@ -27876,7 +28250,7 @@ async function itemLevelSteps() {
         S.bag.length = 0;
         o.exit = S.level;
         return o;
-      }, [z, t]);
+      }, [z, t, a]);
       assert(!row.free, '这一步不该开着 lvlFree');
       rows.push(row);
     }
@@ -31620,6 +31994,7 @@ async function titleSteps() {
     await narrOn(true);
     try {
       await qSet({ n: 9, cleared: { ash: 0, frost: 0, storm: 0, abyss: 0 }, zone: 4 });
+      await ev(() => { G.enterZone(4, 0, undefined, 'boss'); G.debug.hold(true); G.debug.god(true); }); // p2-rift：裂谷分片后首领在第 3 片（坑底）
       await until(() => !G.world.assetsPending(), null, 90000);
       await narrWatch();
       const a = await ev(() => {
