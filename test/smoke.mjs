@@ -33670,7 +33670,8 @@ async function touchSteps() {
   // （地图内容那一层从卡片那边收窄）；卡片的 ✕ 收起卡片、地图放回铺满
   // wm-all：卡片开着时**每个**地点都露在卡片外、点得到（在每个地点的点中心按下去，打到的就是那个地点：开着卡片直接换地点），
   // 收窄以后不新添重叠（地点、地点名、区域名之间；卡片关着时本来就叠着的不算）；667×320 最挤，字会一级级收
-  await step('触屏：世界地图——区域卡开着时选中的地点（连名字）露在卡片外、在地图框里，其他地点也都露着、点得到（在每个地点中心按下去打到它），收窄不新添重叠（横屏 844×390、竖屏 390×844、旋转横屏、667×320 各一遍，每个地点点一遍）；卡片的 ✕ 收起、地图放回铺满', async () => {
+  // wm-names：地点名一个都不藏（667×320、667×375 原来分别藏 4 个、1 个；放不下的名字挪开挡路的那一个名字再放）；名字画在它挑的那一边
+  await step('触屏：世界地图——区域卡开着时选中的地点（连名字）露在卡片外、在地图框里，其他地点也都露着、点得到（在每个地点中心按下去打到它），地点名都显示、画在挑的那一边，收窄不新添重叠（横屏 844×390、竖屏 390×844、旋转横屏、667×320、667×375 各一遍，每个地点点一遍）；卡片的 ✕ 收起、地图放回铺满', async () => {
     const out = [];
     // 收窄有 0.18 秒的过渡：等它放完再量
     const settled = () => until(() => { const m = document.querySelector('#panel .wm-in'); return !!m && !m.getAnimations().some((a) => a.transitionProperty === 'right' || a.transitionProperty === 'bottom'); }, null, 10000);
@@ -33710,7 +33711,7 @@ async function touchSteps() {
       }
       return { out: [...new Set(out)], miss, over, side, info: G.ui.wmFocusInfo() };
     });
-    for (const [w, h, rot] of [[844, 390, null], [390, 844, null], [390, 844, 'cw'], [667, 320, null]]) {
+    for (const [w, h, rot] of [[844, 390, null], [390, 844, null], [390, 844, 'cw'], [667, 320, null], [667, 375, null]]) {
       const tag = w + '×' + h + (rot ? ' 旋转' : '');
       await touchPage({ width: w, height: h });
       if (rot) {
@@ -33770,8 +33771,8 @@ async function touchSteps() {
       assert(!miss.length, tag + '：区域卡开着时在地点中心按下去没打到那个地点（点不到）：' + miss.slice(0, 3).join(' | '));
       assert(!over.size, tag + '：收窄以后新添了重叠：' + [...over].slice(0, 3).join(' | '));
       assert(!side.length, tag + '：地点名没画在它挑的那一边（或框高为 0）：' + side.slice(0, 3).join(' | '));
-      // 地点名只在哪儿都放不下时才不显示：只有最挤的 667×320 会这样，别的尺寸每个名字都要在
-      if (!(w === 667 && h === 320)) assert(!hid, tag + '：地点名不该被藏起来（只有 667×320 这种最挤的小屏才允许）：最多藏了 ' + hid + ' 个');
+      // wm-names：每个尺寸、选中哪个地点，每个地点名都要显示（原来 667×320 允许藏，藏了骨脊湖 / 机关廊 / 余烬口 / 晶簇谷 4 个；667×375 藏晶簇谷）
+      assert(!hid, tag + '：地点名不该被藏起来：最多藏了 ' + hid + ' 个');
       const jump = Object.entries(byEdge).filter(([, v]) => v.size > 1);
       assert(!jump.length, tag + '：卡片的边没变、只换了地点，地图收窄的量应不变：' + jump.map(([e, v]) => e + ' → ' + [...v].join(' / ')).join(' | '));
       if (w > h || rot) assert(sqs.size === 1, tag + '：横屏卡片整高，换地点时地图收窄的量应不变：' + [...sqs].join(' / '));
