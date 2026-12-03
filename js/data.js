@@ -3,6 +3,74 @@
 (function () {
   const G = (window.G = {});
 
+  // ---------- 界面语言（lang-en，docs/i18n.md）----------
+  // G.lang：'zh' | 'en'，由 index.html 头部的脚本定（?lang= 只管这一次；否则 localStorage 'cinder-abyss-lang'；都没有就是 zh），不进存档。
+  // zh 下 G.T / G.TF / G.list / G.itemName 都是原样返回（和没有这一层时逐字节一样）；en 时英文表（js/i18n/en-*.js）在本文件之前已经载入。
+  //   G.T('背包')                         整句按中文原文查英文；查不到就原样返回并记一笔（G.i18n.miss）
+  //   G.T('中', 'quality')                同一个中文有两种意思时带上下文：英文表里的键写成 '中@@quality'
+  //   G.TF('需要 {n} 颗{cur}', { n, cur }) 拼出来的句子：模板本身就是键，{名字} 换成值。英文模板另有 {n|single|plural}（复数）、{v|x}（1 + v/100，写成 ×1.20）
+  //   G.list(['a', 'b'])                  zh 用「、」连；en 写成 "a, b and c"
+  //   G.itemName(item)                    物品名：存档里一直是中文；en 时按 id 现拼（见 js/i18n/en-items.js，没有时原样）
+  (function i18n() {
+    const lang = window.CA_LANG === 'en' ? 'en' : 'zh';
+    G.lang = lang;
+    const I = (G.i18n = { lang, miss: new Map(), dict: null, ui: !!window.CA_LANG_UI });
+    const sub = (tpl, vars) => (vars ? tpl.replace(/\{(\w+)\}/g, (m, k) => (Object.prototype.hasOwnProperty.call(vars, k) ? String(vars[k]) : m)) : tpl);
+    if (lang !== 'en') {
+      G.T = (s) => s;
+      G.TF = sub;
+      G.list = (a) => a.join('、');
+      G.itemName = (item) => item.name;
+      return;
+    }
+    // 英文表：每个 js/i18n/en-*.js 往 window.CA_EN_PARTS 里推一份 { dict: { 中文原文: 英文 }, … }，这里合成一张
+    // rules：按语言换的整套规则（比如触屏把「悬停」改写成「点」的那组正则），同名的几份接在一起
+    const D = (I.dict = new Map()), R = (I.rules = {});
+    for (const p of window.CA_EN_PARTS || []) {
+      for (const k in p.dict || {}) D.set(k, p.dict[k]);
+      for (const k in p.rules || {}) R[k] = (R[k] || []).concat(p.rules[k]);
+    }
+    const miss = (k) => I.miss.set(k, (I.miss.get(k) || 0) + 1);
+    const look = (s, ctx) => {
+      if (typeof s !== 'string' || !/[㐀-鿿　-〿！-～]/.test(s)) return s;
+      const v = (ctx && D.get(s + '@@' + ctx)) || D.get(s);
+      if (v === undefined) miss(ctx ? s + '@@' + ctx : s);
+      return v === undefined ? s : v;
+    };
+    const num = (v) => parseFloat(String(v).replace(/[^\d.+-]/g, ''));
+    // 英文模板：{k} 原样换；{k|one|other} 按数值选单复数（只写 one 时 other = one + 's'）；{k|x} 写成 ×(1 + v/100)，两位小数
+    const subEn = (tpl, vars) =>
+      tpl.replace(/\{(\w+)(?:\|([^}|]*)(?:\|([^}]*))?)?\}/g, (m, k, a, b) => {
+        if (!vars || !Object.prototype.hasOwnProperty.call(vars, k)) return m;
+        const v = vars[k];
+        if (a === undefined) return String(v);
+        if (a === 'x' && b === undefined) return '×' + (1 + num(v) / 100).toFixed(2);
+        return Math.abs(num(v)) === 1 ? a : b === undefined ? a + 's' : b;
+      });
+    G.T = look;
+    G.TF = (tpl, vars) => subEn(look(tpl), vars);
+    G.list = (a) => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]);
+    G.itemName = (item) => (I.itemName ? I.itemName(item) : item.name);
+    // 静态数据整表换成英文（本文件末尾调用一次，在派生的拷贝之后，拷贝也一起换）：只换英文表里有的字符串；
+    // skip(路径) 为真的不换——存档里认的物品名（基底名、词缀名、稀有名、烬铸 / 渊契名）一直留中文，显示时走 G.itemName
+    I.walk = function (root, path, skip, seen) {
+      seen = seen || new Set();
+      if (!root || typeof root !== 'object' || seen.has(root)) return;
+      seen.add(root);
+      for (const k of Object.keys(root)) {
+        const p = path ? path + '.' + k : k;
+        if (skip && skip(p)) continue;
+        const v = root[k];
+        if (typeof v === 'string') {
+          if (/[㐀-鿿]/.test(v)) {
+            const e = D.get(p + '@@path') || D.get(v);
+            if (e !== undefined) root[k] = e;
+          }
+        } else if (v && typeof v === 'object') I.walk(v, p, skip, seen);
+      }
+    };
+  })();
+
   G.rand = (a, b) => a + Math.random() * (b - a);
   // 原地洗牌（Fisher–Yates，返回同一个数组）。不要用 arr.sort(() => Math.random() - 0.5)：比较函数前后矛盾时，排出来的结果取决于引擎的排序怎么走
   G.shuffle = (arr) => {
@@ -3091,4 +3159,11 @@
   G.MANA_LATE = 4;
   G.baseLife = (l) => 100 + 12 * (l - 1) + G.LIFE_LATE * Math.max(0, l - G.LIFE_KNEE);
   G.baseMana = (l) => 60 + 6 * (l - 1) + G.MANA_LATE * Math.max(0, l - G.LIFE_KNEE);
+
+  // ---------- 静态数据换成英文（lang-en；只有 en 时才有 walk）----------
+  // 存档里认的物品名不换（基底名、词缀名、稀有名、改名前的旧名、烬铸 / 渊契名），显示时走 G.itemName
+  if (G.i18n.walk) {
+    const SAVE_NAMES = /^(BASES\.\w+\.\d+\.names|AFFIXES\.\d+\.label|AFFIX_BY_ID\.\w+\.label|RARE_A|RARE_B|RARE_B_OLD|BOW_OLD_NAMES|EMBERBOW_OLD_NAMES|UNIQUES\.\w+\.name|RELICS\.\w+\.name|i18n)(\.|$)/;
+    G.i18n.walk(G, '', (p) => SAVE_NAMES.test(p));
+  }
 })();

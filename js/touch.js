@@ -554,8 +554,10 @@
   // 文字：面板、浮窗、菜单里写着鼠标 / 键盘操作的地方换成触屏说法（只在触屏模式下；桌面原样）。
   // 盯着正文改动（MutationObserver），只改文字节点和按键角标，不动结构和事件
   // ============================================================
-  const TXT_HIT = /右键|左键|悬停|Alt|Shift|Ctrl|Esc|Enter|WASD/;
-  const TXT_RULES = [
+  // 英文（lang-en）时整套换成英文表里的规则（G.i18n.rules.touchHit / touchRules，见 js/i18n/en-ui.js）；中文的「右键」分情况那段英文不用
+  const TXT_EN = G.lang === 'en' ? G.i18n.rules || {} : null;
+  const TXT_HIT = TXT_EN ? (TXT_EN.touchHit || [/(?!)/])[0] : /右键|左键|悬停|Alt|Shift|Ctrl|Esc|Enter|WASD/;
+  const TXT_RULES = TXT_EN ? TXT_EN.touchRules || [] : [
     [/点击物品看详情，悬停与身上的对比。/g, '点一下物品看详情和与身上的比较，点两下直接穿上。'],
     [/悬停背包格子或/g, '点背包格子或'],
     [/悬停词缀查看阶级/g, '点词缀查看阶级'],
@@ -595,7 +597,7 @@
     }
     let t = v;
     for (const [re, to] of TXT_RULES) t = t.replace(re, to);
-    if (t.indexOf('右键') >= 0) {
+    if (!TXT_EN && t.indexOf('右键') >= 0) {
       const b = blockOf(node);
       t = t.replace(/右键/g, b && RMB_EQUIP.test(b.textContent) ? '点两下' : '普攻键');
     }
@@ -698,13 +700,13 @@
   // ============================================================
   // [键, 图标（js/icons.js 的 G.icons.ui）, 名字（读屏 / 长按说明）]；按钮上只有图标（touch-icons）
   const TOP_BTNS = [
-    ['inv', 'bag', '背包'],
-    ['skills', 'skills', '技能'],
-    ['tree', 'tree', '天赋'],
-    ['map', 'map', '地图'],
-    ['labels', 'labels', '名牌：展开地上的名牌'],
-    ['menu', 'menu', '暂停菜单'],
-    ['rot', 'rot', '画面换个方向'], // 只在旋转横屏时显示
+    ['inv', 'bag', G.T('背包')],
+    ['skills', 'skills', G.T('技能')],
+    ['tree', 'tree', G.T('天赋')],
+    ['map', 'map', G.T('地图')],
+    ['labels', 'labels', G.T('名牌：展开地上的名牌')],
+    ['menu', 'menu', G.T('暂停菜单')],
+    ['rot', 'rot', G.T('画面换个方向')], // 只在旋转横屏时显示
   ];
   const ico = (id, cls) => G.icons.ui(id, cls || 't-ico'); // t-ico：按钮里的；ui-in：夹在文字里的（style.css）
   function build() {
@@ -717,18 +719,18 @@
       '<div class="t-bars"><div class="t-bar life"><i></i><b></b></div><div class="t-bar mana"><i></i><b></b></div></div>' +
       '<div class="t-btns">' + TOP_BTNS.map((b) => '<button type="button" tabindex="-1" data-tt="' + b[0] + '" aria-label="' + b[2] + '" title="' + b[2] + '">' + ico(b[1]) + '</button>').join('') + '</div>' +
       '</div>' +
-      '<div id="t-f" data-tb="F" role="button" aria-label="互动：处决、拾取、打开" title="互动">' + ico('hand') + '</div>' +
-      '<div id="t-portrait"><div><b>横过来玩</b><span>把手机横过来，或者点下面的按钮</span><button type="button" class="btn primary" tabindex="-1" data-trot="go">横屏开始</button></div></div>' +
-      '<button type="button" id="t-rot-go" class="btn primary" tabindex="-1" data-trot="go">横屏开始</button>' +
-      '<button type="button" id="t-rot-flip" class="btn" tabindex="-1" data-trot="flip" aria-label="换个方向" title="换个方向">' + ico('rot') + '</button>' +
-      '<div id="t-hint"><div class="th-card"><div class="th-title">触屏操作</div>' +
+      '<div id="t-f" data-tb="F" role="button" aria-label="' + G.T('互动：处决、拾取、打开') + '" title="' + G.T('互动') + '">' + ico('hand') + '</div>' +
+      G.T('<div id="t-portrait"><div><b>横过来玩</b><span>把手机横过来，或者点下面的按钮</span><button type="button" class="btn primary" tabindex="-1" data-trot="go">横屏开始</button></div></div>') +
+      G.T('<button type="button" id="t-rot-go" class="btn primary" tabindex="-1" data-trot="go">横屏开始</button>') +
+      '<button type="button" id="t-rot-flip" class="btn" tabindex="-1" data-trot="flip" aria-label="' + G.T('换个方向') + '" title="' + G.T('换个方向') + '">' + ico('rot') + '</button>' +
+      G.T('<div id="t-hint"><div class="th-card"><div class="th-title">触屏操作</div>') +
       '<div class="th-list">' +
-      '<div><b>左下拖动</b>移动</div>' +
-      '<div><b>按住大按钮</b>攻击，自动瞄准</div>' +
-      '<div><b>从技能键拖出去</b>手动瞄准，松手放出</div>' +
-      '<div><b>点地上的名牌</b>拾取</div>' +
+      G.T('<div><b>左下拖动</b>移动</div>') +
+      G.T('<div><b>按住大按钮</b>攻击，自动瞄准</div>') +
+      G.T('<div><b>从技能键拖出去</b>手动瞄准，松手放出</div>') +
+      G.T('<div><b>点地上的名牌</b>拾取</div>') +
       '</div>' +
-      '<button type="button" class="btn primary" tabindex="-1" id="t-hint-ok">知道了</button></div></div>';
+      G.T('<button type="button" class="btn primary" tabindex="-1" id="t-hint-ok">知道了</button></div></div>');
     document.body.appendChild(root);
     // HUD 里写死的图标位（首领条 / 处决提示里 F 旁边的 .t-fk）：类名早就写好了，这里画出图标、注册 .ico-ui-hand 规则，它们才有图。
     // 桌面不打开触屏模式就不画（那几个位置在桌面上 display: none，照旧显示 F 键）；翻滚键的图标 ui.js 启动时就画了
@@ -803,10 +805,10 @@
   // 开场卡片换成触屏说法（关掉触屏模式时换回来）
   // 函数：图标用到时才画（桌面不画）
   const INTRO_TOUCH = () =>
-    '<div><span>左下</span>拖动移动</div>' +
-    '<div><span>大按钮</span>按住攻击</div>' +
-    '<div><span>技能键</span>轻点自动瞄准，拖出去手动瞄准</div>' +
-    '<div><span class="t-ik">' + ico('roll', 'ui-in') + '</span>翻滚闪避</div>';
+    G.T('<div><span>左下</span>拖动移动</div>') +
+    G.T('<div><span>大按钮</span>按住攻击</div>') +
+    G.T('<div><span>技能键</span>轻点自动瞄准，拖出去手动瞄准</div>') +
+    '<div><span class="t-ik">' + ico('roll', 'ui-in') + G.T('</span>翻滚闪避</div>');
   function swapIntro(on) {
     const keys = document.querySelector('.intro-keys');
     const foot = document.querySelector('.intro-foot');
@@ -814,7 +816,7 @@
     if (on) {
       if (!introSaved) introSaved = { keys: keys.innerHTML, foot: foot.innerHTML };
       keys.innerHTML = INTRO_TOUCH();
-      foot.innerHTML = '操作说明在右上角的菜单 ' + ico('menu', 'ui-in') + ' 里';
+      foot.innerHTML = G.TF('操作说明在右上角的菜单 {ico} 里', { ico: ico('menu', 'ui-in') });
     } else if (introSaved) {
       keys.innerHTML = introSaved.keys;
       foot.innerHTML = introSaved.foot;

@@ -217,18 +217,20 @@
   // ---------- 名字 ----------
   function label(id) {
     if (!id) return '';
-    if (id === 'hero') return '你';
+    if (id === 'hero') return G.T('你');
     let m = /^elite_(.+)$/.exec(id);
-    if (m) return '精英 · ' + ((G.MOBS[m[1]] && G.MOBS[m[1]].name) || '');
+    if (m) return G.TF('精英 · {name}', { name: (G.MOBS[m[1]] && G.MOBS[m[1]].name) || '' });
     if ((m = /^(mini|gate)_(.+?)(_dim)?$/.exec(id))) {
       const D = G.MINI_BOSS && G.MINI_BOSS[m[2]];
-      return (m[1] === 'gate' ? '守关 · ' : '小首领 · ') + (D ? D.name : '') + (m[3] ? ' · 已打倒' : '');
+      const v = { name: D ? D.name : '' };
+      if (m[1] === 'gate') return m[3] ? G.TF('守关 · {name} · 已打倒', v) : G.TF('守关 · {name}', v);
+      return m[3] ? G.TF('小首领 · {name} · 已打倒', v) : G.TF('小首领 · {name}', v);
     }
-    if ((m = /^boss_(.+)$/.exec(id))) return '首领 · ' + ((G.BOSSES[m[1]] && G.BOSSES[m[1]].name) || '');
-    if ((m = /^ev_echo_/.exec(id))) return '异兆 · ' + G.ENCOUNTERS.echo.name;
-    if (id === 'ev_unseen') return '异兆 · 还没走近';
-    if ((m = /^ev_([a-z]+)/.exec(id))) return '异兆 · ' + ((G.ENCOUNTERS[m[1]] && G.ENCOUNTERS[m[1]].name) || '');
-    return { chest: '宝箱', chest_open: '宝箱 · 开过了', portal: '传送门', trader: G.ENCOUNTERS.trader.name + ' · 买卖', shrine: G.ENCOUNTERS.shrine.name, shrine_dim: G.ENCOUNTERS.shrine.name + ' · 用过了' }[id] || '';
+    if ((m = /^boss_(.+)$/.exec(id))) return G.TF('首领 · {name}', { name: (G.BOSSES[m[1]] && G.BOSSES[m[1]].name) || '' });
+    if ((m = /^ev_echo_/.exec(id))) return G.TF('异兆 · {name}', { name: G.ENCOUNTERS.echo.name });
+    if (id === 'ev_unseen') return G.T('异兆 · 还没走近');
+    if ((m = /^ev_([a-z]+)/.exec(id))) return G.TF('异兆 · {name}', { name: (G.ENCOUNTERS[m[1]] && G.ENCOUNTERS[m[1]].name) || '' });
+    return { chest: G.T('宝箱'), chest_open: G.T('宝箱 · 开过了'), portal: G.T('传送门'), trader: G.TF('{name} · 买卖', { name: G.ENCOUNTERS.trader.name }), shrine: G.ENCOUNTERS.shrine.name, shrine_dim: G.TF('{name} · 用过了', { name: G.ENCOUNTERS.shrine.name }) }[id] || '';
   }
 
   // ---------- 图例（帮助里的「小地图」一页）----------

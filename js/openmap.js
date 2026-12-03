@@ -21,8 +21,8 @@
     // map-big：灰烬荒原分成三片（熔岩原 → 焦木村 → 炉口关），每片出口有守关的小首领
     ash: {
       quest: 'ash_gate',
-      on: { l1: '穿过荒原找到首领', l2: '打倒出口的守关者，首领在炉口关', intro: '打倒每片地图出口的守关者，一路走到炉口关，击败那里的首领。' },
-      off: { intro: '沿着路一直向前，击败盘踞在尽头的首领。' },
+      on: { l1: G.T('穿过荒原找到首领'), l2: G.T('打倒出口的守关者，首领在炉口关'), intro: G.T('打倒每片地图出口的守关者，一路走到炉口关，击败那里的首领。') },
+      off: { intro: G.T('沿着路一直向前，击败盘踞在尽头的首领。') },
     },
     // frost（P2）
     // storm（P2）
@@ -2195,13 +2195,13 @@
     const ez = MZ.zone, ea = ez && ez.spec.exit ? ez.arena : null;
     if (ea && !MZ.exitOpen && !MZ.exitHint && !P.dead && Math.hypot(P.x - ea.x, P.z - ea.z) <= ea.r + 1) {
       MZ.exitHint = true;
-      W.text(P.x, P.z, '出口还封着：先打倒守关者', '#ffb070', 22, { kind: 'tag', y: 2.8 });
+      W.text(P.x, P.z, G.T('出口还封着：先打倒守关者'), '#ffb070', 22, { kind: 'tag', y: 2.8 });
     }
     if (CP.at && !CP.on && !P.dead && Math.hypot(P.x - CP.at.x, P.z - CP.at.z) <= CP.at.r + 0.6) {
       CP.on = true;
       W.ring(CP.at.x, CP.at.z, 2.2, 0x7fe6ff, 0.6);
       W.burst(CP.at.x, 2.2, CP.at.z, 0x9ff0ff, 18, 4, 0.6);
-      W.text(P.x, P.z, '路标石已点亮', '#9ff0ff', 22, { kind: 'tag', y: 2.6 });
+      W.text(P.x, P.z, G.T('路标石已点亮'), '#9ff0ff', 22, { kind: 'tag', y: 2.6 });
       if (G.sfx) G.sfx('gem');
     }
   }
