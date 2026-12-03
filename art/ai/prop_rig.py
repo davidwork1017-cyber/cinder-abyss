@@ -75,7 +75,7 @@ def build(spec, src, out, log):
         crg = spec.get('colour', {}).get('regions', {})
         fg = [crg.get(r[5:]) for r in FR] if crg else None
         cc = hr.corner_colours(Vd, Fd, smp, spec.get('colour', {}).get('grade', {}), fg)
-        gmask = hr.glow_faces(Vd, Fd, cc, FR, spec, log, key)
+        gmask = hr.glow_faces(Vd, Fd, cc, FR, spec, log, key, smp)
         # 转动：整件绕枢轴转（炮口朝前）
         Vd = Vd.copy()
         for p, _ in parts:

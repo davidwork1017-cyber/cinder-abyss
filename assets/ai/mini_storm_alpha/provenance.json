@@ -1,0 +1,743 @@
+{
+ "_comment": "小首领雷鬣头狼的 AI 生成外观（mini-anim，storm_alpha03）的来源记录。源 GLB、概念图都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/creature_rig.py 按 art/ai/mini/storm_alpha03.json 生成 mini_storm_alpha.glb（高 / 中画质）和 mini_storm_alpha_lo.glb（低画质），骨骼和雷鬣同一套（躯干三节、脖子、头、尾巴三节、四条腿各三节），动作也借雷鬣的，权重是脚本算的（到骨段的距离，不用 UniRig），pack-assets 打进 js/assets/mob-mini_storm_alpha.js（aimini_storm_alpha_hi / aimini_storm_alpha_lo，进雷鸣遗迹时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。",
+ "source": {
+  "name": "mini-storm_alpha-03",
+  "file": "models/mini-storm_alpha-03/model.glb",
+  "sha256": "13beef2e56c84fe695b7ac3ffb77a628d77473e35bacc49686c4978d7ce4439d",
+  "committed": false,
+  "concept_image": {
+   "file": "models/mini-storm_alpha-03/concept.png",
+   "sha256": "d970198f010e69f6c384ca5eee6a10087a0bd51a91683089d1a55e3b0eb6ca30",
+   "committed": false,
+   "use": "没有用（只用源 GLB 的反照率）"
+  }
+ },
+ "glow_masks": [
+  {
+   "file": "models/mini-storm_alpha-03/glow_mask.png",
+   "sha256": "b4776ba60859f2ed333dfe5f96828543f40fe09caf54103e0297c76a83588fd8",
+   "committed": false,
+   "use": "发光面：面上采样点在遮罩里的平均值 ≥ 0.5"
+  }
+ ],
+ "generation": {
+  "prompt": "Stylized low-poly toon game boss creature, a single huge alpha hyena-like beast, original design, three-quarter side view, standing rest pose with all four legs planted on the ground and clearly visible, body seen from the side, plain white background. Big muscular sloping body with powerful high front shoulders and a lower back, thick neck, a broad heavy head with a strong jaw, small fierce pale eyes, short rounded ears. Dusty grey-tan fur with dark slate stripes and spots, a few pale old scars across the muzzle and shoulder. Along the neck and spine a tall crest of thick angular glowing electric-blue crystal spines standing straight up, chunky and solid. Thick legs with big paws, a short thick tail. Chunky solid shapes, strong simple silhouette, menacing. Matte, clean flat colour blocks, soft simple shading, mid-tone colours (not black), no text, no logos, no emblems, no effects, no lightning, no sparks, no rider, no saddle, no background.",
+  "negative_prompt": null,
+  "seed": 3316,
+  "text_to_image": {
+   "model": "Z-Image Turbo",
+   "weights": [
+    "z_image_turbo_int8_convrot.safetensors",
+    "qwen_3_4b_fp8_mixed.safetensors",
+    "ae.safetensors"
+   ]
+  },
+  "image_to_3d": {
+   "model": "TRELLIS.2",
+   "weights": [
+    "birefnet.safetensors",
+    "dino_v3_L_naf_fp32.safetensors",
+    "moge_2_vitl_normal_fp16.safetensors",
+    "trellis_2_int8_convrot.safetensors",
+    "trellis_2_shape_vae_bf16.safetensors",
+    "trellis_2_texture_vae_bf16.safetensors"
+   ]
+  },
+  "target_faces": 60000,
+  "texture_size": 1024,
+  "comfyui_version": "0.43.0",
+  "generated_at": "2026-12-02T13:06:41-0800",
+  "comfyui": {
+   "repo": "https://github.com/Comfy-Org/ComfyUI",
+   "release": "v0.43.0 (windows portable, nvidia)",
+   "commit": "426f5eea52a7ece1dd599fff4cb6cd1f352ddd24",
+   "license": "GPL-3.0"
+  },
+  "nodes": "全部是 ComfyUI 内置节点（comfy_extras/nodes_trellis2.py、nodes_bg_removal.py、nodes_mesh_postprocess.py），没有自定义节点",
+  "nvdiffrast": "未安装、未使用",
+  "weight_sources": {
+   "birefnet.safetensors": {
+    "hf": "Comfy-Org/BiRefNet",
+    "rev": "884af709e9b795d89dafbf97f29c8d6a2386f5c6",
+    "base": "ZhengPeng7/BiRefNet",
+    "license": "MIT"
+   },
+   "dino_v3_L_naf_fp32.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "Meta DINOv3 ViT-L（Comfy-Org 转换）",
+    "license": "DINOv3 License (https://ai.meta.com/resources/models-and-libraries/dinov3-license/)"
+   },
+   "moge_2_vitl_normal_fp16.safetensors": {
+    "hf": "Comfy-Org/MoGe",
+    "rev": "1484985258ba7ef45c314144fcf0e90924ffbf44",
+    "base": "Ruicheng MoGe-2 ViT-L（normal 版）",
+    "license": "MIT"
+   },
+   "trellis_2_int8_convrot.safetensors": {
+    "hf": "Comfy-Org/TRELLIS.2",
+    "rev": "430a9d09b2416687018c8fe8edced2ad4858a439",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "trellis_2_shape_vae_bf16.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "trellis_2_texture_vae_bf16.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "z_image_turbo_int8_convrot.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Tongyi-MAI/Z-Image-Turbo",
+    "license": "Apache-2.0"
+   },
+   "qwen_3_4b_fp8_mixed.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Qwen3-4B (Z-Image Turbo 文本编码器)",
+    "license": "Apache-2.0"
+   },
+   "ae.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Z-Image Turbo VAE",
+    "license": "Apache-2.0"
+   }
+  }
+ },
+ "licences": {
+  "outputs": "组件的许可证都不限制生成物（见 cinder-ai-src/README.md 和 game-workspace notes/ai3d/licence-audit.md）；DINOv3 License 要求注明 Built with DINOv3",
+  "tools_only": "ComfyUI GPL-3.0、UniRig 内嵌的 michelangelo GPL-3.0 只在本地当工具跑，不随游戏分发"
+ },
+ "skinning": "脚本权重：到骨段的距离（每根骨骼只管 mask 里的那一块），不用 UniRig",
+ "processing": {
+  "tool": "art/ai/creature_rig.py + art/ai/hero_rig.py（减面、取色、发光面）+ art/ai/glbw.py",
+  "blender": "5.2.4 LTS",
+  "numpy": "2.3.4",
+  "spec": {
+   "name": "storm_alpha03",
+   "source": {
+    "name": "mini-storm_alpha-03",
+    "file": "model.glb",
+    "sha256": "13beef2e56c84fe695b7ac3ffb77a628d77473e35bacc49686c4978d7ce4439d"
+   },
+   "mat": "AIMob",
+   "glow_mat": "AIGlow",
+   "mesh": "ai_mini_storm_alpha",
+   "lab": "cinder mini-anim",
+   "height": 2.1,
+   "yaw": 0,
+   "tris": {
+    "hi": 2800,
+    "lo": 1900
+   },
+   "bones": [
+    [
+     "origin",
+     null,
+     [
+      0,
+      0,
+      0
+     ],
+     {
+      "mask": [
+       [
+        9,
+        9,
+        9,
+        9,
+        9,
+        9
+       ]
+      ]
+     }
+    ],
+    [
+     "pelvis",
+     "origin",
+     [
+      0,
+      0.5,
+      -0.3
+     ]
+    ],
+    [
+     "spine_01",
+     "pelvis",
+     [
+      0,
+      0.5,
+      -0.12
+     ]
+    ],
+    [
+     "spine_02",
+     "spine_01",
+     [
+      0,
+      0.52,
+      0.06
+     ]
+    ],
+    [
+     "neck_01",
+     "spine_02",
+     [
+      0,
+      0.58,
+      0.2
+     ]
+    ],
+    [
+     "Head",
+     "neck_01",
+     [
+      0,
+      0.72,
+      0.36
+     ],
+     {
+      "tail": [
+       0,
+       0.7,
+       0.55
+      ]
+     }
+    ],
+    [
+     "tail_01",
+     "pelvis",
+     [
+      0,
+      0.48,
+      -0.42
+     ],
+     {
+      "mask": [
+       [
+        -0.1,
+        0.1,
+        0.1,
+        0.56,
+        -0.7,
+        -0.4
+       ]
+      ]
+     }
+    ],
+    [
+     "tail_02",
+     "tail_01",
+     [
+      0,
+      0.38,
+      -0.52
+     ],
+     {
+      "mask": [
+       [
+        -0.1,
+        0.1,
+        0.1,
+        0.56,
+        -0.7,
+        -0.4
+       ]
+      ]
+     }
+    ],
+    [
+     "tail_03",
+     "tail_02",
+     [
+      0,
+      0.28,
+      -0.58
+     ],
+     {
+      "mask": [
+       [
+        -0.1,
+        0.1,
+        0.1,
+        0.56,
+        -0.7,
+        -0.4
+       ]
+      ],
+      "tail": [
+       0,
+       0.2,
+       -0.62
+      ]
+     }
+    ],
+    [
+     "upperarm_l",
+     "spine_02",
+     [
+      0.14,
+      0.45,
+      0.2
+     ],
+     {
+      "mask": [
+       [
+        0.04,
+        0.3,
+        -0.01,
+        0.45,
+        0.04,
+        0.4
+       ]
+      ]
+     }
+    ],
+    [
+     "lowerarm_l",
+     "upperarm_l",
+     [
+      0.15,
+      0.28,
+      0.2
+     ],
+     {
+      "mask": [
+       [
+        0.04,
+        0.3,
+        -0.01,
+        0.45,
+        0.04,
+        0.4
+       ]
+      ],
+      "snap": 0.08
+     }
+    ],
+    [
+     "hand_l",
+     "lowerarm_l",
+     [
+      0.15,
+      0.08,
+      0.21
+     ],
+     {
+      "mask": [
+       [
+        0.04,
+        0.3,
+        -0.01,
+        0.45,
+        0.04,
+        0.4
+       ]
+      ],
+      "snap": 0.08,
+      "tail": [
+       0.15,
+       0,
+       0.27
+      ]
+     }
+    ],
+    [
+     "thigh_l",
+     "pelvis",
+     [
+      0.13,
+      0.45,
+      -0.36
+     ],
+     {
+      "mask": [
+       [
+        0.04,
+        0.3,
+        -0.01,
+        0.48,
+        -0.56,
+        -0.2
+       ]
+      ]
+     }
+    ],
+    [
+     "calf_l",
+     "thigh_l",
+     [
+      0.13,
+      0.3,
+      -0.36
+     ],
+     {
+      "mask": [
+       [
+        0.04,
+        0.3,
+        -0.01,
+        0.48,
+        -0.56,
+        -0.2
+       ]
+      ],
+      "snap": 0.08
+     }
+    ],
+    [
+     "foot_l",
+     "calf_l",
+     [
+      0.13,
+      0.15,
+      -0.42
+     ],
+     {
+      "mask": [
+       [
+        0.04,
+        0.3,
+        -0.01,
+        0.48,
+        -0.56,
+        -0.2
+       ]
+      ],
+      "snap": 0.08,
+      "tail": [
+       0.13,
+       0,
+       -0.42
+      ]
+     }
+    ],
+    [
+     "upperarm_r",
+     "spine_02",
+     [
+      -0.14,
+      0.45,
+      0.2
+     ],
+     {
+      "mask": [
+       [
+        -0.3,
+        -0.04,
+        -0.01,
+        0.45,
+        0.04,
+        0.4
+       ]
+      ]
+     }
+    ],
+    [
+     "lowerarm_r",
+     "upperarm_r",
+     [
+      -0.15,
+      0.28,
+      0.2
+     ],
+     {
+      "mask": [
+       [
+        -0.3,
+        -0.04,
+        -0.01,
+        0.45,
+        0.04,
+        0.4
+       ]
+      ],
+      "snap": 0.08
+     }
+    ],
+    [
+     "hand_r",
+     "lowerarm_r",
+     [
+      -0.15,
+      0.08,
+      0.21
+     ],
+     {
+      "mask": [
+       [
+        -0.3,
+        -0.04,
+        -0.01,
+        0.45,
+        0.04,
+        0.4
+       ]
+      ],
+      "snap": 0.08,
+      "tail": [
+       -0.15,
+       0,
+       0.27
+      ]
+     }
+    ],
+    [
+     "thigh_r",
+     "pelvis",
+     [
+      -0.13,
+      0.45,
+      -0.36
+     ],
+     {
+      "mask": [
+       [
+        -0.3,
+        -0.04,
+        -0.01,
+        0.48,
+        -0.56,
+        -0.2
+       ]
+      ]
+     }
+    ],
+    [
+     "calf_r",
+     "thigh_r",
+     [
+      -0.13,
+      0.3,
+      -0.36
+     ],
+     {
+      "mask": [
+       [
+        -0.3,
+        -0.04,
+        -0.01,
+        0.48,
+        -0.56,
+        -0.2
+       ]
+      ],
+      "snap": 0.08
+     }
+    ],
+    [
+     "foot_r",
+     "calf_r",
+     [
+      -0.13,
+      0.15,
+      -0.42
+     ],
+     {
+      "mask": [
+       [
+        -0.3,
+        -0.04,
+        -0.01,
+        0.48,
+        -0.56,
+        -0.2
+       ]
+      ],
+      "snap": 0.08,
+      "tail": [
+       -0.13,
+       0,
+       -0.42
+      ]
+     }
+    ]
+   ],
+   "skin": {
+    "power": 4,
+    "top": 3
+   },
+   "glow": [
+    {
+     "mask": "glow_mask.png",
+     "set": [
+      80,
+      200,
+      240
+     ]
+    }
+   ],
+   "ship": {
+    "files": {
+     "hi": "mini_storm_alpha.glb",
+     "lo": "mini_storm_alpha_lo.glb"
+    },
+    "ids": [
+     "mob-mini_storm_alpha/aimini_storm_alpha_hi",
+     "mob-mini_storm_alpha/aimini_storm_alpha_lo"
+    ],
+    "provenance": "provenance.json",
+    "comment": "小首领雷鬣头狼的 AI 生成外观（mini-anim，storm_alpha03）的来源记录。源 GLB、概念图都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/creature_rig.py 按 art/ai/mini/storm_alpha03.json 生成 mini_storm_alpha.glb（高 / 中画质）和 mini_storm_alpha_lo.glb（低画质），骨骼和雷鬣同一套（躯干三节、脖子、头、尾巴三节、四条腿各三节），动作也借雷鬣的，权重是脚本算的（到骨段的距离，不用 UniRig），pack-assets 打进 js/assets/mob-mini_storm_alpha.js（aimini_storm_alpha_hi / aimini_storm_alpha_lo，进雷鸣遗迹时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。"
+   },
+   "resemblance": "a generic lean charcoal hyena-like beast with a crest of cyan crystal spikes along the neck and a brown-grey back stripe. The prompt names no game or IP; no match seen to a known game creature design.",
+   "colour": {
+    "grade": {
+     "lift": 1.6
+    }
+   }
+  },
+  "bones": {
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "pelvis": [
+    0.0,
+    0.5,
+    -0.3
+   ],
+   "spine_01": [
+    0.0,
+    0.5,
+    -0.12
+   ],
+   "spine_02": [
+    0.0,
+    0.52,
+    0.06
+   ],
+   "neck_01": [
+    0.0,
+    0.58,
+    0.2
+   ],
+   "Head": [
+    0.0,
+    0.72,
+    0.36
+   ],
+   "tail_01": [
+    0.0,
+    0.48,
+    -0.42
+   ],
+   "tail_02": [
+    0.0,
+    0.38,
+    -0.52
+   ],
+   "tail_03": [
+    0.0,
+    0.28,
+    -0.58
+   ],
+   "upperarm_l": [
+    0.14,
+    0.45,
+    0.2
+   ],
+   "lowerarm_l": [
+    0.1501,
+    0.28,
+    0.1935
+   ],
+   "hand_l": [
+    0.1492,
+    0.08,
+    0.1821
+   ],
+   "thigh_l": [
+    0.13,
+    0.45,
+    -0.36
+   ],
+   "calf_l": [
+    0.1335,
+    0.3,
+    -0.3759
+   ],
+   "foot_l": [
+    0.1367,
+    0.15,
+    -0.4492
+   ],
+   "upperarm_r": [
+    -0.14,
+    0.45,
+    0.2
+   ],
+   "lowerarm_r": [
+    -0.1507,
+    0.28,
+    0.1964
+   ],
+   "hand_r": [
+    -0.1489,
+    0.08,
+    0.1855
+   ],
+   "thigh_r": [
+    -0.13,
+    0.45,
+    -0.36
+   ],
+   "calf_r": [
+    -0.1272,
+    0.3,
+    -0.3719
+   ],
+   "foot_r": [
+    -0.1372,
+    0.15,
+    -0.4459
+   ]
+  },
+  "decimate": {
+   "hi": {
+    "target": 2800,
+    "tris": 2800,
+    "ratio": 0.046667,
+    "source_tris": 60000
+   },
+   "lo": {
+    "target": 1900,
+    "tris": 1900,
+    "ratio": 0.031667,
+    "source_tris": 60000
+   }
+  },
+  "glow": {
+   "hi": {
+    "faces": 408,
+    "per_rule": [
+     408
+    ]
+   },
+   "lo": {
+    "faces": 297,
+    "per_rule": [
+     297
+    ]
+   }
+  }
+ },
+ "outputs": {
+  "mini_storm_alpha.glb": "6ca9cdf5aa1ad9cebc83e3e8a37600f7dc11aafcda325cc5458a039f11efae19",
+  "mini_storm_alpha_lo.glb": "5548e6b69a9c748313cf053bb3c55c205f12a94b8122c7df1542905fc780d4de"
+ },
+ "resemblance": "a generic lean charcoal hyena-like beast with a crest of cyan crystal spikes along the neck and a brown-grey back stripe. The prompt names no game or IP; no match seen to a known game creature design.",
+ "not_committed_note": "概念图 concept.png、源 GLB、UniRig 的权重 GLB 只在私有的 cinder-ai-src 里",
+ "ids": [
+  "mob-mini_storm_alpha/aimini_storm_alpha_hi",
+  "mob-mini_storm_alpha/aimini_storm_alpha_lo"
+ ]
+}

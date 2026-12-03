@@ -271,6 +271,18 @@
         ]
       ],
       "keyFrac": 0.08
+    },
+    "rift_hunter": {},
+    "rift_mirror": {},
+    "rift_king": {
+      "keys": [
+        [
+          "#2a6a6c",
+          "#58b0a8",
+          "#a8d0f0"
+        ]
+      ],
+      "keyTint": 0.3
     }
   }
 }

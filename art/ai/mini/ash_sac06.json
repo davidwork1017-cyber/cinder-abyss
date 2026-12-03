@@ -1,0 +1,386 @@
+{
+ "name": "ash_sac06",
+ "source": {
+  "name": "mini-ash_sac-06",
+  "file": "model.glb",
+  "sha256": "2f5d6cf6d377fdfa7205b968b6dc494ace6c3630b84a0dbaa16f2e1753f45700"
+ },
+ "mat": "AIMob",
+ "glow_mat": "AIGlow",
+ "mesh": "ai_mini_ash_sac",
+ "lab": "cinder mini-anim",
+ "height": 0.8,
+ "yaw": 0,
+ "tris": {
+  "hi": 2800,
+  "lo": 1900
+ },
+ "bones": [
+  [
+   "origin",
+   null,
+   [
+    0,
+    0,
+    0
+   ],
+   {
+    "mask": [
+     [
+      9,
+      9,
+      9,
+      9,
+      9,
+      9
+     ]
+    ]
+   }
+  ],
+  [
+   "pelvis",
+   "origin",
+   [
+    0,
+    0.4,
+    -0.2
+   ]
+  ],
+  [
+   "spine_03",
+   "pelvis",
+   [
+    0,
+    0.3,
+    0.8
+   ],
+   {
+    "mask": [
+     [
+      -0.35,
+      0.35,
+      -0.01,
+      0.62,
+      0.82,
+      1.25
+     ]
+    ],
+    "tail": [
+     0,
+     0.22,
+     1.15
+    ]
+   }
+  ],
+  [
+   "leg1_l",
+   "pelvis",
+   [
+    0.42,
+    0.42,
+    0.72
+   ],
+   {
+    "mask": [
+     [
+      0.5,
+      0.78,
+      0.3,
+      0.7,
+      0.62,
+      0.85
+     ]
+    ]
+   }
+  ],
+  [
+   "leg1_l_k",
+   "leg1_l",
+   [
+    0.55,
+    0.45,
+    0.75
+   ],
+   {
+    "mask": [
+     [
+      0.5,
+      0.9,
+      -0.01,
+      0.6,
+      0.62,
+      1.2
+     ]
+    ],
+    "snap": 0.08,
+    "tail": [
+     0.66,
+     0.02,
+     1.0
+    ]
+   }
+  ],
+  [
+   "leg1_r",
+   "pelvis",
+   [
+    -0.42,
+    0.42,
+    0.72
+   ],
+   {
+    "mask": [
+     [
+      -0.78,
+      -0.5,
+      0.3,
+      0.7,
+      0.62,
+      0.85
+     ]
+    ]
+   }
+  ],
+  [
+   "leg1_r_k",
+   "leg1_r",
+   [
+    -0.55,
+    0.45,
+    0.75
+   ],
+   {
+    "mask": [
+     [
+      -0.9,
+      -0.5,
+      -0.01,
+      0.6,
+      0.62,
+      1.2
+     ]
+    ],
+    "snap": 0.08,
+    "tail": [
+     -0.66,
+     0.02,
+     1.0
+    ]
+   }
+  ],
+  [
+   "leg2_l",
+   "pelvis",
+   [
+    0.45,
+    0.45,
+    0.45
+   ],
+   {
+    "mask": [
+     [
+      0.5,
+      0.78,
+      0.3,
+      0.7,
+      0.33,
+      0.55
+     ]
+    ]
+   }
+  ],
+  [
+   "leg2_l_k",
+   "leg2_l",
+   [
+    0.6,
+    0.45,
+    0.45
+   ],
+   {
+    "mask": [
+     [
+      0.5,
+      0.9,
+      -0.01,
+      0.6,
+      0.2,
+      0.55
+     ]
+    ],
+    "snap": 0.08,
+    "tail": [
+     0.74,
+     0.02,
+     0.31
+    ]
+   }
+  ],
+  [
+   "leg2_r",
+   "pelvis",
+   [
+    -0.45,
+    0.45,
+    0.45
+   ],
+   {
+    "mask": [
+     [
+      -0.78,
+      -0.5,
+      0.3,
+      0.7,
+      0.33,
+      0.55
+     ]
+    ]
+   }
+  ],
+  [
+   "leg2_r_k",
+   "leg2_r",
+   [
+    -0.6,
+    0.45,
+    0.45
+   ],
+   {
+    "mask": [
+     [
+      -0.9,
+      -0.5,
+      -0.01,
+      0.6,
+      0.2,
+      0.55
+     ]
+    ],
+    "snap": 0.08,
+    "tail": [
+     -0.74,
+     0.02,
+     0.31
+    ]
+   }
+  ],
+  [
+   "leg3_l",
+   "pelvis",
+   [
+    0.45,
+    0.45,
+    0.0
+   ],
+   {
+    "mask": [
+     [
+      0.5,
+      0.78,
+      0.3,
+      0.7,
+      -0.15,
+      0.15
+     ]
+    ]
+   }
+  ],
+  [
+   "leg3_l_k",
+   "leg3_l",
+   [
+    0.62,
+    0.5,
+    0.0
+   ],
+   {
+    "mask": [
+     [
+      0.5,
+      0.9,
+      -0.01,
+      0.6,
+      -0.6,
+      0.15
+     ]
+    ],
+    "snap": 0.08,
+    "tail": [
+     0.69,
+     0.02,
+     -0.42
+    ]
+   }
+  ],
+  [
+   "leg3_r",
+   "pelvis",
+   [
+    -0.45,
+    0.45,
+    0.0
+   ],
+   {
+    "mask": [
+     [
+      -0.78,
+      -0.5,
+      0.3,
+      0.7,
+      -0.15,
+      0.15
+     ]
+    ]
+   }
+  ],
+  [
+   "leg3_r_k",
+   "leg3_r",
+   [
+    -0.62,
+    0.5,
+    0.0
+   ],
+   {
+    "mask": [
+     [
+      -0.9,
+      -0.5,
+      -0.01,
+      0.6,
+      -0.6,
+      0.15
+     ]
+    ],
+    "snap": 0.08,
+    "tail": [
+     -0.69,
+     0.02,
+     -0.42
+    ]
+   }
+  ]
+ ],
+ "skin": {
+  "power": 4,
+  "top": 3
+ },
+ "glow": [
+  {
+   "mask": "glow_mask.png"
+  }
+ ],
+ "ship": {
+  "files": {
+   "hi": "mini_ash_sac.glb",
+   "lo": "mini_ash_sac_lo.glb"
+  },
+  "ids": [
+   "mob-mini_ash_sac/aimini_ash_sac_hi",
+   "mob-mini_ash_sac/aimini_ash_sac_lo"
+  ],
+  "provenance": "provenance.json",
+  "comment": "小首领烬囊母虫的 AI 生成外观（mini-anim，ash_sac06）的来源记录。源 GLB、概念图都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/creature_rig.py 按 art/ai/mini/ash_sac06.json 生成 mini_ash_sac.glb（高 / 中画质）和 mini_ash_sac_lo.glb（低画质），骨骼：身子 pelvis、头 spine_03、六条腿各两节（leg1–3_l / _r 和 _k），权重是脚本算的（到骨段的距离，不用 UniRig），pack-assets 打进 js/assets/mob-mini_ash_sac.js（aimini_ash_sac_hi / aimini_ash_sac_lo，进灰烬荒原时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。"
+ },
+ "resemblance": "a generic elongated grey-brown grub-like broodmother with six thin legs at the front of its segmented abdomen and glowing orange ember sacs on its back. The prompt names no game or IP; no match seen to a known game creature design."
+}

@@ -1,0 +1,394 @@
+{
+ "_comment": "小首领哨兵长的 AI 生成外观（mini-anim，storm_captain01）的来源记录。源 GLB、概念图都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/creature_rig.py 按 art/ai/mini/storm_captain01.json 整身减面以后按区域绑骨骼（头、左臂连炮和钩、右臂、其余的钟形身子和脚；每个顶点只绑一根，等于刚性切件，但不留切口）、取色，生成 mini_storm_captain.glb（高 / 中画质）和 mini_storm_captain_lo.glb（低画质），pack-assets 打进 js/assets/mob-mini_storm_captain.js（进雷鸣遗迹时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。",
+ "source": {
+  "name": "mini-storm_captain-01",
+  "file": "models/mini-storm_captain-01/model.glb",
+  "sha256": "304d0d907fef81e1d7cfb9913eb1d6fe060e29d4fd0f3a21d20b199787a5df3e",
+  "committed": false,
+  "concept_image": {
+   "file": "models/mini-storm_captain-01/concept.png",
+   "sha256": "2c4b4c2181ec8fd16acf1c762679199570fd4b7eaeb9db7f847deabe9315d6ac",
+   "committed": false,
+   "use": "没有用（只用源 GLB 的反照率）"
+  }
+ },
+ "glow_masks": [
+  {
+   "file": "models/mini-storm_captain-01/glow_mask.png",
+   "sha256": "1dc2ccc3167cb2d5df6dc01fe38860a2eeaad5cf09b00eed756ffa1621c7117f",
+   "committed": false,
+   "use": "发光面：面上采样点在遮罩里的平均值 ≥ 0.5"
+  }
+ ],
+ "generation": {
+  "prompt": "Stylized low-poly toon game boss enemy, a single large stationary guardian construct, original design, three-quarter front view, upright, plain white background. A wide heavy round base of carved mid-grey stone blocks, on it a tall broad bronze shell body like a big domed bell made of riveted overlapping bronze plates with verdigris green-blue patina in the seams, broad armoured bronze shoulder plates, on top instead of a head a large faceted glowing electric-blue crystal held in a bronze collar, crowned by a tall fan-shaped bronze officer crest rising behind the crystal. The left arm a short thick armoured bronze arm ending in a rounded cannon-like nozzle with a glowing blue tip, the right arm a big thick bronze launcher cylinder with a heavy iron hook at the end and a short coil of thick chain links around it. Chunky solid shapes, strong simple silhouette, nothing thin. Matte, clean flat colour blocks, soft simple shading, mid-tone colours (not black), no text, no logos, no emblems, no effects, no lightning, no sparks, no rider, no background.",
+  "negative_prompt": null,
+  "seed": 3321,
+  "text_to_image": {
+   "model": "Z-Image Turbo",
+   "weights": [
+    "z_image_turbo_int8_convrot.safetensors",
+    "qwen_3_4b_fp8_mixed.safetensors",
+    "ae.safetensors"
+   ]
+  },
+  "image_to_3d": {
+   "model": "TRELLIS.2",
+   "weights": [
+    "birefnet.safetensors",
+    "dino_v3_L_naf_fp32.safetensors",
+    "moge_2_vitl_normal_fp16.safetensors",
+    "trellis_2_int8_convrot.safetensors",
+    "trellis_2_shape_vae_bf16.safetensors",
+    "trellis_2_texture_vae_bf16.safetensors"
+   ]
+  },
+  "target_faces": 20000,
+  "texture_size": 1024,
+  "comfyui_version": "0.43.0",
+  "generated_at": "2026-12-02T13:08:56-0800",
+  "comfyui": {
+   "repo": "https://github.com/Comfy-Org/ComfyUI",
+   "release": "v0.43.0 (windows portable, nvidia)",
+   "commit": "426f5eea52a7ece1dd599fff4cb6cd1f352ddd24",
+   "license": "GPL-3.0"
+  },
+  "nodes": "全部是 ComfyUI 内置节点（comfy_extras/nodes_trellis2.py、nodes_bg_removal.py、nodes_mesh_postprocess.py），没有自定义节点",
+  "nvdiffrast": "未安装、未使用",
+  "weight_sources": {
+   "birefnet.safetensors": {
+    "hf": "Comfy-Org/BiRefNet",
+    "rev": "884af709e9b795d89dafbf97f29c8d6a2386f5c6",
+    "base": "ZhengPeng7/BiRefNet",
+    "license": "MIT"
+   },
+   "dino_v3_L_naf_fp32.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "Meta DINOv3 ViT-L（Comfy-Org 转换）",
+    "license": "DINOv3 License (https://ai.meta.com/resources/models-and-libraries/dinov3-license/)"
+   },
+   "moge_2_vitl_normal_fp16.safetensors": {
+    "hf": "Comfy-Org/MoGe",
+    "rev": "1484985258ba7ef45c314144fcf0e90924ffbf44",
+    "base": "Ruicheng MoGe-2 ViT-L（normal 版）",
+    "license": "MIT"
+   },
+   "trellis_2_int8_convrot.safetensors": {
+    "hf": "Comfy-Org/TRELLIS.2",
+    "rev": "430a9d09b2416687018c8fe8edced2ad4858a439",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "trellis_2_shape_vae_bf16.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "trellis_2_texture_vae_bf16.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "z_image_turbo_int8_convrot.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Tongyi-MAI/Z-Image-Turbo",
+    "license": "Apache-2.0"
+   },
+   "qwen_3_4b_fp8_mixed.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Qwen3-4B (Z-Image Turbo 文本编码器)",
+    "license": "Apache-2.0"
+   },
+   "ae.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Z-Image Turbo VAE",
+    "license": "Apache-2.0"
+   }
+  }
+ },
+ "licences": {
+  "outputs": "组件的许可证都不限制生成物（见 cinder-ai-src/README.md 和 game-workspace notes/ai3d/licence-audit.md）；DINOv3 License 要求注明 Built with DINOv3",
+  "tools_only": "ComfyUI GPL-3.0、UniRig 内嵌的 michelangelo GPL-3.0 只在本地当工具跑，不随游戏分发"
+ },
+ "skinning": "脚本权重：到骨段的距离（每根骨骼只管 mask 里的那一块），不用 UniRig",
+ "processing": {
+  "tool": "art/ai/creature_rig.py + art/ai/hero_rig.py（减面、取色、发光面）+ art/ai/glbw.py",
+  "blender": "5.2.4 LTS",
+  "numpy": "2.3.4",
+  "spec": {
+   "name": "storm_captain01",
+   "source": {
+    "name": "mini-storm_captain-01",
+    "file": "model.glb",
+    "sha256": "304d0d907fef81e1d7cfb9913eb1d6fe060e29d4fd0f3a21d20b199787a5df3e"
+   },
+   "mat": "AIMob",
+   "glow_mat": "AIGlow",
+   "mesh": "ai_mini_storm_captain",
+   "lab": "cinder mini-anim",
+   "height": 2.0,
+   "yaw": 0,
+   "tris": {
+    "hi": 2900,
+    "lo": 1950
+   },
+   "bones": [
+    [
+     "pelvis",
+     null,
+     [
+      0,
+      0.15,
+      0
+     ],
+     {
+      "mask": [
+       [
+        9,
+        9,
+        9,
+        9,
+        9,
+        9
+       ]
+      ]
+     }
+    ],
+    [
+     "spine_03",
+     "pelvis",
+     [
+      0,
+      0.25,
+      0
+     ],
+     {
+      "mask": [
+       [
+        -0.6,
+        0.6,
+        -0.01,
+        0.735,
+        -0.6,
+        0.6
+       ],
+       [
+        -0.6,
+        -0.13,
+        0.735,
+        1.01,
+        -0.6,
+        0.6
+       ],
+       [
+        0.16,
+        0.6,
+        0.735,
+        1.01,
+        -0.6,
+        0.6
+       ]
+      ]
+     }
+    ],
+    [
+     "neck_01",
+     "spine_03",
+     [
+      0,
+      0.7,
+      -0.02
+     ],
+     {
+      "mask": [
+       [
+        9,
+        9,
+        9,
+        9,
+        9,
+        9
+       ]
+      ]
+     }
+    ],
+    [
+     "Head",
+     "neck_01",
+     [
+      0,
+      0.735,
+      -0.02
+     ],
+     {
+      "mask": [
+       [
+        -0.13,
+        0.16,
+        0.735,
+        1.01,
+        -0.45,
+        0.45
+       ]
+      ],
+      "tail": [
+       0,
+       0.95,
+       -0.02
+      ]
+     }
+    ],
+    [
+     "upperarm_l",
+     "spine_03",
+     [
+      0.27,
+      0.68,
+      0.0
+     ],
+     {
+      "mask": [
+       [
+        0.19,
+        0.46,
+        0.3,
+        0.77,
+        -0.45,
+        0.45
+       ]
+      ],
+      "tail": [
+       0.3,
+       0.55,
+       0.2
+      ]
+     }
+    ],
+    [
+     "upperarm_r",
+     "spine_03",
+     [
+      -0.26,
+      0.68,
+      0.0
+     ],
+     {
+      "mask": [
+       [
+        -0.46,
+        -0.205,
+        0.235,
+        0.77,
+        -0.45,
+        0.45
+       ]
+      ],
+      "tail": [
+       -0.33,
+       0.3,
+       0.0
+      ]
+     }
+    ]
+   ],
+   "glow": [
+    {
+     "mask": "glow_mask.png"
+    }
+   ],
+   "ship": {
+    "files": {
+     "hi": "mini_storm_captain.glb",
+     "lo": "mini_storm_captain_lo.glb"
+    },
+    "ids": [
+     "mob-mini_storm_captain/aimini_storm_captain_hi",
+     "mob-mini_storm_captain/aimini_storm_captain_lo"
+    ],
+    "provenance": "provenance.json",
+    "comment": "小首领哨兵长的 AI 生成外观（mini-anim，storm_captain01）的来源记录。源 GLB、概念图都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/creature_rig.py 按 art/ai/mini/storm_captain01.json 整身减面以后按区域绑骨骼（头、左臂连炮和钩、右臂、其余的钟形身子和脚；每个顶点只绑一根，等于刚性切件，但不留切口）、取色，生成 mini_storm_captain.glb（高 / 中画质）和 mini_storm_captain_lo.glb（低画质），pack-assets 打进 js/assets/mob-mini_storm_captain.js（进雷鸣遗迹时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。"
+   },
+   "resemblance": "a generic bell-shaped bronze automaton with verdigris, a tall helmet with a glowing blue visor, a short hand cannon on the left arm and a hook hanging below it. The prompt names no game or IP; no match seen to a known game design.",
+   "skin": {
+    "power": 4,
+    "top": 1
+   }
+  },
+  "bones": {
+   "pelvis": [
+    0.0,
+    0.15,
+    0.0
+   ],
+   "spine_03": [
+    0.0,
+    0.25,
+    0.0
+   ],
+   "neck_01": [
+    0.0,
+    0.7,
+    -0.02
+   ],
+   "Head": [
+    0.0,
+    0.735,
+    -0.02
+   ],
+   "upperarm_l": [
+    0.27,
+    0.68,
+    0.0
+   ],
+   "upperarm_r": [
+    -0.26,
+    0.68,
+    0.0
+   ]
+  },
+  "decimate": {
+   "hi": {
+    "target": 2900,
+    "tris": 2900,
+    "ratio": 0.145058,
+    "source_tris": 19992
+   },
+   "lo": {
+    "target": 1950,
+    "tris": 1950,
+    "ratio": 0.097539,
+    "source_tris": 19992
+   }
+  },
+  "glow": {
+   "hi": {
+    "faces": 19,
+    "per_rule": [
+     19
+    ]
+   },
+   "lo": {
+    "faces": 15,
+    "per_rule": [
+     15
+    ]
+   }
+  }
+ },
+ "outputs": {
+  "mini_storm_captain.glb": "07fa51bcd9ce9ff535121b3c3b3320fab0d94db87bc18f5acbd1755fb1cfb19d",
+  "mini_storm_captain_lo.glb": "8457d1a40fd0f74640fcbad443edf8c7c339e349ef8e49200d0903fe66216738"
+ },
+ "resemblance": "a generic bell-shaped bronze automaton with verdigris, a tall helmet with a glowing blue visor, a short hand cannon on the left arm and a hook hanging below it. The prompt names no game or IP; no match seen to a known game design.",
+ "not_committed_note": "概念图 concept.png、源 GLB、UniRig 的权重 GLB 只在私有的 cinder-ai-src 里",
+ "ids": [
+  "mob-mini_storm_captain/aimini_storm_captain_hi",
+  "mob-mini_storm_captain/aimini_storm_captain_lo"
+ ]
+}

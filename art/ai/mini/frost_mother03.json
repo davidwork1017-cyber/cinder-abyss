@@ -1,0 +1,381 @@
+{
+ "name": "frost_mother03",
+ "source": {
+  "name": "mini-frost_mother-03",
+  "file": "model.glb",
+  "sha256": "282b4f40a228138d7c8b0004d96699bb69472f594b30fdf880f7e72f20ddb1e4"
+ },
+ "mat": "AIMob",
+ "glow_mat": "AIGlow",
+ "mesh": "ai_mini_frost_mother",
+ "lab": "cinder mini-anim",
+ "height": 1.25,
+ "yaw": 0,
+ "tris": {
+  "hi": 2800,
+  "lo": 1900
+ },
+ "bones": [
+  [
+   "origin",
+   null,
+   [
+    0,
+    0,
+    0
+   ],
+   {
+    "mask": [
+     [
+      9,
+      9,
+      9,
+      9,
+      9,
+      9
+     ]
+    ]
+   }
+  ],
+  [
+   "pelvis",
+   "origin",
+   [
+    0,
+    0.32,
+    0
+   ]
+  ],
+  [
+   "spine_03",
+   "pelvis",
+   [
+    0,
+    0.6,
+    0.02
+   ],
+   {
+    "mask": [
+     [
+      -0.4,
+      0.4,
+      0.52,
+      1.01,
+      -0.4,
+      0.45
+     ]
+    ],
+    "tail": [
+     0,
+     0.95,
+     0.02
+    ]
+   }
+  ],
+  [
+   "leg1_l",
+   "pelvis",
+   [
+    0.09,
+    0.3,
+    0.201
+   ],
+   {
+    "mask": [
+     [
+      0.071,
+      0.289,
+      0.14,
+      0.345,
+      0.228,
+      0.58
+     ]
+    ]
+   }
+  ],
+  [
+   "leg1_l_k",
+   "leg1_l",
+   [
+    0.21,
+    0.28,
+    0.47
+   ],
+   {
+    "mask": [
+     [
+      0.11,
+      0.31,
+      -0.01,
+      0.345,
+      0.37,
+      0.57
+     ]
+    ],
+    "snap": 0.09,
+    "tail": [
+     0.21,
+     0.0,
+     0.47
+    ]
+   }
+  ],
+  [
+   "leg1_r",
+   "pelvis",
+   [
+    -0.134,
+    0.3,
+    0.175
+   ],
+   {
+    "mask": [
+     [
+      -0.422,
+      -0.134,
+      0.14,
+      0.345,
+      0.191,
+      0.533
+     ]
+    ]
+   }
+  ],
+  [
+   "leg1_r_k",
+   "leg1_r",
+   [
+    -0.33,
+    0.28,
+    0.43
+   ],
+   {
+    "mask": [
+     [
+      -0.43,
+      -0.23,
+      -0.01,
+      0.345,
+      0.33,
+      0.53
+     ]
+    ],
+    "snap": 0.09,
+    "tail": [
+     -0.33,
+     0.0,
+     0.43
+    ]
+   }
+  ],
+  [
+   "leg2_l",
+   "pelvis",
+   [
+    0.22,
+    0.3,
+    0.0
+   ],
+   {
+    "mask": [
+     [
+      0.255,
+      0.585,
+      0.14,
+      0.345,
+      -0.055,
+      0.055
+     ]
+    ]
+   }
+  ],
+  [
+   "leg2_l_k",
+   "leg2_l",
+   [
+    0.47,
+    0.28,
+    0.0
+   ],
+   {
+    "mask": [
+     [
+      0.37,
+      0.57,
+      -0.01,
+      0.345,
+      -0.1,
+      0.1
+     ]
+    ],
+    "snap": 0.09,
+    "tail": [
+     0.47,
+     0.0,
+     0.0
+    ]
+   }
+  ],
+  [
+   "leg2_r",
+   "pelvis",
+   [
+    -0.22,
+    0.3,
+    0.0
+   ],
+   {
+    "mask": [
+     [
+      -0.585,
+      -0.255,
+      0.14,
+      0.345,
+      -0.055,
+      0.055
+     ]
+    ]
+   }
+  ],
+  [
+   "leg2_r_k",
+   "leg2_r",
+   [
+    -0.47,
+    0.28,
+    0.0
+   ],
+   {
+    "mask": [
+     [
+      -0.57,
+      -0.37,
+      -0.01,
+      0.345,
+      -0.1,
+      0.1
+     ]
+    ],
+    "snap": 0.09,
+    "tail": [
+     -0.47,
+     0.0,
+     0.0
+    ]
+   }
+  ],
+  [
+   "leg3_l",
+   "pelvis",
+   [
+    0.083,
+    0.3,
+    -0.204
+   ],
+   {
+    "mask": [
+     [
+      0.062,
+      0.258,
+      0.14,
+      0.345,
+      -0.551,
+      -0.232
+     ]
+    ]
+   }
+  ],
+  [
+   "leg3_l_k",
+   "leg3_l",
+   [
+    0.18,
+    0.28,
+    -0.44
+   ],
+   {
+    "mask": [
+     [
+      0.08,
+      0.28,
+      -0.01,
+      0.345,
+      -0.54,
+      -0.34
+     ]
+    ],
+    "snap": 0.09,
+    "tail": [
+     0.18,
+     0.0,
+     -0.44
+    ]
+   }
+  ],
+  [
+   "leg3_r",
+   "pelvis",
+   [
+    -0.104,
+    0.3,
+    -0.194
+   ],
+   {
+    "mask": [
+     [
+      -0.313,
+      -0.091,
+      0.14,
+      0.345,
+      -0.538,
+      -0.218
+     ]
+    ]
+   }
+  ],
+  [
+   "leg3_r_k",
+   "leg3_r",
+   [
+    -0.23,
+    0.28,
+    -0.43
+   ],
+   {
+    "mask": [
+     [
+      -0.33,
+      -0.13,
+      -0.01,
+      0.345,
+      -0.53,
+      -0.33
+     ]
+    ],
+    "snap": 0.09,
+    "tail": [
+     -0.23,
+     0.0,
+     -0.43
+    ]
+   }
+  ]
+ ],
+ "skin": {
+  "power": 4,
+  "top": 3
+ },
+ "resemblance": "a crab-like six-legged creature with a rust-red hexagonal shell rimmed with ice spikes, carrying a rounded ice cocoon on its back with one crystal eye at the front (a generic giant-crab / brood-carrier creature, not a specific character). The prompt names no game or IP; no match seen to a known game creature design, colours or emblems.",
+ "ship": {
+  "files": {
+   "hi": "mini_frost_mother.glb",
+   "lo": "mini_frost_mother_lo.glb"
+  },
+  "ids": [
+   "mob-mini_frost_mother/aimini_frost_mother_hi",
+   "mob-mini_frost_mother/aimini_frost_mother_lo"
+  ],
+  "provenance": "provenance.json",
+  "comment": "小首领沼母的 AI 生成外观（mini-anim，frost_mother03）的来源记录。源 GLB、概念图都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/creature_rig.py 按 art/ai/mini/frost_mother03.json 生成 mini_frost_mother.glb（高 / 中画质）和 mini_frost_mother_lo.glb（低画质），骨骼：身子 pelvis、背上的冰茧 spine_03、六条腿各两节（leg1–3_l / _r 和 _k），权重是脚本算的（到骨段的距离，不用 UniRig），pack-assets 打进 js/assets/mob-mini_frost_mother.js（aimini_frost_mother_hi / aimini_frost_mother_lo，进冻土时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。"
+ }
+}

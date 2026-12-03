@@ -1,0 +1,88 @@
+{
+ "name": "storm_keeper03",
+ "source": {
+  "name": "mini-storm_keeper-03",
+  "file": "model.glb",
+  "sha256": "4dede12670ad0c32622f08af101516fb8fead94e37866c1cea4de0a79f412d3b"
+ },
+ "rig": "husk",
+ "prefix": "mini_storm_keeper",
+ "mat": "AIMob",
+ "glow_mat": "AIGlow",
+ "mesh": "ai_mini_storm_keeper",
+ "lab": "cinder mini-anim",
+ "tris": {
+  "hi": 3000,
+  "lo": 2000
+ },
+ "parts": [
+  {
+   "name": "hook",
+   "bone": "hand_l",
+   "box": [
+    [
+     0.25,
+     0.44,
+     0.13,
+     0.325,
+     -0.07,
+     0.07
+    ]
+   ],
+   "tris": {
+    "hi": 200,
+    "lo": 130
+   }
+  }
+ ],
+ "regions": {
+  "coat": false
+ },
+ "fist": false,
+ "pack": {
+  "weld": 8
+ },
+ "glow": [
+  {
+   "mask": "glow_mask.png"
+  }
+ ],
+ "fit": {
+  "tip_low": true,
+  "gap_band": [
+   0.44,
+   0.56
+  ],
+  "gap_l": [
+   0.198,
+   0.21
+  ],
+  "gap_r": [
+   0.209,
+   0.236
+  ],
+  "ankle_frac": 0.28
+ },
+ "weights": {
+  "mode": "hybrid",
+  "glb": "models/mini-storm_keeper-03/model_rigged.glb",
+  "sha256": "3469e0a9c9e5287503db612ec96ef24097b47a5ea19594ed1c31864b100a6a39",
+  "strict": [
+   "clavicle_l",
+   "clavicle_r"
+  ]
+ },
+ "resemblance": "a generic bulky stone-and-bronze golem warden with riveted brass bands, a round blue chest port, and a bronze forearm sleeve ending in a hook with a coiled chain. The prompt names no game or IP; no match seen to a known game design.",
+ "ship": {
+  "files": {
+   "hi": "mini_storm_keeper.glb",
+   "lo": "mini_storm_keeper_lo.glb"
+  },
+  "ids": [
+   "mob-mini_storm_keeper/aimini_storm_keeper_hi",
+   "mob-mini_storm_keeper/aimini_storm_keeper_lo"
+  ],
+  "provenance": "provenance.json",
+  "comment": "小首领守枢人的 AI 生成外观（mini-anim，storm_keeper03）的来源记录。源 GLB、概念图、发光遮罩都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/hero_rig.py 按 art/ai/mini/storm_keeper03.json 生成 mini_storm_keeper.glb（高 / 中画质）和 mini_storm_keeper_lo.glb（低画质的减面版），骨骼集合同游魂（41 根，标准名），权重取 UniRig 算的蒙皮（hybrid，按标准骨骼名对上；锁骨只认 UniRig 的）；钩子连铁链整件跟着左手（hand_l）；胸口的蓝色圆口按 ai3d 的 glow_mask.png 发光；pack-assets 打进 js/assets/mob-mini_storm_keeper.js（aimini_storm_keeper_hi / aimini_storm_keeper_lo，进雷鸣遗迹时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。"
+ }
+}

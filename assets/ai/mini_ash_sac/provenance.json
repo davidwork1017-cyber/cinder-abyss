@@ -1,0 +1,626 @@
+{
+ "_comment": "小首领烬囊母虫的 AI 生成外观（mini-anim，ash_sac06）的来源记录。源 GLB、概念图都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/creature_rig.py 按 art/ai/mini/ash_sac06.json 生成 mini_ash_sac.glb（高 / 中画质）和 mini_ash_sac_lo.glb（低画质），骨骼：身子 pelvis、头 spine_03、六条腿各两节（leg1–3_l / _r 和 _k），权重是脚本算的（到骨段的距离，不用 UniRig），pack-assets 打进 js/assets/mob-mini_ash_sac.js（aimini_ash_sac_hi / aimini_ash_sac_lo，进灰烬荒原时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。",
+ "source": {
+  "name": "mini-ash_sac-06",
+  "file": "models/mini-ash_sac-06/model.glb",
+  "sha256": "2f5d6cf6d377fdfa7205b968b6dc494ace6c3630b84a0dbaa16f2e1753f45700",
+  "committed": false,
+  "concept_image": {
+   "file": "models/mini-ash_sac-06/concept.png",
+   "sha256": "9b06f0829897ec2ffbfac11d4c64b08ff637ac04c36420ed98461b5fadd4f7d5",
+   "committed": false,
+   "use": "没有用（只用源 GLB 的反照率）"
+  }
+ },
+ "glow_masks": [
+  {
+   "file": "models/mini-ash_sac-06/glow_mask.png",
+   "sha256": "512a77fcfb759dc32deb8d7dd7d0f1a95098c702e3526abeab5f9ceebbd5a0f5",
+   "committed": false,
+   "use": "发光面：面上采样点在遮罩里的平均值 ≥ 0.5"
+  }
+ ],
+ "generation": {
+  "prompt": "Stylized low-poly toon game boss creature, a single huge organic bloated broodmother insect, original design, side three-quarter view from slightly above, long elongated body lying low along the ground from front to back, plain white background. At the front a small hard chitin head with two short curved mandibles and a few small round dark eyes, behind it a short chitin thorax, and behind that a huge soft swollen segmented abdomen trailing far back along the ground, made of several soft fleshy ring segments of ash-grey to charcoal matte skin. The top and back of the abdomen are covered with a cluster of large round warm orange glowing ember sacs bulging out of the skin. Six jointed chitin legs in three clearly separated pairs, all attached under the thorax, spread wide out to the sides and planted on the ground, each leg thick with a pointed tip. Living organic creature, soft rounded shapes, no panel lines, no armour plates, not mechanical, not a robot. Matte, clean flat colour blocks, soft simple shading, mid-tone colours (not black), no text, no logos, no emblems, no effects, no fire, no sparks, no smoke, no rider, no saddle, no background.",
+  "negative_prompt": null,
+  "seed": 3145,
+  "text_to_image": {
+   "model": "Z-Image Turbo",
+   "weights": [
+    "z_image_turbo_int8_convrot.safetensors",
+    "qwen_3_4b_fp8_mixed.safetensors",
+    "ae.safetensors"
+   ]
+  },
+  "image_to_3d": {
+   "model": "TRELLIS.2",
+   "weights": [
+    "birefnet.safetensors",
+    "dino_v3_L_naf_fp32.safetensors",
+    "moge_2_vitl_normal_fp16.safetensors",
+    "trellis_2_int8_convrot.safetensors",
+    "trellis_2_shape_vae_bf16.safetensors",
+    "trellis_2_texture_vae_bf16.safetensors"
+   ]
+  },
+  "target_faces": 60000,
+  "texture_size": 1024,
+  "comfyui_version": "0.43.0",
+  "generated_at": "2026-12-02T12:28:15-0800",
+  "comfyui": {
+   "repo": "https://github.com/Comfy-Org/ComfyUI",
+   "release": "v0.43.0 (windows portable, nvidia)",
+   "commit": "426f5eea52a7ece1dd599fff4cb6cd1f352ddd24",
+   "license": "GPL-3.0"
+  },
+  "nodes": "全部是 ComfyUI 内置节点（comfy_extras/nodes_trellis2.py、nodes_bg_removal.py、nodes_mesh_postprocess.py），没有自定义节点",
+  "nvdiffrast": "未安装、未使用",
+  "weight_sources": {
+   "birefnet.safetensors": {
+    "hf": "Comfy-Org/BiRefNet",
+    "rev": "884af709e9b795d89dafbf97f29c8d6a2386f5c6",
+    "base": "ZhengPeng7/BiRefNet",
+    "license": "MIT"
+   },
+   "dino_v3_L_naf_fp32.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "Meta DINOv3 ViT-L（Comfy-Org 转换）",
+    "license": "DINOv3 License (https://ai.meta.com/resources/models-and-libraries/dinov3-license/)"
+   },
+   "moge_2_vitl_normal_fp16.safetensors": {
+    "hf": "Comfy-Org/MoGe",
+    "rev": "1484985258ba7ef45c314144fcf0e90924ffbf44",
+    "base": "Ruicheng MoGe-2 ViT-L（normal 版）",
+    "license": "MIT"
+   },
+   "trellis_2_int8_convrot.safetensors": {
+    "hf": "Comfy-Org/TRELLIS.2",
+    "rev": "430a9d09b2416687018c8fe8edced2ad4858a439",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "trellis_2_shape_vae_bf16.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "trellis_2_texture_vae_bf16.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "z_image_turbo_int8_convrot.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Tongyi-MAI/Z-Image-Turbo",
+    "license": "Apache-2.0"
+   },
+   "qwen_3_4b_fp8_mixed.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Qwen3-4B (Z-Image Turbo 文本编码器)",
+    "license": "Apache-2.0"
+   },
+   "ae.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Z-Image Turbo VAE",
+    "license": "Apache-2.0"
+   }
+  }
+ },
+ "licences": {
+  "outputs": "组件的许可证都不限制生成物（见 cinder-ai-src/README.md 和 game-workspace notes/ai3d/licence-audit.md）；DINOv3 License 要求注明 Built with DINOv3",
+  "tools_only": "ComfyUI GPL-3.0、UniRig 内嵌的 michelangelo GPL-3.0 只在本地当工具跑，不随游戏分发"
+ },
+ "skinning": "脚本权重：到骨段的距离（每根骨骼只管 mask 里的那一块），不用 UniRig",
+ "processing": {
+  "tool": "art/ai/creature_rig.py + art/ai/hero_rig.py（减面、取色、发光面）+ art/ai/glbw.py",
+  "blender": "5.2.4 LTS",
+  "numpy": "2.3.4",
+  "spec": {
+   "name": "ash_sac06",
+   "source": {
+    "name": "mini-ash_sac-06",
+    "file": "model.glb",
+    "sha256": "2f5d6cf6d377fdfa7205b968b6dc494ace6c3630b84a0dbaa16f2e1753f45700"
+   },
+   "mat": "AIMob",
+   "glow_mat": "AIGlow",
+   "mesh": "ai_mini_ash_sac",
+   "lab": "cinder mini-anim",
+   "height": 0.8,
+   "yaw": 0,
+   "tris": {
+    "hi": 2800,
+    "lo": 1900
+   },
+   "bones": [
+    [
+     "origin",
+     null,
+     [
+      0,
+      0,
+      0
+     ],
+     {
+      "mask": [
+       [
+        9,
+        9,
+        9,
+        9,
+        9,
+        9
+       ]
+      ]
+     }
+    ],
+    [
+     "pelvis",
+     "origin",
+     [
+      0,
+      0.4,
+      -0.2
+     ]
+    ],
+    [
+     "spine_03",
+     "pelvis",
+     [
+      0,
+      0.3,
+      0.8
+     ],
+     {
+      "mask": [
+       [
+        -0.35,
+        0.35,
+        -0.01,
+        0.62,
+        0.82,
+        1.25
+       ]
+      ],
+      "tail": [
+       0,
+       0.22,
+       1.15
+      ]
+     }
+    ],
+    [
+     "leg1_l",
+     "pelvis",
+     [
+      0.42,
+      0.42,
+      0.72
+     ],
+     {
+      "mask": [
+       [
+        0.5,
+        0.78,
+        0.3,
+        0.7,
+        0.62,
+        0.85
+       ]
+      ]
+     }
+    ],
+    [
+     "leg1_l_k",
+     "leg1_l",
+     [
+      0.55,
+      0.45,
+      0.75
+     ],
+     {
+      "mask": [
+       [
+        0.5,
+        0.9,
+        -0.01,
+        0.6,
+        0.62,
+        1.2
+       ]
+      ],
+      "snap": 0.08,
+      "tail": [
+       0.66,
+       0.02,
+       1.0
+      ]
+     }
+    ],
+    [
+     "leg1_r",
+     "pelvis",
+     [
+      -0.42,
+      0.42,
+      0.72
+     ],
+     {
+      "mask": [
+       [
+        -0.78,
+        -0.5,
+        0.3,
+        0.7,
+        0.62,
+        0.85
+       ]
+      ]
+     }
+    ],
+    [
+     "leg1_r_k",
+     "leg1_r",
+     [
+      -0.55,
+      0.45,
+      0.75
+     ],
+     {
+      "mask": [
+       [
+        -0.9,
+        -0.5,
+        -0.01,
+        0.6,
+        0.62,
+        1.2
+       ]
+      ],
+      "snap": 0.08,
+      "tail": [
+       -0.66,
+       0.02,
+       1.0
+      ]
+     }
+    ],
+    [
+     "leg2_l",
+     "pelvis",
+     [
+      0.45,
+      0.45,
+      0.45
+     ],
+     {
+      "mask": [
+       [
+        0.5,
+        0.78,
+        0.3,
+        0.7,
+        0.33,
+        0.55
+       ]
+      ]
+     }
+    ],
+    [
+     "leg2_l_k",
+     "leg2_l",
+     [
+      0.6,
+      0.45,
+      0.45
+     ],
+     {
+      "mask": [
+       [
+        0.5,
+        0.9,
+        -0.01,
+        0.6,
+        0.2,
+        0.55
+       ]
+      ],
+      "snap": 0.08,
+      "tail": [
+       0.74,
+       0.02,
+       0.31
+      ]
+     }
+    ],
+    [
+     "leg2_r",
+     "pelvis",
+     [
+      -0.45,
+      0.45,
+      0.45
+     ],
+     {
+      "mask": [
+       [
+        -0.78,
+        -0.5,
+        0.3,
+        0.7,
+        0.33,
+        0.55
+       ]
+      ]
+     }
+    ],
+    [
+     "leg2_r_k",
+     "leg2_r",
+     [
+      -0.6,
+      0.45,
+      0.45
+     ],
+     {
+      "mask": [
+       [
+        -0.9,
+        -0.5,
+        -0.01,
+        0.6,
+        0.2,
+        0.55
+       ]
+      ],
+      "snap": 0.08,
+      "tail": [
+       -0.74,
+       0.02,
+       0.31
+      ]
+     }
+    ],
+    [
+     "leg3_l",
+     "pelvis",
+     [
+      0.45,
+      0.45,
+      0.0
+     ],
+     {
+      "mask": [
+       [
+        0.5,
+        0.78,
+        0.3,
+        0.7,
+        -0.15,
+        0.15
+       ]
+      ]
+     }
+    ],
+    [
+     "leg3_l_k",
+     "leg3_l",
+     [
+      0.62,
+      0.5,
+      0.0
+     ],
+     {
+      "mask": [
+       [
+        0.5,
+        0.9,
+        -0.01,
+        0.6,
+        -0.6,
+        0.15
+       ]
+      ],
+      "snap": 0.08,
+      "tail": [
+       0.69,
+       0.02,
+       -0.42
+      ]
+     }
+    ],
+    [
+     "leg3_r",
+     "pelvis",
+     [
+      -0.45,
+      0.45,
+      0.0
+     ],
+     {
+      "mask": [
+       [
+        -0.78,
+        -0.5,
+        0.3,
+        0.7,
+        -0.15,
+        0.15
+       ]
+      ]
+     }
+    ],
+    [
+     "leg3_r_k",
+     "leg3_r",
+     [
+      -0.62,
+      0.5,
+      0.0
+     ],
+     {
+      "mask": [
+       [
+        -0.9,
+        -0.5,
+        -0.01,
+        0.6,
+        -0.6,
+        0.15
+       ]
+      ],
+      "snap": 0.08,
+      "tail": [
+       -0.69,
+       0.02,
+       -0.42
+      ]
+     }
+    ]
+   ],
+   "skin": {
+    "power": 4,
+    "top": 3
+   },
+   "glow": [
+    {
+     "mask": "glow_mask.png"
+    }
+   ],
+   "ship": {
+    "files": {
+     "hi": "mini_ash_sac.glb",
+     "lo": "mini_ash_sac_lo.glb"
+    },
+    "ids": [
+     "mob-mini_ash_sac/aimini_ash_sac_hi",
+     "mob-mini_ash_sac/aimini_ash_sac_lo"
+    ],
+    "provenance": "provenance.json",
+    "comment": "小首领烬囊母虫的 AI 生成外观（mini-anim，ash_sac06）的来源记录。源 GLB、概念图都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/creature_rig.py 按 art/ai/mini/ash_sac06.json 生成 mini_ash_sac.glb（高 / 中画质）和 mini_ash_sac_lo.glb（低画质），骨骼：身子 pelvis、头 spine_03、六条腿各两节（leg1–3_l / _r 和 _k），权重是脚本算的（到骨段的距离，不用 UniRig），pack-assets 打进 js/assets/mob-mini_ash_sac.js（aimini_ash_sac_hi / aimini_ash_sac_lo，进灰烬荒原时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。"
+   },
+   "resemblance": "a generic elongated grey-brown grub-like broodmother with six thin legs at the front of its segmented abdomen and glowing orange ember sacs on its back. The prompt names no game or IP; no match seen to a known game creature design."
+  },
+  "bones": {
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "pelvis": [
+    0.0,
+    0.4,
+    -0.2
+   ],
+   "spine_03": [
+    0.0,
+    0.3,
+    0.8
+   ],
+   "leg1_l": [
+    0.42,
+    0.42,
+    0.72
+   ],
+   "leg1_l_k": [
+    0.5307,
+    0.45,
+    0.7392
+   ],
+   "leg1_r": [
+    -0.42,
+    0.42,
+    0.72
+   ],
+   "leg1_r_k": [
+    -0.5329,
+    0.45,
+    0.7441
+   ],
+   "leg2_l": [
+    0.45,
+    0.45,
+    0.45
+   ],
+   "leg2_l_k": [
+    0.5786,
+    0.45,
+    0.4311
+   ],
+   "leg2_r": [
+    -0.45,
+    0.45,
+    0.45
+   ],
+   "leg2_r_k": [
+    -0.5752,
+    0.45,
+    0.4397
+   ],
+   "leg3_l": [
+    0.45,
+    0.45,
+    0.0
+   ],
+   "leg3_l_k": [
+    0.5826,
+    0.5,
+    0.0077
+   ],
+   "leg3_r": [
+    -0.45,
+    0.45,
+    0.0
+   ],
+   "leg3_r_k": [
+    -0.5852,
+    0.5,
+    0.0058
+   ]
+  },
+  "decimate": {
+   "hi": {
+    "target": 2800,
+    "tris": 2800,
+    "ratio": 0.046668,
+    "source_tris": 59998
+   },
+   "lo": {
+    "target": 1900,
+    "tris": 1898,
+    "ratio": 0.031668,
+    "source_tris": 59998
+   }
+  },
+  "glow": {
+   "hi": {
+    "faces": 301,
+    "per_rule": [
+     301
+    ]
+   },
+   "lo": {
+    "faces": 196,
+    "per_rule": [
+     196
+    ]
+   }
+  }
+ },
+ "outputs": {
+  "mini_ash_sac.glb": "4f32e95d69efe8e132384ee1504cc69fe8969ad1cb559e762fb45f7d8cf7aed6",
+  "mini_ash_sac_lo.glb": "4befaaf8d0143ca9daeb0fa771a10bc553fc76c44ab8b98b996afe857731d804"
+ },
+ "resemblance": "a generic elongated grey-brown grub-like broodmother with six thin legs at the front of its segmented abdomen and glowing orange ember sacs on its back. The prompt names no game or IP; no match seen to a known game creature design.",
+ "not_committed_note": "概念图 concept.png、源 GLB、UniRig 的权重 GLB 只在私有的 cinder-ai-src 里",
+ "ids": [
+  "mob-mini_ash_sac/aimini_ash_sac_hi",
+  "mob-mini_ash_sac/aimini_ash_sac_lo"
+ ]
+}

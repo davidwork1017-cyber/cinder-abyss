@@ -10110,16 +10110,19 @@
     deep: 0x0c0810, deepRim: 0x150f1b, // 深渊底：中间、靠崖壁一侧
     core: 0xffd08a, mid: 0xff7a2a, edge: 0xc8341c, // 余烬：芯 / 中 / 边
     crystal: 0xff6a2a, // 岩壁上的晶簇改成闷烧的余烬橙（原来是区域强调色的正红）
+    spark: '#ffb060', spark2: '#c8441c', // 深渊底零星的火星点（亮 / 暗两种）
   };
   const ABYSS_DEEP = 7.2; // 深渊底的深度（只是视觉）
   // 深渊底：整个网格范围一张平面，贴图按材质网格烘：虚空处暗紫，沿深渊中线一道发亮的熔岩缝（远处被雾压暗），零星的火星点
   const DEEP_VIA_DATA = /Apple/.test(navigator.vendor || ''); // WebKit 内核（navigator.vendor 是 Apple）：深渊底贴图传像素，见下
-  // asCanvas：测试用，true = 传画布、false = 传像素（用来逐像素比）；不传就按内核选
-  function abyssDeepTex(zone, asCanvas) {
+  // asCanvas：测试用，true = 传画布、false = 传像素（用来逐像素比）；不传就按内核选。
+  // P：配色（p2-rift：坠星裂谷的星裂借这一套画法，换成自己的颜色）；不传 = ABYSS_PAL，烬渊一点不变
+  function abyssDeepTex(zone, asCanvas, P) {
+    P = P || ABYSS_PAL;
     // 1 m 一个像素（深渊底在雾里，0.5 m 的精度看不出来，烘贴图的时间少四分之三）；S = 每个 0.5 m 小格占几个像素
     const m = zone.map, mat = matGrid(m), w = m.mx, h = m.mz, S = 0.5, cw = Math.ceil(w * S), ch = Math.ceil(h * S);
     const c = makeCanvas(cw, ch), g = c.getContext('2d'), im = g.createImageData(cw, ch), d = im.data;
-    const a = new T.Color(ABYSS_PAL.deep), b = new T.Color(ABYSS_PAL.deepRim); // 画布按 sRGB 写（贴图标成 SRGBColorSpace）
+    const a = new T.Color(P.deep), b = new T.Color(P.deepRim); // 画布按 sRGB 写（贴图标成 SRGBColorSpace）
     for (let j = 0; j < ch; j++) {
       for (let i = 0; i < cw; i++) {
         const x = m.x0 + (i / S) * m.h2, z = m.z0 + (j / S) * m.h2, sd = gridAt(m, m.sd, x, z);
@@ -10140,7 +10143,7 @@
       g.lineCap = 'round';
       g.lineJoin = 'round';
       g.setLineDash([10 * S, 16 * S]); // 断续的几段，不是一条贯穿全区的亮线
-      for (const [col, wd, al] of [[ABYSS_PAL.edge, 5, 0.14], [ABYSS_PAL.mid, 2, 0.3], [ABYSS_PAL.core, 0.8, 0.45]]) {
+      for (const [col, wd, al] of [[P.edge, 5, 0.14], [P.mid, 2, 0.3], [P.core, 0.8, 0.45]]) {
         g.strokeStyle = '#' + col.toString(16).padStart(6, '0');
         g.globalAlpha = al;
         g.lineWidth = wd * S;
@@ -10156,7 +10159,7 @@
     for (let k = 0; k < 260; k++) {
       const i = Math.floor(rr() * w), j = Math.floor(rr() * h);
       if (mat[j * w + i] !== MAT.VOID) continue;
-      g.fillStyle = rr() < 0.3 ? '#ffb060' : '#c8441c';
+      g.fillStyle = rr() < 0.3 ? P.spark : P.spark2;
       g.globalAlpha = 0.35 + rr() * 0.5;
       g.fillRect(Math.floor(i * S), Math.floor(j * S), 1, 1);
     }
@@ -10197,8 +10200,8 @@
     out.via = DEEP_VIA_DATA ? 'data' : 'canvas';
     return out;
   };
-  function deepMat(zone) {
-    const m = own(new T.MeshBasicMaterial({ map: abyssDeepTex(zone) }));
+  function deepMat(zone, P) {
+    const m = own(new T.MeshBasicMaterial({ map: abyssDeepTex(zone, undefined, P) }));
     m.defines = { DECODE_VIDEO_TEXTURE: '' }; // 内置材质的构造参数里不收 defines（setValues 会跳过），建好以后再设
     return m;
   }
@@ -10309,10 +10312,11 @@
   }
   // 崖面：沿外侧是虚空的边往下挂一圈岩面（受光的卡通材质，竖向渐暗，几层横向的凹凸像岩层），桥的两侧不挂（桥是薄的）。
   // 本区自己的工具：共用的 cliffBand 是不受光的一整片，而且会在桥下挂出一面黑墙
-  function abyssCliff(zone, ctx, onBridge) {
+  function abyssCliff(zone, ctx, onBridge, P) {
+    P = P || ABYSS_PAL; // p2-rift：配色（见 abyssDeepTex）
     // [y, 往外凸多少, 颜色]：zones-polish 在崖口上面加了一道石唇（前两行，平铺在路面上 0.03 m，往里 0.45 m），
     // 崖面从石唇下沿起往下更快地压暗（原来是 [0,0] [-0.9] [-2.6] [-深] 四行、按 t^0.7 渐暗，一大片暗红紫的斜面看不出深）
-    const top = new T.Color(ABYSS_PAL.cliffTop), bot = new T.Color(ABYSS_PAL.cliffBot), lipC = new T.Color(ABYSS_PAL.lip), lipE = new T.Color(ABYSS_PAL.lipEdge);
+    const top = new T.Color(P.cliffTop), bot = new T.Color(P.cliffBot), lipC = new T.Color(P.lip), lipE = new T.Color(P.lipEdge);
     const rows = [[0.03, -0.45, lipC], [0.03, 0.04, lipE], [-0.32, 0.16, top], [-0.9, 0.35, top.clone().lerp(bot, 0.45)], [-2.6, -0.2, top.clone().lerp(bot, 0.85)], [-ABYSS_DEEP, 0.5, bot]];
     const pos = [], col = [], idx = [];
     const isBridge = onBridge || ((x, z) => {
@@ -11271,6 +11275,233 @@
       riftIsleFrame(st.isles, st.t);
     },
   };
+  // ---- 开放式地图（p2-rift：坑沿 / 晶簇谷 / 坑底，生成器在 openmap.js，配置在 data.js 的 G.OPEN_ZONES.rift）----
+  // 星裂（屏障 void）借烬渊的画法（崖面带、岩顶挖洞、深渊底，abyssCliff / abyssPlateau / deepMat），换成本区的配色：
+  // 崖面墨绿、深处近黑的青，沿裂缝的中线一道断续的星辉（电光青），零星的白点像落进去的星屑
+  const RIFT_CHASM = {
+    cliffTop: RIFT_PAL.cliffTop, cliffBot: RIFT_PAL.cliffBot, lip: RIFT_PAL.cliffLip, lipEdge: 0x5f8278,
+    deep: RIFT_PAL.abyss, deepRim: 0x0c1c20, edge: 0x2a8a9a, mid: RIFT_PAL.glow, core: RIFT_PAL.star,
+    spark: '#bffcff', spark2: '#3a9aa8', stone: 0x4a5a58, stoneLo: 0x1c2630,
+  };
+  // openSpec：布局的最后一步（spec 已是游戏坐标）。坑底（首领那一片）的场地里照原来的坑底摆 3 簇水晶（WALL，可当掩体，
+  // 离场地中心 13 m、避开门的方向、每 120° 一簇；和原来的布局同一套尺寸），首领战的场地和原来等价
+  function riftOpenSpec(spec, R) {
+    const A = spec.arena, K = RIFT_G, D = Math.PI / 180;
+    if (spec.exit || !A || !A.door) return true;
+    const ph2 = Math.atan2(A.door.x - A.x, A.door.z - A.z);
+    for (let k = 0; k < 3; k++) {
+      const ph = ph2 + (60 + 120 * k + (R() * 24 - 12)) * D, r = K.crystal[0] + R() * (K.crystal[1] - K.crystal[0]);
+      const x = A.x + Math.sin(ph) * K.crystalR, z = A.z + Math.cos(ph) * K.crystalR;
+      spec.cuts.push({ prim: { t: 'circle', x, z, r }, mat: MAT.WALL });
+      spec.feats.push({ kind: 'crystal', x, z, s: r });
+    }
+    return true;
+  }
+  // 地标（openmap.js 的 landmark 在这一区换成本区的样子，碰撞照旧在布局里）：spire（首领场地后面）→ 一根斜插的巨大星骸晶柱；
+  // tower（岩台上）→ 半埋在陨坑里的陨石，上面戳出几根晶刺；tree（岩台上）→ 一大簇往外张的水晶；arch（关口 / 出口）→ 两根斜靠的晶柱夹着一块横着的碎晶
+  const riftLmGeo = (type) =>
+    geo('rift/open/lm/' + type, () => {
+      const G1 = 0x8fc8bc, G2 = 0x4f7a72, S = RIFT_PAL.meteor, P = [];
+      if (type === 'spire') {
+        P.push([gOct(1), G1, 0, 9, 0, 0.12, 0.4, 0.08, 2.4, 10, 2.4], [gOct(1), G2, 2.4, 5, 0.8, 0, 0.2, -0.35, 1.4, 5.6, 1.4], [gOct(1), G1, -2.2, 4, -0.6, 0.2, 1.1, 0.4, 1.2, 4.6, 1.2]);
+        P.push([gIco(3.2, 0), S, 0.3, 0.4, 0.4, 0.3, 0.2, 0, 1.3, 0.55, 1.2], [gIco(1.6, 0), S, -2.6, 0.3, 1.4, 0, 0.6, 0.2, 1, 0.6, 1]);
+      } else if (type === 'arch') {
+        for (const sx of [-1, 1]) P.push([gOct(1), G1, sx * 4.6, 5, 0, 0, sx * 0.3, sx * 0.16, 1.3, 5.6, 1.3], [gIco(1.5, 0), S, sx * 5.0, 0.3, 0, 0.2, sx, 0, 1.2, 0.55, 1.2]);
+        P.push([gOct(1), G2, -0.4, 10, 0, 0, 0, Math.PI / 2 + 0.08, 1.0, 5.4, 1.0]);
+      } else if (type === 'tower') {
+        P.push([gIco(4.4, 1), S, 0, 1.6, 0, 0.3, 0.5, 0.2, 1.1, 0.8, 1], [gIco(2.2, 0), RIFT_PAL.meteorTop, 1.6, 4.0, 0.8, 0.4, 0.1, 0, 1, 0.7, 1]);
+        P.push([gOct(1), G1, -1.2, 6, 0.6, 0.3, 0, 0.35, 0.8, 3.6, 0.8], [gOct(1), G2, 2.4, 5.2, -1.1, -0.2, 0, -0.5, 0.6, 2.8, 0.6], [gOct(1), G1, 0.4, 6.4, -1.8, -0.5, 0, 0.1, 0.5, 2.4, 0.5]);
+      } else {
+        const L = [[0, 6.5, 0, 0, 0, 1.6, 6.5], [2.8, 4.6, 0.6, 0.15, -0.5, 1.1, 4.8], [-2.6, 4.2, 0.9, 0.1, 0.55, 1.0, 4.4], [0.8, 3.8, -2.6, -0.5, -0.1, 0.9, 4.0], [-1.0, 3.2, 2.4, 0.45, 0.2, 0.8, 3.4]];
+        for (const [x, y, z, rx, rz, w, h] of L) P.push([gOct(1), w > 1.2 ? G1 : G2, x, y, z, rx, 0, rz, w, h, w]);
+        P.push([gIco(2.6, 0), S, 0, 0.3, 0, 0.2, 0.3, 0, 1.4, 0.5, 1.4]);
+      }
+      return toonGradient(bake('rift/open/lm0/' + type, P).clone(), { bottom: RIFT_PAL.meteorBot, top: 0xffffff, y0: 0, y1: type === 'spire' ? 18 : 10 });
+    });
+  // 水晶墙的一簇（高 1、底在 y = 0）：一根主晶柱 + 两根斜出的小柱，墨绿到青的琉璃（不发光：整道墙都发光就和特效抢最亮，只在柱头零星点几颗发光的小晶）
+  const riftShardGeo = () =>
+    geo('rift/open/shard1', () => toonGradient(bake('rift/open/shard1', [
+      [gOct(1), 0x40685f, 0, 0.5, 0, 0.05, 0, 0.04, 0.3, 0.5, 0.3],
+      [gOct(1), 0x2c4e48, 0.26, 0.3, 0.06, 0.1, 0.5, -0.42, 0.18, 0.32, 0.18],
+      [gOct(1), 0x355c57, -0.22, 0.26, -0.1, -0.15, 1.2, 0.46, 0.16, 0.28, 0.16],
+    ]).clone(), { bottom: 0x1a2a34, top: 0xffffff, y0: 0, y1: 1 }));
+  // 倒下的星骸碑（openmap.js 的 wall / chimney：0.9 m 厚的矮墙）：一块横躺的石板，顶上一道发光的符线
+  const riftSlabGeo = () => geo('rift/open/slab', () => toonGradient(bake('rift/open/slab0', [[gBox(1, 1, 1), 0x3a4c4a, 0, 0, 0]]).clone(), { bottom: RIFT_PAL.meteorBot, top: 0xffffff, y0: -0.5, y1: 0.5 }));
+  // openDress：原来的 riftDress 只认原来的坑形布局（没有 feat pit 就什么也不画），开放图用这一份：
+  // ① 星裂（feat chasm，屏障 void）：崖面带、岩顶挖洞、深渊底（烬渊的画法，本区的配色）+ 石桥；
+  // ② 水晶墙（feat xwall，屏障 crystal / crystalgate，WALL）：沿线两排晶柱 + 脚下的陨石块；岩脊（feat ridge，ROCK）上零星的晶刺；
+  // ③ 小件：tree → 一簇水晶，trunk → 一块陨石，wall / chimney → 倒下的星骸碑；坑底场地里的 3 簇水晶（feat crystal）；
+  // ④ 岩台格：大的画成陨坑（一圈碎石的坑沿 + 发亮的坑沿环 + 坑心几根晶刺），岩台上的地标换成本区的；
+  // ⑤ 坑底（首领那一片）：场地门口一段台阶贴花（往下走进坑底），越往场地中心地面越暗
+  function riftOpenDress(zone, ctx) {
+    const feats = zone.feats || [], low = ctx.low, out = {}, sp = zone.spec || {};
+    const rr = mulberry32(((zone.vseed >>> 0) ^ 0x72696674) >>> 0), r = (a, b) => a + (b - a) * rr();
+    const rocks = [], crys = [], glows = [], parts = [], shards = [];
+    const crystal = (x, z, h, w, lean, ang) => crys.push(x, h * 0.42, z, Math.cos(ang) * lean, r(0, TAU), -Math.sin(ang) * lean, w, h, w, 1);
+    const rock = (x, z, s, k) => rocks.push(x, s * 0.18, z, r(-0.25, 0.25), r(0, TAU), r(-0.25, 0.25), s, s * r(0.7, 0.9), s, k || r(0.85, 1.05));
+    // ① 星裂
+    const bridges = [];
+    for (const f of feats) {
+      if (f.kind !== 'bridge') continue;
+      const dx = (Math.sin(f.ang) * f.len) / 2, dz = (Math.cos(f.ang) * f.len) / 2;
+      bridges.push({ pts: [[f.x - dx, f.z - dz], [f.x + dx, f.z + dz]], w: f.w });
+    }
+    if (feats.some((f) => f.kind === 'chasm')) {
+      const onBridge = (x, z) =>
+        bridges.some((b) => {
+          const a = b.pts[0], c = b.pts[1], ex = c[0] - a[0], ez = c[1] - a[1], l2 = ex * ex + ez * ez || 1, t = ((x - a[0]) * ex + (z - a[1]) * ez) / l2;
+          return t > -0.02 && t < 1.02 && Math.abs((x - a[0]) * ez - (z - a[1]) * ex) / Math.sqrt(l2) < b.w / 2 + 0.35;
+        });
+      if (ctx.ground) out.moved = abyssEdgeGround(zone, ctx.ground, ctx.sd);
+      if (ctx.voidMesh) {
+        const old = ctx.voidMesh.geometry;
+        ctx.voidMesh.geometry = abyssPlateau(zone, ctx.hd, old, false);
+        old.dispose();
+      }
+      out.cliff = abyssCliff(zone, ctx, onBridge, RIFT_CHASM);
+      const m = zone.map, w = (m.mx - 1) * m.h2, h = (m.mz - 1) * m.h2;
+      const pg = own(new T.PlaneGeometry(w, h).rotateX(-Math.PI / 2));
+      const uv = pg.attributes.uv;
+      for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - uv.getY(i));
+      pg.translate(m.x0 + w / 2, -ABYSS_DEEP, m.z0 + h / 2);
+      const deep = new T.Mesh(pg, deepMat(zone, RIFT_CHASM));
+      deep.frustumCulled = false;
+      ctx.group.add(deep);
+      out.deep = deep;
+      // 石桥：每 1.5 m 一块厚石板，两侧一溜矮护栏石（同烬渊的桥，本区的冷青灰）
+      const slabs = [];
+      for (const b of bridges) {
+        const a = b.pts[0], c = b.pts[1], dx = c[0] - a[0], dz = c[1] - a[1], L = Math.hypot(dx, dz), ang = Math.atan2(dx, dz), ux = dx / L, uz = dz / L, n = Math.max(2, Math.round(L / 1.5));
+        for (let k = 0; k < n; k++) {
+          const t = (k + 0.5) / n, x = a[0] + dx * t, z = a[1] + dz * t;
+          slabs.push(x, -0.42, z, r(-0.012, 0.012), ang + r(-0.02, 0.02), r(-0.015, 0.015), b.w * r(0.98, 1.02), 0.9, (L / n) * 0.97, r(0.8, 0.98));
+          if (k > 0 && k < n - 1) for (const s of [-1, 1]) slabs.push(x - uz * s * (b.w * 0.5 - 0.18), 0.12, z + ux * s * (b.w * 0.5 - 0.18), 0, ang + r(-0.1, 0.1), 0, 0.34, 0.36, 0.7, r(0.75, 0.95));
+        }
+      }
+      const stoneMat = own(makeToonMat({ color: RIFT_CHASM.stone, brush: 0.16, vertexColors: false, grad: [RIFT_CHASM.stoneLo, 0xffffff, -0.9, 0.05] }));
+      if (slabs.length) out.bridges = ctx.instanced(gBox(1, 1, 1), stoneMat, slabs, true, new T.Color(1, 1, 1));
+    }
+    // ② 水晶墙、岩脊
+    const isMat = (x, z, M) => W.matAt(x, z) === M;
+    for (const f of feats) {
+      if (f.kind !== 'xwall' && f.kind !== 'ridge') continue;
+      const wall = f.kind === 'xwall', P = f.pts, step = wall ? (low ? 2.0 : 1.5) : 2.4;
+      for (let i = 0; i + 1 < P.length; i++) {
+        const a = P[i], b = P[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]), hw = !wall ? 1.6 : Array.isArray(f.hw) ? f.hw[i] || 2 : f.hw || 2; // 屏障线的 hw 是每个点一个数
+        if (L < 1e-3) continue;
+        const ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L;
+        for (let s = r(0, step); s < L; s += step) {
+          // 水晶墙：每一步摆前后两排（墙宽的两侧各一根，错开），墙才有 4 m 厚的样子；岩脊只一排
+          for (let k = 0; k < (wall ? 2 : 1); k++) {
+            const o = wall ? (k ? 1 : -1) * r(0.2, 0.6) * hw : r(-hw, hw) * 0.55, sk = wall ? s + (k ? step * 0.5 : 0) : s;
+            const x = a[0] + ux * sk - uz * o, z = a[1] + uz * sk + ux * o;
+            if (!isMat(x, z, wall ? MAT.WALL : MAT.ROCK) || ctx.sd(x, z) > -0.35) continue;
+            const lk = ctx.lowK(x, z);
+            if (wall) {
+              const h = r(2.8, 4.6) * (k ? 0.8 : 1) * (lk < 1 ? 0.55 : 1), sw = r(2.6, 3.6);
+              shards.push(x, -0.1, z, r(-0.12, 0.12), r(0, TAU), r(-0.12, 0.12), sw, h, sw, r(0.8, 1.05));
+              if (rr() < 0.14) crystal(x + r(-0.3, 0.3), z + r(-0.3, 0.3), r(0.5, 0.8), 0.1, r(0.2, 0.5), r(0, TAU));
+              if (rr() < 0.25) rock(x + r(-0.9, 0.9), z + r(-0.9, 0.9), r(0.6, 1.0), r(0.6, 0.8));
+            } else if (rr() < 0.6) shards.push(x, -0.1, z, r(-0.2, 0.2), r(0, TAU), r(-0.2, 0.2), r(1.0, 1.5), r(1.0, 2.2) * (lk < 1 ? 0.55 : 1), r(1.0, 1.5), r(0.75, 0.95));
+          }
+        }
+      }
+    }
+    // ③ 小件
+    for (const f of feats) {
+      if (f.kind === 'tree') {
+        const n = low ? 3 : 5, a0 = r(0, TAU);
+        for (let k = 0; k < n; k++) {
+          const a = a0 + (k / n) * TAU + r(-0.3, 0.3), d = k === 0 ? 0 : r(0.35, 0.8);
+          crystal(f.x + Math.sin(a) * d, f.z + Math.cos(a) * d, k === 0 ? r(2.4, 3.2) : r(1.1, 2.0), k === 0 ? 0.36 : r(0.18, 0.28), k === 0 ? 0.06 : r(0.3, 0.6), a);
+        }
+        if (!low) glows.push(f.x, 0.05, f.z, 0, 0, 0, 2.4, 1, 2.4, 1);
+      } else if (f.kind === 'trunk') {
+        rock(f.x, f.z, f.r * 1.35);
+        crystal(f.x + r(-0.3, 0.3), f.z + r(-0.3, 0.3), r(0.6, 1.1), r(0.12, 0.18), r(0.3, 0.6), r(0, TAU));
+      } else if (f.kind === 'wall' || f.kind === 'chimney') {
+        const L2 = (f.hz || 1) * 2, th = (f.hx || 0.45) * 2, ux = Math.sin(f.ang), uz = Math.cos(f.ang), tilt = r(-0.08, 0.08);
+        parts.push([riftSlabGeo(), f.x, 0.32, f.z, tilt, f.ang + r(-0.04, 0.04), r(-0.05, 0.05), th * 1.05, 0.7, L2 * 0.97, r(0.8, 1.0)]);
+        for (let k = 0; k < 2; k++) {
+          const al = (k ? 1 : -1) * L2 * r(0.15, 0.35);
+          crys.push(f.x + ux * al, 0.7, f.z + uz * al, HALF_PI, f.ang, 0, 0.06, L2 * r(0.18, 0.3), 0.06, 1);
+        }
+        if (rr() < 0.6) rock(f.x + ux * (L2 / 2 + 0.5) + r(-0.4, 0.4), f.z + uz * (L2 / 2 + 0.5) + r(-0.4, 0.4), r(0.35, 0.6));
+      } else if (f.kind === 'crystal') {
+        const n = low ? 4 : 6;
+        for (let k = 0; k < n; k++) {
+          const a = (k / n) * TAU + r(-0.4, 0.4), d = k === 0 ? 0 : f.s * r(0.3, 0.75);
+          crystal(f.x + Math.sin(a) * d, f.z + Math.cos(a) * d, (k === 0 ? 2.8 : r(1.2, 2.2)) * (0.9 + f.s * 0.2), k === 0 ? 0.42 : r(0.22, 0.34), k === 0 ? 0.05 : r(0.2, 0.5), a);
+        }
+        glows.push(f.x, 0.05, f.z, 0, 0, 0, 3.4, 1, 3.4, 1);
+      } else if (f.kind === 'landmark') {
+        parts.push([riftLmGeo(f.type), f.x, 0, f.z, 0, f.type === 'arch' ? f.ang : r(0, TAU), 0, 1, 1, 1, 1]);
+      }
+    }
+    // ④ 陨坑：岩台格（离路 ≥ 7 m 的那些）画一圈碎石的坑沿、一圈发亮的坑沿环、坑心几根晶刺；岩台上立着陨石地标的那一格坑沿围着陨石
+    const craters = [];
+    const cells = (sp.open && sp.open.cells) || [];
+    for (const c of cells) {
+      if (c.kind !== 'mesa' || !c.P || c.P.length < 3) continue;
+      let cx = 0, cz = 0;
+      for (const p of c.P) (cx += p[0]), (cz += p[1]);
+      (cx /= c.P.length), (cz /= c.P.length);
+      const e = -ctx.sd(cx, cz);
+      if (e < 7) continue;
+      const rc = Math.min(9, (e - 2) * 0.8), lm = feats.find((f) => f.kind === 'landmark' && Math.hypot(f.x - cx, f.z - cz) < rc);
+      if (lm && lm.type !== 'tower') continue;
+      const n = Math.round(rc * (low ? 1.0 : 1.6));
+      for (let k = 0; k < n; k++) {
+        const a = (k / n) * TAU + r(-0.15, 0.15), d = rc * r(0.92, 1.08);
+        rock(cx + Math.sin(a) * d, cz + Math.cos(a) * d, r(0.6, 1.2) * Math.min(1.3, rc / 6), r(0.7, 0.9));
+      }
+      craters.push(cx, 0.035, cz, 0, r(0, TAU), 0, rc * 1.05, 1, rc * 1.05, 1);
+      if (!lm) for (let k = 0; k < (low ? 2 : 3); k++) crystal(cx + r(-1.2, 1.2), cz + r(-1.2, 1.2), r(0.9, 1.8), r(0.16, 0.26), r(0.2, 0.5), r(0, TAU));
+    }
+    // ⑤ 坑底（首领那一片）
+    const A = sp.arena;
+    if (A && !sp.exit) {
+      const ground = ctx.ground;
+      if (ground) {
+        const pa = ground.geometry.attributes.position, ca = ground.geometry.attributes.color, R0 = A.r + 10;
+        if (ca) {
+          for (let i = 0; i < pa.count; i++) {
+            const d = Math.hypot(pa.getX(i) - A.x, pa.getZ(i) - A.z);
+            if (d > R0) continue;
+            const k = 0.82 + 0.18 * smooth01((d - 4) / (R0 - 4));
+            ca.setXYZ(i, ca.getX(i) * k, ca.getY(i) * k, ca.getZ(i) * (0.96 + 0.04 * k));
+          }
+          ca.needsUpdate = true;
+        }
+      }
+      const dx = A.door.x - A.x, dz = A.door.z - A.z, l = Math.hypot(dx, dz) || 1;
+      out.stairs = ctx.gfx.stairDecal([{ x: A.x + (dx / l) * (A.r + 0.5), z: A.z + (dz / l) * (A.r + 0.5), ang: Math.atan2(dx, dz), w: 6.4 }], { color: 0x2c3e40 });
+    }
+    const rockMat = own(makeToonMat({ flat: true, brush: 0.16, brushScale: 0.5 }));
+    out.rocks = ctx.instanced(riftMeteorGeo(), rockMat, rocks, true, new T.Color(1, 1, 1));
+    out.crys = ctx.instanced(gOct(1), ctx.mats.crystal, crys, false, null);
+    if (shards.length) out.shards = ctx.instanced(riftShardGeo(), own(makeToonMat({ flat: true, brush: 0.12, brushScale: 0.5, emissive: 0x5ef0e0, emissiveIntensity: 0.035 })), shards, true, new T.Color(1, 1, 1));
+    if (glows.length) {
+      out.glows = ctx.instanced(gQuad(), ctx.mats.glow, glows, false, null);
+      if (out.glows) out.glows.renderOrder = 1;
+    }
+    if (craters.length) {
+      const crMat = own(new T.MeshBasicMaterial({ map: craterTex(), color: lin(RIFT_PAL.spark), transparent: true, opacity: 0.35, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false }));
+      out.craters = ctx.instanced(gQuad(), crMat, craters, false, null);
+      if (out.craters) out.craters.renderOrder = 1;
+    }
+    if (parts.length) {
+      const m = new T.Mesh(ashMerge(parts), own(makeToonMat({ brush: 0.14, brushScale: 0.6, soft: 0.1 })));
+      m.castShadow = m.receiveShadow = true;
+      m.name = 'riftProps';
+      ctx.group.add(m);
+      out.props = m;
+    }
+    return out;
+  }
+  ZONE_TERRAIN.rift.openSpec = riftOpenSpec;
+  ZONE_TERRAIN.rift.openDress = riftOpenDress;
+  ZONE_TERRAIN.rift.openOwn = { landmark: true };
   // ===== 区域地形：rift 结束 =====
 
   // ===== 区域地形：crown（余烛殿，熄烛者的场地，D5）—— pinnacle 只改这一节 =====
@@ -13903,6 +14134,9 @@
     ent.clock += sdt;
     const t = ent.clock;
     ent.mv += ((moving ? 1 : 0) - ent.mv) * Math.min(1, sdt * 10);
+    // mini-anim：步态按身体的比例走。精英（×1.35）、小首领（size）的身子放大了，腿一步迈得更远，
+    // 每米的步数要跟着少（按 ent.k 折算回原始骨架的米数）；不然脚在着地段也跟着身子往前滑（只动画面）
+    if (ent.k > 0 && ent.k !== 1) dist /= ent.k;
     if (moving && sdt > 0) {
       ent.walk += dist * rig.stride * (ent.back ? -1 : 1); // 倒退时步态反着走
       ent.spd += (dist / sdt - ent.spd) * Math.min(1, sdt * 10);
@@ -14134,7 +14368,7 @@
   // 某个动作按默认时长播放时，从第一帧到「命中帧」要多少秒（没有这个动作返回 0）。
   // 敌人的出手动作据此提前开始播，让命中帧落在伤害结算的那一刻。
   W.clipLead = function (ent, name) {
-    const c = ent && !ent.removed && ent.rig.clips[name];
+    const c = ent && !ent.removed && ((ent.gearClips && ent.gearClips[name]) || ent.rig.clips[name]); // gearClips：这只换掉的同名动作（武器动作）
     return c ? c.k0 * c.dur : 0;
   };
   // 受击反应：ang 是这一击行进的方向（世界朝向角），strength 约 0.5（轻）~ 2（终结技）
@@ -16159,6 +16393,34 @@
     // 灯笼按发光遮罩发光。npc：不是怪，不进 W.mobKinds（怪表 / 新怪测试只管怪），区里掷出拾烬客时才要包（game.js makeEnc）
     trader: { pack: 'mob-trader', rig: 'husk', height: 2.5, glow: 0.7, npc: true, double: true }, // double：兜帽口、腰带是单层的布，切件的口补不严（art/budgets.json 的 mob.double）
   };
+  // mini-anim：小首领自己的 AI 外观（G.MINI_BOSS[id].model = 这里的键，约定 mini_<id>）。和上面的新怪同一套：各自一个 mob-mini_<id> 包、
+  // 按需加载（进它那一区就要，见 defMobKinds）、按画质挑档（ai<键>_hi / _lo）、包到了闲着的时候原地换。
+  // 和新怪不同：包没到时先借本体（base，模拟用的那种怪）的外观，不借游魂；模拟仍按 base 走（G.spawnMob 的 opts.look 只换外观）。
+  // rig：骨架家族 husk（游魂的 41 根标准骨骼、人形动作，含 cast_w / cast）/ creature / sentry（这两种的关节和动作各自写在 MINI_RIG[键]，导入时加）。
+  // 其余同 AI_MOB：height 模型身高、glow 发光面强度、eye 眼睛（husk）、glowHex、double
+  const MINI_MOB = {
+    // 炉心督工：魁梧的炉工头，铁围裙胸口一格炉栅（炭火发光），右手拖着长柄锻锤（锤子整件跟着右手）
+    mini_ash_smith: { pack: 'mob-mini_ash_smith', rig: 'husk', base: 'brute', height: 2.3, glow: 1.4 },
+    // 守枢人：石身铜箍的魁梧守卫，胸口一个蓝色圆口（发光），左前臂铜套下挂钩和铁链（整件跟着左手）
+    mini_storm_keeper: { pack: 'mob-mini_storm_keeper', rig: 'husk', base: 'brute', height: 2.3, glow: 1.3, glowHex: 0x6fd8ff },
+    // 渊口看守：枪灰重甲、角盔、暗红腰布，甲缝里的余烬发光；右手一面塔盾（整件跟着右手）
+    mini_abyss_warden: { pack: 'mob-mini_abyss_warden', rig: 'husk', base: 'abyssguard', height: 2.35, glow: 1.2, double: true },
+    // 灰焰祭司：高瘦的灰袍祭司，骨白面具，右手一根顶着火盆的长杖（杖整件跟着右手，火盆里的火发光）；袍子下摆单层
+    mini_ash_oath: { pack: 'mob-mini_ash_oath', rig: 'husk', base: 'emberthrower', height: 2.0, glow: 1.4, eye: [0.03, 0.03, 0.13], double: true },
+    // 影焰祭：兜帽长袍、没有腿（下摆收成一个尖，腿骨带着两半下摆摆），胸口余烬和兜帽里两点眼光按发光遮罩发光
+    mini_abyss_flame: { pack: 'mob-mini_abyss_flame', rig: 'husk', base: 'phaser', height: 2.1, glow: 1.4, double: true },
+    // 溺骨船夫：兜帽破斗篷的摆渡亡灵，骨面具，右手一根顶着铁钩和短链的长杆（杆整件跟着右手），腰间一盏冷青色的灯笼（跟着骨盆，玻璃发光）
+    mini_frost_ferry: { pack: 'mob-mini_frost_ferry', rig: 'husk', base: 'drownbone', height: 2.2, glow: 1.3, glowHex: 0x7fe6ff, double: true },
+    // 沼母：锈红甲壳的蟹形六足，背上驮着一个冰茧（茧前一只冰晶眼）；不发光（creature_rig.py 的脚本权重，见 motherRig）
+    mini_frost_mother: { pack: 'mob-mini_frost_mother', rig: 'creature', base: 'spitter', height: 1.25, glow: 0 },
+    mini_ash_sac: { pack: 'mob-mini_ash_sac', rig: 'creature', base: 'bomber', height: 0.8, glow: 1.3 },
+    mini_frost_toad: { pack: 'mob-mini_frost_toad', rig: 'creature', base: 'icetoad', height: 1.6, glow: 0 },
+    mini_storm_alpha: { pack: 'mob-mini_storm_alpha', rig: 'creature', base: 'stormhyena', height: 2.1, glow: 0.6, glowHex: 0x6fa8ff }, // 晶冠固定青蓝（不跟区域元素色，雷色偏白会糊成一团奶白）
+    mini_storm_captain: { pack: 'mob-mini_storm_captain', rig: 'sentry', base: 'bronzesentry', height: 2.0, glow: 1.0, glowHex: 0x6fd8ff },
+  };
+  const MINI_RIG = {}; // creature / sentry 家族：键 → 建骨架的函数（导入模型时加）
+  if (window.CA_MINI_MOB) Object.assign(MINI_MOB, window.CA_MINI_MOB); // 测试用：实验室在载入前塞一条（包里没有这个模型时一直借 base 的外观）
+  for (const k in MINI_MOB) AI_MOB[k] = Object.assign({ mini: true }, MINI_MOB[k]);
   const MOB_OF_MODEL = Object.create(null); // 模型名 → mob 包
   for (const k in AI_MOB) {
     const m = AI_MOB[k];
@@ -16185,12 +16447,23 @@
     glow: (mat) => (mat === 'AIGlow' ? AI_MOB.bronzesentry.glow : 0),
   };
   AI_ENEMY.bronzesentry = {}; // cSpec 按画质挑 aibronzesentry_hi / _lo
+  CSPEC.mini_storm_captain = Object.assign({}, CSPEC.bronzesentry, {
+    model: 'aimini_storm_captain_hi', height: AI_MOB.mini_storm_captain.height,
+    glow: (mat) => (mat === 'AIGlow' ? AI_MOB.mini_storm_captain.glow : 0),
+  });
+  AI_ENEMY.mini_storm_captain = {};
   // 第 2 批：骨骼名就是程序化关节名（creatureRig 按模型的骨骼建同名关节）
+  // mini-anim：沼母（蟹形六足）的腿：名字 → 往外的水平方向（单位化坐标里脚尖的方向，左 = +x）；两组三角步态 A / B
+  const CRAB_LEGS = { leg1_l: [0.41, 0.91, 0], leg2_r: [-1, 0, 0], leg3_l: [0.38, -0.93, 0], leg1_r: [-0.61, 0.79, 1], leg2_l: [1, 0, 1], leg3_r: [-0.47, -0.88, 1] };
   const QUAD_LEGS = { FL: ['upperarm_l', 'lowerarm_l', 'hand_l'], FR: ['upperarm_r', 'lowerarm_r', 'hand_r'], BL: ['thigh_l', 'calf_l', 'foot_l'], BR: ['thigh_r', 'calf_r', 'foot_r'] };
   const CREATURE_BONES = {
     stormhyena: ['pelvis', 'spine_01', 'spine_02', 'neck_01', 'Head', 'tail_01', 'tail_02', 'tail_03'].concat(...Object.values(QUAD_LEGS)),
     icetoad: ['pelvis', 'spine_03', 'Head', 'jaw'].concat(...Object.values(QUAD_LEGS)),
     lavaworm: ['pelvis', 'spine_01', 'spine_02', 'spine_03', 'neck_01', 'Head', 'tail_01', 'tail_02', 'tail_03'],
+    mini_frost_toad: ['pelvis', 'spine_03', 'Head', 'jaw'].concat(...Object.values(QUAD_LEGS)), // 老冰蟾：和冰壳蟾同一套骨骼
+    mini_storm_alpha: ['pelvis', 'spine_01', 'spine_02', 'neck_01', 'Head', 'tail_01', 'tail_02', 'tail_03'].concat(...Object.values(QUAD_LEGS)), // 雷鬣头狼：和雷鬣同一套
+    mini_frost_mother: ['pelvis', 'spine_03'].concat(...Object.keys(CRAB_LEGS).map((L) => [L, L + '_k'])), // 沼母：身子、背上的冰茧、六条腿各两节
+    mini_ash_sac: ['pelvis', 'spine_03'].concat(...Object.keys(CRAB_LEGS).map((L) => [L, L + '_k'])), // 烬囊母虫：身子、头（spine_03）、六条腿各两节，借沼母的骨架和动作
   };
   for (const k in CREATURE_BONES) {
     const bs = CREATURE_BONES[k], pv = {};
@@ -19047,6 +19320,42 @@
       defClip(rig, 'attack', { dur: 0.35, hold: true, fade: 0.04, k0: 0.15, keys: { 'uaL.rx': [0, -0.32, 0.15, -0.1, 1, 0], 'uaR.rx': [0, -0.32, 0.15, -0.1, 1, 0], 'uaL.oz': [0, 0, 0.15, -0.09, 1, 0], 'uaR.oz': [0, 0, 0.15, -0.09, 1, 0], 'head.oy': [0, 0.1, 1, 0], 'chest.oz': [0, 0, 0.15, -0.04, 1, 0] } });
       defClip(rig, 'stagger', { dur: 0.6, loop: true, fade: 0.1, out: 0.2, keys: { 'chest.rz': [0, 0, 0.25, 0.06, 0.75, -0.06, 1, 0] } });
       defClip(rig, 'death', { dur: 0.5, base: 'rest', hold: true, fade: 0.04, keys: { 'root.oy': [0, 0, 1, -0.45], 'chest.rz': [0, 0, 1, 0.3], 'head.oy': [0, 0, 1, -0.25], 'root.s': [0, 1, 1, 0.75] } });
+      // mini-anim：施法（哨兵长往人脚下落雷、甩钩）：蓄力雷晶升高、两门炮朝天；出手雷晶一沉、炮往下一压（接触帧 k0）
+      defClip(rig, 'cast_w', { dur: 0.5, hold: true, fade: 0.08, keys: { 'uaL.rx': [0, 0, 1, -0.6], 'uaR.rx': [0, 0, 1, -0.6], 'head.oy': [0, 0, 1, 0.22], 'chest.oy': [0, 0, 1, -0.04] } });
+      defClip(rig, 'cast', { dur: 0.45, k0: 0.3, fade: 0.04, keys: { 'uaL.rx': [0, -0.6, 0.3, 0.1, 1, 0], 'uaR.rx': [0, -0.6, 0.3, 0.1, 1, 0], 'head.oy': [0, 0.22, 0.3, -0.04, 1, 0], 'chest.oy': [0, -0.04, 0.3, -0.07, 1, 0], 'chest.oz': [0, 0, 0.3, -0.04, 1, 0] } });
+      aliasClip(rig, 'broken', 'stagger');
+      return rig;
+    });
+  }  // mini-anim：哨兵长（刚性的铜壳机关人，prop_rig 切件）：关节、动作和铜壳哨兵一样，只是头不转
+  function captainRig() {
+    if (!mobReady('mini_storm_captain')) return sentryRig();
+    return rigOf('mini_storm_captain', () => {
+      const cs = cSpec('mini_storm_captain');
+      const b = rigBuilder('mini_storm_captain', NB_SMALL, cs);
+      b.j('root', null, 0, 0.3, 0).j('chest', 'root', 0, 0.35, 0).j('head', 'chest', 0, 1.3, 0);
+      b.j('uaL', 'chest', 0.48, 0.98, 0.27).j('uaR', 'chest', -0.48, 0.98, 0.27);
+      const rig = b.build({ height: AI_MOB.mini_storm_captain.height, reach: 0.5, stride: 1, shade: 0.2 });
+      rig.hitJ = [rig.J.chest];
+      // 电弹从雷晶上打出去（出手前在这里聚能，见 enemies.js 的 aiRanged）
+      sock(rig, 'weapon', 'head', 0, 0.3, 0);
+      sock(rig, 'hand', 'head', 0, 0.3, 0);
+      sock(rig, 'head', 'head', 0, 0.45, 0);
+      sock(rig, 'chest', 'chest', 0, 0.55, 0.2);
+      cApply(rig, cs);
+      const H = rig.J.head;
+      rig.loco = function (ent, p, t) {
+        // 哨兵长的头是头盔（不是雷晶）：不转，只左右看一点、上下轻轻一沉
+        p[H + 1] = 0.25 * Math.sin(t * 0.5 + ent.phase);
+        p[H + 4] = 0.015 * Math.sin(t * 2.2 + ent.phase);
+      };
+      // 蓄力：两门炮抬起来、雷晶升起；出手：炮往后一坐（后坐），炮塔一顿；受击的摇晃、倒下和石柱一样（沉下去、歪倒）
+      defClip(rig, 'windup', { dur: 0.55, hold: true, fade: 0.08, keys: { 'uaL.rx': [0, 0, 1, -0.32], 'uaR.rx': [0, 0, 1, -0.32], 'head.oy': [0, 0, 1, 0.1], 'chest.oy': [0, 0, 1, -0.03] } });
+      defClip(rig, 'attack', { dur: 0.35, hold: true, fade: 0.04, k0: 0.15, keys: { 'uaL.rx': [0, -0.32, 0.15, -0.1, 1, 0], 'uaR.rx': [0, -0.32, 0.15, -0.1, 1, 0], 'uaL.oz': [0, 0, 0.15, -0.09, 1, 0], 'uaR.oz': [0, 0, 0.15, -0.09, 1, 0], 'head.oy': [0, 0.1, 1, 0], 'chest.oz': [0, 0, 0.15, -0.04, 1, 0] } });
+      defClip(rig, 'stagger', { dur: 0.6, loop: true, fade: 0.1, out: 0.2, keys: { 'chest.rz': [0, 0, 0.25, 0.06, 0.75, -0.06, 1, 0] } });
+      defClip(rig, 'death', { dur: 0.5, base: 'rest', hold: true, fade: 0.04, keys: { 'root.oy': [0, 0, 1, -0.45], 'chest.rz': [0, 0, 1, 0.3], 'head.oy': [0, 0, 1, -0.25], 'root.s': [0, 1, 1, 0.75] } });
+      // mini-anim：施法（哨兵长往人脚下落雷、甩钩）：蓄力雷晶升高、两门炮朝天；出手雷晶一沉、炮往下一压（接触帧 k0）
+      defClip(rig, 'cast_w', { dur: 0.5, hold: true, fade: 0.08, keys: { 'uaL.rx': [0, 0, 1, -0.6], 'uaR.rx': [0, 0, 1, -0.6], 'head.oy': [0, 0, 1, 0.22], 'chest.oy': [0, 0, 1, -0.04] } });
+      defClip(rig, 'cast', { dur: 0.45, k0: 0.3, fade: 0.04, keys: { 'uaL.rx': [0, -0.6, 0.3, 0.1, 1, 0], 'uaR.rx': [0, -0.6, 0.3, 0.1, 1, 0], 'head.oy': [0, 0.22, 0.3, -0.04, 1, 0], 'chest.oy': [0, -0.04, 0.3, -0.07, 1, 0], 'chest.oz': [0, 0, 0.3, -0.04, 1, 0] } });
       aliasClip(rig, 'broken', 'stagger');
       return rig;
     });
@@ -19081,8 +19390,9 @@
     }
     return out;
   };
-  function hyenaRig() {
-    return creatureRig('stormhyena', chargerRig, quadJoints([0.95, -0.4], { front: 'spine_02' }, [
+  // kind：小首领借这套骨架和动作（MINI_RIG）时传自己的外观键；MOB_RIG 调用时传的是配色（对象）或什么都不传
+  function hyenaRig(kind) {
+    return creatureRig(typeof kind === 'string' ? kind : 'stormhyena', chargerRig, quadJoints([0.95, -0.4], { front: 'spine_02' }, [
       ['neck_01', 'spine_02', 0, 1.0, 0.45], ['Head', 'neck_01', 0, 1.2, 0.65], ['tail_01', 'root', 0, 0.98, -0.5], ['tail_02', 'tail_01', 0, 0.75, -0.7], ['tail_03', 'tail_02', 0, 0.5, -0.82],
     ]), (rig) => {
       rig.hitJ = [rig.J.Head, rig.J.spine_02];
@@ -19112,11 +19422,14 @@
       defClip(rig, 'windup', { dur: 0.3, hold: true, fade: 0.06, keys: { 'root.oy': [0, 0, 1, -0.1], 'root.oz': [0, 0, 1, -0.12], 'spine_02.rx': [0, 0, 1, 0.12], 'neck_01.rx': [0, 0, 1, 0.25], 'Head.rx': [0, 0, 1, -0.15], 'tail_01.rx': [0, -0.2, 1, -0.6], 'thigh_l.rx': [0, 0, 1, -0.3], 'thigh_r.rx': [0, 0, 1, -0.3] } });
       defClip(rig, 'attack', { dur: 0.42, k0: 0.4, fade: 0.04, out: 0.16, keys: { 'root.oz': [0, -0.12, 0.4, 0.45, 1, 0], 'root.oy': [0, -0.1, 0.25, 0.12, 0.5, 0, 1, 0], 'neck_01.rx': [0, 0.25, 0.4, -0.1, 1, 0], 'Head.rx': [0, -0.15, 0.3, -0.35, 0.45, 0.15, 1, 0], 'upperarm_l.rx': [0, 0, 0.3, -0.7, 1, 0], 'upperarm_r.rx': [0, 0, 0.3, -0.7, 1, 0], 'thigh_l.rx': [0, -0.3, 0.35, 0.5, 1, 0], 'thigh_r.rx': [0, -0.3, 0.35, 0.5, 1, 0] } });
       defClip(rig, 'stagger', { dur: 0.6, loop: true, fade: 0.1, out: 0.2, keys: { 'root.rz': [0, 0, 0.25, 0.1, 0.75, -0.1, 1, 0], 'Head.rx': [0, 0.3, 1, 0.3] } });
+      // mini-anim：施法（雷鬣头狼分身 / 往人脚下落雷）：蓄力抬头、尾巴竖起；出手仰头一嚎（接触帧 k0）
+      defClip(rig, 'cast_w', { dur: 0.5, hold: true, fade: 0.08, keys: { 'root.oy': [0, 0, 1, -0.06], 'neck_01.rx': [0, 0, 1, -0.3], 'Head.rx': [0, 0, 1, -0.2], 'tail_01.rx': [0, -0.2, 1, -0.7], 'thigh_l.rx': [0, 0, 1, -0.2], 'thigh_r.rx': [0, 0, 1, -0.2] } });
+      defClip(rig, 'cast', { dur: 0.6, k0: 0.35, fade: 0.04, out: 0.2, keys: { 'root.oy': [0, -0.06, 0.35, 0.08, 1, 0], 'neck_01.rx': [0, -0.3, 0.35, -0.75, 0.7, -0.7, 1, 0], 'Head.rx': [0, -0.2, 0.35, -0.55, 0.7, -0.5, 1, 0], 'tail_01.rx': [0, -0.7, 0.35, -0.9, 1, -0.2], 'upperarm_l.rx': [0, 0, 0.35, -0.35, 1, 0], 'upperarm_r.rx': [0, 0, 0.35, -0.35, 1, 0] } });
       defClip(rig, 'death', { dur: 0.6, base: 'rest', hold: true, fade: 0.05, keys: { 'root.rz': [0, 0, 1, 1.45], 'root.oy': [0, 0, 1, -0.45], 'Head.rx': [0, 0, 1, 0.4], 'tail_01.rx': [0, 0, 1, 0.5] } });
     });
   }
-  function toadRig() {
-    return creatureRig('icetoad', bruteRig, quadJoints([0.6, -0.4], { front: 'spine_03' }, [
+  function toadRig(kind) {
+    return creatureRig(typeof kind === 'string' ? kind : 'icetoad', bruteRig, quadJoints([0.6, -0.4], { front: 'spine_03' }, [
       ['spine_03', 'root', 0, 0.7, 0.1], ['Head', 'spine_03', 0, 1.0, 0.45], ['jaw', 'Head', 0, 0.85, 0.5],
     ], false), (rig) => {
       rig.hitJ = [rig.J.Head, rig.J.spine_03];
@@ -19146,6 +19459,54 @@
       defClip(rig, 'death', { dur: 0.6, base: 'rest', hold: true, fade: 0.05, keys: { 'root.rz': [0, 0, 1, 1.4], 'root.oy': [0, 0, 0.4, 0.25, 1, 0.05], 'jaw.rx': [0, 0, 1, 0.06] } }); // 侧翻倒下（不翻成肚皮朝天：肚皮是一大片浅色）
     });
   }
+  // mini-anim：沼母。六条腿两组三角步态（一组抬起往前划、另一组撑地），腿按各自往外的方向抬；背上的冰茧是「头」（喷吐、立图腾都从茧上出）
+  function motherRig(kind) {
+    const legs = Object.keys(CRAB_LEGS), joints = [['root', null, 0, 0.4, 0], ['spine_03', 'root', 0, 0.75, 0.02]];
+    for (const L of legs) {
+      const [ux, uz] = CRAB_LEGS[L];
+      joints.push([L, 'root', ux * 0.27, 0.37, uz * 0.27], [L + '_k', L, ux * 0.55, 0.35, uz * 0.55]);
+    }
+    return creatureRig(typeof kind === 'string' ? kind : 'mini_frost_mother', spitterRig, joints, (rig) => {
+      rig.hitJ = [rig.J.spine_03, rig.J.root];
+      sock(rig, 'weapon', 'spine_03', 0, 0.05, 0.38);
+      sock(rig, 'hand', 'spine_03', 0, 0.05, 0.38);
+      sock(rig, 'head', 'spine_03', 0, 0.45, 0);
+      sock(rig, 'chest', 'root', 0, 0.15, 0);
+      const J = rig.J;
+      // 一条腿抬起 a 弧度（绕水平的切线轴，脚尖往上）/ 往前划 b 弧度（绕 y）
+      const lift = (p, L, a) => { const [ux, uz] = CRAB_LEGS[L]; p[J[L]] += -a * uz; p[J[L] + 2] += a * ux; };
+      rig.loco = function (ent, p, t) {
+        const mv = ent.mv, w = ent.walk, id = 1 - mv, run = Math.min(1.3, ent.spd / 3.5) * mv;
+        p[J.root + 4] = 0.025 * Math.abs(Math.sin(2 * w)) * run + 0.008 * Math.sin(t * 1.6 + ent.phase) * id;
+        p[J.root + 2] = 0.03 * Math.sin(w) * run;
+        p[J.spine_03 + 1] = 0.05 * Math.sin(t * 0.7 + ent.phase) * id;
+        for (const L of legs) {
+          const ph = w + (CRAB_LEGS[L][2] ? Math.PI : 0), up = Math.max(0, Math.cos(ph));
+          p[J[L] + 1] += 0.28 * Math.sin(ph) * run;
+          lift(p, L, 0.32 * up * run);
+          p[J[L + '_k'] + 2] -= 0.12 * up * run * Math.sign(CRAB_LEGS[L][0] || 1);
+        }
+      };
+      const legKeys = (front, mid, back) => {
+        const k = {};
+        for (const L of legs) {
+          const [ux, uz] = CRAB_LEGS[L], a = L[3] === '1' ? front : L[3] === '2' ? mid : back;
+          k[L + '.rx'] = a.map((v, i) => (i % 2 ? -v * uz : v));
+          k[L + '.rz'] = a.map((v, i) => (i % 2 ? v * ux : v));
+        }
+        return k;
+      };
+      // 蓄力：前半身昂起、两条前腿高高举起，冰茧鼓起；出手：前腿砸下、身子往前一扑（接触帧 k0）
+      defClip(rig, 'windup', { dur: 0.6, hold: true, fade: 0.08, keys: Object.assign({ 'root.rx': [0, 0, 1, -0.22], 'root.oy': [0, 0, 1, 0.06], 'spine_03.s': [0, 1, 1, 1.06] }, legKeys([0, 0, 1, 0.9], [0, 0, 1, 0.1], [0, 0, 1, -0.12])) });
+      defClip(rig, 'attack', { dur: 0.5, k0: 0.35, fade: 0.03, out: 0.2, keys: Object.assign({ 'root.rx': [0, -0.22, 0.35, 0.16, 1, 0], 'root.oy': [0, 0.06, 0.35, -0.06, 1, 0], 'root.oz': [0, 0, 0.35, 0.18, 1, 0], 'spine_03.s': [0, 1.06, 0.35, 0.94, 1, 1] }, legKeys([0, 0.9, 0.35, -0.15, 1, 0], [0, 0.1, 0.35, -0.05, 1, 0], [0, -0.12, 1, 0])) });
+      // 施法（往人脚下落冰、立冰茧图腾）：冰茧胀大、身子抬高、六条腿撑开；出手：冰茧一缩、身子一沉、六条腿一齐跺地（接触帧 k0）
+      defClip(rig, 'cast_w', { dur: 0.55, hold: true, fade: 0.08, keys: Object.assign({ 'root.oy': [0, 0, 1, 0.1], 'spine_03.s': [0, 1, 1, 1.14], 'spine_03.rx': [0, 0, 1, -0.12] }, legKeys([0, 0, 1, 0.3], [0, 0, 1, 0.3], [0, 0, 1, 0.3])) });
+      defClip(rig, 'cast', { dur: 0.55, k0: 0.35, fade: 0.04, out: 0.2, keys: Object.assign({ 'root.oy': [0, 0.1, 0.35, -0.08, 1, 0], 'spine_03.s': [0, 1.14, 0.35, 0.9, 0.7, 1.04, 1, 1], 'spine_03.rx': [0, -0.12, 0.35, 0.1, 1, 0] }, legKeys([0, 0.3, 0.35, -0.12, 1, 0], [0, 0.3, 0.35, -0.12, 1, 0], [0, 0.3, 0.35, -0.12, 1, 0])) });
+      defClip(rig, 'stagger', { dur: 0.6, loop: true, fade: 0.1, out: 0.2, keys: { 'root.rz': [0, 0, 0.25, 0.08, 0.75, -0.08, 1, 0], 'spine_03.rz': [0, 0, 0.25, -0.06, 0.75, 0.06, 1, 0] } });
+      // 死亡：六条腿蜷起来、身子塌到地上、往一侧歪
+      defClip(rig, 'death', { dur: 0.7, base: 'rest', hold: true, fade: 0.05, keys: Object.assign({ 'root.oy': [0, 0, 1, -0.22], 'root.rz': [0, 0, 1, 0.22], 'spine_03.rz': [0, 0, 1, -0.15] }, legKeys([0, 0, 1, 0.75], [0, 0, 1, 0.75], [0, 0, 1, 0.75])) });
+    });
+  }
   function wormRig() {
     const chain = ['root', 'spine_01', 'spine_02', 'spine_03', 'neck_01', 'Head', 'tail_01', 'tail_02', 'tail_03'];
     return creatureRig('lavaworm', phaserRig, [
@@ -19172,6 +19533,9 @@
       defClip(rig, 'blink', { dur: 0.45, hold: true, fade: 0.04, keys: { 'root.oy': [0, 0, 0.2, 0.08, 1, -1.6], 'neck_01.rx': [0, 0, 1, 0.5] } });
       defClip(rig, 'appear', { dur: 0.35, fade: 0.01, out: 0.12, keys: { 'root.oy': [0, -1.6, 0.75, 0.12, 1, 0], 'neck_01.rx': [0, 0.5, 0.75, -0.2, 1, 0] } });
       defClip(rig, 'stagger', { dur: 0.7, loop: true, fade: 0.1, out: 0.2, keys: { 'neck_01.rz': [0, 0, 0.25, 0.15, 0.75, -0.15, 1, 0] } });
+      // mini-anim：施法（老蠕虫甩钩、往人脚下落火）：蓄力整条立起来往后仰；出手往前一甩（接触帧 k0）
+      defClip(rig, 'cast_w', { dur: 0.5, hold: true, fade: 0.08, keys: { 'neck_01.rx': [0, 0, 1, -0.8], 'spine_03.rx': [0, 0, 1, -0.45], 'spine_02.rx': [0, 0, 1, -0.2], 'Head.rx': [0, 0, 1, -0.2], 'root.oy': [0, 0, 1, 0.1], 'tail_02.ry': [0, 0, 1, 0.4] } });
+      defClip(rig, 'cast', { dur: 0.5, k0: 0.35, fade: 0.04, out: 0.2, keys: { 'neck_01.rx': [0, -0.8, 0.35, 0.55, 1, 0], 'spine_03.rx': [0, -0.45, 0.35, 0.3, 1, 0], 'spine_02.rx': [0, -0.2, 0.35, 0.12, 1, 0], 'Head.rx': [0, -0.2, 0.35, 0.4, 1, 0], 'root.oy': [0, 0.1, 1, 0], 'tail_02.ry': [0, 0.4, 0.35, -0.5, 1, 0] } });
       defClip(rig, 'death', { dur: 0.6, base: 'rest', hold: true, fade: 0.05, keys: { 'neck_01.rx': [0, 0, 1, 1.0], 'spine_03.rx': [0, 0, 1, 0.55], 'Head.rx': [0, 0, 1, 0.3], 'root.oy': [0, 0, 1, -0.08] } });
     });
   }
@@ -19333,6 +19697,26 @@
           'rag1.rx': [0, -0.2, -0.3, 0.8, 1, 0.15], 'rag2.rx': [0, 0, -0.36, 0.7, 1, 0.15],
         },
       });
+      // mini-anim：施法（小首领往人脚下落火、立图腾、分身、钩链）。蓄力：右手高举过头、左手往前探、上身后仰抬头；
+      // 出手：右手朝前下方一挥（接触帧 k0 = 指向落点的那一下），上身前倾。人形的 AI 外观（游魂骨架）都用这一套
+      defClip(rig, 'cast_w', {
+        dur: 0.5, hold: true, fade: 0.08, lower: rig.mask.lower,
+        keys: {
+          'spine.rx': [0, 0.15, 1, -0.3], 'head.rx': [0, -0.15, 1, -0.35], 'jaw.rx': [0, 0.15, 1, 0.4],
+          'uaR.rx': [0, -0.8, 1, -2.95], 'uaR.rz': [0, -0.15, 1, -0.25], 'faR.rx': [0, -0.5, 1, -0.35],
+          'uaL.rx': [0, -0.8, 1, -1.2], 'uaL.rz': [0, 0.15, 1, 0.35], 'faL.rx': [0, -0.5, 1, -0.3],
+          'rag1.rx': [0, 0.15, 1, -0.1],
+        },
+      });
+      defClip(rig, 'cast', {
+        dur: 0.55, k0: 0.35, fade: 0.04, out: 0.22, lower: rig.mask.lower,
+        keys: {
+          'spine.rx': [0, -0.3, 0.35, 0.4, 0.7, 0.32, 1, 0.15], 'head.rx': [0, -0.35, 0.35, 0.05, 1, -0.15], 'jaw.rx': [0, 0.4, 0.35, 0.6, 1, 0.15],
+          'uaR.rx': [0, -2.95, 0.35, -1.35, 0.7, -1.25, 1, -0.6], 'uaR.rz': [0, -0.25, 0.35, 0.1, 1, -0.12], 'faR.rx': [0, -0.35, 0.35, -0.05, 1, -0.45],
+          'uaL.rx': [0, -1.2, 0.35, -0.3, 1, -0.6], 'uaL.rz': [0, 0.35, 0.35, 0.5, 1, 0.12], 'faL.rx': [0, -0.3, 0.35, -0.6, 1, -0.45],
+          'rag1.rx': [0, -0.1, 0.35, 0.5, 1, 0.15],
+        },
+      });
       // 失衡：瘫软地弓着背，脑袋和双臂晃荡
       defClip(rig, 'stagger', {
         dur: 1.5, loop: true, fade: 0.15, out: 0.25,
@@ -19380,10 +19764,13 @@
   // ---------------------------------------------------------------------
   // 巨躯：山一样的肩背，小脑袋埋在肩窝里，一双石锤似的前臂拖到地面，背上顶着元素晶簇
   // ---------------------------------------------------------------------
-  function bruteRig() {
-    return rigOf('brute', () => {
+  // pal：区域的配色（G.ZONES 的 mobPal，见 MOB_PALS；p2-rift：坠星裂谷的晶背巨躯），各配色单独缓存一套骨架
+  function bruteRig(pal) {
+    const C = (pal && MOB_PALS.brute[pal]) || null;
+    return rigOf(C ? 'brute:' + pal : 'brute', () => {
       // 卡通：皮换成冷的板岩蓝灰（旧的粉褐和暖褐地面混在一起），背上的石块浅一档，腰布是一块浓红
-      const HIDE = 0x6c76aa, HIDE_D = 0x3a406e, BELLY = 0x98a0c2, DARK = 0x2a2834, STONE = 0x8a86a2, STONE_D = 0x504c68, BONE = 0xd8ccb0, IRON = 0x4e4e5c, CLOTH = 0x9a2e28, CLOTH_IN = 0x3a1414;
+      let HIDE = 0x6c76aa, HIDE_D = 0x3a406e, BELLY = 0x98a0c2, DARK = 0x2a2834, STONE = 0x8a86a2, STONE_D = 0x504c68, BONE = 0xd8ccb0, IRON = 0x4e4e5c, CLOTH = 0x9a2e28, CLOTH_IN = 0x3a1414;
+      if (C) ({ HIDE, HIDE_D, BELLY, DARK, STONE, STONE_D, BONE, IRON, CLOTH, CLOTH_IN } = C);
       const b = rigBuilder('brute', NB_SMALL);
       b.j('root', null, 0, 1.12, 0).j('chest', 'root', 0, 1.45, 0).j('head', 'chest', 0, 2.2, 0.45).j('jaw', 'head', 0, 2.14, 0.55);
       b.j('uaL', 'chest', 0.92, 2.12, 0.05).j('faL', 'uaL', 1.18, 1.5, 0.12).j('uaR', 'chest', -0.92, 2.12, 0.05).j('faR', 'uaR', -1.18, 1.5, 0.12);
@@ -20279,6 +20666,10 @@
       // 影焰鬼（烬渊深处，p2-abyss）：烟褐的袍子、受光面泛暖，碎晶和指尖是余烬的橙；面具压成灰白，不和主角抢最亮
       ember: { ROBE: 0x5a3844, ROBE_L: 0xa8686a, ROBE_IN: 0x1c1016, MASK: 0xd6ccc0, MASK_D: 0x8c8278, GLASS: 0xffb070, GLASS_D: 0xa85432, DARK: 0x24141a },
     },
+    brute: {
+      // 晶背巨躯（坠星裂谷，p2-rift）：皮是暗的青灰，肩背的石块换成墨绿的琉璃、獠牙和骨刺是浅青的晶质，腰布换成深紫（不和地面的青绿混在一起）
+      crystal: { HIDE: 0x4c6670, HIDE_D: 0x24343e, BELLY: 0x7c949a, DARK: 0x1a2428, STONE: 0x5e9c90, STONE_D: 0x2c5650, BONE: 0xb8e6dc, IRON: 0x3c4650, CLOTH: 0x5a3c8a, CLOTH_IN: 0x221838 },
+    },
   };
   const mobPalOf = (type) => {
     const p = W.zone && W.zone.def && W.zone.def.mobPal && W.zone.def.mobPal[type];
@@ -20296,6 +20687,23 @@
   MOB_RIG.stormhyena = hyenaRig;
   MOB_RIG.icetoad = toadRig;
   MOB_RIG.lavaworm = wormRig;
+  MINI_RIG.mini_frost_mother = motherRig;
+  MINI_RIG.mini_ash_sac = () => motherRig('mini_ash_sac');
+  MINI_RIG.mini_frost_toad = () => toadRig('mini_frost_toad');
+  MINI_RIG.mini_storm_alpha = () => hyenaRig('mini_storm_alpha');
+  MINI_RIG.mini_storm_captain = captainRig;
+  // 小首领的外观（MINI_MOB）：包到了用自己的骨架，没到（或这一档解析失败）用本体那种怪的骨架（按这一区的配色）
+  for (const k in AI_MOB) {
+    const m = AI_MOB[k];
+    if (!m.mini) continue;
+    const own = m.rig === 'husk' ? MOB_RIG[k] : MINI_RIG[k];
+    MOB_RIG[k] = () => {
+      if (own && mobReady(k)) return own();
+      const pal = mobPalOf(m.base);
+      return pal ? MOB_RIG[m.base](pal) : MOB_RIG[m.base]();
+    };
+  }
+  W.hasMobLook = (k) => !!(k && MOB_RIG[k]); // 测试 / openmap 用：这个外观键能不能建
 
   // monsters-ai：新怪的包（mob-<种>）。mobNeed(kinds) 要包（返回 Promise，全到了 / 失败都 resolve）；包到了，还借着游魂外观的那几只排队原地换
   const mobWait = []; // 借着游魂外观、等包的实体
@@ -20324,6 +20732,8 @@
     add(def.mobs);
     add(def.roster);
     if (Array.isArray(def.areas)) for (const a of def.areas) if (a) add(a.mobs);
+    // mini-anim：这一区小首领自己的外观（G.MINI_BOSS[<区>_名].model），进区就要包（和这一区的新怪一起）
+    if (def.id && G.MINI_BOSS) for (const id in G.MINI_BOSS) if (id.indexOf(def.id + '_') === 0) add([G.MINI_BOSS[id].model]);
     return out;
   }
   W.defMobKinds = defMobKinds;
@@ -20335,7 +20745,8 @@
   }
   W.mobZones = () => mobZones.slice();
   W.rigQual = (key) => rigQual[key] || null;
-  W.mobKinds = () => Object.keys(AI_MOB).filter((k) => !AI_MOB[k].npc);
+  W.mobKinds = () => Object.keys(AI_MOB).filter((k) => !AI_MOB[k].mini && !AI_MOB[k].npc); // 新怪（G.MOBS 里有的种）；小首领的外观见 W.miniLooks，npc（拾烬客）不算
+  W.miniLooks = () => Object.keys(AI_MOB).filter((k) => AI_MOB[k].mini);
   // 测试用：这一种两档模型的三角形数和骨骼（包要先到；会把两档都解析一遍）
   W.mobModelInfo = (k) => {
     const out = { pack: AI_MOB[k] && AI_MOB[k].pack };
@@ -20366,6 +20777,8 @@
     }
   }
 
+  // 外观键 → 怪的数据（半径等）：小首领的外观键（MINI_MOB）按它的本体（base）找
+  const mobDefOf = (type) => G.MOBS[type] || (AI_MOB[type] && G.MOBS[AI_MOB[type].base]) || G.MOBS.husk;
   W.makeMob = function (type, elemHex, elite) {
     const eh = hexOf(elemHex);
     // 躯体染一层和地面相反的冷暖色：火焰区地面偏暖 → 怪偏冷灰；其余区域地面偏冷 → 怪偏暖
@@ -20394,7 +20807,7 @@
       // C 模型的面大而平，同样强度的金边会把整个身子染成土黄：收一点
       const rk = ent.rig.skin4 ? 0.42 : 1;
       ent.uRim.value.setRGB(0.5 * rk, 0.36 * rk, 0.12 * rk);
-      ent.ring = groundDisc(ent, dashRingTex(), mixHex(eh, 0xffe9b0, 0.3), G.MOBS[type].r * 1.35 + 0.75, 0.6); // vf-vfx3：精英常见，脚下的虚线环收淡（0.85 → 0.6、少混一点白），只留边
+      ent.ring = groundDisc(ent, dashRingTex(), mixHex(eh, 0xffe9b0, 0.3), mobDefOf(type).r * 1.35 + 0.75, 0.6); // vf-vfx3：精英常见，脚下的虚线环收淡（0.85 → 0.6、少混一点白），只留边
     }
     return ent;
   };
