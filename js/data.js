@@ -2521,7 +2521,7 @@
     },
     // 雷鸣遗迹（p2-storm）
     storm_keeper: {
-      name: '守枢人', base: 'brute', lv: 1, title: 'chain', size: 1.25, hp: 0.8, dmg: 0.75, poise: 2, xpW: 6, model: 'mini_storm_keeper',
+      name: '守枢人', base: 'brute', lv: 1, title: 'chain', size: 1.25, hp: 0.8, dmg: 0.75, poise: 1.6, xpW: 6, model: 'mini_storm_keeper',
       slam: { every: 5.5, r: 3.2, warn: 1.1, dmg: 1.3, on: 'self', off: 2.2, reach: 7 },
       combo: { at: [0.4], n: 3, r: 2.4, warn: 1.0, gap: 0.35, step: 2.8, dmg: 0.9 },
       rew: { rare: 1, cur: 1 }, line: '甩钩链把人拽到跟前，隔一会儿砸地；四成血连砸三下。',
