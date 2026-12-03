@@ -1,5 +1,6 @@
 // 烘焙世界地图的底图：node tools/worldmap/bake.mjs [--out assets/ui/worldmap.webp] [--w 1600 --h 1000] [--q 0.8] [--debug 目录]
 // 不是手画的，也不是 AI 生成的：每个区域用游戏自己的引擎建一张固定种子的布局，俯拍地形（藏掉角色、怪、粒子，关掉雾，补一盏平光），
+// 每个区域的每一片（G.areasOf）各拍一张，贴在它自己的地点底下（焦木村底下就是焦木村的废屋）；
 // 再按世界地图上区域底的椭圆（G.ui.wmLayout，和 SVG 是同一份位置）拼到一张图上：软边遮罩、区域之间的荒地、沿连线的土路、
 // 压暗去饱和（地点、名字、卡片要压得住）、四周渐暗到地图框的底色。同一份代码 + 同一个种子出同一张图。
 // 会起 Chrome：必须经由 cc-slot pool 跑，例如
@@ -16,24 +17,30 @@ const CAP = 1024; // 每个区域俯拍的边长（像素）
 const S = await open({ width: CAP, height: CAP, quality: 'high', dpr: 1 });
 try {
   await S.hud(false);
-  const zones = await S.ev(() => G.ZONES.map((z) => z.id));
-  // 每个区域贴片的宽高比（区域底的椭圆在 OW×OH 的图上）：俯拍框一样的比例，框住地形最满的那一块
-  const asp = await S.ev(([OW, OH]) => Object.fromEntries(G.ui.wmLayout().regions.map((R) => [R.id, (R.rx * OW) / (R.ry * OH)])), [OW, OH]);
+  // 每一片一张：id「区域:片」，区域按世界地图上的顺序；最后是余烛殿
+  const shots = await S.ev(() => G.ZONES.flatMap((z, i) => G.areasOf(z).map((_, a) => ({ id: z.id + ':' + a, i, a, reg: z.id }))).concat([{ id: 'pin' }]));
+  // 贴片的大小（OW×OH 图上的半径，像素）：区域的底按区域的椭圆铺，每一片按地点周围一块铺；俯拍框用一样的宽高比
+  const AREA_RX = 0.13 * OW, AREA_RY = (r) => (r.ry / 100) * OH * 1.15;
+  const asp = await S.ev(([OW, OH, ARX]) => Object.fromEntries(G.ui.wmLayout().regions.map((R) => [R.id, ARX / ((R.ry / 100) * OH * 1.15)])), [OW, OH, AREA_RX]);
   asp.pin = (0.085 * OW) / (0.12 * OH);
   const caps = {};
-  // 每个区域（+ 余烛殿）俯拍一张：布局种子固定，镜头正上方往下看（窄视角近似正交），框住整个区域
-  for (let i = 0; i <= zones.length; i++) {
-    const id = i < zones.length ? zones[i] : 'pin';
-    const r = await S.ev(async ([i, id, CAP, aspect]) => {
+  // 第一张俯拍每次差几个像素（第一次换布局、第一次渲染这套灯光时的状态）：先空拍一张同一片丢掉，再从头拍（同一份代码 + 同一个种子出同一张图）
+  shots.unshift(Object.assign({}, shots[0], { warm: true }));
+  // 每一片（+ 余烛殿）俯拍一张：布局种子固定，镜头正上方往下看（窄视角近似正交），框住地形最满的那一块
+  for (const sh of shots) {
+    const id = sh.id;
+    const r = await S.ev(async ([sh, CAP, aspect]) => {
+      const id = sh.id, i = sh.i;
       const St = G.state, P = G.player, W = G.world, T = THREE;
       const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       if (id === 'pin') G.enterPinnacle(1);
-      else { G.debug.zoneSeed(7); G.enterZone(i, 0); G.debug.zoneSeed(null); }
+      else { G.debug.zoneSeed(7); G.enterZone(i, 0, undefined, sh.a); G.debug.zoneSeed(null); }
       for (let k = 0; k < 160 && W.assetsPending(); k++) await wait(500);
       const b = St.zone.bounds || {};
       const x0 = b.minX ?? b.x0 ?? b[0] ?? -50, x1 = b.maxX ?? b.x1 ?? b[2] ?? 50, z0 = b.minZ ?? b.z0 ?? b[1] ?? -50, z1 = b.maxZ ?? b.z1 ?? b[3] ?? 50;
       // 框：宽 SW 米、高 SW / aspect；在区域里按 6 米一格挪，取能走的地面最多的位置（俯拍出来是满满的地形，不是一张带黑底的平面图）
-      const SW = id === 'pin' ? 60 : 92, SH = SW / aspect;
+      // 首领那一片只有一半大：框不超过这一片本身（不然框住的一半是外面的黑）
+      const SW = id === 'pin' ? 60 : Math.min(92, (x1 - x0) * 0.9, (z1 - z0) * 0.9 * aspect), SH = SW / aspect;
       let cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, best = -1;
       for (let x = x0 + SW / 2; x <= x1 - SW / 2 + 0.1; x += 6) for (let z = z0 + SH / 2; z <= z1 - SH / 2 + 0.1; z += 6) {
         let n = 0;
@@ -42,7 +49,7 @@ try {
         if (f > best) (best = f), (cx = x), (cz = z);
       }
       // 灰烬荒原：框住熔岩河的过河点（熔岩不能走，只按能走的地面挑会躲开它；这一区要看得到熔岩的裂缝）
-      const prefer = { ash: ['ford', 'bridge', 'ruin'] }[id];
+      const prefer = { ash: ['ford', 'bridge', 'ruin'] }[sh.reg];
       const pf = prefer && (St.zone.feats || []).filter((f) => prefer.includes(f.kind)).sort((a, b) => Math.hypot(a.x - cx, a.z - cz) - Math.hypot(b.x - cx, b.z - cz))[0];
       if (pf) (cx = pf.x), (cz = pf.z);
       // 主角挪到区域中间（远处的实例按镜头焦点剔除），镜头跟过去一次
@@ -55,6 +62,12 @@ try {
       for (const o of keep) hide(o);
       if (P.ent && P.ent.isObject3D) hide(P.ent);
       W.scene.traverse((o) => { if (o.isPoints || o.isSprite) hide(o); });
+      // 像素画面（默认开）的视野暗角以主角为中心、外圈压到 22%：俯拍时中间一团亮、四周发暗。拍的时候关掉暗角（像素化、调色板照旧，和游戏里一个样子）
+      const pxFog = G.px && G.px.cfg ? G.px.cfg.fog : null;
+      if (pxFog) G.px.set({ fog: 0 });
+      // 跟着主角走的暖光（world.js 的 lamp；像素画面每一帧把它调到 5.5、半径 13 米）在俯拍正中间照出一团亮斑：拍的时候把它挪到天上（亮度改了会被每帧调回去）
+      const lamps = [];
+      W.scene.traverse((o) => { if (o.isPointLight && Math.hypot(o.position.x - P.x, o.position.z - P.z) < 3) { lamps.push([o, o.position.y]); o.position.y = 1e5; } });
       const fog = W.scene.fog, fn = fog && fog.near, ff = fog && fog.far;
       if (fog) { fog.near = 1e5; fog.far = 2e5; }
       const hemi = new T.HemisphereLight(0xfff4e6, 0x403028, 1.7), sun = new T.DirectionalLight(0xffffff, 1.3);
@@ -75,14 +88,17 @@ try {
       W.scene.remove(hemi, sun, sun.target);
       if (fog) { fog.near = fn; fog.far = ff; }
       for (const o of hid) o.visible = true;
-      return { id, span: Math.round(span), at: [Math.round(cx), Math.round(cz)], fill: +best.toFixed(2) };
-    }, [i, id, CAP, asp[id]]);
+      if (pxFog) G.px.set({ fog: pxFog });
+      for (const [o, y] of lamps) o.position.y = y;
+      return { id, span: Math.round(span), at: [Math.round(cx), Math.round(cz)], fill: +best.toFixed(2), pxFog, lamps: lamps.length };
+    }, [sh, CAP, asp[sh.reg || 'pin']]);
+    if (sh.warm) continue;
     caps[id] = r;
     console.log('拍好', JSON.stringify(r));
   }
 
   // 拼图：全在页面里的 2D canvas 上做（固定种子的小随机数，不用 Math.random）
-  const res = await S.ev(([OW, OH, Q, dbg]) => {
+  const res = await S.ev(([OW, OH, Q, dbg, ARX]) => {
     const L = G.ui.wmLayout(), caps = window.__wmCaps;
     let h = 0x5eed1234;
     const rnd = () => { h = (h + 0x6d2b79f5) >>> 0; let t = h; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -113,17 +129,25 @@ try {
       x.drawImage(t, cx - w / 2, cy - hh / 2);
       x.globalAlpha = 1;
     };
+    // 一个区域中间那一片（没分片的就是唯一那一片）：荒地和区域的底都用它
+    const mid = (R) => caps[R.id + ':1'] || caps[R.id + ':0'];
     // 区域之间的荒地：两边区域的地形压暗去饱和，大一圈、很淡地铺开
     for (const R of L.regions) {
-      const c = caps[R.id]; if (!c) continue;
+      const c = mid(R); if (!c) continue;
       const [cx, cy] = PX([R.cx, R.cy]);
       patch(c, cx, cy, (R.rx / 100) * OW * 2.1, (R.ry / 100) * OH * 2.1, 0.4, 0.25, 'saturate(0.35) brightness(0.55)');
     }
-    // 区域本身：椭圆大 1.3 倍，边缘软
+    // 区域的底：椭圆大 1.3 倍，边缘软（各片之间不留空）
     for (const R of L.regions) {
-      const c = caps[R.id]; if (!c) continue;
+      const c = mid(R); if (!c) continue;
       const [cx, cy] = PX([R.cx, R.cy]);
       patch(c, cx, cy, (R.rx / 100) * OW * 1.3, (R.ry / 100) * OH * 1.3, 1, 0.55, 'none');
+    }
+    // 每一片贴在自己的地点底下：中间实、边缘软，和相邻的片、区域的底融在一起
+    for (const R of L.regions) for (let a = 0; a < R.all.length; a++) {
+      const c = caps[R.id + ':' + a]; if (!c) continue;
+      const [cx, cy] = PX(R.all[a]);
+      patch(c, cx, cy, ARX, (R.ry / 100) * OH * 1.15, 1, 0.45, 'none');
     }
     if (caps.pin) { const [cx, cy] = PX(L.pin); patch(caps.pin, cx, cy, OW * 0.085, OH * 0.12, 1, 0.5, 'none'); }
     // 土路：沿世界地图的连线（上一区最后一片 → 下一区第 1 片，区里一片接一片），几道抖动的淡土色描边 + 碎石点
@@ -173,14 +197,14 @@ try {
     const webp = cv.toDataURL('image/webp', Q);
     const caps2 = dbg ? Object.fromEntries(Object.entries(caps).map(([k, c]) => [k, c.toDataURL('image/png')])) : null;
     return { webp, mean: sum / (OW * OH), caps: caps2 };
-  }, [OW, OH, Q, dbg]);
+  }, [OW, OH, Q, dbg, AREA_RX]);
   const buf = Buffer.from(res.webp.split(',')[1], 'base64');
   fs.mkdirSync(path.dirname(out), { recursive: true });
   fs.writeFileSync(out, buf);
   console.log('写好', path.relative(ROOT, out), buf.length, '字节', OW + '×' + OH, '平均亮度', res.mean.toFixed(3));
   if (dbg) {
     fs.mkdirSync(dbg, { recursive: true });
-    for (const [k, u] of Object.entries(res.caps)) fs.writeFileSync(path.join(dbg, 'cap-' + k + '.png'), Buffer.from(u.split(',')[1], 'base64'));
+    for (const [k, u] of Object.entries(res.caps)) fs.writeFileSync(path.join(dbg, 'cap-' + k.replace(':', '_') + '.png'), Buffer.from(u.split(',')[1], 'base64'));
   }
   if (S.errors && S.errors.length) console.log('页面报错', S.errors.slice(0, 5).join('\n'));
 } finally {
