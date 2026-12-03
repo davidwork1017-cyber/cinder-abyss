@@ -2843,8 +2843,19 @@
   const FOCUS_KEEP = (G.FOCUS_KEEP = 4); // 集火目标保留的秒数
 
   // 把敌人朝 ang 方向推开 dist（世界单位，按体重折算）；真正的位移在 updateEnemies 里带着撞墙检测做
-  function knock(e, ang, dist) {
+  function knock(e, ang, dist, src) {
     if (!(dist > 0) || e.isBoss || e.dead) return;
+    if (P.relic.chenxing) {
+      // 渊契「坍引」：往回拉。src（你 / 召唤物）给了时朝它拉、到它身前 min 米为止（算上已经在往这边滑的那段）
+      const C = RM.chenxing;
+      dist *= C.k;
+      if (src) {
+        ang = Math.atan2(src.x - e.x, src.z - e.z);
+        const room = Math.hypot(e.x - src.x, e.z - src.z) - e.r - C.min - Math.max(0, (e.kvx * Math.sin(ang) + e.kvz * Math.cos(ang)) / KB_DECAY);
+        dist = Math.min(dist, Math.max(0, room) * (e.mass || 1));
+        if (!(dist > 0)) return;
+      } else ang += Math.PI;
+    }
     // 砸地 / 引信蓄力中的怪钉在原地（预警圈的位置才对得上）；被打断的不在此列
     if (e.state === 'fuse' || e.state === 'dash' || (e.state === 'windup' && e.def.ai === 'slam')) return; // 陨角兽冲锋中也不被推离冲锋道
     if (e.castT > 0) return; // mini-anim：小首领出招站住时（重砸 / 连砸 / 钩链 / 烬环的预警）同样钉在原地
@@ -3021,8 +3032,9 @@
   function addBuildUp(e, parts, ailment, procs, bindAil) {
     if (!e.bu) G.initBuildUp(e);
     const k = Math.max(0, 1 + (ailment || 0) / 100);
+    const slag = P.relic.rongzhang && parts.phys > 0 ? parts.phys * RM.rongzhang.conv : 0; // 渊契「渣火」：物理也灌火焰
     for (const t of G.BUILD_TYPES) {
-      const v = parts[t];
+      const v = t === 'fire' && slag > 0 ? (parts.fire || 0) + slag : parts[t];
       if (!(v > 0)) continue;
       if (t === 'chaos') {
         // 混沌：另外再吃渊缚累积速度
@@ -3292,9 +3304,11 @@
   function shockDischarge(e, total) {
     if (!(total > 0)) return;
     e.shockCd = BU.shockGap;
-    const tgts = nearestOthers(e, BU.shockR, e.shockN || BU.shockN); // 雷涌打满的感电多一道
+    const sl = P.relic.silei;
+    const tgts = nearestOthers(e, BU.shockR, (e.shockN || BU.shockN) + (sl ? RM.silei.extra : 0), sl); // 雷涌打满的感电多一道；传雷再多、先找没感电的
     if (!tgts.length && !e.dead) tgts.push(e);
     shootBolts(e, tgts, total * BU.bolt);
+    if (sl) for (const o of tgts) if (o !== e && !o.dead) fillMeter(o, 'light', RM.silei.fill, procQ); // 渊契「传雷」：电弧灌闪电异常值
     state.stats.bolts = (state.stats.bolts || 0) + tgts.length;
   }
   // 爆燃 / 尸爆的爆炸：半径 R 内的敌人各挨一下 dmg 的火焰伤害（不累积异常值，所以不会连锁出新的爆燃）
@@ -3305,12 +3319,13 @@
     groupHit(enemiesIn(x, z, R), ctx, 1, (o) => ({ ang: Math.atan2(o.x - x, o.z - z), w: 1, kb: 1.2, poise: 0, quiet: true, proc: true, noBuild: true }), true);
   }
   // e 身边 R 以内最近的至多 n 个别的（活着的）敌人
-  function nearestOthers(e, R, n) {
+  // fresh：没感电的排在前面（渊契「传雷」）
+  function nearestOthers(e, R, n, fresh) {
     const near = [];
     for (const o of state.enemies) {
       if (o === e || o.dead) continue;
       const d = dist(o.x, o.z, e.x, e.z) - o.r;
-      if (d <= R) near.push({ o, d });
+      if (d <= R) near.push({ o, d: fresh && o.shockT > 0 ? d + 1e4 : d });
     }
     near.sort((a, b) => a.d - b.d);
     return near.slice(0, n).map((m) => m.o);
@@ -3335,7 +3350,7 @@
   // metT 星雨距离下一次自动落下的秒数；bridges 电桥；chainT 锁链特效的节流；kingT 骸王外形的检查间隔；shareT 同殇连线的节流
   // varEff：有渊式的技能上一次对账时生效的刻式（戴上 / 摘下渊契时据此判断要不要换定义）
   // twinQ / twinFx：双生坠挂着待发双生一击的敌人、正在播的双月特效
-  const RQ = { crit: 0, spin: 0, spinCtx: null, spinR: 0, spinFull: false, slamT: 0, metT: 0, bridges: [], chainT: 0, kingT: 0, shareT: 0, twinQ: new Set(), twinFx: [], varEff: {} };
+  const RQ = { lunN: 0, lunLast: null, lunOn: null, lunT: 0, crit: 0, spin: 0, spinCtx: null, spinR: 0, spinFull: false, slamT: 0, metT: 0, bridges: [], chainT: 0, kingT: 0, shareT: 0, twinQ: new Set(), twinFx: [], varEff: {} };
   G.relicState = RQ; // 测试 / 调试用
 
   // computeStats 里调用：按身上的装备汇总 P.relic（同一种机制穿两件也只算一次）
@@ -3497,6 +3512,7 @@
     const r = P.relic, mi = ctx.minion;
     // 必然：你自己的暴击伤害降低（召唤物不受影响）
     if (r.qianmu && !mi && !ctx.asMinion) ctx.critMulti = Math.max(100, ctx.critMulti + RM.qianmu.critMulti);
+    if (r.yuanlun && RQ.lunOn && RQ.lunOn === ctx.id && RQ.lunT > 0 && !mi) ctx.more *= 1 + RM.yuanlun.more; // 渊契「轮转」：吃满层的那次施放（持续施放 hold 秒内）
     if (!mi) return ctx;
     if (r.tongshang) mi.life = Math.max(1, Math.round(mi.life * (1 + RM.tongshang.life / 100)));
     if (mi.kind === 'thrall' && ctx.sk.mech === 'king') {
@@ -4142,6 +4158,46 @@
     return list.length;
   };
 
+  // ---------- 冰梭（霜绡）：冻着死的敌人碎成 n 枚冰梭，各打 r 米内最近的一个不同的敌人（死亡触发，queueDeathProcs 排进来） ----------
+  function relicShards(p) {
+    const S = RM.shuangxiao, e = p.e, W = G.world;
+    const tgts = nearestOthers(e, S.r, S.n);
+    const v = (e.maxHp || 0) * S.k;
+    if (!tgts.length || !(v > 0)) return;
+    const y = Math.min(1.4, (e.height || 2) * 0.5);
+    for (const o of tgts) {
+      const dmg = o.isBoss ? Math.min(v, o.maxHp * S.bossCap) : v;
+      W.gunTracer(e.x, e.z, o.x, o.z, y, 0xbfe8ff);
+      G.hitEnemy(o, procCtx('cold', dmg), 1, { ang: Math.atan2(o.x - e.x, o.z - e.z), w: 0, kb: 0.3, poise: 0, quiet: true, proc: true, faint: true });
+    }
+    state.stats.relicShards = (state.stats.relicShards || 0) + tgts.length;
+  }
+  G.relicShardsFor = (e) => relicShards({ e }); // 测试用：直接让一具尸体碎一次
+
+  // ---------- 轮转（渊轮）：tryStartCast 里的一行钩子。返回这次施放吃不吃满层 ----------
+  // 满层时下一个能吃的技能（不是普攻 / 召唤 / 装填）吃掉；否则和上一个不同就 +1 层
+  G.relicWheel = function (id) {
+    const Y = RM.yuanlun, sk = G.SKILLS[id];
+    if (!sk) return false;
+    RQ.lunOn = null; // 新的一次施放：上一次吃满层的到此为止
+    RQ.lunT = 0;
+    const eat = !sk.basic && sk.kind !== 'summon' && sk.kind !== 'imbue' && sk.kind !== 'aura';
+    let on = false;
+    if (RQ.lunN >= Y.max && eat) {
+      RQ.lunN = 0;
+      RQ.lunOn = id;
+      RQ.lunT = Y.hold;
+      on = true;
+      G.world.ring(P.x, P.z, 1.6, G.ALLY_HEX || 0x4fe3c8, 0.3);
+      state.stats.relicWheel = (state.stats.relicWheel || 0) + 1;
+    } else if (id !== RQ.lunLast) {
+      RQ.lunN = Math.min(Y.max, RQ.lunN + 1);
+      if (RQ.lunN >= Y.max) G.world.ring(P.x, P.z, 1.1, G.ALLY_HEX || 0x4fe3c8, 0.22);
+    }
+    RQ.lunLast = id;
+    return on;
+  };
+
   // ---------- 每帧（updatePlayer 里的一行钩子） ----------
   G.relicTick = function (dt) {
     if (RQ.varMin) {
@@ -4150,6 +4206,7 @@
     }
     if (RQ.slamT > 0) RQ.slamT -= dt;
     if (RQ.chainT > 0) RQ.chainT -= dt;
+    if (RQ.lunT > 0 && (RQ.lunT -= dt) <= 0) RQ.lunOn = null;
     if (RQ.shareT > 0) RQ.shareT -= dt;
     // 蓄潮：不在转旋风斩了（松手、翻滚、被打断、换了别的技能、摘下手套），攒着的层数炸开
     if (RQ.spin > 0 && !(P.cast && P.cast.channel && P.cast.id === 'whirl' && G.SKILLS.whirl.mech === 'tide')) relicTideBurst();
@@ -4170,6 +4227,9 @@
     if (G.world.rvTide) G.world.rvTide(0);
     RQ.metT = 0.6;
     RQ.slamT = 0;
+    RQ.lunN = 0;
+    RQ.lunLast = RQ.lunOn = null;
+    RQ.lunT = 0;
     twinClear();
   };
 
@@ -4201,6 +4261,10 @@
       else if (t === 'light') p.lit = (e.buLit / Math.max(1, e.buLitN)) * BU.deathBolt;
       else if (t === 'cold') shatter = true;
       procQ.push(p);
+      if (t === 'cold' && e.freeze > 0 && P.relic.shuangxiao && deathN < BU.deathMax) {
+        deathN++;
+        procQ.push({ t: 'shard', e, death: true, gen }); // 渊契「冰梭」：冻着死的才碎成冰梭（和碎冰同一代）
+      }
     }
     return shatter;
   }
@@ -4209,6 +4273,7 @@
     if (p.t === 'fire') corpseBlast(p);
     else if (p.t === 'light') deathDischarge(p);
     else if (p.t === 'chaos') voidImplode(p);
+    else if (p.t === 'shard') relicShards(p);
     else shatterCold(p);
   }
   // 渊陷：尸体处往里一陷，voidR 以内的小怪被往尸体拽 voidT 秒（精英 / 首领不拽）；不造成伤害、不累积异常值，不会连锁
@@ -4432,7 +4497,7 @@
     // 重击打断普通小怪的起手；所有命中都把小怪推开（首领不被推动）
     if (!e.isBoss) {
       if (w >= 1 && !e.elite) G.interruptEnemy(e, w >= 2 ? 0.45 : 0.3);
-      knock(e, ang, (inf.kb !== undefined ? inf.kb : sk.kb || 0) * (hit.crit ? 1.25 : 1));
+      knock(e, ang, (inf.kb !== undefined ? inf.kb : sk.kb || 0) * (hit.crit ? 1.25 : 1), P.relic.chenxing && !inf.proc ? inf.minion || P : null); // 坍引：异常触发（爆燃等）往爆心拉
     }
 
     // 元素异常值：这一击里的每种元素按伤害累积，满了就触发（结算放到最外层的命中结束时）
@@ -5414,6 +5479,7 @@
         }
         continue;
       }
+      if (P.relic.yuanlun && G.relicWheel(id)) ctx.more *= 1 + RM.yuanlun.more; // 渊契「轮转」：这一下吃满层（之后重算的上下文在 relicCtx 里加）
       const sk = ctx.sk;
       const ang = aimInfo().ang;
       if (sk.kind === 'rbasic') {

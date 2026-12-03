@@ -19498,7 +19498,7 @@ async function mainBody() {
       out.notUq = G.RELIC_IDS.every((id) => !G.UNIQUES[id]);
       out.name = G.RARITY_NAME[4];
       out.color = G.RARITY_COLOR[4] === G.RELIC_COLOR ? G.RELIC_COLOR : 'mismatch';
-      // 存档往返：13 件放进背包，再塞一件部位被改坏的
+      // 存档往返：18 件放进背包，再塞一件部位被改坏的
       G.save.bag.length = 0;
       for (const id of G.RELIC_IDS) G.save.bag.push(G.rollRelic(id, 44));
       G.persist();
@@ -19529,9 +19529,9 @@ async function mainBody() {
       RQT.end();
       return out;
     });
-    assert(r.bad.length === 0 && r.n === 39 && r.ids === 13, '掷出来的渊契不合法：' + JSON.stringify(r.bad));
+    assert(r.bad.length === 0 && r.n === 54 && r.ids === 18, '掷出来的渊契不合法：' + JSON.stringify(r.bad));
     assert(r.weaponless && r.notUq && r.name === '渊契' && r.color === '#6fe0b0', '稀有度 / 部位 / 颜色不对：' + JSON.stringify(r));
-    assert(r.kept === 14 && r.clamp && r.clamp[0] === r.clamp[1], '存档往返应留下 13 + 1 件（部位不对的丢掉、数值夹回区间）：' + JSON.stringify(r));
+    assert(r.kept === 19 && r.clamp && r.clamp[0] === r.clamp[1], '存档往返应留下 18 + 1 件（部位不对的丢掉、数值夹回区间）：' + JSON.stringify(r));
     assert(r.nameColor === 'rgb(111, 224, 176)' && r.mech && r.locked, '提示卡应是翠色、写着机制和无法改造：' + JSON.stringify(r));
     return r.n + ' 件 · 往返留下 ' + r.kept;
   });
@@ -19621,7 +19621,7 @@ async function mainBody() {
     return '层级 1 ' + (r.r1 * 100).toFixed(1) + '% · 层级 2 ' + (r.r2 * 100).toFixed(1) + '% · 烈印 ' + (r.s1 * 100).toFixed(1) + '% / ' + (r.s2 * 100).toFixed(1) + '% · 保底第 ' + r.pity[0] + ' 次';
   });
 
-  await step('烈印来源按首领分组（relic-seal-pool）：W ≥ 6 下每个区域首领的烈印那一掷只出自己那一组（巨像 磐踵 / 断岳 / 异变，监察者 怒潮 / 电桥 / 千目，霜织者 回旋 / 同殇甲 / 招魂带，烬渊之主 骸王冠 / 渊缚链，巨兽 引力核 / 陨织袍）；图鉴（所有角色合起来）没拾到的优先，都拾到过整组平均（每个首领 400 次）；保底照旧第 4 次必掉；不出巅峰专属，熄烛者不掷、不动保底；图鉴来源写出烈印首领', async () => {
+  await step('烈印来源按首领分组（relic-seal-pool）：W ≥ 6 下每个区域首领的烈印那一掷只出自己那一组（巨像 磐踵 / 断岳 / 异变 / 熔掌，监察者 怒潮 / 电桥 / 千目 / 司雷盔，霜织者 回旋 / 同殇甲 / 招魂带 / 霜绡，烬渊之主 骸王冠 / 渊缚链 / 渊轮，巨兽 引力核 / 陨织袍 / 沉星）；图鉴（所有角色合起来）没拾到的优先，都拾到过整组平均（每个首领 400 次）；保底照旧第 4 次必掉；不出巅峰专属，熄烛者不掷、不动保底；图鉴来源写出烈印首领', async () => {
     const r = await ev(() => {
       RQT.begin(null);
       const P = G.player, U = G.save.relic, D = G.RELIC_DROP, S = D.seal;
@@ -19697,7 +19697,7 @@ async function mainBody() {
       return out;
     });
     const kinds = ['golem', 'warden', 'weaver', 'lord', 'behemoth'];
-    assert(r.pool === 'golem:panzhong/duanyue/yibian,warden:nuchao/dianqiao/qianmu,weaver:huixuan/tongshang/zhaohun,lord:haiwang/yuanfu,behemoth:yinli/zhuixing', '烈印分组不对：' + r.pool);
+    assert(r.pool === 'golem:panzhong/duanyue/yibian/rongzhang,warden:nuchao/dianqiao/qianmu/silei,weaver:huixuan/tongshang/zhaohun/shuangxiao,lord:haiwang/yuanfu/yuanlun,behemoth:yinli/zhuixing/chenxing', '烈印分组不对：' + r.pool);
     assert(r.bad.length === 0, '烈印掉了组外的渊契：' + r.bad.slice(0, 8).join());
     assert(kinds.every((k) => r.a[k].split('/').length >= 2) && kinds.every((k) => r.a2[k]), '没拾到的应优先、在组里平均：' + JSON.stringify([r.a, r.a2]));
     assert(kinds.every((k) => r.b[k + 'Ok']), '全拾到后应整组平均：' + JSON.stringify(r.b));
@@ -20338,6 +20338,305 @@ async function mainBody() {
     assert(r.n === 5 && r.all && r.chained === 5, '应有 5 个各分到 20%：' + JSON.stringify(r));
     assert(r.free === 0 && r.boss === 0 && r.build, '没被缚的 / 首领不该分到、分到的不累积异常：' + JSON.stringify(r));
     return '一串 6 个 · 各 ' + r.share;
+  }));
+
+  // ------------------------------------------------------------------ 烈印专属的五件（seal-relics）
+  await step('渣火（熔掌）：你的物理伤害 × 60% 也灌进火焰异常值（灌 100 点物理 → 火焰条 +0.06 × 阈值 1000），爆燃的平均每击按灌进去的 60 算；伤害类型照旧是物理；灌满就爆燃；摘下就不灌', lvlFree(async () => {
+    const r = await ev(() => {
+      RQT.begin('rongzhang');
+      const M = G.RELIC_MECH.rongzhang, st = G.state.stats;
+      const a = T.mob('husk', 0, -3);
+      G.initBuildUp(a);
+      a.buTh = 1000;
+      G.addBuildUp(a, { phys: 100 }, 0);
+      const out = { fill: +a.bu.fire.toFixed(4), avg: +(a.buFire / a.buFireN).toFixed(2), conv: M.conv };
+      // 一刀物理砍满：爆燃 +1，这一刀的伤害里没有火焰
+      T.fix(0.999);
+      const b = T.mob('husk', 3, -3);
+      G.initBuildUp(b);
+      b.buTh = 1;
+      const bl0 = st.blasts || 0;
+      const hit = G.calcHit(G.skillCtx('blade'), 1);
+      G.hitEnemy(b, G.skillCtx('blade'), 1, { quiet: true, kb: 0 });
+      out.blast = (st.blasts || 0) - bl0;
+      out.noFire = !(hit.parts.fire > 0) && hit.parts.phys > 0;
+      // 摘下：不灌
+      G.save.equip.gloves = null;
+      G.computeStats();
+      const c = T.mob('husk', -3, -3);
+      G.initBuildUp(c);
+      c.buTh = 1000;
+      G.addBuildUp(c, { phys: 100 }, 0);
+      out.off = c.bu.fire;
+      T.unfix();
+      RQT.end();
+      return out;
+    });
+    assert(r.conv === 0.6 && Math.abs(r.fill - 0.06) < 1e-4 && Math.abs(r.avg - 60) < 0.01, '物理应按 60% 灌火焰条、计入平均每击：' + JSON.stringify(r));
+    assert(r.blast === 1 && r.noFire && r.off === 0, '灌满应爆燃、伤害类型不变、摘下不灌：' + JSON.stringify(r));
+    return '火焰条 +' + r.fill + ' · 爆燃 ' + r.blast;
+  }));
+
+  await step('冰梭（霜绡）：冻着死的敌人（最大生命 1000）碎成 3 枚冰梭，各打 8 米内最近的 3 个不同的敌人 200 冰霜（不暴击、灌冰霜异常值），第 4 个不挨；没冻着死的不碎；打首领每枚最多首领最大生命的 5%；摘下就不碎', lvlFree(async () => {
+    const r = await ev(() => {
+      RQT.begin('shuangxiao');
+      const M = G.RELIC_MECH.shuangxiao, st = G.state.stats;
+      T.fix(0.5);
+      const mk = (dx, dz, hp) => { const e = T.mob('husk', dx, dz, { hp }); G.initBuildUp(e); e.buTh = 1e7; return e; };
+      const dead = mk(0, -5, 1000);
+      const near = [mk(1.6, -5, 0), mk(-2.6, -5, 0), mk(0, -8.6, 0)];
+      const fourth = mk(5.6, -5, 0);
+      const out = {};
+      dead.freeze = 2;
+      const s0 = st.relicShards || 0;
+      G.killEnemy(dead);
+      out.dmg = near.map((e) => Math.round(e.maxHp - e.hp));
+      out.cold = near.every((e) => e.bu.cold > 0);
+      out.fourth = Math.round(fourth.maxHp - fourth.hp);
+      out.shards = (st.relicShards || 0) - s0;
+      // 没冻着死：不碎
+      const d2 = mk(0, -5, 1000);
+      const s1 = st.relicShards || 0;
+      G.killEnemy(d2);
+      out.unfrozen = (st.relicShards || 0) - s1;
+      G.clearEnemies();
+      // 首领：每枚封顶在首领最大生命的 5%
+      const d3 = mk(0, -5, 1e6);
+      const boss = mk(2, -5, 1e5);
+      boss.isBoss = true;
+      d3.freeze = 2;
+      G.killEnemy(d3);
+      out.boss = Math.round(boss.maxHp - boss.hp);
+      out.cap = boss.maxHp * M.bossCap;
+      G.clearEnemies();
+      // 摘下：不碎
+      G.save.equip.body = null;
+      G.computeStats();
+      const d4 = mk(0, -5, 1000);
+      const t4 = mk(1.6, -5, 0);
+      d4.freeze = 2;
+      G.killEnemy(d4);
+      out.off = Math.round(t4.maxHp - t4.hp);
+      T.unfix();
+      RQT.end();
+      return out;
+    });
+    assert(r.dmg.join() === '200,200,200' && r.cold && r.fourth === 0 && r.shards === 3, '3 枚冰梭应各打最近的 3 个不同敌人 200、灌冰霜：' + JSON.stringify(r));
+    assert(r.unfrozen === 0 && r.off === 0, '没冻着死 / 摘下不该碎：' + JSON.stringify(r));
+    assert(r.boss === r.cap, '打首领每枚应封顶在 5%：' + JSON.stringify(r));
+    return '3 × ' + r.dmg[0] + ' · 首领 ' + r.boss;
+  }));
+
+  await step('传雷（司雷盔）：感电的敌人挨一下，电弧多 1 道（2 → 3），先找没感电的（近处那只感电的不挨），每道给目标灌满条 30% 闪电异常值；摘下是 2 道、不灌', lvlFree(async () => {
+    const r = await ev(() => {
+      RQT.begin('silei');
+      T.fix(0.999);
+      const ctx = G.skillCtx('blade');
+      const run = () => {
+        G.clearEnemies();
+        const mk = (dx, dz) => { const e = T.mob('husk', dx, dz); G.initBuildUp(e); e.buTh = 1e15; return e; };
+        const src = mk(0, -6);
+        const sh = mk(1.2, -6);
+        const fresh = [mk(-2.2, -6), mk(0, -8.6), mk(0, -3.2), mk(3.4, -7.2)];
+        src.shockT = 3;
+        src.shockN = G.BUILDUP.shockN;
+        src.shockCd = 0;
+        sh.shockT = 3;
+        const h = [sh].concat(fresh).map((e) => e.hp);
+        G.hitEnemy(src, ctx, 1, { quiet: true, kb: 0 });
+        const got = [sh].concat(fresh).map((e, i) => +(h[i] - e.hp > 0));
+        return { sh: got[0], fresh: got.slice(1).join(''), n: got.reduce((a, b) => a + b, 0), light: fresh.map((e) => +e.bu.light.toFixed(2)).join() };
+      };
+      const on = run();
+      G.save.equip.helm = null;
+      G.computeStats();
+      const off = run();
+      T.unfix();
+      RQT.end();
+      return { on, off };
+    });
+    assert(r.on.n === 3 && r.on.sh === 0 && r.on.fresh === '1110' && r.on.light === '0.3,0.3,0.3,0', '应射 3 道、先找没感电的、各灌 30%：' + JSON.stringify(r.on));
+    assert(r.off.n === 2 && r.off.sh === 1 && r.off.light === '0,0,0,0', '摘下应照旧 2 道、找最近的、不灌：' + JSON.stringify(r.off));
+    return '电弧 ' + r.off.n + ' → ' + r.on.n;
+  }));
+
+  await step('轮转（渊轮）：放的技能和上一个不同才攒 1 层（同一个连放不攒；普攻、召唤也攒），满 3 层后下一个技能（不是普攻、召唤）伤害 ×1.7、层数清零；持续施放 1.5 秒后失效；下一次施放不再吃；摘下不加', lvlFree(async () => {
+    const r = await ev(() => {
+      RQT.begin('yuanlun');
+      const Y = G.RELIC_MECH.yuanlun, Q = G.relicState;
+      const basic = Object.keys(G.SKILLS).find((id) => G.SKILLS[id].basic);
+      const m0 = G.skillCtx('ember').more, b0 = G.skillCtx('blade').more;
+      const seq = [];
+      for (const id of ['blade', 'blade', basic, 'thrall', basic, 'thrall', 'ember']) seq.push((G.relicWheel(id) ? 'E' : '') + Q.lunN);
+      const out = { seq: seq.join(' '), on: Q.lunOn };
+      out.k = +(G.skillCtx('ember').more / m0).toFixed(3);
+      out.other = +(G.skillCtx('blade').more / b0).toFixed(3);
+      G.relicTick(Y.hold + 0.1);
+      out.expired = [Q.lunOn, +(G.skillCtx('ember').more / m0).toFixed(3)].join();
+      // 吃过一次以后，下一次施放（攒层）把这一次收掉
+      for (const id of ['blade', 'nova', 'blade']) G.relicWheel(id);
+      G.relicWheel('ember');
+      out.on2 = Q.lunOn;
+      G.relicWheel('blade');
+      out.cut = [Q.lunOn, Q.lunN].join();
+      // 摘下：上下文不加
+      G.relicWheel('ember');
+      G.relicWheel('nova');
+      G.relicWheel('ember');
+      out.armed = Q.lunOn;
+      G.save.equip.ring = null;
+      G.computeStats();
+      out.off = +(G.skillCtx('ember').more / m0).toFixed(3);
+      RQT.end();
+      return out;
+    });
+    assert(r.seq === '1 1 2 3 3 3 E0' && r.on === 'ember' && r.k === 1.7 && r.other === 1, '攒层 / 吃满层不对：' + JSON.stringify(r));
+    assert(r.expired === ',1' && r.on2 === 'ember' && r.cut === ',1' && r.armed === 'ember' && r.off === 1, '失效 / 下一次施放 / 摘下不对：' + JSON.stringify(r));
+    return r.seq + ' · ×' + r.k;
+  }));
+
+  await step('坍引（沉星）：命中不再推开、改往回拉（原击退 × 0.7）：5 米外的被拉向你；贴近的最多拉到你身前 1.5 米（算目标的边缘），半径 1.6 的大个子贴着时不拉；首领不动；爆燃之类的触发往爆心（反方向）拉；摘下照常推开', lvlFree(async () => {
+    const r = await ev(() => {
+      RQT.begin('chenxing');
+      const C = G.RELIC_MECH.chenxing, P = G.player, KD = G.KB_DECAY;
+      T.fix(0.999);
+      const ctx = G.skillCtx('blade');
+      const mk = (dx, dz) => { const e = T.mob('husk', dx, dz); G.initBuildUp(e); e.buTh = 1e15; e.poiseMax = 0; e.kvx = e.kvz = 0; return e; };
+      const toward = (e) => (e.kvx * (P.x - e.x) + e.kvz * (P.z - e.z)) / Math.max(1e-6, Math.hypot(P.x - e.x, P.z - e.z));
+      const hit = (e, o) => G.hitEnemy(e, ctx, 1, Object.assign({ quiet: true, kb: 2, w: 0, ang: Math.atan2(e.x - P.x, e.z - P.z) }, o || {}));
+      const out = {};
+      const a = mk(0, -5);
+      hit(a);
+      out.far = [+toward(a).toFixed(3), +((2 * C.k * KD) / (a.mass || 1)).toFixed(3)];
+      const b = mk(0, -2.4);
+      hit(b);
+      const room = 2.4 - b.r - C.min;
+      out.near = [+(toward(b) / KD).toFixed(3), +room.toFixed(3)];
+      const c = mk(0, -2.9);
+      c.r = 1.6;
+      hit(c);
+      out.big = +Math.hypot(c.kvx, c.kvz).toFixed(3);
+      const d = mk(3, -3);
+      d.isBoss = true;
+      hit(d);
+      out.boss = Math.hypot(d.kvx, d.kvz);
+      // 异常触发（proc）：按来的方向往回拉——从 (0,-8) 炸向 (0,-6) 的一下，目标被往 (0,-8) 拉
+      G.clearEnemies();
+      const f = mk(0, -6);
+      hit(f, { proc: true, kb: 1.2, ang: 0 });
+      out.proc = +f.kvz.toFixed(3);
+      // 摘下：照常推开
+      G.save.equip.boots = null;
+      G.computeStats();
+      const g = mk(0, -5);
+      hit(g);
+      out.off = +toward(g).toFixed(3);
+      T.unfix();
+      RQT.end();
+      return out;
+    });
+    assert(Math.abs(r.far[0] - r.far[1]) < 0.01, '5 米外应按 0.7 倍击退往回拉：' + JSON.stringify(r));
+    assert(Math.abs(r.near[0] - r.near[1]) < 0.02 && r.big === 0 && r.boss === 0, '贴近时最多拉到身前 1.5 米、大个子贴着不拉、首领不动：' + JSON.stringify(r));
+    assert(r.proc < 0 && r.off < 0, '触发应往回拉、摘下应推开：' + JSON.stringify(r));
+    return '拉 ' + r.far[0] + ' · 贴近 ' + r.near[0] + ' 米';
+  }));
+
+  await step('烈印专属五件的掉落：熔掌 / 司雷盔 / 霜绡 / 渊轮 / 沉星各只在自己首领（巨像 / 监察者 / 霜织者 / 烬渊之主 / 衔星巨兽）的烈印组里，都是 sealOnly；组里只剩它没拾到时 50 次都是它；W 不够、首领那一件的掷骰、异兆都不出它们；熄烛者不掷', async () => {
+    const r = await ev(() => {
+      RQT.begin(null);
+      const P = G.player, U = G.save.relic, D = G.RELIC_DROP, S = D.seal;
+      const NEW = { golem: 'rongzhang', warden: 'silei', weaver: 'shuangxiao', lord: 'yuanlun', behemoth: 'chenxing' };
+      const out = { bad: [] };
+      const srcOrig = Object.assign({}, D.src);
+      D.src.seal = true;
+      const rsw = G.runSealW, cv0 = G.codexView, pity0 = Object.assign({}, U.pity);
+      let found = {};
+      G.codexView = () => ({ uniq: { found: {}, best: {} }, relic: { found, best: {} } });
+      const roll = (kind) => { U.pity.seal = S.pity; const it = G.relicSealDrop({ isBoss: true, bossKind: kind, x: P.x, z: P.z }, 40); T.clearLoot(); return it ? it.rq : null; };
+      G.runSealW = () => 6;
+      for (const k of Object.keys(NEW)) {
+        const id = NEW[k];
+        const R = G.RELICS[id];
+        if (!R || R.src !== 'seal' || !R.sealOnly) out.bad.push('flag:' + id);
+        const owners = Object.keys(S.pool).filter((b) => S.pool[b].indexOf(id) >= 0).join();
+        if (owners !== k) out.bad.push('pool:' + id + '@' + owners);
+        found = {};
+        for (const o of G.RELIC_CODEX) if (o !== id) found[o] = true;
+        const got = {};
+        for (let i = 0; i < 50; i++) got[roll(k)] = 1;
+        if (Object.keys(got).join() !== id) out.bad.push('unfound:' + k + ':' + Object.keys(got).join('/'));
+      }
+      // W 不够：不掷
+      G.runSealW = () => 5;
+      U.pity.seal = S.pity;
+      out.low = Object.keys(NEW).map((k) => G.relicSealDrop({ isBoss: true, bossKind: k, x: P.x, z: P.z }, 40)).filter(Boolean).length;
+      // 首领那一件 / 异兆：只认 src boss / enc
+      out.bossMap = Object.values(NEW).filter((id) => Object.values(G.RELIC_BY_BOSS).indexOf(id) >= 0 || Object.values(G.RELIC_BY_ENC).indexOf(id) >= 0).length;
+      G.runSealW = () => 6;
+      U.pity.seal = S.pity;
+      out.snuff = G.relicSealDrop({ isBoss: true, bossKind: 'snuffer', x: P.x, z: P.z }, 40);
+      G.codexView = cv0;
+      G.runSealW = rsw;
+      Object.assign(D.src, srcOrig);
+      T.clearLoot();
+      U.pity = pity0;
+      RQT.end();
+      return out;
+    });
+    assert(r.bad.length === 0, '烈印专属五件的标记 / 分组 / 没拾到优先不对：' + r.bad.join(' | '));
+    assert(r.low === 0 && r.bossMap === 0 && r.snuff === null, 'W 不够 / 首领那一件 / 异兆 / 熄烛者不该出：' + JSON.stringify(r));
+    return '五件各在自己首领的组里';
+  });
+
+  await step('烈印专属五件的存档和提示：旧存档（图鉴里没有这五件）照常读、图鉴保底不动；五件掷出来存档往返都在（词缀行合法）；背包提示卡第一行写机制（30 字以内、带数字），详情里有按住 Alt 查看详情；图标各不相同', lvlFree(async () => {
+    const r = await ev(() => {
+      RQT.begin(null);
+      const KEY = 'cinder-abyss-save-v1';
+      const NEW = ['rongzhang', 'shuangxiao', 'silei', 'yuanlun', 'chenxing'];
+      const keep = localStorage.getItem(KEY);
+      const out = { bad: [] };
+      // 旧存档：图鉴只有旧的、烈印保底 2
+      G.persist();
+      const raw = JSON.parse(localStorage.getItem(KEY));
+      raw.relic = { found: { panzhong: true, zhuixing: true }, best: { panzhong: 60, zhuixing: 40 }, pity: { seal: 2 } };
+      localStorage.setItem(KEY, JSON.stringify(raw));
+      G.loadSave();
+      out.old = T.canon(G.save.relic);
+      // 五件进背包、存档往返
+      const keepBag = G.save.bag.slice();
+      G.save.bag.length = 0;
+      for (const id of NEW) G.save.bag.push(G.rollRelic(id, 50, 0.5));
+      G.persist();
+      G.loadSave();
+      out.round = G.save.bag.filter((it) => it.rarity === 4 && NEW.indexOf(it.rq) >= 0 && it.affixes && it.affixes.length === G.RELICS[it.rq].lines.length).map((it) => it.rq).join();
+      // 提示卡
+      G.ui.open('inv');
+      for (const it of G.save.bag.slice()) {
+        const R = G.RELICS[it.rq];
+        const cell = document.querySelector('.cell.r4[data-item="' + it.uid + '"]');
+        if (cell) cell.click();
+        const tx = T.bodyText();
+        document.body.classList.add('alt-on'); // 按住 Alt：详情换上来（ui 每帧按 G.input.alt 重设，这里同步读完就撤）
+        const ta = T.bodyText();
+        document.body.classList.remove('alt-on');
+        if (!cell || tx.indexOf(R.mechDesc) < 0 || !/按住\s*Alt\s*查看详情/.test(tx) || ta.indexOf(R.mechAlt.slice(0, 20)) < 0) out.bad.push('tip ' + it.rq);
+        if (R.mechDesc.length > 32 || !/\d/.test(R.mechDesc)) out.bad.push('len ' + it.rq + ' ' + R.mechDesc.length);
+      }
+      G.ui.close();
+      const urls = NEW.map((id) => G.icons.url('it-rq-' + id));
+      out.icons = new Set(urls).size === NEW.length && urls.every((u) => /^data:image\/png;base64,/.test(u) && u.length > 1500);
+      G.save.bag.length = 0;
+      G.save.bag.push(...keepBag);
+      if (keep) localStorage.setItem(KEY, keep);
+      else localStorage.removeItem(KEY);
+      G.loadSave();
+      RQT.end();
+      return out;
+    });
+    assert(r.old === '{"best":{"panzhong":60,"zhuixing":40},"found":{"panzhong":true,"zhuixing":true},"pity":{"seal":2}}', '旧存档的图鉴 / 保底应原样读进来：' + r.old);
+    assert(r.round === 'rongzhang,shuangxiao,silei,yuanlun,chenxing', '五件存档往返不对：' + r.round);
+    assert(r.bad.length === 0 && r.icons, '提示卡 / 图标不对：' + r.bad.join(' | '));
+    return '五件往返 · 提示卡 / 图标齐';
   }));
 
   // ------------------------------------------------------------------ 渊式（六件渊契解锁的第三种刻式）
@@ -21249,7 +21548,7 @@ async function mainBody() {
     return '6 件 · 公式 ' + Object.keys(r.formula).map((k) => k + ' ' + r.formula[k][2]).join(' / ');
   });
 
-  await step('渊契图鉴：拾到记进图鉴（最高完美度）、图标马上进预热；保底计数和图鉴存档往返后保留；畸形数据被修正（未知 id 丢、完美度 0–100、计数截到上限）；掉率改版前攒下的计数（旧上限 10 / 8 / 15）截到新上限 2 / 3 / 3，满了的下一次首领击杀必掉；旧存档没有 relic 也照常读（空图鉴）；背包页列出 13 + 2 件（巅峰的两件 D5 接进来）', async () => {
+  await step('渊契图鉴：拾到记进图鉴（最高完美度）、图标马上进预热；保底计数和图鉴存档往返后保留；畸形数据被修正（未知 id 丢、完美度 0–100、计数截到上限）；掉率改版前攒下的计数（旧上限 10 / 8 / 15）截到新上限 2 / 3 / 3，满了的下一次首领击杀必掉；旧存档没有 relic 也照常读（空图鉴）；图鉴列出 18 + 2 件（巅峰的两件 D5 接进来，烈印专属五件 seal-relics）', async () => {
     const r = await ev(() => {
       RQT.begin(null);
       const P = G.player, KEY = 'cinder-abyss-save-v1';
@@ -21296,7 +21595,7 @@ async function mainBody() {
       const gl = JSON.parse(localStorage.getItem('cinder-abyss-global') || '{}');
       const gFound = (G.RELIC_CODEX || G.RELIC_IDS).filter((id) => gl.codex && gl.codex.relic.found[id] === true).length;
       out.gFound = gFound;
-      out.title = /渊契图鉴/.test(T.bodyText()) && new RegExp('已拾到 ' + gFound + ' / 15').test(T.bodyText());
+      out.title = /渊契图鉴/.test(T.bodyText()) && new RegExp('已拾到 ' + gFound + ' / 20').test(T.bodyText());
       G.ui.close();
       if (keep) localStorage.setItem(KEY, keep);
       else localStorage.removeItem(KEY);
@@ -21309,7 +21608,7 @@ async function mainBody() {
     assert(r.bad === '{"best":{"qianmu":100},"found":{"qianmu":true},"pity":{"panzhong":2,"yinli":2}}', '畸形数据没修好：' + r.bad);
     assert(r.carry === '2,2,1,3,3' && r.carryDrop === 'panzhong,,0,2', '旧存档的保底计数应截到新上限、满了下一次必掉：' + JSON.stringify(r));
     assert(r.old === '{"best":{},"found":{},"pity":{}}', '旧存档应是空图鉴：' + r.old);
-    assert(r.rows === 15 && r.title, '背包页应列出 13 + 2 件渊契：' + JSON.stringify(r));
+    assert(r.rows === 20 && r.title, '图鉴应列出 18 + 2 件渊契：' + JSON.stringify(r));
     return '往返 ' + r.round;
   });
 
@@ -21320,13 +21619,13 @@ async function mainBody() {
       const keys = G.icons.keys();
       const warm = G.icons.rqWarm();
       const base = G.SLOTS.reduce((n, sl) => n + G.BASES[sl].reduce((m, b) => m + b.names.length, 0), 0) + G.icons.uqIcons().length + G.CUR_IDS.length + Object.keys(G.SKILLS).length + Object.keys(G.SUPPORTS).length + 7 + 1; // 异常小签 6 → 7（skill-expand 加了流血）
-      // D5：13 件 + 巅峰 2 件（G.RELIC_CODEX）
+      // D5：18 件（含 seal-relics 的五件）+ 巅峰 2 件（G.RELIC_CODEX）
       return {
         n: ids.length, same: ids.slice().sort().join() === G.RELIC_CODEX.slice().sort().join(), bad: ids.filter((id, i) => !/^data:image\/png;base64,/.test(urls[i]) || urls[i].length < 1500), uniq: new Set(urls).size,
         key: G.icons.itemKey(G.rollRelic('yinli', 30)), rqKeys: keys.filter((k) => k.indexOf('it-rq-') === 0).length, warm: warm.length, total: [keys.length, base + warm.length],
       };
     });
-    assert(r.n === 15 && r.same && r.bad.length === 0 && r.uniq === 15, '渊契图标没画全或重复：' + JSON.stringify(r));
+    assert(r.n === 20 && r.same && r.bad.length === 0 && r.uniq === 20, '渊契图标没画全或重复：' + JSON.stringify(r));
     assert(r.key === 'it-rq-yinli' && r.rqKeys === r.warm && r.total[0] === r.total[1], '图标键 / 总数不对：' + JSON.stringify(r));
     return r.n + ' 个渊契图标 · 预热里 ' + r.warm + ' 个';
   });
