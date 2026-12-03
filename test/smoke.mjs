@@ -22423,6 +22423,104 @@ async function mainBody() {
     return '货架 ' + r.rare + ' 件稀有，2 换 1：' + r.frags;
   });
 
+  // trader-gamble：拾烬客的「碰运气」。挑部位（武器按本职业的类型）付通货，拿一件拾烬客物品等级的随机装备；同一个拾烬客每碰一次涨价，换一个从原价起
+  await step('碰运气（trader-gamble）：只列本职业能用的武器类型 + 其余七个部位（没有职业时武器不分类型）；没钱 / 背包满 / 不能挑的种类不扣钱；扣对通货；物品的部位 / 武器类型 / 物品等级 / 装备等级对；同一个拾烬客每次涨价、换一个回原价；N = 4000 次（种子固定）稀有度合表（±3σ）；涨价不进存档、存档不多字段', async () => {
+    await encKit();
+    const r = await ev(() => {
+      const sv = G.save, g = G.GAMBLE, out = {};
+      const cur0 = JSON.stringify(sv.cur), bag0 = sv.bag.slice(), cls0 = sv.cls, rnd = Math.random, keys0 = Object.keys(sv).filter((k) => k !== 'cls').sort().join();
+      const seeded = (a) => () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+      const fill = (n) => { for (const id in g.price) sv.cur[id] = n; };
+      try {
+        sv.cls = 'hunt';
+        out.opts = G.gambleOpts().join();
+        sv.cls = undefined;
+        delete sv.cls;
+        out.optsNone = G.gambleOpts().join();
+        sv.cls = 'hunt';
+        out.noTrader = G.traderGamble('w:huntbow');
+        let enc = EK.put('trader', 3, 2);
+        T.tp(enc.site.x + 1.5, enc.site.z);
+        EK.step(0.1);
+        G.encUse(enc);
+        out.level = enc.level;
+        sv.bag.length = 0;
+        for (const k in sv.cur) sv.cur[k] = 0;
+        out.poor = G.traderGamble('w:huntbow');
+        out.poorK = enc.gk | 0;
+        fill(1000);
+        out.wrong = [G.traderGamble('w:staff'), G.traderGamble('weapon'), G.traderGamble('nope')].join();
+        out.p0 = JSON.stringify(G.gamblePrice(enc));
+        const before = JSON.stringify(sv.cur);
+        const it = G.traderGamble('w:huntbow');
+        out.item = it && { slot: it.slot, type: G.BASES.weapon[it.baseIdx].type, ilvl: it.ilvl, rar: it.rarity, need: G.itemNeedLvl(it), inBag: sv.bag.includes(it) };
+        out.paid = Object.keys(g.price).every((id) => JSON.parse(before)[id] - sv.cur[id] === g.price[id]);
+        out.others = G.CUR_IDS.filter((id) => !(id in g.price)).every((id) => sv.cur[id] === JSON.parse(before)[id]);
+        // 涨价：第 k 次（从 0 数）= ceil(原价 × (1 + step × k))
+        const seq = [JSON.parse(out.p0)];
+        for (let k = 1; k < 6; k++) {
+          const p = G.gamblePrice(enc);
+          seq.push(p);
+          const b = JSON.stringify(sv.cur);
+          const got = G.traderGamble(k % 2 ? 'ring' : 'helm');
+          out['slot' + k] = got.slot;
+          if (!Object.keys(p).every((id) => JSON.parse(b)[id] - sv.cur[id] === p[id])) out.badPay = k;
+        }
+        out.seq = seq.map((p) => Object.keys(p).map((id) => p[id]).join('/')).join(' ');
+        out.seqOk = seq.every((p, k) => Object.keys(g.price).every((id) => p[id] === Math.ceil(g.price[id] * (1 + g.step * k) - 1e-9)));
+        out.k = enc.gk;
+        // 背包满：不扣钱、不涨价
+        while (sv.bag.length < G.BAG_SIZE) sv.bag.push(G.rollItem(3, 0, 'belt'));
+        const bf = JSON.stringify(sv.cur);
+        out.full = G.traderGamble('boots');
+        out.fullSame = JSON.stringify(sv.cur) === bf && enc.gk === out.k;
+        sv.bag.length = 0;
+        // 面板：桌面的「碰运气」一节有 10 个种类，点「碰一次」进背包
+        out.chips = document.querySelectorAll('#panel-body .gmb .gmb-o').length;
+        out.saveClean = !/"gk"/.test(JSON.stringify(sv)) && Object.keys(sv).filter((k) => k !== 'cls').sort().join() === keys0; // 存档不多字段：老存档照旧读
+        // 换一个拾烬客：回原价
+        G.ui.close();
+        enc = EK.put('trader', 3, 2);
+        T.tp(enc.site.x + 1.5, enc.site.z);
+        EK.step(0.1);
+        G.encUse(enc);
+        out.reset = JSON.stringify(G.gamblePrice(enc)) === out.p0;
+        // 稀有度分布：N 次真碰（种子固定），每次补钱、清背包、清涨价
+        const N = 4000, n = [0, 0, 0];
+        Math.random = seeded(7311);
+        for (let i = 0; i < N; i++) {
+          fill(1000);
+          enc.gk = 0;
+          sv.bag.length = 0;
+          const x = G.traderGamble(G.gambleOpts()[i % 10]);
+          n[x.rarity]++;
+          if (x.ilvl !== enc.level) out.badLvl = x.ilvl;
+        }
+        Math.random = rnd;
+        out.n = n;
+        out.dist = n.every((c, r) => Math.abs(c - N * g.odds[r]) <= 3 * Math.sqrt(N * g.odds[r] * (1 - g.odds[r])));
+        G.ui.close();
+      } finally {
+        Math.random = rnd;
+        sv.cur = JSON.parse(cur0);
+        sv.bag = bag0;
+        if (cls0 === undefined) delete sv.cls;
+        else sv.cls = cls0;
+        EK.done();
+      }
+      return out;
+    });
+    assert(r.opts === 'w:daggers,w:huntbow,w:emberbow,helm,body,gloves,boots,belt,ring,amulet' && r.optsNone === 'weapon,helm,body,gloves,boots,belt,ring,amulet', '能挑的种类不对：' + JSON.stringify([r.opts, r.optsNone]));
+    assert(r.noTrader === 'none' && r.poor === 'cost' && r.poorK === 0 && r.wrong === 'type,type,type', '不在拾烬客 / 没钱 / 不能挑的种类应拒绝：' + JSON.stringify(r));
+    assert(r.item && r.item.slot === 'weapon' && r.item.type === 'huntbow' && r.item.ilvl === r.level && r.item.rar >= 0 && r.item.rar <= 2 && r.item.need === Math.max(1, r.level - 5) && r.item.inBag, '碰到的物品不对：' + JSON.stringify(r.item));
+    assert(r.paid && r.others && !r.badPay && r.slot1 === 'ring' && r.slot2 === 'helm', '扣的通货不对：' + JSON.stringify(r));
+    assert(r.seqOk && r.k === 6, '涨价不对：' + r.seq);
+    assert(r.full === 'bag' && r.fullSame, '背包满时不应扣钱、涨价：' + JSON.stringify(r));
+    assert(r.chips === 10 && r.saveClean && r.reset, '面板 / 存档 / 换拾烬客回原价不对：' + JSON.stringify(r));
+    assert(r.dist && !r.badLvl, '稀有度分布不合表：' + JSON.stringify(r.n));
+    return '价 ' + r.seq + ' · 4000 次 普通 / 魔法 / 稀有 ' + r.n.join(' / ');
+  });
+
   // trader-v2：拾烬客换成 AI 外观（2.5 m 原大，灯光贴片跟着右手的灯笼，不再挂在 body 上）；包没到时还是游魂 ×1.3 + 兜帽，灯挂 body。
   // 体型改成看身高（rig.height · k ≥ 2.4 m，旧外观 2.73），灯按两种外观各自的挂法查
   await step('异兆「拾烬客」看得清：个子比玩家高一截（≥ 2.4 m）、头顶画着「拾烬客」名牌、提着一盏灯（加色的发光贴片 + 脚下一圈暖光，场景里不多一盏灯）；换区后一起清掉', async () => {
@@ -32533,7 +32631,7 @@ async function touchSteps() {
     });
     await frames(2);
     bad = bad.concat(await scan('拾烬客·货架'));
-    for (const c of ['#panel-q', '[data-act="trd-view"][data-v="sell"]', '[data-act="trd-view"][data-v="frag"]', '[data-act="trd-view"][data-v="stock"]', '.trd-row[data-act="trd-card"]']) {
+    for (const c of ['#panel-q', '[data-act="trd-view"][data-v="gmb"]', '[data-act="trd-view"][data-v="sell"]', '[data-act="trd-view"][data-v="frag"]', '[data-act="trd-view"][data-v="stock"]', '.trd-row[data-act="trd-card"]']) {
       await ev((c) => document.querySelector(c).click(), c);
       await frames(2);
       bad = bad.concat(await scan('拾烬客·' + c));
@@ -34495,6 +34593,7 @@ const UI_PANELS = {
     states: [
       { id: '货架', go: (D) => D.trader() },
       { id: '说明', go: async (D) => { await D.trader(); await D.tap(D.portrait ? '#panel-body [data-act="hint"]' : '#panel-q', '.ui-pop'); } },
+      { id: '碰运气', only: 'compact', go: async (D) => { await D.trader(); await D.tap('[data-act="trd-view"][data-v="gmb"]', '.trp[data-v="gmb"] .gmb'); } },
       { id: '卖出', only: 'compact', go: async (D) => { await D.trader(); await D.tap('[data-act="trd-view"][data-v="sell"]', '.trp[data-v="sell"]'); } },
       { id: '烛芯', only: 'compact', go: async (D) => { await D.trader(); await D.tap('[data-act="trd-view"][data-v="frag"]', '.trp[data-v="frag"]'); } },
       { id: '货架物品卡', card: true, only: 'compact', go: async (D) => { await D.trader(); await D.tap('.trd-row[data-act="trd-card"]', '.sheet.trd'); } },

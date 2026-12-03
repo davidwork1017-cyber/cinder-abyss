@@ -3635,6 +3635,19 @@ html:not(.touch-ui) #big-toast { width: max-content; max-width: calc(calc(100 * 
 .trd-gemd { padding: 6px 12px; }
 .trd-gemd .tc-desc { margin: 0; font-size: var(--fs-base); line-height: 1.6; color: #e6d7bd; }
 .trd-gem { margin: 6px 0 0; font-size: var(--fs-sm); line-height: 1.5; color: var(--dim); }
+/* 碰运气（trader-gamble）：一排种类图标 + 几率 + 价格和按钮；桌面在右列卖出上面，窄屏是「碰运气」子页签 */
+.gmb { margin-bottom: 8px; }
+.gmb-lead { margin: 0 0 6px; font-size: 12px; color: var(--dim); }
+.gmb-opts { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+.gmb-o { display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 0; padding: 3px 2px 2px; font: inherit; font-size: 11.5px; color: #cdbfa6; background: #100b08; border: 1px solid #2e2219; border-radius: 3px; cursor: pointer; }
+.gmb-o span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gmb-o .ibox { width: 32px; height: 32px; }
+.gmb-o .ibox .ico { width: 28px; height: 28px; }
+.gmb-o.on { color: #fff; border-color: var(--ember-2); background: #1c130d; }
+.gmb-odds { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 6px 0 4px; font-size: 12.5px; }
+.gmb-go { display: flex; align-items: center; gap: 8px; padding: 4px 6px; background: #100b08; border: 1px solid #2e2219; border-radius: 3px; }
+.gmb-k { flex: 1; min-width: 0; font-size: 12px; color: var(--dim); }
+.gmb-go .btn.sm { flex: none; }
 @media (max-width: 900px), (max-height: 500px) {
   .trp.cpt { position: relative; height: 100%; display: flex; flex-direction: column; min-height: 0; }
   .trp .subtab em { margin-left: 4px; font-family: var(--sans); font-style: normal; font-weight: 400; font-size: var(--fs-xs); letter-spacing: 0; color: var(--dim); }
@@ -3650,6 +3663,12 @@ html:not(.touch-ui) #big-toast { width: max-content; max-width: calc(calc(100 * 
   .trp .trd-frags { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 4px; }
   .trp .trd-frag { margin-bottom: 0; font-size: var(--fs-base); }
   .trd-lead { margin: 0 0 6px; font-size: var(--fs-sm); line-height: 18px; color: var(--dim); }
+  .trp .gmb-lead { font-size: var(--fs-sm); }
+  .trp .gmb-opts { grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); }
+  .trp .gmb-o { min-height: 50px; font-size: var(--fs-sm); }
+  .trp .gmb-odds { font-size: var(--fs-base); }
+  .trp .gmb-go { min-height: 46px; padding: 0 0 0 6px; box-sizing: border-box; }
+  .trp .gmb-go .btn.sm { width: 76px; height: 44px; padding: 0; font-size: var(--fs-base); letter-spacing: 1px; }
 }
 .frag-row { grid-template-columns: repeat(4, 1fr); }
 

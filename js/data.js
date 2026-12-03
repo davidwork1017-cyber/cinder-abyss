@@ -2919,6 +2919,14 @@
     items: 3, fragTier: 2, swap: 2,
     price: { rare: { regal: 2, exalt: 1 }, magic: { dust: 3 }, gem: { augment: 2 }, relic: { exalt: 4, chaos: 4, divine: 2 } },
   };
+  // 拾烬客「碰运气」（trader-gamble）：挑一个部位（武器按本职业的武器类型），付通货，拿一件拾烬客所在地点物品等级的随机装备。
+  // odds：普通 / 魔法 / 稀有的几率（不出烬铸 / 渊契）；price：第一次的价；同一个拾烬客每碰一次，价格 × (1 + step × 已碰次数)，向上取整。
+  // 涨价记在这次遭遇的拾烬客身上（enc.gk，不存档），换一个拾烬客从原价起。价格只用堆着用不掉的通货（见 trader-gamble 的测量）
+  G.GAMBLE = {
+    odds: [0.2, 0.55, 0.25],
+    price: { dust: 6, augment: 3 },
+    step: 0.25,
+  };
 
   // ---------- 职业（class-d2）----------
   // 五个职业，14 种武器每种只归一个职业（G.WTYPE_CLS 由下表推出来）。save.cls 没有或不认识时一切照职业之前的规则：
