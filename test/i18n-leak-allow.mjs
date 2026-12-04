@@ -17,7 +17,6 @@ export const ALLOW = [
   { m: /^dom:.*(乱流石|渊契).*$/, screens: ['help-skill', 'help-enc'], why: '列车 2·物品：句子里的通货名（刻式价格）、G.RELIC_NAME' },
   { m: /^dom:.*(素印|浅印|深印|烬印) \d+%.*$/, screens: ['help-enc', 'help-zone'], why: '列车 3·地名：fragRates() 里的渊印名（lang-world）' },
   { m: /^dom:.*\((灰烬荒原|霜骨沼泽|雷鸣遗迹|烬渊深处|坠星裂谷)\).*$/, screens: ['help-zone'], why: '列车 3·地名：最后一个区域名（G.ZONES，lang-world）' },
-  { m: /^dom:[^A-Za-z]*[㐀-鿿][^A-Za-z]*$/, screens: ['help-mm'], why: '列车 3·地名：小地图图例（mmicons.js LEGEND，lang-world）' },
   // 第 2 列火车：物品、通货、职业、武器
   { m: /^dom:(武器|头盔|胸甲|手套|鞋子|腰带|戒指|护符)$/, screens: BAG, why: '列车 2：装备栏位名' },
   { m: /^dom:(微光尘|增幅尘|点金石|冠冕石|升华石|乱流石|琢刻石|重铸石)$/, screens: BAG, why: '列车 2：通货名' },

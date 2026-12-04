@@ -76,6 +76,58 @@ function clipProbe(roots) {
   return out;
 }
 
+// 新手提示卡：每一条摆上去量一遍（触屏的提示卡最多 4 行、首领战里 2 行，多出来的被截掉）。返回被截掉的条目（id 或 id@boss）。
+// calm 的提示只在身边没有醒着的敌人时出（ui.js inFight），首领战里出不来，不量 2 行
+async function coachFit(page) {
+  return page.evaluate(() => {
+    if (!G.ui.coachPreview || !G.ui.hintTexts) return null;
+    __lr(true);
+    const out = [];
+    const body = document.querySelector('#coach .co-body');
+    const root = document.documentElement;
+    const boss0 = root.classList.contains('t-boss');
+    for (const h of G.ui.hintTexts()) {
+      G.ui.coachPreview(h.id);
+      for (const boss of h.calm ? [false] : [false, true]) {
+        root.classList.toggle('t-boss', boss);
+        if (body.scrollHeight > body.clientHeight + 2) out.push(h.id + (boss ? '@boss' : ''));
+      }
+    }
+    root.classList.toggle('t-boss', boss0);
+    G.ui.coachPreview(null);
+    return out;
+  });
+}
+
+// 开场故事的字幕：每一格停在字幕全出处量一遍。字出框、框出画面 / 窗口、压到「跳过」都算（返回出问题的格 id 和原因）
+async function capFit(page) {
+  return page.evaluate(async () => {
+    if (!window.__story) return null;
+    __lr(true);
+    await __story(0);
+    const out = [];
+    const R = (e) => e.getBoundingClientRect();
+    const vw = innerWidth, vh = innerHeight;
+    for (const p of G.story.info().panels) {
+      G.story.seek(p.t0 + p.dur - 1);
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      const cap = document.querySelector('#story .st-cap'), stage = document.querySelector('#story .st-stage') || cap.parentNode;
+      const skip = document.querySelector('#story .st-skip');
+      const c = R(cap), s = R(stage), why = [];
+      for (const e of cap.querySelectorAll('p')) if (e.scrollWidth > e.clientWidth + 1 || R(e).right > c.right + 1) why.push('字出框');
+      // 旋转横屏（WebKit 874×402 rot）：整页转了 90°，比的是转过之后的框，所以只比框和舞台、跳过键的相对位置
+      if (!document.querySelector('#story.tall') && (c.left < s.left - 1 || c.right > s.right + 1 || c.top < s.top - 1 || c.bottom > s.bottom + 1)) why.push('框出画面');
+      if (skip && skip.offsetParent) {
+        const k = R(skip);
+        if (c.left < k.right && c.right > k.left && c.top < k.bottom && c.bottom > k.top) why.push('压到跳过');
+      }
+      if (why.length) out.push(p.id + '（' + [...new Set(why)].join('、') + '）');
+    }
+    __lr(true);
+    return out;
+  });
+}
+
 const CONFIGS = [
   { id: 'desk-1366x768', kind: 'desk', open: () => launch({ width: 1366, height: 768, title: true }) },
   { id: 'touch-844x390', kind: 'touch', open: () => launch({ width: 844, height: 390, title: true, mobile: { scale: 3 } }) },
@@ -118,6 +170,8 @@ async function runLang(page, cfg, lang) {
     }
   }
   await page.evaluate(() => __lr(true)).catch(() => {});
+  res['coach-fit'] = { fit: await coachFit(page).catch((e) => ['err ' + String(e.message || e).slice(0, 80)]) };
+  res['cap-fit'] = { fit: await capFit(page).catch((e) => ['err ' + String(e.message || e).slice(0, 80)]) };
   return res;
 }
 
@@ -187,6 +241,25 @@ for (const cfg of CONFIGS) {
       freshRow = { leakAll: leak.length, leak, worse: [], clip: [], zhClip: 0 };
     }
     const rows = {};
+    {
+      const a = (zh['coach-fit'] || {}).fit || [], b = (en['coach-fit'] || {}).fit;
+      if (!b) bad.push(cfg.id + '：量不了新手提示卡（G.ui.coachPreview）');
+      else {
+        const worse = b.filter((x) => !a.includes(x));
+        if (worse.length) bad.push(cfg.id + ' 新手提示卡英文被截（中文没截）：' + worse.join('、'));
+        console.log(cfg.id + ' 提示卡被截：zh ' + (a.join('、') || '无') + ' / en ' + (b.join('、') || '无'));
+      }
+      delete zh['coach-fit'];
+      delete en['coach-fit'];
+    }
+    {
+      const a = (zh['cap-fit'] || {}).fit || [], b = (en['cap-fit'] || {}).fit;
+      if (!b) bad.push(cfg.id + '：量不了开场故事字幕（__story）');
+      else if (b.length) bad.push(cfg.id + ' 开场故事字幕英文放不下：' + b.join('、'));
+      console.log(cfg.id + ' 故事字幕：zh ' + (a.join('、') || '都放得下') + ' / en ' + (b.join('、') || '都放得下'));
+      delete zh['cap-fit'];
+      delete en['cap-fit'];
+    }
     for (const id of Object.keys(en)) {
       const a = zh[id] || {}, b = en[id];
       if (b.err || a.err) {

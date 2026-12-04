@@ -106,12 +106,15 @@ export const SCREENS = [
   { id: 'tree', roots: '#panel-win, #panel .ui-pop, #tip', head: '#panel-head', go: () => { __lr(true); __sk(); G.ui.open('tree'); } },
   { id: 'tree-node', roots: '#panel-win, #panel .ui-pop, #tip', head: '#panel-head', go: () => { __lr(true); __sk(); G.ui.open('tree'); const n = document.querySelector('#panel .tn.avail[data-tip^="node:"]') || document.querySelector('#panel [data-tip^="node:"]'); if (G.touch && G.touch.on) n.dispatchEvent(new MouseEvent('click', { bubbles: true })); else G.ui.tipAt(n); } },
   { id: 'class-pick', roots: '#title', head: '#title .m-head', go: () => { __lr(); G.ui.showTitle(true); G.ui.openClass('pick'); } },
+];
+// 第 3 列火车·故事 / 帮助（单独一块，和别的火车的 push 分开好合并；小地图话题 help-mm 归 lang-world）
+SCREENS.push(
   // 第 3 列火车·故事 / 帮助：帮助页每个话题、各页的 [?] 说明（leak：漏翻只看这一块，页面本身归别的火车）、新手提示卡、开场故事（放在最后：跳过后有 1 秒淡出）
-  ...['fight', 'combo', 'skill', 'weapon', 'tree', 'enc', 'mm', 'zone', 'gear', 'cur', 'credits'].map((t) => ({ id: 'help-' + t, roots: '#panel-win, #panel .ui-pop', head: '#panel-head', go: new Function('__lr(true); __help(' + JSON.stringify(t) + ');') })),
+  ...['fight', 'combo', 'skill', 'weapon', 'tree', 'enc', 'zone', 'gear', 'cur', 'credits'].map((t) => ({ id: 'help-' + t, roots: '#panel-win, #panel .ui-pop', head: '#panel-head', go: new Function('__lr(true); __help(' + JSON.stringify(t) + ');') })),
   ...['help', 'inv', 'stash', 'skills', 'tree', 'char', 'map'].map((t) => ({ id: 'hint-' + t, leak: '#panel .ui-pop, #panel .pg-note.hint', roots: '#panel-win, #panel .ui-pop', head: '#panel-head', go: new Function('__lr(true); __hint(' + JSON.stringify(t) + ');') })),
   { id: 'coach', snap: false, roots: '#coach', head: '#zone', go: () => { __lr(true); G.ui.coachPreview && G.ui.coachPreview('attack'); } },
   ...[0, 2, 6].map((i) => ({ id: 'story-p' + (i + 1), roots: '#story', head: '#story .st-skip', go: new Function('return (async () => { __lr(true); await __story(' + i + '); })();') })),
-];
+);
 // zh-snapshot 另外比的面板（第 2、3 列火车的内容，中文一样也要逐字不变）
 export const MORE_SCREENS = [
   { id: 'stash', go: () => { __lr(true); G.ui.open('stash'); } },

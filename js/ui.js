@@ -9486,7 +9486,7 @@
       get html() {
         const id = curWSkill();
         const sk = id ? G.SKILLS[id] : null;
-        return G.TF('{how} 放<b>武器技</b>{name}：每种武器自带一招，有冷却、单次伤害高', { how: touchOn() ? G.T('点<b>武器技键</b>') : G.T('按 <kbd>R</kbd>'), name: sk ? G.TF('「{name}」', { name: sk.name }) : '' });
+        return G.TF('{how} 放<b>武器技</b>{name}：每种武器自带一招，有冷却、单次伤害高', { how: touchOn() ? G.T('点<b>武器技键</b>', 'ws') : G.T('按 <kbd>R</kbd>', 'ws'), name: sk ? G.TF('「{name}」', { name: sk.name }) : '' }); // 英文把武器技名放前面（手机提示卡首领战只两行），how 用小写（@@ws）
       },
       when: () => {
         const id = curWSkill();
@@ -10105,7 +10105,7 @@
       coach.pollT = 0;
     },
     // 测试用（lang-en 漏翻扫描）：每条新手提示现在的写法（含面板里那一句，触屏时已换成触屏说法），不显示、不记看过
-    hintTexts: () => HINTS.map((h) => ({ id: h.id, html: touchText(h.html), panel: h.panel ? touchText(h.panel.html) : '' })),
+    hintTexts: () => HINTS.map((h) => ({ id: h.id, calm: !!h.calm, html: touchText(h.html), panel: h.panel ? touchText(h.panel.html) : '' })),
     // 测试用：把某条提示摆到提示卡上看样子（不记看过、不碰存档；收起：coachPreview(null)）
     coachPreview: (id) => {
       const h = id && HINTS.find((x) => x.id === id);

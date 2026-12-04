@@ -71,3 +71,11 @@ html[lang='en'] .arm span {
 html[lang='en'] .ch-card.cpt .ch-top b {
   font-size: 12.5px;
 }
+/* 开场故事字幕（story.js）：中文每行手工断好、不换行；英文句子长，在框里自动换行，框放宽一点 */
+html[lang='en'] .st-cap {
+  max-width: max(60%, 320px);
+}
+html[lang='en'] .st-cap p {
+  white-space: normal;
+  text-wrap: pretty;
+}
