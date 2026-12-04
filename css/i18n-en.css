@@ -106,10 +106,10 @@ html[lang='en'] .map.wide .wm-side {
    窄屏（矮屏，摘要和「继续游戏」挤在一行）上区域名被截掉。英文里这一行字小一点、分隔点窄一点；
    角色卡的第二行允许折行（卡片跟着长高）。中文不动。 */
 @media (max-height: 500px) {
-  html[lang='en'] #title #t-save { font-size: 12px; }
+  html[lang='en'] #title #t-save { font-size: 11px; }
   html[lang='en'] #title #t-save i + i::before { margin: 0 3px; }
 }
-html[lang='en'].t-rh500 #title #t-save { font-size: 12px; }
+html[lang='en'].t-rh500 #title #t-save { font-size: 11px; }
 html[lang='en'].t-rh500 #title #t-save i + i::before { margin: 0 3px; }
 html[lang='en'] .ch-card.cpt {
   height: auto;
