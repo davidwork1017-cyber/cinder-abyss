@@ -2668,7 +2668,7 @@
     if (!loadingEl) {
       loadingEl = document.createElement('div');
       loadingEl.id = 'zone-loading';
-      loadingEl.textContent = '正在载入场景…';
+      loadingEl.textContent = G.T('正在载入场景…');
       document.body.appendChild(loadingEl);
     }
     loadingEl.classList.toggle('on', !!on);
@@ -2820,7 +2820,7 @@
     try {
       boot = document.createElement('div');
       boot.id = 'boot-loading';
-      boot.textContent = '正在载入场景…';
+      boot.textContent = G.T('正在载入场景…');
       document.body.appendChild(boot);
     } catch (e) {
       boot = null;
@@ -34743,7 +34743,8 @@
   };
 
   // ---------- 2D 叠加层 ----------
-  const FONT = '"PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif';
+  // 英文（lang-en）时拉丁字母先用系统的西文字体，中文那串照旧接在后面
+  const FONT = (G.lang === 'en' ? 'system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,' : '') + '"PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif';
   const labelRects = [];
   let labelCount = 0;
   const labelW = new WeakMap(); // loot -> { label, w }

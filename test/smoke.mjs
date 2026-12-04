@@ -1105,6 +1105,7 @@ const FUNC_BLOCKS = [
       await lootWarmStep(); // 掉落模型都在启动预热里建好（列车 2）
       await labSteps(); // 设置 → 实验：像素画面 / 开放式荒原（style-pixel / map-open）
       await itemLevelSteps(); // 装备等级（item-level）
+      await langSteps(); // 界面语言（lang-en 第 1 列火车，docs/i18n.md）
     },
   },
 ];
@@ -28286,6 +28287,125 @@ async function d2b2Steps() {
   });
 }
 
+// ------------------------------------------------------------------ 界面语言（lang-en，docs/i18n.md）
+// 第 1 列火车：英文还没对外（index.html 的 AUTO 关着），只有 ?lang=en（只管这一次）和 G.debug.lang / 设置里的「语言」（存在 localStorage）能打开。
+// 中文界面里 G.T / G.TF 原样返回，设置里没有「语言」一行、标题画面没有切换键；存档里的名字一直是中文
+const LANG_KEY = 'cinder-abyss-lang';
+// 换语言会重新载入页面：等导航完、游戏装好
+async function langNav(fn) {
+  await Promise.all([page.waitForNavigation({ timeout: 90000 }), ev(fn).catch(() => {})]);
+  await install();
+  await ev(() => { G.debug.hold(true); G.debug.god(true); T.hintsSeen(); });
+}
+const langState = () =>
+  ev((k) => ({
+    lang: G.lang, ui: G.i18n.ui, ca: window.CA_LANG, ls: localStorage.getItem(k), html: document.documentElement.lang, title: document.title,
+    css: !!document.querySelector('link[href$="css/i18n-en.css"]'), js: !!document.querySelector('script[src$="js/i18n/en-ui.js"]'),
+    dict: G.i18n.dict ? G.i18n.dict.size : 0, miss: G.i18n.miss.size, combo: document.querySelector('#combo .cb-label').textContent,
+    url: location.search,
+  }), LANG_KEY);
+async function langSteps() {
+  await step('界面语言：默认中文（AUTO 关着，浏览器报 en 也是中文）——G.T / G.TF / G.list / G.itemName 原样返回，不载英文表和英文样式，设置里没有「语言」一行，标题画面没有切换键', async () => {
+    if (browser) await browser.close().catch(() => {});
+    ({ browser, page, errors } = await launch({ width: 1280, height: 800 }));
+    await install();
+    await ev((k) => localStorage.removeItem(k), LANG_KEY);
+    const s = await langState();
+    const r = await ev(() => ({
+      nav: (navigator.languages && navigator.languages[0]) || navigator.language,
+      t: G.T('背包'), t2: G.T('包', 'tab'), tf: G.TF('分解了 {n} 件普通物品，获得：{list}', { n: 3, list: '微光尘 ×2' }), keep: G.TF('{a}{b}{a}', { a: 1 }),
+      list: G.list(['甲', '乙', '丙']), item: G.itemName({ name: '灰烬之握' }), id: G.T === G.T && G.T('x') === 'x',
+    }));
+    assert(s.lang === 'zh' && s.ca === 'zh' && !s.ui && s.ls === null && !s.css && !s.js && s.dict === 0 && s.combo === '连击' && s.title === '烬渊', '默认应是中文、不载英文：' + JSON.stringify(s));
+    assert(r.t === '背包' && r.t2 === '包' && r.tf === '分解了 3 件普通物品，获得：微光尘 ×2' && r.keep === '1{b}1' && r.list === '甲、乙、丙' && r.item === '灰烬之握', 'G.T / G.TF / G.list / G.itemName 中文应原样：' + JSON.stringify(r));
+    await openSettings();
+    const row = await ev(() => document.querySelectorAll('#p-view [data-tact="lang"]').length);
+    await closeSettings();
+    const tl = await ev(() => { G.ui.showTitle(true); const n = document.querySelectorAll('#title .t-lang').length; G.ui.hideTitle(); return n; });
+    assert(row === 0 && tl === 0, '中文、没存语言时不该有「语言」一行（' + row + '）和标题画面的切换键（' + tl + '）');
+    return '浏览器报 ' + r.nav + '，还是中文；G.TF → ' + r.tf;
+  });
+  await step('界面语言：?lang=en 只管这一次——英文表和英文样式载进来、写死的中文换成英文、0 个页面错误、设置里「语言」选着 English；去掉参数再开回到中文、localStorage 不写', async () => {
+    await page.goto(GAME_URL + '?lang=en', { timeout: 90000 });
+    await install();
+    await ev(() => { G.debug.hold(true); G.debug.god(true); T.hintsSeen(); });
+    const s = await langState();
+    assert(s.lang === 'en' && s.ca === 'en' && s.ui && s.ls === null && s.html === 'en' && s.css && s.js && s.dict > 300 && s.combo === 'Combo' && s.title === 'Cinder Abyss', '?lang=en 应是英文、不写 localStorage：' + JSON.stringify(s));
+    const r = await ev(() => ({ t: G.T('背包'), t2: G.T('包', 'tab'), tf: G.TF('分解了 {n} 件普通物品', { n: 1 }), tf2: G.TF('分解了 {n} 件普通物品', { n: 3 }), list: G.list(['a', 'b', 'c']) }));
+    assert(r.t === 'Bag' && r.t2 === 'Bag' && r.tf === 'Salvaged 1 common item' && r.tf2 === 'Salvaged 3 common items' && r.list === 'a, b and c', '英文的 T / TF（单复数）/ list：' + JSON.stringify(r));
+    await openSettings();
+    const row = await ev(() => [...document.querySelectorAll('#p-view [data-tact="lang"]')].map((b) => b.dataset.lang + (b.classList.contains('on') ? '*' : '') + ':' + b.textContent));
+    await closeSettings();
+    assert(row.join(' ') === 'zh:中文 en*:English', '设置里的「语言」应是 中文 / English、选着 English：' + JSON.stringify(row));
+    await page.goto(GAME_URL, { timeout: 90000 });
+    await install();
+    const z = await langState();
+    assert(z.lang === 'zh' && z.ls === null && !z.ui && !z.css && z.combo === '连击', '去掉 ?lang 应回到中文：' + JSON.stringify(z));
+    return '英文表 ' + s.dict + ' 条，' + r.tf2 + '，' + r.list;
+  });
+  await step('界面语言：G.debug.lang("en") 存下来、重开还是英文；设置里点「中文」重新载入回中文（还存着、切换键留着）；G.debug.lang(null) 删掉、回到默认', async () => {
+    try {
+      await langNav(() => G.debug.lang('en'));
+      const a = await langState();
+      assert(a.lang === 'en' && a.ls === 'en' && a.ui && a.url === '', 'G.debug.lang("en") 后应是英文、存下来：' + JSON.stringify(a));
+      await page.reload({ timeout: 90000 });
+      await install();
+      const b = await langState();
+      assert(b.lang === 'en' && b.ls === 'en', '重开应还是英文：' + JSON.stringify(b));
+      await openSettings();
+      await langNav(() => document.querySelector('#p-view [data-tact="lang"][data-lang="zh"]').click());
+      const c = await langState();
+      assert(c.lang === 'zh' && c.ls === 'zh' && c.ui && !c.css && c.combo === '连击', '设置里点「中文」后应是中文、存下来、切换键留着：' + JSON.stringify(c));
+      const tl = await ev(() => { G.ui.showTitle(true); const b = document.querySelector('#title .t-lang'); const t = b ? b.dataset.lang + ':' + b.textContent : ''; G.ui.hideTitle(); return t; });
+      assert(tl === 'en:English', '存过语言后标题画面应有切换键「English」：' + tl);
+      await langNav(() => G.debug.lang(null));
+      const d = await langState();
+      assert(d.lang === 'zh' && d.ls === null && !d.ui, 'G.debug.lang(null) 后应回到默认：' + JSON.stringify(d));
+      return 'en（存）→ 重开 en → 设置点中文 → zh（存）→ 删掉 → 默认中文';
+    } finally {
+      await ev((k) => localStorage.removeItem(k), LANG_KEY).catch(() => {});
+    }
+  });
+  await step('界面语言：老存档（save-oldworld-z3）在英文和中文下都能读——角色 / 装备 / 背包 / 宝石 / 通货原样，存回去物品名还是中文；英文下显示的名字走 G.itemName', async () => {
+    const KEY = 'cinder-abyss-save-v1';
+    const fix = readFileSync(new URL('./fixtures/save-oldworld-z3.json', import.meta.url), 'utf8');
+    const save0 = await ev((KEY) => localStorage.getItem(KEY), KEY);
+    const load = async (txt, q) => {
+      await ev(([KEY, s]) => {
+        G.holdSave(true);
+        localStorage.setItem(KEY, s);
+      }, [KEY, txt]);
+      await page.goto(GAME_URL + q, { timeout: 90000 });
+      await install();
+    };
+    const out = [];
+    try {
+      for (const q of ['?lang=en', '?lang=zh']) {
+        await load(fix, q);
+        const r = await ev((fixTxt) => {
+          const f = JSON.parse(fixTxt), s = G.save;
+          const diff = ['level', 'equip', 'bag', 'skills', 'sockets', 'bar', 'cur', 'cleared', 'tier'].filter((k) => JSON.stringify(s[k]) !== JSON.stringify(f[k]));
+          G.persist();
+          const names = (o) => [...Object.values(o.equip || {}), ...(o.bag || [])].filter(Boolean).map((it) => it.name);
+          let stored = null;
+          for (let i = 0; i < localStorage.length; i++) {
+            const v = localStorage.getItem(localStorage.key(i));
+            if (v && v.indexOf('"cleared"') >= 0 && v.indexOf('"wv":2') >= 0) stored = JSON.parse(v);
+          }
+          const it = s.bag.find(Boolean) || Object.values(s.equip).find(Boolean);
+          return { lang: G.lang, diff, level: s.level, n: names(f).length, same: !!stored && JSON.stringify(names(stored)) === JSON.stringify(names(f)), han: names(stored || {}).every((x) => /[㐀-鿿]/.test(x)), shown: it ? G.itemName(it) : '', raw: it ? it.name : '' };
+        }, fix);
+        assert(r.lang === q.slice(6) && !r.diff.length && r.same && r.han && r.n > 0, q + ' 读老存档应原样、存回去物品名不变（中文）：' + JSON.stringify(r));
+        out.push(q.slice(6) + ' ' + r.level + ' 级 ' + r.n + ' 件「' + r.raw + '」→ 显示「' + r.shown + '」');
+      }
+    } finally {
+      await load(save0, '');
+    }
+    return out.join('；');
+  });
+}
+
+
 // ------------------------------------------------------------------ 装填（imbue 批，2026-11-25）
 // 铁水弹 / 雷楔 / 霜霰弹改成开关式的装填；散钉拿枪按右键折算、7 枚；反冲弹命中炸开；绊雷连爆 / 到时炸。设计稿 game-workspace/notes/imbue/design-note.md
 // 列车 2：webkit 内存一步（三圈后几何体数不比第一圈多 3 个以上）偶尔不过——追猎弓 / 冰弓 / 符文弓 / 提灯的掉落模型不在启动预热里，
@@ -32060,10 +32180,17 @@ async function titleSteps() {
       return { pending: G.world.assetsPending(), on: G.ui.quest().on, cls: el.classList.contains('on'), op: cs.opacity, tr: cs.transitionDuration, strip: document.getElementById('zone-loading').classList.contains('on') };
     });
     assert(a.pending && a.n === 3 && b.pending && b.strip && !b.on && !b.cls, '素材载入中应不显示追踪条：' + JSON.stringify({ a, b }));
-    await ev(() => window.__qRel());
-    await until(() => !G.world.assetsPending(), null, 20000);
-    await frames(3);
-    const c = await ev(() => ({ on: G.ui.quest().on, k: G.ui.quest().k, tr: getComputedStyle(document.getElementById('quest')).transitionDuration }));
+    // 放行后在页面里逐帧看，记下追踪条第一次亮起那一帧的字：完成提示只亮 1.5 / 3 秒（墙钟），从 node 这边 until + 等几帧再读，机器忙时会错过（lang-en 的分片跑出过一次「主线 4/11」）
+    const c = await ev(() => new Promise((res) => {
+      window.__qRel();
+      const t0 = performance.now();
+      const f = () => {
+        const q = G.ui.quest();
+        if (q.on || performance.now() - t0 > 20000) return res({ on: q.on, k: q.k, tr: getComputedStyle(document.getElementById('quest')).transitionDuration, pending: G.world.assetsPending() });
+        requestAnimationFrame(f);
+      };
+      requestAnimationFrame(f);
+    }));
     // toast-zero：就绪后先亮 3 秒「主线 3/11 完成」（载入时排着没放），再换成第 4 步
     assert(c.on && c.k === '主线 3/11 完成' && c.tr === '0.3s', '就绪后应显示（0.3 秒淡入），先亮完成提示：' + JSON.stringify(c));
     await until(() => G.ui.quest().k === '主线 4/11', null, 10000);
@@ -33887,6 +34014,8 @@ async function touchSteps() {
     const ib = await ev(() => T.rect('[data-tt="inv"]'));
     await touch.tap(ib.x, ib.y);
     await frames(3);
+    // 等打开动画（panel-in：0.16 秒从 scale 0.99 放大）放完再量；机器忙时 3 帧还在动画开头（lang-en 的分片量到过 837 宽）
+    await ev(async () => { const w = document.getElementById('panel-win'); if (w) for (const a of w.getAnimations()) await a.finished.catch(() => {}); });
     const pw = await ev(() => ({ open: G.ui.isOpen(), r: G.rectToFrame(document.getElementById('panel-win').getBoundingClientRect()) }));
     await ev(() => G.ui.close());
     await frames(2);

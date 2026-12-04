@@ -31,6 +31,25 @@
       /* 存储不可用就不盖 */
     }
   })();
+  // 界面语言（lang-en，docs/i18n.md）：?lang=en|zh 只管这一次；否则 localStorage 'cinder-abyss-lang'（设置里的「语言」/ G.debug.lang 写）；
+  // 都没有时：AUTO 打开后按 navigator.languages 第一项（zh 开头 → 中文，其余 → 英文），AUTO 关着（英文没翻完之前）一律中文。
+  // 英文时在这里同步写进英文表和英文样式（和下面 kit-aiwpn 一样的 document.write），data.js 读 window.CA_LANG
+  (function () {
+    var AUTO = false, lang = 'zh', m = /[?&]lang=(en|zh)\b/.exec(location.search), st = null;
+    try {
+      st = localStorage.getItem('cinder-abyss-lang');
+    } catch (e) {
+      /* 存储不可用就按默认 */
+    }
+    if (m) lang = m[1];
+    else if (st === 'en' || st === 'zh') lang = st;
+    else if (AUTO) lang = /^zh/i.test((navigator.languages && navigator.languages[0]) || navigator.language || '') ? 'zh' : 'en';
+    window.CA_LANG = lang;
+    window.CA_LANG_UI = AUTO || !!m || st === 'en' || st === 'zh'; // 设置里的「语言」和标题画面的切换键：英文翻完之前只给测试的人看
+    if (lang !== 'en') return;
+    document.documentElement.lang = 'en';
+    document.write('<link rel="stylesheet" href="css/i18n-en.css"><script src="js/i18n/en-ui.js"><\/script>');
+  })();
 </script>
 </head>
 <body>
@@ -256,6 +275,17 @@
 <div id="tip"></div>
 
 <!-- three.js r186 + 同版本的后期处理 / glTF 解析示例模块，打成一个经典脚本（window.THREE）；由 tools/build-three.mjs 生成，见 vendor/README.md -->
+<!-- 英文时把上面写死的中文换掉（lang-en）：在大脚本下载之前，标题画面不会先闪一下中文 -->
+<script>if (window.CA_LANG === 'en') (function () {
+  var D = {}, P = window.CA_EN_PARTS || [], i, k, re = /[\u3400-\u9fff]/;
+  for (i = 0; i < P.length; i++) for (k in P[i].dict || {}) D[k] = P[i].dict[k];
+  var tr = function (s) { var t = s.trim(); return t && re.test(t) && D[t] !== undefined ? s.replace(t, function () { return D[t]; }) : s; };
+  var w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), n;
+  while ((n = w.nextNode())) if (re.test(n.nodeValue) && !(n.parentNode && /^(SCRIPT|STYLE)$/.test(n.parentNode.nodeName))) n.nodeValue = tr(n.nodeValue);
+  var a = document.querySelectorAll('[aria-label],[title]'), j;
+  for (j = 0; j < a.length; j++) { if (a[j].hasAttribute('aria-label')) a[j].setAttribute('aria-label', tr(a[j].getAttribute('aria-label'))); if (a[j].hasAttribute('title')) a[j].setAttribute('title', tr(a[j].getAttribute('title'))); }
+  document.title = tr(document.title);
+})();</script>
 <script src="vendor/three.bundle.js"></script>
 <script src="js/data.js"></script>
 <!-- CC0 素材包清单；各区域的贴图 / 模型包在进入区域时才加载（见 js/assets.js） -->
