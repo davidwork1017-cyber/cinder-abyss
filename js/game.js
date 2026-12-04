@@ -3458,7 +3458,7 @@
     if (!item) return null;
     G.spawnLoot('item', item, x, z);
     G.sfx('unique');
-    if (G.ui.bigToast) G.ui.bigToast(G.RELIC_NAME, item.name, G.RELIC_COLOR, G.RELICS[id].mechName);
+    if (G.ui.bigToast) G.ui.bigToast(G.RELIC_NAME, G.itemName(item), G.RELIC_COLOR, G.RELICS[id].mechName);
     state.stats.relicDrops = (state.stats.relicDrops || 0) + 1;
     return item;
   }
@@ -12277,7 +12277,7 @@
 
     let label, color, beam;
     if (kind === 'item') {
-      label = data.name;
+      label = G.itemName(data);
       color = G.RARITY_COLOR[data.rarity];
       beam = data.rarity >= 2;
     } else if (kind === 'cur') {

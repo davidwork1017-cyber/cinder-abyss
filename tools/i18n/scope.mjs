@@ -8,7 +8,14 @@ export const DONE = {
     'altFold', 'SAVE_BAR', 'levelToast', 'resetBtn', 'btStackRender', 'updateWorldUi', 'onPanelContext', 'helpBtn', 'coachBanner', 'setLangRow',
     'setPxRows', 'setMapRows', 'labNote', 'saveBar', 'charLabel', 'HELP_KEYS', 'HELP_TOUCH', 'helpKey', 'helpKeyCap',
     'initQuestHud', 'popHtml', 'sheetHtml', 'sheetHead', 'filterBtn', 'touchPanel', 'DEL_ALT', 'plateFor', 'feedOffCls', 'onPickup', 'lvlNote',
+    // —— items (train 2) ——
+    'verdict', 'VD_HEAD', 'verdictBlock', 'tierRange', 'maxTierFor', 'itemCard', 'lockText', 'weaponBlock', 'itemTip', 'bagCell', 'bulkCap', 'bulkKeep',
+    'bulkPlan', 'bulkExpectHtml', 'bulkKeepText', 'bulkDisarm', 'statSheet', 'shareOf', 'codexHtml', 'relicCodexHtml', 'cardItem', 'openCard', 'closeCard',
+    'itemSheet', 'craftGrid', 'craftList', 'placeCard', 'clickItem', 'eqCell', 'bagGrid', 'bulkState', 'bulkBtn', 'renderInv', 'stashCells', 'stashTake',
+    'stashPut', 'renderStash', 'equipSel', 'toggleLock', 'dropToGround', 'askDrop', 'askChisel', 'useChisel', 'chiselBox', 'trdPrice', 'trdGot', 'trdWare',
+    'gambleHtml', 'renderTrader', 'traderSheet', 'dropInfo', 'lootInfo', 'syncLabels', 'groundTipHtml', 'groundTip', 'unequipTo', 'renderChar', 'charStrip',
   ],
+  'js/items.js': ['craftBlock', 'craft'],
   'js/main.js': ['*'],
   'js/touch.js': ['*'],
   'js/mmicons.js': ['label'],
@@ -32,6 +39,14 @@ for (const [f, secs] of Object.entries({
   'js/game.js': ['setVariant', 'classRecommend'],
   'js/minions.js': ['*'],
 })) DONE[f] = (DONE[f] || []).concat(secs);
+// —— story (train 3) ——
+for (const [f, secs] of Object.entries({
+  'js/story.js': ['build'],
+  'js/ui.js': ['PAGE_HINTS', 'HINTS', 'HELP_TOPICS', 'renderHelp', 'helpBuildUp', 'helpEnc', 'helpWeapons', 'helpSummon', 'helpRanged', 'helpBasics', 'helpUSkills',
+    'AIL_NAME', 'ailHtml', 'RES_CH', 'resChips', 'coachShow', 'coachBanner'],
+  'js/enemies.js': ['snPhase', 'updateBoss', 'breakEnemy', 'wandererAi'],
+  'js/openmap.js': ['miniAi'],
+})) DONE[f] = (DONE[f] || []).concat(secs);
 
 // —— world (train 3) ——
 for (const [f, secs] of Object.entries({
@@ -54,10 +69,17 @@ for (const [f, secs] of Object.entries({
 export const WALKED = {
   'js/data.js': [
     // —— items (train 2) ——
+    'BASES', 'AFFIXES', 'RARE_A', 'RARE_B', 'RARE_B_OLD', 'BOW_OLD_NAMES', 'EMBERBOW_OLD_NAMES', 'UNIQUES', 'RELICS', 'RELIC_ENC_NAME', 'CURRENCY',
+    'SLOT_NAME', 'RARITY_NAME', 'RELIC_NAME', 'TYPE_NAME', 'STAT_FMT', 'FRAGS',
+    'relicDescs', 'UNIQUES.jinduan.mechDesc', 'UNIQUES.jinduan.mechAlt', 'UNIQUES.sanxiang.mechDesc', 'UNIQUES.sanxiang.mechAlt', 'UNIQUES.wanhun.mechDesc',
+    'UNIQUES.wanhun.mechAlt', 'UNIQUES.rongxin.mechDesc', 'UNIQUES.jinyu.mechDesc', 'UNIQUES.xingshi.mechDesc', 'UNIQUES.xingshi.mechAlt', 'UNIQUES.changming.mechDesc',
+    'UNIQUES.changming.mechAlt',
     // —— skills (train 2) ——
     // —— world (train 3) ——
     'ZONES', 'OPEN_ZONES', 'MINI_BOSS', 'QUEST', 'PINNACLE', 'MOBS', 'BOSSES', 'SEAL_MODS', 'SEAL_TINT', 'SEAL', 'ENCOUNTERS', 'SHRINE_BUFFS', 'FRAGS', 'RELIC_ENC_NAME',
     'SKILLS', 'VARIANTS', 'VARIANT_NAME', 'VARIANT_NAME.c', 'SUPPORTS', 'CLASSES', 'TAG_NAME', 'WTYPE_LABEL', 'wTypeLabel', 'NEED_NAME', 'GAUGE_NAME',
     'BLANK_GEM', // 无铭宝石 + buildTree（天赋盘的节点名都在这一节里）
   ],
+  // —— story (train 3) ——
+  'js/story.js': ['PANELS'], // 开场故事的字幕：story.js 显示时 G.T(原文)，停留时间按中文字数算
 };
