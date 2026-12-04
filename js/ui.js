@@ -4431,7 +4431,7 @@
     const pc = (v) => Math.round(v * 100) + '%';
     return (
       G.T('<div class="sec-title">元素异常值</div>') +
-      G.TF('<p>每个敌人有{fire}、{cold}、{light}三条<b>异常值</b>（血条下三小段），灌满分别触发冻结、爆燃、感电。命中时按元素伤害灌入：普通敌人受到其生命 {th} 的火焰伤害灌满，精英 {thE}，首领最慢且越打越难。累积速度：{rl}、{rc}、{rf}。几秒不受该元素伤害就回落。</p>', {
+      G.TF('<p>每个敌人有{fire}、{cold}、{light}三条<b>异常值</b>（血条下三小段），灌满分别触发爆燃、冻结、感电。命中时按元素伤害灌入：普通敌人受到其生命 {th} 的火焰伤害灌满，精英 {thE}，首领最慢且越打越难。累积速度：{rl}、{rc}、{rf}。几秒不受该元素伤害就回落。</p>', {
         fire: c('fire', G.T('火焰')), cold: c('cold', G.T('冰霜')), light: c('light', G.T('闪电')), th: pc(B.th), thE: pc(B.thElite),
         rl: c('light', G.TF('闪电 ×{r}', { r: B.rate.light })), rc: c('cold', G.TF('冰霜 ×{r}', { r: B.rate.cold })), rf: c('fire', G.TF('火焰 ×{r}', { r: B.rate.fire })),
       }) +
