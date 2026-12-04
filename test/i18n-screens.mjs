@@ -111,9 +111,10 @@ SCREENS.push(
   { id: 'seal-pick', roots: '#panel-win, #panel .seal-pick, #tip', head: '#panel-head', go: () => { __lr(true); __wd(); G.ui.open('map'); document.querySelector('#panel .tier[data-tier="1"]').click(); if (!document.querySelector('#panel .wm-card [data-act="enter"]')) document.querySelector('#panel .wm-node[data-key]').click(); (document.querySelector('#panel .wm-card [data-act="enter"]') || document.querySelector('#panel .sheet [data-act="enter"]')).click(); } },
   { id: 'seal-card-tip', desk: true, roots: '#panel-win, #panel .seal-pick, #tip', head: '#panel-head', go: () => { __lr(true); __wd(); G.ui.open('map'); document.querySelector('#panel .tier[data-tier="1"]').click(); document.querySelector('#panel .wm-card [data-act="enter"]').click(); __tip('#panel .seal-card [data-tip^="seal:card:"]'); } },
   { id: 'frag-tip', desk: true, roots: '#panel-win, #panel .ui-pop, #tip', head: '#panel-head', go: () => { __lr(true); __wd(); G.ui.open('map'); document.querySelector('#panel .wm-node.pin').click(); __tip('#panel [data-tip^="frag:"]'); } },
-  { id: 'enc-hud', roots: '#hud, #touch', head: '#zone', go: () => { __lr(true); __wd(); G.ui.encNoteReset(); G.player.encBuff = { id: 'gale', t: 30 }; G.ui.encNote({ kind: 'guard', txt: G.TF('走进圈里，坚守 {t} 秒', { t: G.ENCOUNTERS.guard.p.hold }), st: 'open' }); } },
-  { id: 'quest-alt', roots: '#hud, #touch', head: '#zone', go: () => { __lr(true); __wd(); document.body.classList.add('alt-on'); } },
-  { id: 'help-mm', roots: '#panel-win', head: '#panel-head', go: () => { __lr(true); document.body.classList.remove('alt-on'); G.ui.open('help'); const b = document.querySelector('#panel [data-act="topic"][data-topic="mm"]'); if (b) b.click(); } },
+  // 异兆条上的一句话只活 2.8 秒（encNote），一张画面量下来有时就过期（zh-snapshot 两边一快一慢会对不上）：先把提示寿命放大 60 倍，下一张画面里调回来
+  { id: 'enc-hud', roots: '#hud, #touch', head: '#zone', go: () => { __lr(true); __wd(); G.ui.msgLife(60); G.ui.encNoteReset(); G.player.encBuff = { id: 'gale', t: 30 }; G.ui.encNote({ kind: 'guard', txt: G.TF('走进圈里，坚守 {t} 秒', { t: G.ENCOUNTERS.guard.p.hold }), st: 'open' }); } },
+  { id: 'quest-alt', roots: '#hud, #touch', head: '#zone', go: () => { __lr(true); __wd(); G.ui.msgLife(1); G.ui.encNoteReset(); document.body.classList.add('alt-on'); } },
+  { id: 'help-mm', roots: '#panel-win', head: '#panel-head', go: () => { __lr(true); G.ui.msgLife(1); document.body.classList.remove('alt-on'); G.ui.open('help'); const b = document.querySelector('#panel [data-act="topic"][data-topic="mm"]'); if (b) b.click(); } },
 );
 
 // zh-snapshot 另外比的面板（第 2、3 列火车的内容，中文一样也要逐字不变）
