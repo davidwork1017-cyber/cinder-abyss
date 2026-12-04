@@ -20341,7 +20341,7 @@ async function mainBody() {
   }));
 
   // ------------------------------------------------------------------ 烈印专属的五件（seal-relics）
-  await step('渣火（熔掌）：你的物理伤害 × 60% 也灌进火焰异常值（灌 100 点物理 → 火焰条 +0.06 × 阈值 1000），爆燃的平均每击按灌进去的 60 算；伤害类型照旧是物理；灌满就爆燃；摘下就不灌', lvlFree(async () => {
+  await step('渣火（熔掌）：你的物理伤害 × 50% 也灌进火焰异常值（灌 100 点物理 → 火焰条 +0.05 × 阈值 1000），爆燃的平均每击按灌进去的 50 算；伤害类型照旧是物理；灌满就爆燃；爆燃后同一个敌人 1.5 秒内不再灌；摘下就不灌', lvlFree(async () => {
     const r = await ev(() => {
       RQT.begin('rongzhang');
       const M = G.RELIC_MECH.rongzhang, st = G.state.stats;
@@ -20349,7 +20349,7 @@ async function mainBody() {
       G.initBuildUp(a);
       a.buTh = 1000;
       G.addBuildUp(a, { phys: 100 }, 0);
-      const out = { fill: +a.bu.fire.toFixed(4), avg: +(a.buFire / a.buFireN).toFixed(2), conv: M.conv };
+      const out = { fill: +a.bu.fire.toFixed(4), avg: +(a.buFire / a.buFireN).toFixed(2), conv: M.conv, icd: M.icd };
       // 一刀物理砍满：爆燃 +1，这一刀的伤害里没有火焰
       T.fix(0.999);
       const b = T.mob('husk', 3, -3);
@@ -20360,6 +20360,14 @@ async function mainBody() {
       G.hitEnemy(b, G.skillCtx('blade'), 1, { quiet: true, kb: 0 });
       out.blast = (st.blasts || 0) - bl0;
       out.noFire = !(hit.parts.fire > 0) && hit.parts.phys > 0;
+      // 爆燃之后的间隔：同一只身上先不灌，过了 icd 秒再灌
+      out.cdLeft = +(b.rzT || 0).toFixed(2);
+      b.buTh = 1000; b.bu.fire = 0;
+      G.addBuildUp(b, { phys: 100 }, 0);
+      out.inCd = b.bu.fire;
+      b.rzT = 0;
+      G.addBuildUp(b, { phys: 100 }, 0);
+      out.afterCd = +b.bu.fire.toFixed(4);
       // 摘下：不灌
       G.save.equip.gloves = null;
       G.computeStats();
@@ -20372,8 +20380,9 @@ async function mainBody() {
       RQT.end();
       return out;
     });
-    assert(r.conv === 0.6 && Math.abs(r.fill - 0.06) < 1e-4 && Math.abs(r.avg - 60) < 0.01, '物理应按 60% 灌火焰条、计入平均每击：' + JSON.stringify(r));
+    assert(r.conv === 0.5 && Math.abs(r.fill - 0.05) < 1e-4 && Math.abs(r.avg - 50) < 0.01, '物理应按 50% 灌火焰条、计入平均每击：' + JSON.stringify(r));
     assert(r.blast === 1 && r.noFire && r.off === 0, '灌满应爆燃、伤害类型不变、摘下不灌：' + JSON.stringify(r));
+    assert(r.icd === 1.5 && r.cdLeft === 1.5 && r.inCd === 0 && Math.abs(r.afterCd - 0.05) < 1e-4, '爆燃后 1.5 秒内不该再灌、过后照灌：' + JSON.stringify(r));
     return '火焰条 +' + r.fill + ' · 爆燃 ' + r.blast;
   }));
 
