@@ -3158,6 +3158,14 @@ body.alt-on #quest .q-h { display: none; }
 .ic-perf i::after { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: var(--p); background: linear-gradient(90deg, #a8461a, #ffb066); box-shadow: 0 0 6px rgba(255, 140, 50, 0.6); }
 .ic-uq { margin: 7px 10px 0; padding: 6px 8px; font-size: 12px; line-height: 1.5; color: #f0d9bc; background: rgba(90, 38, 8, 0.35); border-left: 2px solid #ff9b3d; }
 .ic-uq b { display: block; margin-bottom: 2px; color: #ff9b3d; letter-spacing: 2px; }
+/* 手机的物品卡（ui.js itemCard 的 dock）：机制提到属性行前面，下面隔开一点再接护甲 / 隐含 / 词缀；基底名和物品等级并成一行 */
+.ic-uq.dk { margin: 5px 10px; padding-top: 5px; }
+.ic-uq.dk b { margin-bottom: 1px; }
+.ic-meta.dk { align-items: baseline; gap: 10px; padding: 4px 12px 2px; }
+.ic-meta.dk .ic-base { min-width: 0; margin: 0; font-size: 12.5px; }
+.ic-meta.dk > span:last-child { flex: none; margin-left: auto; }
+.ic-req { display: flex; flex-wrap: wrap; column-gap: 12px; padding: 0 12px 4px; }
+.ic-req > .ic-cls, .ic-req > .ic-need { padding: 0; }
 .ic-lore { margin: 6px 12px 0; font-size: 11.5px; font-style: italic; color: #8f7860; }
 .ic-lock { margin: 6px 12px 0; font-size: 11px; letter-spacing: 1px; color: #c87a5a; text-align: right; }
 .act-row.top { margin: 0 0 8px; }
@@ -3713,6 +3721,15 @@ html:not(.touch-ui) #big-toast { width: max-content; max-width: calc(calc(100 * 
 .pn-go { margin-left: auto; height: 32px; min-width: 96px; letter-spacing: 4px; }
 .pn-need { font-size: 12px; color: var(--faint); }
 .pn-need.bad { color: #ff8a6a; }
+/* 桌面地图右栏（.map.wide .wm-side，272 px）：图章块放到上面一条（和窄屏一样），正文拿满整宽；烛芯两列、名字和首领一行放不下就折行，
+   层级那一行放不下时「点燃」换到下一行靠右。中文、英文同一套（原来图章占 128 px，正文只剩 142 px，中文也挤出右栏） */
+.map.wide .wm-side .pin-node { flex-direction: column; }
+.map.wide .wm-side .pn-art { width: auto; height: 54px; border-right: 0; border-bottom: 1px solid #3d2c1e; }
+.map.wide .wm-side .pn-glyph { font-size: 40px; }
+.map.wide .wm-side .pn-head { flex-wrap: wrap; gap: 0 12px; }
+.map.wide .wm-side .pn-slots { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.map.wide .wm-side .pn-slot span { white-space: normal; line-height: 15px; } /* 名字长（英文）就在格子里折成两行，不截断 */
+.map.wide .wm-side .pn-row { flex-wrap: wrap; row-gap: 6px; }
 @media (max-width: 900px) {
   .pin-node { flex-direction: column; }
   .pn-art { width: auto; height: 54px; border-right: 0; border-bottom: 1px solid #3d2c1e; }

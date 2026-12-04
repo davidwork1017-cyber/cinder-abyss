@@ -54,7 +54,7 @@
     "火焰": "Fire",
     "冰霜": "Frost",
     "闪电": "Lightning",
-    "<p>每个敌人有{fire}、{cold}、{light}三条<b>异常值</b>（血条下三小段），灌满分别触发冻结、爆燃、感电。命中时按元素伤害灌入：普通敌人受到其生命 {th} 的火焰伤害灌满，精英 {thE}，首领最慢且越打越难。累积速度：{rl}、{rc}、{rf}。几秒不受该元素伤害就回落。</p>": "<p>Every enemy has three <b>buildup</b> bars, {fire}, {cold} and {light} (the three short segments under its life bar). Filling one triggers Combust, Freeze or Jolt. Elemental damage fills them: a regular enemy fills from Fire damage equal to {th} of its Life, an Elite at {thE}; bosses fill slowest and get harder each time. Fill rate: {rl}, {rc}, {rf}. A bar drains after a few seconds without that element.</p>",
+    "<p>每个敌人有{fire}、{cold}、{light}三条<b>异常值</b>（血条下三小段），灌满分别触发爆燃、冻结、感电。命中时按元素伤害灌入：普通敌人受到其生命 {th} 的火焰伤害灌满，精英 {thE}，首领最慢且越打越难。累积速度：{rl}、{rc}、{rf}。几秒不受该元素伤害就回落。</p>": "<p>Every enemy has three <b>buildup</b> bars, {fire}, {cold} and {light} (the three short segments under its life bar). Filling one triggers Combust, Freeze or Jolt. Elemental damage fills them: a regular enemy fills from Fire damage equal to {th} of its Life, an Elite at {thE}; bosses fill slowest and get harder each time. Fill rate: {rl}, {rc}, {rf}. A bar drains after a few seconds without that element.</p>",
     "闪电 ×{r}": "Lightning ×{r}",
     "冰霜 ×{r}": "Frost ×{r}",
     "火焰 ×{r}": "Fire ×{r}",
