@@ -2392,7 +2392,7 @@
     MZ.stats.killed++;
     if (q.m.gate) exitOpen(MZ.zone);
     G.encReward(q.def.rew, e.level, e.x, e.z);
-    W.text(e.x, e.z, '已击败「' + q.def.name + '」', '#ffd28a', 24, { kind: 'tag', y: 3.8 });
+    W.text(e.x, e.z, G.TF('已击败「{name}」', { name: q.def.name }), '#ffd28a', 24, { kind: 'tag', y: 3.8 });
     if (G.persist) G.persist();
   }
   // 调试 / 测试：把场子里的小首领现在就刷出来（不管距离），返回刷出来的个数

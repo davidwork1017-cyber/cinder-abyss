@@ -48,6 +48,21 @@ for (const [f, secs] of Object.entries({
   'js/openmap.js': ['miniAi'],
 })) DONE[f] = (DONE[f] || []).concat(secs);
 
+// —— world (train 3) ——
+for (const [f, secs] of Object.entries({
+  'js/ui.js': [
+    'ZONE_GLYPH', 'ZONE_ORD', 'zoneTip', 'zoneMeta', 'zoneBoss', 'zoneLock', 'zoneEnter', 'worldMapHtml', 'wmFit', 'areaCard', 'zoneSheet', 'renderMap',
+    'SEAL_DESC', 'sealRewardText', 'sealTip', 'sealCardHtml', 'sealPickHtml', 'PIN_PHASE', 'curList', 'questView', 'updateQuestHud', 'questDone',
+    'updatePinHud', 'pinNodeHtml', 'updateEncHud', 'fragTip', 'fragRates', 'fragLine', 'ARROW_TXT', 'ENC_PROMPT', 'ui',
+  ],
+  'js/game.js': ['sealName', 'TOTEM_DEF', 'SHARD_DEF', 'finish', 'ENC_RUN', 'encSpawnTotems', 'encSpawnClone', 'encOnKill', 'updateEncounters', 'lightPinnacle'],
+  'js/enemies.js': ['mobName', 'spawnMob', 'spawnBoss', 'snThralls'],
+  'js/openmap.js': ['miniWin'],
+  'js/mmicons.js': ['LEGEND'],
+  // WANDERER 不整节登记：名字的单字表 names 按下标取字，英文走 rules.wanderer 的音节，不进英文表（G.wandererName）
+  'js/data.js': ['wandererName'],
+})) DONE[f] = (DONE[f] || []).concat(secs);
+
 // 数据表（data.js 末尾 G.i18n.walk 按英文表整表换的静态数据）：这些节里的整句不用包进 G.T，但每条都要在英文表里（'原文'，
 // 或存档名那种只在显示时查的 '原文@@上下文'）；运行时拼出来的句子（relicDescs、mechDesc……）照样包 G.TF。i18n-check 按这里查「缺词」。
 // 两列火车各写各的那几行，合并时互不碰。
@@ -60,6 +75,8 @@ export const WALKED = {
     'UNIQUES.wanhun.mechAlt', 'UNIQUES.rongxin.mechDesc', 'UNIQUES.jinyu.mechDesc', 'UNIQUES.xingshi.mechDesc', 'UNIQUES.xingshi.mechAlt', 'UNIQUES.changming.mechDesc',
     'UNIQUES.changming.mechAlt',
     // —— skills (train 2) ——
+    // —— world (train 3) ——
+    'ZONES', 'OPEN_ZONES', 'MINI_BOSS', 'QUEST', 'PINNACLE', 'MOBS', 'BOSSES', 'SEAL_MODS', 'SEAL_TINT', 'SEAL', 'ENCOUNTERS', 'SHRINE_BUFFS', 'FRAGS', 'RELIC_ENC_NAME',
     'SKILLS', 'VARIANTS', 'VARIANT_NAME', 'VARIANT_NAME.c', 'SUPPORTS', 'CLASSES', 'TAG_NAME', 'WTYPE_LABEL', 'wTypeLabel', 'NEED_NAME', 'GAUGE_NAME',
     'BLANK_GEM', // 无铭宝石 + buildTree（天赋盘的节点名都在这一节里）
   ],

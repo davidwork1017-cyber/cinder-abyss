@@ -92,6 +92,70 @@ html[lang='en'] .arms .arm span {
 html[lang='en'] .ch-card.cpt .ch-top b {
   font-size: 12.5px;
 }
+/* 桌面地图右栏的余烛殿卡片（.pin-node，只有桌面有）：卡片 272 px，左边图章块占 128 px，正文只剩 142 px。
+   中文的正文最小宽就已经放不下（339 > 270，main 上就这样），英文更宽（370），首领那行和「点燃」被挤出窗口。
+   英文里把图章块收窄、首领那行和层级那行允许折行、点燃键不要 96 px 的底宽：正文不比中文更挤。中文的排法不动。 */
+html[lang='en'] .pin-node .pn-art {
+  width: 54px;
+}
+html[lang='en'] .pin-node .pn-glyph {
+  font-size: 40px;
+}
+html[lang='en'] .pin-node .pn-head {
+  flex-wrap: wrap;
+  gap: 0 10px;
+}
+html[lang='en'] .pin-node .pn-row {
+  flex-wrap: wrap;
+  row-gap: 5px;
+}
+html[lang='en'] .pin-node .pn-go {
+  min-width: 0;
+  padding: 0 14px;
+}
+/* 桌面的世界地图（map.wide）：地图（.wmap）是 flex: 1 1 auto，内在宽度跟着里面的地点名走。英文地名比中文宽，
+   地图就多要一截宽度，把右边 272 px 的卡片挤成一百多像素、还挤出窗口（首领那行、点燃键被裁）。
+   英文里让地图只拿剩下的空间（flex-basis: 0），卡片按自己的宽度来。中文的排法不动。 */
+html[lang='en'] .map.wide .wmap {
+  flex-basis: 0;
+  min-width: 0;
+}
+html[lang='en'] .map.wide .wm-side {
+  flex: none;
+}
+/* 标题画面「继续游戏」后面的摘要、角色卡的第二行：英文长（Lv 7 · Hunting Bow · First run · Ashen Wastes），
+   窄屏（矮屏，摘要和「继续游戏」挤在一行）上区域名被截掉。英文里这一行字小一点、分隔点窄一点；
+   角色卡的第二行允许折行（卡片跟着长高）。中文不动。 */
+@media (max-height: 500px) {
+  html[lang='en'] #title #t-save { font-size: 11px; }
+  html[lang='en'] #title #t-save i + i::before { margin: 0 3px; }
+}
+html[lang='en'].t-rh500 #title #t-save { font-size: 11px; }
+html[lang='en'].t-rh500 #title #t-save i + i::before { margin: 0 3px; }
+html[lang='en'] .ch-card.cpt {
+  height: auto;
+}
+html[lang='en'] .ch-card.cpt .ch-sub {
+  white-space: normal;
+  line-height: 15px;
+}
+/* 窄屏横屏的择印卡：中文「可掉：陨织袍 · 渊缚链」一行放得下，英文放不下（跑到屏幕外）。英文里这一行折行 */
+html[lang='en'] .seal-pick.cpt:not(.por) .sk-drop {
+  white-space: normal;
+}
+/* 窄屏（触屏）地图上的地点名：英文名长出一截（Hall of Last Candles 约 105 px，中文「余烛殿」约 33 px）。
+   打开区域卡以后只剩半张图，wm-names 排不下就只能把名字藏起来（667×375 藏 5 个、667×320 藏 7 个）。
+   英文里让地点名折行、最宽 88 px：框窄了位置就排得开，字号还是 11 px。中文的排法不动。 */
+html[lang='en'] .map.cpt .wm-name {
+  white-space: normal;
+  max-width: 88px;
+  line-height: 12px;
+  text-align: center;
+  text-wrap: balance;
+}
+html[lang='en'] .map.cpt:not(.por) .wmap:not(.below) .wm-name {
+  text-align: left;
+}
 /* 碰运气的部位格（触屏一格 70 px 左右）：Twin Daggers / Pursuit Bow 一行放不下，按词折成两行，不用省略号 */
 html[lang='en'] .gmb-o span { white-space: normal; text-overflow: clip; text-align: center; line-height: 1.15; overflow-wrap: break-word; }
 /* 开场故事字幕（story.js）：中文每行手工断好、不换行；英文句子长，在框里自动换行，框放宽一点 */

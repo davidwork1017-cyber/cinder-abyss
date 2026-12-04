@@ -684,7 +684,7 @@
     '击杀区域首领': 'Slay a zone boss',
     '守隙成功': 'Win a Breach Watch',
     '击杀游荡者': 'Slay a Wanderer',
-    '缚匣限时内打完、试锋「中」以上、落烬成功': 'Clear a Bound Casket in time, score Mid or better in an Edge Trial, or win an Emberfall',
+    '缚匣限时内打完、试锋「中」以上、落烬成功': 'Clear a Bound Casket in time, score Fair or better in an Edge Trial, or win an Emberfall',
     '" data-act="sub" data-sub="stats">属性</button>': '" data-act="sub" data-sub="stats">Stats</button>',
     '" data-act="sub" data-sub="codex">图鉴</button>': '" data-act="sub" data-sub="codex">Codex</button>',
     '等级 {n}': 'Level {n}',
