@@ -31,21 +31,33 @@
       /* 存储不可用就不盖 */
     }
   })();
-  // 界面语言（lang-en，docs/i18n.md）：?lang=en|zh 只管这一次；否则 localStorage 'cinder-abyss-lang'（设置里的「语言」/ G.debug.lang 写）；
-  // 都没有时：AUTO 打开后按 navigator.languages 第一项（zh 开头 → 中文，其余 → 英文），AUTO 关着（英文没翻完之前）一律中文。
+  // 界面语言（lang-en，docs/i18n.md「怎么选语言」）：
+  //   1. ?lang=en|zh 只管这一次，什么也不写；
+  //   2. localStorage 'cinder-abyss-lang'（设置里的「语言」、标题画面的切换键、G.debug.lang 写）；
+  //   3. 这台设备上已经有存档（任何一栏角色或备份：cinder-abyss-save-v1 / -s2… / -bak；只存过设置不算）→ 中文（英文上线以前就在玩的人）；
+  //   4. navigator.languages 第一项 zh 开头 → 中文，其余 → 英文。
+  // 3、4 定下来的结果当场存进 localStorage（不带 ?lang= 时）：老玩家从此固定中文，新玩家有了存档以后也不会被第 3 条翻回中文。
   // 英文时在这里同步写进英文表和英文样式（和下面 kit-aiwpn 一样的 document.write），data.js 读 window.CA_LANG
   (function () {
-    var AUTO = false, lang = 'zh', m = /[?&]lang=(en|zh)\b/.exec(location.search), st = null;
+    var lang = 'zh', m = /[?&]lang=(en|zh)\b/.exec(location.search), st = null, ls = null, had = false;
     try {
-      st = localStorage.getItem('cinder-abyss-lang');
+      ls = window.localStorage;
+      st = ls.getItem('cinder-abyss-lang');
+      for (var i = 0, k; i < ls.length; i++) if (/^cinder-abyss-save-v1(-s\d+|-bak)?$/.test((k = ls.key(i) || '')) && ls.getItem(k)) had = true;
     } catch (e) {
-      /* 存储不可用就按默认 */
+      /* 存储不可用就按浏览器语言 */
     }
     if (m) lang = m[1];
     else if (st === 'en' || st === 'zh') lang = st;
-    else if (AUTO) lang = /^zh/i.test((navigator.languages && navigator.languages[0]) || navigator.language || '') ? 'zh' : 'en';
+    else {
+      lang = had || /^zh/i.test((navigator.languages && navigator.languages[0]) || navigator.language || '') ? 'zh' : 'en';
+      try {
+        if (ls) ls.setItem('cinder-abyss-lang', lang);
+      } catch (e) {
+        /* 存不下就下次再定 */
+      }
+    }
     window.CA_LANG = lang;
-    window.CA_LANG_UI = AUTO || !!m || st === 'en' || st === 'zh'; // 设置里的「语言」和标题画面的切换键：英文翻完之前只给测试的人看
     if (lang !== 'en') return;
     document.documentElement.lang = 'en';
     document.write('<link rel="stylesheet" href="css/i18n-en.css"><script src="js/i18n/en-ui.js"><\/script><script src="js/i18n/en-skills.js"><\/script><script src="js/i18n/en-items.js"><\/script><script src="js/i18n/en-story.js"><\/script>');

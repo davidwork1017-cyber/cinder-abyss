@@ -3,7 +3,7 @@
 (function () {
   const G = (window.G = {});
 
-  // ---------- 界面语言（lang-en，docs/i18n.md）----------
+  // G.lang：'zh' | 'en'，由 index.html 头部的脚本定（?lang= 只管这一次 → localStorage 'cinder-abyss-lang' → 已有存档就中文 → 浏览器语言），不进存档。
   // G.lang：'zh' | 'en'，由 index.html 头部的脚本定（?lang= 只管这一次；否则 localStorage 'cinder-abyss-lang'；都没有就是 zh），不进存档。
   // zh 下 G.T / G.TF / G.list / G.itemName 都是原样返回（和没有这一层时逐字节一样）；en 时英文表（js/i18n/en-*.js）在本文件之前已经载入。
   //   G.T('背包')                         整句按中文原文查英文；查不到就原样返回并记一笔（G.i18n.miss）
@@ -15,7 +15,7 @@
   (function i18n() {
     const lang = window.CA_LANG === 'en' ? 'en' : 'zh';
     G.lang = lang;
-    const I = (G.i18n = { lang, miss: new Map(), dict: null, ui: !!window.CA_LANG_UI });
+    const I = (G.i18n = { lang, miss: new Map(), dict: null, ui: true }); // ui：设置里的「语言」和标题画面的切换键，lang-launch 起所有人都有（留着给旧的检查读）
     const sub = (tpl, vars) => (vars ? tpl.replace(/\{(\w+)\}/g, (m, k) => (Object.prototype.hasOwnProperty.call(vars, k) ? String(vars[k]) : m)) : tpl);
     if (lang !== 'en') {
       G.T = (s) => s;

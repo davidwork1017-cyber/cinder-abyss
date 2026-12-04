@@ -10,7 +10,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { GAME_URL, diagStep, outerTimeoutWarning } from './harness.mjs'; // 引入 harness 也就装上了它的信号处理：SIGTERM 时打 KILLED、立即退出
 import { uiLayoutCheck, uiBlankPoint } from './ui-layout.mjs';
 import { cornerScenes, cornerHud, cornerCheck } from './corner-mask.mjs';
-import { STANDALONE_DEVICES, MOBILE_DEFAULT, standaloneContext, launch, questReady, questVisible, lateGrow, converged } from './devices.mjs';
+import { STANDALONE_DEVICES, MOBILE_DEFAULT, WK_LOCALE, standaloneContext, launch, questReady, questVisible, lateGrow, converged } from './devices.mjs';
 import { HUD_PARTS, PAINT_SRC, rotFrameProbe, rotFrameJudge, rotCanvasProbe, rotCanvasJudge } from './rot-standalone.mjs';
 import { comboPipProbe } from './combo-pips.mjs';
 import { msgFill, msgSettle, msgProbe, msgClear, msgJudge } from './msg-layout.mjs';
@@ -21,7 +21,8 @@ const lines = [];
 function assert(c, m) {
   if (!c) throw new Error(m);
 }
-const dev = devices['iPhone 13 landscape'] || devices['iPhone 12 landscape'];
+// locale：浏览器语言固定中文（lang-launch，见 test/devices.mjs 的 WK_LOCALE），这里的中文断言和以前一样
+const dev = Object.assign({}, devices['iPhone 13 landscape'] || devices['iPhone 12 landscape'], { locale: WK_LOCALE });
 let head = '?';
 try {
   head = execSync('git rev-parse --short HEAD', { cwd: new URL('..', import.meta.url).pathname, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();

@@ -7131,11 +7131,10 @@
     const cur = labGet();
     return setSw(G.T('像素画面'), G.T('像素风画面，暗处靠火光照亮；关掉回到原来的立体画面'), cur.px, 'data-tact="labpx"') + labNote(cur.px, (window.CA_LAB || {}).px);
   }
-  // 设置 → 语言（lang-en）：存在这台设备上（localStorage 'cinder-abyss-lang'），不进存档；换了重新载入。英文翻完之前只在 G.i18n.ui 时显示
-  // （网址带 ?lang= 或用 G.debug.lang 存过），平常玩家看不到，设置页和原来逐字节一样。两种语言的名字各用自己的文字写，不翻译
+  // 设置 → 语言（lang-en）：存在这台设备上（localStorage 'cinder-abyss-lang'），不进存档；换了重新载入。所有人都看得到（lang-launch）。
+  // 两种语言的名字各用自己的文字写，不翻译
   const LANG_SEG = [['zh', '中文'], ['en', 'English']];
   function setLangRow() {
-    if (!G.i18n.ui) return '';
     return setGrp(G.T('语言') + ' · Language', setRow(G.T('界面语言'), G.T('换了会重新载入，进度先存好'), setSeg(LANG_SEG, G.lang, 'lang', 'lang')));
   }
   // 换语言：记在这台设备上，去掉网址里一次性的 ?lang= 再载入（不然网址又把它盖回去）
@@ -9947,8 +9946,8 @@
       },
       true
     );
-    // 标题画面右下的语言切换键（lang-en）：只在 G.i18n.ui 时加进页脚（英文翻完之前只给测试的人看）
-    if (G.i18n.ui) {
+    // 标题画面右下的语言切换键（lang-en）：所有人都看得到（lang-launch），写的是另一种语言的名字
+    {
       const f = el.title.querySelector('.t-foot');
       if (f) f.insertAdjacentHTML('beforeend', '<button type="button" class="t-link t-lang" tabindex="-1" data-tact="lang" data-lang="' + (G.lang === 'en' ? 'zh' : 'en') + '">' + (G.lang === 'en' ? '中文' : 'English') + '</button>');
     }
