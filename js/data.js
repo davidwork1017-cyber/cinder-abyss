@@ -3065,7 +3065,7 @@
   // 游荡者的名字：名号 + 两个单字（zh）；英文取同样的两个下标，从英文表 rules.wanderer 的音节里拼（下标由 game.js 掷，两种语言一样多的随机数）
   G.wandererName = function (title, a, b) {
     const N = G.WANDERER.names, syl = (G.i18n && G.i18n.rules && G.i18n.rules.wanderer) || null;
-    return syl ? title + ' ' + syl[a % syl.length] + syl[b % syl.length] : title + '·' + N[a] + N[b];
+    return syl ? title + ' ' + syl[a % syl.length] + syl[b % syl.length].toLowerCase() : title + '·' + N[a] + N[b];
   };
 
   G.SHRINE_BUFFS = {

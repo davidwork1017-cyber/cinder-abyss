@@ -71,6 +71,27 @@ html[lang='en'] .arm span {
 html[lang='en'] .ch-card.cpt .ch-top b {
   font-size: 12.5px;
 }
+/* 桌面地图右栏的余烛殿卡片（.pin-node，只有桌面有）：卡片 272 px，左边图章块占 128 px，正文只剩 142 px。
+   中文的正文最小宽就已经放不下（339 > 270，main 上就这样），英文更宽（370），首领那行和「点燃」被挤出窗口。
+   英文里把图章块收窄、首领那行和层级那行允许折行、点燃键不要 96 px 的底宽：正文不比中文更挤。中文的排法不动。 */
+html[lang='en'] .pin-node .pn-art {
+  width: 54px;
+}
+html[lang='en'] .pin-node .pn-glyph {
+  font-size: 40px;
+}
+html[lang='en'] .pin-node .pn-head {
+  flex-wrap: wrap;
+  gap: 0 10px;
+}
+html[lang='en'] .pin-node .pn-row {
+  flex-wrap: wrap;
+  row-gap: 5px;
+}
+html[lang='en'] .pin-node .pn-go {
+  min-width: 0;
+  padding: 0 14px;
+}
 /* 桌面的世界地图（map.wide）：地图（.wmap）是 flex: 1 1 auto，内在宽度跟着里面的地点名走。英文地名比中文宽，
    地图就多要一截宽度，把右边 272 px 的卡片挤成一百多像素、还挤出窗口（首领那行、点燃键被裁）。
    英文里让地图只拿剩下的空间（flex-basis: 0），卡片按自己的宽度来。中文的排法不动。 */
