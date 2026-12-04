@@ -1383,7 +1383,8 @@
     return t;
   }
 
-  // o：{ tag 顶部角标, vd 换装评估, hint 底部操作提示, affTips 词缀行可悬停看阶级区间, compact 烬铸卡片省掉来历等（详情栏用） }
+  // o：{ tag 顶部角标, vd 换装评估, hint 底部操作提示, affTips 词缀行可悬停看阶级区间, compact 烬铸卡片省掉来历等（详情栏用）,
+  //      dock 手机的物品卡（compactUi）：基底名和物品等级并成一行（稀有度 · 部位卡片头上已经写了），烬铸 / 渊契的机制提到属性行前面，一打开就看得到 }
   function itemCard(item, o) {
     o = o || {};
     const L = G.itemLines(item);
@@ -1394,27 +1395,34 @@
       h += '<div class="ic-head">' + itemIcon(item) + '<div class="ic-ttl"><div class="ic-name">' + esc(G.itemName(item)) + '</div>';
       if (item.name !== item.baseName) h += '<div class="ic-base">' + esc(G.baseName(item)) + '</div>';
       h += '</div></div>';
-    } else if (item.name !== item.baseName) h += '<div class="ic-base sh">' + esc(G.baseName(item)) + '</div>'; // 卡片头部已经有名字和图标：只补一行基底名
+    } else if (item.name !== item.baseName && !o.dock) h += '<div class="ic-base sh">' + esc(G.baseName(item)) + '</div>'; // 卡片头部已经有名字和图标：只补一行基底名
     const isW = item.slot === 'weapon';
-    h += '<div class="ic-meta"><span>' + G.RARITY_NAME[item.rarity] + ' · ' + (isW ? G.SLOT_NAME.weapon + ' · ' + wTypeName(item.baseIdx | 0) : G.SLOT_NAME[item.slot]) + '</span><span>' + G.TF('物品等级 {n}', { n: item.ilvl }) + '</span></div>';
+    // 手机的物品卡：卡片头上已经有「稀有度 · 部位 · 等级」，这里只留基底名（左）和物品等级（右），省一行
+    if (o.dock && o.noHead) h += '<div class="ic-meta dk"><span class="ic-base">' + (item.name !== item.baseName ? esc(G.baseName(item)) : '') + '</span><span>' + G.TF('物品等级 {n}', { n: item.ilvl }) + '</span></div>';
+    else h += '<div class="ic-meta"><span>' + G.RARITY_NAME[item.rarity] + ' · ' + (isW ? G.SLOT_NAME.weapon + ' · ' + wTypeName(item.baseIdx | 0) : G.SLOT_NAME[item.slot]) + '</span><span>' + G.TF('物品等级 {n}', { n: item.ilvl }) + '</span></div>';
     // 职业（class-d2）：有职业的角色看武器时多一行「职业：X」，别的职业的标红（装不上）
+    let req = '';
     if (isW && G.clsDef && G.clsDef()) {
       const wc = G.CLASSES[G.WTYPE_CLS[G.wTypeOfItem(item)]];
       const off = G.offClassItem(item);
-      if (wc) h += '<div class="ic-cls' + (off ? ' off' : '') + '">' + G.TF('职业：{cls}', { cls: wc.name }) + (off ? G.TF(' · {cls}装不上', { cls: G.clsDef().name }) : '') + '</div>';
+      if (wc) req += '<div class="ic-cls' + (off ? ' off' : '') + '">' + G.TF('职业：{cls}', { cls: wc.name }) + (off ? G.TF(' · {cls}装不上', { cls: G.clsDef().name }) : '') + '</div>';
     }
     // 需要等级（物品等级 − 5，1–60 级）：2 级起才写；不够时标红，穿在身上的再写一行暂不生效
     const need = G.itemNeedLvl ? G.itemNeedLvl(item) : 1;
-    if (need > 1 || off) h += '<div class="ic-need' + (off ? ' off' : '') + '">' + G.TF('需要等级 {n}', { n: need }) + (off ? G.TF('（你现在 {lv} 级）', { lv: G.save.level }) : '') + '</div>';
+    if (need > 1 || off) req += '<div class="ic-need' + (off ? ' off' : '') + '">' + G.TF('需要等级 {n}', { n: need }) + (off ? G.TF('（你现在 {lv} 级）', { lv: G.save.level }) : '') + '</div>';
+    h += o.dock && req ? '<div class="ic-req">' + req + '</div>' : req; // 手机：职业和需要等级排在同一行（放不下就折行）
     // 穿着、暂不生效的武器：伤害一节写替身的数（就是现在真正在用的），武器技也是替身的（烬铸技不生效）
     const si = idle && isW ? G.standInWeapon(item) : null;
     if (idle) h += '<div class="ic-need off idle">' + (si ? G.TF('暂不生效：按 {lv} 级普通武器算 {a}–{b}', { lv: si.ilvl, a: si.dmg[0], b: si.dmg[1] }) : G.TF('暂不生效，升到 {n} 级后生效', { n: need })) + '</div>';
-    if (isW) h += weaponBlock(si || item, off ? null : o.cmp); // 等级不够的武器不和身上的比（装不上）
+    const U = (item.rarity === 3 && G.UNIQUES[item.uq]) || (item.rarity === 4 && G.RELICS[item.rq]);
+    const mech = U ? '<div class="ic-uq' + (o.dock ? ' dk' : '') + '"><b>' + esc(U.mechName) + '</b><span>' + esc(U.mechDesc) + '</span>' + altBox(U.mechAlt ? esc(U.mechAlt) : '') + '</div>' : '';
+    // 手机（dock）：机制提到属性行前面，一打开就看得到。渊契就在最上面；烬铸武器放在伤害和烬铸技那一行后面（weaponBlock 把小字说明挪到它下面）
+    if (isW) h += weaponBlock(si || item, off ? null : o.cmp, U && o.dock ? mech : ''); // 等级不够的武器不和身上的比（装不上）
+    else if (U && o.dock) h += mech;
     if (L.armour) h += '<div class="ic-line arm">' + G.TF('护甲 <b>{n}</b>', { n: L.armour }) + '</div>';
     // 暂不生效的武器：隐含属性也写替身的（在用的那一条，不压暗）
     if (si) h += si.imp ? '<div class="ic-line imp live">' + esc(G.itemLines(si).imp) + '</div>' : '';
     else if (L.imp) h += '<div class="ic-line imp">' + esc(L.imp) + '</div>';
-    const U = (item.rarity === 3 && G.UNIQUES[item.uq]) || (item.rarity === 4 && G.RELICS[item.rq]);
     if (U) {
       // 烬铸：词缀行后面写区间（固定行不写），再给完美度、机制、来历和「无法改造」
       h += '<div class="ic-sep"></div>';
@@ -1428,7 +1436,7 @@
       });
       const pf = Math.round(G.uniquePerfect(item) * 100);
       h += '<div class="ic-perf"><span>' + G.TF('完美度 <b>{p}%</b>', { p: pf }) + '</span><i style="--p:' + pf + '%"></i></div>';
-      h += '<div class="ic-uq"><b>' + esc(U.mechName) + '</b><span>' + esc(U.mechDesc) + '</span>' + altBox(U.mechAlt ? esc(U.mechAlt) : '') + '</div>';
+      if (!o.dock) h += mech;
       // 背包详情栏（o.compact）里省掉来历和「无法改造」（下面的通货栏已经写了），免得把按钮挤出窗口
       if (!o.compact) {
         if (U.lore) h += '<div class="ic-lore">' + esc(U.lore) + '</div>'; // 有几件没有来历，整行不出
@@ -1458,10 +1466,11 @@
   const lockText = (it) => (it.rarity === 3 ? G.TF('{r}武器无法改造', { r: G.RARITY_NAME[it.rarity] }) : G.TF('{r}无法改造', { r: G.RARITY_NAME[it.rarity] }));
 
   // 武器卡片上的伤害一节：物理伤害、每秒攻击、武器秒伤（cmp 给出时，每行后面标出与它相比的变化），以及自带的武器技
-  function weaponBlock(item, cmp) {
+  // mech：手机物品卡上的烬铸机制（itemCard 的 dock）。给了就排成 伤害 → 武器技那一行 → 机制 → 小字说明，机制不用滚就看得到
+  function weaponBlock(item, cmp, mech) {
     const w = wStats(item);
     const c = cmp && cmp !== item && cmp.uid !== item.uid ? wStats(cmp) : null;
-    let h = '<div class="ic-wpn">';
+    let h = '<div class="ic-wpn">', notes = '';
     if (w) {
       // d：差值；pct：是否带百分比
       const delta = (d, base, digits) => {
@@ -1476,8 +1485,9 @@
         '<div class="ic-line wd"><span>' + G.T('每秒攻击') + '</span><b>' + w.aps.toFixed(2) + '</b>' + (c ? delta(w.aps - c.aps, c.aps, 2) : '') + '</div>' +
         '<div class="ic-line wd dps"><span>' + G.T('武器秒伤') + '</span><b>' + fmt1(w.dps) + '</b>' + (c ? delta(w.dps - c.dps, c.dps) : '') + '</div>';
       const b = wBase(item);
-      if (b && b.caster) h += '<div class="ic-wcmp">' + G.T('施法武器：武器伤害低，法术与召唤不看它') + '</div>';
-      if (c) h += '<div class="ic-wcmp">' + G.TF('箭头是与身上那把（秒伤 {dps}）相比', { dps: fmt1(c.dps) }) + '</div>';
+      if (b && b.caster) notes += '<div class="ic-wcmp">' + G.T('施法武器：武器伤害低，法术与召唤不看它') + '</div>';
+      if (c) notes += '<div class="ic-wcmp">' + G.TF('箭头是与身上那把（秒伤 {dps}）相比', { dps: fmt1(c.dps) }) + '</div>';
+      if (!mech) h += notes;
     }
     const wid = wSkillOf(item);
     if (wid) {
@@ -1487,10 +1497,10 @@
       const rp = u && sk.replaces && G.SKILLS[sk.replaces];
       h +=
         '<div class="ic-wsk' + (u ? ' uq' : '') + '" style="--c:' + sk.color + '"' + (u ? ' data-tip="wsk:' + wid + '"' : '') + '><span class="tc-skico sm">' + IC.skill(wid) + '</span><span><em>' + (u ? G.T('烬铸技 <kbd>R</kbd>') : G.T('武器技 <kbd>R</kbd>')) + '</em><b>' + sk.name + '</b></span>' +
-        (sk.cd > 0 ? '<i>' + G.TF('冷却 {n} 秒', { n: fmt1(sk.cd) }) + '</i>' : '') + '</div>' +
+        (sk.cd > 0 ? '<i>' + G.TF('冷却 {n} 秒', { n: fmt1(sk.cd) }) + '</i>' : '') + '</div>' + (mech ? mech + notes : '') +
         (u ? '<div class="ic-usk"><span class="u-d">' + esc(sk.desc) + '</span>' + (rp ? '<em>' + G.TF('替换这类武器的武器技「{name}」', { name: rp.name }) + '</em>' : '') + '</div>' : '') +
         (cw && cw !== wid ? '<div class="ic-wcmp">' + G.TF('换上后 <kbd>R</kbd> 从「{a}」变为「{b}」', { a: G.SKILLS[cw].name, b: sk.name }) + '</div>' : '');
-    }
+    } else if (mech) h += mech + notes; // 没有武器技的烬铸（现在没有这种）：机制接在伤害后面
     return h + '</div>';
   }
 
@@ -1926,13 +1936,13 @@
     // 中间：物品卡 / 对比（身上那件） / 改造（通货列表）
     let body;
     if (view === 'cmp' && eqOf) {
-      body = '<div class="detail-card cmp" data-item="' + eqOf.uid + '">' + itemCard(eqOf, { tag: G.T('当前装备'), compact: true }) + '</div>';
+      body = '<div class="detail-card cmp" data-item="' + eqOf.uid + '">' + itemCard(eqOf, { tag: G.T('当前装备'), compact: true, dock }) + '</div>';
     } else if (view === 'craft' && !f.stash) {
       body = craftList(it);
     } else {
       body =
         '<div class="detail-card' + (ui.flash ? ' flash' : '') + '" data-item="' + it.uid + '">' +
-        itemCard(it, { noHead: true, vd: f.equipped || f.stash ? null : verdict(it), affTips: !touch, compact: true, cmp: f.equipped || f.stash ? null : eqOf }) + '</div>';
+        itemCard(it, { noHead: true, vd: f.equipped || f.stash ? null : verdict(it), affTips: !touch, compact: true, dock, cmp: f.equipped || f.stash ? null : eqOf }) + '</div>';
       // 桌面：通货改造直接放在卡片里（点击，或把通货拖到物品上）
       if (!dock && !f.stash) body += craftGrid(it);
     }
@@ -6603,7 +6613,7 @@
       const acts = B('trd-buy', o.sold ? G.T('已售') : G.T('买下'), ' data-i="' + c.i + '"' + (!o.sold && G.traderCanPay(o.price) ? '' : ' disabled'));
       if (o.kind === 'item') {
         const it = o.item, eqOf = S.equip[it.slot];
-        const body = cost + '<div class="detail-card">' + itemCard(it, { noHead: true, vd: verdict(it), affTips: false, compact: true, cmp: eqOf }) + '</div>';
+        const body = cost + '<div class="detail-card">' + itemCard(it, { noHead: true, vd: verdict(it), affTips: false, compact: true, dock: compactUi(), cmp: eqOf }) + '</div>';
         return sheetHtml({ head: sheetHead(it), body, acts, msg, cls: 'trd' + (it.rarity >= 3 ? ' top' : ''), rc: G.RARITY_COLOR[it.rarity] });
       }
       const w = trdWare(o);
@@ -6625,7 +6635,7 @@
       return '';
     }
     const it = f.item;
-    const body = G.T('<div class="trd-cost"><span>卖出得到</span>') + trdGot(it) + '</div><div class="detail-card">' + itemCard(it, { noHead: true, vd: verdict(it), affTips: false, compact: true, cmp: S.equip[it.slot] }) + '</div>';
+    const body = G.T('<div class="trd-cost"><span>卖出得到</span>') + trdGot(it) + '</div><div class="detail-card">' + itemCard(it, { noHead: true, vd: verdict(it), affTips: false, compact: true, dock: compactUi(), cmp: S.equip[it.slot] }) + '</div>';
     const acts = B('trd-sell', it.lk ? G.T('已锁') : G.T('卖'), ' data-item="' + it.uid + '"' + (it.lk ? ' disabled' : ''));
     return sheetHtml({ head: sheetHead(it), body, acts, msg, cls: 'trd' + (it.rarity >= 3 ? ' top' : ''), rc: G.RARITY_COLOR[it.rarity] });
   }
