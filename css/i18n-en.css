@@ -92,3 +92,5 @@ html[lang='en'] .arm span {
 html[lang='en'] .ch-card.cpt .ch-top b {
   font-size: 12.5px;
 }
+/* 碰运气的部位格（触屏一格 70 px 左右）：Twin Daggers / Pursuit Bow 一行放不下，按词折成两行，不用省略号 */
+html[lang='en'] .gmb-o span { white-space: normal; text-overflow: clip; text-align: center; line-height: 1.15; overflow-wrap: break-word; }
