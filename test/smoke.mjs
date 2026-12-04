@@ -28761,6 +28761,53 @@ async function langSteps() {
     }
     return out.join('；');
   });
+  // 列车 2（物品，lang-items）：英文物品名按 docs/i18n.md「物品名」拼；对不上的老名字退回存档里的中文，存档不动
+  await step('界面语言：英文物品名——普通 / 魔法 / 稀有 / 烬铸 / 渊契都拼成英文（没有汉字）；老存档里对不上的名字（改过的词缀、不在表里的稀有名一半、旧底材、旧烬铸名）原样显示中文并记进 miss，item.name 不变，背包提示卡上也是中文', async () => {
+    await page.goto(GAME_URL + '?lang=en', { timeout: 90000 });
+    await install();
+    await ev(() => { G.debug.hold(true); G.debug.god(true); T.hintsSeen(); });
+    try {
+      const r = await ev(() => {
+        const han = /[㐀-鿿]/;
+        const cur = [G.rollItem(20, 0, 'weapon'), G.rollItem(20, 1, 'weapon'), G.rollItem(20, 1, 'ring'), G.rollItem(20, 2, 'body'), G.rollItem(20, 2, 'amulet'), G.rollUnique(Object.keys(G.UNIQUES)[0], 20, 0.5)];
+        if (G.RELICS && G.rollRelic) cur.push(G.rollRelic(Object.keys(G.RELICS)[0], 20, 0.5));
+        const curNames = cur.map((it) => G.itemName(it));
+        const magic = cur.find((it) => it.rarity === 1 && it.affixes.length);
+        const clone = (it, o) => Object.assign(JSON.parse(JSON.stringify(it)), o);
+        const old = [
+          clone(magic, { name: '古旧的' + magic.baseName + '·残响' }), // 词缀表里早就没有的前缀 / 后缀
+          clone(cur[3], { name: G.RARE_A[0] + '无名之物' }), // 稀有名后一半不在表里
+          clone(cur[0], { baseName: '旧铁片', name: '旧铁片' }), // 改过名的底材
+          clone(cur[5], { name: '失传的烬铸' }), // 旧烬铸名
+        ];
+        G.i18n.miss.clear();
+        const oldNames = old.map((it) => G.itemName(it));
+        const keep = old.every((it, i) => it.name === oldNames[i]);
+        const miss = [...G.i18n.miss.keys()];
+        // 背包里放一件对不上的，提示卡的名字是中文
+        const S = G.save, it = old[0];
+        it.uid = 'lang-old-1';
+        S.bag.unshift(it);
+        G.ui.open('inv');
+        const cell = document.querySelector('#panel-win [data-item="lang-old-1"]');
+        G.ui.tipAt(cell);
+        const tip = document.getElementById('tip');
+        const shown = tip ? tip.textContent : '';
+        G.ui.hideTip();
+        G.ui.close();
+        S.bag.splice(S.bag.indexOf(it), 1);
+        return { lang: G.lang, curNames, curHan: curNames.filter((n) => han.test(n)), oldNames, keep, miss, tipHas: shown.indexOf(it.name) >= 0, baseOld: G.baseName(old[2]) };
+      });
+      assert(r.lang === 'en' && r.curNames.length >= 6 && !r.curHan.length, '现在的物品名在英文下应没有汉字：' + JSON.stringify(r));
+      assert(r.keep && r.oldNames.every((n) => /[㐀-鿿]/.test(n)) && r.baseOld === '旧铁片', '对不上的老名字应原样显示中文：' + JSON.stringify(r));
+      assert(r.miss.some((k) => k.endsWith('@@name')) && r.miss.some((k) => k.endsWith('@@rare')) && r.miss.some((k) => k.endsWith('@@unique')), '退回中文时应记进 G.i18n.miss：' + JSON.stringify(r.miss));
+      assert(r.tipHas, '背包提示卡上应显示存档里的中文名：' + JSON.stringify(r));
+      return r.curNames.join(' / ') + '；退回中文 ' + r.oldNames.length + ' 个';
+    } finally {
+      await page.goto(GAME_URL, { timeout: 90000 });
+      await install();
+    }
+  });
 }
 
 

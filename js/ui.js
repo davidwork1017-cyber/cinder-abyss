@@ -1299,8 +1299,8 @@
       if (a.dps[a.rmb.id] === undefined) a.dps[a.rmb.id] = a.rmb.dps;
       if (b.dps[b.rmb.id] === undefined) b.dps[b.rmb.id] = b.rmb.dps;
     } else if (a.rmb || b.rmb) {
-      const nm = (r) => (r ? '「' + G.SKILLS[r.id].name + '」' : '无');
-      lines.push({ label: '右键', text: nm(a.rmb) + ' → ' + nm(b.rmb), pct: null, neutral: true });
+      const nm = (r) => (r ? G.TF('「{name}」', { name: G.SKILLS[r.id].name }) : G.T('无'));
+      lines.push({ label: G.T('右键'), text: nm(a.rmb) + ' → ' + nm(b.rmb), pct: null, neutral: true });
       const ra = a.rmb ? a.rmb.dps || 0 : 0;
       const rb = b.rmb ? b.rmb.dps || 0 : 0;
       const d = rb - ra;
@@ -1309,7 +1309,7 @@
         off += G.clamp(pct, -100, 100);
         nOff++;
       }
-      if (Math.abs(d) >= 0.05 && (pct === null || Math.abs(pct) >= 0.5)) lines.push({ label: '右键秒伤', text: signed(d), pct, good: d > 0 });
+      if (Math.abs(d) >= 0.05 && (pct === null || Math.abs(pct) >= 0.5)) lines.push({ label: G.T('右键秒伤'), text: signed(d), pct, good: d > 0 });
       else if (Math.abs(d) > 1e-6) faint = true;
     }
     for (const id in Object.assign({}, a.dps, b.dps)) {
@@ -1323,7 +1323,7 @@
       }
       // 秒伤变化不到 0.5% 的不列出来（否则会出现「+0.1 +0%」这种噪音行）
       if (Math.abs(d) >= 0.05 && (pct === null || Math.abs(pct) >= 0.5)) {
-        lines.push({ label: G.SKILLS[id].name + ' 秒伤', text: signed(d), pct, good: d > 0 });
+        lines.push({ label: G.TF('{name} 秒伤', { name: G.SKILLS[id].name }), text: signed(d), pct, good: d > 0 });
       } else if (Math.abs(d) > 1e-6) faint = true;
     }
     // 武器技：同一个技能时比秒伤，按四分之一计入评分（最多 ±10），不让它压过技能栏上的主力技能；换了另一类武器就只列出换成了什么
@@ -1332,22 +1332,22 @@
       const d = b.ws.dps - a.ws.dps;
       const pct = a.ws.dps > 0 ? (d / a.ws.dps) * 100 : null;
       if (Math.abs(d) >= 0.05 && (pct === null || Math.abs(pct) >= 0.5)) {
-        lines.push({ label: '武器技 ' + G.SKILLS[a.ws.id].name + ' 秒伤', text: signed(d), pct, good: d > 0 });
+        lines.push({ label: G.TF('武器技 {name} 秒伤', { name: G.SKILLS[a.ws.id].name }), text: signed(d), pct, good: d > 0 });
         wsScore = pct === null ? 0 : G.clamp(pct, -40, 40) * 0.25;
       } else if (Math.abs(d) > 1e-6) faint = true;
     } else if (a.ws || b.ws) {
-      const nm = (w) => (w ? '「' + G.SKILLS[w.id].name + '」' : '无');
-      lines.push({ label: '武器技', text: nm(a.ws) + ' → ' + nm(b.ws), pct: null, neutral: true });
+      const nm = (w) => (w ? G.TF('「{name}」', { name: G.SKILLS[w.id].name }) : G.T('无'));
+      lines.push({ label: G.T('武器技'), text: nm(a.ws) + ' → ' + nm(b.ws), pct: null, neutral: true });
     }
     const num = (label, d, unit, pct) => {
       if (Math.abs(d) >= 0.05) lines.push({ label, text: signed(d) + (unit || ''), pct: pct === undefined ? null : pct, good: d > 0 });
     };
-    num('最大生命', b.life - a.life, '', a.life > 0 ? ((b.life - a.life) / a.life) * 100 : undefined);
-    num('护甲', b.armour - a.armour);
-    num('元素抗性合计', b.res - a.res, '%');
-    num('最大魔力', b.mana - a.mana);
-    num('移动速度', (b.move / a.move - 1) * 100, '%');
-    num('生命回复', b.regen - a.regen, ' /秒');
+    num(G.T('最大生命'), b.life - a.life, '', a.life > 0 ? ((b.life - a.life) / a.life) * 100 : undefined);
+    num(G.T('护甲'), b.armour - a.armour);
+    num(G.T('元素抗性合计'), b.res - a.res, '%');
+    num(G.T('最大魔力'), b.mana - a.mana);
+    num(G.T('移动速度'), (b.move / a.move - 1) * 100, '%');
+    num(G.T('生命回复'), b.regen - a.regen, G.T(' /秒'));
 
     const ea = effLife(a);
     const def = ea > 0 ? (effLife(b) / ea - 1) * 100 : 0;
@@ -1358,12 +1358,12 @@
     return v;
   }
   const VD_GLYPH = { up: '▲', down: '▼', eq: '＝' };
-  const VD_HEAD = { up: '装备后更强', down: '装备后变弱', eq: '装备后基本持平' };
+  const VD_HEAD = { up: G.T('装备后更强'), down: G.T('装备后变弱'), eq: G.T('装备后基本持平') };
 
   function verdictBlock(v) {
     let h = '<div class="ic-vd vd-' + v.badge + '"><div class="vd-head"><b>' + VD_GLYPH[v.badge] + '</b>' +
-      (v.empty ? '这个部位还空着 · ' : '') + VD_HEAD[v.badge] + '</div>';
-    if (!v.lines.length) h += '<div class="vd-line none">' + (v.faint ? '秒伤的变化不到 0.5%，可以忽略' : '与当前装备没有数值上的差别') + '</div>';
+      (v.empty ? G.T('这个部位还空着 · ') : '') + VD_HEAD[v.badge] + '</div>';
+    if (!v.lines.length) h += '<div class="vd-line none">' + (v.faint ? G.T('秒伤的变化不到 0.5%，可以忽略') : G.T('与当前装备没有数值上的差别')) + '</div>';
     for (const l of v.lines) {
       // 百分比不到 10% 时带一位小数，不会把 0.6% 写成「+1%」或「+0%」
       const ap = l.pct === null ? 0 : Math.abs(l.pct);
@@ -1391,26 +1391,26 @@
     let h = '<div class="icard r' + item.rarity + (idle ? ' lvl-idle' : '') + '">';
     if (o.tag) h += '<div class="ic-tag">' + o.tag + '</div>';
     if (!o.noHead) {
-      h += '<div class="ic-head">' + itemIcon(item) + '<div class="ic-ttl"><div class="ic-name">' + esc(item.name) + '</div>';
-      if (item.name !== item.baseName) h += '<div class="ic-base">' + esc(item.baseName) + '</div>';
+      h += '<div class="ic-head">' + itemIcon(item) + '<div class="ic-ttl"><div class="ic-name">' + esc(G.itemName(item)) + '</div>';
+      if (item.name !== item.baseName) h += '<div class="ic-base">' + esc(G.baseName(item)) + '</div>';
       h += '</div></div>';
-    } else if (item.name !== item.baseName) h += '<div class="ic-base sh">' + esc(item.baseName) + '</div>'; // 卡片头部已经有名字和图标：只补一行基底名
+    } else if (item.name !== item.baseName) h += '<div class="ic-base sh">' + esc(G.baseName(item)) + '</div>'; // 卡片头部已经有名字和图标：只补一行基底名
     const isW = item.slot === 'weapon';
-    h += '<div class="ic-meta"><span>' + G.RARITY_NAME[item.rarity] + ' · ' + (isW ? G.SLOT_NAME.weapon + ' · ' + wTypeName(item.baseIdx | 0) : G.SLOT_NAME[item.slot]) + '</span><span>物品等级 ' + item.ilvl + '</span></div>';
+    h += '<div class="ic-meta"><span>' + G.RARITY_NAME[item.rarity] + ' · ' + (isW ? G.SLOT_NAME.weapon + ' · ' + wTypeName(item.baseIdx | 0) : G.SLOT_NAME[item.slot]) + '</span><span>' + G.TF('物品等级 {n}', { n: item.ilvl }) + '</span></div>';
     // 职业（class-d2）：有职业的角色看武器时多一行「职业：X」，别的职业的标红（装不上）
     if (isW && G.clsDef && G.clsDef()) {
       const wc = G.CLASSES[G.WTYPE_CLS[G.wTypeOfItem(item)]];
       const off = G.offClassItem(item);
-      if (wc) h += '<div class="ic-cls' + (off ? ' off' : '') + '">职业：' + wc.name + (off ? ' · ' + G.clsDef().name + '装不上' : '') + '</div>';
+      if (wc) h += '<div class="ic-cls' + (off ? ' off' : '') + '">' + G.TF('职业：{cls}', { cls: wc.name }) + (off ? G.TF(' · {cls}装不上', { cls: G.clsDef().name }) : '') + '</div>';
     }
     // 需要等级（物品等级 − 5，1–60 级）：2 级起才写；不够时标红，穿在身上的再写一行暂不生效
     const need = G.itemNeedLvl ? G.itemNeedLvl(item) : 1;
-    if (need > 1 || off) h += '<div class="ic-need' + (off ? ' off' : '') + '">需要等级 ' + need + (off ? '（你现在 ' + G.save.level + ' 级）' : '') + '</div>';
+    if (need > 1 || off) h += '<div class="ic-need' + (off ? ' off' : '') + '">' + G.TF('需要等级 {n}', { n: need }) + (off ? G.TF('（你现在 {lv} 级）', { lv: G.save.level }) : '') + '</div>';
     // 穿着、暂不生效的武器：伤害一节写替身的数（就是现在真正在用的），武器技也是替身的（烬铸技不生效）
     const si = idle && isW ? G.standInWeapon(item) : null;
-    if (idle) h += '<div class="ic-need off idle">' + (si ? '暂不生效：按 ' + si.ilvl + ' 级普通武器算 ' + si.dmg[0] + '–' + si.dmg[1] : '暂不生效，升到 ' + need + ' 级后生效') + '</div>';
+    if (idle) h += '<div class="ic-need off idle">' + (si ? G.TF('暂不生效：按 {lv} 级普通武器算 {a}–{b}', { lv: si.ilvl, a: si.dmg[0], b: si.dmg[1] }) : G.TF('暂不生效，升到 {n} 级后生效', { n: need })) + '</div>';
     if (isW) h += weaponBlock(si || item, off ? null : o.cmp); // 等级不够的武器不和身上的比（装不上）
-    if (L.armour) h += '<div class="ic-line arm">护甲 <b>' + L.armour + '</b></div>';
+    if (L.armour) h += '<div class="ic-line arm">' + G.TF('护甲 <b>{n}</b>', { n: L.armour }) + '</div>';
     // 暂不生效的武器：隐含属性也写替身的（在用的那一条，不压暗）
     if (si) h += si.imp ? '<div class="ic-line imp live">' + esc(G.itemLines(si).imp) + '</div>' : '';
     else if (L.imp) h += '<div class="ic-line imp">' + esc(L.imp) + '</div>';
@@ -1427,7 +1427,7 @@
         h += '<div class="ic-line aff uq">' + esc(tail ? a.text.slice(0, -1) : a.text) + (fixed ? '' : tail ? '<em class="ic-rng in">，' + rng + '</em>）' : '<em class="ic-rng">（' + rng + '）</em>') + '</div>';
       });
       const pf = Math.round(G.uniquePerfect(item) * 100);
-      h += '<div class="ic-perf"><span>完美度 <b>' + pf + '%</b></span><i style="--p:' + pf + '%"></i></div>';
+      h += '<div class="ic-perf"><span>' + G.TF('完美度 <b>{p}%</b>', { p: pf }) + '</span><i style="--p:' + pf + '%"></i></div>';
       h += '<div class="ic-uq"><b>' + esc(U.mechName) + '</b><span>' + esc(U.mechDesc) + '</span>' + altBox(U.mechAlt ? esc(U.mechAlt) : '') + '</div>';
       // 背包详情栏（o.compact）里省掉来历和「无法改造」（下面的通货栏已经写了），免得把按钮挤出窗口
       if (!o.compact) {
@@ -1442,20 +1442,20 @@
         const def = af && G.AFFIX_BY_ID[af.id];
         const local = !!(a.local || (def && (def.local || (G.LOCAL_STATS && G.LOCAL_STATS[def.stat]))));
         h += '<div class="ic-line aff ' + a.type + '"' + (o.affTips ? ' data-tip="aff:' + item.uid + ':' + i + '"' : '') + '><span class="ic-tier t' + a.tier + '">T' + a.tier + '</span>' + esc(a.text) +
-          (local ? '<em class="ic-loc">已计入武器</em>' : '') + '</div>';
+          (local ? '<em class="ic-loc">' + G.T('已计入武器') + '</em>' : '') + '</div>';
       });
     } else {
-      h += '<div class="ic-sep"></div><div class="ic-line none">没有词缀</div>';
+      h += '<div class="ic-sep"></div><div class="ic-line none">' + G.T('没有词缀') + '</div>';
     }
     if (o.vd) h += verdictBlock(o.vd);
-    if (item.lk) h += '<div class="ic-lk"><i class="lk-ico"></i>已锁定 · Ctrl+点击解锁</div>';
+    if (item.lk) h += '<div class="ic-lk"><i class="lk-ico"></i>' + G.T('已锁定 · Ctrl+点击解锁') + '</div>';
     if (o.hint) h += '<div class="ic-hint">' + o.hint + '</div>';
     h += '</div>';
     return h;
   }
 
   // 烬铸 / 渊契「无法改造」的说法
-  const lockText = (it) => G.RARITY_NAME[it.rarity] + (it.rarity === 3 ? '武器' : '') + '无法改造';
+  const lockText = (it) => (it.rarity === 3 ? G.TF('{r}武器无法改造', { r: G.RARITY_NAME[it.rarity] }) : G.TF('{r}无法改造', { r: G.RARITY_NAME[it.rarity] }));
 
   // 武器卡片上的伤害一节：物理伤害、每秒攻击、武器秒伤（cmp 给出时，每行后面标出与它相比的变化），以及自带的武器技
   function weaponBlock(item, cmp) {
@@ -1472,12 +1472,12 @@
           (base > 0 ? '<i>' + (d > 0 ? '+' : '−') + (ap < 9.95 ? ap.toFixed(1) : Math.round(ap)) + '%</i>' : '') + '</em>';
       };
       h +=
-        '<div class="ic-line wd"><span>物理伤害</span><b>' + Math.round(w.min) + '–' + Math.round(w.max) + '</b>' + (c ? delta((w.min + w.max - c.min - c.max) / 2, (c.min + c.max) / 2) : '') + '</div>' +
-        '<div class="ic-line wd"><span>每秒攻击</span><b>' + w.aps.toFixed(2) + '</b>' + (c ? delta(w.aps - c.aps, c.aps, 2) : '') + '</div>' +
-        '<div class="ic-line wd dps"><span>武器秒伤</span><b>' + fmt1(w.dps) + '</b>' + (c ? delta(w.dps - c.dps, c.dps) : '') + '</div>';
+        '<div class="ic-line wd"><span>' + G.T('物理伤害') + '</span><b>' + Math.round(w.min) + '–' + Math.round(w.max) + '</b>' + (c ? delta((w.min + w.max - c.min - c.max) / 2, (c.min + c.max) / 2) : '') + '</div>' +
+        '<div class="ic-line wd"><span>' + G.T('每秒攻击') + '</span><b>' + w.aps.toFixed(2) + '</b>' + (c ? delta(w.aps - c.aps, c.aps, 2) : '') + '</div>' +
+        '<div class="ic-line wd dps"><span>' + G.T('武器秒伤') + '</span><b>' + fmt1(w.dps) + '</b>' + (c ? delta(w.dps - c.dps, c.dps) : '') + '</div>';
       const b = wBase(item);
-      if (b && b.caster) h += '<div class="ic-wcmp">施法武器：武器伤害低，法术与召唤不看它</div>';
-      if (c) h += '<div class="ic-wcmp">箭头是与身上那把（秒伤 ' + fmt1(c.dps) + '）相比</div>';
+      if (b && b.caster) h += '<div class="ic-wcmp">' + G.T('施法武器：武器伤害低，法术与召唤不看它') + '</div>';
+      if (c) h += '<div class="ic-wcmp">' + G.TF('箭头是与身上那把（秒伤 {dps}）相比', { dps: fmt1(c.dps) }) + '</div>';
     }
     const wid = wSkillOf(item);
     if (wid) {
@@ -1486,20 +1486,20 @@
       const u = !!sk.uskill;
       const rp = u && sk.replaces && G.SKILLS[sk.replaces];
       h +=
-        '<div class="ic-wsk' + (u ? ' uq' : '') + '" style="--c:' + sk.color + '"' + (u ? ' data-tip="wsk:' + wid + '"' : '') + '><span class="tc-skico sm">' + IC.skill(wid) + '</span><span><em>' + (u ? '烬铸技' : '武器技') + ' <kbd>R</kbd></em><b>' + sk.name + '</b></span>' +
-        (sk.cd > 0 ? '<i>冷却 ' + fmt1(sk.cd) + ' 秒</i>' : '') + '</div>' +
-        (u ? '<div class="ic-usk"><span class="u-d">' + esc(sk.desc) + '</span>' + (rp ? '<em>替换这类武器的武器技「' + rp.name + '」</em>' : '') + '</div>' : '') +
-        (cw && cw !== wid ? '<div class="ic-wcmp">换上后 <kbd>R</kbd> 从「' + G.SKILLS[cw].name + '」变为「' + sk.name + '」</div>' : '');
+        '<div class="ic-wsk' + (u ? ' uq' : '') + '" style="--c:' + sk.color + '"' + (u ? ' data-tip="wsk:' + wid + '"' : '') + '><span class="tc-skico sm">' + IC.skill(wid) + '</span><span><em>' + (u ? G.T('烬铸技 <kbd>R</kbd>') : G.T('武器技 <kbd>R</kbd>')) + '</em><b>' + sk.name + '</b></span>' +
+        (sk.cd > 0 ? '<i>' + G.TF('冷却 {n} 秒', { n: fmt1(sk.cd) }) + '</i>' : '') + '</div>' +
+        (u ? '<div class="ic-usk"><span class="u-d">' + esc(sk.desc) + '</span>' + (rp ? '<em>' + G.TF('替换这类武器的武器技「{name}」', { name: rp.name }) + '</em>' : '') + '</div>' : '') +
+        (cw && cw !== wid ? '<div class="ic-wcmp">' + G.TF('换上后 <kbd>R</kbd> 从「{a}」变为「{b}」', { a: G.SKILLS[cw].name, b: sk.name }) + '</div>' : '');
     }
     return h + '</div>';
   }
 
   // 物品提示：卡片 + 换装评估，身上同部位有装备时并排列出来对比
   function itemTip(item, equipped, hint) {
-    if (equipped) return itemCard(item, { tag: '已装备', hint });
+    if (equipped) return itemCard(item, { tag: G.T('已装备'), hint });
     const eq = G.save.equip[item.slot];
     const card = itemCard(item, { vd: verdict(item), hint, cmp: eq });
-    return eq ? '<div class="tip-pair">' + card + itemCard(eq, { tag: '当前装备' }) + '</div>' : card;
+    return eq ? '<div class="tip-pair">' + card + itemCard(eq, { tag: G.T('当前装备') }) + '</div>' : card;
   }
 
   function bagCell(item, sel, idx) {
@@ -1542,7 +1542,7 @@
     }
     return G.CUR_IDS.filter((id) => sum[id] > 0.05).map((id) => {
       const v = sum[id];
-      const n = sure[id] ? '×' + Math.round(v) : '约' + fmt1(v);
+      const n = sure[id] ? '×' + Math.round(v) : G.TF('约{n}', { n: fmt1(v) });
       // 一行放不下名字：只放图标和数量，悬停图标看是哪种通货
       return '<span class="res-cur bulk-c" style="--c:' + G.CURRENCY[id].color + '" data-tip="cur:' + id + '" aria-label="' + G.CURRENCY[id].name + ' ' + n + '">' + IC.cur(id) + n + '</span>';
     }).join('');
@@ -1555,11 +1555,11 @@
     const lv = bag.filter((it) => it.rarity === 2 && !it.lk && lvlOff(it)).length;
     const top = bag.filter((it) => it.rarity >= 3).length;
     const parts = [];
-    if (up) parts.push('更强（▲）的稀有 ' + up + ' 件');
-    if (lv) parts.push('等级不够的稀有 ' + lv + ' 件');
-    if (lk) parts.push('锁定的 ' + lk + ' 件');
-    if (top) parts.push('烬铸 / 渊契 ' + top + ' 件');
-    return BULK_ARM_MS / 1000 + ' 秒内再点一次确认。' + (parts.length ? '会留下：' + parts.join('、') : '');
+    if (up) parts.push(G.TF('更强（▲）的稀有 {n} 件', { n: up }));
+    if (lv) parts.push(G.TF('等级不够的稀有 {n} 件', { n: lv }));
+    if (lk) parts.push(G.TF('锁定的 {n} 件', { n: lk }));
+    if (top) parts.push(G.TF('烬铸 / 渊契 {n} 件', { n: top }));
+    return G.TF('{s} 秒内再点一次确认。', { s: BULK_ARM_MS / 1000 }) + (parts.length ? G.TF('会留下：{list}', { list: G.list(parts) }) : '');
   }
   function bulkDisarm() {
     clearTimeout(ui.bulkTimer);
@@ -1575,75 +1575,77 @@
     const row = (label, val, color) =>
       '<div class="st-row"><span>' + label + '</span><b' + (color ? ' style="color:' + color + '"' : '') + '>' + val + '</b></div>';
     const pct = (v) => signed(v) + '%';
-    let h = '<div class="st-group">生存</div><div class="st-grid">';
-    h += row('生命', Math.max(0, Math.ceil(P.life)) + ' / ' + P.maxLife, '#ff8a7a');
-    h += row('魔力', Math.max(0, Math.floor(P.mana)) + ' / ' + P.maxMana, '#8ab4ff');
-    h += row('护甲', fmtInt(P.armour));
-    h += row('生命回复', fmt1(P.lifeRegen) + ' /秒');
+    // 乘算的「总额外」：英文写成 ×1.XX（docs/i18n.md），中文照旧 +X%
+    const mul = (v) => (G.lang === 'en' ? '×' + (1 + v / 100).toFixed(2) : pct(v));
+    let h = G.T('<div class="st-group">生存</div><div class="st-grid">');
+    h += row(G.T('生命'), Math.max(0, Math.ceil(P.life)) + ' / ' + P.maxLife, '#ff8a7a');
+    h += row(G.T('魔力'), Math.max(0, Math.floor(P.mana)) + ' / ' + P.maxMana, '#8ab4ff');
+    h += row(G.T('护甲'), fmtInt(P.armour));
+    h += row(G.T('生命回复'), fmt1(P.lifeRegen) + G.T(' /秒'));
     for (const t of ['fire', 'cold', 'light']) {
       const v = Math.round(P.res[t]);
-      h += row(G.TYPE_NAME[t] + '抗性', v + '%' + (v >= 75 ? ' 满' : ''), G.TYPE_COLOR[t]);
+      h += row(G.TF('{t}抗性', { t: G.TYPE_NAME[t] }), v + '%' + (v >= 75 ? G.T(' 满') : ''), G.TYPE_COLOR[t]);
     }
-    h += row('魔力回复', fmt1(P.manaRegen) + ' /秒');
-    h += '</div><div class="st-group">攻势</div><div class="st-grid">';
-    h += row('攻击与施法速度', pct((P.speedMult - 1) * 100));
-    h += row('移动速度', Math.round((P.moveSpeed / 7.2) * 100) + '%');
-    h += row('暴击率', fmt1(5 * (1 + s('crit') / 100)) + '%');
-    h += row('暴击伤害', Math.round(150 + s('critMulti')) + '%');
-    h += row('物理伤害', pct(s('incAll') + s('incPhys')), G.TYPE_COLOR.phys);
-    h += row('元素伤害', pct(s('incAll') + s('incElem')));
+    h += row(G.T('魔力回复'), fmt1(P.manaRegen) + G.T(' /秒'));
+    h += G.T('</div><div class="st-group">攻势</div><div class="st-grid">');
+    h += row(G.T('攻击与施法速度'), pct((P.speedMult - 1) * 100));
+    h += row(G.T('移动速度'), Math.round((P.moveSpeed / 7.2) * 100) + '%');
+    h += row(G.T('暴击率'), fmt1(5 * (1 + s('crit') / 100)) + '%');
+    h += row(G.T('暴击伤害'), Math.round(150 + s('critMulti')) + '%');
+    h += row(G.T('物理伤害'), pct(s('incAll') + s('incPhys')), G.TYPE_COLOR.phys);
+    h += row(G.T('元素伤害'), pct(s('incAll') + s('incElem')));
     for (const t of ['fire', 'cold', 'light']) {
       const v = s('inc' + G.CAP[t]);
-      if (v) h += row(G.TYPE_NAME[t] + '伤害', pct(s('incAll') + s('incElem') + v), G.TYPE_COLOR[t]);
+      if (v) h += row(G.TF('{t}伤害', { t: G.TYPE_NAME[t] }), pct(s('incAll') + s('incElem') + v), G.TYPE_COLOR[t]);
     }
     // 混沌：吃三种元素各自的提高（元素伤害提高只算一次）+ 混沌伤害提高。学了混沌技能、或身上有混沌专属的属性时才列出来
     const chInc = s('incFire') + s('incCold') + s('incLight') + s('incChaos');
     const chaosSk = Object.keys(G.save.skills).some((id) => G.SKILLS[id] && G.SKILLS[id].tags.indexOf('chaos') >= 0);
     if (chaosSk || s('incChaos') || s('moreChaos') || s('addChaos')) {
-      h += row('混沌伤害', pct(s('incAll') + s('incElem') + chInc), G.TYPE_COLOR.chaos);
-      if (s('moreChaos')) h += row('混沌总额外', pct(s('moreChaos')), G.TYPE_COLOR.chaos);
+      h += row(G.T('混沌伤害'), pct(s('incAll') + s('incElem') + chInc), G.TYPE_COLOR.chaos);
+      if (s('moreChaos')) h += row(G.T('混沌总额外'), mul(s('moreChaos')), G.TYPE_COLOR.chaos);
     }
-    if (G.flamePct && G.flamePct() > 0) h += row('黑焰额外混沌', fmt1(G.flamePct()) + '%', G.TYPE_COLOR.chaos);
-    if (s('elemPen')) h += row('元素穿透', fmt1(s('elemPen')) + '%'); // 装备上的「元素穿透」（辅助「破障」另算在技能上）
+    if (G.flamePct && G.flamePct() > 0) h += row(G.T('黑焰额外混沌'), fmt1(G.flamePct()) + '%', G.TYPE_COLOR.chaos);
+    if (s('elemPen')) h += row(G.T('元素穿透'), fmt1(s('elemPen')) + '%'); // 装备上的「元素穿透」（辅助「破障」另算在技能上）
     for (const t of G.TYPES) {
       const v = s('add' + G.CAP[t]);
-      if (v) h += row('附加' + G.TYPE_NAME[t], Math.max(1, Math.round(v * 0.7)) + '–' + Math.max(2, Math.round(v * 1.3)), G.TYPE_COLOR[t]);
+      if (v) h += row(G.TF('附加{t}', { t: G.TYPE_NAME[t] }), Math.max(1, Math.round(v * 0.7)) + '–' + Math.max(2, Math.round(v * 1.3)), G.TYPE_COLOR[t]);
     }
-    if (s('ownLess')) h += row('自身总伤害', '−' + fmt1(s('ownLess')) + '%', '#ff7a6a');
+    if (s('ownLess')) h += row(G.T('自身总伤害'), G.lang === 'en' ? mul(-s('ownLess')) : '−' + fmt1(s('ownLess')) + '%', '#ff7a6a');
     // 召唤物：学会了召唤技能，或者身上 / 天赋里有召唤物属性时才列出来
     const hasSummon = Object.keys(G.save.skills).some((id) => G.SKILLS[id] && G.SKILLS[id].kind === 'summon');
     if (hasSummon || MINION_STATS.some((k) => s(k)) || s('mWeapon') || s('mDef') || s('mLife')) {
-      h += '</div><div class="st-group ally">召唤物</div><div class="st-grid">';
-      h += row('召唤物伤害', pct(s('minionDmg')), ALLY);
-      h += row('召唤物生命', pct(s('minionLife')), ALLY);
-      h += row('攻击与移动速度', pct(s('minionSpeed')), ALLY);
-      h += row('仆从数量上限', '+' + fmt1(s('minionCap')), ALLY);
-      if (s('minionMore')) h += row('召唤物总伤害', pct(s('minionMore')), s('minionMore') > 0 ? '#ffb066' : '#ff7a6a');
-      if (s('minionArea')) h += row('召唤物范围', pct(s('minionArea')), ALLY);
-      if (s('minionCharge')) h += row('焰蓄攒得快', pct(s('minionCharge')), ALLY);
+      h += G.T('</div><div class="st-group ally">召唤物</div><div class="st-grid">');
+      h += row(G.T('召唤物伤害'), pct(s('minionDmg')), ALLY);
+      h += row(G.T('召唤物生命'), pct(s('minionLife')), ALLY);
+      h += row(G.T('攻击与移动速度'), pct(s('minionSpeed')), ALLY);
+      h += row(G.T('仆从数量上限'), '+' + fmt1(s('minionCap')), ALLY);
+      if (s('minionMore')) h += row(G.T('召唤物总伤害'), mul(s('minionMore')), s('minionMore') > 0 ? '#ffb066' : '#ff7a6a');
+      if (s('minionArea')) h += row(G.T('召唤物范围'), pct(s('minionArea')), ALLY);
+      if (s('minionCharge')) h += row(G.T('焰蓄攒得快'), pct(s('minionCharge')), ALLY);
       if (s('mWeapon')) {
         // 万魂旗：显示提高后的比例，并写明倍数（倍数随武器物品等级折算）
         const wMul = P.uMech === 'soul' ? G.minionInherit(null).wMul : 1;
-        h += row('继承武器伤害', wMul > 1 ? fmt1(s('mWeapon') * wMul) + '%（万魂旗 × ' + +wMul.toFixed(2) + '）' : fmt1(s('mWeapon')) + '%', ALLY);
+        h += row(G.T('继承武器伤害'), wMul > 1 ? G.TF('{p}%（万魂旗 × {k}）', { p: fmt1(s('mWeapon') * wMul), k: +wMul.toFixed(2) }) : fmt1(s('mWeapon')) + '%', ALLY);
       }
-      if (s('mDef')) h += row('继承护甲与抗性', fmt1(Math.min(100, s('mDef'))) + '%', ALLY);
-      if (s('mLife')) h += row('继承装备生命', fmt1(s('mLife')) + '%', ALLY);
+      if (s('mDef')) h += row(G.T('继承护甲与抗性'), fmt1(Math.min(100, s('mDef'))) + '%', ALLY);
+      if (s('mLife')) h += row(G.T('继承装备生命'), fmt1(s('mLife')) + '%', ALLY);
     }
-    h += '</div><div class="st-group">其他</div><div class="st-grid">';
-    h += row('技能范围', pct(s('area')));
-    h += row('异常累积速度', (s('ailment') > 0 ? '+' : '') + pct(s('ailment')));
-    h += row('物品稀有度', pct(s('rarity')));
-    h += row('击杀回复', fmt1(s('lifeOnKill')));
-    if (s('costReduce')) h += row('消耗降低', fmt1(s('costReduce')) + '%');
-    if (s('dodgeCd')) h += row('翻滚冷却', pct(-s('dodgeCd')), s('dodgeCd') > 0 ? null : '#ff7a6a');
-    if (s('moreElem')) h += row('元素总伤害', pct(s('moreElem')), s('moreElem') > 0 ? '#ffb066' : '#ff7a6a');
-    if (s('moreTaken')) h += row('承受伤害', '+' + fmt1(s('moreTaken')) + '%', '#ff7a6a');
-    if (s('resLoss')) h += row('元素抗性（上限后）', '−' + fmt1(s('resLoss')) + '%', '#ff7a6a');
-    if (s('moreDmg')) h += row('总伤害', pct(s('moreDmg')), s('moreDmg') > 0 ? '#ffb066' : '#ff7a6a');
-    if (s('allMore')) h += row('你和召唤物总伤害', pct(s('allMore')), '#ffb066');
-    if (s('lessTaken')) h += row('承受伤害', '−' + fmt1(s('lessTaken')) + '%', '#9fdc8a');
-    if (s('moreLife')) h += row('生命总量', pct(s('moreLife')), s('moreLife') > 0 ? '#9fdc8a' : '#ff7a6a');
-    if (s('bloodMagic')) h += row('技能消耗', '生命', '#ff7a6a');
+    h += G.T('</div><div class="st-group">其他</div><div class="st-grid">');
+    h += row(G.T('技能范围'), pct(s('area')));
+    h += row(G.T('异常累积速度'), (s('ailment') > 0 ? '+' : '') + pct(s('ailment')));
+    h += row(G.T('物品稀有度'), pct(s('rarity')));
+    h += row(G.T('击杀回复'), fmt1(s('lifeOnKill')));
+    if (s('costReduce')) h += row(G.T('消耗降低'), fmt1(s('costReduce')) + '%');
+    if (s('dodgeCd')) h += row(G.T('翻滚冷却'), pct(-s('dodgeCd')), s('dodgeCd') > 0 ? null : '#ff7a6a');
+    if (s('moreElem')) h += row(G.T('元素总伤害'), mul(s('moreElem')), s('moreElem') > 0 ? '#ffb066' : '#ff7a6a');
+    if (s('moreTaken')) h += row(G.T('承受伤害'), '+' + fmt1(s('moreTaken')) + '%', '#ff7a6a');
+    if (s('resLoss')) h += row(G.T('元素抗性（上限后）'), '−' + fmt1(s('resLoss')) + '%', '#ff7a6a');
+    if (s('moreDmg')) h += row(G.T('总伤害'), mul(s('moreDmg')), s('moreDmg') > 0 ? '#ffb066' : '#ff7a6a');
+    if (s('allMore')) h += row(G.T('你和召唤物总伤害'), mul(s('allMore')), '#ffb066');
+    if (s('lessTaken')) h += row(G.T('承受伤害'), '−' + fmt1(s('lessTaken')) + '%', '#9fdc8a');
+    if (s('moreLife')) h += row(G.T('生命总量'), mul(s('moreLife')), s('moreLife') > 0 ? '#9fdc8a' : '#ff7a6a');
+    if (s('bloodMagic')) h += row(G.T('技能消耗'), G.T('生命'), '#ff7a6a');
     h += '</div>';
     // 每组（小标题 + 两列数值）包成一块：宽屏按列排开时一组不拆到两列
     return '<div class="st-sec">' + h.replace(/<\/div><div class="st-group/g, '</div></div><div class="st-sec"><div class="st-group') + '</div>';
@@ -1672,15 +1674,15 @@
       rows +=
         '<div class="cx-row' + (found ? ' found' : '') + '" data-uq="' + id + '">' +
         '<span class="ibox r3' + (found ? '' : ' unk') + '">' + IC.item(fake) + '</span>' +
-        '<div class="cx-main"><div class="cx-name">' + (found ? esc(D.name) : '？？？') + '<em>' + wTypeName(D.base) + '</em></div>' +
-        '<div class="cx-sub"><b>' + esc(D.mechName) + '</b> · ' + esc(boss.name) + '（轮回 1 起）' + (shareOf(id) ? ' · 与' + esc(G.UNIQUES[shareOf(id)].name) + '共用掉落与保底' : '') + '</div>' +
-        '<div class="cx-stat"><span>' + (found ? '最高完美度 <b>' + (U.best[id] || 0) + '%</b>' : '尚未拾到') + '</span>' +
-        '<span class="cx-pity">保底 <b>' + n + '</b>/' + pity + '<i style="--p:' + Math.round((n / pity) * 100) + '%"></i></span></div></div></div>';
+        '<div class="cx-main"><div class="cx-name">' + (found ? esc(G.T(D.name, 'unique')) : '？？？') + '<em>' + wTypeName(D.base) + '</em></div>' +
+        '<div class="cx-sub"><b>' + esc(D.mechName) + '</b> · ' + G.TF('{boss}（轮回 1 起）', { boss: esc(boss.name) }) + (shareOf(id) ? G.TF(' · 与{name}共用掉落与保底', { name: esc(G.T(G.UNIQUES[shareOf(id)].name, 'unique')) }) : '') + '</div>' +
+        '<div class="cx-stat"><span>' + (found ? G.TF('最高完美度 <b>{p}%</b>', { p: U.best[id] || 0 }) : G.T('尚未拾到')) + '</span>' +
+        '<span class="cx-pity">' + G.TF('保底 <b>{n}</b>/{max}', { n, max: pity }) + '<i style="--p:' + Math.round((n / pity) * 100) + '%"></i></span></div></div></div>';
     }
     return (
-      '<div class="sec-title sm codex-t">烬铸图鉴<span class="sec-note">已拾到 ' + nFound + ' / ' + G.UNIQUE_IDS.length + '</span></div>' +
+      '<div class="sec-title sm codex-t">' + G.T('烬铸图鉴') + '<span class="sec-note">' + G.TF('已拾到 {n} / {total}', { n: nFound, total: G.UNIQUE_IDS.length }) + '</span></div>' +
       '<div class="codex">' + rows +
-      '<div class="cx-note">层级 1 约 ' + Math.round(G.UNIQUE_DROP.chance[1] * 100) + '%、层级 2 起约 ' + Math.round(G.UNIQUE_DROP.chance[2] * 100) + '%，最晚第 ' + (pity + 1) + ' 次必掉</div></div>' +
+      '<div class="cx-note">' + G.TF('层级 1 约 {a}%、层级 2 起约 {b}%，最晚第 {k} 次必掉', { a: Math.round(G.UNIQUE_DROP.chance[1] * 100), b: Math.round(G.UNIQUE_DROP.chance[2] * 100), k: pity + 1 }) + '</div></div>' +
       relicCodexHtml()
     );
   }
@@ -1703,22 +1705,22 @@
       const open = pin || !!D.src[R.src];
       // 烈印来源按 RELIC_DROP.seal.pool 生成：烈印专属的写「烈印下击杀<首领>」，首领 / 异兆那几件补一句（烈印开着时）
       const sealBy = (G.RELIC_SEAL_BOSS && G.RELIC_SEAL_BOSS[id]) || [];
-      const sealNames = sealBy.map((k) => esc(G.BOSSES[k].name)).join('、');
-      const alsoSeal = R.src !== 'seal' && sealBy.length && D.src.seal ? '；烈印下击杀' + sealNames + '也可能掉' : '';
-      const src = (R.src === 'boss' ? esc(G.BOSSES[R.boss].name) + '（轮回 1 起）' : R.src === 'enc' ? '异兆「' + esc(G.RELIC_ENC_NAME[R.enc] || R.enc) + '」' : pin ? esc(G.BOSSES.snuffer.name) + '（巅峰，首杀必掉）' : '烈印下击杀' + (sealNames || '首领')) + alsoSeal;
+      const sealNames = G.list(sealBy.map((k) => esc(G.BOSSES[k].name)));
+      const alsoSeal = R.src !== 'seal' && sealBy.length && D.src.seal ? G.TF('；烈印下击杀{boss}也可能掉', { boss: sealNames }) : '';
+      const src = (R.src === 'boss' ? G.TF('{boss}（轮回 1 起）', { boss: esc(G.BOSSES[R.boss].name) }) : R.src === 'enc' ? G.TF('异兆「{name}」', { name: esc(G.RELIC_ENC_NAME[R.enc] || R.enc) }) : pin ? G.TF('{boss}（巅峰，首杀必掉）', { boss: esc(G.BOSSES.snuffer.name) }) : G.TF('烈印下击杀{boss}', { boss: sealNames || G.T('首领') })) + alsoSeal;
       const icon = found ? IC.item({ slot: R.slot, baseIdx: R.base, baseName: '', rarity: 4, rq: id }) : IC.item({ slot: R.slot, baseIdx: R.base, baseName: G.BASES[R.slot][R.base].names[2], rarity: 0 });
       rows +=
         '<div class="cx-row rq' + (pin ? ' pin' : '') + (found ? ' found' : '') + '" data-rq="' + id + '">' +
         '<span class="ibox r4' + (found ? '' : ' unk') + '">' + icon + '</span>' +
-        '<div class="cx-main"><div class="cx-name">' + (found ? esc(R.name) : '？？？') + '<em>' + G.SLOT_NAME[R.slot] + '</em></div>' +
-        '<div class="cx-sub"><b>' + esc(R.mechName) + '</b> · ' + src + (open ? '' : ' · 尚未开放') + '</div>' +
-        '<div class="cx-stat"><span>' + (found ? '最高完美度 <b>' + (U.best[id] || 0) + '%</b>' : '尚未拾到') + '</span>' +
-        (open ? '<span class="cx-pity">保底 <b>' + n + '</b>/' + max + '<i style="--p:' + Math.round((n / max) * 100) + '%"></i></span>' : '') + '</div></div></div>';
+        '<div class="cx-main"><div class="cx-name">' + (found ? esc(G.T(R.name, 'relic')) : '？？？') + '<em>' + G.SLOT_NAME[R.slot] + '</em></div>' +
+        '<div class="cx-sub"><b>' + esc(R.mechName) + '</b> · ' + src + (open ? '' : G.T(' · 尚未开放')) + '</div>' +
+        '<div class="cx-stat"><span>' + (found ? G.TF('最高完美度 <b>{p}%</b>', { p: U.best[id] || 0 }) : G.T('尚未拾到')) + '</span>' +
+        (open ? '<span class="cx-pity">' + G.TF('保底 <b>{n}</b>/{max}', { n, max }) + '<i style="--p:' + Math.round((n / max) * 100) + '%"></i></span>' : '') + '</div></div></div>';
     }
     return (
-      '<div class="sec-title sm codex-t rq">' + G.RELIC_NAME + '图鉴<span class="sec-note">已拾到 ' + nFound + ' / ' + list.length + '</span></div>' +
+      '<div class="sec-title sm codex-t rq">' + G.TF('{name}图鉴', { name: G.RELIC_NAME }) + '<span class="sec-note">' + G.TF('已拾到 {n} / {total}', { n: nFound, total: list.length }) + '</span></div>' +
       '<div class="codex rq">' + rows +
-      '<div class="cx-note">区域首领：层级 1 约 ' + Math.round(D.boss.chance[1] * 100) + '%、层级 2 起约 ' + Math.round(D.boss.chance[2] * 100) + '%，最晚第 ' + (D.boss.pity + 1) + ' 次必掉</div></div>'
+      '<div class="cx-note">' + G.TF('区域首领：层级 1 约 {a}%、层级 2 起约 {b}%，最晚第 {k} 次必掉', { a: Math.round(D.boss.chance[1] * 100), b: Math.round(D.boss.chance[2] * 100), k: D.boss.pity + 1 }) + '</div></div>'
     );
   }
 
@@ -1880,7 +1882,7 @@
   }
   // 卡片的头部：图标、名字、类型（固定不滚）
   const sheetHead = (item, extra) =>
-    itemIcon(item) + '<div class="sh-ttl"><div class="sh-name" style="color:' + G.RARITY_COLOR[item.rarity] + '">' + esc(item.name) + '</div>' +
+    itemIcon(item) + '<div class="sh-ttl"><div class="sh-name" style="color:' + G.RARITY_COLOR[item.rarity] + '">' + esc(G.itemName(item)) + '</div>' +
     '<div class="sh-kind">' + G.RARITY_NAME[item.rarity] + ' · ' + (item.slot === 'weapon' ? wTypeName(item.baseIdx | 0) : G.SLOT_NAME[item.slot]) + ' · ' + G.TF('{n} 级', { n: item.ilvl }) + '</div></div>' + (extra || '');
   // 卡片里现在是哪件物品：背包 / 身上（findItem），或仓库里的（ui.card.stash）
   function cardItem() {
@@ -1924,7 +1926,7 @@
     // 中间：物品卡 / 对比（身上那件） / 改造（通货列表）
     let body;
     if (view === 'cmp' && eqOf) {
-      body = '<div class="detail-card cmp" data-item="' + eqOf.uid + '">' + itemCard(eqOf, { tag: '当前装备', compact: true }) + '</div>';
+      body = '<div class="detail-card cmp" data-item="' + eqOf.uid + '">' + itemCard(eqOf, { tag: G.T('当前装备'), compact: true }) + '</div>';
     } else if (view === 'craft' && !f.stash) {
       body = craftList(it);
     } else {
@@ -1936,25 +1938,25 @@
     }
     ui.flash = false;
     const B = (act, label, cls, extra) => '<button type="button" tabindex="-1" class="btn' + (cls ? ' ' + cls : '') + '" data-act="' + act + '"' + (extra || '') + '>' + label + '</button>';
-    const lockB = (cls) => B('lock', '<i class="lk-ico"></i>' + (it.lk ? '已锁' : '锁定'), 'lk-btn' + (it.lk ? ' on' : '') + (cls ? ' ' + cls : ''), ' aria-pressed="' + !!it.lk + '"' + (touch ? '' : ' data-tip="txt:' + (it.lk ? '已锁定：不会被分解或卖掉。点击或 Ctrl+点击物品解锁' : '锁定后不会被一键分解、自动分解或卖掉。也可以 Ctrl+点击物品') + '"'));
-    const craftB = dock && !f.stash ? B('craftview', view === 'craft' ? '详情' : '改造', view === 'craft' ? 'on' : '') : '';
+    const lockB = (cls) => B('lock', '<i class="lk-ico"></i>' + (it.lk ? G.T('已锁') : G.T('锁定')), 'lk-btn' + (it.lk ? ' on' : '') + (cls ? ' ' + cls : ''), ' aria-pressed="' + !!it.lk + '"' + (touch ? '' : ' data-tip="txt:' + (it.lk ? G.T('已锁定：不会被分解或卖掉。点击或 Ctrl+点击物品解锁') : G.T('锁定后不会被一键分解、自动分解或卖掉。也可以 Ctrl+点击物品')) + '"'));
+    const craftB = dock && !f.stash ? B('craftview', view === 'craft' ? G.T('详情') : G.T('改造'), view === 'craft' ? 'on' : '') : '';
     const ovf = ui.card.ovf; // 触屏：按钮放不下（有一个窄过 44 px）时，丢弃 / 锁定收进「⋯」
-    const moreB = B('more', '⋯', ui.pop && ui.pop.kind === 'more' ? 'on' : '', ' aria-label="更多"');
+    const moreB = B('more', '⋯', ui.pop && ui.pop.kind === 'more' ? 'on' : '', G.T(' aria-label="更多"'));
     let acts;
     if (f.stash) {
-      acts = B('stash-take', '取出', 'primary', ' data-uid="' + it.uid + '"');
+      acts = B('stash-take', G.T('取出'), 'primary', ' data-uid="' + it.uid + '"');
     } else if (stashTab) {
-      acts = (f.equipped ? '' : B('stash-put', '放进仓库', 'primary', stashOk ? '' : ' disabled')) + lockB();
+      acts = (f.equipped ? '' : B('stash-put', G.T('放进仓库'), 'primary', stashOk ? '' : ' disabled')) + lockB();
     } else if (f.equipped) {
-      acts = B('unequip', '卸下', 'primary') + craftB + lockB();
+      acts = B('unequip', G.T('卸下'), 'primary') + craftB + lockB();
     } else {
       acts =
-        B('equip', '装备', 'primary') + B('salvage', '分解') +
-        (stashOk ? B('stash-put', '仓库', '', touch ? '' : ' data-tip="txt:放进所有角色共用的仓库"') : '') + craftB +
-        (ovf ? moreB : B('drop', '丢弃') + lockB());
+        B('equip', G.T('装备'), 'primary') + B('salvage', G.T('分解')) +
+        (stashOk ? B('stash-put', G.T('仓库'), '', touch ? '' : G.T(' data-tip="txt:放进所有角色共用的仓库"')) : '') + craftB +
+        (ovf ? moreB : B('drop', G.T('丢弃')) + lockB());
     }
     const msg = ui.invMsg ? '<div class="inv-msg sh-msg">' + esc(ui.invMsg) + '</div>' : ui.invOk ? '<div class="inv-msg sh-msg ok">' + esc(ui.invOk) + '</div>' : '';
-    const cmpB = dock && eqOf ? '<button type="button" tabindex="-1" class="sh-b' + (view === 'cmp' ? ' on' : '') + '" data-act="cmp">对比</button>' : '';
+    const cmpB = dock && eqOf ? '<button type="button" tabindex="-1" class="sh-b' + (view === 'cmp' ? ' on' : '') + G.T('" data-act="cmp">对比</button>') : '';
     const hd = view === 'cmp' && eqOf ? eqOf : it;
     return sheetHtml({ head: sheetHead(hd, cmpB), body, acts, msg, cls: (f.equipped ? 'eqd' : f.stash ? 'st' : 'bg') + (hd.rarity >= 3 ? ' top' : ''), rc: G.RARITY_COLOR[hd.rarity] });
   }
@@ -1978,8 +1980,8 @@
         (ok ? '' : ' disabled') + '>' + IC.cur(id) + '<span>' + c.name + '</span><b>' + n + '</b></button>';
     }
     return (
-      (fixed ? '' : cap ? '<div class="aff-count">前缀 <b>' + np + '</b>/' + cap + '<i></i>后缀 <b>' + ns + '</b>/' + cap + '<i></i>悬停词缀查看阶级</div>' : '<div class="aff-count">普通物品没有词缀，可以用通货改造</div>') +
-      '<div class="sec-title sm">通货改造<span class="sec-note">' + (fixed ? lockText(it) : '点击，或把通货拖到物品上') + '</span></div>' +
+      (fixed ? '' : cap ? '<div class="aff-count">' + G.TF('前缀 <b>{np}</b>/{cap}<i></i>后缀 <b>{ns}</b>/{cap}<i></i>悬停词缀查看阶级', { np, ns, cap }) + '</div>' : '<div class="aff-count">' + G.T('普通物品没有词缀，可以用通货改造') + '</div>') +
+      '<div class="sec-title sm">' + G.T('通货改造') + '<span class="sec-note">' + (fixed ? lockText(it) : G.T('点击，或把通货拖到物品上')) + '</span></div>' +
       '<div class="craft-grid' + (fixed ? ' locked' : '') + '">' + craft + '</div>'
     );
   }
@@ -2027,7 +2029,7 @@
       sh.style.top = Math.round(y - br.top) + 'px';
     }
     // 触屏：按钮放不下就把丢弃 / 锁定收进「⋯」，再排一次（每次开卡最多一次）
-    if (touchOn() && ui.card && !ui.card.ovf && Array.from(sh.querySelectorAll('.sh-acts .btn')).some((b) => b.getBoundingClientRect().width < 43.5)) {
+    if (touchOn() && ui.card && !ui.card.ovf && Array.from(sh.querySelectorAll('.sh-acts .btn')).some((b) => b.getBoundingClientRect().width < 43.5 || (G.lang === 'en' && b.scrollWidth > b.clientWidth + 1))) { // 英文：字比按钮宽（Salvage 被截）也收
       ui.card.ovf = true;
       render();
     }
@@ -2089,7 +2091,7 @@
     return (
       '<button type="button" tabindex="-1" class="btn sm bulk' + (b.armed ? ' armed' : '') + (cls ? ' ' + cls : '') + '" data-act="salvage-all"' + (b.n ? '' : ' disabled') +
       (b.armed && !touchOn() ? ' data-tip="txt:' + bulkKeepText() + '"' : '') + '>' +
-      (b.armed ? '确认分解' : compactUi() ? '分解' : '一键分解') + (b.n ? '<em>（' + b.n + '）</em>' : '') + '</button>'
+      (b.armed ? G.T('确认分解') : compactUi() ? G.T('分解') : G.T('一键分解')) + (b.n ? G.TF('<em>（{n}）</em>', { n: b.n }) : '') + '</button>'
     );
   }
   const filterBtn = (cls) => '<button type="button" tabindex="-1" class="btn sm flt' + (ui.pop && ui.pop.kind === 'filter' ? ' on' : '') + (cls ? ' ' + cls : '') + G.T('" data-act="filter">筛选<i class="dd"></i></button>');
@@ -2118,7 +2120,7 @@
       }
     }
     const coach = coachBanner('inv');
-    const count = '<span class="bag-n">' + (portrait ? '' : '背包 ') + '<b>' + S.bag.length + '</b> / ' + G.BAG_SIZE + '</span>'; // 竖屏放在工具行里，省掉「背包」两个字
+    const count = '<span class="bag-n">' + (portrait ? '' : G.T('背包 ')) + '<b>' + S.bag.length + '</b> / ' + G.BAG_SIZE + '</span>'; // 竖屏放在工具行里，省掉「背包」两个字
     const keep = compact && !portrait;
     const right = keep ? count : '';
     const msg = ui.bagMsg
@@ -2142,10 +2144,10 @@
     } else {
       html =
         '<div class="inv inv2 wide">' +
-        '<div class="col inv-eq"><div class="sec-title">装备</div><div class="eq-grid">' + eq + '</div></div>' +
-        '<div class="col inv-main"><div class="sec-title">背包<span class="sec-note">' + S.bag.length + ' / ' + G.BAG_SIZE + '</span>' + filterBtn() + bulkBtn(b) + '</div>' +
+        G.T('<div class="col inv-eq"><div class="sec-title">装备</div><div class="eq-grid">') + eq + '</div></div>' +
+        G.T('<div class="col inv-main"><div class="sec-title">背包<span class="sec-note">') + S.bag.length + ' / ' + G.BAG_SIZE + '</span>' + filterBtn() + bulkBtn(b) + '</div>' +
         bagGrid() +
-        '<div class="sec-title">通货<span class="sec-note">拖到物品上使用</span></div><div class="cur-row">' + cur + '</div></div>' +
+        G.T('<div class="sec-title">通货<span class="sec-note">拖到物品上使用</span></div><div class="cur-row">') + cur + '</div></div>' +
         msg + '</div>';
     }
     el.body.innerHTML = html + itemSheet(false) + popHtml();
@@ -2170,7 +2172,7 @@
     const it = (ui.stashCache || []).find((x) => x.uid === uid);
     const r = G.stash.take(uid);
     ui.stashBad = r !== true;
-    ui.stashMsg = r === true ? '「' + (it ? it.name : '物品') + '」取进了背包' : r === 'bag' ? '背包满了' : '没取出来';
+    ui.stashMsg = r === true ? G.TF('「{name}」取进了背包', { name: it ? G.itemName(it) : G.T('物品') }) : r === 'bag' ? G.T('背包满了') : G.T('没取出来');
     if (r === true) {
       ui.fresh.add(uid);
       G.sfx('pickup', { r: it ? it.rarity : 0 });
@@ -2180,8 +2182,8 @@
   function stashPut(item) {
     const ok = G.stash.put(item);
     ui.stashBad = !ok;
-    if (ui.tab !== 'stash') ui.invOk = ok ? '「' + item.name + '」放进了仓库' : ''; // 背包页的卡片里放的：结果写在背包页
-    ui.stashMsg = ok ? '「' + item.name + '」放进了仓库' : G.stash.list().length >= G.stash.MAX ? '仓库满了' : '没放进去';
+    if (ui.tab !== 'stash') ui.invOk = ok ? G.TF('「{name}」放进了仓库', { name: G.itemName(item) }) : ''; // 背包页的卡片里放的：结果写在背包页
+    ui.stashMsg = ok ? G.TF('「{name}」放进了仓库', { name: G.itemName(item) }) : G.stash.list().length >= G.stash.MAX ? G.T('仓库满了') : G.T('没放进去');
     if (ok) {
       if (ui.sel === item.uid) ui.sel = null;
       closeCard();
@@ -2206,14 +2208,14 @@
     const msg = ui.stashMsg ? pageNote('stash', '<span class="inv-msg' + (ui.stashBad ? '' : ' ok') + '">' + esc(ui.stashMsg) + '</span>', 'res', keepN) : pageNote('stash', '', '', keepN);
     if (!ok) {
       el.body.innerHTML =
-        '<div class="stp off"><div class="stp-off"><b>现在不能用仓库</b><span>' + (G.stash ? '另一个标签页在玩，或者存档写不进去。刷新后再试。' : '这个存档还不能用仓库。') + '</span></div></div>';
+        '<div class="stp off"><div class="stp-off"><b>' + G.T('现在不能用仓库') + '</b><span>' + (G.stash ? G.T('另一个标签页在玩，或者存档写不进去。刷新后再试。') : G.T('这个存档还不能用仓库。')) + '</span></div></div>';
       return;
     }
     let tabs = '';
     for (let p = 0; p < N; p++) {
       const n = items.slice(p * P, (p + 1) * P).length;
       const on = p === pg && touchV !== 'bag';
-      tabs += '<button type="button" tabindex="-1" class="sh-tab' + (on ? ' on' : '') + '" data-act="stash-page" data-p="' + p + '">' + (compact && p === 0 ? '仓库 ' : '') + (p + 1) + (n ? '<em>' + n + '</em>' : '') + '</button>';
+      tabs += '<button type="button" tabindex="-1" class="sh-tab' + (on ? ' on' : '') + '" data-act="stash-page" data-p="' + p + '">' + (compact && p === 0 ? G.T('仓库 ') : '') + (p + 1) + (n ? '<em>' + n + '</em>' : '') + '</button>';
     }
     const stashGrid = '<div class="bag sh-grid" data-grid="stash">' + stashCells(items, pg, P) + '</div>';
     let html;
@@ -2223,15 +2225,15 @@
         '<div class="stp cpt' + (portrait ? ' por' : '') + '"><div class="pg-row">' +
         '<div class="stp-grid">' + (touchV === 'bag' ? bagGrid() : stashGrid) + '</div>' +
         '<div class="stp-side"><div class="sh-tabs">' + tabs +
-        '<button type="button" tabindex="-1" class="sh-tab bagv' + (touchV === 'bag' ? ' on' : '') + '" data-act="stash-view" data-v="bag">背包<em>' + G.save.bag.length + '</em></button></div>' +
-        '<div class="stp-n">' + (touchV === 'bag' ? '背包 <b>' + G.save.bag.length + '</b> / ' + G.BAG_SIZE : '仓库 <b>' + total + '</b>') + (touchV === 'bag' ? '' : '<span class="stp-all">所有角色共用</span>') + '</div>' + // 背包不是共用的，只在仓库页写
+        '<button type="button" tabindex="-1" class="sh-tab bagv' + (touchV === 'bag' ? ' on' : '') + '" data-act="stash-view" data-v="bag">' + G.T('背包') + '<em>' + G.save.bag.length + '</em></button></div>' +
+        '<div class="stp-n">' + (touchV === 'bag' ? G.TF('背包 <b>{n}</b> / {max}', { n: G.save.bag.length, max: G.BAG_SIZE }) : G.TF('仓库 <b>{n}</b>', { n: total })) + (touchV === 'bag' ? '' : G.T('<span class="stp-all">所有角色共用</span>')) + '</div>' + // 背包不是共用的，只在仓库页写
         (portrait ? helpBtn('in-page') : '') + '</div></div>' +
         msg + '</div>';
     } else {
       html =
         '<div class="stp wide">' +
-        '<div class="col stp-l"><div class="sec-title">仓库<span class="sec-note">' + total + ' · 所有角色共用</span></div><div class="sh-tabs">' + tabs + '</div>' + stashGrid + '</div>' +
-        '<div class="col stp-r"><div class="sec-title">背包<span class="sec-note">' + G.save.bag.length + ' / ' + G.BAG_SIZE + '</span></div><div class="sh-tabs sp"></div>' + bagGrid() + '</div>' +
+        '<div class="col stp-l"><div class="sec-title">' + G.T('仓库') + '<span class="sec-note">' + G.TF('{n} · 所有角色共用', { n: total }) + '</span></div><div class="sh-tabs">' + tabs + '</div>' + stashGrid + '</div>' +
+        '<div class="col stp-r"><div class="sec-title">' + G.T('背包') + '<span class="sec-note">' + G.save.bag.length + ' / ' + G.BAG_SIZE + '</span></div><div class="sh-tabs sp"></div>' + bagGrid() + '</div>' +
         msg + '</div>';
     }
     el.body.innerHTML = html + itemSheet(true) + popHtml();
@@ -2262,9 +2264,9 @@
     const S = G.save;
     const subs =
       '<div class="subtabs">' +
-      '<button type="button" tabindex="-1" class="subtab' + (sub === 'stats' ? ' on' : '') + '" data-act="sub" data-sub="stats">属性</button>' +
-      '<button type="button" tabindex="-1" class="subtab' + (sub === 'codex' ? ' on' : '') + '" data-act="sub" data-sub="codex">图鉴</button>' +
-      '<span class="sub-note">' + (sub === 'stats' ? '等级 ' + S.level : '拾到过的记录所有角色共用') + '</span>' +
+      '<button type="button" tabindex="-1" class="subtab' + (sub === 'stats' ? ' on' : '') + G.T('" data-act="sub" data-sub="stats">属性</button>') +
+      '<button type="button" tabindex="-1" class="subtab' + (sub === 'codex' ? ' on' : '') + G.T('" data-act="sub" data-sub="codex">图鉴</button>') +
+      '<span class="sub-note">' + (sub === 'stats' ? G.TF('等级 {n}', { n: S.level }) : G.T('拾到过的记录所有角色共用')) + '</span>' +
       (portraitUi() ? helpBtn('in-page') : '') + '</div>';
     const body = sub === 'stats' ? '<div class="stats char-stats scroll" data-list data-scroll="stats"><div class="st-cols">' + statSheet() + '</div></div>' : '<div class="char-codex scroll" data-list data-scroll="codex">' + codexHtml() + '</div>';
     el.body.innerHTML = '<div class="charp' + (compactUi() ? ' cpt' : ' wide') + '">' + subs + charStrip() + body + pageNote('char', '') + '</div>' + popHtml();
@@ -4871,26 +4873,26 @@
     if (kind === 'zone') return zoneTip(id);
     if (kind === 'trd') {
       const o = G.state.trader && G.state.trader.stock && G.state.trader.stock[+id];
-      return o && o.kind === 'item' ? itemTip(o.item, false, '拾烬客的货架 · 点「买下」') : '';
+      return o && o.kind === 'item' ? itemTip(o.item, false, G.T('拾烬客的货架 · 点「买下」')) : '';
     }
     if (kind === 'var') return variantTip(id);
     if (kind === 'seal') return sealTip(id);
     if (kind === 'stash') {
       const it = (ui.stashCache || []).find((x) => x.uid === id);
-      return it ? itemTip(it, false, '点击 取进背包') : '';
+      return it ? itemTip(it, false, G.T('点击 取进背包')) : '';
     }
     if (kind === 'item') {
       const f = findItem(id);
       if (!f) return '';
-      return itemTip(f.item, f.equipped, f.equipped ? '右键 卸下 · 拖到背包 卸下' : '右键 装备 · 拖动 整理 / 换装 · ' + (f.item.lk ? '已锁定，不能分解' : 'Shift+点击 分解 · Ctrl+点击 锁定'));
+      return itemTip(f.item, f.equipped, f.equipped ? G.T('右键 卸下 · 拖到背包 卸下') : G.T('右键 装备 · 拖动 整理 / 换装 · ') + (f.item.lk ? G.T('已锁定，不能分解') : G.T('Shift+点击 分解 · Ctrl+点击 锁定')));
     }
     if (kind === 'cur') {
       const c = G.CURRENCY[id];
       const n = G.save.cur[id] || 0;
       return (
-        '<div class="tcard" style="--c:' + c.color + '">' + tcHead(ibox(IC.cur(id), 'curb'), c.name, '通货 · 持有 ' + n) +
+        '<div class="tcard" style="--c:' + c.color + '">' + tcHead(ibox(IC.cur(id), 'curb'), c.name, G.TF('通货 · 持有 {n}', { n })) +
         '<div class="tc-desc">' + c.desc + '</div>' +
-        '<div class="tc-hint' + (n ? '' : ' dim') + '">' + (n ? (id === 'chisel' ? '拖到一件物品上，再点选要重洗的词缀' : '拖到一件物品上使用') : '还没有 · 怪物掉落或分解获得') + '</div></div>'
+        '<div class="tc-hint' + (n ? '' : ' dim') + '">' + (n ? (id === 'chisel' ? G.T('拖到一件物品上，再点选要重洗的词缀') : G.T('拖到一件物品上使用')) : G.T('还没有 · 怪物掉落或分解获得')) + '</div></div>'
       );
     }
     if (kind === 'aff') {
@@ -4909,16 +4911,16 @@
         const sample = G.fmtStat(def.stat, tr[0]) === G.fmtStat(def.stat, tr[1]) ? String(tr[0]) : tr[0] + ' – ' + tr[1];
         rows +=
           '<div class="tr-row' + (t === af.tier ? ' now' : '') + (t > top ? ' off' : '') + '"><span class="ic-tier t' + (t + 1) + '">T' + (t + 1) + '</span>' +
-          '<b>' + sample + '</b><em>物品等级 ' + G.TIER_ILVL[t] + '+</em></div>';
+          '<b>' + sample + '</b><em>' + G.TF('物品等级 {n}+', { n: G.TIER_ILVL[t] }) + '</em></div>';
       }
       return (
-        '<div class="tcard"><div class="tc-name">' + def.label + '</div>' +
-        '<div class="tc-kind">' + (def.type === 'prefix' ? '前缀' : '后缀') + ' · 第 ' + (af.tier + 1) + ' 阶 / 共 ' + G.TIER_ILVL.length + ' 阶</div>' +
+        '<div class="tcard"><div class="tc-name">' + G.T(def.label, def.type) + '</div>' +
+        '<div class="tc-kind">' + (def.type === 'prefix' ? G.TF('前缀 · 第 {t} 阶 / 共 {n} 阶', { t: af.tier + 1, n: G.TIER_ILVL.length }) : G.TF('后缀 · 第 {t} 阶 / 共 {n} 阶', { t: af.tier + 1, n: G.TIER_ILVL.length })) + '</div>' +
         '<div class="tc-stat">' + esc(G.fmtStat(def.stat, af.v)) + '</div>' +
         '<div class="tr-bar"><i style="width:' + (span > 0 ? Math.round(((af.v - r[0]) / span) * 100) : 100) + '%"></i></div>' +
-        '<div class="tc-foot">本阶范围 ' + r[0] + ' – ' + r[1] + (span > 0 ? ' · 重铸石可在范围内重掷' : '') + '</div>' +
+        '<div class="tc-foot">' + G.TF('本阶范围 {a} – {b}', { a: r[0], b: r[1] }) + (span > 0 ? G.T(' · 重铸石可在范围内重掷') : '') + '</div>' +
         '<div class="tr-list">' + rows + '</div>' +
-        '<div class="tc-foot">这件物品（等级 ' + f.item.ilvl + '）最高可出现第 ' + (top + 1) + ' 阶</div></div>'
+        '<div class="tc-foot">' + G.TF('这件物品（等级 {lv}）最高可出现第 {t} 阶', { lv: f.item.ilvl, t: top + 1 }) + '</div></div>'
       );
     }
     if (kind === 'blank') return blankTip(id);
@@ -5125,11 +5127,11 @@
       ui.invMsg = '';
       G.sfx('pickup');
     } else if (G.offClassItem && G.offClassItem(item)) {
-      ui.invMsg = '「' + item.name + '」是' + G.CLASSES[G.WTYPE_CLS[G.wTypeOfItem(item)]].name + '的武器，' + G.clsDef().name + '装不上';
+      ui.invMsg = G.TF('「{name}」是{cls}的武器，{me}装不上', { name: G.itemName(item), cls: G.CLASSES[G.WTYPE_CLS[G.wTypeOfItem(item)]].name, me: G.clsDef().name });
     } else if (lvlOff(item)) {
       ui.invMsg = lvlNote(item);
     } else {
-      ui.invMsg = '无法装备这件物品';
+      ui.invMsg = G.T('无法装备这件物品');
     }
     render();
   }
@@ -5146,28 +5148,28 @@
     // ---- 拾烬客（异兆）----
     'trd-buy'(d) {
       const r = G.traderBuy(+d.i);
-      ui.trdMsg = r === true ? '成交' : r === 'cost' ? '通货不够' : r === 'bag' ? '背包已满' : '';
+      ui.trdMsg = r === true ? G.T('成交') : r === 'cost' ? G.T('通货不够') : r === 'bag' ? G.T('背包已满') : '';
       render();
     },
     'trd-sell'(d) {
       const f = findItem(d.item);
       if (!f || f.equipped) return;
       if (f.item.lk) {
-        ui.trdMsg = '「' + f.item.name + '」已锁定，先解锁';
+        ui.trdMsg = G.TF('「{name}」已锁定，先解锁', { name: G.itemName(f.item) });
         return render();
       }
       const now = performance.now();
       // 稀有以上要再点一次确认（同 Shift+点击分解）
       if (f.item.rarity >= 2 && !(ui.trdArm && ui.trdArm.uid === d.item && now - ui.trdArm.t < 3000)) {
         ui.trdArm = { uid: d.item, t: now };
-        ui.trdMsg = '再点一次，确认卖掉「' + f.item.name + '」';
+        ui.trdMsg = G.TF('再点一次，确认卖掉「{name}」', { name: G.itemName(f.item) });
         G.sfx('click');
         return render();
       }
       ui.trdArm = null;
       const res = G.traderSell(f.item);
       ui.fresh.delete(d.item);
-      ui.trdMsg = res ? '卖掉了「' + f.item.name + '」' + (res.txt ? '，得到 ' + res.txt : '') : '';
+      ui.trdMsg = res ? (res.txt ? G.TF('卖掉了「{name}」，得到 {got}', { name: G.itemName(f.item), got: res.txt }) : G.TF('卖掉了「{name}」', { name: G.itemName(f.item) })) : '';
       render();
     },
     // 窄屏：子页签 货架 / 卖出 / 烛芯
@@ -5201,12 +5203,12 @@
     },
     'gmb-go'() {
       const r = G.traderGamble(ui.gmbPick);
-      ui.trdMsg = r && typeof r === 'object' ? '碰到了' + G.RARITY_NAME[r.rarity] + '「' + r.name + '」，已放进背包' : r === 'cost' ? '通货不够' : r === 'bag' ? '背包已满' : '';
+      ui.trdMsg = r && typeof r === 'object' ? G.TF('碰到了{r}「{name}」，已放进背包', { r: G.RARITY_NAME[r.rarity], name: G.itemName(r) }) : r === 'cost' ? G.T('通货不够') : r === 'bag' ? G.T('背包已满') : '';
       render();
     },
     'trd-swap'(d) {
       const r = G.traderSwap(d.frag);
-      ui.trdMsg = r ? '换得 1 个' + G.FRAGS[d.frag].name : '烛芯不够（要 ' + G.TRADER.swap + ' 个其它种类的）';
+      ui.trdMsg = r ? G.TF('换得 1 个{name}', { name: G.FRAGS[d.frag].name }) : G.TF('烛芯不够（要 {n} 个其它种类的）', { n: G.TRADER.swap });
       render();
     },
     tab(d) {
@@ -5243,15 +5245,15 @@
       if (e && e.shiftKey) {
         // Shift+点击：分解背包物品；稀有物品要再点一次确认
         if (f.equipped) {
-          ui.invMsg = '穿在身上的装备要先卸下才能分解';
+          ui.invMsg = G.T('穿在身上的装备要先卸下才能分解');
         } else if (f.item.lk) {
           ui.salvArm = { uid: null, t: 0 };
           ui.sel = d.item;
-          ui.invMsg = '已锁定，先解锁（Ctrl+点击）';
+          ui.invMsg = G.T('已锁定，先解锁（Ctrl+点击）');
         } else if (f.item.rarity >= 2 && !(ui.salvArm.uid === d.item && now - ui.salvArm.t < 3000)) {
           ui.salvArm = { uid: d.item, t: now };
           ui.sel = d.item;
-          ui.invMsg = '再 Shift+点击一次，确认分解' + G.RARITY_NAME[f.item.rarity] + (f.item.rarity === 3 ? '武器' : f.item.rarity === 4 ? '' : '物品') + '「' + f.item.name + '」';
+          ui.invMsg = f.item.rarity === 3 ? G.TF('再 Shift+点击一次，确认分解{r}武器「{name}」', { r: G.RARITY_NAME[3], name: G.itemName(f.item) }) : f.item.rarity === 4 ? G.TF('再 Shift+点击一次，确认分解{r}「{name}」', { r: G.RARITY_NAME[4], name: G.itemName(f.item) }) : G.TF('再 Shift+点击一次，确认分解{r}物品「{name}」', { r: G.RARITY_NAME[f.item.rarity], name: G.itemName(f.item) });
           G.sfx('click');
         } else {
           ui.salvArm = { uid: null, t: 0 };
@@ -5387,7 +5389,7 @@
       const f = selItem();
       if (!f) return;
       const ok = G.unequip(f.item.slot);
-      ui.invMsg = ok ? '' : '背包已满，无法卸下';
+      ui.invMsg = ok ? '' : G.T('背包已满，无法卸下');
       if (ok) closeCard();
       G.sfx('click');
       render();
@@ -5397,7 +5399,7 @@
       if (!f) return;
       if (f.item.lk) {
         ui.salvArm = { uid: null, t: 0 };
-        ui.invMsg = '已锁定，先解锁';
+        ui.invMsg = G.T('已锁定，先解锁');
         render();
         return;
       }
@@ -5406,8 +5408,8 @@
         // 烬铸武器 / 渊契：第一次点只是上膛，4 秒内再点一次「分解」才真的分解
         ui.salvArm = { uid: f.item.uid, t: now };
         const SV = f.item.rarity === 4 ? G.RELIC_SALVAGE : G.UNIQUE_SALVAGE;
-        const got = Object.keys(SV).map((id) => G.CURRENCY[id].name + ' ×' + SV[id]).join('、');
-        ui.invMsg = '再点一次「分解」确认：分解「' + f.item.name + '」可得 ' + got;
+        const got = G.list(Object.keys(SV).map((id) => G.CURRENCY[id].name + ' ×' + SV[id]));
+        ui.invMsg = G.TF('再点一次「分解」确认：分解「{name}」可得 {got}', { name: G.itemName(f.item), got });
         G.sfx('click');
         render();
         return;
@@ -5418,7 +5420,7 @@
         ui.invMsg = '';
         G.sfx('craft');
       } else {
-        ui.invMsg = '无法分解这件物品';
+        ui.invMsg = G.T('无法分解这件物品');
       }
       render();
     },
@@ -5432,7 +5434,7 @@
       if (rares && !(ui.bulkArm && ui.bulkArm.key === key && now - ui.bulkArm.t < BULK_ARM_MS)) {
         clearTimeout(ui.bulkTimer);
         ui.bulkArm = { key, t: now };
-        ui.bagMsg = '<b class="bulk-arm">再点一次确认</b><span>分解 ' + plan.length + ' 件（稀有 ' + rares + '）</span><i></i><span>预计</span>' + bulkExpectHtml(plan);
+        ui.bagMsg = G.TF('<b class="bulk-arm">再点一次确认</b><span>分解 {n} 件（稀有 {r}）</span><i></i><span>预计</span>', { n: plan.length, r: rares }) + bulkExpectHtml(plan);
         ui.bulkTimer = setTimeout(() => {
           if (!ui.bulkArm || ui.bulkArm.t !== now) return;
           bulkDisarm();
@@ -5446,11 +5448,11 @@
       if (r) {
         // 一行小结：分解了几件、换回了什么
         const parts = [];
-        if (r.byRarity[0]) parts.push('普通 ' + r.byRarity[0]);
-        if (r.byRarity[1]) parts.push('魔法 ' + r.byRarity[1]);
-        if (r.byRarity[2]) parts.push('稀有 ' + r.byRarity[2]);
+        if (r.byRarity[0]) parts.push(G.TF('普通 {n}', { n: r.byRarity[0] }));
+        if (r.byRarity[1]) parts.push(G.TF('魔法 {n}', { n: r.byRarity[1] }));
+        if (r.byRarity[2]) parts.push(G.TF('稀有 {n}', { n: r.byRarity[2] }));
         const got = Object.keys(r.gained).map((id) => '<span class="res-cur" style="--c:' + G.CURRENCY[id].color + '">' + IC.cur(id) + G.CURRENCY[id].name + ' ×' + r.gained[id] + '</span>').join('');
-        ui.bagMsg = '<b>分解了 ' + r.n + ' 件</b><span>' + parts.join(' · ') + '</span><i></i>' + (got ? '<span>获得</span>' + got : '<span>没有分解出通货（普通物品不含通货）</span>');
+        ui.bagMsg = G.TF('<b>分解了 {n} 件</b>', { n: r.n }) + '<span>' + parts.join(' · ') + '</span><i></i>' + (got ? G.T('<span>获得</span>') + got : G.T('<span>没有分解出通货（普通物品不含通货）</span>'));
         for (const uid of Array.from(ui.fresh)) if (!findItem(uid)) ui.fresh.delete(uid);
         if (ui.sel && !findItem(ui.sel)) ui.sel = null;
         G.sfx('craft');
@@ -5559,7 +5561,7 @@
         ui.flash = true;
         G.sfx('craft');
       } else {
-        ui.invMsg = f.item.rarity >= 3 ? lockText(f.item) : G.craftMsg || '这件物品现在不能使用' + G.CURRENCY[d.cur].name;
+        ui.invMsg = f.item.rarity >= 3 ? lockText(f.item) : G.craftMsg || G.TF('这件物品现在不能使用{cur}', { cur: G.CURRENCY[d.cur].name });
         if (f.item.rarity >= 3) G.sfx('deny');
       }
       render();
@@ -5907,24 +5909,24 @@
     ui.bagMsg = '';
     if (ui.bulkArm) bulkDisarm();
     ui.invMsg = '';
-    ui.invOk = (on ? '已锁定「' : '已解锁「') + item.name + '」';
+    ui.invOk = on ? G.TF('已锁定「{name}」', { name: G.itemName(item) }) : G.TF('已解锁「{name}」', { name: G.itemName(item) });
     G.sfx('click');
     render();
   }
 
   // ---------- 丢到地上 ----------
   function dropToGround(item) {
-    const name = item.name;
+    const name = G.itemName(item);
     const color = G.RARITY_COLOR[item.rarity];
     const icon = itemIcon(item);
     if (!G.dropItem(item)) {
-      ui.invMsg = '现在不能丢弃物品';
+      ui.invMsg = G.T('现在不能丢弃物品');
       return false;
     }
     if (ui.sel === item.uid) ui.sel = null;
     ui.fresh.delete(item.uid);
     ui.invMsg = '';
-    ui.invOk = '丢下了「' + name + '」'; // 背包开着时写在背包的绿字里（toast-zero）
+    ui.invOk = G.TF('丢下了「{name}」', { name }); // 背包开着时写在背包的绿字里（toast-zero）
     G.sfx('drop');
     return true;
   }
@@ -5954,7 +5956,7 @@
       ui.invOk = G.CURRENCY.chisel.name + '：' + (before ? before.text : '') + ' → ' + (after ? after.text : '');
       G.sfx('craft');
     } else {
-      ui.invMsg = G.craftMsg || '这条词缀现在不能用' + G.CURRENCY.chisel.name + '重洗';
+      ui.invMsg = G.craftMsg || G.TF('这条词缀现在不能用{cur}重洗', { cur: G.CURRENCY.chisel.name });
     }
   }
   function chiselBox(box, item) {
@@ -5963,17 +5965,17 @@
     const can = G.chiselable(item);
     let rows = '';
     lines.forEach((a, i) => {
-      const kind = a.type === 'prefix' ? '前缀' : '后缀';
+      const kind = a.type === 'prefix' ? G.T('前缀') : G.T('后缀');
       rows += can[i]
         ? '<button type="button" tabindex="-1" class="cz-aff ' + a.type + '" data-act="chisel-pick" data-idx="' + i + '"><span class="ic-tier t' + a.tier + '">T' + a.tier + '</span>' +
-          '<span class="cz-txt">' + esc(a.text) + '</span><em>' + kind + '</em><b>重洗这一条</b></button>'
-        : '<div class="cz-aff off ' + a.type + '"><span class="ic-tier t' + a.tier + '">T' + a.tier + '</span><span class="cz-txt">' + esc(a.text) + '</span><em>' + kind + '</em><b>没有可换的同类' + kind + '</b></div>';
+          '<span class="cz-txt">' + esc(a.text) + '</span><em>' + kind + G.T('</em><b>重洗这一条</b></button>')
+        : '<div class="cz-aff off ' + a.type + '"><span class="ic-tier t' + a.tier + '">T' + a.tier + '</span><span class="cz-txt">' + esc(a.text) + '</span><em>' + kind + '</em><b>' + (a.type === 'prefix' ? G.T('没有可换的同类前缀') : G.T('没有可换的同类后缀')) + '</b></div>';
     });
     box.innerHTML =
-      '<div class="cf-top">' + ibox(IC.cur('chisel'), 'curb') + '<div><b style="color:' + c.color + '">' + c.name + ' · ' + esc(item.name) + '</b>' +
-      '<span>点一条词缀，只把它重洗成另一条同类词缀（前缀换前缀、后缀换后缀），其他词缀不变。消耗 1 ' + c.name + '（持有 ' + (G.save.cur.chisel || 0) + '）。</span></div></div>' +
+      '<div class="cf-top">' + ibox(IC.cur('chisel'), 'curb') + '<div><b style="color:' + c.color + '">' + c.name + ' · ' + esc(G.itemName(item)) + '</b>' +
+      '<span>' + G.TF('点一条词缀，只把它重洗成另一条同类词缀（前缀换前缀、后缀换后缀），其他词缀不变。消耗 1 {cur}（持有 {n}）。', { cur: c.name, n: G.save.cur.chisel || 0 }) + '</span></div></div>' +
       '<div class="cz-list">' + rows + '</div>' +
-      '<div class="cf-row"><button type="button" tabindex="-1" class="btn" data-act="drop-no">取消</button><span class="cz-esc"><kbd>Esc</kbd> 取消，不消耗</span></div>';
+      G.T('<div class="cf-row"><button type="button" tabindex="-1" class="btn" data-act="drop-no">取消</button><span class="cz-esc"><kbd>Esc</kbd> 取消，不消耗</span></div>');
   }
   function renderConfirm() {
     const box = el.confirm;
@@ -5997,7 +5999,7 @@
       return;
     }
     box.innerHTML =
-      '<div class="cf-top">' + itemIcon(f.item) + '<div><b style="color:' + G.RARITY_COLOR[f.item.rarity] + '">' + esc(f.item.name) + '</b>' +
+      '<div class="cf-top">' + itemIcon(f.item) + '<div><b style="color:' + G.RARITY_COLOR[f.item.rarity] + '">' + esc(G.itemName(f.item)) + '</b>' +
       G.T('<span>把这件稀有物品丢到地上？<br>离开区域后消失。</span></div></div>') +
       G.T('<div class="cf-row"><button type="button" tabindex="-1" class="btn danger" data-act="drop-yes">丢下</button>') +
       G.T('<button type="button" tabindex="-1" class="btn" data-act="drop-no">取消</button></div>');
@@ -6464,9 +6466,9 @@
   }
   // 货架一格的图标、名字、颜色
   function trdWare(o) {
-    if (o.kind === 'item') return { icon: IC.item(o.item), name: o.item.name, color: G.RARITY_COLOR[o.item.rarity] };
-    if (o.kind === 'skill') return { icon: IC.skill(o.data.id), name: '技能宝石 · ' + G.SKILLS[o.data.id].name, color: '#3fe0c8' };
-    return { icon: IC.sup(o.data), name: '辅助宝石 · ' + G.SUPPORTS[o.data].name, color: '#f0f0f4' };
+    if (o.kind === 'item') return { icon: IC.item(o.item), name: G.itemName(o.item), color: G.RARITY_COLOR[o.item.rarity] };
+    if (o.kind === 'skill') return { icon: IC.skill(o.data.id), name: G.TF('技能宝石 · {name}', { name: G.SKILLS[o.data.id].name }), color: '#3fe0c8' };
+    return { icon: IC.sup(o.data), name: G.TF('辅助宝石 · {name}', { name: G.SUPPORTS[o.data].name }), color: '#f0f0f4' };
   }
   // 碰运气（trader-gamble）：挑种类的一排图标、几率、价格和「碰一次」。桌面在右列卖出上面（左列货架 + 烛芯不加长、不出滚动），窄屏是单独的子页签
   function gambleHtml(enc, compact) {
@@ -6485,19 +6487,19 @@
     const odds = g.odds.map((p, r) => '<span style="color:' + G.RARITY_COLOR[r] + '">' + G.RARITY_NAME[r] + ' ' + Math.round(p * 100) + '%</span>').join('');
     const price = G.gamblePrice(enc), ok = G.traderCanPay(price);
     const k = enc.gk | 0;
-    const alt = '物品等级跟货架一样（' + enc.level + '），词缀和怪物掉的一样；不会出烬铸和' + G.RELIC_NAME + '。' + (G.clsDef() ? '武器只有你这个职业能用的几种。' : '') +
-      '同一个拾烬客每碰一次，价格涨原价的 ' + Math.round(g.step * 100) + '%；换一个拾烬客，从原价算起。';
+    const alt = G.TF('物品等级跟货架一样（{lv}），词缀和怪物掉的一样；不会出烬铸和{relic}。', { lv: enc.level, relic: G.RELIC_NAME }) + (G.clsDef() ? G.T('武器只有你这个职业能用的几种。') : '') +
+      G.TF('同一个拾烬客每碰一次，价格涨原价的 {p}%；换一个拾烬客，从原价算起。', { p: Math.round(g.step * 100) });
     const fold = ui.foldAlt;
     ui.foldAlt = compact || !!(G.touch && G.touch.on); // 触屏：详情做成点开的折叠，不靠长按
     const box = altBox(alt);
     ui.foldAlt = fold;
     return (
       '<div class="gmb">' +
-      '<div class="gmb-lead">付通货，随机拿一件你挑的部位 · 物品等级 ' + enc.level + '</div>' +
+      '<div class="gmb-lead">' + G.TF('付通货，随机拿一件你挑的部位 · 物品等级 {lv}', { lv: enc.level }) + '</div>' +
       '<div class="gmb-opts">' + chips + '</div>' +
       '<div class="gmb-odds">' + odds + '</div>' +
-      '<div class="gmb-go"><span class="gmb-k">' + (k ? '第 ' + (k + 1) + ' 次' : '原价') + '</span><span class="trd-price">' + trdPrice(price) + '</span>' +
-      '<button type="button" tabindex="-1" class="btn sm" data-act="gmb-go"' + (ok ? '' : ' disabled') + '>碰一次</button></div>' +
+      '<div class="gmb-go"><span class="gmb-k">' + (k ? G.TF('第 {k} 次', { k: k + 1 }) : G.T('原价')) + '</span><span class="trd-price">' + trdPrice(price) + '</span>' +
+      '<button type="button" tabindex="-1" class="btn sm" data-act="gmb-go"' + (ok ? '' : ' disabled') + G.T('>碰一次</button></div>') +
       box + '</div>'
     );
   }
@@ -6505,7 +6507,7 @@
     const enc = G.state.trader, S = G.save;
     const compact = compactUi();
     if (!enc || !enc.stock) {
-      el.body.innerHTML = '<div class="trader"><div class="sec-title">拾烬客</div><p class="trd-none">拾烬客不在这里。</p></div>';
+      el.body.innerHTML = G.T('<div class="trader"><div class="sec-title">拾烬客</div><p class="trd-none">拾烬客不在这里。</p></div>');
       return;
     }
     const card = (attrs) => (compact ? ' data-act="trd-card"' + attrs : ''); // 窄屏：整行能点（出卡片）
@@ -6519,14 +6521,14 @@
       stock +=
         '<div class="trd-row' + (o.sold ? ' sold' : '') + (o.relic ? ' relic' : '') + on(at) + '"' + tip + card(at) + '>' + ibox(w.icon) + '<span class="trd-name" style="color:' + w.color + '">' + esc(w.name) + '</span>' +
         '<span class="trd-price">' + trdPrice(o.price) + '</span>' +
-        '<button type="button" tabindex="-1" class="btn sm" data-act="trd-buy" data-i="' + i + '"' + (ok ? '' : ' disabled') + '>' + (o.sold ? '已售' : '买下') + '</button></div>';
+        '<button type="button" tabindex="-1" class="btn sm" data-act="trd-buy" data-i="' + i + '"' + (ok ? '' : ' disabled') + '>' + (o.sold ? G.T('已售') : G.T('买下')) + '</button></div>';
     });
     let sell = '';
     for (const it of S.bag) {
       const at = ' data-item="' + it.uid + '"';
       sell +=
-        '<div class="trd-row' + on(at) + '"' + (compact ? '' : ' data-tip="item:' + it.uid + '"') + card(at) + '>' + ibox(IC.item(it)) + '<span class="trd-name" style="color:' + G.RARITY_COLOR[it.rarity] + '">' + esc(it.name) + '</span>' +
-        '<span class="trd-price">' + trdGot(it) + '</span><button type="button" tabindex="-1" class="btn sm" data-act="trd-sell" data-item="' + it.uid + '"' + (it.lk ? ' disabled>已锁' : '>卖') + '</button></div>';
+        '<div class="trd-row' + on(at) + '"' + (compact ? '' : ' data-tip="item:' + it.uid + '"') + card(at) + '>' + ibox(IC.item(it)) + '<span class="trd-name" style="color:' + G.RARITY_COLOR[it.rarity] + '">' + esc(G.itemName(it)) + '</span>' +
+        '<span class="trd-price">' + trdGot(it) + '</span><button type="button" tabindex="-1" class="btn sm" data-act="trd-sell" data-item="' + it.uid + '"' + (it.lk ? ' disabled>' + G.T('已锁') : '>' + G.T('卖')) + '</button></div>';
     }
     const F = S.frags || {}, swapOn = (G.state.tier || 0) >= G.TRADER.fragTier;
     let frags = '';
@@ -6536,29 +6538,29 @@
       for (const o of G.FRAG_IDS) if (o !== id) other += F[o] || 0;
       frags +=
         '<div class="trd-frag" data-tip="frag:' + id + '" style="--c:' + f.color + '">' + ibox(IC.frag(id), 'curb') + '<span>' + f.name + ' <b>' + (F[id] || 0) + '</b></span>' +
-        '<button type="button" tabindex="-1" class="btn sm" data-act="trd-swap" data-frag="' + id + '"' + (swapOn && other >= G.TRADER.swap ? '' : ' disabled') + '>换 1 个</button></div>';
+        '<button type="button" tabindex="-1" class="btn sm" data-act="trd-swap" data-frag="' + id + '"' + (swapOn && other >= G.TRADER.swap ? '' : ' disabled') + G.T('>换 1 个</button></div>');
     }
-    const swapNote = swapOn ? '任意 ' + G.TRADER.swap + ' 个换 1 个指定种类，不收钱' : '轮回 ' + G.TRADER.fragTier + ' 起开放';
-    const sellNote = '按分解价，魔法以上多 1 颗微光尘';
+    const swapNote = swapOn ? G.TF('任意 {n} 个换 1 个指定种类，不收钱', { n: G.TRADER.swap }) : G.TF('轮回 {n} 起开放', { n: G.TRADER.fragTier });
+    const sellNote = G.T('按分解价，魔法以上多 1 颗微光尘');
     if (!compact) {
       // 桌面：两列不变（各自是一个列表）；一次性提示在最下面占一行
       el.body.innerHTML =
         '<div class="trader">' +
-        '<div class="col scroll" data-list data-scroll="trd1"><div class="sec-title">拾烬客的货架<span class="sec-note">物品等级 ' + enc.level + '</span></div>' + stock +
-        '<div class="sec-title">烛芯换取<span class="sec-note">' + swapNote + '</span></div><div class="trd-frags">' + frags + '</div>' +
+        '<div class="col scroll" data-list data-scroll="trd1"><div class="sec-title">' + G.T('拾烬客的货架') + '<span class="sec-note">' + G.TF('物品等级 {n}', { n: enc.level }) + '</span></div>' + stock +
+        G.T('<div class="sec-title">烛芯换取<span class="sec-note">') + swapNote + '</span></div><div class="trd-frags">' + frags + '</div>' +
         '<p class="trd-msg">' + esc(ui.trdMsg || '') + '</p></div>' +
-        '<div class="col scroll" data-list data-scroll="trd2"><div class="sec-title">碰运气<span class="sec-note">每碰一次涨价 ' + Math.round(G.GAMBLE.step * 100) + '%</span></div>' + gambleHtml(enc, false) +
-        '<div class="sec-title">卖给拾烬客<span class="sec-note">' + sellNote + '</span></div>' + (sell || '<p class="trd-none">背包是空的</p>') + '</div>' +
+        '<div class="col scroll" data-list data-scroll="trd2"><div class="sec-title">' + G.T('碰运气') + '<span class="sec-note">' + G.TF('每碰一次涨价 {p}%', { p: Math.round(G.GAMBLE.step * 100) }) + '</span></div>' + gambleHtml(enc, false) +
+        G.T('<div class="sec-title">卖给拾烬客<span class="sec-note">') + sellNote + '</span></div>' + (sell || G.T('<p class="trd-none">背包是空的</p>')) + '</div>' +
         pageNote('trader', '') +
         '</div>' + popHtml();
       return;
     }
     const v = ui.trdView === 'sell' || ui.trdView === 'frag' || ui.trdView === 'gmb' ? ui.trdView : 'stock';
     const portrait = portraitUi();
-    const note = v === 'stock' ? '物品等级 ' + enc.level : v === 'gmb' ? '每碰一次涨价 ' + Math.round(G.GAMBLE.step * 100) + '%' : v === 'sell' ? sellNote : swapNote;
+    const note = v === 'stock' ? G.TF('物品等级 {n}', { n: enc.level }) : v === 'gmb' ? G.TF('每碰一次涨价 {p}%', { p: Math.round(G.GAMBLE.step * 100) }) : v === 'sell' ? sellNote : swapNote;
     const sub = (k, label, n) => '<button type="button" tabindex="-1" class="subtab' + (v === k ? ' on' : '') + '" data-act="trd-view" data-v="' + k + '">' + label + (n !== undefined ? '<em>' + n + '</em>' : '') + '</button>';
-    const subs = '<div class="subtabs">' + sub('stock', '货架') + sub('gmb', '碰运气') + sub('sell', '卖出', S.bag.length) + sub('frag', '烛芯') + (portrait ? helpBtn('in-page') : '<span class="sub-note">' + note + '</span>') + '</div>';
-    const list = v === 'stock' ? stock : v === 'gmb' ? gambleHtml(enc, true) : v === 'sell' ? sell || '<p class="trd-none">背包是空的</p>' : '<div class="trd-frags">' + frags + '</div>';
+    const subs = '<div class="subtabs">' + sub('stock', G.T('货架')) + sub('gmb', G.T('碰运气')) + sub('sell', G.T('卖出'), S.bag.length) + sub('frag', G.T('烛芯')) + (portrait ? helpBtn('in-page') : '<span class="sub-note">' + note + '</span>') + '</div>';
+    const list = v === 'stock' ? stock : v === 'gmb' ? gambleHtml(enc, true) : v === 'sell' ? sell || G.T('<p class="trd-none">背包是空的</p>') : '<div class="trd-frags">' + frags + '</div>';
     const msg = ui.trdMsg && !ui.card ? pageNote('trader', '<span class="inv-msg ok">' + esc(ui.trdMsg) + '</span>', 'res', true) : pageNote('trader', '', '', true);
     el.body.innerHTML =
       '<div class="trp cpt' + (portrait ? ' por' : '') + '" data-v="' + v + '">' + subs +
@@ -6578,8 +6580,8 @@
         ui.card = null;
         return '';
       }
-      const cost = '<div class="trd-cost"><span>价格</span>' + trdPrice(o.price) + '</div>';
-      const acts = B('trd-buy', o.sold ? '已售' : '买下', ' data-i="' + c.i + '"' + (!o.sold && G.traderCanPay(o.price) ? '' : ' disabled'));
+      const cost = G.T('<div class="trd-cost"><span>价格</span>') + trdPrice(o.price) + '</div>';
+      const acts = B('trd-buy', o.sold ? G.T('已售') : G.T('买下'), ' data-i="' + c.i + '"' + (!o.sold && G.traderCanPay(o.price) ? '' : ' disabled'));
       if (o.kind === 'item') {
         const it = o.item, eqOf = S.equip[it.slot];
         const body = cost + '<div class="detail-card">' + itemCard(it, { noHead: true, vd: verdict(it), affTips: false, compact: true, cmp: eqOf }) + '</div>';
@@ -6590,12 +6592,12 @@
       if (o.kind === 'skill') {
         const sk = G.SKILLS[o.data.id], have = S.skills[o.data.id] || 0;
         const off = G.save.cls && G.classCanUse && !G.classCanUse(G.save.cls, o.data.id);
-        desc = '<p class="tc-desc">' + sk.desc + '</p><p class="trd-gem">' + (have ? '已学会' : '还没学会') + (off ? '。这个职业用不上' : '') + '</p>';
+        desc = '<p class="tc-desc">' + sk.desc + '</p><p class="trd-gem">' + (have ? G.T('已学会') : G.T('还没学会')) + (off ? G.T('。这个职业用不上') : '') + '</p>';
       } else {
         const sp = G.SUPPORTS[o.data];
-        desc = '<p class="tc-desc">' + sp.desc + '</p><p class="trd-gem">魔力消耗 ×' + sp.cost + (sp.req || sp.no ? ' · 适用：' + scopeText(sp) : '') + '</p>';
+        desc = '<p class="tc-desc">' + sp.desc + '</p><p class="trd-gem">' + G.TF('魔力消耗 ×{k}', { k: sp.cost }) + (sp.req || sp.no ? G.TF(' · 适用：{scope}', { scope: scopeText(sp) }) : '') + '</p>';
       }
-      const head = ibox(w.icon, 'gemb') + '<div class="sh-ttl"><div class="sh-name" style="color:' + w.color + '">' + esc(w.name.replace(/^.*? · /, '')) + '</div><div class="sh-kind">' + (o.kind === 'skill' ? '技能宝石' : '辅助宝石') + '</div></div>';
+      const head = ibox(w.icon, 'gemb') + '<div class="sh-ttl"><div class="sh-name" style="color:' + w.color + '">' + esc(w.name.replace(/^.*? · /, '')) + '</div><div class="sh-kind">' + (o.kind === 'skill' ? G.T('技能宝石') : G.T('辅助宝石')) + '</div></div>';
       return sheetHtml({ head, body: cost + '<div class="trd-gemd">' + desc + '</div>', acts, msg, cls: 'trd', rc: w.color });
     }
     const f = findItem(c.uid);
@@ -6604,8 +6606,8 @@
       return '';
     }
     const it = f.item;
-    const body = '<div class="trd-cost"><span>卖出得到</span>' + trdGot(it) + '</div><div class="detail-card">' + itemCard(it, { noHead: true, vd: verdict(it), affTips: false, compact: true, cmp: S.equip[it.slot] }) + '</div>';
-    const acts = B('trd-sell', it.lk ? '已锁' : '卖', ' data-item="' + it.uid + '"' + (it.lk ? ' disabled' : ''));
+    const body = G.T('<div class="trd-cost"><span>卖出得到</span>') + trdGot(it) + '</div><div class="detail-card">' + itemCard(it, { noHead: true, vd: verdict(it), affTips: false, compact: true, cmp: S.equip[it.slot] }) + '</div>';
+    const acts = B('trd-sell', it.lk ? G.T('已锁') : G.T('卖'), ' data-item="' + it.uid + '"' + (it.lk ? ' disabled' : ''));
     return sheetHtml({ head: sheetHead(it), body, acts, msg, cls: 'trd' + (it.rarity >= 3 ? ' top' : ''), rc: G.RARITY_COLOR[it.rarity] });
   }
 
@@ -7818,7 +7820,7 @@
 
   function unequipTo(item, idx) {
     if (!G.unequip(item.slot)) {
-      ui.invMsg = '背包已满，无法卸下';
+      ui.invMsg = G.T('背包已满，无法卸下');
       return;
     }
     if (idx >= 0) G.moveBagItem(item, idx);
@@ -7845,34 +7847,34 @@
     if (drag.kind === 'stash') {
       const bg = inWin ? q('.stp [data-grid="bag"]') : null;
       if (!bg) return NO_DROP; // 仓库里的东西不能丢到地上；仓库里不能挪位置
-      if (save.bag.length >= G.BAG_SIZE) return { el: bg, ok: false, label: '背包满了', run: null };
+      if (save.bag.length >= G.BAG_SIZE) return { el: bg, ok: false, label: G.T('背包满了'), run: null };
       const uid = drag.id;
-      return { el: bg, ok: true, label: '取进背包', run: () => stashTake(uid) };
+      return { el: bg, ok: true, label: G.T('取进背包'), run: () => stashTake(uid) };
     }
-    if (sgEl && drag.kind !== 'item') return { el: sgEl, ok: false, label: '只放物品，通货和宝石不进仓库', run: null };
+    if (sgEl && drag.kind !== 'item') return { el: sgEl, ok: false, label: G.T('只放物品，通货和宝石不进仓库'), run: null };
     if (sgEl) {
       const item = drag.item;
-      if (drag.equipped) return { el: sgEl, ok: false, label: '先卸下，再放进仓库', run: null };
-      if (!(G.stash && G.stash.ok())) return { el: sgEl, ok: false, label: '现在不能用仓库', run: null };
-      if (G.stash.list().length >= G.stash.MAX) return { el: sgEl, ok: false, label: '仓库满了', run: null };
+      if (drag.equipped) return { el: sgEl, ok: false, label: G.T('先卸下，再放进仓库'), run: null };
+      if (!(G.stash && G.stash.ok())) return { el: sgEl, ok: false, label: G.T('现在不能用仓库'), run: null };
+      if (G.stash.list().length >= G.stash.MAX) return { el: sgEl, ok: false, label: G.T('仓库满了'), run: null };
       // 仓库是紧凑排列的：放进去 = 排到最后（这一页有空格时亮那一格）
-      return { el: sgEl.querySelector('.cell.empty') || sgEl, ok: true, label: '放进仓库', run: () => stashPut(item) };
+      return { el: sgEl.querySelector('.cell.empty') || sgEl, ok: true, label: G.T('放进仓库'), run: () => stashPut(item) };
     }
     if (drag.kind === 'item') {
       const item = drag.item;
       if (!inWin) {
-        if (drag.equipped) return { el: null, ok: false, label: '先卸下，才能丢弃', run: null };
+        if (drag.equipped) return { el: null, ok: false, label: G.T('先卸下，才能丢弃'), run: null };
         const x = drag.x, y = drag.y;
-        return { el: null, ok: true, label: '丢到地上', run: () => askDrop(item, x, y) };
+        return { el: null, ok: true, label: G.T('丢到地上'), run: () => askDrop(item, x, y) };
       }
       const eqEl = q('.eq');
       if (eqEl) {
         if (drag.equipped) return NO_DROP;
-        if (eqEl.dataset.slot !== item.slot) return { el: eqEl, ok: false, label: '这一格只能放' + G.SLOT_NAME[eqEl.dataset.slot], run: null };
+        if (eqEl.dataset.slot !== item.slot) return { el: eqEl, ok: false, label: G.TF('这一格只能放{slot}', { slot: G.SLOT_NAME[eqEl.dataset.slot] }), run: null };
         if (lvlOff(item)) return { el: eqEl, ok: false, label: lvlNote(item), run: null };
         const old = save.equip[item.slot];
         return {
-          el: eqEl, ok: true, label: old ? '替换 ' + old.name : '装备',
+          el: eqEl, ok: true, label: old ? G.TF('替换 {name}', { name: G.itemName(old) }) : G.T('装备'),
           run: () => {
             ui.sel = item.uid;
             ui.fresh.delete(item.uid);
@@ -7890,7 +7892,7 @@
             const n = save.bag.length;
             if (save.bag[n - 1] === item) return NO_DROP; // 已经在队尾了
             return {
-              el: el.body.querySelector('.cell[data-idx="' + n + '"]') || cell, ok: true, label: '移到末尾',
+              el: el.body.querySelector('.cell[data-idx="' + n + '"]') || cell, ok: true, label: G.T('移到末尾'),
               run: () => {
                 G.moveBagItem(item, n);
                 G.sfx('drop');
@@ -7898,7 +7900,7 @@
             };
           }
           return {
-            el: cell, ok: true, label: '交换位置',
+            el: cell, ok: true, label: G.T('交换位置'),
             run: () => {
               G.moveBagItem(item, idx);
               G.sfx('drop');
@@ -7909,7 +7911,7 @@
         if (other && other.item.slot === item.slot) {
           if (lvlOff(other.item)) return { el: cell, ok: false, label: lvlNote(other.item), run: null };
           return {
-            el: cell, ok: true, label: '换上 ' + other.item.name,
+            el: cell, ok: true, label: G.TF('换上 {name}', { name: G.itemName(other.item) }),
             run: () => {
               ui.sel = other.item.uid;
               ui.fresh.delete(other.item.uid);
@@ -7917,13 +7919,13 @@
             },
           };
         }
-        if (save.bag.length >= G.BAG_SIZE) return { el: cell, ok: false, label: '背包已满，无法卸下', run: null };
-        return { el: cell, ok: true, label: '卸下', run: () => unequipTo(item, idx) };
+        if (save.bag.length >= G.BAG_SIZE) return { el: cell, ok: false, label: G.T('背包已满，无法卸下'), run: null };
+        return { el: cell, ok: true, label: G.T('卸下'), run: () => unequipTo(item, idx) };
       }
       if (drag.equipped && q('.col-m')) {
         const bag = el.body.querySelector('.bag');
-        if (save.bag.length >= G.BAG_SIZE) return { el: bag, ok: false, label: '背包已满，无法卸下', run: null };
-        return { el: bag, ok: true, label: '卸下', run: () => unequipTo(item, -1) };
+        if (save.bag.length >= G.BAG_SIZE) return { el: bag, ok: false, label: G.T('背包已满，无法卸下'), run: null };
+        return { el: bag, ok: true, label: G.T('卸下'), run: () => unequipTo(item, -1) };
       }
       return NO_DROP;
     }
@@ -7933,9 +7935,9 @@
       if (!f) return NO_DROP;
       const id = drag.id;
       const c = G.CURRENCY[id];
-      if (!G.canCraft(f.item, id)) return { el: t, ok: false, label: G.craft(f.item, id).msg || '不能对它使用' + c.name, run: null };
+      if (!G.canCraft(f.item, id)) return { el: t, ok: false, label: G.craft(f.item, id).msg || G.TF('不能对它使用{cur}', { cur: c.name }), run: null };
       return {
-        el: t, ok: true, label: id === 'chisel' ? '对「' + f.item.name + '」使用' + c.name + '，再挑一条词缀' : '对「' + f.item.name + '」使用' + c.name,
+        el: t, ok: true, label: id === 'chisel' ? G.TF('对「{name}」使用{cur}，再挑一条词缀', { name: G.itemName(f.item), cur: c.name }) : G.TF('对「{name}」使用{cur}', { name: G.itemName(f.item), cur: c.name }),
         run: () => {
           if (id === 'chisel') {
             ui.sel = f.item.uid;
@@ -7959,12 +7961,12 @@
         const idx = +sock.dataset.idx;
         if (drag.from && drag.from.skill === skill && drag.from.idx === idx) return NO_DROP;
         if (!G.supportFits(skill, drag.id)) return { el: sock, ok: false, label: unfitText(skill, G.SUPPORTS[drag.id]), run: null };
-        return { el: sock, ok: true, label: '镶进 ' + skName(skill), run: () => socketDrop(skill, idx) };
+        return { el: sock, ok: true, label: G.TF('镶进 {name}', { name: skName(skill) }), run: () => socketDrop(skill, idx) };
       }
       if (drag.from && inWin && q('.sk-r')) {
         const from = drag.from;
         return {
-          el: el.body.querySelector('.sup-list'), ok: true, label: '取下',
+          el: el.body.querySelector('.sup-list'), ok: true, label: G.T('取下'),
           run: () => {
             G.socketSupport(from.skill, from.idx, null);
             G.sfx('click');
@@ -7980,7 +7982,7 @@
         const slot = +bs.dataset.slot;
         if (slot === drag.fromSlot) return NO_DROP;
         return {
-          el: bs, ok: true, label: '绑定到 ' + KEY_LABEL[slot],
+          el: bs, ok: true, label: G.TF('绑定到 {key}', { key: KEY_LABEL[slot] }),
           run: () => {
             G.bindSkill(slot, id);
             G.sfx('pickup');
@@ -7990,7 +7992,7 @@
       if (drag.fromSlot >= 0 && inWin && !q('.barstrip')) {
         const slot = drag.fromSlot;
         return {
-          el: null, ok: true, label: '移出技能栏',
+          el: null, ok: true, label: G.T('移出技能栏'),
           run: () => {
             G.bindSkill(slot, null);
             G.sfx('click');
@@ -8269,22 +8271,22 @@
     if (l.kind === 'item') {
       const v = verdict(l.data);
       u.badge = v ? VD_GLYPH[v.badge] : '';
-      u.alt = G.RARITY_NAME[l.data.rarity] + ' ' + G.SLOT_NAME[l.data.slot] + ' · 物品等级 ' + l.data.ilvl;
+      u.alt = G.TF('{r} {slot} · 物品等级 {lv}', { r: G.RARITY_NAME[l.data.rarity], slot: G.SLOT_NAME[l.data.slot], lv: l.data.ilvl });
       u.normal = l.data.rarity === 0;
     } else if (l.kind === 'cur') {
-      u.alt = '通货 · 已有 ' + (save.cur[l.data] || 0);
+      u.alt = G.TF('通货 · 已有 {n}', { n: save.cur[l.data] || 0 });
     } else if (l.kind === 'skill') {
       const have = save.skills[l.data.id];
       u.badge = !have ? '▲' : '';
-      u.alt = !have ? '新技能' : '已学会 · ' + (G.blankUseful() ? '化为无铭宝石' : '化为通货');
+      u.alt = !have ? G.T('新技能') : G.blankUseful() ? G.T('已学会 · 化为无铭宝石') : G.T('已学会 · 化为通货');
     } else if (l.kind === 'blank') {
       const ok = G.blankUseful();
       u.badge = ok ? '▲' : '';
-      u.alt = ok ? '学会一个新技能 · 已有 ' + save.blankGems.length + ' 颗' : '用不上 · 化为通货';
+      u.alt = ok ? G.TF('学会一个新技能 · 已有 {n} 颗', { n: save.blankGems.length }) : G.T('用不上 · 化为通货');
     } else {
       const have = save.supports.indexOf(l.data) >= 0;
       u.badge = have ? '' : '▲';
-      u.alt = have ? '已拥有 · 化为增幅尘' : '新的辅助宝石';
+      u.alt = have ? G.T('已拥有 · 化为增幅尘') : G.T('新的辅助宝石');
     }
     return u;
   }
@@ -8309,15 +8311,15 @@
     const P = G.player;
     const far = Math.hypot(l.x - P.x, l.z - P.z) > 7;
     if (l.kind === 'item') {
-      const hint = far ? '太远了，走近一些再拾取' : save.bag.length >= G.BAG_SIZE ? '背包已满' : '点击名牌拾取 · 或靠近后按 F';
+      const hint = far ? G.T('太远了，走近一些再拾取') : save.bag.length >= G.BAG_SIZE ? G.T('背包已满') : G.T('点击名牌拾取 · 或靠近后按 F');
       return itemTip(l.data, false, hint);
     }
-    const foot = '<div class="tc-hint">' + (far ? '太远了，走近一些' : '走过去自动拾取 · 或点击名牌') + '</div>';
+    const foot = '<div class="tc-hint">' + (far ? G.T('太远了，走近一些') : G.T('走过去自动拾取 · 或点击名牌')) + '</div>';
     if (l.kind === 'cur') {
       const c = G.CURRENCY[l.data];
       return (
-        '<div class="tcard" style="--c:' + c.color + '">' + tcHead(ibox(IC.cur(l.data), 'curb'), c.name, '通货 · 已有 ' + (save.cur[l.data] || 0)) +
-        '<div class="tc-desc">' + c.desc + '</div><div class="tc-foot">在背包里把它拖到一件物品上使用</div>' + foot + '</div>'
+        '<div class="tcard" style="--c:' + c.color + '">' + tcHead(ibox(IC.cur(l.data), 'curb'), c.name, G.TF('通货 · 已有 {n}', { n: save.cur[l.data] || 0 })) +
+        '<div class="tc-desc">' + c.desc + G.T('</div><div class="tc-foot">在背包里把它拖到一件物品上使用</div>') + foot + '</div>'
       );
     }
     if (l.kind === 'skill') {
@@ -8327,35 +8329,35 @@
       const lv = G.gemFloor(); // 学会了就是这个等级（技能随角色等级成长，gem-nolvl）
       const k = (sk.kind === 'summon' || sk.deploy ? G.minionDmgK(lv) : 1 + 0.2 * (lv - 1)) * (sk.chaosEarly && G.chaosEarlyK ? G.chaosEarlyK(lv) : 1);
       const dmgs = sk.dmg || {};
-      let dmg = Object.keys(dmgs).map((t) => '<b style="color:' + G.TYPE_COLOR[t] + '">' + Math.round(dmgs[t][0] * k) + '–' + Math.round(dmgs[t][1] * k) + ' ' + G.TYPE_NAME[t] + '</b>').join(' + ') || '无';
+      let dmg = Object.keys(dmgs).map((t) => '<b style="color:' + G.TYPE_COLOR[t] + '">' + Math.round(dmgs[t][0] * k) + '–' + Math.round(dmgs[t][1] * k) + ' ' + G.TYPE_NAME[t] + '</b>').join(' + ') || G.T('无');
       if (sk.wm && sk.kind !== 'summon') {
         // 攻击技能：伤害取自武器，写倍率和按当前武器算出的数
         const wb = (G.skillBase && G.skillBase(id, lv).phys) || null;
         // 有冷却的攻击技能（闪袭）把武器攻速折进每一击（G.cdAps）：倍率后面也写上，和括号里的数对得上
         const cdA = !!(G.cdAps && G.cdAps(sk));
         const aps = cdA ? G.weaponStats(G.liveWeapon()).aps : 1;
-        dmg = '武器伤害 × ' + Math.round(sk.wm * (1 + (G.ATTACK_GEM_LVL || 0.03) * (lv - 1)) * 100) + '%' +
-          (cdA ? ' × 攻速 ' + aps.toFixed(2) : '') +
-          (wb ? '（当前武器 <b style="color:' + G.TYPE_COLOR.phys + '">' + Math.round(wb[0]) + '–' + Math.round(wb[1]) + ' ' + G.TYPE_NAME.phys + '</b>）' : '');
+        dmg = G.TF('武器伤害 × {p}%', { p: Math.round(sk.wm * (1 + (G.ATTACK_GEM_LVL || 0.03) * (lv - 1)) * 100) }) +
+          (cdA ? G.TF(' × 攻速 {aps}', { aps: aps.toFixed(2) }) : '') +
+          (wb ? G.TF('（当前武器 {dmg}）', { dmg: '<b style="color:' + G.TYPE_COLOR.phys + '">' + Math.round(wb[0]) + '–' + Math.round(wb[1]) + ' ' + G.TYPE_NAME.phys + '</b>' }) : '');
       }
       if (sk.kind === 'summon' || (sk.deploy && sk.mech !== 'pylon')) {
         // 召唤宝石：写召唤物自己的基础数值（还没算召唤物属性和辅助）
-        dmg = '<span class="c-ally">召唤物</span>每击 ' + dmg + (sk.life ? '<br>召唤物生命 ' + Math.round(sk.life * G.minionLifeK(lv)) : '') + (sk.cap ? (sk.cap > 1 ? ' · 基础上限 ' + sk.cap + ' 具' : ' · 只有 1 尊') : '');
+        dmg = G.TF('<span class="c-ally">召唤物</span>每击 {dmg}', { dmg }) + (sk.life ? G.TF('<br>召唤物生命 {n}', { n: Math.round(sk.life * G.minionLifeK(lv)) }) : '') + (sk.cap ? (sk.cap > 1 ? G.TF(' · 基础上限 {n} 具', { n: sk.cap }) : G.T(' · 只有 1 尊')) : '');
       }
       const state = !have
-        ? '<div class="tc-state new">新技能 · 拾取后学会' + (save.bar.indexOf(null) >= 0 ? '，并放进技能栏的空格' : '，在技能页绑定按键') + '</div>'
-        : '<div class="tc-state dup">已学会 · 拾取后化为' + (G.blankUseful() ? ' 1 颗' + G.BLANK_GEM.short : ' 1 个随机通货') + '</div>';
+        ? '<div class="tc-state new">' + (save.bar.indexOf(null) >= 0 ? G.T('新技能 · 拾取后学会，并放进技能栏的空格') : G.T('新技能 · 拾取后学会，在技能页绑定按键')) + '</div>'
+        : '<div class="tc-state dup">' + (G.blankUseful() ? G.TF('已学会 · 拾取后化为 1 颗{gem}', { gem: G.BLANK_GEM.short }) : G.T('已学会 · 拾取后化为 1 个随机通货')) + '</div>';
       return (
-        '<div class="tcard" style="--c:' + sk.color + '">' + tcHead('<span class="ibox sk" style="--c:' + sk.color + '">' + IC.skill(id) + '</span>', sk.name, '技能宝石') +
+        '<div class="tcard" style="--c:' + sk.color + '">' + tcHead('<span class="ibox sk" style="--c:' + sk.color + '">' + IC.skill(id) + '</span>', sk.name, G.T('技能宝石')) +
         '<div class="tc-tags">' + cardTags(sk).map((t) => '<span>' + G.TAG_NAME[t] + '</span>').join('') + '</div>' +
         '<div class="tc-desc">' + sk.desc + '</div>' + altBox(sk.alt) +
-        '<div class="tc-foot">' + (sk.buff ? '额外混沌 ' + fmt1(Math.min(sk.flame.cap, sk.flame.k0 + sk.flame.k1 * (lv - 1))) + '%（每一击）' : (sk.kind === 'summon' ? '' : sk.kind === 'aura' ? '每跳基础伤害 ' : sk.useMult > 1 && !sk.weaponOnly ? '每跳基础伤害 ' : '基础伤害 ') + dmg) + '<br>' +
+        '<div class="tc-foot">' + (sk.buff ? G.TF('额外混沌 {p}%（每一击）', { p: fmt1(Math.min(sk.flame.cap, sk.flame.k0 + sk.flame.k1 * (lv - 1))) }) : (sk.kind === 'summon' ? '' : sk.kind === 'aura' ? G.T('每跳基础伤害 ') : sk.useMult > 1 && !sk.weaponOnly ? G.T('每跳基础伤害 ') : G.T('基础伤害 ')) + dmg) + '<br>' +
         (sk.buff
-          ? '魔力保留 ' + sk.reserve + '%'
+          ? G.TF('魔力保留 {p}%', { p: sk.reserve })
           : sk.kind === 'aura'
-          ? '魔力保留 ' + sk.reserve + '% · ' + (sk.mech === 'guard' ? '旋风绕身 · 每 ' + sk.tick + ' 秒一跳' : '每 ' + sk.time + ' 秒一跳 · 半径 ' + sk.radius)
-          : '魔力 ' + (sk.mana ? Math.round(sk.mana * (1 + 0.05 * (lv - 1))) : '无') + ' · 施放 ' + sk.time + ' 秒' + (sk.cd ? ' · 冷却 ' + sk.cd + ' 秒' : '')) +
-        '<br>技能随角色等级成长</div>' +
+          ? G.TF('魔力保留 {p}%', { p: sk.reserve }) + ' · ' + (sk.mech === 'guard' ? G.TF('旋风绕身 · 每 {t} 秒一跳', { t: sk.tick }) : G.TF('每 {t} 秒一跳 · 半径 {r}', { t: sk.time, r: sk.radius }))
+          : G.TF('魔力 {n}', { n: sk.mana ? Math.round(sk.mana * (1 + 0.05 * (lv - 1))) : G.T('无') }) + G.TF(' · 施放 {t} 秒', { t: sk.time }) + (sk.cd ? G.TF(' · 冷却 {t} 秒', { t: sk.cd }) : '')) +
+        G.T('<br>技能随角色等级成长</div>') +
         state + foot + '</div>'
       );
     }
@@ -8363,21 +8365,21 @@
       const ok = G.blankUseful();
       return blankTip(null, true).replace(/<\/div>$/, '') +
         (ok
-          ? '<div class="tc-state new">到技能页（<kbd>G</kbd>）学会任一还没学会的技能</div>'
-          : '<div class="tc-state dup">能学的技能都学会了 · 拾取后化为 1 个随机通货</div>') +
+          ? G.T('<div class="tc-state new">到技能页（<kbd>G</kbd>）学会任一还没学会的技能</div>')
+          : G.T('<div class="tc-state dup">能学的技能都学会了 · 拾取后化为 1 个随机通货</div>')) +
         foot + '</div>';
     }
     const sp = G.SUPPORTS[l.data];
     const have = save.supports.indexOf(l.data) >= 0;
     const fits = Object.keys(save.skills).filter((id) => G.supportFits(id, l.data)).map((id) => G.SKILLS[id].name);
     return (
-      '<div class="tcard" style="--c:' + IC.supColor(l.data) + '">' + tcHead(ibox(IC.sup(l.data), 'gemb'), sp.name, '辅助宝石') +
+      '<div class="tcard" style="--c:' + IC.supColor(l.data) + '">' + tcHead(ibox(IC.sup(l.data), 'gemb'), sp.name, G.T('辅助宝石')) +
       '<div class="tc-desc">' + sp.desc + '</div>' + altBox(sp.alt) +
-      '<div class="tc-foot">魔力消耗 ×' + sp.cost + ' · 适用：' + scopeText(sp) +
-      '<br>你的技能里可镶嵌：' + (fits.length ? fits.join('、') : '暂无') + '</div>' +
+      '<div class="tc-foot">' + G.TF('魔力消耗 ×{k}', { k: sp.cost }) + G.TF(' · 适用：{scope}', { scope: scopeText(sp) }) +
+      G.TF('<br>你的技能里可镶嵌：{list}', { list: fits.length ? G.list(fits) : G.T('暂无') }) + '</div>' +
       (have
-        ? '<div class="tc-state dup">已经拥有 · 拾取后化为 1 ' + G.CURRENCY.augment.name + '</div>'
-        : '<div class="tc-state new">新的辅助宝石</div>') +
+        ? '<div class="tc-state dup">' + G.TF('已经拥有 · 拾取后化为 1 {cur}', { cur: G.CURRENCY.augment.name }) + '</div>'
+        : G.T('<div class="tc-state new">新的辅助宝石</div>')) +
       foot + '</div>'
     );
   }
