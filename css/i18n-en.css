@@ -122,3 +122,21 @@ html[lang='en'] .ch-card.cpt .ch-sub {
 html[lang='en'] .seal-pick.cpt:not(.por) .sk-drop {
   white-space: normal;
 }
+/* 窄屏（触屏）地图上的地点名：英文名长出一截（Hall of Last Candles 约 105 px，中文「余烛殿」约 33 px）。
+   打开区域卡以后只剩半张图，wm-names 排不下就只能把名字藏起来（667×375 藏 5 个、667×320 藏 7 个）。
+   英文里让地点名折行、最宽 88 px：框窄了位置就排得开，字号还是 11 px。中文的排法不动。 */
+html[lang='en'] .map.cpt .wm-name {
+  white-space: normal;
+  max-width: 88px;
+  line-height: 12px;
+  text-align: center;
+  text-wrap: balance;
+}
+html[lang='en'] .map.cpt:not(.por) .wmap:not(.below) .wm-name {
+  text-align: left;
+}
+/* 最后一步（ui.js wmFocus）：最紧一级还排不下时，英文的地点名再小一号。中文不会走到这一级 */
+html[lang='en'] .map.cpt .wmap.tight3 .wm-name {
+  font-size: 10px;
+  line-height: 11px;
+}
