@@ -388,37 +388,37 @@
 
   // 返回不能使用的原因（中文），可以使用时返回 null
   function craftBlock(item, curId) {
-    if (item.rarity === 3) return '烬铸武器无法改造'; // 所有通货（含琢刻石、重铸石）都不认它
-    if (item.rarity === 4) return G.RELIC_NAME + '无法改造';
+    if (item.rarity === 3) return G.T('烬铸武器无法改造'); // 所有通货（含琢刻石、重铸石）都不认它
+    if (item.rarity === 4) return G.TF('{r}无法改造', { r: G.RELIC_NAME });
     const n = item.affixes.length;
     switch (curId) {
       case 'dust':
-        if (item.rarity !== 0) return '只能用于普通物品';
-        return eligibleAffixes(item, 1, null).length ? null : '这件物品没有可用的词缀';
+        if (item.rarity !== 0) return G.T('只能用于普通物品');
+        return eligibleAffixes(item, 1, null).length ? null : G.T('这件物品没有可用的词缀');
       case 'augment':
-        if (item.rarity !== 1 || n !== 1) return '只能用于只有 1 条词缀的魔法物品';
-        return eligibleAffixes(item, 1, null).length ? null : '这件物品没有可追加的词缀';
+        if (item.rarity !== 1 || n !== 1) return G.T('只能用于只有 1 条词缀的魔法物品');
+        return eligibleAffixes(item, 1, null).length ? null : G.T('这件物品没有可追加的词缀');
       case 'alch':
-        if (item.rarity !== 0) return '只能用于普通物品';
-        return eligibleAffixes(item, 2, null).length ? null : '这件物品没有可用的词缀';
+        if (item.rarity !== 0) return G.T('只能用于普通物品');
+        return eligibleAffixes(item, 2, null).length ? null : G.T('这件物品没有可用的词缀');
       case 'regal':
-        if (item.rarity !== 1) return '只能用于魔法物品';
-        return eligibleAffixes(item, 2, null).length ? null : '这件物品没有可追加的词缀';
+        if (item.rarity !== 1) return G.T('只能用于魔法物品');
+        return eligibleAffixes(item, 2, null).length ? null : G.T('这件物品没有可追加的词缀');
       case 'exalt':
-        if (item.rarity !== 2) return '只能用于稀有物品';
-        if (n >= LIMITS[2][2]) return '词缀已满（最多 6 条）';
-        return eligibleAffixes(item, 2, null).length ? null : '这件物品没有可追加的词缀';
+        if (item.rarity !== 2) return G.T('只能用于稀有物品');
+        if (n >= LIMITS[2][2]) return G.T('词缀已满（最多 6 条）');
+        return eligibleAffixes(item, 2, null).length ? null : G.T('这件物品没有可追加的词缀');
       case 'chaos':
-        if (item.rarity !== 2) return '只能用于稀有物品';
-        return n >= 1 ? null : '这件物品没有可移除的词缀';
+        if (item.rarity !== 2) return G.T('只能用于稀有物品');
+        return n >= 1 ? null : G.T('这件物品没有可移除的词缀');
       case 'chisel':
-        if (item.rarity < 1 || n < 1) return '只能用于带有词缀的魔法或稀有物品';
-        return G.chiselable(item).some(Boolean) ? null : '这件物品的词缀都没有可换的同类词缀';
+        if (item.rarity < 1 || n < 1) return G.T('只能用于带有词缀的魔法或稀有物品');
+        return G.chiselable(item).some(Boolean) ? null : G.T('这件物品的词缀都没有可换的同类词缀');
       case 'divine':
-        if (item.rarity < 1 || n < 1) return '只能用于带有词缀的魔法或稀有物品';
+        if (item.rarity < 1 || n < 1) return G.T('只能用于带有词缀的魔法或稀有物品');
         return null;
       default:
-        return '无法使用这种通货';
+        return G.T('无法使用这种通货');
     }
   }
 
@@ -431,33 +431,33 @@
     const why = craftBlock(item, curId);
     if (why !== null) return { ok: false, msg: why };
     if (curId === 'chisel') {
-      if (!(idx >= 0 && idx < item.affixes.length) || idx !== Math.floor(idx)) return { ok: false, msg: '先选一条要重洗的词缀' };
-      if (!chiselPool(item, idx).length) return { ok: false, msg: '这条词缀没有可换的同类词缀' };
+      if (!(idx >= 0 && idx < item.affixes.length) || idx !== Math.floor(idx)) return { ok: false, msg: G.T('先选一条要重洗的词缀') };
+      if (!chiselPool(item, idx).length) return { ok: false, msg: G.T('这条词缀没有可换的同类词缀') };
     }
     let msg = '';
     switch (curId) {
       case 'dust':
         item.rarity = 1;
         G.addAffix(item);
-        msg = '已升为魔法物品';
+        msg = G.T('已升为魔法物品');
         break;
       case 'augment':
         G.addAffix(item);
-        msg = '已追加 1 条词缀';
+        msg = G.T('已追加 1 条词缀');
         break;
       case 'alch':
         item.rarity = 2;
         while (item.affixes.length < 4 && G.addAffix(item)) { /* 补到 4 条 */ }
-        msg = '已升为稀有物品';
+        msg = G.T('已升为稀有物品');
         break;
       case 'regal':
         item.rarity = 2;
         G.addAffix(item);
-        msg = '已升为稀有物品，并追加 1 条词缀';
+        msg = G.T('已升为稀有物品，并追加 1 条词缀');
         break;
       case 'exalt':
         G.addAffix(item);
-        msg = '已追加 1 条词缀';
+        msg = G.T('已追加 1 条词缀');
         break;
       case 'chaos': {
         const gone = item.affixes.splice(Math.floor(Math.random() * item.affixes.length), 1)[0];
@@ -465,7 +465,7 @@
         let list = eligibleAffixes(item, 2, gone.id);
         if (!list.length) list = eligibleAffixes(item, 2, null);
         addFrom(item, list);
-        msg = '已替换 1 条词缀';
+        msg = G.T('已替换 1 条词缀');
         break;
       }
       case 'chisel': {
@@ -474,7 +474,7 @@
         const af = { id: def.id, tier: rollTier(item.ilvl), v: 0 };
         af.v = rollValue(def, af.tier);
         item.affixes[idx] = af;
-        msg = '已重洗 1 条' + (def.type === 'prefix' ? '前缀' : '后缀');
+        msg = def.type === 'prefix' ? G.T('已重洗 1 条前缀') : G.T('已重洗 1 条后缀');
         break;
       }
       case 'divine': {
@@ -484,7 +484,7 @@
           for (const af of item.affixes) af.v = rollValue(G.AFFIX_BY_ID[af.id], af.tier);
           if (item.affixes.map((af) => af.v).join(',') !== before) break;
         }
-        msg = '词缀数值已重铸';
+        msg = G.T('词缀数值已重铸');
         break;
       }
     }

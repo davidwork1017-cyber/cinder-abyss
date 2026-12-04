@@ -10,7 +10,8 @@
   //   G.T('中', 'quality')                同一个中文有两种意思时带上下文：英文表里的键写成 '中@@quality'
   //   G.TF('需要 {n} 颗{cur}', { n, cur }) 拼出来的句子：模板本身就是键，{名字} 换成值。英文模板另有 {n|single|plural}（复数）、{v|x}（1 + v/100，写成 ×1.20）
   //   G.list(['a', 'b'])                  zh 用「、」连；en 写成 "a, b and c"
-  //   G.itemName(item)                    物品名：存档里一直是中文；en 时按 id 现拼（见 js/i18n/en-items.js，没有时原样）
+  //   G.itemName(item)                    物品名：存档里一直是中文；en 时按存档里的中文名现拼（见 js/i18n/en-items.js 开头；拼不出来时原样）
+  //   G.baseName(item)                    底材名，同上
   (function i18n() {
     const lang = window.CA_LANG === 'en' ? 'en' : 'zh';
     G.lang = lang;
@@ -21,6 +22,7 @@
       G.TF = sub;
       G.list = (a) => a.join('、');
       G.itemName = (item) => item.name;
+      G.baseName = (item) => item.baseName;
       return;
     }
     // 英文表：每个 js/i18n/en-*.js 往 window.CA_EN_PARTS 里推一份 { dict: { 中文原文: 英文 }, … }，这里合成一张
@@ -50,7 +52,46 @@
     G.T = look;
     G.TF = (tpl, vars) => subEn(look(tpl), vars);
     G.list = (a) => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]);
-    G.itemName = (item) => (I.itemName ? I.itemName(item) : item.name);
+    // 物品名（lang-items）：存档里是中文，这里按带上下文的键拼英文（en-items.js 开头）。
+    // 魔法物品先按现在的词缀表把中文名重拼一遍，和存档里的一样才换；旧存档里对不上的名字（改过名的词缀、别的写法）原样显示中文
+    const nm = (zh, ctx) => {
+      const v = D.get(zh + '@@' + ctx);
+      if (v === undefined) miss(zh + '@@' + ctx);
+      return v;
+    };
+    I.baseName = (item) => (typeof item.baseName === 'string' && nm(item.baseName, 'base')) || item.baseName;
+    I.itemName = (item) => {
+      const zh = item.name;
+      if (typeof zh !== 'string') return zh;
+      if (item.rarity === 3 || item.rarity === 4) return nm(zh, item.rarity === 4 ? 'relic' : 'unique') || zh;
+      if (item.rarity === 2) {
+        for (const a of G.RARE_A) {
+          if (zh.indexOf(a) !== 0) continue;
+          const ea = D.get(a + '@@rareA'), eb = D.get(zh.slice(a.length) + '@@rareB');
+          if (ea !== undefined && eb !== undefined) return ea + ' ' + eb;
+        }
+        miss(zh + '@@rare');
+        return zh;
+      }
+      const base = typeof item.baseName === 'string' ? nm(item.baseName, 'base') : undefined;
+      if (base === undefined) return zh;
+      if (zh === item.baseName) return base;
+      if (item.rarity === 1 && Array.isArray(item.affixes)) {
+        let pre = '', suf = '';
+        for (const af of item.affixes) {
+          const def = af && G.AFFIX_BY_ID[af.id];
+          if (!def) continue;
+          if (def.type === 'prefix') { if (!pre) pre = def.label; } else if (!suf) suf = def.label;
+        }
+        const re = (pre ? pre + '的' : '') + item.baseName + (suf ? '·' + suf : '');
+        const ep = pre ? D.get(pre + '@@prefix') : '', es = suf ? D.get(suf + '@@suffix') : '';
+        if (re === zh && ep !== undefined && es !== undefined) return (ep ? ep + ' ' : '') + base + (es ? ' ' + es : '');
+      }
+      miss(zh + '@@name');
+      return zh;
+    };
+    G.itemName = (item) => I.itemName(item);
+    G.baseName = (item) => I.baseName(item);
     // 静态数据整表换成英文（本文件末尾调用一次，在派生的拷贝之后，拷贝也一起换）：只换英文表里有的字符串；
     // skip(路径) 为真的不换——存档里认的物品名（基底名、词缀名、稀有名、烬铸 / 渊契名）一直留中文，显示时走 G.itemName
     I.walk = function (root, path, skip, seen) {
@@ -1653,9 +1694,22 @@
   const FLIP = [['提高', '降低'], ['缩短', '延长'], ['减少', '增加'], ['加快', '减慢'], ['扩大', '缩小']];
   // 代价：负值，或者本身就是坏处的属性（界面上标红）
   G.statBad = (stat, v) => (stat === 'ownLess' || stat === 'moreTaken' || stat === 'resLoss' ? v > 0 : v < 0);
+  // 英文（lang-items）：加算写 +{v}（正负号由下面写），乘算写 {v|x} → ×1.25（{s} 不写）、{v|x-} → ×0.75；
+  // 减少类写 −{v}，遇到负值翻成 +。不用中文的反义词表 FLIP
+  const fmtEn = (f, r, v) =>
+    f
+      .replace('{s}', '')
+      .replace('{v|x-}', '×' + (1 - r / 100).toFixed(2))
+      .replace('{v|x}', '×' + (1 + r / 100).toFixed(2))
+      .replace('−{v}', (r >= 0 ? '−' : '+') + String(Math.abs(r)))
+      .replace('+{v}', (r >= 0 ? '+' : '−') + String(Math.abs(r)))
+      .replace('{v}', String(r).replace('-', '−'))
+      .replace('{a}', Math.max(1, Math.round(v * 0.7)))
+      .replace('{b}', Math.max(2, Math.round(v * 1.3)));
   G.fmtStat = function (stat, v) {
     let f = G.STAT_FMT[stat] || stat + ' {v}';
     let r = Math.round(v * 10) / 10;
+    if (G.lang === 'en') return fmtEn(f, r, v);
     if (r < 0 && f.indexOf('{s}') < 0 && f.indexOf('+{v}') < 0) {
       const w = FLIP.find((p) => f.indexOf(p[0]) >= 0);
       if (w) {
@@ -1902,32 +1956,32 @@
   G.SOULFIRE = { k: 0.15, r: 3, inherit: 1.5, gated: true, free: true };
   // 机制说明按上面的数值写（改数值时说明跟着变）
   const pc = (x) => Math.round(x * 100) + '%';
-  G.UNIQUES.jinduan.mechDesc = '暴击留下残刃；叠满 ' + G.MARK.max + ' 道引爆，造成 ' + pc(G.MARK.mult) + ' 武器伤害（物理，必定暴击），' + G.MARK.r + ' 米内其他敌人受到其中 ' + pc(G.MARK.splash) + '。';
-  G.UNIQUES.jinduan.mechAlt = '带着残刃的敌人倒下时，残刃飞到 ' + G.MARK.jump + ' 米内最近的敌人身上。';
-  G.UNIQUES.sanxiang.mechDesc = '任何敌人触发冻结、爆燃或感电时，' + G.TRI.r + ' 米内的敌人另外两种元素的异常值各加满条的 ' + pc(G.TRI.k) + '。' +
-    (G.TRI.grow < 1 ? '首领的异常阈值不再变高。' : '');
-  G.UNIQUES.sanxiang.mechAlt = '包括触发者自己。已在感电或冰缓中的改为续满时间；被灌爆的爆燃沿用源头的火焰伤害；共鸣灌满的异常不再引发共鸣。';
-  G.UNIQUES.wanhun.mechDesc = '召唤物倒下时变成魂火，对 ' + G.SOULFIRE.r + ' 米内的敌人造成它最大生命 ' + pc(G.SOULFIRE.k) + ' 的火焰伤害。自动召唤不耗魔力。召唤物继承的武器伤害' +
-    (G.SOULFIRE.gated ? '最多' : '') + '提高 ' + pc(G.SOULFIRE.inherit - 1) + '。';
-  G.UNIQUES.wanhun.mechAlt = G.SOULFIRE.gated ? '继承的加成和继承本身一样，按武器的物品等级折算。' : '';
+  G.UNIQUES.jinduan.mechDesc = G.TF('暴击留下残刃；叠满 {max} 道引爆，造成 {mult} 武器伤害（物理，必定暴击），{r} 米内其他敌人受到其中 {splash}。', { max: G.MARK.max, mult: pc(G.MARK.mult), r: G.MARK.r, splash: pc(G.MARK.splash) });
+  G.UNIQUES.jinduan.mechAlt = G.TF('带着残刃的敌人倒下时，残刃飞到 {r} 米内最近的敌人身上。', { r: G.MARK.jump });
+  G.UNIQUES.sanxiang.mechDesc = G.TF('任何敌人触发冻结、爆燃或感电时，{r} 米内的敌人另外两种元素的异常值各加满条的 {k}。', { r: G.TRI.r, k: pc(G.TRI.k) }) +
+    (G.TRI.grow < 1 ? G.T('首领的异常阈值不再变高。') : '');
+  G.UNIQUES.sanxiang.mechAlt = G.T('包括触发者自己。已在感电或冰缓中的改为续满时间；被灌爆的爆燃沿用源头的火焰伤害；共鸣灌满的异常不再引发共鸣。');
+  G.UNIQUES.wanhun.mechDesc = G.TF('召唤物倒下时变成魂火，对 {r} 米内的敌人造成它最大生命 {k} 的火焰伤害。自动召唤不耗魔力。', { r: G.SOULFIRE.r, k: pc(G.SOULFIRE.k) }) +
+    (G.SOULFIRE.gated ? G.TF('召唤物继承的武器伤害最多提高 {p}。', { p: pc(G.SOULFIRE.inherit - 1) }) : G.TF('召唤物继承的武器伤害提高 {p}。', { p: pc(G.SOULFIRE.inherit - 1) }));
+  G.UNIQUES.wanhun.mechAlt = G.SOULFIRE.gated ? G.T('继承的加成和继承本身一样，按武器的物品等级折算。') : '';
   // 熔芯弹：每一轮（6 发）的最后一发必定暴击，命中时在目标处炸开半径 r、mult 倍伤害的火焰爆炸（不伤目标本身）
   G.CORE_ROUND = { r: 2.5, mult: 0.8 };
   // 碎晶连跳（凛羽）：普攻的冰晶（basic_emberbow.spark）每跳额外灌入 ignite 条冰霜异常值
   G.EMBER_MECH = { ignite: 0.12 };
-  G.UNIQUES.rongxin.mechDesc = '每轮最后一发必定暴击，并在命中处炸开，对 ' + G.CORE_ROUND.r + ' 米内其他敌人造成 ' + pc(G.CORE_ROUND.mult) + ' 的火焰伤害。';
-  G.UNIQUES.jinyu.mechDesc = '普攻的冰晶每跳额外灌入满条 ' + pc(G.EMBER_MECH.ignite) + ' 的冰霜异常值。';
+  G.UNIQUES.rongxin.mechDesc = G.TF('每轮最后一发必定暴击，并在命中处炸开，对 {r} 米内其他敌人造成 {mult} 的火焰伤害。', { r: G.CORE_ROUND.r, mult: pc(G.CORE_ROUND.mult) });
+  G.UNIQUES.jinyu.mechDesc = G.TF('普攻的冰晶每跳额外灌入满条 {k} 的冰霜异常值。', { k: pc(G.EMBER_MECH.ignite) });
   // 渊口（星蚀）：任何敌人触发渊缚时，脚下张开一道小黑洞：半径 radius、持续 dur 秒、牵引 × pull、每跳伤害按你的黑洞宝石的 dmg 倍
   //   （没学黑洞时按同等级的基础值）；同时最多 max 道，每 gap 秒最多新开一道
   G.VOID_MOUTH = { radius: 2.4, dur: 1.5, pull: 0.6, dmg: 0.5, max: 2, gap: 2, tick: 0.25 }; // tick：渊口自己的跳（黑洞改成 0.5 秒一跳后渊口照旧 0.25）
-  G.UNIQUES.xingshi.mechDesc = '敌人触发渊缚时，脚下张开渊口：' + G.VOID_MOUTH.dur + ' 秒的小黑洞，半径 ' + G.VOID_MOUTH.radius + ' 米，牵引为黑洞的 ' + pc(G.VOID_MOUTH.pull) +
-    '，每跳伤害为你黑洞的 ' + pc(G.VOID_MOUTH.dmg) + '。秘弹连射固定为混沌。';
-  G.UNIQUES.xingshi.mechAlt = '同时最多 ' + G.VOID_MOUTH.max + ' 道，每 ' + G.VOID_MOUTH.gap + ' 秒最多新开一道。';
+  G.UNIQUES.xingshi.mechDesc = G.TF('敌人触发渊缚时，脚下张开渊口：{dur} 秒的小黑洞，半径 {radius} 米，牵引为黑洞的 {pull}，每跳伤害为你黑洞的 {dmg}。秘弹连射固定为混沌。',
+    { dur: G.VOID_MOUTH.dur, radius: G.VOID_MOUTH.radius, pull: pc(G.VOID_MOUTH.pull), dmg: pc(G.VOID_MOUTH.dmg) });
+  G.UNIQUES.xingshi.mechAlt = G.TF('同时最多 {max} 道，每 {gap} 秒最多新开一道。', { max: G.VOID_MOUTH.max, gap: G.VOID_MOUTH.gap });
   // 续火（长明）：死在你灯光里（小灯 lampR 米内、灯海阵里，或你身边 near 米内）的普通怪（不是精英、首领），chance 几率被重新点燃，
   //   站起来替你打 dur 秒。算烬骸仆从（伤害 / 生命按你的烬骸仆从宝石算，没学时按 1 级），但不占仆从上限，同时最多 cap 具。死在灯海里的必定点燃。
   // 掉落：熄烛者每次击杀 drop 几率，连续 pity 次没掉，下一次必掉（save.lampPity，和巅峰渊契的保底分开）。没有职业的存档不掷这一下
   G.RELIGHT = { chance: 0.3, near: 4, dur: 6, cap: 4, drop: 0.25, pity: 2 };
-  G.UNIQUES.changming.mechDesc = '死在你灯光里的普通怪有 ' + pc(G.RELIGHT.chance) + ' 几率被重新点燃，替你打 ' + G.RELIGHT.dur + ' 秒，最多同时 ' + G.RELIGHT.cap + ' 具。';
-  G.UNIQUES.changming.mechAlt = '灯光：小灯照到的地方，或你身边 ' + G.RELIGHT.near + ' 米内。点燃的骸骨算烬骸仆从，不占数量上限。死在灯海里的必定点燃。';
+  G.UNIQUES.changming.mechDesc = G.TF('死在你灯光里的普通怪有 {chance} 几率被重新点燃，替你打 {dur} 秒，最多同时 {cap} 具。', { chance: pc(G.RELIGHT.chance), dur: G.RELIGHT.dur, cap: G.RELIGHT.cap });
+  G.UNIQUES.changming.mechAlt = G.TF('灯光：小灯照到的地方，或你身边 {near} 米内。点燃的骸骨算烬骸仆从，不占数量上限。死在灯海里的必定点燃。', { near: G.RELIGHT.near });
   // 分解烬铸武器固定得到的通货
   G.UNIQUE_SALVAGE = { exalt: 2, chaos: 2, divine: 1, chisel: 1 };
 
@@ -2132,52 +2186,52 @@
   G.relicDescs = function () {
     const M = G.RELIC_MECH, R = G.RELICS;
     const a = M.panzhong, c = M.duanyue, d = M.huixuan, h = M.yibian, t = M.tongshang, z = M.zhaohun, u = M.yuanfu;
-    R.panzhong.mechDesc = '翻滚落地时震地：对 ' + a.r + ' 米内的敌人造成 ' + pc(a.mult) + ' 武器伤害（物理攻击），削架势并击退。翻滚冷却延长 ' + pc(a.rollCd) + '。';
-    R.panzhong.mechAlt = '半径吃范围加成；伤害吃你的伤害加成，不吃辅助宝石。两次至少间隔 ' + a.gap + ' 秒。';
-    R.duanyue.mechDesc = '精英或首领破绽时，' + c.r + ' 米内的普通怪一起破绽 ' + c.t + ' 秒。处决时，目标 ' + c.sweepR + ' 米内破绽中的敌人各受处决伤害的 ' + pc(c.sweep) + '。';
-    R.qianmu.mechDesc = '暴击不再随机：命中时累积暴击率，满 100% 必定暴击。暴击伤害 ' + String(M.qianmu.critMulti).replace('-', '−') + '%。';
-    R.qianmu.mechAlt = '暴击后扣掉 100%，多出的留着。必定暴击的招式照旧必暴，不动计数。召唤物不受影响。';
-    R.yibian.mechDesc = '火焰、冰霜、闪电灌进同一条「混相」异常值；满时同时触发爆燃、冻结和感电，效果各 ' + pc(h.k) + '。';
-    R.yibian.mechAlt = '首领改为重度冰缓，阈值每次只提高一次。佩戴时三相之心的共鸣不生效。';
-    R.tongshang.mechDesc = '你受到伤害的 ' + pc(t.share) + ' 转给 ' + t.r + ' 米内最近的召唤物。召唤物最大生命提高 ' + t.life + '%；召唤物倒下时，你回复它最大生命的 ' + pc(t.heal) + '。';
-    R.tongshang.mechAlt = '转过去的伤害按召唤物的减伤结算。';
-    R.zhaohun.mechDesc = '翻滚时召唤物闪到你落点周围，各砸一下（半径 ' + z.r + ' 米，一击的 ' + pc(z.mult) + '，守像 ' + pc(z.multBig) + '），削减架势。翻滚冷却延长 ' + pc(z.rollCd) + '。';
-    R.zhaohun.mechAlt = '召唤物在翻滚 ' + z.delay + ' 秒后到达。';
+    R.panzhong.mechDesc = G.TF('翻滚落地时震地：对 {r} 米内的敌人造成 {mult} 武器伤害（物理攻击），削架势并击退。翻滚冷却延长 {cd}。', { r: a.r, mult: pc(a.mult), cd: pc(a.rollCd) });
+    R.panzhong.mechAlt = G.TF('半径吃范围加成；伤害吃你的伤害加成，不吃辅助宝石。两次至少间隔 {gap} 秒。', { gap: a.gap });
+    R.duanyue.mechDesc = G.TF('精英或首领破绽时，{r} 米内的普通怪一起破绽 {t} 秒。处决时，目标 {sr} 米内破绽中的敌人各受处决伤害的 {sweep}。', { r: c.r, t: c.t, sr: c.sweepR, sweep: pc(c.sweep) });
+    R.qianmu.mechDesc = G.TF('暴击不再随机：命中时累积暴击率，满 100% 必定暴击。暴击伤害 {cm}%。', { cm: String(M.qianmu.critMulti).replace('-', '−') });
+    R.qianmu.mechAlt = G.T('暴击后扣掉 100%，多出的留着。必定暴击的招式照旧必暴，不动计数。召唤物不受影响。');
+    R.yibian.mechDesc = G.TF('火焰、冰霜、闪电灌进同一条「混相」异常值；满时同时触发爆燃、冻结和感电，效果各 {k}。', { k: pc(h.k) });
+    R.yibian.mechAlt = G.T('首领改为重度冰缓，阈值每次只提高一次。佩戴时三相之心的共鸣不生效。');
+    R.tongshang.mechDesc = G.TF('你受到伤害的 {share} 转给 {r} 米内最近的召唤物。召唤物最大生命提高 {life}%；召唤物倒下时，你回复它最大生命的 {heal}。', { share: pc(t.share), r: t.r, life: t.life, heal: pc(t.heal) });
+    R.tongshang.mechAlt = G.T('转过去的伤害按召唤物的减伤结算。');
+    R.zhaohun.mechDesc = G.TF('翻滚时召唤物闪到你落点周围，各砸一下（半径 {r} 米，一击的 {mult}，守像 {big}），削减架势。翻滚冷却延长 {cd}。', { r: z.r, mult: pc(z.mult), big: pc(z.multBig), cd: pc(z.rollCd) });
+    R.zhaohun.mechAlt = G.TF('召唤物在翻滚 {d} 秒后到达。', { d: z.delay });
     // 渊式：机制说明是「解锁 技能·渊式名：一句话」，那一句按 G.VARIANTS 的参数拼（技能页、图鉴、提示卡都用它）
     const VC = (id) => G.VARIANTS[id].c, SK = G.SKILLS;
     const bo = VC('blade').set.boom, ti = VC('whirl').set.tide, st = VC('meteor').set.star, br = VC('arc').set.bridge, kg = VC('thrall').set.king, fo = VC('blackhole').set.follow;
-    VC('blade').line = '利刃穿透敌人，到尽头或撞墙后飞回你身边，回程伤害 ' + pc(bo.back) + '；去程、回程各最多伤到 ' + bo.cap + ' 个。';
-    VC('whirl').line = '每下 ' + pc(ti.pulse) + ' 并攒一层潮势；满 ' + ti.max + ' 层卷起潮涌，拽来 ' + SK.whirl.radius * ti.r + ' 米内的敌人，每层 ' + pc(ti.burst) + ' 一下。';
-    VC('meteor').line = '放在技能栏上就自动落星，每 ' + st.iv + ' 秒砸向 ' + st.r + ' 米内敌人最密处，伤害 ' + pc(st.mult) + '；不耗魔力，保留 ' + st.reserve + '% 最大魔力。';
-    VC('arc').line = '雷塔的雷经过的每一段都留下 ' + br.t + ' 秒电桥，每 ' + br.tick + ' 秒电一下碰到的敌人（' + pc(br.mult) + '）。';
-    VC('thrall').line = '只召唤一具骸王，生命 ×' + kg.life + '、伤害 ×' + kg.dmg + '，横斩 ' + kg.arc + '°，每刀最多砍到 ' + (kg.cleave + 1) + ' 个敌人。';
-    VC('blackhole').line = '黑洞开在你身上、跟着你走，每跳伤害 ' + pc(fo.dmg) + '，最多伤到离你最近的 ' + VC('blackhole').set.cap + ' 个；每 ' + fo.wave.iv + ' 秒把 ' + Math.round(SK.blackhole.radius * fo.radius * fo.wave.k) + ' 米内的敌人往你身边拽。';
+    VC('blade').line = G.TF('利刃穿透敌人，到尽头或撞墙后飞回你身边，回程伤害 {back}；去程、回程各最多伤到 {cap} 个。', { back: pc(bo.back), cap: bo.cap });
+    VC('whirl').line = G.TF('每下 {pulse} 并攒一层潮势；满 {max} 层卷起潮涌，拽来 {r} 米内的敌人，每层 {burst} 一下。', { pulse: pc(ti.pulse), max: ti.max, r: SK.whirl.radius * ti.r, burst: pc(ti.burst) });
+    VC('meteor').line = G.TF('放在技能栏上就自动落星，每 {iv} 秒砸向 {r} 米内敌人最密处，伤害 {mult}；不耗魔力，保留 {res}% 最大魔力。', { iv: st.iv, r: st.r, mult: pc(st.mult), res: st.reserve });
+    VC('arc').line = G.TF('雷塔的雷经过的每一段都留下 {t} 秒电桥，每 {tick} 秒电一下碰到的敌人（{mult}）。', { t: br.t, tick: br.tick, mult: pc(br.mult) });
+    VC('thrall').line = G.TF('只召唤一具骸王，生命 ×{life}、伤害 ×{dmg}，横斩 {arc}°，每刀最多砍到 {n} 个敌人。', { life: kg.life, dmg: kg.dmg, arc: kg.arc, n: kg.cleave + 1 });
+    VC('blackhole').line = G.TF('黑洞开在你身上、跟着你走，每跳伤害 {dmg}，最多伤到离你最近的 {cap} 个；每 {iv} 秒把 {r} 米内的敌人往你身边拽。',
+      { dmg: pc(fo.dmg), cap: VC('blackhole').set.cap, iv: fo.wave.iv, r: Math.round(SK.blackhole.radius * fo.radius * fo.wave.k) });
     for (const rq of Object.keys(G.VARIANT_RELIC)) {
       const sid = G.VARIANT_RELIC[rq], V = G.VARIANTS[sid].c;
-      R[rq].mechDesc = '解锁 ' + SK[sid].name + '·' + V.name + '（戴上自动换上）：' + V.line;
-      R[rq].mechAlt = '在技能页（G）选用，切换免费；摘下后退回原来的刻式。';
+      R[rq].mechDesc = G.TF('解锁 {skill}·{name}（戴上自动换上）：{line}', { skill: G.T(SK[sid].name), name: G.T(V.name), line: V.line });
+      R[rq].mechAlt = G.T('在技能页（G）选用，切换免费；摘下后退回原来的刻式。');
     }
-    R.huixuan.mechAlt = '弓和左轮的普攻也会折返，回程伤害 ' + pc(d.back) + '、射程缩短 ' + pc(1 - d.range) + '（机炮、会爆炸的箭、万矢分出的箭除外）。' + R.huixuan.mechAlt;
-    R.yuanfu.mechDesc = '渊缚中的敌人连成一串（最多 ' + u.max + ' 个）：其中一个受你伤害时，其余各分到 ' + pc(u.share) + '。';
-    R.yuanfu.mechAlt = '分到的伤害不暴击、不触发命中效果、不累积异常值、不带黑焰。渊缚结束即断开。首领不会被渊缚。';
+    R.huixuan.mechAlt = G.TF('弓和左轮的普攻也会折返，回程伤害 {back}、射程缩短 {range}（机炮、会爆炸的箭、万矢分出的箭除外）。', { back: pc(d.back), range: pc(1 - d.range) }) + R.huixuan.mechAlt;
+    R.yuanfu.mechDesc = G.TF('渊缚中的敌人连成一串（最多 {max} 个）：其中一个受你伤害时，其余各分到 {share}。', { max: u.max, share: pc(u.share) });
+    R.yuanfu.mechAlt = G.T('分到的伤害不暴击、不触发命中效果、不累积异常值、不带黑焰。渊缚结束即断开。首领不会被渊缚。');
     const rz = M.rongzhang, sx = M.shuangxiao, sl = M.silei, yl = M.yuanlun, cx = M.chenxing;
-    R.rongzhang.mechDesc = '物理伤害也累积火焰异常值（按 ' + pc(rz.conv) + '），能打出爆燃。';
-    R.rongzhang.mechAlt = '你和召唤物都算。伤害类型不变，物理照样吃物理加成；爆燃的伤害按灌进去的量算，戴着时爆燃炸开的力道减半（熔渣黏住）；同一个敌人爆燃后 ' + rz.icd + ' 秒内不再灌。戴着异变时灌进混相条。';
-    R.shuangxiao.mechDesc = '冻住的敌人死时碎成 ' + sx.n + ' 枚冰梭，各打死者生命的 ' + pc(sx.k) + '。';
-    R.shuangxiao.mechAlt = '冰梭射向 ' + sx.r + ' 米内最近的 ' + sx.n + ' 个敌人（一个一枚），是冰霜伤害，会累积冰霜异常值，能再冻住别的敌人；连锁最多 ' + G.BUILDUP.deathGen +
-      ' 代。不暴击、不触发命中效果。打首领每枚最多它最大生命的 ' + pc(sx.bossCap) + '。首领不会被冻结。';
-    R.silei.mechDesc = '感电的电弧多 ' + sl.extra + ' 道，先找没感电的，每道灌 ' + pc(sl.fill) + ' 闪电异常值。';
-    R.silei.mechAlt = '电弧伤害不变（这一击的 ' + pc(G.BUILDUP.bolt) + '）。正在感电的敌人不再累积。';
-    R.yuanlun.mechDesc = '轮着用 ' + yl.max + ' 种技能攒满层，下一个技能伤害 +' + pc(yl.more) + '。';
-    R.yuanlun.mechAlt = '每轮里头一次用的技能攒 1 层，同一个再用不攒（只两个技能来回换攒不满）。普攻、武器技都算一种；召唤、装填只攒层，不吃满层，普攻也不吃；光环不算。持续施放的技能前 ' + yl.hold + ' 秒都加。满层留到用掉为止。';
-    R.chenxing.mechDesc = '命中把敌人往回拉（原击退的 ' + pc(cx.k) + '），每 ' + cx.gap + ' 秒一次。';
-    R.chenxing.mechAlt = '近战和投射物往你这边拉，召唤物往它自己那边拉，爆炸往爆心拉（力道按 ' + pc(cx.procK) + '）；最近拉到出手者身前 ' + cx.min + ' 米。同一个敌人拉过之后 ' + cx.gap + ' 秒内的命中照常推开。首领本来就推不动。';
+    R.rongzhang.mechDesc = G.TF('物理伤害也累积火焰异常值（按 {conv}），能打出爆燃。', { conv: pc(rz.conv) });
+    R.rongzhang.mechAlt = G.TF('你和召唤物都算。伤害类型不变，物理照样吃物理加成；爆燃的伤害按灌进去的量算，戴着时爆燃炸开的力道减半（熔渣黏住）；同一个敌人爆燃后 {icd} 秒内不再灌。戴着异变时灌进混相条。', { icd: rz.icd });
+    R.shuangxiao.mechDesc = G.TF('冻住的敌人死时碎成 {n} 枚冰梭，各打死者生命的 {k}。', { n: sx.n, k: pc(sx.k) });
+    R.shuangxiao.mechAlt = G.TF('冰梭射向 {r} 米内最近的 {n} 个敌人（一个一枚），是冰霜伤害，会累积冰霜异常值，能再冻住别的敌人；连锁最多 {gen} 代。不暴击、不触发命中效果。打首领每枚最多它最大生命的 {cap}。首领不会被冻结。', { r: sx.r, n: sx.n, gen: G.BUILDUP.deathGen, cap: pc(sx.bossCap) });
+    R.silei.mechDesc = G.TF('感电的电弧多 {extra} 道，先找没感电的，每道灌 {fill} 闪电异常值。', { extra: sl.extra, fill: pc(sl.fill) });
+    R.silei.mechAlt = G.TF('电弧伤害不变（这一击的 {bolt}）。正在感电的敌人不再累积。', { bolt: pc(G.BUILDUP.bolt) });
+    R.yuanlun.mechDesc = G.TF('轮着用 {max} 种技能攒满层，下一个技能伤害 +{more}。', { max: yl.max, more: pc(yl.more) });
+    R.yuanlun.mechAlt = G.TF('每轮里头一次用的技能攒 1 层，同一个再用不攒（只两个技能来回换攒不满）。普攻、武器技都算一种；召唤、装填只攒层，不吃满层，普攻也不吃；光环不算。持续施放的技能前 {hold} 秒都加。满层留到用掉为止。', { hold: yl.hold });
+    R.chenxing.mechDesc = G.TF('命中把敌人往回拉（原击退的 {k}），每 {gap} 秒一次。', { k: pc(cx.k), gap: cx.gap });
+    R.chenxing.mechAlt = G.TF('近战和投射物往你这边拉，召唤物往它自己那边拉，爆炸往爆心拉（力道按 {procK}）；最近拉到出手者身前 {min} 米。同一个敌人拉过之后 {gap} 秒内的命中照常推开。首领本来就推不动。', { procK: pc(cx.procK), min: cx.min, gap: cx.gap });
     const x = M.xizhu, s2 = M.shuangsheng;
-    R.xizhu.mechDesc = '身周 ' + x.r + ' 米是暗域：域内敌人伤害降低 ' + pc(x.weak) + '。暗域增伤：你的伤害对所有敌人生效；召唤物打域内敌人时，这份增伤按 ' + pc(x.mk) + ' 算。';
-    R.xizhu.mechAlt = '召唤物身周 ' + x.mr + ' 米也算暗域。首领在域内只降低 ' + pc(x.weakBoss) + '，熄烛者不受影响。' + x.far + ' 米外的怪不会因距离醒来；已醒的怪在 ' + x.far +
-      ' 米外连续 ' + x.lose + ' 秒看不到你就失去目标（首领不会）。对没发现你的敌人第一击必定暴击。身边的亮光半径缩小 ' + pc(x.lamp) + '。';
-    R.shuangsheng.mechDesc = '刻式技能每次命中，' + s2.delay + ' 秒后余响一次，造成该次伤害的 ' + pc(s2.k) + '。';
-    R.shuangsheng.mechAlt = '角色 ' + G.VARIANT_CHAR_LVL + ' 级起算刻式技能（原版也算）。召唤物、光环的命中和黑焰都算，和辅助宝石「回响」叠加。余响不暴击、不累积异常值、不触发命中效果、不攒层数；同一目标同时只挂一次，期间的命中累加进去。';
+    R.xizhu.mechDesc = G.TF('身周 {r} 米是暗域：域内敌人伤害降低 {weak}。暗域增伤：你的伤害对所有敌人生效；召唤物打域内敌人时，这份增伤按 {mk} 算。', { r: x.r, weak: pc(x.weak), mk: pc(x.mk) });
+    R.xizhu.mechAlt = G.TF('召唤物身周 {mr} 米也算暗域。首领在域内只降低 {wb}，熄烛者不受影响。{far} 米外的怪不会因距离醒来；已醒的怪在 {far} 米外连续 {lose} 秒看不到你就失去目标（首领不会）。对没发现你的敌人第一击必定暴击。身边的亮光半径缩小 {lamp}。',
+      { mr: x.mr, wb: pc(x.weakBoss), far: x.far, lose: x.lose, lamp: pc(x.lamp) });
+    R.shuangsheng.mechDesc = G.TF('刻式技能每次命中，{d} 秒后余响一次，造成该次伤害的 {k}。', { d: s2.delay, k: pc(s2.k) });
+    R.shuangsheng.mechAlt = G.TF('角色 {lvl} 级起算刻式技能（原版也算）。召唤物、光环的命中和黑焰都算，和辅助宝石「回响」叠加。余响不暴击、不累积异常值、不触发命中效果、不攒层数；同一目标同时只挂一次，期间的命中累加进去。', { lvl: G.VARIANT_CHAR_LVL });
   };
   G.relicDescs();
   // 分解渊契固定得到的通货（同烬铸）

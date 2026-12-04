@@ -3,7 +3,8 @@
 // 每个画面先在中文里量一遍、再在英文（?lang=en）里量一遍：
 //   漏翻：英文画面上看得见的汉字（DOM 文字节点、aria-label / title、2D 画布上 fillText / strokeText 画的字），
 //         减去 test/i18n-leak-allow.mjs 里登记的「后面几列火车才翻」的那些；多出来的算失败，登记了却不再出现的列出来（该删）。
-//   布局：test/ui-layout.mjs 的 uiLayoutCheck（a–f）+ 被裁掉的文字（overflow 截断 / 省略号），英文每一类不能比中文多。
+//   布局：test/ui-layout.mjs 的 uiLayoutCheck（a–f）+ 被裁掉的文字（overflow 截断 / 省略号），英文每一类不能比中文多；
+//         还有贴边的文字（中文离卡片左边有缩进、英文同一个元素贴到边上）。
 // 尺寸：桌面 1366×768（Chrome）；触屏 844×390、667×375（Chrome 手机模拟）；旋转横屏主屏幕 App iPhone 17 Pro 874×402（WebKit，cw）。
 // 要开浏览器：在槽位里跑（cc-slot pool <名字> smoke -- node test/i18n-leak.mjs）。有失败时退出码 1。
 import fs from 'node:fs';
@@ -128,6 +129,40 @@ async function capFit(page) {
   });
 }
 
+// 贴边的文字：自己有文字的块，内容区左边离最近一个有底色 / 左边框的祖先（卡片、格子）的内边多远。
+// 按布局量（offsetLeft，不受旋转横屏的 transform 影响），同一个元素路径取最小值。中文缩进着（≥ 4 px）、英文贴边（< 2 px）算英文布局差：
+// 英文样式改了别人的内边距（比如 .arm 撞上 .ic-line.arm，护甲一行贴到卡片边上）
+function edgeProbe(roots) {
+  const out = {};
+  const els = new Set();
+  for (const s of roots.split(',')) for (const r of document.querySelectorAll(s.trim())) for (const e of [r, ...r.querySelectorAll('*')]) els.add(e);
+  const X = (el) => {
+    let x = 0;
+    for (let n = el; n; n = n.offsetParent) x += n.offsetLeft + (n !== el ? n.clientLeft : 0);
+    return x;
+  };
+  const boxed = (el) => {
+    const cs = getComputedStyle(el);
+    return (cs.backgroundColor !== 'rgba(0, 0, 0, 0)' && cs.backgroundColor !== 'transparent') || cs.backgroundImage !== 'none' || parseFloat(cs.borderLeftWidth) > 0;
+  };
+  const name = (el) => el.tagName.toLowerCase() + (typeof el.className === 'string' && el.className.trim() ? '.' + el.className.trim().split(/\s+/).join('.') : '');
+  for (const e of els) {
+    if (!(e instanceof HTMLElement) || !Array.from(e.childNodes).some((c) => c.nodeType === 3 && c.textContent.trim())) continue;
+    const cs = getComputedStyle(e);
+    if (cs.display === 'none' || cs.display.startsWith('inline') || cs.visibility === 'hidden' || !e.getClientRects().length || cs.position === 'fixed') continue;
+    if (cs.textAlign === 'center' || cs.textAlign === 'right' || cs.textAlign === 'end') continue;
+    let b = e.parentElement;
+    while (b && b !== document.body && !boxed(b)) b = b.parentElement;
+    if (!b || b === document.body) continue;
+    const inset = X(e) + e.clientLeft + parseFloat(cs.paddingLeft) - (X(b) + b.clientLeft);
+    let key = name(e);
+    for (let n = e.parentElement, i = 0; n && i < 2; n = n.parentElement, i++) key = name(n) + ' > ' + key;
+    const v = { inset: Math.round(inset * 10) / 10, s: key + '「' + e.textContent.trim().slice(0, 16) + '」' };
+    if (!out[key] || v.inset < out[key].inset) out[key] = v;
+  }
+  return out;
+}
+
 const CONFIGS = [
   { id: 'desk-1366x768', kind: 'desk', open: () => launch({ width: 1366, height: 768, title: true }) },
   { id: 'touch-844x390', kind: 'touch', open: () => launch({ width: 844, height: 390, title: true, mobile: { scale: 3 } }) },
@@ -163,7 +198,8 @@ async function runLang(page, cfg, lang) {
       const leak = await page.evaluate(leakProbe, S.leak || '');
       const lay = await page.evaluate(uiLayoutCheck, { touch, roots: S.roots, head: S.head, max: 4 });
       const clip = await page.evaluate(clipProbe, S.roots);
-      res[S.id] = { leak, lay: Object.fromEntries(Object.entries(lay.res || {}).map(([k, v]) => [k, v.n])), layS: lay.res || {}, clip };
+      const edge = await page.evaluate(edgeProbe, S.roots);
+      res[S.id] = { leak, lay: Object.fromEntries(Object.entries(lay.res || {}).map(([k, v]) => [k, v.n])), layS: lay.res || {}, clip, edge };
       if (SHOTS) await page.screenshot({ path: path.join(OUT, cfg.id + '-' + S.id + '-' + lang + '.png') });
     } catch (e) {
       res[S.id] = { err: String(e && e.message ? e.message : e).split('\n')[0].slice(0, 200) };
@@ -238,7 +274,7 @@ for (const cfg of CONFIGS) {
       const leak = (await page.evaluate(leakProbe, '')).filter((s) => !allowed('story-fresh', s));
       if (leak.length) bad.push(cfg.id + ' story-fresh 漏翻 ' + leak.length + '：' + leak.slice(0, 6).join(' ｜ '));
       if (SHOTS) await page.screenshot({ path: path.join(OUT, cfg.id + '-story-fresh-en.png') });
-      freshRow = { leakAll: leak.length, leak, worse: [], clip: [], zhClip: 0 };
+      freshRow = { leakAll: leak.length, leak, worse: [], clip: [], zhClip: 0, flush: [] };
     }
     const rows = {};
     {
@@ -269,15 +305,17 @@ for (const cfg of CONFIGS) {
       const leak = b.leak.filter((s) => !allowed(id, s));
       const worse = Object.keys(b.lay).filter((k) => (b.lay[k] || 0) > (a.lay[k] || 0)).map((k) => k + ' ' + (a.lay[k] || 0) + '→' + b.lay[k] + '（' + (b.layS[k].s || []).join('；') + '）');
       const clip = b.clip.length > a.clip.length ? b.clip : [];
-      rows[id] = { leakAll: b.leak.length, leak, worse, clip, zhClip: a.clip.length };
+      const flush = Object.keys(b.edge || {}).filter((k) => a.edge && a.edge[k] && a.edge[k].inset >= 4 && b.edge[k].inset < 2).map((k) => b.edge[k].s + ' ' + a.edge[k].inset + '→' + b.edge[k].inset + ' px');
+      rows[id] = { leakAll: b.leak.length, leak, worse, clip, zhClip: a.clip.length, flush };
       if (leak.length) bad.push(cfg.id + ' ' + id + ' 漏翻 ' + leak.length + '：' + leak.slice(0, 6).join(' ｜ '));
       if (worse.length) bad.push(cfg.id + ' ' + id + ' 英文布局比中文差：' + worse.join('；'));
+      if (flush.length) bad.push(cfg.id + ' ' + id + ' 英文文字贴边（中文有缩进）' + flush.length + '：' + flush.slice(0, 4).join(' ｜ '));
       if (clip.length) bad.push(cfg.id + ' ' + id + ' 英文文字被裁 ' + clip.length + '（中文 ' + a.clip.length + '）：' + clip.slice(0, 4).join(' '));
     }
     if (freshRow) rows['story-fresh'] = freshRow;
     if (errors.length) bad.push(cfg.id + ' 页面错误：' + errors.slice(0, 3).join(' ｜ '));
     report[cfg.id] = rows;
-    console.log(cfg.id + '：' + Object.entries(rows).map(([k, r]) => k + ' ' + r.leakAll + '/' + r.leak.length + (r.worse.length ? ' 布局✗' : '') + (r.clip.length ? ' 裁✗' : '')).join('，'));
+    console.log(cfg.id + '：' + Object.entries(rows).map(([k, r]) => k + ' ' + r.leakAll + '/' + r.leak.length + (r.worse.length ? ' 布局✗' : '') + (r.clip.length ? ' 裁✗' : '') + (r.flush.length ? ' 贴边✗' : '')).join('，'));
   } catch (e) {
     bad.push(cfg.id + '：' + String(e && e.message ? e.message : e).split('\n')[0]);
   } finally {

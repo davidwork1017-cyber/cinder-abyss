@@ -8,7 +8,14 @@ export const DONE = {
     'altFold', 'SAVE_BAR', 'levelToast', 'resetBtn', 'btStackRender', 'updateWorldUi', 'onPanelContext', 'helpBtn', 'coachBanner', 'setLangRow',
     'setPxRows', 'setMapRows', 'labNote', 'saveBar', 'charLabel', 'HELP_KEYS', 'HELP_TOUCH', 'helpKey', 'helpKeyCap',
     'initQuestHud', 'popHtml', 'sheetHtml', 'sheetHead', 'filterBtn', 'touchPanel', 'DEL_ALT', 'plateFor', 'feedOffCls', 'onPickup', 'lvlNote',
+    // —— items (train 2) ——
+    'verdict', 'VD_HEAD', 'verdictBlock', 'tierRange', 'maxTierFor', 'itemCard', 'lockText', 'weaponBlock', 'itemTip', 'bagCell', 'bulkCap', 'bulkKeep',
+    'bulkPlan', 'bulkExpectHtml', 'bulkKeepText', 'bulkDisarm', 'statSheet', 'shareOf', 'codexHtml', 'relicCodexHtml', 'cardItem', 'openCard', 'closeCard',
+    'itemSheet', 'craftGrid', 'craftList', 'placeCard', 'clickItem', 'eqCell', 'bagGrid', 'bulkState', 'bulkBtn', 'renderInv', 'stashCells', 'stashTake',
+    'stashPut', 'renderStash', 'equipSel', 'toggleLock', 'dropToGround', 'askDrop', 'askChisel', 'useChisel', 'chiselBox', 'trdPrice', 'trdGot', 'trdWare',
+    'gambleHtml', 'renderTrader', 'traderSheet', 'dropInfo', 'lootInfo', 'syncLabels', 'groundTipHtml', 'groundTip', 'unequipTo', 'renderChar', 'charStrip',
   ],
+  'js/items.js': ['craftBlock', 'craft'],
   'js/main.js': ['*'],
   'js/touch.js': ['*'],
   'js/mmicons.js': ['label'],
@@ -47,6 +54,11 @@ for (const [f, secs] of Object.entries({
 export const WALKED = {
   'js/data.js': [
     // —— items (train 2) ——
+    'BASES', 'AFFIXES', 'RARE_A', 'RARE_B', 'RARE_B_OLD', 'BOW_OLD_NAMES', 'EMBERBOW_OLD_NAMES', 'UNIQUES', 'RELICS', 'RELIC_ENC_NAME', 'CURRENCY',
+    'SLOT_NAME', 'RARITY_NAME', 'RELIC_NAME', 'TYPE_NAME', 'STAT_FMT', 'FRAGS',
+    'relicDescs', 'UNIQUES.jinduan.mechDesc', 'UNIQUES.jinduan.mechAlt', 'UNIQUES.sanxiang.mechDesc', 'UNIQUES.sanxiang.mechAlt', 'UNIQUES.wanhun.mechDesc',
+    'UNIQUES.wanhun.mechAlt', 'UNIQUES.rongxin.mechDesc', 'UNIQUES.jinyu.mechDesc', 'UNIQUES.xingshi.mechDesc', 'UNIQUES.xingshi.mechAlt', 'UNIQUES.changming.mechDesc',
+    'UNIQUES.changming.mechAlt',
     // —— skills (train 2) ——
     'SKILLS', 'VARIANTS', 'VARIANT_NAME', 'VARIANT_NAME.c', 'SUPPORTS', 'CLASSES', 'TAG_NAME', 'WTYPE_LABEL', 'wTypeLabel', 'NEED_NAME', 'GAUGE_NAME',
     'BLANK_GEM', // 无铭宝石 + buildTree（天赋盘的节点名都在这一节里）

@@ -242,7 +242,6 @@
     "仓库所有角色共用，4 页共 160 格": "The Stash is shared by all characters: 4 pages, 160 cells",
     "点仓库里的物品：取进背包": "Tap an item in the Stash: move it to your Bag",
     "切到「背包」，点物品：放进仓库": "Switch to “Bag” and tap an item: put it in the Stash",
-    "只放物品，通货和宝石不进仓库": "Items only; Currency and gems can’t go in the Stash",
     "点仓库物品取进背包，点背包物品放进仓库": "Click Stash items to take them, Bag items to store them",
     "点背包里的物品：选「放进仓库」": "Click an item in your Bag: choose “Put in Stash”",
     "Shift+点击背包物品：直接放进仓库": "Shift+click a Bag item: straight into the Stash",
