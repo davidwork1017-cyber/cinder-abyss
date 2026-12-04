@@ -20,3 +20,13 @@ export const DONE = {
     'corpseBlast', 'deathDischarge', 'shatterCold', 'hurtPlayer', 'tryStartCast', 'updateChannel', 'flickerNoTarget', 'updateFlicker', 'bladePin',
     'blinkDecoy', 'blinkSwap', 'toggleAutoSummon', 'WS_FX', 'imbueSet', 'lendEnd', 'leapPin', 'stormCtx', 'castBlock'],
 };
+
+// 数据表（data.js 末尾 G.i18n.walk 按英文表整表换的静态数据）：这些节里的整句不用包进 G.T，但每条都要在英文表里（'原文'，
+// 或存档名那种只在显示时查的 '原文@@上下文'）；运行时拼出来的句子（relicDescs、mechDesc……）照样包 G.TF。i18n-check 按这里查「缺词」。
+// 两列火车各写各的那几行，合并时互不碰。
+export const WALKED = {
+  'js/data.js': [
+    // —— items (train 2) ——
+    // —— skills (train 2) ——
+  ],
+};

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // lang-en 覆盖检查（不开浏览器）：node tools/i18n-check.mjs [--todo] [--files] [--glossary] [--quiet]
 //   漏包   tools/i18n/scope.mjs 里列为「翻完」的节，还有没包进 G.T / G.TF 的给玩家看的汉字字面量（错误）
+//   数据表 scope.mjs 的 WALKED 节（data.js 末尾 G.i18n.walk 整表换的静态数据）：整句不用包，但英文表里要有这个键（'原文' 或 '原文@@上下文'）；拼句照样要 G.TF（错误）
 //   缺词   包好了的键（G.T('…') / G.TF('…') 的第一个实参、index.html 里写死的中文）英文表里没有（错误）
 //   占位   英文和中文的 {名字} 占位不一致、HTML 标签不一致（错误）
 //   汉字   英文里还留着汉字（错误；KEEP 里的除外）
@@ -13,7 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { ROOT, literals, unescape, KEEP } from './i18n/scan.mjs';
-import { DONE } from './i18n/scope.mjs';
+import { DONE, WALKED } from './i18n/scope.mjs';
 import { TERMS, AVOID } from './i18n/glossary.mjs';
 
 const args = new Set(process.argv.slice(2));
@@ -66,13 +67,15 @@ const { dict, dup, files: dictFiles } = loadDict();
 const errors = [], notes = [];
 const err = (kind, msg) => errors.push([kind, msg]);
 
+const todo = [];
 const wrapped = new Map(); // 键 → 第一次出现的位置
 const allLits = new Set(); // 源码里所有带汉字的字面量的值（判断「多余」）
 const perFile = [];
-let unwrappedDone = 0;
+let unwrappedDone = 0, walkedMiss = 0;
+const ctxKeys = new Set([...dict.keys()].filter((k) => k.includes('@@')).map((k) => k.split('@@')[0]));
 for (const f of jsFiles()) {
   const L = literals(f);
-  const scope = DONE[f] || [];
+  const scope = DONE[f] || [], walkedScope = (WALKED && WALKED[f]) || [];
   let open = 0;
   for (const l of L) {
     const v = unescape(l.v);
@@ -83,8 +86,17 @@ for (const f of jsFiles()) {
       continue;
     }
     if (l.dev || l.keep || l.key) continue;
+    // 数据表：整句由 walk 按英文表换（存档名由 G.itemName 按 '原文@@上下文' 查），只要英文表里有
+    if (walkedScope.includes(l.sec) && !l.composed) {
+      if (!dict.has(v) && !ctxKeys.has(v)) {
+        walkedMiss++;
+        todo.push([v, f + ':' + l.line]);
+        err('缺词', f + ':' + l.line + ' [' + l.sec + '，数据表] ' + JSON.stringify(v).slice(0, 90));
+      }
+      continue;
+    }
     open++;
-    if (scope.includes('*') || scope.includes(l.sec)) {
+    if (scope.includes('*') || scope.includes(l.sec) || walkedScope.includes(l.sec)) {
       unwrappedDone++;
       err('漏包', f + ':' + l.line + ' [' + l.sec + '] ' + (l.composed ? '（拼句，改成 G.TF）' : '') + JSON.stringify(v).slice(0, 90));
     }
@@ -95,7 +107,6 @@ const html = htmlStrings();
 for (const s of html) if (!wrapped.has(s)) wrapped.set(s, 'index.html');
 
 // 缺词
-const todo = [];
 for (const [k, at] of wrapped) {
   if (dict.has(k)) continue;
   const base = k.split('@@')[0];
@@ -144,7 +155,7 @@ const byKind = {};
 for (const [k] of errors) byKind[k] = (byKind[k] || 0) + 1;
 console.log('英文表：' + dictFiles.join(' ') + '，' + dict.size + ' 条');
 console.log('包好的键：' + wrapped.size + '（其中 index.html ' + html.size + '）');
-console.log('翻完的节里漏包：' + unwrappedDone);
+console.log('翻完的节里漏包：' + unwrappedDone + '；数据表缺词：' + walkedMiss);
 console.log('错误：' + (errors.length ? Object.entries(byKind).map(([k, n]) => k + ' ' + n).join('，') : '无'));
 console.log('提示：术语不一致 ' + termHit.length + '，英文表里多余 ' + stale.length);
 if (!args.has('--quiet')) {
