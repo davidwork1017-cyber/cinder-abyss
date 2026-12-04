@@ -2281,6 +2281,65 @@
       solid(g, (p) => p.M(26.5, -19).Q(30, -22, 28.6, -24.6).L(27, -23.4).Q(27.6, -21.6, 25.4, -20.2).Z(), '#2a2630', { bevel: 0.6, lw: 1.4 });
       spark(g, 27, -18, 3, CH.hi);
     },
+    // 熔掌（烈印·巨像）：粗铁护手攥着，指节铁片裂开透橙光，指尖垂下两滴熔渣
+    rongzhang(g) {
+      under(g, () => drawGloves(g, 1), 0, 2, 0.92);
+      solid(g, (p) => p.R(-10.6, -16, 20.4, 9, 3.4), C.ironD, { bevel: 1.2, lw: 1.9 });
+      glow(g, (p) => p.M(-8, -15).L(-5.4, -11.6).L(-6.6, -8.4).M(1, -15.4).L(-0.6, -12).L(1.8, -8.2).M(7.4, -14.6).L(5.6, -11).L(6.8, -8.6), C.fire, { stroke: 1.5, blur: 5, core: '#ffd8a8' });
+      line(g, (p) => p.M(-5.6, -16).L(-5.6, -7.4).M(-0.6, -16).L(-0.6, -7.4).M(4.4, -16).L(4.4, -7.4), rgba('#000000', 0.4), 1);
+      for (const [x, y, r] of [[-6.6, -21.5, 2.2], [3.8, -23, 1.7]]) glow(g, (p) => p.M(x, y - r * 1.8).Q(x + r, y, x, y + r).Q(x - r, y, x, y - r * 1.8).Z(), C.fire, { blur: 5, core: '#ffc890' });
+      solid(g, (p) => p.R(-12, 4, 24, 4, 1.2), '#4a4650', { bevel: 0.8, lw: 1.6 });
+    },
+    // 霜绡（烈印·霜织者）：冰蓝的织衫，衣面一层细细的经纬，胸口斜飞出三枚两头尖的冰梭
+    shuangxiao(g) {
+      const silk = '#5a86a8', silkD = '#3c5f7c';
+      solid(g, (p) => p.M(-10, -21).Q(0, -15, 10, -21).L(19, -15).L(21, -3).L(15, -2).L(17, 24).L(-17, 24).L(-15, -2).L(-21, -3).L(-19, -15).Z(), silk, {});
+      solid(g, (p) => p.M(-10, -21).Q(0, -15, 10, -21).L(6, -13).Q(0, -9, -6, -13).Z(), silkD, { bevel: 1, lw: 1.8 });
+      const weave = (p) => {
+        for (let x = -12; x <= 12; x += 4) p.M(x, -6).L(x, 22);
+        for (let y = -2; y <= 20; y += 4) p.M(-14, y).L(14, y);
+        return p;
+      };
+      line(g, weave, rgba('#cfeeff', 0.28), 0.7);
+      line(g, (p) => p.M(0, -11).L(0, 24), rgba('#000000', 0.35), 1.1);
+      for (const [x, y, a, sc] of [[8, -4, -38, 1], [15, -10, -38, 0.85], [20.5, -15.5, -38, 0.7]]) {
+        const m = rot(a, sc, x, y);
+        glow(g, (p) => p.M(-6, 0).L(0, -1.8).L(6, 0).L(0, 1.8).Z(), C.cold, { m, blur: 5, core: '#eaf8ff' });
+        line(g, (p) => p.M(-6, 0).L(6, 0), rgba('#ffffff', 0.85), 0.8, m);
+      }
+    },
+    // 司雷盔（烈印·监察者）：铁盔正面一道竖着的观察缝透出黄光，盔顶两侧各蹦出一小道锯齿电
+    silei(g) {
+      drawHelm(g, 2);
+      solid(g, (p) => p.R(-2.2, -16, 4.4, 15, 1.6), '#1a1c22', { hi: 0.05, lo: 0.2, bevel: 0.6, lw: 1.5 });
+      glow(g, (p) => p.M(0, -14.6).L(0, -2.4), C.light, { stroke: 1.8, blur: 6, core: '#fffbe0' });
+      for (const s of [-1, 1]) glow(g, (p) => p.M(s * 13, -14).L(s * 16.5, -18.5).L(s * 14.6, -20).L(s * 19, -25.5), C.light, { stroke: 1.4, blur: 5, core: '#fffbe0' });
+      spark(g, 0, -15.6, 2.8, '#ffffff');
+    },
+    // 渊轮（烈印·烬渊之主）：赤铜戒上方一只三格的小轮，轮缘品红；两格的余火亮着，一格还暗
+    yuanlun(g) {
+      under(g, () => drawRing(g, 0), 0, 6, 0.84);
+      const cy = -13, R = 9.6;
+      glow(g, (p) => p.E(0, cy, R + 0.6), CH.rim, { stroke: 1.4, blur: 6, core: CH.rim });
+      solid(g, (p) => p.E(0, cy, R).E(0, cy, R - 3.4), '#2a2230', { rule: 'evenodd', bevel: 1, lw: 1.6 });
+      for (let i = 0; i < 3; i++) {
+        const a = -Math.PI / 2 + (i * TAU) / 3, x = Math.cos(a) * (R - 1.7), y = cy + Math.sin(a) * (R - 1.7);
+        line(g, (p) => p.M(Math.cos(a + Math.PI / 3) * (R - 3.4), cy + Math.sin(a + Math.PI / 3) * (R - 3.4)).L(Math.cos(a + Math.PI / 3) * R, cy + Math.sin(a + Math.PI / 3) * R), INK, 1.2);
+        if (i < 2) glow(g, (p) => p.E(x, y, 1.5), C.ember, { blur: 5, core: '#ffd8a8' });
+        else solid(g, (p) => p.E(x, y, 1.3), '#4a3a44', { bevel: 0, lw: 1 });
+      }
+      solid(g, (p) => p.E(0, cy, 2.6), CH.core, { hi: 0.1, lo: 0.2, bevel: 0.6, lw: 1.4 });
+    },
+    // 沉星（烈印·衔星巨兽）：厚靴踩着一颗小坠星，脚下三道往里收的弧（往回拽）
+    chenxing(g) {
+      for (const [r, a] of [[28, 0.45], [22, 0.7], [16, 0.95]]) {
+        glow(g, (p) => p.M(-r, 18).Q(0, 18 + r * 0.38, r, 18), '#8ad0ff', { stroke: 1.3, blur: 4, core: rgba('#e4f6ff', a) });
+        for (const s of [-1, 1]) line(g, (p) => p.M(s * r * 0.82, 18 + r * 0.06).L(s * (r * 0.82 - 2.4), 18 + r * 0.16 - 1.6).M(s * r * 0.82, 18 + r * 0.06).L(s * (r * 0.82 - 2.8), 18 + r * 0.02 + 1), rgba('#cfeeff', a), 1);
+      }
+      under(g, () => drawBoots(g, 2), 0, -4, 0.88);
+      glow(g, (p) => p.E(0, 22, 4.4), '#ffe2a0', { blur: 8, core: '#fff4d8' });
+      solid(g, (p) => p.P([0, 17.4, 1.4, 20.6, 4.6, 22, 1.4, 23.4, 0, 26.6, -1.4, 23.4, -4.6, 22, -1.4, 20.6]), '#ffe2a0', { bevel: 0.4, lw: 1.2 });
+    },
     // 熄烛冠（巅峰，D5）：黑铁冠，冠上一圈熄灭的烛芯，只有一根冒着细细的灰烟，冠下的阴影里两点冷光
     xizhu(g) {
       solid(g, (p) => p.M(-20, 6).Q(0, 0, 20, 6).L(17, 22).Q(0, 17, -17, 22).Z(), '#141018', { hi: 0.08, lo: 0.2, bevel: 0.6, lw: 1.6 });

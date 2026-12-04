@@ -14,7 +14,7 @@ import { STANDALONE_DEVICES, MOBILE_DEFAULT, standaloneContext, launch, questRea
 import { HUD_PARTS, PAINT_SRC, rotFrameProbe, rotFrameJudge, rotCanvasProbe, rotCanvasJudge } from './rot-standalone.mjs';
 import { comboPipProbe } from './combo-pips.mjs';
 import { msgFill, msgSettle, msgProbe, msgClear, msgJudge } from './msg-layout.mjs';
-import { sealWorst, sealFitProbe, panelSettled } from './seal-fit.mjs';
+import { sealWorst, sealFitProbe, panelSettle } from './seal-fit.mjs';
 
 let passed = 0, failed = 0;
 const lines = [];
@@ -1382,7 +1382,8 @@ await step('连段指示不被按钮挡住（combo-ui）：iPhone 17 Pro 402×87
         if (!okPick) sealBad.push(where + ' 择印面板没打开');
         else {
           await p.waitForTimeout(300);
-          await p.waitForFunction(panelSettled, null, { timeout: 10000 }).catch(() => sealBad.push(where + ' 面板的打开动画 10 秒没走完'));
+          const st = await pev(panelSettle, 10000);
+          if (!st.ok) sealBad.push(where + ' 面板的打开动画 10 秒没走完（' + st.why + '）');
           const r = await pev(sealFitProbe);
           sealBad.push(...r.bad.map((x) => where + ' ' + x));
           if (tier === 3) sealOut.push(name + ' ' + r.info);
