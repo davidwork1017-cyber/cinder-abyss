@@ -104,11 +104,11 @@ export const SCREENS = [
 ];
 // 第 3 列火车·世界（lang-world）：地图 / 区域卡 / 余烛殿 / 择印 / 长按卡片 / 异兆条 / 小地图图例
 SCREENS.push(
-  { id: 'map', roots: '#panel-win, #panel .ui-pop, #tip', head: '#panel-head', go: () => { __lr(true); __wd(); G.ui.open('map'); } },
-  { id: 'map-card', touch: true, roots: '#panel-win, #panel .sheet, #panel .ui-pop', head: '#panel-head', go: () => { __lr(true); __wd(); G.ui.open('map'); document.querySelector('#panel .wm-node[data-key="1:1"]').click(); } },
+  { id: 'wmap', roots: '#panel-win, #panel .ui-pop, #tip', head: '#panel-head', go: () => { __lr(true); __wd(); G.ui.open('map'); } },
+  { id: 'map-card', touch: true, roots: '#panel-win, #panel .sheet, #panel .ui-pop', head: '#panel-head', go: () => { __lr(true); __wd(); G.ui.open('map'); (document.querySelector('#panel .wm-node[data-key^="1:"]') || document.querySelector('#panel .wm-node[data-key]')).click(); } },
   { id: 'map-pin', roots: '#panel-win, #panel .sheet, #panel .ui-pop', head: '#panel-head', go: () => { __lr(true); __wd(); G.ui.open('map'); document.querySelector('#panel .wm-node.pin').click(); } },
   { id: 'map-tip', touch: true, roots: '#panel-win, #panel .sheet, #tip', head: '#panel-head', go: () => { __lr(true); __wd(); G.ui.open('map'); __tip('#panel .wm-node[data-tip^="zone:"]'); } },
-  { id: 'seal-pick', roots: '#panel-win, #panel .seal-pick, #tip', head: '#panel-head', go: () => { __lr(true); __wd(); G.ui.open('map'); document.querySelector('#panel .tier[data-tier="1"]').click(); (document.querySelector('#panel .wm-card [data-act="enter"]') || document.querySelector('#panel .sheet [data-act="enter"]')).click(); } },
+  { id: 'seal-pick', roots: '#panel-win, #panel .seal-pick, #tip', head: '#panel-head', go: () => { __lr(true); __wd(); G.ui.open('map'); document.querySelector('#panel .tier[data-tier="1"]').click(); if (!document.querySelector('#panel .wm-card [data-act="enter"]')) document.querySelector('#panel .wm-node[data-key]').click(); (document.querySelector('#panel .wm-card [data-act="enter"]') || document.querySelector('#panel .sheet [data-act="enter"]')).click(); } },
   { id: 'seal-card-tip', desk: true, roots: '#panel-win, #panel .seal-pick, #tip', head: '#panel-head', go: () => { __lr(true); __wd(); G.ui.open('map'); document.querySelector('#panel .tier[data-tier="1"]').click(); document.querySelector('#panel .wm-card [data-act="enter"]').click(); __tip('#panel .seal-card [data-tip^="seal:card:"]'); } },
   { id: 'frag-tip', desk: true, roots: '#panel-win, #panel .ui-pop, #tip', head: '#panel-head', go: () => { __lr(true); __wd(); G.ui.open('map'); document.querySelector('#panel .wm-node.pin').click(); __tip('#panel [data-tip^="frag:"]'); } },
   { id: 'enc-hud', roots: '#hud, #touch', head: '#zone', go: () => { __lr(true); __wd(); G.ui.encNoteReset(); G.player.encBuff = { id: 'gale', t: 30 }; G.ui.encNote({ kind: 'guard', txt: G.TF('走进圈里，坚守 {t} 秒', { t: G.ENCOUNTERS.guard.p.hold }), st: 'open' }); } },

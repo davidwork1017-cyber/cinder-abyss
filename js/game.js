@@ -12832,8 +12832,12 @@
   // 印纹的名字 / 单字（焚染 / 霜染 / 雷染按元素）
   G.sealModName = (m) => (m.id === 'tint' ? G.SEAL_TINT[m.el].name : G.SEAL_MODS[m.id].name);
   G.sealModGlyph = (m) => (m.id === 'tint' ? G.SEAL_TINT[m.el].glyph : G.SEAL_MODS[m.id].glyph);
-  // 印名：档名 + 前两条的单字，比如「烬印·戾躁」
-  G.sealName = (seal) => (seal ? G.TF('{grade}·{a}{b}', { grade: G.SEAL.grades[seal.g], a: G.sealModGlyph(seal.mods[0]), b: seal.mods[1] ? G.sealModGlyph(seal.mods[1]) : '' }) : G.T('素印'));
+  // 印名：档名 + 前两条的单字，比如「烬印·戾躁」。英文的小签是两个字母，连在一起读不出来：写成 Cinder Seal · Sa Qu（中文一路不变）
+  G.sealName = function (seal) {
+    if (!seal) return G.T('素印');
+    const g = G.SEAL.grades[seal.g], a = G.sealModGlyph(seal.mods[0]), b = seal.mods[1] ? G.sealModGlyph(seal.mods[1]) : '';
+    return G.lang === 'en' ? g + ' · ' + a + (b ? ' ' + b : '') : g + '·' + a + b;
+  };
   function sealMods(seal) {
     if (!seal) return PLAIN_MODS;
     const r = G.sealReward(seal.W);

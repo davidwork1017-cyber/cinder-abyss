@@ -2,7 +2,7 @@
 // 每条 { m: 字符串（全等）或正则, screens?: [只在这些画面], why: 归哪列火车 / 是什么 }；前缀 dom: / attr: / canvas: 是在哪儿看见的。
 // 第 2、3 列火车翻完一块就删掉对应的几条（扫描会列出「登记了但没出现」的）；第 3 列火车结束时只剩第一条（docs/i18n.md）。
 const BAG = ['bag'];
-const HELP = ['help', 'pause-controls'];
+const HELP = ['help', 'pause-controls', 'help-mm'];
 const SKS = ['skills', 'skills-pick', 'skills-sup', 'skills-learn', 'skills-basic', 'tip-variant', 'tip-support', 'tip-wskill', 'tree', 'tree-node', 'class-pick'];
 export const ALLOW = [
   { m: 'dom:中文', why: '故意的：语言切换键上中文写成「中文」' },
