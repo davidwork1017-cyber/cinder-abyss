@@ -206,7 +206,7 @@
     "拿上了{w}：<kbd>右键</kbd>现在是它的普攻「{b}」。{act}积攒<b class=\"c-gold\">{g}</b>（R 格旁的竖条），满了 <kbd>R</kbd> 才亮": "You’re holding a {w}: <kbd>RMB</kbd> is now {b}. {act} builds <b class=\"c-gold\">{g}</b> (bar by the R slot); <kbd>R</kbd> lights up when it’s full",
     "<b class=\"c-gold\">{g}满了</b>：按 <kbd>R</kbd> 放出{what}": "<b class=\"c-gold\">{g} full</b>: press <kbd>R</kbd> to unleash{what}",
     "这把武器的 R 技": " this weapon’s R skill",
-    "精英和首领血条下的<b>白条是架势</b>，打空后敌人露出<b class=\"c-gold\">破绽</b>。近战和终结技削得最多": "<b>Stance</b> is the white bar. Empty it for an <b class=\"c-gold\">Opening</b>; melee drains it fastest",
+    "精英和首领血条下的<b>白条是架势</b>，打空后敌人露出<b class=\"c-gold\">破绽</b>。近战和终结技削得最多": "Melee and finishers empty the white <b>Stance</b> bar fastest, for an <b class=\"c-gold\">Opening</b>",
     "按 <kbd>{k}</kbd> 开关<b>自动召唤</b>（补到上限，魔力不够时暂停），<kbd>Shift</kbd>+<kbd>{k}</kbd> 在准星处召唤": "press <kbd>{k}</kbd> for <b>auto-summon</b> (refills while Mana lasts); <kbd>Shift</kbd>+<kbd>{k}</kbd> summons at the crosshair",
     "放进技能栏，按它的键开关<b>自动召唤</b>": "slot it to toggle <b>auto-summon</b>",
     "学会了<b class=\"c-ally\">召唤</b>：{how}。召唤物优先<b>集火</b>你打中的敌人": "New <b class=\"c-ally\">summon</b>: {how}. Minions <b>focus</b> your target",
