@@ -53,6 +53,23 @@ export function pageInit() {
     if (b) b.click();
   };
   window.__tip = (sel) => G.ui.tipAt(document.querySelector(sel));
+  // 第 3 列火车·世界的存档状态（只改内存里的 G.save）：轮回层级 2、五个区域都通关过、地点都点亮、四种烛芯各 1 个、主线停在第 2 步
+  window.__wd = () => {
+    if (G.holdSave) G.holdSave(true);
+    const S = G.save;
+    S.level = Math.max(S.level || 1, 20);
+    S.maxTier = Math.max(S.maxTier || 0, 2);
+    S.wp = S.wp || {};
+    for (const z of G.ZONES) {
+      S.cleared[z.id] = Math.max(S.cleared[z.id] === undefined ? -1 : S.cleared[z.id], 1);
+      S.bossKills[z.boss] = Math.max(S.bossKills[z.boss] || 0, 1);
+      S.wp[z.id] = 7;
+    }
+    S.frags = S.frags || {};
+    for (const id of G.FRAG_IDS) S.frags[id] = Math.max(S.frags[id] || 0, 1);
+    if (S.quest) S.quest.n = Math.min(1, G.QUEST_N - 1);
+    if (G.ui.hideTip) G.ui.hideTip();
+  };
 }
 
 // 第 1 列火车的画面。go：进到这个画面（page.evaluate 里跑）；roots / head：给 uiLayoutCheck 的范围；touch：只在触屏跑
@@ -85,6 +102,20 @@ export const SCREENS = [
   { id: 'tree-node', roots: '#panel-win, #panel .ui-pop, #tip', head: '#panel-head', go: () => { __lr(true); __sk(); G.ui.open('tree'); const n = document.querySelector('#panel .tn.avail[data-tip^="node:"]') || document.querySelector('#panel [data-tip^="node:"]'); if (G.touch && G.touch.on) n.dispatchEvent(new MouseEvent('click', { bubbles: true })); else G.ui.tipAt(n); } },
   { id: 'class-pick', roots: '#title', head: '#title .m-head', go: () => { __lr(); G.ui.showTitle(true); G.ui.openClass('pick'); } },
 ];
+// 第 3 列火车·世界（lang-world）：地图 / 区域卡 / 余烛殿 / 择印 / 长按卡片 / 异兆条 / 小地图图例
+SCREENS.push(
+  { id: 'map', roots: '#panel-win, #panel .ui-pop, #tip', head: '#panel-head', go: () => { __lr(true); __wd(); G.ui.open('map'); } },
+  { id: 'map-card', touch: true, roots: '#panel-win, #panel .sheet, #panel .ui-pop', head: '#panel-head', go: () => { __lr(true); __wd(); G.ui.open('map'); document.querySelector('#panel .wm-node[data-key="1:1"]').click(); } },
+  { id: 'map-pin', roots: '#panel-win, #panel .sheet, #panel .ui-pop', head: '#panel-head', go: () => { __lr(true); __wd(); G.ui.open('map'); document.querySelector('#panel .wm-node.pin').click(); } },
+  { id: 'map-tip', touch: true, roots: '#panel-win, #panel .sheet, #tip', head: '#panel-head', go: () => { __lr(true); __wd(); G.ui.open('map'); __tip('#panel .wm-node[data-tip^="zone:"]'); } },
+  { id: 'seal-pick', roots: '#panel-win, #panel .seal-pick, #tip', head: '#panel-head', go: () => { __lr(true); __wd(); G.ui.open('map'); document.querySelector('#panel .tier[data-tier="1"]').click(); (document.querySelector('#panel .wm-card [data-act="enter"]') || document.querySelector('#panel .sheet [data-act="enter"]')).click(); } },
+  { id: 'seal-card-tip', desk: true, roots: '#panel-win, #panel .seal-pick, #tip', head: '#panel-head', go: () => { __lr(true); __wd(); G.ui.open('map'); document.querySelector('#panel .tier[data-tier="1"]').click(); document.querySelector('#panel .wm-card [data-act="enter"]').click(); __tip('#panel .seal-card [data-tip^="seal:card:"]'); } },
+  { id: 'frag-tip', desk: true, roots: '#panel-win, #panel .ui-pop, #tip', head: '#panel-head', go: () => { __lr(true); __wd(); G.ui.open('map'); document.querySelector('#panel .wm-node.pin').click(); __tip('#panel [data-tip^="frag:"]'); } },
+  { id: 'enc-hud', roots: '#hud, #touch', head: '#zone', go: () => { __lr(true); __wd(); G.ui.encNoteReset(); G.player.encBuff = { id: 'gale', t: 30 }; G.ui.encNote({ kind: 'guard', txt: G.TF('走进圈里，坚守 {t} 秒', { t: G.ENCOUNTERS.guard.p.hold }), st: 'open' }); } },
+  { id: 'quest-alt', roots: '#hud, #touch', head: '#zone', go: () => { __lr(true); __wd(); document.body.classList.add('alt-on'); } },
+  { id: 'help-mm', roots: '#panel-win', head: '#panel-head', go: () => { __lr(true); G.ui.open('help'); const b = document.querySelector('#panel [data-act="topic"][data-topic="mm"]'); if (b) b.click(); } },
+);
+
 // zh-snapshot 另外比的面板（第 2、3 列火车的内容，中文一样也要逐字不变）
 export const MORE_SCREENS = [
   { id: 'stash', go: () => { __lr(true); G.ui.open('stash'); } },

@@ -12833,7 +12833,7 @@
   G.sealModName = (m) => (m.id === 'tint' ? G.SEAL_TINT[m.el].name : G.SEAL_MODS[m.id].name);
   G.sealModGlyph = (m) => (m.id === 'tint' ? G.SEAL_TINT[m.el].glyph : G.SEAL_MODS[m.id].glyph);
   // 印名：档名 + 前两条的单字，比如「烬印·戾躁」
-  G.sealName = (seal) => (seal ? G.SEAL.grades[seal.g] + '·' + seal.mods.slice(0, 2).map(G.sealModGlyph).join('') : '素印');
+  G.sealName = (seal) => (seal ? G.TF('{grade}·{a}{b}', { grade: G.SEAL.grades[seal.g], a: G.sealModGlyph(seal.mods[0]), b: seal.mods[1] ? G.sealModGlyph(seal.mods[1]) : '' }) : G.T('素印'));
   function sealMods(seal) {
     if (!seal) return PLAIN_MODS;
     const r = G.sealReward(seal.W);
@@ -13040,8 +13040,8 @@
   if (ENC_RELIC) G.RELIC_DROP.src.enc = G.RELIC_DROP.src.trader = true;
   G.encRelicOn = () => ENC_RELIC && typeof G.relicEncDrop === 'function';
   // 静物（不进 G.MOBS）：灰誓者的图腾、落烬的烬晶。生命在 spawnMob 里照常 × hpScale
-  const TOTEM_DEF = { name: '誓灰图腾', hp: 0, dmg: 0, speed: 0, r: 0.5, range: 0, windup: 1, cd: 99, xp: 0.3, ai: 'still', mass: 99, poise: 0, h: 2.1, sturdy: true };
-  const SHARD_DEF = { name: '烬晶', hp: 0, dmg: 0, speed: 0, r: 0.55, range: 0, windup: 1, cd: 99, xp: 0.5, ai: 'still', mass: 99, poise: 0, h: 1.9, sturdy: true };
+  const TOTEM_DEF = { name: G.T('誓灰图腾'), hp: 0, dmg: 0, speed: 0, r: 0.5, range: 0, windup: 1, cd: 99, xp: 0.3, ai: 'still', mass: 99, poise: 0, h: 2.1, sturdy: true };
+  const SHARD_DEF = { name: G.T('烬晶'), hp: 0, dmg: 0, speed: 0, r: 0.55, range: 0, windup: 1, cd: 99, xp: 0.5, ai: 'still', mass: 99, poise: 0, h: 1.9, sturdy: true };
   const LIGHT = (mobs) => {
     const l = mobs.filter((t) => t !== 'brute' && t !== 'charger' && t !== 'bomber');
     return l.length ? l : ['husk'];
@@ -13241,7 +13241,7 @@
     enc.k = ok ? 1 : enc.k;
     enc.pend.length = 0;
     const D = G.ENCOUNTERS[enc.kind];
-    encNote({ kind: enc.kind, txt: msg || (ok ? '完成' : '失败'), st: ok ? 'ok' : 'fail' });
+    encNote({ kind: enc.kind, txt: msg || (ok ? G.T('完成') : G.T('失败')), st: ok ? 'ok' : 'fail' });
     state.stats.encDone = (state.stats.encDone || 0) + (ok ? 1 : 0);
   }
 
@@ -13281,7 +13281,7 @@
           return;
         }
         if (enc.st !== 'run') return;
-        if (P.dead) return finish(enc, false, '你倒下了，裂隙闭合');
+        if (P.dead) return finish(enc, false, G.T('你倒下了，裂隙闭合'));
         // 坚守计时：圈里才走；离圈超过 grace 秒开始倒退；退回 0 之后 failT 秒内没回圈就失败
         if (d <= D.r) {
           enc.away = 0;
@@ -13292,7 +13292,7 @@
           if (enc.away > D.grace) enc.t = Math.max(0, enc.t - D.back * dt);
           if (enc.t <= 0) {
             enc.zeroT += dt;
-            if (enc.zeroT > D.failT) return finish(enc, false, '离圈太久，裂隙闭合');
+            if (enc.zeroT > D.failT) return finish(enc, false, G.T('离圈太久，裂隙闭合'));
           }
         }
         enc.k = G.clamp(enc.t / D.hold, 0, 1);
@@ -13317,7 +13317,7 @@
           encSpawn(enc, j.x, j.z, q.elite ? 0xffc04a : 0xa98cff, (x, z) => encMob(enc, q.type, x, z, { elite: q.elite }));
         }
         if (enc.t >= D.hold) {
-          finish(enc, true, '坚守成功');
+          finish(enc, true, G.T('坚守成功'));
           encWin(enc, G.ENCOUNTERS.guard.rew, s.x, s.z);
         }
       },
@@ -13339,7 +13339,7 @@
         if (enc.pend.length || aliveOf(enc.mobs)) return;
         const ok = enc.t > 0;
         enc.how = ok ? 'free' : 'late';
-        finish(enc, true, ok ? '完成' : '超时');
+        finish(enc, true, ok ? G.T('完成') : G.T('超时'));
         enc.openT = 0;
         G.world.burst(s.x, 0.7, s.z, 0xffd36a, 24, 4.5, 0.6);
         if (ok) encWin(enc, G.ENCOUNTERS.box.rew, s.x, s.z);
@@ -13368,12 +13368,12 @@
             e.dmg *= D.dmg;
             e.dmgBase = e.dmg; // 渊印的濒狂 / 领群按 dmgBase 重算 e.dmg：一起改
             e.xpW = D.xpW;
-            e.name = '匣卫·' + e.def.name;
+            e.name = G.TF('匣卫·{name}', { name: e.def.name });
             G.initBuildUp(e);
             return e;
           });
         }
-        encNote({ kind: 'box', txt: D.time + ' 秒内打倒三只匣卫', st: 'go' });
+        encNote({ kind: 'box', txt: G.TF('{t} 秒内打倒三只匣卫', { t: D.time }), st: 'go' });
         return true;
       },
     },
@@ -13394,7 +13394,7 @@
         const N = Wd.names;
         const a = Math.floor(Math.random() * N.length);
         const b = (a + 1 + Math.floor(Math.random() * (N.length - 1))) % N.length;
-        e.name = Wd.titles[enc.title].name + '·' + N[a] + N[b];
+        e.name = G.wandererName(Wd.titles[enc.title].name, a, b);
         e.enc = enc;
         if (enc.tier < 1) e.xpK = G.ENC.t0Xp;
         G.initBuildUp(e);
@@ -13432,7 +13432,7 @@
         W.burst(enc.site.x, 2.4, enc.site.z, 0x9fe7ff, 30, 5, 0.8);
         W.ring(P.x, P.z, 2.4, 0x9fe7ff, 0.5);
         W.text(P.x, P.z, B.name, B.color, 26, { kind: 'tag', y: 2.6 });
-        encNote({ kind: 'shrine', txt: B.name + '：' + B.desc + ' · ' + B.dur + ' 秒', st: 'ok', color: B.color });
+        encNote({ kind: 'shrine', txt: G.TF('{name}：{desc} · {t} 秒', { name: B.name, desc: B.desc, t: B.dur }), st: 'ok', color: B.color });
         G.sfx('gem');
         return true;
       },
@@ -13453,7 +13453,7 @@
           enc.wave = 0;
           enc.leaveT = 0;
           ENC_RUN.trial.wave(enc);
-          encNote({ kind: 'trial', txt: D.time + ' 秒内打完三波', st: 'go' });
+          encNote({ kind: 'trial', txt: G.TF('{t} 秒内打完三波', { t: D.time }), st: 'go' });
           return;
         }
         if (enc.st !== 'run') return;
@@ -13489,17 +13489,17 @@
           });
         }
         enc.wave++;
-        if (enc.wave > 1) W.text(P.x, P.z, '第 ' + enc.wave + ' 波', '#ff9a7a', 22, { kind: 'tag', y: 2.6 });
+        if (enc.wave > 1) W.text(P.x, P.z, G.TF('第 {n} 波', { n: enc.wave }), '#ff9a7a', 22, { kind: 'tag', y: 2.6 });
       },
       end(enc, how) {
         const T = G.ENCOUNTERS.trial, s = enc.site;
         if (how === 'top' || how === 'mid') {
-          finish(enc, true, how === 'top' ? '「上」（剩 ' + Math.floor(enc.t) + ' 秒）' : '「中」');
+          finish(enc, true, how === 'top' ? G.TF('「上」（剩 {t} 秒）', { t: Math.floor(enc.t) }) : G.T('「中」'));
           encWin(enc, how === 'top' ? T.rew : T.rewMid, s.x, s.z);
         } else {
           // 超时 / 弃权：没清掉的怪淡出消失，给 1 颗通货
           for (const e of enc.mobs) encVanish(e);
-          finish(enc, false, how === 'quit' ? '弃权' : '超时');
+          finish(enc, false, how === 'quit' ? G.T('弃权') : G.T('超时'));
           G.encReward(T.rewFail, enc.level, s.x, s.z);
         }
         enc.how = how;
@@ -13557,13 +13557,13 @@
         enc.t -= dt;
         enc.k = G.clamp(enc.t / D.time, 0, 1);
         if (!enc.pend.length && enc.shards && enc.shards.every((e) => e.dead)) {
-          finish(enc, true, '烬晶全碎');
+          finish(enc, true, G.T('烬晶全碎'));
           enc.tele.length = 0;
           return encWin(enc, G.ENCOUNTERS.ember.rew, s.x, s.z);
         }
         if (enc.t <= 0) {
           for (const e of enc.shards || []) encVanish(e);
-          return finish(enc, false, '超时');
+          return finish(enc, false, G.T('超时'));
         }
         // 落烬：每 every 秒一团，同时 ≤ max 个预警；aim 的几率瞄着玩家（玩家在范围里时）
         enc.fallT -= dt;
@@ -13620,7 +13620,7 @@
           });
         }
         G.world.burst(s.x, 1.2, s.z, 0xffa64a, 30, 5, 0.7);
-        encNote({ kind: 'ember', txt: D.time + ' 秒内打碎四块烬晶', st: 'go' });
+        encNote({ kind: 'ember', txt: G.TF('{t} 秒内打碎四块烬晶', { t: D.time }), st: 'go' });
         return true;
       },
     },
@@ -13659,7 +13659,7 @@
       W.ring(x, z, 1.4, 0xc8c0b0, 0.5);
       W.burst(x, 1, z, 0xc8c0b0, 12, 3, 0.5);
     }
-    W.text(w.x, w.z, '立誓', '#e8e0d0', 22, { kind: 'tag', y: 3.6 });
+    W.text(w.x, w.z, G.T('立誓'), '#e8e0d0', 22, { kind: 'tag', y: 3.6 });
   };
   // 镜影客的分身：同样的怪、同样的普攻，生命 hp 倍、伤害 dmg 倍，不会再分；本体死了一起散
   G.encSpawnClone = function (w, T) {
@@ -13669,7 +13669,7 @@
     c.maxHp = c.hp = Math.max(1, Math.round(w.maxHp * T.hp));
     c.dmg = (w.dmgBase || w.dmg) * T.dmg;
     c.dmgBase = c.dmg; // 渊印的濒狂 / 领群按 dmgBase 重算 e.dmg
-    c.name = '镜影';
+    c.name = G.T('镜影');
     c.summoned = true;
     c.encNoLoot = true;
     c.xpK = 0;
@@ -13683,7 +13683,7 @@
     (w.encClones || (w.encClones = [])).push(c);
     if (w.enc) w.enc.mobs.push(c);
     W.burst(q.x, 1, q.z, 0xb8a8ff, 16, 4, 0.5);
-    W.text(w.x, w.z, '镜影', '#d0c0ff', 22, { kind: 'tag', y: 3.6 });
+    W.text(w.x, w.z, G.T('镜影'), '#d0c0ff', 22, { kind: 'tag', y: 3.6 });
   };
   // G.killEnemy 的钩子：游荡者 / 残影倒下结算奖励；游荡者死了分身一起散
   G.encOnKill = function (e) {
@@ -13692,7 +13692,7 @@
     if (!enc || e !== enc.mob || enc.st !== 'run') return;
     e.encDone = true;
     const D = G.ENCOUNTERS[enc.kind];
-    finish(enc, true, '已击败「' + e.name + '」');
+    finish(enc, true, G.TF('已击败「{name}」', { name: e.name }));
     encWin(enc, D.rew, e.x, e.z, e.level);
   };
 
@@ -13724,7 +13724,7 @@
         enc.live = true;
         ENC_RUN[enc.kind].wake(enc);
         // 能互动的几种：醒来时提示一句怎么用（同一种只在这次进区提示一次）
-        const HINT = { shrine: '走近即可获得一种增益', trader: '走近按 F 交易', box: '走近崩开锁链（会惊醒匣卫）' };
+        const HINT = { shrine: G.T('走近即可获得一种增益'), trader: G.T('走近按 F 交易'), box: G.T('走近崩开锁链（会惊醒匣卫）') };
         if (HINT[enc.kind]) encNote({ kind: enc.kind, txt: HINT[enc.kind], st: 'hint', once: true }); // 同一种这次游戏只提示一次
       }
       if (enc.pend.length) tickPend(enc, dt);
@@ -13949,9 +13949,9 @@
   G.lightPinnacle = function (tier) {
     const save = G.save;
     tier = toInt(tier, 0, 999, PINS.minTier);
-    if (!G.pinOpen()) return { ok: false, msg: '轮回层级 ' + PINS.minTier + ' 起才开放' };
-    if (tier < PINS.minTier || tier > save.maxTier) return { ok: false, msg: '只能选层级 ' + PINS.minTier + '–' + save.maxTier };
-    if (!G.pinReady()) return { ok: false, msg: '四种烛芯各需要 1 个' };
+    if (!G.pinOpen()) return { ok: false, msg: G.TF('轮回层级 {n} 起才开放', { n: PINS.minTier }) };
+    if (tier < PINS.minTier || tier > save.maxTier) return { ok: false, msg: G.TF('只能选层级 {a}–{b}', { a: PINS.minTier, b: save.maxTier }) };
+    if (!G.pinReady()) return { ok: false, msg: G.T('四种烛芯各需要 1 个') };
     for (const id of G.FRAG_IDS) save.frags[id] -= 1;
     G.enterPinnacle(tier);
     return { ok: true };

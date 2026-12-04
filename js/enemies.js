@@ -206,6 +206,9 @@
     return e;
   }
 
+  // 怪物名：精英加前缀（英文是 Elite <名>，见 js/i18n/en-world.js）
+  const mobName = (elite, name) => (elite ? G.TF('精英{name}', { name }) : name);
+
   G.spawnMob = function (type, x, z, level, opts) {
     const o = opts || {};
     const def = o.def || G.MOBS[type]; // o.def：异兆的静物（灰誓者的图腾、落烬的烬晶）带自己的定义，不进 G.MOBS
@@ -221,7 +224,7 @@
     const hp = Math.max(1, Math.round(def.hp * G.hpScale(level) * (elite ? 4.5 : horde ? G.BALANCE.mobHp : 1) * hpK)); // 精英血量 4 → 4.5：补偿破绽易伤与处决
     const r = def.r * (elite ? 1.25 : 1);
     const e = runtimeFields({
-      type, def, name: (elite ? '精英' : '') + ((zone.def.mobName && !o.def && zone.def.mobName[type]) || def.name), x, z, r, hp, maxHp: hp, // mobName：这一区的叫法（灰烬荒原的熔渣巨躯 / 余烬投手）
+      type, def, name: mobName(elite, (zone.def.mobName && !o.def && zone.def.mobName[type]) || def.name), x, z, r, hp, maxHp: hp, // mobName：这一区的叫法（灰烬荒原的熔渣巨躯 / 余烬投手）
       dmg: def.dmg * G.dmgScale(level) * (elite ? 1.3 : 1) * dmgK, level, speed: def.speed * spdK, elem, elite, horde, hordeK,
       isBoss: false, bossKind: null, pack: o.pack == null ? null : o.pack, awake: !!o.awake,
       dead: false, deathT: 0, height: (def.h || (type === 'brute' ? 2.8 : 2)) * (elite ? 1.35 : 1),
@@ -266,7 +269,7 @@
     if (o.echo) {
       e.echo = true;
       e.noRage = true;
-      e.name = def.name + '·残影';
+      e.name = G.TF('{name}·残影', { name: def.name });
       if (G.world.echoTint) G.world.echoTint(e.ent);
     }
     G.initBuildUp(e);
@@ -1722,7 +1725,7 @@
         const m = G.spawnMob('husk', s.x, s.z, e.zone.level, { elite: false, pack: null, awake: true });
         m.summoned = true;
         m.pinThrall = true;
-        m.name = '烛奴';
+        m.name = G.T('烛奴');
         m.atkCd = 0.9;
         if (W.waxTint) W.waxTint(m.ent);
         W.foeHit(s.x, s.z, 1.2, 'fire', { noRing: true, k: 0.5 }); // vf-vfx3：烛奴现身
