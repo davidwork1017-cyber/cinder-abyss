@@ -4256,16 +4256,6 @@
           g.clash = g.clash.filter((c) => !base.has(c.s));
           if (!g.clash.length) break;
         }
-        // 英文（lang-en）：最紧一级还排不下时，地点名再小一号（.tight3，10 px）又试一遍 —— 名字小一点总比不显示强。
-        // 中文走不到这里（最紧一级就排得下，wm-names），这一段在中文界面里不会执行，排法一个像素都不变
-        const nHid = (x) => (x && x.place ? [...x.place.values()].filter((pos) => pos === 'hide').length : 0);
-        if (g && (g.clash.length || nHid(g)) && G.lang === 'en') {
-          map.classList.add('tight3');
-          const g2 = wmFit(inner, side, por, W, H, vis, PAD, true, base);
-          g2.clash = g2.clash.filter((c) => !base.has(c.s));
-          if (nHid(g2) < nHid(g) || (nHid(g2) === nHid(g) && g2.clash.length < g.clash.length)) g = g2;
-          else map.classList.remove('tight3'); // 再小一号也没少藏：退回上一级的字号
-        }
         if (g && g.place) for (const [n, pos] of g.place) n.classList.add('nm-' + pos);
       }
       if (lv === WM_TIGHT.length) lv--; // 收到最紧还挤：留在最紧的一级（测试会报出来）

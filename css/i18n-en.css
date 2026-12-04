@@ -135,8 +135,3 @@ html[lang='en'] .map.cpt .wm-name {
 html[lang='en'] .map.cpt:not(.por) .wmap:not(.below) .wm-name {
   text-align: left;
 }
-/* 最后一步（ui.js wmFocus）：最紧一级还排不下时，英文的地点名再小一号。中文不会走到这一级 */
-html[lang='en'] .map.cpt .wmap.tight3 .wm-name {
-  font-size: 10px;
-  line-height: 11px;
-}
