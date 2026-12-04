@@ -28646,8 +28646,9 @@ async function d2b2Steps() {
 }
 
 // ------------------------------------------------------------------ 界面语言（lang-en，docs/i18n.md）
-// 第 1 列火车：英文还没对外（index.html 的 AUTO 关着），只有 ?lang=en（只管这一次）和 G.debug.lang / 设置里的「语言」（存在 localStorage）能打开。
-// 中文界面里 G.T / G.TF 原样返回，设置里没有「语言」一行、标题画面没有切换键；存档里的名字一直是中文
+// lang-launch 起英文对外：选语言的顺序 ?lang=（只管这一次）→ localStorage 'cinder-abyss-lang' → 已有存档就中文 → 浏览器语言 zh 开头中文、其余英文；
+// 后两条定下来的结果开机时就存下。测试的浏览器固定报 zh-CN（test/harness.mjs 的 ZH_ARGS），测英文系统用 launch({ locale: 'en-US' })。
+// 设置里的「语言」一行和标题画面的切换键所有人都有。中文界面里 G.T / G.TF 原样返回；存档里的名字一直是中文
 const LANG_KEY = 'cinder-abyss-lang';
 // 换语言会重新载入页面：等导航完、游戏装好
 async function langNav(fn) {
@@ -28660,48 +28661,57 @@ const langState = () =>
     lang: G.lang, ui: G.i18n.ui, ca: window.CA_LANG, ls: localStorage.getItem(k), html: document.documentElement.lang, title: document.title,
     css: !!document.querySelector('link[href$="css/i18n-en.css"]'), js: !!document.querySelector('script[src$="js/i18n/en-ui.js"]'),
     dict: G.i18n.dict ? G.i18n.dict.size : 0, miss: G.i18n.miss.size, combo: document.querySelector('#combo .cb-label').textContent,
-    url: location.search,
+    url: location.search, nav: (navigator.languages && navigator.languages[0]) || navigator.language,
   }), LANG_KEY);
+// 设置里的「语言」一行（'zh*:中文 en:English'，* = 选着）和标题画面的切换键（'en:English' = 点了换成英文）
+async function langToggles() {
+  await openSettings();
+  const row = await ev(() => [...document.querySelectorAll('#p-view [data-tact="lang"]')].map((b) => b.dataset.lang + (b.classList.contains('on') ? '*' : '') + ':' + b.textContent).join(' '));
+  await closeSettings();
+  const tl = await ev(() => {
+    G.ui.showTitle(true);
+    const b = [...document.querySelectorAll('#title .t-lang')];
+    const r = b.map((n) => n.dataset.lang + ':' + n.textContent + (n.getClientRects().length ? '' : '(看不见)')).join(' ');
+    G.ui.hideTitle();
+    return r;
+  });
+  return { row, tl };
+}
+// 老存档（save-oldworld-z3）写进第 1 栏，别的栏和语言记录清掉（「已有存档」只认存档栏，设置那份不算）
+const OLD_SAVE = () => readFileSync(new URL('./fixtures/save-oldworld-z3.json', import.meta.url), 'utf8');
 async function langSteps() {
-  await step('界面语言：默认中文（AUTO 关着，浏览器报 en 也是中文）——G.T / G.TF / G.list / G.itemName 原样返回，不载英文表和英文样式，设置里没有「语言」一行，标题画面没有切换键', async () => {
+  await step('界面语言：浏览器报 zh-CN（测试固定的）的新设备默认中文、开机就把 zh 存下——G.T / G.TF / G.list / G.itemName 原样返回，不载英文表和英文样式；设置里有「语言」一行（选着中文），标题画面有切换键「English」', async () => {
     if (browser) await browser.close().catch(() => {});
     ({ browser, page, errors } = await launch({ width: 1280, height: 800 }));
     await install();
-    await ev((k) => localStorage.removeItem(k), LANG_KEY);
     const s = await langState();
     const r = await ev(() => ({
-      nav: (navigator.languages && navigator.languages[0]) || navigator.language,
       t: G.T('背包'), t2: G.T('包', 'tab'), tf: G.TF('分解了 {n} 件普通物品，获得：{list}', { n: 3, list: '微光尘 ×2' }), keep: G.TF('{a}{b}{a}', { a: 1 }),
       list: G.list(['甲', '乙', '丙']), item: G.itemName({ name: '灰烬之握' }), id: G.T === G.T && G.T('x') === 'x',
     }));
-    assert(s.lang === 'zh' && s.ca === 'zh' && !s.ui && s.ls === null && !s.css && !s.js && s.dict === 0 && s.combo === '连击' && s.title === '烬渊', '默认应是中文、不载英文：' + JSON.stringify(s));
+    assert(s.nav === 'zh-CN' && s.lang === 'zh' && s.ca === 'zh' && s.ui && s.ls === 'zh' && !s.css && !s.js && s.dict === 0 && s.combo === '连击' && s.title === '烬渊', '浏览器报 zh-CN 的新设备应是中文、存下 zh、不载英文：' + JSON.stringify(s));
     assert(r.t === '背包' && r.t2 === '包' && r.tf === '分解了 3 件普通物品，获得：微光尘 ×2' && r.keep === '1{b}1' && r.list === '甲、乙、丙' && r.item === '灰烬之握', 'G.T / G.TF / G.list / G.itemName 中文应原样：' + JSON.stringify(r));
-    await openSettings();
-    const row = await ev(() => document.querySelectorAll('#p-view [data-tact="lang"]').length);
-    await closeSettings();
-    const tl = await ev(() => { G.ui.showTitle(true); const n = document.querySelectorAll('#title .t-lang').length; G.ui.hideTitle(); return n; });
-    assert(row === 0 && tl === 0, '中文、没存语言时不该有「语言」一行（' + row + '）和标题画面的切换键（' + tl + '）');
-    return '浏览器报 ' + r.nav + '，还是中文；G.TF → ' + r.tf;
+    const t = await langToggles();
+    assert(t.row === 'zh*:中文 en:English' && t.tl === 'en:English', '中文下设置里应有「语言」一行（选着中文）、标题画面有切换键「English」：' + JSON.stringify(t));
+    return '浏览器报 ' + s.nav + '，存下 ' + s.ls + '；设置「' + t.row + '」，标题「' + t.tl + '」';
   });
-  await step('界面语言：?lang=en 只管这一次——英文表和英文样式载进来、写死的中文换成英文、0 个页面错误、设置里「语言」选着 English；去掉参数再开回到中文、localStorage 不写', async () => {
+  await step('界面语言：?lang=en 只管这一次——英文表和英文样式载进来、写死的中文换成英文、0 个页面错误、设置里「语言」选着 English、标题画面的切换键写「中文」；存着的 zh 不动，去掉参数再开回到中文', async () => {
     await page.goto(GAME_URL + '?lang=en', { timeout: 90000 });
     await install();
     await ev(() => { G.debug.hold(true); G.debug.god(true); T.hintsSeen(); });
     const s = await langState();
-    assert(s.lang === 'en' && s.ca === 'en' && s.ui && s.ls === null && s.html === 'en' && s.css && s.js && s.dict > 300 && s.combo === 'Combo' && s.title === 'Cinder Abyss', '?lang=en 应是英文、不写 localStorage：' + JSON.stringify(s));
+    assert(s.lang === 'en' && s.ca === 'en' && s.ui && s.ls === 'zh' && s.html === 'en' && s.css && s.js && s.dict > 300 && s.combo === 'Combo' && s.title === 'Cinder Abyss', '?lang=en 应是英文、不动存着的语言：' + JSON.stringify(s));
     const r = await ev(() => ({ t: G.T('背包'), t2: G.T('包', 'tab'), tf: G.TF('分解了 {n} 件普通物品', { n: 1 }), tf2: G.TF('分解了 {n} 件普通物品', { n: 3 }), list: G.list(['a', 'b', 'c']) }));
     assert(r.t === 'Bag' && r.t2 === 'Bag' && r.tf === 'Salvaged 1 common item' && r.tf2 === 'Salvaged 3 common items' && r.list === 'a, b and c', '英文的 T / TF（单复数）/ list：' + JSON.stringify(r));
-    await openSettings();
-    const row = await ev(() => [...document.querySelectorAll('#p-view [data-tact="lang"]')].map((b) => b.dataset.lang + (b.classList.contains('on') ? '*' : '') + ':' + b.textContent));
-    await closeSettings();
-    assert(row.join(' ') === 'zh:中文 en*:English', '设置里的「语言」应是 中文 / English、选着 English：' + JSON.stringify(row));
+    const t = await langToggles();
+    assert(t.row === 'zh:中文 en*:English' && t.tl === 'zh:中文', '英文下设置里的「语言」应选着 English、标题画面的切换键写「中文」：' + JSON.stringify(t));
     await page.goto(GAME_URL, { timeout: 90000 });
     await install();
     const z = await langState();
-    assert(z.lang === 'zh' && z.ls === null && !z.ui && !z.css && z.combo === '连击', '去掉 ?lang 应回到中文：' + JSON.stringify(z));
-    return '英文表 ' + s.dict + ' 条，' + r.tf2 + '，' + r.list;
+    assert(z.lang === 'zh' && z.ls === 'zh' && z.ui && !z.css && z.combo === '连击', '去掉 ?lang 应回到中文：' + JSON.stringify(z));
+    return '英文表 ' + s.dict + ' 条，' + r.tf2 + '，' + r.list + '；设置「' + t.row + '」，标题「' + t.tl + '」';
   });
-  await step('界面语言：G.debug.lang("en") 存下来、重开还是英文；设置里点「中文」重新载入回中文（还存着、切换键留着）；G.debug.lang(null) 删掉、回到默认', async () => {
+  await step('界面语言：G.debug.lang("en") 存下来、重开还是英文；设置里点「中文」重新载入回中文（存下 zh）；标题画面点「English」换回英文；G.debug.lang(null) 删掉记录、有存档就回到中文并重新存下 zh', async () => {
     try {
       await langNav(() => G.debug.lang('en'));
       const a = await langState();
@@ -28713,16 +28723,111 @@ async function langSteps() {
       await openSettings();
       await langNav(() => document.querySelector('#p-view [data-tact="lang"][data-lang="zh"]').click());
       const c = await langState();
-      assert(c.lang === 'zh' && c.ls === 'zh' && c.ui && !c.css && c.combo === '连击', '设置里点「中文」后应是中文、存下来、切换键留着：' + JSON.stringify(c));
-      const tl = await ev(() => { G.ui.showTitle(true); const b = document.querySelector('#title .t-lang'); const t = b ? b.dataset.lang + ':' + b.textContent : ''; G.ui.hideTitle(); return t; });
-      assert(tl === 'en:English', '存过语言后标题画面应有切换键「English」：' + tl);
+      assert(c.lang === 'zh' && c.ls === 'zh' && c.ui && !c.css && c.combo === '连击', '设置里点「中文」后应是中文、存下来：' + JSON.stringify(c));
+      await langNav(() => { G.ui.showTitle(true); document.querySelector('#title .t-lang[data-lang="en"]').click(); });
+      const e = await langState();
+      assert(e.lang === 'en' && e.ls === 'en' && e.css, '标题画面点「English」后应是英文、存下来：' + JSON.stringify(e));
       await langNav(() => G.debug.lang(null));
       const d = await langState();
-      assert(d.lang === 'zh' && d.ls === null && !d.ui, 'G.debug.lang(null) 后应回到默认：' + JSON.stringify(d));
-      return 'en（存）→ 重开 en → 设置点中文 → zh（存）→ 删掉 → 默认中文';
+      assert(d.lang === 'zh' && d.ls === 'zh' && d.ui, 'G.debug.lang(null) 后有存档应回到中文、重新存下 zh：' + JSON.stringify(d));
+      return 'en（存）→ 重开 en → 设置点中文 → zh（存）→ 标题点 English → en（存）→ 删掉 → 有存档 → zh（存）';
     } finally {
-      await ev((k) => localStorage.removeItem(k), LANG_KEY).catch(() => {});
+      await ev((k) => localStorage.setItem(k, 'zh'), LANG_KEY).catch(() => {});
     }
+  });
+  // 浏览器报 en-US 的设备（Playwright 的 locale 盖过测试固定的 zh-CN）：自己开一个浏览器，用完关掉，回到上面那个
+  await step('界面语言：浏览器报 en-US——新设备默认英文并存下 en（重开、有了存档还是英文；只存过设置不算老玩家）；已有存档（老存档 save-oldworld-z3）、没存语言的设备开机是中文并存下 zh，存档原样；?lang=en 在这种设备上只管一次、不存', async () => {
+    const keep = { browser, page, errors };
+    let b2 = null;
+    try {
+      const r2 = await launch({ width: 1280, height: 800, locale: 'en-US' });
+      b2 = r2.browser;
+      ({ browser, page, errors } = r2);
+      await install();
+      const out = [];
+      const a = await langState();
+      assert(a.nav === 'en-US' && a.lang === 'en' && a.ls === 'en' && a.css && a.combo === 'Combo', '浏览器报 en-US 的新设备应是英文、存下 en：' + JSON.stringify(a));
+      out.push('新设备 ' + a.lang + '（存 ' + a.ls + '）');
+      // 有了存档（这一局开机就建了角色）再开：存着的 en 优先
+      const hasSave = await ev(() => !!localStorage.getItem('cinder-abyss-save-v1'));
+      await page.reload({ timeout: 90000 });
+      await install();
+      const a2 = await langState();
+      assert(a2.lang === 'en' && a2.ls === 'en', '新玩家有了存档（' + hasSave + '）重开应还是英文：' + JSON.stringify(a2));
+      out.push('重开 ' + a2.lang);
+      // 只有设置那份（cinder-abyss-global），没有存档栏、没存语言：按浏览器语言 → 英文
+      await ev((k) => {
+        G.holdSave(true);
+        const g = localStorage.getItem('cinder-abyss-global') || JSON.stringify({ v: 1, opts: { quality: 'low' } });
+        localStorage.clear();
+        localStorage.setItem('cinder-abyss-global', g);
+      }, LANG_KEY);
+      await page.goto(GAME_URL, { timeout: 90000 });
+      await install();
+      const g = await langState();
+      assert(g.lang === 'en' && g.ls === 'en', '只存过设置、没有存档的设备应按浏览器语言是英文：' + JSON.stringify(g));
+      out.push('只有设置 ' + g.lang);
+      // 老玩家：存档栏里有老存档、没存语言 → 中文并存下 zh；?lang=en 只管一次（不存）
+      const fix = OLD_SAVE();
+      const seed = () => ev(([k, s]) => {
+        G.holdSave(true);
+        localStorage.clear();
+        localStorage.setItem('cinder-abyss-save-v1', s);
+      }, [LANG_KEY, fix]);
+      await seed();
+      await page.goto(GAME_URL + '?lang=en', { timeout: 90000 });
+      await install();
+      const q = await langState();
+      assert(q.lang === 'en' && q.ls === null, '有存档、没存语言时 ?lang=en 应是英文、不存：' + JSON.stringify(q));
+      await seed();
+      await page.goto(GAME_URL, { timeout: 90000 });
+      await install();
+      const o = await langState();
+      const lv = await ev((t) => { const f = JSON.parse(t); return { level: G.save.level, want: f.level, bag: JSON.stringify(G.save.bag) === JSON.stringify(f.bag) }; }, fix);
+      assert(o.nav === 'en-US' && o.lang === 'zh' && o.ls === 'zh' && !o.css && o.combo === '连击', '已有存档、没存语言的设备（浏览器 en-US）应是中文并存下 zh：' + JSON.stringify(o));
+      assert(lv.level === lv.want && lv.bag, '老存档应原样读进来：' + JSON.stringify(lv));
+      await page.reload({ timeout: 90000 });
+      await install();
+      const o2 = await langState();
+      assert(o2.lang === 'zh' && o2.ls === 'zh', '老玩家重开应还是中文：' + JSON.stringify(o2));
+      out.push('老存档 ?lang=en 不存 → 开机 ' + o.lang + '（存 ' + o.ls + '，' + lv.level + ' 级）→ 重开 ' + o2.lang);
+      const t = await langToggles();
+      assert(t.row === 'zh*:中文 en:English' && t.tl === 'en:English', '老玩家（中文）也应看得到「语言」一行和切换键：' + JSON.stringify(t));
+      assert(!errors.length, '页面错误：' + errors.slice(0, 3).join(' ｜ '));
+      return out.join('；');
+    } finally {
+      if (b2) await b2.close().catch(() => {});
+      ({ browser, page, errors } = keep);
+    }
+  });
+  await step('界面语言：浏览器报 zh-CN 的新设备——显式模拟 zh-CN（Playwright locale，和测试固定的启动参数无关）也是中文并存下 zh', async () => {
+    const keep = { browser, page, errors };
+    let b2 = null;
+    try {
+      const r2 = await launch({ width: 1280, height: 800, locale: 'zh-CN' });
+      b2 = r2.browser;
+      ({ browser, page, errors } = r2);
+      await install();
+      const a = await langState();
+      assert(a.nav === 'zh-CN' && a.lang === 'zh' && a.ls === 'zh' && !a.css && a.combo === '连击', '浏览器报 zh-CN 的新设备应是中文、存下 zh：' + JSON.stringify(a));
+      return a.nav + ' → ' + a.lang + '（存 ' + a.ls + '）';
+    } finally {
+      if (b2) await b2.close().catch(() => {});
+      ({ browser, page, errors } = keep);
+    }
+  });
+  // 新加的玩家文字要在同一次改动里带上英文：i18n-check（不开浏览器）有错误时退出码 1
+  await step('界面语言：i18n-check 没有错误（翻完的节没有漏包、包好的键英文表里都有、占位和标签两边一致、英文里没有汉字、没有避用词）', async () => {
+    let out = '', rc = 0;
+    try {
+      out = execSync('node tools/i18n-check.mjs', { cwd: new URL('..', import.meta.url).pathname, stdio: ['ignore', 'pipe', 'pipe'], timeout: 120000 }).toString();
+    } catch (e) {
+      rc = e.status === undefined ? -1 : e.status;
+      out = String(e.stdout || '') + String(e.stderr || '');
+    }
+    const lines = out.split('\n').filter(Boolean);
+    assert(rc === 0, 'i18n-check 退出码 ' + rc + '：' + lines.slice(-8).join(' ｜ '));
+    return lines.filter((l) => /英文表：|包好的键|错误：/.test(l)).join('；');
   });
   await step('界面语言：老存档（save-oldworld-z3）在英文和中文下都能读——角色 / 装备 / 背包 / 宝石 / 通货原样，存回去物品名还是中文；英文下显示的名字走 G.itemName', async () => {
     const KEY = 'cinder-abyss-save-v1';

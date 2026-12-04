@@ -23,12 +23,15 @@ export const STANDALONE_DEVICES = [IPHONE_17_PRO, IPHONE_16, IPHONE_X];
 // rot：'cw' / 'ccw' 时先在设备上记好旋转方向（cinder-abyss-rot），打开就进旋转横屏（和真机一样走 restoreRot）
 // safe：安全区（这个 WebKit 里 env() 都是 0，用游戏认的 --t-safe-t / --t-safe-b 假装状态栏和底部横条）
 // window.__ihBug = false 时 clientHeight / html 高的改动关掉（量圆角时按真的屏幕算）
-export async function standaloneContext(browser, dev = MOBILE_DEFAULT, { rot = null, safe = true } = {}) {
+// locale：浏览器语言，默认固定中文（lang-launch：游戏按 navigator.languages 定新玩家的默认语言，WebKit 本来报 en-US）；测英文系统传 'en-US'
+export const WK_LOCALE = 'zh-CN';
+export async function standaloneContext(browser, dev = MOBILE_DEFAULT, { rot = null, safe = true, locale = WK_LOCALE } = {}) {
   const c = await browser.newContext(
     Object.assign({}, devices['iPhone 13'], {
       viewport: { width: dev.width, height: dev.height - dev.sb },
       screen: { width: dev.width, height: dev.height },
       deviceScaleFactor: dev.dpr,
+      locale,
     })
   );
   await c.addInitScript(([sb, hb, H, rot, safe]) => {

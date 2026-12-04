@@ -100,6 +100,15 @@ test:func 默认让游戏看到的 `window.devicePixelRatio` 是 0.5：3D 画面
 - `CINDER_SEED=<任意字符串>`：换一套种子（每步的种子 = 它 + 步骤名），查某一步是不是只在这一套随机数下碰巧能过。`CINDER_RANDOM=1`：不播种，照旧用浏览器自己的随机数。
 - 步骤名改了，这一步的随机序列就换了：改名后整套跑一遍再提交。
 
+## 浏览器语言（lang-launch）
+
+游戏按 `navigator.languages` 给新玩家定默认语言（docs/i18n.md「怎么选语言」），无头 Chrome 和 Playwright 的 WebKit 本来都报 en-US。所以测试一律固定成中文，中文的断言和以前一样：
+
+- Chrome：`test/chrome-log.sh` 给 Chrome 加 `--lang=zh-CN --accept-lang=zh-CN,zh`（只改 `navigator.language(s)`，不改 `Intl`）。`launch()` / `launchChrome()`，还有外面直接拿这个壳当 `executablePath` 的工具，都经过它；找不到 Chrome 本体、走 `channel: 'chrome'` 时 `launchChrome()` 自己加（`ZH_ARGS`）。
+- WebKit：`test/devices.mjs` 的 `standaloneContext` 和 `webkit-smoke.mjs` 的浏览器配置带 `locale: 'zh-CN'`（`WK_LOCALE`）。
+- 测英文：`?lang=en`（只管这一次），或 `launch({ locale: 'en-US' })` 模拟英文系统（Playwright 的 locale 盖过上面的启动参数）。
+- 自己写 `chromium.launch({ channel: 'chrome' })` 的工具不经过这些，开出来是英文（新设备）：要么改用 `launch()` / 这个壳，要么网址带 `?lang=zh`，要么 newContext 时给 `locale: 'zh-CN'`。
+
 ## 技能等级（gem-nolvl）
 
 技能宝石没有等级：游戏里已学技能的等级一律是成长下限 round(角色等级 × 0.75)（`G.skillLvl`），存档 `skills` 里的数只当「学会了」，只升不降。

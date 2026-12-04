@@ -125,6 +125,11 @@ const CHROME_BIN = [process.env.CINDER_CHROME_BIN, '/opt/google/chrome/chrome'].
   }
 });
 const CHROME_WRAP = path.join(root, 'test', 'chrome-log.sh');
+// 测试里的浏览器语言（lang-launch）：游戏按 navigator.languages 定新玩家的默认语言，无头浏览器报 en-US。
+// 所有测试 / 计时 / 截图默认固定成中文（zh-CN），中文的断言和以前一样；测英文的步骤用 ?lang=en，或 launch({ locale: 'en-US' }) 模拟英文系统。
+// Chrome 用启动参数（只改 navigator.language(s)，不改 Intl），WebKit 用 Playwright 的 locale（TEST_LOCALE，test/devices.mjs / webkit-smoke 用）
+export const ZH_ARGS = ['--lang=zh-CN', '--accept-lang=zh-CN,zh'];
+export const TEST_LOCALE = 'zh-CN';
 const readTail = (file, n) => {
   try {
     return readFileSync(file, 'utf8').split('\n').filter(Boolean).slice(-n);
@@ -145,7 +150,8 @@ export async function launchChrome(args = []) {
   const browser = await chromium.launch(
     Object.assign(CHROME_BIN ? { executablePath: CHROME_WRAP, env: Object.assign({}, process.env, { CINDER_CHROME_BIN: CHROME_BIN, CINDER_CHROME_STDERR: file }) } : { channel: 'chrome' }, {
       headless: true,
-      args: [...args, '--enable-logging=stderr', '--v=0', '--crash-dumps-dir=' + path.join(logDir(), 'crash')],
+      // 浏览器语言固定中文：经 chrome-log.sh 起时由它加（外面直接用那个壳的工具也一样），channel: 'chrome' 时在这里加
+      args: [...(CHROME_BIN ? [] : ZH_ARGS), ...args, '--enable-logging=stderr', '--v=0', '--crash-dumps-dir=' + path.join(logDir(), 'crash')],
       // 信号由上面的 process.on 处理（记一行再退出）；交给 Playwright 的话它只关浏览器、进程照跑
       handleSIGINT: false,
       handleSIGTERM: false,
@@ -190,10 +196,11 @@ export async function launchChrome(args = []) {
 // 重载页面也一样跳过）；只有测标题画面本身的步骤传 title: true
 // seed：测试用的确定性 Math.random（字符串，null = 不改，照旧是浏览器自己的随机数）。见下面的 installTestRandom 和 test/README.md「随机数」
 // mobile：手机模拟（触屏步骤用）：{ scale: 3 } → isMobile + hasTouch + deviceScaleFactor，主指针变成 coarse、有触点，触屏模式自动打开
-export async function launch({ width = 1440, height = 900, url = GAME_URL, title = false, dpr = null, seed = null, mobile = null } = {}) {
+// locale：模拟别的系统语言（'en-US' 之类，Playwright 的 locale，会盖过上面固定的中文）；null = 固定中文
+export async function launch({ width = 1440, height = 900, url = GAME_URL, title = false, dpr = null, seed = null, mobile = null, locale = null } = {}) {
   const browser = await launchChrome(['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--mute-audio']);
   const page = await browser.newPage(
-    mobile ? { viewport: { width, height }, deviceScaleFactor: mobile.scale || 3, isMobile: true, hasTouch: true } : { viewport: { width, height } }
+    Object.assign(mobile ? { viewport: { width, height }, deviceScaleFactor: mobile.scale || 3, isMobile: true, hasTouch: true } : { viewport: { width, height } }, locale ? { locale } : {})
   );
   page.on('crash', () => runLog('page crash（渲染进程崩了）「' + diag.step.slice(0, 80) + '」'));
   if (!title) await page.addInitScript(() => { window.__skipTitle = true; });
