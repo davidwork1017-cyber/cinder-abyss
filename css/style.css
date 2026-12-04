@@ -3713,6 +3713,15 @@ html:not(.touch-ui) #big-toast { width: max-content; max-width: calc(calc(100 * 
 .pn-go { margin-left: auto; height: 32px; min-width: 96px; letter-spacing: 4px; }
 .pn-need { font-size: 12px; color: var(--faint); }
 .pn-need.bad { color: #ff8a6a; }
+/* 桌面地图右栏（.map.wide .wm-side，272 px）：图章块放到上面一条（和窄屏一样），正文拿满整宽；烛芯两列、名字和首领一行放不下就折行，
+   层级那一行放不下时「点燃」换到下一行靠右。中文、英文同一套（原来图章占 128 px，正文只剩 142 px，中文也挤出右栏） */
+.map.wide .wm-side .pin-node { flex-direction: column; }
+.map.wide .wm-side .pn-art { width: auto; height: 54px; border-right: 0; border-bottom: 1px solid #3d2c1e; }
+.map.wide .wm-side .pn-glyph { font-size: 40px; }
+.map.wide .wm-side .pn-head { flex-wrap: wrap; gap: 0 12px; }
+.map.wide .wm-side .pn-slots { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.map.wide .wm-side .pn-slot span { white-space: normal; line-height: 15px; } /* 名字长（英文）就在格子里折成两行，不截断 */
+.map.wide .wm-side .pn-row { flex-wrap: wrap; row-gap: 6px; }
 @media (max-width: 900px) {
   .pin-node { flex-direction: column; }
   .pn-art { width: auto; height: 54px; border-right: 0; border-bottom: 1px solid #3d2c1e; }
