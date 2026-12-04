@@ -1587,7 +1587,7 @@
     // 破障（enemy-resist；这一组的第 5 颗，跟着敌人抗性一起上线）：元素伤害穿透敌人的元素抗性（见 G.ENEMY_RES），
     // 可以压到负数。镶在召唤技能上作用于召唤物的每一击
     breach: { name: '破障', req: null, cost: 1.15, eff: { pen: 25 }, desc: '元素伤害穿透 25% 抗性',
-      alt: '每个区的敌人抗本区的元素 ' + G.ENEMY_RES.mob + '%（首领也是）。穿透能把抗性压到负数（最低 −' + Math.abs(G.ENEMY_RES.floor) + '%），对不抗的敌人也是 +25%。物理、混沌不受影响。' },
+      alt: G.TF('每个区的敌人抗本区的元素 {res}%（首领也是）。穿透能把抗性压到负数（最低 −{floor}%），对不抗的敌人也是 +25%。物理、混沌不受影响。', { res: G.ENEMY_RES.mob, floor: Math.abs(G.ENEMY_RES.floor) }) },
     // 开刃（skill-expand）：物理技能 / 物理召唤物的每一击附带一层流血（该击物理伤害的 bleed%，规则见 G.BLEED）。光环镶不上
     serrate: { name: '开刃', req: ['phys'], no: ['aura'], cost: 1.15, eff: { bleed: 30 }, desc: '物理命中附带流血：4 秒内再造成这一击物理伤害的 30%',
       alt: '和放血共用每个敌人 6 层的上限，满了顶掉最弱的一层。出手慢、单下重的技能收益最大。' },
@@ -1607,9 +1607,9 @@
   {
     // 绵延的说明：按 eff 和雷桩 / 环刃的上限拼，改数值时跟着变
     const L = G.SUPPORTS.lasting, e = L.eff, VA = G.VARIANTS;
-    L.desc = '持续时间 +' + e.dur + '%；有数量上限的效果上限 +' + e.cap;
-    L.alt = '黑洞、黑旋风、雷塔、雷桩、环刃、焰田的火地、坠凌的冰凌雨存在得更久，伤害跳数随之增加；黑旋风吸附得更久，每次施放对吸附住的敌人的跳数上限也按比例提高。雷桩最多 ' +
-      (VA.arc.a.set.pylon.max + e.cap) + ' 根、环刃最多 ' + (VA.blade.b.set.orbit.max + e.cap) + ' 把。冷却、增益、控制和异常的时间不变。';
+    L.desc = G.TF('持续时间 +{dur}%；有数量上限的效果上限 +{cap}', { dur: e.dur, cap: e.cap });
+    L.alt = G.TF('黑洞、黑旋风、雷塔、雷桩、环刃、焰田的火地、坠凌的冰凌雨存在得更久，伤害跳数随之增加；黑旋风吸附得更久，每次施放对吸附住的敌人的跳数上限也按比例提高。雷桩最多 {py} 根、环刃最多 {orb} 把。冷却、增益、控制和异常的时间不变。', { py: VA.arc.a.set.pylon.max + e.cap, orb: VA.blade.b.set.orbit.max + e.cap });
+
   }
 
   // ---------- 属性显示 ----------

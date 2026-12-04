@@ -3,6 +3,7 @@
 // 第 2、3 列火车翻完一块就删掉对应的几条（扫描会列出「登记了但没出现」的）；第 3 列火车结束时只剩第一条（docs/i18n.md）。
 const BAG = ['bag'];
 const HELP = ['help', 'pause-controls'];
+const SKS = ['skills', 'skills-pick', 'skills-sup', 'skills-learn', 'skills-basic', 'tip-variant', 'tip-support', 'tip-wskill', 'tree', 'tree-node', 'class-pick'];
 export const ALLOW = [
   { m: 'dom:中文', why: '故意的：语言切换键上中文写成「中文」' },
   // 第 3 列火车：区域、主线、新手提示
@@ -19,6 +20,8 @@ export const ALLOW = [
   { m: /^dom:(武器|头盔|胸甲|手套|鞋子|腰带|戒指|护符)$/, screens: BAG, why: '列车 2：装备栏位名' },
   { m: /^dom:(微光尘|增幅尘|点金石|冠冕石|升华石|乱流石|琢刻石|重铸石)$/, screens: BAG, why: '列车 2：通货名' },
   { m: /^dom:(背包|装备|通货|一键分解|分解|拖到物品上使用)$/, screens: BAG, why: '列车 2：背包页' },
-  { m: /^dom:(猎弓|刃|战锤|太刀|双匕|长杖|短杖|魂幡|提灯|鹰眼长弓|追猎弓|符文弓|冰弓|机炮|喷枪|左轮)$/, screens: ['title'], why: '列车 2：「继续游戏」那行的武器类型' },
-  { m: /^dom:(烬卫|夜猎|引星人|掌灯人|炉匠) · Lv \d+$/, screens: ['title-chars'], why: '列车 2：角色卡上的职业名' },
+  // 列车 2·物品（lang-items 的 en-items.js 管）在技能画面上露出来的：通货名、物品名、天赋盘上的属性写法（G.fmtStat）。两列都合进 main 后删
+  { m: /^dom:.*乱流石.*$/, screens: SKS, why: '列车 2·物品：通货名（刻式切换价格）' },
+  { m: /^dom:From \S*[㐀-鿿]\S* · /, screens: SKS, why: '列车 2·物品：普攻卡上的武器名' },
+  { m: /^dom:[^A-Za-z]*[㐀-鿿][^A-Za-z]*$/, screens: ['tree', 'tree-node'], why: '列车 2·物品：天赋加成的属性写法（STAT_FMT）' },
 ];
