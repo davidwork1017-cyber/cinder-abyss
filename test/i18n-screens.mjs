@@ -113,7 +113,7 @@ SCREENS.push(
   { id: 'frag-tip', desk: true, roots: '#panel-win, #panel .ui-pop, #tip', head: '#panel-head', go: () => { __lr(true); __wd(); G.ui.open('map'); document.querySelector('#panel .wm-node.pin').click(); __tip('#panel [data-tip^="frag:"]'); } },
   { id: 'enc-hud', roots: '#hud, #touch', head: '#zone', go: () => { __lr(true); __wd(); G.ui.encNoteReset(); G.player.encBuff = { id: 'gale', t: 30 }; G.ui.encNote({ kind: 'guard', txt: G.TF('走进圈里，坚守 {t} 秒', { t: G.ENCOUNTERS.guard.p.hold }), st: 'open' }); } },
   { id: 'quest-alt', roots: '#hud, #touch', head: '#zone', go: () => { __lr(true); __wd(); document.body.classList.add('alt-on'); } },
-  { id: 'help-mm', roots: '#panel-win', head: '#panel-head', go: () => { __lr(true); G.ui.open('help'); const b = document.querySelector('#panel [data-act="topic"][data-topic="mm"]'); if (b) b.click(); } },
+  { id: 'help-mm', roots: '#panel-win', head: '#panel-head', go: () => { __lr(true); document.body.classList.remove('alt-on'); G.ui.open('help'); const b = document.querySelector('#panel [data-act="topic"][data-topic="mm"]'); if (b) b.click(); } },
 );
 
 // zh-snapshot 另外比的面板（第 2、3 列火车的内容，中文一样也要逐字不变）

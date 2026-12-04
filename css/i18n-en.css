@@ -71,3 +71,13 @@ html[lang='en'] .arm span {
 html[lang='en'] .ch-card.cpt .ch-top b {
   font-size: 12.5px;
 }
+/* 桌面的世界地图（map.wide）：地图（.wmap）是 flex: 1 1 auto，内在宽度跟着里面的地点名走。英文地名比中文宽，
+   地图就多要一截宽度，把右边 272 px 的卡片挤成一百多像素、还挤出窗口（首领那行、点燃键被裁）。
+   英文里让地图只拿剩下的空间（flex-basis: 0），卡片按自己的宽度来。中文的排法不动。 */
+html[lang='en'] .map.wide .wmap {
+  flex-basis: 0;
+  min-width: 0;
+}
+html[lang='en'] .map.wide .wm-side {
+  flex: none;
+}
