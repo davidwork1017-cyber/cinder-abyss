@@ -29,8 +29,8 @@
  ],
  "licence_audit": "组件许可证都不限制生成的音频、不禁止商用；游戏只分发生成的音频，不分发模型。致谢页注明用了 AI 生成的音乐。",
  "total_mb": {
-  "ogg": 10.75,
-  "m4a": 12.68
+  "ogg": 11.13,
+  "m4a": 13.16
  },
  "tracks": [
   {
@@ -639,6 +639,74 @@
     "lufs": -17,
     "true_peak_dbtp": -1.7,
     "hf_above_4k_pct": 1.96,
+    "encode": {
+     "ogg": "libopus 96k VBR",
+     "m4a": "aac 128k"
+    }
+   }
+  },
+  {
+   "track": "storm_boss",
+   "files": {
+    "storm_boss.ogg": "40ac90731164751b131126a18ea975883e339813cdfabb1376ae8fc42c95f5af",
+    "storm_boss.m4a": "b7ea5d7097022d8e7593e379770648c46c81041567bd5dd71f20187f13986035"
+   },
+   "source": {
+    "take": "storm_boss/take02",
+    "sha256": "ae8a2bf53022e3c3e9e51f00876ecce2046ddc26fedfd1711ff17f842ce6af58",
+    "review_repo_rev": "703e8b9"
+   },
+   "generation": {
+    "model": "ACE-Step 1.5 turbo (AIO, ComfyUI repack)",
+    "checkpoint": "ace_step_1.5_turbo_aio.safetensors",
+    "checkpoint_source": "huggingface.co/Comfy-Org/ACE-Step-1.5 @ 371bb1680f8c88d8c1083f6ffb6330d3d55bff76",
+    "checkpoint_sha256": "67b0f43aa5c51c840bd0228e6a935d8ff416ec87e5df2fc0637da17a561252bc",
+    "workflow": "ComfyUI v0.43.0 built-in nodes only: CheckpointLoaderSimple, TextEncodeAceStepAudio1.5, ModelSamplingAuraFlow, EmptyAceStep1.5LatentAudio, ConditioningZeroOut, KSampler, VAEDecodeAudio, AudioAdjustVolume, SaveAudio",
+    "prompt": "instrumental dark fantasy game boss battle music, 144 BPM, 4/4 time, G phrygian dominant, grand and relentless, driving steady four-on-the-floor low drums, tight rhythm, locked tempo, string-led, a strong tight kick drum and a low taiko pulse on every beat, driving low string ostinato in steady eighth notes on G, cellos and basses, low brass accents, centred firmly on the root note G with a constant low G drone, low register only, dark and warm, muffled heavy low end, no high strings, no bright brass, no high percussion, darker and heavier than the regular fight music, steady relentless pulse that never stops, mid-focused mix that leaves room for sound effects, no cymbal wash, no bright hi-hats, not dense, no intro build, no fade in, no fade out, no ending, no pauses, no silence, no breaks, no stops, no vocals, no lead singer, original composition",
+    "lyrics": "[Instrumental]",
+    "seed": 32141,
+    "steps": 8,
+    "cfg": 1,
+    "sampler": "euler",
+    "scheduler": "simple",
+    "model_sampling": "AuraFlow shift 3",
+    "text_encoder_settings": {
+     "cfg_scale": 2,
+     "temperature": 0.7,
+     "top_p": 0.9,
+     "top_k": 0,
+     "min_p": 0,
+     "generate_audio_codes": true,
+     "language": "en"
+    },
+    "duration_requested_s": 100,
+    "bpm": 144,
+    "key": "G phrygian dominant",
+    "meter": "4/4",
+    "date": "2026-12-03",
+    "gain_db_before_save": -6
+   },
+   "processing": {
+    "tool": "tools/music/build.mjs",
+    "ffmpeg": "n8.1.3-1018-g945159fc5b-20261130",
+    "libopus": "libopus unknown",
+    "tempo": {
+     "measured": 144,
+     "errPct": 0,
+     "wobbleMs": 1
+    },
+    "loop": {
+     "start_s": 37.4786,
+     "bars": 16,
+     "frames": 1280000,
+     "fold_frames": 20000
+    },
+    "cut": null,
+    "gain_db": 2.6,
+    "limiter_db": 0,
+    "lufs": -16.9,
+    "true_peak_dbtp": -2.8,
+    "hf_above_4k_pct": 1.11,
     "encode": {
      "ogg": "libopus 96k VBR",
      "m4a": "aac 128k"
