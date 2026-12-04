@@ -93,6 +93,30 @@ export function pageInit() {
     if (G.touch && G.touch.on) c.click();
     else G.ui.tipAt(c);
   };
+  // 第 2 列火车·技能画面的存档状态（只改内存里的 G.save）：学会几样技能并到刻式等级、选一个刻式、几颗辅助宝石（镶一颗）、两颗无铭宝石
+  window.__sk = () => {
+    if (G.holdSave) G.holdSave(true); // 不写进存档：下一种语言重载后读到的还是原来那个 7 级角色（HUD 两边才可比）
+    const S = G.save;
+    S.level = Math.max(S.level || 1, 20);
+    const ids = ['ember', 'nova', 'thrall', 'arc', 'molten', 'blackflame', 'leapshot', 'snare'].filter((id) => G.SKILLS[id]);
+    for (const id of ids) {
+      S.skills[id] = Math.max(S.skills[id] || 0, G.VARIANT_LVL || 10);
+      if (!S.sockets[id]) S.sockets[id] = [null, null, null];
+    }
+    S.variants = S.variants || {};
+    S.variants.nova = 'a';
+    for (const id of ['multi', 'lasting', 'breach', 'fork', 'cull', 'convert', 'swell']) if (G.SUPPORTS[id] && !S.supports.includes(id)) S.supports.push(id);
+    if (!S.sockets.nova.includes('swell')) S.sockets.nova[0] = 'swell';
+    S.bar[2] = 'nova';
+    S.blankGems = [12, 6];
+    if (G.ui.hideTip) G.ui.hideTip();
+  };
+  // 技能页里选中一个技能（桌面是中间那栏，触屏打开卡片）
+  window.__skSel = (id) => {
+    const b = document.querySelector('#panel [data-act="sk-sel"][data-skill="' + id + '"]');
+    if (b) b.click();
+  };
+  window.__tip = (sel) => G.ui.tipAt(document.querySelector(sel));
 }
 
 // 第 1 列火车的画面。go：进到这个画面（page.evaluate 里跑）；roots / head：给 uiLayoutCheck 的范围；touch：只在触屏跑
@@ -134,12 +158,22 @@ export const SCREENS = [
     }
   } },
   { id: 'help', roots: '#panel-win', head: '#panel-head', go: () => { __lr(true); G.ui.open('help'); } },
+  // 第 2 列火车·技能：技能页（选中带刻式的霜环）、辅助宝石选择、触屏的辅助 / 学习两页、刻式 / 辅助 / 武器技提示、天赋盘和节点提示、职业选择
+  { id: 'skills', roots: '#panel-win, #panel .ui-pop, #tip', head: '#panel-head', go: () => { __lr(true); __sk(); G.ui.open('skills'); __skSel('nova'); } },
+  { id: 'skills-pick', roots: '#panel-win, #panel .ui-pop, #tip', head: '#panel-head', go: () => { __lr(true); __sk(); G.ui.open('skills'); __skSel('nova'); document.querySelector('#panel [data-act="socket"][data-skill="nova"]:not(.full)').click(); } },
+  { id: 'skills-sup', touch: true, roots: '#panel-win, #panel .ui-pop, #tip', head: '#panel-head', go: () => { __lr(true); __sk(); G.ui.open('skills'); document.querySelector('#panel [data-act="sub"][data-sub="sup"]').click(); } },
+  { id: 'skills-learn', touch: true, roots: '#panel-win, #panel .ui-pop, #tip', head: '#panel-head', go: () => { __lr(true); __sk(); G.ui.open('skills'); document.querySelector('#panel [data-act="sub"][data-sub="learn"]').click(); } },
+  { id: 'skills-basic', roots: '#panel-win, #panel .ui-pop, #tip', head: '#panel-head', go: () => { __lr(true); __sk(); G.ui.open('skills'); __skSel(G.BASIC_CARD || 'wbasic'); } },
+  { id: 'tip-variant', desk: true, roots: '#panel-win, #panel .ui-pop, #tip', head: '#panel-head', go: () => { __lr(true); __sk(); G.ui.open('skills'); __skSel('nova'); __tip('#panel [data-tip^="var:nova.b"]'); } },
+  { id: 'tip-support', desk: true, roots: '#panel-win, #panel .ui-pop, #tip', head: '#panel-head', go: () => { __lr(true); __sk(); G.ui.open('skills'); __skSel('nova'); __tip('#panel [data-tip^="sock:"]'); } },
+  { id: 'tip-wskill', desk: true, roots: '#panel-win, #panel .ui-pop, #tip', head: '#panel-head', go: () => { __lr(true); __sk(); G.ui.open('skills'); __tip('#panel [data-tip^="wsk:"]'); } },
+  { id: 'tree', roots: '#panel-win, #panel .ui-pop, #tip', head: '#panel-head', go: () => { __lr(true); __sk(); G.ui.open('tree'); } },
+  { id: 'tree-node', roots: '#panel-win, #panel .ui-pop, #tip', head: '#panel-head', go: () => { __lr(true); __sk(); G.ui.open('tree'); const n = document.querySelector('#panel .tn.avail[data-tip^="node:"]') || document.querySelector('#panel [data-tip^="node:"]'); if (G.touch && G.touch.on) n.dispatchEvent(new MouseEvent('click', { bubbles: true })); else G.ui.tipAt(n); } },
+  { id: 'class-pick', roots: '#title', head: '#title .m-head', go: () => { __lr(); G.ui.showTitle(true); G.ui.openClass('pick'); } },
 ];
 // zh-snapshot 另外比的面板（第 2、3 列火车的内容，中文一样也要逐字不变）
 export const MORE_SCREENS = [
-  // stash / char 进了上面的 SCREENS（列车 2，物品）
-  { id: 'skills', go: () => { __lr(true); G.ui.open('skills'); } },
-  { id: 'tree', go: () => { __lr(true); G.ui.open('tree'); } },
+  // stash / char（列车 2 物品）和 skills / tree（列车 2 技能）进了上面的 SCREENS
   { id: 'map', go: () => { __lr(true); G.ui.open('map'); } },
 ];
 

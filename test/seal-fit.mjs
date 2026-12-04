@@ -39,6 +39,44 @@ export function panelSettled() {
   return same;
 }
 
+// 同一件事，但在页面里自己等，不靠 waitForFunction 的 rAF 轮询：
+// 上面那个判断要连着两帧都量到同一个位置才算停，而 waitForFunction 默认一帧轮一次；机器忙时 WebKit 一帧能到好几秒，
+// 10 秒里轮不到两次，面板其实早就停好了也会报「动画没走完」（2026-12-04 在满载的整轮 webkit 里真的报过一次，单独跑这一步从来不报）。
+// 这里改成等动画自己的 finished：动画真跑完才往下走，再跨一帧确认终态和位置不再变。超时时把还在播的动画和终态打出来。
+export async function panelSettle(ms) {
+  const limit = ms || 10000;
+  const t0 = Date.now();
+  const pw = document.getElementById('panel-win');
+  if (!pw) return { ok: false, why: '没有 #panel-win' };
+  const playing = () => pw.getAnimations().filter((a) => a.playState === 'running' || a.playState === 'pending');
+  const key = () => {
+    const r = (pw.querySelector('.seal-pick') || pw).getBoundingClientRect();
+    return [r.left, r.top, r.right, r.bottom].join(',');
+  };
+  const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
+  const left = () => limit - (Date.now() - t0);
+  while (left() > 0) {
+    const anims = playing();
+    if (anims.length) {
+      await Promise.race([
+        Promise.all(anims.map((a) => a.finished.catch(() => {}))),
+        new Promise((r) => setTimeout(r, Math.max(0, left()))),
+      ]);
+      if (left() <= 0) break;
+    }
+    const k1 = key();
+    await frame();
+    const cs = getComputedStyle(pw);
+    if (playing().length || cs.transform !== 'none' || cs.opacity !== '1') continue;
+    if (key() === k1) return { ok: true, ms: Date.now() - t0 };
+  }
+  const cs = getComputedStyle(pw);
+  const a = pw
+    .getAnimations()
+    .map((x) => (x.animationName || x.transitionProperty || '?') + ':' + x.playState + '@' + Math.round(x.currentTime || 0) + 'ms');
+  return { ok: false, why: '动画 [' + a.join(' ') + '] transform ' + cs.transform + ' opacity ' + cs.opacity };
+}
+
 // 打开着的择印面板：
 //   - 印这一排（.sp-cards）和外层（.sp-box）都不用滚（scrollHeight ≤ clientHeight + 1）；
 //   - 每张卡里每一项（词缀、加成、危险度条、烛芯、可掉）都在卡片框里，卡片整个在可见区里（面板盒子和画面高以内）；

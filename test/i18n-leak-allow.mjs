@@ -14,14 +14,7 @@ export const ALLOW = [
   // 异兆是随机刷的：哪次开局旁边有一个才会出现，扫描说「没出现」时别删这两条
   { m: /^dom:(守隙|缚匣|祈坛|试锋|拾烬客|残影|镜影|落烬|游荡者|坚守|疾风|坚壁|丰饶|渊涌)$/, why: '列车 3：异兆 / 祈坛名（走近时的互动提示）' },
   { m: /^dom:走近(即可获得一种增益|按 F 交易|崩开锁链（会惊醒匣卫）)$/, why: '列车 3：异兆的互动提示' },
-  // 第 2 列火车：物品、通货、职业、武器
-  { m: /^dom:(猎弓|刃|战锤|太刀|双匕|长杖|短杖|魂幡|提灯|鹰眼长弓|追猎弓|符文弓|冰弓|机炮|喷枪|左轮)$/, screens: ['title'], why: '列车 2：「继续游戏」那行的武器类型' },
-  // 物品画面（列车 2 lang-items）里嵌着的、别的火车的名字：lang-skills 合进来后这几条该消失（扫描会列出来），谁后合谁删
-  { m: /^dom:(?:(?:Common|Magic|Rare|Emberforged|Abyss Pact) · (?:Weapon · )?)?(?:猎弓|刃|战锤|太刀|双匕|长杖|短杖|魂幡|提灯|鹰眼长弓|追猎弓|符文弓|冰弓|霜弓|机炮|喷枪|左轮)(?: · Lv \d+)?$/, screens: ['item-long', 'item-rare', 'item-unique', 'item-relic', 'trader', 'trader-gamble', 'trader-card', 'codex', 'stash', 'bag'], why: '列车 2 lang-skills：物品卡 / 货架 / 图鉴上的武器类型（WTYPE_NAME）' },
-  { m: /^dom:Class: (?:烬卫|夜猎|引星人|掌灯人|炉匠)(?: · (?:烬卫|夜猎|引星人|掌灯人|炉匠))*(?: can't equip it)?$/, why: '列车 2 lang-skills：物品卡上的职业名' },
-  { m: /^dom:(?:万矢|影刺|千刃归烬|瞬断|from [㐀-鿿]+ to [㐀-鿿]+|“[㐀-鿿]+” → “[㐀-鿿]+”|[㐀-鿿]+ DPS|Replaces this weapon type's Weapon Skill, [㐀-鿿]+)$/, screens: ['item-long', 'item-rare', 'item-unique', 'item-relic'], why: '列车 2 lang-skills：武器卡上的武器技 / 普攻名（SKILLS）' },
-  { m: /^dom:(?:Skill|Assist) Gem · [㐀-鿿]+$/, screens: ['trader', 'trader-card'], why: '列车 2 lang-skills：货架上的技能 / 辅助宝石名' },
+  // 物品画面（列车 2 lang-items）里嵌着的、列车 3 的名字
   { m: /^dom:· (?:[㐀-鿿]+ \(Cycle 1\+\)|Omen: [^;]+)(?: · shares drops and pity with [^;]+)?(?:; can also drop from [㐀-鿿]+ under a Searing Seal)?$/, screens: ['codex'], why: '列车 3：图鉴里的首领名（BOSSES）' },
   { m: /^dom:(背包里有装备：按|右键|或拖到装备栏穿上。|表示比身上的强)$/, screens: ['hud', 'death', 'touch-hint', 'savebar'], why: '列车 3：新手提示（背包里有更好的装备，物品画面放进去的）' },
-  { m: /^dom:(烬卫|夜猎|引星人|掌灯人|炉匠) · Lv \d+$/, screens: ['title-chars'], why: '列车 2：角色卡上的职业名' },
 ];

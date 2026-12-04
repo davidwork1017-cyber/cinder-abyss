@@ -1628,7 +1628,7 @@
     // 破障（enemy-resist；这一组的第 5 颗，跟着敌人抗性一起上线）：元素伤害穿透敌人的元素抗性（见 G.ENEMY_RES），
     // 可以压到负数。镶在召唤技能上作用于召唤物的每一击
     breach: { name: '破障', req: null, cost: 1.15, eff: { pen: 25 }, desc: '元素伤害穿透 25% 抗性',
-      alt: '每个区的敌人抗本区的元素 ' + G.ENEMY_RES.mob + '%（首领也是）。穿透能把抗性压到负数（最低 −' + Math.abs(G.ENEMY_RES.floor) + '%），对不抗的敌人也是 +25%。物理、混沌不受影响。' },
+      alt: G.TF('每个区的敌人抗本区的元素 {res}%（首领也是）。穿透能把抗性压到负数（最低 −{floor}%），对不抗的敌人也是 +25%。物理、混沌不受影响。', { res: G.ENEMY_RES.mob, floor: Math.abs(G.ENEMY_RES.floor) }) },
     // 开刃（skill-expand）：物理技能 / 物理召唤物的每一击附带一层流血（该击物理伤害的 bleed%，规则见 G.BLEED）。光环镶不上
     serrate: { name: '开刃', req: ['phys'], no: ['aura'], cost: 1.15, eff: { bleed: 30 }, desc: '物理命中附带流血：4 秒内再造成这一击物理伤害的 30%',
       alt: '和放血共用每个敌人 6 层的上限，满了顶掉最弱的一层。出手慢、单下重的技能收益最大。' },
@@ -1648,9 +1648,9 @@
   {
     // 绵延的说明：按 eff 和雷桩 / 环刃的上限拼，改数值时跟着变
     const L = G.SUPPORTS.lasting, e = L.eff, VA = G.VARIANTS;
-    L.desc = '持续时间 +' + e.dur + '%；有数量上限的效果上限 +' + e.cap;
-    L.alt = '黑洞、黑旋风、雷塔、雷桩、环刃、焰田的火地、坠凌的冰凌雨存在得更久，伤害跳数随之增加；黑旋风吸附得更久，每次施放对吸附住的敌人的跳数上限也按比例提高。雷桩最多 ' +
-      (VA.arc.a.set.pylon.max + e.cap) + ' 根、环刃最多 ' + (VA.blade.b.set.orbit.max + e.cap) + ' 把。冷却、增益、控制和异常的时间不变。';
+    L.desc = G.TF('持续时间 +{dur}%；有数量上限的效果上限 +{cap}', { dur: e.dur, cap: e.cap });
+    L.alt = G.TF('黑洞、黑旋风、雷塔、雷桩、环刃、焰田的火地、坠凌的冰凌雨存在得更久，伤害跳数随之增加；黑旋风吸附得更久，每次施放对吸附住的敌人的跳数上限也按比例提高。雷桩最多 {py} 根、环刃最多 {orb} 把。冷却、增益、控制和异常的时间不变。', { py: VA.arc.a.set.pylon.max + e.cap, orb: VA.blade.b.set.orbit.max + e.cap });
+
   }
 
   // ---------- 属性显示 ----------
@@ -2016,7 +2016,7 @@
       lore: '扔出去的总会回来。',
     },
     zhuixing: {
-      name: '陨织袍', slot: 'body', base: 0, src: 'seal', mechName: '星雨',
+      name: '陨织袍', slot: 'body', base: 0, src: 'seal', sealOnly: true, mechName: '星雨',
       lines: [{ id: 'life', k: [1.0, 1.4] }, { id: 'resFire', k: [1.2, 1.6] }, { id: 'lifeRegen', k: [1.0, 1.3] }],
       lore: '下摆缀满了星星。',
     },
@@ -2048,8 +2048,34 @@
       lore: '个头小，分量重。',
     },
     yuanfu: {
-      name: '渊缚链', slot: 'gloves', base: 0, src: 'seal', mechName: '锁链',
+      name: '渊缚链', slot: 'gloves', base: 0, src: 'seal', sealOnly: true, mechName: '锁链',
       lines: [{ id: 'addChaos', k: [1.2, 1.6] }, { id: 'bindAil', k: [1.2, 1.6] }, { id: 'life', k: [1.0, 1.3] }],
+    },
+    // 烈印专属（seal-relics）：每个区域首领一件，只在烈印下从它的烈印组里掉（sealOnly）
+    rongzhang: {
+      name: '熔掌', slot: 'gloves', base: 0, src: 'seal', sealOnly: true, mechName: '渣火',
+      lines: [{ id: 'incPhys', k: [1.0, 1.4] }, { id: 'life', k: [0.9, 1.2] }, { id: 'resFire', k: [1.0, 1.3] }],
+      lore: '指缝里卡着熔渣。',
+    },
+    shuangxiao: {
+      name: '霜绡', slot: 'body', base: 0, src: 'seal', sealOnly: true, mechName: '冰梭',
+      lines: [{ id: 'life', k: [1.0, 1.4] }, { id: 'incCold', k: [1.0, 1.3] }, { id: 'resCold', k: [1.2, 1.6] }],
+      lore: '织得太密，透不进风。',
+    },
+    silei: {
+      name: '司雷盔', slot: 'helm', base: 0, src: 'seal', sealOnly: true, mechName: '传雷',
+      lines: [{ id: 'incLight', k: [1.0, 1.4] }, { id: 'life', k: [0.9, 1.2] }, { id: 'resLight', k: [1.0, 1.3] }],
+      lore: '盔缝里一直噼啪作响。',
+    },
+    yuanlun: {
+      name: '渊轮', slot: 'ring', base: 0, src: 'seal', sealOnly: true, mechName: '轮转',
+      lines: [{ id: 'speed', k: [0.9, 1.2] }, { id: 'mana', k: [1.0, 1.3] }, { id: 'manaRegen', k: [1.0, 1.3] }],
+      lore: '转一圈，换一副面孔。',
+    },
+    chenxing: {
+      name: '沉星', slot: 'boots', base: 0, src: 'seal', sealOnly: true, mechName: '坍引',
+      lines: [{ id: 'moveSpeed', k: [0.9, 1.2] }, { id: 'life', k: [1.0, 1.3] }, { id: 'armour', k: [1.0, 1.3] }],
+      lore: '每走一步，地往下陷一点。',
     },
     // 巅峰专属（只有熄烛者掉，D5）：不进 G.RELIC_IDS（随机掉落、拾烬客都不出），图鉴另列在普通渊契后面（G.RELIC_CODEX）
     xizhu: {
@@ -2070,13 +2096,16 @@
   G.RELIC_IDS = Object.keys(G.RELICS).filter((id) => !G.RELICS[id].pinnacle);
   G.RELIC_PINNACLE = Object.keys(G.RELICS).filter((id) => G.RELICS[id].pinnacle);
   G.RELIC_CODEX = G.RELIC_IDS.concat(G.RELIC_PINNACLE); // 图鉴、图标按这个列表（巅峰专属排在最后）
+  // sealOnly：只在烈印下从首领的烈印组里掉（G.relicSealDrop）。拾烬客的货架、熄烛者顺带的普通渊契都只从 RELIC_OPEN 里挑
+  G.RELIC_OPEN = G.RELIC_IDS.filter((id) => !G.RELICS[id].sealOnly);
   // 掉落来源：src 是各来源的总开关（boss 现在开；enc 异兆、seal 烈印等 D4 / D3 上线再开；trader 拾烬客的货架随 D4）。
   // boss：每个区域首领一件、和烬铸分开掷，几率和保底跟烬铸（G.UNIQUE_DROP）一样：层级 1 为 chance[1]（15%）、层级 2 起 chance[2]（25%），
   //   烈印（W ≥ 6）再 × sealMul、最终几率不超过 sealCap（35%）；连续 pity（2）次没掉，下一次必掉（按渊契 id 计）
   // enc：异兆成功才掷（层级 ≥ 1，15%、保底 3）；trader：拾烬客货架（层级 ≥ 2）摆一件的几率
   // seal：烈印（W ≥ minW）下击杀区域首领再掷一次（10%、保底 3，5 个首领共用 'seal' 这一份保底）。掉哪件看 pool[首领]（G.relicSealPick）：
-  //   每个首领一组，含它自己那一件（再给一次机会）和两件异兆渊契 / 一件烈印专属；图鉴里这组还有没拾到的就在没拾到的里平均挑，都拾到过就整组平均挑。
-  //   陨织袍只出在衔星巨兽、渊缚链只出在烬渊之主（都只在烈印下）；pool 里没有的首领（熄烛者等）不掷、也不计保底
+  //   每个首领一组，含它自己那一件（再给一次机会）、异兆渊契和烈印专属（sealOnly）；图鉴里这组还有没拾到的就在没拾到的里平均挑，都拾到过就整组平均挑。
+  //   烈印专属只在烈印下、只从自己的首领掉：熔掌 巨像、司雷盔 监察者、霜绡 霜织者、渊缚链 / 渊轮 烬渊之主、陨织袍 / 沉星 衔星巨兽；
+  //   pool 里没有的首领（熄烛者等）不掷、也不计保底
   // 旧存档里攒下的保底计数读档时截到新的 pity（见 game.js 的 sanitize），超过的下一次就必掉
   G.RELIC_DROP = {
     src: { boss: true, enc: false, seal: false, trader: false },
@@ -2085,11 +2114,11 @@
     seal: {
       chance: 0.1, pity: 3, minW: 6,
       pool: {
-        golem: ['panzhong', 'duanyue', 'yibian'],
-        warden: ['nuchao', 'dianqiao', 'qianmu'],
-        weaver: ['huixuan', 'tongshang', 'zhaohun'],
-        lord: ['haiwang', 'yuanfu'],
-        behemoth: ['yinli', 'zhuixing'],
+        golem: ['panzhong', 'duanyue', 'yibian', 'rongzhang'],
+        warden: ['nuchao', 'dianqiao', 'qianmu', 'silei'],
+        weaver: ['huixuan', 'tongshang', 'zhaohun', 'shuangxiao'],
+        lord: ['haiwang', 'yuanfu', 'yuanlun'],
+        behemoth: ['yinli', 'zhuixing', 'chenxing'],
       },
     },
     trader: { chance: 0.06, minTier: 2 },
@@ -2122,6 +2151,13 @@
   // 随影 zhaohun：翻滚 delay 秒后召唤物闪到你落点周围、各砸一下（半径 r，各自一击 × mult，守像 × multBig）；翻滚冷却 × (1 + rollCd)
   // 蓄潮 nuchao / 星雨 zhuixing / 电桥 dianqiao / 独骸 haiwang / 随核 yinli：改成了技能的渊式（数值在 G.VARIANTS 各技能的 c 里）
   // 锁链 yuanfu：同一时刻处于渊缚的敌人连成一串（最多 max 个），其中一个受到你的伤害，其余每个分到 share
+  // 渣火 rongzhang：你和召唤物每一击的物理伤害 × conv 也灌进火焰异常值（并计入爆燃的平均每击）；伤害类型不变；爆燃的击退 × kb
+  // 冰梭 shuangxiao：冻结中的敌人死亡时（死亡异常那一代），射出 n 枚冰梭打 r 米内最近的 n 个不同的敌人，每枚 = 死者最大生命 × k 的冰霜伤害
+  //   （会累积冰霜异常值；代数和死亡异常同一套，最多 BUILDUP.deathGen 代）；打首领每枚最多首领最大生命 × bossCap
+  // 传雷 silei：感电放电弧时多 extra 道，没感电的敌人排在前面，每道再给目标灌满条 fill 的闪电异常值
+  // 轮转 yuanlun：这一轮（上次吃满层以来）头一次用的技能攒 1 层（最多 max；同一个再用不攒，两个技能来回换攒不满）；满层后下一个技能（不是普攻、召唤、装填）伤害 × (1 + more)，
+  //   持续施放的技能在 hold 秒内都算；然后清零
+  // 坍引 chenxing：命中的击退改成往回拉，距离 × k（异常触发往爆心、× procK）；同一个敌人每 gap 秒拉一次，中间的命中照常推开；最近拉到出手者（你 / 召唤物）身前 min 米（按目标的边缘算）
   // 暗域 xizhu（巅峰，熄烛冠）：你身周 r 米、每个召唤物身周 mr 米是暗域。域内的敌人造成的伤害 × (1 − weak)（首领 weakBoss，熄烛者不吃）；
   //   暗域增伤（专属词缀 darkDmg）：你的伤害对所有敌人 × (1 + darkDmg%)；召唤物的伤害对域内的敌人 × (1 + darkDmg% × mk)（召唤流吃不到暴击行，按 mk 倍补上）；
   //   far 米外的怪不会因为距离醒来；已醒的怪在 far 米外 lose 秒看不到你就失去目标、回原地（首领不吃）；还没被发现（没醒）时你的第一击必定暴击；
@@ -2138,6 +2174,11 @@
     tongshang: { share: 0.3, r: 10, life: 25, heal: 0.08 },
     zhaohun: { delay: 0.15, r: 1.6, mult: 1.5, multBig: 1.0, rollCd: 0.15 },
     yuanfu: { max: 6, share: 0.2 },
+    rongzhang: { conv: 0.5, kb: 0.5, icd: 1.5 },
+    shuangxiao: { n: 3, r: 8, k: 0.2, bossCap: 0.05 },
+    silei: { extra: 1, fill: 0.3 },
+    yuanlun: { max: 3, more: 0.7, hold: 1.5 },
+    chenxing: { k: 0.7, min: 1.5, gap: 0.5, procK: 0.35 },
     xizhu: { r: 8, mr: 2.5, weak: 0.2, weakBoss: 0.1, mk: 1.25, far: 9, lose: 3, lamp: 0.4, fogMin: 14 },
     shuangsheng: { k: 0.6, delay: 0.2, fx: 0.32 }, // fx：脚下双月的亮度（1 = 暖金原色）；0.32 时压在怪群脚边、怪的亮面只高 1–2 个点（灰度同帧对照）
   };
@@ -2174,6 +2215,17 @@
     R.huixuan.mechAlt = G.TF('弓和左轮的普攻也会折返，回程伤害 {back}、射程缩短 {range}（机炮、会爆炸的箭、万矢分出的箭除外）。', { back: pc(d.back), range: pc(1 - d.range) }) + R.huixuan.mechAlt;
     R.yuanfu.mechDesc = G.TF('渊缚中的敌人连成一串（最多 {max} 个）：其中一个受你伤害时，其余各分到 {share}。', { max: u.max, share: pc(u.share) });
     R.yuanfu.mechAlt = G.T('分到的伤害不暴击、不触发命中效果、不累积异常值、不带黑焰。渊缚结束即断开。首领不会被渊缚。');
+    const rz = M.rongzhang, sx = M.shuangxiao, sl = M.silei, yl = M.yuanlun, cx = M.chenxing;
+    R.rongzhang.mechDesc = G.TF('物理伤害也累积火焰异常值（按 {conv}），能打出爆燃。', { conv: pc(rz.conv) });
+    R.rongzhang.mechAlt = G.TF('你和召唤物都算。伤害类型不变，物理照样吃物理加成；爆燃的伤害按灌进去的量算，戴着时爆燃炸开的力道减半（熔渣黏住）；同一个敌人爆燃后 {icd} 秒内不再灌。戴着异变时灌进混相条。', { icd: rz.icd });
+    R.shuangxiao.mechDesc = G.TF('冻住的敌人死时碎成 {n} 枚冰梭，各打死者生命的 {k}。', { n: sx.n, k: pc(sx.k) });
+    R.shuangxiao.mechAlt = G.TF('冰梭射向 {r} 米内最近的 {n} 个敌人（一个一枚），是冰霜伤害，会累积冰霜异常值，能再冻住别的敌人；连锁最多 {gen} 代。不暴击、不触发命中效果。打首领每枚最多它最大生命的 {cap}。首领不会被冻结。', { r: sx.r, n: sx.n, gen: G.BUILDUP.deathGen, cap: pc(sx.bossCap) });
+    R.silei.mechDesc = G.TF('感电的电弧多 {extra} 道，先找没感电的，每道灌 {fill} 闪电异常值。', { extra: sl.extra, fill: pc(sl.fill) });
+    R.silei.mechAlt = G.TF('电弧伤害不变（这一击的 {bolt}）。正在感电的敌人不再累积。', { bolt: pc(G.BUILDUP.bolt) });
+    R.yuanlun.mechDesc = G.TF('轮着用 {max} 种技能攒满层，下一个技能伤害 +{more}。', { max: yl.max, more: pc(yl.more) });
+    R.yuanlun.mechAlt = G.TF('每轮里头一次用的技能攒 1 层，同一个再用不攒（只两个技能来回换攒不满）。普攻、武器技都算一种；召唤、装填只攒层，不吃满层，普攻也不吃；光环不算。持续施放的技能前 {hold} 秒都加。满层留到用掉为止。', { hold: yl.hold });
+    R.chenxing.mechDesc = G.TF('命中把敌人往回拉（原击退的 {k}），每 {gap} 秒一次。', { k: pc(cx.k), gap: cx.gap });
+    R.chenxing.mechAlt = G.TF('近战和投射物往你这边拉，召唤物往它自己那边拉，爆炸往爆心拉（力道按 {procK}）；最近拉到出手者身前 {min} 米。同一个敌人拉过之后 {gap} 秒内的命中照常推开。首领本来就推不动。', { procK: pc(cx.procK), min: cx.min, gap: cx.gap });
     const x = M.xizhu, s2 = M.shuangsheng;
     R.xizhu.mechDesc = G.TF('身周 {r} 米是暗域：域内敌人伤害降低 {weak}。暗域增伤：你的伤害对所有敌人生效；召唤物打域内敌人时，这份增伤按 {mk} 算。', { r: x.r, weak: pc(x.weak), mk: pc(x.mk) });
     R.xizhu.mechAlt = G.TF('召唤物身周 {mr} 米也算暗域。首领在域内只降低 {wb}，熄烛者不受影响。{far} 米外的怪不会因距离醒来；已醒的怪在 {far} 米外连续 {lose} 秒看不到你就失去目标（首领不会）。对没发现你的敌人第一击必定暴击。身边的亮光半径缩小 {lamp}。',

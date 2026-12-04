@@ -358,7 +358,6 @@
     '词缀数值已重铸': 'Affix values rerolled',
 
     // ---------- 换装评估（verdict）----------
-    '无': 'none',
     '右键秒伤': 'RMB DPS',
     '{name} 秒伤': '{name} DPS',
     '武器技 {name} 秒伤': 'Weapon Skill {name} DPS',
@@ -391,7 +390,6 @@
     '已锁定 · Ctrl+点击解锁': 'Locked · Ctrl+click to unlock',
     '{r}武器无法改造': "{r} weapons can't be crafted",
     '物理伤害': 'Physical damage',
-    '每秒攻击': 'Attacks per second',
     '武器秒伤': 'Weapon DPS',
     '施法武器：武器伤害低，法术与召唤不看它': "Caster weapon: low weapon damage; spells and minions don't use it",
     '箭头是与身上那把（秒伤 {dps}）相比': 'Arrows compare with your equipped weapon ({dps} DPS)',
@@ -611,7 +609,6 @@
     '还没学会': 'Not learned yet',
     '。这个职业用不上': ". Your class can't use it",
     '魔力消耗 ×{k}': 'Mana cost ×{k}',
-    ' · 适用：{scope}': ' · Works with: {scope}',
     '技能宝石': 'Skill Gem',
     '辅助宝石': 'Assist Gem',
     '<div class="trd-cost"><span>卖出得到</span>': '<div class="trd-cost"><span>Sells for</span>',
@@ -692,6 +689,37 @@
     '" data-act="sub" data-sub="codex">图鉴</button>': '" data-act="sub" data-sub="codex">Codex</button>',
     '等级 {n}': 'Level {n}',
     '拾到过的记录所有角色共用': 'Finds are shared by all characters',
+
+    // ---------- 烈印专属渊契（seal-relics）：每个区域首领一件 ----------
+    '熔掌@@relic': 'Slaghand',
+    '霜绡@@relic': 'Frostgauze',
+    '司雷盔@@relic': 'Stormkeeper Helm',
+    '渊轮@@relic': 'Abyss Wheel',
+    '沉星@@relic': 'Starsink',
+    '渣火': 'Slagfire',
+    '冰梭': 'Ice Darts',
+    '传雷': 'Arc Relay',
+    '轮转': 'Rotation',
+    '坍引': 'Inward Pull',
+    '指缝里卡着熔渣。': 'Slag is still stuck between the fingers.',
+    '织得太密，透不进风。': 'Woven so tight no wind gets through.',
+    '盔缝里一直噼啪作响。': 'The seams never stop crackling.',
+    '转一圈，换一副面孔。': 'One turn, another face.',
+    '每走一步，地往下陷一点。': 'With every step, the ground sinks a little.',
+    '物理伤害也累积火焰异常值（按 {conv}），能打出爆燃。': 'Physical damage also adds Fire buildup ({conv} of it), so it can Combust.',
+    '你和召唤物都算。伤害类型不变，物理照样吃物理加成；爆燃的伤害按灌进去的量算，戴着时爆燃炸开的力道减半（熔渣黏住）；同一个敌人爆燃后 {icd} 秒内不再灌。戴着异变时灌进混相条。':
+      "Works for you and your minions. The damage type doesn't change, so Physical still uses Physical bonuses. Combust damage follows the buildup put in, and while worn Combust blasts push half as hard (the slag sticks). After an enemy Combusts it gets no more for {icd} s. With Aberrance worn it fills the Fusion bar.",
+    '冻住的敌人死时碎成 {n} 枚冰梭，各打死者生命的 {k}。': "Frozen enemies shatter into {n} Ice Darts on death, each dealing {k} of the dead enemy's Life.",
+    '冰梭射向 {r} 米内最近的 {n} 个敌人（一个一枚），是冰霜伤害，会累积冰霜异常值，能再冻住别的敌人；连锁最多 {gen} 代。不暴击、不触发命中效果。打首领每枚最多它最大生命的 {cap}。首领不会被冻结。':
+      "Ice Darts fly at the {n} nearest enemies within {r} m (one each). They deal Frost damage and add Frost buildup, so they can Freeze other enemies; chains go up to {gen} links. They can't crit or trigger on-hit effects. Against a Boss each dart deals at most {cap} of its max Life. Bosses can't be Frozen.",
+    '感电的电弧多 {extra} 道，先找没感电的，每道灌 {fill} 闪电异常值。': 'Jolt sends {extra} more {extra|arc|arcs}, aiming at enemies not yet Jolted first; each adds {fill} Lightning buildup.',
+    '电弧伤害不变（这一击的 {bolt}）。正在感电的敌人不再累积。': 'Arc damage is unchanged ({bolt} of the hit). Enemies already Jolted gain no more buildup.',
+    '轮着用 {max} 种技能攒满层，下一个技能伤害 +{more}。': 'Use {max} different skills in turn to fill the stacks; your next skill deals +{more} damage.',
+    '每轮里头一次用的技能攒 1 层，同一个再用不攒（只两个技能来回换攒不满）。普攻、武器技都算一种；召唤、装填只攒层，不吃满层，普攻也不吃；光环不算。持续施放的技能前 {hold} 秒都加。满层留到用掉为止。':
+      "Each skill adds 1 stack the first time you use it in a round; using it again adds none (swapping between two skills never fills it). Basic Attacks and Weapon Skills count as one skill each. Summons and loads only add stacks and don't use full stacks, and neither do Basic Attacks; Auras don't count. Channelled skills get the bonus for their first {hold} s. Full stacks last until used.",
+    '命中把敌人往回拉（原击退的 {k}），每 {gap} 秒一次。': 'Hits pull enemies back toward you ({k} of the normal knockback), once every {gap} s.',
+    '近战和投射物往你这边拉，召唤物往它自己那边拉，爆炸往爆心拉（力道按 {procK}）；最近拉到出手者身前 {min} 米。同一个敌人拉过之后 {gap} 秒内的命中照常推开。首领本来就推不动。':
+      "Melee hits and projectiles pull toward you, minions toward themselves, and explosions toward the blast centre (at {procK} strength); enemies stop {min} m in front of the attacker. For {gap} s after a pull, hits on that enemy push it away as usual. Bosses can't be moved anyway.",
 
     // ---------- 属性写法（STAT_FMT；G.fmtStat 的英文规则：+{v} 写正负号，{v|x} 写成 ×1.XX、{v|x-} 写成 ×0.XX，−{v} 遇到负值翻成 +）----------
     '+{v} 最大生命': '+{v} max Life',
