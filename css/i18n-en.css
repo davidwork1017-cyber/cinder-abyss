@@ -45,3 +45,24 @@ html[lang='en'] #title .t-lang {
   html[lang='en'] #title .t-name { font-size: 32px; line-height: 1.02; max-width: 4.4em; }
 }
 html[lang='en'].t-rh500 #title .t-name { font-size: 32px; line-height: 1.02; max-width: 4.4em; }
+/* 物品（列车 2）：英文物品名长（最长的魔法名 50 来个字母，比如 Thunderstruck Shadowfeather Hunting Bow of the Leech）。
+   卡片头部的名字和类型折行，不用省略号截掉；头部是 min-height，会跟着长高 */
+html[lang='en'] .sh-name,
+html[lang='en'] .sh-kind {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+}
+html[lang='en'] .sh-name { line-height: 19px; }
+/* 属性表：英文标签比中文长，窄屏上把右边的数挤出去被截；标签可以折行，数不缩、不折。单行仍是 23 px 高 */
+html[lang='en'] .st-row {
+  white-space: normal;
+  line-height: 17px;
+  padding: 3px 0;
+  align-items: baseline;
+}
+html[lang='en'] .st-row b { flex: none; white-space: nowrap; }
+/* 物品卡片底部的按钮（触屏侧滑卡）：中文两个字一样宽、平分一行；英文词长短差很多（Salvage 比 Drop 宽一倍），按字的宽度分。
+   还放不下时 ui.js 把丢弃 / 锁定收进「⋯」（英文也看字有没有被截） */
+html[lang='en'] :is(.sheet.bg, .sheet.eqd, .sheet.st, .sheet.trd) .sh-acts .btn { flex: 1 1 auto; padding: 0 8px; }
+html[lang='en'] :is(.sheet.bg, .sheet.eqd, .sheet.st, .sheet.trd) .sh-acts .btn.primary { flex: 1.3 1 auto; }

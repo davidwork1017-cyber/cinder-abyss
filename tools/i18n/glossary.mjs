@@ -356,6 +356,14 @@ export const TERMS = [
   ["中文", ["中文"]],
   ["碰运气", ["Try Your Luck"]],
   ["画质", ["Graphics"]],
+  // —— items (train 2) ——
+  ["完美度", ["Roll quality", "roll"]],
+  ["保底", ["Pity"]],
+  ["图鉴", ["Codex"]],
+  ["货架", ["Wares"]],
+  ["双骨匕", ["Daggers"]],
+  ["鸦喙双匕", ["Daggers"]],
+  ["烬牙双刺", ["Daggers"]],
 ];
 // 不许出现在英文里的词（别的游戏的专有说法，Part 1「avoided」那一列）。i18n-check 发现就报错
 export const AVOID = [
