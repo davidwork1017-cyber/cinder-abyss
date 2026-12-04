@@ -12,7 +12,7 @@ import { uiLayoutCheck, uiBlankPoint, UI_SIZES, DESK_STYLE_SPEC, DESK_STYLE_MAIN
 import { TREE_STYLE_SPEC, TREE_STYLE_MAIN } from './ui-style-tree.mjs';
 import { comboPipProbe } from './combo-pips.mjs';
 import { msgFill, msgSettle, msgProbe, msgClear, msgJudge } from './msg-layout.mjs';
-import { sealWorst, sealFitProbe, panelSettled as panelAnimDone } from './seal-fit.mjs';
+import { sealWorst, sealFitProbe, panelSettle } from './seal-fit.mjs';
 
 const SAVE_KEY = 'cinder-abyss-save-v1';
 let G_CUR_N = 8, G_UQ_COLOR = '#ff9b3d', G_SOUL_INH = 1.5, G_SOUL_K = 0.2;
@@ -34881,7 +34881,8 @@ async function touchSteps() {
         if (!ok) bad.push(where + ' 择印面板没打开');
         else {
           await frames(2);
-          await until(panelAnimDone, null, 10000).catch(() => bad.push(where + ' 面板的打开动画 10 秒没走完'));
+          const st = await ev(panelSettle, 10000);
+          if (!st.ok) bad.push(where + ' 面板的打开动画 10 秒没走完（' + st.why + '）');
           const r = await ev(sealFitProbe);
           bad.push(...r.bad.map((x) => where + ' ' + x));
           if (tier === 3) out.push(where.replace(' 轮回 3', '') + ' ' + r.info);
