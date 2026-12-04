@@ -28,6 +28,28 @@ export function pageInit() {
     if (h) h.classList.remove('on');
     if (game && G.ui.titleOn()) G.ui.hideTitle();
     G.ui.close();
+    if (G.ui.coachPreview) G.ui.coachPreview(null);
+  };
+  // 第 3 列火车·故事：放开场故事并停在第 i 格（字幕全出、还没淡出）。story.js 按需载入，等它和这一格的图都到了（最多 10 秒）
+  window.__story = async (i) => {
+    // 上一个画面跳过的故事还在淡出（1 秒）：等它收完再放，不然 playStory 不接
+    for (let k = 0; k < 100 && G.ui.storyOn(); k++) await new Promise((r) => setTimeout(r, 50));
+    G.ui.playStory(null, { paused: true, silent: true, from: i });
+    for (let k = 0; k < 200 && !(G.story && G.story.active() && document.querySelector('#story.ready')); k++) await new Promise((r) => setTimeout(r, 50));
+    const p = G.story.info().panels[i];
+    G.story.seek(p.t0 + p.dur - 1);
+  };
+  // 帮助页的某个话题
+  window.__help = (t) => {
+    G.ui.open('help');
+    const b = document.querySelector('#panel [data-act="topic"][data-topic="' + t + '"]');
+    if (b) b.click();
+  };
+  // 某一页的 [?] 说明
+  window.__hint = (tab) => {
+    G.ui.open(tab);
+    const b = document.querySelector('#panel [data-act="hint"]');
+    if (b) b.click();
   };
   // 第 2 列火车·技能画面的存档状态（只改内存里的 G.save）：学会几样技能并到刻式等级、选一个刻式、几颗辅助宝石（镶一颗）、两颗无铭宝石
   window.__sk = () => {
@@ -84,6 +106,11 @@ export const SCREENS = [
   { id: 'tree', roots: '#panel-win, #panel .ui-pop, #tip', head: '#panel-head', go: () => { __lr(true); __sk(); G.ui.open('tree'); } },
   { id: 'tree-node', roots: '#panel-win, #panel .ui-pop, #tip', head: '#panel-head', go: () => { __lr(true); __sk(); G.ui.open('tree'); const n = document.querySelector('#panel .tn.avail[data-tip^="node:"]') || document.querySelector('#panel [data-tip^="node:"]'); if (G.touch && G.touch.on) n.dispatchEvent(new MouseEvent('click', { bubbles: true })); else G.ui.tipAt(n); } },
   { id: 'class-pick', roots: '#title', head: '#title .m-head', go: () => { __lr(); G.ui.showTitle(true); G.ui.openClass('pick'); } },
+  // 第 3 列火车·故事 / 帮助：帮助页每个话题、各页的 [?] 说明（leak：漏翻只看这一块，页面本身归别的火车）、新手提示卡、开场故事（放在最后：跳过后有 1 秒淡出）
+  ...['fight', 'combo', 'skill', 'weapon', 'tree', 'enc', 'mm', 'zone', 'gear', 'cur', 'credits'].map((t) => ({ id: 'help-' + t, roots: '#panel-win, #panel .ui-pop', head: '#panel-head', go: new Function('__lr(true); __help(' + JSON.stringify(t) + ');') })),
+  ...['help', 'inv', 'stash', 'skills', 'tree', 'char', 'map'].map((t) => ({ id: 'hint-' + t, leak: '#panel .ui-pop, #panel .pg-note.hint', roots: '#panel-win, #panel .ui-pop', head: '#panel-head', go: new Function('__lr(true); __hint(' + JSON.stringify(t) + ');') })),
+  { id: 'coach', snap: false, roots: '#coach', head: '#zone', go: () => { __lr(true); G.ui.coachPreview && G.ui.coachPreview('attack'); } },
+  ...[0, 2, 6].map((i) => ({ id: 'story-p' + (i + 1), roots: '#story', head: '#story .st-skip', go: new Function('return (async () => { __lr(true); await __story(' + i + '); })();') })),
 ];
 // zh-snapshot 另外比的面板（第 2、3 列火车的内容，中文一样也要逐字不变）
 export const MORE_SCREENS = [

@@ -1623,7 +1623,7 @@
     const W = G.world, seq = e.seq, S = snState();
     e.phase = ph;
     e.lastPattern = null;
-    W.text(e.x, e.z, ph === 1 ? '熄灯' : '冠焰', '#ffd27a', 28);
+    W.text(e.x, e.z, ph === 1 ? G.T('熄灯') : G.T('冠焰'), '#ffd27a', 28);
     if (W.bossMood) W.bossMood(e.ent, ph); // boss-golem：只告诉外观换了阶段（不读回、不改模拟、不取随机数）
     (W.foeRing || W.ring)(e.x, e.z, e.r + 4, 0xffb24a, 0.6); // vf-vfx3：细边
     W.shake(0.4);
@@ -1790,7 +1790,7 @@
     if (!e.enraged && !e.noRage && e.hp < e.maxHp * 0.4) {
       e.enraged = true;
       (W.foeRing || W.ring)(e.x, e.z, e.r + 4, 0xff3a2a, 0.6); // vf-vfx3：狂暴的环改细边
-      W.text(e.x, e.z, '狂暴', '#ff5040', 26);
+      W.text(e.x, e.z, G.T('狂暴'), '#ff5040', 26);
       if (W.bossMood) W.bossMood(e.ent, 1); // boss-golem：只告诉外观进了狂暴（不读回、不改模拟、不取随机数）
       W.shake(0.4);
       G.sfx('boss');
@@ -1893,7 +1893,7 @@
     W.play(e.ent, 'broken', { loop: true });
     W.flash(e.ent, 3);
     // 「破绽」二字弹在处决提示（头顶那块 F 牌）的上方，两者不互相遮挡
-    W.text(e.x, e.z, '破绽', '#fff0c0', e.isBoss ? 32 : 26, { kind: 'tag', y: Math.min(3.6, h * (e.elite ? 1.3 : 1)) + 0.5, py: e.isBoss ? -52 : -78 });
+    W.text(e.x, e.z, G.T('破绽'), '#fff0c0', e.isBoss ? 32 : 26, { kind: 'tag', y: Math.min(3.6, h * (e.elite ? 1.3 : 1)) + 0.5, py: e.isBoss ? -52 : -78 });
     // vf-vfx2：一道细环往外推（原来两道环——起头是两块实心的白圆盘——加 28 粒亮点，把破绽的怪和旁边的怪罩成一片白），
     // 加几块往外崩的碎片和少量亮点；震动、顿帧、闪光照旧
     W.ring(e.x, e.z, e.r + 2.8, 0xfff0c0, 0.45);
@@ -2282,7 +2282,7 @@
             // 预警圈先结算伤害（翻滚无敌时 hurtPlayer 不生效，这时也不拽）
             if (P.dead || P.iframe > 0.0001 || G.encNoKb() || !inRect(P.x, P.z, cx, cz, a, T.len, T.w)) return;
             const m = hookPlayer(e.x, e.z, T.pull, T.stop);
-            if (m > 0.2) W.text(P.x, P.z, '钩拽', '#e8d8c0', 18, { kind: 'tag', y: 2.6 });
+            if (m > 0.2) W.text(P.x, P.z, G.T('钩拽'), '#e8d8c0', 18, { kind: 'tag', y: 2.6 });
           },
         });
       }
@@ -2320,7 +2320,7 @@
             },
           });
         }
-        W.text(e.x, e.z, '烬环', '#ffb070', 22, { kind: 'tag', y: 3.4 });
+        W.text(e.x, e.z, G.T('烬环'), '#ffb070', 22, { kind: 'tag', y: 3.4 });
       }
     }
   }

@@ -2352,7 +2352,7 @@
       e.atkCd = Math.max(e.atkCd, CB.warn + n * CB.gap + 0.4);
       e.castT = Math.max(e.castT || 0, CB.warn + Math.max(0, n - 1) * CB.gap + 0.2); // 连砸时站住（mini-anim）
       miniStrikes(e, pickClip(e, 'slam_w', 'windup'), pickClip(e, 'slam', 'attack'), tgs, CB.gap);
-      W.text(e.x, e.z, '连砸', '#ffb070', 22, { kind: 'tag', y: 3.6 });
+      W.text(e.x, e.z, G.T('连砸'), '#ffb070', 22, { kind: 'tag', y: 3.6 });
       e.slamT = Math.max(e.slamT, S.every * 0.7);
       return;
     }

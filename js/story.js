@@ -79,6 +79,8 @@
   const TRANS = 0.7; // 换格
   const CAP_IN = 0.45, LINE_GAP = 0.55; // 第一行字幕出现的时间、第二行晚多少
   const hanzi = (s) => (s.match(/[㐀-鿿]/g) || []).length;
+  // 字幕的英文（lang-en）在显示时查（G.T）：PANELS 里留中文原文，停留时间照中文字数算，两种语言节奏一样（tools/i18n/scope.mjs 的 WALKED 按英文表查缺词）
+  const tr = (s) => (typeof G !== 'undefined' && G.T ? G.T(s) : s);
   // 每格停留：2.6 秒（看画）+ 每个字 0.22 秒，至少 5 秒；一页多格的再多 2 秒（子格一格格弹出来）；加上字幕淡入的时间
   function holdOf(p) {
     const n = p.cap.reduce((a, s) => a + hanzi(s), 0);
@@ -141,7 +143,7 @@
     root.id = 'story';
     root.innerHTML = '';
     root.setAttribute('role', 'dialog');
-    root.setAttribute('aria-label', '开场故事');
+    root.setAttribute('aria-label', G.T('开场故事'));
     const stage = h('div', 'st-stage', root);
     st.panels = PANELS.map((p) => {
       const pe = h('div', 'st-panel', stage);
@@ -169,9 +171,9 @@
     const skip = h('button', 'st-skip', root);
     skip.type = 'button';
     skip.tabIndex = -1;
-    skip.innerHTML = '跳过<kbd>Esc</kbd>';
+    skip.innerHTML = G.T('跳过<kbd>Esc</kbd>');
     const hint = h('div', 'st-hint', root);
-    hint.textContent = '点击继续 · 按住跳过';
+    hint.textContent = G.touch && G.touch.on ? G.T('点击继续 · 按住跳过', 'touch') : G.T('点击继续 · 按住跳过'); // 英文分 Tap / Click
     const holdEl = h('div', 'st-holdring', root);
     holdEl.innerHTML = '<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="16"/><circle class="st-hr" cx="20" cy="20" r="16"/></svg>';
     st.el = root;
@@ -367,7 +369,7 @@
     st.capEl.innerHTML = '';
     st.caps = p.cap.map((s) => {
       const e = h('p', '', st.capEl);
-      e.textContent = s;
+      e.textContent = tr(s);
       return e;
     });
     preload(i + 1);

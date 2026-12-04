@@ -26,10 +26,12 @@ const SHOTS = argv.includes('--shots');
 fs.mkdirSync(OUT, { recursive: true });
 
 // ---------- 页面里跑的探针 ----------
-// 看得见的汉字：文字节点（所在元素看得见、在视口里）、aria-label / title / placeholder，加上画布上画过的
-function leakProbe() {
+// 看得见的汉字：文字节点（所在元素看得见、在视口里）、aria-label / title / placeholder，加上画布上画过的。
+// sel：只看这几块里面的（画面的 leak 字段，比如各页的 [?] 说明：页面本身归别的火车），这时不算画布
+function leakProbe(sel) {
   const re = /[㐀-鿿]/;
   const out = new Set();
+  const inRoot = (e) => !sel || !!(e && e.closest(sel));
   const vis = (e) => {
     for (let p = e; p && p.nodeType === 1; p = p.parentElement) {
       const cs = getComputedStyle(p);
@@ -44,17 +46,17 @@ function leakProbe() {
     const v = n.nodeValue.trim();
     if (!v || !re.test(v)) continue;
     const el = n.parentElement;
-    if (!el || el.closest('script,style') || !vis(el)) continue;
+    if (!el || el.closest('script,style') || !inRoot(el) || !vis(el)) continue;
     out.add('dom:' + v.replace(/\s+/g, ' '));
   }
   for (const el of document.querySelectorAll('[aria-label],[title],[placeholder]')) {
-    if (!vis(el)) continue;
+    if (!inRoot(el) || !vis(el)) continue;
     for (const a of ['aria-label', 'title', 'placeholder']) {
       const v = el.getAttribute(a);
       if (v && re.test(v)) out.add('attr:' + v.trim());
     }
   }
-  for (const k of (window.__cjkCanvas || new Map()).keys()) out.add('canvas:' + k.trim());
+  if (!sel) for (const k of (window.__cjkCanvas || new Map()).keys()) out.add('canvas:' + k.trim());
   return [...out];
 }
 // 被裁掉的文字：自己有文字、overflow 不是 visible、内容比盒子宽（或高，多行省略）
@@ -106,7 +108,7 @@ async function runLang(page, cfg, lang) {
       await settleAnims(page);
       await page.evaluate(() => window.__cjkCanvas && window.__cjkCanvas.clear());
       await frames(page, 12);
-      const leak = await page.evaluate(leakProbe);
+      const leak = await page.evaluate(leakProbe, S.leak || '');
       const lay = await page.evaluate(uiLayoutCheck, { touch, roots: S.roots, head: S.head, max: 4 });
       const clip = await page.evaluate(clipProbe, S.roots);
       res[S.id] = { leak, lay: Object.fromEntries(Object.entries(lay.res || {}).map(([k, v]) => [k, v.n])), layS: lay.res || {}, clip };
@@ -153,6 +155,37 @@ for (const cfg of CONFIGS) {
     const en = await runLang(page, cfg, 'en');
     const lang = await page.evaluate(() => G.lang);
     if (lang !== 'en') bad.push(cfg.id + '：?lang=en 之后 G.lang = ' + lang);
+    // 新手提示：每一条现在的写法（不用等它真的弹出来；触屏配置拿到的是触屏说法），去掉标签后不该有汉字
+    const hints = await page.evaluate(() => (G.ui.hintTexts ? G.ui.hintTexts() : []));
+    const hintLeak = hints.flatMap((h) => [h.html, h.panel].map((s) => String(s || '').replace(/<[^>]*>/g, '')).filter((s) => /[㐀-鿿]/.test(s)).map((s) => h.id + '：' + s.slice(0, 40)));
+    if (!hints.length) bad.push(cfg.id + '：拿不到新手提示（G.ui.hintTexts）');
+    if (hintLeak.length) bad.push(cfg.id + ' 新手提示漏翻 ' + hintLeak.length + '：' + hintLeak.slice(0, 4).join(' ｜ '));
+    // 新角色第一次进游戏（seenStory / seenHelp 都没有）：离开标题画面后开场故事自己放起来，字幕、「跳过」、底下的提示都是英文
+    await page.evaluate(() => {
+      const x = G.newClassSave('hunt');
+      x.seenHelp = x.seenStory = false;
+      localStorage.setItem('cinder-abyss-save-v1', JSON.stringify(x));
+    });
+    await go('en');
+    const fresh = await page.evaluate(async () => {
+      if (window.__cjkCanvas) window.__cjkCanvas.clear();
+      G.ui.hideTitle();
+      for (let k = 0; k < 200 && !(G.story && G.story.active() && document.querySelector('#story.ready')); k++) await new Promise((r) => setTimeout(r, 50));
+      if (!(G.story && G.story.active())) return null;
+      G.story.pause(true);
+      const p = G.story.info().panels[0];
+      G.story.seek(p.t0 + p.dur - 1);
+      return true;
+    });
+    let freshRow = null;
+    if (!fresh) bad.push(cfg.id + '：新角色进游戏没有放开场故事');
+    else {
+      await frames(page, 6);
+      const leak = (await page.evaluate(leakProbe, '')).filter((s) => !allowed('story-fresh', s));
+      if (leak.length) bad.push(cfg.id + ' story-fresh 漏翻 ' + leak.length + '：' + leak.slice(0, 6).join(' ｜ '));
+      if (SHOTS) await page.screenshot({ path: path.join(OUT, cfg.id + '-story-fresh-en.png') });
+      freshRow = { leakAll: leak.length, leak, worse: [], clip: [], zhClip: 0 };
+    }
     const rows = {};
     for (const id of Object.keys(en)) {
       const a = zh[id] || {}, b = en[id];
@@ -168,6 +201,7 @@ for (const cfg of CONFIGS) {
       if (worse.length) bad.push(cfg.id + ' ' + id + ' 英文布局比中文差：' + worse.join('；'));
       if (clip.length) bad.push(cfg.id + ' ' + id + ' 英文文字被裁 ' + clip.length + '（中文 ' + a.clip.length + '）：' + clip.slice(0, 4).join(' '));
     }
+    if (freshRow) rows['story-fresh'] = freshRow;
     if (errors.length) bad.push(cfg.id + ' 页面错误：' + errors.slice(0, 3).join(' ｜ '));
     report[cfg.id] = rows;
     console.log(cfg.id + '：' + Object.entries(rows).map(([k, r]) => k + ' ' + r.leakAll + '/' + r.leak.length + (r.worse.length ? ' 布局✗' : '') + (r.clip.length ? ' 裁✗' : '')).join('，'));

@@ -32,6 +32,14 @@ for (const [f, secs] of Object.entries({
   'js/game.js': ['setVariant', 'classRecommend'],
   'js/minions.js': ['*'],
 })) DONE[f] = (DONE[f] || []).concat(secs);
+// —— story (train 3) ——
+for (const [f, secs] of Object.entries({
+  'js/story.js': ['build'],
+  'js/ui.js': ['PAGE_HINTS', 'HINTS', 'HELP_TOPICS', 'renderHelp', 'helpBuildUp', 'helpEnc', 'helpWeapons', 'helpSummon', 'helpRanged', 'helpBasics', 'helpUSkills',
+    'AIL_NAME', 'ailHtml', 'RES_CH', 'resChips', 'coachShow', 'coachBanner'],
+  'js/enemies.js': ['snPhase', 'updateBoss', 'breakEnemy', 'wandererAi'],
+  'js/openmap.js': ['miniAi'],
+})) DONE[f] = (DONE[f] || []).concat(secs);
 
 // 数据表（data.js 末尾 G.i18n.walk 按英文表整表换的静态数据）：这些节里的整句不用包进 G.T，但每条都要在英文表里（'原文'，
 // 或存档名那种只在显示时查的 '原文@@上下文'）；运行时拼出来的句子（relicDescs、mechDesc……）照样包 G.TF。i18n-check 按这里查「缺词」。
@@ -43,4 +51,6 @@ export const WALKED = {
     'SKILLS', 'VARIANTS', 'VARIANT_NAME', 'VARIANT_NAME.c', 'SUPPORTS', 'CLASSES', 'TAG_NAME', 'WTYPE_LABEL', 'wTypeLabel', 'NEED_NAME', 'GAUGE_NAME',
     'BLANK_GEM', // 无铭宝石 + buildTree（天赋盘的节点名都在这一节里）
   ],
+  // —— story (train 3) ——
+  'js/story.js': ['PANELS'], // 开场故事的字幕：story.js 显示时 G.T(原文)，停留时间按中文字数算
 };
