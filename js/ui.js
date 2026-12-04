@@ -118,8 +118,8 @@
   const ALLY = G.icons.ally || '#4fe3c8'; // 友方召唤物的青色（与世界里的血条、地面圈同色）
   const MINION_STATS = ['minionDmg', 'minionLife', 'minionSpeed', 'minionCap', 'minionMore', 'minionArea', 'minionCharge'];
   const MINION_NAME = { thrall: G.T('烬骸仆从'), colossus: G.T('石誓守像'), pyre: G.T('焚骨祭司') };
-  const ZONE_GLYPH = { ash: '烬', frost: '霜', storm: '雷', abyss: '渊', rift: '星' };
-  const ZONE_ORD = ['第一境', '第二境', '第三境', '第四境', '第五境', '第六境'];
+  const ZONE_GLYPH = { ash: G.T('烬', 'zone'), frost: G.T('霜', 'zone'), storm: G.T('雷', 'zone'), abyss: G.T('渊', 'zone'), rift: G.T('星', 'zone') };
+  const ZONE_ORD = [G.T('第一境'), G.T('第二境'), G.T('第三境'), G.T('第四境'), G.T('第五境'), G.T('第六境')];
 
   // 音效（G.sfx）和混音总线在 js/audio.js（G.audio）
 
@@ -3815,34 +3815,34 @@
   const sPct = (v) => +(v * 100).toFixed(1) + '%';
   // 每条印纹一行说明（数值都读 G.SEAL_MODS，改数值时说明跟着变）
   const SEAL_DESC = {
-    tint: (p, m) => '怪物每一击另带相当于 ' + sPct(p.frac) + ' 伤害的' + G.TYPE_NAME[m.el] + '伤害（吃你的抗性）',
-    haste: (p) => '怪物移速 +' + sPct(p.speed) + '，出手间隔 −' + sPct(p.cd),
+    tint: (p, m) => G.TF('怪物每一击另带相当于 {v} 伤害的{el}伤害（吃你的抗性）', { v: sPct(p.frac), el: G.TYPE_NAME[m.el] }),
+    haste: (p) => G.TF('怪物移速 +{v}，出手间隔 −{cd}', { v: sPct(p.speed), cd: sPct(p.cd) }),
     elites: (p) => {
       const cap = G.SEAL_ELITE_CAP || {}, few = G.ZONES.filter((z) => cap[z.id]).map((z) => z.name + ' ' + cap[z.id]);
-      return '关键路径房间的精英几率 45% → ' + sPct(p.chance) + '，全区精英上限 6 → ' + p.cap + (few.length ? '（' + few.join('、') + '）' : '');
+      return G.TF('关键路径房间的精英几率 45% → {v}，全区精英上限 6 → {cap}', { v: sPct(p.chance), cap: p.cap }) + (few.length ? G.TF('（{list}）', { list: G.list(few) }) : '');
     },
-    burst: (p) => '普通怪死后 ' + p.delay + ' 秒炸开（半径 ' + p.r + ' 米；精英 ' + p.eR + ' 米、' + p.eDelay + ' 秒），伤害为它一击的 ' + sPct(p.k) + '，有预警圈',
-    ailRes: (p) => '怪物异常阈值 ×' + p.th + '，冰缓 ×' + p.chillCap + '，冻结和渊缚时长 ×' + p.dur + '（首领只吃阈值）',
-    aura: (p) => '每群一只领头怪（橙环）：' + p.r + ' 米内同群的怪伤害 +' + sPct(p.dmg) + '、受到的伤害 −' + sPct(p.dr) + '；领头怪经验 ×' + p.xp,
-    tough: (p) => '怪物生命 +' + sPct(p.hp) + '（首领 +' + sPct(p.boss) + '）',
-    fierce: (p) => '怪物伤害 +' + sPct(p.dmg) + '（首领 +' + sPct(p.boss) + '）',
-    volley: (p) => '喷吐者、隙影每次出手射 ' + p.n + ' 发（夹角 ' + p.spread + '°），弹速 +' + sPct(p.speed),
-    mend: (p) => '怪物 ' + p.idle + ' 秒没挨打后，每秒回复 ' + sPct(p.rate) + ' 最大生命（首领 ' + sPct(p.boss) + '）',
-    alert: (p) => '唤醒距离 12 → ' + p.wake + ' 米；一群怪醒来，同房间的其它怪群 ' + p.call + ' 秒后也醒',
-    frenzy: (p) => '怪物生命低于 ' + sPct(p.th) + ' 时移速 +' + sPct(p.speed) + '、伤害 +' + sPct(p.dmg) + '（首领除外）',
-    escort: (p) => '首领醒来时召来 ' + p.n + ' 只本区精英，首领半血时再来 ' + p.n + ' 只',
-    cinder: (p) => '普通怪死亡时 ' + sPct(p.chance) + ' 几率留下 ' + p.t + ' 秒的燃烧地面（对怪也生效）',
-    drain: (p) => '你的生命回复、魔力回复 −' + sPct(p.regen) + '，药剂充能获取 −' + sPct(p.flask),
-    gloom: (p) => '视野收近，' + p.tag + ' 米外的敌人不显示血条',
-    wane: (p) => '光环效果 −' + sPct(p.eff) + '，每个光环保留 +' + p.reserve + '%',
-    sluggish: (p) => '技能冷却 +' + sPct(p.cd) + '，翻滚冷却 +' + sPct(p.roll),
-    frail: (p) => '你的元素抗性各 −' + p.res + '%（上限之后扣）',
-    lonely: (p) => '召唤物最大生命 −' + sPct(p.life) + '、伤害 −' + sPct(p.dmg),
+    burst: (p) => G.TF('普通怪死后 {t} 秒炸开（半径 {r} 米；精英 {eR} 米、{eT} 秒），伤害为它一击的 {v}，有预警圈', { t: p.delay, r: p.r, eR: p.eR, eT: p.eDelay, v: sPct(p.k) }),
+    ailRes: (p) => G.TF('怪物异常阈值 ×{th}，冰缓 ×{chill}，冻结和渊缚时长 ×{dur}（首领只吃阈值）', { th: p.th, chill: p.chillCap, dur: p.dur }),
+    aura: (p) => G.TF('每群一只领头怪（橙环）：{r} 米内同群的怪伤害 +{dmg}、受到的伤害 −{dr}；领头怪经验 ×{xp}', { r: p.r, dmg: sPct(p.dmg), dr: sPct(p.dr), xp: p.xp }),
+    tough: (p) => G.TF('怪物生命 +{v}（首领 +{b}）', { v: sPct(p.hp), b: sPct(p.boss) }),
+    fierce: (p) => G.TF('怪物伤害 +{v}（首领 +{b}）', { v: sPct(p.dmg), b: sPct(p.boss) }),
+    volley: (p) => G.TF('喷吐者、隙影每次出手射 {n} 发（夹角 {a}°），弹速 +{v}', { n: p.n, a: p.spread, v: sPct(p.speed) }),
+    mend: (p) => G.TF('怪物 {t} 秒没挨打后，每秒回复 {v} 最大生命（首领 {b}）', { t: p.idle, v: sPct(p.rate), b: sPct(p.boss) }),
+    alert: (p) => G.TF('唤醒距离 12 → {r} 米；一群怪醒来，同房间的其它怪群 {t} 秒后也醒', { r: p.wake, t: p.call }),
+    frenzy: (p) => G.TF('怪物生命低于 {th} 时移速 +{sp}、伤害 +{dmg}（首领除外）', { th: sPct(p.th), sp: sPct(p.speed), dmg: sPct(p.dmg) }),
+    escort: (p) => G.TF('首领醒来时召来 {n} 只本区精英，首领半血时再来 {n} 只', { n: p.n }),
+    cinder: (p) => G.TF('普通怪死亡时 {v} 几率留下 {t} 秒的燃烧地面（对怪也生效）', { v: sPct(p.chance), t: p.t }),
+    drain: (p) => G.TF('你的生命回复、魔力回复 −{v}，药剂充能获取 −{f}', { v: sPct(p.regen), f: sPct(p.flask) }),
+    gloom: (p) => G.TF('视野收近，{r} 米外的敌人不显示血条', { r: p.tag }),
+    wane: (p) => G.TF('光环效果 −{v}，每个光环保留 +{r}%', { v: sPct(p.eff), r: p.reserve }),
+    sluggish: (p) => G.TF('技能冷却 +{v}，翻滚冷却 +{r}', { v: sPct(p.cd), r: sPct(p.roll) }),
+    frail: (p) => G.TF('你的元素抗性各 −{v}%（上限之后扣）', { v: p.res }),
+    lonely: (p) => G.TF('召唤物最大生命 −{life}、伤害 −{dmg}', { life: sPct(p.life), dmg: sPct(p.dmg) }),
   };
   G.sealModDesc = (m) => SEAL_DESC[m.id](m.id === 'tint' ? G.SEAL_MODS.tint.p : G.SEAL_MODS[m.id].p, m);
   function sealRewardText(W) {
     const r = G.sealReward(W);
-    return '数量 +' + sPct(r.qty) + ' · 稀有度 +' + sPct(r.rar) + ' · 经验 +' + sPct(r.xp);
+    return G.TF('数量 +{qty} · 稀有度 +{rar} · 经验 +{xp}', { qty: sPct(r.qty), rar: sPct(r.rar), xp: sPct(r.xp) });
   }
   // 印纹小签：每条一个单字签（怪物侧橙红、玩家侧紫色），最后一个签写总加成（数量）。where：hud / map / card
   function sealChips(seal, where) {
@@ -3865,22 +3865,22 @@
     } else seal = G.state.run && G.state.run.seal;
     if (!seal) return '';
     if (i === 'sum') {
-      return '<div class="tcard seal-tc"><div class="tc-name">' + G.sealName(seal) + '</div><div class="tc-kind">渊印 · 权重 ' + seal.W + (seal.W >= G.SEAL.lieW ? ' · 烈印' : '') + '</div>' +
+      return '<div class="tcard seal-tc"><div class="tc-name">' + G.sealName(seal) + '</div><div class="tc-kind">' + G.TF('渊印 · 权重 {w}', { w: seal.W }) + (seal.W >= G.SEAL.lieW ? G.T(' · 烈印') : '') + '</div>' +
         '<div class="tc-desc">' + sealRewardText(seal.W) + '</div>' +
-        (seal.W >= G.SEAL.lieW ? '<div class="tc-desc">烈印：击败区域首领时可掉陨织袍、渊缚链</div>' : '') +
+        (seal.W >= G.SEAL.lieW ? '<div class="tc-desc">' + G.T('烈印：击败区域首领时可掉陨织袍、渊缚链') + '</div>' : '') +
         fragLine(seal, a[0] === 'card' ? ui.sealPick && ui.sealPick.tier : G.state.tier, 'tc-desc') + '</div>';
     }
     const m = seal.mods[+i];
     if (!m) return '';
     const d = G.SEAL_MODS[m.id], w = G.sealModW(m);
-    return '<div class="tcard seal-tc"><div class="tc-name">' + G.sealModName(m) + '</div><div class="tc-kind">' + (d.side === 'mob' ? '怪物侧' : '玩家侧') + '词缀 · 权重 ' + (w === 0 ? '0（对你无效）' : w) + '</div>' +
+    return '<div class="tcard seal-tc"><div class="tc-name">' + G.sealModName(m) + '</div><div class="tc-kind">' + G.TF('{side}词缀 · 权重 {w}', { side: d.side === 'mob' ? G.T('怪物侧') : G.T('玩家侧'), w: w === 0 ? G.T('0（对你无效）') : w }) + '</div>' +
       '<div class="tc-desc">' + G.sealModDesc(m) + '</div></div>';
   }
   function sealCardHtml(seal, i, T) {
     const key = '<kbd>' + (i + 1) + '</kbd>';
     if (!seal) {
       return '<button type="button" tabindex="-1" class="seal-card plain" data-act="seal-pick" data-i="0">' + key +
-        '<div class="sk-name">素印</div><div class="sk-none">没有词缀和加成</div><div class="sk-fill"></div><div class="sk-foot"><div class="sk-rw dim">数量 +0% · 稀有度 +0% · 经验 +0%</div>' +
+        G.T('<div class="sk-name">素印</div><div class="sk-none">没有词缀和加成</div>') + '<div class="sk-fill"></div><div class="sk-foot"><div class="sk-rw dim">' + G.T('数量 +0% · 稀有度 +0% · 经验 +0%') + '</div>' +
         fragLine(null, ui.sealPick && ui.sealPick.tier, 'sk-frag') + '</div></button>';
     }
     const lie = seal.W >= G.SEAL.lieW, dz = G.sealDanger(seal), dk = G.clamp((dz - 1) / Math.max(0.01, T.budget - 1), 0, 1);
@@ -3888,17 +3888,17 @@
     seal.mods.forEach((m, j) => {
       const d = G.SEAL_MODS[m.id], dead = G.sealModW(m) === 0;
       rows += '<div class="sk-mod' + (dead ? ' dead' : '') + '" data-tip="seal:card:' + (i - 1) + ':' + j + '"><i class="sc ' + d.side + '">' + G.sealModGlyph(m) + '</i><b>' + G.sealModName(m) + '</b>' +
-        (dead ? '<em>对你无效</em>' : '') + '<span>' + G.sealModDesc(m) + '</span></div>';
+        (dead ? G.T('<em>对你无效</em>') : '') + '<span>' + G.sealModDesc(m) + '</span></div>';
     });
     return '<button type="button" tabindex="-1" class="seal-card g' + seal.g + (lie ? ' lie' : '') + '" data-act="seal-pick" data-i="' + i + '">' + key +
-      (lie ? '<span class="sk-lie">烈</span>' : '') +
+      (lie ? '<span class="sk-lie">' + G.T('烈', 'seal') + '</span>' : '') +
       '<div class="sk-name">' + G.sealName(seal) + '</div>' +
       '<div class="sk-mods">' + rows + '</div><div class="sk-fill"></div>' +
       // sk-foot：桌面上 display: contents（照旧一行一项）；窄屏 / 触屏的择印面板里这几项排成一段，危险度条跟在加成后面（combo-ui：四张卡一屏放下、不用滚）
       '<div class="sk-foot"><div class="sk-rw">' + sealRewardText(seal.W) + '</div>' +
-      '<div class="sk-danger"><span>危险度</span><div class="sk-bar"><i style="width:' + Math.round(dk * 100) + '%"></i></div></div>' +
+      '<div class="sk-danger"><span>' + G.T('危险度') + '</span><div class="sk-bar"><i style="width:' + Math.round(dk * 100) + '%"></i></div></div>' +
       fragLine(seal, ui.sealPick && ui.sealPick.tier, 'sk-frag') +
-      (lie ? '<div class="sk-drop">可掉：陨织袍 · 渊缚链</div>' : '') + '</div></button>';
+      (lie ? '<div class="sk-drop">' + G.T('可掉：陨织袍 · 渊缚链') + '</div>' : '') + '</div></button>';
   }
   function sealPickHtml() {
     const sp = ui.sealPick;
@@ -3912,9 +3912,9 @@
     // 竖屏照旧：头部固定，印这一排（.sp-cards）滚
     const land = cpt && !por;
     return '<div class="seal-pick' + (cpt ? ' cpt' : '') + (por ? ' por' : '') + '"><div class="sp-box' + (land ? ' scroll" data-list data-scroll="seal-box' : '') + '">' +
-      '<div class="sp-head"><div class="sec-title">选印 · ' + z.name + ' · 轮回 ' + sp.tier + '</div>' +
-      '<span class="sp-note">词缀越凶，掉落和经验越多。' + (touchOn() ? '点一张印进区' : '数字键 1–4 选择，Esc 返回') + '</span>' +
-      '<button type="button" tabindex="-1" class="btn sm" data-act="seal-cancel">返回</button></div>' +
+      '<div class="sp-head"><div class="sec-title">' + G.TF('选印 · {zone} · 轮回 {n}', { zone: z.name, n: sp.tier }) + '</div>' +
+      '<span class="sp-note">' + G.T('词缀越凶，掉落和经验越多。') + (touchOn() ? G.T('点一张印进区') : G.T('数字键 1–4 选择，Esc 返回')) + '</span>' +
+      '<button type="button" tabindex="-1" class="btn sm" data-act="seal-cancel">' + G.T('返回') + '</button></div>' +
       '<div class="sp-cards' + (cpt && !land ? ' scroll" data-list data-scroll="seals' : '') + '">' + cards + '</div></div></div>';
   }
   function pickSeal(i) {
@@ -3940,12 +3940,12 @@
     const S = G.save, boss = G.BOSSES[z.boss];
     const clearedAt = (q) => S.cleared[q.id] !== undefined && S.cleared[q.id] >= ti;
     const locked = zi > 0 && !clearedAt(G.ZONES[zi - 1]);
-    const st = locked ? '先在本层级击败「' + G.ZONES[zi - 1].name + '」的首领' : clearedAt(z) ? '本层级已通关' : '还没通关';
+    const st = locked ? G.TF('先在本层级击败「{name}」的首领', { name: G.ZONES[zi - 1].name }) : clearedAt(z) ? G.T('本层级已通关') : G.T('还没通关');
     return (
-      '<div class="tcard" style="--c:' + hexCss(z.accent) + '">' + tcHead('<span class="tc-glyph">' + (ZONE_GLYPH[z.id] || z.name[0]) + '</span>', z.name, (ZONE_ORD[zi] || '') + ' · 轮回层级 ' + ti) +
-      '<div class="tc-desc">怪物等级 <b>' + (z.level + ti * G.TIER_LEVELS) + '</b> · <span style="color:' + G.TYPE_COLOR[z.elem] + '">' + G.TYPE_NAME[z.elem] + '</span></div>' +
+      '<div class="tcard" style="--c:' + hexCss(z.accent) + '">' + tcHead('<span class="tc-glyph">' + (ZONE_GLYPH[z.id] || z.name[0]) + '</span>', z.name, (ZONE_ORD[zi] || '') + G.TF(' · 轮回层级 {n}', { n: ti })) +
+      '<div class="tc-desc">' + G.TF('怪物等级 <b>{n}</b>', { n: z.level + ti * G.TIER_LEVELS }) + ' · <span style="color:' + G.TYPE_COLOR[z.elem] + '">' + G.TYPE_NAME[z.elem] + '</span></div>' +
       '<div class="tc-desc">' + z.desc + '</div>' +
-      '<div class="tc-desc">首领 <b>' + boss.name + '</b>' + (S.bossKills[z.boss] ? ' · 曾击败' : '') + '</div>' +
+      '<div class="tc-desc">' + G.TF('首领 <b>{name}</b>', { name: boss.name }) + (S.bossKills[z.boss] ? G.T(' · 曾击败') : '') + '</div>' +
       '<div class="tc-hint' + (locked ? ' dim' : '') + '">' + st + '</div></div>'
     );
   }
@@ -3967,10 +3967,10 @@
     };
   }
   const zoneVars = (z) => '--fog:' + hexCss(z.fog) + ';--acc:' + hexCss(z.accent) + ';--path:' + hexCss(z.path) + ';--rock:' + hexCss(z.rock) + ';--sky:' + hexCss(z.sky);
-  const zoneMeta = (s) => '<div class="z-meta"><span>怪物等级 <b>' + s.lvl + '</b></span><span style="color:' + G.TYPE_COLOR[s.z.elem] + '">' + G.TYPE_NAME[s.z.elem] + '</span></div>';
-  const zoneBoss = (s) => '<div class="z-boss"><span>首领</span><b>' + s.boss.name + '</b>' + (G.save.bossKills[s.z.boss] ? '<em>曾击败</em>' : '') + '</div>';
-  const zoneLock = (i) => '<div class="z-lock">先在本层级击败「' + G.ZONES[i - 1].name + '」的首领</div>';
-  const zoneEnter = (s, i) => '<button type="button" tabindex="-1" class="btn primary" data-act="enter" data-zone="' + i + '">' + (s.here ? '重新进入' : '进入') + '</button>';
+  const zoneMeta = (s) => '<div class="z-meta"><span>' + G.TF('怪物等级 <b>{n}</b>', { n: s.lvl }) + '</span><span style="color:' + G.TYPE_COLOR[s.z.elem] + '">' + G.TYPE_NAME[s.z.elem] + '</span></div>';
+  const zoneBoss = (s) => G.T('<div class="z-boss"><span>首领</span>') + '<b>' + s.boss.name + '</b>' + (G.save.bossKills[s.z.boss] ? G.T('<em>曾击败</em>') : '') + '</div>';
+  const zoneLock = (i) => '<div class="z-lock">' + G.TF('先在本层级击败「{name}」的首领', { name: G.ZONES[i - 1].name }) + '</div>';
+  const zoneEnter = (s, i) => '<button type="button" tabindex="-1" class="btn primary" data-act="enter" data-zone="' + i + '">' + (s.here ? G.T('重新进入') : G.T('进入')) + '</button>';
   // 余烛殿有几种烛芯在手里
   const pinFragN = () => G.FRAG_IDS.filter((id) => G.save.frags && G.save.frags[id] > 0).length;
 
@@ -4046,13 +4046,13 @@
       prev = pts[pts.length - 1];
       // 区域名写在底的上沿外面（不压地点）；只有一片的区域地点不再写一遍名字。
       // 区域名带一点区域的主题色（地点名是统一的米白）：缩到和地点名一样大时（卡片开着的窄排版）也分得出哪个是区域、哪个是地点
-      labels += '<span class="wm-rname' + (s.locked ? ' locked' : '') + '" style="left:' + cx + '%;top:' + (WM_RNAME_BELOW[z.id] ? cy + ry + 1 : Math.max(0.5, cy - ry - 5)) + '%' + (s.locked ? '' : ';color:' + hexCss(wmMix(0xf0dcc0, z.accent, 0.6))) + '">' + z.name + (s.cleared ? '<em>已通关</em>' : '') + '</span>';
+      labels += '<span class="wm-rname' + (s.locked ? ' locked' : '') + '" style="left:' + cx + '%;top:' + (WM_RNAME_BELOW[z.id] ? cy + ry + 1 : Math.max(0.5, cy - ry - 5)) + '%' + (s.locked ? '' : ';color:' + hexCss(wmMix(0xf0dcc0, z.accent, 0.6))) + '">' + z.name + (s.cleared ? G.T('<em>已通关</em>') : '') + '</span>';
       list.forEach((A, a) => {
         const st = areaState(i, a, tier), p = pts[a], key = i + ':' + a;
         const quest = !!(qs && qs.zone === z.id && ((qs.kind === 'in' && a === 0) || ((qs.kind === 'gate' || qs.kind === 'boss') && st.boss)));
         nodes +=
           '<button type="button" tabindex="-1" class="wm-node' + (st.lit ? ' lit' : '') + (st.open ? '' : ' shut') + (st.boss ? ' boss' : '') + (st.here ? ' here' : '') + (sel === key ? ' sel' : '') + (quest ? ' q-dot' : '') + '"' +
-          ' data-act="wsel" data-key="' + key + '" style="left:' + p[0] + '%;top:' + p[1] + '%;' + zoneVars(z) + '"' + (touchOn() ? ' data-tip="zone:' + i + ':' + tier + '"' : quest ? ' data-tip="txt:主线要去这里"' : '') + '>' +
+          ' data-act="wsel" data-key="' + key + '" style="left:' + p[0] + '%;top:' + p[1] + '%;' + zoneVars(z) + '"' + (touchOn() ? ' data-tip="zone:' + i + ':' + tier + '"' : quest ? ' data-tip="txt:' + G.T('主线要去这里') + '"' : '') + '>' +
           '<i class="wm-dot"></i>' + (n > 1 ? '<span class="wm-name">' + A.name + '</span>' : '') + '</button>';
       });
     });
@@ -4060,7 +4060,7 @@
     if (!(G.pinOpen && G.pinOpen())) svg += '<defs><radialGradient id="wm-pinlk"><stop offset="0.55" stop-color="#0c0908" stop-opacity="0.72"/><stop offset="1" stop-color="#0c0908" stop-opacity="0"/></radialGradient></defs><ellipse class="wm-pinlock" cx="' + WM_PIN[0] + '" cy="' + WM_PIN[1] + '" rx="9.5" ry="13.5" fill="url(#wm-pinlk)"/>';
     if (G.pinOpen && G.pinOpen()) {
       svg += '<polyline points="' + prev[0] + ',' + prev[1] + ' ' + WM_PIN[0] + ',' + WM_PIN[1] + '" class="wm-path"/>';
-      nodes += '<button type="button" tabindex="-1" class="wm-node pin lit' + (G.state.pin ? ' here' : '') + (sel === 'pin' ? ' sel' : '') + '" data-act="' + (cpt ? 'zone' : 'wsel') + '" data-' + (cpt ? 'zone' : 'key') + '="pin" style="left:' + WM_PIN[0] + '%;top:' + WM_PIN[1] + '%"><i class="wm-dot">烛</i><span class="wm-name">' + G.PINNACLE.name + '</span></button>';
+      nodes += '<button type="button" tabindex="-1" class="wm-node pin lit' + (G.state.pin ? ' here' : '') + (sel === 'pin' ? ' sel' : '') + '" data-act="' + (cpt ? 'zone' : 'wsel') + '" data-' + (cpt ? 'zone' : 'key') + '="pin" style="left:' + WM_PIN[0] + '%;top:' + WM_PIN[1] + '%"><i class="wm-dot">' + G.T('烛', 'pin') + '</i><span class="wm-name">' + G.PINNACLE.name + '</span></button>';
     }
     // wm-focus：地图的内容（底图、区域、连线、地点）放在里面一层 .wm-in（平时铺满框）；窄屏 / 触屏时带上次收窄的量（重画以后从原来的大小过渡，不先跳回铺满），见 wmFocus
     const sq = cpt && ui.wmSq ? ' style="right:' + ui.wmSq[0] + 'px;bottom:' + ui.wmSq[1] + 'px"' : '';
@@ -4101,14 +4101,14 @@
     const list = G.areasOf(z);
     if (!(a >= 0 && a < list.length)) return null;
     const st = areaState(i, a, tier), s = st.s, n = st.n;
-    const kind = (n > 1 ? z.name + ' · 第 ' + (a + 1) + ' / ' + n + ' 片' : ZONE_ORD[i] || '') + ' · 轮回 ' + tier + (st.here ? ' · 当前所在' : '');
-    const meta = '<div class="z-meta"><span>怪物等级 <b>' + st.lvl + '</b></span><span style="color:' + G.TYPE_COLOR[z.elem] + '">' + G.TYPE_NAME[z.elem] + '</span></div>';
-    const what = st.boss ? zoneBoss(s) : '<div class="z-boss"><span>出口</span><b>守关的小首领</b><em>' + (st.lit && list[a + 1] && areaState(i, a + 1, tier).lit ? '出口已开' : '打倒它出口才开') + '</em></div>';
-    const status = s.locked ? '' : st.lit ? '路标石已点亮，可以传送' : a === 0 ? '从这里进入' + z.name : '还没到过';
-    const btn = s.locked ? zoneLock(i) : st.open ? '<button type="button" tabindex="-1" class="btn primary" data-act="enter" data-zone="' + i + '" data-area="' + a + '">' + (st.here ? '重新进入' : st.lit && a > 0 ? '传送' : '进入') + '</button>' : '<div class="z-lock">先打通「' + list[a - 1].name + '」的出口</div>';
+    const kind = (n > 1 ? G.TF('{zone} · 第 {a} / {n} 片', { zone: z.name, a: a + 1, n }) : ZONE_ORD[i] || '') + G.TF(' · 轮回 {n}', { n: tier }) + (st.here ? G.T(' · 当前所在') : '');
+    const meta = '<div class="z-meta"><span>' + G.TF('怪物等级 <b>{n}</b>', { n: st.lvl }) + '</span><span style="color:' + G.TYPE_COLOR[z.elem] + '">' + G.TYPE_NAME[z.elem] + '</span></div>';
+    const what = st.boss ? zoneBoss(s) : G.T('<div class="z-boss"><span>出口</span><b>守关的小首领</b><em>') + (st.lit && list[a + 1] && areaState(i, a + 1, tier).lit ? G.T('出口已开') : G.T('打倒它出口才开')) + '</em></div>';
+    const status = s.locked ? '' : st.lit ? G.T('路标石已点亮，可以传送') : a === 0 ? G.TF('从这里进入{zone}', { zone: z.name }) : G.T('还没到过');
+    const btn = s.locked ? zoneLock(i) : st.open ? '<button type="button" tabindex="-1" class="btn primary" data-act="enter" data-zone="' + i + '" data-area="' + a + '">' + (st.here ? G.T('重新进入') : st.lit && a > 0 ? G.T('传送') : G.T('进入')) + '</button>' : '<div class="z-lock">' + G.TF('先打通「{name}」的出口', { name: list[a - 1].name }) + '</div>';
     return {
       head: '<span class="zs-g" style="' + zoneVars(z) + '">' + (ZONE_GLYPH[z.id] || z.name[0]) + '</span><div class="sh-ttl"><div class="sh-name">' + (n > 1 ? st.A.name : z.name) + '</div><div class="sh-kind">' + kind + '</div></div>',
-      body: '<div class="zs-in">' + meta + '<div class="z-desc">' + z.desc + '</div>' + what + (status ? '<div class="zs-st">' + status + (s.quest ? ' · 主线要去这里' : '') + '</div>' : '') + '</div>',
+      body: '<div class="zs-in">' + meta + '<div class="z-desc">' + z.desc + '</div>' + what + (status ? '<div class="zs-st">' + status + (s.quest ? G.T(' · 主线要去这里') : '') + '</div>' : '') + '</div>',
       acts: btn, z,
     };
   }
@@ -4131,14 +4131,14 @@
       return sheetHtml({
         cls: 'zs pin' + (ready ? ' ready' : ''),
         rc: '#b08650',
-        head: '<span class="zs-g pn">烛</span><div class="sh-ttl"><div class="sh-name">' + G.PINNACLE.name + '</div><div class="sh-kind">首领 ' + G.BOSSES.snuffer.name + (S.bossKills.snuffer ? ' · 已击败 ' + kills + ' 次' : '') + (G.state.pin ? ' · 当前所在' : '') + '</div></div>',
+        head: '<span class="zs-g pn">' + G.T('烛', 'pin') + '</span><div class="sh-ttl"><div class="sh-name">' + G.PINNACLE.name + '</div><div class="sh-kind">' + G.TF('首领 {name}', { name: G.BOSSES.snuffer.name }) + (S.bossKills.snuffer ? G.TF(' · 已击败 {n} 次', { n: kills }) : '') + (G.state.pin ? G.T(' · 当前所在') : '') + '</div></div>',
         body:
-          '<div class="zs-in"><div class="pn-desc">' + G.PINNACLE.desc + '四种烛芯各献 1 个进场；倒下 ' + G.PIN_LIVES + ' 次失败，退还 ' + G.PIN_REFUND + ' 个。</div>' +
+          '<div class="zs-in"><div class="pn-desc">' + G.PINNACLE.desc + G.TF('四种烛芯各献 1 个进场；倒下 {n} 次失败，退还 {k} 个。', { n: G.PIN_LIVES, k: G.PIN_REFUND }) + '</div>' +
           '<div class="pn-slots">' + slots + '</div>' +
-          '<div class="pn-row"><span class="pn-k">层级</span><div class="tiers">' + tiers + '</div><span class="pn-lv">首领等级 <b>' + G.pinLevel(t) + '</b></span></div>' +
-          (ready ? '' : '<div class="pn-need">四种烛芯各需 1 个：轮回 ' + G.FRAG_DROP.minTier + ' 起的首领和异兆会掉（' + fragRates() + '），拾烬客 2 换 1</div>') +
+          '<div class="pn-row"><span class="pn-k">' + G.T('层级') + '</span><div class="tiers">' + tiers + '</div><span class="pn-lv">' + G.TF('首领等级 <b>{n}</b>', { n: G.pinLevel(t) }) + '</span></div>' +
+          (ready ? '' : '<div class="pn-need">' + G.TF('四种烛芯各需 1 个：轮回 {t} 起的首领和异兆会掉（{rates}），拾烬客 2 换 1', { t: G.FRAG_DROP.minTier, rates: fragRates() }) + '</div>') +
           (ui.pinMsg ? '<div class="pn-need bad">' + esc(ui.pinMsg) + '</div>' : '') + '</div>',
-        acts: '<button type="button" tabindex="-1" class="btn primary pn-go" data-act="pin-light"' + (ready ? '' : ' disabled') + '>点燃</button>',
+        acts: '<button type="button" tabindex="-1" class="btn primary pn-go" data-act="pin-light"' + (ready ? '' : ' disabled') + '>' + G.T('点燃') + '</button>',
       });
     }
     if (String(k).indexOf(':') > 0) {
@@ -4148,12 +4148,12 @@
     }
     const i = +k, s = zoneState(i, tier), z = s.z;
     if (!z) return (ui.zcard = null), '';
-    const st = s.locked ? '' : s.cleared ? '本层级已通关' : '还没通关';
+    const st = s.locked ? '' : s.cleared ? G.T('本层级已通关') : G.T('还没通关');
     return sheetHtml({
       cls: 'zs',
       rc: hexCss(z.accent),
-      head: '<span class="zs-g" style="' + zoneVars(z) + '">' + (ZONE_GLYPH[z.id] || z.name[0]) + '</span><div class="sh-ttl"><div class="sh-name">' + z.name + '</div><div class="sh-kind">' + (ZONE_ORD[i] || '') + ' · 轮回 ' + tier + (s.here ? ' · 当前所在' : '') + '</div></div>',
-      body: '<div class="zs-in">' + zoneMeta(s) + '<div class="z-desc">' + z.desc + '</div>' + zoneBoss(s) + (st ? '<div class="zs-st">' + st + (s.quest ? ' · 主线要去这里' : '') + '</div>' : '') + '</div>',
+      head: '<span class="zs-g" style="' + zoneVars(z) + '">' + (ZONE_GLYPH[z.id] || z.name[0]) + '</span><div class="sh-ttl"><div class="sh-name">' + z.name + '</div><div class="sh-kind">' + (ZONE_ORD[i] || '') + G.TF(' · 轮回 {n}', { n: tier }) + (s.here ? G.T(' · 当前所在') : '') + '</div></div>',
+      body: '<div class="zs-in">' + zoneMeta(s) + '<div class="z-desc">' + z.desc + '</div>' + zoneBoss(s) + (st ? '<div class="zs-st">' + st + (s.quest ? G.T(' · 主线要去这里') : '') + '</div>' : '') + '</div>',
       acts: s.locked ? zoneLock(i) : zoneEnter(s, i),
     });
   }
@@ -4170,13 +4170,13 @@
 
     let tiers = '';
     for (let t = 0; t <= S.maxTier; t++) {
-      tiers += '<button type="button" tabindex="-1" class="tier' + (t === tier ? ' on' : '') + (qTier && t === 1 ? ' q-dot' : '') + '" data-act="tier" data-tier="' + t + '"' + (qTier && t === 1 ? ' data-tip="txt:主线：进轮回层级 1"' : '') + '>' + t + '</button>';
+      tiers += '<button type="button" tabindex="-1" class="tier' + (t === tier ? ' on' : '') + (qTier && t === 1 ? ' q-dot' : '') + '" data-act="tier" data-tier="' + t + '"' + (qTier && t === 1 ? ' data-tip="txt:' + G.T('主线：进轮回层级 1') + '"' : '') + '>' + t + '</button>';
     }
     const run = st.run && st.run.seal;
     // 本次进区的印（层级 ≥ 1 才有）：一行。图例在 [?] 里
     const sealNow = S.maxTier >= 1
-      ? '<div class="seal-now"><span class="sn-k">本次进区</span>' +
-        (run ? '<b class="sn-name g' + run.g + '">' + G.sealName(run) + '</b>' + sealChips(run, 'map') + '<span class="sn-rw">' + sealRewardText(run.W) + '</span>' : '<b class="sn-name plain">素印</b><span class="sn-rw">没有词缀</span>') + '</div>'
+      ? '<div class="seal-now"><span class="sn-k">' + G.T('本次进区') + '</span>' +
+        (run ? '<b class="sn-name g' + run.g + '">' + G.sealName(run) + '</b>' + sealChips(run, 'map') + '<span class="sn-rw">' + sealRewardText(run.W) + '</span>' : G.T('<b class="sn-name plain">素印</b><span class="sn-rw">没有词缀</span>')) + '</div>'
       : '';
 
     if (!cpt) {
@@ -4191,10 +4191,10 @@
       el.body.innerHTML =
         '<div class="map wide">' +
         '<div class="map-in"' + ine + '>' +
-        '<div class="map-top"><div class="sec-title">轮回层级</div>' +
+        '<div class="map-top"><div class="sec-title">' + G.T('轮回层级') + '</div>' +
         '<div class="tier-row"><div class="tiers">' + tiers + '</div>' +
-        '<div class="tier-note">每高一层，怪物等级 +' + G.TIER_LEVELS + '，物品等级随之提高。' +
-        (S.maxTier === 0 ? '击败最后一个区域的首领后开启下一层。' : '在最高层级击败最后一个区域的首领开启下一层。') + '</div></div>' +
+        '<div class="tier-note">' + G.TF('每高一层，怪物等级 +{n}，物品等级随之提高。', { n: G.TIER_LEVELS }) +
+        (S.maxTier === 0 ? G.T('击败最后一个区域的首领后开启下一层。') : G.T('在最高层级击败最后一个区域的首领开启下一层。')) + '</div></div>' +
         sealNow + '</div>' +
         '<div class="wm-wrap">' + worldMapHtml(tier, false) + '<div class="wm-side">' + side + '</div></div>' +
         pageNote('map', '') +
@@ -4209,7 +4209,7 @@
     el.body.innerHTML =
       '<div class="map cpt' + (por ? ' por' : '') + '">' +
       '<div class="map-in"' + ine + '>' +
-      '<div class="map-bar"><span class="mb-k">轮回</span><div class="tiers">' + tiers + '</div>' + sealNow + (por ? helpBtn('in-page') : '') + '</div>' +
+      '<div class="map-bar"><span class="mb-k">' + G.T('轮回') + '</span><div class="tiers">' + tiers + '</div>' + sealNow + (por ? helpBtn('in-page') : '') + '</div>' +
       worldMapHtml(tier, true) +
       pageNote('map', '') +
       '</div>' +
@@ -4319,7 +4319,7 @@
     const lim = vis > 0 ? vis : Infinity;
     const iw = side ? fit : W, ih = side ? H : fit;
     const hit = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
-    const id = (it) => it.kind + ' ' + (it.o.dataset.key || it.o.dataset.zone || it.o.textContent.replace('已通关', ''));
+    const id = (it) => it.kind + ' ' + (it.o.dataset.key || it.o.dataset.zone || it.o.textContent.replace(G.T('已通关'), ''));
     // 挤的名字一个个挑位置：下面 → 上面 → 左边 → 右边（右边只在横屏、而且不伸进卡片 / 框外时），挑第一个不和别的东西叠、不出框的；
     // 都不行：先试着挪开挡路的那一个名字（见下），还不行名字先不显示
     let place = null;
@@ -6029,7 +6029,7 @@
   // 余烛殿（D5）：魂灯（HUD 左上 3 个小烛，纯 CSS，不画图标画布）、首领血条上的阶段名、地图页的「余烛殿」节点
   // ============================================================
   const pinHud = { box: null, key: '', bkey: '' };
-  const PIN_PHASE = ['残焰', '熄灯', '冠焰'];
+  const PIN_PHASE = [G.T('残焰'), G.T('熄灯'), G.T('冠焰')];
   // ============================================================
   // 主线追踪条（quest D1）：右上小地图正下方，三行字（主线 k/11 · 做什么 · 怎么做），按住 Alt 多出等级、奖励和一句背景。
   // 只有 DOM（WebGL draw 0 增加）。每帧只比几个整数 / 布尔（步数、存档代数、要不要显示），内容最多每秒重算两次
@@ -6047,25 +6047,25 @@
     qh.alt = r.children[3];
     $('hud').appendChild(r);
   }
-  const curList = (o) => Object.keys(o).map((id) => G.CURRENCY[id].name + ' ×' + o[id]).join('、');
+  const curList = (o) => G.list(Object.keys(o).map((id) => G.CURRENCY[id].name + ' ×' + o[id]));
   // 第 n 步（0 起）现在该显示的三行和 Alt 详情。首领等级、区域等级按 G.ZONES 现算
   function questView(n) {
     const q = G.QUEST[n], st = G.state, S = G.save;
     const Z = q.zone ? G.ZONES.find((z) => z.id === q.zone) : null;
     let goal = q.l1 || '', how = q.l2 || '';
     if (q.kind === 'boss') {
-      goal = '击败' + G.BOSSES[Z.boss].name;
-      how = q.l2 || '首领 ' + (Z.level + G.QUEST_BOSS_LV) + ' 级';
+      goal = G.TF('击败{name}', { name: G.BOSSES[Z.boss].name });
+      how = q.l2 || G.TF('首领 {lv} 级', { lv: Z.level + G.QUEST_BOSS_LV });
     } else if (q.kind === 'in') {
-      goal = '去' + Z.name;
+      goal = G.TF('去{zone}', { zone: Z.name });
       // 本区首领倒下、传送门还在：指传送门；传送门没了（重进过区域）：按 M 开地图
-      how = st.portal && !st.pin ? '走进传送门，在地图上选它' : q.l2 || '按 M 打开地图选它';
+      how = st.portal && !st.pin ? G.T('走进传送门，在地图上选它') : q.l2 || G.T('按 M 打开地图选它');
     }
     const det = [];
-    if (Z) det.push('怪物 ' + Z.level + ' 级 · 首领 ' + (Z.level + G.QUEST_BOSS_LV) + ' 级（你 ' + S.level + ' 级）');
-    else det.push('层级 1 怪物等级 +' + G.TIER_LEVELS + '（你 ' + S.level + ' 级）');
-    det.push(q.rw ? '奖励 ' + curList(q.rw) : '首次击败另得 2 点天赋');
-    return { k: '主线 ' + (n + 1) + '/' + G.QUEST_N, goal, how, det, lore: q.lore };
+    if (Z) det.push(G.TF('怪物 {lv} 级 · 首领 {blv} 级（你 {plv} 级）', { lv: Z.level, blv: Z.level + G.QUEST_BOSS_LV, plv: S.level }));
+    else det.push(G.TF('层级 1 怪物等级 +{n}（你 {plv} 级）', { n: G.TIER_LEVELS, plv: S.level }));
+    det.push(q.rw ? G.TF('奖励 {list}', { list: curList(q.rw) }) : G.T('首次击败另得 2 点天赋'));
+    return { k: G.TF('主线 {n}/{total}', { n: n + 1, total: G.QUEST_N }), goal, how, det, lore: q.lore };
   }
   function updateQuestHud(now) {
     const Q = G.save.quest, st = G.state;
@@ -6115,8 +6115,8 @@
       if (!qh.key) {
         qh.key = 'done';
         const d = qh.done;
-        qh.k.textContent = '主线 ' + d.n + '/' + G.QUEST_N + ' 完成';
-        qh.goal.textContent = d.got ? '获得 ' + curList(d.got) : '';
+        qh.k.textContent = G.TF('主线 {n}/{total} 完成', { n: d.n, total: G.QUEST_N });
+        qh.goal.textContent = d.got ? G.TF('获得 {list}', { list: curList(d.got) }) : '';
         qh.how.textContent = '';
         qh.root.classList.remove('pulse');
         qh.root.classList.add('done');
@@ -6146,11 +6146,11 @@
   function questDone(n, got) {
     const has = got && Object.keys(got).length;
     qh.doneQ.push({ n, got: has ? got : null, at: 0 });
-    qh.log.push('主线 ' + n + '/' + G.QUEST_N + ' 完成' + (has ? ' · ' + curList(got) : ''));
+    qh.log.push(G.TF('主线 {n}/{total} 完成', { n, total: G.QUEST_N }) + (has ? ' · ' + curList(got) : ''));
     if (qh.log.length > 20) qh.log.shift();
     if (has) {
       const ids = Object.keys(got);
-      feedPush({ key: 'quest' + n, icon: curIcon(ids[0]), name: '主线奖励 · ' + curList(got), color: '#ffd98a', pr: 4 });
+      feedPush({ key: 'quest' + n, icon: curIcon(ids[0]), name: G.TF('主线奖励 · {list}', { list: curList(got) }), color: '#ffd98a', pr: 4 });
     }
   }
 
@@ -6286,11 +6286,11 @@
       pinHud.key = key;
       pinHud.box.classList.toggle('on', !!S);
       if (S) {
-        let h = '<span class="pl-k">魂灯</span>';
+        let h = '<span class="pl-k">' + G.T('魂灯') + '</span>';
         for (let i = 0; i < G.PIN_LIVES; i++) h += '<i class="lamp' + (i < S.lives ? ' on' : '') + '"></i>';
-        h += '<span class="pl-ph">' + (S.done ? '熄烛者已倒下' : PIN_PHASE[S.phase] || '') + '</span>';
+        h += '<span class="pl-ph">' + (S.done ? G.T('熄烛者已倒下') : PIN_PHASE[S.phase] || '') + '</span>';
         pinHud.box.innerHTML = h;
-        pinHud.box.dataset.tip = 'txt:倒下熄一盏魂灯，在门外重生；' + G.PIN_LIVES + ' 盏都熄灭即失败，退还 ' + G.PIN_REFUND + ' 个烛芯';
+        pinHud.box.dataset.tip = 'txt:' + G.TF('倒下熄一盏魂灯，在门外重生；{n} 盏都熄灭即失败，退还 {k} 个烛芯', { n: G.PIN_LIVES, k: G.PIN_REFUND });
       }
     }
     // 首领血条上写阶段名
@@ -6314,13 +6314,13 @@
     for (let k = PN.minTier; k <= S.maxTier; k++) tiers += '<button type="button" tabindex="-1" class="tier' + (k === t ? ' on' : '') + '" data-act="pin-tier" data-tier="' + k + '">' + k + '</button>';
     const here = !!G.state.pin, kills = (S.pinnacle && S.pinnacle.kills) || 0;
     return '<div class="pin-node' + (ready ? ' ready' : '') + (here ? ' here' : '') + '">' +
-      '<div class="pn-art"><span class="pn-glyph">烛</span>' + (here ? '<span class="z-here">当前所在</span>' : '') + '</div>' +
-      '<div class="pn-body"><div class="pn-head"><b class="pn-name">' + G.PINNACLE.name + '</b><span class="pn-boss">首领 <b>' + G.BOSSES.snuffer.name + '</b>' + (S.bossKills.snuffer ? '<em>已击败 ' + kills + ' 次</em>' : '') + '</span></div>' +
-      '<div class="pn-desc">' + G.PINNACLE.desc + '四种烛芯各献 1 个进场；倒下 ' + G.PIN_LIVES + ' 次失败，退还 ' + G.PIN_REFUND + ' 个。</div>' +
+      '<div class="pn-art"><span class="pn-glyph">' + G.T('烛', 'pin') + '</span>' + (here ? '<span class="z-here">' + G.T('当前所在') + '</span>' : '') + '</div>' +
+      '<div class="pn-body"><div class="pn-head"><b class="pn-name">' + G.PINNACLE.name + '</b><span class="pn-boss">' + G.TF('首领 <b>{name}</b>', { name: G.BOSSES.snuffer.name }) + (S.bossKills.snuffer ? G.TF('<em>已击败 {n} 次</em>', { n: kills }) : '') + '</span></div>' +
+      '<div class="pn-desc">' + G.PINNACLE.desc + G.TF('四种烛芯各献 1 个进场；倒下 {n} 次失败，退还 {k} 个。', { n: G.PIN_LIVES, k: G.PIN_REFUND }) + '</div>' +
       '<div class="pn-slots">' + slots + '</div>' +
-      '<div class="pn-row"><span class="pn-k">层级</span><div class="tiers">' + tiers + '</div><span class="pn-lv">首领等级 <b>' + G.pinLevel(t) + '</b></span>' +
-      '<button type="button" tabindex="-1" class="btn primary pn-go" data-act="pin-light"' + (ready ? '' : ' disabled') + '>点燃</button></div>' +
-      (ready ? '' : '<div class="pn-need">四种烛芯各需 1 个：轮回 ' + G.FRAG_DROP.minTier + ' 起的首领和异兆会掉（' + fragRates() + '），拾烬客 2 换 1</div>') +
+      '<div class="pn-row"><span class="pn-k">' + G.T('层级') + '</span><div class="tiers">' + tiers + '</div><span class="pn-lv">' + G.TF('首领等级 <b>{n}</b>', { n: G.pinLevel(t) }) + '</span>' +
+      '<button type="button" tabindex="-1" class="btn primary pn-go" data-act="pin-light"' + (ready ? '' : ' disabled') + '>' + G.T('点燃') + '</button></div>' +
+      (ready ? '' : '<div class="pn-need">' + G.TF('四种烛芯各需 1 个：轮回 {t} 起的首领和异兆会掉（{rates}），拾烬客 2 换 1', { t: G.FRAG_DROP.minTier, rates: fragRates() }) + '</div>') +
       (ui.pinMsg ? '<div class="pn-need bad">' + esc(ui.pinMsg) + '</div>' : '') +
       '</div></div>';
   }
@@ -6381,10 +6381,10 @@
       name = D.name;
       k = run.k;
       if (N && N.st === 'go' && N.kind === run.kind) txt = N.txt;
-      else if (run.kind === 'guard') txt = '坚守 ' + Math.floor(run.t) + ' / ' + p.hold + ' 秒' + (run.away > 0.3 ? (run.away > p.grace ? ' · 正在倒退，回到圈里！' : ' · 回到圈里') : '');
-      else if (run.kind === 'box') txt = run.t > 0 ? '剩 ' + Math.ceil(run.t) + ' 秒 · 匣卫 ' + run.mobs.filter((e) => !e.dead).length + ' 只' : '超时：奖励变少';
-      else if (run.kind === 'trial') txt = '剩 ' + Math.max(0, Math.ceil(run.t)) + ' 秒 · 第 ' + run.wave + ' / ' + p.n.length + ' 波' + (run.leaveT > 0.2 ? ' · 回到小室里！' : '');
-      else if (run.kind === 'ember') txt = '剩 ' + Math.max(0, Math.ceil(run.t)) + ' 秒 · 烬晶 ' + (run.shards ? run.shards.filter((e) => !e.dead).length : p.n) + ' / ' + p.n;
+      else if (run.kind === 'guard') txt = G.TF('坚守 {t} / {hold} 秒', { t: Math.floor(run.t), hold: p.hold }) + (run.away > 0.3 ? (run.away > p.grace ? G.T(' · 正在倒退，回到圈里！') : G.T(' · 回到圈里')) : '');
+      else if (run.kind === 'box') txt = run.t > 0 ? G.TF('剩 {t} 秒 · 匣卫 {n} 只', { t: Math.ceil(run.t), n: run.mobs.filter((e) => !e.dead).length }) : G.T('超时：奖励变少');
+      else if (run.kind === 'trial') txt = G.TF('剩 {t} 秒 · 第 {w} / {n} 波', { t: Math.max(0, Math.ceil(run.t)), w: run.wave, n: p.n.length }) + (run.leaveT > 0.2 ? G.T(' · 回到小室里！') : '');
+      else if (run.kind === 'ember') txt = G.TF('剩 {t} 秒 · 烬晶 {k} / {n}', { t: Math.max(0, Math.ceil(run.t)), k: run.shards ? run.shards.filter((e) => !e.dead).length : p.n, n: p.n });
     } else if (N && N.st !== 'go') {
       kind = N.kind;
       name = G.ENCOUNTERS[N.kind] ? G.ENCOUNTERS[N.kind].name : '';
@@ -6394,12 +6394,12 @@
     } else if (echo) {
       kind = 'echo';
       name = G.ENCOUNTERS.echo.name;
-      txt = '击败「' + G.BOSSES[st.zone.def.boss].name + '」的残影';
+      txt = G.TF('击败「{name}」的残影', { name: G.BOSSES[st.zone.def.boss].name });
       k = echo.mob.hp / echo.mob.maxHp;
     } else if (open) {
       kind = 'guard';
       name = G.ENCOUNTERS.guard.name;
-      txt = '走进圈里，坚守 ' + G.ENCOUNTERS.guard.p.hold + ' 秒';
+      txt = G.TF('走进圈里，坚守 {t} 秒', { t: G.ENCOUNTERS.guard.p.hold });
       mode = 'open';
     }
     const on = !!kind;
@@ -6430,7 +6430,7 @@
       encHud.buff.classList.toggle('on', !!BD);
       if (BD) {
         encHud.buff.style.setProperty('--c', BD.color);
-        encHud.buff.innerHTML = '<b>' + BD.name + '</b><span>' + Math.ceil(B.t) + ' 秒</span>';
+        encHud.buff.innerHTML = '<b>' + BD.name + '</b><span>' + G.TF('{t} 秒', { t: Math.ceil(B.t) }) + '</span>';
         encHud.buff.dataset.tip = 'txt:' + BD.desc;
       }
     }
@@ -6440,20 +6440,20 @@
     if (!f) return '';
     const n = (G.save.frags && G.save.frags[id]) || 0, D = G.FRAG_DROP;
     return (
-      '<div class="tcard" style="--c:' + f.color + '">' + tcHead(ibox(IC.frag(id), 'curb'), f.name, '烛芯 · 持有 ' + n) +
-      '<div class="tc-desc">开启熄烛者用，四种各需一个。来源：' + f.src + '（轮回 ' + D.minTier + ' 起）；拾烬客 ' + G.TRADER.swap + ' 换 1。</div>' +
-      '<div class="tc-hint">几率看选的印：' + fragRates() + '</div></div>'
+      '<div class="tcard" style="--c:' + f.color + '">' + tcHead(ibox(IC.frag(id), 'curb'), f.name, G.TF('烛芯 · 持有 {n}', { n })) +
+      '<div class="tc-desc">' + G.TF('开启熄烛者用，四种各需一个。来源：{src}（轮回 {t} 起）；拾烬客 {k} 换 1。', { src: f.src, t: D.minTier, k: G.TRADER.swap }) + '</div>' +
+      '<div class="tc-hint">' + G.TF('几率看选的印：{rates}', { rates: fragRates() }) + '</div></div>'
     );
   }
   // 烛芯几率（G.fragChance）：「素印 40%、浅印 40%、深印 70%、烬印 100%」
   function fragRates() {
     const D = G.FRAG_DROP, pc = (v) => Math.round(v * 100) + '%';
-    return '素印 ' + pc(D.plain) + '、' + G.SEAL.grades.map((g, i) => g + ' ' + pc(D.bySeal[i])).join('、');
+    return G.list([G.TF('素印 {v}', { v: pc(D.plain) })].concat(G.SEAL.grades.map((g, i) => g + ' ' + pc(D.bySeal[i]))));
   }
   // 择印卡片 / 印的悬停里的一行「烛芯 70%」：层级 < minTier 不写
   function fragLine(seal, tier, cls) {
     const p = G.fragChance(seal, tier || 0);
-    return p > 0 ? '<div class="' + cls + '">烛芯 ' + Math.round(p * 100) + '%</div>' : '';
+    return p > 0 ? '<div class="' + cls + '">' + G.TF('烛芯 {v}%', { v: Math.round(p * 100) }) + '</div>' : '';
   }
   function helpEnc() {
     return (
@@ -8469,7 +8469,7 @@
     return true;
   }
 
-  const ARROW_TXT = { boss: '首', elite: '精', portal: '门' };
+  const ARROW_TXT = { boss: G.T('首', 'arrow'), elite: G.T('精', 'arrow'), portal: G.T('门', 'arrow') };
   function updateArrows(live) {
     const st = G.state;
     const P = G.player;
@@ -8640,7 +8640,7 @@
   // 测试 / 样张用：每张签现在的状态
   const promptState = () => prompts.map((p) => ({ id: p.id, on: p.on, key: p.key, label: p.lbl, x: p.x, y: p.y, side: p.side, kind: p.cur && p.cur.kind }));
   // 能用 F 互动的三种异兆（G.encNearest 管的那几种）：拾烬客、缚匣、落烬的烬核。说的是按下去会发生什么
-  const ENC_PROMPT = { trader: '交易', box: '崩开锁链', ember: '开始落烬' };
+  const ENC_PROMPT = { trader: G.T('交易'), box: G.T('崩开锁链'), ember: G.T('开始落烬') };
   for (const k in ENC_PROMPT) {
     addPrompt({
       id: k,
@@ -10091,7 +10091,7 @@
     // 测试读：追踪条现在显示的字、显不显示、排队中的完成提示
     narr: () => ({ on: !!nc.cur, id: nc.cur ? nc.cur.id : '', out: !!(nc.cur && nc.cur.out), t: nc.cur ? nc.cur.t : 0, dur: nc.cur ? nc.cur.dur : 0, lines: nc.cur ? [nc.l1.textContent, nc.l2.textContent] : [], queued: nc.q.map((x) => x.id), held: nc.root.classList.contains('held') }),
     narrSkip,
-    quest: () => ({ on: !!qh.vis, k: qh.k.textContent, goal: qh.goal.textContent, how: qh.how.textContent, alt: qh.alt.textContent, done: qh.done ? qh.k.textContent : '', log: qh.log.slice(), queued: (qh.done ? [qh.done] : []).concat(qh.doneQ).map((d) => '主线 ' + d.n + '/' + G.QUEST_N + ' 完成') }),
+    quest: () => ({ on: !!qh.vis, k: qh.k.textContent, goal: qh.goal.textContent, how: qh.how.textContent, alt: qh.alt.textContent, done: qh.done ? qh.k.textContent : '', log: qh.log.slice(), queued: (qh.done ? [qh.done] : []).concat(qh.doneQ).map((d) => G.TF('主线 {n}/{total} 完成', { n: d.n, total: G.QUEST_N })) }),
     // 测试用：天赋盘回到「这次还没看过」（下次在触屏上打开按前沿放大一档）；treeFront() 读默认视口的结果
     treeViewReset: () => {
       ui.tv = undefined;

@@ -2992,33 +2992,33 @@
   G.SEAL_MODS = {
     // 焚染 / 霜染 / 雷染：怪物每一击另带 frac 倍伤害的该元素伤害（吃抗性）；元素取本区元素以外的一种，存在印纹的 el 上
     tint: { name: '染', side: 'mob', w: 1, dmgK: 1.2, p: { frac: 0.3 } },
-    haste: { name: '疾躁', glyph: '躁', side: 'mob', w: 2, dmgK: 1.2, rage: true, p: { speed: 0.2, cd: 0.15 } }, // 起手和预警时长不变
-    elites: { name: '群首', glyph: '首', side: 'mob', w: 2, dmgK: 1.1, p: { chance: 0.7, cap: 8 } }, // 关键路径房间精英几率 45% → chance，全区上限 6 → cap
+    haste: { name: '疾躁', glyph: G.T('躁', 'seal'), side: 'mob', w: 2, dmgK: 1.2, rage: true, p: { speed: 0.2, cd: 0.15 } }, // 起手和预警时长不变
+    elites: { name: '群首', glyph: G.T('首', 'seal'), side: 'mob', w: 2, dmgK: 1.1, p: { chance: 0.7, cap: 8 } }, // 关键路径房间精英几率 45% → chance，全区上限 6 → cap
     // 殁爆：普通怪死后 delay 秒在尸体处炸开（半径 r，伤害 = 它一击的 k 倍），精英用 eDelay / eR；场上最多 max 个；
     // gap 秒内只伤玩家一次（一群怪同时死、几个圈叠在脚下时只算一下，不会一口气打空）
-    burst: { name: '殁爆', glyph: '殁', side: 'mob', w: 2, dmgK: 1.15, p: { delay: 0.9, r: 1.8, eDelay: 1.1, eR: 2.6, k: 0.7, max: 8, gap: 0.35 } },
-    ailRes: { name: '坚蜕', glyph: '蜕', side: 'mob', w: 2, dmgK: 1.0, p: { th: 1.6, chillCap: 0.7, dur: 0.75 } }, // 首领只吃异常阈值
+    burst: { name: '殁爆', glyph: G.T('殁', 'seal'), side: 'mob', w: 2, dmgK: 1.15, p: { delay: 0.9, r: 1.8, eDelay: 1.1, eR: 2.6, k: 0.7, max: 8, gap: 0.35 } },
+    ailRes: { name: '坚蜕', glyph: G.T('蜕', 'seal'), side: 'mob', w: 2, dmgK: 1.0, p: { th: 1.6, chillCap: 0.7, dur: 0.75 } }, // 首领只吃异常阈值
     // 领群：每群一只领群者，r 米内同群的怪伤害 +dmg、受到的伤害 −dr；领群者经验 × xp
-    aura: { name: '领群', glyph: '领', side: 'mob', w: 2, dmgK: 1.2, p: { r: 6, dmg: 0.2, dr: 0.15, xp: 2 } },
-    tough: { name: '厚躯', glyph: '厚', side: 'mob', w: 2, dmgK: 1.15, p: { hp: 0.35, boss: 0.2 } },
-    fierce: { name: '凶戾', glyph: '戾', side: 'mob', w: 2, dmgK: 1.2, rage: true, p: { dmg: 0.2, boss: 0.15 } },
-    volley: { name: '连发', glyph: '连', side: 'mob', w: 1, dmgK: 1.05, p: { n: 2, spread: 14, speed: 0.15 } }, // spread：两发的夹角（度）
-    mend: { name: '回生', glyph: '生', side: 'mob', w: 1, dmgK: 1.03, p: { idle: 3, rate: 0.02, boss: 0.005 } },
-    alert: { name: '警觉', glyph: '觉', side: 'mob', w: 2, dmgK: 1.08, p: { wake: 16, call: 1.5 } },
-    frenzy: { name: '濒狂', glyph: '狂', side: 'mob', w: 1, dmgK: 1.05, rage: true, p: { th: 0.3, speed: 0.3, dmg: 0.15 } },
-    escort: { name: '侍从', glyph: '从', side: 'mob', w: 2, dmgK: 1.08, p: { n: 2, at: 0.5 } },
-    cinder: { name: '余烬地', glyph: '烬', side: 'mob', w: 1, dmgK: 1.03, p: { chance: 0.25, t: 3, r: 1.4, max: 6 } },
-    drain: { name: '枯竭', glyph: '竭', side: 'player', w: 2, dmgK: 1.0, p: { regen: 0.4, flask: 0.3 } },
-    gloom: { name: '幽晦', glyph: '晦', side: 'player', w: 1, dmgK: 1.0, p: { near: 17, far: 38, lamp: 12, tag: 18 } },
-    wane: { name: '蚀环', glyph: '蚀', side: 'player', w: 2, dmgK: 1.0, need: 'aura', p: { eff: 0.3, reserve: 10 } },
-    sluggish: { name: '迟滞', glyph: '滞', side: 'player', w: 2, dmgK: 1.05, p: { cd: 0.25, roll: 0.25 } },
-    frail: { name: '裂御', glyph: '裂', side: 'player', w: 2, dmgK: 1.12, p: { res: 20 } },
-    lonely: { name: '孤影', glyph: '孤', side: 'player', w: 1, dmgK: 1.0, need: 'summon', p: { life: 0.35, dmg: 0.1 } },
+    aura: { name: '领群', glyph: G.T('领', 'seal'), side: 'mob', w: 2, dmgK: 1.2, p: { r: 6, dmg: 0.2, dr: 0.15, xp: 2 } },
+    tough: { name: '厚躯', glyph: G.T('厚', 'seal'), side: 'mob', w: 2, dmgK: 1.15, p: { hp: 0.35, boss: 0.2 } },
+    fierce: { name: '凶戾', glyph: G.T('戾', 'seal'), side: 'mob', w: 2, dmgK: 1.2, rage: true, p: { dmg: 0.2, boss: 0.15 } },
+    volley: { name: '连发', glyph: G.T('连', 'seal'), side: 'mob', w: 1, dmgK: 1.05, p: { n: 2, spread: 14, speed: 0.15 } }, // spread：两发的夹角（度）
+    mend: { name: '回生', glyph: G.T('生', 'seal'), side: 'mob', w: 1, dmgK: 1.03, p: { idle: 3, rate: 0.02, boss: 0.005 } },
+    alert: { name: '警觉', glyph: G.T('觉', 'seal'), side: 'mob', w: 2, dmgK: 1.08, p: { wake: 16, call: 1.5 } },
+    frenzy: { name: '濒狂', glyph: G.T('狂', 'seal'), side: 'mob', w: 1, dmgK: 1.05, rage: true, p: { th: 0.3, speed: 0.3, dmg: 0.15 } },
+    escort: { name: '侍从', glyph: G.T('从', 'seal'), side: 'mob', w: 2, dmgK: 1.08, p: { n: 2, at: 0.5 } },
+    cinder: { name: '余烬地', glyph: G.T('烬', 'seal'), side: 'mob', w: 1, dmgK: 1.03, p: { chance: 0.25, t: 3, r: 1.4, max: 6 } },
+    drain: { name: '枯竭', glyph: G.T('竭', 'seal'), side: 'player', w: 2, dmgK: 1.0, p: { regen: 0.4, flask: 0.3 } },
+    gloom: { name: '幽晦', glyph: G.T('晦', 'seal'), side: 'player', w: 1, dmgK: 1.0, p: { near: 17, far: 38, lamp: 12, tag: 18 } },
+    wane: { name: '蚀环', glyph: G.T('蚀', 'seal'), side: 'player', w: 2, dmgK: 1.0, need: 'aura', p: { eff: 0.3, reserve: 10 } },
+    sluggish: { name: '迟滞', glyph: G.T('滞', 'seal'), side: 'player', w: 2, dmgK: 1.05, p: { cd: 0.25, roll: 0.25 } },
+    frail: { name: '裂御', glyph: G.T('裂', 'seal'), side: 'player', w: 2, dmgK: 1.12, p: { res: 20 } },
+    lonely: { name: '孤影', glyph: G.T('孤', 'seal'), side: 'player', w: 1, dmgK: 1.0, need: 'summon', p: { life: 0.35, dmg: 0.1 } },
   };
   G.SEAL_MOD_IDS = Object.keys(G.SEAL_MODS);
   // 群首在这几个区的全区精英上限（风险 1）：烬渊深处、坠星裂谷的混战离 135 个 draw 只差几个，多 2 只精英会超，这里只多 1 只
   G.SEAL_ELITE_CAP = { abyss: 7, rift: 7 };
-  G.SEAL_TINT = { fire: { name: '焚染', glyph: '焚' }, cold: { name: '霜染', glyph: '霜' }, light: { name: '雷染', glyph: '雷' } };
+  G.SEAL_TINT = { fire: { name: '焚染', glyph: G.T('焚', 'seal') }, cold: { name: '霜染', glyph: G.T('霜', 'seal') }, light: { name: '雷染', glyph: G.T('雷', 'seal') } };
   // perW：每点权重给的物品数量 / 稀有度 / 经验（%），cap 是上限；lieW：「烈印」的门槛（生效 W ≥ lieW）。
   // tiers：轮回层级 1 / 2 / ≥3 各一档。n 每枚印的条数，W[0..2] 浅印 / 深印 / 烬印的权重区间，budget 危险预算（dmgK 乘积上限），
   // minN3：烬印至少几条。烛芯的几率按档位，见 G.FRAG_DROP.bySeal
@@ -3102,21 +3102,27 @@
   // 经验权重 xpW（精英是 3），巡逻速度 × speed。名字「称号·名」，名从 names 里取两个字拼
   G.WANDERER = {
     types: ['brute', 'charger', 'husk'], size: 1.4, hp: 1.6, dmg: 1.3, poise: 1.5, xpW: 4, speed: 0.6,
-    names: '戈烬岚朔砾霾溟烛骸刃翳殁苍蚀魇棘',
+    names: '戈烬岚朔砾霾溟烛骸刃翳殁苍蚀魇棘', // 名字的单字表：英文不整表换，按同样的下标取 rules.wanderer 的音节（G.wandererName）
     titles: {
       // 拖链者：每 every 秒甩一次钩链（长 len、宽 w 的长条预警 warn 秒），打中把玩家往它那边拽 pull 米（拽到 sdAt < stop 就停），附带 dmg 倍伤害
-      chain: { name: '拖链者', every: 6, len: 11, w: 1.4, warn: 0.85, pull: 4, stop: 0.6, dmg: 0.6 },
+      chain: { name: G.T('拖链者'), every: 6, len: 11, w: 1.4, warn: 0.85, pull: 4, stop: 0.6, dmg: 0.6 },
       // 灰誓者：生命降到 at 各立 n 根图腾（生命 = 普通怪 × hp）；有图腾立着时它受到的伤害 −dr，每秒回 regen
-      oath: { name: '灰誓者', at: [0.75, 0.4], n: 2, hp: 1.2, dr: 0.4, regen: 0.01, ring: 4 },
+      oath: { name: G.T('灰誓者'), at: [0.75, 0.4], n: 2, hp: 1.2, dr: 0.4, regen: 0.01, ring: 4 },
       // 镜影客：生命降到 at 各分出 1 个分身（hp 倍最大生命、dmg 倍伤害，不会再分），本体死了分身一起散
-      mirror: { name: '镜影客', at: [0.6, 0.3], hp: 0.3, dmg: 0.6 },
+      mirror: { name: G.T('镜影客'), at: [0.6, 0.3], hp: 0.3, dmg: 0.6 },
       // 拖烬者：移动时每 every 秒留一块燃烧地面（r、t 秒，最多 max 块）；生命降到 at 时一圈 ring 个圆形预警（rr、warn 秒，伤害 burst 倍）
-      cinder: { name: '拖烬者', every: 0.5, r: 1.2, t: 4, max: 10, at: 0.5, ring: 8, rr: 2, rd: 4.5, warn: 1.0, burst: 0.6 },
+      cinder: { name: G.T('拖烬者'), every: 0.5, r: 1.2, t: 4, max: 10, at: 0.5, ring: 8, rr: 2, rd: 4.5, warn: 1.0, burst: 0.6 },
     },
   };
   G.WANDERER_TITLES = Object.keys(G.WANDERER.titles);
   // 祈坛的四种增益：dur 秒；stats 加进 computeStats（moveSpeed / speed / lessTaken / costReduce 都是现成的属性，encCdr 是技能冷却缩短 %）；
   // noKb：不会被击退；loot：期间击杀的物品 / 通货掉落 × loot（宝石不算）
+  // 游荡者的名字：名号 + 两个单字（zh）；英文取同样的两个下标，从英文表 rules.wanderer 的音节里拼（下标由 game.js 掷，两种语言一样多的随机数）
+  G.wandererName = function (title, a, b) {
+    const N = G.WANDERER.names, syl = (G.i18n && G.i18n.rules && G.i18n.rules.wanderer) || null;
+    return syl ? title + ' ' + syl[a % syl.length] + syl[b % syl.length].toLowerCase() : title + '·' + N[a] + N[b];
+  };
+
   G.SHRINE_BUFFS = {
     gale: { name: '疾风', dur: 45, color: '#9fe7ff', stats: { moveSpeed: 25, speed: 15 }, desc: '移动速度 +25%，攻击 / 施法速度 +15%' },
     ward: { name: '坚壁', dur: 45, color: '#ffd28a', stats: { lessTaken: 25 }, noKb: true, desc: '受到的伤害 −25%，不会被击退' },
