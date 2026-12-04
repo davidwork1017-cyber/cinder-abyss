@@ -28,6 +28,28 @@ export function pageInit() {
     if (h) h.classList.remove('on');
     if (game && G.ui.titleOn()) G.ui.hideTitle();
     G.ui.close();
+    if (G.ui.coachPreview) G.ui.coachPreview(null);
+  };
+  // 第 3 列火车·故事：放开场故事并停在第 i 格（字幕全出、还没淡出）。story.js 按需载入，等它和这一格的图都到了（最多 10 秒）
+  window.__story = async (i) => {
+    // 上一个画面跳过的故事还在淡出（1 秒）：等它收完再放，不然 playStory 不接
+    for (let k = 0; k < 100 && G.ui.storyOn(); k++) await new Promise((r) => setTimeout(r, 50));
+    G.ui.playStory(null, { paused: true, silent: true, from: i });
+    for (let k = 0; k < 200 && !(G.story && G.story.active() && document.querySelector('#story.ready')); k++) await new Promise((r) => setTimeout(r, 50));
+    const p = G.story.info().panels[i];
+    G.story.seek(p.t0 + p.dur - 1);
+  };
+  // 帮助页的某个话题
+  window.__help = (t) => {
+    G.ui.open('help');
+    const b = document.querySelector('#panel [data-act="topic"][data-topic="' + t + '"]');
+    if (b) b.click();
+  };
+  // 某一页的 [?] 说明
+  window.__hint = (tab) => {
+    G.ui.open(tab);
+    const b = document.querySelector('#panel [data-act="hint"]');
+    if (b) b.click();
   };
   // —— items (train 2) ——
   // 物品画面用的一套东西（只放一次）：掷骰子时把 Math.random 换成固定种子，中文 / 英文、main / 分支拿到的物品一样。
@@ -147,7 +169,7 @@ export const SCREENS = [
   { id: 'trader-sell', touch: true, roots: '#panel-win, #panel .ui-pop', head: '#panel-head', go: () => { __lr(true); __itemKit(); G.ui.open('trader'); document.querySelector('[data-act="trd-view"][data-v="sell"]').click(); } },
   { id: 'trader-card', touch: true, roots: '#panel-win, #panel .ui-pop', head: '#panel-head', go: () => { __lr(true); __itemKit(); G.ui.open('trader'); document.querySelector('.trd-row[data-act="trd-card"]').click(); } },
   { id: 'char', roots: '#panel-win, #panel .ui-pop', head: '#panel-head', go: () => { __lr(true); __itemKit(); G.ui.open('char'); } },
-  { id: 'codex', roots: '#panel-win, #panel .ui-pop', head: '#panel-head', go: () => { __lr(true); __itemKit(); G.ui.open('char', 'codex'); } },
+  { id: 'codex', scroll: true, roots: '#panel-win, #panel .ui-pop', head: '#panel-head', go: () => { __lr(true); __itemKit(); G.ui.open('char', 'codex'); } },
   { id: 'loot', roots: '#hud', head: '#zone', go: () => {
     __lr(true);
     const kit = __itemKit(), P = G.player;
@@ -171,6 +193,19 @@ export const SCREENS = [
   { id: 'tree-node', roots: '#panel-win, #panel .ui-pop, #tip', head: '#panel-head', go: () => { __lr(true); __sk(); G.ui.open('tree'); const n = document.querySelector('#panel .tn.avail[data-tip^="node:"]') || document.querySelector('#panel [data-tip^="node:"]'); if (G.touch && G.touch.on) n.dispatchEvent(new MouseEvent('click', { bubbles: true })); else G.ui.tipAt(n); } },
   { id: 'class-pick', roots: '#title', head: '#title .m-head', go: () => { __lr(); G.ui.showTitle(true); G.ui.openClass('pick'); } },
 ];
+// 第 3 列火车·故事 / 帮助（单独一块，和别的火车的 push 分开好合并；小地图话题 help-mm 归 lang-world）
+SCREENS.push(
+  // 第 3 列火车·故事 / 帮助：帮助页每个话题、各页的 [?] 说明（leak：漏翻只看这一块，页面本身归别的火车）、新手提示卡、开场故事（放在最后：跳过后有 1 秒淡出）
+  ...['fight', 'combo', 'skill', 'weapon', 'tree', 'enc', 'zone', 'gear', 'cur', 'credits'].map((t) => ({ id: 'help-' + t, scroll: true, roots: '#panel-win, #panel .ui-pop', head: '#panel-head', go: new Function('__lr(true); __help(' + JSON.stringify(t) + ');') })),
+  ...['help', 'inv', 'stash', 'skills', 'tree', 'char', 'map'].map((t) => ({ id: 'hint-' + t, leak: '#panel .ui-pop, #panel .pg-note.hint', roots: '#panel-win, #panel .ui-pop', head: '#panel-head', go: new Function('__lr(true); __hint(' + JSON.stringify(t) + ');') })),
+  // 每页第一次打开时底部那一行（PAGE_HINTS 的 once）：清掉「看过」记录再开（need：这一行必须真的出来）。trader 要碰上拾烬客才开得了，只靠 i18n-check
+  ...[['inv', 'inv'], ['stash', 'stash'], ['skills', 'skills'], ['tree', 'tree'], ['char', 'char'], ['map', 'map'], ['help', 'help']].map(([t, open]) => ({
+    id: 'once-' + t, leak: '#panel .pg-note.hint, #panel .tree-msg.hint', need: '#panel .pg-note.hint .pg-msg span, #panel .tree-msg.hint', roots: '#panel-win, #panel .ui-pop', head: '#panel-head',
+    go: new Function('__lr(true); localStorage.removeItem("cinder-abyss-ui-seen"); G.ui.open("' + open + '");'),
+  })),
+  { id: 'coach', snap: false, roots: '#coach', head: '#zone', go: () => { __lr(true); G.ui.coachPreview && G.ui.coachPreview('attack'); } },
+  ...[0, 2, 6].map((i) => ({ id: 'story-p' + (i + 1), roots: '#story', head: '#story .st-skip', go: new Function('return (async () => { __lr(true); await __story(' + i + '); })();') })),
+);
 // zh-snapshot 另外比的面板（第 2、3 列火车的内容，中文一样也要逐字不变）
 export const MORE_SCREENS = [
   // stash / char（列车 2 物品）和 skills / tree（列车 2 技能）进了上面的 SCREENS

@@ -27,10 +27,12 @@ const SHOTS = argv.includes('--shots');
 fs.mkdirSync(OUT, { recursive: true });
 
 // ---------- 页面里跑的探针 ----------
-// 看得见的汉字：文字节点（所在元素看得见、在视口里）、aria-label / title / placeholder，加上画布上画过的
-function leakProbe() {
+// 看得见的汉字：文字节点（所在元素看得见、在视口里）、aria-label / title / placeholder，加上画布上画过的。
+// sel：只看这几块里面的（画面的 leak 字段，比如各页的 [?] 说明：页面本身归别的火车），这时不算画布
+function leakProbe(sel) {
   const re = /[㐀-鿿]/;
   const out = new Set();
+  const inRoot = (e) => !sel || !!(e && e.closest(sel));
   const vis = (e) => {
     for (let p = e; p && p.nodeType === 1; p = p.parentElement) {
       const cs = getComputedStyle(p);
@@ -45,17 +47,17 @@ function leakProbe() {
     const v = n.nodeValue.trim();
     if (!v || !re.test(v)) continue;
     const el = n.parentElement;
-    if (!el || el.closest('script,style') || !vis(el)) continue;
+    if (!el || el.closest('script,style') || !inRoot(el) || !vis(el)) continue;
     out.add('dom:' + v.replace(/\s+/g, ' '));
   }
   for (const el of document.querySelectorAll('[aria-label],[title],[placeholder]')) {
-    if (!vis(el)) continue;
+    if (!inRoot(el) || !vis(el)) continue;
     for (const a of ['aria-label', 'title', 'placeholder']) {
       const v = el.getAttribute(a);
       if (v && re.test(v)) out.add('attr:' + v.trim());
     }
   }
-  for (const k of (window.__cjkCanvas || new Map()).keys()) out.add('canvas:' + k.trim());
+  if (!sel) for (const k of (window.__cjkCanvas || new Map()).keys()) out.add('canvas:' + k.trim());
   return [...out];
 }
 // 被裁掉的文字：自己有文字、overflow 不是 visible、内容比盒子宽（或高，多行省略）
@@ -73,6 +75,58 @@ function clipProbe(roots) {
       out.push((e.id ? '#' + e.id : '') + (typeof e.className === 'string' ? '.' + e.className.trim().split(/\s+/)[0] : '') + '「' + e.textContent.trim().slice(0, 16) + '」');
   }
   return out;
+}
+
+// 新手提示卡：每一条摆上去量一遍（触屏的提示卡最多 4 行、首领战里 2 行，多出来的被截掉）。返回被截掉的条目（id 或 id@boss）。
+// calm 的提示只在身边没有醒着的敌人时出（ui.js inFight），首领战里出不来，不量 2 行
+async function coachFit(page) {
+  return page.evaluate(() => {
+    if (!G.ui.coachPreview || !G.ui.hintTexts) return null;
+    __lr(true);
+    const out = [];
+    const body = document.querySelector('#coach .co-body');
+    const root = document.documentElement;
+    const boss0 = root.classList.contains('t-boss');
+    for (const h of G.ui.hintTexts()) {
+      G.ui.coachPreview(h.id);
+      for (const boss of h.calm ? [false] : [false, true]) {
+        root.classList.toggle('t-boss', boss);
+        if (body.scrollHeight > body.clientHeight + 2) out.push(h.id + (boss ? '@boss' : ''));
+      }
+    }
+    root.classList.toggle('t-boss', boss0);
+    G.ui.coachPreview(null);
+    return out;
+  });
+}
+
+// 开场故事的字幕：每一格停在字幕全出处量一遍。字出框、框出画面 / 窗口、压到「跳过」都算（返回出问题的格 id 和原因）
+async function capFit(page) {
+  return page.evaluate(async () => {
+    if (!window.__story) return null;
+    __lr(true);
+    await __story(0);
+    const out = [];
+    const R = (e) => e.getBoundingClientRect();
+    const vw = innerWidth, vh = innerHeight;
+    for (const p of G.story.info().panels) {
+      G.story.seek(p.t0 + p.dur - 1);
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      const cap = document.querySelector('#story .st-cap'), stage = document.querySelector('#story .st-stage') || cap.parentNode;
+      const skip = document.querySelector('#story .st-skip');
+      const c = R(cap), s = R(stage), why = [];
+      for (const e of cap.querySelectorAll('p')) if (e.scrollWidth > e.clientWidth + 1 || R(e).right > c.right + 1) why.push('字出框');
+      // 旋转横屏（WebKit 874×402 rot）：整页转了 90°，比的是转过之后的框，所以只比框和舞台、跳过键的相对位置
+      if (!document.querySelector('#story.tall') && (c.left < s.left - 1 || c.right > s.right + 1 || c.top < s.top - 1 || c.bottom > s.bottom + 1)) why.push('框出画面');
+      if (skip && skip.offsetParent) {
+        const k = R(skip);
+        if (c.left < k.right && c.right > k.left && c.top < k.bottom && c.bottom > k.top) why.push('压到跳过');
+      }
+      if (why.length) out.push(p.id + '（' + [...new Set(why)].join('、') + '）');
+    }
+    __lr(true);
+    return out;
+  });
 }
 
 // 贴边的文字：自己有文字的块，内容区左边离最近一个有底色 / 左边框的祖先（卡片、格子）的内边多远。
@@ -141,7 +195,38 @@ async function runLang(page, cfg, lang) {
       await settleAnims(page);
       await page.evaluate(() => window.__cjkCanvas && window.__cjkCanvas.clear());
       await frames(page, 12);
-      const leak = await page.evaluate(leakProbe);
+      if (S.need && !(await page.evaluate((s) => !!document.querySelector(s), S.need))) throw new Error('没出来：' + S.need);
+      const leak = await page.evaluate(leakProbe, S.leak || '');
+      // scroll：画面里能滚的块（图鉴列表、长的帮助话题）一屏一屏滚到底，每屏都查漏翻（布局、裁字只看第一屏）
+      if (S.scroll) {
+        const n = await page.evaluate((roots) => {
+          const els = [];
+          for (const s of roots.split(',')) for (const r of document.querySelectorAll(s.trim())) for (const e of [r, ...r.querySelectorAll('*')]) {
+            const cs = getComputedStyle(e);
+            if (/(auto|scroll)/.test(cs.overflowY) && e.scrollHeight > e.clientHeight + 4 && !els.includes(e)) els.push(e);
+          }
+          window.__scrollEls = els;
+          return els.length;
+        }, S.roots);
+        for (let i = 0; i < n; i++) {
+          for (let k = 1; k < 40; k++) {
+            const more = await page.evaluate(([i, k]) => {
+              const e = window.__scrollEls[i];
+              const top = Math.min(k * Math.max(40, e.clientHeight - 24), e.scrollHeight - e.clientHeight);
+              const moved = top > e.scrollTop;
+              e.scrollTop = top;
+              return moved;
+            }, [i, k]);
+            if (!more) break;
+            await frames(page, 3);
+            for (const s of await page.evaluate(leakProbe, S.leak || '')) if (!leak.includes(s)) leak.push(s);
+          }
+        }
+        if (n) {
+          await page.evaluate(() => { for (const e of window.__scrollEls) e.scrollTop = 0; });
+          await frames(page, 3);
+        }
+      }
       const lay = await page.evaluate(uiLayoutCheck, { touch, roots: S.roots, head: S.head, max: 4 });
       const clip = await page.evaluate(clipProbe, S.roots);
       const edge = await page.evaluate(edgeProbe, S.roots);
@@ -152,6 +237,8 @@ async function runLang(page, cfg, lang) {
     }
   }
   await page.evaluate(() => __lr(true)).catch(() => {});
+  res['coach-fit'] = { fit: await coachFit(page).catch((e) => ['err ' + String(e.message || e).slice(0, 80)]) };
+  res['cap-fit'] = { fit: await capFit(page).catch((e) => ['err ' + String(e.message || e).slice(0, 80)]) };
   return res;
 }
 
@@ -189,7 +276,57 @@ for (const cfg of CONFIGS) {
     const en = await runLang(page, cfg, 'en');
     const lang = await page.evaluate(() => G.lang);
     if (lang !== 'en') bad.push(cfg.id + '：?lang=en 之后 G.lang = ' + lang);
+    // 新手提示：每一条现在的写法（不用等它真的弹出来；触屏配置拿到的是触屏说法），去掉标签后不该有汉字
+    const hints = await page.evaluate(() => (G.ui.hintTexts ? G.ui.hintTexts() : []));
+    const hintLeak = hints.flatMap((h) => [h.html, h.panel].map((s) => String(s || '').replace(/<[^>]*>/g, '')).filter((s) => /[㐀-鿿]/.test(s)).map((s) => h.id + '：' + s.slice(0, 40)));
+    if (!hints.length) bad.push(cfg.id + '：拿不到新手提示（G.ui.hintTexts）');
+    if (hintLeak.length) bad.push(cfg.id + ' 新手提示漏翻 ' + hintLeak.length + '：' + hintLeak.slice(0, 4).join(' ｜ '));
+    // 新角色第一次进游戏（seenStory / seenHelp 都没有）：离开标题画面后开场故事自己放起来，字幕、「跳过」、底下的提示都是英文
+    await page.evaluate(() => {
+      const x = G.newClassSave('hunt');
+      x.seenHelp = x.seenStory = false;
+      localStorage.setItem('cinder-abyss-save-v1', JSON.stringify(x));
+    });
+    await go('en');
+    const fresh = await page.evaluate(async () => {
+      if (window.__cjkCanvas) window.__cjkCanvas.clear();
+      G.ui.hideTitle();
+      for (let k = 0; k < 200 && !(G.story && G.story.active() && document.querySelector('#story.ready')); k++) await new Promise((r) => setTimeout(r, 50));
+      if (!(G.story && G.story.active())) return null;
+      G.story.pause(true);
+      const p = G.story.info().panels[0];
+      G.story.seek(p.t0 + p.dur - 1);
+      return true;
+    });
+    let freshRow = null;
+    if (!fresh) bad.push(cfg.id + '：新角色进游戏没有放开场故事');
+    else {
+      await frames(page, 6);
+      const leak = (await page.evaluate(leakProbe, '')).filter((s) => !allowed('story-fresh', s));
+      if (leak.length) bad.push(cfg.id + ' story-fresh 漏翻 ' + leak.length + '：' + leak.slice(0, 6).join(' ｜ '));
+      if (SHOTS) await page.screenshot({ path: path.join(OUT, cfg.id + '-story-fresh-en.png') });
+      freshRow = { leakAll: leak.length, leak, worse: [], clip: [], zhClip: 0, flush: [] };
+    }
     const rows = {};
+    {
+      const a = (zh['coach-fit'] || {}).fit || [], b = (en['coach-fit'] || {}).fit;
+      if (!b) bad.push(cfg.id + '：量不了新手提示卡（G.ui.coachPreview）');
+      else {
+        const worse = b.filter((x) => !a.includes(x));
+        if (worse.length) bad.push(cfg.id + ' 新手提示卡英文被截（中文没截）：' + worse.join('、'));
+        console.log(cfg.id + ' 提示卡被截：zh ' + (a.join('、') || '无') + ' / en ' + (b.join('、') || '无'));
+      }
+      delete zh['coach-fit'];
+      delete en['coach-fit'];
+    }
+    {
+      const a = (zh['cap-fit'] || {}).fit || [], b = (en['cap-fit'] || {}).fit;
+      if (!b) bad.push(cfg.id + '：量不了开场故事字幕（__story）');
+      else if (b.length) bad.push(cfg.id + ' 开场故事字幕英文放不下：' + b.join('、'));
+      console.log(cfg.id + ' 故事字幕：zh ' + (a.join('、') || '都放得下') + ' / en ' + (b.join('、') || '都放得下'));
+      delete zh['cap-fit'];
+      delete en['cap-fit'];
+    }
     for (const id of Object.keys(en)) {
       const a = zh[id] || {}, b = en[id];
       if (b.err || a.err) {
@@ -206,6 +343,7 @@ for (const cfg of CONFIGS) {
       if (flush.length) bad.push(cfg.id + ' ' + id + ' 英文文字贴边（中文有缩进）' + flush.length + '：' + flush.slice(0, 4).join(' ｜ '));
       if (clip.length) bad.push(cfg.id + ' ' + id + ' 英文文字被裁 ' + clip.length + '（中文 ' + a.clip.length + '）：' + clip.slice(0, 4).join(' '));
     }
+    if (freshRow) rows['story-fresh'] = freshRow;
     if (errors.length) bad.push(cfg.id + ' 页面错误：' + errors.slice(0, 3).join(' ｜ '));
     report[cfg.id] = rows;
     console.log(cfg.id + '：' + Object.entries(rows).map(([k, r]) => k + ' ' + r.leakAll + '/' + r.leak.length + (r.worse.length ? ' 布局✗' : '') + (r.clip.length ? ' 裁✗' : '') + (r.flush.length ? ' 贴边✗' : '')).join('，'));

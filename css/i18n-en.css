@@ -94,3 +94,11 @@ html[lang='en'] .ch-card.cpt .ch-top b {
 }
 /* 碰运气的部位格（触屏一格 70 px 左右）：Twin Daggers / Pursuit Bow 一行放不下，按词折成两行，不用省略号 */
 html[lang='en'] .gmb-o span { white-space: normal; text-overflow: clip; text-align: center; line-height: 1.15; overflow-wrap: break-word; }
+/* 开场故事字幕（story.js）：中文每行手工断好、不换行；英文句子长，在框里自动换行，框放宽一点 */
+html[lang='en'] .st-cap {
+  max-width: max(60%, 320px);
+}
+html[lang='en'] .st-cap p {
+  white-space: normal;
+  text-wrap: pretty;
+}

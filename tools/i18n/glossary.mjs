@@ -470,6 +470,18 @@ export const TERMS = [
   ["英灵", ["Champion"]],
   ["骸王", ["Bone King"]],
   ["小型天赋", ["Minor Talent"]],
+  // —— story (train 3) ——
+  ["终结技", ["finisher"]],
+  ["自动召唤", ["auto-summon"]],
+  ["集火", ["focus"]],
+  ["武器倍率", ["weapon multiplier"]],
+  ["新手提示", ["tips"]],
+  ["摇杆", ["stick"]],
+  ["暗潮", ["dark tide"]],
+  ["狂暴", ["Enraged"]],
+  ["钩拽", ["Hooked"]],
+  ["烬环", ["Ember Ring"]],
+  ["连砸", ["Pummel"]],
 ];
 // 不许出现在英文里的词（别的游戏的专有说法，Part 1「avoided」那一列）。i18n-check 发现就报错
 export const AVOID = [

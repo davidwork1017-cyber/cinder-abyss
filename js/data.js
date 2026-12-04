@@ -989,7 +989,8 @@
     const s = G.SKILLS[id];
     if (!s.basicOf || typeof s.desc !== 'string') continue;
     const B = s.burn, sec = s.basicSec + (B && B.sec !== undefined ? Math.round(B.dur / B.tick) * B.sec : 0);
-    s.desc = s.desc.replace('{basicSec}', String(Math.round(sec * 10) / 10)).replace('{dur}', String(s.turret ? s.turret.dur : ''));
+    // lang-en：先按模板查英文再填数（填完的句子不在英文表里，文件末尾的 G.i18n.walk 就换不到了）；中文 G.T 原样返回
+    s.desc = G.T(s.desc).replace('{basicSec}', String(Math.round(sec * 10) / 10)).replace('{dur}', String(s.turret ? s.turret.dur : ''));
     s.useMult = sec / s.basicSec; // 单体整招按 ctx 一击的倍数（熔光炮台 1，焚天炎爆 = 5.6 / 3.3），和上面写的一致
   }
   // 混沌技能的前期补偿（只乘在 chaosEarly 的技能上）：倍率按宝石等级从 k0 / k1（1 级）缓缓降到 1（lvl 级），之后不变。

@@ -64,7 +64,7 @@ async function snapAll(url, tag) {
     await page.goto(url); // 不带 ?lang：默认的中文（带了参数会亮出「语言」一行和切换键，那是有意的）
     await page.waitForFunction(readyFn, null, { timeout: 120000 });
     await page.evaluate(() => G.debug.hold(true));
-    for (const S of [...SCREENS.filter((s) => !s.touch), ...MORE_SCREENS]) {
+    for (const S of [...SCREENS.filter((s) => !s.touch && s.snap !== false), ...MORE_SCREENS]) { // snap: false = 要用分支才有的测试钩子（新手提示卡），main 上摆不出来
       try {
         await page.evaluate(S.go);
         await frames(page, 4);
