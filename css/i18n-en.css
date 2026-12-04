@@ -102,3 +102,23 @@ html[lang='en'] .map.wide .wmap {
 html[lang='en'] .map.wide .wm-side {
   flex: none;
 }
+/* 标题画面「继续游戏」后面的摘要、角色卡的第二行：英文长（Lv 7 · Hunting Bow · First run · Ashen Wastes），
+   窄屏（矮屏，摘要和「继续游戏」挤在一行）上区域名被截掉。英文里这一行字小一点、分隔点窄一点；
+   角色卡的第二行允许折行（卡片跟着长高）。中文不动。 */
+@media (max-height: 500px) {
+  html[lang='en'] #title #t-save { font-size: 12px; }
+  html[lang='en'] #title #t-save i + i::before { margin: 0 3px; }
+}
+html[lang='en'].t-rh500 #title #t-save { font-size: 12px; }
+html[lang='en'].t-rh500 #title #t-save i + i::before { margin: 0 3px; }
+html[lang='en'] .ch-card.cpt {
+  height: auto;
+}
+html[lang='en'] .ch-card.cpt .ch-sub {
+  white-space: normal;
+  line-height: 15px;
+}
+/* 窄屏横屏的择印卡：中文「可掉：陨织袍 · 渊缚链」一行放得下，英文放不下（跑到屏幕外）。英文里这一行折行 */
+html[lang='en'] .seal-pick.cpt:not(.por) .sk-drop {
+  white-space: normal;
+}
