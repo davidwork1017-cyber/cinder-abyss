@@ -23,15 +23,15 @@
 
   // 各类召唤物的体型与动作节奏（秒，按 1 倍攻速）
   const KIND = {
-    thrall: { r: 0.5, height: 1.85, rise: 0.7, atkDur: 0.5, atkHit: 0.22, name: '烬骸仆从', fallback: 'husk', acq: 13, chase: 17 },
-    colossus: { r: 0.95, height: 3.0, rise: 1.0, atkDur: 1.0, atkHit: 0.55, tauntDur: 0.8, tauntHit: 0.35, name: '石誓守像', fallback: 'brute', acq: 13, chase: 17 },
+    thrall: { r: 0.5, height: 1.85, rise: 0.7, atkDur: 0.5, atkHit: 0.22, name: G.T('烬骸仆从'), fallback: 'husk', acq: 13, chase: 17 },
+    colossus: { r: 0.95, height: 3.0, rise: 1.0, atkDur: 1.0, atkHit: 0.55, tauntDur: 0.8, tauntHit: 0.35, name: G.T('石誓守像'), fallback: 'brute', acq: 13, chase: 17 },
     // 万魂降临的英灵（烬铸技）：借仆从的骨架，world 给它一身半透明的魂火躯壳，大一圈；有时限（m.expire），不占仆从的上限
-    wraith: { r: 0.55, height: 2.4, rise: 0.4, atkDur: 0.42, atkHit: 0.19, name: '万魂英灵', fallback: 'husk', scale: 1.2, acq: 13, chase: 17 },
+    wraith: { r: 0.55, height: 2.4, rise: 0.4, atkDur: 0.42, atkHit: 0.19, name: G.T('万魂英灵'), fallback: 'husk', scale: 1.2, acq: 13, chase: 17 },
     // 焚骨祭司：atk 掷一枚火弹；big 坠焰的起手（举杖召星），chan 灼链的引导（时长由技能数据定）。后排施法，寻敌范围大一些
-    pyre: { r: 0.45, height: 2.1, rise: 0.8, atkDur: 0.62, atkHit: 0.36, bigDur: 0.9, bigHit: 0.55, name: '焚骨祭司', fallback: 'spitter', acq: 15, chase: 18 },
+    pyre: { r: 0.45, height: 2.1, rise: 0.8, atkDur: 0.62, atkHit: 0.36, bigDur: 0.9, bigHit: 0.55, name: G.T('焚骨祭司'), fallback: 'spitter', acq: 15, chase: 18 },
     // 雷塔（storm-tower）：施放放下的召唤物，不走动（刻式「浮塔」跟着你飘）。实体只拿来挂血条、受击、嘲讽这些召唤物的共用逻辑，
     // 身体不画（world 的 W.towerOn 在形状批 / 塔座的实例化网格里画），所以借守像的骨架、把网格藏起来。height：血条的高度
-    tower: { r: 0.7, height: 2.5, rise: 0.45, name: '雷塔', fallback: 'brute', acq: 13, chase: 17 },
+    tower: { r: 0.7, height: 2.5, rise: 0.45, name: G.T('雷塔'), fallback: 'brute', acq: 13, chase: 17 },
   };
   const blade = (m) => m.kind === 'thrall' || m.kind === 'wraith'; // 仆从与英灵：近战横斩
   const dodger = (m) => m.kind !== 'colossus'; // 仆从、英灵、祭司都会躲小怪的预警圈（守像太慢不躲）
@@ -745,7 +745,7 @@
     if (W.thinRing) W.thinRing(m.x, m.z, t.r, 0x3fb8a2, 0x1e4a42, 0.5); // skill-b1：嘲讽范围一道细边，白环去掉
     else W.ring(m.x, m.z, t.r, ALLY_HEX, 0.5);
     W.burst(m.x, m.height * 0.7, m.z, ALLY_HEX, 16, 4, 0.5);
-    if (n) W.text(m.x, m.z, '嘲讽', '#4fe3c8', 18, { y: m.height + 1.2 }); // 抬到头顶血条上方，不压住血条
+    if (n) W.text(m.x, m.z, G.T('嘲讽'), '#4fe3c8', 18, { y: m.height + 1.2 }); // 抬到头顶血条上方，不压住血条
     G.sfx('boss');
     m.taunted = n;
   }
@@ -1576,7 +1576,7 @@
     }
     const K = KIND.tower, dur = T.dur * ctx.durK;
     const m = {
-      kind: 'tower', skill: ctx.id, name: follow ? '浮塔' : K.name, ent: makeEnt('tower'),
+      kind: 'tower', skill: ctx.id, name: follow ? G.T('浮塔') : K.name, ent: makeEnt('tower'),
       x: at.x, z: at.z, ang: Math.atan2(at.x - P.x, at.z - P.z), r: follow ? 0.4 : K.r, height: follow ? 2.1 : K.height,
       hp: mi.life, maxHp: follow ? 0 : mi.life, dr: mi.dr, armour: mi.armour || 0, res: mi.res || null, dead: false,
       target: null, atkT: 0, tauntCd: mi.taunt ? 1.0 : 0, tauntCdMax: mi.taunt ? mi.taunt.cd : 0,

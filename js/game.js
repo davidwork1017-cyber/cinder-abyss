@@ -1405,11 +1405,11 @@
     const wName = wt ? G.wTypeLabel(wt) : null;
     const gems = bar.filter((id) => G.classCanUse(best, id) && (G.GEM_NEED[id] || best === 'star')).map((id) => G.SKILLS[id].name);
     let why;
-    if (bs <= 0) why = '手里没有武器，技能栏上也没有要武器的技能：先从烬卫开始，刃最好上手';
-    else if (wc === best && gems.length) why = '你现在用的是' + wName + '和' + gems.slice(0, 2).join('、');
-    else if (wc === best) why = '你现在用的是' + wName;
-    else if (gems.length) why = '你技能栏上的' + gems.slice(0, 3).join('、') + (wName ? '（手里的' + wName + '归' + G.CLASSES[wc].name + '）' : '') + '都归这个职业';
-    else why = '最贴近你现在的打法';
+    if (bs <= 0) why = G.T('手里没有武器，技能栏上也没有要武器的技能：先从烬卫开始，刃最好上手');
+    else if (wc === best && gems.length) why = G.TF('你现在用的是{w}和{gems}', { w: wName, gems: G.list(gems.slice(0, 2)) });
+    else if (wc === best) why = G.TF('你现在用的是{w}', { w: wName });
+    else if (gems.length) why = wName ? G.TF('你技能栏上的{gems}（手里的{w}归{cls}）都归这个职业', { gems: G.list(gems.slice(0, 3)), w: wName, cls: G.CLASSES[wc].name }) : G.TF('你技能栏上的{gems}都归这个职业', { gems: G.list(gems.slice(0, 3)) });
+    else why = G.T('最贴近你现在的打法');
     return { cls: best, why, score };
   };
 
@@ -1473,11 +1473,11 @@
       if (S.bag.length < BAG_SIZE) {
         delete S.equip.weapon;
         S.bag.push(w);
-        out.moved.push({ name: w.name, to: 'bag' });
+        out.moved.push({ name: G.itemName(w), to: 'bag' });
       } else if (G.stash.put(w, true)) {
         delete S.equip.weapon;
-        out.moved.push({ name: w.name, to: 'stash' });
-      } else out.moved.push({ name: w.name, to: 'kept' });
+        out.moved.push({ name: G.itemName(w), to: 'stash' });
+      } else out.moved.push({ name: G.itemName(w), to: 'kept' });
     }
     if (!S.equip.weapon) {
       let best = -1;
@@ -1489,7 +1489,8 @@
       if (best >= 0) {
         const it = S.bag.splice(best, 1)[0];
         S.equip.weapon = it;
-        out.equipped = it.name;
+        out.equipped = G.itemName(it);
+
       }
     }
     G.computeStats();
@@ -1669,27 +1670,27 @@
   // 渊式选着、但渊契没戴（技能此刻用的是替下的那种）时点别的 A / B：改的是替下的那种（照常付钱），渊式仍记着，戴上就恢复
   G.setVariant = function (id, v) {
     const save = G.save, VC = G.VARIANT_COST;
-    if (!G.VARIANTS[id] || !isVar(id, v)) return { ok: false, msg: '没有这种刻式' };
+    if (!G.VARIANTS[id] || !isVar(id, v)) return { ok: false, msg: G.T('没有这种刻式') };
     const cur = save.variants[id] || 'o', prev = cur === 'c' ? save.variantPrev[id] || 'o' : cur;
     let cost = 0;
     if (v === 'c') {
-      if (!G.variantRelicOn(id)) return { ok: false, msg: '装备' + G.RELICS[G.VARIANTS[id].c.relic].name + '解锁' };
+      if (!G.variantRelicOn(id)) return { ok: false, msg: G.TF('装备{relic}解锁', { relic: G.T(G.RELICS[G.VARIANTS[id].c.relic].name, 'relic') }) };
       if (cur === 'c') return { ok: true, cost: 0, same: true };
-      if (G.variantBusy()) return { ok: false, msg: '战斗中不能换刻式（' + G.VARIANT_SAFE_R + ' 米内还有醒着的敌人）' };
+      if (G.variantBusy()) return { ok: false, msg: G.TF('战斗中不能换刻式（{r} 米内还有醒着的敌人）', { r: G.VARIANT_SAFE_R }) };
       if (cur === 'a' || cur === 'b') save.variantPrev[id] = cur;
       else delete save.variantPrev[id];
       save.variants[id] = 'c';
     } else if (cur === 'c' && v === prev) {
-      if (G.variantBusy()) return { ok: false, msg: '战斗中不能换刻式（' + G.VARIANT_SAFE_R + ' 米内还有醒着的敌人）' };
+      if (G.variantBusy()) return { ok: false, msg: G.TF('战斗中不能换刻式（{r} 米内还有醒着的敌人）', { r: G.VARIANT_SAFE_R }) };
       delete save.variantPrev[id];
       if (v === 'o') delete save.variants[id];
       else save.variants[id] = v;
     } else {
-      if (!G.variantOpen(id)) return { ok: false, msg: '角色 ' + G.VARIANT_CHAR_LVL + ' 级才能选刻式' };
+      if (!G.variantOpen(id)) return { ok: false, msg: G.TF('角色 {lv} 级才能选刻式', { lv: G.VARIANT_CHAR_LVL }) };
       if (cur !== 'c' && cur === v) return { ok: true, cost: 0, same: true };
-      if (G.variantBusy()) return { ok: false, msg: '战斗中不能换刻式（' + G.VARIANT_SAFE_R + ' 米内还有醒着的敌人）' };
+      if (G.variantBusy()) return { ok: false, msg: G.TF('战斗中不能换刻式（{r} 米内还有醒着的敌人）', { r: G.VARIANT_SAFE_R }) };
       cost = G.variantCost(id);
-      if ((save.cur[VC.cur] || 0) < cost) return { ok: false, msg: '需要 ' + cost + ' 颗' + G.CURRENCY[VC.cur].name };
+      if ((save.cur[VC.cur] || 0) < cost) return { ok: false, msg: G.TF('需要 {n} 颗{cur}', { n: cost, cur: G.CURRENCY[VC.cur].name }) };
       save.cur[VC.cur] -= cost;
       save.variantFree[id] = true;
       if (save.imbFree && save.imbFree[id]) {
