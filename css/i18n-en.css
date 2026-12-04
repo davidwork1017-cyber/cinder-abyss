@@ -1,0 +1,47 @@
+/* 英文界面（lang-en，docs/i18n.md）：只在 G.lang = 'en' 时由 index.html 载入，中文界面不读这个文件。
+   1. 字体：拉丁字母先用系统的西文字体（衬线 / 无衬线各一串），中文那串照旧接在后面兜底；不加载网络字体。
+   2. 字距：style.css 里的字距是给汉字调的（1–14 px，标题更宽），落在英文单词上像断了一样：英文一律归零，
+      只给大标题、分组标题留一点（大写 + 小字距）。
+   3. 字号：放英文单词的几处 9–10 px 小字提到 11 px（触屏最小字号）。 */
+html[lang='en'] {
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Songti SC", "STSong", "Noto Serif SC", serif;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+}
+html[lang='en'] *,
+html[lang='en'] *::before,
+html[lang='en'] *::after {
+  letter-spacing: normal !important;
+}
+html[lang='en'] #title .t-name,
+html[lang='en'] .intro-title,
+html[lang='en'] .death-title,
+html[lang='en'] .brand {
+  letter-spacing: 0.08em !important;
+}
+html[lang='en'] .m-gt,
+html[lang='en'] .sec-title,
+html[lang='en'] .co-tag {
+  letter-spacing: 0.04em !important;
+}
+/* 技能栏上「普攻」角标（style.css 用 content 写死的中文） */
+html[lang='en'] .slot.basic .s-icon::after {
+  content: 'Basic';
+  font-size: 11px;
+  line-height: 13px;
+}
+html[lang='en'] #gauge .g-name,
+html[lang='en'] .wsl em,
+html[lang='en'] .usl em,
+html[lang='en'] .sock.idle em {
+  font-size: 11px;
+}
+/* 标题画面的语言切换键：英文界面上写「中文」两个字，盒子不到 44 px 宽，触屏点不准 */
+html[lang='en'] #title .t-lang {
+  min-width: 44px;
+  text-align: center;
+}
+/* 矮屏（画面高 ≤ 500）的标题画面：中文标志是两个字，英文「Cinder Abyss」一行太宽，挤得右边菜单里的字被截掉。英文折成两行、字小一点 */
+@media (max-height: 500px) {
+  html[lang='en'] #title .t-name { font-size: 32px; line-height: 1.02; max-width: 4.4em; }
+}
+html[lang='en'].t-rh500 #title .t-name { font-size: 32px; line-height: 1.02; max-width: 4.4em; }

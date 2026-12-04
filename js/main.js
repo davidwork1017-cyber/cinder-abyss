@@ -207,7 +207,7 @@
       ctxLost.on = true;
       clearInput();
       ctxLost.saved = !!G.persist();
-      lostNote(ctxLost.saved ? '画面丢失，正在恢复…' : '画面丢失，存档没写进去，先不刷新。请稍后手动刷新页面');
+      lostNote(ctxLost.saved ? G.T('画面丢失，正在恢复…') : G.T('画面丢失，存档没写进去，先不刷新。请稍后手动刷新页面'));
     });
     cv.addEventListener('webglcontextrestored', () => {
       if (!ctxLost.on) return;
@@ -294,7 +294,7 @@
       W.init();
     } catch (err) {
       // 建不了 WebGL2 上下文（老浏览器、显卡被禁用）：说清楚，不留一个报错的空白页
-      lostNote('画面开不了：这个浏览器不支持 WebGL2。请换用较新版本的 Chrome 或 Safari');
+      lostNote(G.T('画面开不了：这个浏览器不支持 WebGL2。请换用较新版本的 Chrome 或 Safari'));
       return;
     }
     G.ui.init();
@@ -354,6 +354,19 @@
   };
 
   G.debug = {
+    // 界面语言（lang-en）：'en' / 'zh' 记在这台设备上并重新载入；null 删掉记录（回到默认）并重新载入；不带参数返回现在的语言和漏翻的条数
+    lang(v) {
+      if (v === undefined) return { lang: G.lang, ui: G.i18n.ui, miss: G.i18n.miss.size };
+      if (v === null) {
+        try {
+          localStorage.removeItem('cinder-abyss-lang');
+        } catch (e) {}
+        G.persist();
+        location.replace(location.pathname + location.search.replace(/([?&])lang=(en|zh)\b&?/, '$1').replace(/[?&]$/, '') + location.hash);
+        return true;
+      }
+      return G.setLang(v);
+    },
     // 暂停 / 恢复实时循环里的模拟（渲染与 HUD 照常），返回当前状态
     hold(on) {
       held = on === undefined ? true : !!on;

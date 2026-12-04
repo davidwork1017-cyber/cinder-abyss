@@ -1306,8 +1306,8 @@
     const C = G.clsDef();
     if (!C || !G.SKILLS[id] || G.SKILLS[id].weaponOnly || G.SKILLS[id].basic) return null;
     const need = G.GEM_NEED[id] || null;
-    if (!G.classCanUse(G.save.cls, id)) return { why: 'cls', text: C.name + '用不了：需要' + G.NEED_NAME[need] };
-    if (!G.typeFitsNeed(wTypeOfItem(G.save.equip && G.save.equip.weapon), need)) return { why: 'weapon', text: '需要' + G.NEED_NAME[need] };
+    if (!G.classCanUse(G.save.cls, id)) return { why: 'cls', text: G.TF('{cls}用不了：需要{need}', { cls: C.name, need: G.NEED_NAME[need] }) };
+    if (!G.typeFitsNeed(wTypeOfItem(G.save.equip && G.save.equip.weapon), need)) return { why: 'weapon', text: G.TF('需要{need}', { need: G.NEED_NAME[need] }) };
     return null;
   };
   G.canCast = (id) => !G.castBlock(id);
@@ -1806,7 +1806,7 @@
       state.stats.gaugeFull = (state.stats.gaugeFull || 0) + 1;
       const rw = G.rangedWeapon();
       if (rw && rw.gauge.kind === kind && G.world && P.ent) {
-        G.world.text(P.x, P.z, G.GAUGE_NAME[kind] + '已满 · R', kind === 'heat' ? '#ffb36a' : '#bfe8a0', 15);
+        G.world.text(P.x, P.z, G.TF('{g}已满 · R', { g: G.GAUGE_NAME[kind] }), kind === 'heat' ? '#ffb36a' : '#bfe8a0', 15);
         fxOpt('gaugeFull', P.ent, kind);
       }
     }
@@ -2662,7 +2662,7 @@
     if (e.hp > e.maxHp * ((e.elite ? x.cullElite || x.cull : x.cull) / 100)) return;
     e.hp = 0;
     state.stats.culls = (state.stats.culls || 0) + 1;
-    G.world.text(e.x, e.z, '断命', '#ff8aa0', e.elite ? 22 : 18, { kind: 'tag', y: Math.min(3.4, (e.height || 2) * (e.elite ? 1.3 : 1)) + 0.3 });
+    G.world.text(e.x, e.z, G.T('断命'), '#ff8aa0', e.elite ? 22 : 18, { kind: 'tag', y: Math.min(3.4, (e.height || 2) * (e.elite ? 1.3 : 1)) + 0.3 });
   }
 
   // 溅击：近战的直接命中排进 splashQ，每帧在投射物更新开头统一结算（这时这一帧所有挥砍都打完了，
@@ -3082,11 +3082,11 @@
       st.freezes = (st.freezes || 0) + 1;
       if (e.isBoss) {
         e.bossChill = BU.bossChill * axK(p, 'freezeK'); // 深寒
-        W.text(e.x, e.z, '冰缓', '#bfeaff', 26, { kind: 'tag', y: ty, py: -30 });
+        W.text(e.x, e.z, G.T('冰缓'), '#bfeaff', 26, { kind: 'tag', y: ty, py: -30 });
       } else {
         // 渊印「坚蜕」：冻结 ×0.75
         e.freeze = Math.max(e.freeze || 0, (e.elite ? BU.freezeElite : BU.freeze) * (G.runMods.ailRes ? G.runMods.ailRes.dur : 1) * axK(p, 'freezeK')); // 深寒
-        W.text(e.x, e.z, '冻结', '#d6f3ff', e.elite ? 24 : 20, { kind: 'tag', y: ty });
+        W.text(e.x, e.z, G.T('冻结'), '#d6f3ff', e.elite ? 24 : 20, { kind: 'tag', y: ty });
       }
       W.freezeFx(e.x, e.z, e.r, h, !!e.isBoss);
       G.sfx('impact', { type: 'cold', w: 1, crit: false });
@@ -3097,7 +3097,7 @@
       const R = (BU.blastR + e.r * 0.5) * axK(p, 'blastR'); // 烈爆：范围
       const dmg = p.fire;
       W.blastFx(e.x, e.z, R);
-      W.text(e.x, e.z, '爆燃', '#ffb070', e.isBoss ? 26 : 22, { kind: 'tag', y: ty, py: e.isBoss ? -30 : 0 });
+      W.text(e.x, e.z, G.T('爆燃'), '#ffb070', e.isBoss ? 26 : 22, { kind: 'tag', y: ty, py: e.isBoss ? -30 : 0 });
       G.sfx('impact', { type: 'fire', w: 2, crit: false });
       fireBlast(e.x, e.z, R, dmg);
     } else if (p.t === 'light') {
@@ -3106,7 +3106,7 @@
       e.shockT = BU.shock * axK(p, 'shockT'); // 雷涌：时间、电弧数
       e.shockN = BU.shockN + ((p.ax && p.ax.shockN) || 0);
       e.shockCd = 0;
-      W.text(e.x, e.z, '感电', '#fff08a', e.isBoss ? 26 : 22, { kind: 'tag', y: ty, py: e.isBoss ? -30 : 0 });
+      W.text(e.x, e.z, G.T('感电'), '#fff08a', e.isBoss ? 26 : 22, { kind: 'tag', y: ty, py: e.isBoss ? -30 : 0 });
       W.burst(e.x, h * 0.6, e.z, 0xffe45e, 18, 5, 0.35);
       G.sfx('impact', { type: 'light', w: 1, crit: false });
     } else if (p.t === 'chaos') {
@@ -3137,7 +3137,7 @@
     st.binds = (st.binds || 0) + 1;
     if (e.isBoss) {
       e.bossBind = BU.bossBind;
-      W.text(e.x, e.z, '渊缚', '#ffb3e6', 26, { kind: 'tag', y: ty, py: -30 });
+      W.text(e.x, e.z, G.T('渊缚'), '#ffb3e6', 26, { kind: 'tag', y: ty, py: -30 });
       if (W.bindFx) W.bindFx(e.x, e.z, e.r, e.height || 2, true);
       G.sfx('impact', { type: 'chaos', w: 1, crit: false });
       return;
@@ -3166,7 +3166,7 @@
       e.bindZ = tz;
       e.bindLeft = BU.bindPullMax;
     } else e.bindLeft = 0;
-    if (e.elite || tagOk('bind', e.x, e.z)) W.text(e.x, e.z, '渊缚', '#ffb3e6', e.elite ? 24 : 20, { kind: 'tag', y: ty });
+    if (e.elite || tagOk('bind', e.x, e.z)) W.text(e.x, e.z, G.T('渊缚'), '#ffb3e6', e.elite ? 24 : 20, { kind: 'tag', y: ty });
     if (W.bindFx) W.bindFx(e.x, e.z, e.r, e.height || 2, false);
     G.sfx('impact', { type: 'chaos', w: 1, crit: false });
     // 星蚀（渊口）：触发渊缚的敌人脚下张开一道小黑洞
@@ -3221,7 +3221,7 @@
     state.stats.triSpreads = (state.stats.triSpreads || 0) + 1;
     state.stats.triTargets = (state.stats.triTargets || 0) + hit.length;
     if (G.world.triFx) G.world.triFx(x0, z0, R, t, hit.map((o) => ({ x: o.x, z: o.z, h: o.height || 2, self: o === src })));
-    G.world.text(x0, z0, '三相共鸣', '#ffd9a8', src.isBoss ? 24 : 20, { kind: 'tag', y: Math.min(3.4, (src.height || 2) * 1.2) + 0.9, py: -48 });
+    G.world.text(x0, z0, G.T('三相共鸣'), '#ffd9a8', src.isBoss ? 24 : 20, { kind: 'tag', y: Math.min(3.4, (src.height || 2) * 1.2) + 0.9, py: -48 });
     for (const p of trig) triggerAilment(p);
     triDepth--;
     return hit.length;
@@ -3253,7 +3253,7 @@
     }
     state.stats.markSplash = (state.stats.markSplash || 0) + near.length;
     if (W.markBurstFx) W.markBurstFx(x0, z0, h, r0, G.MARK.r);
-    W.text(x0, z0, '残刃', '#ffc27a', e.isBoss ? 26 : 22, { kind: 'tag', y: Math.min(3.4, h * 1.2) + 0.5, py: e.isBoss ? -30 : 0 });
+    W.text(x0, z0, G.T('残刃'), '#ffc27a', e.isBoss ? 26 : 22, { kind: 'tag', y: Math.min(3.4, h * 1.2) + 0.5, py: e.isBoss ? -30 : 0 });
     G.hitStop(70);
     W.shake(0.28);
     G.sfx('impact', { type: 'phys', w: 2, crit: true });
@@ -3831,7 +3831,7 @@
       if (o === e || o.dead || o.elite || o.isBoss || dist(o.x, o.z, e.x, e.z) > C.r) continue;
       o.rqBrk = C.t;
       o.stunT = Math.max(o.stunT || 0, C.t);
-      if (tagOk('rqbrk', o.x, o.z)) W.text(o.x, o.z, '破绽', '#fff0c0', 20, { kind: 'tag', y: Math.min(3.4, o.height || 2) + 0.3 });
+      if (tagOk('rqbrk', o.x, o.z)) W.text(o.x, o.z, G.T('破绽'), '#fff0c0', 20, { kind: 'tag', y: Math.min(3.4, o.height || 2) + 0.3 });
       W.ring(o.x, o.z, o.r + 0.9, 0xfff0c0, 0.3);
       n++;
     }
@@ -3903,7 +3903,7 @@
     e.buTrig.mix = (e.buTrig.mix || 0) + 1;
     if (e.isBoss) e.buGrow.mix = Math.min(BU.bossGrowMax, (e.buGrow.mix || 1) + BU.bossGrow);
     st.mixes = (st.mixes || 0) + 1;
-    W.text(e.x, e.z, '混相', '#e8f0ff', e.isBoss ? 26 : 22, { kind: 'tag', y: ty, py: e.isBoss ? -30 : 0 });
+    W.text(e.x, e.z, G.T('混相'), '#e8f0ff', e.isBoss ? 26 : 22, { kind: 'tag', y: ty, py: e.isBoss ? -30 : 0 });
     // 火：爆燃（打周围一圈，含它自己）
     const R = BU.blastR + e.r * 0.5;
     W.blastFx(e.x, e.z, R);
@@ -3983,7 +3983,7 @@
     if (G.input.tap[slot] > 0) {
       G.input.tap[slot] = 0;
       if (hintDue('relic', 1.5)) {
-        G.world.text(P.x, P.z, '星雨：陨火自动落下', G.RELIC_COLOR, 15);
+        G.world.text(P.x, P.z, G.T('星雨：陨火自动落下'), G.RELIC_COLOR, 15);
       }
     }
     return true;
@@ -4289,7 +4289,7 @@
     st.voids = (st.voids || 0) + 1;
     const R = BU.voidR + e.r * 0.5;
     if (W.voidFx) W.voidFx(e.x, e.z, R);
-    if (e.elite || e.isBoss || tagOk('void', e.x, e.z)) W.text(e.x, e.z, '渊陷', '#ffb3e6', 22, { kind: 'tag', y: deathTag(e) });
+    if (e.elite || e.isBoss || tagOk('void', e.x, e.z)) W.text(e.x, e.z, G.T('渊陷'), '#ffb3e6', 22, { kind: 'tag', y: deathTag(e) });
     for (const o of enemiesIn(e.x, e.z, R)) {
       if (o === e || o.isBoss || o.elite) continue;
       o.voidT = BU.voidT;
@@ -4305,7 +4305,7 @@
     st.corpseBlasts = (st.corpseBlasts || 0) + 1;
     const R = BU.blastR + e.r * 0.5;
     W.blastFx(e.x, e.z, R);
-    W.text(e.x, e.z, '尸爆', '#ffb070', 22, { kind: 'tag', y: deathTag(e) });
+    W.text(e.x, e.z, G.T('尸爆'), '#ffb070', 22, { kind: 'tag', y: deathTag(e) });
     G.sfx('impact', { type: 'fire', w: 2, crit: false });
     fireBlast(e.x, e.z, R, p.fire);
   }
@@ -4313,7 +4313,7 @@
     const e = p.e, W = G.world, st = state.stats;
     const tgts = nearestOthers(e, BU.shockR, BU.deathBoltN);
     st.deathShocks = (st.deathShocks || 0) + 1;
-    W.text(e.x, e.z, '放电', '#fff08a', 22, { kind: 'tag', y: deathTag(e) });
+    W.text(e.x, e.z, G.T('放电'), '#fff08a', 22, { kind: 'tag', y: deathTag(e) });
     if (!procQuiet(e)) W.burst(e.x, (e.height || 2) * 0.6, e.z, 0xffe45e, 22, 6, 0.4); // skill-b3a：一群里只有第一处放这把电火花
     G.sfx('impact', { type: 'light', w: 1, crit: false });
     if (!tgts.length || !(p.lit > 0)) return;
@@ -4329,7 +4329,7 @@
       W.freezeFx(e.x, e.z, e.r, e.height || 2, false);
       W.ring(e.x, e.z, R, 0xd6f3ff, 0.4);
     }
-    W.text(e.x, e.z, '碎冰', '#d6f3ff', 22, { kind: 'tag', y: deathTag(e) });
+    W.text(e.x, e.z, G.T('碎冰'), '#d6f3ff', 22, { kind: 'tag', y: deathTag(e) });
     G.sfx('impact', { type: 'cold', w: 2, crit: false });
     // 灌的量按死者的阈值折算到对方的阈值：小怪碎在精英 / 首领身上灌得少
     for (const o of enemiesIn(e.x, e.z, R)) fillMeter(o, 'cold', Math.min(BU.shatterCap, (e.buTh * BU.shatter) / G.buThreshold(o, 'cold')), procQ);
@@ -4659,7 +4659,7 @@
       const kind = e.bossKind;
       if (kind && !save.bossKills[kind]) {
         save.bossKills[kind] = true;
-        toast('首次击败「' + e.name + '」：获得 2 点天赋点', '#ffd75e');
+        toast(G.TF('首次击败「{name}」：获得 2 点天赋点', { name: e.name }), '#ffd75e');
       } // 再打：首领条收起、掉落、传送门已经说明了，不弹 toast（toast-zero）
       // 这个区域每一片都亮（和读档时按通关推算的一致）；下一个区域的第 1 片在世界地图上亮起来（首领的传送门打开地图，从那里去）
       const cz = G.ZONES[state.zoneIdx];
@@ -4668,7 +4668,7 @@
       if (nz && G.AREA_N(nz) > 1) save.wp[nz.id] = (save.wp[nz.id] || 0) | 1;
       if (state.zoneIdx === G.ZONES.length - 1 && state.tier >= save.maxTier) {
         save.maxTier = state.tier + 1;
-        toast('轮回层级 ' + save.maxTier + ' 已解锁', '#d98cff');
+        toast(G.TF('轮回层级 {n} 已解锁', { n: save.maxTier }), '#d98cff');
       }
       G.questSync(true); // 主线：首领步（cleared 刚写入）
       // 首领倒下后清掉敌方弹幕，再开传送门
@@ -4736,7 +4736,7 @@
       dmg -= ab;
       if (P.vShield.v <= 0) vShieldOff();
       if (dmg <= 0) {
-        W.text(P.x, P.z, '吸收', '#ffe45e', 14);
+        W.text(P.x, P.z, G.T('吸收'), '#ffe45e', 14);
         return true;
       }
     }
@@ -5431,7 +5431,7 @@
         if (G.input.tap[slot] > 0) {
           G.input.tap[slot] = 0;
           if (hintDue('noWeapon', 1.5)) {
-            G.world.text(P.x, P.z, '没有武器，没有武器技', '#c9c2b4', 14);
+            G.world.text(P.x, P.z, G.T('没有武器，没有武器技'), '#c9c2b4', 14);
           }
         }
         continue;
@@ -5453,7 +5453,7 @@
           G.input.tap[slot] = 0;
           const rw = G.rangedWeapon();
           if (rw && hintDue('gauge', 1.2)) {
-            G.world.text(P.x, P.z, rw.gauge.name + '未满（' + Math.floor(rw.gauge.v) + '/' + rw.gauge.max + '）', '#c9c2b4', 14);
+            G.world.text(P.x, P.z, G.TF('{g}未满（{v}/{max}）', { g: rw.gauge.name, v: Math.floor(rw.gauge.v), max: rw.gauge.max }), '#c9c2b4', 14);
           }
         }
         continue;
@@ -5464,7 +5464,7 @@
         if (G.input.tap[slot] > 0) {
           G.input.tap[slot] = 0;
           if (hintDue('aura', 1.5)) {
-            G.world.text(P.x, P.z, '光环常驻生效', G.SKILLS[id].color, 15);
+            G.world.text(P.x, P.z, G.T('光环常驻生效'), G.SKILLS[id].color, 15);
           }
         }
         continue;
@@ -5484,7 +5484,7 @@
       const ctx = G.skillCtx(id);
       if (!G.canAfford(ctx.cost)) {
         if (hintDue('noCost', 1.2)) {
-          G.world.text(P.x, P.z, P.S.bloodMagic ? '生命不足' : '魔力不足', P.S.bloodMagic ? '#ff7a6a' : '#7fa8ff', 14);
+          G.world.text(P.x, P.z, P.S.bloodMagic ? G.T('生命不足') : G.T('魔力不足'), P.S.bloodMagic ? '#ff7a6a' : '#7fa8ff', 14);
         }
         continue;
       }
@@ -5647,7 +5647,7 @@
     const ctx = G.skillCtx(c.id);
     if (!G.canAfford(ctx.cost)) {
       if (hintDue('noCost', 1.2)) {
-        G.world.text(P.x, P.z, P.S.bloodMagic ? '生命不足' : '魔力不足', P.S.bloodMagic ? '#ff7a6a' : '#7fa8ff', 14);
+        G.world.text(P.x, P.z, P.S.bloodMagic ? G.T('生命不足') : G.T('魔力不足'), P.S.bloodMagic ? '#ff7a6a' : '#7fa8ff', 14);
       }
       endChannel();
       return;
@@ -5669,7 +5669,7 @@
 
   function flickerNoTarget() {
     if (hintDue('noTarget', 1.2)) {
-      G.world.text(P.x, P.z, '没有目标', '#c9c2b4', 14);
+      G.world.text(P.x, P.z, G.T('没有目标'), '#c9c2b4', 14);
     }
   }
 
@@ -5769,7 +5769,7 @@
     const sk = ctx.sk;
     if (!G.canAfford(ctx.cost)) {
       if (hintDue('noCost', 1.2)) {
-        G.world.text(P.x, P.z, P.S.bloodMagic ? '生命不足' : '魔力不足', P.S.bloodMagic ? '#ff7a6a' : '#7fa8ff', 14);
+        G.world.text(P.x, P.z, P.S.bloodMagic ? G.T('生命不足') : G.T('魔力不足'), P.S.bloodMagic ? '#ff7a6a' : '#7fa8ff', 14);
       }
       endChannel();
       return;
@@ -7432,7 +7432,7 @@
       z = e.z - p.dz * Math.min(e.r * 0.5, 0.5);
       if (!e.isBoss && !e.dead) {
         e.stunT = Math.max(e.stunT || 0, S.root);
-        W.text(e.x, e.z, '钉住', '#cfd6e6', 16, { kind: 'tag', y: Math.min(3, (e.height || 2) + 0.4) });
+        W.text(e.x, e.z, G.T('钉住'), '#cfd6e6', 16, { kind: 'tag', y: Math.min(3, (e.height || 2) + 0.4) });
       }
     }
     while (VS.traps.length >= S.max) trapOff(VS.traps[0]);
@@ -7871,7 +7871,7 @@
       if (e.dead || dist(e.x, e.z, x, z) - e.r > D.taunt) continue;
       if (G.tauntEnemy && G.tauntEnemy(e, d, D.dur, D.boss)) n++;
     }
-    if (n) W.text(x, z, '嘲讽', '#c7a6ff', 18, { y: 2.6 });
+    if (n) W.text(x, z, G.T('嘲讽'), '#c7a6ff', 18, { y: 2.6 });
     state.stats.vDecoys = (state.stats.vDecoys || 0) + 1;
     state.stats.vDecoyTaunts = (state.stats.vDecoyTaunts || 0) + n;
     vCount();
@@ -7913,7 +7913,7 @@
     const ox = P.x, oz = P.z;
     if (!e) {
       // 没有能换的：就地一闪，不打人（冷却照进）
-      W.text(P.x, P.z, '没有目标', '#c9c2b4', 14);
+      W.text(P.x, P.z, G.T('没有目标'), '#c9c2b4', 14);
       W.burst(ox, 1.0, oz, hex, 10, 3, 0.3);
       return;
     }
@@ -7936,7 +7936,7 @@
         e.z = oz;
       }
       e.stunT = Math.max(e.stunT || 0, S.stun);
-      W.text(e.x, e.z, '定身', '#c7a6ff', 16, { kind: 'tag', y: Math.min(3, (e.height || 2) + 0.4) });
+      W.text(e.x, e.z, G.T('定身'), '#c7a6ff', 16, { kind: 'tag', y: Math.min(3, (e.height || 2) + 0.4) });
       if (!W.walkable(px, pz, 0.5)) {
         px = ox;
         pz = oz;
@@ -9115,7 +9115,7 @@
     const v = on === undefined ? !G.autoSummonOn(id) : !!on;
     G.save.autoSummon[id] = v;
     G.persist();
-    if (!quiet && G.world && P.ent) G.world.text(P.x, P.z, '自动召唤：' + (v ? '开' : '关'), v ? '#4fe3c8' : '#c9c2b4', 15);
+    if (!quiet && G.world && P.ent) G.world.text(P.x, P.z, v ? G.T('自动召唤：开') : G.T('自动召唤：关'), v ? '#4fe3c8' : '#c9c2b4', 15);
     G.sfx('click');
     return v;
   };
@@ -9656,7 +9656,7 @@
     for (let i = 1; i < sk.n; i++) G.after(sk.gap * i, () => fire(i));
     const fz = sk.frenzy;
     const n = G.minionFrenzy ? G.minionFrenzy(fz.dur, fz.k) : 0;
-    if (n) G.world.text(P.x, P.z, '狂热', '#4fe3c8', 16);
+    if (n) G.world.text(P.x, P.z, G.T('狂热'), '#4fe3c8', 16);
     G.sfx('cast', { id: ctx.id });
   };
 
@@ -9693,7 +9693,7 @@
       if (!G.auraFits(id)) {
         if (prev) s.imbue = prev;
         else delete s.imbue;
-        return { ok: false, msg: '保留不足' };
+        return { ok: false, msg: G.T('保留不足') };
       }
     } else delete s.imbue;
     // 装上 / 换一种之后所有装填锁一会儿（卸下不锁）
@@ -9705,7 +9705,7 @@
     const r = G.imbueSet(ctx.id);
     const sk = ctx.sk;
     if (!r.ok) G.world.text(P.x, P.z, r.msg, '#c9c2b4', 14);
-    else G.world.text(P.x, P.z, (r.on ? '装上' : '卸下') + sk.name, sk.color, 15);
+    else G.world.text(P.x, P.z, r.on ? G.TF('装上{name}', { name: sk.name }) : G.TF('卸下{name}', { name: sk.name }), sk.color, 15);
     fxOpt('imbueOn', P.ent, G.imbueOn() ? G.SKILLS[G.imbueOn()].elem : null);
     G.sfx('imbue', { type: r.ok && r.on ? 'on' : 'off', elem: sk.elem });
     state.stats.imbueSets = (state.stats.imbueSets || 0) + 1;
@@ -10260,7 +10260,7 @@
     const B = ctx.sk.buff;
     P.lend = { t: B.dur, dur: B.dur, ctx, fire: B.minionFire, burn: B.burn };
     fxOpt('lendFx', true);
-    G.world.text(P.x, P.z, '借火', ctx.sk.color, 16);
+    G.world.text(P.x, P.z, G.T('借火'), ctx.sk.color, 16);
     G.sfx('lamp', { phase: 'lend' });
   };
   WS_FX.ulantern = function (ctx) {
@@ -10976,7 +10976,7 @@
     if (sk.focus && G.rangedWeapon() && G.rangedWeapon().family === 'bow') G.addGauge('focus', sk.focus);
     if (e.dead || e.isBoss) return;
     e.stunT = Math.max(e.stunT || 0, P0.t * (e.elite ? P0.elite : 1));
-    G.world.text(e.x, e.z, '钉住', '#cfe6b0', 16, { kind: 'tag', y: Math.min(3, (e.height || 2) + 0.4) });
+    G.world.text(e.x, e.z, G.T('钉住'), '#cfe6b0', 16, { kind: 'tag', y: Math.min(3, (e.height || 2) + 0.4) });
     fxOpt('leapPinFx', e);
     state.stats.leapPins = (state.stats.leapPins || 0) + 1;
   }
@@ -11271,7 +11271,7 @@
     }
     const fz = sk.frenzy;
     if (G.minionFrenzy) G.minionFrenzy(fz.dur, fz.k);
-    if (healed) W.text(P.x, P.z, '治疗 · 狂热', '#7ff0d8', 16);
+    if (healed) W.text(P.x, P.z, G.T('治疗 · 狂热'), '#7ff0d8', 16);
     fxOpt('soulHost', cx, cz, sk.spread + 1.6, P.x, P.z);
     W.shake(0.35);
     W.fovKick(2.5);
@@ -11824,7 +11824,7 @@
     if (P.flask[kind] < 1) {
       // 药剂图标抖一下（每次按都有）；拾取记录里一行警告，同一瓶 60 秒最多一次（toast-zero）
       if (G.ui.flaskDeny) G.ui.flaskDeny(kind);
-      feedWarn(isLife ? '生命药剂空了 · 击杀补充' : '魔力药剂空了 · 击杀补充', 'flask-' + kind, 60000);
+      feedWarn(isLife ? G.T('生命药剂空了 · 击杀补充') : G.T('魔力药剂空了 · 击杀补充'), 'flask-' + kind, 60000);
       return false;
     }
     P.flask[kind] -= 1;
@@ -11954,7 +11954,7 @@
   G.clickChest = function (c) {
     if (!c || c.open || P.dead) return false;
     if (dist(c.x, c.z, P.x, P.z) > 7) {
-      feedWarn('走近一点', 'far', 900);
+      feedWarn(G.T('走近一点'), 'far', 900);
       return false;
     }
     return G.openChest(c);
@@ -12219,7 +12219,7 @@
       const item = G.rollUnique(alt && alt.length && Math.random() >= 0.5 ? alt[Math.floor(Math.random() * alt.length)] : id, ilvl);
       const loot = G.spawnLoot('item', item, e.x, e.z);
       G.sfx('unique');
-      if (G.ui.bigToast) G.ui.bigToast('烬铸武器', item.name, G.RARITY_COLOR[3], G.UNIQUES[item.uq].mechName);
+      if (G.ui.bigToast) G.ui.bigToast(G.T('烬铸武器'), G.itemName(item), G.RARITY_COLOR[3], G.UNIQUES[item.uq].mechName);
       state.stats.uniqueDrops = (state.stats.uniqueDrops || 0) + 1;
       return loot;
     }
@@ -12238,7 +12238,7 @@
       const item = G.rollUnique('changming', ilvl);
       const loot = G.spawnLoot('item', item, x, z);
       G.sfx('unique');
-      if (G.ui.bigToast) G.ui.bigToast('烬铸武器', item.name, G.RARITY_COLOR[3], G.UNIQUES.changming.mechName);
+      if (G.ui.bigToast) G.ui.bigToast(G.T('烬铸武器'), G.itemName(item), G.RARITY_COLOR[3], G.UNIQUES.changming.mechName);
       state.stats.uniqueDrops = (state.stats.uniqueDrops || 0) + 1;
       return loot;
     }
@@ -12284,7 +12284,7 @@
       color = G.CURRENCY[data].color;
       beam = false;
     } else if (kind === 'skill') {
-      label = '技能宝石：' + G.SKILLS[data.id].name;
+      label = G.TF('技能宝石：{name}', { name: G.SKILLS[data.id].name });
       color = GEM_COLOR;
       beam = true;
     } else if (kind === 'blank') {
@@ -12296,7 +12296,7 @@
       color = G.FRAGS[data].color;
       beam = true;
     } else {
-      label = '辅助宝石：' + G.SUPPORTS[data].name;
+      label = G.TF('辅助宝石：{name}', { name: G.SUPPORTS[data].name });
       color = SUP_COLOR;
       beam = true;
     }
@@ -12366,7 +12366,7 @@
     const idx = state.loot.indexOf(loot);
     if (idx < 0 || P.dead) return false;
     if (dist(loot.x, loot.z, P.x, P.z) > 7) {
-      feedWarn('走近一点', 'far', 900);
+      feedWarn(G.T('走近一点'), 'far', 900);
       return false;
     }
     // 拾取结果交给拾取记录（G.ui.onPickup 的 how）：拾取不弹 toast（pickup-feed）。
@@ -12388,7 +12388,7 @@
       G.persist();
     } else if (loot.kind === 'item') {
       if (save.bag.length >= BAG_SIZE) {
-        feedWarn('背包满了', 'bagfull', 2500);
+        feedWarn(G.T('背包满了'), 'bagfull', 2500);
         return false;
       }
       save.bag.push(loot.data);
@@ -12581,7 +12581,7 @@
     for (const id in res) sum[id] = (sum[id] || 0) + res[id];
   }
   function resultText(sum) {
-    return Object.keys(sum).map((id) => G.CURRENCY[id].name + ' ×' + sum[id]).join('、');
+    return G.list(Object.keys(sum).map((id) => G.CURRENCY[id].name + ' ×' + sum[id]));
   }
 
   // 锁定：物品上的 lk: 1。锁定的物品不会被分解（单件 / 一键 / 拾取时自动）、不能卖给拾烬客；装备、丢弃、改造照常
@@ -12607,7 +12607,7 @@
     const res = G.salvageResult(it);
     for (const id in res) grantCurrency(id, res[id]);
     const txt = resultText(res);
-    if (txt) salvNote('分解获得：' + txt);
+    if (txt) salvNote(G.TF('分解获得：{list}', { list: txt }));
     return commit();
   };
 
@@ -12628,7 +12628,7 @@
     save.bag = keep;
     for (const id in sum) grantCurrency(id, sum[id]);
     const txt = resultText(sum);
-    salvNote('分解了 ' + n + ' 件普通物品' + (txt ? '，获得：' + txt : ''));
+    salvNote(txt ? G.TF('分解了 {n} 件普通物品，获得：{list}', { n, list: txt }) : G.TF('分解了 {n} 件普通物品', { n }));
     return commit();
   };
 
@@ -13774,7 +13774,7 @@
   G.clickEnc = function (enc) {
     if (!enc || P.dead) return false;
     if (dist(enc.site.x, enc.site.z, P.x, P.z) > 7) {
-      feedWarn('走近一点', 'far', 900);
+      feedWarn(G.T('走近一点'), 'far', 900);
       return false;
     }
     return G.encUse(enc);
@@ -14050,7 +14050,7 @@
     S.tideT = PINS.tide.iv;
     S.snuffT = PINS.snuffIv;
     if (G.world.setGloom) G.world.setGloom(PINS.gloom);
-    toast('场地暗了：站在亮着的火盆旁躲暗潮，熄灭的可重新点燃', '#ffd27a', 'pinDark', 4000);
+    toast(G.T('场地暗了：站在亮着的火盆旁躲暗潮，熄灭的可重新点燃'), '#ffd27a', 'pinDark', 4000);
   };
   // 三阶段进场：亮着的火盆炸开（首领那边出预警），popT 秒后全部永久点燃、亮度复原，再出外圈的预警环，warnT 秒后起火
   G.pinEnterCrown = function () {
@@ -14196,7 +14196,7 @@
     save.run = null;
     pinClear();
     G.enterZone(save.lastZone, save.tier, undefined, save.lastArea);
-    toast('魂灯燃尽。退还了 ' + back.map((id) => '「' + G.FRAGS[id].name + '」').join(''), '#ffd27a');
+    toast(G.TF('魂灯燃尽。退还了 {list}', { list: back.map((id) => G.TF('「{name}」', { name: G.FRAGS[id].name })).join('') }), '#ffd27a');
     if (G.ui && G.ui.open) G.ui.open('map');
   };
   // 熄烛者顺带的那件普通渊契挑哪件：烈印专属（sealOnly）不在这里出
@@ -14207,7 +14207,7 @@
     const first = !save.bossKills.snuffer;
     if (first) {
       save.bossKills.snuffer = true;
-      toast('首次击败「' + e.name + '」：获得 2 点天赋点', '#ffd75e');
+      toast(G.TF('首次击败「{name}」：获得 2 点天赋点', { name: e.name }), '#ffd75e');
     }
     const PK = save.pinnacle;
     const ilvl = Math.max(1, e.level), x = e.x, z = e.z;

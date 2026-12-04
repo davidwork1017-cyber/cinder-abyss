@@ -19,11 +19,11 @@
   const itemIcon = (item, cls) => ibox(IC.item(item), 'r' + item.rarity + (cls ? ' ' + cls : ''));
   // 按住 Alt 才展开的详情（触发规则、边界情况）：数据里的 alt / mechAlt。没有详情就什么都不加，提示行也不出；
   // 展开与否由 body 的 alt-on 类切换（见 update），所以浮窗、技能卡都不用重渲染
-  const altBox = (d) => (d && ui.foldAlt ? altFold(d) : d ? '<div class="alt-box"><div class="alt-d">' + d + '</div><div class="alt-h">' + (G.touch && G.touch.on ? '长按查看详情' : '按住 <kbd>Alt</kbd> 查看详情') + '</div></div>' : '');
+  const altBox = (d) => (d && ui.foldAlt ? altFold(d) : d ? '<div class="alt-box"><div class="alt-d">' + d + '</div><div class="alt-h">' + (G.touch && G.touch.on ? G.T('长按查看详情') : G.T('按住 <kbd>Alt</kbd> 查看详情')) + '</div></div>' : '');
   // 窄屏的技能卡 / 辅助卡里（ui.foldAlt）：详情做成点开的折叠「详情」，不用长按
-  const altFold = (d) => '<details class="alt-fold"><summary>详情</summary><div class="alt-fd">' + d + '</div></details>';
+  const altFold = (d) => G.T('<details class="alt-fold"><summary>详情</summary><div class="alt-fd">') + d + '</div></details>';
 
-  const KEY_LABEL = ['左键', '右键', 'Q', 'E'];
+  const KEY_LABEL = [G.T('左键'), G.T('右键'), 'Q', 'E'];
   const W_SLOT = 4; // 施放系统里武器技的格子号（R 键）；技能栏存档只有前 4 格，这一格由手里的武器决定
 
   // ---------- 武器 ----------
@@ -97,13 +97,13 @@
   const cardTags = (sk) => (sk.tags.indexOf('minion') >= 0 ? sk.tags.filter((t) => t !== 'summon') : sk.tags);
   // 面板页签：[页名, 名字, 按键, 竖屏的一个字]。仓库没有快捷键
   const TABS = [
-    ['inv', '背包', 'I', '包'],
-    ['stash', '仓库', '', '仓'],
-    ['char', '属性', 'C', '属'],
-    ['skills', '技能', 'G', '技'],
-    ['tree', '天赋', 'P', '赋'],
-    ['map', '地图', 'M', '图'],
-    ['help', '帮助', 'H', '帮'],
+    ['inv', G.T('背包'), 'I', G.T('包', 'tab')],
+    ['stash', G.T('仓库'), '', G.T('仓', 'tab')],
+    ['char', G.T('属性'), 'C', G.T('属', 'tab')],
+    ['skills', G.T('技能'), 'G', G.T('技', 'tab')],
+    ['tree', G.T('天赋'), 'P', G.T('赋', 'tab')],
+    ['map', G.T('地图'), 'M', G.T('图', 'tab')],
+    ['help', G.T('帮助'), 'H', G.T('帮', 'tab')],
   ];
   const ARM_INFO = {
     s: { name: '铸躯', hint: '生命 · 护甲 · 物理' },
@@ -188,7 +188,7 @@
       d.className = 'slot empty';
       d.innerHTML =
         '<div class="s-icon"><i class="s-img ico"></i><div class="s-cd"></div><span class="s-cdnum"></span></div>' +
-        '<i class="s-ring"></i><span class="s-auto">自动</span>' + // 召唤技能开着自动召唤：转动的光圈 + 角标
+        G.T('<i class="s-ring"></i><span class="s-auto">自动</span>') + // 召唤技能开着自动召唤：转动的光圈 + 角标
         '<div class="s-key">' + KEY_LABEL[i] + '</div><div class="s-bubble"></div><div class="s-combo"><i></i><i></i><i></i></div>';
       slotsEl.appendChild(d);
       hud.slots.push({
@@ -219,12 +219,12 @@
     ws.id = 'wslot';
     ws.className = 'slot wslot empty nowpn';
     ws.innerHTML =
-      '<div class="s-icon"><i class="s-img ico"></i><div class="s-gfill"><i></i></div><div class="s-cd"></div><span class="s-cdnum"></span><span class="s-none">无武器</span></div>' +
-      '<div class="s-key"><b>R</b><span class="s-ktxt">武器技</span></div><div class="s-bubble"></div><div class="s-combo"><i></i><i></i><i></i></div><i class="s-ember"></i>';
+      G.T('<div class="s-icon"><i class="s-img ico"></i><div class="s-gfill"><i></i></div><div class="s-cd"></div><span class="s-cdnum"></span><span class="s-none">无武器</span></div>') +
+      G.T('<div class="s-key"><b>R</b><span class="s-ktxt">武器技</span></div><div class="s-bubble"></div><div class="s-combo"><i></i><i></i><i></i></div><i class="s-ember"></i>');
     // 远程武器的量表（热度 / 专注）：R 格左边一根竖条，满了才能放 R；R 格里也跟着从下往上灌
     const gauge = document.createElement('div');
     gauge.id = 'gauge';
-    gauge.innerHTML = '<div class="g-track"><i class="g-fill"></i><i class="g-ticks"></i><span class="g-num"></span></div><div class="s-key g-name">热度</div>';
+    gauge.innerHTML = G.T('<div class="g-track"><i class="g-fill"></i><i class="g-ticks"></i><span class="g-num"></span></div><div class="s-key g-name">热度</div>');
     $('bar').appendChild(wsep);
     $('bar').appendChild(gauge);
     $('bar').appendChild(ws);
@@ -317,7 +317,7 @@
       g.kind = kind;
       g.el.dataset.kind = kind;
       hud.slots[W_SLOT].el.dataset.gauge = kind;
-      g.name.textContent = rw.gauge.name || (kind === 'heat' ? '热度' : '专注');
+      g.name.textContent = rw.gauge.name || (kind === 'heat' ? G.T('热度') : G.T('专注'));
     }
     const max = rw.gauge.max > 0 ? rw.gauge.max : 100;
     const q = Math.round(G.clamp(rw.gauge.v / max, 0, 1) * 200) / 2;
@@ -468,7 +468,7 @@
           if (i === W_SLOT) {
             // 烬铸技：R 格换上余烬光框，键位下的字换成「烬铸技」
             s.el.classList.toggle('uskill', !!sk.uskill);
-            if (s.keyTxt) s.keyTxt.textContent = sk.uskill ? '烬铸技' : '武器技';
+            if (s.keyTxt) s.keyTxt.textContent = sk.uskill ? G.T('烬铸技') : G.T('武器技');
           }
           if (!(id in hud.cost)) hud.cost[id] = skillCost(id);
         } else {
@@ -477,7 +477,7 @@
           s.el.classList.remove('aura');
           if (i === W_SLOT) {
             s.el.classList.remove('uskill');
-            if (s.keyTxt) s.keyTxt.textContent = '武器技';
+            if (s.keyTxt) s.keyTxt.textContent = G.T('武器技');
           }
         }
       }
@@ -550,15 +550,15 @@
         if (held && !s.held) {
           const sk = G.SKILLS[id];
           const shift = !!(G.input.keys.ShiftLeft || G.input.keys.ShiftRight);
-          if (sk.kind === 'aura') slotFx(s, s.aoff ? 'deny' : 'ready', s.aoff ? '保留不足' : '', now); // 光环：按了也只是亮一下，提示它一直生效（保留放不下时说明为什么没生效）
-          else if (blk) slotFx(s, 'deny', blk.why === 'cls' ? '职业用不了' : '武器不对', now);
+          if (sk.kind === 'aura') slotFx(s, s.aoff ? 'deny' : 'ready', s.aoff ? G.T('保留不足') : '', now); // 光环：按了也只是亮一下，提示它一直生效（保留放不下时说明为什么没生效）
+          else if (blk) slotFx(s, 'deny', blk.why === 'cls' ? G.T('职业用不了') : G.T('武器不对'), now);
           else if (sk.kind === 'summon' && !shift) slotFx(s, 'ready', '', now); // 召唤：按键是自动召唤的开关，不是施放
-          else if (i === W_SLOT && rw && !rw.gauge.full) slotFx(s, 'deny', rw.gauge.name + '未满', now); // 远程武器的 R 要量表灌满
-          else if (left > 0.15) slotFx(s, 'deny', '冷却中', now);
-          else if (na) slotFx(s, 'deny', blood ? '生命不足' : '魔力不足', now);
+          else if (i === W_SLOT && rw && !rw.gauge.full) slotFx(s, 'deny', G.TF('{g}未满', { g: rw.gauge.name }), now); // 远程武器的 R 要量表灌满
+          else if (left > 0.15) slotFx(s, 'deny', G.T('冷却中'), now);
+          else if (na) slotFx(s, 'deny', blood ? G.T('生命不足') : G.T('魔力不足'), now);
         }
       } else if (i === W_SLOT && !P.dead && held && !s.held) {
-        slotFx(s, 'deny', wpn ? '没有武器技' : '没有武器', now); // R 格空着也按了：说清楚为什么放不出来
+        slotFx(s, 'deny', wpn ? G.T('没有武器技') : G.T('没有武器'), now); // R 格空着也按了：说清楚为什么放不出来
       }
       s.left = left;
       s.held = held;
@@ -568,7 +568,7 @@
         s.aoff = aoff;
         s.el.classList.toggle('aoff', aoff);
         const tag = s.el.querySelector('.s-auto');
-        if (tag) tag.textContent = aoff ? '保留不足' : '自动';
+        if (tag) tag.textContent = aoff ? G.T('保留不足') : G.T('自动');
       }
       // 装填（imbue）开着：格子亮一圈元素色的边（开关的状态；世界里看投射物的拖尾）
       const ion = !!(id && G.SKILLS[id] && G.SKILLS[id].kind === 'imbue' && G.imbueOn && G.imbueOn() === id);
@@ -627,7 +627,7 @@
     if (S.level !== x.level) {
       x.level = S.level;
       x.need = G.xpNeed(S.level);
-      x.lv.textContent = '等级 ' + S.level;
+      x.lv.textContent = G.TF('等级 {n}', { n: S.level });
     }
     const xq = Math.round(G.clamp(S.xp / x.need, 0, 1) * 500) / 5;
     if (xq !== x.q) {
@@ -654,7 +654,7 @@
       const zd = st.zone.def;
       z.sub.innerHTML =
         (zd.areaName && !zcpt ? zd.areaName + ' <b>' + ((zd.area | 0) + 1) + '/' + zd.areaN + '</b><i></i>' : '') +
-        '怪物等级 <b>' + (st.zone.level + (zd.areaLv || 0)) + '</b><i></i>轮回层级 <b>' + st.tier + '</b>';
+        G.TF('怪物等级 <b>{lv}</b><i></i>轮回层级 <b>{tier}</b>', { lv: st.zone.level + (zd.areaLv || 0), tier: st.tier });
       if (z.seal) z.seal.innerHTML = sealChips(st.run && st.run.seal, 'hud');
     }
 
@@ -732,7 +732,7 @@
       if (bfar !== hb.far) {
         hb.far = bfar;
         hb.box.classList.toggle('far', bfar);
-        hb.brkTxt.textContent = bfar ? '靠近处决' : '处决';
+        hb.brkTxt.textContent = bfar ? G.T('靠近处决') : G.T('处决');
       }
       const pq = Math.round(G.clamp(brk ? b.brokenT / (b.brokenMax || 1) : b.poiseMax > 0 ? b.poise / b.poiseMax : 0, 0, 1) * 250) / 250;
       if (pq !== hb.pq) {
@@ -790,7 +790,7 @@
     if (hud.free !== r.n) {
       r.n = hud.free;
       r.el.classList.toggle('on', r.n > 0);
-      if (r.n > 0) r.el.innerHTML = '有 <b>' + r.n + '</b> 点天赋尚未分配<kbd>P</kbd>';
+      if (r.n > 0) r.el.innerHTML = G.TF('有 <b>{n}</b> 点天赋尚未分配<kbd>P</kbd>', { n: r.n });
     }
 
     // 受伤闪红 + 濒死脉动
@@ -831,8 +831,8 @@
       hud.death.on = dead;
       hud.death.el.classList.toggle('on', dead);
       const pin = st.pin && !st.pin.done ? st.pin : null; // 余烛殿：倒下熄一盏魂灯（toast-zero：写在这里，不弹 toast）
-      if (dead && pin) hud.death.sub.textContent = pin.lives > 1 ? '熄了一盏魂灯 · 还剩 ' + (pin.lives - 1) + ' 盏 · 即将在门外重燃' : '最后一盏魂灯熄了 · 退还部分烛芯';
-      else if (dead) hud.death.sub.textContent = P.respawnAt ? '即将在首领的竞技场门外重燃' : '即将在区域入口重燃';
+      if (dead && pin) hud.death.sub.textContent = pin.lives > 1 ? G.TF('熄了一盏魂灯 · 还剩 {n} 盏 · 即将在门外重燃', { n: pin.lives - 1 }) : G.T('最后一盏魂灯熄了 · 退还部分烛芯');
+      else if (dead) hud.death.sub.textContent = P.respawnAt ? G.T('即将在首领的竞技场门外重燃') : G.T('即将在区域入口重燃');
     }
 
     updateMinionBar();
@@ -1047,7 +1047,7 @@
       .reverse()
       .map((b) => '<div class="bts-row" style="--c:' + esc(b.color || '#ff9b3d') + '"><span class="bts-t">' + esc(b.title) + '</span>' + esc(b.name) + '</div>')
       .join('');
-    if (btStack.length > rows.length) html += '<div class="bts-row bts-more">另有 ' + (btStack.length - rows.length) + ' 件珍品</div>';
+    if (btStack.length > rows.length) html += '<div class="bts-row bts-more">' + G.TF('另有 {n} 件珍品', { n: btStack.length - rows.length }) + '</div>';
     box.innerHTML = html;
     box.classList.toggle('on', btStack.length > 0);
     clearTimeout(box._t);
@@ -1097,9 +1097,9 @@
   // fail：下一次写成功就收起（也能点 × 关掉）；stale：只能刷新，关不掉
   // ============================================================
   const SAVE_BAR = {
-    fail: '存档没写进去：浏览器存储满了或不能用。进度先留在内存里，关掉页面就没了。',
-    legacy: '存档备份没写进去（存储满了或不能用），这次先只用一个存档，下次打开再试。',
-    stale: '这个存档在另一个标签页里改过了。这里不再存档，免得互相覆盖，刷新后接着玩。',
+    fail: G.T('存档没写进去：浏览器存储满了或不能用。进度先留在内存里，关掉页面就没了。'),
+    legacy: G.T('存档备份没写进去（存储满了或不能用），这次先只用一个存档，下次打开再试。'),
+    stale: G.T('这个存档在另一个标签页里改过了。这里不再存档，免得互相覆盖，刷新后接着玩。'),
   };
   let saveBarKind = null;
   function saveBar(kind, force) {
@@ -1116,7 +1116,7 @@
     saveBarKind = kind;
     bar.className = 'on ' + kind;
     bar.innerHTML = '<span>' + SAVE_BAR[kind] + '</span>' +
-      (kind === 'stale' ? '<button type="button" tabindex="-1" class="btn sm primary" data-sb="reload">刷新</button>' : '<button type="button" tabindex="-1" class="btn sm" data-sb="close">×</button>');
+      (kind === 'stale' ? G.T('<button type="button" tabindex="-1" class="btn sm primary" data-sb="reload">刷新</button>') : '<button type="button" tabindex="-1" class="btn sm" data-sb="close">×</button>');
     return kind;
   }
 
@@ -1215,7 +1215,7 @@
     lvlToast.pts = live ? lvlToast.pts + gained : gained + lvlToast.pend;
     lvlToast.pend = 0;
     if (!live) lvlToast.at = now;
-    toast('等级提升：Lv ' + level + '（获得 ' + lvlToast.pts + ' 点天赋点）', '#ffd75e', null, { key: 'lvl', replace: true });
+    toast(G.TF('等级提升：Lv {lv}（获得 {n} 点天赋点）', { lv: level, n: lvlToast.pts }), '#ffd75e', null, { key: 'lvl', replace: true });
   }
 
 
@@ -1224,7 +1224,7 @@
   // ============================================================
   // 装备等级（item-level）：等级不够装不上；规则出来前就穿着的暂不生效（G.liveGear）
   const lvlOff = (it) => !!(it && G.lvlOff && G.lvlOff(it));
-  const lvlNote = (it) => '等级不够：需要 ' + G.itemNeedLvl(it) + ' 级（你现在 ' + G.save.level + ' 级）';
+  const lvlNote = (it) => G.TF('等级不够：需要 {need} 级（你现在 {lv} 级）', { need: G.itemNeedLvl(it), lv: G.save.level });
   const worn = (it) => { const e = it && G.save.equip[it.slot]; return !!e && (e === it || e.uid === it.uid); };
   function findItem(uid) {
     const S = G.save;
@@ -1814,7 +1814,7 @@
     return '<div class="pg-note inv-tips ' + (cls || '') + '"><div class="pg-msg">' + (html || '') + '</div>' + (right ? '<div class="pg-r">' + right + '</div>' : '') + '</div>';
   }
   // [?] 按钮（页头里；竖屏放进页面的工具栏）
-  const helpBtn = (cls) => '<button type="button" tabindex="-1" class="ui-q' + (cls ? ' ' + cls : '') + (ui.pop && ui.pop.kind === 'hint' ? ' on' : '') + '" data-act="hint" aria-label="这一页的说明">?</button>';
+  const helpBtn = (cls) => '<button type="button" tabindex="-1" class="ui-q' + (cls ? ' ' + cls : '') + (ui.pop && ui.pop.kind === 'hint' ? ' on' : '') + '" data-act="hint" aria-label="' + G.T('这一页的说明') + '">?</button>';
 
   // 小菜单：ui.pop = { kind, at }（at：锚点按钮的选择器）。内容按 kind 现做
   function popHtml() {
@@ -1824,24 +1824,24 @@
     if (p.kind === 'hint') {
       const H = pageHints(ui.tab);
       if (!H) return '';
-      rows = '<div class="pop-t">这一页怎么用</div>' + H.list.map((t) => '<div class="pop-line">' + t + '</div>').join('');
+      rows = G.T('<div class="pop-t">这一页怎么用</div>') + H.list.map((t) => '<div class="pop-line">' + t + '</div>').join('');
     } else if (p.kind === 'filter') {
       const S = G.save;
       const withRare = !!S.opts.salvageRare;
       const withMagic = withRare || !!S.opts.salvageMagic;
       rows =
-        '<div class="pop-t">一键分解的范围</div>' +
-        '<button type="button" tabindex="-1" class="pop-row chk' + (withMagic ? ' on' : '') + '" data-act="opt" data-opt="salvageMagic"' + (withRare ? ' disabled' : '') + '><i></i>含魔法</button>' +
-        '<button type="button" tabindex="-1" class="pop-row chk' + (withRare ? ' on' : '') + '" data-act="opt" data-opt="salvageRare"><i></i>含稀有<em>留下锁定的、更强的</em></button>' +
+        G.T('<div class="pop-t">一键分解的范围</div>') +
+        '<button type="button" tabindex="-1" class="pop-row chk' + (withMagic ? ' on' : '') + '" data-act="opt" data-opt="salvageMagic"' + (withRare ? ' disabled' : '') + G.T('><i></i>含魔法</button>') +
+        '<button type="button" tabindex="-1" class="pop-row chk' + (withRare ? ' on' : '') + G.T('" data-act="opt" data-opt="salvageRare"><i></i>含稀有<em>留下锁定的、更强的</em></button>') +
         '<div class="pop-sep"></div>' +
-        '<button type="button" tabindex="-1" class="pop-row" data-act="sort"' + (S.bag.length > 1 ? '' : ' disabled') + '>整理背包</button>' +
-        '<button type="button" tabindex="-1" class="pop-row" data-act="codex">图鉴<em>烬铸和渊契</em></button>';
+        '<button type="button" tabindex="-1" class="pop-row" data-act="sort"' + (S.bag.length > 1 ? '' : ' disabled') + G.T('>整理背包</button>') +
+        G.T('<button type="button" tabindex="-1" class="pop-row" data-act="codex">图鉴<em>烬铸和渊契</em></button>');
     } else if (p.kind === 'more') {
       const f = cardItem();
       if (!f) return '';
       rows =
-        (f.equipped ? '' : '<button type="button" tabindex="-1" class="pop-row" data-act="drop">丢弃</button>') +
-        '<button type="button" tabindex="-1" class="pop-row lk-btn' + (f.item.lk ? ' on' : '') + '" data-act="lock" aria-pressed="' + !!f.item.lk + '"><i class="lk-ico"></i>' + (f.item.lk ? '解锁' : '锁定') + '</button>';
+        (f.equipped ? '' : G.T('<button type="button" tabindex="-1" class="pop-row" data-act="drop">丢弃</button>')) +
+        '<button type="button" tabindex="-1" class="pop-row lk-btn' + (f.item.lk ? ' on' : '') + '" data-act="lock" aria-pressed="' + !!f.item.lk + '"><i class="lk-ico"></i>' + (f.item.lk ? G.T('解锁') : G.T('锁定')) + '</button>';
     }
     return '<div class="ui-pop pop-' + p.kind + '" data-pop="' + p.kind + '">' + rows + '</div>';
   }
@@ -1871,7 +1871,7 @@
   function sheetHtml(o) {
     return (
       '<div class="sheet ' + (compactUi() ? (portraitUi() ? 'dock bottom' : 'dock side') : 'pop') + (o.cls ? ' ' + o.cls : '') + '"' + (o.rc ? ' style="--rc:' + o.rc + '"' : '') + '>' +
-      '<div class="sh-head">' + o.head + '<button type="button" tabindex="-1" class="sh-x" data-act="card-close" aria-label="收起">✕</button></div>' +
+      '<div class="sh-head">' + o.head + '<button type="button" tabindex="-1" class="sh-x" data-act="card-close" aria-label="' + G.T('收起') + '">✕</button></div>' +
       '<div class="sh-body scroll" data-list data-scroll="sheet">' + o.body + '</div>' +
       (o.msg || '') +
       (o.acts ? '<div class="sh-acts act-row">' + o.acts + '</div>' : '') +
@@ -1881,7 +1881,7 @@
   // 卡片的头部：图标、名字、类型（固定不滚）
   const sheetHead = (item, extra) =>
     itemIcon(item) + '<div class="sh-ttl"><div class="sh-name" style="color:' + G.RARITY_COLOR[item.rarity] + '">' + esc(item.name) + '</div>' +
-    '<div class="sh-kind">' + G.RARITY_NAME[item.rarity] + ' · ' + (item.slot === 'weapon' ? wTypeName(item.baseIdx | 0) : G.SLOT_NAME[item.slot]) + ' · ' + item.ilvl + ' 级</div></div>' + (extra || '');
+    '<div class="sh-kind">' + G.RARITY_NAME[item.rarity] + ' · ' + (item.slot === 'weapon' ? wTypeName(item.baseIdx | 0) : G.SLOT_NAME[item.slot]) + ' · ' + G.TF('{n} 级', { n: item.ilvl }) + '</div></div>' + (extra || '');
   // 卡片里现在是哪件物品：背包 / 身上（findItem），或仓库里的（ui.card.stash）
   function cardItem() {
     if (!ui.card) return null;
@@ -2092,7 +2092,7 @@
       (b.armed ? '确认分解' : compactUi() ? '分解' : '一键分解') + (b.n ? '<em>（' + b.n + '）</em>' : '') + '</button>'
     );
   }
-  const filterBtn = (cls) => '<button type="button" tabindex="-1" class="btn sm flt' + (ui.pop && ui.pop.kind === 'filter' ? ' on' : '') + (cls ? ' ' + cls : '') + '" data-act="filter">筛选<i class="dd"></i></button>';
+  const filterBtn = (cls) => '<button type="button" tabindex="-1" class="btn sm flt' + (ui.pop && ui.pop.kind === 'filter' ? ' on' : '') + (cls ? ' ' + cls : '') + G.T('" data-act="filter">筛选<i class="dd"></i></button>');
 
   // ============================================================
   // 背包页：背包格 + 装备栏 + 工具（筛选 / 一键分解 / ?）；桌面多一排通货（拖到物品上改造）。物品详情是点了才出现的卡片
@@ -2408,8 +2408,8 @@
     return bi >= 0 ? wTypeName(bi) : t;
   };
   const GAUGE_TXT = {
-    heat: '热度：开火上涨，停火回落。满了 <kbd>R</kbd> 亮起，放出时排空',
-    focus: '专注：命中上涨，暴击和远距离更多，挨打会掉。满了 <kbd>R</kbd> 亮起，放出限时增益',
+    heat: G.T('热度：开火上涨，停火回落。满了 <kbd>R</kbd> 亮起，放出时排空'),
+    focus: G.T('专注：命中上涨，暴击和远距离更多，挨打会掉。满了 <kbd>R</kbd> 亮起，放出限时增益'),
   };
   // 技能名（辅助孔的主人可能是武器普攻卡，它不是一个技能）
   const skName = (id) => (id === BASIC_KEY() ? '武器普攻' : G.SKILLS[id] ? G.SKILLS[id].name : String(id));
@@ -2899,7 +2899,7 @@
   //   选辅助：卡片中间那段换成辅助宝石列表（#picker），不另开浮层
   // ============================================================
   const SK_W = 'wskill'; // 列表里武器技那一行的键（武器技跟着手里的武器换）
-  const SLOT_TOUCH = ['大按钮', '普攻键', '技能 1', '技能 2', '武器技'];
+  const SLOT_TOUCH = [G.T('大按钮'), G.T('普攻键'), G.T('技能 1'), G.T('技能 2'), G.T('武器技')];
   const slotName = (i) => (touchOn() ? SLOT_TOUCH[i] : i === 4 ? 'R' : KEY_LABEL[i]);
   // 这个职业学会的 / 别的职业的（还学着）/ 没学会、这个职业能用的。武器技不算，它跟着武器走
   function skGroups() {
@@ -3422,7 +3422,7 @@
   const ptsNote = () => '每级 1 点；首次击败每个首领 +2 点。' + (G.clsDef && G.clsDef() ? '<br>' + G.clsDef().node.name + '是' + G.clsDef().name + '自带的，不占天赋点。' : '');
   const resetBtn = (pts) =>
     '<button type="button" tabindex="-1" class="btn' + (ui.resetArmed ? ' danger' : '') + '" data-act="tree-reset"' + (pts.used > 0 ? '' : ' disabled') + '>' +
-    (ui.resetArmed ? '再点一次确认重置' : '重置全部天赋') + '</button>';
+    (ui.resetArmed ? G.T('再点一次确认重置') : G.T('重置全部天赋')) + '</button>';
   // 卡片里的一行操作结果（已点亮 / 无法退回…）
   const treeMsgHtml = () => (ui.treeMsg ? '<div class="inv-msg sh-msg' + (ui.treeMsgBad ? '' : ' ok') + '">' + esc(ui.treeMsg) + '</div>' : '');
   // 汇总卡（窄屏 / 触屏）：天赋点、各支路进度、已获得的加成（唯一滚动区）、重置
@@ -4529,9 +4529,10 @@
   // 触屏顶栏的按钮是图标（touch-icons）：说法写成「点顶栏的 [图标]「背包」」，图标夹在字里（.ui-in），用到时才画。
   // 写着 <kbd> 的是 HTML（提示卡、面板提示条），才夹图标；不带 <kbd> 的那一类也会进纯文字的地方（飘字、追踪条、异兆条用 textContent），只写字
   const tIco = (id) => G.icons.ui(id, 'ui-in');
-  const TOUCH_PANEL = { I: ['bag', '「背包」'], G: ['skills', '「技能」'], P: ['tree', '「天赋」'], M: ['map', '「地图」'], H: ['menu', '菜单看操作说明'] };
-  const touchPanel = (k, html) => '点顶栏的' + (html ? tIco(TOUCH_PANEL[k][0]) : '') + TOUCH_PANEL[k][1];
-  const TOUCH_TXT = [
+  const TOUCH_PANEL = { I: ['bag', G.T('「背包」')], G: ['skills', G.T('「技能」')], P: ['tree', G.T('「天赋」')], M: ['map', G.T('「地图」')], H: ['menu', G.T('菜单看操作说明')] };
+  const touchPanel = (k, html) => G.TF('点顶栏的{ico}{name}', { ico: html ? tIco(TOUCH_PANEL[k][0]) : '', name: TOUCH_PANEL[k][1] });
+  // 英文（lang-en）时换成英文表里的同一套规则（G.i18n.rules.touchTxt，见 js/i18n/en-ui.js）：说明文字是英文，中文的正则对不上
+  const TOUCH_TXT_ZH = [
     [/按 ?<kbd>([QE]|左键)<\/kbd> 开关<b>自动召唤<\/b>（补到上限，魔力不够时暂停），<kbd>Shift<\/kbd>\+<kbd>\1<\/kbd> 在准星处召唤/g, '轻点技能键开关<b>自动召唤</b>（补到上限，魔力不够时暂停），拖出去松手在准星处召唤'],
     [/按 ?<kbd>([IGPMH])<\/kbd>/g, (m, k) => touchPanel(k, true)],
     [/按 ([IGPMH])(?![A-Za-z])/g, (m, k) => touchPanel(k, false)],
@@ -4543,6 +4544,11 @@
     [/<kbd>左键<\/kbd>/g, '<b>大按钮</b>'],
     [/<kbd>空格<\/kbd>/g, () => tIco('roll') + '<b>翻滚键</b>'],
   ];
+  const TOUCH_TXT = G.lang === 'en' ? enTouchRules((G.i18n.rules && G.i18n.rules.touchTxt) || []) : TOUCH_TXT_ZH;
+  // 英文规则里的替换写成字符串：'@panel1' / '@panel0' = 按键打开的面板（touchPanel），'{ico:hand}' 这类 = 按钮图标
+  function enTouchRules(list) {
+    return list.map(([re, to]) => [re, to === '@panel1' ? (m, k) => touchPanel(k, true) : to === '@panel0' ? (m, k) => touchPanel(k, false) : /\{ico:\w+\}/.test(to) ? () => to.replace(/\{ico:(\w+)\}/g, (x, id) => tIco(id)) : to]);
+  }
   function touchText(s) {
     if (!touchOn() || typeof s !== 'string') return s;
     for (const [re, to] of TOUCH_TXT) s = s.replace(re, to);
@@ -4550,33 +4556,33 @@
   }
   // 触屏的操作说明（标题画面 / 暂停菜单的「操作说明」）。键名以 ui: 开头的画成按钮上的图标（touch-icons），说明里照样写出中文名
   const HELP_TOUCH = [
-    [['左下'], '拖动移动'],
-    [['大按钮'], '主攻技能，按住连放'],
-    [['技能键'], '轻点自动瞄准；拖出去手动瞄准，松手放出，拖回按钮上取消'],
-    [['ui:roll'], '翻滚：短暂无敌，可取消挥砍'],
-    [['药瓶'], '生命 / 魔力药剂'],
-    [['ui:hand'], '互动：附近有破绽中的敌人或掉落时出现，处决或拾取'],
-    [['点名牌'], '拾取地上的物品；点宝箱打开'],
-    [['ui:bag', 'ui:skills', 'ui:tree', 'ui:map'], '背包 / 技能 / 天赋 / 地图'],
-    [['ui:labels'], '名牌：展开地上所有的名牌'],
-    [['ui:menu'], '菜单：暂停、设置、操作说明'],
-    [['ui:rot', 'rot'], '换方向：转着横屏时，画面换个方向'],
+    [[G.T('左下')], G.T('拖动移动')],
+    [[G.T('大按钮')], G.T('主攻技能，按住连放')],
+    [[G.T('技能键')], G.T('轻点自动瞄准；拖出去手动瞄准，松手放出，拖回按钮上取消')],
+    [['ui:roll'], G.T('翻滚：短暂无敌，可取消挥砍')],
+    [[G.T('药瓶')], G.T('生命 / 魔力药剂')],
+    [['ui:hand'], G.T('互动：附近有破绽中的敌人或掉落时出现，处决或拾取')],
+    [[G.T('点名牌')], G.T('拾取地上的物品；点宝箱打开')],
+    [['ui:bag', 'ui:skills', 'ui:tree', 'ui:map'], G.T('背包 / 技能 / 天赋 / 地图')],
+    [['ui:labels'], G.T('名牌：展开地上所有的名牌')],
+    [['ui:menu'], G.T('菜单：暂停、设置、操作说明')],
+    [['ui:rot', 'rot'], G.T('换方向：转着横屏时，画面换个方向')],
   ];
   // 一个键名的写法：图标键（ui:xxx）画图标，普通键写字；第二格写 rot 的只在旋转横屏时列出
   const helpKeyCap = (x) => (x.indexOf('ui:') === 0 ? '<kbd class="kb-ico">' + tIco(x.slice(3)) + '</kbd>' : '<kbd>' + x + '</kbd>');
   const helpRows = () => (touchOn() ? HELP_TOUCH.filter((k) => k[0][1] !== 'rot' || document.documentElement.classList.contains('t-rot')).map((k) => [k[0].filter((x) => x !== 'rot'), k[1]]) : HELP_KEYS);
   // 按键表：帮助页和标题画面 / 暂停菜单里的「操作说明」共用
   const HELP_KEYS = [
-    [['W', 'A', 'S', 'D'], '移动（方向键亦可）'],
-    [['左键', 'Q', 'E'], '朝准星施放技能，可按住'],
-    [['右键'], '武器普攻，随武器而变'],
-    [['R'], '武器技（枪械和弓要先攒满能量条）'],
-    [['空格'], '翻滚，短暂无敌，可取消挥砍'],
-    [['1', '2'], '生命 / 魔力药剂'],
-    [['F'], '处决破绽中的敌人，否则拾取'],
-    [['Alt'], '按住：展开名牌概要和浮窗详情'],
-    [['I', 'C', 'G', 'P', 'M'], '背包 / 属性 / 技能 / 天赋 / 地图'],
-    [['H', 'Esc'], '打开帮助 / 关闭面板；没有面板时 Esc 暂停'],
+    [['W', 'A', 'S', 'D'], G.T('移动（方向键亦可）')],
+    [[G.T('左键'), 'Q', 'E'], G.T('朝准星施放技能，可按住')],
+    [[G.T('右键')], G.T('武器普攻，随武器而变')],
+    [['R'], G.T('武器技（枪械和弓要先攒满能量条）')],
+    [[G.T('空格')], G.T('翻滚，短暂无敌，可取消挥砍')],
+    [['1', '2'], G.T('生命 / 魔力药剂')],
+    [['F'], G.T('处决破绽中的敌人，否则拾取')],
+    [['Alt'], G.T('按住：展开名牌概要和浮窗详情')],
+    [['I', 'C', 'G', 'P', 'M'], G.T('背包 / 属性 / 技能 / 天赋 / 地图')],
+    [['H', 'Esc'], G.T('打开帮助 / 关闭面板；没有面板时 Esc 暂停')],
   ];
   // 帮助页（B4a）：左边一列话题，右边只显示一个话题（唯一的滚动区）；竖屏话题是顶上一排横滑的标签。
   // 暂停菜单的「操作说明」直接打开「操作」这一节，只留一份文字
@@ -5871,7 +5877,7 @@
     ui.bagMsg = '';
     ui.sel = f.item.uid;
     if (f.equipped) {
-      ui.invMsg = G.unequip(f.item.slot) ? '' : '背包已满，无法卸下';
+      ui.invMsg = G.unequip(f.item.slot) ? '' : G.T('背包已满，无法卸下');
       G.sfx('click');
       render();
     } else {
@@ -5980,9 +5986,9 @@
     }
     box.innerHTML =
       '<div class="cf-top">' + itemIcon(f.item) + '<div><b style="color:' + G.RARITY_COLOR[f.item.rarity] + '">' + esc(f.item.name) + '</b>' +
-      '<span>把这件稀有物品丢到地上？<br>离开区域后消失。</span></div></div>' +
-      '<div class="cf-row"><button type="button" tabindex="-1" class="btn danger" data-act="drop-yes">丢下</button>' +
-      '<button type="button" tabindex="-1" class="btn" data-act="drop-no">取消</button></div>';
+      G.T('<span>把这件稀有物品丢到地上？<br>离开区域后消失。</span></div></div>') +
+      G.T('<div class="cf-row"><button type="button" tabindex="-1" class="btn danger" data-act="drop-yes">丢下</button>') +
+      G.T('<button type="button" tabindex="-1" class="btn" data-act="drop-no">取消</button></div>');
     box.classList.add('on');
     box.style.left = Math.round(G.clamp(c.x - box.offsetWidth / 2, 8, G.viewW() - box.offsetWidth - 8)) + 'px';
     box.style.top = Math.round(G.clamp(c.y - box.offsetHeight - 12, 8, G.viewH() - box.offsetHeight - 8)) + 'px';
@@ -6003,7 +6009,7 @@
   function initQuestHud() {
     const r = (qh.root = document.createElement('div'));
     r.id = 'quest';
-    r.innerHTML = '<div class="q-k"></div><div class="q-goal"></div><div class="q-how"></div><div class="q-alt"></div><div class="q-h">按住 <kbd>Alt</kbd> 查看详情</div>';
+    r.innerHTML = '<div class="q-k"></div><div class="q-goal"></div><div class="q-how"></div><div class="q-alt"></div><div class="q-h">' + G.T('按住 <kbd>Alt</kbd> 查看详情') + '</div>';
     qh.k = r.children[0];
     qh.goal = r.children[1];
     qh.how = r.children[2];
@@ -6752,26 +6758,26 @@
   // ---------- 角色栏位（多存档） ----------
   // 角色名：「职业 · 等级」。D1 还没有职业，一律「未定」
   const clsName = (cls) => (cls && G.CLASSES && G.CLASSES[cls] ? G.CLASSES[cls].name : '未定');
-  const charLabel = (sum) => clsName(sum && sum.cls) + ' · ' + ((sum && sum.level) || 1) + ' 级';
+  const charLabel = (sum) => clsName(sum && sum.cls) + ' · ' + G.TF('{n} 级', { n: (sum && sum.level) || 1 });
   const curSummary = () => ({ cls: typeof G.save.cls === 'string' ? G.save.cls : null, level: G.save.level || 1 });
   const zoneName = (sum) => (sum.pin ? G.PINNACLE.name : (G.ZONES[sum.zone | 0] || G.ZONES[0]).name);
   function agoText(t) {
-    if (!(t > 0)) return '更早以前';
+    if (!(t > 0)) return G.T('更早以前');
     const s = (Date.now() - t) / 1000;
-    if (s < 90) return '刚刚';
-    if (s < 3600) return Math.round(s / 60) + ' 分钟前';
-    if (s < 86400) return Math.round(s / 3600) + ' 小时前';
-    if (s < 86400 * 30) return Math.round(s / 86400) + ' 天前';
+    if (s < 90) return G.T('刚刚');
+    if (s < 3600) return G.TF('{n} 分钟前', { n: Math.round(s / 60) });
+    if (s < 86400) return G.TF('{n} 小时前', { n: Math.round(s / 3600) });
+    if (s < 86400 * 30) return G.TF('{n} 天前', { n: Math.round(s / 86400) });
     const d = new Date(t);
-    return d.getFullYear() + ' 年 ' + (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日';
+    return G.TF('{y} 年 {m} 月 {d} 日', { y: d.getFullYear(), m: d.getMonth() + 1, d: d.getDate() });
   }
   // 第二次确认的话：回收位里已经有一个角色时，写明它会被彻底删掉
   function delFinalText() {
     const tr = G.slots ? G.slots.trash() : null;
     // 删掉的角色先进回收位（能恢复）；只有回收位里原来那个会被顶掉、找不回来
-    return tr ? '回收位里的 ' + esc(charLabel(tr.sum)) + ' 会被彻底删除，找不回来。确定删除？' : '删掉后先放进回收位，在角色页可以恢复。确定删除？';
+    return tr ? G.TF('回收位里的 {name} 会被彻底删除，找不回来。确定删除？', { name: esc(charLabel(tr.sum)) }) : G.T('删掉后先放进回收位，在角色页可以恢复。确定删除？');
   }
-  const DEL_ALT = '删掉的角色先放进回收位，在角色页可以恢复。回收位只放最近删掉的一个，再删一个，原来那个就彻底没了。';
+  const DEL_ALT = G.T('删掉的角色先放进回收位，在角色页可以恢复。回收位只放最近删掉的一个，再删一个，原来那个就彻底没了。');
   const slotList = () => (G.slots ? G.slots.list() : { active: 0, slots: [] });
   const slotsFull = () => !!G.slots && hasSave() && G.slots.firstEmpty() < 0;
   function charCard(sum, k, active) {
@@ -6780,24 +6786,24 @@
       return (
         '<div class="ch-card cpt' + (active ? ' ch-on' : '') + '" role="button" data-tact="ch-play" data-slot="' + k + '"' + (sum.cls && G.CLASSES[sum.cls] ? ' data-cls="' + sum.cls + '" style="--cc:' + G.CLASSES[sum.cls].color + '"' : '') + '>' +
         '<div class="ch-txt"><div class="ch-top"><b>' + esc(charLabel(sum)) + '</b></div>' +
-        '<div class="ch-sub">' + esc(zoneName(sum)) + ' · ' + (sum.tier > 0 ? '轮回 ' + sum.tier : '初入') + '</div>' +
-        '<div class="ch-t">' + agoText(sum.t) + (active ? '<em>上次玩的</em>' : '') + '</div></div>' +
-        '<button type="button" tabindex="-1" class="btn sm ghost ch-x" data-tact="ch-del" data-slot="' + k + '">删除</button></div>'
+        '<div class="ch-sub">' + esc(zoneName(sum)) + ' · ' + (sum.tier > 0 ? G.TF('轮回 {n}', { n: sum.tier }) : G.T('初入')) + '</div>' +
+        '<div class="ch-t">' + agoText(sum.t) + (active ? G.T('<em>上次玩的</em>') : '') + '</div></div>' +
+        '<button type="button" tabindex="-1" class="btn sm ghost ch-x" data-tact="ch-del" data-slot="' + k + G.T('">删除</button></div>')
       );
     if (!sum)
       return (
         '<button type="button" tabindex="-1" class="ch-card empty" data-tact="ch-new" data-slot="' + k + '">' +
-        '<b>新建角色</b><span>第 ' + (k + 1) + ' 栏 · 空</span></button>'
+        G.T('<b>新建角色</b>') + '<span>' + G.TF('第 {n} 栏 · 空', { n: k + 1 }) + '</span></button>'
       );
     return (
       '<div class="ch-card' + (active ? ' ch-on' : '') + '" data-slot="' + k + '"' + (sum.cls && G.CLASSES[sum.cls] ? ' data-cls="' + sum.cls + '" style="--cc:' + G.CLASSES[sum.cls].color + '"' : '') + '>' +
-      '<div class="ch-top"><b>' + esc(charLabel(sum)) + '</b>' + (active ? '<em>上次玩的</em>' : '') + '</div>' +
-      '<div class="ch-sub">' + esc(zoneName(sum)) + ' · ' + (sum.tier > 0 ? '轮回 ' + sum.tier : '初入') + '</div>' +
+      '<div class="ch-top"><b>' + esc(charLabel(sum)) + '</b>' + (active ? G.T('<em>上次玩的</em>') : '') + '</div>' +
+      '<div class="ch-sub">' + esc(zoneName(sum)) + ' · ' + (sum.tier > 0 ? G.TF('轮回 {n}', { n: sum.tier }) : G.T('初入')) + '</div>' +
       '<div class="ch-t">' + agoText(sum.t) + '</div>' +
-      '<div class="ch-acts"><button type="button" tabindex="-1" class="btn sm primary" data-tact="ch-play" data-slot="' + k + '">进入</button>' +
+      '<div class="ch-acts"><button type="button" tabindex="-1" class="btn sm primary" data-tact="ch-play" data-slot="' + k + G.T('">进入</button>') +
       // 老角色那一次免费改选（class-d2）：只在载入着的这个角色卡上
-      (G.slots && G.slots.loaded(k) && G.save.cls && G.save.clsRe ? '<button type="button" tabindex="-1" class="btn sm" data-tact="cl-re">改选职业</button>' : '') +
-      '<button type="button" tabindex="-1" class="btn sm ghost" data-tact="ch-del" data-slot="' + k + '">删除</button></div></div>'
+      (G.slots && G.slots.loaded(k) && G.save.cls && G.save.clsRe ? G.T('<button type="button" tabindex="-1" class="btn sm" data-tact="cl-re">改选职业</button>') : '') +
+      '<button type="button" tabindex="-1" class="btn sm ghost" data-tact="ch-del" data-slot="' + k + G.T('">删除</button></div></div>')
     );
   }
   function menuChars() {
@@ -6805,17 +6811,17 @@
     const del = menu.del;
     if (del && L.slots[del.k]) {
       const sum = L.slots[del.k];
-      const card = '<div class="m-save"><i>' + esc(charLabel(sum)) + '</i><i>' + esc(zoneName(sum)) + '</i><i>' + (sum.tier > 0 ? '轮回 ' + sum.tier : '初入') + '</i><i>' + agoText(sum.t) + '</i></div>';
+      const card = '<div class="m-save"><i>' + esc(charLabel(sum)) + '</i><i>' + esc(zoneName(sum)) + '</i><i>' + (sum.tier > 0 ? G.TF('轮回 {n}', { n: sum.tier }) : G.T('初入')) + '</i><i>' + agoText(sum.t) + '</i></div>';
       if (del.step === 1)
         return (
-          '<div class="ch-del" data-step="1"><p class="m-warn">删除 ' + esc(charLabel(sum)) + '？</p>' + card +
-          '<div class="m-acts"><button type="button" tabindex="-1" class="btn danger" data-tact="ch-del2">确认删除</button>' +
-          '<button type="button" tabindex="-1" class="btn" data-tact="ch-cancel">取消</button></div></div>'
+          '<div class="ch-del" data-step="1"><p class="m-warn">' + G.TF('删除 {name}？', { name: esc(charLabel(sum)) }) + '</p>' + card +
+          G.T('<div class="m-acts"><button type="button" tabindex="-1" class="btn danger" data-tact="ch-del2">确认删除</button>') +
+          G.T('<button type="button" tabindex="-1" class="btn" data-tact="ch-cancel">取消</button></div></div>')
         );
       return (
         '<div class="ch-del" data-step="2"><p class="m-warn">' + delFinalText() + '</p>' + card + altBox(DEL_ALT) +
-        '<div class="m-acts"><button type="button" tabindex="-1" class="btn danger" data-tact="ch-del3">真的删除</button>' +
-        '<button type="button" tabindex="-1" class="btn" data-tact="ch-cancel">取消</button></div></div>'
+        G.T('<div class="m-acts"><button type="button" tabindex="-1" class="btn danger" data-tact="ch-del3">真的删除</button>') +
+        G.T('<button type="button" tabindex="-1" class="btn" data-tact="ch-cancel">取消</button></div></div>')
       );
     }
     menu.del = null;
@@ -6823,15 +6829,15 @@
     const room = L.slots.some((s) => !s);
     const cpt = compactUi();
     // 窄屏：卡片区是唯一的滚动区；载入着的角色还能免费改选一次时，「改选职业」放在底下那一行
-    const re = cpt && G.slots && G.slots.loaded(G.slots.cur()) && G.save.cls && G.save.clsRe ? '<button type="button" tabindex="-1" class="btn sm" data-tact="cl-re">改选职业</button>' : '';
+    const re = cpt && G.slots && G.slots.loaded(G.slots.cur()) && G.save.cls && G.save.clsRe ? G.T('<button type="button" tabindex="-1" class="btn sm" data-tact="cl-re">改选职业</button>') : '';
     return (
       '<div class="ch-grid' + (cpt ? ' cpt scroll" data-list data-scroll="chars"' : '"') + '>' + L.slots.map((s, k) => charCard(s, k, !!s && k === L.active)).join('') + '</div>' +
       (tr
-        ? '<div class="ch-trash"><span>回收位：<b>' + esc(charLabel(tr.sum)) + '</b> · ' + agoText(tr.t) + '删除' + '</span>' +
-          (room ? '<button type="button" tabindex="-1" class="btn sm" data-tact="ch-restore">恢复</button>' : '<em>栏位满了，先腾出一栏</em>') + '</div>'
+        ? '<div class="ch-trash"><span>' + G.TF('回收位：<b>{name}</b> · {ago}删除', { name: esc(charLabel(tr.sum)), ago: agoText(tr.t) }) + '</span>' +
+          (room ? G.T('<button type="button" tabindex="-1" class="btn sm" data-tact="ch-restore">恢复</button>') : G.T('<em>栏位满了，先腾出一栏</em>')) + '</div>'
         : '') +
-      '<div class="ch-foot"><p class="m-note">最多 6 个角色。设置、图鉴、新手提示和共享仓库所有角色共用。</p>' + re +
-      '<button type="button" tabindex="-1" class="btn sm" data-tact="story">重看开场</button></div>'
+      G.T('<div class="ch-foot"><p class="m-note">最多 6 个角色。设置、图鉴、新手提示和共享仓库所有角色共用。</p>') + re +
+      G.T('<button type="button" tabindex="-1" class="btn sm" data-tact="story">重看开场</button></div>')
     );
   }
   // ---------- 职业选择（class-d2）----------
@@ -6993,30 +6999,30 @@
     const w = S.equip && S.equip.weapon;
     const zone = S.run && S.run.pin ? G.PINNACLE.name : (G.ZONES[S.lastZone | 0] || G.ZONES[0]).name;
     return (
-      '<i>' + (S.level || 1) + ' 级</i>' +
-      '<i>' + (w && w.slot === 'weapon' ? esc(wTypeName(w.baseIdx | 0)) : '空手') + '</i>' +
-      '<i>' + (S.tier > 0 ? '轮回 ' + S.tier : '初入') + '</i>' +
+      '<i>' + G.TF('{n} 级', { n: S.level || 1 }) + '</i>' +
+      '<i>' + (w && w.slot === 'weapon' ? esc(wTypeName(w.baseIdx | 0)) : G.T('空手')) + '</i>' +
+      '<i>' + (S.tier > 0 ? G.TF('轮回 {n}', { n: S.tier }) : G.T('初入')) + '</i>' +
       '<i>' + esc(zone) + '</i>'
     );
   }
 
-  const SET_Q = [['high', '高'], ['mid', '中'], ['low', '低']];
-  const SET_N = [['manual', '手动拾取'], ['auto', '自动拾取'], ['scrap', '自动丢弃']];
-  const SET_T = [['auto', '自动'], ['on', '开'], ['off', '关']];
+  const SET_Q = [['high', G.T('高')], ['mid', G.T('中')], ['low', G.T('低')]];
+  const SET_N = [['manual', G.T('手动拾取')], ['auto', G.T('自动拾取')], ['scrap', G.T('自动丢弃')]];
+  const SET_T = [['auto', G.T('自动')], ['on', G.T('开')], ['off', G.T('关')]];
   // 音量滑条：[存档里的键, 名字, 说明]
   const SET_VOL = [
-    ['volMaster', '总音量', '所有声音一起调'],
-    ['volSfx', '音效', '打击、技能、拾取和界面'],
-    ['volAmb', '环境音', '各区的风声、水声、火声'],
-    ['volMusic', '音乐', '各区的背景音乐，交战时换成战斗段'],
+    ['volMaster', G.T('总音量'), G.T('所有声音一起调')],
+    ['volSfx', G.T('音效'), G.T('打击、技能、拾取和界面')],
+    ['volAmb', G.T('环境音'), G.T('各区的风声、水声、火声')],
+    ['volMusic', G.T('音乐'), G.T('各区的背景音乐，交战时换成战斗段')],
   ];
-  const SET_MSRC = [['rec', '录制'], ['gen', '生成']];
+  const SET_MSRC = [['rec', G.T('录制')], ['gen', G.T('生成')]];
   function volSlider(k) {
     const v = G.save.opts[k] | 0;
     return '<div class="vol"><input type="range" tabindex="-1" min="0" max="100" step="5" value="' + v + '" data-tact="vol" data-k="' + k + '"><output>' + v + '</output></div>';
   }
   // 手机版 M2 的触屏设置（只在触屏模式下显示；存在这台设备上）：按钮大小、左手模式、震动（没有震动接口的设备不显示）
-  const SET_TS = [['s', '小'], ['m', '中'], ['l', '大']];
+  const SET_TS = [['s', G.T('小')], ['m', G.T('中')], ['l', G.T('大')]];
   // 设置（B4a）：分组（画面 / 操作 / 拾取 / 打击手感 / 声音 / 角色），放得下时两列；开关整行都能点，行高 44 px（触屏）
   const setSeg = (list, cur, tact, key) => '<div class="seg">' + list.map((o) => '<button type="button" tabindex="-1" class="seg-b' + (cur === o[0] ? ' on' : '') + '" data-tact="' + tact + '" data-' + key + '="' + o[0] + '">' + o[1] + '</button>').join('') + '</div>';
   const setRow = (name, note, ctrl) => '<div class="m-row"><div class="opt-text"><b>' + name + '</b><span>' + note + '</span></div>' + ctrl + '</div>';
@@ -7026,9 +7032,9 @@
   function touchSettings() {
     const P = G.touch.prefs;
     return (
-      setRow('按钮大小', '右下的攻击、技能、翻滚键', setSeg(SET_TS, P.size, 'tsize', 'v')) +
-      setSw('左手模式', '摇杆放右边，按钮放左边', P.mirror, 'data-tact="tmirror"') +
-      (G.touch.canVibe() ? setSw('震动', '挨重击、翻滚、残血时短震一下', P.vibe, 'data-tact="tvibe"') : '')
+      setRow(G.T('按钮大小'), G.T('右下的攻击、技能、翻滚键'), setSeg(SET_TS, P.size, 'tsize', 'v')) +
+      setSw(G.T('左手模式'), G.T('摇杆放右边，按钮放左边'), P.mirror, 'data-tact="tmirror"') +
+      (G.touch.canVibe() ? setSw(G.T('震动'), G.T('挨重击、翻滚、残血时短震一下'), P.vibe, 'data-tact="tvibe"') : '')
     );
   }
   // 删除这个角色（从地图页挪过来，只在游戏里的暂停菜单有；标题画面的角色页另有删除）：确认两次，话和以前一样
@@ -7037,29 +7043,29 @@
     return (
       '<div class="m-row del">' +
       (d === 2
-        ? '<span class="del-warn">' + delFinalText() + '</span><span class="m-dacts"><button type="button" tabindex="-1" class="btn danger" data-tact="del-final">真的删除</button>' +
-          '<button type="button" tabindex="-1" class="btn" data-tact="del-cancel">取消</button></span>'
+        ? '<span class="del-warn">' + delFinalText() + G.T('</span><span class="m-dacts"><button type="button" tabindex="-1" class="btn danger" data-tact="del-final">真的删除</button>') +
+          G.T('<button type="button" tabindex="-1" class="btn" data-tact="del-cancel">取消</button></span>')
         : d
-        ? '<span class="del-warn">删除 ' + esc(charLabel(curSummary())) + '？</span><span class="m-dacts"><button type="button" tabindex="-1" class="btn danger" data-tact="del-confirm">确认删除</button>' +
-          '<button type="button" tabindex="-1" class="btn" data-tact="del-cancel">取消</button></span>'
-        : '<span class="opt-text"><b>删除这个角色</b><span>删掉的先放进回收位，在角色页可以恢复</span></span><button type="button" tabindex="-1" class="btn ghost" data-tact="del-save">删除</button>') +
+        ? '<span class="del-warn">' + G.TF('删除 {name}？', { name: esc(charLabel(curSummary())) }) + '</span><span class="m-dacts"><button type="button" tabindex="-1" class="btn danger" data-tact="del-confirm">' + G.T('确认删除') + '</button>' +
+          G.T('<button type="button" tabindex="-1" class="btn" data-tact="del-cancel">取消</button></span>')
+        : G.T('<span class="opt-text"><b>删除这个角色</b><span>删掉的先放进回收位，在角色页可以恢复</span></span><button type="button" tabindex="-1" class="btn ghost" data-tact="del-save">删除</button>')) +
       '</div>'
     );
   }
   // 自动分解其他职业武器（T36）：只有有职业的角色才显示（没有职业时什么武器都能用）。设置所有角色共用（存在全局那份里）。
   // 第一次打开时不直接打开，行里换成一段说明和「打开 / 取消」（和「删除这个角色」同一种行内确认）；确认过记在 tut.ascls，以后点了就开
-  const OFFCLS_NAME = '自动分解其他职业武器';
+  const OFFCLS_NAME = G.T('自动分解其他职业武器');
   function setOffClsRow(o) {
     const C = G.clsDef && G.clsDef();
     if (!C) return '';
     if (menu.offAsk && !o.salvageOffCls)
       return (
-        '<div class="m-row ask offcls"><span class="opt-text"><b>' + OFFCLS_NAME + '？</b><span>捡到' + C.name + '用不了的武器时直接分解成通货，所得和手动分解一样。' +
-        '仓库、身上和背包里已有的不动；锁定的、烬铸和' + G.RELIC_NAME + '不分解。以后在这里随时能关。</span></span>' +
-        '<span class="m-dacts"><button type="button" tabindex="-1" class="btn primary" data-tact="offcls-yes">打开</button>' +
-        '<button type="button" tabindex="-1" class="btn" data-tact="offcls-no">取消</button></span></div>'
+        '<div class="m-row ask offcls"><span class="opt-text"><b>' + G.TF('{name}？', { name: OFFCLS_NAME }) + '</b><span>' + G.TF('捡到{cls}用不了的武器时直接分解成通货，所得和手动分解一样。', { cls: C.name }) +
+        G.TF('仓库、身上和背包里已有的不动；锁定的、烬铸和{relic}不分解。以后在这里随时能关。', { relic: G.RELIC_NAME }) + '</span></span>' +
+        G.T('<span class="m-dacts"><button type="button" tabindex="-1" class="btn primary" data-tact="offcls-yes">打开</button>') +
+        G.T('<button type="button" tabindex="-1" class="btn" data-tact="offcls-no">取消</button></span></div>')
       );
-    return setSw(OFFCLS_NAME, '捡到本职业用不了的武器时直接分解（不动仓库和身上的装备）', !!o.salvageOffCls, 'data-tact="offcls"');
+    return setSw(OFFCLS_NAME, G.T('捡到本职业用不了的武器时直接分解（不动仓库和身上的装备）'), !!o.salvageOffCls, 'data-tact="offcls"');
   }
   // 设置 → 画面「像素画面」（style-pixel，默认开）和 设置 → 地图「开放式荒原」（map-open，默认开）：存在这台设备上，不进存档，标题画面上还没有存档时也存得住。
   // localStorage 'cinder-abyss-lab'：只记和默认不一样的（px: false = 像素关，map: false = 开放式荒原关），两个都是默认时删掉这个键；
@@ -7084,53 +7090,72 @@
   }
   function labNote(cur, loaded) {
     const L = window.CA_LAB || {};
-    if (L.url) return '<div class="m-row lab-note"><span class="opt-text"><b>这次由网址决定</b><span>网址里带了 proto / px / openmap 参数，开关下次打开游戏时生效</span></span></div>';
-    if (cur !== !!loaded) return '<div class="m-row lab-note"><span class="opt-text"><b>重新载入后生效</b><span>进度会先存好</span></span><button type="button" tabindex="-1" class="btn" data-tact="labreload">重新载入</button></div>';
+    if (L.url) return G.T('<div class="m-row lab-note"><span class="opt-text"><b>这次由网址决定</b><span>网址里带了 proto / px / openmap 参数，开关下次打开游戏时生效</span></span></div>');
+    if (cur !== !!loaded) return G.T('<div class="m-row lab-note"><span class="opt-text"><b>重新载入后生效</b><span>进度会先存好</span></span><button type="button" tabindex="-1" class="btn" data-tact="labreload">重新载入</button></div>');
     return '';
   }
   function setPxRows() {
     const cur = labGet();
-    return setSw('像素画面', '像素风画面，暗处靠火光照亮；关掉回到原来的立体画面', cur.px, 'data-tact="labpx"') + labNote(cur.px, (window.CA_LAB || {}).px);
+    return setSw(G.T('像素画面'), G.T('像素风画面，暗处靠火光照亮；关掉回到原来的立体画面'), cur.px, 'data-tact="labpx"') + labNote(cur.px, (window.CA_LAB || {}).px);
   }
+  // 设置 → 语言（lang-en）：存在这台设备上（localStorage 'cinder-abyss-lang'），不进存档；换了重新载入。英文翻完之前只在 G.i18n.ui 时显示
+  // （网址带 ?lang= 或用 G.debug.lang 存过），平常玩家看不到，设置页和原来逐字节一样。两种语言的名字各用自己的文字写，不翻译
+  const LANG_SEG = [['zh', '中文'], ['en', 'English']];
+  function setLangRow() {
+    if (!G.i18n.ui) return '';
+    return setGrp(G.T('语言') + ' · Language', setRow(G.T('界面语言'), G.T('换了会重新载入，进度先存好'), setSeg(LANG_SEG, G.lang, 'lang', 'lang')));
+  }
+  // 换语言：记在这台设备上，去掉网址里一次性的 ?lang= 再载入（不然网址又把它盖回去）
+  G.setLang = function (v) {
+    if (v !== 'zh' && v !== 'en') return false;
+    try {
+      localStorage.setItem('cinder-abyss-lang', v);
+    } catch (e) {}
+    if (G.persist) G.persist();
+    const q = location.search.replace(/([?&])lang=(en|zh)\b&?/, '$1').replace(/[?&]$/, '');
+    location.replace(location.pathname + q + location.hash);
+    return true;
+  };
   function setMapRows() {
     const cur = labGet();
-    return setSw('开放式荒原', '灰烬荒原是一整片连着的大地图，路自己选；关掉回到原来的房间和走廊', cur.map, 'data-tact="labmap"') + labNote(cur.map, (window.CA_LAB || {}).map);
+    return setSw(G.T('开放式荒原'), G.T('灰烬荒原是一整片连着的大地图，路自己选；关掉回到原来的房间和走廊'), cur.map, 'data-tact="labmap"') + labNote(cur.map, (window.CA_LAB || {}).map);
   }
   function menuSettings() {
     const S = G.save, o = S.opts, Q = S.quest;
     const q = G.world.quality ? G.world.quality() : o.quality;
     return (
       '<div class="m-grps">' +
-      setGrp('画面',
+      setLangRow() +
+      setGrp(G.T('画面'),
         // 像素画面下画质不管泛光 / 环境光遮蔽 / 抗锯齿（像素画面不走后期链），只调阴影、贴图和薄雾：说明行跟着改（style-pixel）
-        setRow('画质', G.px && G.world.pxRender ? (o.quality === 'auto' ? '自动选择，掉帧时自动调低；' : '') + '像素画面下：调阴影、贴图和薄雾的细节' : o.quality === 'auto' ? '自动选择，明显掉帧时会自动调低' : '电脑吃力时调低', setSeg(SET_Q, q, 'quality', 'q')) +
+        setRow(G.T('画质'), G.px && G.world.pxRender ? (o.quality === 'auto' ? G.T('自动选择，掉帧时自动调低；') : '') + G.T('像素画面下：调阴影、贴图和薄雾的细节') : o.quality === 'auto' ? G.T('自动选择，明显掉帧时会自动调低') : G.T('电脑吃力时调低'), setSeg(SET_Q, q, 'quality', 'q')) +
         // vf-vfx3：区域氛围（飘雪、余烬、远处的雷……），默认开
-        setSw('环境特效', '各区飘雪、余烬、远雷这类背景效果', o.ambience !== false, 'data-tact="opt" data-opt="ambience"') +
+        setSw(G.T('环境特效'), G.T('各区飘雪、余烬、远雷这类背景效果'), o.ambience !== false, 'data-tact="opt" data-opt="ambience"') +
         // 像素画面（style-pixel）：默认开，存在这台设备上
         setPxRows()) +
       // 触屏操作（mobile M1）：自动 = 手机、平板上打开；存在这台设备上（不进存档）。手机版 M2 的几项只在触屏模式下显示
-      setGrp('操作', (G.touch ? setRow('触屏操作', '自动：手机、平板上打开', setSeg(SET_T, G.touch.mode, 'touchmode', 'm')) : '') + (touchOn() ? touchSettings() : '') +
+      setGrp(G.T('操作'), (G.touch ? setRow(G.T('触屏操作'), G.T('自动：手机、平板上打开'), setSeg(SET_T, G.touch.mode, 'touchmode', 'm')) : '') + (touchOn() ? touchSettings() : '') +
         // hint-once：新手提示开关（所有角色共用）。关了只剩改版说明；帮助页「重新显示新手提示」会把它打开
-        setSw('新手提示', '操作和系统说明，每条只出一次', hintsOn(), 'data-tact="hints"')) +
-      setGrp('拾取',
-        setRow('普通物品', '魔法、稀有物品总是自动拾取', setSeg(SET_N, normMode(), 'normmode', 'mode')) +
-        setSw('折叠普通物品的名牌', '地上只留一个小点，悬停或按住 Alt 展开', !!o.hideNormal, 'data-tact="opt" data-opt="hideNormal"') +
+        setSw(G.T('新手提示'), G.T('操作和系统说明，每条只出一次'), hintsOn(), 'data-tact="hints"')) +
+      setGrp(G.T('拾取'),
+        setRow(G.T('普通物品'), G.T('魔法、稀有物品总是自动拾取'), setSeg(SET_N, normMode(), 'normmode', 'mode')) +
+        setSw(G.T('折叠普通物品的名牌'), G.T('地上只留一个小点，悬停或按住 Alt 展开'), !!o.hideNormal, 'data-tact="opt" data-opt="hideNormal"') +
         setOffClsRow(o) +
         // 主线（quest D2）：关了只藏追踪条、小地图上的金色记号和地图上的角标，进度和奖励照常记。主线走完以后不再显示这个开关
-        (Q && Q.n < G.QUEST_N ? setSw('显示主线', '追踪条、小地图上的金色箭头和区域卡片上的角标。关了进度照常记', !Q.off, 'data-tact="quest"') : '')) +
+        (Q && Q.n < G.QUEST_N ? setSw(G.T('显示主线'), G.T('追踪条、小地图上的金色箭头和区域卡片上的角标。关了进度照常记'), !Q.off, 'data-tact="quest"') : '')) +
       // 开放式荒原（map-open）：默认开，存在这台设备上
-      setGrp('地图', setMapRows()) +
+      setGrp(G.T('地图'), setMapRows()) +
       // 打击手感（vf-vfx2）：三个开关，默认都开
-      setGrp('打击手感',
-        setSw('受击闪光', '敌人挨打时闪一下亮光', o.hitFlash !== false, 'data-tact="opt" data-opt="hitFlash"') +
-        setSw('顿帧', '重击、暴击时画面停顿一瞬', o.hitStop !== false, 'data-tact="opt" data-opt="hitStop"') +
-        setSw('镜头震动', '大招落地、挨重击时镜头晃一下', o.shake !== false, 'data-tact="opt" data-opt="shake"')) +
+      setGrp(G.T('打击手感'),
+        setSw(G.T('受击闪光'), G.T('敌人挨打时闪一下亮光'), o.hitFlash !== false, 'data-tact="opt" data-opt="hitFlash"') +
+        setSw(G.T('顿帧'), G.T('重击、暴击时画面停顿一瞬'), o.hitStop !== false, 'data-tact="opt" data-opt="hitStop"') +
+        setSw(G.T('镜头震动'), G.T('大招落地、挨重击时镜头晃一下'), o.shake !== false, 'data-tact="opt" data-opt="shake"')) +
       // sfx-synth：声音。滑条拖动时立即生效（onMenuInput），松手才存档
-      setGrp('声音', setSw('静音', '关掉所有声音', !!o.mute, 'data-tact="opt" data-opt="mute"') + SET_VOL.map((v) => setRow(v[1], v[2], volSlider(v[0]))).join('') +
-        setRow('音乐来源', o.musicSrc === 'gen' ? '游戏实时生成的音乐' : '做好的乐曲，没加载好时先用实时生成的', setSeg(SET_MSRC, o.musicSrc === 'gen' ? 'gen' : 'rec', 'musicsrc', 'v'))) +
-      (menu.title ? '' : setGrp('角色', setDelRow())) +
+      setGrp(G.T('声音'), setSw(G.T('静音'), G.T('关掉所有声音'), !!o.mute, 'data-tact="opt" data-opt="mute"') + SET_VOL.map((v) => setRow(v[1], v[2], volSlider(v[0]))).join('') +
+        setRow(G.T('音乐来源'), o.musicSrc === 'gen' ? G.T('游戏实时生成的音乐') : G.T('做好的乐曲，没加载好时先用实时生成的'), setSeg(SET_MSRC, o.musicSrc === 'gen' ? 'gen' : 'rec', 'musicsrc', 'v'))) +
+      (menu.title ? '' : setGrp(G.T('角色'), setDelRow())) +
       '</div>' +
-      (touchOn() ? '<p class="m-note">设置会存进存档；触屏的几项只存在这台设备上。</p>' + setDevRow() : '<p class="m-note">设置会存进存档。</p>')
+      (touchOn() ? G.T('<p class="m-note">设置会存进存档；触屏的几项只存在这台设备上。</p>') + setDevRow() : G.T('<p class="m-note">设置会存进存档。</p>'))
     );
   }
   // 设备信息（rot-safe，只在触屏模式下）：收着，点开是一小块等宽字（屏幕、视口、安全区……），反馈画面问题时截图用；数值由 touch.js 实时刷新
@@ -7138,39 +7163,39 @@
   function setDevRow() {
     const on = !!menu.devInfo;
     return (
-      '<div class="m-dev-box"><button type="button" tabindex="-1" class="m-row m-dev-row' + (on ? ' on' : '') + '" data-tact="devinfo"><span class="opt-text"><b>设备信息</b><span>屏幕和视口的数值，反馈画面问题时截图用</span></span><span class="m-dev-t">' + (on ? '收起' : '展开') + '</span></button>' +
-      (on ? '<pre id="m-dev" class="m-dev">' + esc(G.touch.devText()) + '</pre>' + (canCopy() ? '<button type="button" tabindex="-1" class="btn ghost m-dev-copy" data-tact="devcopy">复制</button>' : '') +
+      '<div class="m-dev-box"><button type="button" tabindex="-1" class="m-row m-dev-row' + (on ? ' on' : '') + G.T('" data-tact="devinfo"><span class="opt-text"><b>设备信息</b><span>屏幕和视口的数值，反馈画面问题时截图用</span></span><span class="m-dev-t">') + (on ? G.T('收起') : G.T('展开')) + '</span></button>' +
+      (on ? '<pre id="m-dev" class="m-dev">' + esc(G.touch.devText()) + '</pre>' + (canCopy() ? G.T('<button type="button" tabindex="-1" class="btn ghost m-dev-copy" data-tact="devcopy">复制</button>') : '') +
         // 画面测试（rot-safe2）：屏幕底边涂几条色带，截图看哪一层画到了底；不存，刷新就关
-        setSw('画面测试', '在屏幕底边涂几条色带，截图发回来', G.touch.probeOn(), 'data-tact="devprobe"') : '') +
+        setSw(G.T('画面测试'), G.T('在屏幕底边涂几条色带，截图发回来'), G.touch.probeOn(), 'data-tact="devprobe"') : '') +
       '</div>'
     );
   }
   function menuHelp() {
     return (
       '<div class="m-keys">' + helpRows().map((k) => helpKey(k[0], k[1])).join('') + '</div>' +
-      '<p class="m-note">' + (G.openMap ? '每片地图打倒出口的守关者，走进传送门；第三片里是首领。' : '沿着路一直走，打倒尽头的首领。') + '战斗、宝石、天赋和通货的说明在游戏里按 <kbd>H</kbd> 查看。</p>'
+      '<p class="m-note">' + (G.openMap ? G.T('每片地图打倒出口的守关者，走进传送门；第三片里是首领。') : G.T('沿着路一直走，打倒尽头的首领。')) + G.T('战斗、宝石、天赋和通货的说明在游戏里按 <kbd>H</kbd> 查看。') + '</p>'
     );
   }
   // 素材致谢：和 assets/README.md 的清单一致（全部 CC0）
   const CREDITS = [
-    ['Poly Haven', '地面与岩壁贴图'],
-    ['ambientCG', '地面与岩壁贴图'],
-    ['KayKit Dungeon Remastered、Halloween Bits（Kay Lousberg）', '布景模型'],
-    ['Kenney Nature Kit', '布景模型'],
-    ['Quaternius Ultimate Modular Men', '主角模型'],
-    ['Quaternius Animated Zombie、Animated Monster、Easy Enemy', '游魂、烬骸仆从、喷吐者等角色模型'],
+    ['Poly Haven', G.T('地面与岩壁贴图')],
+    ['ambientCG', G.T('地面与岩壁贴图')],
+    ['KayKit Dungeon Remastered、Halloween Bits（Kay Lousberg）', G.T('布景模型')],
+    ['Kenney Nature Kit', G.T('布景模型')],
+    ['Quaternius Ultimate Modular Men', G.T('主角模型')],
+    ['Quaternius Animated Zombie、Animated Monster、Easy Enemy', G.T('游魂、烬骸仆从、喷吐者等角色模型')],
   ];
   function menuCredits() {
     return (
       '<div class="m-credits">' + CREDITS.map((c) => '<div class="m-cr"><b>' + c[0] + '</b><span>' + c[1] + ' · CC0</span></div>').join('') + '</div>' +
-      '<p class="m-note">以上素材均以 CC0 授权公开，在此致谢。渲染用 three.js r186（MIT 许可）。部分场景模型由 AI 根据我们的文字描述生成，经脚本处理后使用。标题画面和各区的背景音乐由 AI（ACE-Step 1.5）根据我们的文字描述生成，经剪辑后使用；没加载好时先用游戏实时生成的音乐。其余美术、音乐、音效与玩法均为原创。</p>'
+      G.T('<p class="m-note">以上素材均以 CC0 授权公开，在此致谢。渲染用 three.js r186（MIT 许可）。部分场景模型由 AI 根据我们的文字描述生成，经脚本处理后使用。标题画面和各区的背景音乐由 AI（ACE-Step 1.5）根据我们的文字描述生成，经剪辑后使用；没加载好时先用游戏实时生成的音乐。其余美术、音乐、音效与玩法均为原创。</p>')
     );
   }
   const MENU_VIEW = {
-    settings: ['设置', menuSettings],
-    help: ['操作说明', menuHelp],
-    credits: ['致谢', menuCredits],
-    chars: ['角色', menuChars],
+    settings: [G.T('设置'), menuSettings],
+    help: [G.T('操作说明'), menuHelp],
+    credits: [G.T('致谢'), menuCredits],
+    chars: [G.T('角色'), menuChars],
     cls: [clsTitle, menuClass],
   };
 
@@ -7186,7 +7211,7 @@
       const lock = has && !!G.slots && G.slots.legacy();
       el.tChars.classList.toggle('has', has && !lock);
       el.tNew.classList.toggle('off', full || lock);
-      el.tNewHint.textContent = lock ? '存档写不进去，暂时不能新建' : full ? '6 栏都满了，先删一个' : '';
+      el.tNewHint.textContent = lock ? G.T('存档写不进去，暂时不能新建') : full ? G.T('6 栏都满了，先删一个') : '';
       el.tNew.classList.toggle('wide', !!el.tNewHint.textContent); // 矮屏两列时有说明的那个占一整行
       el.title.classList.toggle('ready', menu.ready);
     }
@@ -7200,7 +7225,7 @@
     const cpt = compactUi() && (menu.view === 'cls' || menu.view === 'chars');
     host.innerHTML = v
       ? '<div class="m-view' + (still ? ' still' : '') + (cpt ? ' cpt' : '') + '" data-view="' + menu.view + '"><div class="m-head"><b>' + (typeof v[0] === 'function' ? v[0]() : v[0]) + '</b>' +
-        (cpt && menu.view === 'cls' ? '' : '<button type="button" tabindex="-1" class="btn sm" data-tact="back">返回<kbd>Esc</kbd></button>') + '</div>' +
+        (cpt && menu.view === 'cls' ? '' : G.T('<button type="button" tabindex="-1" class="btn sm" data-tact="back">返回<kbd>Esc</kbd></button>')) + '</div>' +
         '<div class="m-body" data-list data-scroll="menu">' + v[1]() + '</div></div>'
       : '';
     (menu.title ? el.title : el.pause).classList.toggle('sub', !!v);
@@ -7363,6 +7388,11 @@
     hideTitle();
   }
   const MENU_ACT = {
+    // 设置 → 语言 / 标题画面右下的切换键（lang-en）
+    lang(d) {
+      G.sfx('click');
+      if (d.lang && d.lang !== G.lang) G.setLang(d.lang);
+    },
     // 设置 → 画面「像素画面」/ 地图「开放式荒原」：存在这台设备上（见 labGet），不改存档
     labpx() {
       labFlip('px');
@@ -7392,9 +7422,9 @@
       const b = document.querySelector('.m-dev-copy');
       const say = (t) => b && (b.textContent = t);
       try {
-        navigator.clipboard.writeText(G.touch.devText()).then(() => say('已复制'), () => say('复制失败'));
+        navigator.clipboard.writeText(G.touch.devText()).then(() => say(G.T('已复制')), () => say(G.T('复制失败')));
       } catch (e) {
-        say('复制失败');
+        say(G.T('复制失败'));
       }
     },
     // 自动分解其他职业武器（T36）：开着就关（关着时存档里不留这个键）；没开过（tut.ascls 没有）先在行里问一次，问过的直接开
@@ -8384,13 +8414,13 @@
     if (sig !== wui.plateSig) {
       wui.plateSig = sig;
       p.className = 'on' + (e.elite ? ' elite' : '') + (mini ? ' mini' : '');
-      const top = '<b>' + esc(e.name) + '</b><span>Lv ' + e.level + '</span>' + (e.elite ? '<em>精英</em>' : '');
+      const top = '<b>' + esc(e.name) + '</b><span>Lv ' + e.level + '</span>' + (e.elite ? G.T('<em>精英</em>') : '');
       p.innerHTML = mini
         ? '<div class="np-top">' + top + ailHtml(e, false) + '</div>'
         : '<div class="np-top">' + top + '</div>' +
           '<div class="np-hp"><i style="width:' + Math.round(G.clamp(e.hp / e.maxHp, 0, 1) * 100) + '%"></i><span>' + fmtInt(Math.max(0, Math.ceil(e.hp))) + ' / ' + fmtInt(e.maxHp) + '</span></div>' +
           (resSig(e) ? '<div class="np-res">' + resChips(e, true) + '</div>' : '') + // 元素抗性：只在停手细看的完整名牌上
-          (ailSig(e) ? '<div class="np-ail">' + ailHtml(e, true) + '</div>' : e.awake ? '' : '<div class="np-note">尚未察觉你</div>');
+          (ailSig(e) ? '<div class="np-ail">' + ailHtml(e, true) + '</div>' : e.awake ? '' : G.T('<div class="np-note">尚未察觉你</div>'));
       // 尺寸只在内容变了的时候量一次（下面用它把名牌夹在屏幕里）
       wui.plateW = p.offsetWidth;
       wui.plateH = p.offsetHeight;
@@ -8705,7 +8735,7 @@
       if (far !== wui.execFar) {
         wui.execFar = far;
         wui.exec.classList.toggle('far', far);
-        wui.execTxt.textContent = far ? '靠近处决' : '处决';
+        wui.execTxt.textContent = far ? G.T('靠近处决') : G.T('处决');
       }
       const h = Math.min(3.6, (ex.height || 2) * (ex.elite ? 1.3 : 1));
       const q = W.project(ex.x, h + 0.5, ex.z);
@@ -9241,7 +9271,7 @@
     f.n++;
     for (const id in res) f.sum[id] = (f.sum[id] || 0) + res[id];
     const got = curText(f.sum);
-    const txt = (f.n > 1 ? '自动分解 ' + f.n + ' 件' : '自动分解 · ' + it.name) + (got ? ' → ' + got : '，没有分出东西');
+    const txt = (f.n > 1 ? G.TF('自动分解 {n} 件', { n: f.n }) : G.TF('自动分解 · {name}', { name: G.itemName(it) })) + (got ? ' → ' + got : G.T('，没有分出东西'));
     f.el.innerHTML = (f.n > 1 ? '' : itemIcon(it)) + '<span class="fd-t">' + esc(txt) + '</span>';
     f.el.classList.toggle('noic', f.n > 1);
     f.el.dataset.n = f.n;
@@ -9266,32 +9296,32 @@
         return;
       }
       if (scrapped) {
-        feedPush({ key: 'x0', icon: itemIcon(it), name: it.name, group: '普通物品', note: '已丢弃', color: '#8c7f6d' });
+        feedPush({ key: 'x0', icon: itemIcon(it), name: G.itemName(it), group: G.T('普通物品'), note: G.T('已丢弃'), color: '#8c7f6d' });
         return;
       }
       ui.fresh.add(it.uid);
       const v = verdict(it);
       const up = !!(v && v.badge === 'up');
-      if (it.rarity >= 2 || up) feedPush({ key: 'i' + it.uid, icon: itemIcon(it), name: it.name, color: G.RARITY_COLOR[it.rarity], up, pr: it.rarity >= 3 ? 4 : 3 });
-      else feedPush({ key: 'r' + it.rarity, icon: itemIcon(it), name: it.name, group: it.rarity ? '魔法物品' : '普通物品', color: G.RARITY_COLOR[it.rarity] });
+      if (it.rarity >= 2 || up) feedPush({ key: 'i' + it.uid, icon: itemIcon(it), name: G.itemName(it), color: G.RARITY_COLOR[it.rarity], up, pr: it.rarity >= 3 ? 4 : 3 });
+      else feedPush({ key: 'r' + it.rarity, icon: itemIcon(it), name: G.itemName(it), group: it.rarity ? G.T('魔法物品') : G.T('普通物品'), color: G.RARITY_COLOR[it.rarity] });
     } else if (loot.kind === 'cur') {
       feedPush({ key: 'c' + loot.data, icon: curIcon(loot.data), name: G.CURRENCY[loot.data].name, color: G.CURRENCY[loot.data].color });
     } else if (loot.kind === 'skill') {
       const sk = G.SKILLS[loot.data.id];
       if (isSummon(loot.data.id)) summonPing();
-      if (how && how.t === 'dup') return feedDup('dup', '重复宝石', how);
+      if (how && how.t === 'dup') return feedDup('dup', G.T('重复宝石'), how);
       const icon = '<span class="ibox sk" style="--c:' + sk.color + '">' + IC.skill(loot.data.id) + '</span>';
-      feedPush({ key: 'sn' + loot.data.id, icon, name: '新技能 · ' + sk.name, color: '#3fe0c8', note: how && !how.bar ? '技能栏满了' : '', pr: 4 });
+      feedPush({ key: 'sn' + loot.data.id, icon, name: G.TF('新技能 · {name}', { name: sk.name }), color: '#3fe0c8', note: how && !how.bar ? G.T('技能栏满了') : '', pr: 4 });
     } else if (loot.kind === 'frag') {
       const F = G.FRAGS[loot.data];
       feedPush({ key: 'f' + loot.data, icon: ibox(IC.frag(loot.data), 'curb'), name: F.name, color: F.color, pr: 2 });
     } else if (loot.kind === 'blank') {
       const B = G.BLANK_GEM;
-      if (how && how.t === 'dup') return feedDup('dupb', '用不上的' + B.short, how);
-      feedPush({ key: 'b' + G.save.blankGems.length, icon: ibox(IC.blank(), 'gemb'), name: B.name, note: '共 ' + G.save.blankGems.length + ' 颗', color: B.color, pr: 4 });
+      if (how && how.t === 'dup') return feedDup('dupb', G.TF('用不上的{name}', { name: B.short }), how);
+      feedPush({ key: 'b' + G.save.blankGems.length, icon: ibox(IC.blank(), 'gemb'), name: B.name, note: G.TF('共 {n} 颗', { n: G.save.blankGems.length }), color: B.color, pr: 4 });
     } else {
-      if (how && how.t === 'dup') return feedDup('dupsup', '重复辅助宝石', how);
-      feedPush({ key: 'p' + loot.data, icon: ibox(IC.sup(loot.data), 'gemb'), name: '辅助宝石 · ' + G.SUPPORTS[loot.data].name, color: '#f0f0f4', pr: 4 });
+      if (how && how.t === 'dup') return feedDup('dupsup', G.T('重复辅助宝石'), how);
+      feedPush({ key: 'p' + loot.data, icon: ibox(IC.sup(loot.data), 'gemb'), name: G.TF('辅助宝石 · {name}', { name: G.SUPPORTS[loot.data].name }), color: '#f0f0f4', pr: 4 });
     }
   }
 
@@ -9621,7 +9651,7 @@
   // 面板里接着提示的那一句（当前提示与这个页签有关时）
   function coachBanner(tab) {
     const h = coach.cur;
-    return h && coach.state === 'show' && h.panel && h.panel.tab === tab ? '<b class="co-mark">提示</b><span>' + touchText(h.panel.html) + '</span>' : '';
+    return h && coach.state === 'show' && h.panel && h.panel.tab === tab ? G.T('<b class="co-mark">提示</b><span>') + touchText(h.panel.html) + '</span>' : '';
   }
 
   function updateCoach(now) {
@@ -9879,6 +9909,11 @@
       },
       true
     );
+    // 标题画面右下的语言切换键（lang-en）：只在 G.i18n.ui 时加进页脚（英文翻完之前只给测试的人看）
+    if (G.i18n.ui) {
+      const f = el.title.querySelector('.t-foot');
+      if (f) f.insertAdjacentHTML('beforeend', '<button type="button" class="t-link t-lang" tabindex="-1" data-tact="lang" data-lang="' + (G.lang === 'en' ? 'zh' : 'en') + '">' + (G.lang === 'en' ? '中文' : 'English') + '</button>');
+    }
     for (const m of [el.title, el.pause]) {
       m.addEventListener('mousedown', (e) => {
         e.stopPropagation();
