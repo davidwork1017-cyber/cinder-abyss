@@ -45,3 +45,29 @@ html[lang='en'] #title .t-lang {
   html[lang='en'] #title .t-name { font-size: 32px; line-height: 1.02; max-width: 4.4em; }
 }
 html[lang='en'].t-rh500 #title .t-name { font-size: 32px; line-height: 1.02; max-width: 4.4em; }
+/* 天赋盘右栏的支路图例（lang-skills）：英文支路名和说明一行放不下，数字被挤成两行。改成两行：圆点 + 名字 + 计数，说明在下面一行 */
+html[lang='en'] .arm,
+html[lang='en'] .tsum .arm {
+  height: auto;
+  min-height: 26px;
+  flex-wrap: wrap;
+  row-gap: 0;
+  padding: 3px 0;
+}
+html[lang='en'] .arm b,
+html[lang='en'] .arm em {
+  white-space: nowrap;
+}
+html[lang='en'] .arm em {
+  order: 2;
+}
+html[lang='en'] .arm span {
+  order: 3;
+  flex-basis: 100%;
+  padding-left: 17px;
+  line-height: 1.3;
+}
+/* 紧凑角色卡（窄屏 / 旋转横屏）的标题「Nighthunter · Lv 7」：英文职业名 11 个字母，14 px 衬线放不下右边的「删除」键旁边，缩一点 */
+html[lang='en'] .ch-card.cpt .ch-top b {
+  font-size: 12.5px;
+}

@@ -3025,7 +3025,7 @@
         const bk = G.SKILLS[bidB];
         bar +=
           '<div class="barslot basic" data-act="sk-sel" data-skill="' + BASIC_KEY() + '" data-tip="txt:' + G.T('右键固定是武器普攻') + (S.rmbKeep && G.SKILLS[S.rmbKeep] ? G.TF('；收起的「{name}」在下面列表里，点按键标签绑上', { name: G.SKILLS[S.rmbKeep].name }) : '') + '" style="--c:' + bk.color + '">' +
-          '<div class="bs-icon">' + IC.skill(bidB) + '</div><div class="bs-txt"><span>' + (touchOn() ? slotName(1) : G.T('右键 · <i class="bs-long">武器</i>普攻')) + '</span><b>' + bk.name + '</b></div></div>';
+          '<div class="bs-icon">' + IC.skill(bidB) + '</div><div class="bs-txt"><span>' + (touchOn() ? G.T('普攻键', 'bar') : G.T('右键 · <i class="bs-long">武器</i>普攻')) + '</span><b>' + bk.name + '</b></div></div>';
         continue;
       }
       const id = S.bar[i];
@@ -3255,7 +3255,8 @@
       const n = T[id];
       const r = NODE_R[n.kind] * (n.kind === 'keystone' ? 1.42 : 1);
       const fs = n.kind === 'keystone' ? 18.5 : 17;
-      const w = n.name.length * (fs + (n.kind === 'keystone' ? 2 : 1));
+      // 英文名按拉丁字母宽度估（约 0.56 字号 / 字母）；中文一字一格，照旧
+      const w = G.lang === 'en' ? n.name.length * fs * 0.56 : n.name.length * (fs + (n.kind === 'keystone' ? 2 : 1));
       const len = Math.hypot(n.x, n.y) || 1;
       const ux = n.x / len, uy = n.y / len;
       // 候选：x / y 是文字基线锚点，a 是对齐；pref 是偏好（越小越优先：沿半径朝外的一侧优先）
@@ -4944,7 +4945,7 @@
       if (sk.rgauge) {
         const U = sk.uskill ? uOfSkill(id) : null;
         return (
-          '<div class="tcard' + (sk.uskill ? ' uskill' : '') + '" style="--c:' + sk.color + '">' + tcHead('<span class="tc-skico">' + IC.skill(id) + '</span>', sk.name, (sk.uskill ? G.T('烬铸技') : G.T('武器技')) + ' · ' + rName + ' · ' + G.TF('{g}技', { g: gName })) +
+          '<div class="tcard' + (sk.uskill ? ' uskill' : '') + '" style="--c:' + sk.color + '">' + tcHead('<span class="tc-skico">' + IC.skill(id) + '</span>', sk.name, (sk.uskill ? G.T('烬铸技', 'tip') : G.T('武器技', 'tip')) + ' · ' + rName + ' · ' + G.TF('{g}技', { g: gName })) +
           '<div class="tc-desc">' + sk.desc + '</div>' + altBox(sk.alt) +
           '<div class="tc-foot">' + G.TF('{g}满时 R 亮起，放出后清零', { g: gName }) + (sk.buff ? G.T(' · 吃增益持续时间') : G.T(' · 吃热度技伤害')) + G.T(' · 不能镶辅助</div>') +
           '<div class="tc-hint' + (cur ? ' ok' : '') + '">' + (cur ? G.T('正在 R 键上') : U ? G.TF('装备「{u}」即可在 R 键使用', { u: G.T(U.name, 'unique') }) : G.TF('装备{w}即可在 R 键使用', { w: rName })) + '</div></div>'
