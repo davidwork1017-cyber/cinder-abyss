@@ -195,7 +195,38 @@ async function runLang(page, cfg, lang) {
       await settleAnims(page);
       await page.evaluate(() => window.__cjkCanvas && window.__cjkCanvas.clear());
       await frames(page, 12);
+      if (S.need && !(await page.evaluate((s) => !!document.querySelector(s), S.need))) throw new Error('没出来：' + S.need);
       const leak = await page.evaluate(leakProbe, S.leak || '');
+      // scroll：画面里能滚的块（图鉴列表、长的帮助话题）一屏一屏滚到底，每屏都查漏翻（布局、裁字只看第一屏）
+      if (S.scroll) {
+        const n = await page.evaluate((roots) => {
+          const els = [];
+          for (const s of roots.split(',')) for (const r of document.querySelectorAll(s.trim())) for (const e of [r, ...r.querySelectorAll('*')]) {
+            const cs = getComputedStyle(e);
+            if (/(auto|scroll)/.test(cs.overflowY) && e.scrollHeight > e.clientHeight + 4 && !els.includes(e)) els.push(e);
+          }
+          window.__scrollEls = els;
+          return els.length;
+        }, S.roots);
+        for (let i = 0; i < n; i++) {
+          for (let k = 1; k < 40; k++) {
+            const more = await page.evaluate(([i, k]) => {
+              const e = window.__scrollEls[i];
+              const top = Math.min(k * Math.max(40, e.clientHeight - 24), e.scrollHeight - e.clientHeight);
+              const moved = top > e.scrollTop;
+              e.scrollTop = top;
+              return moved;
+            }, [i, k]);
+            if (!more) break;
+            await frames(page, 3);
+            for (const s of await page.evaluate(leakProbe, S.leak || '')) if (!leak.includes(s)) leak.push(s);
+          }
+        }
+        if (n) {
+          await page.evaluate(() => { for (const e of window.__scrollEls) e.scrollTop = 0; });
+          await frames(page, 3);
+        }
+      }
       const lay = await page.evaluate(uiLayoutCheck, { touch, roots: S.roots, head: S.head, max: 4 });
       const clip = await page.evaluate(clipProbe, S.roots);
       const edge = await page.evaluate(edgeProbe, S.roots);

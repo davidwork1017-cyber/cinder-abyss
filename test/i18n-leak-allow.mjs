@@ -13,6 +13,8 @@ export const ALLOW = [
   // 第 3 列火车·故事 / 帮助（lang-story）的帮助页里露出来的别家内容：帮助文字本身已翻，这几处是数据表里的名字和说明。各自那列合进 main 后删
   { m: /^dom:.*(素印|浅印|深印|烬印) \d+%.*$/, screens: ['help-enc', 'help-zone'], why: '列车 3·地名：fragRates() 里的渊印名（lang-world）' },
   { m: /^dom:.*\((灰烬荒原|霜骨沼泽|雷鸣遗迹|烬渊深处|坠星裂谷)\).*$/, screens: ['help-zone'], why: '列车 3·地名：最后一个区域名（G.ZONES，lang-world）' },
+  // 图鉴列表滚到下面才看得见的（i18n-leak 的 scroll）：烬铸行里的首领名，烈印 / 巅峰两种写法
+  { m: /^dom:· [㐀-鿿]+ (?:under a Searing Seal|\(pinnacle, first kill guaranteed\))$/, screens: ['codex'], why: '列车 3·地名：图鉴里的首领名（BOSSES，lang-world）' },
   // 物品画面（列车 2 lang-items）里嵌着的、列车 3 的名字
   { m: /^dom:· (?:[㐀-鿿]+ \(Cycle 1\+\)|Omen: [^;]+)(?: · shares drops and pity with [^;]+)?(?:; can also drop from [㐀-鿿]+ under a Searing Seal)?$/, screens: ['codex'], why: '列车 3：图鉴里的首领名（BOSSES）' },
 ];

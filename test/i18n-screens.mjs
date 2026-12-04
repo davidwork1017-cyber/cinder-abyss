@@ -169,7 +169,7 @@ export const SCREENS = [
   { id: 'trader-sell', touch: true, roots: '#panel-win, #panel .ui-pop', head: '#panel-head', go: () => { __lr(true); __itemKit(); G.ui.open('trader'); document.querySelector('[data-act="trd-view"][data-v="sell"]').click(); } },
   { id: 'trader-card', touch: true, roots: '#panel-win, #panel .ui-pop', head: '#panel-head', go: () => { __lr(true); __itemKit(); G.ui.open('trader'); document.querySelector('.trd-row[data-act="trd-card"]').click(); } },
   { id: 'char', roots: '#panel-win, #panel .ui-pop', head: '#panel-head', go: () => { __lr(true); __itemKit(); G.ui.open('char'); } },
-  { id: 'codex', roots: '#panel-win, #panel .ui-pop', head: '#panel-head', go: () => { __lr(true); __itemKit(); G.ui.open('char', 'codex'); } },
+  { id: 'codex', scroll: true, roots: '#panel-win, #panel .ui-pop', head: '#panel-head', go: () => { __lr(true); __itemKit(); G.ui.open('char', 'codex'); } },
   { id: 'loot', roots: '#hud', head: '#zone', go: () => {
     __lr(true);
     const kit = __itemKit(), P = G.player;
@@ -196,8 +196,13 @@ export const SCREENS = [
 // 第 3 列火车·故事 / 帮助（单独一块，和别的火车的 push 分开好合并；小地图话题 help-mm 归 lang-world）
 SCREENS.push(
   // 第 3 列火车·故事 / 帮助：帮助页每个话题、各页的 [?] 说明（leak：漏翻只看这一块，页面本身归别的火车）、新手提示卡、开场故事（放在最后：跳过后有 1 秒淡出）
-  ...['fight', 'combo', 'skill', 'weapon', 'tree', 'enc', 'zone', 'gear', 'cur', 'credits'].map((t) => ({ id: 'help-' + t, roots: '#panel-win, #panel .ui-pop', head: '#panel-head', go: new Function('__lr(true); __help(' + JSON.stringify(t) + ');') })),
+  ...['fight', 'combo', 'skill', 'weapon', 'tree', 'enc', 'zone', 'gear', 'cur', 'credits'].map((t) => ({ id: 'help-' + t, scroll: true, roots: '#panel-win, #panel .ui-pop', head: '#panel-head', go: new Function('__lr(true); __help(' + JSON.stringify(t) + ');') })),
   ...['help', 'inv', 'stash', 'skills', 'tree', 'char', 'map'].map((t) => ({ id: 'hint-' + t, leak: '#panel .ui-pop, #panel .pg-note.hint', roots: '#panel-win, #panel .ui-pop', head: '#panel-head', go: new Function('__lr(true); __hint(' + JSON.stringify(t) + ');') })),
+  // 每页第一次打开时底部那一行（PAGE_HINTS 的 once）：清掉「看过」记录再开（need：这一行必须真的出来）。trader 要碰上拾烬客才开得了，只靠 i18n-check
+  ...[['inv', 'inv'], ['stash', 'stash'], ['skills', 'skills'], ['tree', 'tree'], ['char', 'char'], ['map', 'map'], ['help', 'help']].map(([t, open]) => ({
+    id: 'once-' + t, leak: '#panel .pg-note.hint, #panel .tree-msg.hint', need: '#panel .pg-note.hint .pg-msg span, #panel .tree-msg.hint', roots: '#panel-win, #panel .ui-pop', head: '#panel-head',
+    go: new Function('__lr(true); localStorage.removeItem("cinder-abyss-ui-seen"); G.ui.open("' + open + '");'),
+  })),
   { id: 'coach', snap: false, roots: '#coach', head: '#zone', go: () => { __lr(true); G.ui.coachPreview && G.ui.coachPreview('attack'); } },
   ...[0, 2, 6].map((i) => ({ id: 'story-p' + (i + 1), roots: '#story', head: '#story .st-skip', go: new Function('return (async () => { __lr(true); await __story(' + i + '); })();') })),
 );
