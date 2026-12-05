@@ -2780,7 +2780,8 @@
       rew: { rare: 1, cur: 1 }, line: '闪身换位，往人脚下落星；六成、三成血时各分出一个残影。',
     },
     rift_king: {
-      name: '晶背蛮王', base: 'glasscrab', lv: 1, title: null, hp: 0.92, dmg: 0.62, poise: 2, xpW: 6, model: 'mini_rift_king',
+      // sizeOf：体型规则拿谁的尺寸当「本体」。晶背蛮王的模型是放大的巨躯，本体为了留在裂谷名册里换成了晶壳巨蟹（矮的蟹，1.5 m），照蟹算只有 2.5 m、比裂谷的精英还矮
+      name: '晶背蛮王', base: 'glasscrab', sizeOf: 'brute', lv: 1, title: null, hp: 0.92, dmg: 0.62, poise: 2, xpW: 6, model: 'mini_rift_king',
       slam: { every: 5.5, r: 3.2, warn: 1.1, dmg: 1.0, on: 'self', off: 2.2, reach: 7 },
       combo: { at: [0.7, 0.4], n: 3, r: 2.4, warn: 1.1, gap: 0.4, step: 2.8, dmg: 0.7 },
       rew: { rare: 1, cur: 1 }, line: '隔一会儿砸地；七成、四成血各连砸三下。',
@@ -2792,6 +2793,7 @@
   G.LOOK_DIMS = {
     husk: [2.09, 1.0], brute: [3.26, 3.51], spitter: [0.91, 2.33], bomber: [1.45, 1.78], phaser: [2.35, 1.14], charger: [2.37, 3.29],
     emberthrower: [1.79, 1.18], drownbone: [2.09, 0.95], bronzesentry: [1.85, 1.46], abyssguard: [2.39, 1.4], stormhyena: [1.95, 2.28], icetoad: [1.45, 1.94], lavaworm: [1.05, 1.68],
+    stoneguard: [2.58, 1.52], glasscrab: [1.5, 1.85], shadeflame: [2.26, 0.88], waxthrall: [1.78, 0.82], // region-roster 第 1 车的四种（AI 模型）
     mini_ash_smith: [2.32, 1.64], mini_ash_sac: [0.8, 1.9], mini_ash_oath: [1.78, 1.51], mini_frost_mother: [1.26, 1.34], mini_frost_ferry: [2.1, 1.66], mini_frost_toad: [1.6, 1.61],
     mini_storm_keeper: [2.24, 1.72], mini_storm_alpha: [2.1, 2.61], mini_storm_captain: [2.0, 1.68], mini_abyss_warden: [2.32, 1.79], mini_abyss_flame: [2.07, 0.99], mini_abyss_worm: [1.51, 2.23],
     mini_rift_hunter: [1.7, 2.09], mini_rift_mirror: [2.17, 1.1], mini_rift_king: [2.27, 2.14],
@@ -2799,15 +2801,16 @@
   };
   // 一条规则管 15 只：小首领画出来的高 = k × 本体（base）那种怪的高（精英是 ×1.35，小首领要一眼比精英大）；
   // 扁的（蜘蛛、囊虫）按高放大会太窄或太宽：宽至少 wMin × 本体的宽，高最多 bossH × 这一区首领的高、宽最多 bossW × 首领的宽（首领始终最大）。
-  // 打击半径 = 本体半径 × √(高的倍数 × 宽的倍数)，至少是精英的 ×1.25。只看本体 / 模型 / 首领的尺寸，换本体（base）以后自动按新的算
+  // 打击半径 = 本体半径 × √(高的倍数 × 宽的倍数)，至少是精英的 ×1.25。只看本体 / 模型 / 首领的尺寸，换本体（base）以后自动按新的算；
+  // 模型和本体长得不像时（D.sizeOf，见晶背蛮王）尺寸按 sizeOf 那种怪算，借本体外观等包时的倍数（sBase）仍按本体自己的高
   G.MINI_SIZE = { k: 1.65, wMin: 1.25, bossH: 0.92, bossW: 0.8, rMin: 1.25 };
   // 返回 { s: 自己的模型放大的倍数, h, w: 画出来的高 / 宽（米）, hk, wk: 对本体的倍数, r: 打击半径, sBase: 包没到、借本体外观时本体模型放大的倍数 }
   G.miniSize = function (D, boss) {
-    const L = G.LOOK_DIMS, R = G.MINI_SIZE, b = L[D.base] || L.husk, m = (D.model && L[D.model]) || b, bo = boss && L[boss];
+    const L = G.LOOK_DIMS, R = G.MINI_SIZE, lb = L[D.base] || L.husk, b = (D.sizeOf && L[D.sizeOf]) || lb, m = (D.model && L[D.model]) || b, bo = boss && L[boss];
     let s = Math.max((R.k * b[0]) / m[0], (R.wMin * b[1]) / m[1]);
     if (bo) s = Math.min(s, (R.bossH * bo[0]) / m[0], (R.bossW * bo[1]) / m[1]);
     const h = s * m[0], w = s * m[1], hk = h / b[0], wk = w / b[1], def = G.MOBS[D.base];
-    return { s, h, w, hk, wk, r: (def ? def.r : 0.55) * Math.max(R.rMin, Math.sqrt(hk * wk)), sBase: hk };
+    return { s, h, w, hk, wk, r: (def ? def.r : 0.55) * Math.max(R.rMin, Math.sqrt(hk * wk)), sBase: h / lb[0] };
   };
   // 第五区上线之前就打通过烬渊深处的老存档：读档时提示一次「烬渊深处之后多了一个区域」。
   // 判定看原始存档：烬渊深处有通关记录、坠星裂谷还没有、而且这条提示没看过（save.tut[id]）。

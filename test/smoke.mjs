@@ -25661,7 +25661,7 @@ async function mainBody() {
       }
       const R = G.MINI_SIZE, rm = [];
       for (const id of Object.keys(G.MINI_BOSS)) {
-        const D = G.MINI_BOSS[id], z = G.ZONES.find((q) => q.id === id.split('_')[0]), bo = G.LOOK_DIMS[z.boss], b = G.LOOK_DIMS[D.base];
+        const D = G.MINI_BOSS[id], z = G.ZONES.find((q) => q.id === id.split('_')[0]), bo = G.LOOK_DIMS[z.boss], b = G.LOOK_DIMS[D.sizeOf || D.base]; // sizeOf：模型和本体长得不像时按谁的尺寸算（晶背蛮王 = 巨躯）
         const e = G.spawnMob(D.base, S.zone.start.x, S.zone.start.z, 1, { elite: true, awake: false, look: D.model });
         const Z = G.miniFit(e, D, z.boss);
         rm.push(e);
