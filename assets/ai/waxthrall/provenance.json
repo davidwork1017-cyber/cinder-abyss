@@ -1,5 +1,5 @@
 {
- "_comment": "烛奴的 AI 生成外观（region-roster，wt01）的来源记录。源 GLB、概念图、发光遮罩都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/hero_rig.py 按 art/ai/enemy/wt01.json 生成 waxthrall.glb（高 / 中画质）和 waxthrall_lo.glb（低画质的减面版），骨骼集合同游魂（41 根，标准名），权重按区域渐变；肩上两簇烛火按 ai3d 的 glow_mask.png 发光，眼睛的两点暖金光在游戏里补（world.js AI_MOB 的 eye）；pack-assets 打进 js/assets/mob-waxthrall.js（aiwaxthrall_hi / aiwaxthrall_lo，进余烛殿时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。",
+ "_comment": "烛奴的 AI 生成外观（region-roster，wt01）的来源记录。源 GLB、概念图、发光遮罩都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/hero_rig.py 按 art/ai/enemy/wt01.json 生成 waxthrall.glb（高 / 中画质）和 waxthrall_lo.glb（低画质的减面版），骨骼集合同游魂（41 根，标准名），权重按区域渐变；肩上两簇烛火按 ai3d 的 glow_mask.png 发光，眼睛的两点暖金光在游戏里补（world.js AI_MOB 的 eye）；pack-assets 打进 js/assets/mob-waxthrall.js（aiwaxthrall_hi / aiwaxthrall_lo，进余烛殿时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。；反照率整体压暗（colour.grade.gain 0.62，线性）：象牙白的蜡在游戏镜头里亮面原来顶到 84%（灰度检查要求角色亮面 55–75%，85% 以上是特效），压暗后不和特效抢",
  "source": {
   "name": "enemy-waxthrall-01",
   "file": "models/enemy-waxthrall-01/model.glb",
@@ -169,7 +169,12 @@
      "mob-waxthrall/aiwaxthrall_lo"
     ],
     "provenance": "provenance.json",
-    "comment": "烛奴的 AI 生成外观（region-roster，wt01）的来源记录。源 GLB、概念图、发光遮罩都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/hero_rig.py 按 art/ai/enemy/wt01.json 生成 waxthrall.glb（高 / 中画质）和 waxthrall_lo.glb（低画质的减面版），骨骼集合同游魂（41 根，标准名），权重按区域渐变；肩上两簇烛火按 ai3d 的 glow_mask.png 发光，眼睛的两点暖金光在游戏里补（world.js AI_MOB 的 eye）；pack-assets 打进 js/assets/mob-waxthrall.js（aiwaxthrall_hi / aiwaxthrall_lo，进余烛殿时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。"
+    "comment": "烛奴的 AI 生成外观（region-roster，wt01）的来源记录。源 GLB、概念图、发光遮罩都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/hero_rig.py 按 art/ai/enemy/wt01.json 生成 waxthrall.glb（高 / 中画质）和 waxthrall_lo.glb（低画质的减面版），骨骼集合同游魂（41 根，标准名），权重按区域渐变；肩上两簇烛火按 ai3d 的 glow_mask.png 发光，眼睛的两点暖金光在游戏里补（world.js AI_MOB 的 eye）；pack-assets 打进 js/assets/mob-waxthrall.js（aiwaxthrall_hi / aiwaxthrall_lo，进余烛殿时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。；反照率整体压暗（colour.grade.gain 0.62，线性）：象牙白的蜡在游戏镜头里亮面原来顶到 84%（灰度检查要求角色亮面 55–75%，85% 以上是特效），压暗后不和特效抢"
+   },
+   "colour": {
+    "grade": {
+     "gain": 0.62
+    }
    }
   },
   "shape": null,
@@ -223,8 +228,8 @@
   "fist": null
  },
  "outputs": {
-  "waxthrall.glb": "f4260ec3b5081759a09d2805701b3b87a6aaaff89f6b9d2334ba6c30f5de8028",
-  "waxthrall_lo.glb": "e35a435371700623af6e4a321b4e3222c7e97381efe4a0de6fb6b64aa82dd234"
+  "waxthrall.glb": "1612f0755ef1587916bc535501a96d603d7917368061c56ace5e1ea6abc6c24f",
+  "waxthrall_lo.glb": "33e4b3a9c0150292b415284daa9064e77c7ff14d046ae61802d62d47543f639e"
  },
  "resemblance": "a generic gaunt hunched figure coated in dripping ivory wax, a blank sagging face, two lit candle stubs on the shoulders and a ragged grey waist cloth. The prompt names no game or IP; no match seen to a known game design.",
  "not_committed_note": "概念图 concept.png、源 GLB、UniRig 的权重 GLB 只在私有的 cinder-ai-src 里",

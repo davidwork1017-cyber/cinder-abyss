@@ -45,6 +45,11 @@
    "mob-waxthrall/aiwaxthrall_lo"
   ],
   "provenance": "provenance.json",
-  "comment": "烛奴的 AI 生成外观（region-roster，wt01）的来源记录。源 GLB、概念图、发光遮罩都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/hero_rig.py 按 art/ai/enemy/wt01.json 生成 waxthrall.glb（高 / 中画质）和 waxthrall_lo.glb（低画质的减面版），骨骼集合同游魂（41 根，标准名），权重按区域渐变；肩上两簇烛火按 ai3d 的 glow_mask.png 发光，眼睛的两点暖金光在游戏里补（world.js AI_MOB 的 eye）；pack-assets 打进 js/assets/mob-waxthrall.js（aiwaxthrall_hi / aiwaxthrall_lo，进余烛殿时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。"
+  "comment": "烛奴的 AI 生成外观（region-roster，wt01）的来源记录。源 GLB、概念图、发光遮罩都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/hero_rig.py 按 art/ai/enemy/wt01.json 生成 waxthrall.glb（高 / 中画质）和 waxthrall_lo.glb（低画质的减面版），骨骼集合同游魂（41 根，标准名），权重按区域渐变；肩上两簇烛火按 ai3d 的 glow_mask.png 发光，眼睛的两点暖金光在游戏里补（world.js AI_MOB 的 eye）；pack-assets 打进 js/assets/mob-waxthrall.js（aiwaxthrall_hi / aiwaxthrall_lo，进余烛殿时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。；反照率整体压暗（colour.grade.gain 0.62，线性）：象牙白的蜡在游戏镜头里亮面原来顶到 84%（灰度检查要求角色亮面 55–75%，85% 以上是特效），压暗后不和特效抢"
+ },
+ "colour": {
+  "grade": {
+   "gain": 0.62
+  }
  }
 }
