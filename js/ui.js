@@ -8956,8 +8956,11 @@
         y = Math.max(y, br.b + ML_GAP);
         centre.push(Object.assign({ n: 'boss' }, br));
       }
+      // 首领条 / 小首领条亮着时刚收起、正在淡出的提示卡（交上手就收起）：留在原处（在道里的留在道里），没有摆过的挪到条下面，
+      // 不回默认位置（触屏的默认位置就是条那一块，淡出的那几帧会压在条上）（mini-presence）
+      const coachFade = !!(br && coach && !coach.classList.contains('on'));
       // 卡片先回中间一格量宽度（在道里时宽度跟着道）
-      mlLane(coach, false);
+      if (!coachFade) mlLane(coach, false);
       mlLane(narr, false);
       // 中间一格：一个接一个往下排；卡片右边让开连击计数，压到玩家身体或按钮、挤到区域名那一列的，挪进道里
       const place = (e, card) => {
@@ -8984,6 +8987,8 @@
       } else mlSet(narr, 'top', '');
       if (coach && coach.classList.contains('on') && !narrOn && !panel) {
         if (!place(coach, true)) lane.push(coach);
+      } else if (coachFade) {
+        if (!coach.style.top) mlSet(coach, 'top', Math.round(br.b + ML_GAP) + 'px');
       } else mlSet(coach, 'top', '');
       if (coach && coach.dataset.wait && !lane.includes(coach)) delete coach.dataset.wait;
       // 两边的列：左边从区域名下面开始，右边从小地图 / 追踪条下面开始；首领条亮着时都从它下面开始（不然整列都只能到首领条的边那么宽）。
