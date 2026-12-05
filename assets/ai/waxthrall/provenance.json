@@ -1,0 +1,240 @@
+{
+ "_comment": "烛奴的 AI 生成外观（region-roster，wt01）的来源记录。源 GLB、概念图、发光遮罩都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/hero_rig.py 按 art/ai/enemy/wt01.json 生成 waxthrall.glb（高 / 中画质）和 waxthrall_lo.glb（低画质的减面版），骨骼集合同游魂（41 根，标准名），权重按区域渐变；肩上两簇烛火按 ai3d 的 glow_mask.png 发光，眼睛的两点暖金光在游戏里补（world.js AI_MOB 的 eye）；pack-assets 打进 js/assets/mob-waxthrall.js（aiwaxthrall_hi / aiwaxthrall_lo，进余烛殿时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。；反照率整体压暗（colour.grade.gain 0.62，线性）：象牙白的蜡在游戏镜头里亮面原来顶到 84%（灰度检查要求角色亮面 55–75%，85% 以上是特效），压暗后不和特效抢",
+ "source": {
+  "name": "enemy-waxthrall-01",
+  "file": "models/enemy-waxthrall-01/model.glb",
+  "sha256": "410f3054e1732c5effe8c4507fc6bb35da348bcdbebbd7e180011cb548f5ef1e",
+  "committed": false,
+  "concept_image": {
+   "file": "models/enemy-waxthrall-01/concept.png",
+   "sha256": "8b623ef944724165e407a6fb3032865b2f685c4e45b7dbb8f8d43973b8b2a3f7",
+   "committed": false,
+   "use": "没有用（只用源 GLB 的反照率）"
+  }
+ },
+ "glow_masks": [
+  {
+   "file": "models/enemy-waxthrall-01/glow_mask.png",
+   "sha256": "76d8b5b3321059cd319657b076a419e6b64f35af20d9f5925da0bfd09ee75876",
+   "committed": false,
+   "use": "发光面：面上采样点在遮罩里的平均值 ≥ 0.5"
+  }
+ ],
+ "generation": {
+  "prompt": "full body, standing straight, A-pose, arms held clearly away from the body (about 30-45 degrees), open hands, legs straight and slightly apart, facing the viewer, not crouching, not in a fighting stance, a gaunt hunched adult figure with adult humanoid proportions, its whole body coated in thick layers of melted pale cream wax that has dripped and hardened into runs and drops, a bald wax-covered head with a blank sagging face and two small glowing warm-gold eyes, several short lit candle stubs stuck into the shoulders and the top of the head with small glowing warm-gold flames, thin arms with wax dripping from the fingers, ragged grey cloth around the waist, bare feet, no weapon, no lantern, no robe, single figure, symmetric, a candle-wax golem in the shape of a gaunt old man, tall adult proportions with a small head and long thin limbs, the body is made entirely of glossy pale ivory wax (not skin), the same ivory wax colour on the face, arms and legs, wax drips running down the legs and arms, hollow cheeks, plain white background, stylized low-poly toon game character, clean flat colour blocks, soft simple shading, matte, mid-tone colours (not black), original design, no text, no logos, no emblems, no effects, no sparks, no background",
+  "negative_prompt": null,
+  "seed": 3694,
+  "text_to_image": {
+   "model": "Z-Image Turbo",
+   "weights": [
+    "z_image_turbo_int8_convrot.safetensors",
+    "qwen_3_4b_fp8_mixed.safetensors",
+    "ae.safetensors"
+   ]
+  },
+  "image_to_3d": {
+   "model": "TRELLIS.2",
+   "weights": [
+    "birefnet.safetensors",
+    "dino_v3_L_naf_fp32.safetensors",
+    "moge_2_vitl_normal_fp16.safetensors",
+    "trellis_2_int8_convrot.safetensors",
+    "trellis_2_shape_vae_bf16.safetensors",
+    "trellis_2_texture_vae_bf16.safetensors"
+   ]
+  },
+  "target_faces": 60000,
+  "texture_size": 1024,
+  "comfyui_version": "0.43.0",
+  "generated_at": "2026-12-04T23:06:44-0800",
+  "comfyui": {
+   "repo": "https://github.com/Comfy-Org/ComfyUI",
+   "release": "v0.43.0 (windows portable, nvidia)",
+   "commit": "426f5eea52a7ece1dd599fff4cb6cd1f352ddd24",
+   "license": "GPL-3.0"
+  },
+  "nodes": "全部是 ComfyUI 内置节点（comfy_extras/nodes_trellis2.py、nodes_bg_removal.py、nodes_mesh_postprocess.py），没有自定义节点",
+  "nvdiffrast": "未安装、未使用",
+  "weight_sources": {
+   "birefnet.safetensors": {
+    "hf": "Comfy-Org/BiRefNet",
+    "rev": "884af709e9b795d89dafbf97f29c8d6a2386f5c6",
+    "base": "ZhengPeng7/BiRefNet",
+    "license": "MIT"
+   },
+   "dino_v3_L_naf_fp32.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "Meta DINOv3 ViT-L（Comfy-Org 转换）",
+    "license": "DINOv3 License (https://ai.meta.com/resources/models-and-libraries/dinov3-license/)"
+   },
+   "moge_2_vitl_normal_fp16.safetensors": {
+    "hf": "Comfy-Org/MoGe",
+    "rev": "1484985258ba7ef45c314144fcf0e90924ffbf44",
+    "base": "Ruicheng MoGe-2 ViT-L（normal 版）",
+    "license": "MIT"
+   },
+   "trellis_2_int8_convrot.safetensors": {
+    "hf": "Comfy-Org/TRELLIS.2",
+    "rev": "430a9d09b2416687018c8fe8edced2ad4858a439",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "trellis_2_shape_vae_bf16.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "trellis_2_texture_vae_bf16.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "z_image_turbo_int8_convrot.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Tongyi-MAI/Z-Image-Turbo",
+    "license": "Apache-2.0"
+   },
+   "qwen_3_4b_fp8_mixed.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Qwen3-4B (Z-Image Turbo 文本编码器)",
+    "license": "Apache-2.0"
+   },
+   "ae.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Z-Image Turbo VAE",
+    "license": "Apache-2.0"
+   }
+  }
+ },
+ "licences": {
+  "outputs": "组件的许可证都不限制生成物（见 cinder-ai-src/README.md 和 game-workspace notes/ai3d/licence-audit.md）；DINOv3 License 要求注明 Built with DINOv3",
+  "tools_only": "ComfyUI GPL-3.0、UniRig 内嵌的 michelangelo GPL-3.0 只在本地当工具跑，不随游戏分发"
+ },
+ "skinning": null,
+ "processing": {
+  "tool": "art/ai/hero_rig.py + art/ai/hero_fit.py + art/ai/glbw.py",
+  "blender": "5.2.4 LTS",
+  "numpy": "2.3.4",
+  "mode": "band",
+  "spec": {
+   "name": "wt01",
+   "source": {
+    "name": "enemy-waxthrall-01",
+    "file": "model.glb",
+    "sha256": "410f3054e1732c5effe8c4507fc6bb35da348bcdbebbd7e180011cb548f5ef1e"
+   },
+   "rig": "husk",
+   "prefix": "waxthrall",
+   "mat": "AIMob",
+   "glow_mat": "AIGlow",
+   "mesh": "ai_waxthrall",
+   "lab": "cinder region-roster",
+   "tris": {
+    "hi": 2600,
+    "lo": 1800
+   },
+   "regions": {
+    "coat": false
+   },
+   "fist": false,
+   "pack": {
+    "weld": 8
+   },
+   "glow": [
+    {
+     "mask": "glow_mask.png"
+    }
+   ],
+   "weights": {
+    "mode": "band",
+    "strict": [
+     "clavicle_l",
+     "clavicle_r"
+    ]
+   },
+   "resemblance": "a generic gaunt hunched figure coated in dripping ivory wax, a blank sagging face, two lit candle stubs on the shoulders and a ragged grey waist cloth. The prompt names no game or IP; no match seen to a known game design.",
+   "ship": {
+    "files": {
+     "hi": "waxthrall.glb",
+     "lo": "waxthrall_lo.glb"
+    },
+    "ids": [
+     "mob-waxthrall/aiwaxthrall_hi",
+     "mob-waxthrall/aiwaxthrall_lo"
+    ],
+    "provenance": "provenance.json",
+    "comment": "烛奴的 AI 生成外观（region-roster，wt01）的来源记录。源 GLB、概念图、发光遮罩都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/hero_rig.py 按 art/ai/enemy/wt01.json 生成 waxthrall.glb（高 / 中画质）和 waxthrall_lo.glb（低画质的减面版），骨骼集合同游魂（41 根，标准名），权重按区域渐变；肩上两簇烛火按 ai3d 的 glow_mask.png 发光，眼睛的两点暖金光在游戏里补（world.js AI_MOB 的 eye）；pack-assets 打进 js/assets/mob-waxthrall.js（aiwaxthrall_hi / aiwaxthrall_lo，进余烛殿时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。；反照率整体压暗（colour.grade.gain 0.62，线性）：象牙白的蜡在游戏镜头里亮面原来顶到 84%（灰度检查要求角色亮面 55–75%，85% 以上是特效），压暗后不和特效抢"
+   },
+   "colour": {
+    "grade": {
+     "gain": 0.62
+    }
+   }
+  },
+  "shape": null,
+  "fit": {
+   "height": 1.9,
+   "scale": 1.898506,
+   "offset": [
+    0.000475,
+    0.95004,
+    -0.048923
+   ]
+  },
+  "decimate": {
+   "hi": {
+    "target": 2600,
+    "tris": 2600,
+    "ratio": 0.043335,
+    "source_tris": 59998
+   },
+   "lo": {
+    "target": 1800,
+    "tris": 1800,
+    "ratio": 0.030001,
+    "source_tris": 59998
+   }
+  },
+  "weights": {
+   "hi": {
+    "band": 1278,
+    "force": 0,
+    "mismatch": 0,
+    "kept": 0
+   },
+   "lo": {
+    "band": 878,
+    "force": 0,
+    "mismatch": 0,
+    "kept": 0
+   }
+  },
+  "coat": {
+   "hi": {
+    "faces": 0,
+    "split": 0
+   },
+   "lo": {
+    "faces": 0,
+    "split": 0
+   }
+  },
+  "fist": null
+ },
+ "outputs": {
+  "waxthrall.glb": "1612f0755ef1587916bc535501a96d603d7917368061c56ace5e1ea6abc6c24f",
+  "waxthrall_lo.glb": "33e4b3a9c0150292b415284daa9064e77c7ff14d046ae61802d62d47543f639e"
+ },
+ "resemblance": "a generic gaunt hunched figure coated in dripping ivory wax, a blank sagging face, two lit candle stubs on the shoulders and a ragged grey waist cloth. The prompt names no game or IP; no match seen to a known game design.",
+ "not_committed_note": "概念图 concept.png、源 GLB、UniRig 的权重 GLB 只在私有的 cinder-ai-src 里",
+ "ids": [
+  "mob-waxthrall/aiwaxthrall_hi",
+  "mob-waxthrall/aiwaxthrall_lo"
+ ]
+}

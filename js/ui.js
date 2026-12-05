@@ -3881,6 +3881,28 @@
     h += '<i class="sc sum' + (seal.W >= G.SEAL.lieW ? ' lie' : '') + '" data-tip="seal:' + where + ':sum">+' + Math.round(G.sealReward(seal.W).qty * 100) + '%</i></span>';
     return h;
   }
+  // 烈印下这个区域的首领能掉哪几件渊契（seal-droptext）：按 G.RELIC_DROP.seal.pool[区域首领] 生成，不写死名字。
+  // 图鉴（所有角色合起来，和 G.relicSealPick 同一份）没拾到的先掉：排前面、亮色，前面一个「未拾到」小签（和图鉴「尚未拾到」一个说法）；
+  // 拾到过的排后面、暗一档。全都拾到过就整组一样亮、不加标记。没有烈印组的区域（余烛殿等）返回 ''
+  function sealDropHtml(zi, cls) {
+    const D = G.RELIC_DROP, z = G.ZONES[zi];
+    const pool = (D && D.src.seal && z && D.seal.pool[z.boss]) || [];
+    if (!pool.length) return '';
+    const found = (G.codexView ? G.codexView().relic.found : G.save.relic && G.save.relic.found) || {};
+    // 名字之间的「·」是单独的元素：间距由 CSS 给（桌面 / 英文留空，窄屏横屏的中文贴紧，四件也能一行放下）；后面的 <wbr> 让放不下时在名字之间折行
+    const nm = (id) => '<i data-rq="' + id + '">' + esc(G.T(G.RELICS[id].name, 'relic')) + '</i>', SEP = '<b class="sd-s">·</b><wbr>';
+    const miss = pool.filter((id) => !found[id]), got = pool.filter((id) => found[id]);
+    const list = !miss.length ? got.map(nm).join(SEP) :
+      '<span class="sd-new"><em>' + G.T('未拾到') + '</em><wbr>' + miss.map(nm).join(SEP) + '</span>' + (got.length ? SEP + '<span class="sd-got">' + got.map(nm).join(SEP) + '</span>' : '');
+    return '<div class="' + cls + '" data-boss="' + z.boss + '">' + G.TF('可掉 {list}', { list }) + '</div>';
+  }
+  // 印的总加成说明里烈印那两行：几率 / 保底读 G.RELIC_DROP.seal，下面一行是这个区域首领的那一组（没有烈印组的区域整段不写）
+  function sealLieTip(zi) {
+    const drop = sealDropHtml(zi, 'tc-desc sd-tip');
+    if (!drop) return '';
+    const S = G.RELIC_DROP.seal, z = G.ZONES[zi];
+    return '<div class="tc-desc">' + G.TF('烈印：击败{boss}时 {p}% 几率多掉一件渊契，最晚第 {k} 次必掉；没拾到的先掉', { boss: esc(G.BOSSES[z.boss].name), p: Math.round(S.chance * 100), k: S.pity + 1 }) + '</div>' + drop;
+  }
   // 悬停说明：hud / map 读这次进区的印，card:<第几张>:<第几条> 读择印面板上的
   function sealTip(id) {
     const a = id.split(':');
@@ -3893,7 +3915,7 @@
     if (i === 'sum') {
       return '<div class="tcard seal-tc"><div class="tc-name">' + G.sealName(seal) + '</div><div class="tc-kind">' + G.TF('渊印 · 权重 {w}', { w: seal.W }) + (seal.W >= G.SEAL.lieW ? G.T(' · 烈印') : '') + '</div>' +
         '<div class="tc-desc">' + sealRewardText(seal.W) + '</div>' +
-        (seal.W >= G.SEAL.lieW ? '<div class="tc-desc">' + G.T('烈印：击败区域首领时可掉陨织袍、渊缚链') + '</div>' : '') +
+        (seal.W >= G.SEAL.lieW ? sealLieTip(a[0] === 'card' ? ui.sealPick && ui.sealPick.zone : G.state.zoneIdx) : '') +
         fragLine(seal, a[0] === 'card' ? ui.sealPick && ui.sealPick.tier : G.state.tier, 'tc-desc') + '</div>';
     }
     const m = seal.mods[+i];
@@ -3924,7 +3946,7 @@
       '<div class="sk-foot"><div class="sk-rw">' + sealRewardText(seal.W) + '</div>' +
       '<div class="sk-danger"><span>' + G.T('危险度') + '</span><div class="sk-bar"><i style="width:' + Math.round(dk * 100) + '%"></i></div></div>' +
       fragLine(seal, ui.sealPick && ui.sealPick.tier, 'sk-frag') +
-      (lie ? '<div class="sk-drop">' + G.T('可掉：陨织袍 · 渊缚链') + '</div>' : '') + '</div></button>';
+      (lie && ui.sealPick ? sealDropHtml(ui.sealPick.zone, 'sk-drop') : '') + '</div></button>';
   }
   function sealPickHtml() {
     const sp = ui.sealPick;
@@ -4690,8 +4712,8 @@
       G.T('<div class="sec-title">区域与轮回</div>') +
       G.T('<p>每个区域尽头有一名首领，击败后出现通往地图的传送门。</p>') +
       G.TF('<p>击败最后一个区域（{zone}）的首领开启<b>轮回层级</b>：每高一层，怪物等级 +{n}，物品等级随之提高。</p>', { zone: G.ZONES[G.ZONES.length - 1].name, n: G.TIER_LEVELS }) +
-      G.TF('<p><b>渊印</b>：轮回 1 起，进区前选一枚印给这一区加词缀。词缀越多越凶（<b class="c-red">橙红</b>签强化怪物，<b style="color:#c49cff">紫色</b>签削弱你），物品数量、稀有度和经验加得越多。总权重 {w} 以上为<b>烈印</b>，首领可掉两件渊契。轮回 {t} 起，印还决定<b>烛芯</b>几率：{rates}。</p>', {
-        w: G.SEAL.lieW, t: G.FRAG_DROP.minTier, rates: fragRates(),
+      G.TF('<p><b>渊印</b>：轮回 1 起，进区前选一枚印给这一区加词缀。词缀越多越凶（<b class="c-red">橙红</b>签强化怪物，<b style="color:#c49cff">紫色</b>签削弱你），物品数量、稀有度和经验加得越多。总权重 {w} 以上为<b>烈印</b>：击败区域首领时 {p}% 几率多掉一件这个首领的渊契（最晚第 {k} 次必掉，没拾到的先掉），择印卡上写着能掉哪几件。轮回 {t} 起，印还决定<b>烛芯</b>几率：{rates}。</p>', {
+        w: G.SEAL.lieW, p: Math.round(G.RELIC_DROP.seal.chance * 100), k: G.RELIC_DROP.seal.pity + 1, t: G.FRAG_DROP.minTier, rates: fragRates(),
       }) +
       G.T('<p>游戏会自动存档。</p>')
     ],

@@ -16435,6 +16435,14 @@
     stormhyena: { pack: 'mob-stormhyena', rig: 'creature', height: 1.95, glow: 1.0 },
     icetoad: { pack: 'mob-icetoad', rig: 'creature', height: 1.45, glow: 0 },
     lavaworm: { pack: 'mob-lavaworm', rig: 'creature', height: 1.05, glow: 1.0 },
+    // 区域专属（region-roster 第 1 车）：雷枢石卫，石块垒的人形机关、铜箍；胸口的雷晶、眼缝和两道缝按发光遮罩发光，雷晶固定冷蓝（同铜壳哨兵）
+    stoneguard: { pack: 'mob-stoneguard', rig: 'husk', height: 2.6, glow: 1.3, glowHex: 0x6fa8ff },
+    // 影焰鬼：裹着薰衣草灰布条的瘦高影子，两只往后掠的余烬角和眼缝按发光遮罩发光（跟区域元素色走，烬渊是火）
+    shadeflame: { pack: 'mob-shadeflame', rig: 'husk', height: 2.3, glow: 1.4 },
+    // 晶壳巨蟹：借沼母的骨架和动作（motherRig：两只大钳是前腿，蓄力举钳、出手砸下）；六簇晶体固定冰青
+    glasscrab: { pack: 'mob-glasscrab', rig: 'creature', height: 1.5, glow: 1.6, glowHex: 0x5ad8e8 },
+    // 烛奴（余烛殿）：象牙白的化蜡人形，肩上两簇烛火按发光遮罩发光；眼睛的两点暖金光是游戏里补的（eye）；发光固定暖金
+    waxthrall: { pack: 'mob-waxthrall', rig: 'husk', height: 1.85, glow: 1.3, glowHex: 0xffb24a, eye: [0.035, 0.03, 0.11] },
     // 异兆「拾烬客」（trader-v2，npc-trader-02）：沙色兜帽斗篷、绿围巾，背包捆着铺盖，右手拄一根挂灯笼的弯杖（杖和灯笼整件跟着右手，背包跟着 spine_03）；
     // 灯笼按发光遮罩发光。npc：不是怪，不进 W.mobKinds（怪表 / 新怪测试只管怪），区里掷出拾烬客时才要包（game.js makeEnc）
     trader: { pack: 'mob-trader', rig: 'husk', height: 2.5, glow: 0.7, npc: true, double: true }, // double：兜帽口、腰带是单层的布，切件的口补不严（art/budgets.json 的 mob.double）
@@ -16448,13 +16456,13 @@
     // 炉心督工：魁梧的炉工头，铁围裙胸口一格炉栅（炭火发光），右手拖着长柄锻锤（锤子整件跟着右手）
     mini_ash_smith: { pack: 'mob-mini_ash_smith', rig: 'husk', base: 'brute', height: 2.3, glow: 1.4 },
     // 守枢人：石身铜箍的魁梧守卫，胸口一个蓝色圆口（发光），左前臂铜套下挂钩和铁链（整件跟着左手）
-    mini_storm_keeper: { pack: 'mob-mini_storm_keeper', rig: 'husk', base: 'brute', height: 2.3, glow: 1.3, glowHex: 0x6fd8ff },
+    mini_storm_keeper: { pack: 'mob-mini_storm_keeper', rig: 'husk', base: 'stoneguard', height: 2.3, glow: 1.3, glowHex: 0x6fd8ff },
     // 渊口看守：枪灰重甲、角盔、暗红腰布，甲缝里的余烬发光；右手一面塔盾（整件跟着右手）
     mini_abyss_warden: { pack: 'mob-mini_abyss_warden', rig: 'husk', base: 'abyssguard', height: 2.35, glow: 1.2, double: true },
     // 灰焰祭司：高瘦的灰袍祭司，骨白面具，右手一根顶着火盆的长杖（杖整件跟着右手，火盆里的火发光）；袍子下摆单层
     mini_ash_oath: { pack: 'mob-mini_ash_oath', rig: 'husk', base: 'emberthrower', height: 2.0, glow: 1.4, eye: [0.03, 0.03, 0.13], double: true },
     // 影焰祭：兜帽长袍、没有腿（下摆收成一个尖，腿骨带着两半下摆摆），胸口余烬和兜帽里两点眼光按发光遮罩发光
-    mini_abyss_flame: { pack: 'mob-mini_abyss_flame', rig: 'husk', base: 'phaser', height: 2.1, glow: 1.4, double: true },
+    mini_abyss_flame: { pack: 'mob-mini_abyss_flame', rig: 'husk', base: 'shadeflame', height: 2.1, glow: 1.4, double: true },
     // 溺骨船夫：兜帽破斗篷的摆渡亡灵，骨面具，右手一根顶着铁钩和短链的长杆（杆整件跟着右手），腰间一盏冷青色的灯笼（跟着骨盆，玻璃发光）
     mini_frost_ferry: { pack: 'mob-mini_frost_ferry', rig: 'husk', base: 'drownbone', height: 2.2, glow: 1.3, glowHex: 0x7fe6ff, double: true },
     // 沼母：锈红甲壳的蟹形六足，背上驮着一个冰茧（茧前一只冰晶眼）；不发光（creature_rig.py 的脚本权重，见 motherRig）
@@ -16465,7 +16473,7 @@
     mini_abyss_worm: { pack: 'mob-mini_abyss_worm', rig: 'creature', base: 'lavaworm', height: 1.5, glow: 1.0 }, // 老蠕虫：源网格盘成坡道，导入时压平到地上（头仍抬着），骨骼和动作同熔岩蠕虫
     mini_rift_hunter: { pack: 'mob-mini_rift_hunter', rig: 'creature', base: 'charger', height: 1.7, glow: 0.8, glowHex: 0xb48cff }, // 坠星猎手：独角和背上的晶簇按发光遮罩发光，固定淡紫（不跟区域色）
     mini_rift_mirror: { pack: 'mob-mini_rift_mirror', rig: 'husk', base: 'phaser', height: 2.2 }, // 碎镜隙影：镜片拼的高瘦人形，披风跟上身走，没有发光面
-    mini_rift_king: { pack: 'mob-mini_rift_king', rig: 'husk', base: 'brute', height: 2.3, glow: 3, glowHex: 0x5ad8e8 }, // 晶背蛮王（原名晶背巨躯王）：头埋在两肩之间，上胸和背脊跟上身走（转头只动头）；背上的晶脊、王冠、前臂晶片发光，和手下的晶背巨躯同一种区域晶光（青），在像素调色板里落到最亮的冰蓝那格，比身子亮一档（紫色最亮那格和身子一样亮）
+    mini_rift_king: { pack: 'mob-mini_rift_king', rig: 'husk', base: 'glasscrab', height: 2.3, glow: 3, glowHex: 0x5ad8e8 }, // 晶背蛮王（原名晶背巨躯王）：头埋在两肩之间，上胸和背脊跟上身走（转头只动头）；背上的晶脊、王冠、前臂晶片发光，和手下的晶背巨躯同一种区域晶光（青），在像素调色板里落到最亮的冰蓝那格，比身子亮一档（紫色最亮那格和身子一样亮）
     mini_storm_captain: { pack: 'mob-mini_storm_captain', rig: 'sentry', base: 'bronzesentry', height: 2.0, glow: 1.0, glowHex: 0x6fd8ff },
   };
   const MINI_RIG = {}; // creature / sentry 家族：键 → 建骨架的函数（导入模型时加）
@@ -16515,6 +16523,7 @@
     mini_abyss_worm: ['pelvis', 'spine_01', 'spine_02', 'spine_03', 'neck_01', 'Head', 'tail_01', 'tail_02', 'tail_03'],
     mini_rift_hunter: ['pelvis', 'spine_01', 'spine_02', 'neck_01', 'Head', 'tail_01', 'tail_02', 'tail_03'].concat(...Object.values(QUAD_LEGS)), // 坠星猎手：和雷鬣同一套
     mini_frost_mother: ['pelvis', 'spine_03'].concat(...Object.keys(CRAB_LEGS).map((L) => [L, L + '_k'])), // 沼母：身子、背上的冰茧、六条腿各两节
+    glasscrab: ['pelvis', 'spine_03'].concat(...Object.keys(CRAB_LEGS).map((L) => [L, L + '_k'])), // 晶壳巨蟹：身子、晶簇（spine_03）、两只钳（leg1）和四条腿各两节，借沼母的骨架和动作
     mini_ash_sac: ['pelvis', 'spine_03'].concat(...Object.keys(CRAB_LEGS).map((L) => [L, L + '_k'])), // 烬囊母虫：身子、头（spine_03）、六条腿各两节，借沼母的骨架和动作
   };
   for (const k in CREATURE_BONES) {
@@ -20740,6 +20749,7 @@
   MOB_RIG.stormhyena = hyenaRig;
   MOB_RIG.icetoad = toadRig;
   MOB_RIG.lavaworm = wormRig;
+  MOB_RIG.glasscrab = () => motherRig('glasscrab');
   MINI_RIG.mini_frost_mother = motherRig;
   MINI_RIG.mini_ash_sac = () => motherRig('mini_ash_sac');
   MINI_RIG.mini_frost_toad = () => toadRig('mini_frost_toad');

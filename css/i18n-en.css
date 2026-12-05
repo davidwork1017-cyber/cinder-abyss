@@ -118,10 +118,6 @@ html[lang='en'] .ch-card.cpt .ch-sub {
   white-space: normal;
   line-height: 15px;
 }
-/* 窄屏横屏的择印卡：中文「可掉：陨织袍 · 渊缚链」一行放得下，英文放不下（跑到屏幕外）。英文里这一行折行 */
-html[lang='en'] .seal-pick.cpt:not(.por) .sk-drop {
-  white-space: normal;
-}
 /* 窄屏（触屏）地图上的地点名：英文名长出一截（Hall of Last Candles 约 105 px，中文「余烛殿」约 33 px）。
    打开区域卡以后只剩半张图，wm-names 排不下就只能把名字藏起来（667×375 藏 5 个、667×320 藏 7 个）。
    英文里让地点名折行、最宽 88 px：框窄了位置就排得开，字号还是 11 px。中文的排法不动。 */
@@ -144,4 +140,20 @@ html[lang='en'] .st-cap {
 html[lang='en'] .st-cap p {
   white-space: normal;
   text-wrap: pretty;
+}
+/* 窄屏横屏的择印面板（seal-droptext）：英文标题「Pick a Seal · Frostbone Marsh · Cycle 3」不缩的话，说明被挤成一词一行，
+   第一行（标题 + 素印）撑到 100–200 px 高，下面三张印放不下。英文里标题可以缩、折行，说明跟着变宽 */
+html[lang='en'] .seal-pick.cpt:not(.por) .sp-head .sec-title {
+  flex: 0 1 auto;
+  min-width: 0;
+  white-space: normal;
+  line-height: 18px;
+}
+html[lang='en'] .seal-pick.cpt:not(.por) .sp-note {
+  flex: 1 1 140px;
+}
+/* 英文词缀说明比中文长一倍多：窄屏横屏的择印卡里行高 14 → 13 px（字号不变，11 px），五条词缀的烬印在 667×375 / 734×338 上也放得下 */
+html[lang='en'] .seal-pick.cpt:not(.por) .sk-mod,
+html[lang='en'] .seal-pick.cpt:not(.por) .sk-mod span {
+  line-height: 13px;
 }
