@@ -27551,8 +27551,9 @@ async function mainBody() {
         delete G.MOBS.icetoad.summon;
       }
       out.king = G.MINI_BOSS.rift_king.name;
-      out.roster.frostMobs = G.ZONES[1].mobs.join();
-      out.roster.abyssMobs = G.ZONES[3].mobs.join();
+      const summ = (l) => l.filter((t) => G.MOBS[t].summon !== false).join(); // 新的自爆 / 重型不进召唤池（summon: false）
+      out.roster.frostMobs = summ(G.ZONES[1].mobs);
+      out.roster.abyssMobs = summ(G.ZONES[3].mobs);
       // 等包的外观：按住溺骨者的包（当作没到），在 20 m 外刷一只睡着的
       G.clearEnemies();
       W.mobHold('drownbone', true);
@@ -27582,9 +27583,9 @@ async function mainBody() {
     });
     for (const [id, v] of Object.entries(r.late)) assert(v.n > 0 && !v.bad.length, id + '（轮回层级 1）出了别区的怪：' + JSON.stringify(v));
     for (const [id, v] of Object.entries(r.late)) assert(!v.eliteBomb, id + '：自爆怪（爆裂虫 / 霜囊蛭）做了精英：' + JSON.stringify(v));
-    assert(r.roster.weaver === r.roster.frostMobs && r.roster.lord === r.roster.abyssMobs, '首领召唤不是首领自己那一区的名册：' + JSON.stringify(r.roster));
+    assert(r.roster.weaver === r.roster.frostMobs && r.roster.lord === r.roster.abyssMobs && !/frostleech|cinderlizard/.test(r.roster.weaver + r.roster.lord), '首领召唤不是首领自己那一区的名册：' + JSON.stringify(r.roster));
     assert(r.roster.snuffer === 'waxthrall' && r.roster.golemNoBomb === 'husk,husk,brute,emberthrower', '余烛殿 / 去掉自爆的名册不对：' + JSON.stringify(r.roster));
-    assert(r.roster.weaverNoToad === 'drownbone,drownbone,drownbone,drownbone,spitter,spitter,frostleech', 'summon: false 的种类还在召唤名册里：' + JSON.stringify(r.roster));
+    assert(r.roster.weaverNoToad === 'drownbone,drownbone,drownbone,drownbone,spitter,spitter', 'summon: false 的种类还在召唤名册里：' + JSON.stringify(r.roster));
     assert(r.king === '晶背蛮王', '晶背巨躯王没改名：' + r.king);
     const w = r.wait;
     assert(w.asleep.lookWait && !w.asleep.vis && !w.asleep.awake, '借外观等包的怪睡着时还在画：' + JSON.stringify(w));

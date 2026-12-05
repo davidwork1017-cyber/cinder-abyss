@@ -2889,13 +2889,13 @@
     shadeflame: { name: '影焰鬼', hp: 26, dmg: 10, speed: 4.4, r: 0.55, range: 12, windup: 0.45, cd: 2.6, xp: 1.5, ai: 'blink', mass: 0.8, poise: 90, h: 2.3, as: 'phaser' },
     // 烛奴（余烛殿）：一身化蜡的驼背人形，肩上插着点着的蜡烛；熄烛者召来的就是它；数值照抄游魂（原来召的是游魂）
     waxthrall: { name: '烛奴', hp: 30, dmg: 7, speed: 5.0, r: 0.55, range: 1.7, windup: 0.35, cd: 1.1, xp: 1, ai: 'melee', mass: 1, poise: 100, h: 1.85, as: 'husk' },
-    // 第 2 车（region-roster）：四种都是加进区域名册的新怪，不顶替谁，所以没有 as
+    // 第 2 车（region-roster）：四种都是加进区域名册的新怪，不顶替谁，所以没有 as；新的自爆 / 重型 / 冲锋不进首领召唤池（summon: false，第 1 部分第 5 节）
     // 霜囊蛭（霜骨沼泽的自爆怪）：背上鼓着冰泡的泥褐水蛭；数值照抄爆裂虫
-    frostleech: { name: '霜囊蛭', hp: 15, dmg: 20, speed: 7.2, r: 0.5, range: 2.2, windup: 0.7, cd: 9, xp: 0.9, ai: 'bomb', mass: 0.8, poise: 80, heavy: true, h: 0.8 },
+    frostleech: { name: '霜囊蛭', hp: 15, dmg: 20, speed: 7.2, r: 0.5, range: 2.2, windup: 0.7, cd: 9, xp: 0.9, ai: 'bomb', mass: 0.8, poise: 80, heavy: true, h: 0.8, summon: false },
     // 铜犀（雷鸣遗迹的冲锋怪）：方块状的四足铜机关，背上一圈线圈；数值照抄陨角兽
-    bronzeram: { name: '铜犀', hp: 70, dmg: 16, speed: 4.2, r: 0.85, range: 10, windup: 0.8, cd: 3.6, xp: 2.0, ai: 'charge', mass: 1.8, poise: 130, heavy: true, h: 1.8 },
+    bronzeram: { name: '铜犀', hp: 70, dmg: 16, speed: 4.2, r: 0.85, range: 10, windup: 0.8, cd: 3.6, xp: 2.0, ai: 'charge', mass: 1.8, poise: 130, heavy: true, h: 1.8, summon: false },
     // 黑曜蜥（烬渊深处的重型）：又低又宽的大蜥蜴，甲缝里透着火光；烬渊原来没有重型，用轻一档的数值（陨角兽那一档）、巨躯的砸地
-    cinderlizard: { name: '黑曜蜥', hp: 70, dmg: 15, speed: 3.4, r: 0.95, range: 2.4, windup: 0.85, cd: 2.4, xp: 2.0, ai: 'slam', mass: 2.0, poise: 130, sturdy: true, heavy: true, big: true, h: 1.1 },
+    cinderlizard: { name: '黑曜蜥', hp: 70, dmg: 15, speed: 3.4, r: 0.95, range: 2.4, windup: 0.85, cd: 2.4, xp: 2.0, ai: 'slam', mass: 2.0, poise: 130, sturdy: true, heavy: true, big: true, h: 1.1, summon: false },
     // 琉璃螳（坠星裂谷的成群近战）：半直立的螳螂，两只捕捉足折在胸前；数值照抄游魂
     glassmantis: { name: '琉璃螳', hp: 30, dmg: 7, speed: 5.0, r: 0.55, range: 1.7, windup: 0.35, cd: 1.1, xp: 1, ai: 'melee', mass: 1, poise: 100, h: 1.8 },
     abyssguard: { name: '渊铠卫', hp: 40, dmg: 10, speed: 3.8, r: 0.6, range: 2.0, windup: 0.55, cd: 1.5, xp: 1.5, ai: 'melee', mass: 1.5, poise: 120, h: 2.4 },
