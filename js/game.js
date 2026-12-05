@@ -13047,7 +13047,7 @@
   const TOTEM_DEF = { name: G.T('誓灰图腾'), hp: 0, dmg: 0, speed: 0, r: 0.5, range: 0, windup: 1, cd: 99, xp: 0.3, ai: 'still', mass: 99, poise: 0, h: 2.1, sturdy: true };
   const SHARD_DEF = { name: G.T('烬晶'), hp: 0, dmg: 0, speed: 0, r: 0.55, range: 0, windup: 1, cd: 99, xp: 0.5, ai: 'still', mass: 99, poise: 0, h: 1.9, sturdy: true };
   const LIGHT = (mobs) => {
-    const l = mobs.filter((t) => t !== 'brute' && t !== 'charger' && t !== 'bomber');
+    const l = mobs.filter((t) => !(G.MOBS[t] && G.MOBS[t].heavy));
     return l.length ? l : ['husk'];
   };
   function roomLevel(zone, room) {

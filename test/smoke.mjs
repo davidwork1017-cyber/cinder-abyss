@@ -1838,7 +1838,7 @@ async function mainBody() {
       return out;
     });
     assert(!r.errs.length, '播动作出错：' + r.errs.join(' / '));
-    assert(r.kinds.sort().join() === 'abyssguard,bronzesentry,drownbone,emberthrower,icetoad,lavaworm,stormhyena', '新怪的种类不对：' + r.kinds);
+    assert(r.kinds.sort().join() === 'abyssguard,bronzesentry,drownbone,emberthrower,icetoad,lavaworm,stoneguard,stormhyena', '新怪的种类不对：' + r.kinds);
     for (const k of r.kinds) {
       const b = r.boot[k], i = r.info[k], e = r.ents[k];
       const inBoot = r.bootKinds.includes(k), byZone = r.touchedKinds.includes(k);
@@ -1849,7 +1849,7 @@ async function mainBody() {
       // 区域重做（P2）：高 / 低档在建骨架时挑定（换画质不重建），前面进过这一区的步骤可能是在高档建的：按建骨架时的画质档对
       const rq = e.rq || r.q;
       assert(e.model === 'ai' + k + (rq === 'low' ? '_lo' : '_hi'), k + '：没有按画质用对的那一档：' + e.model + '（建骨架时画质 ' + rq + '，现在 ' + r.q + '）');
-      assert(['emberthrower', 'drownbone', 'abyssguard', 'bronzesentry'].indexOf(k) < 0 || e.std === 'std', k + '：骨骼不是标准名');
+      assert(['emberthrower', 'drownbone', 'abyssguard', 'bronzesentry', 'stoneguard'].indexOf(k) < 0 || e.std === 'std', k + '：骨骼不是标准名');
       assert(['windup', 'attack', 'broken', 'death'].every((c) => e.clips.includes(c)), k + '：动作不全：' + e.clips);
       assert(e.nan === 0, k + '：姿态里有 NaN');
       // 面数（含眼睛等附加零件）：高档 ≤ 3000 + 附件、低档 ≤ 2000 + 附件
@@ -26117,7 +26117,7 @@ async function mainBody() {
     });
     assert(r.bases.every((b) => b[2]), '小首领的本体应在雷鸣遗迹的怪物表里：' + JSON.stringify(r.bases));
     assert(Object.keys(r.seen).length === 3 && !r.bad.length, '三只小首领都应刷出来，本体 / 名字 / 精英对，击败掉落对：' + JSON.stringify(r));
-    assert(r.seen.storm_keeper.type === 'brute' && r.seen.storm_alpha.type === 'stormhyena' && r.seen.storm_captain.type === 'bronzesentry', '本体种类不对：' + JSON.stringify(r.seen));
+    assert(r.seen.storm_keeper.type === 'stoneguard' && r.seen.storm_alpha.type === 'stormhyena' && r.seen.storm_captain.type === 'bronzesentry', '本体种类不对：' + JSON.stringify(r.seen));
     assert(r.draws === 0 && r.restored && r.same === r.tried && r.tried > 0, '刷小首领不该取全局随机数，换一串全局随机数刷出来应一模一样：' + JSON.stringify(r));
     return Object.keys(r.seen).map((k) => r.seen[k].name + '（' + r.seen[k].type + ' ' + r.seen[k].lvl + ' 级）').join('、') + '；击败 ' + r.kills + ' 只';
   });
@@ -26231,8 +26231,8 @@ async function mainBody() {
     assert(r.list === r.feats && r.warned && r.hit, '玩家走近雷枢应先预警，到点打到雷线里的小怪：' + JSON.stringify(r));
     return '雷线 ' + r.len + ' m，预警后打到小怪';
   });
-  // p2-storm：雷鸣遗迹的怪按地貌配：雷鬣 / 铜壳哨兵 / 雷枢石卫（巨躯换名），没有爆裂虫 / 游魂 / 喷吐者；进雷鸣遗迹时新怪的模型包到了
-  await step('开放式地图：雷鸣遗迹的怪——雷鬣、铜壳哨兵、雷枢石卫（巨躯在这一区的叫法），没有爆裂虫 / 游魂 / 喷吐者；进区后新怪的模型包载好', async () => {
+  // p2-storm：雷鸣遗迹的怪按地貌配：雷鬣 / 铜壳哨兵 / 雷枢石卫（region-roster 起是自己的种 stoneguard，不再是巨躯换名），没有爆裂虫 / 游魂 / 喷吐者 / 巨躯；进雷鸣遗迹时新怪的模型包到了
+  await step('开放式地图：雷鸣遗迹的怪——雷鬣、铜壳哨兵、雷枢石卫（自己的模型），没有爆裂虫 / 游魂 / 喷吐者 / 巨躯；进区后新怪的模型包载好', async () => {
     const r = await ev(async () => {
       G.debug.hold(true);
       const W = G.world, S = G.state, out = {};
@@ -26246,18 +26246,18 @@ async function mainBody() {
         out.names = names;
         out.mobs = G.ZONES[2].mobs.slice();
         const t0 = performance.now();
-        while (!(W.mobReady('stormhyena') && W.mobReady('bronzesentry')) && performance.now() - t0 < 60000) await new Promise((res) => setTimeout(res, 100));
-        out.ready = W.mobReady('stormhyena') && W.mobReady('bronzesentry');
+        while (!(W.mobReady('stormhyena') && W.mobReady('bronzesentry') && W.mobReady('stoneguard')) && performance.now() - t0 < 60000) await new Promise((res) => setTimeout(res, 100));
+        out.ready = W.mobReady('stormhyena') && W.mobReady('bronzesentry') && W.mobReady('stoneguard');
       } finally {
         G.debug.zoneSeed(null);
         G.enterZone(0, 0);
       }
       return out;
     });
-    assert(r.mobs.indexOf('bomber') < 0 && r.mobs.indexOf('husk') < 0 && r.mobs.indexOf('spitter') < 0, '雷鸣遗迹的怪物表里不该有爆裂虫 / 游魂 / 喷吐者：' + JSON.stringify(r.mobs));
-    assert(r.kinds.stormhyena > 0 && r.kinds.bronzesentry > 0 && r.kinds.brute > 0 && Object.keys(r.kinds).every((k) => ['stormhyena', 'bronzesentry', 'brute'].indexOf(k) >= 0), '外廷里应刷雷鬣 / 铜壳哨兵 / 雷枢石卫：' + JSON.stringify(r.kinds));
-    assert(r.names.brute === '雷枢石卫' && r.names.stormhyena === '雷鬣' && r.names.bronzesentry === '铜壳哨兵', '名字不对：' + JSON.stringify(r.names));
-    assert(r.ready, '进雷鸣遗迹以后雷鬣 / 铜壳哨兵的模型包应载好：' + JSON.stringify(r));
+    assert(r.mobs.indexOf('bomber') < 0 && r.mobs.indexOf('husk') < 0 && r.mobs.indexOf('spitter') < 0 && r.mobs.indexOf('brute') < 0, '雷鸣遗迹的怪物表里不该有爆裂虫 / 游魂 / 喷吐者 / 巨躯：' + JSON.stringify(r.mobs));
+    assert(r.kinds.stormhyena > 0 && r.kinds.bronzesentry > 0 && r.kinds.stoneguard > 0 && Object.keys(r.kinds).every((k) => ['stormhyena', 'bronzesentry', 'stoneguard'].indexOf(k) >= 0), '外廷里应刷雷鬣 / 铜壳哨兵 / 雷枢石卫：' + JSON.stringify(r.kinds));
+    assert(r.names.stoneguard === '雷枢石卫' && r.names.stormhyena === '雷鬣' && r.names.bronzesentry === '铜壳哨兵', '名字不对：' + JSON.stringify(r.names));
+    assert(r.ready, '进雷鸣遗迹以后雷鬣 / 铜壳哨兵 / 雷枢石卫的模型包应载好：' + JSON.stringify(r));
     return Object.keys(r.kinds).map((k) => r.names[k] + ' ' + r.kinds[k]).join('，');
   });
 

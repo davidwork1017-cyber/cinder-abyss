@@ -1,0 +1,235 @@
+{
+ "_comment": "影焰鬼的 AI 生成外观（region-roster，sf01）的来源记录。源 GLB、概念图、发光遮罩都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/hero_rig.py 按 art/ai/enemy/sf01.json 生成 shadeflame.glb（高 / 中画质）和 shadeflame_lo.glb（低画质的减面版），骨骼集合同游魂（41 根，标准名），权重按区域渐变；两只余烬角和眼缝按 ai3d 的 glow_mask.png 发光；pack-assets 打进 js/assets/mob-shadeflame.js（aishadeflame_hi / aishadeflame_lo，进烬渊深处时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。",
+ "source": {
+  "name": "enemy-shadeflame-01",
+  "file": "models/enemy-shadeflame-01/model.glb",
+  "sha256": "36aa52485f1381ceb09ba7f744851018143cdb8a2a28b5b0ea6555140124671c",
+  "committed": false,
+  "concept_image": {
+   "file": "models/enemy-shadeflame-01/concept.png",
+   "sha256": "33f1cad7a7eac6d7af9e986e6665fc519cd0a459035924d37f154e25d57d1957",
+   "committed": false,
+   "use": "没有用（只用源 GLB 的反照率）"
+  }
+ },
+ "glow_masks": [
+  {
+   "file": "models/enemy-shadeflame-01/glow_mask.png",
+   "sha256": "8a9ec0f935f3a0918942024847a28b899cbcae4b5507c5f9d7adb8a5c6789dae",
+   "committed": false,
+   "use": "发光面：面上采样点在遮罩里的平均值 ≥ 0.5"
+  }
+ ],
+ "generation": {
+  "prompt": "full body, standing straight, A-pose, arms held clearly away from the body (about 30-45 degrees), open hands, legs straight and slightly apart, facing the viewer, not crouching, not in a fighting stance, a tall lean shadow stalker with adult humanoid proportions, long thin arms and long clawed fingers, a body wrapped tightly in layered strips of smoky charcoal-purple cloth (mid-tone, not black) with short frayed ends at the wrists and the waist, a smooth faceless dark-grey head with two thin glowing ember-orange eye slits, two curved horn-like shapes of dark red-orange glowing ember sweeping backward from the top of the head, thin legs wrapped in cloth strips, bare clawed feet, no hood, no mask, no robe trailing on the ground, no weapon, single figure, symmetric, exactly two legs and no tail, nothing hanging below the knees, the cloth and skin a dusky lavender-grey and muted plum (clearly mid-tone, lighter than charcoal), plain white background, stylized low-poly toon game character, clean flat colour blocks, soft simple shading, matte, mid-tone colours (not black), original design, no text, no logos, no emblems, no effects, no sparks, no background",
+  "negative_prompt": null,
+  "seed": 3674,
+  "text_to_image": {
+   "model": "Z-Image Turbo",
+   "weights": [
+    "z_image_turbo_int8_convrot.safetensors",
+    "qwen_3_4b_fp8_mixed.safetensors",
+    "ae.safetensors"
+   ]
+  },
+  "image_to_3d": {
+   "model": "TRELLIS.2",
+   "weights": [
+    "birefnet.safetensors",
+    "dino_v3_L_naf_fp32.safetensors",
+    "moge_2_vitl_normal_fp16.safetensors",
+    "trellis_2_int8_convrot.safetensors",
+    "trellis_2_shape_vae_bf16.safetensors",
+    "trellis_2_texture_vae_bf16.safetensors"
+   ]
+  },
+  "target_faces": 60000,
+  "texture_size": 1024,
+  "comfyui_version": "0.43.0",
+  "generated_at": "2026-12-04T22:59:10-0800",
+  "comfyui": {
+   "repo": "https://github.com/Comfy-Org/ComfyUI",
+   "release": "v0.43.0 (windows portable, nvidia)",
+   "commit": "426f5eea52a7ece1dd599fff4cb6cd1f352ddd24",
+   "license": "GPL-3.0"
+  },
+  "nodes": "全部是 ComfyUI 内置节点（comfy_extras/nodes_trellis2.py、nodes_bg_removal.py、nodes_mesh_postprocess.py），没有自定义节点",
+  "nvdiffrast": "未安装、未使用",
+  "weight_sources": {
+   "birefnet.safetensors": {
+    "hf": "Comfy-Org/BiRefNet",
+    "rev": "884af709e9b795d89dafbf97f29c8d6a2386f5c6",
+    "base": "ZhengPeng7/BiRefNet",
+    "license": "MIT"
+   },
+   "dino_v3_L_naf_fp32.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "Meta DINOv3 ViT-L（Comfy-Org 转换）",
+    "license": "DINOv3 License (https://ai.meta.com/resources/models-and-libraries/dinov3-license/)"
+   },
+   "moge_2_vitl_normal_fp16.safetensors": {
+    "hf": "Comfy-Org/MoGe",
+    "rev": "1484985258ba7ef45c314144fcf0e90924ffbf44",
+    "base": "Ruicheng MoGe-2 ViT-L（normal 版）",
+    "license": "MIT"
+   },
+   "trellis_2_int8_convrot.safetensors": {
+    "hf": "Comfy-Org/TRELLIS.2",
+    "rev": "430a9d09b2416687018c8fe8edced2ad4858a439",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "trellis_2_shape_vae_bf16.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "trellis_2_texture_vae_bf16.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "z_image_turbo_int8_convrot.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Tongyi-MAI/Z-Image-Turbo",
+    "license": "Apache-2.0"
+   },
+   "qwen_3_4b_fp8_mixed.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Qwen3-4B (Z-Image Turbo 文本编码器)",
+    "license": "Apache-2.0"
+   },
+   "ae.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Z-Image Turbo VAE",
+    "license": "Apache-2.0"
+   }
+  }
+ },
+ "licences": {
+  "outputs": "组件的许可证都不限制生成物（见 cinder-ai-src/README.md 和 game-workspace notes/ai3d/licence-audit.md）；DINOv3 License 要求注明 Built with DINOv3",
+  "tools_only": "ComfyUI GPL-3.0、UniRig 内嵌的 michelangelo GPL-3.0 只在本地当工具跑，不随游戏分发"
+ },
+ "skinning": null,
+ "processing": {
+  "tool": "art/ai/hero_rig.py + art/ai/hero_fit.py + art/ai/glbw.py",
+  "blender": "5.2.4 LTS",
+  "numpy": "2.3.4",
+  "mode": "band",
+  "spec": {
+   "name": "sf01",
+   "source": {
+    "name": "enemy-shadeflame-01",
+    "file": "model.glb",
+    "sha256": "36aa52485f1381ceb09ba7f744851018143cdb8a2a28b5b0ea6555140124671c"
+   },
+   "rig": "husk",
+   "prefix": "shadeflame",
+   "mat": "AIMob",
+   "glow_mat": "AIGlow",
+   "mesh": "ai_shadeflame",
+   "lab": "cinder region-roster",
+   "tris": {
+    "hi": 2800,
+    "lo": 1900
+   },
+   "regions": {
+    "coat": false
+   },
+   "fist": false,
+   "pack": {
+    "weld": 8
+   },
+   "glow": [
+    {
+     "mask": "glow_mask.png"
+    }
+   ],
+   "weights": {
+    "mode": "band",
+    "strict": [
+     "clavicle_l",
+     "clavicle_r"
+    ]
+   },
+   "resemblance": "a generic tall lean faceless shadow stalker wrapped in lavender-grey cloth strips, long clawed fingers, two backward-swept glowing ember horns and thin ember eye slits. The prompt names no game or IP; no match seen to a known game design.",
+   "ship": {
+    "files": {
+     "hi": "shadeflame.glb",
+     "lo": "shadeflame_lo.glb"
+    },
+    "ids": [
+     "mob-shadeflame/aishadeflame_hi",
+     "mob-shadeflame/aishadeflame_lo"
+    ],
+    "provenance": "provenance.json",
+    "comment": "影焰鬼的 AI 生成外观（region-roster，sf01）的来源记录。源 GLB、概念图、发光遮罩都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/hero_rig.py 按 art/ai/enemy/sf01.json 生成 shadeflame.glb（高 / 中画质）和 shadeflame_lo.glb（低画质的减面版），骨骼集合同游魂（41 根，标准名），权重按区域渐变；两只余烬角和眼缝按 ai3d 的 glow_mask.png 发光；pack-assets 打进 js/assets/mob-shadeflame.js（aishadeflame_hi / aishadeflame_lo，进烬渊深处时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。"
+   }
+  },
+  "shape": null,
+  "fit": {
+   "height": 1.9,
+   "scale": 1.900321,
+   "offset": [
+    9e-05,
+    0.950534,
+    0.012135
+   ]
+  },
+  "decimate": {
+   "hi": {
+    "target": 2800,
+    "tris": 2800,
+    "ratio": 0.046668,
+    "source_tris": 59998
+   },
+   "lo": {
+    "target": 1900,
+    "tris": 1898,
+    "ratio": 0.031668,
+    "source_tris": 59998
+   }
+  },
+  "weights": {
+   "hi": {
+    "band": 1394,
+    "force": 0,
+    "mismatch": 0,
+    "kept": 0
+   },
+   "lo": {
+    "band": 943,
+    "force": 0,
+    "mismatch": 0,
+    "kept": 0
+   }
+  },
+  "coat": {
+   "hi": {
+    "faces": 0,
+    "split": 0
+   },
+   "lo": {
+    "faces": 0,
+    "split": 0
+   }
+  },
+  "fist": null
+ },
+ "outputs": {
+  "shadeflame.glb": "69006b6ca7628f17fcce583a0810bb5744fc547bd1e31194ab6b605fc76a9bca",
+  "shadeflame_lo.glb": "745e6edaee6273afc432055180c8c0263fd49820d44bf32c207087e35b5d3ac2"
+ },
+ "resemblance": "a generic tall lean faceless shadow stalker wrapped in lavender-grey cloth strips, long clawed fingers, two backward-swept glowing ember horns and thin ember eye slits. The prompt names no game or IP; no match seen to a known game design.",
+ "not_committed_note": "概念图 concept.png、源 GLB、UniRig 的权重 GLB 只在私有的 cinder-ai-src 里",
+ "ids": [
+  "mob-shadeflame/aishadeflame_hi",
+  "mob-shadeflame/aishadeflame_lo"
+ ]
+}

@@ -287,7 +287,7 @@ npm run build:art && git status --short assets/ca js/assets   # 没有输出 = �
 
 | 种 | 工具 | 骨架 / 权重 | 备注 |
 | --- | --- | --- | --- |
-| 余烬投手 `e03`、溺骨者 `d01`、渊铠卫 `a03` | `art/ai/hero_rig.py` | 游魂的 41 根标准骨骼（`hero_fit.py` 拟合，骨架文本交给 Windows 那边跑 UniRig，蒙的是原始源网格），hybrid 权重 | `parts`：背篓 / 塔盾按包围盒切下来，整块绑 `spine_03` / `hand_r`，单独减面（`remesh` = 先加厚再按体素重建）；`shape.inflate`：沿法线鼓胀；`arm_radius`：拟合手臂时不看挂在手臂上的水草和宽袖；`glow`：发光面单独一个图元 `AIGlow` |
+| 余烬投手 `e03`、溺骨者 `d01`、渊铠卫 `a03`、雷枢石卫 `sg01`（region-roster；石块身子用纯区域渐变权重 `weights.mode = band`，不要 UniRig） | `art/ai/hero_rig.py` | 游魂的 41 根标准骨骼（`hero_fit.py` 拟合，骨架文本交给 Windows 那边跑 UniRig，蒙的是原始源网格），hybrid 权重 | `parts`：背篓 / 塔盾按包围盒切下来，整块绑 `spine_03` / `hand_r`，单独减面（`remesh` = 先加厚再按体素重建）；`shape.inflate`：沿法线鼓胀；`arm_radius`：拟合手臂时不看挂在手臂上的水草和宽袖；`glow`：发光面单独一个图元 `AIGlow` |
 | 拾烬客 `npc/trader02`（trader-v2） | `art/ai/hero_rig.py` | 同上（41 根，拟合块和切件的包围盒取自 mini-anim 的拟合，骨架 sha256 096bd459…），hybrid 权重 | `parts`：弯杖连灯笼绑 `hand_r`、背包和铺盖卷绑 `spine_03`；弯杖的 `turn`（绕握处 rx / ry / rz，rz 是 trader-v2 加的）把杖转到游戏站姿下竖直：转角 = 右手从 A 字源姿态到游戏站姿的旋转的逆，作用在源姿态的杖轴上；`glow`：发光遮罩 + `val ≥ 0.6`（遮罩是框住整盏灯笼的方块，只让亮的玻璃面发光，灯框留本色）；游戏里身高 2.5 m（`AI_MOB.trader`，`npc: true` 不算新怪），双面材质 |
 | 铜壳哨兵 `s03` | `art/ai/prop_rig.py` | 刚性：底座 `pelvis`、炮塔 `spine_03`、两门炮 `upperarm_l / _r`、雷晶 `Head`，不用 UniRig | `turn`：炮绕炮根转到朝前；游戏端 `sentryRig` |
 | 冰壳蟾 `t02`、雷鬣 `h01`、熔岩蠕虫 `w02` | `art/ai/creature_rig.py` | 骨架写在配置里（单位化坐标，`snap` 贴到附近网格的中心；蠕虫的骨链沿身体中线按弧长放），权重按到骨段的距离、各骨骼只管 `mask` 里的那一块，不用 UniRig | 游戏端 `creatureRig`（关节和骨骼同名）+ 各自的程序化动作 |

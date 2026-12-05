@@ -47,7 +47,11 @@
     "abyssguard": {},
     "stormhyena": {},
     "icetoad": {},
-    "lavaworm": {}
+    "lavaworm": {},
+    "stoneguard": {},
+    "shadeflame": {},
+    "glasscrab": {},
+    "waxthrall": {}
   },
   "bosses": {
     "golem": {

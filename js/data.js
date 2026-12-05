@@ -2487,21 +2487,21 @@
       id: 'storm', name: '雷鸣遗迹', level: 9, elem: 'light', boss: 'warden',
       fog: 0x14131f, voidc: 0x0c0b14, path: 0x6a6480, rock: 0x3d3a52, accent: 0xffe45e, sky: 0xe0d8ff,
       // p2-storm：雷鸣遗迹的怪按地貌配（机关 / 带电的兽）：雷鬣、铜壳哨兵（monsters-ai 的新模型，进区时按需载 mob-<种> 包）、雷枢石卫（巨躯换名）。爆裂虫只留在灰烬荒原
-      mobs: ['stormhyena', 'stormhyena', 'brute', 'bronzesentry', 'bronzesentry'], mobName: { brute: '雷枢石卫' }, desc: '老机关还在转，雷没停过。',
+      mobs: ['stormhyena', 'stormhyena', 'stoneguard', 'bronzesentry', 'bronzesentry'], desc: '老机关还在转，雷没停过。',
     },
     {
       // zones-integrate：配色改成 zones-abyss 定的炭灰紫底子（原 fog 0x1a0c10、voidc 0x0f0709、path 0x6e4a4a、rock 0x3f2a2c、accent 0xff3a4a，太红太饱和），红橙只做点缀
       id: 'abyss', name: '烬渊深处', level: 13, elem: 'fire', boss: 'lord',
       fog: 0x18121e, voidc: 0x0c0810, path: 0x57525c, rock: 0x48424f, accent: 0xff6a2a, sky: 0xffb0a0,
       // p2-abyss：烬渊的怪按地貌配（深火与影）：渊铠卫、熔岩蠕虫（monsters-ai 的新模型，进区时按需载包）、影焰鬼（隙影换叫法、换配色：mobPal，见 world.js 的 MOB_PALS）
-      mobs: ['abyssguard', 'abyssguard', 'lavaworm', 'phaser'], mobName: { phaser: '影焰鬼' }, mobPal: { phaser: 'ember' }, desc: '灰烬从这里来。',
+      mobs: ['abyssguard', 'abyssguard', 'lavaworm', 'shadeflame'], desc: '灰烬从这里来。',
     },
     {
       // 第五区：烬渊之下，天穹裂开、星骸坠落的谷地。地面是墨绿的熔融琉璃，裂纹里流着星辉
       id: 'rift', name: '坠星裂谷', level: 17, elem: 'light', boss: 'behemoth',
       fog: 0x0a1613, voidc: 0x050c0a, path: 0x44685a, rock: 0x263a35, accent: 0x6effc8, sky: 0xc4ffe6,
       // p2-rift：裂谷的怪按地貌配（星辉 / 水晶）：隙影、陨角兽，加上晶背巨躯（巨躯换叫法、换成水晶背的琉璃配色：mobPal，见 world.js 的 MOB_PALS）。游魂、喷吐者不留在这一区
-      mobs: ['phaser', 'charger', 'brute', 'phaser', 'charger'], mobName: { brute: '晶背巨躯' }, mobPal: { brute: 'crystal' }, desc: '天裂了，星星往下掉。',
+      mobs: ['phaser', 'charger', 'glasscrab', 'phaser', 'charger'], desc: '天裂了，星星往下掉。',
     },
   ];
   // ---------- 开放式地图（js/openmap.js）的每区配置 ----------
@@ -2729,7 +2729,7 @@
     },
     // 雷鸣遗迹（p2-storm）
     storm_keeper: {
-      name: '守枢人', base: 'brute', lv: 1, title: 'chain', size: 1.25, hp: 0.8, dmg: 0.75, poise: 1.6, xpW: 6, model: 'mini_storm_keeper',
+      name: '守枢人', base: 'stoneguard', lv: 1, title: 'chain', size: 1.25, hp: 0.8, dmg: 0.75, poise: 1.6, xpW: 6, model: 'mini_storm_keeper',
       slam: { every: 5.5, r: 3.2, warn: 1.1, dmg: 1.3, on: 'self', off: 2.2, reach: 7 },
       combo: { at: [0.4], n: 3, r: 2.4, warn: 1.0, gap: 0.35, step: 2.8, dmg: 0.9 },
       rew: { rare: 1, cur: 1 }, line: '甩钩链把人拽到跟前，隔一会儿砸地；四成血连砸三下。',
@@ -2754,7 +2754,7 @@
       rew: { rare: 1, cur: 1 }, line: '举盾砸地，走过的地方留火；半血放一圈火，三成血连砸三下。',
     },
     abyss_flame: {
-      name: '影焰祭', base: 'phaser', lv: 1, title: 'mirror', size: 1.3, hp: 4.3, dmg: 0.7, poise: 2.05, model: 'mini_abyss_flame', xpW: 6,
+      name: '影焰祭', base: 'shadeflame', lv: 1, title: 'mirror', size: 1.3, hp: 4.3, dmg: 0.7, poise: 2.05, model: 'mini_abyss_flame', xpW: 6,
       slam: { every: 6, r: 2.6, warn: 1.2, dmg: 1.2, on: 'target', reach: 14 },
       combo: { at: [0.45], n: 3, r: 2.2, warn: 1.1, gap: 0.4, step: 2.5, dmg: 0.8 },
       rew: { rare: 1, cur: 1 }, line: '闪身放火弹，往人脚下落火；六成、三成血时各分出一个残影。',
@@ -2780,7 +2780,7 @@
       rew: { rare: 1, cur: 1 }, line: '闪身换位，往人脚下落星；六成、三成血时各分出一个残影。',
     },
     rift_king: {
-      name: '晶背蛮王', base: 'brute', lv: 1, title: null, size: 1.25, hp: 0.92, dmg: 0.62, poise: 2, xpW: 6, model: 'mini_rift_king',
+      name: '晶背蛮王', base: 'glasscrab', lv: 1, title: null, size: 1.25, hp: 0.92, dmg: 0.62, poise: 2, xpW: 6, model: 'mini_rift_king',
       slam: { every: 5.5, r: 3.2, warn: 1.1, dmg: 1.0, on: 'self', off: 2.2, reach: 7 },
       combo: { at: [0.7, 0.4], n: 3, r: 2.4, warn: 1.1, gap: 0.4, step: 2.8, dmg: 0.7 },
       rew: { rare: 1, cur: 1 }, line: '隔一会儿砸地；七成、四成血各连砸三下。',
@@ -2829,7 +2829,7 @@
   G.PINNACLE = {
     id: 'crown', name: '余烛殿', level: 17, elem: 'fire', boss: 'snuffer', pin: true,
     fog: 0x18121e, voidc: 0x0c0810, path: 0x57525c, rock: 0x48424f, accent: 0xffb24a, sky: 0xffd8a0,
-    mobs: ['husk'], desc: '殿里四只火盆还亮着。',
+    mobs: ['waxthrall'], desc: '殿里四只火盆还亮着。',
   };
   // 两个待拍板的默认值（设计稿 §13 第 2 条）：魂灯 3 盏，失败退还 2 个烛芯。改这两行即可
   G.PIN_LIVES = 3;
@@ -2863,15 +2863,15 @@
     // mass：体重，击退距离按它折算；poise：做成精英时的架势上限（普通小怪没有架势条）；
     // sturdy：皮糙肉厚，重击也打断不了它的起手（只能躲）
     husk: { name: '游魂', hp: 30, dmg: 7, speed: 5.0, r: 0.55, range: 1.7, windup: 0.35, cd: 1.1, xp: 1, ai: 'melee', mass: 1, poise: 100 },
-    brute: { name: '巨躯', hp: 100, dmg: 17, speed: 3.1, r: 0.95, range: 2.6, windup: 0.85, cd: 2.2, xp: 2.6, ai: 'slam', mass: 2.2, poise: 140, sturdy: true },
+    brute: { name: '巨躯', hp: 100, dmg: 17, speed: 3.1, r: 0.95, range: 2.6, windup: 0.85, cd: 2.2, xp: 2.6, ai: 'slam', mass: 2.2, poise: 140, sturdy: true, heavy: true, big: true },
     spitter: { name: '喷吐者', hp: 24, dmg: 9, speed: 4.2, r: 0.55, range: 13, windup: 0.45, cd: 2.2, xp: 1.3, ai: 'ranged', mass: 0.9, poise: 90, h: 0.9 },
-    bomber: { name: '爆裂虫', hp: 15, dmg: 20, speed: 7.2, r: 0.5, range: 2.2, windup: 0.7, cd: 9, xp: 0.9, ai: 'bomb', mass: 0.8, poise: 80 },
+    bomber: { name: '爆裂虫', hp: 15, dmg: 20, speed: 7.2, r: 0.5, range: 2.2, windup: 0.7, cd: 9, xp: 0.9, ai: 'bomb', mass: 0.8, poise: 80, heavy: true },
     // h：模型高度（血条 / 飘字 / 受击特效的位置），不写时 2（巨躯 2.8）；喷吐者是一只矮蜘蛛
     // 坠星裂谷的两种新怪
     // 隙影：保持距离放单发电弹；隔几秒会闪到玩家侧面（落点先亮预警环），现身后补一轮三连扇射；被贴脸也是闪走而不是后撤
     phaser: { name: '隙影', hp: 26, dmg: 10, speed: 4.4, r: 0.55, range: 12, windup: 0.45, cd: 2.6, xp: 1.5, ai: 'blink', mass: 0.8, poise: 90, h: 2.3 },
     // 陨角兽：中距离刨地蓄力（地上亮一条冲锋道），然后沿直线猛冲；撞墙会晕一下。贴身时用角顶
-    charger: { name: '陨角兽', hp: 70, dmg: 16, speed: 4.2, r: 0.85, range: 10, windup: 0.8, cd: 3.6, xp: 2.0, ai: 'charge', mass: 1.8, poise: 130, h: 2.2 },
+    charger: { name: '陨角兽', hp: 70, dmg: 16, speed: 4.2, r: 0.85, range: 10, windup: 0.8, cd: 3.6, xp: 2.0, ai: 'charge', mass: 1.8, poise: 130, h: 2.2, heavy: true },
     // 区域重做的新怪（monsters-ai，AI 生成的外观；模型按需加载，见 world.js 的 AI_MOB）。行动都用现有的 AI 类型
     // 余烬投手（灰烬荒原）：远程，往人脚下扔余烬，和喷吐者同一档
     emberthrower: { name: '余烬投手', hp: 24, dmg: 10, speed: 4.0, r: 0.5, range: 12, windup: 0.5, cd: 2.4, xp: 1.3, ai: 'ranged', mass: 0.8, poise: 90, h: 1.7 },
@@ -2880,6 +2880,15 @@
     // 渊铠卫（烬渊深处）：近战，举盾砸人，慢而重
     // 铜壳哨兵（雷鸣遗迹）：不会走的机关，从雷晶上打电弹；皮厚、推不动
     bronzesentry: { name: '铜壳哨兵', hp: 30, dmg: 11, speed: 0, r: 0.75, range: 13, windup: 0.6, cd: 2.6, xp: 1.4, ai: 'ranged', mass: 4, poise: 130, h: 1.9 },
+    // 雷枢石卫（雷鸣遗迹的重型，region-roster）：石块垒的人形机关，胸口一颗雷晶；数值逐项照抄巨躯（它顶替的就是雷鸣的巨躯），加人 / 窄路规则也一样
+    // heavy：一下伤害大，怪群加人时多出来的成员不放；big：体型大，窄路上的小群（noBrute）不放
+    stoneguard: { name: '雷枢石卫', hp: 100, dmg: 17, speed: 3.1, r: 0.95, range: 2.6, windup: 0.85, cd: 2.2, xp: 2.6, ai: 'slam', mass: 2.2, poise: 140, sturdy: true, heavy: true, big: true, h: 2.6, as: 'brute' },
+    // 晶壳巨蟹（坠星裂谷的重型）：墨绿琉璃壳、背上长着冰青晶簇的大蟹；数值照抄巨躯（顶替裂谷原来换配色的巨躯）
+    glasscrab: { name: '晶壳巨蟹', hp: 100, dmg: 17, speed: 3.1, r: 0.95, range: 2.6, windup: 0.85, cd: 2.2, xp: 2.6, ai: 'slam', mass: 2.2, poise: 140, sturdy: true, heavy: true, big: true, h: 1.6, as: 'brute' },
+    // 影焰鬼（烬渊深处的远程）：裹着布条的瘦高影子、两只余烬角；数值照抄隙影（顶替烬渊原来换配色的隙影）
+    shadeflame: { name: '影焰鬼', hp: 26, dmg: 10, speed: 4.4, r: 0.55, range: 12, windup: 0.45, cd: 2.6, xp: 1.5, ai: 'blink', mass: 0.8, poise: 90, h: 2.3, as: 'phaser' },
+    // 烛奴（余烛殿）：一身化蜡的驼背人形，肩上插着点着的蜡烛；熄烛者召来的就是它；数值照抄游魂（原来召的是游魂）
+    waxthrall: { name: '烛奴', hp: 30, dmg: 7, speed: 5.0, r: 0.55, range: 1.7, windup: 0.35, cd: 1.1, xp: 1, ai: 'melee', mass: 1, poise: 100, h: 1.85, as: 'husk' },
     abyssguard: { name: '渊铠卫', hp: 40, dmg: 10, speed: 3.8, r: 0.6, range: 2.0, windup: 0.55, cd: 1.5, xp: 1.5, ai: 'melee', mass: 1.5, poise: 120, h: 2.4 },
     // 雷鬣（雷鸣遗迹）：近战，成群扑咬，快而脆
     stormhyena: { name: '雷鬣', hp: 22, dmg: 6, speed: 6.0, r: 0.65, range: 1.9, windup: 0.3, cd: 1.0, xp: 0.9, ai: 'melee', mass: 0.9, poise: 90, h: 1.5 },
@@ -3101,7 +3110,7 @@
   // 游荡者：本区最结实的那种怪（按 types 的顺序在区域怪物表里找），体型 × size，生命 = 精英 × hp，伤害 × dmg（同精英），架势 = 精英 × poise，
   // 经验权重 xpW（精英是 3），巡逻速度 × speed。名字「称号·名」，名从 names 里取两个字拼
   G.WANDERER = {
-    types: ['brute', 'charger', 'husk'], size: 1.4, hp: 1.6, dmg: 1.3, poise: 1.5, xpW: 4, speed: 0.6,
+    types: ['brute', 'stoneguard', 'glasscrab', 'charger', 'husk'], size: 1.4, hp: 1.6, dmg: 1.3, poise: 1.5, xpW: 4, speed: 0.6,
     names: '戈烬岚朔砾霾溟烛骸刃翳殁苍蚀魇棘', // 名字的单字表：英文不整表换，按同样的下标取 rules.wanderer 的音节（G.wandererName）
     titles: {
       // 拖链者：每 every 秒甩一次钩链（长 len、宽 w 的长条预警 warn 秒），打中把玩家往它那边拽 pull 米（拽到 sdAt < stop 就停），附带 dmg 倍伤害

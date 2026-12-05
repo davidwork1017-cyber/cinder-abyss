@@ -1,0 +1,402 @@
+{
+ "name": "gc01",
+ "source": {
+  "name": "enemy-glasscrab-01",
+  "file": "model.glb",
+  "sha256": "4a1c1006ad29fd94183d68be1323309619742c4c3f5ccfe4c43810cd76107753"
+ },
+ "mat": "AIMob",
+ "glow_mat": "AIGlow",
+ "mesh": "ai_glasscrab",
+ "lab": "cinder region-roster",
+ "height": 1.5,
+ "yaw": 0,
+ "tris": {
+  "hi": 2800,
+  "lo": 1900
+ },
+ "bones": [
+  [
+   "origin",
+   null,
+   [
+    0,
+    0,
+    0
+   ],
+   {
+    "mask": [
+     [
+      9,
+      9,
+      9,
+      9,
+      9,
+      9
+     ]
+    ]
+   }
+  ],
+  [
+   "pelvis",
+   "origin",
+   [
+    0,
+    0.32,
+    0
+   ]
+  ],
+  [
+   "spine_03",
+   "pelvis",
+   [
+    0,
+    0.62,
+    0.0
+   ],
+   {
+    "mask": [
+     [
+      -0.45,
+      0.45,
+      0.64,
+      1.01,
+      -0.45,
+      0.45
+     ]
+    ],
+    "tail": [
+     0,
+     0.95,
+     0.0
+    ]
+   }
+  ],
+  [
+   "leg1_l",
+   "pelvis",
+   [
+    0.3,
+    0.32,
+    0.18
+   ],
+   {
+    "mask": [
+     [
+      0.42,
+      0.63,
+      0,
+      0.6,
+      0.02,
+      0.42
+     ],
+     [
+      0.28,
+      0.42,
+      0,
+      0.4,
+      0.1,
+      0.42
+     ]
+    ]
+   }
+  ],
+  [
+   "leg1_l_k",
+   "leg1_l",
+   [
+    0.46,
+    0.25,
+    0.26
+   ],
+   {
+    "mask": [
+     [
+      0.43,
+      0.63,
+      0,
+      0.45,
+      0.1,
+      0.42
+     ]
+    ],
+    "snap": 0.06,
+    "tail": [
+     0.5,
+     0.0,
+     0.24
+    ]
+   }
+  ],
+  [
+   "leg2_l",
+   "pelvis",
+   [
+    0.14,
+    0.22,
+    0.16
+   ],
+   {
+    "mask": [
+     [
+      0.13,
+      0.3,
+      0,
+      0.28,
+      0.12,
+      0.36
+     ]
+    ]
+   }
+  ],
+  [
+   "leg2_l_k",
+   "leg2_l",
+   [
+    0.21,
+    0.14,
+    0.24
+   ],
+   {
+    "mask": [
+     [
+      0.17,
+      0.3,
+      0,
+      0.15,
+      0.17,
+      0.33
+     ]
+    ],
+    "snap": 0.06,
+    "tail": [
+     0.23,
+     0.0,
+     0.24
+    ]
+   }
+  ],
+  [
+   "leg3_l",
+   "pelvis",
+   [
+    0.15,
+    0.22,
+    -0.16
+   ],
+   {
+    "mask": [
+     [
+      0.13,
+      0.34,
+      0,
+      0.28,
+      -0.34,
+      -0.12
+     ]
+    ]
+   }
+  ],
+  [
+   "leg3_l_k",
+   "leg3_l",
+   [
+    0.23,
+    0.14,
+    -0.24
+   ],
+   {
+    "mask": [
+     [
+      0.18,
+      0.34,
+      0,
+      0.15,
+      -0.33,
+      -0.18
+     ]
+    ],
+    "snap": 0.06,
+    "tail": [
+     0.25,
+     0.0,
+     -0.26
+    ]
+   }
+  ],
+  [
+   "leg1_r",
+   "pelvis",
+   [
+    -0.3,
+    0.32,
+    0.18
+   ],
+   {
+    "mask": [
+     [
+      -0.63,
+      -0.42,
+      0,
+      0.6,
+      0.02,
+      0.42
+     ],
+     [
+      -0.42,
+      -0.28,
+      0,
+      0.4,
+      0.1,
+      0.42
+     ]
+    ]
+   }
+  ],
+  [
+   "leg1_r_k",
+   "leg1_r",
+   [
+    -0.46,
+    0.25,
+    0.26
+   ],
+   {
+    "mask": [
+     [
+      -0.63,
+      -0.43,
+      0,
+      0.45,
+      0.1,
+      0.42
+     ]
+    ],
+    "snap": 0.06,
+    "tail": [
+     -0.5,
+     0.0,
+     0.24
+    ]
+   }
+  ],
+  [
+   "leg2_r",
+   "pelvis",
+   [
+    -0.14,
+    0.22,
+    0.16
+   ],
+   {
+    "mask": [
+     [
+      -0.3,
+      -0.13,
+      0,
+      0.28,
+      0.12,
+      0.36
+     ]
+    ]
+   }
+  ],
+  [
+   "leg2_r_k",
+   "leg2_r",
+   [
+    -0.21,
+    0.14,
+    0.24
+   ],
+   {
+    "mask": [
+     [
+      -0.3,
+      -0.17,
+      0,
+      0.15,
+      0.17,
+      0.33
+     ]
+    ],
+    "snap": 0.06,
+    "tail": [
+     -0.23,
+     0.0,
+     0.24
+    ]
+   }
+  ],
+  [
+   "leg3_r",
+   "pelvis",
+   [
+    -0.15,
+    0.22,
+    -0.16
+   ],
+   {
+    "mask": [
+     [
+      -0.34,
+      -0.13,
+      0,
+      0.28,
+      -0.34,
+      -0.12
+     ]
+    ]
+   }
+  ],
+  [
+   "leg3_r_k",
+   "leg3_r",
+   [
+    -0.23,
+    0.14,
+    -0.24
+   ],
+   {
+    "mask": [
+     [
+      -0.34,
+      -0.18,
+      0,
+      0.15,
+      -0.33,
+      -0.18
+     ]
+    ],
+    "snap": 0.06,
+    "tail": [
+     -0.25,
+     0.0,
+     -0.26
+    ]
+   }
+  ]
+ ],
+ "skin": {
+  "power": 4,
+  "top": 3
+ },
+ "glow": [
+  {
+   "mask": "glow_mask.png"
+  }
+ ],
+ "resemblance": "a generic wide crab-like creature with a dark green glass shell, pale cyan crystals growing from the top, two large pincers and four walking legs (a generic giant-crab design, not a specific character). The prompt names no game or IP; no match seen to a known game creature design, colours or emblems.",
+ "ship": {
+  "files": {
+   "hi": "glasscrab.glb",
+   "lo": "glasscrab_lo.glb"
+  },
+  "ids": [
+   "mob-glasscrab/aiglasscrab_hi",
+   "mob-glasscrab/aiglasscrab_lo"
+  ],
+  "provenance": "provenance.json",
+  "comment": "晶壳巨蟹的 AI 生成外观（region-roster，gc01）的来源记录。源 GLB、概念图、发光遮罩都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/creature_rig.py 按 art/ai/enemy/gc01.json 生成 glasscrab.glb（高 / 中画质）和 glasscrab_lo.glb（低画质），骨骼借沼母那一套：身子 pelvis、背上的晶簇 spine_03、两只大钳 leg1、四条腿 leg2 / leg3（各两节，_k），权重是脚本按到骨段的距离算的；六簇晶体按 ai3d 的 glow_mask.png 发光；pack-assets 打进 js/assets/mob-glasscrab.js（aiglasscrab_hi / aiglasscrab_lo，进坠星裂谷时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。"
+ }
+}

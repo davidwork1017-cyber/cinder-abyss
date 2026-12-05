@@ -1,0 +1,50 @@
+{
+ "name": "sg01",
+ "source": {
+  "name": "enemy-stoneguard-01",
+  "file": "model.glb",
+  "sha256": "40ec93f52f7aad57a8645df3f59d7d4ed5bc7adc4d208b92bf29e00820554a3c"
+ },
+ "rig": "husk",
+ "prefix": "stoneguard",
+ "mat": "AIMob",
+ "glow_mat": "AIGlow",
+ "mesh": "ai_stoneguard",
+ "lab": "cinder region-roster",
+ "tris": {
+  "hi": 2900,
+  "lo": 1950
+ },
+ "regions": {
+  "coat": false
+ },
+ "fist": false,
+ "pack": {
+  "weld": 8
+ },
+ "glow": [
+  {
+   "mask": "glow_mask.png"
+  }
+ ],
+ "weights": {
+  "mode": "band",
+  "strict": [
+   "clavicle_l",
+   "clavicle_r"
+  ]
+ },
+ "resemblance": "a generic tall stone-block guardian construct held together by riveted bronze bands, with a round blue crystal core in the chest and a narrow glowing eye slit. The prompt names no game or IP; no match seen to a known game design.",
+ "ship": {
+  "files": {
+   "hi": "stoneguard.glb",
+   "lo": "stoneguard_lo.glb"
+  },
+  "ids": [
+   "mob-stoneguard/aistoneguard_hi",
+   "mob-stoneguard/aistoneguard_lo"
+  ],
+  "provenance": "provenance.json",
+  "comment": "雷枢石卫的 AI 生成外观（region-roster，sg01）的来源记录。源 GLB、概念图、发光遮罩、UniRig 的权重 GLB 都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/hero_rig.py 按 art/ai/enemy/sg01.json 生成 stoneguard.glb（高 / 中画质）和 stoneguard_lo.glb（低画质的减面版），骨骼集合同游魂（41 根，标准名）；胸口的雷晶、眼缝和两道缝按 ai3d 的 glow_mask.png 发光；pack-assets 打进 js/assets/mob-stoneguard.js（aistoneguard_hi / aistoneguard_lo，进雷鸣遗迹时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。"
+ }
+}
