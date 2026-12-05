@@ -35184,7 +35184,7 @@
       // 元素异常值不为空（或刚触发）的也画：满血的怪被光环 / 异常灌着的时候也看得见进度
       const bu = e.bu;
       const buOn = !!bu && (bu.fire > 0.005 || bu.cold > 0.005 || bu.light > 0.005 || e.freeze > 0 || e.shockT > 0 || e.blastT > 0);
-      if (e.dead || (e.isBoss && !e.echo) || !e.awake || !(e.elite || e.echo || e.hp < e.maxHp || buOn)) continue; // echo：异兆「残影」不占首领血条，头顶画一条
+      if (e.dead || (e.isBoss && !e.echo) || e === G.barMini || !e.awake || !(e.elite || e.echo || e.hp < e.maxHp || buOn)) continue; // 顶上挂着条的小首领（G.barMini，ui.js）同首领不画；echo：异兆「残影」不占首领血条，头顶画一条
       if (gloomP && Math.hypot(e.x - G.player.x, e.z - G.player.z) > gloomP.tag) continue; // 渊印「幽晦」：远处的血条 / 名字不画
       const p = projTo(e.x, e.height * (e.elite ? 1.3 : 1) + 0.35, e.z);
       if (!p.ok || p.x < -40 || p.x > vw + 40 || p.y < -20 || p.y > vh + 20) continue;

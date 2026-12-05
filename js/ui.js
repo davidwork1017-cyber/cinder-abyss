@@ -665,6 +665,8 @@
     const b = bossUp ? b0 : G.miniBar ? G.miniBar() : null;
     const hb = hud.boss;
     const bossOn = !!b;
+    // 顶上挂着条的那只小首领：头顶的名字 / 血条（world.js）和准星名牌不再重复画（同首领）
+    G.barMini = !bossUp && b && b.mini ? b : null;
     if (bossOn !== hb.on) {
       hb.on = bossOn;
       hb.box.classList.toggle('on', bossOn);
@@ -8459,7 +8461,7 @@
     const p = wui.plate;
     if (slotDown(0) || slotDown(1) || slotDown(2) || slotDown(3) || slotDown(W_SLOT) || G.player.cast || G.player.exec) wui.busyAt = now;
     const mini = now - wui.busyAt < 900;
-    if (!e || e.isBoss || (e.elite && (mini || e.brokenT > 0))) {
+    if (!e || e.isBoss || e === G.barMini || (e.elite && (mini || e.brokenT > 0))) {
       if (wui.plateOn) {
         wui.plateOn = false;
         wui.plateSig = '';

@@ -25624,7 +25624,8 @@ async function mainBody() {
   await step('小首领血条（mini-presence）：交上手显示小一号的首领血条（名字 + 小首领 · 名号、架势条）；区域首领同时醒着时首领的条优先；两只时跟着最近挨打的；走远 / 睡回去 / 死了 / 换区都收起；条比首领的窄、矮', async () => {
     const bar = () => {
       const bx = document.getElementById('boss-box'), nm = document.getElementById('boss-name'), bt = nm.querySelector('.bt'), bn = nm.querySelector('.bn');
-      return { on: bx.classList.contains('on'), mini: bx.classList.contains('mini'), name: (bn || nm).textContent, tag: bt ? bt.textContent : '', w: bx.offsetWidth, barH: bx.querySelector('.boss-bar').offsetHeight, poise: bx.querySelector('.boss-poise').offsetHeight };
+      const bm = G.barMini ? (window.__mp || []).indexOf(G.barMini) : -1; // 挂着条的那只（头顶的名字 / 血条和准星名牌不再重复画）
+      return { on: bx.classList.contains('on'), mini: bx.classList.contains('mini'), name: (bn || nm).textContent, tag: bt ? bt.textContent : '', w: bx.offsetWidth, barH: bx.querySelector('.boss-bar').offsetHeight, poise: bx.querySelector('.boss-poise').offsetHeight, bm };
     };
     const look = async (want) => {
       await until((w) => document.getElementById('boss-box').classList.contains('on') === w, want, 10000).catch(() => {});
@@ -25753,7 +25754,8 @@ async function mainBody() {
     });
     const D = r.def;
     assert(r.engaged.on && r.engaged.mini && r.engaged.name === D.name && /小首领/.test(r.engaged.tag) && (!D.title || r.engaged.tag.indexOf(D.title) >= 0) && (!D.poise || r.engaged.poise > 0), '交上手应显示小一号的首领血条（名字 + 小首领 · 名号、架势条）：' + JSON.stringify({ bar: r.engaged, def: D }));
-    assert(r.boss.on && !r.boss.mini && r.boss.name === r.bossName, '区域首领同时醒着时应显示首领的条：' + JSON.stringify({ bar: r.boss, want: r.bossName }));
+    assert(r.engaged.bm === 0, '挂着条的小首领应记在 G.barMini（头顶的名字 / 血条不再重复画）：' + JSON.stringify(r.engaged));
+    assert(r.boss.on && !r.boss.mini && r.boss.name === r.bossName && r.boss.bm === -1, '区域首领同时醒着时应显示首领的条：' + JSON.stringify({ bar: r.boss, want: r.bossName }));
     assert(r.engaged.w < r.boss.w && r.engaged.barH < r.boss.barH, '小首领的条应比首领的窄、矮：' + JSON.stringify({ mini: r.engaged, boss: r.boss }));
     assert(r.back.on && r.back.mini && r.back.name === D.name, '首领没了以后应回到小首领的条：' + JSON.stringify(r.back));
     if (D.n >= 2) assert(r.second.name !== D.name && r.hurt.name === D.name, '两只交上手时应显示最近交上手 / 挨打的那只：' + JSON.stringify({ second: r.second, hurt: r.hurt }));
