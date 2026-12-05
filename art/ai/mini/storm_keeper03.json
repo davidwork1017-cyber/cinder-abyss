@@ -83,6 +83,27 @@
    "mob-mini_storm_keeper/aimini_storm_keeper_lo"
   ],
   "provenance": "provenance.json",
-  "comment": "小首领守枢人的 AI 生成外观（mini-anim，storm_keeper03）的来源记录。源 GLB、概念图、发光遮罩都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/hero_rig.py 按 art/ai/mini/storm_keeper03.json 生成 mini_storm_keeper.glb（高 / 中画质）和 mini_storm_keeper_lo.glb（低画质的减面版），骨骼集合同游魂（41 根，标准名），权重取 UniRig 算的蒙皮（hybrid，按标准骨骼名对上；锁骨只认 UniRig 的）；钩子连铁链整件跟着左手（hand_l）；胸口的蓝色圆口按 ai3d 的 glow_mask.png 发光；pack-assets 打进 js/assets/mob-mini_storm_keeper.js（aimini_storm_keeper_hi / aimini_storm_keeper_lo，进雷鸣遗迹时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。"
+  "comment": "小首领守枢人的 AI 生成外观（mini-anim，storm_keeper03）的来源记录。源 GLB、概念图、发光遮罩都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/hero_rig.py 按 art/ai/mini/storm_keeper03.json 生成 mini_storm_keeper.glb（高 / 中画质）和 mini_storm_keeper_lo.glb（低画质的减面版），骨骼集合同游魂（41 根，标准名），权重取 UniRig 算的蒙皮（hybrid，按标准骨骼名对上；锁骨只认 UniRig 的）；钩子连铁链整件跟着左手（hand_l）；胸口的蓝色圆口按 ai3d 的 glow_mask.png 发光；pack-assets 打进 js/assets/mob-mini_storm_keeper.js（aimini_storm_keeper_hi / aimini_storm_keeper_lo，进雷鸣遗迹时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。；铜箍占了大半个身子、又亮，在雷鸣遗迹里整只看成橙色（和本体雷枢石卫的灰石头对不上）：colour.grade.split 和雷枢石卫同一套，低饱和的石头压成偏蓝的冷灰，铜箍降饱和、压暗成暗铜色，胸口的蓝色舱口（发光层）不动"
+ },
+ "colour": {
+  "grade": {
+   "split": {
+    "at": 0.4,
+    "band": 0.1,
+    "low": {
+     "sat": 0.1,
+     "post_tint": [
+      0.9,
+      0.96,
+      1.12
+     ],
+     "gain": 1.0
+    },
+    "high": {
+     "sat": 0.55,
+     "gain": 0.55
+    }
+   }
+  }
  }
 }

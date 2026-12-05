@@ -13306,7 +13306,7 @@
           for (let i = 0; i < D.n[enc.wave]; i++) enc.queue.push({ type: G.pick(light), elite: false });
           if (enc.wave === D.waves.length - 1) {
             const ne = enc.tier >= 2 ? D.elite[1] : D.elite[0];
-            const pool = state.zone.def.mobs.filter((t) => t !== 'bomber');
+            const pool = state.zone.def.mobs.filter((t) => !(G.MOBS[t] && G.MOBS[t].ai === 'bomb')); // 精英不选自爆怪（爆裂虫、霜囊蛭）
             for (let i = 0; i < ne; i++) enc.queue.push({ type: G.pick(pool.length ? pool : ['husk']), elite: true });
           }
           enc.wave++;
@@ -13358,7 +13358,7 @@
         W.burst(s.x, 0.6, s.z, 0x8a8490, 26, 5, 0.6);
         W.shake(0.25);
         G.sfx('hit');
-        const pool = state.zone.def.mobs.filter((t) => t !== 'bomber');
+        const pool = state.zone.def.mobs.filter((t) => !(G.MOBS[t] && G.MOBS[t].ai === 'bomb')); // 精英不选自爆怪（爆裂虫、霜囊蛭）
         for (const a of enc.anchors) {
           let x = s.x + Math.sin(a) * D.anchor, z = s.z + Math.cos(a) * D.anchor;
           if (!W.walkable(x, z, 0.8)) {

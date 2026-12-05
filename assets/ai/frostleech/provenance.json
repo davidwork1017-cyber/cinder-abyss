@@ -1,0 +1,513 @@
+{
+ "_comment": "霜囊蛭的 AI 生成外观（region-roster，fl01）的来源记录。源 GLB、概念图、发光遮罩都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/creature_rig.py 按 art/ai/enemy/fl01.json 生成 frostleech.glb（高 / 中画质）和 frostleech_lo.glb（低画质），骨骼借熔岩蠕虫那一套（身体中线一条脊椎链，头朝 +z），背上的冰泡单独一根骨骼 sac（mask 只框冰泡，其余骨骼的 mask 只到身体高度），自爆蓄力时游戏端把它撑大，权重是脚本按到骨段的距离算的；冰泡按 ai3d 的 glow_mask.png 发光；pack-assets 打进 js/assets/mob-frostleech.js（aifrostleech_hi / aifrostleech_lo，进霜骨沼泽时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。",
+ "source": {
+  "name": "enemy-frostleech-01",
+  "file": "models/enemy-frostleech-01/model.glb",
+  "sha256": "d3d5b772a448c3a19a36b41163f41062276c530fd2324b6765a2c9794e7c0024",
+  "committed": false,
+  "concept_image": {
+   "file": "models/enemy-frostleech-01/concept.png",
+   "sha256": "81c8962fb256c344d3b9e135852f9a711a0e7879d8d4ea04632ba048e674c4f6",
+   "committed": false,
+   "use": "没有用（只用源 GLB 的反照率）"
+  }
+ },
+ "glow_masks": [
+  {
+   "file": "models/enemy-frostleech-01/glow_mask.png",
+   "sha256": "cc5e54dee57d0fa96138285f7f1b242d0e14ec1ec7b1e4ebe65ec89246f4168e",
+   "committed": false,
+   "use": "发光面：面上采样点在遮罩里的平均值 ≥ 0.5"
+  }
+ ],
+ "generation": {
+  "prompt": "Stylized low-poly toon game enemy, a single creature, original design, side view slightly from the front, resting neutral pose, a giant fat segmented slug, its whole soft body lying flat on the ground from head to tail, muddy olive-brown with a paler underside, the front end is a round open sucker disc lined with a ring of tiny teeth, two tiny eyes above it, a big round translucent pale icy-blue blister bulging on its back glowing softly from inside, a few small ice crystals stuck to the body, smooth slug body, single creature, plain white background, stylized low-poly toon game character, clean flat colour blocks, soft simple shading, matte, mid-tone colours (not black), original design, no text, no logos, no emblems, no effects, no sparks, no background",
+  "negative_prompt": null,
+  "seed": 3814,
+  "text_to_image": {
+   "model": "Z-Image Turbo",
+   "weights": [
+    "z_image_turbo_int8_convrot.safetensors",
+    "qwen_3_4b_fp8_mixed.safetensors",
+    "ae.safetensors"
+   ]
+  },
+  "image_to_3d": {
+   "model": "TRELLIS.2",
+   "weights": [
+    "birefnet.safetensors",
+    "dino_v3_L_naf_fp32.safetensors",
+    "moge_2_vitl_normal_fp16.safetensors",
+    "trellis_2_int8_convrot.safetensors",
+    "trellis_2_shape_vae_bf16.safetensors",
+    "trellis_2_texture_vae_bf16.safetensors"
+   ]
+  },
+  "target_faces": 60000,
+  "texture_size": 1024,
+  "comfyui_version": "0.43.0",
+  "generated_at": "2026-12-04T23:36:21-0800",
+  "comfyui": {
+   "repo": "https://github.com/Comfy-Org/ComfyUI",
+   "release": "v0.43.0 (windows portable, nvidia)",
+   "commit": "426f5eea52a7ece1dd599fff4cb6cd1f352ddd24",
+   "license": "GPL-3.0"
+  },
+  "nodes": "全部是 ComfyUI 内置节点（comfy_extras/nodes_trellis2.py、nodes_bg_removal.py、nodes_mesh_postprocess.py），没有自定义节点",
+  "nvdiffrast": "未安装、未使用",
+  "weight_sources": {
+   "birefnet.safetensors": {
+    "hf": "Comfy-Org/BiRefNet",
+    "rev": "884af709e9b795d89dafbf97f29c8d6a2386f5c6",
+    "base": "ZhengPeng7/BiRefNet",
+    "license": "MIT"
+   },
+   "dino_v3_L_naf_fp32.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "Meta DINOv3 ViT-L（Comfy-Org 转换）",
+    "license": "DINOv3 License (https://ai.meta.com/resources/models-and-libraries/dinov3-license/)"
+   },
+   "moge_2_vitl_normal_fp16.safetensors": {
+    "hf": "Comfy-Org/MoGe",
+    "rev": "1484985258ba7ef45c314144fcf0e90924ffbf44",
+    "base": "Ruicheng MoGe-2 ViT-L（normal 版）",
+    "license": "MIT"
+   },
+   "trellis_2_int8_convrot.safetensors": {
+    "hf": "Comfy-Org/TRELLIS.2",
+    "rev": "430a9d09b2416687018c8fe8edced2ad4858a439",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "trellis_2_shape_vae_bf16.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "trellis_2_texture_vae_bf16.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "z_image_turbo_int8_convrot.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Tongyi-MAI/Z-Image-Turbo",
+    "license": "Apache-2.0"
+   },
+   "qwen_3_4b_fp8_mixed.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Qwen3-4B (Z-Image Turbo 文本编码器)",
+    "license": "Apache-2.0"
+   },
+   "ae.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Z-Image Turbo VAE",
+    "license": "Apache-2.0"
+   }
+  }
+ },
+ "licences": {
+  "outputs": "组件的许可证都不限制生成物（见 cinder-ai-src/README.md 和 game-workspace notes/ai3d/licence-audit.md）；DINOv3 License 要求注明 Built with DINOv3",
+  "tools_only": "ComfyUI GPL-3.0、UniRig 内嵌的 michelangelo GPL-3.0 只在本地当工具跑，不随游戏分发"
+ },
+ "skinning": "脚本权重：到骨段的距离（每根骨骼只管 mask 里的那一块），不用 UniRig",
+ "processing": {
+  "tool": "art/ai/creature_rig.py + art/ai/hero_rig.py（减面、取色、发光面）+ art/ai/glbw.py",
+  "blender": "5.2.4 LTS",
+  "numpy": "2.3.4",
+  "spec": {
+   "name": "fl01",
+   "source": {
+    "name": "enemy-frostleech-01",
+    "file": "model.glb",
+    "sha256": "d3d5b772a448c3a19a36b41163f41062276c530fd2324b6765a2c9794e7c0024"
+   },
+   "mat": "AIMob",
+   "glow_mat": "AIGlow",
+   "mesh": "ai_frostleech",
+   "lab": "cinder region-roster",
+   "height": 0.8,
+   "yaw": 0,
+   "tris": {
+    "hi": 2400,
+    "lo": 1700
+   },
+   "bones": [
+    [
+     "origin",
+     null,
+     [
+      0,
+      0,
+      0
+     ],
+     {
+      "mask": [
+       [
+        9,
+        9,
+        9,
+        9,
+        9,
+        9
+       ]
+      ]
+     }
+    ],
+    [
+     "pelvis",
+     "origin",
+     [
+      0,
+      0.25,
+      -0.28
+     ],
+     {
+      "mask": [
+       [
+        -0.45,
+        0.45,
+        -0.01,
+        0.45,
+        -0.45,
+        -0.1
+       ]
+      ],
+      "tail": [
+       0,
+       0.28,
+       -0.45
+      ]
+     }
+    ],
+    [
+     "sac",
+     "pelvis",
+     [
+      0,
+      0.42,
+      -0.3
+     ],
+     {
+      "mask": [
+       [
+        -0.45,
+        0.45,
+        0.42,
+        1.01,
+        -0.66,
+        0.1
+       ]
+      ],
+      "tail": [
+       0,
+       0.95,
+       -0.3
+      ]
+     }
+    ],
+    [
+     "spine_01",
+     "pelvis",
+     [
+      0,
+      0.25,
+      0.0
+     ],
+     {
+      "mask": [
+       [
+        -0.45,
+        0.45,
+        -0.01,
+        0.45,
+        -0.2,
+        0.25
+       ]
+      ]
+     }
+    ],
+    [
+     "spine_02",
+     "spine_01",
+     [
+      0,
+      0.25,
+      0.25
+     ],
+     {
+      "mask": [
+       [
+        -0.45,
+        0.45,
+        -0.01,
+        0.45,
+        0.05,
+        0.45
+       ]
+      ]
+     }
+    ],
+    [
+     "spine_03",
+     "spine_02",
+     [
+      0,
+      0.25,
+      0.45
+     ],
+     {
+      "mask": [
+       [
+        -0.45,
+        0.45,
+        -0.01,
+        0.45,
+        0.3,
+        0.62
+       ]
+      ]
+     }
+    ],
+    [
+     "neck_01",
+     "spine_03",
+     [
+      0,
+      0.25,
+      0.6
+     ],
+     {
+      "mask": [
+       [
+        -0.45,
+        0.45,
+        -0.01,
+        0.45,
+        0.45,
+        0.9
+       ]
+      ]
+     }
+    ],
+    [
+     "Head",
+     "neck_01",
+     [
+      0,
+      0.24,
+      0.72
+     ],
+     {
+      "mask": [
+       [
+        -0.45,
+        0.45,
+        -0.01,
+        0.45,
+        0.55,
+        0.9
+       ]
+      ],
+      "tail": [
+       0,
+       0.22,
+       0.86
+      ]
+     }
+    ],
+    [
+     "tail_01",
+     "pelvis",
+     [
+      0,
+      0.28,
+      -0.45
+     ],
+     {
+      "mask": [
+       [
+        -0.45,
+        0.45,
+        -0.01,
+        0.45,
+        -0.62,
+        -0.3
+       ]
+      ]
+     }
+    ],
+    [
+     "tail_02",
+     "tail_01",
+     [
+      0,
+      0.33,
+      -0.62
+     ],
+     {
+      "mask": [
+       [
+        -0.45,
+        0.45,
+        -0.01,
+        0.45,
+        -0.8,
+        -0.45
+       ]
+      ]
+     }
+    ],
+    [
+     "tail_03",
+     "tail_02",
+     [
+      0,
+      0.4,
+      -0.75
+     ],
+     {
+      "mask": [
+       [
+        -0.45,
+        0.45,
+        -0.01,
+        0.6,
+        -0.9,
+        -0.6
+       ]
+      ],
+      "tail": [
+       0,
+       0.45,
+       -0.88
+      ]
+     }
+    ]
+   ],
+   "skin": {
+    "power": 4,
+    "top": 3
+   },
+   "glow": [
+    {
+     "mask": "glow_mask.png"
+    }
+   ],
+   "resemblance": "a generic fat segmented swamp leech in muddy olive-brown with a toothed mouth and a large pale icy-blue blister on its back. The prompt names no game or IP; no match seen to a known game creature design, colours or emblems.",
+   "ship": {
+    "files": {
+     "hi": "frostleech.glb",
+     "lo": "frostleech_lo.glb"
+    },
+    "ids": [
+     "mob-frostleech/aifrostleech_hi",
+     "mob-frostleech/aifrostleech_lo"
+    ],
+    "provenance": "provenance.json",
+    "comment": "霜囊蛭的 AI 生成外观（region-roster，fl01）的来源记录。源 GLB、概念图、发光遮罩都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/creature_rig.py 按 art/ai/enemy/fl01.json 生成 frostleech.glb（高 / 中画质）和 frostleech_lo.glb（低画质），骨骼借熔岩蠕虫那一套（身体中线一条脊椎链，头朝 +z），背上的冰泡单独一根骨骼 sac（mask 只框冰泡，其余骨骼的 mask 只到身体高度），自爆蓄力时游戏端把它撑大，权重是脚本按到骨段的距离算的；冰泡按 ai3d 的 glow_mask.png 发光；pack-assets 打进 js/assets/mob-frostleech.js（aifrostleech_hi / aifrostleech_lo，进霜骨沼泽时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。"
+   }
+  },
+  "bones": {
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "pelvis": [
+    0.0,
+    0.25,
+    -0.28
+   ],
+   "sac": [
+    0.0,
+    0.42,
+    -0.3
+   ],
+   "spine_01": [
+    0.0,
+    0.25,
+    0.0
+   ],
+   "spine_02": [
+    0.0,
+    0.25,
+    0.25
+   ],
+   "spine_03": [
+    0.0,
+    0.25,
+    0.45
+   ],
+   "neck_01": [
+    0.0,
+    0.25,
+    0.6
+   ],
+   "Head": [
+    0.0,
+    0.24,
+    0.72
+   ],
+   "tail_01": [
+    0.0,
+    0.28,
+    -0.45
+   ],
+   "tail_02": [
+    0.0,
+    0.33,
+    -0.62
+   ],
+   "tail_03": [
+    0.0,
+    0.4,
+    -0.75
+   ]
+  },
+  "decimate": {
+   "hi": {
+    "target": 2400,
+    "tris": 2400,
+    "ratio": 0.04,
+    "source_tris": 60000
+   },
+   "lo": {
+    "target": 1700,
+    "tris": 1700,
+    "ratio": 0.028333,
+    "source_tris": 60000
+   }
+  },
+  "glow": {
+   "hi": {
+    "faces": 401,
+    "per_rule": [
+     401
+    ]
+   },
+   "lo": {
+    "faces": 273,
+    "per_rule": [
+     273
+    ]
+   }
+  }
+ },
+ "outputs": {
+  "frostleech.glb": "328c8a42a941e1253a221ebab2524c9148d9a73df15c179b048b6d3f70aaa3b0",
+  "frostleech_lo.glb": "87c853609071fd93cda8eecab0886ed0a00c8bd58c633c4359a36c317db6188f"
+ },
+ "resemblance": "a generic fat segmented swamp leech in muddy olive-brown with a toothed mouth and a large pale icy-blue blister on its back. The prompt names no game or IP; no match seen to a known game creature design, colours or emblems.",
+ "not_committed_note": "概念图 concept.png、源 GLB、UniRig 的权重 GLB 只在私有的 cinder-ai-src 里",
+ "ids": [
+  "mob-frostleech/aifrostleech_hi",
+  "mob-frostleech/aifrostleech_lo"
+ ]
+}

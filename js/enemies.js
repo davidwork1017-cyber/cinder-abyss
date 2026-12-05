@@ -346,9 +346,9 @@
       // 精英尽量不选自爆虫（自爆不掉落，做成精英没有意义）
       const pack = G.pick(packs);
       let m = G.pick(pack);
-      if (m.type === 'bomber') {
-        m = pack.find((q) => q.type !== 'bomber') || m;
-        if (m.type === 'bomber') m.type = mobs.find((t) => t !== 'bomber') || 'husk';
+      if (isBomb(m.type)) {
+        m = pack.find((q) => !isBomb(q.type)) || m;
+        if (isBomb(m.type)) m.type = mobs.find((t) => !isBomb(t)) || 'husk';
       }
       m.elite = true;
     }
@@ -374,6 +374,7 @@
     }
   }
 
+  const isBomb = (t) => !!(G.MOBS[t] && G.MOBS[t].ai === 'bomb'); // 自爆怪（爆裂虫、霜囊蛭）：不做精英（自爆不掉落）
   const isHeavy = (t) => !!(G.MOBS[t] && G.MOBS[t].heavy); // 重手（一下伤害大）的小怪（G.MOBS 的 heavy 标记）：怪群加人时多出来的不放这几种
   // 生成器排好的怪群：{ room, x, z, n（数或 [下限, 上限]）, r, elite, ambush, mobs, noBrute }，成员在 (x, z) 周围 r 以内。
   // mobs：这一群的怪物表（缺省用区域的）；noBrute：不放蛮兵（窄路上的小群，体型大的躲不开），zones-integrate 加
@@ -401,8 +402,8 @@
       }
     }
     if ((slot.elite || (sealPromote && sealPromote.has(slot))) && members.length) {
-      const m = members.find((q) => q.type !== 'bomber') || members[0];
-      if (m.type === 'bomber') m.type = mobs.find((t) => t !== 'bomber') || 'husk';
+      const m = members.find((q) => !isBomb(q.type)) || members[0];
+      if (isBomb(m.type)) m.type = mobs.find((t) => !isBomb(t)) || 'husk';
       m.elite = true;
     }
     const pack = packSeq++;
