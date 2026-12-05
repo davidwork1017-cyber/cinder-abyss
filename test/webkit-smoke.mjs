@@ -637,6 +637,54 @@ await step('内存：低档连走五个区三圈（每区打首领、清怪）�
       G.debug.hold(true);
       G.debug.god(true);
       G.world.setQuality('low');
+      // 每次进区、每次开打前按区 / 片重新播种（种子里没有圈数，见下面 enter / 开打）：三圈刷一样的怪、掷一样的异兆、首领出一样的招。
+      // WebKit 这套没装 harness 的测试随机数，这里自己装一个（mulberry32，按字符串哈希），测完换回原来的 Math.random。
+      // 只在一次 ev 里同步用到的那一段（进区建图刷怪、开打这 4 秒）是确定的，中间等素材时后台回调取多少随机数不影响它（mini-coachfix，同 mem-step）
+      const R0 = Math.random;
+      window.__memSeed = {
+        orig: R0,
+        seed(key) {
+          let h = 2166136261;
+          for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 16777619);
+          let a = h >>> 0;
+          Math.random = () => {
+            a = (a + 0x6d2b79f5) >>> 0;
+            let t = a;
+            t = Math.imul(t ^ (t >>> 15), t | 1);
+            t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+            return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+          };
+        },
+      };
+      // 几何体是第一次画到时才上传的（计数只算上传了的）：骨架按种类缓存、这一种第一圈刚好都在画面外，第二圈才第一次上传；开放图的块进了视锥才上传，
+      // 等素材那段时间实时循环画了几帧、镜头在哪，决定第一圈传了几块。每次进区把这一区能刷的怪各建一只，和整个场景一起关掉视锥裁剪画一帧，再删掉这几只
+      // （真漏的几何体照样一圈圈往上涨）。同 test:func「内存：高档连走五个区两圈」（mem-step）
+      window.__memDrawAll = () => {
+        const W = G.world;
+        const made = (W.zone && W.zone.def ? W.defMobKinds(W.zone.def).filter((k) => W.hasMobLook(k)) : []).map((k) => W.makeMob(k, 0xff8a3c, false));
+        const culled = [];
+        W.scene.traverse((o) => {
+          if (o.frustumCulled) {
+            o.frustumCulled = false;
+            culled.push(o);
+          }
+        });
+        W.render();
+        for (const o of culled) o.frustumCulled = true;
+        for (const e of made) W.removeEnt(e);
+      };
+      // 布景对象：整个场景减去怪（刷怪数量随随机数变），藏起来的也算（留在场景里、藏着的特效 / 道具也是漏）
+      window.__memObjs = () => {
+        const S = G.state, skip = new Set(S.enemies.map((e) => e.ent && e.ent.group).filter(Boolean));
+        let n = 0;
+        const walk = (o) => {
+          if (skip.has(o)) return;
+          n++;
+          for (const c of o.children) walk(c);
+        };
+        walk(G.world.scene);
+        return n;
+      };
       // 记下每次贴图上传的耗时（只包一层原型方法，测完换回去）
       const P = WebGL2RenderingContext.prototype, U = (window.__upl = { max: 0, at: '', orig: {} });
       for (const k of ['texImage2D', 'texSubImage2D']) {
@@ -677,12 +725,17 @@ await step('内存：低档连走五个区三圈（每区打首领、清怪）�
         __upl.at = '';
       });
       for (const [zi, area] of lapStops) {
-        await ev(([zi, area]) => G.enterZone(zi, 0, undefined, area), [zi, area]);
+        await ev(([zi, area]) => {
+          __memSeed.seed('内存三圈·' + zi + ':' + area);
+          G.enterZone(zi, 0, undefined, area);
+        }, [zi, area]);
         await until(() => !G.world.assetsPending() && G.world.gfxInfo().hd, null, 60000);
+        await ev(() => __memDrawAll());
         if (zi === 3 && !deep) deep = await ev(() => G.world.abyssDeepProbe());
         ups.push(await ev(() => (G.world.zoneUpInfo ? G.world.zoneUpInfo() : null)));
-        await ev(() => {
+        await ev(([zi, area]) => {
           const S = G.state;
+          __memSeed.seed('内存三圈·开打·' + zi + ':' + area);
           G.debug.step(0.1);
           G.debug.tpBoss();
           const b = S.enemies.find((e) => e.isBoss && !e.dead);
@@ -696,7 +749,7 @@ await step('内存：低档连走五个区三圈（每区打首领、清怪）�
           G.input.aim = null;
           G.debug.step(2);
           G.world.render();
-        });
+        }, [zi, area]);
       }
       await page.waitForTimeout(500);
       await page.requestGC();
@@ -705,7 +758,7 @@ await step('内存：低档连走五个区三圈（每区打首领、清怪）�
       await page.waitForTimeout(500);
       const m = await ev(() => {
         const R = G.world.renderer;
-        return { geo: R.info.memory.geometries, tex: R.info.memory.textures, prog: R.info.programs.length, upMs: Math.round(__upl.max), upAt: __upl.at };
+        return { geo: R.info.memory.geometries, tex: R.info.memory.textures, prog: R.info.programs.length, objs: __memObjs(), upMs: Math.round(__upl.max), upAt: __upl.at };
       });
       m.rss = webProcRssMB();
       laps.push(m);
@@ -713,6 +766,7 @@ await step('内存：低档连走五个区三圈（每区打首领、清怪）�
   } finally {
     await ev((s) => {
       G.debug.zoneSeed(null);
+      if (window.__memSeed) Math.random = __memSeed.orig;
       if (window.__upl) for (const k in __upl.orig) WebGL2RenderingContext.prototype[k] = __upl.orig[k];
       G.world.setQuality(s.q);
       G.enterZone(s.zi, s.tier);
@@ -727,13 +781,14 @@ await step('内存：低档连走五个区三圈（每区打首领、清怪）�
   const asyncUps = ups.filter((u) => u && u.async);
   if (ext) assert(asyncUps.length > 0, '有并行编译时原地重建应先在后台编好新材质再换：' + JSON.stringify(ups.filter(Boolean).slice(-3)));
   // 贴图留 6 张余量：有些全局贴图第一次用到才建、建了就一直留着（异兆道具的环 / 符文这类随机出现的东西可能第二圈才第一次碰到）；漏掉整区的贴图一圈是几十张
-  for (const l of [l2, l3]) assert(l.geo - l1.geo <= 3 && l.tex - l1.tex <= 6 && l.prog - l1.prog <= 3, '后两圈没回到第一圈的水平：' + JSON.stringify(laps));
+  // 布景对象留 3 个，和 test:func 那一步一样（mem-step）：三圈按区播种、刷一样的东西；每次进区漏一个对象一圈就是 +7，整区没收掉一圈是几百个
+  for (const l of [l2, l3]) assert(l.geo - l1.geo <= 3 && l.tex - l1.tex <= 6 && l.prog - l1.prog <= 3 && Math.abs(l.objs - l1.objs) <= 3, '后两圈没回到第一圈的水平：' + JSON.stringify(laps));
   for (const l of [l2, l3]) assert(l.upMs <= UPLOAD_MAX_MS, '再进区有一次贴图上传 ' + l.upMs + ' ms（' + l.upAt + '）');
   assert(deep && deep.via === 'data' && deep.data === deep.canvas, '烬渊深渊底的贴图应传像素、和传画布逐像素相同：' + JSON.stringify(deep));
   const hw = l1.rss != null && l2.rss != null && l3.rss != null ? l3.rss - Math.max(l1.rss, l2.rss) : null;
   if (hw != null) assert(hw <= RSS_LAP2_MB, '回收后第三圈 WebProcess 比前两圈的高水位还高 ' + hw.toFixed(0) + ' MB：' + JSON.stringify(laps));
   const rss = hw != null ? 'WebProcess 每圈末 ' + l1.rss.toFixed(0) + ' / ' + l2.rss.toFixed(0) + ' / ' + l3.rss.toFixed(0) + ' MB（第三圈 − 高水位 ' + (hw >= 0 ? '+' : '') + hw.toFixed(0) + '）' : 'RSS 量不到（不是 Linux）';
-  return rss + ' ｜ 几何体 ' + l1.geo + ' → ' + l2.geo + ' → ' + l3.geo + '，贴图 ' + l1.tex + ' → ' + l2.tex + ' → ' + l3.tex + '，程序 ' + l1.prog + ' → ' + l2.prog + ' → ' + l3.prog + ' ｜ 最长一次贴图上传 第一圈 ' + l1.upMs + ' ms（' + l1.upAt + '）/ 第二、三圈 ' + Math.max(l2.upMs, l3.upMs) + ' ms ｜ 深渊底传像素 ' + deep.dataMs + ' ms / 传画布 ' + deep.canvasMs + ' ms ｜ 原地换外观走后台编译 ' + asyncUps.length + ' 次';
+  return rss + ' ｜ 几何体 ' + l1.geo + ' → ' + l2.geo + ' → ' + l3.geo + '，贴图 ' + l1.tex + ' → ' + l2.tex + ' → ' + l3.tex + '，程序 ' + l1.prog + ' → ' + l2.prog + ' → ' + l3.prog + '，布景对象 ' + l1.objs + ' → ' + l2.objs + ' → ' + l3.objs + ' ｜ 最长一次贴图上传 第一圈 ' + l1.upMs + ' ms（' + l1.upAt + '）/ 第二、三圈 ' + Math.max(l2.upMs, l3.upMs) + ' ms ｜ 深渊底传像素 ' + deep.dataMs + ' ms / 传画布 ' + deep.canvasMs + ' ms ｜ 原地换外观走后台编译 ' + asyncUps.length + ' 次';
 });
 
 await step('M2：iPhone 没有震动接口，设置里不显示「震动」；长按地图上的区域卡片出详情，松手留着', async () => {
