@@ -7,13 +7,18 @@
 // 一个都没找到时 len = -1、zi = seq = 0：调用的步骤要断言 len > 0（以前的选择器是老地图页的 .zone.zc，换成世界地图以后一个都对不上，
 // 一直静悄悄地量第 0 区 seq 0，没再量到文字最多的那张卡）
 export function sealWorst([tier, n]) {
+  // 烈印卡的「可掉」一行（seal-droptext）：「可掉 」+ 这个区域首领烈印组的名字、中间「 · 」、没拾到的后面一个「未拾到」签
+  const lieLen = (z) => {
+    const pool = (G.RELIC_DROP && G.RELIC_DROP.seal.pool[G.ZONES[z].boss]) || [];
+    return pool.length ? 3 + pool.reduce((a, id) => a + G.T(G.RELICS[id].name, 'relic').length + 3, 0) + 3 : 0;
+  };
   let best = -1, zi = 0, seq = 0, zones = 0;
   for (let z = 0; z < G.ZONES.length; z++) {
     if (!G.ZONES[z] || !document.querySelector('.wm-node[data-key="' + z + ':0"]:not(.shut)')) continue;
     zones++;
     for (let s = 0; s < n; s++)
       for (const seal of G.rollSeals(z, tier, s)) {
-        const len = seal.mods.reduce((a, m) => a + G.sealModName(m).length + String(G.sealModDesc(m)).replace(/<[^>]+>/g, '').length + 4, 0) + (seal.W >= G.SEAL.lieW ? 14 : 0);
+        const len = seal.mods.reduce((a, m) => a + G.sealModName(m).length + String(G.sealModDesc(m)).replace(/<[^>]+>/g, '').length + 4, 0) + (seal.W >= G.SEAL.lieW ? lieLen(z) : 0);
         if (len > best) {
           best = len;
           zi = z;
