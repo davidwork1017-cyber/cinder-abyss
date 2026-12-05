@@ -5655,8 +5655,9 @@
       return P;
     })());
   // 祈坛：一块微斜的立石（底下压着两块碎石）
+  // mem-step：上了渐变的那一份也进缓存（原来每次调用都 clone 一份新的：每座祈坛醒来、每次进区预热各多一个几何体，换区不释放，一直留着）
   const encStoneGeo = () =>
-    toonGradient(bake('enc/stone', [
+    geo('enc/stoneT', () => toonGradient(bake('enc/stone', [
       [gCyl(1, 1, 1, 14), 0x221c2a, 0, 0.01, 0, 0, 0, 0, 0.62, 0.02, 0.5],
       [gRBox(0.7, 1.9, 0.42, 0.06), 0x6c6878, 0, 0.95, 0, 0.04, 0.2, 0.03],
       [gRBox(0.42, 0.18, 0.32, 0.04), 0x7a7684, 0, 1.94, 0, 0, 0.2, 0],
@@ -5664,7 +5665,7 @@
       [gRBox(0.3, 0.18, 0.26, 0.04), 0x5a5664, -0.42, 0.09, -0.24, 0, -0.4, 0],
       [gBox(0.36, 0.05, 0.02), 0x9adcf0, 0, 1.25, 0.22, 0, 0.2, 0],
       [gBox(0.05, 0.5, 0.02), 0x9adcf0, 0, 1.05, 0.22, 0, 0.2, 0],
-    ]).clone(), { bottom: 0x3a3450, top: 0xffffff, y0: 0, y1: 2.0 });
+    ]).clone(), { bottom: 0x3a3450, top: 0xffffff, y0: 0, y1: 2.0 }));
   const encOrbGeo = () => bake('enc/orb', [[gIco(0.32, 1), 0xffffff, 0, 0, 0], [gIco(0.5, 0), 0x6ad8ff, 0, 0, 0, 0.3, 0.5, 0]]);
   // 落烬的烬核：一根竖着的大晶体 + 三根小的（芯亮、尖暗）
   const encCoreGeo = () =>
@@ -5680,8 +5681,9 @@
   // 灯笼的框和灯罩也烘在这里，灯光是另外的发光贴片（W.encProp 里的 H.lamp / H.pool）
   const TRADER_K = 1.3; // 拾烬客的体型（游魂 × 1.3，比精英小一点，脚下没有金环）
   const TRADER_LAMP = [-0.5, 2.42, 0.22]; // 灯罩中心（body 本地坐标，放大前）
+  // mem-step：同祈坛的立石，上了渐变的那一份进缓存（原来每个拾烬客、每次进区预热各 clone 一份，不释放）
   const encHoodGeo = () =>
-    toonGradient(bake('enc/hood', (() => {
+    geo('enc/hoodT', () => toonGradient(bake('enc/hood', (() => {
       const [lx, ly, lz] = TRADER_LAMP, WOOD = 0x6a5236, IRON = 0x4a4038;
       return [
         [gCone(0.36, 0.64, 7), 0x9a8462, 0, 1.98, -0.02, -0.12, 0, 0],
@@ -5702,7 +5704,7 @@
         [gCyl(0.12, 0.12, 0.3, 6), 0xffe2a0, lx, ly, lz, 0, 0, 0],
         ...[0, 1, 2, 3].map((i) => [gCyl(0.014, 0.014, 0.32, 3), IRON, lx + Math.sin(i * 1.5708 + 0.785) * 0.14, ly, lz + Math.cos(i * 1.5708 + 0.785) * 0.14, 0, 0, 0]),
       ];
-    })()).clone(), { bottom: 0x5a4a50, top: 0xffffff, y0: 0.3, y1: 2.0 });
+    })()).clone(), { bottom: 0x5a4a50, top: 0xffffff, y0: 0.3, y1: 2.0 }));
 
   function encMesh(geom, mat, x, z, y, ry) {
     const m = new T.Mesh(geom, mat);
@@ -5740,8 +5742,7 @@
     if (H.lamp.parent) H.lamp.parent.remove(H.lamp);
     if (H.ai) {
       if (H.hood) {
-        ent.body.remove(H.hood);
-        H.hood.geometry.dispose();
+        ent.body.remove(H.hood); // 几何体是缓存的（encHoodGeo），不释放
         H.hood = null;
       }
       ent.k = 1;
