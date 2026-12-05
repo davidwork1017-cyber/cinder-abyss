@@ -51,7 +51,11 @@
     "stoneguard": {},
     "shadeflame": {},
     "glasscrab": {},
-    "waxthrall": {}
+    "waxthrall": {},
+    "frostleech": {},
+    "bronzeram": {},
+    "cinderlizard": {},
+    "glassmantis": {}
   },
   "bosses": {
     "golem": {

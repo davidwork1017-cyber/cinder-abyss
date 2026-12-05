@@ -16397,6 +16397,14 @@
     glasscrab: { pack: 'mob-glasscrab', rig: 'creature', height: 1.5, glow: 1.6, glowHex: 0x5ad8e8 },
     // 烛奴（余烛殿）：象牙白的化蜡人形，肩上两簇烛火按发光遮罩发光；眼睛的两点暖金光是游戏里补的（eye）；发光固定暖金
     waxthrall: { pack: 'mob-waxthrall', rig: 'husk', height: 1.85, glow: 1.3, glowHex: 0xffb24a, eye: [0.035, 0.03, 0.11] },
+    // 第 2 车：铜犀，方块状的四足铜机关（借雷鬣的骨架和陨角兽的冲锋动作）；源模型没有发光遮罩，眼洞和背上线圈的浅色绕圈按位置挑出来发光，固定冷蓝
+    bronzeram: { pack: 'mob-bronzeram', rig: 'creature', height: 1.8, glow: 1.2, glowHex: 0x6fa8ff },
+    // 黑曜蜥：低而宽的四足大蜥蜴（借冰壳蟾的骨架和跳砸动作）；甲缝的余烬和眼睛按发光遮罩发光（跟区域元素色走，烬渊是火）
+    cinderlizard: { pack: 'mob-cinderlizard', rig: 'creature', height: 1.1, glow: 1.3 },
+    // 琉璃螳：半直立的螳螂，四条腿着地、两只捕捉足折在胸前（借雷鬣的骨架，腹部当尾巴）；眼睛固定冰青
+    glassmantis: { pack: 'mob-glassmantis', rig: 'creature', height: 1.8, glow: 1.4, glowHex: 0x5ad8e8 },
+    // 霜囊蛭：分节的泥褐水蛭，背上的冰泡发光（单独一根骨骼 sac，自爆蓄力时撑大，leechRig）；固定淡冰蓝
+    frostleech: { pack: 'mob-frostleech', rig: 'creature', height: 0.8, glow: 1.2, glowHex: 0x8fd4ff },
     // 异兆「拾烬客」（trader-v2，npc-trader-02）：沙色兜帽斗篷、绿围巾，背包捆着铺盖，右手拄一根挂灯笼的弯杖（杖和灯笼整件跟着右手，背包跟着 spine_03）；
     // 灯笼按发光遮罩发光。npc：不是怪，不进 W.mobKinds（怪表 / 新怪测试只管怪），区里掷出拾烬客时才要包（game.js makeEnc）
     trader: { pack: 'mob-trader', rig: 'husk', height: 2.5, glow: 0.7, npc: true, double: true }, // double：兜帽口、腰带是单层的布，切件的口补不严（art/budgets.json 的 mob.double）
@@ -16479,6 +16487,10 @@
     mini_frost_mother: ['pelvis', 'spine_03'].concat(...Object.keys(CRAB_LEGS).map((L) => [L, L + '_k'])), // 沼母：身子、背上的冰茧、六条腿各两节
     glasscrab: ['pelvis', 'spine_03'].concat(...Object.keys(CRAB_LEGS).map((L) => [L, L + '_k'])), // 晶壳巨蟹：身子、晶簇（spine_03）、两只钳（leg1）和四条腿各两节，借沼母的骨架和动作
     mini_ash_sac: ['pelvis', 'spine_03'].concat(...Object.keys(CRAB_LEGS).map((L) => [L, L + '_k'])), // 烬囊母虫：身子、头（spine_03）、六条腿各两节，借沼母的骨架和动作
+    bronzeram: ['pelvis', 'spine_01', 'spine_02', 'neck_01', 'Head'].concat(...Object.values(QUAD_LEGS)), // 铜犀：雷鬣那一套，没有尾巴
+    cinderlizard: ['pelvis', 'spine_03', 'Head'].concat(...Object.values(QUAD_LEGS)), // 黑曜蜥：冰壳蟾那一套，没有下颚（尾巴跟着身子）
+    glassmantis: ['pelvis', 'spine_01', 'spine_02', 'neck_01', 'Head', 'tail_01', 'tail_02', 'tail_03'].concat(...Object.values(QUAD_LEGS)), // 琉璃螳：雷鬣那一套，腹部是尾巴
+    frostleech: ['pelvis', 'sac', 'spine_01', 'spine_02', 'spine_03', 'neck_01', 'Head', 'tail_01', 'tail_02', 'tail_03'], // 霜囊蛭：熔岩蠕虫那条脊椎链加冰泡 sac
   };
   for (const k in CREATURE_BONES) {
     const bs = CREATURE_BONES[k], pv = {};
@@ -19556,6 +19568,63 @@
     });
   }
 
+  // 霜囊蛭（region-roster 第 2 车）：熔岩蠕虫那条脊椎链趴在地上爬，背上的冰泡是单独的骨骼 sac；动作照爆裂虫（bomb）：
+  // 蓄力冰泡越胀越大、浑身发抖，引爆时撑到最大（随后由调用方移除）。包没到时借爆裂虫的程序化模型
+  function leechRig() {
+    const chain = ['root', 'spine_01', 'spine_02', 'spine_03', 'neck_01', 'Head'], tail = ['tail_01', 'tail_02', 'tail_03'];
+    return creatureRig('frostleech', bomberRig, [
+      ['root', null, 0, 0.2, -0.2], ['sac', 'root', 0, 0.35, -0.25], ['spine_01', 'root', 0, 0.2, 0], ['spine_02', 'spine_01', 0, 0.2, 0.2], ['spine_03', 'spine_02', 0, 0.2, 0.36],
+      ['neck_01', 'spine_03', 0, 0.2, 0.48], ['Head', 'neck_01', 0, 0.2, 0.58], ['tail_01', 'root', 0, 0.22, -0.36], ['tail_02', 'tail_01', 0, 0.26, -0.5], ['tail_03', 'tail_02', 0, 0.3, -0.6],
+    ], (rig) => {
+      const J = rig.J;
+      rig.hitJ = [J.Head, J.sac];
+      sock(rig, 'weapon', 'sac', 0, 0.2, 0);
+      sock(rig, 'hand', 'Head', 0, 0, 0.2);
+      sock(rig, 'head', 'sac', 0, 0.3, 0);
+      sock(rig, 'chest', 'sac', 0, 0.1, 0);
+      rig.loco = function (ent, p, t) {
+        // 爬：身子左右扭（一节一节错开相位，波从头往尾走），跑得越快扭得越大；站着时慢慢起伏
+        const mv = ent.mv, w = ent.walk, run = Math.min(1.2, ent.spd / 7.2) * mv, id = 1 - mv;
+        for (let i = 0; i < chain.length; i++) p[J[chain[i]] + 1] += (0.22 * run + 0.05 * id) * Math.sin(w * 0.9 - i * 0.8 + (id ? t * 1.3 + ent.phase : 0));
+        for (let i = 0; i < tail.length; i++) p[J[tail[i]] + 1] += (0.3 * run + 0.06 * id) * Math.sin(w * 0.9 + (i + 1) * 0.8 + (id ? t * 1.3 + ent.phase : 0));
+        p[J.root + 4] += 0.015 * Math.sin(2 * w) * run + 0.01 * Math.sin(t * 1.7 + ent.phase) * id;
+        p[J.Head] += 0.06 * Math.sin(t * 2.1 + ent.phase) * id;
+        p[J.sac + 2] += -0.06 * Math.sin(w - 0.6) * run;
+      };
+      rig.post = function (ent, o, t) {
+        // 冰泡搏动：越接近引爆跳得越快越亮（swell 由蓄力动作写在 ent 上，同爆裂虫）
+        const sw = ent.swell || 0;
+        const pulse = 0.5 + 0.5 * Math.sin(t * (9 + sw * 16));
+        const k = 1 + pulse * (0.04 + 0.08 * sw);
+        o[J.sac + 6] *= k;
+        o[J.sac + 7] *= k;
+        o[J.sac + 8] *= k;
+        setGlow(ent, 0.7 + pulse * 0.45 + sw * 0.9);
+        if (!ent.clip) ent.swell = 0;
+      };
+      defClip(rig, 'windup', {
+        dur: 0.7, hold: true, fade: 0.08,
+        keys: { 'sac.s': [0, 1, 0.6, 1.25, 1, 1.4], 'Head.rx': [0, 0, 1, -0.35], 'neck_01.rx': [0, 0, 1, -0.2], 'tail_02.rx': [0, 0, 1, -0.25], 'root.oy': [0, 0, 1, 0.03] },
+        fn(ent, p, k) {
+          ent.swell = k;
+          const sh = k * k * 0.03;
+          p[J.root + 3] = Math.sin(k * 90) * sh;
+          p[J.root + 5] = Math.cos(k * 77) * sh;
+        },
+      });
+      defClip(rig, 'attack', {
+        dur: 0.22, hold: true, fade: 0.02,
+        keys: { 'sac.s': [0, 1.4, 0.6, 2.0, 1, 2.2], 'Head.rx': [0, -0.35, 1, -0.6], 'root.oy': [0, 0.03, 1, 0.08] },
+        fn(ent) {
+          ent.swell = 1.4;
+        },
+      });
+      // 失衡：翻个身，冰泡朝下压扁一点
+      defClip(rig, 'stagger', { dur: 0.9, loop: true, fade: 0.14, out: 0.25, keys: { 'root.rz': [0, 0, 0.3, 1.2, 0.7, 1.2, 1, 0], 'sac.s': [0, 1, 0.5, 0.9, 1, 1] } });
+      defClip(rig, 'death', { dur: 0.5, base: 'rest', hold: true, fade: 0.05, keys: { 'sac.s': [0, 1, 0.3, 1.3, 1, 0.2], 'root.oy': [0, 0, 1, -0.05], 'neck_01.rx': [0, 0, 1, 0.3] } });
+    });
+  }
+
   function huskRig(kind) {
     kind = kind || 'husk';
     // 新怪（AI_MOB）的包还没到：先借游魂的骨架（W.makeMob 记下这只，包到了原地换），不按这一种缓存
@@ -20704,6 +20773,10 @@
   MOB_RIG.icetoad = toadRig;
   MOB_RIG.lavaworm = wormRig;
   MOB_RIG.glasscrab = () => motherRig('glasscrab');
+  MOB_RIG.bronzeram = () => hyenaRig('bronzeram'); // hyenaRig 就是 chargerRig 加四足关节：冲锋动作现成
+  MOB_RIG.cinderlizard = () => toadRig('cinderlizard');
+  MOB_RIG.glassmantis = () => hyenaRig('glassmantis');
+  MOB_RIG.frostleech = leechRig;
   MINI_RIG.mini_frost_mother = motherRig;
   MINI_RIG.mini_ash_sac = () => motherRig('mini_ash_sac');
   MINI_RIG.mini_frost_toad = () => toadRig('mini_frost_toad');

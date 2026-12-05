@@ -2481,27 +2481,27 @@
       id: 'frost', name: '霜骨沼泽', level: 5, elem: 'cold', boss: 'weaver',
       fog: 0x0e161c, voidc: 0x0a1014, path: 0x56707a, rock: 0x33454f, accent: 0x7fd4ff, sky: 0xbfe6ff,
       // p2-frost：霜骨沼泽的怪按地貌配（骨 / 冰 / 泥）：溺骨者（近战）、冰壳蟾（重型）、沼蛛（喷吐者，这一区叫沼蛛）。爆裂虫只留在灰烬荒原
-      mobs: ['drownbone', 'drownbone', 'spitter', 'icetoad'], mobName: { spitter: '沼蛛' }, desc: '冰下全是骨头。',
+      mobs: ['drownbone', 'drownbone', 'drownbone', 'drownbone', 'spitter', 'spitter', 'icetoad', 'icetoad', 'frostleech'], mobName: { spitter: '沼蛛' }, desc: '冰下全是骨头。',
     },
     {
       id: 'storm', name: '雷鸣遗迹', level: 9, elem: 'light', boss: 'warden',
       fog: 0x14131f, voidc: 0x0c0b14, path: 0x6a6480, rock: 0x3d3a52, accent: 0xffe45e, sky: 0xe0d8ff,
       // p2-storm：雷鸣遗迹的怪按地貌配（机关 / 带电的兽）：雷鬣、铜壳哨兵（monsters-ai 的新模型，进区时按需载 mob-<种> 包）、雷枢石卫（巨躯换名）。爆裂虫只留在灰烬荒原
-      mobs: ['stormhyena', 'stormhyena', 'stoneguard', 'bronzesentry', 'bronzesentry'], desc: '老机关还在转，雷没停过。',
+      mobs: ['stormhyena', 'stormhyena', 'stormhyena', 'bronzesentry', 'bronzesentry', 'bronzesentry', 'stoneguard', 'bronzeram'], desc: '老机关还在转，雷没停过。',
     },
     {
       // zones-integrate：配色改成 zones-abyss 定的炭灰紫底子（原 fog 0x1a0c10、voidc 0x0f0709、path 0x6e4a4a、rock 0x3f2a2c、accent 0xff3a4a，太红太饱和），红橙只做点缀
       id: 'abyss', name: '烬渊深处', level: 13, elem: 'fire', boss: 'lord',
       fog: 0x18121e, voidc: 0x0c0810, path: 0x57525c, rock: 0x48424f, accent: 0xff6a2a, sky: 0xffb0a0,
       // p2-abyss：烬渊的怪按地貌配（深火与影）：渊铠卫、熔岩蠕虫（monsters-ai 的新模型，进区时按需载包）、影焰鬼（隙影换叫法、换配色：mobPal，见 world.js 的 MOB_PALS）
-      mobs: ['abyssguard', 'abyssguard', 'lavaworm', 'shadeflame'], desc: '灰烬从这里来。',
+      mobs: ['abyssguard', 'abyssguard', 'lavaworm', 'lavaworm', 'shadeflame', 'shadeflame', 'shadeflame', 'cinderlizard'], desc: '灰烬从这里来。',
     },
     {
       // 第五区：烬渊之下，天穹裂开、星骸坠落的谷地。地面是墨绿的熔融琉璃，裂纹里流着星辉
       id: 'rift', name: '坠星裂谷', level: 17, elem: 'light', boss: 'behemoth',
       fog: 0x0a1613, voidc: 0x050c0a, path: 0x44685a, rock: 0x263a35, accent: 0x6effc8, sky: 0xc4ffe6,
       // p2-rift：裂谷的怪按地貌配（星辉 / 水晶）：隙影、陨角兽，加上晶背巨躯（巨躯换叫法、换成水晶背的琉璃配色：mobPal，见 world.js 的 MOB_PALS）。游魂、喷吐者不留在这一区
-      mobs: ['phaser', 'charger', 'glasscrab', 'phaser', 'charger'], desc: '天裂了，星星往下掉。',
+      mobs: ['glassmantis', 'phaser', 'phaser', 'charger', 'charger', 'glasscrab', 'glasscrab'], desc: '天裂了，星星往下掉。',
     },
   ];
   // ---------- 开放式地图（js/openmap.js）的每区配置 ----------
@@ -2889,6 +2889,15 @@
     shadeflame: { name: '影焰鬼', hp: 26, dmg: 10, speed: 4.4, r: 0.55, range: 12, windup: 0.45, cd: 2.6, xp: 1.5, ai: 'blink', mass: 0.8, poise: 90, h: 2.3, as: 'phaser' },
     // 烛奴（余烛殿）：一身化蜡的驼背人形，肩上插着点着的蜡烛；熄烛者召来的就是它；数值照抄游魂（原来召的是游魂）
     waxthrall: { name: '烛奴', hp: 30, dmg: 7, speed: 5.0, r: 0.55, range: 1.7, windup: 0.35, cd: 1.1, xp: 1, ai: 'melee', mass: 1, poise: 100, h: 1.85, as: 'husk' },
+    // 第 2 车（region-roster）：四种都是加进区域名册的新怪，不顶替谁，所以没有 as
+    // 霜囊蛭（霜骨沼泽的自爆怪）：背上鼓着冰泡的泥褐水蛭；数值照抄爆裂虫
+    frostleech: { name: '霜囊蛭', hp: 15, dmg: 20, speed: 7.2, r: 0.5, range: 2.2, windup: 0.7, cd: 9, xp: 0.9, ai: 'bomb', mass: 0.8, poise: 80, heavy: true, h: 0.8 },
+    // 铜犀（雷鸣遗迹的冲锋怪）：方块状的四足铜机关，背上一圈线圈；数值照抄陨角兽
+    bronzeram: { name: '铜犀', hp: 70, dmg: 16, speed: 4.2, r: 0.85, range: 10, windup: 0.8, cd: 3.6, xp: 2.0, ai: 'charge', mass: 1.8, poise: 130, heavy: true, h: 1.8 },
+    // 黑曜蜥（烬渊深处的重型）：又低又宽的大蜥蜴，甲缝里透着火光；烬渊原来没有重型，用轻一档的数值（陨角兽那一档）、巨躯的砸地
+    cinderlizard: { name: '黑曜蜥', hp: 70, dmg: 15, speed: 3.4, r: 0.95, range: 2.4, windup: 0.85, cd: 2.4, xp: 2.0, ai: 'slam', mass: 2.0, poise: 130, sturdy: true, heavy: true, big: true, h: 1.1 },
+    // 琉璃螳（坠星裂谷的成群近战）：半直立的螳螂，两只捕捉足折在胸前；数值照抄游魂
+    glassmantis: { name: '琉璃螳', hp: 30, dmg: 7, speed: 5.0, r: 0.55, range: 1.7, windup: 0.35, cd: 1.1, xp: 1, ai: 'melee', mass: 1, poise: 100, h: 1.8 },
     abyssguard: { name: '渊铠卫', hp: 40, dmg: 10, speed: 3.8, r: 0.6, range: 2.0, windup: 0.55, cd: 1.5, xp: 1.5, ai: 'melee', mass: 1.5, poise: 120, h: 2.4 },
     // 雷鬣（雷鸣遗迹）：近战，成群扑咬，快而脆
     stormhyena: { name: '雷鬣', hp: 22, dmg: 6, speed: 6.0, r: 0.65, range: 1.9, windup: 0.3, cd: 1.0, xp: 0.9, ai: 'melee', mass: 0.9, poise: 90, h: 1.5 },

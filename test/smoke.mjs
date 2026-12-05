@@ -1838,7 +1838,7 @@ async function mainBody() {
       return out;
     });
     assert(!r.errs.length, '播动作出错：' + r.errs.join(' / '));
-    assert(r.kinds.sort().join() === 'abyssguard,bronzesentry,drownbone,emberthrower,glasscrab,icetoad,lavaworm,shadeflame,stoneguard,stormhyena,waxthrall', '新怪的种类不对：' + r.kinds);
+    assert(r.kinds.sort().join() === 'abyssguard,bronzeram,bronzesentry,cinderlizard,drownbone,emberthrower,frostleech,glasscrab,glassmantis,icetoad,lavaworm,shadeflame,stoneguard,stormhyena,waxthrall', '新怪的种类不对：' + r.kinds);
     for (const k of r.kinds) {
       const b = r.boot[k], i = r.info[k], e = r.ents[k];
       const inBoot = r.bootKinds.includes(k), byZone = r.touchedKinds.includes(k);
@@ -14718,7 +14718,7 @@ async function mainBody() {
           G.debug.zoneSeed(seed + z);
           G.enterZone(z, 0);
           const ids = new Set();
-          for (const e of G.state.enemies) if (!e.isBoss) { n++; ids.add(e.pack); if (e.packExtra) { extra++; if (!e.elite && (e.type === 'brute' || e.type === 'charger' || e.type === 'bomber')) heavy++; } }
+          for (const e of G.state.enemies) if (!e.isBoss) { n++; ids.add(e.pack); if (e.packExtra) { extra++; if (!e.elite && G.MOBS[e.type] && G.MOBS[e.type].heavy) heavy++; /* region-roster：按 heavy 标记（区域专属的重型 / 自爆怪也算），原来只认巨躯 / 陨角兽 / 爆裂虫三种 */ } }
           packs += ids.size;
         }
         return { n, packs, heavy, extra };
@@ -26469,8 +26469,8 @@ async function mainBody() {
     assert(r.same, '换一串全局随机数刷出来的小首领应一模一样：' + JSON.stringify(r));
     assert(r.spot && r.outside === 0, '小首领应拴在自己的场子里：' + JSON.stringify(r));
     assert(r.items >= 1 && r.rare >= 1 && r.ilvl && r.done, '击败应掉精英的东西 + 必定一件稀有（物品等级 = 它的等级；loot-trim 起精英表的装备件数按 G.LOOT.mini，和灰烬荒原那一步一样），场子记为打完：' + JSON.stringify(r));
-    const okK = new Set(['abyssguard:渊铠卫', 'lavaworm:熔岩蠕虫', 'shadeflame:影焰鬼']); // region-roster：影焰鬼是自己的种（shadeflame），不再是隙影换名
-    assert(r.kinds.length >= 2 && r.kinds.every((k) => okK.has(k)), '烬渊的怪应只有渊铠卫 / 熔岩蠕虫 / 影焰鬼：' + JSON.stringify(r.kinds));
+    const okK = new Set(['abyssguard:渊铠卫', 'lavaworm:熔岩蠕虫', 'shadeflame:影焰鬼', 'cinderlizard:黑曜蜥']); // region-roster：影焰鬼是自己的种（shadeflame），不再是隙影换名；第 2 车加重型黑曜蜥
+    assert(r.kinds.length >= 2 && r.kinds.every((k) => okK.has(k)), '烬渊的怪应只有渊铠卫 / 熔岩蠕虫 / 影焰鬼 / 黑曜蜥：' + JSON.stringify(r.kinds));
     return r.name + '：' + r.spawnD + ' m 刷出，拴绳内最远 ' + r.maxD + ' m，掉 ' + r.items + ' 件（稀有 ' + r.rare + '）；怪 ' + r.kinds.map((k) => k.split(':')[1]).join(' / ');
   });
   await step('烬渊深处（开放式地图）：出口——崖路守关的倒下前出口封着，倒下后开传送门、走进去到余烬口；余烬口去过以后再进崖路出口直接开着；倒下回这一片的入口', async () => {
@@ -26799,8 +26799,8 @@ async function mainBody() {
     assert(r.same, '换一串全局随机数刷出来的小首领应一模一样：' + JSON.stringify(r));
     assert(r.spot && r.outside === 0, '小首领应拴在自己的场子里：' + JSON.stringify(r));
     assert(r.items >= 1 && r.rare >= 1 && r.ilvl && r.done, '击败应掉精英的东西 + 必定一件稀有（物品等级 = 它的等级；loot-trim 起精英表的装备件数按 G.LOOT.mini，和灰烬荒原那一步一样），场子记为打完：' + JSON.stringify(r));
-    const okK = new Set(['phaser:隙影', 'charger:陨角兽', 'glasscrab:晶壳巨蟹']); // region-roster：重型是晶壳巨蟹（glasscrab），不再是巨躯换配色
-    assert(r.kinds.length >= 2 && r.kinds.every((k) => okK.has(k)), '裂谷的怪应只有隙影 / 陨角兽 / 晶壳巨蟹：' + JSON.stringify(r.kinds));
+    const okK = new Set(['phaser:隙影', 'charger:陨角兽', 'glasscrab:晶壳巨蟹', 'glassmantis:琉璃螳']); // region-roster：重型是晶壳巨蟹（glasscrab），不再是巨躯换配色；第 2 车加成群近战琉璃螳
+    assert(r.kinds.length >= 2 && r.kinds.every((k) => okK.has(k)), '裂谷的怪应只有隙影 / 陨角兽 / 晶壳巨蟹 / 琉璃螳：' + JSON.stringify(r.kinds));
     return r.name + '：' + r.spawnD + ' m 刷出，拴绳内最远 ' + r.maxD + ' m，掉 ' + r.items + ' 件（稀有 ' + r.rare + '）；怪 ' + r.kinds.map((k) => k.split(':')[1]).join(' / ');
   });
   await step('坠星裂谷（开放式地图）：出口——坑沿守关的倒下前出口封着，倒下后开传送门、走进去到晶簇谷；晶簇谷去过以后再进坑沿出口直接开着；倒下回这一片的入口', async () => {
@@ -27535,7 +27535,7 @@ async function mainBody() {
         G.enterZone(zi, 1);
         if (G.spawnAllPlanned) G.spawnAllPlanned();
         const def = G.state.zone.def, ts = Array.from(new Set(G.state.enemies.filter((e) => !e.isBoss).map((e) => e.type)));
-        out.late[def.id] = { n: G.state.enemies.length, bad: ts.filter((t) => !def.mobs.includes(t)) };
+        out.late[def.id] = { n: G.state.enemies.length, bad: ts.filter((t) => !def.mobs.includes(t)), eliteBomb: G.state.enemies.filter((e) => e.elite && G.MOBS[e.type] && G.MOBS[e.type].ai === 'bomb').length };
       }
       G.debug.zoneSeed(null);
       G.enterZone(1, 0);
@@ -27581,9 +27581,10 @@ async function mainBody() {
       return out;
     });
     for (const [id, v] of Object.entries(r.late)) assert(v.n > 0 && !v.bad.length, id + '（轮回层级 1）出了别区的怪：' + JSON.stringify(v));
+    for (const [id, v] of Object.entries(r.late)) assert(!v.eliteBomb, id + '：自爆怪（爆裂虫 / 霜囊蛭）做了精英：' + JSON.stringify(v));
     assert(r.roster.weaver === r.roster.frostMobs && r.roster.lord === r.roster.abyssMobs, '首领召唤不是首领自己那一区的名册：' + JSON.stringify(r.roster));
     assert(r.roster.snuffer === 'waxthrall' && r.roster.golemNoBomb === 'husk,husk,brute,emberthrower', '余烛殿 / 去掉自爆的名册不对：' + JSON.stringify(r.roster));
-    assert(r.roster.weaverNoToad === 'drownbone,drownbone,spitter', 'summon: false 的种类还在召唤名册里：' + JSON.stringify(r.roster));
+    assert(r.roster.weaverNoToad === 'drownbone,drownbone,drownbone,drownbone,spitter,spitter,frostleech', 'summon: false 的种类还在召唤名册里：' + JSON.stringify(r.roster));
     assert(r.king === '晶背蛮王', '晶背巨躯王没改名：' + r.king);
     const w = r.wait;
     assert(w.asleep.lookWait && !w.asleep.vis && !w.asleep.awake, '借外观等包的怪睡着时还在画：' + JSON.stringify(w));

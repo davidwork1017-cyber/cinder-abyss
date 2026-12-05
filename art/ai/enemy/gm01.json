@@ -1,0 +1,463 @@
+{
+ "name": "gm01",
+ "source": {
+  "name": "enemy-glassmantis-01",
+  "file": "model.glb",
+  "sha256": "36b86bb83226034cfbcb72e68f6751258cd785eecba60572f64fd91a2c0b4503"
+ },
+ "mat": "AIMob",
+ "glow_mat": "AIGlow",
+ "mesh": "ai_glassmantis",
+ "lab": "cinder region-roster",
+ "height": 1.8,
+ "yaw": 0,
+ "tris": {
+  "hi": 2600,
+  "lo": 1800
+ },
+ "bones": [
+  [
+   "origin",
+   null,
+   [
+    0,
+    0,
+    0
+   ],
+   {
+    "mask": [
+     [
+      9,
+      9,
+      9,
+      9,
+      9,
+      9
+     ]
+    ]
+   }
+  ],
+  [
+   "pelvis",
+   "origin",
+   [
+    0,
+    0.4,
+    -0.15
+   ]
+  ],
+  [
+   "spine_01",
+   "pelvis",
+   [
+    0,
+    0.45,
+    0.0
+   ]
+  ],
+  [
+   "spine_02",
+   "spine_01",
+   [
+    0,
+    0.55,
+    0.13
+   ]
+  ],
+  [
+   "neck_01",
+   "spine_02",
+   [
+    0,
+    0.75,
+    0.2
+   ]
+  ],
+  [
+   "Head",
+   "neck_01",
+   [
+    0,
+    0.9,
+    0.24
+   ],
+   {
+    "tail": [
+     0,
+     0.98,
+     0.3
+    ]
+   }
+  ],
+  [
+   "tail_01",
+   "pelvis",
+   [
+    0,
+    0.36,
+    -0.3
+   ],
+   {
+    "mask": [
+     [
+      -0.16,
+      0.16,
+      0.1,
+      0.55,
+      -0.62,
+      -0.24
+     ]
+    ]
+   }
+  ],
+  [
+   "tail_02",
+   "tail_01",
+   [
+    0,
+    0.3,
+    -0.45
+   ],
+   {
+    "mask": [
+     [
+      -0.16,
+      0.16,
+      0.1,
+      0.55,
+      -0.62,
+      -0.24
+     ]
+    ]
+   }
+  ],
+  [
+   "tail_03",
+   "tail_02",
+   [
+    0,
+    0.25,
+    -0.55
+   ],
+   {
+    "mask": [
+     [
+      -0.16,
+      0.16,
+      0.1,
+      0.55,
+      -0.62,
+      -0.24
+     ]
+    ],
+    "tail": [
+     0,
+     0.22,
+     -0.6
+    ]
+   }
+  ],
+  [
+   "upperarm_l",
+   "spine_02",
+   [
+    0.196,
+    0.4,
+    0.24
+   ],
+   {
+    "mask": [
+     [
+      0.07,
+      0.34,
+      -0.01,
+      0.42,
+      0.1,
+      0.33
+     ]
+    ]
+   }
+  ],
+  [
+   "lowerarm_l",
+   "upperarm_l",
+   [
+    0.245,
+    0.2,
+    0.24
+   ],
+   {
+    "mask": [
+     [
+      0.07,
+      0.34,
+      -0.01,
+      0.42,
+      0.1,
+      0.33
+     ]
+    ],
+    "snap": 0.06
+   }
+  ],
+  [
+   "hand_l",
+   "lowerarm_l",
+   [
+    0.245,
+    0.06,
+    0.24
+   ],
+   {
+    "mask": [
+     [
+      0.07,
+      0.34,
+      -0.01,
+      0.42,
+      0.1,
+      0.33
+     ]
+    ],
+    "snap": 0.06,
+    "tail": [
+     0.245,
+     0.0,
+     0.24
+    ]
+   }
+  ],
+  [
+   "thigh_l",
+   "pelvis",
+   [
+    0.20800000000000002,
+    0.4,
+    -0.16
+   ],
+   {
+    "mask": [
+     [
+      0.07,
+      0.34,
+      -0.01,
+      0.42,
+      -0.25,
+      -0.02
+     ]
+    ]
+   }
+  ],
+  [
+   "calf_l",
+   "thigh_l",
+   [
+    0.26,
+    0.2,
+    -0.16
+   ],
+   {
+    "mask": [
+     [
+      0.07,
+      0.34,
+      -0.01,
+      0.42,
+      -0.25,
+      -0.02
+     ]
+    ],
+    "snap": 0.06
+   }
+  ],
+  [
+   "foot_l",
+   "calf_l",
+   [
+    0.26,
+    0.06,
+    -0.16
+   ],
+   {
+    "mask": [
+     [
+      0.07,
+      0.34,
+      -0.01,
+      0.42,
+      -0.25,
+      -0.02
+     ]
+    ],
+    "snap": 0.06,
+    "tail": [
+     0.26,
+     0.0,
+     -0.16
+    ]
+   }
+  ],
+  [
+   "upperarm_r",
+   "spine_02",
+   [
+    -0.196,
+    0.4,
+    0.24
+   ],
+   {
+    "mask": [
+     [
+      -0.34,
+      -0.07,
+      -0.01,
+      0.42,
+      0.1,
+      0.33
+     ]
+    ]
+   }
+  ],
+  [
+   "lowerarm_r",
+   "upperarm_r",
+   [
+    -0.245,
+    0.2,
+    0.24
+   ],
+   {
+    "mask": [
+     [
+      -0.34,
+      -0.07,
+      -0.01,
+      0.42,
+      0.1,
+      0.33
+     ]
+    ],
+    "snap": 0.06
+   }
+  ],
+  [
+   "hand_r",
+   "lowerarm_r",
+   [
+    -0.245,
+    0.06,
+    0.24
+   ],
+   {
+    "mask": [
+     [
+      -0.34,
+      -0.07,
+      -0.01,
+      0.42,
+      0.1,
+      0.33
+     ]
+    ],
+    "snap": 0.06,
+    "tail": [
+     -0.245,
+     0.0,
+     0.24
+    ]
+   }
+  ],
+  [
+   "thigh_r",
+   "pelvis",
+   [
+    -0.20800000000000002,
+    0.4,
+    -0.16
+   ],
+   {
+    "mask": [
+     [
+      -0.34,
+      -0.07,
+      -0.01,
+      0.42,
+      -0.25,
+      -0.02
+     ]
+    ]
+   }
+  ],
+  [
+   "calf_r",
+   "thigh_r",
+   [
+    -0.26,
+    0.2,
+    -0.16
+   ],
+   {
+    "mask": [
+     [
+      -0.34,
+      -0.07,
+      -0.01,
+      0.42,
+      -0.25,
+      -0.02
+     ]
+    ],
+    "snap": 0.06
+   }
+  ],
+  [
+   "foot_r",
+   "calf_r",
+   [
+    -0.26,
+    0.06,
+    -0.16
+   ],
+   {
+    "mask": [
+     [
+      -0.34,
+      -0.07,
+      -0.01,
+      0.42,
+      -0.25,
+      -0.02
+     ]
+    ],
+    "snap": 0.06,
+    "tail": [
+     -0.26,
+     0.0,
+     -0.16
+    ]
+   }
+  ]
+ ],
+ "skin": {
+  "power": 4,
+  "top": 3
+ },
+ "glow": [
+  {
+   "mask": "glow_mask.png"
+  }
+ ],
+ "resemblance": "a generic semi-upright mantis-like creature in matte sage green, four walking legs, two folded toothed grasping forelimbs and two glowing eyes (a generic mantis design, not a specific character). The prompt names no game or IP; no match seen to a known game creature design, colours or emblems.",
+ "ship": {
+  "files": {
+   "hi": "glassmantis.glb",
+   "lo": "glassmantis_lo.glb"
+  },
+  "ids": [
+   "mob-glassmantis/aiglassmantis_hi",
+   "mob-glassmantis/aiglassmantis_lo"
+  ],
+  "provenance": "provenance.json",
+  "comment": "琉璃螳的 AI 生成外观（region-roster，gm01）的来源记录。源 GLB、概念图、发光遮罩都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/creature_rig.py 按 art/ai/enemy/gm01.json 生成 glassmantis.glb（高 / 中画质）和 glassmantis_lo.glb（低画质），骨骼借雷鬣那一套（身子、抬起的前胸和头、腹部当尾巴三节、四条腿各三节；折着的两只捕捉足跟着前胸走），权重是脚本按到骨段的距离算的；眼睛按 ai3d 的 glow_mask.png 发光；pack-assets 打进 js/assets/mob-glassmantis.js（aiglassmantis_hi / aiglassmantis_lo，进坠星裂谷时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。"
+ }
+}

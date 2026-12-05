@@ -1,0 +1,293 @@
+{
+ "name": "fl01",
+ "source": {
+  "name": "enemy-frostleech-01",
+  "file": "model.glb",
+  "sha256": "d3d5b772a448c3a19a36b41163f41062276c530fd2324b6765a2c9794e7c0024"
+ },
+ "mat": "AIMob",
+ "glow_mat": "AIGlow",
+ "mesh": "ai_frostleech",
+ "lab": "cinder region-roster",
+ "height": 0.8,
+ "yaw": 0,
+ "tris": {
+  "hi": 2400,
+  "lo": 1700
+ },
+ "bones": [
+  [
+   "origin",
+   null,
+   [
+    0,
+    0,
+    0
+   ],
+   {
+    "mask": [
+     [
+      9,
+      9,
+      9,
+      9,
+      9,
+      9
+     ]
+    ]
+   }
+  ],
+  [
+   "pelvis",
+   "origin",
+   [
+    0,
+    0.25,
+    -0.28
+   ],
+   {
+    "mask": [
+     [
+      -0.45,
+      0.45,
+      -0.01,
+      0.45,
+      -0.45,
+      -0.1
+     ]
+    ],
+    "tail": [
+     0,
+     0.28,
+     -0.45
+    ]
+   }
+  ],
+  [
+   "sac",
+   "pelvis",
+   [
+    0,
+    0.42,
+    -0.3
+   ],
+   {
+    "mask": [
+     [
+      -0.45,
+      0.45,
+      0.42,
+      1.01,
+      -0.66,
+      0.1
+     ]
+    ],
+    "tail": [
+     0,
+     0.95,
+     -0.3
+    ]
+   }
+  ],
+  [
+   "spine_01",
+   "pelvis",
+   [
+    0,
+    0.25,
+    0.0
+   ],
+   {
+    "mask": [
+     [
+      -0.45,
+      0.45,
+      -0.01,
+      0.45,
+      -0.2,
+      0.25
+     ]
+    ]
+   }
+  ],
+  [
+   "spine_02",
+   "spine_01",
+   [
+    0,
+    0.25,
+    0.25
+   ],
+   {
+    "mask": [
+     [
+      -0.45,
+      0.45,
+      -0.01,
+      0.45,
+      0.05,
+      0.45
+     ]
+    ]
+   }
+  ],
+  [
+   "spine_03",
+   "spine_02",
+   [
+    0,
+    0.25,
+    0.45
+   ],
+   {
+    "mask": [
+     [
+      -0.45,
+      0.45,
+      -0.01,
+      0.45,
+      0.3,
+      0.62
+     ]
+    ]
+   }
+  ],
+  [
+   "neck_01",
+   "spine_03",
+   [
+    0,
+    0.25,
+    0.6
+   ],
+   {
+    "mask": [
+     [
+      -0.45,
+      0.45,
+      -0.01,
+      0.45,
+      0.45,
+      0.9
+     ]
+    ]
+   }
+  ],
+  [
+   "Head",
+   "neck_01",
+   [
+    0,
+    0.24,
+    0.72
+   ],
+   {
+    "mask": [
+     [
+      -0.45,
+      0.45,
+      -0.01,
+      0.45,
+      0.55,
+      0.9
+     ]
+    ],
+    "tail": [
+     0,
+     0.22,
+     0.86
+    ]
+   }
+  ],
+  [
+   "tail_01",
+   "pelvis",
+   [
+    0,
+    0.28,
+    -0.45
+   ],
+   {
+    "mask": [
+     [
+      -0.45,
+      0.45,
+      -0.01,
+      0.45,
+      -0.62,
+      -0.3
+     ]
+    ]
+   }
+  ],
+  [
+   "tail_02",
+   "tail_01",
+   [
+    0,
+    0.33,
+    -0.62
+   ],
+   {
+    "mask": [
+     [
+      -0.45,
+      0.45,
+      -0.01,
+      0.45,
+      -0.8,
+      -0.45
+     ]
+    ]
+   }
+  ],
+  [
+   "tail_03",
+   "tail_02",
+   [
+    0,
+    0.4,
+    -0.75
+   ],
+   {
+    "mask": [
+     [
+      -0.45,
+      0.45,
+      -0.01,
+      0.6,
+      -0.9,
+      -0.6
+     ]
+    ],
+    "tail": [
+     0,
+     0.45,
+     -0.88
+    ]
+   }
+  ]
+ ],
+ "skin": {
+  "power": 4,
+  "top": 3
+ },
+ "glow": [
+  {
+   "mask": "glow_mask.png"
+  }
+ ],
+ "resemblance": "a generic fat segmented swamp leech in muddy olive-brown with a toothed mouth and a large pale icy-blue blister on its back. The prompt names no game or IP; no match seen to a known game creature design, colours or emblems.",
+ "ship": {
+  "files": {
+   "hi": "frostleech.glb",
+   "lo": "frostleech_lo.glb"
+  },
+  "ids": [
+   "mob-frostleech/aifrostleech_hi",
+   "mob-frostleech/aifrostleech_lo"
+  ],
+  "provenance": "provenance.json",
+  "comment": "霜囊蛭的 AI 生成外观（region-roster，fl01）的来源记录。源 GLB、概念图、发光遮罩都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/creature_rig.py 按 art/ai/enemy/fl01.json 生成 frostleech.glb（高 / 中画质）和 frostleech_lo.glb（低画质），骨骼借熔岩蠕虫那一套（身体中线一条脊椎链，头朝 +z），背上的冰泡单独一根骨骼 sac（mask 只框冰泡，其余骨骼的 mask 只到身体高度），自爆蓄力时游戏端把它撑大，权重是脚本按到骨段的距离算的；冰泡按 ai3d 的 glow_mask.png 发光；pack-assets 打进 js/assets/mob-frostleech.js（aifrostleech_hi / aifrostleech_lo，进霜骨沼泽时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。"
+ }
+}
