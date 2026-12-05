@@ -3,7 +3,7 @@
  "source": {
   "name": "enemy-waxthrall-01",
   "file": "model.glb",
-  "sha256": "eb8ab560e508e336af4c48be86fa5a756a418110af75b4d56ba29fe9beccd58f"
+  "sha256": "410f3054e1732c5effe8c4507fc6bb35da348bcdbebbd7e180011cb548f5ef1e"
  },
  "rig": "husk",
  "prefix": "waxthrall",

@@ -3,7 +3,7 @@
  "source": {
   "name": "enemy-waxthrall-01",
   "file": "models/enemy-waxthrall-01/model.glb",
-  "sha256": "eb8ab560e508e336af4c48be86fa5a756a418110af75b4d56ba29fe9beccd58f",
+  "sha256": "410f3054e1732c5effe8c4507fc6bb35da348bcdbebbd7e180011cb548f5ef1e",
   "committed": false,
   "concept_image": {
    "file": "models/enemy-waxthrall-01/concept.png",
@@ -127,7 +127,7 @@
    "source": {
     "name": "enemy-waxthrall-01",
     "file": "model.glb",
-    "sha256": "eb8ab560e508e336af4c48be86fa5a756a418110af75b4d56ba29fe9beccd58f"
+    "sha256": "410f3054e1732c5effe8c4507fc6bb35da348bcdbebbd7e180011cb548f5ef1e"
    },
    "rig": "husk",
    "prefix": "waxthrall",
@@ -223,8 +223,8 @@
   "fist": null
  },
  "outputs": {
-  "waxthrall.glb": "44a6be99f7cf9a86b58fa6b8548ca9d095bb1994295984da7f75953c94123f15",
-  "waxthrall_lo.glb": "18e9087cc383b1f4a1e1515e5bcfca4bfafa0c750018c3a98d919ba702bee2cf"
+  "waxthrall.glb": "f4260ec3b5081759a09d2805701b3b87a6aaaff89f6b9d2334ba6c30f5de8028",
+  "waxthrall_lo.glb": "e35a435371700623af6e4a321b4e3222c7e97381efe4a0de6fb6b64aa82dd234"
  },
  "resemblance": "a generic gaunt hunched figure coated in dripping ivory wax, a blank sagging face, two lit candle stubs on the shoulders and a ragged grey waist cloth. The prompt names no game or IP; no match seen to a known game design.",
  "not_committed_note": "概念图 concept.png、源 GLB、UniRig 的权重 GLB 只在私有的 cinder-ai-src 里",

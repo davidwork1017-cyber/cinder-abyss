@@ -3,7 +3,7 @@
  "source": {
   "name": "enemy-glasscrab-01",
   "file": "model.glb",
-  "sha256": "4a1c1006ad29fd94183d68be1323309619742c4c3f5ccfe4c43810cd76107753"
+  "sha256": "2ffb3c6919288d6a510861d513f5831d19423987b15e74db9e66a99abb0cc0e5"
  },
  "mat": "AIMob",
  "glow_mat": "AIGlow",

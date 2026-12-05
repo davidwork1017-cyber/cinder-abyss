@@ -1746,7 +1746,7 @@
         m.pinThrall = true;
         m.name = G.T('烛奴');
         m.atkCd = 0.9;
-        if (W.waxTint) W.waxTint(m.ent);
+        if (W.waxTint && (!W.lookPending || W.lookPending(m.ent))) W.waxTint(m.ent); // 烛奴自己的模型本来就是蜡白暖光；只有包没到、借着游魂外观时才染成蜡色
         W.foeHit(s.x, s.z, 1.2, 'fire', { noRing: true, k: 0.5 }); // vf-vfx3：烛奴现身
       }
       G.sfx('boss');

@@ -3,7 +3,7 @@
  "source": {
   "name": "enemy-shadeflame-01",
   "file": "models/enemy-shadeflame-01/model.glb",
-  "sha256": "36aa52485f1381ceb09ba7f744851018143cdb8a2a28b5b0ea6555140124671c",
+  "sha256": "f6d0b03707b32f765ed18b41800ed55644f27827a6a266271feed719c1517d04",
   "committed": false,
   "concept_image": {
    "file": "models/enemy-shadeflame-01/concept.png",
@@ -127,7 +127,7 @@
    "source": {
     "name": "enemy-shadeflame-01",
     "file": "model.glb",
-    "sha256": "36aa52485f1381ceb09ba7f744851018143cdb8a2a28b5b0ea6555140124671c"
+    "sha256": "f6d0b03707b32f765ed18b41800ed55644f27827a6a266271feed719c1517d04"
    },
    "rig": "husk",
    "prefix": "shadeflame",
@@ -223,8 +223,8 @@
   "fist": null
  },
  "outputs": {
-  "shadeflame.glb": "69006b6ca7628f17fcce583a0810bb5744fc547bd1e31194ab6b605fc76a9bca",
-  "shadeflame_lo.glb": "745e6edaee6273afc432055180c8c0263fd49820d44bf32c207087e35b5d3ac2"
+  "shadeflame.glb": "67b938036ac4e20dd928607cb603afe305fcb03fb71d40732f9e29f0d06842d0",
+  "shadeflame_lo.glb": "75dcf6b4df0536fc7a60f121e62f7dd41b2d3f89ce57cbee74f10764f4dbf055"
  },
  "resemblance": "a generic tall lean faceless shadow stalker wrapped in lavender-grey cloth strips, long clawed fingers, two backward-swept glowing ember horns and thin ember eye slits. The prompt names no game or IP; no match seen to a known game design.",
  "not_committed_note": "概念图 concept.png、源 GLB、UniRig 的权重 GLB 只在私有的 cinder-ai-src 里",

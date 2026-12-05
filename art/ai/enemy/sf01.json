@@ -3,7 +3,7 @@
  "source": {
   "name": "enemy-shadeflame-01",
   "file": "model.glb",
-  "sha256": "36aa52485f1381ceb09ba7f744851018143cdb8a2a28b5b0ea6555140124671c"
+  "sha256": "f6d0b03707b32f765ed18b41800ed55644f27827a6a266271feed719c1517d04"
  },
  "rig": "husk",
  "prefix": "shadeflame",

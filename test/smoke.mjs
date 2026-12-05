@@ -1838,7 +1838,7 @@ async function mainBody() {
       return out;
     });
     assert(!r.errs.length, '播动作出错：' + r.errs.join(' / '));
-    assert(r.kinds.sort().join() === 'abyssguard,bronzesentry,drownbone,emberthrower,icetoad,lavaworm,stoneguard,stormhyena', '新怪的种类不对：' + r.kinds);
+    assert(r.kinds.sort().join() === 'abyssguard,bronzesentry,drownbone,emberthrower,glasscrab,icetoad,lavaworm,shadeflame,stoneguard,stormhyena,waxthrall', '新怪的种类不对：' + r.kinds);
     for (const k of r.kinds) {
       const b = r.boot[k], i = r.info[k], e = r.ents[k];
       const inBoot = r.bootKinds.includes(k), byZone = r.touchedKinds.includes(k);
@@ -1849,7 +1849,7 @@ async function mainBody() {
       // 区域重做（P2）：高 / 低档在建骨架时挑定（换画质不重建），前面进过这一区的步骤可能是在高档建的：按建骨架时的画质档对
       const rq = e.rq || r.q;
       assert(e.model === 'ai' + k + (rq === 'low' ? '_lo' : '_hi'), k + '：没有按画质用对的那一档：' + e.model + '（建骨架时画质 ' + rq + '，现在 ' + r.q + '）');
-      assert(['emberthrower', 'drownbone', 'abyssguard', 'bronzesentry', 'stoneguard'].indexOf(k) < 0 || e.std === 'std', k + '：骨骼不是标准名');
+      assert(['emberthrower', 'drownbone', 'abyssguard', 'bronzesentry', 'stoneguard', 'shadeflame', 'waxthrall'].indexOf(k) < 0 || e.std === 'std', k + '：骨骼不是标准名');
       assert(['windup', 'attack', 'broken', 'death'].every((c) => e.clips.includes(c)), k + '：动作不全：' + e.clips);
       assert(e.nan === 0, k + '：姿态里有 NaN');
       // 面数（含眼睛等附加零件）：高档 ≤ 3000 + 附件、低档 ≤ 2000 + 附件
@@ -26469,7 +26469,7 @@ async function mainBody() {
     assert(r.same, '换一串全局随机数刷出来的小首领应一模一样：' + JSON.stringify(r));
     assert(r.spot && r.outside === 0, '小首领应拴在自己的场子里：' + JSON.stringify(r));
     assert(r.items >= 1 && r.rare >= 1 && r.ilvl && r.done, '击败应掉精英的东西 + 必定一件稀有（物品等级 = 它的等级；loot-trim 起精英表的装备件数按 G.LOOT.mini，和灰烬荒原那一步一样），场子记为打完：' + JSON.stringify(r));
-    const okK = new Set(['abyssguard:渊铠卫', 'lavaworm:熔岩蠕虫', 'phaser:影焰鬼']);
+    const okK = new Set(['abyssguard:渊铠卫', 'lavaworm:熔岩蠕虫', 'shadeflame:影焰鬼']); // region-roster：影焰鬼是自己的种（shadeflame），不再是隙影换名
     assert(r.kinds.length >= 2 && r.kinds.every((k) => okK.has(k)), '烬渊的怪应只有渊铠卫 / 熔岩蠕虫 / 影焰鬼：' + JSON.stringify(r.kinds));
     return r.name + '：' + r.spawnD + ' m 刷出，拴绳内最远 ' + r.maxD + ' m，掉 ' + r.items + ' 件（稀有 ' + r.rare + '）；怪 ' + r.kinds.map((k) => k.split(':')[1]).join(' / ');
   });
@@ -26588,7 +26588,7 @@ async function mainBody() {
 
   // rift（P2）
   // p2-rift：坠星裂谷三片（坑沿 → 晶簇谷 → 坑底）。布局 3 片 × 12 个种子；坑底走一遍到首领（场地里照原来摆 3 簇水晶）；小首领（坑沿）；出口（坑沿 → 晶簇谷）；
-  // 星裂不挡子弹、水晶墙挡人挡子弹、晶背巨躯换配色；怪表只有本区的三种
+  // 星裂不挡子弹、水晶墙挡人挡子弹、重型是晶壳巨蟹（region-roster 前是巨躯换配色）；怪表只有本区的三种
   await step('坠星裂谷（开放式地图）：三片 × 12 个种子都通过校验；坑沿 / 晶簇谷是出口地图（守关 1 只），坑沿一道星裂 2–3 座石桥、晶簇谷一道水晶墙 2–3 个口子，坑底是首领地图（水晶墙 1 个关口，场地里 3 簇水晶）；面积在各自的范围里；同一种子哈希相同', async () => {
     const r = await ev(() => {
       const W = G.world, out = { bad: [], n: 0, per: [[], [], []], hash: null };
@@ -26799,8 +26799,8 @@ async function mainBody() {
     assert(r.same, '换一串全局随机数刷出来的小首领应一模一样：' + JSON.stringify(r));
     assert(r.spot && r.outside === 0, '小首领应拴在自己的场子里：' + JSON.stringify(r));
     assert(r.items >= 1 && r.rare >= 1 && r.ilvl && r.done, '击败应掉精英的东西 + 必定一件稀有（物品等级 = 它的等级；loot-trim 起精英表的装备件数按 G.LOOT.mini，和灰烬荒原那一步一样），场子记为打完：' + JSON.stringify(r));
-    const okK = new Set(['phaser:隙影', 'charger:陨角兽', 'brute:晶背巨躯']);
-    assert(r.kinds.length >= 2 && r.kinds.every((k) => okK.has(k)), '裂谷的怪应只有隙影 / 陨角兽 / 晶背巨躯：' + JSON.stringify(r.kinds));
+    const okK = new Set(['phaser:隙影', 'charger:陨角兽', 'glasscrab:晶壳巨蟹']); // region-roster：重型是晶壳巨蟹（glasscrab），不再是巨躯换配色
+    assert(r.kinds.length >= 2 && r.kinds.every((k) => okK.has(k)), '裂谷的怪应只有隙影 / 陨角兽 / 晶壳巨蟹：' + JSON.stringify(r.kinds));
     return r.name + '：' + r.spawnD + ' m 刷出，拴绳内最远 ' + r.maxD + ' m，掉 ' + r.items + ' 件（稀有 ' + r.rare + '）；怪 ' + r.kinds.map((k) => k.split(':')[1]).join(' / ');
   });
   await step('坠星裂谷（开放式地图）：出口——坑沿守关的倒下前出口封着，倒下后开传送门、走进去到晶簇谷；晶簇谷去过以后再进坑沿出口直接开着；倒下回这一片的入口', async () => {
@@ -26862,7 +26862,7 @@ async function mainBody() {
     assert(r.openAgain, '晶簇谷去过以后再进坑沿，出口应直接开着：' + JSON.stringify(r));
     return '守关「' + r.gateName + '」倒下 → 传送门 → ' + r.next[2] + '；去过的地点 ' + r.next[3];
   });
-  await step('坠星裂谷（开放式地图）：坑沿的星裂挡人不挡子弹、石桥能走；晶簇谷的水晶墙挡人挡子弹、口子能走；晶背巨躯是巨躯换了配色（和别区的巨躯不是同一套骨架）；三片都算在坠星裂谷里（主线「进入」、烈印的首领区、群首的精英上限照区 id）', async () => {
+  await step('坠星裂谷（开放式地图）：坑沿的星裂挡人不挡子弹、石桥能走；晶簇谷的水晶墙挡人挡子弹、口子能走；重型是晶壳巨蟹（自己的种和骨架，不是巨躯）；三片都算在坠星裂谷里（主线「进入」、烈印的首领区、群首的精英上限照区 id）', async () => {
     const r = await ev(() => {
       G.debug.hold(true);
       const W = G.world, P = G.player, S = G.state, god0 = !!P.god, out = {};
@@ -26878,9 +26878,11 @@ async function mainBody() {
         const br = z.feats.find((f) => f.kind === 'bridge'), px = Math.cos(br.ang), pz = -Math.sin(br.ang), o = br.w / 2 + 2;
         out.deck = W.walkable(br.x, br.z, 0.6);
         out.void = [-1, 1].map((s) => [W.walkable(br.x + px * o * s, br.z + pz * o * s, 0), W.shotFree(br.x + px * o * s, br.z + pz * o * s, -0.4), W.matAt(br.x + px * o * s, br.z + pz * o * s) === W.MAT.VOID]);
-        const b1 = G.spawnMob('brute', z.start.x + 3, z.start.z, z.level, {});
+        const heavy = z.def.mobs.filter((t) => G.MOBS[t] && G.MOBS[t].heavy && G.MOBS[t].ai === 'slam');
+        const b1 = G.spawnMob(heavy[0] || 'brute', z.start.x + 3, z.start.z, z.level, {});
+        out.heavy = heavy;
         out.name = b1.name;
-        out.rig = [b1.ent.rig !== ashRig, b1.ent.rig === G.spawnMob('brute', z.start.x - 3, z.start.z, z.level, {}).ent.rig];
+        out.rig = [b1.ent.rig !== ashRig, b1.ent.rig === G.spawnMob(heavy[0] || 'brute', z.start.x - 3, z.start.z, z.level, {}).ent.rig];
         G.enterZone(4, 0, undefined, 1);
         z = S.zone;
         out.ids.push(z.def.id + ':' + z.def.areaName);
@@ -26907,7 +26909,7 @@ async function mainBody() {
     });
     assert(r.deck && r.void.every((q) => !q[0] && q[1] && q[2]), '石桥应能走、桥两边的星裂不可走但子弹能飞过：' + JSON.stringify(r));
     assert(r.wall[1] >= 10 && r.wall[0] === r.wall[1] && r.gaps.length >= 2 && r.gaps.every(Boolean), '水晶墙应挡人挡子弹、口子能走：' + JSON.stringify(r));
-    assert(r.name === '晶背巨躯' && r.rig[0] && r.rig[1], '裂谷的巨躯应叫晶背巨躯、用换了配色的那一套骨架（同区共用一套）：' + JSON.stringify(r));
+    assert(r.heavy.join() === 'glasscrab' && r.name === '晶壳巨蟹' && r.rig[0] && r.rig[1], '裂谷的重型应是晶壳巨蟹、用自己的骨架（和灰烬的巨躯不是同一套，同种共用一套）：' + JSON.stringify(r));
     assert(r.ids.join() === 'rift:坑沿,rift:晶簇谷,rift:坑底' && r.cap === 7 && /behemoth/.test(r.uniq), '三片都应是坠星裂谷（区 id rift），群首上限 / 烈印首领照旧：' + JSON.stringify(r));
     return '水晶墙 ' + r.wall[0] + ' 点、口子 ' + r.gaps.length + ' 个；' + r.ids.join(' / ');
   });
@@ -27580,7 +27582,7 @@ async function mainBody() {
     });
     for (const [id, v] of Object.entries(r.late)) assert(v.n > 0 && !v.bad.length, id + '（轮回层级 1）出了别区的怪：' + JSON.stringify(v));
     assert(r.roster.weaver === r.roster.frostMobs && r.roster.lord === r.roster.abyssMobs, '首领召唤不是首领自己那一区的名册：' + JSON.stringify(r.roster));
-    assert(r.roster.snuffer === 'husk' && r.roster.golemNoBomb === 'husk,husk,brute,emberthrower', '余烛殿 / 去掉自爆的名册不对：' + JSON.stringify(r.roster));
+    assert(r.roster.snuffer === 'waxthrall' && r.roster.golemNoBomb === 'husk,husk,brute,emberthrower', '余烛殿 / 去掉自爆的名册不对：' + JSON.stringify(r.roster));
     assert(r.roster.weaverNoToad === 'drownbone,drownbone,spitter', 'summon: false 的种类还在召唤名册里：' + JSON.stringify(r.roster));
     assert(r.king === '晶背蛮王', '晶背巨躯王没改名：' + r.king);
     const w = r.wait;

@@ -3,7 +3,7 @@
  "source": {
   "name": "enemy-glasscrab-01",
   "file": "models/enemy-glasscrab-01/model.glb",
-  "sha256": "4a1c1006ad29fd94183d68be1323309619742c4c3f5ccfe4c43810cd76107753",
+  "sha256": "2ffb3c6919288d6a510861d513f5831d19423987b15e74db9e66a99abb0cc0e5",
   "committed": false,
   "concept_image": {
    "file": "models/enemy-glasscrab-01/concept.png",
@@ -126,7 +126,7 @@
    "source": {
     "name": "enemy-glasscrab-01",
     "file": "model.glb",
-    "sha256": "4a1c1006ad29fd94183d68be1323309619742c4c3f5ccfe4c43810cd76107753"
+    "sha256": "2ffb3c6919288d6a510861d513f5831d19423987b15e74db9e66a99abb0cc0e5"
    },
    "mat": "AIMob",
    "glow_mat": "AIGlow",
@@ -630,8 +630,8 @@
   }
  },
  "outputs": {
-  "glasscrab.glb": "1a105d24238ad4940f688d896b197e9e226bedbb7a7ac02aaf47d9a1e1d94534",
-  "glasscrab_lo.glb": "86c9d375cdfda055941776001c55e8d3d54ec877a84ebdb7c88092549a33f050"
+  "glasscrab.glb": "cb845dc447dea40f707dfb6b4637727e4c59fe404a8352ce5a5ff54c594314d4",
+  "glasscrab_lo.glb": "8f016984adf9c0fac60306c249f18e61fb517cf07a70fbe18b928899794cee2a"
  },
  "resemblance": "a generic wide crab-like creature with a dark green glass shell, pale cyan crystals growing from the top, two large pincers and four walking legs (a generic giant-crab design, not a specific character). The prompt names no game or IP; no match seen to a known game creature design, colours or emblems.",
  "not_committed_note": "概念图 concept.png、源 GLB、UniRig 的权重 GLB 只在私有的 cinder-ai-src 里",

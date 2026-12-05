@@ -327,7 +327,7 @@
     "沼蛛": "Bog Spider",
     "雷枢石卫": "Stormcore Sentinel",
     "影焰鬼": "Shadowflame Wraith",
-    "晶背巨躯": "Crystalback Brute",
+    "晶壳巨蟹": "Crystalshell Crab",
     "烛奴": "Candle Thrall",
     "熔渣巨像": "Slag Colossus",
     "霜织者": "Frostweaver",
