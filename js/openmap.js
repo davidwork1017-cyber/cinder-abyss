@@ -2183,9 +2183,30 @@
       if (def) MZ.list.push({ m, def, e: null, done: false });
     }
   }
+  // mini-presence：顶上的小首领血条（ui.js 每帧问 G.miniBar()）。交上手 = 活着、醒着、你也活着、离你不到 MINI_BAR_D 米；
+  // 几只同时交上手时显示最近一次交上手 / 挨打的那只。死了、睡回去（倒下重生、拴绳）、你走远了、换区就收起
+  const MINI_BAR_D = 30;
+  const mzEngaged = (e, P) => !!(e && !e.dead && e.awake && P && !P.dead && Math.hypot(P.x - e.x, P.z - e.z) <= MINI_BAR_D);
+  G.miniBar = function () {
+    const S = G.state, P = G.player;
+    if (!MZ.zone || MZ.zone !== S.zone) return null;
+    let best = null, bk = -Infinity;
+    for (const q of MZ.list) {
+      const e = q.e;
+      if (!q.eng || !mzEngaged(e, P)) continue;
+      const k = Math.max(q.engT || 0, e.hurtAt || 0);
+      if (k > bk) (bk = k), (best = e);
+    }
+    return best;
+  };
   function mzTick() {
     const P = G.player;
     if (!P) return;
+    for (const q of MZ.list) {
+      const eng = mzEngaged(q.e, P);
+      if (eng && !q.eng) q.engT = G.state.time;
+      q.eng = eng;
+    }
     for (const q of MZ.list) {
       if (q.e || q.done) continue;
       if (Math.hypot(P.x - q.m.x, P.z - q.m.z) >= MINI_SPAWN) continue;
@@ -2227,12 +2248,7 @@
       e.maxHp = e.hp = Math.max(1, Math.round(e.hp * D.hp));
       e.dmg = e.dmgBase = e.dmg * D.dmg;
       e.poiseBase = e.poiseMax = e.poise = Math.round((e.poiseMax || e.def.poise) * D.poise);
-      e.r = e.def.r * D.size;
-      e.height = (D.h || e.def.h || (type === 'brute' ? 2.8 : 2)) * D.size; // D.h：自己的模型和 base 一样高时不用写
-      e.reach = e.def.range + (e.r - e.def.r);
-      e.ent.k = D.size;
-      e.ent.body.scale.setScalar(D.size);
-      if (D.look && W.miniLook) W.miniLook(e.ent, D.look); // 外观收一档（见 G.MINI_BOSS 的 look）
+      miniFit(e, D, zone.def.boss);
       e.xpW = D.xpW;
       const xk = cfgFor(zone.def).xpK;
       if (xk && xk !== 1) e.xpK = xk;
@@ -2256,6 +2272,27 @@
     MZ.stats.spawned++;
     return e;
   }
+  // mini-presence：体型按 G.MINI_SIZE 的统一规则（G.miniSize：本体的高 × k，宽有下限，首领封顶）。
+  // 模拟只用打击半径 r（和攻击距离、血条高度），都只看数据表，和包到没到、画质无关；画面上的放大按这一刻挂着的骨架算：
+  // 自己的模型（包到了）× s，借本体的外观（包没到）× sBase，包到了原地换模型时（ent.onSwap）换成 s。脚下是小首领自己的环（W.miniRing）
+  function miniFit(e, D, boss) {
+    const Z = G.miniSize(D, boss), ent = e.ent;
+    e.r = Z.r;
+    e.height = Z.h;
+    e.reach = e.def.range + (e.r - e.def.r);
+    e.miniZ = Z;
+    const own = !!(D.model && ent.kind === D.model && !W.entBorrows(ent)); // 挂着自己的模型（不是借本体的外观在等包）
+    const fit = (k) => {
+      ent.k = k;
+      ent.body.scale.setScalar(k);
+    };
+    fit(own ? Z.s : Z.sBase);
+    ent.onSwap = own ? null : () => fit(Z.s);
+    if (D.look && W.miniLook) W.miniLook(ent, D.look); // 外观收一档（见 G.MINI_BOSS 的 look）
+    if (W.miniRing) W.miniRing(ent, Math.max(e.r + 0.6, Z.w * 0.42)); // 环在身子外面（宽的一半多一点，手里的长杆 / 锤头可以伸出去）
+    return Z;
+  }
+  G.miniFit = (e, D, boss) => miniFit(e, D, boss === undefined ? G.state.zone && G.state.zone.def.boss : boss); // 测试 / 截图用
   // 重砸 / 连砸：和首领一样的圆形预警（敌方红边），落下时结算伤害。返回预警圈（出手动作按它对命中帧）
   function miniCircle(e, x, z, r, warn, k) {
     const seq = e.seq, el = e.elem || 'phys';

@@ -12108,7 +12108,8 @@ async function mainBody() {
           else if (o !== h && clash.indexOf(p.name) < 0) clash.push(p.name);
         }
       };
-      // 布景对象：整个场景减去怪（刷怪数量随随机数变），进区后、开打前数
+      // 布景对象：整个场景减去怪（刷怪数量随随机数变），藏起来的也算（留在场景里、藏着的特效 / 道具也是漏）。
+      // 特效池（落石、首领的射线、箭雨、冰锥……）第一次用到才建、按同时用到的最多件数长、长了不缩：每次进区按区重新播种（见 enter）以后两圈首领出一样的招，池子第一圈就长到位
       const objs = () => {
         const skip = new Set(S.enemies.map((e) => e.ent && e.ent.group).filter(Boolean));
         let n = 0;
@@ -12134,11 +12135,35 @@ async function mainBody() {
         G.input.aim = null;
         G.debug.step(3);
       };
+      // 几何体是第一次画到时才上传的（计数只算上传了的）。两种「画没画到」跟着机器忙闲和随机数变，会被算成第二圈多出来（mem-step 实测主线 +4…+12）：
+      // ① 开放式地图（第 1 区）切成几十块，只有进了视锥的块才上传；等素材那段时间实时循环画了几帧、镜头在哪，决定第一圈上传了几块（10 块 / 17 块）；
+      // ② 新怪（monsters-ai）和区域配色的骨架按种类缓存、不释放：包在第一圈半路才到（借游魂外观的那几只换之前就被清掉了），
+      //    或者这一种这一圈刚好都在画面外，骨架第二圈才第一次上传（冰壳蟾 7800 顶点 ×2、雷鬣、青铜哨兵、影焰鬼……）。
+      // 所以：开圈前把五个区的怪包都要齐；每次进区把这一区能刷的怪各建一只，和整个场景一起关掉视锥裁剪画一帧（场景里的几何体全部上传），再删掉这几只。
+      // 真漏的几何体（每次进区多建、不释放）照样一圈圈往上涨
+      const looks = () => (W.zone && W.zone.def ? W.defMobKinds(W.zone.def).filter((k) => W.hasMobLook(k)) : []);
+      const drawAll = () => {
+        const made = looks().map((k) => W.makeMob(k, 0xff8a3c, false));
+        const culled = [];
+        W.scene.traverse((o) => {
+          if (o.frustumCulled) {
+            o.frustumCulled = false;
+            culled.push(o);
+          }
+        });
+        W.render();
+        for (const o of culled) o.frustumCulled = true;
+        for (const e of made) W.removeEnt(e);
+      };
       // map-big：灰烬荒原分三片，每圈走第 1 片（熔岩原，开放图）和首领那一片（炉口关），别的区照旧一片
+      // 每次进区按区 / 片重新播种（种子里没有圈数）：两圈刷一样的怪、掷一样的异兆、放在一样的地方。
+      // 原来第二圈才第一次出现的异兆（拾烬客、祈坛……）会把它缓存的模型算成第二圈多出来的；每座祈坛、每个拾烬客多 clone 一份几何体的漏（mem-step 修掉）也是这样查出来的，两圈一样以后照样一圈一份
       const enter = async (zi, area) => {
+        if (window.__testRand) window.__testRand.seed('内存两圈·' + zi + ':' + area);
         G.enterZone(zi, 0, undefined, area);
         const hd = await wait(() => !W.assetsPending() && W.gfxInfo().hd, 40000); // 防卡死的上限，不是计时断言
         G.debug.step(0.1);
+        drawAll();
         W.render();
         return hd;
       };
@@ -12149,6 +12174,10 @@ async function mainBody() {
         await G.assets.need(['boss-' + k]);
         W.bossRig(k);
       }
+      // 新怪的包（进区时按需载）：五个区要的都先要齐，最多等 90 秒，没要齐就明确失败（见上面 ②）
+      const mobKinds = [...new Set([].concat(...G.ZONES.map((z) => W.defMobKinds(z))))];
+      const mobOk = await Promise.race([W.mobNeed(mobKinds), new Promise((res) => setTimeout(() => res(false), 90000))]);
+      if (!mobOk || mobKinds.some((k) => !W.mobReady(k))) throw new Error('新怪的包 90 秒内没要齐：' + mobKinds.filter((k) => !W.mobReady(k)).join(' '));
       G.debug.hold(true);
       W.setQuality('high');
       // 开放式地图（第 1 区）每次进区换一张随机布局，切块网格的个数跟着布局变：两圈都用同一个布局种子，布景对象 / 几何体才能逐圈比（真漏了照样会涨）
@@ -12203,8 +12232,9 @@ async function mainBody() {
     const [l1, l2] = r.laps;
     assert(r.hdAll, '有区域没换上 PBR 外观');
     // 贴图留 6 张余量：有些全局贴图第一次用到才建、建了就一直留着（异兆道具的环 / 符文这类随机出现的东西可能第二圈才第一次碰到）；漏掉整区的贴图一圈是几十张。
-    // 布景对象留 8 个：特效池按同时用到的最多件数长、长了不缩，异兆道具走近才建；整区没收掉一圈是几百个
-    assert(l2.geo - l1.geo <= 3 && l2.tex - l1.tex <= 6 && l2.prog - l1.prog <= 3 && Math.abs(l2.objs - l1.objs) <= 8, '第二圈没回到第一圈的水平：' + JSON.stringify(r.laps));
+    // 布景对象留 3 个（mem-step 从 8 收紧）：原来留 8 个是给特效池和异兆道具的（两圈首领出的招、掷的异兆不一样），现在两圈按区播种、刷一样的东西，
+    // 实测（含藏着的）两圈逐个相同；每次进区漏一个对象一圈就是 +7，整区没收掉一圈是几百个
+    assert(l2.geo - l1.geo <= 3 && l2.tex - l1.tex <= 6 && l2.prog - l1.prog <= 3 && Math.abs(l2.objs - l1.objs) <= 3, '第二圈没回到第一圈的水平：' + JSON.stringify(r.laps));
     // 没有留用时第二圈每区要重编 6–16 个程序（共 60–80 个）；留着以后只剩个别（低档第 0 区的贴花 / 雾罩各 1 个）
     assert(r.fresh.length <= 3, '第二圈再进区编了 ' + r.fresh.length + ' 个新程序：' + r.fresh.slice(0, 8).join(' '));
     assert(!r.clash.length, '同一个程序键对应了不同的着色器源码（留用的程序会画错）：' + r.clash.join(' '));
@@ -14030,7 +14060,7 @@ async function mainBody() {
     golem: { hash: '4fc99b3d', calls: 112, secs: '9e1090d0,a448b82d,d32dc0c0,cd636106,d1d75655,66e79a53,47bda2f4,c30ac709,617cb6b2,36a0a0ec,5a7ca4f7,f574dfb2,2095a119,b3f4a835,cdbea357'.split(',') },
     lord: { hash: '6bcd5507', calls: 114, secs: '24815422,e21feb3a,ebe73ddb,5d25957d,b63a99b0,8e38a8e6,7dba3ec4,c48bbb94,b7d35d0a,a5d6ea59,63f52b72,e7eac088,98c19b85,e738b0a0,4d2180d1'.split(',') }, // main 25e390e（fx-rng 之后，程序化外观）上量的；fx-rng 之前 main a2831c3 上是 5ed52b42 / 30070 次
     behemoth: { hash: 'f5f43ce4', calls: 123, secs: 'e18ee022,7352cd8d,5b43567a,a2cce81a,1519cee2,75635a63,c5bd0ee2,e0e76dc3,feb8fd4d,1cb6dd7f,f4ae329e,716bf23b,87f57802,31f02c47,44888a78'.split(',') }, // main 25e390e（程序化外观）上量的
-    weaver: { hash: 'c7f6f87e', calls: 242, secs: 'f42838b4,e60faab2,2f2c6293,03676884,f9d412e3,a3240500,252396a2,e7660c0f,208b2620,94bfff01,fbbe363b,876195d7,80ce9fb7,da336ed6,6285104f'.split(',') }, // map-big 5dcb589 重录：指纹在启动区（灰烬荒原）里打，霜织者的召唤从这一区的怪表里挑，灰烬荒原的怪表加了爆裂虫（之前 1109c818 / 238）
+    weaver: { hash: '841c9cd7', calls: 331, secs: 'f42838b4,e60faab2,2f2c6293,574e6e9e,13ce08aa,d3a3bd95,9508cbcd,96cb729d,fe0ac306,d7d6bcd5,dc9682fe,98860b59,63a608f5,21f25570,ec6f1939'.split(',') }, // region-roster 重录：首领召唤改从首领自己那一区的名册挑（G.bossRoster），指纹在启动区（灰烬荒原）里打，霜织者召来的从灰烬的怪换成霜骨的溺骨者 / 喷吐者 / 冰壳蟾（前 3 秒相同，第 3 秒第一次召唤起分叉）；在霜骨沼泽里打的真实首领战本来就从霜骨的名册挑，不变。之前 c7f6f87e / 242（map-big 5dcb589 重录，再之前 1109c818 / 238）
     snuffer: { hash: '269b651b', calls: 132, secs: '320133f1,92477020,07f0ab2d,06c27abb,b0877336,f3698880,32c5cd91,8d29fd4b,660eb131,ed0b60af,db361c7a,103d7436,d1d2de83,ae2fe5c4,3d5167b0'.split(',') }, // main 78b6d09（程序化外观）上量的
     warden: { hash: '1149e1ef', calls: 124, secs: '9931cac1,1038154c,3f0a6ad0,ab2d858e,b816b37d,b73dfd9f,9cd78f4f,a396ad03,fa5fa5af,dd2bb8be,4fe5ad95,61b11e2a,d60c2ecd,8487480b,4c9a2b14'.split(',') }, // main 37701d1（程序化外观）上量的
   };
@@ -25589,6 +25619,264 @@ async function mainBody() {
     assert(r.standin.type === 'bomber' && r.standin.look === 'drownbone' && r.standin.entKind === 'drownbone' && r.standin.clone === 'drownbone', 'model 只换外观（模拟仍是爆裂虫），分身跟着用这个外观：' + JSON.stringify(r.standin));
     return all.map((k) => r[k].id + ' ' + r[k].fires + ' 记（' + r[k].clips.join('/') + '）').join('；');
   });
+  // mini-presence：小首领要一眼看得出是首领。体型一条规则管 15 只（G.MINI_SIZE / G.miniSize）：画出来的高 = 1.65 × 本体那种怪的高，
+  // 扁的宽至少 1.25 × 本体的宽，高 / 宽最多 0.92 / 0.8 × 这一区首领的高 / 宽（巨躯做本体的几只被首领封顶）。尺寸表 G.LOOK_DIMS 拿真骨架核对（差 3% 以内）。
+  // 打击半径 = 本体半径 × √(高倍数 × 宽倍数)，至少是精英的；脚下是小首领自己的铜金色环（不是精英的虚线环）
+  await step('小首领的体型（mini-presence）：尺寸表和真骨架对得上；15 只按规则放大——按高放大的画出来是本体的 1.5–1.8 倍高，扁的宽有下限，首领封顶；都不比同种精英小；都比首领矮、比首领窄；打击半径不小于精英；脚下换成小首领的环；包没到借本体外观时也按规则放大，包到了换模型照样对', async () => {
+    await ev(() => G.world.mobNeed(Object.keys(G.MOBS).concat(G.world.miniLooks())));
+    await ev(() => G.assets.need(['boss-' + G.ZONES[0].boss])); // 灰烬荒原的首领包（启动那一区本来就要）；别的首领包载着的也一起核对
+    const r = await ev(() => {
+      G.debug.hold(true);
+      const W = G.world, S = G.state, T3 = window.THREE, box = new T3.Box3();
+      const dims = (ent) => {
+        ent.group.updateMatrixWorld(true);
+        const s = ent.body.scale.x;
+        box.setFromObject(ent.body);
+        return [(box.max.y - box.min.y) / s, Math.max(box.max.x - box.min.x, box.max.z - box.min.z) / s, s];
+      };
+      const off = (a, b) => Math.abs(a / b - 1);
+      const out = { drift: [], miss: [], bossChecked: 0, minis: {}, bad: [] };
+      for (const k of Object.keys(G.MOBS).concat(W.miniLooks())) {
+        const L = G.LOOK_DIMS[k];
+        if (!L) {
+          out.miss.push(k);
+          continue;
+        }
+        const e = W.makeMob(k, 0xff6a2a, false), d = dims(e);
+        W.removeEnt(e);
+        if (off(d[0], L[0]) > 0.03 || off(d[1], L[1]) > 0.03) out.drift.push([k, +d[0].toFixed(3), +d[1].toFixed(3), L]);
+      }
+      // 首领：只核对包已经载好的（这一步只要灰烬荒原那一个，别的不额外去载，免得改了后面步骤看到的包）
+      for (const z of G.ZONES) {
+        const L = G.LOOK_DIMS[z.boss];
+        if (!L) {
+          out.miss.push(z.boss);
+          continue;
+        }
+        if (!W.bossRig(z.boss)) continue;
+        const e = W.makeBoss(z.boss, 0xff6a2a, true), d = dims(e);
+        W.removeEnt(e);
+        out.bossChecked++;
+        if (off(d[0], L[0]) > 0.03 || off(d[1], L[1]) > 0.03) out.drift.push([z.boss, +d[0].toFixed(3), +d[1].toFixed(3), L]);
+      }
+      const R = G.MINI_SIZE, rm = [];
+      for (const id of Object.keys(G.MINI_BOSS)) {
+        const D = G.MINI_BOSS[id], z = G.ZONES.find((q) => q.id === id.split('_')[0]), bo = G.LOOK_DIMS[z.boss], b = G.LOOK_DIMS[D.base];
+        const e = G.spawnMob(D.base, S.zone.start.x, S.zone.start.z, 1, { elite: true, awake: false, look: D.model });
+        const Z = G.miniFit(e, D, z.boss);
+        rm.push(e);
+        W.setEnt(e.ent, e.x, e.z, 0); // 朝正前方量（斜着的包围盒更宽）
+        const d = dims(e.ent), h = d[0] * d[2], w = d[1] * d[2], m = G.LOOK_DIMS[D.model];
+        // 规则另算一遍：按高 sK；扁的宽有下限 sW；首领封顶 sH / sBW
+        const sK = (R.k * b[0]) / m[0], sW = (R.wMin * b[1]) / m[1], sH = (R.bossH * bo[0]) / m[0], sBW = (R.bossW * bo[1]) / m[1];
+        const sx = Math.min(Math.max(sK, sW), sH, sBW), how = sx === sK ? 'k' : sx === sW ? 'wMin' : 'boss';
+        const o = (out.minis[id] = { h: +h.toFixed(2), w: +w.toFixed(2), hk: +(h / b[0]).toFixed(2), eliteK: +(h / (b[0] * 1.35)).toFixed(2), eliteW: +(w / (b[1] * 1.35)).toFixed(2), bossH: +(h / bo[0]).toFixed(2), bossW: +(w / bo[1]).toFixed(2), r: +e.r.toFixed(2), how, kind: e.ent.kind, ring: !!e.ent.miniRing });
+        const why = [];
+        if (off(h, sx * m[0]) > 0.03 || off(Z.h, sx * m[0]) > 1e-6) why.push('画出来的高和规则算的不一样');
+        if (Math.abs(e.height - Z.h) > 1e-6) why.push('血条高度没跟着体型');
+        if (how === 'k' && (o.hk < 1.5 || o.hk > 1.8)) why.push('按高放大时应是本体的 1.5–1.8 倍高');
+        if (how === 'wMin' && o.hk < 1.5) why.push('宽有下限的那几只至少也该是本体的 1.5 倍高');
+        if (o.eliteK < 0.98 && o.eliteW < 1.2) why.push('不比同种精英大（高不到、宽也不到）');
+        if (o.bossH > 0.93 || h >= bo[0]) why.push('不比首领矮');
+        if (o.bossW > 0.95) why.push('不比首领窄');
+        if (e.r < G.MOBS[D.base].r * 1.25 - 1e-9) why.push('打击半径小于精英');
+        if (Math.abs(e.reach - (e.def.range + e.r - e.def.r)) > 1e-9) why.push('攻击距离没按半径算');
+        if (!o.ring || e.ent.ring === null) why.push('脚下不是小首领的环');
+        if (o.kind !== D.model) why.push('没换上自己的模型');
+        if (why.length) out.bad.push(id + '：' + why.join('、') + ' ' + JSON.stringify(o));
+      }
+      for (const e of rm) {
+        e.dead = true;
+        W.removeEnt(e.ent);
+        const i = S.enemies.indexOf(e);
+        if (i >= 0) S.enemies.splice(i, 1);
+      }
+      return out;
+    });
+    // 包没到：先借本体的外观（× sBase，高一样按规则），包到了原地换成自己的模型（× s，ent.onSwap）
+    const hgt = () => {
+      const M = window.__mpSwap, b = new THREE.Box3();
+      M.e.ent.group.updateMatrixWorld(true);
+      b.setFromObject(M.e.ent.body);
+      return { h: +(b.max.y - b.min.y).toFixed(2), want: +M.Z.h.toFixed(2), k: +M.e.ent.body.scale.x.toFixed(3), kind: M.e.ent.rig.key || '', borrows: G.world.entBorrows(M.e.ent) };
+    };
+    const sw0 = await ev((src) => {
+      const W = G.world, S = G.state, D = G.MINI_BOSS.ash_smith;
+      W.mobHold(D.model, true);
+      const e = G.spawnMob(D.base, S.zone.start.x, S.zone.start.z, 1, { elite: true, awake: false, look: D.model });
+      window.__mpSwap = { e, Z: G.miniFit(e, D, 'golem') };
+      W.mobHold(D.model, false);
+      return new Function('return (' + src + ')()')();
+    }, hgt.toString());
+    await ev(() => G.world.mobNeed(['mini_ash_smith']));
+    const sw1 = await ev((src) => {
+      const W = G.world, M = window.__mpSwap;
+      for (let i = 0; i < 240 && W.entBorrows(M.e.ent); i++) G.tick(1 / 60); // 换模型在 W.animEnt 里（敌人那一段每帧调），闲着的时候换
+      const o = new Function('return (' + src + ')()')();
+      M.e.dead = true;
+      W.removeEnt(M.e.ent);
+      const i = G.state.enemies.indexOf(M.e);
+      if (i >= 0) G.state.enemies.splice(i, 1);
+      window.__mpSwap = null;
+      return o;
+    }, hgt.toString());
+    r.swap = [sw0, sw1];
+    assert(sw0.borrows && Math.abs(sw0.h / sw0.want - 1) < 0.03, '包没到借本体外观时也应按规则的高放大：' + JSON.stringify(r.swap));
+    assert(!sw1.borrows && Math.abs(sw1.h / sw1.want - 1) < 0.03 && sw1.k !== sw0.k, '包到了原地换成自己的模型，放大倍数跟着换、高仍按规则：' + JSON.stringify(r.swap));
+    assert(!r.miss.length && !r.drift.length, 'G.LOOK_DIMS 应收齐每种怪、小首领模型、首领，并和真骨架的尺寸差 3% 以内（模型换了就重量）：' + JSON.stringify({ miss: r.miss, drift: r.drift }));
+    assert(r.bossChecked >= 1, '至少应核对到灰烬荒原的首领：' + r.bossChecked);
+    assert(Object.keys(r.minis).length === 15 && !r.bad.length, '15 只小首领都应按体型规则放大：\n' + r.bad.join('\n'));
+    const inK = Object.keys(r.minis).filter((k) => r.minis[k].hk >= 1.5 && r.minis[k].hk <= 1.8);
+    assert(inK.length >= 11, '至少 11 只应画成本体的 1.5–1.8 倍高（其余是扁的宽有下限、或被首领封顶）：' + JSON.stringify(r.minis));
+    const outK = Object.keys(r.minis).filter((k) => inK.indexOf(k) < 0);
+    return inK.length + ' 只是本体的 1.5–1.8 倍高；另外 ' + outK.map((k) => k + ' ' + r.minis[k].hk + ' 倍（' + (r.minis[k].how === 'wMin' ? '宽下限' : '首领封顶 ' + r.minis[k].bossH) + '）').join(' / ') + '；首领核对 ' + r.bossChecked + ' 个';
+  });
+  // mini-presence：小首领交上手（醒着、你也活着、离你 30 m 内）时顶上显示小一号的首领血条（#boss-box.mini：名字 + 「小首领 · 名号」、架势条）；
+  // 区域首领醒着时只显示首领；几只同时交上手显示最近一次交上手 / 挨打的那只；死了、睡回去（倒下重生 / 拴绳）、走远、换区收起
+  await step('小首领血条（mini-presence）：交上手显示小一号的首领血条（名字 + 小首领 · 名号、架势条）；区域首领同时醒着时首领的条优先；两只时跟着最近挨打的；走远 / 睡回去 / 死了 / 换区都收起；条比首领的窄、矮', async () => {
+    const bar = () => {
+      const bx = document.getElementById('boss-box'), nm = document.getElementById('boss-name'), bt = nm.querySelector('.bt'), bn = nm.querySelector('.bn');
+      const bm = G.barMini ? (window.__mp || []).indexOf(G.barMini) : -1; // 挂着条的那只（头顶的名字 / 血条和准星名牌不再重复画）
+      return { on: bx.classList.contains('on'), mini: bx.classList.contains('mini'), name: (bn || nm).textContent, tag: bt ? bt.textContent : '', w: bx.offsetWidth, barH: bx.querySelector('.boss-bar').offsetHeight, poise: bx.querySelector('.boss-poise').offsetHeight, bm };
+    };
+    const look = async (want) => {
+      await until((w) => document.getElementById('boss-box').classList.contains('on') === w, want, 10000).catch(() => {});
+      return ev(new Function('return (' + bar.toString() + ')()'));
+    };
+    const r = {};
+    await ev(() => {
+      G.debug.hold(true);
+      window.__mpGod = !!G.player.god;
+      G.debug.god(true);
+      G.debug.zoneSeed(20251128);
+      G.enterZone(0, 0);
+      G.world.openSpawnMinis();
+      const P = G.player, L = G.world.openMinis.list;
+      window.__mp = L.map((q) => q.e);
+      const e = L[0].e, a = Math.atan2(P.x - e.x, P.z - e.z), s = T.spotNear(e.x, e.z, 12, a, [8, 18]);
+      T.tp(s.x, s.z);
+      e.awake = e.wasAwake = true;
+      G.tick(1 / 60);
+    });
+    r.engaged = await look(true);
+    r.def = await ev(() => {
+      const e = window.__mp[0], T0 = e.title && G.WANDERER.titles[e.title];
+      return { name: e.mini.def.name, title: T0 ? T0.name : '', poise: e.poiseMax > 0, n: window.__mp.length };
+    });
+    // 区域首领同时醒着：首领的条
+    await ev(() => {
+      const P = G.player, b = G.spawnBoss(G.state.zone.def.boss, P.x + 3, P.z + 3, G.state.zone.level);
+      b.awake = true;
+      window.__mpBoss = b;
+      G.tick(1 / 60);
+    });
+    r.boss = await look(true);
+    await until(() => !document.getElementById('boss-box').classList.contains('mini'), null, 10000).catch(() => {});
+    r.boss = await ev(new Function('return (' + bar.toString() + ')()'));
+    r.bossName = await ev(() => window.__mpBoss.name);
+    // 首领睡回去（去掉），回到小首领的条
+    await ev(() => {
+      const b = window.__mpBoss, W = G.world, S = G.state;
+      b.dead = true;
+      W.removeEnt(b.ent);
+      S.enemies.splice(S.enemies.indexOf(b), 1);
+      S.boss = null;
+      G.tick(1 / 60);
+    });
+    await until(() => document.getElementById('boss-box').classList.contains('mini'), null, 10000).catch(() => {});
+    r.back = await ev(new Function('return (' + bar.toString() + ')()'));
+    // 两只：第二只交上手，然后第一只挨打 → 跟着第一只
+    if (r.def.n >= 2) {
+      await ev(() => {
+        const [a, b] = window.__mp, P = G.player;
+        b.x = a.x + 4;
+        b.z = a.z;
+        G.world.setEnt(b.ent, b.x, b.z, b.ang);
+        b.awake = b.wasAwake = true;
+        for (let i = 0; i < 30; i++) G.tick(1 / 60);
+      });
+      await until((n) => document.querySelector('#boss-name .bn') && document.querySelector('#boss-name .bn').textContent === n, await ev(() => window.__mp[1].name), 10000).catch(() => {});
+      r.second = await ev(new Function('return (' + bar.toString() + ')()'));
+      await ev(() => {
+        for (let i = 0; i < 30; i++) G.tick(1 / 60);
+        window.__mp[0].hurtAt = G.state.time;
+      });
+      await until((n) => document.querySelector('#boss-name .bn') && document.querySelector('#boss-name .bn').textContent === n, r.def.name, 10000).catch(() => {});
+      r.hurt = await ev(new Function('return (' + bar.toString() + ')()'));
+      await ev(() => {
+        const b = window.__mp[1];
+        b.awake = b.wasAwake = false;
+        G.tick(1 / 60);
+      });
+    }
+    // 走远（40 m 外）收起，走回来再显示
+    await ev(() => {
+      const e = window.__mp[0], P = G.player;
+      window.__mpAt = { x: P.x, z: P.z };
+      const s = T.spotNear(e.x, e.z, 40, Math.atan2(P.x - e.x, P.z - e.z), [36, 60]);
+      T.tp(s.x, s.z);
+      window.__mpFar = Math.hypot(P.x - e.x, P.z - e.z);
+      G.tick(1 / 60);
+    });
+    r.far = await look(false);
+    r.farD = await ev(() => Math.round(window.__mpFar));
+    await ev(() => {
+      T.tp(window.__mpAt.x, window.__mpAt.z);
+      window.__mp[0].awake = window.__mp[0].wasAwake = true;
+      G.tick(1 / 60);
+    });
+    r.near = await look(true);
+    // 睡回去（倒下重生时所有怪回家睡下 = 拴绳复位）收起
+    await ev(() => {
+      G.resetEnemies();
+      G.tick(1 / 60);
+    });
+    r.reset = await look(false);
+    // 死了收起
+    await ev(() => {
+      const e = window.__mp[0];
+      e.awake = e.wasAwake = true;
+      G.tick(1 / 60);
+    });
+    r.again = await look(true);
+    await ev(() => {
+      G.killEnemy(window.__mp[0]);
+      G.tick(1 / 60);
+    });
+    r.dead = await look(false);
+    // 换区收起：另一只醒着时换区
+    if (r.def.n >= 2) {
+      await ev(() => {
+        const b = window.__mp[1];
+        b.awake = b.wasAwake = true;
+        G.tick(1 / 60);
+      });
+      r.pre = await look(true);
+    }
+    await ev(() => {
+      T.clearLoot();
+      G.debug.zoneSeed(null);
+      G.enterZone(0, 0);
+      G.tick(1 / 60);
+    });
+    r.zone = await look(false);
+    await ev(() => {
+      G.debug.god(window.__mpGod);
+      window.__mp = window.__mpBoss = window.__mpAt = null;
+    });
+    const D = r.def;
+    assert(r.engaged.on && r.engaged.mini && r.engaged.name === D.name && /小首领/.test(r.engaged.tag) && (!D.title || r.engaged.tag.indexOf(D.title) >= 0) && (!D.poise || r.engaged.poise > 0), '交上手应显示小一号的首领血条（名字 + 小首领 · 名号、架势条）：' + JSON.stringify({ bar: r.engaged, def: D }));
+    assert(r.engaged.bm === 0, '挂着条的小首领应记在 G.barMini（头顶的名字 / 血条不再重复画）：' + JSON.stringify(r.engaged));
+    assert(r.boss.on && !r.boss.mini && r.boss.name === r.bossName && r.boss.bm === -1, '区域首领同时醒着时应显示首领的条：' + JSON.stringify({ bar: r.boss, want: r.bossName }));
+    assert(r.engaged.w < r.boss.w && r.engaged.barH < r.boss.barH, '小首领的条应比首领的窄、矮：' + JSON.stringify({ mini: r.engaged, boss: r.boss }));
+    assert(r.back.on && r.back.mini && r.back.name === D.name, '首领没了以后应回到小首领的条：' + JSON.stringify(r.back));
+    if (D.n >= 2) assert(r.second.name !== D.name && r.hurt.name === D.name, '两只交上手时应显示最近交上手 / 挨打的那只：' + JSON.stringify({ second: r.second, hurt: r.hurt }));
+    assert(!r.far.on && r.farD >= 30 && r.near.on, '走远（30 m 外）应收起，回来再显示：' + JSON.stringify({ far: r.far, d: r.farD, near: r.near }));
+    assert(!r.reset.on, '睡回去（倒下重生 / 拴绳复位）应收起：' + JSON.stringify(r.reset));
+    assert(r.again.on && !r.dead.on, '死了应收起：' + JSON.stringify({ again: r.again, dead: r.dead }));
+    assert(!r.zone.on && (!r.pre || r.pre.on), '换区应收起：' + JSON.stringify({ pre: r.pre, zone: r.zone }));
+    return D.name + '（' + (D.title || '无名号') + '）条宽 ' + r.engaged.w + ' / 首领 ' + r.boss.w + ' px，血条高 ' + r.engaged.barH + ' / ' + r.boss.barH + ' px；' + (D.n >= 2 ? '两只时跟着挨打的' : '只有一只');
+  });
   // map-big：出口（spec.exit）。守关的小首领倒下前出口广场空着；倒下后中间开传送门，走进去到下一片（同一层、同一次的印）；
   // 下一片去过以后（路标石亮了）再进这一片，出口一进来就开着；倒下回这一片的入口
   await step('开放式地图：出口——守关的小首领倒下前出口封着，倒下后出口广场开传送门、走进去到焦木村；焦木村去过以后再进熔岩原出口直接开着；倒下回这一片的入口', async () => {
@@ -27603,6 +27891,75 @@ async function mainBody() {
     assert(!r.bad.length, '旁支的环路 / 死路不对：' + r.bad.slice(0, 6).join(' | '));
     return Object.keys(r.z).map((k) => k + ' 环路 ' + (r.z[k].loops / r.z[k].n).toFixed(1) + '、死路 ' + (r.z[k].dead / r.z[k].n).toFixed(1) + '（≤ ' + r.z[k].back + ' m）').join('；');
   }));
+
+  // region-roster（2a）：每区只出自己名册里的怪。轮回层级 1 起不再把隙影 / 陨角兽混进别区（随机数照取，模拟序列不变）；
+  // 首领召来的怪从首领自己那一区的名册里挑（G.bossRoster，summon: false 的不召）；新怪的包没到、借着游魂外观的，睡着时不画
+  await step('各区名册（region-roster）：轮回层级 1 的五个区只刷本区名册里的怪；首领召唤按首领自己那一区的名册、认 summon: false；借游魂外观等包的怪睡着时不画、醒了或包到了才画', async () => {
+    const r = await ev(async () => {
+      const W = G.world, P = G.player, out = { late: {}, roster: {}, wait: {} };
+      G.debug.god(true);
+      for (let zi = 0; zi < G.ZONES.length; zi++) {
+        G.debug.zoneSeed(4242 + zi);
+        G.enterZone(zi, 1);
+        if (G.spawnAllPlanned) G.spawnAllPlanned();
+        const def = G.state.zone.def, ts = Array.from(new Set(G.state.enemies.filter((e) => !e.isBoss).map((e) => e.type)));
+        out.late[def.id] = { n: G.state.enemies.length, bad: ts.filter((t) => !def.mobs.includes(t)) };
+      }
+      G.debug.zoneSeed(null);
+      G.enterZone(1, 0);
+      const z = G.state.zone;
+      out.roster.weaver = G.bossRoster({ type: 'weaver', zone: z }).join();
+      out.roster.lord = G.bossRoster({ type: 'lord', zone: z }).join();
+      out.roster.snuffer = G.bossRoster({ type: 'snuffer', zone: z }).join();
+      out.roster.golemNoBomb = G.bossRoster({ type: 'golem', zone: z }, true).join();
+      G.MOBS.icetoad.summon = false;
+      try {
+        out.roster.weaverNoToad = G.bossRoster({ type: 'weaver', zone: z }).join();
+      } finally {
+        delete G.MOBS.icetoad.summon;
+      }
+      out.king = G.MINI_BOSS.rift_king.name;
+      out.roster.frostMobs = G.ZONES[1].mobs.join();
+      out.roster.abyssMobs = G.ZONES[3].mobs.join();
+      // 等包的外观：按住溺骨者的包（当作没到），在 20 m 外刷一只睡着的
+      G.clearEnemies();
+      W.mobHold('drownbone', true);
+      let e;
+      try {
+        e = G.spawnMob('drownbone', P.x + 20, P.z, z.level, { awake: false, pack: null });
+        G.debug.step(0.05);
+        out.wait.asleep = { lookWait: !!e.lookWait, vis: e.ent.group.visible, awake: e.awake };
+        e.awake = true;
+        G.debug.step(0.05);
+        out.wait.woke = { vis: e.ent.group.visible };
+        e.awake = false;
+        G.debug.step(0.05);
+        out.wait.slept = { vis: e.ent.group.visible };
+      } finally {
+        W.mobHold('drownbone', false);
+      }
+      await W.mobNeed(['drownbone']);
+      for (let f = 0; f < 30 && e.lookWait; f++) G.debug.step(1 / 30);
+      out.wait.swapped = { lookWait: !!e.lookWait, vis: e.ent.group.visible, awake: e.awake };
+      const ok = G.spawnMob('drownbone', P.x + 22, P.z, z.level, { awake: false, pack: null });
+      G.debug.step(0.05);
+      out.wait.ready = { lookWait: !!ok.lookWait, vis: ok.ent.group.visible };
+      G.clearEnemies();
+      G.debug.god(false);
+      return out;
+    });
+    for (const [id, v] of Object.entries(r.late)) assert(v.n > 0 && !v.bad.length, id + '（轮回层级 1）出了别区的怪：' + JSON.stringify(v));
+    assert(r.roster.weaver === r.roster.frostMobs && r.roster.lord === r.roster.abyssMobs, '首领召唤不是首领自己那一区的名册：' + JSON.stringify(r.roster));
+    assert(r.roster.snuffer === 'husk' && r.roster.golemNoBomb === 'husk,husk,brute,emberthrower', '余烛殿 / 去掉自爆的名册不对：' + JSON.stringify(r.roster));
+    assert(r.roster.weaverNoToad === 'drownbone,drownbone,spitter', 'summon: false 的种类还在召唤名册里：' + JSON.stringify(r.roster));
+    assert(r.king === '晶背蛮王', '晶背巨躯王没改名：' + r.king);
+    const w = r.wait;
+    assert(w.asleep.lookWait && !w.asleep.vis && !w.asleep.awake, '借外观等包的怪睡着时还在画：' + JSON.stringify(w));
+    assert(w.woke.vis && !w.slept.vis, '借外观等包的怪醒了没画出来 / 睡回去没藏：' + JSON.stringify(w));
+    assert(!w.swapped.lookWait && w.swapped.vis, '包到了换好外观以后没画出来：' + JSON.stringify(w));
+    assert(!w.ready.lookWait && w.ready.vis, '包已经到了的怪也被藏了：' + JSON.stringify(w));
+    return Object.entries(r.late).map(([k, v]) => k + ' ' + v.n).join(' · ') + '；首领名册 霜织者 ' + r.roster.weaver + ' / 烬渊之主 ' + r.roster.lord;
+  });
 
   // 后面的块（title … tail）由 main() 接着跑，见 FUNC_BLOCKS
 }
@@ -35010,6 +35367,116 @@ async function touchSteps() {
       assert(o.panel === false, at + '：打开货架后小签应收起：' + JSON.stringify(o));
     }
     return out.map((o) => o.w + '×' + o.h + (o.rot ? ' ' + o.rot : '') + (o.side ? ' 名牌旁' : ' 名牌上') + ' ' + o.box).join(' · ');
+  });
+
+  await step('触屏：顶上挂着小首领条 / 首领条时，头上的浮签不压条（mini-presence）——667×375 和旋转横屏 402×874 cw：小首领交上手、拾烬客近在头顶时「手形 交易」小签和拾烬客名牌、小首领露出破绽时的「处决」签，上沿都不高过条的下沿（连同条下面的抗性 / 异常小签、破绽处决签），区域首领的条同样', async () => {
+    const out = [];
+    for (const [w, h, rot, sc] of [[667, 375, null, 2], [402, 874, 'cw', 3]]) {
+      await touchPage({ width: w, height: h, mobile: { scale: sc } });
+      if (rot) {
+        await ev((rot) => G.touch.setRot(rot), rot);
+        await until(() => !!G.touch.state().rot, null, 10000);
+        await sleep(300);
+      }
+      // 进区：有拾烬客、也有小首领的一张图（同 trader-v2 那一步的强制放拾烬客）
+      const ok = await ev(() => {
+        const S = G.state, W = G.world;
+        for (let k = 0; k < 16; k++) {
+          G.debug.zoneSeed(900 + k * 13);
+          G.enterZone(0, 2);
+          G.rollEncounters(S.zone, 2, ['trader']);
+          if (!S.enc.length) continue;
+          W.openSpawnMinis();
+          if (W.openMinis.list.some((q) => q.e)) break;
+        }
+        G.debug.zoneSeed(null);
+        T.clearLoot();
+        const q = W.openMinis.list.find((k) => k.e);
+        if (!S.enc.length || !q) return false;
+        window.__tbE = q.e;
+        return true;
+      });
+      if (!ok) throw new Error(w + '×' + h + '：找不到同时有拾烬客和小首领的种子');
+      // 量：条（连同挂在下面的小签 / 处决签）的下沿，和三种浮签的上沿
+      const look = () => {
+        const fr = (e) => {
+          const b = G.rectToFrame(e.getBoundingClientRect());
+          return { l: b.left, t: b.top, r: b.right, b: b.bottom };
+        };
+        const bx = document.getElementById('boss-box');
+        if (!bx.classList.contains('on')) return { bar: false };
+        const B = fr(bx);
+        let bb = B.b;
+        const parts = [document.getElementById('boss-res'), document.getElementById('boss-ail')];
+        if (bx.classList.contains('broken')) parts.push(document.getElementById('boss-break'));
+        for (const c of parts) if (c && c.getClientRects().length && c.offsetHeight > 0 && (c.childElementCount || c.textContent)) bb = Math.max(bb, fr(c).b);
+        const o = { bar: true, mini: bx.classList.contains('mini'), barL: Math.round(B.l), barR: Math.round(B.r), barB: Math.round(bb), sigs: [] };
+        const sig = (name, r) => {
+          if (!r) return;
+          const x = r.r > B.l && r.l < B.r;
+          o.sigs.push({ name, t: Math.round(r.t), l: Math.round(r.l), r: Math.round(r.r), under: x, ok: !x || r.t >= bb - 0.5 });
+        };
+        const ip = document.querySelector('.ipr[data-ip="trader"].on .ep');
+        if (ip) sig('交易', fr(ip));
+        const enc = G.state.enc[0], tag = enc && enc.prop && enc.prop.tagAt;
+        if (tag) sig('拾烬客名牌', { l: tag[0] - 22, r: tag[0] + 22, t: tag[1] - 11 }); // 画布上的字：基线 tag[1]，13 px 字高约 11
+        const ex = document.getElementById('execp');
+        if (ex && ex.classList.contains('on')) sig('处决', fr(ex.querySelector('.ep')));
+        return o;
+      };
+      const settle = async () => {
+        await frames(4);
+        await sleep(600); // 首领条进场位移 0.4 秒
+        await frames(3);
+        return ev(new Function('return (' + look.toString() + ')()'));
+      };
+      const at = rot ? w + '×' + h + ' ' + rot : w + '×' + h;
+      // 1. 小首领交上手（在玩家东边），拾烬客就在头顶（玩家站在它南边 2.4 m，和 trader-v2 那一步一样）：交易小签 + 名牌
+      await ev(() => {
+        const enc = G.state.enc[0], e = window.__tbE, W = G.world;
+        T.tp(enc.site.x, enc.site.z + 2.4);
+        e.x = G.player.x + 4;
+        e.z = G.player.z + 1;
+        W.setEnt(e.ent, e.x, e.z, 0);
+        e.awake = e.wasAwake = true;
+        e.atkCd = 99;
+        G.debug.step(1 / 60);
+      });
+      out.push(Object.assign({ at, phase: '交易' }, await settle()));
+      // 2. 露出破绽的小首领在玩家正北 7 m（靠画面上沿）：处决签（够不着时「靠近处决」）
+      await ev(() => {
+        const enc = G.state.enc[0], e = window.__tbE, W = G.world, P = G.player;
+        T.tp(enc.site.x + 6, enc.site.z + 9);
+        e.x = P.x;
+        e.z = P.z - 7;
+        W.setEnt(e.ent, e.x, e.z, 0);
+        e.brokenT = e.brokenMax = 30;
+        G.debug.step(1 / 60);
+      });
+      out.push(Object.assign({ at, phase: '处决' }, await settle()));
+      // 3. 区域首领的条（宽）：同一个处决签
+      await ev(() => {
+        const P = G.player, b = G.spawnBoss(G.state.zone.def.boss, P.x + 9, P.z + 6, G.state.zone.level);
+        b.awake = true;
+        b.atkCd = b.cd = 99;
+        G.debug.step(1 / 60);
+      });
+      out.push(Object.assign({ at, phase: '首领条 + 处决' }, await settle()));
+      await ev(() => {
+        window.__tbE = null;
+        G.enterZone(0, 0);
+        T.clearLoot();
+      });
+    }
+    for (const o of out) {
+      const name = o.at + ' ' + o.phase;
+      assert(o.bar && o.mini === (o.phase !== '首领条 + 处决'), name + '：条应亮着（' + (o.phase === '首领条 + 处决' ? '首领' : '小首领') + '）：' + JSON.stringify(o));
+      const want = o.phase === '交易' ? ['交易', '拾烬客名牌'] : ['处决'];
+      for (const n of want) assert(o.sigs.some((g) => g.name === n), name + '：「' + n + '」应该出来：' + JSON.stringify(o));
+      assert(o.sigs.some((g) => g.under), name + '：至少一张浮签应横向落在条下面（不然这一条没测到）：' + JSON.stringify(o));
+      for (const g of o.sigs) assert(g.ok, name + '：「' + g.name + '」的上沿 ' + g.t + ' 高过了条的下沿 ' + o.barB + '：' + JSON.stringify(o));
+    }
+    return out.map((o) => o.at + ' ' + o.phase + ' 条下沿 ' + o.barB + '：' + o.sigs.map((g) => g.name + ' ' + g.t + (g.under ? '' : '（不在条下）')).join(' / ')).join(' · ');
   });
 
   await step('触屏：连段指示不被按钮挡住（combo-ui）——844×390 / 734×338 / 667×320、旋转横屏 390×844 cw / ccw，按钮 S / M / L、左手开关下，拿刃打出三段普攻连段时连段小格整个在自己的圆里、和每个按钮的盒子交叠 0、没被盖住；每个技能格都有连段 / 储能格时也一样；连击计数不压按钮', async () => {
