@@ -12108,14 +12108,13 @@ async function mainBody() {
           else if (o !== h && clash.indexOf(p.name) < 0) clash.push(p.name);
         }
       };
-      // 布景对象：整个场景里看得见的对象，减去怪（刷怪数量随随机数变）。藏起来的不算：特效池（落石、首领的射线、箭雨、冰锥……）
-      // 第一次用到才建、按同时用到的最多件数长、长了不缩，闲着时都藏着；用多少看首领这一圈出了哪些招（落石一池最多 12 个 × 2 个对象），两圈不一样。
-      // 整区没收掉的布景是看得见的（一圈几百个），漏掉的区域几何体 / 贴图另由上面的计数查
+      // 布景对象：整个场景减去怪（刷怪数量随随机数变），藏起来的也算（留在场景里、藏着的特效 / 道具也是漏）。
+      // 特效池（落石、首领的射线、箭雨、冰锥……）第一次用到才建、按同时用到的最多件数长、长了不缩：每次进区按区重新播种（见 enter）以后两圈首领出一样的招，池子第一圈就长到位
       const objs = () => {
         const skip = new Set(S.enemies.map((e) => e.ent && e.ent.group).filter(Boolean));
         let n = 0;
         const walk = (o) => {
-          if (skip.has(o) || !o.visible) return;
+          if (skip.has(o)) return;
           n++;
           for (const c of o.children) walk(c);
         };
@@ -12233,8 +12232,9 @@ async function mainBody() {
     const [l1, l2] = r.laps;
     assert(r.hdAll, '有区域没换上 PBR 外观');
     // 贴图留 6 张余量：有些全局贴图第一次用到才建、建了就一直留着（异兆道具的环 / 符文这类随机出现的东西可能第二圈才第一次碰到）；漏掉整区的贴图一圈是几十张。
-    // 布景对象留 8 个：特效池按同时用到的最多件数长、长了不缩，异兆道具走近才建；整区没收掉一圈是几百个
-    assert(l2.geo - l1.geo <= 3 && l2.tex - l1.tex <= 6 && l2.prog - l1.prog <= 3 && Math.abs(l2.objs - l1.objs) <= 8, '第二圈没回到第一圈的水平：' + JSON.stringify(r.laps));
+    // 布景对象留 3 个（mem-step 从 8 收紧）：原来留 8 个是给特效池和异兆道具的（两圈首领出的招、掷的异兆不一样），现在两圈按区播种、刷一样的东西，
+    // 实测（含藏着的）两圈逐个相同；每次进区漏一个对象一圈就是 +7，整区没收掉一圈是几百个
+    assert(l2.geo - l1.geo <= 3 && l2.tex - l1.tex <= 6 && l2.prog - l1.prog <= 3 && Math.abs(l2.objs - l1.objs) <= 3, '第二圈没回到第一圈的水平：' + JSON.stringify(r.laps));
     // 没有留用时第二圈每区要重编 6–16 个程序（共 60–80 个）；留着以后只剩个别（低档第 0 区的贴花 / 雾罩各 1 个）
     assert(r.fresh.length <= 3, '第二圈再进区编了 ' + r.fresh.length + ' 个新程序：' + r.fresh.slice(0, 8).join(' '));
     assert(!r.clash.length, '同一个程序键对应了不同的着色器源码（留用的程序会画错）：' + r.clash.join(' '));
