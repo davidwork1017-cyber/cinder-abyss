@@ -12108,12 +12108,14 @@ async function mainBody() {
           else if (o !== h && clash.indexOf(p.name) < 0) clash.push(p.name);
         }
       };
-      // 布景对象：整个场景减去怪（刷怪数量随随机数变），进区后、开打前数
+      // 布景对象：整个场景里看得见的对象，减去怪（刷怪数量随随机数变）。藏起来的不算：特效池（落石、首领的射线、箭雨、冰锥……）
+      // 第一次用到才建、按同时用到的最多件数长、长了不缩，闲着时都藏着；用多少看首领这一圈出了哪些招（落石一池最多 12 个 × 2 个对象），两圈不一样。
+      // 整区没收掉的布景是看得见的（一圈几百个），漏掉的区域几何体 / 贴图另由上面的计数查
       const objs = () => {
         const skip = new Set(S.enemies.map((e) => e.ent && e.ent.group).filter(Boolean));
         let n = 0;
         const walk = (o) => {
-          if (skip.has(o)) return;
+          if (skip.has(o) || !o.visible) return;
           n++;
           for (const c of o.children) walk(c);
         };
@@ -12134,11 +12136,35 @@ async function mainBody() {
         G.input.aim = null;
         G.debug.step(3);
       };
+      // 几何体是第一次画到时才上传的（计数只算上传了的）。两种「画没画到」跟着机器忙闲和随机数变，会被算成第二圈多出来（mem-step 实测主线 +4…+12）：
+      // ① 开放式地图（第 1 区）切成几十块，只有进了视锥的块才上传；等素材那段时间实时循环画了几帧、镜头在哪，决定第一圈上传了几块（10 块 / 17 块）；
+      // ② 新怪（monsters-ai）和区域配色的骨架按种类缓存、不释放：包在第一圈半路才到（借游魂外观的那几只换之前就被清掉了），
+      //    或者这一种这一圈刚好都在画面外，骨架第二圈才第一次上传（冰壳蟾 7800 顶点 ×2、雷鬣、青铜哨兵、影焰鬼……）。
+      // 所以：开圈前把五个区的怪包都要齐；每次进区把这一区能刷的怪各建一只，和整个场景一起关掉视锥裁剪画一帧（场景里的几何体全部上传），再删掉这几只。
+      // 真漏的几何体（每次进区多建、不释放）照样一圈圈往上涨
+      const looks = () => (W.zone && W.zone.def ? W.defMobKinds(W.zone.def).filter((k) => W.hasMobLook(k)) : []);
+      const drawAll = () => {
+        const made = looks().map((k) => W.makeMob(k, 0xff8a3c, false));
+        const culled = [];
+        W.scene.traverse((o) => {
+          if (o.frustumCulled) {
+            o.frustumCulled = false;
+            culled.push(o);
+          }
+        });
+        W.render();
+        for (const o of culled) o.frustumCulled = true;
+        for (const e of made) W.removeEnt(e);
+      };
       // map-big：灰烬荒原分三片，每圈走第 1 片（熔岩原，开放图）和首领那一片（炉口关），别的区照旧一片
+      // 每次进区按区 / 片重新播种（种子里没有圈数）：两圈刷一样的怪、掷一样的异兆、放在一样的地方。
+      // 原来第二圈才第一次出现的异兆（拾烬客、祈坛……）会把它缓存的模型算成第二圈多出来的；每座祈坛、每个拾烬客多 clone 一份几何体的漏（mem-step 修掉）也是这样查出来的，两圈一样以后照样一圈一份
       const enter = async (zi, area) => {
+        if (window.__testRand) window.__testRand.seed('内存两圈·' + zi + ':' + area);
         G.enterZone(zi, 0, undefined, area);
         const hd = await wait(() => !W.assetsPending() && W.gfxInfo().hd, 40000); // 防卡死的上限，不是计时断言
         G.debug.step(0.1);
+        drawAll();
         W.render();
         return hd;
       };
@@ -12149,6 +12175,10 @@ async function mainBody() {
         await G.assets.need(['boss-' + k]);
         W.bossRig(k);
       }
+      // 新怪的包（进区时按需载）：五个区要的都先要齐，最多等 90 秒，没要齐就明确失败（见上面 ②）
+      const mobKinds = [...new Set([].concat(...G.ZONES.map((z) => W.defMobKinds(z))))];
+      const mobOk = await Promise.race([W.mobNeed(mobKinds), new Promise((res) => setTimeout(() => res(false), 90000))]);
+      if (!mobOk || mobKinds.some((k) => !W.mobReady(k))) throw new Error('新怪的包 90 秒内没要齐：' + mobKinds.filter((k) => !W.mobReady(k)).join(' '));
       G.debug.hold(true);
       W.setQuality('high');
       // 开放式地图（第 1 区）每次进区换一张随机布局，切块网格的个数跟着布局变：两圈都用同一个布局种子，布景对象 / 几何体才能逐圈比（真漏了照样会涨）
