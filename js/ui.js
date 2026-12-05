@@ -8570,6 +8570,28 @@
     }
   }
 
+  // ---------- 顶上首领条的下沿（mini-presence）----------
+  // 首领条 / 小首领条亮着时，它占的那一块的左右和下沿（连同挂在条下面的抗性 / 异常小签、破绽处决签）+ 6 px。
+  // 头上的浮签（处决签、互动签、画布上的拾烬客名牌）横向落在这一块里时不高过 y：矮横屏上条离战斗很近，处决签正好在打它的时候出。
+  // 只在条的 class / 小签 / 画面尺寸变了时量一次（offset* 不带进场位移）；没有条时 null。world.js 画名牌也用（G.topBarFloor）
+  const TB_GAP = 6;
+  function topBarFloor() {
+    const hb = hud.boss;
+    if (!hb || !hb.on || !hb.box) return null;
+    const bx = hb.box, sig = bx.className + '|' + hb.resSig + '|' + hb.ailSig + '|' + innerWidth + 'x' + innerHeight;
+    if (sig !== hb.flSig) {
+      hb.flSig = sig;
+      const fr = mlFrame(bx), hudEl = document.getElementById('hud');
+      const t0 = bx.offsetParent === hudEl ? bx.offsetTop : fr.top;
+      let b = t0 + bx.offsetHeight;
+      const brk = bx.classList.contains('broken') ? document.getElementById('boss-break') : null;
+      for (const c of [hb.res, hb.ail, brk]) if (c && c.offsetParent === bx && c.offsetHeight > 0 && c.childElementCount + (c.textContent ? 1 : 0) > 0) b = Math.max(b, t0 + c.offsetTop + c.offsetHeight);
+      hb.fl = { l: Math.round(fr.left), r: Math.round(fr.right), y: Math.round(b + TB_GAP) };
+    }
+    return hb.fl;
+  }
+  G.topBarFloor = topBarFloor;
+
   // ---------- 互动提示（trader-v2）----------
   // 走近能互动的东西时，它头上浮一张小签：桌面「[F] 交易」，触屏把键帽换成互动键的手形图标（写法同 #execp）。
   // 只在 F 真按下去会做这件事时显示：G.fTarget() 指着的就是它（触屏互动键的显隐也按 G.fTarget，两边不会说法不一）。
@@ -8633,8 +8655,13 @@
       if (lbl !== p.lbl) p.txt.textContent = p.lbl = lbl;
       // 有名牌（world 画在画布上的，例如「拾烬客」）：叠在名牌正上方；名牌被压在画面上沿、上面放不下时，挪到名牌右边并排
       // 顶上让开固定 HUD（触屏的顶栏）：小签的上沿不高过 top；小签底边在 qy − 12，高约 PR_H
-      const tag = p.tag ? p.tag(c) : null, top = promptTop();
+      const tag = p.tag ? p.tag(c) : null, fl = topBarFloor();
+      let top = promptTop();
       let qx, qy, side = false;
+      if (fl) {
+        const x0 = tag ? tag[0] : W.project(at.x, at.y, at.z).x;
+        if (x0 > fl.l - 60 && x0 < fl.r + 60) top = Math.max(top, fl.y); // 在顶上的条下面：上沿不高过条的下沿
+      }
       if (tag) {
         qx = tag[0];
         qy = tag[1] - 11;
@@ -8647,7 +8674,7 @@
       qx = Math.round(G.clamp(qx, side ? 8 : 60, G.viewW() - 60));
       // 压到中间那一列的卡片（事件条、首领条、提示卡…）：挪到卡片下面（卡片按从上到下排好，一张张让）
       const hw = (34 + lbl.length * 16) / 2, xl = side ? qx : qx - hw, xr = side ? qx + 2 * hw : qx + hw;
-      for (const k of ml.cards) {
+      for (const k of fl ? [{ l: fl.l, t: 0, r: fl.r, b: fl.y - 4 }].concat(ml.cards) : ml.cards) {
         const yt = side ? qy - PR_H / 2 : qy - 12 - PR_H, yb = yt + PR_H;
         if (xr > k.l - 4 && xl < k.r + 4 && yb > k.t - 4 && yt < k.b + 4) qy += k.b + 4 - yt;
       }
@@ -8803,6 +8830,13 @@
       const qx = Math.round(G.clamp(q.x, 80, vw - 80));
       let qy = Math.round(G.clamp(q.y - (ex.isBoss ? 4 : 30), 96, G.viewH() - 230));
       if (qx > vw - 290 && qy < 244) qy = 244;
+      // 顶上的首领条 / 小首领条：签（qy 往上 12 px 起、高 EH）横向落在条下面时，往下推到条的下沿以下（mini-presence）
+      const fl = topBarFloor();
+      if (fl) {
+        const ep = wui.execEp || (wui.execEp = wui.exec.querySelector('.ep'));
+        const hw = (ep && ep.offsetWidth ? ep.offsetWidth : 120) / 2, eh = ep && ep.offsetHeight ? ep.offsetHeight : 28;
+        if (qx + hw > fl.l && qx - hw < fl.r && qy - 12 - eh < fl.y) qy = Math.min(fl.y + 12 + eh, G.viewH() - 40);
+      }
       if (qx !== wui.execX || qy !== wui.execY) {
         wui.execX = qx;
         wui.execY = qy;
@@ -8942,7 +8976,7 @@
         return true;
       };
       if (enc && enc.classList.contains('on')) place(enc, false);
-      else mlSet(enc, 'top', '');
+      else if (!bossOn) mlSet(enc, 'top', ''); // 首领条 / 小首领条亮着时，正在淡出的事件条留在原处（回默认位置会在淡出的那几帧压在条上）
       const narrOn = !!narr && narr.classList.contains('show') && (!narr.classList.contains('held') || ml.narrWait);
       const lane = [];
       if (narrOn) {

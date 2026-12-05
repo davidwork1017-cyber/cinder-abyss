@@ -35188,6 +35188,116 @@ async function touchSteps() {
     return out.map((o) => o.w + '×' + o.h + (o.rot ? ' ' + o.rot : '') + (o.side ? ' 名牌旁' : ' 名牌上') + ' ' + o.box).join(' · ');
   });
 
+  await step('触屏：顶上挂着小首领条 / 首领条时，头上的浮签不压条（mini-presence）——667×375 和旋转横屏 402×874 cw：小首领交上手、拾烬客近在头顶时「手形 交易」小签和拾烬客名牌、小首领露出破绽时的「处决」签，上沿都不高过条的下沿（连同条下面的抗性 / 异常小签、破绽处决签），区域首领的条同样', async () => {
+    const out = [];
+    for (const [w, h, rot, sc] of [[667, 375, null, 2], [402, 874, 'cw', 3]]) {
+      await touchPage({ width: w, height: h, mobile: { scale: sc } });
+      if (rot) {
+        await ev((rot) => G.touch.setRot(rot), rot);
+        await until(() => !!G.touch.state().rot, null, 10000);
+        await sleep(300);
+      }
+      // 进区：有拾烬客、也有小首领的一张图（同 trader-v2 那一步的强制放拾烬客）
+      const ok = await ev(() => {
+        const S = G.state, W = G.world;
+        for (let k = 0; k < 16; k++) {
+          G.debug.zoneSeed(900 + k * 13);
+          G.enterZone(0, 2);
+          G.rollEncounters(S.zone, 2, ['trader']);
+          if (!S.enc.length) continue;
+          W.openSpawnMinis();
+          if (W.openMinis.list.some((q) => q.e)) break;
+        }
+        G.debug.zoneSeed(null);
+        T.clearLoot();
+        const q = W.openMinis.list.find((k) => k.e);
+        if (!S.enc.length || !q) return false;
+        window.__tbE = q.e;
+        return true;
+      });
+      if (!ok) throw new Error(w + '×' + h + '：找不到同时有拾烬客和小首领的种子');
+      // 量：条（连同挂在下面的小签 / 处决签）的下沿，和三种浮签的上沿
+      const look = () => {
+        const fr = (e) => {
+          const b = G.rectToFrame(e.getBoundingClientRect());
+          return { l: b.left, t: b.top, r: b.right, b: b.bottom };
+        };
+        const bx = document.getElementById('boss-box');
+        if (!bx.classList.contains('on')) return { bar: false };
+        const B = fr(bx);
+        let bb = B.b;
+        const parts = [document.getElementById('boss-res'), document.getElementById('boss-ail')];
+        if (bx.classList.contains('broken')) parts.push(document.getElementById('boss-break'));
+        for (const c of parts) if (c && c.getClientRects().length && c.offsetHeight > 0 && (c.childElementCount || c.textContent)) bb = Math.max(bb, fr(c).b);
+        const o = { bar: true, mini: bx.classList.contains('mini'), barL: Math.round(B.l), barR: Math.round(B.r), barB: Math.round(bb), sigs: [] };
+        const sig = (name, r) => {
+          if (!r) return;
+          const x = r.r > B.l && r.l < B.r;
+          o.sigs.push({ name, t: Math.round(r.t), l: Math.round(r.l), r: Math.round(r.r), under: x, ok: !x || r.t >= bb - 0.5 });
+        };
+        const ip = document.querySelector('.ipr[data-ip="trader"].on .ep');
+        if (ip) sig('交易', fr(ip));
+        const enc = G.state.enc[0], tag = enc && enc.prop && enc.prop.tagAt;
+        if (tag) sig('拾烬客名牌', { l: tag[0] - 22, r: tag[0] + 22, t: tag[1] - 11 }); // 画布上的字：基线 tag[1]，13 px 字高约 11
+        const ex = document.getElementById('execp');
+        if (ex && ex.classList.contains('on')) sig('处决', fr(ex.querySelector('.ep')));
+        return o;
+      };
+      const settle = async () => {
+        await frames(4);
+        await sleep(600); // 首领条进场位移 0.4 秒
+        await frames(3);
+        return ev(new Function('return (' + look.toString() + ')()'));
+      };
+      const at = rot ? w + '×' + h + ' ' + rot : w + '×' + h;
+      // 1. 小首领交上手（在玩家东边），拾烬客就在头顶（玩家站在它南边 2.4 m，和 trader-v2 那一步一样）：交易小签 + 名牌
+      await ev(() => {
+        const enc = G.state.enc[0], e = window.__tbE, W = G.world;
+        T.tp(enc.site.x, enc.site.z + 2.4);
+        e.x = G.player.x + 4;
+        e.z = G.player.z + 1;
+        W.setEnt(e.ent, e.x, e.z, 0);
+        e.awake = e.wasAwake = true;
+        e.atkCd = 99;
+        G.debug.step(1 / 60);
+      });
+      out.push(Object.assign({ at, phase: '交易' }, await settle()));
+      // 2. 露出破绽的小首领在玩家正北 7 m（靠画面上沿）：处决签（够不着时「靠近处决」）
+      await ev(() => {
+        const enc = G.state.enc[0], e = window.__tbE, W = G.world, P = G.player;
+        T.tp(enc.site.x + 6, enc.site.z + 9);
+        e.x = P.x;
+        e.z = P.z - 7;
+        W.setEnt(e.ent, e.x, e.z, 0);
+        e.brokenT = e.brokenMax = 30;
+        G.debug.step(1 / 60);
+      });
+      out.push(Object.assign({ at, phase: '处决' }, await settle()));
+      // 3. 区域首领的条（宽）：同一个处决签
+      await ev(() => {
+        const P = G.player, b = G.spawnBoss(G.state.zone.def.boss, P.x + 9, P.z + 6, G.state.zone.level);
+        b.awake = true;
+        b.atkCd = b.cd = 99;
+        G.debug.step(1 / 60);
+      });
+      out.push(Object.assign({ at, phase: '首领条 + 处决' }, await settle()));
+      await ev(() => {
+        window.__tbE = null;
+        G.enterZone(0, 0);
+        T.clearLoot();
+      });
+    }
+    for (const o of out) {
+      const name = o.at + ' ' + o.phase;
+      assert(o.bar && o.mini === (o.phase !== '首领条 + 处决'), name + '：条应亮着（' + (o.phase === '首领条 + 处决' ? '首领' : '小首领') + '）：' + JSON.stringify(o));
+      const want = o.phase === '交易' ? ['交易', '拾烬客名牌'] : ['处决'];
+      for (const n of want) assert(o.sigs.some((g) => g.name === n), name + '：「' + n + '」应该出来：' + JSON.stringify(o));
+      assert(o.sigs.some((g) => g.under), name + '：至少一张浮签应横向落在条下面（不然这一条没测到）：' + JSON.stringify(o));
+      for (const g of o.sigs) assert(g.ok, name + '：「' + g.name + '」的上沿 ' + g.t + ' 高过了条的下沿 ' + o.barB + '：' + JSON.stringify(o));
+    }
+    return out.map((o) => o.at + ' ' + o.phase + ' 条下沿 ' + o.barB + '：' + o.sigs.map((g) => g.name + ' ' + g.t + (g.under ? '' : '（不在条下）')).join(' / ')).join(' · ');
+  });
+
   await step('触屏：连段指示不被按钮挡住（combo-ui）——844×390 / 734×338 / 667×320、旋转横屏 390×844 cw / ccw，按钮 S / M / L、左手开关下，拿刃打出三段普攻连段时连段小格整个在自己的圆里、和每个按钮的盒子交叠 0、没被盖住；每个技能格都有连段 / 储能格时也一样；连击计数不压按钮', async () => {
     await touchPage({ width: 844, height: 390, mobile: { scale: 3 } });
     // 换上标准的刃：普攻（右键格，触屏上是 s1）三段连段

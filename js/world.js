@@ -35179,6 +35179,7 @@
     g.textAlign = 'center';
     g.textBaseline = 'alphabetic';
     g.lineJoin = 'round';
+    const tbF = G.topBarFloor ? G.topBarFloor() : null;
     for (let i = 0; i < es.length; i++) {
       const e = es[i];
       // 元素异常值不为空（或刚触发）的也画：满血的怪被光环 / 异常灌着的时候也看得见进度
@@ -35189,7 +35190,10 @@
       const p = projTo(e.x, e.height * (e.elite ? 1.3 : 1) + 0.35, e.z);
       if (!p.ok || p.x < -40 || p.x > vw + 40 || p.y < -20 || p.y > vh + 20) continue;
       const w = e.echo ? 90 : e.elite ? 60 : 40, h = e.elite || e.echo ? 6 : 4;
-      const x = Math.round(p.x - w / 2), y = Math.round(p.y);
+      let py = p.y;
+      // 顶上的首领条 / 小首领条（G.topBarFloor）：横向在条下面时，血条（精英连同上面的名字，约 17 px）压到条的下沿以下
+      if (tbF && p.x + w / 2 > tbF.l && p.x - w / 2 < tbF.r) py = Math.max(py, tbF.y + (e.elite && e !== st.hover ? 17 : 0));
+      const x = Math.round(p.x - w / 2), y = Math.round(py);
       g.fillStyle = 'rgba(0,0,0,0.72)';
       g.fillRect(x - 1, y - 1, w + 2, h + 2);
       const k = Math.max(0, Math.min(1, e.hp / e.maxHp));
@@ -35253,7 +35257,10 @@
       if (!f.ok || f.x < -60 || f.x > vw + 60 || f.y < 0 || f.y > vh + 20) continue;
       const p = projTo(gp.x, ent.rig.height * ent.k + 0.75, gp.z);
       if (!p.ok) continue;
-      const tx = p.x, ty = Math.max(p.y, 16);
+      let tx = p.x, ty = Math.max(p.y, 16);
+      // 顶上的首领条 / 小首领条（G.topBarFloor，ui.js）：横向在条下面时名牌压到条的下沿以下（字的基线在下沿 + 13）
+      const fl = G.topBarFloor && G.topBarFloor();
+      if (fl && tx > fl.l - 30 && tx < fl.r + 30) ty = Math.max(ty, fl.y + 13);
       g.font = '600 13px ' + FONT;
       g.lineWidth = 3;
       g.strokeStyle = 'rgba(0,0,0,0.85)';
