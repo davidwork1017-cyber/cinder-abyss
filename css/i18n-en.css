@@ -118,10 +118,6 @@ html[lang='en'] .ch-card.cpt .ch-sub {
   white-space: normal;
   line-height: 15px;
 }
-/* 窄屏横屏的择印卡：中文「可掉：陨织袍 · 渊缚链」一行放得下，英文放不下（跑到屏幕外）。英文里这一行折行 */
-html[lang='en'] .seal-pick.cpt:not(.por) .sk-drop {
-  white-space: normal;
-}
 /* 窄屏（触屏）地图上的地点名：英文名长出一截（Hall of Last Candles 约 105 px，中文「余烛殿」约 33 px）。
    打开区域卡以后只剩半张图，wm-names 排不下就只能把名字藏起来（667×375 藏 5 个、667×320 藏 7 个）。
    英文里让地点名折行、最宽 88 px：框窄了位置就排得开，字号还是 11 px。中文的排法不动。 */

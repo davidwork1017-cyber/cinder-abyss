@@ -21972,6 +21972,88 @@ async function mainBody() {
     return a.names.join(' / ') + '；小签 ' + b.chips + ' 个';
   });
 
+  await step('渊印·烈印可掉（seal-droptext）：择印面板上烈印卡的「可掉」按这个区域首领的烈印组列（灰烬荒原 巨像 磐踵 / 断岳 / 异变 / 熔掌，坠星裂谷 衔星巨兽 引力核 / 陨织袍 / 沉星），不再写死陨织袍 / 渊缚链；图鉴没拾到的排前面、带「未拾到」，拾到过的排后面、暗一档；进区后 HUD 总加成小签的说明也列这一组，写出 10% / 最晚第 4 次', async () => {
+    const keep = await ev(() => {
+      const k = { zi: G.state.zoneIdx, tier: G.state.tier, maxTier: G.save.maxTier, seq: G.save.sealSeq, cleared: JSON.stringify(G.save.cleared) };
+      G.save.maxTier = Math.max(3, G.save.maxTier);
+      G.ui.close();
+      return k;
+    });
+    const out = [];
+    for (const zi of [0, 4]) {
+      // 区域 zi 在第 3 层解锁（前一个区域在这一层清过）；挑一个面板里有烈印卡的 sealSeq；图鉴里算这组第一件拾到过（看「拾到过的暗一档」）
+      const pre = await ev((zi) => {
+        const z = G.ZONES[zi], pool = G.RELIC_DROP.seal.pool[z.boss];
+        if (zi > 0) G.save.cleared[G.ZONES[zi - 1].id] = 3;
+        let seq = -1;
+        for (let s = 0; s < 200 && seq < 0; s++) if (G.rollSeals(zi, 3, s).some((x) => x.W >= G.SEAL.lieW)) seq = s;
+        G.save.sealSeq = Math.max(0, seq);
+        // 图鉴只在内存里多算一件（不动存档 / 全局图鉴，进区前换回去）
+        const cv = (window.__sdCv = G.codexView);
+        G.codexView = () => { const v = cv(); v.relic.found = Object.assign({}, v.relic.found, { [pool[0]]: true }); return v; };
+        const found = G.codexView().relic.found;
+        const nm = (id) => G.RELICS[id].name;
+        return { boss: z.boss, seq, pool: pool.map(nm), miss: pool.filter((id) => !found[id]).map(nm), got: pool.filter((id) => found[id]).map(nm) };
+      }, zi);
+      await page.keyboard.press('KeyM');
+      await until(() => G.ui.isOpen() && document.querySelector('[data-act="tier"][data-tier="3"]'));
+      await page.click('[data-act="tier"][data-tier="3"]');
+      await until(() => !!document.querySelector('[data-act="tier"][data-tier="3"].on'));
+      await ev((zi) => document.querySelector('.wm-node[data-key="' + zi + ':0"]').click(), zi);
+      await until(() => !!document.querySelector('.wm-card [data-act="enter"], .sheet [data-act="enter"]'));
+      await ev(() => document.querySelector('.wm-card [data-act="enter"], .sheet [data-act="enter"]').click());
+      await until(() => !!document.querySelector('.seal-pick .seal-card'));
+      const card = await ev(() => {
+        const cards = [...document.querySelectorAll('.seal-pick .seal-card')];
+        const names = (el, sel) => (el ? [...el.querySelectorAll(sel)].map((i) => i.textContent) : []);
+        return cards.map((c, i) => {
+          const d = c.querySelector('.sk-drop');
+          return {
+            i, lie: c.classList.contains('lie'), boss: d && d.dataset.boss, text: d ? d.textContent : '', all: names(d, 'i[data-rq]'),
+            miss: names(d && d.querySelector('.sd-new'), 'i[data-rq]'), got: names(d && d.querySelector('.sd-got'), 'i[data-rq]'),
+            tag: d && d.querySelector('.sd-new em') ? d.querySelector('.sd-new em').textContent : '',
+            dim: d && d.querySelector('.sd-got') ? getComputedStyle(d.querySelector('.sd-got')).color : '', lit: d && d.querySelector('.sd-new') ? getComputedStyle(d.querySelector('.sd-new')).color : '',
+          };
+        });
+      });
+      await ev(() => { G.codexView = window.__sdCv; delete window.__sdCv; });
+      // 选第一张烈印卡进区，悬停 HUD 的总加成小签
+      const lieI = card.findIndex((c) => c.lie);
+      await page.keyboard.press('Digit' + (lieI + 1));
+      await until(() => !G.ui.isOpen() && !!document.querySelector('#seal-chips .sc.sum'));
+      await frames(2);
+      const pt = await ev(() => T.rect('#seal-chips .sc.sum'));
+      await page.mouse.move(pt.x, pt.y);
+      await frames(2);
+      const tip = await ev(() => { const t = document.getElementById('tip'); return t && t.classList.contains('on') ? t.innerText : ''; });
+      await page.mouse.move(700, 450);
+      out.push({ zi, pre, card, lieI, tip });
+    }
+    await ev((k) => {
+      G.ui.close();
+      G.save.maxTier = k.maxTier;
+      G.save.sealSeq = k.seq;
+      G.save.cleared = JSON.parse(k.cleared);
+      G.enterZone(k.zi, k.tier);
+    }, keep);
+    const msg = [];
+    for (const { zi, pre, card, lieI, tip } of out) {
+      assert(pre.seq >= 0 && lieI >= 0, '区域 ' + zi + ' 找不到带烈印卡的面板：' + JSON.stringify({ seq: pre.seq, lieI }));
+      for (const c of card) {
+        if (!c.lie) { assert(!c.text, '区域 ' + zi + ' 非烈印卡不该写可掉：' + JSON.stringify(c)); continue; }
+        assert(c.boss === pre.boss && c.all.slice().sort().join() === pre.pool.slice().sort().join(), '区域 ' + zi + ' 卡 ' + c.i + ' 列的应是' + pre.boss + '的烈印组 ' + pre.pool.join('/') + '：' + JSON.stringify(c));
+        assert(c.miss.join() === pre.miss.join() && c.got.join() === pre.got.join() && c.got.length >= 1, '区域 ' + zi + ' 卡 ' + c.i + ' 没拾到 / 拾到过分得不对：' + JSON.stringify({ c, pre }));
+        assert(!c.miss.length || c.tag === '未拾到', '没拾到的应带「未拾到」：' + JSON.stringify(c));
+        assert(c.dim && c.lit && c.dim !== c.lit, '拾到过的应暗一档：' + JSON.stringify(c));
+        assert(!/陨织袍 · 渊缚链/.test(c.text), '还在写死陨织袍 · 渊缚链：' + c.text);
+        assert(/^可掉：/.test(c.text), '可掉这一行的开头不对：' + c.text);
+      }
+      assert(pre.pool.every((n) => tip.indexOf(n) >= 0) && /10% 几率多掉一件渊契/.test(tip) && /最晚第 4 次必掉/.test(tip), '区域 ' + zi + ' 总加成说明应列这一组并写 10% / 第 4 次：' + tip);
+      msg.push('区域 ' + zi + ' ' + card.find((c) => c.lie).text);
+    }
+    return msg.join('；');
+  });
+
   await step('渊印·素印：G.enterZone(z, t) 不带印时没有任何印纹效果（保护「经验」那一步）', async () => {
     const r = await ev(() => {
       const St = G.state, out = { bad: [] };
