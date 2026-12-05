@@ -3873,10 +3873,11 @@
     const pool = (D && D.src.seal && z && D.seal.pool[z.boss]) || [];
     if (!pool.length) return '';
     const found = (G.codexView ? G.codexView().relic.found : G.save.relic && G.save.relic.found) || {};
-    const nm = (id) => '<i data-rq="' + id + '">' + esc(G.T(G.RELICS[id].name, 'relic')) + '</i>';
+    // 名字之间的「·」是单独的元素：间距由 CSS 给（桌面 / 英文留空，窄屏横屏的中文贴紧，四件也能一行放下）
+    const nm = (id) => '<i data-rq="' + id + '">' + esc(G.T(G.RELICS[id].name, 'relic')) + '</i>', SEP = '<b class="sd-s">·</b>';
     const miss = pool.filter((id) => !found[id]), got = pool.filter((id) => found[id]);
-    const list = !miss.length ? got.map(nm).join(' · ') :
-      '<span class="sd-new"><em>' + G.T('未拾到') + '</em>' + miss.map(nm).join(' · ') + '</span>' + (got.length ? ' · <span class="sd-got">' + got.map(nm).join(' · ') + '</span>' : '');
+    const list = !miss.length ? got.map(nm).join(SEP) :
+      '<span class="sd-new"><em>' + G.T('未拾到') + '</em>' + miss.map(nm).join(SEP) + '</span>' + (got.length ? SEP + '<span class="sd-got">' + got.map(nm).join(SEP) + '</span>' : '');
     return '<div class="' + cls + '" data-boss="' + z.boss + '">' + G.TF('可掉：{list}', { list }) + '</div>';
   }
   // 印的总加成说明里烈印那两行：几率 / 保底读 G.RELIC_DROP.seal，下面一行是这个区域首领的那一组（没有烈印组的区域整段不写）

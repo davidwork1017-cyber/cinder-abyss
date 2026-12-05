@@ -3562,7 +3562,8 @@ html:not(.touch-ui) #big-toast { width: max-content; max-width: calc(calc(100 * 
 /* 名字不从中间断开：窄屏里这一行可以折行，只在两个名字之间折 */
 .sk-drop i, .sd-tip i { font-style: normal; white-space: nowrap; }
 .sd-new { color: #ffb48a; }
-.sd-new em { margin-right: 4px; padding: 0 3px; font-style: normal; font-size: 11px; line-height: 14px; color: #2a1408; background: #ffb48a; border-radius: 2px; white-space: nowrap; }
+.sd-s { margin: 0 4px; font-weight: normal; }
+.sd-new em { margin-right: 4px; padding: 0 2px; font-style: normal; font-size: 11px; line-height: 14px; color: #2a1408; background: #ffb48a; border-radius: 2px; white-space: nowrap; }
 .sd-got { color: #9a7d6c; }
 .sd-tip { color: #cfc3ae; }
 .sk-frag { font-size: 12px; color: #ffd27a; }
@@ -5337,8 +5338,11 @@ html.touch-ui { --fs-md: 14px; --fs-lg: 16px; --head-h: 36px; --hit: 44px; }
   .seal-pick.cpt:not(.por) .sk-mod span { display: inline; line-height: 14px; }
   .seal-pick.cpt:not(.por) .sk-foot { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; row-gap: 0; font-size: 11px; line-height: 14px; }
   .seal-pick.cpt:not(.por) .sk-rw, .seal-pick.cpt:not(.por) .sk-frag, .seal-pick.cpt:not(.por) .sk-drop { font-size: 11px; line-height: 14px; white-space: nowrap; }
-  /* 「可掉」列的是这个首领的烈印组（3–4 件，seal-droptext），667 宽的卡上一行放不下：折行（名字本身不断开，见 .sk-drop i） */
+  /* 「可掉」列的是这个首领的烈印组（3–4 件，seal-droptext）。中文名字之间的「·」贴紧、「未拾到」签收窄：844 宽旋转横屏（卡内约 204 px）四件也一行放下；
+     英文放不下，折行（名字本身不断开，见 .sk-drop i） */
   .seal-pick.cpt:not(.por) .sk-rw, .seal-pick.cpt:not(.por) .sk-drop { white-space: normal; }
+  html:not([lang='en']) .seal-pick.cpt:not(.por) .sd-s { margin: 0; }
+  html:not([lang='en']) .seal-pick.cpt:not(.por) .sd-new em { margin-right: 3px; }
   .seal-pick.cpt:not(.por) .sk-danger { flex: 1 0 72px; gap: 5px; font-size: 11px; line-height: 14px; }
   /* 印铺到页面底边：左右两张的外下角跟着 iPhone 屏幕的圆角收圆（test/corner-mask.mjs 按圆角后的外形量） */
   html.touch-ui .seal-pick.cpt:not(.por) .sp-cards > .seal-card:nth-child(2) { border-bottom-left-radius: 16px; }
