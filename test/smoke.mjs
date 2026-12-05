@@ -12108,7 +12108,8 @@ async function mainBody() {
           else if (o !== h && clash.indexOf(p.name) < 0) clash.push(p.name);
         }
       };
-      // 布景对象：整个场景减去怪（刷怪数量随随机数变），进区后、开打前数
+      // 布景对象：整个场景减去怪（刷怪数量随随机数变），藏起来的也算（留在场景里、藏着的特效 / 道具也是漏）。
+      // 特效池（落石、首领的射线、箭雨、冰锥……）第一次用到才建、按同时用到的最多件数长、长了不缩：每次进区按区重新播种（见 enter）以后两圈首领出一样的招，池子第一圈就长到位
       const objs = () => {
         const skip = new Set(S.enemies.map((e) => e.ent && e.ent.group).filter(Boolean));
         let n = 0;
@@ -12134,11 +12135,35 @@ async function mainBody() {
         G.input.aim = null;
         G.debug.step(3);
       };
+      // 几何体是第一次画到时才上传的（计数只算上传了的）。两种「画没画到」跟着机器忙闲和随机数变，会被算成第二圈多出来（mem-step 实测主线 +4…+12）：
+      // ① 开放式地图（第 1 区）切成几十块，只有进了视锥的块才上传；等素材那段时间实时循环画了几帧、镜头在哪，决定第一圈上传了几块（10 块 / 17 块）；
+      // ② 新怪（monsters-ai）和区域配色的骨架按种类缓存、不释放：包在第一圈半路才到（借游魂外观的那几只换之前就被清掉了），
+      //    或者这一种这一圈刚好都在画面外，骨架第二圈才第一次上传（冰壳蟾 7800 顶点 ×2、雷鬣、青铜哨兵、影焰鬼……）。
+      // 所以：开圈前把五个区的怪包都要齐；每次进区把这一区能刷的怪各建一只，和整个场景一起关掉视锥裁剪画一帧（场景里的几何体全部上传），再删掉这几只。
+      // 真漏的几何体（每次进区多建、不释放）照样一圈圈往上涨
+      const looks = () => (W.zone && W.zone.def ? W.defMobKinds(W.zone.def).filter((k) => W.hasMobLook(k)) : []);
+      const drawAll = () => {
+        const made = looks().map((k) => W.makeMob(k, 0xff8a3c, false));
+        const culled = [];
+        W.scene.traverse((o) => {
+          if (o.frustumCulled) {
+            o.frustumCulled = false;
+            culled.push(o);
+          }
+        });
+        W.render();
+        for (const o of culled) o.frustumCulled = true;
+        for (const e of made) W.removeEnt(e);
+      };
       // map-big：灰烬荒原分三片，每圈走第 1 片（熔岩原，开放图）和首领那一片（炉口关），别的区照旧一片
+      // 每次进区按区 / 片重新播种（种子里没有圈数）：两圈刷一样的怪、掷一样的异兆、放在一样的地方。
+      // 原来第二圈才第一次出现的异兆（拾烬客、祈坛……）会把它缓存的模型算成第二圈多出来的；每座祈坛、每个拾烬客多 clone 一份几何体的漏（mem-step 修掉）也是这样查出来的，两圈一样以后照样一圈一份
       const enter = async (zi, area) => {
+        if (window.__testRand) window.__testRand.seed('内存两圈·' + zi + ':' + area);
         G.enterZone(zi, 0, undefined, area);
         const hd = await wait(() => !W.assetsPending() && W.gfxInfo().hd, 40000); // 防卡死的上限，不是计时断言
         G.debug.step(0.1);
+        drawAll();
         W.render();
         return hd;
       };
@@ -12149,6 +12174,10 @@ async function mainBody() {
         await G.assets.need(['boss-' + k]);
         W.bossRig(k);
       }
+      // 新怪的包（进区时按需载）：五个区要的都先要齐，最多等 90 秒，没要齐就明确失败（见上面 ②）
+      const mobKinds = [...new Set([].concat(...G.ZONES.map((z) => W.defMobKinds(z))))];
+      const mobOk = await Promise.race([W.mobNeed(mobKinds), new Promise((res) => setTimeout(() => res(false), 90000))]);
+      if (!mobOk || mobKinds.some((k) => !W.mobReady(k))) throw new Error('新怪的包 90 秒内没要齐：' + mobKinds.filter((k) => !W.mobReady(k)).join(' '));
       G.debug.hold(true);
       W.setQuality('high');
       // 开放式地图（第 1 区）每次进区换一张随机布局，切块网格的个数跟着布局变：两圈都用同一个布局种子，布景对象 / 几何体才能逐圈比（真漏了照样会涨）
@@ -12203,8 +12232,9 @@ async function mainBody() {
     const [l1, l2] = r.laps;
     assert(r.hdAll, '有区域没换上 PBR 外观');
     // 贴图留 6 张余量：有些全局贴图第一次用到才建、建了就一直留着（异兆道具的环 / 符文这类随机出现的东西可能第二圈才第一次碰到）；漏掉整区的贴图一圈是几十张。
-    // 布景对象留 8 个：特效池按同时用到的最多件数长、长了不缩，异兆道具走近才建；整区没收掉一圈是几百个
-    assert(l2.geo - l1.geo <= 3 && l2.tex - l1.tex <= 6 && l2.prog - l1.prog <= 3 && Math.abs(l2.objs - l1.objs) <= 8, '第二圈没回到第一圈的水平：' + JSON.stringify(r.laps));
+    // 布景对象留 3 个（mem-step 从 8 收紧）：原来留 8 个是给特效池和异兆道具的（两圈首领出的招、掷的异兆不一样），现在两圈按区播种、刷一样的东西，
+    // 实测（含藏着的）两圈逐个相同；每次进区漏一个对象一圈就是 +7，整区没收掉一圈是几百个
+    assert(l2.geo - l1.geo <= 3 && l2.tex - l1.tex <= 6 && l2.prog - l1.prog <= 3 && Math.abs(l2.objs - l1.objs) <= 3, '第二圈没回到第一圈的水平：' + JSON.stringify(r.laps));
     // 没有留用时第二圈每区要重编 6–16 个程序（共 60–80 个）；留着以后只剩个别（低档第 0 区的贴花 / 雾罩各 1 个）
     assert(r.fresh.length <= 3, '第二圈再进区编了 ' + r.fresh.length + ' 个新程序：' + r.fresh.slice(0, 8).join(' '));
     assert(!r.clash.length, '同一个程序键对应了不同的着色器源码（留用的程序会画错）：' + r.clash.join(' '));
