@@ -35384,7 +35384,7 @@ async function touchSteps() {
     return out.map((o) => o.w + '×' + o.h + (o.rot ? ' ' + o.rot : '') + (o.side ? ' 名牌旁' : ' 名牌上') + ' ' + o.box).join(' · ');
   });
 
-  await step('触屏：顶上挂着小首领条 / 首领条时，头上的浮签不压条（mini-presence）——667×375 和旋转横屏 402×874 cw：小首领交上手、拾烬客近在头顶时「手形 交易」小签和拾烬客名牌、小首领露出破绽时的「处决」签，上沿都不高过条的下沿（连同条下面的抗性 / 异常小签、破绽处决签），区域首领的条同样', async () => {
+  await step('触屏：顶上挂着小首领条 / 首领条时，头上的浮签不压条（mini-presence）——667×375 和旋转横屏 402×874 cw：小首领交上手、拾烬客近在头顶时「手形 交易」小签和拾烬客名牌、小首领露出破绽时的「处决」签，上沿都不高过条的下沿（连同条下面的抗性 / 异常小签、破绽处决签），区域首领的条同样；交上手时收起的提示卡淡出时不压条', async () => {
     const out = [];
     for (const [w, h, rot, sc] of [[667, 375, null, 2], [402, 874, 'cw', 3]]) {
       await touchPage({ width: w, height: h, mobile: { scale: sc } });
@@ -35446,6 +35446,14 @@ async function touchSteps() {
         return ev(new Function('return (' + look.toString() + ')()'));
       };
       const at = rot ? w + '×' + h + ' ' + rot : w + '×' + h;
+      // 0. 提示卡亮着（条还没出来），交上手的同一帧收起（打起来就收起）：淡出的那几帧不能回默认位置压在条上（触屏的默认位置就是条那一块）
+      await ev(() => {
+        const c = document.getElementById('coach');
+        c.querySelector('.co-body').textContent = '在左下拖动摇杆移动，往出口走，打倒守关者';
+        c.className = 'on';
+      });
+      await frames(4);
+      await sleep(400);
       // 1. 小首领交上手（在玩家东边），拾烬客就在头顶（玩家站在它南边 2.4 m，和 trader-v2 那一步一样）：交易小签 + 名牌
       await ev(() => {
         const enc = G.state.enc[0], e = window.__tbE, W = G.world;
@@ -35456,7 +35464,24 @@ async function touchSteps() {
         e.awake = e.wasAwake = true;
         e.atkCd = 99;
         G.debug.step(1 / 60);
+        document.getElementById('coach').className = '';
       });
+      const fade = [];
+      for (let k = 0; k < 4; k++) {
+        await frames(1);
+        fade.push(
+          await ev(() => {
+            const fr = (e) => {
+              const b = G.rectToFrame(e.getBoundingClientRect());
+              return { l: b.left, t: b.top, r: b.right, b: b.bottom };
+            };
+            const bx = document.getElementById('boss-box'), c = fr(document.getElementById('coach')), B = fr(bx);
+            const on = bx.classList.contains('on');
+            return { on, c: [c.l, c.t, c.r, c.b].map(Math.round).join(','), hit: on && c.l < B.r && c.r > B.l && c.t < B.b && c.b > B.t };
+          })
+        );
+      }
+      out.push(Object.assign({ at, phase: '提示卡淡出', fade, bar: true, mini: true, sigs: [] }));
       out.push(Object.assign({ at, phase: '交易' }, await settle()));
       // 2. 露出破绽的小首领在玩家正北 7 m（靠画面上沿）：处决签（够不着时「靠近处决」）
       await ev(() => {
@@ -35485,13 +35510,18 @@ async function touchSteps() {
     }
     for (const o of out) {
       const name = o.at + ' ' + o.phase;
+      if (o.fade) {
+        assert(o.fade.some((f) => f.on), name + '：条应在这几帧里出来（不然没测到）：' + JSON.stringify(o.fade));
+        assert(!o.fade.some((f) => f.hit), name + '：收起的提示卡淡出时压在条上：' + JSON.stringify(o.fade));
+        continue;
+      }
       assert(o.bar && o.mini === (o.phase !== '首领条 + 处决'), name + '：条应亮着（' + (o.phase === '首领条 + 处决' ? '首领' : '小首领') + '）：' + JSON.stringify(o));
       const want = o.phase === '交易' ? ['交易', '拾烬客名牌'] : ['处决'];
       for (const n of want) assert(o.sigs.some((g) => g.name === n), name + '：「' + n + '」应该出来：' + JSON.stringify(o));
       assert(o.sigs.some((g) => g.under), name + '：至少一张浮签应横向落在条下面（不然这一条没测到）：' + JSON.stringify(o));
       for (const g of o.sigs) assert(g.ok, name + '：「' + g.name + '」的上沿 ' + g.t + ' 高过了条的下沿 ' + o.barB + '：' + JSON.stringify(o));
     }
-    return out.map((o) => o.at + ' ' + o.phase + ' 条下沿 ' + o.barB + '：' + o.sigs.map((g) => g.name + ' ' + g.t + (g.under ? '' : '（不在条下）')).join(' / ')).join(' · ');
+    return out.map((o) => o.fade ? o.at + ' 提示卡淡出 ' + o.fade.map((f) => f.c).join(' → ') : o.at + ' ' + o.phase + ' 条下沿 ' + o.barB + '：' + o.sigs.map((g) => g.name + ' ' + g.t + (g.under ? '' : '（不在条下）')).join(' / ')).join(' · ');
   });
 
   await step('触屏：连段指示不被按钮挡住（combo-ui）——844×390 / 734×338 / 667×320、旋转横屏 390×844 cw / ccw，按钮 S / M / L、左手开关下，拿刃打出三段普攻连段时连段小格整个在自己的圆里、和每个按钮的盒子交叠 0、没被盖住；每个技能格都有连段 / 储能格时也一样；连击计数不压按钮', async () => {
