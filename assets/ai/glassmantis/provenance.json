@@ -1,5 +1,5 @@
 {
- "_comment": "琉璃螳的 AI 生成外观（region-roster，gm01）的来源记录。源 GLB、概念图、发光遮罩都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/creature_rig.py 按 art/ai/enemy/gm01.json 生成 glassmantis.glb（高 / 中画质）和 glassmantis_lo.glb（低画质），骨骼借雷鬣那一套（身子、抬起的前胸和头、腹部当尾巴三节、四条腿各三节；折着的两只捕捉足跟着前胸走），权重是脚本按到骨段的距离算的；眼睛按 ai3d 的 glow_mask.png 发光；pack-assets 打进 js/assets/mob-glassmantis.js（aiglassmantis_hi / aiglassmantis_lo，进坠星裂谷时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。",
+ "_comment": "琉璃螳的 AI 生成外观（region-roster，gm01）的来源记录。源 GLB、概念图、发光遮罩都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/creature_rig.py 按 art/ai/enemy/gm01.json 生成 glassmantis.glb（高 / 中画质）和 glassmantis_lo.glb（低画质），骨骼借雷鬣那一套（身子、抬起的前胸和头、腹部当尾巴三节、四条腿各三节；折着的两只捕捉足跟着前胸走），权重是脚本按到骨段的距离算的；眼睛按 ai3d 的 glow_mask.png 发光；pack-assets 打进 js/assets/mob-glassmantis.js（aiglassmantis_hi / aiglassmantis_lo，进坠星裂谷时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。；反照率整体压暗（colour.grade.gain 0.68，线性）：浅灰绿在游戏镜头里亮面顶到 78%，压回角色亮面 55–75% 的范围",
  "source": {
   "name": "enemy-glassmantis-01",
   "file": "models/enemy-glassmantis-01/model.glb",
@@ -581,7 +581,12 @@
      "mob-glassmantis/aiglassmantis_lo"
     ],
     "provenance": "provenance.json",
-    "comment": "琉璃螳的 AI 生成外观（region-roster，gm01）的来源记录。源 GLB、概念图、发光遮罩都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/creature_rig.py 按 art/ai/enemy/gm01.json 生成 glassmantis.glb（高 / 中画质）和 glassmantis_lo.glb（低画质），骨骼借雷鬣那一套（身子、抬起的前胸和头、腹部当尾巴三节、四条腿各三节；折着的两只捕捉足跟着前胸走），权重是脚本按到骨段的距离算的；眼睛按 ai3d 的 glow_mask.png 发光；pack-assets 打进 js/assets/mob-glassmantis.js（aiglassmantis_hi / aiglassmantis_lo，进坠星裂谷时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。"
+    "comment": "琉璃螳的 AI 生成外观（region-roster，gm01）的来源记录。源 GLB、概念图、发光遮罩都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/creature_rig.py 按 art/ai/enemy/gm01.json 生成 glassmantis.glb（高 / 中画质）和 glassmantis_lo.glb（低画质），骨骼借雷鬣那一套（身子、抬起的前胸和头、腹部当尾巴三节、四条腿各三节；折着的两只捕捉足跟着前胸走），权重是脚本按到骨段的距离算的；眼睛按 ai3d 的 glow_mask.png 发光；pack-assets 打进 js/assets/mob-glassmantis.js（aiglassmantis_hi / aiglassmantis_lo，进坠星裂谷时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。；反照率整体压暗（colour.grade.gain 0.68，线性）：浅灰绿在游戏镜头里亮面顶到 78%，压回角色亮面 55–75% 的范围"
+   },
+   "colour": {
+    "grade": {
+     "gain": 0.68
+    }
    }
   },
   "bones": {
@@ -721,8 +726,8 @@
   }
  },
  "outputs": {
-  "glassmantis.glb": "c84e25373c2f9a44b8bc8804b5ab3c7f636f6ce1bb07cb4022998767ace6e20b",
-  "glassmantis_lo.glb": "b523c0c387b04b63671f405e41d9b12c165138e4bcb8103beba86ba1bc807750"
+  "glassmantis.glb": "1e4ef0a69d2e9e9b449fc00e40663010222a7629a6912e1dd1474e92f66c7c9f",
+  "glassmantis_lo.glb": "20b9678e88cdf1b49f1d3e8ae3abcbd7480c24f479712377e4ca50e7dac0a693"
  },
  "resemblance": "a generic semi-upright mantis-like creature in matte sage green, four walking legs, two folded toothed grasping forelimbs and two glowing eyes (a generic mantis design, not a specific character). The prompt names no game or IP; no match seen to a known game creature design, colours or emblems.",
  "not_committed_note": "概念图 concept.png、源 GLB、UniRig 的权重 GLB 只在私有的 cinder-ai-src 里",

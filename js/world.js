@@ -19595,16 +19595,16 @@
         // 冰泡搏动：越接近引爆跳得越快越亮（swell 由蓄力动作写在 ent 上，同爆裂虫）
         const sw = ent.swell || 0;
         const pulse = 0.5 + 0.5 * Math.sin(t * (9 + sw * 16));
-        const k = 1 + pulse * (0.04 + 0.08 * sw);
+        const k = 1 + pulse * (0.03 + 0.05 * sw);
         o[J.sac + 6] *= k;
         o[J.sac + 7] *= k;
         o[J.sac + 8] *= k;
-        setGlow(ent, 0.7 + pulse * 0.45 + sw * 0.9);
+        setGlow(ent, 0.6 + pulse * 0.25 + sw * 0.35); // 冰泡本来就大：比爆裂虫收着亮，蓄力时不糊成一整块白
         if (!ent.clip) ent.swell = 0;
       };
       defClip(rig, 'windup', {
         dur: 0.7, hold: true, fade: 0.08,
-        keys: { 'sac.s': [0, 1, 0.6, 1.25, 1, 1.4], 'Head.rx': [0, 0, 1, -0.35], 'neck_01.rx': [0, 0, 1, -0.2], 'tail_02.rx': [0, 0, 1, -0.25], 'root.oy': [0, 0, 1, 0.03] },
+        keys: { 'sac.s': [0, 1, 0.6, 1.12, 1, 1.2], 'Head.rx': [0, 0, 1, -0.35], 'neck_01.rx': [0, 0, 1, -0.2], 'tail_02.rx': [0, 0, 1, -0.25], 'root.oy': [0, 0, 1, 0.03] },
         fn(ent, p, k) {
           ent.swell = k;
           const sh = k * k * 0.03;
@@ -19614,7 +19614,7 @@
       });
       defClip(rig, 'attack', {
         dur: 0.22, hold: true, fade: 0.02,
-        keys: { 'sac.s': [0, 1.4, 0.6, 2.0, 1, 2.2], 'Head.rx': [0, -0.35, 1, -0.6], 'root.oy': [0, 0.03, 1, 0.08] },
+        keys: { 'sac.s': [0, 1.2, 0.6, 1.4, 1, 1.5], 'Head.rx': [0, -0.35, 1, -0.6], 'root.oy': [0, 0.03, 1, 0.08] },
         fn(ent) {
           ent.swell = 1.4;
         },

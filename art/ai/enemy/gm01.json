@@ -458,6 +458,11 @@
    "mob-glassmantis/aiglassmantis_lo"
   ],
   "provenance": "provenance.json",
-  "comment": "琉璃螳的 AI 生成外观（region-roster，gm01）的来源记录。源 GLB、概念图、发光遮罩都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/creature_rig.py 按 art/ai/enemy/gm01.json 生成 glassmantis.glb（高 / 中画质）和 glassmantis_lo.glb（低画质），骨骼借雷鬣那一套（身子、抬起的前胸和头、腹部当尾巴三节、四条腿各三节；折着的两只捕捉足跟着前胸走），权重是脚本按到骨段的距离算的；眼睛按 ai3d 的 glow_mask.png 发光；pack-assets 打进 js/assets/mob-glassmantis.js（aiglassmantis_hi / aiglassmantis_lo，进坠星裂谷时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。"
+  "comment": "琉璃螳的 AI 生成外观（region-roster，gm01）的来源记录。源 GLB、概念图、发光遮罩都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/creature_rig.py 按 art/ai/enemy/gm01.json 生成 glassmantis.glb（高 / 中画质）和 glassmantis_lo.glb（低画质），骨骼借雷鬣那一套（身子、抬起的前胸和头、腹部当尾巴三节、四条腿各三节；折着的两只捕捉足跟着前胸走），权重是脚本按到骨段的距离算的；眼睛按 ai3d 的 glow_mask.png 发光；pack-assets 打进 js/assets/mob-glassmantis.js（aiglassmantis_hi / aiglassmantis_lo，进坠星裂谷时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。；反照率整体压暗（colour.grade.gain 0.68，线性）：浅灰绿在游戏镜头里亮面顶到 78%，压回角色亮面 55–75% 的范围"
+ },
+ "colour": {
+  "grade": {
+   "gain": 0.68
+  }
  }
 }
