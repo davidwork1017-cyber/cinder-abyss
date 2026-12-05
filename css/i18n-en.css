@@ -141,3 +141,19 @@ html[lang='en'] .st-cap p {
   white-space: normal;
   text-wrap: pretty;
 }
+/* 窄屏横屏的择印面板（seal-droptext）：英文标题「Pick a Seal · Frostbone Marsh · Cycle 3」不缩的话，说明被挤成一词一行，
+   第一行（标题 + 素印）撑到 100–200 px 高，下面三张印放不下。英文里标题可以缩、折行，说明跟着变宽 */
+html[lang='en'] .seal-pick.cpt:not(.por) .sp-head .sec-title {
+  flex: 0 1 auto;
+  min-width: 0;
+  white-space: normal;
+  line-height: 18px;
+}
+html[lang='en'] .seal-pick.cpt:not(.por) .sp-note {
+  flex: 1 1 140px;
+}
+/* 英文词缀说明比中文长一倍多：窄屏横屏的择印卡里行高 14 → 13 px（字号不变，11 px），五条词缀的烬印在 667×375 / 734×338 上也放得下 */
+html[lang='en'] .seal-pick.cpt:not(.por) .sk-mod,
+html[lang='en'] .seal-pick.cpt:not(.por) .sk-mod span {
+  line-height: 13px;
+}

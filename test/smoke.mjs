@@ -22046,7 +22046,7 @@ async function mainBody() {
         assert(!c.miss.length || c.tag === '未拾到', '没拾到的应带「未拾到」：' + JSON.stringify(c));
         assert(c.dim && c.lit && c.dim !== c.lit, '拾到过的应暗一档：' + JSON.stringify(c));
         assert(!/陨织袍 · 渊缚链/.test(c.text), '还在写死陨织袍 · 渊缚链：' + c.text);
-        assert(/^可掉：/.test(c.text), '可掉这一行的开头不对：' + c.text);
+        assert(/^可掉 /.test(c.text), '可掉这一行的开头不对：' + c.text);
       }
       assert(pre.pool.every((n) => tip.indexOf(n) >= 0) && /10% 几率多掉一件渊契/.test(tip) && /最晚第 4 次必掉/.test(tip), '区域 ' + zi + ' 总加成说明应列这一组并写 10% / 第 4 次：' + tip);
       msg.push('区域 ' + zi + ' ' + card.find((c) => c.lie).text);
