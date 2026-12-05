@@ -546,6 +546,41 @@
       g.stroke();
       return new T.CanvasTexture(c);
     });
+  // mini-presence：小首领脚下的环。和精英的虚线环、敌方预警（红色的面 / 红边）都分得开：铜金色的两道细实线，正前方一个三齿的冠（只描边，不填）
+  const miniRingTex = () =>
+    tex('miniRing', () => {
+      const S = 256, c = makeCanvas(S, S), g = c.getContext('2d');
+      g.translate(S / 2, S / 2);
+      g.strokeStyle = '#fff';
+      g.lineJoin = 'round';
+      const R = 96, a0 = Math.PI / 2, gap = 0.3; // 冠在 +y（贴图下方 = 实体的正前方），环在冠的位置断开
+      g.lineWidth = 6;
+      g.beginPath();
+      g.arc(0, 0, R, a0 + gap, a0 + TAU - gap);
+      g.stroke();
+      g.lineWidth = 3;
+      g.globalAlpha = 0.6;
+      g.beginPath();
+      g.arc(0, 0, R - 13, 0, TAU);
+      g.stroke();
+      g.globalAlpha = 1;
+      // 冠：底边贴着环的缺口，三个尖朝外
+      const y0 = R - 8, y1 = R + 6, y2 = R + 22, hw = Math.sin(gap) * R + 2;
+      g.lineWidth = 5;
+      g.beginPath();
+      g.moveTo(-hw, y0);
+      g.lineTo(-hw, y1);
+      g.lineTo(-hw * 0.95, y2);
+      g.lineTo(-hw * 0.45, y1 + 2);
+      g.lineTo(0, y2 + 4);
+      g.lineTo(hw * 0.45, y1 + 2);
+      g.lineTo(hw * 0.95, y2);
+      g.lineTo(hw, y1);
+      g.lineTo(hw, y0);
+      g.closePath();
+      g.stroke();
+      return new T.CanvasTexture(c);
+    });
   // 法阵（首领竞技场 / 起点）
   const sigilTex = () =>
     tex('sigil', () => {
@@ -6009,6 +6044,16 @@
     if (L.body != null && ent.bodyMat) ent.bodyMat.color.multiplyScalar(L.body);
     if (L.glow != null && ent.glowMat) (ent.glowK = (ent.glowK || 1) * L.glow), setGlow(ent, 1);
     if (L.rim != null && ent.uRim) ent.uRim.value.multiplyScalar(L.rim);
+  };
+
+  // mini-presence：小首领脚下换成自己的环（精英的虚线环收掉）：铜金色细线 + 正前方的冠，不转（冠跟着朝向）。rr：环画在离中心多远（米）
+  W.miniRing = function (ent, rr) {
+    if (!ent || ent.removed) return null;
+    if (ent.ring) ent.group.remove(ent.ring);
+    ent.ring = groundDisc(ent, miniRingTex(), 0xe0b468, rr / 0.75, 0.7); // 贴图里环的半径是 96 / 128
+    ent.ringStill = true;
+    ent.miniRing = true;
+    return ent.ring;
   };
 
   // ---------- 小地图图样（drawOverlay 的小地图段，宝箱后面调）----------
@@ -14323,7 +14368,7 @@
     let d = Math.hypot(dx, dz);
     if (!(d < 2.5)) d = dx = dz = 0; // 第一帧或瞬移
     advanceEnt(ent, dt * (scale === undefined ? 1 : scale) * ent.timeScale, moving, d, dx, dz);
-    if (ent.ring) ent.ring.rotation.y += dt * 0.9;
+    if (ent.ring && !ent.ringStill) ent.ring.rotation.y += dt * 0.9;
   };
 
   // 播放一个动作。opts：{ dur 时长（秒）, loop 循环, hold 播完停在最后一帧, onDone(ent) 自然播完时回调,
@@ -20732,6 +20777,7 @@
     });
   }
   W.mobNeed = mobNeed;
+  W.entBorrows = (ent) => !!ent && (ent.mobSwap || mobWait.indexOf(ent) >= 0); // mini-presence：这只还借着别的外观、等包到了原地换
   // 一个区（或地点）的怪表里有哪些新怪：def.mobs，加上 def.roster / def.areas[].mobs（区域重做以后的地点怪表，有就算上）
   function defMobKinds(def) {
     const out = [];
@@ -22893,6 +22939,7 @@
       ent.mobSwap = false;
       if (ent.meshAux) ent.meshAux.geometry = r.geoAux || new T.BufferGeometry();
       if (W.onMobSwap) W.onMobSwap(ent);
+      if (ent.onSwap) ent.onSwap(ent); // mini-presence：小首领借本体外观时的放大，换成自己模型的放大
       return;
     }
     if (!ent.echo) bossLook(ent);
@@ -35134,17 +35181,21 @@
     g.textAlign = 'center';
     g.textBaseline = 'alphabetic';
     g.lineJoin = 'round';
+    const tbF = G.topBarFloor ? G.topBarFloor() : null;
     for (let i = 0; i < es.length; i++) {
       const e = es[i];
       // 元素异常值不为空（或刚触发）的也画：满血的怪被光环 / 异常灌着的时候也看得见进度
       const bu = e.bu;
       const buOn = !!bu && (bu.fire > 0.005 || bu.cold > 0.005 || bu.light > 0.005 || e.freeze > 0 || e.shockT > 0 || e.blastT > 0);
-      if (e.dead || (e.isBoss && !e.echo) || !e.awake || !(e.elite || e.echo || e.hp < e.maxHp || buOn)) continue; // echo：异兆「残影」不占首领血条，头顶画一条
+      if (e.dead || (e.isBoss && !e.echo) || e === G.barMini || !e.awake || !(e.elite || e.echo || e.hp < e.maxHp || buOn)) continue; // 顶上挂着条的小首领（G.barMini，ui.js）同首领不画；echo：异兆「残影」不占首领血条，头顶画一条
       if (gloomP && Math.hypot(e.x - G.player.x, e.z - G.player.z) > gloomP.tag) continue; // 渊印「幽晦」：远处的血条 / 名字不画
       const p = projTo(e.x, e.height * (e.elite ? 1.3 : 1) + 0.35, e.z);
       if (!p.ok || p.x < -40 || p.x > vw + 40 || p.y < -20 || p.y > vh + 20) continue;
       const w = e.echo ? 90 : e.elite ? 60 : 40, h = e.elite || e.echo ? 6 : 4;
-      const x = Math.round(p.x - w / 2), y = Math.round(p.y);
+      let py = p.y;
+      // 顶上的首领条 / 小首领条（G.topBarFloor）：横向在条下面时，血条（精英连同上面的名字，约 17 px）压到条的下沿以下
+      if (tbF && p.x + w / 2 > tbF.l && p.x - w / 2 < tbF.r) py = Math.max(py, tbF.y + (e.elite && e !== st.hover ? 17 : 0));
+      const x = Math.round(p.x - w / 2), y = Math.round(py);
       g.fillStyle = 'rgba(0,0,0,0.72)';
       g.fillRect(x - 1, y - 1, w + 2, h + 2);
       const k = Math.max(0, Math.min(1, e.hp / e.maxHp));
@@ -35208,7 +35259,10 @@
       if (!f.ok || f.x < -60 || f.x > vw + 60 || f.y < 0 || f.y > vh + 20) continue;
       const p = projTo(gp.x, ent.rig.height * ent.k + 0.75, gp.z);
       if (!p.ok) continue;
-      const tx = p.x, ty = Math.max(p.y, 16);
+      let tx = p.x, ty = Math.max(p.y, 16);
+      // 顶上的首领条 / 小首领条（G.topBarFloor，ui.js）：横向在条下面时名牌压到条的下沿以下（字的基线在下沿 + 13）
+      const fl = G.topBarFloor && G.topBarFloor();
+      if (fl && tx > fl.l - 30 && tx < fl.r + 30) ty = Math.max(ty, fl.y + 13);
       g.font = '600 13px ' + FONT;
       g.lineWidth = 3;
       g.strokeStyle = 'rgba(0,0,0,0.85)';
