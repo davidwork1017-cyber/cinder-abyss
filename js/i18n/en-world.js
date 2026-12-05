@@ -349,7 +349,7 @@
     "老蠕虫": "Elder Worm",
     "坠星猎手": "Starfall Hunter",
     "碎镜隙影": "Shattered Shade",
-    "晶背巨躯王": "Crystalback King",
+    "晶背蛮王": "Crystalback King",
     "拖着火走，隔一会儿砸地；半血放一圈火，三成血连砸三下。": "Trails fire as it walks and slams now and then; a ring of fire at half Life, three slams at 30%.",
     "往人脚下吐火团；掉血会分出会自爆的小虫。": "Spits fireballs at your feet; splits off self-detonating grubs as it loses Life.",
     "立图腾护身回血，往人脚下落火。": "Plants totems that shield and heal it, and drops fire at your feet.",

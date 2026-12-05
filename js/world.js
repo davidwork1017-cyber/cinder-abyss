@@ -16419,7 +16419,7 @@
     mini_abyss_worm: { pack: 'mob-mini_abyss_worm', rig: 'creature', base: 'lavaworm', height: 1.5, glow: 1.0 }, // 老蠕虫：源网格盘成坡道，导入时压平到地上（头仍抬着），骨骼和动作同熔岩蠕虫
     mini_rift_hunter: { pack: 'mob-mini_rift_hunter', rig: 'creature', base: 'charger', height: 1.7, glow: 0.8, glowHex: 0xb48cff }, // 坠星猎手：独角和背上的晶簇按发光遮罩发光，固定淡紫（不跟区域色）
     mini_rift_mirror: { pack: 'mob-mini_rift_mirror', rig: 'husk', base: 'phaser', height: 2.2 }, // 碎镜隙影：镜片拼的高瘦人形，披风跟上身走，没有发光面
-    mini_rift_king: { pack: 'mob-mini_rift_king', rig: 'husk', base: 'brute', height: 2.3, glow: 3, glowHex: 0x5ad8e8 }, // 晶背巨躯王：头埋在两肩之间，上胸和背脊跟上身走（转头只动头）；背上的晶脊、王冠、前臂晶片发光，和手下的晶背巨躯同一种区域晶光（青），在像素调色板里落到最亮的冰蓝那格，比身子亮一档（紫色最亮那格和身子一样亮）
+    mini_rift_king: { pack: 'mob-mini_rift_king', rig: 'husk', base: 'brute', height: 2.3, glow: 3, glowHex: 0x5ad8e8 }, // 晶背蛮王（原名晶背巨躯王）：头埋在两肩之间，上胸和背脊跟上身走（转头只动头）；背上的晶脊、王冠、前臂晶片发光，和手下的晶背巨躯同一种区域晶光（青），在像素调色板里落到最亮的冰蓝那格，比身子亮一档（紫色最亮那格和身子一样亮）
     mini_storm_captain: { pack: 'mob-mini_storm_captain', rig: 'sentry', base: 'bronzesentry', height: 2.0, glow: 1.0, glowHex: 0x6fd8ff },
   };
   const MINI_RIG = {}; // creature / sentry 家族：键 → 建骨架的函数（导入模型时加）
@@ -20767,6 +20767,7 @@
   };
   W.mobReady = (k) => mobReady(k);
   W.mobHold = (k, on) => { if (on) mobHeld.add(k); else mobHeld.delete(k); }; // 测试用：不管包载没载，先当它没到（「包没到先借外观」那一步不依赖哪种怪碰巧还没载）
+  W.lookPending = (ent) => mobWait.indexOf(ent) >= 0 || !!(ent && ent.mobSwap); // region-roster：这个实体还借着游魂外观（包没到 / 到了还没原地换）
   W.mobPacks = () => Object.keys(mobAsked).filter((p) => G.assets && (G.assets.settled([p]) || G.assets.loading(p))); // 测试用：要过的 mob 包
   // 双面材质（AI_MOB.double）：本体、发光、阴影深度三个材质都改成双面
   function mobDouble(ent) {

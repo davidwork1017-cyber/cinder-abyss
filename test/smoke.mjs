@@ -27522,6 +27522,75 @@ async function mainBody() {
     return Object.keys(r.z).map((k) => k + ' 环路 ' + (r.z[k].loops / r.z[k].n).toFixed(1) + '、死路 ' + (r.z[k].dead / r.z[k].n).toFixed(1) + '（≤ ' + r.z[k].back + ' m）').join('；');
   }));
 
+  // region-roster（2a）：每区只出自己名册里的怪。轮回层级 1 起不再把隙影 / 陨角兽混进别区（随机数照取，模拟序列不变）；
+  // 首领召来的怪从首领自己那一区的名册里挑（G.bossRoster，summon: false 的不召）；新怪的包没到、借着游魂外观的，睡着时不画
+  await step('各区名册（region-roster）：轮回层级 1 的五个区只刷本区名册里的怪；首领召唤按首领自己那一区的名册、认 summon: false；借游魂外观等包的怪睡着时不画、醒了或包到了才画', async () => {
+    const r = await ev(async () => {
+      const W = G.world, P = G.player, out = { late: {}, roster: {}, wait: {} };
+      G.debug.god(true);
+      for (let zi = 0; zi < G.ZONES.length; zi++) {
+        G.debug.zoneSeed(4242 + zi);
+        G.enterZone(zi, 1);
+        if (G.spawnAllPlanned) G.spawnAllPlanned();
+        const def = G.state.zone.def, ts = Array.from(new Set(G.state.enemies.filter((e) => !e.isBoss).map((e) => e.type)));
+        out.late[def.id] = { n: G.state.enemies.length, bad: ts.filter((t) => !def.mobs.includes(t)) };
+      }
+      G.debug.zoneSeed(null);
+      G.enterZone(1, 0);
+      const z = G.state.zone;
+      out.roster.weaver = G.bossRoster({ type: 'weaver', zone: z }).join();
+      out.roster.lord = G.bossRoster({ type: 'lord', zone: z }).join();
+      out.roster.snuffer = G.bossRoster({ type: 'snuffer', zone: z }).join();
+      out.roster.golemNoBomb = G.bossRoster({ type: 'golem', zone: z }, true).join();
+      G.MOBS.icetoad.summon = false;
+      try {
+        out.roster.weaverNoToad = G.bossRoster({ type: 'weaver', zone: z }).join();
+      } finally {
+        delete G.MOBS.icetoad.summon;
+      }
+      out.king = G.MINI_BOSS.rift_king.name;
+      out.roster.frostMobs = G.ZONES[1].mobs.join();
+      out.roster.abyssMobs = G.ZONES[3].mobs.join();
+      // 等包的外观：按住溺骨者的包（当作没到），在 20 m 外刷一只睡着的
+      G.clearEnemies();
+      W.mobHold('drownbone', true);
+      let e;
+      try {
+        e = G.spawnMob('drownbone', P.x + 20, P.z, z.level, { awake: false, pack: null });
+        G.debug.step(0.05);
+        out.wait.asleep = { lookWait: !!e.lookWait, vis: e.ent.group.visible, awake: e.awake };
+        e.awake = true;
+        G.debug.step(0.05);
+        out.wait.woke = { vis: e.ent.group.visible };
+        e.awake = false;
+        G.debug.step(0.05);
+        out.wait.slept = { vis: e.ent.group.visible };
+      } finally {
+        W.mobHold('drownbone', false);
+      }
+      await W.mobNeed(['drownbone']);
+      for (let f = 0; f < 30 && e.lookWait; f++) G.debug.step(1 / 30);
+      out.wait.swapped = { lookWait: !!e.lookWait, vis: e.ent.group.visible, awake: e.awake };
+      const ok = G.spawnMob('drownbone', P.x + 22, P.z, z.level, { awake: false, pack: null });
+      G.debug.step(0.05);
+      out.wait.ready = { lookWait: !!ok.lookWait, vis: ok.ent.group.visible };
+      G.clearEnemies();
+      G.debug.god(false);
+      return out;
+    });
+    for (const [id, v] of Object.entries(r.late)) assert(v.n > 0 && !v.bad.length, id + '（轮回层级 1）出了别区的怪：' + JSON.stringify(v));
+    assert(r.roster.weaver === r.roster.frostMobs && r.roster.lord === r.roster.abyssMobs, '首领召唤不是首领自己那一区的名册：' + JSON.stringify(r.roster));
+    assert(r.roster.snuffer === 'husk' && r.roster.golemNoBomb === 'husk,husk,brute,emberthrower', '余烛殿 / 去掉自爆的名册不对：' + JSON.stringify(r.roster));
+    assert(r.roster.weaverNoToad === 'drownbone,drownbone,spitter', 'summon: false 的种类还在召唤名册里：' + JSON.stringify(r.roster));
+    assert(r.king === '晶背蛮王', '晶背巨躯王没改名：' + r.king);
+    const w = r.wait;
+    assert(w.asleep.lookWait && !w.asleep.vis && !w.asleep.awake, '借外观等包的怪睡着时还在画：' + JSON.stringify(w));
+    assert(w.woke.vis && !w.slept.vis, '借外观等包的怪醒了没画出来 / 睡回去没藏：' + JSON.stringify(w));
+    assert(!w.swapped.lookWait && w.swapped.vis, '包到了换好外观以后没画出来：' + JSON.stringify(w));
+    assert(!w.ready.lookWait && w.ready.vis, '包已经到了的怪也被藏了：' + JSON.stringify(w));
+    return Object.entries(r.late).map(([k, v]) => k + ' ' + v.n).join(' · ') + '；首领名册 霜织者 ' + r.roster.weaver + ' / 烬渊之主 ' + r.roster.lord;
+  });
+
   // 后面的块（title … tail）由 main() 接着跑，见 FUNC_BLOCKS
 }
 
