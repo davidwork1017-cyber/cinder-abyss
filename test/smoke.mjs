@@ -21988,9 +21988,9 @@ async function mainBody() {
         let seq = -1;
         for (let s = 0; s < 200 && seq < 0; s++) if (G.rollSeals(zi, 3, s).some((x) => x.W >= G.SEAL.lieW)) seq = s;
         G.save.sealSeq = Math.max(0, seq);
-        // 图鉴只在内存里多算一件（不动存档 / 全局图鉴，进区前换回去）
+        // 图鉴只在内存里换（不动存档 / 全局图鉴，进区前换回去）：这组里只算第一件拾到过，其余没拾到——前面的步骤可能已经把全局图鉴拾满了
         const cv = (window.__sdCv = G.codexView);
-        G.codexView = () => { const v = cv(); v.relic.found = Object.assign({}, v.relic.found, { [pool[0]]: true }); return v; };
+        G.codexView = () => { const v = cv(), f = Object.assign({}, v.relic.found); for (const id of pool) if (id === pool[0]) f[id] = true; else delete f[id]; v.relic.found = f; return v; };
         const found = G.codexView().relic.found;
         const nm = (id) => G.RELICS[id].name;
         return { boss: z.boss, seq, pool: pool.map(nm), miss: pool.filter((id) => !found[id]).map(nm), got: pool.filter((id) => found[id]).map(nm) };
@@ -22042,7 +22042,7 @@ async function mainBody() {
       for (const c of card) {
         if (!c.lie) { assert(!c.text, '区域 ' + zi + ' 非烈印卡不该写可掉：' + JSON.stringify(c)); continue; }
         assert(c.boss === pre.boss && c.all.slice().sort().join() === pre.pool.slice().sort().join(), '区域 ' + zi + ' 卡 ' + c.i + ' 列的应是' + pre.boss + '的烈印组 ' + pre.pool.join('/') + '：' + JSON.stringify(c));
-        assert(c.miss.join() === pre.miss.join() && c.got.join() === pre.got.join() && c.got.length >= 1, '区域 ' + zi + ' 卡 ' + c.i + ' 没拾到 / 拾到过分得不对：' + JSON.stringify({ c, pre }));
+        assert(c.miss.join() === pre.miss.join() && c.got.join() === pre.got.join() && c.got.length === 1 && c.miss.length === pre.pool.length - 1, '区域 ' + zi + ' 卡 ' + c.i + ' 没拾到 / 拾到过分得不对：' + JSON.stringify({ c, pre }));
         assert(!c.miss.length || c.tag === '未拾到', '没拾到的应带「未拾到」：' + JSON.stringify(c));
         assert(c.dim && c.lit && c.dim !== c.lit, '拾到过的应暗一档：' + JSON.stringify(c));
         assert(!/陨织袍 · 渊缚链/.test(c.text), '还在写死陨织袍 · 渊缚链：' + c.text);
