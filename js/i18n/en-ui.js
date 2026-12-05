@@ -363,6 +363,7 @@
     '守关 · {name}': 'Gatekeeper · {name}',
     '小首领 · {name} · 已打倒': 'Mini-boss · {name} · defeated',
     '小首领 · {name}': 'Mini-boss · {name}',
+    '小首领': 'Mini-boss', // 顶上小首领血条的小签（没有名号的那几只）
     '首领 · {name}': 'Boss · {name}',
     '异兆 · {name}': 'Omen · {name}',
     '异兆 · 还没走近': 'Omen · not visited yet',

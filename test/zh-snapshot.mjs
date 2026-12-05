@@ -40,7 +40,8 @@ function domSnap() {
   const vis = (e) => {
     const cs = getComputedStyle(e);
     if (cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity === 0) return false;
-    return !!e.getClientRects().length;
+    // display: contents 自己没有框（getClientRects 是空的），子元素照常画出来：不能当成看不见、把整棵子树跳过（择印卡的 .sk-foot 就是这样漏掉了数值和「可掉」）
+    return cs.display === 'contents' || !!e.getClientRects().length;
   };
   const walk = (e, d) => {
     if (e.nodeType !== 1 || /^(SCRIPT|STYLE|CANVAS|svg)$/i.test(e.tagName) || !vis(e)) return;

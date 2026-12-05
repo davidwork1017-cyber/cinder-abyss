@@ -2685,24 +2685,24 @@
   // ---------- 小首领（开放式地图路上的场子，js/openmap.js）----------
   // 每区在 G.OPEN_ZONES[区].minis.roster 里列自己的几只。base：用哪种怪（必须在本区的怪物表 G.ZONES[].mobs 里，check-art 查；万一没有就用表里第一种并在控制台警告）；lv：比所在格子高几级；
   // look：外观收一档（本体颜色 body、发光 glow、精英金边 rim 各乘的倍数；体型大的亮色怪在手机俯视下不盖过主角）；
-  // title：借 G.WANDERER.titles 的名号机制（拖烬 / 钩链 / 立誓 / 镜影）；size 体型；hp / dmg / poise：× 精英的生命 / 伤害 / 架势；xpW 经验权重；
+  // title：借 G.WANDERER.titles 的名号机制（拖烬 / 钩链 / 立誓 / 镜影）；体型不在这里写，按 G.MINI_SIZE 的统一规则从模型尺寸算（G.miniSize）；hp / dmg / poise：× 精英的生命 / 伤害 / 架势；xpW 经验权重；
   // slam：重砸，每 every 秒一次，圆形预警 r、warn 秒，伤害 dmg × 它的普攻；on 'self' 砸在身前 off 米，'target' 砸在玩家脚下；reach 玩家在这么近才砸；
-  // defOver：本体换掉的怪物数值（如爆裂虫的小首领不自爆：ai 换成 melee）；model：自己的 AI 外观（world.js 的 MINI_MOB 键，按需加载；没到 / 没有就用 base 的外观，模拟始终按 base）；h：自己的模型的身高（血条位置，和 base 不同时写）；combo：生命降到 at 各连砸一轮，n 个圈往玩家方向一步 step 米、每个晚 gap 秒；rew：击败时在精英掉落表之外另给的（同异兆的写法：rare 件必定稀有，cur 颗通货）
+  // defOver：本体换掉的怪物数值（如爆裂虫的小首领不自爆：ai 换成 melee）；model：自己的 AI 外观（world.js 的 MINI_MOB 键，按需加载；没到 / 没有就用 base 的外观，模拟始终按 base）；combo：生命降到 at 各连砸一轮，n 个圈往玩家方向一步 step 米、每个晚 gap 秒；rew：击败时在精英掉落表之外另给的（同异兆的写法：rare 件必定稀有，cur 颗通货）
   G.MINI_BOSS = {
     ash_smith: {
-      name: '炉心督工', base: 'brute', model: 'mini_ash_smith', lv: 1, title: 'cinder', size: 1.25, hp: 2.4, dmg: 1.15, poise: 2, xpW: 6,
+      name: '炉心督工', base: 'brute', model: 'mini_ash_smith', lv: 1, title: 'cinder', hp: 2.4, dmg: 1.15, poise: 2, xpW: 6,
       slam: { every: 5.5, r: 3.2, warn: 1.1, dmg: 1.4, on: 'self', off: 2.2, reach: 7 },
       combo: { at: [0.3], n: 3, r: 2.4, warn: 1.0, gap: 0.35, step: 2.8, dmg: 0.9 },
       rew: { rare: 1, cur: 1 }, line: '拖着火走，隔一会儿砸地；半血放一圈火，三成血连砸三下。',
     },
     ash_sac: {
-      name: '烬囊母虫', base: 'bomber', lv: 1, title: 'mirror', size: 1.3, hp: 6.6, dmg: 0.55, poise: 2.5, xpW: 6, defOver: { ai: 'melee', range: 2.2, windup: 0.6, cd: 1.8 }, model: 'mini_ash_sac',
+      name: '烬囊母虫', base: 'bomber', lv: 1, title: 'mirror', hp: 6.6, dmg: 0.55, poise: 2.5, xpW: 6, defOver: { ai: 'melee', range: 2.2, windup: 0.6, cd: 1.8 }, model: 'mini_ash_sac',
       slam: { every: 6, r: 3.0, warn: 1.1, dmg: 1.2, on: 'target', reach: 10 },
       combo: { at: [0.45], n: 3, r: 2.2, warn: 1.0, gap: 0.35, step: 2.6, dmg: 0.8 },
       rew: { rare: 1, cur: 1 }, line: '往人脚下吐火团；掉血会分出会自爆的小虫。',
     },
     ash_oath: {
-      name: '灰焰祭司', base: 'emberthrower', model: 'mini_ash_oath', lv: 1, title: 'oath', size: 1.35, hp: 3.0, dmg: 1.0, poise: 1.6, xpW: 6,
+      name: '灰焰祭司', base: 'emberthrower', model: 'mini_ash_oath', lv: 1, title: 'oath', hp: 3.0, dmg: 1.0, poise: 1.6, xpW: 6,
       slam: { every: 6, r: 2.6, warn: 1.2, dmg: 1.2, on: 'target', reach: 14 },
       combo: { at: [0.6, 0.3], n: 3, r: 2.2, warn: 1.1, gap: 0.4, step: 2.5, dmg: 0.8 },
       rew: { rare: 1, cur: 1 }, line: '立图腾护身回血，往人脚下落火。',
@@ -2710,57 +2710,57 @@
     // 别的区域的小首领（P2）各写在自己那一行（<区>_<名>: { … }，至少 3 只），别的行不动
     // 霜骨沼泽（p2-frost）：沼母（沼蛛 + 立誓，冰茧当图腾）、溺骨船夫（溺骨者 + 钩链）、老冰蟾（冰壳蟾 + 连砸，没有名号）
     frost_mother: {
-      name: '沼母', base: 'spitter', model: 'mini_frost_mother', lv: 1, title: 'oath', size: 1.5, hp: 3.0, dmg: 1.0, poise: 1.6, xpW: 6,
+      name: '沼母', base: 'spitter', model: 'mini_frost_mother', lv: 1, title: 'oath', hp: 3.0, dmg: 1.0, poise: 1.6, xpW: 6,
       slam: { every: 6, r: 2.6, warn: 1.2, dmg: 1.2, on: 'target', reach: 14 },
       combo: { at: [0.6, 0.3], n: 3, r: 2.2, warn: 1.1, gap: 0.4, step: 2.5, dmg: 0.8 },
       rew: { rare: 1, cur: 1 }, line: '立冰茧护身回血，往人脚下吐冰泥。',
     },
     frost_ferry: {
-      name: '溺骨船夫', base: 'drownbone', model: 'mini_frost_ferry', lv: 1, title: 'chain', size: 1.3, hp: 3.0, dmg: 1.1, poise: 2.6, xpW: 6,
+      name: '溺骨船夫', base: 'drownbone', model: 'mini_frost_ferry', lv: 1, title: 'chain', hp: 3.0, dmg: 1.1, poise: 2.6, xpW: 6,
       slam: { every: 5.5, r: 3.0, warn: 1.1, dmg: 1.3, on: 'self', off: 2.0, reach: 7 },
       combo: { at: [0.35], n: 3, r: 2.4, warn: 1.0, gap: 0.35, step: 2.8, dmg: 0.9 },
       rew: { rare: 1, cur: 1 }, line: '甩钩链把人拽到跟前，隔一会儿砸地；三成血连砸三下。',
     },
     frost_toad: {
-      name: '老冰蟾', base: 'icetoad', lv: 1, title: null, size: 1.25, hp: 2.6, dmg: 1.0, poise: 2, xpW: 6, model: 'mini_frost_toad',
+      name: '老冰蟾', base: 'icetoad', lv: 1, title: null, hp: 2.6, dmg: 1.0, poise: 2, xpW: 6, model: 'mini_frost_toad',
       slam: { every: 6.5, r: 3.4, warn: 1.2, dmg: 1.3, on: 'target', reach: 9 },
       combo: { at: [0.7, 0.4], n: 3, r: 2.6, warn: 1.1, gap: 0.4, step: 2.8, dmg: 0.85 },
       rew: { rare: 1, cur: 1 }, line: '跳起来砸人脚下；七成、四成血各连砸三下。',
     },
     // 雷鸣遗迹（p2-storm）
     storm_keeper: {
-      name: '守枢人', base: 'stoneguard', lv: 1, title: 'chain', size: 1.25, hp: 0.8, dmg: 0.75, poise: 1.6, xpW: 6, model: 'mini_storm_keeper',
+      name: '守枢人', base: 'stoneguard', lv: 1, title: 'chain', hp: 0.8, dmg: 0.75, poise: 1.6, xpW: 6, model: 'mini_storm_keeper',
       slam: { every: 5.5, r: 3.2, warn: 1.1, dmg: 1.3, on: 'self', off: 2.2, reach: 7 },
       combo: { at: [0.4], n: 3, r: 2.4, warn: 1.0, gap: 0.35, step: 2.8, dmg: 0.9 },
       rew: { rare: 1, cur: 1 }, line: '甩钩链把人拽到跟前，隔一会儿砸地；四成血连砸三下。',
     },
     storm_alpha: {
-      name: '雷鬣头狼', base: 'stormhyena', lv: 1, title: 'mirror', size: 1.5, hp: 5.0, dmg: 0.9, poise: 3, xpW: 6, model: 'mini_storm_alpha',
+      name: '雷鬣头狼', base: 'stormhyena', lv: 1, title: 'mirror', hp: 5.0, dmg: 0.9, poise: 3, xpW: 6, model: 'mini_storm_alpha',
       slam: { every: 6, r: 2.8, warn: 1.1, dmg: 1.2, on: 'target', reach: 10 },
       combo: { at: [0.5], n: 3, r: 2.2, warn: 1.0, gap: 0.35, step: 2.6, dmg: 0.8 },
       rew: { rare: 1, cur: 1 }, line: '扑得快，往人脚下落雷；掉血会分出幻影。',
     },
     storm_captain: {
-      name: '哨兵长', base: 'bronzesentry', lv: 1, title: 'chain', size: 1.3, hp: 2.6, dmg: 0.9, poise: 2, xpW: 6, model: 'mini_storm_captain',
+      name: '哨兵长', base: 'bronzesentry', lv: 1, title: 'chain', hp: 2.6, dmg: 0.9, poise: 2, xpW: 6, model: 'mini_storm_captain',
       slam: { every: 5, r: 2.6, warn: 1.2, dmg: 1.3, on: 'target', reach: 14 },
       combo: { at: [0.6, 0.3], n: 3, r: 2.2, warn: 1.1, gap: 0.4, step: 2.5, dmg: 0.8 },
       rew: { rare: 1, cur: 1 }, line: '站着不动打电弹，甩钩链拽人；隔一会儿往人脚下落雷。',
     },
     // 烬渊深处（p2-abyss）：渊口看守（渊铠卫 + 拖烬）、影焰祭（影焰鬼 = 隙影 + 镜影）、老蠕虫（熔岩蠕虫 + 钩链 + 连砸）
     abyss_warden: {
-      name: '渊口看守', base: 'abyssguard', lv: 1, title: 'cinder', size: 1.25, hp: 2.6, dmg: 1.0, poise: 2, xpW: 6, model: 'mini_abyss_warden',
+      name: '渊口看守', base: 'abyssguard', lv: 1, title: 'cinder', hp: 2.6, dmg: 1.0, poise: 2, xpW: 6, model: 'mini_abyss_warden',
       slam: { every: 5.5, r: 3.2, warn: 1.1, dmg: 1.4, on: 'self', off: 2.2, reach: 7 },
       combo: { at: [0.3], n: 3, r: 2.4, warn: 1.0, gap: 0.35, step: 2.8, dmg: 0.9 },
       rew: { rare: 1, cur: 1 }, line: '举盾砸地，走过的地方留火；半血放一圈火，三成血连砸三下。',
     },
     abyss_flame: {
-      name: '影焰祭', base: 'shadeflame', lv: 1, title: 'mirror', size: 1.3, hp: 4.3, dmg: 0.7, poise: 2.05, model: 'mini_abyss_flame', xpW: 6,
+      name: '影焰祭', base: 'shadeflame', lv: 1, title: 'mirror', hp: 4.3, dmg: 0.7, poise: 2.05, model: 'mini_abyss_flame', xpW: 6,
       slam: { every: 6, r: 2.6, warn: 1.2, dmg: 1.2, on: 'target', reach: 14 },
       combo: { at: [0.45], n: 3, r: 2.2, warn: 1.1, gap: 0.4, step: 2.5, dmg: 0.8 },
       rew: { rare: 1, cur: 1 }, line: '闪身放火弹，往人脚下落火；六成、三成血时各分出一个残影。',
     },
     abyss_worm: {
-      name: '老蠕虫', base: 'lavaworm', lv: 1, title: 'chain', size: 1.3, hp: 2.0, dmg: 0.9, poise: 2, xpW: 6, model: 'mini_abyss_worm',
+      name: '老蠕虫', base: 'lavaworm', lv: 1, title: 'chain', hp: 2.0, dmg: 0.9, poise: 2, xpW: 6, model: 'mini_abyss_worm',
       slam: { every: 6, r: 3.0, warn: 1.1, dmg: 1.15, on: 'target', reach: 12 },
       combo: { at: [0.6, 0.3], n: 3, r: 2.4, warn: 1.0, gap: 0.35, step: 2.6, dmg: 0.85 },
       rew: { rare: 1, cur: 1 }, line: '钻地换位，冒头喷火；不时甩尾把人拽到身前，六成、三成血时各连砸三下。',
@@ -2768,23 +2768,46 @@
     // 坠星裂谷（p2-rift）：坠星猎手（陨角兽 + 钩链）、碎镜隙影（隙影 + 镜影）、晶背蛮王（region-roster 前叫晶背巨躯王；本体晶背巨躯，不带称号，两轮连砸）。
     // 这一区怪物等级高，同样的倍率打得更疼：伤害倍率压到 0.7 / 0.7 / 0.62（minilab：单下最多 37% 生命，击杀 13–28 秒）；巨躯王原来带立誓，图腾减伤 + 回血拖到 50–77 秒，换成两轮连砸（同老蠕虫）
     rift_hunter: {
-      name: '坠星猎手', base: 'charger', lv: 1, title: 'chain', size: 1.3, hp: 2.4, dmg: 0.7, poise: 2.2, xpW: 6, model: 'mini_rift_hunter',
+      name: '坠星猎手', base: 'charger', lv: 1, title: 'chain', hp: 2.4, dmg: 0.7, poise: 2.2, xpW: 6, model: 'mini_rift_hunter',
       slam: { every: 5.5, r: 3.0, warn: 1.1, dmg: 1.3, on: 'self', off: 2.2, reach: 7 },
       combo: { at: [0.4], n: 3, r: 2.4, warn: 1.0, gap: 0.35, step: 2.8, dmg: 0.9 },
       rew: { rare: 1, cur: 1 }, line: '低头冲撞，甩钩链把人拽到跟前；隔一会儿砸地，四成血连砸三下。',
     },
     rift_mirror: {
-      name: '碎镜隙影', base: 'phaser', lv: 1, title: 'mirror', size: 1.3, hp: 4.5, dmg: 0.7, poise: 1.6, xpW: 6, model: 'mini_rift_mirror',
+      name: '碎镜隙影', base: 'phaser', lv: 1, title: 'mirror', hp: 4.5, dmg: 0.7, poise: 1.6, xpW: 6, model: 'mini_rift_mirror',
       slam: { every: 6, r: 2.6, warn: 1.2, dmg: 1.2, on: 'target', reach: 14 },
       combo: { at: [0.45], n: 3, r: 2.2, warn: 1.1, gap: 0.4, step: 2.5, dmg: 0.8 },
       rew: { rare: 1, cur: 1 }, line: '闪身换位，往人脚下落星；六成、三成血时各分出一个残影。',
     },
     rift_king: {
-      name: '晶背蛮王', base: 'glasscrab', lv: 1, title: null, size: 1.25, hp: 0.92, dmg: 0.62, poise: 2, xpW: 6, model: 'mini_rift_king',
+      name: '晶背蛮王', base: 'glasscrab', lv: 1, title: null, hp: 0.92, dmg: 0.62, poise: 2, xpW: 6, model: 'mini_rift_king',
       slam: { every: 5.5, r: 3.2, warn: 1.1, dmg: 1.0, on: 'self', off: 2.2, reach: 7 },
       combo: { at: [0.7, 0.4], n: 3, r: 2.4, warn: 1.1, gap: 0.4, step: 2.8, dmg: 0.7 },
       rew: { rare: 1, cur: 1 }, line: '隔一会儿砸地；七成、四成血各连砸三下。',
     },
+  };
+  // ---------- 小首领的体型（mini-presence）----------
+  // 外观的尺寸（米，绑定姿势，没放大）：[高, 水平最大跨度（x / z 取大，含手里的武器）]。按外观键记：G.MOBS 的每种怪、小首领自己的模型（MINI_MOB）、各区首领。
+  // 两档画质一样（ai*_hi / _lo 量出来相同）。模型换了要重量：func 步骤「小首领的体型」拿真骨架核对，差 3% 以上就报
+  G.LOOK_DIMS = {
+    husk: [2.09, 1.0], brute: [3.26, 3.51], spitter: [0.91, 2.33], bomber: [1.45, 1.78], phaser: [2.35, 1.14], charger: [2.37, 3.29],
+    emberthrower: [1.79, 1.18], drownbone: [2.09, 0.95], bronzesentry: [1.85, 1.46], abyssguard: [2.39, 1.4], stormhyena: [1.95, 2.28], icetoad: [1.45, 1.94], lavaworm: [1.05, 1.68],
+    mini_ash_smith: [2.32, 1.64], mini_ash_sac: [0.8, 1.9], mini_ash_oath: [1.78, 1.51], mini_frost_mother: [1.26, 1.34], mini_frost_ferry: [2.1, 1.66], mini_frost_toad: [1.6, 1.61],
+    mini_storm_keeper: [2.24, 1.72], mini_storm_alpha: [2.1, 2.61], mini_storm_captain: [2.0, 1.68], mini_abyss_warden: [2.32, 1.79], mini_abyss_flame: [2.07, 0.99], mini_abyss_worm: [1.51, 2.23],
+    mini_rift_hunter: [1.7, 2.09], mini_rift_mirror: [2.17, 1.1], mini_rift_king: [2.27, 2.14],
+    golem: [5.03, 5.22], weaver: [4.99, 5.27], warden: [4.78, 4.9], lord: [5.4, 6.16], behemoth: [5.8, 7.62],
+  };
+  // 一条规则管 15 只：小首领画出来的高 = k × 本体（base）那种怪的高（精英是 ×1.35，小首领要一眼比精英大）；
+  // 扁的（蜘蛛、囊虫）按高放大会太窄或太宽：宽至少 wMin × 本体的宽，高最多 bossH × 这一区首领的高、宽最多 bossW × 首领的宽（首领始终最大）。
+  // 打击半径 = 本体半径 × √(高的倍数 × 宽的倍数)，至少是精英的 ×1.25。只看本体 / 模型 / 首领的尺寸，换本体（base）以后自动按新的算
+  G.MINI_SIZE = { k: 1.65, wMin: 1.25, bossH: 0.92, bossW: 0.8, rMin: 1.25 };
+  // 返回 { s: 自己的模型放大的倍数, h, w: 画出来的高 / 宽（米）, hk, wk: 对本体的倍数, r: 打击半径, sBase: 包没到、借本体外观时本体模型放大的倍数 }
+  G.miniSize = function (D, boss) {
+    const L = G.LOOK_DIMS, R = G.MINI_SIZE, b = L[D.base] || L.husk, m = (D.model && L[D.model]) || b, bo = boss && L[boss];
+    let s = Math.max((R.k * b[0]) / m[0], (R.wMin * b[1]) / m[1]);
+    if (bo) s = Math.min(s, (R.bossH * bo[0]) / m[0], (R.bossW * bo[1]) / m[1]);
+    const h = s * m[0], w = s * m[1], hk = h / b[0], wk = w / b[1], def = G.MOBS[D.base];
+    return { s, h, w, hk, wk, r: (def ? def.r : 0.55) * Math.max(R.rMin, Math.sqrt(hk * wk)), sBase: hk };
   };
   // 第五区上线之前就打通过烬渊深处的老存档：读档时提示一次「烬渊深处之后多了一个区域」。
   // 判定看原始存档：烬渊深处有通关记录、坠星裂谷还没有、而且这条提示没看过（save.tut[id]）。
