@@ -1,0 +1,55 @@
+{
+ "name": "wt01",
+ "source": {
+  "name": "enemy-waxthrall-01",
+  "file": "model.glb",
+  "sha256": "410f3054e1732c5effe8c4507fc6bb35da348bcdbebbd7e180011cb548f5ef1e"
+ },
+ "rig": "husk",
+ "prefix": "waxthrall",
+ "mat": "AIMob",
+ "glow_mat": "AIGlow",
+ "mesh": "ai_waxthrall",
+ "lab": "cinder region-roster",
+ "tris": {
+  "hi": 2600,
+  "lo": 1800
+ },
+ "regions": {
+  "coat": false
+ },
+ "fist": false,
+ "pack": {
+  "weld": 8
+ },
+ "glow": [
+  {
+   "mask": "glow_mask.png"
+  }
+ ],
+ "weights": {
+  "mode": "band",
+  "strict": [
+   "clavicle_l",
+   "clavicle_r"
+  ]
+ },
+ "resemblance": "a generic gaunt hunched figure coated in dripping ivory wax, a blank sagging face, two lit candle stubs on the shoulders and a ragged grey waist cloth. The prompt names no game or IP; no match seen to a known game design.",
+ "ship": {
+  "files": {
+   "hi": "waxthrall.glb",
+   "lo": "waxthrall_lo.glb"
+  },
+  "ids": [
+   "mob-waxthrall/aiwaxthrall_hi",
+   "mob-waxthrall/aiwaxthrall_lo"
+  ],
+  "provenance": "provenance.json",
+  "comment": "烛奴的 AI 生成外观（region-roster，wt01）的来源记录。源 GLB、概念图、发光遮罩都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/hero_rig.py 按 art/ai/enemy/wt01.json 生成 waxthrall.glb（高 / 中画质）和 waxthrall_lo.glb（低画质的减面版），骨骼集合同游魂（41 根，标准名），权重按区域渐变；肩上两簇烛火按 ai3d 的 glow_mask.png 发光，眼睛的两点暖金光在游戏里补（world.js AI_MOB 的 eye）；pack-assets 打进 js/assets/mob-waxthrall.js（aiwaxthrall_hi / aiwaxthrall_lo，进余烛殿时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。；反照率整体压暗（colour.grade.gain 0.62，线性）：象牙白的蜡在游戏镜头里亮面原来顶到 84%（灰度检查要求角色亮面 55–75%，85% 以上是特效），压暗后不和特效抢"
+ },
+ "colour": {
+  "grade": {
+   "gain": 0.62
+  }
+ }
+}
