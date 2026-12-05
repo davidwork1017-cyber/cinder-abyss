@@ -13484,7 +13484,9 @@
           }
           if (!p) p = { x: s.x, z: s.z };
           const elite = last && i < D.elite;
-          const type = elite ? G.pick(mobs.filter((t) => t !== 'bomber').concat(['husk'])) : G.pick(mobs);
+          // region-roster：精英只从本区名册里挑（去掉自爆的）；原来池子里每个区都多一只游魂
+          const ep = elite ? mobs.filter((t) => !(G.MOBS[t] && G.MOBS[t].ai === 'bomb')) : null;
+          const type = elite ? G.pick(ep.length ? ep : mobs) : G.pick(mobs);
           encSpawn(enc, p.x, p.z, elite ? 0xffc04a : 0xff5a4a, (x, z) => {
             const e = encMob(enc, type, x, z, { elite });
             e.leashRooms = [s.room];

@@ -239,6 +239,12 @@
     G.initBuildUp(e); // 元素异常值（阈值按最大生命定）
     e.blinkCd = G.rand(1.5, 3); // 隙影：第一次闪身前的冷却
     G.world.setEnt(e.ent, x, z, e.ang);
+    // region-roster：新怪的包还没到、正借着游魂外观的（换区以后包还在路上时刷的）：睡着时先不画，醒了才露出借来的外观，包到了原地换好再画
+    // （见下面 near 循环里的 lookWait）。只动画面，模拟、随机数照旧；小首领（o.look）借的是本区本体的外观，不藏
+    if (!o.look && G.world.lookPending && G.world.lookPending(e.ent)) {
+      e.lookWait = true;
+      e.ent.group.visible = !!e.awake;
+    }
     G.state.enemies.push(e);
     return e;
   };
@@ -287,13 +293,15 @@
     for (const p of list) if (Math.hypot(p.x - x, p.z - z) < min) return false;
     return true;
   }
-  // 坠星裂谷的两种新怪，在轮回层级 1 起也会零星混进其它区域的怪群里
+  // 坠星裂谷的两种怪原来在轮回层级 1 起会零星混进其它区域的怪群里。region-roster 起每区只出自己名册里的怪：
+  // 这一步的两个随机数照取，掷中了换成本区名册里轻重一样的那种（重手 → 这一群的主力；轻怪 → 主力是轻怪就用主力，否则名册里第一种轻怪），
+  // populatePack 后面「多出来的人手不放重手」那一步取不取随机数也和以前一样，模拟的随机数序列一个不差
   const LATE_MOBS = ['phaser', 'charger'];
   const LATE_CHANCE = 0.05;
   function packType(mobs, main, zone) {
     if (zone && zone.level > zone.def.level && Math.random() < LATE_CHANCE) {
       const t = G.pick(LATE_MOBS);
-      if (mobs.indexOf(t) < 0 && G.MOBS[t]) return t;
+      if (mobs.indexOf(t) < 0 && G.MOBS[t]) return HEAVY[t] || !HEAVY[main] ? main : mobs.find((x) => !HEAVY[x]) || main;
     }
     return Math.random() < 0.78 ? main : G.pick(mobs);
   }
@@ -503,15 +511,25 @@
       for (const o of G.state.enemies) if (o.pack === e.pack) o.alertCalled = true;
     }
   }
+  // region-roster：首领召来的怪（召唤招式、渊印侍从、熄烛者的烛奴）从首领自己那一区的名册里挑：G.ZONES 里 boss 是它的那一区，
+  // 熄烛者是余烛殿（G.PINNACLE）；都不是（测试直接刷的首领）就用所在区。G.MOBS 里 summon: false 的种类不召；noBomb：再去掉自爆的。
+  // 首领都在自己那一区打，名册和原来的 e.zone.def.mobs 是同一张表，挑法、随机数都和以前一样
+  function bossRoster(e, noBomb) {
+    const home = G.ZONES.find((z) => z.boss === e.type) || (G.PINNACLE && G.PINNACLE.boss === e.type ? G.PINNACLE : null);
+    const src = (home || (e.zone && e.zone.def) || {}).mobs || [];
+    const l = src.filter((t) => G.MOBS[t] && G.MOBS[t].summon !== false && !(noBomb && G.MOBS[t].ai === 'bomb'));
+    return l.length ? l : ['husk'];
+  }
+  G.bossRoster = bossRoster;
   // 渊印「侍从」：首领醒来时和半血时各召来 n 只本区精英（落点先亮 0.8 秒的预警环）
   function sealEscort(e) {
     const W = G.world, seq = e.seq, hex = hexOf(e), ES = G.runMods.escort;
-    const spots = summonSpots(e, ES.n), mobs = e.zone.def.mobs.filter((t) => t !== 'bomber');
+    const spots = summonSpots(e, ES.n), mobs = bossRoster(e, true);
     for (const s of spots) W.ring(s.x, s.z, 1.6, hex, 0.8);
     G.after(0.8, () => {
       if (!live(e, seq)) return;
       for (const s of spots) {
-        const m = G.spawnMob(G.pick(mobs.length ? mobs : ['husk']), s.x, s.z, e.zone.level, { elite: true, pack: null, awake: true });
+        const m = G.spawnMob(G.pick(mobs), s.x, s.z, e.zone.level, { elite: true, pack: null, awake: true });
         m.summoned = true; // 玩家重生时直接移除（首领再醒时重新召来）
         m.atkCd = 0.9;
         W.foeHit(s.x, s.z, 1.2, e.elem, { noRing: true, k: 0.5 }); // vf-vfx3：侍从现身
@@ -1241,7 +1259,7 @@
       G.after(0.5, () => {
         if (!live(e, seq)) return;
         for (const s of spots) {
-          const m = G.spawnMob(G.pick(e.zone.def.mobs), s.x, s.z, e.zone.level, { elite: false, pack: null, awake: true });
+          const m = G.spawnMob(G.pick(bossRoster(e)), s.x, s.z, e.zone.level, { elite: false, pack: null, awake: true }); // region-roster：首领自己那一区的名册
           m.summoned = true; // 玩家重生时直接移除
           m.atkCd = 0.9; // 落地后不会立刻出手
           W.foeHit(s.x, s.z, 1.2, e.elem, { noRing: true, k: 0.5 });
@@ -1722,7 +1740,7 @@
     G.after(0.8, () => {
       if (!live(e, seq)) return;
       for (const s of spots) {
-        const m = G.spawnMob('husk', s.x, s.z, e.zone.level, { elite: false, pack: null, awake: true });
+        const m = G.spawnMob(bossRoster(e)[0], s.x, s.z, e.zone.level, { elite: false, pack: null, awake: true }); // region-roster：余烛殿的名册（G.PINNACLE.mobs，只有一种，不取随机数）
         m.summoned = true;
         m.pinThrall = true;
         m.name = G.T('烛奴');
@@ -2185,6 +2203,11 @@
     for (const e of near) {
       const s = Math.sin(e.ang), c = Math.cos(e.ang);
       W.setEnt(e.ent, e.x + s * e.vis, e.z + c * e.vis, e.ang);
+      if (e.lookWait) {
+        const wait = W.lookPending(e.ent);
+        e.ent.group.visible = !wait || !!e.awake;
+        if (!wait) e.lookWait = false;
+      }
       // 眩晕 / 被重击后的踉跄：播失衡动作；冻结：模型定格；破绽中的动作由 G.breakEnemy 播，这里不插手
       // 小首领出招中（e.mAnim：还有没落下的预警圈）被打一下不播踉跄：招照样落下，出手动作不能被踉跄盖掉（mini-anim；只动画面）
       const stunned = (e.stunT > 0 || (e.stagT > 0.1 && !e.mAnim)) && !(e.freeze > 0) && !e.isBoss && !(e.brokenT > 0);
