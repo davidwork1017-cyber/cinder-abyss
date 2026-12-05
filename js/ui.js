@@ -658,20 +658,34 @@
       if (z.seal) z.seal.innerHTML = sealChips(st.run && st.run.seal, 'hud');
     }
 
-    // 首领血条
-    const b = st.boss;
+    // 首领血条。mini-presence：区域首领没交上手时，交上手的小首领用同一个框的小一号（.mini：窄、矮，名字后面一个「小首领 · 名号」的小签）；
+    // 首领醒着就只显示首领（G.miniBar 见 openmap.js：最近一次交上手 / 挨打的那只，死了、睡回去、走远、换区收起）
+    const b0 = st.boss;
+    const bossUp = !!(b0 && b0.awake && !b0.dead);
+    const b = bossUp ? b0 : G.miniBar ? G.miniBar() : null;
     const hb = hud.boss;
-    const bossOn = !!(b && b.awake && !b.dead);
+    const bossOn = !!b;
     if (bossOn !== hb.on) {
       hb.on = bossOn;
       hb.box.classList.toggle('on', bossOn);
-      if (bossOn) G.sfx('boss');
+    }
+    if (bossUp !== hb.up) {
+      hb.up = bossUp;
+      if (bossUp) G.sfx('boss');
     }
     if (bossOn) {
       if (b !== hb.ref) {
         hb.ref = b;
-        hb.name.textContent = b.name;
+        const mini = !bossUp && b.mini;
+        hb.box.classList.toggle('mini', !!mini);
+        if (mini) {
+          const T = b.title && G.WANDERER.titles[b.title];
+          hb.name.innerHTML = '<span class="bn">' + esc(b.name) + '</span><em class="bt">' + (T ? G.TF('小首领 · {name}', { name: esc(T.name) }) : G.T('小首领')) + '</em>';
+        } else hb.name.textContent = b.name;
         hb.q = -1;
+        hb.hp = -1;
+        hb.pq = -1;
+        hb.ailSig = hb.resSig = null;
       }
       const bq = Math.round(G.clamp(b.hp / b.maxHp, 0, 1) * 1000) / 1000;
       if (bq !== hb.q) {

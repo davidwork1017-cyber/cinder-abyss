@@ -546,6 +546,41 @@
       g.stroke();
       return new T.CanvasTexture(c);
     });
+  // mini-presence：小首领脚下的环。和精英的虚线环、敌方预警（红色的面 / 红边）都分得开：铜金色的两道细实线，正前方一个三齿的冠（只描边，不填）
+  const miniRingTex = () =>
+    tex('miniRing', () => {
+      const S = 256, c = makeCanvas(S, S), g = c.getContext('2d');
+      g.translate(S / 2, S / 2);
+      g.strokeStyle = '#fff';
+      g.lineJoin = 'round';
+      const R = 96, a0 = Math.PI / 2, gap = 0.3; // 冠在 +y（贴图下方 = 实体的正前方），环在冠的位置断开
+      g.lineWidth = 6;
+      g.beginPath();
+      g.arc(0, 0, R, a0 + gap, a0 + TAU - gap);
+      g.stroke();
+      g.lineWidth = 3;
+      g.globalAlpha = 0.6;
+      g.beginPath();
+      g.arc(0, 0, R - 13, 0, TAU);
+      g.stroke();
+      g.globalAlpha = 1;
+      // 冠：底边贴着环的缺口，三个尖朝外
+      const y0 = R - 8, y1 = R + 6, y2 = R + 22, hw = Math.sin(gap) * R + 2;
+      g.lineWidth = 5;
+      g.beginPath();
+      g.moveTo(-hw, y0);
+      g.lineTo(-hw, y1);
+      g.lineTo(-hw * 0.95, y2);
+      g.lineTo(-hw * 0.45, y1 + 2);
+      g.lineTo(0, y2 + 4);
+      g.lineTo(hw * 0.45, y1 + 2);
+      g.lineTo(hw * 0.95, y2);
+      g.lineTo(hw, y1);
+      g.lineTo(hw, y0);
+      g.closePath();
+      g.stroke();
+      return new T.CanvasTexture(c);
+    });
   // 法阵（首领竞技场 / 起点）
   const sigilTex = () =>
     tex('sigil', () => {
@@ -6008,6 +6043,16 @@
     if (L.body != null && ent.bodyMat) ent.bodyMat.color.multiplyScalar(L.body);
     if (L.glow != null && ent.glowMat) (ent.glowK = (ent.glowK || 1) * L.glow), setGlow(ent, 1);
     if (L.rim != null && ent.uRim) ent.uRim.value.multiplyScalar(L.rim);
+  };
+
+  // mini-presence：小首领脚下换成自己的环（精英的虚线环收掉）：铜金色细线 + 正前方的冠，不转（冠跟着朝向）。rr：环画在离中心多远（米）
+  W.miniRing = function (ent, rr) {
+    if (!ent || ent.removed) return null;
+    if (ent.ring) ent.group.remove(ent.ring);
+    ent.ring = groundDisc(ent, miniRingTex(), 0xe0b468, rr / 0.75, 0.7); // 贴图里环的半径是 96 / 128
+    ent.ringStill = true;
+    ent.miniRing = true;
+    return ent.ring;
   };
 
   // ---------- 小地图图样（drawOverlay 的小地图段，宝箱后面调）----------
@@ -14322,7 +14367,7 @@
     let d = Math.hypot(dx, dz);
     if (!(d < 2.5)) d = dx = dz = 0; // 第一帧或瞬移
     advanceEnt(ent, dt * (scale === undefined ? 1 : scale) * ent.timeScale, moving, d, dx, dz);
-    if (ent.ring) ent.ring.rotation.y += dt * 0.9;
+    if (ent.ring && !ent.ringStill) ent.ring.rotation.y += dt * 0.9;
   };
 
   // 播放一个动作。opts：{ dur 时长（秒）, loop 循环, hold 播完停在最后一帧, onDone(ent) 自然播完时回调,
@@ -20731,6 +20776,7 @@
     });
   }
   W.mobNeed = mobNeed;
+  W.entBorrows = (ent) => !!ent && (ent.mobSwap || mobWait.indexOf(ent) >= 0); // mini-presence：这只还借着别的外观、等包到了原地换
   // 一个区（或地点）的怪表里有哪些新怪：def.mobs，加上 def.roster / def.areas[].mobs（区域重做以后的地点怪表，有就算上）
   function defMobKinds(def) {
     const out = [];
@@ -22891,6 +22937,7 @@
       ent.mobSwap = false;
       if (ent.meshAux) ent.meshAux.geometry = r.geoAux || new T.BufferGeometry();
       if (W.onMobSwap) W.onMobSwap(ent);
+      if (ent.onSwap) ent.onSwap(ent); // mini-presence：小首领借本体外观时的放大，换成自己模型的放大
       return;
     }
     if (!ent.echo) bossLook(ent);
