@@ -1,5 +1,5 @@
 {
- "_comment": "铜犀的 AI 生成外观（region-roster，bram01）的来源记录。源 GLB、概念图都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/creature_rig.py 按 art/ai/enemy/bram01.json 生成 bronzeram.glb（高 / 中画质）和 bronzeram_lo.glb（低画质），骨骼借雷鬣那一套（身子 pelvis / spine_01 / spine_02、头颈、四条腿各三节，没有尾巴），权重是脚本按到骨段的距离算的；源模型没有发光遮罩，眼洞（头上最暗的面）和背上线圈的浅色绕圈按位置和颜色挑出来发光（spec.glow 的 box / val）；pack-assets 打进 js/assets/mob-bronzeram.js（aibronzeram_hi / aibronzeram_lo，进雷鸣遗迹时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。",
+ "_comment": "铜犀的 AI 生成外观（region-roster，bram01）的来源记录。源 GLB、概念图都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/creature_rig.py 按 art/ai/enemy/bram01.json 生成 bronzeram.glb（高 / 中画质）和 bronzeram_lo.glb（低画质），骨骼借雷鬣那一套（身子 pelvis / spine_01 / spine_02、头颈、四条腿各三节，没有尾巴），权重是脚本按到骨段的距离算的；源模型没有发光遮罩，眼洞（头上最暗的面）和背上线圈的浅色绕圈按位置和颜色挑出来发光（spec.glow 的 box / val）；pack-assets 打进 js/assets/mob-bronzeram.js（aibronzeram_hi / aibronzeram_lo，进雷鸣遗迹时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。；铜色整只又亮又饱和，像素色板把它落进火那几格、在雷鸣遗迹里看成一头橙色的兽：colour.grade 降一点饱和、压暗成旧铜色，发光层（眼、背上的线圈）不动",
  "source": {
   "name": "enemy-bronzeram-01",
   "file": "models/enemy-bronzeram-01/model.glb",
@@ -545,7 +545,13 @@
      "mob-bronzeram/aibronzeram_lo"
     ],
     "provenance": "provenance.json",
-    "comment": "铜犀的 AI 生成外观（region-roster，bram01）的来源记录。源 GLB、概念图都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/creature_rig.py 按 art/ai/enemy/bram01.json 生成 bronzeram.glb（高 / 中画质）和 bronzeram_lo.glb（低画质），骨骼借雷鬣那一套（身子 pelvis / spine_01 / spine_02、头颈、四条腿各三节，没有尾巴），权重是脚本按到骨段的距离算的；源模型没有发光遮罩，眼洞（头上最暗的面）和背上线圈的浅色绕圈按位置和颜色挑出来发光（spec.glow 的 box / val）；pack-assets 打进 js/assets/mob-bronzeram.js（aibronzeram_hi / aibronzeram_lo，进雷鸣遗迹时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。"
+    "comment": "铜犀的 AI 生成外观（region-roster，bram01）的来源记录。源 GLB、概念图都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/creature_rig.py 按 art/ai/enemy/bram01.json 生成 bronzeram.glb（高 / 中画质）和 bronzeram_lo.glb（低画质），骨骼借雷鬣那一套（身子 pelvis / spine_01 / spine_02、头颈、四条腿各三节，没有尾巴），权重是脚本按到骨段的距离算的；源模型没有发光遮罩，眼洞（头上最暗的面）和背上线圈的浅色绕圈按位置和颜色挑出来发光（spec.glow 的 box / val）；pack-assets 打进 js/assets/mob-bronzeram.js（aibronzeram_hi / aibronzeram_lo，进雷鸣遗迹时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。；铜色整只又亮又饱和，像素色板把它落进火那几格、在雷鸣遗迹里看成一头橙色的兽：colour.grade 降一点饱和、压暗成旧铜色，发光层（眼、背上的线圈）不动"
+   },
+   "colour": {
+    "grade": {
+     "sat": 0.6,
+     "gain": 0.66
+    }
    }
   },
   "bones": {
@@ -656,24 +662,24 @@
   },
   "glow": {
    "hi": {
-    "faces": 22,
+    "faces": 15,
     "per_rule": [
-     8,
-     14
+     15,
+     0
     ]
    },
    "lo": {
-    "faces": 15,
+    "faces": 4,
     "per_rule": [
      4,
-     11
+     0
     ]
    }
   }
  },
  "outputs": {
-  "bronzeram.glb": "843ce46fbb0cc1cf53e655af72c76d4e9947be9d9df08b7a7e673264932cfe45",
-  "bronzeram_lo.glb": "348d10a57d91368bef57bc0763937dab2f79000531514dad967c058a6bd47a71"
+  "bronzeram.glb": "61e7b4898c4721c3fe39db42dd0d64c91aa388f07ad7dbf377b91fa97d651135",
+  "bronzeram_lo.glb": "70a932b564d69aded625b3b7f34300547208ced81e1f3c08095c9207475d5044"
  },
  "resemblance": "a generic blocky four-legged bronze automaton loosely shaped like a rhino, riveted panels with verdigris, a short horn on a ram plate and a copper coil arching over the back. The prompt names no game or IP; no match seen to a known game creature design, colours or emblems.",
  "not_committed_note": "概念图 concept.png、源 GLB、UniRig 的权重 GLB 只在私有的 cinder-ai-src 里",

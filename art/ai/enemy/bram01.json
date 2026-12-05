@@ -430,6 +430,12 @@
    "mob-bronzeram/aibronzeram_lo"
   ],
   "provenance": "provenance.json",
-  "comment": "铜犀的 AI 生成外观（region-roster，bram01）的来源记录。源 GLB、概念图都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/creature_rig.py 按 art/ai/enemy/bram01.json 生成 bronzeram.glb（高 / 中画质）和 bronzeram_lo.glb（低画质），骨骼借雷鬣那一套（身子 pelvis / spine_01 / spine_02、头颈、四条腿各三节，没有尾巴），权重是脚本按到骨段的距离算的；源模型没有发光遮罩，眼洞（头上最暗的面）和背上线圈的浅色绕圈按位置和颜色挑出来发光（spec.glow 的 box / val）；pack-assets 打进 js/assets/mob-bronzeram.js（aibronzeram_hi / aibronzeram_lo，进雷鸣遗迹时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。"
+  "comment": "铜犀的 AI 生成外观（region-roster，bram01）的来源记录。源 GLB、概念图都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/creature_rig.py 按 art/ai/enemy/bram01.json 生成 bronzeram.glb（高 / 中画质）和 bronzeram_lo.glb（低画质），骨骼借雷鬣那一套（身子 pelvis / spine_01 / spine_02、头颈、四条腿各三节，没有尾巴），权重是脚本按到骨段的距离算的；源模型没有发光遮罩，眼洞（头上最暗的面）和背上线圈的浅色绕圈按位置和颜色挑出来发光（spec.glow 的 box / val）；pack-assets 打进 js/assets/mob-bronzeram.js（aibronzeram_hi / aibronzeram_lo，进雷鸣遗迹时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。；铜色整只又亮又饱和，像素色板把它落进火那几格、在雷鸣遗迹里看成一头橙色的兽：colour.grade 降一点饱和、压暗成旧铜色，发光层（眼、背上的线圈）不动"
+ },
+ "colour": {
+  "grade": {
+   "sat": 0.6,
+   "gain": 0.66
+  }
  }
 }
