@@ -495,6 +495,16 @@ GRID = [(i / 4, j / 4, (4 - i - j) / 4) for i in range(5) for j in range(5 - i)]
 
 def grade(lin, g, y=None):
     lin = np.asarray(lin, dtype=np.float64)
+    # 按饱和度分两套调色（split，可选）：{at, band, low: grade, high: grade}。角的颜色（sRGB）饱和度 < at − band 用 low，> at + band 用 high，中间平滑混。
+    # 石头和铜箍同一张贴图、色相相近（暖灰 / 暖金），只能按饱和度分开（雷枢石卫：石头压成冷灰，铜箍降一点饱和）
+    if g.get('split'):
+        S = g['split']
+        sv = l2s(np.clip(lin, 0, 1))
+        sat = float((sv.max() - sv.min()) / max(float(sv.max()), 1e-6))
+        bd = S.get('band', 0.08)
+        t = min(1.0, max(0.0, (sat - S['at'] + bd) / (2 * bd)))
+        t = t * t * (3 - 2 * t)
+        return np.clip(grade(lin, S['low'], y) * (1 - t) + grade(lin, S['high'], y) * t, 0, 1)
     if g.get('tint'):
         lin = lin * np.array(g['tint'])
     yv = lin @ YW
