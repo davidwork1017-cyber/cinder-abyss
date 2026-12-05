@@ -14060,7 +14060,7 @@ async function mainBody() {
     golem: { hash: '4fc99b3d', calls: 112, secs: '9e1090d0,a448b82d,d32dc0c0,cd636106,d1d75655,66e79a53,47bda2f4,c30ac709,617cb6b2,36a0a0ec,5a7ca4f7,f574dfb2,2095a119,b3f4a835,cdbea357'.split(',') },
     lord: { hash: '6bcd5507', calls: 114, secs: '24815422,e21feb3a,ebe73ddb,5d25957d,b63a99b0,8e38a8e6,7dba3ec4,c48bbb94,b7d35d0a,a5d6ea59,63f52b72,e7eac088,98c19b85,e738b0a0,4d2180d1'.split(',') }, // main 25e390e（fx-rng 之后，程序化外观）上量的；fx-rng 之前 main a2831c3 上是 5ed52b42 / 30070 次
     behemoth: { hash: 'f5f43ce4', calls: 123, secs: 'e18ee022,7352cd8d,5b43567a,a2cce81a,1519cee2,75635a63,c5bd0ee2,e0e76dc3,feb8fd4d,1cb6dd7f,f4ae329e,716bf23b,87f57802,31f02c47,44888a78'.split(',') }, // main 25e390e（程序化外观）上量的
-    weaver: { hash: 'c7f6f87e', calls: 242, secs: 'f42838b4,e60faab2,2f2c6293,03676884,f9d412e3,a3240500,252396a2,e7660c0f,208b2620,94bfff01,fbbe363b,876195d7,80ce9fb7,da336ed6,6285104f'.split(',') }, // map-big 5dcb589 重录：指纹在启动区（灰烬荒原）里打，霜织者的召唤从这一区的怪表里挑，灰烬荒原的怪表加了爆裂虫（之前 1109c818 / 238）
+    weaver: { hash: '841c9cd7', calls: 331, secs: 'f42838b4,e60faab2,2f2c6293,574e6e9e,13ce08aa,d3a3bd95,9508cbcd,96cb729d,fe0ac306,d7d6bcd5,dc9682fe,98860b59,63a608f5,21f25570,ec6f1939'.split(',') }, // region-roster 重录：首领召唤改从首领自己那一区的名册挑（G.bossRoster），指纹在启动区（灰烬荒原）里打，霜织者召来的从灰烬的怪换成霜骨的溺骨者 / 喷吐者 / 冰壳蟾（前 3 秒相同，第 3 秒第一次召唤起分叉）；在霜骨沼泽里打的真实首领战本来就从霜骨的名册挑，不变。之前 c7f6f87e / 242（map-big 5dcb589 重录，再之前 1109c818 / 238）
     snuffer: { hash: '269b651b', calls: 132, secs: '320133f1,92477020,07f0ab2d,06c27abb,b0877336,f3698880,32c5cd91,8d29fd4b,660eb131,ed0b60af,db361c7a,103d7436,d1d2de83,ae2fe5c4,3d5167b0'.split(',') }, // main 78b6d09（程序化外观）上量的
     warden: { hash: '1149e1ef', calls: 124, secs: '9931cac1,1038154c,3f0a6ad0,ab2d858e,b816b37d,b73dfd9f,9cd78f4f,a396ad03,fa5fa5af,dd2bb8be,4fe5ad95,61b11e2a,d60c2ecd,8487480b,4c9a2b14'.split(',') }, // main 37701d1（程序化外观）上量的
   };
@@ -27551,6 +27551,75 @@ async function mainBody() {
     assert(!r.bad.length, '旁支的环路 / 死路不对：' + r.bad.slice(0, 6).join(' | '));
     return Object.keys(r.z).map((k) => k + ' 环路 ' + (r.z[k].loops / r.z[k].n).toFixed(1) + '、死路 ' + (r.z[k].dead / r.z[k].n).toFixed(1) + '（≤ ' + r.z[k].back + ' m）').join('；');
   }));
+
+  // region-roster（2a）：每区只出自己名册里的怪。轮回层级 1 起不再把隙影 / 陨角兽混进别区（随机数照取，模拟序列不变）；
+  // 首领召来的怪从首领自己那一区的名册里挑（G.bossRoster，summon: false 的不召）；新怪的包没到、借着游魂外观的，睡着时不画
+  await step('各区名册（region-roster）：轮回层级 1 的五个区只刷本区名册里的怪；首领召唤按首领自己那一区的名册、认 summon: false；借游魂外观等包的怪睡着时不画、醒了或包到了才画', async () => {
+    const r = await ev(async () => {
+      const W = G.world, P = G.player, out = { late: {}, roster: {}, wait: {} };
+      G.debug.god(true);
+      for (let zi = 0; zi < G.ZONES.length; zi++) {
+        G.debug.zoneSeed(4242 + zi);
+        G.enterZone(zi, 1);
+        if (G.spawnAllPlanned) G.spawnAllPlanned();
+        const def = G.state.zone.def, ts = Array.from(new Set(G.state.enemies.filter((e) => !e.isBoss).map((e) => e.type)));
+        out.late[def.id] = { n: G.state.enemies.length, bad: ts.filter((t) => !def.mobs.includes(t)) };
+      }
+      G.debug.zoneSeed(null);
+      G.enterZone(1, 0);
+      const z = G.state.zone;
+      out.roster.weaver = G.bossRoster({ type: 'weaver', zone: z }).join();
+      out.roster.lord = G.bossRoster({ type: 'lord', zone: z }).join();
+      out.roster.snuffer = G.bossRoster({ type: 'snuffer', zone: z }).join();
+      out.roster.golemNoBomb = G.bossRoster({ type: 'golem', zone: z }, true).join();
+      G.MOBS.icetoad.summon = false;
+      try {
+        out.roster.weaverNoToad = G.bossRoster({ type: 'weaver', zone: z }).join();
+      } finally {
+        delete G.MOBS.icetoad.summon;
+      }
+      out.king = G.MINI_BOSS.rift_king.name;
+      out.roster.frostMobs = G.ZONES[1].mobs.join();
+      out.roster.abyssMobs = G.ZONES[3].mobs.join();
+      // 等包的外观：按住溺骨者的包（当作没到），在 20 m 外刷一只睡着的
+      G.clearEnemies();
+      W.mobHold('drownbone', true);
+      let e;
+      try {
+        e = G.spawnMob('drownbone', P.x + 20, P.z, z.level, { awake: false, pack: null });
+        G.debug.step(0.05);
+        out.wait.asleep = { lookWait: !!e.lookWait, vis: e.ent.group.visible, awake: e.awake };
+        e.awake = true;
+        G.debug.step(0.05);
+        out.wait.woke = { vis: e.ent.group.visible };
+        e.awake = false;
+        G.debug.step(0.05);
+        out.wait.slept = { vis: e.ent.group.visible };
+      } finally {
+        W.mobHold('drownbone', false);
+      }
+      await W.mobNeed(['drownbone']);
+      for (let f = 0; f < 30 && e.lookWait; f++) G.debug.step(1 / 30);
+      out.wait.swapped = { lookWait: !!e.lookWait, vis: e.ent.group.visible, awake: e.awake };
+      const ok = G.spawnMob('drownbone', P.x + 22, P.z, z.level, { awake: false, pack: null });
+      G.debug.step(0.05);
+      out.wait.ready = { lookWait: !!ok.lookWait, vis: ok.ent.group.visible };
+      G.clearEnemies();
+      G.debug.god(false);
+      return out;
+    });
+    for (const [id, v] of Object.entries(r.late)) assert(v.n > 0 && !v.bad.length, id + '（轮回层级 1）出了别区的怪：' + JSON.stringify(v));
+    assert(r.roster.weaver === r.roster.frostMobs && r.roster.lord === r.roster.abyssMobs, '首领召唤不是首领自己那一区的名册：' + JSON.stringify(r.roster));
+    assert(r.roster.snuffer === 'husk' && r.roster.golemNoBomb === 'husk,husk,brute,emberthrower', '余烛殿 / 去掉自爆的名册不对：' + JSON.stringify(r.roster));
+    assert(r.roster.weaverNoToad === 'drownbone,drownbone,spitter', 'summon: false 的种类还在召唤名册里：' + JSON.stringify(r.roster));
+    assert(r.king === '晶背蛮王', '晶背巨躯王没改名：' + r.king);
+    const w = r.wait;
+    assert(w.asleep.lookWait && !w.asleep.vis && !w.asleep.awake, '借外观等包的怪睡着时还在画：' + JSON.stringify(w));
+    assert(w.woke.vis && !w.slept.vis, '借外观等包的怪醒了没画出来 / 睡回去没藏：' + JSON.stringify(w));
+    assert(!w.swapped.lookWait && w.swapped.vis, '包到了换好外观以后没画出来：' + JSON.stringify(w));
+    assert(!w.ready.lookWait && w.ready.vis, '包已经到了的怪也被藏了：' + JSON.stringify(w));
+    return Object.entries(r.late).map(([k, v]) => k + ' ' + v.n).join(' · ') + '；首领名册 霜织者 ' + r.roster.weaver + ' / 烬渊之主 ' + r.roster.lord;
+  });
 
   // 后面的块（title … tail）由 main() 接着跑，见 FUNC_BLOCKS
 }

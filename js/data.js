@@ -2765,7 +2765,7 @@
       combo: { at: [0.6, 0.3], n: 3, r: 2.4, warn: 1.0, gap: 0.35, step: 2.6, dmg: 0.85 },
       rew: { rare: 1, cur: 1 }, line: '钻地换位，冒头喷火；不时甩尾把人拽到身前，六成、三成血时各连砸三下。',
     },
-    // 坠星裂谷（p2-rift）：坠星猎手（陨角兽 + 钩链）、碎镜隙影（隙影 + 镜影）、晶背巨躯王（晶背巨躯，不带称号，两轮连砸）。
+    // 坠星裂谷（p2-rift）：坠星猎手（陨角兽 + 钩链）、碎镜隙影（隙影 + 镜影）、晶背蛮王（region-roster 前叫晶背巨躯王；本体晶背巨躯，不带称号，两轮连砸）。
     // 这一区怪物等级高，同样的倍率打得更疼：伤害倍率压到 0.7 / 0.7 / 0.62（minilab：单下最多 37% 生命，击杀 13–28 秒）；巨躯王原来带立誓，图腾减伤 + 回血拖到 50–77 秒，换成两轮连砸（同老蠕虫）
     rift_hunter: {
       name: '坠星猎手', base: 'charger', lv: 1, title: 'chain', size: 1.3, hp: 2.4, dmg: 0.7, poise: 2.2, xpW: 6, model: 'mini_rift_hunter',
@@ -2780,7 +2780,7 @@
       rew: { rare: 1, cur: 1 }, line: '闪身换位，往人脚下落星；六成、三成血时各分出一个残影。',
     },
     rift_king: {
-      name: '晶背巨躯王', base: 'brute', lv: 1, title: null, size: 1.25, hp: 0.92, dmg: 0.62, poise: 2, xpW: 6, model: 'mini_rift_king',
+      name: '晶背蛮王', base: 'brute', lv: 1, title: null, size: 1.25, hp: 0.92, dmg: 0.62, poise: 2, xpW: 6, model: 'mini_rift_king',
       slam: { every: 5.5, r: 3.2, warn: 1.1, dmg: 1.0, on: 'self', off: 2.2, reach: 7 },
       combo: { at: [0.7, 0.4], n: 3, r: 2.4, warn: 1.1, gap: 0.4, step: 2.8, dmg: 0.7 },
       rew: { rare: 1, cur: 1 }, line: '隔一会儿砸地；七成、四成血各连砸三下。',
