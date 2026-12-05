@@ -658,20 +658,36 @@
       if (z.seal) z.seal.innerHTML = sealChips(st.run && st.run.seal, 'hud');
     }
 
-    // 首领血条
-    const b = st.boss;
+    // 首领血条。mini-presence：区域首领没交上手时，交上手的小首领用同一个框的小一号（.mini：窄、矮，名字后面一个「小首领 · 名号」的小签）；
+    // 首领醒着就只显示首领（G.miniBar 见 openmap.js：最近一次交上手 / 挨打的那只，死了、睡回去、走远、换区收起）
+    const b0 = st.boss;
+    const bossUp = !!(b0 && b0.awake && !b0.dead);
+    const b = bossUp ? b0 : G.miniBar ? G.miniBar() : null;
     const hb = hud.boss;
-    const bossOn = !!(b && b.awake && !b.dead);
+    const bossOn = !!b;
+    // 顶上挂着条的那只小首领：头顶的名字 / 血条（world.js）和准星名牌不再重复画（同首领）
+    G.barMini = !bossUp && b && b.mini ? b : null;
     if (bossOn !== hb.on) {
       hb.on = bossOn;
       hb.box.classList.toggle('on', bossOn);
-      if (bossOn) G.sfx('boss');
+    }
+    if (bossUp !== hb.up) {
+      hb.up = bossUp;
+      if (bossUp) G.sfx('boss');
     }
     if (bossOn) {
       if (b !== hb.ref) {
         hb.ref = b;
-        hb.name.textContent = b.name;
+        const mini = !bossUp && b.mini;
+        hb.box.classList.toggle('mini', !!mini);
+        if (mini) {
+          const T = b.title && G.WANDERER.titles[b.title];
+          hb.name.innerHTML = '<span class="bn">' + esc(b.name) + '</span><em class="bt">' + (T ? G.TF('小首领 · {name}', { name: esc(T.name) }) : G.T('小首领')) + '</em>';
+        } else hb.name.textContent = b.name;
         hb.q = -1;
+        hb.hp = -1;
+        hb.pq = -1;
+        hb.ailSig = hb.resSig = null;
       }
       const bq = Math.round(G.clamp(b.hp / b.maxHp, 0, 1) * 1000) / 1000;
       if (bq !== hb.q) {
@@ -3865,6 +3881,28 @@
     h += '<i class="sc sum' + (seal.W >= G.SEAL.lieW ? ' lie' : '') + '" data-tip="seal:' + where + ':sum">+' + Math.round(G.sealReward(seal.W).qty * 100) + '%</i></span>';
     return h;
   }
+  // 烈印下这个区域的首领能掉哪几件渊契（seal-droptext）：按 G.RELIC_DROP.seal.pool[区域首领] 生成，不写死名字。
+  // 图鉴（所有角色合起来，和 G.relicSealPick 同一份）没拾到的先掉：排前面、亮色，前面一个「未拾到」小签（和图鉴「尚未拾到」一个说法）；
+  // 拾到过的排后面、暗一档。全都拾到过就整组一样亮、不加标记。没有烈印组的区域（余烛殿等）返回 ''
+  function sealDropHtml(zi, cls) {
+    const D = G.RELIC_DROP, z = G.ZONES[zi];
+    const pool = (D && D.src.seal && z && D.seal.pool[z.boss]) || [];
+    if (!pool.length) return '';
+    const found = (G.codexView ? G.codexView().relic.found : G.save.relic && G.save.relic.found) || {};
+    // 名字之间的「·」是单独的元素：间距由 CSS 给（桌面 / 英文留空，窄屏横屏的中文贴紧，四件也能一行放下）；后面的 <wbr> 让放不下时在名字之间折行
+    const nm = (id) => '<i data-rq="' + id + '">' + esc(G.T(G.RELICS[id].name, 'relic')) + '</i>', SEP = '<b class="sd-s">·</b><wbr>';
+    const miss = pool.filter((id) => !found[id]), got = pool.filter((id) => found[id]);
+    const list = !miss.length ? got.map(nm).join(SEP) :
+      '<span class="sd-new"><em>' + G.T('未拾到') + '</em><wbr>' + miss.map(nm).join(SEP) + '</span>' + (got.length ? SEP + '<span class="sd-got">' + got.map(nm).join(SEP) + '</span>' : '');
+    return '<div class="' + cls + '" data-boss="' + z.boss + '">' + G.TF('可掉 {list}', { list }) + '</div>';
+  }
+  // 印的总加成说明里烈印那两行：几率 / 保底读 G.RELIC_DROP.seal，下面一行是这个区域首领的那一组（没有烈印组的区域整段不写）
+  function sealLieTip(zi) {
+    const drop = sealDropHtml(zi, 'tc-desc sd-tip');
+    if (!drop) return '';
+    const S = G.RELIC_DROP.seal, z = G.ZONES[zi];
+    return '<div class="tc-desc">' + G.TF('烈印：击败{boss}时 {p}% 几率多掉一件渊契，最晚第 {k} 次必掉；没拾到的先掉', { boss: esc(G.BOSSES[z.boss].name), p: Math.round(S.chance * 100), k: S.pity + 1 }) + '</div>' + drop;
+  }
   // 悬停说明：hud / map 读这次进区的印，card:<第几张>:<第几条> 读择印面板上的
   function sealTip(id) {
     const a = id.split(':');
@@ -3877,7 +3915,7 @@
     if (i === 'sum') {
       return '<div class="tcard seal-tc"><div class="tc-name">' + G.sealName(seal) + '</div><div class="tc-kind">' + G.TF('渊印 · 权重 {w}', { w: seal.W }) + (seal.W >= G.SEAL.lieW ? G.T(' · 烈印') : '') + '</div>' +
         '<div class="tc-desc">' + sealRewardText(seal.W) + '</div>' +
-        (seal.W >= G.SEAL.lieW ? '<div class="tc-desc">' + G.T('烈印：击败区域首领时可掉陨织袍、渊缚链') + '</div>' : '') +
+        (seal.W >= G.SEAL.lieW ? sealLieTip(a[0] === 'card' ? ui.sealPick && ui.sealPick.zone : G.state.zoneIdx) : '') +
         fragLine(seal, a[0] === 'card' ? ui.sealPick && ui.sealPick.tier : G.state.tier, 'tc-desc') + '</div>';
     }
     const m = seal.mods[+i];
@@ -3908,7 +3946,7 @@
       '<div class="sk-foot"><div class="sk-rw">' + sealRewardText(seal.W) + '</div>' +
       '<div class="sk-danger"><span>' + G.T('危险度') + '</span><div class="sk-bar"><i style="width:' + Math.round(dk * 100) + '%"></i></div></div>' +
       fragLine(seal, ui.sealPick && ui.sealPick.tier, 'sk-frag') +
-      (lie ? '<div class="sk-drop">' + G.T('可掉：陨织袍 · 渊缚链') + '</div>' : '') + '</div></button>';
+      (lie && ui.sealPick ? sealDropHtml(ui.sealPick.zone, 'sk-drop') : '') + '</div></button>';
   }
   function sealPickHtml() {
     const sp = ui.sealPick;
@@ -4674,8 +4712,8 @@
       G.T('<div class="sec-title">区域与轮回</div>') +
       G.T('<p>每个区域尽头有一名首领，击败后出现通往地图的传送门。</p>') +
       G.TF('<p>击败最后一个区域（{zone}）的首领开启<b>轮回层级</b>：每高一层，怪物等级 +{n}，物品等级随之提高。</p>', { zone: G.ZONES[G.ZONES.length - 1].name, n: G.TIER_LEVELS }) +
-      G.TF('<p><b>渊印</b>：轮回 1 起，进区前选一枚印给这一区加词缀。词缀越多越凶（<b class="c-red">橙红</b>签强化怪物，<b style="color:#c49cff">紫色</b>签削弱你），物品数量、稀有度和经验加得越多。总权重 {w} 以上为<b>烈印</b>，首领可掉两件渊契。轮回 {t} 起，印还决定<b>烛芯</b>几率：{rates}。</p>', {
-        w: G.SEAL.lieW, t: G.FRAG_DROP.minTier, rates: fragRates(),
+      G.TF('<p><b>渊印</b>：轮回 1 起，进区前选一枚印给这一区加词缀。词缀越多越凶（<b class="c-red">橙红</b>签强化怪物，<b style="color:#c49cff">紫色</b>签削弱你），物品数量、稀有度和经验加得越多。总权重 {w} 以上为<b>烈印</b>：击败区域首领时 {p}% 几率多掉一件这个首领的渊契（最晚第 {k} 次必掉，没拾到的先掉），择印卡上写着能掉哪几件。轮回 {t} 起，印还决定<b>烛芯</b>几率：{rates}。</p>', {
+        w: G.SEAL.lieW, p: Math.round(G.RELIC_DROP.seal.chance * 100), k: G.RELIC_DROP.seal.pity + 1, t: G.FRAG_DROP.minTier, rates: fragRates(),
       }) +
       G.T('<p>游戏会自动存档。</p>')
     ],
@@ -8445,7 +8483,7 @@
     const p = wui.plate;
     if (slotDown(0) || slotDown(1) || slotDown(2) || slotDown(3) || slotDown(W_SLOT) || G.player.cast || G.player.exec) wui.busyAt = now;
     const mini = now - wui.busyAt < 900;
-    if (!e || e.isBoss || (e.elite && (mini || e.brokenT > 0))) {
+    if (!e || e.isBoss || e === G.barMini || (e.elite && (mini || e.brokenT > 0))) {
       if (wui.plateOn) {
         wui.plateOn = false;
         wui.plateSig = '';
@@ -8554,6 +8592,28 @@
     }
   }
 
+  // ---------- 顶上首领条的下沿（mini-presence）----------
+  // 首领条 / 小首领条亮着时，它占的那一块的左右和下沿（连同挂在条下面的抗性 / 异常小签、破绽处决签）+ 6 px。
+  // 头上的浮签（处决签、互动签、画布上的拾烬客名牌）横向落在这一块里时不高过 y：矮横屏上条离战斗很近，处决签正好在打它的时候出。
+  // 只在条的 class / 小签 / 画面尺寸变了时量一次（offset* 不带进场位移）；没有条时 null。world.js 画名牌也用（G.topBarFloor）
+  const TB_GAP = 6;
+  function topBarFloor() {
+    const hb = hud.boss;
+    if (!hb || !hb.on || !hb.box) return null;
+    const bx = hb.box, sig = bx.className + '|' + hb.resSig + '|' + hb.ailSig + '|' + innerWidth + 'x' + innerHeight;
+    if (sig !== hb.flSig) {
+      hb.flSig = sig;
+      const fr = mlFrame(bx), hudEl = document.getElementById('hud');
+      const t0 = bx.offsetParent === hudEl ? bx.offsetTop : fr.top;
+      let b = t0 + bx.offsetHeight;
+      const brk = bx.classList.contains('broken') ? document.getElementById('boss-break') : null;
+      for (const c of [hb.res, hb.ail, brk]) if (c && c.offsetParent === bx && c.offsetHeight > 0 && c.childElementCount + (c.textContent ? 1 : 0) > 0) b = Math.max(b, t0 + c.offsetTop + c.offsetHeight);
+      hb.fl = { l: Math.round(fr.left), r: Math.round(fr.right), y: Math.round(b + TB_GAP) };
+    }
+    return hb.fl;
+  }
+  G.topBarFloor = topBarFloor;
+
   // ---------- 互动提示（trader-v2）----------
   // 走近能互动的东西时，它头上浮一张小签：桌面「[F] 交易」，触屏把键帽换成互动键的手形图标（写法同 #execp）。
   // 只在 F 真按下去会做这件事时显示：G.fTarget() 指着的就是它（触屏互动键的显隐也按 G.fTarget，两边不会说法不一）。
@@ -8617,8 +8677,13 @@
       if (lbl !== p.lbl) p.txt.textContent = p.lbl = lbl;
       // 有名牌（world 画在画布上的，例如「拾烬客」）：叠在名牌正上方；名牌被压在画面上沿、上面放不下时，挪到名牌右边并排
       // 顶上让开固定 HUD（触屏的顶栏）：小签的上沿不高过 top；小签底边在 qy − 12，高约 PR_H
-      const tag = p.tag ? p.tag(c) : null, top = promptTop();
+      const tag = p.tag ? p.tag(c) : null, fl = topBarFloor();
+      let top = promptTop();
       let qx, qy, side = false;
+      if (fl) {
+        const x0 = tag ? tag[0] : W.project(at.x, at.y, at.z).x;
+        if (x0 > fl.l - 60 && x0 < fl.r + 60) top = Math.max(top, fl.y); // 在顶上的条下面：上沿不高过条的下沿
+      }
       if (tag) {
         qx = tag[0];
         qy = tag[1] - 11;
@@ -8631,7 +8696,7 @@
       qx = Math.round(G.clamp(qx, side ? 8 : 60, G.viewW() - 60));
       // 压到中间那一列的卡片（事件条、首领条、提示卡…）：挪到卡片下面（卡片按从上到下排好，一张张让）
       const hw = (34 + lbl.length * 16) / 2, xl = side ? qx : qx - hw, xr = side ? qx + 2 * hw : qx + hw;
-      for (const k of ml.cards) {
+      for (const k of fl ? [{ l: fl.l, t: 0, r: fl.r, b: fl.y - 4 }].concat(ml.cards) : ml.cards) {
         const yt = side ? qy - PR_H / 2 : qy - 12 - PR_H, yb = yt + PR_H;
         if (xr > k.l - 4 && xl < k.r + 4 && yb > k.t - 4 && yt < k.b + 4) qy += k.b + 4 - yt;
       }
@@ -8787,6 +8852,13 @@
       const qx = Math.round(G.clamp(q.x, 80, vw - 80));
       let qy = Math.round(G.clamp(q.y - (ex.isBoss ? 4 : 30), 96, G.viewH() - 230));
       if (qx > vw - 290 && qy < 244) qy = 244;
+      // 顶上的首领条 / 小首领条：签（qy 往上 12 px 起、高 EH）横向落在条下面时，往下推到条的下沿以下（mini-presence）
+      const fl = topBarFloor();
+      if (fl) {
+        const ep = wui.execEp || (wui.execEp = wui.exec.querySelector('.ep'));
+        const hw = (ep && ep.offsetWidth ? ep.offsetWidth : 120) / 2, eh = ep && ep.offsetHeight ? ep.offsetHeight : 28;
+        if (qx + hw > fl.l && qx - hw < fl.r && qy - 12 - eh < fl.y) qy = Math.min(fl.y + 12 + eh, G.viewH() - 40);
+      }
       if (qx !== wui.execX || qy !== wui.execY) {
         wui.execX = qx;
         wui.execY = qy;
@@ -8926,7 +8998,7 @@
         return true;
       };
       if (enc && enc.classList.contains('on')) place(enc, false);
-      else mlSet(enc, 'top', '');
+      else if (!bossOn) mlSet(enc, 'top', ''); // 首领条 / 小首领条亮着时，正在淡出的事件条留在原处（回默认位置会在淡出的那几帧压在条上）
       const narrOn = !!narr && narr.classList.contains('show') && (!narr.classList.contains('held') || ml.narrWait);
       const lane = [];
       if (narrOn) {

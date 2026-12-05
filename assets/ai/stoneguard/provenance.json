@@ -1,5 +1,5 @@
 {
- "_comment": "雷枢石卫的 AI 生成外观（region-roster，sg01）的来源记录。源 GLB、概念图、发光遮罩、UniRig 的权重 GLB 都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/hero_rig.py 按 art/ai/enemy/sg01.json 生成 stoneguard.glb（高 / 中画质）和 stoneguard_lo.glb（低画质的减面版），骨骼集合同游魂（41 根，标准名）；胸口的雷晶、眼缝和两道缝按 ai3d 的 glow_mask.png 发光；pack-assets 打进 js/assets/mob-stoneguard.js（aistoneguard_hi / aistoneguard_lo，进雷鸣遗迹时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。",
+ "_comment": "雷枢石卫的 AI 生成外观（region-roster，sg01）的来源记录。源 GLB、概念图、发光遮罩、UniRig 的权重 GLB 都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/hero_rig.py 按 art/ai/enemy/sg01.json 生成 stoneguard.glb（高 / 中画质）和 stoneguard_lo.glb（低画质的减面版），骨骼集合同游魂（41 根，标准名）；胸口的雷晶、眼缝和两道缝按 ai3d 的 glow_mask.png 发光；pack-assets 打进 js/assets/mob-stoneguard.js（aistoneguard_hi / aistoneguard_lo，进雷鸣遗迹时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。；游戏里石头被照成米白、铜箍成了亮橙，像素色板再把两者都落进土 / 火那几格、整只看成橙色。石头和铜箍色相相近，只能按饱和度分：colour.grade.split 把低饱和的石头压成偏蓝的冷灰，铜箍（高饱和）降饱和、压暗成暗铜色，胸口的青色核心（发光层）不动",
  "source": {
   "name": "enemy-stoneguard-01",
   "file": "models/enemy-stoneguard-01/model.glb",
@@ -169,7 +169,28 @@
      "mob-stoneguard/aistoneguard_lo"
     ],
     "provenance": "provenance.json",
-    "comment": "雷枢石卫的 AI 生成外观（region-roster，sg01）的来源记录。源 GLB、概念图、发光遮罩、UniRig 的权重 GLB 都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/hero_rig.py 按 art/ai/enemy/sg01.json 生成 stoneguard.glb（高 / 中画质）和 stoneguard_lo.glb（低画质的减面版），骨骼集合同游魂（41 根，标准名）；胸口的雷晶、眼缝和两道缝按 ai3d 的 glow_mask.png 发光；pack-assets 打进 js/assets/mob-stoneguard.js（aistoneguard_hi / aistoneguard_lo，进雷鸣遗迹时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。"
+    "comment": "雷枢石卫的 AI 生成外观（region-roster，sg01）的来源记录。源 GLB、概念图、发光遮罩、UniRig 的权重 GLB 都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/hero_rig.py 按 art/ai/enemy/sg01.json 生成 stoneguard.glb（高 / 中画质）和 stoneguard_lo.glb（低画质的减面版），骨骼集合同游魂（41 根，标准名）；胸口的雷晶、眼缝和两道缝按 ai3d 的 glow_mask.png 发光；pack-assets 打进 js/assets/mob-stoneguard.js（aistoneguard_hi / aistoneguard_lo，进雷鸣遗迹时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。；游戏里石头被照成米白、铜箍成了亮橙，像素色板再把两者都落进土 / 火那几格、整只看成橙色。石头和铜箍色相相近，只能按饱和度分：colour.grade.split 把低饱和的石头压成偏蓝的冷灰，铜箍（高饱和）降饱和、压暗成暗铜色，胸口的青色核心（发光层）不动"
+   },
+   "colour": {
+    "grade": {
+     "split": {
+      "at": 0.4,
+      "band": 0.1,
+      "low": {
+       "sat": 0.1,
+       "post_tint": [
+        0.9,
+        0.96,
+        1.12
+       ],
+       "gain": 0.8
+      },
+      "high": {
+       "sat": 0.55,
+       "gain": 0.6
+      }
+     }
+    }
    }
   },
   "shape": null,
@@ -223,8 +244,8 @@
   "fist": null
  },
  "outputs": {
-  "stoneguard.glb": "6e8a3f26f2b55e8aeb70f888215aec1bdd112b46ff71b3146566c2c7fb4a1314",
-  "stoneguard_lo.glb": "a9c2ec6eb635e323f6e115b0360cb2947722511f899d8f44d397542893037ae6"
+  "stoneguard.glb": "c76c8a6ce666d4261991b209ed06b8e417aa39c7180fa179facbbf0325070d0e",
+  "stoneguard_lo.glb": "ddd7ec4f12d9811a17b88c2b8b381f1323afdd5951463b6b24f748a32004031c"
  },
  "resemblance": "a generic tall stone-block guardian construct held together by riveted bronze bands, with a round blue crystal core in the chest and a narrow glowing eye slit. The prompt names no game or IP; no match seen to a known game design.",
  "not_committed_note": "概念图 concept.png、源 GLB、UniRig 的权重 GLB 只在私有的 cinder-ai-src 里",

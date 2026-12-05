@@ -196,6 +196,19 @@ kbd {
   font-variant-numeric: tabular-nums;
 }
 
+/* mini-presence：小首领用同一个框的小一号：窄、血条矮，名字小一档，后面跟一个「小首领 · 名号」的铜色小签（区域首领醒着时只显示首领） */
+#boss-box.mini { width: min(400px, calc(30 * var(--vw, 1vw))); top: 20px; }
+#boss-box.mini #boss-name { gap: 8px; font-size: 16px; letter-spacing: 3px; text-indent: 3px; color: #f0dcb8; text-shadow: 0 2px 5px #000, 0 0 12px rgba(255, 150, 60, 0.4); }
+#boss-box.mini #boss-name::before, #boss-box.mini #boss-name::after { width: 36px; }
+#boss-box.mini #boss-name .bt { flex: none; font-family: var(--sans, inherit); font-style: normal; font-weight: 400; font-size: 11px; line-height: 15px; letter-spacing: 1px; text-indent: 0; padding: 0 5px; color: #e8c88e; border: 1px solid rgba(224, 180, 104, 0.6); border-radius: 2px; background: rgba(30, 18, 8, 0.7); text-shadow: none; }
+#boss-box.mini .boss-bar { height: 11px; margin-top: 4px; border-color: #8a6a3e; }
+#boss-box.mini .boss-ticks { display: none; }
+#boss-box.mini #boss-num { font-size: 9.5px; line-height: 9px; }
+#boss-box.mini .boss-poise { height: 5px; margin-top: 2px; }
+#boss-box.mini .boss-bu { height: 3px; margin-top: 2px; }
+/* 小一号的条窄，名字那一行放不下两侧的小签：抗性 / 异常状态挪到血条下面左右两端 */
+#boss-box.mini #boss-res, #boss-box.mini #boss-ail { top: 100%; margin-top: 4px; }
+
 /* ---- 生命 / 魔力球 ---- */
 .orb-wrap {
   position: absolute;
@@ -3558,6 +3571,14 @@ html:not(.touch-ui) #big-toast { width: max-content; max-width: calc(calc(100 * 
 .sk-bar i { display: block; height: 100%; background: linear-gradient(90deg, #c8742c, #ff3a22); }
 .sk-lie { position: absolute; right: 36px; top: 7px; padding: 1px 5px; font-family: var(--serif); font-weight: 700; font-size: 13px; color: #fff0e0; background: #b2321a; border: 1px solid #ffa070; }
 .sk-drop { font-size: 12px; color: #ffb48a; }
+/* 烈印能掉的那一组（seal-droptext）：没拾到过的先掉，亮色 + 「未拾到」小签；拾到过的暗一档（灰度下也分得开，签是字、不靠颜色） */
+/* 名字不从中间断开：窄屏里这一行可以折行，只在两个名字之间折 */
+.sk-drop i, .sd-tip i { font-style: normal; white-space: nowrap; }
+.sd-new { color: #ffb48a; }
+.sd-s { margin: 0 4px; font-weight: normal; }
+.sd-new em { margin-right: 4px; padding: 0 2px; font-style: normal; font-size: 11px; line-height: 14px; color: #2a1408; background: #ffb48a; border-radius: 2px; white-space: nowrap; }
+.sd-got { color: #9a7d6c; }
+.sd-tip { color: #cfc3ae; }
 .sk-frag { font-size: 12px; color: #ffd27a; }
 .sk-foot { display: contents; }
 .seal-tc .tc-desc { margin-top: 6px; }
@@ -4423,6 +4444,10 @@ html.touch-ui .orb-wrap { display: contents; }
 /* 首领条：顶栏下面、小地图左边 */
 html.touch-ui #boss-box { top: calc(var(--sa-t) + 56px); left: calc(var(--sa-l) + 196px); right: calc(var(--sa-r) + 132px); width: auto; max-width: 460px; margin: 0 auto; transform: translateY(-8px); }
 html.touch-ui #boss-box.on { transform: none; }
+html.touch-ui #boss-box.mini { top: calc(var(--sa-t) + 56px); max-width: 300px; }
+/* 手机上提示卡在左边、贴着条的下沿：抗性 / 异常状态都放到血条下面的右端，上下两行 */
+html.touch-ui #boss-box.mini #boss-res { left: auto; right: 0; }
+html.touch-ui #boss-box.mini #boss-ail { margin-top: 28px; }
 /* 异兆事件条（toast-zero：开始的目标句、结果都写在这里）：触屏上放到顶上一排下面那一格（和首领条同一格，不压在画面中间的角色上），收窄；
    首领条或新手提示卡占着那一格时往下让到 +112 */
 html.touch-ui #enc-bar { top: calc(var(--sa-t) + 56px); width: min(300px, calc(36 * var(--vw, 1vw))); }
@@ -5330,7 +5355,11 @@ html.touch-ui { --fs-md: 14px; --fs-lg: 16px; --head-h: 36px; --hit: 44px; }
   .seal-pick.cpt:not(.por) .sk-mod span { display: inline; line-height: 14px; }
   .seal-pick.cpt:not(.por) .sk-foot { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; row-gap: 0; font-size: 11px; line-height: 14px; }
   .seal-pick.cpt:not(.por) .sk-rw, .seal-pick.cpt:not(.por) .sk-frag, .seal-pick.cpt:not(.por) .sk-drop { font-size: 11px; line-height: 14px; white-space: nowrap; }
-  .seal-pick.cpt:not(.por) .sk-rw { white-space: normal; }
+  /* 「可掉」列的是这个首领的烈印组（3–4 件，seal-droptext）。中文名字之间的「·」贴紧、「未拾到」签收窄：844 宽旋转横屏（卡内约 204 px）四件也一行放下；
+     英文放不下，折行（名字本身不断开，见 .sk-drop i） */
+  .seal-pick.cpt:not(.por) .sk-rw, .seal-pick.cpt:not(.por) .sk-drop { white-space: normal; }
+  html:not([lang='en']) .seal-pick.cpt:not(.por) .sd-s { margin: 0; }
+  html:not([lang='en']) .seal-pick.cpt:not(.por) .sd-new em { margin-right: 3px; }
   .seal-pick.cpt:not(.por) .sk-danger { flex: 1 0 72px; gap: 5px; font-size: 11px; line-height: 14px; }
   /* 印铺到页面底边：左右两张的外下角跟着 iPhone 屏幕的圆角收圆（test/corner-mask.mjs 按圆角后的外形量） */
   html.touch-ui .seal-pick.cpt:not(.por) .sp-cards > .seal-card:nth-child(2) { border-bottom-left-radius: 16px; }
