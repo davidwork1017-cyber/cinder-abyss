@@ -25726,6 +25726,12 @@ async function mainBody() {
     assert(!r.miss.length && !r.drift.length, 'G.LOOK_DIMS 应收齐每种怪、小首领模型、首领，并和真骨架的尺寸差 3% 以内（模型换了就重量）：' + JSON.stringify({ miss: r.miss, drift: r.drift }));
     assert(r.bossChecked >= 1, '至少应核对到灰烬荒原的首领：' + r.bossChecked);
     assert(Object.keys(r.minis).length === 15 && !r.bad.length, '15 只小首领都应按体型规则放大：\n' + r.bad.join('\n'));
+    // region-roster：体型钉住。换本体（base）/ 模型以后，规则照样「合格」也可能把小首领画得不对（晶背蛮王的本体换成矮蟹，照蟹算只剩 2.47 m，比裂谷的精英还矮；
+    // 只比同种精英、或比本区普通怪高都拦不住：2.47 m 仍比裂谷最高的普通怪陨角兽 2.37 m 高，而灰烬荒原的立誓者、裂囊本来就比巨躯矮）。
+    // 所以把 15 只画出来的高记下来：变了 10% 以上就报，看过确实该变再改这张表
+    const MINI_H = { ash_smith: 4.63, ash_sac: 1.76, ash_oath: 2.95, frost_mother: 2.74, frost_ferry: 3.45, frost_toad: 2.41, storm_keeper: 4.26, storm_alpha: 3.15, storm_captain: 3.05, abyss_warden: 3.94, abyss_flame: 3.73, abyss_worm: 1.73, rift_hunter: 3.91, rift_mirror: 3.88, rift_king: 5.34 };
+    const hMoved = Object.keys(MINI_H).filter((k) => !r.minis[k] || Math.abs(r.minis[k].h / MINI_H[k] - 1) > 0.1).map((k) => k + ' ' + (r.minis[k] ? r.minis[k].h : '无') + ' / 记的 ' + MINI_H[k]);
+    assert(!hMoved.length && Object.keys(r.minis).every((k) => MINI_H[k]), '小首领画出来的高和记的差 10% 以上（换了本体 / 模型？看过对了再改 MINI_H）：' + hMoved.join('；'));
     const inK = Object.keys(r.minis).filter((k) => r.minis[k].hk >= 1.5 && r.minis[k].hk <= 1.8);
     assert(inK.length >= 11, '至少 11 只应画成本体的 1.5–1.8 倍高（其余是扁的宽有下限、或被首领封顶）：' + JSON.stringify(r.minis));
     const outK = Object.keys(r.minis).filter((k) => inK.indexOf(k) < 0);
