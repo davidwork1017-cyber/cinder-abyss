@@ -1,0 +1,622 @@
+{
+ "_comment": "黑曜蜥的 AI 生成外观（region-roster，clz01）的来源记录。源 GLB、概念图、发光遮罩都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/creature_rig.py 按 art/ai/enemy/clz01.json 生成 cinderlizard.glb（高 / 中画质）和 cinderlizard_lo.glb（低画质），骨骼借冰壳蟾那一套（身子 pelvis、前半身 spine_03、头、四条腿各三节；尾巴跟着身子走），权重是脚本按到骨段的距离算的；甲缝的余烬和眼睛按 ai3d 的 glow_mask.png 发光；pack-assets 打进 js/assets/mob-cinderlizard.js（aicinderlizard_hi / aicinderlizard_lo，进烬渊深处时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。",
+ "source": {
+  "name": "enemy-cinderlizard-01",
+  "file": "models/enemy-cinderlizard-01/model.glb",
+  "sha256": "449e0886f792093c542f2ffad3cec30e599bb42b1e8995e04b5dedd0740eae64",
+  "committed": false,
+  "concept_image": {
+   "file": "models/enemy-cinderlizard-01/concept.png",
+   "sha256": "9cef90f36ccff89f867df7de0921800817a1474f7709f023e0db8130c7d2ebbc",
+   "committed": false,
+   "use": "没有用（只用源 GLB 的反照率）"
+  }
+ },
+ "glow_masks": [
+  {
+   "file": "models/enemy-cinderlizard-01/glow_mask.png",
+   "sha256": "a9b1d385f24981b63cce16c2ab19e33e8b4bfb871772a9ececc437d0f8d75222",
+   "committed": false,
+   "use": "发光面：面上采样点在遮罩里的平均值 ≥ 0.5"
+  }
+ ],
+ "generation": {
+  "prompt": "Stylized low-poly toon game enemy, a single creature, original design, side view slightly from the front, neutral rest pose on all fours, all legs straight and planted on the ground, legs clearly apart, a large heavy lizard like a giant monitor lizard or crocodile, its long body horizontal and parallel to the ground with the belly just above the ground, broad flat head with a short blunt snout held low and level, small eyes glowing deep orange, thick short legs splayed out to the sides with heavy claws, a long thick tail lying flat along the ground behind it, a row of big angular obsidian armour plates in mid-tone purple-grey along the back and tail, thin glowing red-orange cracks between the plates, dusky light grey-violet scaly hide with a paler belly, plain white background, stylized low-poly toon game character, clean flat colour blocks, soft simple shading, matte, mid-tone colours (not black), original design, no text, no logos, no emblems, no effects, no sparks, no background",
+  "negative_prompt": null,
+  "seed": 3836,
+  "text_to_image": {
+   "model": "Z-Image Turbo",
+   "weights": [
+    "z_image_turbo_int8_convrot.safetensors",
+    "qwen_3_4b_fp8_mixed.safetensors",
+    "ae.safetensors"
+   ]
+  },
+  "image_to_3d": {
+   "model": "TRELLIS.2",
+   "weights": [
+    "birefnet.safetensors",
+    "dino_v3_L_naf_fp32.safetensors",
+    "moge_2_vitl_normal_fp16.safetensors",
+    "trellis_2_int8_convrot.safetensors",
+    "trellis_2_shape_vae_bf16.safetensors",
+    "trellis_2_texture_vae_bf16.safetensors"
+   ]
+  },
+  "target_faces": 60000,
+  "texture_size": 1024,
+  "comfyui_version": "0.43.0",
+  "generated_at": "2026-12-04T23:28:06-0800",
+  "comfyui": {
+   "repo": "https://github.com/Comfy-Org/ComfyUI",
+   "release": "v0.43.0 (windows portable, nvidia)",
+   "commit": "426f5eea52a7ece1dd599fff4cb6cd1f352ddd24",
+   "license": "GPL-3.0"
+  },
+  "nodes": "全部是 ComfyUI 内置节点（comfy_extras/nodes_trellis2.py、nodes_bg_removal.py、nodes_mesh_postprocess.py），没有自定义节点",
+  "nvdiffrast": "未安装、未使用",
+  "weight_sources": {
+   "birefnet.safetensors": {
+    "hf": "Comfy-Org/BiRefNet",
+    "rev": "884af709e9b795d89dafbf97f29c8d6a2386f5c6",
+    "base": "ZhengPeng7/BiRefNet",
+    "license": "MIT"
+   },
+   "dino_v3_L_naf_fp32.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "Meta DINOv3 ViT-L（Comfy-Org 转换）",
+    "license": "DINOv3 License (https://ai.meta.com/resources/models-and-libraries/dinov3-license/)"
+   },
+   "moge_2_vitl_normal_fp16.safetensors": {
+    "hf": "Comfy-Org/MoGe",
+    "rev": "1484985258ba7ef45c314144fcf0e90924ffbf44",
+    "base": "Ruicheng MoGe-2 ViT-L（normal 版）",
+    "license": "MIT"
+   },
+   "trellis_2_int8_convrot.safetensors": {
+    "hf": "Comfy-Org/TRELLIS.2",
+    "rev": "430a9d09b2416687018c8fe8edced2ad4858a439",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "trellis_2_shape_vae_bf16.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "trellis_2_texture_vae_bf16.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "z_image_turbo_int8_convrot.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Tongyi-MAI/Z-Image-Turbo",
+    "license": "Apache-2.0"
+   },
+   "qwen_3_4b_fp8_mixed.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Qwen3-4B (Z-Image Turbo 文本编码器)",
+    "license": "Apache-2.0"
+   },
+   "ae.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Z-Image Turbo VAE",
+    "license": "Apache-2.0"
+   }
+  }
+ },
+ "licences": {
+  "outputs": "组件的许可证都不限制生成物（见 cinder-ai-src/README.md 和 game-workspace notes/ai3d/licence-audit.md）；DINOv3 License 要求注明 Built with DINOv3",
+  "tools_only": "ComfyUI GPL-3.0、UniRig 内嵌的 michelangelo GPL-3.0 只在本地当工具跑，不随游戏分发"
+ },
+ "skinning": "脚本权重：到骨段的距离（每根骨骼只管 mask 里的那一块），不用 UniRig",
+ "processing": {
+  "tool": "art/ai/creature_rig.py + art/ai/hero_rig.py（减面、取色、发光面）+ art/ai/glbw.py",
+  "blender": "5.2.4 LTS",
+  "numpy": "2.3.4",
+  "spec": {
+   "name": "clz01",
+   "source": {
+    "name": "enemy-cinderlizard-01",
+    "file": "model.glb",
+    "sha256": "449e0886f792093c542f2ffad3cec30e599bb42b1e8995e04b5dedd0740eae64"
+   },
+   "mat": "AIMob",
+   "glow_mat": "AIGlow",
+   "mesh": "ai_cinderlizard",
+   "lab": "cinder region-roster",
+   "height": 1.1,
+   "yaw": 0,
+   "tris": {
+    "hi": 2600,
+    "lo": 1800
+   },
+   "bones": [
+    [
+     "origin",
+     null,
+     [
+      0,
+      0,
+      0
+     ],
+     {
+      "mask": [
+       [
+        9,
+        9,
+        9,
+        9,
+        9,
+        9
+       ]
+      ]
+     }
+    ],
+    [
+     "pelvis",
+     "origin",
+     [
+      0,
+      0.45,
+      -0.15
+     ]
+    ],
+    [
+     "spine_03",
+     "pelvis",
+     [
+      0,
+      0.5,
+      0.4
+     ]
+    ],
+    [
+     "Head",
+     "spine_03",
+     [
+      0,
+      0.7,
+      0.85
+     ],
+     {
+      "tail": [
+       0,
+       0.68,
+       1.28
+      ]
+     }
+    ],
+    [
+     "upperarm_l",
+     "spine_03",
+     [
+      0.34400000000000003,
+      0.42,
+      0.58
+     ],
+     {
+      "mask": [
+       [
+        0.22,
+        0.56,
+        -0.01,
+        0.44,
+        0.36,
+        0.76
+       ]
+      ]
+     }
+    ],
+    [
+     "lowerarm_l",
+     "upperarm_l",
+     [
+      0.43,
+      0.21,
+      0.58
+     ],
+     {
+      "mask": [
+       [
+        0.22,
+        0.56,
+        -0.01,
+        0.44,
+        0.36,
+        0.76
+       ]
+      ],
+      "snap": 0.09
+     }
+    ],
+    [
+     "hand_l",
+     "lowerarm_l",
+     [
+      0.43,
+      0.06,
+      0.58
+     ],
+     {
+      "mask": [
+       [
+        0.22,
+        0.56,
+        -0.01,
+        0.44,
+        0.36,
+        0.76
+       ]
+      ],
+      "snap": 0.09,
+      "tail": [
+       0.43,
+       0.0,
+       0.58
+      ]
+     }
+    ],
+    [
+     "thigh_l",
+     "pelvis",
+     [
+      0.35200000000000004,
+      0.42,
+      -0.18
+     ],
+     {
+      "mask": [
+       [
+        0.22,
+        0.56,
+        -0.01,
+        0.44,
+        -0.38,
+        0.0
+       ]
+      ]
+     }
+    ],
+    [
+     "calf_l",
+     "thigh_l",
+     [
+      0.44,
+      0.21,
+      -0.18
+     ],
+     {
+      "mask": [
+       [
+        0.22,
+        0.56,
+        -0.01,
+        0.44,
+        -0.38,
+        0.0
+       ]
+      ],
+      "snap": 0.09
+     }
+    ],
+    [
+     "foot_l",
+     "calf_l",
+     [
+      0.44,
+      0.06,
+      -0.18
+     ],
+     {
+      "mask": [
+       [
+        0.22,
+        0.56,
+        -0.01,
+        0.44,
+        -0.38,
+        0.0
+       ]
+      ],
+      "snap": 0.09,
+      "tail": [
+       0.44,
+       0.0,
+       -0.18
+      ]
+     }
+    ],
+    [
+     "upperarm_r",
+     "spine_03",
+     [
+      -0.34400000000000003,
+      0.42,
+      0.58
+     ],
+     {
+      "mask": [
+       [
+        -0.56,
+        -0.22,
+        -0.01,
+        0.44,
+        0.36,
+        0.76
+       ]
+      ]
+     }
+    ],
+    [
+     "lowerarm_r",
+     "upperarm_r",
+     [
+      -0.43,
+      0.21,
+      0.58
+     ],
+     {
+      "mask": [
+       [
+        -0.56,
+        -0.22,
+        -0.01,
+        0.44,
+        0.36,
+        0.76
+       ]
+      ],
+      "snap": 0.09
+     }
+    ],
+    [
+     "hand_r",
+     "lowerarm_r",
+     [
+      -0.43,
+      0.06,
+      0.58
+     ],
+     {
+      "mask": [
+       [
+        -0.56,
+        -0.22,
+        -0.01,
+        0.44,
+        0.36,
+        0.76
+       ]
+      ],
+      "snap": 0.09,
+      "tail": [
+       -0.43,
+       0.0,
+       0.58
+      ]
+     }
+    ],
+    [
+     "thigh_r",
+     "pelvis",
+     [
+      -0.35200000000000004,
+      0.42,
+      -0.18
+     ],
+     {
+      "mask": [
+       [
+        -0.56,
+        -0.22,
+        -0.01,
+        0.44,
+        -0.38,
+        0.0
+       ]
+      ]
+     }
+    ],
+    [
+     "calf_r",
+     "thigh_r",
+     [
+      -0.44,
+      0.21,
+      -0.18
+     ],
+     {
+      "mask": [
+       [
+        -0.56,
+        -0.22,
+        -0.01,
+        0.44,
+        -0.38,
+        0.0
+       ]
+      ],
+      "snap": 0.09
+     }
+    ],
+    [
+     "foot_r",
+     "calf_r",
+     [
+      -0.44,
+      0.06,
+      -0.18
+     ],
+     {
+      "mask": [
+       [
+        -0.56,
+        -0.22,
+        -0.01,
+        0.44,
+        -0.38,
+        0.0
+       ]
+      ],
+      "snap": 0.09,
+      "tail": [
+       -0.44,
+       0.0,
+       -0.18
+      ]
+     }
+    ]
+   ],
+   "skin": {
+    "power": 4,
+    "top": 3
+   },
+   "glow": [
+    {
+     "mask": "glow_mask.png"
+    }
+   ],
+   "resemblance": "a generic large low four-legged lizard with angular grey-violet armour plates along the back and tail, ember-orange cracks between the plates and glowing eyes. The prompt names no game or IP; no match seen to a known game creature design, colours or emblems.",
+   "ship": {
+    "files": {
+     "hi": "cinderlizard.glb",
+     "lo": "cinderlizard_lo.glb"
+    },
+    "ids": [
+     "mob-cinderlizard/aicinderlizard_hi",
+     "mob-cinderlizard/aicinderlizard_lo"
+    ],
+    "provenance": "provenance.json",
+    "comment": "黑曜蜥的 AI 生成外观（region-roster，clz01）的来源记录。源 GLB、概念图、发光遮罩都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/creature_rig.py 按 art/ai/enemy/clz01.json 生成 cinderlizard.glb（高 / 中画质）和 cinderlizard_lo.glb（低画质），骨骼借冰壳蟾那一套（身子 pelvis、前半身 spine_03、头、四条腿各三节；尾巴跟着身子走），权重是脚本按到骨段的距离算的；甲缝的余烬和眼睛按 ai3d 的 glow_mask.png 发光；pack-assets 打进 js/assets/mob-cinderlizard.js（aicinderlizard_hi / aicinderlizard_lo，进烬渊深处时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。"
+   }
+  },
+  "bones": {
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "pelvis": [
+    0.0,
+    0.45,
+    -0.15
+   ],
+   "spine_03": [
+    0.0,
+    0.5,
+    0.4
+   ],
+   "Head": [
+    0.0,
+    0.7,
+    0.85
+   ],
+   "upperarm_l": [
+    0.344,
+    0.42,
+    0.58
+   ],
+   "lowerarm_l": [
+    0.4257,
+    0.21,
+    0.565
+   ],
+   "hand_l": [
+    0.4404,
+    0.06,
+    0.6181
+   ],
+   "thigh_l": [
+    0.352,
+    0.42,
+    -0.18
+   ],
+   "calf_l": [
+    0.4913,
+    0.21,
+    -0.1824
+   ],
+   "foot_l": [
+    0.4391,
+    0.06,
+    -0.1407
+   ],
+   "upperarm_r": [
+    -0.344,
+    0.42,
+    0.58
+   ],
+   "lowerarm_r": [
+    -0.4353,
+    0.21,
+    0.5631
+   ],
+   "hand_r": [
+    -0.4384,
+    0.06,
+    0.6206
+   ],
+   "thigh_r": [
+    -0.352,
+    0.42,
+    -0.18
+   ],
+   "calf_r": [
+    -0.4919,
+    0.21,
+    -0.1752
+   ],
+   "foot_r": [
+    -0.4413,
+    0.06,
+    -0.1395
+   ]
+  },
+  "decimate": {
+   "hi": {
+    "target": 2600,
+    "tris": 2600,
+    "ratio": 0.043336,
+    "source_tris": 59996
+   },
+   "lo": {
+    "target": 1800,
+    "tris": 1800,
+    "ratio": 0.030002,
+    "source_tris": 59996
+   }
+  },
+  "glow": {
+   "hi": {
+    "faces": 126,
+    "per_rule": [
+     126
+    ]
+   },
+   "lo": {
+    "faces": 87,
+    "per_rule": [
+     87
+    ]
+   }
+  }
+ },
+ "outputs": {
+  "cinderlizard.glb": "565918f0bc69c91ce2a378dc9e8a5aabf17e69bc10439b06037950562858ecea",
+  "cinderlizard_lo.glb": "f734649edf56a989d85b67d43dd8cdd80bb5d0e458a40dd7e50d9013fd69aeab"
+ },
+ "resemblance": "a generic large low four-legged lizard with angular grey-violet armour plates along the back and tail, ember-orange cracks between the plates and glowing eyes. The prompt names no game or IP; no match seen to a known game creature design, colours or emblems.",
+ "not_committed_note": "概念图 concept.png、源 GLB、UniRig 的权重 GLB 只在私有的 cinder-ai-src 里",
+ "ids": [
+  "mob-cinderlizard/aicinderlizard_hi",
+  "mob-cinderlizard/aicinderlizard_lo"
+ ]
+}

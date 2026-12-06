@@ -1838,12 +1838,12 @@ async function mainBody() {
       return out;
     });
     assert(!r.errs.length, '播动作出错：' + r.errs.join(' / '));
-    assert(r.kinds.sort().join() === 'abyssguard,bronzesentry,drownbone,emberthrower,glasscrab,icetoad,lavaworm,shadeflame,stoneguard,stormhyena,waxthrall', '新怪的种类不对：' + r.kinds);
+    assert(r.kinds.sort().join() === 'abyssguard,bronzeram,bronzesentry,cinderlizard,drownbone,emberthrower,frostleech,glasscrab,glassmantis,icetoad,lavaworm,shadeflame,stoneguard,stormhyena,waxthrall', '新怪的种类不对：' + r.kinds);
     for (const k of r.kinds) {
       const b = r.boot[k], i = r.info[k], e = r.ents[k];
       const inBoot = r.bootKinds.includes(k), byZone = r.touchedKinds.includes(k);
       assert(b.known && (inBoot ? b.loaded : !b.loaded || byZone) && !b.inChars, k + '：模型包应当登记了、' + (inBoot ? '跟着启动所在的区一起加载' : '启动时没有加载（进过的区 ' + r.touched.join('/') + ' 要的除外）') + '、也不在 chars 包里：' + JSON.stringify(b));
-      assert(['melee', 'ranged', 'slam', 'blink'].includes(b.def), k + '：AI 类型应当是现有的一种：' + b.def);
+      assert(['melee', 'ranged', 'slam', 'blink', 'charge', 'bomb'].includes(b.def), k + '：AI 类型应当是现有的一种：' + b.def); // region-roster 第 2 车：铜犀用冲撞（charge，陨角兽那套）、霜囊蛭用自爆（bomb，爆裂虫那套）
       assert(i.hi && i.lo && i.hi.tris <= 3000 && i.lo.tris <= 2000 && i.lo.tris < i.hi.tris, k + '：两档模型的面数不对：' + JSON.stringify([i.hi && i.hi.tris, i.lo && i.lo.tris]));
       assert(i.hi.bones.join() === i.lo.bones.join(), k + '：两档的骨骼不是同一组');
       // 区域重做（P2）：高 / 低档在建骨架时挑定（换画质不重建），前面进过这一区的步骤可能是在高档建的：按建骨架时的画质档对
@@ -12062,12 +12062,17 @@ async function mainBody() {
   await step('资源：反复切换全部五个区域，几何体 / 贴图 / 场景对象不增长', async () => {
     const r = await ev(() => {
       const W = G.world, S = G.state;
+      // 每一圈同一区用同一个布局种子、同一串随机数：异兆的种类（G.weighted，走模拟的随机数）每次进区都重抽，不同种类的场景对象数不一样，
+      // 随机数一挪（改了名册、多抽一次）就会多 / 少一个对象、看着像泄漏。固定以后每圈画面一模一样，场景对象数仍必须一个不差
       const cyc = () => {
         for (let i = 0; i < G.ZONES.length; i++) {
+          G.debug.zoneSeed(7300 + i);
+          if (window.__testRand) window.__testRand.seed('资源·五区·' + i);
           G.enterZone(i, 0);
           G.debug.step(0.2);
           W.render();
         }
+        G.debug.zoneSeed(null);
       };
       cyc();
       const m1 = Object.assign({}, W.renderer.info.memory), n1 = W.scene.children.length - S.enemies.length;
@@ -14748,7 +14753,7 @@ async function mainBody() {
           G.debug.zoneSeed(seed + z);
           G.enterZone(z, 0);
           const ids = new Set();
-          for (const e of G.state.enemies) if (!e.isBoss) { n++; ids.add(e.pack); if (e.packExtra) { extra++; if (!e.elite && (e.type === 'brute' || e.type === 'charger' || e.type === 'bomber')) heavy++; } }
+          for (const e of G.state.enemies) if (!e.isBoss) { n++; ids.add(e.pack); if (e.packExtra) { extra++; if (!e.elite && G.MOBS[e.type] && G.MOBS[e.type].heavy) heavy++; /* region-roster：按 heavy 标记（区域专属的重型 / 自爆怪也算），原来只认巨躯 / 陨角兽 / 爆裂虫三种 */ } }
           packs += ids.size;
         }
         return { n, packs, heavy, extra };
@@ -25999,7 +26004,7 @@ async function mainBody() {
     return '面积 冰泥滩 ' + rg(A) + ' / 骨脊湖 ' + rg(B) + ' / 冰湖 ' + rg(C) + ' m²；支路小首领 ' + A.concat(B).filter((q) => q.minis === 2).length + ' / 24';
   });
   // 深水沟 / 区域外面的水挡人不挡子弹；浅水岸减速到约 0.65，薄冰站一会儿裂开（外观状态同步）、裂开后减速、离开复原；刷的怪都在这一区的怪表里，喷吐者在这里叫沼蛛
-  await step('开放式地图：霜骨沼泽（冰泥滩）——深水沟和外面的水挡人不挡子弹；浅水岸减速到约 0.65；薄冰有预警、站久了裂开减速、离开复原；怪都是溺骨者 / 沼蛛 / 冰壳蟾', async () => {
+  await step('开放式地图：霜骨沼泽（冰泥滩）——深水沟和外面的水挡人不挡子弹；浅水岸减速到约 0.65；薄冰有预警、站久了裂开减速、离开复原；怪都是溺骨者 / 沼蛛 / 冰壳蟾 / 霜囊蛭', async () => {
     const zi = await ev(() => G.ZONES.findIndex((z) => z.id === 'frost'));
     const r = await ev((zi) => {
       G.debug.hold(true);
@@ -26065,7 +26070,7 @@ async function mainBody() {
       }
       return out;
     }, zi);
-    assert(r.name === '冰泥滩' && r.inRoster && r.types === 'drownbone,icetoad,spitter' && r.spName === '沼蛛', '冰泥滩的怪应是溺骨者 / 沼蛛 / 冰壳蟾：' + JSON.stringify(r));
+    assert(r.name === '冰泥滩' && r.inRoster && r.types === 'drownbone,frostleech,icetoad,spitter' && r.spName === '沼蛛', '冰泥滩的怪应是溺骨者 / 沼蛛 / 冰壳蟾 / 霜囊蛭（region-roster 第 2 车加了霜囊蛭）：' + JSON.stringify(r));
     assert(!r.bar.walk && r.bar.shot && !r.outside.walk && r.outside.shot, '深水沟 / 区域外面的水应挡人、不挡子弹：' + JSON.stringify(r));
     assert(r.slow.shallow > 0.55 && r.slow.shallow < 0.75, '浅水岸应减速到约 0.65：' + JSON.stringify(r.slow));
     const th = r.thin;
@@ -26608,7 +26613,7 @@ async function mainBody() {
     return '雷线 ' + r.len + ' m，预警后打到小怪';
   });
   // p2-storm：雷鸣遗迹的怪按地貌配：雷鬣 / 铜壳哨兵 / 雷枢石卫（region-roster 起是自己的种 stoneguard，不再是巨躯换名），没有爆裂虫 / 游魂 / 喷吐者 / 巨躯；进雷鸣遗迹时新怪的模型包到了
-  await step('开放式地图：雷鸣遗迹的怪——雷鬣、铜壳哨兵、雷枢石卫（自己的模型），没有爆裂虫 / 游魂 / 喷吐者 / 巨躯；进区后新怪的模型包载好', async () => {
+  await step('开放式地图：雷鸣遗迹的怪——雷鬣、铜壳哨兵、雷枢石卫、铜犀（自己的模型），没有爆裂虫 / 游魂 / 喷吐者 / 巨躯；进区后新怪的模型包载好', async () => {
     const r = await ev(async () => {
       G.debug.hold(true);
       const W = G.world, S = G.state, out = {};
@@ -26622,8 +26627,8 @@ async function mainBody() {
         out.names = names;
         out.mobs = G.ZONES[2].mobs.slice();
         const t0 = performance.now();
-        while (!(W.mobReady('stormhyena') && W.mobReady('bronzesentry') && W.mobReady('stoneguard')) && performance.now() - t0 < 60000) await new Promise((res) => setTimeout(res, 100));
-        out.ready = W.mobReady('stormhyena') && W.mobReady('bronzesentry') && W.mobReady('stoneguard');
+        while (!(W.mobReady('stormhyena') && W.mobReady('bronzesentry') && W.mobReady('stoneguard') && W.mobReady('bronzeram')) && performance.now() - t0 < 60000) await new Promise((res) => setTimeout(res, 100));
+        out.ready = W.mobReady('stormhyena') && W.mobReady('bronzesentry') && W.mobReady('stoneguard') && W.mobReady('bronzeram');
       } finally {
         G.debug.zoneSeed(null);
         G.enterZone(0, 0);
@@ -26631,7 +26636,7 @@ async function mainBody() {
       return out;
     });
     assert(r.mobs.indexOf('bomber') < 0 && r.mobs.indexOf('husk') < 0 && r.mobs.indexOf('spitter') < 0 && r.mobs.indexOf('brute') < 0, '雷鸣遗迹的怪物表里不该有爆裂虫 / 游魂 / 喷吐者 / 巨躯：' + JSON.stringify(r.mobs));
-    assert(r.kinds.stormhyena > 0 && r.kinds.bronzesentry > 0 && r.kinds.stoneguard > 0 && Object.keys(r.kinds).every((k) => ['stormhyena', 'bronzesentry', 'stoneguard'].indexOf(k) >= 0), '外廷里应刷雷鬣 / 铜壳哨兵 / 雷枢石卫：' + JSON.stringify(r.kinds));
+    assert(r.kinds.stormhyena > 0 && r.kinds.bronzesentry > 0 && r.kinds.stoneguard > 0 && r.kinds.bronzeram > 0 && Object.keys(r.kinds).every((k) => ['stormhyena', 'bronzesentry', 'stoneguard', 'bronzeram'].indexOf(k) >= 0), '外廷里应刷雷鬣 / 铜壳哨兵 / 雷枢石卫 / 铜犀（region-roster 第 2 车加了铜犀）：' + JSON.stringify(r.kinds));
     assert(r.names.stoneguard === '雷枢石卫' && r.names.stormhyena === '雷鬣' && r.names.bronzesentry === '铜壳哨兵', '名字不对：' + JSON.stringify(r.names));
     assert(r.ready, '进雷鸣遗迹以后雷鬣 / 铜壳哨兵 / 雷枢石卫的模型包应载好：' + JSON.stringify(r));
     return Object.keys(r.kinds).map((k) => r.names[k] + ' ' + r.kinds[k]).join('，');
@@ -26845,8 +26850,8 @@ async function mainBody() {
     assert(r.same, '换一串全局随机数刷出来的小首领应一模一样：' + JSON.stringify(r));
     assert(r.spot && r.outside === 0, '小首领应拴在自己的场子里：' + JSON.stringify(r));
     assert(r.items >= 1 && r.rare >= 1 && r.ilvl && r.done, '击败应掉精英的东西 + 必定一件稀有（物品等级 = 它的等级；loot-trim 起精英表的装备件数按 G.LOOT.mini，和灰烬荒原那一步一样），场子记为打完：' + JSON.stringify(r));
-    const okK = new Set(['abyssguard:渊铠卫', 'lavaworm:熔岩蠕虫', 'shadeflame:影焰鬼']); // region-roster：影焰鬼是自己的种（shadeflame），不再是隙影换名
-    assert(r.kinds.length >= 2 && r.kinds.every((k) => okK.has(k)), '烬渊的怪应只有渊铠卫 / 熔岩蠕虫 / 影焰鬼：' + JSON.stringify(r.kinds));
+    const okK = new Set(['abyssguard:渊铠卫', 'lavaworm:熔岩蠕虫', 'shadeflame:影焰鬼', 'cinderlizard:黑曜蜥']); // region-roster：影焰鬼是自己的种（shadeflame），不再是隙影换名；第 2 车加重型黑曜蜥
+    assert(r.kinds.length >= 2 && r.kinds.every((k) => okK.has(k)), '烬渊的怪应只有渊铠卫 / 熔岩蠕虫 / 影焰鬼 / 黑曜蜥：' + JSON.stringify(r.kinds));
     return r.name + '：' + r.spawnD + ' m 刷出，拴绳内最远 ' + r.maxD + ' m，掉 ' + r.items + ' 件（稀有 ' + r.rare + '）；怪 ' + r.kinds.map((k) => k.split(':')[1]).join(' / ');
   });
   await step('烬渊深处（开放式地图）：出口——崖路守关的倒下前出口封着，倒下后开传送门、走进去到余烬口；余烬口去过以后再进崖路出口直接开着；倒下回这一片的入口', async () => {
@@ -27175,8 +27180,8 @@ async function mainBody() {
     assert(r.same, '换一串全局随机数刷出来的小首领应一模一样：' + JSON.stringify(r));
     assert(r.spot && r.outside === 0, '小首领应拴在自己的场子里：' + JSON.stringify(r));
     assert(r.items >= 1 && r.rare >= 1 && r.ilvl && r.done, '击败应掉精英的东西 + 必定一件稀有（物品等级 = 它的等级；loot-trim 起精英表的装备件数按 G.LOOT.mini，和灰烬荒原那一步一样），场子记为打完：' + JSON.stringify(r));
-    const okK = new Set(['phaser:隙影', 'charger:陨角兽', 'glasscrab:晶壳巨蟹']); // region-roster：重型是晶壳巨蟹（glasscrab），不再是巨躯换配色
-    assert(r.kinds.length >= 2 && r.kinds.every((k) => okK.has(k)), '裂谷的怪应只有隙影 / 陨角兽 / 晶壳巨蟹：' + JSON.stringify(r.kinds));
+    const okK = new Set(['phaser:隙影', 'charger:陨角兽', 'glasscrab:晶壳巨蟹', 'glassmantis:琉璃螳']); // region-roster：重型是晶壳巨蟹（glasscrab），不再是巨躯换配色；第 2 车加成群近战琉璃螳
+    assert(r.kinds.length >= 2 && r.kinds.every((k) => okK.has(k)), '裂谷的怪应只有隙影 / 陨角兽 / 晶壳巨蟹 / 琉璃螳：' + JSON.stringify(r.kinds));
     return r.name + '：' + r.spawnD + ' m 刷出，拴绳内最远 ' + r.maxD + ' m，掉 ' + r.items + ' 件（稀有 ' + r.rare + '）；怪 ' + r.kinds.map((k) => k.split(':')[1]).join(' / ');
   });
   await step('坠星裂谷（开放式地图）：出口——坑沿守关的倒下前出口封着，倒下后开传送门、走进去到晶簇谷；晶簇谷去过以后再进坑沿出口直接开着；倒下回这一片的入口', async () => {
@@ -27285,7 +27290,7 @@ async function mainBody() {
     });
     assert(r.deck && r.void.every((q) => !q[0] && q[1] && q[2]), '石桥应能走、桥两边的星裂不可走但子弹能飞过：' + JSON.stringify(r));
     assert(r.wall[1] >= 10 && r.wall[0] === r.wall[1] && r.gaps.length >= 2 && r.gaps.every(Boolean), '水晶墙应挡人挡子弹、口子能走：' + JSON.stringify(r));
-    assert(r.heavy.join() === 'glasscrab' && r.name === '晶壳巨蟹' && r.rig[0] && r.rig[1], '裂谷的重型应是晶壳巨蟹、用自己的骨架（和灰烬的巨躯不是同一套，同种共用一套）：' + JSON.stringify(r));
+    assert([...new Set(r.heavy)].join() === 'glasscrab' && r.name === '晶壳巨蟹' && r.rig[0] && r.rig[1], '裂谷的重型应是晶壳巨蟹、用自己的骨架（和灰烬的巨躯不是同一套，同种共用一套）：' + JSON.stringify(r));
     assert(r.ids.join() === 'rift:坑沿,rift:晶簇谷,rift:坑底' && r.cap === 7 && /behemoth/.test(r.uniq), '三片都应是坠星裂谷（区 id rift），群首上限 / 烈印首领照旧：' + JSON.stringify(r));
     return '水晶墙 ' + r.wall[0] + ' 点、口子 ' + r.gaps.length + ' 个；' + r.ids.join(' / ');
   });
@@ -27911,7 +27916,7 @@ async function mainBody() {
         G.enterZone(zi, 1);
         if (G.spawnAllPlanned) G.spawnAllPlanned();
         const def = G.state.zone.def, ts = Array.from(new Set(G.state.enemies.filter((e) => !e.isBoss).map((e) => e.type)));
-        out.late[def.id] = { n: G.state.enemies.length, bad: ts.filter((t) => !def.mobs.includes(t)) };
+        out.late[def.id] = { n: G.state.enemies.length, bad: ts.filter((t) => !def.mobs.includes(t)), eliteBomb: G.state.enemies.filter((e) => e.elite && G.MOBS[e.type] && G.MOBS[e.type].ai === 'bomb').length };
       }
       G.debug.zoneSeed(null);
       G.enterZone(1, 0);
@@ -27927,8 +27932,9 @@ async function mainBody() {
         delete G.MOBS.icetoad.summon;
       }
       out.king = G.MINI_BOSS.rift_king.name;
-      out.roster.frostMobs = G.ZONES[1].mobs.join();
-      out.roster.abyssMobs = G.ZONES[3].mobs.join();
+      const summ = (l) => l.filter((t) => G.MOBS[t].summon !== false).join(); // 新的自爆 / 重型不进召唤池（summon: false）
+      out.roster.frostMobs = summ(G.ZONES[1].mobs);
+      out.roster.abyssMobs = summ(G.ZONES[3].mobs);
       // 等包的外观：按住溺骨者的包（当作没到），在 20 m 外刷一只睡着的
       G.clearEnemies();
       W.mobHold('drownbone', true);
@@ -27957,9 +27963,10 @@ async function mainBody() {
       return out;
     });
     for (const [id, v] of Object.entries(r.late)) assert(v.n > 0 && !v.bad.length, id + '（轮回层级 1）出了别区的怪：' + JSON.stringify(v));
-    assert(r.roster.weaver === r.roster.frostMobs && r.roster.lord === r.roster.abyssMobs, '首领召唤不是首领自己那一区的名册：' + JSON.stringify(r.roster));
+    for (const [id, v] of Object.entries(r.late)) assert(!v.eliteBomb, id + '：自爆怪（爆裂虫 / 霜囊蛭）做了精英：' + JSON.stringify(v));
+    assert(r.roster.weaver === r.roster.frostMobs && r.roster.lord === r.roster.abyssMobs && !/frostleech|cinderlizard/.test(r.roster.weaver + r.roster.lord), '首领召唤不是首领自己那一区的名册：' + JSON.stringify(r.roster));
     assert(r.roster.snuffer === 'waxthrall' && r.roster.golemNoBomb === 'husk,husk,brute,emberthrower', '余烛殿 / 去掉自爆的名册不对：' + JSON.stringify(r.roster));
-    assert(r.roster.weaverNoToad === 'drownbone,drownbone,spitter', 'summon: false 的种类还在召唤名册里：' + JSON.stringify(r.roster));
+    assert(r.roster.weaverNoToad === 'drownbone,drownbone,drownbone,drownbone,spitter,spitter', 'summon: false 的种类还在召唤名册里：' + JSON.stringify(r.roster));
     assert(r.king === '晶背蛮王', '晶背巨躯王没改名：' + r.king);
     const w = r.wait;
     assert(w.asleep.lookWait && !w.asleep.vis && !w.asleep.awake, '借外观等包的怪睡着时还在画：' + JSON.stringify(w));

@@ -1,0 +1,690 @@
+{
+ "_comment": "铜犀的 AI 生成外观（region-roster，bram01）的来源记录。源 GLB、概念图都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/creature_rig.py 按 art/ai/enemy/bram01.json 生成 bronzeram.glb（高 / 中画质）和 bronzeram_lo.glb（低画质），骨骼借雷鬣那一套（身子 pelvis / spine_01 / spine_02、头颈、四条腿各三节，没有尾巴），权重是脚本按到骨段的距离算的；源模型没有发光遮罩，眼洞（头上最暗的面）和背上线圈的浅色绕圈按位置和颜色挑出来发光（spec.glow 的 box / val）；pack-assets 打进 js/assets/mob-bronzeram.js（aibronzeram_hi / aibronzeram_lo，进雷鸣遗迹时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。；铜色整只又亮又饱和，像素色板把它落进火那几格、在雷鸣遗迹里看成一头橙色的兽：colour.grade 降一点饱和、压暗成旧铜色，发光层（眼、背上的线圈）不动",
+ "source": {
+  "name": "enemy-bronzeram-01",
+  "file": "models/enemy-bronzeram-01/model.glb",
+  "sha256": "901b687674a29638b8edfee5743e3adabdd80283869191753203afdd615bee3e",
+  "committed": false,
+  "concept_image": {
+   "file": "models/enemy-bronzeram-01/concept.png",
+   "sha256": "b964b71f55c7c9a492dd60041b647b8f9c0a1d5cf43885114e0d7d87f40b490e",
+   "committed": false,
+   "use": "没有用（只用源 GLB 的反照率）"
+  }
+ },
+ "generation": {
+  "prompt": "Stylized low-poly toon game enemy, a single creature, original design, side view slightly from the front, standing neutral rest pose, all legs straight and planted on the ground, legs clearly apart, a blocky four-legged bronze automaton shaped loosely like a rhino, thick boxy body made of riveted bronze panels with green-blue verdigris at the edges, a flat wide battering-ram plate on the front of the head instead of a horn, two small round glowing pale-blue eyes under the plate, a ring-shaped copper coil mounted on the back with glowing pale-blue windings, four short thick pillar legs with round bronze feet, small gear details at the joints, no rider, no saddle, plain white background, stylized low-poly toon game character, clean flat colour blocks, soft simple shading, matte, mid-tone colours (not black), original design, no text, no logos, no emblems, no effects, no sparks, no background",
+  "negative_prompt": null,
+  "seed": 3701,
+  "text_to_image": {
+   "model": "Z-Image Turbo",
+   "weights": [
+    "z_image_turbo_int8_convrot.safetensors",
+    "qwen_3_4b_fp8_mixed.safetensors",
+    "ae.safetensors"
+   ]
+  },
+  "image_to_3d": {
+   "model": "TRELLIS.2",
+   "weights": [
+    "birefnet.safetensors",
+    "dino_v3_L_naf_fp32.safetensors",
+    "moge_2_vitl_normal_fp16.safetensors",
+    "trellis_2_int8_convrot.safetensors",
+    "trellis_2_shape_vae_bf16.safetensors",
+    "trellis_2_texture_vae_bf16.safetensors"
+   ]
+  },
+  "target_faces": 60000,
+  "texture_size": 1024,
+  "comfyui_version": "0.43.0",
+  "generated_at": "2026-12-04T23:27:09-0800",
+  "comfyui": {
+   "repo": "https://github.com/Comfy-Org/ComfyUI",
+   "release": "v0.43.0 (windows portable, nvidia)",
+   "commit": "426f5eea52a7ece1dd599fff4cb6cd1f352ddd24",
+   "license": "GPL-3.0"
+  },
+  "nodes": "全部是 ComfyUI 内置节点（comfy_extras/nodes_trellis2.py、nodes_bg_removal.py、nodes_mesh_postprocess.py），没有自定义节点",
+  "nvdiffrast": "未安装、未使用",
+  "weight_sources": {
+   "birefnet.safetensors": {
+    "hf": "Comfy-Org/BiRefNet",
+    "rev": "884af709e9b795d89dafbf97f29c8d6a2386f5c6",
+    "base": "ZhengPeng7/BiRefNet",
+    "license": "MIT"
+   },
+   "dino_v3_L_naf_fp32.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "Meta DINOv3 ViT-L（Comfy-Org 转换）",
+    "license": "DINOv3 License (https://ai.meta.com/resources/models-and-libraries/dinov3-license/)"
+   },
+   "moge_2_vitl_normal_fp16.safetensors": {
+    "hf": "Comfy-Org/MoGe",
+    "rev": "1484985258ba7ef45c314144fcf0e90924ffbf44",
+    "base": "Ruicheng MoGe-2 ViT-L（normal 版）",
+    "license": "MIT"
+   },
+   "trellis_2_int8_convrot.safetensors": {
+    "hf": "Comfy-Org/TRELLIS.2",
+    "rev": "430a9d09b2416687018c8fe8edced2ad4858a439",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "trellis_2_shape_vae_bf16.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "trellis_2_texture_vae_bf16.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "z_image_turbo_int8_convrot.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Tongyi-MAI/Z-Image-Turbo",
+    "license": "Apache-2.0"
+   },
+   "qwen_3_4b_fp8_mixed.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Qwen3-4B (Z-Image Turbo 文本编码器)",
+    "license": "Apache-2.0"
+   },
+   "ae.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Z-Image Turbo VAE",
+    "license": "Apache-2.0"
+   }
+  }
+ },
+ "licences": {
+  "outputs": "组件的许可证都不限制生成物（见 cinder-ai-src/README.md 和 game-workspace notes/ai3d/licence-audit.md）；DINOv3 License 要求注明 Built with DINOv3",
+  "tools_only": "ComfyUI GPL-3.0、UniRig 内嵌的 michelangelo GPL-3.0 只在本地当工具跑，不随游戏分发"
+ },
+ "skinning": "脚本权重：到骨段的距离（每根骨骼只管 mask 里的那一块），不用 UniRig",
+ "processing": {
+  "tool": "art/ai/creature_rig.py + art/ai/hero_rig.py（减面、取色、发光面）+ art/ai/glbw.py",
+  "blender": "5.2.4 LTS",
+  "numpy": "2.3.4",
+  "spec": {
+   "name": "bram01",
+   "source": {
+    "name": "enemy-bronzeram-01",
+    "file": "model.glb",
+    "sha256": "901b687674a29638b8edfee5743e3adabdd80283869191753203afdd615bee3e"
+   },
+   "mat": "AIMob",
+   "glow_mat": "AIGlow",
+   "mesh": "ai_bronzeram",
+   "lab": "cinder region-roster",
+   "height": 1.8,
+   "yaw": 0,
+   "tris": {
+    "hi": 2600,
+    "lo": 1800
+   },
+   "bones": [
+    [
+     "origin",
+     null,
+     [
+      0,
+      0,
+      0
+     ],
+     {
+      "mask": [
+       [
+        9,
+        9,
+        9,
+        9,
+        9,
+        9
+       ]
+      ]
+     }
+    ],
+    [
+     "pelvis",
+     "origin",
+     [
+      0,
+      0.55,
+      -0.38
+     ]
+    ],
+    [
+     "spine_01",
+     "pelvis",
+     [
+      0,
+      0.55,
+      -0.22
+     ]
+    ],
+    [
+     "spine_02",
+     "spine_01",
+     [
+      0,
+      0.55,
+      -0.05
+     ]
+    ],
+    [
+     "neck_01",
+     "spine_02",
+     [
+      0,
+      0.58,
+      0.12
+     ]
+    ],
+    [
+     "Head",
+     "neck_01",
+     [
+      0,
+      0.6,
+      0.3
+     ],
+     {
+      "tail": [
+       0,
+       0.6,
+       0.6
+      ]
+     }
+    ],
+    [
+     "upperarm_l",
+     "spine_02",
+     [
+      0.144,
+      0.32,
+      -0.03
+     ],
+     {
+      "mask": [
+       [
+        0.05,
+        0.3,
+        -0.01,
+        0.32,
+        -0.16,
+        0.1
+       ]
+      ]
+     }
+    ],
+    [
+     "lowerarm_l",
+     "upperarm_l",
+     [
+      0.18,
+      0.16,
+      -0.03
+     ],
+     {
+      "mask": [
+       [
+        0.05,
+        0.3,
+        -0.01,
+        0.32,
+        -0.16,
+        0.1
+       ]
+      ],
+      "snap": 0.07
+     }
+    ],
+    [
+     "hand_l",
+     "lowerarm_l",
+     [
+      0.18,
+      0.06,
+      -0.03
+     ],
+     {
+      "mask": [
+       [
+        0.05,
+        0.3,
+        -0.01,
+        0.32,
+        -0.16,
+        0.1
+       ]
+      ],
+      "snap": 0.07,
+      "tail": [
+       0.18,
+       0.0,
+       -0.03
+      ]
+     }
+    ],
+    [
+     "thigh_l",
+     "pelvis",
+     [
+      0.144,
+      0.32,
+      -0.43
+     ],
+     {
+      "mask": [
+       [
+        0.05,
+        0.3,
+        -0.01,
+        0.32,
+        -0.56,
+        -0.3
+       ]
+      ]
+     }
+    ],
+    [
+     "calf_l",
+     "thigh_l",
+     [
+      0.18,
+      0.16,
+      -0.43
+     ],
+     {
+      "mask": [
+       [
+        0.05,
+        0.3,
+        -0.01,
+        0.32,
+        -0.56,
+        -0.3
+       ]
+      ],
+      "snap": 0.07
+     }
+    ],
+    [
+     "foot_l",
+     "calf_l",
+     [
+      0.18,
+      0.06,
+      -0.43
+     ],
+     {
+      "mask": [
+       [
+        0.05,
+        0.3,
+        -0.01,
+        0.32,
+        -0.56,
+        -0.3
+       ]
+      ],
+      "snap": 0.07,
+      "tail": [
+       0.18,
+       0.0,
+       -0.43
+      ]
+     }
+    ],
+    [
+     "upperarm_r",
+     "spine_02",
+     [
+      -0.144,
+      0.32,
+      -0.03
+     ],
+     {
+      "mask": [
+       [
+        -0.3,
+        -0.05,
+        -0.01,
+        0.32,
+        -0.16,
+        0.1
+       ]
+      ]
+     }
+    ],
+    [
+     "lowerarm_r",
+     "upperarm_r",
+     [
+      -0.18,
+      0.16,
+      -0.03
+     ],
+     {
+      "mask": [
+       [
+        -0.3,
+        -0.05,
+        -0.01,
+        0.32,
+        -0.16,
+        0.1
+       ]
+      ],
+      "snap": 0.07
+     }
+    ],
+    [
+     "hand_r",
+     "lowerarm_r",
+     [
+      -0.18,
+      0.06,
+      -0.03
+     ],
+     {
+      "mask": [
+       [
+        -0.3,
+        -0.05,
+        -0.01,
+        0.32,
+        -0.16,
+        0.1
+       ]
+      ],
+      "snap": 0.07,
+      "tail": [
+       -0.18,
+       0.0,
+       -0.03
+      ]
+     }
+    ],
+    [
+     "thigh_r",
+     "pelvis",
+     [
+      -0.144,
+      0.32,
+      -0.43
+     ],
+     {
+      "mask": [
+       [
+        -0.3,
+        -0.05,
+        -0.01,
+        0.32,
+        -0.56,
+        -0.3
+       ]
+      ]
+     }
+    ],
+    [
+     "calf_r",
+     "thigh_r",
+     [
+      -0.18,
+      0.16,
+      -0.43
+     ],
+     {
+      "mask": [
+       [
+        -0.3,
+        -0.05,
+        -0.01,
+        0.32,
+        -0.56,
+        -0.3
+       ]
+      ],
+      "snap": 0.07
+     }
+    ],
+    [
+     "foot_r",
+     "calf_r",
+     [
+      -0.18,
+      0.06,
+      -0.43
+     ],
+     {
+      "mask": [
+       [
+        -0.3,
+        -0.05,
+        -0.01,
+        0.32,
+        -0.56,
+        -0.3
+       ]
+      ],
+      "snap": 0.07,
+      "tail": [
+       -0.18,
+       0.0,
+       -0.43
+      ]
+     }
+    ]
+   ],
+   "skin": {
+    "power": 4,
+    "top": 3
+   },
+   "glow": [
+    {
+     "box": [
+      [
+       -0.16,
+       0.16,
+       0.4,
+       0.9,
+       0.12,
+       0.64
+      ]
+     ],
+     "val": [
+      0,
+      0.2
+     ],
+     "set": [
+      150,
+      205,
+      255
+     ]
+    },
+    {
+     "val": [
+      0.72,
+      1.0
+     ],
+     "sat": 0.0,
+     "box": [
+      [
+       -0.3,
+       0.3,
+       0.74,
+       1.01,
+       -0.7,
+       0.2
+      ]
+     ],
+     "set": [
+      150,
+      205,
+      255
+     ]
+    }
+   ],
+   "resemblance": "a generic blocky four-legged bronze automaton loosely shaped like a rhino, riveted panels with verdigris, a short horn on a ram plate and a copper coil arching over the back. The prompt names no game or IP; no match seen to a known game creature design, colours or emblems.",
+   "ship": {
+    "files": {
+     "hi": "bronzeram.glb",
+     "lo": "bronzeram_lo.glb"
+    },
+    "ids": [
+     "mob-bronzeram/aibronzeram_hi",
+     "mob-bronzeram/aibronzeram_lo"
+    ],
+    "provenance": "provenance.json",
+    "comment": "铜犀的 AI 生成外观（region-roster，bram01）的来源记录。源 GLB、概念图都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/creature_rig.py 按 art/ai/enemy/bram01.json 生成 bronzeram.glb（高 / 中画质）和 bronzeram_lo.glb（低画质），骨骼借雷鬣那一套（身子 pelvis / spine_01 / spine_02、头颈、四条腿各三节，没有尾巴），权重是脚本按到骨段的距离算的；源模型没有发光遮罩，眼洞（头上最暗的面）和背上线圈的浅色绕圈按位置和颜色挑出来发光（spec.glow 的 box / val）；pack-assets 打进 js/assets/mob-bronzeram.js（aibronzeram_hi / aibronzeram_lo，进雷鸣遗迹时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。；铜色整只又亮又饱和，像素色板把它落进火那几格、在雷鸣遗迹里看成一头橙色的兽：colour.grade 降一点饱和、压暗成旧铜色，发光层（眼、背上的线圈）不动"
+   },
+   "colour": {
+    "grade": {
+     "sat": 0.6,
+     "gain": 0.66
+    }
+   }
+  },
+  "bones": {
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "pelvis": [
+    0.0,
+    0.55,
+    -0.38
+   ],
+   "spine_01": [
+    0.0,
+    0.55,
+    -0.22
+   ],
+   "spine_02": [
+    0.0,
+    0.55,
+    -0.05
+   ],
+   "neck_01": [
+    0.0,
+    0.58,
+    0.12
+   ],
+   "Head": [
+    0.0,
+    0.6,
+    0.3
+   ],
+   "upperarm_l": [
+    0.144,
+    0.32,
+    -0.03
+   ],
+   "lowerarm_l": [
+    0.18,
+    0.16,
+    -0.03
+   ],
+   "hand_l": [
+    0.18,
+    0.06,
+    -0.03
+   ],
+   "thigh_l": [
+    0.144,
+    0.32,
+    -0.43
+   ],
+   "calf_l": [
+    0.1772,
+    0.16,
+    -0.4974
+   ],
+   "foot_l": [
+    0.18,
+    0.06,
+    -0.43
+   ],
+   "upperarm_r": [
+    -0.144,
+    0.32,
+    -0.03
+   ],
+   "lowerarm_r": [
+    -0.18,
+    0.16,
+    -0.03
+   ],
+   "hand_r": [
+    -0.18,
+    0.06,
+    -0.03
+   ],
+   "thigh_r": [
+    -0.144,
+    0.32,
+    -0.43
+   ],
+   "calf_r": [
+    -0.18,
+    0.16,
+    -0.43
+   ],
+   "foot_r": [
+    -0.18,
+    0.06,
+    -0.43
+   ]
+  },
+  "decimate": {
+   "hi": {
+    "target": 2600,
+    "tris": 2600,
+    "ratio": 0.043333,
+    "source_tris": 60000
+   },
+   "lo": {
+    "target": 1800,
+    "tris": 1800,
+    "ratio": 0.03,
+    "source_tris": 60000
+   }
+  },
+  "glow": {
+   "hi": {
+    "faces": 15,
+    "per_rule": [
+     15,
+     0
+    ]
+   },
+   "lo": {
+    "faces": 4,
+    "per_rule": [
+     4,
+     0
+    ]
+   }
+  }
+ },
+ "outputs": {
+  "bronzeram.glb": "61e7b4898c4721c3fe39db42dd0d64c91aa388f07ad7dbf377b91fa97d651135",
+  "bronzeram_lo.glb": "70a932b564d69aded625b3b7f34300547208ced81e1f3c08095c9207475d5044"
+ },
+ "resemblance": "a generic blocky four-legged bronze automaton loosely shaped like a rhino, riveted panels with verdigris, a short horn on a ram plate and a copper coil arching over the back. The prompt names no game or IP; no match seen to a known game creature design, colours or emblems.",
+ "not_committed_note": "概念图 concept.png、源 GLB、UniRig 的权重 GLB 只在私有的 cinder-ai-src 里",
+ "ids": [
+  "mob-bronzeram/aibronzeram_hi",
+  "mob-bronzeram/aibronzeram_lo"
+ ]
+}

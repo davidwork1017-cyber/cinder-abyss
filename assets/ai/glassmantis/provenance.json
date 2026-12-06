@@ -1,0 +1,738 @@
+{
+ "_comment": "琉璃螳的 AI 生成外观（region-roster，gm01）的来源记录。源 GLB、概念图、发光遮罩都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/creature_rig.py 按 art/ai/enemy/gm01.json 生成 glassmantis.glb（高 / 中画质）和 glassmantis_lo.glb（低画质），骨骼借雷鬣那一套（身子、抬起的前胸和头、腹部当尾巴三节、四条腿各三节；折着的两只捕捉足跟着前胸走），权重是脚本按到骨段的距离算的；眼睛按 ai3d 的 glow_mask.png 发光；pack-assets 打进 js/assets/mob-glassmantis.js（aiglassmantis_hi / aiglassmantis_lo，进坠星裂谷时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。；反照率整体压暗（colour.grade.gain 0.68，线性）：浅灰绿在游戏镜头里亮面顶到 78%，压回角色亮面 55–75% 的范围",
+ "source": {
+  "name": "enemy-glassmantis-01",
+  "file": "models/enemy-glassmantis-01/model.glb",
+  "sha256": "36b86bb83226034cfbcb72e68f6751258cd785eecba60572f64fd91a2c0b4503",
+  "committed": false,
+  "concept_image": {
+   "file": "models/enemy-glassmantis-01/concept.png",
+   "sha256": "9b5d22ef3af08def800651bdf825494a5df039ec33e65c30a9e00a908847bcaf",
+   "committed": false,
+   "use": "没有用（只用源 GLB 的反照率）"
+  }
+ },
+ "glow_masks": [
+  {
+   "file": "models/enemy-glassmantis-01/glow_mask.png",
+   "sha256": "3128c6433cbaecba38f6455cbf47ea6e30d057dcbc2428c809fcd3beddda1fca",
+   "committed": false,
+   "use": "发光面：面上采样点在遮罩里的平均值 ≥ 0.5"
+  }
+ ],
+ "generation": {
+  "prompt": "Stylized low-poly toon game enemy, a single creature, original design, side view slightly from the front, standing neutral rest pose, all legs straight and planted on the ground, legs clearly apart, a stocky crystal monster shaped like a praying mantis, about the height of a person, a thick segmented body of translucent pale green glass with darker green joints, the front body raised, two big folded blade-shaped forelimbs of pale cyan crystal held in front at rest, four thick sturdy walking legs planted wide, a small triangular head with two large glowing pale cyan eyes, a few small crystal spikes along the back, chunky toy-like proportions, plain white background, stylized low-poly toon game character, clean flat colour blocks, soft simple shading, matte, mid-tone colours (not black), original design, no text, no logos, no emblems, no effects, no sparks, no background",
+  "negative_prompt": null,
+  "seed": 3801,
+  "text_to_image": {
+   "model": "Z-Image Turbo",
+   "weights": [
+    "z_image_turbo_int8_convrot.safetensors",
+    "qwen_3_4b_fp8_mixed.safetensors",
+    "ae.safetensors"
+   ]
+  },
+  "image_to_3d": {
+   "model": "TRELLIS.2",
+   "weights": [
+    "birefnet.safetensors",
+    "dino_v3_L_naf_fp32.safetensors",
+    "moge_2_vitl_normal_fp16.safetensors",
+    "trellis_2_int8_convrot.safetensors",
+    "trellis_2_shape_vae_bf16.safetensors",
+    "trellis_2_texture_vae_bf16.safetensors"
+   ]
+  },
+  "target_faces": 60000,
+  "texture_size": 1024,
+  "comfyui_version": "0.43.0",
+  "generated_at": "2026-12-04T23:31:16-0800",
+  "comfyui": {
+   "repo": "https://github.com/Comfy-Org/ComfyUI",
+   "release": "v0.43.0 (windows portable, nvidia)",
+   "commit": "426f5eea52a7ece1dd599fff4cb6cd1f352ddd24",
+   "license": "GPL-3.0"
+  },
+  "nodes": "全部是 ComfyUI 内置节点（comfy_extras/nodes_trellis2.py、nodes_bg_removal.py、nodes_mesh_postprocess.py），没有自定义节点",
+  "nvdiffrast": "未安装、未使用",
+  "weight_sources": {
+   "birefnet.safetensors": {
+    "hf": "Comfy-Org/BiRefNet",
+    "rev": "884af709e9b795d89dafbf97f29c8d6a2386f5c6",
+    "base": "ZhengPeng7/BiRefNet",
+    "license": "MIT"
+   },
+   "dino_v3_L_naf_fp32.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "Meta DINOv3 ViT-L（Comfy-Org 转换）",
+    "license": "DINOv3 License (https://ai.meta.com/resources/models-and-libraries/dinov3-license/)"
+   },
+   "moge_2_vitl_normal_fp16.safetensors": {
+    "hf": "Comfy-Org/MoGe",
+    "rev": "1484985258ba7ef45c314144fcf0e90924ffbf44",
+    "base": "Ruicheng MoGe-2 ViT-L（normal 版）",
+    "license": "MIT"
+   },
+   "trellis_2_int8_convrot.safetensors": {
+    "hf": "Comfy-Org/TRELLIS.2",
+    "rev": "430a9d09b2416687018c8fe8edced2ad4858a439",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "trellis_2_shape_vae_bf16.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "trellis_2_texture_vae_bf16.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "z_image_turbo_int8_convrot.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Tongyi-MAI/Z-Image-Turbo",
+    "license": "Apache-2.0"
+   },
+   "qwen_3_4b_fp8_mixed.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Qwen3-4B (Z-Image Turbo 文本编码器)",
+    "license": "Apache-2.0"
+   },
+   "ae.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Z-Image Turbo VAE",
+    "license": "Apache-2.0"
+   }
+  }
+ },
+ "licences": {
+  "outputs": "组件的许可证都不限制生成物（见 cinder-ai-src/README.md 和 game-workspace notes/ai3d/licence-audit.md）；DINOv3 License 要求注明 Built with DINOv3",
+  "tools_only": "ComfyUI GPL-3.0、UniRig 内嵌的 michelangelo GPL-3.0 只在本地当工具跑，不随游戏分发"
+ },
+ "skinning": "脚本权重：到骨段的距离（每根骨骼只管 mask 里的那一块），不用 UniRig",
+ "processing": {
+  "tool": "art/ai/creature_rig.py + art/ai/hero_rig.py（减面、取色、发光面）+ art/ai/glbw.py",
+  "blender": "5.2.4 LTS",
+  "numpy": "2.3.4",
+  "spec": {
+   "name": "gm01",
+   "source": {
+    "name": "enemy-glassmantis-01",
+    "file": "model.glb",
+    "sha256": "36b86bb83226034cfbcb72e68f6751258cd785eecba60572f64fd91a2c0b4503"
+   },
+   "mat": "AIMob",
+   "glow_mat": "AIGlow",
+   "mesh": "ai_glassmantis",
+   "lab": "cinder region-roster",
+   "height": 1.8,
+   "yaw": 0,
+   "tris": {
+    "hi": 2600,
+    "lo": 1800
+   },
+   "bones": [
+    [
+     "origin",
+     null,
+     [
+      0,
+      0,
+      0
+     ],
+     {
+      "mask": [
+       [
+        9,
+        9,
+        9,
+        9,
+        9,
+        9
+       ]
+      ]
+     }
+    ],
+    [
+     "pelvis",
+     "origin",
+     [
+      0,
+      0.4,
+      -0.15
+     ]
+    ],
+    [
+     "spine_01",
+     "pelvis",
+     [
+      0,
+      0.45,
+      0.0
+     ]
+    ],
+    [
+     "spine_02",
+     "spine_01",
+     [
+      0,
+      0.55,
+      0.13
+     ]
+    ],
+    [
+     "neck_01",
+     "spine_02",
+     [
+      0,
+      0.75,
+      0.2
+     ]
+    ],
+    [
+     "Head",
+     "neck_01",
+     [
+      0,
+      0.9,
+      0.24
+     ],
+     {
+      "tail": [
+       0,
+       0.98,
+       0.3
+      ]
+     }
+    ],
+    [
+     "tail_01",
+     "pelvis",
+     [
+      0,
+      0.36,
+      -0.3
+     ],
+     {
+      "mask": [
+       [
+        -0.16,
+        0.16,
+        0.1,
+        0.55,
+        -0.62,
+        -0.24
+       ]
+      ]
+     }
+    ],
+    [
+     "tail_02",
+     "tail_01",
+     [
+      0,
+      0.3,
+      -0.45
+     ],
+     {
+      "mask": [
+       [
+        -0.16,
+        0.16,
+        0.1,
+        0.55,
+        -0.62,
+        -0.24
+       ]
+      ]
+     }
+    ],
+    [
+     "tail_03",
+     "tail_02",
+     [
+      0,
+      0.25,
+      -0.55
+     ],
+     {
+      "mask": [
+       [
+        -0.16,
+        0.16,
+        0.1,
+        0.55,
+        -0.62,
+        -0.24
+       ]
+      ],
+      "tail": [
+       0,
+       0.22,
+       -0.6
+      ]
+     }
+    ],
+    [
+     "upperarm_l",
+     "spine_02",
+     [
+      0.196,
+      0.4,
+      0.24
+     ],
+     {
+      "mask": [
+       [
+        0.07,
+        0.34,
+        -0.01,
+        0.42,
+        0.1,
+        0.33
+       ]
+      ]
+     }
+    ],
+    [
+     "lowerarm_l",
+     "upperarm_l",
+     [
+      0.245,
+      0.2,
+      0.24
+     ],
+     {
+      "mask": [
+       [
+        0.07,
+        0.34,
+        -0.01,
+        0.42,
+        0.1,
+        0.33
+       ]
+      ],
+      "snap": 0.06
+     }
+    ],
+    [
+     "hand_l",
+     "lowerarm_l",
+     [
+      0.245,
+      0.06,
+      0.24
+     ],
+     {
+      "mask": [
+       [
+        0.07,
+        0.34,
+        -0.01,
+        0.42,
+        0.1,
+        0.33
+       ]
+      ],
+      "snap": 0.06,
+      "tail": [
+       0.245,
+       0.0,
+       0.24
+      ]
+     }
+    ],
+    [
+     "thigh_l",
+     "pelvis",
+     [
+      0.20800000000000002,
+      0.4,
+      -0.16
+     ],
+     {
+      "mask": [
+       [
+        0.07,
+        0.34,
+        -0.01,
+        0.42,
+        -0.25,
+        -0.02
+       ]
+      ]
+     }
+    ],
+    [
+     "calf_l",
+     "thigh_l",
+     [
+      0.26,
+      0.2,
+      -0.16
+     ],
+     {
+      "mask": [
+       [
+        0.07,
+        0.34,
+        -0.01,
+        0.42,
+        -0.25,
+        -0.02
+       ]
+      ],
+      "snap": 0.06
+     }
+    ],
+    [
+     "foot_l",
+     "calf_l",
+     [
+      0.26,
+      0.06,
+      -0.16
+     ],
+     {
+      "mask": [
+       [
+        0.07,
+        0.34,
+        -0.01,
+        0.42,
+        -0.25,
+        -0.02
+       ]
+      ],
+      "snap": 0.06,
+      "tail": [
+       0.26,
+       0.0,
+       -0.16
+      ]
+     }
+    ],
+    [
+     "upperarm_r",
+     "spine_02",
+     [
+      -0.196,
+      0.4,
+      0.24
+     ],
+     {
+      "mask": [
+       [
+        -0.34,
+        -0.07,
+        -0.01,
+        0.42,
+        0.1,
+        0.33
+       ]
+      ]
+     }
+    ],
+    [
+     "lowerarm_r",
+     "upperarm_r",
+     [
+      -0.245,
+      0.2,
+      0.24
+     ],
+     {
+      "mask": [
+       [
+        -0.34,
+        -0.07,
+        -0.01,
+        0.42,
+        0.1,
+        0.33
+       ]
+      ],
+      "snap": 0.06
+     }
+    ],
+    [
+     "hand_r",
+     "lowerarm_r",
+     [
+      -0.245,
+      0.06,
+      0.24
+     ],
+     {
+      "mask": [
+       [
+        -0.34,
+        -0.07,
+        -0.01,
+        0.42,
+        0.1,
+        0.33
+       ]
+      ],
+      "snap": 0.06,
+      "tail": [
+       -0.245,
+       0.0,
+       0.24
+      ]
+     }
+    ],
+    [
+     "thigh_r",
+     "pelvis",
+     [
+      -0.20800000000000002,
+      0.4,
+      -0.16
+     ],
+     {
+      "mask": [
+       [
+        -0.34,
+        -0.07,
+        -0.01,
+        0.42,
+        -0.25,
+        -0.02
+       ]
+      ]
+     }
+    ],
+    [
+     "calf_r",
+     "thigh_r",
+     [
+      -0.26,
+      0.2,
+      -0.16
+     ],
+     {
+      "mask": [
+       [
+        -0.34,
+        -0.07,
+        -0.01,
+        0.42,
+        -0.25,
+        -0.02
+       ]
+      ],
+      "snap": 0.06
+     }
+    ],
+    [
+     "foot_r",
+     "calf_r",
+     [
+      -0.26,
+      0.06,
+      -0.16
+     ],
+     {
+      "mask": [
+       [
+        -0.34,
+        -0.07,
+        -0.01,
+        0.42,
+        -0.25,
+        -0.02
+       ]
+      ],
+      "snap": 0.06,
+      "tail": [
+       -0.26,
+       0.0,
+       -0.16
+      ]
+     }
+    ]
+   ],
+   "skin": {
+    "power": 4,
+    "top": 3
+   },
+   "glow": [
+    {
+     "mask": "glow_mask.png"
+    }
+   ],
+   "resemblance": "a generic semi-upright mantis-like creature in matte sage green, four walking legs, two folded toothed grasping forelimbs and two glowing eyes (a generic mantis design, not a specific character). The prompt names no game or IP; no match seen to a known game creature design, colours or emblems.",
+   "ship": {
+    "files": {
+     "hi": "glassmantis.glb",
+     "lo": "glassmantis_lo.glb"
+    },
+    "ids": [
+     "mob-glassmantis/aiglassmantis_hi",
+     "mob-glassmantis/aiglassmantis_lo"
+    ],
+    "provenance": "provenance.json",
+    "comment": "琉璃螳的 AI 生成外观（region-roster，gm01）的来源记录。源 GLB、概念图、发光遮罩都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/creature_rig.py 按 art/ai/enemy/gm01.json 生成 glassmantis.glb（高 / 中画质）和 glassmantis_lo.glb（低画质），骨骼借雷鬣那一套（身子、抬起的前胸和头、腹部当尾巴三节、四条腿各三节；折着的两只捕捉足跟着前胸走），权重是脚本按到骨段的距离算的；眼睛按 ai3d 的 glow_mask.png 发光；pack-assets 打进 js/assets/mob-glassmantis.js（aiglassmantis_hi / aiglassmantis_lo，进坠星裂谷时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。；反照率整体压暗（colour.grade.gain 0.68，线性）：浅灰绿在游戏镜头里亮面顶到 78%，压回角色亮面 55–75% 的范围"
+   },
+   "colour": {
+    "grade": {
+     "gain": 0.68
+    }
+   }
+  },
+  "bones": {
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "pelvis": [
+    0.0,
+    0.4,
+    -0.15
+   ],
+   "spine_01": [
+    0.0,
+    0.45,
+    0.0
+   ],
+   "spine_02": [
+    0.0,
+    0.55,
+    0.13
+   ],
+   "neck_01": [
+    0.0,
+    0.75,
+    0.2
+   ],
+   "Head": [
+    0.0,
+    0.9,
+    0.24
+   ],
+   "tail_01": [
+    0.0,
+    0.36,
+    -0.3
+   ],
+   "tail_02": [
+    0.0,
+    0.3,
+    -0.45
+   ],
+   "tail_03": [
+    0.0,
+    0.25,
+    -0.55
+   ],
+   "upperarm_l": [
+    0.196,
+    0.4,
+    0.24
+   ],
+   "lowerarm_l": [
+    0.2433,
+    0.2,
+    0.2346
+   ],
+   "hand_l": [
+    0.2556,
+    0.06,
+    0.2447
+   ],
+   "thigh_l": [
+    0.208,
+    0.4,
+    -0.16
+   ],
+   "calf_l": [
+    0.2525,
+    0.2,
+    -0.1545
+   ],
+   "foot_l": [
+    0.2733,
+    0.06,
+    -0.1538
+   ],
+   "upperarm_r": [
+    -0.196,
+    0.4,
+    0.24
+   ],
+   "lowerarm_r": [
+    -0.2458,
+    0.2,
+    0.2352
+   ],
+   "hand_r": [
+    -0.2557,
+    0.06,
+    0.2421
+   ],
+   "thigh_r": [
+    -0.208,
+    0.4,
+    -0.16
+   ],
+   "calf_r": [
+    -0.252,
+    0.2,
+    -0.1544
+   ],
+   "foot_r": [
+    -0.2722,
+    0.06,
+    -0.1538
+   ]
+  },
+  "decimate": {
+   "hi": {
+    "target": 2600,
+    "tris": 2600,
+    "ratio": 0.043336,
+    "source_tris": 59996
+   },
+   "lo": {
+    "target": 1800,
+    "tris": 1800,
+    "ratio": 0.030002,
+    "source_tris": 59996
+   }
+  },
+  "glow": {
+   "hi": {
+    "faces": 51,
+    "per_rule": [
+     51
+    ]
+   },
+   "lo": {
+    "faces": 35,
+    "per_rule": [
+     35
+    ]
+   }
+  }
+ },
+ "outputs": {
+  "glassmantis.glb": "1e4ef0a69d2e9e9b449fc00e40663010222a7629a6912e1dd1474e92f66c7c9f",
+  "glassmantis_lo.glb": "20b9678e88cdf1b49f1d3e8ae3abcbd7480c24f479712377e4ca50e7dac0a693"
+ },
+ "resemblance": "a generic semi-upright mantis-like creature in matte sage green, four walking legs, two folded toothed grasping forelimbs and two glowing eyes (a generic mantis design, not a specific character). The prompt names no game or IP; no match seen to a known game creature design, colours or emblems.",
+ "not_committed_note": "概念图 concept.png、源 GLB、UniRig 的权重 GLB 只在私有的 cinder-ai-src 里",
+ "ids": [
+  "mob-glassmantis/aiglassmantis_hi",
+  "mob-glassmantis/aiglassmantis_lo"
+ ]
+}

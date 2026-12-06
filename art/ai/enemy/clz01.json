@@ -1,0 +1,377 @@
+{
+ "name": "clz01",
+ "source": {
+  "name": "enemy-cinderlizard-01",
+  "file": "model.glb",
+  "sha256": "449e0886f792093c542f2ffad3cec30e599bb42b1e8995e04b5dedd0740eae64"
+ },
+ "mat": "AIMob",
+ "glow_mat": "AIGlow",
+ "mesh": "ai_cinderlizard",
+ "lab": "cinder region-roster",
+ "height": 1.1,
+ "yaw": 0,
+ "tris": {
+  "hi": 2600,
+  "lo": 1800
+ },
+ "bones": [
+  [
+   "origin",
+   null,
+   [
+    0,
+    0,
+    0
+   ],
+   {
+    "mask": [
+     [
+      9,
+      9,
+      9,
+      9,
+      9,
+      9
+     ]
+    ]
+   }
+  ],
+  [
+   "pelvis",
+   "origin",
+   [
+    0,
+    0.45,
+    -0.15
+   ]
+  ],
+  [
+   "spine_03",
+   "pelvis",
+   [
+    0,
+    0.5,
+    0.4
+   ]
+  ],
+  [
+   "Head",
+   "spine_03",
+   [
+    0,
+    0.7,
+    0.85
+   ],
+   {
+    "tail": [
+     0,
+     0.68,
+     1.28
+    ]
+   }
+  ],
+  [
+   "upperarm_l",
+   "spine_03",
+   [
+    0.34400000000000003,
+    0.42,
+    0.58
+   ],
+   {
+    "mask": [
+     [
+      0.22,
+      0.56,
+      -0.01,
+      0.44,
+      0.36,
+      0.76
+     ]
+    ]
+   }
+  ],
+  [
+   "lowerarm_l",
+   "upperarm_l",
+   [
+    0.43,
+    0.21,
+    0.58
+   ],
+   {
+    "mask": [
+     [
+      0.22,
+      0.56,
+      -0.01,
+      0.44,
+      0.36,
+      0.76
+     ]
+    ],
+    "snap": 0.09
+   }
+  ],
+  [
+   "hand_l",
+   "lowerarm_l",
+   [
+    0.43,
+    0.06,
+    0.58
+   ],
+   {
+    "mask": [
+     [
+      0.22,
+      0.56,
+      -0.01,
+      0.44,
+      0.36,
+      0.76
+     ]
+    ],
+    "snap": 0.09,
+    "tail": [
+     0.43,
+     0.0,
+     0.58
+    ]
+   }
+  ],
+  [
+   "thigh_l",
+   "pelvis",
+   [
+    0.35200000000000004,
+    0.42,
+    -0.18
+   ],
+   {
+    "mask": [
+     [
+      0.22,
+      0.56,
+      -0.01,
+      0.44,
+      -0.38,
+      0.0
+     ]
+    ]
+   }
+  ],
+  [
+   "calf_l",
+   "thigh_l",
+   [
+    0.44,
+    0.21,
+    -0.18
+   ],
+   {
+    "mask": [
+     [
+      0.22,
+      0.56,
+      -0.01,
+      0.44,
+      -0.38,
+      0.0
+     ]
+    ],
+    "snap": 0.09
+   }
+  ],
+  [
+   "foot_l",
+   "calf_l",
+   [
+    0.44,
+    0.06,
+    -0.18
+   ],
+   {
+    "mask": [
+     [
+      0.22,
+      0.56,
+      -0.01,
+      0.44,
+      -0.38,
+      0.0
+     ]
+    ],
+    "snap": 0.09,
+    "tail": [
+     0.44,
+     0.0,
+     -0.18
+    ]
+   }
+  ],
+  [
+   "upperarm_r",
+   "spine_03",
+   [
+    -0.34400000000000003,
+    0.42,
+    0.58
+   ],
+   {
+    "mask": [
+     [
+      -0.56,
+      -0.22,
+      -0.01,
+      0.44,
+      0.36,
+      0.76
+     ]
+    ]
+   }
+  ],
+  [
+   "lowerarm_r",
+   "upperarm_r",
+   [
+    -0.43,
+    0.21,
+    0.58
+   ],
+   {
+    "mask": [
+     [
+      -0.56,
+      -0.22,
+      -0.01,
+      0.44,
+      0.36,
+      0.76
+     ]
+    ],
+    "snap": 0.09
+   }
+  ],
+  [
+   "hand_r",
+   "lowerarm_r",
+   [
+    -0.43,
+    0.06,
+    0.58
+   ],
+   {
+    "mask": [
+     [
+      -0.56,
+      -0.22,
+      -0.01,
+      0.44,
+      0.36,
+      0.76
+     ]
+    ],
+    "snap": 0.09,
+    "tail": [
+     -0.43,
+     0.0,
+     0.58
+    ]
+   }
+  ],
+  [
+   "thigh_r",
+   "pelvis",
+   [
+    -0.35200000000000004,
+    0.42,
+    -0.18
+   ],
+   {
+    "mask": [
+     [
+      -0.56,
+      -0.22,
+      -0.01,
+      0.44,
+      -0.38,
+      0.0
+     ]
+    ]
+   }
+  ],
+  [
+   "calf_r",
+   "thigh_r",
+   [
+    -0.44,
+    0.21,
+    -0.18
+   ],
+   {
+    "mask": [
+     [
+      -0.56,
+      -0.22,
+      -0.01,
+      0.44,
+      -0.38,
+      0.0
+     ]
+    ],
+    "snap": 0.09
+   }
+  ],
+  [
+   "foot_r",
+   "calf_r",
+   [
+    -0.44,
+    0.06,
+    -0.18
+   ],
+   {
+    "mask": [
+     [
+      -0.56,
+      -0.22,
+      -0.01,
+      0.44,
+      -0.38,
+      0.0
+     ]
+    ],
+    "snap": 0.09,
+    "tail": [
+     -0.44,
+     0.0,
+     -0.18
+    ]
+   }
+  ]
+ ],
+ "skin": {
+  "power": 4,
+  "top": 3
+ },
+ "glow": [
+  {
+   "mask": "glow_mask.png"
+  }
+ ],
+ "resemblance": "a generic large low four-legged lizard with angular grey-violet armour plates along the back and tail, ember-orange cracks between the plates and glowing eyes. The prompt names no game or IP; no match seen to a known game creature design, colours or emblems.",
+ "ship": {
+  "files": {
+   "hi": "cinderlizard.glb",
+   "lo": "cinderlizard_lo.glb"
+  },
+  "ids": [
+   "mob-cinderlizard/aicinderlizard_hi",
+   "mob-cinderlizard/aicinderlizard_lo"
+  ],
+  "provenance": "provenance.json",
+  "comment": "黑曜蜥的 AI 生成外观（region-roster，clz01）的来源记录。源 GLB、概念图、发光遮罩都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/creature_rig.py 按 art/ai/enemy/clz01.json 生成 cinderlizard.glb（高 / 中画质）和 cinderlizard_lo.glb（低画质），骨骼借冰壳蟾那一套（身子 pelvis、前半身 spine_03、头、四条腿各三节；尾巴跟着身子走），权重是脚本按到骨段的距离算的；甲缝的余烬和眼睛按 ai3d 的 glow_mask.png 发光；pack-assets 打进 js/assets/mob-cinderlizard.js（aicinderlizard_hi / aicinderlizard_lo，进烬渊深处时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。"
+ }
+}
