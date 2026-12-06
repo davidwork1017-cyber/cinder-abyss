@@ -452,6 +452,8 @@
   G.musicRec = {
     // G.music（score.js）调：AudioContext 建好时接上输出
     init(ctx, out) {
+      // 又调一次（G.audio 重建了 context，webkit-crash）：旧 context 上的源先停掉，这一区从新的 t0 接上（解码好的缓冲照用）
+      if (R.ctx && R.ctx !== ctx) pause();
       R.ctx = ctx;
       R.out = ctx.createGain();
       R.out.connect(out);
