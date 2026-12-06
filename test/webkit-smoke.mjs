@@ -7,7 +7,9 @@
 import { webkit, devices } from 'playwright-core';
 import { execSync } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
-import { GAME_URL, diagStep, outerTimeoutWarning } from './harness.mjs'; // 引入 harness 也就装上了它的信号处理：SIGTERM 时打 KILLED、立即退出
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { GAME_URL, LOG_DIR, diagStep, runNote, outerTimeoutWarning } from './harness.mjs'; // 引入 harness 也就装上了它的信号处理：SIGTERM 时打 KILLED、立即退出
 import { uiLayoutCheck, uiBlankPoint } from './ui-layout.mjs';
 import { cornerScenes, cornerHud, cornerCheck } from './corner-mask.mjs';
 import { STANDALONE_DEVICES, MOBILE_DEFAULT, WK_LOCALE, standaloneContext, launch, questReady, questVisible, lateGrow, converged } from './devices.mjs';
@@ -31,10 +33,60 @@ console.log('== test:webkit · HEAD ' + head + ' · ' + new Date().toISOString()
 
 const tw = outerTimeoutWarning(15); // 正常 5 分钟左右
 if (tw) console.log(tw);
+// WebKit 体检（webkit-crash，2026-12-05）：浏览器经 test/webkit-log.sh 起，WebKit 的 stderr 整个写进 test-logs/<运行>/webkit.log，
+// 打开 WebKit 自己的 Process / MemoryPressure 日志（WebProcess 为什么被终止、内存策略什么时候变紧）。
+// 主页面崩了（Playwright 的 crash 事件）：那一步报 CRASH（步骤、崩前 WebProcess 的 RSS 和这次运行的峰值、WebKit 日志里的终止原因），
+// 后面要用主页面的步骤记为失败（SKIP），自己开浏览器配置的步骤照跑；整次运行照样失败，崩溃不会被藏起来
+runNote('test:webkit HEAD ' + head);
+const WK_LOG = path.join(LOG_DIR, 'webkit.log');
+const WK_WRAP = fileURLToPath(new URL('./webkit-log.sh', import.meta.url));
 // 信号交给 harness（记一行再退出）；Playwright 自己接的话只关浏览器、进程照跑
-const browser = await webkit.launch({ headless: true, handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false });
+const browser = await webkit.launch({
+  headless: true,
+  handleSIGINT: false,
+  handleSIGTERM: false,
+  handleSIGHUP: false,
+  executablePath: WK_WRAP,
+  env: Object.assign({}, process.env, { CINDER_WEBKIT_BIN: webkit.executablePath(), CINDER_WEBKIT_STDERR: WK_LOG, WEBKIT_DEBUG: 'Process,MemoryPressure', WEBKIT_DEBUG_OUTPUT: 'stderr' }),
+});
 const ctx = await browser.newContext(Object.assign({}, dev));
 const page = await ctx.newPage();
+// 每 2 秒记一次 WebProcess 的 RSS（这个 node 底下最大的那个），崩了的时候报崩前最后一次和峰值
+const rssMon = { last: null, peak: 0, peakStep: '' };
+setInterval(() => {
+  const r = webProcRssMB();
+  if (r == null) return;
+  rssMon.last = r;
+  if (r > rssMon.peak) (rssMon.peak = r), (rssMon.peakStep = stepName);
+}, 2000).unref();
+// crashes：这次运行里崩掉的所有页面（主页面和各步骤自己开的配置里的页面）；crash：主页面那一次（后面要用主页面的步骤因此不跑）
+const crashes = [];
+let crash = null;
+function watchCrash(p, who) {
+  p.on('crash', () => {
+    const c = { who, step: stepName, at: new Date().toISOString(), rss: rssMon.last, url: (() => { try { return p.url(); } catch (e) { return '?'; } })() };
+    crashes.push(c);
+    if (who === '主页面' && !crash) crash = c;
+    runNote('webkit ' + who + '崩了：' + JSON.stringify(c));
+  });
+}
+watchCrash(page, '主页面');
+// 步骤自己开的浏览器配置：里面的页面也看着（2026-12-06 圆角之后的一步里，新开配置的 WebProcess 自己崩过一次）
+{
+  const nc = browser.newContext.bind(browser);
+  browser.newContext = async (...a) => {
+    const c = await nc(...a);
+    c.on('page', (p) => watchCrash(p, '这一步自己开的页面'));
+    return c;
+  };
+}
+function crashReport(c) {
+  let tail = [];
+  try {
+    tail = readFileSync(WK_LOG, 'utf8').split('\n').filter((l) => /WPEWebKit:(Process|MemoryPressure):|webkit (pid|exit)|crash|signal|abort|segfault|assert/i.test(l) && !/canTerminateAuxiliaryProcess/.test(l)).slice(-6);
+  } catch (e) {}
+  return 'CRASH WebProcess 崩了（' + c.who + '）：在「' + c.step.slice(0, 60) + '」' + c.at.slice(11, 19) + 'Z，' + c.url.replace(/^https?:\/\/[^/]+/, '') + '；主页面 WebProcess 崩前 RSS ' + c.rss + ' MB，本次峰值 ' + rssMon.peak + ' MB（「' + rssMon.peakStep.slice(0, 30) + '」）；WebKit 日志 ' + path.relative(process.cwd(), WK_LOG) + (tail.length ? ' 最后几行：\n     ' + tail.map((l) => l.replace(/^.*?\[WPEWebKit/, '[WPEWebKit').slice(0, 260)).join('\n     ') : '（没有 WebKit 的终止记录）');
+}
 const errors = [];
 page.on('pageerror', (e) => errors.push('pageerror: ' + (e.stack || e.message)));
 page.on('console', (m) => {
@@ -91,20 +143,37 @@ const touch = (type, s, dx, dy) =>
   }, [type, s, dx, dy]);
 
 // WEBKIT_ONLY=<名字里的一段>：只跑名字里有这段的步骤（自己开浏览器配置的那几步能单独跑，比如「可见区（rot-safe）」）
+// own = true：这一步自己开浏览器配置、不用上面那个 page（主页面崩了它照样跑）
 const ONLY = process.env.WEBKIT_ONLY || '';
-async function step(name, fn) {
+let stepName = '准备', skipped = 0;
+async function step(name, fn, { own = false } = {}) {
   if (ONLY && !name.includes(ONLY)) return;
   diagStep('webkit：' + name);
+  stepName = name;
+  // 主页面崩了（webkit-crash）：后面要用它的步骤不跑，记成失败（不是通过）；自己开配置的步骤照跑
+  if (crash && !own) {
+    failed++;
+    skipped++;
+    console.log('SKIP ' + name.slice(0, 60) + ' — 主页面在「' + crash.step.slice(0, 40) + '」崩了（见上面的 CRASH），这一步要用它，记为失败');
+    return;
+  }
   const t0 = Date.now();
+  const n0 = crashes.length;
   try {
     const info = await fn();
-    await page.waitForTimeout(50);
+    // 不用 page.waitForTimeout：主页面崩了以后它会抛错，连带自己开配置的步骤一起失败
+    await new Promise((r) => setTimeout(r, 50));
     if (errors.length) throw new Error('页面报错：' + errors.splice(0).join(' | '));
     passed++;
     console.log('ok   ' + name + (info ? ' — ' + info : '') + '  (' + (Date.now() - t0) + 'ms)');
   } catch (e) {
     failed++;
     console.log('FAIL ' + name + ' — ' + String(e && e.message ? e.message : e).split('\n').slice(0, 4).join(' / ') + (errors.length ? ' ｜页面报错：' + errors.splice(0).join(' | ').slice(0, 500) : ''));
+  }
+  // 这一步里主页面崩了：等 WebKit 把终止原因写进日志，再报 CRASH（哪一步、崩前 WebProcess 的内存、WebKit 自己记的终止原因）
+  if (crashes.length > n0) {
+    await new Promise((r) => setTimeout(r, 1500));
+    for (const c of crashes.slice(n0)) console.log(crashReport(c));
   }
 }
 
@@ -624,6 +693,43 @@ function webProcRssMB() {
     return null;
   }
 }
+// WebProcess 里卷积节点的后台线程数（WebKit 的 ConvolverNode 每个声道一条，线程名 "convolution background thread"，Linux 上只留后 15 个字符）。
+// 看的是这个 node 底下 RSS 最大的那个 WebProcess；不是 Linux 就返回 null（webkit-crash）
+function webProcConvThreads() {
+  try {
+    const kids = {};
+    for (const d of readdirSync('/proc')) {
+      if (!/^\d+$/.test(d)) continue;
+      try {
+        const st = readFileSync('/proc/' + d + '/stat', 'utf8');
+        const pp = +st.slice(st.lastIndexOf(')') + 2).split(' ')[1];
+        (kids[pp] || (kids[pp] = [])).push(+d);
+      } catch (e) {}
+    }
+    let best = null, bestRss = 0;
+    const stack = [process.pid];
+    while (stack.length) {
+      for (const k of kids[stack.pop()] || []) {
+        stack.push(k);
+        try {
+          if (!/WebProcess/.test(readFileSync('/proc/' + k + '/cmdline', 'utf8'))) continue;
+          const rss = +(readFileSync('/proc/' + k + '/status', 'utf8').match(/^VmRSS:\s+(\d+)/m) || [0, 0])[1];
+          if (rss > bestRss) (bestRss = rss), (best = k);
+        } catch (e) {}
+      }
+    }
+    if (!best) return null;
+    let n = 0;
+    for (const t of readdirSync('/proc/' + best + '/task')) {
+      try {
+        if (/ckground thread$/.test(readFileSync('/proc/' + best + '/task/' + t + '/comm', 'utf8').trim())) n++;
+      } catch (e) {}
+    }
+    return n;
+  } catch (e) {
+    return null;
+  }
+}
 // 换区卡顿（mem-hunt）：一次贴图上传（texImage2D / texSubImage2D）超过 100 ms 就算卡。这里软件渲染一帧本来就 0.5–1 秒，没法按「长任务」判断，只量上传；
 // 原来每次进烬渊，深渊底那张画布贴图一次传 0.8–0.9 秒（WebKit 的画布 → GL 拷贝），现在传像素
 const UPLOAD_MAX_MS = 100;
@@ -814,6 +920,66 @@ await step('M2：iPhone 没有震动接口，设置里不显示「震动」；�
   assert(!r.can && !rows.includes('震动') && rows.includes('按钮大小') && rows.includes('左手模式'), '没有震动接口时不该显示震动：' + JSON.stringify({ r, rows }));
   assert(a.tip && a.lp === 'on' && b.tip && b.lp === 'stuck', '长按区域卡片应出详情、松手留着：' + JSON.stringify({ a, b }));
   return 'vibrate ' + r.vib + '，设置 ' + rows.length + ' 项（无震动）；长按详情留着';
+});
+
+// ---------- 卸载放音频（webkit-crash）：WebKit 重载时不回收还在放声音的 AudioContext，js/audio.js 在 pagehide 里自己放掉整张音频图 ----------
+await step('卸载放音频（webkit-crash）：高 / 低画质各重载一次——重载后卷积的后台线程不留在 WebProcess 里，pagehide 时写的存档完好（标记的通货、等级、职业、区域、画质）；音频图放掉以后页面又显示时，下一次点按重建声音、音乐接着放', async () => {
+  const titleReady = () => until(() => window.G && G.ui && G.ui.titleOn && G.ui.titleOn() && document.getElementById('title').classList.contains('ready'), null, 120000);
+  // 点一下标题画面的空白处（左上角下面一点，避开圆角和按钮）建好声音
+  const wake = async () => {
+    if (await ev(() => G.audio.running())) return;
+    await page.touchscreen.tap(24, Math.round(dev.viewport.height * 0.55));
+    await until(() => G.audio.running(), null, 20000);
+  };
+  const out = [];
+  const orig = await ev(() => { const k = Object.keys(G.save.cur)[0]; return { k, v: G.save.cur[k], q: G.save.opts.quality }; });
+  for (const q of ['high', 'low']) {
+    if (await ev(() => G.ui.titleOn && G.ui.titleOn())) await wake();
+    const b = await ev((q) => {
+      // 和设置里换画质一样记进存档，只是不自己存：要靠 pagehide 那一次写进去
+      G.save.opts.quality = q;
+      G.world.setQuality(q);
+      const k = Object.keys(G.save.cur)[0];
+      G.save.cur[k] = 9000 + (q === 'high' ? 11 : 22);
+      return { k, v: G.save.cur[k], level: G.save.level, cls: G.save.cls, zone: G.save.lastZone, q: G.world.quality(), audio: G.audio.ctx() ? G.audio.ctx().state : null };
+    }, q);
+    await page.waitForTimeout(300);
+    const th0 = webProcConvThreads();
+    await page.reload();
+    await titleReady();
+    await page.waitForTimeout(500);
+    const th1 = webProcConvThreads();
+    const a = await ev((k) => ({ v: G.save.cur[k], level: G.save.level, cls: G.save.cls, zone: G.save.lastZone, q: G.save.opts.quality === G.world.quality() ? G.world.quality() : 'opts ' + G.save.opts.quality + ' / world ' + G.world.quality() }), b.k);
+    assert(b.audio === 'running', '重载前声音应在放：' + JSON.stringify(b));
+    assert(a.v === b.v && a.level === b.level && a.cls === b.cls && a.zone === b.zone && a.q === b.q, q + '：pagehide 写的存档不完整：' + JSON.stringify({ b, a }));
+    if (th0 != null) assert(th0 >= 2 && th1 === 0, q + '：重载后卷积的后台线程还留在 WebProcess 里（音频图没放掉）：前 ' + th0 + ' 条 → 后 ' + th1 + ' 条');
+    out.push(q + ' 存档 ' + b.k + '=' + a.v + '、卷积线程 ' + th0 + ' → ' + th1);
+  }
+  // 放掉以后页面又显示（往返缓存的边角情况，用 G.audio.release() 模拟）：下一次点按重建一套，音乐接着放
+  await wake();
+  await until(() => { const r = G.musicRec.state(); return r.owns && r.playing; }, null, 60000);
+  const r0 = await ev(() => {
+    window.__acOld = G.audio.ctx();
+    G.audio.release();
+    return { st: window.__acOld.state };
+  });
+  await page.waitForTimeout(400);
+  const mid = await ev(() => ({ old: __acOld.state, running: G.audio.running() }));
+  await page.touchscreen.tap(24, Math.round(dev.viewport.height * 0.55));
+  await until(() => G.audio.running() && G.audio.ctx() !== __acOld, null, 20000);
+  await until(() => { const r = G.musicRec.state(); return r.owns && r.playing && Object.values(r.tracks).some((t) => t.playing); }, null, 60000);
+  const r1 = await ev(() => ({ same: G.audio.ctx() === __acOld, st: G.audio.ctx().state, old: __acOld.state, music: G.music.state().started, rec: G.musicRec.state().cur }));
+  // 通货和画质设置放回原样（后面的步骤照旧）
+  await ev((o) => {
+    delete window.__acOld;
+    G.save.cur[o.k] = o.v;
+    G.save.opts.quality = o.q;
+    G.world.setQuality(o.q);
+    G.persist();
+  }, orig);
+  assert(mid.old === 'closed' && !mid.running, 'release 以后旧的 context 应已关掉：' + JSON.stringify({ r0, mid }));
+  assert(!r1.same && r1.st === 'running' && r1.music, '放掉以后点一下应重建声音：' + JSON.stringify(r1));
+  return out.join('；') + '；放掉后重建：新 context ' + r1.st + '，录制音乐 ' + r1.rec + ' 接着放';
 });
 
 // ---------- 竖着拿 iPhone：「横屏开始」→ 旋转横屏（iPhone 没有 screen.orientation.lock），在转过的画面里新游戏、走、打、开背包 ----------
@@ -1013,7 +1179,7 @@ await step('iPhone 圆角：四角各一块半径 47 px 的遮罩，标题、职
   } finally {
     await c2.close();
   }
-});
+}, { own: true });
 
 // UI-R B4b：用户的玩法是主屏幕 App、锁着自动旋转横着拿，游戏一直在旋转横屏里（用户截图 notes/user-feedback/iphone-rotated-title-2026-11-24.png）。
 // iOS 主屏幕 App（状态栏 black-translucent）里网页从屏幕最顶上画起，innerHeight 却少算了状态栏那一截：这里照这个样子模拟（navigator.standalone、screen 是整块屏幕、innerHeight 少 59 px）
@@ -1129,7 +1295,7 @@ await step('旋转横屏 · 主屏幕 App（UI-R B4b）：iPhone 393×852 / 430�
   }
   assert(!bad.length, bad.length + ' 处不合格：' + bad.slice(0, 6).join(' ｜ '));
   return out.join(' / ') + '：画面盖满屏幕、标题 / HUD / 背包都过，方向记得住';
-});
+}, { own: true });
 
 // rot-safe（2026-11-25）：用户在真机（iPhone 17 Pro 主屏幕 App、旋转横屏）上截到的是画面右边一条约 62 px 的黑边，小地图、主线追踪条、主攻键摆进黑边里被裁掉
 // （notes/user-feedback/iphone-rotated-hud-clip-2026-11-25.png）。设备模型见 test/devices.mjs：布局视口比屏幕少状态栏，网页只画到文档盒子的底边。
@@ -1209,7 +1375,7 @@ await step('旋转横屏 · 主屏幕 App · 可见区（rot-safe）：iPhone 17
   }
   assert(!bad.length, bad.length + ' 处不合格：' + bad.slice(0, 6).join(' ｜ '));
   return out.join('，') + '；HUD 都在可见区里，设备信息点得开';
-});
+}, { own: true });
 
 // minimap-v2：旋转横屏的主屏幕 App 里，小地图框缩到 110 px，图标不跟着缩（1 个图标像素 = 1 个 CSS 像素、和图集逐像素对得上）、整个在框里；
 // 按住小地图上的图标 0.42 秒以上，框左边写出它是什么，松手就没了
@@ -1338,7 +1504,7 @@ await step('小地图图标 · 旋转横屏（minimap-v2）：iPhone 17 Pro 402�
   } finally {
     await c.close();
   }
-});
+}, { own: true });
 
 // combo-ui（2026-11-29）：用户报告「移动端普通攻击连段的显示被技能按钮挡住了」——旋转横屏的主屏幕 App 里，普攻键（右键格，触屏的 s1）的连段小格
 // 原来画在格子上方 17 px，正好在斜上方那颗技能键（s2）底下。这一步在 a16319b 上不过
@@ -1453,13 +1619,13 @@ await step('连段指示不被按钮挡住（combo-ui）：iPhone 17 Pro 402×87
   }
   assert(!bad.length, bad.length + ' 处不合格：' + bad.slice(0, 6).join(' ｜ '));
   return out.join('，') + '；交叠 0、没被盖住';
-});
+}, { own: true });
 // combo-ui：用户报告择印面板「看不全，下面还有内容」「能下滑看到，但是不应该需要下滑」。这一步在 a16319b 上不过（印这一排要滚、卡片底超出可见区）
 await step('择印面板一屏放下、不用滚（combo-ui）：iPhone 17 Pro 402×874 旋转横屏 cw / ccw、横屏 844×390 / 734×338，轮回 1–3 各取文字最多的那张卡——印这一排和面板都不用滚，每张卡的词缀、加成、危险度条、烛芯、可掉都在卡片框里、卡片整个在可见区里，字 ≥ 11 px、没有省略号', async () => {
   assert(sealOut.length || sealBad.length, '上一步没量到择印面板（WEBKIT_ONLY 只跑这一步时要连上一步一起跑：WEBKIT_ONLY=combo-ui）');
   assert(!sealBad.length, sealBad.length + ' 处不合格：' + sealBad.slice(0, 6).join(' ｜ '));
   return '轮回 3：' + sealOut.join('；');
-});
+}, { own: true });
 
 // msg-layout（2026-11-29）：用户报告「现在类似 背包满了 这类信息的 ui 跟其他 ui 重叠了」（旋转横屏的主屏幕 App）。手机上拾取记录钉在 +108，渊印局里区域名下面多一排小签，
 // 第一行（「背包满了」）压在小签上；升级 toast 在画面中间压连击计数、玩家、首领条；首领条出来时提示卡固定挪到 +112，压首领条下沿。
@@ -1541,7 +1707,7 @@ await step('提示不压 HUD（msg-layout）：iPhone 17 Pro 402×874 旋转横�
   }
   assert(!bad.length, bad.length + ' 处不合格：' + bad.slice(0, 6).join(' ｜ '));
   return out.join('，') + '；交叠 0';
-});
+}, { own: true });
 
 // rot-safe2（2026-11-25）：rot-safe 上线后真机（be309c4）还是不对：3D 画布只画到竖着的屏幕 y 812，下面一条暗边，叠加层上的小地图被切，
 // 主攻键、主线追踪条却画过了 812（notes/user-feedback/iphone-rotated-after-rotsafe-2026-11-25.png；设备信息：窗口 402×874、可视区 874、clientHeight 812）。
@@ -1667,8 +1833,9 @@ await step('旋转横屏 · 主屏幕 App · 画布铺满、HUD 到屏幕底减�
   }
   assert(!bad.length, bad.length + ' 处不合格：' + bad.slice(0, 6).join(' ｜ '));
   return out.join('，') + '；HUD 在 屏幕 − 底部横条 以内，画面测试开得了、标题画面和游戏里七条都画到屏幕底、刷新就关' + lateInfo;
-});
+}, { own: true });
 
-await browser.close();
-console.log('\ntest:webkit ' + (failed ? '失败 ' + failed + ' 项，' : '') + '通过 ' + passed + ' 项');
-process.exit(failed ? 1 : 0);
+await browser.close().catch(() => {});
+for (const c of crashes) console.log('\nWebProcess 崩了（' + c.who + '）：在「' + c.step.slice(0, 60) + '」' + (c === crash ? '，后面 ' + skipped + ' 步因此没跑（记为失败）' : '') + '；WebKit 日志 ' + path.relative(process.cwd(), WK_LOG));
+console.log('\ntest:webkit ' + (failed ? '失败 ' + failed + ' 项，' : '') + '通过 ' + passed + ' 项' + ' · WebProcess RSS 峰值 ' + rssMon.peak + ' MB（「' + rssMon.peakStep.slice(0, 30) + '」）');
+process.exit(failed || crashes.length ? 1 : 0);

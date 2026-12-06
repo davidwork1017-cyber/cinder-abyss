@@ -8,6 +8,8 @@
 //
 // 给下一位（环境音 / 音乐）用的接口，都挂在 G.audio 上：
 //   G.audio.onStart(cb)     AudioContext 第一次建好（首次按键 / 点击）后调 cb(ctx)；已经建好就立刻调。没有 WebAudio 就永远不调
+//                           页面卸载时放掉过音频图、页面却又显示了，下一次手势重建 context 时再调一次（传新的 ctx）
+//   G.audio.release()       放掉整张音频图（停源、断开、放缓冲、close）；浏览器发的 pagehide（不进往返缓存）时自动调，测试用它模拟
 //   G.audio.ctx()           实时的 AudioContext（还没建 / 建不了是 null）
 //   G.audio.bus(name)       'sfx' | 'ui' | 'amb' | 'music' 的输入 GainNode（音量设置已经乘在总线上，接上去就行）；没建好是 null
 //   G.audio.reverb()        共用混响的输入（想多送一点混响就再接一路过去）
@@ -139,6 +141,7 @@
     }
     g.master = master;
     g.rvIn = rvIn;
+    g.conv = conv;
     g.lim = lim;
     g.noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
     const ch = g.noise.getChannelData(0);
@@ -174,18 +177,21 @@
   let live = null; // 实时那一套
   let ac = null; // 当前正在往里排声音的 context（实时的，或离线渲染时的那个）
   let gr = null;
-  const starters = [];
+  const starters = []; // onStart 的回调：一直留着，卸载后又显示、重建 context 时再调一遍（webkit-crash）
 
   function audioInit() {
     try {
-      if (live) {
+      if (live && !live.released) {
         // iOS 切后台回来是 'interrupted'（桌面只有 suspended / running / closed 三种，和原来一样）
         if (live.ac.state !== 'running' && live.ac.state !== 'closed') live.ac.resume();
         return;
       }
+      // 页面卸载时放掉过音频图（releaseAll），页面却又显示了（往返缓存的边角情况）：下一次手势重建一套，onStart 的回调再调一遍
+      live = null;
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
       const c = new AC();
+      trackNodes(c);
       live = buildGraph(c, sfxRand);
       applyTo(live, G.save && G.save.opts, null);
       ac = c;
@@ -196,7 +202,7 @@
       gr = null;
       return;
     }
-    for (const f of starters.splice(0)) {
+    for (const f of starters.slice()) {
       try {
         f(live.ac);
       } catch (e) {
@@ -206,6 +212,63 @@
   }
   window.addEventListener('pointerdown', audioInit, true);
   window.addEventListener('keydown', audioInit, true);
+
+  // 页面卸载时放掉整张音频图（webkit-crash，2026-12-05）。WebKit（这台机器上 Playwright 的 WPE 实测）重载页面时不回收还在放声音的 AudioContext：
+  // 它、接在上面的节点和缓冲（音乐、混响的脉冲响应）、卷积的后台线程都留在同一个 WebProcess 里，每重载一次 +26 MB、+2 个线程，重载 100 次到 3.5 GB。
+  // 只 close() 没用；先把还在放的源停掉、断开，源和卷积的缓冲放掉，再 close()，就回到不放声音的页面的水平（裸页实测 25.9 → 1.2 MB / 次，线程不再涨）。
+  // 只记实时 context 上建的源和卷积（离线渲染不记），用弱引用，放完的自然被回收；只在真卸载（浏览器发的 pagehide，且不进往返缓存）时做
+  const nodeRefs = [];
+  let pruneAt = 512;
+  function trackNodes(c) {
+    if (typeof WeakRef !== 'function') return;
+    for (const k of ['createBufferSource', 'createOscillator', 'createConstantSource', 'createConvolver']) {
+      const f = c[k];
+      if (typeof f !== 'function') continue;
+      c[k] = function () {
+        const n = f.apply(this, arguments);
+        if (nodeRefs.length > pruneAt) {
+          // 放完、被回收的去掉；还活着的多时把门槛翻倍，免得每建一个都扫一遍
+          let j = 0;
+          for (const w of nodeRefs) if (w.deref()) nodeRefs[j++] = w;
+          nodeRefs.length = j;
+          pruneAt = Math.max(512, j * 2);
+        }
+        nodeRefs.push(new WeakRef(n));
+        return n;
+      };
+    }
+  }
+  function releaseAll() {
+    if (!live || live.released) return;
+    for (const w of nodeRefs.splice(0)) {
+      const n = w.deref();
+      if (!n) continue;
+      try {
+        if (n.stop) n.stop(0);
+      } catch (e) {
+        /* 没开始或已经停了 */
+      }
+      try {
+        n.disconnect();
+      } catch (e) {}
+      try {
+        if ('buffer' in n) n.buffer = null;
+      } catch (e) {}
+    }
+    // 混响的卷积节点：JS 这边没人拿着它时弱引用会落空，这里直接放掉它的脉冲响应（卷积的后台线程跟着结束）
+    try {
+      live.conv.disconnect();
+      live.conv.buffer = null;
+    } catch (e) {}
+    try {
+      if (live.ac.state !== 'closed') live.ac.close();
+    } catch (e) {}
+    live.released = true;
+  }
+  // 测试里自己发的 pagehide（isTrusted 为 false，页面并不卸载）不算
+  window.addEventListener('pagehide', (e) => {
+    if (e.isTrusted && !e.persisted) releaseAll();
+  });
 
   // ============================================================
   // 声部和各层
@@ -1154,9 +1217,11 @@
     vol,
     names: () => Object.keys(SFX),
     onStart(cb) {
-      if (live) cb(live.ac);
-      else starters.push(cb);
+      starters.push(cb);
+      if (live && !live.released) cb(live.ac);
     },
+    // 页面卸载时放掉整张音频图（浏览器发的 pagehide 自动做）；测试用它模拟「放掉以后页面又显示」，下一次手势重建
+    release: () => releaseAll(),
     apply() {
       if (live) applyTo(live, G.save && G.save.opts, live.ac.currentTime);
       if (G.music) G.music.refresh(); // 音乐 / 环境音：静音或音量为 0 时整个停掉（js/score.js）

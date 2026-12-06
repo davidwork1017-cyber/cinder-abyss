@@ -1680,6 +1680,17 @@
     }
   }
   G.audio.onStart((ctx) => {
+    // called again with a new context after G.audio rebuilt its graph (page shown again after the unload release, webkit-crash):
+    // the old engine lives on the closed context, drop it and build a fresh one on the next refresh
+    if (M.ctx && M.ctx !== ctx) {
+      if (M.timer) clearInterval(M.timer);
+      M.timer = null;
+      M.active = false;
+      try {
+        if (M.eng) M.eng.pause();
+      } catch (e) {}
+      M.eng = null;
+    }
     M.ctx = ctx;
     M.seed = ((performance.now() * 1000) ^ Date.now()) >>> 0 || 1; // 每次会话不同；不取 Math.random
     M.mOut = ctx.createGain();
