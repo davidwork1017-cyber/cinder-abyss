@@ -996,7 +996,8 @@ await step('卸载放音频（webkit-crash）：高 / 低画质各重载一次�
     G.audio.release();
     return { st: window.__acOld.state };
   });
-  await page.waitForTimeout(400);
+  // close() 是异步的（Promise 落定时 state 才变 closed）：等它落定（最多 5 秒），不按固定 400 ms 读——机器忙时会读到还没关完的 running
+  await until(() => __acOld.state === 'closed', null, 5000).catch(() => {});
   const mid = await ev(() => ({ old: __acOld.state, running: G.audio.running() }));
   await page.touchscreen.tap(24, Math.round(dev.viewport.height * 0.55));
   await until(() => G.audio.running() && G.audio.ctx() !== __acOld, null, 20000);
