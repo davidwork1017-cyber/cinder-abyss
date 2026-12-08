@@ -26177,9 +26177,14 @@
     W.thinRing(x, z, R * 1.05, 0xffb24a, h, 0.38);
     const hi = qualId === 'high' && !old;
     if (hi) {
-      // vfx4（高画质）：落地那一下地面被照亮，之后焦痕里留一盏慢慢暗下去的余烬光
+      // vfx4（高画质）：落地那一下一团有边界的亮光（K2，0.25 秒，大小 1.7 R）、地面被照亮；
+      // 之后 1.6 秒是一口熔岩坑：坑里一盏慢慢暗下去的熔岩光、坑沿一圈从亮橙冷到暗红的熔岩环、裂纹（下面）
+      v4Bloom(x, 1.1, z, R * 1.7, 0xffb050, 2.2, 0.25);
       v4Timed(x, z, R * 1.5, h, 0.85, 0.55);
-      v4Timed(x, z, R * 0.8, 0xc4441c, 0.42, 2.6);
+      v4Timed(x, z, R * 0.95, 0xff6a24, 0.7, 1.8);
+      v4Bed(x, z, R * 0.55, R * 0.55, 0, 0xffa040, 0.55, 1.6);
+      vsBrush(VSH.ring, 2, 0, 0xffa040, 0x8c2a16, 0.45, 0.35, 0.5);
+      vsEmit(x, 0.08, z, 0, 0, 0, 1.6, R * 0.42);
     }
     // 看图后（需求方）：环上的火舌少一些、小一些（原来高画质 11 片，显得碎）
     vsBrush(VSH.tongue, 1, 0, 0xffc24a, 0xd2401c, 0.35, 0.6, 0.4, hi ? 1.6 : 0);
@@ -26517,6 +26522,7 @@
     g.mesh.scale.setScalar(ent.group.scale.x * ent.k);
     g.mesh.visible = g.wait <= 0;
   };
+  W.ghostsOn = () => ghosts.reduce((n, g) => n + (g.on && g.mesh.visible ? 1 : 0), 0); // 测试用：此刻画着的残影数（每个一次 draw）
   function updateGhosts(dt) {
     for (let i = 0; i < ghosts.length; i++) {
       const g = ghosts[i];
@@ -27835,7 +27841,7 @@
     PF_LIST.push(p);
   }
   // 下一个实例的 aFx（只对 fx 零件有用，写完一个就复位）：进度、种子（< 0 = 按槽位号取，同一颗投射物每帧都是同一个）、亮度、种类
-  let pfA = 0, pfS = -1, pfI = 1, pfW = 0;
+  let pfA = 0, pfS = -1, pfI = 1, pfW = 0, pfHasOver = false;
   function pfFx(a, s, i, w) {
     pfA = a; pfS = s; pfI = i; pfW = w;
   }
@@ -27926,6 +27932,16 @@
     vdInit();
     // vf-vfx2：形状批（新加的对象在 quiet 里建，不消耗全局随机数）
     G.vfx.quiet(() => pfPart('vShape', G.vfx.shapeGeo(renderer), G.vfx.shapeMat(), 400, 0, true));
+    // vfx4：同一套形状件的第二份，不做深度测试、画在最后（怪堆里也看得见的斩弧）。只有标了 ov 的件、出生后 0.15 秒内、高画质才进这份；
+    // 平时一件没有就不画（不多 draw）。同一个着色器（深度测试不进程序），不多编译
+    G.vfx.quiet(() => {
+      const base = G.vfx.shapeMat(), om = base.clone(); // shapeMat() 是同一个材质：克隆一份再关深度测试，统一变量还用同一组（uVfxHi / uTime / 形状贴图跟着走）
+      om.uniforms = base.uniforms;
+      om.depthTest = false;
+      om.depthWrite = false;
+      pfPart('vShapeOver', G.vfx.shapeGeo(renderer), om, 24, 7, true);
+      pfHasOver = true;
+    });
 
     // vf-vfx3：掉落物的地面细环 / 光柱 / 柱顶菱形（见 W.makeLoot、lootPfDraw）。实色、不受光、不进雾；光柱的明暗用顶点色画死（下暗、中段最亮、尖上收暗）
     G.vfx.quiet(() => {
@@ -29073,12 +29089,13 @@
   const vsG = new Float32Array(VS_N), vsDr = new Float32Array(VS_N), vsSw = new Float32Array(VS_N), vsHot = new Float32Array(VS_N), vsDk = new Float32Array(VS_N);
   const vsF = new Uint8Array(VS_N); // vf-vfx3：1 = 敌方招式的件（不随敌方预警圈压暗）
   const vsGl = new Float32Array(VS_N); // vfx4：伴随光晕的大小（件的几倍，0 = 不带）
+  const vsOv = new Uint8Array(VS_N); // vfx4：出生后前 0.15 秒画在怪物上面（关深度测试的那一份形状批，见 vShapeOver）
   let vsFoe = 0;
   let vsNext = 0, vsLive = 0, vsFrame = 0;
   const vb = { sh: 0, md: 0, cv: 0, a: [1, 1, 1], b: [1, 1, 1], hot: 0, dk: 0, sw: 1, gl: 0 };
   // gl（可选，vfx4）：这支笔发的件带一团伴随光晕，大小是件的 gl 倍（只在高画质画，见 vsGlow）
   function vsBrush(sh, md, cv, hexA, hexB, hot, dk, sw, gl) {
-    vb.sh = sh; vb.md = md; vb.cv = cv; vb.hot = hot || 0; vb.dk = dk || 0; vb.sw = sw === undefined ? 1 : sw; vb.gl = gl || 0;
+    vb.sh = sh; vb.md = md; vb.cv = cv; vb.hot = hot || 0; vb.dk = dk || 0; vb.sw = sw === undefined ? 1 : sw; vb.gl = gl || 0; vb.ov = 0;
     _c.set(hexA).convertSRGBToLinear();
     vb.a[0] = _c.r; vb.a[1] = _c.g; vb.a[2] = _c.b;
     _c.set(hexB === undefined ? hexA : hexB).convertSRGBToLinear();
@@ -29095,7 +29112,7 @@
     vsL[i] = vsM[i] = Math.max(0.02, life);
     vsSx[i] = sx; vsSy[i] = sy === undefined ? sx : sy;
     vsR[i] = rot || 0; vsW[i] = spin || 0; vsG[i] = grav || 0; vsDr[i] = drag || 0;
-    vsSw[i] = vb.sw; vsHot[i] = vb.hot; vsDk[i] = vb.dk; vsGl[i] = vb.gl;
+    vsSw[i] = vb.sw; vsHot[i] = vb.hot; vsDk[i] = vb.dk; vsGl[i] = vb.gl; vsOv[i] = vb.ov && pfHasOver ? 1 : 0;
     vsF[i] = vsFoe;
     for (let k = 0; k < 3; k++) {
       vsCA[j + k] = vb.a[k];
@@ -29110,9 +29127,10 @@
   }
   // 直接往形状批里写一个（用 _pm 作矩阵；只能在 updateProjFx 的 pfBegin / pfEnd 之间调）：每帧跟着人走的件（旋风斩的风刃、陨火的落影）
   // fade（可选，0..1）：挖洞渐隐的量，编码进形状号的小数部分（着色器里 floor 取形状号，小数 × 2.5 还原；封顶 0.99，不会把形状号进位）
+  let vsTgt = 'vShape';
   function vsNow(sh, r, g, b, hot, dk, prog, fade) {
     pfFx(prog || 0, hot || 0, dk || 0, fade > 0 ? sh + Math.min(0.99, fade) * 0.4 : sh);
-    pfPut('vShape', r, g, b);
+    pfPut(vsTgt, r, g, b);
   }
   // 大小曲线（cv 见上）在寿命进度 f 处：k 整体大小、kw 只管宽度、fd 挖洞渐隐量；
   // skip 是旧的「缩没」曲线算出来的大小倍数，仍按它跳过最后那一丁点，每帧画出的实例数（三角面数）和以前完全一样
@@ -29217,7 +29235,9 @@
       const c = f < vsSw[i] ? vsCA : vsCB;
       // vf-vfx3：玩家这边的件落在敌方预警圈里时压暗（×0.75、亮芯 ×0.4），预警圈的边和填充在交叠处仍然读得出来
       const dim = foeTeles.length && !vsF[i] && vsInFoeTele(x, z) ? 0.75 : 1;
+      if (vsOv[i] && vsM[i] - vsL[i] < 0.15 && v4Hi) vsTgt = 'vShapeOver';
       vsNow(vsSh[i], c[j] * dim, c[j + 1] * dim, c[j + 2] * dim, vsHot[i] * (f < vsSw[i] ? 1 : 0.3) * (dim < 1 ? 0.4 : 1), vsDk[i], f, fd);
+      vsTgt = 'vShape';
       if (vsGl[i] > 0 && v4Hi) vsGlow(x, y + (vsSh[i] === VSH.tongue && md < 2 ? sy * 0.42 : 0), z, Math.max(sx, sy) * vsGl[i], c[j] * dim, c[j + 1] * dim, c[j + 2] * dim, (1 - f) * (1 - f) * (dim < 1 ? 0.5 : 1), i);
     }
     if (!any) vsLive--;
@@ -29227,7 +29247,7 @@
   // 只是画面：不碰随机数（种子按槽位号取）、不碰模拟；关特效（fxMute）时件本身就不发，光也不发
   const V4_GLOW = 64, V4_LIGHT = 8;
   let v4Hi = false, v4GlowN = 0, v4LightN = 0;
-  const v4Max = { glow: 0, light: 0 };
+  const v4Max = { glow: 0, light: 0, bed: 0 };
   const v4Q = new Float32Array(V4_LIGHT * 7);
   let v4Qn = 0;
   function vsGlow(x, y, z, s, r, g, b, a, slot) {
@@ -29258,10 +29278,38 @@
     v4T[o] = x; v4T[o + 1] = z; v4T[o + 2] = r; v4T[o + 3] = _c.r; v4T[o + 4] = _c.g; v4T[o + 5] = _c.b; v4T[o + 6] = Math.min(1, a); v4T[o + 7] = 0; v4T[o + 8] = Math.max(0.05, dur);
   }
   W.v4Timed = v4Timed;
+  // 地面余烬带（K3 的定时长条）：贴地一条拉长的暖光（长 len、宽 wid、朝 ang），0.1 秒亮起来、dur 秒里慢慢暗下去。
+  // 燎地 / 陨火身后留 1–2 秒的余烬床用（浪本身的寿命归模拟管，这里只是画面）。环形 24 条，自带上限，不占上面 8 盏
+  const V4_BED = 24;
+  const v4B = new Float32Array(V4_BED * 11);
+  let v4Bn = 0, v4BedN = 0;
+  function v4Bed(x, z, len, wid, ang, hex, a, dur) {
+    if (qualId !== 'high' || fxMute || a < 0.02) return;
+    _c.set(hex).convertSRGBToLinear();
+    const o = v4Bn * 11;
+    v4Bn = (v4Bn + 1) % V4_BED;
+    v4B[o] = x; v4B[o + 1] = z; v4B[o + 2] = len; v4B[o + 3] = wid; v4B[o + 4] = ang;
+    v4B[o + 5] = _c.r; v4B[o + 6] = _c.g; v4B[o + 7] = _c.b; v4B[o + 8] = Math.min(1, a); v4B[o + 9] = 0; v4B[o + 10] = Math.max(0.05, dur);
+  }
+  W.v4Bed = v4Bed;
+  // 定时光晕（K2）：命中 / 落地那一下的一团有边界的亮光（大小 s、颜色 hex、亮度 a 可到 2.5），0.15 dur 亮起、之后按平方暗下去、略微胀大。
+  // 环形 8 团，和伴随光晕一起数 64 团的上限
+  const V4_BLOOM = 8;
+  const v4F = new Float32Array(V4_BLOOM * 10);
+  let v4Fn = 0;
+  function v4Bloom(x, y, z, sz, hex, a, dur) {
+    if (qualId !== 'high' || fxMute || a < 0.02) return;
+    _c.set(hex).convertSRGBToLinear();
+    const o = v4Fn * 10;
+    v4Fn = (v4Fn + 1) % V4_BLOOM;
+    v4F[o] = x; v4F[o + 1] = y; v4F[o + 2] = z; v4F[o + 3] = sz; v4F[o + 4] = _c.r; v4F[o + 5] = _c.g; v4F[o + 6] = _c.b; v4F[o + 7] = Math.min(2.5, a); v4F[o + 8] = 0; v4F[o + 9] = Math.max(0.05, dur);
+  }
+  W.v4Bloom = v4Bloom;
+  const _v4q = new T.Quaternion(), _v4up = new T.Vector3(0, 1, 0);
   // 测试 / 调试：这一帧画了几团光晕、几盏地面光，以及上次清零以来的最大值
   W.vfx4Info = function (reset) {
-    const o = { hi: v4Hi, glow: v4GlowN, light: v4LightN, glowMax: v4Max.glow, lightMax: v4Max.light, glowCap: V4_GLOW, lightCap: V4_LIGHT };
-    if (reset) v4Max.glow = v4Max.light = 0;
+    const o = { hi: v4Hi, glow: v4GlowN, light: v4LightN, glowMax: v4Max.glow, lightMax: v4Max.light, glowCap: V4_GLOW, lightCap: V4_LIGHT, bed: v4BedN, bedMax: v4Max.bed, bedCap: V4_BED };
+    if (reset) v4Max.glow = v4Max.light = v4Max.bed = 0;
     return o;
   };
   // ----- vf-vfx3：敌方招式的命中（首领 / 精英 / 小怪的预警圈落下、砸地、落石……），按元素的形状语言画进形状批（不新增 draw）。
@@ -30473,7 +30521,29 @@
     v4GlowN = 0;
     v4Hi = qualId === 'high';
     v4LightN = 0;
+    v4BedN = 0;
+    if (v4Hi) {
+      for (let q = 0; q < V4_BLOOM; q++) {
+        const o = q * 10;
+        if (v4F[o + 8] >= v4F[o + 9]) continue;
+        const k = v4F[o + 8] / v4F[o + 9];
+        v4F[o + 8] += v4Dt;
+        const env = k < 0.15 ? 0.35 + (0.65 * k) / 0.15 : Math.pow(1 - (k - 0.15) / 0.85, 2);
+        vsGlow(v4F[o], v4F[o + 1], v4F[o + 2], v4F[o + 3] * (0.75 + 0.35 * k), v4F[o + 4], v4F[o + 5], v4F[o + 6], v4F[o + 7] * env, 40 + q);
+      }
+    }
     if (vdMesh && v4Hi) {
+      for (let q = 0; q < V4_BED; q++) {
+        const o = q * 11;
+        if (v4B[o + 9] >= v4B[o + 10]) continue;
+        const k = v4B[o + 9] / v4B[o + 10];
+        v4B[o + 9] += v4Dt;
+        const env = Math.min(1, k * 10) * Math.pow(1 - k, 1.3);
+        _v4q.setFromAxisAngle(_v4up, v4B[o + 4]);
+        _pm.compose(_pv.set(v4B[o], 0.046 + (q % 6) * 0.0015, v4B[o + 1]), _v4q, _ps.set(v4B[o + 3], 1, v4B[o + 2]));
+        cmbPut(v4B[o + 5], v4B[o + 6], v4B[o + 7], 0, (q * 0.754877) % 1, v4B[o + 8] * env, 14);
+        v4BedN++;
+      }
       for (let q = 0; q < V4_LIGHT; q++) {
         const o = q * 9;
         if (v4T[o + 7] >= v4T[o + 8]) continue;
@@ -30493,6 +30563,7 @@
       }
     }
     if (v4LightN > v4Max.light) v4Max.light = v4LightN;
+    if (v4BedN > v4Max.bed) v4Max.bed = v4BedN;
     v4Qn = 0;
   }
   W.vDecal = function (kind, x, z, r, dur, hex, o) {
@@ -30611,14 +30682,24 @@
     const dx = 0.2159, dy = -0.9175, dz = 0.3238;
     vsGlow(p.x, p.y, p.z, 3.0, m.lr, m.lg * 0.75, m.lb * 0.55, 1, i);
     vsGlow(p.x - dx * 1.6, p.y - dy * 1.6, p.z - dz * 1.6, 3.6, m.lr * 0.8, m.lg * 0.5, m.lb * 0.35, 0.7, i + 5);
+    // 身后一道烟：每 0.06 秒一团暗烟序列帧，留在经过的地方慢慢胀开、往上飘（拖出一条烟道）
+    m.lsm = (m.lsm || 0) + dt;
+    if (m.lsm >= 0.06) {
+      m.lsm = 0;
+      W.fxFlip(VFB.smoke, p.x - dx * 1.4 + vr(-0.2, 0.2), p.y - dy * 1.4, p.z - dz * 1.4 + vr(-0.2, 0.2), vr(1.0, 1.4), vr(0.8, 1.1), 0x3a302a, { vy: 0.4, up: 0.3, grow: 1.9 });
+    }
     m.lk = (m.lk || 0) + dt;
     if (m.lk < 0.028) return;
     m.lk = 0;
-    vsBrush(VSH.tongue, 0, 3, 0xffb24a, 0xc4441c, 0.4, 0.5, 0.4, 1.5);
-    for (let j = 0; j < 2; j++) {
-      const v = vr(3, 5.5);
-      vsEmit(p.x + vr(-0.3, 0.3), p.y + vr(-0.2, 0.3), p.z + vr(-0.3, 0.3), -dx * v + vr(-0.6, 0.6), -dy * v, -dz * v + vr(-0.6, 0.6), vr(0.2, 0.3), vr(0.4, 0.55), vr(1.0, 1.4), 0, 0, 0, 3);
+    // 火尾：剥落的火舌更大、留得更久，拖成一条火道；再甩出几颗拉长的火星
+    vsBrush(VSH.tongue, 0, 3, 0xffb24a, 0xc4441c, 0.4, 0.5, 0.4, 1.4);
+    for (let j = 0; j < 3; j++) {
+      const v = vr(1.5, 3.5);
+      vsEmit(p.x + vr(-0.35, 0.35), p.y + vr(-0.2, 0.4), p.z + vr(-0.35, 0.35), -dx * v + vr(-0.6, 0.6), -dy * v, -dz * v + vr(-0.6, 0.6), vr(0.3, 0.42), vr(0.55, 0.8), vr(1.3, 1.9), 0, 0, 0, 3);
     }
+    vsBrush(VSH.bar, 0, 0, 0xffd37a, 0xe8702a, 0.5, 0.3, 0.45);
+    const v = vr(2, 4);
+    vsEmit(p.x, p.y, p.z, -dx * v + vr(-1.2, 1.2), -dy * v, -dz * v + vr(-1.2, 1.2), vr(0.3, 0.45), 0.05, 0.22, 0, 0, 3, 1);
   }
   function meteorFlames(dt) {
     for (let i = 0; i < meteors.length; i++) {
@@ -30757,6 +30838,8 @@
     vdT.fill(0);
     vdD.fill(0);
     v4T.fill(0);
+    v4B.fill(0);
+    v4F.fill(0);
     v4Qn = 0;
     vdLive = 0;
     cmbN = 0;
@@ -36741,26 +36824,28 @@
       pfPut('glow', 0.6, 0.22, 0.05);
     }
   }
-  // vfx4（高画质）的浪头：三排火舌（前排高 1.3 倍，后两排矮、往后错开），前排每根带一团伴随光晕，脚下一盏跟着走的地面光（读成一道火浪，不是一条线）。
+  // vfx4（高画质）的浪头：一堵火墙。三排火舌（前排 1.0–1.7 米高、0.46–0.6 米宽，后两排矮、往后错开），前排每根带一团伴随光晕、
+  // 整道墙一团大光晕罩着，脚下一盏跟着走的地面光（半径 = 浪宽 + 1.4 米）。火舌是不透明的形状件，墙只在浪头那一截，
+  // 浪头扫过怪的那一下挡住它，之后身后只剩矮的余烬（见 waveDrawAI / scorchStep）。
   // 只是画面：位置 / 时机和中、低画质同一套（浪的状态），不取随机数
   function swCrestHi(w, t, fx, fz) {
     const sn = w.sn, cs = w.cs, H = w.half, hk0 = Math.min(1.4, H / 1.1), hc = Math.min(1, 1.1 / H);
     for (let row = 0; row < 3; row++) {
-      const m = Math.max(4, Math.round((9 * H) / 1.1)) - row;
+      const m = Math.max(5, Math.round((11 * H) / 1.1)) - row * 2;
       for (let i = 0; i < m; i++) {
-        const f = m > 1 ? i / (m - 1) - 0.5 : 0, ff = f * 2, lat = ff * H * (1 - row * 0.1), edge = 1 - Math.abs(ff) * 0.2;
-        const fl = 0.78 + 0.22 * Math.sin(t * 23 + i * 2.7 + row * 1.3 + w.id), h = (row ? 0.5 - row * 0.08 : (0.6 + 0.45 * edge)) * fl * hc;
-        const back = ff * ff * H * 0.8 + 0.1 + row * 0.32, x = fx + cs * lat - sn * back, z = fz - sn * lat - cs * back, wd = (row ? 0.24 : 0.32 + 0.1 * edge) * hk0;
+        const f = m > 1 ? i / (m - 1) - 0.5 : 0, ff = f * 2, lat = ff * H * (1.05 - row * 0.12), edge = 1 - Math.abs(ff) * 0.3;
+        const fl = 0.8 + 0.2 * Math.sin(t * 21 + i * 2.7 + row * 1.3 + w.id), h = (row ? 0.95 - row * 0.2 : 1.0 + 0.7 * edge) * fl * hc;
+        const back = ff * ff * H * 0.7 + 0.1 + row * 0.36, x = fx + cs * lat - sn * back, z = fz - sn * lat - cs * back, wd = (row ? 0.4 - row * 0.05 : 0.46 + 0.14 * edge) * hk0;
         mFlame(x, 0.02 + h * 0.42, z, wd, h);
-        const hex = row === 2 ? 0xc4441c : row ? 0xe8702a : i % 2 ? 0xe8702a : 0xf6a443;
+        const hex = row === 2 ? 0xc4441c : row ? 0xe8702a : i % 2 ? 0xf07a24 : 0xf59a2c; // 火墙本体：饱和的橙黄（不往白混）
         d2bLin(hex, 1);
-        vsNow(VSH.tongue, _dc.r, _dc.g, _dc.b, row ? 0.35 : 0.7, 0.45, 0.3);
-        if (row === 0 && i % 2 === 0) vsGlow(x, 0.02 + h * 0.5, z, Math.max(wd, h) * 1.8, _dc.r, _dc.g, _dc.b, 0.55, i + w.id * 7); // 隔一根一团、压暗：前排的怪不被光糊住
+        vsNow(VSH.tongue, _dc.r, _dc.g, _dc.b, row ? 0.25 : Math.abs(ff) < 0.15 ? 0.6 : 0.3, 0.42, 0.3); // 近白的亮芯只给中间一两根（≤ 0.6 米）
+        if (row === 0 && i % 2 === 0) vsGlow(x, 0.02 + h * 0.55, z, Math.max(wd * 2.2, h * 1.5), _dc.r, _dc.g * 0.62, _dc.b * 0.3, 0.75, i + w.id * 7); // 光晕压成深橙：叠起来也不发白
       }
     }
-    mBill(fx - sn * 0.3, 0.45, fz - cs * 0.3, H * 1.7);
-    pfPut('glow', 0.4, 0.14, 0.03);
-    v4Light(fx - sn * 0.5, fz - cs * 0.5, H * 1.9 + 0.6, 0xff8a3a, 0.45);
+    mBill(fx - sn * 0.35, 0.8, fz - cs * 0.35, H * 2.6 + 1.2);
+    pfPut('glow', 0.34, 0.09, 0.012);
+    v4Light(fx - sn * 0.4, fz - cs * 0.4, H + 1.4, 0xff8a3a, 0.75);
   }
   // AI 件版的浪（形状批是槽位布局时；退回合并几何体时画上面的折线熔缝）：
   //   熔缝：一米一段的 fissure 首尾接着铺（每段朝下一个折点、长度按两点的距离拉），浪头扫过那一下从地里顶出来；岩沿一直是暗玄武岩色，
@@ -36833,17 +36918,17 @@
         }
       }
       // vfx4（高画质）：浪头身后 0.55 秒里缝两边烧着一排慢慢矮下去的火苗（各带光晕），刚裂开的那一截地面被照亮
-      if (v4Hi && age >= 0 && age < 0.55) {
-        const fk = 1 - age / 0.55, al = Math.min(sEnd, s0 + L * 0.5);
+      if (v4Hi && age >= 0 && age < 1.0) {
+        // vfx4：浪头身后 1 秒里缝两边各一排慢慢矮下去的火苗（0.7 米起、越往后越矮越暗），前 0.5 秒带光晕
+        const fk = 1 - age, al = Math.min(sEnd, s0 + L * 0.5);
         for (const sg of [-1, 1]) {
-          const fl = 0.8 + 0.2 * Math.sin(t * 19 + k * 1.7 + sg), h = (0.14 + 0.42 * fk * fk) * fl, lat = o + sg * (0.1 + 0.18 * swHash(sd + k * 6.1 + sg)) * hk0;
+          const fl = 0.8 + 0.2 * Math.sin(t * 19 + k * 1.7 + sg), h = (0.12 + 0.6 * fk * fk) * fl, lat = o + sg * (0.14 + 0.22 * swHash(sd + k * 6.1 + sg)) * hk0;
           const qx = w.x0 + sn * (al + sg * 0.2) + cs * lat, qz = w.z0 + cs * (al + sg * 0.2) - sn * lat;
-          mFlame(qx, 0.02 + h * 0.42, qz, (0.14 + 0.08 * fk) * hk0, h);
-          d2bLin(age < 0.2 ? 0xf6a443 : age < 0.38 ? 0xe8702a : 0xc4441c, 1);
-          vsNow(VSH.tongue, _dc.r, _dc.g, _dc.b, 0.3 * fk, 0.45, 0.3, age > 0.4 ? (age - 0.4) * 6 : 0);
-          vsGlow(qx, 0.02 + h * 0.5, qz, Math.max(0.5, h * 2.2), _dc.r, _dc.g, _dc.b, fk * 0.6, k * 2 + (sg > 0 ? 1 : 0));
+          mFlame(qx, 0.02 + h * 0.42, qz, (0.16 + 0.14 * fk) * hk0, h);
+          d2bLin(age < 0.25 ? 0xf6a443 : age < 0.55 ? 0xe8702a : 0xc4441c, 1);
+          vsNow(VSH.tongue, _dc.r, _dc.g, _dc.b, 0.3 * fk, 0.45, 0.3, age > 0.75 ? (age - 0.75) * 4 : 0);
+          if (age < 0.5) vsGlow(qx, 0.02 + h * 0.5, qz, Math.max(0.6, h * 2.2), _dc.r, _dc.g, _dc.b, (1 - age * 2) * 0.7, k * 2 + (sg > 0 ? 1 : 0));
         }
-        if (age > 0.12 && age < 0.4 && k % 2 === 0) v4Light((px + x1) / 2, (pz + z1) / 2, 1.5 * hk0, 0xe8702a, 0.5 * (1 - age / 0.4));
       }
       // 浪头刚过的那一小截（0.12 秒内）缝里冒一点矮火苗，再往后只有冷下去的缝和火星（不是一排沿着整条缝的火）
       if (!lo && !v4Hi && age < 0.12 && age >= 0) {
@@ -36894,6 +36979,12 @@
   W.shadeFx = function (ox, oz, x, z) {
     if (qualId !== 'high' || !PF.vShape) return;
     const dx = x - ox, dz = z - oz, d = Math.hypot(dx, dz);
+    // 一路 3–4 个暗紫的残影（玩家此刻的姿势，加色的轮廓光），离起点越近越淡，0.4 秒里淡掉
+    const ent = G.player && G.player.ent;
+    if (ent && d > 0.5) {
+      const n = d > 2.2 ? 4 : 3, face = Math.atan2(dx, dz);
+      for (let i = 0; i < n; i++) W.afterimage(ent, ox + (dx * i) / n, oz + (dz * i) / n, 0x7a58e8, 0.75 + (0.35 * i) / (n - 1), 0.4, 0, face);
+    }
     vsBrush(VSH.tongue, 1, 3, 0x34306a, 0x16142c, 0, 0.7, 0.45, 1.5);
     for (let i = 0; i < 4; i++) {
       const a = (i / 4) * TAU + vr(-0.3, 0.3), r = vr(0.15, 0.35);
@@ -36914,10 +37005,14 @@
   W.shadeCut = function (px, pz, cx, cz, ang, R, alt) {
     if (qualId !== 'high' || !PF.vShape) return;
     const reach = Math.hypot(cx - px, cz - pz) + R * 0.6, sg = alt ? 1 : -1;
-    vsBrush(VSH.crescent, 2, 3, 0x2a2858, 0x14122a, 0, 0.6, 1);
-    vsEmit(px, 0.9, pz, 0, 0, 0, 0.24, reach, reach * 0.94, ang - sg * 0.6, sg * 5);
-    vsBrush(VSH.crescent, 2, 3, 0xaab4ff, 0x4a44a0, 0.6, 0.55, 0.4, 0);
-    vsEmit(px, 0.95, pz, 0, 0, 0, 0.2, reach, reach * 0.92, ang - sg * 0.35, sg * 6);
+    // 斩弧：比原来宽 1.2 倍（弧的粗细跟着放大），冷蓝（不往白混，亮芯只在弧刃），带一圈冷光；后面一道更大的暗影弧
+    // 怪堆里：两道弧出生后 0.15 秒画在怪物上面（vShapeOver），暗影弧垫在亮弧后面，压在浅色的怪身上也分得开
+    vsBrush(VSH.crescent, 2, 3, 0x1e1c44, 0x14122a, 0, 0.6, 1);
+    vb.ov = 1;
+    vsEmit(px, 0.9, pz, 0, 0, 0, 0.26, reach * 1.4, reach * 1.32, ang - sg * 0.6, sg * 5);
+    vsBrush(VSH.crescent, 2, 3, 0x7f8cf0, 0x3e3890, 0.35, 0.5, 0.45, 0.35);
+    vb.ov = 1;
+    vsEmit(px, 0.95, pz, 0, 0, 0, 0.22, reach * 1.3, reach * 1.22, ang - sg * 0.35, sg * 6);
     const lx = Math.cos(ang), lz = -Math.sin(ang);
     vsBrush(VSH.bar, 4, 3, 0xc8d0ff, 0x6f7cff, 0.6, 0.4, 0.4, 1.8);
     for (const q of [1, -1]) vsEmit(cx - lx * 0.55 * q, 1.0 - 0.45, cz - lz * 0.55 * q, lx * 1.1 * q, 0.9, lz * 1.1 * q, 0.14, 0.08);
@@ -36947,10 +37042,18 @@
         vsEmit(x + cs * lat, 0.2, z - sn * lat, cs * vr(-1, 1) + sn * 1.5, v, -sn * vr(-1, 1) + cs * 1.5, vr(0.3, 0.5), 0.045, 0.16, 0, 0, 9, 1);
       }
       if (qualId === 'high') {
-        // vfx4（高画质）：一颗慢慢往上飘的余烬（带光晕），在浪身后飘一会儿再灭
+        // vfx4（高画质）：一颗慢慢往上飘的余烬（带光晕）；浪推过的地面留一张 1.6 秒的余烬床：
+        // 一条贴地的暖光（每米一条，宽 = 浪宽）+ 几粒平躺在地上、从亮橙冷到暗红的炭火
+        const hk0 = Math.min(1.4, H / 1.1);
         vsBrush(VSH.bar, 0, 0, 0xffb24a, 0xc4441c, 0.35, 0.3, 0.45, 3.2);
         const lat = vr(-0.8, 0.8) * H;
         vsEmit(x + cs * lat, vr(0.2, 0.5), z - sn * lat, vr(-0.4, 0.4), vr(0.8, 1.6), vr(-0.4, 0.4), vr(0.8, 1.2), 0.05, 0.12, 0, 0, -0.3, 0.8);
+        if (k % 2 === 0) v4Bed(x - sn * 0.25, z - cs * 0.25, 1.0, H * 1.1 + 0.4, w.ang, 0xff7a2a, 0.5, 1.6);
+        vsBrush(VSH.bar, 2, 0, 0xffa040, 0x7a2412, 0.4, 0.3, 0.55);
+        for (let j = 0; j < 3; j++) {
+          const lj = vr(-0.85, 0.85) * H * 0.9, sj = vr(-0.25, 0.25);
+          vsEmit(x + cs * lj + sn * sj, 0.07, z - sn * lj + cs * sj, 0, 0, 0, vr(1.2, 1.9), vr(0.07, 0.11) * hk0, vr(0.14, 0.26) * hk0, vr(0, TAU));
+        }
       }
       if (k % (lo ? 4 : 2) === 0) {
         const sg = k % 4 < 2 ? 1 : -1, v = vr(1.5, 2.6);

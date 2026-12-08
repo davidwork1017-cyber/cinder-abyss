@@ -13156,7 +13156,7 @@ async function mainBody() {
     return 'draw 高 ' + r.high.d0 + '→' + r.high.d1 + ' / ' + r.high.d2 + '→' + r.high.d3 + '，低 ' + r.low.d0 + '→' + r.low.d1 + ' / ' + r.low.d2 + '→' + r.low.d3 + '，齐爆斩痕 ' + r.high.ash + '，Math.random 取数全 0';
   });
 
-  await step('vfx4 原型（vfx-audit）：高画质的伴随光晕 / 地面光每帧有上限（64 团 / 8 盏），一大群同时炸开也不超；中、低画质一团光晕、一盏地面光都不画，影步连斩的新件一件不发、draw 不多；这些特效一次 Math.random 都不取', async () => {
+  await step('vfx4 原型（vfx-audit）：高画质的伴随光晕 / 地面光 / 余烬带每帧有上限（64 团 / 8 盏 / 24 条），一大群同时炸开也不超；中、低画质一团光晕、一盏地面光、一条余烬带都不画，影步连斩的新件和残影一件不发、draw 不多；高画质只多光晕、斩弧上层各一次和影步的残影；这些特效一次 Math.random 都不取', async () => {
     const r = await ev(() => {
       const W = G.world, P = G.player, R = W.renderer, out = {}, q0 = W.quality();
       G.clearEnemies();
@@ -13182,12 +13182,15 @@ async function mainBody() {
           for (let i = 0; i < 12; i++) {
             W.scorchErupt(P.x - 8 + (i % 4) * 5, P.z + 7 + ((i / 4) | 0) * 3, 3);
             W.shadeCut(P.x - 6 + i, P.z - 7, P.x - 5 + i, P.z - 7, 0, 1.6, i % 2 === 0);
+            W.v4Bloom(P.x - 6 + i, 1, P.z + 3, 3, 0xffb050, 2, 0.4);
           }
+          for (let i = 0; i < 30; i++) W.v4Bed(P.x - 8 + i * 0.6, P.z + 2, 1, 2.5, 0.3, 0xff7a2a, 0.8, 1.2);
         });
         for (let k = 0; k < 6; k++) G.debug.step(0.03);
         o.d1 = draws();
+        o.ghosts = W.ghostsOn();
         const v = W.vfx4Info();
-        Object.assign(o, { hi: v.hi, uHi: G.vfx.U.uVfxHi.value, glowMax: v.glowMax, lightMax: v.lightMax, glowCap: v.glowCap, lightCap: v.lightCap });
+        Object.assign(o, { hi: v.hi, uHi: G.vfx.U.uVfxHi.value, glowMax: v.glowMax, lightMax: v.lightMax, glowCap: v.glowCap, lightCap: v.lightCap, bedMax: v.bedMax, bedCap: v.bedCap });
         W.clearFx();
         out[q] = o;
       }
@@ -13196,11 +13199,11 @@ async function mainBody() {
       return out;
     });
     const H = r.high, M = r.mid, L = r.low;
-    assert(H.hi && H.uHi === 1 && H.glowCap === 64 && H.lightCap === 8 && H.glowMax === 64 && H.lightMax === 8 && H.shadeN > 0, '高画质：光晕 / 地面光应该画满到上限、不超（64 / 8），影步连斩应该发件：' + JSON.stringify(r));
-    assert([M, L].every((o) => !o.hi && o.uHi === 0 && o.glowMax === 0 && o.lightMax === 0 && o.shadeN === 0), '中、低画质不该画光晕 / 地面光，影步连斩不该多发件：' + JSON.stringify(r));
-    assert(M.d1 <= M.d0 && L.d1 <= L.d0 && H.d1 <= H.d0 + 1, '中、低画质不该多 draw，高画质最多多光晕那一次：' + JSON.stringify(r));
+    assert(H.hi && H.uHi === 1 && H.glowCap === 64 && H.lightCap === 8 && H.bedCap === 24 && H.glowMax === 64 && H.lightMax === 8 && H.bedMax === 24 && H.shadeN > 0 && H.ghosts >= 3 && H.ghosts <= 6, '高画质：光晕 / 地面光 / 余烬带应该画满到上限、不超（64 / 8 / 24），影步连斩应该发件、留 3–6 个残影：' + JSON.stringify(r));
+    assert([M, L].every((o) => !o.hi && o.uHi === 0 && o.glowMax === 0 && o.lightMax === 0 && o.bedMax === 0 && o.shadeN === 0 && o.ghosts === 0), '中、低画质不该画光晕 / 地面光 / 余烬带，影步连斩不该多发件、不留残影：' + JSON.stringify(r));
+    assert(M.d1 <= M.d0 && L.d1 <= L.d0 && H.d1 <= H.d0 + 2 + H.ghosts, '中、低画质不该多 draw，高画质最多多光晕那一次 + 斩弧上层那一次 + 每个残影一次：' + JSON.stringify(r));
     assert([H, M, L].every((o) => o.shade === 0 && o.crowd === 0), '这些特效不该取 Math.random（画面随机数是 G.vr）：' + JSON.stringify(r));
-    return '光晕 / 地面光 高 ' + H.glowMax + ' / ' + H.lightMax + '（上限 ' + H.glowCap + ' / ' + H.lightCap + '），中 ' + M.glowMax + ' / ' + M.lightMax + '，低 ' + L.glowMax + ' / ' + L.lightMax + '；draw 高 ' + H.d0 + '→' + H.d1 + ' / 中 ' + M.d0 + '→' + M.d1 + ' / 低 ' + L.d0 + '→' + L.d1 + '；影步新件 高 ' + H.shadeN;
+    return '光晕 / 地面光 / 余烬带 高 ' + H.glowMax + ' / ' + H.lightMax + ' / ' + H.bedMax + '（上限 ' + H.glowCap + ' / ' + H.lightCap + ' / ' + H.bedCap + '），残影 ' + H.ghosts + '，中 ' + M.glowMax + ' / ' + M.lightMax + '，低 ' + L.glowMax + ' / ' + L.lightMax + '；draw 高 ' + H.d0 + '→' + H.d1 + ' / 中 ' + M.d0 + '→' + M.d1 + ' / 低 ' + L.d0 + '→' + L.d1 + '；影步新件 高 ' + H.shadeN;
   });
 
   await step('特效三期第 3 部分（vf-vfx3）：区域氛围——霜骨沼泽 / 雷鸣遗迹 / 烬渊深处 / 坠星裂谷 / 余烛殿各有一个氛围 Points（高画质画、低画质不画）；设置「环境特效」新存档和老存档都默认开，关掉后不画、也不撒全局粒子', async () => {
