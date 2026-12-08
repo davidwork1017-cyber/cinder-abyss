@@ -1105,6 +1105,7 @@ const FUNC_BLOCKS = [
       await lootWarmStep(); // 掉落模型都在启动预热里建好（列车 2）
       await labSteps(); // 设置 → 实验：像素画面 / 开放式荒原（style-pixel / map-open）
       await itemLevelSteps(); // 装备等级（item-level）
+      await ultSteps(); // 职业被动 / 角色技（ult-slice）
       await langSteps(); // 界面语言（lang-en 第 1 列火车，docs/i18n.md）
     },
   },
@@ -29375,6 +29376,390 @@ async function langSteps() {
 // 列车 2：webkit 内存一步（三圈后几何体数不比第一圈多 3 个以上）偶尔不过——追猎弓 / 冰弓 / 符文弓 / 提灯的掉落模型不在启动预热里，
 // 第一次掉落时才烘焙、从此一直留着，第几圈第一次掉到就在第几圈多出来。现在 warmEntities 把每一种掉落模型都建好画过一帧
 // 装备等级（item-level）：需要等级 = 物品等级 − 5（1–60 级）。自己开一个浏览器，从干净的存档开始
+// ---------------------------------------------------------------- 职业被动 / 角色技（ult-slice）
+// 每步一个新浏览器读一份烬卫存档（G.newClassSave('guard')，等级按步骤给）。伤害比例都在「随机数固定 0.5」下量（不暴击、取中间值），
+// 结束时还原 Math.random
+async function ultSteps() {
+  const fresh = async () => {
+    if (browser) await browser.close().catch(() => {});
+    ({ browser, page, errors } = await launch({ width: 1280, height: 800 }));
+    await install();
+    await ev(ULTDEF);
+  };
+  const loadRaw = (lvl, mut) =>
+    ev(([lvl, code]) => {
+      localStorage.clear();
+      const raw = JSON.parse(JSON.stringify(G.newClassSave('guard')));
+      raw.level = lvl;
+      raw.xp = 0;
+      // eslint-disable-next-line no-eval
+      if (code) (0, eval)('(' + code + ')')(raw);
+      localStorage.setItem('cinder-abyss-save-v1', JSON.stringify(raw));
+      G.loadSave();
+      G.holdSave(true);
+      G.computeStats();
+      T.hintsSeen();
+      return G.save.level;
+    }, [lvl, mut ? mut.toString() : null]);
+  // 页面里的小工具
+  const ULTDEF = () => {
+    const P = G.player;
+    window.U = {
+      arena(mode) {
+        G.debug.hold(true);
+        T.arena();
+        G.debug.god(true);
+        T.tp(P.x, P.z);
+        P.face = 0;
+        T.aim(P.x, P.z + 5);
+        G.setCutinMode(mode || 'off');
+        G.state.stats.ults = G.state.stats.ultFin = 0;
+      },
+      mob(k, dx, dz, o) {
+        const e = G.spawnMob(k, P.x + dx, P.z + dz, G.save.level, Object.assign({ awake: false }, o || {}));
+        e.speed = 0;
+        e.speedBase = 0;
+        return e;
+      },
+      run(sec) {
+        for (let i = 0, n = Math.round(sec * 60); i < n; i++) G.tick(1 / 60);
+      },
+      fix() {
+        if (!U.rnd) U.rnd = Math.random;
+        Math.random = () => 0.5;
+      },
+      unfix() {
+        if (U.rnd) Math.random = U.rnd;
+        U.rnd = null;
+      },
+      // 放一次焚心断：等它打完、演出结束，再等 burn 秒让火圈烧完
+      cast(burn) {
+        G.save.ult = 100;
+        T.aim(P.x, P.z + 5);
+        G.press('KeyV');
+        let n = 0;
+        G.tick(1 / 60);
+        const started = !!P.ult;
+        while ((P.ult || G.cutin.on()) && n++ < 900) G.tick(1 / 60);
+        U.run(burn === undefined ? 3.2 : burn);
+        return started;
+      },
+      // 按住右键打到第 k 下为止，记每一下打在 e 身上的伤害和削掉的架势
+      combo(e, k) {
+        const out = [];
+        let hp = e.hp, po = e.poise;
+        P.cds = {};
+        G.input.mouse.b[2] = true;
+        for (let i = 0; i < 400 && out.length < k; i++) {
+          T.aim(e.x, e.z);
+          G.tick(1 / 60);
+          if (e.hp < hp - 1e-6) {
+            out.push({ d: hp - e.hp, p: po - e.poise });
+            hp = e.hp;
+          }
+          po = e.poise;
+        }
+        G.input.mouse.b[2] = false;
+        U.run(1.6); // 停手，连招回到第一段
+        return out;
+      },
+    };
+  };
+  await fresh();
+
+  await step('职业被动·解锁与存档：没有职业的存档没有被动、量表和 ult 键，技能栏右边的圆钮不显示；烬卫 1 级只有承灰、4 级加破甲、9 级加焚心断（圆钮从「9 级」变成烬魄环）；存档里的 ult 只在 9 级以上留着（5 级的丢掉、12 级的原样，老存档没有这个键从 0 开始）；升到 4 / 9 级弹大字提示', async () => {
+    const r0 = await ev(() => { G.computeStats(); const st = G.ultState(); return { cls: G.save.cls || null, on: st.on, ashOn: st.ashOn, key: 'ult' in G.save, hud: document.getElementById('ult').classList.contains('on') }; });
+    assert(!r0.cls && !r0.on && !r0.ashOn && !r0.key && !r0.hud, '没有职业的存档不该有职业被动 / 烬魄：' + JSON.stringify(r0));
+    const lv = {};
+    for (const L of [1, 4, 9]) {
+      await loadRaw(L);
+      lv[L] = await ev(() => {
+        G.tick(1 / 60);
+        G.ui.update();
+        const st = G.ultState(), u = document.getElementById('ult');
+        return { ids: G.clsPassives('guard').map((p) => p.id).join(), on: st.on, ashOn: st.ashOn, ult: G.save.ult, hud: u.classList.contains('on'), locked: u.classList.contains('locked'), num: u.querySelector('.u-num').textContent };
+      });
+    }
+    assert(lv[1].ids === 'ash' && !lv[1].on && lv[1].ashOn && lv[1].ult === undefined && lv[1].hud && lv[1].locked && lv[1].num === '9 级', '1 级烬卫：' + JSON.stringify(lv[1]));
+    assert(lv[4].ids === 'ash,pierce' && !lv[4].on && lv[4].locked, '4 级烬卫：' + JSON.stringify(lv[4]));
+    assert(lv[9].ids === 'ash,pierce,ult' && lv[9].on && lv[9].ult === 0 && !lv[9].locked && lv[9].num === '0', '9 级烬卫：' + JSON.stringify(lv[9]));
+    await loadRaw(12, (raw) => { raw.ult = 73; });
+    const keep = await ev(() => G.save.ult);
+    await loadRaw(5, (raw) => { raw.ult = 73; });
+    const drop = await ev(() => ({ key: 'ult' in G.save, json: JSON.stringify(G.save).indexOf('"ult"') >= 0 }));
+    await loadRaw(12, (raw) => { delete raw.ult; });
+    const old = await ev(() => G.save.ult);
+    assert(keep === 73 && !drop.key && !drop.json && old === 0, '存档里的烬魄：12 级应留 73（' + keep + '）、5 级应丢掉（' + JSON.stringify(drop) + '）、老存档从 0 开始（' + old + '）');
+    await loadRaw(3);
+    const t4 = await ev(() => { G.gainXp(G.xpNeed(3) + 1); const b = document.getElementById('big-toast'); return { lv: G.save.level, txt: b ? b.textContent : '' }; });
+    await loadRaw(8);
+    const t9 = await ev(() => { G.gainXp(G.xpNeed(8) + 1); const b = document.getElementById('big-toast'); return { lv: G.save.level, txt: b ? b.textContent : '' }; });
+    assert(t4.lv === 4 && /职业被动解锁/.test(t4.txt) && /破甲/.test(t4.txt), '升到 4 级应提示破甲：' + JSON.stringify(t4));
+    assert(t9.lv === 9 && /角色技解锁/.test(t9.txt) && /焚心断/.test(t9.txt) && /V/.test(t9.txt), '升到 9 级应提示焚心断：' + JSON.stringify(t9));
+    return '无职业：无；1 / 4 / 9 级：' + lv[1].ids + ' / ' + lv[4].ids + ' / ' + lv[9].ids + '；存档 73 / 丢 / 0';
+  });
+
+  await step('职业被动·承灰 / 破甲：挨 3 下以后连招终结技伤害 ×1.36、前两段不变，打出后余火清空；8 秒不挨打余火清空；破绽中（处决不了）的敌人第一下普攻就算终结技（吃余火、清空余火）；4 级起终结技削架势 ×1.4（3 级不变）', async () => {
+    await loadRaw(12);
+    const r = await ev(() => {
+      U.arena();
+      U.fix();
+      try {
+        const P = G.player;
+        const e = U.mob('brute', 0, 2.2);
+        e.hp = e.maxHp = 1e7;
+        const a = U.combo(e, 3);
+        G.debug.god(false);
+        for (let i = 0; i < 3; i++) { P.iframe = 0; G.hurtPlayer(3, 'phys'); }
+        G.debug.god(true);
+        const n3 = G.ultState().ash;
+        const b = U.combo(e, 3);
+        const n0 = G.ultState().ash;
+        G.debug.god(false);
+        P.iframe = 0;
+        G.hurtPlayer(3, 'phys');
+        G.debug.god(true);
+        const n1 = G.ultState().ash;
+        U.run(8.3);
+        const nDecay = G.ultState().ash;
+        // 破甲：破绽中的精英，第一下普攻
+        G.clearEnemies();
+        const el = U.mob('brute', 0, 2.2, { elite: true });
+        el.hp = el.maxHp = 1e7;
+        G.breakEnemy(el);
+        el.execLock = true;
+        el.executed = true; // 近战键贴身按到破绽中的敌人会直接处决；标成处决过，留在破绽里量普攻
+        const c0 = U.combo(el, 1);
+        G.debug.god(false);
+        for (let i = 0; i < 2; i++) { P.iframe = 0; G.hurtPlayer(3, 'phys'); }
+        G.debug.god(true);
+        const c2 = U.combo(el, 1);
+        const nBrk = G.ultState().ash;
+        return { a: a.map((h) => Math.round(h.d)), b: b.map((h) => Math.round(h.d)), n3, n0, n1, nDecay, c0: c0[0] && c0[0].d, c2: c2[0] && c2[0].d, nBrk };
+      } finally {
+        U.unfix();
+      }
+    });
+    const k = r.b[2] / r.a[2], k1 = r.b[0] / r.a[0], kb = r.c2 / r.c0;
+    assert(r.a.length === 3 && r.b.length === 3 && r.n3 === 3 && Math.abs(k - 1.36) < 0.02 && Math.abs(k1 - 1) < 0.01 && r.n0 === 0, '承灰：挨 3 下终结技 ×1.36、前段不变、打出清空：' + JSON.stringify(r) + ' k=' + k.toFixed(3));
+    assert(r.n1 === 1 && r.nDecay === 0, '承灰：8 秒不挨打应清空：' + JSON.stringify(r));
+    assert(Math.abs(kb - 1.24) < 0.02 && r.nBrk === 0, '破甲：破绽中的敌人第一下普攻算终结技（×1.24、清空余火）：' + JSON.stringify(r) + ' k=' + kb.toFixed(3));
+    // 削架势：同一把 3 级刃，3 级（没有破甲）和 4 级（有）各打一套
+    const po = {};
+    for (const L of [3, 4]) {
+      await loadRaw(L);
+      po[L] = await ev(() => {
+        U.arena();
+        U.fix();
+        try {
+          G.save.equip.weapon = T.stdBlade(3);
+          G.computeStats();
+          const el = U.mob('brute', 0, 2.2, { elite: true });
+          el.hp = el.maxHp = 1e7;
+          el.poise = el.poiseMax = 1e6;
+          return U.combo(el, 3).map((h) => h.p);
+        } finally {
+          U.unfix();
+        }
+      });
+    }
+    const kp = po[4][2] / po[3][2], kp1 = po[4][0] / po[3][0];
+    assert(Math.abs(kp - 1.4) < 0.02 && Math.abs(kp1 - 1) < 0.01, '破甲：终结技削架势 ×1.4、前段不变：' + JSON.stringify(po));
+    return '终结技 ×' + k.toFixed(3) + '（前段 ×' + k1.toFixed(3) + '）；破绽第一下 ×' + kb.toFixed(3) + '；削架势 ×' + kp.toFixed(3);
+  });
+
+  await step('焚心断·伤害：烬魄满按 V，一个敌人吃到约 20 秒普攻的伤害（G.ultTotal 的 0.9–1.1）、量表清零；打完 3 秒内不攒烬魄、过了冷静期照常攒；首领一次最多掉 12% 生命，剩 15% 的首领不会被一下打死；精英破绽中放变成终式：打完直接处决、返还 30 点；换区最多带 50 点', async () => {
+    await loadRaw(12);
+    const r = await ev(() => {
+      U.arena('off');
+      U.fix();
+      try {
+        const P = G.player;
+        const e = U.mob('brute', 0, 3);
+        e.hp = e.maxHp = 1e7;
+        const tot = G.ultTotal();
+        const started = U.cast(0);
+        const lock0 = G.ultState().lock;
+        U.run(3.2);
+        const dealt = e.maxHp - e.hp;
+        const v0 = G.save.ult;
+        // 冷静期已过（打完 3.2 秒）：换一只正常血量的再打几下，应攒上
+        G.clearEnemies();
+        const e2 = U.mob('brute', 0, 2.2);
+        const hits = U.combo(e2, 3).length;
+        const v1 = G.save.ult;
+        // 首领
+        G.clearEnemies();
+        T.tp(P.x, P.z);
+        const bk = Object.keys(G.BOSSES)[0];
+        const b = G.spawnBoss(bk, P.x, P.z + 3.5, G.save.level);
+        b.awake = false;
+        b.speed = b.speedBase = 0;
+        b.hp = b.maxHp = 6000; // 这把刃一次约 1350，6000 血的首领会被封顶在 12%
+        b.poise = b.poiseMax = 1e9; // 不让它被削出破绽（那样第二下就成了终式，要处决）
+        U.cast();
+        const bossK = (b.maxHp - b.hp) / b.maxHp;
+        b.hp = b.maxHp * 0.15;
+        U.cast();
+        const boss2 = { dead: b.dead, k: b.hp / b.maxHp };
+        // 终式
+        for (let i = 0; i < 300 && P.exec; i++) G.tick(1 / 60);
+        G.clearEnemies();
+        T.tp(P.x, P.z);
+        G.state.stats.ultFin = 0;
+        const el = U.mob('brute', 0, 3.2, { elite: true });
+        G.breakEnemy(el);
+        el.execLock = true;
+        U.cast(0);
+        const fin = { fin: G.state.stats.ultFin, v: G.save.ult, exec: !!P.exec || el.dead };
+        U.run(2);
+        fin.dead = el.dead;
+        // 换区
+        G.save.ult = 90;
+        G.enterZone(0, 1);
+        const carry = G.save.ult;
+        G.save.ult = 30;
+        G.enterZone(0, 1);
+        const carry2 = G.save.ult;
+        return { started, tot: Math.round(tot), dealt: Math.round(dealt), k: dealt / tot, v0, lock0: +lock0.toFixed(2), hits, v1: +v1.toFixed(2), bossK: +bossK.toFixed(4), boss2, fin, carry, carry2 };
+      } finally {
+        U.unfix();
+      }
+    });
+    assert(r.started && r.k > 0.9 && r.k < 1.1 && r.v0 === 0, '焚心断：一个敌人约吃 G.ultTotal（0.9–1.1）、量表清零：' + JSON.stringify(r));
+    assert(r.lock0 > 2.9 && r.hits === 3 && r.v1 > 0, '冷静期：打完 3 秒，过后照常攒：' + JSON.stringify(r));
+    assert(r.bossK > 0.05 && r.bossK <= 0.1201 && !r.boss2.dead && r.boss2.k >= 0.0299, '首领：一次最多 12%、剩 15% 不会被打死：' + JSON.stringify(r));
+    assert(r.fin.fin === 1 && r.fin.v === 30 && r.fin.exec && r.fin.dead, '终式：处决、返还 30：' + JSON.stringify(r));
+    assert(r.carry === 50 && r.carry2 === 30, '换区最多带 50：' + JSON.stringify(r));
+    return '一个敌人 ' + r.dealt + ' / ' + r.tot + '（×' + r.k.toFixed(3) + '）；首领 ' + (r.bossK * 100).toFixed(1) + '%，剩 15% 时打到 ' + (r.boss2.k * 100).toFixed(1) + '%；终式返还 ' + r.fin.v + '；换区 90→' + r.carry;
+  });
+
+  await step('焚心断·演出三档：关 / 完整 / 简短 / 关 各打一遍同一场（固定随机数），模拟推进 4 秒后的局面和取随机数次数逐位一样；完整定格约 1.8 秒（≤ 2.5）、简短 0.45 秒、关不定格；演出结束后镜头近裁剪面、朝向、HUD 都复原', async () => {
+    await loadRaw(12);
+    const out = [];
+    for (const mode of ['off', 'full', 'short', 'off']) {
+      out.push(await ev((mode) => {
+        const P = G.player, S = G.state, W = G.world;
+        U.arena(mode);
+        G.clearEnemies();
+        T.tp(P.x, P.z);
+        P.face = 0;
+        P.life = P.maxLife;
+        P.mana = P.maxMana;
+        const base = Math.random;
+        let seed = 12345, calls = 0;
+        Math.random = function () { calls++; seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; return seed / 4294967296; };
+        try {
+          const es = [U.mob('brute', 0.4, 4, { elite: true, awake: true }), U.mob('husk', -2, 4.5, { awake: true }), U.mob('husk', 2.2, 5, { awake: true }), U.mob('spitter', -1, 7, { awake: true })];
+          for (const e of es) { e.hp = e.maxHp = e.maxHp * 20; e.speed = e.speedBase = 3; }
+          const q0 = W.camera.quaternion.toArray().map((v) => +v.toFixed(6)).join();
+          G.save.ult = 100;
+          T.aim(P.x, P.z + 5);
+          G.press('KeyV');
+          const t0 = S.time;
+          let frozen = 0, maxCut = 0, n = 0;
+          while (S.time - t0 < 4 && n++ < 1200) {
+            const tb = S.time;
+            G.tick(1 / 60);
+            if (S.time === tb) frozen++;
+            if (G.cutin.on()) maxCut = Math.max(maxCut, G.cutin.time());
+          }
+          const f = (v) => (typeof v === 'number' ? (Number.isFinite(v) ? v.toFixed(4) : String(v)) : v === undefined || v === null ? '-' : String(v));
+          const parts = ['P:' + [P.x, P.z, P.face, P.life, P.mana, G.save.ult].map(f).join(',')];
+          for (const e of S.enemies) parts.push('E:' + e.type + ':' + [e.x, e.z, e.ang, e.hp, e.dead ? 1 : 0, e.state, e.stateT, e.poise, e.brokenT].map(f).join(','));
+          const str = parts.join('|') + '|R:' + calls;
+          let h = 2166136261;
+          for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619);
+          const q1 = W.camera.quaternion.toArray().map((v) => +v.toFixed(6)).join();
+          return { mode, hash: (h >>> 0).toString(16), calls, frozen, maxCut: +maxCut.toFixed(2), ults: S.stats.ults, near: W.camera.near, camOk: q0 === q1, html: document.documentElement.classList.contains('cutin-on'), layer: !!document.querySelector('#cutin.on') };
+        } finally {
+          Math.random = base;
+        }
+      }, mode));
+    }
+    const [a, full, short, a2] = out;
+    assert(a.hash === a2.hash, '同一档打两遍应一样（方法对照）：' + JSON.stringify([a, a2]));
+    assert(full.hash === a.hash && short.hash === a.hash, '三档的局面应逐位一样：' + JSON.stringify(out));
+    // 模拟时钟不走的帧：砸地的顿帧（关也有）+ 演出定格。演出多出来的：简短约 27 帧、完整约 108 帧
+    const fs = short.frozen - a.frozen, ff = full.frozen - a.frozen;
+    assert(fs >= 25 && fs <= 29 && ff >= 100 && ff <= 112 && full.maxCut <= 2.5 && short.maxCut <= 0.5 && a.maxCut === 0, '演出定格：简短约 27 帧、完整约 108 帧（≤ 2.5 秒）、关不定格：' + JSON.stringify(out));
+    assert(out.every((o) => o.ults === 1 && o.near === 2 && o.camOk && !o.html && !o.layer), '演出结束后镜头和 HUD 复原、每档放了一次：' + JSON.stringify(out));
+    return '哈希 ' + a.hash + '（随机数 ' + a.calls + ' 次）；演出定格 简短 ' + fs + ' / 完整 ' + ff + ' 帧（顿帧 ' + a.frozen + '），最长 ' + full.maxCut + ' 秒';
+  });
+
+  await step('焚心断·按键：面板开着按 V 不放、关掉面板也不补放；处决途中按 V 记着，处决完立刻放；演出中按空格跳过、空格不变成翻滚；烬魄不满按 V，圆钮抖一下写「烬魄未满」', async () => {
+    await loadRaw(12);
+    const key = (code) => ev((code) => { window.dispatchEvent(new KeyboardEvent('keydown', { code, key: code === 'Space' ? ' ' : code.slice(-1).toLowerCase(), bubbles: true })); window.dispatchEvent(new KeyboardEvent('keyup', { code, key: code === 'Space' ? ' ' : code.slice(-1).toLowerCase(), bubbles: true })); }, code);
+    await ev(() => { U.arena('full'); G.save.ult = 100; G.ui.open('inv'); });
+    await key('KeyV');
+    const p = await ev(() => { G.ui.close(); U.run(0.5); return { ult: !!G.player.ult, v: G.save.ult, tap: G.input.tapUlt }; });
+    assert(!p.ult && p.v === 100 && !(p.tap > 0), '面板开着按 V 不该放：' + JSON.stringify(p));
+    await ev(() => { const el = U.mob('brute', 0, 1.6, { elite: true }); el.hp = el.maxHp = 1e7; G.breakEnemy(el); G.setCutinMode('off'); G.execute(el); U.run(0.1); });
+    await key('KeyV');
+    const x = await ev(() => { const P = G.player; const during = !!P.ult; const ex0 = !!P.exec; let n = 0; while (P.exec && n++ < 300) G.tick(1 / 60); for (let i = 0; i < 4; i++) G.tick(1 / 60); return { ex0, during, after: !!P.ult, ults: G.state.stats.ults }; });
+    assert(x.ex0 && !x.during && x.after && x.ults === 1, '处决途中按 V：处决完立刻放：' + JSON.stringify(x));
+    await ev(() => { U.arena('full'); G.save.ult = 100; G.press('KeyV'); U.run(0.3); });
+    const on0 = await ev(() => G.cutin.on());
+    await key('Space');
+    const s = await ev(() => { const on = G.cutin.on(); G.tick(1 / 60); G.tick(1 / 60); return { on, roll: G.player.roll.t, tap: G.input.tapDodge, ult: !!G.player.ult }; });
+    assert(on0 && !s.on && !(s.roll > 0) && !(s.tap > 0) && s.ult, '演出中按空格：跳过、不翻滚：' + JSON.stringify(s));
+    const d = await ev(() => { U.run(3); G.save.ult = 40; G.ui.update(); G.press('KeyV'); G.tick(1 / 60); G.ui.update(); const u = document.getElementById('ult'); return { ult: !!G.player.ult, deny: u.classList.contains('deny'), txt: u.querySelector('.s-bubble').textContent }; });
+    assert(!d.ult && d.deny && d.txt === '烬魄未满', '不满按 V：' + JSON.stringify(d));
+    return '面板 / 处决 / 跳过 / 不满 都对';
+  });
+
+  await step('职业被动·界面：技能栏圆钮（余火小格、烬魄环、满了发光）、属性页最上面「职业」一组（没到等级的灰着写「N 级解锁」）、悬停圆钮出焚心断的说明卡（烬魄、约多少伤害）、设置里「大招演出」三档（完整不写存档键）', async () => {
+    await loadRaw(5);
+    const a = await ev(() => {
+      U.arena();
+      G.debug.god(false);
+      for (let i = 0; i < 3; i++) { G.player.iframe = 0; G.hurtPlayer(3, 'phys'); }
+      G.debug.god(true);
+      G.tick(1 / 60);
+      G.ui.update();
+      const u = document.getElementById('ult');
+      const hud = { lit: u.querySelectorAll('.u-ash i.lit').length, ash: u.querySelector('.u-ash').classList.contains('on'), locked: u.classList.contains('locked') };
+      G.ui.open('char');
+      const rows = Array.from(document.querySelectorAll('#panel .cp-row')).map((r) => (r.classList.contains('off') ? '-' : '+') + r.textContent);
+      G.ui.close();
+      return Object.assign(hud, { rows });
+    });
+    assert(a.ash && a.lit === 3 && a.locked && a.rows.length === 3 && a.rows[0][0] === '+' && a.rows[1][0] === '+' && a.rows[2][0] === '-' && /9 级解锁/.test(a.rows[2]), '5 级：余火 3 格、圆钮锁着、属性页三行：' + JSON.stringify(a));
+    await loadRaw(12);
+    const b = await ev(() => {
+      U.arena();
+      G.save.ult = 60;
+      G.tick(1 / 60);
+      G.ui.update();
+      const u = document.getElementById('ult');
+      const r60 = { u: u.querySelector('.u-ring').style.getPropertyValue('--u'), num: u.querySelector('.u-num').textContent, ready: u.classList.contains('ready') };
+      G.save.ult = 100;
+      G.tick(1 / 60);
+      G.ui.update();
+      u.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+      const tip = document.getElementById('tip');
+      return { r60, ready: u.classList.contains('ready'), tip: tip.classList.contains('on') ? tip.textContent : '' };
+    });
+    assert(b.r60.u === '0.6' && b.r60.num === '60' && !b.r60.ready && b.ready && /焚心断/.test(b.tip) && /烬魄 100 \/ 100/.test(b.tip) && /伤害/.test(b.tip), '12 级：烬魄环、满了发光、说明卡：' + JSON.stringify(b));
+    await ev(() => document.getElementById('ult').dispatchEvent(new MouseEvent('mouseout', { bubbles: true })));
+    await openSettings();
+    const row = () => ev(() => {
+      const r = Array.from(document.querySelectorAll('#p-view .m-row')).find((x) => /大招演出/.test(x.textContent));
+      return r ? { segs: Array.from(r.querySelectorAll('.seg-b')).map((x) => (x.classList.contains('on') ? '*' : '') + x.textContent).join(' '), opt: G.save.opts.cutin === undefined ? '-' : G.save.opts.cutin } : null;
+    });
+    const r0 = await row();
+    await page.click('#p-view [data-tact="cutin"][data-v="short"]');
+    const r1 = await row();
+    await page.click('#p-view [data-tact="cutin"][data-v="full"]');
+    const r2 = await row();
+    await closeSettings();
+    assert(r0 && r0.segs === '*完整 简短 关' && r0.opt === '-' && r1.segs === '完整 *简短 关' && r1.opt === 'short' && r2.opt === '-', '设置「大招演出」：' + JSON.stringify([r0, r1, r2]));
+    return '余火 ' + a.lit + ' 格；属性页 ' + a.rows.length + ' 行；设置 ' + r0.segs;
+  });
+  if (browser) await browser.close().catch(() => {});
+  browser = page = errors = null;
+}
+
 async function itemLevelSteps() {
   const fresh = async () => {
     if (browser) await browser.close().catch(() => {});

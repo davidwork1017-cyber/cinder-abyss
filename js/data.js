@@ -3244,8 +3244,48 @@
       node: { id: 'sm0', name: '炉匠 · 铁膂', note: '炉匠的起步天赋：最大生命更高。' },
     },
   };
+  // ---------- 职业被动 + 角色技（ult-slice）----------
+  // 每个职业一串按角色等级解锁的被动（lv），全由 save.level 推出来，存档里不记（升级时界面层弹一条解锁提示）。
+  // 被动改规则、只在机制里带数值；数值在各自的常量表里（G.ASH、G.PIERCE、G.ULT），钩子在 game.js 的「职业被动」一节。
+  // ult: true 的那一条是角色技（9 级）：解锁后才有烬魄量表和 V 键。别的职业的被动、角色技以后往这张表里加
+  //   name 名字 / line 一句话（先说做什么 + 数字）/ alt 按住 Alt 的细节
+  G.CLASS_PASSIVES = {
+    guard: [
+      { id: 'ash', lv: 1, name: '承灰', line: '挨打叠余火（最多 5 层），连招终结技每层 +12% 伤害', alt: '每次受到伤害叠 1 层，8 秒没挨打清空。终结技打出后清空。打中破绽中的敌人时，普攻也算终结技（破甲）。' },
+      { id: 'pierce', lv: 4, name: '破甲', line: '终结技削架势 +40%；打破绽中的敌人，普攻也算终结技', alt: '算终结技的普攻也吃承灰的余火加成，打出后同样清空余火。' },
+      { id: 'ult', lv: 9, name: '焚心断', ult: true, line: '烬魄满时按 V：冲斩 6 米再回身砸地，约合 20 秒普攻的伤害', alt: '3 秒内打完，削掉架势上限的 60%，对首领一次最多打掉 12% 生命。目标正处于破绽时变成终式：伤害 ×1.25，打完直接处决，返还 30 点烬魄。余火越多，砸地的火圈越大（4 → 6 米）。' },
+    ],
+  };
+  // 承灰：余火层数
+  G.ASH = { max: 5, keep: 8, per: 0.12 };
+  // 破甲：终结技削架势倍率
+  G.PIERCE = { poise: 1.4 };
+  // 烬魄量表与角色技（DESIGN §5.2）
+  //   gain：造成伤害每秒最多 dmg（首领 boss）；打死 kill / 精英 elite；每损失 1% 最大生命 hurt（烬卫 ×hurtK）；处决 exec；职业动作 act
+  //   carry：每次进区域最多带进去的量；lock：放完后这么多秒不加量表
+  //   sec：伤害 = 普攻秒伤 × sec；dur：打完用的时间；poise：削架势上限的比例；bossCap：对首领单次最多最大生命的比例
+  //   终式（目标在破绽中）：伤害照常吃破绽的 ×1.25（G.POISE.taken），打完直接处决；refund：终式返还；dash：冲斩距离；slam：砸地半径（按余火 0 → 满 插值）
+  //   parts：伤害分成几段：冲斩、砸地、火圈余烧（每跳）× burnN 跳
+  G.ULT = {
+    max: 100, carry: 50, lock: 3,
+    gain: { dmg: 1.6, boss: 1.2, dmgK: 0.6, kill: 1, elite: 6, hurt: 0.4, hurtK: 2, exec: 25, act: 3 },
+    guard: {
+      id: 'fenxin', name: '焚心断', color: '#e2705a', sec: 20, dur: 3, poise: 0.6, bossCap: 0.12, refund: 30,
+      dash: 6, width: 2.4, slam: [4, 6], parts: { dash: 0.35, slam: 0.45, burn: 0.05 }, burnN: 4,
+      // 动作时间轴（秒）：冲斩出手 / 砸地落下 / 动作结束（之后火圈接着烧到 dur）
+      t: { dash: 0.28, slam: 0.86, end: 1.2 },
+    },
+  };
+  // 一个职业到某个等级为止解锁了哪些被动（lvl 缺省取存档等级）
+  G.clsPassives = function (cls, lvl) {
+    const L = G.CLASS_PASSIVES[cls];
+    if (!L) return [];
+    const lv = lvl === undefined ? (G.save && G.save.level) || 1 : lvl;
+    return L.filter((p) => p.lv <= lv);
+  };
+
   // 武器类型的叫法（推荐理由、选择页用）
-  G.WTYPE_LABEL = { blade: '刃', hammer: '战锤', katana: '太刀', daggers: '双匕', huntbow: '追猎弓', emberbow: '冰弓', staff: '长杖', runebow: '符文弓', eagle: '鹰眼长弓', banner: '魂幡', wand: '短杖', lantern: '提灯', gatling: '机炮', flamer: '喷枪', revolver: '左轮' };
+  G.WTYPE_LABEL ={ blade: '刃', hammer: '战锤', katana: '太刀', daggers: '双匕', huntbow: '追猎弓', emberbow: '冰弓', staff: '长杖', runebow: '符文弓', eagle: '鹰眼长弓', banner: '魂幡', wand: '短杖', lantern: '提灯', gatling: '机炮', flamer: '喷枪', revolver: '左轮' };
   G.wTypeLabel = (t) => G.WTYPE_LABEL[t] || '武器';
   G.WTYPE_CLS = {};
   for (const c of G.CLASS_IDS) for (const t of G.CLASSES[c].weapons) G.WTYPE_CLS[t] = c;
