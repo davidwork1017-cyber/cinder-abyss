@@ -787,7 +787,8 @@
         '  return mix(mix(mix(vsH(i), vsH(i + vec3(1.0, 0.0, 0.0)), f.x), mix(vsH(i + vec3(0.0, 1.0, 0.0)), vsH(i + vec3(1.0, 1.0, 0.0)), f.x), f.y),',
         '             mix(mix(vsH(i + vec3(0.0, 0.0, 1.0)), vsH(i + vec3(1.0, 0.0, 1.0)), f.x), mix(vsH(i + vec3(0.0, 1.0, 1.0)), vsH(i + 1.0), f.x), f.y), f.z); }',
         'void main(){',
-        '  vec3 fn = cross(dFdx(vWp), dFdy(vWp));', // 面法线（屏幕导数）：放在 discard 之前算
+        '  vec3 fn = vec3(0.0, 1.0, 0.0);',
+        '  if (uVfxHi > 0.5) fn = cross(dFdx(vWp), dFdy(vWp));', // 面法线（屏幕导数）：放在 discard 之前算；uVfxHi 是统一变量，分支对整批一致，导数照样有效。中、低画质不算
         // 渐隐：按形状本地坐标的噪声挖洞（洞跟着件走、越挖越大，像烧没 / 碎掉），仍是不透明、同一次 draw，不用排序
         '  float fz = vFade > 0.0 ? vsN(vLp * 3.2) * 0.75 + vsN(vLp * 8.0) * 0.25 - (vFade * 1.1 - 0.05) : 1.0;',
         '  if (fz < 0.0) discard;',
