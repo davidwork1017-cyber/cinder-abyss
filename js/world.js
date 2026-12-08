@@ -162,7 +162,7 @@
   }
   function bfTarget() {
     const P = G.player, st = G.state;
-    if (BF.off || !P || !st || P.dead || vh < 50) return 0;
+    if (BF.off || !P || !st || P.dead || vh < 50 || document.documentElement.classList.contains('touch-ui')) return 0; // 只在桌面（手机屏小，拉远了什么都变小；触屏首领条也大）
     let best = 0;
     for (const e of [st.boss, G.barMini]) {
       if (!e || e.dead || e.removed || e.echo || !(e.height > 0)) continue;

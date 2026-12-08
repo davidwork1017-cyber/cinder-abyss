@@ -3063,6 +3063,9 @@ body.alt-on #quest .q-h { display: none; }
 .wsl.on { background: color-mix(in srgb, var(--c) 16%, #120c09); border-color: color-mix(in srgb, var(--c) 50%, #2a1e15); }
 .wsl.on .ico { filter: none; }
 .wsl.on em { color: color-mix(in srgb, var(--c) 60%, #fff); }
+/* 英文的武器类型名（Hunting Bow 之类）比 34 像素的格子宽：格子跟着字变宽，一行放不下就折到下一行（中文不变） */
+html[lang='en'] .wsl { width: auto; min-width: 34px; padding: 2px 4px 1px; box-sizing: border-box; }
+html[lang='en'] .wsk-row { flex-wrap: wrap; gap: 2px 4px; }
 /* 矮屏（720 高）：给下面的辅助宝石列表多留点地方 */
 @media (max-height: 780px) {
   .wsk-card { margin-bottom: 6px; padding: 8px 10px; }
@@ -5443,6 +5446,10 @@ button.m-row:hover .switch { border-color: var(--ember-2); }
 .m-row.ask { flex-wrap: wrap; } /* 行内确认（T36 自动分解其他职业武器第一次打开）：说明占满一行，按钮放不下就换到下一行靠右 */
 .m-row.ask .opt-text { flex: 1 1 240px; }
 .m-row.ask .opt-text span { color: var(--dim); }
+/* 界面缩放（pc-ui）：六个选项一行太宽，说明占满一行，选项放到下一行靠右 */
+.m-row.uik { flex-wrap: wrap; row-gap: 6px; }
+.m-row.uik .opt-text { flex: 1 1 100%; }
+.m-row.uik .seg { margin-left: auto; }
 #pause.set .pause-card { width: min(880px, calc(calc(100 * var(--vw, 1vw)) - 32px)); }
 html.touch-ui #pause.set .pause-card { width: calc(calc(100 * var(--vw, 1vw)) - var(--sa-l) - var(--sa-r) - 16px); }
 html.touch-ui .m-row { min-height: 44px; padding: 3px 0; }

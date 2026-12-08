@@ -7271,7 +7271,7 @@
   function uiScaleRow() {
     const p = G.uiScalePref(), now = Math.round((G.uiK || 1) * 100);
     const note = p === 'auto' ? G.TF('自动：按屏幕高度放大，现在 {n}%', { n: now }) : now !== p ? G.TF('窗口放不下，现在按 {n}% 显示', { n: now }) : G.T('HUD、面板、浮窗的文字和按钮一起放大');
-    return setRow(G.T('界面缩放'), note, setSeg(SET_UIK, String(p), 'uiscale', 'v'));
+    return setRow(G.T('界面缩放'), note, setSeg(SET_UIK, String(p), 'uiscale', 'v')).replace('<div class="m-row">', '<div class="m-row uik">');
   }
   function menuSettings() {
     const S = G.save, o = S.opts, Q = S.quest;
