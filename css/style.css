@@ -200,6 +200,7 @@ kbd {
 /* story-pack：区域首领的名号，血条下面一行小字（只有区域首领有，小首领 / 残影 / 熄烛者的框里是空的、不占地方） */
 #boss-ep { display: none; width: fit-content; margin: 4px auto 0; padding: 1px 30px; text-align: center; font-family: var(--serif); font-size: 14px; line-height: 19px; letter-spacing: 4px; text-indent: 4px; color: #ecd0a0; text-shadow: 0 1px 2px #000, 0 0 6px #000; background: linear-gradient(90deg, transparent, rgba(12, 7, 4, 0.78) 22%, rgba(12, 7, 4, 0.78) 78%, transparent); }
 #boss-box.has-ep:not(.mini) #boss-ep { display: block; }
+html.touch-ui #boss-box #boss-ep { display: none; } /* 触屏不写名号：小屏上首领条多一行会把下面排着的提示挤到经验条上（开场白卡照放） */
 #boss-box.mini { width: min(400px, calc(30 * var(--vw, 1vw))); top: 20px; }
 #boss-box.mini #boss-name { gap: 8px; font-size: 16px; letter-spacing: 3px; text-indent: 3px; color: #f0dcb8; text-shadow: 0 2px 5px #000, 0 0 12px rgba(255, 150, 60, 0.4); }
 #boss-box.mini #boss-name::before, #boss-box.mini #boss-name::after { width: 36px; }

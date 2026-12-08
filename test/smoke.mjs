@@ -33888,6 +33888,22 @@ async function titleSteps() {
       assert(a.v.id === 'a.ash.1' && JSON.stringify(a.v.lines) === JSON.stringify(['焦木村', '灰烬荒原 · 烧光了的荒地。']) && a.who === 'none', '应放焦木村的区域卡：' + JSON.stringify(a.v));
       assert(a.seen && a.seen['a.ash.1'] === 1 && a.raw && a.raw['a.ash.1'] === 1, '开始放就记进 seen 并存档：' + JSON.stringify(a));
       assert(a.f1 > a.f2 * 1.5 && Math.abs(a.box[0] + a.box[2] / 2 - a.vw / 2) < 2 && a.box[1] > a.vh / 2 && a.box[1] + a.box[3] < a.vh - 150, '区域卡：地名大字、屏幕中下方居中：' + JSON.stringify(a));
+      // 放着的时候直接回标题画面（标题盖着时 G.ui.update 不跑）：卡片藏起来、不挡主菜单、计时停住；继续游戏后接着放
+      const ti = await ev(async () => {
+        G.ui.showTitle(true);
+        await new Promise((r) => setTimeout(r, 400));
+        const n = document.getElementById('narr'), c = document.getElementById('t-continue').getBoundingClientRect(), hit = document.elementFromPoint(c.left + c.width / 2, c.top + c.height / 2);
+        return { title: G.ui.titleOn(), held: n.classList.contains('held'), vis: getComputedStyle(n).visibility, hitNarr: !!(hit && hit.closest('#narr')), t: G.ui.narr().t, on: G.ui.narr().on };
+      });
+      await page.waitForTimeout(600);
+      const ti2 = await ev(() => G.ui.narr().t);
+      assert(ti.title && ti.held && ti.vis === 'hidden' && !ti.hitNarr && ti.on && ti2 === ti.t, '回标题画面时区域卡应藏起来、计时停住：' + JSON.stringify({ ti, ti2 }));
+      await page.click('#t-continue');
+      await until(() => !G.ui.titleOn() && !document.getElementById('narr').classList.contains('held'), null, 5000); // 回到游戏：不再藏着
+      await ev(() => {
+        G.debug.hold(true);
+        G.debug.god(true);
+      });
       await ev(() => G.ui.narrSkip());
       await until(() => !G.ui.narr().on, null, 3000);
       await ev(() => {

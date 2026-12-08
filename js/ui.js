@@ -7529,6 +7529,11 @@
     closeIntro();
     closePause();
     menu.title = true;
+    // 标题画面盖着时 G.ui.update 不跑（main.js），旁白卡的 held 不会自己切：正在放 / 排着的卡这里直接藏起来、计时停住，回到游戏后照常接着放
+    if (nc.root && !nc.held) {
+      nc.held = true;
+      nc.root.classList.add('held');
+    }
     closeClass();
     menu.view = null;
     menu.ready = !!fromGame;
