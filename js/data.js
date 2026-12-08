@@ -3253,7 +3253,7 @@
     guard: [
       { id: 'ash', lv: 1, name: '承灰', line: '挨打叠余火（最多 5 层），连招终结技每层 +12% 伤害', alt: '每次受到伤害叠 1 层，8 秒没挨打清空。终结技打出后清空。打中破绽中的敌人时，普攻也算终结技（破甲）。' },
       { id: 'pierce', lv: 4, name: '破甲', line: '终结技削架势 +40%；打破绽中的敌人，普攻也算终结技', alt: '算终结技的普攻也吃承灰的余火加成，打出后同样清空余火。' },
-      { id: 'ult', lv: 9, name: '焚心断', ult: true, line: '烬魄满时按 V：冲斩 6 米再回身砸地，约合 20 秒普攻的伤害', alt: '3 秒内打完，削掉架势上限的 60%，对首领一次最多打掉 12% 生命。目标正处于破绽时变成终式：伤害 ×1.25，打完直接处决，返还 30 点烬魄。余火越多，砸地的火圈越大（4 → 6 米）。' },
+      { id: 'ult', lv: 9, name: '焚心断', ult: true, line: '烬魄满时按 V：冲斩 6 米再回身砸地，约合 24 秒普攻的伤害', alt: '3 秒内打完，削掉架势上限的 60%，对首领一次最多打掉 12% 生命。目标正处于破绽时变成终式：伤害 ×1.25，打完直接处决，返还 30 点烬魄。余火越多，砸地的火圈越大（4 → 6 米）。' },
     ],
   };
   // 承灰：余火层数
@@ -3268,9 +3268,9 @@
   //   parts：伤害分成几段：冲斩、砸地、火圈余烧（每跳）× burnN 跳
   G.ULT = {
     max: 100, carry: 50, lock: 3,
-    gain: { dmg: 1.6, boss: 1.2, dmgK: 0.6, kill: 1, elite: 6, hurt: 0.4, hurtK: 2, exec: 25, act: 3 },
+    gain: { dmg: 1.6, boss: 1.2, dmgK: 0.6, kill: 1, elite: 6, hurt: 0.4, hurtK: 2, hurtCap: 0.6, exec: 25, act: 3 }, // hurtCap：挨打每秒最多加多少（烬卫 × hurtK），硬扛不能刷满
     guard: {
-      id: 'fenxin', name: '焚心断', color: '#e2705a', sec: 20, dur: 3, poise: 0.6, bossCap: 0.12, refund: 30,
+      id: 'fenxin', name: '焚心断', color: '#e2705a', sec: 24, dur: 3, poise: 0.6, bossCap: 0.12, refund: 30,
       dash: 6, width: 2.4, slam: [4, 6], parts: { dash: 0.35, slam: 0.45, burn: 0.05 }, burnN: 4,
       // 动作时间轴（秒）：冲斩出手 / 砸地落下 / 动作结束（之后火圈接着烧到 dur）
       t: { dash: 0.28, slam: 0.86, end: 1.2 },

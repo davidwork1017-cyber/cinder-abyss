@@ -11843,7 +11843,7 @@
   // 大招演出（js/ult.js 的 G.cutin）只管画面：定格期间主循环不推进模拟，所以三档设置的模拟结果完全一样。
   const CP = (P.cp = { has: {}, ult: null, cls: null });
   const ASH = (P.ash = { n: 0, t: 0 }); // 承灰：余火层数、离清空还有几秒
-  const UG = (G.ultRt = { lock: 0, bank: 0, bossBank: 0, full: false, casts: 0 }); // 量表的运行时（不存档）
+  const UG = (G.ultRt = { lock: 0, bank: 0, bossBank: 0, hurtBank: 0, full: false, casts: 0 }); // 量表的运行时（不存档）
   let ultFields = []; // 焚心断砸地后留下的火圈（接着烧到 dur）
   G.cpSync = function () {
     const C = G.clsDef();
@@ -11871,9 +11871,13 @@
       ASH.n = Math.min(G.ASH.max, ASH.n + 1);
       ASH.t = G.ASH.keep;
     }
-    if (CP.ult) {
+    if (CP.ult && UG.lock <= 0 && !P.ult) {
       const g = G.ULT.gain;
-      ultGain(((dmg / Math.max(1, P.maxLife)) * 100 * g.hurt) * (CP.cls === 'guard' ? g.hurtK : 1));
+      const v = Math.min(UG.hurtBank, ((dmg / Math.max(1, P.maxLife)) * 100 * g.hurt) * (CP.cls === 'guard' ? g.hurtK : 1));
+      if (v > 0) {
+        UG.hurtBank -= v;
+        ultGain(v);
+      }
     }
   }
   // 连招的一下要不要按终结技算（承灰 / 破甲）：返回这一刀的记录，没有被动时 null（不分配）
@@ -11938,6 +11942,8 @@
     const g = G.ULT.gain;
     UG.bank = Math.min(g.dmg, UG.bank + g.dmg * dt);
     UG.bossBank = Math.min(g.boss, UG.bossBank + g.boss * dt);
+    const hc = g.hurtCap * (CP.cls === 'guard' ? g.hurtK : 1);
+    UG.hurtBank = Math.min(hc * 2, UG.hurtBank + hc * dt); // 一下重击最多一次领 2 秒的份
   }
   // 你亲手打中一下：按这一下占目标最大生命的比例加，每秒最多 gain.dmg（首领 gain.boss）
   function ultHit(e, dmg) {

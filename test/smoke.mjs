@@ -29436,9 +29436,11 @@ async function ultSteps() {
       cast(burn) {
         G.save.ult = 100;
         T.aim(P.x, P.z + 5);
+        G.input.mouse.b[2] = false;
         G.press('KeyV');
         let n = 0;
-        G.tick(1 / 60);
+        // V 是缓冲的：手上还在收招（连招段没到可取消）时要晚几帧才放出来
+        for (let i = 0; i < 60 && !P.ult; i++) G.tick(1 / 60);
         const started = !!P.ult;
         while ((P.ult || G.cutin.on()) && n++ < 900) G.tick(1 / 60);
         U.run(burn === undefined ? 3.2 : burn);
@@ -29568,7 +29570,7 @@ async function ultSteps() {
     return '终结技 ×' + k.toFixed(3) + '（前段 ×' + k1.toFixed(3) + '）；破绽第一下 ×' + kb.toFixed(3) + '；削架势 ×' + kp.toFixed(3);
   });
 
-  await step('焚心断·伤害：烬魄满按 V，一个敌人吃到约 20 秒普攻的伤害（G.ultTotal 的 0.9–1.1）、量表清零；打完 3 秒内不攒烬魄、过了冷静期照常攒；首领一次最多掉 12% 生命，剩 15% 的首领不会被一下打死；精英破绽中放变成终式：打完直接处决、返还 30 点；换区最多带 50 点', async () => {
+  await step('焚心断·伤害：烬魄满按 V，一个敌人吃到约 24 秒普攻的伤害（G.ultTotal 的 0.9–1.1）、量表清零；打完 3 秒内不攒烬魄、过了冷静期照常攒；首领一次最多掉 12% 生命，剩 15% 的首领不会被一下打死；精英破绽中放变成终式：打完直接处决、返还 30 点；换区最多带 50 点', async () => {
     await loadRaw(12);
     const r = await ev(() => {
       U.arena('off');
@@ -29593,8 +29595,9 @@ async function ultSteps() {
         T.tp(P.x, P.z);
         const bk = Object.keys(G.BOSSES)[0];
         const b = G.spawnBoss(bk, P.x, P.z + 3.5, G.save.level);
-        b.awake = false;
+        b.awake = true; // 睡着的首领不吃伤害（开场前）
         b.speed = b.speedBase = 0;
+        U.run(1);
         b.hp = b.maxHp = 6000; // 这把刃一次约 1350，6000 血的首领会被封顶在 12%
         b.poise = b.poiseMax = 1e9; // 不让它被削出破绽（那样第二下就成了终式，要处决）
         U.cast();
@@ -29602,11 +29605,8 @@ async function ultSteps() {
         b.hp = b.maxHp * 0.15;
         U.cast();
         const boss2 = { dead: b.dead, k: b.hp / b.maxHp };
-        // 终式
-        for (let i = 0; i < 300 && P.exec; i++) G.tick(1 / 60);
-        G.clearEnemies();
-        T.tp(P.x, P.z);
-        G.state.stats.ultFin = 0;
+        // 终式：换一块干净的场地（首领的招式状态不带过来）
+        U.arena('off');
         const el = U.mob('brute', 0, 3.2, { elite: true });
         G.breakEnemy(el);
         el.execLock = true;
@@ -29741,7 +29741,7 @@ async function ultSteps() {
       return { r60, ready: u.classList.contains('ready'), tip: tip.classList.contains('on') ? tip.textContent : '' };
     });
     assert(b.r60.u === '0.6' && b.r60.num === '60' && !b.r60.ready && b.ready && /焚心断/.test(b.tip) && /烬魄 100 \/ 100/.test(b.tip) && /伤害/.test(b.tip), '12 级：烬魄环、满了发光、说明卡：' + JSON.stringify(b));
-    await ev(() => document.getElementById('ult').dispatchEvent(new MouseEvent('mouseout', { bubbles: true })));
+    await ev(() => { document.getElementById('ult').dispatchEvent(new MouseEvent('mouseout', { bubbles: true })); G.setCutinMode('full'); });
     await openSettings();
     const row = () => ev(() => {
       const r = Array.from(document.querySelectorAll('#p-view .m-row')).find((x) => /大招演出/.test(x.textContent));

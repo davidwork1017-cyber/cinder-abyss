@@ -1218,7 +1218,7 @@
     "终结技削架势 +40%；打破绽中的敌人，普攻也算终结技": "Finishers break +40% Stance; against an Opening, any basic hit counts as a finisher",
     "算终结技的普攻也吃承灰的余火加成，打出后同样清空余火。": "Basic hits that count as finishers also get Ashbound’s Ember bonus and clear the stacks the same way.",
     "焚心断": "Pyre Cleave",
-    "烬魄满时按 V：冲斩 6 米再回身砸地，约合 20 秒普攻的伤害": "With full Embersoul, press V: dash-slash 6m, then spin into a slam, for about 20s worth of basic-attack damage",
+    "烬魄满时按 V：冲斩 6 米再回身砸地，约合 24 秒普攻的伤害": "With full Embersoul, press V: dash-slash 6m, then spin into a slam, for about 24s worth of basic-attack damage",
     "3 秒内打完，削掉架势上限的 60%，对首领一次最多打掉 12% 生命。目标正处于破绽时变成终式：伤害 ×1.25，打完直接处决，返还 30 点烬魄。余火越多，砸地的火圈越大（4 → 6 米）。": "All of it lands within 3s and removes 60% of max Stance; against a boss it takes at most 12% of their life per cast. If the target is showing an Opening it becomes the Final Form: ×1.25 damage, an automatic Execute at the end, and 30 Embersoul back. More Embers make the slam’s fire ring bigger (4 → 6m).",
     "<div class=\"s-key\"><b>V</b><span class=\"s-ktxt\">角色技</span></div>": "<div class=\"s-key\"><b>V</b><span class=\"s-ktxt\">Signature</span></div>",
     "{lv} 级": "Lv {lv}",
