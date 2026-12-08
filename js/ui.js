@@ -228,6 +228,7 @@
     $('bar').appendChild(wsep);
     $('bar').appendChild(gauge);
     $('bar').appendChild(ws);
+    buildUltHud();
     hud.gauge = { el: gauge, fill: gauge.querySelector('.g-fill'), num: gauge.querySelector('.g-num'), name: gauge.querySelector('.g-name'), kind: '', q: -1, full: null, on: null, wfill: ws.querySelector('.s-gfill > i') };
     hud.slots.push({
       el: ws, icon: ws.querySelector('.s-icon'), img: ws.querySelector('.s-img'), cd: ws.querySelector('.s-cd'), num: ws.querySelector('.s-cdnum'),
@@ -335,6 +336,147 @@
       hud.slots[W_SLOT].el.classList.toggle('gated', !full);
       hud.slots[W_SLOT].el.classList.toggle('gfull', full);
     }
+  }
+
+  // ---- 职业被动 / 角色技（ult-slice）----
+  // 技能栏最右边一颗圆钮：烬魄环（职业色，顺时针灌满）+ 中间的技能字 + 上面一排余火小格（承灰）。
+  // 角色技还没解锁时环是暗的、写「{lv} 级」；没有职业 / 职业没有被动时整颗不显示
+  function buildUltHud() {
+    const sep = document.createElement('div');
+    sep.className = 'bar-sep ult-sep';
+    const u = document.createElement('div');
+    u.id = 'ult';
+    u.dataset.tip = 'cpas:ult';
+    u.setAttribute('role', 'button');
+    u.innerHTML =
+      '<div class="u-ash" data-tip="cpas:ash"><i></i><i></i><i></i><i></i><i></i></div>' +
+      '<div class="u-ring"><div class="u-core"><b class="u-glyph"></b><span class="u-num"></span></div></div>' +
+      G.T('<div class="s-key"><b>V</b><span class="s-ktxt">角色技</span></div>') + '<div class="s-bubble"></div>';
+    $('bar').appendChild(sep);
+    $('bar').appendChild(u);
+    u.addEventListener('click', () => {
+      if (!G.ui.isOpen() && G.ultPress) G.ultPress();
+    });
+    hud.ult = { el: u, sep, ring: u.querySelector('.u-ring'), glyph: u.querySelector('.u-glyph'), num: u.querySelector('.u-num'), ash: Array.from(u.querySelectorAll('.u-ash > i')), ashBox: u.querySelector('.u-ash'), bubble: u.querySelector('.s-bubble'), cls: null, on: null, q: -1, ready: null, lock: null, ashN: -1, ashOn: null, act: null, fx: '', fxT: -1e9 };
+  }
+  function ultPassives() {
+    const cls = G.save && G.save.cls;
+    return cls && G.CLASS_PASSIVES ? G.CLASS_PASSIVES[cls] || [] : [];
+  }
+  function updateUltHud(now) {
+    const h = hud.ult;
+    if (!h || !G.ultState) return;
+    const list = ultPassives();
+    const cls = list.length ? G.save.cls : null;
+    if (cls !== h.cls) {
+      h.cls = cls;
+      h.el.classList.toggle('on', !!cls);
+      h.sep.classList.toggle('on', !!cls);
+      if (cls) {
+        const up = list.find((p) => p.ult);
+        h.el.style.setProperty('--c', (G.ULT[cls] && G.ULT[cls].color) || G.CLASSES[cls].color);
+        h.glyph.textContent = up ? up.name.slice(0, 1) : '';
+        h.ulv = up ? up.lv : 0;
+      }
+      h.on = h.q = h.ready = h.lock = h.ashOn = h.act = null;
+      h.ashN = -1;
+    }
+    if (!cls) return;
+    const st = G.ultState();
+    if (st.on !== h.on) {
+      h.on = st.on;
+      h.el.classList.toggle('locked', !st.on);
+      if (st.on && G.cutin) G.cutin.prime(cls); // 立绘先载好、解码好，第一次放就有
+      if (!st.on) h.num.textContent = G.TF('{lv} 级', { lv: h.ulv });
+    }
+    if (st.on) {
+      const q = Math.floor(G.clamp(st.v / G.ULT.max, 0, 1) * 100);
+      if (q !== h.q) {
+        h.q = q;
+        h.ring.style.setProperty('--u', q / 100);
+        h.num.textContent = q >= 100 ? '' : q;
+      }
+      if (st.ready !== h.ready) {
+        if (st.ready && h.ready === false) ultFx('ready', '', now);
+        h.ready = st.ready;
+        h.el.classList.toggle('ready', st.ready);
+      }
+      const lock = st.lock > 0;
+      if (lock !== h.lock) {
+        h.lock = lock;
+        h.el.classList.toggle('lock', lock);
+      }
+      if (st.act !== h.act) {
+        h.act = st.act;
+        h.el.classList.toggle('casting', st.act);
+      }
+    }
+    if (st.ashOn !== h.ashOn) {
+      h.ashOn = st.ashOn;
+      h.ashBox.classList.toggle('on', st.ashOn);
+    }
+    if (st.ashOn && st.ash !== h.ashN) {
+      h.ashN = st.ash;
+      for (let i = 0; i < h.ash.length; i++) h.ash[i].classList.toggle('lit', i < st.ash);
+      h.ashBox.classList.toggle('full', st.ash >= G.ASH.max);
+    }
+    if (h.fx && now - h.fxT > 620) {
+      h.el.classList.remove(h.fx);
+      h.fx = '';
+    }
+  }
+  function ultFx(kind, text, now) {
+    const h = hud.ult;
+    if (!h) return;
+    if (h.fx) h.el.classList.remove(h.fx);
+    void h.el.offsetWidth;
+    h.fx = kind;
+    h.fxT = now;
+    h.bubble.textContent = text;
+    h.el.classList.add(kind);
+    G.sfx(kind);
+  }
+  // 职业被动的说明卡（属性页那一行、技能栏的圆钮、余火小格都用它）
+  function passiveTip(id) {
+    const cls = G.save.cls;
+    const p = ultPassives().find((x) => x.id === id);
+    if (!p) return '';
+    const C = G.CLASSES[cls];
+    const got = (G.save.level | 0) >= p.lv;
+    const kind = (p.ult ? G.TF('{cls}角色技', { cls: C.name }) : G.TF('{cls}职业被动', { cls: C.name })) + ' · ' + (got ? G.T('已解锁') : G.TF('{lv} 级解锁', { lv: p.lv }));
+    let extra = '';
+    if (p.ult && got) {
+      const st = G.ultState();
+      extra = '<div class="tc-hint">' + G.TF('烬魄 {v} / {max}', { v: Math.floor(st.v), max: G.ULT.max }) + (G.ultTotal ? ' · ' + G.TF('按现在的武器约 {n} 伤害', { n: fmtInt(G.ultTotal()) }) : '') + '</div>' +
+        '<div class="tc-hint dim">' + G.TF('打怪、挨打、处决都攒烬魄；换区最多带 {n} 点过去', { n: G.ULT.carry }) + '</div>';
+    } else if (p.id === 'ash' && got) {
+      extra = '<div class="tc-hint">' + G.TF('现在 {n} / {max} 层', { n: G.ultState().ash, max: G.ASH.max }) + '</div>';
+    }
+    return '<div class="tcard cpas' + (got ? '' : ' off') + '" style="--c:' + C.color + '">' + tcHead('<span class="cp-glyph">' + p.name.slice(0, 1) + '</span>', p.name, kind) +
+      '<div class="tc-desc">' + p.line + '</div>' + altBox(p.alt) + extra + '</div>';
+  }
+  // 属性页最上面一组：本职业的被动和角色技，没到等级的灰着写「N 级解锁」
+  function passiveRows() {
+    const list = ultPassives();
+    if (!list.length) return '';
+    const lv = G.save.level | 0;
+    let h = G.T('<div class="st-group">职业</div><div class="st-cpas">');
+    for (const p of list) {
+      const got = lv >= p.lv;
+      h += '<div class="cp-row' + (got ? '' : ' off') + (p.ult ? ' ult' : '') + '" data-tip="cpas:' + p.id + '"><span class="cp-glyph">' + p.name.slice(0, 1) + '</span><span class="cp-txt"><b>' + p.name + '</b><span>' + (got ? p.line : G.TF('{lv} 级解锁', { lv: p.lv })) + '</span></span></div>';
+    }
+    return h + '</div>';
+  }
+  function passiveToast(cls, p) {
+    bigToast(p.ult ? G.T('角色技解锁') : G.T('职业被动解锁'), p.name, (G.CLASSES[cls] || {}).color, p.ult ? G.T('烬魄满了按 V 放出') : p.line);
+  }
+  function ultReady() {
+    if (hud.ult) ultFx('ready', '', performance.now());
+  }
+  function ultDeny() {
+    const st = G.ultState ? G.ultState() : null;
+    if (!st || !st.on) return;
+    ultFx('deny', G.T('烬魄未满'), performance.now());
   }
 
   // full（可选）：球满格对应的数值（魔力球按保留前的上限画，顶上那一截是光环保留）
@@ -614,6 +756,7 @@
     }
 
     updateGauge(rw);
+    updateUltHud(now);
 
     // 武器技的新手提示亮着时，R 格跟着一闪一闪，指给玩家看
     const wHint = !!(coach.cur && (coach.cur.id === 'wskill' || coach.cur.id === 'rgauge') && coach.state === 'show');
@@ -1603,7 +1746,7 @@
     const pct = (v) => signed(v) + '%';
     // 乘算的「总额外」：英文写成 ×1.XX（docs/i18n.md），中文照旧 +X%
     const mul = (v) => (G.lang === 'en' ? '×' + (1 + v / 100).toFixed(2) : pct(v));
-    let h = G.T('<div class="st-group">生存</div><div class="st-grid">');
+    let h = passiveRows() + G.T('<div class="st-group">生存</div><div class="st-grid">');
     h += row(G.T('生命'), Math.max(0, Math.ceil(P.life)) + ' / ' + P.maxLife, '#ff8a7a');
     h += row(G.T('魔力'), Math.max(0, Math.floor(P.mana)) + ' / ' + P.maxMana, '#8ab4ff');
     h += row(G.T('护甲'), fmtInt(P.armour));
@@ -4662,7 +4805,15 @@
   ];
   // 一个键名的写法：图标键（ui:xxx）画图标，普通键写字；第二格写 rot 的只在旋转横屏时列出
   const helpKeyCap = (x) => (x.indexOf('ui:') === 0 ? '<kbd class="kb-ico">' + tIco(x.slice(3)) + '</kbd>' : '<kbd>' + x + '</kbd>');
-  const helpRows = () => (touchOn() ? HELP_TOUCH.filter((k) => k[0][1] !== 'rot' || document.documentElement.classList.contains('t-rot')).map((k) => [k[0].filter((x) => x !== 'rot'), k[1]]) : HELP_KEYS);
+  const helpRows = () => (touchOn() ? HELP_TOUCH.filter((k) => k[0][1] !== 'rot' || document.documentElement.classList.contains('t-rot')).map((k) => [k[0].filter((x) => x !== 'rot'), k[1]]) : helpKeysCls());
+  // 有角色技的职业多一行 V（插在 F 后面）
+  function helpKeysCls() {
+    const up = ultPassives().find((p) => p.ult);
+    if (!up) return HELP_KEYS;
+    const out = HELP_KEYS.slice();
+    out.splice(HELP_KEYS.findIndex((k) => k[0][0] === 'F') + 1, 0, [['V'], G.TF('角色技「{n}」（烬魄满时，{lv} 级解锁）', { n: up.name, lv: up.lv })]);
+    return out;
+  }
   // 按键表：帮助页和标题画面 / 暂停菜单里的「操作说明」共用
   const HELP_KEYS = [
     [['W', 'A', 'S', 'D'], G.T('移动（方向键亦可）')],
@@ -4678,6 +4829,13 @@
   ];
   // 帮助页（B4a）：左边一列话题，右边只显示一个话题（唯一的滚动区）；竖屏话题是顶上一排横滑的标签。
   // 暂停菜单的「操作说明」直接打开「操作」这一节，只留一份文字
+  // 本职业的被动和角色技（随等级解锁）：一项一行
+  function helpPassives() {
+    const list = ultPassives();
+    if (!list.length) return '';
+    return G.TF('<p><b>{cls}的职业被动</b>：随角色等级解锁，属性页最上面能看到。</p>', { cls: G.clsDef().name }) +
+      list.map((p) => '<p><b>' + p.name + '</b>' + G.TF('（{lv} 级）', { lv: p.lv }) + '：' + p.line + '</p>').join('');
+  }
   const helpKey = (k, t) => '<div class="hk"><span class="hk-keys">' + k.map(helpKeyCap).join('') + '</span><span>' + t + '</span></div>';
   const HELP_TOPICS = [
     ['keys', G.T('操作'), () =>
@@ -4704,7 +4862,8 @@
       G.T('<p><b>连击</b>：近战普攻按住逐段打出（双匕四段，其余三段），末段<b>终结技</b>伤害最高、打飞敌人。停手、翻滚或换技能会从头开始。</p>') +
       G.T('<p>动作中的按键会被记住，能出手时立刻放出。<b>翻滚可以取消挥砍</b>。</p>') +
       G.T('<p><b>架势</b>：精英和首领血条下的白条，命中削减，几秒不挨打回复。打空后露出<b class="c-gold">破绽</b>：停止出招，受到的伤害 +25%。</p>') +
-      G.T('<p><b>处决</b>：对破绽中的敌人按 <kbd>F</kbd>，无敌重创，回复生命、魔力和药剂。首领每被击破一次，架势更难打空。</p>')
+      G.T('<p><b>处决</b>：对破绽中的敌人按 <kbd>F</kbd>，无敌重创，回复生命、魔力和药剂。首领每被击破一次，架势更难打空。</p>') +
+      helpPassives()
     ],
     ['skill', G.T('技能'), () =>
       G.T('<div class="sec-title">技能与辅助宝石</div>') +
@@ -4957,6 +5116,7 @@
 
   function tipHtml(kind, id) {
     if (kind === 'frag') return fragTip(id);
+    if (kind === 'cpas') return passiveTip(id);
     if (kind === 'zone') return zoneTip(id);
     if (kind === 'trd') {
       const o = G.state.trader && G.state.trader.stock && G.state.trader.stock[+id];
@@ -5577,6 +5737,12 @@
       render();
     },
     // 音乐来源（music-ai）：录制 = assets/music 里做好的乐曲（默认，存档里没有这个键）；生成 = score.js 现场合成
+    cutin(d) {
+      if (G.CUTIN_MODES.indexOf(d.v) < 0) return;
+      G.setCutinMode(d.v);
+      G.persist();
+      G.sfx('click');
+    },
     musicsrc(d) {
       const o = G.save.opts;
       if (d.v === 'gen') o.musicSrc = 'gen';
@@ -7177,6 +7343,7 @@
     ['volAmb', G.T('环境音'), G.T('各区的风声、水声、火声')],
     ['volMusic', G.T('音乐'), G.T('各区的背景音乐，交战时换成战斗段')],
   ];
+  const SET_CUTIN = [['full', G.T('完整')], ['short', G.T('简短')], ['off', G.T('关', 'cutin')]];
   const SET_MSRC = [['rec', G.T('录制')], ['gen', G.T('生成')]];
   function volSlider(k) {
     const v = G.save.opts[k] | 0;
@@ -7309,7 +7476,9 @@
       setGrp(G.T('打击手感'),
         setSw(G.T('受击闪光'), G.T('敌人挨打时闪一下亮光'), o.hitFlash !== false, 'data-tact="opt" data-opt="hitFlash"') +
         setSw(G.T('顿帧'), G.T('重击、暴击时画面停顿一瞬'), o.hitStop !== false, 'data-tact="opt" data-opt="hitStop"') +
-        setSw(G.T('镜头震动'), G.T('大招落地、挨重击时镜头晃一下'), o.shake !== false, 'data-tact="opt" data-opt="shake"')) +
+        setSw(G.T('镜头震动'), G.T('大招落地、挨重击时镜头晃一下'), o.shake !== false, 'data-tact="opt" data-opt="shake"') +
+        // ult-slice：放角色技时的定格演出。三档战斗结果完全一样，只差画面
+        setRow(G.T('大招演出'), G.cutinMode() === 'off' ? G.T('放角色技时不定格，直接出招') : G.cutinMode() === 'short' ? G.T('定格一瞬、闪一下技能名') : G.T('放角色技时定格、镜头切近，约 2 秒，可按空格跳过'), setSeg(SET_CUTIN, G.cutinMode(), 'cutin', 'v'))) +
       // sfx-synth：声音。滑条拖动时立即生效（onMenuInput），松手才存档
       setGrp(G.T('声音'), setSw(G.T('静音'), G.T('关掉所有声音'), !!o.mute, 'data-tact="opt" data-opt="mute"') + SET_VOL.map((v) => setRow(v[1], v[2], volSlider(v[0]))).join('') +
         setRow(G.T('音乐来源'), o.musicSrc === 'gen' ? G.T('游戏实时生成的音乐') : G.T('做好的乐曲，没加载好时先用实时生成的'), setSeg(SET_MSRC, o.musicSrc === 'gen' ? 'gen' : 'rec', 'musicsrc', 'v'))) +
@@ -7778,7 +7947,7 @@
       menu.devInfo = false;
       G.sfx('click');
       renderMenu();
-    } else if (k === 'quality' || k === 'opt' || k === 'normmode' || k === 'quest' || k === 'hints' || k === 'musicsrc') {
+    } else if (k === 'quality' || k === 'opt' || k === 'normmode' || k === 'quest' || k === 'hints' || k === 'musicsrc' || k === 'cutin') {
       ACT[k](d); // 和存档选项走同一套：立即生效并存档
       renderMenu();
     } else if (MENU_ACT[k]) MENU_ACT[k](d);
@@ -10214,6 +10383,9 @@
     toastReset,
     toastStats: () => ({ shown: toastStats.shown, keys: Object.assign({}, toastStats.keys), cur: toastCur ? toastCur.msg : '', queued: toastQueue.map((o) => o.msg) }),
     levelToast,
+    passiveToast,
+    ultReady,
+    ultDeny,
     flaskDeny,
     encNote,
     encNotes: () => encHud.notes.slice(),

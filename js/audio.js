@@ -658,6 +658,7 @@
     execstart: ['sfx', 4, 0.1], execute: ['sfx', 4, 0.3, 1.58], markburst: ['sfx', 3, 0.15], ashcuts: ['sfx', 4, 0.3, 1.41],
     tristorm: ['sfx', 4, 0.3, 1.41], soulhost: ['sfx', 4, 0.35, 1.41], soulfire: ['sfx', 3, 0.15],
     round: ['sfx', 2, 0.05], lamp: ['sfx', 2, 0.08], // 特殊弹 / 提灯（class-d2b1）
+    cutin: ['ui', 4, 0.35, 1.2], ultcast: ['sfx', 4, 0.2, 1.41], ultdash: ['sfx', 4, 0.15, 1.41], ultslam: ['sfx', 4, 0.35, 1.78], // 角色技（ult-slice）
     cls2: ['sfx', 2, 0.05], // 绊雷 / 硬接 / 燎地 / 心火 / 跳射（class-d2b2）
   };
 
@@ -1096,6 +1097,39 @@
       fm(660, 2, 0.8, t + 0.03, 0.7, 0.16, 0.01, 655);
       fm(990, 2, 0.5, t + 0.03, 0.5, 0.06, 0.01, 985);
     },
+    // 角色技（ult-slice）。演出定格：一记低沉的钟 + 往里吸的风声 + 高处一丝亮音（定格本身没有声音，靠这一下撑住）
+    cutin(t) {
+      tone('sine', 62, 48, t, 0.42, 1.2, 0.004);
+      fm(392, 2, 1.1, t, 0.9, 0.12, 0.004, 388);
+      fm(588, 3, 0.6, t + 0.02, 0.7, 0.05, 0.01, 584);
+      noise('bandpass', 400, 2600, t, 0.5, 0.2, 1.1, 0.35);
+      tone('sine', 1760, 1755, t + 0.12, 0.08, 0.6, 0.05);
+    },
+    // 起手：刀刃擦出火、蓄力的嗡声
+    ultcast(t) {
+      const v = jit(0.03);
+      noise('bandpass', 2400 * v, 900, t, 0.3, 0.22, 1.6, 0.02);
+      crackle(t + 0.03, 0.25, 7, 2600, 0.08);
+      tone('sawtooth', 70 * v, 110 * v, t, 0.32, 0.12, 0.1, 600);
+    },
+    // 冲斩：一道长的破风 + 撕开的火声
+    ultdash(t) {
+      const v = jit(0.04);
+      noise('bandpass', 700 * v, 4200, t, 0.22, 0.5, 1.3, 0.01);
+      noise('lowpass', 3000, 300, t + 0.02, 0.3, 0.28, 0.8, 0.005);
+      tone('sine', 140 * v, 46, t, 0.3, 0.4, 0.004);
+      crackle(t + 0.05, 0.3, 8, 2200, 0.1);
+    },
+    // 砸地：重锤落地 + 地面裂开 + 火圈呼地烧起来
+    ultslam(t) {
+      const v = jit(0.03);
+      tick(t, 1800, 0.35, 0.012);
+      tone('sine', 66 * v, 26, t, 0.6, 1.0, 0.003);
+      tone('square', 110 * v, 38, t, 0.28, 0.16, 0.003, 700);
+      noise('lowpass', 2200, 90, t, 0.55, 0.65, 0.8, 0.003);
+      crackle(t + 0.04, 0.45, 9, 1600, 0.16);
+      noise('bandpass', 500, 1800, t + 0.12, 0.6, 0.24, 0.9, 0.12);
+    },
     // 处决起手：空气被吸进去
     execstart(t) {
       noise('bandpass', 300, 3200, t, 0.3, 0.32, 1.2, 0.24);
@@ -1144,7 +1178,7 @@
   };
 
   // 同名音效限流（毫秒）：避免同帧叠成一声巨响
-  const MIN_GAP = { cls2: 40, round: 40, lamp: 50, shot: 40, hit: 55, crit: 70, cast: 60, hurt: 120, pickup: 60, click: 30, roll: 100, heart: 300, deny: 160, ready: 120, drop: 80, impact: 40, swing: 70, finisher: 150, ashcuts: 300, tristorm: 300, soulhost: 300, break: 200, execute: 200, execstart: 200, kill: 70 };
+  const MIN_GAP = { cls2: 40, round: 40, lamp: 50, shot: 40, hit: 55, crit: 70, cast: 60, hurt: 120, pickup: 60, click: 30, roll: 100, heart: 300, deny: 160, ready: 120, drop: 80, impact: 40, swing: 70, finisher: 150, ashcuts: 300, tristorm: 300, soulhost: 300, break: 200, execute: 200, execstart: 200, cutin: 300, ultcast: 300, ultdash: 300, ultslam: 300, kill: 70 };
   const NO_P = {};
 
   // 排一次音效：nowMs 限流用的时钟，t 开始时间（AudioContext 时间）

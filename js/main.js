@@ -12,6 +12,7 @@
     tap: [0, 0, 0, 0, 0],
     tapDodge: 0, // 翻滚的输入缓冲：按下时滚不了（冷却、处决途中）就记下，能滚了立刻滚
     tapExec: 0, // 处决的输入缓冲
+    tapUlt: 0, // 角色技（V）的输入缓冲（ult-slice）
     alt: false, // 按住 Alt：展开地面掉落的名牌（界面层读取）
     move: null, // 触屏模拟摇杆的移动向量 { x, z, k }（单位向量 + 幅度 0–1，js/touch.js 写；桌面永远是 null，移动照旧按 WASD 算）
     aim: null, // 触屏的瞄准落点 { x, z }（js/touch.js 写；桌面永远是 null，准星落点照旧按鼠标算）
@@ -26,7 +27,7 @@
     for (const k in input.keys) input.keys[k] = false;
     input.mouse.b[0] = input.mouse.b[1] = input.mouse.b[2] = false;
     input.tap[0] = input.tap[1] = input.tap[2] = input.tap[3] = input.tap[4] = 0;
-    input.tapDodge = input.tapExec = 0;
+    input.tapDodge = input.tapExec = input.tapUlt = 0;
     input.move = null;
     if (keepAlt !== true) input.alt = false;
   }
@@ -72,6 +73,7 @@
     else if (code === 'KeyQ') pressSlot(2, shift);
     else if (code === 'KeyE') pressSlot(3, shift);
     else if (code === 'KeyR') pressSlot(4, shift); // 武器技
+    else if (code === 'KeyV') G.ultPress(); // 角色技（烬魄满时）
   }
   G.press = press;
 
@@ -118,6 +120,11 @@
       const code = e.code;
       if (NO_SCROLL[code]) e.preventDefault();
 
+      // 大招演出放着（不到 2.5 秒）：空格 / Esc / V / 回车跳过，别的键（面板键也算）不进游戏、不缓冲成翻滚和技能
+      if (G.cutin && G.cutin.on() && !G.ui.isOpen()) {
+        if (!e.repeat && (code === 'Space' || code === 'Escape' || code === 'KeyV' || code === 'Enter')) G.cutin.skip();
+        return;
+      }
       if (PANEL_KEYS[code]) {
         if (!e.repeat) G.ui.toggle(PANEL_KEYS[code]);
         return;
@@ -221,7 +228,7 @@
   // raw 是真实时间；顿帧 / 慢动作把它缩成游戏时间 dt 后再推进各系统（定格的那几帧只更新镜头和飘字）
   function sim(raw) {
     G.fxStep(); // 画面随机数：这一步自己的一路（data.js）
-    const dt = raw * G.flowStep(raw);
+    const dt = raw * G.flowStep(raw); // 大招演出定格时为 0（G.cutin.hold，见 game.js 的 G.flowStep）
     if (dt > 0) {
       G.state.time += dt;
       G.updatePlayer(dt, raw * G.flow.act);
@@ -235,6 +242,10 @@
       G.updateQuest(dt); // 主线：第 1 步「走到首领场地门口」每 0.5 秒查一次（只读）
     }
     W.update(dt, raw);
+    if (G.cutin && G.cutin.on()) {
+      G.cutin.frame(raw); // 演出按真实时间走：镜头、姿势、印章；定格期间不自动存档
+      return;
+    }
     saveT += raw;
     if (saveT >= 10) {
       saveT = 0;

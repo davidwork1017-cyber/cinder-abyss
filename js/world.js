@@ -18034,6 +18034,102 @@
         'cape3.rx': [0, 0.1, 0.3, -0.25, -0.62, 0.5, 0.84, 0.25, 1, 0.1],
       },
     });
+    // ---- 角色技（ult-slice）----
+    // 焚心断的起手姿势（演出里定格时按真实时间播）：沉身弓步，刃压在身后右下，左手托着心口引出来的火，回头看镜头
+    defClip(rig, 'ult_pose', {
+      dur: 1.3, k0: 0.3, hold: true, fade: 0.12, out: 0.2,
+      keys: {
+        'root.oy': [0, -0.04, 0.3, -0.24, 1, -0.27],
+        'root.rx': [0, 0.04, 0.3, 0.14, 1, 0.16],
+        'root.ry': [0, 0, 0.3, -0.4, 1, -0.44],
+        'spine.ry': [0, 0, 0.3, -0.25, 1, -0.28],
+        'spine.rx': [0, 0, 0.3, 0.06, 1, 0.06],
+        'chest.ry': [0, 0, 0.3, -0.3, 1, -0.34],
+        'chest.rx': [0, 0, 0.3, -0.08, 1, -0.1],
+        'head.ry': [0, 0, 0.3, 0.7, 1, 0.78],
+        'head.rx': [0, 0, 0.3, -0.06, 1, -0.08],
+        'uaR.rx': [0, 0, 0.3, 0.7, 1, 0.78],
+        'uaR.rz': [0, -0.1, 0.3, -0.5, 1, -0.55],
+        'uaR.ry': [0, 0, 0.3, 0.2, 1, 0.2],
+        'faR.rx': [0, -0.2, 0.3, -0.45, 1, -0.5],
+        'hR.rx': [0, 0.6, 0.3, 1.1, 1, 1.15],
+        'hR.ry': [0, 0, 1, 0],
+        'hR.rz': [0, 0, 0.3, -0.3, 1, -0.3],
+        'uaL.rx': [0, 0, 0.3, -1.15, 1, -1.22],
+        'uaL.rz': [0, 0.1, 0.3, 0.42, 1, 0.45],
+        'faL.rx': [0, -0.2, 0.3, -1.05, 1, -1.12],
+        'thL.rx': [0, 0, 0.3, -0.95, 1, -1.0],
+        'shL.rx': [0, 0, 0.3, 1.15, 1, 1.2],
+        'ftL.rx': [0, 0, 0.3, -0.15, 1, -0.18],
+        'thR.rx': [0, 0, 0.3, 0.42, 1, 0.45],
+        'shR.rx': [0, 0, 0.3, 0.62, 1, 0.66],
+        'ftR.rx': [0, 0, 0.3, 0.28, 1, 0.3],
+        'thL.rz': [0, 0, 0.3, 0.12, 1, 0.12],
+        'thR.rz': [0, 0, 0.3, -0.16, 1, -0.16],
+        'cape1.rx': [0, 0.1, 0.3, 0.75, 0.65, 0.62, 1, 0.78],
+        'cape2.rx': [0, 0.1, 0.3, 0.6, 0.7, 0.5, 1, 0.64],
+        'cape3.rx': [0, 0.1, 0.3, 0.5, 0.75, 0.42, 1, 0.55],
+        'tab.rx': [0, 0, 0.3, -0.4, 1, -0.45],
+      },
+    });
+    // 冲斩：从起手的沉身直接蹬出去，刃从身后横着抡到身前（命中帧 k0），定住
+    defClip(rig, 'ult_dash', {
+      dur: 0.5, k0: 0.56, fade: 0.05, out: 0.12, trail: [0.3, 0.8],
+      keys: {
+        'root.oy': [0, -0.24, 0.4, -0.3, 0.56, -0.2, 1, -0.16],
+        'root.rx': [0, 0.16, 0.4, 0.3, 0.56, 0.24, 1, 0.12],
+        'root.ry': [0, -0.44, 0.4, -0.6, -0.56, 0.5, 1, 0.55],
+        'spine.ry': [0, -0.28, 0.4, -0.4, -0.56, 0.35, 1, 0.38],
+        'chest.ry': [0, -0.34, 0.4, -0.5, -0.56, 0.45, 1, 0.5],
+        'head.ry': [0, 0.5, 0.4, 0.7, -0.56, -0.4, 1, -0.45],
+        'uaR.rx': [0, 0.78, 0.4, 0.5, -0.56, -1.35, 1, -1.25],
+        'uaR.rz': [0, -0.55, 0.4, -1.1, -0.56, -1.25, 1, -1.1],
+        'uaR.ry': [0, 0.2, 0.4, 0.5, -0.56, -0.6, 1, -0.55],
+        'faR.rx': [0, -0.5, 0.4, -0.8, -0.56, -0.1, 1, -0.15],
+        'hR.rx': [0, 1.15, 0.4, 1.3, -0.56, 1.45, 1, 1.4],
+        'uaL.rx': [0, -1.22, 0.4, -0.9, -0.56, 0.6, 1, 0.5],
+        'uaL.rz': [0, 0.45, 0.4, 0.6, -0.56, 0.9, 1, 0.85],
+        'faL.rx': [0, -1.12, 0.4, -0.7, 1, -0.4],
+        'thL.rx': [0, -1.0, 0.4, -1.3, -0.56, -1.55, 1, -1.4],
+        'shL.rx': [0, 1.2, 0.4, 1.5, -0.56, 1.3, 1, 1.25],
+        'thR.rx': [0, 0.45, 0.4, 0.6, -0.56, 0.7, 1, 0.6],
+        'shR.rx': [0, 0.66, 0.4, 0.8, -0.56, 0.4, 1, 0.35],
+        'ftR.rx': [0, 0.3, 0.56, 0.6, 1, 0.5],
+        'cape1.rx': [0, 0.78, 0.5, 1.1, 1, 0.8],
+        'cape2.rx': [0, 0.64, 0.55, 1.0, 1, 0.7],
+        'cape3.rx': [0, 0.55, 0.6, 0.9, 1, 0.6],
+      },
+    });
+    // 回身砸地：拧身转一整圈把刃举过头顶（0 → 0.42），砸下去（命中帧 k0），蹲住收势
+    defClip(rig, 'ult_slam', {
+      dur: 0.72, k0: 0.5, fade: 0.06, out: 0.24, trail: [0.25, 0.6],
+      keys: {
+        'root.oy': [0, -0.16, 0.3, -0.04, 0.42, 0.02, -0.5, -0.36, 0.7, -0.34, 1, -0.08],
+        'root.rx': [0, 0.12, 0.42, -0.12, -0.5, 0.42, 0.7, 0.38, 1, 0.08],
+        'spine.rx': [0, 0, 0.42, -0.18, -0.5, 0.3, 1, 0.05],
+        'chest.rx': [0, 0, 0.42, -0.15, -0.5, 0.25, 1, 0],
+        'head.rx': [0, 0, 0.42, -0.25, -0.5, 0.2, 1, 0],
+        'uaR.rx': [0, -1.25, 0.3, -2.4, 0.42, -2.8, -0.5, -0.9, 0.7, -0.8, 1, -0.3],
+        'uaR.rz': [0, -1.1, 0.3, -0.4, 0.42, -0.2, -0.5, -0.15, 1, -0.3],
+        'uaR.ry': [0, -0.55, 0.42, 0, 1, 0],
+        'faR.rx': [0, -0.15, 0.42, -0.5, -0.5, -0.1, 1, -0.4],
+        'hR.rx': [0, 1.4, 0.42, 0.2, -0.5, 1.5, 1, 0.8],
+        'uaL.rx': [0, 0.5, 0.3, -2.2, 0.42, -2.6, -0.5, -0.95, 0.7, -0.85, 1, -0.2],
+        'uaL.rz': [0, 0.85, 0.42, 0.3, -0.5, 0.25, 1, 0.2],
+        'faL.rx': [0, -0.4, 0.42, -0.6, -0.5, -0.2, 1, -0.4],
+        'thL.rx': [0, -1.4, 0.3, -0.5, 0.42, -0.4, -0.5, -1.2, 0.7, -1.2, 1, -0.25],
+        'shL.rx': [0, 1.25, 0.42, 0.6, -0.5, 1.5, 0.7, 1.5, 1, 0.35],
+        'thR.rx': [0, 0.6, 0.42, 0.2, -0.5, 0.75, 0.7, 0.75, 1, 0.1],
+        'shR.rx': [0, 0.35, 0.42, 0.3, -0.5, 1.2, 0.7, 1.2, 1, 0.2],
+        'ftR.rx': [0, 0.5, 0.42, 0.1, -0.5, 0.7, 1, 0],
+        'cape1.rx': [0, 0.8, 0.42, 0.3, -0.5, 1.0, 1, 0.2],
+        'cape2.rx': [0, 0.7, 0.45, 0.3, -0.55, 0.9, 1, 0.2],
+        'cape3.rx': [0, 0.6, 0.48, 0.3, -0.6, 0.8, 1, 0.2],
+      },
+      fn(ent, p, k) {
+        p[ent.rig.J.root + 1] += -TAU * (k < 0.42 ? (k / 0.42) * (k / 0.42) * (3 - 2 * (k / 0.42)) : 1); // 回身：转一整圈
+      },
+    });
     // 翻滚：抱成一团向前滚一整圈
     defClip(rig, 'roll', {
       dur: 0.32, base: 'rest', air: true, fade: 0.04, out: 0.14,
@@ -25171,11 +25267,12 @@
   const IMPACT_HEX = { phys: 0xfff0d0, fire: 0xff7a2c, cold: 0x9fe0ff, light: 0xffec70, chaos: 0xff6ad2 };
   // 卡通版：命中点一颗硬边的星，顺着打击方向甩出几片实色尖片，脚下扬起实心的烟团，地上留一摊星形的印子；
   // 原来的细火花只留一小半。低画质碎块减半
-  // skill-b2：W.impactStyle('cut' | 'ash' | 'blink' | null)——瞬断 / 千刃归烬 / 换影的重斩命中时临时换画法：物理的近白弯月（重击 + 暴击约 1.5 米）换成一道细斩线，
+  // skill-b2：W.impactStyle('cut' | 'ash' | 'blink' | 'heavy' | 'dagger' | null)——瞬断 / 千刃归烬 / 换影的重斩命中时临时换画法：物理的近白弯月（重击 + 暴击约 1.5 米）换成一道细斩线，
   // 星芒缩小一半；只换形状批里的件，随机数一样。调用方在 wsStrike / hitEnemy 前后成对设置
   let impStyle = null;
   // skill-b3a：heavy = 其余近战重击（武器技的重斩、普攻的重击 / 终结）也换成细斩线（只换线，不加轮廓闪 / 暗芯斩痕：那是三招招牌的）
-  const IMP_STYLE = { cut: [0xd8e2f4, 0x9fb0cc], ash: [0xffc890, 0xff9b3d], blink: [0xd8c8f4, 0x8a74b8], heavy: [0xeadcc0, 0xa08a6c] };
+  // dagger-fx：dagger = 双匕连刺的每一下（命中处一道钢色 → 夜猎绿的细斩线，不是近白弯月；只换画法）
+  const IMP_STYLE = { cut: [0xd8e2f4, 0x9fb0cc], ash: [0xffc890, 0xff9b3d], blink: [0xd8c8f4, 0x8a74b8], heavy: [0xeadcc0, 0xa08a6c], dagger: [0xc6d0dc, 0x5aa85e] };
   // skill-b3a：重斩命中的分量（不铺面）：怪身上的轮廓闪颜色 + 每一下一道粗一点、暗芯的余烬斩痕（外沿余烬、芯是焦黑）
   const IMP_RIM = { cut: 0xff9a50, ash: 0xff7a2c, blink: 0xb07aff };
   const IMP_STREAK = { cut: [0xff8a3a, 0xc04a1a], ash: [0xffa040, 0xcc5418], blink: [0xc58aff, 0x7a44c0] }; // 亮余烬边（前 40% 亮一档，之后余烬色），不混白
@@ -25564,7 +25661,7 @@
     it.on = true;
     it.t = 0;
     it.dur = o.dur || 0.22;
-    const pal = fxPal(hexOf(hex));
+    const pal = o.pal || fxPal(hexOf(hex)); // o.pal（dagger-fx）：直接给三档颜色 [外沿, 主色, 内沿]，不按 hex 推
     it.u.uC0.value.set(pal[0]);
     it.u.uColor.value.set(pal[1]);
     it.u.uC2.value.set(pal[2]);
@@ -26788,6 +26885,73 @@
     for (let i = 0; i < n; i++) {
       const k = i / n;
       spawnP(x0 + dx * k + rand(-0.15, 0.15), rand(0.3, 1.6), z0 + dz * k + rand(-0.15, 0.15), (dx / (d || 1)) * rand(1, 3), rand(-0.2, 0.6), (dz / (d || 1)) * rand(1, 3), rand(0.2, 0.4), rand(0.12, 0.22), _c.r + (1 - _c.r) * wm, _c.g + (1 - _c.g) * wm, _c.b + (1 - _c.b) * wm, 0, 2.5);
+    }
+  };
+  // dagger-fx：双匕「连刺」的一刺。原来借刃的 thrustFx：一米宽的加色淡紫光带 + 刺尖一颗四芒星 + 一串往白混的火星，看着像放了一道法术。
+  // 现在像两把刀：全画进形状批（不占 draw，比原来少一条光带、一颗闪光）。从出刺那只手（side 1 右手 / −1 左手，取手上的挂点）到刺尖一道细钢线
+  // （亮芯很短，之后收细成夜猎绿），刺尖一道斜着的短刀痕（左右手斜向相反，连刺几下叠成一个叉），几粒钢色碎火星顺着刺的方向崩出去。低画质火星减半
+  const DG = { steel: 0xc6d0dc, steelD: 0x56616f, green: 0x7ed67a, greenD: 0x3d7444 };
+  const DG_SLASH = [0xd2dae4, 0x8e9aa8, 0x3a4450]; // 终结的两道月牙：钢色（外沿浅钢、主色中钢、内沿暗钢），不再是淡紫
+  const _dgS = { x: 0, y: 0, z: 0 }, _dgH = new T.Vector3();
+  // 镜头的屏幕横向（水平分量，单位向量）：刀痕的叉画在镜头平面里，任何朝向看上去都是斜的
+  function dgCamH() {
+    _dgH.set(1, 0, 0).applyQuaternion(camQ);
+    _dgH.y = 0;
+    if (_dgH.lengthSq() < 1e-6) _dgH.set(1, 0, 0);
+    _dgH.normalize();
+  }
+  // 出刺那只手的位置，和从身体中线指向这只手的水平单位向量（刀痕斜向用）
+  function dgHand(x, z, sn, cs, side) {
+    const ent = G.player && G.player.ent;
+    let hx = x - cs * 0.25 * side, hy = 1.1, hz = z + sn * 0.25 * side;
+    if (ent && !ent.removed && ent.rig) {
+      W.entSocket(ent, side < 0 ? 'handL' : 'handR', _dgS);
+      hx = _dgS.x; hy = _dgS.y; hz = _dgS.z;
+    }
+    let lx = hx - x, lz = hz - z;
+    const f = lx * sn + lz * cs;
+    lx -= sn * f; lz -= cs * f;
+    const ll = Math.hypot(lx, lz);
+    if (ll < 0.05) { lx = -cs * side; lz = sn * side; } else { lx /= ll; lz /= ll; }
+    return { hx, hy: Math.min(1.5, Math.max(0.7, hy)), hz, lx, lz };
+  }
+  W.daggerStab = function (x, z, ang, len, hex, side) {
+    if (!PF.vShape) return;
+    const lo = qualId === 'low', sn = Math.sin(ang), cs = Math.cos(ang), sd = side < 0 ? -1 : 1;
+    const h = dgHand(x, z, sn, cs, sd);
+    const L = Math.max(0.8, len * 0.92);
+    // 细钢线：手前 0.15 米起，到刺尖略往下压
+    const x0 = h.hx + sn * 0.15, z0 = h.hz + cs * 0.15, y0 = h.hy;
+    const tx = x + sn * L * 0.86, tz = z + cs * L * 0.86, ty = y0 - 0.12;
+    vsBrush(VSH.bar, 4, 3, DG.steel, DG.green, 0.3, 0.35, 0.45);
+    vsEmit(x0, y0, z0, tx - x0, ty - y0, tz - z0, 0.15, 0.05);
+    // 刺尖的斜刀痕：画在镜头平面里（屏幕横向 × 竖直），从这只手在屏幕上的那一侧的上方斜到另一侧的下方，左右手斜向相反，几刺叠成一个叉
+    const d = Math.min(L * 0.72, L - 0.3), cx = x + sn * d, cz = z + cs * d, cy = y0 - 0.08;
+    dgCamH();
+    const ss = h.lx * _dgH.x + h.lz * _dgH.z < 0 ? -1 : 1, a = vr(0.34, 0.42) * ss, up = vr(0.36, 0.44);
+    vsBrush(VSH.bar, 4, 3, DG.steel, DG.greenD, 0.3, 0.35, 0.25);
+    vsEmit(cx + _dgH.x * a, cy + up, cz + _dgH.z * a, -_dgH.x * a * 2, -up * 2, -_dgH.z * a * 2, 0.2, 0.07);
+    // 碎火星：短钢线顺着刺的方向往前、往两边崩
+    vsBrush(VSH.bar, 0, 0, DG.steel, DG.steelD, 0.15, 0.3, 0.4);
+    for (let i = 0, n = lo ? 1 : 3; i < n; i++) {
+      const b = ang + vr(-0.6, 0.6), v = vr(4, 7);
+      vsEmit(cx, cy + vr(-0.1, 0.15), cz, Math.sin(b) * v, vr(0.3, 1.8), Math.cos(b) * v, vr(0.1, 0.16), 0.03, 0.26, 0, 0, 6, 4);
+    }
+  };
+  // 终结（交叉横斩）：两道钢色月牙（同原来两次 W.slash，只换颜色、带子收窄），身前再一个两道细刀痕交成的叉（钢 → 夜猎绿）和往两边崩的碎火星
+  W.daggerCross = function (x, z, ang, R, arcDeg, dir) {
+    const lo = qualId === 'low', sn = Math.sin(ang), cs = Math.cos(ang), dr = dir === -1 ? -1 : 1;
+    W.slash(x, z, ang, R, arcDeg, 0, { dir: dr, inner: 0.86, dur: 0.2, tilt: dr === -1 ? -0.3 : 0.12, pal: DG_SLASH });
+    W.slash(x, z, ang, R * 0.94, arcDeg, 0, { dir: -dr, inner: 0.86, dur: 0.2, tilt: dr === -1 ? 0.3 : -0.3, pal: DG_SLASH });
+    if (!PF.vShape) return;
+    dgCamH();
+    const d = R * 0.6, cx = x + sn * d, cz = z + cs * d, cy = 1.0, lx = _dgH.x, lz = _dgH.z, w = R * 0.26, up = 0.55;
+    vsBrush(VSH.bar, 4, 3, DG.steel, DG.green, 0.35, 0.35, 0.25);
+    for (const s2 of [1, -1]) vsEmit(cx + lx * w * s2, cy + up, cz + lz * w * s2, -lx * w * 2 * s2, -up * 2, -lz * w * 2 * s2, 0.24, 0.08);
+    vsBrush(VSH.bar, 0, 0, DG.steel, DG.steelD, 0.15, 0.3, 0.4);
+    for (let i = 0, n = lo ? 2 : 4; i < n; i++) {
+      const s2 = i & 1 ? 1 : -1, b = ang + s2 * vr(0.5, 1.3), v = vr(5, 8);
+      vsEmit(cx, cy + vr(-0.1, 0.2), cz, Math.sin(b) * v, vr(0.5, 2), Math.cos(b) * v, vr(0.12, 0.18), 0.035, 0.3, 0, 0, 6, 4);
     }
   };
   // 一道延迟落下的斩线：立刻在 (x,z) 横着出现一道细暗线，delay 秒后骤亮、炸开火花再消失
@@ -36860,6 +37024,218 @@
     }
   };
   W.leapLoose = function () {};
+  // =====================================================================
+  // 角色技（ult-slice）：大招演出的镜头 / 灯光接管，焚心断的特效
+  // =====================================================================
+  // 演出（js/ult.js 的 G.cutin）每帧在 W.update 之后调：镜头按给的机位摆、近裁剪面临时降到 0.1（平时 2 米，半身镜头会被切掉）；
+  // 补光（角色材质按它的方向勾边）挪到主角身后、换成职业色，当轮廓光；半球光压暗，背景沉下去。W.cutinEnd 全部还原
+  const cut = { on: false, gameP: new T.Vector3(), near: 2, fov: 0, fillC: new T.Color(), fillI: 0, fillP: new T.Vector3(), fillT: new T.Vector3(), hemiI: 0, lampI: 0 };
+  function cutSave() {
+    if (cut.on) return;
+    cut.on = true;
+    cut.near = camera.near;
+    cut.fov = camera.fov;
+    cut.fillC.copy(fill.color);
+    cut.fillI = fill.intensity;
+    cut.fillP.copy(fill.position);
+    cut.fillT.copy(fill.target.position);
+    cut.hemiI = hemi.intensity;
+    cut.lampI = lamp.intensity;
+  }
+  // 机位 (px, py, pz) 看向 (lx, ly, lz)；fov 缺省不变
+  // 挡在镜头和主角之间的敌人：演出期间先藏起来（只动画面），结束时放回
+  const cutHid = [];
+  function cutOcclude() {
+    const P = G.player, S = G.state;
+    if (!P || !S) return;
+    const cx = camera.position.x, cy = camera.position.y, cz = camera.position.z;
+    const hx = P.x - cx, hy = 1.1 - cy, hz = P.z - cz, L2 = hx * hx + hy * hy + hz * hz;
+    for (let i = cutHid.length - 1; i >= 0; i--) {
+      cutHid[i].visible = true;
+      cutHid.pop();
+    }
+    for (const e of S.enemies) {
+      const g = e.ent && e.ent.group;
+      if (!g || !g.visible || e.dead) continue;
+      const ex = e.x - cx, ey = (e.height || 2) * 0.5 - cy, ez = e.z - cz;
+      const t = (ex * hx + ey * hy + ez * hz) / L2;
+      if (t <= 0 || t >= 0.92) continue;
+      const dx = ex - hx * t, dy = ey - hy * t, dz = ez - hz * t;
+      if (dx * dx + dz * dz + dy * dy * 0.25 < Math.pow((e.r || 0.6) + 0.6, 2)) {
+        g.visible = false;
+        cutHid.push(g);
+      }
+    }
+  }
+  W.cutinCam = function (px, py, pz, lx, ly, lz, fov) {
+    cutSave();
+    cut.gameP.copy(camera.position); // W.update 这一帧摆好的游戏机位（结束时还原用）
+    camera.position.set(px, py, pz);
+    camera.lookAt(lx, ly, lz);
+    camera.near = 0.1;
+    if (fov > 0) camera.fov = fov;
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+    cutOcclude();
+  };
+  // 镜头在演出机位和游戏机位之间插值（f = 0 演出机位，1 游戏机位）：W.update 刚摆好的游戏机位当终点。
+  // 位置和注视点一起插（不插朝向）：主角一直在画面里，不会甩出一段空地
+  const _ucp = new T.Vector3(), _ucl = new T.Vector3();
+  W.cutinBlend = function (px, py, pz, lx, ly, lz, fov, f) {
+    cutSave();
+    cut.gameP.copy(camera.position);
+    const s = f >= 1 ? 1 : f * f * (3 - 2 * f);
+    _ucl.copy(cut.gameP).sub(CAM_OFF);
+    _ucl.y += CAMERA.lookY;
+    _ucp.set(lx, ly, lz).lerp(_ucl, s);
+    camera.position.set(px, py, pz).lerp(cut.gameP, s);
+    if (s < 1) camera.position.y = py + (cut.gameP.y - py) * (1 - (1 - f) * (1 - f) * (1 - f)); // 先抬高再拉远：从低机位往上越过身边的敌人
+    camera.lookAt(_ucp);
+    camera.near = s >= 1 ? cut.near : 0.1;
+    camera.fov = fov + (fovNow - fov) * s;
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+    cutOcclude();
+  };
+  // 轮廓光：k 0..1（演出的进度包络），hex 职业色；(hx, hz) 主角位置，(cx, cz) 镜头位置
+  const _urc = new T.Color();
+  W.cutinLight = function (k, hex, hx, hz, cx, cz) {
+    cutSave();
+    const dx = hx - cx, dz = hz - cz, L = Math.hypot(dx, dz) || 1;
+    // 光从主角身后（背对镜头那一侧）偏上照过来
+    fill.position.set(hx + (dx / L) * 14, 9, hz + (dz / L) * 14);
+    fill.target.position.set(hx, 1, hz);
+    fill.target.updateMatrixWorld();
+    _urc.set(hex).convertSRGBToLinear();
+    fill.color.copy(cut.fillC).lerp(_urc, k);
+    fill.intensity = cut.fillI + 1.6 * k;
+    hemi.intensity = cut.hemiI * (1 - 0.5 * k);
+    lamp.intensity = cut.lampI * (1 - 0.35 * k);
+    // 胸口一盏职业色的小暖光（瞬时闪光那盏，预先建好的，不重编译着色器）
+    fxLight.position.set(hx - (dx / L) * 0.8, 1.4, hz - (dz / L) * 0.8);
+    fxLight.color.set(hex);
+    fxLight.intensity = 1.2 * k;
+  };
+  W.cutinEnd = function () {
+    if (!cut.on) return;
+    cut.on = false;
+    for (const g of cutHid) g.visible = true;
+    cutHid.length = 0;
+    camera.near = cut.near;
+    camAim(); // 朝向复位（游戏里镜头只平移），FOV 回到基准；camAim 把位置摆到原点附近，这一帧还没渲染，放回游戏机位
+    camera.position.copy(cut.gameP);
+    camera.updateMatrixWorld();
+    fill.color.copy(cut.fillC);
+    fill.intensity = cut.fillI;
+    fill.position.copy(cut.fillP);
+    fill.target.position.copy(cut.fillT);
+    fill.target.updateMatrixWorld();
+    hemi.intensity = cut.hemiI;
+    lamp.intensity = cut.lampI;
+    fxLight.intensity = 0;
+  };
+  W.cutinOn = () => cut.on;
+  // 演出时主角的动作按真实时间推进（模拟冻住，updatePlayer 不跑）
+  W.cutinPose = function (ent, raw) {
+    if (ent) W.animEnt(ent, raw, false, 0);
+  };
+
+  // ----- 焚心断的特效：都画进形状批（不新增 draw），低画质件数减半，随机数一律 vr -----
+  // 配色：职业色（烬卫珊瑚橙）的亮面 + 余烬暗红；近白只给砸地落点那一颗 ≤ 0.9 米、80 毫秒的芯
+  const ULT_A = 0xff8a4a, ULT_B = 0x8a2a12, ULT_C = 0xe2705a;
+  // 起手：脚下一圈往里收的火舌 + 胸口一点小亮芯
+  W.ultStart = function (u) {
+    if (!PF.vShape) return;
+    const lo = qualId === 'low', x = G.player.x, z = G.player.z;
+    vsBrush(VSH.ring, 0, 0, 0xffc890, ULT_A, 0.8, 0, 0.3);
+    vsEmit(x, 1.3, z, 0, 0, 0, 0.16, 0.3);
+    b1Tongues(x, z, 1.0, lo ? 3 : 6, 0.45, 0.35, -0.6, ULT_A, ULT_B);
+  };
+  // 火圈的边：贴地的一圈弦（不往外扩），亮橙 → 暗红，留 life 秒；标出余烧的范围（只画边，圈里不填）
+  function ultRim(x, z, R, n, life, w, cA, cB, hot) {
+    vsBrush(VSH.bar, 5, 3, cA, cB, hot, 0.3, 0.2);
+    const a0 = vr(0, TAU);
+    for (let i = 0; i < n; i++) {
+      const a = a0 + (i / n) * TAU, b = a0 + ((i + 0.92) / n) * TAU;
+      const x0 = x + Math.sin(a) * R, z0 = z + Math.cos(a) * R;
+      vsEmit(x0, 0.07, z0, x + Math.sin(b) * R - x0, 0, z + Math.cos(b) * R - z0, life * vr(0.92, 1.05), w);
+    }
+  }
+  // 冲斩：路线上一道贴地的熔痕（亮头暗尾，留 1.4 秒）+ 一道横斩的月牙 + 两边崩出去的碎屑 + 一下轻震
+  W.ultDash = function (x0, z0, x1, z1, ang, n) {
+    W.dashFx(x0, z0, x1, z1, ULT_C);
+    W.slash(x1, z1, ang, 3.4, 160, ULT_A, { dur: 0.22, inner: 0.8, y: 1.0, tilt: 0.1 });
+    W.shake(0.3);
+    if (!PF.vShape) return;
+    const lo = qualId === 'low', dx = x1 - x0, dz = z1 - z0, L = Math.hypot(dx, dz);
+    if (L > 0.3) {
+      vsBrush(VSH.bar, 5, 3, 0xff8a3a, 0x3a1206, 0.15, 0.3, 0.25);
+      const segs = lo ? 3 : 6;
+      for (let i = 0; i < segs; i++) {
+        const f0 = i / segs, f1 = (i + 0.9) / segs;
+        vsEmit(x0 + dx * f0, 0.07, z0 + dz * f0, dx * (f1 - f0), 0, dz * (f1 - f0), 1.1 + f0 * 0.4, 0.2);
+      }
+      // 熔痕两边窜起的矮火舌（沿路线排开，越靠落点越高）
+      vsBrush(VSH.tongue, 1, 0, 0xff9a40, 0xb02810, 0.12, 0.6, 0.4);
+      for (let i = 0, m = lo ? 3 : 6; i < m; i++) {
+        const f = (i + 0.5) / m, o = (i & 1 ? 1 : -1) * 0.45;
+        vsEmit(x0 + dx * f + (dz / L) * o, 0.05, z0 + dz * f - (dx / L) * o, 0, vr(0.3, 0.7), 0, vr(0.45, 0.6), 0.32, 0.7 + 0.6 * f, 0, 0, 0, 3);
+      }
+    }
+    vsBrush(VSH.chip, 3, 0, 0xb8481a, 0x3a1206, 0.15, 0.5, 0.4);
+    for (let i = 0, m = lo ? 3 : 6; i < m; i++) {
+      const a = ang + (i & 1 ? 1.57 : -1.57) + vr(-0.4, 0.4), v = vr(2, 3.6), f = vr(0.2, 1);
+      vsEmit(x0 + dx * f, 0.4, z0 + dz * f, Math.sin(a) * v, vr(1.5, 3), Math.cos(a) * v, vr(0.45, 0.65), vr(0.05, 0.09), undefined, vr(0, TAU), vr(-10, 10), 18);
+    }
+  };
+  // 砸地（整招最响的一下）：落点一根短命的火柱（中间一颗 ≤ 0.9 米、80 毫秒的小亮芯）+ 往外推的细环 + 长在外沿上的一圈高火舌 +
+  // 贴地的火圈边（留到余烧结束，标出范围；圈里不填）+ 几道往外的熔裂 + 碎块 + 重震。ashN 余火层数让火舌多一点
+  W.ultSlam = function (x, z, R, ang, ashN, n) {
+    flashLight(x, 1.2, z, ULT_A, 2.6); // 重震在 game.js 的砸地里（W.shake 0.75）
+    if (!PF.vShape) {
+      W.ring(x, z, R, ULT_A, 0.4);
+      return;
+    }
+    const lo = qualId === 'low';
+    vsBrush(VSH.ring, 0, 0, 0xfff0d8, ULT_A, 1, 0, 0.3);
+    vsEmit(x, 0.6, z, 0, 0, 0, 0.08, 0.9);
+    b1Tongues(x, z, 0.7, lo ? 4 : 8, 2.4, 0.38, 0.9, 0xffa040, 0xc0300e); // 火柱
+    W.thinRing(x, z, R, 0xffa050, ULT_B, 0.55, lo ? 40 : 56);
+    ultRim(x, z, R, lo ? 16 : 28, G.ULT.guard.dur, 0.13, 0xff7a30, 0x5a1a08, 0.12);
+    const nt = (lo ? 7 : 14) + (lo ? 1 : 2) * (ashN | 0);
+    vsBrush(VSH.tongue, 6, 0, 0xff8a3a, 0xa02410, 0.1, 0.6, 0.4);
+    const a0 = vr(0, TAU);
+    for (let i = 0; i < nt; i++) {
+      const a = a0 + (i / nt) * TAU + vr(-0.15, 0.15), d = R * vr(0.94, 1);
+      vsEmit(x + Math.sin(a) * d, 0.05, z + Math.cos(a) * d, Math.sin(a) * 0.3, 0, Math.cos(a) * 0.3, vr(0.75, 1.0), vr(0.4, 0.55), vr(1.1, 1.6), vr(0.3, 0.5), 0, 0, 3);
+    }
+    vsBrush(VSH.bar, 5, 3, 0xd8541c, 0x1c100a, 0.1, 0.35, 0.15);
+    for (let i = 0, m = lo ? 4 : 7; i < m; i++) {
+      const a = a0 + (i / m) * TAU + vr(-0.3, 0.3), l = R * vr(0.5, 0.82), r0 = R * 0.12;
+      vsEmit(x + Math.sin(a) * r0, 0.068, z + Math.cos(a) * r0, Math.sin(a) * l, 0, Math.cos(a) * l, vr(1.6, 2.2), 0.12);
+    }
+    vsBrush(VSH.chip, 3, 0, 0xa8481a, 0x3a1206, 0.12, 0.5, 0.4);
+    for (let i = 0, m = lo ? 3 : 7; i < m; i++) {
+      const a = vr(0, TAU), v = vr(1.5, 3.5);
+      vsEmit(x + Math.sin(a) * 0.4, 0.5, z + Math.cos(a) * 0.4, Math.sin(a) * v, vr(2, 4), Math.cos(a) * v, vr(0.55, 0.8), vr(0.06, 0.11), undefined, vr(0, TAU), vr(-10, 10), 18);
+    }
+  };
+  // 火圈余烧的一跳：外沿一圈矮火舌（越往后越少、越矮）
+  W.ultBurn = function (x, z, R, k) {
+    if (!PF.vShape) return;
+    const lo = qualId === 'low', nt = Math.max(3, ((lo ? 6 : 12) * (5 - k)) >> 2);
+    vsBrush(VSH.tongue, 6, 0, 0xff8a3a, 0xa02410, 0.08, 0.6, 0.35);
+    const a0 = vr(0, TAU), h = 0.9 - 0.12 * k;
+    for (let i = 0; i < nt; i++) {
+      const a = a0 + (i / nt) * TAU, d = R * vr(0.92, 1);
+      vsEmit(x + Math.sin(a) * d, 0.05, z + Math.cos(a) * d, 0, 0, 0, vr(0.55, 0.75), vr(0.28, 0.38), h * vr(0.8, 1.1), vr(0.3, 0.5), 0, 0, 3);
+    }
+  };
+  // 承灰：终结技把余火用掉，刃上冒几片小火舌
+  W.ashSpend = function (x, z, n) {
+    if (!PF.vShape) return;
+    b1Tongues(x, z, 0.5, Math.min(5, n) >> (qualId === 'low' ? 1 : 0), 0.3, 0.3, 0.4, ULT_A, ULT_B);
+  };
   // 命中特效的「一群只放一处」（class-d2b2）：心火期间 / 燎原横扫之后，CAL_T 秒内、CAL_R 米内已经放过一处全套的，
   // 其余命中静音（随机数照取：spawnP / tChunk / 地上的星形印子都按 fxMute 照取不画），只冒一颗暗芯火星。game.js 每帧开关
   let impactCalm = 0;
@@ -36926,7 +37302,7 @@
   // 这些入口每调一次，画面随机数（rand / vrnd / vr / textRand）从（名字, 模拟第几步, 这一步里这个名字的第几次）起一路新的（data.js 的 G.fxFn），
   // 返回后接着走调用处那一路。同一个特效在 高 / 低、特效多的时候少的时候看起来一样，也不牵动玩法的随机序列。
   // 每帧的更新（updateFires、spawnAmbient、余辉闪烁……）不在这里：它们取这一步自己的一路
-  const FX_SEEDED = 'arrowRain b2Strand b3PinScar b3PloughStep b3PylonZig b3SkipLand b3StickBoom ashBurst ashDash ashMark ashSheathe bindFx bleedDrip blinkBand blinkLand bolt breakFx burst cancelMeteor cbBurst cbPop champFade champLand chaosTick chill coreBlast dashCut dashFx decal die dischargeFx elemBurst emberGround emberSpark encProp fireNova flameCone flameHit focusZap foeHit frostLineSeg frostSparkle fxFlip gaugeFull iceRain iceRainFollow icicleLand icicleSlam impact lanceTip lootPick makeHole makeLoot makeProjectile makeVortex makeWisp markBurstFx markJumpFx meteorFall moltenSplash netWedge projImpact pyreBlast pyreCharge pyreMeteorLand relicBridgeOn relicStomp relicTideBurst removeHole rendWave riftBeam riftStrike riftWell rimeFan ring rvTideBurst scorchBlast scorchCast scorchErupt scorchStep seekerFx shadowStep shockwave slash smashFx smoke soulFireFx soulHeal soulHost soulTide spark spinBlades spinPulse summonFx sweepFx text thrustFx triFx triStrike updateVortex vDecal voidFx vortexBounce vSpikeRing vSuck wedgeStick wedgeZap wispBurst'.split(' ');
+  const FX_SEEDED = 'arrowRain b2Strand b3PinScar b3PloughStep b3PylonZig b3SkipLand b3StickBoom ashBurst ashDash ashMark ashSheathe bindFx bleedDrip blinkBand blinkLand bolt breakFx burst cancelMeteor cbBurst cbPop champFade champLand chaosTick chill coreBlast daggerCross daggerStab dashCut dashFx decal die dischargeFx elemBurst emberGround emberSpark encProp fireNova flameCone flameHit focusZap foeHit frostLineSeg frostSparkle fxFlip gaugeFull iceRain iceRainFollow icicleLand icicleSlam impact lanceTip lootPick makeHole makeLoot makeProjectile makeVortex makeWisp markBurstFx markJumpFx meteorFall moltenSplash netWedge projImpact pyreBlast pyreCharge pyreMeteorLand relicBridgeOn relicStomp relicTideBurst removeHole rendWave riftBeam riftStrike riftWell rimeFan ring rvTideBurst scorchBlast scorchCast scorchErupt scorchStep seekerFx shadowStep shockwave slash smashFx smoke soulFireFx soulHeal soulHost soulTide spark spinBlades spinPulse summonFx sweepFx text thrustFx triFx triStrike updateVortex vDecal voidFx vortexBounce vSpikeRing vSuck wedgeStick wedgeZap wispBurst'.split(' ');
   for (const k of FX_SEEDED) if (typeof W[k] === 'function') W[k] = G.fxFn(k, W[k]);
   W.fxSeeded = () => FX_SEEDED.filter((k) => typeof W[k] === 'function' && W[k].length >= 0); // 测试用
 })();
