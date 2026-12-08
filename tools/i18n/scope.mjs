@@ -39,6 +39,11 @@ for (const [f, secs] of Object.entries({
   'js/game.js': ['setVariant', 'classRecommend'],
   'js/minions.js': ['*'],
 })) DONE[f] = (DONE[f] || []).concat(secs);
+// —— 职业被动 / 角色技（ult-slice）——
+for (const [f, secs] of Object.entries({
+  'js/ui.js': ['buildUltHud', 'updateUltHud', 'ultFx', 'passiveTip', 'passiveRows', 'passiveToast', 'ultDeny', 'helpKeysCls', 'helpPassives', 'SET_CUTIN'],
+  'js/ult.js': ['*'],
+})) DONE[f] = (DONE[f] || []).concat(secs);
 // —— story (train 3) ——
 for (const [f, secs] of Object.entries({
   'js/story.js': ['build'],
@@ -78,6 +83,7 @@ export const WALKED = {
     // —— world (train 3) ——
     'ZONES', 'OPEN_ZONES', 'MINI_BOSS', 'QUEST', 'STORY', 'PINNACLE', 'MOBS', 'BOSSES', 'SEAL_MODS', 'SEAL_TINT', 'SEAL', 'ENCOUNTERS', 'SHRINE_BUFFS', 'FRAGS', 'RELIC_ENC_NAME',
     'SKILLS', 'VARIANTS', 'VARIANT_NAME', 'VARIANT_NAME.c', 'SUPPORTS', 'CLASSES', 'TAG_NAME', 'WTYPE_LABEL', 'wTypeLabel', 'NEED_NAME', 'GAUGE_NAME',
+    'CLASS_PASSIVES', 'ULT', // 职业被动 / 角色技（ult-slice）
     'BLANK_GEM', // 无铭宝石 + buildTree（天赋盘的节点名都在这一节里）
   ],
   // —— story (train 3) ——

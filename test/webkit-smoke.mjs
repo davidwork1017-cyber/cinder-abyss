@@ -970,6 +970,13 @@ await step('卸载放音频（webkit-crash）：高 / 低画质各重载一次�
     }, q);
     await page.waitForTimeout(300);
     await musicSettled(q + ' 重载前');
+    // 等生成音乐的引擎把这一区的混响建完（高画质是分段的卷积，一段两条后台线程），再强制回收一次垃圾，然后重载（unload-flake）：
+    // WebKit 会回收只被音频图连着的节点的 JS 包装，节点还在图里，卸载时就够不着了，线程和脉冲响应留在 WebProcess 里。
+    // 原来要看重载前碰巧有没有回收过，失败时有时无；现在每次都是回收过的情况
+    await until(() => { const E = G.music.engine(); return !!(E && E.ready && E.zone); }, null, 60000).catch(async () => {
+      throw new Error(q + '：生成音乐的引擎 60 秒没建好这一区：' + JSON.stringify(await ev(() => G.music.state())));
+    });
+    await page.requestGC();
     const th0 = webProcConvThreads();
     await page.reload();
     await titleReady();

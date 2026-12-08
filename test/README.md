@@ -155,6 +155,7 @@ test:func 最后一组「触屏：」步骤用手机模拟开新浏览器（`lau
 - 浏览器体检（webkit-crash）：浏览器经 `test/webkit-log.sh` 起，WebKit（界面进程、WebProcess、网络进程）的 stderr 整个写进 `test-logs/<运行>/webkit.log`，开着 WebKit 自己的 `Process` / `MemoryPressure` 日志（`WEBKIT_DEBUG`）：WebProcess 被终止时有一行 `WebPageProxy::processDidTerminate: … reason=…`（`Crash` = 自己崩了，`ExceededMemoryLimit` = WebKit 按内存上限杀的），内存策略变紧时有 `Memory usage policy changed`。脚本每 2 秒记一次 WebProcess 的 RSS。
 - 页面崩了（Playwright 的 crash 事件，主页面和各步骤自己开的配置里的页面都看着）：崩的那一步后面打一段 **`CRASH`**（哪个页面、哪一步、几点、主页面 WebProcess 崩前的 RSS 和这次的峰值、webkit.log 里最后几行终止记录）。主页面崩了的话，后面还要用主页面的步骤不跑，打 `SKIP`、记为失败；自己开浏览器配置的步骤（圆角、主屏幕 App、小地图、连段、择印、提示布局、画布铺满）照跑。整次运行照样失败（退出码 1），崩溃不会被藏起来，也不重试。以前崩一次后面 9 步全报「Target crashed」，连自己开配置的步骤也跟着失败（每步末尾等的是主页面的 `waitForTimeout`）。
 - 重载不换进程：同一个页面 `reload()` 还在原来的 WebProcess 里（WPE 这里实测 pid 不变），重载留下的东西会一直累积在这个进程里。新开浏览器配置（`newContext`）才是新的 WebProcess（连同自己的网络进程）。
+- 「卸载放音频」那一步（unload-flake）：每次重载前先等生成音乐的引擎把这一区的混响建完，再 `page.requestGC()`，然后才数卷积线程、重载。WebKit 会回收只被音频图连着的节点的 JS 包装，这时节点还在图里，卸载时就够不着了。所以 js/score.js 把每一区的卷积留在 `z.convs` 里，换区、换画质时自己放掉。不先回收的话，这个漏洞要看重载前碰巧有没有回收过，失败时有时无；先回收以后每次都能抓到。
 
 ## 界面布局那一组（--ui）
 
