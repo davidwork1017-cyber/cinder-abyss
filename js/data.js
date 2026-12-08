@@ -2937,13 +2937,13 @@
   G.BOSSES = {
     golem: { name: '熔渣巨像', hp: 695, dmg: 16.5, speed: 3.4, r: 1.9, poise: 500, patterns: ['slam', 'charge', 'ring'] },
   // prog-curve（首领难度曲线）：tune 是层级 0（第一遍通关）的招式微调，轮回层级起不用（enemies.js 的 btune，缺省 = 共用招式原来的数值）：
-  //   hpK 生命倍率、dmgK 伤害倍率、fanN 扇形弹幕的轮数（3）、fanW 相邻两发的夹角（0.2）、
+  //   hpK 生命倍率、dmgK 伤害倍率、fanN 扇形弹幕的轮数（3）、fanW 相邻两发的夹角（0.2）、fanB 每轮几发（5）、
   //   slamWind 砸地的蓄力秒数（0.95）、summonCap 身边醒着的小怪少于几只才召唤（6）、spiralN 螺旋弹幕的发数（24）、barrageN 落点轰炸的落点数（7，狂暴 +3）、
   //   dropK 落点轰炸正对玩家的第一颗的伤害倍率（1）。
-  //   霜织者 / 雷霆监察者更厚、霜织者的第一颗冰坠更重（前三区不再白给）；烬渊之主少一轮扇形、螺旋短一截、砸地蓄力更长、召唤上限 4（不再看运气）
+  //   霜织者 / 雷霆监察者更厚、霜织者的第一颗冰坠更重（前三区不再白给）；烬渊之主少一轮扇形、扇形的空隙更宽、螺旋短一截、落点少两个、砸地蓄力更长、召唤上限 4、伤害 × 0.7（不再看运气）
     weaver: { name: '霜织者', hp: 785, dmg: 15.4, speed: 3.8, r: 1.5, poise: 450, patterns: ['fan', 'barrage', 'summon', 'ring'], tune: { hpK: 1.2, dropK: 2.2 } },
     warden: { name: '雷霆监察者', hp: 875, dmg: 15.4, speed: 4.0, r: 1.7, poise: 480, patterns: ['cross', 'barrage', 'charge', 'ring'], tune: { hpK: 1.2 } },
-    lord: { name: '烬渊之主', hp: 1175, dmg: 15, speed: 4.0, r: 1.9, poise: 550, patterns: ['slam', 'fan', 'spiral', 'cross', 'barrage', 'summon'], tune: { fanN: 2, slamWind: 1.35, summonCap: 4, spiralN: 16, barrageN: 5 } },
+    lord: { name: '烬渊之主', hp: 1175, dmg: 15, speed: 4.0, r: 1.9, poise: 550, patterns: ['slam', 'fan', 'spiral', 'cross', 'barrage', 'summon'], tune: { dmgK: 0.7, fanN: 2, fanW: 0.3, slamWind: 1.35, summonCap: 4, spiralN: 16, barrageN: 5 } },
     // 衔星巨兽：背上嵌着一块坠星的四足古兽。starfall 流星犁地（几道落点沿直线朝外推进）、gravity 坍缩（玩家脚下的引力井把人往里拽，到点内爆）、
     // sweep 衔星吐息（口中射线横扫一大片扇面）、slam 前蹄践踏
     behemoth: { name: '衔星巨兽', hp: 1250, dmg: 15, speed: 4.2, r: 2.0, poise: 600, patterns: ['starfall', 'gravity', 'sweep', 'slam'] },

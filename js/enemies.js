@@ -1219,7 +1219,7 @@
     },
     // 三连扇形弹幕，每轮重新瞄准（prog-curve：tune.fanN 轮数、tune.fanW 相邻两发的夹角）
     fan(e, P) {
-      const seq = e.seq, nv = btune(e, 'fanN', 3), w = btune(e, 'fanW', 0.2);
+      const seq = e.seq, nv = btune(e, 'fanN', 3), w = btune(e, 'fanW', 0.2), nb = btune(e, 'fanB', 5);
       e.aim = angTo(e, P.x, P.z);
       e.busy = 0.25 + 0.35 * nv; // 三轮时 1.3（原值）
       cue(e, 0.4);
@@ -1228,7 +1228,7 @@
           if (!live(e, seq)) return;
           const a = angTo(e, G.player.x, G.player.z), volley = volleySeq++;
           e.aim = a;
-          for (let i = -2; i <= 2; i++) shoot(e, a + i * w, 12, e.dmg * 0.8, 0.38, 2.6, e.r * 0.6, volley);
+          for (let i = 0; i < nb; i++) shoot(e, a + (i - (nb - 1) / 2) * w, 12, e.dmg * 0.8, 0.38, 2.6, e.r * 0.6, volley);
           G.sfx('cast', BOSS_CAST);
         });
       }
