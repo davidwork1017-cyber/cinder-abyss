@@ -472,7 +472,7 @@
       mana: 0, reserve: 15, cd: 0, time: 0.3, lock: 1, w: 0, kb: 0, poise: 0,
       // splash：装填的投射物打死敌人时，在它身上炸开一小摊铁水（半径 r，k 份这一枚的伤害，全部火焰）；每次出手最多 1 摊，每秒最多 perSec 摊；铁水炸死的不再炸
       imbue: { add: 11, addLv: 0.27, ailment: 15, splash: { r: 1.6, k: 0.9, perSec: 3 } },
-      desc: '开关：装上后，你的子弹、箭、钉子都附带火焰伤害，容易点燃；打死敌人时炸开一小摊铁水（半径 1.6 米）。保留 15% 魔力。',
+      desc: '开关：装上后，你的子弹、钉子都附带火焰伤害，容易点燃；打死敌人时炸开一小摊铁水（半径 1.6 米）。保留 15% 魔力。',
       alt: '铁水造成那一枚 90% 的火焰伤害。一次出手最多炸 1 摊，每秒最多 3 摊，铁水炸死的不再炸。同一时间只能装一种装填，切换后 1 秒内不能再换。',
     },
     wedge: {
@@ -481,7 +481,7 @@
       // wedge：每一击在敌人身上钉一枚雷楔（同一次出手对同一个敌人只钉 1 枚），钉满 n 枚当场放电：它挨 zap × 这几枚的伤害之和（闪电），
       //   再连到 r 米内最近的 chain 个敌人（各 chainK 份），然后清零；keep 秒没再钉就散掉
       imbue: { add: 6, addLv: 0.15, ailment: 20, wedge: { n: 3, zap: 0.2, r: 4, chain: 2, chainK: 0.1, keep: 4 } },
-      desc: '开关：装上后，你的子弹、箭、钉子都附带闪电伤害，每一击在敌人身上钉一枚雷楔，钉满 3 枚就放电，再连到附近 2 个敌人。保留 15% 魔力。',
+      desc: '开关：装上后，你的子弹、钉子都附带闪电伤害，每一击在敌人身上钉一枚雷楔，钉满 3 枚就放电，再连到附近 2 个敌人。保留 15% 魔力。',
       alt: '放电造成这 3 枚伤害之和的 20%，连到的敌人各受放电的 10%。一次出手对同一个敌人只钉 1 枚、最多放 1 次电，4 秒没再钉就散掉。同一时间只能装一种装填，切换后 1 秒内不能再换。',
     },
     rime: {
@@ -490,7 +490,7 @@
       // chilled：打中正被冰缓 / 冻住的敌人，这一击的伤害 ×(1 + chilled%)；shard：穿过或打死敌人时，从它背后炸出 arc° × len 米的冰屑（各 k 份），
       //   每次出手最多 1 次，每秒最多 perSec 次
       imbue: { add: 8, addLv: 0.2, ailment: 60, chilled: 4, shard: { arc: 50, len: 3.2, k: 0.3, perSec: 4 } },
-      desc: '开关：装上后，你的子弹、箭、钉子都附带冰霜伤害，大幅累积冰缓，打被冰缓的敌人伤害 +4%；穿过或打死敌人时从它背后炸出冰屑。保留 15% 魔力。',
+      desc: '开关：装上后，你的子弹、钉子都附带冰霜伤害，大幅累积冰缓，打被冰缓的敌人伤害 +4%；穿过或打死敌人时从它背后炸出冰屑。保留 15% 魔力。',
       alt: '冰屑是 50° 扇面、3.2 米，每个敌人受到那一枚 30% 的伤害。「穿过」只算贯穿，弹开（连锁）不算。一次出手最多炸 1 次，每秒最多 4 次。同一时间只能装一种装填，切换后 1 秒内不能再换。',
     },
     recoil: {
@@ -1323,12 +1323,12 @@
     molten: {
       a: {
         name: '余温', pack: '不炸铁水；烧得更快',
-        desc: '开关：装上后，你的子弹、箭、钉子都附带火焰伤害，非常容易点燃。不炸铁水。保留 15% 魔力。', alt: '同一时间只能装一种装填，切换后 1 秒内不能再换。',
+        desc: '开关：装上后，你的子弹、钉子都附带火焰伤害，非常容易点燃。不炸铁水。保留 15% 魔力。', alt: '同一时间只能装一种装填，切换后 1 秒内不能再换。',
         set: { imbue: { add: 11, addLv: 0.27, ailment: 140, splash: null } },
       },
       b: {
         name: '连溅', pack: '铁水炸死的接着炸',
-        desc: '开关：装上后，你的子弹、箭、钉子都附带火焰伤害；打死敌人时炸开一小摊铁水，铁水炸死的也接着炸。保留 15% 魔力。', alt: '一次出手最多炸 2 摊，每秒最多 3 摊。铁水造成那一枚 70% 的火焰伤害。同一时间只能装一种装填，切换后 1 秒内不能再换。',
+        desc: '开关：装上后，你的子弹、钉子都附带火焰伤害；打死敌人时炸开一小摊铁水，铁水炸死的也接着炸。保留 15% 魔力。', alt: '一次出手最多炸 2 摊，每秒最多 3 摊。铁水造成那一枚 70% 的火焰伤害。同一时间只能装一种装填，切换后 1 秒内不能再换。',
         set: { imbue: { add: 11, addLv: 0.27, ailment: 15, splash: { r: 1.6, k: 0.7, perSec: 3, chain: 2 } } },
       },
     },
@@ -1336,12 +1336,12 @@
     wedge: {
       a: {
         name: '速放', pack: '2 枚就放电；不连锁',
-        desc: '开关：装上后，你的子弹、箭、钉子都附带闪电伤害，每一击钉一枚雷楔，钉满 2 枚就放电。保留 15% 魔力。', alt: '放电造成这 2 枚伤害之和的 16%，不连锁。一次出手最多放 1 次电。同一时间只能装一种装填，切换后 1 秒内不能再换。',
+        desc: '开关：装上后，你的子弹、钉子都附带闪电伤害，每一击钉一枚雷楔，钉满 2 枚就放电。保留 15% 魔力。', alt: '放电造成这 2 枚伤害之和的 16%，不连锁。一次出手最多放 1 次电。同一时间只能装一种装填，切换后 1 秒内不能再换。',
         set: { imbue: { add: 6, addLv: 0.15, ailment: 20, wedge: { n: 2, zap: 0.16, r: 0, chain: 0, chainK: 0, keep: 4 } } },
       },
       b: {
         name: '重钉', pack: '4 枚才放电；连到 3 个',
-        desc: '开关：装上后，你的子弹、箭、钉子都附带闪电伤害，每一击钉一枚雷楔，钉满 4 枚放电，再连到附近 3 个敌人。保留 15% 魔力。', alt: '放电造成这 4 枚伤害之和的 15%，连到的敌人各受放电的 15%。一次出手最多放 1 次电。同一时间只能装一种装填，切换后 1 秒内不能再换。',
+        desc: '开关：装上后，你的子弹、钉子都附带闪电伤害，每一击钉一枚雷楔，钉满 4 枚放电，再连到附近 3 个敌人。保留 15% 魔力。', alt: '放电造成这 4 枚伤害之和的 15%，连到的敌人各受放电的 15%。一次出手最多放 1 次电。同一时间只能装一种装填，切换后 1 秒内不能再换。',
         set: { imbue: { add: 6, addLv: 0.15, ailment: 20, wedge: { n: 4, zap: 0.15, r: 4, chain: 3, chainK: 0.15, keep: 5 } } },
       },
     },
@@ -1349,12 +1349,12 @@
     rime: {
       a: {
         name: '冰环', pack: '冰屑炸一圈；贴脸打群',
-        desc: '开关：装上后，你的子弹、箭、钉子都附带冰霜伤害，穿过或打死敌人时冰屑朝四周炸开一圈（半径 2.2 米）。保留 15% 魔力。', alt: '每个敌人受到那一枚 28% 的伤害。一次出手最多炸 1 次，每秒最多 4 次。同一时间只能装一种装填，切换后 1 秒内不能再换。',
+        desc: '开关：装上后，你的子弹、钉子都附带冰霜伤害，穿过或打死敌人时冰屑朝四周炸开一圈（半径 2.2 米）。保留 15% 魔力。', alt: '每个敌人受到那一枚 28% 的伤害。一次出手最多炸 1 次，每秒最多 4 次。同一时间只能装一种装填，切换后 1 秒内不能再换。',
         set: { imbue: { add: 8, addLv: 0.2, ailment: 60, chilled: 4, shard: { r: 2.2, k: 0.28, perSec: 4 } } },
       },
       b: {
         name: '凝寒', pack: '不出冰屑；冰缓的更痛',
-        desc: '开关：装上后，你的子弹、箭、钉子都附带少量冰霜伤害，冰缓累积很快，打被冰缓的敌人伤害 +10%。不出冰屑。保留 15% 魔力。', alt: '同一时间只能装一种装填，切换后 1 秒内不能再换。',
+        desc: '开关：装上后，你的子弹、钉子都附带少量冰霜伤害，冰缓累积很快，打被冰缓的敌人伤害 +10%。不出冰屑。保留 15% 魔力。', alt: '同一时间只能装一种装填，切换后 1 秒内不能再换。',
         set: { imbue: { add: 5, addLv: 0.1, ailment: 140, chilled: 10, shard: null } },
       },
     },
@@ -3261,7 +3261,7 @@
   G.wTypeLabel = (t) => G.WTYPE_LABEL[t] || '武器';
   G.WTYPE_CLS = {};
   for (const c of G.CLASS_IDS) for (const t of G.CLASSES[c].weapons) G.WTYPE_CLS[t] = c;
-  // 技能宝石要什么武器（不写进 G.SKILLS：刻式会重拼那张表）。null = 通用（掷焰、光环等）。召唤（仆从 / 守像 / 祭司）只给法器（summon-casters，2026-12-01 用户：只有法系能用）。
+  // 技能宝石要什么武器（不写进 G.SKILLS：刻式会重拼那张表）。null = 通用（掷焰、光环等）。召唤（仆从 / 守像 / 祭司 / 雷塔）只给掌灯人的法器（class-exclusive，2026-12-08 用户；之前 summon-casters 是给两个法系）。
   // 武器分组：melee 近战（刃 / 战锤 / 太刀 / 双匕）；heavy 重兵（刃 / 战锤 / 太刀，class-d2b2）；daggers 双匕（skill-rework）；bow 弓（四种弓）；hunt 猎弓（追猎弓 / 冰弓）；gun 枪（机炮 / 喷枪 / 左轮）；
   // focus 法器（长杖 / 短杖 / 魂幡 / 提灯 + 引星人的符文弓 / 鹰眼长弓）
   G.WGROUPS = {
@@ -3272,18 +3272,20 @@
     hunt: ['huntbow', 'emberbow'],
     gun: ['gatling', 'flamer', 'revolver'],
     focus: ['staff', 'wand', 'banner', 'lantern', 'runebow', 'eagle'],
+    lamp: ['banner', 'wand', 'lantern'],
   };
   // need：宝石 → 能用它的武器分组（满足其一即可）；name：悬停里「需要 X」的说法
   G.GEM_NEED = {
     whirl: 'heavy', rend: 'melee', blink: 'melee', shadestep: 'daggers', // skill-rework（2026-11-28 用户）：旋风斩不给双匕、影步连斩只给双匕
     blade: 'shot', nails: 'huntgun',
-    molten: 'huntgun', wedge: 'huntgun', rime: 'huntgun', recoil: 'gun', // 装填（imbue，2026-11-25，dev-48 定：枪 + 猎弓，炉匠和夜猎）/ 反冲弹（class-d2b1）
+    molten: 'gun', wedge: 'gun', rime: 'gun', recoil: 'gun', // 装填（imbue）只给枪（class-exclusive，2026-12-08 用户「改」：装填只留给炉匠；原来是枪 + 猎弓）/ 反冲弹（class-d2b1）
     snare: 'huntgun', brace: 'melee', scorch: 'heavy', heartfire: 'heavy', leapshot: 'hunt', // class-d2b2
-    thrall: 'focus', colossus: 'focus', pyre: 'focus', // summon-casters：召唤只给引星人 / 掌灯人
-    arc: 'focus', meteor: 'focus', frostline: 'focus', icefall: 'focus', discharge: 'focus', tether: 'focus', blackhole: 'focus', vortex: 'focus',
+    // class-exclusive（2026-12-08 用户「改」）：召唤（仆从 / 守像 / 祭司 / 雷塔）只给掌灯人的法器。雷塔也是召唤物（minion 'tower'），镶驭灵 / 坚骨 / 狂怒
+    thrall: 'lamp', colossus: 'lamp', pyre: 'lamp', arc: 'lamp',
+    meteor: 'focus', frostline: 'focus', icefall: 'focus', discharge: 'focus', tether: 'focus', blackhole: 'focus', vortex: 'focus',
   };
-  G.NEED_GROUPS = { gun: ['gun'], heavy: ['heavy'], daggers: ['daggers'], hunt: ['hunt'], melee: ['melee'], shot: ['melee', 'bow', 'gun'], huntgun: ['hunt', 'gun'], focus: ['focus'] };
-  G.NEED_NAME = { gun: '枪（机炮、喷枪、左轮）', heavy: '重兵（刃、战锤、太刀）', daggers: '双匕', hunt: '猎弓（追猎弓、冰弓）', melee: '近战武器', shot: '近战武器、弓或枪', huntgun: '猎弓或枪', focus: '法器（杖、魂幡、提灯、符文弓、鹰眼长弓）' };
+  G.NEED_GROUPS = { gun: ['gun'], heavy: ['heavy'], daggers: ['daggers'], hunt: ['hunt'], melee: ['melee'], shot: ['melee', 'bow', 'gun'], huntgun: ['hunt', 'gun'], focus: ['focus'], lamp: ['lamp'] };
+  G.NEED_NAME = { gun: '枪（机炮、喷枪、左轮）', heavy: '重兵（刃、战锤、太刀）', daggers: '双匕', hunt: '猎弓（追猎弓、冰弓）', melee: '近战武器', shot: '近战武器、弓或枪', huntgun: '猎弓或枪', focus: '法器（杖、魂幡、提灯、符文弓、鹰眼长弓）', lamp: '掌灯人的法器（魂幡、短杖、提灯）' };
   // 某种武器类型能不能放某个宝石
   G.typeFitsNeed = function (type, need) {
     if (!need) return true;
@@ -3300,6 +3302,13 @@
   };
   // 每个职业能用的技能宝石（武器技不算）
   G.classGems = (cls) => G.GEM_SKILLS.filter((id) => G.classCanUse(cls, id));
+  // 能用这个宝石的职业（悬停里写「只有 X 能用」）
+  G.gemOwners = (id) => G.CLASS_IDS.filter((c) => G.classCanUse(c, id));
+  // 辅助宝石的随机掉落池（class-exclusive）：只对召唤物有用的辅助（req 只有 minion：驭灵 / 坚骨 / 群聚 / 狂怒）只掉给有召唤技能的职业（掌灯人）。
+  // 没有职业时还是全部辅助，顺序不变（测试 harness、bench 的掉落序列和以前一样）
+  G.supMinionOnly = (id) => !!(G.SUPPORTS[id] && G.SUPPORTS[id].req && G.SUPPORTS[id].req.length === 1 && G.SUPPORTS[id].req[0] === 'minion');
+  G.classHasMinions = (cls) => G.classGems(cls).some((id) => G.SKILLS[id].tags.indexOf('minion') >= 0);
+  G.supDropPool = (cls) => (G.CLASSES[cls] && !G.classHasMinions(cls) ? Object.keys(G.SUPPORTS).filter((id) => !G.supMinionOnly(id)) : Object.keys(G.SUPPORTS));
   // 随机掉落的技能宝石池（class-d2b1）：clsOnly 的宝石（特殊弹）只在有职业的存档里掉；没有职业时还是职业之前的 20 个，
   // 掉率也不变（G.gemDropK：有职业时乘 宝石总数 / 20，老宝石不变稀），测试 harness、bench 的掉落序列和以前一样
   G.GEM_DROP_BASE = 20;

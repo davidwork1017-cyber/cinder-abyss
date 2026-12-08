@@ -2687,7 +2687,7 @@
     const blk = G.castBlock ? G.castBlock(id) : null;
 
     let binds = '';
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 4 && !(blk && blk.why === 'cls'); i++) { // 别的职业的技能不给按键标签（上不了技能栏）
       if (i === 1) {
         binds += G.T('<span class="bind locked" data-tip="txt:右键固定是武器普攻，不能绑别的技能">') + KEY_LABEL[i] + '</span>';
         // 右键改版时三格都满、被收起来的技能：标一下，点任意一个按键标签绑上就取出来
@@ -2754,7 +2754,7 @@
         (I.wedge ? num(G.T('放电'), G.TF('{n} 枚 · {pct}%', { n: I.wedge.n, pct: Math.round(I.wedge.zap * 100) })) : '') +
         (I.chilled ? num(G.T('打冰缓的敌人'), '+' + I.chilled + '%') : '') +
         (I.shard ? num(G.T('冰屑'), Math.round(I.shard.k * 100) + '%') : '');
-      note = '<div class="sk-anote"><i></i>' + (on ? G.T('装着') : S.imbue === id ? G.T('保留不足 / 武器不对，没生效') : G.T('按一下装上，再按卸下')) + G.T(' · 只对物理投射物（枪、弓、散钉、飞刃、跳射、反冲弹）</div>');
+      note = '<div class="sk-anote"><i></i>' + (on ? G.T('装着') : S.imbue === id ? G.T('保留不足 / 武器不对，没生效') : G.T('按一下装上，再按卸下')) + G.T(' · 只对物理投射物（枪、散钉、飞刃、反冲弹）</div>');
     } else if (sk.buff) {
       // 黑焰：不脉冲、自己没有伤害；卡片上是每一击额外的混沌伤害比例和保留
       const F = G.auraOn(id) ? G.flamePct() : Math.min(sk.flame.cap, sk.flame.k0 + sk.flame.k1 * ((G.skillLvl(id) || 1) - 1)) * (1 + Math.max(0, G.player.S.flameEff || 0) / 100);
@@ -2895,7 +2895,7 @@
       // 攻击技能：伤害取自手里的武器
       if (ctx.attack) note = attackNote(ctx) + note;
     }
-    const lockLine = blk ? '<div class="sk-lock"><i></i>' + blk.text + '</div>' : '';
+    const lockLine = blk ? '<div class="sk-lock"><i></i>' + blk.text + '</div>' + convRow(id, blk) : '';
     const vn = sk.vname ? '<i class="sk-vn">' + sk.vname + '</i>' : '';
     const P = {
       cls: 'skill-card' + (blk ? ' cls-off' : ''),
@@ -2915,6 +2915,28 @@
       socks: G.T('<div class="sk-socks"><span class="sk-socks-label">辅助</span>') + sockets + '</div>',
     };
     return parts ? P : cardFull(P, id);
+  }
+  // class-exclusive：别的职业的技能（学着、用不了）可以换一次无铭宝石，按钮放在变灰原因下面，点了弹确认框
+  function convRow(id, blk) {
+    if (!blk || blk.why !== 'cls' || !G.convertBlock) return '';
+    const why = G.convertBlock(id);
+    if (why === 'full') return '<div class="sk-conv"><button type="button" tabindex="-1" class="btn" disabled>' + G.T('换成无铭宝石') + '</button><span>' + G.T('无铭宝石已攒满') + '</span></div>';
+    if (why) return '';
+    return (
+      '<div class="sk-conv"><button type="button" tabindex="-1" class="btn" data-act="conv-ask" data-skill="' + id + '">' + G.T('换成无铭宝石') + '</button>' +
+      '<span>' + G.TF('换 1 颗{gem}，去学这个职业能用的技能', { gem: G.BLANK_GEM.short }) + '</span></div>'
+    );
+  }
+  // 换无铭宝石的确认框（#confirm，和丢弃确认同一个框）
+  function convBox(box, id) {
+    const sk = G.SKILLS[id], B = G.BLANK_GEM;
+    const n = (G.save.sockets[id] || []).filter(Boolean).length;
+    box.innerHTML =
+      '<div class="cf-top">' + ibox(IC.skill(id), 'gemb') + '<div><b style="color:' + sk.color + '">' + G.TF('把「{name}」换成{gem}？', { name: sk.name, gem: B.name }) + '</b>' +
+      '<span>' + G.TF('得到 1 颗{gem}，可以学一个{cls}能用的技能。', { gem: B.short, cls: G.clsDef().name }) + '</span>' +
+      '<span>' + (n ? G.TF('这个技能不再算学会，镶着的 {n} 颗辅助宝石回到辅助宝石栏。', { n }) : G.T('这个技能不再算学会。')) + G.T('每个技能只能换一次。') + '</span></div></div>' +
+      '<div class="cf-row"><button type="button" tabindex="-1" class="btn danger" data-act="conv-yes" data-skill="' + id + '">' + G.T('换掉') + '</button>' +
+      '<button type="button" tabindex="-1" class="btn" data-act="drop-no">' + G.T('先不换') + '</button></div>';
   }
   // 桌面上的大卡片（技能页中间那一栏，一次一张）。正在给它选辅助时，说明以下那一段换成辅助宝石列表
   function cardFull(P, id) {
@@ -3007,7 +3029,7 @@
   }
   function skListHtml(k, g) {
     let h = skRow(BASIC_KEY(), k === BASIC_KEY()) + skRow(SK_W, k === SK_W) + g.known.map((id) => skRow(id, id === k)).join('');
-    if (g.off.length) h += G.TF('<div class="sm-title cls-group">其他职业<span>{cls}用不了</span></div>', { cls: g.C.name }) + g.off.map((id) => skRow(id, id === k)).join('');
+    if (g.off.length) h += G.TF('<div class="sm-title cls-group">其他职业<span>{cls}用不了</span></div>', { cls: g.C.name }) + g.off.map((id) => skRow(id, id === k)).join('') + (G.convertable && G.convertable().length ? '<div class="sm-note cls-conv">' + G.TF('每个可以换 1 颗{gem}', { gem: G.BLANK_GEM.short }) + '</div>' : '');
     return h;
   }
   // 没学会的技能宝石：有无铭宝石时每个都能点（第一下选中，再点一次才用掉）
@@ -5592,6 +5614,26 @@
       if (f && !f.equipped) dropToGround(f.item);
       render();
     },
+    'conv-ask'(d) {
+      if (G.convertBlock(d.skill)) return;
+      const p = cardPoint();
+      ui.confirm = { kind: 'conv', id: d.skill, x: p.x, y: p.y };
+      G.sfx('click');
+      render();
+    },
+    'conv-yes'(d) {
+      const c = ui.confirm;
+      ui.confirm = null;
+      const id = c && c.kind === 'conv' ? c.id : null;
+      const r = id && id === d.skill ? G.convertLocked(id) : null;
+      if (r) {
+        const nm = G.SKILLS[id].name;
+        ui.blankMsg = (r.sups.length ? G.TF('「{name}」换成了 1 颗{gem}，{n} 颗辅助宝石回到了辅助宝石栏', { name: nm, gem: G.BLANK_GEM.short, n: r.sups.length }) : G.TF('「{name}」换成了 1 颗{gem}', { name: nm, gem: G.BLANK_GEM.short }));
+        if (ui.skSel === id) ui.skSel = null;
+        if (ui.card && ui.card.sk === id) closeCard();
+      }
+      render();
+    },
     'drop-no'() {
       // 丢弃确认和琢刻石选择框共用的「取消」：什么都不做，也不消耗
       ui.confirm = null;
@@ -6045,6 +6087,23 @@
   function renderConfirm() {
     const box = el.confirm;
     const c = ui.confirm;
+    if (c && c.kind === 'conv') {
+      if (!ui.isOpen || ui.tab !== 'skills' || G.convertBlock(c.id)) {
+        ui.confirm = null;
+        box.classList.remove('on', 'chisel', 'conv');
+        return;
+      }
+      box.classList.remove('chisel');
+      box.classList.add('conv');
+      convBox(box, c.id);
+      box.classList.add('on');
+      const x = c.x >= 0 ? c.x : G.viewW() / 2;
+      const y = c.y >= 0 ? c.y : G.viewH() / 2 + box.offsetHeight / 2;
+      box.style.left = Math.round(G.clamp(x - box.offsetWidth / 2, 8, G.viewW() - box.offsetWidth - 8)) + 'px';
+      box.style.top = Math.round(G.clamp(y - box.offsetHeight - 12, 8, G.viewH() - box.offsetHeight - 8)) + 'px';
+      return;
+    }
+    box.classList.remove('conv');
     const f = c && ui.isOpen && ui.tab === 'inv' ? findItem(c.uid) : null;
     const chisel = !!(c && c.kind === 'chisel');
     if (!f || (chisel ? !G.canCraft(f.item, 'chisel') || !(G.save.cur.chisel > 0) : f.equipped)) {
