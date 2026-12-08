@@ -3983,7 +3983,9 @@ html.title-on.t-probe-on #overlay { display: block; }
 .cl-wi > *, .cl-row .tc-skico > * { width: 100%; height: 100%; }
 .cl-row .tc-skico.sm { flex: none; width: 22px; height: 22px; }
 .cl-card:not(.on) .cl-row { display: none; }
-.cl-card:not(.on) .cl-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* class-quickwins：没选中的卡只留玩法一行（和 main 一样高），选中的卡再加上背景一行 */
+.cl-card:not(.on) .cl-line { display: none; }
+.cl-card:not(.on) .cl-play { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cl-fx { margin-top: 8px; padding: 7px 10px; font-size: 12.5px; line-height: 1.6; color: #e6d7bd; background: #110c09; border: 1px solid var(--line); }
 [data-view="cls"] .alt-box { margin-top: 8px; }
 [data-view="cls"] .m-acts { margin-top: 10px; }

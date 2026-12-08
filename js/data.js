@@ -302,7 +302,7 @@
       name: '旋风斩', icon: '旋', color: '#e8c9a0', tags: ['attack', 'melee', 'area', 'phys'], kind: 'spin',
       // 持续施放：按住时原地旋转，每 time 秒（受出手速度影响）对身边一圈造成一次伤害、扣一次魔力。
       // radius 半径；move 旋转中的移动速度倍率；kb 击退（顺着旋转方向带一下，不把敌人推出圈外）；stop 每跳的顿帧毫秒数
-      wm: 0.95, time: 0.3, mana: 2, cd: 0, radius: 3.0, move: 0.6, w: 0, kb: 0.18, poise: 6, stop: 12, // class-quickwins Q7：wm 0.8 → 0.95
+      wm: 0.8, time: 0.3, mana: 2, cd: 0, radius: 3.0, move: 0.6, w: 0, kb: 0.18, poise: 6, stop: 12,
       desc: '按住旋转，斩击身边一圈敌人，每下耗少量魔力。松手、翻滚或施放别的技能即停。', alt: '旋转时可以慢慢走动。',
     },
     shadestep: {
@@ -1193,7 +1193,8 @@
         name: '坍缩', pack: '怪越多越重；每跳较轻',
         desc: '黑洞持续 6 秒，伤到敌人就长大。期间再按一次当场坍缩，伤害按攒下的质量；不按则结束时坍缩，伤害减半。每跳最多伤到最近的 8 个敌人，坍缩最多砸到 7 个。',
         alt: '「最近」按离黑洞中心的距离算。最多同时存在 2 个，多了顶掉最老的（不坍缩）。',
-        set: { mech: 'collapse', dur: 6, tick: 0.375, dmg: { chaos: [2.34, 3.48] }, useMult: 20, cap: 8, collapse: { cap: 30, k0: 0.8, k1: 0.2, end: 0.5, grow: 40, r: 1.2, hit: 7 } },
+        set: { mech: 'collapse', dur: 6, tick: 0.375, dmg: { chaos: [2.93, 4.35] }, // class-quickwins Q7：跟着原式 +25%（刻式单体对等）
+         useMult: 20, cap: 8, collapse: { cap: 30, k0: 0.8, k1: 0.2, end: 0.5, grow: 40, r: 1.2, hit: 7 } },
       },
     },
     vortex: {
@@ -1249,7 +1250,8 @@
         name: '重凌', pack: '慢 1 秒落地；怪走开就落空',
         desc: '1 秒后在准星处砸下一根巨大的冰凌，半径 2.4 米内的敌人都受到整根的伤害。', alt: '落点会先画出范围。不再是持续技能，绵延不生效。首领不会被冻结。',
         // cd / mana 写死成原来的 4 秒 / 18（dur-tune 把原式改成了 6 秒 / 27；重凌是一下砸完的，不跟着变）
-        set: { mech: 'slam', tags: ['spell', 'area', 'cold'], dmg: { cold: [40, 59.8] }, useMult: 1, radius: 2.4, cd: 4, mana: 18, slam: { delay: 1.0, fall: 0.3 } },
+        set: { mech: 'slam', tags: ['spell', 'area', 'cold'], dmg: { cold: [46, 68.8] }, useMult: 1, radius: 2.4, // class-quickwins Q7：跟着原式 +15%
+        cd: 4, mana: 18, slam: { delay: 1.0, fall: 0.3 } },
       },
       b: {
         // dur-tune：3 秒 / 冷却 4 / 12 根 → 8 秒 / 冷却 8 / 每 1/3 秒一根（24 根）：每秒 3 根、每根伤害不变；魔力 18 → 36（每根 1.5 不变）；useMult 8 → 16
@@ -1306,7 +1308,8 @@
       a: {
         name: '血镰', pack: '流血较少；隔着 6 米也砍得到',
         desc: '挥出一道往前飞的血镰，打中 6.5 米内一条线上的敌人，让它们流血：4 秒内再受到这一击物理伤害的 60%。', alt: '被墙挡住就停。每个敌人最多 6 层流血，满了顶掉最弱的一层。',
-        set: { mech: 'wave', wm: 0.98, bleed: 60, st: { shape: 'line', len: 6.5, width: 1.5, mult: 1, dir: 1, cross: false, w: 0, stop: 40, kb: 0.4, poise: 12, fx: 'rendWave' } },
+        set: { mech: 'wave', wm: 1.52, bleed: 60, // class-quickwins Q7：跟着原式 ×1.4/0.9
+        st: { shape: 'line', len: 6.5, width: 1.5, mult: 1, dir: 1, cross: false, w: 0, stop: 40, kb: 0.4, poise: 12, fx: 'rendWave' } },
       },
       b: {
         name: '剜创', pack: '只刺身前一小片；单体更痛',
@@ -1436,17 +1439,17 @@
       },
     },
     // 跳射 A 散羽：改成朝身前 fan° 扇面撒出 n 支箭（同时出手；单体按中 2 支对等）
-    //      B 钉影：只射一支重箭（wm 倍；原稿 ×1.6，原式三箭打单体已经是 3 × 0.75，抬到 ×2.4 才赢得了它自己的单体场景），把目标钉住 pin.t 秒（精英 × elite，首领不受影响），打中加 focus 点专注
+    //      B 钉影：只射一支重箭（wm 倍；原稿 ×1.6，原式三箭打单体已经是 3 × 0.75，抬到 ×2.4 才赢得了它自己的单体场景；class-quickwins 原式抬到 3 × 0.9，钉影跟着 ×2.7、散羽 ×0.9），把目标钉住 pin.t 秒（精英 × elite，首领不受影响），打中加 focus 点专注
     leapshot: {
       a: {
         name: '散羽', pack: '打一群；单体只中一两支',
-        desc: '改成朝身前扇面撒出 7 支箭（各 ×0.75）。', alt: '扇面 30°，6 米外的单个敌人大约中 3 支。',
-        set: { mech: 'fan', wm: 0.75, pierce: 0, arrows: { n: 7, at: [0.14], fan: 30 }, useMult: 3 },
+        desc: '改成朝身前扇面撒出 7 支箭（各 ×0.9）。', alt: '扇面 30°，6 米外的单个敌人大约中 3 支。',
+        set: { mech: 'fan', wm: 0.9, pierce: 0, arrows: { n: 7, at: [0.14], fan: 30 }, useMult: 3 },
       },
       b: {
         name: '钉影', pack: '单体；控住一个',
-        desc: '只射一支重箭（×2.4），把目标钉住 1 秒（精英减半，首领不受影响），专注 +25。', alt: '钉住不算冻结，首领照常动。',
-        set: { mech: 'pin', wm: 2.4, pierce: 0, arrows: { n: 1, at: [0.15], fan: 0 }, pin: { t: 1, elite: 0.5 }, focus: 25, useMult: 1 },
+        desc: '只射一支重箭（×2.7），把目标钉住 1 秒（精英减半，首领不受影响），专注 +25。', alt: '钉住不算冻结，首领照常动。',
+        set: { mech: 'pin', wm: 2.7, pierce: 0, arrows: { n: 1, at: [0.15], fan: 0 }, pin: { t: 1, elite: 0.5 }, focus: 25, useMult: 1 },
       },
     },
   };
