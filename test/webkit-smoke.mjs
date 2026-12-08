@@ -931,6 +931,28 @@ await step('卸载放音频（webkit-crash）：高 / 低画质各重载一次�
     await page.touchscreen.tap(24, Math.round(dev.viewport.height * 0.55));
     await until(() => G.audio.running(), null, 20000);
   };
+  // 重载前等录制音乐没有在拉的文件：换画质会让 music-rec 按新的采样率重新拉标题曲（门 0.5 秒后开），
+  // 重载要是正好切断这次 fetch，WebKit 会报「Fetch API cannot load … due to access control checks」（代码里已经 catch，WebKit 照样报页面错误）。
+  // 先等 G.music 走完两拍（music-rec 的 step 处理过新画质），再等标题曲 ready / err、没有 loading 的曲子和短音乐（最多 60 秒，等不到就报出状态）
+  const musicSettled = async (why) => {
+    const t0 = await ev(() => G.music.state().ticks);
+    const settled = () => {
+      const r = G.musicRec.state(), ts = Object.values(r.tracks || {}), ss = Object.values(r.stings || {});
+      if (ts.some((t) => t.state === 'loading') || ss.some((t) => t.state === 'loading')) return false;
+      if (r.src !== 'rec' || !G.audio.running()) return true;
+      if (!r.manifest) return !!r.err; // 清单还在拉
+      if (!r.zone || r.none) return true;
+      const ex = r.tracks.explore;
+      return !ex || ex.state === 'ready' || ex.state === 'err';
+    };
+    try {
+      await until((t0) => G.music.state().ticks >= t0 + 2, t0, 10000);
+      await until(settled, null, 60000);
+    } catch (e) {
+      const st = await ev(() => { const r = G.musicRec.state(); return { src: r.src, manifest: r.manifest, zone: r.zone, err: r.err, lite: r.lite, tracks: r.tracks, stings: r.stings, ticks: G.music.state().ticks, running: G.audio.running() }; });
+      throw new Error(why + '：录制音乐 60 秒内没停下拉文件：' + JSON.stringify(st));
+    }
+  };
   const out = [];
   const orig = await ev(() => { const k = Object.keys(G.save.cur)[0]; return { k, v: G.save.cur[k], q: G.save.opts.quality }; });
   for (const q of ['high', 'low']) {
@@ -944,6 +966,7 @@ await step('卸载放音频（webkit-crash）：高 / 低画质各重载一次�
       return { k, v: G.save.cur[k], level: G.save.level, cls: G.save.cls, zone: G.save.lastZone, q: G.world.quality(), audio: G.audio.ctx() ? G.audio.ctx().state : null };
     }, q);
     await page.waitForTimeout(300);
+    await musicSettled(q + ' 重载前');
     const th0 = webProcConvThreads();
     await page.reload();
     await titleReady();

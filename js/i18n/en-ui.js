@@ -381,6 +381,21 @@
 
     // ---------- 战斗字、放不出技能的原因 ----------
     '{cls}用不了：需要{need}': '{cls} can’t use this: needs a {need}',
+    '{cls}用不了：只有{own}能用': '{cls} can’t use this: {own} only',
+    // class-exclusive：别的职业的技能换无铭宝石
+    '换成无铭宝石': 'Trade for Blank Gem',
+    '无铭宝石已攒满': 'Blank Gems are full',
+    '换 1 颗{gem}，去学这个职业能用的技能': 'Get 1 {gem} to learn a skill this class can use',
+    '把「{name}」换成{gem}？': 'Trade {name} for a {gem}?',
+    '得到 1 颗{gem}，可以学一个{cls}能用的技能。': 'You get 1 {gem} to learn any skill a {cls} can use.',
+    '这个技能不再算学会，镶着的 {n} 颗辅助宝石回到辅助宝石栏。': 'The skill is unlearned; its {n} socketed Assist {n|Gem|Gems} go back to your Assist Gems.',
+    '这个技能不再算学会。': 'The skill is unlearned.',
+    '每个技能只能换一次。': ' Each skill can be traded once.',
+    '换掉': 'Trade',
+    '先不换': 'Keep It',
+    '每个可以换 1 颗{gem}': 'Each can be traded for 1 {gem}',
+    '「{name}」换成了 1 颗{gem}，{n} 颗辅助宝石回到了辅助宝石栏': 'Traded {name} for 1 {gem}; {n} Assist {n|Gem|Gems} went back to your Assist Gems',
+    '「{name}」换成了 1 颗{gem}': 'Traded {name} for 1 {gem}',
     '需要{need}': 'Needs a {need}',
     '{g}已满 · R': '{g} full · R',
     '{g}未满（{v}/{max}）': '{g} not full ({v}/{max})',
