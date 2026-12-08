@@ -2830,7 +2830,7 @@
     const blk = G.castBlock ? G.castBlock(id) : null;
 
     let binds = '';
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 4 && !(blk && blk.why === 'cls'); i++) { // 别的职业的技能不给按键标签（上不了技能栏）
       if (i === 1) {
         binds += G.T('<span class="bind locked" data-tip="txt:右键固定是武器普攻，不能绑别的技能">') + KEY_LABEL[i] + '</span>';
         // 右键改版时三格都满、被收起来的技能：标一下，点任意一个按键标签绑上就取出来
@@ -2897,7 +2897,7 @@
         (I.wedge ? num(G.T('放电'), G.TF('{n} 枚 · {pct}%', { n: I.wedge.n, pct: Math.round(I.wedge.zap * 100) })) : '') +
         (I.chilled ? num(G.T('打冰缓的敌人'), '+' + I.chilled + '%') : '') +
         (I.shard ? num(G.T('冰屑'), Math.round(I.shard.k * 100) + '%') : '');
-      note = '<div class="sk-anote"><i></i>' + (on ? G.T('装着') : S.imbue === id ? G.T('保留不足 / 武器不对，没生效') : G.T('按一下装上，再按卸下')) + G.T(' · 只对物理投射物（枪、弓、散钉、飞刃、跳射、反冲弹）</div>');
+      note = '<div class="sk-anote"><i></i>' + (on ? G.T('装着') : S.imbue === id ? G.T('保留不足 / 武器不对，没生效') : G.T('按一下装上，再按卸下')) + G.T(' · 只对物理投射物（枪、散钉、飞刃、反冲弹）</div>');
     } else if (sk.buff) {
       // 黑焰：不脉冲、自己没有伤害；卡片上是每一击额外的混沌伤害比例和保留
       const F = G.auraOn(id) ? G.flamePct() : Math.min(sk.flame.cap, sk.flame.k0 + sk.flame.k1 * ((G.skillLvl(id) || 1) - 1)) * (1 + Math.max(0, G.player.S.flameEff || 0) / 100);
@@ -3038,7 +3038,7 @@
       // 攻击技能：伤害取自手里的武器
       if (ctx.attack) note = attackNote(ctx) + note;
     }
-    const lockLine = blk ? '<div class="sk-lock"><i></i>' + blk.text + '</div>' : '';
+    const lockLine = blk ? '<div class="sk-lock"><i></i>' + blk.text + '</div>' + convRow(id, blk) : '';
     const vn = sk.vname ? '<i class="sk-vn">' + sk.vname + '</i>' : '';
     const P = {
       cls: 'skill-card' + (blk ? ' cls-off' : ''),
@@ -3058,6 +3058,28 @@
       socks: G.T('<div class="sk-socks"><span class="sk-socks-label">辅助</span>') + sockets + '</div>',
     };
     return parts ? P : cardFull(P, id);
+  }
+  // class-exclusive：别的职业的技能（学着、用不了）可以换一次无铭宝石，按钮放在变灰原因下面，点了弹确认框
+  function convRow(id, blk) {
+    if (!blk || blk.why !== 'cls' || !G.convertBlock) return '';
+    const why = G.convertBlock(id);
+    if (why === 'full') return '<div class="sk-conv"><button type="button" tabindex="-1" class="btn" disabled>' + G.T('换成无铭宝石') + '</button><span>' + G.T('无铭宝石已攒满') + '</span></div>';
+    if (why) return '';
+    return (
+      '<div class="sk-conv"><button type="button" tabindex="-1" class="btn" data-act="conv-ask" data-skill="' + id + '">' + G.T('换成无铭宝石') + '</button>' +
+      '<span>' + G.TF('换 1 颗{gem}，去学这个职业能用的技能', { gem: G.BLANK_GEM.short }) + '</span></div>'
+    );
+  }
+  // 换无铭宝石的确认框（#confirm，和丢弃确认同一个框）
+  function convBox(box, id) {
+    const sk = G.SKILLS[id], B = G.BLANK_GEM;
+    const n = (G.save.sockets[id] || []).filter(Boolean).length;
+    box.innerHTML =
+      '<div class="cf-top">' + ibox(IC.skill(id), 'gemb') + '<div><b style="color:' + sk.color + '">' + G.TF('把「{name}」换成{gem}？', { name: sk.name, gem: B.name }) + '</b>' +
+      '<span>' + G.TF('得到 1 颗{gem}，可以学一个{cls}能用的技能。', { gem: B.short, cls: G.clsDef().name }) + '</span>' +
+      '<span>' + (n ? G.TF('这个技能不再算学会，镶着的 {n} 颗辅助宝石回到辅助宝石栏。', { n }) : G.T('这个技能不再算学会。')) + G.T('每个技能只能换一次。') + '</span></div></div>' +
+      '<div class="cf-row"><button type="button" tabindex="-1" class="btn danger" data-act="conv-yes" data-skill="' + id + '">' + G.T('换掉') + '</button>' +
+      '<button type="button" tabindex="-1" class="btn" data-act="drop-no">' + G.T('先不换') + '</button></div>';
   }
   // 桌面上的大卡片（技能页中间那一栏，一次一张）。正在给它选辅助时，说明以下那一段换成辅助宝石列表
   function cardFull(P, id) {
@@ -3150,7 +3172,7 @@
   }
   function skListHtml(k, g) {
     let h = skRow(BASIC_KEY(), k === BASIC_KEY()) + skRow(SK_W, k === SK_W) + g.known.map((id) => skRow(id, id === k)).join('');
-    if (g.off.length) h += G.TF('<div class="sm-title cls-group">其他职业<span>{cls}用不了</span></div>', { cls: g.C.name }) + g.off.map((id) => skRow(id, id === k)).join('');
+    if (g.off.length) h += G.TF('<div class="sm-title cls-group">其他职业<span>{cls}用不了</span></div>', { cls: g.C.name }) + g.off.map((id) => skRow(id, id === k)).join('') + (G.convertable && G.convertable().length ? '<div class="sm-note cls-conv">' + G.TF('每个可以换 1 颗{gem}', { gem: G.BLANK_GEM.short }) + '</div>' : '');
     return h;
   }
   // 没学会的技能宝石：有无铭宝石时每个都能点（第一下选中，再点一次才用掉）
@@ -5758,6 +5780,26 @@
       if (f && !f.equipped) dropToGround(f.item);
       render();
     },
+    'conv-ask'(d) {
+      if (G.convertBlock(d.skill)) return;
+      const p = cardPoint();
+      ui.confirm = { kind: 'conv', id: d.skill, x: p.x, y: p.y };
+      G.sfx('click');
+      render();
+    },
+    'conv-yes'(d) {
+      const c = ui.confirm;
+      ui.confirm = null;
+      const id = c && c.kind === 'conv' ? c.id : null;
+      const r = id && id === d.skill ? G.convertLocked(id) : null;
+      if (r) {
+        const nm = G.SKILLS[id].name;
+        ui.blankMsg = (r.sups.length ? G.TF('「{name}」换成了 1 颗{gem}，{n} 颗辅助宝石回到了辅助宝石栏', { name: nm, gem: G.BLANK_GEM.short, n: r.sups.length }) : G.TF('「{name}」换成了 1 颗{gem}', { name: nm, gem: G.BLANK_GEM.short }));
+        if (ui.skSel === id) ui.skSel = null;
+        if (ui.card && ui.card.sk === id) closeCard();
+      }
+      render();
+    },
     'drop-no'() {
       // 丢弃确认和琢刻石选择框共用的「取消」：什么都不做，也不消耗
       ui.confirm = null;
@@ -6211,6 +6253,23 @@
   function renderConfirm() {
     const box = el.confirm;
     const c = ui.confirm;
+    if (c && c.kind === 'conv') {
+      if (!ui.isOpen || ui.tab !== 'skills' || G.convertBlock(c.id)) {
+        ui.confirm = null;
+        box.classList.remove('on', 'chisel', 'conv');
+        return;
+      }
+      box.classList.remove('chisel');
+      box.classList.add('conv');
+      convBox(box, c.id);
+      box.classList.add('on');
+      const x = c.x >= 0 ? c.x : G.viewW() / 2;
+      const y = c.y >= 0 ? c.y : G.viewH() / 2 + box.offsetHeight / 2;
+      box.style.left = Math.round(G.clamp(x - box.offsetWidth / 2, 8, G.viewW() - box.offsetWidth - 8)) + 'px';
+      box.style.top = Math.round(G.clamp(y - box.offsetHeight - 12, 8, G.viewH() - box.offsetHeight - 8)) + 'px';
+      return;
+    }
+    box.classList.remove('conv');
     const f = c && ui.isOpen && ui.tab === 'inv' ? findItem(c.uid) : null;
     const chisel = !!(c && c.kind === 'chisel');
     if (!f || (chisel ? !G.canCraft(f.item, 'chisel') || !(G.save.cur.chisel > 0) : f.equipped)) {
@@ -7048,8 +7107,8 @@
       '<div class="ch-sub">' + esc(zoneName(sum)) + ' · ' + (sum.tier > 0 ? G.TF('轮回 {n}', { n: sum.tier }) : G.T('初入')) + '</div>' +
       '<div class="ch-t">' + agoText(sum.t) + '</div>' +
       '<div class="ch-acts"><button type="button" tabindex="-1" class="btn sm primary" data-tact="ch-play" data-slot="' + k + G.T('">进入</button>') +
-      // 老角色那一次免费改选（class-d2）：只在载入着的这个角色卡上
-      (G.slots && G.slots.loaded(k) && G.save.cls && G.save.clsRe ? G.T('<button type="button" tabindex="-1" class="btn sm" data-tact="cl-re">改选职业</button>') : '') +
+      // 那一次免费改选（class-d2；class-quickwins：新角色 10 级以前也有）：只在载入着的这个角色卡上
+      (G.slots && G.slots.loaded(k) && G.canRepick() ? G.T('<button type="button" tabindex="-1" class="btn sm" data-tact="cl-re">改选职业</button>') : '') +
       '<button type="button" tabindex="-1" class="btn sm ghost" data-tact="ch-del" data-slot="' + k + G.T('">删除</button></div></div>')
     );
   }
@@ -7076,7 +7135,7 @@
     const room = L.slots.some((s) => !s);
     const cpt = compactUi();
     // 窄屏：卡片区是唯一的滚动区；载入着的角色还能免费改选一次时，「改选职业」放在底下那一行
-    const re = cpt && G.slots && G.slots.loaded(G.slots.cur()) && G.save.cls && G.save.clsRe ? G.T('<button type="button" tabindex="-1" class="btn sm" data-tact="cl-re">改选职业</button>') : '';
+    const re = cpt && G.slots && G.slots.loaded(G.slots.cur()) && G.canRepick() ? G.T('<button type="button" tabindex="-1" class="btn sm" data-tact="cl-re">改选职业</button>') : '';
     return (
       '<div class="ch-grid' + (cpt ? ' cpt scroll" data-list data-scroll="chars"' : '"') + '>' + L.slots.map((s, k) => charCard(s, k, !!s && k === L.active)).join('') + '</div>' +
       (tr
@@ -7131,7 +7190,8 @@
     const cur = menu.cls.mode === 'repick' && c === G.save.cls;
     return (
       (one ? '<div class="cl-card on cl-one-card" style="--c:' + C.color + '">' : '<button type="button" tabindex="-1" class="cl-card' + (sel ? ' on' : '') + (cur ? ' cl-now' : '') + '" data-tact="cl-sel" data-cls="' + c + '" style="--c:' + C.color + '">') +
-      '<div class="cl-top"><b>' + C.name + '</b>' + C.tags.map((t) => '<i>' + t + '</i>').join('') + (rec ? G.T('<em>推荐</em>') : cur ? G.T('<em class="dim">现在</em>') : '') + '</div>' +
+      '<div class="cl-top"><b>' + C.name + '</b>' + C.tags.map((t) => '<i>' + t + '</i>').join('') + clsDiff(C.diff) + (rec ? G.T('<em>推荐</em>') : cur ? G.T('<em class="dim">现在</em>') : '') + '</div>' +
+      '<div class="cl-play">' + C.play + '</div>' + // class-quickwins：怎么打（每张卡都显示）
       '<div class="cl-line">' + C.line + '</div>' +
       G.T('<div class="cl-row"><span class="cl-k">武器</span>') + C.weapons.map(clsWIcon).join('') + '<span class="cl-v">' + C.weapons.map(G.wTypeLabel).join(' · ') + '</span></div>' +
       (menu.cls.mode === 'new'
@@ -7141,6 +7201,14 @@
       (one ? '</div>' : '</button>')
     );
   }
+  // 上手难度（class-quickwins）：「难度」+ 三格，亮几格就是几（1 易 / 2 中 / 3 难）
+  const DIFF_NAME = [null, G.T('易'), G.T('中'), G.T('难')];
+  function clsDiff(d) {
+    const n = Math.max(1, Math.min(3, d | 0));
+    let pips = '';
+    for (let i = 1; i <= 3; i++) pips += '<s' + (i <= n ? ' class="on"' : '') + '></s>';
+    return '<span class="cl-diff" title="' + G.TF('难度：{d}', { d: DIFF_NAME[n] }) + '">' + G.T('难度') + pips + '</span>';
+  }
   // 老角色选这个职业时留着能用的：手里会拿的那把武器的类型 · 技能栏上这个职业能用的宝石
   function clsKeep(c) {
     const S = G.save, held = clsHeld(c), out = [];
@@ -7148,6 +7216,8 @@
     for (const id of S.bar.concat(S.rmbKeep ? [S.rmbKeep] : [])) if (id && S.skills[id] && G.SKILLS[id] && G.classCanUse(c, id) && out.indexOf(G.SKILLS[id].name) < 0) out.push(G.SKILLS[id].name);
     return out.length ? esc(out.join(' · ')) : G.T('学过的技能和东西都还在，只是这个职业暂时用不上');
   }
+  // 新角色 10 级以前的那次改选（class-quickwins）：没有新职业的武器 / 能用的技能时补发起手武器和起手技能（见 G.applyClass）
+  const kitRe = () => menu.cls && menu.cls.mode === 'repick' && G.save.clsReLv > 0;
   // 老角色选这个职业之后会怎样（两三行，说清楚东西都还在）
   function clsEffect(c) {
     const S = G.save, out = [];
@@ -7155,22 +7225,31 @@
     const held = clsHeld(c);
     if (w && G.offClassItem(w, c)) out.push(S.bag.length < G.BAG_SIZE ? G.TF('卸下 {item}，放进背包', { item: esc(G.itemName(w)) }) : G.TF('卸下 {item}，放进共享仓库', { item: esc(G.itemName(w)) }));
     if (held && held !== w) out.push(G.TF('换上背包里的 {item}', { item: esc(G.itemName(held)) }));
+    else if (!held && kitRe()) out.push(G.TF('还没有{cls}的武器：给一把 1 级{w}', { cls: G.CLASSES[c].name, w: G.wTypeLabel(G.CLASSES[c].start.type) }));
     else if (!held) out.push(G.TF('还没有{cls}的武器，先空手，捡到再换', { cls: G.CLASSES[c].name }));
     const lock = Object.keys(S.skills).filter((id) => G.SKILLS[id] && !G.classCanUse(c, id)).map((id) => G.SKILLS[id].name);
     const back = menu.cls.mode === 'repick' ? Object.keys(S.clsLock || {}).filter((id) => S.skills[id] && G.classCanUse(c, id)).map((id) => G.SKILLS[id].name) : [];
     if (back.length) out.push(G.TF('恢复：{list}', { list: G.list(back) }));
     out.push(lock.length ? G.TF('变灰：{list}（还学着，改选能恢复）', { list: G.list(lock) }) : G.T('学过的技能都能用'));
+    if (kitRe() && !Object.keys(S.skills).some((id) => G.SKILLS[id] && G.GEM_SKILLS.indexOf(id) >= 0 && G.classCanUse(c, id))) out.push(G.TF('学会起手技能{sk}', { sk: G.SKILLS[G.CLASSES[c].start.skill].name }));
     return out;
   }
   function clsAlt(c) {
     const C = G.CLASSES[c], n = G.TREE[C.node.id];
     const gems = G.classGems(c).map((id) => G.SKILLS[id].name);
     const st = Object.keys(n.stats).map((k) => G.fmtStat(k, n.stats[k])).join(G.T('，'));
+    // class-quickwins：讲清 R——每把武器的武器技名字 + 说明的第一句，再说 R 怎么来（冷却 / 攒满量表）
+    const first = (t) => String(t || '').split(/(?<=[。！])|(?<=[.!])\s/)[0];
+    const rl = C.weapons.map((t) => {
+      const b = G.BASES.weapon.find((x) => x.type === t), ws = b && G.SKILLS[b.wskill];
+      return ws ? G.TF('{w}「{sk}」：{line}', { w: G.wTypeLabel(t), sk: ws.name, line: first(ws.desc) }) : '';
+    }).filter(Boolean);
     return (
+      G.TF('R（武器技）：{note}<br>', { note: C.rNote }) + rl.map((t) => '· ' + t + '<br>').join('') +
       G.TF('能用的技能宝石：{list}。<br>', { list: G.list(gems) }) +
       G.TF('自带的起步天赋：{node}（{stats}），不花天赋点。<br>', { node: C.node.name, stats: st }) +
       G.TF('掉落：武器多半是{cls}的，技能宝石多半是能用的；用不上的技能宝石掉下来是无铭宝石。别的职业的武器可以放进共享仓库给别的角色。', { cls: C.name }) +
-      (menu.cls.mode === 'new' ? G.T('<br>选定后不能改。') : menu.cls.mode === 'pick' ? G.T('<br>东西一件不删。之后能在角色页免费改选一次。') : G.T('<br>这是唯一一次免费改选，改完就不能再改。'))
+      (menu.cls.mode === 'new' ? G.T('<br>10 级以前可以在角色页免费改选一次，东西一件不删。') : menu.cls.mode === 'pick' ? G.T('<br>东西一件不删。之后能在角色页免费改选一次。') : G.T('<br>这是唯一一次免费改选，改完就不能再改。'))
     );
   }
   function menuClass() {
@@ -7207,6 +7286,7 @@
     const bits = [d.mode === 'repick' ? G.TF('改成了{cls}', { cls: C.name }) : G.TF('选定了{cls}', { cls: C.name })];
     for (const m of d.moved || []) bits.push(m.to === 'bag' ? G.TF('{item} 放进了背包', { item: m.name }) : m.to === 'stash' ? G.TF('{item} 放进了共享仓库', { item: m.name }) : G.TF('{item} 还在身上（背包和仓库都满了）', { item: m.name }));
     if (d.equipped) bits.push(G.TF('换上了 {item}', { item: d.equipped }));
+    if (d.skill) bits.push(G.TF('学会了{sk}', { sk: d.skill }));
     toast(bits.join(G.T('，')), C.color);
   }
   const clsTitle = () => (menu.cls && menu.cls.mode === 'pick' ? G.T('为这个角色选职业') : menu.cls && menu.cls.mode === 'repick' ? G.T('改选职业') : G.T('选择职业'));
@@ -7761,7 +7841,7 @@
       if (M.mode === 'new') return newWithClass(M.sel, M.k);
       const r = G.applyClass(M.sel, M.mode);
       closeClass();
-      if (r && r.ok) ui.clsDone = { cls: M.sel, mode: M.mode, moved: r.moved, equipped: r.equipped };
+      if (r && r.ok) ui.clsDone = { cls: M.sel, mode: M.mode, moved: r.moved, equipped: r.equipped, skill: r.skill };
       if (M.mode === 'pick') {
         menu.view = null;
         hideTitle();
@@ -7773,7 +7853,7 @@
     },
     'cl-re'() {
       G.sfx('click');
-      if (G.save.cls && G.save.clsRe) openClass('repick');
+      if (G.canRepick()) openClass('repick');
     },
     new: newGame,
     // 标题画面的「开场故事」：重看一遍，放完回到标题画面（存档不动）

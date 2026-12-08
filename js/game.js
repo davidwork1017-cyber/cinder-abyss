@@ -819,10 +819,34 @@
   function sanitizeClass(s, raw) {
     const cls = raw.cls, C = G.CLASSES[cls];
     s.cls = cls;
-    if (raw.clsRe === true) s.clsRe = true;
+    if (raw.clsRe === true) {
+      s.clsRe = true;
+      if (Number.isInteger(raw.clsReLv) && raw.clsReLv >= 2 && raw.clsReLv <= 100) s.clsReLv = raw.clsReLv; // 新角色那一次的等级上限
+    }
     // 锁定：按职业重算（已学、用不了的）。学会的技能不会因此消失，改选到能用它的职业就解开
     s.clsLock = {};
     for (const id of Object.keys(s.skills)) if (!G.classCanUse(cls, id)) s.clsLock[id] = 1;
+    unslotLocked(s);
+    // class-exclusive：召唤收归掌灯人以后，没有召唤技能的职业身上点着的「拿自己的伤害换召唤物」的天赋（万骸之主这类 ownLess 节点）退掉一次：
+    // 摘得掉（其余节点还连得上）才摘，点数自动回来（点数按等级算）。退过才记 clsX（没退过的存档 JSON 不变；旧版本读档丢掉这个键，再读时最多再退一次）
+    if (raw.clsX === 1) s.clsX = 1;
+    else if (!G.classHasMinions(cls)) {
+      for (const id of s.passives.slice()) {
+        const n = G.TREE[id];
+        if (!n || !n.stats || !(n.stats.ownLess > 0) || !Object.keys(n.stats).some((k) => /^(minion|mWeapon|mDef|mLife)/.test(k))) continue;
+        const rest = s.passives.filter((p) => p !== id);
+        if (reachable(rest).size === rest.length) {
+          s.passives = rest;
+          s.clsX = 1;
+        }
+      }
+    }
+    // class-exclusive：换成过无铭宝石的技能（每个只换一次）；只认技能表里有的，没有就不加这个键
+    if (isObj(raw.clsConv)) {
+      const cv = {};
+      for (const id of Object.keys(raw.clsConv)) if (raw.clsConv[id] === 1 && G.SKILLS[id] && !G.SKILLS[id].weaponOnly) cv[id] = 1;
+      if (Object.keys(cv).length) s.clsConv = cv;
+    }
     // 起步天赋：本职业那个一定在（和起点相邻，总连得上）；改选时留下的旧的那个只认还点着的
     const rf = Array.isArray(raw.clsFree) ? raw.clsFree : [];
     s.clsFree = [C.node.id];
@@ -837,6 +861,12 @@
       delete s.equip.weapon;
       s.bag.push(w);
     }
+  }
+  // class-exclusive（2026-12-08）：这个职业用不了的技能不留在技能栏上（读档、改选时都卸下）。技能照样学着、在列表里变灰，换到能用它的职业再放回去
+  function unslotLocked(s) {
+    if (!s.clsLock) return;
+    for (let i = 0; i < s.bar.length; i++) if (s.bar[i] && s.clsLock[s.bar[i]]) s.bar[i] = null;
+    if (s.rmbKeep && s.clsLock[s.rmbKeep]) s.rmbKeep = null;
   }
   // 主线：存档能证明完成到第几步（设计稿 §5）。后面任何一步能证明完成，前面的都算完成。
   // 走到门口（gate）本身不留痕迹，只有荒原首领倒下才证明它；进区步看 cleared 或 lastZone（只能一区一区往下开）；
@@ -1297,11 +1327,21 @@
   // =====================================================================
   // 存档字段（全部只加不改；只有 save.cls 是认识的职业时才写进存档，没有职业的存档一个新键都不多）：
   //   cls      职业 id（G.CLASS_IDS）
-  //   clsRe    老角色还有一次免费改选（新角色选定后不能改，没有这一项）
-  //   clsLock  { 技能 id: 1 }：已学、但这个职业用不了的技能（还在已学列表和技能栏上，变灰，改选时按新职业重算）
+  //   clsRe    还有一次免费改选（老角色：一直有效；新角色：clsReLv 级以前有效）
+  //   clsReLv  新角色的那一次免费改选到几级为止（class-quickwins：10，即 10 级以前；老角色没有这一项 = 不限等级）。
+  //            旧版本读到它直接丢掉，只剩 clsRe（不限等级），不丢东西
+  //   clsLock  { 技能 id: 1 }：已学、但这个职业用不了的技能（还在已学列表上，变灰；读档、改选时从技能栏卸下，改选时按新职业重算）
+  //   clsConv  { 技能 id: 1 }：换成过无铭宝石的技能（class-exclusive，每个只换一次，G.convertLocked）
+  //   clsX     1：class-exclusive 退过一次 ownLess 的召唤基石（没有召唤技能的职业）；退过以后再点上就不再退
   //   clsFree  [天赋 id]：白送的起步天赋（不花天赋点）。改选时旧的那个能摘就摘，摘不了又没有空余点数时两个都算白送
   // 没有职业（或不认识）时：G.clsDef() 为 null，下面每个钩子都原样放行，掉落权重、Math.random 的调用次数都和职业之前一样
   G.clsDef = () => (G.save && typeof G.save.cls === 'string' && G.CLASSES[G.save.cls]) || null;
+  G.CLS_RE_LV = 10; // 新角色免费改选的等级上限（这一级起就不能改了）
+  // 现在还能不能免费改选：有职业、还有那一次、新角色还没到 clsReLv 级
+  G.canRepick = () => {
+    const S = G.save;
+    return !!(S && G.clsDef() && S.clsRe === true && !(S.clsReLv > 0 && (S.level || 1) >= S.clsReLv));
+  };
   const wTypeOfItem = (w) => (w && w.slot === 'weapon' && G.BASES.weapon[w.baseIdx | 0] ? G.BASES.weapon[w.baseIdx | 0].type : null);
   G.wTypeOfItem = wTypeOfItem;
   // 这件物品是不是别的职业的武器（没有职业时永远不是）
@@ -1315,7 +1355,11 @@
     const C = G.clsDef();
     if (!C || !G.SKILLS[id] || G.SKILLS[id].weaponOnly || G.SKILLS[id].basic) return null;
     const need = G.GEM_NEED[id] || null;
-    if (!G.classCanUse(G.save.cls, id)) return { why: 'cls', text: G.TF('{cls}用不了：需要{need}', { cls: C.name, need: G.NEED_NAME[need] }) };
+    if (!G.classCanUse(G.save.cls, id)) {
+      const own = G.gemOwners(id);
+      if (own.length === 1) return { why: 'cls', text: G.TF('{cls}用不了：只有{own}能用', { cls: C.name, own: G.CLASSES[own[0]].name }) };
+      return { why: 'cls', text: G.TF('{cls}用不了：需要{need}', { cls: C.name, need: G.NEED_NAME[need] }) };
+    }
     if (!G.typeFitsNeed(wTypeOfItem(G.save.equip && G.save.equip.weapon), need)) return { why: 'weapon', text: G.TF('需要{need}', { need: G.NEED_NAME[need] }) };
     return null;
   };
@@ -1437,6 +1481,8 @@
     S.bar = [sk, null, null, null];
     S.rmbKeep = null;
     S.cls = cls;
+    S.clsRe = true; // class-quickwins：新角色 G.CLS_RE_LV 级以前可以免费改选一次
+    S.clsReLv = G.CLS_RE_LV;
     S.clsLock = {};
     S.clsFree = [C.node.id];
     if (S.passives.indexOf(C.node.id) < 0) S.passives.push(C.node.id);
@@ -1450,7 +1496,8 @@
     const S = G.save;
     const C = G.CLASSES[cls];
     if (!C) return { ok: false };
-    if (mode === 'repick' && !(S.cls && S.clsRe)) return { ok: false };
+    if (mode === 'repick' && !G.canRepick()) return { ok: false };
+    const kitRe = mode === 'repick' && S.clsReLv > 0; // 新角色在 10 级以前改选：没有新职业的武器 / 能用的技能时，补发新职业的起手武器和起手技能
     if (mode === 'pick' && S.cls) return { ok: false };
     const out = { ok: true, moved: [], equipped: null };
     const prevNode = mode === 'repick' && G.clsDef() ? G.clsDef().node.id : null;
@@ -1458,11 +1505,14 @@
     if (mode === 'new') classKit(S, cls);
     S.cls = cls;
     if (mode === 'pick') S.clsRe = true;
-    else if (mode === 'repick') S.clsRe = false;
-    else delete S.clsRe;
+    else if (mode === 'repick') {
+      S.clsRe = false;
+      delete S.clsReLv;
+    }
     // 锁定：已学、但这个职业用不了的技能
     S.clsLock = {};
     for (const id of Object.keys(S.skills)) if (!G.classCanUse(cls, id)) S.clsLock[id] = 1;
+    unslotLocked(S);
     // 起步天赋
     const node = C.node.id;
     if (S.passives.indexOf(node) < 0) S.passives.push(node);
@@ -1500,7 +1550,29 @@
         S.equip.weapon = it;
         out.equipped = G.itemName(it);
 
+      } else if (kitRe) {
+        // 新角色改选：背包里也没有新职业的武器 → 给一把新职业的起手武器（1 级普通，和新建时一样）
+        const bi = G.BASES.weapon.findIndex((b) => b.type === C.start.type);
+        const nw = G.rollItem(1, 0, 'weapon', bi);
+        nw.wbase = G.weaponBaseDmg(bi, 1);
+        G.refreshWeapon(nw);
+        S.equip.weapon = nw;
+        out.equipped = G.itemName(nw);
+        out.kit = true;
       }
+    }
+    if (kitRe && !Object.keys(S.skills).some((id) => !S.clsLock[id] && G.GEM_SKILLS.indexOf(id) >= 0)) {
+      // 学过的技能这个职业一个都用不了 → 学会新职业的起手技能，放进技能栏第一个空格（没有空格就顶掉第一个变灰的；变灰的照样还学着）
+      const sk = C.start.skill;
+      if (!S.skills[sk]) S.skills[sk] = 1;
+      if (!S.sockets[sk]) S.sockets[sk] = [null, null, null];
+      if (S.bar.indexOf(sk) < 0) {
+        const SL = [0, 2, 3]; // 第 1 格是右键（武器普攻），不放宝石
+        let i = SL.find((j) => !S.bar[j]);
+        if (i === undefined) i = SL.find((j) => S.clsLock[S.bar[j]]);
+        if (i !== undefined) S.bar[i] = sk;
+      }
+      out.skill = G.SKILLS[sk].name;
     }
     G.computeStats();
     if (G.refreshMinions) G.refreshMinions();
@@ -4420,6 +4492,12 @@
       hit.parts.fire = (hit.parts.fire || 0) + a;
       hit.total += a;
     }
+    // 借火（class-quickwins）：借火期间你自己的火焰伤害 +self%（召唤物、异常触发的不算），没有召唤物时 R 也有用
+    else if (!ctx.proc && P.lend && P.lend.t > 0 && P.lend.self > 0 && hit.parts.fire > 0 && !(inf.minion || ctx.minion || ctx.asMinion)) {
+      const a = (hit.parts.fire * P.lend.self) / 100;
+      hit.parts.fire += a;
+      hit.total += a;
+    }
     if (!ctx.proc) G.applyResist(e, hit, (ctx.pen || 0) + (inf.minion || ctx.minion || ctx.asMinion ? 0 : P.S.elemPen || 0));
     e.hp -= hit.total;
     if (ctx.bleed > 0 && !ctx.proc && hit.parts.phys > 0 && e.hp > 0) addBleed(e, (hit.parts.phys * ctx.bleed) / 100, ctx.sk.bleedCap); // 流血：这一击的物理部分（剜创：它打中的最多叠 bleedCap 层）
@@ -6854,6 +6932,7 @@
     G.addGauge('focus', v);
   }
 
+  const GUN_GEM_KEEP = 0.25; // 宝石技能放完后枪管还保持转速的秒数（和翻滚的 GUN_ROLL_KEEP 一样，来得及重新按住右键）
   // 每帧：机炮的转速回落、左轮装填、量表回落、增益 / 乱射计时、地上的火
   function tickRanged(dt) {
     const g = P.gun;
@@ -6864,6 +6943,12 @@
     const c = P.cast && P.cast.ranged ? P.cast : null;
     if (!c) g.firing = false;
     // 放熔光炮台的那一帧（武器技 meltray）不算停火、扫射中翻滚（keepT）也不算：机炮的转速照旧
+    // class-quickwins：拿着机炮放宝石技能（绊雷、反冲弹……）也不算停火：施放期间枪管照转，放完再留 GUN_GEM_KEEP 秒接回右键
+    // （原来每放一次宝石枪管就慢下来、射速从头涨，机炮带宝石单体反而掉 38%）
+    if (c === null && P.cast && !P.cast.ranged && g.spin > 0) {
+      const rw = G.rangedWeapon();
+      if (rw && rw.type === 'gatling') g.keepT = Math.max(g.keepT, GUN_GEM_KEEP + dt);
+    }
     if (g.keepT > 0) g.keepT = Math.max(0, g.keepT - dt);
     if (!(c && c.rtype === 'gatling') && !(P.cast && P.cast.id === 'meltray') && !(g.keepT > 0)) {
       g.spin = Math.max(0, g.spin - dt / 0.6);
@@ -6880,7 +6965,8 @@
       startReload(null);
     }
     // 量表：满了就一直亮着等你放；没满时停火 / 没命中一阵子后慢慢回落
-    gg.heatIdle += dt;
+    // class-quickwins：施放宝石技能的那一会儿不算停火（热度的回落计时停住，放完接着算）
+    if (!(c === null && P.cast && !P.cast.ranged)) gg.heatIdle += dt;
     gg.focusIdle += dt;
     if (gg.heat < RG.max && gg.heatIdle > RG.heat.hold) gg.heat = Math.max(0, gg.heat - RG.heat.decay * dt);
     if (gg.focus < RG.max && gg.focusIdle > RG.focus.hold) gg.focus = Math.max(0, gg.focus - RG.focus.decay * dt);
@@ -9439,22 +9525,28 @@
       }
     },
 
-    // 地脉涌：身边一圈，元素取加成最高的那种；墙后的敌人不受波及
-    wstaff(ctx) {
+    // 地脉涌：在准星处炸开一圈（最远 sk.range，遇墙停在墙前；class-quickwins：原来是脚下一圈，长杖是远程武器，贴身才打得到），
+    // 元素取加成最高的那种；从炸点看过去墙后的敌人不受波及。杖尾杵地的位置到炸点之间沿地面窜过去一道地脉
+    wstaff(ctx, c) {
       const W = G.world;
       const sk = ctx.sk;
       const R = sk.radius * Math.sqrt(ctx.area);
       const t = mainType(ctx);
       const hex = G.TYPE_HEX[t];
-      const hits = enemiesIn(P.x, P.z, R).filter((e) => losClear(P.x, P.z, e.x, e.z));
-      if (!fxOpt('groundBurst', P.x, P.z, R, hex, t)) {
-        W.ring(P.x, P.z, R, hex, 0.45);
-        W.ring(P.x, P.z, R * 0.6, 0xffffff, 0.25);
-        W.decal(t === 'fire' ? 1 : t === 'cold' ? 2 : 3, P.x, P.z, R * 0.85, G.vr() * TAU, hex, 3);
-        W.burst(P.x, 0.4, P.z, hex, 40, R * 1.6, 0.6);
+      const ai = aimInfo();
+      const ang = c && c.aim !== undefined ? c.aim : ai.ang;
+      const d = rayLen(P.x, P.z, ang, Math.min(ai.dist, sk.range || 0), 0.3);
+      const x = P.x + Math.sin(ang) * d, z = P.z + Math.cos(ang) * d;
+      const hits = enemiesIn(x, z, R).filter((e) => losClear(x, z, e.x, e.z));
+      if (d > 1) fxOpt('leyPath', P.x, P.z, x, z, hex);
+      if (!fxOpt('groundBurst', x, z, R, hex, t)) {
+        W.ring(x, z, R, hex, 0.45);
+        W.ring(x, z, R * 0.6, 0xffffff, 0.25);
+        W.decal(t === 'fire' ? 1 : t === 'cold' ? 2 : 3, x, z, R * 0.85, G.vr() * TAU, hex, 3);
+        W.burst(x, 0.4, z, hex, 40, R * 1.6, 0.6);
       }
       G.sfx('cast', { id: ctx.id, type: t });
-      wsStrike(ctx, hits, 1, { ang: (e) => Math.atan2(e.x - P.x, e.z - P.z), w: sk.w, kb: sk.kb, poise: sk.poise, stop: 60 });
+      wsStrike(ctx, hits, 1, { ang: (e) => Math.atan2(e.x - x, e.z - z), w: sk.w, kb: sk.kb, poise: sk.poise, stop: 60 });
     },
 
     // 秘弹连射：n 枚追踪秘弹，每隔 gap 秒一枚，分给准星附近（seek 以内、离你 range 以内、看得见）的敌人
@@ -10276,7 +10368,7 @@
   }
   WS_FX.wlantern = function (ctx) {
     const B = ctx.sk.buff;
-    P.lend = { t: B.dur, dur: B.dur, ctx, fire: B.minionFire, burn: B.burn };
+    P.lend = { t: B.dur, dur: B.dur, ctx, fire: B.minionFire, burn: B.burn, self: B.selfFire || 0 };
     fxOpt('lendFx', true);
     G.world.text(P.x, P.z, G.T('借火'), ctx.sk.color, 16);
     G.sfx('lamp', { phase: 'lend' });
@@ -12525,10 +12617,11 @@
   }
   G.pickSkillGem = pickSkillGem; // 测试用：加权抽样
   function pickSupportGem(preferNew) {
-    const all = Object.keys(G.SUPPORTS);
+    const all = G.supDropPool(G.save.cls); // class-exclusive：只对召唤物有用的辅助只掉给掌灯人；没有职业时还是全部（随机数次数不变）
     const fresh = all.filter((id) => G.save.supports.indexOf(id) < 0);
     return fresh.length && Math.random() < preferNew ? G.pick(fresh) : G.pick(all);
   }
+  G.pickSupportGem = pickSupportGem; // 测试用
 
   G.dropLoot = function (e) {
     const save = G.save;
@@ -12731,6 +12824,39 @@
     G.sfx('gem');
     G.persist();
     return { id, slot };
+  };
+
+  // ---------- 用不了的技能换成无铭宝石（class-exclusive，2026-12-08）----------
+  // 召唤只给掌灯人、装填只给炉匠以后，老角色身上学着、这个职业又用不了的技能：每个可以换一次，换成一颗无铭宝石去学能用的。
+  // 换掉后技能不再算学会，镶着的辅助宝石取下回到辅助宝石栏（宝石还在），刻式选择留着（以后再学会照旧）。
+  // save.clsConv { id: 1 } 记下换过的（只加不减，旧版本读档时丢掉这个键，别的都不受影响）。返回 null = 能换，否则是原因
+  G.convertBlock = function (id) {
+    const S = G.save;
+    if (!G.clsDef() || !G.SKILLS[id] || G.SKILLS[id].weaponOnly || !S.skills[id]) return 'none';
+    if (G.classCanUse(S.cls, id)) return 'usable';
+    if (S.clsConv && S.clsConv[id]) return 'done';
+    if (S.blankGems.length >= BLANK_MAX) return 'full';
+    return null;
+  };
+  // 能换的技能（技能页、换宝石的对话框用）
+  G.convertable = () => (G.clsDef() ? Object.keys(G.save.skills).filter((id) => !G.convertBlock(id)) : []);
+  // 换掉一个：成功返回 { id, sups: 取下的辅助宝石 id }，不能换返回 null
+  G.convertLocked = function (id) {
+    const S = G.save;
+    if (G.convertBlock(id)) return null;
+    const sups = (S.sockets[id] || []).filter(Boolean);
+    delete S.skills[id];
+    delete S.sockets[id];
+    if (S.clsLock) delete S.clsLock[id];
+    for (let i = 0; i < S.bar.length; i++) if (S.bar[i] === id) S.bar[i] = null;
+    if (S.rmbKeep === id) S.rmbKeep = null;
+    if (S.autoSummon && S.autoSummon[id]) S.autoSummon[id] = false;
+    (S.clsConv = S.clsConv || {})[id] = 1;
+    addBlank();
+    G.computeStats();
+    G.sfx('gem');
+    G.persist();
+    return { id, sups };
   };
 
   function grantCurrency(id, n) {
@@ -13105,6 +13231,7 @@
       return commit();
     }
     if (!save.skills[skillId]) return false;
+    if (G.clsDef() && save.clsLock && save.clsLock[skillId]) return false; // class-exclusive：这个职业用不了的技能不上技能栏
     // 一个技能只占一格：如果它原来在别的格子，就和目标格互换
     const from = save.bar.indexOf(skillId);
     if (from === slot) return true;
