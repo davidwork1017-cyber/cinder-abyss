@@ -3970,14 +3970,25 @@ html.title-on.t-probe-on #overlay { display: block; }
 .cl-top em { margin-left: auto; font-style: normal; font-size: 11.5px; color: #1a0f08; background: var(--ember-2); padding: 0 6px; line-height: 18px; border-radius: 2px; }
 .cl-top em.dim { color: var(--dim); background: none; border: 1px solid var(--line); }
 .cl-line { font-size: 12.5px; line-height: 1.5; color: #d9c7a8; }
+/* class-quickwins：怎么打（每张卡都显示，比设定那句亮一点）、上手难度三格 */
+.cl-play { font-size: 12.5px; line-height: 1.5; color: #f0e2c8; }
+.cl-card .cl-line { color: #bfae92; }
+.cl-diff { display: inline-flex; align-items: center; gap: 2px; margin-left: 4px; font-size: 11px; color: var(--faint); }
+.cl-diff s { display: inline-block; width: 7px; height: 7px; margin-left: 1px; border: 1px solid var(--line-2); border-radius: 1px; text-decoration: none; }
+.cl-diff s.on { background: var(--c); border-color: var(--c); }
 .cl-row { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--dim); min-height: 22px; }
-.cl-k { flex: none; width: 30px; color: var(--faint); }
+.cl-k { flex: none; min-width: 30px; white-space: nowrap; color: var(--faint); } /* 英文的 Weapons / Opener 比 30px 宽，原来压在图标上 */
 .cl-v { min-width: 0; }
 .cl-wi { flex: none; display: inline-flex; width: 22px; height: 22px; }
 .cl-wi > *, .cl-row .tc-skico > * { width: 100%; height: 100%; }
 .cl-row .tc-skico.sm { flex: none; width: 22px; height: 22px; }
 .cl-card:not(.on) .cl-row { display: none; }
-.cl-card:not(.on) .cl-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* class-quickwins：没选中的卡只留玩法一行（和 main 一样高），选中的卡再加上背景一行 */
+.cl-card:not(.on) .cl-line { display: none; }
+.cl-card:not(.on) .cl-play { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 矮屏（≤ 500 px 高、旋转横屏同一档）：选中的卡也不显示背景一行，玩法一行顶上它的位置，卡片和 main 一样高，下面的「长按查看详情」不被挤出屏 */
+@media (max-height: 500px) { .cl-card .cl-line { display: none; } }
+:where(html.t-rh500) .cl-card .cl-line { display: none; }
 .cl-fx { margin-top: 8px; padding: 7px 10px; font-size: 12.5px; line-height: 1.6; color: #e6d7bd; background: #110c09; border: 1px solid var(--line); }
 [data-view="cls"] .alt-box { margin-top: 8px; }
 [data-view="cls"] .m-acts { margin-top: 10px; }
@@ -4272,6 +4283,13 @@ body.paused #reticle, body.paused #coach { display: none; }
 .skill-card.cls-off:hover { opacity: 0.9; }
 .sk-lock { display: flex; align-items: center; gap: 6px; margin: -2px 0 6px; font-size: 12px; color: #ffb08a; }
 .sk-lock i { width: 9px; height: 9px; border: 1.5px solid currentColor; border-radius: 2px; flex: none; }
+/* class-exclusive：别的职业的技能换无铭宝石（按钮 + 一行说明） */
+.sk-conv { display: flex; align-items: center; gap: 10px; margin: -2px 0 8px; font-size: 12px; color: #b9ac96; }
+.sk-conv .btn { flex: none; padding: 4px 12px; font-size: 12.5px; border-color: #b9a0e0; color: #e2ccff; }
+.sk-conv .btn:disabled { opacity: 0.5; }
+.sm-note.cls-conv { margin: 2px 0 6px; padding: 0 4px; }
+#confirm.conv { width: 340px; max-width: calc(calc(100 * var(--vw, 1vw)) - 16px); border-color: #b9a0e0; }
+#confirm.conv .cf-top span + span { margin-top: 6px; }
 .sm-title.cls-group { margin-top: 12px; }
 .barslot.cls-off { filter: grayscale(0.9); opacity: 0.6; }
 .tcard.cls-off .tc-name { color: var(--dim); }
@@ -5518,3 +5536,121 @@ html.touch-ui #pause .m-head { padding-bottom: 4px; }
 .mm-ic { flex: 0 0 48px; display: flex; justify-content: center; align-items: center; min-height: 30px; }
 .mm-dot { display: inline-block; width: 6px; height: 6px; background: rgba(214, 92, 76, 0.9); }
 .mm-qring { display: inline-block; width: 22px; height: 22px; border: 2px solid #ffcc4d; border-radius: 50%; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.75), inset 0 0 0 1px rgba(0, 0, 0, 0.75); box-sizing: border-box; }
+
+/* ---- 职业被动 / 角色技（ult-slice） ---- */
+/* 技能栏最右边的角色技钮：职业色的烬魄环顺时针灌满，满了慢慢呼吸一圈光；上面一排五个余火小格（承灰） */
+.ult-sep, #ult { display: none; }
+.ult-sep.on { display: block; }
+#ult.on { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; width: 58px; cursor: pointer; pointer-events: auto; }
+#ult .u-ash { display: flex; gap: 3px; height: 5px; margin-top: -9px; visibility: hidden; }
+#ult .u-ash.on { visibility: visible; }
+#ult .u-ash i { width: 8px; height: 5px; box-sizing: border-box; border: 1px solid #6a4a30; border-radius: 1px; background: #140c08; }
+#ult .u-ash i.lit { border-color: #ffd2a0; background: linear-gradient(180deg, #ffb066, #e2502a); box-shadow: 0 0 4px rgba(255, 130, 60, 0.8); }
+#ult .u-ash.full i.lit { border-color: #fff0d8; }
+#ult .u-ring {
+  --u: 0;
+  position: relative;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: conic-gradient(var(--c) calc(var(--u) * 360deg), #2a1b12 0);
+  box-shadow: 0 0 0 1px #0c0705, inset 0 0 0 1px rgba(0, 0, 0, 0.6);
+}
+#ult .u-core {
+  position: absolute;
+  inset: 5px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 32%, color-mix(in srgb, var(--c) 34%, #1a100a), #0c0806 88%);
+  border: 1px solid color-mix(in srgb, var(--c) 45%, #000);
+}
+#ult .u-glyph { grid-area: 1 / 1; font-family: var(--serif); font-size: 21px; font-weight: 700; color: color-mix(in srgb, var(--c) 30%, #f2dfb8); text-shadow: 0 2px 3px #000; opacity: 0.55; }
+#ult .u-num { grid-area: 1 / 1; align-self: end; margin-bottom: 3px; font-size: 10.5px; line-height: 1; color: #e8d6b8; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
+#ult.ready .u-glyph { opacity: 1; color: #fff1dc; text-shadow: 0 0 8px var(--c), 0 2px 3px #000; }
+#ult.ready .u-ring { animation: ult-ready 1.6s ease-in-out infinite; }
+@keyframes ult-ready {
+  0%, 100% { box-shadow: 0 0 0 1px #0c0705, 0 0 6px 1px color-mix(in srgb, var(--c) 60%, transparent); }
+  50% { box-shadow: 0 0 0 1px #ffe2c0, 0 0 16px 4px color-mix(in srgb, var(--c) 85%, transparent); }
+}
+#ult.lock .u-ring { filter: saturate(0.4) brightness(0.75); }
+#ult.casting .u-core { border-color: #ffe2c0; }
+#ult.locked .u-ring { background: #1f150e; }
+#ult.locked .u-glyph { opacity: 0.3; }
+#ult.locked .u-num { color: #8c7a62; }
+#ult .s-key b { margin-right: 3px; color: #fff1d6; font-weight: 700; }
+#ult .s-key { white-space: nowrap; letter-spacing: 0; padding: 0 5px; min-width: 0; }
+#ult.deny .u-ring { animation: slot-shake 0.3s ease-in-out; }
+#ult.deny .s-bubble { animation: slot-bubble 0.62s ease-out both; }
+/* 属性页最上面的「职业」组 */
+.st-cpas { display: flex; flex-direction: column; gap: 4px; margin-bottom: 4px; }
+.cp-row { display: flex; align-items: center; gap: 8px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 3px; background: rgba(20, 13, 9, 0.6); }
+.cp-row.off { opacity: 0.55; }
+.cp-row.ult { border-color: color-mix(in srgb, #e2705a 45%, var(--line)); }
+.cp-glyph { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; font-family: var(--serif); font-weight: 700; font-size: 15px; color: #fff1dc; background: radial-gradient(circle at 50% 32%, #8a3a26, #2a120a 90%); border: 1px solid #c4664a; }
+.cp-row.off .cp-glyph { filter: grayscale(1); }
+.cp-txt { display: flex; flex-direction: column; min-width: 0; font-size: 12px; line-height: 1.35; color: var(--dim); }
+.cp-txt b { color: var(--text); font-weight: 700; font-size: 13px; }
+.tcard.cpas .cp-glyph { width: 38px; height: 38px; font-size: 20px; }
+.tcard.cpas.off .cp-glyph { filter: grayscale(1); }
+/* 触屏：角色技钮放在按钮簇左上（技能 4 上面），按钮里只留环和字 */
+html.touch-ui #ult.on[data-tb] { position: absolute; --x: 214; --y: 70; /* R 的左边、药瓶上面：叠在 R 上面（y 132）时矮屏旋转横屏会伸进右上的连击计数 */ --sz: calc(54px * var(--tk)); width: var(--sz); gap: 0; } /* #ult.on 的 position: relative 比通用的 [data-tb] 优先，这里要写回 absolute */
+html.touch-ui #ult[data-tb] .u-ring { width: var(--sz); height: var(--sz); }
+html.touch-ui #ult[data-tb] .s-key { display: none; }
+html.touch-ui #ult[data-tb] .u-ash { position: absolute; top: -8px; margin: 0; }
+html.touch-ui #ult.t-down .u-ring { filter: brightness(1.35); }
+html.touch-ui .ult-sep { display: none !important; }
+
+/* 大招演出：整层盖在画面上（接住点击 = 跳过）。HUD 按 --ci-hud 淡出，背景压暗 + 去色 + 暗角；斜带从左划进、往右划出；印章放大落下 */
+#cutin { --bh: max(30vh, 160px); position: fixed; inset: 0; z-index: 40; display: none; overflow: hidden; pointer-events: none; } /* --bh：斜带高度，立绘按它缩放 */
+#cutin.on { display: block; pointer-events: auto; }
+html.cutin-on #hud, html.cutin-on #wui, html.cutin-on #mm-icons, html.cutin-on #toasts, html.cutin-on #coach, html.cutin-on #reticle,
+html.cutin-on #big-toast, html.cutin-on #big-toast-stack, html.cutin-on #touch, html.cutin-on #lowlife, html.cutin-on #vignette { filter: opacity(var(--ci-hud, 1)); } /* 乘在它们自己的 opacity 上（受伤闪红、濒死这些平时 opacity 0 的不会被顶亮） */
+#cutin .ci-grade {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: radial-gradient(ellipse 62% 70% at 64% 52%, transparent 30%, rgba(12, 4, 2, 0.5) 72%, rgba(6, 2, 1, 0.85)),
+    linear-gradient(90deg, rgba(14, 6, 4, 0.55), rgba(14, 6, 4, 0.1) 55%, transparent);
+  backdrop-filter: saturate(0.55);
+  -webkit-backdrop-filter: saturate(0.55);
+}
+#cutin .ci-band {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 160vmax;
+  height: var(--bh);
+  opacity: 0;
+  transform: translate(-50%, -50%) rotate(-12deg);
+  background: linear-gradient(90deg, transparent, rgba(16, 7, 4, 0.82) 22%, rgba(26, 10, 6, 0.9) 50%, rgba(16, 7, 4, 0.82) 78%, transparent);
+  /* 没有立绘时主角（3D）在画面左三分之一：斜带在主角那一段淡掉，不盖住人 */
+  -webkit-mask-image: linear-gradient(90deg, transparent 37%, #000 47%);
+  mask-image: linear-gradient(90deg, transparent 37%, #000 47%);
+}
+#cutin.art .ci-band { -webkit-mask-image: none; mask-image: none; }
+#cutin .ci-edge { position: absolute; left: 10%; right: 10%; height: 2px; background: linear-gradient(90deg, transparent, var(--ci-c) 30%, #ffd2a8 50%, var(--ci-c) 70%, transparent); }
+#cutin .ci-e1 { top: 0; }
+#cutin .ci-e2 { bottom: 0; opacity: 0.6; }
+#cutin .ci-streak { position: absolute; left: 0; right: 0; top: 50%; height: 40%; transform: translateY(-50%); background: repeating-linear-gradient(90deg, transparent 0 46px, color-mix(in srgb, var(--ci-c) 22%, transparent) 46px 48px); opacity: 0.5; }
+/* 立绘位：斜带右半边，图片反着转回水平（到了 AI 立绘才有图，没有时是空的、露出后面的 3D 主角） */
+/* 立绘：跟着斜带划进划出。头到大腿占斜带右半边，头可以冒出斜带上沿；下面沿斜带的下沿（斜线）裁掉，看不到画里膝盖那道横切边。
+   图是 4:5（1200×1500），高 2 × 斜带；斜带下沿落在图的 90%（大腿下段，剑身大半露出来；画里 100% 处膝盖的横切边在斜线下面，左右两头都盖得住），头顶在 7%，头冒出上沿约 2/3 个斜带 */
+#cutin .ci-figclip { position: absolute; bottom: 0; left: calc(50% + 20vw - var(--bh) * 1.2); width: calc(var(--bh) * 2.4); height: calc(var(--bh) * 3); overflow: hidden; display: none; }
+#cutin.art .ci-figclip { display: block; }
+#cutin .ci-fig { position: absolute; left: calc(var(--bh) * 0.4); bottom: calc(var(--bh) * -0.2); width: calc(var(--bh) * 1.6); height: calc(var(--bh) * 2); transform: rotate(12deg); transform-origin: 50% 90%; filter: brightness(1.12); } /* 灰度检查：人物亮面 p95 / p99 51 / 65% → 约 57 / 72%（目标 55–75%） */
+#cutin .ci-cover { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse 80% 70% at 62% 48%, rgba(20, 8, 5, 0.86), rgba(6, 2, 1, 0.95)); }
+#cutin.art .ci-seal { left: 30%; top: calc(50% + 4vw); } /* 有立绘：立绘在右（脸朝左），印章在左，落在斜带上（斜带左低右高） */
+#cutin .ci-seal { position: absolute; left: 68%; top: 50%; display: flex; flex-direction: column; align-items: center; gap: 4px; opacity: 0; text-align: center; }
+#cutin .ci-mark { position: relative; display: grid; place-items: center; width: 74px; height: 74px; }
+#cutin .ci-mark i { position: absolute; inset: 0; border: 3px solid var(--ci-c); transform: rotate(45deg); box-shadow: inset 0 0 0 2px rgba(10, 4, 2, 0.8), 0 0 18px color-mix(in srgb, var(--ci-c) 55%, transparent); background: rgba(24, 8, 4, 0.75); }
+#cutin .ci-cls { position: relative; font-family: var(--serif); font-size: 30px; font-weight: 700; color: #ffe8d0; letter-spacing: 0; writing-mode: vertical-rl; line-height: 1; text-shadow: 0 0 10px var(--ci-c); }
+#cutin .ci-name { margin-top: 12px; font-family: var(--serif); font-size: clamp(40px, 7vmin, 76px); font-weight: 700; letter-spacing: 0.18em; text-indent: 0.18em; color: #fff3e2; line-height: 1.05;
+  text-shadow: 0 0 2px #000, 0 3px 0 color-mix(in srgb, var(--ci-c) 60%, #000), 0 0 26px color-mix(in srgb, var(--ci-c) 70%, transparent); }
+#cutin .ci-sub { font-size: 13px; letter-spacing: 0.6em; text-indent: 0.6em; color: color-mix(in srgb, var(--ci-c) 55%, #f0dcc0); }
+#cutin.ci-short .ci-band { height: 18vh; min-height: 110px; }
+#cutin.ci-short .ci-name { font-size: clamp(30px, 5vmin, 54px); }
+#cutin.ci-short .ci-mark { display: none; }
+#cutin .ci-skip { position: absolute; right: 28px; bottom: 26px; font-size: 12px; letter-spacing: 1px; color: #cdbb9e; opacity: 0; text-shadow: 0 1px 2px #000; }
+#cutin .ci-skip kbd { margin-right: 6px; }
+html.touch-ui #cutin .ci-skip { display: none; }
