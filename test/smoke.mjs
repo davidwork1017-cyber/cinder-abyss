@@ -13156,6 +13156,53 @@ async function mainBody() {
     return 'draw 高 ' + r.high.d0 + '→' + r.high.d1 + ' / ' + r.high.d2 + '→' + r.high.d3 + '，低 ' + r.low.d0 + '→' + r.low.d1 + ' / ' + r.low.d2 + '→' + r.low.d3 + '，齐爆斩痕 ' + r.high.ash + '，Math.random 取数全 0';
   });
 
+  await step('vfx4 原型（vfx-audit）：高画质的伴随光晕 / 地面光每帧有上限（64 团 / 8 盏），一大群同时炸开也不超；中、低画质一团光晕、一盏地面光都不画，影步连斩的新件一件不发、draw 不多；这些特效一次 Math.random 都不取', async () => {
+    const r = await ev(() => {
+      const W = G.world, P = G.player, R = W.renderer, out = {}, q0 = W.quality();
+      G.clearEnemies();
+      const draws = () => { R.info.autoReset = false; R.info.reset(); W.render(); const c = R.info.render.calls; R.info.autoReset = true; return c; };
+      const cnt = (f) => { const r0 = Math.random; let n = 0; Math.random = function () { n++; return r0.apply(this, arguments); }; try { f(); } finally { Math.random = r0; } return n; };
+      for (const q of ['high', 'mid', 'low']) {
+        W.setQuality(q);
+        W.clearFx();
+        // 基线：形状批、碎块、地面痕迹各已经有一件在画
+        W.breakFx(P.x - 3, 1, P.z, 0.4);
+        W.vDecal('scorch', P.x - 3, P.z, 0.6, 2, 0x4a3e34);
+        G.debug.step(0.02);
+        W.vfx4Info(true);
+        const o = { d0: draws() }, n0 = W.vShapeLive();
+        o.shade = cnt(() => {
+          W.shadeFx(P.x, P.z, P.x + 3, P.z + 1);
+          W.shadeCut(P.x + 3, P.z + 1, P.x + 4, P.z + 1, 1.2, 1.6, true);
+        });
+        o.shadeN = W.vShapeLive() - n0;
+        // 一大群：同一帧 24 个燎地爆炸 + 12 个喷发 + 12 刀影步，铺在 18 × 12 米里（每个都要光晕和地面光）
+        o.crowd = cnt(() => {
+          for (let i = 0; i < 24; i++) W.scorchBlast(P.x - 8 + (i % 6) * 3, P.z - 5 + ((i / 6) | 0) * 3, 2);
+          for (let i = 0; i < 12; i++) {
+            W.scorchErupt(P.x - 8 + (i % 4) * 5, P.z + 7 + ((i / 4) | 0) * 3, 3);
+            W.shadeCut(P.x - 6 + i, P.z - 7, P.x - 5 + i, P.z - 7, 0, 1.6, i % 2 === 0);
+          }
+        });
+        for (let k = 0; k < 6; k++) G.debug.step(0.03);
+        o.d1 = draws();
+        const v = W.vfx4Info();
+        Object.assign(o, { hi: v.hi, uHi: G.vfx.U.uVfxHi.value, glowMax: v.glowMax, lightMax: v.lightMax, glowCap: v.glowCap, lightCap: v.lightCap });
+        W.clearFx();
+        out[q] = o;
+      }
+      W.setQuality(q0);
+      W.clearFx();
+      return out;
+    });
+    const H = r.high, M = r.mid, L = r.low;
+    assert(H.hi && H.uHi === 1 && H.glowCap === 64 && H.lightCap === 8 && H.glowMax === 64 && H.lightMax === 8 && H.shadeN > 0, '高画质：光晕 / 地面光应该画满到上限、不超（64 / 8），影步连斩应该发件：' + JSON.stringify(r));
+    assert([M, L].every((o) => !o.hi && o.uHi === 0 && o.glowMax === 0 && o.lightMax === 0 && o.shadeN === 0), '中、低画质不该画光晕 / 地面光，影步连斩不该多发件：' + JSON.stringify(r));
+    assert(M.d1 <= M.d0 && L.d1 <= L.d0 && H.d1 <= H.d0 + 1, '中、低画质不该多 draw，高画质最多多光晕那一次：' + JSON.stringify(r));
+    assert([H, M, L].every((o) => o.shade === 0 && o.crowd === 0), '这些特效不该取 Math.random（画面随机数是 G.vr）：' + JSON.stringify(r));
+    return '光晕 / 地面光 高 ' + H.glowMax + ' / ' + H.lightMax + '（上限 ' + H.glowCap + ' / ' + H.lightCap + '），中 ' + M.glowMax + ' / ' + M.lightMax + '，低 ' + L.glowMax + ' / ' + L.lightMax + '；draw 高 ' + H.d0 + '→' + H.d1 + ' / 中 ' + M.d0 + '→' + M.d1 + ' / 低 ' + L.d0 + '→' + L.d1 + '；影步新件 高 ' + H.shadeN;
+  });
+
   await step('特效三期第 3 部分（vf-vfx3）：区域氛围——霜骨沼泽 / 雷鸣遗迹 / 烬渊深处 / 坠星裂谷 / 余烛殿各有一个氛围 Points（高画质画、低画质不画）；设置「环境特效」新存档和老存档都默认开，关掉后不画、也不撒全局粒子', async () => {
     const r = await ev((KEY) => {
       const W = G.world, S = G.state, save = G.save, out = {};
@@ -13930,7 +13977,7 @@ async function mainBody() {
   // 高 / 低画质、以及高画质下特效全部静音（W.fxMute 钉死在开）+ 爆燃上限压到 0（全部走超出上限的路）+ 火把只留 1 盏，
   // 局面哈希和 Math.random 次数逐位相同；画面随机数取的次数各遍不一样（说明特效确实多了 / 少了）。
   // 反面对照：开打前多取一次 Math.random，哈希就变（这一步测得出差别）
-  await step('确定性（fx-rng）：画质 高 / 低、特效静音 + 爆燃上限压到 0 + 火把只留 1 盏，同一个种子打机炮 + 铁水装填 / 雷塔 / 三相天灾 / 机炮 + 熔光炮台，局面和 Math.random 次数逐位相同；画面随机数不取 Math.random', async () => {
+  await step('确定性（fx-rng）：画质 高 / 低、特效静音 + 爆燃上限压到 0 + 火把只留 1 盏，同一个种子打机炮 + 铁水装填 / 雷塔 / 三相天灾 / 机炮 + 熔光炮台 / 燎地 / 影步连斩 / 陨火，局面和 Math.random 次数逐位相同；画面随机数不取 Math.random', async () => {
     const KEY = 'cinder-abyss-save-v1';
     const save0 = await ev((KEY) => localStorage.getItem(KEY), KEY);
     const god0 = await ev(() => !!G.player.god);
@@ -13984,7 +14031,7 @@ async function mainBody() {
         });
         const st = () => JSON.stringify({ p: [P.x, P.z, P.life, P.mana], e: S.enemies.map((e) => [e.x, e.z, e.hp, e.dead]), proj: S.projectiles.map((q) => [q.x, q.z]), calls });
         try {
-          for (const id of ['molten', 'arc', 'tristorm', 'meltray']) {
+          for (const id of ['molten', 'arc', 'tristorm', 'meltray', 'scorch', 'shadestep', 'meteor']) {
             G.clearEnemies();
             P.cds = {};
             save.bar = [null, null, null, null];
@@ -14011,6 +14058,16 @@ async function mainBody() {
               w.wbase = G.weaponBaseDmg(8, 20);
               w.imp = null;
               save.equip.weapon = G.refreshWeapon(w);
+            } else if (id === 'scorch' || id === 'shadestep' || id === 'meteor') {
+              // vfx-audit：vfx4 的三个原型技能（燎地 / 影步连斩 / 陨火）——高画质多出来的光晕 / 地面光 / 残影只取画面随机数
+              delete save.imbue;
+              const bi = G.BASES.weapon.findIndex((b) => b.type === { scorch: 'hammer', shadestep: 'daggers', meteor: 'staff' }[id]);
+              const w = G.rollItem(20, 0, 'weapon', bi);
+              w.wbase = G.weaponBaseDmg(bi, 20);
+              w.imp = null;
+              save.equip.weapon = G.refreshWeapon(w);
+              save.skills[id] = 20;
+              save.bar[2] = id;
             } else {
               const U = Object.keys(G.UNIQUES).find((u) => G.UNIQUES[u].uskill === 'tristorm');
               save.equip.weapon = G.rollUnique(U, 20, 0.5);
@@ -14026,12 +14083,15 @@ async function mainBody() {
                 G.input.mouse.b[2] = true;
                 if (i === 5) { G.debug.gauge(); G.input.tap[4] = 0.25; }
               }
+              else if (id === 'scorch' || id === 'meteor') { if (i === 0 || i === 70) G.input.tap[2] = 0.25; }
+              else if (id === 'shadestep') G.input.keys.KeyQ = i < 90;
               else if (id === 'arc') { if (i === 0) G.input.tap[2] = 0.25; } // storm-tower：链雷改成雷塔——放一座塔、让它劈（原来每 20 帧点一次链雷；再点会把还没劈的塔顶掉）
               else if (i === 0) G.input.tap[4] = 0.25;
               G.tick(1 / 60);
             }
             G.input.mouse.b[0] = false;
             G.input.mouse.b[2] = false;
+            G.input.keys.KeyQ = false;
             G.input.tap.fill(0);
             if (id === 'meltray') turrets = G.turretList().length;
             out.push({ id, dmg: Math.round(es.reduce((a, e) => a + (e.maxHp - e.hp), 0)), st: st() });
@@ -14039,6 +14099,7 @@ async function mainBody() {
         } finally {
           Math.random = base;
           G.input.mouse.b[0] = false;
+          G.input.keys.KeyQ = false;
           W.fxMute = fxMute0;
           W.fxMute(false);
           W.b1Cap(null);
@@ -14068,7 +14129,7 @@ async function mainBody() {
     assert(H.hash === C.hash && H.calls === C.calls, '特效静音 / 爆燃上限 / 火把少了打出来不一样：' + JSON.stringify(R));
     assert(X.hash !== H.hash, '反面对照没有测出差别（多取一次 Math.random 哈希应该变）：' + JSON.stringify(R));
     assert(H.vis !== L.vis && H.vis !== C.vis && H.vis > 0, '画面随机数取的次数各遍应该不一样（特效多了 / 少了）：' + JSON.stringify(R));
-    assert(C.torches > 1 && /molten [1-9]/.test(H.dmg) && /arc [1-9]/.test(H.dmg) && /tristorm [1-9]/.test(H.dmg) && /meltray [1-9]/.test(H.dmg) && H.turrets === 2, '四场都应打中（熔光炮台放出两座）、区里应有不止 1 盏火把：' + JSON.stringify(R));
+    assert(C.torches > 1 && /molten [1-9]/.test(H.dmg) && /arc [1-9]/.test(H.dmg) && /tristorm [1-9]/.test(H.dmg) && /meltray [1-9]/.test(H.dmg) && /scorch [1-9]/.test(H.dmg) && /shadestep [1-9]/.test(H.dmg) && /meteor [1-9]/.test(H.dmg) && H.turrets === 2, '七场都应打中（熔光炮台放出两座）、区里应有不止 1 盏火把：' + JSON.stringify(R));
     return '哈希 ' + H.hash + '，Math.random ' + H.calls + ' 次（三遍一样），伤害 ' + H.dmg + '；画面随机数 高 ' + H.vis + ' / 低 ' + L.vis + ' / 静音 ' + C.vis + '（火把 ' + C.torches + ' → 1）';
   });
 

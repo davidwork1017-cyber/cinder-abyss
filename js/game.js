@@ -5890,6 +5890,7 @@
       W.decal(0, (ox + P.x) / 2, (oz + P.z) / 2, dd / 2, Math.atan2(P.x - ox, P.z - oz), hex, 0.3, 0.22); // 贴地一道擦痕
     }
     W.burst(P.x, 1.0, P.z, hex, 8, 2.4, 0.22);
+    W.shadeFx(ox, oz, P.x, P.z); // vfx4：高画质的影子残像 / 擦痕（只是画面）
     const lead = Math.min(sk.lead[c.last ? 1 : 0], ctx.time * 0.55);
     const leadNext = Math.min(sk.lead[1], ctx.time * 0.55);
     P.iframe = Math.max(P.iframe, lead * 0.95); // 到出刀那一刻已经过期
@@ -5925,6 +5926,7 @@
     P.face = c.aim = ang;
     c.hit.set(e, (c.hit.get(e) || 0) + 1);
     W.slash(P.x, P.z, ang, dist(cx, cz, P.x, P.z) + R * 0.75, 140, hex, { dir: c.alt ? 1 : -1, dur: 0.16 });
+    W.shadeCut(P.x, P.z, cx, cz, ang, R, c.alt); // vfx4：高画质的斩弧 / 交叉斩光（只是画面）
     G.sfx('swing', { step: c.alt ? 0 : 1 });
     const hits = enemiesIn(cx, cz, R);
     if (sk.mech === 'clone') shadeClone(ctx, e, cx, cz, R); // 刻式「影分」：另一侧的影子 0.3 秒后补这一刀
