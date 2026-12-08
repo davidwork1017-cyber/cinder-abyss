@@ -26738,6 +26738,19 @@
     b1GroundBurst(x, z, r, hex, type); // skill-b1：外沿细冲击环 + 火舌，焦痕 + 熔岩裂纹（原来是实心橙盘 + 近白内环 + 6 道白色光带）
     W.shake(0.3);
   };
+  // 长杖「地脉涌」（class-quickwins：改成在准星处炸开）：从杖尾杵地的地方到炸点，贴着地面窜过去一串元素色的小火星（只用粒子，不加贴花 / draw call），
+  // 越靠近炸点越密、越亮一点；颜色压暗到七成，不发白
+  W.leyPath = function (x0, z0, x1, z1, hex) {
+    const dx = x1 - x0, dz = z1 - z0, d = Math.hypot(dx, dz);
+    if (d < 0.5) return;
+    _c.set(hex);
+    const n = Math.min(24, Math.ceil(d * 2.2));
+    for (let i = 0; i < n; i++) {
+      const k = (i + rand(0, 1)) / n, dim = 0.5 + 0.25 * k;
+      const s = rand(-0.12, 0.12);
+      spawnP(x0 + dx * k + (dz / d) * s, rand(0.08, 0.3), z0 + dz * k - (dx / d) * s, (dx / d) * rand(0.5, 2), rand(0.6, 1.6), (dz / d) * rand(0.5, 2), rand(0.18, 0.34) + k * 0.12, rand(0.12, 0.22), _c.r * dim, _c.g * dim, _c.b * dim, 1.5, 2.5);
+    }
+  };
   // 双匕「影刺」：起点和落点各一团烟，中间一串往回飘的暗影，落点一记闪光
   // o.dim（skill-b2，换影用）：一路的暗影粒压暗到三成半（原来七成的浅紫一串亮点），落点不闪光
   W.shadowStep = function (x0, z0, x1, z1, hex, o) {
