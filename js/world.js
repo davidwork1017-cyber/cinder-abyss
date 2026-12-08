@@ -30604,7 +30604,7 @@
     d2bLin(0xffb24a, 0.75);
     for (let s2 = 0; s2 < nS; s2++) {
       const a = (s2 / nS) * TAU + m.t * 0.8;
-      mFlat(m.x + Math.sin(a) * rr, 0.075, m.z + Math.cos(a) * rr, a + Math.PI / 2, 0.06, seg);
+      mFlat(m.x + Math.sin(a) * rr, 0.075, m.z + Math.cos(a) * rr, a + Math.PI / 2, 0.09, seg); // 宽 0.09：1080p 下 4–5 像素
       vsNow(VSH.bar, _dc.r, _dc.g, _dc.b, 0.1, 0.4, 0);
     }
     v4Light(m.x, m.z, m.fxR * (0.55 + 0.55 * k), m.hex, 0.12 + 0.55 * k * k);
