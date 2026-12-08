@@ -11839,7 +11839,7 @@
   // =====================================================================
   // 被动全由 save.cls + save.level 推出来（G.CLASS_PASSIVES），存档不记；没有职业（测试 harness、bench）时所有开关都是关的，
   // 下面的钩子原样放行，Math.random 的调用次数、战斗指纹都不变。
-  // 存档只多一个键 save.ult（烬魄 0–100）：只在解锁了角色技的角色身上写，没有时从 0 开始；老代码读档时丢掉（无损可退）。
+  // 存档只多一个键 save.ult（烬魄 0–100）：只在解锁了角色技的角色身上、第一次攒到烬魄时才写（没有这个键 = 0，G.ultVal 照 0 算），老代码读档时丢掉（无损可退）。
   // 大招演出（js/ult.js 的 G.cutin）只管画面：定格期间主循环不推进模拟，所以三档设置的模拟结果完全一样。
   const CP = (P.cp = { has: {}, ult: null, cls: null });
   const ASH = (P.ash = { n: 0, t: 0 }); // 承灰：余火层数、离清空还有几秒
@@ -11854,7 +11854,6 @@
     CP.has = has;
     CP.ult = has.ult && G.ULT[cls] ? G.ULT[cls] : null;
     if (!has.ash) ASH.n = ASH.t = 0;
-    if (CP.ult && !(typeof G.save.ult === 'number')) G.save.ult = 0;
   };
   G.cpHas = (id) => !!CP.has[id];
 

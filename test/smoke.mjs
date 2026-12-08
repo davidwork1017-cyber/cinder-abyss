@@ -29469,7 +29469,7 @@ async function ultSteps() {
   };
   await fresh();
 
-  await step('职业被动·解锁与存档：没有职业的存档没有被动、量表和 ult 键，技能栏右边的圆钮不显示；烬卫 1 级只有承灰、4 级加破甲、9 级加焚心断（圆钮从「9 级」变成烬魄环）；存档里的 ult 只在 9 级以上留着（5 级的丢掉、12 级的原样，老存档没有这个键从 0 开始）；升到 4 / 9 级弹大字提示', async () => {
+  await step('职业被动·解锁与存档：没有职业的存档没有被动、量表和 ult 键，技能栏右边的圆钮不显示；烬卫 1 级只有承灰、4 级加破甲、9 级加焚心断（圆钮从「9 级」变成烬魄环）；存档里的 ult 只在 9 级以上留着（5 级的丢掉、12 级的原样，老存档没有这个键、按 0 算，攒到烬魄才写这个键）；升到 4 / 9 级弹大字提示', async () => {
     const r0 = await ev(() => { G.computeStats(); const st = G.ultState(); return { cls: G.save.cls || null, on: st.on, ashOn: st.ashOn, key: 'ult' in G.save, hud: document.getElementById('ult').classList.contains('on') }; });
     assert(!r0.cls && !r0.on && !r0.ashOn && !r0.key && !r0.hud, '没有职业的存档不该有职业被动 / 烬魄：' + JSON.stringify(r0));
     const lv = {};
@@ -29479,19 +29479,19 @@ async function ultSteps() {
         G.tick(1 / 60);
         G.ui.update();
         const st = G.ultState(), u = document.getElementById('ult');
-        return { ids: G.clsPassives('guard').map((p) => p.id).join(), on: st.on, ashOn: st.ashOn, ult: G.save.ult, hud: u.classList.contains('on'), locked: u.classList.contains('locked'), num: u.querySelector('.u-num').textContent };
+        return { ids: G.clsPassives('guard').map((p) => p.id).join(), on: st.on, ashOn: st.ashOn, ult: G.save.ult, v: G.ultVal(), hud: u.classList.contains('on'), locked: u.classList.contains('locked'), num: u.querySelector('.u-num').textContent };
       });
     }
     assert(lv[1].ids === 'ash' && !lv[1].on && lv[1].ashOn && lv[1].ult === undefined && lv[1].hud && lv[1].locked && lv[1].num === '9 级', '1 级烬卫：' + JSON.stringify(lv[1]));
     assert(lv[4].ids === 'ash,pierce' && !lv[4].on && lv[4].locked, '4 级烬卫：' + JSON.stringify(lv[4]));
-    assert(lv[9].ids === 'ash,pierce,ult' && lv[9].on && lv[9].ult === 0 && !lv[9].locked && lv[9].num === '0', '9 级烬卫：' + JSON.stringify(lv[9]));
+    assert(lv[9].ids === 'ash,pierce,ult' && lv[9].on && lv[9].ult === undefined && lv[9].v === 0 && !lv[9].locked && lv[9].num === '0', '9 级烬卫：' + JSON.stringify(lv[9]));
     await loadRaw(12, (raw) => { raw.ult = 73; });
     const keep = await ev(() => G.save.ult);
     await loadRaw(5, (raw) => { raw.ult = 73; });
     const drop = await ev(() => ({ key: 'ult' in G.save, json: JSON.stringify(G.save).indexOf('"ult"') >= 0 }));
     await loadRaw(12, (raw) => { delete raw.ult; });
-    const old = await ev(() => G.save.ult);
-    assert(keep === 73 && !drop.key && !drop.json && old === 0, '存档里的烬魄：12 级应留 73（' + keep + '）、5 级应丢掉（' + JSON.stringify(drop) + '）、老存档从 0 开始（' + old + '）');
+    const old = await ev(() => ('ult' in G.save ? 'key' : '') + G.ultVal());
+    assert(keep === 73 && !drop.key && !drop.json && old === '0', '存档里的烬魄：12 级应留 73（' + keep + '）、5 级应丢掉（' + JSON.stringify(drop) + '）、老存档没有这个键、按 0 算（' + old + '）');
     await loadRaw(3);
     const t4 = await ev(() => { G.gainXp(G.xpNeed(3) + 1); const b = document.getElementById('big-toast'); return { lv: G.save.level, txt: b ? b.textContent : '' }; });
     await loadRaw(8);
