@@ -518,7 +518,7 @@
       mine: { arm: 0.35, trig: 2.2, dur: 7, max: 3, expire: true },
       chain: { gap: 0.1, k: 0.25, cap: 0.5 },
       useMult: 1,
-      desc: '朝准星射一枚绊雷钉在地上，敌人走进 1.6 米就炸开（半径 2.4 米）。最多 3 枚，每枚存在 7 秒。',
+      desc: '朝准星射一枚绊雷钉在地上，敌人走进 2.2 米就炸开（半径 3.2 米）。最多 3 枚，每枚存在 7 秒。',
       alt: '射出 0.35 秒后才会触发。多出来的绊雷顶掉最早那枚。飞行途中不打怪。冷却 1 秒。拿枪时一枚的伤害按这把枪右键连射 0.8 秒算。',
     },
     // 烬甲（brace-buff，2026-11-29 用户：「硬接这个技能手感很差，重做下吧，改成减伤的 buff 吧，换个名字」；id 还是 brace，存档里的宝石照用）：
@@ -584,10 +584,11 @@
     },
     leyburst: {
       name: '地脉涌', icon: '涌', color: '#ffb07a', tags: ['weapon', 'spell', 'area'], kind: 'wstaff', weaponOnly: true, wtype: 'staff',
-      edmg: [48, 72], elem: 'fire', time: 0.55, mana: 12, cd: 6, radius: 5.2, ailment: 60, w: 1, kb: 1.4, poise: 22, move: 0.3,
+      // class-quickwins：range = 炸点离你最远多少米（准星更远时炸在 range 处，遇墙停在墙前）；原来脚下一圈 radius 5.2，现在准星处一圈 radius 4
+      edmg: [48, 72], elem: 'fire', time: 0.55, mana: 12, cd: 6, range: 8, radius: 4, ailment: 60, w: 1, kb: 1.4, poise: 22, move: 0.3,
       wt: { phases: [0.38], cancel: 0.55, dur: 0.7 },
       useMult: 1,
-      desc: '跺地震开一圈地脉冲击，属性取你加成最高的元素，大幅累积该元素异常值。不穿墙。',
+      desc: '杖尾杵地，在准星处（最远 8 米）震开一圈地脉冲击，属性取你加成最高的元素，大幅累积该元素异常值。不穿墙。',
     },
     arcvolley: {
       name: '秘弹连射', icon: '弹', color: '#c9b4ff', tags: ['weapon', 'spell', 'projectile'], kind: 'wwand', weaponOnly: true, wtype: 'wand',
@@ -638,11 +639,12 @@
     lendfire: {
       name: '借火', icon: '借', color: '#ffb347', tags: ['weapon', 'spell', 'fire', 'minion', 'area', 'duration'], kind: 'wlantern', weaponOnly: true, wtype: 'lantern', fixElem: true,
       edmg: [24, 36], elem: 'fire', time: 0.5, mana: 14, cd: 12, move: 0.4, w: 1, kb: 0.8, poise: 14,
-      buff: { dur: 12, lampR: 3, burn: 1.6, minionFire: 25 }, // class-d2b2 调整：15 → 25（提灯比魂幡 / 短杖弱太多，见下）
+      buff: { dur: 12, lampR: 3, burn: 1.6, minionFire: 25, selfFire: 20 }, // class-d2b2 调整：15 → 25（提灯比魂幡 / 短杖弱太多，见下）；
+      // class-quickwins：selfFire 借火期间你自己的火焰伤害 +20%（原来没有召唤物时借火几乎没用：一次只顶 0.2 秒普攻）
       boom: { r: 2.5, mult: 1 },
       wt: { phases: [0.3], cancel: 0.5, dur: 0.65 },
       useMult: 1,
-      desc: '借出灯里的火 12 秒：小灯半径 2 → 3 米、灼烧 ×1.6，召唤物每一击附带 25% 火焰伤害；结束时每盏小灯炸开。',
+      desc: '借出灯里的火 12 秒：你的火焰伤害 +20%，小灯半径 2 → 3 米、灼烧 ×1.6，召唤物每一击附带 25% 火焰伤害；结束时每盏小灯炸开。',
       alt: '没有召唤物也有用。小灯炸开的半径 2.5 米。再按一次从头计时。',
     },
 
@@ -3211,36 +3213,42 @@
   // 不限武器、不限技能、掉落权重不变（测试 harness、bench、旧代码写回的存档都走这条路，Math.random 的调用次数也不变）。
   // start：新角色的起手武器类型和起手技能；node：白送的起步天赋（不花天赋点），name 是这个职业给它起的名字；
   // tags：选择页上的玩法标签；line：一句话；skLine：起手技能一句话
+  // class-quickwins：play 怎么打（选择页每张卡都显示的一行）；diff 上手难度 1 易 / 2 中 / 3 难；rNote 按住 Alt 里讲 R 怎么来
   G.CLASS_IDS = ['guard', 'hunt', 'star', 'lamp', 'forge'];
   G.CLASSES = {
     guard: {
       name: '烬卫', color: '#e2705a', tags: ['近战'], weapons: ['blade', 'hammer', 'katana'],
       line: '心口的火烧得最旺，站在最前面，替后面的人挡住灰。',
       start: { type: 'blade', skill: 'rend' }, skLine: '交叉两刀，让敌人流血',
+      play: '贴身砍，冷却好了放范围技清一片。血厚，最好上手。', diff: 1, rNote: 'R 冷却好了就能放。',
       node: { id: 'sm0', name: '烬卫 · 不熄', note: '烬卫的起步天赋：最大生命更高。' },
     },
     hunt: {
       name: '夜猎', color: '#7ed67a', tags: ['近战', '远程'], weapons: ['daggers', 'huntbow', 'emberbow'],
       line: '灰把天遮住以后，在暗处和冰泥里追猎游魂，靠一双快手活下来。',
       start: { type: 'huntbow', skill: 'blade' }, skLine: '掷出旋转利刃，穿透 2 个敌人',
+      play: '双匕闪进闪出打暴击；拿弓就站远，攒满专注放 R。', diff: 3, rNote: '双匕的 R 走冷却；弓的 R 要先攒满专注（命中时上涨）。',
       node: { id: 'dm0', name: '夜猎 · 快手', note: '夜猎的起步天赋：出手更快。' },
     },
     star: {
       name: '引星人', color: '#6fb2ff', tags: ['法术', '远程'], weapons: ['staff', 'runebow', 'eagle'],
       line: '盯着天上的裂缝，借坠下来的星火烧敌人。',
       start: { type: 'staff', skill: 'ember' }, skLine: '掷出火团，命中后小范围爆炸',
+      play: '站远放法术，大冷却技砸一片。魔力要省着用。', diff: 2, rNote: '长杖的 R 走冷却；两把弓的 R 要先攒满专注（命中时上涨）。',
       node: { id: 'im0', name: '引星人 · 望天', note: '引星人的起步天赋：最大魔力更高。' },
     },
     lamp: {
       name: '掌灯人', color: '#4fe3c8', tags: ['召唤', '法术'], weapons: ['banner', 'wand', 'lantern'],
       line: '把自己的余烬分给倒下的骸骨，让它们站起来替你打。',
       start: { type: 'banner', skill: 'thrall' }, skLine: '召唤骸骨剑士替你打',
+      play: '召唤物顶在前面打，你在后面补伤害、给它们加成。', diff: 1, rNote: 'R 冷却好了就能放。',
       node: { id: 'mm0', name: '掌灯人 · 分烬', note: '掌灯人的起步天赋：召唤物伤害更高。' },
     },
     forge: {
       name: '炉匠', color: '#ffb35a', tags: ['枪械', '远程'], weapons: ['gatling', 'flamer', 'revolver'],
       line: '把首领剩下的火塞进枪膛，一发接一发地打出去。',
-      start: { type: 'gatling', skill: 'nails' }, skLine: '扇形打出 7 枚铁钉',
+      start: { type: 'gatling', skill: 'snare' }, skLine: '射一枚绊雷钉在地上，敌人走近就炸', // class-quickwins：散钉 → 绊雷（散钉开局比按住机炮少一半伤害；只管新角色）
+      play: '按住右键一直开火，热度满了按 R；绊雷铺在面前挡近身。', diff: 2, rNote: 'R 要先攒满热度（开火时上涨），满了才能放。',
       node: { id: 'sm0', name: '炉匠 · 铁膂', note: '炉匠的起步天赋：最大生命更高。' },
     },
   };
