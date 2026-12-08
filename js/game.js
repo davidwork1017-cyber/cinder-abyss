@@ -12187,6 +12187,7 @@
     const fresh = all.filter((id) => G.save.supports.indexOf(id) < 0);
     return fresh.length && Math.random() < preferNew ? G.pick(fresh) : G.pick(all);
   }
+  G.pickSupportGem = pickSupportGem; // 测试用
 
   G.dropLoot = function (e) {
     const save = G.save;
