@@ -3413,19 +3413,29 @@ async function mainBody() {
           const m0 = P.mana, fin0 = S.stats.finishers, h0 = tg.hp;
           const seq = [], clips = [];
           let last = null;
-          for (let i = 0; i < 300 && seq.length < sk.combo.length + 1; i++) {
-            T.aim(tg.x, tg.z);
-            G.input.mouse.b[2] = true;
-            G.tick(1 / 60);
-            const c = P.cast;
-            if (c && c.st && c !== last) { last = c; seq.push(c.step); clips.push(W.clipOf(P.ent)); }
+          // dagger-fx：每段画了哪个特效（快刺 daggerStab、交叉斩 daggerCross，不再借刃的枪芒 thrustFx）、特效里取没取 Math.random
+          const fxn = ['thrustFx', 'daggerStab', 'daggerCross'], fxo = {}, fxl = [];
+          let fxr = 0;
+          for (const n of fxn) {
+            fxo[n] = W[n];
+            if (typeof fxo[n] === 'function') W[n] = function () { const r0 = Math.random; Math.random = function () { fxr++; return r0.apply(this, arguments); }; try { fxl.push((P.cast && P.cast.st ? P.cast.step : '-') + ':' + n); return fxo[n].apply(this, arguments); } finally { Math.random = r0; } };
           }
+          try {
+            for (let i = 0; i < 300 && seq.length < sk.combo.length + 1; i++) {
+              T.aim(tg.x, tg.z);
+              G.input.mouse.b[2] = true;
+              G.tick(1 / 60);
+              const c = P.cast;
+              if (c && c.st && c !== last) { last = c; seq.push(c.step); clips.push(W.clipOf(P.ent)); }
+            }
+          } finally { for (const n of fxn) W[n] = fxo[n]; }
           G.input.mouse.b[2] = false;
           G.debug.step(1);
           out.melee[type] = {
             id: G.weaponBasic(), n: sk.combo.length, seq: seq.join(), clips: clips.join(), want: sk.combo.map((c) => c.clip).concat([sk.combo[0].clip]).join(),
             fin: S.stats.finishers - fin0, finW: sk.combo[sk.combo.length - 1].w, dmg: h0 - tg.hp, mana: +(m0 - P.mana).toFixed(3),
             weaponOnly: sk.weaponOnly && sk.basic && G.GEM_SKILLS.indexOf(id) < 0, tags: sk.tags.join(),
+            fx: fxl.join(' '), fxRand: fxr,
           };
         }
         // 施法 / 召唤：右键点几下，打中准星附近的靶子
@@ -3465,7 +3475,11 @@ async function mainBody() {
       assert(m.id === 'basic_' + k && m.n === want[k] && m.seq === seq, k + '：按住右键应一路打完 ' + want[k] + ' 段再从头来：' + JSON.stringify(m));
       assert(m.clips === m.want, k + '：每段的动作应和数据一致：' + JSON.stringify(m));
       assert(m.fin === 1 && m.finW === 2 && m.dmg > 0 && m.mana === 0 && m.weaponOnly && /attack/.test(m.tags) && /melee/.test(m.tags), k + '：终结 / 伤害 / 不耗魔力 / 不进宝石池：' + JSON.stringify(m));
+      assert(m.fxRand === 0, k + '：普攻的特效不该取 Math.random（画面随机数是 G.vr）：' + JSON.stringify(m));
     }
+    // dagger-fx：双匕的三下快刺各画一道 daggerStab（形状批里的细钢线 + 刺尖斜刀痕），第四下交叉斩画 daggerCross；刃的突刺照旧是 thrustFx
+    assert(/^0:daggerStab 1:daggerStab 2:daggerStab 3:daggerCross( 0:daggerStab)?$/.test(r.melee.daggers.fx), '双匕连刺每段的特效不对（快刺 daggerStab ×3、交叉斩 daggerCross）：' + JSON.stringify(r.melee.daggers));
+    assert(/2:thrustFx/.test(r.melee.blade.fx) && !/dagger/.test(r.melee.blade.fx), '刃的突刺应照旧画 thrustFx：' + JSON.stringify(r.melee.blade));
     for (const k of ['staff', 'wand', 'banner']) {
       const c = r.cast[k];
       const clip0 = { staff: 'b_staffA', wand: 'b_wandL', banner: 'b_point' }[k]; // 长杖 / 短杖有自己的出手动作，魂幡仍是朝前一点
