@@ -4785,6 +4785,7 @@
   // ============================================================
   const RENDER = { inv: renderInv, stash: renderStash, char: renderChar, skills: renderSkills, tree: renderTree, map: renderMap, help: renderHelp, trader: renderTrader }; // trader：异兆「拾烬客」，不在页签里
 
+  let openFresh = false, shutScroll = null; // 面板刚打开 / 关面板时记下的各列表滚动位置（pc-hitch，见 render）
   function scrollsNow() {
     const o = {};
     el.body.querySelectorAll('[data-scroll]').forEach((n) => {
@@ -4797,8 +4798,8 @@
     vdCache.clear(); // 装备 / 构筑可能刚变过，换装评估重新算
     // 重建 DOM 会丢滚动位置，先记下来。刚打开时用关面板那一刻记下的（pc-hitch）：关着的时候面板不重画，DOM 和滚动位置都没变，
     // 而这时去读 scrollTop 要先把上次的旧内容整个排一遍版（HUD 按钮开天赋 / 地图 / 帮助时多一次 5–20 ms 的强制排版）
-    const scrolls = ui.fresh && ui.shut ? ui.shut : scrollsNow();
-    ui.fresh = false;
+    const scrolls = openFresh && shutScroll ? shutScroll : scrollsNow();
+    openFresh = false;
     RENDER[ui.tab]();
     // 写回 scrollTop 会让新元素各触发一次 scroll 事件；记下写回的值，
     // 监听那边据此认出「这是恢复位置，不是玩家在滚」，不去收起选择器
@@ -6794,7 +6795,7 @@
     if (tab !== 'map') wmBgFree();
     ui.tab = tab;
     ui.isOpen = true;
-    if (!wasOpen) ui.fresh = true; // 这次 render 用关面板时记下的滚动位置
+    if (!wasOpen) openFresh = true; // 这次 render 用关面板时记下的滚动位置
     el.panel.classList.add('on');
     document.body.classList.add('panel-open');
     hideTip();
@@ -6815,7 +6816,7 @@
     ui.pop = null;
     ui.zcard = null;
     disarmReset();
-    ui.shut = scrollsNow(); // 关之前记下各列表的滚动位置（这时版面是排好的，读起来不花时间）；下次打开时 render 用它
+    shutScroll = scrollsNow(); // 关之前记下各列表的滚动位置；下次打开时 render 用它（关着的时候面板不重画，位置不会变）
     el.panel.classList.remove('on');
     el.confirm.classList.remove('on');
     document.body.classList.remove('panel-open');
