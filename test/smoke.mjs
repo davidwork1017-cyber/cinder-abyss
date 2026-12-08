@@ -33921,8 +33921,7 @@ async function titleSteps() {
         for (let i = 0; i < 30; i++) G.tick(1 / 60);
       });
       await until(() => G.ui.narr().kind === 'boss', null, 10000);
-      await narrShown();
-      await frames(30); // 首领条淡入（0.4 秒）
+      await narrShown(); // 只量位置（首领条淡入只改透明度）；不等帧：软件渲染的首领战一帧可能上百毫秒，等 30 帧卡片就放完了
       const a = await ev(() => {
         const ep = document.getElementById('boss-ep'), bar = document.querySelector('#boss-box .boss-bar'), n = document.getElementById('narr').getBoundingClientRect();
         const hit = document.elementFromPoint(n.left + n.width / 2, n.top + n.height / 2);
@@ -33934,9 +33933,10 @@ async function titleSteps() {
       assert(a.awake && a.v.id === 'b.golem' && JSON.stringify(a.v.lines) === JSON.stringify(['焦木村的炉火，全进了它肚子。', '']) && a.v.who === '熔渣巨像' && a.seen === 1, '首领醒来应放开场白、记进 seen：' + JSON.stringify(a));
       assert(a.ep === '吞炉的' && a.disp === 'block' && a.epTop >= a.barB && /has-ep/.test(a.cls) && !/mini/.test(a.cls), '名号应写在血条下面：' + JSON.stringify(a));
       assert(a.hit !== 'narr' && a.hit !== 'P' && a.hit !== 'B', '开场白不该接点击（打架时点画面是走路 / 施法）：' + JSON.stringify(a));
-      await page.waitForTimeout(1500);
+      // 打着的时候不收：卡片自己的计时往前走了，还在放、没有提前淡出（醒着的敌人里有首领）
+      await page.waitForTimeout(600);
       const b = await ev(() => ({ v: G.ui.narr(), awake: G.state.enemies.filter((e) => e.awake && !e.dead).length }));
-      assert(b.v.on && !b.v.out && b.v.id === 'b.golem' && b.awake >= 1, '打着的时候开场白不该收起：' + JSON.stringify(b));
+      assert(a.v.t < 3 && b.v.on && b.v.id === 'b.golem' && b.v.t > a.v.t && (!b.v.out || b.v.t >= b.v.dur - 0.05) && b.awake >= 1, '打着的时候开场白不该收起：' + JSON.stringify({ a: a.v, b }));
       // 同一次进区再醒一次（睡回去再醒）：不再放
       await until(() => !G.ui.narr().on, null, 8000);
       await ev(() => {

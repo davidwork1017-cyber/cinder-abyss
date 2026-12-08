@@ -2312,9 +2312,14 @@
     let areas = '';
     for (const z of G.ZONES) {
       const A = (G.OPEN_ZONES[z.id] && G.OPEN_ZONES[z.id].areas) || [{ name: z.name }];
-      let h = '';
-      A.forEach((a, i) => (h += row(G.seen('a.' + z.id + '.' + i), G.seen('a.' + z.id + '.' + i) ? a.name : '', [z.desc])));
-      areas += '<div class="lore-grp"><em>' + esc(z.name) + '</em>' + h + '</div>';
+      // 区域的一句话只写一次（在区域名后面，进过这一区的任何一片才写）；每片地图只写地名
+      let h = '', any = false;
+      A.forEach((a, i) => {
+        const ok = G.seen('a.' + z.id + '.' + i);
+        any = any || ok;
+        h += row(ok, ok ? a.name : '', []);
+      });
+      areas += '<div class="lore-grp"><em>' + esc(z.name) + (any ? '<span>' + esc(z.desc) + '</span>' : '') + '</em>' + h + '</div>';
     }
     let boss = '';
     for (const k in ST.boss) boss += row(G.seen('b.' + k), G.seen('b.' + k) ? G.TF('{name} · {ep}', { name: G.BOSSES[k].name, ep: ST.boss[k].ep }) : '', [ST.boss[k].line]);

@@ -5928,7 +5928,17 @@
   // 每区都用游魂（husk）的骨架：不扑人的那一个，躯体染成安静的浅色（略带这一区的色调，G.STORY.souls[区].tint），眼光收成暗暖色，
   // 胸口一点暖橙的小火（它留住的那点火星：加色贴片，很小，不发白），脚下一圈很淡的冷光（同拾烬客的灯光圈，不加真灯）。
   // 状态由 game.js 写在 state.soul 上（idle / talk / fade）：fade 时慢慢沉进地里、缩小，火星往上飘散。实体不进 state.enemies
-  const SOUL_K = 1.05, SOUL_EMBER = 0xff9a48;
+  const SOUL_K = 1.05, SOUL_EMBER = 0xe8642a, SOUL_EMBER_S = 0.24, SOUL_POOL = 2.6; // 火星偏深橙、很小：加色贴在浅灰身体上，亮了会被调色板映成一团奶黄
+  const _soulQ = { x: 0, y: 0, z: 0 };
+  const SOUL_VAL = 0.62; // 亮度：原模型亮度的 0.62（受光面落在角色的 55–75% 灰度带里；再亮，受光的手臂和头会落进调色板的奶黄档）
+  // 游魂骨架身体顶点色的平均值（每副骨架算一次，缓存在骨架上）
+  function soulMean(rig) {
+    if (rig._soulM !== undefined) return rig._soulM;
+    const C = rig.geoBody && rig.geoBody.attributes.color;
+    let r = 0, g = 0, b = 0, n = 0;
+    if (C) for (let i = 0, st = Math.max(1, Math.floor(C.count / 4000)); i < C.count; i += st) (r += C.getX(i)), (g += C.getY(i)), (b += C.getZ(i)), n++;
+    return (rig._soulM = n && r > 0 && g > 0 && b > 0 ? [r / n, g / n, b / n] : null);
+  }
   let soulH = null;
   W.soulMake = function (s) {
     W.soulClear();
@@ -5942,8 +5952,16 @@
     } finally {
       Math.random = mr;
     }
+    // 颜色：AI 游魂本来是浅沙色，再提亮会被区域的暖光烧成一片奶黄（拾烬客踩过）。改成在原色上乘一个偏冷、压暗的系数，
+    // 混进一点这一区的色调：读起来是一个安静的灰影，胸口那点暖火才显得出来
+    // 按模型顶点色的平均值算每个通道的系数：把浅沙色压成同亮度偏一点冷的灰（像素调色板会把奶黄 / 浅黄灰映成火色），再混 15% 这一区的色调
+    const m = soulMean(ent.rig);
     _c.set(S.tint || 0xc0c8d0);
-    ent.bodyMat.color.setRGB(0.55 + 0.45 * _c.r, 0.55 + 0.45 * _c.g, 0.55 + 0.45 * _c.b); // 游魂本来偏暗：提亮、去掉怒气的红
+    const tl = 0.2126 * _c.r + 0.7152 * _c.g + 0.0722 * _c.b || 1;
+    if (m) {
+      const L = (0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2]) * SOUL_VAL, mix = (cool, t) => cool * 0.85 + (t / tl) * 0.15;
+      ent.bodyMat.color.setRGB((L * mix(0.95, _c.r)) / m[0], (L * mix(1.0, _c.g)) / m[1], (L * mix(1.07, _c.b)) / m[2]);
+    }
     if (ent.glowMat) {
       ent.glowMat.emissive.copy(lin(0xffb070));
       ent.glowMat.emissiveIntensity = 0.55;
@@ -5952,13 +5970,19 @@
     ent.k = SOUL_K;
     ent.body.scale.setScalar(SOUL_K);
     W.setEnt(ent, s.x, s.z, s.face || 0);
+    // 胸口的火星：放在场景里，每帧摆到胸椎（spine_03）前面一点（游魂是佝偻着的，胸口不在固定高度）；没有这根关节的骨架挂在身体上
+    const rig = ent.rig, ji = rig.JI && rig.JI.spine_03;
+    if (ji !== undefined && !('soulChest' in rig.sockets)) rig.sockets.soulChest = { j: ji, x: 0, y: 0.02, z: 0.16 };
     const ember = new T.Sprite(spriteMat(SOUL_EMBER));
-    ember.position.set(0, 1.25, 0.16); // 胸口（body 的局部坐标，跟着缩放）
-    ember.scale.setScalar(0.34);
-    ent.body.add(ember);
-    const pool = new T.Mesh(gQuad(), encFlatMat('soulPool', glowTex(), 0x4a6a80, true));
+    ember.scale.setScalar(SOUL_EMBER_S);
+    if (rig.sockets.soulChest) scene.add(ember);
+    else {
+      ember.position.set(0, 1.25, 0.16);
+      ent.body.add(ember);
+    }
+    const pool = new T.Mesh(gQuad(), encFlatMat('soulPool', glowTex(), 0x2a3c4a, true));
     pool.position.set(s.x, 0.05, s.z);
-    pool.scale.set(3.2, 1, 3.2);
+    pool.scale.set(SOUL_POOL, 1, SOUL_POOL);
     pool.renderOrder = 2;
     scene.add(pool);
     soulH = { s, ent, ember, pool, t: 0, headY: ent.rig.height * SOUL_K + 0.35, tagAt: null, gone: false };
@@ -5969,6 +5993,7 @@
     if (!soulH) return;
     if (!soulH.ent.removed) W.removeEnt(soulH.ent);
     scene.remove(soulH.pool); // 几何体、材质都是缓存的，不释放
+    if (soulH.ember.parent === scene) scene.remove(soulH.ember);
     if (soulH.s) soulH.s.prop = null;
     soulH = null;
   };
@@ -5986,10 +6011,14 @@
         W.burst(s.x, 1.3, s.z, SOUL_EMBER, 8, 1.2, 0.9); // 火星往上散开（粒子少、小、暖橙）
       }
     }
-    H.ember.scale.setScalar(0.34 * f * (s.st === 'talk' ? 1.25 : 1) * k);
+    H.ember.scale.setScalar(SOUL_EMBER_S * f * (s.st === 'talk' ? 1.25 : 1) * k);
     ent.group.position.y = -0.9 * (1 - k);
     ent.body.scale.setScalar(SOUL_K * (0.7 + 0.3 * k));
-    H.pool.scale.set(3.2 * k, 1, 3.2 * k);
+    H.pool.scale.set(SOUL_POOL * k, 1, SOUL_POOL * k);
+    if (H.ember.parent === scene) {
+      const q = W.entSocket(ent, 'soulChest', _soulQ); // 姿势这一帧已经摆好（animEnt 在上面）
+      H.ember.position.set(q.x, q.y + 0.08 * k, q.z + 0.3 * k); // 往镜头那边挪一点（镜头朝 -z 往下看）：游魂佝偻着、背对镜头时火星也不被身体挡住
+    }
   }
   W.soulProp = () => soulH; // 测试用
 
