@@ -50,6 +50,8 @@ const browser = await webkit.launch({
   env: Object.assign({}, process.env, { CINDER_WEBKIT_BIN: webkit.executablePath(), CINDER_WEBKIT_STDERR: WK_LOG, WEBKIT_DEBUG: 'Process,MemoryPressure', WEBKIT_DEBUG_OUTPUT: 'stderr' }),
 });
 const ctx = await browser.newContext(Object.assign({}, dev));
+// 故事（story-pack：区域卡、首领开场白、拾烬客、安静的游魂）按真实时间弹卡、会接走 Esc / 回车：这里默认关（同 test/smoke.mjs）
+await ctx.addInitScript(() => { window.__noStory = true; });
 const page = await ctx.newPage();
 // 每 2 秒记一次 WebProcess 的 RSS（这个 node 底下最大的那个），崩了的时候报崩前最后一次和峰值
 const rssMon = { last: null, peak: 0, peakStep: '' };
@@ -76,6 +78,7 @@ watchCrash(page, '主页面');
   const nc = browser.newContext.bind(browser);
   browser.newContext = async (...a) => {
     const c = await nc(...a);
+    await c.addInitScript(() => { window.__noStory = true; }); // 故事默认关（同主页面）
     c.on('page', (p) => watchCrash(p, '这一步自己开的页面'));
     return c;
   };

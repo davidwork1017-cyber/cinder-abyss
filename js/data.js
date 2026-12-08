@@ -2833,18 +2833,68 @@
   G.QUEST_BOSS_LV = 3; // 首领等级 = 区域等级 + 3（enemies.js spawnZoneMobs）
   G.QUEST = [
     { id: 'ash_gate', kind: 'gate', zone: 'ash', l1: '沿路走到荒原尽头', l2: '首领在路的尽头', lore: '烧光了的荒地。', rw: { dust: 2, augment: 1 } },
-    { id: 'ash_boss', kind: 'boss', zone: 'ash', lore: '灰里的火，聚到了最凶的东西身上。', nar: ['巨像倒了，它攒的火落到你手里。', '灰是从底下来的，接着往下走。'] },
+    { id: 'ash_boss', kind: 'boss', zone: 'ash', lore: '灰里的火，聚到了最凶的东西身上。', nar: ['巨像倒了，吞下去的炉火散了一地。', '灰是从地底下冒上来的，接着往下走。'] },
     { id: 'frost_in', kind: 'in', zone: 'frost', lore: '冰下全是骨头。', rw: { dust: 1, regal: 1 } },
-    { id: 'frost_boss', kind: 'boss', zone: 'frost', lore: '打倒它们，把它们攒的火铸成你的兵器。', nar: ['冰里冻着的，全是被灰追上的人。', '再往下，是雷没停过的老遗迹。'] },
+    { id: 'frost_boss', kind: 'boss', zone: 'frost', lore: '打倒它们，把它们攒的火铸成你的兵器。', nar: ['网断了，冻在里面的魂一个个飘走了。', '再往下是老遗迹，那里的雷一直没停。'] },
     { id: 'storm_in', kind: 'in', zone: 'storm', lore: '老机关还在转，雷没停过。', rw: { dust: 1, regal: 1 } },
-    { id: 'storm_boss', kind: 'boss', zone: 'storm', lore: '熄烛者还在一盏一盏掐灭剩下的火。', nar: ['监察者守的那道门开了。', '门后的路一直往下，通到烬渊。'] },
+    { id: 'storm_boss', kind: 'boss', zone: 'storm', lore: '熄烛者还在一盏一盏掐灭剩下的火。', nar: ['监察者倒了，它守的那道门开了。', '门后的路一直往下，灰也越来越厚。'] },
     { id: 'abyss_in', kind: 'in', zone: 'abyss', lore: '灰烬从这里来。', rw: { dust: 1, regal: 1 } },
-    { id: 'abyss_boss', kind: 'boss', zone: 'abyss', lore: '裂口底下压着一颗烧着的星星。', nar: ['烬渊之主倒了，可灰还在往上冒。', '底下压着一颗烧着的星星，谁拖下来的？'] },
+    { id: 'abyss_boss', kind: 'boss', zone: 'abyss', lore: '裂口底下压着一颗烧着的星星。', nar: ['烬渊之主倒了，可灰还在往上冒。', '裂口底下压着一颗还在烧的星星。是谁拖下来的？'] },
     { id: 'rift_in', kind: 'in', zone: 'rift', l2: '烬渊深处后面还有一区', lore: '天裂了，星星往下掉。', rw: { dust: 1, regal: 1 } },
-    { id: 'rift_boss', kind: 'boss', zone: 'rift', l2: '打赢开启轮回层级 1', lore: '有东西把落下的星星往烬渊里拖。', nar: ['巨兽嘴里那颗星，灭了。', '可天上的裂口还在，星星还会落下来。'] },
-    { id: 'tier_one', kind: 'tier', l1: '进轮回层级 1', l2: '按 M，在地图上选层级 1', lore: '星星还会落下来，灰还会再冒出来。', rw: { alch: 2 }, nar: ['灰又冒上来了，比上回更厚。', '那就再走一遍。'] },
+    { id: 'rift_boss', kind: 'boss', zone: 'rift', l2: '打赢开启轮回层级 1', lore: '有东西把落下的星星往烬渊里拖。', nar: ['巨兽倒了，再没有谁往裂口里拖星星。', '可底下那颗还在烧。灰，就是它冒的烟。'] },
+    { id: 'tier_one', kind: 'tier', l1: '进轮回层级 1', l2: '按 M，在地图上选层级 1', lore: '星星还会落下来，灰还会再冒出来。', rw: { alch: 2 }, nar: ['天上又掉下来一颗星。', '灰比上回更厚了，再走一遍。'] },
   ];
   G.QUEST_N = G.QUEST.length;
+
+  // 故事（story-pack，设计稿 notes/design-progression §4「灰是星火的烟」）：区域卡、首领开场白和名号、拾烬客的话、安静的游魂。
+  // 都走 ui.js 的旁白卡队列（一次只放一张）；看过的记进 save.seen（G.see / G.seen，键见 G.STORY_KEYS），「见闻」页按它列。
+  // boss：首领醒来时放一句（ep 名号写在血条下面，一直显示）。trader：拾烬客醒来时说一句，greet 每区一句，after 该区首领第一次倒下以后的话（先放）。
+  // souls：每区第 2 片地图里一个不扑人的游魂（游魂的骨架，安静的配色，胸口一点火），F 听它说两句，给 rw 的通货（直接加，不取随机数），然后散去
+  G.STORY = {
+    boss: {
+      golem: { ep: '吞炉的', line: '焦木村的炉火，全进了它肚子。' },
+      weaver: { ep: '织魂的', line: '被冻住的魂，都让它织进了网里。' },
+      warden: { ep: '守门的', line: '门后就是往下的路，它一直守着。' },
+      lord: { ep: '坐在裂口上的', line: '底下那颗星的火，全喂了它。' },
+      behemoth: { ep: '拖星的', line: '星星落下来，它就叼进裂口。' },
+    },
+    trader: {
+      greet: {
+        ash: '活人？少见。灰里捡来的东西，随便看。',
+        frost: '冰底下的骨头我翻过不少，都是没跑过灰的人。',
+        storm: '这些老机关是谁造的，早没人记得了。',
+        abyss: '再往下我就不去了。底下太亮，亮得吓人。',
+        rift: '你也看见天上那道口子了？星星就是从那儿掉的。',
+      },
+      after: {
+        ash: '巨像吞的炉火散了？那我又有得捡了。',
+        frost: '网里那些魂飘走了，也不知道还能去哪儿。',
+        storm: '那道门啊，早些年有个提着灯的进去过，灯是灭的。',
+        abyss: '熄烛者跟我说过：火越旺，招来的灰越多。谁说得准呢。',
+        rift: '巨兽是死了，可天上还会掉星星。你那团火，藏好。',
+      },
+    },
+    souls: {
+      ash: { lines: ['我在这村里打了一辈子铁。', '炉子灭了那天，我就再没暖和过。'], rw: { dust: 3, augment: 1 }, tint: 0xd8b48c },
+      frost: { lines: ['我跑得不够快，灰在冰面上追上了我。', '湖底下那些，都是跟我一起跑的人。'], rw: { dust: 2, regal: 1 }, tint: 0xa8c8dc },
+      storm: { lines: ['这些机关是我们修的，修到了最后一天。', '这个给你，我用不上了。'], rw: { alch: 1, augment: 2 }, tint: 0xc4bce0 },
+      abyss: { lines: ['我心口还剩一点火，一直不敢让它灭。', '看见你，我就放心了。'], rw: { regal: 1, alch: 1 }, tint: 0xc8a8b4 },
+      rift: { lines: ['那颗星掉下来的时候，我就在这儿看着。', '真亮啊。亮到最后，只剩灰了。'], rw: { exalt: 1 }, tint: 0xa8d8c8 },
+    },
+    soulArea: 1, // 第几片地图（0 起）：每区中间那一片
+  };
+  // 看过的条目的键（save.seen 只认这些）：a.<区>.<片> 区域卡、b.<首领> 开场白、tg.<区> / ta.<区> 拾烬客、s.<区> 游魂
+  G.STORY_KEYS = (() => {
+    const out = [];
+    for (const z of G.ZONES) {
+      const n = G.AREA_N(z);
+      for (let i = 0; i < n; i++) out.push('a.' + z.id + '.' + i);
+    }
+    for (const k in G.STORY.boss) out.push('b.' + k);
+    for (const z of G.ZONES) out.push('tg.' + z.id, 'ta.' + z.id);
+    for (const z of G.ZONES) out.push('s.' + z.id);
+    return out;
+  })();
 
   // 每个轮回层级提高的怪物等级。五个区域是 1 / 5 / 9 / 13 / 17，每区 +4；
   // 取 20 让下一层从 21 接着往上走，不会比上一层的末区（17，首领 20）倒退：层级 n 覆盖 1+20n … 20+20n 级

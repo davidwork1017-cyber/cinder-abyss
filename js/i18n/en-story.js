@@ -24,6 +24,17 @@
     '跳过<kbd>Esc</kbd>': 'Skip<kbd>Esc</kbd>',
     '点击继续 · 按住跳过': 'Click to continue · Hold to skip',
     '点击继续 · 按住跳过@@touch': 'Tap to continue · Hold to skip',
+    // ---------- js/ui.js：故事卡和「见闻」页（story-pack） ----------
+    '「{line}」': '“{line}”',
+    '游魂留下的 · {list}': 'Left by a Lost Soul · {list}',
+    '见闻': 'Journal',
+    '" data-act="sub" data-sub="lore">见闻</button>': '" data-act="sub" data-sub="lore">Journal</button>',
+    '已见 {n} / {total}': 'Seen {n} / {total}',
+    '这个角色一路上看到、听到的': 'What this character has seen and heard',
+    '见闻：这个角色看过的旁白和听过的话': 'Journal: the narration and words this character has seen and heard',
+    '旁白': 'Narration',
+    '倾听': 'Listen',
+    '各地': 'Places',
     // ---------- js/ui.js：敌人的异常 / 抗性小签 ----------
     "爆燃": "Combust",
     "冰缓": "Chill",

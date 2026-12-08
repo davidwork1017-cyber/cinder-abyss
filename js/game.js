@@ -806,6 +806,13 @@
     const rq = isObj(raw.quest) ? raw.quest : {};
     s.quest = { n: Math.max(toInt(rq.n, 0, G.QUEST_N, 0), questDerive(s)), off: rq.off === true, told: {} };
     if (isObj(rq.told)) for (const q of G.QUEST) if (rq.told[q.id] === true) s.quest.told[q.id] = true;
+    // 见闻（story-pack）：看过的区域卡 / 首领开场白 / 拾烬客的话 / 游魂。只认 G.STORY_KEYS 里的键；一条都没有就不写这个键（老存档和新角色的 JSON 不变）
+    if (isObj(raw.seen)) {
+      const sn = {};
+      let any = false;
+      for (const k of G.STORY_KEYS) if (raw.seen[k] === 1) (sn[k] = 1), (any = true);
+      if (any) s.seen = sn;
+    }
     // 职业（class-d2）：只有认识的职业才读，没有职业的存档一个新键都不加（JSON 和职业之前一字不差）
     if (typeof raw.cls === 'string' && G.CLASSES[raw.cls]) sanitizeClass(s, raw);
     return s;
@@ -12540,7 +12547,10 @@
     if (bc) return G.openChest(bc);
     // 再没有宝箱：3.5 m 内能互动的异兆（缚匣、拾烬客、落烬的烬核；祈坛走近自动激活，不用 F）
     const en = G.encNearest && G.encNearest(3.5);
-    return en ? G.encUse(en) : false;
+    if (en) return G.encUse(en);
+    // 再没有：3.5 m 内安静的游魂（story-pack），听它说话
+    const so = G.soulNear && G.soulNear(3.5);
+    return so ? G.soulTalk(so) : false;
   };
 
   // F 现在按下去会做什么（先后同 main.js 的 press('KeyF')：处决 → 3.5 m 内的掉落 → 没打开的宝箱 → 能互动的异兆）。
@@ -12555,7 +12565,9 @@
     const list = state.zone.chests;
     if (list) for (const c of list) if (!c.open && dist(c.x, c.z, P.x, P.z) <= 3.5) return ft('chest', c);
     const en = G.encNearest && G.encNearest(3.5);
-    return en ? ft('enc', en) : null;
+    if (en) return ft('enc', en);
+    const so = G.soulNear && G.soulNear(3.5);
+    return so ? ft('soul', so) : null;
   };
 
   G.updateLoot = function (dt) {
@@ -13584,6 +13596,7 @@
       wake(enc) {
         enc.st = 'idle';
         G.world.encProp(enc);
+        if (G.ui && G.ui.traderWake) G.ui.traderWake(enc); // story-pack：拾烬客说一句（界面层，只排卡）
       },
       tick() {},
       use(enc) {
@@ -13868,6 +13881,98 @@
     }
   };
 
+  // =====================================================================
+  // 安静的游魂（story-pack M1）
+  // =====================================================================
+  // 每区第 G.STORY.soulArea 片地图里一个（这一片的开放式地图关掉、只有一片时放在那一片）：没听过（save.seen 没有 s.<区>）才出现，
+  // 任何层级都有，余烛殿里没有，自动测试默认没有（G.storyOn）。
+  // 不是敌人：不进 state.enemies / state.enc，不取 Math.random。站位按这一片已经建好的布局挑（见 soulSite），外观是画面层的事（world.js W.soulMake，
+  // 走到 G.ENC.lazy 以内才建）。F / 点它：听它说两句（旁白卡），通货直接加进 save.cur（不走掉落），然后散去（talk → fade → gone）
+  state.soul = null;
+  const SOUL = { r: 3.5, talk: 6, fade: 1.6, startGap: 24, encGap: 10 };
+  // 站位：死路旁支（openmap 的 spur）的房间芯优先，房间里怪群越少越好，离起点远一点；排除起点 / 首领场地 / 过道、
+  // 小首领的场子、异兆的点位、宝箱旁边、灼烧 / 薄冰之类的地面。都看这一片已经定下来的东西，同一片布局、同一组异兆总是同一个点
+  function soulSite(zone) {
+    const W = G.world, rooms = zone.rooms || [], o = zone.spec && zone.spec.open, st = zone.start, a = zone.arena;
+    let best = null, bs = -1e9;
+    for (const rm of rooms) {
+      const c = rm && rm.core;
+      if (!c || rm.kind === 'start' || rm.kind === 'arena' || rm.kind === 'link' || (a && rm.id === a.room)) continue;
+      if (!(W.sdAt(c.x, c.z) >= 2.5) || (W.hazardAt && W.hazardAt(c.x, c.z))) continue;
+      const ds = Math.hypot(c.x - st.x, c.z - st.z);
+      if (ds < SOUL.startGap || (a && Math.hypot(c.x - a.x, c.z - a.z) < (zone.bossR || 10) + 12)) continue;
+      if (o && o.minis && o.minis.some((m) => m.room === rm.id || Math.hypot(m.x - c.x, m.z - c.z) < m.r + 8)) continue;
+      if (state.enc.some((e) => e.site && (e.site.room === rm.id || Math.hypot(e.site.x - c.x, e.site.z - c.z) < SOUL.encGap))) continue;
+      if (zone.chests && zone.chests.some((k) => Math.hypot(k.x - c.x, k.z - c.z) < 4)) continue;
+      const spur = (rm.tags && rm.tags.indexOf('spur') >= 0) || rm.kind === 'side';
+      let packs = 0;
+      if (zone.packs) for (const p of zone.packs) if (p.room === rm.id) packs++;
+      const sc = (spur ? 100 : 0) - packs * 30 + Math.min(ds, 80) * 0.2 - rm.id * 0.001;
+      if (sc > bs) (bs = sc), (best = { x: c.x, z: c.z, room: rm.id });
+    }
+    return best;
+  }
+  // 进区时（异兆掷完之后）定下这一片有没有游魂、站在哪
+  function soulPlace() {
+    if (G.world.soulClear) G.world.soulClear();
+    state.soul = null;
+    const zone = state.zone;
+    if (!zone || state.pin || !G.storyOn()) return;
+    const zd = zone.def, n = G.areasOf(G.ZONES[state.zoneIdx]).length;
+    if ((zd.area | 0) !== Math.min(G.STORY.soulArea, n - 1)) return;
+    if (!G.STORY.souls[zd.id] || G.seen('s.' + zd.id)) return;
+    const site = soulSite(zone);
+    if (!site) return;
+    state.soul = { zone: zd.id, x: site.x, z: site.z, room: site.room, face: Math.atan2(zone.start.x - site.x, zone.start.z - site.z), st: 'idle', t: 0, live: false };
+  }
+  G.soulPlace = soulPlace; // 测试用：打开 G.storyOn 之后在这一片重新放
+  G.soulSite = () => (state.zone ? soulSite(state.zone) : null); // 测试用：这一片的游魂会站在哪（关着故事时也能问）
+  G.updateSoul = function (dt) {
+    const s = state.soul;
+    if (!s) return;
+    if (!s.live) {
+      if (dist(P.x, P.z, s.x, s.z) > G.ENC.lazy) return;
+      s.live = true;
+      if (G.world.soulMake) G.world.soulMake(s);
+    }
+    if (s.st === 'idle') return;
+    s.t += dt;
+    if (s.st === 'talk' && s.t >= SOUL.talk) (s.st = 'fade'), (s.t = 0);
+    else if (s.st === 'fade' && s.t >= SOUL.fade) {
+      s.st = 'gone';
+      if (G.world.soulClear) G.world.soulClear();
+      state.soul = null;
+    }
+  };
+  // F 指着它：活着、在 r 以内、还没听过
+  G.soulNear = function (r) {
+    const s = state.soul;
+    return s && s.live && s.st === 'idle' && !P.dead && dist(s.x, s.z, P.x, P.z) <= (r || SOUL.r) ? s : null;
+  };
+  // 点击（main.js）：鼠标落在它脚下 1.4 m 内（同异兆，往北挪 0.35 m）
+  G.soulAt = function (wx, wz) {
+    const s = state.soul;
+    return s && s.live && s.st === 'idle' && dist(wx, wz, s.x, s.z - 0.35) < 1.4 ? s : null;
+  };
+  G.soulTalk = function (s) {
+    if (!s || s.st !== 'idle' || !s.live || P.dead) return false;
+    if (dist(s.x, s.z, P.x, P.z) > 7) {
+      feedWarn(G.T('走近一点'), 'far', 900);
+      return false;
+    }
+    const S = G.STORY.souls[s.zone], save = G.save, got = {};
+    s.st = 'talk';
+    s.t = 0;
+    for (const id in S.rw) {
+      save.cur[id] = (save.cur[id] || 0) + S.rw[id];
+      got[id] = S.rw[id];
+    }
+    G.see('s.' + s.zone);
+    G.persist(); // 马上存：听过的不再出现，奖励不会再给一次
+    if (G.ui && G.ui.soulTalk) G.ui.soulTalk(s, got);
+    return true;
+  };
+
   // ---------- 拾烬客 ----------
   // 进店时掷一次货架：items 件当前物品等级的装备（部位优先补空着的或物品等级最低的，至少 1 件稀有）、1 颗技能宝石或辅助、
   // 层级 ≥ 2 有几率摆一件渊契（G.relicTraderPick，渊契分支合入后才有）
@@ -14071,6 +14176,7 @@
     pinClear();
     const level = G.pinLevel(tier);
     state.zone = W.buildZone(G.PINNACLE, level);
+    state.soul = null; // 余烛殿里没有安静的游魂（外观随 buildZone 清掉）
     if (W.setGloom) W.setGloom(null);
     state.tier = tier; // 掉落的层级判定按余烛殿的层级；state.zoneIdx 保持原值（G.ZONES 里没有余烛殿）
     const br = state.zone.feats.filter((f) => f.kind === 'brazier').sort((a, b) => a.i - b.i).map((f) => ({ x: f.x, z: f.z }));
@@ -14341,6 +14447,18 @@
     if (Q && G.QUEST.some((q) => q.id === id)) Q.told[id] = true;
   };
   G.questTold = (id) => !!(G.save.quest && G.save.quest.told[id]);
+  // 见闻（story-pack）：G.seen(key) 看过没有；G.see(key) 记下（第一次才建 save.seen，返回这次是不是新看到的）。存档由调用方定时机
+  const STORY_KEYSET = new Set(G.STORY_KEYS);
+  G.seen = (k) => !!(G.save.seen && G.save.seen[k] === 1);
+  G.see = (k) => {
+    if (!STORY_KEYSET.has(k) || G.seen(k)) return false;
+    if (!G.save.seen) G.save.seen = {};
+    G.save.seen[k] = 1;
+    return true;
+  };
+  // 故事（区域卡、首领开场白、拾烬客的话、安静的游魂）放不放：自动测试默认关（window.__noStory，见 test/smoke.mjs、test/webkit-smoke.mjs；
+  // 主线旁白卡另有 window.__noNarr），测故事的那几步再打开。关着时游魂也不出现、不记 save.seen
+  G.storyOn = () => !window.__noStory;
   // 下一步（0 起）；主线走完 = G.QUEST_N
   G.questStep = () => (G.save.quest ? G.save.quest.n : G.QUEST_N);
   // 第 1 步：在灰烬荒原走到首领场地门口（和「前方是首领竞技场」提示同一个判定）。只读，不分配
@@ -14492,6 +14610,7 @@
     const te = performance.now();
     G.rollEncounters(state.zone, tier); // 异兆：只选址（道具和怪都懒生成），刷完怪之后才掷，进区时的怪物列表不变
     state.zone.ms.enc = performance.now() - te;
+    soulPlace(); // 安静的游魂（story-pack）：异兆的点位定了以后再挑，不和它们挤
 
     G.computeStats();
     P.dead = false;

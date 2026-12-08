@@ -76,7 +76,7 @@ export const WALKED = {
     'UNIQUES.changming.mechAlt',
     // —— skills (train 2) ——
     // —— world (train 3) ——
-    'ZONES', 'OPEN_ZONES', 'MINI_BOSS', 'QUEST', 'PINNACLE', 'MOBS', 'BOSSES', 'SEAL_MODS', 'SEAL_TINT', 'SEAL', 'ENCOUNTERS', 'SHRINE_BUFFS', 'FRAGS', 'RELIC_ENC_NAME',
+    'ZONES', 'OPEN_ZONES', 'MINI_BOSS', 'QUEST', 'STORY', 'PINNACLE', 'MOBS', 'BOSSES', 'SEAL_MODS', 'SEAL_TINT', 'SEAL', 'ENCOUNTERS', 'SHRINE_BUFFS', 'FRAGS', 'RELIC_ENC_NAME',
     'SKILLS', 'VARIANTS', 'VARIANT_NAME', 'VARIANT_NAME.c', 'SUPPORTS', 'CLASSES', 'TAG_NAME', 'WTYPE_LABEL', 'wTypeLabel', 'NEED_NAME', 'GAUGE_NAME',
     'BLANK_GEM', // 无铭宝石 + buildTree（天赋盘的节点名都在这一节里）
   ],
