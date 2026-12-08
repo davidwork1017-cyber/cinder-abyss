@@ -390,6 +390,14 @@ export function checkMiniBase(bad) {
 // 正则拆成几段拼出来，这份文件自己的源码就不会被它匹配到。
 const SL = '/';
 const HOME_RX = new RegExp('(' + SL + 'ho' + 'me' + SL + '[^' + SL + '\\s"\'`]+' + SL + '|' + SL + 'da' + 'ta00' + SL + ')');
+// 公司内部标识（lock-registry，2026-12-08）：内部 npm 镜像的主机名曾写进 package-lock.json 的 resolved。主机、域名、npm scope、正文里都不许出现。
+// 前面必须是 base64 字母表以外的字符（. - @ : 空白 引号 等）或文件开头，这样内联在 js/assets 里的 base64 模型、贴图不会碰巧撞上；
+// 整个公司名不管前面是什么都算。不分大小写。同样拆开拼，这份文件自己不会被匹配到。
+const CORP_RX = new RegExp('(?:^|[^A-Za-z0-9+' + SL + '])(by' + 'ted)|(by' + 'te' + 'dance)', 'i');
+export function corpHit(txt) {
+  const m = CORP_RX.exec(txt);
+  return m ? m.index + m[0].length - (m[1] || m[2]).length : -1; // 命中词本身的位置（不算前面那个分隔字符）
+}
 export function checkRepoPrivacy(bad) {
   let files;
   try {
@@ -409,6 +417,8 @@ export function checkRepoPrivacy(bad) {
     const txt = st.isSymbolicLink() ? fs.readlinkSync(abs) : st.isFile() ? fs.readFileSync(abs).toString('latin1') : '';
     const m = HOME_RX.exec(txt);
     if (m) bad(f, '含机器上的绝对路径（第 ' + m.index + ' 个字节起），仓库里不许写家目录路径');
+    const c = corpHit(txt);
+    if (c >= 0) bad(f, '含公司内部主机名 / 标识（第 ' + c + ' 个字节起），公开仓库里不许出现（npm 依赖的 resolved 用 https://registry.npmjs.org/）');
   }
 }
 
