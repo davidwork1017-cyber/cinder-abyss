@@ -23,12 +23,24 @@
   // 时间轴（秒，真实时间）。完整：0.1 秒内定格、调暗；镜头切到主角（低机位 3/4 侧前方，慢慢推近）；印章落下；
   // 1.35 秒起拉回游戏视角，1.8 秒放开模拟。简短：只定格 0.45 秒、印章一闪，不切镜头
   const TL = {
+    // 有立绘：先是斜带 + 立绘 + 印章（底下压一层暗幕，挡住还在推近的 3D 镜头），斜带 0.86 秒起往右划走，露出 3D 主角的姿势
+    fullArt: { dur: 1.8, shot: [0.08, 1.35], back: [1.35, 1.72], band: [0.06, 0.22, 0.86, 1.02], seal: [0.18, 0.36, 0.84, 1.0], cover: [0.03, 0.14, 0.86, 1.04], hud: [0, 0.12, 1.45, 1.75], grade: [0, 0.14, 1.3, 1.7] },
     full: { dur: 1.8, shot: [0.08, 1.35], back: [1.35, 1.72], band: [0.1, 0.3, 1.18, 1.4], seal: [0.3, 0.5, 1.2, 1.4], hud: [0, 0.12, 1.45, 1.75], grade: [0, 0.14, 1.3, 1.7] },
     short: { dur: 0.45, band: [0, 0.08, 0.32, 0.45], seal: [0.02, 0.12, 0.34, 0.45], hud: [0, 0.06, 0.34, 0.45], grade: [0, 0.06, 0.3, 0.45] },
   };
   G.CUTIN_TL = TL; // 测试读总长
-  // 立绘（AI 2D 插画，用户的出图流程，到了再放进来）：职业 → 图片路径。没有时斜带右半边留空，露出 3D 主角
-  G.CUTIN_ART = {};
+  // 立绘（AI 2D 插画，用户的出图流程；来源记录在图旁边的 provenance.json）：职业 → 图片路径。
+  // 只在完整演出里用；没载好（第一次、或载失败）就照没有立绘放，不等它
+  G.CUTIN_ART = { guard: 'assets/ai/splash_ult_guard/ult-guard-04.webp' };
+  const artImg = {}; // 职业 → { img, ok }
+  function prime(cls) {
+    const src = G.CUTIN_ART[cls];
+    if (!src || artImg[cls]) return;
+    const a = (artImg[cls] = { img: new Image(), ok: false });
+    a.img.decoding = 'async';
+    a.img.src = src;
+    a.img.decode().then(() => { a.ok = true; }, () => {});
+  }
 
   const C = { on: false, mode: 'off', t: 0, cls: null, hex: '#e2705a', hx: 0, hz: 0, face: 0, el: null, parts: null, posed: false };
 
@@ -47,8 +59,8 @@
     el.id = 'cutin';
     el.setAttribute('aria-hidden', 'true');
     el.innerHTML =
-      '<div class="ci-grade"></div>' +
-      '<div class="ci-band"><i class="ci-edge ci-e1"></i><i class="ci-edge ci-e2"></i><i class="ci-streak"></i><div class="ci-art"></div></div>' +
+      '<div class="ci-grade"></div><div class="ci-cover"></div>' +
+      '<div class="ci-band"><i class="ci-edge ci-e1"></i><i class="ci-edge ci-e2"></i><i class="ci-streak"></i><div class="ci-figclip"><img class="ci-fig" alt=""></div></div>' +
       '<div class="ci-seal"><div class="ci-mark"><i></i><b class="ci-cls"></b></div><div class="ci-name"></div><div class="ci-sub"></div></div>' +
       '<div class="ci-skip"></div>';
     document.body.appendChild(el);
@@ -62,7 +74,8 @@
     C.parts = {
       grade: el.querySelector('.ci-grade'),
       band: el.querySelector('.ci-band'),
-      art: el.querySelector('.ci-art'),
+      cover: el.querySelector('.ci-cover'),
+      fig: el.querySelector('.ci-fig'),
       seal: el.querySelector('.ci-seal'),
       cls: el.querySelector('.ci-cls'),
       name: el.querySelector('.ci-name'),
@@ -73,7 +86,7 @@
   }
 
   function paint() {
-    const T = TL[C.mode], p = C.parts, t = C.t;
+    const T = C.tl, p = C.parts, t = C.t;
     const b = env(t, T.band), s = env(t, T.seal), h = env(t, T.hud), g = env(t, T.grade);
     // 斜带：从左边划进来，停住，往右边划出去
     const inF = t < T.band[1] ? ease(Math.min(1, Math.max(0, (t - T.band[0]) / (T.band[1] - T.band[0])))) : 1;
@@ -85,6 +98,7 @@
     p.seal.style.opacity = s.toFixed(3);
     p.seal.style.transform = 'translate(-50%, -50%) scale(' + (1.5 - 0.5 * sIn).toFixed(3) + ')';
     p.grade.style.opacity = (g * (C.mode === 'full' ? 1 : 0.6)).toFixed(3);
+    p.cover.style.opacity = T.cover ? env(t, T.cover).toFixed(3) : '0';
     document.documentElement.style.setProperty('--ci-hud', (1 - h).toFixed(3));
     p.skip.style.opacity = C.mode === 'full' ? (Math.min(1, t / 0.3) * (1 - env(t, [T.back[0], T.back[0] + 0.01, 9, 10]))).toFixed(3) : '0';
   }
@@ -114,6 +128,9 @@
     hold: () => C.on, // 定格：完整、简短都冻住模拟（关的时候根本不开）
     mode: () => C.mode,
     time: () => C.t,
+    art: () => !!(C.el && C.el.classList.contains('art')), // 这一次放的有没有立绘（测试 / 实验用）
+    prime,
+    artReady: (cls) => !!(artImg[cls] && artImg[cls].ok),
     // game.js 的 startUlt 调：cls 职业，u 这次焚心断的状态（只读位置 / 朝向）
     start(cls, u) {
       const mode = G.cutinMode();
@@ -137,10 +154,11 @@
       p.name.textContent = U.name || '';
       p.sub.textContent = G.T('角色技');
       p.skip.innerHTML = G.T('<kbd>空格</kbd>跳过');
-      const art = G.CUTIN_ART[cls];
-      p.art.style.backgroundImage = art ? 'url(' + art + ')' : '';
-      p.art.classList.toggle('has', !!art);
-      C.el.className = 'on ci-' + mode + (art ? ' art' : '');
+      prime(cls);
+      const a = mode === 'full' && artImg[cls] && artImg[cls].ok ? artImg[cls] : null;
+      C.tl = a ? TL.fullArt : TL[mode];
+      if (a && p.fig.src !== a.img.src) p.fig.src = a.img.src;
+      C.el.className = 'on ci-' + mode + (a ? ' art' : '');
       document.documentElement.classList.add('cutin-on');
       C.posed = false;
       if (mode === 'full' && W.play(P.ent, 'ult_pose', { hold: true })) C.posed = true;
@@ -151,7 +169,7 @@
     frame(raw) {
       if (!C.on) return;
       C.t += raw;
-      const T = TL[C.mode];
+      const T = C.tl;
       if (C.t >= T.dur) return end(false);
       const P = G.player;
       if (C.mode === 'full') {

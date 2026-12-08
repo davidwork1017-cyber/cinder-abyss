@@ -316,6 +316,7 @@ export function checkArt() {
     }
   }
   checkAiHero(budgets, bad);
+  checkAiSplash(bad);
   checkAiEnemies(budgets, bad);
   checkAiMobs(budgets, bad);
   checkPieces(bad);
@@ -410,6 +411,32 @@ export function checkRepoPrivacy(bad) {
     const m = HOME_RX.exec(txt);
     if (m) bad(f, '含机器上的绝对路径（第 ' + m.index + ' 个字节起），仓库里不许写家目录路径');
   }
+}
+
+// 角色技演出的立绘（AI 2D 插画，ult-slice）：assets/ai/splash_*/ 每个目录一张 WebP + provenance.json。sha256 / 字节数 / 尺寸和来源记录一致、
+// 不超过 300 KB、目录里不放概念图 / PNG / src；js/ult.js 的 G.CUTIN_ART 引用的文件都在
+function checkAiSplash(bad) {
+  const base = path.join(root, 'assets/ai');
+  for (const d of fs.readdirSync(base).filter((n) => n.startsWith('splash_'))) {
+    const dir = path.join(base, d), id = 'ai/' + d, pf = path.join(dir, 'provenance.json');
+    if (!fs.existsSync(pf)) { bad(id, '没有 provenance.json'); continue; }
+    const prov = JSON.parse(fs.readFileSync(pf, 'utf8'));
+    for (const n of fs.readdirSync(dir)) if (n !== 'provenance.json' && !/\.webp$/.test(n)) bad(id, '立绘目录只放 WebP 和来源记录：' + n);
+    const f = prov.file || {}, fp = path.join(dir, f.path || '');
+    if (!f.path || !fs.existsSync(fp)) { bad(id, '来源记录里的文件不在：' + f.path); continue; }
+    const buf = fs.readFileSync(fp);
+    if (crypto.createHash('sha256').update(buf).digest('hex') !== f.sha256 || buf.length !== f.bytes) bad(id, 'sha256 / 字节数和 provenance.json 不一致');
+    if (buf.length > 300 * 1024) bad(id, 'WebP ' + buf.length + ' 字节，超过 300 KB');
+    // VP8X 头：画布宽高（24 位，减 1）
+    if (buf.toString('ascii', 0, 4) !== 'RIFF' || buf.toString('ascii', 8, 12) !== 'WEBP' || buf.toString('ascii', 12, 16) !== 'VP8X') bad(id, '不是带透明通道的 WebP（VP8X）');
+    else {
+      const w = buf.readUIntLE(24, 3) + 1, h = buf.readUIntLE(27, 3) + 1;
+      if (!f.size || f.size[0] !== w || f.size[1] !== h) bad(id, '尺寸 ' + w + '×' + h + ' 和来源记录不一致');
+    }
+    for (const k of ['prompt_used', 'pipeline', 'licences', 'originality', 'resemblance_check']) if (!prov[k]) bad(id, '来源记录缺 ' + k);
+  }
+  const ult = fs.readFileSync(path.join(root, 'js/ult.js'), 'utf8');
+  for (const m of ult.matchAll(/'(assets\/ai\/splash_[^']+)'/g)) if (!fs.existsSync(path.join(root, m[1]))) bad('js/ult.js', 'G.CUTIN_ART 引用的文件不在：' + m[1]);
 }
 
 // AI 生成的主角（ai3d-hero）：assets/ai/hero/hero.glb（高 / 中）、hero_lo.glb（低）。和来源记录里的 sha256 一致；三角形在 hero 预算内，

@@ -29634,8 +29634,15 @@ async function ultSteps() {
     return '一个敌人 ' + r.dealt + ' / ' + r.tot + '（×' + r.k.toFixed(3) + '）；首领 ' + (r.bossK * 100).toFixed(1) + '%，剩 15% 时打到 ' + (r.boss2.k * 100).toFixed(1) + '%；终式返还 ' + r.fin.v + '；换区 90→' + r.carry;
   });
 
-  await step('焚心断·演出三档：关 / 完整 / 简短 / 关 各打一遍同一场（固定随机数），模拟推进 4 秒后的局面和取随机数次数逐位一样；完整定格约 1.8 秒（≤ 2.5）、简短 0.45 秒、关不定格；演出结束后镜头近裁剪面、朝向、HUD 都复原', async () => {
+  await step('焚心断·演出三档：关 / 完整 / 简短 / 关 各打一遍同一场（固定随机数），模拟推进 4 秒后的局面和取随机数次数逐位一样；完整定格约 1.8 秒（≤ 2.5）、简短 0.45 秒、关不定格；演出结束后镜头近裁剪面、朝向、HUD 都复原；立绘只在完整演出里出现', async () => {
     await loadRaw(12);
+    // 立绘先载好（游戏里是 HUD 上角色技解锁时预载）：完整演出应带立绘，简短不带
+    const art = await ev(async () => {
+      G.cutin.prime('guard');
+      for (let i = 0; i < 100 && !G.cutin.artReady('guard'); i++) await new Promise((r) => setTimeout(r, 50));
+      return G.cutin.artReady('guard');
+    });
+    assert(art, '立绘 ' + 'assets/ai/splash_ult_guard/ 没有载好');
     const out = [];
     for (const mode of ['off', 'full', 'short', 'off']) {
       out.push(await ev((mode) => {
@@ -29657,12 +29664,15 @@ async function ultSteps() {
           T.aim(P.x, P.z + 5);
           G.press('KeyV');
           const t0 = S.time;
-          let frozen = 0, maxCut = 0, n = 0;
+          let frozen = 0, maxCut = 0, n = 0, art = false;
           while (S.time - t0 < 4 && n++ < 1200) {
             const tb = S.time;
             G.tick(1 / 60);
             if (S.time === tb) frozen++;
-            if (G.cutin.on()) maxCut = Math.max(maxCut, G.cutin.time());
+            if (G.cutin.on()) {
+              maxCut = Math.max(maxCut, G.cutin.time());
+              art = art || G.cutin.art();
+            }
           }
           const f = (v) => (typeof v === 'number' ? (Number.isFinite(v) ? v.toFixed(4) : String(v)) : v === undefined || v === null ? '-' : String(v));
           const parts = ['P:' + [P.x, P.z, P.face, P.life, P.mana, G.save.ult].map(f).join(',')];
@@ -29671,7 +29681,7 @@ async function ultSteps() {
           let h = 2166136261;
           for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619);
           const q1 = W.camera.quaternion.toArray().map((v) => +v.toFixed(6)).join();
-          return { mode, hash: (h >>> 0).toString(16), calls, frozen, maxCut: +maxCut.toFixed(2), ults: S.stats.ults, near: W.camera.near, camOk: q0 === q1, html: document.documentElement.classList.contains('cutin-on'), layer: !!document.querySelector('#cutin.on') };
+          return { mode, art, hash: (h >>> 0).toString(16), calls, frozen, maxCut: +maxCut.toFixed(2), ults: S.stats.ults, near: W.camera.near, camOk: q0 === q1, html: document.documentElement.classList.contains('cutin-on'), layer: !!document.querySelector('#cutin.on') };
         } finally {
           Math.random = base;
         }
@@ -29684,6 +29694,7 @@ async function ultSteps() {
     const fs = short.frozen - a.frozen, ff = full.frozen - a.frozen;
     assert(fs >= 25 && fs <= 29 && ff >= 100 && ff <= 112 && full.maxCut <= 2.5 && short.maxCut <= 0.5 && a.maxCut === 0, '演出定格：简短约 27 帧、完整约 108 帧（≤ 2.5 秒）、关不定格：' + JSON.stringify(out));
     assert(out.every((o) => o.ults === 1 && o.near === 2 && o.camOk && !o.html && !o.layer), '演出结束后镜头和 HUD 复原、每档放了一次：' + JSON.stringify(out));
+    assert(full.art && !short.art && !a.art, '立绘只在完整演出里出现：' + JSON.stringify(out.map((o) => o.mode + ':' + o.art)));
     return '哈希 ' + a.hash + '（随机数 ' + a.calls + ' 次）；演出定格 简短 ' + fs + ' / 完整 ' + ff + ' 帧（顿帧 ' + a.frozen + '），最长 ' + full.maxCut + ' 秒';
   });
 

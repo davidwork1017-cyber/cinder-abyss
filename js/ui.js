@@ -386,6 +386,7 @@
     if (st.on !== h.on) {
       h.on = st.on;
       h.el.classList.toggle('locked', !st.on);
+      if (st.on && G.cutin) G.cutin.prime(cls); // 立绘先载好、解码好，第一次放就有
       if (!st.on) h.num.textContent = G.TF('{lv} 级', { lv: h.ulv });
     }
     if (st.on) {
