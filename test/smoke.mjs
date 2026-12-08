@@ -13238,7 +13238,7 @@ async function mainBody() {
         fxaa = luma('low', { fxaa: true });
         gF = W.gfxInfo();
       } finally {
-        W.vfAA({ smaa: false, fxaa: false });
+        W.vfAA({ smaa: false, fxaa: 'auto' }); // pc-ui：低档 FXAA 回到默认（桌面开、触屏关），不留成关
         W.setQuality(q0);
       }
       const m = new THREE.MeshBasicMaterial({ transparent: true, side: THREE.DoubleSide });
@@ -13366,7 +13366,8 @@ async function mainBody() {
     assert(r.qs.join() === 'high:post+bloom+mist,mid:post+bloom,low:direct', '画质档位不对：' + r.qs.join());
     // vf-ground：五个区都有地面覆盖层和贴花层；贴花层高 / 中档画、低档不画（低档的接触阴影 / 光池在地面顶点色里），抗锯齿按 QUALITY 的开关（SMAA / FXAA 默认关时都是 none）
     assert(r.layers.every((z) => z.endsWith(':layer+decals')), '有区域没有地面覆盖层或贴花层：' + r.layers.join(' '));
-    assert(r.aa.join() === 'high:none+decals,mid:none+decals,low:none', '贴花层 / 抗锯齿的画质档位不对：' + r.aa.join(' '));
+    // pc-ui：低档 FXAA 默认在桌面打开（测试页是桌面）：low:none → low:fxaa
+    assert(r.aa.join() === 'high:none+decals,mid:none+decals,low:fxaa', '贴花层 / 抗锯齿的画质档位不对：' + r.aa.join(' '));
     assert(r.bail.n === 1 && r.bail.idx > 6 && r.bail.zone === 'frost', '进区后马上换区：贴花层没有按新区填好（或旧区的留下来了）：' + JSON.stringify(r.bail));
     // 设置里的画质按钮（B4a：从地图页挪进设置）：点了立即生效并写进存档
     await openSettings();

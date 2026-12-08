@@ -47,6 +47,8 @@ html, body {
 #overlay { z-index: 1; pointer-events: none; }
 /* minimap-v2：小地图图标层（world.js 的 mmLayer 摆位置、定大小）；不接事件，按设备像素画、不平滑 */
 #mm-icons { position: fixed; z-index: 1; pointer-events: none; display: none; }
+/* 界面缩放（pc-ui，world.js 的 G.uiScaleApply）：body 整页放大 G.uiK 倍，3D 画布、叠加层、小地图图标层反向缩回去，按屏幕像素一比一画（不糊） */
+html.ui-k #gl, html.ui-k #overlay, html.ui-k #mm-icons { transform: scale(var(--ui-ik, 1)); transform-origin: 0 0; }
 
 button {
   font: inherit;

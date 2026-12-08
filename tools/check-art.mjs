@@ -224,7 +224,7 @@ export function checkArt() {
       if (ownTex) {
         const sz = bytes ? jpegSize(bytes) : null;
         if (!sz) bad(id, '反照率贴图应是 JPEG（' + (im.name || '?') + '）');
-        else if (Math.max(sz.w, sz.h) > alb.maxPx) bad(id, '反照率贴图 ' + sz.w + '×' + sz.h + '，边长上限 ' + alb.maxPx);
+        else if (Math.max(sz.w, sz.h) > (/_lo$/.test(id) && alb.lowMaxPx ? alb.lowMaxPx : alb.maxPx)) bad(id, '反照率贴图 ' + sz.w + '×' + sz.h + '，边长上限 ' + (/_lo$/.test(id) && alb.lowMaxPx ? alb.lowMaxPx : alb.maxPx) + (/_lo$/.test(id) ? '（低档减面版）' : ''));
         continue;
       }
       const ih = bytes ? crypto.createHash('sha256').update(bytes).digest('hex') : null;

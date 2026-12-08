@@ -3603,7 +3603,7 @@
     "seed": 543,
     "args": {
      "spec": "art/ai/boss/behemoth_a02.json",
-     "texpx": 512
+     "texpx": 1024
     },
     "provenance": "assets/ca/boss/behemoth.provenance.json"
    },
@@ -3625,7 +3625,7 @@
     "walk"
    ],
    "home": "rift",
-   "sha256": "2d60367f4a676c0953b3ec0e64131ebe8f65f9951557fb115dca8a7bd3fe6668"
+   "sha256": "8cfad044ed7d276ea3e98f96ed7c7b9ecb0be2a3df3a8f87bbbbf36d0e572336"
   },
   {
    "id": "ca/boss_behemoth_lo",
@@ -3723,7 +3723,7 @@
     "seed": 501,
     "args": {
      "spec": "art/ai/golem/a01.json",
-     "texpx": 512
+     "texpx": 1024
     },
     "provenance": "assets/ca/boss/golem.provenance.json"
    },
@@ -3743,7 +3743,7 @@
     "walk"
    ],
    "home": "ash",
-   "sha256": "99b162fb97b887fe388042c18624ec97952038f5032c86a79a4c9fb19ece6c6a"
+   "sha256": "c4720fcc9a96b30fa44cc62114e134692d00c6d1891b46b025ac7c95cf682946"
   },
   {
    "id": "ca/boss_golem_lo",
@@ -3971,7 +3971,7 @@
     "seed": 541,
     "args": {
      "spec": "art/ai/boss/warden_a01.json",
-     "texpx": 512
+     "texpx": 1024
     },
     "provenance": "assets/ca/boss/warden.provenance.json"
    },
@@ -3993,7 +3993,7 @@
     "walk"
    ],
    "home": "storm",
-   "sha256": "934238c5d8bb84126c39b4cb90d7f7edcc920b4672de170834255b3aba34f3b4"
+   "sha256": "31aa3ccf63c45f57ec6a7b1e8bd7f5f3d7a88f6f9f4311864f8c62e2e9c5f170"
   },
   {
    "id": "ca/boss_warden_lo",

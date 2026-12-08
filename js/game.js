@@ -13564,7 +13564,7 @@
           });
         }
         enc.wave++;
-        if (enc.wave > 1) W.text(P.x, P.z, G.TF('第 {n} 波', { n: enc.wave }), '#ff9a7a', 22, { kind: 'tag', y: 2.6 });
+        if (enc.wave > 1) W.text(P.x, P.z, G.TF('第 {n} 波', { n: enc.wave }), '#ff9a7a', 22, { kind: 'tag', plate: true, y: 2.6 });
       },
       end(enc, how) {
         const T = G.ENCOUNTERS.trial, s = enc.site;
