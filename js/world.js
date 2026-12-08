@@ -19553,10 +19553,11 @@
       return !!ok;
     });
   };
-  // 启动（main.js）：存档的职业有自己的模型时，和首个区域的素材包一起要它，最多等 maxMs，开场（W.heroBoot）等它有了结果再进区。
+  // 启动（main.js）：存档的职业有自己的模型时，和首个区域的素材包一起要它（返回「能不能用职业模型」的 Promise，不限时：
+  // 限时由 main.js 在 W.init 之后再起表，免得同步的初始化把等的时间吃光、包明明到了却走晚到那条路），开场（W.heroBoot）等它有了结果再进区。
   // 没有职业 / 烬卫的存档返回 null（启动顺序和原来一样）
   let heroBootP = null, heroStarted = false;
-  W.heroPreload = function (maxMs) {
+  W.heroPreload = function () {
     const c = heroCls();
     if (c === 'guard') return null;
     const t0 = performance.now();
@@ -19564,7 +19565,7 @@
       if (heroStat.preloadMs < 0) (heroStat.preloadMs = +(performance.now() - t0).toFixed(1)), (heroStat.preloadOk = ok);
       return ok;
     });
-    return Promise.race([heroBootP, new Promise((r) => setTimeout(() => r(false), maxMs || 2500))]);
+    return heroBootP;
   };
   // 开场、第一帧画出来以前（main.js 的 start）：包到了就把主角换成职业模型（这时还没画过一帧，看不到换的过程）；
   // 还没到（超时）就先用烬卫的模型进区，包晚到了再原地换（heroStat.late 记次数，测性能时报告冷启动走了几次这条路）
