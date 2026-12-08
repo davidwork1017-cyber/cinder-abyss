@@ -18,7 +18,7 @@
     '只要它不灭，倒下多少次都能重燃。': 'As long as it lives, you can rekindle however often you fall.',
     '灰里的火，聚到了最凶的东西身上。': 'The fire in the ash gathered in the fiercest creatures.',
     '它们各守一方，一个比一个难缠。': 'Each one holds its own land, each tougher than the last.',
-    '打倒它们，把它们攒的火铸成你的兵器。': 'Bring them down and forge the fire they hoarded into your weapons.',
+    '轮回里再遇上它们，它们的火才铸得成兵器。': 'Meet them again in the Cycles to forge their fire into weapons.',
     '先从灰烬荒原走起。': 'Start out in the Ashen Wastes.',
     '一路下到烬渊，看看灰是从哪儿来的。': 'Then go all the way down into the Abyss and find where the ash comes from.',
     '跳过<kbd>Esc</kbd>': 'Skip<kbd>Esc</kbd>',

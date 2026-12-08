@@ -12202,10 +12202,9 @@
     if (e.isBoss) {
       // 装备：保底 1 件稀有 + G.LOOT.boss.n 件至少魔法（loot-trim）
       const LB = G.LOOT.boss;
-      // prog-curve：有职业的角色第一次打倒区域首领——保底的那件稀有换成本职业的武器（首领物品等级），层级 0 另掉一把合用的烬铸（成色低）
+      // prog-curve：有职业的角色第一次打倒区域首领——保底的那件稀有换成本职业的武器（首领物品等级）
       const first = firstBossKill(e);
       G.spawnLoot('item', first ? G.rollItem(ilvl, 2, 'weapon', classWeaponBase()) : G.rollItem(ilvl, 2), x, z);
-      if (first && (state.tier || 0) === 0) firstForge(e, Math.max(1, (e.zone && e.zone.level) || ilvl - 3));
       for (let i = 0, n = sealCount(LB.n); i < n; i++) G.spawnLoot('item', G.rollItem(ilvl, Math.max(1, G.rollRarity(rm * LB.rar))), x, z);
       for (let i = 0, n = sealCount(4); i < n; i++) G.spawnLoot('cur', G.rollCurrency(), x, z);
       // 首领第一次倒下：另外保底升华石、乱流石各一颗
@@ -12252,27 +12251,6 @@
     const cls = G.save.cls, ws = G.BASES.weapon;
     const own = ws.filter((b) => G.WTYPE_CLS[b.type] === cls && G.baseDropW(b, cls) > 0);
     return ws.indexOf(G.weighted(own, (b) => G.baseDropW(b, cls)));
-  }
-  // 这个职业拿得动的烬铸：先看这个首领自己的（含 UNIQUE_ALT），没有合用的就从五个区域首领的烬铸里挑本职业的
-  function classUnique(kind) {
-    const cls = G.save.cls;
-    const fits = (id) => G.WTYPE_CLS[G.BASES.weapon[G.UNIQUES[id].base].type] === cls;
-    let ids = [G.UNIQUE_BY_BOSS[kind]].concat(G.UNIQUE_ALT[kind] || []).filter((id) => id && fits(id));
-    if (!ids.length) ids = G.UNIQUE_IDS.filter((id) => !G.UNIQUES[id].pin && fits(id));
-    return ids.length ? G.pick(ids) : null;
-  }
-  G.classUnique = classUnique; // 测试用
-  // 层级 0 的首杀烬铸（M3）：成色 0–0.35，物品等级 = 区域等级（比首领低 3 级）；不动保底计数（层级 1 起的掉落和以前一样）
-  G.FIRST_FORGE = { qHi: 0.35 };
-  function firstForge(e, ilvl) {
-    const id = classUnique(e.bossKind);
-    if (!id) return null;
-    const item = G.rollUnique(id, ilvl, undefined, G.FIRST_FORGE.qHi);
-    const loot = G.spawnLoot('item', item, e.x, e.z);
-    G.sfx('unique');
-    if (G.ui.bigToast) G.ui.bigToast(G.T('烬铸武器'), G.itemName(item), G.RARITY_COLOR[3], G.UNIQUES[id].mechName);
-    state.stats.uniqueDrops = (state.stats.uniqueDrops || 0) + 1;
-    return loot;
   }
   // 烬铸武器：五个首领都会掉（层级 1 起），各掉各的那一把；连续 pity 次没掉，下一次必掉（计数存档，掉了清零）
   function uniqueDrop(e, ilvl) {

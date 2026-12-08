@@ -1708,8 +1708,7 @@
     return (
       '<div class="sec-title sm codex-t">' + G.T('烬铸图鉴') + '<span class="sec-note">' + G.TF('已拾到 {n} / {total}', { n: nFound, total: G.UNIQUE_IDS.length }) + '</span></div>' +
       '<div class="codex">' + rows +
-      '<div class="cx-note">' + G.TF('层级 1 约 {a}%、层级 2 起约 {b}%，最晚第 {k} 次必掉', { a: Math.round(G.UNIQUE_DROP.chance[1] * 100), b: Math.round(G.UNIQUE_DROP.chance[2] * 100), k: pity + 1 }) + '</div>' +
-      '<div class="cx-note">' + G.T('层级 0 第一次打倒每个区域首领：必掉一把本职业能用的烬铸，完美度较低') + '</div></div>' + // prog-curve（M3）
+      '<div class="cx-note">' + G.TF('层级 1 约 {a}%、层级 2 起约 {b}%，最晚第 {k} 次必掉', { a: Math.round(G.UNIQUE_DROP.chance[1] * 100), b: Math.round(G.UNIQUE_DROP.chance[2] * 100), k: pity + 1 }) + '</div></div>' +
       relicCodexHtml()
     );
   }
