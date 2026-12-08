@@ -34750,7 +34750,8 @@
     fogMin = fmin;
     W.setGloom(gloomP);
   };
-  W.gloomInfo = () => ({ near: scene.fog.near, far: scene.fog.far, lamp: lamp.distance, tag: gloomP ? gloomP.tag : 0 });
+  // 雾是区域的状态：首领取景（pc-ui，BF）往后拉镜头时雾跟着挪了 bfD 米，这里报不含取景的值
+  W.gloomInfo = () => ({ near: scene.fog.near - (gloomP ? 0 : bfD), far: scene.fog.far - (gloomP ? 0 : bfD), lamp: lamp.distance, tag: gloomP ? gloomP.tag : 0 });
 
   // ---------- 每帧更新 ----------
   function spawnAmbient(fx) {
