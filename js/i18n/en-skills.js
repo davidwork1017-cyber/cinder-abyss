@@ -710,7 +710,7 @@
     "和化元不叠：已经转成火的算在这 40% 里。爆燃、尸爆这类异常打死的不炸；余烬炸死的也不再炸，余烬不累积异常。每秒最多炸 6 次。再按一次从头计时。": "Doesn’t stack with Elemental Shift: damage already turned to Fire counts toward the 40%. Kills by ailments like Combust or Corpse Burst don’t burst, nor do kills by the embers, and embers build no ailments. At most 6 bursts a second. Casting again restarts the timer.",
     "跳射": "Vault Shot",
     "跃@@icon": "VS",
-    "往后跳 4 米，落地前朝准星连射 3 箭（各 ×0.75）。起跳的 0.2 秒无敌。": "Leaps 4m back and fires 3 arrows at the crosshair before landing (×0.75 each). Invulnerable for 0.2s on take-off.",
+    "往后跳 4 米，落地前朝准星连射 3 箭（各 ×0.9，贯穿 1 个敌人）。起跳的 0.2 秒无敌。": "Leaps 4m back and fires 3 arrows at the crosshair before landing (×0.9 each, piercing 1 enemy). Invulnerable for 0.2s on take-off.",
     "撞墙或到场地边就停。冷却 1.5 秒。": "Stops at walls and arena edges. 1.5s cooldown.",
     "回锋斩": "Return Cut",
     "回@@icon": "RC",

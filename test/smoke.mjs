@@ -30456,7 +30456,7 @@ async function classSteps() {
   await step('职业·新角色改选（class-quickwins）：新建带 10 级以前的一次免费改选；9 级改成引星人——机炮进背包、补发 1 级长杖和掷焰、绊雷还学着（变灰）、起步天赋换成引星人的、掉落挑引星人能用的；10 级起不能改；老角色的 clsRe 不限等级、不补发', async () => {
     const r = await ev(() => {
       const KEY = 'cinder-abyss-save-v1', out = {};
-      const load = (s) => { localStorage.clear(); localStorage.setItem(KEY, JSON.stringify(s)); G.loadSave(); };
+      const load = (s) => { localStorage.clear(); localStorage.setItem(KEY, JSON.stringify(s)); G.loadSave(); G.holdSave(false); };
       const typ = (w) => (w ? G.BASES.weapon[w.baseIdx].type : null);
       // 新建的炉匠：起手绊雷（Q3）、带 10 级以前的改选
       load(G.newClassSave('forge'));

@@ -302,7 +302,7 @@
       name: '旋风斩', icon: '旋', color: '#e8c9a0', tags: ['attack', 'melee', 'area', 'phys'], kind: 'spin',
       // 持续施放：按住时原地旋转，每 time 秒（受出手速度影响）对身边一圈造成一次伤害、扣一次魔力。
       // radius 半径；move 旋转中的移动速度倍率；kb 击退（顺着旋转方向带一下，不把敌人推出圈外）；stop 每跳的顿帧毫秒数
-      wm: 0.8, time: 0.3, mana: 2, cd: 0, radius: 3.0, move: 0.6, w: 0, kb: 0.18, poise: 6, stop: 12,
+      wm: 0.95, time: 0.3, mana: 2, cd: 0, radius: 3.0, move: 0.6, // class-quickwins Q7：wm 0.8 → 0.95 w: 0, kb: 0.18, poise: 6, stop: 12,
       desc: '按住旋转，斩击身边一圈敌人，每下耗少量魔力。松手、翻滚或施放别的技能即停。', alt: '旋转时可以慢慢走动。',
     },
     shadestep: {
@@ -367,7 +367,7 @@
     //   每跳最多伤到离洞心最近的 cap 个（怪聚成一团时不再每只都吃满；渊口不封顶）。持续类法术：回响镶不上
     blackhole: {
       name: '黑洞', icon: '洞', color: '#ff6ad2', tags: ['spell', 'area', 'chaos', 'duration'], kind: 'hole', noSup: ['echo'],
-      dmg: { chaos: [3.9, 5.8] }, chaosEarly: true, time: 0.5, mana: 20, cd: 6, range: 14,
+      dmg: { chaos: [4.9, 7.3] }, chaosEarly: true, time: 0.5, mana: 20, cd: 6, range: 14, // class-quickwins Q7：3.9–5.8 → 4.9–7.3（+25%）
       radius: 3.2, pullR: 1.35, dur: 6, tick: 0.5, pull: 4.5, bossPull: 0.5, core: 0.7,
       w: 0, kb: 0, poise: 2, useMult: 12, cap: 13,
       desc: '在准星处撕开黑洞 6 秒，把周围敌人拽向中心并持续造成混沌伤害，每跳最多伤到最近的 13 个敌人。越轻拽得越狠，首领几乎拽不动。',
@@ -419,7 +419,7 @@
     //   max：同时最多几场（第 3 场顶掉最老的那场剩下的冰凌）；绵延、储能、节流叠在一起时才会有两场，绵延不加这个上限
     icefall: {
       name: '坠凌', icon: '凌', color: '#bfe6ff', tags: ['spell', 'area', 'cold', 'duration'], kind: 'rain', noSup: ['echo'],
-      dmg: { cold: [5.6, 8.4] }, time: 0.55, mana: 27, cd: 6, range: 14, radius: 3.4, dur: 6, tick: 0.4, hitR: 1.2, fall: 0.24, delay: 0.2, max: 2,
+      dmg: { cold: [6.4, 9.7] }, time: 0.55, mana: 24, cd: 6, range: 14, radius: 3.4, // class-quickwins Q7：5.6–8.4 → 6.4–9.7（+15%），魔力 27 → 24 dur: 6, tick: 0.4, hitR: 1.2, fall: 0.24, delay: 0.2, max: 2,
       scatter: [1, 3], ailment: 40, w: 0, kb: 0.15, poise: 4, useMult: 11.25, // useMult：秒伤实验（固定种子、宝石 20 级）单体平均 7.5–7.8 根（10 根时），按根数折算
       desc: '在准星处落下 6 秒冰凌，共 15 根，优先砸向敌人，大幅累积冰霜异常值。', alt: '每根打中落点 1.2 米内的敌人。冷却 6 秒，正好接上下一场。绵延延长时间，多落几根。回响镶不上。首领不会被冻结。',
     },
@@ -450,7 +450,7 @@
     // 放血：身前 arc° 的交叉两刀（一次结算），bleed：让敌人流血，4 秒内再受到这一击物理伤害的 bleed%（规则见 G.BLEED）
     rend: {
       name: '放血', icon: '血', color: '#c8564c', tags: ['attack', 'melee', 'area', 'phys'], kind: 'melee',
-      wm: 0.9, time: 0.55, mana: 7, cd: 0, bleed: 80, w: 0, kb: 0.4, poise: 12, stop: 40,
+      wm: 1.4, time: 0.55, mana: 7, cd: 0, bleed: 80, // class-quickwins Q7：wm 0.9 → 1.4（同装备单体 0.69 → 约 0.85 倍最强，进规则 (a)） w: 0, kb: 0.4, poise: 12, stop: 40,
       st: { shape: 'arc', range: 2.8, arc: 140, mult: 1, dir: 1, cross: true, w: 0, stop: 40, kb: 0.4, poise: 12 },
       desc: '交叉两刀砍向身前，让敌人流血：4 秒内再受到这一击物理伤害的 80%。',
       alt: '每个敌人最多 6 层流血，满了顶掉最弱的一层。流血不算命中，不触发感电电弧、汲生、震慑。物理伤害不受抗性影响。',
@@ -499,7 +499,7 @@
       // heavy：这一发的倍率（× 每份）；push：后坐力把你往后推的距离（米，dur 秒推完，撞墙即停，不出首领场地）
       push: { d: 3.5, dur: 0.22 },
       // blast（imbue 批，用户：「反冲弹能不能命中就炸」）：命中处炸开，半径 r、k 份这一发的伤害（物理），把四周的敌人往外推 kb；一次出手只炸一次
-      blast: { r: 2.5, k: 0.6, kb: 2.2, poise: 12 },
+      blast: { r: 3.5, k: 1.3, kb: 2.2, poise: 12 }, // class-quickwins Q7：r 2.5 → 3.5、k 0.6 → 1.3（左轮打怪群 0.68 → 约 0.9 倍）
       useMult: 1.8,
       desc: '打出一发重弹（×1.8，强力击退、大量削架势），后坐力把你往后推 3.5 米。冷却 3 秒。',
       alt: '伤害按手里枪的右键开火折算，保持物理。往后推遇墙就停，不会推出首领场地，途中不无敌。',
@@ -557,11 +557,11 @@
     // 跳射：往后跳 leap.d 米（leap.dur 秒跳完，起跳 leap.iframe 秒无敌，撞墙 / 场地边就停），落地前朝准星连射 n 箭（各 wm 倍，at 是各箭出手的时刻）
     leapshot: {
       name: '跳射', icon: '跃', color: '#a8d890', tags: ['attack', 'projectile', 'phys', 'movement'], kind: 'leap', clsOnly: true, bclip: 'throw',
-      wm: 0.75, time: 0.45, mana: 8, cd: 1.5, speed: 32, projR: 0.24, range: 20, w: 0, kb: 0.4, poise: 8,
+      wm: 0.9, pierce: 1, time: 0.45, mana: 8, cd: 1.5, speed: 32, projR: 0.24, range: 20, // class-quickwins Q7：wm 0.75 → 0.9、每箭贯穿 1 个（打怪群 0.47 → 约 0.6 倍） w: 0, kb: 0.4, poise: 8,
       leap: { d: 4, dur: 0.34, iframe: 0.2 },
       arrows: { n: 3, at: [0.08, 0.17, 0.26], fan: 0 },
       useMult: 3,
-      desc: '往后跳 4 米，落地前朝准星连射 3 箭（各 ×0.75）。起跳的 0.2 秒无敌。',
+      desc: '往后跳 4 米，落地前朝准星连射 3 箭（各 ×0.9，贯穿 1 个敌人）。起跳的 0.2 秒无敌。',
       alt: '撞墙或到场地边就停。冷却 1.5 秒。',
     },
 
@@ -584,8 +584,9 @@
     },
     leyburst: {
       name: '地脉涌', icon: '涌', color: '#ffb07a', tags: ['weapon', 'spell', 'area'], kind: 'wstaff', weaponOnly: true, wtype: 'staff',
-      // class-quickwins：range = 炸点离你最远多少米（准星更远时炸在 range 处，遇墙停在墙前）；原来脚下一圈 radius 5.2，现在准星处一圈 radius 4
-      edmg: [48, 72], elem: 'fire', time: 0.55, mana: 12, cd: 6, range: 8, radius: 4, ailment: 60, w: 1, kb: 1.4, poise: 22, move: 0.3,
+      // class-quickwins：range = 炸点离你最远多少米（准星更远时炸在 range 处，遇墙停在墙前）；原来脚下一圈 radius 5.2，现在准星处一圈 radius 4。
+      // edmg 48–72 → 53–79（+10%）：单体一次约 2 秒普攻（评审的目标 ≥ 2 秒，留一点余量）
+      edmg: [53, 79], elem: 'fire', time: 0.55, mana: 12, cd: 6, range: 8, radius: 4, ailment: 60, w: 1, kb: 1.4, poise: 22, move: 0.3,
       wt: { phases: [0.38], cancel: 0.55, dur: 0.7 },
       useMult: 1,
       desc: '杖尾杵地，在准星处（最远 8 米）震开一圈地脉冲击，属性取你加成最高的元素，大幅累积该元素异常值。不穿墙。',
@@ -1440,12 +1441,12 @@
       a: {
         name: '散羽', pack: '打一群；单体只中一两支',
         desc: '改成朝身前扇面撒出 7 支箭（各 ×0.75）。', alt: '扇面 30°，6 米外的单个敌人大约中 3 支。',
-        set: { mech: 'fan', wm: 0.75, arrows: { n: 7, at: [0.14], fan: 30 }, useMult: 3 },
+        set: { mech: 'fan', wm: 0.75, pierce: 0, arrows: { n: 7, at: [0.14], fan: 30 }, useMult: 3 },
       },
       b: {
         name: '钉影', pack: '单体；控住一个',
         desc: '只射一支重箭（×2.4），把目标钉住 1 秒（精英减半，首领不受影响），专注 +25。', alt: '钉住不算冻结，首领照常动。',
-        set: { mech: 'pin', wm: 2.4, arrows: { n: 1, at: [0.15], fan: 0 }, pin: { t: 1, elite: 0.5 }, focus: 25, useMult: 1 },
+        set: { mech: 'pin', wm: 2.4, pierce: 0, arrows: { n: 1, at: [0.15], fan: 0 }, pin: { t: 1, elite: 0.5 }, focus: 25, useMult: 1 },
       },
     },
   };
