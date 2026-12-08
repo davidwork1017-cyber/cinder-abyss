@@ -6352,7 +6352,8 @@
     return true;
   }
   // 这张卡还要不要放：主线卡看 quest.told；区域卡、拾烬客的话看 save.seen（游魂说话之前已经记过，开场白每次进区都放）
-  const narrStale = (it) => it.epoch !== G.saveEpoch || (it.kind === 'nar' ? G.questTold(it.id) : (it.kind === 'area' || it.kind === 'trader') && G.seen(it.id));
+  // 故事卡（区域卡、开场白、拾烬客、游魂）在故事关掉以后也算过期：排上之后才关的（测试页先载入、install 才关故事）不放
+  const narrStale = (it) => it.epoch !== G.saveEpoch || (it.kind === 'nar' ? G.questTold(it.id) : !G.storyOn() || ((it.kind === 'area' || it.kind === 'trader') && G.seen(it.id)));
   // 区域卡：第一次进这一片（HUD 发现换了区时调）。余烛殿、关掉故事时不放
   function narrArea(st) {
     if (!G.storyOn() || st.pin || !st.zone) return;

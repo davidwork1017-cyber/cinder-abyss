@@ -13930,6 +13930,12 @@
   G.updateSoul = function (dt) {
     const s = state.soul;
     if (!s) return;
+    if (!G.storyOn()) {
+      // 放下之后故事才关掉（测试页先载入、install 才关）：收走
+      if (G.world.soulClear) G.world.soulClear();
+      state.soul = null;
+      return;
+    }
     if (!s.live) {
       if (dist(P.x, P.z, s.x, s.z) > G.ENC.lazy) return;
       s.live = true;
