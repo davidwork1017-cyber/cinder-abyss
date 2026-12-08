@@ -302,7 +302,7 @@
       name: '旋风斩', icon: '旋', color: '#e8c9a0', tags: ['attack', 'melee', 'area', 'phys'], kind: 'spin',
       // 持续施放：按住时原地旋转，每 time 秒（受出手速度影响）对身边一圈造成一次伤害、扣一次魔力。
       // radius 半径；move 旋转中的移动速度倍率；kb 击退（顺着旋转方向带一下，不把敌人推出圈外）；stop 每跳的顿帧毫秒数
-      wm: 0.95, time: 0.3, mana: 2, cd: 0, radius: 3.0, move: 0.6, // class-quickwins Q7：wm 0.8 → 0.95 w: 0, kb: 0.18, poise: 6, stop: 12,
+      wm: 0.95, time: 0.3, mana: 2, cd: 0, radius: 3.0, move: 0.6, w: 0, kb: 0.18, poise: 6, stop: 12, // class-quickwins Q7：wm 0.8 → 0.95
       desc: '按住旋转，斩击身边一圈敌人，每下耗少量魔力。松手、翻滚或施放别的技能即停。', alt: '旋转时可以慢慢走动。',
     },
     shadestep: {
@@ -419,7 +419,7 @@
     //   max：同时最多几场（第 3 场顶掉最老的那场剩下的冰凌）；绵延、储能、节流叠在一起时才会有两场，绵延不加这个上限
     icefall: {
       name: '坠凌', icon: '凌', color: '#bfe6ff', tags: ['spell', 'area', 'cold', 'duration'], kind: 'rain', noSup: ['echo'],
-      dmg: { cold: [6.4, 9.7] }, time: 0.55, mana: 24, cd: 6, range: 14, radius: 3.4, // class-quickwins Q7：5.6–8.4 → 6.4–9.7（+15%），魔力 27 → 24 dur: 6, tick: 0.4, hitR: 1.2, fall: 0.24, delay: 0.2, max: 2,
+      dmg: { cold: [6.4, 9.7] }, time: 0.55, mana: 24, cd: 6, range: 14, radius: 3.4, dur: 6, tick: 0.4, hitR: 1.2, fall: 0.24, delay: 0.2, max: 2, // class-quickwins Q7：5.6–8.4 → 6.4–9.7（+15%），魔力 27 → 24
       scatter: [1, 3], ailment: 40, w: 0, kb: 0.15, poise: 4, useMult: 11.25, // useMult：秒伤实验（固定种子、宝石 20 级）单体平均 7.5–7.8 根（10 根时），按根数折算
       desc: '在准星处落下 6 秒冰凌，共 15 根，优先砸向敌人，大幅累积冰霜异常值。', alt: '每根打中落点 1.2 米内的敌人。冷却 6 秒，正好接上下一场。绵延延长时间，多落几根。回响镶不上。首领不会被冻结。',
     },
@@ -450,7 +450,7 @@
     // 放血：身前 arc° 的交叉两刀（一次结算），bleed：让敌人流血，4 秒内再受到这一击物理伤害的 bleed%（规则见 G.BLEED）
     rend: {
       name: '放血', icon: '血', color: '#c8564c', tags: ['attack', 'melee', 'area', 'phys'], kind: 'melee',
-      wm: 1.4, time: 0.55, mana: 7, cd: 0, bleed: 80, // class-quickwins Q7：wm 0.9 → 1.4（同装备单体 0.69 → 约 0.85 倍最强，进规则 (a)） w: 0, kb: 0.4, poise: 12, stop: 40,
+      wm: 1.4, time: 0.55, mana: 7, cd: 0, bleed: 80, w: 0, kb: 0.4, poise: 12, stop: 40, // class-quickwins Q7：wm 0.9 → 1.4（同装备单体 0.69 → 约 0.85 倍最强，进规则 (a)）
       st: { shape: 'arc', range: 2.8, arc: 140, mult: 1, dir: 1, cross: true, w: 0, stop: 40, kb: 0.4, poise: 12 },
       desc: '交叉两刀砍向身前，让敌人流血：4 秒内再受到这一击物理伤害的 80%。',
       alt: '每个敌人最多 6 层流血，满了顶掉最弱的一层。流血不算命中，不触发感电电弧、汲生、震慑。物理伤害不受抗性影响。',
@@ -557,7 +557,7 @@
     // 跳射：往后跳 leap.d 米（leap.dur 秒跳完，起跳 leap.iframe 秒无敌，撞墙 / 场地边就停），落地前朝准星连射 n 箭（各 wm 倍，at 是各箭出手的时刻）
     leapshot: {
       name: '跳射', icon: '跃', color: '#a8d890', tags: ['attack', 'projectile', 'phys', 'movement'], kind: 'leap', clsOnly: true, bclip: 'throw',
-      wm: 0.9, pierce: 1, time: 0.45, mana: 8, cd: 1.5, speed: 32, projR: 0.24, range: 20, // class-quickwins Q7：wm 0.75 → 0.9、每箭贯穿 1 个（打怪群 0.47 → 约 0.6 倍） w: 0, kb: 0.4, poise: 8,
+      wm: 0.9, pierce: 1, time: 0.45, mana: 8, cd: 1.5, speed: 32, projR: 0.24, range: 20, w: 0, kb: 0.4, poise: 8, // class-quickwins Q7：wm 0.75 → 0.9、每箭贯穿 1 个（打怪群 0.47 → 约 0.6 倍）
       leap: { d: 4, dur: 0.34, iframe: 0.2 },
       arrows: { n: 3, at: [0.08, 0.17, 0.26], fan: 0 },
       useMult: 3,
