@@ -1106,6 +1106,7 @@ const FUNC_BLOCKS = [
       await labSteps(); // 设置 → 实验：像素画面 / 开放式荒原（style-pixel / map-open）
       await itemLevelSteps(); // 装备等级（item-level）
       await langSteps(); // 界面语言（lang-en 第 1 列火车，docs/i18n.md）
+      await gateSteps(); // 编译闸（pc-hitch）：模拟并行编译扩展，打一仗查跟玩法有关的 draw 从没等过、区域外观跳过有上限
     },
   },
 ];
@@ -29772,6 +29773,118 @@ async function labSteps() {
     assert(s4.loaded.px && s4.loaded.map && s4.pxJs && s4.mapJs && s4.gpx && s4.pxr === 'function' && s4.open && s4.lab === null && !s4.note && s4.optsCanon === s0.optsCanon && s4.gopts === s0.gopts && s4.slot === s0.slot, '改回默认再载入后应和改之前一样（两个脚本都加载、设置一字不差）：' + JSON.stringify({ s0: s0.optsCanon, s4: s4.optsCanon }));
     await closeLab();
     return '默认（像素开、开放式荒原开）→ 两个都关（存这台设备、提示重新载入）→ 载入后两个脚本都不加载 → 改回默认 → 载入后和改之前一样，存档 / 全局设置不变';
+  });
+}
+
+// 编译闸（pc-hitch，js/world.js installCompileGate）：软件渲染的 Chrome 没有 KHR_parallel_shader_compile，编译闸不装。
+// 这里用 sessionStorage 的 cinder-test-fakeext（毫秒）在页面脚本之前装一个模拟的扩展：每个程序 link 之后过这么久才算编完，
+// 刷新进游戏，按 PC 上的路子走一遍（进区 → 打几群怪、捡掉落 → 进首领区 → 打首领），最后关掉模拟、刷新回来
+async function gateSteps() {
+  const FAKE_MS = 120;
+  await step('编译闸（模拟并行编译 ' + FAKE_MS + ' ms）：进区、打怪、进首领区打首领，角色 / 预警圈 / 弹道 / 掉落的 draw 一次都不等编译，区域外观跳过不超过 250 ms', async () => {
+    await page.addInitScript(() => {
+      let ms = 0;
+      try {
+        ms = +sessionStorage.getItem('cinder-test-fakeext') || 0;
+      } catch (e) {}
+      if (!ms) return;
+      const t0 = new WeakMap();
+      for (const C of [window.WebGL2RenderingContext, window.WebGLRenderingContext]) {
+        if (!C) continue;
+        const pr = C.prototype, ge = pr.getExtension, gse = pr.getSupportedExtensions, link = pr.linkProgram, gpp = pr.getProgramParameter;
+        pr.getExtension = function (n) {
+          if (n === 'KHR_parallel_shader_compile') return ge.call(this, n) || { COMPLETION_STATUS_KHR: 0x91b1, maxShaderCompilerThreadsKHR() {} };
+          return ge.apply(this, arguments);
+        };
+        pr.getSupportedExtensions = function () {
+          const l = gse.call(this) || [];
+          return l.includes('KHR_parallel_shader_compile') ? l : l.concat('KHR_parallel_shader_compile');
+        };
+        pr.linkProgram = function (p) {
+          t0.set(p, performance.now());
+          return link.call(this, p);
+        };
+        pr.getProgramParameter = function (p, pn) {
+          if (pn === 0x91b1) return performance.now() - (t0.get(p) || 0) >= ms;
+          return gpp.apply(this, arguments);
+        };
+      }
+    });
+    await ev((ms) => sessionStorage.setItem('cinder-test-fakeext', String(ms)), FAKE_MS);
+    let r;
+    try {
+      await page.reload({ timeout: 90000 });
+      await install();
+      r = await page.evaluate(async () => {
+        const W = G.world, P = G.player, inp = G.input;
+        const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
+        const settle = async () => {
+          const t = performance.now();
+          while (W.assetsPending() && performance.now() - t < 60000) await sleep(100);
+          await sleep(500);
+        };
+        const on = W.compileGate().on;
+        G.debug.god(true);
+        const fight = async (ms) => {
+          let near = null, nd = 1e9;
+          for (const e of G.state.enemies) {
+            if (e.dead) continue;
+            const d = Math.hypot(e.x - P.x, e.z - P.z);
+            if (d < nd) (nd = d), (near = e);
+          }
+          if (near) inp.aim = { x: near.x, z: near.z };
+          for (let t = 0; t < ms; t += 400) {
+            inp.mouse.b[(t / 400) % 2 ? 2 : 0] = true;
+            for (const s of [2, 3, 4]) G.pressSlot(s, false);
+            await sleep(400);
+            inp.mouse.b[0] = inp.mouse.b[2] = false;
+          }
+          inp.aim = null;
+          G.debug.killAll();
+          await sleep(1200); // 死亡特效、掉落落地
+        };
+        const zi = G.ZONES.findIndex((z) => z.id === 'ash');
+        await settle();
+        const ph = {};
+        W.compileGate(true);
+        G.enterZone(zi, 0, null, 0);
+        await settle();
+        ph.enter = W.compileGate(true);
+        const packs = W.openLazy && W.openLazy.packs ? W.openLazy.packs.slice(0, 3) : [];
+        for (const pk of packs) {
+          T.tp(pk.x + 4, pk.z + 4);
+          await sleep(1200);
+          await fight(1600);
+        }
+        ph.packs = Object.assign(W.compileGate(true), { n: packs.length });
+        G.enterZone(zi, 0, 'resume', 'boss');
+        await settle();
+        ph.bossEntry = W.compileGate(true);
+        G.debug.tpBoss();
+        await sleep(800);
+        await fight(4800);
+        ph.boss = W.compileGate(true);
+        G.debug.god(false);
+        return { on, ph };
+      });
+    } finally {
+      await ev(() => sessionStorage.removeItem('cinder-test-fakeext')).catch(() => {});
+      await page.reload({ timeout: 90000 });
+      await install();
+    }
+    const off = await ev(() => G.world.compileGate().on);
+    const crit = ['ent', 'tele', 'proj', 'loot'];
+    const bad = [];
+    for (const [k, g] of Object.entries(r.ph)) {
+      for (const c of crit) if (g.wait[c]) bad.push(k + ' ' + c + ' 等了 ' + g.wait[c] + ' 次');
+      if (g.maxMs > 250) bad.push(k + ' 区域外观连续跳过 ' + g.maxMs + ' ms');
+    }
+    assert(r.on && !off, '模拟扩展时编译闸应装上、关掉模拟后不装：' + JSON.stringify({ on: r.on, off }));
+    assert(r.ph.packs.n > 0, '应找到开放地图的怪群：' + JSON.stringify(r.ph.packs));
+    assert(bad.length === 0, bad.join('；') + '：' + JSON.stringify(r.ph));
+    return Object.entries(r.ph)
+      .map(([k, g]) => k + ' 跳过 ' + g.skip + '（' + g.skipObj + ' 个物体，最长 ' + g.maxRun + ' 帧 / ' + g.maxMs + ' ms，到顶 ' + g.capped + '）其他等 ' + (g.wait.other || 0))
+      .join('；');
   });
 }
 

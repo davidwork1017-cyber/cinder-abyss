@@ -45,7 +45,8 @@ three 加载后、游戏脚本之前，入口里改了几处默认行为（源�
 
 - **为什么**：有并行编译（`KHR_parallel_shader_compile`，PC 上的 Chrome / ANGLE 和 Safari 都有）时，r186 第一次画一个程序会同步查链接结果（`getUniforms()` → `getProgramParameter` / `getProgramInfoLog`），主线程等到驱动编完。PC（D3D11）上一个程序 50–160 ms，进首领区、第一次看见某种东西时卡的就是这个。
 - **怎么做**：
-  - 包一层 `renderer.renderBufferDirect`：主场景里的一次 draw，材质还没有程序（`properties.get(mat).currentProgram` 是 `undefined`），或者程序还没编完（`isReady()` 为假），就先不画。没有程序的物体记下来，这一帧画完后用 `renderer.compile` 把程序发出去。
+  - 包一层 `renderer.renderBufferDirect`，只管区域的外观（`zoneGroup` 底下，`userData.gate = 'zone'`）：材质还没有程序（`properties.get(mat).currentProgram` 是 `undefined`），或者程序还没编完（`isReady()` 为假），就先不画。没有程序的物体记下来，这一帧画完后用 `renderer.compile` 把程序发出去。一个物体最多晚 250 ms，过了照原样当场等。
+  - 跟玩法有关的从不跳过：角色、预警圈、弹道、掉落物（`userData.gate` 是 `ent` / `tele` / `proj` / `loot`），以及别的一切没标 `zone` 的。它们万一没编完，照原来那样当场等，次数记在 `W.compileGate().wait`。func「编译闸」一步用模拟的扩展查：打完一仗这些 draw 一次都没等过，区域外观连续跳过的帧数和时长都有上限。
   - 依赖的约定：`renderObject` 每次都经过渲染器实例上的 `renderBufferDirect`；阴影 pass 调它时 `scene` 传 `null`（不拦）。
   - `compile(root, camera, scene)` 的 `root` 不是真物体，只用到它的 `traverse` / `traverseVisible`（灯光从第三个参数 `scene` 取）。
 - **没有扩展时**（软件渲染的 Chrome，也就是 devbox 上的测试和 bench）不装，渲染和原来一样。

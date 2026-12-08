@@ -12215,6 +12215,7 @@
     zoneTex = Object.create(null);
     zoneRetier = [];
     zoneGroup = new T.Group();
+    zoneGroup.userData.gate = 'zone'; // 编译闸：区域的地形、布景、环境特效可以晚几帧出现（见 installCompileGate）
     scene.add(zoneGroup);
     const hd = gfxReady(gx);
     const tx = hd ? null : groundTextures(def, st);
@@ -13986,6 +13987,7 @@
   const VAR_GLOW = { emberbow: [0x3fa8ff, 1.35], lanternP: [0xffa040, 1.5], lantern: [0xffa040, 1.5], lanternT3: [0xff5a24, 1.45] }; // 提灯的火苗（class-d2b1）
   function newEnt(kind, rig, tintHex, elemHex, glowI) {
     const group = new T.Group();
+    group.userData.gate = 'ent'; // 编译闸：角色（玩家、敌人、首领、召唤物）不跳过
     const body = new T.Group();
     group.add(body);
     scene.add(group);
@@ -24770,6 +24772,7 @@
       u.eb = _c.b;
     }
     grp.scale.setScalar(0.01);
+    grp.userData.gate = 'loot'; // 编译闸：掉落物不跳过（见 installCompileGate）
     scene.add(grp);
     lootObjs.push(grp);
     return grp;
@@ -25492,6 +25495,7 @@
       transparent: true, depthWrite: false, side: T.DoubleSide,
     });
     const mesh = new T.Mesh(gQuad(), mat);
+    mesh.userData.gate = 'tele'; // 编译闸：预警圈不跳过
     mesh.position.set(spec.x, 0.08, spec.z);
     mesh.scale.set(hx, 1, hz);
     if (rect || arc) mesh.rotation.y = spec.ang; // 长轴 = 局部 +z = (sin ang, cos ang)
@@ -27701,6 +27705,7 @@
     mesh.count = 0;
     mesh.visible = false;
     mesh.renderOrder = order || 0;
+    mesh.userData.gate = 'proj'; // 编译闸：弹道不跳过
     scene.add(mesh);
     const p = { mesh, n: 0, cap, fx: fxa };
     PF[name] = p;
@@ -35750,11 +35755,19 @@
   // ---------- 编译闸（pc-hitch） ----------
   // 有并行编译（KHR_parallel_shader_compile：PC 上的 Chrome / ANGLE、Safari 都有；软件渲染的 Chrome 没有）时，第一次画一个还没编完的着色器程序，
   // three 在 draw 之前同步查链接结果（getProgramParameter / getUniforms），主线程一直等驱动编完。PC（D3D11）实测一个程序 50–160 ms：
-  // 进首领区、第一次看见某种怪 / 贴花 / 特效时的那一下卡顿就是它。
-  // 这里包一层 renderer.renderBufferDirect：主场景里的一次 draw，材质还没有程序就先不画、记下来，这一帧画完以后把程序发出去编（compile，不等结果）；
-  // 程序还没编完（isReady() 为假）也先不画，编完的那一帧起照常画。新东西最多晚几帧出现，整帧不再卡住。
+  // 进首领区、第一次看见某种东西时的那一下卡顿就是它。
+  // 这里包一层 renderer.renderBufferDirect，只管区域的外观（zoneGroup 底下：地形、布景、水面、环境特效，userData.gate = 'zone'）：
+  // 材质还没有程序，或程序还没编完（isReady() 为假），这一次先不画；没有程序的记下来，这一帧画完以后把程序发出去编（compile，不等结果）。
+  // 一个物体最多这样晚 GATE_MAX_MS 毫秒，过了就照原样同步等（不会一直看不见）。
+  // 跟玩法有关的东西从不跳过：角色（玩家、敌人、首领、召唤物 'ent'）、预警圈 'tele'、弹道 'proj'、掉落物 'loot'，以及别的一切没标 'zone' 的。
+  // 它们万一还没编完，照原来那样当场等（宁可卡一下，也不能看不见预警）；这些材质启动和进区时都预热过，正常不会走到这一步，W.compileGate() 里 wait 记着次数。
   // 阴影（scene 传 null）和后期的全屏 pass（别的场景）不拦。没有并行编译时不装，画法和原来一模一样（devbox 的测试、bench 走这条）
-  const gate = { on: false, bypass: false, skipped: 0, compiled: 0, pend: new Set(), list: [] };
+  const GATE_MAX_MS = 250;
+  const gate = { on: false, bypass: false, compiled: 0, pend: new Set(), list: [], run: new WeakMap(), skip: 0, skipObj: 0, maxRun: 0, maxMs: 0, capped: 0, wait: Object.create(null) };
+  function gateTag(obj) {
+    for (let o = obj; o; o = o.parent) if (o.userData.gate) return o.userData.gate;
+    return 'other';
+  }
   function installCompileGate() {
     if (!renderer.extensions.has('KHR_parallel_shader_compile') || window.CA_GATE_OFF) return;
     const props = renderer.properties, rbd = renderer.renderBufferDirect;
@@ -35763,13 +35776,38 @@
       if (scn === scene && !gate.bypass) {
         const p = props.get(mat).currentProgram;
         if (p === undefined || !p.isReady()) {
-          gate.skipped++;
-          if (p === undefined) gate.pend.add(obj);
-          return;
+          const tag = gateTag(obj);
+          if (tag === 'zone' && gateSkip(obj)) {
+            if (p === undefined) gate.pend.add(obj);
+            return;
+          }
+          gate.wait[tag] = (gate.wait[tag] || 0) + 1; // 当场等（和没有编译闸时一样）
         }
       }
       return rbd.apply(this, arguments);
     };
+  }
+  // 这一帧要不要跳过这个物体：同一个物体连续跳过的帧数 / 时长记下来，超过 GATE_MAX_MS 就不再跳过
+  function gateSkip(obj) {
+    const now = performance.now();
+    let r = gate.run.get(obj);
+    if (!r || r.f < zoneFrames - 1) {
+      r = { f: -1, n: 0, t0: now };
+      gate.run.set(obj, r);
+      gate.skipObj++;
+    }
+    if (now - r.t0 > GATE_MAX_MS) {
+      gate.capped++;
+      return false;
+    }
+    if (r.f !== zoneFrames) {
+      r.f = zoneFrames;
+      r.n++;
+      gate.skip++;
+      if (r.n > gate.maxRun) gate.maxRun = r.n;
+      if (now - r.t0 > gate.maxMs) gate.maxMs = now - r.t0;
+    }
+    return true;
   }
   // 只遍历记下的这几个物体（compile 的第一个参数只用到 traverse / traverseVisible）：灯光照常从主场景取，程序键和真正画的时候一样
   const gateRoot = { traverseVisible() {}, traverse(cb) { for (const o of gate.list) cb(o); } };
@@ -35786,7 +35824,17 @@
     }
     gate.list.length = 0;
   }
-  W.compileGate = () => ({ on: gate.on, skipped: gate.skipped, compiled: gate.compiled }); // 测试 / 探针用
+  // 测试 / 探针用：skip = 跳过的「物体 × 帧」，skipObj = 被跳过过的物体数，maxRun / maxMs = 一个物体最长连续跳过几帧 / 多少毫秒，
+  // capped = 到了 GATE_MAX_MS 改成当场等的次数，wait = 没编完又不能跳过、当场等的 draw 次数（按 ent / tele / proj / loot / other 分）。reset 传 true 清零
+  W.compileGate = function (reset) {
+    const o = { on: gate.on, skip: gate.skip, skipObj: gate.skipObj, maxRun: gate.maxRun, maxMs: Math.round(gate.maxMs), capped: gate.capped, compiled: gate.compiled, wait: Object.assign({}, gate.wait) };
+    if (reset) {
+      gate.skip = gate.skipObj = gate.maxRun = gate.maxMs = gate.capped = gate.compiled = 0;
+      gate.wait = Object.create(null);
+      gate.run = new WeakMap();
+    }
+    return o;
+  };
   // 一个物体（或一组）的程序都编完了没有：有并行编译时用 isReady() 问（不等），没有时总是 true
   function progsReady(root) {
     let ok = true;
