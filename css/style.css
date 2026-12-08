@@ -197,6 +197,10 @@ kbd {
 }
 
 /* mini-presence：小首领用同一个框的小一号：窄、血条矮，名字小一档，后面跟一个「小首领 · 名号」的铜色小签（区域首领醒着时只显示首领） */
+/* story-pack：区域首领的名号，血条下面一行小字（只有区域首领有，小首领 / 残影 / 熄烛者的框里是空的、不占地方） */
+#boss-ep { display: none; width: fit-content; margin: 4px auto 0; padding: 1px 30px; text-align: center; font-family: var(--serif); font-size: 14px; line-height: 19px; letter-spacing: 4px; text-indent: 4px; color: #ecd0a0; text-shadow: 0 1px 2px #000, 0 0 6px #000; background: linear-gradient(90deg, transparent, rgba(12, 7, 4, 0.78) 22%, rgba(12, 7, 4, 0.78) 78%, transparent); }
+#boss-box.has-ep:not(.mini) #boss-ep { display: block; }
+html.touch-ui #boss-box.has-ep #boss-ep { display: none; } /* 触屏不写名号：小屏上首领条多一行会把下面排着的提示挤到经验条上（开场白卡照放） */
 #boss-box.mini { width: min(400px, calc(30 * var(--vw, 1vw))); top: 20px; }
 #boss-box.mini #boss-name { gap: 8px; font-size: 16px; letter-spacing: 3px; text-indent: 3px; color: #f0dcb8; text-shadow: 0 2px 5px #000, 0 0 12px rgba(255, 150, 60, 0.4); }
 #boss-box.mini #boss-name::before, #boss-box.mini #boss-name::after { width: 36px; }
@@ -3235,6 +3239,16 @@ body.alt-on #quest .q-h { display: none; }
 .cx-row.rq .cx-pity i::after { background: #2f9a72; }
 /* 烬铸图鉴 */
 .codex-t { margin-top: 14px; }
+.lore { display: flex; flex-direction: column; gap: 10px; }
+.lore-sec .sec-title { margin: 4px 0 4px; }
+.lore-grp > em { display: block; margin: 4px 0 2px; font-style: normal; font-size: 12px; color: var(--dim); }
+.lore-grp > em > span { margin-left: 10px; color: var(--text); opacity: 0.8; }
+.lore-row { padding: 4px 8px; margin-bottom: 4px; border-left: 2px solid #6b4a28; background: rgba(30, 18, 8, 0.35); }
+.lore-row b { display: block; font-size: 12px; color: #e8c88e; }
+.lore-row p { margin: 0; font-size: 13px; line-height: 1.6; color: #e6dccb; }
+.lore-row.no { border-left-color: #3a2c20; background: none; }
+.lore-row.no p { color: var(--faint); }
+.charp.wide .char-lore .lore { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 14px; align-items: start; }
 .codex { display: flex; flex-direction: column; gap: 6px; }
 .cx-row { display: flex; gap: 9px; align-items: center; padding: 6px 8px; background: #120c08; border: 1px solid #2e2219; }
 .cx-row.found { border-color: #6a3414; background: linear-gradient(90deg, rgba(90, 38, 8, 0.35), #120c08 70%); }
@@ -3657,6 +3671,7 @@ html:not(.touch-ui) #big-toast { width: max-content; max-width: calc(calc(100 * 
 .trd-frag .ibox .ico { width: 30px; height: 30px; }
 .trd-msg { min-height: 20px; margin: 8px 0 0; font-size: 13px; color: #ffd28a; }
 .trd-none { font-size: 13px; color: var(--faint); }
+.trd-say { margin: 2px 0 8px; font-size: 13px; line-height: 1.6; color: #e8d6b4; font-style: normal; }
 /* UI-R B4b：桌面两列各是一个列表（data-list），一次性提示在最下面占一行；窄屏 / 触屏分子页签 货架 | 卖出 | 烛芯（docs/ui.md） */
 .trader { grid-template-rows: minmax(0, 1fr) auto; row-gap: 6px; }
 .trader > .pg-note { grid-column: 1 / -1; }
@@ -4359,6 +4374,20 @@ body.paused #reticle, body.paused #coach { display: none; }
 @media (prefers-reduced-motion: reduce) {
   #narr, #narr.on { transform: translate(-50%, 0); }
 }
+/* story-pack：同一张卡的几种。说话的人（拾烬客、游魂、首领）写在左上角一个小签里；区域卡第一行是大字的地名；
+   首领开场白在打的时候放，不接点击（点画面照常是走路 / 施法） */
+#narr .nw { display: none; }
+#narr[data-k='trader'] .nw, #narr[data-k='soul'] .nw, #narr[data-k='boss'] .nw {
+  display: block; position: absolute; left: 0.7em; top: 0; transform: translateY(-62%); padding: 0.05em 0.55em; white-space: nowrap;
+  font-size: 0.62em; font-weight: 700; letter-spacing: 0.12em; line-height: 1.5; color: #f2e8d2; background: #3a2616; border: 2px solid #120b08;
+}
+#narr[data-k='soul'] .nw { background: #2c4252; }
+#narr[data-k='boss'] .nw { background: #6e1c10; }
+#narr[data-k='trader'], #narr[data-k='soul'], #narr[data-k='boss'] { padding-top: 0.65em; }
+#narr[data-k='boss'] { pointer-events: none; cursor: default; }
+#narr[data-k='area'] { text-align: center; padding: 0.45em 1.4em 0.5em; }
+#narr[data-k='area'] p:first-of-type { font-family: var(--serif); font-weight: 700; font-size: 1.45em; letter-spacing: 0.3em; text-indent: 0.3em; line-height: 1.35; }
+#narr[data-k='area'] p + p { font-size: 0.8em; font-weight: 600; color: #4a3a2c; }
 
 /* ============================================================
    开场卡片在矮窗口（桌面小窗、手机横屏）：收紧排版，「开始」一直在屏幕里（最低 360 高）

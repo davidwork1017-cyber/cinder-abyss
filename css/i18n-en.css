@@ -157,3 +157,7 @@ html[lang='en'] .seal-pick.cpt:not(.por) .sk-mod,
 html[lang='en'] .seal-pick.cpt:not(.por) .sk-mod span {
   line-height: 13px;
 }
+
+/* story-pack：英文的旁白卡句子长，桌面上限宽、可以折行（中文照旧一行） */
+#narr { max-width: min(760px, calc(calc(100 * var(--vw, 1vw)) - 32px)); }
+#narr p { white-space: normal; }

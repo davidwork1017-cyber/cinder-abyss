@@ -250,7 +250,7 @@
     G.icons.cls('ui-roll'); // 翻滚键的图标（index.html 里 .d-ui 写好了类名，这里画出来、注册规则；桌面和触屏一样，touch-icons）
     hud.xp = { fill: $('xp-fill'), lv: $('xp-lv'), pct: $('xp-pct'), level: -1, need: 1, q: -1 };
     hud.zone = { name: $('zone-name'), sub: $('zone-sub'), seal: $('seal-chips'), ref: null, tier: -1 };
-    hud.boss = { box: $('boss-box'), name: $('boss-name'), fill: $('boss-fill'), trail: $('boss-trail'), num: $('boss-num'), ail: $('boss-ail'), ailSig: '', on: false, ref: null, q: -1, hp: -1, poise: $('boss-poise-fill'), pq: -1, brk: false, far: false, brkTxt: $('boss-break-txt') };
+    hud.boss = { box: $('boss-box'), name: $('boss-name'), ep: $('boss-ep'), fill: $('boss-fill'), trail: $('boss-trail'), num: $('boss-num'), ail: $('boss-ail'), ailSig: '', on: false, ref: null, q: -1, hp: -1, poise: $('boss-poise-fill'), pq: -1, brk: false, far: false, brkTxt: $('boss-break-txt') };
     // 首领的元素异常值三小段
     hud.boss.bu = {};
     for (const t of G.ELEMS) {
@@ -799,6 +799,10 @@
         (zd.areaName && !zcpt ? zd.areaName + ' <b>' + ((zd.area | 0) + 1) + '/' + zd.areaN + '</b><i></i>' : '') +
         G.TF('怪物等级 <b>{lv}</b><i></i>轮回层级 <b>{tier}</b>', { lv: st.zone.level + (zd.areaLv || 0), tier: st.tier });
       if (z.seal) z.seal.innerHTML = sealChips(st.run && st.run.seal, 'hud');
+      if (st.zone !== z.cardRef) {
+        z.cardRef = st.zone;
+        narrArea(st); // 区域卡（story-pack）：第一次进这一片
+      }
     }
 
     // 首领血条。mini-presence：区域首领没交上手时，交上手的小首领用同一个框的小一号（.mini：窄、矮，名字后面一个「小首领 · 名号」的小签）；
@@ -816,7 +820,10 @@
     }
     if (bossUp !== hb.up) {
       hb.up = bossUp;
-      if (bossUp) G.sfx('boss');
+      if (bossUp) {
+        G.sfx('boss');
+        narrBoss(b0); // 首领开场白（story-pack）
+      }
     }
     if (bossOn) {
       if (b !== hb.ref) {
@@ -827,6 +834,11 @@
           const T = b.title && G.WANDERER.titles[b.title];
           hb.name.innerHTML = '<span class="bn">' + esc(b.name) + '</span><em class="bt">' + (T ? G.TF('小首领 · {name}', { name: esc(T.name) }) : G.T('小首领')) + '</em>';
         } else hb.name.textContent = b.name;
+        // 名号（story-pack）：区域首领的血条下面一行小字（残影、熄烛者、小首领没有）。在框里占位，首领条的高度跟着变，msgLayout / 名牌照旧让开
+        const B = !mini && b.isBoss && !b.pin && G.STORY.boss[b.bossKind];
+        const ep = B && b.name === G.BOSSES[b.bossKind].name ? B.ep : '';
+        if (hb.ep.textContent !== ep) hb.ep.textContent = ep;
+        hb.box.classList.toggle('has-ep', !!ep);
         hb.q = -1;
         hb.hp = -1;
         hb.pq = -1;
@@ -1960,8 +1972,8 @@
       desk: { once: G.T('单击点亮，再点一次退回'), list: [TREE_LEGEND, G.T('单击：点亮，再点一次退回'), G.T('滚轮缩放，按住拖动平移'), G.T('鼠标停在天赋上看详情')] },
     },
     char: {
-      touch: { once: G.T('属性跟着装备和天赋变'), list: [G.T('属性：这个角色现在的全部数值'), G.T('图鉴：烬铸和渊契的收集进度与保底'), G.T('拾到过的记录所有角色共用，保底按角色算')] },
-      desk: { once: G.T('属性跟着装备和天赋变'), list: [G.T('属性：这个角色现在的全部数值'), G.T('图鉴：烬铸和渊契的收集进度与保底'), G.T('拾到过的记录所有角色共用，保底按角色算')] },
+      touch: { once: G.T('属性跟着装备和天赋变'), list: [G.T('属性：这个角色现在的全部数值'), G.T('图鉴：烬铸和渊契的收集进度与保底'), G.T('见闻：这个角色看过的旁白和听过的话'), G.T('拾到过的记录所有角色共用，保底按角色算')] },
+      desk: { once: G.T('属性跟着装备和天赋变'), list: [G.T('属性：这个角色现在的全部数值'), G.T('图鉴：烬铸和渊契的收集进度与保底'), G.T('见闻：这个角色看过的旁白和听过的话'), G.T('拾到过的记录所有角色共用，保底按角色算')] },
     },
     // B4a：地图、帮助。渊印的图例放在地图的 [?] 里
     map: {
@@ -2428,16 +2440,53 @@
     }
     return '<div class="char-strip">' + h + '</div>';
   }
+  // 见闻（story-pack）：这个角色看过的旁白卡、区域卡、首领开场白、拾烬客的话、游魂说的话。没看过的只占一行「……」（不剧透），按出场顺序排
+  function loreHtml() {
+    const ST = G.STORY;
+    let seen = 0, total = 0;
+    const row = (ok, head, lines) => {
+      total++;
+      if (ok) seen++;
+      return '<div class="lore-row' + (ok ? '' : ' no') + '">' + (head ? '<b>' + esc(head) + '</b>' : '') + (ok ? lines.map((l) => '<p>' + esc(l) + '</p>').join('') : '<p>' + G.T('……') + '</p>') + '</div>';
+    };
+    const sec = (t, body) => '<div class="lore-sec"><div class="sec-title sm">' + t + '</div>' + body + '</div>';
+    let nar = '';
+    for (const q of G.QUEST) if (q.nar) nar += row(G.questTold(q.id), '', q.nar);
+    let areas = '';
+    for (const z of G.ZONES) {
+      const A = (G.OPEN_ZONES[z.id] && G.OPEN_ZONES[z.id].areas) || [{ name: z.name }];
+      // 区域的一句话只写一次（在区域名后面，进过这一区的任何一片才写）；每片地图只写地名
+      let h = '', any = false;
+      A.forEach((a, i) => {
+        const ok = G.seen('a.' + z.id + '.' + i);
+        any = any || ok;
+        h += row(ok, ok ? a.name : '', []);
+      });
+      areas += '<div class="lore-grp"><em>' + esc(z.name) + (any ? '<span>' + esc(z.desc) + '</span>' : '') + '</em>' + h + '</div>';
+    }
+    let boss = '';
+    for (const k in ST.boss) boss += row(G.seen('b.' + k), G.seen('b.' + k) ? G.TF('{name} · {ep}', { name: G.BOSSES[k].name, ep: ST.boss[k].ep }) : '', [ST.boss[k].line]);
+    let trd = '';
+    for (const z of G.ZONES) {
+      if (ST.trader.greet[z.id]) trd += row(G.seen('tg.' + z.id), '', [ST.trader.greet[z.id]]);
+      if (ST.trader.after[z.id]) trd += row(G.seen('ta.' + z.id), '', [ST.trader.after[z.id]]);
+    }
+    let soul = '';
+    for (const z of G.ZONES) if (ST.souls[z.id]) soul += row(G.seen('s.' + z.id), G.seen('s.' + z.id) ? z.name : '', ST.souls[z.id].lines);
+    const body = sec(G.T('旁白'), nar) + sec(G.T('各地'), areas) + sec(G.T('首领'), boss) + sec(G.ENCOUNTERS.trader.name, trd) + sec(G.T('游魂'), soul);
+    return '<div class="sec-title sm codex-t">' + G.T('见闻') + '<span class="sec-note">' + G.TF('已见 {n} / {total}', { n: seen, total }) + '</span></div><div class="lore">' + body + '</div>';
+  }
   function renderChar() {
-    const sub = ui.charSub === 'codex' ? 'codex' : 'stats';
+    const sub = ui.charSub === 'codex' || ui.charSub === 'lore' ? ui.charSub : 'stats';
     const S = G.save;
     const subs =
       '<div class="subtabs">' +
       '<button type="button" tabindex="-1" class="subtab' + (sub === 'stats' ? ' on' : '') + G.T('" data-act="sub" data-sub="stats">属性</button>') +
       '<button type="button" tabindex="-1" class="subtab' + (sub === 'codex' ? ' on' : '') + G.T('" data-act="sub" data-sub="codex">图鉴</button>') +
-      '<span class="sub-note">' + (sub === 'stats' ? G.TF('等级 {n}', { n: S.level }) : G.T('拾到过的记录所有角色共用')) + '</span>' +
+      '<button type="button" tabindex="-1" class="subtab' + (sub === 'lore' ? ' on' : '') + G.T('" data-act="sub" data-sub="lore">见闻</button>') +
+      '<span class="sub-note">' + (sub === 'stats' ? G.TF('等级 {n}', { n: S.level }) : sub === 'lore' ? G.T('这个角色一路上看到、听到的') : G.T('拾到过的记录所有角色共用')) + '</span>' +
       (portraitUi() ? helpBtn('in-page') : '') + '</div>';
-    const body = sub === 'stats' ? '<div class="stats char-stats scroll" data-list data-scroll="stats"><div class="st-cols">' + statSheet() + '</div></div>' : '<div class="char-codex scroll" data-list data-scroll="codex">' + codexHtml() + '</div>';
+    const body = sub === 'stats' ? '<div class="stats char-stats scroll" data-list data-scroll="stats"><div class="st-cols">' + statSheet() + '</div></div>' : sub === 'lore' ? '<div class="char-codex char-lore scroll" data-list data-scroll="lore">' + loreHtml() + '</div>' : '<div class="char-codex scroll" data-list data-scroll="codex">' + codexHtml() + '</div>';
     el.body.innerHTML = '<div class="charp' + (compactUi() ? ' cpt' : ' wide') + '">' + subs + charStrip() + body + pageNote('char', '') + '</div>' + popHtml();
   }
 
@@ -5591,7 +5640,7 @@
         ui.skSub = d.sub === 'sup' || d.sub === 'learn' ? d.sub : 'skills';
         closeCard();
         ui.picker = null;
-      } else ui.charSub = d.sub === 'codex' ? 'codex' : 'stats';
+      } else ui.charSub = d.sub === 'codex' || d.sub === 'lore' ? d.sub : 'stats';
       G.sfx('click');
       render();
     },
@@ -6431,18 +6480,24 @@
   // 主线旁白卡（quest D3）：首领步 / 进轮回层级 1 在这次游戏里真正完成时（G.onQuest，读档推算的不算）放一张两行的旁白卡，
   // 和开场故事的字幕框同一个样子。不在战斗里放：排着，等没有醒着的敌人、没有敌方预警圈连续 1 秒，完成提示和掉落飘字都出完了再放。
   // 每个角色每张卡只放一次（开始放时记进 save.quest.told 并马上存档）。点卡片、回车或 Esc 跳过；不受「显示主线」开关影响。
-  // 只碰 DOM，不取随机数、不改模拟用到的状态
+  // story-pack：同一个卡片、同一条队列还放这几种（一次只放一张，不会叠在一起；摆放照旧由 msgLayout 管）：
+  //   area 区域卡：第一次进这一片地图，大字写这一片的名字，下面一行「区域 · 区域的一句话」。要求安静（同上）但不等首领倒下的 1.5 秒；放起来以后敌人醒了也不提前收；
+  //   boss 首领开场白：首领醒来时插到队首，不等安静、不因为在打而收起（这一次进区每只首领放一次）。不接点击（打架时点画面是走路 / 施法）；
+  //   say 说话的人（拾烬客、安静的游魂）：卡片左上角写名字。拾烬客醒来时说一句（只在没看过时出卡，交易面板上一直写着）；游魂是 F 听它说的，马上放。
+  // 区域卡 / 开场白 / 说话记进 save.seen（G.see），「见闻」页按它列；自动测试默认关（G.storyOn，window.__noStory）。只碰 DOM，不取随机数、不改模拟用到的状态
   // ============================================================
   const NARR_IN = 0.4, NARR_GAP = 0.5, NARR_OUT = 0.6, NARR_SKIP = 0.25; // 淡入、第二行晚多少、淡出、跳过时的淡出（秒）
-  const nc = { root: null, l1: null, l2: null, q: [], cur: null, last: 0, epoch: -1, gapAt: 0, held: false };
+  const nc = { root: null, who: null, l1: null, l2: null, q: [], cur: null, last: 0, epoch: -1, gapAt: 0, held: false, bossSeen: new WeakSet() };
   function initNarr() {
     const r = (nc.root = document.createElement('div'));
     r.id = 'narr';
     r.setAttribute('role', 'status');
-    r.innerHTML = '<p></p><p></p>';
+    r.innerHTML = '<p></p><p></p><b class="nw"></b>'; // 说话的人的名签放在最后（两行的顺序和以前一样），画在卡片上沿
     nc.l1 = r.children[0];
     nc.l2 = r.children[1];
+    nc.who = r.children[2];
     r.addEventListener('mousedown', (e) => {
+      if (nc.cur && nc.cur.kind === 'boss') return; // 开场白在打的时候放：不接点击（CSS 里也是 pointer-events: none）
       e.stopPropagation(); // 点卡片只是跳过，不是游戏输入
       e.preventDefault();
       narrSkip();
@@ -6451,9 +6506,73 @@
     G.onQuest((e) => {
       const q = G.QUEST[e.step - 1];
       if (window.__noNarr || !q || !q.nar || q.id !== e.id || G.questTold(e.id)) return; // __noNarr：自动测试默认关（见 test/smoke.mjs），旁白那几步再打开
-      if ((nc.cur && nc.cur.id === e.id) || nc.q.some((x) => x.id === e.id)) return;
-      nc.q.push({ id: e.id, lines: q.nar, at: performance.now(), epoch: G.saveEpoch, calm: 0 });
+      narrPush({ id: e.id, kind: 'nar', lines: q.nar });
     });
+  }
+  // 排一张卡（同一个 id 已经在放 / 在排就不再排）。front：插到队首（首领开场白）
+  function narrPush(it, front) {
+    if ((nc.cur && nc.cur.id === it.id) || nc.q.some((x) => x.id === it.id)) return false;
+    Object.assign(it, { at: performance.now(), epoch: G.saveEpoch, calm: 0 });
+    if (front) nc.q.unshift(it);
+    else nc.q.push(it);
+    return true;
+  }
+  // 这张卡还要不要放：主线卡看 quest.told；区域卡、拾烬客的话看 save.seen（游魂说话之前已经记过，开场白每次进区都放）
+  // 故事卡（区域卡、开场白、拾烬客、游魂）在故事关掉以后也算过期：排上之后才关的（测试页先载入、install 才关故事）不放
+  const narrStale = (it) => it.epoch !== G.saveEpoch || (it.kind === 'nar' ? G.questTold(it.id) : !G.storyOn() || ((it.kind === 'area' || it.kind === 'trader') && G.seen(it.id)));
+  // 区域卡：第一次进这一片（HUD 发现换了区时调）。余烛殿、关掉故事时不放
+  function narrArea(st) {
+    if (!G.storyOn() || st.pin || !st.zone) return;
+    const zd = st.zone.def, k = 'a.' + zd.id + '.' + (zd.area | 0);
+    if (G.seen(k) || !G.STORY_KEYS.includes(k)) return;
+    const z = G.ZONES[st.zoneIdx] || zd;
+    narrPush({ id: k, kind: 'area', lines: zd.areaName ? [zd.areaName, G.TF('{region} · {desc}', { region: z.name, desc: z.desc })] : [z.name, z.desc] });
+  }
+  // 首领开场白：区域首领醒来的那一帧（首领条发现 bossUp 时调）。残影、熄烛者没有
+  function narrBoss(b) {
+    const B = b && G.STORY.boss[b.bossKind];
+    if (!G.storyOn() || !B || b !== G.state.boss || b.pin || b.name !== G.BOSSES[b.bossKind].name || nc.bossSeen.has(b)) return;
+    nc.bossSeen.add(b);
+    const id = 'b.' + b.bossKind;
+    for (let i = nc.q.length - 1; i >= 0; i--) if (nc.q[i].id === id) nc.q.splice(i, 1);
+    if (nc.cur && nc.cur.kind !== 'boss') narrSkip(); // 正在放的别的卡收起，开场白接着放
+    narrPush({ id, kind: 'boss', lines: [B.line], who: b.name }, true);
+  }
+  // 拾烬客说哪一句：先放首领倒下以后的话（按区域顺序，第一句没看过的），都看过了放这一区的招呼。同一个拾烬客记在 enc 上，面板上写同一句
+  function traderLine(enc) {
+    if (enc.line) return enc.line;
+    const S = G.save, T = G.STORY.trader;
+    let key = '';
+    for (const z of G.ZONES) if (S.cleared && typeof S.cleared[z.id] === 'number' && T.after[z.id] && !G.seen('ta.' + z.id)) {
+      key = 'ta.' + z.id;
+      break;
+    }
+    const zid = (G.state.zone && G.state.zone.def.id) || 'ash';
+    if (!key) key = 'tg.' + (T.greet[zid] ? zid : 'ash');
+    const k2 = key.split('.');
+    return (enc.line = { key, text: (k2[0] === 'ta' ? T.after : T.greet)[k2[1]] });
+  }
+  // game.js 拾烬客醒来时调：没看过这一句才出卡
+  function traderWake(enc) {
+    if (!G.storyOn() || !enc) return;
+    const L = traderLine(enc);
+    if (!G.seen(L.key)) narrPush({ id: L.key, kind: 'trader', lines: [L.text], who: G.ENCOUNTERS.trader.name });
+  }
+  // 交易面板打开：这一句已经写在面板上了，算看过，排着的卡不再放
+  function traderSeen(enc) {
+    if (!enc || !G.storyOn()) return null;
+    const L = traderLine(enc);
+    if (G.see(L.key)) G.persist();
+    for (let i = nc.q.length - 1; i >= 0; i--) if (nc.q[i].id === L.key) nc.q.splice(i, 1);
+    if (nc.cur && nc.cur.id === L.key) narrSkip();
+    return L.text;
+  }
+  // game.js 听完游魂（G.soulTalk）调：说的两句马上放，奖励进飘字
+  function soulTalk(s, got) {
+    const S = G.STORY.souls[s.zone];
+    if (!S) return;
+    narrPush({ id: 's.' + s.zone, kind: 'soul', lines: S.lines, who: G.T('游魂') }, true);
+    if (got && Object.keys(got).length) feedPush({ key: 'soul' + s.zone, icon: curIcon(Object.keys(got)[0]), name: G.TF('游魂留下的 · {list}', { list: curList(got) }), color: '#c4dcec', pr: 4 });
   }
   // 战斗结束了没有：玩家活着、在区域里、素材载好了，没有醒着的敌人，也没有敌方的预警圈
   function narrCalm() {
@@ -6502,8 +6621,8 @@
         c.l2 = true;
         nc.root.classList.add('l2');
       }
-      // 又打起来了（敌人醒了）或倒下了：提前收起
-      if (!c.out && (G.player.dead || narrAwake())) narrSkip();
+      // 又打起来了（敌人醒了）或倒下了：提前收起（开场白、区域卡、游魂说话不因为敌人醒了收起）
+      if (!c.out && (G.player.dead || (c.kind !== 'boss' && c.kind !== 'area' && c.kind !== 'soul' && narrAwake()))) narrSkip();
       if (!c.out && c.t >= c.dur - NARR_OUT) {
         c.out = true;
         c.end = c.dur;
@@ -6519,26 +6638,35 @@
     }
     if (!nc.q.length) return;
     const it = nc.q[0];
-    if (it.epoch !== G.saveEpoch || G.questTold(it.id)) {
+    if (narrStale(it)) {
       nc.q.shift();
       return;
     }
-    // 首领倒下那一刻之后至少 1.5 秒；完成提示排完、最后一条飘字出来 1.2 秒后；两张卡之间隔 0.8 秒
-    if (now - it.at < 1500 || now - nc.gapAt < 800 || qh.done || qh.doneQ.length || now - lastToast.t < 1200) return;
-    if (!narrCalm()) {
-      it.calm = 0;
-      return;
+    if (it.kind === 'boss' || it.kind === 'soul') {
+      // 开场白、游魂说话：不等安静；只等上一张收完 0.3 秒、玩家活着
+      if (now - nc.gapAt < 300 || G.player.dead) return;
+    } else {
+      // 主线卡：首领倒下那一刻之后至少 1.5 秒（区域卡、拾烬客 0.6 秒）；完成提示排完、最后一条飘字出来 1.2 秒后；两张卡之间隔 0.8 秒
+      if (now - it.at < (it.kind === 'nar' ? 1500 : 600) || now - nc.gapAt < 800 || qh.done || qh.doneQ.length || now - lastToast.t < 1200) return;
+      if (!narrCalm()) {
+        it.calm = 0;
+        return;
+      }
+      if (!it.calm) it.calm = now;
+      if (now - it.calm < (it.kind === 'nar' ? 1000 : 500)) return;
     }
-    if (!it.calm) it.calm = now;
-    if (now - it.calm < 1000) return;
     nc.q.shift();
-    G.questTell(it.id);
+    if (it.kind === 'nar') G.questTell(it.id);
+    else G.see(it.id);
     G.persist(); // 马上存：放过的卡关页面后不再放
     const n = it.lines.reduce((a, l) => a + (l.match(/[㐀-鿿]/g) || []).length, 0);
-    nc.cur = { id: it.id, t: 0, dur: Math.max(5, 1.6 + 0.14 * n), out: false, end: 0, l2: false };
+    const dur = it.kind === 'area' ? 4 : it.kind === 'boss' ? 4.2 : it.kind === 'nar' ? Math.max(5, 1.6 + 0.14 * n) : Math.max(4.2, 1.6 + 0.14 * n);
+    nc.cur = { id: it.id, kind: it.kind, t: 0, dur, out: false, end: 0, l2: false };
+    nc.who.textContent = it.who || '';
     nc.l1.textContent = it.lines[0];
     nc.l2.textContent = it.lines[1] || '';
     nc.root.dataset.id = it.id;
+    nc.root.dataset.k = it.kind;
     nc.root.style.setProperty('--narr-in', NARR_IN + 's');
     nc.root.classList.remove('l2');
     nc.root.classList.add('show');
@@ -6834,11 +6962,14 @@
     }
     const swapNote = swapOn ? G.TF('任意 {n} 个换 1 个指定种类，不收钱', { n: G.TRADER.swap }) : G.TF('轮回 {n} 起开放', { n: G.TRADER.fragTier });
     const sellNote = G.T('按分解价，魔法以上多 1 颗微光尘');
+    // 拾烬客的话（story-pack）：醒来时说的那一句，面板上一直写着（打开面板就算看过）
+    const sayTxt = traderSeen(enc);
+    const say = sayTxt ? '<p class="trd-say">' + esc(G.TF('「{line}」', { line: sayTxt })) + '</p>' : '';
     if (!compact) {
       // 桌面：两列不变（各自是一个列表）；一次性提示在最下面占一行
       el.body.innerHTML =
         '<div class="trader">' +
-        '<div class="col scroll" data-list data-scroll="trd1"><div class="sec-title">' + G.T('拾烬客的货架') + '<span class="sec-note">' + G.TF('物品等级 {n}', { n: enc.level }) + '</span></div>' + stock +
+        '<div class="col scroll" data-list data-scroll="trd1"><div class="sec-title">' + G.T('拾烬客的货架') + '<span class="sec-note">' + G.TF('物品等级 {n}', { n: enc.level }) + '</span></div>' + say + stock +
         G.T('<div class="sec-title">烛芯换取<span class="sec-note">') + swapNote + '</span></div><div class="trd-frags">' + frags + '</div>' +
         '<p class="trd-msg">' + esc(ui.trdMsg || '') + '</p></div>' +
         '<div class="col scroll" data-list data-scroll="trd2"><div class="sec-title">' + G.T('碰运气') + '<span class="sec-note">' + G.TF('每碰一次涨价 {p}%', { p: Math.round(G.GAMBLE.step * 100) }) + '</span></div>' + gambleHtml(enc, false) +
@@ -6856,7 +6987,7 @@
     const msg = ui.trdMsg && !ui.card ? pageNote('trader', '<span class="inv-msg ok">' + esc(ui.trdMsg) + '</span>', 'res', true) : pageNote('trader', '', '', true);
     el.body.innerHTML =
       '<div class="trp cpt' + (portrait ? ' por' : '') + '" data-v="' + v + '">' + subs +
-      '<div class="trd-list scroll" data-list data-scroll="trd-' + v + '">' + (portrait ? '<p class="trd-lead">' + note + '</p>' : '') + list + '</div>' +
+      '<div class="trd-list scroll" data-list data-scroll="trd-' + v + '">' + (portrait ? '<p class="trd-lead">' + note + '</p>' : '') + (v === 'stock' ? say : '') + list + '</div>' +
       msg + '</div>' + traderSheet() + popHtml();
   }
   // 拾烬客的卡片（窄屏）：货架上的一格（ui.card = { trd: 'stock', i }）或背包里要卖的一件（{ trd: 'sell', uid }）
@@ -6906,11 +7037,11 @@
   // ============================================================
   // 打开 / 关闭
   // ============================================================
-  // sub：属性页的子页签（'stats' / 'codex'）
+  // sub：属性页的子页签（'stats' / 'codex' / 'lore'）
   function open(tab, sub) {
     if (menu.title) return; // 标题画面上不开面板
     if (!RENDER[tab]) tab = 'inv';
-    if (tab === 'char' && sub) ui.charSub = sub === 'codex' ? 'codex' : 'stats';
+    if (tab === 'char' && sub) ui.charSub = sub === 'codex' || sub === 'lore' ? sub : 'stats';
     if (tab === 'help' && sub) ui.helpTopic = sub; // 帮助页的话题（暂停菜单的「操作说明」打开「操作」）
     if (ui.intro) closeIntro();
     closePause();
@@ -7589,6 +7720,11 @@
     closeIntro();
     closePause();
     menu.title = true;
+    // 标题画面盖着时 G.ui.update 不跑（main.js），旁白卡的 held 不会自己切：正在放 / 排着的卡这里直接藏起来、计时停住，回到游戏后照常接着放
+    if (nc.root && !nc.held) {
+      nc.held = true;
+      nc.root.classList.add('held');
+    }
     closeClass();
     menu.view = null;
     menu.ready = !!fromGame;
@@ -8980,6 +9116,16 @@
       },
     });
   }
+
+  // 安静的游魂（story-pack）：F 是听它说话
+  addPrompt({
+    id: 'soul',
+    label: G.T('倾听'),
+    target: (ft) => (ft.kind === 'soul' ? ft.ref : null),
+    at: (s) => ({ x: s.x, y: (s.prop && s.prop.headY) || 2.3, z: s.z }),
+    tag: (s) => (s.prop && s.prop.tagAt) || null,
+    tagHalf: 16,
+  });
 
   function updateWorldUi(now) {
     const P = G.player;
@@ -10428,7 +10574,9 @@
     verdict, // 换装评估（只读）：{ badge, score, empty, lines } | null
     questDone,
     // 测试读：追踪条现在显示的字、显不显示、排队中的完成提示
-    narr: () => ({ on: !!nc.cur, id: nc.cur ? nc.cur.id : '', out: !!(nc.cur && nc.cur.out), t: nc.cur ? nc.cur.t : 0, dur: nc.cur ? nc.cur.dur : 0, lines: nc.cur ? [nc.l1.textContent, nc.l2.textContent] : [], queued: nc.q.map((x) => x.id), held: nc.root.classList.contains('held') }),
+    narr: () => ({ on: !!nc.cur, id: nc.cur ? nc.cur.id : '', kind: nc.cur ? nc.cur.kind : '', who: nc.cur ? nc.who.textContent : '', out: !!(nc.cur && nc.cur.out), t: nc.cur ? nc.cur.t : 0, dur: nc.cur ? nc.cur.dur : 0, lines: nc.cur ? [nc.l1.textContent, nc.l2.textContent] : [], queued: nc.q.map((x) => x.id), held: nc.root.classList.contains('held') }),
+    traderWake, // game.js：拾烬客醒来（story-pack）
+    soulTalk, // game.js：听完安静的游魂（story-pack）
     narrSkip,
     quest: () => ({ on: !!qh.vis, k: qh.k.textContent, goal: qh.goal.textContent, how: qh.how.textContent, alt: qh.alt.textContent, done: qh.done ? qh.k.textContent : '', log: qh.log.slice(), queued: (qh.done ? [qh.done] : []).concat(qh.doneQ).map((d) => G.TF('主线 {n}/{total} 完成', { n: d.n, total: G.QUEST_N })) }),
     // 测试用：天赋盘回到「这次还没看过」（下次在触屏上打开按前沿放大一档）；treeFront() 读默认视口的结果

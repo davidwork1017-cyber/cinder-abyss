@@ -5924,6 +5924,104 @@
       }
     }
   }
+  // ---------- 安静的游魂（story-pack M1）----------
+  // 每区都用游魂（husk）的骨架：不扑人的那一个，躯体染成安静的浅色（略带这一区的色调，G.STORY.souls[区].tint），眼光收成暗暖色，
+  // 胸口一点暖橙的小火（它留住的那点火星：加色贴片，很小，不发白），脚下一圈很淡的冷光（同拾烬客的灯光圈，不加真灯）。
+  // 状态由 game.js 写在 state.soul 上（idle / talk / fade）：fade 时慢慢沉进地里、缩小，火星往上飘散。实体不进 state.enemies
+  const SOUL_K = 1.05, SOUL_EMBER = 0xe8642a, SOUL_EMBER_S = 0.24, SOUL_POOL = 2.6; // 火星偏深橙、很小：加色贴在浅灰身体上，亮了会被调色板映成一团奶黄
+  const _soulQ = { x: 0, y: 0, z: 0 };
+  const SOUL_VAL = 0.62; // 亮度：原模型亮度的 0.62（受光面落在角色的 55–75% 灰度带里；再亮，受光的手臂和头会落进调色板的奶黄档）
+  // 游魂骨架身体顶点色的平均值（每副骨架算一次，缓存在骨架上）
+  function soulMean(rig) {
+    if (rig._soulM !== undefined) return rig._soulM;
+    const C = rig.geoBody && rig.geoBody.attributes.color;
+    let r = 0, g = 0, b = 0, n = 0;
+    if (C) for (let i = 0, st = Math.max(1, Math.floor(C.count / 4000)); i < C.count; i += st) (r += C.getX(i)), (g += C.getY(i)), (b += C.getZ(i)), n++;
+    return (rig._soulM = n && r > 0 && g > 0 && b > 0 ? [r / n, g / n, b / n] : null);
+  }
+  let soulH = null;
+  W.soulMake = function (s) {
+    W.soulClear();
+    const S = G.STORY.souls[s.zone] || {};
+    // 建外观期间 Math.random 换成画面的随机数：不吃模拟的随机序列
+    const mr = Math.random;
+    let ent;
+    Math.random = () => G.fxRand(0, 1);
+    try {
+      ent = W.makeMob('husk', 0x9fd8e8, false);
+    } finally {
+      Math.random = mr;
+    }
+    // 颜色：AI 游魂本来是浅沙色，再提亮会被区域的暖光烧成一片奶黄（拾烬客踩过）。改成在原色上乘一个偏冷、压暗的系数，
+    // 混进一点这一区的色调：读起来是一个安静的灰影，胸口那点暖火才显得出来
+    // 按模型顶点色的平均值算每个通道的系数：把浅沙色压成同亮度偏一点冷的灰（像素调色板会把奶黄 / 浅黄灰映成火色），再混 15% 这一区的色调
+    const m = soulMean(ent.rig);
+    _c.set(S.tint || 0xc0c8d0);
+    const tl = 0.2126 * _c.r + 0.7152 * _c.g + 0.0722 * _c.b || 1;
+    if (m) {
+      const L = (0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2]) * SOUL_VAL, mix = (cool, t) => cool * 0.85 + (t / tl) * 0.15;
+      ent.bodyMat.color.setRGB((L * mix(0.95, _c.r)) / m[0], (L * mix(1.0, _c.g)) / m[1], (L * mix(1.07, _c.b)) / m[2]);
+    }
+    if (ent.glowMat) {
+      ent.glowMat.emissive.copy(lin(0xffb070));
+      ent.glowMat.emissiveIntensity = 0.55;
+    }
+    ent.uRim.value.setRGB(0.16, 0.2, 0.26);
+    ent.k = SOUL_K;
+    ent.body.scale.setScalar(SOUL_K);
+    W.setEnt(ent, s.x, s.z, s.face || 0);
+    // 胸口的火星：放在场景里，每帧摆到胸椎（spine_03）前面一点（游魂是佝偻着的，胸口不在固定高度）；没有这根关节的骨架挂在身体上
+    const rig = ent.rig, ji = rig.JI && rig.JI.spine_03;
+    if (ji !== undefined && !('soulChest' in rig.sockets)) rig.sockets.soulChest = { j: ji, x: 0, y: 0.02, z: 0.16 };
+    const ember = new T.Sprite(spriteMat(SOUL_EMBER));
+    ember.scale.setScalar(SOUL_EMBER_S);
+    if (rig.sockets.soulChest) scene.add(ember);
+    else {
+      ember.position.set(0, 1.25, 0.16);
+      ent.body.add(ember);
+    }
+    const pool = new T.Mesh(gQuad(), encFlatMat('soulPool', glowTex(), 0x2a3c4a, true));
+    pool.position.set(s.x, 0.05, s.z);
+    pool.scale.set(SOUL_POOL, 1, SOUL_POOL);
+    pool.renderOrder = 2;
+    scene.add(pool);
+    soulH = { s, ent, ember, pool, t: 0, headY: ent.rig.height * SOUL_K + 0.35, tagAt: null, gone: false };
+    s.prop = soulH;
+    return soulH;
+  };
+  W.soulClear = function () {
+    if (!soulH) return;
+    if (!soulH.ent.removed) W.removeEnt(soulH.ent);
+    scene.remove(soulH.pool); // 几何体、材质都是缓存的，不释放
+    if (soulH.ember.parent === scene) scene.remove(soulH.ember);
+    if (soulH.s) soulH.s.prop = null;
+    soulH = null;
+  };
+  function soulUpdate(dt) {
+    const H = soulH, s = H.s, ent = H.ent;
+    if (ent.removed) return;
+    H.t += dt;
+    W.animEnt(ent, dt, false, wtime);
+    const f = 1 + 0.12 * Math.sin(H.t * 2.1) + 0.06 * Math.sin(H.t * 5.3 + 0.7);
+    let k = 1;
+    if (s.st === 'fade') {
+      k = 1 - G.clamp(s.t / 1.6, 0, 1);
+      if (!H.gone) {
+        H.gone = true;
+        W.burst(s.x, 1.3, s.z, SOUL_EMBER, 8, 1.2, 0.9); // 火星往上散开（粒子少、小、暖橙）
+      }
+    }
+    H.ember.scale.setScalar(SOUL_EMBER_S * f * (s.st === 'talk' ? 1.25 : 1) * k);
+    ent.group.position.y = -0.9 * (1 - k);
+    ent.body.scale.setScalar(SOUL_K * (0.7 + 0.3 * k));
+    H.pool.scale.set(SOUL_POOL * k, 1, SOUL_POOL * k);
+    if (H.ember.parent === scene) {
+      const q = W.entSocket(ent, 'soulChest', _soulQ); // 姿势这一帧已经摆好（animEnt 在上面）
+      H.ember.position.set(q.x, q.y + 0.08 * k, q.z + 0.3 * k); // 往镜头那边挪一点（镜头朝 -z 往下看）：游魂佝偻着、背对镜头时火星也不被身体挡住
+    }
+  }
+  W.soulProp = () => soulH; // 测试用
+
   // 祈坛的触发圈（感应时）：地上一圈青色的细虚线，半径 = 触发半径，越走近越清楚（挖洞渐隐退掉）、慢慢转。
   // 画进形状批（同一个实例网格、同一个着色器，不新增网格 / 材质；updateProjFx 的 pfBegin / pfEnd 之间调）；低画质段数减半
   const _shC = new T.Color(0x4fb8d0).convertSRGBToLinear();
@@ -12871,6 +12969,7 @@
   W.buildZone = function (def, level) {
     disposeZone();
     W.encClear(); // 异兆的道具随区域一起清掉
+    W.soulClear(); // 安静的游魂也是
     W.clearFx();
     hideRiftFx();
     const t0 = performance.now();
@@ -34881,6 +34980,7 @@
       if (fx.tz && fx.tz.fx) fx.tz.fx(dt, fx.terrain, fx.tctx); // 各区自己的布景动画（ZONE_TERRAIN[id].fx）
       if (fx.chests) updateChests(fx.chests, dt);
       if (encProps.length) encUpdate(dt); // 异兆的道具动画
+      if (soulH) soulUpdate(dt); // 安静的游魂（story-pack）
       if (fx.gU) fx.gU.uLavaM.value.y = wtime;
       fx.glowMat.opacity = 0.38 + Math.sin(wtime * 1.7) * 0.08;
       if (fx.bossSigil) {
@@ -35531,6 +35631,29 @@
       g.fillStyle = '#a8ecb6';
       g.fillText(nm, tx, ty);
       H.tagAt = [Math.round(tx), Math.round(ty)];
+    }
+    // --- 安静的游魂（story-pack）的名牌：同一种字，冷白偏蓝（不是敌人、也不是商人）；听完以后不画 ---
+    if (soulH) {
+      const H = soulH, ent = H.ent;
+      H.tagAt = null;
+      const gp = ent.group.position;
+      const f = projTo(gp.x, 0, gp.z);
+      if (!ent.removed && H.s.st === 'idle' && !(gloomP && Math.hypot(gp.x - P.x, gp.z - P.z) > gloomP.tag) && f.ok && f.x >= -60 && f.x <= vw + 60 && f.y >= 0 && f.y <= vh + 20) {
+        const p = projTo(gp.x, ent.rig.height * ent.k + 0.75, gp.z);
+        if (p.ok) {
+          let tx = p.x, ty = Math.max(p.y, 16);
+          const fl = G.topBarFloor && G.topBarFloor();
+          if (fl && tx > fl.l - 30 && tx < fl.r + 30) ty = Math.max(ty, fl.y + 13);
+          g.font = '600 13px ' + FONT;
+          g.lineWidth = 3;
+          g.strokeStyle = 'rgba(0,0,0,0.85)';
+          const nm = G.T('游魂');
+          g.strokeText(nm, tx, ty);
+          g.fillStyle = '#c4dcec';
+          g.fillText(nm, tx, ty);
+          H.tagAt = [Math.round(tx), Math.round(ty)];
+        }
+      }
     }
 
     // --- 召唤物血条：魂火青，一直显示，左端一颗菱形（和敌人的红条一眼分开）。
