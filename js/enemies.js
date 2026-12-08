@@ -258,17 +258,18 @@
     const zone = spawnZone || G.state.zone;
     const elem = zone.def.elem;
     const RM = G.runMods; // 渊印：首领的厚躯 / 凶戾用各自的 boss 数值
-    const hp = Math.max(1, Math.round(def.hp * G.hpScale(level) * (RM.tough ? 1 + RM.tough.boss : 1) * (o.echo ? o.hpK || 1 : 1))); // o.echo：异兆「残影」生命 × hpK
+    const tune = def.tune && !(G.state.tier > 0) ? def.tune : null; // prog-curve：层级 0 的招式微调和生命倍率（见 data.js 的 G.BOSSES）
+    const hp = Math.max(1, Math.round(def.hp * (tune && tune.hpK ? tune.hpK : 1) * G.hpScale(level) * (RM.tough ? 1 + RM.tough.boss : 1) * (o.echo ? o.hpK || 1 : 1))); // o.echo：异兆「残影」生命 × hpK
     const e = runtimeFields({
       type: kind, def, name: def.name, x, z, r: def.r, hp, maxHp: hp,
-      dmg: def.dmg * G.dmgScale(level) * (RM.fierce ? 1 + RM.fierce.boss : 1), level, speed: def.speed * (RM.haste ? 1 + RM.haste.speed : 1), elem, elite: false,
+      dmg: def.dmg * (tune && tune.dmgK ? tune.dmgK : 1) * G.dmgScale(level) * (RM.fierce ? 1 + RM.fierce.boss : 1), level, speed: def.speed * (RM.haste ? 1 + RM.haste.speed : 1), elem, elite: false,
       isBoss: true, bossKind: kind, pack: null, awake: false,
       dead: false, deathT: 0, height: 4.6,
       freeze: 0, stunT: 0, slowK: 1, iced: false,
       ent: G.world.makeBoss(kind, G.TYPE_HEX[elem]),
       ang: 0,
       busy: 0, cd: 1, enraged: false, lastPattern: null, dash: null, aim: 0,
-      mass: 50, poiseMax: def.poise,
+      mass: 50, poiseMax: def.poise, tune,
     }, zone);
     e.dmgBase = e.dmg;
     e.speedBase = e.speed;
@@ -1133,6 +1134,9 @@
     }
     return n;
   }
+  // prog-curve：首领各自的招式微调（G.BOSSES[kind].tune，缺省 = 共用招式原来的数值）。只改时序、发数、伤害倍率，不改外观
+  // 只在层级 0（第一遍通关）生效：首杀烬铸 / 职业武器只在层级 0 给，补偿也只放在层级 0；轮回层级起首领和以前一模一样（e.tune 在生成时定）
+  const btune = (e, k, d) => (e.tune && e.tune[k] !== undefined ? e.tune[k] : d);
   function summonSpots(e, count) {
     const W = G.world, spots = [], base = Math.random() * TAU;
     for (let k = 0; k < count; k++) {
@@ -1169,10 +1173,11 @@
       const W = G.world, seq = e.seq, hex = hexOf(e);
       const a = angTo(e, P.x, P.z), d = Math.min(dist, 5);
       const x = e.x + Math.sin(a) * d, z = e.z + Math.cos(a) * d;
+      const wind = btune(e, 'slamWind', 0.95); // prog-curve：烬渊之主的砸地蓄力更长（预警圈亮得更久、更好躲）
       e.aim = a;
-      e.busy = 1.2;
+      e.busy = 1.2 + wind - 0.95;
       G.telegraph({
-        shape: 'circle', x, z, r: 4.6, dur: 0.95, dmg: e.dmg * 1.5, dtype: 'phys',
+        shape: 'circle', x, z, r: 4.6, dur: wind, dmg: e.dmg * 1.5, dtype: 'phys',
         owner: e, cancelIfOwnerDead: true, friendly: false,
         onFire() {
           if (!live(e, seq)) return;
@@ -1212,25 +1217,25 @@
         G.sfx('cast', BOSS_CAST);
       });
     },
-    // 三连扇形弹幕，每轮重新瞄准
+    // 三连扇形弹幕，每轮重新瞄准（prog-curve：tune.fanN 轮数、tune.fanW 相邻两发的夹角）
     fan(e, P) {
-      const seq = e.seq;
+      const seq = e.seq, nv = btune(e, 'fanN', 3), w = btune(e, 'fanW', 0.2);
       e.aim = angTo(e, P.x, P.z);
-      e.busy = 1.3;
+      e.busy = 0.25 + 0.35 * nv; // 三轮时 1.3（原值）
       cue(e, 0.4);
-      for (let v = 0; v < 3; v++) {
+      for (let v = 0; v < nv; v++) {
         G.after(0.4 + v * 0.35, () => {
           if (!live(e, seq)) return;
           const a = angTo(e, G.player.x, G.player.z), volley = volleySeq++;
           e.aim = a;
-          for (let i = -2; i <= 2; i++) shoot(e, a + i * 0.2, 12, e.dmg * 0.8, 0.38, 2.6, e.r * 0.6, volley);
+          for (let i = -2; i <= 2; i++) shoot(e, a + i * w, 12, e.dmg * 0.8, 0.38, 2.6, e.r * 0.6, volley);
           G.sfx('cast', BOSS_CAST);
         });
       }
     },
     // 落点轰炸：第一发正对玩家，其余在玩家周围随机散布
     barrage(e, P) {
-      const W = G.world, seq = e.seq, hex = hexOf(e), n = e.enraged ? 10 : 7;
+      const W = G.world, seq = e.seq, hex = hexOf(e), n = btune(e, 'barrageN', 7) + (e.enraged ? 3 : 0); // prog-curve：tune.barrageN 落点数（狂暴时 +3）
       e.aim = angTo(e, P.x, P.z);
       e.busy = 1.4;
       cue(e, 0.3);
@@ -1240,7 +1245,7 @@
         const x = p.x + Math.sin(a) * d, z = p.z + Math.cos(a) * d;
         const meteor = W.meteorFall(x, z, 0.85, hex, true);
         G.telegraph({
-          shape: 'circle', x, z, r: 2.7, dur: 0.85, dmg: e.dmg * 1.1, dtype: e.elem,
+          shape: 'circle', x, z, r: 2.7, dur: 0.85, dmg: e.dmg * 1.1 * (i === 0 ? btune(e, 'dropK', 1) : 1), dtype: e.elem, // prog-curve：tune.dropK 正对玩家的第一颗更重
           owner: e, cancelIfOwnerDead: true, friendly: false, meteor, // 预警被取消时落石一起消失
           onFire() {
             if (G.state.zone !== e.zone) return;
@@ -1271,11 +1276,11 @@
     },
     // 螺旋弹幕
     spiral(e, P) {
-      const seq = e.seq, base = angTo(e, P.x, P.z), dir = Math.random() < 0.5 ? 1 : -1;
+      const seq = e.seq, base = angTo(e, P.x, P.z), dir = Math.random() < 0.5 ? 1 : -1, n = btune(e, 'spiralN', 24); // prog-curve：tune.spiralN 发数
       e.aim = base;
-      e.busy = 1.9;
+      e.busy = 1.9 - (24 - n) * 0.07;
       cue(e, 0.25);
-      for (let i = 0; i < 24; i++) {
+      for (let i = 0; i < n; i++) {
         G.after(0.25 + i * 0.07, () => {
           if (!live(e, seq)) return;
           const a = base + dir * i * 0.55;
@@ -1782,7 +1787,7 @@
   function startPattern(e, P, dist) {
     if (e.pin) return snStart(e, P, dist, G.pick(e.def.patterns)); // 熄烛者不走这里（见 snThink），保险
     const pats = e.def.patterns;
-    const canSummon = nearbyMobCount(e) < 6;
+    const canSummon = nearbyMobCount(e) < btune(e, 'summonCap', 6); // prog-curve：烬渊之主身边醒着的小怪到 4 只就不再召唤
     let opts = pats.filter(
       (p) => p !== e.lastPattern && (p !== 'summon' || canSummon) && (p !== 'slam' || dist <= 10.5)
     );
@@ -1793,13 +1798,14 @@
     const hold = PATTERNS[p](e, P, dist); // 返回值：持续型招式在出手之后还要持续多久（出手动作跟着拉长）
     // 动作：先摆蓄力姿势，出手动作提前「命中帧之前的那一小段」开始播，
     // 这样锤子落地 / 弹幕离手正好对在预警结算（伤害生效）的那一刻；多段的招式每一段都出手一次
-    const W = G.world, seq = e.seq, wind = PATTERN_WIND[p];
+    const W = G.world, seq = e.seq, wind = p === 'slam' ? btune(e, 'slamWind', PATTERN_WIND.slam) : PATTERN_WIND[p];
     const lead0 = W.clipLead(e.ent, p);
     W.play(e.ent, p + '_w', { dur: Math.max(0.1, wind - lead0) });
-    for (const at of PATTERN_HITS[p] || [0]) {
+    const hits = p === 'fan' ? PATTERN_HITS.fan.slice(0, btune(e, 'fanN', 3)) : PATTERN_HITS[p] || [0];
+    for (const at of hits) {
       const lead = Math.min(lead0, wind + at);
       const opts = { contact: Math.max(lead, 0.001) };
-      if (p === 'spiral') opts.dur = 1.8 + lead;
+      if (p === 'spiral') opts.dur = 1.8 - (24 - btune(e, 'spiralN', 24)) * 0.07 + lead;
       else if (p === 'barrage') opts.dur = 1.1 + lead;
       else if (hold > 0) opts.dur = hold + lead;
       G.after(wind + at - lead, () => {

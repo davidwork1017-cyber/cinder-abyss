@@ -1708,7 +1708,8 @@
     return (
       '<div class="sec-title sm codex-t">' + G.T('烬铸图鉴') + '<span class="sec-note">' + G.TF('已拾到 {n} / {total}', { n: nFound, total: G.UNIQUE_IDS.length }) + '</span></div>' +
       '<div class="codex">' + rows +
-      '<div class="cx-note">' + G.TF('层级 1 约 {a}%、层级 2 起约 {b}%，最晚第 {k} 次必掉', { a: Math.round(G.UNIQUE_DROP.chance[1] * 100), b: Math.round(G.UNIQUE_DROP.chance[2] * 100), k: pity + 1 }) + '</div></div>' +
+      '<div class="cx-note">' + G.TF('层级 1 约 {a}%、层级 2 起约 {b}%，最晚第 {k} 次必掉', { a: Math.round(G.UNIQUE_DROP.chance[1] * 100), b: Math.round(G.UNIQUE_DROP.chance[2] * 100), k: pity + 1 }) + '</div>' +
+      '<div class="cx-note">' + G.T('层级 0 第一次打倒每个区域首领：必掉一把本职业能用的烬铸，完美度较低') + '</div></div>' + // prog-curve（M3）
       relicCodexHtml()
     );
   }
@@ -9551,6 +9552,22 @@
     if (!G.save.tut.summon) coach.summonPing = true;
   }
 
+  // prog-curve（Q2a）：背包里能直接升成稀有、又比身上那件高 UPGRADE_GAP 级以上的装备（普通 → 点金石，魔法 → 冠冕石），没有返回 null
+  const UPGRADE_GAP = 2;
+  function upgradePick() {
+    const S = G.save;
+    let best = null;
+    for (const it of S.bag) {
+      if (!it || it.rarity > 1 || !G.canEquip(it)) continue;
+      const cur = it.rarity === 0 ? 'alch' : 'regal';
+      if (!(S.cur[cur] > 0) || !G.canCraft(it, cur)) continue;
+      const eq = S.equip[it.slot];
+      if (!eq || eq.rarity > 2) continue;
+      const d = (it.ilvl | 0) - (eq.ilvl | 0);
+      if (d >= UPGRADE_GAP && (!best || d > best.d)) best = { it, cur, d };
+    }
+    return best;
+  }
   // 每条只出一次：一出现就记进 save.tut（做没做到、被顶掉、被点掉、打起来收起都一样），之后不再出。
   // when：什么时候该出现；done(b)：玩家做到了（b 是出现那一刻的快照），做到了就提前收起；
   // 亮多久按字数算（coachShow 的 visT：一行 6 秒、两行 8 秒），点一下卡片立刻收起；两条之间至少隔 COACH_GAP_MS。
@@ -9728,6 +9745,18 @@
       when: () => curTotal() > coach.cur0 && G.save.bag.length + Object.keys(G.save.equip).length > 0,
       done: (b) => curTotal() < b.cur,
       panel: { tab: 'inv', html: G.T('把通货<b>拖到一件物品上</b>；微光尘让普通物品长出一条词缀') },
+    },
+    {
+      // prog-curve（Q2a）：背包里有一件比身上那件高 2 级以上的普通 / 魔法装备，手里正好有能把它直接升成稀有的通货
+      id: 'upgrade', calm: true, max: 45,
+      get html() {
+        const u = upgradePick();
+        if (!u) return G.T('背包里有更高等级的装备：用<b>点金石</b>或<b>冠冕石</b>直接升成稀有');
+        return G.TF('背包里的{slot}比身上的高 {n} 级：按 <kbd>I</kbd>，把<b>{cur}</b>拖上去，直接升成稀有', { slot: G.SLOT_NAME[u.it.slot], n: u.d, cur: G.CURRENCY[u.cur].name });
+      },
+      when: () => !!upgradePick(),
+      done: (b) => curTotal() < b.cur || !upgradePick(),
+      panel: { tab: 'inv', html: G.T('把<b>点金石</b>（普通物品）或<b>冠冕石</b>（魔法物品）<b>拖到</b>那件更高等级的装备上') },
     },
     {
       id: 'support', calm: true, max: 45,
@@ -10250,6 +10279,11 @@
     hintsGap: (ms) => {
       coach.gapT = performance.now() + (ms || 0);
       coach.pollT = 0;
+    },
+    // 测试用（prog-curve）：「升级装备」提示现在会挑哪件（null = 不出）
+    upgradePick: () => {
+      const u = upgradePick();
+      return u ? { uid: u.it.uid, cur: u.cur, d: u.d } : null;
     },
     // 测试用（lang-en 漏翻扫描）：每条新手提示现在的写法（含面板里那一句，触屏时已换成触屏说法），不显示、不记看过
     hintTexts: () => HINTS.map((h) => ({ id: h.id, calm: !!h.calm, html: touchText(h.html), panel: h.panel ? touchText(h.panel.html) : '' })),

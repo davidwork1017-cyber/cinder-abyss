@@ -469,6 +469,7 @@
     '烬铸图鉴': 'Emberforged Codex',
     '已拾到 {n} / {total}': 'Found {n} / {total}',
     '层级 1 约 {a}%、层级 2 起约 {b}%，最晚第 {k} 次必掉': 'About {a}% in Cycle 1 and {b}% from Cycle 2; guaranteed by kill {k}',
+    '层级 0 第一次打倒每个区域首领：必掉一把本职业能用的烬铸，完美度较低': 'Cycle 0, first kill of each zone boss: a guaranteed Emberforged weapon your class can use, with a low roll',
     '；烈印下击杀{boss}也可能掉': '; can also drop from {boss} under a Fierce Seal',
     '异兆「{name}」': 'Omen: {name}',
     '{boss}（巅峰，首杀必掉）': '{boss} (pinnacle, first kill guaranteed)',

@@ -15424,6 +15424,114 @@ async function mainBody() {
     return '保底序列 ' + r.seq + ' · 名牌 ' + r.full.label;
   });
 
+  await step('首杀（prog-curve）：有职业的角色第一次打倒区域首领——保底稀有换成本职业武器（首领物品等级），层级 0 另掉一把本职业能用的烬铸（完美度 ≤ 35%、区域等级）；再打、层级 1 的首杀烬铸、没有职业的存档照旧', async () => {
+    const r = await ev(() => {
+      const S = G.state, sv = G.save, P = G.player;
+      const keep = { cls: sv.cls, kills: Object.assign({}, sv.bossKills), tier: S.tier, pity: Object.assign({}, sv.uniq.pity), chance: G.UNIQUE_DROP.chance };
+      const rqBoss = G.RELIC_DROP && G.RELIC_DROP.src.boss;
+      if (G.RELIC_DROP) G.RELIC_DROP.src.boss = false; // 只看烬铸和装备：渊契的来源先关掉
+      const wcls = (it) => G.WTYPE_CLS[G.wTypeOfItem(it)];
+      const drop = (kind, level) => {
+        T.clearLoot();
+        G.dropLoot({ isBoss: true, bossKind: kind, level, x: P.x, z: P.z - 3 });
+        const items = S.loot.filter((l) => l.kind === 'item').map((l) => l.data);
+        return { rares: items.filter((it) => it.rarity === 2), uq: items.filter((it) => it.rarity === 3) };
+      };
+      const out = { cls: {} };
+      try {
+        G.UNIQUE_DROP.chance = [0, 0, 0]; // 层级 1 的随机烬铸不掉（只看首杀那一把）
+        const pity = [];
+        for (const cls of G.CLASS_IDS) {
+          sv.cls = cls;
+          const o = (out.cls[cls] = {});
+          for (const kind of G.ZONES.map((z) => z.boss)) {
+            delete sv.bossKills[kind];
+            S.tier = 0;
+            sv.uniq.pity = {};
+            const d = drop(kind, 9);
+            if (Object.keys(sv.uniq.pity).length) pity.push(cls + '/' + kind + JSON.stringify(sv.uniq.pity));
+            const w = d.rares.find((it) => it.slot === 'weapon' && wcls(it) === cls && it.ilvl === 9); // 保底稀有：首领物品等级；烬铸：区域等级（这里没有区域，按首领 − 3）
+            const u = d.uq[0];
+            o[kind] = { w: !!w, uq: u ? u.uq : null, fits: u ? wcls(u) === cls : false, il: u ? u.ilvl : 0, perf: u ? +G.uniquePerfect(u).toFixed(3) : 0, nU: d.uq.length };
+            S.tier = 1; // 层级 1 的首杀：保底稀有照样换成武器，但不掉首杀烬铸
+            sv.uniq.pity = {};
+            const d1 = drop(kind, 29);
+            o[kind].t1 = { w: d1.rares.some((it) => it.slot === 'weapon' && wcls(it) === cls && it.ilvl === 29), nU: d1.uq.length };
+            sv.bossKills[kind] = true; // 再打：照旧
+            S.tier = 0;
+            o[kind].again = drop(kind, 9).uq.length;
+          }
+        }
+        out.pity = pity.join();
+        // 没有职业：层级 0 不掉烬铸
+        delete sv.cls;
+        delete sv.bossKills.golem;
+        out.noCls = drop('golem', 9).uq.length;
+      } finally {
+        G.UNIQUE_DROP.chance = keep.chance;
+        T.clearLoot();
+        if (keep.cls === undefined) delete sv.cls;
+        else sv.cls = keep.cls;
+        sv.bossKills = keep.kills;
+        sv.uniq.pity = keep.pity;
+        S.tier = keep.tier;
+        if (G.RELIC_DROP) G.RELIC_DROP.src.boss = rqBoss;
+      }
+      return out;
+    });
+    const bad = [];
+    for (const cls in r.cls) {
+      for (const kind in r.cls[cls]) {
+        const o = r.cls[cls][kind];
+        if (!o.w || o.nU !== 1 || !o.fits || o.il !== 6 || !(o.perf <= 0.35) || !o.t1.w || o.t1.nU !== 0 || o.again !== 0) bad.push(cls + '/' + kind + ' ' + JSON.stringify(o));
+      }
+    }
+    assert(!bad.length, '首杀掉落不对：' + bad.join('；'));
+    assert(r.pity === '' && r.noCls === 0, '首杀不该动保底计数，没有职业的存档层级 0 不掉烬铸：' + JSON.stringify({ pity: r.pity, noCls: r.noCls }));
+    const pick = Object.keys(r.cls).map((c) => c + '：' + [...new Set(Object.values(r.cls[c]).map((o) => o.uq))].join('/')).join('，');
+    return '首杀烬铸 ' + pick;
+  });
+
+  await step('升级提示（prog-curve）：背包里有比身上那件高 2 级以上的普通 / 魔法装备、又有点金石 / 冠冕石时才挑它（差得最多的那件）；差 1 级、没有通货都不算', lvlFree(async () => {
+    const r = await ev(() => {
+      const sv = G.save;
+      const keep = { bag: sv.bag.slice(), equip: Object.assign({}, sv.equip), cur: Object.assign({}, sv.cur), cls: sv.cls };
+      const out = {};
+      try {
+        delete sv.cls;
+        sv.bag.length = 0;
+        sv.equip.helm = G.rollItem(5, 1, 'helm');
+        sv.equip.boots = G.rollItem(5, 2, 'boots');
+        for (const k in sv.cur) sv.cur[k] = 0;
+        const helmN = G.rollItem(9, 0, 'helm'), bootsM = G.rollItem(6, 1, 'boots'), helm1 = G.rollItem(6, 0, 'helm');
+        sv.bag.push(helm1, helmN, bootsM);
+        out.none = G.ui.upgradePick(); // 没有通货
+        sv.cur.alch = 1;
+        out.alch = G.ui.upgradePick(); // 头盔高 4 级（另一件只高 1 级）
+        sv.cur.alch = 0;
+        sv.cur.regal = 2;
+        out.regal = G.ui.upgradePick(); // 鞋子只高 1 级：不算
+        sv.bag.push(G.rollItem(8, 1, 'boots'));
+        out.regal2 = G.ui.upgradePick();
+        out.ids = { helmN: helmN.uid };
+        out.text = (G.ui.hintTexts().find((h) => h.id === 'upgrade') || {}).html || '';
+      } finally {
+        sv.bag.length = 0;
+        for (const it of keep.bag) sv.bag.push(it);
+        for (const k of Object.keys(sv.equip)) delete sv.equip[k];
+        Object.assign(sv.equip, keep.equip);
+        Object.assign(sv.cur, keep.cur);
+        if (keep.cls !== undefined) sv.cls = keep.cls;
+      }
+      return out;
+    });
+    assert(r.none === null, '没有通货时不该出：' + JSON.stringify(r.none));
+    assert(r.alch && r.alch.uid === r.ids.helmN && r.alch.cur === 'alch' && r.alch.d === 4, '点金石：应挑高 4 级的头盔：' + JSON.stringify(r));
+    assert(r.regal === null && r.regal2 && r.regal2.cur === 'regal' && r.regal2.d === 3, '冠冕石：只差 1 级不算，差 3 级的魔法鞋子才算：' + JSON.stringify(r));
+    assert(/背包里/.test(r.text) && /稀有/.test(r.text), '提示文字不对：' + r.text);
+    return r.text.replace(/<[^>]*>/g, '');
+  }));
+
   await step('残刃（烬断）：你的暴击留下可见的残刃层数，叠满 5 层引爆 MARK.mult 倍武器伤害（必定暴击、吃物理伤害提高），波及 MARK.r 米内的别的敌人（MARK.splash 倍），带残刃的敌人倒下时残刃飞到附近的敌人身上；引爆和召唤物 / 异常的命中不叠层；R 上换成烬铸技「千刃归烬」', lvlFree(async () => {
     const r = await ev(() => {
       T.arena();

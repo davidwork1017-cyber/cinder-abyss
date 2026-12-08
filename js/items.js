@@ -252,8 +252,9 @@
     });
     return n ? sum / n : 1;
   };
-  // 掷一件烬铸武器。q（可选，0..1）：每条词缀行都取区间里这个位置（测试 / 调试用），缺省各自随机
-  G.rollUnique = function (uq, ilvl, q) {
+  // 掷一件烬铸武器。q（可选，0..1）：每条词缀行都取区间里这个位置（测试 / 调试用），缺省各自随机；
+  // qHi（可选，0..1）：各自随机，但只在区间的前 qHi 里掷（层级 0 的首杀烬铸成色低，见 game.js 的 firstForge）
+  G.rollUnique = function (uq, ilvl, q, qHi) {
     const U = G.UNIQUES[uq];
     if (!U) return null;
     ilvl = Math.max(1, Math.round(ilvl) || 1);
@@ -268,7 +269,8 @@
     const tier = maxTier(ilvl);
     U.lines.forEach((ln, i) => {
       const r = G.uniqueLineRange(uq, ilvl, i);
-      const v = q === undefined ? G.randInt(r[0], r[1]) : Math.round(r[0] + (r[1] - r[0]) * G.clamp(q, 0, 1));
+      const hi = qHi === undefined ? r[1] : r[0] + Math.floor((r[1] - r[0]) * G.clamp(qHi, 0, 1));
+      const v = q === undefined ? G.randInt(r[0], hi) : Math.round(r[0] + (r[1] - r[0]) * G.clamp(q, 0, 1));
       item.affixes.push({ id: ln.id, tier, v });
     });
     item.wbase = G.weaponBaseDmg(U.base, ilvl, G.UNIQUE_BASE_Q);
