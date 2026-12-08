@@ -29501,7 +29501,7 @@ async function ultSteps() {
     return '无职业：无；1 / 4 / 9 级：' + lv[1].ids + ' / ' + lv[4].ids + ' / ' + lv[9].ids + '；存档 73 / 丢 / 0';
   });
 
-  await step('职业被动·承灰 / 破甲：挨 3 下以后连招终结技伤害 ×1.36、前两段不变，打出后余火清空；8 秒不挨打余火清空；破绽中（处决不了）的敌人第一下普攻就算终结技（吃余火、清空余火）；4 级起终结技削架势 ×1.4（3 级不变）', async () => {
+  await step('职业被动·承灰 / 破甲：挨 3 下以后连招终结技伤害 ×1.30、前两段不变，打出后余火清空；8 秒不挨打余火清空；破绽中（处决不了）的敌人第一下普攻就算终结技（吃余火、清空余火）；4 级起终结技削架势 ×1.4（3 级不变）', async () => {
     await loadRaw(12);
     const r = await ev(() => {
       U.arena();
@@ -29543,9 +29543,9 @@ async function ultSteps() {
       }
     });
     const k = r.b[2] / r.a[2], k1 = r.b[0] / r.a[0], kb = r.c2 / r.c0;
-    assert(r.a.length === 3 && r.b.length === 3 && r.n3 === 3 && Math.abs(k - 1.36) < 0.02 && Math.abs(k1 - 1) < 0.01 && r.n0 === 0, '承灰：挨 3 下终结技 ×1.36、前段不变、打出清空：' + JSON.stringify(r) + ' k=' + k.toFixed(3));
+    assert(r.a.length === 3 && r.b.length === 3 && r.n3 === 3 && Math.abs(k - 1.3) < 0.02 && Math.abs(k1 - 1) < 0.01 && r.n0 === 0, '承灰：挨 3 下终结技 ×1.30、前段不变、打出清空：' + JSON.stringify(r) + ' k=' + k.toFixed(3));
     assert(r.n1 === 1 && r.nDecay === 0, '承灰：8 秒不挨打应清空：' + JSON.stringify(r));
-    assert(Math.abs(kb - 1.24) < 0.02 && r.nBrk === 0, '破甲：破绽中的敌人第一下普攻算终结技（×1.24、清空余火）：' + JSON.stringify(r) + ' k=' + kb.toFixed(3));
+    assert(Math.abs(kb - 1.2) < 0.02 && r.nBrk === 0, '破甲：破绽中的敌人第一下普攻算终结技（×1.20、清空余火）：' + JSON.stringify(r) + ' k=' + kb.toFixed(3));
     // 削架势：同一把 3 级刃，3 级（没有破甲）和 4 级（有）各打一套
     const po = {};
     for (const L of [3, 4]) {

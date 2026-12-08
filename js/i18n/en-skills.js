@@ -1212,7 +1212,7 @@
     "原版": "Base form",
     // ---------- 职业被动 / 角色技（ult-slice）：数据 CLASS_PASSIVES / ULT，界面 ----------
     "承灰": "Ashbound",
-    "挨打叠余火（最多 5 层），连招终结技每层 +12% 伤害": "Getting hit stacks Embers (up to 5); each adds +12% damage to your combo finisher",
+    "挨打叠余火（最多 5 层），连招终结技每层 +10% 伤害": "Getting hit stacks Embers (up to 5); each adds +10% damage to your combo finisher",
     "每次受到伤害叠 1 层，8 秒没挨打清空。终结技打出后清空。打中破绽中的敌人时，普攻也算终结技（破甲）。": "Each hit you take adds 1 stack; they clear after 8s without being hit, and when a finisher lands. Against an enemy showing an Opening, any basic hit counts as a finisher (Sunder).",
     "破甲": "Sunder",
     "终结技削架势 +40%；打破绽中的敌人，普攻也算终结技": "Finishers break +40% Stance; against an Opening, any basic hit counts as a finisher",
