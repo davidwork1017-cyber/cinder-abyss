@@ -316,6 +316,7 @@ export function checkArt() {
     }
   }
   checkAiHero(budgets, bad);
+  checkAiHeroClass(budgets, bad);
   checkAiSplash(bad);
   checkAiEnemies(budgets, bad);
   checkAiMobs(budgets, bad);
@@ -476,20 +477,72 @@ function checkAiHero(budgets, bad) {
     const bs = s.bones.slice().sort().join(',');
     if (bones0 === null) bones0 = bs;
     else if (bs !== bones0) bad(id, '高 / 低两档的骨骼不是同一组');
-    for (const need of ['pelvis', 'spine_02', 'spine_03', 'neck_01', 'Head', 'upperarm_l', 'lowerarm_l', 'hand_l', 'middle_01_l', 'upperarm_r', 'lowerarm_r', 'hand_r', 'middle_01_r', 'thigh_l', 'calf_l', 'foot_l', 'thigh_r', 'calf_r', 'foot_r'])
-      if (s.bones.indexOf(need) < 0) bad(id, '缺骨骼 ' + need + '（world.js 的 playerAI 要用）');
-    for (const pr of g.json.meshes[0].primitives) {
-      const W = accessor(g, pr.attributes.WEIGHTS_0);
-      let over = 0, sum = 0;
-      for (const w of W) {
-        if (w.filter((x) => x > 0).length > 4) over++;
-        if (Math.abs(w.reduce((a, b) => a + b, 0) - 1) > 0.006) sum++;
-      }
-      if (over) bad(id, over + ' 个顶点超过 4 根骨骼');
-      if (sum) bad(id, sum + ' 个顶点权重和不是 1');
-      if (pr.attributes.COLOR_0 === undefined) bad(id, '没有 COLOR_0（一角一色）');
-    }
+    heroSkinChecks(id, g, s, bad);
   }
+}
+// 主角模型共用的检查：world.js 的 playerAI 要用的骨骼都在、每个顶点 ≤ 4 根骨骼且权重和为 1、一角一色
+function heroSkinChecks(id, g, s, bad) {
+  for (const need of ['pelvis', 'spine_02', 'spine_03', 'neck_01', 'Head', 'upperarm_l', 'lowerarm_l', 'hand_l', 'middle_01_l', 'upperarm_r', 'lowerarm_r', 'hand_r', 'middle_01_r', 'thigh_l', 'calf_l', 'foot_l', 'thigh_r', 'calf_r', 'foot_r'])
+    if (s.bones.indexOf(need) < 0) bad(id, '缺骨骼 ' + need + '（world.js 的 playerAI 要用）');
+  for (const pr of g.json.meshes[0].primitives) {
+    const W = accessor(g, pr.attributes.WEIGHTS_0);
+    let over = 0, sum = 0;
+    for (const w of W) {
+      if (w.filter((x) => x > 0).length > 4) over++;
+      if (Math.abs(w.reduce((a, b) => a + b, 0) - 1) > 0.006) sum++;
+    }
+    if (over) bad(id, over + ' 个顶点超过 4 根骨骼');
+    if (sum) bad(id, sum + ' 个顶点权重和不是 1');
+    if (pr.attributes.COLOR_0 === undefined) bad(id, '没有 COLOR_0（一角一色）');
+  }
+}
+
+// 职业主角的外观（hunter-model）：tools/asset-sources.json 里的 hero-<职业>-hi / -lo 包（按需加载，mobs 表里一个模型），文件在 assets/ai/hero-<职业>/。
+// sha256 和来源记录一致、包里就是这份文件、启动的 chars 包里没有它、hero 预算，而且每一档都不比烬卫（assets/ai/hero 的同一档）重、低档不比 Adventurer 重；
+// 骨骼集合和烬卫完全一样（world.js 的 playerAI 照用）；高 / 低两个包都在；来源记录里有该有的字段、没有机器路径
+const HERO_PACK_RE = /^hero-([a-z]+)-(hi|lo)$/;
+function checkAiHeroClass(budgets, bad) {
+  const src = JSON.parse(fs.readFileSync(path.join(root, 'tools/asset-sources.json'), 'utf8'));
+  const cat = budgets.categories.hero, charsSrc = fs.readFileSync(path.join(root, 'js/assets/chars.js'), 'utf8');
+  const g0 = path.join(root, 'assets/ai/hero');
+  if (!fs.existsSync(path.join(g0, 'hero.glb'))) return;
+  const guard = { hi: stats(readGlb(path.join(g0, 'hero.glb'))), lo: stats(readGlb(path.join(g0, 'hero_lo.glb'))) };
+  const gBones = guard.hi.bones.slice().sort().join(',');
+  const adv = stats(readGlb(path.join(root, 'assets/quaternius-modular-men/Adventurer.glb')));
+  const seen = {};
+  for (const [pack, pk] of Object.entries(src.packs)) {
+    const m = HERO_PACK_RE.exec(pack);
+    if (!m) continue;
+    const cls = m[1], q = m[2], id0 = 'ai/hero-' + cls;
+    (seen[cls] || (seen[cls] = [])).push(q);
+    const entries = Object.entries(pk.mobs || {});
+    if (entries.length !== 1 || entries[0][0] !== 'aihero_' + cls + '_' + q) { bad(id0, pack + ' 的 mobs 表应该只有 aihero_' + cls + '_' + q); continue; }
+    const pf = path.join(root, 'assets/ai/hero-' + cls, 'provenance.json');
+    if (!fs.existsSync(pf)) { bad(id0, '没有来源记录 provenance.json'); continue; }
+    const provTxt = fs.readFileSync(pf, 'utf8'), prov = JSON.parse(provTxt);
+    if (/\/home\/|\/Users\/|[A-Z]:\\/.test(provTxt)) bad(id0, '来源记录里有机器路径');
+    for (const k of ['source', 'generation', 'licences', 'skinning', 'processing', 'resemblance']) if (!prov[k]) bad(id0, '来源记录缺 ' + k);
+    const packFile = path.join(root, 'js/assets', pack + '.js');
+    if (!fs.existsSync(packFile)) { bad(id0, '没有 js/assets/' + pack + '.js（跑 node tools/pack-assets.mjs）'); continue; }
+    const ps = fs.readFileSync(packFile, 'utf8'), data = JSON.parse(ps.slice(ps.indexOf('= {') + 2, ps.lastIndexOf(';')));
+    const [key, rel] = entries[0], fn = path.basename(rel), id = 'ai/hero-' + cls + '/' + fn, f = path.join(root, 'assets', rel);
+    if (!fs.existsSync(f)) { bad(id, '文件不在'); continue; }
+    const buf = fs.readFileSync(f), sha = crypto.createHash('sha256').update(buf).digest('hex');
+    if (!prov.outputs || prov.outputs[fn] !== sha) bad(id, 'sha256 和 provenance.json 记的不一致（重新生成以后要一起更新来源记录）');
+    if (!data.mobs || data.mobs[key] !== buf.toString('base64')) bad(id, 'js/assets/' + pack + '.js 里的 ' + key + ' 不是这份文件（重新跑 node tools/pack-assets.mjs）');
+    if (charsSrc.indexOf('"' + key + '"') >= 0) bad(id, key + ' 在启动的 chars 包里（职业主角的模型要按需加载）');
+    const g = readGlb(buf), s = stats(g), h = s.max[1] - s.min[1];
+    if (s.tris > cat.tris) bad(id, '三角形 ' + s.tris + ' 超过 hero 预算 ' + cat.tris);
+    if (s.tris > guard[q].tris) bad(id, '三角形 ' + s.tris + ' 比烬卫同一档（' + guard[q].tris + '）重');
+    if (q === 'lo' && s.tris > adv.tris) bad(id, '低档 ' + s.tris + ' 个三角形，比 Adventurer（' + adv.tris + '）重');
+    if (s.materials > cat.materials) bad(id, '材质 ' + s.materials + ' 个，超过 ' + cat.materials);
+    if (s.textures > cat.textures) bad(id, '贴图 ' + s.textures + ' 张，超过 ' + cat.textures);
+    if (h < cat.h[0] || h > cat.h[1]) bad(id, '高度 ' + h.toFixed(3) + ' 不在 ' + cat.h.join('–'));
+    if (!s.bones.length) bad(id, '没有蒙皮');
+    else if (s.bones.slice().sort().join(',') !== gBones) bad(id, '骨骼集合和烬卫的模型不一样（world.js 的 playerAI 照用烬卫的那一套）');
+    heroSkinChecks(id, g, s, bad);
+  }
+  for (const cls in seen) if (seen[cls].length !== 2) bad('ai/hero-' + cls, '高 / 低两档的包要都有（hero-' + cls + '-hi / -lo）');
 }
 
 // AI 生成的游魂 / 烬骸仆从（ai3d-enemies，art/ai/hero_rig.py 按 art/ai/enemy/*.json 生成）：assets/ai/enemy/ 下高 / 低两档 + 来源记录。
@@ -581,7 +634,7 @@ function checkAiMobs(budgets, bad) {
   const cat = budgets.categories.mob;
   const charsSrc = fs.readFileSync(path.join(root, 'js/assets/chars.js'), 'utf8');
   for (const [pack, pk] of Object.entries(src.packs)) {
-    if (!pk.mobs) continue;
+    if (!pk.mobs || HERO_PACK_RE.test(pack)) continue; // 职业主角的包（hero-<职业>-hi / -lo）见 checkAiHeroClass
     const kind = pack.replace(/^mob-/, '');
     const id0 = 'ai/' + kind;
     if (!cat) { bad(id0, 'art/budgets.json 没有 mob 预算'); return; }

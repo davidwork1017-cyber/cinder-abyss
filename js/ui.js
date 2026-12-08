@@ -7295,6 +7295,8 @@
   }
   function clsPreview(c) {
     if (!G.world || !G.world.setPlayerGear) return;
+    // hunter-model：预览时主角也换成这个职业的外观（有自己模型的职业；包没到先是烬卫的，到了再换）；c 为空 = 回到存档的职业
+    if (G.world.setPlayerClass) G.world.setPlayerClass(c || undefined);
     if (!c) return G.world.setPlayerGear(G.save.equip);
     const m = menu.cls && menu.cls.mode;
     const w = m === 'new' ? null : clsHeld(c);
@@ -7842,6 +7844,7 @@
     }
     closeClass();
     G.applyClass(cls, 'new');
+    if (G.world && G.world.setPlayerClass) G.world.setPlayerClass(); // 职业定了：外观换成它的
     startHere(k);
   }
   // 还没有存档的新角色就地开始（不重载）：k = 落在哪一栏（-1 = 当前栏）

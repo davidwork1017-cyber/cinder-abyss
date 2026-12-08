@@ -13579,10 +13579,12 @@
     let m = null;
     // monsters-ai：新怪的模型不在启动的 chars 包里，在各自的 mob-<种> 包（按需加载，见 AI_MOB / mobNeed）的 mobs 表里；
     // 包还没到的时候不记「没有」，包到了再查一次
-    const ms = MOB_OF_MODEL[key] && window.CA_ASSETS && window.CA_ASSETS[MOB_OF_MODEL[key]];
+    // hunter-model：职业主角的模型同样在按需包（hero-<职业>-hi / -lo，见 HERO_KIT）的 mobs 表里
+    const pk = MOB_OF_MODEL[key] || HERO_PACK[key];
+    const ms = pk && window.CA_ASSETS && window.CA_ASSETS[pk];
     const st = ms ? { models: ms.mobs } : window.CA_ASSETS && window.CA_ASSETS.chars;
     const b64 = st && st.models && st.models[key];
-    if (!b64 && MOB_OF_MODEL[key]) return null;
+    if (!b64 && pk) return null;
     try {
       if (b64) {
         m = cParse(b64);
@@ -13595,14 +13597,21 @@
     return (CM[key] = m);
   }
   // 这副骨架要不要换成 C 模型：有配置、模型解析成功、没有被关掉（window.CA_PROCEDURAL_CHARS = true 时全部用程序化外观）
+  // noAi：true 不用 AI 模型（主角 Adventurer、敌人 Quaternius）；'guard'（只对主角）不用职业模型、用烬卫的 aihero（cTry 的回退）
   function cSpec(key, noAi) {
     let sp = CSPEC[key];
     if (!sp || window.CA_PROCEDURAL_CHARS) return null;
     // 主角默认用 AI 生成的模型（ai3d-hero，chars 包里的 aihero_hi / aihero_lo，低画质用低档）；包里没有、解析失败、
     // 或者套用时出错（见 cTry），退回 Adventurer。window.CA_OLD_HERO = true 时直接用 Adventurer（对比用）
-    if (key === 'player' && !noAi && !window.CA_OLD_HERO) {
-      const mk = qualId === 'low' ? 'aihero_lo' : 'aihero_hi';
-      if (cModel(mk)) sp = Object.assign({}, CSPEC.playerAI, { model: mk, aiHero: true });
+    // hunter-model：有自己模型的职业（HERO_KIT）先用职业模型（包没到 / 按住 / 解析失败就用 aihero），差异叠在 playerAI 上
+    if (key === 'player' && noAi !== true && !window.CA_OLD_HERO) {
+      const hc = noAi === 'guard' ? 'guard' : heroBuild || 'guard', kit = HERO_KIT[hc];
+      const mc = hc !== 'guard' && !heroHeld.has(hc) ? heroModel(hc) : null;
+      if (mc && cModel(mc)) sp = Object.assign({}, CSPEC.playerAI, kit.spec, { pivot: Object.assign({}, CSPEC.playerAI.pivot, kit.spec.pivot), model: mc, aiHero: true, heroCls: hc });
+      else {
+        const mk = qualId === 'low' ? 'aihero_lo' : 'aihero_hi';
+        if (cModel(mk)) sp = Object.assign({}, CSPEC.playerAI, { model: mk, aiHero: true, heroCls: 'guard' });
+      }
     } else if (AI_ENEMY[key] && !noAi && !window.CA_OLD_ENEMY) {
       // 游魂 / 烬骸仆从同样默认用 AI 生成的模型（ai3d-enemies：chars 包里的 aihusk_* / aithrall_*，低画质用低档）；
       // 骨骼集合和现网模型一样（见 AI_ENEMY），程序化关节、动作照旧。包里没有或套用出错（cTry）退回 Quaternius 的模型
@@ -13629,6 +13638,17 @@
         return make(cs);
       } catch (e) {
         if (window.console) console.warn('[角色] ' + key + ' 套用模型失败，改用' + (cs.aiHero ? '原来的模型' : '程序化外观'), e);
+      }
+      // 职业主角的模型套用失败：先退回烬卫的 aihero（hunter-model）
+      if (cs.heroCls && cs.heroCls !== 'guard') {
+        const cg = cSpec(key, 'guard');
+        if (cg && cg.heroCls === 'guard') {
+          try {
+            return make(cg);
+          } catch (e) {
+            if (window.console) console.warn('[角色] ' + key + ' 套用烬卫模型失败，改用原来的模型', e);
+          }
+        }
       }
       // AI 模型套用失败：退回原来的模型（主角 Adventurer，敌人 Quaternius），再不行才用程序化外观
       const c2 = cs.aiHero ? cSpec(key, true) : null;
@@ -13933,6 +13953,7 @@
     rig.skin4 = true;
     rig.cDl = dl; // 各关节的位移：运行时再加的刚性零件（提灯的自产件，见 lanternGeo）照这个平移
     rig.cModel = cs.model;
+    if (cs.heroCls) rig.heroCls = cs.heroCls; // hunter-model：主角按哪个职业的外观建的（guard = 烬卫的 aihero）
     rig.cPose = { G, Gi, P, pos, md };
     if (cs.ankle !== undefined) rig.ankle = typeof cs.ankle === 'function' ? cs.ankle(rig) : cs.ankle;
     if (cs.stride) rig.stride = cs.stride;
@@ -14772,7 +14793,7 @@
     if (!ent || ent.removed || ent.dying) return;
     const o = opts || {};
     if (ent.kind === 'player') {
-      const dbl = makePlayerEnt();
+      const dbl = makePlayerEnt(ent.rig); // 替身和本体同一副骨架（职业外观，hunter-model）
       scene.remove(dbl.group);
       corpseRoot.add(dbl.group);
       dbl.orphan = true;
@@ -15216,10 +15237,12 @@
     }
   }
   // 主角骨架（手里的 lo 档）和两档掉落模型都建好以后，包里解码出来的源几何体就用不着了（约 0.4 MB）：放掉。之后不再读它们
+  // hunter-model：有职业自己的主角模型时（HERO_KIT），手里的 lo 档留着（约一半）：换职业 / 改选 / 包晚到时还要再建一副主角骨架
   function aiwRelease() {
     if (!G.assets.dropGeo) return;
-    for (const t of AIW_TYPES) if (aiwHas[t]) for (const sfx of ['', '_lo']) G.assets.dropGeo('ca/aiwpn_' + t + sfx);
-    for (const sfx of ['', '_lo']) G.assets.dropGeo('ca/aiwpn_gatling_barrel' + sfx);
+    const sfxs = Object.keys(HERO_PACK).length ? [''] : ['', '_lo'];
+    for (const t of AIW_TYPES) if (aiwHas[t]) for (const sfx of sfxs) G.assets.dropGeo('ca/aiwpn_' + t + sfx);
+    for (const sfx of sfxs) G.assets.dropGeo('ca/aiwpn_gatling_barrel' + sfx);
   }
   // 掉落的弓补一根弦：两个弓梢（长轴两端 3% 里的顶点的平均位置）之间一根细方棍，米白色，和脚本件的弦一样
   function aiwBowString(g) {
@@ -15624,6 +15647,61 @@
     const n = pos('neck_01'), o = piv0('sf' + side + '1');
     return [n[0] + PL_KNOT[0] + (o[0] - SF.kx), n[1] + PL_KNOT[1], n[2] + PL_KNOT[2]];
   };
+  // hunter-model：每个职业一套主角外观（class-identity 设计稿 A.5）。cSpec('player') 按建骨架时的职业（playerRig(cls)，缺省 G.save.cls）取这里的一项：
+  //   guard：烬卫，也是没有职业的存档（老存档、测试 harness、bench）用的 = chars 包里的 aihero_hi / aihero_lo，和原来逐字节一样；
+  //   有自己模型的职业：model = 模型 key 前缀（_hi / _lo 按画质），pack = 按需加载的包名前缀（-hi / -lo：一局只加载当前画质那一个，不进启动包），
+  //   spec = 叠在 CSPEC.playerAI 上的差异（keep 留哪些程序化零件、pivot 尾巴挂点、extra 后加部件），elem = 自发光件（招牌光点）的颜色。
+  // 还没有模型的职业（引星人 / 掌灯人 / 炉匠）先用 guard。回退链：本职业模型 → aihero → Adventurer → 程序化（cSpec / cTry），哪一步失败都不报页面错误
+  const SF_J = { sfL1: 1, sfL2: 1, sfL3: 1, sfR1: 1, sfR2: 1, sfR3: 1 };
+  // 夜猎：围巾尾巴换成斗篷后摆的两片短尾（沿用尾巴的 3 节链、只挂前 2 节，共约 0.45 米），挂在斗篷背后的下沿；不要护肩、不要掌心余烬（左手握弓会穿模）；
+  // 斗篷扣左侧一颗猎印光点（职业绿，亮度见 huntDotK）。挂点和光点按模型的骨骼枢轴算（模型上量过：斗篷背后下沿在 spine_03 下 0.05、z ≈ −0.165）
+  const HUNT_TAIL = { x: 0.085, dy: -0.05, z: -0.18, len: [0.28, 0.17], w: [0.085, 0.074, 0.052], c: [0x2c3a26, 0x3a4c32], ci: 0x222c1c };
+  const HUNT_DOT = [0.032, -0.08, 0.139]; // 相对 neck_01
+  const huntKnot = (side) => (pos) => {
+    const s = pos('spine_03');
+    return [(side === 'L' ? 1 : -1) * HUNT_TAIL.x, s[1] + HUNT_TAIL.dy, HUNT_TAIL.z];
+  };
+  const HERO_KIT = {
+    guard: { model: null },
+    hunt: {
+      model: 'aihero_hunt', pack: 'hero-hunt', elem: 0x7ed67a,
+      spec: {
+        keep: (j) => !PL_BODY[j] && !SF_J[j],
+        pivot: { sfL1: huntKnot('L'), sfR1: huntKnot('R') },
+        extra: (b, pos) => {
+          const T = HUNT_TAIL;
+          b.surf(SURF.cloth);
+          for (const side of ['L', 'R']) {
+            const k = huntKnot(side)(pos), w0 = T.w[0] / 2, w1 = T.w[1] / 2, w2 = T.w[2] / 2, l0 = T.len[0] + 0.03, l1 = T.len[1];
+            b.at('sf' + side + '1').pd(gPlate('hn/mt0', [[-w0, 0.03], [w0, 0.03], [w1, -l0 + 0.03], [-w1, -l0 + 0.03]], 0.008, 0.004), T.c, T.ci, k[0], k[1], k[2], 0, 0, 0);
+            b.at('sf' + side + '2').pd(gPlate('hn/mt1', [[-w1, 0.03], [w1, 0.03], [w2, -l1 + 0.05], [0, -l1], [-w2, -l1 + 0.05]], 0.008, 0.004), T.c, T.ci, k[0], k[1] - SF.len[0], k[2], 0, 0, 0);
+          }
+          const n = pos('neck_01');
+          b.at('chest').g(gOct(0.011), 1.3, n[0] + HUNT_DOT[0], n[1] + HUNT_DOT[1], n[2] + HUNT_DOT[2], 0, 0.6, 0, 1, 1.25, 0.6);
+        },
+      },
+    },
+  };
+  // 模型 key → 它所在的按需包（cModel 到这个包的 mobs 表里找，包没到不记「没有」）
+  const HERO_PACK = Object.create(null);
+  for (const c in HERO_KIT) if (HERO_KIT[c].pack) for (const q of ['hi', 'lo']) HERO_PACK[HERO_KIT[c].model + '_' + q] = HERO_KIT[c].pack + '-' + q;
+  let heroBuild = null; // playerRig 建骨架时的职业（cSpec 读）
+  let heroForce = null; // 测试 / bench 用（W.heroForce）：不管存档是什么职业，都按这个职业取外观（'guard' = 强制烬卫的模型）
+  const heroHeld = new Set(); // 测试用（W.heroHold）：按住的职业当作包加载失败，退回 aihero
+  // 这一局主角按哪个职业的外观：没有职业、不认识的职业、还没有模型的职业都是 guard
+  const heroCls = (cls) => {
+    const c = heroForce || (cls !== undefined ? cls : G.save && G.save.cls);
+    return typeof c === 'string' && HERO_KIT[c] && HERO_KIT[c].model ? c : 'guard';
+  };
+  const heroModel = (c) => HERO_KIT[c].model + (qualId === 'low' ? '_lo' : '_hi');
+  // 包名按画质：渲染器建好以前（main.js 启动时）按存档 / 设备的画质档算，和 preloadZone、W.init 取的同一个档
+  function heroLow() {
+    if (renderer) return qualId === 'low';
+    let qs = G.save && G.save.opts && G.save.opts.quality;
+    if (!QUALITY[qs] && G.defaultQuality) qs = G.defaultQuality();
+    return qs === 'low';
+  }
+  const heroPack = (c) => HERO_KIT[c].pack + (heroLow() ? '-lo' : '-hi');
   // 卡通配色（设计稿 2.3）：模型贴图调色板的几种颜色各换成游魂自己的一套——灰烬灰的冷皮肤、两种暗紫褐的破衣，
   // 贴图里的血污换成余烬裂纹（自发光，见 vglow），眼白压成深眼窝、瞳孔发光。比地面亮一档、比主角暗、饱和度低。
   // 每项：[贴图里的原色（最近的那个算数）, 下端色, 上端色]；渐变按静止姿态的高度（0.2 → 1.95）
@@ -16652,8 +16730,21 @@
   const mobHeld = new Set(); // 测试用（W.mobHold）：按住的种类当作包还没到，借游魂外观、不换
   const mobReady = (k) => !AI_MOB[k] || (!mobHeld.has(k) && !!cModel('ai' + k + (qualId === 'low' ? '_lo' : '_hi')));
 
-  function playerRig() {
-    return rigOf('player', () => cTry('player', (cs) => {
+  // hunter-model：主角的骨架按职业分开缓存（player:<职业>，见 HERO_KIT / heroCls）；没有职业的存档是 player:guard，建出来和原来逐字节一样
+  function playerRig(cls) {
+    let hc = cls === undefined ? heroCls() : cls;
+    if (hc !== 'guard' && !heroReady(hc)) hc = 'guard'; // 包还没到（或按住了）：就是烬卫的那副，不另建一副一样的
+    return rigOf('player:' + hc, () => {
+      heroBuild = hc;
+      try {
+        return heroRigFix(playerRigBuild());
+      } finally {
+        heroBuild = null;
+      }
+    });
+  }
+  function playerRigBuild() {
+    return (cTry('player', (cs) => {
       const STEEL = 0x5d6a84, STEEL_D = 0x343c4e, GOLD = 0xdcae45, BLADE = 0xd9dee6, WOOD = 0x6b4a32, BONE = 0xd9cfb6;
       const b = rigBuilder('player', NB_BIG, cs);
       b.j('root', null, 0, 1.0, 0).j('spine', 'root', 0, 1.1, 0).j('chest', 'spine', 0, 1.32, 0).j('head', 'chest', 0, 1.62, 0.01);
@@ -17102,7 +17193,15 @@
     if (nk === 0) a = 0;
     else if (nk === 1) a = 1;
     o[J.wA + 6] = o[J.wA + 7] = o[J.wA + 8] = a;
-    setGlow(ent, 1 + Math.sin(t * 5) * 0.12);
+    setGlow(ent, ent.rig.heroCls === 'hunt' ? huntDotK() : 1 + Math.sin(t * 5) * 0.12);
+  }
+  // 夜猎的猎印光点（hunter-model）：平时淡淡亮着；猎印被动生效（场上有带印的敌人）时亮一点，跳印时闪一下。
+  // 只读状态 G.state.huntMark = { n: 带印的敌人数, t: 上一次跳印的模拟时间 }（职业被动那一批写它；没有就是平时的亮度），不取随机数
+  function huntDotK() {
+    const S = G.state, hm = S && S.huntMark;
+    if (!hm) return 0.8;
+    const fl = hm.t >= 0 && S.time >= hm.t ? Math.max(0, 1 - (S.time - hm.t) / 0.25) : 0;
+    return (hm.n > 0 ? 1.2 : 0.8) + fl * 0.9;
   }
 
   // ----- 手臂 IK：双手武器的左手握在柄上；动作里也可以直接给出手（武器）在胸口坐标系里的位置与朝向 -----
@@ -19393,8 +19492,10 @@
       ent.aura.scale.setScalar(rar >= 3 ? ga[2] * 1.3 : rar >= 2 ? ga[2] : ga[1]);
     }
   }
-  function makePlayerEnt() {
-    const ent = newEnt('player', playerRig(), WH, 0xff8a3a, 1.15); // 元素色 = 左手余烬的橙（设计稿 2.3 #ff8a3a）
+  // cls：职业（缺省按存档）或者直接给一副主角骨架（死亡替身用本体那副）
+  function makePlayerEnt(cls) {
+    const ent = newEnt('player', cls && cls.rest ? cls : playerRig(cls), WH, 0xff8a3a, 1.15); // 元素色 = 左手余烬的橙（设计稿 2.3 #ff8a3a）
+    heroElem(ent);
     ent.sock = { weapon: { j: 0, x: 0, y: 0, z: 1 }, hand: { j: 0, x: 0, y: -0.06, z: 0.02 } };
     ent.gearType = 0;
     ent.gearClips = null;
@@ -19410,8 +19511,139 @@
     trail.ent = ent; // 刀光只跟真正的玩家（死亡替身、预热用的那只不拖）
     ent.ring = groundDisc(ent, dashRingTex(), 0xffd08a, 0.95, 0.42);
     gearFrom(ent, G.save && G.save.equip);
+    heroWant = heroCls();
     return ent;
   };
+
+  // ---------- 职业主角的外观（hunter-model）----------
+  // 自发光件的颜色跟着外观走：烬卫是左手余烬的橙（newEnt 时给的），夜猎是猎印光点的职业绿
+  function heroElem(ent) {
+    const kit = HERO_KIT[ent.rig.heroCls || 'guard'], gm = ent.glowMat;
+    if (!gm || !kit || !kit.elem) return;
+    gm.emissive.copy(lin(kit.elem));
+    gm.color.copy(gm.emissive).multiplyScalar(0.25);
+    gm.userData.e0 = gm.emissive.clone();
+  }
+  // 骨架建好以后补上运行时才加的零件（自产提灯：先加载好的话，新职业的骨架也要有）
+  function heroRigFix(rig) {
+    if (lanternSt === 2 && rig && rig.geoVar && !rig.geoVar.lantern) {
+      const a = lanternGeo(rig, 'ca/gear_lantern'), b = lanternGeo(rig, 'ca/gear_lantern_t3');
+      if (a && b) {
+        rig.geoVar.lantern = a;
+        rig.geoVar.lanternT3 = b;
+      }
+    }
+    return rig;
+  }
+  // 包到了：之前包没到时建的这个职业的骨架（退回了 aihero）作废，下次 playerRig 重新建
+  function heroDropStale(c) {
+    const r = rigCache['player:' + c];
+    if (r && r.heroCls !== c) delete rigCache['player:' + c];
+  }
+  const heroReady = (c) => c === 'guard' || (!heroHeld.has(c) && !!(G.assets && G.assets.ready && G.assets.ready([heroPack(c)])));
+  let heroWant = null; // 玩家实体现在应该是哪个职业的外观（选职业页预览、改选时变）
+  const heroStat = { late: 0, swaps: 0, preloadMs: -1, preloadOk: null }; // 测试 / bench 用（W.heroInfo）
+  // 要这个职业的模型包（没有自己模型的职业、按住的职业直接好 / 不好）。返回 Promise（是否能用职业模型）
+  W.heroNeed = function (cls) {
+    const c = heroCls(cls);
+    if (c === 'guard') return Promise.resolve(true);
+    if (heroHeld.has(c) || !G.assets || !G.assets.known(heroPack(c))) return Promise.resolve(false);
+    return G.assets.need([heroPack(c)]).then((ok) => {
+      if (ok) heroDropStale(c);
+      return !!ok;
+    });
+  };
+  // 启动（main.js）：存档的职业有自己的模型时，和首个区域的素材包一起要它，最多等 maxMs，开场（W.heroBoot）等它有了结果再进区。
+  // 没有职业 / 烬卫的存档返回 null（启动顺序和原来一样）
+  let heroBootP = null, heroStarted = false;
+  W.heroPreload = function (maxMs) {
+    const c = heroCls();
+    if (c === 'guard') return null;
+    const t0 = performance.now();
+    heroBootP = W.heroNeed(c).then((ok) => {
+      if (heroStat.preloadMs < 0) (heroStat.preloadMs = +(performance.now() - t0).toFixed(1)), (heroStat.preloadOk = ok);
+      return ok;
+    });
+    return Promise.race([heroBootP, new Promise((r) => setTimeout(() => r(false), maxMs || 2500))]);
+  };
+  // 开场、第一帧画出来以前（main.js 的 start）：包到了就把主角换成职业模型（这时还没画过一帧，看不到换的过程）；
+  // 还没到（超时）就先用烬卫的模型进区，包晚到了再原地换（heroStat.late 记次数，测性能时报告冷启动走了几次这条路）
+  W.heroBoot = function () {
+    heroStarted = true;
+    const c = heroWant;
+    if (!c || c === 'guard') return;
+    if (heroReady(c)) return void playerSwap(G.player && G.player.ent, playerRig(c));
+    if (heroBootP)
+      heroBootP.then((ok) => {
+        const ent = G.player && G.player.ent;
+        if (!ok || !ent || ent.removed || heroWant !== c || ent.rig.heroCls === c) return;
+        if (playerSwap(ent, playerRig(c))) heroStat.late++;
+      });
+  };
+  // 选职业 / 10 级前改选 / 选职业页的预览：玩家实体原地换成这个职业的外观（包没到先保持现在的，到了再换）；cls 不给 = 存档的职业
+  W.setPlayerClass = function (cls) {
+    const c = heroCls(cls === undefined || cls === null ? undefined : cls);
+    heroWant = c;
+    const go = () => {
+      const ent = G.player && G.player.ent;
+      if (heroWant !== c || !ent || ent.removed) return;
+      playerSwap(ent, playerRig(heroReady(c) ? c : 'guard'));
+    };
+    if (heroReady(c)) return go();
+    go(); // 先换成烬卫（从别的职业的外观换过来时），包到了再换
+    W.heroNeed(c).then((ok) => ok && go());
+  };
+  // 原地换骨架（和首领的 bossSwap 一样不调 newEnt、不取随机数）：刀光、脚环、光环、武器这些引用都还在这个实体上
+  function playerSwap(ent, rig) {
+    if (!ent || ent.removed || ent.dying || !rig || ent.rig === rig) return false;
+    const n = rig.rest.length;
+    ent.rig = rig;
+    ent.pose = new Float32Array(n);
+    ent.from = new Float32Array(n);
+    ent.out = new Float32Array(n);
+    ent.pose.set(rig.rest);
+    ent.from.set(rig.rest);
+    ent.out.set(rig.rest);
+    ent.mdl = new Float32Array(rig.nJ * 12);
+    if (ent.bones.length !== rig.NB * 16) ent.uBones.value = ent.bones = new Float32Array(rig.NB * 16);
+    ent.clip = null;
+    ent.fadeT = ent.fadeDur = 0;
+    ent.meshBody.geometry = rig.geoBody;
+    const body = ent.meshBody.parent;
+    if (ent.meshGlow) {
+      ent.meshGlow.geometry = rig.geoGlow || new T.BufferGeometry();
+      ent.meshGlow.visible = !!rig.geoGlow;
+    } else if (rig.geoGlow) body.add((ent.meshGlow = new T.Mesh(rig.geoGlow, ent.glowMat)));
+    if (ent.meshAux) ent.meshAux.geometry = rig.geoAux || new T.BufferGeometry();
+    for (const m of [ent.bodyMat, ent.glowMat, ent.depthMat].concat(ent.auxMat ? [ent.auxMat] : [])) {
+      if (rig.skin4) m.defines.SKIN4 = 1;
+      else delete m.defines.SKIN4;
+      m.needsUpdate = true;
+    }
+    // 变体零件（武器）：旧骨架的拿掉，按新骨架的重建（材质照旧）
+    if (ent.vMesh) for (const k in ent.vMesh) for (const m of ent.vMesh[k]) body.remove(m);
+    ent.vMesh = null;
+    heroRigFix(rig);
+    for (const vn in rig.geoVar || {}) addVarMeshes(ent, vn);
+    // 自发光件的颜色：先回到余烬橙，再按外观改
+    const gm = ent.glowMat;
+    gm.emissive.copy(lin(0xff8a3a));
+    gm.color.copy(gm.emissive).multiplyScalar(0.25);
+    gm.userData.e0 = gm.emissive.clone();
+    heroElem(ent);
+    applyGear(ent, ent.gearType, ent.gearRar | 0, ent.gearVar);
+    solveRig(ent);
+    heroStat.swaps++;
+    return true;
+  }
+  // 测试 / bench 用
+  W.heroInfo = () => {
+    const ent = G.player && G.player.ent;
+    return { cls: heroCls(), want: heroWant, rigCls: ent && ent.rig.heroCls, model: ent && ent.rig.cModel, tris: ent && ent.rig.tris, late: heroStat.late, swaps: heroStat.swaps, preloadMs: heroStat.preloadMs, preloadOk: heroStat.preloadOk, pack: heroCls() === 'guard' ? null : heroPack(heroCls()) };
+  };
+  W.heroHold = (cls, on) => (on === false ? heroHeld.delete(cls) : heroHeld.add(cls), heroHeld.has(cls));
+  W.heroForce = (cls) => (heroForce = cls && HERO_KIT[cls] ? cls : null);
+  W.heroKits = () => Object.keys(HERO_KIT).filter((c) => c === 'guard' || HERO_KIT[c].model);
   function gearFrom(ent, equip) {
     const w = equip && equip.weapon;
     const type = w ? gearIndex(w.baseIdx | 0) : -1, rar = w ? G.clamp(w.rarity | 0, 0, 3) : 0;
@@ -19435,7 +19667,7 @@
     if (lanternSt || !G.assets || !G.assets.known || !G.assets.known('kit-gear')) return;
     lanternSt = 1;
     G.assets.need(['kit-gear']).then((ok) => {
-      const rig = ok ? playerRig() : null;
+      const ent = G.player && G.player.ent, rig = ok ? (ent && !ent.removed ? ent.rig : playerRig()) : null;
       const a = rig && lanternGeo(rig, 'ca/gear_lantern'), b = rig && lanternGeo(rig, 'ca/gear_lantern_t3');
       if (!a || !b) {
         lanternSt = 3;
@@ -19444,6 +19676,7 @@
       rig.geoVar.lantern = a;
       rig.geoVar.lanternT3 = b;
       lanternSt = 2;
+      for (const k in rigCache) if (k.startsWith('player:')) heroRigFix(rigCache[k]); // 别的职业已经建好的骨架也补上（换外观时用得上）
       if (G.save) W.setPlayerGear(G.save.equip);
     });
   };
@@ -26577,7 +26810,8 @@
   }
   // 在 (x,z) 留一个 ent（玩家）当前姿势的残影；a 初始亮度，dur 淡出秒数，wait 延迟多久才出现，ry（可选）朝向（缺省照 ent 的）
   W.afterimage = function (ent, x, z, hex, a, dur, wait, ry) {
-    if (!ent || ent.removed || ent.rig !== playerRig()) return;
+    // hunter-model：主角的骨架按职业分开（player:<职业>），残影用这个实体当前那副的本体网格
+    if (!ent || ent.removed || ent.rig.key !== 'player' || !ghosts.length || ent.rig.NB !== ghosts[0].mesh.material.defines.NB) return;
     let g = null;
     for (let i = 0; i < ghosts.length; i++) if (!ghosts[i].on) { g = ghosts[i]; break; }
     if (!g) {
@@ -26589,6 +26823,15 @@
     g.dur = dur || 0.3;
     g.a0 = a === undefined ? 0.9 : a;
     g.wait = wait || 0;
+    if (g.mesh.geometry !== ent.rig.geoBody) {
+      g.mesh.geometry = ent.rig.geoBody;
+      const md = g.mesh.material.defines;
+      if (!ent.rig.skin4 !== !md.SKIN4) {
+        if (ent.rig.skin4) md.SKIN4 = 1;
+        else delete md.SKIN4;
+        g.mesh.material.needsUpdate = true;
+      }
+    }
     g.u.uBones.value.set(ent.bones);
     g.u.uColor.value.set(hex === undefined ? 0xbfd8ff : hex);
     g.u.uA.value = g.wait > 0 ? 0 : g.a0;
