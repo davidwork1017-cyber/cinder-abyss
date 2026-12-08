@@ -106,6 +106,11 @@
   // flow.act：只算顿帧的倍率（0 = 定格）。处决的时间轴按它走——世界放慢时玩家这一击照常利落。
   const flow = (G.flow = { stop: 0, slow: 0, slowDur: 0, slowK: 1, k: 1, act: 1 });
   G.flowStep = function (raw) {
+    // 大招演出的定格（ult-slice）：整个世界停住，顿帧 / 慢动作的计时也不走，演完接着走
+    if (G.cutin && G.cutin.hold()) {
+      flow.act = flow.k = 0;
+      return 0;
+    }
     let act = 1;
     if (flow.stop > 0) {
       if (flow.stop >= raw) {
@@ -622,6 +627,7 @@
       volMaster: toInt(ro.volMaster, 0, 100, 80), volSfx: toInt(ro.volSfx, 0, 100, 80),
       volAmb: toInt(ro.volAmb, 0, 100, 60), volMusic: toInt(ro.volMusic, 0, 100, 50), mute: !!ro.mute,
     };
+    if (ro.cutin === 'short' || ro.cutin === 'off') s.opts.cutin = ro.cutin; // 大招演出（ult-slice）：完整是默认，不写这个键
     if (ro.musicSrc === 'gen') s.opts.musicSrc = 'gen'; // 音乐来源（music-ai）：只有选了「生成」才有这个键，老存档没有 = 录制
     if (ro.salvageOffCls === true) s.opts.salvageOffCls = true; // 自动分解其他职业武器（T36）：只有打开时才有这个键，老存档没有 = 关
     // 新手提示开关（hint-once）：只有在设置里动过才有这个键；没有 = 按存档算默认（10 级以上、进过轮回或打通烬渊深处的默认关，见 ui.js hintsOn）
@@ -846,6 +852,9 @@
     s.clsFree = [C.node.id];
     for (const id of rf) if (G.TREE[id] && id !== C.node.id && s.passives.indexOf(id) >= 0 && s.clsFree.length < 2) s.clsFree.push(id);
     if (s.passives.indexOf(C.node.id) < 0) s.passives.push(C.node.id);
+    // 烬魄（ult-slice）：只有解锁了角色技的角色才留着这个键（0–100）
+    const ulp = (G.CLASS_PASSIVES[cls] || []).find((p) => p.ult);
+    if (ulp && (s.level | 0) >= ulp.lv && typeof raw.ult === 'number' && raw.ult >= 0) s.ult = Math.min(G.ULT.max, raw.ult);
     // 手改过的存档身上挂着别的职业的武器：背包有空就卸进去（不删）
     const w = s.equip.weapon;
     if (w && G.WTYPE_CLS[(G.BASES.weapon[w.baseIdx | 0] || {}).type] !== cls && s.bag.length < BAG_SIZE) {
@@ -1980,6 +1989,7 @@
     // 手里烬铸武器的机制（blade 残刃 / tri 三相共鸣 / soul 魂火轮回），没有时 null
     const w = G.liveWeapon();
     P.uMech = w && w.rarity === 3 && G.UNIQUES[w.uq] ? G.UNIQUES[w.uq].mech : null;
+    if (!dry) G.cpSync(); // 职业被动 / 角色技（ult-slice）：按职业和等级重算开关
     if (P.ent && !dry) G.world.setPlayerGear(save.equip); // 手里的武器模型跟着装备走
     if (!dry && G.world && G.world.towerPrefetch && Array.isArray(save.bar) && save.bar.indexOf('arc') >= 0) G.world.towerPrefetch(); // 雷塔在技能栏上：先把 AI 塔座的包要来（storm-tower）
     return P;
@@ -4570,6 +4580,7 @@
     } else {
       st.hits++;
       if (hit.crit) st.crits++;
+      if (CP.ult) ultHit(e, hit.total); // 烬魄：造成伤害
       const ch = P.chain;
       ch.n++;
       ch.t = CHAIN_KEEP;
@@ -4669,6 +4680,7 @@
     const save = G.save;
     const inf = info || NO_INFO;
     if (e.vDot && e.vDot.pool > 0) dotJump(e); // 刻式「传焰」：宿主死了，没烧完的黑焰跳出去
+    if (CP.ult) ultKill(e); // 烬魄：打死敌人
     e.dead = true;
     e.deathT = 0.25;
     e.hp = 0;
@@ -4785,6 +4797,7 @@
       inp.tapDodge = inp.tapExec = 0;
     }
     flowReset();
+    cpReset(); // 焚心断收手、火圈收起、演出中止
   }
 
   // src（可选）：伤害的来源 { x, z }，决定受击后仰的方向
@@ -4821,6 +4834,7 @@
     }
 
     P.life -= dmg;
+    if (CP.cls) cpHurt(dmg); // 承灰：余火 +1；烬魄按损失的生命加
     W.text(P.x + G.vrand(-0.3, 0.3), P.z, '-' + Math.round(dmg), '#ff5a4a', 17);
     W.shake(Math.min(0.6, 0.18 + (dmg / P.maxLife) * 1.6));
     G.ui.hurt();
@@ -7081,6 +7095,7 @@
       let nHit = 0;
       const heavy = st.w >= 1 && W.impactStyleNow && !W.impactStyleNow(); // skill-b3a：普攻的重击 / 终结：命中的近白弯月换成细斩线（只换画法）
       if (heavy) W.impactStyle('heavy');
+      const cpf = cpSwing(sk, st); // 承灰 / 破甲：这一刀算不算终结技（没有被动时 null）
       try {
       for (const e of hits) {
         // 击退方向：从玩家指向敌人；横斩再带一点顺着刀势的切向，两段的手感因此不同
@@ -7090,7 +7105,8 @@
         // st.mute（class-d2b2 燎原）：第二只起命中特效静音（随机数照取，引出的爆燃也一起静音），只冒暗芯火星
         const mu = st.mute && nHit++ > 0;
         if (mu) W.fxMute(true);
-        G.hitEnemy(e, ctx, st.mult, { ang, w: st.w, kb: st.kb, poise: st.poise, quiet: true });
+        const ck = cpf ? cpHitK(cpf, e, _cpk) : null;
+        G.hitEnemy(e, ctx, ck ? st.mult * ck.m : st.mult, { ang, w: st.w, kb: st.kb, poise: ck ? st.poise * ck.p : st.poise, quiet: true });
         if (mu) {
           W.fxMute(false);
           fxOpt('emberSpark', e.x, e.z, e.height);
@@ -7100,6 +7116,7 @@
         if (!e.dead) W.shudder(e.ent, 0.05 + st.w * 0.03, (st.stop + 50) / 1000);
       }
       } finally { if (heavy) W.impactStyle(null); }
+      if (cpf) cpSwingEnd(cpf);
       // 这一刀砍中了：顿帧、镜头顺势一顶、一声闷响；终结技再加一记推近
       const stop = (st.stop + (crit ? 25 : 0)) * ctx.stopK;
       G.hitStop(stop);
@@ -11852,6 +11869,7 @@
     const st = state.stats;
     st.execs++;
     st.hits++;
+    if (CP.ult) ultGain(G.ULT.gain.exec); // 烬魄：处决（终式接的那一下在冷静期里，不另加）
     const ch = P.chain;
     ch.n++;
     ch.t = CHAIN_KEEP;
@@ -11906,6 +11924,352 @@
       }
     }
     if (P.exec === x && x.t >= EXEC.dur) endExec(false);
+  }
+
+  // =====================================================================
+  // 职业被动 + 烬魄量表 + 角色技（ult-slice）
+  // =====================================================================
+  // 被动全由 save.cls + save.level 推出来（G.CLASS_PASSIVES），存档不记；没有职业（测试 harness、bench）时所有开关都是关的，
+  // 下面的钩子原样放行，Math.random 的调用次数、战斗指纹都不变。
+  // 存档只多一个键 save.ult（烬魄 0–100）：只在解锁了角色技的角色身上、第一次攒到烬魄时才写（没有这个键 = 0，G.ultVal 照 0 算），老代码读档时丢掉（无损可退）。
+  // 大招演出（js/ult.js 的 G.cutin）只管画面：定格期间主循环不推进模拟，所以三档设置的模拟结果完全一样。
+  const CP = (P.cp = { has: {}, ult: null, cls: null });
+  const ASH = (P.ash = { n: 0, t: 0 }); // 承灰：余火层数、离清空还有几秒
+  const UG = (G.ultRt = { lock: 0, bank: 0, bossBank: 0, hurtBank: 0, full: false, casts: 0 }); // 量表的运行时（不存档）
+  let ultFields = []; // 焚心断砸地后留下的火圈（接着烧到 dur）
+  G.cpSync = function () {
+    const C = G.clsDef();
+    const cls = C ? G.save.cls : null;
+    CP.cls = cls;
+    const has = {};
+    for (const p of cls ? G.clsPassives(cls) : []) has[p.id] = true;
+    CP.has = has;
+    CP.ult = has.ult && G.ULT[cls] ? G.ULT[cls] : null;
+    if (!has.ash) ASH.n = ASH.t = 0;
+  };
+  G.cpHas = (id) => !!CP.has[id];
+
+  // ---------- 承灰 ----------
+  function ashTick(dt) {
+    if (ASH.n > 0) {
+      ASH.t -= dt;
+      if (ASH.t <= 0) ASH.n = ASH.t = 0;
+    }
+  }
+  // 挨了一下（hurtPlayer 里实际扣血之后）：余火 +1；量表按损失的生命加
+  function cpHurt(dmg) {
+    if (CP.has.ash) {
+      ASH.n = Math.min(G.ASH.max, ASH.n + 1);
+      ASH.t = G.ASH.keep;
+    }
+    if (CP.ult && UG.lock <= 0 && !P.ult) {
+      const g = G.ULT.gain;
+      const v = Math.min(UG.hurtBank, ((dmg / Math.max(1, P.maxLife)) * 100 * g.hurt) * (CP.cls === 'guard' ? g.hurtK : 1));
+      if (v > 0) {
+        UG.hurtBank -= v;
+        ultGain(v);
+      }
+    }
+  }
+  // 连招的一下要不要按终结技算（承灰 / 破甲）：返回这一刀的记录，没有被动时 null（不分配）
+  const cpSw = { fin: false, k: 1, n: 0, used: false };
+  function cpSwing(sk, st) {
+    if (!(CP.has.ash || CP.has.pierce) || !sk.combo) return null;
+    cpSw.fin = st.w >= 2;
+    cpSw.n = CP.has.ash ? ASH.n : 0;
+    cpSw.k = 1 + G.ASH.per * cpSw.n;
+    cpSw.used = false;
+    return cpSw;
+  }
+  // 这一刀打这个敌人时：伤害倍率、削架势倍率（写进 out）
+  function cpHitK(sw, e, out) {
+    out.m = 1;
+    out.p = 1;
+    const fin = sw.fin || (CP.has.pierce && e.brokenT > 0);
+    if (!fin) return out;
+    out.m = sw.k;
+    if (sw.fin && CP.has.pierce) out.p = G.PIERCE.poise;
+    sw.used = true;
+    return out;
+  }
+  // 这一刀结算完：算过终结技的话清空余火；满层打出终结技给一点烬魄（职业动作）
+  function cpSwingEnd(sw) {
+    if (!sw.used) return;
+    if (sw.n >= G.ASH.max) ultGain(G.ULT.gain.act, true);
+    if (sw.n > 0) {
+      ASH.n = ASH.t = 0;
+      if (G.world.ashSpend) G.world.ashSpend(P.x, P.z, sw.n);
+    }
+  }
+  const _cpk = { m: 1, p: 1 };
+
+  // ---------- 烬魄量表 ----------
+  G.ultMax = () => G.ULT.max;
+  G.ultVal = () => (CP.ult ? G.save.ult || 0 : 0);
+  // 量表的状态（界面层读）：on 解锁了；v 当前值；ready 满了能放；lock 放完的冷静期还剩几秒；act 正在放
+  const ultSt = { on: false, v: 0, ready: false, lock: 0, act: false, ash: 0, ashOn: false };
+  G.ultState = function () {
+    ultSt.on = !!CP.ult;
+    ultSt.v = G.ultVal();
+    ultSt.ready = ultSt.on && ultSt.v >= G.ULT.max;
+    ultSt.lock = UG.lock;
+    ultSt.act = !!P.ult;
+    ultSt.ashOn = !!CP.has.ash;
+    ultSt.ash = ASH.n;
+    return ultSt;
+  };
+  // free：不受放完后的冷静期限制（终式返还）
+  function ultGain(v, free) {
+    if (!CP.ult || !(v > 0) || P.dead) return;
+    if (!free && (UG.lock > 0 || P.ult)) return;
+    const s = G.save;
+    const was = s.ult || 0;
+    s.ult = Math.min(G.ULT.max, was + v);
+    if (was < G.ULT.max && s.ult >= G.ULT.max && G.ui.ultReady) G.ui.ultReady();
+  }
+  G.ultGain = ultGain;
+  function ultTick(dt) {
+    if (UG.lock > 0) UG.lock = Math.max(0, UG.lock - dt);
+    const g = G.ULT.gain;
+    UG.bank = Math.min(g.dmg, UG.bank + g.dmg * dt);
+    UG.bossBank = Math.min(g.boss, UG.bossBank + g.boss * dt);
+    const hc = g.hurtCap * (CP.cls === 'guard' ? g.hurtK : 1);
+    UG.hurtBank = Math.min(hc * 2, UG.hurtBank + hc * dt); // 一下重击最多一次领 2 秒的份
+  }
+  // 你亲手打中一下：按这一下占目标最大生命的比例加，每秒最多 gain.dmg（首领 gain.boss）
+  function ultHit(e, dmg) {
+    if (!CP.ult || UG.lock > 0 || P.ult || !(dmg > 0)) return;
+    const g = G.ULT.gain;
+    let v = Math.min(UG.bank, ((dmg / Math.max(1, e.maxHp)) * 100) * g.dmgK);
+    if (e.isBoss) v = Math.min(v, UG.bossBank);
+    if (!(v > 0)) return;
+    UG.bank -= v;
+    if (e.isBoss) UG.bossBank -= v;
+    ultGain(v);
+  }
+  function ultKill(e) {
+    if (!CP.ult) return;
+    ultGain(e.elite || e.isBoss ? G.ULT.gain.elite : G.ULT.gain.kill);
+  }
+  // 进区域：最多带 carry 进去（读档接着玩的那一次不算）
+  function ultCarry() {
+    if (CP.ult && G.save.ult > G.ULT.carry) G.save.ult = G.ULT.carry;
+  }
+
+  // ---------- 角色技：焚心断（烬卫）----------
+  // V：满了才记进缓冲（处决 / 翻滚途中按下的，能出手时立刻放）；不满时界面层抖一下量表
+  G.ultPress = function () {
+    if (!CP.ult || P.dead) return false;
+    if (G.ultVal() < G.ULT.max) {
+      if (G.ui.ultDeny) G.ui.ultDeny();
+      return false;
+    }
+    G.input.tapUlt = G.bufferTime('cast');
+    return true;
+  };
+  // 一次焚心断对一个敌人打的总伤害（单体）：普攻秒伤 × sec
+  function ultTotal() {
+    const bid = G.weaponBasic();
+    if (!bid) return 0;
+    return G.skillDps(G.skillCtx(bid)) * CP.ult.sec;
+  }
+  G.ultTotal = () => (CP.ult ? ultTotal() : 0);
+  // 终式的目标：冲斩路线上 / 落点砸地范围里破绽中的敌人，取最近的
+  function ultFinTarget(ang, len, R) {
+    let best = null;
+    let bd = Infinity;
+    const sn = Math.sin(ang), cs = Math.cos(ang);
+    const ex = P.x + sn * len, ez = P.z + cs * len;
+    for (const e of state.enemies) {
+      if (e.dead || !(e.brokenT > 0) || e.executed) continue;
+      const d = dist(e.x, e.z, P.x, P.z);
+      const inLine = enemiesInLine(P.x, P.z, ang, len, CP.ult.width / 2).indexOf(e) >= 0;
+      if (!inLine && dist(e.x, e.z, ex, ez) - e.r > R && d - e.r > G.POISE.execRange) continue;
+      if (d >= bd) continue;
+      best = e;
+      bd = d;
+    }
+    return best;
+  }
+  function canUlt() {
+    if (!CP.ult || P.dead || P.exec || P.ult || P.roll.t > 0) return false;
+    if (G.ultVal() < G.ULT.max) return false;
+    return !P.cast || (P.cast.fired && P.cast.t >= P.cast.cancelT);
+  }
+  function startUlt() {
+    if (!canUlt()) return false;
+    const U = CP.ult, W = G.world, inp = G.input;
+    const save = G.save;
+    save.ult = 0;
+    UG.lock = G.ULT.lock;
+    UG.casts++;
+    state.stats.ults = (state.stats.ults || 0) + 1;
+    P.cast = null;
+    comboReset();
+    inp.tap[0] = inp.tap[1] = inp.tap[2] = inp.tap[3] = inp.tap[4] = 0;
+    inp.tapDodge = inp.tapExec = inp.tapUlt = 0;
+    // 朝准星；准星离得太近（贴着自己）就朝面向
+    let ang = P.face;
+    const ax = inp.mouse.wx - P.x, az = inp.mouse.wz - P.z;
+    if (Math.hypot(ax, az) > 0.4) ang = Math.atan2(ax, az);
+    const slamR = U.slam[0] + (U.slam[1] - U.slam[0]) * (CP.has.ash ? ASH.n / G.ASH.max : 0);
+    const fin = ultFinTarget(ang, U.dash, slamR);
+    let len = U.dash;
+    if (fin) {
+      ang = Math.atan2(fin.x - P.x, fin.z - P.z);
+      len = Math.max(0, Math.min(U.dash, dist(fin.x, fin.z, P.x, P.z) - fin.r - 0.9)); // 冲到它身前
+      fin.execLock = true; // 演出和冲斩途中破绽不会到点结束
+    }
+    len = rayLen(P.x, P.z, ang, len, PLAYER_PAD);
+    const ctx = relicAtkCtx(1, 2, 2.2, 0);
+    ctx.id = 'ult';
+    const avg = Math.max(1e-6, G.avgHit(ctx));
+    P.ult = {
+      t: 0, ang, x0: P.x, z0: P.z, x1: P.x + Math.sin(ang) * len, z1: P.z + Math.cos(ang) * len, len,
+      fin, slamR, ctx, avg, tot: ultTotal(), dealt: new Map(), poised: new Set(), dash: false, slam: false, ashN: ASH.n,
+    };
+    P.face = P.drawFace = ang;
+    P.moving = false;
+    P.iframe = Math.max(P.iframe, U.t.end + 0.2);
+    if (CP.has.ash && ASH.n > 0) ASH.n = ASH.t = 0; // 余火化进砸地的火圈里
+    W.play(P.ent, 'ult_dash', { dur: 0.5, contact: U.t.dash });
+    W.setTrail(0xffb070);
+    if (W.ultStart) W.ultStart(P.ult);
+    G.sfx('ultcast');
+    if (G.cutin) G.cutin.start(CP.cls, P.ult); // 演出：只管画面，模拟到下一帧起冻住
+    return true;
+  };
+  G.ultTryStart = startUlt; // 测试用
+  // 打一下：share 是总伤害的哪一份；对首领累计封顶在 bossCap × 最大生命
+  function ultStrike(u, e, share, ang, w, poiseCut) {
+    if (!e || e.dead) return 0;
+    const U = CP.ult;
+    let mult = (share * u.tot) / u.avg;
+    const hp0 = e.hp;
+    if (e.isBoss) {
+      // 首领一次最多打掉 bossCap：超出的部分事后还回去；但这一下不能直接把还剩一大截的首领打死（来不及还），
+      // 所以按最坏情况（暴击、破绽）估一个上限，会打穿剩余生命时先把倍率压下来
+      const room = e.maxHp * U.bossCap - (u.dealt.get(e) || 0);
+      if (room <= 0) mult = 0;
+      else if (room < e.hp) {
+        const hi = mult * u.avg * 3 * (e.brokenT > 0 ? G.POISE.taken : 1);
+        if (hi >= e.hp) mult *= (e.hp * 0.9) / hi;
+      }
+    }
+    if (mult > 0) G.hitEnemy(e, u.ctx, mult, { ang, w, kb: w >= 2 ? 2.4 : 0.4, poise: 0, quiet: true, noImpact: w < 2 });
+    let got = Math.max(0, hp0 - Math.max(0, e.hp));
+    if (e.isBoss && !e.dead) {
+      const cap = e.maxHp * U.bossCap;
+      const prev = u.dealt.get(e) || 0;
+      const over = prev + got - cap;
+      if (over > 0) {
+        e.hp += Math.min(over, got); // 超出封顶的部分还回去（首领只在这一下之前就剩不到封顶时才会被打死）
+        got -= Math.min(over, got);
+      }
+      u.dealt.set(e, prev + got);
+    }
+    // 削架势：一次削掉上限的 poiseCut（不足的直接破绽），每个敌人一次
+    if (poiseCut && !e.dead && e.poiseMax > 0 && !(e.brokenT > 0) && !u.poised.has(e)) {
+      u.poised.add(e);
+      e.poise -= e.poiseMax * poiseCut;
+      e.poiseT = G.POISE.delay;
+      if (e.poise <= 0 && G.breakEnemy(e, ang) && P.relic.duanyue) G.relicSpread(e);
+    }
+    return got;
+  }
+  function updateUlt(dt) {
+    const u = P.ult, U = CP.ult, W = G.world;
+    if (!U) return endUlt(true);
+    u.t += dt;
+    const T = U.t;
+    // 冲斩：起手蹲身（0 → 0.12），冲过去（0.12 → dash），撞墙截断
+    if (!u.dash) {
+      const f = G.clamp((u.t - 0.12) / (T.dash - 0.12), 0, 1);
+      const s = f * f * (3 - 2 * f);
+      const nx = u.x0 + (u.x1 - u.x0) * s, nz = u.z0 + (u.z1 - u.z0) * s;
+      if ((nx !== P.x || nz !== P.z) && W.walkable(nx, nz, PLAYER_PAD * 0.8)) {
+        P.x = nx;
+        P.z = nz;
+      }
+      if (u.t >= T.dash) {
+        u.dash = true;
+        P.x = u.x1;
+        P.z = u.z1;
+        const hits = [];
+        for (const e of enemiesInLine(u.x0, u.z0, u.ang, u.len + 1.2, U.width / 2)) if (losClear(u.x0, u.z0, e.x, e.z)) hits.push(e);
+        for (const e of hits) ultStrike(u, e, U.parts.dash, u.ang, 2, U.poise);
+        if (W.ultDash) W.ultDash(u.x0, u.z0, u.x1, u.z1, u.ang, hits.length);
+        G.hitStop(70);
+        W.shake(0.35);
+        W.punch(u.ang, 0.5);
+        G.sfx('ultdash');
+      }
+    }
+    if (u.dash && !u.anim2 && u.t >= 0.5) {
+      u.anim2 = true;
+      W.play(P.ent, 'ult_slam', { dur: 0.72, contact: T.slam - 0.5 });
+    }
+    if (u.dash && !u.slam && u.t >= T.slam) {
+      // 回身砸地：以落点为圆心
+      u.slam = true;
+      const R = u.slamR * Math.sqrt(u.ctx.area);
+      const hits = [];
+      for (const e of enemiesIn(P.x, P.z, R)) if (losClear(P.x, P.z, e.x, e.z)) hits.push(e);
+      for (const e of hits) ultStrike(u, e, U.parts.slam, Math.atan2(e.x - P.x, e.z - P.z), 3, U.poise);
+      ultFields.push({ x: P.x, z: P.z, R, n: 0, next: T.slam + (U.dur - T.slam) / U.burnN, t: T.slam, u });
+      if (W.ultSlam) W.ultSlam(P.x, P.z, R, u.ang, u.ashN, hits.length);
+      G.hitStop(110);
+      W.shake(0.75);
+      W.fovKick(4);
+      G.sfx('ultslam');
+    }
+    if (u.t >= T.end) endUlt(false);
+  }
+  // aborted：倒下 / 换区 / 重生——收手；正常结束时终式的目标还在破绽里就直接接处决
+  function endUlt(aborted) {
+    const u = P.ult;
+    if (!u) return;
+    P.ult = null;
+    UG.lock = G.ULT.lock; // 冷静期从打完那一刻算 3 秒（期间不攒烬魄；终式返还不受限）
+    const e = u.fin;
+    if (e) e.execLock = false;
+    if (aborted) {
+      G.world.stop(P.ent, 0.1);
+      ultFields = [];
+      return;
+    }
+    if (e && !e.dead && e.brokenT > 0 && !e.executed) {
+      ultGain(CP.ult.refund, true); // 终式：返还
+      state.stats.ultFin = (state.stats.ultFin || 0) + 1;
+      G.execute(e); // 够不着（隔墙）就算了，返还照给
+    }
+  }
+  // 火圈余烧：每跳 parts.burn，圈里的都吃（不再削架势）
+  function ultFieldTick(dt) {
+    if (!ultFields.length) return;
+    const U = CP.ult;
+    if (!U) {
+      ultFields = [];
+      return;
+    }
+    for (let i = ultFields.length - 1; i >= 0; i--) {
+      const f = ultFields[i];
+      f.t += dt;
+      while (f.n < U.burnN && f.t >= f.next) {
+        f.n++;
+        f.next += (U.dur - U.t.slam) / U.burnN;
+        for (const e of enemiesIn(f.x, f.z, f.R)) ultStrike(f.u, e, U.parts.burn, Math.atan2(e.x - f.x, e.z - f.z), 0, 0);
+        if (G.world.ultBurn) G.world.ultBurn(f.x, f.z, f.R, f.n);
+      }
+      if (f.n >= U.burnN) ultFields.splice(i, 1);
+    }
+  }
+  function cpReset() {
+    if (P.ult) endUlt(true);
+    ultFields = [];
+    UG.lock = 0;
+    if (G.input) G.input.tapUlt = 0;
+    if (G.cutin) G.cutin.abort();
   }
 
   G.useFlask = function (kind) {
@@ -12097,6 +12461,12 @@
     terrainTick(dt);
     sealTick(dt);
     updateChests();
+    if (CP.cls) {
+      ashTick(dt);
+      if (CP.ult) ultTick(dt);
+    }
+    if (ultFields.length) ultFieldTick(dt);
+    if (inp.tapUlt > 0 && !P.exec) inp.tapUlt -= adt; // 处决途中按下的 V 一直留着，处决完立刻放
     for (let i = 0; i < 5; i++) if (inp.tap[i] > 0) inp.tap[i] -= adt;
     if (inp.tapDodge > 0) inp.tapDodge -= adt;
     if (inp.tapExec > 0) inp.tapExec -= adt;
@@ -12115,6 +12485,10 @@
     if (P.exec) {
       // 处决：位置和朝向都由处决自己管
       updateExec(adt);
+      P.moving = false;
+    } else if (P.ult) {
+      // 焚心断：冲斩、砸地都由它自己管位置
+      updateUlt(dt);
       P.moving = false;
     } else if (P.roll.t > 0) {
       // 翻滚：固定方向冲刺，期间不施法（按下的技能留在缓冲里，滚完就出）
@@ -12137,7 +12511,9 @@
         acted = !!e && G.execute(e);
       }
       if (!acted && inp.tapDodge > 0) acted = G.dodge();
+      if (!acted && inp.tapUlt > 0) acted = startUlt(); // 角色技（V）
       if (acted) {
+        if (P.ult) P.moving = false;
         P.moving = P.roll.t > 0;
       } else {
         // 手上没有动作，或上一个动作已经过了可取消的时刻（连击段的收招）：可以开始下一个
@@ -12642,6 +13018,7 @@
     if (!(v > 0) || save.level >= MAX_LEVEL) return;
     save.xp += v;
     let gained = 0;
+    const lv0 = save.level;
     while (save.level < MAX_LEVEL && save.xp >= G.xpNeed(save.level)) {
       save.xp -= G.xpNeed(save.level);
       save.level++;
@@ -12656,6 +13033,8 @@
       P.mana = P.maxMana;
     }
     if (G.ui.levelToast) G.ui.levelToast(save.level, gained); // 60 秒内连升几级：同一条 toast 改写，不另弹（toast-zero）
+    // 职业被动 / 角色技这一级解锁：大字提示一次（只看跨过的等级，读档不算）
+    if (save.cls && G.ui.passiveToast) for (const pv of G.CLASS_PASSIVES[save.cls] || []) if (pv.lv > lv0 && pv.lv <= save.level) G.ui.passiveToast(save.cls, pv);
     if (G.world.levelUpFx) G.world.levelUpFx(P.x, P.z); // vf-vfx3：金色的环往外画开 + 竖直的细光痕（原来 4.5 米环 + 30 粒金光点）
     else G.world.ring(P.x, P.z, 4.5, 0xffd75e, 0.6);
     G.sfx('level');
@@ -14540,6 +14919,7 @@
 
     clearSealFx();
     pinClear(); // 从余烛殿出来：收掉重燃环、变暗
+    if (state.zone) ultCarry(); // 烬魄：每次进区域最多带 carry 进去（开机读档接着玩的那一次 state.zone 还是空的，不扣）
     const level = def.level + tier * G.TIER_LEVELS;
     state.zone = W.buildZone(def, level);
     if (W.setGloom) W.setGloom(G.runMods.gloom || null); // 渊印「幽晦」：雾和暖光收近；不是幽晦就复位
