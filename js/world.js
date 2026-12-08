@@ -25267,11 +25267,12 @@
   const IMPACT_HEX = { phys: 0xfff0d0, fire: 0xff7a2c, cold: 0x9fe0ff, light: 0xffec70, chaos: 0xff6ad2 };
   // 卡通版：命中点一颗硬边的星，顺着打击方向甩出几片实色尖片，脚下扬起实心的烟团，地上留一摊星形的印子；
   // 原来的细火花只留一小半。低画质碎块减半
-  // skill-b2：W.impactStyle('cut' | 'ash' | 'blink' | null)——瞬断 / 千刃归烬 / 换影的重斩命中时临时换画法：物理的近白弯月（重击 + 暴击约 1.5 米）换成一道细斩线，
+  // skill-b2：W.impactStyle('cut' | 'ash' | 'blink' | 'heavy' | 'dagger' | null)——瞬断 / 千刃归烬 / 换影的重斩命中时临时换画法：物理的近白弯月（重击 + 暴击约 1.5 米）换成一道细斩线，
   // 星芒缩小一半；只换形状批里的件，随机数一样。调用方在 wsStrike / hitEnemy 前后成对设置
   let impStyle = null;
   // skill-b3a：heavy = 其余近战重击（武器技的重斩、普攻的重击 / 终结）也换成细斩线（只换线，不加轮廓闪 / 暗芯斩痕：那是三招招牌的）
-  const IMP_STYLE = { cut: [0xd8e2f4, 0x9fb0cc], ash: [0xffc890, 0xff9b3d], blink: [0xd8c8f4, 0x8a74b8], heavy: [0xeadcc0, 0xa08a6c] };
+  // dagger-fx：dagger = 双匕连刺的每一下（命中处一道钢色 → 夜猎绿的细斩线，不是近白弯月；只换画法）
+  const IMP_STYLE = { cut: [0xd8e2f4, 0x9fb0cc], ash: [0xffc890, 0xff9b3d], blink: [0xd8c8f4, 0x8a74b8], heavy: [0xeadcc0, 0xa08a6c], dagger: [0xc6d0dc, 0x5aa85e] };
   // skill-b3a：重斩命中的分量（不铺面）：怪身上的轮廓闪颜色 + 每一下一道粗一点、暗芯的余烬斩痕（外沿余烬、芯是焦黑）
   const IMP_RIM = { cut: 0xff9a50, ash: 0xff7a2c, blink: 0xb07aff };
   const IMP_STREAK = { cut: [0xff8a3a, 0xc04a1a], ash: [0xffa040, 0xcc5418], blink: [0xc58aff, 0x7a44c0] }; // 亮余烬边（前 40% 亮一档，之后余烬色），不混白
@@ -25660,7 +25661,7 @@
     it.on = true;
     it.t = 0;
     it.dur = o.dur || 0.22;
-    const pal = fxPal(hexOf(hex));
+    const pal = o.pal || fxPal(hexOf(hex)); // o.pal（dagger-fx）：直接给三档颜色 [外沿, 主色, 内沿]，不按 hex 推
     it.u.uC0.value.set(pal[0]);
     it.u.uColor.value.set(pal[1]);
     it.u.uC2.value.set(pal[2]);
@@ -26884,6 +26885,73 @@
     for (let i = 0; i < n; i++) {
       const k = i / n;
       spawnP(x0 + dx * k + rand(-0.15, 0.15), rand(0.3, 1.6), z0 + dz * k + rand(-0.15, 0.15), (dx / (d || 1)) * rand(1, 3), rand(-0.2, 0.6), (dz / (d || 1)) * rand(1, 3), rand(0.2, 0.4), rand(0.12, 0.22), _c.r + (1 - _c.r) * wm, _c.g + (1 - _c.g) * wm, _c.b + (1 - _c.b) * wm, 0, 2.5);
+    }
+  };
+  // dagger-fx：双匕「连刺」的一刺。原来借刃的 thrustFx：一米宽的加色淡紫光带 + 刺尖一颗四芒星 + 一串往白混的火星，看着像放了一道法术。
+  // 现在像两把刀：全画进形状批（不占 draw，比原来少一条光带、一颗闪光）。从出刺那只手（side 1 右手 / −1 左手，取手上的挂点）到刺尖一道细钢线
+  // （亮芯很短，之后收细成夜猎绿），刺尖一道斜着的短刀痕（左右手斜向相反，连刺几下叠成一个叉），几粒钢色碎火星顺着刺的方向崩出去。低画质火星减半
+  const DG = { steel: 0xc6d0dc, steelD: 0x56616f, green: 0x7ed67a, greenD: 0x3d7444 };
+  const DG_SLASH = [0xd2dae4, 0x8e9aa8, 0x3a4450]; // 终结的两道月牙：钢色（外沿浅钢、主色中钢、内沿暗钢），不再是淡紫
+  const _dgS = { x: 0, y: 0, z: 0 }, _dgH = new T.Vector3();
+  // 镜头的屏幕横向（水平分量，单位向量）：刀痕的叉画在镜头平面里，任何朝向看上去都是斜的
+  function dgCamH() {
+    _dgH.set(1, 0, 0).applyQuaternion(camQ);
+    _dgH.y = 0;
+    if (_dgH.lengthSq() < 1e-6) _dgH.set(1, 0, 0);
+    _dgH.normalize();
+  }
+  // 出刺那只手的位置，和从身体中线指向这只手的水平单位向量（刀痕斜向用）
+  function dgHand(x, z, sn, cs, side) {
+    const ent = G.player && G.player.ent;
+    let hx = x - cs * 0.25 * side, hy = 1.1, hz = z + sn * 0.25 * side;
+    if (ent && !ent.removed && ent.rig) {
+      W.entSocket(ent, side < 0 ? 'handL' : 'handR', _dgS);
+      hx = _dgS.x; hy = _dgS.y; hz = _dgS.z;
+    }
+    let lx = hx - x, lz = hz - z;
+    const f = lx * sn + lz * cs;
+    lx -= sn * f; lz -= cs * f;
+    const ll = Math.hypot(lx, lz);
+    if (ll < 0.05) { lx = -cs * side; lz = sn * side; } else { lx /= ll; lz /= ll; }
+    return { hx, hy: Math.min(1.5, Math.max(0.7, hy)), hz, lx, lz };
+  }
+  W.daggerStab = function (x, z, ang, len, hex, side) {
+    if (!PF.vShape) return;
+    const lo = qualId === 'low', sn = Math.sin(ang), cs = Math.cos(ang), sd = side < 0 ? -1 : 1;
+    const h = dgHand(x, z, sn, cs, sd);
+    const L = Math.max(0.8, len * 0.92);
+    // 细钢线：手前 0.15 米起，到刺尖略往下压
+    const x0 = h.hx + sn * 0.15, z0 = h.hz + cs * 0.15, y0 = h.hy;
+    const tx = x + sn * L * 0.86, tz = z + cs * L * 0.86, ty = y0 - 0.12;
+    vsBrush(VSH.bar, 4, 3, DG.steel, DG.green, 0.3, 0.35, 0.45);
+    vsEmit(x0, y0, z0, tx - x0, ty - y0, tz - z0, 0.15, 0.05);
+    // 刺尖的斜刀痕：画在镜头平面里（屏幕横向 × 竖直），从这只手在屏幕上的那一侧的上方斜到另一侧的下方，左右手斜向相反，几刺叠成一个叉
+    const d = Math.min(L * 0.72, L - 0.3), cx = x + sn * d, cz = z + cs * d, cy = y0 - 0.08;
+    dgCamH();
+    const ss = h.lx * _dgH.x + h.lz * _dgH.z < 0 ? -1 : 1, a = vr(0.34, 0.42) * ss, up = vr(0.36, 0.44);
+    vsBrush(VSH.bar, 4, 3, DG.steel, DG.greenD, 0.3, 0.35, 0.25);
+    vsEmit(cx + _dgH.x * a, cy + up, cz + _dgH.z * a, -_dgH.x * a * 2, -up * 2, -_dgH.z * a * 2, 0.2, 0.07);
+    // 碎火星：短钢线顺着刺的方向往前、往两边崩
+    vsBrush(VSH.bar, 0, 0, DG.steel, DG.steelD, 0.15, 0.3, 0.4);
+    for (let i = 0, n = lo ? 1 : 3; i < n; i++) {
+      const b = ang + vr(-0.6, 0.6), v = vr(4, 7);
+      vsEmit(cx, cy + vr(-0.1, 0.15), cz, Math.sin(b) * v, vr(0.3, 1.8), Math.cos(b) * v, vr(0.1, 0.16), 0.03, 0.26, 0, 0, 6, 4);
+    }
+  };
+  // 终结（交叉横斩）：两道钢色月牙（同原来两次 W.slash，只换颜色、带子收窄），身前再一个两道细刀痕交成的叉（钢 → 夜猎绿）和往两边崩的碎火星
+  W.daggerCross = function (x, z, ang, R, arcDeg, dir) {
+    const lo = qualId === 'low', sn = Math.sin(ang), cs = Math.cos(ang), dr = dir === -1 ? -1 : 1;
+    W.slash(x, z, ang, R, arcDeg, 0, { dir: dr, inner: 0.86, dur: 0.2, tilt: dr === -1 ? -0.3 : 0.12, pal: DG_SLASH });
+    W.slash(x, z, ang, R * 0.94, arcDeg, 0, { dir: -dr, inner: 0.86, dur: 0.2, tilt: dr === -1 ? 0.3 : -0.3, pal: DG_SLASH });
+    if (!PF.vShape) return;
+    dgCamH();
+    const d = R * 0.6, cx = x + sn * d, cz = z + cs * d, cy = 1.0, lx = _dgH.x, lz = _dgH.z, w = R * 0.26, up = 0.55;
+    vsBrush(VSH.bar, 4, 3, DG.steel, DG.green, 0.35, 0.35, 0.25);
+    for (const s2 of [1, -1]) vsEmit(cx + lx * w * s2, cy + up, cz + lz * w * s2, -lx * w * 2 * s2, -up * 2, -lz * w * 2 * s2, 0.24, 0.08);
+    vsBrush(VSH.bar, 0, 0, DG.steel, DG.steelD, 0.15, 0.3, 0.4);
+    for (let i = 0, n = lo ? 2 : 4; i < n; i++) {
+      const s2 = i & 1 ? 1 : -1, b = ang + s2 * vr(0.5, 1.3), v = vr(5, 8);
+      vsEmit(cx, cy + vr(-0.1, 0.2), cz, Math.sin(b) * v, vr(0.5, 2), Math.cos(b) * v, vr(0.12, 0.18), 0.035, 0.3, 0, 0, 6, 4);
     }
   };
   // 一道延迟落下的斩线：立刻在 (x,z) 横着出现一道细暗线，delay 秒后骤亮、炸开火花再消失
@@ -37234,7 +37302,7 @@
   // 这些入口每调一次，画面随机数（rand / vrnd / vr / textRand）从（名字, 模拟第几步, 这一步里这个名字的第几次）起一路新的（data.js 的 G.fxFn），
   // 返回后接着走调用处那一路。同一个特效在 高 / 低、特效多的时候少的时候看起来一样，也不牵动玩法的随机序列。
   // 每帧的更新（updateFires、spawnAmbient、余辉闪烁……）不在这里：它们取这一步自己的一路
-  const FX_SEEDED = 'arrowRain b2Strand b3PinScar b3PloughStep b3PylonZig b3SkipLand b3StickBoom ashBurst ashDash ashMark ashSheathe bindFx bleedDrip blinkBand blinkLand bolt breakFx burst cancelMeteor cbBurst cbPop champFade champLand chaosTick chill coreBlast dashCut dashFx decal die dischargeFx elemBurst emberGround emberSpark encProp fireNova flameCone flameHit focusZap foeHit frostLineSeg frostSparkle fxFlip gaugeFull iceRain iceRainFollow icicleLand icicleSlam impact lanceTip lootPick makeHole makeLoot makeProjectile makeVortex makeWisp markBurstFx markJumpFx meteorFall moltenSplash netWedge projImpact pyreBlast pyreCharge pyreMeteorLand relicBridgeOn relicStomp relicTideBurst removeHole rendWave riftBeam riftStrike riftWell rimeFan ring rvTideBurst scorchBlast scorchCast scorchErupt scorchStep seekerFx shadowStep shockwave slash smashFx smoke soulFireFx soulHeal soulHost soulTide spark spinBlades spinPulse summonFx sweepFx text thrustFx triFx triStrike updateVortex vDecal voidFx vortexBounce vSpikeRing vSuck wedgeStick wedgeZap wispBurst'.split(' ');
+  const FX_SEEDED = 'arrowRain b2Strand b3PinScar b3PloughStep b3PylonZig b3SkipLand b3StickBoom ashBurst ashDash ashMark ashSheathe bindFx bleedDrip blinkBand blinkLand bolt breakFx burst cancelMeteor cbBurst cbPop champFade champLand chaosTick chill coreBlast daggerCross daggerStab dashCut dashFx decal die dischargeFx elemBurst emberGround emberSpark encProp fireNova flameCone flameHit focusZap foeHit frostLineSeg frostSparkle fxFlip gaugeFull iceRain iceRainFollow icicleLand icicleSlam impact lanceTip lootPick makeHole makeLoot makeProjectile makeVortex makeWisp markBurstFx markJumpFx meteorFall moltenSplash netWedge projImpact pyreBlast pyreCharge pyreMeteorLand relicBridgeOn relicStomp relicTideBurst removeHole rendWave riftBeam riftStrike riftWell rimeFan ring rvTideBurst scorchBlast scorchCast scorchErupt scorchStep seekerFx shadowStep shockwave slash smashFx smoke soulFireFx soulHeal soulHost soulTide spark spinBlades spinPulse summonFx sweepFx text thrustFx triFx triStrike updateVortex vDecal voidFx vortexBounce vSpikeRing vSuck wedgeStick wedgeZap wispBurst'.split(' ');
   for (const k of FX_SEEDED) if (typeof W[k] === 'function') W[k] = G.fxFn(k, W[k]);
   W.fxSeeded = () => FX_SEEDED.filter((k) => typeof W[k] === 'function' && W[k].length >= 0); // 测试用
 })();

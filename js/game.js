@@ -7059,7 +7059,9 @@
         // 锋芒：一道细长的直线刀光（world.thrustFx，没有时用窄扇形顶上）
         const reach = st.dash ? len - dist(x0, z0, P.x, P.z) : len;
         // st.fx：换一种画法（刻式「血镰」：往前飞的血镰，画在形状批里）
-        if (!(st.fx && fxOpt(st.fx, P.x, P.z, a.ang, reach, hex)) && !fxOpt('thrustFx', P.x, P.z, a.ang, reach, hex)) W.slash(P.x, P.z, a.ang, reach, 24, hex, { dur: 0.14, inner: 0.15, y: 1.1 });
+        // dagger-fx：双匕的快刺画成出刺那只手的一道细钢线 + 刺尖的斜刀痕（world.daggerStab），不借刃的枪芒（那道淡紫光带看着像法术）
+        const dg = sk.btype === 'daggers' && !st.dash;
+        if (!(st.fx && fxOpt(st.fx, P.x, P.z, a.ang, reach, hex)) && !(dg && fxOpt('daggerStab', P.x, P.z, a.ang, reach, hex, st.clip === 'b_stabL' ? -1 : 1)) && !fxOpt('thrustFx', P.x, P.z, a.ang, reach, hex)) W.slash(P.x, P.z, a.ang, reach, 24, hex, { dur: 0.14, inner: 0.15, y: 1.1 });
       } else {
         const half = (st.arc / 2) * DEG;
         for (const e of enemiesIn(P.x, P.z, R)) {
@@ -7074,9 +7076,13 @@
         // 卡通版：实色月牙只占外圈（inner 0.8），刀光本身由跟着武器的月牙带子画；
         // 月牙的终点一侧抬起来（tilt = dir × k）：横斩微微斜着，反手上挑斜得明显
         // st.fx（class-d2b2 燎原）：换一种画法（只画外沿的细边，不铺月牙）
-        if (!(st.fx && fxOpt(st.fx, P.x, P.z, a.ang, R, st.arc, hex, st.dir))) W.slash(P.x, P.z, a.ang, R, st.arc, hex, { dir: st.dir, inner: 0.8, dur: 0.2, tilt: st.dir === -1 ? -0.3 : 0.12 }); // phase 3：inner 0.74 → 0.8，月牙带子窄约 23%
-        // 双匕的交叉斩：再反向画一道，两道月牙交成一个叉
-        if (st.cross) W.slash(P.x, P.z, a.ang, R * 0.94, st.arc, hex, { dir: -st.dir, inner: 0.8, dur: 0.2, tilt: st.dir === -1 ? 0.3 : -0.3 });
+        // 双匕的交叉斩（dagger-fx）：两道钢色月牙交成一个叉，身前再两道细刀痕（world.daggerCross）；没有它时照旧两道反向的月牙
+        if (st.fx && fxOpt(st.fx, P.x, P.z, a.ang, R, st.arc, hex, st.dir)) {
+          // 换了画法
+        } else if (!(st.cross && sk.btype === 'daggers' && fxOpt('daggerCross', P.x, P.z, a.ang, R, st.arc, st.dir))) {
+          W.slash(P.x, P.z, a.ang, R, st.arc, hex, { dir: st.dir, inner: 0.8, dur: 0.2, tilt: st.dir === -1 ? -0.3 : 0.12 }); // phase 3：inner 0.74 → 0.8，月牙带子窄约 23%
+          if (st.cross) W.slash(P.x, P.z, a.ang, R * 0.94, st.arc, hex, { dir: -st.dir, inner: 0.8, dur: 0.2, tilt: st.dir === -1 ? 0.3 : -0.3 });
+        }
       }
       // 砸地之后荡开的冲击波（战锤普攻的终结）：砸中的不再吃，墙后的不吃
       if (st.wave) {
@@ -7093,8 +7099,9 @@
       let crit = false;
       let top = 'phys';
       let nHit = 0;
-      const heavy = st.w >= 1 && W.impactStyleNow && !W.impactStyleNow(); // skill-b3a：普攻的重击 / 终结：命中的近白弯月换成细斩线（只换画法）
-      if (heavy) W.impactStyle('heavy');
+      // skill-b3a：普攻的重击 / 终结：命中的近白弯月换成细斩线（只换画法）；dagger-fx：双匕连刺每一下都换成钢色 → 夜猎绿的细斩线
+      const heavy = W.impactStyleNow && !W.impactStyleNow() ? (sk.btype === 'daggers' ? 'dagger' : st.w >= 1 ? 'heavy' : null) : null;
+      if (heavy) W.impactStyle(heavy);
       const cpf = cpSwing(sk, st); // 承灰 / 破甲：这一刀算不算终结技（没有被动时 null）
       try {
       for (const e of hits) {
