@@ -29758,6 +29758,55 @@ async function ultSteps() {
   });
   if (browser) await browser.close().catch(() => {});
   browser = page = errors = null;
+
+  // 触屏：手机模拟里角色技的圆钮在画面内、不压别的按钮；真触摸轻点放出焚心断（关演出，免得定格挡住判断）。
+  // 最后一步：之后的 langSteps 自己重开桌面窗口
+  await step('焚心断·触屏：手机模拟（844×390）里烬魄圆钮在画面里、不和别的触屏按钮重叠；轻点一下放出焚心断', async () => {
+    await touchPage();
+    await ev(() => {
+      const raw = JSON.parse(JSON.stringify(G.newClassSave('guard')));
+      raw.level = 12;
+      raw.ult = 100;
+      localStorage.setItem('cinder-abyss-save-v1', JSON.stringify(raw));
+      G.loadSave();
+      G.holdSave(true);
+      G.computeStats();
+      G.ui.close();
+      G.debug.hold(true);
+      T.arena();
+      G.debug.god(true);
+      G.setCutinMode('off');
+      G.save.ult = 100;
+      G.debug.step(1 / 60);
+    });
+    await frames(3);
+    const L = await ev(() => {
+      const box = (el) => { const r = el.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom }; };
+      const u = document.getElementById('ult');
+      const me = box(u.querySelector('.u-ring'));
+      const hit = [];
+      for (const el of document.querySelectorAll('[data-tb]')) {
+        if (el === u || el.offsetParent === null) continue;
+        const o = box(el);
+        if (o.r - o.l < 2) continue;
+        if (Math.min(me.r, o.r) - Math.max(me.l, o.l) > 2 && Math.min(me.b, o.b) - Math.max(me.t, o.t) > 2) hit.push(el.dataset.tb);
+      }
+      return { tb: u.dataset.tb, on: u.classList.contains('on'), me, hit, vw: innerWidth, vh: innerHeight };
+    });
+    assert(L.tb === 'ult' && L.on && L.me.l >= 0 && L.me.t >= 0 && L.me.r <= L.vw && L.me.b <= L.vh && L.me.r - L.me.l > 30 && !L.hit.length, '触屏圆钮不在画面里或压着别的按钮：' + JSON.stringify(L));
+    const x = (L.me.l + L.me.r) / 2, y = (L.me.t + L.me.b) / 2;
+    await touch.tap(x, y);
+    const r = await ev(() => {
+      let ult = false;
+      for (let i = 0; i < 10 && !ult; i++) {
+        G.debug.step(1 / 60);
+        ult = !!G.player.ult;
+      }
+      return { ult, v: G.save.ult, md: window.__mdown };
+    });
+    assert(r.ult && r.v === 0 && r.md === 0, '轻点圆钮应放出焚心断（不出兼容鼠标事件）：' + JSON.stringify(r));
+    return '圆钮 ' + Math.round(L.me.r - L.me.l) + ' px，在 (' + Math.round(x) + ', ' + Math.round(y) + ')；轻点放出';
+  });
 }
 
 async function itemLevelSteps() {

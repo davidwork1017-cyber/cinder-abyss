@@ -5576,7 +5576,7 @@ html.touch-ui #pause .m-head { padding-bottom: 4px; }
 .tcard.cpas .cp-glyph { width: 38px; height: 38px; font-size: 20px; }
 .tcard.cpas.off .cp-glyph { filter: grayscale(1); }
 /* 触屏：角色技钮放在按钮簇左上（技能 4 上面），按钮里只留环和字 */
-html.touch-ui #ult[data-tb] { --x: 150; --y: 132; --sz: calc(54px * var(--tk)); width: var(--sz); gap: 0; }
+html.touch-ui #ult.on[data-tb] { position: absolute; --x: 150; --y: 132; --sz: calc(54px * var(--tk)); width: var(--sz); gap: 0; } /* #ult.on 的 position: relative 比通用的 [data-tb] 优先，这里要写回 absolute */
 html.touch-ui #ult[data-tb] .u-ring { width: var(--sz); height: var(--sz); }
 html.touch-ui #ult[data-tb] .s-key { display: none; }
 html.touch-ui #ult[data-tb] .u-ash { position: absolute; top: -8px; margin: 0; }
