@@ -3986,6 +3986,9 @@ html.title-on.t-probe-on #overlay { display: block; }
 /* class-quickwins：没选中的卡只留玩法一行（和 main 一样高），选中的卡再加上背景一行 */
 .cl-card:not(.on) .cl-line { display: none; }
 .cl-card:not(.on) .cl-play { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 矮屏（≤ 500 px 高、旋转横屏同一档）：选中的卡也不显示背景一行，玩法一行顶上它的位置，卡片和 main 一样高，下面的「长按查看详情」不被挤出屏 */
+@media (max-height: 500px) { .cl-card .cl-line { display: none; } }
+:where(html.t-rh500) .cl-card .cl-line { display: none; }
 .cl-fx { margin-top: 8px; padding: 7px 10px; font-size: 12.5px; line-height: 1.6; color: #e6d7bd; background: #110c09; border: 1px solid var(--line); }
 [data-view="cls"] .alt-box { margin-top: 8px; }
 [data-view="cls"] .m-acts { margin-top: 10px; }
