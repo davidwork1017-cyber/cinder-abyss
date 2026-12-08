@@ -7,7 +7,7 @@
 //   每条总线另有一路送到共用混响（卷积，脉冲响应由 sfxRand 现场生成），混响回来进 master
 //
 // 给下一位（环境音 / 音乐）用的接口，都挂在 G.audio 上：
-//   G.audio.onStart(cb)     AudioContext 第一次建好（首次按键 / 点击）后、紧接着的一个任务里调 cb(ctx)（不占手势那一帧）；已经调过就立刻调。没有 WebAudio 就永远不调
+//   G.audio.onStart(cb)     AudioContext 第一次建好（首次按键 / 点击）后调 cb(ctx)；已经建好就立刻调。没有 WebAudio 就永远不调
 //                           页面卸载时放掉过音频图、页面却又显示了，下一次手势重建 context 时再调一次（传新的 ctx）
 //   G.audio.release()       放掉整张音频图（停源、断开、放缓冲、close）；浏览器发的 pagehide（不进往返缓存）时自动调，测试用它模拟
 //   G.audio.ctx()           实时的 AudioContext（还没建 / 建不了是 null）
@@ -83,9 +83,7 @@
     return ir;
   }
 
-  // lateIR（实时那一套用，pc-hitch）：脉冲响应照样在这里按 R 的顺序生成（随机序列不变），只是先不挂到卷积节点上，
-  // 由 audioInit 在手势之后的下一个任务里挂（挂的时候浏览器同步算卷积核，是第一次按键里最贵的一块）。挂上之前混响那一路没有声音
-  function buildGraph(ac, R, lateIR) {
+  function buildGraph(ac, R) {
     const g = { ac, bus: {}, send: {}, voices: [], lastPlay: {}, stolen: 0, dropped: 0, peakVoices: 0, throttled: 0, silent: false, victims: {} };
     const out = ac.createGain();
     out.gain.value = 1 / CLIP_K;
@@ -117,9 +115,7 @@
     const rvIn = ac.createGain();
     const conv = ac.createConvolver();
     conv.normalize = true;
-    const ir = makeIR(ac, R);
-    if (lateIR) g.ir = ir;
-    else conv.buffer = ir;
+    conv.buffer = makeIR(ac, R);
     const hp = ac.createBiquadFilter();
     hp.type = 'highpass';
     hp.frequency.value = 220;
@@ -196,7 +192,7 @@
       if (!AC) return;
       const c = new AC();
       trackNodes(c);
-      live = buildGraph(c, sfxRand, true);
+      live = buildGraph(c, sfxRand);
       applyTo(live, G.save && G.save.opts, null);
       ac = c;
       gr = live;
@@ -206,29 +202,13 @@
       gr = null;
       return;
     }
-    // pc-hitch：手势里只建 context 和总线（这一下的音效照常能放），挂混响、onStart 的回调（建音乐引擎、录制音乐的解码准备）
-    // 各放到后面的一个任务里：PC 上第一次按键原来一次做完要 50 ms，正落在开打的那一帧
-    const L = live;
-    setTimeout(() => {
-      if (live !== L || L.released) return;
+    for (const f of starters.slice()) {
       try {
-        if (L.ir) L.conv.buffer = L.ir;
+        f(live.ac);
       } catch (e) {
-        /* 混响挂不上就没有混响 */
+        /* 静默 */
       }
-      L.ir = null;
-      setTimeout(() => {
-        if (live !== L || L.released) return;
-        L.started = true;
-        for (const f of starters.slice()) {
-          try {
-            f(L.ac);
-          } catch (e) {
-            /* 静默 */
-          }
-        }
-      }, 0);
-    }, 0);
+    }
   }
   window.addEventListener('pointerdown', audioInit, true);
   window.addEventListener('keydown', audioInit, true);
@@ -1238,7 +1218,7 @@
     names: () => Object.keys(SFX),
     onStart(cb) {
       starters.push(cb);
-      if (live && !live.released && live.started) cb(live.ac); // 还没轮到（手势之后的那个任务）的话，到时候和别的一起调
+      if (live && !live.released) cb(live.ac);
     },
     // 页面卸载时放掉整张音频图（浏览器发的 pagehide 自动做）；测试用它模拟「放掉以后页面又显示」，下一次手势重建
     release: () => releaseAll(),
