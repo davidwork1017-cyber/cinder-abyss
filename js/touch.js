@@ -316,6 +316,7 @@
     const kind = el.dataset.tb;
     if (!live()) return;
     if (kind === 'roll') return G.press('Space');
+    if (kind === 'ult') return G.press('KeyV');
     if (kind === 'f1') return G.press('Digit1');
     if (kind === 'f2') return G.press('Digit2');
     if (kind === 'F') return G.press('KeyF');
@@ -798,6 +799,7 @@
       else delete el.dataset.tb;
     };
     set('dodge', 'roll');
+    set('ult', 'ult'); // 角色技（ult-slice）：没有职业被动时整颗是隐藏的
     set('flask-life', 'f1');
     set('flask-mana', 'f2');
   }
