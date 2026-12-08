@@ -39,6 +39,23 @@ three 加载后、游戏脚本之前，入口里改了几处默认行为（源�
 | UnrealBloomPass 的合成多乘了 alpha、亮度权重换成 Rec.709、模糊核换了、中间目标是半浮点 | 强度传 k²、高通用回 0.299 / 0.587 / 0.114、模糊核用回 r128 的、中间目标用回 8 位 | `initPost`、`applyZonePost` |
 | 内置材质的 `vUv` 改名（`vMapUv` 等） | 注入代码里用新名字 | `vfxMolten` |
 
+## three.js r186：编译闸（`js/world.js` 的 `installCompileGate`）
+
+源码没动，但用到了 three 的内部约定，升级时要核对：
+
+- **为什么**：有并行编译（`KHR_parallel_shader_compile`，PC 上的 Chrome / ANGLE 和 Safari 都有）时，r186 第一次画一个程序会同步查链接结果（`getUniforms()` → `getProgramParameter` / `getProgramInfoLog`），主线程等到驱动编完。PC（D3D11）上一个程序 50–160 ms，进首领区、第一次看见某种东西时卡的就是这个。
+- **怎么做**：
+  - 包一层 `renderer.renderBufferDirect`：主场景里的一次 draw，材质还没有程序（`properties.get(mat).currentProgram` 是 `undefined`），或者程序还没编完（`isReady()` 为假），就先不画。没有程序的物体记下来，这一帧画完后用 `renderer.compile` 把程序发出去。
+  - 依赖的约定：`renderObject` 每次都经过渲染器实例上的 `renderBufferDirect`；阴影 pass 调它时 `scene` 传 `null`（不拦）。
+  - `compile(root, camera, scene)` 的 `root` 不是真物体，只用到它的 `traverse` / `traverseVisible`（灯光从第三个参数 `scene` 取）。
+- **没有扩展时**（软件渲染的 Chrome，也就是 devbox 上的测试和 bench）不装，渲染和原来一样。
+- **已知的空子**：同一个材质换了一种程序变体（实例化 / 蒙皮不同、`needsUpdate`），而这个变体还没编过时，还是在 draw 里现编。three 判断「要不要换程序」的条件太多，闸里不照抄。
+- **升级时查**：
+  - `renderBufferDirect` 的签名和调用方式；
+  - `WebGLProgram.isReady()`；
+  - `compile` 只用 `traverse` / `traverseVisible`。
+  - 有扩展的浏览器（WebKit 跑 test:webkit 时闸是开着的）进区、进首领区以后程序数不涨、不卡。
+
 ## n8ao 2.1.0（环境光遮蔽，打在 `vendor/three.bundle.js` 里）
 
 - **来源和许可证**：npm `n8ao@2.1.0`（作者 N8python，https://github.com/N8python/n8ao），tarball 的 integrity 是 `sha512-b/L5N7QiwNqI4nE3larcZ5PVkUiy5zHjYC5u7nMC9z3w3t2eGkiSDAUcQlcDar2ZQ9W4ZiiHpcZ3QX1tf1Vsbw==`。包里的 `LICENSE` 文件是 **CC0 1.0 Universal**，`package.json` 的 license 字段写的是 ISC，两个都允许商用和改动；按我们的规矩以下载包里的许可证文件为准，记作 CC0 1.0。原文随打包复制到 `vendor/LICENSE-n8ao.txt`（`tools/build-three.mjs` 每次打包都拷一遍）。版本钉在 `package.json`（精确版本）。

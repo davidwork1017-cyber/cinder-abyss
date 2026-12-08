@@ -2819,8 +2819,18 @@
     // 正好是第一场仗：解码下一区的贴图在软件渲染下会让那一帧卡 1 秒多（main 上就有，zones-integrate 改）
     const zone0 = W.zone;
     let waited = 0, calmFor = 0;
+    // pc-hitch：这一片的首领包到了，就在这里（首领区之外）把首领模型的着色器编好（只在有并行编译时，见 warmBossModel）
+    const warmOwn = () => {
+      if (!own || !gate.on) return;
+      const pr = G.assets.need([own]);
+      if (pr && pr.then)
+        pr.then((ok) => {
+          if (ok !== false && W.zone === zone0) setTimeout(() => warmBossModel(def.boss, G.TYPE_HEX && G.TYPE_HEX[def.elem]), 0);
+        });
+    };
     const tick = () => {
-      if (W.zone !== zone0 || G.assets.settled(nx.packs)) return; // 已经换区了 / 已经在载入或载好了
+      if (W.zone !== zone0) return; // 已经换区了
+      if (G.assets.settled(nx.packs)) return void warmOwn(); // 已经在载入或载好了
       const P = G.player, S = G.state;
       const busy = (P && P.cast) || (S && S.enemies.some((e) => !e.dead && e.awake && Math.hypot(e.x - P.x, e.z - P.z) < 25));
       calmFor = busy ? 0 : calmFor + 1;
@@ -2830,6 +2840,7 @@
       if ((calmFor >= 3 && !iconsBusy) || ++waited >= 60) {
         G.assets.need(nx.packs);
         zoneMobNeed(nd); // monsters-ai：下一区的新怪也一起预取
+        warmOwn();
       }
       else setTimeout(tick, 1000);
     };
@@ -3153,6 +3164,7 @@
     W.renderer = renderer;
     W.scene = scene;
     W.camera = camera;
+    installCompileGate();
     // style-pixel（实验，默认关）：js/pixel.js 只在网址带 ?px= 时加载，拿这些句柄做低分辨率 + 暗色地牢的画面；平时 W.pxRender 不存在，什么都不变
     W._px = { hemi, sun, fill, lamp, pScale: pMat.uniforms.uScale, aoMark: AO_MARK, displayRT, fires: () => zoneFx && zoneFx.fires, view: () => ({ vw, vh, dpr, glDpr: dpr * (qual.scale || 1), q: qualId, fov: BASE_FOV }) };
     initPost();
@@ -12846,8 +12858,10 @@
       renderer.compile(scene, camera);
       // r128 链接完着色器就当场等它编好（WebGLProgram 构造时查日志）；r186 改成第一次用到才等（onFirstUse）。
       // 不在这里等的话，进区预热编出来的程序要到第一帧才逐个等编译，进区就绪（goto → 区域和主角就位）晚 0.5 秒左右（低画质 bench，A/B 每轮都慢）。
-      // getUniforms() 会触发 onFirstUse：和 r128 一样在预热里把编译等完
-      for (const p of renderer.info.programs) if (p.getUniforms) p.getUniforms();
+      // getUniforms() 会触发 onFirstUse：和 r128 一样在预热里把编译等完。
+      // 编译闸开着（有并行编译）时不等（pc-hitch）：PC 上这里同步等新程序编完就是进首领区那 160 ms。程序已经发出去在后台编，
+      // 用到它们的东西由闸拦着，编完才画（一般在进区的淡入里），之前预热过的（W.shaderWarm）早就编好了
+      if (!gate.on) for (const p of renderer.info.programs) if (p.getUniforms) p.getUniforms();
       const seen = new Set();
       const up = (t) => {
         if (t && t.isTexture && t.image && !seen.has(t)) {
@@ -22937,6 +22951,55 @@
     };
     tick();
   }
+  // 首领模型预热（pc-hitch）：出口地图里首领包预取到了以后，在首领区之外先把首领新模型的着色器程序编好、贴图传上去。
+  // 原来进首领区时首领直接用新模型，它的程序（脚本生成的模型那一套：蒙皮 + 贴图）在进区那一帧现编，PC 上就是那 160 ms。
+  // 只在有并行编译（编译闸开着）时做：后台编，不等；没有并行编译时编译只能同步等，不在探索途中做（devbox 的测试、bench 不变）。
+  // 建一个不进场景的临时首领（W.makeBoss 的预热参数），compileAsync 按主场景的灯光编它的材质，编完把贴图一张一个任务传上去，再收掉：
+  // 材质由 retireMat 留着占位，程序一直在；骨架和贴图是首领包里共用的（bossRigs），真首领建出来时直接命中
+  const bossWarmed = Object.create(null);
+  function warmBossModel(kind, elemHex) {
+    if (!gate.on || !BOSS_SPEC[kind] || bossWarmed[kind] === bossLod(kind) || !bossData(kind)) return;
+    if (!bossGlbRig(kind)) return;
+    bossWarmed[kind] = bossLod(kind);
+    const r0 = Math.random;
+    let ent = null;
+    Math.random = G.vr; // 画面代码：不吃模拟的随机序列
+    try {
+      ent = W.makeBoss(kind, elemHex === undefined ? 0xff8a3c : elemHex, true);
+    } catch (e) {
+      ent = null;
+    } finally {
+      Math.random = r0;
+    }
+    if (!ent) return;
+    scene.remove(ent.group); // 不画：只编译
+    const texs = [];
+    ent.group.traverse((o) => {
+      for (const m of o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []) {
+        for (const k of ['map', 'normalMap', 'emissiveMap', 'roughnessMap', 'aoMap', 'alphaMap']) if (m[k] && m[k].isTexture && m[k].image && texs.indexOf(m[k]) < 0) texs.push(m[k]);
+      }
+    });
+    const done = () => {
+      const up = () => {
+        const t = texs.shift();
+        if (t) {
+          try {
+            renderer.initTexture(t);
+          } catch (e) { /* 传不上就留到第一次画 */ }
+          return void setTimeout(up, 0);
+        }
+        disposeEnt(ent);
+        W.bossWarmInfo = { kind, lod: bossWarmed[kind], ready: true }; // 测试 / 探针用
+      };
+      setTimeout(up, 0);
+    };
+    try {
+      renderer.compileAsync(ent.group, camera, scene).then(done, done);
+    } catch (e) {
+      disposeEnt(ent);
+    }
+  }
+  W.warmBossModel = warmBossModel;
   function bossQueueSwap(kind) {
     const r = bossGlbRig(kind);
     if (!r) return;
@@ -22954,7 +23017,8 @@
           const t1 = performance.now();
           try {
             renderer.compile(e.group, camera, scene);
-            for (const p of renderer.info.programs) if (p.getUniforms) p.getUniforms(); // r186 第一次用到才等编译，和 W.precompile 一样在这里等完
+            // r186 第一次用到才等编译，和 W.precompile 一样在这里等完；编译闸开着时不等（后台编，编完才画）
+            if (!gate.on) for (const p of renderer.info.programs) if (p.getUniforms) p.getUniforms();
           } catch (err) { /* 编不了就留到第一次画的时候 */ }
           W.bossSwapInfo = { kind, buildMs: +(r.buildMs || 0).toFixed(1), swapMs: +(t1 - t0).toFixed(1), compileMs: +(performance.now() - t1).toFixed(1) }; // 测试 / 探针用
         }
@@ -24406,7 +24470,11 @@
     // 编码与后期处理的渲染目标、屏幕一致（sRGB）：这里编译出来的着色器就是之后真正要用的那一批
     const rt = displayRT(new T.WebGLRenderTarget(64, 64));
     renderer.setRenderTarget(rt);
+    // 编译闸开着（有并行编译）时：先把整批程序一起发出去编（各编各的，并行），这一帧不经过闸、照原样等它们编完（启动时本来就在载入）
+    if (gate.on) renderer.compile(scene, camera);
+    gate.bypass = true;
     renderer.render(scene, camera);
+    gate.bypass = false;
     renderer.setRenderTarget(null);
     rt.dispose();
     allyFxVisible(false);
@@ -35667,6 +35735,10 @@
   }
   // ai3d-skills：形状批第一次画过以后查一次槽位布局的着色器（js/vfx.js 的 shapeProbe），不行就换回合并几何体（实例属性 aFx 挂到新几何体上）
   let vshChecked = false;
+  function shapeProgReady() {
+    const p = renderer.properties.get(PF.vShape.mesh.material).currentProgram;
+    return p !== undefined && p.isReady();
+  }
   function vshCheck() {
     vshChecked = true;
     const g = G.vfx.quiet(() => G.vfx.shapeProbe(renderer, PF.vShape.mesh));
@@ -35674,6 +35746,58 @@
       g.setAttribute('aFx', PF.vShape.fx);
       PF.vShape.mesh.geometry = g;
     }
+  }
+  // ---------- 编译闸（pc-hitch） ----------
+  // 有并行编译（KHR_parallel_shader_compile：PC 上的 Chrome / ANGLE、Safari 都有；软件渲染的 Chrome 没有）时，第一次画一个还没编完的着色器程序，
+  // three 在 draw 之前同步查链接结果（getProgramParameter / getUniforms），主线程一直等驱动编完。PC（D3D11）实测一个程序 50–160 ms：
+  // 进首领区、第一次看见某种怪 / 贴花 / 特效时的那一下卡顿就是它。
+  // 这里包一层 renderer.renderBufferDirect：主场景里的一次 draw，材质还没有程序就先不画、记下来，这一帧画完以后把程序发出去编（compile，不等结果）；
+  // 程序还没编完（isReady() 为假）也先不画，编完的那一帧起照常画。新东西最多晚几帧出现，整帧不再卡住。
+  // 阴影（scene 传 null）和后期的全屏 pass（别的场景）不拦。没有并行编译时不装，画法和原来一模一样（devbox 的测试、bench 走这条）
+  const gate = { on: false, bypass: false, skipped: 0, compiled: 0, pend: new Set(), list: [] };
+  function installCompileGate() {
+    if (!renderer.extensions.has('KHR_parallel_shader_compile') || window.CA_GATE_OFF) return;
+    const props = renderer.properties, rbd = renderer.renderBufferDirect;
+    gate.on = true;
+    renderer.renderBufferDirect = function (cam, scn, geo, mat, obj) {
+      if (scn === scene && !gate.bypass) {
+        const p = props.get(mat).currentProgram;
+        if (p === undefined || !p.isReady()) {
+          gate.skipped++;
+          if (p === undefined) gate.pend.add(obj);
+          return;
+        }
+      }
+      return rbd.apply(this, arguments);
+    };
+  }
+  // 只遍历记下的这几个物体（compile 的第一个参数只用到 traverse / traverseVisible）：灯光照常从主场景取，程序键和真正画的时候一样
+  const gateRoot = { traverseVisible() {}, traverse(cb) { for (const o of gate.list) cb(o); } };
+  function gateFlush() {
+    if (!gate.pend.size) return;
+    for (const o of gate.pend) if (o.parent) gate.list.push(o);
+    gate.pend.clear();
+    if (!gate.list.length) return;
+    try {
+      renderer.compile(gateRoot, camera, scene);
+      gate.compiled += gate.list.length;
+    } catch (e) {
+      /* 编不了就留到下一次画的时候 */
+    }
+    gate.list.length = 0;
+  }
+  W.compileGate = () => ({ on: gate.on, skipped: gate.skipped, compiled: gate.compiled }); // 测试 / 探针用
+  // 一个物体（或一组）的程序都编完了没有：有并行编译时用 isReady() 问（不等），没有时总是 true
+  function progsReady(root) {
+    let ok = true;
+    root.traverse((o) => {
+      if (!ok || !o.material) return;
+      for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+        const p = renderer.properties.get(m).currentProgram;
+        if (p !== undefined && !p.isReady()) ok = false;
+      }
+    });
+    return ok;
   }
   W.render = function () {
     zoneFrames++;
@@ -35683,7 +35807,9 @@
     else if (post.ok && qual.post) post.composer.render();
     else if (post.fx && qual.fxaa) post.fx.render();
     else renderer.render(scene, camera);
-    if (!vshChecked && PF.vShape && PF.vShape.mesh.visible) vshCheck();
+    if (gate.on) gateFlush();
+    // 形状批的着色器要真画过（有程序、编完了）才查；编译闸拦着没画的那几帧不算
+    if (!vshChecked && PF.vShape && PF.vShape.mesh.visible && (!gate.on || shapeProgReady())) vshCheck();
     // 画面测试开着、标题画面盖着时（t45，style.css 的 html.title-on.t-probe-on）叠加层只画色带：小地图、血条这些标题画面本来就不显示
     if (W.probe && document.documentElement.classList.contains('title-on')) {
       octx.setTransform(dpr, 0, 0, dpr, 0, 0);

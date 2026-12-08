@@ -4813,7 +4813,7 @@
     placeCard();
     placePop();
     renderConfirm();
-    retip();
+    retipSoon();
     hud.costT = -1e9; // 构筑可能变了，HUD 下一帧重新算消耗与天赋点
   }
 
@@ -5194,6 +5194,16 @@
     ui.groundLoot = null;
     ui.groundSig = '';
     el.tip.classList.remove('on');
+  }
+  // render() 之后的那一次放到下一帧（pc-hitch）：elementFromPoint 要先排版，在重画的同一个任务里调，等于把刚写进去的整个面板强制排版一次
+  // （HUD 按钮开面板时每次 10–30 ms，卡在点击的处理里）；下一帧浏览器已经排好版，几乎不花时间。同一帧里重画几次只找一次
+  let retipQ = 0;
+  function retipSoon() {
+    if (retipQ) return;
+    retipQ = requestAnimationFrame(() => {
+      retipQ = 0;
+      retip();
+    });
   }
   // 重渲染之后，鼠标下面的元素换了一批：按鼠标位置重新决定提示
   function retip() {
