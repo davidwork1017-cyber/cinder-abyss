@@ -38175,7 +38175,14 @@
     G.assets.need(['kit-gear']).then((ok) => {
       mineGeo = ok ? G.assets.geo('ca/gear_mine') : null;
       mineHiGeo = ok ? G.assets.geo('ca/gear_trip_mine') : null; // vfx-audit WP2：高画质的 AI 圆盘地雷（同一个包）
-      mineSt = mineGeo ? 2 : 3;
+      const fin = () => { mineSt = mineGeo ? 2 : 3; };
+      // 有并行编译时（同 installCompileGate）：高画质地雷的程序先在后台编好再换上模型，编好之前照旧画暗色碎块，第一枚雷不当场等编译
+      if (!gate.on || qualId !== 'high' || !mineHiBuild()) return void fin();
+      try {
+        renderer.compileAsync(mineHiMesh, camera, scene).then(fin, fin);
+      } catch (e) {
+        fin();
+      }
     });
   };
   W.mineModelState = () => mineSt;
@@ -38193,15 +38200,20 @@
     m.customProgramCacheKey = () => 'mineHi';
     return m;
   }
-  function mineHiModels(ms, on, t) {
-    if (on && !mineHiMesh && mineHiGeo && mineHiGeo.attributes.aGlow) {
+  function mineHiBuild() {
+    if (!mineHiMesh && scene && mineHiGeo && mineHiGeo.attributes.aGlow) {
       mineHiMesh = new T.InstancedMesh(mineHiGeo, mineHiMat(), MINE_MAX);
       mineHiMesh.geometry = mineHiGeo.clone();
       mineHiMesh.geometry.setAttribute('aPulse', new T.InstancedBufferAttribute(new Float32Array(MINE_MAX), 1).setUsage(T.DynamicDrawUsage));
       mineHiMesh.frustumCulled = false;
       mineHiMesh.count = 0;
+      mineHiMesh.visible = false;
       scene.add(mineHiMesh);
     }
+    return mineHiMesh;
+  }
+  function mineHiModels(ms, on, t) {
+    if (on) mineHiBuild();
     if (!mineHiMesh) return false;
     const pa = mineHiMesh.geometry.attributes.aPulse;
     let n = 0;
