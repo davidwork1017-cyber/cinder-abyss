@@ -213,9 +213,9 @@
         121
        ],
        "dst": [
-        216,
-        168,
-        136
+        236,
+        194,
+        164
        ],
        "r": 45
       },
@@ -226,9 +226,9 @@
         55
        ],
        "dst": [
-        112,
-        64,
-        82
+        106,
+        70,
+        94
        ],
        "r": 30,
        "y": [
@@ -243,9 +243,9 @@
         38
        ],
        "dst": [
-        92,
-        52,
-        68
+        86,
+        56,
+        78
        ],
        "r": 22,
        "y": [
@@ -260,9 +260,9 @@
         24
        ],
        "dst": [
-        112,
-        64,
-        82
+        106,
+        70,
+        94
        ],
        "r": 18,
        "y": [
@@ -345,9 +345,9 @@
         29
        ],
        "dst": [
-        84,
-        72,
-        68
+        104,
+        86,
+        78
        ],
        "r": 20,
        "y": [
@@ -476,8 +476,8 @@
   }
  },
  "outputs": {
-  "hero.glb": "8125e40a3f0ff5a45d43b574702f63d7c92aa1b46fd0425d97b52743309ca2b9",
-  "hero_lo.glb": "9eae5c751dda70f0dcde8f5dbcb7d39d6e83f2eaf8f919f9b41cd6f0ffc6ec4c"
+  "hero.glb": "ff19e2f41d919170a23411ac7c887945e8eef3d368f26729d7e988c32909fb59",
+  "hero_lo.glb": "79e2a7567604dc95bfedcb5c699ad993c1601c71170d6819c4414c3800b875f7"
  },
  "resemblance": "a generic woman in her forties: high dark bun with two crossed bronze pins, plum-wine hip-length tunic with a small high collar, flat deep-teal sash with a row of small bronze hooks on a dark belt, slim dark-grey trousers, dark flat shoes. The prompt names no game or IP; no match seen to a known game character's design, colours or emblems.",
  "not_committed_note": "概念图 concept.png、源 GLB、UniRig 的权重 GLB 只在私有的 cinder-ai-src 里",

@@ -15843,10 +15843,11 @@
     return [p[0] + o[0], p[1] + o[1] - dy, p[2] + o[2]];
   };
   // 坎肩：前后两片，从腰封下沿垂到脚踝上方，每片三节，两侧开衩（片宽比腿窄，侧面看得见腿）。
-  // z 相对 pelvis（正 = 前片）；w = 上沿 / 下沿的半宽；top / bot = 上沿在胯枢轴之上、下沿在踝枢轴之上多少；segs = 每节占全长的比例；legs = 哪几条腿推它
+  // z 相对 pelvis（正 = 前片）；w = 上沿 / 下沿的半宽；top / bot = 上沿在胯枢轴之上、下沿在踝枢轴之上多少；segs = 每节占全长的比例；legs = 哪几条腿推它；
+  // c / ci = 外 / 里的颜色（一种暖灰烬灰，比上衣暗一档）；hem = 下沿布边的颜色；tip = 下沿中间比两边低多少；folds / dep = 竖褶的条数 / 深度（缺省 4 / 0.024）
   const LAMP_PANELS = [
-    { z: 0.15, w: [0.085, 0.115], top: 0.25, bot: 0.07, segs: [0.4, 0.32, 0.28], legs: 'LR', k: [80, 60, 45], c: [0x777777, 0x898989], ci: 0x565656 },
-    { z: -0.135, w: [0.095, 0.125], top: 0.25, bot: 0.08, segs: [0.4, 0.32, 0.28], legs: 'LR', k: [80, 60, 45], c: [0x717171, 0x838383], ci: 0x525252 },
+    { z: 0.15, w: [0.09, 0.13], top: 0.25, bot: 0.07, segs: [0.4, 0.32, 0.28], legs: 'LR', k: [80, 60, 45], c: [0x67625c, 0x746e68], ci: 0x4a4642, hem: 0x2e2a2a, tip: 0.035 },
+    { z: -0.135, w: [0.1, 0.14], top: 0.25, bot: 0.08, segs: [0.4, 0.32, 0.28], legs: 'LR', k: [80, 60, 45], c: [0x67625c, 0x746e68], ci: 0x4a4642, hem: 0x2e2a2a, tip: 0.035 },
   ];
   // 挂件链：j = 关节（各节的枢轴见 pivot）；k = 每节的刚度；damp = 阻尼比（灯低一点，走起来晃）；run = 跑动时往后拖；sway = 走路时左右晃；
   // twist = 绕自身长轴的抖（纸符）；tip = 最后一节末端离枢轴多远（碰撞用）；cols = 碰撞球 [关节, 相对这个关节枢轴的 x, y, z, 半径]
@@ -15909,15 +15910,40 @@
     }
     return out;
   }
-  // 布片的零件：双面薄板，上下节交叠一点（弯的时候接缝不露空）；最后一节下沿两角削一刀。低画质不倒角
+  // 布片的零件：一层薄布（不是厚板），横向折成 nF 条平面（之字形，几道竖褶按面着色，正面 c、反面 ci，用 pd 的正反两份）；
+  // 上窄下宽；上一节的下沿和下一节的上沿交叠一点（弯的时候接缝不露空）；最后一节下沿中间略尖，最下面一道 hem 高的暗色布边（p.hem 的颜色）
+  const gFold = (key, w0, w1, yT, yB, nF, dep, tip) =>
+    geo('F' + key, () => {
+      const P = [], col = (i, top) => {
+        const u = -1 + (2 * i) / nF, w = top ? w0 : w1;
+        return [u * w, top ? yT : yB - tip * (1 - Math.abs(u)), (i % 2 ? 0.5 : -0.5) * dep];
+      };
+      for (let i = 0; i < nF; i++) {
+        const a = col(i, 1), b = col(i + 1, 1), c = col(i + 1, 0), d = col(i, 0);
+        P.push(...a, ...d, ...c, ...a, ...c, ...b);
+      }
+      const g = new T.BufferGeometry();
+      g.setAttribute('position', new T.Float32BufferAttribute(P, 3));
+      g.computeVertexNormals();
+      return g;
+    });
   function heroPanels(b, pos, panels, pool, lo) {
     const r3 = (v) => Math.round(v * 1000);
     for (const { p, segs } of panelLay(panels, pos, pool)) {
+      const nF = lo ? 3 : p.folds || 4, dep = p.dep || 0.024, hem = p.hem || 0, hh = p.hemH || 0.03, tip = p.tip || 0;
+      const ry = p.z < 0 ? Math.PI : 0; // 后片转过来：外面（c）朝后
       segs.forEach((sg, i) => {
-        const last = i === segs.length - 1, w0 = sg.w0, w1 = sg.w1, L = sg.len;
-        const pts = last ? [[-w0, 0.02], [w0, 0.02], [w1, -L + 0.022], [w1 - 0.03, -L], [-w1 + 0.03, -L], [-w1, -L + 0.022]] : [[-w0, 0.02], [w0, 0.02], [w1, -L - 0.02], [-w1, -L - 0.02]];
-        const key = 'pn' + [w0, w1, L].map(r3).join(',') + (last ? 'e' : '') + (lo ? 'l' : '');
-        b.at(sg.j).surf(SURF.cloth).pd(gPlate(key, pts, 0.005, lo ? 0 : 0.002), p.c, p.ci, sg.x, sg.y, sg.z, 0, 0, 0);
+        const last = i === segs.length - 1, L = sg.len, w0 = sg.w0, w1 = sg.w1;
+        b.at(sg.j).surf(SURF.cloth, true);
+        if (!last) {
+          const k = [w0, w1, L].map(r3).join(',') + ',' + nF;
+          b.pd(gFold('pn' + k, w0, w1 + 0.004, 0.02, -L - 0.02, nF, dep, 0), p.c, p.ci, sg.x, sg.y, sg.z, 0, ry, 0);
+          return;
+        }
+        // 最后一节：布身到布边上沿，再一道布边（布边的上下沿按同样的锥度算宽度）
+        const wh = w0 + (w1 - w0) * ((L - hh) / L), k = [w0, w1, L, hh].map(r3).join(',') + ',' + nF;
+        b.pd(gFold('pe' + k, w0, wh, 0.02, -L + hh, nF, dep, tip), p.c, p.ci, sg.x, sg.y, sg.z, 0, ry, 0);
+        if (hem) b.pd(gFold('ph' + k, wh, w1, -L + hh, -L, nF, dep, tip), hem, hem, sg.x, sg.y, sg.z, 0, ry, 0);
       });
     }
   }
