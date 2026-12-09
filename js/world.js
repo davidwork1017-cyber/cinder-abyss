@@ -13764,9 +13764,9 @@
     // 或者套用时出错（见 cTry），退回 Adventurer。window.CA_OLD_HERO = true 时直接用 Adventurer（对比用）
     // hunter-model：有自己模型的职业（HERO_KIT）先用职业模型（包没到 / 按住 / 解析失败就用 aihero），差异叠在 playerAI 上
     if (key === 'player' && noAi !== true && !window.CA_OLD_HERO) {
-      const hc = noAi === 'guard' ? 'guard' : heroBuild || 'guard', kit = HERO_KIT[hc];
+      const hc = noAi === 'guard' ? 'guard' : heroBuild || 'guard';
       const mc = hc !== 'guard' && !heroHeld.has(hc) ? heroModel(hc) : null;
-      if (mc && cModel(mc)) sp = Object.assign({}, CSPEC.playerAI, kit.spec, { pivot: Object.assign({}, CSPEC.playerAI.pivot, kit.spec.pivot), model: mc, aiHero: true, heroCls: hc });
+      if (mc && cModel(mc)) sp = heroSpec(hc, mc);
       else {
         const mk = qualId === 'low' ? 'aihero_lo' : 'aihero_hi';
         if (cModel(mk)) sp = Object.assign({}, CSPEC.playerAI, { model: mk, aiHero: true, heroCls: 'guard' });
@@ -14114,6 +14114,7 @@
     rig.cModel = cs.model;
     if (cs.heroCls) rig.heroCls = cs.heroCls; // hunter-model：主角按哪个职业的外观建的（guard = 烬卫的 aihero）
     if (cs.scarfK) rig.scarfK = cs.scarfK; // 围巾那条链的摆动收着点（夜猎的披肩短尾）
+    if (cs.panels || cs.hang) rig.kitSim = kitSimOf(rig, cs, pos); // lamp-model：布片 / 挂件链（kitSprings 驱动，代替 tailSprings）
     rig.cPose = { G, Gi, P, pos, md };
     if (cs.ankle !== undefined) rig.ankle = typeof cs.ankle === 'function' ? cs.ankle(rig) : cs.ankle;
     if (cs.stride) rig.stride = cs.stride;
@@ -15828,6 +15829,120 @@
     const s = pos('spine_03');
     return [(side === 'L' ? 1 : -1) * HUNT_TAIL.x, s[1] + HUNT_TAIL.dy, HUNT_TAIL.z];
   };
+  // lamp-model：掌灯人（设计稿 A.3）。围巾的两条尾巴链改成挂件（hang，kitSprings 按摆锤算、挂在 root 上）：右胯一盏小方灯（sfR1..3：两节短绳 + 灯），
+  // 背后腰带上两条短纸符（sfL1..2）；不要护肩；左掌的余烬改成职业青的灯火（自发光件的颜色 = elem）；前后两片灰烬灰的长坎肩（panels，见 heroPanels / kitSprings）。
+  // 挂点按模型的骨骼枢轴算（模型上量过：上衣在胯高处 x ≈ ±0.18、z ≈ ±0.125；腰封 y 1.12–1.28、横截面 x ±0.125、z −0.07..0.14）
+  const LAMP_HOOK = [-0.19, 0.075, 0.03]; // 灯绳挂点（右胯 = 模型的 −x，相对 pelvis）
+  const LAMP_CORD = [0.055, 0.055]; // 两节灯绳
+  const LAMP_BOX = { w: 0.085, h: 0.115 }; // 小方灯（宽、高）
+  const LAMP_CHARM = [0.145, 0.24, -0.08]; // 纸符挂点（左后腰，后片坎肩的旁边，相对 pelvis）
+  const LAMP_FU = 0.13; // 纸符长
+  const LAMP_SASH = { y: [0.023, 0.173], z: 0.017, rx: 0.137, rz: 0.114 }; // 腰封上下沿的细边（相对 spine_02；横截面的半宽 / 半深）
+  const lampAt = (o, dy) => (pos) => {
+    const p = pos('pelvis');
+    return [p[0] + o[0], p[1] + o[1] - dy, p[2] + o[2]];
+  };
+  // 坎肩：前后两片，从腰封下沿垂到脚踝上方，每片三节，两侧开衩（片宽比腿窄，侧面看得见腿）。
+  // z 相对 pelvis（正 = 前片）；w = 上沿 / 下沿的半宽；top / bot = 上沿在胯枢轴之上、下沿在踝枢轴之上多少；segs = 每节占全长的比例；legs = 哪几条腿推它
+  const LAMP_PANELS = [
+    { z: 0.15, w: [0.085, 0.115], top: 0.25, bot: 0.07, segs: [0.4, 0.32, 0.28], legs: 'LR', k: [80, 60, 45], c: [0x777777, 0x898989], ci: 0x565656 },
+    { z: -0.135, w: [0.095, 0.125], top: 0.25, bot: 0.08, segs: [0.4, 0.32, 0.28], legs: 'LR', k: [80, 60, 45], c: [0x717171, 0x838383], ci: 0x525252 },
+  ];
+  // 挂件链：j = 关节（各节的枢轴见 pivot）；k = 每节的刚度；damp = 阻尼比（灯低一点，走起来晃）；run = 跑动时往后拖；sway = 走路时左右晃；
+  // twist = 绕自身长轴的抖（纸符）；tip = 最后一节末端离枢轴多远（碰撞用）；cols = 碰撞球 [关节, 相对这个关节枢轴的 x, y, z, 半径]
+  const LAMP_HANG = [
+    { j: ['sfR1', 'sfR2', 'sfR3'], k: [90, 70, 55], damp: 0.24, run: 0.22, sway: 0.1, twist: 0, tip: LAMP_BOX.h + 0.01,
+      cols: [['thR', 0, -0.05, 0, 0.115], ['thR', 0, -0.22, 0, 0.1], ['root', 0, 0, 0, 0.17]] },
+    { j: ['sfL1'], k: [110], damp: 0.3, run: 0.3, sway: 0.04, twist: 0.12, tip: LAMP_FU,
+      cols: [['root', 0, 0.12, 0.01, 0.125], ['spine', 0, 0.05, 0.0, 0.12]] },
+  ];
+  // 掌灯人的后加零件（lo = 低画质的那副骨架：灯框少几根）
+  function lampExtra(b, pos, lo) {
+    // 左掌的灯火（位置同烬卫的余烬，颜色是职业青：自发光件整组按 elem 着色）
+    const wl = pos('hand_l'), md = pos('middle_01_l');
+    const ex = wl[0] + (md[0] - wl[0]) * 0.8, ey = wl[1] + (md[1] - wl[1]) * 0.8 - 0.05, ez = wl[2] + (md[2] - wl[2]) * 0.8 + 0.07;
+    b.at('hL').g(gOct(0.04), 1.3, ex, ey, ez, 0, 0.6, 0, 1, 1.45, 1).g(gSph(0.048, 7, 5), 0.5, ex, ey + 0.01, ez, 0, 0, 0, 1, 1.25, 1);
+    // 腰封上下沿两道职业青的细边（腰封本身是深青）
+    const s2 = pos('spine_02'), S = LAMP_SASH;
+    b.at('spine').surf(SURF.cloth);
+    for (const dy of S.y) b.p(gTorus(S.rx, 0.0075, 3, 16), 0x4fe3c8, s2[0], s2[1] + dy, s2[2] + S.z, HALF_PI, 0, 0, 1, S.rz / S.rx, 1);
+    // 右胯的灯：两节暗铜的短绳 + 一盏小方灯（上下两块盖板、四根立柱、提梁；中间一粒灯芯，自发光）
+    const h = lampAt(LAMP_HOOK, 0)(pos), C0 = LAMP_CORD[0], C1 = LAMP_CORD[1], BR = 0x6a5232, BR2 = 0x8a6c42;
+    b.at('sfR1').surf(SURF.metal).p(gCyl(0.005, 0.005, C0, 4), BR, h[0], h[1] - C0 / 2, h[2]);
+    b.at('sfR2').p(gCyl(0.005, 0.005, C1, 4), BR, h[0], h[1] - C0 - C1 / 2, h[2]);
+    const W = LAMP_BOX.w, H = LAMP_BOX.h, y0 = h[1] - C0 - C1, cy = y0 - 0.012 - H / 2;
+    b.at('sfR3').p(gTorus(0.02, 0.004, 3, 8, Math.PI), BR2, h[0], y0 - 0.012, h[2], 0, HALF_PI, 0);
+    b.p(gBox(W + 0.012, 0.014, W + 0.012), BR, h[0], cy + H / 2, h[2]).p(gBox(W + 0.008, 0.014, W + 0.008), BR, h[0], cy - H / 2, h[2]);
+    if (!lo) b.p(gCyl(0.004, W * 0.62, 0.022, 4), BR2, h[0], cy + H / 2 + 0.018, h[2], 0, Math.PI / 4, 0);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) b.p(gBox(0.009, H, 0.009), BR2, h[0] + sx * W / 2, cy, h[2] + sz * W / 2);
+    // 灯罩：四面只围下半截的暗纸（灯芯露在上半截），比灯框暗一档
+    if (!lo) for (const [ox, oz, ry] of [[0, W / 2, 0], [0, -W / 2, 0], [W / 2, 0, HALF_PI], [-W / 2, 0, HALF_PI]]) b.surf(SURF.cloth).p(gBox(W, H * 0.42, 0.004), 0x5c5246, h[0] + ox, cy - H * 0.27, h[2] + oz, 0, ry, 0);
+    b.at('sfR3').g(gOct(0.019), 1.5, h[0], cy + 0.004, h[2], 0, 0.6, 0, 1, 1.5, 1);
+    // 背后腰带的两条短纸符（旧纸色，下端剪成尖角）
+    const f = lampAt(LAMP_CHARM, 0)(pos), F = LAMP_FU;
+    b.at('sfL1').surf(SURF.cloth);
+    for (const [k, dx] of [[0, -0.024], [1, 0.026]]) {
+      const w = 0.021 - k * 0.002, l = F - 0.02 * k;
+      b.pd(gPlate('lp/fu' + k, [[-w, 0.006], [w, 0.006], [w, -l + 0.016], [0, -l], [-w, -l + 0.016]], 0.004, 0.0015), [0x8e8470, 0xb0a68c], 0x7a7262, f[0] + dx, f[1], f[2], 0, 0, 0);
+    }
+  }
+  // 布片（HERO_KIT 的 panels，通用：掌灯人的两片坎肩，以后引星人的四片长摆）：每片按 panelLay 分节，各节挂在 panelPool 里依次分到的关节上
+  // （AI 主角身上没有零件的程序化关节：前襟 tab、马尾 hp1..3，再加挂件链 hang 没用上的围巾尾巴节），第一节挂在 root 上，后一节挂在前一节上。
+  // 运行时 kitSprings 按摆锤算，再按腿的位置夹住（前片不进腿的后面、后片不进腿的前面）
+  const PANEL_J = ['tab', 'hp1', 'hp2', 'hp3'];
+  const panelPool = (cs) => PANEL_J.concat(SF_SEG.filter((j) => !(cs.hang || []).some((h) => h.j.includes(j))));
+  function panelLay(panels, pos, pool) {
+    const pv = pos('pelvis'), hl = pos('thigh_l'), hr = pos('thigh_r'), fl = pos('foot_l'), fr = pos('foot_r');
+    const hy = (hl[1] + hr[1]) / 2, ay = (fl[1] + fr[1]) / 2, out = [];
+    let k = 0;
+    for (const p of panels) {
+      const y0 = hy + p.top, L = y0 - (ay + p.bot), segs = [];
+      let y = y0, f0 = 0;
+      for (let i = 0; i < p.segs.length; i++) {
+        if (k >= pool.length) throw new Error('布片的节数超过 ' + pool.length);
+        const len = L * p.segs[i], f1 = f0 + p.segs[i];
+        segs.push({ j: pool[k++], x: pv[0] + (p.x || 0), y, z: pv[2] + p.z, len, w0: p.w[0] + (p.w[1] - p.w[0]) * f0, w1: p.w[0] + (p.w[1] - p.w[0]) * f1 });
+        y -= len;
+        f0 = f1;
+      }
+      out.push({ p, segs });
+    }
+    return out;
+  }
+  // 布片的零件：双面薄板，上下节交叠一点（弯的时候接缝不露空）；最后一节下沿两角削一刀。低画质不倒角
+  function heroPanels(b, pos, panels, pool, lo) {
+    const r3 = (v) => Math.round(v * 1000);
+    for (const { p, segs } of panelLay(panels, pos, pool)) {
+      segs.forEach((sg, i) => {
+        const last = i === segs.length - 1, w0 = sg.w0, w1 = sg.w1, L = sg.len;
+        const pts = last ? [[-w0, 0.02], [w0, 0.02], [w1, -L + 0.022], [w1 - 0.03, -L], [-w1 + 0.03, -L], [-w1, -L + 0.022]] : [[-w0, 0.02], [w0, 0.02], [w1, -L - 0.02], [-w1, -L - 0.02]];
+        const key = 'pn' + [w0, w1, L].map(r3).join(',') + (last ? 'e' : '') + (lo ? 'l' : '');
+        b.at(sg.j).surf(SURF.cloth).pd(gPlate(key, pts, 0.005, lo ? 0 : 0.002), p.c, p.ci, sg.x, sg.y, sg.z, 0, 0, 0);
+      });
+    }
+  }
+  // HERO_KIT 的一项 → 叠在 CSPEC.playerAI 上的配置（没有 panels 的职业和原来逐字节一样）
+  function heroSpec(hc, mc) {
+    const ks = HERO_KIT[hc].spec;
+    const sp = Object.assign({}, CSPEC.playerAI, ks, { pivot: Object.assign({}, CSPEC.playerAI.pivot, ks.pivot), model: mc, aiHero: true, heroCls: hc });
+    if (ks.panels) {
+      const lo = /_lo$/.test(mc), pool = panelPool(ks);
+      let n = 0;
+      for (let pi = 0; pi < ks.panels.length; pi++)
+        for (let si = 0; si < ks.panels[pi].segs.length; si++, n++) {
+          const a = pi, b2 = si;
+          sp.pivot[pool[n]] = (pos) => {
+            const sg = panelLay(ks.panels, pos, pool)[a].segs[b2];
+            return [sg.x, sg.y, sg.z];
+          };
+        }
+      sp.extra = (b, pos) => {
+        if (ks.extra) ks.extra(b, pos, lo);
+        heroPanels(b, pos, ks.panels, pool, lo);
+      };
+    }
+    return sp;
+  }
   const HERO_KIT = {
     guard: { model: null },
     hunt: {
@@ -15848,6 +15963,19 @@
           const n = pos('neck_01');
           b.at('chest').g(gOct(0.011), 1.3, n[0] + HUNT_DOT[0], n[1] + HUNT_DOT[1], n[2] + HUNT_DOT[2], 0, 0.6, 0, 1, 1.25, 0.6);
         },
+      },
+    },
+    lamp: {
+      model: 'aihero_lamp', pack: 'hero-lamp', elem: 0x4fe3c8,
+      spec: {
+        keep: (j) => !PL_BODY[j] && !SF_J[j],
+        pivot: {
+          sfR1: lampAt(LAMP_HOOK, 0), sfR2: lampAt(LAMP_HOOK, LAMP_CORD[0]), sfR3: lampAt(LAMP_HOOK, LAMP_CORD[0] + LAMP_CORD[1]),
+          sfL1: lampAt(LAMP_CHARM, 0),
+        },
+        panels: LAMP_PANELS,
+        hang: LAMP_HANG,
+        extra: lampExtra,
       },
     },
   };
@@ -16936,13 +17064,24 @@
       b.j('wF', 'hR', -0.39, 0.84, 0.05).j('wGb', 'wF', aiGb ? aiGb.x : -0.39, aiGb ? aiGb.y : 0.84 + GUN_AX, 0.3);
       b.j('thL', 'root', 0.14, 0.97, 0).j('shL', 'thL', 0.15, 0.53, 0.01).j('ftL', 'shL', 0.15, 0.12, 0);
       b.j('thR', 'root', -0.14, 0.97, 0).j('shR', 'thR', -0.15, 0.53, 0.01).j('ftR', 'shR', -0.15, 0.12, 0);
-      b.j('tab', 'root', 0, 1.0, 0.19);
+      // lamp-model：职业主角带布片（HERO_KIT 的 panels）时，前襟和马尾这四个关节（AI 主角身上没有零件）改做布片的各节（见 PANEL_J / panelLay），
+      // 挂件链（hang）挂在 root 上；没有的（烬卫 / 夜猎 / 程序化）和原来一样
+      const pnl = cs && cs.panels, pool = pnl ? panelPool(cs) : null;
+      if (pnl) {
+        let k = 0;
+        for (const p of pnl) p.segs.forEach((_, i) => { b.j(pool[k], i ? pool[k - 1] : 'root', 0, 1.0 - 0.3 * i, p.z > 0 ? 0.19 : -0.19); k++; });
+        for (; k < pool.length; k++) b.j(pool[k], 'root', 0, 1.0, 0);
+      } else b.j('tab', 'root', 0, 1.0, 0.19);
+      const sfPar = (side) => (cs && cs.hang && cs.hang.some((h) => h.j[0] === 'sf' + side + '1') ? 'root' : 'chest');
       // 围巾两条尾巴（各三节，挂在胸口）+ 马尾（三节，挂在头上）
       for (const [side, sn] of [['L', 1], ['R', -1]]) {
         const x = SF.kx + sn * SF.x;
-        b.j('sf' + side + '1', 'chest', x, SF.y, SF.z).j('sf' + side + '2', 'sf' + side + '1', x, SF.y - SF.len[0], SF.z).j('sf' + side + '3', 'sf' + side + '2', x, SF.y - SF.len[0] - SF.len[1], SF.z);
+        const sj = (n, par, yy) => (pool && pool.includes(n) ? b : b.j(n, par, x, yy, SF.z));
+        sj('sf' + side + '1', sfPar(side), SF.y);
+        sj('sf' + side + '2', 'sf' + side + '1', SF.y - SF.len[0]);
+        sj('sf' + side + '3', 'sf' + side + '2', SF.y - SF.len[0] - SF.len[1]);
       }
-      b.j('hp1', 'head', ...HAIR_T[0]).j('hp2', 'hp1', ...HAIR_T[1]).j('hp3', 'hp2', ...HAIR_T[2]);
+      if (!pnl) b.j('hp1', 'head', ...HAIR_T[0]).j('hp2', 'hp1', ...HAIR_T[1]).j('hp3', 'hp2', ...HAIR_T[2]);
       // 旧披风的三节退成虚关节：动作里的 cape1..3 关键帧不再摆布片，只当作「甩」的信号喂给围巾 / 马尾的弹簧
       b.v('cape1').v('cape2').v('cape3');
 
@@ -17363,7 +17502,8 @@
     if (nk === 0) a = 0;
     else if (nk === 1) a = 1;
     o[J.wA + 6] = o[J.wA + 7] = o[J.wA + 8] = a;
-    setGlow(ent, ent.rig.heroCls === 'hunt' ? huntDotK() : 1 + Math.sin(t * 5) * 0.12);
+    const hc = ent.rig.heroCls;
+    setGlow(ent, hc === 'hunt' ? huntDotK() : hc === 'lamp' ? lampWickK(t) : 1 + Math.sin(t * 5) * 0.12);
   }
   // 夜猎的猎印光点（hunter-model）：平时淡淡亮着；猎印被动生效（场上有带印的敌人）时亮一点，跳印时闪一下。
   // 只读状态 G.state.huntMark = { n: 带印的敌人数, t: 上一次跳印的模拟时间 }（职业被动那一批写它；没有就是平时的亮度），不取随机数
@@ -18065,9 +18205,171 @@
     }
   }
 
+  // ----- 职业主角的布片和挂件链（lamp-model，HERO_KIT 的 panels / hang；有它们的骨架用 kitSprings 代替 tailSprings）-----
+  // 布片：每节只有一个自由度（绕父关节的 x 轴前后摆，rx > 0 = 下沿往后），二阶弹簧拉向「重力 + 跑动后拖 + 步子的一点起伏」；
+  // 积分完按腿夹住：前片每一节都不许转到腿（大腿、膝、小腿、踝、脚尖几个采样点，各带半径）的后面，后片不许转到腿的前面——硬约束，不只是弹簧。
+  // 挂件链：每节 rx / rz 两个自由度，拉向父关节坐标系里的「重力」（叠上挂点的加速度：起步、急停时甩一下），走路时左右晃一点；积分完推出碰撞球（pushOut）。
+  // 都不取随机数（画质三档一样，战斗指纹不受影响）
+  function kitSimOf(rig, cs, pos) {
+    const JI = rig.JI, Jn = rig.joints, out = { n: 0, panels: [], hang: [] };
+    if (cs.panels) {
+      for (const { p, segs } of panelLay(cs.panels, pos, panelPool(cs))) {
+        let x0 = Infinity, x1 = -Infinity;
+        for (const sg of segs) { x0 = Math.min(x0, sg.x - Math.max(sg.w0, sg.w1)); x1 = Math.max(x1, sg.x + Math.max(sg.w0, sg.w1)); }
+        const legs = [];
+        for (const sd of p.legs) legs.push([JI['th' + sd], JI['sh' + sd], JI['ft' + sd]]);
+        out.panels.push({ js: segs.map((sg) => JI[sg.j]), lens: segs.map((sg) => sg.len), k: p.k, dir: p.z > 0 ? 1 : -1, x0, x1, legs, q: out.n });
+        out.n += segs.length * 2;
+      }
+    }
+    for (const h of cs.hang || []) {
+      const js = h.j.map((n) => JI[n]), nl = js.length;
+      const cols = h.cols.map((c) => { const j = Jn[JI[c[0]]]; return [JI[c[0]], j.px0 + c[1], j.py0 + c[2], j.pz0 + c[3], c[4]]; });
+      out.hang.push({ h, js, cols, a0: out.n, v0: out.n + nl * 2 });
+      out.n += nl * 4;
+    }
+    return out;
+  }
+  const _kR = new Float32Array(9), _kG = new Float32Array(3), _kD = new Float32Array(3);
+  const KS_LEG = new Float32Array(4 * 7 * 4); // 每条腿 7 个采样点（root 坐标系的 x y z + 半径），最多 4 条
+  const KS_R = [0.095, 0.088, 0.08, 0.072, 0.066, 0.062, 0.055]; // 胯 → 脚尖各采样点的半径（裤腿）
+  // 关节 j 的坐标系里，模型空间的向量 g 指向哪边
+  function vecIn(M, j, g, out) {
+    rotOf(M, j, _tR);
+    out[0] = _tR[0] * g[0] + _tR[3] * g[1] + _tR[6] * g[2];
+    out[1] = _tR[1] * g[0] + _tR[4] * g[1] + _tR[7] * g[2];
+    out[2] = _tR[2] * g[0] + _tR[5] * g[1] + _tR[8] * g[2];
+  }
+  function kitSprings(ent, dt) {
+    const rig = ent.rig, ks = rig.kitSim, o = ent.out, M = ent.mdl, Jn = rig.joints, JI = rig.JI;
+    let st = ent.kitSt;
+    if (!st || st.rig !== rig) st = ent.kitSt = { rig, s: new Float32Array(ks.n), init: false, px: 0, pz: 0, vx: 0, vz: 0, ax: 0, az: 0 };
+    const s = st.s, g = ent.group, h = dt > 1 / 30 ? 1 / 30 : dt;
+    const run = Math.min(1.3, ent.spd / 7.2), r1 = Math.min(1, run), w = ent.walk || 0, t = ent.clock || 0;
+    // 挂点的加速度（世界坐标，低通）→ 模型空间里的「有效重力」方向
+    if (h > 0) {
+      const vx = (g.position.x - st.px) / h, vz = (g.position.z - st.pz) / h;
+      if (st.init && Math.hypot(vx, vz) < 40) {
+        const ax = G.clamp((vx - st.vx) / h, -30, 30), az = G.clamp((vz - st.vz) / h, -30, 30), f = Math.min(1, h / 0.08);
+        st.ax += (ax - st.ax) * f; st.az += (az - st.az) * f;
+        st.vx = vx; st.vz = vz;
+      } else { st.vx = st.vz = st.ax = st.az = 0; }
+      st.px = g.position.x; st.pz = g.position.z;
+    }
+    const yaw = g.rotation.y, cy = Math.cos(yaw), sy = Math.sin(yaw);
+    const max = st.ax * cy - st.az * sy, maz = st.ax * sy + st.az * cy, gl = Math.hypot(max, 9.8, maz);
+    _kG[0] = -max / gl; _kG[1] = -9.8 / gl; _kG[2] = -maz / gl;
+    const nSub = h > 0 ? Math.min(12, Math.max(1, Math.ceil(h / (1 / 120)))) : 0, hs = nSub ? h / nSub : 0;
+    const spring = (q, tg, k, z) => {
+      for (let it = 0; it < nSub; it++) {
+        s[q + 1] += (k * (tg - s[q]) - 2 * z * Math.sqrt(k) * s[q + 1]) * hs;
+        s[q] += s[q + 1] * hs;
+      }
+    };
+    // --- 布片 ---
+    if (ks.panels.length) {
+      const rj = JI.root, rm = rj * 12;
+      rotOf(M, rj, _kR);
+      const R = _kR, tx = M[rm + 3], ty = M[rm + 7], tz = M[rm + 11];
+      vecIn(M, rj, _kG, _kD);
+      const ag = Math.atan2(-_kD[2], -_kD[1]);
+      for (const P of ks.panels) {
+        // 腿的采样点 → root 坐标系
+        let nq = 0;
+        for (const L of P.legs) {
+          const a = L[0] * 12, b = L[1] * 12, c = L[2] * 12;
+          const fx = M[c] * 0 + M[c + 1] * -0.06 + M[c + 2] * 0.13 + M[c + 3], fy = M[c + 4] * 0 + M[c + 5] * -0.06 + M[c + 6] * 0.13 + M[c + 7], fz = M[c + 8] * 0 + M[c + 9] * -0.06 + M[c + 10] * 0.13 + M[c + 11];
+          const pts = [[M[a + 3], M[a + 7], M[a + 11]], null, [M[b + 3], M[b + 7], M[b + 11]], null, [M[c + 3], M[c + 7], M[c + 11]], null, [fx, fy, fz]];
+          for (const k of [1, 3, 5]) pts[k] = [(pts[k - 1][0] + pts[k + 1][0]) / 2, (pts[k - 1][1] + pts[k + 1][1]) / 2, (pts[k - 1][2] + pts[k + 1][2]) / 2];
+          for (let k = 0; k < 7; k++) {
+            const dx = pts[k][0] - tx, dy = pts[k][1] - ty, dz = pts[k][2] - tz, q = nq * 4;
+            KS_LEG[q] = R[0] * dx + R[3] * dy + R[6] * dz;
+            KS_LEG[q + 1] = R[1] * dx + R[4] * dy + R[7] * dz;
+            KS_LEG[q + 2] = R[2] * dx + R[5] * dy + R[8] * dz;
+            KS_LEG[q + 3] = KS_R[k];
+            nq++;
+          }
+        }
+        let py = 0, pz = 0, prev = 0;
+        for (let i = 0; i < P.js.length; i++) {
+          const ji = P.js[i], jn = Jn[ji], q = P.q + i * 2, L = P.lens[i];
+          if (i === 0) { py = jn.ly; pz = jn.lz; }
+          // 目标（root 坐标系里的绝对角）：重力、跑动往后拖、每一步一点起伏
+          const tg = ag + (i ? 0.1 : 0.18) * run + Math.sin(w * 2 + i * 0.7) * 0.035 * r1;
+          if (!st.init) { s[q] = tg - prev; s[q + 1] = 0; }
+          else spring(q, tg - prev, P.k[i], 0.42);
+          s[q] = G.clamp(s[q], -1.5, 1.5);
+          let A = prev + s[q], lim = P.dir > 0 ? Infinity : -Infinity;
+          for (let k = 0; k < nq; k++) {
+            const qq = k * 4, qx = KS_LEG[qq], r = KS_LEG[qq + 3] + 0.012;
+            if (qx < P.x0 - r || qx > P.x1 + r) continue;
+            const dy = KS_LEG[qq + 1] - py, dz = KS_LEG[qq + 2] - pz, rho = Math.hypot(dy, dz);
+            if (rho < 1e-3) continue;
+            const phi = Math.atan2(-dz, -dy), pr = rho * Math.cos(A - phi);
+            if (pr < -0.03 || pr > L + 0.06) continue;
+            const e = Math.asin(Math.min(1, r / rho));
+            if (P.dir > 0) lim = Math.min(lim, phi - e);
+            else lim = Math.max(lim, phi + e);
+          }
+          if (P.dir > 0 ? A > lim : A < lim) {
+            A = lim;
+            if (P.dir * s[q + 1] > 0) s[q + 1] = 0;
+          }
+          s[q] = A - prev;
+          const ix = ji * CH;
+          o[ix] = s[q]; o[ix + 1] = 0; o[ix + 2] = 0;
+          py -= L * Math.cos(A); pz -= L * Math.sin(A);
+          prev = A;
+        }
+        for (const ji of P.js) solveJoint(ent, ji);
+      }
+    }
+    // --- 挂件链 ---
+    for (const C of ks.hang) {
+      const H = C.h, n = C.js.length;
+      for (let i = 0; i < n; i++) {
+        const ji = C.js[i], qa = C.a0 + i * 2, qv = C.v0 + i * 2;
+        vecIn(M, Jn[ji].parent, _kG, _kD);
+        let rx = Math.atan2(-_kD[2], -_kD[1]), rz = Math.asin(G.clamp(_kD[0], -1, 1));
+        if (i === 0) {
+          rx += H.run * run + Math.sin(w * 2) * H.sway * 0.4 * r1;
+          rz += Math.sin(w) * H.sway * r1;
+        }
+        const k = H.k[i];
+        if (!st.init) { s[qa] = rx; s[qa + 1] = rz; s[qv] = s[qv + 1] = 0; }
+        else {
+          for (let it = 0; it < nSub; it++) {
+            s[qv] += (k * (rx - s[qa]) - 2 * H.damp * Math.sqrt(k) * s[qv]) * hs;
+            s[qa] += s[qv] * hs;
+            s[qv + 1] += (k * (rz - s[qa + 1]) - 2 * H.damp * Math.sqrt(k) * s[qv + 1]) * hs;
+            s[qa + 1] += s[qv + 1] * hs;
+          }
+        }
+        const lm = i ? 1.0 : 1.5;
+        s[qa] = G.clamp(s[qa], -lm, lm); s[qa + 1] = G.clamp(s[qa + 1], -lm, lm);
+        if (!(Math.abs(s[qa]) < 50 && Math.abs(s[qv]) < 500 && Math.abs(s[qv + 1]) < 500)) { s[qa] = rx; s[qa + 1] = rz; s[qv] = s[qv + 1] = 0; }
+        const ix = ji * CH;
+        o[ix] = s[qa];
+        o[ix + 1] = H.twist ? Math.sin(t * (7 + i * 1.3) + i + (ent.phase || 0)) * H.twist * (0.3 + r1) : 0;
+        o[ix + 2] = s[qa + 1];
+        solveJoint(ent, ji);
+      }
+      pushOut(ent, C.js, H.tip, C.cols, s, C.a0, C.v0);
+    }
+    st.init = true;
+  }
+  // 掌灯人的灯芯（lamp-model）：平时稳稳亮着，一点很慢的明暗起伏（按时间，不取随机数）；
+  // 只读状态 G.state.lampWick = { k: 0–1 }（召唤物在灯下的程度，职业被动那一批写它；没有就是平时的亮度）。左掌的灯火和灯芯同一组自发光件，一起变
+  function lampWickK(t) {
+    const S = G.state, lw = S && S.lampWick, k = lw ? G.clamp(+lw.k || 0, 0, 1) : 0;
+    return (0.95 + 0.45 * k) * (1 + Math.sin(t * 3.1) * 0.05 + Math.sin(t * 7.7) * 0.025);
+  }
+
   function playerLate(ent, sdt) {
-    tailSprings(ent, sdt || 0);
+    const ks = ent.rig.kitSim;
+    if (!ks) tailSprings(ent, sdt || 0);
     playerIK(ent, sdt || 0);
+    if (ks) kitSprings(ent, sdt || 0); // 布片要按腿最后的位置（腿 IK 之后）夹
     bannerSway(ent, sdt || 0);
     // 挥砍的出手段：武器拖出一道刀光
     const c = ent.clip, tb = TRAIL_BASE[ent.gearType];
