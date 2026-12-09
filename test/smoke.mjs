@@ -31559,7 +31559,7 @@ async function imbueSteps() {
 // 职业主角的外观（hunter-model）：没有职业的存档照旧是烬卫的 aihero；夜猎的存档（包已经在缓存里）进区画第一帧时就是夜猎的模型，
 // 不走「先烬卫、包到了再换」那条路；选职业页的预览 / 改选原地换；包坏了（这里让它返回一个什么都不定义的脚本）退回烬卫的 aihero，没有页面错误
 async function heroSteps() {
-  await step('职业外观（hunter-model）：没有职业是烬卫的 aihero；夜猎存档（包在缓存里）第一帧就是夜猎的模型、没走晚到的路；预览原地换来换去；按住 / 包坏了退回 aihero，不报错', async () => {
+  await step('职业外观（hunter-model / lamp-model）：没有职业是烬卫的 aihero；夜猎、掌灯人存档（包在缓存里）第一帧就是自己的模型、没走晚到的路；预览原地换来换去；按住 / 包坏了退回 aihero，不报错', async () => {
     if (browser) await browser.close().catch(() => {});
     ({ browser, page, errors } = await launch({ width: 1280, height: 800 }));
     await install();
@@ -31581,7 +31581,7 @@ async function heroSteps() {
     const ready = () => until(() => window.G && G.state && G.state.zone && G.player && G.player.ent && window.__heroFirst, null, 90000);
     const v0 = await ev(() => Object.assign(G.world.heroInfo(), { kits: G.world.heroKits().join(), q: G.world.quality() }));
     assert(v0.cls === 'guard' && v0.rigCls === 'guard' && /^aihero_(hi|lo)$/.test(v0.model) && v0.pack === null && v0.swaps === 0 && v0.preloadMs === -1, '没有职业的存档应是烬卫的 aihero、不要职业包、没换过：' + JSON.stringify(v0));
-    assert(v0.kits === 'guard,hunt', '有外观的职业：' + v0.kits);
+    assert(v0.kits === 'guard,hunt,lamp', '有外观的职业：' + v0.kits);
     // 先把夜猎的包要一次（进 HTTP 缓存），再写一个夜猎的存档重载
     const warm = await ev(() => G.world.heroNeed('hunt'));
     assert(warm === true, '夜猎的模型包应能加载');
@@ -31629,11 +31629,54 @@ async function heroSteps() {
     const b = await ev(() => ({ first: window.__heroFirst, now: G.world.heroInfo(), cls: G.save.cls }));
     await page.unroute('**/js/assets/hero-hunt-*.js');
     assert(b.cls === 'hunt' && b.now.rigCls === 'guard' && /^aihero_(hi|lo)$/.test(b.now.model) && b.now.preloadOk === false && b.first.rigCls === 'guard', '包坏了应退回烬卫的 aihero 进区：' + JSON.stringify(b));
+    // lamp-model：掌灯人同样一套（第一帧就是掌灯人的模型；整副骨架的三角形不超过同一档的烬卫；坎肩 / 挂件链跑起来不出 NaN、坎肩不穿腿；包坏了退回 aihero）
+    const lw = await ev(() => G.world.heroNeed('lamp'));
+    assert(lw === true, '掌灯人的模型包应能加载');
+    await ev(() => {
+      G.save.cls = 'lamp';
+      G.persist();
+      G.holdSave(true);
+    });
+    await page.reload({ timeout: 90000 });
+    await ready();
+    await install();
+    const lf = await ev(() => {
+      const W = G.world, P = G.player, e = P.ent, out = { first: window.__heroFirst, now: W.heroInfo() };
+      const ks = e.rig.kitSim;
+      out.kit = ks ? { panels: ks.panels.length, segs: ks.panels.reduce((n, p) => n + p.js.length, 0), hang: ks.hang.length } : null;
+      // 跑 2 秒（来回跑 + 翻滚），每帧看坎肩各节的角度是有限数
+      G.debug.god(true);
+      let bad = 0;
+      for (let i = 0; i < 120; i++) {
+        G.input.move = { x: i < 60 ? 1 : -1, z: 0 };
+        if (i === 40 || i === 90) G.dodge();
+        G.debug.step(1 / 60);
+        for (const p of ks.panels) for (const j of p.js) for (let c = 0; c < 3; c++) if (!Number.isFinite(e.out[j * 9 + c])) bad++;
+      }
+      G.input.move = null;
+      out.bad = bad;
+      W.setPlayerClass('guard');
+      out.guardTris = W.heroInfo().tris;
+      W.setPlayerClass('lamp');
+      out.back = W.heroInfo();
+      return out;
+    });
+    assert(lf.first.rigCls === 'lamp' && lf.first.model === 'aihero_lamp_' + lo && lf.first.late === 0 && lf.first.preloadOk === true && lf.first.pack === 'hero-lamp-' + lo, '掌灯人存档（包在缓存里）第一帧就应是掌灯人的模型：' + JSON.stringify(lf));
+    assert(lf.kit && lf.kit.panels === 2 && lf.kit.segs === 6 && lf.kit.hang === 2, '掌灯人应有两片坎肩（各三节）、两条挂件链：' + JSON.stringify(lf.kit));
+    assert(lf.bad === 0, '坎肩跑起来出了非有限数：' + lf.bad);
+    assert(lf.now.tris <= lf.guardTris && lf.back.rigCls === 'lamp', '掌灯人整副骨架（含坎肩、灯、纸符）的三角形不应超过同一档的烬卫：' + JSON.stringify({ lamp: lf.now.tris, guard: lf.guardTris }));
+    await page.route('**/js/assets/hero-lamp-*.js', (r) => r.fulfill({ status: 200, contentType: 'application/javascript', body: '/* blocked */' }));
+    await page.reload({ timeout: 90000 });
+    await ready();
+    await install();
+    const lb = await ev(() => ({ first: window.__heroFirst, now: G.world.heroInfo(), cls: G.save.cls, kit: !!G.player.ent.rig.kitSim }));
+    await page.unroute('**/js/assets/hero-lamp-*.js');
+    assert(lb.cls === 'lamp' && lb.now.rigCls === 'guard' && /^aihero_(hi|lo)$/.test(lb.now.model) && lb.now.preloadOk === false && lb.first.rigCls === 'guard' && !lb.kit, '掌灯人的包坏了应退回烬卫的 aihero 进区：' + JSON.stringify(lb));
     await ev(() => {
       delete G.save.cls;
       G.persist();
     });
-    return '第一帧 ' + f.first.model + '（等包 ' + f.first.preloadMs + ' ms）；包坏了 ' + b.now.model;
+    return '第一帧 ' + f.first.model + ' / ' + lf.first.model + '（等包 ' + f.first.preloadMs + ' / ' + lf.first.preloadMs + ' ms；掌灯人 ' + lf.now.tris + ' ≤ 烬卫 ' + lf.guardTris + ' 三角形）；包坏了 ' + b.now.model + ' / ' + lb.now.model;
   });
 }
 

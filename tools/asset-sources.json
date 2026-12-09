@@ -28,6 +28,8 @@
     "chars": { "chars": { "aihero_hi": "ai/hero/hero.glb", "aihero_lo": "ai/hero/hero_lo.glb", "aihusk_hi": "ai/enemy/husk.glb", "aihusk_lo": "ai/enemy/husk_lo.glb", "aithrall_hi": "ai/enemy/thrall.glb", "aithrall_lo": "ai/enemy/thrall_lo.glb", "adventurer": "quaternius-modular-men/Adventurer.glb", "zombie": "quaternius-animated-zombie/Zombie.glb", "skeleton": "quaternius-animated-monster/Skeleton.glb", "spider": "ai/spitter/spitter.glb" } },
     "hero-hunt-hi": { "mobs": { "aihero_hunt_hi": "ai/hero-hunt/hero.glb" }, "_comment": "夜猎主角的 AI 生成外观（hunter-model）高 / 中画质：夜猎存档建主角之前才加载（world.js 的 HERO_KIT / heroNeed），不在启动包里；没到或加载失败时用 chars 包里的 aihero（烬卫的模型）" },
     "hero-hunt-lo": { "mobs": { "aihero_hunt_lo": "ai/hero-hunt/hero_lo.glb" }, "_comment": "夜猎主角的低画质减面版（hunter-model），用法同 hero-hunt-hi" },
+    "hero-lamp-hi": { "mobs": { "aihero_lamp_hi": "ai/hero-lamp/hero.glb" }, "_comment": "掌灯人主角的 AI 生成外观（lamp-model）高 / 中画质：掌灯人存档建主角之前才加载（world.js 的 HERO_KIT / heroNeed），不在启动包里；没到或加载失败时用 chars 包里的 aihero（烬卫的模型）" },
+    "hero-lamp-lo": { "mobs": { "aihero_lamp_lo": "ai/hero-lamp/hero_lo.glb" }, "_comment": "掌灯人主角的低画质减面版（lamp-model），用法同 hero-lamp-hi" },
     "ground": { "textures": ["g_decals"] },
     "kit-ash": { "kit": "ash" },
     "boss-golem": { "boss": "golem", "lo": "golem_lo" },

@@ -248,7 +248,9 @@ def landmarks(W, WF, o):
         lat = np.cross(d, fwd)
         rel = W - ax0 - np.outer(t_all, d)
         th = (t_all - t_wr) / max(Lh, 1e-6)
-        fing = hand & (th > 0.6) & (th < 0.92)
+        # finger_band：四指段（按手长的比例）；拇指垂得长、伸进 0.6 以下的四指段时（hero-lamp-07）往指尖挪，免得拇指算进指节线的宽度
+        fb = o.get('finger_band', [0.6, 0.92])
+        fing = hand & (th > fb[0]) & (th < fb[1])
         # 指节线（四指并排的方向）= 手指段截面里最宽的方向（垂直于手的轴）
         FP = rel[fing] - np.outer(rel[fing] @ d, d) if fing.sum() >= 6 else None
         if FP is not None:
@@ -298,6 +300,11 @@ def landmarks(W, WF, o):
             tb = TP[np.argsort((TP - wr) @ d)][: max(3, len(TP) // 6)].mean(0)
             tt = TP[np.argmax(np.linalg.norm(TP - wr, axis=1))]
             thumb_pts = [tb, tb + 0.45 * (tt - tb), tb + 0.8 * (tt - tb)]
+            tc = o.get('thumb_chain')
+            if tc:
+                # thumb_chain：拇指大半贴着手掌、只有末端一小截分得出来时（hero-lamp-07），拇指点只盖住那一截；
+                # 改成沿「腕 → 拇指尖」这条线按比例放三节（拇指尖 = 那一截里离腕最远的点）
+                thumb_pts = [wr + a_ * (tt - wr) for a_ in tc]
         else:
             thumb_pts = None
         arm_of[av] = int(sg)
