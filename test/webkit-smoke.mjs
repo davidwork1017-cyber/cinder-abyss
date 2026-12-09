@@ -50,6 +50,8 @@ const browser = await webkit.launch({
   env: Object.assign({}, process.env, { CINDER_WEBKIT_BIN: webkit.executablePath(), CINDER_WEBKIT_STDERR: WK_LOG, WEBKIT_DEBUG: 'Process,MemoryPressure', WEBKIT_DEBUG_OUTPUT: 'stderr' }),
 });
 const ctx = await browser.newContext(Object.assign({}, dev));
+// 故事（story-pack：区域卡、首领开场白、拾烬客、安静的游魂）按真实时间弹卡、会接走 Esc / 回车：这里默认关（同 test/smoke.mjs）
+await ctx.addInitScript(() => { window.__noStory = true; });
 const page = await ctx.newPage();
 // 每 2 秒记一次 WebProcess 的 RSS（这个 node 底下最大的那个），崩了的时候报崩前最后一次和峰值
 const rssMon = { last: null, peak: 0, peakStep: '' };
@@ -76,6 +78,7 @@ watchCrash(page, '主页面');
   const nc = browser.newContext.bind(browser);
   browser.newContext = async (...a) => {
     const c = await nc(...a);
+    await c.addInitScript(() => { window.__noStory = true; }); // 故事默认关（同主页面）
     c.on('page', (p) => watchCrash(p, '这一步自己开的页面'));
     return c;
   };
@@ -967,6 +970,13 @@ await step('卸载放音频（webkit-crash）：高 / 低画质各重载一次�
     }, q);
     await page.waitForTimeout(300);
     await musicSettled(q + ' 重载前');
+    // 等生成音乐的引擎把这一区的混响建完（高画质是分段的卷积，一段两条后台线程），再强制回收一次垃圾，然后重载（unload-flake）：
+    // WebKit 会回收只被音频图连着的节点的 JS 包装，节点还在图里，卸载时就够不着了，线程和脉冲响应留在 WebProcess 里。
+    // 原来要看重载前碰巧有没有回收过，失败时有时无；现在每次都是回收过的情况
+    await until(() => { const E = G.music.engine(); return !!(E && E.ready && E.zone); }, null, 60000).catch(async () => {
+      throw new Error(q + '：生成音乐的引擎 60 秒没建好这一区：' + JSON.stringify(await ev(() => G.music.state())));
+    });
+    await page.requestGC();
     const th0 = webProcConvThreads();
     await page.reload();
     await titleReady();
@@ -986,7 +996,8 @@ await step('卸载放音频（webkit-crash）：高 / 低画质各重载一次�
     G.audio.release();
     return { st: window.__acOld.state };
   });
-  await page.waitForTimeout(400);
+  // close() 是异步的（Promise 落定时 state 才变 closed）：等它落定（最多 5 秒），不按固定 400 ms 读——机器忙时会读到还没关完的 running
+  await until(() => __acOld.state === 'closed', null, 5000).catch(() => {});
   const mid = await ev(() => ({ old: __acOld.state, running: G.audio.running() }));
   await page.touchscreen.tap(24, Math.round(dev.viewport.height * 0.55));
   await until(() => G.audio.running() && G.audio.ctx() !== __acOld, null, 20000);

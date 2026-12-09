@@ -69,11 +69,14 @@ const launch = async (o) => {
   }
   // 主线旁白卡（quest D3）：放的时机按真实时间（打完仗、飘字出完），会在别的步骤中途弹出来接走 Esc / 回车，所以测试默认关掉；
   // 测旁白的那几步在 sessionStorage 里设 cinder-test-narr 再打开（install 和每次导航前都按它设 window.__noNarr）
+  // 故事（story-pack：区域卡、首领开场白、拾烬客的话、安静的游魂）同理：默认关，测它的几步设 cinder-test-story 再打开（window.__noStory）
   await r.page.addInitScript(() => {
     try {
       window.__noNarr = !sessionStorage.getItem('cinder-test-narr');
+      window.__noStory = !sessionStorage.getItem('cinder-test-story');
     } catch (e) {
       window.__noNarr = true;
+      window.__noStory = true;
     }
   });
   if (AUDIT) {
@@ -230,8 +233,10 @@ async function install() {
   await ev(() => {
     try {
       window.__noNarr = !sessionStorage.getItem('cinder-test-narr'); // 主线旁白卡默认关（见 launch）
+      window.__noStory = !sessionStorage.getItem('cinder-test-story'); // 故事（story-pack）默认关（见 launch）
     } catch (e) {
       window.__noNarr = true;
+      window.__noStory = true;
     }
   });
   await ev(() => {
@@ -1108,6 +1113,7 @@ const FUNC_BLOCKS = [
       await itemLevelSteps(); // 装备等级（item-level）
       await ultSteps(); // 职业被动 / 角色技（ult-slice）
       await langSteps(); // 界面语言（lang-en 第 1 列火车，docs/i18n.md）
+      await gateSteps(); // 编译闸（pc-hitch）：模拟并行编译扩展，打一仗查跟玩法有关的 draw 从没等过、区域外观跳过有上限
     },
   },
 ];
@@ -13304,7 +13310,7 @@ async function mainBody() {
         fxaa = luma('low', { fxaa: true });
         gF = W.gfxInfo();
       } finally {
-        W.vfAA({ smaa: false, fxaa: false });
+        W.vfAA({ smaa: false, fxaa: 'auto' }); // pc-ui：低档 FXAA 回到默认（桌面开、触屏关），不留成关
         W.setQuality(q0);
       }
       const m = new THREE.MeshBasicMaterial({ transparent: true, side: THREE.DoubleSide });
@@ -13432,7 +13438,8 @@ async function mainBody() {
     assert(r.qs.join() === 'high:post+bloom+mist,mid:post+bloom,low:direct', '画质档位不对：' + r.qs.join());
     // vf-ground：五个区都有地面覆盖层和贴花层；贴花层高 / 中档画、低档不画（低档的接触阴影 / 光池在地面顶点色里），抗锯齿按 QUALITY 的开关（SMAA / FXAA 默认关时都是 none）
     assert(r.layers.every((z) => z.endsWith(':layer+decals')), '有区域没有地面覆盖层或贴花层：' + r.layers.join(' '));
-    assert(r.aa.join() === 'high:none+decals,mid:none+decals,low:none', '贴花层 / 抗锯齿的画质档位不对：' + r.aa.join(' '));
+    // pc-ui：低档 FXAA 默认在桌面打开（测试页是桌面）：low:none → low:fxaa
+    assert(r.aa.join() === 'high:none+decals,mid:none+decals,low:fxaa', '贴花层 / 抗锯齿的画质档位不对：' + r.aa.join(' '));
     assert(r.bail.n === 1 && r.bail.idx > 6 && r.bail.zone === 'frost', '进区后马上换区：贴花层没有按新区填好（或旧区的留下来了）：' + JSON.stringify(r.bail));
     // 设置里的画质按钮（B4a：从地图页挪进设置）：点了立即生效并写进存档
     await openSettings();
@@ -30299,6 +30306,118 @@ async function labSteps() {
   });
 }
 
+// 编译闸（pc-hitch，js/world.js installCompileGate）：软件渲染的 Chrome 没有 KHR_parallel_shader_compile，编译闸不装。
+// 这里用 sessionStorage 的 cinder-test-fakeext（毫秒）在页面脚本之前装一个模拟的扩展：每个程序 link 之后过这么久才算编完，
+// 刷新进游戏，按 PC 上的路子走一遍（进区 → 打几群怪、捡掉落 → 进首领区 → 打首领），最后关掉模拟、刷新回来
+async function gateSteps() {
+  const FAKE_MS = 120;
+  await step('编译闸（模拟并行编译 ' + FAKE_MS + ' ms）：进区、打怪、进首领区打首领，角色 / 预警圈 / 弹道 / 掉落的 draw 一次都不等编译，区域外观跳过不超过 250 ms', async () => {
+    await page.addInitScript(() => {
+      let ms = 0;
+      try {
+        ms = +sessionStorage.getItem('cinder-test-fakeext') || 0;
+      } catch (e) {}
+      if (!ms) return;
+      const t0 = new WeakMap();
+      for (const C of [window.WebGL2RenderingContext, window.WebGLRenderingContext]) {
+        if (!C) continue;
+        const pr = C.prototype, ge = pr.getExtension, gse = pr.getSupportedExtensions, link = pr.linkProgram, gpp = pr.getProgramParameter;
+        pr.getExtension = function (n) {
+          if (n === 'KHR_parallel_shader_compile') return ge.call(this, n) || { COMPLETION_STATUS_KHR: 0x91b1, maxShaderCompilerThreadsKHR() {} };
+          return ge.apply(this, arguments);
+        };
+        pr.getSupportedExtensions = function () {
+          const l = gse.call(this) || [];
+          return l.includes('KHR_parallel_shader_compile') ? l : l.concat('KHR_parallel_shader_compile');
+        };
+        pr.linkProgram = function (p) {
+          t0.set(p, performance.now());
+          return link.call(this, p);
+        };
+        pr.getProgramParameter = function (p, pn) {
+          if (pn === 0x91b1) return performance.now() - (t0.get(p) || 0) >= ms;
+          return gpp.apply(this, arguments);
+        };
+      }
+    });
+    await ev((ms) => sessionStorage.setItem('cinder-test-fakeext', String(ms)), FAKE_MS);
+    let r;
+    try {
+      await page.reload({ timeout: 90000 });
+      await install();
+      r = await page.evaluate(async () => {
+        const W = G.world, P = G.player, inp = G.input;
+        const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
+        const settle = async () => {
+          const t = performance.now();
+          while (W.assetsPending() && performance.now() - t < 60000) await sleep(100);
+          await sleep(500);
+        };
+        const on = W.compileGate().on;
+        G.debug.god(true);
+        const fight = async (ms) => {
+          let near = null, nd = 1e9;
+          for (const e of G.state.enemies) {
+            if (e.dead) continue;
+            const d = Math.hypot(e.x - P.x, e.z - P.z);
+            if (d < nd) (nd = d), (near = e);
+          }
+          if (near) inp.aim = { x: near.x, z: near.z };
+          for (let t = 0; t < ms; t += 400) {
+            inp.mouse.b[(t / 400) % 2 ? 2 : 0] = true;
+            for (const s of [2, 3, 4]) G.pressSlot(s, false);
+            await sleep(400);
+            inp.mouse.b[0] = inp.mouse.b[2] = false;
+          }
+          inp.aim = null;
+          G.debug.killAll();
+          await sleep(1200); // 死亡特效、掉落落地
+        };
+        const zi = G.ZONES.findIndex((z) => z.id === 'ash');
+        await settle();
+        const ph = {};
+        W.compileGate(true);
+        G.enterZone(zi, 0, null, 0);
+        await settle();
+        ph.enter = W.compileGate(true);
+        const packs = W.openLazy && W.openLazy.packs ? W.openLazy.packs.slice(0, 3) : [];
+        for (const pk of packs) {
+          T.tp(pk.x + 4, pk.z + 4);
+          await sleep(1200);
+          await fight(1600);
+        }
+        ph.packs = Object.assign(W.compileGate(true), { n: packs.length });
+        G.enterZone(zi, 0, 'resume', 'boss');
+        await settle();
+        ph.bossEntry = W.compileGate(true);
+        G.debug.tpBoss();
+        await sleep(800);
+        await fight(4800);
+        ph.boss = W.compileGate(true);
+        G.debug.god(false);
+        return { on, ph };
+      });
+    } finally {
+      await ev(() => sessionStorage.removeItem('cinder-test-fakeext')).catch(() => {});
+      await page.reload({ timeout: 90000 });
+      await install();
+    }
+    const off = await ev(() => G.world.compileGate().on);
+    const crit = ['ent', 'tele', 'proj', 'loot'];
+    const bad = [];
+    for (const [k, g] of Object.entries(r.ph)) {
+      for (const c of crit) if (g.wait[c]) bad.push(k + ' ' + c + ' 等了 ' + g.wait[c] + ' 次');
+      if (g.maxMs > 250) bad.push(k + ' 区域外观连续跳过 ' + g.maxMs + ' ms');
+    }
+    assert(r.on && !off, '模拟扩展时编译闸应装上、关掉模拟后不装：' + JSON.stringify({ on: r.on, off }));
+    assert(r.ph.packs.n > 0, '应找到开放地图的怪群：' + JSON.stringify(r.ph.packs));
+    assert(bad.length === 0, bad.join('；') + '：' + JSON.stringify(r.ph));
+    return Object.entries(r.ph)
+      .map(([k, g]) => k + ' 跳过 ' + g.skip + '（' + g.skipObj + ' 个物体，最长 ' + g.maxRun + ' 帧 / ' + g.maxMs + ' ms，到顶 ' + g.capped + '）其他等 ' + (g.wait.other || 0))
+      .join('；');
+  });
+}
+
 // 职业速赢（class-quickwins，玩法评审 design-classes 的 Q1 / Q2 / Q4）。进来时没有职业；出去时把职业、技能栏、武器、施放状态都还原
 async function qwSteps() {
   const on = (c) => ev((c) => {
@@ -34286,9 +34405,9 @@ async function titleSteps() {
       requestAnimationFrame(f);
     });
   const NARR = {
-    ash_boss: ['巨像倒了，它攒的火落到你手里。', '灰是从底下来的，接着往下走。'],
-    rift_boss: ['巨兽嘴里那颗星，灭了。', '可天上的裂口还在，星星还会落下来。'],
-    tier_one: ['灰又冒上来了，比上回更厚。', '那就再走一遍。'],
+    ash_boss: ['巨像倒了，吞下去的炉火散了一地。', '灰是从地底下冒上来的，接着往下走。'], // story-pack：六张卡按故事主线重写
+    rift_boss: ['巨兽倒了，再没有谁往裂口里拖星星。', '可底下那颗还在烧。灰，就是它冒的烟。'],
+    tier_one: ['天上又掉下来一颗星。', '灰比上回更厚了，再走一遍。'],
   };
   await step('主线旁白：真打死熔渣巨像 → 卡片先排着，还有醒着的敌人、敌方预警圈时不放，打完才放（两行）；开始放就记进 told 并存档；面板盖着时停住；点卡片跳过，点击不算游戏输入', async () => {
     await narrOn(true);
@@ -34596,6 +34715,434 @@ async function titleSteps() {
     assert(A.n === 3 && JSON.stringify(A.q) === '["ash_boss"]' && JSON.stringify(A.nl) === '["ash_boss"]' && B.q.length === 0 && B.nl.length === 0, '开着时这一仗打完应放熔渣巨像的卡，关着时不放：' + JSON.stringify({ A, B }));
     assert(A.hash === C.hash && A.calls === C.calls, '同一份存档打两遍不一样（测试本身不确定）：' + JSON.stringify({ A, C }));
     assert(A.hash === B.hash && A.calls === B.calls, '旁白卡改了模拟或取了随机数：' + JSON.stringify({ A, B }));
+    return '哈希 ' + A.hash + '，取随机数 ' + A.calls + ' 次（开 / 关相同）';
+  });
+
+  // ------------------------------------------------------------------ 故事（story-pack，设计稿 notes/design-progression §4）：区域卡、首领开场白和名号、拾烬客的话、安静的游魂、见闻页
+  // 测试默认关着（launch / install 按 sessionStorage 的 cinder-test-story 设 window.__noStory），这几步打开、结束时关回去
+  const storyOn = (on) =>
+    ev((on) => {
+      if (on) sessionStorage.setItem('cinder-test-story', '1');
+      else sessionStorage.removeItem('cinder-test-story');
+      window.__noStory = !on;
+    }, on);
+  // 把玩家放到 (x, z)（不走模拟）
+  const stTp = (x, z) =>
+    ev(([x, z]) => {
+      const P = G.player;
+      P.x = x;
+      P.z = z;
+      P.cast = null;
+      G.world.setEnt(P.ent, x, z, P.face);
+    }, [x, z]);
+  const narrShown = () => until(() => getComputedStyle(document.getElementById('narr')).opacity === '1' && (!document.querySelector('#narr p + p').textContent || getComputedStyle(document.querySelector('#narr p + p')).opacity === '1'), null, 6000);
+  await step('故事·区域卡：关着故事时进区不放、不写 seen；打开后第一次进一片地图放区域卡（大字地名 + 「区域 · 一句话」），开始放就记进 save.seen 并存档；再进同一片不放', async () => {
+    await storyOn(false);
+    await qSet({ n: 0 });
+    await ev(() => {
+      delete G.save.seen;
+      G.persist();
+    });
+    await page.waitForTimeout(2500);
+    const off = await ev(() => ({ v: G.ui.narr(), seen: G.save.seen, raw: JSON.parse(localStorage.getItem('cinder-abyss-save-v1')).seen, soul: G.state.soul }));
+    assert(!off.v.on && !off.v.queued.length && off.seen === undefined && off.raw === undefined && off.soul === null, '关着故事时不该放区域卡、写 seen：' + JSON.stringify(off));
+    await storyOn(true);
+    try {
+      await narrWatch();
+      await ev(() => {
+        G.enterZone(0, 0, undefined, 1); // 焦木村（灰烬荒原第 2 片）
+        G.debug.hold(true);
+        G.debug.god(true);
+      });
+      await until(() => !G.world.assetsPending(), null, 60000);
+      await until(() => G.ui.narr().kind === 'area', null, 20000);
+      await narrShown();
+      const a = await ev(() => {
+        const r = document.getElementById('narr'), bb = r.getBoundingClientRect();
+        return {
+          v: G.ui.narr(), seen: G.save.seen, raw: JSON.parse(localStorage.getItem('cinder-abyss-save-v1')).seen, box: [bb.left, bb.top, bb.width, bb.height], vw: innerWidth, vh: innerHeight,
+          f1: parseFloat(getComputedStyle(r.children[0]).fontSize), f2: parseFloat(getComputedStyle(r.children[1]).fontSize), who: getComputedStyle(r.children[2]).display,
+        };
+      });
+      assert(a.v.id === 'a.ash.1' && JSON.stringify(a.v.lines) === JSON.stringify(['焦木村', '灰烬荒原 · 烧光了的荒地。']) && a.who === 'none', '应放焦木村的区域卡：' + JSON.stringify(a.v));
+      assert(a.seen && a.seen['a.ash.1'] === 1 && a.raw && a.raw['a.ash.1'] === 1, '开始放就记进 seen 并存档：' + JSON.stringify(a));
+      assert(a.f1 > a.f2 * 1.5 && Math.abs(a.box[0] + a.box[2] / 2 - a.vw / 2) < 2 && a.box[1] > a.vh / 2 && a.box[1] + a.box[3] < a.vh - 150, '区域卡：地名大字、屏幕中下方居中：' + JSON.stringify(a));
+      // 放着的时候直接回标题画面（标题盖着时 G.ui.update 不跑）：卡片藏起来、不挡主菜单、计时停住；继续游戏后接着放
+      const ti = await ev(async () => {
+        G.ui.showTitle(true);
+        await new Promise((r) => setTimeout(r, 400));
+        const n = document.getElementById('narr'), c = document.getElementById('t-continue').getBoundingClientRect(), hit = document.elementFromPoint(c.left + c.width / 2, c.top + c.height / 2);
+        return { title: G.ui.titleOn(), held: n.classList.contains('held'), vis: getComputedStyle(n).visibility, hitNarr: !!(hit && hit.closest('#narr')), t: G.ui.narr().t, on: G.ui.narr().on };
+      });
+      await page.waitForTimeout(600);
+      const ti2 = await ev(() => G.ui.narr().t);
+      assert(ti.title && ti.held && ti.vis === 'hidden' && !ti.hitNarr && ti.on && ti2 === ti.t, '回标题画面时区域卡应藏起来、计时停住：' + JSON.stringify({ ti, ti2 }));
+      await page.click('#t-continue');
+      await until(() => !G.ui.titleOn() && !document.getElementById('narr').classList.contains('held'), null, 5000); // 回到游戏：不再藏着
+      await ev(() => {
+        G.debug.hold(true);
+        G.debug.god(true);
+      });
+      await ev(() => G.ui.narrSkip());
+      await until(() => !G.ui.narr().on, null, 3000);
+      await ev(() => {
+        G.enterZone(0, 0, undefined, 1);
+        G.debug.hold(true);
+        G.debug.god(true);
+      });
+      await page.waitForTimeout(3000);
+      const b = await ev(() => ({ v: G.ui.narr(), nl: window.__nl.map((x) => x.id) }));
+      assert(!b.v.on && !b.v.queued.length && JSON.stringify(b.nl) === '["a.ash.1"]', '再进同一片不该再放：' + JSON.stringify(b));
+      return '焦木村区域卡 ' + a.v.dur + ' 秒，地名 ' + a.f1 + ' px / 第二行 ' + a.f2 + ' px';
+    } finally {
+      await storyOn(false);
+    }
+  });
+
+  await step('故事·首领：区域首领醒来时插队放一句开场白（打着也放、不因为在打收起、不接点击），名号写在血条下面；残影 / 小首领框里没有名号', async () => {
+    await storyOn(true);
+    try {
+      await qSet({ n: 1 });
+      await ev(() => {
+        G.see('a.ash.2'); // 区域卡另一步测，这里先算看过
+        G.enterZone(0, 0, undefined, 'boss');
+        G.debug.hold(true);
+        G.debug.god(true);
+      });
+      await until(() => !G.world.assetsPending(), null, 60000);
+      await narrWatch();
+      await ev(() => {
+        G.debug.tpBoss();
+        for (let i = 0; i < 30; i++) G.tick(1 / 60);
+      });
+      await until(() => G.ui.narr().kind === 'boss', null, 10000);
+      await narrShown(); // 只量位置（首领条淡入只改透明度）；不等帧：软件渲染的首领战一帧可能上百毫秒，等 30 帧卡片就放完了
+      const a = await ev(() => {
+        const ep = document.getElementById('boss-ep'), bar = document.querySelector('#boss-box .boss-bar'), n = document.getElementById('narr').getBoundingClientRect();
+        const hit = document.elementFromPoint(n.left + n.width / 2, n.top + n.height / 2);
+        return {
+          v: G.ui.narr(), awake: G.state.boss.awake, ep: ep.textContent, disp: getComputedStyle(ep).display, epTop: ep.getBoundingClientRect().top, barB: bar.getBoundingClientRect().bottom,
+          hit: hit ? hit.id || hit.tagName : '', seen: G.save.seen && G.save.seen['b.golem'], cls: document.getElementById('boss-box').className,
+        };
+      });
+      assert(a.awake && a.v.id === 'b.golem' && JSON.stringify(a.v.lines) === JSON.stringify(['焦木村的炉火，全进了它肚子。', '']) && a.v.who === '熔渣巨像' && a.seen === 1, '首领醒来应放开场白、记进 seen：' + JSON.stringify(a));
+      assert(a.ep === '吞炉的' && a.disp === 'block' && a.epTop >= a.barB && /has-ep/.test(a.cls) && !/mini/.test(a.cls), '名号应写在血条下面：' + JSON.stringify(a));
+      assert(a.hit !== 'narr' && a.hit !== 'P' && a.hit !== 'B', '开场白不该接点击（打架时点画面是走路 / 施法）：' + JSON.stringify(a));
+      // 打着的时候不收：卡片自己的计时往前走了，还在放、没有提前淡出（醒着的敌人里有首领）
+      await page.waitForTimeout(600);
+      const b = await ev(() => ({ v: G.ui.narr(), awake: G.state.enemies.filter((e) => e.awake && !e.dead).length }));
+      assert(a.v.t < 3 && b.v.on && b.v.id === 'b.golem' && b.v.t > a.v.t && (!b.v.out || b.v.t >= b.v.dur - 0.05) && b.awake >= 1, '打着的时候开场白不该收起：' + JSON.stringify({ a: a.v, b }));
+      // 同一次进区再醒一次（睡回去再醒）：不再放
+      await until(() => !G.ui.narr().on, null, 8000);
+      await ev(() => {
+        G.state.boss.awake = false;
+        for (let i = 0; i < 2; i++) G.tick(1 / 60);
+        G.state.boss.awake = true;
+        for (let i = 0; i < 30; i++) G.tick(1 / 60);
+      });
+      await page.waitForTimeout(1200);
+      const c = await ev(() => ({ v: G.ui.narr(), nl: window.__nl.map((x) => x.id) }));
+      assert(!c.v.on && JSON.stringify(c.nl) === '["b.golem"]', '同一次进区不该再放开场白：' + JSON.stringify(c));
+      // 残影（首领的影子，名字带「·残影」）：同一个框，没有名号
+      const d = await ev(() => {
+        const S = G.state, b = S.boss, z = S.zone;
+        G.killEnemy(b);
+        const e = G.spawnBoss(z.def.boss, G.player.x + 4, G.player.z, 5, { echo: true, hpK: 0.3 });
+        e.awake = true;
+        S.boss = e; // 借首领条显示残影
+        return e.name;
+      });
+      await frames(6);
+      const e2 = await ev(() => ({ ep: document.getElementById('boss-ep').textContent, disp: getComputedStyle(document.getElementById('boss-ep')).display, name: document.getElementById('boss-name').textContent }));
+      assert(e2.ep === '' && e2.disp === 'none' && e2.name === d, '残影的框里不该有名号：' + JSON.stringify({ d, e2 }));
+      await ev(() => {
+        const S = G.state;
+        G.killEnemy(S.boss);
+        S.boss = null;
+      });
+      return '开场白 ' + a.v.dur + ' 秒，名号在血条下 ' + Math.round(a.epTop - a.barB) + ' px';
+    } finally {
+      await storyOn(false);
+    }
+  });
+
+  await step('故事·拾烬客：醒来时说一句（先说首领倒下以后的话，看过了说这一区的招呼），交易面板上写着同一句；看过的不再出卡', async () => {
+    await storyOn(true);
+    try {
+      await qSet({ n: 2, cleared: { ash: 0 }, zone: 1 });
+      await ev(() => {
+        G.see('a.frost.0');
+        G.ui.narrSkip();
+      });
+      await until(() => !G.world.assetsPending(), null, 60000);
+      const meet = async () => {
+        await narrWatch();
+        const at = await ev(() => {
+          G.debug.killAll();
+          G.debug.enc(['trader']);
+          const e = G.state.enc.find((x) => x.kind === 'trader');
+          return e && [e.site.x, e.site.z];
+        });
+        assert(at, '应能放下拾烬客');
+        await stTp(at[0], at[1] + 3);
+        await ev(() => {
+          for (let i = 0; i < 6; i++) G.tick(1 / 60);
+        });
+      };
+      await meet();
+      await until(() => G.ui.narr().kind === 'trader', null, 15000);
+      await narrShown();
+      const a = await ev(() => ({ v: G.ui.narr(), seen: G.save.seen }));
+      assert(a.v.id === 'ta.ash' && a.v.lines[0] === '巨像吞的炉火散了？那我又有得捡了。' && a.v.who === '拾烬客' && a.seen['ta.ash'] === 1, '先说熔渣巨像倒下以后的话：' + JSON.stringify(a));
+      const p = await ev(async () => {
+        G.encUse(G.state.enc.find((x) => x.kind === 'trader'));
+        await new Promise((r) => setTimeout(r, 200));
+        const t = (document.querySelector('.trd-say') || {}).textContent;
+        G.ui.close();
+        return t;
+      });
+      assert(p === '「巨像吞的炉火散了？那我又有得捡了。」', '交易面板上应写着同一句：' + p);
+      await until(() => !G.ui.narr().on, null, 10000);
+      // 第二个拾烬客：这一区的招呼
+      await meet();
+      await until(() => G.ui.narr().kind === 'trader', null, 15000);
+      const b = await ev(() => G.ui.narr());
+      assert(b.id === 'tg.frost' && b.lines[0] === '冰底下的骨头我翻过不少，都是没跑过灰的人。', '看过首领那句以后说这一区的招呼：' + JSON.stringify(b));
+      await ev(() => G.ui.narrSkip());
+      await until(() => !G.ui.narr().on, null, 3000);
+      // 第三个：都看过了，不出卡；面板上照旧写着招呼
+      await meet();
+      await page.waitForTimeout(3000);
+      const c = await ev(async () => {
+        const v = G.ui.narr();
+        G.encUse(G.state.enc.find((x) => x.kind === 'trader'));
+        await new Promise((r) => setTimeout(r, 200));
+        const t = (document.querySelector('.trd-say') || {}).textContent;
+        G.ui.close();
+        return { v, t, nl: window.__nl.length };
+      });
+      assert(!c.v.on && !c.v.queued.length && c.nl === 0 && c.t === '「冰底下的骨头我翻过不少，都是没跑过灰的人。」', '看过的话不再出卡，面板上照旧写着：' + JSON.stringify(c));
+      return '首领后的话 → 招呼 → 不再出卡';
+    } finally {
+      await storyOn(false);
+    }
+  });
+
+  await step('故事·游魂：每区第 2 片地图里有一个安静的游魂（游魂骨架，不进敌人 / 异兆列表）；走近亮「倾听」，F 听它说两句，通货直接加、记进 seen 并存档，散去后再进这一片不再出现', async () => {
+    await storyOn(true);
+    try {
+      await qSet({ n: 1 });
+      await ev(() => {
+        G.see('a.ash.1');
+        G.enterZone(0, 0, undefined, 1);
+        G.debug.hold(true);
+        G.debug.god(true);
+      });
+      await until(() => !G.world.assetsPending(), null, 60000);
+      const a = await ev(() => {
+        const s = G.state.soul;
+        return s && { x: s.x, z: s.z, zone: s.zone, st: s.st, live: s.live, enc: G.state.enc.map((e) => e.kind), sx: G.state.zone.start.x, sz: G.state.zone.start.z };
+      });
+      assert(a && a.zone === 'ash' && a.st === 'idle' && !a.live && Math.hypot(a.x - a.sx, a.z - a.sz) >= 24, '焦木村应有一个游魂（离起点 ≥ 24 m，还没建外观）：' + JSON.stringify(a));
+      await ev(() => {
+        G.debug.killAll();
+        for (const l of G.state.loot) G.world.removeMesh(l.mesh); // 掉落在 3.5 m 内会先被 F 捡（G.fTarget 的先后）
+        G.state.loot.length = 0;
+      });
+      await stTp(a.x, a.z + 2.6);
+      await ev(() => {
+        for (let i = 0; i < 4; i++) G.tick(1 / 60);
+      });
+      await frames(4);
+      const b = await ev(() => {
+        const H = G.world.soulProp(), ft = G.fTarget();
+        return { live: G.state.soul.live, kind: H && H.ent.kind, inEnemies: G.state.enemies.some((e) => e.ent === H.ent), ft: ft && ft.kind, pr: G.ui.promptState().find((p) => p.id === 'soul'), cur: Object.assign({}, G.save.cur) };
+      });
+      assert(b.live && b.kind === 'husk' && !b.inEnemies && b.ft === 'soul' && b.pr && b.pr.on && b.pr.label === '倾听', '走近应建外观（游魂骨架）、F 指着它、亮「倾听」：' + JSON.stringify(b));
+      await page.keyboard.press('KeyF');
+      await until(() => G.ui.narr().kind === 'soul', null, 5000);
+      await narrShown();
+      const c = await ev((c0) => {
+        const d = {};
+        for (const k of Object.keys(G.save.cur)) if ((G.save.cur[k] || 0) !== (c0[k] || 0)) d[k] = G.save.cur[k] - (c0[k] || 0);
+        return { v: G.ui.narr(), st: G.state.soul.st, d, seen: G.save.seen, raw: JSON.parse(localStorage.getItem('cinder-abyss-save-v1')).seen };
+      }, b.cur);
+      assert(c.v.id === 's.ash' && c.v.who === '游魂' && JSON.stringify(c.v.lines) === JSON.stringify(['我在这村里打了一辈子铁。', '炉子灭了那天，我就再没暖和过。']) && c.st === 'talk', '应放游魂的两句：' + JSON.stringify(c));
+      assert(JSON.stringify(c.d) === '{"dust":3,"augment":1}' && c.seen['s.ash'] === 1 && c.raw['s.ash'] === 1, '通货直接加 3 微光尘 + 1 增幅尘、记进 seen 并存档：' + JSON.stringify(c));
+      const d = await ev(() => {
+        for (let i = 0; i < 8 * 60; i++) G.tick(1 / 60);
+        return { soul: G.state.soul, prop: G.world.soulProp() };
+      });
+      assert(d.soul === null && d.prop === null, '听完应散去：' + JSON.stringify(d));
+      const e = await ev(() => {
+        G.enterZone(0, 0, undefined, 1);
+        G.debug.hold(true);
+        const again = G.state.soul;
+        const out = {};
+        for (let zi = 1; zi < G.ZONES.length; zi++) {
+          G.enterZone(zi, 0, undefined, 1);
+          out[G.ZONES[zi].id] = !!(G.state.soul && G.state.soul.zone === G.ZONES[zi].id);
+        }
+        G.enterZone(0, 0, undefined, 2);
+        out.bossArea = !!G.state.soul;
+        G.debug.hold(true);
+        G.debug.god(true);
+        return { again, out };
+      });
+      assert(e.again === null && e.out.frost && e.out.storm && e.out.abyss && e.out.rift && !e.out.bossArea, '听过的不再出现；其余四区的第 2 片各有一个，首领那一片没有：' + JSON.stringify(e));
+      return '焦木村游魂在 (' + Math.round(a.x) + ', ' + Math.round(a.z) + ')，给了 ' + JSON.stringify(c.d);
+    } finally {
+      await storyOn(false);
+    }
+  });
+
+  await step('故事·存档：seen 只认已知的条目（值为 1）；一条都没有就不写这个键；老存档（没有 seen）照常读；读档往返不丢', async () => {
+    const r = await ev(() => {
+      const K = 'cinder-abyss-save-v1', keep = localStorage.getItem(K), raw = JSON.parse(keep);
+      G.holdSave(true);
+      try {
+        raw.seen = { 'a.ash.0': 1, 's.frost': 1, bogus: 1, 'b.golem': true, 'tg.ash': 1 };
+        localStorage.setItem(K, JSON.stringify(raw));
+        G.loadSave();
+        const a = JSON.stringify(G.save.seen);
+        G.holdSave(false);
+        G.persist();
+        const b = JSON.stringify(JSON.parse(localStorage.getItem(K)).seen);
+        G.holdSave(true);
+        raw.seen = { bogus: 1 };
+        localStorage.setItem(K, JSON.stringify(raw));
+        G.loadSave();
+        const c = 'seen' in G.save;
+        delete raw.seen;
+        localStorage.setItem(K, JSON.stringify(raw));
+        G.loadSave();
+        const d = { has: 'seen' in G.save, s: G.seen('a.ash.0'), lv: G.save.level === raw.level };
+        G.holdSave(false);
+        G.persist();
+        const e = 'seen' in JSON.parse(localStorage.getItem(K));
+        return { a, b, c, d, e };
+      } finally {
+        G.holdSave(true);
+        localStorage.setItem(K, keep);
+        G.loadSave();
+        G.computeStats();
+        G.holdSave(false);
+      }
+    });
+    assert(r.a === '{"a.ash.0":1,"tg.ash":1,"s.frost":1}' && r.b === r.a, 'seen 只认已知条目、往返不丢：' + JSON.stringify(r));
+    assert(!r.c && !r.d.has && !r.d.s && r.d.lv && !r.e, '没有条目 / 老存档不该多出 seen 键：' + JSON.stringify(r));
+    return 'seen ' + r.a;
+  });
+
+  await step('故事·见闻页：属性页第三个子页签「见闻」，按 seen / told 列出看过的旁白、各地、首领、拾烬客、游魂，没看过的写「……」，计数对', async () => {
+    const r = await ev(async () => {
+      const keepSeen = G.save.seen, keepTold = Object.assign({}, G.save.quest.told);
+      G.save.seen = { 'a.ash.0': 1, 'b.golem': 1, 'tg.ash': 1, 's.ash': 1 };
+      G.save.quest.told = { ash_boss: true };
+      try {
+        G.ui.open('char');
+        await new Promise((r) => setTimeout(r, 100));
+        document.querySelector('[data-act="sub"][data-sub="lore"]').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        await new Promise((r) => setTimeout(r, 200));
+        const rows = [...document.querySelectorAll('.lore-row')];
+        const out = {
+          on: (document.querySelector('.subtab.on') || {}).textContent, note: (document.querySelector('.codex-t .sec-note') || {}).textContent, n: rows.length, seen: rows.filter((x) => !x.classList.contains('no')).map((x) => x.innerText.replace(/\s+/g, ' ')),
+          dots: rows.filter((x) => x.classList.contains('no') && x.textContent === '……').length,
+        };
+        G.ui.close();
+        return out;
+      } finally {
+        if (keepSeen) G.save.seen = keepSeen;
+        else delete G.save.seen;
+        G.save.quest.told = keepTold;
+      }
+    });
+    assert(r.on === '见闻' && r.note === '已见 5 / 41' && r.n === 41 && r.dots === 36, '见闻页应列 41 条、看过 5 条：' + JSON.stringify(r));
+    const want = ['巨像倒了，吞下去的炉火散了一地。', '熔岩原', '熔渣巨像 · 吞炉的', '活人？少见。', '灰烬荒原 我在这村里打了一辈子铁。'];
+    assert(want.every((w) => r.seen.some((s) => s.includes(w))), '看过的几条应写出来：' + JSON.stringify(r.seen));
+    return r.note;
+  });
+
+  await step('故事：开着故事（区域卡、开场白、游魂建外观并听完）和关着时，同一仗的取随机数次数和种子哈希一样', async () => {
+    const base = await ev(() => {
+      const raw = JSON.parse(localStorage.getItem('cinder-abyss-save-v1'));
+      raw.cleared = {};
+      raw.maxTier = raw.tier = 0;
+      raw.lastZone = 0;
+      raw.lastArea = 0;
+      raw.run = null;
+      raw.quest = { n: 1, off: false, told: {} };
+      delete raw.seen;
+      return raw;
+    });
+    const fresh = async (on, hold) => {
+      await ev(
+        ([raw, on, hold]) => {
+          G.holdSave(true);
+          window.__testRand.seed('故事·确定性·载入');
+          localStorage.setItem('cinder-abyss-save-v1', JSON.stringify(raw));
+          if (hold) sessionStorage.setItem('cinder-test-hold', '1');
+          else sessionStorage.removeItem('cinder-test-hold');
+          if (on) sessionStorage.setItem('cinder-test-story', '1');
+          else sessionStorage.removeItem('cinder-test-story');
+        },
+        [base, on, hold]
+      );
+      await page.reload({ timeout: 90000 });
+      await install();
+      await until(() => !G.world.assetsPending(), null, 60000);
+    };
+    // 进焦木村（游魂那一片）→ 开着时走到游魂跟前听完 → 去首领那一片打首领 → 打死；全程数 Math.random，最后按状态算哈希
+    const run = () =>
+      ev(() => {
+        const P = G.player, S = G.state;
+        window.__testRand.seed('故事·确定性');
+        const rnd = Math.random;
+        let calls = 0, talked = false;
+        Math.random = function () { calls++; return rnd.call(this); };
+        P.god = true;
+        try {
+          G.enterZone(0, 0, undefined, 1);
+          for (let i = 0; i < 60; i++) G.tick(1 / 60);
+          // 两边都走到游魂的站位（关着时按同一个算法问出来，那里没有游魂），走的路一样
+          const at = G.soulSite(), x0 = P.x, z0 = P.z;
+          P.x = at.x;
+          P.z = at.z + 2.6;
+          for (let i = 0; i < 4; i++) G.tick(1 / 60);
+          if (S.soul) talked = G.soulTalk(S.soul);
+          for (let i = 0; i < 30; i++) G.tick(1 / 60);
+          P.x = x0;
+          P.z = z0;
+          G.debug.tpBoss();
+          for (let i = 0; i < 360; i++) G.tick(1 / 60);
+          G.killEnemy(S.boss);
+          for (let i = 0; i < 60; i++) G.tick(1 / 60);
+        } finally {
+          Math.random = rnd;
+        }
+        const st = JSON.stringify({ p: [P.x, P.z, P.life, P.mana], e: S.enemies.map((o) => [o.type, o.x, o.z, o.hp, o.dead]), loot: S.loot.length, t: S.time, xp: G.save.xp, calls });
+        let h = 2166136261;
+        for (let i = 0; i < st.length; i++) h = Math.imul(h ^ st.charCodeAt(i), 16777619);
+        return { hash: (h >>> 0).toString(16), calls, talked, seen: Object.keys(G.save.seen || {}).sort().join(','), intro: G.ui.narr().id };
+      });
+    let A, B, C;
+    try {
+      await fresh(true, true);
+      A = await run();
+      await fresh(false, true);
+      B = await run();
+      await fresh(true, true);
+      C = await run();
+    } finally {
+      await fresh(false, false);
+      await ev(() => {
+        G.debug.hold(true);
+        G.debug.god(true);
+      });
+    }
+    assert(A.talked && A.seen.includes('s.ash') && !B.talked && B.seen === '', '开着时应听完游魂、关着时没有游魂：' + JSON.stringify({ A, B }));
+    assert(A.hash === C.hash && A.calls === C.calls, '同一份存档打两遍不一样（测试本身不确定）：' + JSON.stringify({ A, C }));
+    assert(A.hash === B.hash && A.calls === B.calls, '故事改了模拟或取了随机数：' + JSON.stringify({ A, B }));
     return '哈希 ' + A.hash + '，取随机数 ' + A.calls + ' 次（开 / 关相同）';
   });
 

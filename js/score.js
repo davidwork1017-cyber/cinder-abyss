@@ -9,6 +9,7 @@
  *   S.setIntensity(0|1|2);     // 0 explore, 1 fight, 2 boss — applied on the next beat, layers ramp over one beat
  *   S.start(t) / S.stop(t, fade)
  *   S.pause(fade) / S.resume() // stop every live source and disconnect the zone (no nodes, no CPU) / rebuild the beds and go on
+ *   S.dispose(fade)           // dropping the engine: pause, then release every zone's reverb convolvers after the fade
  *   S.setParts(music, amb)     // per-output on/off: an off output is disconnected and not scheduled
  *   S.tick(now)                // schedule everything up to now + lookahead (live: S.run() calls it on a timer)
  *   S.live()                   // sources still scheduled to sound (0 after pause)
@@ -230,6 +231,11 @@
     const ends = []; // voice end times for the concurrency count
 
     let Z = null; // current zone graph
+    // zone graphs whose reverb convolvers are still alive (the current one plus old ones fading out). Every convolver stays
+    // referenced from its zone (z.convs) until dropZone releases it: WebKit collects the JS wrapper of a node that is only
+    // held by graph connections, and the node then can't be reached any more, neither here nor by js/audio.js's unload
+    // release (its 2 background threads and the IR outlive the page, unload-flake 2026-12-08)
+    const zones = new Set();
     let started = false;
     let t0 = 0;
     let intensity = opts.intensity | 0;
@@ -291,7 +297,7 @@
     // reverb impulse: decaying, darkening noise + a few early reflections, filled in slices. Live: split into ≤ 1 s
     // segments, each on its own convolver behind a sample-exact delay (convolution is linear, so the sum is the same IR),
     // so each convolver's own setup on the main thread stays short. Normalised once over the whole IR (Chrome's formula).
-    function queueIR(seconds, bright, rs) {
+    function queueIR(seconds, bright, rs, convs) {
       const inp = ctx.createGain(), out = ctx.createGain();
       if (opts.noVerb) return { inp, out }; // cost breakdown only
       // live: truncate at 0.65·RT60 (≤ 2.2 s, faded)
@@ -304,6 +310,7 @@
       const dk = Math.exp(-1.6 / sr); // darker as it decays
       let c = 0, i = pre, lp = 0, env = 1, k = clamp(bright, 0.03, 0.95), power = 0;
       jobs.push(() => {
+        if (convs.dead) return true; // the zone was dropped before its IR was done
         const d = data[c];
         const e = Math.min(len, i + CH);
         for (; i < e; i++) {
@@ -326,6 +333,7 @@
       const seg = loop ? len : Math.round((sr * (opts.segS || 1)) / 128) * 128;
       for (let s0 = 0; s0 < len; s0 += seg) {
         jobs.push(() => {
+          if (convs.dead) return true;
           const n = Math.min(seg, len - s0);
           const scale = (1 / Math.max(1e-6, Math.sqrt(power / (2 * len)))) * 0.00125 * (44100 / sr);
           const b = ctx.createBuffer(2, n, sr);
@@ -347,6 +355,7 @@
             N(1);
           }
           conv.connect(out);
+          convs.push(conv);
           N(1);
           return true;
         });
@@ -378,6 +387,23 @@
       if (mode === 'shared' && opts.reverb) inp.connect(opts.reverb);
       return { inp, out };
     }
+    // release a zone's reverb: disconnect each convolver and drop its IR (WebKit ends the convolver's background threads then);
+    // IR jobs still queued for the zone are skipped. Only for zones that are already silent and off the buses
+    function dropZone(z) {
+      const cs = z.convs;
+      zones.delete(z);
+      if (!cs || cs.dead) return;
+      cs.dead = true;
+      for (const c of cs) {
+        try {
+          c.disconnect();
+        } catch (e) {}
+        try {
+          c.buffer = null;
+        } catch (e) {}
+      }
+      cs.length = 0;
+    }
     function wire(z) {
       const m = partM && !paused, a = partA && !paused;
       if (m !== z.mOn) (m ? z.mGain.connect(musicOut) : z.mGain.disconnect(), (z.mOn = m));
@@ -390,7 +416,8 @@
       const th = ZONES[id];
       const zs = hashStr(id); // theme seed: the zone's motif / patterns stay recognisable across sessions
       const tr = (opts.trim && opts.trim[id]) || TRIM[id] || { m: 0, a: 0 };
-      const z = { id, th, nodes: [] };
+      const z = { id, th, nodes: [], convs: [] };
+      zones.add(z);
       z.themeR = prng(zs);
       z.perfR = prng(zs ^ seed);
       z.ambR = prng((zs * 31) ^ seed ^ 0x5151);
@@ -406,7 +433,7 @@
       top.type = 'lowpass';
       top.frequency.value = 6500;
       top.Q.value = 0.5;
-      const mVerb = mVerbMode === 'own' ? queueIR(th.verb * (lite ? 0.45 : hq ? 1.25 : 1), 0.5, zs ^ 0x77) : verbStub(mVerbMode);
+      const mVerb = mVerbMode === 'own' ? queueIR(th.verb * (lite ? 0.45 : hq ? 1.25 : 1), 0.5, zs ^ 0x77, z.convs) : verbStub(mVerbMode);
       const mSend = ctx.createGain();
       mSend.gain.value = th.send * (mVerbMode === 'shared' ? 0.6 : 1);
       z.mPre.connect(shelf);
@@ -439,7 +466,7 @@
       aCut.Q.value = 0.7;
       aCut.gain.value = -8;
       // 低: no ambience reverb (the beds are noise-like; the reverb is most of the audio cost)
-      const aVerb = aVerbMode === 'own' ? queueIR(th.amb.verb, 0.4, zs ^ 0x99) : verbStub(aVerbMode);
+      const aVerb = aVerbMode === 'own' ? queueIR(th.amb.verb, 0.4, zs ^ 0x99, z.convs) : verbStub(aVerbMode);
       const aSend = ctx.createGain();
       aSend.gain.value = th.amb.send * (aVerbMode === 'shared' ? 0.6 : 1);
       z.aPre.connect(aCut);
@@ -1370,6 +1397,7 @@
               old.aGain.disconnect();
             } catch (e) {}
             old.mOn = old.aOn = false;
+            dropZone(old);
           }, (fade * 2 + 1) * 1000);
         }
         Z = buildZone(id);
@@ -1429,6 +1457,16 @@
         setTimeoutSafe(() => {
           if (paused && z) wire(z);
         }, fade * 1000 + 60);
+        return S;
+      },
+      // the engine is being dropped (quality tier change, new context): pause, then release every zone's reverb once
+      // the fade is through and the zone is off the buses. Not for resuming later
+      dispose(fade) {
+        fade = fade === undefined ? 0.3 : fade;
+        S.pause(fade);
+        started = false;
+        const all = Array.from(zones);
+        setTimeoutSafe(() => all.forEach(dropZone), fade * 1000 + 120);
         return S;
       },
       resume(ms) {
@@ -1633,7 +1671,7 @@
     const lite = !!LITE[quality()];
     if (lite !== M.lite) {
       // 换了画质档：旧引擎淡出、停掉，按新档重建（区域照旧）
-      M.eng.pause(0.4);
+      M.eng.dispose(0.4);
       make();
     }
     const id = zoneId();
@@ -1687,7 +1725,7 @@
       M.timer = null;
       M.active = false;
       try {
-        if (M.eng) M.eng.pause();
+        if (M.eng) M.eng.dispose();
       } catch (e) {}
       M.eng = null;
     }

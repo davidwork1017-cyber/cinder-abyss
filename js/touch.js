@@ -837,6 +837,7 @@
     T.on = true;
     if (!dom) build();
     document.documentElement.classList.add('touch-ui');
+    if (G.uiScaleApply) G.uiScaleApply(); // 触屏界面不缩放（pc-ui 的界面缩放只管桌面）
     setViewportFit(true);
     tagCluster(true);
     swapIntro(true);
@@ -880,6 +881,7 @@
     labelsOn = false;
     if (dom) dom.labels.classList.remove('on');
     document.documentElement.classList.remove('touch-ui', 't-portrait', 't-land', 't-boss', 't-aiming');
+    if (G.uiScaleApply) G.uiScaleApply(); // 回到桌面：按桌面的界面缩放重摆（pc-ui）
     if (dom) dom.bossOn = null;
     if (dom) dom.qOne = null; // 主线追踪条收成一行的状态：下次打开触屏模式重新算
     setViewportFit(false);

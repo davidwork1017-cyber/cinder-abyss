@@ -101,6 +101,12 @@
       G.clickEnc(enc);
       return true;
     }
+    // 点在安静的游魂上（story-pack）：听它说话
+    const soul = G.soulAt && G.soulAt(input.mouse.wx, input.mouse.wz);
+    if (soul) {
+      G.soulTalk(soul);
+      return true;
+    }
     return false;
   }
   G.canvasTap = canvasTap;
@@ -150,7 +156,7 @@
     });
 
     window.addEventListener('mousemove', (e) => {
-      const p = G.toFrame(e.clientX, e.clientY); // 旋转横屏时换到转过的画面里（平时原样）
+      const p = G.toView(e.clientX, e.clientY); // 世界坐标（3D 画面的屏幕像素）：旋转横屏时换到转过的画面里，界面缩放不管它（见 world.js 开头）
       input.mouse.x = p.x;
       input.mouse.y = p.y;
     });
@@ -161,7 +167,7 @@
       const onCanvas = !t || t === document.body || t === document.documentElement || t.tagName === 'CANVAS';
       if (!onCanvas || G.ui.isOpen()) return;
       e.preventDefault();
-      const p = G.toFrame(e.clientX, e.clientY);
+      const p = G.toView(e.clientX, e.clientY);
       input.mouse.x = p.x;
       input.mouse.y = p.y;
       refreshMouseWorld();
@@ -239,6 +245,7 @@
       G.updateLoot(dt);
       G.updateTimers(dt);
       G.updateEncounters(dt); // 异兆：懒生成、波次、计时
+      G.updateSoul(dt); // 安静的游魂（story-pack）：走近才建外观，听完散去（不取随机数）
       G.updateQuest(dt); // 主线：第 1 步「走到首领场地门口」每 0.5 秒查一次（只读）
     }
     W.update(dt, raw);
