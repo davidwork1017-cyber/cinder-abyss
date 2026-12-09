@@ -286,32 +286,42 @@ export async function settleAnims(page, cap = 20000) {
   if (stuck) throw new Error('settleAnims：' + cap + ' ms 还没放完：' + stuck);
 }
 
-// settleAnims 的自检（zh-snapshot / i18n-leak 开头跑一次，空白页上约 0.4 秒）：#a 过渡 300 ms，#b 过渡 250 ms，
-// 等 #a 的时候 #b 在 100 ms 被 display:none 取消。旧写法轮到 #b 才读 finished，拿到永远不结束的 promise，挂死；
-// 现在要在上限内返回，而且 #a 要真放完（不能提前放行）。
+// settleAnims 的自检（zh-snapshot / i18n-leak 开头跑一次，空白页上约 0.3 秒）：摆出死亡画面那种局面——
+// settleAnims 拍下动画列表（第一次调 getAnimations）的那一刻起两个过渡：#a 250 ms，#b 1 秒；50 ms 后 #b 被 display:none 取消，
+// 这时它还在等 #a。旧写法轮到 #b 才读 finished，拿到永远不结束的 promise，挂死；现在要在上限内返回。
+// 再核对局面真是这样摆出来的（列表里有两个、#b 收到 transitioncancel、取消时 #a 还在播），
+// 而且 #a 真放完了（transitionend、等够 250 ms），不能提前放行。
 // page：工具自己的页面，只用来找到浏览器；自检开一个新的浏览器上下文（harness 的页面在默认上下文里，那里不让再开页面），跑完关掉
 export async function settleSelfTest(page) {
   const ctx = await page.context().browser().newContext();
   const p = await ctx.newPage();
   try {
-    await p.setContent('<style>i{display:block;opacity:0}i.on{opacity:1}#a.on{transition:opacity 300ms linear}#b.on{transition:opacity 250ms linear}</style><i id="a"></i><i id="b"></i>');
-    await p.evaluate(() => new Promise((r) => {
-      const a = document.getElementById('a'), b = document.getElementById('b');
+    await p.setContent('<style>i{display:block;opacity:0}i.on{opacity:1}#a.on{transition:opacity 250ms linear}#b.on{transition:opacity 1000ms linear}</style><i id="a"></i><i id="b"></i>');
+    await p.evaluate(() => {
+      const a = document.getElementById('a'), b = document.getElementById('b'), S = (window.__self = {});
       getComputedStyle(a).opacity;
       getComputedStyle(b).opacity;
-      a.classList.add('on');
-      b.classList.add('on');
-      getComputedStyle(a).opacity;
-      getComputedStyle(b).opacity;
-      window.__selfT0 = performance.now();
-      setTimeout(() => (b.style.display = 'none'), 100);
-      r();
-    }));
-    const n = await p.evaluate(() => document.getAnimations().length);
-    if (n !== 2) throw new Error('自检没摆出两个过渡（' + n + ' 个）');
+      a.addEventListener('transitionend', () => (S.aEnd = true));
+      b.addEventListener('transitioncancel', () => (S.bCancel = true));
+      const orig = Document.prototype.getAnimations;
+      document.getAnimations = function () {
+        if (S.t0 !== undefined) return orig.call(this);
+        a.classList.add('on');
+        b.classList.add('on');
+        const L = orig.call(this);
+        S.t0 = performance.now();
+        S.snap = L.length;
+        setTimeout(() => {
+          S.aRunning = a.getAnimations().some((x) => x.playState === 'running');
+          b.style.display = 'none';
+        }, 50);
+        return L;
+      };
+    });
     await settleAnims(p, 3000);
-    const r = await p.evaluate(() => ({ ms: performance.now() - window.__selfT0, a: getComputedStyle(document.getElementById('a')).opacity, b: getComputedStyle(document.getElementById('b')).display, left: document.getAnimations().length }));
-    if (r.ms < 280 || r.a !== '1' || r.b !== 'none' || r.left) throw new Error('settleAnims 自检不对：' + JSON.stringify(r));
+    const r = await p.evaluate(() => Object.assign({}, window.__self, { ms: performance.now() - window.__self.t0, left: document.getAnimations().length }));
+    if (r.snap !== 2 || !r.bCancel || !r.aRunning) throw new Error('settleAnims 自检没摆出要测的局面：' + JSON.stringify(r));
+    if (!r.aEnd || r.ms < 240 || r.left) throw new Error('settleAnims 自检不对：' + JSON.stringify(r));
     return Math.round(r.ms);
   } finally {
     await ctx.close().catch(() => {});
