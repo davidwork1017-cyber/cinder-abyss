@@ -15,7 +15,7 @@ import { launch, GAME_URL } from './harness.mjs';
 import { uiLayoutCheck } from './ui-layout.mjs';
 import { MOBILE_DEFAULT, standaloneContext, launch as wkLaunch } from './devices.mjs';
 import { ALLOW } from './i18n-leak-allow.mjs';
-import { pageInit, SCREENS, seedSave, readyFn, frames, settleAnims } from './i18n-screens.mjs';
+import { pageInit, SCREENS, seedSave, readyFn, frames, settleAnims, settleSelfTest } from './i18n-screens.mjs';
 
 const ready = (page) => page.waitForFunction(readyFn, null, { timeout: 120000 });
 
@@ -265,6 +265,11 @@ for (const cfg of CONFIGS) {
       await ready(page);
     }
     page.on('response', (r) => { if (r.status() >= 400) errors.push('HTTP ' + r.status() + ' ' + r.url()); });
+    try {
+      console.log(cfg.id + '：settleAnims 自检 ok（' + (await settleSelfTest(page)) + ' ms）');
+    } catch (e) {
+      bad.push(cfg.id + '：' + String(e && e.message ? e.message : e).split('\n')[0].slice(0, 200));
+    }
     await page.evaluate(seedSave);
     const go = async (lang) => {
       const f = async () => { await page.goto(GAME_URL + '?lang=' + lang); await ready(page); };
