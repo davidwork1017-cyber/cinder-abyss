@@ -5919,6 +5919,7 @@
       W.decal(0, (ox + P.x) / 2, (oz + P.z) / 2, dd / 2, Math.atan2(P.x - ox, P.z - oz), hex, 0.3, 0.22); // 贴地一道擦痕
     }
     W.burst(P.x, 1.0, P.z, hex, 8, 2.4, 0.22);
+    W.shadeFx(ox, oz, P.x, P.z); // vfx4：高画质的影子残像 / 擦痕（只是画面）
     const lead = Math.min(sk.lead[c.last ? 1 : 0], ctx.time * 0.55);
     const leadNext = Math.min(sk.lead[1], ctx.time * 0.55);
     P.iframe = Math.max(P.iframe, lead * 0.95); // 到出刀那一刻已经过期
@@ -5955,6 +5956,7 @@
     P.face = c.aim = ang;
     c.hit.set(e, (c.hit.get(e) || 0) + 1);
     W.slash(P.x, P.z, ang, dist(cx, cz, P.x, P.z) + R * 0.75, 140, hex, { dir: c.alt ? 1 : -1, dur: 0.16 });
+    W.shadeCut(P.x, P.z, cx, cz, ang, R, c.alt); // vfx4：高画质的斩弧 / 交叉斩光（只是画面）
     G.sfx('swing', { step: c.alt ? 0 : 1 });
     const hits = enemiesIn(cx, cz, R);
     if (sk.mech === 'clone') shadeClone(ctx, e, cx, cz, R); // 刻式「影分」：另一侧的影子 0.3 秒后补这一刀
@@ -13030,7 +13032,9 @@
     if (e.isBoss) {
       // 装备：保底 1 件稀有 + G.LOOT.boss.n 件至少魔法（loot-trim）
       const LB = G.LOOT.boss;
-      G.spawnLoot('item', G.rollItem(ilvl, 2), x, z);
+      // prog-curve：有职业的角色第一次打倒区域首领——保底的那件稀有换成本职业的武器（首领物品等级）
+      const first = firstBossKill(e);
+      G.spawnLoot('item', first ? G.rollItem(ilvl, 2, 'weapon', classWeaponBase()) : G.rollItem(ilvl, 2), x, z);
       for (let i = 0, n = sealCount(LB.n); i < n; i++) G.spawnLoot('item', G.rollItem(ilvl, Math.max(1, G.rollRarity(rm * LB.rar))), x, z);
       for (let i = 0, n = sealCount(4); i < n; i++) G.spawnLoot('cur', G.rollCurrency(), x, z);
       // 首领第一次倒下：另外保底升华石、乱流石各一颗
@@ -13068,6 +13072,16 @@
     if (Math.random() < BLANK_DROP.mob * kGem) G.spawnLoot('blank', blankData(), x, z);
   };
 
+  // prog-curve：首领第一次倒下（有职业、区域首领、不是残影 / 巅峰首领）。没有职业的存档一切照旧（随机数次数不变）
+  function firstBossKill(e) {
+    return !!(e.bossKind && !e.echo && !e.pin && !G.save.bossKills[e.bossKind] && G.clsDef() && G.UNIQUE_BY_BOSS[e.bossKind]);
+  }
+  // 本职业能随机掉的武器基底（按掉落权重抽一个）
+  function classWeaponBase() {
+    const cls = G.save.cls, ws = G.BASES.weapon;
+    const own = ws.filter((b) => G.WTYPE_CLS[b.type] === cls && G.baseDropW(b, cls) > 0);
+    return ws.indexOf(G.weighted(own, (b) => G.baseDropW(b, cls)));
+  }
   // 烬铸武器：五个首领都会掉（层级 1 起），各掉各的那一把；连续 pity 次没掉，下一次必掉（计数存档，掉了清零）
   function uniqueDrop(e, ilvl) {
     const kind = e.bossKind;
@@ -14400,7 +14414,7 @@
           });
         }
         enc.wave++;
-        if (enc.wave > 1) W.text(P.x, P.z, G.TF('第 {n} 波', { n: enc.wave }), '#ff9a7a', 22, { kind: 'tag', y: 2.6 });
+        if (enc.wave > 1) W.text(P.x, P.z, G.TF('第 {n} 波', { n: enc.wave }), '#ff9a7a', 22, { kind: 'tag', plate: true, y: 2.6 });
       },
       end(enc, how) {
         const T = G.ENCOUNTERS.trial, s = enc.site;

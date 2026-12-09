@@ -165,6 +165,7 @@ function edgeProbe(roots) {
 
 const CONFIGS = [
   { id: 'desk-1366x768', kind: 'desk', open: () => launch({ width: 1366, height: 768, title: true }) },
+  { id: 'desk-2560x1440', kind: 'desk', open: () => launch({ width: 2560, height: 1440, title: true }) }, // pc-ui：界面缩放 133%
   { id: 'touch-844x390', kind: 'touch', open: () => launch({ width: 844, height: 390, title: true, mobile: { scale: 3 } }) },
   { id: 'touch-667x375', kind: 'touch', open: () => launch({ width: 667, height: 375, title: true, mobile: { scale: 2 } }) },
   { id: 'webkit-874x402-rot', kind: 'webkit' },

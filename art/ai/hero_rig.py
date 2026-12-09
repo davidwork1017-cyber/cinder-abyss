@@ -166,6 +166,40 @@ def _blend(d, band):
     return smooth(d / band + 0.5)
 
 
+def _rule_hit(rules, p, a):
+    """spec.regions.rules（可选，按顺序，第一条命中的算）：按位置（游戏坐标，米）圈出的布片，换一套固定的分区权重。
+    每条 {name, box: [x0, x1, y0, y1, z0, z1]（x 按 |x| 量，左右对称）, arm: 手臂分量里的点也算（缺省只看手臂以外的）,
+    coat: true（按后摆的办法：区域 coat_<侧>、同侧 thigh 和 pelvis 按 coat_band 渐变；减面时在 x = 0 切开）, w: {骨骼: 权重},
+    grad: {axis: 'x'（|x|）/ 'y' / 'z', at: [v0, v1], a: {骨骼: 权重}（v0 处）, b: {…}（v1 处）}, kind: force（缺省）/ region}。
+    骨骼名里的 S 换成这一侧（l / r）。没写 rules 时和原来逐字节一样"""
+    ax = abs(p[0])
+    for r in rules:
+        if (a != 0) and not r.get('arm'):
+            continue
+        b = r['box']
+        if b[0] <= ax <= b[1] and b[2] <= p[1] <= b[3] and b[4] <= p[2] <= b[5]:
+            return r
+    return None
+
+
+def _rule_weights(r, p, S, o):
+    s = 'l' if p[0] > 0 else 'r'
+    sub = lambda d: {k.replace('_S', '_' + s): v for k, v in d.items()}
+    if r.get('coat'):
+        c = float(_blend(S['thigh_' + s][1] - p[1], o.get('coat_band', 0.12)))
+        return 'coat_' + s, {'thigh_' + s: c, 'pelvis': 1 - c}, 'force'
+    if 'grad' in r:
+        g = r['grad']
+        v = {'x': abs(p[0]), 'y': p[1], 'z': p[2]}[g['axis']]
+        t = float(smooth((v - g['at'][0]) / (g['at'][1] - g['at'][0])))
+        A, B = sub(g['a']), sub(g['b'])
+        w = {k: A.get(k, 0.0) * (1 - t) + B.get(k, 0.0) * t for k in set(A) | set(B)}
+    else:
+        w = sub(r['w'])
+    reg = r.get('name', 'rule').replace('_S', '_' + s)
+    return reg, w, r.get('kind', 'force')
+
+
 def source_weights(f, spec):
     """每个焊接后的源顶点：(区域名, 渐变权重 {骨骼: 权重}, 覆盖级别)。覆盖级别：'force' = 不管自动蒙皮一律用这里的权重（头、手、后摆），'region' = 自动蒙皮按区域纠正"""
     o = spec.get('regions', {})
@@ -184,9 +218,17 @@ def source_weights(f, spec):
     head_band = o.get('head_band', 0.03)
     trunk = [(b, S[b][1]) for b in ('pelvis', 'spine_01', 'spine_02', 'spine_03', 'neck_01') if b in RBN]
     tb = o.get('trunk_band', 0.08)
+    rules = o.get('rules', [])
     for i in range(n):
         p = W[i]
         a = arm[i]
+        hit = _rule_hit(rules, p, a) if rules else None
+        if hit is not None:
+            reg, w, k_ = _rule_weights(hit, p, S, o)
+            out_r[i] = reg
+            out_k[i] = k_
+            out_w[i] = {k: float(v) for k, v in collapse(w).items() if v > 1e-4}
+            continue
         if a != 0:
             s = 'l' if a > 0 else 'r'
             L = f['lm'][s]
@@ -308,7 +350,8 @@ def source_weights(f, spec):
 
 
 def region_bone(reg):
-    return collapse_name(reg.replace('coat_', 'thigh_'))
+    # regions.rules 的区域名写成「骨骼:名字」（Head:hood、spine_03:mantle_l）：族谱按冒号前的骨骼算，调色按整个名字匹配
+    return collapse_name(reg.split(':')[0].replace('coat_', 'thigh_'))
 
 
 def family(n):

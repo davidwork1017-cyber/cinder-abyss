@@ -471,7 +471,10 @@ def bake_texture(bm, S, F, smp, spec, out_path, log):
                 cl = smp.at(q)
                 img[yy, xx] = bgrade(region_adjust(q, cl, spec), g)
                 mask[yy, xx] = True
-    for _ in range(t.get('dilate', 8)):
+    # pc-ui：1024 起的图把岛之间的空隙全部填满（固定 8 像素在 1024 上留下大片黑缝，远处的 mipmap 会把黑边渗进岛里）；512 及以下照旧 8 像素（低档的图逐字节不变）
+    for _ in range(t.get('dilate', 8) if N <= 512 else N):
+        if mask.all():
+            break
         acc = np.zeros_like(img)
         cnt = np.zeros((N, N))
         for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)):

@@ -57,7 +57,7 @@
     },
     {
       // 一页四格：上面三个首领，下面一整条：拿着烬铸武器的主角对着烬渊之主
-      id: 'p7', at: 'br', cap: ['灰里的火，聚到了最凶的东西身上。', '它们各守一方，一个比一个难缠。', '打倒它们，把它们攒的火铸成你的兵器。'],
+      id: 'p7', at: 'br', cap: ['灰里的火，聚到了最凶的东西身上。', '它们各守一方，一个比一个难缠。', '轮回里再遇上它们，它们的火才铸得成兵器。'],
       frames: [
         { id: 'p7a', rect: [0, 0, 0.334, 0.5], layers: [['bg', 0.2], ['actors', 0.6]] },
         { id: 'p7b', rect: [0.333, 0, 0.334, 0.5], layers: [['bg', 0.2], ['actors', 0.6]] },
@@ -219,7 +219,7 @@
     st.el.style.setProperty('--st-w', Math.round(w) + 'px');
     st.capEl.style.setProperty('--st-top', Math.round(tall ? (vh - capH - hh) / 2 + hh + 12 : 0) + 'px');
     st.stageBox = { x: (vw - w) / 2, y: parseFloat(s.top), w, h: hh };
-    const dpr = Math.min(window.devicePixelRatio || 1, st.low ? 1 : 1.5);
+    const dpr = Math.min(window.devicePixelRatio || 1, st.low ? 1 : 1.5) * (G.uiK || 1); // 界面缩放（pc-ui）时整页放大了，特效画布按屏幕像素画
     st.fx.width = Math.round(w * dpr);
     st.fx.height = Math.round(hh * dpr);
     st.fxDpr = dpr;
