@@ -29939,7 +29939,7 @@ async function ultSteps() {
     return Object.keys(want).map((L) => L + ' 级 ' + got[L].ids.split(',').length + ' 条').join('，') + '；升 9 级：' + t9.txt.slice(0, 24);
   });
 
-  await step('夜猎·猎印 / 借势：先手一击打上猎印，打它暴击率 +25%（随机数 0.25：没印不暴、带印暴）；同一时间只有 1 个；它死了印跳给 6 米内最近的敌人、烬魄 +3；翻滚后下一击必暴（随机数 0.99），只管一下', async () => {
+  await step('夜猎·猎印 / 借势：先手一击打上猎印，打它暴击率 +25%（随机数 0.25：没印不暴、带印暴）；同一时间只有 1 个；它死了印跳给 6 米内最近的敌人、烬魄 +2；翻滚后下一击必暴（随机数 0.99），只管一下', async () => {
     await loadRaw(12, null, 'hunt');
     const r = await ev(() => {
       U.arena();
@@ -29983,7 +29983,7 @@ async function ultSteps() {
       }
     });
     assert(r.crit0 < 25 && r.mB && !r.mA && Math.abs(r.k - r.cm) < 0.02, '猎印：带印的那下暴击、上限 1：' + JSON.stringify(r));
-    assert(r.jumped && r.ultJ >= 3.7 && r.ultJ <= 4.2 && r.marks === 1, '猎印跳给 6 米内最近的、烬魄 +3（打死 +0.8）：' + JSON.stringify(r));
+    assert(r.jumped && r.ultJ >= 2.45 && r.ultJ <= 2.75 && r.marks === 1, '猎印跳给 6 米内最近的、烬魄 +2（打死 +0.55）：' + JSON.stringify(r));
     assert(r.rolled && r.lean > 0 && Math.abs(r.k2 - r.cm) < 0.02 && r.leanAfter === 0 && Math.abs(r.k3 - 1) < 0.01, '借势：翻滚后下一击暴击、只一下：' + JSON.stringify(r));
     return '暴击倍率 ×' + r.cm.toFixed(2) + '：带印 ×' + r.k.toFixed(3) + '，借势 ×' + r.k2.toFixed(3) + '；跳印烬魄 +' + r.ultJ;
   });
@@ -30185,7 +30185,7 @@ async function ultSteps() {
         s.skills.deathmark = 1;
         s.sockets.deathmark = [null, null, null];
         s.bar = ['deathmark', null, null, null];
-        const setV = (v) => { if (v) s.variants.deathmark = v; else delete s.variants.deathmark; if (G.applyVariants) G.applyVariants(); G.computeStats(); };
+        const setV = (v) => { G.useVariant('deathmark', v || 'o'); G.computeStats(); }; // 直接换刻式（不看宝石解锁等级）
         setV(null);
         const cast = (e) => {
           P.cds = {};
@@ -30211,7 +30211,7 @@ async function ultSteps() {
         // 连索
         setV('a');
         G.clearEnemies();
-        const a2 = U.mob('brute', 0, 8), b2 = U.mob('brute', 2, 8.5), x2 = U.mob('brute', 0.5, 6.5);
+        const a2 = U.mob('brute', 0, 8), b2 = U.mob('brute', 0, 5.5), x2 = U.mob('brute', 1.2, 6.5); // 目标放在主角正前方（出生点旁边的墙会挡住斜着的视线）
         for (const e of [a2, b2, x2]) { e.hp = e.maxHp = 1e7; e.hHitAt = G.state.time; }
         const e0 = U.hit(b2);
         cast(b2);
@@ -30296,6 +30296,39 @@ async function ultSteps() {
     assert(r.c0 > 0 && Math.abs(r.k - 1.15) < 0.01, '冰晶打冰缓中的敌人 ×1.15：' + JSON.stringify(r));
     assert(r.dead && r.blasts === 1 && r.nHurt > 0, '冻住的敌人打死时碎成小冰爆：' + JSON.stringify(r));
     return '冰缓 ×' + r.k.toFixed(3) + '；小冰爆 ' + r.blasts + ' 次';
+  });
+
+  await step('夜猎·绊雷：夜猎用时伤害 ×0.43（技能卡的数字一起变），炸到的敌人冰缓；炉匠用照旧、不冰缓', async () => {
+    await loadRaw(12, null, 'hunt');
+    const r = await ev(() => {
+      U.arena();
+      const P = G.player, S = G.state, out = {};
+      try {
+        for (const cls of ['hunt', 'forge']) {
+          G.save.cls = cls;
+          G.save.clsLock = {};
+          G.cpSync();
+          G.computeStats();
+          G.clearEnemies();
+          U.run(0.5);
+          const e = U.mob('brute', 0, 5);
+          e.hp = e.maxHp = 1e7;
+          e.buTh = 1e15; // 不冻住：只看冰缓有没有灌上
+          const b0 = S.stats.mineBooms || 0, h = e.hp;
+          G.minePlant(e.x, e.z);
+          U.run(1);
+          out[cls] = { avg: G.avgHit(G.skillCtx('snare')), boom: (S.stats.mineBooms || 0) - b0, dmg: h - e.hp, cold: +((e.bu && e.bu.cold) || 0).toFixed(4) };
+        }
+      } finally {
+        G.save.cls = 'hunt';
+        G.cpSync();
+        G.computeStats();
+      }
+      return { k: out.hunt.avg / out.forge.avg, h: out.hunt, f: out.forge };
+    });
+    assert(Math.abs(r.k - 0.43) < 0.005, '夜猎用绊雷的平均一击 = 炉匠的 ×0.43：' + JSON.stringify(r));
+    assert(r.h.boom === 1 && r.f.boom === 1 && r.h.dmg > 0 && r.h.cold > 0 && r.f.cold === 0, '夜猎的绊雷炸到就冰缓，炉匠的不冰缓：' + JSON.stringify(r));
+    return '×' + r.k.toFixed(3) + '；冰缓 ' + r.h.cold;
   });
 }
 

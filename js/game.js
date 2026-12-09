@@ -2403,6 +2403,7 @@
     const fam = sk.basic ? RFAM[sk.rtype] : sk.rgauge ? RFAM[sk.wtype] : null;
     if (fam === 'gun' && sk.basic && S.heatDmg) more *= 1 + (S.heatDmg / 100) * Math.min(1, (P.gauge.heat || 0) / G.RANGED.max);
     if (fam === 'gun' && sk.rgauge && S.rDmg) more *= 1 + S.rDmg / 100;
+    if (id === 'snare' && CP.cls === 'hunt') more *= G.HUNT.snare.dmg; // 夜猎用绊雷只做控场（缺口 #9）：技能卡上的数字跟着变
     // 远程普攻的出手节奏也乘武器攻速（别的武器技按各自的武器定好了节奏，不乘）
     const speed = P.speedMult * (1 + speedPct / 100) * (isAttack && (!isWs || sk.basic) ? wp.aps : 1);
     let cost = sk.mana * (1 + 0.05 * (lvl - 1)) * costMult * (1 - Math.min(80, S.costReduce || 0) / 100);
@@ -10698,6 +10699,7 @@
     groupHit(full, ctx, 1, (e) => ({ ang: Math.atan2(e.x - m.x, e.z - m.z), quiet: true }), ch.n === 0);
     if (part.length) groupHit(part, ctx, CH.k, (e) => ({ ang: Math.atan2(e.x - m.x, e.z - m.z), quiet: true, kb: 0.3 }), false);
     if (list.length && ch.n === 0) G.hitStop((sk.stop || 30) * ctx.stopK);
+    if (CP.cls === 'hunt') for (const e of list) if (!e.dead) G.fillMeter(e, 'cold', G.HUNT.snare.chill); // 夜猎：炸到的都冰缓（缺口 #9）
     fxOpt('mineBoom', m.x, m.z, R, ch.n > 0); // 连爆的第二枚起：一圈暗色碎片（cluster calm）
     if (ch.n === 0) G.sfx('cls2', { type: 'boom' });
     if (CH) {
@@ -10724,6 +10726,7 @@
           const r = C.r * ak, l2 = [];
           for (const e of enemiesIn(bx, bz, r)) if (losClear(bx, bz, e.x, e.z)) l2.push(e);
           groupHit(l2, ctx, C.k, (e) => ({ ang: Math.atan2(e.x - bx, e.z - bz), w: 0, kb: 0.6, poise: 8, quiet: true }), true);
+          if (CP.cls === 'hunt') for (const e of l2) if (!e.dead) G.fillMeter(e, 'cold', G.HUNT.snare.chill);
           fxOpt('mineBoom', bx, bz, r, true);
           state.stats.bomblets = (state.stats.bomblets || 0) + 1;
         });

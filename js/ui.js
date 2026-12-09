@@ -19,6 +19,8 @@
   const itemIcon = (item, cls) => ibox(IC.item(item), 'r' + item.rarity + (cls ? ' ' + cls : ''));
   // 按住 Alt 才展开的详情（触发规则、边界情况）：数据里的 alt / mechAlt。没有详情就什么都不加，提示行也不出；
   // 展开与否由 body 的 alt-on 类切换（见 update），所以浮窗、技能卡都不用重渲染
+  // 职业专属的一句（缺口 #9：夜猎用绊雷）：存档职业是夜猎、技能带 hunt 这一句时接在说明后面
+  const clsNote = (sk) => (sk.hunt && G.save && G.save.cls === 'hunt' ? ' <span class="sk-cls">' + sk.hunt + '</span>' : '');
   const altBox = (d) => (d && ui.foldAlt ? altFold(d) : d ? '<div class="alt-box"><div class="alt-d">' + d + '</div><div class="alt-h">' + (G.touch && G.touch.on ? G.T('长按查看详情') : G.T('按住 <kbd>Alt</kbd> 查看详情')) + '</div></div>' : '');
   // 窄屏的技能卡 / 辅助卡里（ui.foldAlt）：详情做成点开的折叠「详情」，不用长按
   const altFold = (d) => G.T('<details class="alt-fold"><summary>详情</summary><div class="alt-fd">') + d + '</div></details>';
@@ -3101,7 +3103,7 @@
       kind: cardTags(sk).map((t) => G.TAG_NAME[t]).join(' · '),
       up: '', // 技能宝石没有等级（gem-nolvl）：卡上不再有「升至 Lv」入口
       body:
-        '<div class="sk-desc"><span class="sk-dt">' + sk.desc + '</span>' + altBox(sk.alt) + '</div>' + variantRow(id) +
+        '<div class="sk-desc"><span class="sk-dt">' + sk.desc + clsNote(sk) + '</span>' + altBox(sk.alt) + '</div>' + variantRow(id) +
         (sk.combo ? '<div class="sk-combo">' + sk.combo.map((c, i) => '<span' + (c.w >= 2 ? ' class="fin"' : '') + '>' + (c.w >= 2 ? G.T('终结 ') : G.TF('第 {n} 段 ', { n: i + 1 })) + '×' + c.mult + '</span>').join('<i></i>') + '</div>' : '') +
         '<div class="sk-nums' + (mi ? ' ally' : '') + '">' + nums + '</div>' + note,
       socks: G.T('<div class="sk-socks"><span class="sk-socks-label">辅助</span>') + sockets + '</div>',
@@ -5235,7 +5237,7 @@
         const grow = sk.combo ? G.TF('{n} 段连招 · 伤害随武器成长', { n: sk.combo.length }) : sk.asMinion ? G.T('伤害按召唤物计算') : sk.edmg ? G.T('法术 · 随武器的物品等级成长') : G.T('伤害随武器成长');
         return (
           '<div class="tcard" style="--c:' + sk.color + '">' + tcHead('<span class="tc-skico">' + IC.skill(id) + '</span>', sk.name, G.TF('武器普攻 · {w} · 右键', { w: bName })) +
-          '<div class="tc-desc">' + sk.desc + '</div>' + altBox(sk.alt) +
+          '<div class="tc-desc">' + sk.desc + clsNote(sk) + '</div>' + altBox(sk.alt) +
           '<div class="tc-foot">' + grow + G.T(' · 不耗魔力') + (sk.rtype ? G.TF(' · 积攒{g}', { g: gName }) : '') + '</div>' +
           '<div class="tc-hint' + (on ? ' ok' : '') + '">' + (on ? G.T('正在右键上') : sk.btype === 'fists' ? G.T('空手时右键') : G.TF('装备{w}即可用右键', { w: bName })) + '</div></div>'
         );
@@ -5244,7 +5246,7 @@
         const U = sk.uskill ? uOfSkill(id) : null;
         return (
           '<div class="tcard' + (sk.uskill ? ' uskill' : '') + '" style="--c:' + sk.color + '">' + tcHead('<span class="tc-skico">' + IC.skill(id) + '</span>', sk.name, (sk.uskill ? G.T('烬铸技', 'tip') : G.T('武器技', 'tip')) + ' · ' + rName + ' · ' + G.TF('{g}技', { g: gName })) +
-          '<div class="tc-desc">' + sk.desc + '</div>' + altBox(sk.alt) +
+          '<div class="tc-desc">' + sk.desc + clsNote(sk) + '</div>' + altBox(sk.alt) +
           '<div class="tc-foot">' + G.TF('{g}满时 R 亮起，放出后清零', { g: gName }) + (sk.buff ? G.T(' · 吃增益持续时间') : G.T(' · 吃热度技伤害')) + G.T(' · 不能镶辅助</div>') +
           '<div class="tc-hint' + (cur ? ' ok' : '') + '">' + (cur ? G.T('正在 R 键上') : U ? G.TF('装备「{u}」即可在 R 键使用', { u: G.T(U.name, 'unique') }) : G.TF('装备{w}即可在 R 键使用', { w: rName })) + '</div></div>'
         );
@@ -5255,7 +5257,7 @@
         const rp = sk.replaces && G.SKILLS[sk.replaces];
         return (
           '<div class="tcard uskill" style="--c:' + sk.color + '">' + tcHead('<span class="tc-skico">' + IC.skill(id) + '</span>', sk.name, G.TF('烬铸技 · {src}', { src: esc(uSkillSrc(id)) }) + (sk.cd > 0 ? G.TF(' · 冷却 {s} 秒', { s: fmt1(sk.cd) }) : '')) +
-          '<div class="tc-desc">' + sk.desc + '</div>' + altBox(sk.alt) +
+          '<div class="tc-desc">' + sk.desc + clsNote(sk) + '</div>' + altBox(sk.alt) +
           '<div class="tc-foot">' + WGROW_TIP[wGrowKind(sk)] + G.T(' · 不能镶辅助') + (rp ? G.TF(' · 替换「{name}」', { name: rp.name }) : '') + '</div>' +
           '<div class="tc-hint' + (cur ? ' ok' : '') + '">' + (cur ? G.T('正在 R 键上') : U ? G.TF('装备「{u}」即可在 R 键使用', { u: G.T(U.name, 'unique') }) : G.T('装备对应的烬铸武器即可在 R 键使用')) + '</div></div>'
         );
@@ -5263,7 +5265,7 @@
       const bi = (G.BASES.weapon || []).findIndex((b) => b && b.wskill === id);
       return (
         '<div class="tcard" style="--c:' + sk.color + '">' + tcHead('<span class="tc-skico">' + IC.skill(id) + '</span>', sk.name, G.TF('武器技 · {w}', { w: bi >= 0 ? wTypeName(bi) : G.T('武器') }) + (sk.cd > 0 ? G.TF(' · 冷却 {s} 秒', { s: fmt1(sk.cd) }) : '')) +
-        '<div class="tc-desc">' + sk.desc + '</div>' + altBox(sk.alt) +
+        '<div class="tc-desc">' + sk.desc + clsNote(sk) + '</div>' + altBox(sk.alt) +
         '<div class="tc-foot">' + WGROW_TIP[wGrowKind(sk)] + G.T(' · 不能镶辅助</div>') +
         '<div class="tc-hint' + (cur ? ' ok' : '') + '">' + (cur ? G.T('正在 R 键上') : bi >= 0 ? G.TF('装备一把{w}即可在 R 键使用', { w: wTypeName(bi) }) : G.T('装备一把这种武器即可在 R 键使用')) + '</div></div>'
       );
@@ -8801,7 +8803,7 @@
       return (
         '<div class="tcard" style="--c:' + sk.color + '">' + tcHead('<span class="ibox sk" style="--c:' + sk.color + '">' + IC.skill(id) + '</span>', sk.name, G.T('技能宝石')) +
         '<div class="tc-tags">' + cardTags(sk).map((t) => '<span>' + G.TAG_NAME[t] + '</span>').join('') + '</div>' +
-        '<div class="tc-desc">' + sk.desc + '</div>' + altBox(sk.alt) +
+        '<div class="tc-desc">' + sk.desc + clsNote(sk) + '</div>' + altBox(sk.alt) +
         '<div class="tc-foot">' + (sk.buff ? G.TF('额外混沌 {p}%（每一击）', { p: fmt1(Math.min(sk.flame.cap, sk.flame.k0 + sk.flame.k1 * (lv - 1))) }) : (sk.kind === 'summon' ? '' : sk.kind === 'aura' ? G.T('每跳基础伤害 ') : sk.useMult > 1 && !sk.weaponOnly ? G.T('每跳基础伤害 ') : G.T('基础伤害 ')) + dmg) + '<br>' +
         (sk.buff
           ? G.TF('魔力保留 {p}%', { p: sk.reserve })

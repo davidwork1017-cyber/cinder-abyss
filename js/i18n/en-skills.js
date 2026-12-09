@@ -1266,9 +1266,10 @@
     "角色技": "Signature skill",
     "<kbd>空格</kbd>跳过": "<kbd>Space</kbd> skip",
     // ---------- 夜猎被动 / 千影猎杀 / 索命印 / 冰弓（hunter-kit）----------
+    "夜猎用时伤害 ×0.43，炸到的敌人冰缓 3 秒。": "As a Nighthunter: ×0.43 damage, and enemies caught in the blast are Chilled for 3s.",
     "猎印": "Quarry Mark",
     "先手一击给敌人留下猎印 6 秒：打它暴击率 +25%，它死了印跳给 6 米内最近的敌人": "Your opening hit leaves a Quarry Mark for 6s: +25% crit chance against it; when it dies, the mark jumps to the nearest enemy within 6m",
-    "3 秒没被你打过的敌人，挨的第一下算先手。同一时间只有 1 个猎印（群猎：3 个）。印每跳一次，烬魄 +3。": "The first hit on an enemy you haven’t hit for 3s counts as an opening hit. Only 1 Quarry Mark at a time (3 with Pack Hunt). Each jump gives +3 Embersoul.",
+    "3 秒没被你打过的敌人，挨的第一下算先手。同一时间只有 1 个猎印（群猎：3 个）。印每跳一次，烬魄 +2。": "The first hit on an enemy you haven’t hit for 3s counts as an opening hit. Only 1 Quarry Mark at a time (3 with Pack Hunt). Each jump gives +2 Embersoul.",
     "借势": "Momentum",
     "翻滚后 1.2 秒内，下一击必定暴击": "Within 1.2s after a roll, your next hit always crits",
     "这一下打中的敌人都算暴击。": "Every enemy that hit strikes counts as a crit.",
