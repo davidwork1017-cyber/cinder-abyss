@@ -30298,7 +30298,7 @@ async function ultSteps() {
     return '冰缓 ×' + r.k.toFixed(3) + '；小冰爆 ' + r.blasts + ' 次';
   });
 
-  await step('夜猎·绊雷：夜猎用时伤害 ×0.43（技能卡的数字一起变），炸到的敌人冰缓；炉匠用照旧、不冰缓', async () => {
+  await step('夜猎·绊雷：夜猎用时伤害 ×0.4（技能卡的数字一起变），炸到的敌人冰缓；炉匠用照旧、不冰缓', async () => {
     await loadRaw(12, null, 'hunt');
     const r = await ev(() => {
       U.arena();
@@ -30326,7 +30326,7 @@ async function ultSteps() {
       }
       return { k: out.hunt.avg / out.forge.avg, h: out.hunt, f: out.forge };
     });
-    assert(Math.abs(r.k - 0.43) < 0.005, '夜猎用绊雷的平均一击 = 炉匠的 ×0.43：' + JSON.stringify(r));
+    assert(Math.abs(r.k - 0.4) < 0.005, '夜猎用绊雷的平均一击 = 炉匠的 ×0.4：' + JSON.stringify(r));
     assert(r.h.boom === 1 && r.f.boom === 1 && r.h.dmg > 0 && r.h.cold > 0 && r.f.cold === 0, '夜猎的绊雷炸到就冰缓，炉匠的不冰缓：' + JSON.stringify(r));
     return '×' + r.k.toFixed(3) + '；冰缓 ' + r.h.cold;
   });
