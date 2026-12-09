@@ -23303,11 +23303,22 @@
   // 只在有并行编译（编译闸开着）时做：后台编，不等；没有并行编译时编译只能同步等，不在探索途中做（devbox 的测试、bench 不变）。
   // 建一个不进场景的临时首领（W.makeBoss 的预热参数），compileAsync 按主场景的灯光编它的材质，编完把贴图一张一个任务传上去，再收掉：
   // 材质由 retireMat 留着占位，程序一直在；骨架和贴图是首领包里共用的（bossRigs），真首领建出来时直接命中
-  const bossWarmed = Object.create(null);
-  function warmBossModel(kind, elemHex) {
-    if (!gate.on || !BOSS_SPEC[kind] || bossWarmed[kind] === bossLod(kind) || !bossData(kind)) return;
-    if (!bossGlbRig(kind)) return;
-    bossWarmed[kind] = bossLod(kind);
+  // cb（hitch-depth）：编完（或者不用编、编不了）以后回调。首领包到了要原地换模型时，有并行编译就先等这里编完再换（见 bossQueueSwap），
+  // 不然换上的那一帧首领的新程序（本体和阴影的深度程序）还没编完，当场等：传送进首领区（没有出口地图预取）时 PC 上那一下
+  const bossWarmed = Object.create(null), bossWarmOk = Object.create(null), bossWarmCbs = Object.create(null);
+  function warmBossModel(kind, elemHex, cb) {
+    const lod = BOSS_SPEC[kind] ? bossLod(kind) : null;
+    if (cb) (bossWarmCbs[kind] || (bossWarmCbs[kind] = [])).push(cb);
+    const fin = () => {
+      bossWarmOk[kind] = lod;
+      const l = bossWarmCbs[kind] || [];
+      bossWarmCbs[kind] = [];
+      for (const f of l) f();
+    };
+    if (!gate.on || !BOSS_SPEC[kind] || !bossData(kind) || bossWarmOk[kind] === lod) return void fin();
+    if (bossWarmed[kind] === lod) return; // 正在编：编完一起回调
+    if (!bossGlbRig(kind)) return void fin();
+    bossWarmed[kind] = lod;
     const r0 = Math.random;
     let ent = null;
     Math.random = G.vr; // 画面代码：不吃模拟的随机序列
@@ -23318,7 +23329,7 @@
     } finally {
       Math.random = r0;
     }
-    if (!ent) return;
+    if (!ent) return void fin();
     scene.remove(ent.group); // 不画：只编译
     depthPend.delete(ent.group);
     warmDepth([ent.group]); // hitch-depth：首领的阴影深度程序（带贴图那一套）一起发出去编
@@ -23339,6 +23350,7 @@
         }
         disposeEnt(ent);
         W.bossWarmInfo = { kind, lod: bossWarmed[kind], ready: true }; // 测试 / 探针用
+        fin();
       };
       setTimeout(up, 0);
     };
@@ -23346,10 +23358,23 @@
       renderer.compileAsync(ent.group, camera, scene).then(done, done);
     } catch (e) {
       disposeEnt(ent);
+      fin();
     }
   }
   W.warmBossModel = warmBossModel;
+  const bossSwapHeld = Object.create(null);
   function bossQueueSwap(kind) {
+    // hitch-depth：有并行编译时先把新模型的程序在后台编好（warmBossModel），编完再挂上换模型
+    if (gate.on && BOSS_SPEC[kind] && bossWarmOk[kind] !== bossLod(kind)) {
+      if (!bossSwapHeld[kind]) {
+        bossSwapHeld[kind] = true;
+        warmBossModel(kind, undefined, () => {
+          bossSwapHeld[kind] = false;
+          bossQueueSwap(kind);
+        });
+      }
+      return;
+    }
     const r = bossGlbRig(kind);
     if (!r) return;
     for (let i = bossEnts.length - 1; i >= 0; i--) {
