@@ -1945,6 +1945,13 @@
   const fRect = (r) => (G.rectToFrame ? G.rectToFrame(r) : r);
   const fW = () => (G.viewW ? G.viewW() : window.innerWidth);
   const fH = () => (G.viewH ? G.viewH() : window.innerHeight);
+  // 世界层（3D 画面、叠加层）按屏幕像素算，界面按画面坐标（界面缩放 G.uiK 之前的 CSS 像素，见 world.js 开头）：
+  // W.project 的结果换到画面坐标再拿去摆 DOM、和画面坐标比；反过来交给世界层的（鼠标在叠加层上的名牌）乘回去
+  const wproj = (x, y, z) => {
+    const q = G.world.project(x, y, z), k = G.uiK || 1;
+    if (k !== 1) (q.x /= k), (q.y /= k);
+    return q;
+  };
   const COMPACT_MQ = '(max-width: 900px), (max-height: 500px)';
   const compactUi = () => !!G.rot || window.matchMedia(COMPACT_MQ).matches; // 旋转横屏（mobile-m2）一定是手机
   const portraitUi = () => compactUi() && fW() <= 600;
@@ -4993,14 +5000,21 @@
   // ============================================================
   const RENDER = { inv: renderInv, stash: renderStash, char: renderChar, skills: renderSkills, tree: renderTree, map: renderMap, help: renderHelp, trader: renderTrader }; // trader：异兆「拾烬客」，不在页签里
 
+  let openFresh = false, shutScroll = null; // 面板刚打开 / 关面板时记下的各列表滚动位置（pc-hitch，见 render）
+  function scrollsNow() {
+    const o = {};
+    el.body.querySelectorAll('[data-scroll]').forEach((n) => {
+      o[n.dataset.scroll] = n.scrollTop;
+    });
+    return o;
+  }
   function render() {
     if (!ui.isOpen) return;
     vdCache.clear(); // 装备 / 构筑可能刚变过，换装评估重新算
-    // 重建 DOM 会丢滚动位置，先记下来
-    const scrolls = {};
-    el.body.querySelectorAll('[data-scroll]').forEach((n) => {
-      scrolls[n.dataset.scroll] = n.scrollTop;
-    });
+    // 重建 DOM 会丢滚动位置，先记下来。刚打开时用关面板那一刻记下的（pc-hitch）：关着的时候面板不重画，DOM 和滚动位置都没变，
+    // 而这时去读 scrollTop 要先把上次的旧内容整个排一遍版（HUD 按钮开天赋 / 地图 / 帮助时多一次 5–20 ms 的强制排版）
+    const scrolls = openFresh && shutScroll ? shutScroll : scrollsNow();
+    openFresh = false;
     RENDER[ui.tab]();
     // 写回 scrollTop 会让新元素各触发一次 scroll 事件；记下写回的值，
     // 监听那边据此认出「这是恢复位置，不是玩家在滚」，不去收起选择器
@@ -5021,7 +5035,7 @@
     placeCard();
     placePop();
     renderConfirm();
-    retip();
+    retipSoon();
     hud.costT = -1e9; // 构筑可能变了，HUD 下一帧重新算消耗与天赋点
   }
 
@@ -5403,6 +5417,16 @@
     ui.groundLoot = null;
     ui.groundSig = '';
     el.tip.classList.remove('on');
+  }
+  // render() 之后的那一次放到下一帧（pc-hitch）：elementFromPoint 要先排版，在重画的同一个任务里调，等于把刚写进去的整个面板强制排版一次
+  // （HUD 按钮开面板时每次 10–30 ms，卡在点击的处理里）；下一帧浏览器已经排好版，几乎不花时间。同一帧里重画几次只找一次
+  let retipQ = 0;
+  function retipSoon() {
+    if (retipQ) return;
+    retipQ = requestAnimationFrame(() => {
+      retipQ = 0;
+      retip();
+    });
   }
   // 重渲染之后，鼠标下面的元素换了一批：按鼠标位置重新决定提示
   function retip() {
@@ -7075,6 +7099,7 @@
     if (tab !== 'map') wmBgFree();
     ui.tab = tab;
     ui.isOpen = true;
+    if (!wasOpen) openFresh = true; // 这次 render 用关面板时记下的滚动位置
     el.panel.classList.add('on');
     document.body.classList.add('panel-open');
     hideTip();
@@ -7095,6 +7120,7 @@
     ui.pop = null;
     ui.zcard = null;
     disarmReset();
+    shutScroll = scrollsNow(); // 关之前记下各列表的滚动位置；下次打开时 render 用它（关着的时候面板不重画，位置不会变）
     el.panel.classList.remove('on');
     el.confirm.classList.remove('on');
     document.body.classList.remove('panel-open');
@@ -7583,6 +7609,13 @@
     const cur = labGet();
     return setSw(G.T('开放式荒原'), G.T('灰烬荒原是一整片连着的大地图，路自己选；关掉回到原来的房间和走廊'), cur.map, 'data-tact="labmap"') + labNote(cur.map, (window.CA_LAB || {}).map);
   }
+  // 设置 → 画面「界面缩放」（pc-ui）：自动 = 按屏幕高度（1080p 100%、1440p 133%）；手动 90–150%。窗口放不下时实际用的比选的小，说明行写实际的数
+  const SET_UIK = [['auto', G.T('自动')], ['90', '90%'], ['100', '100%'], ['115', '115%'], ['130', '130%'], ['150', '150%']];
+  function uiScaleRow() {
+    const p = G.uiScalePref(), now = Math.round((G.uiK || 1) * 100);
+    const note = p === 'auto' ? G.TF('自动：按屏幕高度放大，现在 {n}%', { n: now }) : now !== p ? G.TF('窗口放不下，现在按 {n}% 显示', { n: now }) : G.T('HUD、面板、浮窗的文字和按钮一起放大');
+    return setRow(G.T('界面缩放'), note, setSeg(SET_UIK, String(p), 'uiscale', 'v')).replace('<div class="m-row">', '<div class="m-row uik">');
+  }
   function menuSettings() {
     const S = G.save, o = S.opts, Q = S.quest;
     const q = G.world.quality ? G.world.quality() : o.quality;
@@ -7594,6 +7627,8 @@
         setRow(G.T('画质'), G.px && G.world.pxRender ? (o.quality === 'auto' ? G.T('自动选择，掉帧时自动调低；') : '') + G.T('像素画面下：调阴影、贴图和薄雾的细节') : o.quality === 'auto' ? G.T('自动选择，明显掉帧时会自动调低') : G.T('电脑吃力时调低'), setSeg(SET_Q, q, 'quality', 'q')) +
         // vf-vfx3：区域氛围（飘雪、余烬、远处的雷……），默认开
         setSw(G.T('环境特效'), G.T('各区飘雪、余烬、远雷这类背景效果'), o.ambience !== false, 'data-tact="opt" data-opt="ambience"') +
+        // pc-ui：界面缩放（只在桌面；存在这台设备上，见 world.js 的 G.uiScalePref）
+        (touchOn() || !G.uiScalePref ? '' : uiScaleRow()) +
         // 像素画面（style-pixel）：默认开，存在这台设备上
         setPxRows()) +
       // 触屏操作（mobile M1）：自动 = 手机、平板上打开；存在这台设备上（不进存档）。手机版 M2 的几项只在触屏模式下显示
@@ -7859,6 +7894,12 @@
     hideTitle();
   }
   const MENU_ACT = {
+    // 设置 → 画面「界面缩放」（pc-ui）：立即生效（整页重排），存在这台设备上
+    uiscale(d) {
+      G.sfx('click');
+      if (G.setUiScale) G.setUiScale(d.v === 'auto' ? 'auto' : +d.v);
+      renderMenu();
+    },
     // 设置 → 语言 / 标题画面右下的切换键（lang-en）
     lang(d) {
       G.sfx('click');
@@ -8628,10 +8669,10 @@
       const dz = e.z - m.wz;
       const reach = e.r + h * 1.6 + 1;
       if (dx * dx + dz * dz > reach * reach) continue;
-      const f = W.project(e.x, 0, e.z);
+      const f = wproj(e.x, 0, e.z);
       if (!f.ok) continue;
-      const t = W.project(e.x, h, e.z);
-      const s = W.project(e.x + e.r, 0, e.z);
+      const t = wproj(e.x, h, e.z);
+      const s = wproj(e.x + e.r, 0, e.z);
       const rpx = Math.max(16, (s.x - f.x) * 1.2);
       const ty = G.clamp(my, t.y, f.y);
       const k = f.y !== t.y ? (ty - t.y) / (f.y - t.y) : 0;
@@ -8663,10 +8704,10 @@
       const dz = x.z - m.wz;
       const reach = r + h * 1.6 + 1;
       if (dx * dx + dz * dz > reach * reach) continue;
-      const f = W.project(x.x, 0, x.z);
+      const f = wproj(x.x, 0, x.z);
       if (!f.ok) continue;
-      const t = W.project(x.x, h, x.z);
-      const s = W.project(x.x + r, 0, x.z);
+      const t = wproj(x.x, h, x.z);
+      const s = wproj(x.x + r, 0, x.z);
       const rpx = Math.max(14, (s.x - f.x) * 1.2);
       const ty = G.clamp(my, t.y, f.y);
       const k = f.y !== t.y ? (ty - t.y) / (f.y - t.y) : 0;
@@ -8708,7 +8749,7 @@
         '<div class="mp-note"><span' + (tg && tg === focus ? ' class="focus"' : '') + '>' + esc(doing) + '</span>' + (taunt ? '<span class="' + ((cmax ? x.charge < cmax : x.tauntCd > 0.05) ? '' : 'ready') + '">' + taunt + '</span>' : '') + '</div>';
     }
     wui.mpOn = true;
-    const q = G.world.project(x.x, (x.height || MINION_H[x.kind] || 1.8) + 0.45, x.z);
+    const q = wproj(x.x, (x.height || MINION_H[x.kind] || 1.8) + 0.45, x.z);
     const px = Math.round(q.x);
     const py = Math.round(q.y - 8);
     if (px !== wui.mpX || py !== wui.mpY) {
@@ -8899,7 +8940,7 @@
     }
     wui.plateOn = true;
     const h = (e.height || 1.8) * (e.elite ? 1.3 : 1);
-    const q = G.world.project(e.x, h + 0.35, e.z);
+    const q = wproj(e.x, h + 0.35, e.z);
     // 镜头近了以后，画面上方的高个子敌人头顶会顶出屏幕：名牌夹在屏幕里（左右各留 6 像素，上边留 6 像素）
     const hw = (wui.plateW || 0) / 2, vw = G.viewW();
     const x = Math.min(Math.max(q.x, hw + 6), Math.max(hw + 6, vw - hw - 6));
@@ -8939,9 +8980,9 @@
     let org = null;
     for (let i = 0; i < n && used < wui.arrows.length; i++) {
       const o = c[i];
-      const p = W.project(o.x, 1, o.z);
+      const p = wproj(o.x, 1, o.z);
       if (p.ok && p.x > 20 && p.x < vw - 20 && p.y > 20 && p.y < vh - 150) continue; // 在画面里，不需要箭头
-      if (!org) org = W.project(P.x, 1, P.z);
+      if (!org) org = wproj(P.x, 1, P.z);
       // 镜头不转：屏幕右 = 世界 +x，屏幕下 = 世界 +z（纵向按俯角压扁一些）
       const dx = o.x - P.x;
       const dy = (o.z - P.z) * 0.62;
@@ -9072,7 +9113,7 @@
       let top = promptTop();
       let qx, qy, side = false;
       if (fl) {
-        const x0 = tag ? tag[0] : W.project(at.x, at.y, at.z).x;
+        const x0 = tag ? tag[0] : wproj(at.x, at.y, at.z).x;
         if (x0 > fl.l - 60 && x0 < fl.r + 60) top = Math.max(top, fl.y); // 在顶上的条下面：上沿不高过条的下沿
       }
       if (tag) {
@@ -9080,7 +9121,7 @@
         qy = tag[1] - 11;
         if (qy - 12 - PR_H < top) (side = true), (qx = tag[0] + (p.tagHalf || 24) + 6), (qy = Math.max(tag[1], top + PR_H / 2));
       } else {
-        const q = W.project(at.x, at.y, at.z);
+        const q = wproj(at.x, at.y, at.z);
         qx = q.x;
         qy = Math.max(q.y, top + 12 + PR_H);
       }
@@ -9113,7 +9154,7 @@
       label: ENC_PROMPT[k],
       target: (ft) => (ft.kind === 'enc' && ft.ref.kind === k ? ft.ref : null),
       at: (enc) => ({ x: enc.site.x, y: (enc.prop && enc.prop.headY) || 2, z: enc.site.z }),
-      tag: (enc) => (enc.prop && enc.prop.tagAt) || null, // 拾烬客头上有名牌（world.js H.tagAt）；缚匣、烬核没有
+      tag: (enc) => (enc.prop && enc.prop.tagAt ? (G.uiK || 1) === 1 ? enc.prop.tagAt : enc.prop.tagAt.map((v) => v / G.uiK) : null), // 拾烬客头上有名牌（world.js H.tagAt，世界坐标 → 画面坐标）；缚匣、烬核没有
       tagHalf: 22,
       // 事件条上还写着同一种的用法（「走近按 F 交易」，醒来时提示 3.2 秒）：小签已经说了，那句提前收起，不和小签抢中间那一块
       onShow: (enc) => {
@@ -9151,7 +9192,7 @@
     rx.live = live;
     const aim = live && ui.overCanvas && ui.mouseX >= 0;
     if (aim && !P.dead) {
-      loot = W.lootLabelAt(ui.mouseX, ui.mouseY);
+      loot = W.lootLabelAt(ui.mouseX * (G.uiK || 1), ui.mouseY * (G.uiK || 1)); // 名牌画在叠加层上（世界坐标）
       if (!loot) enemy = enemyAt(ui.mouseX, ui.mouseY);
       if (!loot && !enemy) ally = minionAt(ui.mouseX, ui.mouseY); // 敌人优先：准星压在混战里时总是先看敌人
     }
@@ -9192,7 +9233,7 @@
       wui.arc.classList.toggle('on', arcOn);
     }
     if (arcOn) {
-      const f = W.project(P.x, 0, P.z);
+      const f = wproj(P.x, 0, P.z);
       const ax = Math.round(f.x);
       const ay = Math.round(f.y);
       if (ax !== wui.arcX || ay !== wui.arcY) {
@@ -9247,7 +9288,7 @@
         wui.execTxt.textContent = far ? G.T('靠近处决') : G.T('处决');
       }
       const h = Math.min(3.6, (ex.height || 2) * (ex.elite ? 1.3 : 1));
-      const q = W.project(ex.x, h + 0.5, ex.z);
+      const q = wproj(ex.x, h + 0.5, ex.z);
       const vw = G.viewW();
       // 留在画面里，并且让开右上角的小地图（和方向箭头同一套避让）
       const qx = Math.round(G.clamp(q.x, 80, vw - 80));
@@ -9316,7 +9357,7 @@
   function mlTorso() {
     const P = G.player;
     if (!P || !G.world || !G.world.project) return null;
-    const a = G.world.project(P.x, 0.4, P.z), b = G.world.project(P.x, 1.6, P.z);
+    const a = wproj(P.x, 0.4, P.z), b = wproj(P.x, 1.6, P.z);
     if (!a.ok || !b.ok) return null;
     const hw = (Math.abs(a.y - b.y) / 1.2) * 2 * 0.25; // 2 m 高的 1/4
     const cx = (a.x + b.x) / 2;
@@ -9552,11 +9593,11 @@
       if (!panel && toasts.children.length) {
         // 窄窗口里 toast 伸到左上那一列（区域名、按键提示）下面：排到那一列下面
         const tw = toasts.offsetWidth;
-        if (zr && innerWidth / 2 - tw / 2 < zr.right + ML_GAP) y = Math.max(y, zr.bottom + ML_GAP);
+        if (zr && fW() / 2 - tw / 2 < zr.right + ML_GAP) y = Math.max(y, zr.bottom + ML_GAP);
         if (y > 92) mlSet(toasts, 'top', Math.round(y) + 'px');
         else mlSet(toasts, 'top', '');
         y = Math.max(y, 92);
-        tb = { l: innerWidth / 2 - tw / 2, t: y, b: y + toasts.offsetHeight };
+        tb = { l: fW() / 2 - tw / 2, t: y, b: y + toasts.offsetHeight };
         y = tb.b + ML_GAP;
       } else mlSet(toasts, 'top', '');
       // 提示卡：区域名 / 按键提示下面；事件条、toast 伸到这一列时排到它们下面
@@ -9566,7 +9607,7 @@
         // 窄窗口里事件条伸到左上这一列：提示卡排到它下面
         if (enc && enc.classList.contains('on')) {
           const er = box(enc);
-          const el0 = innerWidth / 2 - enc.offsetWidth / 2; // 事件条居中（translate -50%）
+          const el0 = fW() / 2 - enc.offsetWidth / 2; // 事件条居中（translate -50%）
           if (el0 < 22 + coach.offsetWidth + ML_GAP && er.b + ML_GAP > ct) ct = er.b + ML_GAP;
         }
         mlSet(coach, 'top', Math.round(ct) + 'px');
@@ -9575,12 +9616,12 @@
       const cbx = coach && coach.classList.contains('on') ? { t: coach.offsetTop, b: coach.offsetTop + coach.offsetHeight, r: 22 + coach.offsetWidth } : null;
       // 居中的东西伸进左上那一列的提示卡：往右让开
       const clear = (e, t, h) => {
-        const l = innerWidth / 2 - e.offsetWidth / 2;
+        const l = fW() / 2 - e.offsetWidth / 2;
         const dx = cbx && t < cbx.b && t + h > cbx.t && l < cbx.r + ML_GAP ? Math.round(cbx.r + ML_GAP - l) : 0;
         mlSet(e, 'translate', dx ? dx + 'px 0' : '');
       };
       let by = 0;
-      let fl = innerHeight - 8;
+      let fl = fH() - 8;
       const con = document.getElementById('console');
       const pp = document.getElementById('pp-remind');
       for (const e of [con && con.querySelector('#bar'), pp && pp.classList.contains('on') ? pp : null]) if (e && e.getClientRects().length) fl = Math.min(fl, mlFrame(e).top - ML_GAP);
@@ -9589,8 +9630,8 @@
       const stOn = !!bigS && bigS.classList.contains('on');
       if (bigOn) {
         const P = G.player;
-        const f = P && G.world && G.world.project ? G.world.project(P.x, 0, P.z) : null;
-        let t = Math.max(y, f && f.ok ? f.y + 16 : innerHeight * 0.47);
+        const f = P && G.world && G.world.project ? wproj(P.x, 0, P.z) : null;
+        let t = Math.max(y, f && f.ok ? f.y + 16 : fH() * 0.47);
         const h0 = big.offsetHeight;
         const h = h0 + (stOn ? bigS.offsetHeight + 4 : 0);
         if (t + h > fl) t = Math.max(y, fl - h);
@@ -9617,7 +9658,7 @@
       const narrOn = !!narr && narr.classList.contains('show') && (!narr.classList.contains('held') || ml.narrWait);
       if (narrOn && by && narr.offsetTop < by) {
         const nh = narr.offsetHeight;
-        const ny = by + nh <= fl ? by : y + nh <= (torso ? torso.t : innerHeight * 0.3) ? y : -1;
+        const ny = by + nh <= fl ? by : y + nh <= (torso ? torso.t : fH() * 0.3) ? y : -1;
         if (ny >= 0) {
           mlSet(narr, 'top', Math.round(ny) + 'px');
           mlSet(narr, 'bottom', 'auto');

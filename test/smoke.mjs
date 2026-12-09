@@ -1113,6 +1113,7 @@ const FUNC_BLOCKS = [
       await itemLevelSteps(); // 装备等级（item-level）
       await ultSteps(); // 职业被动 / 角色技（ult-slice）
       await langSteps(); // 界面语言（lang-en 第 1 列火车，docs/i18n.md）
+      await gateSteps(); // 编译闸（pc-hitch）：模拟并行编译扩展，打一仗查跟玩法有关的 draw 从没等过、区域外观跳过有上限
       await heroSteps(); // 职业主角的外观（hunter-model）：自己开浏览器，放在最后
     },
   },
@@ -13162,6 +13163,56 @@ async function mainBody() {
     return 'draw 高 ' + r.high.d0 + '→' + r.high.d1 + ' / ' + r.high.d2 + '→' + r.high.d3 + '，低 ' + r.low.d0 + '→' + r.low.d1 + ' / ' + r.low.d2 + '→' + r.low.d3 + '，齐爆斩痕 ' + r.high.ash + '，Math.random 取数全 0';
   });
 
+  await step('vfx4 原型（vfx-audit）：高画质的伴随光晕 / 地面光 / 余烬带每帧有上限（64 团 / 8 盏 / 24 条），一大群同时炸开也不超；中、低画质一团光晕、一盏地面光、一条余烬带都不画，影步连斩的新件和残影一件不发、draw 不多；高画质只多光晕、斩弧上层各一次和影步的残影；这些特效一次 Math.random 都不取', async () => {
+    const r = await ev(() => {
+      const W = G.world, P = G.player, R = W.renderer, out = {}, q0 = W.quality();
+      G.clearEnemies();
+      const draws = () => { R.info.autoReset = false; R.info.reset(); W.render(); const c = R.info.render.calls; R.info.autoReset = true; return c; };
+      const cnt = (f) => { const r0 = Math.random; let n = 0; Math.random = function () { n++; return r0.apply(this, arguments); }; try { f(); } finally { Math.random = r0; } return n; };
+      for (const q of ['high', 'mid', 'low']) {
+        W.setQuality(q);
+        W.clearFx();
+        // 基线：形状批、碎块、地面痕迹各已经有一件在画
+        W.breakFx(P.x - 3, 1, P.z, 0.4);
+        W.vDecal('scorch', P.x - 3, P.z, 0.6, 2, 0x4a3e34);
+        G.debug.step(0.02);
+        W.vfx4Info(true);
+        const o = { d0: draws() }, n0 = W.vShapeLive();
+        o.shade = cnt(() => {
+          W.shadeFx(P.x, P.z, P.x + 3, P.z + 1);
+          W.shadeCut(P.x + 3, P.z + 1, P.x + 4, P.z + 1, 1.2, 1.6, true);
+        });
+        o.shadeN = W.vShapeLive() - n0;
+        // 一大群：同一帧 24 个燎地爆炸 + 12 个喷发 + 12 刀影步，铺在 18 × 12 米里（每个都要光晕和地面光）
+        o.crowd = cnt(() => {
+          for (let i = 0; i < 24; i++) W.scorchBlast(P.x - 8 + (i % 6) * 3, P.z - 5 + ((i / 6) | 0) * 3, 2);
+          for (let i = 0; i < 12; i++) {
+            W.scorchErupt(P.x - 8 + (i % 4) * 5, P.z + 7 + ((i / 4) | 0) * 3, 3);
+            W.shadeCut(P.x - 6 + i, P.z - 7, P.x - 5 + i, P.z - 7, 0, 1.6, i % 2 === 0);
+            W.v4Bloom(P.x - 6 + i, 1, P.z + 3, 3, 0xffb050, 2, 0.4);
+          }
+          for (let i = 0; i < 30; i++) W.v4Bed(P.x - 8 + i * 0.6, P.z + 2, 1, 2.5, 0.3, 0xff7a2a, 0.8, 1.2);
+        });
+        for (let k = 0; k < 6; k++) G.debug.step(0.03);
+        o.d1 = draws();
+        o.ghosts = W.ghostsOn();
+        const v = W.vfx4Info();
+        Object.assign(o, { hi: v.hi, uHi: G.vfx.U.uVfxHi.value, glowMax: v.glowMax, lightMax: v.lightMax, glowCap: v.glowCap, lightCap: v.lightCap, bedMax: v.bedMax, bedCap: v.bedCap });
+        W.clearFx();
+        out[q] = o;
+      }
+      W.setQuality(q0);
+      W.clearFx();
+      return out;
+    });
+    const H = r.high, M = r.mid, L = r.low;
+    assert(H.hi && H.uHi === 1 && H.glowCap === 64 && H.lightCap === 8 && H.bedCap === 24 && H.glowMax === 64 && H.lightMax === 8 && H.bedMax === 24 && H.shadeN > 0 && H.ghosts >= 3 && H.ghosts <= 6, '高画质：光晕 / 地面光 / 余烬带应该画满到上限、不超（64 / 8 / 24），影步连斩应该发件、留 3–6 个残影：' + JSON.stringify(r));
+    assert([M, L].every((o) => !o.hi && o.uHi === 0 && o.glowMax === 0 && o.lightMax === 0 && o.bedMax === 0 && o.shadeN === 0 && o.ghosts === 0), '中、低画质不该画光晕 / 地面光 / 余烬带，影步连斩不该多发件、不留残影：' + JSON.stringify(r));
+    assert(M.d1 <= M.d0 && L.d1 <= L.d0 && H.d1 <= H.d0 + 2 + H.ghosts, '中、低画质不该多 draw，高画质最多多光晕那一次 + 斩弧上层那一次 + 每个残影一次：' + JSON.stringify(r));
+    assert([H, M, L].every((o) => o.shade === 0 && o.crowd === 0), '这些特效不该取 Math.random（画面随机数是 G.vr）：' + JSON.stringify(r));
+    return '光晕 / 地面光 / 余烬带 高 ' + H.glowMax + ' / ' + H.lightMax + ' / ' + H.bedMax + '（上限 ' + H.glowCap + ' / ' + H.lightCap + ' / ' + H.bedCap + '），残影 ' + H.ghosts + '，中 ' + M.glowMax + ' / ' + M.lightMax + '，低 ' + L.glowMax + ' / ' + L.lightMax + '；draw 高 ' + H.d0 + '→' + H.d1 + ' / 中 ' + M.d0 + '→' + M.d1 + ' / 低 ' + L.d0 + '→' + L.d1 + '；影步新件 高 ' + H.shadeN;
+  });
+
   await step('特效三期第 3 部分（vf-vfx3）：区域氛围——霜骨沼泽 / 雷鸣遗迹 / 烬渊深处 / 坠星裂谷 / 余烛殿各有一个氛围 Points（高画质画、低画质不画）；设置「环境特效」新存档和老存档都默认开，关掉后不画、也不撒全局粒子', async () => {
     const r = await ev((KEY) => {
       const W = G.world, S = G.state, save = G.save, out = {};
@@ -13260,7 +13311,7 @@ async function mainBody() {
         fxaa = luma('low', { fxaa: true });
         gF = W.gfxInfo();
       } finally {
-        W.vfAA({ smaa: false, fxaa: false });
+        W.vfAA({ smaa: false, fxaa: 'auto' }); // pc-ui：低档 FXAA 回到默认（桌面开、触屏关），不留成关
         W.setQuality(q0);
       }
       const m = new THREE.MeshBasicMaterial({ transparent: true, side: THREE.DoubleSide });
@@ -13388,7 +13439,8 @@ async function mainBody() {
     assert(r.qs.join() === 'high:post+bloom+mist,mid:post+bloom,low:direct', '画质档位不对：' + r.qs.join());
     // vf-ground：五个区都有地面覆盖层和贴花层；贴花层高 / 中档画、低档不画（低档的接触阴影 / 光池在地面顶点色里），抗锯齿按 QUALITY 的开关（SMAA / FXAA 默认关时都是 none）
     assert(r.layers.every((z) => z.endsWith(':layer+decals')), '有区域没有地面覆盖层或贴花层：' + r.layers.join(' '));
-    assert(r.aa.join() === 'high:none+decals,mid:none+decals,low:none', '贴花层 / 抗锯齿的画质档位不对：' + r.aa.join(' '));
+    // pc-ui：低档 FXAA 默认在桌面打开（测试页是桌面）：low:none → low:fxaa
+    assert(r.aa.join() === 'high:none+decals,mid:none+decals,low:fxaa', '贴花层 / 抗锯齿的画质档位不对：' + r.aa.join(' '));
     assert(r.bail.n === 1 && r.bail.idx > 6 && r.bail.zone === 'frost', '进区后马上换区：贴花层没有按新区填好（或旧区的留下来了）：' + JSON.stringify(r.bail));
     // 设置里的画质按钮（B4a：从地图页挪进设置）：点了立即生效并写进存档
     await openSettings();
@@ -13936,7 +13988,7 @@ async function mainBody() {
   // 高 / 低画质、以及高画质下特效全部静音（W.fxMute 钉死在开）+ 爆燃上限压到 0（全部走超出上限的路）+ 火把只留 1 盏，
   // 局面哈希和 Math.random 次数逐位相同；画面随机数取的次数各遍不一样（说明特效确实多了 / 少了）。
   // 反面对照：开打前多取一次 Math.random，哈希就变（这一步测得出差别）
-  await step('确定性（fx-rng）：画质 高 / 低、特效静音 + 爆燃上限压到 0 + 火把只留 1 盏，同一个种子打机炮 + 铁水装填 / 雷塔 / 三相天灾 / 机炮 + 熔光炮台，局面和 Math.random 次数逐位相同；画面随机数不取 Math.random', async () => {
+  await step('确定性（fx-rng）：画质 高 / 低、特效静音 + 爆燃上限压到 0 + 火把只留 1 盏，同一个种子打机炮 + 铁水装填 / 雷塔 / 三相天灾 / 机炮 + 熔光炮台 / 燎地 / 影步连斩 / 陨火，局面和 Math.random 次数逐位相同；画面随机数不取 Math.random', async () => {
     const KEY = 'cinder-abyss-save-v1';
     const save0 = await ev((KEY) => localStorage.getItem(KEY), KEY);
     const god0 = await ev(() => !!G.player.god);
@@ -13990,7 +14042,7 @@ async function mainBody() {
         });
         const st = () => JSON.stringify({ p: [P.x, P.z, P.life, P.mana], e: S.enemies.map((e) => [e.x, e.z, e.hp, e.dead]), proj: S.projectiles.map((q) => [q.x, q.z]), calls });
         try {
-          for (const id of ['molten', 'arc', 'tristorm', 'meltray']) {
+          for (const id of ['molten', 'arc', 'tristorm', 'meltray', 'scorch', 'shadestep', 'meteor']) {
             G.clearEnemies();
             P.cds = {};
             save.bar = [null, null, null, null];
@@ -14017,6 +14069,16 @@ async function mainBody() {
               w.wbase = G.weaponBaseDmg(8, 20);
               w.imp = null;
               save.equip.weapon = G.refreshWeapon(w);
+            } else if (id === 'scorch' || id === 'shadestep' || id === 'meteor') {
+              // vfx-audit：vfx4 的三个原型技能（燎地 / 影步连斩 / 陨火）——高画质多出来的光晕 / 地面光 / 残影只取画面随机数
+              delete save.imbue;
+              const bi = G.BASES.weapon.findIndex((b) => b.type === { scorch: 'hammer', shadestep: 'daggers', meteor: 'staff' }[id]);
+              const w = G.rollItem(20, 0, 'weapon', bi);
+              w.wbase = G.weaponBaseDmg(bi, 20);
+              w.imp = null;
+              save.equip.weapon = G.refreshWeapon(w);
+              save.skills[id] = 20;
+              save.bar[2] = id;
             } else {
               const U = Object.keys(G.UNIQUES).find((u) => G.UNIQUES[u].uskill === 'tristorm');
               save.equip.weapon = G.rollUnique(U, 20, 0.5);
@@ -14032,12 +14094,15 @@ async function mainBody() {
                 G.input.mouse.b[2] = true;
                 if (i === 5) { G.debug.gauge(); G.input.tap[4] = 0.25; }
               }
+              else if (id === 'scorch' || id === 'meteor') { if (i === 0 || i === 70) G.input.tap[2] = 0.25; }
+              else if (id === 'shadestep') G.input.keys.KeyQ = i < 90;
               else if (id === 'arc') { if (i === 0) G.input.tap[2] = 0.25; } // storm-tower：链雷改成雷塔——放一座塔、让它劈（原来每 20 帧点一次链雷；再点会把还没劈的塔顶掉）
               else if (i === 0) G.input.tap[4] = 0.25;
               G.tick(1 / 60);
             }
             G.input.mouse.b[0] = false;
             G.input.mouse.b[2] = false;
+            G.input.keys.KeyQ = false;
             G.input.tap.fill(0);
             if (id === 'meltray') turrets = G.turretList().length;
             out.push({ id, dmg: Math.round(es.reduce((a, e) => a + (e.maxHp - e.hp), 0)), st: st() });
@@ -14045,6 +14110,7 @@ async function mainBody() {
         } finally {
           Math.random = base;
           G.input.mouse.b[0] = false;
+          G.input.keys.KeyQ = false;
           W.fxMute = fxMute0;
           W.fxMute(false);
           W.b1Cap(null);
@@ -14074,7 +14140,7 @@ async function mainBody() {
     assert(H.hash === C.hash && H.calls === C.calls, '特效静音 / 爆燃上限 / 火把少了打出来不一样：' + JSON.stringify(R));
     assert(X.hash !== H.hash, '反面对照没有测出差别（多取一次 Math.random 哈希应该变）：' + JSON.stringify(R));
     assert(H.vis !== L.vis && H.vis !== C.vis && H.vis > 0, '画面随机数取的次数各遍应该不一样（特效多了 / 少了）：' + JSON.stringify(R));
-    assert(C.torches > 1 && /molten [1-9]/.test(H.dmg) && /arc [1-9]/.test(H.dmg) && /tristorm [1-9]/.test(H.dmg) && /meltray [1-9]/.test(H.dmg) && H.turrets === 2, '四场都应打中（熔光炮台放出两座）、区里应有不止 1 盏火把：' + JSON.stringify(R));
+    assert(C.torches > 1 && /molten [1-9]/.test(H.dmg) && /arc [1-9]/.test(H.dmg) && /tristorm [1-9]/.test(H.dmg) && /meltray [1-9]/.test(H.dmg) && /scorch [1-9]/.test(H.dmg) && /shadestep [1-9]/.test(H.dmg) && /meteor [1-9]/.test(H.dmg) && H.turrets === 2, '七场都应打中（熔光炮台放出两座）、区里应有不止 1 盏火把：' + JSON.stringify(R));
     return '哈希 ' + H.hash + '，Math.random ' + H.calls + ' 次（三遍一样），伤害 ' + H.dmg + '；画面随机数 高 ' + H.vis + ' / 低 ' + L.vis + ' / 静音 ' + C.vis + '（火把 ' + C.torches + ' → 1）';
   });
 
@@ -30238,6 +30304,118 @@ async function labSteps() {
     assert(s4.loaded.px && s4.loaded.map && s4.pxJs && s4.mapJs && s4.gpx && s4.pxr === 'function' && s4.open && s4.lab === null && !s4.note && s4.optsCanon === s0.optsCanon && s4.gopts === s0.gopts && s4.slot === s0.slot, '改回默认再载入后应和改之前一样（两个脚本都加载、设置一字不差）：' + JSON.stringify({ s0: s0.optsCanon, s4: s4.optsCanon }));
     await closeLab();
     return '默认（像素开、开放式荒原开）→ 两个都关（存这台设备、提示重新载入）→ 载入后两个脚本都不加载 → 改回默认 → 载入后和改之前一样，存档 / 全局设置不变';
+  });
+}
+
+// 编译闸（pc-hitch，js/world.js installCompileGate）：软件渲染的 Chrome 没有 KHR_parallel_shader_compile，编译闸不装。
+// 这里用 sessionStorage 的 cinder-test-fakeext（毫秒）在页面脚本之前装一个模拟的扩展：每个程序 link 之后过这么久才算编完，
+// 刷新进游戏，按 PC 上的路子走一遍（进区 → 打几群怪、捡掉落 → 进首领区 → 打首领），最后关掉模拟、刷新回来
+async function gateSteps() {
+  const FAKE_MS = 120;
+  await step('编译闸（模拟并行编译 ' + FAKE_MS + ' ms）：进区、打怪、进首领区打首领，角色 / 预警圈 / 弹道 / 掉落的 draw 一次都不等编译，区域外观跳过不超过 250 ms', async () => {
+    await page.addInitScript(() => {
+      let ms = 0;
+      try {
+        ms = +sessionStorage.getItem('cinder-test-fakeext') || 0;
+      } catch (e) {}
+      if (!ms) return;
+      const t0 = new WeakMap();
+      for (const C of [window.WebGL2RenderingContext, window.WebGLRenderingContext]) {
+        if (!C) continue;
+        const pr = C.prototype, ge = pr.getExtension, gse = pr.getSupportedExtensions, link = pr.linkProgram, gpp = pr.getProgramParameter;
+        pr.getExtension = function (n) {
+          if (n === 'KHR_parallel_shader_compile') return ge.call(this, n) || { COMPLETION_STATUS_KHR: 0x91b1, maxShaderCompilerThreadsKHR() {} };
+          return ge.apply(this, arguments);
+        };
+        pr.getSupportedExtensions = function () {
+          const l = gse.call(this) || [];
+          return l.includes('KHR_parallel_shader_compile') ? l : l.concat('KHR_parallel_shader_compile');
+        };
+        pr.linkProgram = function (p) {
+          t0.set(p, performance.now());
+          return link.call(this, p);
+        };
+        pr.getProgramParameter = function (p, pn) {
+          if (pn === 0x91b1) return performance.now() - (t0.get(p) || 0) >= ms;
+          return gpp.apply(this, arguments);
+        };
+      }
+    });
+    await ev((ms) => sessionStorage.setItem('cinder-test-fakeext', String(ms)), FAKE_MS);
+    let r;
+    try {
+      await page.reload({ timeout: 90000 });
+      await install();
+      r = await page.evaluate(async () => {
+        const W = G.world, P = G.player, inp = G.input;
+        const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
+        const settle = async () => {
+          const t = performance.now();
+          while (W.assetsPending() && performance.now() - t < 60000) await sleep(100);
+          await sleep(500);
+        };
+        const on = W.compileGate().on;
+        G.debug.god(true);
+        const fight = async (ms) => {
+          let near = null, nd = 1e9;
+          for (const e of G.state.enemies) {
+            if (e.dead) continue;
+            const d = Math.hypot(e.x - P.x, e.z - P.z);
+            if (d < nd) (nd = d), (near = e);
+          }
+          if (near) inp.aim = { x: near.x, z: near.z };
+          for (let t = 0; t < ms; t += 400) {
+            inp.mouse.b[(t / 400) % 2 ? 2 : 0] = true;
+            for (const s of [2, 3, 4]) G.pressSlot(s, false);
+            await sleep(400);
+            inp.mouse.b[0] = inp.mouse.b[2] = false;
+          }
+          inp.aim = null;
+          G.debug.killAll();
+          await sleep(1200); // 死亡特效、掉落落地
+        };
+        const zi = G.ZONES.findIndex((z) => z.id === 'ash');
+        await settle();
+        const ph = {};
+        W.compileGate(true);
+        G.enterZone(zi, 0, null, 0);
+        await settle();
+        ph.enter = W.compileGate(true);
+        const packs = W.openLazy && W.openLazy.packs ? W.openLazy.packs.slice(0, 3) : [];
+        for (const pk of packs) {
+          T.tp(pk.x + 4, pk.z + 4);
+          await sleep(1200);
+          await fight(1600);
+        }
+        ph.packs = Object.assign(W.compileGate(true), { n: packs.length });
+        G.enterZone(zi, 0, 'resume', 'boss');
+        await settle();
+        ph.bossEntry = W.compileGate(true);
+        G.debug.tpBoss();
+        await sleep(800);
+        await fight(4800);
+        ph.boss = W.compileGate(true);
+        G.debug.god(false);
+        return { on, ph };
+      });
+    } finally {
+      await ev(() => sessionStorage.removeItem('cinder-test-fakeext')).catch(() => {});
+      await page.reload({ timeout: 90000 });
+      await install();
+    }
+    const off = await ev(() => G.world.compileGate().on);
+    const crit = ['ent', 'tele', 'proj', 'loot'];
+    const bad = [];
+    for (const [k, g] of Object.entries(r.ph)) {
+      for (const c of crit) if (g.wait[c]) bad.push(k + ' ' + c + ' 等了 ' + g.wait[c] + ' 次');
+      if (g.maxMs > 250) bad.push(k + ' 区域外观连续跳过 ' + g.maxMs + ' ms');
+    }
+    assert(r.on && !off, '模拟扩展时编译闸应装上、关掉模拟后不装：' + JSON.stringify({ on: r.on, off }));
+    assert(r.ph.packs.n > 0, '应找到开放地图的怪群：' + JSON.stringify(r.ph.packs));
+    assert(bad.length === 0, bad.join('；') + '：' + JSON.stringify(r.ph));
+    return Object.entries(r.ph)
+      .map(([k, g]) => k + ' 跳过 ' + g.skip + '（' + g.skipObj + ' 个物体，最长 ' + g.maxRun + ' 帧 / ' + g.maxMs + ' ms，到顶 ' + g.capped + '）其他等 ' + (g.wait.other || 0))
+      .join('；');
   });
 }
 
