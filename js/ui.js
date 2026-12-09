@@ -5000,14 +5000,21 @@
   // ============================================================
   const RENDER = { inv: renderInv, stash: renderStash, char: renderChar, skills: renderSkills, tree: renderTree, map: renderMap, help: renderHelp, trader: renderTrader }; // trader：异兆「拾烬客」，不在页签里
 
+  let openFresh = false, shutScroll = null; // 面板刚打开 / 关面板时记下的各列表滚动位置（pc-hitch，见 render）
+  function scrollsNow() {
+    const o = {};
+    el.body.querySelectorAll('[data-scroll]').forEach((n) => {
+      o[n.dataset.scroll] = n.scrollTop;
+    });
+    return o;
+  }
   function render() {
     if (!ui.isOpen) return;
     vdCache.clear(); // 装备 / 构筑可能刚变过，换装评估重新算
-    // 重建 DOM 会丢滚动位置，先记下来
-    const scrolls = {};
-    el.body.querySelectorAll('[data-scroll]').forEach((n) => {
-      scrolls[n.dataset.scroll] = n.scrollTop;
-    });
+    // 重建 DOM 会丢滚动位置，先记下来。刚打开时用关面板那一刻记下的（pc-hitch）：关着的时候面板不重画，DOM 和滚动位置都没变，
+    // 而这时去读 scrollTop 要先把上次的旧内容整个排一遍版（HUD 按钮开天赋 / 地图 / 帮助时多一次 5–20 ms 的强制排版）
+    const scrolls = openFresh && shutScroll ? shutScroll : scrollsNow();
+    openFresh = false;
     RENDER[ui.tab]();
     // 写回 scrollTop 会让新元素各触发一次 scroll 事件；记下写回的值，
     // 监听那边据此认出「这是恢复位置，不是玩家在滚」，不去收起选择器
@@ -5028,7 +5035,7 @@
     placeCard();
     placePop();
     renderConfirm();
-    retip();
+    retipSoon();
     hud.costT = -1e9; // 构筑可能变了，HUD 下一帧重新算消耗与天赋点
   }
 
@@ -5410,6 +5417,16 @@
     ui.groundLoot = null;
     ui.groundSig = '';
     el.tip.classList.remove('on');
+  }
+  // render() 之后的那一次放到下一帧（pc-hitch）：elementFromPoint 要先排版，在重画的同一个任务里调，等于把刚写进去的整个面板强制排版一次
+  // （HUD 按钮开面板时每次 10–30 ms，卡在点击的处理里）；下一帧浏览器已经排好版，几乎不花时间。同一帧里重画几次只找一次
+  let retipQ = 0;
+  function retipSoon() {
+    if (retipQ) return;
+    retipQ = requestAnimationFrame(() => {
+      retipQ = 0;
+      retip();
+    });
   }
   // 重渲染之后，鼠标下面的元素换了一批：按鼠标位置重新决定提示
   function retip() {
@@ -7082,6 +7099,7 @@
     if (tab !== 'map') wmBgFree();
     ui.tab = tab;
     ui.isOpen = true;
+    if (!wasOpen) openFresh = true; // 这次 render 用关面板时记下的滚动位置
     el.panel.classList.add('on');
     document.body.classList.add('panel-open');
     hideTip();
@@ -7102,6 +7120,7 @@
     ui.pop = null;
     ui.zcard = null;
     disarmReset();
+    shutScroll = scrollsNow(); // 关之前记下各列表的滚动位置；下次打开时 render 用它（关着的时候面板不重画，位置不会变）
     el.panel.classList.remove('on');
     el.confirm.classList.remove('on');
     document.body.classList.remove('panel-open');
@@ -7302,6 +7321,8 @@
   }
   function clsPreview(c) {
     if (!G.world || !G.world.setPlayerGear) return;
+    // hunter-model：预览时主角也换成这个职业的外观（有自己模型的职业；包没到先是烬卫的，到了再换）；c 为空 = 回到存档的职业
+    if (G.world.setPlayerClass) G.world.setPlayerClass(c || undefined);
     if (!c) return G.world.setPlayerGear(G.save.equip);
     const m = menu.cls && menu.cls.mode;
     const w = m === 'new' ? null : clsHeld(c);
@@ -7323,11 +7344,14 @@
     clsPreview(null);
   }
   // one：窄屏只显示选中的这一张（不是按钮，职业在上面那排标签里换）
+  // 选中的职业卡右边的半身像（hunter-model）：只给有自己主角外观的职业（tools/portrait/bake.mjs 用游戏里的模型拍的，assets/ui/portrait-<职业>.webp）
+  const CLS_PIC = { guard: 1, hunt: 1 };
   function clsCard(c, sel, rec, one) {
     const C = G.CLASSES[c], sk = G.SKILLS[C.start.skill];
     const cur = menu.cls.mode === 'repick' && c === G.save.cls;
     return (
       (one ? '<div class="cl-card on cl-one-card" style="--c:' + C.color + '">' : '<button type="button" tabindex="-1" class="cl-card' + (sel ? ' on' : '') + (cur ? ' cl-now' : '') + '" data-tact="cl-sel" data-cls="' + c + '" style="--c:' + C.color + '">') +
+      (CLS_PIC[c] ? '<img class="cl-pic" src="assets/ui/portrait-' + c + '.webp" alt="" draggable="false">' : '') +
       '<div class="cl-top"><b>' + C.name + '</b>' + C.tags.map((t) => '<i>' + t + '</i>').join('') + clsDiff(C.diff) + (rec ? G.T('<em>推荐</em>') : cur ? G.T('<em class="dim">现在</em>') : '') + '</div>' +
       '<div class="cl-play">' + C.play + '</div>' + // class-quickwins：怎么打（每张卡都显示）
       '<div class="cl-line">' + C.line + '</div>' +
@@ -7858,6 +7882,7 @@
     }
     closeClass();
     G.applyClass(cls, 'new');
+    if (G.world && G.world.setPlayerClass) G.world.setPlayerClass(); // 职业定了：外观换成它的
     startHere(k);
   }
   // 还没有存档的新角色就地开始（不重载）：k = 落在哪一栏（-1 = 当前栏）
@@ -9909,6 +9934,22 @@
     if (!G.save.tut.summon) coach.summonPing = true;
   }
 
+  // prog-curve（Q2a）：背包里能直接升成稀有、又比身上那件高 UPGRADE_GAP 级以上的装备（普通 → 点金石，魔法 → 冠冕石），没有返回 null
+  const UPGRADE_GAP = 2;
+  function upgradePick() {
+    const S = G.save;
+    let best = null;
+    for (const it of S.bag) {
+      if (!it || it.rarity > 1 || !G.canEquip(it)) continue;
+      const cur = it.rarity === 0 ? 'alch' : 'regal';
+      if (!(S.cur[cur] > 0) || !G.canCraft(it, cur)) continue;
+      const eq = S.equip[it.slot];
+      if (!eq || eq.rarity > 2) continue;
+      const d = (it.ilvl | 0) - (eq.ilvl | 0);
+      if (d >= UPGRADE_GAP && (!best || d > best.d)) best = { it, cur, d };
+    }
+    return best;
+  }
   // 每条只出一次：一出现就记进 save.tut（做没做到、被顶掉、被点掉、打起来收起都一样），之后不再出。
   // when：什么时候该出现；done(b)：玩家做到了（b 是出现那一刻的快照），做到了就提前收起；
   // 亮多久按字数算（coachShow 的 visT：一行 6 秒、两行 8 秒），点一下卡片立刻收起；两条之间至少隔 COACH_GAP_MS。
@@ -10086,6 +10127,18 @@
       when: () => curTotal() > coach.cur0 && G.save.bag.length + Object.keys(G.save.equip).length > 0,
       done: (b) => curTotal() < b.cur,
       panel: { tab: 'inv', html: G.T('把通货<b>拖到一件物品上</b>；微光尘让普通物品长出一条词缀') },
+    },
+    {
+      // prog-curve（Q2a）：背包里有一件比身上那件高 2 级以上的普通 / 魔法装备，手里正好有能把它直接升成稀有的通货
+      id: 'upgrade', calm: true, max: 45,
+      get html() {
+        const u = upgradePick();
+        if (!u) return G.T('背包里有更高等级的装备：用<b>点金石</b>或<b>冠冕石</b>直接升成稀有');
+        return G.TF('背包里的{slot}比身上的高 {n} 级：按 <kbd>I</kbd>，把<b>{cur}</b>拖上去，直接升成稀有', { slot: G.SLOT_NAME[u.it.slot], n: u.d, cur: G.CURRENCY[u.cur].name });
+      },
+      when: () => !!upgradePick(),
+      done: (b) => curTotal() < b.cur || !upgradePick(),
+      panel: { tab: 'inv', html: G.T('把<b>点金石</b>（普通物品）或<b>冠冕石</b>（魔法物品）<b>拖到</b>那件更高等级的装备上') },
     },
     {
       id: 'support', calm: true, max: 45,
@@ -10613,6 +10666,11 @@
     hintsGap: (ms) => {
       coach.gapT = performance.now() + (ms || 0);
       coach.pollT = 0;
+    },
+    // 测试用（prog-curve）：「升级装备」提示现在会挑哪件（null = 不出）
+    upgradePick: () => {
+      const u = upgradePick();
+      return u ? { uid: u.it.uid, cur: u.cur, d: u.d } : null;
     },
     // 测试用（lang-en 漏翻扫描）：每条新手提示现在的写法（含面板里那一句，触屏时已换成触屏说法），不显示、不记看过
     hintTexts: () => HINTS.map((h) => ({ id: h.id, calm: !!h.calm, html: touchText(h.html), panel: h.panel ? touchText(h.panel.html) : '' })),

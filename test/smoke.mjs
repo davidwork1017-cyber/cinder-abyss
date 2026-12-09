@@ -1113,6 +1113,8 @@ const FUNC_BLOCKS = [
       await itemLevelSteps(); // 装备等级（item-level）
       await ultSteps(); // 职业被动 / 角色技（ult-slice）
       await langSteps(); // 界面语言（lang-en 第 1 列火车，docs/i18n.md）
+      await gateSteps(); // 编译闸（pc-hitch）：模拟并行编译扩展，打一仗查跟玩法有关的 draw 从没等过、区域外观跳过有上限
+      await heroSteps(); // 职业主角的外观（hunter-model）：自己开浏览器，放在最后
     },
   },
 ];
@@ -13161,6 +13163,56 @@ async function mainBody() {
     return 'draw 高 ' + r.high.d0 + '→' + r.high.d1 + ' / ' + r.high.d2 + '→' + r.high.d3 + '，低 ' + r.low.d0 + '→' + r.low.d1 + ' / ' + r.low.d2 + '→' + r.low.d3 + '，齐爆斩痕 ' + r.high.ash + '，Math.random 取数全 0';
   });
 
+  await step('vfx4 原型（vfx-audit）：高画质的伴随光晕 / 地面光 / 余烬带每帧有上限（64 团 / 8 盏 / 24 条），一大群同时炸开也不超；中、低画质一团光晕、一盏地面光、一条余烬带都不画，影步连斩的新件和残影一件不发、draw 不多；高画质只多光晕、斩弧上层各一次和影步的残影；这些特效一次 Math.random 都不取', async () => {
+    const r = await ev(() => {
+      const W = G.world, P = G.player, R = W.renderer, out = {}, q0 = W.quality();
+      G.clearEnemies();
+      const draws = () => { R.info.autoReset = false; R.info.reset(); W.render(); const c = R.info.render.calls; R.info.autoReset = true; return c; };
+      const cnt = (f) => { const r0 = Math.random; let n = 0; Math.random = function () { n++; return r0.apply(this, arguments); }; try { f(); } finally { Math.random = r0; } return n; };
+      for (const q of ['high', 'mid', 'low']) {
+        W.setQuality(q);
+        W.clearFx();
+        // 基线：形状批、碎块、地面痕迹各已经有一件在画
+        W.breakFx(P.x - 3, 1, P.z, 0.4);
+        W.vDecal('scorch', P.x - 3, P.z, 0.6, 2, 0x4a3e34);
+        G.debug.step(0.02);
+        W.vfx4Info(true);
+        const o = { d0: draws() }, n0 = W.vShapeLive();
+        o.shade = cnt(() => {
+          W.shadeFx(P.x, P.z, P.x + 3, P.z + 1);
+          W.shadeCut(P.x + 3, P.z + 1, P.x + 4, P.z + 1, 1.2, 1.6, true);
+        });
+        o.shadeN = W.vShapeLive() - n0;
+        // 一大群：同一帧 24 个燎地爆炸 + 12 个喷发 + 12 刀影步，铺在 18 × 12 米里（每个都要光晕和地面光）
+        o.crowd = cnt(() => {
+          for (let i = 0; i < 24; i++) W.scorchBlast(P.x - 8 + (i % 6) * 3, P.z - 5 + ((i / 6) | 0) * 3, 2);
+          for (let i = 0; i < 12; i++) {
+            W.scorchErupt(P.x - 8 + (i % 4) * 5, P.z + 7 + ((i / 4) | 0) * 3, 3);
+            W.shadeCut(P.x - 6 + i, P.z - 7, P.x - 5 + i, P.z - 7, 0, 1.6, i % 2 === 0);
+            W.v4Bloom(P.x - 6 + i, 1, P.z + 3, 3, 0xffb050, 2, 0.4);
+          }
+          for (let i = 0; i < 30; i++) W.v4Bed(P.x - 8 + i * 0.6, P.z + 2, 1, 2.5, 0.3, 0xff7a2a, 0.8, 1.2);
+        });
+        for (let k = 0; k < 6; k++) G.debug.step(0.03);
+        o.d1 = draws();
+        o.ghosts = W.ghostsOn();
+        const v = W.vfx4Info();
+        Object.assign(o, { hi: v.hi, uHi: G.vfx.U.uVfxHi.value, glowMax: v.glowMax, lightMax: v.lightMax, glowCap: v.glowCap, lightCap: v.lightCap, bedMax: v.bedMax, bedCap: v.bedCap });
+        W.clearFx();
+        out[q] = o;
+      }
+      W.setQuality(q0);
+      W.clearFx();
+      return out;
+    });
+    const H = r.high, M = r.mid, L = r.low;
+    assert(H.hi && H.uHi === 1 && H.glowCap === 64 && H.lightCap === 8 && H.bedCap === 24 && H.glowMax === 64 && H.lightMax === 8 && H.bedMax === 24 && H.shadeN > 0 && H.ghosts >= 3 && H.ghosts <= 6, '高画质：光晕 / 地面光 / 余烬带应该画满到上限、不超（64 / 8 / 24），影步连斩应该发件、留 3–6 个残影：' + JSON.stringify(r));
+    assert([M, L].every((o) => !o.hi && o.uHi === 0 && o.glowMax === 0 && o.lightMax === 0 && o.bedMax === 0 && o.shadeN === 0 && o.ghosts === 0), '中、低画质不该画光晕 / 地面光 / 余烬带，影步连斩不该多发件、不留残影：' + JSON.stringify(r));
+    assert(M.d1 <= M.d0 && L.d1 <= L.d0 && H.d1 <= H.d0 + 2 + H.ghosts, '中、低画质不该多 draw，高画质最多多光晕那一次 + 斩弧上层那一次 + 每个残影一次：' + JSON.stringify(r));
+    assert([H, M, L].every((o) => o.shade === 0 && o.crowd === 0), '这些特效不该取 Math.random（画面随机数是 G.vr）：' + JSON.stringify(r));
+    return '光晕 / 地面光 / 余烬带 高 ' + H.glowMax + ' / ' + H.lightMax + ' / ' + H.bedMax + '（上限 ' + H.glowCap + ' / ' + H.lightCap + ' / ' + H.bedCap + '），残影 ' + H.ghosts + '，中 ' + M.glowMax + ' / ' + M.lightMax + '，低 ' + L.glowMax + ' / ' + L.lightMax + '；draw 高 ' + H.d0 + '→' + H.d1 + ' / 中 ' + M.d0 + '→' + M.d1 + ' / 低 ' + L.d0 + '→' + L.d1 + '；影步新件 高 ' + H.shadeN;
+  });
+
   await step('特效三期第 3 部分（vf-vfx3）：区域氛围——霜骨沼泽 / 雷鸣遗迹 / 烬渊深处 / 坠星裂谷 / 余烛殿各有一个氛围 Points（高画质画、低画质不画）；设置「环境特效」新存档和老存档都默认开，关掉后不画、也不撒全局粒子', async () => {
     const r = await ev((KEY) => {
       const W = G.world, S = G.state, save = G.save, out = {};
@@ -13936,7 +13988,7 @@ async function mainBody() {
   // 高 / 低画质、以及高画质下特效全部静音（W.fxMute 钉死在开）+ 爆燃上限压到 0（全部走超出上限的路）+ 火把只留 1 盏，
   // 局面哈希和 Math.random 次数逐位相同；画面随机数取的次数各遍不一样（说明特效确实多了 / 少了）。
   // 反面对照：开打前多取一次 Math.random，哈希就变（这一步测得出差别）
-  await step('确定性（fx-rng）：画质 高 / 低、特效静音 + 爆燃上限压到 0 + 火把只留 1 盏，同一个种子打机炮 + 铁水装填 / 雷塔 / 三相天灾 / 机炮 + 熔光炮台，局面和 Math.random 次数逐位相同；画面随机数不取 Math.random', async () => {
+  await step('确定性（fx-rng）：画质 高 / 低、特效静音 + 爆燃上限压到 0 + 火把只留 1 盏，同一个种子打机炮 + 铁水装填 / 雷塔 / 三相天灾 / 机炮 + 熔光炮台 / 燎地 / 影步连斩 / 陨火，局面和 Math.random 次数逐位相同；画面随机数不取 Math.random', async () => {
     const KEY = 'cinder-abyss-save-v1';
     const save0 = await ev((KEY) => localStorage.getItem(KEY), KEY);
     const god0 = await ev(() => !!G.player.god);
@@ -13990,7 +14042,7 @@ async function mainBody() {
         });
         const st = () => JSON.stringify({ p: [P.x, P.z, P.life, P.mana], e: S.enemies.map((e) => [e.x, e.z, e.hp, e.dead]), proj: S.projectiles.map((q) => [q.x, q.z]), calls });
         try {
-          for (const id of ['molten', 'arc', 'tristorm', 'meltray']) {
+          for (const id of ['molten', 'arc', 'tristorm', 'meltray', 'scorch', 'shadestep', 'meteor']) {
             G.clearEnemies();
             P.cds = {};
             save.bar = [null, null, null, null];
@@ -14017,6 +14069,16 @@ async function mainBody() {
               w.wbase = G.weaponBaseDmg(8, 20);
               w.imp = null;
               save.equip.weapon = G.refreshWeapon(w);
+            } else if (id === 'scorch' || id === 'shadestep' || id === 'meteor') {
+              // vfx-audit：vfx4 的三个原型技能（燎地 / 影步连斩 / 陨火）——高画质多出来的光晕 / 地面光 / 残影只取画面随机数
+              delete save.imbue;
+              const bi = G.BASES.weapon.findIndex((b) => b.type === { scorch: 'hammer', shadestep: 'daggers', meteor: 'staff' }[id]);
+              const w = G.rollItem(20, 0, 'weapon', bi);
+              w.wbase = G.weaponBaseDmg(bi, 20);
+              w.imp = null;
+              save.equip.weapon = G.refreshWeapon(w);
+              save.skills[id] = 20;
+              save.bar[2] = id;
             } else {
               const U = Object.keys(G.UNIQUES).find((u) => G.UNIQUES[u].uskill === 'tristorm');
               save.equip.weapon = G.rollUnique(U, 20, 0.5);
@@ -14032,12 +14094,15 @@ async function mainBody() {
                 G.input.mouse.b[2] = true;
                 if (i === 5) { G.debug.gauge(); G.input.tap[4] = 0.25; }
               }
+              else if (id === 'scorch' || id === 'meteor') { if (i === 0 || i === 70) G.input.tap[2] = 0.25; }
+              else if (id === 'shadestep') G.input.keys.KeyQ = i < 90;
               else if (id === 'arc') { if (i === 0) G.input.tap[2] = 0.25; } // storm-tower：链雷改成雷塔——放一座塔、让它劈（原来每 20 帧点一次链雷；再点会把还没劈的塔顶掉）
               else if (i === 0) G.input.tap[4] = 0.25;
               G.tick(1 / 60);
             }
             G.input.mouse.b[0] = false;
             G.input.mouse.b[2] = false;
+            G.input.keys.KeyQ = false;
             G.input.tap.fill(0);
             if (id === 'meltray') turrets = G.turretList().length;
             out.push({ id, dmg: Math.round(es.reduce((a, e) => a + (e.maxHp - e.hp), 0)), st: st() });
@@ -14045,6 +14110,7 @@ async function mainBody() {
         } finally {
           Math.random = base;
           G.input.mouse.b[0] = false;
+          G.input.keys.KeyQ = false;
           W.fxMute = fxMute0;
           W.fxMute(false);
           W.b1Cap(null);
@@ -14074,7 +14140,7 @@ async function mainBody() {
     assert(H.hash === C.hash && H.calls === C.calls, '特效静音 / 爆燃上限 / 火把少了打出来不一样：' + JSON.stringify(R));
     assert(X.hash !== H.hash, '反面对照没有测出差别（多取一次 Math.random 哈希应该变）：' + JSON.stringify(R));
     assert(H.vis !== L.vis && H.vis !== C.vis && H.vis > 0, '画面随机数取的次数各遍应该不一样（特效多了 / 少了）：' + JSON.stringify(R));
-    assert(C.torches > 1 && /molten [1-9]/.test(H.dmg) && /arc [1-9]/.test(H.dmg) && /tristorm [1-9]/.test(H.dmg) && /meltray [1-9]/.test(H.dmg) && H.turrets === 2, '四场都应打中（熔光炮台放出两座）、区里应有不止 1 盏火把：' + JSON.stringify(R));
+    assert(C.torches > 1 && /molten [1-9]/.test(H.dmg) && /arc [1-9]/.test(H.dmg) && /tristorm [1-9]/.test(H.dmg) && /meltray [1-9]/.test(H.dmg) && /scorch [1-9]/.test(H.dmg) && /shadestep [1-9]/.test(H.dmg) && /meteor [1-9]/.test(H.dmg) && H.turrets === 2, '七场都应打中（熔光炮台放出两座）、区里应有不止 1 盏火把：' + JSON.stringify(R));
     return '哈希 ' + H.hash + '，Math.random ' + H.calls + ' 次（三遍一样），伤害 ' + H.dmg + '；画面随机数 高 ' + H.vis + ' / 低 ' + L.vis + ' / 静音 ' + C.vis + '（火把 ' + C.torches + ' → 1）';
   });
 
@@ -14085,11 +14151,11 @@ async function mainBody() {
   const BOSS_FP = {
     // fx-rng 重定：特效的随机数从 Math.random 分出去以后（画面随机数 G.vr），模拟这一路只剩 112 次。原来 main 691ef67（程序化外观）上量的是 12254fc1 / 24478 次
     golem: { hash: '4fc99b3d', calls: 112, secs: '9e1090d0,a448b82d,d32dc0c0,cd636106,d1d75655,66e79a53,47bda2f4,c30ac709,617cb6b2,36a0a0ec,5a7ca4f7,f574dfb2,2095a119,b3f4a835,cdbea357'.split(',') },
-    lord: { hash: '6bcd5507', calls: 114, secs: '24815422,e21feb3a,ebe73ddb,5d25957d,b63a99b0,8e38a8e6,7dba3ec4,c48bbb94,b7d35d0a,a5d6ea59,63f52b72,e7eac088,98c19b85,e738b0a0,4d2180d1'.split(',') }, // main 25e390e（fx-rng 之后，程序化外观）上量的；fx-rng 之前 main a2831c3 上是 5ed52b42 / 30070 次
-    behemoth: { hash: 'f5f43ce4', calls: 123, secs: 'e18ee022,7352cd8d,5b43567a,a2cce81a,1519cee2,75635a63,c5bd0ee2,e0e76dc3,feb8fd4d,1cb6dd7f,f4ae329e,716bf23b,87f57802,31f02c47,44888a78'.split(',') }, // main 25e390e（程序化外观）上量的
-    weaver: { hash: '841c9cd7', calls: 331, secs: 'f42838b4,e60faab2,2f2c6293,574e6e9e,13ce08aa,d3a3bd95,9508cbcd,96cb729d,fe0ac306,d7d6bcd5,dc9682fe,98860b59,63a608f5,21f25570,ec6f1939'.split(',') }, // region-roster 重录：首领召唤改从首领自己那一区的名册挑（G.bossRoster），指纹在启动区（灰烬荒原）里打，霜织者召来的从灰烬的怪换成霜骨的溺骨者 / 喷吐者 / 冰壳蟾（前 3 秒相同，第 3 秒第一次召唤起分叉）；在霜骨沼泽里打的真实首领战本来就从霜骨的名册挑，不变。之前 c7f6f87e / 242（map-big 5dcb589 重录，再之前 1109c818 / 238）
+    lord: { hash: '8de05120', calls: 206, secs: '24815422,dbc510da,66317492,e4831930,19f3d83a,0c858683,29cafa81,21fe5a9f,7fefd875,c26a0684,d8ae24ea,c8f1cded,1a98702f,2a4374ba,dc12c663'.split(',') }, // prog-curve 重定：层级 0 的招式微调（扇形两轮、空隙更宽、螺旋 16 发、落点 5 个、砸地蓄力 1.35 秒、伤害 × 0.7），出招更密，取随机数 114 → 206 次。之前 6bcd5507 / 114 次；main 25e390e（fx-rng 之后，程序化外观）上量的；fx-rng 之前 main a2831c3 上是 5ed52b42 / 30070 次
+    behemoth: { hash: '75fcdcfb', calls: 123, secs: 'e18ee022,7352cd8d,5b43567a,a2cce81a,1519cee2,a56923c2,c5bd0ee2,e0e76dc3,feb8fd4d,1cb6dd7f,f4ae329e,716bf23b,87f57802,31f02c47,44888a78'.split(',') }, // prog-curve 重定：层级 0 伤害 × 0.7。之前 f5f43ce4 / 123 次；main 25e390e（程序化外观）上量的
+    weaver: { hash: '26146a4b', calls: 331, secs: 'cab2ac29,af18d545,17d1a7cf,d09b9e86,4d863d1b,4994ce98,6dbed34d,0fa5716c,791cefa7,22e46ee3,e4842f7c,2106d3c2,47a6c489,8d9ff322,638f1798'.split(',') }, // prog-curve 重定：层级 0 生命 × 1.2、第一颗冰坠更重。之前 841c9cd7 / 331 次；region-roster 重录：首领召唤改从首领自己那一区的名册挑（G.bossRoster），指纹在启动区（灰烬荒原）里打，霜织者召来的从灰烬的怪换成霜骨的溺骨者 / 喷吐者 / 冰壳蟾（前 3 秒相同，第 3 秒第一次召唤起分叉）；在霜骨沼泽里打的真实首领战本来就从霜骨的名册挑，不变。之前 c7f6f87e / 242（map-big 5dcb589 重录，再之前 1109c818 / 238）
     snuffer: { hash: '269b651b', calls: 132, secs: '320133f1,92477020,07f0ab2d,06c27abb,b0877336,f3698880,32c5cd91,8d29fd4b,660eb131,ed0b60af,db361c7a,103d7436,d1d2de83,ae2fe5c4,3d5167b0'.split(',') }, // main 78b6d09（程序化外观）上量的
-    warden: { hash: '1149e1ef', calls: 124, secs: '9931cac1,1038154c,3f0a6ad0,ab2d858e,b816b37d,b73dfd9f,9cd78f4f,a396ad03,fa5fa5af,dd2bb8be,4fe5ad95,61b11e2a,d60c2ecd,8487480b,4c9a2b14'.split(',') }, // main 37701d1（程序化外观）上量的
+    warden: { hash: '1e8a693e', calls: 124, secs: '9718e9fb,e4e70ecd,5f5269fb,be32b128,f1a76b0b,88e6cd3e,f083ea31,139412ce,60975283,9da6d445,176c64de,10c48f0c,d3ed8588,e538352b,bb13f136'.split(',') }, // prog-curve 重定：层级 0 生命 × 1.2。之前 1149e1ef / 124 次；main 37701d1（程序化外观）上量的
   };
   // tiers（boss-lord 起）：再按另一档画质打一遍，指纹也要一样（fx-rng 的「高 = 低」规则用在首领战上）
   const bossFpStep = (kind, CN, tiers) => step('首领指纹：' + CN + '固定种子打 15 秒，局面和取随机数次数和换模型之前逐位相同；首领包打到一半才到，也只在招式之间换模型、指纹不变' + (tiers ? '；换一档画质打出来也一样' : ''), async () => {
@@ -15445,6 +15511,105 @@ async function mainBody() {
     assert(r.toast && r.toast.on && /烬断/.test(r.toast.text), '应弹出屏幕中央的大字提示：' + JSON.stringify(r.toast));
     return '保底序列 ' + r.seq + ' · 名牌 ' + r.full.label;
   });
+
+  await step('首杀（prog-curve）：有职业的角色第一次打倒区域首领——保底稀有换成本职业武器（首领物品等级），不多掉烬铸；再打、没有职业的存档照旧', async () => {
+    const r = await ev(() => {
+      const S = G.state, sv = G.save, P = G.player;
+      const keep = { cls: sv.cls, kills: Object.assign({}, sv.bossKills), tier: S.tier, pity: Object.assign({}, sv.uniq.pity) };
+      const rqBoss = G.RELIC_DROP && G.RELIC_DROP.src.boss;
+      if (G.RELIC_DROP) G.RELIC_DROP.src.boss = false; // 只看烬铸和装备：渊契的来源先关掉
+      const wcls = (it) => G.WTYPE_CLS[G.wTypeOfItem(it)];
+      const drop = (kind, level) => {
+        T.clearLoot();
+        G.dropLoot({ isBoss: true, bossKind: kind, level, x: P.x, z: P.z - 3 });
+        const items = S.loot.filter((l) => l.kind === 'item').map((l) => l.data);
+        return { rares: items.filter((it) => it.rarity === 2), uq: items.filter((it) => it.rarity === 3) };
+      };
+      const out = { cls: {}, wtypes: {} };
+      try {
+        S.tier = 0;
+        for (const cls of G.CLASS_IDS) {
+          sv.cls = cls;
+          const o = (out.cls[cls] = {}), seen = (out.wtypes[cls] = {});
+          for (const kind of G.ZONES.map((z) => z.boss)) {
+            o[kind] = { w: 0, nU: 0 };
+            for (let n = 0; n < 6; n++) {
+              delete sv.bossKills[kind];
+              sv.uniq.pity = {};
+              const d = drop(kind, 9);
+              const w = d.rares.find((it) => it.slot === 'weapon' && wcls(it) === cls && it.ilvl === 9);
+              if (w) { o[kind].w++; seen[G.wTypeOfItem(w)] = 1; }
+              o[kind].nU += d.uq.length;
+              if (Object.keys(sv.uniq.pity).length) o[kind].pity = sv.uniq.pity;
+            }
+            sv.bossKills[kind] = true; // 再打：保底稀有不再限定武器（不查），也不掉烬铸
+            o[kind].again = drop(kind, 9).uq.length;
+          }
+        }
+        delete sv.cls; // 没有职业：照旧一件稀有，不掉烬铸
+        delete sv.bossKills.golem;
+        const d = drop('golem', 9);
+        out.noCls = { rares: d.rares.length, uq: d.uq.length };
+      } finally {
+        T.clearLoot();
+        if (keep.cls === undefined) delete sv.cls;
+        else sv.cls = keep.cls;
+        sv.bossKills = keep.kills;
+        sv.uniq.pity = keep.pity;
+        S.tier = keep.tier;
+        if (G.RELIC_DROP) G.RELIC_DROP.src.boss = rqBoss;
+      }
+      return out;
+    });
+    const bad = [];
+    for (const cls in r.cls) for (const kind in r.cls[cls]) {
+      const o = r.cls[cls][kind];
+      if (o.w !== 6 || o.nU || o.pity || o.again) bad.push(cls + '/' + kind + ' ' + JSON.stringify(o));
+    }
+    assert(!bad.length, '首杀掉落不对（每次都该有本职业稀有武器、首领物品等级，不掉烬铸、不动保底）：' + bad.join('；'));
+    assert(r.noCls.rares >= 1 && r.noCls.uq === 0, '没有职业的存档首杀照旧：' + JSON.stringify(r.noCls));
+    return '本职业武器类型 ' + Object.keys(r.wtypes).map((c) => c + '：' + Object.keys(r.wtypes[c]).join('/')).join('，');
+  });
+
+  await step('升级提示（prog-curve）：背包里有比身上那件高 2 级以上的普通 / 魔法装备、又有点金石 / 冠冕石时才挑它（差得最多的那件）；差 1 级、没有通货都不算', lvlFree(async () => {
+    const r = await ev(() => {
+      const sv = G.save;
+      const keep = { bag: sv.bag.slice(), equip: Object.assign({}, sv.equip), cur: Object.assign({}, sv.cur), cls: sv.cls };
+      const out = {};
+      try {
+        delete sv.cls;
+        sv.bag.length = 0;
+        sv.equip.helm = G.rollItem(5, 1, 'helm');
+        sv.equip.boots = G.rollItem(5, 2, 'boots');
+        for (const k in sv.cur) sv.cur[k] = 0;
+        const helmN = G.rollItem(9, 0, 'helm'), bootsM = G.rollItem(6, 1, 'boots'), helm1 = G.rollItem(6, 0, 'helm');
+        sv.bag.push(helm1, helmN, bootsM);
+        out.none = G.ui.upgradePick(); // 没有通货
+        sv.cur.alch = 1;
+        out.alch = G.ui.upgradePick(); // 头盔高 4 级（另一件只高 1 级）
+        sv.cur.alch = 0;
+        sv.cur.regal = 2;
+        out.regal = G.ui.upgradePick(); // 鞋子只高 1 级：不算
+        sv.bag.push(G.rollItem(8, 1, 'boots'));
+        out.regal2 = G.ui.upgradePick();
+        out.ids = { helmN: helmN.uid };
+        out.text = (G.ui.hintTexts().find((h) => h.id === 'upgrade') || {}).html || '';
+      } finally {
+        sv.bag.length = 0;
+        for (const it of keep.bag) sv.bag.push(it);
+        for (const k of Object.keys(sv.equip)) delete sv.equip[k];
+        Object.assign(sv.equip, keep.equip);
+        Object.assign(sv.cur, keep.cur);
+        if (keep.cls !== undefined) sv.cls = keep.cls;
+      }
+      return out;
+    });
+    assert(r.none === null, '没有通货时不该出：' + JSON.stringify(r.none));
+    assert(r.alch && r.alch.uid === r.ids.helmN && r.alch.cur === 'alch' && r.alch.d === 4, '点金石：应挑高 4 级的头盔：' + JSON.stringify(r));
+    assert(r.regal === null && r.regal2 && r.regal2.cur === 'regal' && r.regal2.d === 3, '冠冕石：只差 1 级不算，差 3 级的魔法鞋子才算：' + JSON.stringify(r));
+    assert(/背包里/.test(r.text) && /稀有/.test(r.text), '提示文字不对：' + r.text);
+    return r.text.replace(/<[^>]*>/g, '');
+  }));
 
   await step('残刃（烬断）：你的暴击留下可见的残刃层数，叠满 5 层引爆 MARK.mult 倍武器伤害（必定暴击、吃物理伤害提高），波及 MARK.r 米内的别的敌人（MARK.splash 倍），带残刃的敌人倒下时残刃飞到附近的敌人身上；引爆和召唤物 / 异常的命中不叠层；R 上换成烬铸技「千刃归烬」', lvlFree(async () => {
     const r = await ev(() => {
@@ -30241,6 +30406,118 @@ async function labSteps() {
   });
 }
 
+// 编译闸（pc-hitch，js/world.js installCompileGate）：软件渲染的 Chrome 没有 KHR_parallel_shader_compile，编译闸不装。
+// 这里用 sessionStorage 的 cinder-test-fakeext（毫秒）在页面脚本之前装一个模拟的扩展：每个程序 link 之后过这么久才算编完，
+// 刷新进游戏，按 PC 上的路子走一遍（进区 → 打几群怪、捡掉落 → 进首领区 → 打首领），最后关掉模拟、刷新回来
+async function gateSteps() {
+  const FAKE_MS = 120;
+  await step('编译闸（模拟并行编译 ' + FAKE_MS + ' ms）：进区、打怪、进首领区打首领，角色 / 预警圈 / 弹道 / 掉落的 draw 一次都不等编译，区域外观跳过不超过 250 ms', async () => {
+    await page.addInitScript(() => {
+      let ms = 0;
+      try {
+        ms = +sessionStorage.getItem('cinder-test-fakeext') || 0;
+      } catch (e) {}
+      if (!ms) return;
+      const t0 = new WeakMap();
+      for (const C of [window.WebGL2RenderingContext, window.WebGLRenderingContext]) {
+        if (!C) continue;
+        const pr = C.prototype, ge = pr.getExtension, gse = pr.getSupportedExtensions, link = pr.linkProgram, gpp = pr.getProgramParameter;
+        pr.getExtension = function (n) {
+          if (n === 'KHR_parallel_shader_compile') return ge.call(this, n) || { COMPLETION_STATUS_KHR: 0x91b1, maxShaderCompilerThreadsKHR() {} };
+          return ge.apply(this, arguments);
+        };
+        pr.getSupportedExtensions = function () {
+          const l = gse.call(this) || [];
+          return l.includes('KHR_parallel_shader_compile') ? l : l.concat('KHR_parallel_shader_compile');
+        };
+        pr.linkProgram = function (p) {
+          t0.set(p, performance.now());
+          return link.call(this, p);
+        };
+        pr.getProgramParameter = function (p, pn) {
+          if (pn === 0x91b1) return performance.now() - (t0.get(p) || 0) >= ms;
+          return gpp.apply(this, arguments);
+        };
+      }
+    });
+    await ev((ms) => sessionStorage.setItem('cinder-test-fakeext', String(ms)), FAKE_MS);
+    let r;
+    try {
+      await page.reload({ timeout: 90000 });
+      await install();
+      r = await page.evaluate(async () => {
+        const W = G.world, P = G.player, inp = G.input;
+        const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
+        const settle = async () => {
+          const t = performance.now();
+          while (W.assetsPending() && performance.now() - t < 60000) await sleep(100);
+          await sleep(500);
+        };
+        const on = W.compileGate().on;
+        G.debug.god(true);
+        const fight = async (ms) => {
+          let near = null, nd = 1e9;
+          for (const e of G.state.enemies) {
+            if (e.dead) continue;
+            const d = Math.hypot(e.x - P.x, e.z - P.z);
+            if (d < nd) (nd = d), (near = e);
+          }
+          if (near) inp.aim = { x: near.x, z: near.z };
+          for (let t = 0; t < ms; t += 400) {
+            inp.mouse.b[(t / 400) % 2 ? 2 : 0] = true;
+            for (const s of [2, 3, 4]) G.pressSlot(s, false);
+            await sleep(400);
+            inp.mouse.b[0] = inp.mouse.b[2] = false;
+          }
+          inp.aim = null;
+          G.debug.killAll();
+          await sleep(1200); // 死亡特效、掉落落地
+        };
+        const zi = G.ZONES.findIndex((z) => z.id === 'ash');
+        await settle();
+        const ph = {};
+        W.compileGate(true);
+        G.enterZone(zi, 0, null, 0);
+        await settle();
+        ph.enter = W.compileGate(true);
+        const packs = W.openLazy && W.openLazy.packs ? W.openLazy.packs.slice(0, 3) : [];
+        for (const pk of packs) {
+          T.tp(pk.x + 4, pk.z + 4);
+          await sleep(1200);
+          await fight(1600);
+        }
+        ph.packs = Object.assign(W.compileGate(true), { n: packs.length });
+        G.enterZone(zi, 0, 'resume', 'boss');
+        await settle();
+        ph.bossEntry = W.compileGate(true);
+        G.debug.tpBoss();
+        await sleep(800);
+        await fight(4800);
+        ph.boss = W.compileGate(true);
+        G.debug.god(false);
+        return { on, ph };
+      });
+    } finally {
+      await ev(() => sessionStorage.removeItem('cinder-test-fakeext')).catch(() => {});
+      await page.reload({ timeout: 90000 });
+      await install();
+    }
+    const off = await ev(() => G.world.compileGate().on);
+    const crit = ['ent', 'tele', 'proj', 'loot'];
+    const bad = [];
+    for (const [k, g] of Object.entries(r.ph)) {
+      for (const c of crit) if (g.wait[c]) bad.push(k + ' ' + c + ' 等了 ' + g.wait[c] + ' 次');
+      if (g.maxMs > 250) bad.push(k + ' 区域外观连续跳过 ' + g.maxMs + ' ms');
+    }
+    assert(r.on && !off, '模拟扩展时编译闸应装上、关掉模拟后不装：' + JSON.stringify({ on: r.on, off }));
+    assert(r.ph.packs.n > 0, '应找到开放地图的怪群：' + JSON.stringify(r.ph.packs));
+    assert(bad.length === 0, bad.join('；') + '：' + JSON.stringify(r.ph));
+    return Object.entries(r.ph)
+      .map(([k, g]) => k + ' 跳过 ' + g.skip + '（' + g.skipObj + ' 个物体，最长 ' + g.maxRun + ' 帧 / ' + g.maxMs + ' ms，到顶 ' + g.capped + '）其他等 ' + (g.wait.other || 0))
+      .join('；');
+  });
+}
+
 // 职业速赢（class-quickwins，玩法评审 design-classes 的 Q1 / Q2 / Q4）。进来时没有职业；出去时把职业、技能栏、武器、施放状态都还原
 async function qwSteps() {
   const on = (c) => ev((c) => {
@@ -30844,6 +31121,87 @@ async function imbueSteps() {
     assert(r.tipOn !== false, '长按应弹出详情：' + JSON.stringify(r));
     return r.tip.slice(0, 40) + '…';
   }));
+}
+
+// 职业主角的外观（hunter-model）：没有职业的存档照旧是烬卫的 aihero；夜猎的存档（包已经在缓存里）进区画第一帧时就是夜猎的模型，
+// 不走「先烬卫、包到了再换」那条路；选职业页的预览 / 改选原地换；包坏了（这里让它返回一个什么都不定义的脚本）退回烬卫的 aihero，没有页面错误
+async function heroSteps() {
+  await step('职业外观（hunter-model）：没有职业是烬卫的 aihero；夜猎存档（包在缓存里）第一帧就是夜猎的模型、没走晚到的路；预览原地换来换去；按住 / 包坏了退回 aihero，不报错', async () => {
+    if (browser) await browser.close().catch(() => {});
+    ({ browser, page, errors } = await launch({ width: 1280, height: 800 }));
+    await install();
+    // 第一帧（第一次 requestAnimationFrame 回调）时主角是哪副骨架：每次导航前装上
+    await page.addInitScript(() => {
+      const raf = window.requestAnimationFrame;
+      let done = false;
+      window.requestAnimationFrame = function (cb) {
+        if (done) return raf.call(window, cb);
+        return raf.call(window, function (t) {
+          if (!done && window.G && G.world && G.world.heroInfo && G.player && G.player.ent) {
+            done = true;
+            window.__heroFirst = G.world.heroInfo();
+          }
+          return cb(t);
+        });
+      };
+    });
+    const ready = () => until(() => window.G && G.state && G.state.zone && G.player && G.player.ent && window.__heroFirst, null, 90000);
+    const v0 = await ev(() => Object.assign(G.world.heroInfo(), { kits: G.world.heroKits().join(), q: G.world.quality() }));
+    assert(v0.cls === 'guard' && v0.rigCls === 'guard' && /^aihero_(hi|lo)$/.test(v0.model) && v0.pack === null && v0.swaps === 0 && v0.preloadMs === -1, '没有职业的存档应是烬卫的 aihero、不要职业包、没换过：' + JSON.stringify(v0));
+    assert(v0.kits === 'guard,hunt', '有外观的职业：' + v0.kits);
+    // 先把夜猎的包要一次（进 HTTP 缓存），再写一个夜猎的存档重载
+    const warm = await ev(() => G.world.heroNeed('hunt'));
+    assert(warm === true, '夜猎的模型包应能加载');
+    await ev(() => {
+      G.save.cls = 'hunt';
+      G.persist();
+      G.holdSave(true);
+    });
+    await page.reload({ timeout: 90000 });
+    await ready();
+    await install();
+    const f = await ev(() => ({ first: window.__heroFirst, now: G.world.heroInfo(), q: G.world.quality() }));
+    const lo = f.q === 'low' ? 'lo' : 'hi';
+    assert(f.first.rigCls === 'hunt' && f.first.model === 'aihero_hunt_' + lo && f.first.late === 0 && f.first.preloadOk === true && f.first.pack === 'hero-hunt-' + lo, '夜猎存档（包在缓存里）第一帧就应是夜猎的模型（' + f.q + ' 档用 _' + lo + '），不走晚到的路：' + JSON.stringify(f));
+    // 选职业页的预览：原地换成烬卫、再换回来；武器、残影、死亡替身跟着当前这副骨架
+    const sw = await ev(() => {
+      const W = G.world, P = G.player, e = P.ent, out = {};
+      W.setPlayerClass('guard');
+      out.guard = W.heroInfo();
+      out.same = P.ent === e;
+      W.setPlayerClass('hunt');
+      out.hunt = W.heroInfo();
+      W.setPlayerGear({ weapon: { slot: 'weapon', baseIdx: G.BASES.weapon.findIndex((b) => b.type === 'huntbow'), rarity: 2 } });
+      out.gear = e.gearVar;
+      W.afterimage(e, P.x + 1, P.z, 0x7ed67a, 0.8, 0.3);
+      G.debug.step(0.1);
+      W.setPlayerGear(G.save.equip);
+      // 按住夜猎的包（当作没加载成）：退回烬卫的 aihero；放开再换回来
+      W.heroHold('hunt', true);
+      W.setPlayerClass('hunt');
+      out.held = W.heroInfo();
+      W.heroHold('hunt', false);
+      W.setPlayerClass('hunt');
+      out.back = W.heroInfo();
+      return out;
+    });
+    assert(sw.same && sw.guard.rigCls === 'guard' && /^aihero_(hi|lo)$/.test(sw.guard.model) && sw.hunt.rigCls === 'hunt' && sw.hunt.model === 'aihero_hunt_' + lo, '预览应原地换外观（还是同一个实体）：' + JSON.stringify(sw));
+    assert(sw.gear === 'huntbow', '换完外观以后武器应照常换：' + sw.gear);
+    assert(sw.held.rigCls === 'guard' && sw.held.want === 'hunt' && sw.back.rigCls === 'hunt', '按住夜猎的包应退回烬卫的 aihero，放开后换回夜猎：' + JSON.stringify({ held: sw.held, back: sw.back }));
+    // 包坏了：脚本照常返回，但什么都没定义（素材层算加载失败）。夜猎存档用烬卫的 aihero 进区，没有页面错误
+    await page.route('**/js/assets/hero-hunt-*.js', (r) => r.fulfill({ status: 200, contentType: 'application/javascript', body: '/* blocked */' }));
+    await page.reload({ timeout: 90000 });
+    await ready();
+    await install();
+    const b = await ev(() => ({ first: window.__heroFirst, now: G.world.heroInfo(), cls: G.save.cls }));
+    await page.unroute('**/js/assets/hero-hunt-*.js');
+    assert(b.cls === 'hunt' && b.now.rigCls === 'guard' && /^aihero_(hi|lo)$/.test(b.now.model) && b.now.preloadOk === false && b.first.rigCls === 'guard', '包坏了应退回烬卫的 aihero 进区：' + JSON.stringify(b));
+    await ev(() => {
+      delete G.save.cls;
+      G.persist();
+    });
+    return '第一帧 ' + f.first.model + '（等包 ' + f.first.preloadMs + ' ms）；包坏了 ' + b.now.model;
+  });
 }
 
 const CLASS_BASE_BUILD = '2065634'; // 合进来的 main（职业之前）
@@ -33613,7 +33971,7 @@ async function titleSteps() {
     });
     assert(a.goal === '击败霜织者' && a.how === '首领 8 级', '应显示第 4 步：' + JSON.stringify(a));
     assert(a.al === 'block' && a.hint === 'none' && a.al2 === 'none', '按住 Alt 才展开详情：' + JSON.stringify(a));
-    assert(a.alt === '怪物 5 级 · 首领 8 级（你 ' + a.lv + ' 级）首次击败另得 2 点天赋打倒它们，把它们攒的火铸成你的兵器。', 'Alt 详情不对：' + a.alt);
+    assert(a.alt === '怪物 5 级 · 首领 8 级（你 ' + a.lv + ' 级）首次击败另得 2 点天赋轮回里再遇上它们，它们的火才铸得成兵器。', 'Alt 详情不对：' + a.alt);
     return '第 2 → 4 步，进区奖励 ' + qDiff(cur1, cur2);
   });
 
