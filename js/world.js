@@ -28573,6 +28573,15 @@
     // 远程武器：子弹 / 左轮的重弹 / 箭 / 冰弓的寒冰箭 / 喷枪的火团
     bullet: [0.045, 0.07], slug: [0.07, 0.1], arrow: [0.04, 0.16], emberarrow: [0.11, 0.24], flamelet: [0.2, 0.12],
   };
+  // vfx4（高画质）：四把弓的箭各有一套颜色（拖尾头 / 尾、箭头光团、命中火花）和箭的模型；拖尾比中、低画质宽三倍多，1080p 下中段 6–10 像素。
+  // 拖尾是加色混合：颜色只让主色那一个通道高（淡色叠在亮地面上会变成近白的一道）
+  const RIB_ARROW_HI = [0.14, 0.26];
+  const BOW_LOOK = {
+    huntbow: { part: 'arrowH', head: [0.12, 0.62, 0.16], tail: [0.02, 0.2, 0.05], glow: [0.14, 0.36, 0.16], hex: 0x6ad860 },
+    eagle: { part: 'arrowE', head: [0.72, 0.4, 0.05], tail: [0.3, 0.1, 0], glow: [0.4, 0.26, 0.06], hex: 0xf0b050 },
+    runebow: { part: 'arrowR', head: [0.38, 0.12, 0.78], tail: [0.12, 0.03, 0.32], glow: [0.28, 0.14, 0.46], hex: 0xa070ff },
+    emberbow: { part: 'arrowF', head: [0.05, 0.5, 0.82], tail: [0.01, 0.15, 0.42], glow: [0.07, 0.3, 0.6], hex: 0x4ad0f0 },
+  };
   // 外形别名：game.js 那边怎么起名都认得
   const PF_ALIAS = { tracer: 'bullet', round: 'bullet', gun: 'bullet', gatling: 'bullet', revolver: 'slug', bolt: 'slug', homing: 'arrow', harrow: 'arrow', earrow: 'arrow', bow: 'arrow', flame: 'flamelet', flamer: 'flamelet', fire: 'flamelet', emberbow: 'emberarrow' };
   const PF_HOSTILE = { glob: 1, shard: 1, spark: 1, firebolt: 1, horb: 1 };
@@ -28603,6 +28612,7 @@
     } else {
       u.tr = u.r; u.tg = u.g; u.tb = u.b; u.tinted = false;
     }
+    u.bow = !hostile && BOW_LOOK[o.rtype] ? o.rtype : null; // vfx4：哪把弓射的（箭的模型、拖尾颜色、命中颜色按弓分）
     u.age = 0;
     u.ph = rand(0, TAU);
     u.acc = 0;
@@ -28622,7 +28632,7 @@
     u.ox = 0; u.oz = 0; u.oy = 0;
     u.mz = null;
     u.fl = null;
-    const rd = RIB_DEF[kind];
+    const rd = qualId === 'high' && kind === 'arrow' && !hostile ? RIB_ARROW_HI : RIB_DEF[kind];
     u.rib = ribForKind(kind, u, rd);
     if (RANGED_PF[kind]) rangedOnSpawn(kind, u);
     else if (kind === 'nail') nailOnSpawn(u);
@@ -28642,7 +28652,8 @@
     else if (kind === 'spark') { r0 = 1; g0 = 0.95; b0 = 0.6; r1 = 0.55; g1 = 0.45; b1 = 0.1; }
     else if (kind === 'firebolt') { r0 = 1; g0 = 0.45; b0 = 0.12; r1 = 0.55; g1 = 0.05; b1 = 0.02; }
     else if (kind === 'bullet' || kind === 'slug') { r0 = 1; g0 = 0.9; b0 = 0.6; r1 = 0.8; g1 = 0.35; b1 = 0.08; }
-    else if (kind === 'arrow' && !u.hostile && qualId === 'high') { r0 = 0.42; g0 = 0.8; b0 = 0.46; r1 = 0.08; g1 = 0.32; b1 = 0.14; } // vfx4：追猎弓的箭尾迹是夜猎绿（原来按技能色往白混，一条近白的长线）
+    else if (kind === 'arrow' && !u.hostile && qualId === 'high') { const L = BOW_LOOK[u.bow] || BOW_LOOK.huntbow; [r0, g0, b0] = L.head; [r1, g1, b1] = L.tail; } // vfx4：追猎弓的箭尾迹是夜猎绿（原来按技能色往白混，一条近白的长线）
+    else if (kind === 'emberarrow' && qualId === 'high') { [r0, g0, b0] = BOW_LOOK.emberbow.head; [r1, g1, b1] = BOW_LOOK.emberbow.tail; }
     else if (kind === 'emberarrow') { r0 = 0.42; g0 = 0.76; b0 = 1; r1 = 0.04; g1 = 0.22; b1 = 0.65; }
     else if (kind === 'flamelet') { r0 = 1; g0 = 0.6; b0 = 0.22; r1 = 0.6; g1 = 0.08; b1 = 0.02; }
     else if (u.hostile) { r0 = u.r * 0.6; g0 = u.g * 0.6; b0 = u.b * 0.6; r1 = 0.45; g1 = 0.04; b1 = 0.03; }
@@ -31412,6 +31423,20 @@
       [gBox(0.012, 0.1, 0.16), 0xf0e8d8, 0, 0, -0.6],
     ]);
     pfPart('arrow', arrowGeo, vc, 96, 0);
+    // vfx4（高画质）：脚本拼的箭，每把弓一种（箭杆 + 绑线 + 三片箭羽 + 箭尾槽 + 按弓换的箭头），各约 150–200 面；画的时候放大 1.35 倍
+    const fl = (c0, c1) => [0, 1, 2].map((i) => { const a = (i * TAU) / 3 + 0.5; return [gBox(0.006, 0.07, 0.2), i ? c0 : c1, Math.sin(a) * 0.042, Math.cos(a) * 0.042, -0.58, 0, 0, -a]; });
+    const shaft = (c, ring) => [
+      [gCyl(0.016, 0.016, 0.8, 8), c, 0, 0, -0.29, HALF_PI],
+      [gCyl(0.022, 0.018, 0.05, 6), 0x2a2420, 0, 0, -0.71, HALF_PI],
+      [gCyl(0.021, 0.021, 0.035, 8), ring, 0, 0, -0.46, HALF_PI],
+    ];
+    pfPart('arrowH', bake('fx/arrowHuntZ', [...shaft(0x7a5a36, 0x3e7a3a), ...fl(0x3e7a3a, 0x9ad070), // 追猎弓：宽叶箭头，绿羽
+      [gOct(0.075), 0x8a948a, 0, 0, 0.17, 0, 0, 0, 1, 0.22, 1.5], [gCyl(0.024, 0.018, 0.05, 8), 0x4a4e48, 0, 0, 0.1, HALF_PI]]), vc, 96, 0);
+    pfPart('arrowE', bake('fx/arrowEagleZ', [...shaft(0xb08e5a, 0x7a5a3a), ...fl(0xb0a48a, 0x6a4a2a), // 鹰眼弓：细长锥箭头，白羽带一片褐羽
+      [gCone(0.03, 0.24, 6), 0xb8b0a0, 0, 0, 0.22, HALF_PI], [gCyl(0.026, 0.02, 0.04, 8), 0xc89a48, 0, 0, 0.1, HALF_PI]]), vc, 96, 0);
+    pfPart('arrowR', bake('fx/arrowRuneZ', [...shaft(0x3a3048, 0x8a6ad8), ...fl(0x7a52c8, 0xc8aaff), // 符文弓：四棱晶石箭头，紫羽
+      [gOct(0.06), 0xa47aff, 0, 0, 0.18, 0, 0, Math.PI / 4, 1, 1, 1.9], [gCyl(0.028, 0.028, 0.025, 8), 0xc8aaff, 0, 0, 0.09, HALF_PI]]), vc, 96, 0);
+    pfPart('arrowF', bake('fx/arrowFrostZ', [...shaft(0x8aa8c0, 0x4ad0f0), ...fl(0xd8f0ff, 0x4ad0f0)]), vc, 96, 0); // 冰弓：箭头是冰棱（另画）
     // vf-vfx：曳光 / 光束里顺着弹道往前流的亮纹（条纹噪声）
     pfPart('beam', quad, G.vfx.sprite({ shape: 'map', map: laserTex(), flow: true, afx: true, blend: 'add', side: 'double' }), 200, 6, true);
     pfPart('casing', gCyl(0.014, 0.014, 0.048, 6), pfSolid, 64, 0);
@@ -31481,7 +31506,7 @@
     RF.projAt = wtime;
     const ent = pEnt();
     if (u.tinted) u.el = elemOf(u.tr, u.tg, u.tb);
-    else u.el = kind === 'arrow' ? elemOf(u.r, u.g, u.b) : null;
+    else u.el = kind === 'arrow' && !(qualId === 'high' && u.bow) ? elemOf(u.r, u.g, u.b) : null;
     if (!ent || u.hostile) return;
     // 枪口焰 / 弹壳 / 撒放的闪光在出手这一刻放（取随机数的次数和时机不能变，见 fx-random-neutral）：
     // 这时角色还是上一帧的姿势，先按它估一个出手点（加上玩家这一帧已经走开的那一段），第一次画到这颗弹丸时再挪到准确的出手点（pfDraw）
@@ -31686,7 +31711,7 @@
     };
   }
   function rangedClear() {
-    RF.muz.length = RF.puffs.length = RF.fires.length = RF.shells.length = RF.tracers.length = 0;
+    RF.muz.length = RF.puffs.length = RF.fires.length = RF.shells.length = RF.tracers.length = STUCK.length = 0;
     jS.fill(0);
     JET.live = 0;
     JET.acc = 0;
@@ -31747,6 +31772,13 @@
   // tint（可选）：[r, g, b] 乘在箭身的顶点色上（冰弓的寒冰箭是霜钢箭杆、淡蓝箭羽）
   function arrowBody(u, p, k, tint) {
     _pq.setFromAxisAngle(UP, Math.atan2(u.dx, u.dz));
+    if (v4Hi && !u.hostile) {
+      // vfx4：脚本拼的箭（按弓分）、放大 1.35 倍，颜色烘在顶点里，不再按技能色染
+      const part = u.vfx === 'emberarrow' ? 'arrowF' : (BOW_LOOK[u.bow] || BOW_LOOK.huntbow).part;
+      mPose(p.x, p.y, p.z, _pq, k * 1.35, k * 1.35, k * 1.35);
+      pfPut(part, 1, 1, 1);
+      return;
+    }
     mPose(p.x, p.y, p.z, _pq, k, k, k);
     if (tint) pfPut('arrow', tint[0], tint[1], tint[2]);
     else pfPut('arrow', 1, 1, 1);
@@ -31772,9 +31804,10 @@
         spawnP(hx, p.y, hz, rand(-0.4, 0.4), rand(-0.1, 0.6), rand(-0.4, 0.4), rand(0.18, 0.32), 0.1, e[0], e[1], e[2], u.el === 'cold' ? 0.6 : -0.6, 2);
       }
     } else if (v4Hi) {
-      // vfx4：箭头的光团换成夜猎绿（不叠在原来的灰白光上，免得成一颗近白的球；尾迹在 ribForKind 里换成绿色）
-      mBill(hx, p.y, hz, 0.4);
-      pfPut('glow', 0.14, 0.36, 0.16);
+      // vfx4：箭头的光团按弓换颜色（不叠在原来的灰白光上，免得成一颗近白的球；尾迹在 ribForKind 里同色）
+      const L = BOW_LOOK[u.bow] || BOW_LOOK.huntbow;
+      mBill(hx + u.dx * 0.1, p.y, hz + u.dz * 0.1, 0.5);
+      pfPut('glow', L.glow[0], L.glow[1], L.glow[2]);
     } else {
       mBill(hx, p.y, hz, 0.35);
       pfPut('glow', 0.5, 0.48, 0.4);
@@ -31829,6 +31862,7 @@
         return true;
       }
       if (vk === 'emberarrow') {
+        if (qualId === 'high' && !u.hostile) arrowHitV4(u, x, y, z, how);
         const r = how === 'blast' ? R || 1.4 : 0.9;
         // 冰屑四溅 + 一圈冷蓝的霜环；只有少数几粒是亮白的冰闪，泛光之后整体仍是冰蓝
         W.ring(x, z, r, 0x2f8ee8, 0.22);
@@ -31839,6 +31873,7 @@
         }
         return true;
       }
+      if (qualId === 'high' && !u.hostile) arrowHitV4(u, x, y, z, how);
       // 箭：木屑 + 元素的小爆
       const e = u.el && EL_HEX[u.el];
       for (let i = 0; i < 5; i++) {
@@ -31852,10 +31887,42 @@
         }
         _c.setRGB(e[0], e[1], e[2]);
         flare(x, y, z, _c.getHex(), 0.8, 0.08);
-      } else flare(x, y, z, 0xfff0d0, 0.45, 0.05);
+      } else if (!(qualId === 'high' && u.bow)) flare(x, y, z, 0xfff0d0, 0.45, 0.05); // vfx4：高画质的弓箭命中用弓色的光团（arrowHitV4），不再闪近白
       if (how === 'wall') W.decal(0, x - u.dx * 0.2, z - u.dz * 0.2, 0.3, Math.atan2(u.dx, u.dz), 0xfff0d0, 0.3, 0.07);
       return true;
     };
+  }
+  // vfx4（高画质）：箭命中——弓色的一束火花（顺着箭飞来的方向往回溅，算进命中碎光的每帧上限）、一团有边界的弓色光、
+  // 地上一道顺着箭路的弓色余光（1 秒暗下去）；撞墙的箭插在墙上 1 秒（最后 0.25 秒缩没）
+  const STUCK = [], X_AXIS = new T.Vector3(1, 0, 0);
+  function arrowHitV4(u, x, y, z, how) {
+    const L = u.vfx === 'emberarrow' ? BOW_LOOK.emberbow : BOW_LOOK[u.bow] || BOW_LOOK.huntbow, ang = Math.atan2(u.dx, u.dz);
+    if (PF.vShape && impSparkN < IMP_SPARK_HI) {
+      _c.set(L.hex).multiplyScalar(0.45);
+      vsBrush(VSH.bar, 0, 0, L.hex, _c.getHex(), 0.35, 0.4, 0.45, 0.8);
+      for (let i = 0; i < 6; i++) {
+        const a = ang + Math.PI + vr(-0.9, 0.9), v = vr(4, 7);
+        vsEmit(x, y, z, Math.sin(a) * v, vr(0.5, 2.5), Math.cos(a) * v, vr(0.12, 0.2), 0.035, vr(0.18, 0.28), 0, 0, 10, 3);
+      }
+      impSparkN += 6;
+    }
+    v4Bloom(x, y, z, 0.55, L.hex, 0.9, 0.12);
+    v4Bed(x - u.dx * 0.35, z - u.dz * 0.35, 0.8, 0.08, ang, L.hex, 0.45, 1.0);
+    if (how === 'wall' && u.vfx === 'arrow') {
+      if (STUCK.length >= 16) STUCK.shift();
+      STUCK.push({ x: x - u.dx * 0.3, y, z: z - u.dz * 0.3, ang, t: 0, part: L.part });
+    }
+  }
+  function stuckDraw(dt) {
+    for (let i = STUCK.length - 1; i >= 0; i--) {
+      const s = STUCK[i];
+      s.t += dt;
+      if (s.t >= 1 || !v4Hi) { STUCK.splice(i, 1); continue; }
+      const k = 1.35 * Math.min(1, (1 - s.t) / 0.25);
+      _pq.setFromAxisAngle(UP, s.ang).multiply(_pq2.setFromAxisAngle(X_AXIS, 0.12));
+      mPose(s.x, s.y, s.z, _pq, k, k, k);
+      pfPut(s.part, 1, 1, 1);
+    }
   }
 
   // ----- 每帧：自动驱动 + 画出来（在 updateProjFx 的 pfBegin / pfEnd 之间） -----
@@ -32116,6 +32183,7 @@
         sprayShot(ent);
       }
     } else RF.spray = 0;
+    if (STUCK.length) stuckDraw(dt); // vfx4：插在墙上的箭
     // --- 枪口焰 ---
     for (let i = RF.muz.length - 1; i >= 0; i--) {
       const m = RF.muz[i];
