@@ -30,8 +30,9 @@
     b: { h: 320, pal: 1, dith: 0.6, ol: 1, dark: 1, fog: 0.75, con: 1.05, sat: 1.0, tel: 1, step: 0, dir: 0 },
     // C：低分辨率 + 描边、高对比（暗，不量化）
     c: { h: 400, pal: 0, dith: 0, ol: 2, dark: 1, fog: 0.55, con: 1.18, sat: 1.1, tel: 1, step: 0, dir: 0 },
+    // 抖动 0.15（px-stable，原来 0.3）：透视镜头下只有焦平面贴着像素网格，更近 / 更远的地面每帧相对网格漂零点几格，抖动越强颜色来回跳得越多；0.15 渐变照样是抖动过渡，走动闪烁少四成
     // D：折中（?proto=1 用这一套）：360 高、调色板（轻抖动）、角色描边 + 场景深度边、暗色光照、视野暗角、预警圈不量化、动画 12 帧 / 秒、朝向 8 方向
-    d: { h: 360, pal: 1, dith: 0.3, ol: 2, dark: 1, fog: 0.65, con: 1.1, sat: 1.05, tel: 1, step: 12, dir: 8 },
+    d: { h: 360, pal: 1, dith: 0.15, ol: 2, dark: 1, fog: 0.65, con: 1.1, sat: 1.05, tel: 1, step: 12, dir: 8 },
   };
   let pid = (qs.get('px') || 'd').toLowerCase(); // 网址没给 px= 时（?proto=1、设置里的「像素画面」）用 d；px=1 = a
   if (!PRESET[pid]) pid = 'a';
