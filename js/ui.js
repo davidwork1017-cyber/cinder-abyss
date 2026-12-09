@@ -5000,14 +5000,21 @@
   // ============================================================
   const RENDER = { inv: renderInv, stash: renderStash, char: renderChar, skills: renderSkills, tree: renderTree, map: renderMap, help: renderHelp, trader: renderTrader }; // trader：异兆「拾烬客」，不在页签里
 
+  let openFresh = false, shutScroll = null; // 面板刚打开 / 关面板时记下的各列表滚动位置（pc-hitch，见 render）
+  function scrollsNow() {
+    const o = {};
+    el.body.querySelectorAll('[data-scroll]').forEach((n) => {
+      o[n.dataset.scroll] = n.scrollTop;
+    });
+    return o;
+  }
   function render() {
     if (!ui.isOpen) return;
     vdCache.clear(); // 装备 / 构筑可能刚变过，换装评估重新算
-    // 重建 DOM 会丢滚动位置，先记下来
-    const scrolls = {};
-    el.body.querySelectorAll('[data-scroll]').forEach((n) => {
-      scrolls[n.dataset.scroll] = n.scrollTop;
-    });
+    // 重建 DOM 会丢滚动位置，先记下来。刚打开时用关面板那一刻记下的（pc-hitch）：关着的时候面板不重画，DOM 和滚动位置都没变，
+    // 而这时去读 scrollTop 要先把上次的旧内容整个排一遍版（HUD 按钮开天赋 / 地图 / 帮助时多一次 5–20 ms 的强制排版）
+    const scrolls = openFresh && shutScroll ? shutScroll : scrollsNow();
+    openFresh = false;
     RENDER[ui.tab]();
     // 写回 scrollTop 会让新元素各触发一次 scroll 事件；记下写回的值，
     // 监听那边据此认出「这是恢复位置，不是玩家在滚」，不去收起选择器
@@ -5028,7 +5035,7 @@
     placeCard();
     placePop();
     renderConfirm();
-    retip();
+    retipSoon();
     hud.costT = -1e9; // 构筑可能变了，HUD 下一帧重新算消耗与天赋点
   }
 
@@ -5410,6 +5417,16 @@
     ui.groundLoot = null;
     ui.groundSig = '';
     el.tip.classList.remove('on');
+  }
+  // render() 之后的那一次放到下一帧（pc-hitch）：elementFromPoint 要先排版，在重画的同一个任务里调，等于把刚写进去的整个面板强制排版一次
+  // （HUD 按钮开面板时每次 10–30 ms，卡在点击的处理里）；下一帧浏览器已经排好版，几乎不花时间。同一帧里重画几次只找一次
+  let retipQ = 0;
+  function retipSoon() {
+    if (retipQ) return;
+    retipQ = requestAnimationFrame(() => {
+      retipQ = 0;
+      retip();
+    });
   }
   // 重渲染之后，鼠标下面的元素换了一批：按鼠标位置重新决定提示
   function retip() {
@@ -7082,6 +7099,7 @@
     if (tab !== 'map') wmBgFree();
     ui.tab = tab;
     ui.isOpen = true;
+    if (!wasOpen) openFresh = true; // 这次 render 用关面板时记下的滚动位置
     el.panel.classList.add('on');
     document.body.classList.add('panel-open');
     hideTip();
@@ -7102,6 +7120,7 @@
     ui.pop = null;
     ui.zcard = null;
     disarmReset();
+    shutScroll = scrollsNow(); // 关之前记下各列表的滚动位置；下次打开时 render 用它（关着的时候面板不重画，位置不会变）
     el.panel.classList.remove('on');
     el.confirm.classList.remove('on');
     document.body.classList.remove('panel-open');
