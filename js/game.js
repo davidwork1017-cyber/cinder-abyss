@@ -12652,7 +12652,9 @@
     if (e.isBoss) {
       // 装备：保底 1 件稀有 + G.LOOT.boss.n 件至少魔法（loot-trim）
       const LB = G.LOOT.boss;
-      G.spawnLoot('item', G.rollItem(ilvl, 2), x, z);
+      // prog-curve：有职业的角色第一次打倒区域首领——保底的那件稀有换成本职业的武器（首领物品等级）
+      const first = firstBossKill(e);
+      G.spawnLoot('item', first ? G.rollItem(ilvl, 2, 'weapon', classWeaponBase()) : G.rollItem(ilvl, 2), x, z);
       for (let i = 0, n = sealCount(LB.n); i < n; i++) G.spawnLoot('item', G.rollItem(ilvl, Math.max(1, G.rollRarity(rm * LB.rar))), x, z);
       for (let i = 0, n = sealCount(4); i < n; i++) G.spawnLoot('cur', G.rollCurrency(), x, z);
       // 首领第一次倒下：另外保底升华石、乱流石各一颗
@@ -12690,6 +12692,16 @@
     if (Math.random() < BLANK_DROP.mob * kGem) G.spawnLoot('blank', blankData(), x, z);
   };
 
+  // prog-curve：首领第一次倒下（有职业、区域首领、不是残影 / 巅峰首领）。没有职业的存档一切照旧（随机数次数不变）
+  function firstBossKill(e) {
+    return !!(e.bossKind && !e.echo && !e.pin && !G.save.bossKills[e.bossKind] && G.clsDef() && G.UNIQUE_BY_BOSS[e.bossKind]);
+  }
+  // 本职业能随机掉的武器基底（按掉落权重抽一个）
+  function classWeaponBase() {
+    const cls = G.save.cls, ws = G.BASES.weapon;
+    const own = ws.filter((b) => G.WTYPE_CLS[b.type] === cls && G.baseDropW(b, cls) > 0);
+    return ws.indexOf(G.weighted(own, (b) => G.baseDropW(b, cls)));
+  }
   // 烬铸武器：五个首领都会掉（层级 1 起），各掉各的那一把；连续 pity 次没掉，下一次必掉（计数存档，掉了清零）
   function uniqueDrop(e, ilvl) {
     const kind = e.bossKind;

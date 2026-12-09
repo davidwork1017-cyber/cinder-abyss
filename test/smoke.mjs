@@ -14151,11 +14151,11 @@ async function mainBody() {
   const BOSS_FP = {
     // fx-rng 重定：特效的随机数从 Math.random 分出去以后（画面随机数 G.vr），模拟这一路只剩 112 次。原来 main 691ef67（程序化外观）上量的是 12254fc1 / 24478 次
     golem: { hash: '4fc99b3d', calls: 112, secs: '9e1090d0,a448b82d,d32dc0c0,cd636106,d1d75655,66e79a53,47bda2f4,c30ac709,617cb6b2,36a0a0ec,5a7ca4f7,f574dfb2,2095a119,b3f4a835,cdbea357'.split(',') },
-    lord: { hash: '6bcd5507', calls: 114, secs: '24815422,e21feb3a,ebe73ddb,5d25957d,b63a99b0,8e38a8e6,7dba3ec4,c48bbb94,b7d35d0a,a5d6ea59,63f52b72,e7eac088,98c19b85,e738b0a0,4d2180d1'.split(',') }, // main 25e390e（fx-rng 之后，程序化外观）上量的；fx-rng 之前 main a2831c3 上是 5ed52b42 / 30070 次
-    behemoth: { hash: 'f5f43ce4', calls: 123, secs: 'e18ee022,7352cd8d,5b43567a,a2cce81a,1519cee2,75635a63,c5bd0ee2,e0e76dc3,feb8fd4d,1cb6dd7f,f4ae329e,716bf23b,87f57802,31f02c47,44888a78'.split(',') }, // main 25e390e（程序化外观）上量的
-    weaver: { hash: '841c9cd7', calls: 331, secs: 'f42838b4,e60faab2,2f2c6293,574e6e9e,13ce08aa,d3a3bd95,9508cbcd,96cb729d,fe0ac306,d7d6bcd5,dc9682fe,98860b59,63a608f5,21f25570,ec6f1939'.split(',') }, // region-roster 重录：首领召唤改从首领自己那一区的名册挑（G.bossRoster），指纹在启动区（灰烬荒原）里打，霜织者召来的从灰烬的怪换成霜骨的溺骨者 / 喷吐者 / 冰壳蟾（前 3 秒相同，第 3 秒第一次召唤起分叉）；在霜骨沼泽里打的真实首领战本来就从霜骨的名册挑，不变。之前 c7f6f87e / 242（map-big 5dcb589 重录，再之前 1109c818 / 238）
+    lord: { hash: '8de05120', calls: 206, secs: '24815422,dbc510da,66317492,e4831930,19f3d83a,0c858683,29cafa81,21fe5a9f,7fefd875,c26a0684,d8ae24ea,c8f1cded,1a98702f,2a4374ba,dc12c663'.split(',') }, // prog-curve 重定：层级 0 的招式微调（扇形两轮、空隙更宽、螺旋 16 发、落点 5 个、砸地蓄力 1.35 秒、伤害 × 0.7），出招更密，取随机数 114 → 206 次。之前 6bcd5507 / 114 次；main 25e390e（fx-rng 之后，程序化外观）上量的；fx-rng 之前 main a2831c3 上是 5ed52b42 / 30070 次
+    behemoth: { hash: '75fcdcfb', calls: 123, secs: 'e18ee022,7352cd8d,5b43567a,a2cce81a,1519cee2,a56923c2,c5bd0ee2,e0e76dc3,feb8fd4d,1cb6dd7f,f4ae329e,716bf23b,87f57802,31f02c47,44888a78'.split(',') }, // prog-curve 重定：层级 0 伤害 × 0.7。之前 f5f43ce4 / 123 次；main 25e390e（程序化外观）上量的
+    weaver: { hash: '26146a4b', calls: 331, secs: 'cab2ac29,af18d545,17d1a7cf,d09b9e86,4d863d1b,4994ce98,6dbed34d,0fa5716c,791cefa7,22e46ee3,e4842f7c,2106d3c2,47a6c489,8d9ff322,638f1798'.split(',') }, // prog-curve 重定：层级 0 生命 × 1.2、第一颗冰坠更重。之前 841c9cd7 / 331 次；region-roster 重录：首领召唤改从首领自己那一区的名册挑（G.bossRoster），指纹在启动区（灰烬荒原）里打，霜织者召来的从灰烬的怪换成霜骨的溺骨者 / 喷吐者 / 冰壳蟾（前 3 秒相同，第 3 秒第一次召唤起分叉）；在霜骨沼泽里打的真实首领战本来就从霜骨的名册挑，不变。之前 c7f6f87e / 242（map-big 5dcb589 重录，再之前 1109c818 / 238）
     snuffer: { hash: '269b651b', calls: 132, secs: '320133f1,92477020,07f0ab2d,06c27abb,b0877336,f3698880,32c5cd91,8d29fd4b,660eb131,ed0b60af,db361c7a,103d7436,d1d2de83,ae2fe5c4,3d5167b0'.split(',') }, // main 78b6d09（程序化外观）上量的
-    warden: { hash: '1149e1ef', calls: 124, secs: '9931cac1,1038154c,3f0a6ad0,ab2d858e,b816b37d,b73dfd9f,9cd78f4f,a396ad03,fa5fa5af,dd2bb8be,4fe5ad95,61b11e2a,d60c2ecd,8487480b,4c9a2b14'.split(',') }, // main 37701d1（程序化外观）上量的
+    warden: { hash: '1e8a693e', calls: 124, secs: '9718e9fb,e4e70ecd,5f5269fb,be32b128,f1a76b0b,88e6cd3e,f083ea31,139412ce,60975283,9da6d445,176c64de,10c48f0c,d3ed8588,e538352b,bb13f136'.split(',') }, // prog-curve 重定：层级 0 生命 × 1.2。之前 1149e1ef / 124 次；main 37701d1（程序化外观）上量的
   };
   // tiers（boss-lord 起）：再按另一档画质打一遍，指纹也要一样（fx-rng 的「高 = 低」规则用在首领战上）
   const bossFpStep = (kind, CN, tiers) => step('首领指纹：' + CN + '固定种子打 15 秒，局面和取随机数次数和换模型之前逐位相同；首领包打到一半才到，也只在招式之间换模型、指纹不变' + (tiers ? '；换一档画质打出来也一样' : ''), async () => {
@@ -15511,6 +15511,105 @@ async function mainBody() {
     assert(r.toast && r.toast.on && /烬断/.test(r.toast.text), '应弹出屏幕中央的大字提示：' + JSON.stringify(r.toast));
     return '保底序列 ' + r.seq + ' · 名牌 ' + r.full.label;
   });
+
+  await step('首杀（prog-curve）：有职业的角色第一次打倒区域首领——保底稀有换成本职业武器（首领物品等级），不多掉烬铸；再打、没有职业的存档照旧', async () => {
+    const r = await ev(() => {
+      const S = G.state, sv = G.save, P = G.player;
+      const keep = { cls: sv.cls, kills: Object.assign({}, sv.bossKills), tier: S.tier, pity: Object.assign({}, sv.uniq.pity) };
+      const rqBoss = G.RELIC_DROP && G.RELIC_DROP.src.boss;
+      if (G.RELIC_DROP) G.RELIC_DROP.src.boss = false; // 只看烬铸和装备：渊契的来源先关掉
+      const wcls = (it) => G.WTYPE_CLS[G.wTypeOfItem(it)];
+      const drop = (kind, level) => {
+        T.clearLoot();
+        G.dropLoot({ isBoss: true, bossKind: kind, level, x: P.x, z: P.z - 3 });
+        const items = S.loot.filter((l) => l.kind === 'item').map((l) => l.data);
+        return { rares: items.filter((it) => it.rarity === 2), uq: items.filter((it) => it.rarity === 3) };
+      };
+      const out = { cls: {}, wtypes: {} };
+      try {
+        S.tier = 0;
+        for (const cls of G.CLASS_IDS) {
+          sv.cls = cls;
+          const o = (out.cls[cls] = {}), seen = (out.wtypes[cls] = {});
+          for (const kind of G.ZONES.map((z) => z.boss)) {
+            o[kind] = { w: 0, nU: 0 };
+            for (let n = 0; n < 6; n++) {
+              delete sv.bossKills[kind];
+              sv.uniq.pity = {};
+              const d = drop(kind, 9);
+              const w = d.rares.find((it) => it.slot === 'weapon' && wcls(it) === cls && it.ilvl === 9);
+              if (w) { o[kind].w++; seen[G.wTypeOfItem(w)] = 1; }
+              o[kind].nU += d.uq.length;
+              if (Object.keys(sv.uniq.pity).length) o[kind].pity = sv.uniq.pity;
+            }
+            sv.bossKills[kind] = true; // 再打：保底稀有不再限定武器（不查），也不掉烬铸
+            o[kind].again = drop(kind, 9).uq.length;
+          }
+        }
+        delete sv.cls; // 没有职业：照旧一件稀有，不掉烬铸
+        delete sv.bossKills.golem;
+        const d = drop('golem', 9);
+        out.noCls = { rares: d.rares.length, uq: d.uq.length };
+      } finally {
+        T.clearLoot();
+        if (keep.cls === undefined) delete sv.cls;
+        else sv.cls = keep.cls;
+        sv.bossKills = keep.kills;
+        sv.uniq.pity = keep.pity;
+        S.tier = keep.tier;
+        if (G.RELIC_DROP) G.RELIC_DROP.src.boss = rqBoss;
+      }
+      return out;
+    });
+    const bad = [];
+    for (const cls in r.cls) for (const kind in r.cls[cls]) {
+      const o = r.cls[cls][kind];
+      if (o.w !== 6 || o.nU || o.pity || o.again) bad.push(cls + '/' + kind + ' ' + JSON.stringify(o));
+    }
+    assert(!bad.length, '首杀掉落不对（每次都该有本职业稀有武器、首领物品等级，不掉烬铸、不动保底）：' + bad.join('；'));
+    assert(r.noCls.rares >= 1 && r.noCls.uq === 0, '没有职业的存档首杀照旧：' + JSON.stringify(r.noCls));
+    return '本职业武器类型 ' + Object.keys(r.wtypes).map((c) => c + '：' + Object.keys(r.wtypes[c]).join('/')).join('，');
+  });
+
+  await step('升级提示（prog-curve）：背包里有比身上那件高 2 级以上的普通 / 魔法装备、又有点金石 / 冠冕石时才挑它（差得最多的那件）；差 1 级、没有通货都不算', lvlFree(async () => {
+    const r = await ev(() => {
+      const sv = G.save;
+      const keep = { bag: sv.bag.slice(), equip: Object.assign({}, sv.equip), cur: Object.assign({}, sv.cur), cls: sv.cls };
+      const out = {};
+      try {
+        delete sv.cls;
+        sv.bag.length = 0;
+        sv.equip.helm = G.rollItem(5, 1, 'helm');
+        sv.equip.boots = G.rollItem(5, 2, 'boots');
+        for (const k in sv.cur) sv.cur[k] = 0;
+        const helmN = G.rollItem(9, 0, 'helm'), bootsM = G.rollItem(6, 1, 'boots'), helm1 = G.rollItem(6, 0, 'helm');
+        sv.bag.push(helm1, helmN, bootsM);
+        out.none = G.ui.upgradePick(); // 没有通货
+        sv.cur.alch = 1;
+        out.alch = G.ui.upgradePick(); // 头盔高 4 级（另一件只高 1 级）
+        sv.cur.alch = 0;
+        sv.cur.regal = 2;
+        out.regal = G.ui.upgradePick(); // 鞋子只高 1 级：不算
+        sv.bag.push(G.rollItem(8, 1, 'boots'));
+        out.regal2 = G.ui.upgradePick();
+        out.ids = { helmN: helmN.uid };
+        out.text = (G.ui.hintTexts().find((h) => h.id === 'upgrade') || {}).html || '';
+      } finally {
+        sv.bag.length = 0;
+        for (const it of keep.bag) sv.bag.push(it);
+        for (const k of Object.keys(sv.equip)) delete sv.equip[k];
+        Object.assign(sv.equip, keep.equip);
+        Object.assign(sv.cur, keep.cur);
+        if (keep.cls !== undefined) sv.cls = keep.cls;
+      }
+      return out;
+    });
+    assert(r.none === null, '没有通货时不该出：' + JSON.stringify(r.none));
+    assert(r.alch && r.alch.uid === r.ids.helmN && r.alch.cur === 'alch' && r.alch.d === 4, '点金石：应挑高 4 级的头盔：' + JSON.stringify(r));
+    assert(r.regal === null && r.regal2 && r.regal2.cur === 'regal' && r.regal2.d === 3, '冠冕石：只差 1 级不算，差 3 级的魔法鞋子才算：' + JSON.stringify(r));
+    assert(/背包里/.test(r.text) && /稀有/.test(r.text), '提示文字不对：' + r.text);
+    return r.text.replace(/<[^>]*>/g, '');
+  }));
 
   await step('残刃（烬断）：你的暴击留下可见的残刃层数，叠满 5 层引爆 MARK.mult 倍武器伤害（必定暴击、吃物理伤害提高），波及 MARK.r 米内的别的敌人（MARK.splash 倍），带残刃的敌人倒下时残刃飞到附近的敌人身上；引爆和召唤物 / 异常的命中不叠层；R 上换成烬铸技「千刃归烬」', lvlFree(async () => {
     const r = await ev(() => {
@@ -33915,7 +34014,7 @@ async function titleSteps() {
     });
     assert(a.goal === '击败霜织者' && a.how === '首领 8 级', '应显示第 4 步：' + JSON.stringify(a));
     assert(a.al === 'block' && a.hint === 'none' && a.al2 === 'none', '按住 Alt 才展开详情：' + JSON.stringify(a));
-    assert(a.alt === '怪物 5 级 · 首领 8 级（你 ' + a.lv + ' 级）首次击败另得 2 点天赋打倒它们，把它们攒的火铸成你的兵器。', 'Alt 详情不对：' + a.alt);
+    assert(a.alt === '怪物 5 级 · 首领 8 级（你 ' + a.lv + ' 级）首次击败另得 2 点天赋轮回里再遇上它们，它们的火才铸得成兵器。', 'Alt 详情不对：' + a.alt);
     return '第 2 → 4 步，进区奖励 ' + qDiff(cur1, cur2);
   });
 
