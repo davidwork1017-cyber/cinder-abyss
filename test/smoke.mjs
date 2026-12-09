@@ -1114,6 +1114,7 @@ const FUNC_BLOCKS = [
       await ultSteps(); // 职业被动 / 角色技（ult-slice）
       await langSteps(); // 界面语言（lang-en 第 1 列火车，docs/i18n.md）
       await gateSteps(); // 编译闸（pc-hitch）：模拟并行编译扩展，打一仗查跟玩法有关的 draw 从没等过、区域外观跳过有上限
+      await heroSteps(); // 职业主角的外观（hunter-model）：自己开浏览器，放在最后
     },
   },
 ];
@@ -31021,6 +31022,87 @@ async function imbueSteps() {
     assert(r.tipOn !== false, '长按应弹出详情：' + JSON.stringify(r));
     return r.tip.slice(0, 40) + '…';
   }));
+}
+
+// 职业主角的外观（hunter-model）：没有职业的存档照旧是烬卫的 aihero；夜猎的存档（包已经在缓存里）进区画第一帧时就是夜猎的模型，
+// 不走「先烬卫、包到了再换」那条路；选职业页的预览 / 改选原地换；包坏了（这里让它返回一个什么都不定义的脚本）退回烬卫的 aihero，没有页面错误
+async function heroSteps() {
+  await step('职业外观（hunter-model）：没有职业是烬卫的 aihero；夜猎存档（包在缓存里）第一帧就是夜猎的模型、没走晚到的路；预览原地换来换去；按住 / 包坏了退回 aihero，不报错', async () => {
+    if (browser) await browser.close().catch(() => {});
+    ({ browser, page, errors } = await launch({ width: 1280, height: 800 }));
+    await install();
+    // 第一帧（第一次 requestAnimationFrame 回调）时主角是哪副骨架：每次导航前装上
+    await page.addInitScript(() => {
+      const raf = window.requestAnimationFrame;
+      let done = false;
+      window.requestAnimationFrame = function (cb) {
+        if (done) return raf.call(window, cb);
+        return raf.call(window, function (t) {
+          if (!done && window.G && G.world && G.world.heroInfo && G.player && G.player.ent) {
+            done = true;
+            window.__heroFirst = G.world.heroInfo();
+          }
+          return cb(t);
+        });
+      };
+    });
+    const ready = () => until(() => window.G && G.state && G.state.zone && G.player && G.player.ent && window.__heroFirst, null, 90000);
+    const v0 = await ev(() => Object.assign(G.world.heroInfo(), { kits: G.world.heroKits().join(), q: G.world.quality() }));
+    assert(v0.cls === 'guard' && v0.rigCls === 'guard' && /^aihero_(hi|lo)$/.test(v0.model) && v0.pack === null && v0.swaps === 0 && v0.preloadMs === -1, '没有职业的存档应是烬卫的 aihero、不要职业包、没换过：' + JSON.stringify(v0));
+    assert(v0.kits === 'guard,hunt', '有外观的职业：' + v0.kits);
+    // 先把夜猎的包要一次（进 HTTP 缓存），再写一个夜猎的存档重载
+    const warm = await ev(() => G.world.heroNeed('hunt'));
+    assert(warm === true, '夜猎的模型包应能加载');
+    await ev(() => {
+      G.save.cls = 'hunt';
+      G.persist();
+      G.holdSave(true);
+    });
+    await page.reload({ timeout: 90000 });
+    await ready();
+    await install();
+    const f = await ev(() => ({ first: window.__heroFirst, now: G.world.heroInfo(), q: G.world.quality() }));
+    const lo = f.q === 'low' ? 'lo' : 'hi';
+    assert(f.first.rigCls === 'hunt' && f.first.model === 'aihero_hunt_' + lo && f.first.late === 0 && f.first.preloadOk === true && f.first.pack === 'hero-hunt-' + lo, '夜猎存档（包在缓存里）第一帧就应是夜猎的模型（' + f.q + ' 档用 _' + lo + '），不走晚到的路：' + JSON.stringify(f));
+    // 选职业页的预览：原地换成烬卫、再换回来；武器、残影、死亡替身跟着当前这副骨架
+    const sw = await ev(() => {
+      const W = G.world, P = G.player, e = P.ent, out = {};
+      W.setPlayerClass('guard');
+      out.guard = W.heroInfo();
+      out.same = P.ent === e;
+      W.setPlayerClass('hunt');
+      out.hunt = W.heroInfo();
+      W.setPlayerGear({ weapon: { slot: 'weapon', baseIdx: G.BASES.weapon.findIndex((b) => b.type === 'huntbow'), rarity: 2 } });
+      out.gear = e.gearVar;
+      W.afterimage(e, P.x + 1, P.z, 0x7ed67a, 0.8, 0.3);
+      G.debug.step(0.1);
+      W.setPlayerGear(G.save.equip);
+      // 按住夜猎的包（当作没加载成）：退回烬卫的 aihero；放开再换回来
+      W.heroHold('hunt', true);
+      W.setPlayerClass('hunt');
+      out.held = W.heroInfo();
+      W.heroHold('hunt', false);
+      W.setPlayerClass('hunt');
+      out.back = W.heroInfo();
+      return out;
+    });
+    assert(sw.same && sw.guard.rigCls === 'guard' && /^aihero_(hi|lo)$/.test(sw.guard.model) && sw.hunt.rigCls === 'hunt' && sw.hunt.model === 'aihero_hunt_' + lo, '预览应原地换外观（还是同一个实体）：' + JSON.stringify(sw));
+    assert(sw.gear === 'huntbow', '换完外观以后武器应照常换：' + sw.gear);
+    assert(sw.held.rigCls === 'guard' && sw.held.want === 'hunt' && sw.back.rigCls === 'hunt', '按住夜猎的包应退回烬卫的 aihero，放开后换回夜猎：' + JSON.stringify({ held: sw.held, back: sw.back }));
+    // 包坏了：脚本照常返回，但什么都没定义（素材层算加载失败）。夜猎存档用烬卫的 aihero 进区，没有页面错误
+    await page.route('**/js/assets/hero-hunt-*.js', (r) => r.fulfill({ status: 200, contentType: 'application/javascript', body: '/* blocked */' }));
+    await page.reload({ timeout: 90000 });
+    await ready();
+    await install();
+    const b = await ev(() => ({ first: window.__heroFirst, now: G.world.heroInfo(), cls: G.save.cls }));
+    await page.unroute('**/js/assets/hero-hunt-*.js');
+    assert(b.cls === 'hunt' && b.now.rigCls === 'guard' && /^aihero_(hi|lo)$/.test(b.now.model) && b.now.preloadOk === false && b.first.rigCls === 'guard', '包坏了应退回烬卫的 aihero 进区：' + JSON.stringify(b));
+    await ev(() => {
+      delete G.save.cls;
+      G.persist();
+    });
+    return '第一帧 ' + f.first.model + '（等包 ' + f.first.preloadMs + ' ms）；包坏了 ' + b.now.model;
+  });
 }
 
 const CLASS_BASE_BUILD = '2065634'; // 合进来的 main（职业之前）

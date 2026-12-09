@@ -7321,6 +7321,8 @@
   }
   function clsPreview(c) {
     if (!G.world || !G.world.setPlayerGear) return;
+    // hunter-model：预览时主角也换成这个职业的外观（有自己模型的职业；包没到先是烬卫的，到了再换）；c 为空 = 回到存档的职业
+    if (G.world.setPlayerClass) G.world.setPlayerClass(c || undefined);
     if (!c) return G.world.setPlayerGear(G.save.equip);
     const m = menu.cls && menu.cls.mode;
     const w = m === 'new' ? null : clsHeld(c);
@@ -7342,11 +7344,14 @@
     clsPreview(null);
   }
   // one：窄屏只显示选中的这一张（不是按钮，职业在上面那排标签里换）
+  // 选中的职业卡右边的半身像（hunter-model）：只给有自己主角外观的职业（tools/portrait/bake.mjs 用游戏里的模型拍的，assets/ui/portrait-<职业>.webp）
+  const CLS_PIC = { guard: 1, hunt: 1 };
   function clsCard(c, sel, rec, one) {
     const C = G.CLASSES[c], sk = G.SKILLS[C.start.skill];
     const cur = menu.cls.mode === 'repick' && c === G.save.cls;
     return (
       (one ? '<div class="cl-card on cl-one-card" style="--c:' + C.color + '">' : '<button type="button" tabindex="-1" class="cl-card' + (sel ? ' on' : '') + (cur ? ' cl-now' : '') + '" data-tact="cl-sel" data-cls="' + c + '" style="--c:' + C.color + '">') +
+      (CLS_PIC[c] ? '<img class="cl-pic" src="assets/ui/portrait-' + c + '.webp" alt="" draggable="false">' : '') +
       '<div class="cl-top"><b>' + C.name + '</b>' + C.tags.map((t) => '<i>' + t + '</i>').join('') + clsDiff(C.diff) + (rec ? G.T('<em>推荐</em>') : cur ? G.T('<em class="dim">现在</em>') : '') + '</div>' +
       '<div class="cl-play">' + C.play + '</div>' + // class-quickwins：怎么打（每张卡都显示）
       '<div class="cl-line">' + C.line + '</div>' +
@@ -7877,6 +7882,7 @@
     }
     closeClass();
     G.applyClass(cls, 'new');
+    if (G.world && G.world.setPlayerClass) G.world.setPlayerClass(); // 职业定了：外观换成它的
     startHere(k);
   }
   // 还没有存档的新角色就地开始（不重载）：k = 落在哪一栏（-1 = 当前栏）

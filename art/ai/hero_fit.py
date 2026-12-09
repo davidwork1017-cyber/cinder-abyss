@@ -561,6 +561,10 @@ def predeform(V, F, spec):
             t = np.clip((y - (pv[1] - hb)) / hb, 0, 1)
             t = t * t * (3 - 2 * t)
             m = (t > 0) & (np.abs(P[:, 0]) < sh.get('head_x', 0.2))
+            if sh.get('head_xband'):
+                # 头罩 / 兜帽下沿和斗篷连着：离中线到 head_x 之前的 head_xband 一段里缩放量渐变到 0（不写就是原来的硬边）
+                u = np.clip((sh['head_x'] - np.abs(P[:, 0])) / sh['head_xband'], 0, 1)
+                t = t * (u * u * (3 - 2 * u))
             k = 1 + (hs - 1) * t[m]
             P[m] = pv + (P[m] - pv) * k[:, None]
         ls = sh.get('leg_stretch')
