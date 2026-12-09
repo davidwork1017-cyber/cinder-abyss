@@ -94,6 +94,7 @@
   V.U = {
     uTime: { value: 0 },
     uLo: { value: 0 }, // 低画质 = 1（世界层的 setQuality 设）：大面积的特效在低画质下把噪声纹理收一点
+    uVfxHi: { value: 0 }, // vfx4：高画质 = 1（世界层的 setQuality 设）。只在高画质走的着色（形状批的受光 / 边缘光 / 渐变、光晕的噪声边、地面光）；中、低画质照旧
     tNoiseA: { value: V.tex.noiseA },
     tNoiseB: { value: V.tex.noiseB },
     tRamp: { value: V.tex.ramps },
@@ -114,7 +115,7 @@
   //   vfxErode(v, th, w)：噪声门限消融：x = 硬边不透明度（v 过 th），y = 门限上方宽 w 的一道亮边
   //   vfxSteps(a)：不透明度按卡通的三档跳（1 / 0.62 / 0.3）
   V.GLSL = [
-    'uniform float uTime; uniform float uLo; uniform sampler2D tNoiseA; uniform sampler2D tNoiseB; uniform sampler2D tRamp; uniform sampler2D tFlipA; uniform sampler2D tFlipB;',
+    'uniform float uTime; uniform float uLo; uniform float uVfxHi; uniform sampler2D tNoiseA; uniform sampler2D tNoiseB; uniform sampler2D tRamp; uniform sampler2D tFlipA; uniform sampler2D tFlipB;',
     'vec3 vfxNA(vec2 p){ return texture2D(tNoiseA, p).rgb; }',
     'vec3 vfxNB(vec2 p){ return texture2D(tNoiseB, p).rgb; }',
     'vec3 vfxRamp(float t, float row){ return texture2D(tRamp, vec2(clamp(t, 0.008, 0.992), (row + 0.5) / 8.0)).rgb; }',
@@ -273,6 +274,14 @@
     '  vec2 p = vUv * 2.0 - 1.0; float l = length(p);',
     '  if (l > 1.0) discard;',
     // 闪光不取贴图，先画完返回；霜痕只有外沿一圈，里面先丢掉（同一个实例的像素走同一支，贴图导数不受影响）
+    // vfx4 地面光（种类 4，只在高画质发）：贴地的一团加色暖光，像被火照亮；外沿按噪声起伏，中心比主色亮一点（不混白）
+    '  if (kind > 3.5) {',
+    '    float gn = vfxNA(vUv * 0.55 + seed * 3.7 + vec2(uTime * 0.04, 0.0)).r;',
+    '    float f = pow(clamp(1.0 - l * (0.88 + 0.3 * (gn - 0.5)), 0.0, 1.0), 1.8) * vFx.z;',
+    '    if (f < 0.004) discard;',
+    '    vec3 c = vCol * (1.0 + 0.4 * (1.0 - l) * (1.0 - l));',
+    '    gl_FragColor = vec4(linearToOutputTexel(vec4(c, 1.0)).rgb * f, 0.0); return;',
+    '  }',
     '  if (kind > 2.5) {',
     '    float f = (1.0 - l) * (1.0 - l) * (1.0 - k) * (1.0 - k) * vFx.z;',
     '    if (f < 0.004) discard;',
@@ -361,6 +370,8 @@
     // 光晕：glowTex 的径向渐变（0 → 1、0.25 → 0.55、0.6 → 0.14、1 → 0），加色
     '    float r = length(vUv - 0.5) * 2.0;',
     '    a = r < 0.25 ? mix(1.0, 0.55, r / 0.25) : (r < 0.6 ? mix(0.55, 0.14, (r - 0.25) / 0.35) : mix(0.14, 0.0, clamp((r - 0.6) / 0.4, 0.0, 1.0)));',
+    // vfx4 的伴随光晕（种子 ≥ 2，只在高画质发）：没有亮芯的一团软光，外沿按噪声起伏（不是正圆），慢慢翻涌
+    '    if (seed > 1.5) { float gn = vfxNA(vUv * 0.5 + (seed - 2.0) * 3.7 + vec2(0.0, -uTime * 0.25)).r; float rq = r * (0.82 + 0.4 * gn); a = pow(clamp(1.0 - rq, 0.0, 1.0), 1.7) * 0.8; }',
     '  } else if (kind < 3.5) {',
     '    vec3 ch = kind < 1.5 ? vec3(1.0, 0.0, 0.0) : (kind < 2.5 ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));',
     '    float s = vfxFlip(tFlipA, ch, k * 15.99, vUv);',
@@ -731,7 +742,7 @@
   V.shapeMat = function () {
     if (shMat) return shMat;
     shMat = new T.ShaderMaterial({
-      uniforms: { uShTex: { value: shTex } },
+      uniforms: { uShTex: { value: shTex }, uVfxHi: V.U.uVfxHi, uTime: V.U.uTime },
       defines: V.shapeSlots ? { VSH_SLOT: '' } : {},
       vertexShader: [
         'attribute vec4 aFx;',
@@ -740,9 +751,9 @@
         '#else',
         'attribute vec3 aSh;',
         '#endif',
-        'varying vec3 vCol; varying float vTone; varying vec2 vHD; varying float vFade; varying vec3 vLp;',
+        'varying vec3 vCol; varying float vTone; varying vec2 vHD; varying float vFade; varying vec3 vLp; varying vec3 vWp; varying float vSid;',
         'void main(){',
-        '  float sid = floor(aFx.w + 0.001); vFade = (aFx.w - sid) * 2.5;', // 形状号的小数部分 × 2.5 = 渐隐量（0 不隐，1 全隐）
+        '  float sid = floor(aFx.w + 0.001); vSid = sid; vFade = (aFx.w - sid) * 2.5;', // 形状号的小数部分 × 2.5 = 渐隐量（0 不隐，1 全隐）
         '#ifdef VSH_SLOT',
         // 槽位布局：这个实例的形状在纹理的第 2·sid 行（位置，w = 1 有效）和 2·sid + 1 行（色阶、收细半径）；超出这个形状顶点数的尾巴 w = 0
         '  vec4 q0 = texelFetch(uShTex, ivec2(gl_VertexID, int(sid) * 2), 0);',
@@ -764,22 +775,43 @@
         '#ifdef USE_INSTANCING',
         '  wp = instanceMatrix * wp;',
         '#endif',
-        '  gl_Position = projectionMatrix * viewMatrix * modelMatrix * wp;',
+        '  wp = modelMatrix * wp; vWp = wp.xyz;',
+        '  gl_Position = projectionMatrix * viewMatrix * wp;',
         '}',
       ].join('\n'),
       fragmentShader: [
-        'varying vec3 vCol; varying float vTone; varying vec2 vHD; varying float vFade; varying vec3 vLp;',
+        'uniform float uVfxHi; uniform float uTime;',
+        'varying vec3 vCol; varying float vTone; varying vec2 vHD; varying float vFade; varying vec3 vLp; varying vec3 vWp; varying float vSid;',
         'float vsH(vec3 p){ return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }',
         'float vsN(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);',
         '  return mix(mix(mix(vsH(i), vsH(i + vec3(1.0, 0.0, 0.0)), f.x), mix(vsH(i + vec3(0.0, 1.0, 0.0)), vsH(i + vec3(1.0, 1.0, 0.0)), f.x), f.y),',
         '             mix(mix(vsH(i + vec3(0.0, 0.0, 1.0)), vsH(i + vec3(1.0, 0.0, 1.0)), f.x), mix(vsH(i + vec3(0.0, 1.0, 1.0)), vsH(i + 1.0), f.x), f.y), f.z); }',
         'void main(){',
+        '  vec3 fn = vec3(0.0, 1.0, 0.0);',
+        '  if (uVfxHi > 0.5) fn = cross(dFdx(vWp), dFdy(vWp));', // 面法线（屏幕导数）：放在 discard 之前算；uVfxHi 是统一变量，分支对整批一致，导数照样有效。中、低画质不算
         // 渐隐：按形状本地坐标的噪声挖洞（洞跟着件走、越挖越大，像烧没 / 碎掉），仍是不透明、同一次 draw，不用排序
-        '  if (vFade > 0.0 && vsN(vLp * 3.2) * 0.75 + vsN(vLp * 8.0) * 0.25 < vFade * 1.1 - 0.05) discard;',
+        '  float fz = vFade > 0.0 ? vsN(vLp * 3.2) * 0.75 + vsN(vLp * 8.0) * 0.25 - (vFade * 1.1 - 0.05) : 1.0;',
+        '  if (fz < 0.0) discard;',
         '  vec3 c = vCol;',
         '  if (vTone > 0.75) c = mix(c, vec3(1.0, 0.96, 0.86), vHD.x);',
         '  else if (vTone < 0.25) c *= 1.0 - vHD.y;',
         '  else if (abs(vTone - 0.5) > 0.002) c *= 1.0 + (vTone - 0.5) * 1.6;', // ai3d-skills：AI 件的主色带逐面明暗（0.26–0.74）；原有形状都是 0.5，不变
+        // vfx4（只在高画质）：平的件（火舌 / 弯月 / 折线 / 环 / 风刃）按形状走渐变 + 慢慢翻涌的噪声明暗；
+        // 立体的件按面法线分受光面 / 背光面，剪影上一道主色的边缘光；熔岩面的自发光按世界坐标流动；挖洞渐隐的洞边亮一圈
+        '  if (uVfxHi > 0.5) {',
+        '    float sd = floor(vSid + 0.5);',
+        '    float fl = vsN(vLp * vec3(3.0, 2.2, 3.0) + vec3(0.0, -uTime * 2.4, 0.0));',
+        '    if (sd < 0.5) { float g = clamp(vLp.y, 0.0, 1.1); c *= mix(1.2, 0.6, g * g) * (0.84 + 0.3 * fl); }',
+        '    else if (sd < 1.5 || abs(sd - 5.0) < 0.5) c *= 0.88 + 0.26 * vsN(vec3(atan(vLp.x, vLp.y) * 5.0, length(vLp.xy) * 9.0, uTime * 2.0));',
+        '    else if (sd < 2.5) c *= 0.9 + 0.22 * fl;',
+        '    else if (abs(sd - 4.0) > 0.5) {',
+        '      vec3 n = normalize(fn); vec3 v = normalize(cameraPosition - vWp); float nv = dot(n, v); if (nv < 0.0) { n = -n; nv = -nv; }',
+        '      float lam = 0.5 + 0.5 * dot(n, vec3(-0.34, 0.84, 0.42));',
+        '      c = c * (0.66 + 0.56 * lam) + vCol * pow(1.0 - nv, 2.2) * 0.55;',
+        '      if (abs(sd - 19.0) < 0.5 || abs(sd - 21.0) < 0.5) c *= 0.76 + 0.52 * vsN(vWp * 2.2 + vec3(0.0, -uTime * 0.7, uTime * 0.4));',
+        '    }',
+        '    if (vFade > 0.0) c = mix(c, c * 1.6 + vCol * 0.12, 1.0 - smoothstep(0.0, 0.08, fz));',
+        '  }',
         '  gl_FragColor = linearToOutputTexel(vec4(c, 1.0));',
         '}',
       ].join('\n'),
