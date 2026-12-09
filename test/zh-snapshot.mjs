@@ -12,7 +12,7 @@ import path from 'node:path';
 import { execSync } from 'node:child_process';
 import { launch } from './harness.mjs';
 import { serve, ROOT } from './serve.mjs';
-import { pageInit, SCREENS, MORE_SCREENS, seedSave, readyFn, frames, settleAnims } from './i18n-screens.mjs';
+import { pageInit, SCREENS, MORE_SCREENS, seedSave, readyFn, frames, settleAnims, settleSelfTest } from './i18n-screens.mjs';
 
 const argv = process.argv.slice(2);
 const arg = (k, d) => (argv.includes(k) ? argv[argv.indexOf(k) + 1] : d);
@@ -59,6 +59,7 @@ async function snapAll(url, tag) {
   const { browser, page, errors } = await launch({ width: 1366, height: 768, title: true, seed: 'zh-snapshot', url });
   const res = {};
   try {
+    console.log('settleAnims 自检 ok（' + (await settleSelfTest(page.context())) + ' ms）');
     await page.addInitScript(pageInit);
     await page.waitForFunction(readyFn, null, { timeout: 120000 });
     await page.evaluate(seedSave);
