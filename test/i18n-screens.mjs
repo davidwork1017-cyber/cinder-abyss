@@ -289,8 +289,10 @@ export async function settleAnims(page, cap = 20000) {
 // settleAnims 的自检（zh-snapshot / i18n-leak 开头跑一次，空白页上约 0.4 秒）：#a 过渡 300 ms，#b 过渡 250 ms，
 // 等 #a 的时候 #b 在 100 ms 被 display:none 取消。旧写法轮到 #b 才读 finished，拿到永远不结束的 promise，挂死；
 // 现在要在上限内返回，而且 #a 要真放完（不能提前放行）。
-export async function settleSelfTest(context) {
-  const p = await context.newPage();
+// page：工具自己的页面，只用来找到浏览器；自检开一个新的浏览器上下文（harness 的页面在默认上下文里，那里不让再开页面），跑完关掉
+export async function settleSelfTest(page) {
+  const ctx = await page.context().browser().newContext();
+  const p = await ctx.newPage();
   try {
     await p.setContent('<style>i{display:block;opacity:0}i.on{opacity:1}#a.on{transition:opacity 300ms linear}#b.on{transition:opacity 250ms linear}</style><i id="a"></i><i id="b"></i>');
     await p.evaluate(() => new Promise((r) => {
@@ -312,6 +314,6 @@ export async function settleSelfTest(context) {
     if (r.ms < 280 || r.a !== '1' || r.b !== 'none' || r.left) throw new Error('settleAnims 自检不对：' + JSON.stringify(r));
     return Math.round(r.ms);
   } finally {
-    await p.close().catch(() => {});
+    await ctx.close().catch(() => {});
   }
 }

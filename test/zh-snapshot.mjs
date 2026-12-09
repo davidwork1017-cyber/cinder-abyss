@@ -59,7 +59,7 @@ async function snapAll(url, tag) {
   const { browser, page, errors } = await launch({ width: 1366, height: 768, title: true, seed: 'zh-snapshot', url });
   const res = {};
   try {
-    console.log('settleAnims 自检 ok（' + (await settleSelfTest(page.context())) + ' ms）');
+    console.log('settleAnims 自检 ok（' + (await settleSelfTest(page)) + ' ms）');
     await page.addInitScript(pageInit);
     await page.waitForFunction(readyFn, null, { timeout: 120000 });
     await page.evaluate(seedSave);

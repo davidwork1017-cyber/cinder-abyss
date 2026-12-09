@@ -266,7 +266,7 @@ for (const cfg of CONFIGS) {
     }
     page.on('response', (r) => { if (r.status() >= 400) errors.push('HTTP ' + r.status() + ' ' + r.url()); });
     try {
-      console.log(cfg.id + '：settleAnims 自检 ok（' + (await settleSelfTest(page.context())) + ' ms）');
+      console.log(cfg.id + '：settleAnims 自检 ok（' + (await settleSelfTest(page)) + ' ms）');
     } catch (e) {
       bad.push(cfg.id + '：' + String(e && e.message ? e.message : e).split('\n')[0].slice(0, 200));
     }
