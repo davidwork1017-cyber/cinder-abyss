@@ -224,7 +224,7 @@ export function checkArt() {
       if (ownTex) {
         const sz = bytes ? jpegSize(bytes) : null;
         if (!sz) bad(id, '反照率贴图应是 JPEG（' + (im.name || '?') + '）');
-        else if (Math.max(sz.w, sz.h) > alb.maxPx) bad(id, '反照率贴图 ' + sz.w + '×' + sz.h + '，边长上限 ' + alb.maxPx);
+        else if (Math.max(sz.w, sz.h) > (/_lo$/.test(id) && alb.lowMaxPx ? alb.lowMaxPx : alb.maxPx)) bad(id, '反照率贴图 ' + sz.w + '×' + sz.h + '，边长上限 ' + (/_lo$/.test(id) && alb.lowMaxPx ? alb.lowMaxPx : alb.maxPx) + (/_lo$/.test(id) ? '（低档减面版）' : ''));
         continue;
       }
       const ih = bytes ? crypto.createHash('sha256').update(bytes).digest('hex') : null;
@@ -316,6 +316,8 @@ export function checkArt() {
     }
   }
   checkAiHero(budgets, bad);
+  checkAiHeroClass(budgets, bad);
+  checkAiSplash(bad);
   checkAiEnemies(budgets, bad);
   checkAiMobs(budgets, bad);
   checkPieces(bad);
@@ -390,6 +392,14 @@ export function checkMiniBase(bad) {
 // 正则拆成几段拼出来，这份文件自己的源码就不会被它匹配到。
 const SL = '/';
 const HOME_RX = new RegExp('(' + SL + 'ho' + 'me' + SL + '[^' + SL + '\\s"\'`]+' + SL + '|' + SL + 'da' + 'ta00' + SL + ')');
+// 公司内部标识（lock-registry，2026-12-08）：内部 npm 镜像的主机名曾写进 package-lock.json 的 resolved。主机、域名、npm scope、正文里都不许出现。
+// 前面必须是 base64 字母表以外的字符（. - @ : 空白 引号 等）或文件开头，这样内联在 js/assets 里的 base64 模型、贴图不会碰巧撞上；
+// 整个公司名不管前面是什么都算。不分大小写。同样拆开拼，这份文件自己不会被匹配到。
+const CORP_RX = new RegExp('(?:^|[^A-Za-z0-9+' + SL + '])(by' + 'ted)|(by' + 'te' + 'dance)', 'i');
+export function corpHit(txt) {
+  const m = CORP_RX.exec(txt);
+  return m ? m.index + m[0].length - (m[1] || m[2]).length : -1; // 命中词本身的位置（不算前面那个分隔字符）
+}
 export function checkRepoPrivacy(bad) {
   let files;
   try {
@@ -409,7 +419,35 @@ export function checkRepoPrivacy(bad) {
     const txt = st.isSymbolicLink() ? fs.readlinkSync(abs) : st.isFile() ? fs.readFileSync(abs).toString('latin1') : '';
     const m = HOME_RX.exec(txt);
     if (m) bad(f, '含机器上的绝对路径（第 ' + m.index + ' 个字节起），仓库里不许写家目录路径');
+    const c = corpHit(txt);
+    if (c >= 0) bad(f, '含公司内部主机名 / 标识（第 ' + c + ' 个字节起），公开仓库里不许出现（npm 依赖的 resolved 用 https://registry.npmjs.org/）');
   }
+}
+
+// 角色技演出的立绘（AI 2D 插画，ult-slice）：assets/ai/splash_*/ 每个目录一张 WebP + provenance.json。sha256 / 字节数 / 尺寸和来源记录一致、
+// 不超过 300 KB、目录里不放概念图 / PNG / src；js/ult.js 的 G.CUTIN_ART 引用的文件都在
+function checkAiSplash(bad) {
+  const base = path.join(root, 'assets/ai');
+  for (const d of fs.readdirSync(base).filter((n) => n.startsWith('splash_'))) {
+    const dir = path.join(base, d), id = 'ai/' + d, pf = path.join(dir, 'provenance.json');
+    if (!fs.existsSync(pf)) { bad(id, '没有 provenance.json'); continue; }
+    const prov = JSON.parse(fs.readFileSync(pf, 'utf8'));
+    for (const n of fs.readdirSync(dir)) if (n !== 'provenance.json' && !/\.webp$/.test(n)) bad(id, '立绘目录只放 WebP 和来源记录：' + n);
+    const f = prov.file || {}, fp = path.join(dir, f.path || '');
+    if (!f.path || !fs.existsSync(fp)) { bad(id, '来源记录里的文件不在：' + f.path); continue; }
+    const buf = fs.readFileSync(fp);
+    if (crypto.createHash('sha256').update(buf).digest('hex') !== f.sha256 || buf.length !== f.bytes) bad(id, 'sha256 / 字节数和 provenance.json 不一致');
+    if (buf.length > 300 * 1024) bad(id, 'WebP ' + buf.length + ' 字节，超过 300 KB');
+    // VP8X 头：画布宽高（24 位，减 1）
+    if (buf.toString('ascii', 0, 4) !== 'RIFF' || buf.toString('ascii', 8, 12) !== 'WEBP' || buf.toString('ascii', 12, 16) !== 'VP8X') bad(id, '不是带透明通道的 WebP（VP8X）');
+    else {
+      const w = buf.readUIntLE(24, 3) + 1, h = buf.readUIntLE(27, 3) + 1;
+      if (!f.size || f.size[0] !== w || f.size[1] !== h) bad(id, '尺寸 ' + w + '×' + h + ' 和来源记录不一致');
+    }
+    for (const k of ['prompt_used', 'pipeline', 'licences', 'originality', 'resemblance_check']) if (!prov[k]) bad(id, '来源记录缺 ' + k);
+  }
+  const ult = fs.readFileSync(path.join(root, 'js/ult.js'), 'utf8');
+  for (const m of ult.matchAll(/'(assets\/ai\/splash_[^']+)'/g)) if (!fs.existsSync(path.join(root, m[1]))) bad('js/ult.js', 'G.CUTIN_ART 引用的文件不在：' + m[1]);
 }
 
 // AI 生成的主角（ai3d-hero）：assets/ai/hero/hero.glb（高 / 中）、hero_lo.glb（低）。和来源记录里的 sha256 一致；三角形在 hero 预算内，
@@ -439,19 +477,83 @@ function checkAiHero(budgets, bad) {
     const bs = s.bones.slice().sort().join(',');
     if (bones0 === null) bones0 = bs;
     else if (bs !== bones0) bad(id, '高 / 低两档的骨骼不是同一组');
-    for (const need of ['pelvis', 'spine_02', 'spine_03', 'neck_01', 'Head', 'upperarm_l', 'lowerarm_l', 'hand_l', 'middle_01_l', 'upperarm_r', 'lowerarm_r', 'hand_r', 'middle_01_r', 'thigh_l', 'calf_l', 'foot_l', 'thigh_r', 'calf_r', 'foot_r'])
-      if (s.bones.indexOf(need) < 0) bad(id, '缺骨骼 ' + need + '（world.js 的 playerAI 要用）');
-    for (const pr of g.json.meshes[0].primitives) {
-      const W = accessor(g, pr.attributes.WEIGHTS_0);
-      let over = 0, sum = 0;
-      for (const w of W) {
-        if (w.filter((x) => x > 0).length > 4) over++;
-        if (Math.abs(w.reduce((a, b) => a + b, 0) - 1) > 0.006) sum++;
-      }
-      if (over) bad(id, over + ' 个顶点超过 4 根骨骼');
-      if (sum) bad(id, sum + ' 个顶点权重和不是 1');
-      if (pr.attributes.COLOR_0 === undefined) bad(id, '没有 COLOR_0（一角一色）');
+    heroSkinChecks(id, g, s, bad);
+  }
+}
+// 主角模型共用的检查：world.js 的 playerAI 要用的骨骼都在、每个顶点 ≤ 4 根骨骼且权重和为 1、一角一色
+function heroSkinChecks(id, g, s, bad) {
+  for (const need of ['pelvis', 'spine_02', 'spine_03', 'neck_01', 'Head', 'upperarm_l', 'lowerarm_l', 'hand_l', 'middle_01_l', 'upperarm_r', 'lowerarm_r', 'hand_r', 'middle_01_r', 'thigh_l', 'calf_l', 'foot_l', 'thigh_r', 'calf_r', 'foot_r'])
+    if (s.bones.indexOf(need) < 0) bad(id, '缺骨骼 ' + need + '（world.js 的 playerAI 要用）');
+  for (const pr of g.json.meshes[0].primitives) {
+    const W = accessor(g, pr.attributes.WEIGHTS_0);
+    let over = 0, sum = 0;
+    for (const w of W) {
+      if (w.filter((x) => x > 0).length > 4) over++;
+      if (Math.abs(w.reduce((a, b) => a + b, 0) - 1) > 0.006) sum++;
     }
+    if (over) bad(id, over + ' 个顶点超过 4 根骨骼');
+    if (sum) bad(id, sum + ' 个顶点权重和不是 1');
+    if (pr.attributes.COLOR_0 === undefined) bad(id, '没有 COLOR_0（一角一色）');
+  }
+}
+
+// 职业主角的外观（hunter-model）：tools/asset-sources.json 里的 hero-<职业>-hi / -lo 包（按需加载，mobs 表里一个模型），文件在 assets/ai/hero-<职业>/。
+// sha256 和来源记录一致、包里就是这份文件、启动的 chars 包里没有它、hero 预算，而且每一档都不比烬卫（assets/ai/hero 的同一档）重、低档不比 Adventurer 重；
+// 骨骼集合和烬卫完全一样（world.js 的 playerAI 照用）；高 / 低两个包都在；来源记录里有该有的字段、没有机器路径
+const HERO_PACK_RE = /^hero-([a-z]+)-(hi|lo)$/;
+function checkAiHeroClass(budgets, bad) {
+  const src = JSON.parse(fs.readFileSync(path.join(root, 'tools/asset-sources.json'), 'utf8'));
+  const cat = budgets.categories.hero, charsSrc = fs.readFileSync(path.join(root, 'js/assets/chars.js'), 'utf8');
+  const g0 = path.join(root, 'assets/ai/hero');
+  if (!fs.existsSync(path.join(g0, 'hero.glb'))) return;
+  const guard = { hi: stats(readGlb(path.join(g0, 'hero.glb'))), lo: stats(readGlb(path.join(g0, 'hero_lo.glb'))) };
+  const gBones = guard.hi.bones.slice().sort().join(',');
+  const adv = stats(readGlb(path.join(root, 'assets/quaternius-modular-men/Adventurer.glb')));
+  const seen = {};
+  for (const [pack, pk] of Object.entries(src.packs)) {
+    const m = HERO_PACK_RE.exec(pack);
+    if (!m) continue;
+    const cls = m[1], q = m[2], id0 = 'ai/hero-' + cls;
+    (seen[cls] || (seen[cls] = [])).push(q);
+    const entries = Object.entries(pk.mobs || {});
+    if (entries.length !== 1 || entries[0][0] !== 'aihero_' + cls + '_' + q) { bad(id0, pack + ' 的 mobs 表应该只有 aihero_' + cls + '_' + q); continue; }
+    const pf = path.join(root, 'assets/ai/hero-' + cls, 'provenance.json');
+    if (!fs.existsSync(pf)) { bad(id0, '没有来源记录 provenance.json'); continue; }
+    const provTxt = fs.readFileSync(pf, 'utf8'), prov = JSON.parse(provTxt);
+    if (/\/home\/|\/Users\/|[A-Z]:\\/.test(provTxt)) bad(id0, '来源记录里有机器路径');
+    for (const k of ['source', 'generation', 'licences', 'skinning', 'processing', 'resemblance']) if (!prov[k]) bad(id0, '来源记录缺 ' + k);
+    const packFile = path.join(root, 'js/assets', pack + '.js');
+    if (!fs.existsSync(packFile)) { bad(id0, '没有 js/assets/' + pack + '.js（跑 node tools/pack-assets.mjs）'); continue; }
+    const ps = fs.readFileSync(packFile, 'utf8'), data = JSON.parse(ps.slice(ps.indexOf('= {') + 2, ps.lastIndexOf(';')));
+    const [key, rel] = entries[0], fn = path.basename(rel), id = 'ai/hero-' + cls + '/' + fn, f = path.join(root, 'assets', rel);
+    if (!fs.existsSync(f)) { bad(id, '文件不在'); continue; }
+    const buf = fs.readFileSync(f), sha = crypto.createHash('sha256').update(buf).digest('hex');
+    if (!prov.outputs || prov.outputs[fn] !== sha) bad(id, 'sha256 和 provenance.json 记的不一致（重新生成以后要一起更新来源记录）');
+    if (!data.mobs || data.mobs[key] !== buf.toString('base64')) bad(id, 'js/assets/' + pack + '.js 里的 ' + key + ' 不是这份文件（重新跑 node tools/pack-assets.mjs）');
+    if (charsSrc.indexOf('"' + key + '"') >= 0) bad(id, key + ' 在启动的 chars 包里（职业主角的模型要按需加载）');
+    const g = readGlb(buf), s = stats(g), h = s.max[1] - s.min[1];
+    if (s.tris > cat.tris) bad(id, '三角形 ' + s.tris + ' 超过 hero 预算 ' + cat.tris);
+    if (s.tris > guard[q].tris) bad(id, '三角形 ' + s.tris + ' 比烬卫同一档（' + guard[q].tris + '）重');
+    if (q === 'lo' && s.tris > adv.tris) bad(id, '低档 ' + s.tris + ' 个三角形，比 Adventurer（' + adv.tris + '）重');
+    if (s.materials > cat.materials) bad(id, '材质 ' + s.materials + ' 个，超过 ' + cat.materials);
+    if (s.textures > cat.textures) bad(id, '贴图 ' + s.textures + ' 张，超过 ' + cat.textures);
+    if (h < cat.h[0] || h > cat.h[1]) bad(id, '高度 ' + h.toFixed(3) + ' 不在 ' + cat.h.join('–'));
+    if (!s.bones.length) bad(id, '没有蒙皮');
+    else if (s.bones.slice().sort().join(',') !== gBones) bad(id, '骨骼集合和烬卫的模型不一样（world.js 的 playerAI 照用烬卫的那一套）');
+    heroSkinChecks(id, g, s, bad);
+  }
+  for (const cls in seen) if (seen[cls].length !== 2) bad('ai/hero-' + cls, '高 / 低两档的包要都有（hero-' + cls + '-hi / -lo）');
+  // 选职业卡上的半身像（tools/portrait/bake.mjs）：烬卫和每个有自己外观的职业各一张、带透明通道的 WebP、不超过 40 KB；js/ui.js 的 CLS_PIC 和它对上
+  const ui = fs.readFileSync(path.join(root, 'js/ui.js'), 'utf8'), pm = /const CLS_PIC = \{([^}]*)\}/.exec(ui);
+  const pics = pm ? [...pm[1].matchAll(/([a-z]+):/g)].map((x) => x[1]).sort().join(',') : '';
+  const want = ['guard'].concat(Object.keys(seen)).sort();
+  if (pics !== want.join(',')) bad('js/ui.js', 'CLS_PIC（' + pics + '）应正好是有外观的职业（' + want.join(',') + '）');
+  for (const cls of want) {
+    const id = 'ui/portrait-' + cls + '.webp', f = path.join(root, 'assets', id);
+    if (!fs.existsSync(f)) { bad(id, '没有半身像（node tools/portrait/bake.mjs）'); continue; }
+    const buf = fs.readFileSync(f);
+    if (buf.toString('ascii', 0, 4) !== 'RIFF' || buf.toString('ascii', 8, 12) !== 'WEBP' || buf.toString('ascii', 12, 16) !== 'VP8X' || !(buf[20] & 0x10)) bad(id, '不是带透明通道的 WebP');
+    if (buf.length > 40 * 1024) bad(id, (buf.length / 1024).toFixed(1) + ' KB，超过 40 KB');
   }
 }
 
@@ -544,7 +646,7 @@ function checkAiMobs(budgets, bad) {
   const cat = budgets.categories.mob;
   const charsSrc = fs.readFileSync(path.join(root, 'js/assets/chars.js'), 'utf8');
   for (const [pack, pk] of Object.entries(src.packs)) {
-    if (!pk.mobs) continue;
+    if (!pk.mobs || HERO_PACK_RE.test(pack)) continue; // 职业主角的包（hero-<职业>-hi / -lo）见 checkAiHeroClass
     const kind = pack.replace(/^mob-/, '');
     const id0 = 'ai/' + kind;
     if (!cat) { bad(id0, 'art/budgets.json 没有 mob 预算'); return; }

@@ -367,7 +367,7 @@
     //   每跳最多伤到离洞心最近的 cap 个（怪聚成一团时不再每只都吃满；渊口不封顶）。持续类法术：回响镶不上
     blackhole: {
       name: '黑洞', icon: '洞', color: '#ff6ad2', tags: ['spell', 'area', 'chaos', 'duration'], kind: 'hole', noSup: ['echo'],
-      dmg: { chaos: [3.9, 5.8] }, chaosEarly: true, time: 0.5, mana: 20, cd: 6, range: 14,
+      dmg: { chaos: [4.9, 7.3] }, chaosEarly: true, time: 0.5, mana: 20, cd: 6, range: 14, // class-quickwins Q7：3.9–5.8 → 4.9–7.3（+25%）
       radius: 3.2, pullR: 1.35, dur: 6, tick: 0.5, pull: 4.5, bossPull: 0.5, core: 0.7,
       w: 0, kb: 0, poise: 2, useMult: 12, cap: 13,
       desc: '在准星处撕开黑洞 6 秒，把周围敌人拽向中心并持续造成混沌伤害，每跳最多伤到最近的 13 个敌人。越轻拽得越狠，首领几乎拽不动。',
@@ -419,7 +419,7 @@
     //   max：同时最多几场（第 3 场顶掉最老的那场剩下的冰凌）；绵延、储能、节流叠在一起时才会有两场，绵延不加这个上限
     icefall: {
       name: '坠凌', icon: '凌', color: '#bfe6ff', tags: ['spell', 'area', 'cold', 'duration'], kind: 'rain', noSup: ['echo'],
-      dmg: { cold: [5.6, 8.4] }, time: 0.55, mana: 27, cd: 6, range: 14, radius: 3.4, dur: 6, tick: 0.4, hitR: 1.2, fall: 0.24, delay: 0.2, max: 2,
+      dmg: { cold: [6.4, 9.7] }, time: 0.55, mana: 24, cd: 6, range: 14, radius: 3.4, dur: 6, tick: 0.4, hitR: 1.2, fall: 0.24, delay: 0.2, max: 2, // class-quickwins Q7：5.6–8.4 → 6.4–9.7（+15%），魔力 27 → 24
       scatter: [1, 3], ailment: 40, w: 0, kb: 0.15, poise: 4, useMult: 11.25, // useMult：秒伤实验（固定种子、宝石 20 级）单体平均 7.5–7.8 根（10 根时），按根数折算
       desc: '在准星处落下 6 秒冰凌，共 15 根，优先砸向敌人，大幅累积冰霜异常值。', alt: '每根打中落点 1.2 米内的敌人。冷却 6 秒，正好接上下一场。绵延延长时间，多落几根。回响镶不上。首领不会被冻结。',
     },
@@ -450,7 +450,7 @@
     // 放血：身前 arc° 的交叉两刀（一次结算），bleed：让敌人流血，4 秒内再受到这一击物理伤害的 bleed%（规则见 G.BLEED）
     rend: {
       name: '放血', icon: '血', color: '#c8564c', tags: ['attack', 'melee', 'area', 'phys'], kind: 'melee',
-      wm: 0.9, time: 0.55, mana: 7, cd: 0, bleed: 80, w: 0, kb: 0.4, poise: 12, stop: 40,
+      wm: 1.4, time: 0.55, mana: 7, cd: 0, bleed: 80, w: 0, kb: 0.4, poise: 12, stop: 40, // class-quickwins Q7：wm 0.9 → 1.4（同装备单体 0.69 → 约 0.85 倍最强，进规则 (a)）
       st: { shape: 'arc', range: 2.8, arc: 140, mult: 1, dir: 1, cross: true, w: 0, stop: 40, kb: 0.4, poise: 12 },
       desc: '交叉两刀砍向身前，让敌人流血：4 秒内再受到这一击物理伤害的 80%。',
       alt: '每个敌人最多 6 层流血，满了顶掉最弱的一层。流血不算命中，不触发感电电弧、汲生、震慑。物理伤害不受抗性影响。',
@@ -499,7 +499,7 @@
       // heavy：这一发的倍率（× 每份）；push：后坐力把你往后推的距离（米，dur 秒推完，撞墙即停，不出首领场地）
       push: { d: 3.5, dur: 0.22 },
       // blast（imbue 批，用户：「反冲弹能不能命中就炸」）：命中处炸开，半径 r、k 份这一发的伤害（物理），把四周的敌人往外推 kb；一次出手只炸一次
-      blast: { r: 2.5, k: 0.6, kb: 2.2, poise: 12 },
+      blast: { r: 3.5, k: 1.3, kb: 2.2, poise: 12 }, // class-quickwins Q7：r 2.5 → 3.5、k 0.6 → 1.3（左轮打怪群 0.68 → 约 0.9 倍）
       useMult: 1.8,
       desc: '打出一发重弹（×1.8，强力击退、大量削架势），后坐力把你往后推 3.5 米。冷却 3 秒。',
       alt: '伤害按手里枪的右键开火折算，保持物理。往后推遇墙就停，不会推出首领场地，途中不无敌。',
@@ -518,7 +518,7 @@
       mine: { arm: 0.35, trig: 2.2, dur: 7, max: 3, expire: true },
       chain: { gap: 0.1, k: 0.25, cap: 0.5 },
       useMult: 1,
-      desc: '朝准星射一枚绊雷钉在地上，敌人走进 1.6 米就炸开（半径 2.4 米）。最多 3 枚，每枚存在 7 秒。',
+      desc: '朝准星射一枚绊雷钉在地上，敌人走进 2.2 米就炸开（半径 3.2 米）。最多 3 枚，每枚存在 7 秒。',
       alt: '射出 0.35 秒后才会触发。多出来的绊雷顶掉最早那枚。飞行途中不打怪。冷却 1 秒。拿枪时一枚的伤害按这把枪右键连射 0.8 秒算。',
     },
     // 烬甲（brace-buff，2026-11-29 用户：「硬接这个技能手感很差，重做下吧，改成减伤的 buff 吧，换个名字」；id 还是 brace，存档里的宝石照用）：
@@ -557,11 +557,11 @@
     // 跳射：往后跳 leap.d 米（leap.dur 秒跳完，起跳 leap.iframe 秒无敌，撞墙 / 场地边就停），落地前朝准星连射 n 箭（各 wm 倍，at 是各箭出手的时刻）
     leapshot: {
       name: '跳射', icon: '跃', color: '#a8d890', tags: ['attack', 'projectile', 'phys', 'movement'], kind: 'leap', clsOnly: true, bclip: 'throw',
-      wm: 0.75, time: 0.45, mana: 8, cd: 1.5, speed: 32, projR: 0.24, range: 20, w: 0, kb: 0.4, poise: 8,
+      wm: 0.9, pierce: 1, time: 0.45, mana: 8, cd: 1.5, speed: 32, projR: 0.24, range: 20, w: 0, kb: 0.4, poise: 8, // class-quickwins Q7：wm 0.75 → 0.9、每箭贯穿 1 个（打怪群 0.47 → 约 0.6 倍）
       leap: { d: 4, dur: 0.34, iframe: 0.2 },
       arrows: { n: 3, at: [0.08, 0.17, 0.26], fan: 0 },
       useMult: 3,
-      desc: '往后跳 4 米，落地前朝准星连射 3 箭（各 ×0.75）。起跳的 0.2 秒无敌。',
+      desc: '往后跳 4 米，落地前朝准星连射 3 箭（各 ×0.9，贯穿 1 个敌人）。起跳的 0.2 秒无敌。',
       alt: '撞墙或到场地边就停。冷却 1.5 秒。',
     },
 
@@ -584,10 +584,12 @@
     },
     leyburst: {
       name: '地脉涌', icon: '涌', color: '#ffb07a', tags: ['weapon', 'spell', 'area'], kind: 'wstaff', weaponOnly: true, wtype: 'staff',
-      edmg: [48, 72], elem: 'fire', time: 0.55, mana: 12, cd: 6, radius: 5.2, ailment: 60, w: 1, kb: 1.4, poise: 22, move: 0.3,
+      // class-quickwins：range = 炸点离你最远多少米（准星更远时炸在 range 处，遇墙停在墙前）；原来脚下一圈 radius 5.2，现在准星处一圈 radius 4。
+      // edmg 48–72 → 53–79（+10%）：单体一次约 2 秒普攻（评审的目标 ≥ 2 秒，留一点余量）
+      edmg: [53, 79], elem: 'fire', time: 0.55, mana: 12, cd: 6, range: 8, radius: 4, ailment: 60, w: 1, kb: 1.4, poise: 22, move: 0.3,
       wt: { phases: [0.38], cancel: 0.55, dur: 0.7 },
       useMult: 1,
-      desc: '跺地震开一圈地脉冲击，属性取你加成最高的元素，大幅累积该元素异常值。不穿墙。',
+      desc: '杖尾杵地，在准星处（最远 8 米）震开一圈地脉冲击，属性取你加成最高的元素，大幅累积该元素异常值。不穿墙。',
     },
     arcvolley: {
       name: '秘弹连射', icon: '弹', color: '#c9b4ff', tags: ['weapon', 'spell', 'projectile'], kind: 'wwand', weaponOnly: true, wtype: 'wand',
@@ -638,11 +640,12 @@
     lendfire: {
       name: '借火', icon: '借', color: '#ffb347', tags: ['weapon', 'spell', 'fire', 'minion', 'area', 'duration'], kind: 'wlantern', weaponOnly: true, wtype: 'lantern', fixElem: true,
       edmg: [24, 36], elem: 'fire', time: 0.5, mana: 14, cd: 12, move: 0.4, w: 1, kb: 0.8, poise: 14,
-      buff: { dur: 12, lampR: 3, burn: 1.6, minionFire: 25 }, // class-d2b2 调整：15 → 25（提灯比魂幡 / 短杖弱太多，见下）
+      buff: { dur: 12, lampR: 3, burn: 1.6, minionFire: 25, selfFire: 20 }, // class-d2b2 调整：15 → 25（提灯比魂幡 / 短杖弱太多，见下）；
+      // class-quickwins：selfFire 借火期间你自己的火焰伤害 +20%（原来没有召唤物时借火几乎没用：一次只顶 0.2 秒普攻）
       boom: { r: 2.5, mult: 1 },
       wt: { phases: [0.3], cancel: 0.5, dur: 0.65 },
       useMult: 1,
-      desc: '借出灯里的火 12 秒：小灯半径 2 → 3 米、灼烧 ×1.6，召唤物每一击附带 25% 火焰伤害；结束时每盏小灯炸开。',
+      desc: '借出灯里的火 12 秒：你的火焰伤害 +20%，小灯半径 2 → 3 米、灼烧 ×1.6，召唤物每一击附带 25% 火焰伤害；结束时每盏小灯炸开。',
       alt: '没有召唤物也有用。小灯炸开的半径 2.5 米。再按一次从头计时。',
     },
 
@@ -1190,7 +1193,8 @@
         name: '坍缩', pack: '怪越多越重；每跳较轻',
         desc: '黑洞持续 6 秒，伤到敌人就长大。期间再按一次当场坍缩，伤害按攒下的质量；不按则结束时坍缩，伤害减半。每跳最多伤到最近的 8 个敌人，坍缩最多砸到 7 个。',
         alt: '「最近」按离黑洞中心的距离算。最多同时存在 2 个，多了顶掉最老的（不坍缩）。',
-        set: { mech: 'collapse', dur: 6, tick: 0.375, dmg: { chaos: [2.34, 3.48] }, useMult: 20, cap: 8, collapse: { cap: 30, k0: 0.8, k1: 0.2, end: 0.5, grow: 40, r: 1.2, hit: 7 } },
+        set: { mech: 'collapse', dur: 6, tick: 0.375, dmg: { chaos: [2.93, 4.35] }, // class-quickwins Q7：跟着原式 +25%（刻式单体对等）
+         useMult: 20, cap: 8, collapse: { cap: 30, k0: 0.8, k1: 0.2, end: 0.5, grow: 40, r: 1.2, hit: 7 } },
       },
     },
     vortex: {
@@ -1246,7 +1250,8 @@
         name: '重凌', pack: '慢 1 秒落地；怪走开就落空',
         desc: '1 秒后在准星处砸下一根巨大的冰凌，半径 2.4 米内的敌人都受到整根的伤害。', alt: '落点会先画出范围。不再是持续技能，绵延不生效。首领不会被冻结。',
         // cd / mana 写死成原来的 4 秒 / 18（dur-tune 把原式改成了 6 秒 / 27；重凌是一下砸完的，不跟着变）
-        set: { mech: 'slam', tags: ['spell', 'area', 'cold'], dmg: { cold: [40, 59.8] }, useMult: 1, radius: 2.4, cd: 4, mana: 18, slam: { delay: 1.0, fall: 0.3 } },
+        set: { mech: 'slam', tags: ['spell', 'area', 'cold'], dmg: { cold: [46, 68.8] }, useMult: 1, radius: 2.4, // class-quickwins Q7：跟着原式 +15%
+        cd: 4, mana: 18, slam: { delay: 1.0, fall: 0.3 } },
       },
       b: {
         // dur-tune：3 秒 / 冷却 4 / 12 根 → 8 秒 / 冷却 8 / 每 1/3 秒一根（24 根）：每秒 3 根、每根伤害不变；魔力 18 → 36（每根 1.5 不变）；useMult 8 → 16
@@ -1303,7 +1308,8 @@
       a: {
         name: '血镰', pack: '流血较少；隔着 6 米也砍得到',
         desc: '挥出一道往前飞的血镰，打中 6.5 米内一条线上的敌人，让它们流血：4 秒内再受到这一击物理伤害的 60%。', alt: '被墙挡住就停。每个敌人最多 6 层流血，满了顶掉最弱的一层。',
-        set: { mech: 'wave', wm: 0.98, bleed: 60, st: { shape: 'line', len: 6.5, width: 1.5, mult: 1, dir: 1, cross: false, w: 0, stop: 40, kb: 0.4, poise: 12, fx: 'rendWave' } },
+        set: { mech: 'wave', wm: 1.52, bleed: 60, // class-quickwins Q7：跟着原式 ×1.4/0.9
+        st: { shape: 'line', len: 6.5, width: 1.5, mult: 1, dir: 1, cross: false, w: 0, stop: 40, kb: 0.4, poise: 12, fx: 'rendWave' } },
       },
       b: {
         name: '剜创', pack: '只刺身前一小片；单体更痛',
@@ -1433,17 +1439,17 @@
       },
     },
     // 跳射 A 散羽：改成朝身前 fan° 扇面撒出 n 支箭（同时出手；单体按中 2 支对等）
-    //      B 钉影：只射一支重箭（wm 倍；原稿 ×1.6，原式三箭打单体已经是 3 × 0.75，抬到 ×2.4 才赢得了它自己的单体场景），把目标钉住 pin.t 秒（精英 × elite，首领不受影响），打中加 focus 点专注
+    //      B 钉影：只射一支重箭（wm 倍；原稿 ×1.6，原式三箭打单体已经是 3 × 0.75，抬到 ×2.4 才赢得了它自己的单体场景；class-quickwins 原式抬到 3 × 0.9，钉影跟着 ×2.7、散羽 ×0.9），把目标钉住 pin.t 秒（精英 × elite，首领不受影响），打中加 focus 点专注
     leapshot: {
       a: {
         name: '散羽', pack: '打一群；单体只中一两支',
-        desc: '改成朝身前扇面撒出 7 支箭（各 ×0.75）。', alt: '扇面 30°，6 米外的单个敌人大约中 3 支。',
-        set: { mech: 'fan', wm: 0.75, arrows: { n: 7, at: [0.14], fan: 30 }, useMult: 3 },
+        desc: '改成朝身前扇面撒出 7 支箭（各 ×0.9）。', alt: '扇面 30°，6 米外的单个敌人大约中 3 支。',
+        set: { mech: 'fan', wm: 0.9, pierce: 0, arrows: { n: 7, at: [0.14], fan: 30 }, useMult: 3 },
       },
       b: {
         name: '钉影', pack: '单体；控住一个',
-        desc: '只射一支重箭（×2.4），把目标钉住 1 秒（精英减半，首领不受影响），专注 +25。', alt: '钉住不算冻结，首领照常动。',
-        set: { mech: 'pin', wm: 2.4, arrows: { n: 1, at: [0.15], fan: 0 }, pin: { t: 1, elite: 0.5 }, focus: 25, useMult: 1 },
+        desc: '只射一支重箭（×2.7），把目标钉住 1 秒（精英减半，首领不受影响），专注 +25。', alt: '钉住不算冻结，首领照常动。',
+        set: { mech: 'pin', wm: 2.7, pierce: 0, arrows: { n: 1, at: [0.15], fan: 0 }, pin: { t: 1, elite: 0.5 }, focus: 25, useMult: 1 },
       },
     },
   };
@@ -2833,18 +2839,68 @@
   G.QUEST_BOSS_LV = 3; // 首领等级 = 区域等级 + 3（enemies.js spawnZoneMobs）
   G.QUEST = [
     { id: 'ash_gate', kind: 'gate', zone: 'ash', l1: '沿路走到荒原尽头', l2: '首领在路的尽头', lore: '烧光了的荒地。', rw: { dust: 2, augment: 1 } },
-    { id: 'ash_boss', kind: 'boss', zone: 'ash', lore: '灰里的火，聚到了最凶的东西身上。', nar: ['巨像倒了，它攒的火落到你手里。', '灰是从底下来的，接着往下走。'] },
+    { id: 'ash_boss', kind: 'boss', zone: 'ash', lore: '灰里的火，聚到了最凶的东西身上。', nar: ['巨像倒了，吞下去的炉火散了一地。', '灰是从地底下冒上来的，接着往下走。'] },
     { id: 'frost_in', kind: 'in', zone: 'frost', lore: '冰下全是骨头。', rw: { dust: 1, regal: 1 } },
-    { id: 'frost_boss', kind: 'boss', zone: 'frost', lore: '轮回里再遇上它们，它们的火才铸得成兵器。', nar: ['冰里冻着的，全是被灰追上的人。', '再往下，是雷没停过的老遗迹。'] },
+    { id: 'frost_boss', kind: 'boss', zone: 'frost', lore: '轮回里再遇上它们，它们的火才铸得成兵器。', nar: ['网断了，冻在里面的魂一个个飘走了。', '再往下是老遗迹，那里的雷一直没停。'] },
     { id: 'storm_in', kind: 'in', zone: 'storm', lore: '老机关还在转，雷没停过。', rw: { dust: 1, regal: 1 } },
-    { id: 'storm_boss', kind: 'boss', zone: 'storm', lore: '熄烛者还在一盏一盏掐灭剩下的火。', nar: ['监察者守的那道门开了。', '门后的路一直往下，通到烬渊。'] },
+    { id: 'storm_boss', kind: 'boss', zone: 'storm', lore: '熄烛者还在一盏一盏掐灭剩下的火。', nar: ['监察者倒了，它守的那道门开了。', '门后的路一直往下，灰也越来越厚。'] },
     { id: 'abyss_in', kind: 'in', zone: 'abyss', lore: '灰烬从这里来。', rw: { dust: 1, regal: 1 } },
-    { id: 'abyss_boss', kind: 'boss', zone: 'abyss', lore: '裂口底下压着一颗烧着的星星。', nar: ['烬渊之主倒了，可灰还在往上冒。', '底下压着一颗烧着的星星，谁拖下来的？'] },
+    { id: 'abyss_boss', kind: 'boss', zone: 'abyss', lore: '裂口底下压着一颗烧着的星星。', nar: ['烬渊之主倒了，可灰还在往上冒。', '裂口底下压着一颗还在烧的星星。是谁拖下来的？'] },
     { id: 'rift_in', kind: 'in', zone: 'rift', l2: '烬渊深处后面还有一区', lore: '天裂了，星星往下掉。', rw: { dust: 1, regal: 1 } },
-    { id: 'rift_boss', kind: 'boss', zone: 'rift', l2: '打赢开启轮回层级 1', lore: '有东西把落下的星星往烬渊里拖。', nar: ['巨兽嘴里那颗星，灭了。', '可天上的裂口还在，星星还会落下来。'] },
-    { id: 'tier_one', kind: 'tier', l1: '进轮回层级 1', l2: '按 M，在地图上选层级 1', lore: '星星还会落下来，灰还会再冒出来。', rw: { alch: 2 }, nar: ['灰又冒上来了，比上回更厚。', '那就再走一遍。'] },
+    { id: 'rift_boss', kind: 'boss', zone: 'rift', l2: '打赢开启轮回层级 1', lore: '有东西把落下的星星往烬渊里拖。', nar: ['巨兽倒了，再没有谁往裂口里拖星星。', '可底下那颗还在烧。灰，就是它冒的烟。'] },
+    { id: 'tier_one', kind: 'tier', l1: '进轮回层级 1', l2: '按 M，在地图上选层级 1', lore: '星星还会落下来，灰还会再冒出来。', rw: { alch: 2 }, nar: ['天上又掉下来一颗星。', '灰比上回更厚了，再走一遍。'] },
   ];
   G.QUEST_N = G.QUEST.length;
+
+  // 故事（story-pack，设计稿 notes/design-progression §4「灰是星火的烟」）：区域卡、首领开场白和名号、拾烬客的话、安静的游魂。
+  // 都走 ui.js 的旁白卡队列（一次只放一张）；看过的记进 save.seen（G.see / G.seen，键见 G.STORY_KEYS），「见闻」页按它列。
+  // boss：首领醒来时放一句（ep 名号写在血条下面，一直显示）。trader：拾烬客醒来时说一句，greet 每区一句，after 该区首领第一次倒下以后的话（先放）。
+  // souls：每区第 2 片地图里一个不扑人的游魂（游魂的骨架，安静的配色，胸口一点火），F 听它说两句，给 rw 的通货（直接加，不取随机数），然后散去
+  G.STORY = {
+    boss: {
+      golem: { ep: '吞炉的', line: '焦木村的炉火，全进了它肚子。' },
+      weaver: { ep: '织魂的', line: '被冻住的魂，都让它织进了网里。' },
+      warden: { ep: '守门的', line: '门后就是往下的路，它一直守着。' },
+      lord: { ep: '坐在裂口上的', line: '底下那颗星的火，全喂了它。' },
+      behemoth: { ep: '拖星的', line: '星星落下来，它就叼进裂口。' },
+    },
+    trader: {
+      greet: {
+        ash: '活人？少见。灰里捡来的东西，随便看。',
+        frost: '冰底下的骨头我翻过不少，都是没跑过灰的人。',
+        storm: '这些老机关是谁造的，早没人记得了。',
+        abyss: '再往下我就不去了。底下太亮，亮得吓人。',
+        rift: '你也看见天上那道口子了？星星就是从那儿掉的。',
+      },
+      after: {
+        ash: '巨像吞的炉火散了？那我又有得捡了。',
+        frost: '网里那些魂飘走了，也不知道还能去哪儿。',
+        storm: '那道门啊，早些年有个提着灯的进去过，灯是灭的。',
+        abyss: '熄烛者跟我说过：火越旺，招来的灰越多。谁说得准呢。',
+        rift: '巨兽是死了，可天上还会掉星星。你那团火，藏好。',
+      },
+    },
+    souls: {
+      ash: { lines: ['我在这村里打了一辈子铁。', '炉子灭了那天，我就再没暖和过。'], rw: { dust: 3, augment: 1 }, tint: 0xd8b48c },
+      frost: { lines: ['我跑得不够快，灰在冰面上追上了我。', '湖底下那些，都是跟我一起跑的人。'], rw: { dust: 2, regal: 1 }, tint: 0xa8c8dc },
+      storm: { lines: ['这些机关是我们修的，修到了最后一天。', '这个给你，我用不上了。'], rw: { alch: 1, augment: 2 }, tint: 0xc4bce0 },
+      abyss: { lines: ['我心口还剩一点火，一直不敢让它灭。', '看见你，我就放心了。'], rw: { regal: 1, alch: 1 }, tint: 0xc8a8b4 },
+      rift: { lines: ['那颗星掉下来的时候，我就在这儿看着。', '真亮啊。亮到最后，只剩灰了。'], rw: { exalt: 1 }, tint: 0xa8d8c8 },
+    },
+    soulArea: 1, // 第几片地图（0 起）：每区中间那一片
+  };
+  // 看过的条目的键（save.seen 只认这些）：a.<区>.<片> 区域卡、b.<首领> 开场白、tg.<区> / ta.<区> 拾烬客、s.<区> 游魂
+  G.STORY_KEYS = (() => {
+    const out = [];
+    for (const z of G.ZONES) {
+      const n = G.AREA_N(z);
+      for (let i = 0; i < n; i++) out.push('a.' + z.id + '.' + i);
+    }
+    for (const k in G.STORY.boss) out.push('b.' + k);
+    for (const z of G.ZONES) out.push('tg.' + z.id, 'ta.' + z.id);
+    for (const z of G.ZONES) out.push('s.' + z.id);
+    return out;
+  })();
 
   // 每个轮回层级提高的怪物等级。五个区域是 1 / 5 / 9 / 13 / 17，每区 +4；
   // 取 20 让下一层从 21 接着往上走，不会比上一层的末区（17，首领 20）倒退：层级 n 覆盖 1+20n … 20+20n 级
@@ -3216,41 +3272,87 @@
   // 不限武器、不限技能、掉落权重不变（测试 harness、bench、旧代码写回的存档都走这条路，Math.random 的调用次数也不变）。
   // start：新角色的起手武器类型和起手技能；node：白送的起步天赋（不花天赋点），name 是这个职业给它起的名字；
   // tags：选择页上的玩法标签；line：一句话；skLine：起手技能一句话
+  // class-quickwins：play 怎么打（选择页每张卡都显示的一行）；diff 上手难度 1 易 / 2 中 / 3 难；rNote 按住 Alt 里讲 R 怎么来
   G.CLASS_IDS = ['guard', 'hunt', 'star', 'lamp', 'forge'];
   G.CLASSES = {
     guard: {
       name: '烬卫', color: '#e2705a', tags: ['近战'], weapons: ['blade', 'hammer', 'katana'],
       line: '心口的火烧得最旺，站在最前面，替后面的人挡住灰。',
       start: { type: 'blade', skill: 'rend' }, skLine: '交叉两刀，让敌人流血',
+      play: '贴身砍，冷却好了放范围技清一片。血厚，最好上手。', diff: 1, rNote: 'R 冷却好了就能放。',
       node: { id: 'sm0', name: '烬卫 · 不熄', note: '烬卫的起步天赋：最大生命更高。' },
     },
     hunt: {
       name: '夜猎', color: '#7ed67a', tags: ['近战', '远程'], weapons: ['daggers', 'huntbow', 'emberbow'],
       line: '灰把天遮住以后，在暗处和冰泥里追猎游魂，靠一双快手活下来。',
       start: { type: 'huntbow', skill: 'blade' }, skLine: '掷出旋转利刃，穿透 2 个敌人',
+      play: '双匕闪进闪出打暴击；拿弓就站远，攒满专注放 R。', diff: 3, rNote: '双匕的 R 走冷却；弓的 R 要先攒满专注（命中时上涨）。',
       node: { id: 'dm0', name: '夜猎 · 快手', note: '夜猎的起步天赋：出手更快。' },
     },
     star: {
       name: '引星人', color: '#6fb2ff', tags: ['法术', '远程'], weapons: ['staff', 'runebow', 'eagle'],
       line: '盯着天上的裂缝，借坠下来的星火烧敌人。',
       start: { type: 'staff', skill: 'ember' }, skLine: '掷出火团，命中后小范围爆炸',
+      play: '站远放法术，大冷却技砸一片。魔力要省着用。', diff: 2, rNote: '长杖的 R 走冷却；两把弓的 R 要先攒满专注（命中时上涨）。',
       node: { id: 'im0', name: '引星人 · 望天', note: '引星人的起步天赋：最大魔力更高。' },
     },
     lamp: {
       name: '掌灯人', color: '#4fe3c8', tags: ['召唤', '法术'], weapons: ['banner', 'wand', 'lantern'],
       line: '把自己的余烬分给倒下的骸骨，让它们站起来替你打。',
       start: { type: 'banner', skill: 'thrall' }, skLine: '召唤骸骨剑士替你打',
+      play: '召唤物顶在前面打，你在后面补伤害、给它们加成。', diff: 1, rNote: 'R 冷却好了就能放。',
       node: { id: 'mm0', name: '掌灯人 · 分烬', note: '掌灯人的起步天赋：召唤物伤害更高。' },
     },
     forge: {
       name: '炉匠', color: '#ffb35a', tags: ['枪械', '远程'], weapons: ['gatling', 'flamer', 'revolver'],
       line: '把首领剩下的火塞进枪膛，一发接一发地打出去。',
-      start: { type: 'gatling', skill: 'nails' }, skLine: '扇形打出 7 枚铁钉',
+      start: { type: 'gatling', skill: 'snare' }, skLine: '射一枚绊雷钉在地上，敌人走近就炸', // class-quickwins：散钉 → 绊雷（散钉开局比按住机炮少一半伤害；只管新角色）
+      play: '按住右键一直开火，热度满了按 R；绊雷铺在面前挡近身。', diff: 2, rNote: 'R 要先攒满热度（开火时上涨），满了才能放。',
       node: { id: 'sm0', name: '炉匠 · 铁膂', note: '炉匠的起步天赋：最大生命更高。' },
     },
   };
+  // ---------- 职业被动 + 角色技（ult-slice）----------
+  // 每个职业一串按角色等级解锁的被动（lv），全由 save.level 推出来，存档里不记（升级时界面层弹一条解锁提示）。
+  // 被动改规则、只在机制里带数值；数值在各自的常量表里（G.ASH、G.PIERCE、G.ULT），钩子在 game.js 的「职业被动」一节。
+  // ult: true 的那一条是角色技（9 级）：解锁后才有烬魄量表和 V 键。别的职业的被动、角色技以后往这张表里加
+  //   name 名字 / line 一句话（先说做什么 + 数字）/ alt 按住 Alt 的细节
+  G.CLASS_PASSIVES = {
+    guard: [
+      { id: 'ash', lv: 1, name: '承灰', line: '挨打叠余火（最多 5 层），连招终结技每层 +10% 伤害', alt: '每次受到伤害叠 1 层，8 秒没挨打清空。终结技打出后清空。打中破绽中的敌人时，普攻也算终结技（破甲）。' },
+      { id: 'pierce', lv: 4, name: '破甲', line: '终结技削架势 +40%；打破绽中的敌人，普攻也算终结技', alt: '算终结技的普攻也吃承灰的余火加成，打出后同样清空余火。' },
+      { id: 'ult', lv: 9, name: '焚心断', ult: true, line: '烬魄满时按 V：冲斩 6 米再回身砸地，约合 24 秒普攻的伤害', alt: '3 秒内打完，削掉架势上限的 60%，对首领一次最多打掉 12% 生命。目标正处于破绽时变成终式：伤害 ×1.25，打完直接处决，返还 30 点烬魄。余火越多，砸地的火圈越大（4 → 6 米）。' },
+    ],
+  };
+  // 承灰：余火层数
+  G.ASH = { max: 5, keep: 8, per: 0.1 };
+  // 破甲：终结技削架势倍率
+  G.PIERCE = { poise: 1.4 };
+  // 烬魄量表与角色技（DESIGN §5.2）
+  //   gain：造成伤害每秒最多 dmg（首领 boss）；打死 kill / 精英 elite；每损失 1% 最大生命 hurt（烬卫 ×hurtK）；处决 exec；职业动作 act
+  //   carry：每次进区域最多带进去的量；lock：放完后这么多秒不加量表
+  //   sec：伤害 = 普攻秒伤 × sec；dur：打完用的时间；poise：削架势上限的比例；bossCap：对首领单次最多最大生命的比例
+  //   终式（目标在破绽中）：伤害照常吃破绽的 ×1.25（G.POISE.taken），打完直接处决；refund：终式返还；dash：冲斩距离；slam：砸地半径（按余火 0 → 满 插值）
+  //   parts：伤害分成几段：冲斩、砸地、火圈余烧（每跳）× burnN 跳
+  G.ULT = {
+    max: 100, carry: 50, lock: 3,
+    gain: { dmg: 1.6, boss: 1.2, dmgK: 0.6, kill: 1, elite: 6, hurt: 0.4, hurtK: 2, hurtCap: 0.6, exec: 25, act: 3 }, // hurtCap：挨打每秒最多加多少（烬卫 × hurtK），硬扛不能刷满
+    guard: {
+      id: 'fenxin', name: '焚心断', color: '#e2705a', sec: 24, dur: 3, poise: 0.6, bossCap: 0.12, refund: 30,
+      dash: 6, width: 2.4, slam: [4, 6], parts: { dash: 0.35, slam: 0.45, burn: 0.05 }, burnN: 4,
+      // 动作时间轴（秒）：冲斩出手 / 砸地落下 / 动作结束（之后火圈接着烧到 dur）
+      t: { dash: 0.28, slam: 0.86, end: 1.2 },
+    },
+  };
+  // 一个职业到某个等级为止解锁了哪些被动（lvl 缺省取存档等级）
+  G.clsPassives = function (cls, lvl) {
+    const L = G.CLASS_PASSIVES[cls];
+    if (!L) return [];
+    const lv = lvl === undefined ? (G.save && G.save.level) || 1 : lvl;
+    return L.filter((p) => p.lv <= lv);
+  };
+
   // 武器类型的叫法（推荐理由、选择页用）
-  G.WTYPE_LABEL = { blade: '刃', hammer: '战锤', katana: '太刀', daggers: '双匕', huntbow: '追猎弓', emberbow: '冰弓', staff: '长杖', runebow: '符文弓', eagle: '鹰眼长弓', banner: '魂幡', wand: '短杖', lantern: '提灯', gatling: '机炮', flamer: '喷枪', revolver: '左轮' };
+  G.WTYPE_LABEL ={ blade: '刃', hammer: '战锤', katana: '太刀', daggers: '双匕', huntbow: '追猎弓', emberbow: '冰弓', staff: '长杖', runebow: '符文弓', eagle: '鹰眼长弓', banner: '魂幡', wand: '短杖', lantern: '提灯', gatling: '机炮', flamer: '喷枪', revolver: '左轮' };
   G.wTypeLabel = (t) => G.WTYPE_LABEL[t] || '武器';
   G.WTYPE_CLS = {};
   for (const c of G.CLASS_IDS) for (const t of G.CLASSES[c].weapons) G.WTYPE_CLS[t] = c;
