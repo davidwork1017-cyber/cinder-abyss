@@ -13105,6 +13105,11 @@
       // 编译闸开着（有并行编译）时不等（pc-hitch）：PC 上这里同步等新程序编完就是进首领区那 160 ms。程序已经发出去在后台编，
       // 用到它们的东西由闸拦着，编完才画（一般在进区的淡入里），之前预热过的（W.shaderWarm）早就编好了
       if (!gate.on) for (const p of renderer.info.programs) if (p.getUniforms) p.getUniforms();
+      else {
+        // hitch-depth：阴影的深度程序也在进区时发出去编（区域里投影的布景、刚刷的怪、首领区的首领）
+        depthPend.clear();
+        warmDepth([scene]);
+      }
       const seen = new Set();
       const up = (t) => {
         if (t && t.isTexture && t.image && !seen.has(t)) {
@@ -14372,6 +14377,7 @@
       }
     }
     solveRig(ent);
+    if (gate.on) depthPend.add(group); // hitch-depth：阴影的深度程序下一帧开头发出去编
     return ent;
   }
   // 自发光片的发光强度。受击闪白期间只改基准值，闪完自然恢复到新值
@@ -20330,6 +20336,7 @@
       body.add(m);
     }
     (ent.vMesh || (ent.vMesh = Object.create(null)))[vn] = list;
+    if (gate.on) depthPend.add(ent.group); // hitch-depth
     return true;
   }
   // 手里这盏提灯用哪组零件：自产件到了用 lantern / lanternT3，没到（或加载失败）用程序化的 lanternP
@@ -23946,11 +23953,22 @@
   // 只在有并行编译（编译闸开着）时做：后台编，不等；没有并行编译时编译只能同步等，不在探索途中做（devbox 的测试、bench 不变）。
   // 建一个不进场景的临时首领（W.makeBoss 的预热参数），compileAsync 按主场景的灯光编它的材质，编完把贴图一张一个任务传上去，再收掉：
   // 材质由 retireMat 留着占位，程序一直在；骨架和贴图是首领包里共用的（bossRigs），真首领建出来时直接命中
-  const bossWarmed = Object.create(null);
-  function warmBossModel(kind, elemHex) {
-    if (!gate.on || !BOSS_SPEC[kind] || bossWarmed[kind] === bossLod(kind) || !bossData(kind)) return;
-    if (!bossGlbRig(kind)) return;
-    bossWarmed[kind] = bossLod(kind);
+  // cb（hitch-depth）：编完（或者不用编、编不了）以后回调。首领包到了要原地换模型时，有并行编译就先等这里编完再换（见 bossQueueSwap），
+  // 不然换上的那一帧首领的新程序（本体和阴影的深度程序）还没编完，当场等：传送进首领区（没有出口地图预取）时 PC 上那一下
+  const bossWarmed = Object.create(null), bossWarmOk = Object.create(null), bossWarmCbs = Object.create(null);
+  function warmBossModel(kind, elemHex, cb) {
+    const lod = BOSS_SPEC[kind] ? bossLod(kind) : null;
+    if (cb) (bossWarmCbs[kind] || (bossWarmCbs[kind] = [])).push(cb);
+    const fin = () => {
+      bossWarmOk[kind] = lod;
+      const l = bossWarmCbs[kind] || [];
+      bossWarmCbs[kind] = [];
+      for (const f of l) f();
+    };
+    if (!gate.on || !BOSS_SPEC[kind] || !bossData(kind) || bossWarmOk[kind] === lod) return void fin();
+    if (bossWarmed[kind] === lod) return; // 正在编：编完一起回调
+    if (!bossGlbRig(kind)) return void fin();
+    bossWarmed[kind] = lod;
     const r0 = Math.random;
     let ent = null;
     Math.random = G.vr; // 画面代码：不吃模拟的随机序列
@@ -23961,8 +23979,10 @@
     } finally {
       Math.random = r0;
     }
-    if (!ent) return;
+    if (!ent) return void fin();
     scene.remove(ent.group); // 不画：只编译
+    depthPend.delete(ent.group);
+    warmDepth([ent.group]); // hitch-depth：首领的阴影深度程序（带贴图那一套）一起发出去编
     const texs = [];
     ent.group.traverse((o) => {
       for (const m of o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []) {
@@ -23980,6 +24000,7 @@
         }
         disposeEnt(ent);
         W.bossWarmInfo = { kind, lod: bossWarmed[kind], ready: true }; // 测试 / 探针用
+        fin();
       };
       setTimeout(up, 0);
     };
@@ -23987,10 +24008,23 @@
       renderer.compileAsync(ent.group, camera, scene).then(done, done);
     } catch (e) {
       disposeEnt(ent);
+      fin();
     }
   }
   W.warmBossModel = warmBossModel;
+  const bossSwapHeld = Object.create(null);
   function bossQueueSwap(kind) {
+    // hitch-depth：有并行编译时先把新模型的程序在后台编好（warmBossModel），编完再挂上换模型
+    if (gate.on && BOSS_SPEC[kind] && bossWarmOk[kind] !== bossLod(kind)) {
+      if (!bossSwapHeld[kind]) {
+        bossSwapHeld[kind] = true;
+        warmBossModel(kind, undefined, () => {
+          bossSwapHeld[kind] = false;
+          bossQueueSwap(kind);
+        });
+      }
+      return;
+    }
     const r = bossGlbRig(kind);
     if (!r) return;
     for (let i = bossEnts.length - 1; i >= 0; i--) {
@@ -24065,12 +24099,15 @@
       ent.meshGlow.geometry = r.geoGlow || new T.BufferGeometry();
       ent.meshGlow.visible = !!r.geoGlow;
     }
-    if (r.map) bossMapOn(ent.bodyMat, r.map); // ai3d-golem：带贴图的首领包
+    // SKIN4 要在 DECODE_VIDEO_TEXTURE 之前加：程序缓存键按 defines 加入的顺序排，newEnt（warmBossModel 预编的那个首领）是先 SKIN4 后贴图，
+    // 顺序反了键就不一样，预编的程序用不上，换上的那一帧现编（hitch-depth-deploy：WebKit 传送直进首领区实测）
     for (const m of [ent.bodyMat, ent.glowMat, ent.depthMat]) {
       m.defines.SKIN4 = 1;
       m.needsUpdate = true;
     }
+    if (r.map) bossMapOn(ent.bodyMat, r.map); // ai3d-golem：带贴图的首领包
     solveRig(ent);
+    if (gate.on) depthPend.add(ent.group); // hitch-depth：换了模型（贴图、SKIN4），深度程序跟着变
     if (ent.mobSwap) {
       // 新怪（借着游魂外观的）：游魂身上的附件（geoAux）也换掉
       ent.mobSwap = false;
@@ -25461,7 +25498,11 @@
     const rt = displayRT(new T.WebGLRenderTarget(64, 64));
     renderer.setRenderTarget(rt);
     // 编译闸开着（有并行编译）时：先把整批程序一起发出去编（各编各的，并行），这一帧不经过闸、照原样等它们编完（启动时本来就在载入）
-    if (gate.on) renderer.compile(scene, camera);
+    if (gate.on) {
+      renderer.compile(scene, camera);
+      depthPend.clear();
+      warmDepth([scene]); // hitch-depth：每种骨架的阴影深度程序（不管在不在这一帧的阴影范围里）
+    }
     gate.bypass = true;
     renderer.render(scene, camera);
     gate.bypass = false;
@@ -37136,7 +37177,7 @@
   // 它们万一还没编完，照原来那样当场等（宁可卡一下，也不能看不见预警）；这些材质启动和进区时都预热过，正常不会走到这一步，W.compileGate() 里 wait 记着次数。
   // 阴影（scene 传 null）和后期的全屏 pass（别的场景）不拦。没有并行编译时不装，画法和原来一模一样（devbox 的测试、bench 走这条）
   const GATE_MAX_MS = 250;
-  const gate = { on: false, bypass: false, compiled: 0, pend: new Set(), list: [], run: new WeakMap(), skip: 0, skipObj: 0, maxRun: 0, maxMs: 0, capped: 0, wait: Object.create(null) };
+  const gate = { on: false, bypass: false, compiled: 0, depth: 0, pend: new Set(), list: [], run: new WeakMap(), skip: 0, skipObj: 0, maxRun: 0, maxMs: 0, capped: 0, wait: Object.create(null) };
   function gateTag(obj) {
     for (let o = obj; o; o = o.parent) if (o.userData.gate) return o.userData.gate;
     return 'other';
@@ -37146,7 +37187,8 @@
     const props = renderer.properties, rbd = renderer.renderBufferDirect;
     gate.on = true;
     renderer.renderBufferDirect = function (cam, scn, geo, mat, obj) {
-      if (scn === scene && !gate.bypass) {
+      if (gate.bypass) return rbd.apply(this, arguments);
+      if (scn === scene) {
         const p = props.get(mat).currentProgram;
         if (p === undefined || !p.isReady()) {
           const tag = gateTag(obj);
@@ -37154,8 +37196,19 @@
             if (p === undefined) gate.pend.add(obj);
             return;
           }
-          gate.wait[tag] = (gate.wait[tag] || 0) + 1; // 当场等（和没有编译闸时一样）
+          // 当场画（和没有编译闸时一样）。只有真的等了编译才记一次（hitch-depth）：这次 draw 里链接了新程序，或者原来那个还没编完的程序这次照用。
+          // 新建的材质（每个实体、每件掉落各有一份）第一次画时也没有程序，但多半直接拿到缓存里编好的同一个程序，不等，不算
+          const n0 = renderer.info.programs.length;
+          const r = rbd.apply(this, arguments);
+          if (renderer.info.programs.length > n0 || (p !== undefined && props.get(mat).currentProgram === p)) gate.wait[tag] = (gate.wait[tag] || 0) + 1;
+          return r;
         }
+      } else if (scn === null) {
+        // 阴影 pass（scene 传 null）：不拦，只记在这里现链接的深度程序（hitch-depth 起由 warmDepth 预先编好，正常是 0）
+        const n0 = renderer.info.programs.length;
+        const r = rbd.apply(this, arguments);
+        if (renderer.info.programs.length > n0) gate.wait.shadow = (gate.wait.shadow || 0) + 1;
+        return r;
       }
       return rbd.apply(this, arguments);
     };
@@ -37198,16 +37251,98 @@
     gate.list.length = 0;
   }
   // 测试 / 探针用：skip = 跳过的「物体 × 帧」，skipObj = 被跳过过的物体数，maxRun / maxMs = 一个物体最长连续跳过几帧 / 多少毫秒，
-  // capped = 到了 GATE_MAX_MS 改成当场等的次数，wait = 没编完又不能跳过、当场等的 draw 次数（按 ent / tele / proj / loot / other 分）。reset 传 true 清零
+  // capped = 到了 GATE_MAX_MS 改成当场等的次数，wait = 没编完又不能跳过、真的当场等了编译的 draw 次数（按 ent / tele / proj / loot / other 分；
+  // shadow = 阴影 pass 里现链接的深度程序数），depth = warmDepth 预先发出去编的深度程序数。reset 传 true 清零
   W.compileGate = function (reset) {
-    const o = { on: gate.on, skip: gate.skip, skipObj: gate.skipObj, maxRun: gate.maxRun, maxMs: Math.round(gate.maxMs), capped: gate.capped, compiled: gate.compiled, wait: Object.assign({}, gate.wait) };
+    const o = { on: gate.on, skip: gate.skip, skipObj: gate.skipObj, maxRun: gate.maxRun, maxMs: Math.round(gate.maxMs), capped: gate.capped, compiled: gate.compiled, depth: gate.depth, wait: Object.assign({}, gate.wait) };
     if (reset) {
-      gate.skip = gate.skipObj = gate.maxRun = gate.maxMs = gate.capped = gate.compiled = 0;
+      gate.skip = gate.skipObj = gate.maxRun = gate.maxMs = gate.capped = gate.compiled = gate.depth = 0;
       gate.wait = Object.create(null);
       gate.run = new WeakMap();
     }
     return o;
   };
+  // ---------- 阴影深度程序预热（hitch-depth） ----------
+  // 阴影 pass 给每个投影的网格换一个深度材质画（WebGLShadowMap.getDepthMaterial：有 customDepthMaterial 用它，没有用共用的 MeshDepthMaterial），
+  // 按本体材质设好 side / map / alphaTest 这些。compile / compileAsync 只编本体材质，深度材质要到第一次进阴影才现链接：
+  // 首领（脚本模型带贴图那一套）、余烬投手这类第一次投影的那一帧就是 PC 上的一次同步等编译。
+  // 这里照 getDepthMaterial 的做法把深度材质配好，挂在那个网格上用 compile 发出去编（不等结果），再换回本体材质。
+  // 程序键里和网格有关的（实例化、蒙皮、几何体的属性）用网格本身，和画阴影时一样；绑一个渲染目标，色彩空间 / 色调映射也和画阴影时一样。
+  // 同一种组合只编一次（depthSeen）。只在有并行编译（编译闸开着）时做：没有并行编译时编译是同步的，留到第一次画（devbox 的测试、bench 不变）
+  const SHADOW_SIDE = { [T.FrontSide]: T.BackSide, [T.BackSide]: T.FrontSide, [T.DoubleSide]: T.DoubleSide };
+  const depthSeen = new Set(), depthOwn = new Map(), depthPend = new Set();
+  let depthRT = null;
+  const texSig = (t) => (t ? (t.channel | 0) + (t.isVideoTexture ? 'v' : '') + t.colorSpace : '');
+  // 照 getDepthMaterial 配：自定义深度材质直接改它（阴影 pass 每帧也是这么改的），共用的那种按配置各留一份（也替程序占着位，不被回收）
+  function depthMatFor(o) {
+    const m = o.material;
+    const side = m.shadowSide !== null && m.shadowSide !== undefined ? m.shadowSide : renderer.shadowMap.type === T.VSMShadowMap ? m.side : SHADOW_SIDE[m.side];
+    const alphaTest = m.alphaToCoverage === true ? 0.5 : m.alphaTest;
+    let d = o.customDepthMaterial;
+    if (!d) {
+      const k = [side, texSig(m.map), texSig(m.alphaMap), alphaTest > 0, !!(m.displacementMap && m.displacementScale !== 0), (m.clippingPlanes || []).length].join('|');
+      d = depthOwn.get(k);
+      if (!d) depthOwn.set(k, (d = new T.MeshDepthMaterial()));
+    }
+    d.visible = m.visible;
+    d.wireframe = m.wireframe;
+    d.side = side;
+    d.alphaMap = m.alphaMap;
+    d.alphaTest = alphaTest;
+    d.map = m.map;
+    d.clipShadows = m.clipShadows;
+    d.clippingPlanes = m.clippingPlanes;
+    d.clipIntersection = m.clipIntersection;
+    d.displacementMap = m.displacementMap;
+    d.displacementScale = m.displacementScale;
+    d.displacementBias = m.displacementBias;
+    return d;
+  }
+  function depthSig(o, d) {
+    const g = o.geometry;
+    return [d.type, d.depthPacking | 0, d.defines ? JSON.stringify(d.defines) : '', d.customProgramCacheKey ? d.customProgramCacheKey() : '', d.side, texSig(d.map), texSig(d.alphaMap), d.alphaTest > 0, !!d.alphaHash,
+      !!(d.displacementMap && d.displacementScale !== 0), (d.clippingPlanes || []).length, !!d.wireframe, !!o.isInstancedMesh, !!o.instanceColor, !!o.morphTexture, !!o.isSkinnedMesh, !!o.isBatchedMesh,
+      Object.keys(g.attributes).sort().join(','), Object.keys(g.morphAttributes).sort().join(','), !!g.morphTargetsRelative].join('|');
+  }
+  function warmDepth(roots) {
+    if (!gate.on) return 0;
+    const reps = [];
+    for (const root of roots)
+      root.traverse((o) => {
+        if (!o.isMesh || !o.castShadow || !o.geometry || !o.material || Array.isArray(o.material) || !o.material.visible) return;
+        const d = depthMatFor(o), k = depthSig(o, d);
+        if (depthSeen.has(k)) return;
+        depthSeen.add(k);
+        reps.push([o, d, o.material]);
+      });
+    if (!reps.length) return 0;
+    const rt0 = renderer.getRenderTarget(), fog0 = scene.fog;
+    if (!depthRT) depthRT = new T.WebGLRenderTarget(1, 1); // check-three: ok（故意不用 displayRT：阴影贴图也是普通渲染目标，程序键要和它一样）
+    for (const r of reps) r[0].material = r[1];
+    try {
+      renderer.setRenderTarget(depthRT);
+      // 阴影 pass 调 renderBufferDirect 时 scene 传 null，three 换成一个空场景：没有雾。程序键里有雾的几项（fog / fogExp2），
+      // 带着主场景的雾编出来的是另一个程序（实测：键只差这两项，阴影里照样现链接），所以编的时候把雾拿掉（灯光照常从主场景取）
+      scene.fog = null;
+      renderer.compile({ traverseVisible() {}, traverse(cb) { for (const r of reps) cb(r[0]); } }, camera, scene);
+      gate.depth += reps.length;
+    } catch (e) {
+      /* 编不了就留到第一次画阴影的时候 */
+    } finally {
+      scene.fog = fog0;
+      for (const r of reps) r[0].material = r[2];
+      renderer.setRenderTarget(rt0);
+    }
+    return reps.length;
+  }
+  W.depthWarmInfo = () => ({ seen: [...depthSeen], pend: depthPend.size, own: depthOwn.size }); // 测试 / 探针用
+  // 新建 / 换了模型的实体记下来，下一帧开头一起编（一帧里刷一群怪只遍历一次主场景的灯光）
+  function depthFlush() {
+    if (!depthPend.size) return;
+    const roots = [...depthPend];
+    depthPend.clear();
+    warmDepth(roots);
+  }
   // 一个物体（或一组）的程序都编完了没有：有并行编译时用 isReady() 问（不等），没有时总是 true
   function progsReady(root) {
     let ok = true;
@@ -37222,6 +37357,7 @@
   }
   W.render = function () {
     zoneFrames++;
+    if (gate.on && depthPend.size) depthFlush();
     autoQualityWatch();
     ldFill();
     if (W.pxRender) W.pxRender(); // style-pixel 实验（?px=），见 js/pixel.js
