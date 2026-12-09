@@ -25403,8 +25403,8 @@
   W.v4Smash = function (x, z, R) {
     if (qualId !== 'high') return false;
     W.thinRing(x, z, R, 0xffc070, 0x5a3a1a, 0.32, 14);
-    v4Bloom(x, 0.8, z, R * 0.9, 0xffb050, 1.2, 0.18);
-    v4Timed(x, z, R * 1.3, 0xffa050, 0.55, 0.5);
+    v4Bloom(x, 0.8, z, R * 0.6, 0xff9a40, 0.9, 0.15);
+    v4Timed(x, z, R * 0.8, 0xff8a3a, 0.35, 0.35);
     return true;
   };
   // vfx4（只在高画质）：战锤普攻终结的冲击波——厚的淡色实心环换成一道往外扩的暖色细环 + 一圈往外甩的火星 + 地面暖光。返回 false 时 game.js 照旧画环
@@ -25416,7 +25416,7 @@
       const a = (i / 14) * TAU + vr(-0.15, 0.15), v = vr(7, 10);
       vsEmit(x + Math.sin(a) * 0.6, 0.3, z + Math.cos(a) * 0.6, Math.sin(a) * v, vr(0.5, 2), Math.cos(a) * v, vr(0.22, 0.32), 0.05, vr(0.3, 0.45), 0, 0, 8, 3);
     }
-    v4Timed(x, z, R * 0.8, 0xffa050, 0.45, 0.5);
+    v4Timed(x, z, R * 0.6, 0xff8a3a, 0.3, 0.35);
     return true;
   };
   // 处决冲刺的残影：沿路径撒一串往后飘的光屑
@@ -26619,8 +26619,8 @@
     if (qualId === 'high') {
       // vfx4：实心淡环换成细环；落点一团有边界的暖光 + 地面光
       W.thinRing(x, z, w0 * 1.6 + 0.8, 0xffc070, 0x5a3a1a, 0.32, 14);
-      v4Bloom(x, 0.9, z, w0 + 1.2, 0xffb050, 1.3, 0.2);
-      v4Timed(x, z, w0 + 2.2, 0xffa050, 0.6, 0.6);
+      v4Bloom(x, 0.9, z, w0 * 0.6 + 0.7, 0xff9a40, 0.9, 0.15); // 亮地 ≤ 45% 灰、0.4 秒内退掉：光团小、偏暖，地面光短
+      v4Timed(x, z, w0 + 1.0, 0xff8a3a, 0.35, 0.35);
     } else W.ring(x, z, w0 * 1.6 + 0.8, hex, 0.35);
     W.decal(5, x, z, w0 + 0.9, rand(0, TAU), hex, 3.5);
     W.smoke(x, 0.4, z, 0.9, 10, 0x5a4a3e);
@@ -30495,7 +30495,7 @@
       mFlat(p.x, 0.9, p.z, a, r, r);
       vsNow(VSH.blade, sbC[0], sbC[1], sbC[2], 0.25, 0.45, 0);
     }
-    if (v4Hi && sbDir > 0) v4Light(p.x, p.z, sbR * 1.05, 0xe0904a, 0.5 * fade); // vfx4：脚下一圈暖光跟着人走
+    if (v4Hi && sbDir > 0) v4Light(p.x, p.z, Math.min(1.6, sbR * 0.5), 0xd8783a, 0.22 * fade); // vfx4：脚下一小团暖光跟着人走（不把整个圈里照亮：亮地 ≤ 45% 灰）
   }
   // vfx4（只在高画质）：开着的增益每帧画在身上。烬甲：四块余烬甲片绕胸口慢慢转（暗边、暖色亮面），脚下一圈淡暖光；
   // 心火：脚边三根绕着走的矮火舌 + 一圈橙色地面光。最后 0.5 秒淡掉。不取随机数
