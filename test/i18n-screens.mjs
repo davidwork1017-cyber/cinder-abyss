@@ -287,12 +287,14 @@ export async function settleAnims(page, cap = 20000) {
 }
 
 // settleAnims 的自检（zh-snapshot / i18n-leak 开头跑一次，空白页上约 0.3 秒）：摆出死亡画面那种局面——
-// settleAnims 拍下动画列表（第一次调 getAnimations）的那一刻起两个过渡：#a 250 ms，#b 1 秒；50 ms 后 #b 被 display:none 取消，
-// 这时它还在等 #a。旧写法轮到 #b 才读 finished，拿到永远不结束的 promise，挂死；现在要在上限内返回。
-// 再核对局面真是这样摆出来的（列表里有两个、#b 收到 transitioncancel、取消时 #a 还在播），
-// 而且 #a 真放完了（它的动画 playState 是 finished、没被取消、等够 250 ms），不能提前放行。
-// page：工具自己的页面，只用来找到浏览器；自检开一个新的浏览器上下文（harness 的页面在默认上下文里，那里不让再开页面），跑完关掉
-export async function settleSelfTest(page) {
+// settleAnims 拍下动画列表（第一次调 getAnimations）的那一刻起两个过渡 #a 250 ms、#b 1 秒，拍完当场把 #b display:none 取消
+// （强制算一次样式，同步取消，不靠定时器）。列表里有 #b，但它已经 idle：旧写法等完 #a 轮到 #b 才读 finished，
+// 拿到永远不结束的 promise，挂死；现在要在上限内返回。
+// 核对：局面真是这样摆出来的（列表里两个、#b 当场 idle、#a 在播），#a 真放完了（拍下的那个动画 playState 是 finished；返回早了它还在 running），不能提前放行。
+// 只看动画对象自己的状态，不靠 transitionend / transitioncancel 事件：机器忙时事件比 finished 晚派发，读早了会误报。
+// page：工具自己的页面，只用来找到浏览器；自检开一个新的浏览器上下文（harness 的页面在默认上下文里，那里不让再开页面），跑完关掉。
+// settle：要测的等待函数（默认 settleAnims；实验里传旧写法，证明自检抓得到它）
+export async function settleSelfTest(page, settle = (p) => settleAnims(p, 3000)) {
   const ctx = await page.context().browser().newContext();
   const p = await ctx.newPage();
   try {
@@ -301,8 +303,6 @@ export async function settleSelfTest(page) {
       const a = document.getElementById('a'), b = document.getElementById('b'), S = (window.__self = {});
       getComputedStyle(a).opacity;
       getComputedStyle(b).opacity;
-      a.addEventListener('transitioncancel', () => (S.aCancel = true));
-      b.addEventListener('transitioncancel', () => (S.bCancel = true));
       const orig = Document.prototype.getAnimations;
       document.getAnimations = function () {
         if (S.t0 !== undefined) return orig.call(this);
@@ -311,18 +311,19 @@ export async function settleSelfTest(page) {
         const L = orig.call(this);
         S.t0 = performance.now();
         S.snap = L.length;
-        window.__selfA = L.find((x) => x.effect && x.effect.target === a);
-        setTimeout(() => {
-          S.aRunning = a.getAnimations().some((x) => x.playState === 'running');
-          b.style.display = 'none';
-        }, 50);
+        const A = L.find((x) => x.effect && x.effect.target === a), B = L.find((x) => x.effect && x.effect.target === b);
+        window.__selfA = A;
+        b.style.display = 'none';
+        getComputedStyle(b).display; // 当场算样式：#b 的过渡这时就被取消
+        S.bIdle = !!B && B.playState === 'idle';
+        S.aRunning = !!A && A.playState === 'running';
         return L;
       };
     });
-    await settleAnims(p, 3000);
+    await settle(p);
     const r = await p.evaluate(() => Object.assign({}, window.__self, { ms: performance.now() - window.__self.t0, aState: window.__selfA ? window.__selfA.playState : 'none' }));
-    if (r.snap !== 2 || !r.bCancel || !r.aRunning) throw new Error('settleAnims 自检没摆出要测的局面：' + JSON.stringify(r));
-    if (r.aState !== 'finished' || r.aCancel || r.ms < 240) throw new Error('settleAnims 自检不对：' + JSON.stringify(r));
+    if (r.snap !== 2 || !r.bIdle || !r.aRunning) throw new Error('settleAnims 自检没摆出要测的局面：' + JSON.stringify(r));
+    if (r.aState !== 'finished') throw new Error('settleAnims 自检不对：' + JSON.stringify(r));
     return Math.round(r.ms);
   } finally {
     await ctx.close().catch(() => {});
