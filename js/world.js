@@ -37336,19 +37336,72 @@
   // ---------- 绊雷的自产模型（imbue 批，用户：「雷的建模有点粗糙」）----------
   // ca/gear_mine 在 kit-gear 包里（和提灯同一个包，第一次放绊雷时才要：W.mineNeed）。高 / 中 / 低画质都画同一个模型（一个实例化网格，
   // 地上所有的雷一次 draw，没有雷时 count = 0 不画；一枚约 500 面，最多 8 枚）；包没到之前画一块暗色碎块顶着
-  let mineSt = 0, mineGeo = null, mineMesh = null;
+  let mineSt = 0, mineGeo = null, mineMesh = null, mineHiGeo = null, mineHiMesh = null;
   const MINE_MAX = 8;
   W.mineNeed = function () {
     if (mineSt || !G.assets || !G.assets.known || !G.assets.known('kit-gear')) return;
     mineSt = 1;
     G.assets.need(['kit-gear']).then((ok) => {
       mineGeo = ok ? G.assets.geo('ca/gear_mine') : null;
+      mineHiGeo = ok ? G.assets.geo('ca/gear_trip_mine') : null; // vfx-audit WP2：高画质的 AI 圆盘地雷（同一个包）
       mineSt = mineGeo ? 2 : 3;
     });
   };
   W.mineModelState = () => mineSt;
-  function mineModels(ms, lo) {
+  // vfx4（高画质）：AI 圆盘地雷，黄铜压帽是余烬面（aGlow），按每枚雷的 aPulse 自发光：上膛前暗暗的一点，上膛后慢慢一明一暗
+  function mineHiMat() {
+    const m = new T.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.6, metalness: 0.2 });
+    m.onBeforeCompile = (sh) => {
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute float aGlow;\nattribute float aPulse;\nvarying float vMineGlow;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvMineGlow = aGlow * aPulse;');
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying float vMineGlow;')
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += vec3(1.0, 0.55, 0.18) * vMineGlow;');
+    };
+    m.customProgramCacheKey = () => 'mineHi';
+    return m;
+  }
+  function mineHiModels(ms, on, t) {
+    if (on && !mineHiMesh && mineHiGeo && mineHiGeo.attributes.aGlow) {
+      mineHiMesh = new T.InstancedMesh(mineHiGeo, mineHiMat(), MINE_MAX);
+      mineHiMesh.geometry = mineHiGeo.clone();
+      mineHiMesh.geometry.setAttribute('aPulse', new T.InstancedBufferAttribute(new Float32Array(MINE_MAX), 1).setUsage(T.DynamicDrawUsage));
+      mineHiMesh.frustumCulled = false;
+      mineHiMesh.count = 0;
+      scene.add(mineHiMesh);
+    }
+    if (!mineHiMesh) return false;
+    const pa = mineHiMesh.geometry.attributes.aPulse;
+    let n = 0;
+    if (on)
+      for (let i = 0; i < ms.length && n < MINE_MAX; i++) {
+        const m = ms[i], k = Math.min(1, m.t / 0.4), armK = m.arm > 0 ? 0 : Math.max(0, 1 - -m.arm / 0.25);
+        _kvp.set(m.x, -0.01 - (1 - k) * 0.06, m.z);
+        _kve.set(0, m.id * 1.3, 0, 'YXZ');
+        _kvq.setFromEuler(_kve);
+        _kvs.set(2, 2, 2);
+        _pm.compose(_kvp, _kvq, _kvs);
+        pa.array[n] = m.arm > 0 ? 0.25 * k : 0.7 + 0.5 * Math.sin(t * 5 + m.id) + armK * 1.5; // 上膛那 0.25 秒亮一下
+        mineHiMesh.setMatrixAt(n++, _pm);
+      }
+    if (n !== mineHiMesh.count || n) {
+      mineHiMesh.count = n;
+      mineHiMesh.instanceMatrix.needsUpdate = true;
+      pa.needsUpdate = true;
+    }
+    mineHiMesh.visible = n > 0;
+    return on && n > 0;
+  }
+  function mineModels(ms, lo, t) {
     const on = mineSt === 2 && !!scene;
+    // vfx4：高画质有 AI 圆盘地雷时画它，旧的爪式陷阱这一帧一枚不画（中、低画质反过来）
+    const hi = on && qualId === 'high' && !!mineHiGeo && !!mineHiGeo.attributes.aGlow;
+    if (mineHiMesh || hi) mineHiModels(ms, hi, t || 0);
+    if (hi) {
+      if (mineMesh && mineMesh.count) { mineMesh.count = 0; mineMesh.visible = false; }
+      return 'hi';
+    }
     if (on && !mineMesh) {
       mineMesh = new T.InstancedMesh(mineGeo, new T.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.55, metalness: 0.25, color: 0xa8a6ac }), MINE_MAX); // color：调色板的锈铁偏浅，稍压一点（盘身暗、爪子和夹箍比盘身亮两档，游戏镜头下认得出爪子）
       mineMesh.frustumCulled = false;
@@ -37379,9 +37432,14 @@
     if (model) {
       // 模型上的琥珀小灯：上膛前暗（灯窝里一点暗橙），上膛那一下闪一次，之后一直亮着一点（不闪个不停）
       const armK = m.arm > 0 ? 0 : Math.max(0, 1 - (-m.arm) / 0.25);
+      if (model === 'hi') {
+        // vfx4：AI 圆盘地雷的黄铜压帽自己发光（mineHiModels）；上膛后压帽上方一团小的暖光，一明一暗跟着压帽
+        if (m.arm <= 0) vsGlow(m.x, 0.5, m.z, 0.5 + armK * 0.4, 1, 0.6, 0.22, (0.25 + 0.15 * Math.sin(t * 5 + m.id) + armK * 0.5) * fade, 47);
+      } else {
       mPose(m.x, 0.21, m.z, _pqI, 0.065, 0.04, 0.065); // ai3d-skills：AI 的绊雷中间的灯钮顶在 0.218 米（原来的脚本件灯窝在 0.155）
       d2bLin(m.arm > 0 ? 0x5a2808 : 0xff9a28, (m.arm > 0 ? 0.6 : 0.9) * fade);
       vsNow(VSH.chip, _dc.r, _dc.g, _dc.b, m.arm > 0 ? 0 : 0.12 + armK * 0.6, 0, 0); // 琥珀色：平时只留一点亮芯，上膛那 0.25 秒闪亮一下
+      }
       if (m.arm <= 0) {
         // 绊线反光：触发半径上一圈很淡的细边（玩家的暖色，不是敌方预警的红），只画边、不铺面
         // 一整圈细边（不铺面），玩家的暖色；一道很淡的反光慢慢绕着走，看得出是「上了膛的线」
@@ -37952,7 +38010,7 @@
     if (!PF.vShape || !G.mineState) return;
     const t = G.state ? G.state.time : 0, lo = qualId === 'low';
     const ms = G.mineState();
-    const model = mineModels(ms, lo);
+    const model = mineModels(ms, lo, t);
     for (let i = 0; i < ms.length; i++) mineDraw(ms[i], t, lo, model);
     const bs = G.burnState();
     for (let i = 0; i < bs.length; i++) burnDraw(bs[i], t, lo);
@@ -38054,8 +38112,12 @@
     b1Chips(m.x, 0.1, m.z, qualId === 'low' ? 1 : 3, 0.1, 0.6, 1.4, 0x6a5e50, 0x2a2420, 0.04, 0.07);
   };
   // 绊雷炸开（imbue 批）：一圈往外崩的弹片 + 几团暗芯的尘土，亮芯只有 0.3 米、50 毫秒；连爆的第二枚起（small）只放一圈暗色碎片（cluster calm）
-  W.mineBoom = function (x, z, R, small) {
+  // icy：冰缓的绊雷（夜猎的冰缓附加效果）——高画质的裂缝、光团、火星换成冰青色；不传时按下面的规则自己判断
+  W.mineBoom = function (x, z, R, small, icy) {
     if (!PF.vShape) return;
+    // 夜猎的冰缓附加效果（hunter-kit 的 G.HUNT.snare.chill：夜猎炸到的都冰缓）在时自己认出来，不用改 game.js 的调用
+    const P = G.player;
+    if (icy === undefined) icy = !!(P && P.cp && P.cp.cls === 'hunt' && G.HUNT && G.HUNT.snare && G.HUNT.snare.chill > 0);
     const lo = qualId === 'low';
     if (small) {
       b1Chips(x, 0.25, z, lo ? 2 : 4, 0.15, 1.5, R * 1.4, 0x5a5048, 0x221e1a, 0.04, 0.08);
@@ -38078,13 +38140,23 @@
       vsEmit(x + Math.sin(a) * 0.3, 0.3, z + Math.cos(a) * 0.3, Math.sin(a) * v / dk4, vr(0.3, 0.7), Math.cos(a) * v / dk4, vr(0.6, 0.85) * dk4, vr(0.3, 0.45) * dk4, undefined, vr(0, TAU), 0, 0, 2);
     }
     if (qualId === 'high') {
-      // vfx4：不铺一整块暗色焦痕（远看像个灰盘子），换成五道往外裂的余烬缝 + 一团有边界的暖光
-      for (let i = 0; i < 5; i++) {
-        const a = (i / 5) * TAU + vr(-0.3, 0.3);
-        v4Bed(x + Math.sin(a) * R * 0.3, z + Math.cos(a) * R * 0.3, R * 0.5, 0.18, a, 0xff8a3a, 0.5, 1.0);
+      // vfx4：不铺一整块暗色焦痕（远看像个灰盘子），换成七道一直裂到爆炸半径的余烬缝（每道再分一小叉）+ 一团有边界的大光 + 地面光 + 一圈往外甩的火星。
+      // 50% 缩放下也看得出炸了多大；光团 0.18 秒、地面光 0.35 秒退掉（地面不过 45% 灰）
+      const cA = icy ? 0x5ad8f0 : 0xff8a3a, cB = icy ? 0x6ae0ff : 0xff9a40, cS = icy ? 0xc8f4ff : 0xffc070, cD = icy ? 0x1a4a6a : 0x9a4016;
+      for (let i = 0; i < 7; i++) {
+        const a = (i / 7) * TAU + vr(-0.25, 0.25), L = R * vr(0.85, 1.0);
+        v4Bed(x + Math.sin(a) * L * 0.5, z + Math.cos(a) * L * 0.5, L, 0.2, a, cA, 0.55, 1.1);
+        const b = a + (i % 2 ? 0.45 : -0.45), r0 = L * 0.55;
+        v4Bed(x + Math.sin(a) * r0 + Math.sin(b) * R * 0.15, z + Math.cos(a) * r0 + Math.cos(b) * R * 0.15, R * 0.3, 0.12, b, cA, 0.4, 0.9);
       }
       W.vDecal('scorch', x, z, R * 0.18, 2.0, 0x1e1812);
-      v4Bloom(x, 0.6, z, R * 0.5, 0xff9a40, 0.9, 0.15);
+      v4Bloom(x, 0.6, z, R * 0.75, cB, 1.2, 0.18);
+      v4Timed(x, z, R * 0.7, cA, 0.35, 0.35);
+      vsBrush(VSH.bar, 0, 0, cS, cD, 0.4, 0.3, 0.45, 0.9);
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * TAU + vr(-0.2, 0.2), v = R * vr(4, 5.5);
+        vsEmit(x, 0.35, z, Math.sin(a) * v, vr(0.5, 2), Math.cos(a) * v, vr(0.18, 0.26), 0.05, vr(0.3, 0.45), 0, 0, 8, 3);
+      }
     } else if (!lo) W.vDecal('scorch', x, z, R * 0.4, 2.5, 0x1e1812);
   };
   W.mineTether = function (x, z, R, list) {
