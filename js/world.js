@@ -25280,7 +25280,8 @@
   const IMP_RIM = { cut: 0xff9a50, ash: 0xff7a2c, blink: 0xb07aff };
   const IMP_STREAK = { cut: [0xff8a3a, 0xc04a1a], ash: [0xffa040, 0xcc5418], blink: [0xc58aff, 0x7a44c0] }; // 亮余烬边（前 40% 亮一档，之后余烬色），不混白
   let impKickT = -9;
-  let impStreakN = 0, impHitN = 0; // vfx4：这一帧画了几道重斩痕 / 几个命中月牙（pfBegin 清零）
+  let impStreakN = 0, impHitN = 0, impSparkN = 0; // vfx4：这一帧画了几道重斩痕 / 几个命中 / 几道碎光（pfBegin 清零）
+  const IMP_SPARK_HI = 48;
   let impFin = false; // skill-b3a：这一下是瞬断 / 千刃收刀的最后一下（多一颗 ≤ 60 毫秒的小近白芯）
   W.impactStyle = (s2, fin) => { impStyle = s2 || null; impFin = !!(s2 && fin); };
   W.impactStyleNow = () => impStyle;
@@ -25291,7 +25292,9 @@
     // vfx4（高画质）：同一帧第 9 个命中起不画近白的星和月牙、碎光只留 1 道（影刺一下暴击 20 只怪会炸成一大片近白的刺）
     const many = qualId === 'high' && ++impHitN > 8;
     if (!many) tChunk(1, x - sn * 0.15, y + 0.1, z - cs * 0.15, 0, 0, 0, 0.16 + w * 0.03, (0.46 + w * 0.12 + (crit ? 0.16 : 0)) * (impStyle ? 0.5 : 1), pal[0], pal[1], 0);
-    for (let i = 0, m = many ? 1 : (lo ? 2 : 4) + w * 2 + (crit ? 2 : 0); i < m; i++) {
+    // vfx4（高画质）：一帧里所有命中的碎光合起来最多 IMP_SPARK_HI 道（影刺暴击 20 只怪 = 300 多道近白尖片，糊成一大团）
+    const sparkCap = qualId === 'high' ? Math.max(0, IMP_SPARK_HI - impSparkN) : 999;
+    for (let i = 0, m = Math.min(sparkCap, many ? 1 : (lo ? 2 : 4) + w * 2 + (crit ? 2 : 0)); i < m; i++, impSparkN++) {
       const a = ang + rand(-0.75, 0.75) * (i % 3 === 0 ? 1.8 : 1), v = (7 + w * 2.5) * rand(0.45, 1);
       tChunk(0, x, y + rand(-0.15, 0.2), z, Math.sin(a) * v, rand(1.5, 5) + w, Math.cos(a) * v, rand(0.2, 0.34) + w * 0.03, rand(0.13, 0.2) + w * 0.03, pal[0], i % 2 ? pal[1] : pal[2], 16);
     }
@@ -25328,7 +25331,8 @@
         W.punch(ang, 0.09);
       }
     }
-    const n = 3 + w * 2 + (crit ? 3 : 0), sp = 9 + w * 3.5;
+    const n = Math.min(qualId === 'high' ? Math.max(0, IMP_SPARK_HI - impSparkN) : 999, many ? 1 : 3 + w * 2 + (crit ? 3 : 0)), sp = 9 + w * 3.5;
+    if (qualId === 'high') impSparkN += n;
     for (let i = 0; i < n; i++) {
       const a = ang + rand(-0.7, 0.7) * (i % 4 === 0 ? 2.2 : 1), v = sp * rand(0.35, 1);
       const wh = i % 3 === 0 ? 0.35 : 0.08; // 卡通版：火花保留颜色，少混白
@@ -28057,7 +28061,7 @@
     camQ.copy(camera.quaternion);
     camB.set(0, 0, 1).applyQuaternion(camQ);
     for (let i = 0; i < PF_LIST.length; i++) PF_LIST[i].n = 0;
-    impStreakN = impHitN = 0;
+    impStreakN = impHitN = impSparkN = 0;
   }
   function pfEnd() {
     for (let i = 0; i < PF_LIST.length; i++) {
