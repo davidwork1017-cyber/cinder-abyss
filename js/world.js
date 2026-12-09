@@ -11,24 +11,104 @@
   // 读位置的地方用 G.toFrame / G.rectToFrame 换过来，画面尺寸用 G.viewW / G.viewH，交给 elementFromPoint 的用 G.toScreen 换回去。
   // G.rot 平时（桌面永远）是 null，这几个原样返回
   G.rot = null; // 转着时：{ dir: 'cw' | 'ccw', W, H }，W / H 是屏幕（竖着）的宽高
-  G.viewW = () => (G.rot ? G.rot.H : window.innerWidth);
-  G.viewH = () => (G.rot ? G.rot.W : window.innerHeight);
-  G.toFrame = (x, y) => {
+  // 界面缩放（pc-ui）：桌面上整页（body）按 G.uiK 放大，HUD、面板、浮窗、世界层的名牌一起变大（1440p 下字不再只有 11 px）。
+  // 「画面坐标」因此是缩放前的 CSS 像素：G.toFrame / G.rectToFrame / G.viewW / G.viewH 都除以 G.uiK，G.toScreen 乘回去。
+  // 3D 画布和叠加层（#gl / #overlay / 小地图图标层）不跟着放大（style.css 的 html.ui-k 反向缩回去，按屏幕像素一比一画），
+  // 所以世界这边（world.js 的画布尺寸、W.project、鼠标点在地上哪里）用「世界坐标」= 屏幕像素：G.toView / G.rectToView / G.viewPxW / G.viewPxH。
+  // 两边换算：G.frameToView / G.viewToFrame。触屏、旋转横屏永远是 1（两种坐标一样）
+  G.uiK = 1;
+  G.viewW = () => (G.rot ? G.rot.H : window.innerWidth / G.uiK);
+  G.viewH = () => (G.rot ? G.rot.W : window.innerHeight / G.uiK);
+  G.viewPxW = () => (G.rot ? G.rot.H : window.innerWidth);
+  G.viewPxH = () => (G.rot ? G.rot.W : window.innerHeight);
+  G.toView = (x, y) => {
     const r = G.rot;
     if (!r) return { x, y };
     return r.dir === 'cw' ? { x: y, y: r.W - x } : { x: r.H - y, y: x };
   };
+  G.toFrame = (x, y) => {
+    const p = G.toView(x, y), k = G.uiK;
+    if (k !== 1) (p.x /= k), (p.y /= k);
+    return p;
+  };
   G.toScreen = (x, y) => {
-    const r = G.rot;
-    if (!r) return { x, y };
+    const r = G.rot, k = G.uiK;
+    if (!r) return { x: x * k, y: y * k };
     return r.dir === 'cw' ? { x: r.W - y, y: x } : { x: y, y: r.H - x };
   };
-  G.rectToFrame = (b) => {
+  G.rectToView = (b) => {
     if (!G.rot) return b;
-    const a = G.toFrame(b.left, b.top), c = G.toFrame(b.right, b.bottom); // 转 90° 后矩形还是横平竖直的，对角两点就够
+    const a = G.toView(b.left, b.top), c = G.toView(b.right, b.bottom); // 转 90° 后矩形还是横平竖直的，对角两点就够
     const l = Math.min(a.x, c.x), t = Math.min(a.y, c.y), r = Math.max(a.x, c.x), bt = Math.max(a.y, c.y);
     return { left: l, top: t, right: r, bottom: bt, width: r - l, height: bt - t, x: l, y: t };
   };
+  G.rectToFrame = (b) => {
+    const v = G.rectToView(b), k = G.uiK;
+    if (k === 1) return v;
+    return { left: v.left / k, top: v.top / k, right: v.right / k, bottom: v.bottom / k, width: v.width / k, height: v.height / k, x: v.left / k, y: v.top / k };
+  };
+  G.viewToFrame = (p) => (G.uiK === 1 || !p ? p : { x: p.x / G.uiK, y: p.y / G.uiK, ok: p.ok });
+  G.frameToView = (x, y) => ({ x: x * G.uiK, y: y * G.uiK });
+  // 设置里的「界面缩放」：存在这台设备上（localStorage，同「语言」），不进存档。'auto' 或 90–150（百分比）
+  const UIK_KEY = 'cinder-abyss-uiscale';
+  G.uiScalePref = function () {
+    let v = null;
+    try {
+      v = localStorage.getItem(UIK_KEY);
+    } catch (e) {}
+    return v && /^\d+$/.test(v) && +v >= 90 && +v <= 150 ? +v : 'auto';
+  };
+  G.setUiScale = function (v) {
+    try {
+      if (v === 'auto') localStorage.removeItem(UIK_KEY);
+      else if (+v >= 90 && +v <= 150) localStorage.setItem(UIK_KEY, String(Math.round(+v)));
+    } catch (e) {}
+    G.uiScaleApply();
+    window.dispatchEvent(new Event('resize')); // 画布、提示的摆放、面板都按新的画面尺寸重排
+  };
+  // 此刻该用多大：触屏 / 旋转横屏 1；自动 = 画面高 / 1080（1080p 1、1440p 1.33、4K 封顶 1.75）；
+  // 再保证缩放后的画面不小于 1280 × 800（桌面排法的门槛，style.css 的媒体查询按真实窗口算）——这条只往下压到 1 为止，不把小窗口缩小
+  function uiKCalc() {
+    const de = document.documentElement;
+    if (G.rot || de.classList.contains('touch-ui')) return 1;
+    const Wd = window.innerWidth, H = window.innerHeight;
+    if (!(Wd > 0 && H > 0)) return 1;
+    const p = window.CA_UIK ? +window.CA_UIK * 100 : G.uiScalePref(); // CA_UIK：测试 / 截图写死（页面加载前设）
+    const want = p === 'auto' ? Math.min(1.75, Math.max(1, H / 1080)) : p / 100;
+    return Math.max(Math.min(want, Wd / 1280, H / 800), Math.min(want, 1));
+  }
+  G.uiScaleAuto = () => Math.min(1.75, Math.max(1, window.innerHeight / 1080));
+  // 按 uiKCalc 摆 body：和旋转横屏同一个办法（body 定在左上角，宽高 = 缩放前的画面，transform 放大；CSS 的 vw / vh 换成 --vw / --vh）。
+  // 每次改尺寸都要调（world.js 先挂的 resize，比画布、提示摆放都早）；touch.js 开关触屏界面时也调
+  G.uiScaleApply = function () {
+    const b = document.body, de = document.documentElement;
+    if (!b) return G.uiK;
+    const k = uiKCalc(), was = de.classList.contains('ui-k');
+    G.uiK = k;
+    if (k === 1) {
+      if (was) {
+        de.classList.remove('ui-k');
+        for (const p of ['position', 'left', 'top', 'width', 'height', 'transform', 'transformOrigin']) b.style[p] = '';
+        for (const v of ['--vw', '--vh', '--dvh', '--ui-ik']) de.style.removeProperty(v);
+      }
+      return k;
+    }
+    const w = window.innerWidth / k, h = window.innerHeight / k;
+    de.classList.add('ui-k');
+    b.style.position = 'fixed';
+    b.style.left = b.style.top = '0px';
+    b.style.width = w + 'px';
+    b.style.height = h + 'px';
+    b.style.transformOrigin = '0 0';
+    b.style.transform = 'scale(' + k + ')';
+    de.style.setProperty('--vw', w / 100 + 'px');
+    de.style.setProperty('--vh', h / 100 + 'px');
+    de.style.setProperty('--dvh', h / 100 + 'px');
+    de.style.setProperty('--ui-ik', String(1 / k));
+    return k;
+  };
+  window.addEventListener('resize', () => G.uiScaleApply());
+  G.uiScaleApply();
   // 世界层的 rand 是画面随机数（data.js 的 G.vrand）：特效 / 画面用它；建外观期间它照旧取换过的 Math.random（布景摆放不变）。
   // 模拟要的随机（布局种子、异兆点位）直接写 Math.random，不走 rand
   const rand = G.vrand, vrnd = G.vr;
@@ -62,6 +142,60 @@
     CAM_LEAD = CAMERA.lead;
   }
   camDerive();
+  // pc-ui：大首领近身时的取景（只是画面，模拟不读它）。首领站在玩家北边几米时，固定镜头下它的上半身出画、头顶压在顶上的首领条下面。
+  // 这时镜头只平移不转：沿镜头方向往后拉（最多 BF.dist 米）、焦点往北挪（最多 BF.lead 米），拉到首领头顶落在首领条下沿以下为止，
+  // 玩家的脚不低过底部 HUD 那一条。W.inView（敌人 AI 用）、模拟照旧按原来的镜头算，所以打斗的结果不变
+  const BF = { dist: 8, lead: 6.5, range: 14, pad: 14, inK: 2.2, outK: 1.1 };
+  let bfK = 0, bfD = 0, bfL = 0; // 当前的取景程度（0..1，平滑过的）和由它得出的后拉、北挪（米）
+  // 镜头按 (后拉 d, 北挪 l) 取景时，相对玩家 (dz, 高 y) 的点在画面上的纵坐标（CSS 像素）；镜头不绕 y 轴转，横向不用算
+  function bfScreenY(dz, y, d, l, h) {
+    const a = (CAMERA.pitch * Math.PI) / 180, sa = Math.sin(a), ca = Math.cos(a), D = CAMERA.dist + d;
+    const vy = y - (CAMERA.lookY + sa * D), vz = dz - (ca * D + CAMERA.lead - l);
+    const depth = -vy * sa - vz * ca;
+    if (depth <= 0.1) return -1e4;
+    return (h / 2) * (1 - (vy * ca - vz * sa) / (depth * Math.tan((BASE_FOV * Math.PI) / 360)));
+  }
+  // 顶上首领条的下沿（ui.js 的 G.topBarFloor 给的是画面坐标）换成世界坐标（叠加层、镜头取景用）
+  function tbFloor() {
+    const f = G.topBarFloor ? G.topBarFloor() : null, k = G.uiK;
+    return f && k !== 1 ? { l: f.l * k, r: f.r * k, y: f.y * k } : f;
+  }
+  function bfTarget() {
+    const P = G.player, st = G.state;
+    if (BF.off || !P || !st || P.dead || vh < 50 || document.documentElement.classList.contains('touch-ui')) return 0; // 只在桌面（手机屏小，拉远了什么都变小；触屏首领条也大）
+    let best = 0;
+    for (const e of [st.boss, G.barMini]) {
+      if (!e || e.dead || e.removed || e.echo || !(e.height > 0)) continue;
+      const dz = e.z - P.z;
+      if (Math.hypot(e.x - P.x, dz) > BF.range) continue;
+      const uk = G.uiK, fl = tbFloor(), top = (fl ? fl.y : VIEW_PAD * uk) + BF.pad * uk, top3 = e.height * 1.04; // 屏幕像素（界面缩放时 HUD 的边距跟着放大）
+      if (bfScreenY(dz, top3, 0, 0, vh) >= top) continue; // 原来的镜头就装得下
+      if (bfScreenY(dz, 0, 0, 0, vh) < -vh * 0.15) continue; // 脚也远在画面上方：还没走近，不拉
+      const floor = vh - (HUD_BAND + 24) * uk; // 玩家的脚不低过这里
+      let lo = 0, hi = 1;
+      if (bfScreenY(0, 0, BF.dist, BF.lead, vh) > floor) {
+        // 拉满会把玩家压进底部 HUD：先找玩家还站得住的最大程度
+        for (let i = 0; i < 10; i++) {
+          const m = (lo + hi) / 2;
+          if (bfScreenY(0, 0, BF.dist * m, BF.lead * m, vh) > floor) hi = m;
+          else lo = m;
+        }
+        hi = lo;
+        lo = 0;
+      }
+      const cap = hi;
+      if (bfScreenY(dz, top3, BF.dist * cap, BF.lead * cap, vh) < top) best = Math.max(best, cap);
+      else {
+        for (let i = 0; i < 10; i++) {
+          const m = (lo + hi) / 2;
+          if (bfScreenY(dz, top3, BF.dist * m, BF.lead * m, vh) < top) lo = m;
+          else hi = m;
+        }
+        best = Math.max(best, hi);
+      }
+    }
+    return best;
+  }
   const HUD_BAND = 140; // 画面底部被技能栏 / 血球占住的高度（CSS 像素），W.inView 把它当作看不见
   const VIEW_PAD = 36; // W.inView 的屏幕边距
   // 主光从左上方略偏镜头一侧打下来：角色身上有一条清楚的明暗交界线，影子落向右上（角色身后），不压在脚前
@@ -1157,9 +1291,13 @@
     // 低档的 scale：3D 画面按 0.85 倍分辨率渲染（HUD / 血条叠加层仍是原生分辨率）。卡通风格的近镜头让角色、岩壁、粒子在画面里占的像素多了，
     // 第 0 区起点又多了植被；软件 GL 下 3D 画面和 HUD 图标的画布共用同一个 GPU 进程，画面一重，启动时空闲预热图标就慢（实测每个图标 538 → 601 毫秒）。
     // 0.85 倍分辨率 + 低档不画起点的草 / 蕨 / 苔（buildAshDress）之后：图标 508～522 毫秒，混战一帧 226～235 毫秒（改前 main 244），1440×900 / 1280×800 SwiftShader
-    low: { dpr: 1, post: false, bloom: false, bloomRes: 1, msaa: 0, shadow: 1024, mist: false, scale: 0.85, fxaa: false },
+    // fxaa：'auto' = 桌面开、触屏关（pc-ui：PC 上低档的锯齿很明显，FXAA 一道全屏采样，比 MSAA 便宜得多；手机的低档照旧不加）；true / false 写死
+    low: { dpr: 1, post: false, bloom: false, bloomRes: 1, msaa: 0, shadow: 1024, mist: false, scale: 0.85, fxaa: 'auto' },
   };
-  if (window.CA_FXAA_LOW) QUALITY.low.fxaa = true; // 测性能用（A/B）：页面加载前设 window.CA_FXAA_LOW = 1
+  // 测性能用（A/B）：页面加载前设 window.CA_FXAA_LOW = 1 / 0，不管桌面还是触屏都写死开 / 关
+  if (window.CA_FXAA_LOW !== undefined) QUALITY.low.fxaa = !!+window.CA_FXAA_LOW;
+  // 这一档此刻要不要 FXAA（只有低档有这一项）：'auto' 按有没有触屏界面（js/touch.js 的 html.touch-ui）定
+  const fxaaOn = (q) => (q.fxaa === 'auto' ? !document.documentElement.classList.contains('touch-ui') : !!q.fxaa);
   const aoOff = () => !!window.CA_AO_OFF; // 测性能 / 对比用（A/B）：页面加载前设 window.CA_AO_OFF = 1，高 / 中也不开 AO
   let qual = QUALITY.high, qualId = 'high';
   const BLOOM_CAP = 1.1; // 进泛光的单个像素最亮多少（最大分量）
@@ -1375,7 +1513,7 @@
   });
   // vf-ground：低档的 FXAA 短链（QUALITY.low.fxaa）：场景渲染到一张不带多重采样的 8 位目标，再一道 FXAA 出屏；用到时才建
   function initFxaa() {
-    if (post.fx || !T.EffectComposer || !T.RenderPass || !T.ShaderPass || !T.FXAAShader) return;
+    if (post.fx || post.fxBad || !T.EffectComposer || !T.RenderPass || !T.ShaderPass || !T.FXAAShader) return;
     try {
       const rt = displayRT(new T.WebGLRenderTarget(1, 1, { minFilter: T.LinearFilter, magFilter: T.LinearFilter, format: T.RGBAFormat, type: T.UnsignedByteType }));
       const c = (post.fx = new T.EffectComposer(renderer, rt)); // check-three: ok（rt 已经是 displayRT，renderTarget2 下一行包）
@@ -1386,6 +1524,7 @@
       fxaaSize();
     } catch (e) {
       post.fx = null;
+      post.fxBad = true; // 不再每帧重试
       if (window.console) console.warn('[画面] FXAA 初始化失败，改为直接渲染', e);
     }
   }
@@ -1454,7 +1593,7 @@
     if (post.ok) post.bloom.enabled = qual.bloom;
     applyAO();
     if (post.smaa) post.smaa.enabled = !!qual.smaa;
-    if (qual.fxaa) initFxaa();
+    if (fxaaOn(qual)) initFxaa();
     if (zoneFx && zoneFx.mist) zoneFx.mist.visible = qual.mist;
     zoneShadowPolicy();
     W.resize();
@@ -1465,7 +1604,7 @@
   W.vfAA = function (o) {
     o = o || {};
     if (o.smaa !== undefined) QUALITY.high.smaa = QUALITY.mid.smaa = !!o.smaa;
-    if (o.fxaa !== undefined) QUALITY.low.fxaa = !!o.fxaa;
+    if (o.fxaa !== undefined) QUALITY.low.fxaa = o.fxaa === 'auto' ? 'auto' : !!o.fxaa; // 'auto'：回到默认（桌面开、触屏关）
     return W.setQuality(qualId);
   };
   // 调试 / 测试用：当前画面状态
@@ -1474,7 +1613,7 @@
     three: T.REVISION,
     postRT: post.ok ? !!(post.rt.isXRRenderTarget && post.composer.renderTarget2.isXRRenderTarget) : null, // 后期目标是 displayRT（见上）
     quality: qualId, post: !!(post.ok && qual.post), bloom: !!(post.ok && qual.post && qual.bloom), dpr, scale: qual.scale || 1,
-    smaa: !!(post.ok && qual.post && post.smaa && post.smaa.enabled), fxaa: !!(!(post.ok && qual.post) && post.fx && qual.fxaa),
+    smaa: !!(post.ok && qual.post && post.smaa && post.smaa.enabled), fxaa: !!(!(post.ok && qual.post) && post.fx && fxaaOn(qual)),
     decals: !!(zoneGroup && zoneGroup.getObjectByName('groundDecals')), decalsOn: !!(zoneGroup && zoneGroup.getObjectByName('groundDecals') && zoneGroup.getObjectByName('groundDecals').visible), layer: !!(zoneFx && zoneFx.layer),
     hd: !!(zoneFx && zoneFx.hd) && !staleZone, fires: zoneFx && zoneFx.fires ? zoneFx.fires.list.length : 0, mist: !!(zoneFx && zoneFx.mist && zoneFx.mist.visible),
   });
@@ -2820,8 +2959,18 @@
     // 正好是第一场仗：解码下一区的贴图在软件渲染下会让那一帧卡 1 秒多（main 上就有，zones-integrate 改）
     const zone0 = W.zone;
     let waited = 0, calmFor = 0;
+    // pc-hitch：这一片的首领包到了，就在这里（首领区之外）把首领模型的着色器编好（只在有并行编译时，见 warmBossModel）
+    const warmOwn = () => {
+      if (!own || !gate.on) return;
+      const pr = G.assets.need([own]);
+      if (pr && pr.then)
+        pr.then((ok) => {
+          if (ok !== false && W.zone === zone0) setTimeout(() => warmBossModel(def.boss, G.TYPE_HEX && G.TYPE_HEX[def.elem]), 0);
+        });
+    };
     const tick = () => {
-      if (W.zone !== zone0 || G.assets.settled(nx.packs)) return; // 已经换区了 / 已经在载入或载好了
+      if (W.zone !== zone0) return; // 已经换区了
+      if (G.assets.settled(nx.packs)) return void warmOwn(); // 已经在载入或载好了
       const P = G.player, S = G.state;
       const busy = (P && P.cast) || (S && S.enemies.some((e) => !e.dead && e.awake && Math.hypot(e.x - P.x, e.z - P.z) < 25));
       calmFor = busy ? 0 : calmFor + 1;
@@ -2831,6 +2980,7 @@
       if ((calmFor >= 3 && !iconsBusy) || ++waited >= 60) {
         G.assets.need(nx.packs);
         zoneMobNeed(nd); // monsters-ai：下一区的新怪也一起预取
+        warmOwn();
       }
       else setTimeout(tick, 1000);
     };
@@ -3154,6 +3304,7 @@
     W.renderer = renderer;
     W.scene = scene;
     W.camera = camera;
+    installCompileGate();
     // style-pixel（实验，默认关）：js/pixel.js 只在网址带 ?px= 时加载，拿这些句柄做低分辨率 + 暗色地牢的画面；平时 W.pxRender 不存在，什么都不变
     W._px = { hemi, sun, fill, lamp, pScale: pMat.uniforms.uScale, aoMark: AO_MARK, displayRT, fires: () => zoneFx && zoneFx.fires, view: () => ({ vw, vh, dpr, glDpr: dpr * (qual.scale || 1), q: qualId, fov: BASE_FOV }) };
     initPost();
@@ -3192,6 +3343,9 @@
     }
   }
   // 调试 / 调镜头：G.world.setCamera({ pitch, dist, fov, lead, lookY, fogNear, fogFar, shadow })，返回当前配置
+  // 测试 / 截图用（pc-ui）：大首领取景此刻拉了多少；off = true 时关掉（对比截图）
+  W.bfInfo = () => ({ k: +bfK.toFixed(3), dist: +bfD.toFixed(2), lead: +bfL.toFixed(2), target: +bfTarget().toFixed(3), off: !!BF.off });
+  W.bfOff = (on) => (BF.off = !!on);
   W.setCamera = function (o) {
     Object.assign(CAMERA, o || {});
     camDerive();
@@ -3212,8 +3366,9 @@
   };
 
   W.resize = function () {
-    vw = Math.max(1, G.viewW());
-    vh = Math.max(1, G.viewH());
+    G.uiScaleApply(); // 界面缩放先定下来（第一次 resize 时 body 可能刚建好）
+    vw = Math.max(1, G.viewPxW()); // 3D 画布和叠加层按屏幕像素（界面缩放不管它们，见文件开头）
+    vh = Math.max(1, G.viewPxH());
     dpr = Math.min(window.devicePixelRatio || 1, qual.dpr);
     const glDpr = dpr * (qual.scale || 1); // 3D 画面的像素比（低档比叠加层低一点，见 QUALITY.low.scale）
     renderer.setPixelRatio(glDpr);
@@ -5925,6 +6080,104 @@
       }
     }
   }
+  // ---------- 安静的游魂（story-pack M1）----------
+  // 每区都用游魂（husk）的骨架：不扑人的那一个，躯体染成安静的浅色（略带这一区的色调，G.STORY.souls[区].tint），眼光收成暗暖色，
+  // 胸口一点暖橙的小火（它留住的那点火星：加色贴片，很小，不发白），脚下一圈很淡的冷光（同拾烬客的灯光圈，不加真灯）。
+  // 状态由 game.js 写在 state.soul 上（idle / talk / fade）：fade 时慢慢沉进地里、缩小，火星往上飘散。实体不进 state.enemies
+  const SOUL_K = 1.05, SOUL_EMBER = 0xe8642a, SOUL_EMBER_S = 0.24, SOUL_POOL = 2.6; // 火星偏深橙、很小：加色贴在浅灰身体上，亮了会被调色板映成一团奶黄
+  const _soulQ = { x: 0, y: 0, z: 0 };
+  const SOUL_VAL = 0.62; // 亮度：原模型亮度的 0.62（受光面落在角色的 55–75% 灰度带里；再亮，受光的手臂和头会落进调色板的奶黄档）
+  // 游魂骨架身体顶点色的平均值（每副骨架算一次，缓存在骨架上）
+  function soulMean(rig) {
+    if (rig._soulM !== undefined) return rig._soulM;
+    const C = rig.geoBody && rig.geoBody.attributes.color;
+    let r = 0, g = 0, b = 0, n = 0;
+    if (C) for (let i = 0, st = Math.max(1, Math.floor(C.count / 4000)); i < C.count; i += st) (r += C.getX(i)), (g += C.getY(i)), (b += C.getZ(i)), n++;
+    return (rig._soulM = n && r > 0 && g > 0 && b > 0 ? [r / n, g / n, b / n] : null);
+  }
+  let soulH = null;
+  W.soulMake = function (s) {
+    W.soulClear();
+    const S = G.STORY.souls[s.zone] || {};
+    // 建外观期间 Math.random 换成画面的随机数：不吃模拟的随机序列
+    const mr = Math.random;
+    let ent;
+    Math.random = () => G.fxRand(0, 1);
+    try {
+      ent = W.makeMob('husk', 0x9fd8e8, false);
+    } finally {
+      Math.random = mr;
+    }
+    // 颜色：AI 游魂本来是浅沙色，再提亮会被区域的暖光烧成一片奶黄（拾烬客踩过）。改成在原色上乘一个偏冷、压暗的系数，
+    // 混进一点这一区的色调：读起来是一个安静的灰影，胸口那点暖火才显得出来
+    // 按模型顶点色的平均值算每个通道的系数：把浅沙色压成同亮度偏一点冷的灰（像素调色板会把奶黄 / 浅黄灰映成火色），再混 15% 这一区的色调
+    const m = soulMean(ent.rig);
+    _c.set(S.tint || 0xc0c8d0);
+    const tl = 0.2126 * _c.r + 0.7152 * _c.g + 0.0722 * _c.b || 1;
+    if (m) {
+      const L = (0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2]) * SOUL_VAL, mix = (cool, t) => cool * 0.85 + (t / tl) * 0.15;
+      ent.bodyMat.color.setRGB((L * mix(0.95, _c.r)) / m[0], (L * mix(1.0, _c.g)) / m[1], (L * mix(1.07, _c.b)) / m[2]);
+    }
+    if (ent.glowMat) {
+      ent.glowMat.emissive.copy(lin(0xffb070));
+      ent.glowMat.emissiveIntensity = 0.55;
+    }
+    ent.uRim.value.setRGB(0.16, 0.2, 0.26);
+    ent.k = SOUL_K;
+    ent.body.scale.setScalar(SOUL_K);
+    W.setEnt(ent, s.x, s.z, s.face || 0);
+    // 胸口的火星：放在场景里，每帧摆到胸椎（spine_03）前面一点（游魂是佝偻着的，胸口不在固定高度）；没有这根关节的骨架挂在身体上
+    const rig = ent.rig, ji = rig.JI && rig.JI.spine_03;
+    if (ji !== undefined && !('soulChest' in rig.sockets)) rig.sockets.soulChest = { j: ji, x: 0, y: 0.02, z: 0.16 };
+    const ember = new T.Sprite(spriteMat(SOUL_EMBER));
+    ember.scale.setScalar(SOUL_EMBER_S);
+    if (rig.sockets.soulChest) scene.add(ember);
+    else {
+      ember.position.set(0, 1.25, 0.16);
+      ent.body.add(ember);
+    }
+    const pool = new T.Mesh(gQuad(), encFlatMat('soulPool', glowTex(), 0x2a3c4a, true));
+    pool.position.set(s.x, 0.05, s.z);
+    pool.scale.set(SOUL_POOL, 1, SOUL_POOL);
+    pool.renderOrder = 2;
+    scene.add(pool);
+    soulH = { s, ent, ember, pool, t: 0, headY: ent.rig.height * SOUL_K + 0.35, tagAt: null, gone: false };
+    s.prop = soulH;
+    return soulH;
+  };
+  W.soulClear = function () {
+    if (!soulH) return;
+    if (!soulH.ent.removed) W.removeEnt(soulH.ent);
+    scene.remove(soulH.pool); // 几何体、材质都是缓存的，不释放
+    if (soulH.ember.parent === scene) scene.remove(soulH.ember);
+    if (soulH.s) soulH.s.prop = null;
+    soulH = null;
+  };
+  function soulUpdate(dt) {
+    const H = soulH, s = H.s, ent = H.ent;
+    if (ent.removed) return;
+    H.t += dt;
+    W.animEnt(ent, dt, false, wtime);
+    const f = 1 + 0.12 * Math.sin(H.t * 2.1) + 0.06 * Math.sin(H.t * 5.3 + 0.7);
+    let k = 1;
+    if (s.st === 'fade') {
+      k = 1 - G.clamp(s.t / 1.6, 0, 1);
+      if (!H.gone) {
+        H.gone = true;
+        W.burst(s.x, 1.3, s.z, SOUL_EMBER, 8, 1.2, 0.9); // 火星往上散开（粒子少、小、暖橙）
+      }
+    }
+    H.ember.scale.setScalar(SOUL_EMBER_S * f * (s.st === 'talk' ? 1.25 : 1) * k);
+    ent.group.position.y = -0.9 * (1 - k);
+    ent.body.scale.setScalar(SOUL_K * (0.7 + 0.3 * k));
+    H.pool.scale.set(SOUL_POOL * k, 1, SOUL_POOL * k);
+    if (H.ember.parent === scene) {
+      const q = W.entSocket(ent, 'soulChest', _soulQ); // 姿势这一帧已经摆好（animEnt 在上面）
+      H.ember.position.set(q.x, q.y + 0.08 * k, q.z + 0.3 * k); // 往镜头那边挪一点（镜头朝 -z 往下看）：游魂佝偻着、背对镜头时火星也不被身体挡住
+    }
+  }
+  W.soulProp = () => soulH; // 测试用
+
   // 祈坛的触发圈（感应时）：地上一圈青色的细虚线，半径 = 触发半径，越走近越清楚（挖洞渐隐退掉）、慢慢转。
   // 画进形状批（同一个实例网格、同一个着色器，不新增网格 / 材质；updateProjFx 的 pfBegin / pfEnd 之间调）；低画质段数减半
   const _shC = new T.Color(0x4fb8d0).convertSRGBToLinear();
@@ -12204,6 +12457,7 @@
     zoneTex = Object.create(null);
     zoneRetier = [];
     zoneGroup = new T.Group();
+    zoneGroup.userData.gate = 'zone'; // 编译闸：区域的地形、布景、环境特效可以晚几帧出现（见 installCompileGate）
     scene.add(zoneGroup);
     const hd = gfxReady(gx);
     const tx = hd ? null : groundTextures(def, st);
@@ -12847,8 +13101,10 @@
       renderer.compile(scene, camera);
       // r128 链接完着色器就当场等它编好（WebGLProgram 构造时查日志）；r186 改成第一次用到才等（onFirstUse）。
       // 不在这里等的话，进区预热编出来的程序要到第一帧才逐个等编译，进区就绪（goto → 区域和主角就位）晚 0.5 秒左右（低画质 bench，A/B 每轮都慢）。
-      // getUniforms() 会触发 onFirstUse：和 r128 一样在预热里把编译等完
-      for (const p of renderer.info.programs) if (p.getUniforms) p.getUniforms();
+      // getUniforms() 会触发 onFirstUse：和 r128 一样在预热里把编译等完。
+      // 编译闸开着（有并行编译）时不等（pc-hitch）：PC 上这里同步等新程序编完就是进首领区那 160 ms。程序已经发出去在后台编，
+      // 用到它们的东西由闸拦着，编完才画（一般在进区的淡入里），之前预热过的（W.shaderWarm）早就编好了
+      if (!gate.on) for (const p of renderer.info.programs) if (p.getUniforms) p.getUniforms();
       const seen = new Set();
       const up = (t) => {
         if (t && t.isTexture && t.image && !seen.has(t)) {
@@ -12872,6 +13128,7 @@
   W.buildZone = function (def, level) {
     disposeZone();
     W.encClear(); // 异兆的道具随区域一起清掉
+    W.soulClear(); // 安静的游魂也是
     W.clearFx();
     hideRiftFx();
     const t0 = performance.now();
@@ -13973,6 +14230,7 @@
   const VAR_GLOW = { emberbow: [0x3fa8ff, 1.35], lanternP: [0xffa040, 1.5], lantern: [0xffa040, 1.5], lanternT3: [0xff5a24, 1.45] }; // 提灯的火苗（class-d2b1）
   function newEnt(kind, rig, tintHex, elemHex, glowI) {
     const group = new T.Group();
+    group.userData.gate = 'ent'; // 编译闸：角色（玩家、敌人、首领、召唤物）不跳过
     const body = new T.Group();
     group.add(body);
     scene.add(group);
@@ -23034,6 +23292,55 @@
     };
     tick();
   }
+  // 首领模型预热（pc-hitch）：出口地图里首领包预取到了以后，在首领区之外先把首领新模型的着色器程序编好、贴图传上去。
+  // 原来进首领区时首领直接用新模型，它的程序（脚本生成的模型那一套：蒙皮 + 贴图）在进区那一帧现编，PC 上就是那 160 ms。
+  // 只在有并行编译（编译闸开着）时做：后台编，不等；没有并行编译时编译只能同步等，不在探索途中做（devbox 的测试、bench 不变）。
+  // 建一个不进场景的临时首领（W.makeBoss 的预热参数），compileAsync 按主场景的灯光编它的材质，编完把贴图一张一个任务传上去，再收掉：
+  // 材质由 retireMat 留着占位，程序一直在；骨架和贴图是首领包里共用的（bossRigs），真首领建出来时直接命中
+  const bossWarmed = Object.create(null);
+  function warmBossModel(kind, elemHex) {
+    if (!gate.on || !BOSS_SPEC[kind] || bossWarmed[kind] === bossLod(kind) || !bossData(kind)) return;
+    if (!bossGlbRig(kind)) return;
+    bossWarmed[kind] = bossLod(kind);
+    const r0 = Math.random;
+    let ent = null;
+    Math.random = G.vr; // 画面代码：不吃模拟的随机序列
+    try {
+      ent = W.makeBoss(kind, elemHex === undefined ? 0xff8a3c : elemHex, true);
+    } catch (e) {
+      ent = null;
+    } finally {
+      Math.random = r0;
+    }
+    if (!ent) return;
+    scene.remove(ent.group); // 不画：只编译
+    const texs = [];
+    ent.group.traverse((o) => {
+      for (const m of o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []) {
+        for (const k of ['map', 'normalMap', 'emissiveMap', 'roughnessMap', 'aoMap', 'alphaMap']) if (m[k] && m[k].isTexture && m[k].image && texs.indexOf(m[k]) < 0) texs.push(m[k]);
+      }
+    });
+    const done = () => {
+      const up = () => {
+        const t = texs.shift();
+        if (t) {
+          try {
+            renderer.initTexture(t);
+          } catch (e) { /* 传不上就留到第一次画 */ }
+          return void setTimeout(up, 0);
+        }
+        disposeEnt(ent);
+        W.bossWarmInfo = { kind, lod: bossWarmed[kind], ready: true }; // 测试 / 探针用
+      };
+      setTimeout(up, 0);
+    };
+    try {
+      renderer.compileAsync(ent.group, camera, scene).then(done, done);
+    } catch (e) {
+      disposeEnt(ent);
+    }
+  }
+  W.warmBossModel = warmBossModel;
   function bossQueueSwap(kind) {
     const r = bossGlbRig(kind);
     if (!r) return;
@@ -23051,7 +23358,8 @@
           const t1 = performance.now();
           try {
             renderer.compile(e.group, camera, scene);
-            for (const p of renderer.info.programs) if (p.getUniforms) p.getUniforms(); // r186 第一次用到才等编译，和 W.precompile 一样在这里等完
+            // r186 第一次用到才等编译，和 W.precompile 一样在这里等完；编译闸开着时不等（后台编，编完才画）
+            if (!gate.on) for (const p of renderer.info.programs) if (p.getUniforms) p.getUniforms();
           } catch (err) { /* 编不了就留到第一次画的时候 */ }
           W.bossSwapInfo = { kind, buildMs: +(r.buildMs || 0).toFixed(1), swapMs: +(t1 - t0).toFixed(1), compileMs: +(performance.now() - t1).toFixed(1) }; // 测试 / 探针用
         }
@@ -24503,7 +24811,11 @@
     // 编码与后期处理的渲染目标、屏幕一致（sRGB）：这里编译出来的着色器就是之后真正要用的那一批
     const rt = displayRT(new T.WebGLRenderTarget(64, 64));
     renderer.setRenderTarget(rt);
+    // 编译闸开着（有并行编译）时：先把整批程序一起发出去编（各编各的，并行），这一帧不经过闸、照原样等它们编完（启动时本来就在载入）
+    if (gate.on) renderer.compile(scene, camera);
+    gate.bypass = true;
     renderer.render(scene, camera);
+    gate.bypass = false;
     renderer.setRenderTarget(null);
     rt.dispose();
     allyFxVisible(false);
@@ -24799,6 +25111,7 @@
       u.eb = _c.b;
     }
     grp.scale.setScalar(0.01);
+    grp.userData.gate = 'loot'; // 编译闸：掉落物不跳过（见 installCompileGate）
     scene.add(grp);
     lootObjs.push(grp);
     return grp;
@@ -25553,6 +25866,7 @@
       transparent: true, depthWrite: false, side: T.DoubleSide,
     });
     const mesh = new T.Mesh(gQuad(), mat);
+    mesh.userData.gate = 'tele'; // 编译闸：预警圈不跳过
     mesh.position.set(spec.x, 0.08, spec.z);
     mesh.scale.set(hx, 1, hz);
     if (rect || arc) mesh.rotation.y = spec.ang; // 长轴 = 局部 +z = (sin ang, cos ang)
@@ -27488,6 +27802,9 @@
   // 飘字的抖动、暴击数字往哪边抛，取画面随机数（G.fxRand：按这一条字取种子，见文件末尾的 FX_SEEDED），不取 Math.random：
   // 一条字出不出来（池满、同怪合并、状态词再弹一下）牵扯到字的寿命，不该挪动游戏的随机序列（掉落、暴击、刷怪）
   const textRand = G.fxRand;
+  // 底板提示的字色：本色往白里收 35%（深色底板上亮一档），按颜色记一份，不每帧换算
+  const plateInks = {};
+  const plateInk = (c) => plateInks[c] || (plateInks[c] = '#' + _c.set(c).lerp(_c2.set(0xffffff), 0.35).getHexString());
   W.text = function (x, z, str, cssColor, sizePx, style) {
     const kind = (style && style.kind) || '';
     const rank = textRank(kind);
@@ -27527,7 +27844,7 @@
     if (rank === 1 && normN >= NORMAL_MAX) o = oldN;
     if (!o) {
       if (texts.length < TEXT_MAX) {
-        o = { x: 0, z: 0, y: 2.1, str: '', color: '', size: 16, t: 0, dur: TEXT_DUR, ox: 0, oy: 0, vx: 0, kind: '', py: 0, key: null, val: 0, bump: 0 };
+        o = { x: 0, z: 0, y: 2.1, str: '', color: '', size: 16, t: 0, dur: TEXT_DUR, ox: 0, oy: 0, vx: 0, kind: '', py: 0, key: null, val: 0, bump: 0, plate: false };
         texts.push(o);
       } else {
         // 顶掉级别最低（同级里最老）的一条；没有不比自己重要的就不显示
@@ -27551,8 +27868,11 @@
     o.bump = 0;
     o.y = style && style.y !== undefined ? style.y : 2.1;
     o.py = (style && style.py) || 0; // 额外的屏幕像素偏移（「破绽」要让开头顶的处决提示）
+    // pc-ui：plate = 一句话的提示（出口还封着、路标石点亮、击败守关者、第几波）：浅色字压在一块深色底板上，暗地面上也读得清，多留一会儿（2.6 秒）；
+    // 战斗里的状态词（爆燃、冻结……）照旧只描黑边，不加底板（怪堆里一片底板会盖住敌人）
+    o.plate = o.kind === 'tag' && !!(style && style.plate);
     const arc = o.kind === 'crit' || o.kind === 'big';
-    o.dur = o.kind === 'big' ? 1.25 : o.kind === 'crit' ? 1.0 : o.kind === 'tag' ? 1.15 : o.kind === 'faint' ? 0.55 : TEXT_DUR;
+    o.dur = o.kind === 'big' ? 1.25 : o.kind === 'crit' ? 1.0 : o.plate ? 2.6 : o.kind === 'tag' ? 1.15 : o.kind === 'faint' ? 0.55 : TEXT_DUR;
     o.ox = o.kind === 'tag' ? 0 : textRand(-18, 18);
     o.oy = o.kind === 'tag' ? 0 : textRand(-8, 8);
     o.vx = arc ? (textRand(0, 1) < 0.5 ? -1 : 1) * textRand(24, 52) : 0; // 暴击数字往一侧抛出去
@@ -27898,6 +28218,7 @@
     mesh.count = 0;
     mesh.visible = false;
     mesh.renderOrder = order || 0;
+    mesh.userData.gate = 'proj'; // 编译闸：弹道不跳过
     scene.add(mesh);
     const p = { mesh, n: 0, cap, fx: fxa };
     PF[name] = p;
@@ -35191,7 +35512,8 @@
     fogMin = fmin;
     W.setGloom(gloomP);
   };
-  W.gloomInfo = () => ({ near: scene.fog.near, far: scene.fog.far, lamp: lamp.distance, tag: gloomP ? gloomP.tag : 0 });
+  // 雾是区域的状态：首领取景（pc-ui，BF）往后拉镜头时雾跟着挪了 bfD 米，这里报不含取景的值
+  W.gloomInfo = () => ({ near: scene.fog.near - (gloomP ? 0 : bfD), far: scene.fog.far - (gloomP ? 0 : bfD), lamp: lamp.distance, tag: gloomP ? gloomP.tag : 0 });
 
   // ---------- 每帧更新 ----------
   function spawnAmbient(fx) {
@@ -35228,7 +35550,19 @@
       camT.x += (P.x - camT.x) * k;
       camT.z += (P.z - camT.z) * k;
     }
-    icullUpdate(camT.x, camT.z + CAM_LEAD); // 远处的实例不画（zones-polish）
+    // pc-ui：大首领近身时的取景（见 BF），慢慢拉开、更慢地收回，不跟着首领每一步抽动
+    const bfT = bfTarget();
+    bfK += (bfT - bfK) * (1 - Math.exp(-raw * (bfT > bfK ? BF.inK : BF.outK)));
+    if (bfK < 0.002 && bfT === 0) bfK = 0;
+    const bfOn = bfK > 0 || bfD !== 0;
+    bfD = BF.dist * bfK;
+    bfL = BF.lead * bfK;
+    if (bfOn && scene.fog && !gloomP) {
+      // 雾按镜头距离算：往后拉多少，雾的起止跟着往后挪多少（地面的明暗不因为拉远变灰）
+      scene.fog.near = CAMERA.fogNear + bfD;
+      scene.fog.far = CAMERA.fogFar + bfD;
+    }
+    icullUpdate(camT.x, camT.z + CAM_LEAD - bfL); // 远处的实例不画（zones-polish）；取景北挪时跟着挪
     let sx = 0, sy = 0;
     if (shakeAmt > 0.002) {
       sx = (vrnd() - 0.5) * shakeAmt * 1.1;
@@ -35250,12 +35584,13 @@
       camera.fov = fovNow;
       camera.updateProjectionMatrix();
     }
-    camera.position.set(camT.x + CAM_OFF.x + sx + punchX, CAM_OFF.y + sy, camT.z + CAM_OFF.z + CAM_LEAD + punchZ);
+    const bfS = bfD / (CAMERA.dist || 1); // 沿镜头方向后拉：CAM_OFF（焦点到镜头，不含 lookY）按比例放长
+    camera.position.set(camT.x + CAM_OFF.x * (1 + bfS) + sx + punchX, CAM_OFF.y + (CAM_OFF.y - CAMERA.lookY) * bfS + sy, camT.z + CAM_OFF.z * (1 + bfS) + CAM_LEAD - bfL + punchZ);
     camera.updateMatrixWorld();
 
     // 太阳跟随相机焦点，并吸附到阴影贴图的纹素网格
     const texel = (SHADOW_HALF * 2) / sun.shadow.mapSize.x;
-    _v.set(camT.x, 0, camT.z - 3 + CAM_LEAD);
+    _v.set(camT.x, 0, camT.z - 3 + CAM_LEAD - bfL);
     const pr = _v.dot(sunR), pu = _v.dot(sunU);
     _v.addScaledVector(sunR, Math.round(pr / texel) * texel - pr).addScaledVector(sunU, Math.round(pu / texel) * texel - pu);
     sun.target.position.copy(_v);
@@ -35294,6 +35629,7 @@
       if (fx.tz && fx.tz.fx) fx.tz.fx(dt, fx.terrain, fx.tctx); // 各区自己的布景动画（ZONE_TERRAIN[id].fx）
       if (fx.chests) updateChests(fx.chests, dt);
       if (encProps.length) encUpdate(dt); // 异兆的道具动画
+      if (soulH) soulUpdate(dt); // 安静的游魂（story-pack）
       if (fx.gU) fx.gU.uLavaM.value.y = wtime;
       fx.glowMat.opacity = 0.38 + Math.sin(wtime * 1.7) * 0.08;
       if (fx.bossSigil) {
@@ -35588,8 +35924,21 @@
   // 截取模式下按最近一帧的截取框换算（view：先把截取框挪到以 (view.x, view.z) 为中心，测试看整张底图用）
   W.minimapXY = (x, z, view) => {
     if (view) minimapView(view.x, view.z);
+    const mt = G.uiK !== 1 && !W.mmTouch ? mmPlace() : null; // 桌面界面缩放时整块放大（叠加层的屏幕像素）
+    if (mt) return { x: mt.x + mt.k * (x * MM.s + MM.ox - MM.vx), y: mt.y + mt.k * (z * MM.s + MM.oz - MM.vy) };
     return { x: vw - MM.size - 14 + x * MM.s + MM.ox - MM.vx, y: 14 + z * MM.s + MM.oz - MM.vy };
   };
+  // 小地图怎么摆：触屏 HUD 给的 W.mmTouch；桌面界面缩放（pc-ui，G.uiK ≠ 1）时和 HUD 一起放大，右上角留的边也按比例；平时 null（原来的坐标）
+  const mmDesk = { x: 0, y: 0, k: 1 };
+  function mmPlace() {
+    if (W.mmTouch) return W.mmTouch;
+    const k = G.uiK;
+    if (k === 1) return null;
+    mmDesk.k = k;
+    mmDesk.x = vw - (MM.size + 14) * k;
+    mmDesk.y = 14 * k;
+    return mmDesk;
+  }
   W.minimapInfo = () => ({ s: MM.s, win: MM.win, cw: MM.cw, ch: MM.ch, size: MM.size });
   W.minimapPixel = function (cx, cy, stat) {
     if (stat) {
@@ -35749,8 +36098,8 @@
       IL.d = d;
     }
     if (IL.x !== xr || IL.y !== yr) {
-      icv.style.left = xr + 'px';
-      icv.style.top = yr + 'px';
+      icv.style.left = xr / G.uiK + 'px'; // 界面缩放时这一层反向缩回屏幕像素（style.css 的 html.ui-k），位置写在缩放前的坐标里
+      icv.style.top = yr / G.uiK + 'px';
       IL.x = xr;
       IL.y = yr;
     }
@@ -35766,7 +36115,7 @@
   }
   // 测试用：图标层摆在哪、多大、像素比，和它在画面上真的显示出来没有（computed display、盒子换回画面坐标）
   W.mmLayer = () => {
-    const b = icv ? G.rectToFrame(icv.getBoundingClientRect()) : null;
+    const b = icv ? G.rectToView(icv.getBoundingClientRect()) : null;
     return { on: IL.on, x: IL.x, y: IL.y, size: IL.s, dpr: IL.d, canvas: icv ? [icv.width, icv.height] : null, shown: !!icv && getComputedStyle(icv).display !== 'none', box: b ? { x: b.left, y: b.top, w: b.width, h: b.height } : null };
   };
   function mmFlush(g, k, fx, fy, mx, my, S) {
@@ -35854,7 +36203,7 @@
     g.textAlign = 'center';
     g.textBaseline = 'alphabetic';
     g.lineJoin = 'round';
-    const tbF = G.topBarFloor ? G.topBarFloor() : null;
+    const tbF = tbFloor();
     for (let i = 0; i < es.length; i++) {
       const e = es[i];
       // 元素异常值不为空（或刚触发）的也画：满血的怪被光环 / 异常灌着的时候也看得见进度
@@ -35934,7 +36283,7 @@
       if (!p.ok) continue;
       let tx = p.x, ty = Math.max(p.y, 16);
       // 顶上的首领条 / 小首领条（G.topBarFloor，ui.js）：横向在条下面时名牌压到条的下沿以下（字的基线在下沿 + 13）
-      const fl = G.topBarFloor && G.topBarFloor();
+      const fl = tbFloor();
       if (fl && tx > fl.l - 30 && tx < fl.r + 30) ty = Math.max(ty, fl.y + 13);
       g.font = '600 13px ' + FONT;
       g.lineWidth = 3;
@@ -35944,6 +36293,29 @@
       g.fillStyle = '#a8ecb6';
       g.fillText(nm, tx, ty);
       H.tagAt = [Math.round(tx), Math.round(ty)];
+    }
+    // --- 安静的游魂（story-pack）的名牌：同一种字，冷白偏蓝（不是敌人、也不是商人）；听完以后不画 ---
+    if (soulH) {
+      const H = soulH, ent = H.ent;
+      H.tagAt = null;
+      const gp = ent.group.position;
+      const f = projTo(gp.x, 0, gp.z);
+      if (!ent.removed && H.s.st === 'idle' && !(gloomP && Math.hypot(gp.x - P.x, gp.z - P.z) > gloomP.tag) && f.ok && f.x >= -60 && f.x <= vw + 60 && f.y >= 0 && f.y <= vh + 20) {
+        const p = projTo(gp.x, ent.rig.height * ent.k + 0.75, gp.z);
+        if (p.ok) {
+          let tx = p.x, ty = Math.max(p.y, 16);
+          const fl = G.topBarFloor && G.topBarFloor();
+          if (fl && tx > fl.l - 30 && tx < fl.r + 30) ty = Math.max(ty, fl.y + 13);
+          g.font = '600 13px ' + FONT;
+          g.lineWidth = 3;
+          g.strokeStyle = 'rgba(0,0,0,0.85)';
+          const nm = G.T('游魂');
+          g.strokeText(nm, tx, ty);
+          g.fillStyle = '#c4dcec';
+          g.fillText(nm, tx, ty);
+          H.tagAt = [Math.round(tx), Math.round(ty)];
+        }
+      }
     }
 
     // --- 召唤物血条：魂火青，一直显示，左端一颗菱形（和敌人的红条一眼分开）。
@@ -36080,8 +36452,28 @@
       }
       if (o.bump > 0) pop *= 1 + o.bump * 2.2; // vf-vfx3：并进来一个数时再弹一下
       g.globalAlpha = (k > 0.7 ? 1 - (k - 0.7) / 0.3 : 1) * (o.kind === 'faint' ? 0.6 : 1); // 光环 / 电弧的小数字淡一些
+      if (o.plate) pop *= G.uiK; // 带底板的提示算界面文字：跟着界面缩放放大（伤害数字照旧按屏幕像素）
       g.font = (o.kind && o.kind !== 'faint' ? '800 ' : '700 ') + Math.round(o.size * pop) + 'px "Trebuchet MS",' + FONT;
-      if (o.kind === 'faint') {
+      if (o.plate) {
+        // 一句话的提示：深色圆角底板 + 一圈本色的细边，字用本色往白里提一点（底板上不再描黑边）
+        const tw = g.measureText(o.str).width, fs = o.size * pop, pw = tw + fs * 0.9, ph = fs * 1.55;
+        if (G.uiK !== 1) y = Math.max(34 * G.uiK, y);
+        g.fillStyle = 'rgba(14,10,8,0.8)';
+        g.beginPath();
+        if (g.roundRect) g.roundRect(x - pw / 2, y - ph / 2, pw, ph, ph * 0.3);
+        else g.rect(x - pw / 2, y - ph / 2, pw, ph); // 老浏览器没有 roundRect：方角
+        g.fill();
+        g.lineWidth = 1.5;
+        g.strokeStyle = o.color;
+        const a0 = g.globalAlpha;
+        g.globalAlpha = a0 * 0.55;
+        g.stroke();
+        g.globalAlpha = a0;
+        g.fillStyle = plateInk(o.color);
+        g.fillText(o.str, x, y + 0.5);
+        g.lineWidth = 3.5;
+        g.strokeStyle = 'rgba(0,0,0,0.88)';
+      } else if (o.kind === 'faint') {
         g.lineWidth = 2.5;
         g.strokeText(o.str, x, y);
         g.fillStyle = o.color;
@@ -36110,7 +36502,7 @@
     // --- 小地图 ---
     if (MM.cv) {
       // 触屏 HUD（js/touch.js）：W.mmTouch = { x, y, k } 把小地图缩到 k 倍、摆在 (x, y)，下面照旧按 172 的框画。桌面永远是 null，走原来的坐标
-      const mt = W.mmTouch;
+      const mt = mmPlace();
       const S = MM.size, mx = mt ? 0 : vw - S - 14, my = mt ? 0 : 14;
       if (mt) {
         g.save();
@@ -36257,6 +36649,10 @@
   }
   // ai3d-skills：形状批第一次画过以后查一次槽位布局的着色器（js/vfx.js 的 shapeProbe），不行就换回合并几何体（实例属性 aFx 挂到新几何体上）
   let vshChecked = false;
+  function shapeProgReady() {
+    const p = renderer.properties.get(PF.vShape.mesh.material).currentProgram;
+    return p !== undefined && p.isReady();
+  }
   function vshCheck() {
     vshChecked = true;
     const g = G.vfx.quiet(() => G.vfx.shapeProbe(renderer, PF.vShape.mesh));
@@ -36265,15 +36661,112 @@
       PF.vShape.mesh.geometry = g;
     }
   }
+  // ---------- 编译闸（pc-hitch） ----------
+  // 有并行编译（KHR_parallel_shader_compile：PC 上的 Chrome / ANGLE、Safari 都有；软件渲染的 Chrome 没有）时，第一次画一个还没编完的着色器程序，
+  // three 在 draw 之前同步查链接结果（getProgramParameter / getUniforms），主线程一直等驱动编完。PC（D3D11）实测一个程序 50–160 ms：
+  // 进首领区、第一次看见某种东西时的那一下卡顿就是它。
+  // 这里包一层 renderer.renderBufferDirect，只管区域的外观（zoneGroup 底下：地形、布景、水面、环境特效，userData.gate = 'zone'）：
+  // 材质还没有程序，或程序还没编完（isReady() 为假），这一次先不画；没有程序的记下来，这一帧画完以后把程序发出去编（compile，不等结果）。
+  // 一个物体最多这样晚 GATE_MAX_MS 毫秒，过了就照原样同步等（不会一直看不见）。
+  // 跟玩法有关的东西从不跳过：角色（玩家、敌人、首领、召唤物 'ent'）、预警圈 'tele'、弹道 'proj'、掉落物 'loot'，以及别的一切没标 'zone' 的。
+  // 它们万一还没编完，照原来那样当场等（宁可卡一下，也不能看不见预警）；这些材质启动和进区时都预热过，正常不会走到这一步，W.compileGate() 里 wait 记着次数。
+  // 阴影（scene 传 null）和后期的全屏 pass（别的场景）不拦。没有并行编译时不装，画法和原来一模一样（devbox 的测试、bench 走这条）
+  const GATE_MAX_MS = 250;
+  const gate = { on: false, bypass: false, compiled: 0, pend: new Set(), list: [], run: new WeakMap(), skip: 0, skipObj: 0, maxRun: 0, maxMs: 0, capped: 0, wait: Object.create(null) };
+  function gateTag(obj) {
+    for (let o = obj; o; o = o.parent) if (o.userData.gate) return o.userData.gate;
+    return 'other';
+  }
+  function installCompileGate() {
+    if (!renderer.extensions.has('KHR_parallel_shader_compile') || window.CA_GATE_OFF) return;
+    const props = renderer.properties, rbd = renderer.renderBufferDirect;
+    gate.on = true;
+    renderer.renderBufferDirect = function (cam, scn, geo, mat, obj) {
+      if (scn === scene && !gate.bypass) {
+        const p = props.get(mat).currentProgram;
+        if (p === undefined || !p.isReady()) {
+          const tag = gateTag(obj);
+          if (tag === 'zone' && gateSkip(obj)) {
+            if (p === undefined) gate.pend.add(obj);
+            return;
+          }
+          gate.wait[tag] = (gate.wait[tag] || 0) + 1; // 当场等（和没有编译闸时一样）
+        }
+      }
+      return rbd.apply(this, arguments);
+    };
+  }
+  // 这一帧要不要跳过这个物体：同一个物体连续跳过的帧数 / 时长记下来，超过 GATE_MAX_MS 就不再跳过
+  function gateSkip(obj) {
+    const now = performance.now();
+    let r = gate.run.get(obj);
+    if (!r || r.f < zoneFrames - 1) {
+      r = { f: -1, n: 0, t0: now };
+      gate.run.set(obj, r);
+      gate.skipObj++;
+    }
+    if (now - r.t0 > GATE_MAX_MS) {
+      gate.capped++;
+      return false;
+    }
+    if (r.f !== zoneFrames) {
+      r.f = zoneFrames;
+      r.n++;
+      gate.skip++;
+      if (r.n > gate.maxRun) gate.maxRun = r.n;
+      if (now - r.t0 > gate.maxMs) gate.maxMs = now - r.t0;
+    }
+    return true;
+  }
+  // 只遍历记下的这几个物体（compile 的第一个参数只用到 traverse / traverseVisible）：灯光照常从主场景取，程序键和真正画的时候一样
+  const gateRoot = { traverseVisible() {}, traverse(cb) { for (const o of gate.list) cb(o); } };
+  function gateFlush() {
+    if (!gate.pend.size) return;
+    for (const o of gate.pend) if (o.parent) gate.list.push(o);
+    gate.pend.clear();
+    if (!gate.list.length) return;
+    try {
+      renderer.compile(gateRoot, camera, scene);
+      gate.compiled += gate.list.length;
+    } catch (e) {
+      /* 编不了就留到下一次画的时候 */
+    }
+    gate.list.length = 0;
+  }
+  // 测试 / 探针用：skip = 跳过的「物体 × 帧」，skipObj = 被跳过过的物体数，maxRun / maxMs = 一个物体最长连续跳过几帧 / 多少毫秒，
+  // capped = 到了 GATE_MAX_MS 改成当场等的次数，wait = 没编完又不能跳过、当场等的 draw 次数（按 ent / tele / proj / loot / other 分）。reset 传 true 清零
+  W.compileGate = function (reset) {
+    const o = { on: gate.on, skip: gate.skip, skipObj: gate.skipObj, maxRun: gate.maxRun, maxMs: Math.round(gate.maxMs), capped: gate.capped, compiled: gate.compiled, wait: Object.assign({}, gate.wait) };
+    if (reset) {
+      gate.skip = gate.skipObj = gate.maxRun = gate.maxMs = gate.capped = gate.compiled = 0;
+      gate.wait = Object.create(null);
+      gate.run = new WeakMap();
+    }
+    return o;
+  };
+  // 一个物体（或一组）的程序都编完了没有：有并行编译时用 isReady() 问（不等），没有时总是 true
+  function progsReady(root) {
+    let ok = true;
+    root.traverse((o) => {
+      if (!ok || !o.material) return;
+      for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+        const p = renderer.properties.get(m).currentProgram;
+        if (p !== undefined && !p.isReady()) ok = false;
+      }
+    });
+    return ok;
+  }
   W.render = function () {
     zoneFrames++;
     autoQualityWatch();
     ldFill();
     if (W.pxRender) W.pxRender(); // style-pixel 实验（?px=），见 js/pixel.js
     else if (post.ok && qual.post) post.composer.render();
-    else if (post.fx && qual.fxaa) post.fx.render();
+    else if (qual.fxaa && fxaaOn(qual) && (post.fx || (initFxaa(), post.fx))) post.fx.render(); // 触屏界面关掉以后（换到桌面）第一次要用时才建
     else renderer.render(scene, camera);
-    if (!vshChecked && PF.vShape && PF.vShape.mesh.visible) vshCheck();
+    if (gate.on) gateFlush();
+    // 形状批的着色器要真画过（有程序、编完了）才查；编译闸拦着没画的那几帧不算
+    if (!vshChecked && PF.vShape && PF.vShape.mesh.visible && (!gate.on || shapeProgReady())) vshCheck();
     // 画面测试开着、标题画面盖着时（t45，style.css 的 html.title-on.t-probe-on）叠加层只画色带：小地图、血条这些标题画面本来就不显示
     if (W.probe && document.documentElement.classList.contains('title-on')) {
       octx.setTransform(dpr, 0, 0, dpr, 0, 0);
