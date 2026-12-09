@@ -38183,7 +38183,7 @@
   // =====================================================================
   // 演出（js/ult.js 的 G.cutin）每帧在 W.update 之后调：镜头按给的机位摆、近裁剪面临时降到 0.1（平时 2 米，半身镜头会被切掉）；
   // 补光（角色材质按它的方向勾边）挪到主角身后、换成职业色，当轮廓光；半球光压暗，背景沉下去。W.cutinEnd 全部还原
-  const cut = { on: false, gameP: new T.Vector3(), near: 2, fov: 0, fillC: new T.Color(), fillI: 0, fillP: new T.Vector3(), fillT: new T.Vector3(), hemiI: 0, lampI: 0 };
+  const cut = { on: false, raw: false, gameP: new T.Vector3(), near: 2, fov: 0, fillC: new T.Color(), fillI: 0, fillP: new T.Vector3(), fillT: new T.Vector3(), hemiI: 0, lampI: 0 };
   function cutSave() {
     if (cut.on) return;
     cut.on = true;
@@ -38223,6 +38223,7 @@
   }
   W.cutinCam = function (px, py, pz, lx, ly, lz, fov) {
     cutSave();
+    cut.raw = true; // 特写这一段像素画面按原分辨率画、不量化（见 W.cutinRaw）
     cut.gameP.copy(camera.position); // W.update 这一帧摆好的游戏机位（结束时还原用）
     camera.position.set(px, py, pz);
     camera.lookAt(lx, ly, lz);
@@ -38237,6 +38238,8 @@
   const _ucp = new T.Vector3(), _ucl = new T.Vector3();
   W.cutinBlend = function (px, py, pz, lx, ly, lz, fov, f) {
     cutSave();
+    // 拉回游戏视角：镜头先抬高（头几帧就离开特写），抬到 12% 时换回像素画面，换的那一帧镜头在快速移动，看不出跳变（在拉回的第一帧换，会有一帧像素化的特写）
+    cut.raw = f < 0.12;
     cut.gameP.copy(camera.position);
     const s = f >= 1 ? 1 : f * f * (3 - 2 * f);
     _ucl.copy(cut.gameP).sub(CAM_OFF);
@@ -38273,6 +38276,7 @@
   W.cutinEnd = function () {
     if (!cut.on) return;
     cut.on = false;
+    cut.raw = false;
     for (const g of cutHid) g.visible = true;
     cutHid.length = 0;
     camera.near = cut.near;
@@ -38289,6 +38293,9 @@
     fxLight.intensity = 0;
   };
   W.cutinOn = () => cut.on;
+  // hero-closeup：演出的特写镜头这一段（W.cutinCam 起，到拉回游戏视角 W.cutinBlend 为止）。像素画面（js/pixel.js）这一段按画布原分辨率画、
+  // 不套调色板 / 抖动：近景下 360 行 + 调色板把主角的衣服、脸量化成一块块迷彩色。着色器还是同一套，不多编程序
+  W.cutinRaw = () => cut.raw;
   // 演出时主角的动作按真实时间推进（模拟冻住，updatePlayer 不跑）
   W.cutinPose = function (ent, raw) {
     if (ent) W.animEnt(ent, raw, false, 0);
