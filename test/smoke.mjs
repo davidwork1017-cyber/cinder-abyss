@@ -2489,7 +2489,7 @@ async function mainBody() {
       G.debug.learnAll();
       return { skills: Object.keys(G.save.skills).length, sups: G.save.supports.length, bar: G.save.bar.slice(), cleave: !!G.SKILLS.cleave || G.GEM_SKILLS.indexOf('cleave') >= 0 };
     });
-    assert(r.skills === 29 && r.sups === 34 && [0, 2, 3].every((i) => r.bar[i]) && r.bar[1] === null && !r.cleave, JSON.stringify(r));
+    assert(r.skills === 30 && r.sups === 34 && [0, 2, 3].every((i) => r.bar[i]) && r.bar[1] === null && !r.cleave, JSON.stringify(r));
   });
 
   for (let i = 0; i < SKILL_IDS.length; i++) {
@@ -9059,7 +9059,7 @@ async function mainBody() {
     cleanText(await ev(() => T.bodyText()), '技能页');
     // 武器普攻卡（.basic-card，拿着远程武器时才生效）另算
     const cards = await ev(() => ({ n: T.skCards(() => 1).length, ws: T.skCard('wskill') && document.querySelectorAll('.wsk-card').length })); // UI-R B2：一次一张卡，逐张选中来数
-    assert(cards.n === 29 && cards.ws === 1, '技能卡数量不对（29 张技能卡（裂石击已删除，skill-expand 加了 6 张，class-d2b1 加了 4 种特殊弹，class-d2b2 加了 5 张）+ 1 张武器技卡）：' + JSON.stringify(cards));
+    assert(cards.n === 30 && cards.ws === 1, '技能卡数量不对（30 张技能卡（裂石击已删除，skill-expand 加了 6 张，class-d2b1 加了 4 种特殊弹，class-d2b2 加了 5 张，hunter-kit 加了索命印）+ 1 张武器技卡）：' + JSON.stringify(cards));
     await ev(() => G.ui.open('skills', 'nova'));
     await page.click('[data-act="bind"][data-skill="nova"][data-slot="2"]');
     let r = await ev(() => ({ bar: G.save.bar.slice(), on: document.querySelector('[data-act="bind"][data-skill="nova"][data-slot="2"]').classList.contains('on') }));
@@ -17223,7 +17223,7 @@ async function mainBody() {
         nails: !F('nails', 'chain') && F('nails', 'multi') && F('nails', 'pierce') && F('nails', 'farshot') && F('nails', 'serrate') && F('nails', 'brutal'),
         serrate: F('rend', 'serrate') && F('whirl', 'serrate') && F('blade', 'serrate') && F('thrall', 'serrate') && F('colossus', 'serrate') && F(G.BASIC_CARD, 'serrate') && !F('ember', 'serrate') && !F('nova', 'serrate') && !F('frostline', 'serrate'),
       };
-      out.drop = Math.abs(G.SKILL_DROP.elite - 0.075 * 20 / 14) < 1e-9 && Math.abs(G.SKILL_DROP.mob - 0.012 * 20 / 14) < 1e-9 && G.GEM_SKILLS.length === 29; // class-d2b1：+ 四种特殊弹；class-d2b2：+ 5 个（掉率常数不变，有职业时另乘 G.gemDropK）
+      out.drop = Math.abs(G.SKILL_DROP.elite - 0.075 * 20 / 14) < 1e-9 && Math.abs(G.SKILL_DROP.mob - 0.012 * 20 / 14) < 1e-9 && G.GEM_SKILLS.length === 30; // hunter-kit：+ 索命印；class-d2b1：+ 四种特殊弹；class-d2b2：+ 5 个（掉率常数不变，有职业时另乘 G.gemDropK）
       return out;
     }, NEW_SKILLS);
     assert(!r.bad.length && r.sup, '新技能 / 开刃的数据不全：' + JSON.stringify(r));
@@ -17624,7 +17624,7 @@ async function mainBody() {
       out.n = Object.keys(G.VARIANTS).length;
       out.missing = G.GEM_SKILLS.filter((id) => id !== 'cleave').filter((id) => !(G.VARIANTS[id] && G.VARIANTS[id].a && G.VARIANTS[id].b && G.VARIANTS[id].a.name && G.VARIANTS[id].b.name && G.VARIANTS[id].a.desc && G.VARIANTS[id].b.desc));
       // 第一批的 6 个新技能都在表里（第二批 skill-batch2 补齐），宝石技能一共 20 个
-      out.pend = NEW.every((id) => G.GEM_SKILLS.indexOf(id) >= 0 && !!G.VARIANTS[id]) && G.GEM_SKILLS.length === 29;
+      out.pend = NEW.every((id) => G.GEM_SKILLS.indexOf(id) >= 0 && !!G.VARIANTS[id]) && G.GEM_SKILLS.length === 30; // hunter-kit：+ 索命印
       out.extra = Object.keys(G.VARIANTS).filter((id) => G.GEM_SKILLS.indexOf(id) < 0 || id === 'cleave');
       out.price = G.VARIANT_LVL === 10 && G.VARIANT_CHAR_LVL === 13 && G.VARIANT_COST.cur === 'chaos' && G.VARIANT_COST.n === 1 && G.CURRENCY.chaos.name === '乱流石';
       G.debug.pinGems(false); // 真实规则：技能等级 = 成长下限
@@ -17670,7 +17670,7 @@ async function mainBody() {
       G.debug.pinGems(true);
       return out;
     }, NEW_SKILLS);
-    assert(r.n === 29 && !r.missing.length && !r.extra.length && r.price && r.pend, '刻式表不全（class-d2b1 的四种特殊弹、class-d2b2 的 5 个也要有 A / B）：' + JSON.stringify(r));
+    assert(r.n === 30 && !r.missing.length && !r.extra.length && r.price && r.pend, '刻式表不全（class-d2b1 的四种特殊弹、class-d2b2 的 5 个、hunter-kit 的索命印也要有 A / B）：' + JSON.stringify(r));
     assert(!r.lv9 && r.msg9 === '角色 13 级才能选刻式' && r.btn9 === 0 && r.lock9 && r.stored === 30, '角色 12 级不该能选刻式（存档里记着 30 级也不算，且不被改写）：' + JSON.stringify(r));
     assert(r.free && r.refuse && r.paid, '价格不对（第一次免费、之后 1 乱流石、不够拒绝）：' + JSON.stringify(r));
     assert(r.combat && r.asleep, '战斗中应拒绝换刻式：' + JSON.stringify(r));
@@ -17706,7 +17706,7 @@ async function mainBody() {
     return '40 个刻式选一遍再改回，G.SKILLS 深比较不变';
   });
 
-  await step('刻式：单体对等——游戏内 avgHit / useMult / time 算出 58 个比值都在 [0.9, 1.1]（霜环、黑焰按总秒伤 [0.95, 1.05]；磐垒、烬甲不比伤害，比值 0；浮塔站着打 [0.8, 0.95]）', async () => {
+  await step('刻式：单体对等——游戏内 avgHit / useMult / time 算出 60 个比值都在 [0.9, 1.1]（霜环、黑焰按总秒伤 [0.95, 1.05]；磐垒、烬甲不比伤害，比值 0；浮塔站着打 [0.8, 0.95]）', async () => {
     const r = await ev(() => {
       T.arena();
       const s = G.save;
@@ -17732,7 +17732,7 @@ async function mainBody() {
     //   这里的公式按 avgHit / 间隔算是 0.90（实测 0.84：每 0.55 秒一道，开头和收尾少几道），范围 [0.8, 0.95]
     const follow = (x) => x.id === 'arc' && x.v === 'b';
     const bad = r.filter((x) => (tank(x) ? x.r !== 0 : follow(x) ? x.r < 0.8 || x.r > 0.95 : x.total ? x.r < 0.95 || x.r > 1.05 : x.r < 0.9 || x.r > 1.1));
-    assert(r.length === 58 && !bad.length, '比值超出范围：' + JSON.stringify(bad)); // class-d2b1：+ 四种特殊弹 × A / B；class-d2b2：+ 5 个 × A / B
+    assert(r.length === 60 && !bad.length, '比值超出范围：' + JSON.stringify(bad)); // class-d2b1：+ 四种特殊弹 × A / B；class-d2b2：+ 5 个 × A / B；hunter-kit：+ 索命印 × A / B
     return r.map((x) => x.name + ' ' + x.r).join(' / ');
   });
 
@@ -28054,9 +28054,9 @@ async function d2bSteps() {
     assert(r.w0 === 0 && r.wC > 0 && r.imp === 'incFire/minionDmg', '提灯的掉落权重 / 隐含不对：' + JSON.stringify(r));
     assert(r.bw.every((s) => s.endsWith(':15')), '词缀 baseW 应补到 15 位：' + r.bw.join(' '));
     assert(r.lamp === 'banner,wand,lantern' && r.focus, '掌灯人应有三种武器、提灯算法器：' + JSON.stringify(r));
-    assert(r.gems === 29 && r.pool0 === 20 && r.old && r.poolC === 29 && r.k0 === 1 && Math.abs(r.kC - 1.45) < 1e-9, '宝石池 / 掉率不对：' + JSON.stringify(r));
+    assert(r.gems === 30 && r.pool0 === 20 && r.old && r.poolC === 30 && r.k0 === 1 && Math.abs(r.kC - 1.5) < 1e-9, '宝石池 / 掉率不对（hunter-kit：+ 索命印，30 / 20）：' + JSON.stringify(r));
     assert(r.need === 'gun,gun,gun,gun' && r.clsOnly, '装填（铁水 / 雷楔 / 霜霰）只能装在枪上（class-exclusive：原来枪 + 猎弓）、反冲弹只能装在枪上，都只在有职业时掉：' + JSON.stringify(r));
-    assert(JSON.stringify(r.cnt) === JSON.stringify({ guard: 10, hunt: 11, star: 11, lamp: 14, forge: 10 }), '各职业能用的宝石数不对（imbue 批：装填给枪 + 猎弓，夜猎 +3；skill-rework：影步连斩只给双匕、旋风斩只给重兵，烬卫 −1、夜猎 −1；summon-casters：三个召唤只给法器，烬卫 / 夜猎 / 炉匠各 −3；class-exclusive：召唤只给掌灯人、装填只给炉匠，引星人 −4、夜猎 −3）：' + JSON.stringify(r.cnt));
+    assert(JSON.stringify(r.cnt) === JSON.stringify({ guard: 10, hunt: 12, star: 11, lamp: 14, forge: 10 }), '各职业能用的宝石数不对（imbue 批：装填给枪 + 猎弓，夜猎 +3；skill-rework：影步连斩只给双匕、旋风斩只给重兵，烬卫 −1、夜猎 −1；summon-casters：三个召唤只给法器，烬卫 / 夜猎 / 炉匠各 −3；class-exclusive：召唤只给掌灯人、装填只给炉匠，引星人 −4、夜猎 −3；hunter-kit：索命印，夜猎 +1）：' + JSON.stringify(r.cnt));
     assert(r.per.lamp === 'banner:14,wand:14,lantern:14' && r.per.forge === 'gatling:10,flamer:10,revolver:10', '每把武器能用的宝石数不对：' + JSON.stringify(r.per));
     return JSON.stringify(r.cnt) + ' · 掌灯人 ' + r.per.lamp;
   });
@@ -28442,7 +28442,7 @@ async function d2b2Steps() {
     };
   };
 
-  await step('D2b-2·数据：5 个新宝石（各带刻式 A / B）只在有职业时掉（宝石池 20 / 29、掉率 ×29/20）；能用的宝石数 烬卫 10 / 夜猎 14 / 引星人 15 / 掌灯人 14 / 炉匠 10；每把武器 双匕 8、猎弓 10、重兵 10、枪 10（summon-casters：召唤只给法器；imbue 批：装填给猎弓；skill-rework：影步连斩只给双匕、旋风斩只给重兵）', async () => {
+  await step('D2b-2·数据：5 个新宝石（各带刻式 A / B）只在有职业时掉（宝石池 20 / 30、掉率 ×30/20，hunter-kit 加了索命印）；能用的宝石数 烬卫 10 / 夜猎 12 / 引星人 15 / 掌灯人 14 / 炉匠 10；每把武器 双匕 8、猎弓 10、重兵 10、枪 10（summon-casters：召唤只给法器；imbue 批：装填给猎弓；skill-rework：影步连斩只给双匕、旋风斩只给重兵）', async () => {
     const r = await ev((NG) => {
       const cnt = {};
       for (const c of G.CLASS_IDS) cnt[c] = G.classGems(c).length;
@@ -28457,16 +28457,16 @@ async function d2b2Steps() {
         dur: [G.SKILL_BASE.snare.mine.dur, G.SKILL_BASE.snare.mine.max, G.SKILL_BASE.heartfire.hbuff.dur].join(),
       };
     }, D2B2_GEMS);
-    assert(r.gems === 29 && r.pool0 === 20 && r.old && r.poolC === 29 && r.k0 === 1 && Math.abs(r.kC - 1.45) < 1e-9, '宝石池 / 掉率不对：' + JSON.stringify(r));
+    assert(r.gems === 30 && r.pool0 === 20 && r.old && r.poolC === 30 && r.k0 === 1 && Math.abs(r.kC - 1.5) < 1e-9, '宝石池 / 掉率不对（hunter-kit：+ 索命印，30 / 20）：' + JSON.stringify(r));
     assert(r.cls && r.vars && r.need === 'huntgun,melee,heavy,heavy,hunt' && r.heavy === 'blade,hammer,katana', '新宝石应职业专属、带 A / B、按武器分组：' + JSON.stringify(r));
-    assert(JSON.stringify(r.cnt) === JSON.stringify({ guard: 10, hunt: 11, star: 11, lamp: 14, forge: 10 }), '各职业能用的宝石数不对（imbue 批：装填给枪 + 猎弓，夜猎 +3；skill-rework：影步连斩只给双匕、旋风斩只给重兵，烬卫 −1、夜猎 −1；summon-casters：三个召唤只给法器，烬卫 / 夜猎 / 炉匠各 −3；class-exclusive：召唤只给掌灯人、装填只给炉匠，引星人 −4、夜猎 −3）：' + JSON.stringify(r.cnt));
-    assert(r.per.guard === 'blade:10,hammer:10,katana:10' && r.per.hunt === 'daggers:8,huntbow:7,emberbow:7' && r.per.forge === 'gatling:10,flamer:10,revolver:10', '每把武器能用的宝石数不对：' + JSON.stringify(r.per));
+    assert(JSON.stringify(r.cnt) === JSON.stringify({ guard: 10, hunt: 12, star: 11, lamp: 14, forge: 10 }), '各职业能用的宝石数不对（imbue 批：装填给枪 + 猎弓，夜猎 +3；skill-rework：影步连斩只给双匕、旋风斩只给重兵，烬卫 −1、夜猎 −1；summon-casters：三个召唤只给法器，烬卫 / 夜猎 / 炉匠各 −3；class-exclusive：召唤只给掌灯人、装填只给炉匠，引星人 −4、夜猎 −3；hunter-kit：索命印，夜猎 +1）：' + JSON.stringify(r.cnt));
+    assert(r.per.guard === 'blade:10,hammer:10,katana:10' && r.per.hunt === 'daggers:9,huntbow:8,emberbow:8' && r.per.forge === 'gatling:10,flamer:10,revolver:10', '每把武器能用的宝石数不对：' + JSON.stringify(r.per));
     assert(r.who === 'snare:hunt/forge brace:guard/hunt scorch:guard heartfire:guard leapshot:hunt', '谁能用不对：' + r.who);
     assert(r.dur === '7,3,16', '持续时间不对（绊雷 7 秒最多 3 枚、心火 16 秒）：' + r.dur);
     return JSON.stringify(r.cnt) + ' · ' + r.who;
   });
 
-  await step('D2b-2·没有职业的存档：精英掉 600 多颗技能宝石都在职业之前的 20 种里（新宝石一颗不掉）；有职业时 29 种都掉得出来', async () => {
+  await step('D2b-2·没有职业的存档：精英掉 600 多颗技能宝石都在职业之前的 20 种里（新宝石一颗不掉）；有职业时 30 种都掉得出来（hunter-kit：+ 索命印）', async () => {
     const r = await ev(() => {
       const S = G.save, L = G.state.loot, l0 = L.length;
       const lvl0 = S.level;
@@ -28499,13 +28499,13 @@ async function d2b2Steps() {
       S.level = lvl0;
       S.skills = sk0;
       const old = new Set(G.gemDropPool(undefined));
-      const NEW = ['molten', 'wedge', 'rime', 'recoil', 'snare', 'brace', 'scorch', 'heartfire', 'leapshot'];
+      const NEW = ['molten', 'wedge', 'rime', 'recoil', 'snare', 'brace', 'scorch', 'heartfire', 'leapshot', 'deathmark'];
       const all = new Set([...b.ids, ...c.ids, ...d.ids]);
       return { n0: a.n, ids0: a.ids.length, bad0: a.ids.filter((id) => !old.has(id) || NEW.indexOf(id) >= 0), all: all.size, miss: G.GEM_SKILLS.filter((id) => !all.has(id)) };
     });
     assert(r.n0 >= 600 && !r.bad0.length && r.ids0 === 20, '没有职业时掉了职业专属的宝石：' + JSON.stringify(r));
-    assert(r.all === 29 && !r.miss.length, '有职业时有的宝石掉不出来：' + JSON.stringify(r));
-    return '没有职业 ' + r.n0 + ' 颗（' + r.ids0 + ' 种）；有职业 29 种都掉过';
+    assert(r.all === 30 && !r.miss.length, '有职业时有的宝石掉不出来：' + JSON.stringify(r));
+    return '没有职业 ' + r.n0 + ' 颗（' + r.ids0 + ' 种）；有职业 30 种都掉过';
   });
 
   await step('D2b-2·绑定：烬卫拿重兵能放烬甲 / 燎地 / 心火；夜猎拿双匕能放烬甲，拿猎弓能放绊雷 / 跳射；炉匠拿枪能放绊雷；武器不对时放不出来', lvlFree(async () => {
@@ -29466,10 +29466,10 @@ async function ultSteps() {
     await install();
     await ev(ULTDEF);
   };
-  const loadRaw = (lvl, mut) =>
-    ev(([lvl, code]) => {
+  const loadRaw = (lvl, mut, cls) =>
+    ev(([lvl, code, cls]) => {
       localStorage.clear();
-      const raw = JSON.parse(JSON.stringify(G.newClassSave('guard')));
+      const raw = JSON.parse(JSON.stringify(G.newClassSave(cls || 'guard')));
       raw.level = lvl;
       raw.xp = 0;
       // eslint-disable-next-line no-eval
@@ -29480,7 +29480,7 @@ async function ultSteps() {
       G.computeStats();
       T.hintsSeen();
       return G.save.level;
-    }, [lvl, mut ? mut.toString() : null]);
+    }, [lvl, mut ? mut.toString() : null, cls || null]);
   // 页面里的小工具
   const ULTDEF = () => {
     const P = G.player;
@@ -29504,9 +29504,28 @@ async function ultSteps() {
       run(sec) {
         for (let i = 0, n = Math.round(sec * 60); i < n; i++) G.tick(1 / 60);
       },
-      fix() {
+      fix(v) {
         if (!U.rnd) U.rnd = Math.random;
-        Math.random = () => 0.5;
+        const k = v === undefined ? 0.5 : v;
+        Math.random = () => k;
+      },
+      // 夜猎用：换一把指定类型的武器（物品等级 = 角色等级，平均词条）
+      wpn(type) {
+        const b = G.BASES.weapon.findIndex((w) => w.type === type);
+        const it = G.rollItem(Math.max(1, G.save.level), 0, 'weapon', b);
+        it.wbase = G.weaponBaseDmg(b, Math.max(1, G.save.level));
+        it.imp = null;
+        G.refreshWeapon(it);
+        G.save.equip.weapon = it;
+        G.computeStats();
+        return it;
+      },
+      // 用武器普攻的 ctx 直接打一下（不经过出手动作），回伤害
+      hit(e, inf) {
+        const ctx = G.skillCtx(G.weaponBasic());
+        const h0 = e.hp;
+        G.hitEnemy(e, ctx, 1, Object.assign({ ang: Math.atan2(e.x - P.x, e.z - P.z), w: 0, kb: 0, poise: 0 }, inf || {}));
+        return h0 - e.hp;
       },
       unfix() {
         if (U.rnd) Math.random = U.rnd;
@@ -29897,6 +29916,386 @@ async function ultSteps() {
     });
     assert(r.ult && r.v === 0 && r.md === 0, '轻点圆钮应放出焚心断（不出兼容鼠标事件）：' + JSON.stringify(r));
     return '圆钮 ' + Math.round(L.me.r - L.me.l) + ' px，在 (' + Math.round(x) + ', ' + Math.round(y) + ')；轻点放出';
+  });
+
+  // ---------------------------------------------------------------- 夜猎（hunter-kit）：6 条被动、千影猎杀、索命印、冰弓连跳
+  await fresh(); // 上一步换成了触屏页面，换回桌面页面、装好页面里的小工具
+  await step('夜猎·被动解锁：1 级猎印、4 级借势、9 级千影猎杀、15 级远近、24 级收割、35 级群猎（猎印上限 1 → 3）、50 级千影强化；老夜猎存档（没有 ult 键）照常读、按等级给被动，不多写存档键；升到 9 级弹大字提示', async () => {
+    const want = { 1: 'mark', 4: 'mark,lean', 9: 'mark,lean,ult', 15: 'mark,lean,ult,far', 24: 'mark,lean,ult,far,harvest', 35: 'mark,lean,ult,far,harvest,pack', 50: 'mark,lean,ult,far,harvest,pack,ult2' };
+    const got = {};
+    for (const L of Object.keys(want)) {
+      await loadRaw(+L, (raw) => { delete raw.ult; }, 'hunt');
+      got[L] = await ev(() => {
+        G.tick(1 / 60);
+        const st = G.ultState();
+        return { ids: G.clsPassives('hunt').map((p) => p.id).join(), on: st.on, cap: G.huntState().cap, key: 'ult' in G.save, hm: 'hm' in G.save || 'dMark' in G.save };
+      });
+    }
+    const bad = Object.keys(want).filter((L) => got[L].ids !== want[L] || got[L].on !== +L >= 9 || got[L].key || got[L].hm || got[L].cap !== (+L >= 35 ? 3 : 1));
+    assert(!bad.length, '夜猎被动：' + JSON.stringify(bad.map((L) => [L, got[L]])));
+    await loadRaw(8, null, 'hunt');
+    const t9 = await ev(() => { G.gainXp(G.xpNeed(8) + 1); const b = document.getElementById('big-toast'); return { lv: G.save.level, txt: b ? b.textContent : '' }; });
+    assert(t9.lv === 9 && /角色技解锁/.test(t9.txt) && /千影猎杀/.test(t9.txt), '升到 9 级应提示千影猎杀：' + JSON.stringify(t9));
+    return Object.keys(want).map((L) => L + ' 级 ' + got[L].ids.split(',').length + ' 条').join('，') + '；升 9 级：' + t9.txt.slice(0, 24);
+  });
+
+  await step('夜猎·猎印 / 借势：先手一击打上猎印，打它暴击率 +25%（随机数 0.25：没印不暴、带印暴）；同一时间只有 1 个；它死了印跳给 6 米内最近的敌人、烬魄 +3；翻滚后下一击必暴（随机数 0.99），只管一下', async () => {
+    await loadRaw(12, null, 'hunt');
+    const r = await ev(() => {
+      U.arena();
+      try {
+        const P = G.player;
+        U.wpn('daggers');
+        U.fix(0.25);
+        const a = U.mob('brute', 0, 3), b = U.mob('brute', 2, 3), c = U.mob('brute', -12, 3);
+        for (const e of [a, b, c]) e.hp = e.maxHp = 1e7;
+        const ctx = G.skillCtx(G.weaponBasic());
+        const crit0 = ctx.crit, cm = ctx.critMulti / 100;
+        U.hit(b); // 先手：b 带印
+        const mB = b.hMark > 0;
+        U.hit(a); // 上限 1：a 不带
+        const mA = a.hMark > 0;
+        U.run(0.1);
+        const dA = U.hit(a), dB = U.hit(b);
+        // 印跳：打死 b，6 米内最近的 a 接过去（c 在 14 米外）
+        G.save.ult = 0;
+        G.ultRt.lock = 0;
+        b.hp = 1;
+        U.hit(b);
+        const jumped = a.hMark > 0 && !(c.hMark > 0);
+        const ultJ = G.save.ult;
+        // 借势
+        U.fix(0.99);
+        U.run(3.2);
+        const d1 = U.hit(c);
+        T.aim(P.x + 3, P.z);
+        G.dodge();
+        const rolled = P.roll.t > 0;
+        U.run(0.55);
+        const lean = G.huntState().lean;
+        const d2 = U.hit(c);
+        U.run(0.02);
+        const leanAfter = G.huntState().lean;
+        const d3 = U.hit(c);
+        return { crit0, cm, mB, mA, k: dB / dA, jumped, ultJ: +ultJ.toFixed(2), rolled, k2: d2 / d1, k3: d3 / d1, lean, leanAfter, marks: G.huntState().marks };
+      } finally {
+        U.unfix();
+      }
+    });
+    assert(r.crit0 < 25 && r.mB && !r.mA && Math.abs(r.k - r.cm) < 0.02, '猎印：带印的那下暴击、上限 1：' + JSON.stringify(r));
+    assert(r.jumped && r.ultJ >= 3.7 && r.ultJ <= 4.2 && r.marks === 1, '猎印跳给 6 米内最近的、烬魄 +3（打死 +0.8）：' + JSON.stringify(r));
+    assert(r.rolled && r.lean > 0 && Math.abs(r.k2 - r.cm) < 0.02 && r.leanAfter === 0 && Math.abs(r.k3 - 1) < 0.01, '借势：翻滚后下一击暴击、只一下：' + JSON.stringify(r));
+    return '暴击倍率 ×' + r.cm.toFixed(2) + '：带印 ×' + r.k.toFixed(3) + '，借势 ×' + r.k2.toFixed(3) + '；跳印烬魄 +' + r.ultJ;
+  });
+
+  await step('夜猎·远近 / 收割：24 级弓打 10 米外比 4 米内多 20%、双匕从背后比正面多 30%（14 级都一样）；打死带猎印的精英回 15 魔力、翻滚冷却转好、弓攒 20 专注（14 级都没有）', async () => {
+    const one = async (L) => {
+      await loadRaw(L, null, 'hunt');
+      return ev(() => {
+        U.arena();
+        try {
+          const P = G.player;
+          U.fix(0.99);
+          U.wpn('huntbow');
+          const n = U.mob('brute', 0, 4), f = U.mob('brute', 0, 10);
+          for (const e of [n, f]) { e.hp = e.maxHp = 1e7; e.hHitAt = G.state.time; } // 不算先手：不带印
+          const near = U.hit(n), far = U.hit(f);
+          G.clearEnemies();
+          U.wpn('daggers');
+          const e = U.mob('brute', 0, 2);
+          e.hp = e.maxHp = 1e7;
+          e.hHitAt = G.state.time;
+          e.ang = Math.PI; // 面朝玩家
+          const front = U.hit(e);
+          e.ang = 0; // 背对
+          const back = U.hit(e);
+          G.clearEnemies();
+          U.wpn('huntbow');
+          const el = U.mob('brute', 0, 3, { elite: true });
+          el.hp = el.maxHp = 1e7;
+          U.hit(el);
+          const marked = el.hMark > 0;
+          P.mana = 0;
+          P.roll.cd = 5;
+          P.gauge.focus = 0;
+          el.hp = 1;
+          U.hit(el);
+          return { near, far, front, back, marked, dead: el.dead, mana: +P.mana.toFixed(1), rollCd: P.roll.cd, focus: +P.gauge.focus.toFixed(1) };
+        } finally {
+          U.unfix();
+        }
+      });
+    };
+    const a = await one(14), b = await one(24);
+    // 两个等级的武器物品等级不同（= 角色等级），所以只在同一个等级里比：远 / 近、背 / 正
+    const kFar = b.far / b.near, kFar0 = a.far / a.near, kBack = b.back / b.front, kBack0 = a.back / a.front;
+    assert(Math.abs(kFar - 1.2) < 0.01 && Math.abs(kFar0 - 1) < 0.01 && Math.abs(kBack - 1.3) < 0.01 && Math.abs(kBack0 - 1) < 0.01, '远近：' + JSON.stringify({ kFar, kFar0, kBack, kBack0, a, b }));
+    assert(a.marked && b.marked && a.dead && b.dead, '精英应带印并被打死：' + JSON.stringify([a, b]));
+    assert(a.mana < 1 && a.rollCd === 5 && b.mana >= 15 && b.mana < 16 && b.rollCd === 0 && b.focus >= 20 && b.focus - a.focus >= 19.9, '收割：' + JSON.stringify([a, b]));
+    return '弓 10 米 ×' + kFar.toFixed(3) + '，背刺 ×' + kBack.toFixed(3) + '；收割 魔力 +' + b.mana + '、专注 ' + a.focus + ' → ' + b.focus;
+  });
+
+  await step('千影猎杀·伤害：一个敌人吃到 G.ultTotal 的 0.9–1.1（8 刀全落在它身上、刀刀暴击）；三个敌人各吃约一份、带猎印的多吃 1/4 份；连闪全程无敌；10 米内没有敌人时按 V 放不出、烬魄不扣；首领一次最多 12%；破绽中的精英变终式：处决、返还 30', async () => {
+    await loadRaw(12, null, 'hunt');
+    const r = await ev(() => {
+      U.arena('off');
+      U.fix();
+      try {
+        const P = G.player;
+        U.wpn('daggers');
+        const tot = G.ultTotal();
+        const e = U.mob('brute', 0, 3);
+        e.hp = e.maxHp = 1e7;
+        e.hHitAt = G.state.time;
+        const started = U.cast(0.3);
+        const one = (e.maxHp - e.hp) / tot;
+        const v0 = G.save.ult;
+        // 三个，中间那个带猎印
+        U.arena('off');
+        const es = [U.mob('brute', -2, 4), U.mob('brute', 0, 5), U.mob('brute', 2, 4)];
+        for (const o of es) { o.hp = o.maxHp = 1e7; o.hHitAt = G.state.time; }
+        es[1].hHitAt = -1e9;
+        U.hit(es[1]);
+        const mk = es[1].hMark > 0;
+        const hp1 = es.map((o) => o.hp);
+        const tot3 = G.ultTotal(); // 放之前再量一次（上一次千影之后的状态）
+        G.save.ult = 100;
+        T.aim(P.x, P.z + 5);
+        G.press('KeyV');
+        let n = 0;
+        while (!P.ult && n++ < 60) G.tick(1 / 60);
+        let minIf = 99, dur = 0;
+        while (P.ult && n++ < 600) { minIf = Math.min(minIf, P.iframe); dur += 1 / 60; G.tick(1 / 60); }
+        const three = es.map((o, i) => +((hp1[i] - o.hp) / tot3).toFixed(3));
+        // 10 米内没有敌人
+        U.arena('off');
+        U.mob('brute', 0, 14);
+        G.save.ult = 100;
+        G.press('KeyV');
+        U.run(0.3);
+        const deny = { ult: !!P.ult, v: G.save.ult, ults: G.state.stats.ults };
+        // 首领
+        U.arena('off');
+        const bk = Object.keys(G.BOSSES)[0];
+        const bo = G.spawnBoss(bk, P.x, P.z + 3.5, G.save.level);
+        bo.awake = true;
+        bo.speed = bo.speedBase = 0;
+        U.run(1);
+        bo.hp = bo.maxHp = 6000;
+        bo.poise = bo.poiseMax = 1e9;
+        U.cast(0.3);
+        const bossK = (bo.maxHp - bo.hp) / bo.maxHp;
+        // 终式
+        U.arena('off');
+        const el = U.mob('brute', 0, 3.2, { elite: true });
+        G.breakEnemy(el);
+        el.execLock = true;
+        U.cast(0);
+        const fin = { fin: G.state.stats.ultFin, v: G.save.ult, exec: !!P.exec || el.dead };
+        U.run(2);
+        fin.dead = el.dead;
+        return { started, tot: Math.round(tot), tot3: Math.round(tot3), one: +one.toFixed(3), v0, mk, three, minIf: +minIf.toFixed(2), dur: +dur.toFixed(2), deny, bossK: +bossK.toFixed(4), fin };
+      } finally {
+        U.unfix();
+      }
+    });
+    assert(r.started && r.one > 0.9 && r.one < 1.1 && r.v0 === 0, '千影：一个敌人约吃 G.ultTotal、量表清零：' + JSON.stringify(r));
+    const [l, m, rr] = r.three;
+    assert(r.mk && l > 0.9 && l < 1.1 && rr > 0.9 && rr < 1.1 && m / ((l + rr) / 2) > 1.2 && m / ((l + rr) / 2) < 1.3, '千影：三个各一份、带印的 ×1.25：' + JSON.stringify(r));
+    assert(r.minIf > 0 && r.dur <= 2.5, '千影：连闪全程无敌、2.5 秒内打完：' + JSON.stringify(r));
+    assert(!r.deny.ult && r.deny.v === 100 && r.deny.ults === 0, '千影：10 米内没有敌人不放、不扣：' + JSON.stringify(r));
+    assert(r.bossK > 0.05 && r.bossK <= 0.1201, '千影：首领一次最多 12%：' + JSON.stringify(r));
+    assert(r.fin.fin === 1 && r.fin.v === 30 && r.fin.exec && r.fin.dead, '千影终式：处决、返还 30：' + JSON.stringify(r));
+    return '一个 ×' + r.one + '，三个 ' + r.three.join(' / ') + '（中间带印）；' + r.dur + ' 秒；首领 ' + (r.bossK * 100).toFixed(1) + '%；终式返还 ' + r.fin.v;
+  });
+
+  await step('千影猎杀·演出三档：关 / 完整 / 简短 / 关 各打一遍同一场（固定随机数），模拟推进 4 秒后的局面和取随机数次数逐位一样；完整定格约 1.8 秒（≤ 2.5）、简短 0.45 秒、关不定格；镜头和 HUD 复原；夜猎的立绘只在完整演出里出现', async () => {
+    await loadRaw(12, null, 'hunt');
+    const art = await ev(async () => {
+      G.cutin.prime('hunt');
+      for (let i = 0; i < 100 && !G.cutin.artReady('hunt'); i++) await new Promise((r) => setTimeout(r, 50));
+      return G.cutin.artReady('hunt');
+    });
+    assert(art, '立绘 assets/ai/splash_ult_hunter/ 没有载好');
+    const out = [];
+    for (const mode of ['off', 'full', 'short', 'off']) {
+      out.push(await ev((mode) => {
+        const P = G.player, S = G.state, W = G.world;
+        U.arena(mode);
+        G.clearEnemies();
+        T.tp(P.x, P.z);
+        P.face = 0;
+        P.life = P.maxLife;
+        P.mana = P.maxMana;
+        U.wpn('daggers');
+        const base = Math.random;
+        let seed = 12345, calls = 0;
+        Math.random = function () { calls++; seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; return seed / 4294967296; };
+        try {
+          const es = [U.mob('brute', 0.4, 4, { elite: true, awake: true }), U.mob('husk', -2, 4.5, { awake: true }), U.mob('husk', 2.2, 5, { awake: true }), U.mob('spitter', -1, 7, { awake: true })];
+          for (const e of es) { e.hp = e.maxHp = e.maxHp * 20; e.speed = e.speedBase = 3; }
+          const q0 = W.camera.quaternion.toArray().map((v) => +v.toFixed(6)).join();
+          G.save.ult = 100;
+          T.aim(P.x, P.z + 5);
+          G.press('KeyV');
+          const t0 = S.time;
+          let frozen = 0, maxCut = 0, n = 0, art = false;
+          while (S.time - t0 < 4 && n++ < 1200) {
+            const tb = S.time;
+            G.tick(1 / 60);
+            if (S.time === tb) frozen++;
+            if (G.cutin.on()) {
+              maxCut = Math.max(maxCut, G.cutin.time());
+              art = art || G.cutin.art();
+            }
+          }
+          const f = (v) => (typeof v === 'number' ? (Number.isFinite(v) ? v.toFixed(4) : String(v)) : v === undefined || v === null ? '-' : String(v));
+          const parts = ['P:' + [P.x, P.z, P.face, P.life, P.mana, G.save.ult].map(f).join(',')];
+          for (const e of S.enemies) parts.push('E:' + e.type + ':' + [e.x, e.z, e.ang, e.hp, e.dead ? 1 : 0, e.state, e.stateT, e.poise, e.brokenT, e.hMark].map(f).join(','));
+          const str = parts.join('|') + '|R:' + calls;
+          let h = 2166136261;
+          for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619);
+          const q1 = W.camera.quaternion.toArray().map((v) => +v.toFixed(6)).join();
+          return { mode, art, hash: (h >>> 0).toString(16), calls, frozen, maxCut: +maxCut.toFixed(2), ults: S.stats.ults, near: W.camera.near, camOk: q0 === q1, html: document.documentElement.classList.contains('cutin-on'), layer: !!document.querySelector('#cutin.on') };
+        } finally {
+          Math.random = base;
+        }
+      }, mode));
+    }
+    const [a, full, short, a2] = out;
+    assert(a.hash === a2.hash, '同一档打两遍应一样（方法对照）：' + JSON.stringify([a, a2]));
+    assert(full.hash === a.hash && short.hash === a.hash, '三档的局面应逐位一样：' + JSON.stringify(out));
+    const fs = short.frozen - a.frozen, ff = full.frozen - a.frozen;
+    assert(fs >= 25 && fs <= 29 && ff >= 100 && ff <= 112 && full.maxCut <= 2.5 && short.maxCut <= 0.5 && a.maxCut === 0, '演出定格：简短约 27 帧、完整约 108 帧（≤ 2.5 秒）、关不定格：' + JSON.stringify(out));
+    assert(out.every((o) => o.ults === 1 && o.near === 2 && o.camOk && !o.html && !o.layer), '演出结束后镜头和 HUD 复原、每档放了一次：' + JSON.stringify(out));
+    assert(full.art && !short.art && !a.art, '立绘只在完整演出里出现：' + JSON.stringify(out.map((o) => o.mode + ':' + o.art)));
+    return '哈希 ' + a.hash + '（随机数 ' + a.calls + ' 次）；演出定格 简短 ' + fs + ' / 完整 ' + ff + ' 帧（顿帧 ' + a.frozen + '）';
+  });
+
+  await step('索命印：朝准星附近的敌人射出，留下印 12 秒，打它的伤害 ×1.20；同一时间只有 1 个（再放换目标）；它死了印跳给 8 米内最近的；连索：增伤 ×1.14、跳走时原地炸开；定命：增伤 ×1.30、不跳；只有双匕和猎弓能用', async () => {
+    await loadRaw(14, null, 'hunt'); // 刻式要 13 级以上
+    const r = await ev(() => {
+      U.arena();
+      try {
+        const P = G.player, S = G.state;
+        U.wpn('huntbow');
+        U.fix(0.99);
+        G.debug.pinGems(true); // 刻式要宝石等级（gem-nolvl：不钉住时刻式被忽略）
+        const s = G.save;
+        s.skills.deathmark = 1;
+        s.sockets.deathmark = [null, null, null];
+        s.bar = ['deathmark', null, null, null];
+        const setV = (v) => { if (v) s.variants.deathmark = v; else delete s.variants.deathmark; if (G.applyVariants) G.applyVariants(); G.computeStats(); };
+        setV(null);
+        const cast = (e) => {
+          P.cds = {};
+          P.mana = P.maxMana;
+          T.aim(e.x, e.z);
+          G.input.tap[0] = 0.15;
+          U.run(0.6);
+        };
+        const a = U.mob('brute', 0, 8), b = U.mob('brute', 3, 8.5), c = U.mob('brute', -4, 4); // 都在测试场地里、看得见
+        for (const e of [a, b, c]) { e.hp = e.maxHp = 1e7; e.hHitAt = G.state.time; }
+        const d0 = U.hit(a);
+        cast(a);
+        const on = { a: a.dMark > 0, t: +a.dMark.toFixed(1), n: S.stats.dmarks };
+        a.hHitAt = G.state.time;
+        const d1 = U.hit(a);
+        cast(c);
+        const moved = !(a.dMark > 0) && c.dMark > 0;
+        const movedInfo = { a: +a.dMark.toFixed(1), c: +c.dMark.toFixed(1), n: S.stats.dmarks, cast: P.cast ? P.cast.id : null };
+        cast(a);
+        a.hp = 1;
+        U.hit(a);
+        const jumped = b.dMark > 0 && !(c.dMark > 0);
+        // 连索
+        setV('a');
+        G.clearEnemies();
+        const a2 = U.mob('brute', 0, 8), b2 = U.mob('brute', 2, 8.5), x2 = U.mob('brute', 0.5, 6.5);
+        for (const e of [a2, b2, x2]) { e.hp = e.maxHp = 1e7; e.hHitAt = G.state.time; }
+        const e0 = U.hit(b2);
+        cast(b2);
+        b2.hHitAt = G.state.time;
+        const e1 = U.hit(b2);
+        const hx = x2.hp;
+        b2.hp = 1;
+        U.hit(b2);
+        const burst = { n: S.stats.dmarkBursts || 0, hurt: hx - x2.hp > 0, next: a2.dMark > 0 || x2.dMark > 0 };
+        // 定命
+        setV('b');
+        G.clearEnemies();
+        const a3 = U.mob('brute', 0, 8), b3 = U.mob('brute', 2, 8.5);
+        for (const e of [a3, b3]) { e.hp = e.maxHp = 1e7; e.hHitAt = G.state.time; }
+        const f0 = U.hit(a3);
+        cast(a3);
+        const dur3 = +a3.dMark.toFixed(1);
+        a3.hHitAt = G.state.time;
+        const f1 = U.hit(a3);
+        a3.hp = 1;
+        U.hit(a3);
+        const fix = { dur: dur3, jump: b3.dMark > 0 };
+        setV(null);
+        G.debug.pinGems(false);
+        const need = G.GEM_NEED.deathmark, grp = (G.NEED_GROUPS[need] || []).join();
+        return { on, k: d1 / d0, moved, movedInfo, jumped, kA: e1 / e0, burst, kB: f1 / f0, fix, need, grp, clsOnly: !!G.SKILLS.deathmark.clsOnly };
+      } finally {
+        U.unfix();
+      }
+    });
+    assert(r.on.a && r.on.t > 11 && r.on.t <= 12 && r.on.n === 1 && Math.abs(r.k - 1.2) < 0.01, '索命印：打上、12 秒、×1.20：' + JSON.stringify(r));
+    assert(r.moved && r.jumped, '索命印：只有 1 个、死了跳给最近的：' + JSON.stringify(r));
+    assert(Math.abs(r.kA - 1.14) < 0.01 && r.burst.n === 1 && r.burst.hurt && r.burst.next, '连索：×1.14、炸开、接着跳：' + JSON.stringify(r));
+    assert(Math.abs(r.kB - 1.3) < 0.01 && r.fix.dur > 19 && !r.fix.jump, '定命：×1.30、20 秒、不跳：' + JSON.stringify(r));
+    assert(r.need === 'hunter' && r.grp === 'daggers,hunt' && r.clsOnly, '索命印只给双匕和猎弓：' + JSON.stringify(r));
+    return '原式 ×' + r.k.toFixed(3) + '，连索 ×' + r.kA.toFixed(3) + '（炸开 ' + r.burst.n + '），定命 ×' + r.kB.toFixed(3);
+  });
+
+  await step('冰弓·连跳：冰晶跳到冰缓中的敌人伤害 ×1.15；冻住的敌人被打死时碎成一圈小冰爆（凛冬冰爆的 0.4 倍），伤到旁边的敌人', async () => {
+    await loadRaw(12, null, 'hunt');
+    const r = await ev(() => {
+      U.arena();
+      try {
+        const P = G.player, S = G.state;
+        U.wpn('emberbow');
+        U.fix(0.99);
+        const shoot = (e) => {
+          const r0 = S.stats.rHits || 0;
+          T.aim(e.x, e.z);
+          G.input.mouse.b[2] = true;
+          for (let i = 0; i < 120 && (S.stats.rHits || 0) === r0; i++) G.tick(1 / 60);
+          G.input.mouse.b[2] = false;
+          U.run(0.6);
+        };
+        const chainDmg = (chill) => {
+          G.clearEnemies();
+          U.run(1.5);
+          const a = U.mob('brute', 0, 6), b = U.mob('brute', 3, 6.5);
+          for (const e of [a, b]) { e.hp = e.maxHp = 1e7; e.hHitAt = G.state.time; e.buTh = 1e15; }
+          if (chill) b.bu.cold = 1e5;
+          const h = b.hp;
+          shoot(a);
+          return h - b.hp;
+        };
+        const c0 = chainDmg(false), c1 = chainDmg(true);
+        // 冻住的被打死：碎成小冰爆
+        G.clearEnemies();
+        U.run(1.5);
+        const a = U.mob('brute', 0, 6), n = U.mob('brute', 1, 6.4);
+        for (const e of [a, n]) { e.hp = e.maxHp = 1e7; e.hHitAt = G.state.time; }
+        a.freeze = 3;
+        a.hp = 1;
+        n.hp = n.maxHp = 1e7;
+        const bl0 = S.stats.emberBlasts || 0, hn = n.hp;
+        shoot(a);
+        return { k: c1 / c0, c0: Math.round(c0), blasts: (S.stats.emberBlasts || 0) - bl0, dead: a.dead, nHurt: Math.round(hn - n.hp) };
+      } finally {
+        U.unfix();
+        G.input.mouse.b[2] = false;
+      }
+    });
+    assert(r.c0 > 0 && Math.abs(r.k - 1.15) < 0.01, '冰晶打冰缓中的敌人 ×1.15：' + JSON.stringify(r));
+    assert(r.dead && r.blasts === 1 && r.nHurt > 0, '冻住的敌人打死时碎成小冰爆：' + JSON.stringify(r));
+    return '冰缓 ×' + r.k.toFixed(3) + '；小冰爆 ' + r.blasts + ' 次';
   });
 }
 
@@ -30971,7 +31370,7 @@ async function classSteps() {
       assert(o.stable, c + '：读档再读一遍存档变了');
       gems[c] = o.gems;
     }
-    assert(JSON.stringify(gems) === JSON.stringify({ guard: 10, hunt: 11, star: 11, lamp: 14, forge: 10 }), '各职业能用的宝石数不对（散钉不给引星人；class-d2b1：炉匠 + 四种特殊弹；class-d2b2：烬卫 + 3、夜猎 + 3、炉匠 + 绊雷；imbue：装填给猎弓，夜猎 + 3；skill-rework：烬卫 − 影步连斩、夜猎 − 旋风斩；summon-casters：烬卫 / 夜猎 / 炉匠 − 三个召唤；class-exclusive：引星人 − 四个召唤、夜猎 − 三个装填）：' + JSON.stringify(gems));
+    assert(JSON.stringify(gems) === JSON.stringify({ guard: 10, hunt: 12, star: 11, lamp: 14, forge: 10 }), '各职业能用的宝石数不对（散钉不给引星人；class-d2b1：炉匠 + 四种特殊弹；class-d2b2：烬卫 + 3、夜猎 + 3、炉匠 + 绊雷；imbue：装填给猎弓，夜猎 + 3；skill-rework：烬卫 − 影步连斩、夜猎 − 旋风斩；summon-casters：烬卫 / 夜猎 / 炉匠 − 三个召唤；class-exclusive：引星人 − 四个召唤、夜猎 − 三个装填）：' + JSON.stringify(gems));
     return JSON.stringify(gems);
   });
 
@@ -31798,7 +32197,7 @@ async function classSteps() {
       return out;
     });
     assert(Object.values(r.who).slice(0, 4).every((w) => w === 'lamp') && Object.values(r.who).slice(4).every((w) => w === 'forge'), '召唤只给掌灯人、装填只给炉匠：' + JSON.stringify(r.who));
-    assert(JSON.stringify(r.cnt) === JSON.stringify({ guard: 10, hunt: 11, star: 11, lamp: 14, forge: 10 }), '各职业能用的技能宝石数：' + JSON.stringify(r.cnt));
+    assert(JSON.stringify(r.cnt) === JSON.stringify({ guard: 10, hunt: 12, star: 11, lamp: 14, forge: 10 }), '各职业能用的技能宝石数：' + JSON.stringify(r.cnt));
     for (const c of ['star', 'hunt', 'lamp', 'forge']) {
       const x = r[c];
       assert(!x.bad.drop && !x.bad.trader && !x.bad.sup && !x.bad.blank, c + '：掉落 / 货架 / 辅助 / 无铭宝石里出现了用不了的：' + JSON.stringify(x));

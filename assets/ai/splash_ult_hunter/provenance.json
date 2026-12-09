@@ -1,0 +1,244 @@
+{
+ "_comment": "夜猎角色技「千影猎杀」演出的立绘（AI 2D 插画，用户 2026-12-08 批准用于角色技演出）。概念图、img2img 中间图、遮罩和备选只放在私有的 cinder-ai-src（splash/ult-hunter-02/，rev 2），这里只放处理好的 WebP；js/ult.js 的 G.CUTIN_ART.hunt 引用它，演出解锁后预载。",
+ "name": "ult-hunter-02",
+ "asset": "class ultimate cut-in splash, 夜猎 角色技「千影猎杀」",
+ "file": {
+  "path": "ult-hunter-02.webp",
+  "size": [
+   1200,
+   1500
+  ],
+  "bytes": 119746,
+  "sha256": "2bcb9424283be4547cd4d0ebed6cb9e46f586f15ce7c471c9680383e8548d783",
+  "webp": {
+   "quality": 92,
+   "alpha_quality": 90,
+   "method": 6
+  }
+ },
+ "source": {
+  "repo": "cinder-ai-src (private)",
+  "commit": "dd80f6e",
+  "dir": "splash/ult-hunter-02/",
+  "png": "ult-hunter-02.png",
+  "png_size": [
+   1600,
+   2000
+  ],
+  "png_sha256": "e7d6f3102d008462b0e431d1ccaf2fafc20d29455e3c5e0b0fa4360d121ca720",
+  "committed": false
+ },
+ "processing_here": "Lanczos 1600×2000 → 1200×1500（和 ult-guard-04 同一尺寸、同一 WebP 参数），WebP q92 / alpha 90 / method 6（Pillow）",
+ "pipeline": [
+  {
+   "step": "text_to_image",
+   "model": "Z-Image Turbo",
+   "seed": 5131,
+   "width": 1024,
+   "height": 1280,
+   "steps": 8,
+   "sampler": "res_multistep",
+   "scheduler": "simple",
+   "cfg": 1.0,
+   "shift": 3,
+   "prompt_file": "prompts/ult-hunter_v3.txt"
+  },
+  {
+   "step": "background_mask",
+   "model": "BiRefNet (ComfyUI RemoveBackground node)"
+  },
+  {
+   "step": "crop",
+   "rule": "head top to a cut line at cutfrac of figure height, 4:5, 7% top margin; cut moved down until both arms / daggers fit within 94% of width (start 0.78)",
+   "cutfrac": 0.95,
+   "box_xyxy_in_concept": [
+    57,
+    24,
+    964,
+    1158
+   ],
+   "pad": "background median colour",
+   "resize": "Lanczos to 1600x2000"
+  },
+  {
+   "step": "img2img_refine",
+   "model": "Z-Image Turbo",
+   "seed": 21,
+   "denoise": 0.4,
+   "steps": 8,
+   "sampler": "res_multistep",
+   "scheduler": "simple",
+   "cfg": 1.0,
+   "shift": 3,
+   "prompt_file": "prompts/ult-hunter_refine.txt"
+  },
+  {
+   "step": "background_mask",
+   "model": "BiRefNet on the refined image"
+  },
+  {
+   "step": "post (scripts/splash_post2.py)",
+   "config": {
+    "rim": [
+     "#7ed67a",
+     "#b8f0a8"
+    ],
+    "fill": "#5b4a8a",
+    "fill_k": 0.22,
+    "emis_hue": [
+     70,
+     170
+    ],
+    "emis_s": 0.45,
+    "emis_v": 0.7,
+    "emis_min_px": 30,
+    "blades": [
+     [
+      [
+       165,
+       790
+      ],
+      [
+       38,
+       915
+      ]
+     ],
+     [
+      [
+       1490,
+       1120
+      ],
+      [
+       1567,
+       1308
+      ]
+     ]
+    ],
+    "blade_width": 20,
+    "glow": [
+     "#7ed67a",
+     "#e6ffe0"
+    ],
+    "spill": [
+     0.85,
+     1.25,
+     0.85
+    ],
+    "band_rgb": [
+     30,
+     44,
+     34
+    ]
+   },
+   "ops": [
+    "alpha = mask remapped (a-0.03)/0.94, largest blob kept",
+    "colour decontamination against the flat background colour: F=(I-(1-a)B)/a, RGB zeroed where alpha=0",
+    "tone: F*(0.66+0.34*lum^3), dusk-violet #5b4a8a fill gradient from the left (22%)",
+    "leaf-green rim #7ed67a→#b8f0a8 on alpha edges facing right (60%)",
+    "emissive mark (green hue 70–170, S>0.45, V>0.7, >30 px) kept at original brightness, slight green spill around it",
+    "per dagger (guard→tip lines in config): steel kept and lightly tinted, thin leaf-green edge #7ed67a with a near-white #e6ffe0 hot edge on the outer half, soft green halo",
+    "WebP: highest quality ≤300 KB"
+   ]
+  }
+ ],
+ "prompt_used": "Full body action shot. Stylized low-poly 3D character render, flat-shaded faceted planes, clean toon shading with 2-3 value steps, refined game key art poster of a game model, dim moody lighting. A young adult woman hunter with a lean athletic runner's build, realistic adult proportions, small head, long legs. A moss-green hood attached to a small shoulder piece that covers only the tops of her shoulders, with a thin bright leaf-green trim and two small pointed flaps at the back of the shoulders; the hood is up but shallow so her whole face is visible; dark auburn hair inside the hood, angular low-poly face, warm tan skin, calm focused narrow eyes, closed mouth. A small glowing leaf-green light on the round clasp at the front of the shoulder piece. Her arms are bare from the shoulder to the forearm wraps. A fitted warm charcoal-brown leather jerkin with a high collar and a vertical row of small dull-bronze buckles, its short hem below a dark-olive sash, one small leather pouch on her hip. Light tan cloth wraps on both forearms, fingerless dark-brown leather gloves. Slim dark-olive trousers, light tan cloth wraps on the shins, soft low brown leather boots. She is turned three-quarters toward the left edge of the image and looks toward the left. She is down on one knee in a low sprinter's crouch, about to launch forward: her front foot planted with the knee deeply bent, her back knee on the ground, her torso leaning far forward. In each fist she holds a short plain dagger upside down, the blade pointing downward below her fist. Her fist on the right side of the image is swept back behind her hip. Her fist on the left side of the image is raised in front of her chest. Both daggers have simple small guards and a thin leaf-green glowing edge. Low camera angle, medium-long lens. Leaf-green rim light from behind on the right, cool dusk-violet fill light from the front left, deep shadows, a few tiny green sparks near the blades. Plain flat medium-grey studio background.",
+ "refine_prompt_used": "Close action shot from the head down to the knees. Stylized low-poly 3D character render, flat-shaded faceted planes, clean toon shading with 2-3 value steps, refined game key art poster of a game model, dim moody lighting. A young adult woman hunter with a lean athletic runner's build, realistic adult proportions, small head, long legs. A moss-green hood attached to a small shoulder piece that covers only the tops of her shoulders, with a thin bright leaf-green trim and two small pointed flaps at the back of the shoulders; the hood is up but shallow so her whole face is visible; dark auburn hair inside the hood, angular low-poly face, warm tan skin, calm focused narrow eyes, closed mouth. A small glowing leaf-green light on the round clasp at the front of the shoulder piece. Her arms are bare from the shoulder to the forearm wraps. A fitted warm charcoal-brown leather jerkin with a high collar and a vertical row of small dull-bronze buckles, its short hem below a dark-olive sash, one small leather pouch on her hip. Light tan cloth wraps on both forearms, fingerless dark-brown leather gloves. Slim dark-olive trousers, light tan cloth wraps on the shins, soft low brown leather boots. She is turned three-quarters toward the left edge of the image and looks toward the left. She is down on one knee in a low sprinter's crouch, about to launch forward: her front foot planted with the knee deeply bent, her back knee on the ground, her torso leaning far forward. In each fist she holds a short plain dagger upside down, the blade pointing downward below her fist. Her fist on the right side of the image is swept back behind her hip. Her fist on the left side of the image is raised in front of her chest. Both daggers have simple small guards and a thin leaf-green glowing edge. Low camera angle, medium-long lens. Leaf-green rim light from behind on the right, cool dusk-violet fill light from the front left, deep shadows, a few tiny green sparks near the blades. Plain flat medium-grey studio background.",
+ "negative_prompt_note": "Z-Image Turbo runs cfg 1 with ConditioningZeroOut, so negatives have no effect and negation words add the named thing. The brief's exclusions were written positively or left out: no pauldron / palm ember / afterimages / text are simply not mentioned; 'no big eyes' → 'calm focused narrow eyes'; no ornament → 'plain daggers with simple small guards'.",
+ "prompt_rounds": [
+  {
+   "file": "prompts/ult-hunter_v1.txt",
+   "seeds": "5101–5108",
+   "result": "one forward-grip dagger only, capelet grew into a large cape, upright lunge"
+  },
+  {
+   "file": "prompts/ult-hunter_v2.txt",
+   "seeds": "5111–5118",
+   "result": "dual-wield and 'reverse grip … blade along the forearm' wording: still forward grip, still a big cape"
+  },
+  {
+   "file": "prompts/ult-hunter_v3.txt",
+   "seeds": "5121–5138",
+   "result": "hood on a small shoulder piece, daggers held 'upside down, blade pointing downward below the fist', 'down on one knee in a sprinter's crouch': short capelet like the model and reverse-grip daggers on about half the seeds; 5121 / 5131 / 5137 picked"
+  }
+ ],
+ "reference": {
+  "model": "cinder-ai-src models/hero-hunter-02",
+  "model_glb_sha256": "c2ca50c6b1d5b97fe438b2cba71448dc5bad66f29dc622e6786b8662d585c4ab",
+  "use": "concept and renders compared side by side for colours / outfit only; not fed to any model"
+ },
+ "text_to_image": {
+  "model": "Z-Image Turbo",
+  "weights": [
+   "z_image_turbo_int8_convrot.safetensors",
+   "qwen_3_4b_fp8_mixed.safetensors",
+   "ae.safetensors"
+  ]
+ },
+ "background_removal": {
+  "model": "BiRefNet",
+  "weights": [
+   "birefnet.safetensors"
+  ]
+ },
+ "comfyui": {
+  "repo": "https://github.com/Comfy-Org/ComfyUI",
+  "release": "v0.43.0 (windows portable, nvidia)",
+  "commit": "426f5eea52a7ece1dd599fff4cb6cd1f352ddd24",
+  "license": "GPL-3.0"
+ },
+ "nodes": "ComfyUI built-in nodes only (CLIPTextEncode, KSampler, VAEEncode/Decode, LoadBackgroundRemovalModel, RemoveBackground); no custom nodes",
+ "weight_sources": {
+  "z_image_turbo_int8_convrot.safetensors": {
+   "hf": "Comfy-Org/Z-Image-Turbo",
+   "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+   "base": "Tongyi-MAI/Z-Image-Turbo",
+   "license": "Apache-2.0"
+  },
+  "qwen_3_4b_fp8_mixed.safetensors": {
+   "hf": "Comfy-Org/Z-Image-Turbo",
+   "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+   "base": "Qwen3-4B (Z-Image Turbo text encoder)",
+   "license": "Apache-2.0"
+  },
+  "ae.safetensors": {
+   "hf": "Comfy-Org/Z-Image-Turbo",
+   "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+   "base": "Z-Image Turbo VAE",
+   "license": "Apache-2.0"
+  },
+  "birefnet.safetensors": {
+   "hf": "Comfy-Org/BiRefNet",
+   "rev": "884af709e9b795d89dafbf97f29c8d6a2386f5c6",
+   "base": "ZhengPeng7/BiRefNet",
+   "license": "MIT"
+  }
+ },
+ "licences": {
+  "outputs": "Z-Image Turbo / Qwen3-4B / VAE: Apache-2.0; BiRefNet: MIT; ComfyUI: GPL-3.0 (tool only, not distributed). Apache-2.0 places no restriction on generated images."
+ },
+ "originality": "Original design of our own hero; prompts name no game, anime, studio or artist and copy no existing ultimate-art layout.",
+ "known_issues": [
+  "Pose is a low crouching push-off (front knee deeply bent), not a knee-to-the-ground dash; Z-Image would not put the back knee down.",
+  "The leading (image-left) arm is raised in front with the dagger, the image-right arm is swept back; neither dagger is raised across the chest as such.",
+  "Framing is close to full length (cutfrac above): the wide arms do not fit a 4:5 mid-thigh crop; boots are cut at the bottom edge.",
+  "Dagger edge glow is a post effect on the steel pixels, not painted.",
+  "Only one hip pouch, on her right hip as on the model; the forearm wraps and fingerless gloves are as on the model.",
+  "Rev 2 tails are short and stiff (painted shapes refined by img2img), more like pointed cloth spikes than fluttering fabric; they do not reach knee height.",
+  "The fabric flap beside the clasp keeps a leaf-like outline (now matte moss green); a tiny green dot of light sits at its tip next to the clasp."
+ ],
+ "generated_at": "2026-12-08",
+ "revision": {
+  "rev": 2,
+  "date": "2026-12-08",
+  "requested_by": "devbox review (pick 02, one fix round)",
+  "change": "The two small glowing leaf-green leaf shapes at the shoulders were removed / de-glowed: the upper one (on a stem behind the hood) was painted out and replaced by two short pointed matte moss-green capelet tails flying back behind the shoulder; the lower one beside the clasp was recoloured to matte moss-green fabric. The clasp mark stays glowing.",
+  "method": [
+   "scripts/hfix_paint.py: colour-select the leaf + stem (hue 50–115, S>0.28) and fill with the background gradient; recolour the lower leaf to moss #5c7842 keeping its facet luminance; paint two pointed tails in three moss tones with a leaf-green trim line, only where the original mask is empty (so they sit behind the shoulder)",
+   "scripts/hfix_local_i2i.py: crop 560x560 around the shoulder, Lanczos to 1024, Z-Image Turbo img2img denoise 0.45 seed 32 (prompt in the script), scale back and blend with a 12 px feathered region mask; BiRefNet re-run on the whole patched image",
+   "scripts/splash_post2.py with the same config as rev 1"
+  ],
+  "previous_png_sha256": "d1302d591b4a9d62118a9f91a4c6a1bdf91955bed7c325e425ab3cb3d23182d9"
+ },
+ "resemblance_check": "2026-12-08 hunter-kit 审：画的是我们自己的夜猎主角（hero-hunter-02 的外观：浅苔绿兜帽短斗篷、炭棕高领皮甲和一排小青铜扣、浅褐护臂布条、露指手套、深橄榄窄裤，左胸斗篷扣上的猎印光点；斗篷后两片短尖角），两把朴素的反握短匕；提示词不提任何游戏、动画、工作室或画师；是通用的兜帽猎手形象，构图是本游戏自己的斜带 + 印章。没有看出和现有角色或作品相像的地方。",
+ "style_check": "对照 CLASS-IDENTITY §A.1：剪影瘦长、兜帽浅且脸全露、斗篷只到上臂、腰以下无布；配色苔绿 / 炭棕 / 浅褐，职业绿只在扣子光点和刃口；哑光布和皮，没有金属大件；年轻成年女性、跑者体型、成人比例。和 ult-guard-04 同一套多面体低模卡通渲染、同一侧朝向（看向画面左）。已知差异见 known_issues（姿势是低蹲蓄势而不是单膝点地；刃口光是后期）。"
+}

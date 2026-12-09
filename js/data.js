@@ -564,6 +564,16 @@
       desc: '往后跳 4 米，落地前朝准星连射 3 箭（各 ×0.9，贯穿 1 个敌人）。起跳的 0.2 秒无敌。',
       alt: '撞墙或到场地边就停。冷却 1.5 秒。',
     },
+    // 索命印（hunter-kit 缺口 #8，只给双匕和猎弓）：朝准星附近的一个敌人（range 米内、看得见）射出一枚钉（wm 倍），留下索命印 mark.dur 秒：
+    //   它受到你的伤害 +amp%（召唤物、持续伤害以外的命中都算）；它死了印跳给 jump 米内最近的敌人（时间重新计）。同一时间只有 1 个，再放换目标；和猎印互不覆盖
+    deathmark: {
+      name: '索命印', icon: '索', color: '#d6f08a', tags: ['attack', 'phys', 'duration'], kind: 'dmark', clsOnly: true,
+      wm: 1.0, time: 0.3, mana: 6, cd: 1, range: 18, w: 0, kb: 0.2, poise: 6,
+      mark: { amp: 20, dur: 12, jump: 8, burst: null, focus: 0 },
+      useMult: 1,
+      desc: '朝准星附近的一个敌人射出索命钉（×1.0），留下索命印 12 秒：它受到你的伤害 +20%。它死了，印跳给 8 米内最近的敌人。',
+      alt: '同一时间只有 1 个索命印，再放就换目标。和猎印互不覆盖。冷却 1 秒。',
+    },
 
     // ---------- 武器技（R 键）：每种武器自带一个，跟着手里的武器走 ----------
     // weaponOnly：不掉落、不进技能页的普通列表、镶不了辅助宝石、不占技能栏的 4 格。wtype 是对应的武器类型。
@@ -703,10 +713,11 @@
     },
     basic_emberbow: {
       name: '射击', icon: '矢', color: '#9fd8ff', tags: ['attack', 'projectile', 'phys'], kind: 'rbasic', rtype: 'emberbow', weaponOnly: true, basic: true,
-      // spark：每支箭命中后迸出一枚冰晶，跳向 r 米内最近的另一个敌人，最多跳 n 次，每跳 mult 倍伤害（全部转为冰霜）
-      wm: 1.1, time: 0.42, mana: 0, cd: 0, draw: 0.13, speed: 34, projR: 0.24, range: 22, spark: { n: 2, r: 6, mult: 0.35 },
+      // spark：每支箭命中后迸出一枚冰晶，跳向 r 米内最近的另一个敌人，最多跳 n 次，每跳 mult 倍伤害（全部转为冰霜）；
+      // chill：跳到冰缓中的敌人多 +chill；shatter：冻着被打死（箭或冰晶）时碎成小冰爆，凛冬冰爆的 shatter 倍（hunter-kit 缺口 #9）
+      wm: 1.1, time: 0.42, mana: 0, cd: 0, draw: 0.13, speed: 34, projR: 0.24, range: 22, spark: { n: 2, r: 6, mult: 0.35, chill: 0.15, shatter: 0.4 },
       move: 0.6, w: 0, kb: 0.3, poise: 7,
-      desc: '右键射箭：命中后迸出冰晶，在附近敌人间连跳 2 次，造成冰霜伤害。',
+      desc: '右键射箭：命中后迸出冰晶，在附近敌人间连跳 2 次，造成冰霜伤害。', alt: '冰晶打冰缓中的敌人伤害 +15%。冻住的敌人被打死时碎成一圈小冰爆。',
     },
 
     // ---------- 武器普攻（近战 / 施法 / 召唤 / 空手）：每种武器的右键 ----------
@@ -1440,6 +1451,20 @@
     },
     // 跳射 A 散羽：改成朝身前 fan° 扇面撒出 n 支箭（同时出手；单体按中 2 支对等）
     //      B 钉影：只射一支重箭（wm 倍；原稿 ×1.6，原式三箭打单体已经是 3 × 0.75，抬到 ×2.4 才赢得了它自己的单体场景；class-quickwins 原式抬到 3 × 0.9，钉影跟着 ×2.7、散羽 ×0.9），把目标钉住 pin.t 秒（精英 × elite，首领不受影响），打中加 focus 点专注
+    // 索命印 A 连索：增伤降到 amp，印跳走时在原地炸开（r 米、burst 倍武器伤害），跳得更远（打怪群）
+    //        B 定命：增伤更高、印不跳、留得更久；弓打它攒的专注 +focus（单体，攒万矢）
+    deathmark: {
+      a: {
+        name: '连索', pack: '打一群；增伤变低',
+        desc: '增伤降到 +14%；印跳走时在原地炸开，伤到 3 米内的敌人（×1.5）。印能跳 12 米。', alt: '炸开的那一下不吃索命印的增伤。',
+        set: { mech: 'chain', mark: { amp: 14, dur: 12, jump: 12, burst: { r: 3, mult: 1.5 }, focus: 0 } },
+      },
+      b: {
+        name: '定命', pack: '单体；印不再跳',
+        desc: '增伤 +30%，印留 20 秒、不再跳。拿弓打它时，专注多攒 50%。', alt: '目标死了印就没了，要再放一次。',
+        set: { mech: 'fix', mark: { amp: 30, dur: 20, jump: 0, burst: null, focus: 0.5 } },
+      },
+    },
     leapshot: {
       a: {
         name: '散羽', pack: '打一群；单体只中一两支',
@@ -3317,6 +3342,25 @@
       { id: 'pierce', lv: 4, name: '破甲', line: '终结技削架势 +40%；打破绽中的敌人，普攻也算终结技', alt: '算终结技的普攻也吃承灰的余火加成，打出后同样清空余火。' },
       { id: 'ult', lv: 9, name: '焚心断', ult: true, line: '烬魄满时按 V：冲斩 6 米再回身砸地，约合 24 秒普攻的伤害', alt: '3 秒内打完，削掉架势上限的 60%，对首领一次最多打掉 12% 生命。目标正处于破绽时变成终式：伤害 ×1.25，打完直接处决，返还 30 点烬魄。余火越多，砸地的火圈越大（4 → 6 米）。' },
     ],
+    // hunter-kit：夜猎「猎印」（标记、背刺、翻滚换暴击），数值在 G.HUNT / G.ULT.hunt
+    hunt: [
+      { id: 'mark', lv: 1, name: '猎印', line: '先手一击给敌人留下猎印 6 秒：打它暴击率 +25%，它死了印跳给 6 米内最近的敌人', alt: '3 秒没被你打过的敌人，挨的第一下算先手。同一时间只有 1 个猎印（群猎：3 个）。印每跳一次，烬魄 +3。' },
+      { id: 'lean', lv: 4, name: '借势', line: '翻滚后 1.2 秒内，下一击必定暴击', alt: '这一下打中的敌人都算暴击。' },
+      { id: 'ult', lv: 9, name: '千影猎杀', ult: true, line: '烬魄满时按 V：在 10 米内的敌人之间连闪 8 刀，刀刀暴击', alt: '最多 8 个目标，8 刀分给它们，每个都吃满一份；带猎印的多挨一刀。连闪时无敌。削掉架势上限的 60%，对首领一次最多打掉 12% 生命。有破绽中的目标时变成终式：伤害 ×1.25，打完直接处决，返还 30 点烬魄。10 米内没有敌人时放不出来。' },
+      { id: 'far', lv: 15, name: '远近', line: '弓：打 8 米外的敌人伤害 +20%。双匕：从背后打伤害 +30%', alt: '影步连斩每一刀都闪到敌人背后。' },
+      { id: 'harvest', lv: 24, name: '收割', line: '打死带猎印的敌人回 15 魔力；是精英时翻滚冷却立刻转好、专注 +20', alt: '首领也算精英。' },
+      { id: 'pack', lv: 35, name: '群猎', line: '同时最多 3 个猎印' },
+      { id: 'ult2', lv: 50, name: '千影强化', line: '千影猎杀打完，给周围所有敌人打上猎印', alt: '20 米内的敌人都算，不受群猎的上限。' },
+    ],
+  };
+  // 夜猎（hunter-kit）：
+  //   mark 猎印：fresh 秒没被你打过算先手，dur 印留多久，crit 打带印的暴击率 +%，jump 死后跳多远，cap 同时几个（群猎 capPack）；strongR 千影强化打印的半径
+  //   lean 借势：翻滚后多少秒内下一击必暴；far 远近：弓 d 米外 +bow，双匕背后（敌人朝向两侧 arc 弧度以外）+back；harvest 收割：魔力 / 专注
+  G.HUNT = {
+    mark: { fresh: 3, dur: 6, crit: 25, jump: 6, cap: 1, capPack: 3, strongR: 20 },
+    lean: { t: 1.2 },
+    far: { d: 8, bow: 0.2, back: 0.3, arc: 1.75 },
+    harvest: { mana: 15, focus: 20 },
   };
   // 承灰：余火层数
   G.ASH = { max: 5, keep: 8, per: 0.1 };
@@ -3330,12 +3374,22 @@
   //   parts：伤害分成几段：冲斩、砸地、火圈余烧（每跳）× burnN 跳
   G.ULT = {
     max: 100, carry: 50, lock: 3,
-    gain: { dmg: 1.6, boss: 1.2, dmgK: 0.6, kill: 1, elite: 6, hurt: 0.4, hurtK: 2, hurtCap: 0.6, exec: 25, act: 3 }, // hurtCap：挨打每秒最多加多少（烬卫 × hurtK），硬扛不能刷满
+    // hunter-kit 量表一轮（campaign bot，前后对比见 hunter-kit 报告）：清怪约 35–45 秒满一次（原来 20–30 秒，处决占三成多），首领战放 2–3 次（原来最多 1 次）。
+    //   打首领单独一条：每 1% 首领生命 dmgK × bossK，每秒最多 boss，不占普通的 dmg 份额
+    gain: { dmg: 1.4, boss: 4, dmgK: 0.5, bossK: 5, kill: 0.8, elite: 6, hurt: 0.4, hurtK: 2, hurtCap: 0.6, exec: 12, act: 3 }, // hurtCap：挨打每秒最多加多少（烬卫 × hurtK），硬扛不能刷满
     guard: {
       id: 'fenxin', name: '焚心断', color: '#e2705a', sec: 24, dur: 3, poise: 0.6, bossCap: 0.12, refund: 30,
       dash: 6, width: 2.4, slam: [4, 6], parts: { dash: 0.35, slam: 0.45, burn: 0.05 }, burnN: 4,
       // 动作时间轴（秒）：冲斩出手 / 砸地落下 / 动作结束（之后火圈接着烧到 dur）
       t: { dash: 0.28, slam: 0.86, end: 1.2 },
+    },
+    // 千影猎杀（夜猎）：range 米内（量到敌人边缘、看得见）最多 hops 个目标，hops 刀轮流分给它们；每个目标在它分到的刀里吃满一份 sec 秒普攻，
+    // 刀刀暴击（倍率按平常的暴击率折算，所以暴击伤害越高越痛）；带猎印的多挨一刀（markCut 份）。
+    // t：起手 lead 秒后第一闪，之后每 hop 秒一闪（闪到出刀 cut 秒），最后一刀后 end 秒收势
+    hunt: {
+      id: 'qianying', name: '千影猎杀', color: '#7ed67a', sec: 16, dur: 2.2, poise: 0.6, bossCap: 0.12, refund: 30,
+      range: 10, hops: 8, markCut: 0.25, width: 1.2, pose: 'ult_pose_hunt',
+      t: { lead: 0.16, hop: 0.2, cut: 0.07, end: 0.3 },
     },
   };
   // 一个职业到某个等级为止解锁了哪些被动（lvl 缺省取存档等级）
@@ -3370,12 +3424,13 @@
     blade: 'shot', nails: 'huntgun',
     molten: 'gun', wedge: 'gun', rime: 'gun', recoil: 'gun', // 装填（imbue）只给枪（class-exclusive，2026-12-08 用户「改」：装填只留给炉匠；原来是枪 + 猎弓）/ 反冲弹（class-d2b1）
     snare: 'huntgun', brace: 'melee', scorch: 'heavy', heartfire: 'heavy', leapshot: 'hunt', // class-d2b2
+    deathmark: 'hunter', // hunter-kit：索命印只给双匕和猎弓
     // class-exclusive（2026-12-08 用户「改」）：召唤（仆从 / 守像 / 祭司 / 雷塔）只给掌灯人的法器。雷塔也是召唤物（minion 'tower'），镶驭灵 / 坚骨 / 狂怒
     thrall: 'lamp', colossus: 'lamp', pyre: 'lamp', arc: 'lamp',
     meteor: 'focus', frostline: 'focus', icefall: 'focus', discharge: 'focus', tether: 'focus', blackhole: 'focus', vortex: 'focus',
   };
-  G.NEED_GROUPS = { gun: ['gun'], heavy: ['heavy'], daggers: ['daggers'], hunt: ['hunt'], melee: ['melee'], shot: ['melee', 'bow', 'gun'], huntgun: ['hunt', 'gun'], focus: ['focus'], lamp: ['lamp'] };
-  G.NEED_NAME = { gun: '枪（机炮、喷枪、左轮）', heavy: '重兵（刃、战锤、太刀）', daggers: '双匕', hunt: '猎弓（追猎弓、冰弓）', melee: '近战武器', shot: '近战武器、弓或枪', huntgun: '猎弓或枪', focus: '法器（杖、魂幡、提灯、符文弓、鹰眼长弓）', lamp: '掌灯人的法器（魂幡、短杖、提灯）' };
+  G.NEED_GROUPS = { gun: ['gun'], heavy: ['heavy'], daggers: ['daggers'], hunt: ['hunt'], melee: ['melee'], shot: ['melee', 'bow', 'gun'], huntgun: ['hunt', 'gun'], focus: ['focus'], lamp: ['lamp'], hunter: ['daggers', 'hunt'] };
+  G.NEED_NAME = { gun: '枪（机炮、喷枪、左轮）', heavy: '重兵（刃、战锤、太刀）', daggers: '双匕', hunt: '猎弓（追猎弓、冰弓）', melee: '近战武器', shot: '近战武器、弓或枪', huntgun: '猎弓或枪', focus: '法器（杖、魂幡、提灯、符文弓、鹰眼长弓）', lamp: '掌灯人的法器（魂幡、短杖、提灯）', hunter: '双匕或猎弓（追猎弓、冰弓）' };
   // 某种武器类型能不能放某个宝石
   G.typeFitsNeed = function (type, need) {
     if (!need) return true;
