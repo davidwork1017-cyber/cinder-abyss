@@ -26307,7 +26307,7 @@
     const sparkCap = qualId === 'high' ? Math.max(0, IMP_SPARK_HI - impSparkN) : 999;
     for (let i = 0, m = Math.min(sparkCap, many ? 1 : (lo ? 2 : 4) + w * 2 + (crit ? 2 : 0)); i < m; i++, impSparkN++) {
       const a = ang + rand(-0.75, 0.75) * (i % 3 === 0 ? 1.8 : 1), v = (7 + w * 2.5) * rand(0.45, 1);
-      tChunk(0, x, y + rand(-0.15, 0.2), z, Math.sin(a) * v, rand(1.5, 5) + w, Math.cos(a) * v, rand(0.2, 0.34) + w * 0.03, rand(0.13, 0.2) + w * 0.03, dim ? pal[1] : pal[0], i % 2 || dim ? pal[2] : pal[1], 16);
+      tChunk(0, x, y + rand(-0.15, 0.2), z, Math.sin(a) * v, rand(1.5, 5) + w, Math.cos(a) * v, rand(0.2, 0.34) + w * 0.03, rand(0.13, 0.2) + w * 0.03, dim ? pal[1] : pal[0], i % 2 && !dim ? pal[1] : pal[2], 16);
     }
     // vf-vfx2：雷击不放烟团（浅色的圆团在怪脚下像一块白斑；雷的形状语言里只有折线）
     if (type !== 'light') {
