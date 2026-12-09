@@ -290,7 +290,7 @@ export async function settleAnims(page, cap = 20000) {
 // settleAnims 拍下动画列表（第一次调 getAnimations）的那一刻起两个过渡：#a 250 ms，#b 1 秒；50 ms 后 #b 被 display:none 取消，
 // 这时它还在等 #a。旧写法轮到 #b 才读 finished，拿到永远不结束的 promise，挂死；现在要在上限内返回。
 // 再核对局面真是这样摆出来的（列表里有两个、#b 收到 transitioncancel、取消时 #a 还在播），
-// 而且 #a 真放完了（transitionend、等够 250 ms），不能提前放行。
+// 而且 #a 真放完了（它的动画 playState 是 finished、没被取消、等够 250 ms），不能提前放行。
 // page：工具自己的页面，只用来找到浏览器；自检开一个新的浏览器上下文（harness 的页面在默认上下文里，那里不让再开页面），跑完关掉
 export async function settleSelfTest(page) {
   const ctx = await page.context().browser().newContext();
@@ -301,7 +301,7 @@ export async function settleSelfTest(page) {
       const a = document.getElementById('a'), b = document.getElementById('b'), S = (window.__self = {});
       getComputedStyle(a).opacity;
       getComputedStyle(b).opacity;
-      a.addEventListener('transitionend', () => (S.aEnd = true));
+      a.addEventListener('transitioncancel', () => (S.aCancel = true));
       b.addEventListener('transitioncancel', () => (S.bCancel = true));
       const orig = Document.prototype.getAnimations;
       document.getAnimations = function () {
@@ -311,6 +311,7 @@ export async function settleSelfTest(page) {
         const L = orig.call(this);
         S.t0 = performance.now();
         S.snap = L.length;
+        window.__selfA = L.find((x) => x.effect && x.effect.target === a);
         setTimeout(() => {
           S.aRunning = a.getAnimations().some((x) => x.playState === 'running');
           b.style.display = 'none';
@@ -319,9 +320,9 @@ export async function settleSelfTest(page) {
       };
     });
     await settleAnims(p, 3000);
-    const r = await p.evaluate(() => Object.assign({}, window.__self, { ms: performance.now() - window.__self.t0, left: document.getAnimations().length }));
+    const r = await p.evaluate(() => Object.assign({}, window.__self, { ms: performance.now() - window.__self.t0, aState: window.__selfA ? window.__selfA.playState : 'none' }));
     if (r.snap !== 2 || !r.bCancel || !r.aRunning) throw new Error('settleAnims 自检没摆出要测的局面：' + JSON.stringify(r));
-    if (!r.aEnd || r.ms < 240 || r.left) throw new Error('settleAnims 自检不对：' + JSON.stringify(r));
+    if (r.aState !== 'finished' || r.aCancel || r.ms < 240) throw new Error('settleAnims 自检不对：' + JSON.stringify(r));
     return Math.round(r.ms);
   } finally {
     await ctx.close().catch(() => {});
