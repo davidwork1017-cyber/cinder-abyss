@@ -24099,11 +24099,13 @@
       ent.meshGlow.geometry = r.geoGlow || new T.BufferGeometry();
       ent.meshGlow.visible = !!r.geoGlow;
     }
-    if (r.map) bossMapOn(ent.bodyMat, r.map); // ai3d-golem：带贴图的首领包
+    // SKIN4 要在 DECODE_VIDEO_TEXTURE 之前加：程序缓存键按 defines 加入的顺序排，newEnt（warmBossModel 预编的那个首领）是先 SKIN4 后贴图，
+    // 顺序反了键就不一样，预编的程序用不上，换上的那一帧现编（hitch-depth-deploy：WebKit 传送直进首领区实测）
     for (const m of [ent.bodyMat, ent.glowMat, ent.depthMat]) {
       m.defines.SKIN4 = 1;
       m.needsUpdate = true;
     }
+    if (r.map) bossMapOn(ent.bodyMat, r.map); // ai3d-golem：带贴图的首领包
     solveRig(ent);
     if (gate.on) depthPend.add(ent.group); // hitch-depth：换了模型（贴图、SKIN4），深度程序跟着变
     if (ent.mobSwap) {
