@@ -543,6 +543,18 @@ function checkAiHeroClass(budgets, bad) {
     heroSkinChecks(id, g, s, bad);
   }
   for (const cls in seen) if (seen[cls].length !== 2) bad('ai/hero-' + cls, '高 / 低两档的包要都有（hero-' + cls + '-hi / -lo）');
+  // 选职业卡上的半身像（tools/portrait/bake.mjs）：烬卫和每个有自己外观的职业各一张、带透明通道的 WebP、不超过 40 KB；js/ui.js 的 CLS_PIC 和它对上
+  const ui = fs.readFileSync(path.join(root, 'js/ui.js'), 'utf8'), pm = /const CLS_PIC = \{([^}]*)\}/.exec(ui);
+  const pics = pm ? [...pm[1].matchAll(/([a-z]+):/g)].map((x) => x[1]).sort().join(',') : '';
+  const want = ['guard'].concat(Object.keys(seen)).sort();
+  if (pics !== want.join(',')) bad('js/ui.js', 'CLS_PIC（' + pics + '）应正好是有外观的职业（' + want.join(',') + '）');
+  for (const cls of want) {
+    const id = 'ui/portrait-' + cls + '.webp', f = path.join(root, 'assets', id);
+    if (!fs.existsSync(f)) { bad(id, '没有半身像（node tools/portrait/bake.mjs）'); continue; }
+    const buf = fs.readFileSync(f);
+    if (buf.toString('ascii', 0, 4) !== 'RIFF' || buf.toString('ascii', 8, 12) !== 'WEBP' || buf.toString('ascii', 12, 16) !== 'VP8X' || !(buf[20] & 0x10)) bad(id, '不是带透明通道的 WebP');
+    if (buf.length > 40 * 1024) bad(id, (buf.length / 1024).toFixed(1) + ' KB，超过 40 KB');
+  }
 }
 
 // AI 生成的游魂 / 烬骸仆从（ai3d-enemies，art/ai/hero_rig.py 按 art/ai/enemy/*.json 生成）：assets/ai/enemy/ 下高 / 低两档 + 来源记录。

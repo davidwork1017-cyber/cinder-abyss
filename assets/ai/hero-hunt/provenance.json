@@ -298,9 +298,9 @@
         40
        ],
        "dst": [
-        54,
-        72,
-        46
+        84,
+        118,
+        70
        ],
        "r": 30,
        "y": [
@@ -366,9 +366,9 @@
         25
        ],
        "dst": [
-        70,
-        62,
-        52
+        134,
+        118,
+        96
        ],
        "r": 24,
        "y": [
@@ -383,9 +383,9 @@
         12
        ],
        "dst": [
-        58,
-        60,
-        40
+        110,
+        110,
+        80
        ],
        "r": 22,
        "y": [
@@ -400,9 +400,9 @@
         8
        ],
        "dst": [
-        68,
-        46,
-        34
+        120,
+        88,
+        64
        ],
        "r": 22,
        "y": [
@@ -565,8 +565,8 @@
   }
  },
  "outputs": {
-  "hero.glb": "26f03f97ea108bfeb82134baaf066b17b836a4fbcd9d06ccd77bd8f963a50dde",
-  "hero_lo.glb": "0ed9c69f9c32e6a0f85eb77392f08edcef535ec5031d646e93ebdabe80d01e29"
+  "hero.glb": "fee28c16e41ca8614ac5e654c02db17699b207a51f4a80180533ae884e5954d5",
+  "hero_lo.glb": "624445f32bbc606c8833de3f4443cd296e360479ae5c5be9dde164d224a2ba20"
  },
  "resemblance": "a generic young woman ranger: short moss-green hooded capelet with a leaf-green trim, charcoal-brown leather jerkin with a short skirt hem, tan forearm and shin wraps, dark olive trousers, brown boots. The prompt names no game or IP; no match seen to a known game character's design, colours or emblems.",
  "not_committed_note": "概念图 concept.png、源 GLB、UniRig 的权重 GLB 只在私有的 cinder-ai-src 里",

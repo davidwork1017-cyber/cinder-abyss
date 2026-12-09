@@ -13954,6 +13954,7 @@
     rig.cDl = dl; // 各关节的位移：运行时再加的刚性零件（提灯的自产件，见 lanternGeo）照这个平移
     rig.cModel = cs.model;
     if (cs.heroCls) rig.heroCls = cs.heroCls; // hunter-model：主角按哪个职业的外观建的（guard = 烬卫的 aihero）
+    if (cs.scarfK) rig.scarfK = cs.scarfK; // 围巾那条链的摆动收着点（夜猎的披肩短尾）
     rig.cPose = { G, Gi, P, pos, md };
     if (cs.ankle !== undefined) rig.ankle = typeof cs.ankle === 'function' ? cs.ankle(rig) : cs.ankle;
     if (cs.stride) rig.stride = cs.stride;
@@ -15657,6 +15658,12 @@
   // 斗篷扣左侧一颗猎印光点（职业绿，亮度见 huntDotK）。挂点和光点按模型的骨骼枢轴算（模型上量过：斗篷背后下沿在 spine_03 下 0.05、z ≈ −0.165）
   const HUNT_TAIL = { x: 0.085, dy: -0.05, z: -0.18, len: [0.28, 0.17], w: [0.085, 0.074, 0.052], c: [0x2c3a26, 0x3a4c32], ci: 0x222c1c };
   const HUNT_DOT = [0.032, -0.08, 0.139]; // 相对 neck_01
+  // 握点：这个模型的 hand_l / hand_r 拟合在手腕上（拳心离手骨比烬卫的模型远 3 厘米多），武器挂点照手的枢轴算就握不进拳里。
+  // 手里的武器关节（cs.shift）往拳心挪，挪的量 = 两个模型拳心相对手骨的差（右手量的，左手镜像）；手腕的枢轴不动
+  const HUNT_GRIP = [0.003, -0.032, -0.015];
+  const HUNT_SHIFT = {};
+  for (const n of ['wA', 'wB', 'wBn', 'wD', 'wF', 'wH', 'wK', 'wS', 'wW']) HUNT_SHIFT[n] = HUNT_GRIP;
+  for (const n of ['wBo', 'wDL']) HUNT_SHIFT[n] = [-HUNT_GRIP[0], HUNT_GRIP[1], HUNT_GRIP[2]];
   const huntKnot = (side) => (pos) => {
     const s = pos('spine_03');
     return [(side === 'L' ? 1 : -1) * HUNT_TAIL.x, s[1] + HUNT_TAIL.dy, HUNT_TAIL.z];
@@ -15668,6 +15675,8 @@
       spec: {
         keep: (j) => !PL_BODY[j] && !SF_J[j],
         pivot: { sfL1: huntKnot('L'), sfR1: huntKnot('R') },
+        shift: HUNT_SHIFT,
+        scarfK: { rest: 0.1, run: 0.3, cen: 0.4, max: 0.7, splay: 0.05 },
         extra: (b, pos) => {
           const T = HUNT_TAIL;
           b.surf(SURF.cloth);
@@ -15689,8 +15698,9 @@
   let heroForce = null; // 测试 / bench 用（W.heroForce）：不管存档是什么职业，都按这个职业取外观（'guard' = 强制烬卫的模型）
   const heroHeld = new Set(); // 测试用（W.heroHold）：按住的职业当作包加载失败，退回 aihero
   // 这一局主角按哪个职业的外观：没有职业、不认识的职业、还没有模型的职业都是 guard
+  // 页面加载前设 window.CA_HERO_FORCE = 'guard'（测性能的 A/B 用）：从开机起就当作这个职业的外观
   const heroCls = (cls) => {
-    const c = heroForce || (cls !== undefined ? cls : G.save && G.save.cls);
+    const c = heroForce || (typeof window.CA_HERO_FORCE === 'string' && HERO_KIT[window.CA_HERO_FORCE] ? window.CA_HERO_FORCE : null) || (cls !== undefined ? cls : G.save && G.save.cls);
     return typeof c === 'string' && HERO_KIT[c] && HERO_KIT[c].model ? c : 'guard';
   };
   const heroModel = (c) => HERO_KIT[c].model + (qualId === 'low' ? '_lo' : '_hi');
@@ -17725,6 +17735,7 @@
 
     // --- 围巾 ---
     {
+      const sK = rig.scarfK || null;
       const cen = Math.min(0.9, (Math.abs(wS) + Math.abs(qS) * 0.5) * 0.055);
       const grav = -0.8 * gzS, gside = 0.8 * gxS;
       for (let side = 0; side < 2; side++) {
@@ -17734,7 +17745,11 @@
           const fl = Math.sin(t * (10.5 + i * 1.7) + i * 1.2 + side * 0.9 + ph), fz = Math.sin(t * (8.3 + i * 1.3) + i * 1.5 + side * 2.1 + ph);
           const idle = Math.sin(t * 1.6 + i * 0.8 + side * 0.6 + ph) * 0.06 * (1 - r1);
           let rx, rz;
-          if (i === 0) {
+          if (i === 0 && sK) {
+            // 夜猎的披肩短尾（rig.scarfK，hunter-model）：贴着背垂，跑起来只扬一点，不像围巾那样飘到水平
+            rx = sK.rest + grav + sK.run * run + cen * sK.cen + c1 * 0.9 + fl * 0.05 * run;
+            rz = sn * sK.splay + gside - wS * 0.03 + z1 * 1.2 + fz * 0.08 * run + idle * 0.5;
+          } else if (i === 0) {
             rx = 0.3 + grav + 0.78 * run + cen + c1 * 0.9 + fl * 0.05 * run;
             rz = sn * SF.splay + gside - wS * 0.03 + z1 * 1.2 + fz * 0.08 * run + idle * 0.5;
           } else if (i === 1) {
@@ -17745,7 +17760,7 @@
             rz = -wS * 0.02 + z2 * 0.8 + fz * 0.22 * run + idle;
           }
           // 再大的甩动也只到水平略上，不翻到头顶
-          tg[q] = i === 0 ? G.clamp(rx, -0.3, 1.45) : G.clamp(rx, -0.7, 0.45);
+          tg[q] = i === 0 ? G.clamp(rx, -0.3, sK ? sK.max : 1.45) : G.clamp(rx, -0.7, 0.45);
           tg[q + 1] = G.clamp(rz, -1.1, 1.1);
         }
       }
