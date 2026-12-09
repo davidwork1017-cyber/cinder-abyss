@@ -259,8 +259,73 @@ export const readyFn = () => window.G && G.ui && G.state && G.state.zone && G.pl
 export async function frames(page, n) {
   await page.evaluate((n) => new Promise((r) => { let k = 0; const f = () => (++k >= n ? r() : requestAnimationFrame(f)); requestAnimationFrame(f); }), n);
 }
-export async function settleAnims(page) {
-  await page.evaluate(async () => {
-    for (const a of document.getAnimations()) if (a.effect && a.effect.getComputedTiming().iterations !== Infinity) await a.finished.catch(() => {});
-  });
+// 等页面上所有有限的动画放完（一直循环的不等）。真在播的动画照旧等到它自己放完，不提前放行。
+// 不能挂死在半路被取消的动画上：动画被取消（换了新的过渡、display:none 等）以后变成 idle、从 getAnimations() 里掉出去，
+// 这时再读 a.finished 拿到的是一个新的、永远不会结束的 promise（规范如此）。原来一个一个 await、轮到它才读 finished，
+// 前面的动画还在等时它被取消（死亡画面：区域卡 #narr 淡入到一半被 narrSkip 收起，再 display:none），就永远等下去。
+// 所以：一开始就给每个动画的 finished 挂上回调（取消时的 AbortError 也能收到），等的时候每 50 ms 再看一眼它是不是已经 idle 或不在列表里了。
+// cap 毫秒（默认 20 秒，游戏里最长的有限动画 5 秒）还没放完就报错，写出卡住的是哪个动画，不悄悄放行。
+export async function settleAnims(page, cap = 20000) {
+  const stuck = await page.evaluate(async (cap) => {
+    const t0 = performance.now();
+    const L = document.getAnimations().filter((a) => a.effect && a.effect.getComputedTiming().iterations !== Infinity);
+    const done = L.map(() => false);
+    L.forEach((a, i) => a.finished.then(() => (done[i] = true), () => (done[i] = true)));
+    const gone = (a) => a.playState === 'idle' || !document.getAnimations().includes(a);
+    for (let i = 0; i < L.length; i++) {
+      while (!done[i] && !gone(L[i])) {
+        if (performance.now() - t0 > cap) {
+          const a = L[i], t = a.effect.target;
+          return (t ? t.tagName.toLowerCase() + (t.id ? '#' + t.id : '') + (typeof t.className === 'string' && t.className ? '.' + t.className.trim().split(/\s+/).join('.') : '') : '?') + ' ' + (a.animationName || a.transitionProperty || a.id || 'animation') + ' ' + a.playState + ' t=' + Math.round(a.currentTime) + '/' + a.effect.getComputedTiming().endTime;
+        }
+        await new Promise((r) => setTimeout(r, 50));
+      }
+    }
+    return '';
+  }, cap);
+  if (stuck) throw new Error('settleAnims：' + cap + ' ms 还没放完：' + stuck);
+}
+
+// settleAnims 的自检（zh-snapshot / i18n-leak 开头跑一次，空白页上约 0.3 秒）：摆出死亡画面那种局面——
+// settleAnims 拍下动画列表（第一次调 getAnimations）的那一刻起两个过渡 #a 250 ms、#b 1 秒，拍完当场把 #b display:none 取消
+// （强制算一次样式，同步取消，不靠定时器）。列表里有 #b，但它已经 idle：旧写法等完 #a 轮到 #b 才读 finished，
+// 拿到永远不结束的 promise，挂死；现在要在上限内返回。
+// 核对：局面真是这样摆出来的（列表里两个、#b 当场 idle、#a 在播），#a 真放完了（拍下的那个动画 playState 是 finished；返回早了它还在 running），不能提前放行。
+// 只看动画对象自己的状态，不靠 transitionend / transitioncancel 事件：机器忙时事件比 finished 晚派发，读早了会误报。
+// page：工具自己的页面，只用来找到浏览器；自检开一个新的浏览器上下文（harness 的页面在默认上下文里，那里不让再开页面），跑完关掉。
+// settle：要测的等待函数（默认 settleAnims；实验里传旧写法，证明自检抓得到它）
+export async function settleSelfTest(page, settle = (p) => settleAnims(p, 3000)) {
+  const ctx = await page.context().browser().newContext();
+  const p = await ctx.newPage();
+  try {
+    await p.setContent('<style>i{display:block;opacity:0}i.on{opacity:1}#a.on{transition:opacity 250ms linear}#b.on{transition:opacity 1000ms linear}</style><i id="a"></i><i id="b"></i>');
+    await p.evaluate(() => {
+      const a = document.getElementById('a'), b = document.getElementById('b'), S = (window.__self = {});
+      getComputedStyle(a).opacity;
+      getComputedStyle(b).opacity;
+      const orig = Document.prototype.getAnimations;
+      document.getAnimations = function () {
+        if (S.t0 !== undefined) return orig.call(this);
+        a.classList.add('on');
+        b.classList.add('on');
+        const L = orig.call(this);
+        S.t0 = performance.now();
+        S.snap = L.length;
+        const A = L.find((x) => x.effect && x.effect.target === a), B = L.find((x) => x.effect && x.effect.target === b);
+        window.__selfA = A;
+        b.style.display = 'none';
+        getComputedStyle(b).display; // 当场算样式：#b 的过渡这时就被取消
+        S.bIdle = !!B && B.playState === 'idle';
+        S.aRunning = !!A && A.playState === 'running';
+        return L;
+      };
+    });
+    await settle(p);
+    const r = await p.evaluate(() => Object.assign({}, window.__self, { ms: performance.now() - window.__self.t0, aState: window.__selfA ? window.__selfA.playState : 'none' }));
+    if (r.snap !== 2 || !r.bIdle || !r.aRunning) throw new Error('settleAnims 自检没摆出要测的局面：' + JSON.stringify(r));
+    if (r.aState !== 'finished') throw new Error('settleAnims 自检不对：' + JSON.stringify(r));
+    return Math.round(r.ms);
+  } finally {
+    await ctx.close().catch(() => {});
+  }
 }
