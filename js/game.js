@@ -7084,6 +7084,7 @@
         } else if (!(st.cross && sk.btype === 'daggers' && fxOpt('daggerCross', P.x, P.z, a.ang, R, st.arc, st.dir))) {
           W.slash(P.x, P.z, a.ang, R, st.arc, hex, { dir: st.dir, inner: 0.8, dur: 0.2, tilt: st.dir === -1 ? -0.3 : 0.12 }); // phase 3：inner 0.74 → 0.8，月牙带子窄约 23%
           if (st.cross) W.slash(P.x, P.z, a.ang, R * 0.94, st.arc, hex, { dir: -st.dir, inner: 0.8, dur: 0.2, tilt: st.dir === -1 ? 0.3 : -0.3 });
+          fxOpt('v4Cut', P.x, P.z, a.ang, R, st.dir, !!st.cross); // vfx4（只在高画质）：暗影弧 + 余烬色亮弧，前 0.15 秒压在怪上；交叉斩交两道
         }
       }
       // 砸地之后荡开的冲击波（战锤普攻的终结）：砸中的不再吃，墙后的不吃
@@ -7370,6 +7371,7 @@
         P.z = oz + a.dz * d;
         if (W.blinkBand) W.blinkBand(ox, oz, P.x, P.z, hex);
         else W.bolt([{ x: ox, z: oz }, { x: P.x, z: P.z }], hex, false);
+        fxOpt('v4Blink', ox, oz, P.x, P.z, hex); // vfx4（只在高画质）：一路三个残影，落点一团紫光
       }
       P.roll.t = 0;
       P.iframe = Math.max(P.iframe, 0.2);
