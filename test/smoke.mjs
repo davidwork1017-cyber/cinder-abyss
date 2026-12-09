@@ -12958,6 +12958,7 @@ async function mainBody() {
         o.d1 = draws();
         G.debug.step(0.4); // 斩线落下（鬼影：网格不画）
         o.d2 = draws();
+        o.ov2 = W.vfx4Info ? W.vfx4Info().over : 0; // vfx4：高画质斩线落下的头 0.15 秒画在斩弧上层（那一帧多一次 draw）
         W.clearFx();
         G.debug.step(0.02);
         o.ash = cnt(() => W.ashBurst(x + 1, z + 1, 2, 0.6, 4, 0));
@@ -12988,7 +12989,7 @@ async function mainBody() {
       return out;
     });
     const H = r.high, L = r.low;
-    assert(H.d1 <= H.d0 && L.d1 <= L.d0 && H.d2 <= H.d0 && L.d2 <= L.d0, '爆燃 / 冻结 / 瞬断斩线 / 万魂降临不该多出 draw：' + JSON.stringify(r));
+    assert(H.d1 <= H.d0 && L.d1 <= L.d0 && H.d2 <= H.d0 + (H.ov2 > 0 ? 1 : 0) && L.d2 <= L.d0 && !L.ov2, '爆燃 / 冻结 / 瞬断斩线 / 万魂降临不该多出 draw（高画质斩线压在怪上的那一帧只多斩弧上层一次）：' + JSON.stringify(r));
     assert(H.ghost.ghostStreaks >= 1 && H.ghost.ghostSummons === 6 && L.ghost.ghostSummons === 6, '瞬断的斩线、万魂降临的法阵（池子 6 个）应走鬼影：' + JSON.stringify(r));
     for (const o of [H, L]) {
       assert(o.cut === 0 && o.host === 0 && o.champ === 0 && o.ash === 0 && o.dash === 0 && o.shadow === 0 && o.blast === 0 && o.freeze === 0, '这些特效不该取 Math.random（画面随机数是 G.vr）：' + JSON.stringify(r));

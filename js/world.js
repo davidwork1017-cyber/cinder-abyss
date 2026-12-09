@@ -25001,6 +25001,8 @@
     light: [0xf0d47c, 0xd6a936, 0x7c5612],
     chaos: [0xd47ac2, 0xa6308a, 0x2c0c32],
   };
+  // vfx4（高画质，烬卫的弧形近战）：物理刀光换成余烬钢色，和上层斩弧一个色系（W.v4Cut 里换）
+  const TRAIL_V4 = [0xf4c89a, 0xd08a52, 0x5a3420];
   // 尘带（枪版旋风斩）：暖褐灰，贴地一侧最浓
   const TRAIL_DUST = [0xd6c8b0, 0xb2a288, 0x7a6c5a];
   const trail = {
@@ -25278,6 +25280,7 @@
   const IMP_RIM = { cut: 0xff9a50, ash: 0xff7a2c, blink: 0xb07aff };
   const IMP_STREAK = { cut: [0xff8a3a, 0xc04a1a], ash: [0xffa040, 0xcc5418], blink: [0xc58aff, 0x7a44c0] }; // 亮余烬边（前 40% 亮一档，之后余烬色），不混白
   let impKickT = -9;
+  let impStreakN = 0; // vfx4：这一帧画了几道重斩痕（pfBegin 清零）
   let impFin = false; // skill-b3a：这一下是瞬断 / 千刃收刀的最后一下（多一颗 ≤ 60 毫秒的小近白芯）
   W.impactStyle = (s2, fin) => { impStyle = s2 || null; impFin = !!(s2 && fin); };
   W.impactStyleNow = () => impStyle;
@@ -25292,7 +25295,7 @@
     }
     // vf-vfx2：雷击不放烟团（浅色的圆团在怪脚下像一块白斑；雷的形状语言里只有折线）
     if (type !== 'light') tPuffs(x + sn * 0.2, 0.3, z + cs * 0.2, (lo ? 1 : 2) + w, 1.6 + w * 0.6, 0.9, 0.36 + w * 0.06, 0.24 + w * 0.05, mixHex(pal[3], 0xf4e2d4, 0.7), pal[3]);
-    if (impStyle && IMP_STREAK[impStyle] && PF.vShape) {
+    if (impStyle && IMP_STREAK[impStyle] && PF.vShape && !(qualId === 'high' && ++impStreakN > 6)) { // vfx4（高画质）：同一帧最多 6 道重斩痕，20 只怪的怪堆里不糊成一片红橙
       // skill-b3a：招牌重斩的分量（不铺面）。斩痕顺着这一刀的走向（ang）贯穿目标，长约 1.8 米（敌人身宽的一倍半到两倍），从高往低斜劈；
       // 外层是亮余烬边（0.42 米宽，不混白），里面压一道焦黑的芯，0.18 秒里收窄、挖洞渐隐
       const st = IMP_STREAK[impStyle], a = ang + vr(-0.12, 0.12), dx = Math.sin(a), dz = Math.cos(a);
@@ -25381,8 +25384,8 @@
   };
   // 终结技砸地：落点一颗大星，一圈往外推的实心尘团，几片朝前甩的碎石尖片（ang 是劈下去的方向）
   W.smashFx = function (x, z, R, ang) {
-    const lo = qualId === 'low', P = HIT_PAL.phys;
-    tChunk(1, x, 0.6, z, 0, 0, 0, 0.22, 0.75 + R * 0.08, P[0], P[1], 0);
+    const lo = qualId === 'low', P = HIT_PAL.phys, hi = qualId === 'high';
+    tChunk(1, x, 0.6, z, 0, 0, 0, hi ? 0.12 : 0.22, (0.75 + R * 0.08) * (hi ? 0.55 : 1), P[0], P[1], 0); // vfx4（高画质）：近白的星小一半、短一半
     const dust = mixHex(P[3], 0xf4e2d4, 0.7);
     for (let i = 0, n = lo ? 6 : 11; i < n; i++) {
       const a = (i / n) * TAU + rand(-0.2, 0.2), v = R * rand(1.8, 2.6);
@@ -25395,6 +25398,26 @@
     // vf-vfx：砸地扬起的一道贴地尘环（序列帧冲击环，尘土色）
     W.fxFlip(VFB.ring, x, 0.12, z, R * 2.3, 0.42, dust, { flat: true, a: 0.9 });
     flashLight(x, 1.5, z, 0xffc070, 0.8);
+  };
+  // vfx4（只在高画质）：战锤类砸地（重击终结）——两圈实心淡环换成一道暖色细环 + 一团有边界的暖光 + 地面光。返回 false 时 game.js 照旧画环
+  W.v4Smash = function (x, z, R) {
+    if (qualId !== 'high') return false;
+    W.thinRing(x, z, R, 0xffc070, 0x5a3a1a, 0.32, 14);
+    v4Bloom(x, 0.8, z, R * 0.9, 0xffb050, 1.2, 0.18);
+    v4Timed(x, z, R * 1.3, 0xffa050, 0.55, 0.5);
+    return true;
+  };
+  // vfx4（只在高画质）：战锤普攻终结的冲击波——厚的淡色实心环换成一道往外扩的暖色细环 + 一圈往外甩的火星 + 地面暖光。返回 false 时 game.js 照旧画环
+  W.basicWave = function (x, z, R, hex) {
+    if (qualId !== 'high' || !PF.vShape) return false;
+    W.thinRing(x, z, R, 0xffc070, 0x6a3a14, 0.42);
+    vsBrush(VSH.bar, 0, 0, 0xffc070, 0x9a4016, 0.4, 0.3, 0.45, 0.9);
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * TAU + vr(-0.15, 0.15), v = vr(7, 10);
+      vsEmit(x + Math.sin(a) * 0.6, 0.3, z + Math.cos(a) * 0.6, Math.sin(a) * v, vr(0.5, 2), Math.cos(a) * v, vr(0.22, 0.32), 0.05, vr(0.3, 0.45), 0, 0, 8, 3);
+    }
+    v4Timed(x, z, R * 0.8, 0xffa050, 0.45, 0.5);
+    return true;
   };
   // 处决冲刺的残影：沿路径撒一串往后飘的光屑
   W.dashFx = function (x0, z0, x1, z1, hex) {
@@ -26593,7 +26616,12 @@
     it.mesh.scale.set(w1 * 0.5, 1, len * 0.5);
     it.mesh.visible = true;
     // 落锤点：一圈冲击环、一块砸裂的地面、一团尘土和碎石
-    W.ring(x, z, w0 * 1.6 + 0.8, hex, 0.35);
+    if (qualId === 'high') {
+      // vfx4：实心淡环换成细环；落点一团有边界的暖光 + 地面光
+      W.thinRing(x, z, w0 * 1.6 + 0.8, 0xffc070, 0x5a3a1a, 0.32, 14);
+      v4Bloom(x, 0.9, z, w0 + 1.2, 0xffb050, 1.3, 0.2);
+      v4Timed(x, z, w0 + 2.2, 0xffa050, 0.6, 0.6);
+    } else W.ring(x, z, w0 * 1.6 + 0.8, hex, 0.35);
     W.decal(5, x, z, w0 + 0.9, rand(0, TAU), hex, 3.5);
     W.smoke(x, 0.4, z, 0.9, 10, 0x5a4a3e);
     _c.set(hex);
@@ -26632,8 +26660,10 @@
         if (s >= it.crack) {
           it.crack += 1.5;
           W.decal(5, px, pz, 0.55 + hw * 0.6, it.ang + rand(-0.4, 0.4), it.hex, 2.6);
+          v4Bed(px, pz, 1.5, hw * 0.8 + 0.3, it.ang, 0xff8a3a, 0.5, 1.3); // vfx4（高画质）：地缝里透出余烬光，不再像一个个黑洞
         }
       }
+      if (k < 0.75) v4Light(it.x + sn * f, it.z + cs * f, (it.w0 + (it.w1 - it.w0) * (f / it.len)) * 0.5 + 1.0, 0xffa050, 0.45 * (1 - k)); // vfx4：波前脚下的暖光
     }
   }
 
@@ -26836,6 +26866,7 @@
   // ----- 各武器技的组合特效 -----
   // 刃「回锋斩」的直刺：从 (x,z) 朝 ang 刺出 len 远的一道枪芒
   W.thrustFx = function (x, z, ang, len, hex) {
+    if (qualId === 'high') hex = mixHex(hexOf(hex), 0xf0a060, 0.55); // vfx4：突刺光带不往近白走，压成余烬暖色
     streak(x, z, 1.05, ang, len, 0.55, hex, 0.3, 0, 0);
     const sn = Math.sin(ang), cs = Math.cos(ang);
     _c.set(hex);
@@ -26847,8 +26878,19 @@
   };
   // 刃「回锋斩」的回身横扫：绕 (x,z) 一整圈的月牙 + 外沿的冲击环 + 卷起的尘
   W.sweepFx = function (x, z, r, hex) {
-    W.slash(x, z, rand(0, TAU), r, 360, hex, { dur: 0.3, inner: 0.55, y: 0.9 });
-    W.ring(x, z, r * 1.05, hex, 0.3);
+    const hi4 = qualId === 'high' && PF.vShape;
+    W.slash(x, z, rand(0, TAU), r, 360, hex, { dur: 0.3, inner: 0.55, y: 0.9, pal: hi4 ? TRAIL_V4 : undefined });
+    if (hi4) {
+      // vfx4：外沿的淡色实心环换成一道余烬色细环；三道风刃形的扫光绕一圈（暗影垫底，前 0.15 秒压在怪上），脚下一团定时暖光
+      W.thinRing(x, z, r * 1.05, 0xf0a060, 0x5a2410, 0.3, 16);
+      for (let i = 0; i < 3; i++) {
+        const a = (i / 3) * TAU;
+        vsBrush(VSH.blade, 2, 3, 0xf4b070, 0xc0602a, 0.45, 0.3, 0.6, 0.3);
+        vb.ov = 1;
+        vsEmit(x, 0.9, z, 0, 0, 0, 0.24, r, r, a + 0.1, 9);
+      }
+      v4Timed(x, z, r * 0.6, 0xe8904a, 0.4, 0.35);
+    } else W.ring(x, z, r * 1.05, hex, 0.3);
     for (let i = 0; i < 14; i++) {
       const a = rand(0, TAU), d = r * rand(0.6, 1);
       spawnP(x + Math.sin(a) * d, 0.25, z + Math.cos(a) * d, Math.cos(a) * 3, rand(0.5, 1.5), -Math.sin(a) * 3, rand(0.3, 0.55), rand(0.25, 0.4), 0.36, 0.32, 0.27, 1, 2.5);
@@ -27998,6 +28040,7 @@
     camQ.copy(camera.quaternion);
     camB.set(0, 0, 1).applyQuaternion(camQ);
     for (let i = 0; i < PF_LIST.length; i++) PF_LIST[i].n = 0;
+    impStreakN = 0;
   }
   function pfEnd() {
     for (let i = 0; i < PF_LIST.length; i++) {
@@ -29235,7 +29278,7 @@
       const c = f < vsSw[i] ? vsCA : vsCB;
       // vf-vfx3：玩家这边的件落在敌方预警圈里时压暗（×0.75、亮芯 ×0.4），预警圈的边和填充在交叠处仍然读得出来
       const dim = foeTeles.length && !vsF[i] && vsInFoeTele(x, z) ? 0.75 : 1;
-      if (vsOv[i] && vsM[i] - vsL[i] < 0.15 && v4Hi) vsTgt = 'vShapeOver';
+      if (vsOv[i] && vsM[i] - vsL[i] < 0.15 && v4Hi && PF.vShapeOver.n < PF.vShapeOver.cap) vsTgt = 'vShapeOver'; // 上层满了（瞬断砍 20 只怪）就照常画在普通形状批里，不丢
       vsNow(vsSh[i], c[j] * dim, c[j + 1] * dim, c[j + 2] * dim, vsHot[i] * (f < vsSw[i] ? 1 : 0.3) * (dim < 1 ? 0.4 : 1), vsDk[i], f, fd);
       vsTgt = 'vShape';
       if (vsGl[i] > 0 && v4Hi) vsGlow(x, y + (vsSh[i] === VSH.tongue && md < 2 ? sy * 0.42 : 0), z, Math.max(sx, sy) * vsGl[i], c[j] * dim, c[j + 1] * dim, c[j + 2] * dim, (1 - f) * (1 - f) * (dim < 1 ? 0.5 : 1), i);
@@ -29308,7 +29351,7 @@
   const _v4q = new T.Quaternion(), _v4up = new T.Vector3(0, 1, 0);
   // 测试 / 调试：这一帧画了几团光晕、几盏地面光，以及上次清零以来的最大值
   W.vfx4Info = function (reset) {
-    const o = { hi: v4Hi, glow: v4GlowN, light: v4LightN, glowMax: v4Max.glow, lightMax: v4Max.light, glowCap: V4_GLOW, lightCap: V4_LIGHT, bed: v4BedN, bedMax: v4Max.bed, bedCap: V4_BED };
+    const o = { hi: v4Hi, glow: v4GlowN, light: v4LightN, glowMax: v4Max.glow, lightMax: v4Max.light, glowCap: V4_GLOW, lightCap: V4_LIGHT, bed: v4BedN, bedMax: v4Max.bed, bedCap: V4_BED, over: PF.vShapeOver ? PF.vShapeOver.n : 0 }; // over：这一帧斩弧上层画了几件（有件 = 多一次 draw）
     if (reset) v4Max.glow = v4Max.light = v4Max.bed = 0;
     return o;
   };
@@ -29605,8 +29648,18 @@
   function b2CutFire(it) {
     if (!PF.vShape) return;
     const lo = qualId === 'low', sn = Math.sin(it.ang), cs = Math.cos(it.ang), len = it.len * 0.9;
-    vsBrush(VSH.bar, 4, 3, 0xd8e2f4, B2_CUT.a, 0.35, 0.3, 0.3);
-    vsEmit(it.x - sn * len * 0.5, it.y, it.z - cs * len * 0.5, sn * len, 0.08, cs * len, 0.2, 0.06);
+    if (qualId === 'high') {
+      // vfx4：斩线加一道暗底、本身加粗一点带冷光，前 0.15 秒压在怪上（怪堆里看得见刀）
+      vsBrush(VSH.bar, 4, 3, 0x1a1e2c, 0x0e1018, 0, 0.5, 1);
+      vb.ov = 1;
+      vsEmit(it.x - sn * len * 0.55, it.y - 0.02, it.z - cs * len * 0.55, sn * len * 1.1, 0.08, cs * len * 1.1, 0.2, 0.18);
+      vsBrush(VSH.bar, 4, 3, 0xdce6f8, B2_CUT.a, 0.4, 0.25, 0.35, 0.6);
+      vb.ov = 1;
+      vsEmit(it.x - sn * len * 0.5, it.y, it.z - cs * len * 0.5, sn * len, 0.08, cs * len, 0.22, 0.1);
+    } else {
+      vsBrush(VSH.bar, 4, 3, 0xd8e2f4, B2_CUT.a, 0.35, 0.3, 0.3);
+      vsEmit(it.x - sn * len * 0.5, it.y, it.z - cs * len * 0.5, sn * len, 0.08, cs * len, 0.2, 0.06);
+    }
     vsBrush(VSH.chip, 3, 0, 0x6a7488, 0x2e3440, 0, 0.45, 0.55);
     for (let i = 0, n = lo ? 3 : 6; i < n; i++) {
       const f = vr(-0.4, 0.4) * len, side = i & 1 ? 1 : -1, v = vr(2.5, 5);
@@ -29622,6 +29675,16 @@
   function b2AshCut(x, y, z, a, len, i) {
     if (!PF.vShape || (qualId === 'low' && i % 2)) return;
     const sn = Math.sin(a), cs = Math.cos(a);
+    if (qualId === 'high') {
+      // vfx4：刀痕加暗底、加粗、带余烬光，前 0.15 秒压在怪上
+      vsBrush(VSH.bar, 4, 3, 0x2a1216, 0x140808, 0, 0.5, 1);
+      vb.ov = 1;
+      vsEmit(x - sn * len * 0.55, y - 0.02, z - cs * len * 0.55, sn * len * 1.1, 0, cs * len * 1.1, 0.2, 0.18);
+      vsBrush(VSH.bar, 4, 3, EMBER, 0x8a3a14, 0.35, 0.3, 0.4, 0.6);
+      vb.ov = 1;
+      vsEmit(x - sn * len * 0.5, y, z - cs * len * 0.5, sn * len, 0, cs * len, 0.24, 0.1);
+      return;
+    }
     vsBrush(VSH.bar, 4, 3, EMBER, 0x6a2a10, 0.2, 0.35, 0.35);
     vsEmit(x - sn * len * 0.5, y, z - cs * len * 0.5, sn * len, 0, cs * len, 0.22, 0.06);
   }
@@ -30409,14 +30472,17 @@
         continue;
       }
       if (v4Hi) {
-        // vfx4：一片风刃拖三道越来越淡的残刃（顺着转向排在身后），刀尖一团小暖光；刀身换成暖铜色
-        for (let j = 3; j >= 1; j--) {
-          const kj = [0, 0.5, 0.3, 0.15][j];
-          mFlat(p.x, 0.86 - j * 0.02, p.z, a + j * 0.34 * sbDir, r * (1 - j * 0.04), r * (1 - j * 0.04));
-          vsNow(VSH.blade, sbC4[0] * kj, sbC4[1] * kj, sbC4[2] * kj, 0, 0.35, 0);
+        // vfx4：一片风刃拖五道越来越淡的残刃（顺着转向排在身后，两片合起来是一整圈连着的余烬扫光 = 动态模糊），刀尖一团小暖光；
+        // 地上同一个角度再印一道暗一点的风刃（扫光贴着地转一圈）；刀身换成暖铜色
+        for (let j = 5; j >= 1; j--) {
+          const kj = [0, 0.62, 0.46, 0.32, 0.2, 0.1][j], rj = r * (1 - j * 0.025);
+          mFlat(p.x, 0.88 - j * 0.015, p.z, a + j * 0.3 * sbDir, rj, rj);
+          vsNow(VSH.blade, sbC4[0] * kj, sbC4[1] * kj, sbC4[2] * kj, 0, 0.3, 0);
         }
         mFlat(p.x, 0.9, p.z, a, r, r);
-        vsNow(VSH.blade, sbC4[0], sbC4[1], sbC4[2], 0.3, 0.4, 0);
+        vsNow(VSH.blade, sbC4[0], sbC4[1], sbC4[2], 0.4, 0.35, 0);
+        mFlat(p.x, 0.07, p.z, a + 0.15 * sbDir, r * 1.04, r * 1.04);
+        vsNow(VSH.blade, sbC4[0] * 0.45, sbC4[1] * 0.4, sbC4[2] * 0.35, 0.1, 0.4, 0);
         const ta = a - 0.35 * sbDir;
         vsGlow(p.x - Math.cos(ta) * r * 0.9, 0.9, p.z + Math.sin(ta) * r * 0.9, 0.9, sbC4[0], sbC4[1] * 0.8, sbC4[2] * 0.6, 0.55 * fade, 50 + b);
         continue;
@@ -30429,7 +30495,7 @@
       mFlat(p.x, 0.9, p.z, a, r, r);
       vsNow(VSH.blade, sbC[0], sbC[1], sbC[2], 0.25, 0.45, 0);
     }
-    if (v4Hi && sbDir > 0) v4Light(p.x, p.z, sbR * 0.9, 0xd8884a, 0.35 * fade); // vfx4：脚下一圈暖光跟着人走
+    if (v4Hi && sbDir > 0) v4Light(p.x, p.z, sbR * 1.05, 0xe0904a, 0.5 * fade); // vfx4：脚下一圈暖光跟着人走
   }
   // vfx4（只在高画质）：开着的增益每帧画在身上。烬甲：四块余烬甲片绕胸口慢慢转（暗边、暖色亮面），脚下一圈淡暖光；
   // 心火：脚边三根绕着走的矮火舌 + 一圈橙色地面光。最后 0.5 秒淡掉。不取随机数
@@ -37128,9 +37194,25 @@
   };
   // vfx4（只在高画质）：近战一刀的「上层斩弧」——暗影弧垫底、暖色亮弧在上，出生后 0.15 秒画在怪物上面（vShapeOver），怪堆里也看得见刀。
   // cross：再反着交一道（放血的交叉两刀）；edge / shade：亮弧和暗影弧的颜色（默认职业的余烬橙 / 暗酒色）
+  // 这一刀的色系：刀光是元素色（火 / 冷 / 光 / 混沌）就用它的色带，否则（物理、技能自己的颜色）用余烬钢色
+  function v4CutPal() {
+    const tp = trailPalOf(tPal.hex);
+    return tp === TRAIL_PAL.fire || tp === TRAIL_PAL.cold || tp === TRAIL_PAL.light || tp === TRAIL_PAL.chaos ? tp : TRAIL_V4;
+  }
+  // 高画质下弧形近战的刀光月牙（W.slash 的 o.pal）也换成这个色系，和上层斩弧、刀光拖尾一个色系；中、低画质返回 null（照旧按技能色）
+  W.v4SlashPal = () => (qualId === 'high' ? v4CutPal() : null);
   W.v4Cut = function (x, z, ang, R, dir, cross, edge, shade) {
     if (qualId !== 'high' || !PF.vShape) return;
-    const e = edge === undefined ? 0xf0a060 : edge, sh = shade === undefined ? 0x2a1216 : shade;
+    let e = edge === undefined ? 0xf0a060 : edge, sh = shade === undefined ? 0x2a1216 : shade;
+    // 和刀光一个色系：刀光是元素色（火 / 冷 / 光 / 混沌）时斩弧跟着它的色带走；物理刀光（灰）或技能自己的颜色（放血的红）时斩弧用余烬色，
+    // 同时把这一刀的刀光也染成余烬钢色（只在高画质；下一次 setTrail 换回去）
+    if (edge === undefined) {
+      const tp = v4CutPal();
+      if (tp !== TRAIL_V4) {
+        e = mixHex(tp[1], tp[0], 0.5);
+        sh = mixHex(tp[2], 0x000000, 0.45);
+      } else if (trail.dust.value < 0.5) trailSetPal(TRAIL_V4);
+    }
     // 风刃形（前粗后细的细弯月，半径 1、圆心在原点）：圆心放在人身上、半径 = 刀的够到距离，正好描出这一刀的外沿；只画边，不铺月牙
     for (let c = 0, n = cross ? 2 : 1; c < n; c++) {
       const sg = (dir === -1 ? -1 : 1) * (c ? -1 : 1), a = ang + (cross ? (c ? 0.25 : -0.25) : 0);
@@ -37141,6 +37223,17 @@
       vb.ov = 1;
       vsEmit(x, 0.92, z, 0, 0, 0, 0.2, -sg * R, R, a, sg * 3.5);
     }
+  };
+  // vfx4（只在高画质）：旋风斩打中一个敌人——从人身上往外、穿过这个怪甩出三粒火星 + 一点小光（每跳最多 6 个怪，game.js 里数）
+  W.v4SpinHit = function (px, pz, ex, ez) {
+    if (qualId !== 'high' || !PF.vShape) return;
+    const dx = ex - px, dz = ez - pz, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d;
+    vsBrush(VSH.bar, 0, 0, 0xffc070, 0x9a4016, 0.5, 0.3, 0.45, 0.9);
+    for (let i = 0; i < 3; i++) {
+      const sp = vr(-0.5, 0.5), v = vr(6, 9), vx = ux * Math.cos(sp) - uz * Math.sin(sp), vz = uz * Math.cos(sp) + ux * Math.sin(sp);
+      vsEmit(ex - ux * 0.3, vr(0.7, 1.1), ez - uz * 0.3, vx * v, vr(0.5, 2), vz * v, vr(0.18, 0.28), 0.05, vr(0.3, 0.45), 0, 0, 8, 3);
+    }
+    v4Bloom(ex, 0.95, ez, 0.9, 0xffa050, 0.8, 0.15);
   };
   // 浪每推一步（模拟里调）：从浪头翻起几颗往上蹿的火星 + 往两边甩的岩屑；路径上每 1.6 米留一块淡焦痕
   W.scorchStep = function (w, d0, d1) {
@@ -37746,7 +37839,7 @@
   // 这些入口每调一次，画面随机数（rand / vrnd / vr / textRand）从（名字, 模拟第几步, 这一步里这个名字的第几次）起一路新的（data.js 的 G.fxFn），
   // 返回后接着走调用处那一路。同一个特效在 高 / 低、特效多的时候少的时候看起来一样，也不牵动玩法的随机序列。
   // 每帧的更新（updateFires、spawnAmbient、余辉闪烁……）不在这里：它们取这一步自己的一路
-  const FX_SEEDED = 'arrowRain b2Strand b3PinScar b3PloughStep b3PylonZig b3SkipLand b3StickBoom ashBurst ashDash ashMark ashSheathe bindFx bleedDrip blinkBand blinkLand bolt breakFx burst cancelMeteor cbBurst cbPop champFade champLand chaosTick chill coreBlast daggerCross daggerStab dashCut dashFx decal die dischargeFx elemBurst emberGround emberSpark encProp fireNova flameCone flameHit focusZap foeHit frostLineSeg frostSparkle fxFlip gaugeFull iceRain iceRainFollow icicleLand icicleSlam impact lanceTip lootPick makeHole makeLoot makeProjectile makeVortex makeWisp markBurstFx markJumpFx meteorFall moltenSplash netWedge projImpact pyreBlast pyreCharge pyreMeteorLand relicBridgeOn relicStomp relicTideBurst removeHole rendWave riftBeam riftStrike riftWell rimeFan ring rvTideBurst scorchBlast scorchCast scorchErupt scorchStep seekerFx shadeCut shadeFx shadowStep shockwave slash smashFx smoke soulFireFx soulHeal soulHost soulTide spark spinBlades spinPulse summonFx sweepFx text thrustFx triFx triStrike updateVortex v4Blink v4Cut vDecal voidFx vortexBounce vSpikeRing vSuck wedgeStick wedgeZap wispBurst'.split(' ');
+  const FX_SEEDED = 'arrowRain b2Strand b3PinScar b3PloughStep b3PylonZig b3SkipLand b3StickBoom ashBurst ashDash ashMark ashSheathe bindFx bleedDrip blinkBand blinkLand bolt breakFx burst cancelMeteor cbBurst cbPop champFade champLand chaosTick chill coreBlast daggerCross daggerStab dashCut dashFx decal die dischargeFx elemBurst emberGround emberSpark encProp fireNova flameCone flameHit focusZap foeHit frostLineSeg frostSparkle fxFlip gaugeFull iceRain iceRainFollow icicleLand icicleSlam impact lanceTip lootPick makeHole makeLoot makeProjectile makeVortex makeWisp markBurstFx markJumpFx meteorFall moltenSplash netWedge projImpact pyreBlast pyreCharge pyreMeteorLand relicBridgeOn relicStomp relicTideBurst removeHole rendWave riftBeam riftStrike riftWell rimeFan ring rvTideBurst scorchBlast scorchCast scorchErupt scorchStep seekerFx shadeCut shadeFx shadowStep shockwave slash smashFx smoke soulFireFx soulHeal soulHost soulTide spark spinBlades spinPulse summonFx sweepFx text thrustFx triFx triStrike updateVortex basicWave v4Blink v4Cut v4Smash v4SpinHit vDecal voidFx vortexBounce vSpikeRing vSuck wedgeStick wedgeZap wispBurst'.split(' ');
   for (const k of FX_SEEDED) if (typeof W[k] === 'function') W[k] = G.fxFn(k, W[k]);
   W.fxSeeded = () => FX_SEEDED.filter((k) => typeof W[k] === 'function' && W[k].length >= 0); // 测试用
 })();
