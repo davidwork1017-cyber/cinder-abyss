@@ -339,7 +339,7 @@
    "ca/boss_behemoth": 7970,
    "ca/boss_behemoth_lo": 4210
   },
-  "texture": "512 JPEG（新展的 UV，在源网格上取色烘过来；DECODE_VIDEO_TEXTURE 的约定，不标 SRGBColorSpace）",
+  "texture": "高 / 中档 1024、低档减面版 512 的 JPEG（pc-ui 2026-12-08 起高 / 中由 512 放到 1024；新展的 UV，在源网格上取色烘过来；DECODE_VIDEO_TEXTURE 的约定，不标 SRGBColorSpace）",
   "grade": {
    "lift": 1.5,
    "knee": [
