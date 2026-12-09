@@ -13105,6 +13105,11 @@
       // 编译闸开着（有并行编译）时不等（pc-hitch）：PC 上这里同步等新程序编完就是进首领区那 160 ms。程序已经发出去在后台编，
       // 用到它们的东西由闸拦着，编完才画（一般在进区的淡入里），之前预热过的（W.shaderWarm）早就编好了
       if (!gate.on) for (const p of renderer.info.programs) if (p.getUniforms) p.getUniforms();
+      else {
+        // hitch-depth：阴影的深度程序也在进区时发出去编（区域里投影的布景、刚刷的怪、首领区的首领）
+        depthPend.clear();
+        warmDepth([scene]);
+      }
       const seen = new Set();
       const up = (t) => {
         if (t && t.isTexture && t.image && !seen.has(t)) {
@@ -13738,10 +13743,12 @@
     let m = null;
     // monsters-ai：新怪的模型不在启动的 chars 包里，在各自的 mob-<种> 包（按需加载，见 AI_MOB / mobNeed）的 mobs 表里；
     // 包还没到的时候不记「没有」，包到了再查一次
-    const ms = MOB_OF_MODEL[key] && window.CA_ASSETS && window.CA_ASSETS[MOB_OF_MODEL[key]];
+    // hunter-model：职业主角的模型同样在按需包（hero-<职业>-hi / -lo，见 HERO_KIT）的 mobs 表里
+    const pk = MOB_OF_MODEL[key] || HERO_PACK[key];
+    const ms = pk && window.CA_ASSETS && window.CA_ASSETS[pk];
     const st = ms ? { models: ms.mobs } : window.CA_ASSETS && window.CA_ASSETS.chars;
     const b64 = st && st.models && st.models[key];
-    if (!b64 && MOB_OF_MODEL[key]) return null;
+    if (!b64 && pk) return null;
     try {
       if (b64) {
         m = cParse(b64);
@@ -13754,14 +13761,21 @@
     return (CM[key] = m);
   }
   // 这副骨架要不要换成 C 模型：有配置、模型解析成功、没有被关掉（window.CA_PROCEDURAL_CHARS = true 时全部用程序化外观）
+  // noAi：true 不用 AI 模型（主角 Adventurer、敌人 Quaternius）；'guard'（只对主角）不用职业模型、用烬卫的 aihero（cTry 的回退）
   function cSpec(key, noAi) {
     let sp = CSPEC[key];
     if (!sp || window.CA_PROCEDURAL_CHARS) return null;
     // 主角默认用 AI 生成的模型（ai3d-hero，chars 包里的 aihero_hi / aihero_lo，低画质用低档）；包里没有、解析失败、
     // 或者套用时出错（见 cTry），退回 Adventurer。window.CA_OLD_HERO = true 时直接用 Adventurer（对比用）
-    if (key === 'player' && !noAi && !window.CA_OLD_HERO) {
-      const mk = qualId === 'low' ? 'aihero_lo' : 'aihero_hi';
-      if (cModel(mk)) sp = Object.assign({}, CSPEC.playerAI, { model: mk, aiHero: true });
+    // hunter-model：有自己模型的职业（HERO_KIT）先用职业模型（包没到 / 按住 / 解析失败就用 aihero），差异叠在 playerAI 上
+    if (key === 'player' && noAi !== true && !window.CA_OLD_HERO) {
+      const hc = noAi === 'guard' ? 'guard' : heroBuild || 'guard';
+      const mc = hc !== 'guard' && !heroHeld.has(hc) ? heroModel(hc) : null;
+      if (mc && cModel(mc)) sp = heroSpec(hc, mc);
+      else {
+        const mk = qualId === 'low' ? 'aihero_lo' : 'aihero_hi';
+        if (cModel(mk)) sp = Object.assign({}, CSPEC.playerAI, { model: mk, aiHero: true, heroCls: 'guard' });
+      }
     } else if (AI_ENEMY[key] && !noAi && !window.CA_OLD_ENEMY) {
       // 游魂 / 烬骸仆从同样默认用 AI 生成的模型（ai3d-enemies：chars 包里的 aihusk_* / aithrall_*，低画质用低档）；
       // 骨骼集合和现网模型一样（见 AI_ENEMY），程序化关节、动作照旧。包里没有或套用出错（cTry）退回 Quaternius 的模型
@@ -13788,6 +13802,17 @@
         return make(cs);
       } catch (e) {
         if (window.console) console.warn('[角色] ' + key + ' 套用模型失败，改用' + (cs.aiHero ? '原来的模型' : '程序化外观'), e);
+      }
+      // 职业主角的模型套用失败：先退回烬卫的 aihero（hunter-model）
+      if (cs.heroCls && cs.heroCls !== 'guard') {
+        const cg = cSpec(key, 'guard');
+        if (cg && cg.heroCls === 'guard') {
+          try {
+            return make(cg);
+          } catch (e) {
+            if (window.console) console.warn('[角色] ' + key + ' 套用烬卫模型失败，改用原来的模型', e);
+          }
+        }
       }
       // AI 模型套用失败：退回原来的模型（主角 Adventurer，敌人 Quaternius），再不行才用程序化外观
       const c2 = cs.aiHero ? cSpec(key, true) : null;
@@ -14092,6 +14117,9 @@
     rig.skin4 = true;
     rig.cDl = dl; // 各关节的位移：运行时再加的刚性零件（提灯的自产件，见 lanternGeo）照这个平移
     rig.cModel = cs.model;
+    if (cs.heroCls) rig.heroCls = cs.heroCls; // hunter-model：主角按哪个职业的外观建的（guard = 烬卫的 aihero）
+    if (cs.scarfK) rig.scarfK = cs.scarfK; // 围巾那条链的摆动收着点（夜猎的披肩短尾）
+    if (cs.panels || cs.hang) rig.kitSim = kitSimOf(rig, cs, pos); // lamp-model：布片 / 挂件链（kitSprings 驱动，代替 tailSprings）
     rig.cPose = { G, Gi, P, pos, md };
     if (cs.ankle !== undefined) rig.ankle = typeof cs.ankle === 'function' ? cs.ankle(rig) : cs.ankle;
     if (cs.stride) rig.stride = cs.stride;
@@ -14349,6 +14377,7 @@
       }
     }
     solveRig(ent);
+    if (gate.on) depthPend.add(group); // hitch-depth：阴影的深度程序下一帧开头发出去编
     return ent;
   }
   // 自发光片的发光强度。受击闪白期间只改基准值，闪完自然恢复到新值
@@ -14932,7 +14961,7 @@
     if (!ent || ent.removed || ent.dying) return;
     const o = opts || {};
     if (ent.kind === 'player') {
-      const dbl = makePlayerEnt();
+      const dbl = makePlayerEnt(ent.rig); // 替身和本体同一副骨架（职业外观，hunter-model）
       scene.remove(dbl.group);
       corpseRoot.add(dbl.group);
       dbl.orphan = true;
@@ -15376,10 +15405,12 @@
     }
   }
   // 主角骨架（手里的 lo 档）和两档掉落模型都建好以后，包里解码出来的源几何体就用不着了（约 0.4 MB）：放掉。之后不再读它们
+  // hunter-model：有职业自己的主角模型时（HERO_KIT），手里的 lo 档留着（约一半）：换职业 / 改选 / 包晚到时还要再建一副主角骨架
   function aiwRelease() {
     if (!G.assets.dropGeo) return;
-    for (const t of AIW_TYPES) if (aiwHas[t]) for (const sfx of ['', '_lo']) G.assets.dropGeo('ca/aiwpn_' + t + sfx);
-    for (const sfx of ['', '_lo']) G.assets.dropGeo('ca/aiwpn_gatling_barrel' + sfx);
+    const sfxs = Object.keys(HERO_PACK).length ? [''] : ['', '_lo'];
+    for (const t of AIW_TYPES) if (aiwHas[t]) for (const sfx of sfxs) G.assets.dropGeo('ca/aiwpn_' + t + sfx);
+    for (const sfx of sfxs) G.assets.dropGeo('ca/aiwpn_gatling_barrel' + sfx);
   }
   // 掉落的弓补一根弦：两个弓梢（长轴两端 3% 里的顶点的平均位置）之间一根细方棍，米白色，和脚本件的弦一样
   function aiwBowString(g) {
@@ -15784,6 +15815,223 @@
     const n = pos('neck_01'), o = piv0('sf' + side + '1');
     return [n[0] + PL_KNOT[0] + (o[0] - SF.kx), n[1] + PL_KNOT[1], n[2] + PL_KNOT[2]];
   };
+  // hunter-model：每个职业一套主角外观（class-identity 设计稿 A.5）。cSpec('player') 按建骨架时的职业（playerRig(cls)，缺省 G.save.cls）取这里的一项：
+  //   guard：烬卫，也是没有职业的存档（老存档、测试 harness、bench）用的 = chars 包里的 aihero_hi / aihero_lo，和原来逐字节一样；
+  //   有自己模型的职业：model = 模型 key 前缀（_hi / _lo 按画质），pack = 按需加载的包名前缀（-hi / -lo：一局只加载当前画质那一个，不进启动包），
+  //   spec = 叠在 CSPEC.playerAI 上的差异（keep 留哪些程序化零件、pivot 尾巴挂点、extra 后加部件），elem = 自发光件（招牌光点）的颜色。
+  // 还没有模型的职业（引星人 / 掌灯人 / 炉匠）先用 guard。回退链：本职业模型 → aihero → Adventurer → 程序化（cSpec / cTry），哪一步失败都不报页面错误
+  const SF_J = { sfL1: 1, sfL2: 1, sfL3: 1, sfR1: 1, sfR2: 1, sfR3: 1 };
+  // 夜猎：围巾尾巴换成斗篷后摆的两片短尾（沿用尾巴的 3 节链、只挂前 2 节，共约 0.45 米），挂在斗篷背后的下沿；不要护肩、不要掌心余烬（左手握弓会穿模）；
+  // 斗篷扣左侧一颗猎印光点（职业绿，亮度见 huntDotK）。挂点和光点按模型的骨骼枢轴算（模型上量过：斗篷背后下沿在 spine_03 下 0.05、z ≈ −0.165）
+  const HUNT_TAIL = { x: 0.085, dy: -0.05, z: -0.18, len: [0.28, 0.17], w: [0.085, 0.074, 0.052], c: [0x2c3a26, 0x3a4c32], ci: 0x222c1c };
+  const HUNT_DOT = [0.032, -0.08, 0.139]; // 相对 neck_01
+  // 握点：这个模型的 hand_l / hand_r 拟合在手腕上（拳心离手骨比烬卫的模型远 3 厘米多），武器挂点照手的枢轴算就握不进拳里。
+  // 手里的武器关节（cs.shift）往拳心挪，挪的量 = 两个模型拳心相对手骨的差（右手量的，左手镜像）；手腕的枢轴不动
+  const HUNT_GRIP = [0.003, -0.032, -0.015];
+  const HUNT_SHIFT = {};
+  for (const n of ['wA', 'wB', 'wBn', 'wD', 'wF', 'wH', 'wK', 'wS', 'wW']) HUNT_SHIFT[n] = HUNT_GRIP;
+  for (const n of ['wBo', 'wDL']) HUNT_SHIFT[n] = [-HUNT_GRIP[0], HUNT_GRIP[1], HUNT_GRIP[2]];
+  const huntKnot = (side) => (pos) => {
+    const s = pos('spine_03');
+    return [(side === 'L' ? 1 : -1) * HUNT_TAIL.x, s[1] + HUNT_TAIL.dy, HUNT_TAIL.z];
+  };
+  // lamp-model：掌灯人（设计稿 A.3）。围巾的两条尾巴链改成挂件（hang，kitSprings 按摆锤算、挂在 root 上）：右胯一盏小方灯（sfR1..3：两节短绳 + 灯），
+  // 背后腰带上两条短纸符（sfL1..2）；不要护肩；左掌的余烬改成职业青的灯火（自发光件的颜色 = elem）；前后两片灰烬灰的长坎肩（panels，见 heroPanels / kitSprings）。
+  // 挂点按模型的骨骼枢轴算（模型上量过：上衣在胯高处 x ≈ ±0.18、z ≈ ±0.125；腰封 y 1.12–1.28、横截面 x ±0.125、z −0.07..0.14）
+  const LAMP_HOOK = [-0.2, 0.075, 0.05]; // 灯绳挂点（右胯 = 模型的 −x，相对 pelvis；略靠前，俯视时不被手臂挡住）
+  const LAMP_CORD = [0.055, 0.055]; // 两节灯绳
+  const LAMP_BOX = { w: 0.11, h: 0.15 }; // 小方灯（宽、高）：游戏镜头下要看得见（职业的定位点）
+  const LAMP_CHARM = [0.145, 0.24, -0.08]; // 纸符挂点（左后腰，后片坎肩的旁边，相对 pelvis）
+  const LAMP_FU = 0.13; // 纸符长
+  const LAMP_SASH = { y: [0.023, 0.173], z: 0.017, rx: 0.137, rz: 0.114 }; // 腰封上下沿的细边（相对 spine_02；横截面的半宽 / 半深）
+  const lampAt = (o, dy) => (pos) => {
+    const p = pos('pelvis');
+    return [p[0] + o[0], p[1] + o[1] - dy, p[2] + o[2]];
+  };
+  // 坎肩：前后两片，从腰封下沿垂到脚踝上方，每片三节，两侧开衩（片宽比腿窄，侧面看得见腿）。
+  // z 相对 pelvis（正 = 前片）；w = 上沿 / 下沿的半宽；top / bot = 上沿在胯枢轴之上、下沿在踝枢轴之上多少；segs = 每节占全长的比例；legs = 哪几条腿推它；
+  // c / ci = 外 / 里的颜色（一种暖灰烬灰，比上衣暗一档）；hem = 下沿布边的颜色；tip = 下沿中间比两边低多少；folds / dep = 竖褶的条数 / 深度（缺省 4 / 0.024）
+  const LAMP_PANELS = [
+    { z: 0.15, w: [0.09, 0.13], top: 0.25, bot: 0.07, segs: [0.4, 0.32, 0.28], legs: 'LR', k: [80, 60, 45], c: [0x67625c, 0x746e68], ci: 0x4a4642, hem: 0x2e2a2a, tip: 0.035 },
+    { z: -0.135, w: [0.1, 0.14], top: 0.25, bot: 0.08, segs: [0.4, 0.32, 0.28], legs: 'LR', k: [80, 60, 45], c: [0x67625c, 0x746e68], ci: 0x4a4642, hem: 0x2e2a2a, tip: 0.035 },
+  ];
+  // 挂件链：j = 关节（各节的枢轴见 pivot）；k = 每节的刚度；damp = 阻尼比（灯低一点，走起来晃）；run = 跑动时往后拖；sway = 走路时左右晃；
+  // twist = 绕自身长轴的抖（纸符）；tip = 最后一节末端离枢轴多远（碰撞用）；cols = 碰撞球 [关节, 相对这个关节枢轴的 x, y, z, 半径]
+  const LAMP_HANG = [
+    { j: ['sfR1', 'sfR2', 'sfR3'], k: [90, 70, 55], damp: 0.24, run: 0.22, sway: 0.1, twist: 0, tip: LAMP_BOX.h + 0.01,
+      cols: [['thR', 0, -0.05, 0, 0.115], ['thR', 0, -0.22, 0, 0.1], ['root', 0, 0, 0, 0.17]] },
+    { j: ['sfL1'], k: [110], damp: 0.3, run: 0.3, sway: 0.04, twist: 0.12, tip: LAMP_FU,
+      cols: [['root', 0, 0.12, 0.01, 0.125], ['spine', 0, 0.05, 0.0, 0.12]] },
+  ];
+  // 掌灯人的后加零件（lo = 低画质的那副骨架：灯框少几根）
+  function lampExtra(b, pos, lo) {
+    // 左掌的灯火（位置同烬卫的余烬，颜色是职业青：自发光件整组按 elem 着色）
+    const wl = pos('hand_l'), md = pos('middle_01_l');
+    const ex = wl[0] + (md[0] - wl[0]) * 0.8, ey = wl[1] + (md[1] - wl[1]) * 0.8 - 0.05, ez = wl[2] + (md[2] - wl[2]) * 0.8 + 0.07;
+    b.at('hL').g(gOct(0.04), 1.3, ex, ey, ez, 0, 0.6, 0, 1, 1.45, 1).g(gSph(0.048, 7, 5), 0.5, ex, ey + 0.01, ez, 0, 0, 0, 1, 1.25, 1);
+    // 腰封上下沿两道职业青的细边（腰封本身是深青）
+    const s2 = pos('spine_02'), S = LAMP_SASH;
+    b.at('spine').surf(SURF.cloth);
+    for (const dy of S.y) b.p(gTorus(S.rx, 0.0075, 3, 16), 0x4fe3c8, s2[0], s2[1] + dy, s2[2] + S.z, HALF_PI, 0, 0, 1, S.rz / S.rx, 1);
+    // 右胯的灯：两节暗铜的短绳 + 一盏小方灯（上下两块盖板、四根立柱、提梁；中间一粒灯芯，自发光）
+    const h = lampAt(LAMP_HOOK, 0)(pos), C0 = LAMP_CORD[0], C1 = LAMP_CORD[1], BR = 0x6a5232, BR2 = 0x8a6c42;
+    b.at('sfR1').surf(SURF.metal).p(gCyl(0.005, 0.005, C0, 4), BR, h[0], h[1] - C0 / 2, h[2]);
+    b.at('sfR2').p(gCyl(0.005, 0.005, C1, 4), BR, h[0], h[1] - C0 - C1 / 2, h[2]);
+    const W = LAMP_BOX.w, H = LAMP_BOX.h, y0 = h[1] - C0 - C1, cy = y0 - 0.012 - H / 2;
+    b.at('sfR3').p(gTorus(0.02, 0.004, 3, 8, Math.PI), BR2, h[0], y0 - 0.012, h[2], 0, HALF_PI, 0);
+    b.p(gBox(W + 0.012, 0.014, W + 0.012), BR, h[0], cy + H / 2, h[2]).p(gBox(W + 0.008, 0.014, W + 0.008), BR, h[0], cy - H / 2, h[2]);
+    if (!lo) b.p(gCyl(0.004, W * 0.62, 0.022, 4), BR2, h[0], cy + H / 2 + 0.018, h[2], 0, Math.PI / 4, 0);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) b.p(gBox(0.009, H, 0.009), BR2, h[0] + sx * W / 2, cy, h[2] + sz * W / 2);
+    // 灯罩：四面透光的纸（自发光件，亮度低，和灯芯一起按 lampWickK 起伏），只围下面大半截，上面露出灯芯；高低画质都有（低画质里就是一小块亮的）
+    for (const [ox, oz, ry] of [[0, W / 2 - 0.003, 0], [0, -W / 2 + 0.003, 0], [W / 2 - 0.003, 0, HALF_PI], [-W / 2 + 0.003, 0, HALF_PI]]) b.g(gBox(W - 0.012, H * 0.7, 0.004), 0.42, h[0] + ox, cy - H * 0.12, h[2] + oz, 0, ry, 0);
+    b.at('sfR3').g(gOct(0.026), 2.0, h[0], cy + H * 0.2, h[2], 0, 0.6, 0, 1, 1.5, 1);
+    // 背后腰带的两条短纸符（旧纸色，下端剪成尖角）
+    const f = lampAt(LAMP_CHARM, 0)(pos), F = LAMP_FU;
+    b.at('sfL1').surf(SURF.cloth);
+    for (const [k, dx] of [[0, -0.024], [1, 0.026]]) {
+      const w = 0.021 - k * 0.002, l = F - 0.02 * k;
+      b.pd(gPlate('lp/fu' + k, [[-w, 0.006], [w, 0.006], [w, -l + 0.016], [0, -l], [-w, -l + 0.016]], 0.004, 0.0015), [0x8e8470, 0xb0a68c], 0x7a7262, f[0] + dx, f[1], f[2], 0, 0, 0);
+    }
+  }
+  // 布片（HERO_KIT 的 panels，通用：掌灯人的两片坎肩，以后引星人的四片长摆）：每片按 panelLay 分节，各节挂在 panelPool 里依次分到的关节上
+  // （AI 主角身上没有零件的程序化关节：前襟 tab、马尾 hp1..3，再加挂件链 hang 没用上的围巾尾巴节），第一节挂在 root 上，后一节挂在前一节上。
+  // 运行时 kitSprings 按摆锤算，再按腿的位置夹住（前片不进腿的后面、后片不进腿的前面）
+  const PANEL_J = ['tab', 'hp1', 'hp2', 'hp3'];
+  const panelPool = (cs) => PANEL_J.concat(SF_SEG.filter((j) => !(cs.hang || []).some((h) => h.j.includes(j))));
+  function panelLay(panels, pos, pool) {
+    const pv = pos('pelvis'), hl = pos('thigh_l'), hr = pos('thigh_r'), fl = pos('foot_l'), fr = pos('foot_r');
+    const hy = (hl[1] + hr[1]) / 2, ay = (fl[1] + fr[1]) / 2, out = [];
+    let k = 0;
+    for (const p of panels) {
+      const y0 = hy + p.top, L = y0 - (ay + p.bot), segs = [];
+      let y = y0, f0 = 0;
+      for (let i = 0; i < p.segs.length; i++) {
+        if (k >= pool.length) throw new Error('布片的节数超过 ' + pool.length);
+        const len = L * p.segs[i], f1 = f0 + p.segs[i];
+        segs.push({ j: pool[k++], x: pv[0] + (p.x || 0), y, z: pv[2] + p.z, len, w0: p.w[0] + (p.w[1] - p.w[0]) * f0, w1: p.w[0] + (p.w[1] - p.w[0]) * f1 });
+        y -= len;
+        f0 = f1;
+      }
+      out.push({ p, segs });
+    }
+    return out;
+  }
+  // 布片的零件：一层薄布（不是厚板），横向折成 nF 条平面（之字形，几道竖褶按面着色，正面 c、反面 ci，用 pd 的正反两份）；
+  // 上窄下宽；上一节的下沿和下一节的上沿交叠一点（弯的时候接缝不露空）；最后一节下沿中间略尖，最下面一道 hem 高的暗色布边（p.hem 的颜色）
+  const gFold = (key, w0, w1, yT, yB, nF, dep, tip) =>
+    geo('F' + key, () => {
+      const P = [], col = (i, top) => {
+        const u = -1 + (2 * i) / nF, w = top ? w0 : w1;
+        return [u * w, top ? yT : yB - tip * (1 - Math.abs(u)), (i % 2 ? 0.5 : -0.5) * dep];
+      };
+      for (let i = 0; i < nF; i++) {
+        const a = col(i, 1), b = col(i + 1, 1), c = col(i + 1, 0), d = col(i, 0);
+        P.push(...a, ...d, ...c, ...a, ...c, ...b);
+      }
+      const g = new T.BufferGeometry();
+      g.setAttribute('position', new T.Float32BufferAttribute(P, 3));
+      g.computeVertexNormals();
+      return g;
+    });
+  function heroPanels(b, pos, panels, pool, lo) {
+    const r3 = (v) => Math.round(v * 1000);
+    for (const { p, segs } of panelLay(panels, pos, pool)) {
+      const nF = lo ? 3 : p.folds || 4, dep = p.dep || 0.024, hem = p.hem || 0, hh = p.hemH || 0.03, tip = p.tip || 0;
+      const ry = p.z < 0 ? Math.PI : 0; // 后片转过来：外面（c）朝后
+      segs.forEach((sg, i) => {
+        const last = i === segs.length - 1, L = sg.len, w0 = sg.w0, w1 = sg.w1;
+        b.at(sg.j).surf(SURF.cloth, true);
+        if (!last) {
+          const k = [w0, w1, L].map(r3).join(',') + ',' + nF;
+          b.pd(gFold('pn' + k, w0, w1 + 0.004, 0.02, -L - 0.02, nF, dep, 0), p.c, p.ci, sg.x, sg.y, sg.z, 0, ry, 0);
+          return;
+        }
+        // 最后一节：布身到布边上沿，再一道布边（布边的上下沿按同样的锥度算宽度）
+        const wh = w0 + (w1 - w0) * ((L - hh) / L), k = [w0, w1, L, hh].map(r3).join(',') + ',' + nF;
+        b.pd(gFold('pe' + k, w0, wh, 0.02, -L + hh, nF, dep, tip), p.c, p.ci, sg.x, sg.y, sg.z, 0, ry, 0);
+        if (hem) b.pd(gFold('ph' + k, wh, w1, -L + hh, -L, nF, dep, tip), hem, hem, sg.x, sg.y, sg.z, 0, ry, 0);
+      });
+    }
+  }
+  // HERO_KIT 的一项 → 叠在 CSPEC.playerAI 上的配置（没有 panels 的职业和原来逐字节一样）
+  function heroSpec(hc, mc) {
+    const ks = HERO_KIT[hc].spec;
+    const sp = Object.assign({}, CSPEC.playerAI, ks, { pivot: Object.assign({}, CSPEC.playerAI.pivot, ks.pivot), model: mc, aiHero: true, heroCls: hc });
+    if (ks.panels) {
+      const lo = /_lo$/.test(mc), pool = panelPool(ks);
+      let n = 0;
+      for (let pi = 0; pi < ks.panels.length; pi++)
+        for (let si = 0; si < ks.panels[pi].segs.length; si++, n++) {
+          const a = pi, b2 = si;
+          sp.pivot[pool[n]] = (pos) => {
+            const sg = panelLay(ks.panels, pos, pool)[a].segs[b2];
+            return [sg.x, sg.y, sg.z];
+          };
+        }
+      sp.extra = (b, pos) => {
+        if (ks.extra) ks.extra(b, pos, lo);
+        heroPanels(b, pos, ks.panels, pool, lo);
+      };
+    }
+    return sp;
+  }
+  const HERO_KIT = {
+    guard: { model: null },
+    hunt: {
+      model: 'aihero_hunt', pack: 'hero-hunt', elem: 0x7ed67a,
+      spec: {
+        keep: (j) => !PL_BODY[j] && !SF_J[j],
+        pivot: { sfL1: huntKnot('L'), sfR1: huntKnot('R') },
+        shift: HUNT_SHIFT,
+        scarfK: { rest: 0.1, run: 0.3, cen: 0.4, max: 0.7, splay: 0.05 },
+        extra: (b, pos) => {
+          const T = HUNT_TAIL;
+          b.surf(SURF.cloth);
+          for (const side of ['L', 'R']) {
+            const k = huntKnot(side)(pos), w0 = T.w[0] / 2, w1 = T.w[1] / 2, w2 = T.w[2] / 2, l0 = T.len[0] + 0.03, l1 = T.len[1];
+            b.at('sf' + side + '1').pd(gPlate('hn/mt0', [[-w0, 0.03], [w0, 0.03], [w1, -l0 + 0.03], [-w1, -l0 + 0.03]], 0.008, 0.004), T.c, T.ci, k[0], k[1], k[2], 0, 0, 0);
+            b.at('sf' + side + '2').pd(gPlate('hn/mt1', [[-w1, 0.03], [w1, 0.03], [w2, -l1 + 0.05], [0, -l1], [-w2, -l1 + 0.05]], 0.008, 0.004), T.c, T.ci, k[0], k[1] - SF.len[0], k[2], 0, 0, 0);
+          }
+          const n = pos('neck_01');
+          b.at('chest').g(gOct(0.011), 1.3, n[0] + HUNT_DOT[0], n[1] + HUNT_DOT[1], n[2] + HUNT_DOT[2], 0, 0.6, 0, 1, 1.25, 0.6);
+        },
+      },
+    },
+    lamp: {
+      model: 'aihero_lamp', pack: 'hero-lamp', elem: 0x4fe3c8,
+      spec: {
+        keep: (j) => !PL_BODY[j] && !SF_J[j],
+        pivot: {
+          sfR1: lampAt(LAMP_HOOK, 0), sfR2: lampAt(LAMP_HOOK, LAMP_CORD[0]), sfR3: lampAt(LAMP_HOOK, LAMP_CORD[0] + LAMP_CORD[1]),
+          sfL1: lampAt(LAMP_CHARM, 0),
+        },
+        panels: LAMP_PANELS,
+        hang: LAMP_HANG,
+        extra: lampExtra,
+      },
+    },
+  };
+  // 模型 key → 它所在的按需包（cModel 到这个包的 mobs 表里找，包没到不记「没有」）
+  const HERO_PACK = Object.create(null);
+  for (const c in HERO_KIT) if (HERO_KIT[c].pack) for (const q of ['hi', 'lo']) HERO_PACK[HERO_KIT[c].model + '_' + q] = HERO_KIT[c].pack + '-' + q;
+  let heroBuild = null; // playerRig 建骨架时的职业（cSpec 读）
+  let heroForce = null; // 测试 / bench 用（W.heroForce）：不管存档是什么职业，都按这个职业取外观（'guard' = 强制烬卫的模型）
+  const heroHeld = new Set(); // 测试用（W.heroHold）：按住的职业当作包加载失败，退回 aihero
+  // 这一局主角按哪个职业的外观：没有职业、不认识的职业、还没有模型的职业都是 guard
+  // 页面加载前设 window.CA_HERO_FORCE = 'guard'（测性能的 A/B 用）：从开机起就当作这个职业的外观
+  const heroCls = (cls) => {
+    const c = heroForce || (typeof window.CA_HERO_FORCE === 'string' && HERO_KIT[window.CA_HERO_FORCE] ? window.CA_HERO_FORCE : null) || (cls !== undefined ? cls : G.save && G.save.cls);
+    return typeof c === 'string' && HERO_KIT[c] && HERO_KIT[c].model ? c : 'guard';
+  };
+  const heroModel = (c) => HERO_KIT[c].model + (qualId === 'low' ? '_lo' : '_hi');
+  // 包名按画质：渲染器建好以前（main.js 启动时）按存档 / 设备的画质档算，和 preloadZone、W.init 取的同一个档
+  function heroLow() {
+    if (renderer) return qualId === 'low';
+    let qs = G.save && G.save.opts && G.save.opts.quality;
+    if (!QUALITY[qs] && G.defaultQuality) qs = G.defaultQuality();
+    return qs === 'low';
+  }
+  const heroPack = (c) => HERO_KIT[c].pack + (heroLow() ? '-lo' : '-hi');
   // 卡通配色（设计稿 2.3）：模型贴图调色板的几种颜色各换成游魂自己的一套——灰烬灰的冷皮肤、两种暗紫褐的破衣，
   // 贴图里的血污换成余烬裂纹（自发光，见 vglow），眼白压成深眼窝、瞳孔发光。比地面亮一档、比主角暗、饱和度低。
   // 每项：[贴图里的原色（最近的那个算数）, 下端色, 上端色]；渐变按静止姿态的高度（0.2 → 1.95）
@@ -16812,8 +17060,21 @@
   const mobHeld = new Set(); // 测试用（W.mobHold）：按住的种类当作包还没到，借游魂外观、不换
   const mobReady = (k) => !AI_MOB[k] || (!mobHeld.has(k) && !!cModel('ai' + k + (qualId === 'low' ? '_lo' : '_hi')));
 
-  function playerRig() {
-    return rigOf('player', () => cTry('player', (cs) => {
+  // hunter-model：主角的骨架按职业分开缓存（player:<职业>，见 HERO_KIT / heroCls）；没有职业的存档是 player:guard，建出来和原来逐字节一样
+  function playerRig(cls) {
+    let hc = cls === undefined ? heroCls() : cls;
+    if (hc !== 'guard' && !heroReady(hc)) hc = 'guard'; // 包还没到（或按住了）：就是烬卫的那副，不另建一副一样的
+    return rigOf('player:' + hc, () => {
+      heroBuild = hc;
+      try {
+        return heroRigFix(playerRigBuild());
+      } finally {
+        heroBuild = null;
+      }
+    });
+  }
+  function playerRigBuild() {
+    return (cTry('player', (cs) => {
       const STEEL = 0x5d6a84, STEEL_D = 0x343c4e, GOLD = 0xdcae45, BLADE = 0xd9dee6, WOOD = 0x6b4a32, BONE = 0xd9cfb6;
       const b = rigBuilder('player', NB_BIG, cs);
       b.j('root', null, 0, 1.0, 0).j('spine', 'root', 0, 1.1, 0).j('chest', 'spine', 0, 1.32, 0).j('head', 'chest', 0, 1.62, 0.01);
@@ -16835,13 +17096,24 @@
       b.j('wF', 'hR', -0.39, 0.84, 0.05).j('wGb', 'wF', aiGb ? aiGb.x : -0.39, aiGb ? aiGb.y : 0.84 + GUN_AX, 0.3);
       b.j('thL', 'root', 0.14, 0.97, 0).j('shL', 'thL', 0.15, 0.53, 0.01).j('ftL', 'shL', 0.15, 0.12, 0);
       b.j('thR', 'root', -0.14, 0.97, 0).j('shR', 'thR', -0.15, 0.53, 0.01).j('ftR', 'shR', -0.15, 0.12, 0);
-      b.j('tab', 'root', 0, 1.0, 0.19);
+      // lamp-model：职业主角带布片（HERO_KIT 的 panels）时，前襟和马尾这四个关节（AI 主角身上没有零件）改做布片的各节（见 PANEL_J / panelLay），
+      // 挂件链（hang）挂在 root 上；没有的（烬卫 / 夜猎 / 程序化）和原来一样
+      const pnl = cs && cs.panels, pool = pnl ? panelPool(cs) : null;
+      if (pnl) {
+        let k = 0;
+        for (const p of pnl) p.segs.forEach((_, i) => { b.j(pool[k], i ? pool[k - 1] : 'root', 0, 1.0 - 0.3 * i, p.z > 0 ? 0.19 : -0.19); k++; });
+        for (; k < pool.length; k++) b.j(pool[k], 'root', 0, 1.0, 0);
+      } else b.j('tab', 'root', 0, 1.0, 0.19);
+      const sfPar = (side) => (cs && cs.hang && cs.hang.some((h) => h.j[0] === 'sf' + side + '1') ? 'root' : 'chest');
       // 围巾两条尾巴（各三节，挂在胸口）+ 马尾（三节，挂在头上）
       for (const [side, sn] of [['L', 1], ['R', -1]]) {
         const x = SF.kx + sn * SF.x;
-        b.j('sf' + side + '1', 'chest', x, SF.y, SF.z).j('sf' + side + '2', 'sf' + side + '1', x, SF.y - SF.len[0], SF.z).j('sf' + side + '3', 'sf' + side + '2', x, SF.y - SF.len[0] - SF.len[1], SF.z);
+        const sj = (n, par, yy) => (pool && pool.includes(n) ? b : b.j(n, par, x, yy, SF.z));
+        sj('sf' + side + '1', sfPar(side), SF.y);
+        sj('sf' + side + '2', 'sf' + side + '1', SF.y - SF.len[0]);
+        sj('sf' + side + '3', 'sf' + side + '2', SF.y - SF.len[0] - SF.len[1]);
       }
-      b.j('hp1', 'head', ...HAIR_T[0]).j('hp2', 'hp1', ...HAIR_T[1]).j('hp3', 'hp2', ...HAIR_T[2]);
+      if (!pnl) b.j('hp1', 'head', ...HAIR_T[0]).j('hp2', 'hp1', ...HAIR_T[1]).j('hp3', 'hp2', ...HAIR_T[2]);
       // 旧披风的三节退成虚关节：动作里的 cape1..3 关键帧不再摆布片，只当作「甩」的信号喂给围巾 / 马尾的弹簧
       b.v('cape1').v('cape2').v('cape3');
 
@@ -17262,7 +17534,16 @@
     if (nk === 0) a = 0;
     else if (nk === 1) a = 1;
     o[J.wA + 6] = o[J.wA + 7] = o[J.wA + 8] = a;
-    setGlow(ent, 1 + Math.sin(t * 5) * 0.12);
+    const hc = ent.rig.heroCls;
+    setGlow(ent, hc === 'hunt' ? huntDotK() : hc === 'lamp' ? lampWickK(t) : 1 + Math.sin(t * 5) * 0.12);
+  }
+  // 夜猎的猎印光点（hunter-model）：平时淡淡亮着；猎印被动生效（场上有带印的敌人）时亮一点，跳印时闪一下。
+  // 只读状态 G.state.huntMark = { n: 带印的敌人数, t: 上一次跳印的模拟时间 }（职业被动那一批写它；没有就是平时的亮度），不取随机数
+  function huntDotK() {
+    const S = G.state, hm = S && S.huntMark;
+    if (!hm) return 0.8;
+    const fl = hm.t >= 0 && S.time >= hm.t ? Math.max(0, 1 - (S.time - hm.t) / 0.25) : 0;
+    return (hm.n > 0 ? 1.2 : 0.8) + fl * 0.9;
   }
 
   // ----- 手臂 IK：双手武器的左手握在柄上；动作里也可以直接给出手（武器）在胸口坐标系里的位置与朝向 -----
@@ -17786,6 +18067,7 @@
 
     // --- 围巾 ---
     {
+      const sK = rig.scarfK || null;
       const cen = Math.min(0.9, (Math.abs(wS) + Math.abs(qS) * 0.5) * 0.055);
       const grav = -0.8 * gzS, gside = 0.8 * gxS;
       for (let side = 0; side < 2; side++) {
@@ -17795,7 +18077,11 @@
           const fl = Math.sin(t * (10.5 + i * 1.7) + i * 1.2 + side * 0.9 + ph), fz = Math.sin(t * (8.3 + i * 1.3) + i * 1.5 + side * 2.1 + ph);
           const idle = Math.sin(t * 1.6 + i * 0.8 + side * 0.6 + ph) * 0.06 * (1 - r1);
           let rx, rz;
-          if (i === 0) {
+          if (i === 0 && sK) {
+            // 夜猎的披肩短尾（rig.scarfK，hunter-model）：贴着背垂，跑起来只扬一点，不像围巾那样飘到水平
+            rx = sK.rest + grav + sK.run * run + cen * sK.cen + c1 * 0.9 + fl * 0.05 * run;
+            rz = sn * sK.splay + gside - wS * 0.03 + z1 * 1.2 + fz * 0.08 * run + idle * 0.5;
+          } else if (i === 0) {
             rx = 0.3 + grav + 0.78 * run + cen + c1 * 0.9 + fl * 0.05 * run;
             rz = sn * SF.splay + gside - wS * 0.03 + z1 * 1.2 + fz * 0.08 * run + idle * 0.5;
           } else if (i === 1) {
@@ -17806,7 +18092,7 @@
             rz = -wS * 0.02 + z2 * 0.8 + fz * 0.22 * run + idle;
           }
           // 再大的甩动也只到水平略上，不翻到头顶
-          tg[q] = i === 0 ? G.clamp(rx, -0.3, 1.45) : G.clamp(rx, -0.7, 0.45);
+          tg[q] = i === 0 ? G.clamp(rx, -0.3, sK ? sK.max : 1.45) : G.clamp(rx, -0.7, 0.45);
           tg[q + 1] = G.clamp(rz, -1.1, 1.1);
         }
       }
@@ -17951,9 +18237,171 @@
     }
   }
 
+  // ----- 职业主角的布片和挂件链（lamp-model，HERO_KIT 的 panels / hang；有它们的骨架用 kitSprings 代替 tailSprings）-----
+  // 布片：每节只有一个自由度（绕父关节的 x 轴前后摆，rx > 0 = 下沿往后），二阶弹簧拉向「重力 + 跑动后拖 + 步子的一点起伏」；
+  // 积分完按腿夹住：前片每一节都不许转到腿（大腿、膝、小腿、踝、脚尖几个采样点，各带半径）的后面，后片不许转到腿的前面——硬约束，不只是弹簧。
+  // 挂件链：每节 rx / rz 两个自由度，拉向父关节坐标系里的「重力」（叠上挂点的加速度：起步、急停时甩一下），走路时左右晃一点；积分完推出碰撞球（pushOut）。
+  // 都不取随机数（画质三档一样，战斗指纹不受影响）
+  function kitSimOf(rig, cs, pos) {
+    const JI = rig.JI, Jn = rig.joints, out = { n: 0, panels: [], hang: [] };
+    if (cs.panels) {
+      for (const { p, segs } of panelLay(cs.panels, pos, panelPool(cs))) {
+        let x0 = Infinity, x1 = -Infinity;
+        for (const sg of segs) { x0 = Math.min(x0, sg.x - Math.max(sg.w0, sg.w1)); x1 = Math.max(x1, sg.x + Math.max(sg.w0, sg.w1)); }
+        const legs = [];
+        for (const sd of p.legs) legs.push([JI['th' + sd], JI['sh' + sd], JI['ft' + sd]]);
+        out.panels.push({ js: segs.map((sg) => JI[sg.j]), lens: segs.map((sg) => sg.len), k: p.k, dir: p.z > 0 ? 1 : -1, x0, x1, legs, q: out.n });
+        out.n += segs.length * 2;
+      }
+    }
+    for (const h of cs.hang || []) {
+      const js = h.j.map((n) => JI[n]), nl = js.length;
+      const cols = h.cols.map((c) => { const j = Jn[JI[c[0]]]; return [JI[c[0]], j.px0 + c[1], j.py0 + c[2], j.pz0 + c[3], c[4]]; });
+      out.hang.push({ h, js, cols, a0: out.n, v0: out.n + nl * 2 });
+      out.n += nl * 4;
+    }
+    return out;
+  }
+  const _kR = new Float32Array(9), _kG = new Float32Array(3), _kD = new Float32Array(3);
+  const KS_LEG = new Float32Array(4 * 7 * 4); // 每条腿 7 个采样点（root 坐标系的 x y z + 半径），最多 4 条
+  const KS_R = [0.095, 0.088, 0.08, 0.072, 0.066, 0.062, 0.055]; // 胯 → 脚尖各采样点的半径（裤腿）
+  // 关节 j 的坐标系里，模型空间的向量 g 指向哪边
+  function vecIn(M, j, g, out) {
+    rotOf(M, j, _tR);
+    out[0] = _tR[0] * g[0] + _tR[3] * g[1] + _tR[6] * g[2];
+    out[1] = _tR[1] * g[0] + _tR[4] * g[1] + _tR[7] * g[2];
+    out[2] = _tR[2] * g[0] + _tR[5] * g[1] + _tR[8] * g[2];
+  }
+  function kitSprings(ent, dt) {
+    const rig = ent.rig, ks = rig.kitSim, o = ent.out, M = ent.mdl, Jn = rig.joints, JI = rig.JI;
+    let st = ent.kitSt;
+    if (!st || st.rig !== rig) st = ent.kitSt = { rig, s: new Float32Array(ks.n), init: false, px: 0, pz: 0, vx: 0, vz: 0, ax: 0, az: 0 };
+    const s = st.s, g = ent.group, h = dt > 1 / 30 ? 1 / 30 : dt;
+    const run = Math.min(1.3, ent.spd / 7.2), r1 = Math.min(1, run), w = ent.walk || 0, t = ent.clock || 0;
+    // 挂点的加速度（世界坐标，低通）→ 模型空间里的「有效重力」方向
+    if (h > 0) {
+      const vx = (g.position.x - st.px) / h, vz = (g.position.z - st.pz) / h;
+      if (st.init && Math.hypot(vx, vz) < 40) {
+        const ax = G.clamp((vx - st.vx) / h, -30, 30), az = G.clamp((vz - st.vz) / h, -30, 30), f = Math.min(1, h / 0.08);
+        st.ax += (ax - st.ax) * f; st.az += (az - st.az) * f;
+        st.vx = vx; st.vz = vz;
+      } else { st.vx = st.vz = st.ax = st.az = 0; }
+      st.px = g.position.x; st.pz = g.position.z;
+    }
+    const yaw = g.rotation.y, cy = Math.cos(yaw), sy = Math.sin(yaw);
+    const max = st.ax * cy - st.az * sy, maz = st.ax * sy + st.az * cy, gl = Math.hypot(max, 9.8, maz);
+    _kG[0] = -max / gl; _kG[1] = -9.8 / gl; _kG[2] = -maz / gl;
+    const nSub = h > 0 ? Math.min(12, Math.max(1, Math.ceil(h / (1 / 120)))) : 0, hs = nSub ? h / nSub : 0;
+    const spring = (q, tg, k, z) => {
+      for (let it = 0; it < nSub; it++) {
+        s[q + 1] += (k * (tg - s[q]) - 2 * z * Math.sqrt(k) * s[q + 1]) * hs;
+        s[q] += s[q + 1] * hs;
+      }
+    };
+    // --- 布片 ---
+    if (ks.panels.length) {
+      const rj = JI.root, rm = rj * 12;
+      rotOf(M, rj, _kR);
+      const R = _kR, tx = M[rm + 3], ty = M[rm + 7], tz = M[rm + 11];
+      vecIn(M, rj, _kG, _kD);
+      const ag = Math.atan2(-_kD[2], -_kD[1]);
+      for (const P of ks.panels) {
+        // 腿的采样点 → root 坐标系
+        let nq = 0;
+        for (const L of P.legs) {
+          const a = L[0] * 12, b = L[1] * 12, c = L[2] * 12;
+          const fx = M[c] * 0 + M[c + 1] * -0.06 + M[c + 2] * 0.13 + M[c + 3], fy = M[c + 4] * 0 + M[c + 5] * -0.06 + M[c + 6] * 0.13 + M[c + 7], fz = M[c + 8] * 0 + M[c + 9] * -0.06 + M[c + 10] * 0.13 + M[c + 11];
+          const pts = [[M[a + 3], M[a + 7], M[a + 11]], null, [M[b + 3], M[b + 7], M[b + 11]], null, [M[c + 3], M[c + 7], M[c + 11]], null, [fx, fy, fz]];
+          for (const k of [1, 3, 5]) pts[k] = [(pts[k - 1][0] + pts[k + 1][0]) / 2, (pts[k - 1][1] + pts[k + 1][1]) / 2, (pts[k - 1][2] + pts[k + 1][2]) / 2];
+          for (let k = 0; k < 7; k++) {
+            const dx = pts[k][0] - tx, dy = pts[k][1] - ty, dz = pts[k][2] - tz, q = nq * 4;
+            KS_LEG[q] = R[0] * dx + R[3] * dy + R[6] * dz;
+            KS_LEG[q + 1] = R[1] * dx + R[4] * dy + R[7] * dz;
+            KS_LEG[q + 2] = R[2] * dx + R[5] * dy + R[8] * dz;
+            KS_LEG[q + 3] = KS_R[k];
+            nq++;
+          }
+        }
+        let py = 0, pz = 0, prev = 0;
+        for (let i = 0; i < P.js.length; i++) {
+          const ji = P.js[i], jn = Jn[ji], q = P.q + i * 2, L = P.lens[i];
+          if (i === 0) { py = jn.ly; pz = jn.lz; }
+          // 目标（root 坐标系里的绝对角）：重力、跑动往后拖、每一步一点起伏
+          const tg = ag + (i ? 0.1 : 0.18) * run + Math.sin(w * 2 + i * 0.7) * 0.035 * r1;
+          if (!st.init) { s[q] = tg - prev; s[q + 1] = 0; }
+          else spring(q, tg - prev, P.k[i], 0.42);
+          s[q] = G.clamp(s[q], -1.5, 1.5);
+          let A = prev + s[q], lim = P.dir > 0 ? Infinity : -Infinity;
+          for (let k = 0; k < nq; k++) {
+            const qq = k * 4, qx = KS_LEG[qq], r = KS_LEG[qq + 3] + 0.012;
+            if (qx < P.x0 - r || qx > P.x1 + r) continue;
+            const dy = KS_LEG[qq + 1] - py, dz = KS_LEG[qq + 2] - pz, rho = Math.hypot(dy, dz);
+            if (rho < 1e-3) continue;
+            const phi = Math.atan2(-dz, -dy), pr = rho * Math.cos(A - phi);
+            if (pr < -0.03 || pr > L + 0.06) continue;
+            const e = Math.asin(Math.min(1, r / rho));
+            if (P.dir > 0) lim = Math.min(lim, phi - e);
+            else lim = Math.max(lim, phi + e);
+          }
+          if (P.dir > 0 ? A > lim : A < lim) {
+            A = lim;
+            if (P.dir * s[q + 1] > 0) s[q + 1] = 0;
+          }
+          s[q] = A - prev;
+          const ix = ji * CH;
+          o[ix] = s[q]; o[ix + 1] = 0; o[ix + 2] = 0;
+          py -= L * Math.cos(A); pz -= L * Math.sin(A);
+          prev = A;
+        }
+        for (const ji of P.js) solveJoint(ent, ji);
+      }
+    }
+    // --- 挂件链 ---
+    for (const C of ks.hang) {
+      const H = C.h, n = C.js.length;
+      for (let i = 0; i < n; i++) {
+        const ji = C.js[i], qa = C.a0 + i * 2, qv = C.v0 + i * 2;
+        vecIn(M, Jn[ji].parent, _kG, _kD);
+        let rx = Math.atan2(-_kD[2], -_kD[1]), rz = Math.asin(G.clamp(_kD[0], -1, 1));
+        if (i === 0) {
+          rx += H.run * run + Math.sin(w * 2) * H.sway * 0.4 * r1;
+          rz += Math.sin(w) * H.sway * r1;
+        }
+        const k = H.k[i];
+        if (!st.init) { s[qa] = rx; s[qa + 1] = rz; s[qv] = s[qv + 1] = 0; }
+        else {
+          for (let it = 0; it < nSub; it++) {
+            s[qv] += (k * (rx - s[qa]) - 2 * H.damp * Math.sqrt(k) * s[qv]) * hs;
+            s[qa] += s[qv] * hs;
+            s[qv + 1] += (k * (rz - s[qa + 1]) - 2 * H.damp * Math.sqrt(k) * s[qv + 1]) * hs;
+            s[qa + 1] += s[qv + 1] * hs;
+          }
+        }
+        const lm = i ? 1.0 : 1.5;
+        s[qa] = G.clamp(s[qa], -lm, lm); s[qa + 1] = G.clamp(s[qa + 1], -lm, lm);
+        if (!(Math.abs(s[qa]) < 50 && Math.abs(s[qv]) < 500 && Math.abs(s[qv + 1]) < 500)) { s[qa] = rx; s[qa + 1] = rz; s[qv] = s[qv + 1] = 0; }
+        const ix = ji * CH;
+        o[ix] = s[qa];
+        o[ix + 1] = H.twist ? Math.sin(t * (7 + i * 1.3) + i + (ent.phase || 0)) * H.twist * (0.3 + r1) : 0;
+        o[ix + 2] = s[qa + 1];
+        solveJoint(ent, ji);
+      }
+      pushOut(ent, C.js, H.tip, C.cols, s, C.a0, C.v0);
+    }
+    st.init = true;
+  }
+  // 掌灯人的灯芯（lamp-model）：平时稳稳亮着，一点很慢的明暗起伏（按时间，不取随机数）；
+  // 只读状态 G.state.lampWick = { k: 0–1 }（召唤物在灯下的程度，职业被动那一批写它；没有就是平时的亮度）。左掌的灯火和灯芯同一组自发光件，一起变
+  function lampWickK(t) {
+    const S = G.state, lw = S && S.lampWick, k = lw ? G.clamp(+lw.k || 0, 0, 1) : 0;
+    return (0.95 + 0.45 * k) * (1 + Math.sin(t * 3.1) * 0.05 + Math.sin(t * 7.7) * 0.025);
+  }
+
   function playerLate(ent, sdt) {
-    tailSprings(ent, sdt || 0);
+    const ks = ent.rig.kitSim;
+    if (!ks) tailSprings(ent, sdt || 0);
     playerIK(ent, sdt || 0);
+    if (ks) kitSprings(ent, sdt || 0); // 布片要按腿最后的位置（腿 IK 之后）夹
     bannerSway(ent, sdt || 0);
     // 挥砍的出手段：武器拖出一道刀光
     const c = ent.clip, tb = TRAIL_BASE[ent.gearType];
@@ -18387,6 +18835,78 @@
       },
       fn(ent, p, k) {
         p[ent.rig.J.root + 1] += -TAU * (k < 0.42 ? (k / 0.42) * (k / 0.42) * (3 - 2 * (k / 0.42)) : 1); // 回身：转一整圈
+      },
+    });
+    // ---- 千影猎杀（hunter-kit）----
+    // 起手姿势：伏低蓄势。左腿在前深蹲、右膝几乎贴地，上身前压，左手指尖点地，右手的兵器反握着压在身后，抬头盯着前面的猎物，斗篷短尾扬起
+    defClip(rig, 'ult_pose_hunt', {
+      dur: 1.3, k0: 0.3, hold: true, fade: 0.12, out: 0.2,
+      keys: {
+        'root.oy': [0, -0.06, 0.3, -0.42, 1, -0.46],
+        'root.rx': [0, 0.06, 0.3, 0.42, 1, 0.46],
+        'root.ry': [0, 0, 0.3, 0.18, 1, 0.2],
+        'spine.rx': [0, 0, 0.3, 0.12, 1, 0.14],
+        'chest.rx': [0, 0, 0.3, -0.1, 1, -0.12],
+        'chest.ry': [0, 0, 0.3, 0.12, 1, 0.14],
+        'head.rx': [0, 0, 0.3, -0.5, 1, -0.55],
+        'head.ry': [0, 0, 0.3, -0.25, 1, -0.28],
+        'uaL.rx': [0, 0, 0.3, -0.75, 1, -0.8],
+        'uaL.rz': [0, 0.1, 0.3, 0.22, 1, 0.24],
+        'faL.rx': [0, -0.2, 0.3, -0.25, 1, -0.28],
+        'uaR.rx': [0, 0, 0.3, 0.95, 1, 1.0],
+        'uaR.rz': [0, -0.1, 0.3, -0.42, 1, -0.45],
+        'uaR.ry': [0, 0, 0.3, -0.3, 1, -0.32],
+        'faR.rx': [0, -0.2, 0.3, -0.5, 1, -0.55],
+        'hR.rx': [0, 0.4, 0.3, 0.9, 1, 0.95],
+        'thL.rx': [0, 0, 0.3, -1.35, 1, -1.42],
+        'shL.rx': [0, 0, 0.3, 1.75, 1, 1.85],
+        'ftL.rx': [0, 0, 0.3, -0.35, 1, -0.4],
+        'thR.rx': [0, 0, 0.3, 0.05, 1, 0.08],
+        'shR.rx': [0, 0, 0.3, 1.55, 1, 1.62],
+        'ftR.rx': [0, 0, 0.3, 0.55, 1, 0.6],
+        'thL.rz': [0, 0, 0.3, 0.16, 1, 0.16],
+        'thR.rz': [0, 0, 0.3, -0.12, 1, -0.12],
+        'cape1.rx': [0, 0.1, 0.3, 0.9, 0.65, 0.75, 1, 0.92],
+        'cape2.rx': [0, 0.1, 0.3, 0.75, 0.7, 0.62, 1, 0.78],
+        'cape3.rx': [0, 0.1, 0.3, 0.6, 0.75, 0.5, 1, 0.64],
+      },
+    });
+    // 蹬起：从伏低一下弹出去，接第一闪（命中帧 k0 = 第一闪出手）
+    defClip(rig, 'ult_hunt_rise', {
+      dur: 0.3, k0: 0.55, fade: 0.04, out: 0.1, trail: [0.3, 1],
+      keys: {
+        'root.oy': [0, -0.46, 0.55, -0.1, 1, -0.06],
+        'root.rx': [0, 0.46, 0.55, 0.3, 1, 0.2],
+        'head.rx': [0, -0.55, 1, -0.2],
+        'uaR.rx': [0, 1.0, 0.55, -0.6, 1, -1.0],
+        'uaR.rz': [0, -0.45, 1, -0.9],
+        'faR.rx': [0, -0.55, 1, -0.2],
+        'uaL.rx': [0, -0.8, 1, 0.4],
+        'thL.rx': [0, -1.42, 0.55, -0.6, 1, -0.4],
+        'shL.rx': [0, 1.85, 0.55, 0.6, 1, 0.4],
+        'thR.rx': [0, 0.08, 0.55, 0.5, 1, 0.4],
+        'shR.rx': [0, 1.62, 0.55, 0.7, 1, 0.5],
+        'cape1.rx': [0, 0.92, 1, 1.1],
+        'cape2.rx': [0, 0.78, 1, 1.0],
+      },
+    });
+    // 收势：最后一闪落地，单膝点地、兵器甩向身侧，再慢慢起身
+    defClip(rig, 'ult_hunt_land', {
+      dur: 0.5, k0: 0.2, fade: 0.04, out: 0.22,
+      keys: {
+        'root.oy': [0, -0.1, 0.2, -0.4, 0.6, -0.36, 1, -0.05],
+        'root.rx': [0, 0.2, 0.2, 0.36, 0.6, 0.3, 1, 0.05],
+        'head.rx': [0, 0, 0.2, -0.3, 1, 0],
+        'uaR.rx': [0, -1.0, 0.2, 0.2, 0.6, 0.3, 1, 0],
+        'uaR.rz': [0, -0.9, 0.2, -1.25, 0.6, -1.2, 1, -0.2],
+        'faR.rx': [0, -0.2, 0.2, -0.1, 1, -0.3],
+        'uaL.rx': [0, 0.4, 0.2, -0.5, 1, 0],
+        'thL.rx': [0, -0.4, 0.2, -1.2, 0.6, -1.15, 1, -0.1],
+        'shL.rx': [0, 0.4, 0.2, 1.5, 0.6, 1.45, 1, 0.2],
+        'thR.rx': [0, 0.4, 0.2, 0.15, 1, 0.05],
+        'shR.rx': [0, 0.5, 0.2, 1.4, 0.6, 1.35, 1, 0.15],
+        'cape1.rx': [0, 1.1, 0.25, 0.4, 1, 0.1],
+        'cape2.rx': [0, 1.0, 0.3, 0.35, 1, 0.1],
       },
     });
     // 翻滚：抱成一团向前滚一整圈
@@ -19553,8 +20073,10 @@
       ent.aura.scale.setScalar(rar >= 3 ? ga[2] * 1.3 : rar >= 2 ? ga[2] : ga[1]);
     }
   }
-  function makePlayerEnt() {
-    const ent = newEnt('player', playerRig(), WH, 0xff8a3a, 1.15); // 元素色 = 左手余烬的橙（设计稿 2.3 #ff8a3a）
+  // cls：职业（缺省按存档）或者直接给一副主角骨架（死亡替身用本体那副）
+  function makePlayerEnt(cls) {
+    const ent = newEnt('player', cls && cls.rest ? cls : playerRig(cls), WH, 0xff8a3a, 1.15); // 元素色 = 左手余烬的橙（设计稿 2.3 #ff8a3a）
+    heroElem(ent);
     ent.sock = { weapon: { j: 0, x: 0, y: 0, z: 1 }, hand: { j: 0, x: 0, y: -0.06, z: 0.02 } };
     ent.gearType = 0;
     ent.gearClips = null;
@@ -19570,8 +20092,140 @@
     trail.ent = ent; // 刀光只跟真正的玩家（死亡替身、预热用的那只不拖）
     ent.ring = groundDisc(ent, dashRingTex(), 0xffd08a, 0.95, 0.42);
     gearFrom(ent, G.save && G.save.equip);
+    heroWant = heroCls();
     return ent;
   };
+
+  // ---------- 职业主角的外观（hunter-model）----------
+  // 自发光件的颜色跟着外观走：烬卫是左手余烬的橙（newEnt 时给的），夜猎是猎印光点的职业绿
+  function heroElem(ent) {
+    const kit = HERO_KIT[ent.rig.heroCls || 'guard'], gm = ent.glowMat;
+    if (!gm || !kit || !kit.elem) return;
+    gm.emissive.copy(lin(kit.elem));
+    gm.color.copy(gm.emissive).multiplyScalar(0.25);
+    gm.userData.e0 = gm.emissive.clone();
+  }
+  // 骨架建好以后补上运行时才加的零件（自产提灯：先加载好的话，新职业的骨架也要有）
+  function heroRigFix(rig) {
+    if (lanternSt === 2 && rig && rig.geoVar && !rig.geoVar.lantern) {
+      const a = lanternGeo(rig, 'ca/gear_lantern'), b = lanternGeo(rig, 'ca/gear_lantern_t3');
+      if (a && b) {
+        rig.geoVar.lantern = a;
+        rig.geoVar.lanternT3 = b;
+      }
+    }
+    return rig;
+  }
+  // 包到了：之前包没到时建的这个职业的骨架（退回了 aihero）作废，下次 playerRig 重新建
+  function heroDropStale(c) {
+    const r = rigCache['player:' + c];
+    if (r && r.heroCls !== c) delete rigCache['player:' + c];
+  }
+  const heroReady = (c) => c === 'guard' || (!heroHeld.has(c) && !!(G.assets && G.assets.ready && G.assets.ready([heroPack(c)])));
+  let heroWant = null; // 玩家实体现在应该是哪个职业的外观（选职业页预览、改选时变）
+  const heroStat = { late: 0, swaps: 0, preloadMs: -1, preloadOk: null }; // 测试 / bench 用（W.heroInfo）
+  // 要这个职业的模型包（没有自己模型的职业、按住的职业直接好 / 不好）。返回 Promise（是否能用职业模型）
+  W.heroNeed = function (cls) {
+    const c = heroCls(cls);
+    if (c === 'guard') return Promise.resolve(true);
+    if (heroHeld.has(c) || !G.assets || !G.assets.known(heroPack(c))) return Promise.resolve(false);
+    return G.assets.need([heroPack(c)]).then((ok) => {
+      if (ok) heroDropStale(c);
+      return !!ok;
+    });
+  };
+  // 启动（main.js）：存档的职业有自己的模型时，和首个区域的素材包一起要它（返回「能不能用职业模型」的 Promise，不限时：
+  // 限时由 main.js 在 W.init 之后再起表，免得同步的初始化把等的时间吃光、包明明到了却走晚到那条路），开场（W.heroBoot）等它有了结果再进区。
+  // 没有职业 / 烬卫的存档返回 null（启动顺序和原来一样）
+  let heroBootP = null, heroStarted = false;
+  W.heroPreload = function () {
+    const c = heroCls();
+    if (c === 'guard') return null;
+    const t0 = performance.now();
+    heroBootP = W.heroNeed(c).then((ok) => {
+      if (heroStat.preloadMs < 0) (heroStat.preloadMs = +(performance.now() - t0).toFixed(1)), (heroStat.preloadOk = ok);
+      return ok;
+    });
+    return heroBootP;
+  };
+  // 开场、第一帧画出来以前（main.js 的 start）：包到了就把主角换成职业模型（这时还没画过一帧，看不到换的过程）；
+  // 还没到（超时）就先用烬卫的模型进区，包晚到了再原地换（heroStat.late 记次数，测性能时报告冷启动走了几次这条路）
+  W.heroBoot = function () {
+    heroStarted = true;
+    const c = heroWant;
+    if (!c || c === 'guard') return;
+    if (heroReady(c)) return void playerSwap(G.player && G.player.ent, playerRig(c));
+    if (heroBootP)
+      heroBootP.then((ok) => {
+        const ent = G.player && G.player.ent;
+        if (!ok || !ent || ent.removed || heroWant !== c || ent.rig.heroCls === c) return;
+        if (playerSwap(ent, playerRig(c))) heroStat.late++;
+      });
+  };
+  // 选职业 / 10 级前改选 / 选职业页的预览：玩家实体原地换成这个职业的外观（包没到先保持现在的，到了再换）；cls 不给 = 存档的职业
+  W.setPlayerClass = function (cls) {
+    const c = heroCls(cls === undefined || cls === null ? undefined : cls);
+    heroWant = c;
+    const go = () => {
+      const ent = G.player && G.player.ent;
+      if (heroWant !== c || !ent || ent.removed) return;
+      playerSwap(ent, playerRig(heroReady(c) ? c : 'guard'));
+    };
+    if (heroReady(c)) return go();
+    go(); // 先换成烬卫（从别的职业的外观换过来时），包到了再换
+    W.heroNeed(c).then((ok) => ok && go());
+  };
+  // 原地换骨架（和首领的 bossSwap 一样不调 newEnt、不取随机数）：刀光、脚环、光环、武器这些引用都还在这个实体上
+  function playerSwap(ent, rig) {
+    if (!ent || ent.removed || ent.dying || !rig || ent.rig === rig) return false;
+    const n = rig.rest.length;
+    ent.rig = rig;
+    ent.pose = new Float32Array(n);
+    ent.from = new Float32Array(n);
+    ent.out = new Float32Array(n);
+    ent.pose.set(rig.rest);
+    ent.from.set(rig.rest);
+    ent.out.set(rig.rest);
+    ent.mdl = new Float32Array(rig.nJ * 12);
+    if (ent.bones.length !== rig.NB * 16) ent.uBones.value = ent.bones = new Float32Array(rig.NB * 16);
+    ent.clip = null;
+    ent.fadeT = ent.fadeDur = 0;
+    ent.meshBody.geometry = rig.geoBody;
+    const body = ent.meshBody.parent;
+    if (ent.meshGlow) {
+      ent.meshGlow.geometry = rig.geoGlow || new T.BufferGeometry();
+      ent.meshGlow.visible = !!rig.geoGlow;
+    } else if (rig.geoGlow) body.add((ent.meshGlow = new T.Mesh(rig.geoGlow, ent.glowMat)));
+    if (ent.meshAux) ent.meshAux.geometry = rig.geoAux || new T.BufferGeometry();
+    for (const m of [ent.bodyMat, ent.glowMat, ent.depthMat].concat(ent.auxMat ? [ent.auxMat] : [])) {
+      if (rig.skin4) m.defines.SKIN4 = 1;
+      else delete m.defines.SKIN4;
+      m.needsUpdate = true;
+    }
+    // 变体零件（武器）：旧骨架的拿掉，按新骨架的重建（材质照旧）
+    if (ent.vMesh) for (const k in ent.vMesh) for (const m of ent.vMesh[k]) body.remove(m);
+    ent.vMesh = null;
+    heroRigFix(rig);
+    for (const vn in rig.geoVar || {}) addVarMeshes(ent, vn);
+    // 自发光件的颜色：先回到余烬橙，再按外观改
+    const gm = ent.glowMat;
+    gm.emissive.copy(lin(0xff8a3a));
+    gm.color.copy(gm.emissive).multiplyScalar(0.25);
+    gm.userData.e0 = gm.emissive.clone();
+    heroElem(ent);
+    applyGear(ent, ent.gearType, ent.gearRar | 0, ent.gearVar);
+    solveRig(ent);
+    heroStat.swaps++;
+    return true;
+  }
+  // 测试 / bench 用
+  W.heroInfo = () => {
+    const ent = G.player && G.player.ent;
+    return { cls: heroCls(), want: heroWant, rigCls: ent && ent.rig.heroCls, model: ent && ent.rig.cModel, tris: ent && ent.rig.tris, late: heroStat.late, swaps: heroStat.swaps, preloadMs: heroStat.preloadMs, preloadOk: heroStat.preloadOk, pack: heroCls() === 'guard' ? null : heroPack(heroCls()) };
+  };
+  W.heroHold = (cls, on) => (on === false ? heroHeld.delete(cls) : heroHeld.add(cls), heroHeld.has(cls));
+  W.heroForce = (cls) => (heroForce = cls && HERO_KIT[cls] ? cls : null);
+  W.heroKits = () => Object.keys(HERO_KIT).filter((c) => c === 'guard' || HERO_KIT[c].model);
   function gearFrom(ent, equip) {
     const w = equip && equip.weapon;
     const type = w ? gearIndex(w.baseIdx | 0) : -1, rar = w ? G.clamp(w.rarity | 0, 0, 3) : 0;
@@ -19595,7 +20249,7 @@
     if (lanternSt || !G.assets || !G.assets.known || !G.assets.known('kit-gear')) return;
     lanternSt = 1;
     G.assets.need(['kit-gear']).then((ok) => {
-      const rig = ok ? playerRig() : null;
+      const ent = G.player && G.player.ent, rig = ok ? (ent && !ent.removed ? ent.rig : playerRig()) : null;
       const a = rig && lanternGeo(rig, 'ca/gear_lantern'), b = rig && lanternGeo(rig, 'ca/gear_lantern_t3');
       if (!a || !b) {
         lanternSt = 3;
@@ -19604,6 +20258,7 @@
       rig.geoVar.lantern = a;
       rig.geoVar.lanternT3 = b;
       lanternSt = 2;
+      for (const k in rigCache) if (k.startsWith('player:')) heroRigFix(rigCache[k]); // 别的职业已经建好的骨架也补上（换外观时用得上）
       if (G.save) W.setPlayerGear(G.save.equip);
     });
   };
@@ -19681,6 +20336,7 @@
       body.add(m);
     }
     (ent.vMesh || (ent.vMesh = Object.create(null)))[vn] = list;
+    if (gate.on) depthPend.add(ent.group); // hitch-depth
     return true;
   }
   // 手里这盏提灯用哪组零件：自产件到了用 lantern / lanternT3，没到（或加载失败）用程序化的 lanternP
@@ -23297,11 +23953,22 @@
   // 只在有并行编译（编译闸开着）时做：后台编，不等；没有并行编译时编译只能同步等，不在探索途中做（devbox 的测试、bench 不变）。
   // 建一个不进场景的临时首领（W.makeBoss 的预热参数），compileAsync 按主场景的灯光编它的材质，编完把贴图一张一个任务传上去，再收掉：
   // 材质由 retireMat 留着占位，程序一直在；骨架和贴图是首领包里共用的（bossRigs），真首领建出来时直接命中
-  const bossWarmed = Object.create(null);
-  function warmBossModel(kind, elemHex) {
-    if (!gate.on || !BOSS_SPEC[kind] || bossWarmed[kind] === bossLod(kind) || !bossData(kind)) return;
-    if (!bossGlbRig(kind)) return;
-    bossWarmed[kind] = bossLod(kind);
+  // cb（hitch-depth）：编完（或者不用编、编不了）以后回调。首领包到了要原地换模型时，有并行编译就先等这里编完再换（见 bossQueueSwap），
+  // 不然换上的那一帧首领的新程序（本体和阴影的深度程序）还没编完，当场等：传送进首领区（没有出口地图预取）时 PC 上那一下
+  const bossWarmed = Object.create(null), bossWarmOk = Object.create(null), bossWarmCbs = Object.create(null);
+  function warmBossModel(kind, elemHex, cb) {
+    const lod = BOSS_SPEC[kind] ? bossLod(kind) : null;
+    if (cb) (bossWarmCbs[kind] || (bossWarmCbs[kind] = [])).push(cb);
+    const fin = () => {
+      bossWarmOk[kind] = lod;
+      const l = bossWarmCbs[kind] || [];
+      bossWarmCbs[kind] = [];
+      for (const f of l) f();
+    };
+    if (!gate.on || !BOSS_SPEC[kind] || !bossData(kind) || bossWarmOk[kind] === lod) return void fin();
+    if (bossWarmed[kind] === lod) return; // 正在编：编完一起回调
+    if (!bossGlbRig(kind)) return void fin();
+    bossWarmed[kind] = lod;
     const r0 = Math.random;
     let ent = null;
     Math.random = G.vr; // 画面代码：不吃模拟的随机序列
@@ -23312,8 +23979,10 @@
     } finally {
       Math.random = r0;
     }
-    if (!ent) return;
+    if (!ent) return void fin();
     scene.remove(ent.group); // 不画：只编译
+    depthPend.delete(ent.group);
+    warmDepth([ent.group]); // hitch-depth：首领的阴影深度程序（带贴图那一套）一起发出去编
     const texs = [];
     ent.group.traverse((o) => {
       for (const m of o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []) {
@@ -23331,6 +24000,7 @@
         }
         disposeEnt(ent);
         W.bossWarmInfo = { kind, lod: bossWarmed[kind], ready: true }; // 测试 / 探针用
+        fin();
       };
       setTimeout(up, 0);
     };
@@ -23338,10 +24008,23 @@
       renderer.compileAsync(ent.group, camera, scene).then(done, done);
     } catch (e) {
       disposeEnt(ent);
+      fin();
     }
   }
   W.warmBossModel = warmBossModel;
+  const bossSwapHeld = Object.create(null);
   function bossQueueSwap(kind) {
+    // hitch-depth：有并行编译时先把新模型的程序在后台编好（warmBossModel），编完再挂上换模型
+    if (gate.on && BOSS_SPEC[kind] && bossWarmOk[kind] !== bossLod(kind)) {
+      if (!bossSwapHeld[kind]) {
+        bossSwapHeld[kind] = true;
+        warmBossModel(kind, undefined, () => {
+          bossSwapHeld[kind] = false;
+          bossQueueSwap(kind);
+        });
+      }
+      return;
+    }
     const r = bossGlbRig(kind);
     if (!r) return;
     for (let i = bossEnts.length - 1; i >= 0; i--) {
@@ -23416,12 +24099,15 @@
       ent.meshGlow.geometry = r.geoGlow || new T.BufferGeometry();
       ent.meshGlow.visible = !!r.geoGlow;
     }
-    if (r.map) bossMapOn(ent.bodyMat, r.map); // ai3d-golem：带贴图的首领包
+    // SKIN4 要在 DECODE_VIDEO_TEXTURE 之前加：程序缓存键按 defines 加入的顺序排，newEnt（warmBossModel 预编的那个首领）是先 SKIN4 后贴图，
+    // 顺序反了键就不一样，预编的程序用不上，换上的那一帧现编（hitch-depth-deploy：WebKit 传送直进首领区实测）
     for (const m of [ent.bodyMat, ent.glowMat, ent.depthMat]) {
       m.defines.SKIN4 = 1;
       m.needsUpdate = true;
     }
+    if (r.map) bossMapOn(ent.bodyMat, r.map); // ai3d-golem：带贴图的首领包
     solveRig(ent);
+    if (gate.on) depthPend.add(ent.group); // hitch-depth：换了模型（贴图、SKIN4），深度程序跟着变
     if (ent.mobSwap) {
       // 新怪（借着游魂外观的）：游魂身上的附件（geoAux）也换掉
       ent.mobSwap = false;
@@ -24812,7 +25498,11 @@
     const rt = displayRT(new T.WebGLRenderTarget(64, 64));
     renderer.setRenderTarget(rt);
     // 编译闸开着（有并行编译）时：先把整批程序一起发出去编（各编各的，并行），这一帧不经过闸、照原样等它们编完（启动时本来就在载入）
-    if (gate.on) renderer.compile(scene, camera);
+    if (gate.on) {
+      renderer.compile(scene, camera);
+      depthPend.clear();
+      warmDepth([scene]); // hitch-depth：每种骨架的阴影深度程序（不管在不在这一帧的阴影范围里）
+    }
     gate.bypass = true;
     renderer.render(scene, camera);
     gate.bypass = false;
@@ -26867,7 +27557,8 @@
   }
   // 在 (x,z) 留一个 ent（玩家）当前姿势的残影；a 初始亮度，dur 淡出秒数，wait 延迟多久才出现，ry（可选）朝向（缺省照 ent 的）
   W.afterimage = function (ent, x, z, hex, a, dur, wait, ry) {
-    if (!ent || ent.removed || ent.rig !== playerRig()) return;
+    // hunter-model：主角的骨架按职业分开（player:<职业>），残影用这个实体当前那副的本体网格
+    if (!ent || ent.removed || ent.rig.key !== 'player' || !ghosts.length || ent.rig.NB !== ghosts[0].mesh.material.defines.NB) return;
     let g = null;
     for (let i = 0; i < ghosts.length; i++) if (!ghosts[i].on) { g = ghosts[i]; break; }
     if (!g) {
@@ -26879,6 +27570,15 @@
     g.dur = dur || 0.3;
     g.a0 = a === undefined ? 0.9 : a;
     g.wait = wait || 0;
+    if (g.mesh.geometry !== ent.rig.geoBody) {
+      g.mesh.geometry = ent.rig.geoBody;
+      const md = g.mesh.material.defines;
+      if (!ent.rig.skin4 !== !md.SKIN4) {
+        if (ent.rig.skin4) md.SKIN4 = 1;
+        else delete md.SKIN4;
+        g.mesh.material.needsUpdate = true;
+      }
+    }
     g.u.uBones.value.set(ent.bones);
     g.u.uColor.value.set(hex === undefined ? 0xbfd8ff : hex);
     g.u.uA.value = g.wait > 0 ? 0 : g.a0;
@@ -35794,6 +36494,8 @@
     updateSummons(dt);
     updateFocus(raw);
     updateMarks(raw);
+    updateHuntMarks(raw);
+    updateDmark(raw);
     updateWeaponFx(dt);
     updateChaosFx(dt);
     for (let i = 0; i < texts.length; i++) {
@@ -36774,7 +37476,7 @@
   // 它们万一还没编完，照原来那样当场等（宁可卡一下，也不能看不见预警）；这些材质启动和进区时都预热过，正常不会走到这一步，W.compileGate() 里 wait 记着次数。
   // 阴影（scene 传 null）和后期的全屏 pass（别的场景）不拦。没有并行编译时不装，画法和原来一模一样（devbox 的测试、bench 走这条）
   const GATE_MAX_MS = 250;
-  const gate = { on: false, bypass: false, compiled: 0, pend: new Set(), list: [], run: new WeakMap(), skip: 0, skipObj: 0, maxRun: 0, maxMs: 0, capped: 0, wait: Object.create(null) };
+  const gate = { on: false, bypass: false, compiled: 0, depth: 0, pend: new Set(), list: [], run: new WeakMap(), skip: 0, skipObj: 0, maxRun: 0, maxMs: 0, capped: 0, wait: Object.create(null) };
   function gateTag(obj) {
     for (let o = obj; o; o = o.parent) if (o.userData.gate) return o.userData.gate;
     return 'other';
@@ -36784,7 +37486,8 @@
     const props = renderer.properties, rbd = renderer.renderBufferDirect;
     gate.on = true;
     renderer.renderBufferDirect = function (cam, scn, geo, mat, obj) {
-      if (scn === scene && !gate.bypass) {
+      if (gate.bypass) return rbd.apply(this, arguments);
+      if (scn === scene) {
         const p = props.get(mat).currentProgram;
         if (p === undefined || !p.isReady()) {
           const tag = gateTag(obj);
@@ -36792,8 +37495,19 @@
             if (p === undefined) gate.pend.add(obj);
             return;
           }
-          gate.wait[tag] = (gate.wait[tag] || 0) + 1; // 当场等（和没有编译闸时一样）
+          // 当场画（和没有编译闸时一样）。只有真的等了编译才记一次（hitch-depth）：这次 draw 里链接了新程序，或者原来那个还没编完的程序这次照用。
+          // 新建的材质（每个实体、每件掉落各有一份）第一次画时也没有程序，但多半直接拿到缓存里编好的同一个程序，不等，不算
+          const n0 = renderer.info.programs.length;
+          const r = rbd.apply(this, arguments);
+          if (renderer.info.programs.length > n0 || (p !== undefined && props.get(mat).currentProgram === p)) gate.wait[tag] = (gate.wait[tag] || 0) + 1;
+          return r;
         }
+      } else if (scn === null) {
+        // 阴影 pass（scene 传 null）：不拦，只记在这里现链接的深度程序（hitch-depth 起由 warmDepth 预先编好，正常是 0）
+        const n0 = renderer.info.programs.length;
+        const r = rbd.apply(this, arguments);
+        if (renderer.info.programs.length > n0) gate.wait.shadow = (gate.wait.shadow || 0) + 1;
+        return r;
       }
       return rbd.apply(this, arguments);
     };
@@ -36836,16 +37550,98 @@
     gate.list.length = 0;
   }
   // 测试 / 探针用：skip = 跳过的「物体 × 帧」，skipObj = 被跳过过的物体数，maxRun / maxMs = 一个物体最长连续跳过几帧 / 多少毫秒，
-  // capped = 到了 GATE_MAX_MS 改成当场等的次数，wait = 没编完又不能跳过、当场等的 draw 次数（按 ent / tele / proj / loot / other 分）。reset 传 true 清零
+  // capped = 到了 GATE_MAX_MS 改成当场等的次数，wait = 没编完又不能跳过、真的当场等了编译的 draw 次数（按 ent / tele / proj / loot / other 分；
+  // shadow = 阴影 pass 里现链接的深度程序数），depth = warmDepth 预先发出去编的深度程序数。reset 传 true 清零
   W.compileGate = function (reset) {
-    const o = { on: gate.on, skip: gate.skip, skipObj: gate.skipObj, maxRun: gate.maxRun, maxMs: Math.round(gate.maxMs), capped: gate.capped, compiled: gate.compiled, wait: Object.assign({}, gate.wait) };
+    const o = { on: gate.on, skip: gate.skip, skipObj: gate.skipObj, maxRun: gate.maxRun, maxMs: Math.round(gate.maxMs), capped: gate.capped, compiled: gate.compiled, depth: gate.depth, wait: Object.assign({}, gate.wait) };
     if (reset) {
-      gate.skip = gate.skipObj = gate.maxRun = gate.maxMs = gate.capped = gate.compiled = 0;
+      gate.skip = gate.skipObj = gate.maxRun = gate.maxMs = gate.capped = gate.compiled = gate.depth = 0;
       gate.wait = Object.create(null);
       gate.run = new WeakMap();
     }
     return o;
   };
+  // ---------- 阴影深度程序预热（hitch-depth） ----------
+  // 阴影 pass 给每个投影的网格换一个深度材质画（WebGLShadowMap.getDepthMaterial：有 customDepthMaterial 用它，没有用共用的 MeshDepthMaterial），
+  // 按本体材质设好 side / map / alphaTest 这些。compile / compileAsync 只编本体材质，深度材质要到第一次进阴影才现链接：
+  // 首领（脚本模型带贴图那一套）、余烬投手这类第一次投影的那一帧就是 PC 上的一次同步等编译。
+  // 这里照 getDepthMaterial 的做法把深度材质配好，挂在那个网格上用 compile 发出去编（不等结果），再换回本体材质。
+  // 程序键里和网格有关的（实例化、蒙皮、几何体的属性）用网格本身，和画阴影时一样；绑一个渲染目标，色彩空间 / 色调映射也和画阴影时一样。
+  // 同一种组合只编一次（depthSeen）。只在有并行编译（编译闸开着）时做：没有并行编译时编译是同步的，留到第一次画（devbox 的测试、bench 不变）
+  const SHADOW_SIDE = { [T.FrontSide]: T.BackSide, [T.BackSide]: T.FrontSide, [T.DoubleSide]: T.DoubleSide };
+  const depthSeen = new Set(), depthOwn = new Map(), depthPend = new Set();
+  let depthRT = null;
+  const texSig = (t) => (t ? (t.channel | 0) + (t.isVideoTexture ? 'v' : '') + t.colorSpace : '');
+  // 照 getDepthMaterial 配：自定义深度材质直接改它（阴影 pass 每帧也是这么改的），共用的那种按配置各留一份（也替程序占着位，不被回收）
+  function depthMatFor(o) {
+    const m = o.material;
+    const side = m.shadowSide !== null && m.shadowSide !== undefined ? m.shadowSide : renderer.shadowMap.type === T.VSMShadowMap ? m.side : SHADOW_SIDE[m.side];
+    const alphaTest = m.alphaToCoverage === true ? 0.5 : m.alphaTest;
+    let d = o.customDepthMaterial;
+    if (!d) {
+      const k = [side, texSig(m.map), texSig(m.alphaMap), alphaTest > 0, !!(m.displacementMap && m.displacementScale !== 0), (m.clippingPlanes || []).length].join('|');
+      d = depthOwn.get(k);
+      if (!d) depthOwn.set(k, (d = new T.MeshDepthMaterial()));
+    }
+    d.visible = m.visible;
+    d.wireframe = m.wireframe;
+    d.side = side;
+    d.alphaMap = m.alphaMap;
+    d.alphaTest = alphaTest;
+    d.map = m.map;
+    d.clipShadows = m.clipShadows;
+    d.clippingPlanes = m.clippingPlanes;
+    d.clipIntersection = m.clipIntersection;
+    d.displacementMap = m.displacementMap;
+    d.displacementScale = m.displacementScale;
+    d.displacementBias = m.displacementBias;
+    return d;
+  }
+  function depthSig(o, d) {
+    const g = o.geometry;
+    return [d.type, d.depthPacking | 0, d.defines ? JSON.stringify(d.defines) : '', d.customProgramCacheKey ? d.customProgramCacheKey() : '', d.side, texSig(d.map), texSig(d.alphaMap), d.alphaTest > 0, !!d.alphaHash,
+      !!(d.displacementMap && d.displacementScale !== 0), (d.clippingPlanes || []).length, !!d.wireframe, !!o.isInstancedMesh, !!o.instanceColor, !!o.morphTexture, !!o.isSkinnedMesh, !!o.isBatchedMesh,
+      Object.keys(g.attributes).sort().join(','), Object.keys(g.morphAttributes).sort().join(','), !!g.morphTargetsRelative].join('|');
+  }
+  function warmDepth(roots) {
+    if (!gate.on) return 0;
+    const reps = [];
+    for (const root of roots)
+      root.traverse((o) => {
+        if (!o.isMesh || !o.castShadow || !o.geometry || !o.material || Array.isArray(o.material) || !o.material.visible) return;
+        const d = depthMatFor(o), k = depthSig(o, d);
+        if (depthSeen.has(k)) return;
+        depthSeen.add(k);
+        reps.push([o, d, o.material]);
+      });
+    if (!reps.length) return 0;
+    const rt0 = renderer.getRenderTarget(), fog0 = scene.fog;
+    if (!depthRT) depthRT = new T.WebGLRenderTarget(1, 1); // check-three: ok（故意不用 displayRT：阴影贴图也是普通渲染目标，程序键要和它一样）
+    for (const r of reps) r[0].material = r[1];
+    try {
+      renderer.setRenderTarget(depthRT);
+      // 阴影 pass 调 renderBufferDirect 时 scene 传 null，three 换成一个空场景：没有雾。程序键里有雾的几项（fog / fogExp2），
+      // 带着主场景的雾编出来的是另一个程序（实测：键只差这两项，阴影里照样现链接），所以编的时候把雾拿掉（灯光照常从主场景取）
+      scene.fog = null;
+      renderer.compile({ traverseVisible() {}, traverse(cb) { for (const r of reps) cb(r[0]); } }, camera, scene);
+      gate.depth += reps.length;
+    } catch (e) {
+      /* 编不了就留到第一次画阴影的时候 */
+    } finally {
+      scene.fog = fog0;
+      for (const r of reps) r[0].material = r[2];
+      renderer.setRenderTarget(rt0);
+    }
+    return reps.length;
+  }
+  W.depthWarmInfo = () => ({ seen: [...depthSeen], pend: depthPend.size, own: depthOwn.size }); // 测试 / 探针用
+  // 新建 / 换了模型的实体记下来，下一帧开头一起编（一帧里刷一群怪只遍历一次主场景的灯光）
+  function depthFlush() {
+    if (!depthPend.size) return;
+    const roots = [...depthPend];
+    depthPend.clear();
+    warmDepth(roots);
+  }
   // 一个物体（或一组）的程序都编完了没有：有并行编译时用 isReady() 问（不等），没有时总是 true
   function progsReady(root) {
     let ok = true;
@@ -36860,6 +37656,7 @@
   }
   W.render = function () {
     zoneFrames++;
+    if (gate.on && depthPend.size) depthFlush();
     autoQualityWatch();
     ldFill();
     if (W.pxRender) W.pxRender(); // style-pixel 实验（?px=），见 js/pixel.js
@@ -38280,7 +39077,7 @@
   // =====================================================================
   // 演出（js/ult.js 的 G.cutin）每帧在 W.update 之后调：镜头按给的机位摆、近裁剪面临时降到 0.1（平时 2 米，半身镜头会被切掉）；
   // 补光（角色材质按它的方向勾边）挪到主角身后、换成职业色，当轮廓光；半球光压暗，背景沉下去。W.cutinEnd 全部还原
-  const cut = { on: false, gameP: new T.Vector3(), near: 2, fov: 0, fillC: new T.Color(), fillI: 0, fillP: new T.Vector3(), fillT: new T.Vector3(), hemiI: 0, lampI: 0 };
+  const cut = { on: false, raw: false, gameP: new T.Vector3(), near: 2, fov: 0, fillC: new T.Color(), fillI: 0, fillP: new T.Vector3(), fillT: new T.Vector3(), hemiI: 0, lampI: 0 };
   function cutSave() {
     if (cut.on) return;
     cut.on = true;
@@ -38320,6 +39117,7 @@
   }
   W.cutinCam = function (px, py, pz, lx, ly, lz, fov) {
     cutSave();
+    cut.raw = true; // 特写这一段像素画面按原分辨率画、不量化（见 W.cutinRaw）
     cut.gameP.copy(camera.position); // W.update 这一帧摆好的游戏机位（结束时还原用）
     camera.position.set(px, py, pz);
     camera.lookAt(lx, ly, lz);
@@ -38334,6 +39132,8 @@
   const _ucp = new T.Vector3(), _ucl = new T.Vector3();
   W.cutinBlend = function (px, py, pz, lx, ly, lz, fov, f) {
     cutSave();
+    // 拉回游戏视角：镜头先抬高（头几帧就离开特写），抬到 12% 时换回像素画面，换的那一帧镜头在快速移动，看不出跳变（在拉回的第一帧换，会有一帧像素化的特写）
+    cut.raw = f < 0.12;
     cut.gameP.copy(camera.position);
     const s = f >= 1 ? 1 : f * f * (3 - 2 * f);
     _ucl.copy(cut.gameP).sub(CAM_OFF);
@@ -38370,6 +39170,7 @@
   W.cutinEnd = function () {
     if (!cut.on) return;
     cut.on = false;
+    cut.raw = false;
     for (const g of cutHid) g.visible = true;
     cutHid.length = 0;
     camera.near = cut.near;
@@ -38386,6 +39187,9 @@
     fxLight.intensity = 0;
   };
   W.cutinOn = () => cut.on;
+  // hero-closeup：演出的特写镜头这一段（W.cutinCam 起，到拉回游戏视角 W.cutinBlend 为止）。像素画面（js/pixel.js）这一段按画布原分辨率画、
+  // 不套调色板 / 抖动：近景下 360 行 + 调色板把主角的衣服、脸量化成一块块迷彩色。着色器还是同一套，不多编程序
+  W.cutinRaw = () => cut.raw;
   // 演出时主角的动作按真实时间推进（模拟冻住，updatePlayer 不跑）
   W.cutinPose = function (ent, raw) {
     if (ent) W.animEnt(ent, raw, false, 0);
@@ -38490,6 +39294,196 @@
     if (!PF.vShape) return;
     b1Tongues(x, z, 0.5, Math.min(5, n) >> (qualId === 'low' ? 1 : 0), 0.3, 0.3, 0.4, ULT_A, ULT_B);
   };
+
+  // ----- 千影猎杀（hunter-kit）的特效：每个函数各管一件，换成 vfx4 的画法时逐个替换 -----
+  // 配色：职业色（夜猎苔绿）亮边 + 墨绿暗面；近白只给每一刀落下那一颗 ≤ 0.35 米、60 毫秒的芯。全部画进形状批 / 现成的刀光池，低画质件数减半，随机数一律 vr
+  const HU_A = 0x9ef08a, HU_B = 0x1e3a22, HU_C = 0x7ed67a;
+  // 起手：脚下一圈往里收的细环 + 每个目标脚下一圈细的锁定环（最多 8 个，一群里只画边）
+  W.huntUltStart = function (u) {
+    if (!PF.vShape) return;
+    const x = G.player.x, z = G.player.z;
+    W.thinRing(x, z, 1.1, HU_A, HU_B, 0.35, qualId === 'low' ? 16 : 24); // 起手：脚下一圈细的职业色边（只画边，不铺亮面）
+    for (const e of u.list) W.thinRing(e.x, e.z, (e.r || 0.6) + 0.45, HU_A, HU_B, 0.5, qualId === 'low' ? 12 : 20);
+  };
+  // 一闪：一道贴地的残影线（亮头暗尾）+ 原地散开的几片暗影
+  W.huntHop = function (x0, z0, x1, z1, k, n) {
+    if (Math.hypot(x1 - x0, z1 - z0) > 0.3) W.dashFx(x0, z0, x1, z1, HU_C);
+    if (!PF.vShape) return;
+    const lo = qualId === 'low';
+    vsBrush(VSH.chip, 3, 0, 0x2c4a30, 0x0c140e, 0, 0.6, 0.3);
+    for (let i = 0, m = lo ? 2 : 4; i < m; i++) {
+      const a = vr(0, TAU), v = vr(0.6, 1.4);
+      vsEmit(x0 + Math.sin(a) * 0.3, vr(0.5, 1.3), z0 + Math.cos(a) * 0.3, Math.sin(a) * v, vr(0.2, 0.8), Math.cos(a) * v, vr(0.3, 0.45), vr(0.06, 0.1), undefined, vr(0, TAU), vr(-6, 6), 0, 2);
+    }
+  };
+  // 一刀：从主角这边斜劈过去的刀光（左右换手）+ 一颗短命的小亮芯；带猎印多挨的那一刀交叉成 X
+  W.huntCut = function (x, z, h, r, a, k, extra) {
+    const P = G.player, y = Math.min(1.6, h * 0.5);
+    W.slash(P.x, P.z, a, Math.hypot(x - P.x, z - P.z) + r + 0.6, 120, HU_A, { dir: k % 2 ? 1 : -1, dur: 0.16, y, inner: 0.7, tilt: k % 2 ? 0.5 : -0.5 });
+    if (extra) W.slash(P.x, P.z, a, Math.hypot(x - P.x, z - P.z) + r + 0.6, 120, HU_C, { dir: k % 2 ? -1 : 1, dur: 0.2, y: y + 0.1, inner: 0.7, tilt: k % 2 ? -0.6 : 0.6 });
+    if (!PF.vShape) return;
+    vsBrush(VSH.ring, 0, 0, 0xf0fff0, HU_A, 0.9, 0, 0.3);
+    vsEmit(x - Math.sin(a) * r * 0.6, y, z - Math.cos(a) * r * 0.6, 0, 0, 0, 0.06, 0.35);
+    vsBrush(VSH.chip, 3, 0, HU_A, HU_B, 0.1, 0.4, 0.4);
+    for (let i = 0, m = qualId === 'low' ? 2 : 4; i < m; i++) {
+      const b = a + vr(-0.9, 0.9), v = vr(2, 3.5);
+      vsEmit(x, y, z, Math.sin(b) * v, vr(0.5, 2), Math.cos(b) * v, vr(0.25, 0.4), vr(0.04, 0.07), undefined, vr(0, TAU), vr(-10, 10), 12);
+    }
+  };
+  // 收势：落点一圈往外推的细环 + 一盏短的职业色闪光
+  W.huntUltEnd = function (x, z, n) {
+    flashLight(x, 1.0, z, HU_C, 1.6);
+    if (!PF.vShape) {
+      W.ring(x, z, 2.4, HU_C, 0.3);
+      return;
+    }
+    W.thinRing(x, z, 2.6, HU_A, HU_B, 0.45, qualId === 'low' ? 28 : 44);
+  };
+  // 猎印：敌人脚下一圈细的职业色环 + 头顶一颗小菱形，慢慢转、上下浮；刚打上 / 跳过来时一跳。
+  // 所有带印的敌人共用两个实例网格（最多 HMK_N 个），没有带印的敌人时整个藏起来：0 个 draw
+  const HMK_N = 32, hmkEnts = [];
+  let hmkRing = null, hmkDia = null;
+  const _hm4 = new T.Matrix4(), _hmq = new T.Quaternion(), _hmp = new T.Vector3(), _hms = new T.Vector3(), _hmy = new T.Vector3(0, 1, 0);
+  function hmkInit() {
+    if (hmkRing) return;
+    const rg = new T.RingGeometry(0.9, 1, 40, 1);
+    rg.rotateX(-Math.PI / 2);
+    const rm = new T.MeshBasicMaterial({ color: lin(HU_C), toneMapped: false, fog: false, transparent: true, opacity: 0.8, depthWrite: false });
+    hmkRing = new T.InstancedMesh(rg, rm, HMK_N);
+    const dm = new T.MeshBasicMaterial({ color: lin(HU_A), toneMapped: false, fog: false });
+    hmkDia = new T.InstancedMesh(gOct(0.1), dm, HMK_N);
+    for (const m of [hmkRing, hmkDia]) {
+      m.count = 0;
+      m.frustumCulled = false;
+      m.visible = false;
+      m.renderOrder = 2;
+      scene.add(m);
+    }
+  }
+  W.huntMark = function (e, on) {
+    if (!e || !e.ent) return;
+    const i = hmkEnts.findIndex((q) => q.e === e);
+    if (!on) {
+      if (i >= 0) hmkEnts.splice(i, 1);
+      return;
+    }
+    hmkInit();
+    if (i >= 0) hmkEnts[i].pop = 0.25;
+    else if (hmkEnts.length < HMK_N) hmkEnts.push({ e, t: 0, pop: 0.25 });
+  };
+  // 印从倒下的敌人跳到下一个：一串职业色的小光点沿弧线飞过去
+  W.huntMarkJump = function (x0, z0, x1, z1, h) {
+    if (!PF.vShape) return;
+    const n = qualId === 'low' ? 3 : 6, y1 = Math.min(2.4, (h || 2) * 0.9);
+    vsBrush(VSH.ring, 0, 0, 0xd8ffd0, HU_C, 0.4, 0, 0.3);
+    for (let i = 0; i < n; i++) {
+      const f = (i + 0.5) / n;
+      vsEmit(x0 + (x1 - x0) * f, 1.2 + Math.sin(Math.PI * f) * 0.8 + (y1 - 1.2) * f, z0 + (z1 - z0) * f, 0, 0, 0, 0.18 + f * 0.2, 0.12);
+    }
+  };
+  W.huntMarkCount = () => hmkEnts.length;
+  // 索命印（hunter-kit）：脚下三段断开的环 + 头顶一枚朝下的钉，淡金绿（和猎印的苔绿分开）。同一时间只有 1 个：两个网格，不带印时藏起来
+  const DM_C = 0xd6f08a, DM_B = 0x3a4a14;
+  let dmRing = null, dmNail = null, dmE = null, dmT = 0, dmPop = 0;
+  function dmInit() {
+    if (dmRing) return;
+    const pos = [];
+    for (let k = 0; k < 3; k++) {
+      const g = new T.RingGeometry(0.88, 1, 12, 1, (k / 3) * TAU + 0.2, TAU / 3 - 0.4).toNonIndexed();
+      const a = g.attributes.position.array;
+      for (let i = 0; i < a.length; i += 3) pos.push(a[i], a[i + 2] * 0, -a[i + 1]); // 平放到地上
+      g.dispose();
+    }
+    const rg = new T.BufferGeometry();
+    rg.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+    dmRing = new T.Mesh(rg, new T.MeshBasicMaterial({ color: lin(DM_C), toneMapped: false, fog: false, transparent: true, opacity: 0.85, depthWrite: false, side: T.DoubleSide }));
+    dmNail = new T.Mesh(gOct(0.1), new T.MeshBasicMaterial({ color: lin(DM_C), toneMapped: false, fog: false }));
+    for (const m of [dmRing, dmNail]) {
+      m.visible = false;
+      m.renderOrder = 2;
+      m.frustumCulled = false;
+      scene.add(m);
+    }
+  }
+  W.dmark = function (e, on) {
+    if (!on) {
+      if (dmE === e) dmE = null;
+      return;
+    }
+    dmInit();
+    dmE = e;
+    dmT = 0;
+    dmPop = 0.3;
+  };
+  function updateDmark(raw) {
+    if (!dmRing) return;
+    const e = dmE, ent = e && e.ent;
+    if (!e || e.dead || !ent || ent.removed || ent.dying || !(e.dMark > 0)) {
+      dmE = null;
+      dmRing.visible = dmNail.visible = false;
+      return;
+    }
+    dmT += raw;
+    if (dmPop > 0) dmPop = Math.max(0, dmPop - raw);
+    const g = ent.group.position, hh = ent.rig ? ent.rig.height * ent.k * ent.group.scale.y : e.height || 2;
+    const R = ((e.r || 0.6) + 0.45) * (1 + dmPop * 1.5);
+    dmRing.position.set(g.x, g.y + 0.07, g.z);
+    dmRing.scale.set(R, 1, R);
+    dmRing.rotation.y = -dmT * 0.6;
+    const k = 1 + dmPop * 2;
+    dmNail.position.set(g.x, g.y + hh + 0.55 + Math.sin(dmT * 2.5) * 0.05, g.z);
+    dmNail.scale.set(0.9 * k, 3.2 * k, 0.9 * k);
+    dmNail.rotation.y = dmT * 1.5;
+    dmRing.visible = dmNail.visible = true;
+  }
+  // 射出索命钉：一道细的直线（亮头暗尾）+ 落点一颗短命的小芯
+  W.dmarkCast = function (x0, z0, x1, z1, h) {
+    if (!PF.vShape) {
+      W.bolt([{ x: x0, z: z0 }, { x: x1, z: z1 }], DM_C, true);
+      return;
+    }
+    const y1 = Math.min(1.6, (h || 2) * 0.55);
+    vsBrush(VSH.bar, 5, 3, DM_C, DM_B, 0.2, 0.3, 0.2);
+    vsEmit(x0, 1.2, z0, x1 - x0, y1 - 1.2, z1 - z0, 0.18, 0.05);
+    vsBrush(VSH.ring, 0, 0, 0xf4ffd8, DM_C, 0.7, 0, 0.3);
+    vsEmit(x1, y1, z1, 0, 0, 0, 0.08, 0.3);
+  };
+  // 连索：印跳走时原地炸开——一圈往外推的细环，只画边
+  W.dmarkBurst = function (x, z, R) {
+    if (!PF.vShape) {
+      W.ring(x, z, R, DM_C, 0.25);
+      return;
+    }
+    W.thinRing(x, z, R, DM_C, DM_B, 0.35, qualId === 'low' ? 20 : 32);
+  };
+  function updateHuntMarks(raw) {
+    if (!hmkRing) return;
+    let n = 0;
+    for (let i = hmkEnts.length - 1; i >= 0; i--) {
+      const q = hmkEnts[i], e = q.e, ent = e.ent;
+      if (e.dead || !ent || ent.removed || ent.dying || !(e.hMark > 0)) {
+        hmkEnts.splice(i, 1);
+        continue;
+      }
+      q.t += raw;
+      if (q.pop > 0) q.pop = Math.max(0, q.pop - raw);
+      const g = ent.group.position, hh = ent.rig ? ent.rig.height * ent.k * ent.group.scale.y : e.height || 2;
+      const R = ((e.r || 0.6) + 0.3) * (1 + q.pop * 1.2);
+      _hmq.setFromAxisAngle(_hmy, q.t * 0.8);
+      _hmp.set(g.x, g.y + 0.06, g.z);
+      _hms.set(R, 1, R);
+      hmkRing.setMatrixAt(n, _hm4.compose(_hmp, _hmq, _hms));
+      _hmq.setFromAxisAngle(_hmy, q.t * 2.4);
+      _hmp.set(g.x, g.y + hh + 0.35 + Math.sin(q.t * 3) * 0.06, g.z);
+      const k = 1 + q.pop * 2;
+      _hms.set(k, 1.8 * k, k);
+      hmkDia.setMatrixAt(n, _hm4.compose(_hmp, _hmq, _hms));
+      n++;
+    }
+    hmkRing.count = hmkDia.count = n;
+    hmkRing.visible = hmkDia.visible = n > 0;
+    if (n) hmkRing.instanceMatrix.needsUpdate = hmkDia.instanceMatrix.needsUpdate = true;
+  }
   // 命中特效的「一群只放一处」（class-d2b2）：心火期间 / 燎原横扫之后，CAL_T 秒内、CAL_R 米内已经放过一处全套的，
   // 其余命中静音（随机数照取：spawnP / tChunk / 地上的星形印子都按 fxMute 照取不画），只冒一颗暗芯火星。game.js 每帧开关
   let impactCalm = 0;

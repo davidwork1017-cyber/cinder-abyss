@@ -4,6 +4,7 @@
 // 管线：场景 → 低分辨率目标（最近邻、不抗锯齿、带深度）→ 低分辨率处理一道（描边 / 调色 / 暗角 / 调色板 + 有序抖动）
 //      → 放大到画布（锐利放大：像素内部是平的，像素之间只过渡 1 个屏幕像素）。HUD 和血条叠加层仍是原生分辨率。
 // 镜头：游戏镜头只平移、不转，所以把镜头位置吸附到低分辨率像素的网格上，静止的东西在焦平面上不会游动。
+//      平滑像素镜头（px-stable）：吸附剩下的不到一格在放大时按屏幕像素平移回去，画面平滑地滑、纹素不重新栅格化；抖动格跟着吸附后的格号走，贴着地面。
 //
 // 网址参数（都可选）：
 //   px=a|b|c|d|1      预设（1 = a）
@@ -13,7 +14,7 @@
 //   pxol=0|1|2        描边：0 无、1 角色 / 敌人、2 角色 + 场景深度边
 //   pxdark=0|1        暗色地牢光照（压暗环境、火盆点光、主角周围的光）
 //   pxfog=0..1        视野暗角（以主角为中心）
-//   pxcon=对比度 pxsat=饱和度 pxsnap=0|1（镜头吸附）
+//   pxcon=对比度 pxsat=饱和度 pxsnap=0|1（镜头吸附） pxsmooth=0|1（平滑像素镜头：吸附剩下的零头在放大时平移回去，触屏不开）
 //   pxtel=0|1         敌方预警圈另画一层、不进调色板（边保持清楚、填充保持半透明）
 //   pxstep=0|12       角色动画按每秒几帧取样（只改画面：画的时候换成上一个取样点的骨骼，模拟照常）
 //   pxdir=0|8|16      角色朝向量化成几个方向（只在画的时候改 group.rotation.y，画完恢复）
@@ -29,17 +30,18 @@
     b: { h: 320, pal: 1, dith: 0.6, ol: 1, dark: 1, fog: 0.75, con: 1.05, sat: 1.0, tel: 1, step: 0, dir: 0 },
     // C：低分辨率 + 描边、高对比（暗，不量化）
     c: { h: 400, pal: 0, dith: 0, ol: 2, dark: 1, fog: 0.55, con: 1.18, sat: 1.1, tel: 1, step: 0, dir: 0 },
+    // 抖动 0.15（px-stable，原来 0.3）：透视镜头下只有焦平面贴着像素网格，更近 / 更远的地面每帧相对网格漂零点几格，抖动越强颜色来回跳得越多；0.15 渐变照样是抖动过渡，走动闪烁少四成
     // D：折中（?proto=1 用这一套）：360 高、调色板（轻抖动）、角色描边 + 场景深度边、暗色光照、视野暗角、预警圈不量化、动画 12 帧 / 秒、朝向 8 方向
-    d: { h: 360, pal: 1, dith: 0.3, ol: 2, dark: 1, fog: 0.65, con: 1.1, sat: 1.05, tel: 1, step: 12, dir: 8 },
+    d: { h: 360, pal: 1, dith: 0.15, ol: 2, dark: 1, fog: 0.65, con: 1.1, sat: 1.05, tel: 1, step: 12, dir: 8 },
   };
   let pid = (qs.get('px') || 'd').toLowerCase(); // 网址没给 px= 时（?proto=1、设置里的「像素画面」）用 d；px=1 = a
   if (!PRESET[pid]) pid = 'a';
-  const cfg = Object.assign({ id: pid, snap: 1 }, PRESET[pid]);
+  const cfg = Object.assign({ id: pid, snap: 1, smooth: 1 }, PRESET[pid]);
   const num = (k, key) => {
     if (qs.has(k) && qs.get(k) !== '' && isFinite(+qs.get(k))) cfg[key] = +qs.get(k);
   };
   num('pxh', 'h'); num('pxpal', 'pal'); num('pxdith', 'dith'); num('pxol', 'ol'); num('pxdark', 'dark');
-  num('pxfog', 'fog'); num('pxcon', 'con'); num('pxsat', 'sat'); num('pxsnap', 'snap');
+  num('pxfog', 'fog'); num('pxcon', 'con'); num('pxsat', 'sat'); num('pxsnap', 'snap'); num('pxsmooth', 'smooth');
   num('pxtel', 'tel'); num('pxstep', 'step'); num('pxdir', 'dir'); num('pxtorch', 'torch');
 
   // ----- 色板：自己定的 48 色暗色地牢色板（冷紫灰的石头、暖褐的土、火 / 余烬、敌对的血红、冷色魔法、毒绿 / 青、奥术紫、腐肉粉、皮肤、黄绿） -----
@@ -88,11 +90,11 @@
     uniforms: {
       tCol: { value: null }, tAll: { value: null }, uTel: { value: 0 }, tDep: { value: null }, uSrc: { value: new T.Vector2(1, 1) },
       uNear: { value: 2 }, uFar: { value: 240 }, uOl: { value: 0 }, tLut: { value: palLut() }, uPalOn: { value: 0 }, uDith: { value: 0 },
-      uCon: { value: 1 }, uSat: { value: 1 }, uFog: { value: 0 }, uHero: { value: new T.Vector2(0.5, 0.5) }, uAsp: { value: 1.6 },
+      uCon: { value: 1 }, uSat: { value: 1 }, uFog: { value: 0 }, uHero: { value: new T.Vector2(0.5, 0.5) }, uAsp: { value: 1.6 }, uDOff: { value: new T.Vector2(0, 0) },
     },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
     fragmentShader: [
-      'uniform sampler2D tCol, tAll, tDep, tLut; uniform vec2 uSrc, uHero; uniform float uNear, uFar, uOl, uPalOn, uDith, uCon, uSat, uFog, uAsp, uTel;',
+      'uniform sampler2D tCol, tAll, tDep, tLut; uniform vec2 uSrc, uHero, uDOff; uniform float uNear, uFar, uOl, uPalOn, uDith, uCon, uSat, uFog, uAsp, uTel;',
       'varying vec2 vUv;',
       'float lin(float d){ return uNear * uFar / (uFar - d * (uFar - uNear)); }',
       // 4×4 Bayer（位交错公式）：0..1
@@ -129,7 +131,7 @@
       '  c = mix(c, vec3(0.03, 0.02, 0.045), edgeC);',
       '  c = clamp(c, 0.0, 1.0);',
       '  if (uPalOn > 0.5) {',
-      '    c += (bayer(gl_FragCoord.xy) - 0.5) * uDith * 0.14;',
+      '    c += (bayer(gl_FragCoord.xy + uDOff) - 0.5) * uDith * 0.14;', // 抖动格跟着吸附后的镜头走（uDOff = 镜头在像素网格上的整数格号 mod 4）：走动时抖动贴着地面，不在屏幕上游
       // 查表：32 级 × 32 级 × 32 级，每格存最近的色板颜色（palLut）；蓝通道是第几块，红通道是块里的横坐标，绿通道是纵坐标
       '    vec3 q = floor(clamp(c, 0.0, 1.0) * 31.0 + 0.5);',
       '    c = texture2D(tLut, vec2((q.b * 32.0 + q.r + 0.5) / 1024.0, (q.g + 0.5) / 32.0)).rgb;',
@@ -142,14 +144,18 @@
     depthTest: false, depthWrite: false,
   });
   // ----- 放大到画布：锐利放大（像素内部取同一个纹素，边界上过渡 1 个屏幕像素，非整数倍也不会一列宽一列窄） -----
+  // 平滑像素镜头：低分辨率目标四周多画 MARGIN 格，镜头吸附到像素网格后剩下的不到一格（uOrg 的小数部分）在这里按屏幕像素平移回去：
+  // 纹素贴着世界不动（不再每帧重新栅格化成不同的锯齿），画面照样平滑地滑
+  //   t = 画布像素 × uScl + uOrg：画布像素 → 低分辨率目标的纹素坐标（uScl = 每个画布像素几格，uOrg = 画布左下角在目标里的位置）
   const upMat = new T.ShaderMaterial({
-    uniforms: { tSrc: { value: null }, uSrc: { value: new T.Vector2(1, 1) }, uDst: { value: new T.Vector2(1, 1) } },
+    uniforms: { tSrc: { value: null }, uSrc: { value: new T.Vector2(1, 1) }, uScl: { value: new T.Vector2(1, 1) }, uOrg: { value: new T.Vector2(0, 0) } },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
     fragmentShader: [
-      'uniform sampler2D tSrc; uniform vec2 uSrc, uDst; varying vec2 vUv;',
+      'uniform sampler2D tSrc; uniform vec2 uSrc, uScl, uOrg;',
       'void main(){',
-      '  vec2 t = vUv * uSrc; vec2 c = floor(t) + 0.5; vec2 d = clamp((t - c) * (uDst / uSrc), -0.5, 0.5);',
-      '  gl_FragColor = vec4(texture2D(tSrc, (c + d) / uSrc).rgb, 1.0);',
+      // b = 最近的纹素边界；离边界不到半个画布像素的才在两格之间插值，其余取纹素中心（像素内部是平的）
+      '  vec2 t = gl_FragCoord.xy * uScl + uOrg; vec2 b = floor(t + 0.5); vec2 d = clamp((t - b) / uScl, -0.5, 0.5);',
+      '  gl_FragColor = vec4(texture2D(tSrc, (b + d) / uSrc).rgb, 1.0);',
       '}',
     ].join('\n'),
     depthTest: false, depthWrite: false,
@@ -174,22 +180,53 @@
     return h;
   };
 
-  let rtA = null, rtB = null, rtS = null, rw = 0, rh = 0;
+  let rtA = null, rtB = null, rtS = null, rw = 0, rh = 0, lw0 = 1, lh0 = 1;
+  const MARGIN = 2; // 平滑镜头：目标四周多画几格（吸附后的镜头最多差半格，放大时平移回去，边上不露空）
   // 低分辨率目标 = 画布的绘图缓冲（pxCanvas 把画布的像素比设成 设备像素比 / m）：浏览器按整数倍 m 用最近邻（CSS image-rendering: pixelated）放大到屏幕，
   // 画布本身不放大，不额外占内存（原来放大到 2 倍目标，手机上多占几十 MB）
   const _bs = new T.Vector2();
-  function targets() {
+  // 一套目标：画场景的 A（带深度）、低分辨率处理的输出 B、A 的原样拷贝 S
+  function mkSet(w, h) {
+    const A = W._px.displayRT(new T.WebGLRenderTarget(w, h, { minFilter: T.NearestFilter, magFilter: T.NearestFilter, format: T.RGBAFormat, type: T.UnsignedByteType }));
+    A.depthTexture = new T.DepthTexture(w, h);
+    const B = new T.WebGLRenderTarget(w, h, { minFilter: T.LinearFilter, magFilter: T.LinearFilter, format: T.RGBAFormat, type: T.UnsignedByteType, depthBuffer: false }); // check-three: ok（低分辨率处理的输出：着色器写的已经是显示空间，只给放大那一步读，不画场景）
+    const S = new T.WebGLRenderTarget(w, h, { minFilter: T.NearestFilter, magFilter: T.NearestFilter, format: T.RGBAFormat, type: T.UnsignedByteType, depthBuffer: false }); // check-three: ok（rtA 的原样拷贝，不画场景）
+    S.texture.internalFormat = 'RGBA8';
+    return { A, B, S, w, h };
+  }
+  const freeSet = (o) => (o.A.dispose(), o.B.dispose(), o.S.dispose());
+  // lo：平时的低分辨率目标；hi：角色技演出特写那一段（W.cutinRaw，hero-closeup）按画布原分辨率画的一套，演出开始时建、特写一结束就释放
+  let lo = null, hi = null;
+  function useSet(o) {
+    rtA = o.A;
+    rtB = o.B;
+    rtS = o.S;
+    rw = o.w;
+    rh = o.h;
+  }
+  function targets(raw) {
     const sz = W.renderer.getDrawingBufferSize(_bs);
-    const h = Math.max(1, Math.round(sz.y)), w = Math.max(1, Math.round(sz.x));
-    if (rtA && w === rw && h === rh) return;
-    if (rtA) (rtA.dispose(), rtB.dispose(), rtS.dispose());
-    rw = w;
-    rh = h;
-    rtA = W._px.displayRT(new T.WebGLRenderTarget(w, h, { minFilter: T.NearestFilter, magFilter: T.NearestFilter, format: T.RGBAFormat, type: T.UnsignedByteType }));
-    rtA.depthTexture = new T.DepthTexture(w, h);
-    rtB = new T.WebGLRenderTarget(w, h, { minFilter: T.LinearFilter, magFilter: T.LinearFilter, format: T.RGBAFormat, type: T.UnsignedByteType, depthBuffer: false }); // check-three: ok（低分辨率处理的输出：着色器写的已经是显示空间，只给放大那一步读，不画场景）
-    rtS = new T.WebGLRenderTarget(w, h, { minFilter: T.NearestFilter, magFilter: T.NearestFilter, format: T.RGBAFormat, type: T.UnsignedByteType, depthBuffer: false }); // check-three: ok（rtA 的原样拷贝，不画场景）
-    rtS.texture.internalFormat = 'RGBA8';
+    if (raw) {
+      lw0 = Math.max(1, sz.x);
+      lh0 = Math.max(1, sz.y);
+      const w = Math.ceil(lw0 - 1e-6), h = Math.ceil(lh0 - 1e-6);
+      if (!hi || hi.w !== w || hi.h !== h) {
+        if (hi) freeSet(hi);
+        hi = mkSet(w, h);
+      }
+      return useSet(hi);
+    }
+    if (hi) (freeSet(hi), (hi = null));
+    // 名义上的低分辨率画面 = 画布 ÷ pxK（可以不是整数）；目标再加四周 MARGIN 格（pxK = 1 时画布本身就是像素画，不加）
+    lw0 = Math.max(1, sz.x / pxK);
+    lh0 = Math.max(1, sz.y / pxK);
+    const mg = pxK > 1 ? MARGIN : 0;
+    const h = Math.ceil(lh0 - 1e-6) + 2 * mg, w = Math.ceil(lw0 - 1e-6) + 2 * mg;
+    if (!lo || lo.w !== w || lo.h !== h) {
+      if (lo) freeSet(lo);
+      lo = mkSet(w, h);
+    }
+    useSet(lo);
   }
 
   // ----- 暗色地牢光照：火盆点光（固定 4 盏，换区不重编着色器）、主角的暖光、压暗的环境 / 主光 / 雾 -----
@@ -280,7 +317,16 @@
   }
   // 画布的像素比：设备像素的行数 ÷ 整数 m（m 取最接近 cfg.h 行的那个），画布就是像素画本身，浏览器整数倍最近邻放大，像素是整齐的方块。
   // 1280×720 桌面：640×360、放大 2 倍；iPhone 横屏 874×402 @3x：874×402、放大 3 倍。像素画面关掉时（G.px.enable(false)）由 W.resize 换回游戏自己的像素比
-  let pxM = 1;
+  let pxM = 1, pxK = 1;
+  // 平滑像素镜头要在画布上做不到一格的平移，画布按设备像素画（pxK = pxM：每格 pxM × pxM 个设备像素，由放大那一步画出方块）。
+  // 触屏（手机，内存紧）还是让画布就是像素画本身（pxK = 1），镜头照旧整格吸附
+  const coarse = (() => {
+    try {
+      return !!(window.matchMedia && matchMedia('(pointer: coarse)').matches) && !(window.matchMedia && matchMedia('(any-pointer: fine)').matches);
+    } catch (e) {
+      return false;
+    }
+  })();
   function pxCanvas() {
     const R = W.renderer;
     if (!R || !W._px) return;
@@ -291,7 +337,8 @@
     }
     const v = W._px.view(), dpr = window.devicePixelRatio || 1;
     pxM = Math.max(1, Math.round((v.vh * dpr) / Math.max(90, cfg.h)));
-    const want = dpr / pxM;
+    pxK = cfg.smooth && !coarse ? pxM : 1;
+    const want = (dpr / pxM) * pxK;
     if (Math.abs(R.getPixelRatio() - want) > 1e-4) R.setPixelRatio(want);
     if (cv.style.imageRendering !== 'pixelated') {
       cv.style.imageRendering = 'pixelated';
@@ -304,10 +351,14 @@
     pxCanvas();
     return r;
   };
+  const RAW = { pal: 0, dith: 0, ol: 1, fog: 0, step: 0, dir: 0, snap: 0 }, rawCfg = {};
   function pxRender() {
     const R = W.renderer, S = W.scene, cam = W.camera, H = W._px, v = H.view();
     pxCanvas();
-    targets();
+    // 角色技演出的特写（hero-closeup）：原分辨率、不量化、不抖动、不描场景边、不压暗角，动画和朝向不按像素画步进，镜头不吸附；调色、暗色光照照旧
+    const raw = !!(W.cutinRaw && W.cutinRaw());
+    const c = raw ? Object.assign(rawCfg, cfg, RAW) : cfg;
+    targets(raw);
     const now = performance.now(), dt = lastT ? Math.min(0.1, (now - lastT) / 1000) : 0.016;
     lastT = now;
     // 画面时钟：模拟在走就跟模拟时间（逐帧截图可复现）；模拟停了半秒以上（菜单、暂停）才跟真实时间，同一步里多画几次不算时间
@@ -319,7 +370,7 @@
     // 存一份会改的值，画完恢复
     const s0 = { hemi: H.hemi.intensity, sun: H.sun.intensity, fill: H.fill.intensity, li: H.lamp.intensity, ld: H.lamp.distance, exp: R.toneMappingExposure, fog: S.fog.color.getHex(), bg: S.background.getHex(), ps: H.pScale.value, ao: H.aoMark.value };
     const p0 = cam.position.clone();
-    const dark = cfg.dark > 0;
+    const dark = c.dark > 0;
     if (dark) {
       H.hemi.intensity *= DARK.hemi;
       H.sun.intensity *= DARK.sun;
@@ -337,37 +388,49 @@
     const Fx = H.fires(), glow = Fx && Fx.glow && Fx.glow.material, g0 = glow ? glow.opacity : 0;
     if (glow && dark) glow.opacity = Math.min(1, g0 * GLOW_K);
     // 粒子按世界单位换算像素：换成低分辨率目标的高
-    H.pScale.value = s0.ps * (rh / Math.max(1, v.vh * v.glDpr));
+    H.pScale.value = s0.ps * (lh0 / Math.max(1, v.vh * v.glDpr));
     H.aoMark.value = 1; // 角色像素在 alpha 里记 0（描边用）
     // 实体（角色 / 敌人）和敌方预警圈
     ents.length = teles.length = 0;
     for (const o of S.children) {
       const ud = o.userData;
       if (ud.pxEnt && !ud.pxEnt.removed) ents.push(ud.pxEnt);
-      else if (ud.pxTele && o.visible && cfg.tel) teles.push(o);
+      else if (ud.pxTele && o.visible && c.tel) teles.push(o);
     }
-    const key = cfg.step > 0 ? Math.floor(vt * cfg.step) : 0;
-    const dq = cfg.dir > 0 ? (Math.PI * 2) / cfg.dir : 0;
+    const key = c.step > 0 ? Math.floor(vt * c.step) : 0;
+    const dq = c.dir > 0 ? (Math.PI * 2) / c.dir : 0;
     for (const e of ents) {
-      if (cfg.step > 0 && !e.dying) holdEnt(e, key);
+      if (c.step > 0 && !e.dying) holdEnt(e, key);
       if (dq) {
         e._pxR = e.group.rotation.y;
         e.group.rotation.y = Math.round(e._pxR / dq) * dq;
       }
     }
     for (const m of teles) S.remove(m);
-    // 镜头吸附到低分辨率像素网格（焦平面上 1 像素多少米）
-    if (cfg.snap) {
+    // 镜头吸附到低分辨率像素网格（焦平面上 1 像素多少米）。ea / eb：真实镜头比吸附后的偏了几格（-0.5..0.5），平滑镜头在放大时平移回去；
+    // ia / ib：吸附后在网格上的整数格号，抖动格跟着它走
+    let ea = 0, eb = 0, ia = 0, ib = 0;
+    const pm = cam.projectionMatrix, e0 = pm.elements[0], e5 = pm.elements[5], e8 = pm.elements[8], e9 = pm.elements[9];
+    if (c.snap) {
       cam.updateMatrixWorld();
       _r.set(1, 0, 0).applyQuaternion(cam.quaternion);
       _u.set(0, 1, 0).applyQuaternion(cam.quaternion);
       const P = G.player;
       const D = _p.set(P.x, 1, P.z).sub(cam.position).dot(_v.set(0, 0, -1).applyQuaternion(cam.quaternion));
-      const m = (2 * D * Math.tan((cam.fov * Math.PI) / 360)) / rh;
+      const m = (2 * D) / e5 / lh0;
       const a = cam.position.dot(_r), b = cam.position.dot(_u);
-      cam.position.addScaledVector(_r, Math.round(a / m) * m - a).addScaledVector(_u, Math.round(b / m) * m - b);
+      ia = Math.round(a / m);
+      ib = Math.round(b / m);
+      if (pxK > 1) (ea = a / m - ia), (eb = b / m - ib);
+      cam.position.addScaledVector(_r, ia * m - a).addScaledVector(_u, ib * m - b);
       cam.updateMatrixWorld();
     }
+    // 目标比名义画面四周多 MARGIN 格：视锥按同样的比例放大（每格的大小不变）
+    pm.elements[0] = e0 * (lw0 / rw);
+    pm.elements[5] = e5 * (lh0 / rh);
+    pm.elements[8] = e8 * (lw0 / rw);
+    pm.elements[9] = e9 * (lh0 / rh);
+    cam.projectionMatrixInverse.copy(pm).invert();
     // 主角在画面里的位置（视野暗角的中心）
     _p.set(G.player.x, 1, G.player.z).project(cam);
     R.setRenderTarget(rtA);
@@ -394,11 +457,16 @@
     }
     // 恢复
     for (const e of ents) {
-      if (cfg.step > 0) unholdEnt(e);
+      if (c.step > 0) unholdEnt(e);
       if (dq) e.group.rotation.y = e._pxR;
     }
     cam.position.copy(p0);
     cam.updateMatrixWorld();
+    pm.elements[0] = e0;
+    pm.elements[5] = e5;
+    pm.elements[8] = e8;
+    pm.elements[9] = e9;
+    cam.projectionMatrixInverse.copy(pm).invert();
     H.hemi.intensity = s0.hemi;
     H.sun.intensity = s0.sun;
     H.fill.intensity = s0.fill;
@@ -420,23 +488,25 @@
     u.uSrc.value.set(rw, rh);
     u.uNear.value = cam.near;
     u.uFar.value = cam.far;
-    u.uOl.value = cfg.ol;
-    u.uPalOn.value = cfg.pal;
-    u.uDith.value = cfg.dith;
-    u.uCon.value = cfg.con;
-    u.uSat.value = cfg.sat;
-    u.uFog.value = cfg.fog;
+    u.uOl.value = c.ol;
+    u.uPalOn.value = c.pal;
+    u.uDith.value = c.dith;
+    u.uCon.value = c.con;
+    u.uSat.value = c.sat;
+    u.uFog.value = c.fog;
     u.uHero.value.set(_p.x * 0.5 + 0.5, _p.y * 0.5 + 0.5);
     u.uAsp.value = rw / rh;
+    u.uDOff.value.set(((ia % 4) + 4) % 4, ((ib % 4) + 4) % 4);
     quad.material = procMat;
     R.setRenderTarget(rtB);
     R.render(qScene, qCam);
     // 放大到画布
     R.setRenderTarget(null);
-    const sz = R.getDrawingBufferSize(_v2);
-    upMat.uniforms.tSrc.value = rtB.texture;
-    upMat.uniforms.uSrc.value.set(rw, rh);
-    upMat.uniforms.uDst.value.set(sz.x, sz.y);
+    const sz = R.getDrawingBufferSize(_v2), uu = upMat.uniforms;
+    uu.tSrc.value = rtB.texture;
+    uu.uSrc.value.set(rw, rh);
+    uu.uScl.value.set(lw0 / sz.x, lh0 / sz.y);
+    uu.uOrg.value.set((rw - lw0) / 2 + ea, (rh - lh0) / 2 + eb);
     quad.material = upMat;
     R.render(qScene, qCam);
     st.ms = performance.now() - now;

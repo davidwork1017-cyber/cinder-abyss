@@ -166,6 +166,40 @@ def _blend(d, band):
     return smooth(d / band + 0.5)
 
 
+def _rule_hit(rules, p, a):
+    """spec.regions.rules（可选，按顺序，第一条命中的算）：按位置（游戏坐标，米）圈出的布片，换一套固定的分区权重。
+    每条 {name, box: [x0, x1, y0, y1, z0, z1]（x 按 |x| 量，左右对称）, arm: 手臂分量里的点也算（缺省只看手臂以外的）,
+    coat: true（按后摆的办法：区域 coat_<侧>、同侧 thigh 和 pelvis 按 coat_band 渐变；减面时在 x = 0 切开）, w: {骨骼: 权重},
+    grad: {axis: 'x'（|x|）/ 'y' / 'z', at: [v0, v1], a: {骨骼: 权重}（v0 处）, b: {…}（v1 处）}, kind: force（缺省）/ region}。
+    骨骼名里的 S 换成这一侧（l / r）。没写 rules 时和原来逐字节一样"""
+    ax = abs(p[0])
+    for r in rules:
+        if (a != 0) and not r.get('arm'):
+            continue
+        b = r['box']
+        if b[0] <= ax <= b[1] and b[2] <= p[1] <= b[3] and b[4] <= p[2] <= b[5]:
+            return r
+    return None
+
+
+def _rule_weights(r, p, S, o):
+    s = 'l' if p[0] > 0 else 'r'
+    sub = lambda d: {k.replace('_S', '_' + s): v for k, v in d.items()}
+    if r.get('coat'):
+        c = float(_blend(S['thigh_' + s][1] - p[1], o.get('coat_band', 0.12)))
+        return 'coat_' + s, {'thigh_' + s: c, 'pelvis': 1 - c}, 'force'
+    if 'grad' in r:
+        g = r['grad']
+        v = {'x': abs(p[0]), 'y': p[1], 'z': p[2]}[g['axis']]
+        t = float(smooth((v - g['at'][0]) / (g['at'][1] - g['at'][0])))
+        A, B = sub(g['a']), sub(g['b'])
+        w = {k: A.get(k, 0.0) * (1 - t) + B.get(k, 0.0) * t for k in set(A) | set(B)}
+    else:
+        w = sub(r['w'])
+    reg = r.get('name', 'rule').replace('_S', '_' + s)
+    return reg, w, r.get('kind', 'force')
+
+
 def source_weights(f, spec):
     """每个焊接后的源顶点：(区域名, 渐变权重 {骨骼: 权重}, 覆盖级别)。覆盖级别：'force' = 不管自动蒙皮一律用这里的权重（头、手、后摆），'region' = 自动蒙皮按区域纠正"""
     o = spec.get('regions', {})
@@ -184,9 +218,17 @@ def source_weights(f, spec):
     head_band = o.get('head_band', 0.03)
     trunk = [(b, S[b][1]) for b in ('pelvis', 'spine_01', 'spine_02', 'spine_03', 'neck_01') if b in RBN]
     tb = o.get('trunk_band', 0.08)
+    rules = o.get('rules', [])
     for i in range(n):
         p = W[i]
         a = arm[i]
+        hit = _rule_hit(rules, p, a) if rules else None
+        if hit is not None:
+            reg, w, k_ = _rule_weights(hit, p, S, o)
+            out_r[i] = reg
+            out_k[i] = k_
+            out_w[i] = {k: float(v) for k, v in collapse(w).items() if v > 1e-4}
+            continue
         if a != 0:
             s = 'l' if a > 0 else 'r'
             L = f['lm'][s]
@@ -308,7 +350,8 @@ def source_weights(f, spec):
 
 
 def region_bone(reg):
-    return collapse_name(reg.replace('coat_', 'thigh_'))
+    # regions.rules 的区域名写成「骨骼:名字」（Head:hood、spine_03:mantle_l）：族谱按冒号前的骨骼算，调色按整个名字匹配
+    return collapse_name(reg.split(':')[0].replace('coat_', 'thigh_'))
 
 
 def family(n):
@@ -595,6 +638,76 @@ def weld_corners(Fd, cc, tol, sel=None):
                 cidx[(fi, k)] = n
     I = [[cidx[(int(fi), k)] for k in range(3)] for fi in faces]
     return np.array(src, dtype=np.int64), np.array(col), np.array(I, dtype=np.int64)
+
+
+def colour_smooth(Fd, cc, FR, spec, log, key, skip=None):
+    """spec.colour.smooth（可选，hero-closeup；不写时颜色和原来逐字节一样）：源贴图里烘进去的明暗斑（AI 反照率上一块块的高光 / 暗斑，
+    近景特写里像迷彩）按角做保边的低通。图：每个角连同一个面的另两个角、同一个顶点上的其他角（区域边界不切开：骨骼区域不是材质边界，
+    切开会在区域交界留下锯齿状的色带；split 里列的区域只和自己连），
+    权重 = exp(−|色度差|² / sc² − 亮度差² / sy²)（显示空间 0–1，色度 = 颜色 − 亮度），按原色算一次，迭代 iters 次（扩散半径约 √iters 条边）。
+    色差大的边界（衣服 / 皮肤 / 腰带）权重近 0，保留；同色系里的斑抹平。
+    {iters, sc, sy, mix（0–1，和原色混合）, split: [区域名或前缀*], regions: {区域名或前缀*: {sc, sy} 或 false（这个区域不动）}}；skip：不动的面（发光面）"""
+    so = spec.get('colour', {}).get('smooth')
+    if not so:
+        return cc
+    nF = len(Fd)
+    M = nF * 3
+    S = l2s(cc.reshape(-1, 3))
+    Y = S @ YW
+    Ch = S - Y[:, None]
+    sc = np.full(M, float(so.get('sc', 0.1)))
+    sy = np.full(M, float(so.get('sy', 0.2)))
+    on = np.ones(M, dtype=bool)
+    for pat, ov in so.get('regions', {}).items():
+        mk = np.repeat(np.array([_rmatch(r, pat) for r in FR], dtype=bool), 3)
+        if not ov:
+            on[mk] = False
+            continue
+        if 'sc' in ov:
+            sc[mk] = float(ov['sc'])
+        if 'sy' in ov:
+            sy[mk] = float(ov['sy'])
+    if skip is not None:
+        on &= ~np.repeat(np.asarray(skip, dtype=bool), 3)
+    # 连通分组：split 里的区域各自一组，其余全部一组（0）
+    sp = so.get('split') or []
+    rid = {r: i + 1 for i, r in enumerate(sorted(set(FR))) if any(_rmatch(r, w) for w in sp)}
+    creg = np.repeat(np.array([rid.get(r, 0) for r in FR], dtype=np.int64), 3)
+    f3 = np.arange(nF, dtype=np.int64) * 3
+    I = [f3, f3 + 1, f3]
+    J = [f3 + 1, f3 + 2, f3 + 2]
+    vid = Fd.reshape(-1)
+    order = np.argsort(vid, kind='stable')
+    vs = vid[order]
+    st = np.flatnonzero(np.r_[True, vs[1:] != vs[:-1]])
+    en = np.r_[st[1:], len(vs)]
+    for a, b in zip(st, en):
+        if b - a < 2:
+            continue
+        g = order[a:b]
+        iu, ju = np.triu_indices(b - a, 1)
+        I.append(g[iu])
+        J.append(g[ju])
+    I = np.concatenate(I)
+    J = np.concatenate(J)
+    keep = on[I] & on[J] & (creg[I] == creg[J])
+    I, J = I[keep], J[keep]
+    I, J = np.r_[I, J], np.r_[J, I]
+    dC = ((Ch[I] - Ch[J]) ** 2).sum(axis=1)
+    dY = (Y[I] - Y[J]) ** 2
+    w = np.exp(-dC / (sc[I] * sc[J]) - dY / (sy[I] * sy[J]))
+    den = 1.0 + np.bincount(I, weights=w, minlength=M)
+    X = S.copy()
+    for _ in range(int(so.get('iters', 8))):
+        num = X.copy()
+        for c in range(3):
+            num[:, c] += np.bincount(I, weights=w * X[J, c], minlength=M)
+        X = np.where(on[:, None], num / den[:, None], S)
+    mix = float(so.get('mix', 1.0))
+    X = S + (X - S) * mix
+    d = np.abs(X - S).max(axis=1)
+    log.setdefault('smooth', {})[key] = dict(corners=int(on.sum()), edges=int(len(I) // 2), moved=int((d > 2 / 255).sum()), mean_d255=round(float(d[on].mean() * 255), 2), max_d255=round(float(d.max() * 255), 1))
+    return s2l(X).reshape(nF, 3, 3)
 
 
 def face_regions(Fd, VR):
@@ -957,6 +1070,8 @@ def build_lod(key, target, Wsrc, WF, f, regs, bands, kinds, auto_src, mode, smp,
         Vd[sel] = (Vd[sel] - pv) @ R.T * t.get('scale', 1.0) + pv + np.array([0.0, t.get('dy', 0.0), t.get('dz', 0.0)])
         log.setdefault('turn', {})[key + '_' + p_['name']] = dict(verts=int(sel.sum()), **t)
     face_geo = face_fix(Vd, Fd, cc, VW, spec, log, key)
+    # 保边低通（spec.colour.smooth，可选）：在 face_fix 之后（暗条按原色找，眼睛位置不变），发光面不动
+    cc = colour_smooth(Fd, cc, FR, spec, log, key, gmask)
     # 拳头烘进绑定姿态（颜色已经按没卷的位置取好了）
     Vd, src = bake_fist(Vd, VW, f, spec, log, key)
     # 顶点按（位置序号, 颜色）拆开：一角一色。pack.weld（0–255 的通道差）> 0 时，同一个位置上颜色差不超过它的角并成一个顶点

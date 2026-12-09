@@ -1,0 +1,350 @@
+{
+ "name": "hunt02",
+ "source": {
+  "name": "hero-hunter-02",
+  "file": "model.glb",
+  "sha256": "c2ca50c6b1d5b97fe438b2cba71448dc5bad66f29dc622e6786b8662d585c4ab"
+ },
+ "fit": {
+  "gap_l": [
+   0.12,
+   0.156
+  ],
+  "gap_r": [
+   0.12,
+   0.156
+  ],
+  "arm_radius": 0.04,
+  "shoulder_inset": 0.035
+ },
+ "tris": {
+  "hi": 9858,
+  "lo": 7472
+ },
+ "weights": {
+  "mode": "hybrid",
+  "glb": "rigtest/unirig/hero-hunter-02/model_rigged.glb",
+  "sha256": "d8db6e929b2928b9163bd1ef359f9eeae933364e60f9ceac3f07e75202880369"
+ },
+ "shape": {
+  "head_scale": 0.9,
+  "head_band": 0.05,
+  "head_x": 0.22,
+  "head_xband": 0.08
+ },
+ "regions": {
+  "coat": false,
+  "coat_band": 0.14,
+  "rules": [
+   {
+    "name": "Head:hood",
+    "box": [
+     0,
+     0.17,
+     1.5,
+     2.0,
+     -0.4,
+     0.4
+    ],
+    "grad": {
+     "axis": "y",
+     "at": [
+      1.49,
+      1.55
+     ],
+     "a": {
+      "neck_01": 1
+     },
+     "b": {
+      "Head": 1
+     }
+    }
+   },
+   {
+    "name": "spine_03:flap",
+    "box": [
+     0,
+     0.26,
+     1.22,
+     1.5,
+     -0.4,
+     -0.09
+    ],
+    "w": {
+     "spine_03": 1
+    }
+   },
+   {
+    "name": "spine_03:mantle_S",
+    "box": [
+     0.1,
+     0.32,
+     1.22,
+     1.52,
+     -0.4,
+     0.4
+    ],
+    "grad": {
+     "axis": "x",
+     "at": [
+      0.15,
+      0.27
+     ],
+     "a": {
+      "spine_03": 0.6,
+      "clavicle_S": 0.4
+     },
+     "b": {
+      "upperarm_S": 0.7,
+      "spine_03": 0.3
+     }
+    }
+   },
+   {
+    "name": "coat_hem",
+    "box": [
+     0,
+     0.26,
+     0.85,
+     1.0,
+     -0.4,
+     0.4
+    ],
+    "coat": true
+   }
+  ]
+ },
+ "colour": {
+  "grade": {
+   "sat": 0.92,
+   "remap": [
+    {
+     "src": [
+      227,
+      142,
+      98
+     ],
+     "dst": [
+      216,
+      166,
+      134
+     ],
+     "r": 45
+    },
+    {
+     "src": [
+      48,
+      11,
+      6
+     ],
+     "dst": [
+      80,
+      40,
+      30
+     ],
+     "r": 28,
+     "y": [
+      1.6,
+      2.0
+     ]
+    },
+    {
+     "src": [
+      66,
+      74,
+      40
+     ],
+     "dst": [
+      84,
+      118,
+      70
+     ],
+     "r": 30,
+     "y": [
+      1.2,
+      2.0
+     ]
+    },
+    {
+     "src": [
+      120,
+      120,
+      70
+     ],
+     "dst": [
+      108,
+      186,
+      100
+     ],
+     "r": 42,
+     "y": [
+      1.2,
+      2.0
+     ]
+    },
+    {
+     "src": [
+      152,
+      148,
+      85
+     ],
+     "dst": [
+      170,
+      146,
+      112
+     ],
+     "r": 40,
+     "y": [
+      0.95,
+      1.24
+     ]
+    },
+    {
+     "src": [
+      125,
+      108,
+      58
+     ],
+     "dst": [
+      166,
+      142,
+      108
+     ],
+     "r": 40,
+     "y": [
+      0.25,
+      0.55
+     ]
+    },
+    {
+     "src": [
+      54,
+      38,
+      25
+     ],
+     "dst": [
+      134,
+      118,
+      96
+     ],
+     "r": 24,
+     "y": [
+      0.84,
+      1.45
+     ]
+    },
+    {
+     "src": [
+      50,
+      44,
+      12
+     ],
+     "dst": [
+      110,
+      110,
+      80
+     ],
+     "r": 22,
+     "y": [
+      0.3,
+      0.86
+     ]
+    },
+    {
+     "src": [
+      51,
+      27,
+      8
+     ],
+     "dst": [
+      120,
+      88,
+      64
+     ],
+     "r": 22,
+     "y": [
+      0.0,
+      0.32
+     ]
+    },
+    {
+     "src": [
+      140,
+      138,
+      130
+     ],
+     "dst": [
+      150,
+      118,
+      78
+     ],
+     "r": 25,
+     "y": [
+      1.42,
+      1.52
+     ]
+    }
+   ]
+  },
+  "smooth": {
+   "iters": 20,
+   "sc": 0.09,
+   "sy": 0.45,
+   "regions": {
+    "Head*": {
+     "sc": 0.14,
+     "sy": 0.5
+    }
+   }
+  }
+ },
+ "pack": {
+  "weld": 8
+ },
+ "face": {
+  "band": [
+   1.722,
+   1.768
+  ],
+  "dark": 0.13,
+  "xmax": 0.075,
+  "depth": 0.05,
+  "skin": [
+   214,
+   164,
+   132
+  ],
+  "eye_r": [
+   0.0075,
+   0.0085
+  ],
+  "eye_col": [
+   30,
+   24,
+   30
+  ],
+  "brow_dy": 0.021,
+  "brow_r": [
+   0.015,
+   0.0028
+  ],
+  "brow_col": [
+   72,
+   40,
+   34
+  ]
+ },
+ "ship": {
+  "files": {
+   "hi": "hero.glb",
+   "lo": "hero_lo.glb"
+  },
+  "ids": [
+   "hero-hunt-hi/aihero_hunt_hi",
+   "hero-hunt-lo/aihero_hunt_lo"
+  ],
+  "provenance": "provenance.json",
+  "comment": "夜猎主角的 AI 生成外观（hunter-model，hunt02 = hero-hunter-02）的来源记录。源 GLB、概念图、UniRig 的权重 GLB 都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/hero_rig.py 按 art/ai/hero/hunt02.json 生成 hero.glb（高 / 中画质）和 hero_lo.glb（低画质的减面版），pack-assets 打成两个按需加载的包 js/assets/hero-hunt-hi.js / hero-hunt-lo.js（aihero_hunt_hi / aihero_hunt_lo），夜猎存档按画质只加载其中一个；没有源文件的机器上保留已提交的 GLB。"
+ },
+ "resemblance": "a generic young woman ranger: short moss-green hooded capelet with a leaf-green trim, charcoal-brown leather jerkin with a short skirt hem, tan forearm and shin wraps, dark olive trousers, brown boots. The prompt names no game or IP; no match seen to a known game character's design, colours or emblems."
+}

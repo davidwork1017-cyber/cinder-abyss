@@ -307,7 +307,10 @@
     holdSave = title && !hadSave;
     const save = G.loadSave();
     // 首个区域的 CC0 素材包先开始下载（和下面的初始化同时进行），最多等 2.5 秒；等的时候盖一层「正在载入场景…」
+    const t0 = performance.now();
     const pre = W.preloadZone(save.lastZone, 2500);
+    // hunter-model：有自己模型的职业（夜猎）同时要它的模型包，开场等它（从开始要算最多 2.5 秒，初始化完了至少再等 1 秒）；没有职业 / 烬卫的存档是 null，和原来一样
+    const heroP = W.heroPreload();
     try {
       W.init();
     } catch (err) {
@@ -329,6 +332,7 @@
     const start = () => {
       if (started) return;
       started = true;
+      if (heroP) W.heroBoot(); // 包到了：第一帧以前换成职业模型（看不到换的过程）；没到：先用烬卫的，到了再换
       bindInput();
       // 余烛殿（D5）：存档里挂着正在打的熄烛者就回余烛殿（首领满血，魂灯数照存档）；否则渊印：这一次进区的印接着用（区域 / 层级对不上就是素印）
       if (save.run && save.run.pin) G.enterPinnacle(save.run.pin.tier, 'resume');
@@ -361,7 +365,11 @@
       last = performance.now();
       requestAnimationFrame(frame);
     };
-    pre.then(start, start);
+    if (heroP) {
+      const left = Math.max(1000, 2500 - (performance.now() - t0)); // 表在这里才起：上面同步的初始化期间包的加载事件排不上
+      Promise.all([pre.catch(() => false), Promise.race([heroP, new Promise((r) => setTimeout(() => r(false), left))])]).then(start, start);
+    }
+    else pre.then(start, start);
   }
 
   G.PLAY_ONCE_KEY = 'cinder-abyss-play-once'; // 和 index.html 开头的判断用同一个键
