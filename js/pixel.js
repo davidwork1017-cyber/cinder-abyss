@@ -152,8 +152,9 @@
     fragmentShader: [
       'uniform sampler2D tSrc; uniform vec2 uSrc, uScl, uOrg;',
       'void main(){',
-      '  vec2 t = gl_FragCoord.xy * uScl + uOrg; vec2 c = floor(t) + 0.5; vec2 d = clamp((t - c) / uScl, -0.5, 0.5);',
-      '  gl_FragColor = vec4(texture2D(tSrc, (c + d) / uSrc).rgb, 1.0);',
+      // b = 最近的纹素边界；离边界不到半个画布像素的才在两格之间插值，其余取纹素中心（像素内部是平的）
+      '  vec2 t = gl_FragCoord.xy * uScl + uOrg; vec2 b = floor(t + 0.5); vec2 d = clamp((t - b) / uScl, -0.5, 0.5);',
+      '  gl_FragColor = vec4(texture2D(tSrc, (b + d) / uSrc).rgb, 1.0);',
       '}',
     ].join('\n'),
     depthTest: false, depthWrite: false,
