@@ -185,22 +185,48 @@
   // 低分辨率目标 = 画布的绘图缓冲（pxCanvas 把画布的像素比设成 设备像素比 / m）：浏览器按整数倍 m 用最近邻（CSS image-rendering: pixelated）放大到屏幕，
   // 画布本身不放大，不额外占内存（原来放大到 2 倍目标，手机上多占几十 MB）
   const _bs = new T.Vector2();
-  function targets() {
+  // 一套目标：画场景的 A（带深度）、低分辨率处理的输出 B、A 的原样拷贝 S
+  function mkSet(w, h) {
+    const A = W._px.displayRT(new T.WebGLRenderTarget(w, h, { minFilter: T.NearestFilter, magFilter: T.NearestFilter, format: T.RGBAFormat, type: T.UnsignedByteType }));
+    A.depthTexture = new T.DepthTexture(w, h);
+    const B = new T.WebGLRenderTarget(w, h, { minFilter: T.LinearFilter, magFilter: T.LinearFilter, format: T.RGBAFormat, type: T.UnsignedByteType, depthBuffer: false }); // check-three: ok（低分辨率处理的输出：着色器写的已经是显示空间，只给放大那一步读，不画场景）
+    const S = new T.WebGLRenderTarget(w, h, { minFilter: T.NearestFilter, magFilter: T.NearestFilter, format: T.RGBAFormat, type: T.UnsignedByteType, depthBuffer: false }); // check-three: ok（rtA 的原样拷贝，不画场景）
+    S.texture.internalFormat = 'RGBA8';
+    return { A, B, S, w, h };
+  }
+  const freeSet = (o) => (o.A.dispose(), o.B.dispose(), o.S.dispose());
+  // lo：平时的低分辨率目标；hi：角色技演出特写那一段（W.cutinRaw，hero-closeup）按画布原分辨率画的一套，演出开始时建、特写一结束就释放
+  let lo = null, hi = null;
+  function useSet(o) {
+    rtA = o.A;
+    rtB = o.B;
+    rtS = o.S;
+    rw = o.w;
+    rh = o.h;
+  }
+  function targets(raw) {
     const sz = W.renderer.getDrawingBufferSize(_bs);
+    if (raw) {
+      lw0 = Math.max(1, sz.x);
+      lh0 = Math.max(1, sz.y);
+      const w = Math.ceil(lw0 - 1e-6), h = Math.ceil(lh0 - 1e-6);
+      if (!hi || hi.w !== w || hi.h !== h) {
+        if (hi) freeSet(hi);
+        hi = mkSet(w, h);
+      }
+      return useSet(hi);
+    }
+    if (hi) (freeSet(hi), (hi = null));
     // 名义上的低分辨率画面 = 画布 ÷ pxK（可以不是整数）；目标再加四周 MARGIN 格（pxK = 1 时画布本身就是像素画，不加）
     lw0 = Math.max(1, sz.x / pxK);
     lh0 = Math.max(1, sz.y / pxK);
     const mg = pxK > 1 ? MARGIN : 0;
     const h = Math.ceil(lh0 - 1e-6) + 2 * mg, w = Math.ceil(lw0 - 1e-6) + 2 * mg;
-    if (rtA && w === rw && h === rh) return;
-    if (rtA) (rtA.dispose(), rtB.dispose(), rtS.dispose());
-    rw = w;
-    rh = h;
-    rtA = W._px.displayRT(new T.WebGLRenderTarget(w, h, { minFilter: T.NearestFilter, magFilter: T.NearestFilter, format: T.RGBAFormat, type: T.UnsignedByteType }));
-    rtA.depthTexture = new T.DepthTexture(w, h);
-    rtB = new T.WebGLRenderTarget(w, h, { minFilter: T.LinearFilter, magFilter: T.LinearFilter, format: T.RGBAFormat, type: T.UnsignedByteType, depthBuffer: false }); // check-three: ok（低分辨率处理的输出：着色器写的已经是显示空间，只给放大那一步读，不画场景）
-    rtS = new T.WebGLRenderTarget(w, h, { minFilter: T.NearestFilter, magFilter: T.NearestFilter, format: T.RGBAFormat, type: T.UnsignedByteType, depthBuffer: false }); // check-three: ok（rtA 的原样拷贝，不画场景）
-    rtS.texture.internalFormat = 'RGBA8';
+    if (!lo || lo.w !== w || lo.h !== h) {
+      if (lo) freeSet(lo);
+      lo = mkSet(w, h);
+    }
+    useSet(lo);
   }
 
   // ----- 暗色地牢光照：火盆点光（固定 4 盏，换区不重编着色器）、主角的暖光、压暗的环境 / 主光 / 雾 -----
@@ -325,10 +351,14 @@
     pxCanvas();
     return r;
   };
+  const RAW = { pal: 0, dith: 0, ol: 1, fog: 0, step: 0, dir: 0, snap: 0 }, rawCfg = {};
   function pxRender() {
     const R = W.renderer, S = W.scene, cam = W.camera, H = W._px, v = H.view();
     pxCanvas();
-    targets();
+    // 角色技演出的特写（hero-closeup）：原分辨率、不量化、不抖动、不描场景边、不压暗角，动画和朝向不按像素画步进，镜头不吸附；调色、暗色光照照旧
+    const raw = !!(W.cutinRaw && W.cutinRaw());
+    const c = raw ? Object.assign(rawCfg, cfg, RAW) : cfg;
+    targets(raw);
     const now = performance.now(), dt = lastT ? Math.min(0.1, (now - lastT) / 1000) : 0.016;
     lastT = now;
     // 画面时钟：模拟在走就跟模拟时间（逐帧截图可复现）；模拟停了半秒以上（菜单、暂停）才跟真实时间，同一步里多画几次不算时间
@@ -340,7 +370,7 @@
     // 存一份会改的值，画完恢复
     const s0 = { hemi: H.hemi.intensity, sun: H.sun.intensity, fill: H.fill.intensity, li: H.lamp.intensity, ld: H.lamp.distance, exp: R.toneMappingExposure, fog: S.fog.color.getHex(), bg: S.background.getHex(), ps: H.pScale.value, ao: H.aoMark.value };
     const p0 = cam.position.clone();
-    const dark = cfg.dark > 0;
+    const dark = c.dark > 0;
     if (dark) {
       H.hemi.intensity *= DARK.hemi;
       H.sun.intensity *= DARK.sun;
@@ -365,12 +395,12 @@
     for (const o of S.children) {
       const ud = o.userData;
       if (ud.pxEnt && !ud.pxEnt.removed) ents.push(ud.pxEnt);
-      else if (ud.pxTele && o.visible && cfg.tel) teles.push(o);
+      else if (ud.pxTele && o.visible && c.tel) teles.push(o);
     }
-    const key = cfg.step > 0 ? Math.floor(vt * cfg.step) : 0;
-    const dq = cfg.dir > 0 ? (Math.PI * 2) / cfg.dir : 0;
+    const key = c.step > 0 ? Math.floor(vt * c.step) : 0;
+    const dq = c.dir > 0 ? (Math.PI * 2) / c.dir : 0;
     for (const e of ents) {
-      if (cfg.step > 0 && !e.dying) holdEnt(e, key);
+      if (c.step > 0 && !e.dying) holdEnt(e, key);
       if (dq) {
         e._pxR = e.group.rotation.y;
         e.group.rotation.y = Math.round(e._pxR / dq) * dq;
@@ -381,7 +411,7 @@
     // ia / ib：吸附后在网格上的整数格号，抖动格跟着它走
     let ea = 0, eb = 0, ia = 0, ib = 0;
     const pm = cam.projectionMatrix, e0 = pm.elements[0], e5 = pm.elements[5], e8 = pm.elements[8], e9 = pm.elements[9];
-    if (cfg.snap) {
+    if (c.snap) {
       cam.updateMatrixWorld();
       _r.set(1, 0, 0).applyQuaternion(cam.quaternion);
       _u.set(0, 1, 0).applyQuaternion(cam.quaternion);
@@ -427,7 +457,7 @@
     }
     // 恢复
     for (const e of ents) {
-      if (cfg.step > 0) unholdEnt(e);
+      if (c.step > 0) unholdEnt(e);
       if (dq) e.group.rotation.y = e._pxR;
     }
     cam.position.copy(p0);
@@ -458,12 +488,12 @@
     u.uSrc.value.set(rw, rh);
     u.uNear.value = cam.near;
     u.uFar.value = cam.far;
-    u.uOl.value = cfg.ol;
-    u.uPalOn.value = cfg.pal;
-    u.uDith.value = cfg.dith;
-    u.uCon.value = cfg.con;
-    u.uSat.value = cfg.sat;
-    u.uFog.value = cfg.fog;
+    u.uOl.value = c.ol;
+    u.uPalOn.value = c.pal;
+    u.uDith.value = c.dith;
+    u.uCon.value = c.con;
+    u.uSat.value = c.sat;
+    u.uFog.value = c.fog;
     u.uHero.value.set(_p.x * 0.5 + 0.5, _p.y * 0.5 + 0.5);
     u.uAsp.value = rw / rh;
     u.uDOff.value.set(((ia % 4) + 4) % 4, ((ib % 4) + 4) % 4);

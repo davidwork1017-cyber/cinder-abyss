@@ -640,6 +640,76 @@ def weld_corners(Fd, cc, tol, sel=None):
     return np.array(src, dtype=np.int64), np.array(col), np.array(I, dtype=np.int64)
 
 
+def colour_smooth(Fd, cc, FR, spec, log, key, skip=None):
+    """spec.colour.smooth（可选，hero-closeup；不写时颜色和原来逐字节一样）：源贴图里烘进去的明暗斑（AI 反照率上一块块的高光 / 暗斑，
+    近景特写里像迷彩）按角做保边的低通。图：每个角连同一个面的另两个角、同一个顶点上的其他角（区域边界不切开：骨骼区域不是材质边界，
+    切开会在区域交界留下锯齿状的色带；split 里列的区域只和自己连），
+    权重 = exp(−|色度差|² / sc² − 亮度差² / sy²)（显示空间 0–1，色度 = 颜色 − 亮度），按原色算一次，迭代 iters 次（扩散半径约 √iters 条边）。
+    色差大的边界（衣服 / 皮肤 / 腰带）权重近 0，保留；同色系里的斑抹平。
+    {iters, sc, sy, mix（0–1，和原色混合）, split: [区域名或前缀*], regions: {区域名或前缀*: {sc, sy} 或 false（这个区域不动）}}；skip：不动的面（发光面）"""
+    so = spec.get('colour', {}).get('smooth')
+    if not so:
+        return cc
+    nF = len(Fd)
+    M = nF * 3
+    S = l2s(cc.reshape(-1, 3))
+    Y = S @ YW
+    Ch = S - Y[:, None]
+    sc = np.full(M, float(so.get('sc', 0.1)))
+    sy = np.full(M, float(so.get('sy', 0.2)))
+    on = np.ones(M, dtype=bool)
+    for pat, ov in so.get('regions', {}).items():
+        mk = np.repeat(np.array([_rmatch(r, pat) for r in FR], dtype=bool), 3)
+        if not ov:
+            on[mk] = False
+            continue
+        if 'sc' in ov:
+            sc[mk] = float(ov['sc'])
+        if 'sy' in ov:
+            sy[mk] = float(ov['sy'])
+    if skip is not None:
+        on &= ~np.repeat(np.asarray(skip, dtype=bool), 3)
+    # 连通分组：split 里的区域各自一组，其余全部一组（0）
+    sp = so.get('split') or []
+    rid = {r: i + 1 for i, r in enumerate(sorted(set(FR))) if any(_rmatch(r, w) for w in sp)}
+    creg = np.repeat(np.array([rid.get(r, 0) for r in FR], dtype=np.int64), 3)
+    f3 = np.arange(nF, dtype=np.int64) * 3
+    I = [f3, f3 + 1, f3]
+    J = [f3 + 1, f3 + 2, f3 + 2]
+    vid = Fd.reshape(-1)
+    order = np.argsort(vid, kind='stable')
+    vs = vid[order]
+    st = np.flatnonzero(np.r_[True, vs[1:] != vs[:-1]])
+    en = np.r_[st[1:], len(vs)]
+    for a, b in zip(st, en):
+        if b - a < 2:
+            continue
+        g = order[a:b]
+        iu, ju = np.triu_indices(b - a, 1)
+        I.append(g[iu])
+        J.append(g[ju])
+    I = np.concatenate(I)
+    J = np.concatenate(J)
+    keep = on[I] & on[J] & (creg[I] == creg[J])
+    I, J = I[keep], J[keep]
+    I, J = np.r_[I, J], np.r_[J, I]
+    dC = ((Ch[I] - Ch[J]) ** 2).sum(axis=1)
+    dY = (Y[I] - Y[J]) ** 2
+    w = np.exp(-dC / (sc[I] * sc[J]) - dY / (sy[I] * sy[J]))
+    den = 1.0 + np.bincount(I, weights=w, minlength=M)
+    X = S.copy()
+    for _ in range(int(so.get('iters', 8))):
+        num = X.copy()
+        for c in range(3):
+            num[:, c] += np.bincount(I, weights=w * X[J, c], minlength=M)
+        X = np.where(on[:, None], num / den[:, None], S)
+    mix = float(so.get('mix', 1.0))
+    X = S + (X - S) * mix
+    d = np.abs(X - S).max(axis=1)
+    log.setdefault('smooth', {})[key] = dict(corners=int(on.sum()), edges=int(len(I) // 2), moved=int((d > 2 / 255).sum()), mean_d255=round(float(d[on].mean() * 255), 2), max_d255=round(float(d.max() * 255), 1))
+    return s2l(X).reshape(nF, 3, 3)
+
+
 def face_regions(Fd, VR):
     """每个面的区域：三个角里出现最多的（并列取第一个角的）"""
     out = []
@@ -1000,6 +1070,8 @@ def build_lod(key, target, Wsrc, WF, f, regs, bands, kinds, auto_src, mode, smp,
         Vd[sel] = (Vd[sel] - pv) @ R.T * t.get('scale', 1.0) + pv + np.array([0.0, t.get('dy', 0.0), t.get('dz', 0.0)])
         log.setdefault('turn', {})[key + '_' + p_['name']] = dict(verts=int(sel.sum()), **t)
     face_geo = face_fix(Vd, Fd, cc, VW, spec, log, key)
+    # 保边低通（spec.colour.smooth，可选）：在 face_fix 之后（暗条按原色找，眼睛位置不变），发光面不动
+    cc = colour_smooth(Fd, cc, FR, spec, log, key, gmask)
     # 拳头烘进绑定姿态（颜色已经按没卷的位置取好了）
     Vd, src = bake_fist(Vd, VW, f, spec, log, key)
     # 顶点按（位置序号, 颜色）拆开：一角一色。pack.weld（0–255 的通道差）> 0 时，同一个位置上颜色差不超过它的角并成一个顶点
