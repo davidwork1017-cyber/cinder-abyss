@@ -1288,6 +1288,19 @@
       g.restore();
       spark(g, 6.5, -18, 4.4, '#ffe0c0');
     },
+    // 索命印（hunter-kit）：一枚斜插下来的细钉，钉尖落在三段断开的环正中，钉尾一缕淡金绿的光
+    deathmark(g, col) {
+      g.save();
+      g.scale(1.25, 1.25);
+      for (const [a0, a1] of [[0.35, 1.75], [2.45, 3.85], [4.55, 5.95]]) line(g, (p) => p.M(Math.cos(a0) * 15, 10 + Math.sin(a0) * 6).Q(Math.cos((a0 + a1) / 2) * 17, 10 + Math.sin((a0 + a1) / 2) * 7, Math.cos(a1) * 15, 10 + Math.sin(a1) * 6), rgba(lite(col, 0.2), 0.95), 2.2);
+      const m = rot(-28, 1, 2, -4);
+      line(g, (p) => p.M(0, -24).L(0, -12), rgba(lite(col, 0.45), 0.7), 2.4, m, [3, 2.4]);
+      tube(g, (p) => p.M(0, -12).L(0, 8), C.ironD, 3.2, { m });
+      solid(g, (p) => p.P([-3.2, 6, 3.2, 6, 0, 16]), C.iron, { m, bevel: 0.5, lw: 1.3 });
+      solid(g, (p) => p.R(-5, -14, 10, 3.4, 1), dark(col, 0.25), { m, bevel: 0.6, lw: 1.2 });
+      glow(g, (p) => p.E(0, 10, 3.2), col, { blur: 7, core: lite(col, 0.6) });
+      g.restore();
+    },
     // 烬甲（brace-buff）：一块护胸甲（上宽下收、中间一道脊），甲片缝里透出暖光，外面绕着一圈余烬碎片
     brace(g, col) {
       g.save();

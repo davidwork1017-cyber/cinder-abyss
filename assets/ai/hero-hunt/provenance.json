@@ -1,0 +1,577 @@
+{
+ "_comment": "夜猎主角的 AI 生成外观（hunter-model，hunt02 = hero-hunter-02）的来源记录。源 GLB、概念图、UniRig 的权重 GLB 都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/hero_rig.py 按 art/ai/hero/hunt02.json 生成 hero.glb（高 / 中画质）和 hero_lo.glb（低画质的减面版），pack-assets 打成两个按需加载的包 js/assets/hero-hunt-hi.js / hero-hunt-lo.js（aihero_hunt_hi / aihero_hunt_lo），夜猎存档按画质只加载其中一个；没有源文件的机器上保留已提交的 GLB。",
+ "source": {
+  "name": "hero-hunter-02",
+  "file": "models/hero-hunter-02/model.glb",
+  "sha256": "c2ca50c6b1d5b97fe438b2cba71448dc5bad66f29dc622e6786b8662d585c4ab",
+  "committed": false,
+  "concept_image": {
+   "file": "models/hero-hunter-02/concept.png",
+   "sha256": "f079b8294f6e17c9e0af728c2512876ec43918eda2270c2c6052f4ab4f8a6ca9",
+   "committed": false,
+   "use": "没有用（只用源 GLB 的反照率）"
+  }
+ },
+ "generation": {
+  "negative_prompt": null,
+  "seed": 4118,
+  "text_to_image": {
+   "model": "Z-Image Turbo",
+   "weights": [
+    "z_image_turbo_int8_convrot.safetensors",
+    "qwen_3_4b_fp8_mixed.safetensors",
+    "ae.safetensors"
+   ]
+  },
+  "image_to_3d": {
+   "model": "TRELLIS.2",
+   "weights": [
+    "birefnet.safetensors",
+    "dino_v3_L_naf_fp32.safetensors",
+    "moge_2_vitl_normal_fp16.safetensors",
+    "trellis_2_int8_convrot.safetensors",
+    "trellis_2_shape_vae_bf16.safetensors",
+    "trellis_2_texture_vae_bf16.safetensors"
+   ]
+  },
+  "target_faces": 40000,
+  "texture_size": 2048,
+  "comfyui_version": "0.43.0",
+  "generated_at": "2026-12-07T23:30:47-0800",
+  "comfyui": {
+   "repo": "https://github.com/Comfy-Org/ComfyUI",
+   "release": "v0.43.0 (windows portable, nvidia)",
+   "commit": "426f5eea52a7ece1dd599fff4cb6cd1f352ddd24",
+   "license": "GPL-3.0"
+  },
+  "nodes": "全部是 ComfyUI 内置节点（comfy_extras/nodes_trellis2.py、nodes_bg_removal.py、nodes_mesh_postprocess.py），没有自定义节点",
+  "nvdiffrast": "未安装、未使用",
+  "weight_sources": {
+   "birefnet.safetensors": {
+    "hf": "Comfy-Org/BiRefNet",
+    "rev": "884af709e9b795d89dafbf97f29c8d6a2386f5c6",
+    "base": "ZhengPeng7/BiRefNet",
+    "license": "MIT"
+   },
+   "dino_v3_L_naf_fp32.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "Meta DINOv3 ViT-L（Comfy-Org 转换）",
+    "license": "DINOv3 License (https://ai.meta.com/resources/models-and-libraries/dinov3-license/)"
+   },
+   "moge_2_vitl_normal_fp16.safetensors": {
+    "hf": "Comfy-Org/MoGe",
+    "rev": "1484985258ba7ef45c314144fcf0e90924ffbf44",
+    "base": "Ruicheng MoGe-2 ViT-L（normal 版）",
+    "license": "MIT"
+   },
+   "trellis_2_int8_convrot.safetensors": {
+    "hf": "Comfy-Org/TRELLIS.2",
+    "rev": "430a9d09b2416687018c8fe8edced2ad4858a439",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "trellis_2_shape_vae_bf16.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "trellis_2_texture_vae_bf16.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "z_image_turbo_int8_convrot.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Tongyi-MAI/Z-Image-Turbo",
+    "license": "Apache-2.0"
+   },
+   "qwen_3_4b_fp8_mixed.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Qwen3-4B (Z-Image Turbo 文本编码器)",
+    "license": "Apache-2.0"
+   },
+   "ae.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Z-Image Turbo VAE",
+    "license": "Apache-2.0"
+   }
+  }
+ },
+ "licences": {
+  "outputs": "组件的许可证都不限制生成物（见 cinder-ai-src/README.md 和 game-workspace notes/ai3d/licence-audit.md）；DINOv3 License 要求注明 Built with DINOv3",
+  "tools_only": "ComfyUI GPL-3.0、UniRig 内嵌的 michelangelo GPL-3.0 只在本地当工具跑，不随游戏分发"
+ },
+ "skinning": {
+  "file": "rigtest/unirig/hero-hunter-02/model_rigged.glb",
+  "sha256": "d8db6e929b2928b9163bd1ef359f9eeae933364e60f9ceac3f07e75202880369",
+  "committed": false,
+  "tool": "UniRig（skin-only，使用 devbox 拟合的骨架）",
+  "unirig": {
+   "repo": "https://github.com/VAST-AI-Research/UniRig",
+   "commit": "6793c6640ff01c8fb389f3993434124bb43d2933",
+   "license": "MIT（内嵌 michelangelo 为 GPL-3.0，仅本地当工具运行）",
+   "windows_patch": "PR #70（HurtzDonutStudios，提交 bc95f6e，未合并）：flash_attn 换成 PyTorch SDPA、Windows DLL 路径、CPU 回退；全文见 scripts/unirig_pr70_windows.patch"
+  },
+  "weights": {
+   "hf": "VAST-AI/UniRig",
+   "revision": "36842e2b5947e9e60f89275b83208c8e74071c63",
+   "file": "skin/articulation-xl/model.ckpt",
+   "sha256": "9d40cf42fb9d4c10d8b373d9f4f557c6fbbc5ebacae7ae6b3dce5a0d8a18bc33",
+   "license": "MIT"
+  },
+  "params": {
+   "seed": 12345,
+   "faces_target_count": 50000,
+   "voxel_skin": {
+    "grid": 196,
+    "backend": "open3d（没装 pyrender）"
+   },
+   "precision": "bf16-mixed",
+   "note": "网格 39,998 面，低于 5 万，UniRig 直接用原网格，没有简化（权重转移误差 0）"
+  }
+ },
+ "processing": {
+  "tool": "art/ai/hero_rig.py + art/ai/hero_fit.py + art/ai/glbw.py",
+  "blender": "5.2.4 LTS",
+  "numpy": "2.3.4",
+  "mode": "hybrid",
+  "spec": {
+   "name": "hunt02",
+   "source": {
+    "name": "hero-hunter-02",
+    "file": "model.glb",
+    "sha256": "c2ca50c6b1d5b97fe438b2cba71448dc5bad66f29dc622e6786b8662d585c4ab"
+   },
+   "fit": {
+    "gap_l": [
+     0.12,
+     0.156
+    ],
+    "gap_r": [
+     0.12,
+     0.156
+    ],
+    "arm_radius": 0.04,
+    "shoulder_inset": 0.035
+   },
+   "tris": {
+    "hi": 9858,
+    "lo": 7472
+   },
+   "weights": {
+    "mode": "hybrid",
+    "glb": "rigtest/unirig/hero-hunter-02/model_rigged.glb",
+    "sha256": "d8db6e929b2928b9163bd1ef359f9eeae933364e60f9ceac3f07e75202880369"
+   },
+   "shape": {
+    "head_scale": 0.9,
+    "head_band": 0.05,
+    "head_x": 0.22,
+    "head_xband": 0.08
+   },
+   "regions": {
+    "coat": false,
+    "coat_band": 0.14,
+    "rules": [
+     {
+      "name": "Head:hood",
+      "box": [
+       0,
+       0.17,
+       1.5,
+       2.0,
+       -0.4,
+       0.4
+      ],
+      "grad": {
+       "axis": "y",
+       "at": [
+        1.49,
+        1.55
+       ],
+       "a": {
+        "neck_01": 1
+       },
+       "b": {
+        "Head": 1
+       }
+      }
+     },
+     {
+      "name": "spine_03:flap",
+      "box": [
+       0,
+       0.26,
+       1.22,
+       1.5,
+       -0.4,
+       -0.09
+      ],
+      "w": {
+       "spine_03": 1
+      }
+     },
+     {
+      "name": "spine_03:mantle_S",
+      "box": [
+       0.1,
+       0.32,
+       1.22,
+       1.52,
+       -0.4,
+       0.4
+      ],
+      "grad": {
+       "axis": "x",
+       "at": [
+        0.15,
+        0.27
+       ],
+       "a": {
+        "spine_03": 0.6,
+        "clavicle_S": 0.4
+       },
+       "b": {
+        "upperarm_S": 0.7,
+        "spine_03": 0.3
+       }
+      }
+     },
+     {
+      "name": "coat_hem",
+      "box": [
+       0,
+       0.26,
+       0.85,
+       1.0,
+       -0.4,
+       0.4
+      ],
+      "coat": true
+     }
+    ]
+   },
+   "colour": {
+    "grade": {
+     "sat": 0.92,
+     "remap": [
+      {
+       "src": [
+        227,
+        142,
+        98
+       ],
+       "dst": [
+        216,
+        166,
+        134
+       ],
+       "r": 45
+      },
+      {
+       "src": [
+        48,
+        11,
+        6
+       ],
+       "dst": [
+        80,
+        40,
+        30
+       ],
+       "r": 28,
+       "y": [
+        1.6,
+        2.0
+       ]
+      },
+      {
+       "src": [
+        66,
+        74,
+        40
+       ],
+       "dst": [
+        84,
+        118,
+        70
+       ],
+       "r": 30,
+       "y": [
+        1.2,
+        2.0
+       ]
+      },
+      {
+       "src": [
+        120,
+        120,
+        70
+       ],
+       "dst": [
+        108,
+        186,
+        100
+       ],
+       "r": 42,
+       "y": [
+        1.2,
+        2.0
+       ]
+      },
+      {
+       "src": [
+        152,
+        148,
+        85
+       ],
+       "dst": [
+        170,
+        146,
+        112
+       ],
+       "r": 40,
+       "y": [
+        0.95,
+        1.24
+       ]
+      },
+      {
+       "src": [
+        125,
+        108,
+        58
+       ],
+       "dst": [
+        166,
+        142,
+        108
+       ],
+       "r": 40,
+       "y": [
+        0.25,
+        0.55
+       ]
+      },
+      {
+       "src": [
+        54,
+        38,
+        25
+       ],
+       "dst": [
+        134,
+        118,
+        96
+       ],
+       "r": 24,
+       "y": [
+        0.84,
+        1.45
+       ]
+      },
+      {
+       "src": [
+        50,
+        44,
+        12
+       ],
+       "dst": [
+        110,
+        110,
+        80
+       ],
+       "r": 22,
+       "y": [
+        0.3,
+        0.86
+       ]
+      },
+      {
+       "src": [
+        51,
+        27,
+        8
+       ],
+       "dst": [
+        120,
+        88,
+        64
+       ],
+       "r": 22,
+       "y": [
+        0.0,
+        0.32
+       ]
+      },
+      {
+       "src": [
+        140,
+        138,
+        130
+       ],
+       "dst": [
+        150,
+        118,
+        78
+       ],
+       "r": 25,
+       "y": [
+        1.42,
+        1.52
+       ]
+      }
+     ]
+    }
+   },
+   "pack": {
+    "weld": 8
+   },
+   "face": {
+    "band": [
+     1.722,
+     1.768
+    ],
+    "dark": 0.13,
+    "xmax": 0.075,
+    "depth": 0.05,
+    "skin": [
+     214,
+     164,
+     132
+    ],
+    "eye_r": [
+     0.0075,
+     0.0085
+    ],
+    "eye_col": [
+     30,
+     24,
+     30
+    ],
+    "brow_dy": 0.021,
+    "brow_r": [
+     0.015,
+     0.0028
+    ],
+    "brow_col": [
+     72,
+     40,
+     34
+    ]
+   },
+   "ship": {
+    "files": {
+     "hi": "hero.glb",
+     "lo": "hero_lo.glb"
+    },
+    "ids": [
+     "hero-hunt-hi/aihero_hunt_hi",
+     "hero-hunt-lo/aihero_hunt_lo"
+    ],
+    "provenance": "provenance.json",
+    "comment": "夜猎主角的 AI 生成外观（hunter-model，hunt02 = hero-hunter-02）的来源记录。源 GLB、概念图、UniRig 的权重 GLB 都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/hero_rig.py 按 art/ai/hero/hunt02.json 生成 hero.glb（高 / 中画质）和 hero_lo.glb（低画质的减面版），pack-assets 打成两个按需加载的包 js/assets/hero-hunt-hi.js / hero-hunt-lo.js（aihero_hunt_hi / aihero_hunt_lo），夜猎存档按画质只加载其中一个；没有源文件的机器上保留已提交的 GLB。"
+   },
+   "resemblance": "a generic young woman ranger: short moss-green hooded capelet with a leaf-green trim, charcoal-brown leather jerkin with a short skirt hem, tan forearm and shin wraps, dark olive trousers, brown boots. The prompt names no game or IP; no match seen to a known game character's design, colours or emblems."
+  },
+  "shape": {
+   "knee_r": {
+    "l": 0.0641,
+    "r": 0.0654
+   },
+   "shape": {
+    "head_scale": 0.9,
+    "head_band": 0.05,
+    "head_x": 0.22,
+    "head_xband": 0.08
+   },
+   "height_before": 1.9,
+   "height_after_unscaled": 1.8623
+  },
+  "fit": {
+   "height": 1.9,
+   "scale": 1.937395,
+   "offset": [
+    0.00027,
+    0.970033,
+    -0.040062
+   ]
+  },
+  "decimate": {
+   "hi": {
+    "target": 9858,
+    "tris": 9858,
+    "ratio": 0.246462,
+    "source_tris": 39998
+   },
+   "lo": {
+    "target": 7472,
+    "tris": 7472,
+    "ratio": 0.186809,
+    "source_tris": 39998
+   }
+  },
+  "weights": {
+   "hi": {
+    "band": 0,
+    "force": 3340,
+    "mismatch": 1,
+    "kept": 1698
+   },
+   "lo": {
+    "band": 0,
+    "force": 2587,
+    "mismatch": 2,
+    "kept": 1243
+   }
+  },
+  "coat": {
+   "hi": {
+    "faces": 1166,
+    "cut_faces": 69,
+    "seam_edges": 69,
+    "tris": 10000
+   },
+   "lo": {
+    "faces": 926,
+    "cut_faces": 62,
+    "seam_edges": 62,
+    "tris": 7600
+   }
+  },
+  "fist": {
+   "hi": {
+    "angles": [
+     1.25,
+     1.25,
+     0.35
+    ],
+    "verts": 343
+   },
+   "lo": {
+    "angles": [
+     1.25,
+     1.25,
+     0.35
+    ],
+    "verts": 267
+   }
+  }
+ },
+ "outputs": {
+  "hero.glb": "fee28c16e41ca8614ac5e654c02db17699b207a51f4a80180533ae884e5954d5",
+  "hero_lo.glb": "624445f32bbc606c8833de3f4443cd296e360479ae5c5be9dde164d224a2ba20"
+ },
+ "resemblance": "a generic young woman ranger: short moss-green hooded capelet with a leaf-green trim, charcoal-brown leather jerkin with a short skirt hem, tan forearm and shin wraps, dark olive trousers, brown boots. The prompt names no game or IP; no match seen to a known game character's design, colours or emblems.",
+ "not_committed_note": "概念图 concept.png、源 GLB、UniRig 的权重 GLB 只在私有的 cinder-ai-src 里",
+ "ids": [
+  "hero-hunt-hi/aihero_hunt_hi",
+  "hero-hunt-lo/aihero_hunt_lo"
+ ]
+}

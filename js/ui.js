@@ -19,6 +19,8 @@
   const itemIcon = (item, cls) => ibox(IC.item(item), 'r' + item.rarity + (cls ? ' ' + cls : ''));
   // 按住 Alt 才展开的详情（触发规则、边界情况）：数据里的 alt / mechAlt。没有详情就什么都不加，提示行也不出；
   // 展开与否由 body 的 alt-on 类切换（见 update），所以浮窗、技能卡都不用重渲染
+  // 职业专属的一句（缺口 #9：夜猎用绊雷）：存档职业是夜猎、技能带 hunt 这一句时接在说明后面
+  const clsNote = (sk) => (sk.hunt && G.save && G.save.cls === 'hunt' ? ' <span class="sk-cls">' + sk.hunt + '</span>' : '');
   const altBox = (d) => (d && ui.foldAlt ? altFold(d) : d ? '<div class="alt-box"><div class="alt-d">' + d + '</div><div class="alt-h">' + (G.touch && G.touch.on ? G.T('长按查看详情') : G.T('按住 <kbd>Alt</kbd> 查看详情')) + '</div></div>' : '');
   // 窄屏的技能卡 / 辅助卡里（ui.foldAlt）：详情做成点开的折叠「详情」，不用长按
   const altFold = (d) => G.T('<details class="alt-fold"><summary>详情</summary><div class="alt-fd">') + d + '</div></details>';
@@ -3108,7 +3110,7 @@
       kind: cardTags(sk).map((t) => G.TAG_NAME[t]).join(' · '),
       up: '', // 技能宝石没有等级（gem-nolvl）：卡上不再有「升至 Lv」入口
       body:
-        '<div class="sk-desc"><span class="sk-dt">' + sk.desc + '</span>' + altBox(sk.alt) + '</div>' + variantRow(id) +
+        '<div class="sk-desc"><span class="sk-dt">' + sk.desc + clsNote(sk) + '</span>' + altBox(sk.alt) + '</div>' + variantRow(id) +
         (sk.combo ? '<div class="sk-combo">' + sk.combo.map((c, i) => '<span' + (c.w >= 2 ? ' class="fin"' : '') + '>' + (c.w >= 2 ? G.T('终结 ') : G.TF('第 {n} 段 ', { n: i + 1 })) + '×' + c.mult + '</span>').join('<i></i>') + '</div>' : '') +
         '<div class="sk-nums' + (mi ? ' ally' : '') + '">' + nums + '</div>' + note,
       socks: G.T('<div class="sk-socks"><span class="sk-socks-label">辅助</span>') + sockets + '</div>',
@@ -5249,7 +5251,7 @@
         const grow = sk.combo ? G.TF('{n} 段连招 · 伤害随武器成长', { n: sk.combo.length }) : sk.asMinion ? G.T('伤害按召唤物计算') : sk.edmg ? G.T('法术 · 随武器的物品等级成长') : G.T('伤害随武器成长');
         return (
           '<div class="tcard" style="--c:' + sk.color + '">' + tcHead('<span class="tc-skico">' + IC.skill(id) + '</span>', sk.name, G.TF('武器普攻 · {w} · 右键', { w: bName })) +
-          '<div class="tc-desc">' + sk.desc + '</div>' + altBox(sk.alt) +
+          '<div class="tc-desc">' + sk.desc + clsNote(sk) + '</div>' + altBox(sk.alt) +
           '<div class="tc-foot">' + grow + G.T(' · 不耗魔力') + (sk.rtype ? G.TF(' · 积攒{g}', { g: gName }) : '') + '</div>' +
           '<div class="tc-hint' + (on ? ' ok' : '') + '">' + (on ? G.T('正在右键上') : sk.btype === 'fists' ? G.T('空手时右键') : G.TF('装备{w}即可用右键', { w: bName })) + '</div></div>'
         );
@@ -5258,7 +5260,7 @@
         const U = sk.uskill ? uOfSkill(id) : null;
         return (
           '<div class="tcard' + (sk.uskill ? ' uskill' : '') + '" style="--c:' + sk.color + '">' + tcHead('<span class="tc-skico">' + IC.skill(id) + '</span>', sk.name, (sk.uskill ? G.T('烬铸技', 'tip') : G.T('武器技', 'tip')) + ' · ' + rName + ' · ' + G.TF('{g}技', { g: gName })) +
-          '<div class="tc-desc">' + sk.desc + '</div>' + altBox(sk.alt) +
+          '<div class="tc-desc">' + sk.desc + clsNote(sk) + '</div>' + altBox(sk.alt) +
           '<div class="tc-foot">' + G.TF('{g}满时 R 亮起，放出后清零', { g: gName }) + (sk.buff ? G.T(' · 吃增益持续时间') : G.T(' · 吃热度技伤害')) + G.T(' · 不能镶辅助</div>') +
           '<div class="tc-hint' + (cur ? ' ok' : '') + '">' + (cur ? G.T('正在 R 键上') : U ? G.TF('装备「{u}」即可在 R 键使用', { u: G.T(U.name, 'unique') }) : G.TF('装备{w}即可在 R 键使用', { w: rName })) + '</div></div>'
         );
@@ -5269,7 +5271,7 @@
         const rp = sk.replaces && G.SKILLS[sk.replaces];
         return (
           '<div class="tcard uskill" style="--c:' + sk.color + '">' + tcHead('<span class="tc-skico">' + IC.skill(id) + '</span>', sk.name, G.TF('烬铸技 · {src}', { src: esc(uSkillSrc(id)) }) + (sk.cd > 0 ? G.TF(' · 冷却 {s} 秒', { s: fmt1(sk.cd) }) : '')) +
-          '<div class="tc-desc">' + sk.desc + '</div>' + altBox(sk.alt) +
+          '<div class="tc-desc">' + sk.desc + clsNote(sk) + '</div>' + altBox(sk.alt) +
           '<div class="tc-foot">' + WGROW_TIP[wGrowKind(sk)] + G.T(' · 不能镶辅助') + (rp ? G.TF(' · 替换「{name}」', { name: rp.name }) : '') + '</div>' +
           '<div class="tc-hint' + (cur ? ' ok' : '') + '">' + (cur ? G.T('正在 R 键上') : U ? G.TF('装备「{u}」即可在 R 键使用', { u: G.T(U.name, 'unique') }) : G.T('装备对应的烬铸武器即可在 R 键使用')) + '</div></div>'
         );
@@ -5277,7 +5279,7 @@
       const bi = (G.BASES.weapon || []).findIndex((b) => b && b.wskill === id);
       return (
         '<div class="tcard" style="--c:' + sk.color + '">' + tcHead('<span class="tc-skico">' + IC.skill(id) + '</span>', sk.name, G.TF('武器技 · {w}', { w: bi >= 0 ? wTypeName(bi) : G.T('武器') }) + (sk.cd > 0 ? G.TF(' · 冷却 {s} 秒', { s: fmt1(sk.cd) }) : '')) +
-        '<div class="tc-desc">' + sk.desc + '</div>' + altBox(sk.alt) +
+        '<div class="tc-desc">' + sk.desc + clsNote(sk) + '</div>' + altBox(sk.alt) +
         '<div class="tc-foot">' + WGROW_TIP[wGrowKind(sk)] + G.T(' · 不能镶辅助</div>') +
         '<div class="tc-hint' + (cur ? ' ok' : '') + '">' + (cur ? G.T('正在 R 键上') : bi >= 0 ? G.TF('装备一把{w}即可在 R 键使用', { w: wTypeName(bi) }) : G.T('装备一把这种武器即可在 R 键使用')) + '</div></div>'
       );
@@ -7323,6 +7325,8 @@
   }
   function clsPreview(c) {
     if (!G.world || !G.world.setPlayerGear) return;
+    // hunter-model：预览时主角也换成这个职业的外观（有自己模型的职业；包没到先是烬卫的，到了再换）；c 为空 = 回到存档的职业
+    if (G.world.setPlayerClass) G.world.setPlayerClass(c || undefined);
     if (!c) return G.world.setPlayerGear(G.save.equip);
     const m = menu.cls && menu.cls.mode;
     const w = m === 'new' ? null : clsHeld(c);
@@ -7344,11 +7348,14 @@
     clsPreview(null);
   }
   // one：窄屏只显示选中的这一张（不是按钮，职业在上面那排标签里换）
+  // 选中的职业卡右边的半身像（hunter-model）：只给有自己主角外观的职业（tools/portrait/bake.mjs 用游戏里的模型拍的，assets/ui/portrait-<职业>.webp）
+  const CLS_PIC = { guard: 1, hunt: 1, lamp: 1 };
   function clsCard(c, sel, rec, one) {
     const C = G.CLASSES[c], sk = G.SKILLS[C.start.skill];
     const cur = menu.cls.mode === 'repick' && c === G.save.cls;
     return (
       (one ? '<div class="cl-card on cl-one-card" style="--c:' + C.color + '">' : '<button type="button" tabindex="-1" class="cl-card' + (sel ? ' on' : '') + (cur ? ' cl-now' : '') + '" data-tact="cl-sel" data-cls="' + c + '" style="--c:' + C.color + '">') +
+      (CLS_PIC[c] ? '<img class="cl-pic" src="assets/ui/portrait-' + c + '.webp" alt="" draggable="false">' : '') +
       '<div class="cl-top"><b>' + C.name + '</b>' + C.tags.map((t) => '<i>' + t + '</i>').join('') + clsDiff(C.diff) + (rec ? G.T('<em>推荐</em>') : cur ? G.T('<em class="dim">现在</em>') : '') + '</div>' +
       '<div class="cl-play">' + C.play + '</div>' + // class-quickwins：怎么打（每张卡都显示）
       '<div class="cl-line">' + C.line + '</div>' +
@@ -7879,6 +7886,7 @@
     }
     closeClass();
     G.applyClass(cls, 'new');
+    if (G.world && G.world.setPlayerClass) G.world.setPlayerClass(); // 职业定了：外观换成它的
     startHere(k);
   }
   // 还没有存档的新角色就地开始（不重载）：k = 落在哪一栏（-1 = 当前栏）
@@ -8844,7 +8852,7 @@
       return (
         '<div class="tcard" style="--c:' + sk.color + '">' + tcHead('<span class="ibox sk" style="--c:' + sk.color + '">' + IC.skill(id) + '</span>', sk.name, G.T('技能宝石')) +
         '<div class="tc-tags">' + cardTags(sk).map((t) => '<span>' + G.TAG_NAME[t] + '</span>').join('') + '</div>' +
-        '<div class="tc-desc">' + sk.desc + '</div>' + altBox(sk.alt) +
+        '<div class="tc-desc">' + sk.desc + clsNote(sk) + '</div>' + altBox(sk.alt) +
         '<div class="tc-foot">' + (sk.buff ? G.TF('额外混沌 {p}%（每一击）', { p: fmt1(Math.min(sk.flame.cap, sk.flame.k0 + sk.flame.k1 * (lv - 1))) }) : (sk.kind === 'summon' ? '' : sk.kind === 'aura' ? G.T('每跳基础伤害 ') : sk.useMult > 1 && !sk.weaponOnly ? G.T('每跳基础伤害 ') : G.T('基础伤害 ')) + dmg) + '<br>' +
         (sk.buff
           ? G.TF('魔力保留 {p}%', { p: sk.reserve })
@@ -9943,6 +9951,22 @@
     if (!G.save.tut.summon) coach.summonPing = true;
   }
 
+  // prog-curve（Q2a）：背包里能直接升成稀有、又比身上那件高 UPGRADE_GAP 级以上的装备（普通 → 点金石，魔法 → 冠冕石），没有返回 null
+  const UPGRADE_GAP = 2;
+  function upgradePick() {
+    const S = G.save;
+    let best = null;
+    for (const it of S.bag) {
+      if (!it || it.rarity > 1 || !G.canEquip(it)) continue;
+      const cur = it.rarity === 0 ? 'alch' : 'regal';
+      if (!(S.cur[cur] > 0) || !G.canCraft(it, cur)) continue;
+      const eq = S.equip[it.slot];
+      if (!eq || eq.rarity > 2) continue;
+      const d = (it.ilvl | 0) - (eq.ilvl | 0);
+      if (d >= UPGRADE_GAP && (!best || d > best.d)) best = { it, cur, d };
+    }
+    return best;
+  }
   // 每条只出一次：一出现就记进 save.tut（做没做到、被顶掉、被点掉、打起来收起都一样），之后不再出。
   // when：什么时候该出现；done(b)：玩家做到了（b 是出现那一刻的快照），做到了就提前收起；
   // 亮多久按字数算（coachShow 的 visT：一行 6 秒、两行 8 秒），点一下卡片立刻收起；两条之间至少隔 COACH_GAP_MS。
@@ -10120,6 +10144,18 @@
       when: () => curTotal() > coach.cur0 && G.save.bag.length + Object.keys(G.save.equip).length > 0,
       done: (b) => curTotal() < b.cur,
       panel: { tab: 'inv', html: G.T('把通货<b>拖到一件物品上</b>；微光尘让普通物品长出一条词缀') },
+    },
+    {
+      // prog-curve（Q2a）：背包里有一件比身上那件高 2 级以上的普通 / 魔法装备，手里正好有能把它直接升成稀有的通货
+      id: 'upgrade', calm: true, max: 45,
+      get html() {
+        const u = upgradePick();
+        if (!u) return G.T('背包里有更高等级的装备：用<b>点金石</b>或<b>冠冕石</b>直接升成稀有');
+        return G.TF('背包里的{slot}比身上的高 {n} 级：按 <kbd>I</kbd>，把<b>{cur}</b>拖上去，直接升成稀有', { slot: G.SLOT_NAME[u.it.slot], n: u.d, cur: G.CURRENCY[u.cur].name });
+      },
+      when: () => !!upgradePick(),
+      done: (b) => curTotal() < b.cur || !upgradePick(),
+      panel: { tab: 'inv', html: G.T('把<b>点金石</b>（普通物品）或<b>冠冕石</b>（魔法物品）<b>拖到</b>那件更高等级的装备上') },
     },
     {
       id: 'support', calm: true, max: 45,
@@ -10647,6 +10683,11 @@
     hintsGap: (ms) => {
       coach.gapT = performance.now() + (ms || 0);
       coach.pollT = 0;
+    },
+    // 测试用（prog-curve）：「升级装备」提示现在会挑哪件（null = 不出）
+    upgradePick: () => {
+      const u = upgradePick();
+      return u ? { uid: u.it.uid, cur: u.cur, d: u.d } : null;
     },
     // 测试用（lang-en 漏翻扫描）：每条新手提示现在的写法（含面板里那一句，触屏时已换成触屏说法），不显示、不记看过
     hintTexts: () => HINTS.map((h) => ({ id: h.id, calm: !!h.calm, html: touchText(h.html), panel: h.panel ? touchText(h.panel.html) : '' })),

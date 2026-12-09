@@ -31,7 +31,7 @@
   G.CUTIN_TL = TL; // 测试读总长
   // 立绘（AI 2D 插画，用户的出图流程；来源记录在图旁边的 provenance.json）：职业 → 图片路径。
   // 只在完整演出里用；没载好（第一次、或载失败）就照没有立绘放，不等它
-  G.CUTIN_ART = { guard: 'assets/ai/splash_ult_guard/ult-guard-04.webp' };
+  G.CUTIN_ART = { guard: 'assets/ai/splash_ult_guard/ult-guard-04.webp', hunt: 'assets/ai/splash_ult_hunter/ult-hunter-02.webp' };
   const artImg = {}; // 职业 → { img, ok }
   function prime(cls) {
     const src = G.CUTIN_ART[cls];
@@ -107,6 +107,10 @@
   // 右边留给印章；慢慢推近一点。镜头离主角 3.6 → 3.1 米，FOV 38，头脚都在画里
   const shot = { px: 0, py: 0, pz: 0, lx: 0, ly: 0, lz: 0, fov: 38 };
   function shotAt(t) {
+    return (SHOTS[C.cls] || shotGuard)(t);
+  }
+  function shotGuard(t) {
+    shot.fov = 38;
     const T = TL.full;
     const f = Math.min(1, Math.max(0, (t - T.shot[0]) / (T.shot[1] - T.shot[0])));
     const side = 0.78 + 0.1 * f; // 从主角朝向往右手边偏的角度（弧度）
@@ -122,6 +126,27 @@
     shot.ly = 1.0;
     return shot;
   }
+  // 夜猎（千影猎杀）：从主角左前方的低机位看伏低蓄势的主角（烬卫那一镜在右前方，方向相反），一边推近一边往正面绕一点；
+  // 主角落在画面右边，左边留给斜带和名字。机位离地 0.65–0.75 米，不贴地（贴地会穿过脚下的光环）
+  function shotHunt(t) {
+    shot.fov = 40;
+    const T = TL.full;
+    const f = Math.min(1, Math.max(0, (t - T.shot[0]) / (T.shot[1] - T.shot[0])));
+    const e = ease(f);
+    const side = 0.95 - 0.2 * e; // 从主角朝向往左手边偏的角度（弧度）
+    const d = 3.3 - 0.7 * e;
+    const a = C.face + side;
+    shot.px = C.hx + Math.sin(a) * d;
+    shot.pz = C.hz + Math.cos(a) * d;
+    shot.py = 0.65 + 0.1 * e;
+    // 镜头的右方向（水平）：看向主角左边一点，主角就偏到画面右边
+    const rx = Math.cos(a), rz = -Math.sin(a);
+    shot.lx = C.hx - rx * 0.7;
+    shot.lz = C.hz - rz * 0.7;
+    shot.ly = 0.85;
+    return shot;
+  }
+  const SHOTS = { guard: shotGuard, hunt: shotHunt };
 
   const ctl = {
     on: () => C.on,
@@ -161,7 +186,7 @@
       C.el.className = 'on ci-' + mode + (a ? ' art' : '');
       document.documentElement.classList.add('cutin-on');
       C.posed = false;
-      if (mode === 'full' && W.play(P.ent, 'ult_pose', { hold: true })) C.posed = true;
+      if (mode === 'full' && W.play(P.ent, U.pose || 'ult_pose', { hold: true })) C.posed = true;
       G.sfx('cutin');
       paint();
       return true;
@@ -204,7 +229,11 @@
     if (C.el) C.el.className = '';
     const P = G.player;
     // 定格前已经开始的冲斩动作接着播（模拟里焚心断才刚开始）
-    if (C.posed && !aborted && P.ult) W.play(P.ent, 'ult_dash', { dur: 0.5, contact: Math.max(0.05, ((G.ULT[C.cls] || {}).t || { dash: 0.28 }).dash - P.ult.t), fade: 0.05 });
+    const U = G.ULT[C.cls] || {};
+    if (C.posed && !aborted && P.ult) {
+      if (U.hops) W.play(P.ent, 'ult_hunt_rise', { dur: 0.3, contact: Math.max(0.05, U.t.lead - P.ult.t), fade: 0.05 }); // 千影：从伏低蹬起来，接第一闪
+      else W.play(P.ent, 'ult_dash', { dur: 0.5, contact: Math.max(0.05, (U.t || { dash: 0.28 }).dash - P.ult.t), fade: 0.05 });
+    }
     C.posed = false;
   }
 

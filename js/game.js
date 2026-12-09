@@ -1837,6 +1837,7 @@
       G.SKILLS[id] = G.skillVariant(id, w);
       const sk = G.SKILLS[id];
       if (sk.kind === 'heart') return heartRatioVal(sk);
+      if (sk.kind === 'dmark') return 1 + sk.mark.amp / 100; // 索命印：单体对等按「打带印的目标」的增伤算（钉本身那一下各式一样）
       if (sk.kind === 'imbue') {
         // 装填（imbue）：单体对等按「主力投射物 × 开着这种装填」算——附带的元素伤害、打冰缓的加成、雷楔放电（钉满 n 枚放 zap 份，平均每一击 +zap）
         const I = sk.imbue, add = I.add + I.addLv * ((G.skillLvl(id) || 1) - 1);
@@ -2402,6 +2403,7 @@
     const fam = sk.basic ? RFAM[sk.rtype] : sk.rgauge ? RFAM[sk.wtype] : null;
     if (fam === 'gun' && sk.basic && S.heatDmg) more *= 1 + (S.heatDmg / 100) * Math.min(1, (P.gauge.heat || 0) / G.RANGED.max);
     if (fam === 'gun' && sk.rgauge && S.rDmg) more *= 1 + S.rDmg / 100;
+    if (id === 'snare' && CP.cls === 'hunt') more *= G.HUNT.snare.dmg; // 夜猎用绊雷只做控场（缺口 #9）：技能卡上的数字跟着变
     // 远程普攻的出手节奏也乘武器攻速（别的武器技按各自的武器定好了节奏，不乘）
     const speed = P.speedMult * (1 + speedPct / 100) * (isAttack && (!isWs || sk.basic) ? wp.aps : 1);
     let cost = sk.mana * (1 + 0.05 * (lvl - 1)) * costMult * (1 - Math.min(80, S.costReduce || 0) / 100);
@@ -4486,10 +4488,23 @@
     const PO = G.POISE;
     const broken = e.brokenT > 0;
     // rqBrk：渊契「崩势」扩散出来的破绽；渊印「领群」：领群者附近同群的怪受到的伤害 −15%；encDR：异兆的减伤（灰誓者有图腾立着时）
-    const m = (mult === undefined ? 1 : mult) * (broken || e.rqBrk > 0 ? PO.taken : 1) * (e.auraBuff ? 1 - G.runMods.aura.dr : 1) * (e.encDR > 0 ? 1 - e.encDR : 1);
+    const m = (mult === undefined ? 1 : mult) * (broken || e.rqBrk > 0 ? PO.taken : 1) * (e.auraBuff ? 1 - G.runMods.aura.dr : 1) * (e.encDR > 0 ? 1 - e.encDR : 1) * (e.dMark > 0 ? dmarkK(e, ctx, inf) : 1); // 索命印：受到你的伤害 +amp%
     e.hurtAt = state.time; // 渊印「回生」：几秒没挨打才回血
     combat.dealt = state.time; // 含流血等持续伤害、召唤物的命中（都走这里）
-    const hit = P.relic.xizhu ? G.relicDarkHit(e, ctx, m, !!(inf.minion || ctx.minion || ctx.asMinion)) : G.calcHit(ctx, m); // 渊契「暗域」：增伤、没发现你时必暴
+    // 夜猎（hunter-kit）：打带印的 / 翻滚后的这一击加暴击率，远近按距离 / 背后加伤害（没有夜猎被动时不进来）
+    const hOwn = CP.cls === 'hunt' && huntOwn(ctx, inf);
+    let hm = m, hc0 = -1;
+    if (hOwn) {
+      huntPre(e, ctx, inf, _hk);
+      hm = m * _hk.m;
+      if (_hk.crit > 0) {
+        hc0 = ctx.crit;
+        ctx.crit = Math.min(100, hc0 + _hk.crit);
+      }
+    }
+    const hit = P.relic.xizhu ? G.relicDarkHit(e, ctx, hm, !!(inf.minion || ctx.minion || ctx.asMinion)) : G.calcHit(ctx, hm); // 渊契「暗域」：增伤、没发现你时必暴
+    if (hc0 >= 0) ctx.crit = hc0;
+    if (hOwn) huntPost(e);
     const hp0 = e.hp;
     // 敌人的元素抗性：穿透 = 技能的（破障）+ 你亲手的命中再加装备上的「元素穿透」（召唤物不吃）。
     // 异常触发的伤害（ctx.proc：爆燃 / 电弧 / 尸爆 / 放电 / 锁链等）本来就是按扣过抗性的伤害算的，不再扣一次
@@ -4688,6 +4703,8 @@
     const inf = info || NO_INFO;
     if (e.vDot && e.vDot.pool > 0) dotJump(e); // 刻式「传焰」：宿主死了，没烧完的黑焰跳出去
     if (CP.ult) ultKill(e); // 烬魄：打死敌人
+    if (e.hMark > 0) huntKill(e); // 夜猎：猎印跳走、收割
+    if (e.dMark > 0) dmarkDeath(e); // 索命印：跳走（连索：先炸开）
     e.dead = true;
     e.deathT = 0.25;
     e.hp = 0;
@@ -5840,9 +5857,14 @@
     _cand.sort((a, b) => b.score - a.score);
     for (const it of _cand) {
       const e = it.e;
-      // 新目标从靠近自己的一侧切入；同一个目标换个方位
-      const ang0 = c && e === c.last ? c.lastAng + FLICK_TURN : Math.atan2(P.x - e.x, P.z - e.z);
-      if (flickerSpot(e, ang0, out)) return true;
+      // 新目标从靠近自己的一侧切入；同一个目标换个方位。
+      // 夜猎「远近」（hunter-kit 缺口 #6）：每一刀都落在敌人背后（按它此刻的朝向），同一个目标在背后左右换边
+      const back = CP.has.far;
+      const ang0 = back ? (e.ang || 0) + Math.PI + (c && e === c.last ? ((c.hit.get(e) || 0) % 2 ? -0.5 : 0.5) : 0) : c && e === c.last ? c.lastAng + FLICK_TURN : Math.atan2(P.x - e.x, P.z - e.z);
+      if (flickerSpot(e, ang0, out)) {
+        out.back = back && huntBehind(e, out.x, out.z);
+        return true;
+      }
     }
     return false;
   }
@@ -5897,6 +5919,7 @@
       W.decal(0, (ox + P.x) / 2, (oz + P.z) / 2, dd / 2, Math.atan2(P.x - ox, P.z - oz), hex, 0.3, 0.22); // 贴地一道擦痕
     }
     W.burst(P.x, 1.0, P.z, hex, 8, 2.4, 0.22);
+    W.shadeFx(ox, oz, P.x, P.z); // vfx4：高画质的影子残像 / 擦痕（只是画面）
     const lead = Math.min(sk.lead[c.last ? 1 : 0], ctx.time * 0.55);
     const leadNext = Math.min(sk.lead[1], ctx.time * 0.55);
     P.iframe = Math.max(P.iframe, lead * 0.95); // 到出刀那一刻已经过期
@@ -5905,6 +5928,7 @@
     c.pend = e;
     c.last = e;
     c.lastAng = _fs.a;
+    c.back = !!_fs.back; // 远近：落在背后的这一刀按背刺算（出刀前它转身也算）
     c.alt = !c.alt;
     c.strikeT = c.t + lead;
     c.nextT = c.strikeT + ctx.time - leadNext; // 两刀之间隔 time 秒（出手速度中途变了也按新的走）
@@ -5932,6 +5956,7 @@
     P.face = c.aim = ang;
     c.hit.set(e, (c.hit.get(e) || 0) + 1);
     W.slash(P.x, P.z, ang, dist(cx, cz, P.x, P.z) + R * 0.75, 140, hex, { dir: c.alt ? 1 : -1, dur: 0.16 });
+    W.shadeCut(P.x, P.z, cx, cz, ang, R, c.alt); // vfx4：高画质的斩弧 / 交叉斩光（只是画面）
     G.sfx('swing', { step: c.alt ? 0 : 1 });
     const hits = enemiesIn(cx, cz, R);
     if (sk.mech === 'clone') shadeClone(ctx, e, cx, cz, R); // 刻式「影分」：另一侧的影子 0.3 秒后补这一刀
@@ -5939,7 +5964,7 @@
     let crit = false;
     let top = 'phys';
     for (const o of hits) {
-      G.hitEnemy(o, ctx, 1, { ang: Math.atan2(o.x - P.x, o.z - P.z), w: 0, kb: sk.kb, poise: sk.poise, quiet: true });
+      G.hitEnemy(o, ctx, 1, { ang: Math.atan2(o.x - P.x, o.z - P.z), w: 0, kb: sk.kb, poise: sk.poise, quiet: true, back: o === e && c.back });
       crit = crit || lastHit.crit;
       top = lastHit.type;
       if (sk.mech === 'mark' && !o.dead) {
@@ -6871,7 +6896,10 @@
     }
     if (sk.spark) emberChain(p.ctx, e, buffId === 'emberstorm' && b ? b.spark : null);
     if (killed && buffId === 'emberstorm' && b && b.blast) emberBlast(p.ctx, e, b.blast);
+    else if (killed && sk.spark && sk.spark.shatter && e.freeze > 0) emberBlast(p.ctx, e, emberShard(sk.spark)); // 平时：冻着被打死的碎成小冰爆（缺口 #9）
   }
+  // 平时的小冰爆：凛冬冰爆的 shatter 倍（hunter-kit 缺口 #9）
+  const emberShard = (S0) => ({ r: G.SKILLS.emberstorm.buff.blast.r, mult: G.SKILLS.emberstorm.buff.blast.mult * S0.shatter });
   // 冰晶（凛羽）：从 e 跳向 r 米内最近的、这一串还没跳过的敌人，最多 n 跳，每跳 mult 倍（冰霜）。拿着凛羽时每跳再灌一点冰霜异常值
   function emberChain(ctx, e0, boost) {
     const S0 = ctx.sk.spark;
@@ -6897,12 +6925,15 @@
       seen.add(best);
       i++;
       if (!fxOpt('emberSpark', from.x, from.z, best.x, best.z)) G.world.bolt([{ x: from.x, z: from.z }, { x: best.x, z: best.z }], 0x9fd8ff, true);
-      G.hitEnemy(best, fctx, mult, { ang: Math.atan2(best.x - from.x, best.z - from.z), w: 0, kb: 0.2, poise: 3, quiet: true, extra: true });
+      const frz = best.freeze > 0;
+      const chilled = S0.chill && best.bu && best.bu.cold > 0; // 冰缓中的敌人多吃一点（缺口 #9）
+      G.hitEnemy(best, fctx, mult * (chilled ? 1 + S0.chill : 1), { ang: Math.atan2(best.x - from.x, best.z - from.z), w: 0, kb: 0.2, poise: 3, quiet: true, extra: true });
       const killed = lastHit.killed;
       if (P.uMech === 'ember' && !best.dead) G.fillMeter(best, 'cold', G.EMBER_MECH.ignite);
       state.stats.embers = (state.stats.embers || 0) + 1;
       const b = G.rangedBuff();
       if (killed && P.rbuff && P.rbuff.id === 'emberstorm' && b && b.blast) emberBlast(ctx, best, b.blast);
+      else if (killed && frz && S0.shatter) emberBlast(ctx, best, emberShard(S0));
       from = { x: best.x, z: best.z };
       G.after(0.06, hop);
     };
@@ -6933,7 +6964,7 @@
       src.fHits = (src.fHits || 0) + 1;
       if (src.fHits > F.cap) return;
     }
-    let v = F.hit * (hit.crit ? F.crit : 1) * (dist(e.x, e.z, P.x, P.z) >= F.farD ? F.far : 1);
+    let v = F.hit * (hit.crit ? F.crit : 1) * (dist(e.x, e.z, P.x, P.z) >= F.farD ? F.far : 1) * (e.dMark > 0 ? 1 + G.SKILLS.deathmark.mark.focus : 1); // 索命印「定命」：打它多攒专注
     v *= Math.max(0, 1 + (P.S.focusGain || 0) / 100) / speedK(ctx);
     P.gauge.focusIdle = 0;
     G.addGauge('focus', v);
@@ -10670,6 +10701,7 @@
     groupHit(full, ctx, 1, (e) => ({ ang: Math.atan2(e.x - m.x, e.z - m.z), quiet: true }), ch.n === 0);
     if (part.length) groupHit(part, ctx, CH.k, (e) => ({ ang: Math.atan2(e.x - m.x, e.z - m.z), quiet: true, kb: 0.3 }), false);
     if (list.length && ch.n === 0) G.hitStop((sk.stop || 30) * ctx.stopK);
+    if (CP.cls === 'hunt') for (const e of list) if (!e.dead) G.fillMeter(e, 'cold', G.HUNT.snare.chill); // 夜猎：炸到的都冰缓（缺口 #9）
     fxOpt('mineBoom', m.x, m.z, R, ch.n > 0); // 连爆的第二枚起：一圈暗色碎片（cluster calm）
     if (ch.n === 0) G.sfx('cls2', { type: 'boom' });
     if (CH) {
@@ -10696,6 +10728,7 @@
           const r = C.r * ak, l2 = [];
           for (const e of enemiesIn(bx, bz, r)) if (losClear(bx, bz, e.x, e.z)) l2.push(e);
           groupHit(l2, ctx, C.k, (e) => ({ ang: Math.atan2(e.x - bx, e.z - bz), w: 0, kb: 0.6, poise: 8, quiet: true }), true);
+          if (CP.cls === 'hunt') for (const e of l2) if (!e.dead) G.fillMeter(e, 'cold', G.HUNT.snare.chill);
           fxOpt('mineBoom', bx, bz, r, true);
           state.stats.bomblets = (state.stats.bomblets || 0) + 1;
         });
@@ -11054,6 +11087,87 @@
     ctx.heartGen = 9; // 灼烧打死的不炸
     for (const e of enemiesIn(P.x, P.z, W0.r)) tickHit(e, ctx, W0.k, { ang: Math.atan2(e.x - P.x, e.z - P.z), w: 0, kb: 0, poise: 1, quiet: true, faint: true, extra: true }, true);
   }
+
+  // ---------- 索命印（hunter-kit 缺口 #8）----------
+  // 印记在敌人身上（e.dMark 剩余秒数），DM.e 是现在带印的那一个（同一时间只有 1 个）。按模拟时间、没有随机数
+  const DM = (G.dmState = { e: null });
+  function dmarkOff() {
+    const e = DM.e;
+    DM.e = null;
+    if (!e) return;
+    e.dMark = 0;
+    if (G.world.dmark) G.world.dmark(e, false);
+  }
+  function dmarkOn(e, dur) {
+    if (DM.e && DM.e !== e) dmarkOff();
+    DM.e = e;
+    e.dMark = dur;
+    if (G.world.dmark) G.world.dmark(e, true);
+  }
+  function dmTick(dt) {
+    const e = DM.e;
+    if (!e) return;
+    if (e.dead || e.executed || state.enemies.indexOf(e) < 0) return dmarkOff();
+    e.dMark -= dt;
+    if (e.dMark <= 0) dmarkOff();
+  }
+  // 这一击吃不吃索命印的增伤：你和你的攻击打到带印的敌人（召唤物、持续伤害不算）
+  const dmarkK = (e, ctx, inf) => (e.dMark > 0 && !inf.minion && !inf.tick && !inf.dot && !ctx.minion && !ctx.asMinion ? 1 + G.SKILLS.deathmark.mark.amp / 100 : 1);
+  // 带印的敌人倒下：连索先在原地炸开，再跳给 jump 米内最近的敌人（定命不跳）
+  function dmarkDeath(e) {
+    const M = G.SKILLS.deathmark.mark;
+    const W = G.world;
+    DM.e = null;
+    e.dMark = 0;
+    if (W.dmark) W.dmark(e, false);
+    if (M.burst) {
+      const ctx = G.skillCtx('deathmark');
+      if (W.dmarkBurst) W.dmarkBurst(e.x, e.z, M.burst.r);
+      for (const o of enemiesIn(e.x, e.z, M.burst.r)) if (o !== e) G.hitEnemy(o, ctx, M.burst.mult, { ang: Math.atan2(o.x - e.x, o.z - e.z), w: 1, kb: 0.8, poise: 8, quiet: true, extra: true });
+      state.stats.dmarkBursts = (state.stats.dmarkBursts || 0) + 1;
+    }
+    if (!(M.jump > 0)) return;
+    let best = null, bd = M.jump;
+    for (const o of state.enemies) {
+      if (o === e || o.dead || o.executed) continue;
+      const d = dist(o.x, o.z, e.x, e.z) - (o.r || 0);
+      if (d < bd) {
+        bd = d;
+        best = o;
+      }
+    }
+    if (!best) return;
+    dmarkOn(best, M.dur);
+    state.stats.dmarkJumps = (state.stats.dmarkJumps || 0) + 1;
+    if (W.huntMarkJump) W.huntMarkJump(e.x, e.z, best.x, best.z, best.height || 2);
+  }
+  // 放出去：准星 5 米内离准星最近的敌人优先，没有就取 range 米内离你最近的（都要看得见）
+  SKILL_FX.dmark = function (ctx, a) {
+    const sk = ctx.sk, m = G.input.mouse;
+    let best = null, bs = Infinity;
+    for (const e of state.enemies) {
+      if (e.dead || e.executed) continue;
+      const dp = dist(e.x, e.z, P.x, P.z);
+      if (dp - (e.r || 0) > sk.range || !losClear(P.x, P.z, e.x, e.z)) continue;
+      const dm = dist(e.x, e.z, m.wx, m.wz) - (e.r || 0);
+      const sc = dm <= 5 ? dm : 1000 + dp;
+      if (sc < bs) {
+        bs = sc;
+        best = e;
+      }
+    }
+    if (!best) {
+      flickerNoTarget();
+      return;
+    }
+    const ang = Math.atan2(best.x - P.x, best.z - P.z);
+    P.face = ang;
+    if (G.world.dmarkCast) G.world.dmarkCast(P.x, P.z, best.x, best.z, best.height || 2);
+    G.hitEnemy(best, ctx, 1, { ang, w: 0, kb: sk.kb, poise: sk.poise });
+    if (!best.dead) dmarkOn(best, sk.mark.dur * (ctx.durK || 1));
+    G.sfx('shot', { type: 'bow' });
+    state.stats.dmarks = (state.stats.dmarks || 0) + 1;
+  };
 
   // ---------- 跳射 ----------
   SKILL_FX.leap = function (ctx, a) {
@@ -11681,6 +11795,10 @@
     if (G.runMods.sluggish) r.cdMax *= 1 + G.runMods.sluggish.roll; // 渊印「迟滞」
     r.cd = r.cdMax;
     P.iframe = Math.max(P.iframe, 0.32);
+    if (CP.has.lean) {
+      HM.lean = G.HUNT.lean.t; // 借势：翻滚后的下一击必暴
+      HM.leanHit = false;
+    }
     // 机炮扫射中翻滚：枪管不停转，滚完接着按住右键就是原来的射速（gun-gauge：躲一下不该把转速和热度节奏一起丢掉）
     if (P.cast && P.cast.ranged && P.cast.rtype === 'gatling') P.gun.keepT = r.t + GUN_ROLL_KEEP;
     P.cast = null; // 翻滚取消挥砍：没出手的起手直接作废，已出手的跳过收招
@@ -11960,6 +12078,8 @@
     CP.has = has;
     CP.ult = has.ult && G.ULT[cls] ? G.ULT[cls] : null;
     if (!has.ash) ASH.n = ASH.t = 0;
+    if (!has.mark) huntClear();
+    if (!has.lean) HM.lean = 0;
   };
   G.cpHas = (id) => !!CP.has[id];
 
@@ -12017,6 +12137,123 @@
   }
   const _cpk = { m: 1, p: 1 };
 
+  // ---------- 夜猎：猎印 / 借势 / 远近 / 收割 / 群猎（hunter-kit）----------
+  // 猎印记在敌人身上（e.hMark 剩余秒数），HM.list 是现在带印的敌人；e.hHitAt 是你上一次亲手打中它的时刻（判断「先手」）。
+  // 全部按模拟时间、没有随机数；没有夜猎被动时一个钩子都不进
+  const HM = (P.hm = { list: [], lean: 0, leanHit: false, jumps: 0 });
+  const huntCap = () => (CP.has.pack ? G.HUNT.mark.capPack : G.HUNT.mark.cap);
+  function huntClear() {
+    for (const e of HM.list) {
+      e.hMark = 0;
+      if (G.world.huntMark) G.world.huntMark(e, false);
+    }
+    HM.list.length = 0;
+    HM.leanHit = false;
+  }
+  function huntMarkOn(e) {
+    if (!e || e.dead || e.executed) return false;
+    if (!(e.hMark > 0)) HM.list.push(e);
+    e.hMark = G.HUNT.mark.dur;
+    if (G.world.huntMark) G.world.huntMark(e, true);
+    return true;
+  }
+  function huntMarkOff(e) {
+    e.hMark = 0;
+    const i = HM.list.indexOf(e);
+    if (i >= 0) HM.list.splice(i, 1);
+    if (G.world.huntMark) G.world.huntMark(e, false);
+  }
+  function huntTick(dt) {
+    if (HM.leanHit) {
+      HM.leanHit = false;
+      HM.lean = 0;
+    }
+    if (HM.lean > 0) HM.lean = Math.max(0, HM.lean - dt);
+    for (let i = HM.list.length - 1; i >= 0; i--) {
+      const e = HM.list[i];
+      if (e.dead || e.executed || !(state.enemies.indexOf(e) >= 0)) {
+        huntMarkOff(e);
+        continue;
+      }
+      e.hMark -= dt;
+      if (e.hMark <= 0) huntMarkOff(e);
+    }
+  }
+  // 你亲手的一击（不含召唤物 / 异常触发 / 光环 / 持续伤害；角色技自己算）打到 e 之前：暴击率加多少、伤害乘多少（写进 out）
+  const _hk = { crit: 0, m: 1 };
+  const huntOwn = (ctx, inf) => ctx.id !== 'ult' && !inf.minion && !inf.aura && !inf.proc && !inf.tick && !inf.dot && !ctx.proc && !ctx.minion && !ctx.asMinion;
+  function huntWType() {
+    const w = G.save.equip && G.save.equip.weapon;
+    const b = w && w.slot === 'weapon' && G.BASES.weapon[w.baseIdx];
+    return b ? b.type : null;
+  }
+  // 敌人背对着 (x, z)：从敌人看过去，(x, z) 在它朝向两侧 far.arc 弧度以外
+  function huntBehind(e, x, z) {
+    let d = Math.atan2(x - e.x, z - e.z) - (e.ang || 0);
+    while (d > Math.PI) d -= 2 * Math.PI;
+    while (d < -Math.PI) d += 2 * Math.PI;
+    return Math.abs(d) > G.HUNT.far.arc;
+  }
+  function huntPre(e, ctx, inf, out) {
+    out.crit = 0;
+    out.m = 1;
+    if (ctx.id === 'ult') return out;
+    const H = G.HUNT;
+    if (e.hMark > 0) out.crit += H.mark.crit;
+    if (HM.lean > 0) {
+      out.crit = 100;
+      HM.leanHit = true; // 这一帧打中的都算；下一帧开头清掉
+    }
+    if (CP.has.far) {
+      const wt = huntWType();
+      if (wt === 'daggers') {
+        if (inf.back || huntBehind(e, P.x, P.z)) out.m *= 1 + H.far.back;
+      } else if (wt === 'huntbow' || wt === 'emberbow') {
+        if (dist(e.x, e.z, P.x, P.z) - (e.r || 0) > H.far.d) out.m *= 1 + H.far.bow;
+      }
+    }
+    return out;
+  }
+  // 打完：先手留印（3 秒没被你打过、还没到上限）
+  function huntPost(e) {
+    const H = G.HUNT.mark;
+    const fresh = !(e.hHitAt > -1e9) || state.time - e.hHitAt >= H.fresh;
+    e.hHitAt = state.time;
+    if (!CP.has.mark || e.dead || e.hMark > 0 || !fresh) return;
+    if (HM.list.length >= huntCap()) return;
+    huntMarkOn(e);
+  }
+  // 带印的敌人倒下：印跳给 jump 米内最近、没带印的敌人（烬魄 +act）；收割：回魔力，精英 / 首领还转好翻滚、加专注
+  function huntKill(e) {
+    const H = G.HUNT;
+    huntMarkOff(e);
+    if (CP.has.harvest) {
+      P.mana = Math.min(P.maxMana, P.mana + H.harvest.mana);
+      if (e.elite || e.isBoss) {
+        P.roll.cd = 0;
+        const rw = G.rangedWeapon();
+        if (rw && rw.family === 'bow') G.addGauge('focus', H.harvest.focus);
+      }
+      state.stats.huntHarvest = (state.stats.huntHarvest || 0) + 1;
+    }
+    let best = null, bd = H.mark.jump;
+    for (const o of state.enemies) {
+      if (o === e || o.dead || o.executed || o.hMark > 0) continue;
+      const d = dist(o.x, o.z, e.x, e.z) - (o.r || 0);
+      if (d < bd) {
+        bd = d;
+        best = o;
+      }
+    }
+    if (!best) return;
+    huntMarkOn(best);
+    HM.jumps++;
+    state.stats.huntJumps = (state.stats.huntJumps || 0) + 1;
+    if (G.world.huntMarkJump) G.world.huntMarkJump(e.x, e.z, best.x, best.z, best.height || 2);
+    ultGain(G.ULT.gain.act); // 跳印攒烬魄：和伤害一样受放完后的冷静期限制（千影连闪途中跳的不加）
+  }
+  G.huntState = () => ({ marks: HM.list.length, cap: huntCap(), lean: +HM.lean.toFixed(2), jumps: HM.jumps, list: HM.list.map((e) => e.uid || e.kind) });
+
   // ---------- 烬魄量表 ----------
   G.ultMax = () => G.ULT.max;
   G.ultVal = () => (CP.ult ? G.save.ult || 0 : 0);
@@ -12054,11 +12291,18 @@
   function ultHit(e, dmg) {
     if (!CP.ult || UG.lock > 0 || P.ult || !(dmg > 0)) return;
     const g = G.ULT.gain;
-    let v = Math.min(UG.bank, ((dmg / Math.max(1, e.maxHp)) * 100) * g.dmgK);
-    if (e.isBoss) v = Math.min(v, UG.bossBank);
+    const pct = (dmg / Math.max(1, e.maxHp)) * 100;
+    // 首领单独一条（hunter-kit）：按首领生命的比例 × bossK，每秒最多 gain.boss，不占普通份额
+    if (e.isBoss) {
+      const v = Math.min(UG.bossBank, pct * g.dmgK * (g.bossK || 1));
+      if (!(v > 0)) return;
+      UG.bossBank -= v;
+      ultGain(v);
+      return;
+    }
+    const v = Math.min(UG.bank, pct * g.dmgK);
     if (!(v > 0)) return;
     UG.bank -= v;
-    if (e.isBoss) UG.bossBank -= v;
     ultGain(v);
   }
   function ultKill(e) {
@@ -12085,8 +12329,10 @@
   function ultTotal() {
     const bid = G.weaponBasic();
     if (!bid) return 0;
-    return G.skillDps(G.skillCtx(bid)) * CP.ult.sec;
+    return G.skillDps(G.skillCtx(bid)) * CP.ult.sec * (CP.ult.hops ? huntCritK(relicAtkCtx(1, 1, 0, 0)) : 1);
   }
+  // 千影猎杀刀刀暴击：每刀按平常暴击率折算的份额，实际打出 暴击倍率 ÷ 平均暴击系数 倍
+  const huntCritK = (c) => c.critMulti / 100 / (1 + (c.crit / 100) * (c.critMulti / 100 - 1));
   G.ultTotal = () => (CP.ult ? ultTotal() : 0);
   // 终式的目标：冲斩路线上 / 落点砸地范围里破绽中的敌人，取最近的
   function ultFinTarget(ang, len, R) {
@@ -12110,10 +12356,130 @@
     if (G.ultVal() < G.ULT.max) return false;
     return !P.cast || (P.cast.fired && P.cast.t >= P.cast.cancelT);
   }
+  // ---------- 千影猎杀（夜猎）----------
+  // 目标：range 米内（量到边缘）、看得见的敌人，最多 hops 个：破绽中的排最前（终式），其余按离准星、离自己的远近
+  function huntTargets(U) {
+    const m = G.input.mouse, out = [];
+    for (const e of state.enemies) {
+      if (e.dead || e.executed || !e.ent) continue;
+      if (dist(e.x, e.z, P.x, P.z) - (e.r || 0) > U.range) continue;
+      if (!losClear(P.x, P.z, e.x, e.z)) continue;
+      out.push({ e, s: (e.brokenT > 0 ? -1000 : 0) + dist(e.x, e.z, m.wx, m.wz) * 0.5 + dist(e.x, e.z, P.x, P.z) });
+    }
+    out.sort((a, b) => a.s - b.s);
+    return out.slice(0, U.hops).map((it) => it.e);
+  }
+  function huntStart(U) {
+    const list = huntTargets(U);
+    const W = G.world;
+    const n = list.length;
+    // hops 刀轮流分：第 k 刀砍 list[k % n]；每个目标在分到的刀里吃满一份（share = 1 / 刀数）
+    const plan = [], cuts = new Map();
+    for (let k = 0; k < U.hops; k++) {
+      const e = list[k % n];
+      plan.push(e);
+      cuts.set(e, (cuts.get(e) || 0) + 1);
+    }
+    const fin = list.find((e) => e.brokenT > 0) || null;
+    if (fin) fin.execLock = true;
+    const ctx = relicAtkCtx(1, 1, 0.4, 0);
+    ctx.id = 'ult';
+    const avg = Math.max(1e-6, G.avgHit(ctx)); // 按平常的暴击率折算
+    ctx.crit = 100; // 刀刀暴击
+    const e0 = list[0];
+    const ang = Math.atan2(e0.x - P.x, e0.z - P.z);
+    P.ult = {
+      kind: 'hunt', t: 0, ang, x0: P.x, z0: P.z, fin, ctx, avg, tot: ultTotal() / huntCritK(relicAtkCtx(1, 1, 0, 0)), dealt: new Map(), poised: new Set(),
+      list, plan, cuts, hitN: new Map(), k: 0, next: U.t.lead, pend: null, marked: new Set(), hit: 0, endT: U.t.lead + U.hops * U.t.hop + U.t.end, done: false,
+    };
+    P.face = P.drawFace = ang;
+    P.moving = false;
+    P.iframe = Math.max(P.iframe, P.ult.endT + 0.2); // 整段连闪无敌
+    W.play(P.ent, 'ult_hunt_rise', { dur: 0.3, contact: U.t.lead });
+    W.setTrail(0x9ef08a);
+    if (W.huntUltStart) W.huntUltStart(P.ult);
+    return P.ult;
+  }
+  // 第 k 刀：原定的目标死了就换成还活着、这一轮挨得最少的目标；一个都没了就收手
+  const _hs = { e: null, x: 0, z: 0, a: 0 };
+  function huntHop(u, U) {
+    let e = u.plan[u.k];
+    const share = 1 / (u.cuts.get(e) || 1);
+    if (!e || e.dead || e.executed) {
+      e = null;
+      let bn = Infinity;
+      for (const o of u.list) {
+        if (o.dead || o.executed) continue;
+        const n = u.hitN.get(o) || 0;
+        if (n < bn) {
+          bn = n;
+          e = o;
+        }
+      }
+    }
+    u.k++;
+    if (!e) return false;
+    const W = G.world;
+    const x0 = P.x, z0 = P.z;
+    if (!cutSpot(e, _hs)) {
+      _hs.x = P.x;
+      _hs.z = P.z;
+    }
+    P.x = _hs.x;
+    P.z = _hs.z;
+    const a = Math.atan2(e.x - P.x, e.z - P.z);
+    P.face = P.drawFace = a;
+    u.pend = { e, share, at: u.t + U.t.cut, a };
+    W.play(P.ent, u.k % 2 ? 'flicker' : 'flicker2', { dur: U.t.cut + 0.14, contact: U.t.cut });
+    if (W.huntHop) W.huntHop(x0, z0, P.x, P.z, u.k, U.hops);
+    G.sfx('roll');
+    return true;
+  }
+  function huntCut(u, U) {
+    const c = u.pend;
+    u.pend = null;
+    const e = c.e;
+    if (!e || e.dead) return;
+    const a = Math.atan2(e.x - P.x, e.z - P.z);
+    const extra = e.hMark > 0 && !u.marked.has(e); // 带猎印的：第一次砍到时多挨一刀
+    ultStrike(u, e, c.share, a, 1, U.poise);
+    if (extra && !e.dead) {
+      u.marked.add(e);
+      ultStrike(u, e, U.markCut, a, 1, 0);
+    }
+    u.hit++;
+    u.hitN.set(e, (u.hitN.get(e) || 0) + 1);
+    if (G.world.huntCut) G.world.huntCut(e.x, e.z, e.height || 2, e.r || 0.6, a, u.k, extra);
+    G.hitStop(u.k >= U.hops ? 90 : 35);
+    G.world.shake(u.k >= U.hops ? 0.4 : 0.14);
+    G.sfx('ultcut', { k: u.k });
+  }
+  function updateHunt(u, U, dt) {
+    u.t += dt;
+    if (u.pend && u.t >= u.pend.at) huntCut(u, U);
+    while (!u.done && !u.pend && u.k < U.hops && u.t >= u.next) {
+      u.next += U.t.hop;
+      if (!huntHop(u, U)) u.done = true;
+    }
+    if (!u.pend && (u.k >= U.hops || u.done) && !u.landed) {
+      u.landed = true;
+      u.endT = Math.min(u.endT, u.t + U.t.end);
+      G.world.play(P.ent, 'ult_hunt_land', { dur: 0.5, contact: 0.1 });
+      if (G.world.huntUltEnd) G.world.huntUltEnd(P.x, P.z, u.hit);
+      G.sfx('ultland');
+    }
+    if (u.t >= u.endT) endUlt(false);
+  }
   function startUlt() {
     if (!canUlt()) return false;
     const U = CP.ult, W = G.world, inp = G.input;
     const save = G.save;
+    if (U.hops && !huntTargets(U).length) {
+      // 千影猎杀：10 米内没有看得见的敌人，不放（烬魄不扣）
+      inp.tapUlt = 0;
+      flickerNoTarget();
+      return false;
+    }
     save.ult = 0;
     UG.lock = G.ULT.lock;
     UG.casts++;
@@ -12123,6 +12489,12 @@
     inp.tap[0] = inp.tap[1] = inp.tap[2] = inp.tap[3] = inp.tap[4] = 0;
     inp.tapDodge = inp.tapExec = inp.tapUlt = 0;
     // 朝准星；准星离得太近（贴着自己）就朝面向
+    if (U.hops) {
+      huntStart(U);
+      G.sfx('ultcast');
+      if (G.cutin) G.cutin.start(CP.cls, P.ult); // 演出：只管画面，模拟到下一帧起冻住
+      return true;
+    }
     let ang = P.face;
     const ax = inp.mouse.wx - P.x, az = inp.mouse.wz - P.z;
     if (Math.hypot(ax, az) > 0.4) ang = Math.atan2(ax, az);
@@ -12166,7 +12538,7 @@
       const room = e.maxHp * U.bossCap - (u.dealt.get(e) || 0);
       if (room <= 0) mult = 0;
       else if (room < e.hp) {
-        const hi = mult * u.avg * 3 * (e.brokenT > 0 ? G.POISE.taken : 1);
+        const hi = mult * u.avg * 3 * (u.kind === 'hunt' ? Math.max(1, u.ctx.critMulti / 150) : 1) * (e.brokenT > 0 ? G.POISE.taken : 1); // 千影刀刀暴击：暴击倍率高的按比例多留余量
         if (hi >= e.hp) mult *= (e.hp * 0.9) / hi;
       }
     }
@@ -12194,6 +12566,7 @@
   function updateUlt(dt) {
     const u = P.ult, U = CP.ult, W = G.world;
     if (!U) return endUlt(true);
+    if (u.kind === 'hunt') return updateHunt(u, U, dt);
     u.t += dt;
     const T = U.t;
     // 冲斩：起手蹲身（0 → 0.12），冲过去（0.12 → dash），撞墙截断
@@ -12252,6 +12625,10 @@
       ultFields = [];
       return;
     }
+    if (u.kind === 'hunt' && CP.has.ult2) {
+      // 千影强化：周围所有敌人都打上猎印（不受群猎的上限）
+      for (const o of state.enemies) if (!o.dead && !o.executed && dist(o.x, o.z, P.x, P.z) <= G.HUNT.mark.strongR) huntMarkOn(o);
+    }
     if (e && !e.dead && e.brokenT > 0 && !e.executed) {
       ultGain(CP.ult.refund, true); // 终式：返还
       state.stats.ultFin = (state.stats.ultFin || 0) + 1;
@@ -12280,6 +12657,9 @@
   }
   function cpReset() {
     if (P.ult) endUlt(true);
+    huntClear();
+    HM.lean = 0;
+    dmarkOff();
     ultFields = [];
     UG.lock = 0;
     if (G.input) G.input.tapUlt = 0;
@@ -12478,7 +12858,9 @@
     if (CP.cls) {
       ashTick(dt);
       if (CP.ult) ultTick(dt);
+      if (HM.list.length || HM.lean > 0 || HM.leanHit) huntTick(dt);
     }
+    if (DM.e) dmTick(dt);
     if (ultFields.length) ultFieldTick(dt);
     if (inp.tapUlt > 0 && !P.exec) inp.tapUlt -= adt; // 处决途中按下的 V 一直留着，处决完立刻放
     for (let i = 0; i < 5; i++) if (inp.tap[i] > 0) inp.tap[i] -= adt;
@@ -12650,7 +13032,9 @@
     if (e.isBoss) {
       // 装备：保底 1 件稀有 + G.LOOT.boss.n 件至少魔法（loot-trim）
       const LB = G.LOOT.boss;
-      G.spawnLoot('item', G.rollItem(ilvl, 2), x, z);
+      // prog-curve：有职业的角色第一次打倒区域首领——保底的那件稀有换成本职业的武器（首领物品等级）
+      const first = firstBossKill(e);
+      G.spawnLoot('item', first ? G.rollItem(ilvl, 2, 'weapon', classWeaponBase()) : G.rollItem(ilvl, 2), x, z);
       for (let i = 0, n = sealCount(LB.n); i < n; i++) G.spawnLoot('item', G.rollItem(ilvl, Math.max(1, G.rollRarity(rm * LB.rar))), x, z);
       for (let i = 0, n = sealCount(4); i < n; i++) G.spawnLoot('cur', G.rollCurrency(), x, z);
       // 首领第一次倒下：另外保底升华石、乱流石各一颗
@@ -12688,6 +13072,16 @@
     if (Math.random() < BLANK_DROP.mob * kGem) G.spawnLoot('blank', blankData(), x, z);
   };
 
+  // prog-curve：首领第一次倒下（有职业、区域首领、不是残影 / 巅峰首领）。没有职业的存档一切照旧（随机数次数不变）
+  function firstBossKill(e) {
+    return !!(e.bossKind && !e.echo && !e.pin && !G.save.bossKills[e.bossKind] && G.clsDef() && G.UNIQUE_BY_BOSS[e.bossKind]);
+  }
+  // 本职业能随机掉的武器基底（按掉落权重抽一个）
+  function classWeaponBase() {
+    const cls = G.save.cls, ws = G.BASES.weapon;
+    const own = ws.filter((b) => G.WTYPE_CLS[b.type] === cls && G.baseDropW(b, cls) > 0);
+    return ws.indexOf(G.weighted(own, (b) => G.baseDropW(b, cls)));
+  }
   // 烬铸武器：五个首领都会掉（层级 1 起），各掉各的那一把；连续 pity 次没掉，下一次必掉（计数存档，掉了清零）
   function uniqueDrop(e, ilvl) {
     const kind = e.bossKind;
