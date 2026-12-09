@@ -37,6 +37,7 @@ export async function standaloneContext(browser, dev = MOBILE_DEFAULT, { rot = n
   await c.addInitScript(([sb, hb, H, rot, safe]) => {
     Object.defineProperty(navigator, 'standalone', { get: () => true, configurable: true });
     window.__ihBug = true;
+    window.__noStory = !sessionStorage.getItem('cinder-test-story'); // 故事（story-pack）默认关，同 smoke.mjs 的 launch
     window.__sb = sb;
     const icb = H - sb; // 初始包含块的高：一直少状态栏
     const ch = Object.getOwnPropertyDescriptor(Element.prototype, 'clientHeight');

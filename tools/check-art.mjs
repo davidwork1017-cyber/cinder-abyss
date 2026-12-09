@@ -224,7 +224,7 @@ export function checkArt() {
       if (ownTex) {
         const sz = bytes ? jpegSize(bytes) : null;
         if (!sz) bad(id, '反照率贴图应是 JPEG（' + (im.name || '?') + '）');
-        else if (Math.max(sz.w, sz.h) > alb.maxPx) bad(id, '反照率贴图 ' + sz.w + '×' + sz.h + '，边长上限 ' + alb.maxPx);
+        else if (Math.max(sz.w, sz.h) > (/_lo$/.test(id) && alb.lowMaxPx ? alb.lowMaxPx : alb.maxPx)) bad(id, '反照率贴图 ' + sz.w + '×' + sz.h + '，边长上限 ' + (/_lo$/.test(id) && alb.lowMaxPx ? alb.lowMaxPx : alb.maxPx) + (/_lo$/.test(id) ? '（低档减面版）' : ''));
         continue;
       }
       const ih = bytes ? crypto.createHash('sha256').update(bytes).digest('hex') : null;
@@ -316,6 +316,7 @@ export function checkArt() {
     }
   }
   checkAiHero(budgets, bad);
+  checkAiSplash(bad);
   checkAiEnemies(budgets, bad);
   checkAiMobs(budgets, bad);
   checkPieces(bad);
@@ -390,6 +391,14 @@ export function checkMiniBase(bad) {
 // 正则拆成几段拼出来，这份文件自己的源码就不会被它匹配到。
 const SL = '/';
 const HOME_RX = new RegExp('(' + SL + 'ho' + 'me' + SL + '[^' + SL + '\\s"\'`]+' + SL + '|' + SL + 'da' + 'ta00' + SL + ')');
+// 公司内部标识（lock-registry，2026-12-08）：内部 npm 镜像的主机名曾写进 package-lock.json 的 resolved。主机、域名、npm scope、正文里都不许出现。
+// 前面必须是 base64 字母表以外的字符（. - @ : 空白 引号 等）或文件开头，这样内联在 js/assets 里的 base64 模型、贴图不会碰巧撞上；
+// 整个公司名不管前面是什么都算。不分大小写。同样拆开拼，这份文件自己不会被匹配到。
+const CORP_RX = new RegExp('(?:^|[^A-Za-z0-9+' + SL + '])(by' + 'ted)|(by' + 'te' + 'dance)', 'i');
+export function corpHit(txt) {
+  const m = CORP_RX.exec(txt);
+  return m ? m.index + m[0].length - (m[1] || m[2]).length : -1; // 命中词本身的位置（不算前面那个分隔字符）
+}
 export function checkRepoPrivacy(bad) {
   let files;
   try {
@@ -409,7 +418,35 @@ export function checkRepoPrivacy(bad) {
     const txt = st.isSymbolicLink() ? fs.readlinkSync(abs) : st.isFile() ? fs.readFileSync(abs).toString('latin1') : '';
     const m = HOME_RX.exec(txt);
     if (m) bad(f, '含机器上的绝对路径（第 ' + m.index + ' 个字节起），仓库里不许写家目录路径');
+    const c = corpHit(txt);
+    if (c >= 0) bad(f, '含公司内部主机名 / 标识（第 ' + c + ' 个字节起），公开仓库里不许出现（npm 依赖的 resolved 用 https://registry.npmjs.org/）');
   }
+}
+
+// 角色技演出的立绘（AI 2D 插画，ult-slice）：assets/ai/splash_*/ 每个目录一张 WebP + provenance.json。sha256 / 字节数 / 尺寸和来源记录一致、
+// 不超过 300 KB、目录里不放概念图 / PNG / src；js/ult.js 的 G.CUTIN_ART 引用的文件都在
+function checkAiSplash(bad) {
+  const base = path.join(root, 'assets/ai');
+  for (const d of fs.readdirSync(base).filter((n) => n.startsWith('splash_'))) {
+    const dir = path.join(base, d), id = 'ai/' + d, pf = path.join(dir, 'provenance.json');
+    if (!fs.existsSync(pf)) { bad(id, '没有 provenance.json'); continue; }
+    const prov = JSON.parse(fs.readFileSync(pf, 'utf8'));
+    for (const n of fs.readdirSync(dir)) if (n !== 'provenance.json' && !/\.webp$/.test(n)) bad(id, '立绘目录只放 WebP 和来源记录：' + n);
+    const f = prov.file || {}, fp = path.join(dir, f.path || '');
+    if (!f.path || !fs.existsSync(fp)) { bad(id, '来源记录里的文件不在：' + f.path); continue; }
+    const buf = fs.readFileSync(fp);
+    if (crypto.createHash('sha256').update(buf).digest('hex') !== f.sha256 || buf.length !== f.bytes) bad(id, 'sha256 / 字节数和 provenance.json 不一致');
+    if (buf.length > 300 * 1024) bad(id, 'WebP ' + buf.length + ' 字节，超过 300 KB');
+    // VP8X 头：画布宽高（24 位，减 1）
+    if (buf.toString('ascii', 0, 4) !== 'RIFF' || buf.toString('ascii', 8, 12) !== 'WEBP' || buf.toString('ascii', 12, 16) !== 'VP8X') bad(id, '不是带透明通道的 WebP（VP8X）');
+    else {
+      const w = buf.readUIntLE(24, 3) + 1, h = buf.readUIntLE(27, 3) + 1;
+      if (!f.size || f.size[0] !== w || f.size[1] !== h) bad(id, '尺寸 ' + w + '×' + h + ' 和来源记录不一致');
+    }
+    for (const k of ['prompt_used', 'pipeline', 'licences', 'originality', 'resemblance_check']) if (!prov[k]) bad(id, '来源记录缺 ' + k);
+  }
+  const ult = fs.readFileSync(path.join(root, 'js/ult.js'), 'utf8');
+  for (const m of ult.matchAll(/'(assets\/ai\/splash_[^']+)'/g)) if (!fs.existsSync(path.join(root, m[1]))) bad('js/ult.js', 'G.CUTIN_ART 引用的文件不在：' + m[1]);
 }
 
 // AI 生成的主角（ai3d-hero）：assets/ai/hero/hero.glb（高 / 中）、hero_lo.glb（低）。和来源记录里的 sha256 一致；三角形在 hero 预算内，

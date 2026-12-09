@@ -316,6 +316,7 @@
     const kind = el.dataset.tb;
     if (!live()) return;
     if (kind === 'roll') return G.press('Space');
+    if (kind === 'ult') return G.press('KeyV');
     if (kind === 'f1') return G.press('Digit1');
     if (kind === 'f2') return G.press('Digit2');
     if (kind === 'F') return G.press('KeyF');
@@ -798,6 +799,7 @@
       else delete el.dataset.tb;
     };
     set('dodge', 'roll');
+    set('ult', 'ult'); // 角色技（ult-slice）：没有职业被动时整颗是隐藏的
     set('flask-life', 'f1');
     set('flask-mana', 'f2');
   }
@@ -835,6 +837,7 @@
     T.on = true;
     if (!dom) build();
     document.documentElement.classList.add('touch-ui');
+    if (G.uiScaleApply) G.uiScaleApply(); // 触屏界面不缩放（pc-ui 的界面缩放只管桌面）
     setViewportFit(true);
     tagCluster(true);
     swapIntro(true);
@@ -878,6 +881,7 @@
     labelsOn = false;
     if (dom) dom.labels.classList.remove('on');
     document.documentElement.classList.remove('touch-ui', 't-portrait', 't-land', 't-boss', 't-aiming');
+    if (G.uiScaleApply) G.uiScaleApply(); // 回到桌面：按桌面的界面缩放重摆（pc-ui）
     if (dom) dom.bossOn = null;
     if (dom) dom.qOne = null; // 主线追踪条收成一行的状态：下次打开触屏模式重新算
     setViewportFit(false);

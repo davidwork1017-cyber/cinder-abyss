@@ -219,7 +219,7 @@
     st.el.style.setProperty('--st-w', Math.round(w) + 'px');
     st.capEl.style.setProperty('--st-top', Math.round(tall ? (vh - capH - hh) / 2 + hh + 12 : 0) + 'px');
     st.stageBox = { x: (vw - w) / 2, y: parseFloat(s.top), w, h: hh };
-    const dpr = Math.min(window.devicePixelRatio || 1, st.low ? 1 : 1.5);
+    const dpr = Math.min(window.devicePixelRatio || 1, st.low ? 1 : 1.5) * (G.uiK || 1); // 界面缩放（pc-ui）时整页放大了，特效画布按屏幕像素画
     st.fx.width = Math.round(w * dpr);
     st.fx.height = Math.round(hh * dpr);
     st.fxDpr = dpr;

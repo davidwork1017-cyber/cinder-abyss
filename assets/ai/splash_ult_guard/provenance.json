@@ -1,0 +1,174 @@
+{
+ "_comment": "烬卫角色技「焚心断」演出的立绘（AI 2D 插画，用户 2026-12-08 批准用于角色技演出）。概念图、img2img 中间图和遮罩只放在私有的 cinder-ai-src（splash/ult-guard-04/，rev 2），这里只放处理好的 WebP；js/ult.js 的 G.CUTIN_ART.guard 引用它，演出开始前预载。",
+ "name": "ult-guard-04",
+ "asset": "class ultimate cut-in splash, 烬卫 角色技「焚心断」",
+ "file": {
+  "path": "ult-guard-04.webp",
+  "size": [
+   1200,
+   1500
+  ],
+  "bytes": 143854,
+  "sha256": "8668f29d78490fe965009649af57068a24157a7a976fb2fa6fa3567ef5a7057d",
+  "webp": {
+   "quality": 92,
+   "alpha_quality": 90,
+   "method": 6
+  }
+ },
+ "source": {
+  "repo": "cinder-ai-src (private)",
+  "commit": "d5845a5",
+  "dir": "splash/ult-guard-04/",
+  "png": "ult-guard-04.png",
+  "png_size": [
+   1600,
+   2000
+  ],
+  "png_sha256": "396c66d3157ca1f1610b383b4116d30c3109079d4dce21a8103634f9095d90c3",
+  "committed": false
+ },
+ "processing_here": "Lanczos 1600×2000 → 1200×1500（主力是 PC，1080p–1440p 屏幕上演出里约 650–870 px 高，留出余量），WebP q92 / alpha 90 / method 6（Pillow）",
+ "pipeline": [
+  {
+   "step": "text_to_image",
+   "model": "Z-Image Turbo",
+   "seed": 4606,
+   "width": 1280,
+   "height": 1600,
+   "steps": 8,
+   "sampler": "res_multistep",
+   "scheduler": "simple",
+   "cfg": 1.0,
+   "shift": 3,
+   "prompt_file": "prompts/ult-guard_v6.txt"
+  },
+  {
+   "step": "background_mask",
+   "model": "BiRefNet (ComfyUI RemoveBackground node)"
+  },
+  {
+   "step": "crop",
+   "rule": "head top to a cut line at cutfrac of figure height, 4:5, 7% top margin; cut moved down until flame/scarf/hilt fit within 94% of width",
+   "cutfrac": 0.86,
+   "box_xyxy_in_concept": [
+    134,
+    18,
+    1219,
+    1374
+   ],
+   "pad": "background median colour",
+   "resize": "Lanczos to 1600x2000"
+  },
+  {
+   "step": "img2img_refine",
+   "model": "Z-Image Turbo",
+   "seed": 21,
+   "denoise": 0.4,
+   "steps": 8,
+   "sampler": "res_multistep",
+   "scheduler": "simple",
+   "cfg": 1.0,
+   "shift": 3,
+   "prompt_file": "prompts/ult-guard_refine2.txt"
+  },
+  {
+   "step": "background_mask",
+   "model": "BiRefNet on the refined image"
+  },
+  {
+   "step": "post (scripts/splash_post.py)",
+   "ops": [
+    "alpha = mask remapped (a-0.03)/0.94, largest blob kept",
+    "colour decontamination against the flat background colour: F=(I-(1-a)B)/a, RGB zeroed where alpha=0",
+    "tone: F*(0.66+0.34*lum^3), dusk-violet #5b4a8a fill gradient from the left (22%)",
+    "ember rim #ff8a3d→#ffb45a on alpha edges facing right (60%)",
+    "warm spill around the ember; ember pixels kept at their original brightness",
+    "blade ember glow along guard [298, 1548] → tip [801, 2009]: low-saturation bright pixels within 34 px of that line tinted ember orange, brightest 20% as a hot edge line",
+    "WebP: highest quality ≤300 KB"
+   ]
+  },
+  {
+   "step": "hair recolour (scripts/hairfix.py)",
+   "ops": [
+    "temple box x405-495 y240-450: alpha>0.3, V<0.5, hue <45° or >320°, S>0.18 (closed 2 px)",
+    "nape box x745-830 y380-468: hue 245-345°, V<0.3",
+    "recolour to the hair's own darkest-quartile lilac (RGB 68,62,79) scaled by local luminance (0.55+0.45·L/Lref)·0.9, 1.2 px feather; alpha untouched"
+   ]
+  }
+ ],
+ "prompt_used": "Three-quarter length portrait, close framing from the top of his head to his thighs, his knees, lower legs and feet are outside the frame below the bottom edge, the figure fills the frame. Stylized low-poly 3D character render, flat-shaded faceted planes, clean toon shading with 2-3 value steps, refined game key art poster of a game model, dim moody lighting. An adult slim young man, sword fighter, realistic adult proportions, small head. Short swept ash-silver hair with a cool lavender tint and a side-swept fringe, angular low-poly face, warm peach skin, calm focused narrow eyes, closed mouth. A thick teal scarf wrapped high around the neck with one short tail hanging in front, and two long notched teal scarf tails rising up and back behind his shoulders. An open dark deep-violet coat, coat sleeves rolled up to just above the elbows, bare forearms, a dark brown leather wristband on each wrist. A round leather pauldron in deep violet-brown with a thin gold rim on his left shoulder, which is the shoulder nearest the camera. A plain white shirt, a dark brown belt with a light square buckle, slim blue-grey trousers. He is turned three-quarters toward the left edge of the image and looks toward the left, leaning forward in a low lunge. His sword arm is the arm on the left side of the image: that hand grips a plain one-handed straight steel sword held low at his side, the blade angled down and back so it crosses behind his legs toward the lower right corner, the blade edge glowing ember orange with a thin line of fire along it. His other arm is bent with the elbow tucked in and the hand held close in front of his chest, palm open, a small glowing ember orb the size of a plum hovers just above that palm, close to his body. A thin thread of flame arcs from the ember to the blade. The coat hem and the scarf tails are swept up and backward to the right by heat. Low camera angle looking slightly up. Warm ember-orange rim light from behind on the right, cool dusk-violet fill light from the front left, deep shadows on the coat, a few tiny ember sparks near the blade. Close three-quarter length framing, cropped at the thighs. Plain flat medium-grey studio background.",
+ "refine_prompt_used": "Half-body shot from the head down to mid-thigh. Stylized low-poly 3D character render, flat-shaded faceted planes, clean toon shading with 2-3 value steps, refined game key art poster of a game model, dim moody lighting. An adult slim young man, sword fighter, realistic adult proportions, small head. Short swept ash-silver hair with a cool lavender tint and a side-swept fringe, angular low-poly face, warm peach skin, calm focused narrow eyes, closed mouth. A thick teal scarf wrapped high around the neck with one short tail hanging in front, and two long notched teal scarf tails streaming out behind him to the right. An open dark deep-violet coat, coat sleeves rolled up to just above the elbows, bare forearms, a dark brown leather wristband on each wrist. A round leather pauldron in deep violet-brown with a thin gold rim on his left shoulder, which is the shoulder nearest the camera. A plain white shirt, a dark brown belt with a light square buckle, slim blue-grey trousers. He is turned three-quarters toward the left edge of the image and looks toward the left, leaning forward in a low lunge. His sword arm is the arm on the left side of the image: that hand grips a plain one-handed straight steel sword held low at his side, the blade angled down and back so it crosses behind his legs toward the lower right corner, the blade edge glowing ember orange with a thin line of fire along it. His other hand, on the right side of the image just below the pauldron, is raised in front of his chest with the palm open and a small glowing ember orb hovers just above that palm. A thin thread of flame arcs from the ember to the blade. The coat hem and the scarf tails are swept up and backward to the right by heat. Low camera angle looking slightly up. Warm ember-orange rim light from behind on the right, cool dusk-violet fill light from the front left, deep shadows on the coat, a few tiny ember sparks near the blade. Plain flat grey studio background.",
+ "negative_prompt_note": "Our Z-Image Turbo workflow runs cfg 1 with ConditioningZeroOut, so a negative prompt has no effect; negation words in the positive prompt tend to add the named thing. The draft's negatives were turned into affirmative wording (plain flat grey background, small head / adult proportions, one plain sword, closed mouth, etc.).",
+ "prompt_change": "Follows the corrected look from devbox (12-07): bare hero.glb outfit (knee-length coat, sleeves rolled above the elbow, dark-brown wristbands on both wrists, one short scarf tail in front) plus game-added parts (two long notched scarf tails, round violet-brown pauldron with gold rim on the LEFT shoulder, ember in front of the LEFT palm), plain generic straight sword. Hand placement described in image space because Z-Image swapped hands otherwise. Ember-thread line tried in post and dropped (read as a wire).",
+ "reference": {
+  "hero_glb": "cinder-abyss assets/ai/hero/hero.glb (public main)",
+  "hero_glb_sha256": "29610895c91c76d3ca7951ef58a6d7388bd8dcc1714d575b092eba5b118d36b5",
+  "use": "rendered locally as a side-by-side colour/shape reference only; not fed to any model. The splash is pure text-to-image + img2img from its own crop."
+ },
+ "text_to_image": {
+  "model": "Z-Image Turbo",
+  "weights": [
+   "z_image_turbo_int8_convrot.safetensors",
+   "qwen_3_4b_fp8_mixed.safetensors",
+   "ae.safetensors"
+  ]
+ },
+ "background_removal": {
+  "model": "BiRefNet",
+  "weights": [
+   "birefnet.safetensors"
+  ]
+ },
+ "comfyui": {
+  "repo": "https://github.com/Comfy-Org/ComfyUI",
+  "release": "v0.43.0 (windows portable, nvidia)",
+  "commit": "426f5eea52a7ece1dd599fff4cb6cd1f352ddd24",
+  "license": "GPL-3.0"
+ },
+ "nodes": "ComfyUI built-in nodes only (CLIPTextEncode, KSampler, VAEEncode/Decode, LoadBackgroundRemovalModel, RemoveBackground); no custom nodes",
+ "weight_sources": {
+  "z_image_turbo_int8_convrot.safetensors": {
+   "hf": "Comfy-Org/Z-Image-Turbo",
+   "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+   "base": "Tongyi-MAI/Z-Image-Turbo",
+   "license": "Apache-2.0"
+  },
+  "qwen_3_4b_fp8_mixed.safetensors": {
+   "hf": "Comfy-Org/Z-Image-Turbo",
+   "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+   "base": "Qwen3-4B (Z-Image Turbo text encoder)",
+   "license": "Apache-2.0"
+  },
+  "ae.safetensors": {
+   "hf": "Comfy-Org/Z-Image-Turbo",
+   "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+   "base": "Z-Image Turbo VAE",
+   "license": "Apache-2.0"
+  },
+  "birefnet.safetensors": {
+   "hf": "Comfy-Org/BiRefNet",
+   "rev": "884af709e9b795d89dafbf97f29c8d6a2386f5c6",
+   "base": "ZhengPeng7/BiRefNet",
+   "license": "MIT"
+  }
+ },
+ "licences": {
+  "outputs": "Z-Image Turbo / Qwen3-4B / VAE: Apache-2.0; BiRefNet: MIT; ComfyUI: GPL-3.0 (tool only, not distributed). Apache-2.0 places no restriction on generated images. See README 各组件许可证.",
+  "dinov3": "not used for 2D splash"
+ },
+ "originality": "Original design of our own hero; prompts name no game, anime, studio or artist and copy no existing ultimate-art layout.",
+ "resemblance_check": "2026-12-08 ult-slice 审：画的是我们自己的主角（hero.glb 的外观 + 游戏加的两条围巾长尾、左肩护肩、左手余烬），一把朴素的直剑；提示词不提任何游戏、动画、工作室或画师；构图是本游戏自己的斜带 + 印章，不照搬任何现有作品的大招立绘。没有看出和现有角色或作品相像的地方。",
+ "known_issues": [
+  "Framing: Z-Image always rendered the full body regardless of 'medium shot'/'three-quarter length' wording, and the arm-out pose plus scarf tails are wider than a 4:5 mid-thigh crop allows; the crop line therefore sits between low thigh and knee (cutfrac above), not exactly mid-thigh.",
+  "The flame is a medium flame in the palm rather than a tiny ember; the flame thread to the blade is not present.",
+  "Blade glow is a post tint on one bevel plus a hot edge line, not a painted effect."
+ ],
+ "generated_at": "2026-12-07",
+ "revision": {
+  "rev": 2,
+  "date": "2026-12-07",
+  "change": "devbox picked 04; dark-brown hair underside at the left temple (and the near-black patch under the hair behind the ear) recoloured to shaded lilac-silver to match the mesh. Nothing else changed.",
+  "previous_png_sha256": "4a8d294d06ee20fe30ac5f3b7c1df4afcf85114ffc080824cd92b12fa4105655"
+ }
+}

@@ -2216,13 +2216,13 @@
     const ez = MZ.zone, ea = ez && ez.spec.exit ? ez.arena : null;
     if (ea && !MZ.exitOpen && !MZ.exitHint && !P.dead && Math.hypot(P.x - ea.x, P.z - ea.z) <= ea.r + 1) {
       MZ.exitHint = true;
-      W.text(P.x, P.z, G.T('出口还封着：先打倒守关者'), '#ffb070', 22, { kind: 'tag', y: 2.8 });
+      W.text(P.x, P.z, G.T('出口还封着：先打倒守关者'), '#ffb070', 22, { kind: 'tag', plate: true, y: 2.8 });
     }
     if (CP.at && !CP.on && !P.dead && Math.hypot(P.x - CP.at.x, P.z - CP.at.z) <= CP.at.r + 0.6) {
       CP.on = true;
       W.ring(CP.at.x, CP.at.z, 2.2, 0x7fe6ff, 0.6);
       W.burst(CP.at.x, 2.2, CP.at.z, 0x9ff0ff, 18, 4, 0.6);
-      W.text(P.x, P.z, G.T('路标石已点亮'), '#9ff0ff', 22, { kind: 'tag', y: 2.6 });
+      W.text(P.x, P.z, G.T('路标石已点亮'), '#9ff0ff', 22, { kind: 'tag', plate: true, y: 2.6 });
       if (G.sfx) G.sfx('gem');
     }
   }
@@ -2429,7 +2429,7 @@
     MZ.stats.killed++;
     if (q.m.gate) exitOpen(MZ.zone);
     G.encReward(q.def.rew, e.level, e.x, e.z);
-    W.text(e.x, e.z, G.TF('已击败「{name}」', { name: q.def.name }), '#ffd28a', 24, { kind: 'tag', y: 3.8 });
+    W.text(e.x, e.z, G.TF('已击败「{name}」', { name: q.def.name }), '#ffd28a', 24, { kind: 'tag', plate: true, y: 3.8 });
     if (G.persist) G.persist();
   }
   // 调试 / 测试：把场子里的小首领现在就刷出来（不管距离），返回刷出来的个数
