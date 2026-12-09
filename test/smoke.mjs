@@ -30844,7 +30844,7 @@ async function labSteps() {
 // 刷新进游戏，按 PC 上的路子走一遍（进区 → 打几群怪、捡掉落 → 进首领区 → 打首领），最后关掉模拟、刷新回来
 async function gateSteps() {
   const FAKE_MS = 120;
-  await step('编译闸（模拟并行编译 ' + FAKE_MS + ' ms）：进区、打怪、进首领区打首领，角色 / 预警圈 / 弹道 / 掉落的 draw 一次都不等编译，区域外观跳过不超过 250 ms', async () => {
+  await step('编译闸（模拟并行编译 ' + FAKE_MS + ' ms）：进区、打怪、进首领区打首领，角色 / 预警圈 / 弹道 / 掉落的 draw 一次都不等编译、阴影里也不现编深度程序（hitch-depth），区域外观跳过不超过 250 ms', async () => {
     await page.addInitScript(() => {
       let ms = 0;
       try {
@@ -30936,7 +30936,8 @@ async function gateSteps() {
       await install();
     }
     const off = await ev(() => G.world.compileGate().on);
-    const crit = ['ent', 'tele', 'proj', 'loot'];
+    // wait 只记真的等了编译的 draw（hitch-depth 起：新材质拿到缓存里编好的程序不算）；shadow = 阴影 pass 里现链接的深度程序（warmDepth 预先编好，应为 0）
+    const crit = ['ent', 'tele', 'proj', 'loot', 'shadow'];
     const bad = [];
     for (const [k, g] of Object.entries(r.ph)) {
       for (const c of crit) if (g.wait[c]) bad.push(k + ' ' + c + ' 等了 ' + g.wait[c] + ' 次');
@@ -30946,7 +30947,7 @@ async function gateSteps() {
     assert(r.ph.packs.n > 0, '应找到开放地图的怪群：' + JSON.stringify(r.ph.packs));
     assert(bad.length === 0, bad.join('；') + '：' + JSON.stringify(r.ph));
     return Object.entries(r.ph)
-      .map(([k, g]) => k + ' 跳过 ' + g.skip + '（' + g.skipObj + ' 个物体，最长 ' + g.maxRun + ' 帧 / ' + g.maxMs + ' ms，到顶 ' + g.capped + '）其他等 ' + (g.wait.other || 0))
+      .map(([k, g]) => k + ' 跳过 ' + g.skip + '（' + g.skipObj + ' 个物体，最长 ' + g.maxRun + ' 帧 / ' + g.maxMs + ' ms，到顶 ' + g.capped + '）其他等 ' + (g.wait.other || 0) + '，深度预编 ' + (g.depth || 0))
       .join('；');
   });
 }
