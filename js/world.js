@@ -25659,11 +25659,20 @@
       }
     } else if (type === 'cold') {
       // 冰碴：大、沉、往下掉，再加一团白雾
+      if (qualId === 'high') {
+        // vfx4：近白的大冰碴叠加起来是一团团白球（凛冬一次十几支箭，怪身上全是白点），换成小的冰青碎碴，算进一帧 48 道的碎光；不放白雾
+        const m = Math.min(Math.max(0, IMP_SPARK_HI - impSparkN), many ? 1 : 3 + w);
+        for (let i = 0; i < m; i++, impSparkN++) {
+          const a = ang + rand(-1.2, 1.2), v = rand(3, 6);
+          spawnP(x, y + rand(-0.1, 0.3), z, Math.sin(a) * v, rand(1, 4), Math.cos(a) * v, rand(0.3, 0.45), rand(0.1, 0.15), 0.25, 0.62, 0.9, 20, 1.5);
+        }
+      } else {
       for (let i = 0, m = 4 + w * 2; i < m; i++) {
         const a = ang + rand(-1.2, 1.2), v = rand(3, 7);
         spawnP(x, y + rand(-0.1, 0.3), z, Math.sin(a) * v, rand(1, 4.5), Math.cos(a) * v, rand(0.35, 0.6), rand(0.22, 0.36), 0.8, 0.93, 1, 20, 1.5);
       }
       for (let i = 0; i < 3; i++) spawnP(x + rand(-0.3, 0.3), y + rand(-0.2, 0.3), z + rand(-0.3, 0.3), sn * rand(0.5, 2), rand(0.2, 1), cs * rand(0.5, 2), rand(0.3, 0.5), rand(0.45, 0.7), 0.3, 0.42, 0.5, -0.5, 3);
+      }
     } else if (type === 'light') {
       // 电火花：极快、极短、四面乱窜
       for (let i = 0, m = 6 + w * 3; i < m; i++) {
@@ -28575,7 +28584,7 @@
   };
   // vfx4（高画质）：四把弓的箭各有一套颜色（拖尾头 / 尾、箭头光团、命中火花）和箭的模型；拖尾比中、低画质宽三倍多，1080p 下中段 6–10 像素。
   // 拖尾是加色混合：颜色只让主色那一个通道高（淡色叠在亮地面上会变成近白的一道）
-  const RIB_ARROW_HI = [0.14, 0.26];
+  const RIB_ARROW_HI = [0.14, 0.26], RIB_NAIL_HI = [0.07, 0.14]; // vfx4：散钉的尾迹宽一倍、长一倍（原来 0.03 宽，射程内几乎看不见）
   const BOW_LOOK = {
     huntbow: { part: 'arrowH', head: [0.12, 0.62, 0.16], tail: [0.02, 0.2, 0.05], glow: [0.14, 0.36, 0.16], hex: 0x6ad860 },
     eagle: { part: 'arrowE', head: [0.72, 0.4, 0.05], tail: [0.3, 0.1, 0], glow: [0.4, 0.26, 0.06], hex: 0xf0b050 },
@@ -28632,7 +28641,7 @@
     u.ox = 0; u.oz = 0; u.oy = 0;
     u.mz = null;
     u.fl = null;
-    const rd = qualId === 'high' && kind === 'arrow' && !hostile ? RIB_ARROW_HI : RIB_DEF[kind];
+    const rd = qualId === 'high' && !hostile && (kind === 'arrow' || kind === 'nail') ? (kind === 'nail' ? RIB_NAIL_HI : RIB_ARROW_HI) : RIB_DEF[kind];
     u.rib = ribForKind(kind, u, rd);
     if (RANGED_PF[kind]) rangedOnSpawn(kind, u);
     else if (kind === 'nail') nailOnSpawn(u);
@@ -28647,6 +28656,7 @@
     const tk = u.tinted ? 0.55 : 0;
     if (kind === 'ember') { r0 = 0.95; g0 = 0.55; b0 = 0.2; r1 = 0.7; g1 = 0.1; b1 = 0.02; }
     else if (kind === 'blade') { r0 = 0.4; g0 = 0.44; b0 = 0.52; r1 = 0.16; g1 = 0.18; b1 = 0.24; } // skill-b3b：头压到钢灰（原来偏白，一条细白线）
+    else if (kind === 'nail' && rd === RIB_NAIL_HI) { r0 = 0.2; g0 = 0.38; b0 = 0.7; r1 = 0.05; g1 = 0.1; b1 = 0.24; } // vfx4：钢蓝色，只用一个主色通道，亮地上不叠成白线
     else if (kind === 'nail') { r0 = 0.42; g0 = 0.45; b0 = 0.5; r1 = 0.12; g1 = 0.13; b1 = 0.15; } // 散钉：很细、很短、偏暗的尾迹
     else if (kind === 'shard') { r0 = 0.72; g0 = 0.92; b0 = 1; r1 = 0.15; g1 = 0.35; b1 = 0.6; }
     else if (kind === 'spark') { r0 = 1; g0 = 0.95; b0 = 0.6; r1 = 0.55; g1 = 0.45; b1 = 0.1; }
@@ -28832,6 +28842,11 @@
     // 散钉（skill-expand）：一根细长的深色钢钉（借秘弹的晶尖件，拉得更细），偶尔闪一帧反光；不发光、不拖尾
     nail(u, x, y, z, dt) {
       yawQ(u);
+      if (v4Hi && !u.hostile) {
+        mPose(x, y, z, _pq, 1.4, 1.4, 1.4);
+        pfPut('nailHi', 1, 1, 1);
+        return;
+      }
       const g = Math.sin(u.age * 41 + u.ph) > 0.93 ? 0.62 : 0.2;
       mPose(x, y, z, _pq, 0.045, 0.045, 0.26);
       pfPut('dart', g, g * 1.04, g * 1.12);
@@ -31430,6 +31445,14 @@
       [gCyl(0.022, 0.018, 0.05, 6), 0x2a2420, 0, 0, -0.71, HALF_PI],
       [gCyl(0.021, 0.021, 0.035, 8), ring, 0, 0, -0.46, HALF_PI],
     ];
+    // vfx4（高画质）：散钉换成脚本拼的四棱钉（四棱尖 + 钉身 + 箍 + 十字小尾翼，约 80 面），画的时候放大 1.4 倍
+    pfPart('nailHi', bake('fx/nailZ', [
+      [gCone(0.032, 0.22, 4), 0xc8ccd4, 0, 0, 0.05, HALF_PI, 0, Math.PI / 4],
+      [gCyl(0.017, 0.017, 0.16, 4), 0x6a707a, 0, 0, -0.13, HALF_PI, 0, Math.PI / 4],
+      [gCyl(0.028, 0.028, 0.025, 6), 0x34383f, 0, 0, -0.06, HALF_PI],
+      [gBox(0.08, 0.006, 0.07), 0x5a7aa8, 0, 0, -0.2],
+      [gBox(0.006, 0.08, 0.07), 0x5a7aa8, 0, 0, -0.2],
+    ]), vc, 96, 0);
     pfPart('arrowH', bake('fx/arrowHuntZ', [...shaft(0x7a5a36, 0x3e7a3a), ...fl(0x3e7a3a, 0x9ad070), // 追猎弓：宽叶箭头，绿羽
       [gOct(0.075), 0x8a948a, 0, 0, 0.17, 0, 0, 0, 1, 0.22, 1.5], [gCyl(0.024, 0.018, 0.05, 8), 0x4a4e48, 0, 0, 0.1, HALF_PI]]), vc, 96, 0);
     pfPart('arrowE', bake('fx/arrowEagleZ', [...shaft(0xb08e5a, 0x7a5a3a), ...fl(0xb0a48a, 0x6a4a2a), // 鹰眼弓：细长锥箭头，白羽带一片褐羽
@@ -38231,6 +38254,13 @@
     for (let i = 0; i < n; i++) {
       const f0 = i / n, f1 = (i + 0.6) / n, lift = Math.sin(Math.PI * f0) * 0.5;
       vsEmit(x + dx * d * f0, 0.08 + lift, z + dz * d * f0, dx * d * (f1 - f0), 0, dz * d * (f1 - f0), dur + 0.15 - f0 * 0.1, 0.05);
+    }
+    if (qualId === 'high') {
+      // vfx4：后跳原来只留几道很淡的细条（50% 缩放下看不出跳了），加一条贴地的三道残影带（和闪袭同一套，夜猎绿）、
+      // 一道沿跳跃方向的绿色地面光（跳完再留 0.3 秒）和起跳处往前带起的几块碎土
+      W.blinkBand(x, z, x + dx * d, z + dz * d, 0x5ac860, { w: 1.1 });
+      v4Bed(x + dx * d * 0.5, z + dz * d * 0.5, d, 0.1, Math.atan2(dx, dz), 0x6ad860, 0.4, dur + 0.3);
+      b1Chips(x, 0.25, z, 5, 0.3, 1.5, 3.5, 0x6a5c54, 0x3e342e, 0.08, 0.16);
     }
   };
   W.leapLoose = function () {};
