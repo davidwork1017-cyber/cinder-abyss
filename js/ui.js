@@ -7100,6 +7100,7 @@
     ui.tab = tab;
     ui.isOpen = true;
     if (!wasOpen) openFresh = true; // 这次 render 用关面板时记下的滚动位置
+    if (!wasOpen) ml.paint = true; // 提示的摆放等这一帧画完再量（见 msgDirty）
     el.panel.classList.add('on');
     document.body.classList.add('panel-open');
     hideTip();
@@ -7121,6 +7122,7 @@
     ui.zcard = null;
     disarmReset();
     shutScroll = scrollsNow(); // 关之前记下各列表的滚动位置；下次打开时 render 用它（关着的时候面板不重画，位置不会变）
+    ml.paint = true;
     el.panel.classList.remove('on');
     el.confirm.classList.remove('on');
     document.body.classList.remove('panel-open');
@@ -9333,7 +9335,7 @@
   // 只在有东西出现 / 收起 / 换字、改尺寸、转方向时重排（MutationObserver + resize），每帧不量布局；
   // 进场动画（位移 6–14 px）走完后再补量一次
   const ML_GAP = 6;
-  const ml = { mo: null, t2: 0, raf: 0, styled: new Set(), info: null, lane: null, narrWait: false, cards: [] };
+  const ml = { mo: null, t2: 0, raf: 0, paint: false, styled: new Set(), info: null, lane: null, narrWait: false, cards: [] };
   const mlFrame = (e) => (G.rectToFrame ? G.rectToFrame(e.getBoundingClientRect()) : e.getBoundingClientRect());
   const mlShown = (e) => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
   function mlSet(e, k, v) {
@@ -9675,10 +9677,23 @@
     // 进场动画还在走：走完再量一次
     if (again === true) ml.t2 = setTimeout(msgLayout, 480);
   }
-  // 有东西变了：同一轮里并成一次（微任务里跑，和改动落在同一帧，不闪）
+  // 有东西变了：同一轮里并成一次（微任务里跑，和改动落在同一帧，不闪）。
+  // 开 / 关面板那一次例外（hitch-depth）：body 换了 panel-open、面板刚整页重画，这时在微任务里读 offset* 等于在点击的处理里
+  // 把整个新面板强制排一遍版（PC 上 HUD 按钮开面板，点击处理 42 ms 里 38 ms 是这一下）。改成这一帧画完以后再量（下一帧摆好）：
+  // 排版照样要做，但落在这一帧本来就有的排版里，不再卡在点击里；提示晚一帧挪位
   function msgDirty() {
     if (ml.raf) return;
     ml.raf = 1;
+    if (ml.paint) {
+      ml.paint = false;
+      requestAnimationFrame(() =>
+        setTimeout(() => {
+          ml.raf = 0;
+          msgLayout(true);
+        }, 0)
+      );
+      return;
+    }
     queueMicrotask(() => {
       ml.raf = 0;
       msgLayout(true);
