@@ -2946,7 +2946,7 @@
     lord: { name: '烬渊之主', hp: 1175, dmg: 15, speed: 4.0, r: 1.9, poise: 550, patterns: ['slam', 'fan', 'spiral', 'cross', 'barrage', 'summon'], tune: { dmgK: 0.7, fanN: 2, fanW: 0.3, slamWind: 1.35, summonCap: 4, spiralN: 16, barrageN: 5 } },
     // 衔星巨兽：背上嵌着一块坠星的四足古兽。starfall 流星犁地（几道落点沿直线朝外推进）、gravity 坍缩（玩家脚下的引力井把人往里拽，到点内爆）、
     // sweep 衔星吐息（口中射线横扫一大片扇面）、slam 前蹄践踏
-    behemoth: { name: '衔星巨兽', hp: 1250, dmg: 15, speed: 4.2, r: 2.0, poise: 600, patterns: ['starfall', 'gravity', 'sweep', 'slam'] },
+    behemoth: { name: '衔星巨兽', hp: 1250, dmg: 15, speed: 4.2, r: 2.0, poise: 600, patterns: ['starfall', 'gravity', 'sweep', 'slam'], tune: { dmgK: 0.7 } }, // 层级 0 伤害 × 0.7：烬渊之主好过了，到这里的等级低一截（prog-curve）
     // 熄烛者（余烛殿的巅峰首领，D5）：高瘦的长袍身形，头顶一圈烛芯冠，双手各提一盏熄灭的提灯。生命约衔星巨兽的 2.6 倍。
     // 招式按阶段换（G.PIN.pats，enemies.js「熄烛者」一节）；这里的 patterns 是一阶段的三种
     snuffer: { name: '熄烛者', hp: 3300, dmg: 15, speed: 3.6, r: 1.6, poise: 900, patterns: ['brush', 'tears', 'wick'], pin: true },
