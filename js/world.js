@@ -18831,6 +18831,78 @@
         p[ent.rig.J.root + 1] += -TAU * (k < 0.42 ? (k / 0.42) * (k / 0.42) * (3 - 2 * (k / 0.42)) : 1); // 回身：转一整圈
       },
     });
+    // ---- 千影猎杀（hunter-kit）----
+    // 起手姿势：伏低蓄势。左腿在前深蹲、右膝几乎贴地，上身前压，左手指尖点地，右手的兵器反握着压在身后，抬头盯着前面的猎物，斗篷短尾扬起
+    defClip(rig, 'ult_pose_hunt', {
+      dur: 1.3, k0: 0.3, hold: true, fade: 0.12, out: 0.2,
+      keys: {
+        'root.oy': [0, -0.06, 0.3, -0.42, 1, -0.46],
+        'root.rx': [0, 0.06, 0.3, 0.42, 1, 0.46],
+        'root.ry': [0, 0, 0.3, 0.18, 1, 0.2],
+        'spine.rx': [0, 0, 0.3, 0.12, 1, 0.14],
+        'chest.rx': [0, 0, 0.3, -0.1, 1, -0.12],
+        'chest.ry': [0, 0, 0.3, 0.12, 1, 0.14],
+        'head.rx': [0, 0, 0.3, -0.5, 1, -0.55],
+        'head.ry': [0, 0, 0.3, -0.25, 1, -0.28],
+        'uaL.rx': [0, 0, 0.3, -0.75, 1, -0.8],
+        'uaL.rz': [0, 0.1, 0.3, 0.22, 1, 0.24],
+        'faL.rx': [0, -0.2, 0.3, -0.25, 1, -0.28],
+        'uaR.rx': [0, 0, 0.3, 0.95, 1, 1.0],
+        'uaR.rz': [0, -0.1, 0.3, -0.42, 1, -0.45],
+        'uaR.ry': [0, 0, 0.3, -0.3, 1, -0.32],
+        'faR.rx': [0, -0.2, 0.3, -0.5, 1, -0.55],
+        'hR.rx': [0, 0.4, 0.3, 0.9, 1, 0.95],
+        'thL.rx': [0, 0, 0.3, -1.35, 1, -1.42],
+        'shL.rx': [0, 0, 0.3, 1.75, 1, 1.85],
+        'ftL.rx': [0, 0, 0.3, -0.35, 1, -0.4],
+        'thR.rx': [0, 0, 0.3, 0.05, 1, 0.08],
+        'shR.rx': [0, 0, 0.3, 1.55, 1, 1.62],
+        'ftR.rx': [0, 0, 0.3, 0.55, 1, 0.6],
+        'thL.rz': [0, 0, 0.3, 0.16, 1, 0.16],
+        'thR.rz': [0, 0, 0.3, -0.12, 1, -0.12],
+        'cape1.rx': [0, 0.1, 0.3, 0.9, 0.65, 0.75, 1, 0.92],
+        'cape2.rx': [0, 0.1, 0.3, 0.75, 0.7, 0.62, 1, 0.78],
+        'cape3.rx': [0, 0.1, 0.3, 0.6, 0.75, 0.5, 1, 0.64],
+      },
+    });
+    // 蹬起：从伏低一下弹出去，接第一闪（命中帧 k0 = 第一闪出手）
+    defClip(rig, 'ult_hunt_rise', {
+      dur: 0.3, k0: 0.55, fade: 0.04, out: 0.1, trail: [0.3, 1],
+      keys: {
+        'root.oy': [0, -0.46, 0.55, -0.1, 1, -0.06],
+        'root.rx': [0, 0.46, 0.55, 0.3, 1, 0.2],
+        'head.rx': [0, -0.55, 1, -0.2],
+        'uaR.rx': [0, 1.0, 0.55, -0.6, 1, -1.0],
+        'uaR.rz': [0, -0.45, 1, -0.9],
+        'faR.rx': [0, -0.55, 1, -0.2],
+        'uaL.rx': [0, -0.8, 1, 0.4],
+        'thL.rx': [0, -1.42, 0.55, -0.6, 1, -0.4],
+        'shL.rx': [0, 1.85, 0.55, 0.6, 1, 0.4],
+        'thR.rx': [0, 0.08, 0.55, 0.5, 1, 0.4],
+        'shR.rx': [0, 1.62, 0.55, 0.7, 1, 0.5],
+        'cape1.rx': [0, 0.92, 1, 1.1],
+        'cape2.rx': [0, 0.78, 1, 1.0],
+      },
+    });
+    // 收势：最后一闪落地，单膝点地、兵器甩向身侧，再慢慢起身
+    defClip(rig, 'ult_hunt_land', {
+      dur: 0.5, k0: 0.2, fade: 0.04, out: 0.22,
+      keys: {
+        'root.oy': [0, -0.1, 0.2, -0.4, 0.6, -0.36, 1, -0.05],
+        'root.rx': [0, 0.2, 0.2, 0.36, 0.6, 0.3, 1, 0.05],
+        'head.rx': [0, 0, 0.2, -0.3, 1, 0],
+        'uaR.rx': [0, -1.0, 0.2, 0.2, 0.6, 0.3, 1, 0],
+        'uaR.rz': [0, -0.9, 0.2, -1.25, 0.6, -1.2, 1, -0.2],
+        'faR.rx': [0, -0.2, 0.2, -0.1, 1, -0.3],
+        'uaL.rx': [0, 0.4, 0.2, -0.5, 1, 0],
+        'thL.rx': [0, -0.4, 0.2, -1.2, 0.6, -1.15, 1, -0.1],
+        'shL.rx': [0, 0.4, 0.2, 1.5, 0.6, 1.45, 1, 0.2],
+        'thR.rx': [0, 0.4, 0.2, 0.15, 1, 0.05],
+        'shR.rx': [0, 0.5, 0.2, 1.4, 0.6, 1.35, 1, 0.15],
+        'cape1.rx': [0, 1.1, 0.25, 0.4, 1, 0.1],
+        'cape2.rx': [0, 1.0, 0.3, 0.35, 1, 0.1],
+      },
+    });
     // 翻滚：抱成一团向前滚一整圈
     defClip(rig, 'roll', {
       dur: 0.32, base: 'rest', air: true, fade: 0.04, out: 0.14,
@@ -36082,6 +36154,8 @@
     updateSummons(dt);
     updateFocus(raw);
     updateMarks(raw);
+    updateHuntMarks(raw);
+    updateDmark(raw);
     updateWeaponFx(dt);
     updateChaosFx(dt);
     for (let i = 0; i < texts.length; i++) {
@@ -38644,6 +38718,196 @@
     if (!PF.vShape) return;
     b1Tongues(x, z, 0.5, Math.min(5, n) >> (qualId === 'low' ? 1 : 0), 0.3, 0.3, 0.4, ULT_A, ULT_B);
   };
+
+  // ----- 千影猎杀（hunter-kit）的特效：每个函数各管一件，换成 vfx4 的画法时逐个替换 -----
+  // 配色：职业色（夜猎苔绿）亮边 + 墨绿暗面；近白只给每一刀落下那一颗 ≤ 0.35 米、60 毫秒的芯。全部画进形状批 / 现成的刀光池，低画质件数减半，随机数一律 vr
+  const HU_A = 0x9ef08a, HU_B = 0x1e3a22, HU_C = 0x7ed67a;
+  // 起手：脚下一圈往里收的细环 + 每个目标脚下一圈细的锁定环（最多 8 个，一群里只画边）
+  W.huntUltStart = function (u) {
+    if (!PF.vShape) return;
+    const x = G.player.x, z = G.player.z;
+    W.thinRing(x, z, 1.1, HU_A, HU_B, 0.35, qualId === 'low' ? 16 : 24); // 起手：脚下一圈细的职业色边（只画边，不铺亮面）
+    for (const e of u.list) W.thinRing(e.x, e.z, (e.r || 0.6) + 0.45, HU_A, HU_B, 0.5, qualId === 'low' ? 12 : 20);
+  };
+  // 一闪：一道贴地的残影线（亮头暗尾）+ 原地散开的几片暗影
+  W.huntHop = function (x0, z0, x1, z1, k, n) {
+    if (Math.hypot(x1 - x0, z1 - z0) > 0.3) W.dashFx(x0, z0, x1, z1, HU_C);
+    if (!PF.vShape) return;
+    const lo = qualId === 'low';
+    vsBrush(VSH.chip, 3, 0, 0x2c4a30, 0x0c140e, 0, 0.6, 0.3);
+    for (let i = 0, m = lo ? 2 : 4; i < m; i++) {
+      const a = vr(0, TAU), v = vr(0.6, 1.4);
+      vsEmit(x0 + Math.sin(a) * 0.3, vr(0.5, 1.3), z0 + Math.cos(a) * 0.3, Math.sin(a) * v, vr(0.2, 0.8), Math.cos(a) * v, vr(0.3, 0.45), vr(0.06, 0.1), undefined, vr(0, TAU), vr(-6, 6), 0, 2);
+    }
+  };
+  // 一刀：从主角这边斜劈过去的刀光（左右换手）+ 一颗短命的小亮芯；带猎印多挨的那一刀交叉成 X
+  W.huntCut = function (x, z, h, r, a, k, extra) {
+    const P = G.player, y = Math.min(1.6, h * 0.5);
+    W.slash(P.x, P.z, a, Math.hypot(x - P.x, z - P.z) + r + 0.6, 120, HU_A, { dir: k % 2 ? 1 : -1, dur: 0.16, y, inner: 0.7, tilt: k % 2 ? 0.5 : -0.5 });
+    if (extra) W.slash(P.x, P.z, a, Math.hypot(x - P.x, z - P.z) + r + 0.6, 120, HU_C, { dir: k % 2 ? -1 : 1, dur: 0.2, y: y + 0.1, inner: 0.7, tilt: k % 2 ? -0.6 : 0.6 });
+    if (!PF.vShape) return;
+    vsBrush(VSH.ring, 0, 0, 0xf0fff0, HU_A, 0.9, 0, 0.3);
+    vsEmit(x - Math.sin(a) * r * 0.6, y, z - Math.cos(a) * r * 0.6, 0, 0, 0, 0.06, 0.35);
+    vsBrush(VSH.chip, 3, 0, HU_A, HU_B, 0.1, 0.4, 0.4);
+    for (let i = 0, m = qualId === 'low' ? 2 : 4; i < m; i++) {
+      const b = a + vr(-0.9, 0.9), v = vr(2, 3.5);
+      vsEmit(x, y, z, Math.sin(b) * v, vr(0.5, 2), Math.cos(b) * v, vr(0.25, 0.4), vr(0.04, 0.07), undefined, vr(0, TAU), vr(-10, 10), 12);
+    }
+  };
+  // 收势：落点一圈往外推的细环 + 一盏短的职业色闪光
+  W.huntUltEnd = function (x, z, n) {
+    flashLight(x, 1.0, z, HU_C, 1.6);
+    if (!PF.vShape) {
+      W.ring(x, z, 2.4, HU_C, 0.3);
+      return;
+    }
+    W.thinRing(x, z, 2.6, HU_A, HU_B, 0.45, qualId === 'low' ? 28 : 44);
+  };
+  // 猎印：敌人脚下一圈细的职业色环 + 头顶一颗小菱形，慢慢转、上下浮；刚打上 / 跳过来时一跳。
+  // 所有带印的敌人共用两个实例网格（最多 HMK_N 个），没有带印的敌人时整个藏起来：0 个 draw
+  const HMK_N = 32, hmkEnts = [];
+  let hmkRing = null, hmkDia = null;
+  const _hm4 = new T.Matrix4(), _hmq = new T.Quaternion(), _hmp = new T.Vector3(), _hms = new T.Vector3(), _hmy = new T.Vector3(0, 1, 0);
+  function hmkInit() {
+    if (hmkRing) return;
+    const rg = new T.RingGeometry(0.9, 1, 40, 1);
+    rg.rotateX(-Math.PI / 2);
+    const rm = new T.MeshBasicMaterial({ color: lin(HU_C), toneMapped: false, fog: false, transparent: true, opacity: 0.8, depthWrite: false });
+    hmkRing = new T.InstancedMesh(rg, rm, HMK_N);
+    const dm = new T.MeshBasicMaterial({ color: lin(HU_A), toneMapped: false, fog: false });
+    hmkDia = new T.InstancedMesh(gOct(0.1), dm, HMK_N);
+    for (const m of [hmkRing, hmkDia]) {
+      m.count = 0;
+      m.frustumCulled = false;
+      m.visible = false;
+      m.renderOrder = 2;
+      scene.add(m);
+    }
+  }
+  W.huntMark = function (e, on) {
+    if (!e || !e.ent) return;
+    const i = hmkEnts.findIndex((q) => q.e === e);
+    if (!on) {
+      if (i >= 0) hmkEnts.splice(i, 1);
+      return;
+    }
+    hmkInit();
+    if (i >= 0) hmkEnts[i].pop = 0.25;
+    else if (hmkEnts.length < HMK_N) hmkEnts.push({ e, t: 0, pop: 0.25 });
+  };
+  // 印从倒下的敌人跳到下一个：一串职业色的小光点沿弧线飞过去
+  W.huntMarkJump = function (x0, z0, x1, z1, h) {
+    if (!PF.vShape) return;
+    const n = qualId === 'low' ? 3 : 6, y1 = Math.min(2.4, (h || 2) * 0.9);
+    vsBrush(VSH.ring, 0, 0, 0xd8ffd0, HU_C, 0.4, 0, 0.3);
+    for (let i = 0; i < n; i++) {
+      const f = (i + 0.5) / n;
+      vsEmit(x0 + (x1 - x0) * f, 1.2 + Math.sin(Math.PI * f) * 0.8 + (y1 - 1.2) * f, z0 + (z1 - z0) * f, 0, 0, 0, 0.18 + f * 0.2, 0.12);
+    }
+  };
+  W.huntMarkCount = () => hmkEnts.length;
+  // 索命印（hunter-kit）：脚下三段断开的环 + 头顶一枚朝下的钉，淡金绿（和猎印的苔绿分开）。同一时间只有 1 个：两个网格，不带印时藏起来
+  const DM_C = 0xd6f08a, DM_B = 0x3a4a14;
+  let dmRing = null, dmNail = null, dmE = null, dmT = 0, dmPop = 0;
+  function dmInit() {
+    if (dmRing) return;
+    const pos = [];
+    for (let k = 0; k < 3; k++) {
+      const g = new T.RingGeometry(0.88, 1, 12, 1, (k / 3) * TAU + 0.2, TAU / 3 - 0.4).toNonIndexed();
+      const a = g.attributes.position.array;
+      for (let i = 0; i < a.length; i += 3) pos.push(a[i], a[i + 2] * 0, -a[i + 1]); // 平放到地上
+      g.dispose();
+    }
+    const rg = new T.BufferGeometry();
+    rg.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+    dmRing = new T.Mesh(rg, new T.MeshBasicMaterial({ color: lin(DM_C), toneMapped: false, fog: false, transparent: true, opacity: 0.85, depthWrite: false, side: T.DoubleSide }));
+    dmNail = new T.Mesh(gOct(0.1), new T.MeshBasicMaterial({ color: lin(DM_C), toneMapped: false, fog: false }));
+    for (const m of [dmRing, dmNail]) {
+      m.visible = false;
+      m.renderOrder = 2;
+      m.frustumCulled = false;
+      scene.add(m);
+    }
+  }
+  W.dmark = function (e, on) {
+    if (!on) {
+      if (dmE === e) dmE = null;
+      return;
+    }
+    dmInit();
+    dmE = e;
+    dmT = 0;
+    dmPop = 0.3;
+  };
+  function updateDmark(raw) {
+    if (!dmRing) return;
+    const e = dmE, ent = e && e.ent;
+    if (!e || e.dead || !ent || ent.removed || ent.dying || !(e.dMark > 0)) {
+      dmE = null;
+      dmRing.visible = dmNail.visible = false;
+      return;
+    }
+    dmT += raw;
+    if (dmPop > 0) dmPop = Math.max(0, dmPop - raw);
+    const g = ent.group.position, hh = ent.rig ? ent.rig.height * ent.k * ent.group.scale.y : e.height || 2;
+    const R = ((e.r || 0.6) + 0.45) * (1 + dmPop * 1.5);
+    dmRing.position.set(g.x, g.y + 0.07, g.z);
+    dmRing.scale.set(R, 1, R);
+    dmRing.rotation.y = -dmT * 0.6;
+    const k = 1 + dmPop * 2;
+    dmNail.position.set(g.x, g.y + hh + 0.55 + Math.sin(dmT * 2.5) * 0.05, g.z);
+    dmNail.scale.set(0.9 * k, 3.2 * k, 0.9 * k);
+    dmNail.rotation.y = dmT * 1.5;
+    dmRing.visible = dmNail.visible = true;
+  }
+  // 射出索命钉：一道细的直线（亮头暗尾）+ 落点一颗短命的小芯
+  W.dmarkCast = function (x0, z0, x1, z1, h) {
+    if (!PF.vShape) {
+      W.bolt([{ x: x0, z: z0 }, { x: x1, z: z1 }], DM_C, true);
+      return;
+    }
+    const y1 = Math.min(1.6, (h || 2) * 0.55);
+    vsBrush(VSH.bar, 5, 3, DM_C, DM_B, 0.2, 0.3, 0.2);
+    vsEmit(x0, 1.2, z0, x1 - x0, y1 - 1.2, z1 - z0, 0.18, 0.05);
+    vsBrush(VSH.ring, 0, 0, 0xf4ffd8, DM_C, 0.7, 0, 0.3);
+    vsEmit(x1, y1, z1, 0, 0, 0, 0.08, 0.3);
+  };
+  // 连索：印跳走时原地炸开——一圈往外推的细环，只画边
+  W.dmarkBurst = function (x, z, R) {
+    if (!PF.vShape) {
+      W.ring(x, z, R, DM_C, 0.25);
+      return;
+    }
+    W.thinRing(x, z, R, DM_C, DM_B, 0.35, qualId === 'low' ? 20 : 32);
+  };
+  function updateHuntMarks(raw) {
+    if (!hmkRing) return;
+    let n = 0;
+    for (let i = hmkEnts.length - 1; i >= 0; i--) {
+      const q = hmkEnts[i], e = q.e, ent = e.ent;
+      if (e.dead || !ent || ent.removed || ent.dying || !(e.hMark > 0)) {
+        hmkEnts.splice(i, 1);
+        continue;
+      }
+      q.t += raw;
+      if (q.pop > 0) q.pop = Math.max(0, q.pop - raw);
+      const g = ent.group.position, hh = ent.rig ? ent.rig.height * ent.k * ent.group.scale.y : e.height || 2;
+      const R = ((e.r || 0.6) + 0.3) * (1 + q.pop * 1.2);
+      _hmq.setFromAxisAngle(_hmy, q.t * 0.8);
+      _hmp.set(g.x, g.y + 0.06, g.z);
+      _hms.set(R, 1, R);
+      hmkRing.setMatrixAt(n, _hm4.compose(_hmp, _hmq, _hms));
+      _hmq.setFromAxisAngle(_hmy, q.t * 2.4);
+      _hmp.set(g.x, g.y + hh + 0.35 + Math.sin(q.t * 3) * 0.06, g.z);
+      const k = 1 + q.pop * 2;
+      _hms.set(k, 1.8 * k, k);
+      hmkDia.setMatrixAt(n, _hm4.compose(_hmp, _hmq, _hms));
+      n++;
+    }
+    hmkRing.count = hmkDia.count = n;
+    hmkRing.visible = hmkDia.visible = n > 0;
+    if (n) hmkRing.instanceMatrix.needsUpdate = hmkDia.instanceMatrix.needsUpdate = true;
+  }
   // 命中特效的「一群只放一处」（class-d2b2）：心火期间 / 燎原横扫之后，CAL_T 秒内、CAL_R 米内已经放过一处全套的，
   // 其余命中静音（随机数照取：spawnP / tChunk / 地上的星形印子都按 fxMute 照取不画），只冒一颗暗芯火星。game.js 每帧开关
   let impactCalm = 0;
