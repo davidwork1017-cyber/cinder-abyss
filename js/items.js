@@ -493,6 +493,90 @@
     return { ok: true, msg };
   };
 
+  // ---------- 铁匠（forge-core）：四种改法，规则照旧是上面那一套，只是花火星 ----------
+  // 先乘后除，全是整数，不会因为 1.9 × 50 这种小数差一点舍错边
+  const smithPrice = (base, lvl) => {
+    const S = G.SMITH;
+    return Math.max(S.step, Math.round((base * (S.lvl + Math.max(1, Math.round(lvl) || 1))) / (S.lvl * S.step)) * S.step);
+  };
+  G.smithCost = (op, ilvl) => (G.SMITH.ops[op] ? smithPrice(G.SMITH.ops[op], ilvl) : 0);
+  G.smithVariantCost = (lvl) => smithPrice(G.SMITH.variant, lvl);
+
+  // 升为稀有还能补几条：差几条到 4，且不超过前缀 / 后缀各自剩的位置和能出的种类
+  function rareAdds(item) {
+    const pool = eligibleAffixes(item, 2, null);
+    const room = (type, lim) => Math.min(lim - countType(item, type), pool.filter((d) => d.type === type).length);
+    return Math.max(0, Math.min(G.SMITH.rareN - item.affixes.length, room('prefix', LIMITS[2][0]) + room('suffix', LIMITS[2][1])));
+  }
+
+  // 用不了的原因（中文），用得了返回 null。idx：换一条词缀时挑的那一条；不给就只看有没有能换的
+  G.smithBlock = function (item, op, idx) {
+    if (!item || !G.SMITH.ops[op]) return G.T('没有这种改法');
+    if (item.rarity === 3) return G.T('烬铸武器无法改造');
+    if (item.rarity === 4) return G.TF('{r}无法改造', { r: G.RELIC_NAME });
+    const n = item.affixes.length;
+    if (op === 'rare') {
+      if (item.rarity === 2) return G.T('已经是稀有');
+      return rareAdds(item) ? null : G.T('没有能加的词缀');
+    }
+    if (op === 'add') {
+      if (item.rarity !== 2) return G.T('只能用在稀有装备上');
+      if (n >= LIMITS[2][2]) return G.TF('词缀已满 {n} 条', { n: LIMITS[2][2] });
+      return eligibleAffixes(item, 2, null).length ? null : G.T('没有能加的词缀');
+    }
+    if (item.rarity < 1) return G.T('普通装备没有词缀');
+    if (n < 1) return G.T('这件没有词缀');
+    if (op === 'swap') {
+      if (idx === undefined || idx === null) return G.chiselable(item).some(Boolean) ? null : G.T('没有能换的词缀');
+      if (!(idx >= 0 && idx < n) || idx !== Math.floor(idx)) return G.T('先点要换掉的那条');
+      return chiselPool(item, idx).length ? null : G.T('这条没有能换的同类词缀');
+    }
+    // 重洗数值：每一条都只有一个数可出、现在又正是那个数，洗了也白洗
+    const stuck = item.affixes.every((af) => {
+      const r = tierRange(G.AFFIX_BY_ID[af.id], af.tier);
+      return r[0] === r[1] && af.v === r[0];
+    });
+    return stuck ? G.T('数值都是固定的') : null;
+  };
+
+  // 预览，不掷随机数：{ n, pool: [{ id, stat, type, lo, hi }], lines: [{ id, stat, type, v, lo, hi, ok }] }
+  //   n：会加 / 换几条；pool：可能出现的词缀和数值范围（新词缀在最高 3 阶里出）；
+  //   lines：换一条词缀时每条能不能换（ok），重洗数值时每条能洗到的范围
+  G.smithPreview = function (item, op, idx) {
+    const hi = maxTier(item.ilvl), lo = Math.max(0, hi - 2);
+    const row = (d) => ({ id: d.id, stat: d.stat, type: d.type, lo: tierRange(d, lo)[0], hi: tierRange(d, hi)[1] });
+    const out = { n: 0, pool: [], lines: [] };
+    if (G.smithBlock(item, op) !== null) return out;
+    if (op === 'rare' || op === 'add') {
+      out.n = op === 'rare' ? rareAdds(item) : 1;
+      out.pool = eligibleAffixes(item, 2, null).map(row);
+      return out;
+    }
+    const can = op === 'swap' ? G.chiselable(item) : null;
+    out.lines = item.affixes.map((af, i) => {
+      const d = G.AFFIX_BY_ID[af.id], r = tierRange(d, af.tier);
+      return { id: af.id, stat: d.stat, type: d.type, v: af.v, lo: r[0], hi: r[1], ok: can ? can[i] : r[1] > r[0] || af.v !== r[0] };
+    });
+    if (op === 'swap' && G.smithBlock(item, op, idx) === null && idx >= 0) {
+      out.n = 1;
+      out.pool = chiselPool(item, idx).map(row);
+    }
+    return out;
+  };
+
+  // 真的改（只改物品，不管钱）：{ ok, msg }。加 / 换 / 重洗就是升华石 / 琢刻石 / 重铸石那几支；升为稀有 = 点金石那一支，魔法物品也能用，原有词缀保留
+  const SMITH_VIA = { add: 'exalt', swap: 'chisel', val: 'divine' };
+  G.smithOp = function (item, op, idx) {
+    const why = G.smithBlock(item, op, op === 'swap' ? (idx === undefined || idx === null ? -1 : idx) : undefined);
+    if (why !== null) return { ok: false, msg: why };
+    if (op !== 'rare') return G.craft(item, SMITH_VIA[op], idx);
+    item.rarity = 2;
+    while (item.affixes.length < G.SMITH.rareN && G.addAffix(item)) { /* 补到 4 条，或没有可用词缀为止 */ }
+    G.refreshWeapon(item);
+    G.updateItemName(item);
+    return { ok: true, msg: '' };
+  };
+
   // ---------- 分解与随机表 ----------
   G.salvageResult = function (item) {
     const out = {};

@@ -110,7 +110,7 @@ function background(v) {
 const INK = '#07060a', SOIL = hex(PAL[10]), WOOD = hex(PAL[11]);
 // 底色分三层，都是暖的：窗口、浮窗 = 褐色；窗口里的格子、行、小框 = 半透明的墨，压出来正好是原来那种深褐；其余（战斗界面上的条、宝珠、键帽）= 墨色
 const WINDOW = /(#panel-win|\.icard|\.icard\.r3|\.tcard|#confirm|\.pause-card|\.sheet|\.intro-card|\.lc-box|\.seal-card|\.m-acts|\.seal-pick\.cpt)$/;
-const INSET = /(\.cell|\.eq|\.cell\.empty|\.eq\.empty|\.cur|\.craft-btn:disabled|\.skill-card|\.bind|\.bind\.lock|\.sk-nums|\.sk-num|\.sm-list span|\.sup|\.pk-row|\.pk-row\.off|\.tree-zoom button|\.pts|\.tnc-ico|\.tier|\.cz-aff|\.w?barslot|\.seg-b|\.intro-keys div|\.sk-combo span|\.sv-btn|\.sv-rq\.lock|\.sk-auto-btn|\.wsk-card|\.uskill|\.sm-learn|\.cx-row|\.found|\.trd-row|\.trd-frag|\.gmb-o|\.gmb-go|\.pin-node|\.pn-slot|\.m-save|\.ch-trash|\.cl-fx|\.sh-tab|\.th-list div|\.cl-row:disabled|\.(sk|sup)-row|\.alt-fd)$/;
+const INSET = /(\.cell|\.eq|\.cell\.empty|\.eq\.empty|\.cur|\.craft-btn:disabled|\.skill-card|\.bind|\.bind\.lock|\.sk-nums|\.sk-num|\.sm-list span|\.sup|\.pk-row|\.pk-row\.off|\.tree-zoom button|\.pts|\.tnc-ico|\.tier|\.cz-aff|\.w?barslot|\.seg-b|\.intro-keys div|\.sk-combo span|\.sv-btn|\.sv-rq\.lock|\.sk-auto-btn|\.wsk-card|\.uskill|\.sm-learn|\.cx-row|\.found|\.trd-row|\.trd-frag|\.gmb-o|\.gmb-go|\.pin-node|\.pn-slot|\.m-save|\.ch-trash|\.cl-fx|\.sh-tab|\.th-list div|\.cl-row:disabled|\.(sk|sup)-row|\.alt-fd|\.smith-op|\.smith-op:disabled|\.smith-ln\.pick|\.smith-col|\.smith-pay\.btn:disabled)$/;
 function layer(v, sel) {
   const L = split(sel, ',');
   if (v !== INK) return v;

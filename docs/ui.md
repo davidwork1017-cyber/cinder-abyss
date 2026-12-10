@@ -108,6 +108,20 @@
 
 拨开关：关掉时先趁空闲把页面上正用着的图标画好，再一次换过去；打开时当场换。
 
+## 铁匠页（forge-core，`?smith=1`）
+
+还没上线，网址带 `?smith=1`（`G.SMITH_ON`）才有：页签、快捷键 B、物品卡上的「去找铁匠」和 `G.smith`。不带参数时这些都不存在，存档也不多写任何键。火星现在只在内存里，开机给 `G.SMITH.lab` 个。
+
+- 规则在 `js/items.js`，`op` 是 `rare / add / swap / val`，底价在 `G.SMITH`（`js/data.js`）：
+  - `G.smithCost(op, ilvl)`、`G.smithVariantCost(lvl)`：价钱。
+  - `G.smithBlock(item, op, idx)`：用不了的原因，能用时是 null。
+  - `G.smithPreview(item, op, idx)`：可能出现的词缀和数值范围，不掷随机数。
+  - `G.smithOp(item, op, idx)`：只改装备，不管付钱。
+- 付账在 `js/game.js`：`G.smith.sparks()`、`add(n)`、`can(item, op, idx)`、`craft(item, op, idx)`。
+- 打开用 `G.ui.open('smith')`，第二个参数传 uid 就选中那一件。路上碰到的铁匠传异兆对象：`enc.free` 是还能免费改几次，这时按钮写「免费改这一次」，改成了才减 1。免费次数用完或换区就没了，不进存档。
+- 桌面分三列：装备（身上、背包）、物品卡、改法（含预览和付账），宽度 ≤ 1180 时不放物品卡。窄屏是一整页格子，点一件出卡片，横屏从右边出，竖屏从下面出。改完并排写「原来」和「现在」，变了的几行亮一下。
+- 样式都在 style.css 的 `.smith-` 一段，像素界面的样子以后另加。
+
 ## 提示的摆放（msg-layout）
 
 短暂的提示（拾取记录、toast、大字提示、提示卡、旁白卡）不再各自钉在固定的位置上，由 `js/ui.js` 的 `msgLayout()` 统一摆。规则只有一条：**固定 HUD 先占位，提示按顺序一个接一个往下排（上一个的下沿 + 6 px），不压固定 HUD、不压别的提示、不压玩家身体（腰到肩的投影框），触屏上也不压按钮。**
@@ -132,6 +146,8 @@
 什么时候重排：只在有东西出现、收起、换字，或者改尺寸、转方向时重排（`MutationObserver` 看各个提示和固定框的 class 和文字，加上 resize），每帧不量布局。进场动画走完后再补量一次（480 ms）。固定框按 `offset*` 量，不带进场位移。测试读 `G.ui.msgLayoutInfo()`，看上一次重排时各项排在哪；`G.ui.msgLife(k)` 把提示亮的时间乘 k，量的时候提示不会半路消失。
 
 检查（`test/msg-layout.mjs`）：`msgFill` 把各种提示同时摆到最坏的样子，`msgSettle` 等动画走完，`msgProbe` 量两两交叠，`msgJudge` 判哪些不合格。smoke 里有「触屏：提示不压 HUD」和「桌面：提示不压 HUD」两步，test:webkit 里有一步，覆盖旋转横屏的主屏幕 App。
+
+角色技演出（`#cutin`）放着时，HUD 和提示由 `css/style.css` 里 `html.cutin-on …` 那一组统一淡掉，只改 `filter: opacity(var(--ci-hud))`，计时和进出场照走。新加一个直接挂在 `body` 下的 HUD，要写进那一组；入场动画里用了 `filter` 的（例如大字提示）另写一条带 `!important` 的，不然动画会把淡出盖掉。载入遮罩 `#zone-loading` 不淡。smoke 的「焚心断·特写里没有 HUD 字」会查定格里还剩什么。
 
 ### 互动提示（trader-v2）
 

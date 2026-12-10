@@ -187,6 +187,9 @@ kbd {
   inset: 0;
   background: repeating-linear-gradient(90deg, transparent 0, transparent calc(10% - 1px), rgba(0, 0, 0, 0.45) calc(10% - 1px), rgba(0, 0, 0, 0.45) 10%);
 }
+.boss-gates i { position: absolute; top: 0; bottom: 0; width: 3px; margin-left: -1.5px; background: #f0dcb0; box-shadow: 0 0 0 1px rgba(10, 5, 4, 0.85); } /* 转阶段的门槛（boss-phase），位置由 ui.js 按 G.GATE 放 */
+.boss-gates i.past { background: #7a6a50; }
+#boss-box.ward #boss-fill { background: linear-gradient(180deg, #b4c4d4 0%, #74879a 55%, #3c4854 100%); }
 #boss-num {
   position: absolute;
   inset: 0;
@@ -208,7 +211,7 @@ html.touch-ui #boss-box.has-ep #boss-ep { display: none; } /* 触屏不写名号
 #boss-box.mini #boss-name::before, #boss-box.mini #boss-name::after { width: 36px; }
 #boss-box.mini #boss-name .bt { flex: none; font-family: var(--sans, inherit); font-style: normal; font-weight: 400; font-size: 11px; line-height: 15px; letter-spacing: 1px; text-indent: 0; padding: 0 5px; color: #e8c88e; border: 1px solid rgba(224, 180, 104, 0.6); border-radius: 2px; background: rgba(30, 18, 8, 0.7); text-shadow: none; }
 #boss-box.mini .boss-bar { height: 11px; margin-top: 4px; border-color: #8a6a3e; }
-#boss-box.mini .boss-ticks { display: none; }
+#boss-box.mini .boss-ticks, #boss-box.mini .boss-gates { display: none; }
 #boss-box.mini #boss-num { font-size: 9.5px; line-height: 9px; }
 #boss-box.mini .boss-poise { height: 5px; margin-top: 2px; }
 #boss-box.mini .boss-bu { height: 3px; margin-top: 2px; }
@@ -2328,6 +2331,10 @@ body.dragging, body.dragging * { cursor: grabbing !important; }
 .slot.chg .s-combo { top: -20px; gap: 4px; }
 .slot.chg .s-combo i, .slot.chg .s-combo i.fin { width: 16px; height: 8px; background: #10181a; border-color: #4a7a7e; }
 .slot.chg .s-combo i.on, .slot.chg .s-combo i.fin.on { background: #7ff0f6; border-color: #e8fdff; box-shadow: 0 0 8px rgba(95, 224, 232, 0.95); }
+/* 影步连斩的层数（最多 8 格）：同一排、每格窄，整排不比技能格宽 */
+.slot.chg.stk .s-combo { gap: 2px; }
+.slot.chg.stk .s-combo i, .slot.chg.stk .s-combo i.fin { width: 5px; height: 8px; box-sizing: border-box; border-color: #5d6a9a; transform: skewX(-12deg); }
+.slot.chg.stk .s-combo i.on, .slot.chg.stk .s-combo i.fin.on { background: #b9c6ff; border-color: #e8edff; box-shadow: 0 0 5px rgba(143, 164, 255, 0.9); }
 /* 光环保留放不下（超过 90%）：格子变暗、不呼吸，角标借用 s-auto 写「保留不足」 */
 .slot.aoff .s-icon { animation: none; filter: grayscale(0.85) brightness(0.55); }
 .slot.aoff .s-auto {
@@ -3726,6 +3733,90 @@ html:not(.touch-ui) #big-toast { width: max-content; max-width: calc(calc(100 * 
 }
 .frag-row { grid-template-columns: repeat(4, 1fr); }
 
+/* ===== 铁匠页（forge-core，?smith=1）：全部用 .smith- 前缀，不改别的规则。像素界面的样子以后另加 ===== */
+#tabs.smith-tabs { gap: 0; } /* 八个页签：桌面一排也放得下 */
+.smith-tabs .tab { white-space: nowrap; }
+@media (min-width: 901px) and (min-height: 501px) {
+  .smith-tabs .tab { gap: 6px; padding: 0 14px; }
+}
+.smith-go { display: block; width: calc(100% - 20px); height: max(30px, var(--hit)); margin: 6px 10px 2px; font-size: var(--fs-base); letter-spacing: 1px; color: #ffcf96; background: #1c130d; border: 1px solid #6b4526; border-radius: 3px; cursor: pointer; }
+.smith-go:hover { color: #fff1d2; border-color: var(--ember-2); }
+.smith-sp { display: inline-block; flex: none; width: 7px; height: 7px; margin: 0 6px 1px 2px; background: var(--ember); box-shadow: 0 0 6px var(--ember); transform: rotate(45deg); }
+.smith-bal { font-family: var(--sans); font-weight: 400; font-size: var(--fs-base); letter-spacing: 0; color: #e8c9a0; white-space: nowrap; }
+.smith-bal b { font-weight: 600; font-size: 15px; color: #fff; font-variant-numeric: tabular-nums; }
+.smith .sec-title .smith-bal { order: 2; }
+.smith-cells { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; }
+.smith-cells .cell.smith-no { opacity: 0.45; }
+.smith-none { margin: 10px 2px; font-size: var(--fs-base); color: var(--dim); }
+.smith.wide { height: 100%; display: grid; grid-template-columns: minmax(0, 440px) minmax(0, 300px) minmax(0, 420px); grid-template-rows: minmax(0, 1fr) auto; justify-content: center; column-gap: 26px; }
+.smith.wide > .pg-note { grid-column: 1 / -1; }
+.smith-l { padding: 0 4px 2px 2px; }
+.smith-m { border: 1px solid #2e2219; background: rgba(12, 8, 6, 0.4); }
+.smith-m:empty { visibility: hidden; }
+.smith-card { flex: 0 1 auto; min-height: 0; padding-bottom: 6px; }
+.smith-card .icard { width: 100%; border: none; box-shadow: none; background: none; }
+.smith-card .ic-base.sh { padding: 6px 12px 0; }
+.smith-card .ic-loc, .smith-card .ic-wsk > span em, .smith-card .ic-wsk > span em kbd { font-size: var(--fs-xs); }
+.smith-ops { flex: none; display: grid; gap: 5px; }
+.smith-op { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 10px; min-height: 44px; padding: 4px 12px; text-align: left; color: #e6d7bd; background: #16100c; border: 1px solid #3d2c1e; border-radius: 3px; cursor: pointer; }
+.smith-nm { grid-column: 1; font-size: 14px; line-height: 19px; }
+.smith-op em { grid-column: 1; font-style: normal; font-size: var(--fs-sm); line-height: 16px; color: var(--dim); }
+.smith-pr { grid-column: 2; grid-row: 1 / span 2; font-size: 15px; font-weight: 600; color: #ffe2b0; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.smith-pr.short { color: #ff9a86; }
+.smith-op:hover:not(:disabled) { border-color: #8a6038; }
+.smith-op.on { color: #fff1d2; background: #2a1b10; border-color: var(--ember-2); }
+.smith-op:disabled { color: #7d705e; background: #100b08; border-color: #251b13; cursor: default; }
+.smith-op:disabled em.smith-why { color: #b08a6a; }
+.smith-pv { flex: 1 1 auto; min-height: 0; margin: 8px 0; padding-right: 4px; }
+.smith-lead { margin: 2px 0 6px; font-size: var(--fs-base); line-height: 19px; color: #e8d6b4; }
+.smith-t { display: flex; align-items: baseline; gap: 8px; margin: 8px 0 2px; font-size: var(--fs-base); color: var(--gold); }
+.smith-t em { font-style: normal; font-size: var(--fs-sm); color: var(--dim); }
+.smith-grp { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; margin-bottom: 4px; }
+.smith-gt { grid-column: 1 / -1; font-size: var(--fs-xs); line-height: 18px; color: var(--bronze); border-bottom: 1px dotted #2a1f17; }
+.smith-pl { font-size: var(--fs-sm); line-height: 19px; color: #c9bda8; }
+.smith-ln { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 28px; padding: 2px 8px; font-size: var(--fs-base); line-height: 18px; text-align: left; color: #cfd6ff; background: none; border: 1px solid transparent; border-bottom-color: #2a1f17; box-sizing: border-box; }
+.smith-ln em { flex: none; font-style: normal; font-size: var(--fs-sm); color: var(--dim); }
+.smith-ln.pick { min-height: max(30px, var(--hit)); margin-bottom: 4px; background: #120d0a; border: 1px solid #2e2219; border-radius: 3px; cursor: pointer; }
+.smith-ln.pick:hover:not(:disabled) { border-color: #8a6038; }
+.smith-ln.pick.on { background: #2a1b10; border-color: var(--ember-2); color: #fff1d2; }
+.smith-ln.pick:disabled { color: #7d705e; cursor: default; }
+.smith-res { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 8px; }
+.smith-col { padding: 6px 8px; background: #100b08; border: 1px solid #2e2219; border-radius: 3px; }
+.smith-col.now { border-color: #6b4526; }
+.smith-ct { font-size: var(--fs-xs); line-height: 15px; color: var(--dim); }
+.smith-cn { margin-bottom: 2px; font-size: var(--fs-base); line-height: 19px; }
+.smith-cl { margin: 0 -4px; padding: 0 4px; font-size: var(--fs-sm); line-height: 19px; color: #c9bda8; }
+.smith-cl.old { color: #7d705e; }
+.smith-cl.chg { color: #ffe2b0; background: rgba(255, 140, 60, 0.12); animation: smith-flash 0.9s ease-out; }
+@keyframes smith-flash { 0% { background: rgba(255, 170, 90, 0.75); color: #fff; } 100% { background: rgba(255, 140, 60, 0.12); } }
+.smith-pay.btn { width: 100%; height: 40px; font-size: 14.5px; }
+.smith-pay.btn:disabled { opacity: 1; color: #8c7f6d; background: #16100c; border-color: #2e2219; text-shadow: none; }
+@media (max-width: 1180px) {
+  .smith.wide { grid-template-columns: minmax(0, 400px) minmax(0, 400px); }
+  .smith-m { display: none; } /* 放不下三栏：词缀看悬停的浮窗 */
+}
+@media (max-width: 900px), (max-height: 500px) {
+  .smith-tabs { height: 44px; margin-bottom: -8px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+  .smith-tabs .tab { margin-bottom: 0; }
+  .smith.cpt { height: 100%; display: flex; flex-direction: column; min-height: 0; }
+  .smith-top { flex: none; display: flex; align-items: center; justify-content: space-between; min-height: 24px; padding: 2px 4px 0; }
+  .smith-list { flex: 1 1 auto; min-height: 0; padding: 4px 4px 4px 2px; }
+  .smith.cpt .smith-cells { grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 4px; }
+  .smith.cpt .sec-title { height: 20px; margin-bottom: 4px; font-size: 14px; }
+  .smith.cpt * + .sec-title { margin-top: 6px; }
+  .smith-sh.sheet.dock.side { width: min(480px, calc(66 * var(--vw, 1vw))); }
+  .smith-sb { display: grid; grid-template-columns: minmax(0, 170px) minmax(0, 1fr); align-items: start; gap: 8px 10px; padding: 8px 8px 0; }
+  .smith-sb .smith-res { grid-column: 1 / -1; margin-bottom: 0; }
+  .smith-sb .smith-op { grid-template-columns: minmax(0, 1fr); padding: 4px 8px; }
+  .smith-sb .smith-d { display: none; }
+  .smith-sb .smith-pr { grid-column: 1; grid-row: auto; font-size: var(--fs-base); line-height: 17px; }
+  .smith-sb .smith-grp { grid-template-columns: minmax(0, 1fr); }
+  .sheet.dock.bottom .smith-sb { grid-template-columns: minmax(0, 1fr); }
+  .sheet.dock.bottom .smith-ops { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sheet.dock.bottom .smith-grp { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .smith-pay.btn { height: 44px; }
+}
+
 /* ===== 余烛殿（D5）：HUD 左上的魂灯、地图页的余烛殿节点 ===== */
 #pin-lamps { display: none; align-items: center; gap: 5px; margin-top: 6px; font-size: 12px; color: #c9b896; letter-spacing: 1px; pointer-events: auto; }
 #pin-lamps.on { display: flex; }
@@ -4603,6 +4694,7 @@ html.touch-ui .slot[data-tb] .s-combo i:not(.on) { background: rgba(16, 10, 6, 0
 html.touch-ui .slot.chg[data-tb] .s-combo i:not(.on) { border-color: #8fd6da; }
 html.touch-ui .slot[data-tb] .s-combo i.on { box-shadow: 0 0 0 1px rgba(10, 6, 4, 0.9), 0 0 6px rgba(255, 150, 70, 0.9); } /* 浅色按钮面上也分得开 */
 html.touch-ui .slot.chg[data-tb] .s-combo i.on { box-shadow: 0 0 0 1px rgba(4, 10, 12, 0.9), 0 0 6px rgba(95, 224, 232, 0.9); }
+html.touch-ui .slot.stk[data-tb] .s-combo i, html.touch-ui .slot.stk[data-tb] .s-combo i.fin { width: calc(var(--sz) * 0.4 * var(--l, 20) * 0.01745); height: 7px; transform: translate(-50%, -50%) rotate(calc(var(--a, 0deg) + var(--q))) translateY(calc(var(--sz) * -0.4)); }
 html.touch-ui .slot[data-tb="s1"] { --s: 58; --x: 86; }
 html.touch-ui .slot[data-tb="s2"] { --x: 80; --y: 70; }
 html.touch-ui .slot[data-tb="s3"] { --x: 11; --y: 86; }
@@ -5492,6 +5584,9 @@ button.m-row:hover .switch { border-color: var(--ember-2); }
 .m-row.ask .opt-text { flex: 1 1 240px; }
 .m-row.ask .opt-text span { color: var(--dim); }
 /* 界面缩放（pc-ui）：六个选项一行太宽，说明占满一行，选项放到下一行靠右 */
+.m-row.pst { flex-wrap: wrap; row-gap: 6px; } /* 战斗数据（play-stats）：说明占满一行，按钮靠右 */
+.m-row.pst .opt-text { flex: 1 1 200px; }
+.pst-txt { display: block; width: 100%; box-sizing: border-box; margin: 6px 0; padding: 6px 8px; font: 11px/15px ui-monospace, Menlo, monospace; color: var(--dim); background: rgba(0, 0, 0, 0.35); border: 1px solid #2a1f17; border-radius: 3px; resize: none; word-break: break-all; user-select: text; -webkit-user-select: text; }
 .m-row.uik { flex-wrap: wrap; row-gap: 6px; }
 .m-row.uik .opt-text { flex: 1 1 100%; }
 .m-row.uik .seg { margin-left: auto; }
@@ -5634,6 +5729,35 @@ html.touch-ui #pause .m-head { padding-bottom: 4px; }
 .cp-row.off .cp-glyph { filter: grayscale(1); }
 .cp-txt { display: flex; flex-direction: column; min-width: 0; font-size: 12px; line-height: 1.35; color: var(--dim); }
 .cp-txt b { color: var(--text); font-weight: 700; font-size: 13px; }
+/* 天赋页：盘面左边空着的那一条里竖排一列（全览时盘面是方的，左右各空出一百多像素），不占侧栏 */
+.tree-cp { position: absolute; left: 10px; top: 10px; z-index: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 134px; }
+.tree-cp-t { margin: 0 0 3px 2px; font-size: 12px; letter-spacing: 2px; color: var(--c); white-space: nowrap; }
+.tree-cp .cp-row { gap: 7px; width: 100%; box-sizing: border-box; padding: 2px 6px 2px 4px; background: rgba(13, 9, 7, 0.86); cursor: default; transition: border-color 0.1s; }
+.tree-cp .cp-row:hover { border-color: var(--c); }
+.tree-cp .cp-row.ult { border-color: color-mix(in srgb, var(--c) 55%, var(--line)); }
+.tree-cp .cp-row.off { opacity: 1; background: rgba(13, 9, 7, 0.7); }
+.tree-cp .cp-glyph, .tcpas .cp-glyph { background: radial-gradient(circle at 50% 32%, color-mix(in srgb, var(--c, var(--rc)) 55%, #1a100a), #14100b 92%); border-color: color-mix(in srgb, var(--c, var(--rc)) 75%, #000); }
+.tree-cp .off .cp-glyph, .tcpas .off .cp-glyph, .tcpas.off .sh-head .cp-glyph { color: #a08f78; background: #17110c; border-color: #43352a; filter: none; }
+.tree-cp .cp-txt { font-size: 11px; line-height: 1.25; white-space: nowrap; }
+.tree-cp .cp-txt b { font-size: 12.5px; }
+.tree-cp .cp-txt .cp-lv { display: none; font-style: normal; }
+.tree-cp .off .cp-txt b, .tree-cp .off .cp-txt span, .tree-cp .off .cp-txt .cp-lv { color: #a08f78; font-weight: 600; }
+/* 窗口窄，盘面左边放不下名字：只留圆标，等级写在圆标下面（英文界面一直是这样，见 i18n-en.css） */
+@media (max-width: 1320px) {
+  .tree-cp { width: 48px; }
+  .tree-cp-t, .tree-cp .cp-txt b, .tree-cp .cp-txt span { display: none; }
+  .tree-cp .cp-row { flex-direction: column; gap: 0; padding: 3px 2px; }
+  .tree-cp .cp-txt .cp-lv { display: block; }
+}
+/* 窄屏 / 触屏：「被动 n/m」按钮（style.css 的 .tree-chip），点开的卡片里每条一行 */
+.tree-chips { display: flex; gap: 6px; }
+.tree-chip.cp-chip b { font-size: 15px; color: var(--c); }
+.tcpas .st-cpas { margin: 0; padding: 8px 10px 10px; }
+.tcpas .st-cpas .cp-row { min-height: 44px; box-sizing: border-box; cursor: pointer; }
+.tcpas .cp-glyph { width: 32px; height: 32px; margin: 0 4px 0 6px; font-size: 18px; }
+.tcpas-body { padding: 8px 12px 10px; }
+.tcpas-body .tc-desc { font-size: var(--fs-base); line-height: 20px; }
+.tcpas-alt { margin-top: 6px; font-size: var(--fs-sm); line-height: 18px; color: #c9b48e; }
 .tcard.cpas .cp-glyph { width: 38px; height: 38px; font-size: 20px; }
 .tcard.cpas.off .cp-glyph { filter: grayscale(1); }
 /* 触屏：角色技钮放在按钮簇左上（技能 4 上面），按钮里只留环和字 */
@@ -5648,7 +5772,11 @@ html.touch-ui .ult-sep { display: none !important; }
 #cutin { --bh: max(30vh, 160px); position: fixed; inset: 0; z-index: 40; display: none; overflow: hidden; pointer-events: none; } /* --bh：斜带高度，立绘按它缩放 */
 #cutin.on { display: block; pointer-events: auto; }
 html.cutin-on #hud, html.cutin-on #wui, html.cutin-on #mm-icons, html.cutin-on #toasts, html.cutin-on #coach, html.cutin-on #reticle,
-html.cutin-on #big-toast, html.cutin-on #big-toast-stack, html.cutin-on #touch, html.cutin-on #lowlife, html.cutin-on #vignette { filter: opacity(var(--ci-hud, 1)); } /* 乘在它们自己的 opacity 上（受伤闪红、濒死这些平时 opacity 0 的不会被顶亮） */
+html.cutin-on #big-toast, html.cutin-on #big-toast-stack, html.cutin-on #touch, html.cutin-on #lowlife, html.cutin-on #vignette,
+html.cutin-on #narr, html.cutin-on #overlay, html.cutin-on #save-bar, html.cutin-on #tip { filter: opacity(var(--ci-hud, 1)); } /* 乘在它们自己的 opacity 上（受伤闪红、濒死这些平时 opacity 0 的不会被顶亮）。
+   旁白卡 / 区域卡（#narr）只淡不停：计时、进出场照走，演出完还没到点就接着亮着，到点了就已经收了。#overlay 是敌人名牌、血条、飘字、掉落标签和小地图底。
+   载入遮罩（#zone-loading）不在这里：盖着的时候不能被演出淡掉 */
+html.cutin-on #big-toast { filter: opacity(var(--ci-hud, 1)) !important; } /* 大字提示的入场动画（bt-in，both）收尾停在 filter: none，动画压过普通规则，上面那条对它不起作用；!important 压得过动画 */
 #cutin .ci-grade {
   position: absolute;
   inset: 0;
