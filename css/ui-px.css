@@ -103,7 +103,7 @@ html.ui-px #boss-fill { background: linear-gradient(180deg, #e0404a 25%, #a82230
 html.ui-px #boss-box.enraged #boss-fill { background: linear-gradient(180deg, #e8702a 25%, #c4441c 25% 75%, #8c2a16 75%); }
 html.ui-px #boss-box.ward #boss-fill { background: linear-gradient(180deg, #cfc6bb 25%, #82797f 25% 75%, #4e4654 75%); } /* 转阶段免疫：钢灰三档 */
 html.ui-px .slot.chg.stk .s-combo i, html.ui-px .slot.chg.stk .s-combo i.fin { border: none; background: #4e4654; box-shadow: 0 0 0 var(--tp) #07060a; } /* 影步连斩的层数：格子窄，不画框，亮的填实 */
-html.ui-px .slot.chg.stk .s-combo i.on, html.ui-px .slot.chg.stk .s-combo i.fin.on { background: #a8d0f0; }
+html.ui-px .slot.chg.stk .s-combo i.on, html.ui-px .slot.chg.stk .s-combo i.fin.on { background: #a8d0f0; box-shadow: 0 0 0 var(--tp) #07060a; }
 html.ui-px .boss-gates i { width: calc(2 * var(--p)); margin-left: calc(-1 * var(--p)); box-shadow: 0 0 0 var(--bw) #07060a; }
 html.ui-px #boss-box.mini .boss-bar { height: calc(6 * var(--p)); }
 html.ui-px .flask-body { background: #07060a; border: none; padding: calc(2 * var(--p)); box-shadow: 0 0 0 var(--bw) #7c5232, 0 0 0 calc(2 * var(--p)) #07060a; }
