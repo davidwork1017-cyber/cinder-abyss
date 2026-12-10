@@ -14155,12 +14155,12 @@ async function mainBody() {
   // 每秒一个分段哈希，对不上时报出从第几秒开始分叉
   const BOSS_FP = {
     // fx-rng 重定：特效的随机数从 Math.random 分出去以后（画面随机数 G.vr），模拟这一路只剩 112 次。原来 main 691ef67（程序化外观）上量的是 12254fc1 / 24478 次
-    golem: { hash: '4fc99b3d', calls: 112, secs: '9e1090d0,a448b82d,d32dc0c0,cd636106,d1d75655,66e79a53,47bda2f4,c30ac709,617cb6b2,36a0a0ec,5a7ca4f7,f574dfb2,2095a119,b3f4a835,cdbea357'.split(',') },
-    lord: { hash: '8de05120', calls: 206, secs: '24815422,dbc510da,66317492,e4831930,19f3d83a,0c858683,29cafa81,21fe5a9f,7fefd875,c26a0684,d8ae24ea,c8f1cded,1a98702f,2a4374ba,dc12c663'.split(',') }, // prog-curve 重定：层级 0 的招式微调（扇形两轮、空隙更宽、螺旋 16 发、落点 5 个、砸地蓄力 1.35 秒、伤害 × 0.7），出招更密，取随机数 114 → 206 次。之前 6bcd5507 / 114 次；main 25e390e（fx-rng 之后，程序化外观）上量的；fx-rng 之前 main a2831c3 上是 5ed52b42 / 30070 次
-    behemoth: { hash: '75fcdcfb', calls: 123, secs: 'e18ee022,7352cd8d,5b43567a,a2cce81a,1519cee2,a56923c2,c5bd0ee2,e0e76dc3,feb8fd4d,1cb6dd7f,f4ae329e,716bf23b,87f57802,31f02c47,44888a78'.split(',') }, // prog-curve 重定：层级 0 伤害 × 0.7。之前 f5f43ce4 / 123 次；main 25e390e（程序化外观）上量的
-    weaver: { hash: '26146a4b', calls: 331, secs: 'cab2ac29,af18d545,17d1a7cf,d09b9e86,4d863d1b,4994ce98,6dbed34d,0fa5716c,791cefa7,22e46ee3,e4842f7c,2106d3c2,47a6c489,8d9ff322,638f1798'.split(',') }, // prog-curve 重定：层级 0 生命 × 1.2、第一颗冰坠更重。之前 841c9cd7 / 331 次；region-roster 重录：首领召唤改从首领自己那一区的名册挑（G.bossRoster），指纹在启动区（灰烬荒原）里打，霜织者召来的从灰烬的怪换成霜骨的溺骨者 / 喷吐者 / 冰壳蟾（前 3 秒相同，第 3 秒第一次召唤起分叉）；在霜骨沼泽里打的真实首领战本来就从霜骨的名册挑，不变。之前 c7f6f87e / 242（map-big 5dcb589 重录，再之前 1109c818 / 238）
+    golem: { hash: 'd8c270b7', calls: 115, secs: '9e1090d0,a448b82d,d32dc0c0,cd636106,d1d75655,66e79a53,47bda2f4,c30ac709,6dd21054,23e9c1da,6bd81a07,15ba318a,8200aa67,80020848,49e8cd9b'.split(',') }, // boss-phase 重定：生命碰到 70% 起转阶段（第 8 秒开始分叉，之前逐位相同）。之前 4fc99b3d / 112 次
+    lord: { hash: '4833abd3', calls: 217, secs: '24815422,dbc510da,66317492,e4831930,19f3d83a,0c858683,29cafa81,21fe5a9f,7fefd875,c26a0684,d8ae24ea,c8f1cded,1a98702f,8e91570d,697b4a60'.split(',') }, // boss-phase 重定：生命碰到 70% 起转阶段（第 13 秒开始分叉，之前逐位相同）。之前 8de05120 / 206 次；prog-curve 重定：层级 0 的招式微调（扇形两轮、空隙更宽、螺旋 16 发、落点 5 个、砸地蓄力 1.35 秒、伤害 × 0.7），出招更密，取随机数 114 → 206 次。之前 6bcd5507 / 114 次；main 25e390e（fx-rng 之后，程序化外观）上量的；fx-rng 之前 main a2831c3 上是 5ed52b42 / 30070 次
+    behemoth: { hash: '831c2f61', calls: 122, secs: 'e18ee022,7352cd8d,5b43567a,a2cce81a,1519cee2,a56923c2,c5bd0ee2,e0e76dc3,feb8fd4d,1cb6dd7f,f4ae329e,716bf23b,87f57802,31f02c47,0d32e8b0'.split(',') }, // boss-phase 重定：生命碰到 70% 起转阶段（第 14 秒开始分叉，之前逐位相同）。之前 75fcdcfb / 123 次；prog-curve 重定：层级 0 伤害 × 0.7。之前 f5f43ce4 / 123 次；main 25e390e（程序化外观）上量的
+    weaver: { hash: 'eb0f8766', calls: 317, secs: 'cab2ac29,af18d545,17d1a7cf,d09b9e86,4d863d1b,4994ce98,6dbed34d,0fa5716c,791cefa7,22e46ee3,e4842f7c,872c6ffd,d6b67e32,510419ad,931df103'.split(',') }, // boss-phase 重定：生命碰到 70% 起转阶段（第 11 秒开始分叉，之前逐位相同）。之前 26146a4b / 331 次；prog-curve 重定：层级 0 生命 × 1.2、第一颗冰坠更重。之前 841c9cd7 / 331 次；region-roster 重录：首领召唤改从首领自己那一区的名册挑（G.bossRoster），指纹在启动区（灰烬荒原）里打，霜织者召来的从灰烬的怪换成霜骨的溺骨者 / 喷吐者 / 冰壳蟾（前 3 秒相同，第 3 秒第一次召唤起分叉）；在霜骨沼泽里打的真实首领战本来就从霜骨的名册挑，不变。之前 c7f6f87e / 242（map-big 5dcb589 重录，再之前 1109c818 / 238）
     snuffer: { hash: '269b651b', calls: 132, secs: '320133f1,92477020,07f0ab2d,06c27abb,b0877336,f3698880,32c5cd91,8d29fd4b,660eb131,ed0b60af,db361c7a,103d7436,d1d2de83,ae2fe5c4,3d5167b0'.split(',') }, // main 78b6d09（程序化外观）上量的
-    warden: { hash: '1e8a693e', calls: 124, secs: '9718e9fb,e4e70ecd,5f5269fb,be32b128,f1a76b0b,88e6cd3e,f083ea31,139412ce,60975283,9da6d445,176c64de,10c48f0c,d3ed8588,e538352b,bb13f136'.split(',') }, // prog-curve 重定：层级 0 生命 × 1.2。之前 1149e1ef / 124 次；main 37701d1（程序化外观）上量的
+    warden: { hash: '22f30ec8', calls: 124, secs: '9718e9fb,e4e70ecd,5f5269fb,be32b128,f1a76b0b,88e6cd3e,f083ea31,139412ce,60975283,9da6d445,176c64de,10c48f0c,242c5a0e,28407158,23e4d417'.split(',') }, // boss-phase 重定：生命碰到 70% 起转阶段（第 12 秒开始分叉，之前逐位相同）。之前 1e8a693e / 124 次；prog-curve 重定：层级 0 生命 × 1.2。之前 1149e1ef / 124 次；main 37701d1（程序化外观）上量的
   };
   // tiers（boss-lord 起）：再按另一档画质打一遍，指纹也要一样（fx-rng 的「高 = 低」规则用在首领战上）
   const bossFpStep = (kind, CN, tiers) => step('首领指纹：' + CN + '固定种子打 15 秒，局面和取随机数次数和换模型之前逐位相同；首领包打到一半才到，也只在招式之间换模型、指纹不变' + (tiers ? '；换一档画质打出来也一样' : ''), async () => {
@@ -29974,15 +29974,19 @@ async function ultSteps() {
         b.awake = true; // 睡着的首领不吃伤害（开场前）
         b.speed = b.speedBase = 0;
         U.run(1);
+        b.cd = 1e9; // 不出招（冲锋会把它带走）
         b.hp = b.maxHp = 6000; // 这把刃一次约 1350，6000 血的首领打完还在 70% 以上
         b.poise = b.poiseMax = 1e9; // 不让它被削出破绽（那样第二下就成了终式，要处决）
+        T.tp(b.x, b.z - 3.5);
         U.cast();
         const bossK = (b.maxHp - b.hp) / tot, bossG0 = b.gate;
         b.hp = b.maxHp * 0.75;
+        T.tp(b.x, b.z - 3.5);
         U.cast(0); // 冲斩 + 砸地打穿 5%：停在 70%，火圈余烧落在转阶段里
         const boss2 = { gate: b.hp / b.maxHp, n: b.gate, g0: bossG0 };
         U.run(5);
         b.hp = b.maxHp * 0.15;
+        T.tp(b.x, b.z - 3.5);
         U.cast();
         boss2.dead = b.dead;
         // 终式：换一块干净的场地（首领的招式状态不带过来）
