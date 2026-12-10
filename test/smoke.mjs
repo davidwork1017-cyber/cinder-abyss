@@ -24,7 +24,7 @@ let passed = 0;
 // CSS 布局和鼠标坐标不变），CINDER_FULL=1 关掉；test:timed 一直按原样。下面这些步骤要看像素 / 画面数值 / 指定尺寸下的布局，临时改回 1
 const CHEAP_DPR = 0.5;
 let cheap = false;
-const FULL_RES = ['首屏：', '怪物：远处沉睡', '区域 ', '首领「', '画面：', '存档：刷新页面后', '技能卡版式：', '标题画面与暂停菜单在小窗口', '异兆小地图：', '宝箱：', '小地图：', '小地图图标', '特效贴图库'];
+const FULL_RES = ['首屏：', '像素图标：', '怪物：远处沉睡', '区域 ', '首领「', '画面：', '存档：刷新页面后', '技能卡版式：', '标题画面与暂停菜单在小窗口', '异兆小地图：', '宝箱：', '小地图：', '小地图图标', '特效贴图库'];
 // 随机数（test/README.md「随机数」）：每一步开始时按步骤名重新播种（step() 里），这一步里新开的浏览器也用这一步的名字当种子。
 // 这样每一步拿到的随机序列和前面跑过什么无关；CINDER_RANDOM=1 关掉（照旧用浏览器自己的随机数，找只在某些随机情况下才出的问题时用）
 // CINDER_SEED=<任意字符串>：换一套种子（每步的种子 = 它 + 步骤名），查某一步是不是只在这一套随机数下碰巧能过
@@ -8047,7 +8047,7 @@ async function mainBody() {
       const u = G.uipx.st, out = { n: 0, bad: [], sig: [] };
       for (const e of document.querySelectorAll('.ico')) {
         const b = e.getBoundingClientRect();
-        if (!b.width || !e.checkVisibility()) continue;
+        if (!b.width || !e.checkVisibility() || !/\bico-(?!ui-)/.test(e.className)) continue; // 空格子没有图标；按钮图标（翻滚）另有一步
         const D = Math.min(b.width, b.height) * devicePixelRatio, w = parseFloat(getComputedStyle(e, '::before').width) * u.kd, k = T.ico(e), f = G.icons.px.pick(Math.floor(D + 0.3), u.P);
         out.n++;
         out.sig.push(k + '@' + Math.round(w));
