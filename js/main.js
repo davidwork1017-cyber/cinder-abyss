@@ -253,6 +253,7 @@
       G.cutin.frame(raw); // 演出按真实时间走：镜头、姿势、印章；定格期间不自动存档
       return;
     }
+    if (G.pstats.on) G.pstats.tick(dt, raw);
     saveT += raw;
     if (saveT >= 10) {
       saveT = 0;
