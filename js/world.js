@@ -32309,6 +32309,7 @@
       return;
     }
     ovRim(ent);
+    const thin = G.cutin && G.cutin.on() ? 0.4 : 1; // 特写离得近：电弧按游戏镜头的粗细画会像一截截玻璃管
     const lo = qualId === 'low', kl = lo ? 0.85 : 1, x = P.x, z = P.z, f = O.t / O.dur, age = wtime - OV.born, pop = Math.min(1, age / 0.2);
     if (OV.burst && !(G.cutin && G.cutin.on())) {
       OV.burst = false;
@@ -32329,14 +32330,16 @@
     const barrel = (sock) => {
       W.entSocket(ent, sock, _rs);
       weaponFwd(ent, _rf);
+      // 光沿着枪管真实的朝向贴（weaponFwd 压平到地面，特写里枪口斜着朝上，压平的那道光会飘在枪外面）
+      const M = ent.mdl, mj = ent.sock[sock].j * 12 + 6, up = G.clamp(M[mj] / (Math.hypot(M[mj - 4], M[mj], M[mj + 4]) || 1), -0.95, 0.95), hr = Math.sqrt(1 - up * up);
       const L = OV.type === 'revolver' ? 0.32 : 0.62, pu = 0.85 + 0.15 * Math.sin(wtime * 23);
-      mSeg(_rs.x - _rf.x * L, _rs.y, _rs.z - _rf.z * L, _rs.x, _rs.y, _rs.z, 0.2);
+      mSeg(_rs.x - _rf.x * hr * L, _rs.y - up * L, _rs.z - _rf.z * hr * L, _rs.x, _rs.y, _rs.z, 0.2);
       pfPut('beam', 0.3 * pu * kl, 0.75 * pu * kl, 1.35 * pu * kl);
       mBill(_rs.x, _rs.y, _rs.z, 0.36 * pu);
       pfPut('glow', 0.3 * kl, 0.65 * kl, 1.1 * kl);
       if (PF.vShape && hash2(Math.floor(wtime * 12), sock.length) > 0.35) {
         const h = hash2(Math.floor(wtime * 12), 7 + sock.length) - 0.5;
-        ovArc(_rs.x - _rf.x * L * 1.2, _rs.y + 0.12, _rs.z - _rf.z * L * 1.2, _rs.x + _rf.z * h * 0.5, _rs.y + 0.15 + h * 0.3, _rs.z - _rf.x * h * 0.5, 3, 0.12, 0.04, 5 + sock.length);
+        ovArc(_rs.x - _rf.x * hr * L * 1.2, _rs.y - up * L * 1.2 + 0.1, _rs.z - _rf.z * hr * L * 1.2, _rs.x + _rf.z * h * 0.4, _rs.y + 0.08 + h * 0.2, _rs.z - _rf.x * h * 0.4, 3, 0.12, 0.04 * thin, 5 + sock.length);
       }
     };
     barrel('weapon');
@@ -32346,7 +32349,7 @@
       const fr = Math.floor(wtime * 10) + k * 31, h1 = hash2(fr, 3), h2 = hash2(fr, 8);
       if (h1 < 0.25) continue;
       const a = h2 * TAU, b = a + (h1 - 0.5) * 2.4, r0 = 0.34;
-      ovArc(x + Math.sin(a) * r0, 1.35, z + Math.cos(a) * r0, x + Math.sin(b) * 0.5, 0.45 + h1 * 0.4, z + Math.cos(b) * 0.5, 3, 0.14, 0.05, 60 + k * 7);
+      ovArc(x + Math.sin(a) * r0, 1.35, z + Math.cos(a) * r0, x + Math.sin(b) * 0.5, 0.45 + h1 * 0.4, z + Math.cos(b) * 0.5, 3, 0.14, 0.05 * thin, 60 + k * 7);
     }
     // 背上的热气口：两条往后上方的短火舌，根蓝尖橙。炉匠的模型有管口挂点（vent0 / vent1，gunner-hero），没有时按背后的位置估
     const fx = Math.sin(P.face || 0), fz = Math.cos(P.face || 0);
@@ -32579,10 +32582,10 @@
     if (!ent) return;
     const hex = kind === 'heat' ? 0xff9a40 : 0x9fe8b0;
     W.entSocket(ent, 'weapon', _rs);
-    flare(_rs.x, _rs.y, _rs.z, hex, 1.6, 0.16);
+    if (!G.player.overload) flare(_rs.x, _rs.y, _rs.z, hex, 1.6, 0.16); // 枪械超载把热度直接拉满：特写定格时这团闪光和火星会停在枪旁边，不放
     W.ring(G.player.x, G.player.z, 1.4, hex, 0.35);
     _c.set(hex);
-    for (let i = 0; i < 14; i++) spawnP(_rs.x, _rs.y, _rs.z, rand(-1.5, 1.5), rand(1.5, 3.5), rand(-1.5, 1.5), rand(0.35, 0.6), rand(0.08, 0.13), _c.r, _c.g, _c.b, 3, 1.2);
+    if (!G.player.overload) for (let i = 0; i < 14; i++) spawnP(_rs.x, _rs.y, _rs.z, rand(-1.5, 1.5), rand(1.5, 3.5), rand(-1.5, 1.5), rand(0.35, 0.6), rand(0.08, 0.13), _c.r, _c.g, _c.b, 3, 1.2);
   };
   // 左轮装填：转轮甩出来转一圈（转轮一路连跳），掉几枚空弹壳
   W.reload = function (ent, t) {
