@@ -18876,6 +18876,21 @@
         p[ent.rig.J.root + 1] += -TAU * (k < 0.42 ? (k / 0.42) * (k / 0.42) * (3 - 2 * (k / 0.42)) : 1); // 回身：转一整圈
       },
     });
+    // ---- 枪械超载（gunner-ult）----
+    // 起手姿势：两脚岔开扎稳、压低重心，枪端在身前往上一顶（过载的后坐），头压低盯着前面。两只手由各把枪自己的握法（playerIK）带着
+    defClip(rig, 'ult_pose_forge', {
+      dur: 1.3, k0: 0.3, hold: true, fade: 0.12, out: 0.2,
+      keys: {
+        'root.oy': [0, -0.04, 0.22, -0.2, 0.4, -0.15, 1, -0.17],
+        'root.rx': [0, 0.05, 0.22, 0.16, 0.4, -0.02, 1, 0],
+        'spine.rx': [0, 0, 0.22, 0.12, 0.4, -0.05, 1, -0.03],
+        'chest.rx': [0, 0, 0.22, 0.06, 0.4, -0.1, 1, -0.08],
+        'head.rx': [0, 0, 0.3, 0.14, 1, 0.16],
+        'thL.rx': [0, 0, 0.3, -0.55, 1, -0.58], 'shL.rx': [0, 0, 0.3, 0.75, 1, 0.78], 'ftL.rx': [0, 0, 0.3, -0.2, 1, -0.2], 'thL.rz': [0, 0, 0.3, 0.26, 1, 0.26],
+        'thR.rx': [0, 0, 0.3, 0.2, 1, 0.22], 'shR.rx': [0, 0, 0.3, 0.5, 1, 0.52], 'ftR.rx': [0, 0, 0.3, -0.3, 1, -0.3], 'thR.rz': [0, 0, 0.3, -0.26, 1, -0.26],
+      },
+      fn(ent, p, k, t) { if (k > 0.25) p[ent.rig.J.chest] += Math.sin(t * 71) * 0.012; }, // 枪身发抖
+    });
     // ---- 千影猎杀（hunter-kit）----
     // 起手姿势：伏低蓄势。左腿在前深蹲、右膝几乎贴地，上身前压，左手指尖点地，右手的兵器反握着压在身后，抬头盯着前面的猎物，斗篷短尾扬起
     defClip(rig, 'ult_pose_hunt', {
@@ -26343,7 +26358,7 @@
   let impStyle = null;
   // skill-b3a：heavy = 其余近战重击（武器技的重斩、普攻的重击 / 终结）也换成细斩线（只换线，不加轮廓闪 / 暗芯斩痕：那是三招招牌的）
   // dagger-fx：dagger = 双匕连刺的每一下（命中处一道钢色 → 夜猎绿的细斩线，不是近白弯月；只换画法）
-  const IMP_STYLE = { cut: [0xd8e2f4, 0x9fb0cc], ash: [0xffc890, 0xff9b3d], blink: [0xd8c8f4, 0x8a74b8], heavy: [0xeadcc0, 0xa08a6c], dagger: [0xc6d0dc, 0x5aa85e] };
+  const IMP_STYLE = { cut: [0xd8e2f4, 0x9fb0cc], ash: [0xffc890, 0xff9b3d], blink: [0xd8c8f4, 0x8a74b8], heavy: [0xeadcc0, 0xa08a6c], dagger: [0xc6d0dc, 0x5aa85e], over: [0xb8dcf8, 0x3a7ccc] };
   // skill-b3a：重斩命中的分量（不铺面）：怪身上的轮廓闪颜色 + 每一下一道粗一点、暗芯的余烬斩痕（外沿余烬、芯是焦黑）
   const IMP_RIM = { cut: 0xff9a50, ash: 0xff7a2c, blink: 0xb07aff };
   const IMP_STREAK = { cut: [0xff8a3a, 0xc04a1a], ash: [0xffa040, 0xcc5418], blink: [0xc58aff, 0x7a44c0] }; // 亮余烬边（前 40% 亮一档，之后余烬色），不混白
@@ -32435,7 +32450,7 @@
     r = Math.max(0.4, r || 1);
     dur = dur || 3;
     RF.fires.push({ x, z, r, t: 0, dur, seed: rand(0, 100), acc: 0, big: !!big, blue: !!blue });
-    if (!noDecal) W.decal(1, x, z, r * 1.05, rand(0, TAU), 0x2a1408, dur + 1.2);
+    if (!noDecal && !(blue && big)) W.decal(1, x, z, r * 1.05, rand(0, TAU), 0x2a1408, dur + 1.2); // 蓝焰炎爆铺到 8 米：垫一整片焦痕地面就全黑了，只留中间那一块（fireNova）
   };
   // 焚天炎爆：脚下炸开一圈火浪，往外推开的火团 + 地上留一大片火
   W.fireNova = function (x, z, R, blue) {
@@ -32449,7 +32464,7 @@
       W.ring(x, z, R, 0xff7a2c, 0.5);
       W.ring(x, z, R * 0.6, 0xffd08a, 0.35);
     }
-    W.decal(1, x, z, R * 0.9, rand(0, TAU), 0x2a1408, 5);
+    W.decal(1, x, z, blue ? 3 : R * 0.9, rand(0, TAU), 0x2a1408, 5);
     const n = 48;
     for (let i = 0; i < n; i++) {
       const a = (i / n) * TAU + rand(-0.05, 0.05), v = R / 0.5 * rand(0.85, 1.05);
@@ -33304,10 +33319,25 @@
       mPose(F.x + Math.sin(ang) * d, 0.06, F.z + Math.cos(ang) * d, _qFlat, sz, sz, 1);
       put('glow', 0.95 * fl * a, 0.32 * fl * a, 0.05 * fl * a);
     }
-    // 底下一层暗红的地光
-    mPose(F.x, 0.07, F.z, _qFlat, F.r * 1.9, F.r * 1.9, 1);
-    if (bl) pfPut('glow', 0.004 * a, 0.03 * a, 0.14 * a); // 蓝火的范围大：底光压得很暗，靠余烬和火舌撑起范围，不铺成一块实心蓝
-    else pfPut('glow', 0.42 * a, 0.1 * a, 0.015 * a);
+    if (bl && F.big) {
+      // 蓝焰炎爆的火海范围大：不铺底光（会成一块实心蓝），沿边一圈火舌把范围勾出来，里面只留零星的火
+      const ns = qualId === 'low' ? 22 : 36;
+      for (let k = 0; k < ns; k++) {
+        const ang = (k / ns) * TAU + hash2(k, Math.floor(F.seed) + 5) * 0.12, r = F.r * (0.97 + 0.05 * hash2(k, Math.floor(F.seed) + 9));
+        const fl = 0.7 + 0.35 * Math.sin(wtime * (8 + (k % 5)) + k * 2.3), sz = 0.52 * a;
+        mStretch(F.x + Math.sin(ang) * r, 0.05, F.z + Math.cos(ang) * r, 0, -1, 0, sz * 0.8, sz * 1.6 * fl);
+        pfPut('flameN', 0.03, 0.24, 1.0);
+        if (k % 2 === 0) {
+          mStretch(F.x + Math.sin(ang) * r, 0.08, F.z + Math.cos(ang) * r, 0, -1, 0, sz * 0.45, sz * fl);
+          pfPut('flame', 0.16 * a, 0.5 * a, 1.0 * a);
+        }
+      }
+    } else {
+      // 底下一层暗红的地光
+      mPose(F.x, 0.07, F.z, _qFlat, F.r * 1.9, F.r * 1.9, 1);
+      if (bl) pfPut('glow', 0.004 * a, 0.03 * a, 0.14 * a);
+      else pfPut('glow', 0.42 * a, 0.1 * a, 0.015 * a);
+    }
     for (let k = 0; k < n; k++) {
       const h1 = hash2(k * 7 + 1, Math.floor(F.seed)), h2 = hash2(k * 13 + 5, Math.floor(F.seed) + 3);
       const ang = h1 * TAU, d = Math.sqrt(h2) * F.r * 0.92;
@@ -33353,36 +33383,53 @@
     _tuAx.set(0, axis === 1 ? 1 : 0, axis === 2 ? 1 : 0).transformDirection(_pm);
     if (W.turretProbe) h.pb = { m: _pm.toArray(), tip: tip.slice(), ax: axis === 2 ? [0, 0, 1] : [0, 1, 0] };
   }
-  const TU_BIG = 1.95; // 巨型炮台是平常炮台的几倍（平常的约 1.1 米高）
-  // 脚本拼的超载件（等 AI 模型 meltray-overcharge 到了换掉）：炮管上三道铜线圈 + 后面左右两片竖着的电容翅（俯视是个 V），缝里是冰蓝的光，翅尖之间跳电
-  function drawOvercharge(h, dt, sc, sn, cs, lo, kl) {
-    const fl = 0.7 + 0.3 * Math.sin(wtime * 19), hot = h.on && h.len > 0 ? 1 : 0.45;
-    // 沿炮管的线圈：圈面朝炮管方向（环件的轴是本地 z）
-    for (let i = 0; i < 3; i++) {
-      const d = (0.42 + i * 0.27) * sc, y = _tuTip.y;
-      tuPose(h.x + sn * d, y, h.z + cs * d, 0, h.ang, 0, 0.27 * sc, 0.27 * sc, 0.3 * sc);
-      vsNow(VSH.ring, 0.62 * kl, 0.27 * kl, 0.1 * kl, 0.25, 0.35, 0.35);
-      tuPose(h.x + sn * (d + 0.07 * sc), y, h.z + cs * (d + 0.07 * sc), 0, h.ang, 0, 0.23 * sc, 0.23 * sc, 0.3 * sc);
-      vsNow(VSH.ring, 0.1 * kl, 0.42 * kl * hot, 0.95 * kl * hot, 0.5 * fl, 0, 0.7);
-    }
-    let ax = 0, ay = 0, az = 0;
-    for (const sd of [1, -1]) {
-      const a = h.ang + Math.PI + sd * 0.62, fx = h.x + Math.sin(a) * 0.5 * sc, fz = h.z + Math.cos(a) * 0.5 * sc;
-      // 三层薄板夹两道光缝
-      for (let k = 0; k < 3; k++) {
-        const o = 0.17 * k * sc, x = fx + Math.sin(a) * o, z = fz + Math.cos(a) * o, hh = (1.02 - 0.16 * k) * sc;
-        tuPose(x, 0.62 * sc, z, -0.18, a, 0, 0.3 * sc, hh, 0.09 * sc);
-        _tuC.set(0x6a5a50).convertSRGBToLinear();
-        vsNow(VSH.crystal, _tuC.r, _tuC.g, _tuC.b, 0.2, 0.45, 0);
-        if (k < 2) {
-          tuPose(x + Math.sin(a) * 0.085 * sc, 0.68 * sc, z + Math.cos(a) * 0.085 * sc, -0.18, a, 0, 0.2 * sc, hh * 0.92, 0.05 * sc);
-          vsNow(VSH.crystal, 0.08 * kl, 0.4 * kl * fl, 0.95 * kl * fl, 0.55 * hot, 0, 0);
-        }
-      }
-      const tx = fx + Math.sin(a) * 0.25 * sc, ty = 1.45 * sc, tz = fz + Math.cos(a) * 0.25 * sc;
-      if (sd === 1) { ax = tx; ay = ty; az = tz; } else if (hash2(Math.floor(wtime * 9), 5) > 0.3) ovArc(ax, ay, az, tx, ty, tz, 4, 0.2 * sc, 0.05 * sc, 41); // 两片翅尖之间的电弧
-    }
+  // 超载的巨型炮台（gunner-ult，AI 件 meltray-overcharge）：底座 / 外壳 / 双鳍 / 黄铜包边 / 铜圈 / 炮管 / 炮口 / 蓝光，各一个形状，一座 10 个实例（不加 draw call）。
+  // 件按米做好（高 2.2 米），原点在底盘中心、炮管朝 +z；底座落地后不动，上面的外壳、双鳍、炮管跟着目标转
+  const TU_BIG_AI = SP_.bigMuzzle && SP_.bigMuzzle.muzzle && SP_.bigHouse ? [0, SP_.bigMuzzle.muzzle[1], SP_.bigMuzzle.muzzle[2]] : null;
+  const TU_BIG = 1.95; // 没有 AI 件 / 退回合并几何体时：平常的炮台放大这么多倍顶上
+  const _tuHex = {};
+  function tuCol(hex) {
+    const c = _tuHex[hex] || (_tuHex[hex] = new T.Color(hex).convertSRGBToLinear());
+    _tuC.copy(c);
   }
+  function drawBigTurretAI(h, dt, sc, sn, cs, lo, kl) {
+    const on = h.on && h.len > 0, fl = 0.75 + 0.25 * Math.sin(wtime * 19), hot = on ? 1 : 0.6, kick = on ? 0.03 * Math.abs(Math.sin(wtime * 31)) : 0;
+    if (h.ang0 === undefined) h.ang0 = h.ang;
+    tuPose(h.x, 0, h.z, 0, h.ang0, 0, sc, sc, sc);
+    tuCol(0x5e5a62);
+    vsNow(VSH.bigLegs, _tuC.r, _tuC.g, _tuC.b, 0.3, 0.45, 0);
+    vsNow(VSH.bigBase, _tuC.r, _tuC.g, _tuC.b, 0.3, 0.45, 0);
+    tuCol(0xb8673a);
+    vsNow(VSH.bigRim, _tuC.r * kl, _tuC.g * kl, _tuC.b * kl, 0.3, 0.4, 0);
+    tuPose(h.x, 0, h.z, 0, h.ang, 0, sc, sc, sc);
+    tuCol(0x6a6674);
+    vsNow(VSH.bigHouse, _tuC.r, _tuC.g, _tuC.b, 0.35, 0.45, 0);
+    vsNow(VSH.bigFin, _tuC.r, _tuC.g, _tuC.b, 0.35, 0.45, 0);
+    tuCol(0xa8864a);
+    vsNow(VSH.bigTrim, _tuC.r * kl, _tuC.g * kl, _tuC.b * kl, 0.35, 0.35, 0);
+    // 开火时炮管一下一下地往后坐
+    tuPose(h.x - sn * kick * sc, 0, h.z - cs * kick * sc, 0, h.ang, 0, sc, sc, sc);
+    tuCol(0x55505a);
+    vsNow(VSH.bigBarrel, _tuC.r, _tuC.g, _tuC.b, 0.3, 0.45, 0);
+    tuCol(0xb8673a);
+    vsNow(VSH.bigCoil, _tuC.r * kl, _tuC.g * kl, _tuC.b * kl, 0.35, 0.4, 0);
+    vsNow(VSH.bigMuzzle, _tuC.r * kl, _tuC.g * kl, _tuC.b * kl, on ? 0.5 : 0.35, 0.4, 0);
+    vsNow(VSH.bigGlow, 0.1 * kl * hot, 0.5 * kl * hot * fl, 1.0 * kl * hot * fl, 0.55 * hot, 0, 0);
+    tuMuzzle(h, TU_BIG_AI, 2);
+    // 鳍前面的一道光缝（源模型是一排小蓝槽，减面后剩不下）+ 两片鳍尖之间跳的电
+    const at = (lx, ly, lz) => { _tuAx2.set(h.x + (lx * cs + lz * sn) * sc, ly * sc, h.z + (lz * cs - lx * sn) * sc); return _tuAx2; };
+    for (const sd of [1, -1]) {
+      const a = at(sd * 0.66, 1.0, 0.4), ax = a.x, ay = a.y, az = a.z, b = at(sd * 0.87, 1.92, 0.33);
+      ovBar(ax, ay, az, b.x, b.y, b.z, 0.1 * sc);
+      vsNow(VSH.bar, 0.08 * kl * hot, 0.46 * kl * hot * fl, 1.0 * kl * hot * fl, 0.5 * hot, 0, 0);
+    }
+    if (hash2(Math.floor(wtime * 9), 5) > (on ? 0.25 : 0.6)) {
+      const a = at(0.95, 2.2, -0.1), ax = a.x, ay = a.y, az = a.z, b = at(-0.95, 2.2, -0.1);
+      ovArc(ax, ay, az, b.x, b.y, b.z, lo ? 3 : 4, 0.32 * sc, 0.08 * sc, 41);
+    }
+    return turretBeam(h, dt, sc, lo, kl);
+  }
+  const _tuAx2 = new T.Vector3();
   function drawTurretAI(h, dt, sc, sn, cs, lo, kl) {
     const fire = h.on && h.len > 0, B = SP_.turretBarrel, z0 = B.z0;
     tuPose(h.x, 0, h.z, 0, h.ang, 0, sc, sc, sc);
@@ -33394,7 +33441,6 @@
     _tuC.set(0xb0561e).convertSRGBToLinear(); // 余烬色的炮管：开火时亮芯更热（射线仍是最亮的东西）
     vsNow(VSH.turretBarrel, _tuC.r * kl, _tuC.g * kl, _tuC.b * kl, fire ? 0.38 : 0.18, 0.4, 0);
     tuMuzzle(h, TU_TIP, 2); // 炮管朝本地 +z
-    if (h.big) drawOvercharge(h, dt, sc, sn, cs, lo, kl);
     return turretBeam(h, dt, sc, lo, kl);
   }
   function tuPose(x, y, z, rx, ry, rz, sx, sy, sz) {
@@ -33404,15 +33450,16 @@
   }
   function drawTurret(h, dt) {
     const lo = qualId === 'low', kl = lo ? 0.8 : 1;
-    const age = wtime - h.born, rise = Math.min(1, age / 0.2), sink = Math.min(1, Math.max(0, h.t / 0.3)), sc = rise * sink * (h.big ? TU_BIG : 1);
+    const age = wtime - h.born, rise = Math.min(1, age / 0.2), sink = Math.min(1, Math.max(0, h.t / 0.3)), bigAI = h.big && TU_BIG_AI && G.vfx.shapeSlots, sc = rise * sink * (h.big && !bigAI ? TU_BIG : 1);
     if (sc <= 0.01) return;
     const sn = Math.sin(h.ang), cs = Math.cos(h.ang);
     const pose = tuPose;
     // 脚下一圈细环（你的余烬色，很暗）：一眼认得出是自己放的
     if (PF.vShape) {
-      pose(h.x, 0.05, h.z, -HALF_PI, 0, 0, 0.62 * sc, 0.62 * sc, 1);
+      pose(h.x, 0.05, h.z, -HALF_PI, 0, 0, (bigAI ? 1.25 : 0.62) * sc, (bigAI ? 1.25 : 0.62) * sc, 1);
       vsNow(VSH.ring, 0.42 * kl, 0.14 * kl, 0.03 * kl, 0.2, 0.3, 0.75);
     }
+    if (bigAI) return drawBigTurretAI(h, dt, sc, sn, cs, lo, kl);
     if (G.vfx.shapeSlots && TU_AI) return drawTurretAI(h, dt, sc, sn, cs, lo, kl);
     // 腿：三块压扁的碎石（暗铁），往外撇
     for (let i = 0; i < 3; i++) {
@@ -33433,7 +33480,6 @@
     pose(bx, by, bz, HALF_PI, h.ang, 0, 0.46 * sc, bl, 0.46 * sc);
     vsNow(VSH.crystal, _tuC.r, _tuC.g, _tuC.b, fire ? 0.32 : 0.15, 0.45, 0);
     tuMuzzle(h, TU_TIP_C, 1); // 冰晶件的尖朝本地 +y
-    if (h.big) drawOvercharge(h, dt, sc, sn, cs, lo, kl);
     if (!lo) {
       // 炮管根上一圈箍（两块小碎石）
       for (const sd of [1, -1]) {

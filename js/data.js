@@ -3427,16 +3427,16 @@
     //     revolver 双枪齐射：n 发在 n × gap 秒里全部打出去，每发必定暴击
     //   节奏和数值按「从按下 V 起 5 秒内的总伤害」对齐焚心断 + 旋风斩、千影 + 影步连斩（gunner-ult 实验）
     forge: {
-      id: 'chaozai', name: '枪械超载', color: '#ffb35a', over: true, dur: 5,
+      id: 'chaozai', name: '枪械超载', color: '#ffb35a', over: true, dur: 5, pose: 'ult_pose_forge',
       gun: {
-        gatling: { rate: 1.5, light: 40, arc: { n: 3, r: 4, mult: 1 } },
-        flamer: { more: 3.5, range: 8 },
+        gatling: { rate: 1.5, light: 50, arc: { n: 3, r: 4, mult: 1 } },
+        flamer: { more: 4, range: 8 },
         revolver: { clip: 12, rate: 1.4, pierce: 1 },
       },
       r: {
-        gatling: { more: 3.2, light: 40, turret: { n: 1, dur: 4, side: 2.2, back: 0.6, len: 16, width: 2, range: 16, turn: 4, y: 1.75 }, arc: { n: 2, r: 4.5, mult: 0.4 } },
-        flamer: { more: 5, radius: 10.5, burn: 8.5 },
-        revolver: { more: 4.6, n: 12, gap: 0.025 },
+        gatling: { more: 3.5, light: 40, turret: { n: 1, dur: 4, side: 2.2, back: 0.6, len: 16, width: 2, range: 16, turn: 4, y: 1.75 }, arc: { n: 2, r: 4.5, mult: 0.35 } },
+        flamer: { more: 5, radius: 10.5, burn: 9.3 },
+        revolver: { more: 5.1, n: 12, gap: 0.025 },
       },
     },
   };

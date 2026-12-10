@@ -4637,9 +4637,11 @@
       else if (inf.splash !== 2 && !inf.noImpact) { // noImpact：技能自己画命中（燎地的浪 / 爆炸），不再叠一道命中弯月
         // skill-b3a：召唤物（英灵、骸仆……）的重击命中也换成细斩线：一群召唤物一起砍时满屏的近白弯月（只换画法）
         const hv = (inf.minion || ctx.minion) && feel >= 1 && W.impactStyleNow && !W.impactStyleNow();
+        const hg = !hv && ctx.ov && W.impactStyleNow && !W.impactStyleNow(); // 枪械超载：子弹又密又发发暴击，命中的大弯月叠成一团会盖住怪，换成冷色的细斩线
         if (hv) W.impactStyle('heavy');
+        else if (hg) W.impactStyle('over');
         W.impact(e.x - sn * e.r * 0.7, h * 0.5, e.z - cs * e.r * 0.7, ang, top, feel, hit.crit); // 溅击：一次溅射只给前 3 个敌人冒火花
-        if (hv) W.impactStyle(null);
+        if (hv || hg) W.impactStyle(null);
       }
       if (ctx.flame > 0 && W.flameHit) W.flameHit(e.x, h * 0.55, e.z, e.r, ang); // 黑焰：命中点甩出几片品红的小火舌
     }
@@ -5627,6 +5629,7 @@
       if (P.cds[id] > 0) continue;
       // 雷塔（storm-tower）：按住不放不连着放（会一直顶掉刚立起来、还没劈过的塔）。自己的塔还在时只认轻点，塔没了按住照样会再放
       if (G.SKILLS[id].deploy && G.SKILLS[id].mech !== 'pylon' && !(G.input.tap[slot] > 0) && G.towerUp && G.towerUp(id)) continue;
+      if (isWs && P.rstate && P.rstate.ov) continue; // 双枪齐射（0.3 秒）打完之前不接下一次乱射（超载强化回满了热度，连按会把没打完的子弹吞掉）
       if (isWs && G.SKILLS[id].rgauge && !G.gaugeReady()) {
         // 远程武器的 R：量表没满放不出来，轻点只提示一句
         if (G.input.tap[slot] > 0) {
@@ -11783,7 +11786,8 @@
   WS_FX.rgatling = function (ctx, c) {
     const sk = ctx.sk, big = ctx.ov ? G.ULT.forge.r.gatling : null;
     const T = big ? Object.assign({}, sk.turret, big.turret) : sk.turret;
-    clearTurrets(); // 还在的旧炮台收起，换成这一对
+    // 还在的旧炮台收起，换成这一对；巨型炮台还立着时平常的这一对不顶掉它（超载强化：热度回满后马上又能放一次）
+    for (let i = turrets.length - 1; i >= 0; i--) if (big || !turrets[i].arc) turretOff(turrets[i]);
     // 每一跳 = 两座炮台活满全程合起来打一个敌人时，整招（ctx 一击）的 1 / (n × dur / tick)
     const ticks = T.n * Math.round(T.dur / T.tick);
     for (let i = 0; i < T.n; i++) {

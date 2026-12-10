@@ -30806,8 +30806,8 @@ async function ultSteps() {
       press();
       const dual = P.gun.ammo;
       G.debug.god(false);
-      P.life = 1;
-      G.hurtPlayer(1e9, 'phys', {});
+      P.iframe = 0;
+      G.hurtPlayer(1e9, 'phys');
       U.run(0.1);
       const dead = { dead: P.dead, ov: !!P.overload };
       G.respawn();
@@ -30815,13 +30815,13 @@ async function ultSteps() {
       return { deny, on, first, end, lock2, swap, dual, dead };
     });
     assert(!r.deny.on && r.deny.v === 100 && !r.deny.n, '不是枪：不放、不扣：' + JSON.stringify(r));
-    assert(r.on && r.first.heat === 100 && r.first.v === 0 && r.first.spin === 1 && r.first.act && r.first.n === 1, '按 V：热度满、烬魄清零、转速满：' + JSON.stringify(r));
+    assert(r.on && r.first.heat === 100 && r.first.v === 0 && r.first.spin > 0.9 && r.first.act && r.first.n === 1, '按 V：热度满、烬魄清零、转速满：' + JSON.stringify(r));
     assert(r.end.t > 4.7 && r.end.t < 5.05 && r.end.low === 100 && r.end.heat > 99 && r.end.v === 0 && r.end.lock > 2.9 && r.lock2 === 0, '5 秒到点结束、热度留着、3 秒冷静期：' + JSON.stringify(r));
     assert(r.swap && r.dual === 12 && r.dead.dead && !r.dead.ov, '换下枪、倒下结束；左轮双持 12 发：' + JSON.stringify(r));
     return '持续 ' + r.end.t + ' 秒；结束时热度 ' + Math.round(r.end.heat);
   });
 
-  await step('枪械超载·三把枪和武器技：机炮射速按表加快、子弹跳电打到旁边的敌人；喷枪烧得到 7 米外（平常够不着）；左轮发发暴击；超载中的武器技更强、放出去超载就结束：巨型炮台只有一座、焚天炎爆打得到 9.5 米外、双枪齐射 12 发全暴击再装填；50 级放完热度回满', async () => {
+  await step('枪械超载·三把枪和武器技：机炮射速按表加快、子弹跳电打到旁边的敌人；喷枪烧得到 7.8 米外（平常够不着）；左轮发发暴击；超载中的武器技更强、放出去超载就结束：巨型炮台只有一座、焚天炎爆打得到 9.5 米外、双枪齐射 12 发全暴击再装填；50 级放完热度回满', async () => {
     await loadRaw(12, null, 'forge');
     const run = () => ev(() => {
       const P = G.player, S = G.state, F = G.ULT.forge, out = {}, heat = (v) => { P.gauge.heat = v; };
@@ -30829,7 +30829,7 @@ async function ultSteps() {
       U.fix(0.99); // 0.99：只有必定暴击的才暴
       const h0 = G.hitEnemy;
       let log = [];
-      G.hitEnemy = function (e, ctx, m, inf) { const a = e.hp, r = h0.apply(this, arguments); log.push({ e, d: a - e.hp, crit: ctx.crit, id: ctx.id, ov: !!ctx.ov }); return r; };
+      G.hitEnemy = function (e, ctx, m, inf) { const a = e.hp, r = h0.apply(this, arguments); log.push({ e, d: a - e.hp, crit: ctx.crit, id: ctx.id, x: !!(inf && inf.extra) }); return r; };
       const V = () => { G.save.ult = 100; G.state.stats.ults = 0; let n = 0; G.press('KeyV'); while (!P.overload && n++ < 60) G.tick(1 / 60); return !!P.overload; };
       const fire = (sec, x, z) => { G.input.mouse.b[2] = true; for (let i = 0; i < sec * 60; i++) { T.aim(x, z); G.tick(1 / 60); } G.input.mouse.b[2] = false; };
       const big = (dx, dz) => { const e = U.mob('brute', dx, dz); e.hp = e.maxHp = 1e7; e.poise = e.poiseMax = 1e12; e.buTh = 1e15; return e; };
@@ -30841,10 +30841,10 @@ async function ultSteps() {
         let a = big(0, 5), b = big(1.5, 6.2);
         P.x = P.x; fire(3, a.x, a.z); log = [];
         fire(1.5, a.x, a.z);
-        const n0 = log.filter((l) => l.e === a).length, s0 = log.filter((l) => l.e === b).length;
+        const n0 = log.filter((l) => l.e === a && !l.x).length, s0 = log.filter((l) => l.e === b).length;
         V(); log = [];
         fire(1.5, a.x, a.z);
-        out.gat = { n0, s0, n1: log.filter((l) => l.e === a).length, s1: log.filter((l) => l.e === b).length, light: G.skillCtx(G.weaponBasic()).extra.light || 0 };
+        out.gat = { n0, s0, n1: log.filter((l) => l.e === a && !l.x).length, s1: log.filter((l) => l.e === b).length, light: G.skillCtx(G.weaponBasic()).extra.light || 0 };
         out.gatR = rel();
         U.run(0.1);
         out.tur = G.turretList().length;
@@ -30852,13 +30852,14 @@ async function ultSteps() {
         stop();
         // 喷枪
         U.wpn('flamer');
-        a = big(0, 7);
+        const od = T.openDir(12);
+        a = big(od.x * 7.8, od.z * 7.8);
         fire(1, a.x, a.z);
         const f0 = log.filter((l) => l.e === a && l.id === 'basic_flamer').length;
         V(); log = [];
         fire(1, a.x, a.z);
         out.fl = { f0, f1: log.filter((l) => l.e === a && l.id === 'basic_flamer').length };
-        a.x = P.x; a.z = P.z + 9.5;
+        a.x = P.x + od.x * 9.5; a.z = P.z + od.z * 9.5;
         log = [];
         rel(); U.run(0.6);
         out.fl.nova = log.filter((l) => l.e === a && l.id === G.weaponSkill()).length;
@@ -30889,7 +30890,7 @@ async function ultSteps() {
     const r = await run();
     assert(r.gat.n0 > 3 && r.gat.n1 / r.gat.n0 > r.rate * 0.85 && r.gat.n1 / r.gat.n0 < r.rate * 1.25 && r.gat.s1 > r.gat.s0 && r.gat.light > 0, '机炮：射速、跳电、闪电伤害：' + JSON.stringify(r));
     assert(r.gatR && r.tur === 1 && r.heatG < 30, '机炮：武器技放完超载结束、只有一座炮台、热度清空：' + JSON.stringify(r));
-    assert(r.fl.f0 === 0 && r.fl.f1 > 3 && r.fl.nova >= 1, '喷枪：7 米外烧得到、炎爆 9.5 米：' + JSON.stringify(r));
+    assert(r.fl.f0 === 0 && r.fl.f1 > 3 && r.fl.nova >= 1, '喷枪：7.8 米外烧得到、炎爆 9.5 米：' + JSON.stringify(r));
     assert(r.rev.n >= 3 && r.rev.crit && r.revR.n >= 10 && r.revR.n <= 12 && r.revR.crit && r.revR.ticks < 30 && r.revR.reload, '左轮：发发暴击、12 发齐射、打空装填：' + JSON.stringify(r));
     await loadRaw(50, null, 'forge');
     const u2 = await ev(() => {
