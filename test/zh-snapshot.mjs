@@ -55,6 +55,39 @@ function domSnap() {
   return out;
 }
 
+// 「hud」到「savebar」这几个画面里有两样东西按真实时间自己出来、自己收：区域卡（约 0.6 秒后淡入，再 0.5 秒出第二行，共 4 秒）和新手提示卡（亮 6～8 秒）。
+// 抓取的时刻正好落在第二行刚要亮、提示卡刚要收的边上，两边差几帧就对不上。所以把它们停在固定的样子再比，字照旧逐字比：
+//   区域卡：等游戏自己把这张卡放出来（字是游戏写进去的），跳过、等它收完（此后游戏不再碰它），再把「全出来了」的 class 加回去，就一直停着；离开 hud 时拿掉；
+//   提示卡：等游戏自己挑出第一条提示，用 G.ui.coachPreview 把同一条摆住（不计时），一直到 savebar；到「背包」放开，__itemKit 照旧不让它再出。
+// 等不到就报错（画面算进不去），不悄悄放行。
+const COACH_PINNED = new Set(['hud', 'pause', 'pause-settings', 'pause-controls', 'death', 'savebar']);
+async function pinHud(page) {
+  await page.evaluate(async () => {
+    const until = async (what, ok) => {
+      const t0 = performance.now();
+      while (!ok()) {
+        if (performance.now() - t0 > 30000) throw new Error('pinHud：30 秒没等到' + what + '：' + JSON.stringify({ narr: G.ui.narr(), hint: G.ui.hints().current }));
+        await new Promise((r) => requestAnimationFrame(r));
+      }
+    };
+    await until('新手提示', () => G.ui.hints().current);
+    const hint = (window.__coachPin = G.ui.hints().current);
+    G.ui.coachPreview(hint);
+    await until('区域卡', () => G.ui.narr().on && G.ui.narr().id.startsWith('a.'));
+    G.ui.narrSkip();
+    await until('区域卡收完', () => !G.ui.narr().on && !G.ui.narr().queued.length);
+    const narr = document.getElementById('narr');
+    narr.classList.add('show', 'on', 'l2');
+    // 换画面都先走 __lr：拿掉区域卡；它会收起摆着的提示卡，还要留着的话当场再摆上（中间不隔帧，别的提示插不进来）
+    const lr = window.__lr;
+    window.__lr = (game) => {
+      narr.classList.remove('show', 'on', 'l2');
+      lr(game);
+      if (window.__coachPin) G.ui.coachPreview(window.__coachPin);
+    };
+  });
+}
+
 async function snapAll(url, tag) {
   const { browser, page, errors } = await launch({ width: 1366, height: 768, title: true, seed: 'zh-snapshot', url });
   const res = {};
@@ -68,7 +101,9 @@ async function snapAll(url, tag) {
     await page.evaluate(() => G.debug.hold(true));
     for (const S of [...SCREENS.filter((s) => !s.touch && s.snap !== false), ...MORE_SCREENS]) { // snap: false = 要用分支才有的测试钩子（新手提示卡），main 上摆不出来
       try {
+        if (!COACH_PINNED.has(S.id)) await page.evaluate(() => (window.__coachPin = ''));
         await page.evaluate(S.go);
+        if (S.id === 'hud') await pinHud(page);
         await frames(page, 4);
         await settleAnims(page);
         await page.evaluate(() => window.__canvasText.clear());
