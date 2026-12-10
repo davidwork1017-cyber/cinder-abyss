@@ -3781,7 +3781,7 @@ html:not(.touch-ui) #big-toast { width: max-content; max-width: calc(calc(100 * 
 .smith-col { padding: 6px 8px; background: #100b08; border: 1px solid #2e2219; border-radius: 3px; }
 .smith-col.now { border-color: #6b4526; }
 .smith-ct { font-size: var(--fs-xs); line-height: 15px; color: var(--dim); }
-.smith-cn { overflow: hidden; margin-bottom: 2px; font-size: var(--fs-base); line-height: 19px; white-space: nowrap; text-overflow: ellipsis; }
+.smith-cn { margin-bottom: 2px; font-size: var(--fs-base); line-height: 19px; }
 .smith-cl { margin: 0 -4px; padding: 0 4px; font-size: var(--fs-sm); line-height: 19px; color: #c9bda8; }
 .smith-cl.old { color: #7d705e; }
 .smith-cl.chg { color: #ffe2b0; background: rgba(255, 140, 60, 0.12); animation: smith-flash 0.9s ease-out; }
