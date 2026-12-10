@@ -15,7 +15,7 @@ export const DONE = {
     'stashPut', 'renderStash', 'equipSel', 'toggleLock', 'dropToGround', 'askDrop', 'askChisel', 'useChisel', 'chiselBox', 'trdPrice', 'trdGot', 'trdWare',
     'gambleHtml', 'renderTrader', 'traderSheet', 'dropInfo', 'lootInfo', 'syncLabels', 'groundTipHtml', 'groundTip', 'unequipTo', 'renderChar', 'charStrip',
   ],
-  'js/items.js': ['craftBlock', 'craft'],
+  'js/items.js': ['craftBlock', 'craft', 'smithBlock', 'smithOp'],
   'js/main.js': ['*'],
   'js/touch.js': ['*'],
   'js/mmicons.js': ['label'],
@@ -27,6 +27,10 @@ export const DONE = {
     'corpseBlast', 'deathDischarge', 'shatterCold', 'hurtPlayer', 'tryStartCast', 'updateChannel', 'flickerNoTarget', 'updateFlicker', 'bladePin',
     'blinkDecoy', 'blinkSwap', 'toggleAutoSummon', 'WS_FX', 'imbueSet', 'lendEnd', 'leapPin', 'stormCtx', 'castBlock'],
 };
+// —— 铁匠（forge-core）——
+for (const [f, secs] of Object.entries({
+  'js/ui.js': ['SMITH_TXT', 'smRange', 'smBal', 'smCells', 'smOps', 'smPool', 'smPreview', 'smResult', 'smPay', 'smithSheet', 'renderSmith', 'tipHtml'],
+})) DONE[f] = (DONE[f] || []).concat(secs);
 // —— skills (train 2) ——
 for (const [f, secs] of Object.entries({
   'js/ui.js': [

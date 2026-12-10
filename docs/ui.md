@@ -67,6 +67,16 @@
 - **主线追踪条**（触屏）：画面高 < 360 且按钮是 L 档、或者打起来时，收成一行（`#quest.t-q1`，只留目标）；点一下展开 3 秒，目标换成新的一步时也先展开 3 秒。逻辑在 `js/touch.js` 的 tick 里，和提示卡的「打起来收成一行」放在一起。
 - **旁白卡和提示卡**（触屏）：旁白卡放着的几秒里提示卡让开（`visibility: hidden`），旁白卡用它的位置，放完提示卡回来。
 
+## 铁匠页（forge-core，`?smith=1`）
+
+还没上线：`G.SMITH_ON`（网址带 `?smith=1`）时才有页签、快捷键 B、物品卡上的「去找铁匠」和 `G.smith`；不带时什么都没有，存档也不多写任何键。火星现在只在内存里，开机给 `G.SMITH.lab`。
+
+- 规则在 `js/items.js`：`G.smithCost(op, ilvl)`、`G.smithVariantCost(lvl)`、`G.smithBlock(item, op, idx)`（用不了的原因，能用是 null）、`G.smithPreview(item, op, idx)`（可能出现的词缀和范围，不掷随机数）、`G.smithOp(item, op, idx)`（只改装备）。`op` 是 `rare / add / swap / val`，底价在 `G.SMITH`（data.js）。
+- 付账在 `js/game.js`：`G.smith.sparks()`、`add(n)`、`can(item, op, idx)`、`craft(item, op, idx)`。
+- 打开：`G.ui.open('smith')`；`G.ui.open('smith', uid)` 选中那一件；`G.ui.open('smith', enc)` 是路上碰到的铁匠，`enc.free` 是还能免费改几次，按钮写「免费改这一次」，改成了才减 1。免费次数到用完或换区为止，不进存档。
+- 桌面三列：装备（身上、背包）｜物品卡｜改法、预览、付账（≤ 1180 宽不放物品卡）。窄屏是一整页格子，点一件从旁边（竖屏从下面）出卡片。改完并排写「原来 / 现在」，变了的几行亮一下。
+- 样式都在 style.css 的 `.smith-` 一段，像素界面的样子以后另加。
+
 ## 提示的摆放（msg-layout）
 
 短暂的提示（拾取记录、toast、大字提示、提示卡、旁白卡）不再各自钉在固定的位置上，由 `js/ui.js` 的 `msgLayout()` 统一摆。规则只有一条：**固定 HUD 先占位，提示按顺序一个接一个往下排（上一个的下沿 + 6 px），不压固定 HUD、不压别的提示、不压玩家身体（腰到肩的投影框），触屏上也不压按钮。**
