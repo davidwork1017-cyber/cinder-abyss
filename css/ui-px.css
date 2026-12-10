@@ -185,6 +185,7 @@ html.ui-px :is(.skill-card, .wm-card, .seal-card, .ch-card:not(.empty), .cl-card
 html.ui-px .seal-card.g2, html.ui-px .seal-card.lie { --fr: var(--a-card-red); }
 html.ui-px .seal-card:hover, html.ui-px .pts.has, html.ui-px .cl-card:hover, html.ui-px .ch-card.ch-on, html.ui-px .pin-node.ready { --fr: var(--a-card-r2); }
 html.ui-px .cl-card.on { --fr: var(--a-card-r2); box-shadow: none; }
+html.ui-px .cl-pic { --e: calc(3 * var(--p) - 0.5px); clip-path: inset(var(--e) var(--e) var(--e) 0); } /* 选中的职业立绘：上、右、下各裁掉边框那三格（立绘从 1 px 的边里面开始，再多半个像素：卡片常落在小数位置上），不盖住框线；不缩放 */
 html.ui-px .cl-card::before, html.ui-px .ch-card[data-cls]::before { content: ''; position: absolute; left: calc(2 * var(--p)); top: calc(3 * var(--p)); bottom: calc(3 * var(--p)); width: calc(2 * var(--p)); background: var(--cc, var(--c)); } /* 职业色：原来是左边那条粗边 */
 html.ui-px .ch-card { position: relative; }
 html.ui-px :is(.trd-row, .trd-frag, .cx-row, .cp-row, .gmb-o, .sk-num) { box-shadow: none; }
