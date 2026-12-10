@@ -1114,6 +1114,7 @@ const FUNC_BLOCKS = [
       await ultSteps(); // 职业被动 / 角色技（ult-slice）
       await langSteps(); // 界面语言（lang-en 第 1 列火车，docs/i18n.md）
       await gateSteps(); // 编译闸（pc-hitch）：模拟并行编译扩展，打一仗查跟玩法有关的 draw 从没等过、区域外观跳过有上限
+      await smithSteps(); // 铁匠（forge-core，?smith=1）：自己开浏览器
       await statsSteps(); // 战斗数据（play-stats）：自己开浏览器
       await heroSteps(); // 职业主角的外观（hunter-model）：自己开浏览器，放在最后
     },
@@ -14562,7 +14563,7 @@ async function mainBody() {
           T.lane();
           G.debug.god(true);
           const b = G.spawnBoss(kind, P.x + 4, P.z, 1), hp0 = b.maxHp;
-          b.hp = b.maxHp = 1e9; // 神盾反伤、召唤物会打到它：血不够厚就碰到转阶段的门槛，手上的招作废、没有接触帧可对
+          b.hp = b.maxHp = 1e9; // 前面步骤留下的状态会打掉它一截血（最多一半）：血不够厚就碰到转阶段的门槛，手上的招作废、没有接触帧可对
           if (C.sn) {
             // 熄烛者：火盆在首领前后左右 7 m（引芯冲向离玩家最近的那个）；不让 AI 自己出招，这一招直接起（在第一帧之前起：计帧从 1 开始）
             G.state.pin = { lit: [1, 1, 1, 1], br: [[7, 0], [0, 7], [-7, 0], [0, -7]].map(([dx, dz]) => ({ x: b.x + dx, z: b.z + dz })), phase: 0, tideK: 0 };
@@ -30885,6 +30886,13 @@ async function ultSteps() {
         bo.hMark = 0;
         U.cast(0);
         const bossGate = bo.hp / bo.maxHp;
+        // 余下的刀砍在免疫上：不再转第二次、不留已处决标记；整套都砍在免疫上也照常打完收势、一点不掉
+        const bossRest = [bo.gate, bo.executed];
+        bo.gateT = 5;
+        const cuts0 = G.state.stats.ults;
+        U.cast(0);
+        bossRest.push(bo.hp / bo.maxHp, bo.gate, G.state.stats.ults - cuts0, !!P.ult, !!P.exec);
+        bo.gateT = 0;
         // 终式
         U.arena('off');
         const el = U.mob('brute', 0, 3.2, { elite: true });
@@ -30894,7 +30902,7 @@ async function ultSteps() {
         const fin = { fin: G.state.stats.ultFin, v: G.save.ult, exec: !!P.exec || el.dead };
         U.run(2);
         fin.dead = el.dead;
-        return { started, tot: Math.round(tot), tot3: Math.round(tot3), one: +one.toFixed(3), v0, mk, three, minIf: +minIf.toFixed(2), dur: +dur.toFixed(2), deny, bossK: +bossK.toFixed(3), bossGate, fin };
+        return { started, tot: Math.round(tot), tot3: Math.round(tot3), one: +one.toFixed(3), v0, mk, three, minIf: +minIf.toFixed(2), dur: +dur.toFixed(2), deny, bossK: +bossK.toFixed(3), bossGate, bossRest: bossRest.join(), fin };
       } finally {
         U.unfix();
       }
@@ -30902,11 +30910,81 @@ async function ultSteps() {
     assert(r.started && r.one > 0.9 && r.one < 1.1 && r.v0 === 0, '千影：一个敌人约吃 G.ultTotal、量表清零：' + JSON.stringify(r));
     const [l, m, rr] = r.three;
     assert(r.mk && l > 0.9 && l < 1.1 && rr > 0.9 && rr < 1.1 && m / ((l + rr) / 2) > 1.2 && m / ((l + rr) / 2) < 1.3, '千影：三个各一份、带印的 ×1.25：' + JSON.stringify(r));
-    assert(r.minIf > 0 && r.dur <= 2.5, '千影：连闪全程无敌、2.5 秒内打完：' + JSON.stringify(r));
+    assert(r.minIf > 0 && r.dur <= 1.6, '千影：连闪全程无敌、连顿帧 1.6 秒内打完（hunt-ult-fx：原来 2.5）：' + JSON.stringify(r));
     assert(!r.deny.ult && r.deny.v === 100 && r.deny.ults === 0, '千影：10 米内没有敌人不放、不扣：' + JSON.stringify(r));
-    assert(r.bossK > 0.9 && r.bossK < 1.1 && r.bossGate === 0.7, '千影：首领吃足额、停在 70%：' + JSON.stringify(r));
+    assert(r.bossK > 0.9 && r.bossK < 1.1 && r.bossGate === 0.7 && r.bossRest === '1,false,0.7,1,1,false,false', '千影：首领吃足额、停在 70%，余下的刀砍在免疫上照常打完：' + JSON.stringify(r));
     assert(r.fin.fin === 1 && r.fin.v === 30 && r.fin.exec && r.fin.dead, '千影终式：处决、返还 30：' + JSON.stringify(r));
     return '一个 ×' + r.one + '，三个 ' + r.three.join(' / ') + '（中间带印）；' + r.dur + ' 秒；首领 ×' + r.bossK + '；终式返还 ' + r.fin.v;
+  });
+
+  await step('千影猎杀·穿过去（hunt-ult-fx）：8 刀每 0.11 秒一刀、整套 ≤ 1.3 秒；每一闪从目标身上穿到另一侧、一路都站得住；只剩一个目标时八个落点绕成一圈；身后站不住时照样打满 8 刀；墨影合起来一次 draw、低画质少一半、打完收干净；高 / 低 / 特效静音局面和随机数一样', async () => {
+    await loadRaw(12, null, 'hunt');
+    const r = await ev(() => {
+      const P = G.player, W = G.world, R = W.renderer, q0 = W.quality(), base = Math.random, hop0 = W.huntHop, cut0 = W.huntCut, walk0 = W.walkable;
+      const draws = () => { R.info.autoReset = false; R.info.reset(); W.render(); const n = R.info.render.calls; R.info.autoReset = true; return n; };
+      const run = (mode, o) => {
+        W.setQuality(mode === 'high' ? 'high' : 'low');
+        U.arena('off');
+        W.clearFx();
+        U.wpn('daggers');
+        P.life = P.maxLife; P.mana = P.maxMana;
+        const es = (o.one ? [[0, 4]] : [[0.4, 4], [-2.2, 4.6], [2.4, 5], [-0.8, 7], [2, 7.4]]).map(([x, z]) => U.mob('husk', x, z));
+        for (const e of es) { e.hp = e.maxHp = 1e7; e.hHitAt = G.state.time; }
+        let seed = 777, calls = 0;
+        Math.random = () => { calls++; seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; return seed / 4294967296; };
+        const hops = [], cuts = [];
+        W.huntHop = function (x0, z0, x1, z1, k) { hops.push({ t: G.state.time, x0, z0, x1, z1, k }); return hop0.apply(W, arguments); };
+        W.huntCut = function (x, z, h, er, dir, k) { const p = hops[hops.length - 1]; cuts.push({ t: G.state.time, far: Math.sin(dir) * (P.x - x) + Math.cos(dir) * (P.z - z), at: Math.hypot(P.x - p.x1, P.z - p.z1), ang: Math.atan2(P.x - x, P.z - z), k }); return cut0.apply(W, arguments); };
+        if (o.block) W.walkable = function (x, z, pad) { return z < P0.z + 4.1 && walk0.call(W, x, z, pad); }; // 目标身后的地都不让站
+        const P0 = { x: P.x, z: P.z };
+        if (mode === 'mute') W.fxMute(true);
+        let legal = true, shades = 0, dSh = 0, dur = 0, minIf = 9, steps = 0, big = 0;
+        try {
+          G.save.ult = 100;
+          T.aim(P.x, P.z + 5);
+          G.press('KeyV');
+          for (let i = 0; i < 60 && !P.ult; i++) G.tick(1 / 60);
+          const t0 = G.state.time;
+          let px = P.x, pz = P.z;
+          while (P.ult && steps++ < 400) {
+            G.tick(1 / 60);
+            if (!W.walkable(P.x, P.z, 0.4)) legal = false;
+            big = Math.max(big, Math.hypot(P.x - px, P.z - pz)); px = P.x; pz = P.z;
+            if (P.ult) minIf = Math.min(minIf, P.iframe);
+            shades = Math.max(shades, W.shadesOn());
+            if (P.ult && P.ult.k === 8 && !dSh && W.shadesOn()) { const a = draws(), s = W.shadesOn(); W.shadesHide(true); dSh = a - draws(); W.shadesHide(false); if (!s) dSh = -1; }
+          }
+          dur = G.state.time - t0;
+          U.run(1.2);
+        } finally {
+          Math.random = base; W.huntHop = hop0; W.huntCut = cut0; W.walkable = walk0;
+          if (mode === 'mute') W.fxMute(false);
+        }
+        const f = (v) => v.toFixed(4), st = [P.x, P.z, P.life].map(f).join() + '|' + es.map((e) => [e.x, e.z, e.hp, e.poise].map(f).join()).join('|') + '|' + calls;
+        return { st, legal, shades, dSh, dur: +dur.toFixed(3), minIf: +minIf.toFixed(3), big: +big.toFixed(2), n: cuts.length, gap: cuts.slice(1).map((c, i) => +(c.t - cuts[i].t).toFixed(3)), far: +Math.min(...cuts.map((c) => c.far)).toFixed(2), at: +Math.max(...cuts.map((c) => c.at)).toFixed(3), angs: cuts.map((c) => c.ang), left: W.shadesOn(), tris: W.shadeTris(), hit: es.map((e) => Math.round(e.maxHp - e.hp)) };
+      };
+      try {
+        const o = { high: run('high', {}), low: run('low', {}), mute: run('mute', {}), one: run('high', { one: 1 }), block: run('low', { one: 1, block: 1 }) };
+        const a = o.one.angs.slice().sort((x, y) => x - y);
+        o.ring = +Math.min(...a.map((v, i) => (i ? v - a[i - 1] : v + 2 * Math.PI - a[a.length - 1]))).toFixed(2);
+        return o;
+      } finally {
+        W.setQuality(q0);
+        G.clearEnemies();
+      }
+    });
+    const S = JSON.stringify(Object.assign({}, r, { one: Object.assign({}, r.one, { angs: 0 }) })).slice(0, 2400);
+    assert(r.high.st === r.low.st && r.high.st === r.mute.st, '高 / 低 / 静音的局面和随机数次数应逐位一样：' + S);
+    for (const k of ['high', 'low', 'one', 'block']) {
+      const o = r[k];
+      assert(o.n === 8 && o.legal && o.at < 0.001 && o.minIf > 0 && o.dur <= 1.3 && o.gap.slice(0, 6).every((g) => g > 0.08 && g < 0.15) && o.gap[6] > 0.15 && o.gap[6] < 0.22, k + '：8 刀、约 0.11 秒一刀、最后一刀前多停一拍、每一帧都站在能站的地方、全程无敌：' + S);
+    }
+    assert(r.high.far > 0.5 && r.one.far > 0.5, '出刀时主角应已穿到目标另一侧：' + S);
+    assert(r.ring > 0.45, '只有一个目标时八个落点应绕成一圈（相邻 ≥ 0.45 弧度；均分是 0.79，目标自己会挪一点）：' + r.ring + ' ' + S);
+    assert(r.block.hit[0] > 0 && Math.abs(r.block.hit[0] / r.one.hit[0] - 1) < 0.15, '身后站不住时伤害不该少：' + S);
+    assert(r.high.shades > r.low.shades && r.low.shades >= 6 && r.high.shades <= 24 && r.high.dSh === 1 && r.low.dSh === 1 && r.mute.shades === 0, '墨影：高画质更多、都只多一次 draw、静音不画：' + S);
+    assert([r.high, r.low, r.one].every((o) => o.left === 0) && r.low.tris > 200 && r.low.tris < 1800 && r.high.tris > r.low.tris && r.high.tris < 4500, '墨影打完 1.2 秒内收干净、网格减过面，低画质更粗：' + S);
+    return '整套 ' + r.high.dur + ' 秒，间隔 ' + r.high.gap.join(' / ') + '；墨影 高 ' + r.high.shades + ' / 低 ' + r.low.shades + '（' + r.high.tris + ' / ' + r.low.tris + ' 面，1 draw）；单目标落点最小夹角 ' + r.ring;
   });
 
   await step('千影猎杀·演出三档：关 / 完整 / 简短 / 关 各打一遍同一场（固定随机数），模拟推进 4 秒后的局面和取随机数次数逐位一样；完整定格约 1.8 秒（≤ 2.5）、简短 0.45 秒、关不定格；镜头和 HUD 复原；夜猎的立绘只在完整演出里出现', async () => {
@@ -32477,6 +32555,366 @@ async function statsSteps() {
 
 // 职业主角的外观（hunter-model）：没有职业的存档照旧是烬卫的 aihero；夜猎的存档（包已经在缓存里）进区画第一帧时就是夜猎的模型，
 // 不走「先烬卫、包到了再换」那条路；选职业页的预览 / 改选原地换；包坏了（这里让它返回一个什么都不定义的脚本）退回烬卫的 aihero，没有页面错误
+// ------------------------------------------------------------------ 铁匠（forge-core，?smith=1，还没上线）
+// 一套固定的装备：4 条词缀的太刀、2 条的戒指、普通手套、6 条的护符、烬铸、渊契、48 级胸甲；身上 8 件；角色 20 级。uid 记在 window.SM
+async function smithKit() {
+  await install();
+  await ev(() => {
+    const S = G.save;
+    S.seenHelp = S.seenStory = true;
+    T.hintsSeen();
+    G.ui.close();
+    G.debug.hold(true);
+    G.debug.god(true);
+    G.debug.setLevel(20);
+    const I = (window.SM = {});
+    const find = (f, ok) => {
+      for (let i = 0; i < 20000; i++) {
+        const it = f();
+        if (ok(it)) return it;
+      }
+      throw new Error('掷不出要的装备');
+    };
+    S.bag.length = 0;
+    const add = (k, it) => {
+      I[k] = it.uid;
+      S.bag.push(it);
+      return it;
+    };
+    add('rare', find(() => G.rollItem(20, 2, 'weapon', 6), (x) => x.affixes.length === 4 && G.chiselable(x).every(Boolean)));
+    add('magic', find(() => G.rollItem(20, 1, 'ring'), (x) => x.affixes.length === 2));
+    add('normal', G.rollItem(20, 0, 'gloves'));
+    const full = add('full', G.rollItem(20, 2, 'amulet'));
+    while (full.affixes.length < 6 && G.addAffix(full)) { /* 加满 */ }
+    add('uq', G.rollUnique(G.UNIQUE_IDS[0], 20, 0.6));
+    add('rq', G.rollRelic(G.RELIC_IDS[0], 20, 0.6));
+    add('hi', G.rollItem(48, 2, 'body'));
+    for (let i = 0; i < 18; i++) S.bag.push(G.rollItem(8 + i, i % 3));
+    for (const s of G.SLOTS) S.equip[s] = G.rollItem(18, 2, s, s === 'weapon' ? 0 : undefined);
+    G.computeStats();
+  });
+}
+// 存档里有没有火星 / 铁匠的键：看内存里的 G.save 和这个网站存下的每一份原文
+const smithKeys = () =>
+  ev(() => {
+    const out = [];
+    const walk = (o, p) => {
+      if (o && typeof o === 'object') for (const k in o) {
+        if (/^(spark|sparks|smith)$/.test(k)) out.push(p + k);
+        walk(o[k], p + k + '.');
+      }
+    };
+    walk(G.save, 'G.save.');
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i), v = localStorage.getItem(k);
+      if (k === 'cinder-abyss-ui-seen') continue; // 这台设备看过哪些页的说明，不是存档
+      if (/"(spark|sparks|smith)\\?"/.test(v)) out.push('localStorage ' + k);
+    }
+    return out;
+  });
+async function smithSteps() {
+  const open = async (q, o) => {
+    if (browser) await browser.close().catch(() => {});
+    ({ browser, page, errors } = await launch(Object.assign({ width: 1366, height: 768, url: GAME_URL + q }, o || {})));
+  };
+  await step('铁匠·规则（?smith=1）：价钱 = 底价 ×（1 + 物品等级 / 10）取整到 5（1 / 9 / 20 / 37 级四种改法和刻式都对得上设计表）；四种改法各自能用在哪、用不了的原因；烬铸 / 渊契一种都不行；各掷几百件，结果都在预览写的词缀和范围里、条数对、没动的词缀原样；预览不取随机数', async () => {
+    await open('?smith=1');
+    await smithKit();
+    const r = await ev(() => {
+      const ops = G.SMITH_OPS;
+      const price = [1, 9, 20, 37].map((l) => ops.map((o) => G.smithCost(o, l)).concat(G.smithVariantCost(l)).join('/')).join(' ');
+      const by = (k) => G.save.bag.find((x) => x.uid === SM[k]);
+      const why = {};
+      for (const k of ['normal', 'magic', 'rare', 'full', 'uq', 'rq']) why[k] = ops.map((o) => G.smithBlock(by(k), o) || 'ok').join('/');
+      // 只有一个数可出的词缀，数值又正是它：重洗没用；挑了不存在的那条、没挑
+      const cap = G.rollItem(20, 2, 'amulet');
+      cap.affixes = [{ id: 'minionCap', tier: 0, v: 1 }];
+      why.cap = G.smithBlock(cap, 'val');
+      why.idx = [G.smithOp(by('rare'), 'swap').msg, G.smithOp(by('rare'), 'swap', 9).msg].join('/');
+      const fixed = ['uq', 'rq'].map((k) => {
+        const it = by(k), s = JSON.stringify(it);
+        return ops.every((o) => !G.smithOp(it, o, 0).ok) && JSON.stringify(it) === s;
+      });
+      const bad = [], n = {};
+      const real = Math.random;
+      let draws = 0;
+      for (let i = 0; i < 2400; i++) {
+        const op = ops[i % 4], it = G.rollItem(1 + (i % 50), op === 'rare' ? i % 8 >> 2 : op === 'add' ? 2 : 1 + ((i >> 2) % 2));
+        let idx;
+        if (op === 'swap') {
+          const c = G.chiselable(it);
+          idx = c.findIndex((x, k) => x && k >= i % it.affixes.length);
+          if (idx < 0) idx = c.indexOf(true);
+        }
+        if (G.smithBlock(it, op, idx) !== null) continue;
+        Math.random = () => (draws++, real());
+        const P = G.smithPreview(it, op, idx);
+        Math.random = real;
+        const B = JSON.parse(JSON.stringify(it.affixes));
+        const ok = G.smithOp(it, op, idx).ok, A = it.affixes;
+        const inPool = (a) => P.pool.some((p) => p.id === a.id && a.v >= p.lo && a.v <= p.hi);
+        const same = (a, b) => a && b && a.id === b.id && a.tier === b.tier && a.v === b.v;
+        const fresh = A.filter((a) => !B.some((b) => b.id === a.id));
+        const pre = A.filter((a) => G.AFFIX_BY_ID[a.id].type === 'prefix').length, lim = it.rarity === 2 ? 3 : 1;
+        let good = ok && pre <= lim && A.length - pre <= lim && new Set(A.map((a) => a.id)).size === A.length;
+        if (op === 'rare' || op === 'add') good = good && it.rarity === 2 && fresh.length === P.n && A.length === B.length + P.n && fresh.every(inPool) && B.every((b) => A.some((a) => same(a, b))) && (op === 'add' || A.length === 4);
+        else if (op === 'swap') good = good && A.length === B.length && A[idx].id !== B[idx].id && inPool(A[idx]) && A.every((a, k) => k === idx || same(a, B[k]));
+        else good = good && A.length === B.length && A.every((a, k) => a.id === B[k].id && a.tier === B[k].tier && a.v >= P.lines[k].lo && a.v <= P.lines[k].hi);
+        if (!good) bad.push(op + ' ' + JSON.stringify(B) + ' → ' + JSON.stringify(A));
+        n[op] = (n[op] || 0) + 1;
+      }
+      return { price, why, fixed, bad, n, draws };
+    });
+    assert(r.price === '45/55/20/10/20 75/95/40/20/40 120/150/60/30/60 190/235/95/45/95', '价钱和设计表对不上：' + r.price);
+    const W = {
+      normal: 'ok/只能用在稀有装备上/普通装备没有词缀/普通装备没有词缀', magic: 'ok/只能用在稀有装备上/ok/ok', rare: '已经是稀有/ok/ok/ok', full: '已经是稀有/词缀已满 6 条/ok/ok',
+      uq: Array(4).fill('烬铸武器无法改造').join('/'), rq: Array(4).fill('渊契无法改造').join('/'), cap: '数值都是固定的', idx: '先点要换掉的那条/先点要换掉的那条',
+    };
+    for (const k in W) assert(r.why[k] === W[k], k + ' 的原因应是 ' + W[k] + '，现在 ' + r.why[k]);
+    assert(r.fixed.every(Boolean), '烬铸 / 渊契应改不动、原样不变');
+    assert(!r.bad.length, r.bad.length + ' 件结果不在预览里：' + r.bad[0]);
+    assert(r.draws === 0, '预览取了 ' + r.draws + ' 个随机数');
+    assert(G4(r.n), '每种改法都该掷到几百件：' + JSON.stringify(r.n));
+    return r.price + '；掷了 ' + JSON.stringify(r.n);
+  });
+
+  await step('铁匠·付账（?smith=1）：按价扣火星、改不成不扣；火星不够改不了；路上碰到的免费一次（enc.free）正好用掉一次、第二次照常付钱、改不成不用掉；换区作废；存一次再重载也没了；身上的装备也能改、属性马上重算；存档里没有 spark / smith', async () => {
+    const r = await ev(() => {
+      const by = (k) => G.save.bag.find((x) => x.uid === SM[k]);
+      const M = G.smith, out = {};
+      const s0 = M.sparks();
+      const a = M.craft(by('rare'), 'val');
+      out.pay = [a.ok, a.paid, s0 - M.sparks(), a.changed.length > 0];
+      const s1 = M.sparks(), full = by('full');
+      const b = M.craft(full, 'add'), b2 = M.craft(by('rare'), 'swap');
+      out.no = [b.ok, b.msg, b2.ok, b2.msg, s1 - M.sparks()];
+      const enc = { free: 1 };
+      G.ui.open('smith', enc);
+      const f0 = M.craft(full, 'add');
+      out.freeKept = [f0.ok, enc.free, M.free()];
+      const f1 = M.craft(by('rare'), 'swap', 1), left = enc.free, f2 = M.craft(by('rare'), 'swap', 1);
+      out.free = [f1.ok, f1.free, f1.paid, f1.changed.join(), left, f2.free, f2.paid, enc.free, s1 - M.sparks()];
+      const keep = M.sparks();
+      M.add(-keep + 5);
+      const c = M.craft(by('rare'), 'add');
+      out.short = [c.ok, c.msg, M.sparks()];
+      M.add(keep - 5);
+      const ring = G.save.equip.ring;
+      ring.affixes = [{ id: 'life', tier: 0, v: 8 }];
+      G.computeStats();
+      const life = G.player.maxLife;
+      ring.affixes[0].v = 0; // 不在区间里的数：重洗后一定变大
+      const e = M.craft(ring, 'val');
+      out.worn = [e.ok, G.save.equip.ring.affixes[0].v >= 8, G.player.maxLife >= life];
+      G.ui.close();
+      G.smith.visit({ free: 1 });
+      const had = M.free();
+      G.enterZone(0, 0, null, 1);
+      out.zone = [had, M.free()];
+      G.smith.visit({ free: 1 });
+      out.had2 = M.free();
+      G.persist();
+      return out;
+    });
+    const want = { pay: [true, 30, 30, true], no: [false, '词缀已满 6 条', false, '先点要换掉的那条', 0], freeKept: [false, 1, 1], free: [true, true, 0, '1', 0, false, 60, 0, 60], short: [false, '火星不够，还差 145', 5], worn: [true, true, true], zone: [1, 0], had2: 1 };
+    for (const k in want) assert(JSON.stringify(r[k]) === JSON.stringify(want[k]), k + ' 应是 ' + JSON.stringify(want[k]) + '，现在 ' + JSON.stringify(r[k]));
+    const k1 = await smithKeys();
+    await page.reload({ timeout: 90000 });
+    await install();
+    const back = await ev(() => ({ on: !!G.smith, free: G.smith.free(), lv: G.save.level }));
+    const k2 = await smithKeys();
+    assert(back.on && back.free === 0 && back.lv === 20, '重载后免费那次应没了、存档照读：' + JSON.stringify(back));
+    assert(!k1.length && !k2.length, '存档里不该有火星 / 铁匠的键：' + k1.concat(k2).join('，'));
+    return '付 30 / 免费 1 次 / 付 60；换区和重载后免费作废';
+  });
+
+  await step('铁匠·界面（?smith=1）：B 打开铁匠页，页签在仓库后面；点装备出四种改法，用不了的变灰写原因；换一条先挑一条才能付；点「花 N 火星」直接改，原来 / 现在并排、变了的那行亮，连点两下只花一次；钱不够写还差多少；免费写「免费改这一次」；背包的物品卡点「去找铁匠」跳过来并选中那件；英文没有汉字', async () => {
+    await open('?smith=1');
+    await smithKit();
+    await page.keyboard.press('KeyB');
+    await frames(2);
+    const tabs = await ev(() => ({ open: G.ui.isOpen() && document.getElementById('panel-body').dataset.tab, tabs: [...document.querySelectorAll('#tabs .tab')].map((t) => t.dataset.tab).join(), pay: !!document.querySelector('.smith-pay'), bal: document.querySelector('.smith-bal').textContent }));
+    assert(tabs.open === 'smith' && tabs.tabs === 'inv,stash,smith,char,skills,tree,map,help' && !tabs.pay && tabs.bal === '火星 2,000', 'B 应打开铁匠页、还没选装备：' + JSON.stringify(tabs));
+    const cell = (k) => ev((k) => '.smith .cell[data-item="' + SM[k] + '"]', k);
+    const read = () =>
+      ev(() => ({
+        ops: [...document.querySelectorAll('.smith-op')].map((b) => b.dataset.op + (b.disabled ? '×' + b.querySelector('.smith-why').textContent : ':' + b.querySelector('.smith-pr').textContent) + (b.classList.contains('on') ? '*' : '')).join(' '),
+        pay: (document.querySelector('.smith-pay') || {}).textContent, dis: (document.querySelector('.smith-pay') || {}).disabled, lead: (document.querySelector('.smith-lead') || {}).textContent,
+        chg: document.querySelectorAll('.smith-col.now .smith-cl.chg').length, cols: [...document.querySelectorAll('.smith-col .smith-ct')].map((n) => n.textContent).join('/'), bal: G.smith.sparks(), none: (document.querySelector('.smith-r .smith-none') || {}).textContent,
+      }));
+    await page.click(await cell('normal'));
+    const a = await read();
+    assert(a.ops === 'rare:120* add×只能用在稀有装备上 swap×普通装备没有词缀 val×普通装备没有词缀' && a.pay === '花 120 火星' && !a.dis && a.lead === '补 4 条词缀', '普通手套：' + JSON.stringify(a));
+    await page.click(await cell('uq'));
+    const u = await read();
+    assert(!u.ops && u.none === '烬铸武器无法改造' && u.pay === undefined, '烬铸：' + JSON.stringify(u));
+    await page.click(await cell('rare'));
+    await page.click('[data-act="sm-op"][data-op="swap"]');
+    const s0 = await read();
+    assert(s0.dis && s0.pay === '先点要换掉的那条', '没挑要换的那条不能付：' + JSON.stringify(s0));
+    await page.click('[data-act="sm-line"][data-idx="2"]');
+    const s1 = await read();
+    const pool = await ev(() => document.querySelectorAll('.smith-pl').length === G.smithPreview(G.save.bag.find((x) => x.uid === SM.rare), 'swap', 2).pool.length);
+    assert(!s1.dis && s1.pay === '花 60 火星' && pool, '挑了一条以后应能付、列出能换成什么：' + JSON.stringify(s1));
+    const before = await ev(() => G.save.bag.find((x) => x.uid === SM.rare).affixes.map((x) => x.id + x.v));
+    await ev(() => { const b = document.querySelector('.smith-pay'); b.click(); document.querySelector('.smith-pay').click(); });
+    const s2 = await read();
+    const after = await ev(() => G.save.bag.find((x) => x.uid === SM.rare).affixes.map((x) => x.id + x.v));
+    assert(s2.bal === 1940 && s2.cols === '原来/现在' && (s2.chg === 1 || s2.chg === 2) && after.every((x, i) => (x === before[i]) === (i !== 2)), '应只花一次、只换第 3 条：' + JSON.stringify({ s2, before, after }));
+    await page.click(await cell('magic'));
+    await page.click('[data-act="sm-op"][data-op="rare"]');
+    await ev(() => new Promise((r) => setTimeout(r, 400)));
+    await page.click('.smith-pay');
+    const m = await read();
+    assert(m.chg === 2 && m.dis && m.pay === '挑一种改法' && m.ops.startsWith('rare×已经是稀有'), '升为稀有后补了 2 条、不自动选下一种：' + JSON.stringify(m));
+    await ev(() => { G.smith.add(40 - G.smith.sparks()); G.ui.open('smith', SM.hi); document.querySelector('[data-act="sm-op"][data-op="val"]').click(); });
+    const h = await read();
+    assert(h.dis && h.pay === '火星不够，还差 20', '48 级重洗数值要 60，只有 40，应写还差 20：' + JSON.stringify(h));
+    await ev(() => { G.ui.close(); G.ui.open('smith', { free: 1 }); document.querySelector('.smith .cell[data-item="' + SM.hi + '"]').click(); document.querySelector('[data-act="sm-op"][data-op="val"]').click(); });
+    const f0 = await read();
+    await ev(() => new Promise((r) => setTimeout(r, 400)));
+    await page.click('.smith-pay');
+    const f1 = await read();
+    assert(!f0.dis && f0.pay === '免费改这一次' && f0.ops.includes('val:免费') && f1.bal === 40 && f1.dis && f1.pay === '火星不够，还差 20', '免费那次：' + JSON.stringify({ f0, f1 }));
+    // 右键不会把装备穿上
+    const wore = await ev(() => G.save.equip.weapon.uid);
+    await page.click(await cell('rare'), { button: 'right' });
+    assert((await ev(() => G.save.equip.weapon.uid)) === wore, '铁匠页右键不该换装');
+    await ev(() => { G.ui.close(); G.ui.open('inv'); });
+    await clickCard(await ev(() => '.cell[data-item="' + SM.full + '"]'));
+    await page.click('.sheet [data-act="smith-go"]');
+    const go = await ev(() => ({ tab: document.getElementById('panel-body').dataset.tab, sel: (document.querySelector('.smith .cell.sel') || { dataset: {} }).dataset.item === SM.full }));
+    assert(go.tab === 'smith' && go.sel, '「去找铁匠」应打开铁匠页并选中那件：' + JSON.stringify(go));
+    await page.keyboard.press('KeyB');
+    assert(!(await ev(() => G.ui.isOpen())), '再按 B 应关掉');
+    await page.goto(GAME_URL + '?smith=1&lang=en', { timeout: 90000 });
+    await smithKit();
+    const en = await ev(() => {
+      const out = [], see = (w) => { const t = document.getElementById('panel').innerText; if (/[㐀-鿿]/.test(t)) out.push(w + '：' + t.match(/.{0,12}[㐀-鿿]+.{0,12}/)[0]); };
+      for (const k of ['normal', 'magic', 'rare', 'full', 'uq', 'rq']) {
+        G.ui.open('smith', SM[k]);
+        see(k);
+        for (const o of G.SMITH_OPS) {
+          const b = document.querySelector('[data-act="sm-op"][data-op="' + o + '"]');
+          if (!b || b.disabled) continue;
+          b.click();
+          if (o === 'swap') document.querySelector('[data-act="sm-line"]:not([disabled])').click();
+          see(k + ' ' + o);
+        }
+        const p = document.querySelector('.smith-pay');
+        if (p && !p.disabled) p.click(), see(k + ' 改完');
+      }
+      document.querySelector('#panel-q').click();
+      see('说明');
+      G.ui.close();
+      return out;
+    });
+    assert(!en.length, '英文里还有汉字：' + en.slice(0, 4).join(' ｜ '));
+    return s1.pay + '，' + f0.pay + '，' + h.pay;
+  });
+
+  for (const isTouch of [false, true]) {
+    const sizes = UI_SIZES.filter((z) => z[2] === isTouch);
+    await step('铁匠·布局（' + (isTouch ? '触屏' : '桌面') + '，?smith=1）：' + sizes.map((z) => z[0] + '×' + z[1]).filter((v, i, a) => a.indexOf(v) === i).join(' / ') + ' 下每个状态都在屏内、只有 data-list 滚动、按钮点得到' + (isTouch ? '、点按区 ≥ 44、横屏不碰圆角、点卡片外面能收起' : ''), async () => {
+      await open('?smith=1', isTouch ? { width: 844, height: 340, mobile: { scale: 2 }, dpr: null } : { width: 1366, height: 768, dpr: null });
+      await smithKit();
+      if (isTouch) touch = await touchKit();
+      const go = {
+        '没选': () => G.ui.open('smith'),
+        '加一条': () => { G.ui.open('smith', SM.rare); document.querySelector('[data-act="sm-op"][data-op="add"]').click(); },
+        '换一条': () => { G.ui.open('smith', SM.rare); document.querySelector('[data-act="sm-op"][data-op="swap"]').click(); document.querySelector('[data-act="sm-line"]').click(); },
+        '改完': () => { G.ui.open('smith', SM.rare); document.querySelector('[data-act="sm-op"][data-op="val"]').click(); return new Promise((r) => setTimeout(r, 400)).then(() => document.querySelector('.smith-pay').click()); },
+        '用不了': () => G.ui.open('smith', SM.full),
+        '烬铸': () => G.ui.open('smith', SM.uq),
+        '说明': () => { G.ui.open('smith'); [...document.querySelectorAll('#panel-body .ui-q, #panel-q')].find((b) => b.offsetWidth > 0).click(); },
+        '背包物品卡': () => { G.ui.open('inv'); document.querySelector('.cell[data-item="' + SM.full + '"]').click(); }, // 武器卡的小字（武器技那一行）桌面上本来就是 10.5 px，用护符
+      };
+      const bad = [];
+      let n = 0;
+      for (const [w, h, , sa, rot] of sizes) {
+        await page.setViewportSize({ width: w, height: h });
+        if (isTouch) await ev((rot) => G.touch.setRot && G.touch.setRot(rot || null), rot);
+        await ev((sa) => {
+          const st = document.documentElement.style;
+          for (const k of ['l', 'r', 't', 'b']) st.removeProperty('--t-safe-' + k);
+          if (sa) for (const k of innerWidth > innerHeight ? ['l', 'r'] : ['t', 'b']) st.setProperty('--t-safe-' + k, sa + 'px');
+        }, sa);
+        for (const k in go) {
+          const where = w + '×' + h + (sa ? '+' + sa : '') + (rot ? '（转）' : '') + ' ' + k;
+          n++;
+          await ev(() => { G.ui.close(); localStorage.removeItem('cinder-abyss-ui-seen'); G.smith.add(2000 - G.smith.sparks()); });
+          await ev(go[k]);
+          await frames(2);
+          await ev(async () => { for (const m of document.querySelectorAll('#panel-win, #panel-win *, #panel .sheet')) for (const a of m.getAnimations()) if (a.effect && a.effect.getComputedTiming().iterations !== Infinity) await a.finished.catch(() => {}); });
+          const r = await ev(uiLayoutCheck, { touch: isTouch, max: 3 });
+          if (r.n) bad.push(where + '：' + Object.entries(r.res).map(([x, v]) => x + ' ' + v.n + '（' + v.s.join('；') + '）').join(' '));
+          if (isTouch && w > h && !sa) {
+            const c = await ev(cornerCheck, { R: 47 });
+            if (c.hits.length) bad.push(where + '：圆角 ' + c.hits.slice(0, 3).map((x) => x.corner + ' ' + x.what).join('；'));
+          }
+          if (isTouch && (await ev(() => !!document.querySelector('#panel .sheet')))) {
+            const p = await ev(uiBlankPoint);
+            if (!p) bad.push(where + '：卡片外面找不到空白处');
+            else {
+              await touch.tap(p.x, p.y);
+              await frames(2);
+              if (await ev(() => !!document.querySelector('#panel .sheet'))) bad.push(where + '：点卡片外面没有收起');
+            }
+          }
+        }
+      }
+      assert(!bad.length, bad.length + ' 处不合格：' + bad.slice(0, 8).join(' ｜ '));
+      return sizes.length + ' 组尺寸，共 ' + n + ' 个状态';
+    });
+  }
+
+  await step('铁匠·没有 ?smith=1 时什么都没有：没有 G.smith、没有页签、按 B 不开面板、物品卡没有「去找铁匠」；清完一整片带首领的地图、捡光、换区、存档、重载以后，存档和内存里都没有 spark / smith', async () => {
+    await open('');
+    await smithKit();
+    await page.keyboard.press('KeyB');
+    const off = await ev(() => {
+      const r = { on: G.SMITH_ON, api: typeof G.smith, open: G.ui.isOpen(), tabs: [...document.querySelectorAll('#tabs .tab')].map((t) => t.dataset.tab).join(), cls: document.getElementById('tabs').className };
+      G.ui.open('smith');
+      r.fall = document.getElementById('panel-body').dataset.tab;
+      document.querySelector('.cell[data-item="' + SM.rare + '"]').click();
+      r.card = !!document.querySelector('.sheet .craft-grid');
+      r.go = !!document.querySelector('.smith-go');
+      G.ui.close();
+      return r;
+    });
+    assert(off.on === false && off.api === 'undefined' && !off.open && off.tabs === 'inv,stash,char,skills,tree,map,help' && !off.cls && off.fall === 'inv' && off.card && !off.go, '不带参数时不该有铁匠：' + JSON.stringify(off));
+    const run = await ev(() => {
+      const S = G.save;
+      S.bag.length = 0;
+      G.enterZone(0, 0, undefined, 'boss'); // 首领那一片：清完小怪再杀首领
+      G.debug.tpBoss();
+      G.debug.step(1);
+      G.debug.killAll();
+      const boss = G.state.enemies.find((e) => e.isBoss && !e.dead);
+      if (boss) G.killEnemy(boss);
+      G.debug.step(2);
+      for (const l of G.state.loot.slice()) G.pickup(l);
+      for (const b of S.bag.slice()) if (!b.lk) G.salvage(b);
+      const r = { cleared: S.cleared.ash !== undefined, cur: Object.values(S.cur).reduce((a, b) => a + b, 0) };
+      G.enterZone(1, 0, null, 0);
+      G.debug.step(1);
+      G.persist();
+      return r;
+    });
+    assert(run.cleared && run.cur > 0, '应清掉首领、拿到通货：' + JSON.stringify(run));
+    const k1 = await smithKeys();
+    await page.reload({ timeout: 90000 });
+    await install();
+    await ev(() => { G.loadSave(); G.persist(); });
+    const k2 = await smithKeys();
+    const back = await ev(() => G.save.cleared.ash !== undefined);
+    assert(back && !k1.length && !k2.length, '存档里不该有火星 / 铁匠的键：' + k1.concat(k2).join('，'));
+    return '通货合计 ' + run.cur + '，0 个新键';
+  });
+}
+// 每种改法都掷到 100 件以上
+const G4 = (n) => ['rare', 'add', 'swap', 'val'].every((k) => n[k] >= 100);
+
 async function heroSteps() {
   await step('职业外观（hunter-model / lamp-model）：没有职业是烬卫的 aihero；夜猎、掌灯人存档（包在缓存里）第一帧就是自己的模型、没走晚到的路；预览原地换来换去；按住 / 包坏了退回 aihero，不报错', async () => {
     if (browser) await browser.close().catch(() => {});
