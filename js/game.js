@@ -11256,11 +11256,12 @@
   // ---------- 千刃归烬：连闪 → 收刀 → 斩痕齐爆 ----------
   // 落点：穿过目标、落在它身后（从你这边看过去的另一侧）；身后站不住就在它身边找（flickerSpot）
   const CUT_TRY = [0, 0.45, -0.45, 0.9, -0.9, 1.4, -1.4];
-  function cutSpot(e, out) {
+  const CUT_STAR = [Math.PI / 4, -Math.PI / 4, 0, 0.45, -0.45, 1.2, -1.2]; // 千影再砍同一个目标时：偏 45° 穿过去。只有一个目标时八个落点连成一颗八角星，不在一条线上来回
+  function cutSpot(e, out, star) {
     const W = G.world;
     const ab = Math.atan2(e.x - P.x, e.z - P.z);
     const gap = e.r + 1.1;
-    for (const da of CUT_TRY) {
+    for (const da of star ? CUT_STAR : CUT_TRY) {
       const a = ab + da;
       const x = e.x + Math.sin(a) * gap;
       const z = e.z + Math.cos(a) * gap;
@@ -12397,7 +12398,8 @@
     const ang = Math.atan2(e0.x - P.x, e0.z - P.z);
     P.ult = {
       kind: 'hunt', t: 0, ang, x0: P.x, z0: P.z, fin, ctx, avg, tot: ultTotal() / huntCritK(relicAtkCtx(1, 1, 0, 0)), dealt: new Map(), poised: new Set(),
-      list, plan, cuts, hitN: new Map(), k: 0, next: U.t.lead, pend: null, marked: new Set(), hit: 0, endT: U.t.lead + U.hops * U.t.hop + U.t.end, done: false,
+      list, plan, cuts, hitN: new Map(), k: 0, next: U.t.lead, pend: null, marked: new Set(), hit: 0, endT: U.t.lead + U.hops * U.t.hop + U.t.fin + U.t.end, done: false,
+      mv: null, // 正在穿过去的那一段（起点、落点、从几秒起）
     };
     P.face = P.drawFace = ang;
     P.moving = false;
@@ -12428,18 +12430,20 @@
     if (!e) return false;
     const W = G.world;
     const x0 = P.x, z0 = P.z;
-    if (!cutSpot(e, _hs)) {
+    // 落点在目标身后（cutSpot：能站、整段路走得通才算）；再砍同一个目标时换个角度穿
+    if (!cutSpot(e, _hs, u.hitN.get(e) > 0)) {
       _hs.x = P.x;
       _hs.z = P.z;
     }
-    P.x = _hs.x;
-    P.z = _hs.z;
-    const a = Math.atan2(e.x - P.x, e.z - P.z);
+    // 穿过去：cut 秒里从起点滑到落点（整段路上面已经查过走得通；途中无敌），脸一直朝前，刀在穿到身后的那一刻落下
+    const dx = _hs.x - x0, dz = _hs.z - z0;
+    const a = dx * dx + dz * dz > 0.04 ? Math.atan2(dx, dz) : Math.atan2(e.x - x0, e.z - z0);
+    u.mv = { x0, z0, dx, dz, t0: u.t };
     P.face = P.drawFace = a;
     u.pend = { e, share, at: u.t + U.t.cut, a };
-    W.play(P.ent, u.k % 2 ? 'flicker' : 'flicker2', { dur: U.t.cut + 0.14, contact: U.t.cut });
-    if (W.huntHop) W.huntHop(x0, z0, P.x, P.z, u.k, U.hops);
-    G.sfx('roll');
+    W.play(P.ent, u.k % 2 ? 'ult_hunt_cut' : 'ult_hunt_cut2', { dur: U.t.cut + 0.16, contact: U.t.cut });
+    if (W.huntHop) W.huntHop(x0, z0, _hs.x, _hs.z, u.k, U.hops);
+    G.sfx('ulthop', { k: u.k });
     return true;
   }
   function huntCut(u, U) {
@@ -12456,26 +12460,36 @@
     }
     u.hit++;
     u.hitN.set(e, (u.hitN.get(e) || 0) + 1);
-    if (G.world.huntCut) G.world.huntCut(e.x, e.z, e.height || 2, e.r || 0.6, a, u.k, extra);
-    G.hitStop(u.k >= U.hops ? 90 : 35);
-    G.world.shake(u.k >= U.hops ? 0.4 : 0.14);
-    G.sfx('ultcut', { k: u.k });
+    const last = u.k >= U.hops;
+    if (G.world.huntCut) G.world.huntCut(e.x, e.z, e.height || 2, e.r || 0.6, c.a, u.k, extra, last); // c.a：穿过去的方向，刀线顺着它贯穿目标
+    // 刀更密了：前七刀的顿帧、震动减半，不糊成一片；最后一刀最重
+    G.hitStop(last ? 110 : 20);
+    G.world.shake(last ? 0.45 : 0.08);
+    if (last && G.world.punch) G.world.punch(c.a, 0.45);
+    G.sfx('ultcut', { k: u.k, last });
   }
   function updateHunt(u, U, dt) {
     u.t += dt;
-    if (u.pend && u.t >= u.pend.at) huntCut(u, U);
-    while (!u.done && !u.pend && u.k < U.hops && u.t >= u.next) {
-      u.next += U.t.hop;
+    if (u.mv) {
+      const f = Math.min(1, (u.t - u.mv.t0) / U.t.cut + 1e-6);
+      P.x = u.mv.x0 + u.mv.dx * f;
+      P.z = u.mv.z0 + u.mv.dz * f;
+      if (f >= 1) u.mv = null;
+    }
+    if (u.pend && u.t >= u.pend.at - 1e-6) huntCut(u, U);
+    while (!u.done && !u.pend && !u.mv && u.k < U.hops && u.t >= u.next) {
+      u.next += U.t.hop + (u.k === U.hops - 2 ? U.t.fin : 0); // 最后一刀前多停一拍
       if (!huntHop(u, U)) u.done = true;
     }
     if (!u.pend && (u.k >= U.hops || u.done) && !u.landed) {
       u.landed = true;
-      u.endT = Math.min(u.endT, u.t + U.t.end);
+      u.endT = u.t + U.t.end;
+      P.iframe = Math.max(P.iframe, U.t.end + 0.2); // 帧率低、打得比时间表慢时也一路无敌到收势
       G.world.play(P.ent, 'ult_hunt_land', { dur: 0.5, contact: 0.1 });
       if (G.world.huntUltEnd) G.world.huntUltEnd(P.x, P.z, u.hit);
       G.sfx('ultland');
     }
-    if (u.t >= u.endT) endUlt(false);
+    if (u.landed && u.t >= u.endT) endUlt(false);
   }
   function startUlt() {
     if (!canUlt()) return false;

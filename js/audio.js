@@ -659,7 +659,7 @@
     tristorm: ['sfx', 4, 0.3, 1.41], soulhost: ['sfx', 4, 0.35, 1.41], soulfire: ['sfx', 3, 0.15],
     round: ['sfx', 2, 0.05], lamp: ['sfx', 2, 0.08], // 特殊弹 / 提灯（class-d2b1）
     cutin: ['ui', 4, 0.35, 1.2], ultcast: ['sfx', 4, 0.2, 1.41], ultdash: ['sfx', 4, 0.15, 1.41], ultslam: ['sfx', 4, 0.35, 1.78], // 角色技（ult-slice）
-    ultcut: ['sfx', 3, 0.12, 1.26], ultland: ['sfx', 4, 0.3, 1.58], // 千影猎杀（hunter-kit）
+    ulthop: ['sfx', 2, 0], ultcut: ['sfx', 3, 0.12, 1.26], ultland: ['sfx', 4, 0.3, 1.58], // 千影猎杀（hunter-kit）
     cls2: ['sfx', 2, 0.05], // 绊雷 / 硬接 / 燎地 / 心火 / 跳射（class-d2b2）
   };
 
@@ -1131,12 +1131,27 @@
       crackle(t + 0.04, 0.45, 9, 1600, 0.16);
       noise('bandpass', 500, 1800, t + 0.12, 0.6, 0.24, 0.9, 0.12);
     },
-    // 千影猎杀（hunter-kit）的一刀：很短的破风 + 一声细的刃响，越往后音越高（o.k 第几刀）
+    // 千影猎杀的一闪（hunt-ult-fx）：一缕很短的风，只垫在刀声前面。原来借翻滚的 roll（0.22 秒长、带落地声），0.11 秒一闪会叠成一片
+    ulthop(t, o) {
+      const v = jit(0.04) * (1 + 0.035 * ((o && o.k) || 1));
+      noise('bandpass', 2600 * v, 900, t, 0.055, 0.14, 1.2, 0.006);
+    },
+    // 千影猎杀（hunter-kit）的一刀：很短的破风 + 一声细的刃响，越往后音越高（o.k 第几刀）；
+    // 一刀 0.06 秒收住，0.11 秒一刀也一刀一刀听得清。最后一刀（o.last）落回低音：一记沉的切入 + 长一点的刃响
     ultcut(t, o) {
-      const k = (o && o.k) || 1, v = jit(0.04) * (1 + 0.035 * k);
-      noise('bandpass', 1800 * v, 5200, t, 0.09, 0.32, 1.6, 0.003);
-      tone('triangle', 1180 * v, 900 * v, t + 0.01, 0.07, 0.07, 0.002);
-      tick(t + 0.005, 3200 * v, 0.12, 0.008);
+      const k = (o && o.k) || 1;
+      if (o && o.last) {
+        const v = jit(0.03);
+        noise('bandpass', 4200 * v, 900, t, 0.16, 0.42, 1.4, 0.002);
+        tone('sine', 120 * v, 40, t, 0.26, 0.5, 0.003);
+        tone('triangle', 1560 * v, 1180 * v, t + 0.01, 0.2, 0.08, 0.002);
+        tick(t + 0.003, 2600 * v, 0.2, 0.01);
+        return;
+      }
+      const v = jit(0.03) * (1 + 0.045 * k);
+      noise('bandpass', 1900 * v, 5200, t, 0.06, 0.3, 1.8, 0.002);
+      tone('triangle', 1180 * v, 900 * v, t + 0.006, 0.05, 0.075, 0.002);
+      tick(t + 0.003, 3200 * v, 0.14, 0.007);
     },
     // 收势：落地一记闷响 + 刃回鞘的长音
     ultland(t) {
@@ -1193,7 +1208,7 @@
   };
 
   // 同名音效限流（毫秒）：避免同帧叠成一声巨响
-  const MIN_GAP = { cls2: 40, round: 40, lamp: 50, shot: 40, hit: 55, crit: 70, cast: 60, hurt: 120, pickup: 60, click: 30, roll: 100, heart: 300, deny: 160, ready: 120, drop: 80, impact: 40, swing: 70, finisher: 150, ashcuts: 300, tristorm: 300, soulhost: 300, break: 200, execute: 200, execstart: 200, cutin: 300, ultcast: 300, ultdash: 300, ultslam: 300, ultcut: 60, ultland: 300, kill: 70 };
+  const MIN_GAP = { cls2: 40, round: 40, lamp: 50, shot: 40, hit: 55, crit: 70, cast: 60, hurt: 120, pickup: 60, click: 30, roll: 100, heart: 300, deny: 160, ready: 120, drop: 80, impact: 40, swing: 70, finisher: 150, ashcuts: 300, tristorm: 300, soulhost: 300, break: 200, execute: 200, execstart: 200, cutin: 300, ultcast: 300, ultdash: 300, ultslam: 300, ulthop: 60, ultcut: 60, ultland: 300, kill: 70 };
   const NO_P = {};
 
   // 排一次音效：nowMs 限流用的时钟，t 开始时间（AudioContext 时间）

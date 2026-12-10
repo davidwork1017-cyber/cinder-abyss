@@ -3394,11 +3394,12 @@
     },
     // 千影猎杀（夜猎）：range 米内（量到敌人边缘、看得见）最多 hops 个目标，hops 刀轮流分给它们；每个目标在它分到的刀里吃满一份 sec 秒普攻，
     // 刀刀暴击（倍率按平常的暴击率折算，所以暴击伤害越高越痛）；带猎印的多挨一刀（markCut 份）。
-    // t：起手 lead 秒后第一闪，之后每 hop 秒一闪（闪到出刀 cut 秒），最后一刀后 end 秒收势
+    // t：起手 lead 秒后第一闪，之后每 hop 秒一闪（穿过目标 cut 秒，穿到身后那一刻出刀），最后一刀前多停 fin 秒，出刀后 end 秒收势。
+    // hunt-ult-fx：0.2 → 0.11 秒一刀，整套 1.9 → 1.2 秒；伤害、刀数、暴击都不变，只是打得更密
     hunt: {
-      id: 'qianying', name: '千影猎杀', color: '#7ed67a', sec: 17, dur: 2.2, poise: 0.6, bossCap: 0.12, refund: 30,
+      id: 'qianying', name: '千影猎杀', color: '#7ed67a', sec: 17, dur: 1.2, poise: 0.6, bossCap: 0.12, refund: 30,
       range: 10, hops: 8, markCut: 0.25, width: 1.2, pose: 'ult_pose_hunt',
-      t: { lead: 0.16, hop: 0.2, cut: 0.07, end: 0.3 },
+      t: { lead: 0.1, hop: 0.11, cut: 0.05, fin: 0.07, end: 0.22 },
     },
   };
   // 一个职业到某个等级为止解锁了哪些被动（lvl 缺省取存档等级）
