@@ -6055,11 +6055,13 @@
     if (!hits.length) return;
     let crit = false;
     let top = 'phys';
+    const ward = e.gateT > 0; // 砍在转阶段的首领身上（免疫）：这一刀不耗层
     for (const o of hits) {
       G.hitEnemy(o, ctx, o === e ? 1 : sk.splash || 1, { ang: Math.atan2(o.x - P.x, o.z - P.z), w: 0, kb: sk.kb, poise: sk.poise, quiet: true, back: o === e && c.back });
       crit = crit || lastHit.crit;
       top = lastHit.type;
-      if (o === e && lastHit.crit) {
+      if (o === e && ward) fkGain(1);
+      else if (o === e && lastHit.crit) {
         fkGain(1); // 暴击不耗层：只看闪过去砍的那个目标，波及到的不算
         state.stats.flickFree = (state.stats.flickFree || 0) + 1;
       }
@@ -12001,6 +12003,17 @@
     if (!best) for (const id in save.skills) best = Math.max(best, execHitOf(id));
     return best;
   }
+  // 处决的回复：生命、魔力、药剂充能。转阶段把还没处决的破绽打断时（enemies.js gateStart）也给这一份——只有回复，没有伤害和烬魄
+  G.execSustain = function (e) {
+    const W = G.world, PO = G.POISE;
+    G.healPlayer(P.maxLife * (e.isBoss ? PO.execLifeBoss : PO.execLife));
+    P.mana = Math.min(P.maxMana, P.mana + P.maxMana * PO.execMana);
+    const fl = e.isBoss ? PO.execFlaskBoss : PO.execFlaskElite;
+    P.flask.life = Math.min(3, P.flask.life + fl);
+    P.flask.mana = Math.min(3, P.flask.mana + fl);
+    W.burst(P.x, 1.1, P.z, 0xff6a5a, 10, 2.5, 0.6);
+    W.burst(P.x, 1.1, P.z, 0x6a9cff, 10, 2.5, 0.6);
+  };
   G.execBase = execBase; // 处决伤害的基数（测试与技能页用）
 
   // 对一个破绽中的敌人发动处决：短暂慢动作、冲到身前、一记重击；全程无敌。成功开始返回 true
@@ -12064,11 +12077,12 @@
       dmg = Math.max(base * PO.execHits, e.maxHp * PO.execEliteHp);
       if (e.hp - dmg <= e.maxHp * PO.execEliteKill) dmg = Math.max(dmg, e.hp);
     }
+    e.executed = true; // 先记上：这一下自己打到门槛时，转阶段不再另给一份回复
     const hp0 = e.hp, got = G.hurtHp(e, dmg);
     combat.dealt = state.time;
     e.awake = true;
     e.execLock = false;
-    e.executed = true; // 一次破绽只能处决一次
+    e.executed = e.brokenT > 0; // 一次破绽只能处决一次；这一下打到门槛的话破绽已经收掉，不留标记（不然影步连斩、猎印、终式会一直跳过它）
 
     const h = e.height || 2;
     const sn = Math.sin(ang);
@@ -12092,14 +12106,7 @@
     G.hitStop(130);
     G.sfx('execute');
 
-    // 奖励：生命、魔力、药剂充能
-    G.healPlayer(P.maxLife * (e.isBoss ? PO.execLifeBoss : PO.execLife));
-    P.mana = Math.min(P.maxMana, P.mana + P.maxMana * PO.execMana);
-    const fl = e.isBoss ? PO.execFlaskBoss : PO.execFlaskElite;
-    P.flask.life = Math.min(3, P.flask.life + fl);
-    P.flask.mana = Math.min(3, P.flask.mana + fl);
-    W.burst(P.x, 1.1, P.z, 0xff6a5a, 10, 2.5, 0.6);
-    W.burst(P.x, 1.1, P.z, 0x6a9cff, 10, 2.5, 0.6);
+    G.execSustain(e); // 奖励：生命、魔力、药剂充能
 
     const st = state.stats;
     st.execs++;

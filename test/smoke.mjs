@@ -30140,7 +30140,7 @@ async function ultSteps() {
     return '一个敌人 ' + r.dealt + ' / ' + r.tot + '（×' + r.k.toFixed(3) + '）；首领 ×' + r.bossK + '，75% 时停在 ' + r.boss2.gate * 100 + '%；终式返还 ' + r.fin.v + '；换区 90→' + r.carry;
   });
 
-  await step('首领转阶段：一击打穿 70% 停在 70%（打穿的不算、返回值是真正扣掉的），随后 1.5 秒免疫：打不掉血、不攒异常值 / 架势 / 烬魄、打不出破绽、手上的招作废，流血停住、过后接着流；35% 再来一次并狂暴，打断了破绽时架势只补回 50%、免疫里不回复；两道都过了能正常打死；重生满血门槛重来；残影没有门槛', async () => {
+  await step('首领转阶段：一击打穿 70% 停在 70%（打穿的不算、返回值是真正扣掉的），随后 1.5 秒免疫：打不掉血、不攒异常值 / 架势 / 烬魄、打不出破绽、手上的招作废，流血停住、过后接着流；35% 再来一次并狂暴，打断了破绽时架势只补回 50%、免疫里不回复，还没处决的照给处决那份回复（处决自己打到门槛只给一份）；影步连斩砍在免疫的首领身上不耗层；两道都过了能正常打死；重生满血门槛重来；残影没有门槛', async () => {
     await loadRaw(12);
     const r = await ev(() => {
       U.arena('off');
@@ -30188,7 +30188,11 @@ async function ultSteps() {
         b.poiseMax = 500; b.poise = 500;
         G.breakEnemy(b);
         out.brk2 = b.brokenT > 0;
+        const low = () => { P.life = P.maxLife * 0.3; P.mana = 0; P.flask.life = P.flask.mana = 1; };
+        const got = () => [P.life / P.maxLife - 0.3, P.mana / P.maxMana, P.flask.life - 1, P.flask.mana - 1].map((v) => +v.toFixed(2)).join();
+        low();
         hit(b, 0.5);
+        out.sus = [got(), [G.POISE.execLifeBoss, G.POISE.execMana, G.POISE.execFlaskBoss, G.POISE.execFlaskBoss].map((v) => +v.toFixed(2)).join()];
         out.at35 = b.hp === b.maxHp * G.GATE.at[1] && b.gate === 2 && b.gateT > 0 && b.brokenT === 0;
         U.run(0.1);
         out.rage1 = b.enraged;
@@ -30207,8 +30211,45 @@ async function ultSteps() {
         G.breakEnemy(c);
         c.cd = 1e9;
         G.execute(c);
+        const ex0 = S.stats.execs;
+        P.flask.life = P.flask.mana = 1;
+        for (let i = 0; i < 120 && S.stats.execs === ex0; i++) G.tick(1 / 60);
+        out.susX = +(P.flask.life - 1).toFixed(2) === +G.POISE.execFlaskBoss.toFixed(2); // 只给一份
         for (let i = 0; i < 120 && P.exec; i++) G.tick(1 / 60);
-        out.exec = [c.hp / c.maxHp, c.gate, c.brokenT].join();
+        out.exec = [c.hp / c.maxHp, c.gate, c.brokenT, c.executed].join();
+        // 影步连斩：砍免疫的首领不耗层
+        const bar0 = G.save.bar.slice(), sd0 = G.save.skills.shadestep, D = G.SKILLS.shadestep.stack, ev0 = D.every, crit0 = P.S.crit, cls0 = G.save.cls, w0 = G.save.equip.weapon;
+        try {
+          G.save.cls = null;
+          G.save.skills.shadestep = 1;
+          G.save.bar = ['shadestep', null, null, null];
+          G.save.equip.weapon = G.rollItem(G.save.level, 0, 'weapon', G.BASES.weapon.findIndex((w) => w.type === 'daggers')); // 影步连斩只给双匕
+          G.computeStats();
+          P.S.crit = 0;
+          D.every = 1e9;
+          const cut = (gt) => {
+            P.cds = {};
+            const f0 = S.stats.flicks || 0;
+            c.hp = c.maxHp = 1e9; c.gate = 2; c.gateT = gt; c.cd = 1e9;
+            T.aim(c.x, c.z);
+            G.input.mouse.b[0] = true;
+            for (let i = 0; i < 120 && (S.stats.flicks || 0) - f0 < 2; i++) { P.mana = P.maxMana; P.S.crit = 0; G.tick(1 / 60); }
+            G.input.mouse.b[0] = false;
+            for (let i = 0; i < 40; i++) G.tick(1 / 60);
+            return [(S.stats.flicks || 0) - f0, D.max - G.flickStacks().n, c.hp === c.maxHp].join();
+          };
+          out.flick = [cut(1e9), cut(0)];
+        } finally {
+          D.every = ev0;
+          G.save.cls = cls0;
+          G.save.bar = bar0;
+          if (w0) G.save.equip.weapon = w0; else delete G.save.equip.weapon;
+          if (sd0) G.save.skills.shadestep = sd0; else delete G.save.skills.shadestep;
+          P.cds = {};
+          G.computeStats();
+          P.S.crit = crit0;
+          c.gateT = 0;
+        }
         // 重生：门槛重来
         G.respawn();
         out.back = [c.hp === c.maxHp, c.gate, c.gateT].join();
@@ -30238,7 +30279,9 @@ async function ultSteps() {
     assert(r.hold === 'true,true,0,0,1' && r.over === 0 && r.bleeds, '1.5 秒里该站着不动、流血停住，过后接着流：' + JSON.stringify(r));
     assert(r.hud === 'true,1,70%', '血条的门槛 / 免疫样子不对：' + JSON.stringify(r));
     assert(!r.rage0 && r.brk2 && r.at35 && r.rage1 && r.refill === '0.5,0.5' && r.dead, '35%：破绽中照样停住、狂暴、架势补回一半，之后能打死：' + JSON.stringify(r));
-    assert(r.exec === '0.7,1,0' && r.back === 'true,0,0' && r.echo === 'true,0', '处决 / 重生 / 残影不对：' + JSON.stringify(r));
+    assert(r.sus[0] === r.sus[1] && r.susX, '破绽被门槛打断：该给处决那份回复，处决自己打到门槛只给一份：' + JSON.stringify(r));
+    assert(/^(\d+),0,true$/.test(r.flick[0]) && +r.flick[0].split(',')[0] >= 2 && /^(\d+),\1,false$/.test(r.flick[1]), '影步连斩砍免疫的首领不该耗层、平时照耗：' + JSON.stringify(r.flick));
+    assert(r.exec === '0.7,1,0,false' && r.back === 'true,0,0' && r.echo === 'true,0', '处决 / 重生 / 残影不对：' + JSON.stringify(r));
     assert(r.knob0 && r.knob === '1,2,3,2,1', '首领生命的旋钮不对：' + JSON.stringify(r));
     return '72% 挨一记 50%：扣 ' + (r.got * 100).toFixed(1) + '%；处决 71% → 70%；残影不转';
   });

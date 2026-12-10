@@ -1849,6 +1849,7 @@
     e.dash = null;
     e.cd = 0.5;
     if (e.brokenT > 0) {
+      if (!e.executed && !G.player.dead) G.execSustain(e); // 处决的机会被门槛收走了：处决那份回复照给
       recover(e); // 破绽到此为止（在途的处决收手）；架势只补回一部分，停到转阶段过后再开始回复
       e.poise = e.poiseMax * GT.poise;
       e.poiseT = GT.t + G.POISE.delay;
