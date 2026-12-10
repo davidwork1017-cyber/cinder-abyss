@@ -71,7 +71,7 @@ const isDark = (c) => { const v = rgba(c); return !!v && Math.max(v[0], v[1], v[
 function flatCol(c) {
   const m = /^var\((--[\w-]+)\)$/.exec(c), v = rgba(m && VARS[m[1]] && !/^--(c|rc|cc|zc)$/.test(m[1]) ? VARS[m[1]] : c);
   if (!v || v[3] === 0) return c;
-  const p = snap(v[0], v[1], v[2]);
+  const p = snap(v[0], v[1], v[2], true);
   return v[3] >= 1 ? hex(p) : 'rgba(' + [(p >> 16) & 255, (p >> 8) & 255, p & 255].join(', ') + ', ' + Math.min(1, +(v[3] * 1.05).toFixed(2)) + ')';
 }
 function gradFlat(g) {
@@ -107,7 +107,15 @@ function background(v) {
   }
   return [...keep, base || (keep.length ? '' : 'none')].filter(Boolean).join(', ');
 }
-const INK = '#07060a';
+const INK = '#07060a', SOIL = hex(PAL[10]), WOOD = hex(PAL[11]);
+// 底色分三层，都是暖的：窗口、浮窗 = 褐色；窗口里的格子、行、小框 = 半透明的墨，压出来正好是原来那种深褐；其余（战斗界面上的条、宝珠、键帽）= 墨色
+const WINDOW = /(#panel-win|\.icard|\.icard\.r3|\.tcard|#confirm|\.pause-card|\.sheet|\.intro-card|\.lc-box|\.seal-card|\.m-acts|\.seal-pick\.cpt)$/;
+const INSET = /(\.cell|\.eq|\.cell\.empty|\.eq\.empty|\.cur|\.craft-btn:disabled|\.skill-card|\.bind|\.bind\.lock|\.sk-nums|\.sk-num|\.sm-list span|\.sup|\.pk-row|\.pk-row\.off|\.tree-zoom button|\.pts|\.tnc-ico|\.tier|\.cz-aff|\.w?barslot|\.seg-b|\.intro-keys div|\.sk-combo span|\.sv-btn|\.sv-rq\.lock|\.sk-auto-btn|\.wsk-card|\.uskill|\.sm-learn|\.cx-row|\.found|\.trd-row|\.trd-frag|\.gmb-o|\.gmb-go|\.pin-node|\.pn-slot|\.m-save|\.ch-trash|\.cl-fx|\.sh-tab|\.th-list div|\.cl-row:disabled|\.(sk|sup)-row|\.alt-fd)$/;
+function layer(v, sel) {
+  const L = split(sel, ',');
+  if (v !== INK) return v;
+  return L.every((s) => WINDOW.test(s)) ? SOIL : L.every((s) => INSET.test(s)) ? 'rgba(7, 6, 10, 0.5)' : v;
+}
 function boxShadow(v) {
   if (v === 'none') return v;
   const imp = /!important/.test(v) ? ' !important' : '', out = [];
@@ -142,13 +150,13 @@ function decl(d, sel) {
   if (k === 'text-shadow') return [k, textShadow(v)];
   if (k === 'background' || k === 'background-color' || k === 'background-image') {
     const imp = /!important/.test(v) ? ' !important' : '';
-    return [k, background(v.replace(/\s*!important/, '')) + imp];
+    return [k, layer(background(v.replace(/\s*!important/, '')), sel) + imp];
   }
   if (/^background-/.test(k)) return [k, v];
   if (k === 'border-image') { const m = /^((?:linear|radial)-gradient\([\s\S]*\)) 1$/.exec(v), f = m && gradFlat(m[1]); return f ? ['border-image', 'linear-gradient(' + f.c + ', ' + f.c + ') 1'] : [k, v]; }
   if (/^border(?!-(collapse|spacing))/.test(k) || /^outline/.test(k)) {
     let w = /-color$/.test(k) ? v : px(v);
-    w = split(w, ' ').map((t) => (rgba(t) ? flatCol(t) : t)).join(' ');
+    w = split(w, ' ').map((t) => (rgba(t) ? flatCol(t).replace(SOIL, WOOD) : t)).join(' '); // 褐色窗口上的细线往亮走一档，不和底混在一起
     return [k, w];
   }
   if (k === 'filter' && /drop-shadow/.test(v)) return [k, v.replace(/drop-shadow\((?:[^()]|\([^()]*\))*\)/g, 'drop-shadow(0 var(--tp, 1px) 0 ' + INK + ')').replace(/(drop-shadow\([^#]*#07060a\))( drop-shadow\([^#]*#07060a\))+/, '$1')];

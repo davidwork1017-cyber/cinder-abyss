@@ -2,7 +2,7 @@
    边框和小件的贴图在 ui-px-art.css（tools/ui-px/gen.mjs 生成）。三个文件都只在 html.ui-px 下生效（「像素画面」开着），关着时界面和没有它们时一样。
    --p 一个界面像素的长度（js/uipx.js 算，永远是整数个屏幕像素）；九宫格：slice N、宽 N × --p */
 html.ui-px { --p: 2px; --bw: 2px; --tp: 1px; --sh: 2px; }
-html.ui-px { --line-2: #5c3a24; --bronze: #a0703e; }
+html.ui-px { --line-2: #5c3a24; --bronze: #a0703e; --faint: #968873; --dim: #a5967f; }
 html.ui-px .tn .halo { display: none; }
 html.ui-px #tree-svg .te, html.ui-px #tree-svg .shape, html.ui-px #tree-svg .inner, html.ui-px .tdeco circle { shape-rendering: crispEdges; filter: none; }
 html.ui-px .sec-title::after { background: var(--line-2); }
@@ -13,7 +13,7 @@ html.ui-px body { image-rendering: pixelated; } /* 边框、底纹、抖动的�
 html.ui-px :where(img, canvas, .ico, .s-img, .t-ico, .ui-in) { image-rendering: auto; }
 html.ui-px :is(.uipx-orb, .uipx-tree, .uipx-arc, .uipx-wm) { image-rendering: pixelated; }
 html.ui-px #panel-win, html.ui-px .pause-card, html.ui-px .m-view {
-  background: var(--a-grain) 0 0 / calc(64 * var(--p)) calc(64 * var(--p)) #120e16; border: none; box-shadow: none;
+  background: var(--a-grain) 0 0 / calc(64 * var(--p)) calc(64 * var(--p)) #2a1a14; border: none; box-shadow: none;
   border-image: var(--a-win) 12 fill / calc(12 * var(--p)) / calc(4 * var(--p)) stretch; border-style: solid; border-width: 0.01px; border-color: transparent;
 }
 html.ui-px #panel-win::before, html.ui-px #panel-win::after { display: none; }
@@ -21,7 +21,7 @@ html.ui-px #panel-head { background: none; border-bottom: none; box-shadow: 0 va
 html.ui-px .brand i, html.ui-px .sec-title::before { width: calc(5 * var(--p)); height: calc(5 * var(--p)); transform: none; box-shadow: none; background: var(--a-gem) 0 0 / 100% 100% no-repeat; }
 html.ui-px #zone-sub i { width: calc(5 * var(--p)); height: calc(5 * var(--p)); margin: 0 6px; transform: none; background: var(--a-gemb) 0 0 / 100% 100% no-repeat; vertical-align: 0; }
 html.ui-px .tab { isolation: isolate; }
-html.ui-px .tab.on::before { background: #2a1a14; z-index: -1; }
+html.ui-px .tab.on::before { background: #40281c; z-index: -1; }
 html.ui-px .tab::after { left: 0; right: 0; bottom: 0; height: calc(2 * var(--p)); background: #e8702a; border-top: var(--bw) solid #ffd37a; }
 
 /* 浮窗、卡片：颜色跟着稀有度 */
@@ -36,8 +36,8 @@ html.ui-px .icard.r2 { --fr: var(--a-card-r2); }
 html.ui-px .icard.r3 { --fr: var(--a-card-r3); }
 html.ui-px .icard.r4 { --fr: var(--a-card-r4); }
 html.ui-px #confirm { --fr: var(--a-card-red); }
-html.ui-px .ic-head { background: color-mix(in srgb, var(--rc) 14%, #1c1722); border-bottom: var(--bw) solid color-mix(in srgb, var(--rc) 40%, #07060a); }
-html.ui-px .ic-sep { height: var(--p); background: #3a3340; }
+html.ui-px .ic-head { background: color-mix(in srgb, var(--rc) 14%, #2a1a14); border-bottom: var(--bw) solid color-mix(in srgb, var(--rc) 40%, #07060a); }
+html.ui-px .ic-sep { height: var(--p); background: #40281c; }
 html.ui-px .ic-vd, html.ui-px .ic-wsk, html.ui-px .tc-state, html.ui-px .side-coach { border-width: var(--bw); }
 
 /* 按钮、分段、开关、键帽 */
@@ -64,7 +64,7 @@ html.ui-px kbd, html.ui-px .s-key {
   border-image: var(--a-key) 3 fill / calc(3 * var(--p)) / 0 stretch; padding: 0 3px; color: #ffd37a;
 }
 html.ui-px .s-key { line-height: 14px; }
-html.ui-px .btn kbd { margin: -2px 0 -2px 6px; padding: 0 4px; border: none; border-image: none; background: #120e16; line-height: 14px; min-width: 0; height: 14px; vertical-align: 0; } /* 按钮里的键帽：不再套一层边框 */
+html.ui-px .btn kbd { margin: -2px 0 -2px 6px; padding: 0 4px; border: none; border-image: none; background: #07060a; line-height: 14px; min-width: 0; height: 14px; vertical-align: 0; } /* 按钮里的键帽：不再套一层边框 */
 html.ui-px .switch { background: none; border: none; border-image: var(--a-well) 3 fill / calc(3 * var(--p)) / 0 stretch; border-style: solid; border-width: 0.01px; transition: none; }
 html.ui-px .switch i { left: calc(2 * var(--p)); top: calc(2 * var(--p)); width: 18px; height: calc(100% - 4 * var(--p)); background: #655c69; box-shadow: inset calc(-1 * var(--p)) calc(-1 * var(--p)) 0 #3a3340, inset var(--p) var(--p) 0 #82797f; transition: none; }
 html.ui-px .switch.on { background: none; }
@@ -76,8 +76,8 @@ html.ui-px .s-icon, html.ui-px .cell, html.ui-px .eq, html.ui-px .ibox, html.ui-
   border: calc(2 * var(--p)) solid transparent; box-shadow: none; border-radius: 0; background-clip: padding-box; background-origin: border-box;
   border-image: var(--fr) 3 / calc(3 * var(--p)) / 0 stretch;
 }
-html.ui-px .cell.empty, html.ui-px .eq.empty, html.ui-px .cur, html.ui-px .barslot, html.ui-px .wbarslot { border-image: var(--a-well) 3 / calc(3 * var(--p)) / 0 stretch; background-color: #120e16; }
-html.ui-px .cell.r0:not(.empty), html.ui-px .eq.r0:not(.empty) { --fr: var(--a-cell-r0); background-color: #1c1722; }
+html.ui-px .cell.empty, html.ui-px .eq.empty, html.ui-px .cur, html.ui-px .barslot, html.ui-px .wbarslot { border-image: var(--a-well) 3 / calc(3 * var(--p)) / 0 stretch; background-color: rgba(7, 6, 10, 0.5); }
+html.ui-px .cell.r0:not(.empty), html.ui-px .eq.r0:not(.empty) { --fr: var(--a-cell-r0); background-color: #2a1a14; }
 html.ui-px .cell.r1, html.ui-px .eq.r1, html.ui-px .ibox.r1 { --fr: var(--a-cell-r1); background-color: #14203a; }
 html.ui-px .cell.r2, html.ui-px .eq.r2, html.ui-px .ibox.r2 { --fr: var(--a-cell-r2); background-color: #2a1a14; }
 html.ui-px .cell.r3, html.ui-px .eq.r3, html.ui-px .ibox.r3 { --fr: var(--a-cell-r3); background-color: #2a1a14; }
@@ -86,7 +86,7 @@ html.ui-px .cell.r3, html.ui-px .eq.r3, html.ui-px .cell.r4, html.ui-px .eq.r4, 
 html.ui-px .cell.sel, html.ui-px .eq.sel { box-shadow: 0 0 0 var(--bw) #ffd37a; }
 html.ui-px .c-aff i { width: var(--p); height: var(--p); border-radius: 0; opacity: 1; }
 html.ui-px .c-new { width: calc(3 * var(--p)); height: calc(3 * var(--p)); animation: none; box-shadow: 0 0 0 var(--bw) #07060a; background: #ffd37a; }
-html.ui-px .s-icon { background: color-mix(in srgb, var(--c) 30%, #120e16); }
+html.ui-px .s-icon { background: color-mix(in srgb, var(--c) 30%, #2a1a14); }
 html.ui-px .s-icon > .s-img { inset: 0; background-position: center; }
 html.ui-px .wslot .s-icon { --fr: var(--a-cell-r2); }
 html.ui-px .slot.casting .s-icon { box-shadow: 0 0 0 var(--bw) #ffd37a; }
@@ -94,8 +94,8 @@ html.ui-px .d-icon { background: #2a1a14; }
 
 /* 技能栏、经验条、首领条、药剂 */
 html.ui-px #bar { background: none; box-shadow: none; border: none; border-image: var(--a-bar) 5 fill / calc(5 * var(--p)) / 0 stretch; border-style: solid; border-width: 0.01px; padding: 12px 16px 10px; }
-html.ui-px .bar-sep { width: calc(2 * var(--p)); background: linear-gradient(90deg, #07060a 50%, #3a3340 50%); }
-html.ui-px .xp-track, html.ui-px .boss-bar { box-shadow: none; border: var(--bw) solid #07060a; outline: var(--bw) solid #7c5232; background: #120e16; }
+html.ui-px .bar-sep { width: calc(2 * var(--p)); background: linear-gradient(90deg, #07060a 50%, #5c3a24 50%); }
+html.ui-px .xp-track, html.ui-px .boss-bar { box-shadow: none; border: var(--bw) solid #07060a; outline: var(--bw) solid #7c5232; background: #07060a; }
 html.ui-px .xp-track { height: calc(5 * var(--p)); }
 html.ui-px #xp-fill { background: linear-gradient(180deg, #ffd37a 34%, #a0703e 34%); }
 html.ui-px .boss-bar { height: calc(10 * var(--p)); }
@@ -114,7 +114,7 @@ html.ui-px .orb-res { clip-path: circle(47% at 50% 64px); }
 
 /* 角色技：圆环换成方环（进度照旧是锥形渐变） */
 html.ui-px #ult .u-ring { border-radius: 0; box-shadow: 0 0 0 var(--bw) #07060a; }
-html.ui-px #ult .u-core { border-radius: 0; inset: calc(3 * var(--p)); border: var(--bw) solid #07060a; background: #120e16; }
+html.ui-px #ult .u-core { border-radius: 0; inset: calc(3 * var(--p)); border: var(--bw) solid #07060a; background: #07060a; }
 
 /* 区域卡 / 旁白：羊皮纸 */
 html.ui-px #narr { background: none; box-shadow: none; border: calc(4 * var(--p)) solid transparent; border-image: var(--a-paper) 7 fill / calc(7 * var(--p)) / 0 stretch; }
@@ -126,11 +126,11 @@ html.ui-px:not(.touch-ui) #hud::after { content: ''; position: absolute; right: 
 /* 滚动条 */
 html.ui-px .scroll { scrollbar-width: auto; scrollbar-color: auto; }
 html.ui-px .scroll::-webkit-scrollbar { width: calc(4 * var(--p)); }
-html.ui-px .scroll::-webkit-scrollbar-track { background: #120e16; }
+html.ui-px .scroll::-webkit-scrollbar-track { background: #07060a; }
 html.ui-px .scroll::-webkit-scrollbar-thumb { background: #5c3a24; border: var(--bw) solid #07060a; border-radius: 0; }
 
 /* 天赋盘：图形画在低分辨率画布上，SVG 只留文字和点击区 */
-html.ui-px .tree-view { background: #07060a; border: none; box-shadow: 0 0 0 var(--bw) #3a3340; }
+html.ui-px .tree-view { background: #07060a; border: none; box-shadow: 0 0 0 var(--bw) #40281c; }
 .uipx-tree { position: absolute; left: 0; top: 0; pointer-events: none; }
 html.ui-px #tree-svg .te, html.ui-px #tree-svg .shape, html.ui-px #tree-svg .inner, html.ui-px .tdeco { opacity: 0; } /* 不能用 visibility: hidden：触屏上点的就是这些形状 */
 
@@ -193,7 +193,7 @@ html.ui-px .gmb-o.on, html.ui-px .gmb-o:hover { --fr: var(--a-row-on); }
 html.ui-px .cx-row.rq.found { --fr: var(--a-row-rl); }
 html.ui-px .cp-row.ult { --fr: var(--a-row-red); }
 html.ui-px .ibox > .ico { inset: calc(-1 * var(--p)); width: auto !important; height: auto !important; } /* 边框占掉两格，图标往边框底下伸一格，大小和原来差不多 */
-html.ui-px .seal-pick { background: var(--a-grain) 0 0 / calc(64 * var(--p)) calc(64 * var(--p)) #120e16; }
+html.ui-px .seal-pick { background: var(--a-grain) 0 0 / calc(64 * var(--p)) calc(64 * var(--p)) #2a1a14; }
 
 /* ---------- 血珠见底、主线追踪条 ---------- */
 html.ui-px .orb.life.low { animation: none; }
@@ -214,8 +214,8 @@ html.ui-px .t-bar { border-color: #7c5232; background: #07060a; }
 /* ---------- 角色技演出 ---------- */
 /* 角色技特写：那一刻的 3D 不走像素画面，抖动点压在上面很花。改成上下两条平色黑边，中间压暗一层 */
 html.ui-px #cutin .ci-grade { --lb: calc(24 * var(--p)); background: linear-gradient(180deg, #07060a var(--lb), rgba(7, 6, 10, 0.34) var(--lb), rgba(7, 6, 10, 0.34) calc(100% - var(--lb)), #07060a calc(100% - var(--lb))); }
-html.ui-px #cutin .ci-band { background: rgba(18, 14, 22, 0.84); }
-html.ui-px #cutin .ci-cover { background: rgba(18, 14, 22, 0.94); }
+html.ui-px #cutin .ci-band { background: rgba(7, 6, 10, 0.84); }
+html.ui-px #cutin .ci-cover { background: rgba(7, 6, 10, 0.94); }
 html.ui-px #cutin:not(.art) .ci-band { -webkit-mask-image: linear-gradient(90deg, transparent 42%, #000 42%); mask-image: linear-gradient(90deg, transparent 42%, #000 42%); }
 html.ui-px #cutin .ci-edge { height: calc(2 * var(--p)); left: 0; right: 0; background: linear-gradient(180deg, #ffd37a 50%, var(--ci-c) 50%); }
 
