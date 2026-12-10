@@ -3368,6 +3368,11 @@
       { id: 'pack', lv: 35, name: '群猎', line: '同时最多 3 个猎印' },
       { id: 'ult2', lv: 50, name: '千影强化', line: '千影猎杀打完，给周围所有敌人打上猎印', alt: '20 米内的敌人都算，不受群猎的上限。' },
     ],
+    // gunner-ult：炉匠「枪械超载」，数值在 G.ULT.forge；句子里的数字由下面 ovText 按表填，别手写
+    forge: [
+      { id: 'ult', lv: 9, name: '枪械超载', ult: true, line: '', alt: '' },
+      { id: 'ult2', lv: 50, name: '超载强化', line: '超载中放出武器技后，热度立刻回满，能马上再放一次', alt: '再放的这一次是平常的武器技。' },
+    ],
   };
   // 夜猎（hunter-kit）：
   //   mark 猎印：fresh 秒没被你打过算先手，dur 印留多久，crit 打带印的暴击率 +%，jump 死后跳多远，cap 同时几个（群猎 capPack）；strongR 千影强化打印的半径
@@ -3410,7 +3415,37 @@
       range: 10, hops: 8, markCut: 0.25, width: 1.2, pose: 'ult_pose_hunt',
       t: { lead: 0.16, hop: 0.2, cut: 0.07, end: 0.3 },
     },
+    // 枪械超载（炉匠）：不是一下打完的大招，是 dur 秒的强化状态（P.overload，见 game.js 的「枪械超载」一节）。放的那一刻热度直接满，期间不掉；
+    //   普攻按手里的枪变强，照常走动、翻滚、放宝石技能。武器技 R 也变强，放出去超载就结束；一直不放 R，到点自己结束（热度还是满的，接着能放平常的 R）。
+    //   gun（普攻）：
+    //     gatling 机炮：rate 射速倍率，light 每发附加这么多 % 的闪电伤害，arc 命中后跳向 r 米内另外 n 个敌人；转速直接拉满、不回落
+    //     flamer 喷枪：more 伤害倍率，range 火舌长度（平常 5.5 米）；余烬跟着变强
+    //     revolver 左轮：双持，clip 两把枪一共几发，rate 射速倍率，pierce 多穿几个；每发必定暴击
+    //   r（武器技，都按整招的伤害倍率 more 算在原来那一招上）：
+    //     gatling 巨型炮台：一座，turret 覆盖原来的炮台参数；light 附加闪电；arc：每一跳从射线打中的目标向 r 米内另外 n 个敌人跳电弧，mult 倍
+    //     flamer 蓝焰炎爆：radius 火浪、burn 火场半径
+    //     revolver 双枪齐射：n 发在 n × gap 秒里全部打出去，每发必定暴击
+    //   节奏和数值按「从按下 V 起 5 秒内的总伤害」对齐焚心断 + 旋风斩、千影 + 影步连斩（gunner-ult 实验）
+    forge: {
+      id: 'chaozai', name: '枪械超载', color: '#ffb35a', over: true, dur: 5,
+      gun: {
+        gatling: { rate: 1.5, light: 40, arc: { n: 3, r: 4, mult: 1 } },
+        flamer: { more: 3.5, range: 8 },
+        revolver: { clip: 12, rate: 1.4, pierce: 1 },
+      },
+      r: {
+        gatling: { more: 3.2, light: 40, turret: { n: 1, dur: 4, side: 2.2, back: 0.6, len: 16, width: 2, range: 16, turn: 4, y: 1.75 }, arc: { n: 2, r: 4.5, mult: 0.4 } },
+        flamer: { more: 5, radius: 10.5, burn: 8.5 },
+        revolver: { more: 4.6, n: 12, gap: 0.025 },
+      },
+    },
   };
+  // 枪械超载的说明：数字都从 G.ULT.forge 取
+  {
+    const U = G.ULT.forge, g = U.gun, r = U.r, p = G.CLASS_PASSIVES.forge[0];
+    p.line = G.TF('烬魄满时按 V：热度立刻满，手里的枪强化 {dur} 秒；这期间的武器技也更强，放出去超载就结束', { dur: U.dur });
+    p.alt = G.TF('机炮：射速 +{gr}%，不掉转速，子弹附加 {gl}% 闪电伤害，再跳向附近 {gn} 个敌人；武器技改放一座巨型炮台。喷枪：蓝火，伤害 +{fm}%，喷到 {fr} 米；焚天炎爆更大更痛。左轮：双持，{rc} 发装填一次，发发暴击；乱射一口气打空两把枪。', { gr: Math.round((g.gatling.rate - 1) * 100), gl: g.gatling.light, gn: g.gatling.arc.n, fm: Math.round((g.flamer.more - 1) * 100), fr: g.flamer.range, rc: g.revolver.clip });
+  }
   // 一个职业到某个等级为止解锁了哪些被动（lvl 缺省取存档等级）
   G.clsPassives = function (cls, lvl) {
     const L = G.CLASS_PASSIVES[cls];

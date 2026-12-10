@@ -14799,7 +14799,8 @@
   // 远程武器 / 施法武器、或者正在播武器自己的出手动作（fire_ / r_ / w_ / b_）时从武器的出手点；其余（近战武器施法）从左手
   const EMIT_GEAR = { 1: 1, 2: 1, 5: 1, 7: 1, 8: 1, 9: 1, 10: 1, 11: 1 }; // 长杖 短杖 长弓 魂幡 机炮 喷枪 左轮 提灯（法器：法术从灯里出来）
   const EMIT_CLIP = /^(fire|r|w|b)_/;
-  function emitWorld(ent, out) {
+  function emitWorld(ent, out, hand) {
+    if (hand && ent.dual && ent.sock.weaponL) return W.entSocket(ent, 'weaponL', out); // 双持左轮：左手那把打出去的
     const c = ent.clip, n = c ? c.name : '';
     if (n === 'throw' || n === 'nails') {
       const e = c.emit || (ent.gearClips && ent.gearClips[n] === c ? 'hand' : 'handL'); // nails：散钉（imbue 批）
@@ -14812,8 +14813,8 @@
   W.grip5Off = false; // 测试用：true 时不用 skill-5a 按握法加的动作版本 / 持枪找平 / 左轮提前抬枪，用来证明它们只动画面
   W.emitOff = false; // 测试用：true 时弹丸画面不从出手点出来（直接画在弹道上），用来证明出手点只动画面
   // 模拟这一步里（还没摆这一帧的姿势）要出手点时：上一帧的姿势 + 玩家这一帧已经走开的那一段
-  function emitEst(ent, out) {
-    emitWorld(ent, out);
+  function emitEst(ent, out, hand) {
+    emitWorld(ent, out, hand);
     const P = G.player, g = ent.group;
     out.x += P.x - g.position.x;
     out.z += P.z - g.position.z;
@@ -15368,8 +15369,9 @@
     };
   }
   // 把一件烘进骨架当前关节：本体按表面分组（顶点色用件自己的，c = null），发光件进稀有度着色的那一份（b.x）；glowG：进固定颜色的那一份（b.g，冰弓）
-  function aiwRig(b, key, t) {
-    const parts = aiwSplit(key, aiwHandMap(t), true);
+  // dx：整件沿 x 平移（左手那把左轮：右手的握点 −0.39 → 左手 +0.39）
+  function aiwRig(b, key, t, dx) {
+    const m0 = aiwHandMap(t), parts = aiwSplit(key, dx ? (x, y, z, o) => { m0(x, y, z, o); o[0] += dx; } : m0, true);
     for (const nm of ['metal', 'gold', 'leather']) if (parts[nm]) b.surf(SURF[nm], true).p(parts[nm], null, 0, 0, 0);
     if (parts.glow) {
       if (AIW_FIT[t].glowG) b.g(parts.glow, 1, 0, 0, 0);
@@ -15647,9 +15649,10 @@
 
     // --- 烬铸左轮：发黑的长管左轮，八棱枪管、粗转轮，枪身上烧着余烬的裂纹，握把是焦黑的骨木；转轮挂在 wGb 上（不转，只是位置） ---
     const BLK = 0x221c1c, BLK2 = 0x3a2e2a, EMBG = 0xd09048;
-    if (aiwOn('revolver')) aiwRig(b.variant('revolver').at('wF'), 'ca/aiwpn_revolver_lo', 'revolver'); // &aiwpn：AI 生成的左轮（整把挂 wF，转轮本来就不转）
-    else {
-      b.variant('revolver').at('wF').surf(SURF.bone);
+    // 枪械超载（gunner-ult）：左手那把是另一组变体零件 revolverL，挂长弓用的左手关节 wBo（拿枪时它是空的），只在双持时显示（见 dualPost）
+    const revolver = (vn, J, JC, WX) => {
+      if (aiwOn('revolver')) return aiwRig(b.variant(vn).at(J), 'ca/aiwpn_revolver_lo', 'revolver', WX + 0.39); // &aiwpn：AI 生成的左轮（整把挂 wF，转轮本来就不转）
+      b.variant(vn).at(J).surf(SURF.bone);
       b.p(gRBox(0.05, 0.16, 0.075, 0.02), [0x2a1a14, 0x5a3426], WX, WY - 0.015, 0.0, -0.32);
       b.surf(SURF.gold).p(gBox(0.054, 0.02, 0.08), EMBG, WX, WY - 0.09, -0.02, -0.32);
       b.surf(SURF.metal, true).p(gRBox(0.06, 0.1, 0.17, 0.016), [BLK, BLK2], WX, AY - 0.03, 0.06);
@@ -15662,12 +15665,14 @@
       // 余烬裂纹（稀有度色：烬铸是余烬橙）
       b.x(gBox(0.006, 0.008, 0.26), 1, WX + 0.027, AY + 0.004, 0.33, 0, 0.06, 0).x(gBox(0.006, 0.008, 0.2), 1, WX - 0.027, AY - 0.004, 0.36, 0, -0.08, 0);
       b.x(gBox(0.062, 0.008, 0.008), 1, WX, AY - 0.03, 0.1, 0, 0, 0.3);
-      b.at('wGb').surf(SURF.metal, true).p(gCyl(0.05, 0.05, 0.1, 8), [BLK, BLK2], WX, AY - 0.005, 0.1, HALF_PI);
+      b.at(JC).surf(SURF.metal, true).p(gCyl(0.05, 0.05, 0.1, 8), [BLK, BLK2], WX, AY - 0.005, 0.1, HALF_PI);
       for (let k = 0; k < 6; k++) {
         const a = (k / 6) * TAU + 0.5;
         b.x(gOct(0.011), 1, WX + Math.cos(a) * 0.033, AY - 0.005 + Math.sin(a) * 0.033, 0.152);
       }
-    }
+    };
+    revolver('revolver', 'wF', 'wGb', WX);
+    revolver('revolverL', 'wBo', 'wBo', -WX);
   }
   // 四种弓：弓臂从握把（LX, WY, GZ）弯到弓梢（相对握把 tx, ty, ±tz），弓梢位置一样（弓弦挂在本体的 bsU / bsL 上）
   function rangedBows(b, LX, WY, GZ, tx, ty, tz, GOLD) {
@@ -17533,6 +17538,7 @@
     for (let i = 0; i < gj.length; i++) o[gj[i] + 6] = o[gj[i] + 7] = o[gj[i] + 8] = gj[i] === gw ? GEAR_K : 0;
     gunSpinPost(ent, o, sdt || 0);
     o[J.wDL + 6] = o[J.wDL + 7] = o[J.wDL + 8] = g === G_DAG ? GEAR_K : 0;
+    dualPost(ent, o, J);
     const c = ent.clip;
     let a = g === G_BOW && c && c.arrow ? o[J.wA + 6] : 0;
     // 普攻拉弓（fire_<弓>）：弦上的箭跟着真正出手的那一箭走——这一箭出去了就不在弦上；拉满之后还没出手就一直搭着；
@@ -17543,6 +17549,21 @@
     o[J.wA + 6] = o[J.wA + 7] = o[J.wA + 8] = a;
     const hc = ent.rig.heroCls;
     setGlow(ent, hc === 'hunt' ? huntDotK() : hc === 'lamp' ? lampWickK(t) : 1 + Math.sin(t * 5) * 0.12);
+  }
+  // 枪械超载的双持左轮：超载期间、以及超载里放出的双枪齐射打完之前，左手多一把左轮
+  function dualOn(ent) {
+    const P = G.player;
+    return ent.gearType === G_REV && ent === (P && P.ent) && !ent.dying && !!(P.overload || (P.rstate && P.rstate.ov));
+  }
+  function dualPost(ent, o, J) {
+    const on = dualOn(ent), vm = ent.vMesh && ent.vMesh.revolverL;
+    if (on) {
+      o[J.wBo + 6] = o[J.wBo + 7] = o[J.wBo + 8] = GEAR_K;
+      o[J.bsU + 6] = o[J.bsU + 7] = o[J.bsU + 8] = o[J.bsL + 6] = o[J.bsL + 7] = o[J.bsL + 8] = 0; // 弓弦收掉
+    }
+    if (!!ent.dual === on) return;
+    ent.dual = on;
+    if (vm) for (const m of vm) m.visible = on;
   }
   // 夜猎的猎印光点（hunter-model）：平时淡淡亮着；猎印被动生效（场上有带印的敌人）时亮一点，跳印时闪一下。
   // 只读状态 G.state.huntMark = { n: 带印的敌人数, t: 上一次跳印的模拟时间 }（职业被动那一批写它；没有就是平时的亮度），不取随机数
@@ -17840,6 +17861,17 @@
       const wl = c.handL.W ? kf(c.handL.W, ent.cK) : 1;
       ik.lw = wl;
       armTo(ent, rig.armL, _ikT, wl * (ent.fadeT < ent.fadeDur ? smooth01(ent.fadeT / ent.fadeDur) : 1), 0.8);
+      solveRig(ent);
+      re = true;
+    } else if (ent.dual && !c) {
+      // 双持左轮的站 / 跑：左手照右手的位置左右对称
+      const L = LOCO_2H[G_REV], mv = ent.mv;
+      for (let i = 0; i < 9; i++) _hk[i] = (L.idle[i] + (L.run[i] - L.idle[i]) * mv) * (i % 3 ? 1 : -1);
+      _hk[1] += Math.sin(ent.clock * 1.9 + 0.6) * 0.012 * (1 - mv);
+      remapHand(rig.armL, 'chest', _hk);
+      handToModel(ent, 'chest', _hk, _ikT);
+      ik.lw += (1 - ik.lw) * Math.min(1, sdt * 14);
+      armTo(ent, rig.armL, _ikT, ik.lw, 0.8);
       solveRig(ent);
       re = true;
     } else {
@@ -19769,6 +19801,31 @@
           'chest.rx': [0, 0, 0.22, 0, 0.34, -0.06, 0.6, 0, 1, 0],
         },
       });
+      // 双持（枪械超载）：两把枪一起举平，轮到哪只手开火哪只手枪口上跳（D0 右手、D1 左手）；模型空间，躯干正着
+      {
+        const nx = (v) => [-v[0], v[1], v[2]], kick = [mP[0], mP[1] + 0.07, mP[2] - 0.06], kd = [0.04, 0.55, 0.83], ke = [0, -0.83, 0.55];
+        const aimed = (on, m) => ({
+          f: 'model', k: [0, 0.18, -0.22, 0.34, 0.6, 1],
+          p: [mP, mP, mP, on ? kick : mP, mP, mP].map(m), d: [mD, mD, mD, on ? kd : mD, mD, mD].map(m), e: [aimE, aimE, aimE, on ? ke : aimE, aimE, aimE].map(m),
+          w: [0.8, 1, 1, 1, 1, 1],
+        });
+        for (const h of [0, 1]) {
+          const sd = h ? -1 : 1;
+          defClip(rig, 'fire_revolverD' + h, {
+            dur: 0.36, k0: 0.22, lower: LEGS, fade: 0.05, out: 0.28, hand: aimed(!h, (v) => v), handL: aimed(!!h, nx),
+            keys: { 'chest.ry': [0, 0.06 * sd, 0.22, 0.1 * sd, 0.34, -0.08 * sd, 1, 0], 'chest.rx': [0, 0, 0.22, 0, 0.34, -0.05, 0.6, 0, 1, 0] },
+          });
+        }
+        // 双枪齐射：两臂一左一右平端，身子拧着扫一圈，两把枪一口气打光，最后枪口朝上
+        const wR = [-0.5, 1.42, 0.5], wD = [-0.35, 0, 0.94], up = [-0.34, 1.5, 0.4], upD = [-0.1, 0.8, 0.6], upE = [0, -0.6, 0.8], both = (m) => ({
+          f: 'model', k: [0, 0.1, 0.62, 0.78, 1], p: [mP, wR, wR, up, up].map(m), d: [mD, wD, wD, upD, upD].map(m), e: [aimE, aimE, aimE, upE, upE].map(m), w: [1, 1, 1, 1, 0.4],
+        });
+        defClip(rig, 'r_revolverD', {
+          dur: 0.62, k0: 0.03, lower: LEGS, fade: 0.05, out: 0.28, hand: both((v) => v), handL: both(nx),
+          keys: { 'spine.ry': [0, -0.35, 0.6, 0.35, 1, 0], 'chest.ry': [0, -0.3, 0.6, 0.3, 1, 0], 'chest.rx': [0, 0.04, 0.6, 0.04, 0.75, -0.12, 1, 0], 'head.rx': C(0.06) },
+          fn(ent, p, k, t) { if (k < 0.62) p[ent.rig.J.chest] += Math.sin(t * 125) * 0.03; },
+        });
+      }
       // 乱射：边走边朝四面八方扇射——右臂一圈一圈地甩，左手在击锤上来回拨（腿交给步态，移动不受影响）
       defClip(rig, 'r_revolver', {
         dur: 3.0, k0: 0.03, lower: LEGS, fade: 0.08, out: 0.3,
@@ -20059,6 +20116,7 @@
     sw.x = tip ? tip[0] : 0;
     sw.y = tip ? tip[1] : 0;
     sw.z = tip ? tip[2] : 0.05;
+    if (type === G_REV && ent.rig.JI.wBo !== undefined) ent.sock.weaponL = { j: ent.rig.JI.wBo, x: sw.x, y: sw.y, z: sw.z }; // 双持时左手那把的枪口
     // 挂点 hand：刀光的根部。长弓挥的是左手里的弓
     const sh = ent.sock.hand, hj = type === G_BOW ? 'hL' : 'hR';
     sh.j = ent.rig.JI[hj];
@@ -29354,6 +29412,8 @@
     // opts.src：别的实体（召唤物）射的，从它自己的出手点出来
     u.src = !hostile && !W.emitOff && o.src && !o.src.removed ? o.src : null;
     u.em = (o.emit && !hostile && !W.emitOff && pEnt()) || u.src ? 1 : 0;
+    u.ov = !hostile && !!o.ov; // 枪械超载里打出去的子弹（gunner-ult）
+    u.hand = u.ov ? o.hand | 0 : 0;
     u.ea = 0;
     u.emHit = 0;
     u.ox = 0; u.oz = 0; u.oy = 0;
@@ -29763,7 +29823,7 @@
     const src = u.src && !u.src.removed ? u.src : null, ent = u.src ? src : pEnt(), on = u.em === 1 && !!ent;
     if (on) {
       if (src) W.muzzleWorld(src, _em);
-      else emitWorld(ent, _em);
+      else emitWorld(ent, _em, u.hand);
       u.ox = _em.x - p.x; u.oy = _em.y - p.y; u.oz = _em.z - p.z;
       if (u.mz) { u.mz.x = _em.x; u.mz.y = _em.y; u.mz.z = _em.z; }
     } else {
@@ -32196,6 +32256,77 @@
     pfPart('casing', gCyl(0.014, 0.014, 0.048, 6), pfSolid, 64, 0);
     pfPart('ringF', geo('fxRingThin', () => new T.TorusGeometry(1, 0.035, 3, 40)), add(null, T.DoubleSide), 24, 4);
   }
+  // 枪械超载（炉匠角色技）的角色特效。game.js 开 / 关时调 W.overload；画在 drawOverload（rangedPfDraw 里）
+  const OV = { on: false, type: null, born: -9, hex: 0x5ab0ff, acc: 0 };
+  W.overload = function (on, a) {
+    const P = G.player, lo = qualId === 'low';
+    OV.on = !!on;
+    if (on) {
+      OV.type = a;
+      OV.born = wtime;
+      if (PF.vShape) {
+        b2Ring(P.x, P.z, 1.7, 0xff9a40, 0x5a2410, 0.3);
+        b2Ring(P.x, P.z, 1.15, 0x6ab8ff, 0x14304e, 0.35);
+        vsBrush(VSH.bar, 4, 2, 0xb8e4ff, 0x3a8cf0, 0.5, 0.35, 0.6);
+        for (let k = 0; k < (lo ? 3 : 6); k++) zig(P.x, 1.1, P.z, (k / 6) * TAU + vr(-0.3, 0.3), vr(-0.4, 0.1), 2, 0.45, 0.1);
+      } else W.ring(P.x, P.z, 1.7, 0xff9a40, 0.3);
+      W.shake(0.2);
+    } else if (a !== 'off') {
+      // 泄压：背后几团灰白的汽
+      for (let i = 0; i < (lo ? 4 : 8); i++) spawnS(P.x + rand(-0.25, 0.25), rand(1.1, 1.6), P.z + rand(-0.25, 0.25), rand(-0.8, 0.8), rand(0.8, 1.8), rand(-0.8, 0.8), rand(0.5, 0.9), rand(0.3, 0.5), 0.42, 0.42, 0.45, 0.35);
+      smokeLive = 1.2;
+    }
+  };
+  // 每帧：脚下一圈细环 + 12 个刻度一格一格熄灭（剩余时间），枪管发蓝白的热光，枪身上跳短电弧，背上两道热气口喷短火舌
+  function drawOverload(ent, dt) {
+    const P = G.player, O = P && P.overload;
+    if (!O || !ent) return;
+    const lo = qualId === 'low', kl = lo ? 0.85 : 1, x = P.x, z = P.z, f = O.t / O.dur, age = wtime - OV.born, pop = Math.min(1, age / 0.2);
+    if (PF.vShape) {
+      tuPose(x, 0.06, z, -HALF_PI, 0, 0, 0.95 * pop, 0.95 * pop, 1);
+      vsNow(VSH.ring, 0.75 * kl, 0.3 * kl, 0.06 * kl, 0.2, 0.2, 0.8);
+      const n = 12;
+      for (let i = 0; i < n; i++) {
+        if (i / n >= f) continue;
+        const a = -(i / n) * TAU + Math.PI, r = 1.14 * pop;
+        tuPose(x + Math.sin(a) * r, 0.1, z + Math.cos(a) * r, HALF_PI, a, 0, 0.1, 0.22, 0.1);
+        vsNow(VSH.crystal, 0.16 * kl, 0.55 * kl, 1.0 * kl, 0.6, 0.1, 0);
+      }
+    }
+    const barrel = (sock) => {
+      W.entSocket(ent, sock, _rs);
+      weaponFwd(ent, _rf);
+      const L = OV.type === 'revolver' ? 0.32 : 0.62, pu = 0.85 + 0.15 * Math.sin(wtime * 23);
+      mSeg(_rs.x - _rf.x * L, _rs.y, _rs.z - _rf.z * L, _rs.x, _rs.y, _rs.z, 0.2);
+      pfPut('beam', 0.3 * pu * kl, 0.75 * pu * kl, 1.35 * pu * kl);
+      mBill(_rs.x, _rs.y, _rs.z, 0.36 * pu);
+      pfPut('glow', 0.3 * kl, 0.65 * kl, 1.1 * kl);
+      if (PF.vShape && hash2(Math.floor(wtime * 12), sock.length) > 0.35) {
+        const h = hash2(Math.floor(wtime * 12), 7 + sock.length) - 0.5;
+        ovArc(_rs.x - _rf.x * L * 1.2, _rs.y + 0.12, _rs.z - _rf.z * L * 1.2, _rs.x + _rf.z * h * 0.5, _rs.y + 0.15 + h * 0.3, _rs.z - _rf.x * h * 0.5, 3, 0.12, 0.04, 5 + sock.length);
+      }
+    };
+    barrel('weapon');
+    if (ent.dual && ent.sock.weaponL) barrel('weaponL');
+    // 背上的热气口：两条往后上方的短火舌，根蓝尖橙。炉匠的模型有管口挂点（vent0 / vent1，gunner-hero），没有时按背后的位置估
+    const fx = Math.sin(P.face || 0), fz = Math.cos(P.face || 0);
+    for (const sd of [1, -1]) {
+      let bx = x - fx * 0.3 + fz * 0.17 * sd, bz = z - fz * 0.3 - fx * 0.17 * sd, y = 1.45;
+      const vn = sd > 0 ? 'vent0' : 'vent1';
+      if (ent.rig.sockets[vn]) { W.entSocket(ent, vn, _rs2); bx = _rs2.x; y = _rs2.y; bz = _rs2.z; }
+      const fl = 0.8 + 0.25 * Math.sin(wtime * 29 + sd * 2);
+      mStretch(bx - fx * 0.16, y + 0.2, bz - fz * 0.16, fx * 0.6, -0.8, fz * 0.6, 0.17, 0.55 * fl);
+      pfPut('flameN', 1.0 * kl, 0.42 * kl, 0.07 * kl);
+      mStretch(bx - fx * 0.07, y + 0.07, bz - fz * 0.07, fx * 0.6, -0.8, fz * 0.6, 0.13, 0.3 * fl);
+      pfPut('flame', 0.15 * kl, 0.5 * kl, 1.1 * kl);
+    }
+    OV.acc += dt * (lo ? 8 : 18);
+    while (OV.acc >= 1) {
+      OV.acc -= 1;
+      const a = rand(0, TAU), blue = vrnd() < 0.5;
+      spawnP(x + Math.sin(a) * 0.35, rand(0.8, 1.6), z + Math.cos(a) * 0.35, Math.sin(a) * rand(0.3, 1), rand(0.8, 2.2), Math.cos(a) * rand(0.3, 1), rand(0.25, 0.5), rand(0.05, 0.09), blue ? 0.35 : 1, blue ? 0.75 : 0.55, blue ? 1 : 0.15, 1, 1);
+    }
+  }
   const pEnt = () => {
     const e = G.player && G.player.ent;
     return e && !e.removed && !e.dying ? e : null;
@@ -32264,10 +32395,10 @@
     if (!ent || u.hostile) return;
     // 枪口焰 / 弹壳 / 撒放的闪光在出手这一刻放（取随机数的次数和时机不能变，见 fx-random-neutral）：
     // 这时角色还是上一帧的姿势，先按它估一个出手点（加上玩家这一帧已经走开的那一段），第一次画到这颗弹丸时再挪到准确的出手点（pfDraw）
-    emitEst(ent, _rs);
+    emitEst(ent, _rs, u.hand);
     if (kind === 'bullet' || kind === 'slug') {
       const big = kind === 'slug';
-      muzzleAdd(_rs.x, _rs.y, _rs.z, u.dx, u.dz, big ? 1.35 : 0.9, u.tinted ? u.thex : big ? 0xff9a40 : 0xffc060); // 带元素（装填 / 注入）的弹：枪口焰也是那种颜色
+      muzzleAdd(_rs.x, _rs.y, _rs.z, u.dx, u.dz, big ? 1.35 : 0.9, u.ov ? OV.hex : u.tinted ? u.thex : big ? 0xff9a40 : 0xffc060); // 带元素（装填 / 注入）的弹：枪口焰也是那种颜色
       u.mz = RF.muz[RF.muz.length - 1];
       if (!big || vrnd() < 0.5) shellAdd(ent, u.dx, u.dz, big);
     } else if (kind === 'arrow' || kind === 'emberarrow') {
@@ -32277,35 +32408,36 @@
     }
   }
   // 地上一片燃烧的余烬（noDecal：不垫焦痕贴花——刻式「跳焰 / 犁焰 / 焰田」一次铺好几片，每片贴花各占一次 draw call，只留实例化的火）
-  W.emberGround = function (x, z, r, dur, big, noDecal) {
+  // blue：枪械超载的蓝火
+  W.emberGround = function (x, z, r, dur, big, noDecal, blue) {
     RF.groundAt = wtime;
     if (RF.fires.length >= 28) RF.fires.shift();
     r = Math.max(0.4, r || 1);
     dur = dur || 3;
-    RF.fires.push({ x, z, r, t: 0, dur, seed: rand(0, 100), acc: 0, big: !!big });
+    RF.fires.push({ x, z, r, t: 0, dur, seed: rand(0, 100), acc: 0, big: !!big, blue: !!blue });
     if (!noDecal) W.decal(1, x, z, r * 1.05, rand(0, TAU), 0x2a1408, dur + 1.2);
   };
   // 焚天炎爆：脚下炸开一圈火浪，往外推开的火团 + 地上留一大片火
-  W.fireNova = function (x, z, R) {
+  W.fireNova = function (x, z, R, blue) {
     RF.novaSet = wtime;
     R = R || 5.5;
-    W.ring(x, z, R, 0xff7a2c, 0.5);
-    W.ring(x, z, R * 0.6, 0xffd08a, 0.35);
+    W.ring(x, z, R, blue ? 0x2f7ae8 : 0xff7a2c, 0.5);
+    W.ring(x, z, R * 0.6, blue ? 0x7ac0ff : 0xffd08a, 0.35);
     W.decal(1, x, z, R * 0.9, rand(0, TAU), 0x2a1408, 5);
     const n = 48;
     for (let i = 0; i < n; i++) {
       const a = (i / n) * TAU + rand(-0.05, 0.05), v = R / 0.5 * rand(0.85, 1.05);
-      puffAdd(x + Math.sin(a) * 0.5, 0.45, z + Math.cos(a) * 0.5, Math.sin(a) * v, rand(0.2, 1.0), Math.cos(a) * v, rand(0.42, 0.55), rand(0.32, 0.5), 1);
+      puffAdd(x + Math.sin(a) * 0.5, 0.45, z + Math.cos(a) * 0.5, Math.sin(a) * v, rand(0.2, 1.0), Math.cos(a) * v, rand(0.42, 0.55), rand(0.32, 0.5) * (blue ? 1.35 : 1), 1, false, blue);
     }
     for (let i = 0; i < 40; i++) {
-      const a = rand(0, TAU), v = rand(3, 9);
-      spawnP(x, 0.6, z, Math.sin(a) * v, rand(2, 7), Math.cos(a) * v, rand(0.5, 1.0), rand(0.12, 0.22), 1, rand(0.4, 0.75), 0.12, 6, 1.2);
+      const a = rand(0, TAU), v = rand(3, 9), g = rand(0.4, 0.75);
+      spawnP(x, 0.6, z, Math.sin(a) * v, rand(2, 7), Math.cos(a) * v, rand(0.5, 1.0), rand(0.12, 0.22), blue ? 0.2 : 1, g, blue ? 1 : 0.12, 6, 1.2);
     }
-    flare(x, 1, z, 0xff8a3c, 3.2, 0.2);
-    flashLight(x, 2.4, z, 0xff7a2c, 3);
+    flare(x, 1, z, blue ? 0x3a8cf0 : 0xff8a3c, blue ? 2.6 : 3.2, 0.2);
+    flashLight(x, 2.4, z, blue ? 0x3a8cff : 0xff7a2c, 3);
     W.shake(0.45);
     // 留在地上的火海（game.js 自己放了就不重复）
-    RF.groundAuto = { x, z, R, at: wtime + 0.08 };
+    RF.groundAuto = { x, z, R, at: wtime + 0.08, blue: !!blue };
   };
   // opt.charge（0..1）：蓄力中，只画一道细的瞄准线和枪口越聚越亮的光团；opt.w：射线粗细倍数（放出那一下粗，随后收细）
   W.laser = function (x, z, dx, dz, len, opt) {
@@ -32330,13 +32462,51 @@
   const TUR = [];
   W.turret = function (x, z, ang, dur, o) {
     o = o || {};
-    const h = { x, z, ang, dur, t: dur, len: 0, on: false, y: o.y || 0.95, side: o.side || 1, born: wtime, k: 0, rel: -9, scorch: 0, half: o.half || 0.6, tx: null, tz: null, vl: 0, kA: 1 };
+    const h = { x, z, ang, dur, t: dur, len: 0, on: false, y: o.y || 0.95, side: o.side || 1, born: wtime, k: 0, rel: -9, scorch: 0, half: o.half || 0.6, tx: null, tz: null, vl: 0, kA: 1, big: !!o.big };
     TUR.push(h);
+    if (h.big) bigTurretLand(h);
+    else {
     // 落地：脚下一圈细环（玩家色调的余烬橙）+ 几块碎石弹起
     if (PF.vShape) b2Ring(x, z, 0.9, 0xff9a40, 0x5a2410, 0.25);
     else W.ring(x, z, 0.9, 0xffb36a, 0.25);
     W.burst(x, 0.3, z, 0x8a6a50, qualId === 'low' ? 4 : 7, 1.6, 0.35);
+    }
     return h;
+  };
+  // 超载的巨型炮台（gunner-ult）：砸下来的一记——两圈细环、一圈尘土、四根往外劈的电折线、镜头轻震
+  function bigTurretLand(h) {
+    const lo = qualId === 'low';
+    if (PF.vShape) {
+      b2Ring(h.x, h.z, 1.6, 0xff9a40, 0x5a2410, 0.3);
+      b2Ring(h.x, h.z, 2.3, 0x6ab8ff, 0x14304e, 0.4);
+      vsBrush(VSH.bar, 4, 2, 0xb8e4ff, 0x3a8cf0, 0.5, 0.35, 0.6);
+      for (let k = 0; k < (lo ? 3 : 5); k++) zig(h.x, 0.5, h.z, (k / 5) * TAU + vr(-0.3, 0.3), -0.15, 3, 0.7, 0.12);
+    } else W.ring(h.x, h.z, 2.3, 0x6ab8ff, 0.3);
+    W.burst(h.x, 0.3, h.z, 0x8a6a50, lo ? 8 : 16, 3, 0.5);
+    W.shake(0.3);
+  }
+  // 超载机炮子弹的跳电：两个敌人之间一道很短命的细电折线（形状批，不占电弧的对象池；同一帧太多时只画前几道）
+  let zapFr = -1, zapN = 0;
+  W.overloadZap = function (x0, z0, x1, z1, i) {
+    const lo = qualId === 'low';
+    if (zapFr !== wtime) { zapFr = wtime; zapN = 0; }
+    if (!PF.vShape || zapN++ >= (lo ? 2 : 4)) return;
+    const dx = x1 - x0, dz = z1 - z0, l = Math.hypot(dx, dz) || 1, n = lo ? 2 : 3;
+    vsBrush(VSH.bar, 4, 2, 0xb8e4ff, 0x3a8cf0, 0.5, 0.3, 0.6);
+    let px = x0, py = 1.15, pz = z0;
+    for (let k = 1; k <= n; k++) {
+      const f = k / n, o = k === n ? 0 : vr(-0.28, 0.28), y = k === n ? 1.1 : 1.15 + vr(-0.2, 0.3), x = x0 + dx * f - (dz / l) * o, z = z0 + dz * f + (dx / l) * o;
+      vsEmit(px, py, pz, x - px, y - py, z - pz, 0.11, 0.08);
+      px = x; py = y; pz = z;
+    }
+  };
+  // 巨型炮台的跳电：射线打中的敌人到旁边的敌人（game.js 每一跳调一次）
+  W.turretArc = function (x0, z0, x1, z1) {
+    W.bolt([{ x: x0, z: z0 }, { x: x1, z: z1 }], 0x5aa8ff, true);
+    if (PF.vShape) {
+      vsBrush(VSH.bar, 4, 2, 0xb8e4ff, 0x3a8cf0, 0.5, 0.35, 0.6);
+      zig(x1, 1.2, z1, vr(0, TAU), -0.3, 2, 0.4, 0.09);
+    }
   };
   W.turretOff = function (h) {
     const i = TUR.indexOf(h);
@@ -32437,9 +32607,9 @@
     laser: RF.laser.ext >= wtime || clipNm(pEnt()) === 'r_gatling', buff: RF.buff.type, spin: (pEnt() && pEnt().gunSpin) || 0,
   });
   // ghost：喷枪的旧火团，不画，只按原来的节奏飞完、熄灭时冒烟（火柱尾巴上的暗烟），火柱另画（flame-jet）
-  function puffAdd(x, y, z, vx, vy, vz, life, s, wave, ghost) {
+  function puffAdd(x, y, z, vx, vy, vz, life, s, wave, ghost, blue) {
     if (RF.puffs.length >= 220) RF.puffs.shift();
-    RF.puffs.push({ x, y, z, vx, vy, vz, t: 0, life, s, ph: rand(0, TAU), wave: wave || 0, ghost: !!ghost });
+    RF.puffs.push({ x, y, z, vx, vy, vz, t: 0, life, s, ph: rand(0, TAU), wave: wave || 0, ghost: !!ghost, blue: !!blue });
   }
   // 动作开始播放的那一刻（W.play 包了一层）：记下开火时刻，弓的 R 自动开光环、喷枪的 R 记下出手帧
   function rangedOnPlay(ent, name, opts) {
@@ -32458,8 +32628,10 @@
   }
   {
     const play0 = W.play;
+    const DUAL_CLIP = { fire_revolver: ['fire_revolverD0', 'fire_revolverD1'], r_revolver: ['r_revolverD', 'r_revolverD'], w_revolver: ['r_revolverD', 'r_revolverD'] };
     W.play = function (ent, name, opts) {
-      const ok = play0(ent, name, opts);
+      const dn = ent && ent.kind === 'player' && DUAL_CLIP[name] && dualOn(ent) ? DUAL_CLIP[name][(G.player.gun.hand | 0) & 1] : name; // 双持时换成双持的动作（只换画面）
+      const ok = play0(ent, dn, dn === name || name.indexOf('fire_') === 0 ? opts : Object.assign({}, opts, { dur: 0.62 }));
       if (ok && ent && ent.kind === 'player' && typeof name === 'string' && ent === pEnt()) rangedOnPlay(ent, name, opts);
       return ok;
     };
@@ -32472,6 +32644,7 @@
     RF.buff.type = null;
     RF.laser.ext = -1;
     RF.groundAuto = 0;
+    OV.on = false;
   }
   // 机炮的转膛（开火时 0.5 秒左右转起来）、左轮每发转一格
   function gunSpinPost(ent, o, sdt) {
@@ -32479,7 +32652,7 @@
     if (g !== G_GAT && g !== G_REV) return;
     const J = ent.rig.J, nm = clipNm(ent);
     if (g === G_GAT) {
-      const want = nm === 'fire_gatling' ? 32 : nm === 'r_gatling' ? 44 : 0, v = ent.gunSpin || 0;
+      const want = nm === 'fire_gatling' ? (G.player.overload ? 52 : 32) : nm === 'r_gatling' ? 44 : 0, v = ent.gunSpin || 0;
       ent.gunSpin = v + (want - v) * Math.min(1, sdt * (want > v ? 2.4 : 1.2));
       if (ent.gunSpin < 0.05 && !want) ent.gunSpin = 0;
       ent.gunAng = ((ent.gunAng || 0) + ent.gunSpin * sdt) % TAU;
@@ -32497,7 +32670,37 @@
     _rs.x = x; _rs.y = y; _rs.z = z;
     return _rs;
   }
+  // 枪械超载的子弹：冰蓝的曳光 + 很细的白芯，身上缠一小截跳动的电折线（形状批，不加 draw）。折线的形状按帧号取哈希，不取随机数
+  function ovBullet(u, x, y, z, L, w) {
+    const k = qualId === 'low' ? 0.8 : 1;
+    mStretch(x - u.dx * L * 0.5, y, z - u.dz * L * 0.5, u.dx, 0, u.dz, w, L);
+    pfPut('beam', 0.35 * k, 0.95 * k, 1.9 * k);
+    mPose(x, y, z, _pqI, 0.035, 0.035, 0.035);
+    pfPut('core', 0.9, 1.15, 1.3);
+    mBill(x, y, z, 0.5);
+    pfPut('glow', 0.16 * k, 0.42 * k, 0.95 * k);
+    if (PF.vShape) ovArc(x, y, z, x - u.dx * L, y, z - u.dz * L, qualId === 'low' ? 2 : 3, 0.16, 0.035, u.ph * 13);
+  }
+  // 一根跳动的电折线（每秒换 24 次形状）：从 a 到 b，n 段，横向偏 amp，粗 w。只能在 pfBegin / pfEnd 之间调
+  function ovArc(x0, y0, z0, x1, y1, z1, n, amp, w, seed) {
+    const fr = Math.floor(wtime * 24), k = qualId === 'low' ? 0.8 : 1;
+    let px = x0, py = y0, pz = z0;
+    const dx = x1 - x0, dz = z1 - z0, l = Math.hypot(dx, dz) || 1;
+    for (let i = 1; i <= n; i++) {
+      const f = i / n, o = i === n ? 0 : (hash2(fr + i * 7, Math.floor(seed) + 3) - 0.5) * 2 * amp, v = i === n ? 0 : (hash2(fr + i * 11, Math.floor(seed) + 9) - 0.5) * 2 * amp;
+      const x = x0 + dx * f - (dz / l) * o, y = y0 + (y1 - y0) * f + v, z = z0 + dz * f + (dx / l) * o;
+      ovBar(px, py, pz, x, y, z, w);
+      vsNow(VSH.bar, 0.22 * k, 0.62 * k, 1.0 * k, 0.75, 0, 0);
+      px = x; py = y; pz = z;
+    }
+  }
+  // 形状批的长条（本地 +y 是长轴）摆在两点之间，正对镜头
+  function ovBar(x0, y0, z0, x1, y1, z1, w) {
+    const dx = x1 - x0, dy = y1 - y0, dz = z1 - z0, l = Math.max(1e-4, Math.hypot(dx, dy, dz));
+    mBeam(x0, y0, z0, dx / l, dy / l, dz / l, w, l); // 长条件从 y = 0 长到 y = 1：放在起点
+  }
   PF_DRAW.bullet = function (u, x, y, z, dt) {
+    if (u.ov) return ovBullet(u, x, y, z, 1.25, 0.1);
     const p = rOff(u, x, y, z), L = 0.95;
     mStretch(p.x - u.dx * L * 0.5, p.y, p.z - u.dz * L * 0.5, u.dx, 0, u.dz, 0.075, L);
     pfPut('beam', 1.7, 1.2, 0.55);
@@ -32507,6 +32710,7 @@
     pfPut('glow', 0.9, 0.55, 0.18);
   };
   PF_DRAW.slug = function (u, x, y, z, dt) {
+    if (u.ov) return ovBullet(u, x, y, z, 1.7, 0.14);
     const p = rOff(u, x, y, z), L = 1.4;
     mStretch(p.x - u.dx * L * 0.5, p.y, p.z - u.dz * L * 0.5, u.dx, 0, u.dz, 0.13, L);
     pfPut('beam', 1.9, 0.95, 0.35);
@@ -32594,6 +32798,23 @@
     mBill(p.x, p.y, p.z, s * 2.4);
     pfPut('glow', 0.6, 0.22, 0.04);
   };
+  // 超载子弹命中：几粒冰蓝火花 + 一两根短电折线；同一处连着挨的只给一半（不在怪身上糊成一团白）
+  let ovHitAt = -9;
+  function ovHit(u, x, y, z, big, how) {
+    const lo = qualId === 'low', calm = wtime - ovHitAt < 0.07;
+    ovHitAt = wtime;
+    for (let i = 0; i < (big ? 6 : 3); i++) {
+      const a = Math.atan2(-u.dx, -u.dz) + rand(-1.1, 1.1), v = rand(3, 7);
+      spawnP(x, y, z, Math.sin(a) * v, rand(0.5, 3.5), Math.cos(a) * v, rand(0.08, 0.2), rand(0.06, 0.1), 0.35, 0.75, 1, 9, 3);
+    }
+    if (PF.vShape) {
+      vsBrush(VSH.bar, 4, 2, 0xb8e4ff, 0x3a8cf0, 0.5, 0.35, 0.6);
+      for (let k = 0, m = calm || lo ? 1 : 2; k < m; k++) zig(x, y + 0.1, z, vr(0, TAU), vr(-0.4, 0.2), 2, big ? vr(0.35, 0.5) : vr(0.25, 0.4), 0.08);
+    }
+    if (!calm) flare(x, y, z, 0x3a8cf0, big ? 0.8 : 0.4, 0.06);
+    if (how === 'wall') W.decal(0, x - u.dx * 0.2, z - u.dz * 0.2, 0.35, Math.atan2(u.dx, u.dz), 0x6ab0ff, 0.3, 0.08);
+    return true;
+  }
   {
     const impact0 = W.projImpact;
     W.projImpact = function (mesh, x, z, how, R) {
@@ -32603,6 +32824,7 @@
       const y = 1.1;
       if (vk === 'bullet' || vk === 'slug') {
         const big = vk === 'slug';
+        if (u.ov) return ovHit(u, x, y, z, big, how);
         for (let i = 0; i < (big ? 9 : 4); i++) {
           const a = Math.atan2(-u.dx, -u.dz) + rand(-1.1, 1.1), v = rand(3, 7);
           spawnP(x, y, z, Math.sin(a) * v, rand(0.5, 3.5), Math.cos(a) * v, rand(0.08, 0.2), rand(0.06, 0.11), 1, 0.8, 0.4, 9, 3);
@@ -32682,6 +32904,7 @@
   // ----- 每帧：自动驱动 + 画出来（在 updateProjFx 的 pfBegin / pfEnd 之间） -----
   function flameRange() {
     const s = G.SKILLS && G.SKILLS.basic_flamer;
+    if (G.player && G.player.overload) return G.ULT.forge.gun.flamer.range; // 枪械超载：喷得更远
     return (s && (s.range || s.r || s.len)) || 4.6;
   }
   // ----- 喷枪的火柱（flame-jet）-----
@@ -32696,6 +32919,7 @@
   const jP = new Float32Array(JN * 3), jV = new Float32Array(JN * 3), jO = new Float32Array(JN * 4); // 位置 / 速度 / 出生点 xz + 喷射方向 xz
   const jA = new Float32Array(JN), jL = new Float32Array(JN), jH = new Float32Array(JN), jWl = new Float32Array(JN);
   const jS = new Uint8Array(JN); // 0 空、1 火、2 碰了墙的火、3 烟
+  const jB = new Uint8Array(JN); // 1 = 枪械超载的蓝火（按片记，超载结束时空中的火不变色）
   const JET = { acc: 0, n: 0, live: 0 };
   const _jc = [0, 0, 0];
   const jfr = (x) => x - Math.floor(x);
@@ -32705,14 +32929,16 @@
   };
   const JC0 = [1.0, 0.5, 0.12], JC1 = [0.92, 0.32, 0.05], JC2 = [0.62, 0.12, 0.025], JC3 = [0.16, 0.035, 0.015];
   // 火身的颜色（线性）：寿命进度 f 处
-  function jetCol(f) {
+  const JB0 = [0.16, 0.56, 1.05], JB1 = [0.07, 0.36, 0.98], JB2 = [0.04, 0.15, 0.68], JB3 = [0.02, 0.04, 0.2];
+  function jetCol(f, blue) {
+    if (blue) return f < 0.25 ? jmix(JB0, JB1, f / 0.25, _jc) : f < 0.6 ? jmix(JB1, JB2, (f - 0.25) / 0.35, _jc) : jmix(JB2, JB3, Math.min(1, (f - 0.6) / 0.4), _jc);
     if (f < 0.25) return jmix(JC0, JC1, f / 0.25, _jc);
     if (f < 0.6) return jmix(JC1, JC2, (f - 0.25) / 0.35, _jc);
     return jmix(JC2, JC3, Math.min(1, (f - 0.6) / 0.4), _jc);
   }
   // 这一帧该出生的片：(nx, ny, nz) 喷嘴，(dx, dz) 喷射方向（单位、水平），rng 射程
   function jetEmit(nx, ny, nz, dx, dz, rng, dt) {
-    const low = qualId === 'low', rate = low ? 45 : 90;
+    const low = qualId === 'low', ov = !!(G.player && G.player.overload), rate = (low ? 45 : 90) * (ov ? 1.35 : 1); // 蓝火喷得更远，片数跟着多一些才连得上
     // 卡顿一大帧（切回标签页等）也只补几片，不一口气喷出一大团
     JET.acc = Math.min(JET.acc + dt * rate, low ? 3 : 6);
     if (JET.acc < 1) return;
@@ -32729,7 +32955,7 @@
       const sa = (h - 0.5) * 0.28, c = Math.cos(sa), s = Math.sin(sa), ex = dx * c + dz * s, ez = -dx * s + dz * c;
       const life = 0.52 + 0.14 * h2, v0 = ((rng * JK) / (1 - Math.exp(-JK * life))) * (0.9 + 0.15 * h3), vy = -1.6 * (0.75 + 0.5 * h2);
       const dk = Math.exp(-JK * tau), dd = (v0 * (1 - dk)) / JK;
-      jS[i] = 1; jA[i] = tau; jL[i] = life; jH[i] = h; jWl[i] = wl;
+      jS[i] = 1; jB[i] = ov ? 1 : 0; jA[i] = tau; jL[i] = life; jH[i] = h; jWl[i] = wl;
       jO[i * 4] = nx; jO[i * 4 + 1] = nz; jO[i * 4 + 2] = dx; jO[i * 4 + 3] = dz;
       jP[j] = nx + ex * dd; jP[j + 1] = ny + vy * tau + 0.5 * JG * tau * tau; jP[j + 2] = nz + ez * dd;
       jV[j] = ex * v0 * dk; jV[j + 1] = vy + JG * tau; jV[j + 2] = ez * v0 * dk;
@@ -32787,7 +33013,8 @@
         if (hh < 0.3) continue;
         const lat = (h2 - 0.5) * r * 1.4, s = 0.28 + 0.16 * hh, fl = 0.85 + 0.25 * Math.sin(wtime * 31 + q * 3.1 + k);
         mStretch(e.x - ux * r * 0.75 - uz * lat, 0.25 + h2 * hgt * 0.5, e.z - uz * r * 0.75 + ux * lat, 0, -1, 0, s * 0.6, s * 1.35 * fl);
-        pfPut('flameN', 1.0, 0.42, 0.07);
+        if (G.player.overload) pfPut('flameN', 0.1, 0.45, 1.0);
+        else pfPut('flameN', 1.0, 0.42, 0.07);
       }
     }
   }
@@ -32816,18 +33043,19 @@
       if (f < 0.2) {
         const k = 1 - f / 0.2, ws = 0.12 + 0.6 * f;
         mStretch(x, y, z, vx, vy, vz, ws, ws * (1 + sp * 0.1));
-        if (t < 0.06) pfPut('flame', 1.1 * k, 0.85 * k, 0.5 * k);
+        if (jB[i]) pfPut('flame', (t < 0.06 ? 0.6 : 0.12) * k, (t < 0.06 ? 0.9 : 0.5) * k, 1.1 * k);
+        else if (t < 0.06) pfPut('flame', 1.1 * k, 0.85 * k, 0.5 * k);
         else pfPut('flame', 1.0 * k, 0.5 * k, 0.1 * k);
       }
       // 火芯：实色的橙色火舌顺着速度拉长、尾巴拖回喷嘴方向，一片接一片连成一股
       if (f > 0.04 && f < 0.55) {
-        const k = f < 0.1 ? (f - 0.04) / 0.06 : f > 0.4 ? (0.55 - f) / 0.15 : 1, c = jetCol(f * 0.8);
+        const k = f < 0.1 ? (f - 0.04) / 0.06 : f > 0.4 ? (0.55 - f) / 0.15 : 1, c = jetCol(f * 0.8, jB[i]);
         mStretch(x, y, z, vx, vy, vz, w * 0.5 * k, w * (1.1 + sp * 0.05));
         pfPut('flameN', c[0] * 1.05, c[1] * 1.1, c[2]);
       }
       // 火身：卡通火团序列帧（普通混合、三档色带），各自翻滚
       if (f > 0.03) {
-        const c = jetCol(f), a = Math.min(1, (f - 0.03) / 0.07);
+        const c = jetCol(f, jB[i]), a = Math.min(1, (f - 0.03) / 0.07);
         _pq.copy(camQ).multiply(_pq2.setFromAxisAngle(Z_AXIS, h * TAU + t * (jfr(h * 5.7) - 0.5) * 5));
         mPose(x, y, z, _pq, w, w, w);
         pfFx(0.22 + 0.7 * f, h, a * (f > 0.85 ? 1 - (f - 0.85) / 0.2 : 1), 1); // 序列帧最后一段自己会淡掉（进度 > 0.75），尾巴碎开、熄成烟
@@ -32841,13 +33069,15 @@
         tx /= tl; ty /= tl; tz /= tl;
         const k = f < 0.38 ? (f - 0.3) / 0.08 : f > 0.7 ? (0.8 - f) / 0.1 : 1;
         mStretch(x + px * sd * w * 0.35, y + w * 0.12, z + pz * sd * w * 0.35, -tx, -ty, -tz, w * 0.3 * k, w * 0.6 * fl * k);
-        pfPut('flameN', 1.0 - 0.15 * u, 0.45 - 0.2 * u, 0.08 - 0.03 * u);
+        if (jB[i]) pfPut('flameN', 0.12, 0.55 - 0.2 * u, 1.05 - 0.15 * u);
+        else pfPut('flameN', 1.0 - 0.15 * u, 0.45 - 0.2 * u, 0.08 - 0.03 * u);
       }
       // 火身最低的地方贴地舔几条小火舌
       if (f > 0.5 && f < 0.9 && y < 0.9 && jfr(h * 17.9) < 0.3) {
         const k = Math.sin(((f - 0.5) / 0.4) * Math.PI), s = (0.32 + 0.2 * jfr(h * 19.1)) * k, fl = 0.8 + 0.3 * Math.sin(wtime * 27 + h * 60);
         mStretch(x + px * (jfr(h * 23.3) - 0.5) * w, 0.04, z + pz * (jfr(h * 23.3) - 0.5) * w, 0, -1, 0, s * 0.7, s * 1.4 * fl);
-        pfPut('flameN', 0.95, 0.36, 0.06);
+        if (jB[i]) pfPut('flameN', 0.08, 0.4, 0.95);
+        else pfPut('flameN', 0.95, 0.36, 0.06);
       }
     }
   }
@@ -32878,7 +33108,7 @@
       jx /= jl; jz /= jl;
       RF.jet.x = jx; RF.jet.z = jz;
       jetEmit(_rs.x + jx * 0.05, _rs.y, _rs.z + jz * 0.05, jx, jz, rng, dt);
-      flashLight(_rs.x + _rf.x * 1.5, 1.6, _rs.z + _rf.z * 1.5, 0xff8a3c, 1.4);
+      flashLight(_rs.x + _rf.x * 1.5, 1.6, _rs.z + _rf.z * 1.5, P.overload ? 0x3a8cff : 0xff8a3c, 1.4);
       // 地上的余烬：game.js 自己没放的话，隔一会儿在火焰尽头落一小片
       if (wtime - RF.groundAt > 1.2) {
         RF.groundAuto = RF.groundAuto || 0;
@@ -32894,16 +33124,19 @@
       // 喷嘴口一小团近白的亮芯（0.4 米以内）+ 扇面里的敌人身上舔的小火舌
       W.entSocket(ent, 'weapon', _rs);
       mBill(_rs.x, _rs.y, _rs.z, 0.34 + 0.06 * Math.sin(wtime * 37));
-      pfPut('glow', 1.2, 0.9, 0.55);
+      if (P.overload) pfPut('glow', 0.55, 0.9, 1.25);
+      else pfPut('glow', 1.2, 0.9, 0.55);
       if (qualId === 'low') {
         // 低画质：每秒片数减半，游戏镜头里火柱头 1.5 米只剩几根细线，看着和枪口断开（skill-5a）。
         // 从喷嘴往前补一根实色的橙色火芯 + 一道细的加色火线（还是 flameN / flame 两个零件，不加 draw；不偏白），和火身接上
         const jx = RF.jet.x, jz = RF.jet.z, fl = 0.9 + 0.1 * Math.sin(wtime * 41), L = 1.6;
         const ax = _rs.x + jx * L, ay = _rs.y - 0.2, az = _rs.z + jz * L;
         mStretch(ax, ay, az, jx, -0.125, jz, 0.3 * fl, L * 1.05);
-        pfPut('flameN', 1.0, 0.46, 0.09);
+        if (P.overload) pfPut('flameN', 0.12, 0.52, 1.05);
+        else pfPut('flameN', 1.0, 0.46, 0.09);
         mStretch(ax, ay + 0.02, az, jx, -0.125, jz, 0.17 * fl, L);
-        pfPut('flame', 0.95, 0.5, 0.12);
+        if (P.overload) pfPut('flame', 0.15, 0.5, 1.0);
+        else pfPut('flame', 0.95, 0.5, 0.12);
       }
       jetLicks(P.x, P.z, RF.jet.x, RF.jet.z, flameRange(), qualId === 'low');
     }
@@ -32921,7 +33154,7 @@
     if (RF.groundAuto && wtime >= RF.groundAuto.at) {
       const g = RF.groundAuto;
       RF.groundAuto = 0;
-      if (wtime - RF.groundAt > 0.3) W.emberGround(g.x, g.z, g.R * 0.75, 4.5, true);
+      if (wtime - RF.groundAt > 0.3) W.emberGround(g.x, g.z, g.R * 0.75, 4.5, true, false, g.blue);
     }
     // --- 熔光射线 ---
     const L = RF.laser, lzOn = L.ext >= wtime || (ent && nm === 'w_gatling');
@@ -32985,11 +33218,13 @@
       const r = 1, g = a < 0.25 ? 0.75 - a : 0.5 - a * 0.4, b = a < 0.2 ? 0.3 : 0.06, kk = a < 0.75 ? 1 : (1 - a) * 4;
       const vl = Math.hypot(f.vx, f.vz) || 1;
       mStretch(f.x, f.y, f.z, f.vx / vl, 0.15, f.vz / vl, s * 0.9 * fl, s * 1.5);
-      pfPut('flameN', r * kk * (1 - a * 0.4), g * kk, b * kk);
+      if (f.blue) pfPut('flameN', b * kk, g * 0.72 * kk, r * kk * (1 - a * 0.3)); // 蓝火：红蓝对调、绿压一点
+      else pfPut('flameN', r * kk * (1 - a * 0.4), g * kk, b * kk);
       if (a < 0.6) {
         const hk = f.wave ? 0.45 : 0.9;
         mStretch(f.x, f.y + 0.05, f.z, f.vx / vl, 0.2, f.vz / vl, s * 0.55, s * 0.9 * fl);
-        pfPut('flame', hk * kk, 0.66 * hk * kk, 0.28 * hk * kk);
+        if (f.blue) pfPut('flame', 0.2 * hk * kk, 0.5 * hk * kk, hk * kk);
+        else pfPut('flame', hk * kk, 0.66 * hk * kk, 0.28 * hk * kk);
       }
     }
     // --- 燃烧的地面 ---
@@ -33021,17 +33256,19 @@
     }
     // --- 弓的 R 增益光环 ---
     drawBuff(ent, dt);
+    drawOverload(ent, dt); // 枪械超载（炉匠角色技）
     // --- 热度 / 专注灌满：武器上的稀有度光一呼一吸（「R 可以放了」）；热度很高时枪口冒烟 ---
     gaugeFx(ent, dt);
   }
   // 喷枪自己落的一小片余烬（只有画面）
   function fireLite(x, z) {
     if (RF.fires.length >= 28) RF.fires.shift();
-    RF.fires.push({ x, z, r: rand(0.55, 0.85), t: 0, dur: rand(1.6, 2.4), seed: rand(0, 100), acc: 0, big: false });
+    RF.fires.push({ x, z, r: rand(0.55, 0.85), t: 0, dur: rand(1.6, 2.4), seed: rand(0, 100), acc: 0, big: false, blue: !!G.player.overload });
     W.decal(1, x, z, 0.8, rand(0, TAU), 0x2a1408, 3);
   }
   function drawFire(F, dt) {
     const fin = Math.min(1, F.t / 0.18), fout = Math.min(1, (F.dur - F.t) / 0.7), a = fin * fout;
+    const bl = F.blue, put = bl ? (k, r, g, b) => pfPut(k, b, g * 0.95 + r * 0.12, r) : pfPut; // 蓝火：红蓝对调
     const n = Math.max(3, Math.min(F.big ? 26 : 10, Math.round(F.r * F.r * 1.6)));
     // 一地发红的余烬：贴地的小光斑，一明一暗地跳（火的范围靠它连成一片，火舌只是点缀）
     const ne = Math.max(5, Math.min(F.big ? 90 : 18, Math.round(F.r * F.r * 5)));
@@ -33039,28 +33276,28 @@
       const h1 = hash2(k * 5 + 11, Math.floor(F.seed) + 7), h2 = hash2(k * 17 + 3, Math.floor(F.seed) + 1), ang = h1 * TAU, d = Math.sqrt(h2) * F.r;
       const fl = 0.55 + 0.45 * Math.sin(wtime * (3 + h2 * 5) + k * 2.1), sz = (0.35 + h1 * 0.45) * a;
       mPose(F.x + Math.sin(ang) * d, 0.06, F.z + Math.cos(ang) * d, _qFlat, sz, sz, 1);
-      pfPut('glow', 0.95 * fl * a, 0.32 * fl * a, 0.05 * fl * a);
+      put('glow', 0.95 * fl * a, 0.32 * fl * a, 0.05 * fl * a);
     }
     // 底下一层暗红的地光
     mPose(F.x, 0.07, F.z, _qFlat, F.r * 1.9, F.r * 1.9, 1);
-    pfPut('glow', 0.42 * a, 0.1 * a, 0.015 * a);
+    put('glow', 0.42 * a, 0.1 * a, 0.015 * a);
     for (let k = 0; k < n; k++) {
       const h1 = hash2(k * 7 + 1, Math.floor(F.seed)), h2 = hash2(k * 13 + 5, Math.floor(F.seed) + 3);
       const ang = h1 * TAU, d = Math.sqrt(h2) * F.r * 0.92;
       const x = F.x + Math.sin(ang) * d, z = F.z + Math.cos(ang) * d;
       const fl = 0.75 + 0.35 * Math.sin(wtime * (9 + h1 * 6) + k * 1.7), sz = (0.34 + h2 * 0.22) * a;
       mStretch(x, 0.05, z, 0, -1, 0, sz * 0.75, sz * 1.5 * fl);
-      pfPut('flameN', 0.95, 0.32 + 0.12 * h1, 0.05);
+      put('flameN', 0.95, 0.32 + 0.12 * h1, 0.05);
       if (k % 2 === 0) {
         mStretch(x, 0.08, z, 0, -1, 0, sz * 0.45, sz * 0.95 * fl);
-        pfPut('flame', 0.95 * a, 0.62 * a, 0.25 * a);
+        put('flame', 0.95 * a, 0.62 * a, 0.25 * a);
       }
     }
     F.acc += dt * F.r * 5;
     while (F.acc >= 1) {
       F.acc -= 1;
       const ang = rand(0, TAU), d = Math.sqrt(vrnd()) * F.r;
-      spawnP(F.x + Math.sin(ang) * d, 0.2, F.z + Math.cos(ang) * d, rand(-0.3, 0.3), rand(1, 2.6), rand(-0.3, 0.3), rand(0.4, 0.9), rand(0.07, 0.13), 1, rand(0.45, 0.75), 0.12, -1, 0.8);
+      spawnP(F.x + Math.sin(ang) * d, 0.2, F.z + Math.cos(ang) * d, rand(-0.3, 0.3), rand(1, 2.6), rand(-0.3, 0.3), rand(0.4, 0.9), rand(0.07, 0.13), bl ? 0.2 : 1, rand(0.45, 0.75), bl ? 1 : 0.12, -1, 0.8);
     }
   }
   const _tuQ = new T.Quaternion(), _tuE = new T.Euler(), _tuP = new T.Vector3(), _tuS = new T.Vector3(), _tuC = new T.Color();
@@ -33089,6 +33326,36 @@
     _tuAx.set(0, axis === 1 ? 1 : 0, axis === 2 ? 1 : 0).transformDirection(_pm);
     if (W.turretProbe) h.pb = { m: _pm.toArray(), tip: tip.slice(), ax: axis === 2 ? [0, 0, 1] : [0, 1, 0] };
   }
+  const TU_BIG = 1.95; // 巨型炮台是平常炮台的几倍（平常的约 1.1 米高）
+  // 脚本拼的超载件（等 AI 模型 meltray-overcharge 到了换掉）：炮管上三道铜线圈 + 后面左右两片竖着的电容翅（俯视是个 V），缝里是冰蓝的光，翅尖之间跳电
+  function drawOvercharge(h, dt, sc, sn, cs, lo, kl) {
+    const fl = 0.7 + 0.3 * Math.sin(wtime * 19), hot = h.on && h.len > 0 ? 1 : 0.45;
+    // 沿炮管的线圈：圈面朝炮管方向（环件的轴是本地 z）
+    for (let i = 0; i < 3; i++) {
+      const d = (0.42 + i * 0.27) * sc, y = _tuTip.y;
+      tuPose(h.x + sn * d, y, h.z + cs * d, 0, h.ang, 0, 0.27 * sc, 0.27 * sc, 0.3 * sc);
+      vsNow(VSH.ring, 0.62 * kl, 0.27 * kl, 0.1 * kl, 0.25, 0.35, 0.35);
+      tuPose(h.x + sn * (d + 0.07 * sc), y, h.z + cs * (d + 0.07 * sc), 0, h.ang, 0, 0.23 * sc, 0.23 * sc, 0.3 * sc);
+      vsNow(VSH.ring, 0.1 * kl, 0.42 * kl * hot, 0.95 * kl * hot, 0.5 * fl, 0, 0.7);
+    }
+    let ax = 0, ay = 0, az = 0;
+    for (const sd of [1, -1]) {
+      const a = h.ang + Math.PI + sd * 0.62, fx = h.x + Math.sin(a) * 0.5 * sc, fz = h.z + Math.cos(a) * 0.5 * sc;
+      // 三层薄板夹两道光缝
+      for (let k = 0; k < 3; k++) {
+        const o = 0.17 * k * sc, x = fx + Math.sin(a) * o, z = fz + Math.cos(a) * o, hh = (1.02 - 0.16 * k) * sc;
+        tuPose(x, 0.62 * sc, z, -0.18, a, 0, 0.3 * sc, hh, 0.09 * sc);
+        _tuC.set(0x6a5a50).convertSRGBToLinear();
+        vsNow(VSH.crystal, _tuC.r, _tuC.g, _tuC.b, 0.2, 0.45, 0);
+        if (k < 2) {
+          tuPose(x + Math.sin(a) * 0.085 * sc, 0.68 * sc, z + Math.cos(a) * 0.085 * sc, -0.18, a, 0, 0.2 * sc, hh * 0.92, 0.05 * sc);
+          vsNow(VSH.crystal, 0.08 * kl, 0.4 * kl * fl, 0.95 * kl * fl, 0.55 * hot, 0, 0);
+        }
+      }
+      const tx = fx + Math.sin(a) * 0.25 * sc, ty = 1.45 * sc, tz = fz + Math.cos(a) * 0.25 * sc;
+      if (sd === 1) { ax = tx; ay = ty; az = tz; } else if (hash2(Math.floor(wtime * 9), 5) > 0.3) ovArc(ax, ay, az, tx, ty, tz, 4, 0.2 * sc, 0.05 * sc, 41); // 两片翅尖之间的电弧
+    }
+  }
   function drawTurretAI(h, dt, sc, sn, cs, lo, kl) {
     const fire = h.on && h.len > 0, B = SP_.turretBarrel, z0 = B.z0;
     tuPose(h.x, 0, h.z, 0, h.ang, 0, sc, sc, sc);
@@ -33100,6 +33367,7 @@
     _tuC.set(0xb0561e).convertSRGBToLinear(); // 余烬色的炮管：开火时亮芯更热（射线仍是最亮的东西）
     vsNow(VSH.turretBarrel, _tuC.r * kl, _tuC.g * kl, _tuC.b * kl, fire ? 0.38 : 0.18, 0.4, 0);
     tuMuzzle(h, TU_TIP, 2); // 炮管朝本地 +z
+    if (h.big) drawOvercharge(h, dt, sc, sn, cs, lo, kl);
     return turretBeam(h, dt, sc, lo, kl);
   }
   function tuPose(x, y, z, rx, ry, rz, sx, sy, sz) {
@@ -33109,7 +33377,7 @@
   }
   function drawTurret(h, dt) {
     const lo = qualId === 'low', kl = lo ? 0.8 : 1;
-    const age = wtime - h.born, rise = Math.min(1, age / 0.2), sink = Math.min(1, Math.max(0, h.t / 0.3)), sc = rise * sink;
+    const age = wtime - h.born, rise = Math.min(1, age / 0.2), sink = Math.min(1, Math.max(0, h.t / 0.3)), sc = rise * sink * (h.big ? TU_BIG : 1);
     if (sc <= 0.01) return;
     const sn = Math.sin(h.ang), cs = Math.cos(h.ang);
     const pose = tuPose;
@@ -33138,6 +33406,7 @@
     pose(bx, by, bz, HALF_PI, h.ang, 0, 0.46 * sc, bl, 0.46 * sc);
     vsNow(VSH.crystal, _tuC.r, _tuC.g, _tuC.b, fire ? 0.32 : 0.15, 0.45, 0);
     tuMuzzle(h, TU_TIP_C, 1); // 冰晶件的尖朝本地 +y
+    if (h.big) drawOvercharge(h, dt, sc, sn, cs, lo, kl);
     if (!lo) {
       // 炮管根上一圈箍（两块小碎石）
       for (const sd of [1, -1]) {
@@ -33400,6 +33669,7 @@
     const room = Math.max(0.3, h.len - fwd), L = Math.min(room, Math.max(0.3, h.vl - fwd));
     const x0 = mx, z0 = mz, y0 = by, x1 = x0 + ddx * L, z1 = z0 + ddz * L, y1 = y0 + dy * L;
     const pulse = (1 + 0.1 * Math.sin(wtime * 47 + h.side) + 0.05 * Math.sin(wtime * 83)) * h.k * (0.6 + 0.4 * kA), kc = kl * kA;
+    if (h.big) return bigBeam(h, x0, y0, z0, ddx, dy, ddz, L, room, pulse, kc, lo, dt);
     const seg = (l, w, r, g, b) => {
       mBeam(x0 + ddx * l * 0.5, y0 + dy * l * 0.5, z0 + ddz * l * 0.5, ddx, dy, ddz, w, l);
       pfPut('beam', r, g, b);
@@ -33433,6 +33703,35 @@
     if (dt > 0 && !lo && vrnd() < dt * 14 * kA) {
       const a = rand(0, TAU), v = rand(1.5, 4);
       spawnP(x1, y1, z1, Math.sin(a) * v - ddx * 1.5, rand(1, 3), Math.cos(a) * v - ddz * 1.5, rand(0.12, 0.25), rand(0.06, 0.1), 1, 0.5, 0.12, 8, 2);
+    }
+  }
+  // 巨型炮台的射线：深蓝外层 → 冰蓝内层 → 细白芯，外面绕两根贯穿全长、每秒换 24 次形状的粗电折线，落点往外劈短电（形状批，高低画质都画）
+  function bigBeam(h, x0, y0, z0, dx, dy, dz, L, room, pulse, kc, lo, dt) {
+    const seg = (l, w, r, g, b) => {
+      mBeam(x0 + dx * l * 0.5, y0 + dy * l * 0.5, z0 + dz * l * 0.5, dx, dy, dz, w, l);
+      pfPut('beam', r, g, b);
+    };
+    seg(L, 1.15 * pulse, 0.012 * kc, 0.07 * kc, 0.24 * kc);
+    seg(Math.min(room, L + 0.4), 0.55 * pulse, 0.04 * kc, 0.2 * kc, 0.5 * kc);
+    seg(Math.min(room, L + 0.8), 0.12, 0.4 * kc, 0.62 * kc, 0.75 * kc);
+    const x1 = x0 + dx * L, y1 = y0 + dy * L, z1 = z0 + dz * L;
+    if (PF.vShape && h.kA > 0.5) {
+      const n = Math.max(3, Math.min(lo ? 6 : 9, Math.round(L / (lo ? 1.6 : 1.0))));
+      ovArc(x0, y0, z0, x1, y1, z1, n, 0.42, 0.1, 17);
+      ovArc(x0, y0, z0, x1, y1, z1, n, 0.55, 0.07, 71);
+      for (let k = 0; k < (lo ? 2 : 4); k++) {
+        const a = hash2(Math.floor(wtime * 16) + k * 5, 23 + k) * TAU, l = 0.6 + 0.6 * hash2(Math.floor(wtime * 16) + k, 31);
+        ovArc(x1, y1, z1, x1 + Math.sin(a) * l, 0.25, z1 + Math.cos(a) * l, 2, 0.15, 0.07, 90 + k * 9);
+      }
+    }
+    mBill(x0, y0, z0, 0.9 * Math.min(1.2, pulse));
+    pfPut('glow', 0.16 * kc, 0.42 * kc, 0.85 * kc);
+    mBill(x1, y1, z1, 0.95 * Math.min(1.2, pulse));
+    pfPut('glow', 0.1 * kc, 0.3 * kc, 0.7 * kc);
+    flashLight(x1, 1.8, z1, 0x3a8cff, 0.9);
+    if (dt > 0 && !lo && vrnd() < dt * 20) {
+      const a = rand(0, TAU), v = rand(2, 5);
+      spawnP(x1, y1, z1, Math.sin(a) * v, rand(1, 3), Math.cos(a) * v, rand(0.12, 0.25), rand(0.06, 0.1), 0.35, 0.75, 1, 8, 2);
     }
   }
   function drawLaser(ent, L, dt) {

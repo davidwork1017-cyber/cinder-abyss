@@ -239,6 +239,7 @@
       if (U.hops) W.play(P.ent, 'ult_hunt_rise', { dur: 0.3, contact: Math.max(0.05, U.t.lead - P.ult.t), fade: 0.05 }); // 千影：从伏低蹬起来，接第一闪
       else W.play(P.ent, 'ult_dash', { dur: 0.5, contact: Math.max(0.05, (U.t || { dash: 0.28 }).dash - P.ult.t), fade: 0.05 });
     }
+    else if (C.posed && U.over) W.stop(P.ent, 0.15); // 枪械超载：没有后续动作，直接放开姿势接着开火
     C.posed = false;
   }
 

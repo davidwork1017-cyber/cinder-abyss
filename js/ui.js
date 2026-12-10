@@ -394,18 +394,20 @@
       if (!st.on) h.num.textContent = G.TF('{lv} 级', { lv: h.ulv });
     }
     if (st.on) {
-      const q = Math.floor(G.clamp(st.v / G.ULT.max, 0, 1) * 100);
+      // 枪械超载：开着的时候圆环和数字改画剩余时间（圆环从满倒着走，数字是秒）
+      const over = st.over > 0;
+      const q = over ? 1000 + Math.ceil(st.over * 100) : Math.floor(G.clamp(st.v / G.ULT.max, 0, 1) * 100);
       if (q !== h.q) {
         h.q = q;
-        h.ring.style.setProperty('--u', q / 100);
-        h.num.textContent = q >= 100 ? '' : q;
+        h.ring.style.setProperty('--u', over ? (q - 1000) / 100 : q / 100);
+        h.num.textContent = over ? Math.ceil(st.overT) : q >= 100 ? '' : q;
       }
       if (st.ready !== h.ready) {
         if (st.ready && h.ready === false) ultFx('ready', '', now);
         h.ready = st.ready;
         h.el.classList.toggle('ready', st.ready);
       }
-      const lock = st.lock > 0;
+      const lock = st.lock > 0 && !over;
       if (lock !== h.lock) {
         h.lock = lock;
         h.el.classList.toggle('lock', lock);

@@ -1268,6 +1268,14 @@
     "放角色技时定格、镜头切近，约 2 秒，可按空格跳过": "Freezes and cuts in close for about 2s; Space skips",
     "角色技": "Signature skill",
     "<kbd>空格</kbd>跳过": "<kbd>Space</kbd> skip",
+    // ---------- 炉匠「枪械超载」（gunner-ult）----------
+    "枪械超载": "Gun Overload",
+    "超载强化": "Gun Overload+",
+    "超载中放出武器技后，热度立刻回满，能马上再放一次": "After you use your weapon skill during Overload, Heat refills at once, so you can use it again right away",
+    "再放的这一次是平常的武器技。": "The second use is the normal, unempowered skill.",
+    "烬魄满时按 V：热度立刻满，手里的枪强化 {dur} 秒；这期间的武器技也更强，放出去超载就结束": "With full Embersoul, press V: Heat fills at once and your gun is empowered for {dur}s; your weapon skill is stronger too, and using it ends Overload",
+    "机炮：射速 +{gr}%，不掉转速，子弹附加 {gl}% 闪电伤害，再跳向附近 {gn} 个敌人；武器技改放一座巨型炮台。喷枪：蓝火，伤害 +{fm}%，喷到 {fr} 米；焚天炎爆更大更痛。左轮：双持，{rc} 发装填一次，发发暴击；乱射一口气打空两把枪。": "Gatling: +{gr}% fire rate, the spin never drops, and bullets add {gl}% lightning damage and jump to {gn} nearby enemies; the weapon skill drops one giant turret. Flamer: blue fire with +{fm}% damage and {fr}m reach; Skyburn Blast is bigger and hits harder. Revolver: one in each hand, {rc} shots per reload, every bullet crits; Wild Shots empties both at once.",
+    "要拿着枪": "Needs a gun",
     // ---------- 夜猎被动 / 千影猎杀 / 索命印 / 冰弓（hunter-kit）----------
     "夜猎用时伤害 ×0.4，炸到的敌人冰缓 3 秒。": "As a Nighthunter: ×0.4 damage, and enemies caught in the blast are Chilled for 3s.",
     "猎印": "Quarry Mark",
