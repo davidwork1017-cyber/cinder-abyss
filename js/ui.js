@@ -5449,10 +5449,10 @@
       w *= k;
       h *= k;
     }
-    // 技能栏上面的状态栏：说明摆在这一行上面，不挡旁边几格
-    if (ui.tipEl && !touchOn() && G.status.over(ui.tipEl) && r.top - 10 - h >= 8) {
+    // 状态栏：说明摆在这一行上面（矮窗口里这一行在左上，就摆在下面），不挡旁边几格
+    if (ui.tipEl && !touchOn() && G.status.over(ui.tipEl)) {
       tip.style.left = Math.round(G.clamp((r.left + r.right) / 2 - w / 2, 8, Math.max(8, vw - w - 8))) + 'px';
-      tip.style.top = Math.round(r.top - 10 - h) + 'px';
+      tip.style.top = Math.round(r.top > vh / 2 ? Math.max(8, r.top - 10 - h) : r.bottom + 10) + 'px';
       return;
     }
     let x = r.right + 12;
