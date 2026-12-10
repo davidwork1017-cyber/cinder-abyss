@@ -85,6 +85,8 @@
 - 选择器都以 `html.ui-px` 开头，不然会漏到关着时的界面上。
 - 尺寸用 `var(--p)`，它是一个界面像素的长度，永远是整数个屏幕像素（1080p 是 2，1440p 是 3）。九宫格写成 `slice N / calc(N * var(--p))`。
 - 颜色只用 `js/pixel.js` 的 48 色。
+- 贴图边框不占排版：`border-width` 留 `style.css` 的 1 px，粗细由 `border-image-width` 定。占位的边加粗，小屏上会少显示地图名、顶栏会碰到小地图。
+- 只管点按范围、自己不画框的元素（`#t-stick`、`#panel-close`）留着原来的圆角，它是用来避开 iPhone 屏幕圆角的。
 - 界面缩放在像素风下用 `zoom`，关着时用 `transform`，尺寸一样。浏览器的 `zoom` 还是老语义时（`G.uiZoomOk()` 是 false）照旧用 `transform`。
 - 别的模块要跟着开关或尺寸变时，听 `window` 上的 `uipx` 事件，读 `G.uipx.on` 和 `G.uipx.st`。
 
