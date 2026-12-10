@@ -27702,7 +27702,7 @@
         if (s >= it.crack) {
           it.crack += 1.5;
           W.decal(5, px, pz, 0.55 + hw * 0.6, it.ang + rand(-0.4, 0.4), it.hex, 2.6);
-          v4Bed(px, pz, 1.5, hw * 0.8 + 0.3, it.ang, 0xff8a3a, 0.5, 1.3); // vfx4（高画质）：地缝里透出余烬光，不再像一个个黑洞
+          v4BedSeg(it.x, it.z, it.ang, Math.max(0, s - 1.5), Math.min(it.len, s + 1.5), hw * 0.8 + 0.3, 0xff8a3a, 0.5, 1.3); // 前后搭着画，不伸出浪走的那一段。 vfx4（高画质）：地缝里透出余烬光，不再像一个个黑洞
         }
       }
       if (k < 0.75) v4Light(it.x + sn * f, it.z + cs * f, (it.w0 + (it.w1 - it.w0) * (f / it.len)) * 0.5 + 1.0, 0xffa050, 0.45 * (1 - k)); // vfx4：波前脚下的暖光
@@ -30409,19 +30409,32 @@
   }
   W.v4Timed = v4Timed;
   // 地面余烬带（K3 的定时长条）：贴地一条拉长的暖光（长 len、宽 wid、朝 ang），0.1 秒亮起来、dur 秒里慢慢暗下去。
-  // 燎地 / 陨火身后留 1–2 秒的余烬床用（浪本身的寿命归模拟管，这里只是画面）。环形 24 条，自带上限，不占上面 8 盏
+  // 燎地 / 陨火身后留 1–2 秒的余烬床用（浪本身的寿命归模拟管，这里只是画面）。环形 24 条，自带上限，不占上面 8 盏。
+  // len / wid 是半长 / 半宽（方片是 -1..1）：从 (x,z) 往两头各伸 len。要从 A 画到 B，圆心放中点、len 传距离的一半（v4BedSeg 就是这么传的）。
+  // cov（0..1，不给 = 0）：0 是加色的暖光；> 0 时盖住地面的颜色（冰缝：暗下去的青色加在暖褐的地上会变成灰，盖住才是冰蓝）
   const V4_BED = 24;
-  const v4B = new Float32Array(V4_BED * 11);
+  const v4B = new Float32Array(V4_BED * 12);
   let v4Bn = 0, v4BedN = 0;
-  function v4Bed(x, z, len, wid, ang, hex, a, dur) {
+  function v4Bed(x, z, len, wid, ang, hex, a, dur, cov) {
     if (qualId !== 'high' || fxMute || a < 0.02) return;
     _c.set(hex).convertSRGBToLinear();
-    const o = v4Bn * 11;
+    const o = v4Bn * 12;
     v4Bn = (v4Bn + 1) % V4_BED;
     v4B[o] = x; v4B[o + 1] = z; v4B[o + 2] = len; v4B[o + 3] = wid; v4B[o + 4] = ang;
-    v4B[o + 5] = _c.r; v4B[o + 6] = _c.g; v4B[o + 7] = _c.b; v4B[o + 8] = Math.min(1, a); v4B[o + 9] = 0; v4B[o + 10] = Math.max(0.05, dur);
+    v4B[o + 5] = _c.r; v4B[o + 6] = _c.g; v4B[o + 7] = _c.b; v4B[o + 8] = Math.min(1, a); v4B[o + 9] = 0; v4B[o + 10] = Math.max(0.05, dur); v4B[o + 11] = cov || 0;
   }
   W.v4Bed = v4Bed;
+  // 沿 (x0,z0) 朝 ang 的一条路上，从 d0 米画到 d1 米
+  function v4BedSeg(x0, z0, ang, d0, d1, wid, hex, a, dur, cov) {
+    const m = (d0 + d1) / 2;
+    if (d1 > d0) v4Bed(x0 + Math.sin(ang) * m, z0 + Math.cos(ang) * m, (d1 - d0) / 2, wid, ang, hex, a, dur, cov);
+  }
+  // 测试 / 调试：还亮着的余烬带（圆心、半长、半宽、朝向）
+  W.v4Beds = () => {
+    const l = [];
+    for (let o = 0; o < v4B.length; o += 12) if (v4B[o + 9] < v4B[o + 10]) l.push({ x: v4B[o], z: v4B[o + 1], len: v4B[o + 2], wid: v4B[o + 3], ang: v4B[o + 4] });
+    return l;
+  };
   // 定时光晕（K2）：命中 / 落地那一下的一团有边界的亮光（大小 s、颜色 hex、亮度 a 可到 2.5），0.15 dur 亮起、之后按平方暗下去、略微胀大。
   // 环形 8 团，和伴随光晕一起数 64 团的上限
   const V4_BLOOM = 8;
@@ -31783,14 +31796,14 @@
     }
     if (vdMesh && v4Hi) {
       for (let q = 0; q < V4_BED; q++) {
-        const o = q * 11;
+        const o = q * 12;
         if (v4B[o + 9] >= v4B[o + 10]) continue;
         const k = v4B[o + 9] / v4B[o + 10];
         v4B[o + 9] += v4Dt;
         const env = Math.min(1, k * 10) * Math.pow(1 - k, 1.3);
         _v4q.setFromAxisAngle(_v4up, v4B[o + 4]);
         _pm.compose(_pv.set(v4B[o], 0.046 + (q % 6) * 0.0015, v4B[o + 1]), _v4q, _ps.set(v4B[o + 3], 1, v4B[o + 2]));
-        cmbPut(v4B[o + 5], v4B[o + 6], v4B[o + 7], 0, (q * 0.754877) % 1, v4B[o + 8] * env, 14);
+        cmbPut(v4B[o + 5], v4B[o + 6], v4B[o + 7], v4B[o + 11], (q * 0.754877) % 1, v4B[o + 8] * env, 14);
         v4BedN++;
       }
       for (let q = 0; q < V4_LIGHT; q++) {
@@ -32641,7 +32654,7 @@
       impSparkN += 6;
     }
     v4Bloom(x, y, z, 0.55, L.hex, 0.9, 0.12);
-    v4Bed(x - u.dx * 0.35, z - u.dz * 0.35, 0.8, 0.08, ang, L.hex, 0.45, 1.0);
+    v4BedSeg(x, z, ang, -0.75, 0.05, 0.08, L.hex, 0.45, 1.0);
     if (how === 'wall' && u.vfx === 'arrow') {
       if (STUCK.length >= 16) STUCK.shift();
       STUCK.push({ x: x - u.dx * 0.3, y, z: z - u.dz * 0.3, ang, t: 0, part: L.part });
@@ -38750,7 +38763,7 @@
         vsBrush(VSH.bar, 0, 0, 0xffb24a, 0xc4441c, 0.35, 0.3, 0.45, 3.2);
         const lat = vr(-0.8, 0.8) * H;
         vsEmit(x + cs * lat, vr(0.2, 0.5), z - sn * lat, vr(-0.4, 0.4), vr(0.8, 1.6), vr(-0.4, 0.4), vr(0.8, 1.2), 0.05, 0.12, 0, 0, -0.3, 0.8);
-        if (k % 2 === 0) v4Bed(x - sn * 0.25, z - cs * 0.25, 1.0, H * 1.1 + 0.4, w.ang, 0xff7a2a, 0.5, 1.6);
+        if (k % 2 === 0) v4BedSeg(w.x0, w.z0, w.ang, Math.max(0, s - 1.25), Math.min(w.len, s + 0.75), H * 1.1 + 0.4, 0xff7a2a, 0.5, 1.6); // 前后搭着画，不伸出浪走的那一段
         vsBrush(VSH.bar, 2, 0, 0xffa040, 0x7a2412, 0.4, 0.3, 0.55);
         for (let j = 0; j < 3; j++) {
           const lj = vr(-0.85, 0.85) * H * 0.9, sj = vr(-0.25, 0.25);
@@ -38985,12 +38998,12 @@
     if (qualId === 'high') {
       // vfx4：不铺一整块暗色焦痕（远看像个灰盘子），换成七道一直裂到爆炸半径的余烬缝（每道再分一小叉）+ 一团有边界的大光 + 地面光 + 一圈往外甩的火星。
       // 50% 缩放下也看得出炸了多大；光团 0.18 秒、地面光 0.35 秒退掉（地面不过 45% 灰）
-      const cA = icy ? 0x5ad8f0 : 0xff8a3a, cB = icy ? 0x6ae0ff : 0xff9a40, cS = icy ? 0xc8f4ff : 0xffc070, cD = icy ? 0x1a4a6a : 0x9a4016;
+      const cA = icy ? 0x5ad8f0 : 0xff8a3a, cB = icy ? 0x6ae0ff : 0xff9a40, cS = icy ? 0xc8f4ff : 0xffc070, cD = icy ? 0x1a4a6a : 0x9a4016, cC = icy ? 0x98ceff : cA; // cC：裂缝（冰缝偏蓝，像素色板里落在冰蓝那几档；青一点就落进毒的青绿）
       for (let i = 0; i < 7; i++) {
-        const a = (i / 7) * TAU + vr(-0.25, 0.25), L = R * vr(0.85, 1.0);
-        v4Bed(x + Math.sin(a) * L * 0.5, z + Math.cos(a) * L * 0.5, L, 0.2, a, cA, 0.55, 1.1);
+        const a = (i / 7) * TAU + vr(-0.25, 0.25), L = R * vr(0.95, 1.0), cov = icy ? 1 : 0;
+        v4BedSeg(x, z, a, 0, L, icy ? 0.15 : 0.2, cC, icy ? 0.55 : 0.75, 1.1, cov);
         const b = a + (i % 2 ? 0.45 : -0.45), r0 = L * 0.55;
-        v4Bed(x + Math.sin(a) * r0 + Math.sin(b) * R * 0.15, z + Math.cos(a) * r0 + Math.cos(b) * R * 0.15, R * 0.3, 0.12, b, cA, 0.4, 0.9);
+        v4BedSeg(x + Math.sin(a) * r0, z + Math.cos(a) * r0, b, 0, R * 0.3, icy ? 0.1 : 0.12, cC, icy ? 0.4 : 0.55, 0.9, cov);
       }
       W.vDecal('scorch', x, z, R * 0.18, 2.0, 0x1e1812);
       v4Bloom(x, 0.6, z, R * 0.75, cB, 1.2, 0.18);
@@ -39079,7 +39092,7 @@
       // vfx4：后跳原来只留几道很淡的细条（50% 缩放下看不出跳了），加一条贴地的三道残影带（和闪袭同一套，夜猎绿）、
       // 一道沿跳跃方向的绿色地面光（跳完再留 0.3 秒）和起跳处往前带起的几块碎土
       W.blinkBand(x, z, x + dx * d, z + dz * d, 0x5ac860, { w: 1.1 });
-      v4Bed(x + dx * d * 0.5, z + dz * d * 0.5, d, 0.1, Math.atan2(dx, dz), 0x6ad860, 0.4, dur + 0.3);
+      v4BedSeg(x, z, Math.atan2(dx, dz), 0, d, 0.1, 0x6ad860, 0.4, dur + 0.3);
       b1Chips(x, 0.25, z, 5, 0.3, 1.5, 3.5, 0x6a5c54, 0x3e342e, 0.08, 0.16);
     }
   };
@@ -39372,6 +39385,17 @@
       scene.add(m);
     }
   }
+  // 猎印、索命印的程序先在后台编好（hunt-fx-polish，同 installCompileGate）：主角是夜猎时，第一帧就把它们的网格建好（藏着）、程序发出去编，
+  // 不留到战斗里打上第一个印时当场链接。没有并行编译时不做：compile 是同步的，照旧在第一个印时建
+  function huntMarkWarm() {
+    hmkInit();
+    dmInit();
+    try {
+      renderer.compileAsync({ traverseVisible() {}, traverse(cb) { for (const m of [hmkRing, hmkDia, dmRing, dmNail]) cb(m); } }, camera, scene).catch(() => {});
+    } catch (e) {
+      /* 编不了就留到第一次画的时候 */
+    }
+  }
   W.huntMark = function (e, on) {
     if (!e || !e.ent) return;
     const i = hmkEnts.findIndex((q) => q.e === e);
@@ -39469,7 +39493,10 @@
     W.thinRing(x, z, R, DM_C, DM_B, 0.35, qualId === 'low' ? 20 : 32);
   };
   function updateHuntMarks(raw) {
-    if (!hmkRing) return;
+    if (!hmkRing) {
+      if (gate.on && heroWant === 'hunt') huntMarkWarm();
+      return;
+    }
     let n = 0;
     for (let i = hmkEnts.length - 1; i >= 0; i--) {
       const q = hmkEnts[i], e = q.e, ent = e.ent;
