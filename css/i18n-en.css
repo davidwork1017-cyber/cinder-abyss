@@ -161,3 +161,9 @@ html[lang='en'] .seal-pick.cpt:not(.por) .sk-mod span {
 /* story-pack：英文的旁白卡句子长，桌面上限宽、可以折行（中文照旧一行） */
 #narr { max-width: min(760px, calc(calc(100 * var(--vw, 1vw)) - 32px)); }
 #narr p { white-space: normal; }
+/* 天赋页左边的职业被动：英文名字长，会盖住左侧节点的名字，只画圆标和等级，名字在悬停的说明卡里 */
+html[lang='en'] .tree-cp { width: 48px; }
+html[lang='en'] .tree-cp .cp-txt b,
+html[lang='en'] .tree-cp .cp-txt span { display: none; }
+html[lang='en'] .tree-cp .cp-row { flex-direction: column; gap: 0; padding: 3px 2px; }
+html[lang='en'] .tree-cp .cp-txt .cp-lv { display: block; }
