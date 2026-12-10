@@ -30906,7 +30906,10 @@ async function gateSteps() {
         };
         const on = W.compileGate().on;
         G.debug.god(true);
+        G.debug.hold(false); // install() 停着实时模拟：不放开的话下面几仗一帧都没打，什么也没查到
+        let fightT = 0; // 打架时模拟走了多少秒
         const fight = async (ms) => {
+          const t0 = G.state.time;
           let near = null, nd = 1e9;
           for (const e of G.state.enemies) {
             if (e.dead) continue;
@@ -30921,6 +30924,7 @@ async function gateSteps() {
             inp.mouse.b[0] = inp.mouse.b[2] = false;
           }
           inp.aim = null;
+          fightT += G.state.time - t0;
           G.debug.killAll();
           await sleep(1200); // 死亡特效、掉落落地
         };
@@ -30945,11 +30949,11 @@ async function gateSteps() {
         await sleep(800);
         await fight(4800);
         ph.boss = W.compileGate(true);
+        const fought = +fightT.toFixed(1);
         // 夜猎的第一个猎印 / 索命印（hunt-fx-polish）：主角换成夜猎时程序就先在后台编好，真打上印的时候一个新程序都不链接
         const progs = () => W.renderer.info.programs.length;
         const ringOf = (drawn) => { let n = 0; W.scene.traverse((o) => { if (o.isInstancedMesh && o.geometry.type === 'RingGeometry' && (!drawn || (o.visible && o.count === 1))) n++; }); return n; };
         const hunt = {};
-        G.debug.hold(false); // install() 停着实时模拟，世界不更新，印不会画出来：这一段要真跑
         G.clearEnemies();
         await W.setPlayerClass('hunt');
         await W.heroNeed('hunt');
@@ -30971,7 +30975,7 @@ async function gateSteps() {
         hunt.wait = W.compileGate(true).wait.other || 0;
         G.debug.hold(true);
         G.debug.god(false);
-        return { on, ph, hunt };
+        return { on, ph, hunt, fought };
       });
     } finally {
       await ev(() => sessionStorage.removeItem('cinder-test-fakeext')).catch(() => {});
@@ -30987,12 +30991,13 @@ async function gateSteps() {
       if (g.maxMs > 250) bad.push(k + ' 区域外观连续跳过 ' + g.maxMs + ' ms');
     }
     assert(r.on && !off, '模拟扩展时编译闸应装上、关掉模拟后不装：' + JSON.stringify({ on: r.on, off }));
+    assert(r.fought > 0, '这几仗应该真的在打（模拟在走）：' + r.fought + ' 秒');
     assert(r.ph.packs.n > 0, '应找到开放地图的怪群：' + JSON.stringify(r.ph.packs));
     assert(bad.length === 0, bad.join('；') + '：' + JSON.stringify(r.ph));
     assert(r.hunt.r1 > 0 && r.hunt.r2 === r.hunt.r1 && r.hunt.shown === 1 && r.hunt.drawn === 1 && r.hunt.links === 0 && r.hunt.wait === 0, '夜猎的第一个猎印 / 索命印不该当场链接程序（换成夜猎时先编好）：' + JSON.stringify(r.hunt));
     return Object.entries(r.ph)
       .map(([k, g]) => k + ' 跳过 ' + g.skip + '（' + g.skipObj + ' 个物体，最长 ' + g.maxRun + ' 帧 / ' + g.maxMs + ' ms，到顶 ' + g.capped + '）其他等 ' + (g.wait.other || 0) + '，深度预编 ' + (g.depth || 0))
-      .join('；');
+      .join('；') + '；打架 ' + r.fought + ' 秒';
   });
 }
 
