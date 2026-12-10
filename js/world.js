@@ -3321,6 +3321,7 @@
     const warm = W.makeTelegraph({ shape: 'circle', x: 0, z: 0, r: 1 }, false);
     initAllyFx();
     initGhosts();
+    initShades(playerRig());
     initSealFx();
     warmEntities(); // 里面会真的渲染一帧，上面这些特效的着色器也一并编译
     W.removeTelegraph(warm);
@@ -17419,6 +17420,7 @@
       weaponClips(rig);
       rangedClips(rig);
       gripClips(rig);
+      huntCutClips(rig);
       return rig;
     }));
   }
@@ -18845,6 +18847,8 @@
       },
     });
     // ---- 千影猎杀（hunter-kit）----
+    // 一刀（hunt-ult-fx）：压低身子往前一蹿、穿过目标那一刻挥刀。出手的手臂照搬前两段连招，腿换成弓步、上身前压；
+    // 不用影步的 flicker（开头把人收成一道竖线：这里要看得见人从目标身上穿过去，留下的墨影也要有人形）。按武器的版本在 gripClips 末尾补（huntCutClips）
     // 起手姿势：伏低蓄势。左腿在前深蹲、右膝几乎贴地，上身前压，左手指尖点地，右手的兵器反握着压在身后，抬头盯着前面的猎物，斗篷短尾扬起
     defClip(rig, 'ult_pose_hunt', {
       dur: 1.3, k0: 0.3, hold: true, fade: 0.12, out: 0.2,
@@ -20018,6 +20022,21 @@
         'hL.rz': [0, 0, 0.32, -0.4, -0.5, 0.5, 1, 0],
       };
       defGearClip(rig, G_BOW, 'nails', Object.assign({}, th0, { emit: 'handR', keys: mirrorKeys(Object.assign({}, th0.keys, sideL)) }));
+    }
+  }
+  // 千影猎杀的一刀（hunt-ult-fx）：手上的挥法照搬影步的 flicker / flicker2（含每种武器自己的版本），身子换成压低前冲的弓步、不收成竖线
+  function huntCutClips(rig) {
+    const body = {
+      'root.sx': [0, 0.92, 0.4, 0.95, 1, 1], 'root.sy': [0, 0.95, 0.4, 0.97, 1, 1], 'root.sz': [0, 1.14, 0.4, 1.08, 1, 1],
+      'root.oy': [0, -0.1, -0.5, -0.14, 1, -0.04], 'root.rx': [0, 0.5, -0.5, 0.44, 0.75, 0.34, 1, 0.1],
+      'thL.rx': [0, -1.1, -0.5, -1.25, 0.8, -1.1, 1, -0.5], 'shL.rx': [0, 0.9, -0.5, 0.95, 0.8, 0.95, 1, 0.6], 'ftL.rx': [0, 0.1, 1, 0],
+      'thR.rx': [0, 0.5, -0.5, 0.8, 0.8, 0.7, 1, 0.3], 'shR.rx': [0, 0.7, -0.5, 0.35, 0.8, 0.4, 1, 0.35], 'ftR.rx': [0, 0.4, -0.5, 0.5, 1, 0.2],
+      'cape1.rx': [0, 1.0, 0.6, 0.9, 1, 0.2], 'cape2.rx': [0, 0.9, 0.6, 0.8, 1, 0.2], 'cape3.rx': [0, 0.8, 0.6, 0.7, 1, 0.2],
+    };
+    for (const [from, to] of [['flicker', 'ult_hunt_cut'], ['flicker2', 'ult_hunt_cut2']]) {
+      const re = (s) => Object.assign({}, s, { lower: null, dur: 0.21, trail: [0.2, 0.8], keys: Object.assign({}, s.keys, body) });
+      defClip(rig, to, re(rig.clips[from].spec));
+      for (const g in rig.gearClips) if (rig.gearClips[g][from]) defGearClip(rig, g, to, re(rig.gearClips[g][from].spec));
     }
   }
   // 端着机炮 / 喷枪的动作：上身的拧转写死在动作里（spine / chest.ry），步态给胯的转角（侧着走、倒退时朝移动方向）就要从脊柱上减回去，
@@ -27613,6 +27632,168 @@
     }
   }
 
+  // ----- 墨影（hunt-ult-fx）：千影猎杀一路留下的主角剪影。暗的身子（脚下墨黑、往上透一点点墨绿）+ 很窄的一圈职业色边，普通混合（上面的残影是加色的，画不出暗影子）。-----
+  // 最多 SHG_N 个，一个实例网格一次画完：每个墨影的骨骼矩阵拷进一张数据纹理的一行（每根骨骼 4 个 RGBA32F 纹素，texelFetch 取，同形状批的槽位布局），
+  // 实例颜色借来传（不透明度、边光、第几行）。平时 count = 0、整个藏起来：0 个 draw。
+  // 只看得见轮廓，用不着主角那一万多个三角形：网格是从本体按几厘米的格子（shgCell：低画质更粗）合并顶点减出来的（shadeGeo），主角是夜猎时开场 / 换外观 / 换画质那一帧建好
+  const SHG_N = 24, SHG_FADE = 0.4; // 最后 0.4 秒淡掉
+  const shg = [];
+  let shgMesh = null, shgTex = null, shgNext = 0, shgSrc = null, shgC = 0; // shgSrc / shgC：现在这份减面网格是从哪个本体几何体、按多大的格子减的
+  const shgCell = () => (qualId === 'low' ? 0.1 : 0.05);
+  const SHG_VERT = [
+    '#ifdef SKIN4\nattribute vec4 aSkin;\nattribute vec4 aSkinW;\n#else\nattribute float aBone;\n#endif',
+    'uniform highp sampler2D uPose; varying vec3 vN; varying vec3 vV; varying vec3 vK;',
+    'mat4 shgB( float j ){ int x = int( j + 0.5 ) * 4, y = int( instanceColor.b + 0.5 ); return mat4( texelFetch( uPose, ivec2( x, y ), 0 ), texelFetch( uPose, ivec2( x + 1, y ), 0 ), texelFetch( uPose, ivec2( x + 2, y ), 0 ), texelFetch( uPose, ivec2( x + 3, y ), 0 ) ); }',
+    'void main(){',
+    '#ifdef SKIN4',
+    ' mat4 boneM = shgB( aSkin.x ) * aSkinW.x + shgB( aSkin.y ) * aSkinW.y + shgB( aSkin.z ) * aSkinW.z + shgB( aSkin.w ) * aSkinW.w;',
+    '#else',
+    ' mat4 boneM = shgB( aBone );',
+    '#endif',
+    ' vec4 mv = modelViewMatrix * ( instanceMatrix * ( boneM * vec4( position, 1.0 ) ) );',
+    ' vN = normalMatrix * ( mat3( instanceMatrix ) * ( mat3( boneM ) * normal ) ); vV = -mv.xyz; vK = vec3( instanceColor.rg, position.y ); gl_Position = projectionMatrix * mv; }',
+  ].join('\n');
+  const SHG_FRAG = [
+    'uniform vec3 uInk; uniform vec3 uMoss; uniform vec3 uRimC; varying vec3 vN; varying vec3 vV; varying vec3 vK;',
+    'void main(){ float r = 1.0 - abs( dot( normalize( vN ), normalize( vV ) ) ); float e = smoothstep( 0.82, 0.97, r ) * vK.y * 0.5;',
+    ' gl_FragColor = linearToOutputTexel( vec4( mix( mix( uInk, uMoss, smoothstep( 0.3, 1.7, vK.z ) ), uRimC, e ), vK.x ) ); }',
+  ].join('\n');
+  const SHG_ATTR = ['position', 'normal', 'aSkin', 'aSkinW', 'aBone'];
+  // 按格子合并顶点：同一格里的顶点并成一个（位置取平均，法线、骨骼权重取第一个的），三个角落进同一格的三角形丢掉
+  function shadeGeo(src, cs) {
+    const A = SHG_ATTR.filter((k) => src.attributes[k]), P = src.attributes.position, n = P.count, I = src.index;
+    const cell = new Map(), of = new Uint32Array(n), rep = [], sum = [];
+    for (let i = 0; i < n; i++) {
+      const x = P.getX(i), y = P.getY(i), z = P.getZ(i);
+      const key = (Math.floor(x / cs) + 512) * 1048576 + (Math.floor(y / cs) + 512) * 1024 + Math.floor(z / cs) + 512;
+      let c = cell.get(key);
+      if (c === undefined) {
+        cell.set(key, (c = rep.length));
+        rep.push(i);
+        sum.push([0, 0, 0, 0]);
+      }
+      const s = sum[c];
+      s[0] += x; s[1] += y; s[2] += z; s[3]++;
+      of[i] = c;
+    }
+    const idx = [], seen = new Set();
+    for (let t = 0, m = I ? I.count : n; t < m; t += 3) {
+      const a = of[I ? I.getX(t) : t], b = of[I ? I.getX(t + 1) : t + 1], c = of[I ? I.getX(t + 2) : t + 2];
+      if (a === b || b === c || a === c) continue;
+      const lo = Math.min(a, b, c), k = (lo === a ? a + ',' + b + ',' + c : lo === b ? b + ',' + c + ',' + a : c + ',' + a + ',' + b);
+      if (seen.has(k)) continue;
+      seen.add(k);
+      idx.push(a, b, c);
+    }
+    const g = new T.BufferGeometry();
+    for (const k of A) {
+      const s = src.attributes[k], z = s.itemSize, D = new Float32Array(rep.length * z);
+      for (let i = 0; i < rep.length; i++) for (let j = 0; j < z; j++) D[i * z + j] = k === 'position' ? sum[i][j] / sum[i][3] : s.array[rep[i] * z + j];
+      g.setAttribute(k, new T.BufferAttribute(D, z));
+    }
+    g.setIndex(new T.BufferAttribute(new Uint16Array(idx), 1));
+    return g;
+  }
+  function shadeSet(rig) {
+    const cs = shgCell();
+    if (shgSrc === rig.geoBody && shgC === cs) return;
+    shgSrc = rig.geoBody;
+    shgC = cs;
+    const old = shgMesh.geometry, md = shgMesh.material.defines;
+    shgMesh.geometry = shadeGeo(shgSrc, cs);
+    old.dispose();
+    if (!rig.skin4 !== !md.SKIN4) {
+      if (rig.skin4) md.SKIN4 = 1;
+      else delete md.SKIN4;
+      shgMesh.material.needsUpdate = true;
+    }
+  }
+  function initShades(rig) {
+    shgTex = new T.DataTexture(new Float32Array(rig.NB * 4 * SHG_N * 4), rig.NB * 4, SHG_N, T.RGBAFormat, T.FloatType);
+    shgTex.minFilter = shgTex.magFilter = T.NearestFilter;
+    shgTex.generateMipmaps = false;
+    shgTex.needsUpdate = true;
+    const mat = new T.ShaderMaterial({
+      uniforms: { uPose: { value: shgTex }, uInk: { value: lin(0x060a08) }, uMoss: { value: lin(0x11221a) }, uRimC: { value: lin(0x7ed67a) } },
+      vertexShader: SHG_VERT, fragmentShader: SHG_FRAG, transparent: true, depthWrite: false,
+    });
+    mat.defines = {};
+    if (rig.skin4) mat.defines.SKIN4 = 1;
+    // 先挂一个一个三角形的小几何体（属性齐全）：只为开场把程序编好；真正的网格等主角是夜猎时再减（shadeSet）
+    const g = new T.BufferGeometry();
+    for (const k of SHG_ATTR) if (rig.geoBody.attributes[k]) g.setAttribute(k, new T.BufferAttribute(new Float32Array(3 * rig.geoBody.attributes[k].itemSize), rig.geoBody.attributes[k].itemSize));
+    shgMesh = new T.InstancedMesh(g, mat, SHG_N);
+    shgMesh.instanceColor = new T.InstancedBufferAttribute(new Float32Array(SHG_N * 3), 3);
+    shgMesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    shgMesh.instanceColor.setUsage(T.DynamicDrawUsage);
+    shgMesh.count = 0;
+    shgMesh.visible = false;
+    shgMesh.frustumCulled = false;
+    shgMesh.renderOrder = 1; // 别的特效都画在它上面
+    scene.add(shgMesh);
+    for (let i = 0; i < SHG_N; i++) shg.push({ on: false, t: 0, dur: 1, a: 1, x: 0, y: 0, z: 0, ry: 0, s: 1 });
+  }
+  // 在 (x,z) 留一个 ent 此刻姿势的墨影，朝向 ry，dur 秒（最后 SHG_FADE 秒淡掉），a 不透明度
+  function shadeGhost(ent, x, z, ry, dur, a) {
+    if (fxMute || !shgMesh || !ent || ent.removed || ent.rig.key !== 'player' || ent.bones.length * SHG_N !== shgTex.image.data.length) return;
+    shadeSet(ent.rig);
+    const i = shgNext, g = shg[i];
+    shgNext = (shgNext + 1) % SHG_N;
+    g.on = true; g.t = 0; g.dur = dur; g.a = a;
+    g.x = x; g.y = ent.group.position.y; g.z = z; g.ry = ry; g.s = ent.group.scale.x * ent.k;
+    shgTex.image.data.set(ent.bones, i * ent.bones.length);
+    shgTex.needsUpdate = true;
+    shgMesh.visible = true;
+  }
+  W.shadesOn = () => (shgMesh && shgMesh.visible ? shgMesh.count : 0); // 测试用：此刻画着几个墨影（合起来一次 draw）
+  W.shadesHide = (on) => { if (shgMesh) shgMesh.visible = !on && shgMesh.count > 0; }; // 测试用：藏起来再画一帧，数它占几次 draw
+  W.shadeTris = () => (shgMesh && shgMesh.geometry.index ? shgMesh.geometry.index.count / 3 : 0);
+  const _shgM = new T.Matrix4();
+  function updateShades(dt) {
+    if (!shgMesh) return;
+    const pe = heroWant === 'hunt' && pEnt(); // 主角是夜猎：换了外观（开场、读档、换画质档）就先把减面网格备好，不留到放千影那一帧
+    if (pe && !pe.removed && (shgSrc !== pe.rig.geoBody || shgC !== shgCell()) && pe.rig.key === 'player') shadeSet(pe.rig);
+    if (!shgMesh.visible) return;
+    let n = 0;
+    const C = shgMesh.instanceColor.array;
+    for (let j = 0; j < SHG_N; j++) {
+      const i = (shgNext + j) % SHG_N, g = shg[i]; // 从最老的画起
+      if (!g.on) continue;
+      g.t += dt;
+      const l = g.dur - g.t;
+      if (l <= 0) {
+        g.on = false;
+        continue;
+      }
+      const f = Math.min(1, l / SHG_FADE);
+      const sn = Math.sin(g.ry) * g.s, cs = Math.cos(g.ry) * g.s;
+      _shgM.set(cs, 0, sn, g.x, 0, g.s, 0, g.y, -sn, 0, cs, g.z, 0, 0, 0, 1);
+      shgMesh.setMatrixAt(n, _shgM);
+      C[n * 3] = g.a * f;
+      C[n * 3 + 1] = 0.35 + 0.65 * f;
+      C[n * 3 + 2] = i;
+      n++;
+    }
+    shgMesh.count = n;
+    shgMesh.visible = n > 0;
+    shgMesh.instanceMatrix.needsUpdate = true;
+    shgMesh.instanceColor.needsUpdate = true;
+  }
+  function clearShades() {
+    for (const g of shg) g.on = false;
+    if (shgMesh) { shgMesh.count = 0; shgMesh.visible = false; }
+  }
+  // 预热那一帧露个面（缩成一个点），着色器在开场就编好
+  function warmShades(on) {
+    if (!shgMesh) return;
+    clearShades();
+    if (!on) return;
+    _shgM.makeScale(0, 0, 0);
+    shgMesh.setMatrixAt(0, _shgM);
+    shgMesh.count = 1;
+    shgMesh.visible = true;
+  }
+
   // ----- 震地的冲击波：从脚下沿 ang 推出去、越推越宽的一道波前 -----
   // vf-vfx：波前后面的余波里透出砸裂的地缝（胞腔边），波前本身沿宽度方向有起伏
   const WAVE_FRAG = G.vfx.GLSL + '\n' + [
@@ -28254,6 +28435,7 @@
     updateStreaks(dt);
     updateSmoke(dt);
     updateGhosts(dt);
+    updateShades(dt);
     updateWaves(dt);
     updateArrows(dt);
     updateFrenzy(dt);
@@ -28268,6 +28450,7 @@
     knocks.length = 0;
     for (const it of streaks) { it.on = false; it.mesh.visible = false; }
     for (const g of ghosts) { g.on = false; g.mesh.visible = false; }
+    clearShades();
     for (const it of waves) { it.on = false; it.mesh.visible = false; }
     for (const it of rains) { it.on = false; it.mesh.visible = false; }
     arS.fill(0);
@@ -28314,6 +28497,7 @@
       warmWisp.position.set(0, 1, 2);
       streakGet().mesh.visible = true;
       ghosts[0].mesh.visible = true;
+      warmShades(true);
       W.shockwave(0, 2, 0, 4, 1, 3, 0xffffff, 0.5);
       W.arrowRain(0, 2, 2, 1, 0xffffff);
       arMesh.visible = true;
@@ -39623,7 +39807,7 @@
 
   // ----- 千影猎杀（hunter-kit）的特效：每个函数各管一件，换成 vfx4 的画法时逐个替换 -----
   // 配色：职业色（夜猎苔绿）亮边 + 墨绿暗面；近白只给每一刀落下那一颗 ≤ 0.35 米、60 毫秒的芯。全部画进形状批 / 现成的刀光池，低画质件数减半，随机数一律 vr
-  const HU_A = 0x9ef08a, HU_B = 0x1e3a22, HU_C = 0x7ed67a;
+  const HU_A = 0x9ef08a, HU_B = 0x1e3a22, HU_C = 0x7ed67a, HU_INK = 0x0f2016;
   // 起手：脚下一圈往里收的细环 + 每个目标脚下一圈细的锁定环（最多 8 个，一群里只画边）
   W.huntUltStart = function (u) {
     if (!PF.vShape) return;
@@ -39631,29 +39815,69 @@
     W.thinRing(x, z, 1.1, HU_A, HU_B, 0.35, qualId === 'low' ? 16 : 24); // 起手：脚下一圈细的职业色边（只画边，不铺亮面）
     for (const e of u.list) W.thinRing(e.x, e.z, (e.r || 0.6) + 0.45, HU_A, HU_B, 0.5, qualId === 'low' ? 12 : 20);
   };
-  // 一闪：一道贴地的残影线（亮头暗尾）+ 原地散开的几片暗影
+  // hunt-ult-fx：移动轨迹。每一闪：原地留一个主角此刻姿势的墨影（shadeGhost，所有墨影一次 draw），从起点到落点贴地一条暗带、中间一道细的亮线。
+  // 越早的留得越久（按还剩几刀算），八段差不多同时淡掉：打完那一刻整张折线网都在。路上的墨影等出刀那一下再拷姿势（huntCut 里放）
+  const huT = { x0: 0, z0: 0, dx: 0, dz: 0, d: 0, life: 0 };
   W.huntHop = function (x0, z0, x1, z1, k, n) {
-    if (Math.hypot(x1 - x0, z1 - z0) > 0.3) W.dashFx(x0, z0, x1, z1, HU_C);
-    if (!PF.vShape) return;
-    const lo = qualId === 'low';
-    vsBrush(VSH.chip, 3, 0, 0x2c4a30, 0x0c140e, 0, 0.6, 0.3);
-    for (let i = 0, m = lo ? 2 : 4; i < m; i++) {
-      const a = vr(0, TAU), v = vr(0.6, 1.4);
-      vsEmit(x0 + Math.sin(a) * 0.3, vr(0.5, 1.3), z0 + Math.cos(a) * 0.3, Math.sin(a) * v, vr(0.2, 0.8), Math.cos(a) * v, vr(0.3, 0.45), vr(0.06, 0.1), undefined, vr(0, TAU), vr(-6, 6), 0, 2);
+    const lo = qualId === 'low', t = (G.ULT.hunt || {}).t || { hop: 0.11 };
+    const dx = x1 - x0, dz = z1 - z0, d = Math.hypot(dx, dz), life = 0.46 + Math.max(0, n - k) * t.hop * 0.85;
+    huT.x0 = x0; huT.z0 = z0; huT.dx = dx; huT.dz = dz; huT.d = d; huT.life = life;
+    if (d < 0.3) return;
+    const ent = G.player && G.player.ent;
+    if (ent) shadeGhost(ent, x0, z0, ent.group.rotation.y, life, 0.85);
+    if (!PF.vShape) {
+      W.dashFx(x0, z0, x1, z1, HU_C);
+      return;
     }
+    vsBrush(VSH.bar, 5, 3, HU_INK, HU_INK, 0, 0.4, 1);
+    vsEmit(x0, 0.064, z0, dx, 0, dz, life, 0.42);
+    vsBrush(VSH.bar, 5, 3, HU_C, HU_C, 0, 0.45, 0.5);
+    vsEmit(x0, 0.1, z0, dx, 0, dz, life * 0.95, 0.1);
   };
-  // 一刀：从主角这边斜劈过去的刀光（左右换手）+ 一颗短命的小亮芯；带猎印多挨的那一刀交叉成 X
-  W.huntCut = function (x, z, h, r, a, k, extra) {
-    const P = G.player, y = Math.min(1.6, h * 0.5);
-    W.slash(P.x, P.z, a, Math.hypot(x - P.x, z - P.z) + r + 0.6, 120, HU_A, { dir: k % 2 ? 1 : -1, dur: 0.16, y, inner: 0.7, tilt: k % 2 ? 0.5 : -0.5 });
-    if (extra) W.slash(P.x, P.z, a, Math.hypot(x - P.x, z - P.z) + r + 0.6, 120, HU_C, { dir: k % 2 ? -1 : 1, dur: 0.2, y: y + 0.1, inner: 0.7, tilt: k % 2 ? -0.6 : 0.6 });
-    if (!PF.vShape) return;
+  // 一刀：刀线顺着穿过去的方向 dir 贯穿目标，两头都伸出身子外面，左右换着斜。整条以镜头为中心缩着往前挪几米（屏幕上的位置和粗细不变），画在目标和挡在前面的大怪上面，不用另开一层；出口那边甩出几片碎屑，
+  // 中间一颗短命的小亮芯。带猎印多挨的那一刀交叉成 X；最后一刀更长更粗、再交一道，脚下一圈细环
+  function huntLine(x, y, z, r, dir, len, dy, w, hexA, hexB, life) {
+    const cx = camera.position.x - x, cy = camera.position.y - y, cz = camera.position.z - z, c = Math.min(0.5, (r * 1.6 + 4.5) / Math.max(1, Math.hypot(cx, cy, cz)));
+    x += cx * c; y += cy * c; z += cz * c;
+    len *= 1 - c; dy *= 1 - c; w *= 1 - c;
+    const vx = Math.sin(dir) * len, vz = Math.cos(dir) * len, f = 0.42; // 目标后面伸出去的比前面长一点
+    vsBrush(VSH.bar, 4, 3, HU_INK, HU_INK, 0, 0.4, 1);
+    vsEmit(x - vx * f, y - dy * f, z - vz * f, vx, dy, vz, life * 0.9, w * 1.8);
+    vsBrush(VSH.bar, 4, 3, hexA, hexB, 0.7, 0.4, 0.5, 0.8);
+    const g = 0.08 / Math.max(1, Math.hypot(cx, cy, cz)); // 亮芯再往前一点，不和暗边挤在同一个深度上
+    vsEmit(x - vx * f + cx * g, y - dy * f + cy * g, z - vz * f + cz * g, vx, dy, vz, life, w);
+  }
+  W.huntCut = function (x, z, h, r, dir, k, extra, last) {
+    const y = Math.min(1.6, h * 0.5), hi = qualId === 'high', lo = qualId === 'low', sg = k % 2 ? 1 : -1;
+    // 路上的墨影：此刻正是出刀的姿势。离怪太近的不放（不压在怪身上）；低画质不放
+    const ent = G.player && G.player.ent, m = lo ? 0 : huT.d > 5 ? 2 : huT.d > 2.6 ? 1 : 0;
+    for (let i = 0; i < m && ent; i++) {
+      const f = m > 1 ? 0.28 + 0.3 * i : 0.35, gx = huT.x0 + huT.dx * f, gz = huT.z0 + huT.dz * f;
+      let near = false;
+      for (const e of G.state.enemies) if (!e.dead && Math.hypot(e.x - gx, e.z - gz) < (e.r || 0.6) + 0.75) { near = true; break; }
+      if (!near) shadeGhost(ent, gx, gz, dir, huT.life * 0.85, 0.6 + 0.12 * i);
+    }
+    if (!PF.vShape) {
+      W.slash(x, z, dir, r + 1, 120, HU_A, { dir: sg, dur: 0.16, y });
+      return;
+    }
+    const len = (r * 2 + 2.6) * (last ? 1.5 : 1), w = last ? 0.2 : 0.13;
+    huntLine(x, y, z, r, dir, len, sg * 0.5, w, HU_A, HU_C, last ? 0.32 : 0.22);
+    if (extra) huntLine(x, y + 0.1, z, r, dir - sg * 0.7, r * 2 + 2, -sg * 0.6, 0.1, HU_C, HU_B, 0.22);
+    if (last) {
+      huntLine(x, y, z, r, dir + 1.2, len * 0.75, -0.6, 0.15, HU_A, HU_C, 0.3);
+      W.thinRing(x, z, r + 1.4, HU_A, HU_B, 0.4, lo ? 20 : 32);
+    }
     vsBrush(VSH.ring, 0, 0, 0xf0fff0, HU_A, 0.9, 0, 0.3);
-    vsEmit(x - Math.sin(a) * r * 0.6, y, z - Math.cos(a) * r * 0.6, 0, 0, 0, 0.06, 0.35);
+    vsEmit(x, y, z, 0, 0, 0, last ? 0.08 : 0.05, last ? 0.5 : 0.32);
     vsBrush(VSH.chip, 3, 0, HU_A, HU_B, 0.1, 0.4, 0.4);
-    for (let i = 0, m = qualId === 'low' ? 2 : 4; i < m; i++) {
-      const b = a + vr(-0.9, 0.9), v = vr(2, 3.5);
-      vsEmit(x, y, z, Math.sin(b) * v, vr(0.5, 2), Math.cos(b) * v, vr(0.25, 0.4), vr(0.04, 0.07), undefined, vr(0, TAU), vr(-10, 10), 12);
+    for (let i = 0, c = (lo ? 2 : 4) * (last ? 2 : 1); i < c; i++) {
+      const b = dir + vr(-0.5, 0.5), v = vr(3, 5.5);
+      vsEmit(x + Math.sin(dir) * r * 0.6, y, z + Math.cos(dir) * r * 0.6, Math.sin(b) * v, vr(0.5, 2.2), Math.cos(b) * v, vr(0.25, 0.4), vr(0.04, 0.08), undefined, vr(0, TAU), vr(-10, 10), 12);
+    }
+    if (hi) {
+      v4Bloom(x, y, z, last ? 2 : 1.1, HU_C, last ? 1.3 : 0.7, last ? 0.2 : 0.12);
+      if (last) v4Timed(x, z, 2.2, HU_C, 0.4, 0.35);
     }
   };
   // 收势：落点一圈往外推的细环 + 一盏短的职业色闪光
@@ -39890,7 +40114,7 @@
   // 这些入口每调一次，画面随机数（rand / vrnd / vr / textRand）从（名字, 模拟第几步, 这一步里这个名字的第几次）起一路新的（data.js 的 G.fxFn），
   // 返回后接着走调用处那一路。同一个特效在 高 / 低、特效多的时候少的时候看起来一样，也不牵动玩法的随机序列。
   // 每帧的更新（updateFires、spawnAmbient、余辉闪烁……）不在这里：它们取这一步自己的一路
-  const FX_SEEDED = 'arrowRain b2Strand b3PinScar b3PloughStep b3PylonZig b3SkipLand b3StickBoom ashBurst ashDash ashMark ashSheathe bindFx bleedDrip blinkBand blinkLand bolt breakFx burst cancelMeteor cbBurst cbPop champFade champLand chaosTick chill coreBlast daggerCross daggerStab dashCut dashFx decal die dischargeFx elemBurst emberGround emberSpark encProp fireNova flameCone flameHit focusZap foeHit frostLineSeg frostSparkle fxFlip gaugeFull iceRain iceRainFollow icicleLand icicleSlam impact lanceTip lootPick makeHole makeLoot makeProjectile makeVortex makeWisp markBurstFx markJumpFx meteorFall moltenSplash netWedge projImpact pyreBlast pyreCharge pyreMeteorLand relicBridgeOn relicStomp relicTideBurst removeHole rendWave riftBeam riftStrike riftWell rimeFan ring rvTideBurst scorchBlast scorchCast scorchErupt scorchStep seekerFx shadeCut shadeFx shadowStep shockwave slash smashFx smoke soulFireFx soulHeal soulHost soulTide spark spinBlades spinPulse summonFx sweepFx text thrustFx triFx triStrike updateVortex basicWave v4Blink v4Cut v4Smash v4SpinHit vDecal voidFx vortexBounce vSpikeRing vSuck wedgeStick wedgeZap wispBurst'.split(' ');
+  const FX_SEEDED = 'arrowRain b2Strand b3PinScar b3PloughStep b3PylonZig b3SkipLand b3StickBoom ashBurst ashDash ashMark ashSheathe bindFx bleedDrip blinkBand blinkLand bolt breakFx burst cancelMeteor cbBurst cbPop champFade champLand chaosTick chill coreBlast daggerCross daggerStab dashCut dashFx decal die dischargeFx elemBurst emberGround emberSpark encProp fireNova flameCone flameHit focusZap foeHit frostLineSeg frostSparkle fxFlip gaugeFull huntCut huntHop huntUltEnd huntUltStart iceRain iceRainFollow icicleLand icicleSlam impact lanceTip lootPick makeHole makeLoot makeProjectile makeVortex makeWisp markBurstFx markJumpFx meteorFall moltenSplash netWedge projImpact pyreBlast pyreCharge pyreMeteorLand relicBridgeOn relicStomp relicTideBurst removeHole rendWave riftBeam riftStrike riftWell rimeFan ring rvTideBurst scorchBlast scorchCast scorchErupt scorchStep seekerFx shadeCut shadeFx shadowStep shockwave slash smashFx smoke soulFireFx soulHeal soulHost soulTide spark spinBlades spinPulse summonFx sweepFx text thrustFx triFx triStrike updateVortex basicWave v4Blink v4Cut v4Smash v4SpinHit vDecal voidFx vortexBounce vSpikeRing vSuck wedgeStick wedgeZap wispBurst'.split(' ');
   for (const k of FX_SEEDED) if (typeof W[k] === 'function') W[k] = G.fxFn(k, W[k]);
   W.fxSeeded = () => FX_SEEDED.filter((k) => typeof W[k] === 'function' && W[k].length >= 0); // 测试用
 })();

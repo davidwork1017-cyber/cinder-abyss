@@ -30693,11 +30693,81 @@ async function ultSteps() {
     assert(r.started && r.one > 0.9 && r.one < 1.1 && r.v0 === 0, '千影：一个敌人约吃 G.ultTotal、量表清零：' + JSON.stringify(r));
     const [l, m, rr] = r.three;
     assert(r.mk && l > 0.9 && l < 1.1 && rr > 0.9 && rr < 1.1 && m / ((l + rr) / 2) > 1.2 && m / ((l + rr) / 2) < 1.3, '千影：三个各一份、带印的 ×1.25：' + JSON.stringify(r));
-    assert(r.minIf > 0 && r.dur <= 2.5, '千影：连闪全程无敌、2.5 秒内打完：' + JSON.stringify(r));
+    assert(r.minIf > 0 && r.dur <= 1.6, '千影：连闪全程无敌、连顿帧 1.6 秒内打完（hunt-ult-fx：原来 2.5）：' + JSON.stringify(r));
     assert(!r.deny.ult && r.deny.v === 100 && r.deny.ults === 0, '千影：10 米内没有敌人不放、不扣：' + JSON.stringify(r));
     assert(r.bossK > 0.05 && r.bossK <= 0.1201, '千影：首领一次最多 12%：' + JSON.stringify(r));
     assert(r.fin.fin === 1 && r.fin.v === 30 && r.fin.exec && r.fin.dead, '千影终式：处决、返还 30：' + JSON.stringify(r));
     return '一个 ×' + r.one + '，三个 ' + r.three.join(' / ') + '（中间带印）；' + r.dur + ' 秒；首领 ' + (r.bossK * 100).toFixed(1) + '%；终式返还 ' + r.fin.v;
+  });
+
+  await step('千影猎杀·穿过去（hunt-ult-fx）：8 刀每 0.11 秒一刀、整套 ≤ 1.3 秒；每一闪从目标身上穿到另一侧、一路都站得住；只剩一个目标时八个落点绕成一圈；身后站不住时照样打满 8 刀；墨影合起来一次 draw、低画质少一半、打完收干净；高 / 低 / 特效静音局面和随机数一样', async () => {
+    await loadRaw(12, null, 'hunt');
+    const r = await ev(() => {
+      const P = G.player, W = G.world, R = W.renderer, q0 = W.quality(), base = Math.random, hop0 = W.huntHop, cut0 = W.huntCut, walk0 = W.walkable;
+      const draws = () => { R.info.autoReset = false; R.info.reset(); W.render(); const n = R.info.render.calls; R.info.autoReset = true; return n; };
+      const run = (mode, o) => {
+        W.setQuality(mode === 'high' ? 'high' : 'low');
+        U.arena('off');
+        W.clearFx();
+        U.wpn('daggers');
+        P.life = P.maxLife; P.mana = P.maxMana;
+        const es = (o.one ? [[0, 4]] : [[0.4, 4], [-2.2, 4.6], [2.4, 5], [-0.8, 7], [2, 7.4]]).map(([x, z]) => U.mob('husk', x, z));
+        for (const e of es) { e.hp = e.maxHp = 1e7; e.hHitAt = G.state.time; }
+        let seed = 777, calls = 0;
+        Math.random = () => { calls++; seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; return seed / 4294967296; };
+        const hops = [], cuts = [];
+        W.huntHop = function (x0, z0, x1, z1, k) { hops.push({ t: G.state.time, x0, z0, x1, z1, k }); return hop0.apply(W, arguments); };
+        W.huntCut = function (x, z, h, er, dir, k) { const p = hops[hops.length - 1]; cuts.push({ t: G.state.time, far: Math.sin(dir) * (P.x - x) + Math.cos(dir) * (P.z - z), at: Math.hypot(P.x - p.x1, P.z - p.z1), ang: Math.atan2(P.x - x, P.z - z), k }); return cut0.apply(W, arguments); };
+        if (o.block) W.walkable = function (x, z, pad) { return z < P0.z + 4.1 && walk0.call(W, x, z, pad); }; // 目标身后的地都不让站
+        const P0 = { x: P.x, z: P.z };
+        if (mode === 'mute') W.fxMute(true);
+        let legal = true, shades = 0, dSh = 0, dur = 0, minIf = 9, steps = 0, big = 0;
+        try {
+          G.save.ult = 100;
+          T.aim(P.x, P.z + 5);
+          G.press('KeyV');
+          for (let i = 0; i < 60 && !P.ult; i++) G.tick(1 / 60);
+          const t0 = G.state.time;
+          let px = P.x, pz = P.z;
+          while (P.ult && steps++ < 400) {
+            G.tick(1 / 60);
+            if (!W.walkable(P.x, P.z, 0.4)) legal = false;
+            big = Math.max(big, Math.hypot(P.x - px, P.z - pz)); px = P.x; pz = P.z;
+            if (P.ult) minIf = Math.min(minIf, P.iframe);
+            shades = Math.max(shades, W.shadesOn());
+            if (P.ult && P.ult.k === 8 && !dSh && W.shadesOn()) { const a = draws(), s = W.shadesOn(); W.shadesHide(true); dSh = a - draws(); W.shadesHide(false); if (!s) dSh = -1; }
+          }
+          dur = G.state.time - t0;
+          U.run(1.2);
+        } finally {
+          Math.random = base; W.huntHop = hop0; W.huntCut = cut0; W.walkable = walk0;
+          if (mode === 'mute') W.fxMute(false);
+        }
+        const f = (v) => v.toFixed(4), st = [P.x, P.z, P.life].map(f).join() + '|' + es.map((e) => [e.x, e.z, e.hp, e.poise].map(f).join()).join('|') + '|' + calls;
+        return { st, legal, shades, dSh, dur: +dur.toFixed(3), minIf: +minIf.toFixed(3), big: +big.toFixed(2), n: cuts.length, gap: cuts.slice(1).map((c, i) => +(c.t - cuts[i].t).toFixed(3)), far: +Math.min(...cuts.map((c) => c.far)).toFixed(2), at: +Math.max(...cuts.map((c) => c.at)).toFixed(3), angs: cuts.map((c) => c.ang), left: W.shadesOn(), tris: W.shadeTris(), hit: es.map((e) => Math.round(e.maxHp - e.hp)) };
+      };
+      try {
+        const o = { high: run('high', {}), low: run('low', {}), mute: run('mute', {}), one: run('high', { one: 1 }), block: run('low', { one: 1, block: 1 }) };
+        const a = o.one.angs.slice().sort((x, y) => x - y);
+        o.ring = +Math.min(...a.map((v, i) => (i ? v - a[i - 1] : v + 2 * Math.PI - a[a.length - 1]))).toFixed(2);
+        return o;
+      } finally {
+        W.setQuality(q0);
+        G.clearEnemies();
+      }
+    });
+    const S = JSON.stringify(Object.assign({}, r, { one: Object.assign({}, r.one, { angs: 0 }) })).slice(0, 2400);
+    assert(r.high.st === r.low.st && r.high.st === r.mute.st, '高 / 低 / 静音的局面和随机数次数应逐位一样：' + S);
+    for (const k of ['high', 'low', 'one', 'block']) {
+      const o = r[k];
+      assert(o.n === 8 && o.legal && o.at < 0.001 && o.minIf > 0 && o.dur <= 1.3 && o.gap.slice(0, 6).every((g) => g > 0.08 && g < 0.15) && o.gap[6] > 0.15 && o.gap[6] < 0.22, k + '：8 刀、约 0.11 秒一刀、最后一刀前多停一拍、每一帧都站在能站的地方、全程无敌：' + S);
+    }
+    assert(r.high.far > 0.5 && r.one.far > 0.5, '出刀时主角应已穿到目标另一侧：' + S);
+    assert(r.ring > 0.45, '只有一个目标时八个落点应绕成一圈（相邻 ≥ 0.45 弧度；均分是 0.79，目标自己会挪一点）：' + r.ring + ' ' + S);
+    assert(r.block.hit[0] > 0 && Math.abs(r.block.hit[0] / r.one.hit[0] - 1) < 0.15, '身后站不住时伤害不该少：' + S);
+    assert(r.high.shades > r.low.shades && r.low.shades >= 6 && r.high.shades <= 24 && r.high.dSh === 1 && r.low.dSh === 1 && r.mute.shades === 0, '墨影：高画质更多、都只多一次 draw、静音不画：' + S);
+    assert([r.high, r.low, r.one].every((o) => o.left === 0) && r.low.tris > 200 && r.low.tris < 1800 && r.high.tris > r.low.tris && r.high.tris < 4500, '墨影打完 1.2 秒内收干净、网格减过面，低画质更粗：' + S);
+    return '整套 ' + r.high.dur + ' 秒，间隔 ' + r.high.gap.join(' / ') + '；墨影 高 ' + r.high.shades + ' / 低 ' + r.low.shades + '（' + r.high.tris + ' / ' + r.low.tris + ' 面，1 draw）；单目标落点最小夹角 ' + r.ring;
   });
 
   await step('千影猎杀·演出三档：关 / 完整 / 简短 / 关 各打一遍同一场（固定随机数），模拟推进 4 秒后的局面和取随机数次数逐位一样；完整定格约 1.8 秒（≤ 2.5）、简短 0.45 秒、关不定格；镜头和 HUD 复原；夜猎的立绘只在完整演出里出现', async () => {
