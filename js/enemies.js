@@ -544,6 +544,7 @@
   // 从沉睡到苏醒的那一帧（也覆盖 game.js 命中时直接置 awake 的情况）
   function onWake(e) {
     e.wasAwake = true;
+    if (G.pstats.on) G.pstats.wake(e);
     e.navT = 0;
     if (e.isBoss) {
       e.cd = 1.1; // 开场先给玩家一拍反应时间
