@@ -1021,10 +1021,11 @@ def face_fix(Vd, Fd, cc, VW, spec, log, key):
                 pts.append((fi, k, p))
     for fi, k, p in pts:
         cc[fi, k] = skin
-    if not pts:
+    if not pts and not fo.get('force'):
         log.setdefault('face', {})[key] = dict(dark_corners=0)
         return []
-    Q = np.array([p for _, _, p in pts])
+    # force：贴图上的眼睛减面以后一个角都没剩下（或者已经被 head.snap 涂平），按写死的 eye_x / eye_y 贴
+    Q = np.array([p for _, _, p in pts]) if pts else np.zeros((1, 3))
     yc = fo.get('eye_y', float(np.median(Q[(np.abs(Q[:, 0]) > 0.015) & (np.abs(Q[:, 0]) < 0.06), 1])) if ((np.abs(Q[:, 0]) > 0.015) & (np.abs(Q[:, 0]) < 0.06)).any() else float(np.median(Q[:, 1]))) + fo.get('eye_dy', 0.0)
     out = []
     bvh = BVHTree.FromPolygons([tuple(p) for p in Vd.tolist()], [tuple(t) for t in Fd.tolist()], all_triangles=True)
@@ -1061,6 +1062,93 @@ def face_fix(Vd, Fd, cc, VW, spec, log, key):
             out.append(br)
     log.setdefault('face', {})[key] = dict(dark_corners=len(pts), eye_y=round(yc, 4), eye_x={str(k): round(v, 4) for k, v in eyes.items()}, pieces=len(out))
     return out
+
+
+def head_fix(Vd, Fd, cc, VR, smp, spec, log, key):
+    """spec.head（可选，修形以后的米）：减面把头上的小色块糊成渐变（额带、胡子、光头分不清），按面重新定色，再换一条脚本化的额带、压平头发。
+    zone：{y: 下限, x: 半宽}，只管这一块（不含刚性件）；
+    snap：[{src, dst, name}]：一个面在源贴图上取 15 个点，每个点归到颜色最近的 src，得票最多的那一类整面涂 dst（sRGB；null = 不改）；
+    plain：[[|x| 下限, 上限, y0, y1, z0, z1], …]：重心落在里面的面一律算第一类（额头、鼻子上零碎的眉毛 / 胡子色块）；
+    hair：{of: 类名, y: 下限, back: z 上限, dst, y0, ky, z0, kz, kx, xmax}：of 这一类里高过 y 或比 back 更靠后的面算头发，涂 dst；
+      它们的顶点高过 y0 的往下压到 ky 倍、比 z0 更靠后的往前收到 kz 倍、横向放宽 kx 倍、不超过 xmax（一条冠子变成贴着后脑勺的一片）；
+    band：{y: [前, 后], h: 宽, out: 离头皮, n: 段数, zc, col}：绕头一圈的布带，半径按头皮量。返回额带的小片（同 face_fix，全绑 Head）"""
+    o = spec.get('head')
+    if not o:
+        return Vd, []
+    zn = o['zone']
+    part = np.array([r.startswith('part_') for r in VR])
+    c = Vd[Fd].mean(axis=1)
+    sel = np.where((c[:, 1] > zn['y']) & (np.abs(c[:, 0]) < zn['x']) & ~part[Fd].any(axis=1))[0]
+    src = np.array([q['src'] for q in o['snap']], dtype=np.float64)
+    hr = o.get('hair')
+    cnt, hv, skull = {}, set(), []
+    for fi in sel:
+        P = Vd[Fd[fi]]
+        S = l2s(np.array([smp.at(w[0] * P[0] + w[1] * P[1] + w[2] * P[2]) for w in GRID])) * 255
+        k = int(np.bincount(((S[:, None] - src[None]) ** 2).sum(axis=2).argmin(axis=1), minlength=len(src)).argmax())
+        q = o['snap'][k]
+        nm, dst = q['name'], q['dst']
+        if any(b[0] <= abs(c[fi, 0]) <= b[1] and b[2] <= c[fi, 1] <= b[3] and b[4] <= c[fi, 2] <= b[5] for b in o.get('plain', [])):
+            nm, dst = o['snap'][0]['name'], o['snap'][0]['dst']
+        if hr and nm == hr['of'] and (c[fi, 1] > hr['y'] or c[fi, 2] < hr['back']):
+            nm, dst = 'hair', hr['dst']
+            hv.update(int(v) for v in Fd[fi])
+        if nm != 'hair':
+            skull.append(fi)
+        cnt[nm] = cnt.get(nm, 0) + 1
+        if dst is not None:
+            cc[fi] = s2l(np.array(dst, dtype=np.float64) / 255)
+    if o.get('crown'):
+        # crown：{y0, ky}：头皮高过 y0 的往下压（原来布带翻起来的上沿涂成肤色以后像头顶上的两个尖）
+        Vd = Vd.copy()
+        for v in sorted(set(int(v) for fi in skull for v in Fd[fi]) - hv):
+            if Vd[v, 1] > o['crown']['y0']:
+                Vd[v, 1] = o['crown']['y0'] + (Vd[v, 1] - o['crown']['y0']) * o['crown']['ky']
+    out = []
+    if o.get('band'):
+        b = o['band']
+        tree = BVHTree.FromPolygons([tuple(p) for p in Vd.tolist()], [tuple(t) for t in Fd[skull].tolist()], all_triangles=True)
+        n = b['n']
+        sub = 4  # 每段再细分着量，顶点取两边半段里最大的：布带不被头皮穿出来
+        fine = []
+        for i in range(n * sub):
+            a = 2 * math.pi * i / (n * sub)
+            d = np.array([math.sin(a), 0.0, math.cos(a)])
+            ym = b['y'][1] + (b['y'][0] - b['y'][1]) * (0.5 + 0.5 * math.cos(a))
+            rr = []
+            for dy in (-0.5, 0.0, 0.5):
+                # 从外往里打，取最外一层头皮（头发的面不在树里）；被头发盖着、没打到的方向按两边插值
+                h = tree.ray_cast(Vector(np.array([0.0, ym + dy * b['h'], b['zc']]) + d * 0.5), Vector(-d), 0.5)
+                if h[0] is not None:
+                    rr.append(0.5 - h[3])
+            fine.append((d, ym, max(rr) if rr else 0.0))
+        ok = [i for i, q in enumerate(fine) if q[2] > 0]
+        fr = np.interp(np.arange(len(fine)), ok, [fine[i][2] for i in ok], period=len(fine))
+        fine = [(d, ym, float(fr[i])) for i, (d, ym, _) in enumerate(fine)]
+        R = [(fine[i * sub][0], fine[i * sub][1], max(fine[(i * sub + j) % (n * sub)][2] for j in range(-(sub // 2), sub // 2 + 1))) for i in range(n)]
+        med = float(np.median([r for _, _, r in R]))
+        V, T = [], []
+        for i, (d, ym, r) in enumerate(R):
+            r = min(max(r, 0.7 * med), 1.35 * med) + b['out']
+            C = np.array([0.0, 0.0, b['zc']])
+            for y, rr in ((ym - 0.5 * b['h'], r), (ym + 0.5 * b['h'], r), (ym + 0.5 * b['h'], r - 2.5 * b['out'])):
+                V.append((C + d * rr + np.array([0.0, y, 0.0])).tolist())
+            j = (i + 1) % n
+            A, B = 3 * i, 3 * j
+            T += [(A, B, B + 1), (A, B + 1, A + 1), (A + 1, B + 1, B + 2), (A + 1, B + 2, A + 2)]
+        out.append((V, T, s2l(np.array(b['col'], dtype=np.float64) / 255)))
+    if hr and hv:
+        Vd = Vd.copy()
+        for v in sorted(hv):
+            x, y, z = Vd[v]
+            if y > hr['y0']:
+                y = hr['y0'] + (y - hr['y0']) * hr['ky']
+            if z < hr['z0']:
+                z = hr['z0'] + (z - hr['z0']) * hr['kz']
+            x = min(hr['xmax'], max(-hr['xmax'], x * hr['kx']))
+            Vd[v] = (x, y, z)
+    log.setdefault('head', {})[key] = dict(faces=cnt, hair_verts=len(hv), band=sum(len(t) for _, t, _ in out))
+    return Vd, out
 
 
 # ---------------------------------------------------------------- build one LOD
@@ -1182,20 +1270,22 @@ def build_lod(key, target, Wsrc, WF, f, regs, bands, kinds, auto_src, mode, smp,
         Vd = Vd.copy()
         Vd[sel] = (Vd[sel] - pv) @ R.T * t.get('scale', 1.0) + pv + np.array([0.0, t.get('dy', 0.0), t.get('dz', 0.0)])
         log.setdefault('turn', {})[key + '_' + p_['name']] = dict(verts=int(sel.sum()), **t)
-    # parts[].glow_flat（可选，[k, at, xz]）：这件的发光面压扁到原来高度的 k 倍，压到最低点和最高点之间 at（0–1）的地方，水平方向以中心放大 xz 倍（铺满炭盆）。炭堆的小尖在游戏镜头下只有一两个像素，会被描成几个黑点
+    # parts[].glow_flat（可选，[k, at, xz]，或 [k, at, xz, y]：直接写压平以后的高度，at 不用）：这件的发光面压扁到原来高度的 k 倍，压到最低点和最高点之间 at（0–1）的地方，水平方向以中心放大 xz 倍（铺满炭盆）。炭堆的小尖在游戏镜头下只有一两个像素，会被描成几个黑点
     for p_, _, _ in pgeo:
         if p_.get('glow_flat') is None or not gmask.any():
             continue
         vs = np.unique(Fd[gmask])
         vs = vs[np.array([VR[v] == 'part_' + p_['name'] for v in vs])]
         Vd = Vd.copy()
-        k_, at_, xz_ = p_['glow_flat']
+        k_, at_, xz_ = p_['glow_flat'][:3]
         y0 = Vd[vs, 1].min() + (Vd[vs, 1].max() - Vd[vs, 1].min()) * at_
-        Vd[vs, 1] = y0 + (Vd[vs, 1] - y0) * k_
+        yf = p_['glow_flat'][3] if len(p_['glow_flat']) > 3 else y0
+        Vd[vs, 1] = yf + (Vd[vs, 1] - y0) * k_
         mid = 0.5 * (Vd[vs].min(axis=0) + Vd[vs].max(axis=0))
         Vd[np.ix_(vs, [0, 2])] = mid[[0, 2]] + (Vd[np.ix_(vs, [0, 2])] - mid[[0, 2]]) * xz_
         log.setdefault('glow_flat', {})[key + '_' + p_['name']] = int(len(vs))
-    face_geo = face_fix(Vd, Fd, cc, VW, spec, log, key)
+    Vd, band_geo = head_fix(Vd, Fd, cc, VR, smp, spec, log, key)
+    face_geo = band_geo + face_fix(Vd, Fd, cc, VW, spec, log, key)
     # 保边低通（spec.colour.smooth，可选）：在 face_fix 之后（暗条按原色找，眼睛位置不变），发光面不动
     cc = colour_smooth(Fd, cc, FR, spec, log, key, gmask)
     # 拳头烘进绑定姿态（颜色已经按没卷的位置取好了）

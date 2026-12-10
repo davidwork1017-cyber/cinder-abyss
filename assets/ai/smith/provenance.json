@@ -172,8 +172,8 @@
    "mesh": "ai_smith",
    "lab": "cinder smith-model",
    "tris": {
-    "hi": 2990,
-    "lo": 1980
+    "hi": 2900,
+    "lo": 1890
    },
    "parts": [
     {
@@ -281,9 +281,10 @@
       }
      ],
      "glow_flat": [
-      0.12,
+      0.0,
       0.5,
-      1.25
+      1.45,
+      1.81
      ]
     }
    ],
@@ -460,7 +461,7 @@
        "r": 85,
        "y": [
         1.1,
-        1.64
+        1.78
        ]
       },
       {
@@ -546,6 +547,186 @@
       0.2
      ]
     ]
+   },
+   "head": {
+    "zone": {
+     "y": 1.655,
+     "x": 0.15
+    },
+    "snap": [
+     {
+      "name": "skin",
+      "src": [
+       250,
+       186,
+       146
+      ],
+      "dst": [
+       226,
+       170,
+       138
+      ]
+     },
+     {
+      "name": "crown",
+      "src": [
+       230,
+       198,
+       176
+      ],
+      "dst": [
+       226,
+       170,
+       138
+      ]
+     },
+     {
+      "name": "beard",
+      "src": [
+       166,
+       156,
+       146
+      ],
+      "dst": [
+       146,
+       147,
+       152
+      ]
+     },
+     {
+      "name": "band",
+      "src": [
+       30,
+       34,
+       36
+      ],
+      "dst": [
+       226,
+       170,
+       138
+      ]
+     },
+     {
+      "name": "brow",
+      "src": [
+       140,
+       155,
+       168
+      ],
+      "dst": [
+       146,
+       147,
+       152
+      ]
+     },
+     {
+      "name": "shirt",
+      "src": [
+       214,
+       200,
+       150
+      ],
+      "dst": [
+       92,
+       97,
+       108
+      ]
+     },
+     {
+      "name": "strap",
+      "src": [
+       150,
+       62,
+       32
+      ],
+      "dst": null
+     }
+    ],
+    "hair": {
+     "of": "beard",
+     "y": 1.885,
+     "dst": [
+      112,
+      113,
+      119
+     ],
+     "y0": 1.94,
+     "ky": 0.35,
+     "z0": -0.06,
+     "kz": 0.4,
+     "back": -0.1,
+     "kx": 1.45,
+     "xmax": 0.085
+    },
+    "band": {
+     "y": [
+      1.912,
+      1.885
+     ],
+     "h": 0.03,
+     "out": 0.01,
+     "n": 14,
+     "zc": -0.02,
+     "col": [
+      44,
+      42,
+      50
+     ]
+    },
+    "plain": [
+     [
+      0,
+      0.078,
+      1.838,
+      1.96,
+      0.02,
+      0.3
+     ],
+     [
+      0,
+      0.05,
+      1.78,
+      1.838,
+      0.02,
+      0.3
+     ]
+    ],
+    "crown": {
+     "y0": 1.925,
+     "ky": 0.4
+    }
+   },
+   "face": {
+    "force": true,
+    "band": [
+     1.8,
+     1.85
+    ],
+    "dark": -1,
+    "depth": 0.05,
+    "zx": 0.05,
+    "eye_x": 0.037,
+    "eye_y": 1.832,
+    "eye_r": [
+     0.009,
+     0.0115
+    ],
+    "eye_col": [
+     30,
+     24,
+     28
+    ],
+    "brow_dy": 0.026,
+    "brow_r": [
+     0.021,
+     0.0062
+    ],
+    "brow_col": [
+     116,
+     117,
+     124
+    ],
+    "brow_tilt": 0.14
    },
    "fit": {
     "height": 2.0,
@@ -1089,9 +1270,9 @@
   },
   "decimate": {
    "hi": {
-    "target": 2170,
-    "tris": 2150,
-    "ratio": 0.079091,
+    "target": 2080,
+    "tris": 2060,
+    "ratio": 0.075728,
     "source_tris": 26479
    },
    "hi_frame": {
@@ -1101,9 +1282,9 @@
     "source_tris": 10050
    },
    "lo": {
-    "target": 1420,
-    "tris": 1406,
-    "ratio": 0.051566,
+    "target": 1330,
+    "tris": 1316,
+    "ratio": 0.048274,
     "source_tris": 26479
    },
    "lo_frame": {
@@ -1116,17 +1297,17 @@
   "weights": {
    "hi": {
     "band": 0,
-    "force": 2050,
+    "force": 2027,
     "mismatch": 36,
-    "kept": 351,
-    "strict": 90
+    "kept": 334,
+    "strict": 85
    },
    "lo": {
     "band": 0,
-    "force": 1860,
-    "mismatch": 25,
-    "kept": 211,
-    "strict": 59
+    "force": 1836,
+    "mismatch": 24,
+    "kept": 198,
+    "strict": 53
    }
   },
   "coat": {
@@ -1142,8 +1323,8 @@
   "fist": null
  },
  "outputs": {
-  "smith.glb": "23f182063dd9db7e4bd7583bc0dfbb0ef947a340716002ba25386451ccdc8e15",
-  "smith_lo.glb": "bb710335537a5109ae3220a00b8f5c97177ad2b7946caa1deed057af8bef5392"
+  "smith.glb": "be80d18e517e3e38ebbb8e9cf9e96e70d426434448e92f4dbb5e308b14b274a3",
+  "smith_lo.glb": "dc0676347847098c0c43946e8f63db276e7f428e6f2439031d5cd2e48684e6b1"
  },
  "resemblance": "a generic burly old blacksmith: bald crown with a grey tuft and beard, linen shirt, brown suspenders and gloves, long leather apron, a hammer on the belt and a wooden yoke on the back with an anvil, a brazier and tongs (a common craftsman archetype, not a specific character). The prompt names no game or IP; no match seen to a known game character design, colours or emblems.",
  "not_committed_note": "概念图 concept.png、源 GLB、UniRig 的权重 GLB 只在私有的 cinder-ai-src 里",

@@ -6185,7 +6185,7 @@
   //   W.smithGreet(H) 打招呼的手势（打开面板时叫一次）、W.smithRemove(H) 收掉；换区时 W.smithClear() 全部收掉（W.buildZone 里叫）。
   // 包没到：借游魂的骨架，罩拾烬客的旧兜帽；包到了原地换（mobSwap），smithLook 里收掉兜帽、炭火的光挂到炭盆上。
   // 不取 Math.random；实体不进 state.enemies，没有碰撞。光是加色贴片，不加真灯（同拾烬客的灯笼）
-  const SMITH_POOL = 2.6, SMITH_EMBER = 0xff7a2a, SMITH_EMBER_S = 0.75, SMITH_K = 1.2; // SMITH_K：借游魂外观时放大
+  const SMITH_POOL = 2.6, SMITH_EMBER = 0xff7a2a, SMITH_EMBER_S = 0.75, SMITH_GLOW = 2.4, SMITH_K = 1.2; // SMITH_K：借游魂外观时放大
   const smiths = [];
   const _smithQ = { x: 0, y: 0, z: 0 };
   function smithLook(H) {
@@ -6206,6 +6206,7 @@
       ent.body.add(H.hood);
     }
     ent.body.scale.setScalar(ent.k);
+    if (ent.glowMat) (ent.glowK = H.ai ? SMITH_GLOW : 1), setGlow(ent, 1); // 炭是一整片平的：默认亮度只到橙色，提到亮黄才像烧着
     H.ember.visible = H.pool.visible = H.ai && !!ent.rig.sockets.lamp;
     H.headY = ent.rig.height * ent.k + 0.15;
   }
@@ -6254,7 +6255,7 @@
       // 炭火：慢的明暗加一点快的跳动，只缩放（材质是共用的）
       const f = 1 + 0.08 * Math.sin(H.t * 2.3) + 0.05 * Math.sin(H.t * 7.9 + 1.1);
       const q = W.entSocket(ent, 'lamp', _smithQ);
-      H.ember.position.set(q.x, q.y, q.z);
+      H.ember.position.set(q.x, q.y - 0.16, q.z - 0.24); // 光晕放在炭盆背后（镜头朝 -z 往下看）：放在炭上会和炭面相交，像素描边在交线上画一道黑线
       H.ember.scale.setScalar(SMITH_EMBER_S * f);
       H.pool.position.set(q.x, 0.05, q.z); // 地上的暖光落在炭盆正下方，很淡：不能是一块实心的橙色
       H.pool.scale.set(SMITH_POOL * (0.97 + 0.03 * f), 1, SMITH_POOL * (0.97 + 0.03 * f));
@@ -20793,15 +20794,16 @@
       p[J.faL] = -0.35 + 0.04 * a2;
       p[J.faR] = -0.35 - 0.04 * a2;
     };
-    // 打招呼：点一下头，右手抬到胸前往外一摊，再放下
+    // 打招呼：右手往身侧抬起来、手举到头边晃两下，同时点一下头。往侧上方抬，不往前伸：镜头从斜上方看，往前伸的手在画面上几乎不动
     defClip(rig, 'greet', {
-      dur: 1.5, fade: 0.15, out: 0.3,
+      dur: 1.7, fade: 0.15, out: 0.3,
       keys: {
-        'spine.rx': [0, 0.03, 0.3, 0.14, 0.65, 0.08, 1, 0.03],
-        'head.rx': [0, 0, 0.22, 0.3, 0.45, -0.04, 1, 0],
-        'uaR.rx': [0, -0.12, 0.3, -0.85, 0.7, -0.75, 1, -0.12],
-        'uaR.rz': [0, -0.1, 0.3, -0.15, 0.5, -0.5, 0.7, -0.45, 1, -0.1],
-        'faR.rx': [0, -0.35, 0.3, -1.1, 0.5, -0.8, 0.7, -0.8, 1, -0.35],
+        'spine.rx': [0, 0.03, 0.3, 0.1, 0.7, 0.06, 1, 0.03],
+        'head.rx': [0, 0, 0.2, 0.05, 0.4, 0.28, 0.6, 0, 1, 0],
+        'uaR.rx': [0, -0.12, 0.25, -0.45, 0.75, -0.45, 1, -0.12],
+        'uaR.rz': [0, -0.1, 0.25, -0.85, 0.75, -0.85, 1, -0.1],
+        'faR.rx': [0, -0.35, 0.25, -0.5, 0.75, -0.5, 1, -0.35],
+        'faR.rz': [0, 0, 0.25, -1.25, 0.37, -0.75, 0.49, -1.3, 0.61, -0.75, 0.75, -1.2, 1, 0],
       },
     });
     return rig;

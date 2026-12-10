@@ -23393,7 +23393,7 @@ async function mainBody() {
     assert(/^aihusk_/.test(H0.model) && H0.hood && !H0.ai && !H0.ember && !H0.pool, '包没到时应借游魂外观、罩兜帽、没有炭火：' + JSON.stringify(H0));
     assert(H1.model === 'aismith' + (r.rq === 'low' ? '_lo' : '_hi') && H1.ai && !H1.hood && H1.ember && H1.pool && H1.h === 2.4 && H1.headY === 2.55, '包到了应原地换成新模型、收掉兜帽、身高 2.4 m、亮起炭火：' + JSON.stringify(H1) + ' rq ' + r.rq);
     assert(r.frame.rigid > 20 && r.frame.soft === 0 && r.frame.glow > 0 && r.frame.gOff === 0, '背架和炭应整件刚性跟着一根关节：' + JSON.stringify(r.frame));
-    assert(r.ember.d < 0.05 && r.ember.y > 1.7 && r.ember.y < 2.4, '火光贴片应在炭盆上：' + JSON.stringify(r.ember));
+    assert(r.ember.d > 0.2 && r.ember.d < 0.35 && r.ember.y > 1.7 && r.ember.y < 2.4, '光晕贴片应贴着炭盆、在它背后（不和炭面相交）：' + JSON.stringify(r.ember));
     assert(r.greet && r.up > 0.1 && r.back && !r.nan, '打招呼的手势不对：' + JSON.stringify([r.greet, r.up, r.back, r.nan]));
     assert(r.face === 0.6 && !r.enemies && r.n === 1 && r.gone && r.draws === 0 && r.name === '铁匠' && r.tag, '朝向 / 名牌 / 收掉 / 随机数不对：' + JSON.stringify([r.face, r.enemies, r.n, r.gone, r.draws, r.name, r.tag]));
     return '高 / 低 ' + i.hi.tris + ' / ' + i.lo.tris + ' 面；借外观 ' + H0.model + ' → ' + H1.model + '；炭盆高 ' + r.ember.y + ' m，抬手 ' + r.up + ' m';
