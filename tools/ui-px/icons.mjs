@@ -10,14 +10,14 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { load } from './icon-src.mjs';
 import { raster, PAL } from './icon-ras.mjs';
-import { REDRAW } from './icon-redraw.mjs';
+import { LIFT, REDRAW } from './icon-redraw.mjs';
 import { encodeIndexed } from './png.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const PNG = path.join(root, 'assets/ui/icons-px.png'), JS = path.join(root, 'js/assets/ui-icons.js');
 const COLS = 16, PAIRS = [[32, 16], [28, 20], [26, 22], [24, 18]]; // 两种格数并排一行，图小一点
 
-const L = load(), bad = Object.keys(REDRAW).filter((k) => !L.keys.includes(k));
+const L = load(), bad = Object.keys({ ...REDRAW, ...LIFT }).filter((k) => !L.keys.includes(k));
 if (bad.length) throw new Error('icon-redraw.mjs 里有不存在的图标键：' + bad.join('、'));
 const src = L.keys.map((k) => (REDRAW[k] ? { p: L.draw((g) => REDRAW[k](g, L.P, L.G)), o: REDRAW[k].o || {} } : { p: L.parts(k), o: {} }));
 const rows = Math.ceil((L.keys.length + 1) / COLS), W = COLS * 48, H = rows * PAIRS.reduce((a, p) => a + p[0], 0);
@@ -27,13 +27,13 @@ for (const [a, b] of PAIRS) {
   for (const [N, x0] of [[a, 0], [b, COLS * a]]) {
     at[N] = [x0, y0];
     src.forEach((s, i) => {
-      const o = raster(s.p, N, s.o), c = i + 1; // 第 0 格空着：没有像素图的图标落在那里
+      const o = raster(s.p, N, s.o), c = i + 1, lift = LIFT[L.keys[i]]; // 第 0 格空着：没有像素图的图标落在那里
       let n = 0;
       for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
         const v = o[y * N + x];
         if (v < 0) continue;
         n++;
-        ix[(y0 + Math.floor(c / COLS) * N + y) * W + x0 + (c % COLS) * N + x] = num.get(v);
+        ix[(y0 + Math.floor(c / COLS) * N + y) * W + x0 + (c % COLS) * N + x] = num.get((lift && lift.get(v)) ?? v);
       }
       if (n < 12) throw new Error(L.keys[i] + ' 在 ' + N + ' 格下几乎是空的');
     });
