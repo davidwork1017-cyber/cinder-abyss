@@ -30893,6 +30893,26 @@ async function ultSteps() {
         U.cast(0);
         bossRest.push(bo.hp / bo.maxHp, bo.gate, G.state.stats.ults - cuts0, !!P.ult, !!P.exec);
         bo.gateT = 0;
+        // 首领带两个小怪，半路打到门槛：余下的刀都分给小怪
+        U.arena('off');
+        const bo2 = G.spawnBoss(bk, P.x, P.z + 3, G.save.level);
+        bo2.awake = true;
+        bo2.speed = bo2.speedBase = 0;
+        U.run(0.2);
+        bo2.hp = bo2.maxHp = 1e5;
+        bo2.hp = bo2.maxHp * 0.701;
+        bo2.poise = bo2.poiseMax = 1e9;
+        const ad = [U.mob('brute', -2.5, 3), U.mob('brute', 2.5, 3)];
+        for (const o of ad) { o.hp = o.maxHp = 1e7; o.hHitAt = G.state.time; }
+        bo2.hHitAt = G.state.time;
+        const seq = [], hc = G.world.huntCut;
+        G.world.huntCut = function (x, z) { const o = [bo2, ...ad].find((q) => Math.hypot(q.x - x, q.z - z) < 1e-6); seq.push(o === bo2 ? (bo2.gateT > 0 && seq.includes('B') ? 'X' : 'B') : 'a'); return hc.apply(this, arguments); };
+        try {
+          U.cast(0);
+        } finally {
+          G.world.huntCut = hc;
+        }
+        const adds = { seq: seq.join(''), hp: bo2.hp / bo2.maxHp, gate: bo2.gate, hit: ad.map((o) => o.hp < o.maxHp) };
         // 终式
         U.arena('off');
         const el = U.mob('brute', 0, 3.2, { elite: true });
@@ -30902,7 +30922,7 @@ async function ultSteps() {
         const fin = { fin: G.state.stats.ultFin, v: G.save.ult, exec: !!P.exec || el.dead };
         U.run(2);
         fin.dead = el.dead;
-        return { started, tot: Math.round(tot), tot3: Math.round(tot3), one: +one.toFixed(3), v0, mk, three, minIf: +minIf.toFixed(2), dur: +dur.toFixed(2), deny, bossK: +bossK.toFixed(3), bossGate, bossRest: bossRest.join(), fin };
+        return { started, tot: Math.round(tot), tot3: Math.round(tot3), one: +one.toFixed(3), v0, mk, three, minIf: +minIf.toFixed(2), dur: +dur.toFixed(2), deny, bossK: +bossK.toFixed(3), bossGate, bossRest: bossRest.join(), adds, fin };
       } finally {
         U.unfix();
       }
@@ -30913,6 +30933,7 @@ async function ultSteps() {
     assert(r.minIf > 0 && r.dur <= 1.6, '千影：连闪全程无敌、连顿帧 1.6 秒内打完（hunt-ult-fx：原来 2.5）：' + JSON.stringify(r));
     assert(!r.deny.ult && r.deny.v === 100 && r.deny.ults === 0, '千影：10 米内没有敌人不放、不扣：' + JSON.stringify(r));
     assert(r.bossK > 0.9 && r.bossK < 1.1 && r.bossGate === 0.7 && r.bossRest === '1,false,0.7,1,1,false,false', '千影：首领吃足额、停在 70%，余下的刀砍在免疫上照常打完：' + JSON.stringify(r));
+    assert(/^a*Ba+$/.test(r.adds.seq) && r.adds.seq.length === 8 && r.adds.hp === 0.7 && r.adds.gate === 1 && r.adds.hit.every(Boolean), '千影：首领半路转阶段，余下的刀该砍旁边的小怪：' + JSON.stringify(r.adds));
     assert(r.fin.fin === 1 && r.fin.v === 30 && r.fin.exec && r.fin.dead, '千影终式：处决、返还 30：' + JSON.stringify(r));
     return '一个 ×' + r.one + '，三个 ' + r.three.join(' / ') + '（中间带印）；' + r.dur + ' 秒；首领 ×' + r.bossK + '；终式返还 ' + r.fin.v;
   });

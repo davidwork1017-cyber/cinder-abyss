@@ -12546,12 +12546,12 @@
   function huntHop(u, U) {
     let e = u.plan[u.k];
     const share = 1 / (u.cuts.get(e) || 1);
-    if (!e || e.dead || e.executed) {
+    if (!e || e.dead || e.executed || e.gateT > 0) {
       e = null;
       let bn = Infinity;
       for (const o of u.list) {
         if (o.dead || o.executed) continue;
-        const n = u.hitN.get(o) || 0;
+        const n = (u.hitN.get(o) || 0) + (o.gateT > 0 ? 1e3 : 0); // 转阶段的首领（免疫）排最后：有别的目标就砍别的，只剩它时照砍
         if (n < bn) {
           bn = n;
           e = o;
