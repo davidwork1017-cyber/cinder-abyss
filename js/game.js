@@ -5629,7 +5629,7 @@
       if (P.cds[id] > 0) continue;
       // 雷塔（storm-tower）：按住不放不连着放（会一直顶掉刚立起来、还没劈过的塔）。自己的塔还在时只认轻点，塔没了按住照样会再放
       if (G.SKILLS[id].deploy && G.SKILLS[id].mech !== 'pylon' && !(G.input.tap[slot] > 0) && G.towerUp && G.towerUp(id)) continue;
-      if (isWs && P.rstate && P.rstate.ov) continue; // 双枪齐射（0.3 秒）打完之前不接下一次乱射（超载强化回满了热度，连按会把没打完的子弹吞掉）
+      if (isWs && P.rstate && P.rstate.ov) continue; // 双枪齐射（0.3 秒）打完之前不接下一次乱射（接得上的话会把没打完的子弹吞掉）
       if (isWs && G.SKILLS[id].rgauge && !G.gaugeReady()) {
         // 远程武器的 R：量表没满放不出来，轻点只提示一句
         if (G.input.tap[slot] > 0) {
@@ -11786,7 +11786,7 @@
   WS_FX.rgatling = function (ctx, c) {
     const sk = ctx.sk, big = ctx.ov ? G.ULT.forge.r.gatling : null;
     const T = big ? Object.assign({}, sk.turret, big.turret) : sk.turret;
-    // 还在的旧炮台收起，换成这一对；巨型炮台还立着时平常的这一对不顶掉它（超载强化：热度回满后马上又能放一次）
+    // 还在的旧炮台收起，换成这一对；巨型炮台还立着时平常的这一对不顶掉它（超载强化退回一半热度，它还没收就可能又攒满了）
     for (let i = turrets.length - 1; i >= 0; i--) if (big || !turrets[i].arc) turretOff(turrets[i]);
     // 每一跳 = 两座炮台活满全程合起来打一个敌人时，整招（ctx 一击）的 1 / (n × dur / tick)
     const ticks = T.n * Math.round(T.dur / T.tick);
@@ -11871,12 +11871,12 @@
   function wildSplash(p, e) {
     const S = p.ctx.sk.splash;
     if (!S) return;
-    const R = S.r * Math.sqrt(p.ctx.area || 1);
+    const R = S.r * Math.sqrt(p.ctx.area || 1), mult = p.ctx.ov ? G.ULT.forge.r.revolver.splash : S.mult;
     const x = e.x, z = e.z;
     let n = 0;
     for (const o of enemiesIn(x, z, R)) {
       if (o === e) continue;
-      G.hitEnemy(o, p.ctx, S.mult, { ang: Math.atan2(o.x - x, o.z - z), w: 0, kb: 0.15, poise: 2, quiet: true, faint: true, extra: true });
+      G.hitEnemy(o, p.ctx, mult, { ang: Math.atan2(o.x - x, o.z - z), w: 0, kb: 0.15, poise: 2, quiet: true, faint: true, extra: true });
       n++;
     }
     if (n && G.vr() < 0.5) G.world.burst(x, 1.0, z, 0xffcf7a, 6, 4, 0.2);
@@ -12874,7 +12874,7 @@
     g.ammo = Math.min(g.ammo, G.SKILLS.basic_revolver.clip);
     if (how === 'r') {
       state.stats.ovR = (state.stats.ovR || 0) + 1;
-      if (CP.has.ult2) G.addGauge('heat', G.RANGED.max); // 超载强化：热度立刻回满
+      if (CP.has.ult2) P.gauge.heat = Math.max(P.gauge.heat || 0, G.ULT.forge.refill); // 超载强化：热度立刻回到一半
     }
     fxOpt('overload', false, how);
   }

@@ -1271,10 +1271,10 @@
     // ---------- 炉匠「枪械超载」（gunner-ult）----------
     "枪械超载": "Gun Overload",
     "超载强化": "Gun Overload+",
-    "超载中放出武器技后，热度立刻回满，能马上再放一次": "After you use your weapon skill during Overload, Heat refills at once, so you can use it again right away",
-    "再放的这一次是平常的武器技。": "The second use is the normal, unempowered skill.",
-    "烬魄满时按 V：热度立刻满，手里的枪强化 {dur} 秒；这期间的武器技也更强，放出去超载就结束": "With full Embersoul, press V: Heat fills at once and your gun is empowered for {dur}s; your weapon skill is stronger too, and using it ends Overload",
-    "机炮：射速 +{gr}%，不掉转速，子弹附加 {gl}% 闪电伤害，再跳向附近 {gn} 个敌人；武器技改放一座巨型炮台。喷枪：蓝火，伤害 +{fm}%，喷到 {fr} 米；焚天炎爆更大更痛。左轮：双持，{rc} 发装填一次，发发暴击；乱射一口气打空两把枪。": "Gatling: +{gr}% fire rate, the spin never drops, and bullets add {gl}% lightning damage and jump to {gn} nearby enemies; the weapon skill drops one giant turret. Flamer: blue fire with +{fm}% damage and {fr}m reach; Skyburn Blast is bigger and hits harder. Revolver: one in each hand, {rc} shots per reload, every bullet crits; Wild Shots empties both at once.",
+    "超载中放出武器技后，热度立刻回到一半": "After you use your weapon skill during Overload, Heat goes straight back to half",
+    "接着再放的是平常的武器技。": "The next use is the normal, unempowered skill.",
+    "烬魄满时按 V：热度立刻满，手里的枪强化 {dur} 秒。期间武器技也更强，但一放出去超载就结束，留到最后再放最划算": "With full Embersoul, press V: Heat fills at once and your gun is empowered for {dur}s. Your weapon skill is stronger too, but using it ends Overload, so save it for last",
+    "机炮：射速 +{gr}%，不掉转速，子弹附加 {gl}% 闪电伤害，再跳向附近 {gn} 个敌人；武器技改放一座巨型炮台。喷枪：蓝火，伤害 +{fm}%，喷到 {fr} 米；焚天炎爆更大更痛。左轮：双持，{rc} 发装填一次，发发暴击，伤害 +{rm}%，每发多穿 {rp} 个敌人；乱射一口气打空两把枪。": "Gatling: +{gr}% fire rate, the spin never drops, and bullets add {gl}% lightning damage and jump to {gn} nearby enemies; the weapon skill drops one giant turret. Flamer: blue fire with +{fm}% damage and {fr}m reach; Skyburn Blast is bigger and hits harder. Revolver: one in each hand, {rc} shots per reload, every bullet crits for +{rm}% damage and pierces {rp} more enemies; Wild Shots empties both at once.",
     "要拿着枪": "Needs a gun",
     // ---------- 夜猎被动 / 千影猎杀 / 索命印 / 冰弓（hunter-kit）----------
     "夜猎用时伤害 ×0.4，炸到的敌人冰缓 3 秒。": "As a Nighthunter: ×0.4 damage, and enemies caught in the blast are Chilled for 3s.",

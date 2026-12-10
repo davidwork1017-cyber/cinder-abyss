@@ -30821,7 +30821,7 @@ async function ultSteps() {
     return '持续 ' + r.end.t + ' 秒；结束时热度 ' + Math.round(r.end.heat);
   });
 
-  await step('枪械超载·三把枪和武器技：机炮射速按表加快、子弹跳电打到旁边的敌人；喷枪烧得到 7.8 米外（平常够不着）；左轮发发暴击；超载中的武器技更强、放出去超载就结束：巨型炮台只有一座、焚天炎爆打得到 9.5 米外、双枪齐射 12 发全暴击再装填；50 级放完热度回满', async () => {
+  await step('枪械超载·三把枪和武器技：机炮射速按表加快、子弹跳电打到旁边的敌人；喷枪烧得到 7.8 米外（平常够不着）；左轮发发暴击；超载中的武器技更强、放出去超载就结束：巨型炮台只有一座、焚天炎爆打得到 9.5 米外、双枪齐射 12 发全暴击再装填；50 级放完热度回到一半', async () => {
     await loadRaw(12, null, 'forge');
     const run = () => ev(() => {
       const P = G.player, S = G.state, F = G.ULT.forge, out = {}, heat = (v) => { P.gauge.heat = v; };
@@ -30903,7 +30903,7 @@ async function ultSteps() {
       G.input.tap[4] = 0;
       return { heat: P.gauge.heat, ready: G.gaugeReady(), ov: !!P.overload };
     });
-    assert(!u2.ov && u2.heat > 99 && u2.ready, '超载强化：武器技放完热度回满：' + JSON.stringify(u2));
+    assert(!u2.ov && u2.heat >= 50 && u2.heat < 60 && !u2.ready, '超载强化：武器技放完热度回到一半：' + JSON.stringify(u2));
     return '机炮 ' + r.gat.n0 + ' → ' + r.gat.n1 + ' 发 / 1.5 秒；旁边的 ' + r.gat.s0 + ' → ' + r.gat.s1 + '；齐射 ' + r.revR.n + ' 发';
   });
 

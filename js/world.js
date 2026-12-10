@@ -32272,7 +32272,7 @@
     pfPart('ringF', geo('fxRingThin', () => new T.TorusGeometry(1, 0.035, 3, 40)), add(null, T.DoubleSide), 24, 4);
   }
   // 枪械超载（炉匠角色技）的角色特效。game.js 开 / 关时调 W.overload；画在 drawOverload（rangedPfDraw 里）
-  const OV = { on: false, type: null, born: -9, hex: 0x5ab0ff, acc: 0, rim: null };
+  const OV = { on: false, type: null, born: -9, hex: 0x5ab0ff, acc: 0, rim: null, burst: false };
   // 整个人的轮廓染一道冰蓝（加在自己的轮廓光上，不加 draw；加多少扣多少）。换了骨架（换画质 / 模型包刚到）时补到新的上面
   const OV_RIM = [0.12, 0.42, 1.0];
   function ovRim(ent) {
@@ -32291,8 +32291,7 @@
       if (PF.vShape) {
         b2Ring(P.x, P.z, 1.7, 0xff9a40, 0x5a2410, 0.3);
         b2Ring(P.x, P.z, 1.15, 0x6ab8ff, 0x14304e, 0.35);
-        vsBrush(VSH.bar, 4, 2, 0xb8e4ff, 0x3a8cf0, 0.5, 0.35, 0.6);
-        for (let k = 0; k < (lo ? 3 : 6); k++) zig(P.x, 1.1, P.z, (k / 6) * TAU + vr(-0.3, 0.3), vr(-0.4, 0.1), 2, 0.45, 0.1);
+        OV.burst = true; // 炸开的一圈电弧等特写放完再出（特写时画面是冻住的，会成一圈白刀片围着腰，见 drawOverload）
       } else W.ring(P.x, P.z, 1.7, 0xff9a40, 0.3);
       W.shake(0.2);
     } else if (a !== 'off') {
@@ -32306,10 +32305,16 @@
     const P = G.player, O = P && P.overload;
     if (!O || !ent) {
       if (OV.rim) ovRim(null);
+      OV.burst = false;
       return;
     }
     ovRim(ent);
     const lo = qualId === 'low', kl = lo ? 0.85 : 1, x = P.x, z = P.z, f = O.t / O.dur, age = wtime - OV.born, pop = Math.min(1, age / 0.2);
+    if (OV.burst && !(G.cutin && G.cutin.on())) {
+      OV.burst = false;
+      vsBrush(VSH.bar, 4, 2, 0xb8e4ff, 0x3a8cf0, 0.5, 0.35, 0.6);
+      for (let k = 0; k < (lo ? 3 : 6); k++) zig(x, 1.1, z, (k / 6) * TAU + vr(-0.3, 0.3), vr(-0.4, 0.1), 2, 0.45, 0.1);
+    }
     if (PF.vShape) {
       tuPose(x, 0.06, z, -HALF_PI, 0, 0, 0.95 * pop, 0.95 * pop, 1);
       vsNow(VSH.ring, 0.75 * kl, 0.3 * kl, 0.06 * kl, 0.2, 0.2, 0.8);
@@ -32450,7 +32455,7 @@
     r = Math.max(0.4, r || 1);
     dur = dur || 3;
     RF.fires.push({ x, z, r, t: 0, dur, seed: rand(0, 100), acc: 0, big: !!big, blue: !!blue });
-    if (!noDecal && !(blue && big)) W.decal(1, x, z, r * 1.05, rand(0, TAU), 0x2a1408, dur + 1.2); // 蓝焰炎爆铺到 8 米：垫一整片焦痕地面就全黑了，只留中间那一块（fireNova）
+    if (!noDecal && !(blue && big)) W.decal(1, x, z, r * 1.05, rand(0, TAU), 0x2a1408, dur + 1.2); // 蓝焰炎爆铺到 8 米：垫一整片焦痕地面就全黑了，中间那一块也不留（fireNova）
   };
   // 焚天炎爆：脚下炸开一圈火浪，往外推开的火团 + 地上留一大片火
   W.fireNova = function (x, z, R, blue) {
@@ -32464,7 +32469,7 @@
       W.ring(x, z, R, 0xff7a2c, 0.5);
       W.ring(x, z, R * 0.6, 0xffd08a, 0.35);
     }
-    W.decal(1, x, z, blue ? 3 : R * 0.9, rand(0, TAU), 0x2a1408, 5);
+    if (!blue) W.decal(1, x, z, R * 0.9, rand(0, TAU), 0x2a1408, 5); // 蓝焰炎爆不留焦痕：黑圆盘压在主角脚下，像个洞
     const n = 48;
     for (let i = 0; i < n; i++) {
       const a = (i / n) * TAU + rand(-0.05, 0.05), v = R / 0.5 * rand(0.85, 1.05);
@@ -33258,8 +33263,9 @@
       const a = f.t / f.life, s = f.s * (0.45 + a * 1.3), fl = 1 + 0.15 * Math.sin(wtime * 31 + f.ph);
       const r = 1, g = a < 0.25 ? 0.75 - a : 0.5 - a * 0.4, b = a < 0.2 ? 0.3 : 0.06, kk = a < 0.75 ? 1 : (1 - a) * 4;
       const vl = Math.hypot(f.vx, f.vz) || 1;
-      mStretch(f.x, f.y, f.z, f.vx / vl, 0.15, f.vz / vl, s * 0.9 * fl, s * 1.5);
-      if (f.blue) pfPut('flameN', b * 0.5 * kk, g * 0.5 * kk, r * kk * (1 - a * 0.3)); // 蓝火：红蓝对调、绿压一点
+      const bk = f.blue ? 0.25 + 0.75 * kk : 1; // 蓝火熄灭时缩小、颜色不压暗：不发光的那层压到深蓝就成了一片片黑叶子
+      mStretch(f.x, f.y, f.z, f.vx / vl, 0.15, f.vz / vl, s * 0.9 * fl * bk, s * 1.5 * bk);
+      if (f.blue) pfPut('flameN', 0.04, 0.3 - a * 0.1, 1 - a * 0.25); // 蓝火：红蓝对调、绿压一点
       else pfPut('flameN', r * kk * (1 - a * 0.4), g * kk, b * kk);
       if (a < 0.6) {
         const hk = f.wave ? 0.45 : 0.9;
@@ -33310,7 +33316,7 @@
   function drawFire(F, dt) {
     const fin = Math.min(1, F.t / 0.18), fout = Math.min(1, (F.dur - F.t) / 0.7), a = fin * fout;
     const bl = F.blue, put = bl ? (k, r, g, b) => pfPut(k, b * 0.6, g * 0.72, r) : pfPut; // 蓝火：红蓝对调，绿压低（不然像素调色板会配成青绿）
-    const n = Math.max(3, Math.min(F.big ? 26 : 10, Math.round(F.r * F.r * 1.6)));
+    const wide = bl && F.big, n = wide ? (qualId === 'low' ? 24 : 44) : Math.max(3, Math.min(F.big ? 26 : 10, Math.round(F.r * F.r * 1.6)));
     // 一地发红的余烬：贴地的小光斑，一明一暗地跳（火的范围靠它连成一片，火舌只是点缀）
     const ne = Math.max(5, Math.min(F.big ? 90 : 18, Math.round(F.r * F.r * 5)));
     for (let k = 0; k < ne; k++) {
@@ -33321,9 +33327,10 @@
     }
     if (bl && F.big) {
       // 蓝焰炎爆的火海范围大：不铺底光（会成一块实心蓝），沿边一圈火舌把范围勾出来，里面只留零星的火
-      const ns = qualId === 'low' ? 22 : 36;
+      // （半径 9 米多，游戏镜头里看得到的多半在圈内：里面再来半圈大小的一道）
+      const ns = qualId === 'low' ? 30 : 54, ni = Math.round(ns / 3);
       for (let k = 0; k < ns; k++) {
-        const ang = (k / ns) * TAU + hash2(k, Math.floor(F.seed) + 5) * 0.12, r = F.r * (0.97 + 0.05 * hash2(k, Math.floor(F.seed) + 9));
+        const inr = k < ni, ang = (inr ? k / ni : (k - ni) / (ns - ni)) * TAU + hash2(k, Math.floor(F.seed) + 5) * 0.2, r = F.r * ((inr ? 0.5 : 0.97) + 0.06 * hash2(k, Math.floor(F.seed) + 9));
         const fl = 0.7 + 0.35 * Math.sin(wtime * (8 + (k % 5)) + k * 2.3), sz = 0.52 * a;
         mStretch(F.x + Math.sin(ang) * r, 0.05, F.z + Math.cos(ang) * r, 0, -1, 0, sz * 0.8, sz * 1.6 * fl);
         pfPut('flameN', 0.03, 0.24, 1.0);
@@ -33342,7 +33349,7 @@
       const h1 = hash2(k * 7 + 1, Math.floor(F.seed)), h2 = hash2(k * 13 + 5, Math.floor(F.seed) + 3);
       const ang = h1 * TAU, d = Math.sqrt(h2) * F.r * 0.92;
       const x = F.x + Math.sin(ang) * d, z = F.z + Math.cos(ang) * d;
-      const fl = 0.75 + 0.35 * Math.sin(wtime * (9 + h1 * 6) + k * 1.7), sz = (0.34 + h2 * 0.22) * a;
+      const fl = 0.75 + 0.35 * Math.sin(wtime * (9 + h1 * 6) + k * 1.7), sz = (0.34 + h2 * 0.22) * a * (wide ? 1.4 : 1);
       mStretch(x, 0.05, z, 0, -1, 0, sz * 0.75, sz * 1.5 * fl);
       put('flameN', 0.95, 0.32 + 0.12 * h1, 0.05);
       if (k % 2 === 0) {
