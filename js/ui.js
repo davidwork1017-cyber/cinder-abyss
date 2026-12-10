@@ -9765,8 +9765,9 @@
     const box = (e) =>
       e.offsetParent === hudEl ? { l: e.offsetLeft, t: e.offsetTop, r: e.offsetLeft + e.offsetWidth, b: e.offsetTop + e.offsetHeight } : (({ left, top, right, bottom }) => ({ l: left, t: top, r: right, b: bottom }))(mlFrame(e));
     const info = { touch, lane: [], centre: [] };
-    // 矮手机（画面高不到 350）：大字提示亮着的那几秒，状态栏先让出来（道里放不下两样）
+    // 矮手机（画面高不到 350）：格子矮一截；大字提示亮着的那几秒，状态栏先让出来（道里放不下两样）
     const stRow = document.getElementById('status-row');
+    if (stRow) stRow.classList.toggle('squat', touch && G.viewH() < 350);
     if (stRow) stRow.classList.toggle('yield', touch && G.viewH() < 350 && !!((big && big.classList.contains('on')) || (bigS && bigS.classList.contains('on'))));
     if (touch) {
       const vw = G.viewW(), vh = G.viewH();
@@ -9965,7 +9966,10 @@
       if (!panel && toasts.children.length) {
         // 窄窗口里 toast 伸到左上那一列（区域名、按键提示）下面：排到那一列下面
         const tw = toasts.offsetWidth;
-        if (zr && fW() / 2 - tw / 2 < zr.right + ML_GAP) y = Math.max(y, zr.bottom + ML_GAP);
+        // 矮窗口的状态栏排在这一列最下面，比按键提示窄：toast 碰不到它时只排到按键提示下面
+        const sr = stRow && zb.contains(stRow) && stRow.offsetHeight ? box(stRow) : null;
+        const tl = fW() / 2 - tw / 2 - ML_GAP;
+        if (zr && tl < zr.right) y = Math.max(y, (sr && tl >= sr.r ? sr.t - 7 : zr.bottom) + ML_GAP);
         if (y > 92) mlSet(toasts, 'top', Math.round(y) + 'px');
         else mlSet(toasts, 'top', '');
         y = Math.max(y, 92);
@@ -9995,7 +9999,7 @@
       let by = 0;
       let fl = fH() - 8;
       const con = document.getElementById('console');
-      const pp = document.getElementById('pp-remind'), st = document.getElementById('status-row');
+      const pp = document.getElementById('pp-remind'), st = con && con.contains(stRow) ? stRow : null; // 状态栏在技能栏上面时（矮窗口在左上）
       for (const e of [con && con.querySelector('#bar'), st && st.classList.contains('on') ? st : null, pp && pp.classList.contains('on') ? pp : null]) if (e && e.getClientRects().length) fl = Math.min(fl, mlFrame(e).top - ML_GAP);
       const torso = mlTorso();
       const bigOn = !!big && big.classList.contains('on');

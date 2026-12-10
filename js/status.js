@@ -23,8 +23,8 @@
   const TICK = 200; // 毫秒：一秒刷 5 次
   const LOW = 3; // 最后几秒：闪、秒数带一位小数
   const LINGER = 1500; // 毫秒：全没了以后这一行再留一会儿，免得旁边的天赋提醒、提示跟着短增益跳来跳去
-  // 一行最多几格，多出来的收进最后一格「+N」。zone：排在区域名下面时（触屏；矮窗口的桌面），窄手机再少一格，免得伸到中间的事件条下面
-  const CAP = { desk: 12, zone: 5, narrow: 4 };
+  // 一行最多几格，多出来的收进最后一格「+N」。zone：排在区域名下面时（触屏；矮窗口的桌面），窄手机再少一格，免得伸到中间的事件条下面；够宽的矮窗口（≥ 1240）放得下 8 格，碰不到首领条
+  const CAP = { desk: 12, wide: 8, zone: 5, narrow: 4 };
   const SHORT = 760; // 桌面窗口矮于这么多：技能栏上面没有地方了（大字提示会被顶到角色身上），也排到区域名下面
 
   G.statusAdd = function (d) {
@@ -237,7 +237,7 @@
     ui.touch = touch;
     if (ui.low !== low) {
       ui.low = low;
-      ui.root.classList.toggle('zone', low);
+      ui.root.classList.toggle('under', low);
       if (low) ui.zone.appendChild(ui.root);
       else ui.desk.parentNode.insertBefore(ui.root, ui.desk);
     }
@@ -309,7 +309,7 @@
     if (!ui.root || (!force && now - ui.at < TICK)) return false;
     ui.at = now;
     const touch = !!(G.touch && G.touch.on), low = touch || G.viewH() < SHORT;
-    place(touch, low, !low ? CAP.desk : touch && G.viewW() < 700 ? CAP.narrow : CAP.zone);
+    place(touch, low, !low ? CAP.desk : touch ? (G.viewW() < 700 ? CAP.narrow : CAP.zone) : G.viewW() < 1240 ? CAP.zone : CAP.wide);
     const live = !P.dead && !!G.state.zone;
     let ch = ui.n < 0;
     for (let i = 0; i < LIST.length; i++) {
