@@ -2682,15 +2682,25 @@
       while (q > 1 && Math.floor(D / q) < NS[0]) q--;
       return [NS.filter((n) => n <= D / q).pop() || NS[0], q];
     };
+    // 一半宽是多少 cqw：本来就是 50；界面缩放（body 的 zoom）下 WebKit 把容器单位多乘了一遍缩放，量出来除掉
+    function half() {
+      const a = document.createElement('div');
+      a.style.cssText = 'position:absolute;left:0;top:0;width:200px;height:200px;visibility:hidden;container-type:size';
+      a.innerHTML = '<div style="width:50cqw;height:1px"></div>';
+      document.body.appendChild(a);
+      const w = a.getBoundingClientRect().width, c = a.firstChild.getBoundingClientRect().width;
+      a.remove();
+      return w > 0 && c > 0 ? +((25 * w) / c).toFixed(3) : 50;
+    }
     function rules() {
-      const u = G.uipx ? G.uipx.st : { P: 1, kd: 1 }, s = u.P + '|' + u.kd;
+      const u = G.uipx ? G.uipx.st : { P: 1, kd: 1 }, hf = half(), s = u.P + '|' + u.kd + '|' + hf;
       if (st && s === sig) return;
       sig = s;
       const px = (v) => +(v / u.kd).toFixed(5) + 'px';
       // 用 float 摆、不用定位：和原来的背景图一样画在文字底下，也不用管 .ico 自己是不是定位元素（float 的外边距不会和外面合并）
       const face = ([n, q]) => {
         const o = A.at[n], S = n * q;
-        return '{width:' + px(S) + ';height:' + px(S) + ';margin:calc(50cqh - ' + px(S / 2) + ') 0 0 calc(50cqw - ' + px(S / 2) + ');background-size:' + px(A.w * q) + ' ' + px(A.h * q) +
+        return '{width:' + px(S) + ';height:' + px(S) + ';margin:calc(' + hf + 'cqh - ' + px(S / 2) + ') 0 0 calc(' + hf + 'cqw - ' + px(S / 2) + ');background-size:' + px(A.w * q) + ' ' + px(A.h * q) +
           ';background-position:calc(' + px(-o[0] * q) + ' - var(--ix)*' + px(S) + ') calc(' + px(-o[1] * q) + ' - var(--iy)*' + px(S) + ')}';
       };
       let css = '.ico{--ix:0;--iy:0;container:pxi/size}' +

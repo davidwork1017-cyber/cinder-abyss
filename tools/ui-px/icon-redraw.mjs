@@ -192,11 +192,11 @@ on('sk-basic_gatling', (g, P) => {
   P.line(g, (p) => p.M(-3.6, 6).L(-3.6, 15).M(3.6, 6).L(3.6, 15), '#3a3340', 2, m);
   P.solid(g, (p) => p.R(-8, 16, 16, 12, 1), '#655c69', { m, hi: 0.3, lo: 0.4 });
 });
-// 猎弓：一支箭拐着弯追过去
+// 猎弓：一支箭拐着弯往右下追过去（右上角在技能栏里有「普攻」小签，箭头不放那边）
 on('sk-basic_huntbow', (g, P) => {
-  P.glow(g, (p) => p.M(-27, 25).Q(-25, -3, -4, -9), '#2a5a40', { stroke: 2.4, blur: 0, core: '#8fd07a' });
-  P.glow(g, (p) => p.M(-15, 26).Q(-13, 9, 1, 2), '#2a5a40', { stroke: 2, blur: 0, core: '#4c8a5a' });
-  arrow(g, P, P.rot(68, 1, 9, -12), { len: 42, col: '#c4f0a8', shaft: '#a0703e', fletch: '#4c8a5a', head: 8, sw: 3 });
+  P.glow(g, (p) => p.M(-28, 4).Q(-24, -21, -7, -14), '#2a5a40', { stroke: 2.6, blur: 0, core: '#8fd07a' });
+  P.glow(g, (p) => p.M(-28, 17).Q(-24, -5, -10, -3), '#2a5a40', { stroke: 2.2, blur: 0, core: '#8fd07a' });
+  arrow(g, P, P.rot(128, 1, 8, 4), { len: 46, col: '#c4f0a8', shaft: '#a0703e', fletch: '#4c8a5a', head: 8.6, sw: 3 });
 });
 // 鹰眼：准星套住目标，箭正中当中
 on('sk-basic_eagle', (g, P) => {
