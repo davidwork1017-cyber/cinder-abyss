@@ -263,5 +263,6 @@ html.ui-px :is(.btn, .seg-b, .chk, .m-btn, .tree-zoom button, .kh, .skill-card, 
 html.ui-px body :is(.m-btn, .ch-card:not(.empty), .cl-card) { border-width: 1px 1px 1px 3px; }
 html.ui-px .wmap { border-width: 1px; box-shadow: 0 0 0 calc(var(--p) - 1px) #40281c; }
 html.ui-px .inv-tips { border-top-width: 1px; }
+html.ui-px :is(.m-row, .m-gt) { margin-bottom: calc(1px - var(--bw)); } /* 设置一列十几行，每行和每组标题的线粗出来的那一点不占排版，不然 1080p 下最后一行放不下 */
 :where(html.ui-px) kbd { line-height: calc(18px - 3 * var(--p)); } /* 键帽的边比原来厚，字行收窄，总高还是 18 px，不把行撑高。:where：各处自己写了行高的照旧 */
 html.ui-px:not(.touch-ui) .wm-card .sh-kind { letter-spacing: 0; white-space: normal; } /* 地图区域卡的小标题：放不下就折行，不截断 */

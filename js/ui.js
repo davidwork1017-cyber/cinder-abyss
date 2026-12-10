@@ -7944,7 +7944,7 @@
       setLangRow() +
       setGrp(G.T('画面'),
         // 像素画面下画质不管泛光 / 环境光遮蔽 / 抗锯齿（像素画面不走后期链），只调阴影、贴图和薄雾：说明行跟着改（style-pixel）
-        setRow(G.T('画质'), G.px && G.world.pxRender ? (o.quality === 'auto' ? G.T('自动选择，掉帧时自动调低；') : '') + G.T('像素画面下：调阴影、贴图和薄雾的细节') : o.quality === 'auto' ? G.T('自动选择，明显掉帧时会自动调低') : G.T('电脑吃力时调低'), setSeg(SET_Q, q, 'quality', 'q')) +
+        setRow(G.T('画质'), G.px && G.world.pxRender ? (o.quality === 'auto' ? G.T('自动选择，掉帧时调低阴影、贴图和薄雾') : G.T('像素画面下：调阴影、贴图和薄雾的细节')) : o.quality === 'auto' ? G.T('自动选择，明显掉帧时会自动调低') : G.T('电脑吃力时调低'), setSeg(SET_Q, q, 'quality', 'q')) +
         // vf-vfx3：区域氛围（飘雪、余烬、远处的雷……），默认开
         setSw(G.T('环境特效'), G.T('各区飘雪、余烬、远雷这类背景效果'), o.ambience !== false, 'data-tact="opt" data-opt="ambience"') +
         // pc-ui：界面缩放（只在桌面；存在这台设备上，见 world.js 的 G.uiScalePref）

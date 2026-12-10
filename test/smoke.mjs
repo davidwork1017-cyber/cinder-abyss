@@ -31612,7 +31612,7 @@ async function labSteps() {
     const s0 = await st();
     assert(s0.sw && s0.sw.grp === '画面' && s0.sw.mgrp === '地图' && s0.sw.px && s0.sw.map && s0.sw.txt.includes('像素画面') && s0.sw.txt.includes('关掉回到原来的立体画面') && !s0.sw.txt.includes('（实验）') && !s0.sw.tip && !s0.sw.mtip && !s0.labGrp, '「画面」一组应有开着的「像素画面」、「地图」一组应有开着的「开放式荒原」，没有「实验」一组、没有「可能有显示问题」：' + JSON.stringify(s0.sw) + ' 实验组 ' + s0.labGrp);
     assert(s0.loaded.px && s0.loaded.map && s0.pxJs && s0.mapJs && s0.gpx && s0.pxr === 'function' && s0.open && s0.lab === null && !s0.note, '默认：两个脚本都加载、不该有 cinder-abyss-lab：' + JSON.stringify(s0));
-    assert(s0.qnote.includes('像素画面下：调阴影、贴图和薄雾的细节'), '像素画面开着时「画质」的说明应写明只调阴影、贴图和薄雾：' + JSON.stringify(s0.qnote));
+    assert(s0.qnote.includes('阴影、贴图和薄雾'), '像素画面开着时「画质」的说明应写明只调阴影、贴图和薄雾：' + JSON.stringify(s0.qnote));
     cleanText(s0.sw.txt, '像素画面 / 开放式荒原开关');
     await page.click(root + ' [data-tact="labpx"]');
     await page.click(root + ' [data-tact="labmap"]');
@@ -31623,7 +31623,7 @@ async function labSteps() {
     await openLab();
     const s2 = await st();
     assert(!s2.loaded.px && !s2.loaded.map && !s2.pxJs && !s2.mapJs && !s2.gpx && s2.pxr === 'undefined' && !s2.open && !s2.sw.px && !s2.sw.map && !s2.note, '载入后两个脚本都不该加载、开关照存的、不再提示：' + JSON.stringify(s2));
-    assert(!s2.qnote.includes('像素画面下') && (s2.qnote.includes('电脑吃力时调低') || s2.qnote.includes('明显掉帧时会自动调低')), '像素画面关着时「画质」的说明应是原来的：' + JSON.stringify(s2.qnote));
+    assert(!s2.qnote.includes('阴影、贴图和薄雾') && (s2.qnote.includes('电脑吃力时调低') || s2.qnote.includes('明显掉帧时会自动调低')), '像素画面关着时「画质」的说明应是原来的：' + JSON.stringify(s2.qnote));
     await page.click(root + ' [data-tact="labpx"]');
     await page.click(root + ' [data-tact="labmap"]');
     const s3 = await st();
@@ -40326,6 +40326,34 @@ async function uiDeskStyleStep() {
     assert(JSON.stringify(a2) === JSON.stringify(a0) && !n2 && !bad2.length, '再打开应和拨之前一样、不再提示：' + JSON.stringify({ a2, n2, bad2: bad2.slice(0, 6).map((k) => k + '：' + on0[k] + ' → ' + on1[k]) }));
     assert(diff.length > 10 && diff.includes('#panel-win|background-image') && !/gradient/.test(on0['#panel-win|background-image']), '像素风的界面应是另一套样式（平色、没有渐变）：' + JSON.stringify(diff.slice(0, 12)));
     return diff.length + ' 项样式当场换、换回后逐项一样；关着时 ' + Object.keys(DESK_STYLE_MAIN).length + ' 项和 main 相等';
+  });
+  await step('设置·像素画面：1920×1080 下设置页一屏放得下——每一行都整个在卡片里、不用滚；画质「自动」和「高」两种说明都是；每行和关着像素界面时一样高', async () => {
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    const q0 = await ev(() => G.save.opts.quality), got = {};
+    const read = () => ev(() => {
+      const b = document.querySelector('#pause .m-body'), B = b.getBoundingClientRect(), L = [...b.querySelectorAll('.m-row')].map((n) => [n, n.getBoundingClientRect()]).filter((x) => x[1].height);
+      return { on: document.documentElement.classList.contains('ui-px'), sh: b.scrollHeight, ch: b.clientHeight, out: L.filter((x) => x[1].top < B.top - 0.5 || x[1].bottom > B.bottom + 0.5).map((x) => x[0].innerText.slice(0, 12)), pitch: L.map((x, i) => [x[0].querySelector('b').textContent, +(x[1].height + parseFloat(getComputedStyle(x[0]).marginBottom)).toFixed(1)]) };
+    });
+    try {
+      for (const q of ['auto', 'high']) for (const on of [true, false]) {
+        await ev((q) => { G.ui.close(); G.save.opts.quality = q; }, q);
+        await pxUi(on);
+        await ev(() => { G.ui.pause(); document.querySelector('#p-menu [data-tact="settings"]').click(); });
+        await frames(2);
+        const r = (got[q + on] = await read());
+        assert(r.on === on && r.pitch.length > 15, '设置页没打开：' + JSON.stringify(r));
+        assert(!r.out.length && r.sh <= r.ch + 1, (on ? '像素界面' : '原来的界面') + '、画质 ' + q + '：设置页一屏放不下：' + JSON.stringify({ out: r.out, sh: r.sh, ch: r.ch }));
+      }
+      for (const q of ['auto', 'high']) {
+        const a = got[q + true].pitch, b = got[q + false].pitch, bad = a.filter((x, i) => Math.abs(x[1] - b[i][1]) > 0.6);
+        assert(a.length === b.length && !bad.length, '画质 ' + q + '：这几行开着像素界面时更高：' + JSON.stringify(bad));
+      }
+    } finally {
+      await ev((q) => { G.ui.close(); G.save.opts.quality = q; }, q0);
+      await pxUi(true);
+      await page.setViewportSize({ width: 1366, height: 768 });
+    }
+    return got.autotrue.pitch.length + ' 行，内容高 ' + got.autotrue.sh + ' / ' + got.autotrue.ch;
   });
 }
 let uiDeskRead = null;
