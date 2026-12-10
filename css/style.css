@@ -5648,7 +5648,11 @@ html.touch-ui .ult-sep { display: none !important; }
 #cutin { --bh: max(30vh, 160px); position: fixed; inset: 0; z-index: 40; display: none; overflow: hidden; pointer-events: none; } /* --bh：斜带高度，立绘按它缩放 */
 #cutin.on { display: block; pointer-events: auto; }
 html.cutin-on #hud, html.cutin-on #wui, html.cutin-on #mm-icons, html.cutin-on #toasts, html.cutin-on #coach, html.cutin-on #reticle,
-html.cutin-on #big-toast, html.cutin-on #big-toast-stack, html.cutin-on #touch, html.cutin-on #lowlife, html.cutin-on #vignette { filter: opacity(var(--ci-hud, 1)); } /* 乘在它们自己的 opacity 上（受伤闪红、濒死这些平时 opacity 0 的不会被顶亮） */
+html.cutin-on #big-toast, html.cutin-on #big-toast-stack, html.cutin-on #touch, html.cutin-on #lowlife, html.cutin-on #vignette,
+html.cutin-on #narr, html.cutin-on #overlay, html.cutin-on #save-bar, html.cutin-on #tip { filter: opacity(var(--ci-hud, 1)); } /* 乘在它们自己的 opacity 上（受伤闪红、濒死这些平时 opacity 0 的不会被顶亮）。
+   旁白卡 / 区域卡（#narr）只淡不停：计时、进出场照走，演出完还没到点就接着亮着，到点了就已经收了。#overlay 是敌人名牌、血条、飘字、掉落标签和小地图底。
+   载入遮罩（#zone-loading）不在这里：盖着的时候不能被演出淡掉 */
+html.cutin-on #big-toast { filter: opacity(var(--ci-hud, 1)) !important; } /* 大字提示的入场动画（bt-in，both）收尾停在 filter: none，动画压过普通规则，上面那条对它不起作用；!important 压得过动画 */
 #cutin .ci-grade {
   position: absolute;
   inset: 0;

@@ -30081,6 +30081,116 @@ async function ultSteps() {
     return occlLine(r);
   });
 
+  await step('焚心断·特写里没有 HUD 字：区域卡亮着时放（完整 / 简短 / 跳过）、放到一半到点，定格里区域卡、提示、叠加层（名牌、血条、小地图底）、存档条、悬浮提示全淡没，载入遮罩不淡；演出完区域卡还没到点就接着亮（不重播入场）、到点了就不再出来', async () => {
+    await loadRaw(12);
+    const r = await ev(async () => {
+      const root = document.documentElement, $ = (id) => document.getElementById(id), N = $('narr');
+      const now0 = performance.now, story0 = window.__noStory, seen0 = G.save.seen;
+      // 区域卡按 performance.now 计时：这一步换成跟着 G.tick 走的钟，机器慢也落在同一刻
+      let now = performance.now();
+      performance.now = () => now;
+      const adv = (sec) => {
+        for (let i = 0, n = Math.round(sec * 60); i < n; i++) {
+          now += 1000 / 60;
+          G.tick(1 / 60);
+          if (i % 3 === 2 || i === n - 1) G.ui.update();
+        }
+      };
+      // 不跑实时循环的这一刻，过渡直接走到头
+      const fin = () => { for (const e of [N, $('big-toast')]) if (e) for (const a of e.getAnimations({ subtree: true })) a.finish(); };
+      const fade = (e) => { const m = /opacity\(([\d.]+)\)/.exec(getComputedStyle(e).filter); return m ? +m[1] : 1; };
+      // 页面里直接挂在 body 下、这会儿看得见的东西（3D 画布和演出自己不算）
+      const left = () => Array.from(document.body.children).filter((e) => {
+        if (/^(SCRIPT|STYLE)$/.test(e.tagName) || e.id === 'gl' || e.id === 'cutin' || !e.getClientRects().length) return false;
+        const c = getComputedStyle(e);
+        return c.visibility !== 'hidden' && +c.opacity * fade(e) > 0.01 && (e.tagName === 'CANVAS' || !!e.innerText.trim());
+      }).map((e) => e.id || e.tagName).sort().join();
+      const card = () => { const v = G.ui.narr(); return { on: v.on, out: v.out, t: +v.t.toFixed(2), cls: N.className, op: +getComputedStyle(N).opacity, fade: fade(N), anim: N.getAnimations({ subtree: true }).length }; };
+      const tmp = [];
+      const show = (id, txt) => { // 平时不常出来的几样：临时亮出来
+        let e = $(id);
+        if (!e) { e = document.createElement('div'); e.id = id; document.body.appendChild(e); tmp.push(() => e.remove()); }
+        const h = e.innerHTML, c = e.className;
+        if (!e.textContent.trim()) e.textContent = txt;
+        e.classList.add('on');
+        tmp.push(() => { e.innerHTML = h; e.className = c; });
+      };
+      const out = {};
+      try {
+        window.__noStory = false;
+        for (const [name, mode, at, stop] of [['full', 'full', 1, 0], ['short', 'short', 1, 0], ['skip', 'full', 1, 0.7], ['late', 'full', 2.9, 0]]) {
+          G.save.seen = {};
+          G.enterZone(0, 0, undefined, 1);
+          G.debug.hold(true);
+          G.clearEnemies();
+          for (const t0 = Date.now(); G.world.assetsPending() && Date.now() - t0 < 60000; ) await new Promise((res) => setTimeout(res, 100));
+          for (let i = 0; i < 200 && !G.ui.narr().on; i++) { G.clearEnemies(); adv(1 / 20); }
+          U.arena(mode);
+          G.clearEnemies();
+          U.mob('brute', 2.5, -2, { elite: true, awake: true });
+          adv(at);
+          fin();
+          if (name === 'full') {
+            G.ui.toast('提示（样例）');
+            G.ui.passiveToast('guard', { name: '大字（样例）', line: '一行字' });
+            show('save-bar', '存档（样例）');
+            show('tip', '悬浮提示（样例）');
+            show('zone-loading', '载入（样例）');
+            fin(); // 大字提示的入场动画走完（收尾停在 filter: none，淡出要压得过它）
+          }
+          const v = (out[name] = { pre: card(), preLeft: left() });
+          G.save.ult = 100;
+          G.press('KeyV');
+          for (let i = 0; i < 30 && !G.cutin.on(); i++) adv(1 / 60);
+          v.on = G.cutin.on();
+          while (G.cutin.on() && G.cutin.time() < (mode === 'short' ? 0.2 : 0.6)) adv(1 / 60);
+          fin();
+          v.hold = left().split(',').filter((id) => id !== 'zone-loading').join(); // 载入遮罩本来就不淡，下面单独查
+          v.holdCard = card();
+          if (name === 'full') v.load = fade($('zone-loading'));
+          while (G.cutin.on() && !(stop && G.cutin.time() > stop)) adv(1 / 60);
+          if (stop) G.cutin.skip();
+          G.ui.update();
+          v.end = card();
+          v.endLeft = left();
+          v.root = root.classList.contains('cutin-on') + '|' + root.style.getPropertyValue('--ci-hud');
+          while (tmp.length) tmp.pop()();
+          adv(3.2);
+          fin();
+          adv(0.2);
+          v.gone = card();
+          U.run(3);
+        }
+      } finally {
+        while (tmp.length) tmp.pop()();
+        performance.now = now0;
+        window.__noStory = story0;
+        if (seen0 === undefined) delete G.save.seen;
+        else G.save.seen = seen0;
+        G.cutin.skip();
+        G.ui.toastReset();
+        G.ui.narrSkip();
+      }
+      return out;
+    });
+    const j = JSON.stringify(r);
+    const has = (s, id) => s.split(',').includes(id);
+    for (const k of ['full', 'short', 'skip', 'late']) {
+      const v = r[k];
+      assert(v.on && v.pre.on && v.pre.op === 1 && has(v.preLeft, 'narr') && has(v.preLeft, 'overlay'), '放之前区域卡应亮着（' + k + '）：' + j);
+      assert(v.hold === '', '定格里不该还有 HUD（' + k + '）：' + v.hold + ' ' + j);
+      assert(v.holdCard.fade === 0 && v.end.fade === 1 && v.root === 'false|', '演出里淡没、演出完复原（' + k + '）：' + j);
+      assert(!v.gone.on && v.gone.cls === '', '到点后区域卡照常收掉（' + k + '）：' + j);
+    }
+    assert(['save-bar', 'tip', 'toasts', 'big-toast', 'zone-loading'].every((id) => has(r.full.preLeft, id)) && r.full.load === 1, '样例应都亮着、载入遮罩不淡：' + j);
+    for (const k of ['full', 'short', 'skip']) {
+      const e = r[k].end;
+      assert(e.on && !e.out && e.cls === 'show on l2' && e.op === 1 && e.anim === 0 && e.t > r[k].pre.t && has(r[k].endLeft, 'narr'), '演出完区域卡接着亮、不重播入场（' + k + '）：' + j);
+    }
+    assert(!r.late.end.on && r.late.end.cls === '' && !has(r.late.endLeft, 'narr'), '演出里到点的区域卡不该再出来：' + j);
+    return '演出完区域卡计时 完整 ' + r.full.end.t + ' / 简短 ' + r.short.end.t + ' / 跳过 ' + r.skip.end.t + ' 秒，照常接着亮';
+  });
+
   await step('焚心断·按键：面板开着按 V 不放、关掉面板也不补放；处决途中按 V 记着，处决完立刻放；演出中按空格跳过、空格不变成翻滚；烬魄不满按 V，圆钮抖一下写「烬魄未满」', async () => {
     await loadRaw(12);
     const key = (code) => ev((code) => { window.dispatchEvent(new KeyboardEvent('keydown', { code, key: code === 'Space' ? ' ' : code.slice(-1).toLowerCase(), bubbles: true })); window.dispatchEvent(new KeyboardEvent('keyup', { code, key: code === 'Space' ? ' ' : code.slice(-1).toLowerCase(), bubbles: true })); }, code);
