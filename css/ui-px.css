@@ -141,7 +141,7 @@ html.ui-px #vignette, html.ui-px #lowlife {
   background-size: calc(56 * var(--p)) calc(4 * var(--p)), calc(56 * var(--p)) calc(4 * var(--p)), calc(4 * var(--p)) calc(56 * var(--p)), calc(4 * var(--p)) calc(56 * var(--p));
 }
 html.ui-px #death {
-  background-color: rgba(28, 23, 34, 0.72); background-image: var(--a-dusk-l), var(--a-dusk-r), var(--a-dusk-t), var(--a-dusk-b);
+  background-color: rgba(42, 26, 20, 0.74); background-image: var(--a-dusk-l), var(--a-dusk-r), var(--a-dusk-t), var(--a-dusk-b);
   background-size: calc(96 * var(--p)) calc(4 * var(--p)), calc(96 * var(--p)) calc(4 * var(--p)), calc(4 * var(--p)) calc(96 * var(--p)), calc(4 * var(--p)) calc(96 * var(--p));
 }
 
@@ -227,3 +227,11 @@ html.ui-px #t-stick .t-knob { width: calc(26 * var(--p)); height: calc(26 * var(
 html.ui-px #gauge .g-fill { background: linear-gradient(90deg, var(--g0) var(--p), var(--g1) var(--p) 60%, var(--g2) 60%); }
 html.ui-px .orb-res { background: repeating-conic-gradient(rgba(106, 148, 196, 0.5) 0 25%, rgba(20, 32, 58, 0.7) 0 50%) 0 0 / calc(4 * var(--p)) calc(4 * var(--p)); }
 html.ui-px .bind.locked { background: #07060a; }
+
+/* 手机：一个界面像素是 2 px，屏幕只有 390 px 高，抖动的边和标题的压暗用半格，不然占掉大半个画面 */
+html.ui-px.touch-ui #cutin .ci-grade { background-size: calc(48 * var(--p)) calc(2 * var(--p)), calc(48 * var(--p)) calc(2 * var(--p)), calc(2 * var(--p)) calc(48 * var(--p)), calc(2 * var(--p)) calc(48 * var(--p)), auto; }
+html.ui-px.touch-ui #death { background-size: calc(48 * var(--p)) calc(2 * var(--p)), calc(48 * var(--p)) calc(2 * var(--p)), calc(2 * var(--p)) calc(48 * var(--p)), calc(2 * var(--p)) calc(48 * var(--p)); }
+html.ui-px.touch-ui :is(#vignette, #lowlife) { background-size: calc(28 * var(--p)) calc(2 * var(--p)), calc(28 * var(--p)) calc(2 * var(--p)), calc(2 * var(--p)) calc(28 * var(--p)), calc(2 * var(--p)) calc(28 * var(--p)); }
+html.ui-px.touch-ui .t-shade { background-size: calc(200 * var(--p)) calc(2 * var(--p)); }
+html.ui-px .t-bar.life i { background: linear-gradient(180deg, #e0404a var(--p), #a82230 var(--p)); }
+html.ui-px .t-bar.mana i { background: linear-gradient(180deg, #6a94c4 var(--p), #3a5c8a var(--p)); }

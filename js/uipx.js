@@ -181,7 +181,7 @@
       const dot = (x, y, t, col) => { g.fillStyle = css(col); g.fillRect(Math.round(x - t / 2), Math.round(y - t / 2), t, t); };
       for (const pass of [0, 1]) for (const e of ell) {
         if (e.pin) continue;
-        const n = Math.ceil((e.a + e.b) * 4), v = parseInt(e.c.slice(1), 16), col = e.lock ? 0x4e4654 : near(((v >> 16) & 255) * 0.85, ((v >> 8) & 255) * 0.85, (v & 255) * 0.85);
+        const n = Math.ceil((e.a + e.b) * 4), v = parseInt(e.c.slice(1), 16), col = e.lock ? 0x4e4654 : near(((v >> 16) & 255) * 0.62, ((v >> 8) & 255) * 0.62, (v & 255) * 0.62);
         for (let i = 0; i < n; i++) { const q = (i / n) * 6.2832; dot(e.x + Math.cos(q) * e.a, e.y + Math.sin(q) * e.b, pass ? 1 : 3, pass ? col : INK); }
       }
       for (const e of svg.querySelectorAll('polyline')) {
