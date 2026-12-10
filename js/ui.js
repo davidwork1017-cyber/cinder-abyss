@@ -7582,15 +7582,17 @@
       else localStorage.removeItem(LAB_KEY);
     } catch (e) {}
   }
-  function labNote(cur, loaded) {
+  function labNote(cur, loaded, px) {
     const L = window.CA_LAB || {};
     if (L.url) return G.T('<div class="m-row lab-note"><span class="opt-text"><b>这次由网址决定</b><span>网址里带了 proto / px / openmap 参数，开关下次打开游戏时生效</span></span></div>');
+    // 像素画面：界面已经当场换了（G.uipx），只有 3D 画面要重新载入
+    if (cur !== !!loaded && px) return G.T('<div class="m-row lab-note"><span class="opt-text"><b>画面重新载入后生效</b><span>界面已经换好，进度会先存好</span></span><button type="button" tabindex="-1" class="btn" data-tact="labreload">重新载入</button></div>');
     if (cur !== !!loaded) return G.T('<div class="m-row lab-note"><span class="opt-text"><b>重新载入后生效</b><span>进度会先存好</span></span><button type="button" tabindex="-1" class="btn" data-tact="labreload">重新载入</button></div>');
     return '';
   }
   function setPxRows() {
     const cur = labGet();
-    return setSw(G.T('像素画面'), G.T('像素风画面，暗处靠火光照亮；关掉回到原来的立体画面'), cur.px, 'data-tact="labpx"') + labNote(cur.px, (window.CA_LAB || {}).px);
+    return setSw(G.T('像素画面'), G.T('像素风画面，暗处靠火光照亮；关掉回到原来的立体画面'), cur.px, 'data-tact="labpx"') + labNote(cur.px, (window.CA_LAB || {}).px, true);
   }
   // 设置 → 语言（lang-en）：存在这台设备上（localStorage 'cinder-abyss-lang'），不进存档；换了重新载入。所有人都看得到（lang-launch）。
   // 两种语言的名字各用自己的文字写，不翻译
@@ -7912,6 +7914,7 @@
     // 设置 → 画面「像素画面」/ 地图「开放式荒原」：存在这台设备上（见 labGet），不改存档
     labpx() {
       labFlip('px');
+      if (!(window.CA_LAB || {}).url) G.uipx.set(labGet().px); // 界面当场换；3D 画面要重新载入（labNote）
       G.sfx('click');
       renderMenu();
     },

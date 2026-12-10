@@ -128,8 +128,9 @@ function textShadow(v) {
   return split(v, ',').some((l) => { const c = split(l, ' ').find(isColor); return c && isDark(c); }) ? OUT : 'none';
 }
 const px = (v) => v.replace(/(^|[\s(])(\d*\.?\d+)px/g, (a, s, n) => (+n === 0 || +n > 3 ? a : s + (+n <= 1.5 ? 'var(--bw, 1px)' : 'calc(' + Math.round(+n) + ' * var(--bw, 1px))')));
-const ROUND = /orb|d-icon|#touch|\.t-|joy|stick|#reticle|\.wm-|\.st-|spin/;
-const SKIP = /#vignette|#lowlife|#death|t-shade|t-veil|#story|\.st-|\.z-art|#ult|cutin|\.ct-|#gl|#overlay|#reticle|\.wm-|\.lc-|#rot|probe/;
+const ROUND = /orb|stick|spin/;
+// 不碰的：3D 画布和叠加层、开场故事（自己就是硬边漫画格）、屏幕边缘的红晕 / 暗角和标题的压暗（手写成抖动的贴图，见 css/ui-px.css）
+const SKIP = /#vignette|#lowlife|#death(?![\w-])|t-shade|t-veil|#story|\.st-(?!row)|\.ci-grade|\.ci-cover|#gl|#overlay|#rot|probe/;
 function decl(d, sel) {
   const i = d.indexOf(':'), k = d.slice(0, i).trim(), v = d.slice(i + 1).trim().replace(/\s+/g, ' ');
   if (k.startsWith('--')) return null;
@@ -194,5 +195,10 @@ function emit(L, ind) {
   return o;
 }
 const css = '/* 由 tools/ui-px/flatten.mjs 从 css/style.css 生成，不要手改（改了 style.css 就重跑） */\n' + emit(tree, '');
+if (process.argv.includes('--check')) {
+  if (fs.readFileSync(path.join(root, 'css/ui-px-flat.css'), 'utf8') !== css) { console.error('css/ui-px-flat.css 和 css/style.css 对不上：重跑 node tools/ui-px/flatten.mjs，把产物一起提交'); process.exit(1); }
+  console.log('ok');
+  process.exit(0);
+}
 fs.writeFileSync(path.join(root, 'css/ui-px-flat.css'), css);
 console.log('css/ui-px-flat.css', (css.length / 1024).toFixed(1) + ' KB', JSON.stringify(st), '色板', PAL.length);
