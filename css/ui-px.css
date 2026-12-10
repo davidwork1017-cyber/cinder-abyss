@@ -255,6 +255,5 @@ html.ui-px :is(.btn, .seg-b, .chk, .m-btn, .tree-zoom button, .kh, .skill-card, 
 html.ui-px body :is(.m-btn, .ch-card:not(.empty), .cl-card) { border-width: 1px 1px 1px 3px; }
 html.ui-px .wmap { border-width: 1px; box-shadow: 0 0 0 calc(var(--p) - 1px) #40281c; }
 html.ui-px .inv-tips { border-top-width: 1px; }
-html.ui-px kbd { margin-top: -1px; margin-bottom: -2px; } /* 键帽比原来高 3 px（下沿厚一格），不让它把行撑高 */
-html.ui-px .btn kbd { margin-top: -2px; }
+:where(html.ui-px) kbd { line-height: calc(18px - 3 * var(--p)); } /* 键帽的边比原来厚，字行收窄，总高还是 18 px，不把行撑高。:where：各处自己写了行高的照旧 */
 html.ui-px:not(.touch-ui) .wm-card .sh-kind { letter-spacing: 0; white-space: normal; } /* 地图区域卡的小标题：放不下就折行，不截断 */

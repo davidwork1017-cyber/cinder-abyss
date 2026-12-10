@@ -78,12 +78,22 @@
     g.putImageData(im, 0, 0);
   }
 
+  // 天赋盘、世界地图的框会自己变大变小（提示行出来、转屏、选中地点后收窄）：盯着框的尺寸重画，不留旧尺寸的画布
+  const hosts = { tree: null, map: null };
+  function follow(k, host) {
+    if (hosts[k] === host || !ro) return;
+    if (hosts[k]) ro.unobserve(hosts[k]);
+    ro.observe((hosts[k] = host));
+  }
+
   // ---------- 天赋盘：连线和节点画在一张低分辨率画布上，垫在 SVG 下面；SVG 的图形藏起来，只留文字和点击区 ----------
   let treeKey = '';
   function tree() {
     const svg = document.getElementById('tree-svg');
     if (!svg) { treeKey = ''; return; }
-    const host = svg.parentNode, W = host.clientWidth, H = host.clientHeight, vb = svg.viewBox.baseVal, u = st.kd / st.P;
+    const host = svg.parentNode;
+    follow('tree', host);
+    const W = host.clientWidth, H = host.clientHeight, vb = svg.viewBox.baseVal, u = st.kd / st.P;
     let c = host.querySelector('.uipx-tree');
     const key = [vb.x, vb.y, vb.width, vb.height, W, H, st.P, svg.querySelectorAll('.alloc').length].join();
     if (c && key === treeKey) return;
@@ -151,7 +161,9 @@
     const im = document.querySelector('#panel-body .wm-bg');
     if (!im) return;
     if (!im.complete || !im.naturalWidth) { im.addEventListener('load', wmap, { once: true }); return; }
-    const host = im.parentNode, W = host.clientWidth, H = host.clientHeight, u = st.kd / st.P, w = Math.ceil(W * u), h = Math.ceil(H * u), svg = host.querySelector('.wm-svg'), key = [im.getAttribute('src').length, w, h, svg.innerHTML].join();
+    const host = im.parentNode;
+    follow('map', host);
+    const W = host.clientWidth, H = host.clientHeight, u = st.kd / st.P, w = Math.ceil(W * u), h = Math.ceil(H * u), svg = host.querySelector('.wm-svg'), key = [im.getAttribute('src').length, w, h, svg.innerHTML].join();
     if (!w || !h) return;
     let c = host.querySelector('.uipx-wm');
     if (c && c === wm.c && key === wm.key) return;
@@ -222,7 +234,11 @@
     });
     for (const s of ['#life-fill', '#mana-fill', '#parc .pa-life', '#parc .pa-mana']) { const e = document.querySelector(s); if (e) mo.observe(e, { attributes: true, attributeFilter: ['style'] }); }
     // 标题画面上 HUD 藏着、珠子没有尺寸：露出来的时候再画
-    ro = new ResizeObserver(() => { for (const o of orbs) orbDraw(o); });
+    ro = new ResizeObserver((L) => {
+      for (const o of orbs) orbDraw(o);
+      if (L.some((e) => e.target === hosts.map)) wmap();
+      if (L.some((e) => e.target === hosts.tree)) tree();
+    });
     for (const o of orbs) ro.observe(o.el);
     const b = document.getElementById('panel-body');
     if (b) mo.observe(b, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'viewBox'] });
@@ -256,6 +272,7 @@
         if (t) t.remove();
         if (wm.c) wm.c.remove();
         wm.c = null;
+        hosts.map = hosts.tree = null;
         if (arc.c) arc.c.remove();
         arc.c = null;
         treeKey = '';
