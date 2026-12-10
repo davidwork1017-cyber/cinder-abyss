@@ -111,7 +111,7 @@ function edge(n, f, cs) {
   const at = (d, o) => { const t = (d + 0.5) / n; if (f(t) < bay(d, o)) return -1; return cs[Math.max(0, Math.min(cs.length - 1, Math.floor(t * cs.length + (bay(d + 1, o + 2) - 0.5) * 0.5)))]; };
   return { l: img(n, 4, (x, y) => at(x, y)), r: img(n, 4, (x, y) => at(n - 1 - x, y)), t: img(4, n, (x, y) => at(y, x)), b: img(4, n, (x, y) => at(n - 1 - y, x)) };
 }
-const hurt = edge(56, (t) => Math.pow(1 - t, 1.5) * 1.05, [A(P(24), 0.7), A(P(23), 0.66), A(P(22), 0.62), A(P(22), 0.5)]);
+const hurt = edge(56, (t) => Math.pow(1 - t, 1.5) * 0.8, [A(P(24), 0.62), A(P(23), 0.6), A(P(22), 0.6), A(P(22), 0.5)]);
 const dusk = edge(96, (t) => Math.pow(1 - t, 1.1) * 1.05, [A(INK, 0.8), A(INK, 0.66), A(INK, 0.5)]);
 const shade = img(400, 4, (x, y) => { const t = x / 400, f = t < 0.3 ? 1.1 : Math.max(0, 1.1 * (1 - (t - 0.3) / 0.7)); return f > bay(x, y) ? A(INK, 0.78) : -1; });
 
@@ -174,7 +174,10 @@ const ART = { win, bar, chip, well, key, paper, thumb, grain, gem, gemb: gemB, c
 for (const k of ['n', 'r0', 'r1', 'r2', 'r3', 'r4', 'red', 'green']) { ART['card-' + k] = card(k); ART['cell-' + k] = cell(k); }
 Object.assign(ART, { btn: button(WOOD, SOIL, RUST, [BRONZE, RUST]), 'btn-hi': button(RUST, WOOD, BRONZE, [FLAME, EMBER]), 'btn-pri': button(P(16), P(15), P(17), [FLAME, EMBER]), 'btn-prihi': button(P(17), P(16), EMBER, [GLOW, FLAME]), 'btn-red': button(P(22), P(15), P(23), [P(24), P(23)]), 'btn-gh': button(COAL, INK, SLATE, [WOOD, SOIL]), 'seg': button(COAL, INK, SLATE, [WOOD, SOIL]), 'seg-on': button(P(16), P(17), P(15), [FLAME, EMBER]) });
 for (const [k, e] of [['hurt', hurt], ['dusk', dusk]]) for (const d in e) ART[k + '-' + d] = e[d];
-Object.assign(ART, { shade, 'ring-n': ring(14, 1, BRASS, BRONZE, COAL), stick: ring(59, 1, P(7), P(5)), knob: ring(26, 2, BRASS, BRONZE, SOIL), ret: reticle(HOT, ''), 'ret-en': reticle(P(24), 'enemy'), 'ret-loot': reticle(GLOW, 'loot'), emblem });
+// 行（商人货架、图鉴、职业）：一格墨边 + 一格亮暗边，里面平的
+const row = (lit, lo, fill) => img(9, 9, (x, y) => { const e = Math.min(x, y, 8 - x, 8 - y), cor = (x === 0 || x === 8) && (y === 0 || y === 8); return cor ? -1 : e === 0 ? INK : e === 1 ? (x === 1 || y === 1 ? lit : lo) : fill; });
+Object.assign(ART, { row: row(P(12), P(10), P(1)), 'row-on': row(GLOW, EMBER, SOIL), 'row-rl': row(P(34), P(30), P(1)), 'row-red': row(P(23), P(15), P(1)) });
+Object.assign(ART, { shade, 'ring-n': ring(14, 1, BRASS, BRONZE, COAL), stick: ring(54, 1, P(9), P(7), A(INK, 0.3)), knob: ring(26, 2, GLOW, BRASS, P(13)), ret: reticle(HOT, ''), 'ret-en': reticle(P(24), 'enemy'), 'ret-loot': reticle(GLOW, 'loot'), emblem });
 let css = '/* 由 tools/ui-px/gen.mjs 生成，不要手改 */\nhtml.ui-px {\n';
 for (const k in ART) css += '  --a-' + k + ': url(data:image/png;base64,' + png(ART[k]).toString('base64') + ');\n';
 css += '}\n';

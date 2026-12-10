@@ -9,8 +9,10 @@ html.ui-px .sec-title::after { background: var(--line-2); }
 html.ui-px #panel, html.ui-px #pause { background: rgba(7, 6, 10, 0.72); }
 
 /* ---------- 共用：九宫格边框 ---------- */
-html.ui-px .uipx-orb, html.ui-px .uipx-tree, html.ui-px .uipx-arc { image-rendering: pixelated; }
-html.ui-px #panel-win, html.ui-px .pause-card {
+html.ui-px body { image-rendering: pixelated; } /* 边框、底纹、抖动的贴图按整格放大；图标、插画另说（下一行），它们是平滑缩小的 */
+html.ui-px :where(img, canvas, .ico, .s-img, .t-ico, .ui-in) { image-rendering: auto; }
+html.ui-px :is(.uipx-orb, .uipx-tree, .uipx-arc, .uipx-wm) { image-rendering: pixelated; }
+html.ui-px #panel-win, html.ui-px .pause-card, html.ui-px .m-view {
   background: var(--a-grain) 0 0 / calc(64 * var(--p)) calc(64 * var(--p)) #120e16; border: none; box-shadow: none;
   border-image: var(--a-win) 12 fill / calc(12 * var(--p)) / calc(4 * var(--p)) stretch; border-style: solid; border-width: 0.01px; border-color: transparent;
 }
@@ -61,7 +63,7 @@ html.ui-px kbd, html.ui-px .s-key {
   border-image: var(--a-key) 3 fill / calc(3 * var(--p)) / 0 stretch; padding: 0 3px; color: #ffd37a;
 }
 html.ui-px .s-key { line-height: 14px; }
-html.ui-px .btn kbd { margin-left: 6px; border-image: none; border-color: transparent; background: #120e16; } /* 按钮里的键帽：不再套一层边框 */
+html.ui-px .btn kbd { margin: -2px 0 -2px 6px; padding: 0 4px; border: none; border-image: none; background: #120e16; line-height: 14px; min-width: 0; height: 14px; vertical-align: 0; } /* 按钮里的键帽：不再套一层边框 */
 html.ui-px .switch { background: none; border: none; border-image: var(--a-well) 3 fill / calc(3 * var(--p)) / 0 stretch; border-style: solid; border-width: 0.01px; transition: none; }
 html.ui-px .switch i { left: calc(2 * var(--p)); top: calc(2 * var(--p)); width: 18px; height: calc(100% - 4 * var(--p)); background: #655c69; box-shadow: inset calc(-1 * var(--p)) calc(-1 * var(--p)) 0 #3a3340, inset var(--p) var(--p) 0 #82797f; transition: none; }
 html.ui-px .switch.on { background: none; }
@@ -176,3 +178,52 @@ html.ui-px.touch-ui .t-emblem { width: calc(30 * var(--p)); height: calc(30 * va
 @keyframes px-emblem-s { to { background-position: calc(-120 * var(--p)) 0; } }
 @media (prefers-reduced-motion: reduce) { html.ui-px .t-emblem { animation: none; } }
 .uipx-wm { position: absolute; left: 0; top: 0; pointer-events: none; image-rendering: pixelated; }
+
+/* ---------- 卡片、行：整圈换成像素边框（布局不动，只多画一层） ---------- */
+html.ui-px :is(.skill-card, .wm-card, .seal-card, .ch-card:not(.empty), .cl-card, .pin-node, .pts) { --fr: var(--a-card-n); background: none; box-shadow: none; border-color: transparent; border-image: var(--fr) 6 fill / calc(6 * var(--p)) / 0 stretch; }
+html.ui-px .seal-card.g2, html.ui-px .seal-card.lie { --fr: var(--a-card-red); }
+html.ui-px .seal-card:hover, html.ui-px .pts.has, html.ui-px .cl-card:hover, html.ui-px .ch-card.ch-on, html.ui-px .pin-node.ready { --fr: var(--a-card-r2); }
+html.ui-px .cl-card.on { --fr: var(--a-card-r2); box-shadow: none; }
+html.ui-px .cl-card::before, html.ui-px .ch-card[data-cls]::before { content: ''; position: absolute; left: calc(2 * var(--p)); top: calc(3 * var(--p)); bottom: calc(3 * var(--p)); width: calc(2 * var(--p)); background: var(--cc, var(--c)); } /* 职业色：原来是左边那条粗边 */
+html.ui-px .ch-card { position: relative; }
+html.ui-px :is(.trd-row, .trd-frag, .cx-row, .cp-row, .gmb-o, .sk-num) { box-shadow: none; }
+html.ui-px :is(.trd-row, .trd-frag, .cx-row, .cp-row, .gmb-o) { --fr: var(--a-row); background: none; border-color: transparent; border-image: var(--fr) 3 fill / calc(3 * var(--p)) / 0 stretch; }
+html.ui-px .gmb-o.on, html.ui-px .gmb-o:hover { --fr: var(--a-row-on); }
+html.ui-px .cx-row.rq.found { --fr: var(--a-row-rl); }
+html.ui-px .cp-row.ult { --fr: var(--a-row-red); }
+html.ui-px .ibox > .ico { inset: calc(-1 * var(--p)); width: auto !important; height: auto !important; } /* 边框占掉两格，图标往边框底下伸一格，大小和原来差不多 */
+html.ui-px .seal-pick { background: var(--a-grain) 0 0 / calc(64 * var(--p)) calc(64 * var(--p)) #120e16; }
+
+/* ---------- 血珠见底、主线追踪条 ---------- */
+html.ui-px .orb.life.low { animation: none; }
+html.ui-px .orb.life.low .uipx-orb { animation: px-orb-blink 0.8s steps(2, jump-none) infinite; }
+@keyframes px-orb-blink { from { filter: none; } to { filter: brightness(1.45); } }
+html.ui-px #quest::before { width: calc(96 * var(--p)); border-radius: 0; background: var(--a-dusk-r) 100% 0 / calc(96 * var(--p)) calc(4 * var(--p)) repeat-y; opacity: 0.8; }
+
+/* ---------- 世界地图：圈和路线画在画布上 ---------- */
+html.ui-px .uipx-wm ~ .wm-svg { visibility: hidden; }
+
+/* ---------- 手机：药剂不再套两层框；经验条贴着屏幕底，只留一条（原来的描边有一半在屏幕外） ---------- */
+html.ui-px.touch-ui .flask[data-tb] { background: none; border-color: transparent; }
+html.ui-px.touch-ui #xp { height: calc(2 * var(--p)); }
+html.ui-px.touch-ui #xp .xp-track { height: calc(2 * var(--p)); border: none; outline: none; background: #07060a; }
+html.ui-px .t-btns button { --fr: var(--a-btn-gh); background: none; box-shadow: none; border-color: transparent; border-image: var(--fr) 4 fill / calc(4 * var(--p)) / 0 stretch; }
+html.ui-px .t-bar { border-color: #7c5232; background: #07060a; }
+
+/* ---------- 角色技演出 ---------- */
+html.ui-px #cutin .ci-grade { background: var(--a-dusk-l), var(--a-dusk-r), var(--a-dusk-t), var(--a-dusk-b), rgba(7, 6, 10, 0.3); background-repeat: repeat-y, repeat-y, repeat-x, repeat-x, repeat; background-position: 0 0, 100% 0, 0 0, 0 100%, 0 0; background-size: calc(96 * var(--p)) calc(4 * var(--p)), calc(96 * var(--p)) calc(4 * var(--p)), calc(4 * var(--p)) calc(96 * var(--p)), calc(4 * var(--p)) calc(96 * var(--p)), auto; }
+html.ui-px #cutin .ci-cover { background: rgba(18, 14, 22, 0.94); }
+html.ui-px #cutin:not(.art) .ci-band { -webkit-mask-image: linear-gradient(90deg, transparent 42%, #000 42%); mask-image: linear-gradient(90deg, transparent 42%, #000 42%); }
+html.ui-px #cutin .ci-edge { height: calc(2 * var(--p)); left: 0; right: 0; background: linear-gradient(180deg, #ffd37a 50%, var(--ci-c) 50%); }
+
+/* ---------- 处决 / 互动小签 ---------- */
+html.ui-px #execp .ep { --fr: var(--a-card-r2); background: none; border-color: transparent; border-image: var(--fr) 6 fill / calc(6 * var(--p)) / 0 stretch; }
+html.ui-px #execp.far .ep { --fr: var(--a-card-n); }
+html.ui-px #execp:not(.far) .ep kbd { border: var(--bw) solid #fff1c8; border-image: none; }
+html.ui-px #t-stick .t-base { width: calc(54 * var(--p)); height: calc(54 * var(--p)); margin: calc(-27 * var(--p)) 0 0 calc(-27 * var(--p)); border: none; border-radius: 0; background: var(--a-stick) 0 0 / 100% 100% no-repeat; }
+html.ui-px #t-stick .t-knob { width: calc(26 * var(--p)); height: calc(26 * var(--p)); margin: calc(-13 * var(--p)) 0 0 calc(-13 * var(--p)); border-radius: 0; box-shadow: none; background: var(--a-knob) 0 0 / 100% 100% no-repeat; }
+
+/* ---------- 剩下几处渐变 / 斜纹：换成硬档和棋盘格 ---------- */
+html.ui-px #gauge .g-fill { background: linear-gradient(90deg, var(--g0) var(--p), var(--g1) var(--p) 60%, var(--g2) 60%); }
+html.ui-px .orb-res { background: repeating-conic-gradient(rgba(106, 148, 196, 0.5) 0 25%, rgba(20, 32, 58, 0.7) 0 50%) 0 0 / calc(4 * var(--p)) calc(4 * var(--p)); }
+html.ui-px .bind.locked { background: #07060a; }

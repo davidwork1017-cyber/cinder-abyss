@@ -151,7 +151,7 @@
     const im = document.querySelector('#panel-body .wm-bg');
     if (!im) return;
     if (!im.complete || !im.naturalWidth) { im.addEventListener('load', wmap, { once: true }); return; }
-    const host = im.parentNode, W = host.clientWidth, H = host.clientHeight, u = st.kd / st.P, w = Math.ceil(W * u), h = Math.ceil(H * u), key = [im.getAttribute('src').length, w, h].join();
+    const host = im.parentNode, W = host.clientWidth, H = host.clientHeight, u = st.kd / st.P, w = Math.ceil(W * u), h = Math.ceil(H * u), svg = host.querySelector('.wm-svg'), key = [im.getAttribute('src').length, w, h, svg.innerHTML].join();
     if (!w || !h) return;
     let c = host.querySelector('.uipx-wm');
     if (c && c === wm.c && key === wm.key) return;
@@ -161,12 +161,37 @@
       c.className = 'uipx-wm';
       const g = c.getContext('2d', CTX);
       g.drawImage(im, 0, 0, W * u, H * u);
+      // 区域圈、路线、没开的终点：原来是 SVG（style.css 的 .wm-reg / .wm-path），这里画成格子，SVG 里的藏起来
+      const sx = (W * u) / 100, sy = (H * u) / 100, at = (e, k) => +e.getAttribute(k), css = (c) => '#' + c.toString(16).padStart(6, '0');
+      const ell = [...svg.querySelectorAll('ellipse')].map((e) => ({ x: at(e, 'cx') * sx, y: at(e, 'cy') * sy, a: at(e, 'rx') * sx, b: at(e, 'ry') * sy, fill: e.getAttribute('fill'), c: e.getAttribute('stroke'), lock: e.parentNode.classList.contains('locked'), pin: e.classList.contains('wm-pinlock') }));
+      for (const e of ell) {
+        g.globalAlpha = e.pin ? 0.6 : e.lock ? 0.62 : 0.22;
+        g.fillStyle = e.pin || e.lock ? '#0c0908' : e.fill;
+        g.beginPath();
+        g.ellipse(e.x, e.y, e.a, e.b, 0, 0, 7);
+        g.fill();
+      }
+      g.globalAlpha = 1;
       const D = g.getImageData(0, 0, w, h), d = D.data;
       for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i += 4) {
         const t = (BAYER[(y & 3) * 4 + (x & 3)] - 7.5) * 1.5, q = (v) => Math.max(0, Math.min(31, (v + t) >> 3)), r = q(d[i]), a = q(d[i + 1]), b = q(d[i + 2]), k = (r << 10) | (a << 5) | b;
         put(d, i, lut[k] < 0 ? (lut[k] = near(r * 8 + 4, a * 8 + 4, b * 8 + 4)) : lut[k]);
       }
       g.putImageData(D, 0, 0);
+      const dot = (x, y, t, col) => { g.fillStyle = css(col); g.fillRect(Math.round(x - t / 2), Math.round(y - t / 2), t, t); };
+      for (const pass of [0, 1]) for (const e of ell) {
+        if (e.pin) continue;
+        const n = Math.ceil((e.a + e.b) * 4), v = parseInt(e.c.slice(1), 16), col = e.lock ? 0x4e4654 : near(((v >> 16) & 255) * 0.85, ((v >> 8) & 255) * 0.85, (v & 255) * 0.85);
+        for (let i = 0; i < n; i++) { const q = (i / n) * 6.2832; dot(e.x + Math.cos(q) * e.a, e.y + Math.sin(q) * e.b, pass ? 1 : 3, pass ? col : INK); }
+      }
+      for (const e of svg.querySelectorAll('polyline')) {
+        const P = e.getAttribute('points').split(' ').map((p) => p.split(',').map(Number)), lock = e.classList.contains('locked');
+        let k = 0;
+        for (let i = 1; i < P.length; i++) {
+          const x0 = P[i - 1][0] * sx, y0 = P[i - 1][1] * sy, dx = P[i][0] * sx - x0, dy = P[i][1] * sy - y0, n = Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)));
+          for (let j = 0; j < n; j++, k++) if (k % 5 < 3) { const x = x0 + (dx * j) / n, y = y0 + (dy * j) / n; dot(x, y + 1, 1, INK); dot(x, y, 1, lock ? 0x3a3340 : 0xa0703e); }
+        }
+      }
       wm.c = c;
       wm.key = key;
     }
