@@ -40331,8 +40331,9 @@ async function uiDeskStyleStep() {
     await page.setViewportSize({ width: 1920, height: 1080 });
     const q0 = await ev(() => { const a = [G.save.opts.quality, G.save.cls]; G.save.cls = a[1] || 'hunt'; return a; }), got = {};
     const read = () => ev(() => {
+      for (const a of document.querySelector('#pause').getAnimations({ subtree: true })) if (a.effect.getComputedTiming().endTime < 1e5) a.finish(); // 弹出来的缩放放完再量
       const b = document.querySelector('#pause .m-body'), B = b.getBoundingClientRect(), L = [...b.querySelectorAll('.m-row')].map((n) => [n, n.getBoundingClientRect()]).filter((x) => x[1].height);
-      return { on: document.documentElement.classList.contains('ui-px'), h: B.height, del: !!L.find((x) => x[0].classList.contains('del')), off: !!L.find((x) => x[0].innerText.includes('自动分解其他职业武器')), low: +(B.bottom - Math.max(...L.map((x) => x[1].bottom))).toFixed(1), out: L.filter((x) => x[1].top < B.top - 0.5 || x[1].bottom > B.bottom + 0.5).map((x) => x[0].innerText.slice(0, 12)), pitch: L.map((x, i) => [x[0].querySelector('b').textContent, +(x[1].height + parseFloat(getComputedStyle(x[0]).marginBottom)).toFixed(1)]) };
+      return { on: document.documentElement.classList.contains('ui-px'), h: B.height, del: !!L.find((x) => x[0].classList.contains('del')), off: !!L.find((x) => x[0].innerText.includes('自动分解其他职业武器')), low: +(B.bottom - Math.max(...L.map((x) => x[1].bottom))).toFixed(1), out: L.filter((x) => x[1].top < B.top - 0.5 || x[1].bottom > B.bottom + 0.5).map((x) => x[0].innerText.slice(0, 12)), pitch: L.map((x, i) => [x[0].querySelector('b').textContent, +(x[0].offsetHeight + parseFloat(getComputedStyle(x[0]).marginBottom)).toFixed(1)]) };
     });
     try {
       for (const q of ['auto', 'high']) for (const on of [true, false]) {
