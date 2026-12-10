@@ -270,6 +270,7 @@
       ang: 0,
       busy: 0, cd: 1, enraged: false, lastPattern: null, dash: null, aim: 0,
       mass: 50, poiseMax: def.poise, tune,
+      gate: o.echo ? -1 : 0, gateT: 0, // 转阶段（G.GATE）：过了几道门槛（-1：没有门槛）、这次转阶段还剩几秒
     }, zone);
     e.dmgBase = e.dmg;
     e.speedBase = e.speed;
@@ -1471,7 +1472,7 @@
   };
 
   // ---------- 熄烛者（余烛殿的巅峰首领，D5）----------
-  // 三个阶段（G.PIN.phase：70% / 35%）。场地的状态（火盆亮灭、暗潮进度、焰潮）在 game.js 的 G.state.pin，这里只读 / 调 G.pinXxx。
+  // 三个阶段（G.PIN.phase：70% / 35%，就是转阶段的门槛）。场地的状态（火盆亮灭、暗潮进度、焰潮）在 game.js 的 G.state.pin，这里只读 / 调 G.pinXxx。
   // 每种招式的预警 / 伤害倍率按设计稿 §6.4：拂烛 半圆 r 8.5、1.0 s、1.3×；烛泪 玩家周围 5 m 内 6 个圆 r 2.2、隔 0.2 s、各 1.1 s、0.8×；
   // 引芯 冲向一个亮着的火盆（长条宽 3、0.9 s、1.2×），到了炸一圈 r 3（0.8 s、0.6×）；暗潮 每 9 s、1.6 s、0.6×（亮着的火盆 4 m 内不挨）；
   // 冠焰螺旋 3 臂 × 6 波、弹速 9、起手 0.8、每发 0.6×；坠冕 玩家脚下 r 5、1.4 s、1.5×（最重）；双拂 先前后后两次拂烛、1.0 + 0.6
@@ -1694,8 +1695,9 @@
   // 不忙的时候：先看阶段、召烛奴、暗潮 / 掐灯到点了没有，再按停顿出普通招式
   function snThink(e, dt, P, dist, spd, sk) {
     const PN = G.PIN, S = snState(), hpK = e.hp / e.maxHp;
-    if (e.phase < 1 && hpK < PN.phase[0]) return snPhase(e, 1);
-    if (e.phase < 2 && hpK < PN.phase[1]) return snPhase(e, 2);
+    // 生命停在门槛上的那一刻（G.hurtHp）转阶段的无敌就开始了，这里接着演进场（同一组门槛，不会再转一次）
+    if (e.phase < 1 && hpK <= PN.phase[0]) return snPhase(e, 1);
+    if (e.phase < 2 && hpK <= PN.phase[1]) return snPhase(e, 2);
     if (dist > 5) chase(e, P, spd, dt);
     else turn(e, angTo(e, P.x, P.z), 6, dt);
     e.cd -= dt * sk;
@@ -1814,9 +1816,49 @@
     }
   }
 
+  // ---------- 转阶段（G.GATE，boss-phase）----------
+  // 扣敌人的生命都走这里（首领一定要走），返回真正扣掉的。首领碰到下一道门槛：停在门槛上、开始转阶段，打穿的部分不算；转阶段中一点不掉。
+  // 生命已经在门槛以下的（调试直接改血）那道门槛算过了，不补转
+  const GT = G.GATE, RAGE = GT.at[GT.at.length - 1];
+  // 转阶段的架子：借蓄力姿势（举起来、吼，不落下去，免得读成出招）
+  const GATE_CLIP = { golem: 'ring_w', weaver: 'summon_w', warden: 'ring_w', lord: 'summon_w', behemoth: 'starfall_w' };
+  G.hurtHp = function (e, dmg) {
+    if (e.gateT > 0) return 0;
+    if (e.gate >= 0) {
+      while (e.gate < GT.at.length && e.hp <= e.maxHp * GT.at[e.gate]) e.gate++;
+      if (e.gate < GT.at.length) {
+        const lim = e.maxHp * GT.at[e.gate];
+        if (e.hp - dmg <= lim) {
+          const got = e.hp - lim;
+          e.hp = lim;
+          gateStart(e);
+          return got;
+        }
+      }
+    }
+    e.hp -= dmg;
+    return dmg;
+  };
+  function gateStart(e) {
+    const W = G.world;
+    e.gate++;
+    e.gateT = GT.t;
+    e.seq++; // 手上的招作废：没放出去的弹幕、落点、召唤和预警圈都收掉
+    G.cancelTelegraphs(e);
+    e.busy = 0;
+    e.dash = null;
+    e.cd = 0.5;
+    if (e.brokenT > 0) recover(e); // 破绽到此为止（在途的处决收手）
+    if (!e.pin) W.play(e.ent, GATE_CLIP[e.bossKind] || 'summon_w', { dur: GT.t });
+    if (W.bossGate) W.bossGate(e.x, e.z, e.r, GT.t);
+    W.shake(0.35);
+    G.sfx('boss');
+    G.state.stats.gates = (G.state.stats.gates || 0) + 1;
+  }
+
   function updateBoss(e, dt, P, dist, spd) {
     const W = G.world;
-    if (!e.enraged && !e.noRage && e.hp < e.maxHp * 0.4) {
+    if (!e.enraged && !e.noRage && e.hp <= e.maxHp * RAGE) {
       e.enraged = true;
       (W.foeRing || W.ring)(e.x, e.z, e.r + 4, 0xff3a2a, 0.6); // vf-vfx3：狂暴的环改细边
       W.text(e.x, e.z, G.T('狂暴'), '#ff5040', 26);
@@ -1844,6 +1886,8 @@
         W.foeHit(e.x, e.z, e.r + 0.6, 'phys', { noRing: true, k: 0.6 }); // vf-vfx3：冲锋收脚的碎石
       }
     }
+    // 转阶段：站住、朝着你，不出招（熄烛者接着走下面：它的进场动作就是转阶段）
+    if (e.gateT > 0 && !e.pin) return turn(e, angTo(e, P.x, P.z), 4, dt);
     // 冰缓（重度冰缓 50%）：招式之间的停顿和收招一起拉长
     const sk = e.slowK > 0 ? e.slowK : 1;
     if (e.pin) snClock(e, dt); // 熄烛者：二阶段暗潮 / 掐灯的计时（出招时也走）
@@ -1898,7 +1942,7 @@
 
   // 架势打空：停下手上的一切（预警圈、还没放出去的弹幕 / 召唤都作废），进入破绽——不行动、易伤、可被处决
   G.breakEnemy = function (e) {
-    if (!e || e.dead || !(e.poiseMax > 0) || e.brokenT > 0) return false;
+    if (!e || e.dead || !(e.poiseMax > 0) || e.brokenT > 0 || e.gateT > 0) return false; // 转阶段中打不出破绽
     const W = G.world, PO = G.POISE, h = e.height || 2;
     e.poise = 0;
     e.brokenMax = e.brokenT = e.isBoss ? PO.brokenBoss : PO.brokenElite;
@@ -2088,7 +2132,7 @@
       }
 
       // 元素异常值：回落、感电 / 重度冰缓倒计时；slow 是冰缓的减速比例（移动和出手节奏一起放慢）
-      const slow = G.tickBuildUp(e, dt);
+      const slow = G.tickBuildUp(e, e.gateT > 0 ? 0 : dt); // 转阶段中异常值和异常都停住不走
       e.slowK = 1 - slow;
       if (e.snareT > 0) {
         // 绊雷「钉索」（class-d2b2）：首领不钉，只减速
@@ -2096,6 +2140,10 @@
         e.slowK *= 1 - (e.snareK || 0);
       }
       if (e.isBoss) e.freeze = e.stunT = e.stagT = e.bindT = 0; // 首领免疫冻结、眩晕与踉跄（渊缚对首领只减速）
+      if (e.gateT > 0) {
+        e.gateT = Math.max(0, e.gateT - dt);
+        if (W.bossWard) W.bossWard(e.ent, e.gateT); // 身上那层钢色的光（只动画面）
+      }
       // 架势：破绽倒计时（被处决途中不走）；平时几秒不挨打后回复
       if (e.poiseMax > 0) {
         if (e.poiseHit > 0) e.poiseHit -= dt;
@@ -2111,7 +2159,7 @@
       if (RM.mend && e.hp < e.maxHp && S.time - (e.hurtAt || 0) >= RM.mend.idle) e.hp = Math.min(e.maxHp, e.hp + e.maxHp * (e.isBoss ? RM.mend.boss : RM.mend.rate) * dt);
       if (dyn) {
         let k = 1;
-        const fr = !!(RM.frenzy && !e.isBoss && e.hp < e.maxHp * RM.frenzy.th); // 首领不吃濒狂（40% 起本来就狂暴）
+        const fr = !!(RM.frenzy && !e.isBoss && e.hp < e.maxHp * RM.frenzy.th); // 首领不吃濒狂（35% 起本来就狂暴）
         if (fr !== !!e.frenzied) {
           e.frenzied = fr;
           e.speed = e.speedBase * (fr ? 1 + RM.frenzy.speed : 1);
@@ -2445,6 +2493,9 @@
       }
       if (e.isBoss) {
         if (!e.pin) e.hp = e.maxHp; // 熄烛者：倒下重生时首领保留当前生命和阶段（魂灯，game.js「余烛殿」）
+        if (!e.pin && e.gate > 0) e.gate = 0; // 满血重来，门槛也重来（熄烛者留着过了的门槛）
+        e.gateT = 0;
+        if (W.bossWard) W.bossWard(e.ent, 0);
         e.escortWake = e.escortHalf = false;
         e.busy = 0;
         e.cd = 1;

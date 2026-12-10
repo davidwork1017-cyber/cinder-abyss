@@ -30644,6 +30644,50 @@
     W.thinRing(x, z, R, h, mixHex(h, 0x000000, 0.55), dur || 0.4);
     vsFoe = 0;
   };
+  // ---------- 首领转阶段（boss-phase）：一道往外推的细环 + 身周一圈六棱的细线笼（免疫的这 dur 秒一直立着）----------
+  // 冷钢色：不是敌方招式的红边，也不是玩家的颜色；只画线、不铺面，身形看得清。全画进形状批，不新增网格 / 材质；低画质只留脚下一圈和竖棱
+  const WARD = [0xa6bccf, 0x4c5c6c];
+  const wardR = (r) => r + 1.0, WARD_H = 3.0;
+  W.bossGate = function (x, z, r, dur) {
+    if (!PF.vShape) return;
+    const lo = qualId === 'low', R = wardR(r);
+    W.foeRing(x, z, r + 4, WARD[0], 0.6);
+    vsFoe = 1;
+    vsBrush(VSH.bar, 4, 3, WARD[0], WARD[1], 0.1, 0.3, 0.6);
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * TAU, b = ((i + 1) / 6) * TAU;
+      const x0 = x + Math.sin(a) * R, z0 = z + Math.cos(a) * R, dx = x + Math.sin(b) * R - x0, dz = z + Math.cos(b) * R - z0;
+      vsEmit(x0, 0.09, z0, dx, 0, dz, dur, 0.1);
+      vsEmit(x0, 0.09, z0, 0, WARD_H, 0, dur, 0.07);
+      if (!lo) vsEmit(x0, WARD_H, z0, dx, 0, dz, dur, 0.06);
+    }
+    vsFoe = 0;
+  };
+  // 免疫的时候挨了一下（game.js 每 0.3 秒最多一次）：朝你那一面的笼子上闪一道短弧
+  W.bossWardHit = function (x, z, r, ang) {
+    if (!PF.vShape) return;
+    const R = wardR(r);
+    vsFoe = 1;
+    vsBrush(VSH.bar, 4, 2, 0xd8e6f2, WARD[0], 0.4, 0.3, 0.4);
+    for (const s of [-1, 1]) {
+      const a = ang + s * 0.28;
+      vsEmit(x + Math.sin(ang) * R, 1.3, z + Math.cos(ang) * R, (Math.sin(a) - Math.sin(ang)) * R, s * 0.35, (Math.cos(a) - Math.cos(ang)) * R, 0.16, 0.1);
+    }
+    vsFoe = 0;
+  };
+  // 免疫的时候整个身形的轮廓光提成钢色，轻轻起伏，最后 0.3 秒收掉。left：还剩几秒（0 = 收掉）。只加在这一只自己的 uRim 上，加了多少记着、原样扣回
+  W.bossWard = function (ent, left) {
+    if (!ent || !ent.uRim) return;
+    let w = ent.ward;
+    if (!w) {
+      if (!(left > 0)) return;
+      w = ent.ward = { r: 0, g: 0, b: 0 };
+    }
+    const u = ent.uRim.value, k = left > 0 && !fxMute ? Math.min(1, left / 0.3) * (0.8 + 0.2 * Math.sin(left * 12)) : 0;
+    u.r = Math.max(0, u.r - w.r) + (w.r = 0.55 * k);
+    u.g = Math.max(0, u.g - w.g) + (w.g = 0.78 * k);
+    u.b = Math.max(0, u.b - w.b) + (w.b = 1.0 * k);
+  };
   W.foeHit = function (x, z, r, elem, o) {
     if (!PF.vShape) return;
     o = o || {};

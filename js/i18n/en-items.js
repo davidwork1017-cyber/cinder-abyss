@@ -710,8 +710,8 @@
     '你和召唤物都算。伤害类型不变，物理照样吃物理加成；爆燃的伤害按灌进去的量算，戴着时爆燃炸开的力道减半（熔渣黏住）；同一个敌人爆燃后 {icd} 秒内不再灌。戴着异变时灌进混相条。':
       "Works for you and your minions. The damage type doesn't change, so Physical still uses Physical bonuses. Combust damage follows the buildup put in, and while worn Combust blasts push half as hard (the slag sticks). After an enemy Combusts it gets no more for {icd} s. With Aberrance worn it fills the Fusion bar.",
     '冻住的敌人死时碎成 {n} 枚冰梭，各打死者生命的 {k}。': "Frozen enemies shatter into {n} Ice Darts on death, each dealing {k} of the dead enemy's Life.",
-    '冰梭射向 {r} 米内最近的 {n} 个敌人（一个一枚），是冰霜伤害，会累积冰霜异常值，能再冻住别的敌人；连锁最多 {gen} 代。不暴击、不触发命中效果。打首领每枚最多它最大生命的 {cap}。首领不会被冻结。':
-      "Ice Darts fly at the {n} nearest enemies within {r} m (one each). They deal Frost damage and add Frost buildup, so they can Freeze other enemies; chains go up to {gen} links. They can't crit or trigger on-hit effects. Against a Boss each dart deals at most {cap} of its max Life. Bosses can't be Frozen.",
+    '冰梭射向 {r} 米内最近的 {n} 个敌人（一个一枚），是冰霜伤害，会累积冰霜异常值，能再冻住别的敌人；连锁最多 {gen} 代。不暴击、不触发命中效果。首领不会被冻结。':
+      "Ice Darts fly at the {n} nearest enemies within {r} m (one each). They deal Frost damage and add Frost buildup, so they can Freeze other enemies; chains go up to {gen} links. They can't crit or trigger on-hit effects. Bosses can't be Frozen.",
     '感电的电弧多 {extra} 道，先找没感电的，每道灌 {fill} 闪电异常值。': 'Jolt sends {extra} more {extra|arc|arcs}, aiming at enemies not yet Jolted first; each adds {fill} Lightning buildup.',
     '电弧伤害不变（这一击的 {bolt}）。正在感电的敌人不再累积。': 'Arc damage is unchanged ({bolt} of the hit). Enemies already Jolted gain no more buildup.',
     '轮着用 {max} 种技能攒满层，下一个技能伤害 +{more}。': 'Use {max} different skills in turn to fill the stacks; your next skill deals +{more} damage.',

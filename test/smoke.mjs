@@ -20637,14 +20637,14 @@ async function mainBody() {
       G.killEnemy(d2);
       out.unfrozen = (st.relicShards || 0) - s1;
       G.clearEnemies();
-      // 首领：每枚封顶在首领最大生命的 5%
+      // 首领：和别的敌人一样挨足（boss-phase 起不再封顶 5%，防秒杀归转阶段的门槛管）
       const d3 = mk(0, -5, 1e6);
-      const boss = mk(2, -5, 1e5);
+      const boss = mk(2, -5, 1e7);
       boss.isBoss = true;
       d3.freeze = 2;
       G.killEnemy(d3);
       out.boss = Math.round(boss.maxHp - boss.hp);
-      out.cap = boss.maxHp * M.bossCap;
+      out.cap = Math.round(d3.maxHp * M.k);
       G.clearEnemies();
       // 摘下：不碎
       G.save.equip.body = null;
@@ -20660,7 +20660,7 @@ async function mainBody() {
     });
     assert(r.dmg.join() === '200,200,200' && r.cold && r.fourth === 0 && r.shards === 3, '3 枚冰梭应各打最近的 3 个不同敌人 200、灌冰霜：' + JSON.stringify(r));
     assert(r.unfrozen === 0 && r.off === 0, '没冻着死 / 摘下不该碎：' + JSON.stringify(r));
-    assert(r.boss === r.cap, '打首领每枚应封顶在 5%：' + JSON.stringify(r));
+    assert(r.boss === r.cap && r.cap === 2e5, '打首领每枚应挨足死者生命的 20%：' + JSON.stringify(r));
     return '3 × ' + r.dmg[0] + ' · 首领 ' + r.boss;
   }));
 
@@ -29946,7 +29946,7 @@ async function ultSteps() {
     return '终结技 ×' + k.toFixed(3) + '（前段 ×' + k1.toFixed(3) + '）；破绽第一下 ×' + kb.toFixed(3) + '；削架势 ×' + kp.toFixed(3);
   });
 
-  await step('焚心断·伤害：烬魄满按 V，一个敌人吃到约 24 秒普攻的伤害（G.ultTotal 的 0.9–1.1）、量表清零；打完 3 秒内不攒烬魄、过了冷静期照常攒；首领一次最多掉 12% 生命，剩 15% 的首领不会被一下打死；精英破绽中放变成终式：打完直接处决、返还 30 点；换区最多带 50 点', async () => {
+  await step('焚心断·伤害：烬魄满按 V，一个敌人吃到约 24 秒普攻的伤害（G.ultTotal 的 0.9–1.1）、量表清零；打完 3 秒内不攒烬魄、过了冷静期照常攒；打首领也是足额（不封顶），碰到 70% 的门槛就停住；剩 15% 的首领会被打死；精英破绽中放变成终式：打完直接处决、返还 30 点；换区最多带 50 点', async () => {
     await loadRaw(12);
     const r = await ev(() => {
       U.arena('off');
@@ -29974,13 +29974,17 @@ async function ultSteps() {
         b.awake = true; // 睡着的首领不吃伤害（开场前）
         b.speed = b.speedBase = 0;
         U.run(1);
-        b.hp = b.maxHp = 6000; // 这把刃一次约 1350，6000 血的首领会被封顶在 12%
+        b.hp = b.maxHp = 6000; // 这把刃一次约 1350，6000 血的首领打完还在 70% 以上
         b.poise = b.poiseMax = 1e9; // 不让它被削出破绽（那样第二下就成了终式，要处决）
         U.cast();
-        const bossK = (b.maxHp - b.hp) / b.maxHp;
+        const bossK = (b.maxHp - b.hp) / tot, bossG0 = b.gate;
+        b.hp = b.maxHp * 0.75;
+        U.cast(0); // 冲斩 + 砸地打穿 5%：停在 70%，火圈余烧落在转阶段里
+        const boss2 = { gate: b.hp / b.maxHp, n: b.gate, g0: bossG0 };
+        U.run(5);
         b.hp = b.maxHp * 0.15;
         U.cast();
-        const boss2 = { dead: b.dead, k: b.hp / b.maxHp };
+        boss2.dead = b.dead;
         // 终式：换一块干净的场地（首领的招式状态不带过来）
         U.arena('off');
         const el = U.mob('brute', 0, 3.2, { elite: true });
@@ -29997,17 +30001,155 @@ async function ultSteps() {
         G.save.ult = 30;
         G.enterZone(0, 1);
         const carry2 = G.save.ult;
-        return { started, tot: Math.round(tot), dealt: Math.round(dealt), k: dealt / tot, v0, lock0: +lock0.toFixed(2), hits, v1: +v1.toFixed(2), bossK: +bossK.toFixed(4), boss2, fin, carry, carry2 };
+        return { started, tot: Math.round(tot), dealt: Math.round(dealt), k: dealt / tot, v0, lock0: +lock0.toFixed(2), hits, v1: +v1.toFixed(2), bossK: +bossK.toFixed(3), boss2, fin, carry, carry2 };
       } finally {
         U.unfix();
       }
     });
     assert(r.started && r.k > 0.9 && r.k < 1.1 && r.v0 === 0, '焚心断：一个敌人约吃 G.ultTotal（0.9–1.1）、量表清零：' + JSON.stringify(r));
     assert(r.lock0 > 2.9 && r.hits === 3 && r.v1 > 0, '冷静期：打完 3 秒，过后照常攒：' + JSON.stringify(r));
-    assert(r.bossK > 0.05 && r.bossK <= 0.1201 && !r.boss2.dead && r.boss2.k >= 0.0299, '首领：一次最多 12%、剩 15% 不会被打死：' + JSON.stringify(r));
+    assert(r.bossK > 0.9 && r.bossK < 1.1 && r.boss2.g0 === 0 && r.boss2.gate === 0.7 && r.boss2.n === 1 && r.boss2.dead, '首领：足额伤害、停在 70%、剩 15% 会被打死：' + JSON.stringify(r));
     assert(r.fin.fin === 1 && r.fin.v === 30 && r.fin.exec && r.fin.dead, '终式：处决、返还 30：' + JSON.stringify(r));
     assert(r.carry === 50 && r.carry2 === 30, '换区最多带 50：' + JSON.stringify(r));
-    return '一个敌人 ' + r.dealt + ' / ' + r.tot + '（×' + r.k.toFixed(3) + '）；首领 ' + (r.bossK * 100).toFixed(1) + '%，剩 15% 时打到 ' + (r.boss2.k * 100).toFixed(1) + '%；终式返还 ' + r.fin.v + '；换区 90→' + r.carry;
+    return '一个敌人 ' + r.dealt + ' / ' + r.tot + '（×' + r.k.toFixed(3) + '）；首领 ×' + r.bossK + '，75% 时停在 ' + r.boss2.gate * 100 + '%；终式返还 ' + r.fin.v + '；换区 90→' + r.carry;
+  });
+
+  await step('首领转阶段：一击打穿 70% 停在 70%（打穿的不算、返回值是真正扣掉的），随后 1.5 秒免疫：打不掉血、不攒异常值 / 架势 / 烬魄、打不出破绽、手上的招作废，流血停住、过后接着流；35% 再来一次并狂暴；两道都过了能正常打死；重生满血门槛重来；残影没有门槛', async () => {
+    await loadRaw(12);
+    const r = await ev(() => {
+      U.arena('off');
+      U.fix();
+      try {
+        const P = G.player, S = G.state, out = {};
+        const mk = (o) => { const b = G.spawnBoss('golem', P.x, P.z + 3.5, G.save.level, o); b.awake = true; b.speed = b.speedBase = 0; b.hp = b.maxHp = 1e5; return b; };
+        const ctx = G.skillCtx(G.weaponBasic());
+        const hit = (b, k, inf) => G.hitEnemy(b, ctx, (b.maxHp * k) / G.avgHit(ctx), Object.assign({ quiet: true, poise: 0, w: 0 }, inf || {}));
+        const b = mk();
+        U.run(0.2);
+        // 放着一招、流着血
+        b.cd = 0; b.busy = 0;
+        for (let i = 0; i < 200 && !S.telegraphs.some((t) => t.owner === b); i++) G.tick(1 / 60);
+        out.tele0 = S.telegraphs.filter((t) => t.owner === b).length;
+        G.hitEnemy(b, Object.assign({}, ctx, { bleed: 100 }), 1, { quiet: true, poise: 0, w: 0 });
+        out.bleed0 = G.bleedStacks(b);
+        b.hp = b.maxHp * 0.72;
+        G.save.ult = 0;
+        out.got = +(hit(b, 0.5) / b.maxHp).toFixed(6);
+        out.at70 = b.hp === b.maxHp * G.GATE.at[0] && b.gate === 1 && b.gateT === G.GATE.t;
+        out.tele1 = S.telegraphs.filter((t) => t.owner === b).length;
+        // 免疫
+        G.save.ult = 0;
+        G.initBuildUp(b);
+        const po = b.poise, hp = b.hp, ch = P.chain.n;
+        out.block = hit(b, 0.5, { poise: 1e9 });
+        G.addBuildUp(b, { cold: 1e12 }, 0);
+        G.fillMeter(b, 'fire', 5);
+        out.brk = G.breakEnemy(b);
+        out.dry = [b.hp === hp, b.poise === po, b.bu.cold, b.bu.fire, b.brokenT, G.save.ult, P.chain.n - ch, G.lastHit.total].join();
+        U.run(1.4);
+        out.hold = [b.hp === hp, b.gateT > 0, b.lastPattern, S.telegraphs.filter((t) => t.owner === b).length, G.bleedStacks(b)].map((v, i) => (i === 2 ? 0 : v)).join();
+        G.ui.update();
+        const box = document.getElementById('boss-box');
+        out.hud = [box.classList.contains('ward'), box.querySelectorAll('.boss-gates i.past').length, box.querySelector('.boss-gates i').style.left].join();
+        U.run(0.2);
+        out.over = b.gateT;
+        b.cd = 1e9;
+        U.run(1);
+        out.bleeds = b.hp < hp;
+        // 35%：狂暴
+        out.rage0 = b.enraged;
+        b.hp = b.maxHp * 0.36;
+        b.poiseMax = 500; b.poise = 500;
+        G.breakEnemy(b);
+        out.brk2 = b.brokenT > 0;
+        hit(b, 0.5);
+        out.at35 = b.hp === b.maxHp * G.GATE.at[1] && b.gate === 2 && b.gateT > 0 && b.brokenT === 0;
+        U.run(0.1);
+        out.rage1 = b.enraged;
+        U.run(1.6);
+        hit(b, 0.5);
+        out.dead = b.dead;
+        // 处决停在门槛上
+        G.clearEnemies();
+        const c = mk();
+        U.run(0.2);
+        c.hp = c.maxHp * 0.71;
+        G.breakEnemy(c);
+        c.cd = 1e9;
+        G.execute(c);
+        for (let i = 0; i < 120 && P.exec; i++) G.tick(1 / 60);
+        out.exec = [c.hp / c.maxHp, c.gate, c.brokenT].join();
+        // 重生：门槛重来
+        G.respawn();
+        out.back = [c.hp === c.maxHp, c.gate, c.gateT].join();
+        // 残影：没有门槛
+        G.clearEnemies();
+        const d = mk({ echo: true, hpK: 0.3 });
+        U.run(0.2);
+        hit(d, 0.5);
+        out.echo = [d.hp < d.maxHp * 0.6, d.gateT].join();
+        G.clearEnemies();
+        return out;
+      } finally {
+        U.unfix();
+      }
+    });
+    assert(r.tele0 > 0 && r.bleed0 === 1 && Math.abs(r.got - 0.02) < 1e-5 && r.at70 && r.tele1 === 0, '该停在 70%、手上的招作废：' + JSON.stringify(r));
+    assert(r.block === 0 && !r.brk && r.dry === 'true,true,0,0,0,0,0,0', '转阶段里该什么都吃不进：' + JSON.stringify(r));
+    assert(r.hold === 'true,true,0,0,1' && r.over === 0 && r.bleeds, '1.5 秒里该站着不动、流血停住，过后接着流：' + JSON.stringify(r));
+    assert(r.hud === 'true,1,70%', '血条的门槛 / 免疫样子不对：' + JSON.stringify(r));
+    assert(!r.rage0 && r.brk2 && r.at35 && r.rage1 && r.dead, '35%：破绽中照样停住、狂暴，之后能打死：' + JSON.stringify(r));
+    assert(r.exec === '0.7,1,0' && r.back === 'true,0,0' && r.echo === 'true,0', '处决 / 重生 / 残影不对：' + JSON.stringify(r));
+    return '72% 挨一记 50%：扣 ' + (r.got * 100).toFixed(1) + '%；处决 71% → 70%；残影不转';
+  });
+
+  await step('首领转阶段·终式：对破绽中的首领放焚心断，途中打到门槛：破绽没了、处决落空，30 点烬魄照样返还；熄烛者：同一组门槛，70% 进熄灯、35% 进冠焰，各只转一次（两次转阶段，共两次免疫）', async () => {
+    await loadRaw(12);
+    const r = await ev(() => {
+      const P = G.player, S = G.state, out = {};
+      U.arena('off');
+      U.fix();
+      try {
+        const b = G.spawnBoss('golem', P.x, P.z + 3.5, G.save.level);
+        b.awake = true; b.speed = b.speedBase = 0;
+        U.run(0.2);
+        b.hp = b.maxHp = 6000;
+        b.hp = b.maxHp * 0.72;
+        b.cd = 1e9;
+        G.breakEnemy(b);
+        U.cast(0);
+        out.fin = [b.hp / b.maxHp, b.gate, G.save.ult, !!P.exec, G.state.stats.ultFin, b.execLock].join();
+        // 熄烛者
+        G.save.maxTier = Math.max(G.save.maxTier || 0, 2);
+        G.enterPinnacle(2);
+        const B = S.boss, Q = S.pin, A = G.PIN.arena;
+        T.tp(A.x, A.z + 8);
+        G.debug.god(true);
+        U.run(0.3);
+        const ctx = G.skillCtx(G.weaponBasic()), hit = (k) => G.hitEnemy(B, ctx, (B.maxHp * k) / G.avgHit(ctx), { quiet: true, poise: 0, w: 0 });
+        const n0 = S.stats.gates || 0;
+        hit(0.9);
+        out.a = [B.hp / B.maxHp, B.gate, B.phase].join();
+        let im = 0;
+        for (let i = 0; i < 300; i++) { G.tick(1 / 60); if (B.gateT > 0) im++; if (i === 1) out.a1 = [B.phase, Q.phase].join(); B.cd = 1e9; Q.tideT = Q.snuffT = 1e9; }
+        hit(0.9);
+        out.b = [B.hp / B.maxHp, B.gate].join();
+        for (let i = 0; i < 300; i++) { G.tick(1 / 60); if (B.gateT > 0) im++; if (i === 1) out.b1 = [B.phase, Q.phase].join(); B.cd = 1e9; }
+        out.im = +(im / 60).toFixed(2);
+        out.n = (S.stats.gates || 0) - n0;
+        out.rage = B.enraged;
+        hit(0.9);
+        out.dead = B.dead || B.hp <= 0;
+        G.enterZone(0, 0);
+        return out;
+      } finally {
+        G.debug.god(false);
+        U.unfix();
+      }
+    });
+    assert(r.fin === '0.7,1,30,false,0,false', '终式碰到门槛：停在 70%、返还 30、不处决：' + JSON.stringify(r));
+    assert(r.a === '0.7,1,0' && r.a1 === '1,1' && r.b === '0.35,2' && r.b1 === '2,2' && r.n === 2 && r.im > 2.9 && r.im < 3.05 && !r.rage && r.dead, '熄烛者该恰好转两次：' + JSON.stringify(r));
+    return '终式返还 30；熄烛者转 ' + r.n + ' 次、免疫共 ' + r.im + ' 秒';
   });
 
   await step('焚心断·演出三档：关 / 完整 / 简短 / 关 各打一遍同一场（固定随机数），模拟推进 4 秒后的局面和取随机数次数逐位一样；完整定格约 1.8 秒（≤ 2.5）、简短 0.45 秒、关不定格；演出结束后镜头近裁剪面、朝向、HUD 都复原；立绘只在完整演出里出现', async () => {
@@ -30319,7 +30461,7 @@ async function ultSteps() {
     return '弓 10 米 ×' + kFar.toFixed(3) + '，背刺 ×' + kBack.toFixed(3) + '；收割 魔力 +' + b.mana + '、专注 ' + a.focus + ' → ' + b.focus;
   });
 
-  await step('千影猎杀·伤害：一个敌人吃到 G.ultTotal 的 0.9–1.1（8 刀全落在它身上、刀刀暴击）；三个敌人各吃约一份、带猎印的多吃 1/4 份；连闪全程无敌；10 米内没有敌人时按 V 放不出、烬魄不扣；首领一次最多 12%；破绽中的精英变终式：处决、返还 30', async () => {
+  await step('千影猎杀·伤害：一个敌人吃到 G.ultTotal 的 0.9–1.1（8 刀全落在它身上、刀刀暴击）；三个敌人各吃约一份、带猎印的多吃 1/4 份；连闪全程无敌；10 米内没有敌人时按 V 放不出、烬魄不扣；打首领也是足额（不封顶），碰到 70% 的门槛就停住；破绽中的精英变终式：处决、返还 30', async () => {
     await loadRaw(12, null, 'hunt');
     const r = await ev(() => {
       U.arena('off');
@@ -30365,10 +30507,16 @@ async function ultSteps() {
         bo.awake = true;
         bo.speed = bo.speedBase = 0;
         U.run(1);
-        bo.hp = bo.maxHp = 6000;
+        bo.hp = bo.maxHp = 1e5;
         bo.poise = bo.poiseMax = 1e9;
+        bo.hHitAt = G.state.time;
+        const totB = G.ultTotal();
         U.cast(0.3);
-        const bossK = (bo.maxHp - bo.hp) / bo.maxHp;
+        const bossK = (bo.maxHp - bo.hp) / totB;
+        bo.hp = bo.maxHp * 0.701;
+        bo.hMark = 0;
+        U.cast(0);
+        const bossGate = bo.hp / bo.maxHp;
         // 终式
         U.arena('off');
         const el = U.mob('brute', 0, 3.2, { elite: true });
@@ -30378,7 +30526,7 @@ async function ultSteps() {
         const fin = { fin: G.state.stats.ultFin, v: G.save.ult, exec: !!P.exec || el.dead };
         U.run(2);
         fin.dead = el.dead;
-        return { started, tot: Math.round(tot), tot3: Math.round(tot3), one: +one.toFixed(3), v0, mk, three, minIf: +minIf.toFixed(2), dur: +dur.toFixed(2), deny, bossK: +bossK.toFixed(4), fin };
+        return { started, tot: Math.round(tot), tot3: Math.round(tot3), one: +one.toFixed(3), v0, mk, three, minIf: +minIf.toFixed(2), dur: +dur.toFixed(2), deny, bossK: +bossK.toFixed(3), bossGate, fin };
       } finally {
         U.unfix();
       }
@@ -30388,9 +30536,9 @@ async function ultSteps() {
     assert(r.mk && l > 0.9 && l < 1.1 && rr > 0.9 && rr < 1.1 && m / ((l + rr) / 2) > 1.2 && m / ((l + rr) / 2) < 1.3, '千影：三个各一份、带印的 ×1.25：' + JSON.stringify(r));
     assert(r.minIf > 0 && r.dur <= 2.5, '千影：连闪全程无敌、2.5 秒内打完：' + JSON.stringify(r));
     assert(!r.deny.ult && r.deny.v === 100 && r.deny.ults === 0, '千影：10 米内没有敌人不放、不扣：' + JSON.stringify(r));
-    assert(r.bossK > 0.05 && r.bossK <= 0.1201, '千影：首领一次最多 12%：' + JSON.stringify(r));
+    assert(r.bossK > 0.9 && r.bossK < 1.1 && r.bossGate === 0.7, '千影：首领吃足额、停在 70%：' + JSON.stringify(r));
     assert(r.fin.fin === 1 && r.fin.v === 30 && r.fin.exec && r.fin.dead, '千影终式：处决、返还 30：' + JSON.stringify(r));
-    return '一个 ×' + r.one + '，三个 ' + r.three.join(' / ') + '（中间带印）；' + r.dur + ' 秒；首领 ' + (r.bossK * 100).toFixed(1) + '%；终式返还 ' + r.fin.v;
+    return '一个 ×' + r.one + '，三个 ' + r.three.join(' / ') + '（中间带印）；' + r.dur + ' 秒；首领 ×' + r.bossK + '；终式返还 ' + r.fin.v;
   });
 
   await step('千影猎杀·演出三档：关 / 完整 / 简短 / 关 各打一遍同一场（固定随机数），模拟推进 4 秒后的局面和取随机数次数逐位一样；完整定格约 1.8 秒（≤ 2.5）、简短 0.45 秒、关不定格；镜头和 HUD 复原；夜猎的立绘只在完整演出里出现', async () => {
