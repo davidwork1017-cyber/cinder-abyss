@@ -16,6 +16,9 @@ html.ui-px #boss-trail { background: #ffd37a; }
 html.ui-px #boss-fill { background: #a82230; }
 html.ui-px #boss-box.enraged #boss-fill { background: #c4441c; }
 html.ui-px .boss-ticks { background: repeating-linear-gradient(90deg, transparent 0, transparent calc(10% - 1px), rgba(0, 0, 0, 0.45) calc(10% - 1px), rgba(0, 0, 0, 0.45) 10%); }
+html.ui-px .boss-gates i { background: #fff1c8; box-shadow: 0 0 0 1px rgba(10, 5, 4, 0.85); }
+html.ui-px .boss-gates i.past { background: #9a6a4e; }
+html.ui-px #boss-box.ward #boss-fill { background: #82797f; }
 html.ui-px #boss-num { text-shadow: var(--tp, 1px) 0 0 #07060a, calc(-1 * var(--tp, 1px)) 0 0 #07060a, 0 var(--tp, 1px) 0 #07060a, 0 calc(-1 * var(--tp, 1px)) 0 #07060a; }
 html.ui-px #boss-ep { text-shadow: var(--tp, 1px) 0 0 #07060a, calc(-1 * var(--tp, 1px)) 0 0 #07060a, 0 var(--tp, 1px) 0 #07060a, 0 calc(-1 * var(--tp, 1px)) 0 #07060a; background: rgba(7, 6, 10, 0.82); }
 html.ui-px #boss-box.mini #boss-name { text-shadow: var(--tp, 1px) 0 0 #07060a, calc(-1 * var(--tp, 1px)) 0 0 #07060a, 0 var(--tp, 1px) 0 #07060a, 0 calc(-1 * var(--tp, 1px)) 0 #07060a; }
@@ -318,6 +321,8 @@ html.ui-px .slot.auto .s-ring { border-radius: 0; background: conic-gradient(fro
 html.ui-px .slot.auto .s-auto { background: #163428; border: var(--bw, 1px) solid var(--ally); border-radius: 0; box-shadow: 0 0 0 var(--bw, 1px) color-mix(in srgb, var(--ally) 45%, transparent); }
 html.ui-px .slot.chg .s-combo i, html.ui-px .slot.chg .s-combo i.fin { background: #1c1722; border-color: #4c8a5a; }
 html.ui-px .slot.chg .s-combo i.on, html.ui-px .slot.chg .s-combo i.fin.on { background: #a8d0f0; border-color: #fff1c8; box-shadow: 0 0 0 var(--bw, 1px) #a8d0f0; }
+html.ui-px .slot.chg.stk .s-combo i, html.ui-px .slot.chg.stk .s-combo i.fin { border-color: #655c69; }
+html.ui-px .slot.chg.stk .s-combo i.on, html.ui-px .slot.chg.stk .s-combo i.fin.on { background: #a8d0f0; border-color: #fff1c8; box-shadow: 0 0 0 var(--bw, 1px) rgba(176, 138, 224, 1); }
 html.ui-px .slot.aoff .s-icon { animation: none; filter: grayscale(0.85) brightness(0.55); }
 html.ui-px .slot.aoff .s-auto { background: #2a1a14; border: var(--bw, 1px) solid #c4441c; border-radius: 0; }
 @keyframes px-slot-ready { 0% { box-shadow: 0 0 0 2px #fff4dc, 0 0 0 var(--bw, 1px) var(--c); filter: brightness(2.1); } 100% { box-shadow: 0 0 0 0 transparent; filter: none; } }
@@ -574,6 +579,25 @@ html.ui-px .gmb-go { background: rgba(7, 6, 10, 0.5); border: var(--bw, 1px) sol
 @media (max-width: 900px), (max-height: 500px) {
   html.ui-px .trp .trd-row.sel { border-color: var(--ember-2); background: #2a1a14; }
 }
+html.ui-px .smith-go { background: #2a1a14; border: var(--bw, 1px) solid #5c3a24; border-radius: 0; }
+html.ui-px .smith-go:hover { border-color: var(--ember-2); }
+html.ui-px .smith-sp { background: #e8702a; box-shadow: 0 0 0 var(--bw, 1px) var(--ember); }
+html.ui-px .smith-m { border: var(--bw, 1px) solid #40281c; background: rgba(7, 6, 10, 0.42); }
+html.ui-px .smith-card .icard { border: none; box-shadow: none; background: none; }
+html.ui-px .smith-op { background: rgba(7, 6, 10, 0.5); border: var(--bw, 1px) solid #40281c; border-radius: 0; }
+html.ui-px .smith-op:hover:not(:disabled) { border-color: #7c5232; }
+html.ui-px .smith-op.on { background: #2a1a14; border-color: var(--ember-2); }
+html.ui-px .smith-op:disabled { background: rgba(7, 6, 10, 0.5); border-color: #40281c; }
+html.ui-px .smith-gt { border-bottom: var(--bw, 1px) dotted #40281c; }
+html.ui-px .smith-ln { background: none; border: var(--bw, 1px) solid transparent; border-bottom-color: #40281c; }
+html.ui-px .smith-ln.pick { background: rgba(7, 6, 10, 0.5); border: var(--bw, 1px) solid #40281c; border-radius: 0; }
+html.ui-px .smith-ln.pick:hover:not(:disabled) { border-color: #7c5232; }
+html.ui-px .smith-ln.pick.on { background: #2a1a14; border-color: var(--ember-2); }
+html.ui-px .smith-col { background: rgba(7, 6, 10, 0.5); border: var(--bw, 1px) solid #40281c; border-radius: 0; }
+html.ui-px .smith-col.now { border-color: #5c3a24; }
+html.ui-px .smith-cl.chg { background: rgba(246, 164, 67, 0.13); animation: px-smith-flash 0.9s ease-out; }
+@keyframes px-smith-flash { 0% { background: rgba(246, 164, 67, 0.79); color: #fff; } 100% { background: rgba(246, 164, 67, 0.13); } }
+html.ui-px .smith-pay.btn:disabled { background: rgba(7, 6, 10, 0.5); border-color: #40281c; text-shadow: none; }
 html.ui-px #pin-lamps .lamp { border-radius: 0; background: #3a3340; border: var(--bw, 1px) solid #120e16; }
 html.ui-px #pin-lamps .lamp::before { border-radius: 0; background: #3a3340; }
 html.ui-px #pin-lamps .lamp.on { background: #cfc6bb; border-color: #5c3a24; }
@@ -788,6 +812,7 @@ html.ui-px .m-gt { border-bottom: var(--bw, 1px) solid var(--line); }
 html.ui-px button.m-row { background: none; border: none; border-bottom: var(--bw, 1px) dotted #40281c; }
 html.ui-px button.m-row:hover .switch { border-color: var(--ember-2); }
 html.ui-px .m-dev { background: rgba(7, 6, 10, 0.37); border: var(--bw, 1px) solid #40281c; border-radius: 0; }
+html.ui-px .pst-txt { background: rgba(7, 6, 10, 0.37); border: var(--bw, 1px) solid #40281c; border-radius: 0; }
 @media (max-width: 900px), (max-height: 500px) {
   html.ui-px .seal-pick.cpt { background: #2a1a14; }
 }
@@ -826,8 +851,15 @@ html.ui-px .cp-row { border: var(--bw, 1px) solid var(--line); border-radius: 0;
 html.ui-px .cp-row.ult { border-color: color-mix(in srgb, #e2705a 45%, var(--line)); }
 html.ui-px .cp-glyph { border-radius: 0; background: #5a1a12; border: var(--bw, 1px) solid #a8606e; }
 html.ui-px .cp-row.off .cp-glyph { filter: grayscale(1); }
+html.ui-px .tree-cp .cp-row { background: rgba(7, 6, 10, 0.9); }
+html.ui-px .tree-cp .cp-row:hover { border-color: var(--c); }
+html.ui-px .tree-cp .cp-row.ult { border-color: color-mix(in srgb, var(--c) 55%, var(--line)); }
+html.ui-px .tree-cp .cp-row.off { background: rgba(7, 6, 10, 0.73); }
+html.ui-px .tree-cp .cp-glyph, html.ui-px .tcpas .cp-glyph { background: color-mix(in srgb, color-mix(in srgb, var(--c, var(--rc)) 55%, #1a100a) 38%, #14100b); border-color: color-mix(in srgb, var(--c, var(--rc)) 75%, #000); }
+html.ui-px .tree-cp .off .cp-glyph, html.ui-px .tcpas .off .cp-glyph, html.ui-px .tcpas.off .sh-head .cp-glyph { background: #07060a; border-color: #40281c; filter: none; }
 html.ui-px .tcard.cpas.off .cp-glyph { filter: grayscale(1); }
 html.ui-px.touch-ui #ult.t-down .u-ring { filter: brightness(1.35); }
+html.ui-px.cutin-on #big-toast { filter: opacity(var(--ci-hud, 1)) !important; }
 html.ui-px #cutin .ci-band { background: rgba(7, 6, 10, 0.95); }
 html.ui-px #cutin .ci-edge { background: #ffd37a; }
 html.ui-px #cutin .ci-streak { background: repeating-linear-gradient(90deg, transparent 0 46px, color-mix(in srgb, var(--ci-c) 22%, transparent) 46px 48px); }

@@ -100,6 +100,11 @@ html.ui-px .xp-track { height: calc(5 * var(--p)); }
 html.ui-px #xp-fill { background: linear-gradient(180deg, #ffd37a 34%, #a0703e 34%); }
 html.ui-px .boss-bar { height: calc(10 * var(--p)); }
 html.ui-px #boss-fill { background: linear-gradient(180deg, #e0404a 25%, #a82230 25% 75%, #6e1420 75%); }
+html.ui-px #boss-box.enraged #boss-fill { background: linear-gradient(180deg, #e8702a 25%, #c4441c 25% 75%, #8c2a16 75%); }
+html.ui-px #boss-box.ward #boss-fill { background: linear-gradient(180deg, #cfc6bb 25%, #82797f 25% 75%, #4e4654 75%); } /* 转阶段免疫：钢灰三档 */
+html.ui-px .slot.chg.stk .s-combo i, html.ui-px .slot.chg.stk .s-combo i.fin { border: none; background: #4e4654; box-shadow: 0 0 0 var(--tp) #07060a; } /* 影步连斩的层数：格子窄，不画框，亮的填实 */
+html.ui-px .slot.chg.stk .s-combo i.on, html.ui-px .slot.chg.stk .s-combo i.fin.on { background: #a8d0f0; }
+html.ui-px .boss-gates i { width: calc(2 * var(--p)); margin-left: calc(-1 * var(--p)); box-shadow: 0 0 0 var(--bw) #07060a; }
 html.ui-px #boss-box.mini .boss-bar { height: calc(6 * var(--p)); }
 html.ui-px .flask-body { background: #07060a; border: none; padding: calc(2 * var(--p)); box-shadow: 0 0 0 var(--bw) #7c5232, 0 0 0 calc(2 * var(--p)) #07060a; }
 html.ui-px .flask-body::before { top: calc(-6 * var(--p)); height: calc(4 * var(--p)); width: calc(6 * var(--p)); margin-left: calc(-3 * var(--p)); border: none; background: #7c5232; box-shadow: 0 0 0 var(--bw) #07060a; }
@@ -192,6 +197,8 @@ html.ui-px :is(.trd-row, .trd-frag, .cx-row, .cp-row, .gmb-o) { --fr: var(--a-ro
 html.ui-px .gmb-o.on, html.ui-px .gmb-o:hover { --fr: var(--a-row-on); }
 html.ui-px .cx-row.rq.found { --fr: var(--a-row-rl); }
 html.ui-px .cp-row.ult { --fr: var(--a-row-red); }
+html.ui-px .tree-cp .cp-row:hover { --fr: var(--a-row-on); }
+html.ui-px .tree-cp .cp-row.ult { --ec: color-mix(in srgb, var(--c) 60%, #07060a); border-image: none; background: #2a1a14; border-color: var(--ec); box-shadow: inset 0 0 0 calc(var(--p) - 1px) var(--ec); } /* 天赋页左边那一列：角色技的框用职业色，和原来一样 */
 html.ui-px .ibox > .ico { inset: calc(-1 * var(--p)); width: auto !important; height: auto !important; } /* 边框占掉两格，图标往边框底下伸一格，大小和原来差不多 */
 html.ui-px .seal-pick { background: var(--a-grain) 0 0 / calc(64 * var(--p)) calc(64 * var(--p)) #2a1a14; }
 

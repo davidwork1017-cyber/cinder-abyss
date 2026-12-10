@@ -20,6 +20,7 @@
   // 动作途中按下的输入会缓冲到「能出手」的那一刻：时长由 G.bufferTime 按手上的动作还剩多久来定
   const MOUSE_SLOT = { 0: 0, 2: 1 }; // 鼠标键 → 技能栏格子
   const PANEL_KEYS = { KeyI: 'inv', KeyC: 'char', KeyG: 'skills', KeyP: 'tree', KeyM: 'map', KeyH: 'help' }; // C：属性（UI-R B1）
+  if (G.SMITH_ON) PANEL_KEYS.KeyB = 'smith'; // 铁匠（forge-core，?smith=1）
   const NO_SCROLL = { Space: 1, ArrowUp: 1, ArrowDown: 1, ArrowLeft: 1, ArrowRight: 1, Tab: 1 };
 
   // keepAlt：面板开着时每帧都清一次输入，但 Alt 要留着（浮窗里「按住 Alt 查看详情」读它）
@@ -253,6 +254,7 @@
       G.cutin.frame(raw); // 演出按真实时间走：镜头、姿势、印章；定格期间不自动存档
       return;
     }
+    if (G.pstats.on) G.pstats.tick(dt, raw);
     saveT += raw;
     if (saveT >= 10) {
       saveT = 0;
