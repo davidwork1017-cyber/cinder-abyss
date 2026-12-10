@@ -28,6 +28,7 @@
     '翻': 'Roll',
     '翻滚': 'Roll',
     '破绽': 'Opening',
+    '免疫': 'Immune',
     '处决': 'Execute',
     '空格': 'Space',
     '你倒下了': 'You fell',
@@ -339,6 +340,8 @@
     '灰烬荒原是一整片连着的大地图，路自己选；关掉回到原来的房间和走廊': 'The Ashen Wastes become one large open map where you pick your own path; off returns to rooms and corridors',
     '<div class="m-row lab-note"><span class="opt-text"><b>这次由网址决定</b><span>网址里带了 proto / px / openmap 参数，开关下次打开游戏时生效</span></span></div>':
       '<div class="m-row lab-note"><span class="opt-text"><b>Set by the URL this time</b><span>The URL has a proto / px / openmap parameter; the switch takes effect next time you open the game</span></span></div>',
+    '<div class="m-row lab-note"><span class="opt-text"><b>画面重新载入后生效</b><span>界面已经换好，进度会先存好</span></span><button type="button" tabindex="-1" class="btn" data-tact="labreload">重新载入</button></div>':
+      '<div class="m-row lab-note"><span class="opt-text"><b>The 3D view changes after a reload</b><span>The interface has already switched; progress is saved first</span></span><button type="button" tabindex="-1" class="btn" data-tact="labreload">Reload</button></div>',
     '<div class="m-row lab-note"><span class="opt-text"><b>重新载入后生效</b><span>进度会先存好</span></span><button type="button" tabindex="-1" class="btn" data-tact="labreload">重新载入</button></div>':
       '<div class="m-row lab-note"><span class="opt-text"><b>Takes effect after a reload</b><span>Progress is saved first</span></span><button type="button" tabindex="-1" class="btn" data-tact="labreload">Reload</button></div>',
     '操作': 'Controls',

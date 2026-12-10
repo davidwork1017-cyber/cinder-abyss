@@ -251,13 +251,6 @@
       a[4]++;
       a[7] += v;
     },
-    // 封顶还回去的那一截（角色技打首领）
-    giveBack(e, id, v) {
-      if (!V || !(v > 0)) return;
-      row(V.sk, id)[7] -= v;
-      const f = fightOf(e);
-      if (f) row(f.sk, id)[7] -= v;
-    },
     // 出手一次（连招每一段、持续施放每一跳、每一发各算一次）
     cast(id) {
       if (!V) return;
