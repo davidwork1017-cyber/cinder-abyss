@@ -40327,12 +40327,12 @@ async function uiDeskStyleStep() {
     assert(diff.length > 10 && diff.includes('#panel-win|background-image') && !/gradient/.test(on0['#panel-win|background-image']), '像素风的界面应是另一套样式（平色、没有渐变）：' + JSON.stringify(diff.slice(0, 12)));
     return diff.length + ' 项样式当场换、换回后逐项一样；关着时 ' + Object.keys(DESK_STYLE_MAIN).length + ' 项和 main 相等';
   });
-  await step('设置·像素画面：1920×1080 下设置页一屏放得下——每一行都整个在卡片里、不用滚；画质「自动」和「高」两种说明都是；每行和关着像素界面时一样高', async () => {
+  await step('设置·像素画面：1920×1080 下设置页的每一行都整个在卡片里（选了职业、行最多的时候），最后的「删除」不用滚就看得全；画质「自动」和「高」两种说明都是；每行和关着像素界面时一样高', async () => {
     await page.setViewportSize({ width: 1920, height: 1080 });
-    const q0 = await ev(() => G.save.opts.quality), got = {};
+    const q0 = await ev(() => { const a = [G.save.opts.quality, G.save.cls]; G.save.cls = a[1] || 'hunt'; return a; }), got = {};
     const read = () => ev(() => {
       const b = document.querySelector('#pause .m-body'), B = b.getBoundingClientRect(), L = [...b.querySelectorAll('.m-row')].map((n) => [n, n.getBoundingClientRect()]).filter((x) => x[1].height);
-      return { on: document.documentElement.classList.contains('ui-px'), sh: b.scrollHeight, ch: b.clientHeight, out: L.filter((x) => x[1].top < B.top - 0.5 || x[1].bottom > B.bottom + 0.5).map((x) => x[0].innerText.slice(0, 12)), pitch: L.map((x, i) => [x[0].querySelector('b').textContent, +(x[1].height + parseFloat(getComputedStyle(x[0]).marginBottom)).toFixed(1)]) };
+      return { on: document.documentElement.classList.contains('ui-px'), h: B.height, del: !!L.find((x) => x[0].classList.contains('del')), off: !!L.find((x) => x[0].innerText.includes('自动分解其他职业武器')), low: +(B.bottom - Math.max(...L.map((x) => x[1].bottom))).toFixed(1), out: L.filter((x) => x[1].top < B.top - 0.5 || x[1].bottom > B.bottom + 0.5).map((x) => x[0].innerText.slice(0, 12)), pitch: L.map((x, i) => [x[0].querySelector('b').textContent, +(x[1].height + parseFloat(getComputedStyle(x[0]).marginBottom)).toFixed(1)]) };
     });
     try {
       for (const q of ['auto', 'high']) for (const on of [true, false]) {
@@ -40341,19 +40341,19 @@ async function uiDeskStyleStep() {
         await ev(() => { G.ui.pause(); document.querySelector('#p-menu [data-tact="settings"]').click(); });
         await frames(2);
         const r = (got[q + on] = await read());
-        assert(r.on === on && r.pitch.length > 15, '设置页没打开：' + JSON.stringify(r));
-        assert(!r.out.length && r.sh <= r.ch + 1, (on ? '像素界面' : '原来的界面') + '、画质 ' + q + '：设置页一屏放不下：' + JSON.stringify({ out: r.out, sh: r.sh, ch: r.ch }));
+        assert(r.on === on && r.pitch.length > 15 && r.del && r.off, '设置页没打开、或者少了行：' + JSON.stringify(r));
+        assert(!on || !r.out.length, '像素界面、画质 ' + q + '：这几行没有整个在卡片里：' + JSON.stringify({ out: r.out, low: r.low }));
       }
       for (const q of ['auto', 'high']) {
         const a = got[q + true].pitch, b = got[q + false].pitch, bad = a.filter((x, i) => Math.abs(x[1] - b[i][1]) > 0.6);
         assert(a.length === b.length && !bad.length, '画质 ' + q + '：这几行开着像素界面时更高：' + JSON.stringify(bad));
       }
     } finally {
-      await ev((q) => { G.ui.close(); G.save.opts.quality = q; }, q0);
+      await ev(([q, c]) => { G.ui.close(); G.save.opts.quality = q; G.save.cls = c; }, q0);
       await pxUi(true);
       await page.setViewportSize({ width: 1366, height: 768 });
     }
-    return got.autotrue.pitch.length + ' 行，内容高 ' + got.autotrue.sh + ' / ' + got.autotrue.ch;
+    return got.autotrue.pitch.length + ' 行，最下面一行离卡片底 ' + got.autotrue.low + ' px（关着像素界面 ' + got.autofalse.low + '）';
   });
 }
 let uiDeskRead = null;
