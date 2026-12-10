@@ -356,7 +356,8 @@
        }
       }
      }
-    ]
+    ],
+    "arm_split": 1.33
    },
    "colour": {
     "grade": {
@@ -929,8 +930,8 @@
   }
  },
  "outputs": {
-  "hero.glb": "af16ec452bf4e0a33b01b6f972987c6e57e83c9b8f7ecdf2f75ffdfe71397cba",
-  "hero_lo.glb": "ad86605d3b5e89397a4b30bc03b06e102dedb1aa9a234bb08fa28ba9defb5972"
+  "hero.glb": "17ec264d9292c174dfe35cf425607162a0897378bc6f8de71025ff8b3189cff0",
+  "hero_lo.glb": "75acb38ba15a9cd18d4278382cf114e5c5968e1a5eb4050a96cafe02c3156198"
  },
  "resemblance": "a generic man around forty: short dark hair, full short beard, round brass goggles pushed up on the forehead, rust-brown leather apron over a smoke-grey work shirt with rolled sleeves, square riveted brass shoulder plates, tan gauntlets, charcoal-blue trousers, brown boots with steel toe caps. The prompt names no game or IP; no match seen to a known game character's design, colours or emblems.",
  "not_committed_note": "概念图 concept.png、源 GLB、UniRig 的权重 GLB 只在私有的 cinder-ai-src 里",

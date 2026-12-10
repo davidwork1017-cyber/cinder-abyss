@@ -213,7 +213,8 @@
      }
     }
    }
-  ]
+  ],
+  "arm_split": 1.33
  },
  "colour": {
   "grade": {

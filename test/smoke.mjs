@@ -32752,13 +32752,16 @@ async function heroSteps() {
     await ready();
     await install();
     const gf = await ev(() => {
+      G.debug.god(true);
       const W = G.world, P = G.player, e = P.ent, out = { first: window.__heroFirst, now: W.heroInfo(), socks: ['vent0', 'vent1', 'handL'].filter((k) => e.rig.sockets[k]) };
       // 亮度 = 自发光材质的 ei0（受击闪白不改它）；每档先走 1 秒让它跟上
       const at = (heat, hv) => {
-        P.gauge.heat = heat;
-        P.gauge.heatIdle = 0;
         if (hv) G.state.heatVent = hv; else delete G.state.heatVent;
-        for (let i = 0; i < 60; i++) W.update(1 / 60);
+        for (let i = 0; i < 60; i++) {
+          P.gauge.heat = heat;
+          P.gauge.heatIdle = 0;
+          G.debug.step(1 / 60);
+        }
         return e.glowMat.userData.ei0;
       };
       out.cold = at(0);

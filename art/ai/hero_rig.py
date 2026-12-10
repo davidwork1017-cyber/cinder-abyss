@@ -949,6 +949,40 @@ def coat_split(Vd, Fd, Wsrc, WF, bvh, regs, spec, log, key):
     return V2, F2, side
 
 
+ARM_B = ('upperarm_', 'lowerarm_', 'hand_', 'index_', 'middle_', 'ring_', 'pinky_', 'thumb_')
+
+
+def arm_split(Vd, Fd, VW, VR, spec, log, key):
+    """regions.arm_split（可选，高度 y）：A 字站姿里袖口贴着肋部，源网格在那里是连着的，抬起手臂会拉出一片蹼。
+    y 以下一头跟手臂、一头跟躯干的三角形，整片归多数角那一边：少数角复制一份顶点、用这一片里多数角的权重。不增减三角形；VW / VR 就地加长"""
+    y = spec.get('regions', {}).get('arm_split')
+    if y is None:
+        return Vd, Fd
+    aw = [sum(w for n, w in q if n.startswith(ARM_B)) / 255 for q in VW]
+    Vd, Fd = list(Vd), np.array(Fd).copy()
+    dup, cut = {}, 0
+    for fi, tri in enumerate(Fd.tolist()):
+        a = [aw[v] for v in tri]
+        if max(a) - min(a) < 0.4 or max(Vd[v][1] for v in tri) > y:
+            continue
+        on = [x > 0.5 for x in a]
+        side = sum(on) >= 2
+        keep = [v for v, o in zip(tri, on) if o == side]
+        ref = max(keep, key=lambda v: (aw[v] if side else -aw[v], -v))
+        cut += 1
+        for k in range(3):
+            if on[k] != side:
+                kk = (tri[k], side)
+                if kk not in dup:
+                    dup[kk] = len(Vd)
+                    Vd.append(Vd[tri[k]])
+                    VW.append(list(VW[ref]))
+                    VR.append(VR[ref])
+                Fd[fi, k] = dup[kk]
+    log.setdefault('arm_split', {})[key] = dict(y=y, faces=cut, verts=len(dup))
+    return np.array(Vd), Fd
+
+
 def _rot(axis, ang):
     a = np.asarray(axis, dtype=np.float64)
     a = a / np.linalg.norm(a)
@@ -1247,6 +1281,7 @@ def build_lod(key, target, Wsrc, WF, f, regs, bands, kinds, auto_src, mode, smp,
     log.setdefault('weights', {})[key] = st
     if RE:
         log.setdefault('reassign', {})[key] = dict(verts=rst['verts'], weight=round(rst['weight'], 3))
+    Vd, Fd = arm_split(Vd, Fd, VW, VR, spec, log, key)
     barcol = []  # [(起始面, 结束面, sRGB)]
     for (p_, Gp, Fp), tg in zip(pgeo, ptg):
         tb_ = sum(len(Fb) for _, Fb, _ in p_.get('_bars', []))  # 补的棱柱算进这件的预算

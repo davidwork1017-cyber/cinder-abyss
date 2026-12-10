@@ -15901,24 +15901,26 @@
     }
   }
   // gunner-hero：炉匠（设计稿 A.4）。不要围巾尾巴、不加护肩（模型自带黄铜肩甲）、不要掌心余烬；招牌 = 背后的散热口：
-  // 一个小铁箱贴在后背偏右，两根短管从右肩后面斜着伸出来，管口和箱背的两道缝按热度发光（亮度见 forgeVentK）。
+  // 一个小铁箱贴在后背偏右，两根短管从右肩后面斜着伸出来，管口和箱背的炉栅按热度发光（亮度见 forgeVentK）。
   // 位置相对 spine_03 的枢轴（模型上量过：后背在这一高度 z ≈ −0.18）；pipes = [管底 x, 管底 y, 长, 往右歪的角]
-  const VENT = { x: -0.075, y: 0.02, z: -0.222, w: 0.19, h: 0.2, d: 0.085, r: 0.036, tilt: 0.24, pipes: [[-0.045, 0.1, 0.17, 0.06], [-0.13, 0.08, 0.16, 0.22]] };
+  const VENT = { x: -0.075, y: 0.02, z: -0.222, w: 0.2, h: 0.2, d: 0.085, r: 0.042, tilt: 0.24, pipes: [[-0.045, 0.1, 0.17, 0.06], [-0.13, 0.08, 0.16, 0.22]] };
   // 管口中心（相对 spine_03）
   const ventTip = (q) => [q[0] - Math.sin(q[3]) * q[2], q[1] + Math.cos(q[3]) * Math.cos(VENT.tilt) * q[2], VENT.z - Math.cos(q[3]) * Math.sin(VENT.tilt) * q[2]];
   function forgeExtra(b, pos, lo) {
-    const s = pos('spine_03'), V = VENT, N = lo ? 6 : 8, IR = 0x565c66, IR2 = 0x7a828c, BR = 0xb48c48;
+    const s = pos('spine_03'), V = VENT, N = lo ? 6 : 8, IR = 0x2c2f38, IR2 = 0x484d58, BR = 0xa88444;
     const X = s[0] + V.x, Y = s[1] + V.y, Z = s[2] + V.z;
     b.at('chest').surf(SURF.metal);
     b.p(gBox(V.w, V.h, V.d), [IR, IR2], X, Y, Z);
     b.p(gBox(V.w + 0.016, 0.02, V.d + 0.016), BR, X, Y + V.h / 2, Z).p(gBox(V.w + 0.016, 0.02, V.d + 0.016), BR, X, Y - V.h / 2, Z);
-    for (const dy of [0.035, -0.03]) b.g(gBox(V.w * 0.66, 0.02, 0.006), 0.7, X, Y + dy, Z - V.d / 2 - 0.002);
+    // 箱背一块透火的炉栅：一整片发光，前面两道铁条（游戏镜头下一道细缝不到一个像素，看不出冷热）
+    b.g(gBox(V.w * 0.74, 0.12, 0.006), 0.5, X, Y, Z - V.d / 2 - 0.001);
+    for (const dy of [0.017, -0.017]) b.p(gBox(V.w * 0.78, 0.01, 0.008), IR, X, Y + dy, Z - V.d / 2 - 0.004);
     for (const q of V.pipes) {
       // 管子先往后倒（rx < 0：+y 转向 −z），再往右歪（rz > 0：+y 转向 −x）
       const t = ventTip(q), bx = s[0] + q[0], by = s[1] + q[1], bz = Z, tx = s[0] + t[0], ty = s[1] + t[1], tz = s[2] + t[2];
       b.p(gCyl(V.r, V.r, q[2], N), [IR, IR2], (bx + tx) / 2, (by + ty) / 2, (bz + tz) / 2, -V.tilt, 0, q[3]);
-      b.p(gCyl(V.r + 0.009, V.r + 0.009, 0.028, N), BR, tx, ty - 0.006, tz, -V.tilt, 0, q[3]);
-      b.g(gCyl(V.r - 0.004, V.r - 0.004, 0.012, N), 1.15, tx, ty + 0.009, tz, -V.tilt, 0, q[3]);
+      b.p(gCyl(V.r + 0.009, V.r + 0.009, 0.028, N), IR2, tx, ty - 0.006, tz, -V.tilt, 0, q[3]);
+      b.g(gCyl(V.r + 0.002, V.r + 0.002, 0.012, N), 0.62, tx, ty + 0.009, tz, -V.tilt, 0, q[3]);
     }
   }
   // 布片（HERO_KIT 的 panels，通用：掌灯人的两片坎肩，以后引星人的四片长摆）：每片按 panelLay 分节，各节挂在 panelPool 里依次分到的关节上
@@ -18446,7 +18448,7 @@
     const k = heatVentK();
     if (ent.ventK === undefined) ent.ventK = k;
     ent.ventK += (k - ent.ventK) * Math.min(1, sdt * 9);
-    return 0.55 + 1.15 * ent.ventK;
+    return 0.1 + 1.6 * ent.ventK;
   }
   // 热度满了：两根管口轮流冒一小口热气（沿用烟的粒子池，视觉随机；低画质减半）。只有真正的玩家冒
   function forgeVentPuff(ent, sdt) {
@@ -18456,7 +18458,7 @@
     ent.ventT += qualId === 'low' ? 0.36 : 0.18;
     ent.ventN = (ent.ventN | 0) ^ 1;
     W.entSocket(ent, ent.ventN ? 'vent1' : 'vent0', _sk);
-    spawnS(_sk.x, _sk.y + 0.04, _sk.z, rand(-0.12, 0.12), rand(0.7, 1.1), rand(-0.12, 0.12), rand(0.45, 0.7), rand(0.2, 0.3), 0.34, 0.29, 0.25, 0.4);
+    spawnS(_sk.x, _sk.y + 0.04, _sk.z, rand(-0.12, 0.12), rand(0.7, 1.1), rand(-0.12, 0.12), rand(0.5, 0.8), rand(0.32, 0.46), 0.6, 0.52, 0.46, 0.5);
     smokeLive = 1.2;
   }
 
