@@ -13674,6 +13674,53 @@
     return commit();
   };
 
+  // ---------- 铁匠（forge-core，只有 ?smith=1 时才有 G.smith） ----------
+  // 火星现在只放在内存里，绝不写进存档（写了 spark: 0，以后老存档就不会再换算）；正式上线时只改 sparks / add 这两处。
+  // 路上碰到的铁匠：G.smith.visit(enc) 记下这次异兆，enc.free 是还能免费改几次，用完为止；换区（clearEnc）就没了，刷新也没了（enc 不存档）
+  if (G.SMITH_ON) {
+    let spark = G.SMITH.lab;
+    G.smith = {
+      sparks: () => spark,
+      add(n) {
+        return (spark = Math.max(0, spark + Math.round(n || 0)));
+      },
+      visit(enc) {
+        state.smith = enc || null;
+      },
+      free: () => (state.smith && state.smith.free > 0 ? state.smith.free : 0),
+      // 这件现在能不能这样改：{ ok, why, cost, free, short }。cost 是原价；free 时不收；short：还差多少火星
+      can(item, op, idx) {
+        const why = G.smithBlock(item, op, idx);
+        const cost = item ? G.smithCost(op, item.ilvl) : 0;
+        const free = G.smith.free() > 0;
+        const short = free ? 0 : Math.max(0, cost - spark);
+        return { ok: why === null && !short, why, cost, free, short };
+      },
+      // 改一次：身上或背包里的都行。{ ok, msg, paid, free, before, after, changed: [现在变了的那几条的下标] }，没改成时只有 ok / msg，不扣火星也不用掉免费次数
+      craft(item, op, idx) {
+        const i = bagIndex(item);
+        const it = i >= 0 ? G.save.bag[i] : item && G.SLOTS.map((s) => G.save.equip[s]).find((e) => e && e.uid === item.uid);
+        if (!it) return { ok: false, msg: G.T('没有这件装备') };
+        if (op === 'swap' && !(idx >= 0)) return { ok: false, msg: G.T('先点要换掉的那条') };
+        const c = G.smith.can(it, op, idx);
+        if (c.why !== null) return { ok: false, msg: c.why };
+        if (c.short) return { ok: false, msg: G.TF('火星不够，还差 {n}', { n: c.short }) };
+        const before = JSON.parse(JSON.stringify(it));
+        const r = G.smithOp(it, op, idx);
+        if (!r.ok) return { ok: false, msg: r.msg };
+        if (c.free) state.smith.free--;
+        else spark -= c.cost;
+        const old = before.affixes.map((a) => a.id + ':' + a.tier + ':' + a.v);
+        const changed = [];
+        it.affixes.forEach((a, k) => {
+          if (op === 'swap' ? k === idx : old.indexOf(a.id + ':' + a.tier + ':' + a.v) < 0) changed.push(k);
+        });
+        commit();
+        return { ok: true, msg: '', paid: c.free ? 0 : c.cost, free: c.free, before, after: JSON.parse(JSON.stringify(it)), changed };
+      },
+    };
+  }
+
   // ---------- 背包整理（拖拽 / 排序 / 丢弃 / 批量分解） ----------
   // 把背包里的物品挪到第 toIdx 格：那一格有东西就互换，否则排到末尾（背包是紧凑数组，顺序即存档顺序）
   G.moveBagItem = function (item, toIdx) {
@@ -14083,6 +14130,7 @@
   function clearEnc() {
     state.enc.length = 0;
     state.trader = null;
+    if (state.smith) state.smith = null; // 没用掉的免费改造换区作废（forge-core）
   }
   // 掷这次进区的异兆。force（调试 / 测试）：按给的种类依次放，不掷个数、不看层级的池
   G.rollEncounters = function (zone, tier, force) {

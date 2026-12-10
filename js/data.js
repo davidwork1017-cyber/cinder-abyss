@@ -2297,6 +2297,13 @@
   G.SALVAGE_RARE_DUST = 1;
   G.CUR_IDS = Object.keys(G.CURRENCY);
 
+  // ---------- 火星和铁匠（forge-core） ----------
+  // 还没上线：网址带 ?smith=1 才有铁匠那一页（实验用）。火星只记在内存里，不写存档；不带这个参数时游戏和以前完全一样。
+  // 价钱 = base ×（1 + 物品等级 / 10），四舍五入到 step 的倍数；variant 是换一次刻式的底价，按角色等级算（这里先只有公式，技能页照旧收乱流石）
+  G.SMITH_ON = typeof location !== 'undefined' && /[?&]smith=1(&|$)/.test(location.search);
+  G.SMITH = { ops: { rare: 40, add: 50, swap: 20, val: 10 }, variant: 20, lvl: 10, step: 5, rareN: 4, lab: 2000 }; // rareN：升为稀有补到几条；lab：实验时一开始有多少火星
+  G.SMITH_OPS = Object.keys(G.SMITH.ops);
+
   // ---------- 无铭技能宝石：没有刻下技能的空白宝石；在技能页挑一个还没学会的技能学会它（宝石没有等级，gem-nolvl） ----------
   // color 是名牌 / 界面里的珍珠色（和青色的技能宝石、白色的辅助宝石区分开）；crystal 是地上那枚晶体本身的素银色
   G.BLANK_GEM = {
