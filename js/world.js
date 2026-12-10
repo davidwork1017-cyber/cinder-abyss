@@ -12095,20 +12095,25 @@
         icullRestore(e);
         continue;
       }
-      const A = im.instanceMatrix.array, CA = e.C ? im.instanceColor.array : null, M = e.M, C = e.C, P = e.P;
-      let k = 0;
-      for (let i = 0; i < e.n; i++) {
-        const dx = P[i * 3] - x, dz = P[i * 3 + 1] - z, rr = R + P[i * 3 + 2];
-        if (dx * dx + dz * dz > rr * rr) continue;
-        for (let j = 0; j < 16; j++) A[k * 16 + j] = M[i * 16 + j];
-        if (C) for (let j = 0; j < 3; j++) CA[k * 3 + j] = C[i * 3 + j];
-        k++;
-      }
-      im.count = k;
-      im.instanceMatrix.needsUpdate = true;
-      if (CA) im.instanceColor.needsUpdate = true;
-      e.ver = im.instanceMatrix.version;
+      icullPack(e, x, z, R);
     }
+  }
+  // 一个网格：焦点 (x, z) 周围 R 以内的实例挤到缓冲区前面。e.hide：点名不画的实例（角色技特写挡镜头的摆件，见 W.cutinPath），平时没有
+  function icullPack(e, x, z, R) {
+    const im = e.im, A = im.instanceMatrix.array, CA = e.C ? im.instanceColor.array : null, M = e.M, C = e.C, P = e.P, H = e.hide;
+    let k = 0;
+    for (let i = 0; i < e.n; i++) {
+      const dx = P[i * 3] - x, dz = P[i * 3 + 1] - z, rr = R + P[i * 3 + 2];
+      if (dx * dx + dz * dz > rr * rr) continue;
+      if (H && H.has(i)) continue;
+      for (let j = 0; j < 16; j++) A[k * 16 + j] = M[i * 16 + j];
+      if (C) for (let j = 0; j < 3; j++) CA[k * 3 + j] = C[i * 3 + j];
+      k++;
+    }
+    im.count = k;
+    im.instanceMatrix.needsUpdate = true;
+    if (CA) im.instanceColor.needsUpdate = true;
+    e.ver = im.instanceMatrix.version;
   }
   W.icull = (on) => {
     ICULL.on = on !== false;
@@ -14251,6 +14256,7 @@
   // 卡通：角色用平滑法线（程序化零件按各自烘焙的法线，C 模型见 TOON.smoothChars），光照阶梯给出干净的大块明暗；
   // 旧的「一律平涂（按面着色）」在阶梯光照下会碎成满身小色块
   const RIG_FLAT = false;
+  const entOf = new WeakMap(); // 场景里的组 → 实体（角色技特写找挡镜头的角色用，见 W.cutinPath）
   // ----- 建立实体 -----
   // tintHex：躯体整体染色；elemHex：自发光部件的元素色
   // 变体零件里的自发光件不用本体的元素色、改用自己固定颜色的那几组：变体名 → [颜色, 亮度]。
@@ -14279,6 +14285,7 @@
       uTRim: { value: 1 }, // 卡通轮廓光的倍数（RIG_FRAG；首领按 BOSS_SPEC.trim）
     };
     ent.uBones = { value: ent.bones };
+    entOf.set(group, ent);
     // style-pixel 实验（js/pixel.js，?px= / ?proto=1 才有 W.pxRender）：画面里按实体步进动画 / 量化朝向用。不可枚举：Object3D.copy 按 JSON 复制 userData 时跳过它
     if (W.pxRender) Object.defineProperty(group.userData, 'pxEnt', { value: ent, configurable: true });
     ent.pose.set(rig.rest);
@@ -39089,6 +39096,7 @@
   // =====================================================================
   // 演出（js/ult.js 的 G.cutin）每帧在 W.update 之后调：镜头按给的机位摆、近裁剪面临时降到 0.1（平时 2 米，半身镜头会被切掉）；
   // 补光（角色材质按它的方向勾边）挪到主角身后、换成职业色，当轮廓光；半球光压暗，背景沉下去。W.cutinEnd 全部还原
+  const CUT_SWITCH = 0.12;
   const cut = { on: false, raw: false, gameP: new T.Vector3(), near: 2, fov: 0, fillC: new T.Color(), fillI: 0, fillP: new T.Vector3(), fillT: new T.Vector3(), hemiI: 0, lampI: 0 };
   function cutSave() {
     if (cut.on) return;
@@ -39102,31 +39110,319 @@
     cut.hemiI = hemi.intensity;
     cut.lampI = lamp.intensity;
   }
-  // 机位 (px, py, pz) 看向 (lx, ly, lz)；fov 缺省不变
-  // 挡在镜头和主角之间的敌人：演出期间先藏起来（只动画面），结束时放回
-  const cutHid = [];
-  function cutOcclude() {
-    const P = G.player, S = G.state;
-    if (!P || !S) return;
-    const cx = camera.position.x, cy = camera.position.y, cz = camera.position.z;
-    const hx = P.x - cx, hy = 1.1 - cy, hz = P.z - cz, L2 = hx * hx + hy * hy + hz * hz;
-    for (let i = cutHid.length - 1; i >= 0; i--) {
-      cutHid[i].visible = true;
-      cutHid.pop();
+  // ----- 挡镜头的东西（cutin-occluder）-----
+  // 特写开始那一帧，拿整段要走的机位（推近的三个 + 拉回到换回像素画面为止的两个）量一遍：谁的模型在主角前面、画面上压住主角的头和上半身，
+  // 或者占掉一大块画面，就先藏起来（只动画面，模拟不知道），整段不变；换回游戏画面以后不挡了就放回，演出结束 / 跳过 / 中断全部放回。
+  // 角色（敌人、首领、召唤物、尸体、异兆里的人）按每根骨头的外接盒 × 当前姿势量，不按碰撞半径：岩甲兽这类大个子的手臂比碰撞圈宽得多。
+  // 摆件：实例化的石头 / 断柱只藏挡着的那几个实例；合并成一张大网格的只藏挡着的那一件（换一个少几个三角形的索引）。都不取随机数、不加着色器程序
+  const CUT_OCC = { front: 0.35, ahead: 1, area: 0.18, propArea: 0.3, backArea: 0.5, w: 0.35, y0: 0.6, y1: 1.85, gx: 32, gy: 18, rel: 0.4, flat: 0.3, cell: 0.5, grow: 5 };
+  const cutHid = []; // { kind, what, show(), blocks(views) }
+  const cutStat = { ms: 0 };
+  const _ccam = new T.PerspectiveCamera(), _cvp = new T.Matrix4(), _cbm = new T.Matrix4(), _cbb = new T.Matrix4(), _cid = new T.Matrix4();
+  const CUT_BARY = [3, 0, 0, 0, 3, 0, 0, 0, 3, 2, 1, 0, 1, 2, 0, 0, 2, 1, 0, 1, 2, 2, 0, 1, 1, 0, 2, 1, 1, 1].map((q) => q / 3);
+  const cutGrid = new Uint8Array(CUT_OCC.gx * CUT_OCC.gy);
+  const boneBoxes = new WeakMap(); // 几何体 → 每根骨头的外接盒（绑定姿态的坐标）；每种骨架只算一次
+  // 一个机位：视图投影矩阵 + 主角的深度 + 主角头和上半身在画面上的框
+  function cutView(cam, back) {
+    cam.updateProjectionMatrix();
+    cam.updateMatrixWorld();
+    const E = new Float32Array(_cvp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse).elements), P = G.player;
+    const C = cam.matrixWorld.elements, v = { E, back: !!back, hd: E[3] * P.x + E[7] * 1.1 + E[11] * P.z + E[15], x0: 9, y0: 9, x1: -9, y1: -9, cx: C[12], cy: C[13], cz: C[14] };
+    for (let i = 0; i < 4; i++) {
+      const s = i & 1 ? CUT_OCC.w : -CUT_OCC.w, x = P.x + C[0] * s, y = i & 2 ? CUT_OCC.y1 : CUT_OCC.y0, z = P.z + C[2] * s;
+      const w = E[3] * x + E[7] * y + E[11] * z + E[15], sx = (E[0] * x + E[4] * y + E[8] * z + E[12]) / w, sy = (E[1] * x + E[5] * y + E[9] * z + E[13]) / w;
+      v.x0 = Math.min(v.x0, sx);
+      v.x1 = Math.max(v.x1, sx);
+      v.y0 = Math.min(v.y0, sy);
+      v.y1 = Math.max(v.y1, sy);
     }
-    for (const e of S.enemies) {
-      const g = e.ent && e.ent.group;
-      if (!g || !g.visible || e.dead) continue;
-      const ex = e.x - cx, ey = (e.height || 2) * 0.5 - cy, ez = e.z - cz;
-      const t = (ex * hx + ey * hy + ez * hz) / L2;
-      if (t <= 0 || t >= 0.92) continue;
-      const dx = ex - hx * t, dy = ey - hy * t, dz = ez - hz * t;
-      if (dx * dx + dz * dz + dy * dy * 0.25 < Math.pow((e.r || 0.6) + 0.6, 2)) {
-        g.visible = false;
-        cutHid.push(g);
+    return v;
+  }
+  // 一个盒子（B：min / max 六个数，M：到世界的矩阵，从 o 开始的 16 个数）在主角前面的那部分压没压住主角；顺便把占掉的画面格子记进 cutGrid
+  function cutBox(v, B, M, o) {
+    const E = v.E, far = v.hd - CUT_OCC.front;
+    let x0 = 9e9, y0 = 9e9, x1 = -9e9, y1 = -9e9;
+    for (let i = 0; i < 27; i++) {
+      const a = (i % 3) / 2, b = (((i / 3) | 0) % 3) / 2, c = ((i / 9) | 0) / 2;
+      const lx = B[0] + (B[3] - B[0]) * a, ly = B[1] + (B[4] - B[1]) * b, lz = B[2] + (B[5] - B[2]) * c;
+      const x = M[o] * lx + M[o + 4] * ly + M[o + 8] * lz + M[o + 12], y = M[o + 1] * lx + M[o + 5] * ly + M[o + 9] * lz + M[o + 13], z = M[o + 2] * lx + M[o + 6] * ly + M[o + 10] * lz + M[o + 14];
+      const w = E[3] * x + E[7] * y + E[11] * z + E[15];
+      if (w < 0.12 || w > far) continue;
+      const sx = (E[0] * x + E[4] * y + E[8] * z + E[12]) / w, sy = (E[1] * x + E[5] * y + E[9] * z + E[13]) / w;
+      if (sx < x0) x0 = sx;
+      if (sx > x1) x1 = sx;
+      if (sy < y0) y0 = sy;
+      if (sy > y1) y1 = sy;
+    }
+    if (x0 > 1 || x1 < -1 || y0 > 1 || y1 < -1) return false; // 整个在主角后面 / 镜头后面 / 画面外
+    if (x0 < v.x1 && x1 > v.x0 && y0 < v.y1 && y1 > v.y0) return true;
+    const gx = CUT_OCC.gx, gy = CUT_OCC.gy, cell = (t, n) => Math.max(0, Math.min(n, Math.round((t * 0.5 + 0.5) * n)));
+    for (let j = cell(y0, gy), j1 = cell(y1, gy); j < j1; j++) for (let i = cell(x0, gx), i1 = cell(x1, gx); i < i1; i++) cutGrid[j * gx + i] = 1;
+    return false;
+  }
+  // list：[盒子, 矩阵, 起点, …]，(x, z) 它站的位置。任何一个机位里压住主角就算挡；站在主角前面 1 米以上、合起来占掉的画面超过 area 也算
+  // （和主角并排的不算：只是胳膊伸到前面一点，照常显示）
+  function cutBlocks(views, list, area, x, z) {
+    for (const v of views) {
+      cutGrid.fill(0);
+      for (let i = 0; i < list.length; i += 3) if (cutBox(v, list[i], list[i + 1], list[i + 2])) return true;
+      if (v.E[3] * x + v.E[7] * 1.1 + v.E[11] * z + v.E[15] > v.hd - CUT_OCC.ahead) continue;
+      let n = 0;
+      for (let i = 0; i < cutGrid.length; i++) n += cutGrid[i];
+      if (n > (v.back ? CUT_OCC.backArea : area) * cutGrid.length) return true; // 拉回途中旁边的敌人本来就该进画面，占掉一半才算挡
+    }
+    return false;
+  }
+  const boxArr = (g) => {
+    if (!g.boundingBox) g.computeBoundingBox();
+    const b = g.boundingBox;
+    return [b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z];
+  };
+  function boneBoxOf(g) {
+    let L = boneBoxes.get(g);
+    if (L) return L;
+    L = [];
+    const A = g.attributes, P = A.position, S = A.aSkin, Wt = A.aSkinW, B1 = A.aBone, n = S ? 4 : 1;
+    for (let i = 0; i < P.count; i++) {
+      const x = P.getX(i), y = P.getY(i), z = P.getZ(i);
+      for (let k = 0; k < n; k++) {
+        if (S && Wt.array[i * 4 + k] < 0.2) continue;
+        const b = (S ? S.array[i * 4 + k] : B1.array[i]) | 0, q = L[b] || (L[b] = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]);
+        if (x < q[0]) q[0] = x;
+        if (y < q[1]) q[1] = y;
+        if (z < q[2]) q[2] = z;
+        if (x > q[3]) q[3] = x;
+        if (y > q[4]) q[4] = y;
+        if (z > q[5]) q[5] = z;
+      }
+    }
+    boneBoxes.set(g, L);
+    return L;
+  }
+  // 一组东西里画得出来的实心网格 → 盒子清单。带骨架的按骨头，其余按几何体的外接盒；透明的光圈、光晕不算
+  function cutParts(root, ent) {
+    const out = [];
+    root.updateMatrixWorld(true);
+    root.traverseVisible((o) => {
+      if (!o.isMesh || !o.geometry || !o.geometry.attributes.position || !o.material || o.material.transparent) return;
+      const A = o.geometry.attributes;
+      if (ent && (A.aSkin || A.aBone)) {
+        const L = boneBoxOf(o.geometry);
+        for (let b = 0; b < L.length; b++) {
+          if (!L[b]) continue;
+          _cbb.fromArray(ent.bones, b * 16);
+          out.push(L[b], new Float32Array(_cbm.multiplyMatrices(o.matrixWorld, _cbb).elements), 0);
+        }
+      } else if (o.isInstancedMesh) for (let i = 0; i < o.count; i++) out.push(boxArr(o.geometry), o.instanceMatrix.array, i * 16);
+      else out.push(boxArr(o.geometry), o.matrixWorld.elements, 0);
+    });
+    return out;
+  }
+  function cutHide(kind, what, show, blocks) {
+    cutHid.push({ kind, what, show, blocks });
+  }
+  function cutObj(views, g, kind, ent) {
+    if (!g || !g.visible) return;
+    const blocks = (vs) => cutBlocks(vs, cutParts(g, ent), CUT_OCC.area, g.position.x, g.position.z);
+    if (!blocks(views)) return;
+    g.visible = false;
+    cutHide(kind, g, () => (g.visible = true), (vs) => {
+      g.visible = true; // traverseVisible 要它可见；量完还挡着再藏回去
+      const b = blocks(vs);
+      g.visible = !b;
+      return b;
+    });
+  }
+  // 实例化的摆件：只藏挡着的实例。归远处剔除（icull）管的，记进它的 hide、重新挤一遍缓冲区；不归它管的小网格，把那个实例的矩阵缩成一点，放回时写回原矩阵
+  function cutInst(views, im, reach) {
+    if (!im.visible || im.material.transparent || !im.count) return;
+    const v = views[0], B = boxArr(im.geometry), P = G.player;
+    const gr = Math.hypot(Math.max(-B[0], B[3]), Math.max(-B[1], B[4]), Math.max(-B[2], B[5]));
+    const e = icull && icull.group === zoneGroup ? icull.list.find((q) => q.im === im) : null;
+    if (e && (e.off || (e.ver >= 0 && im.instanceMatrix.version !== e.ver))) return; // 别处在动它的矩阵：不碰
+    const M = e ? e.M : im.instanceMatrix.array, n = e ? e.n : im.count;
+    for (let i = 0; i < n; i++) {
+      const b = i * 16, x = M[b + 12], z = M[b + 14];
+      const rr = reach + (e ? e.P[i * 3 + 2] : gr * Math.max(Math.hypot(M[b], M[b + 1], M[b + 2]), Math.hypot(M[b + 4], M[b + 5], M[b + 6]), Math.hypot(M[b + 8], M[b + 9], M[b + 10])));
+      const dx = x - (v.cx + P.x) / 2, dz = z - (v.cz + P.z) / 2;
+      if (dx * dx + dz * dz > rr * rr) continue;
+      const blocks = (vs) => cutBlocks(vs, [B, M, b], CUT_OCC.propArea, x, z);
+      if (!blocks(views)) continue;
+      if (e) {
+        const pack = () => {
+          if (!icull || icull.list.indexOf(e) < 0) return; // 中途重建了布景：旧网格已经不在
+          icullPack(e, icull.cx, icull.cz, ICULL.on ? ICULL.R : 1e10);
+        };
+        (e.hide || (e.hide = new Set())).add(i);
+        pack();
+        cutHide('inst', im, () => {
+          if (!e.hide) return;
+          e.hide.delete(i);
+          if (!e.hide.size) e.hide = null;
+          pack();
+        }, blocks);
+      } else {
+        const keep = M.slice(b, b + 16), own = [B, keep, 0];
+        M.fill(0, b, b + 12);
+        im.instanceMatrix.needsUpdate = true;
+        cutHide('inst', im, () => {
+          M.set(keep, b);
+          im.instanceMatrix.needsUpdate = true;
+        }, (vs) => cutBlocks(vs, own, CUT_OCC.propArea, x, z));
       }
     }
   }
+  // 区域里没实例化的实心网格（合并成大块的摆件、灯柱……）：一整块里只藏挡着的那一件。
+  // 先按画面找出压住主角的三角形（背对镜头、本来就不画的不算），再在地面的半米格子上从它们往外连（最多 2.5 米），把同一件摆件的其余部分一起算上；
+  // 特写期间换一个少了这些三角形的索引（顶点数据共用、材质不变），放完换回原来的几何体，原数据一个字节都不动
+  const _csv = new Float64Array(9);
+  function cutStatic(views, reach) {
+    if (!zoneGroup) return;
+    const P = G.player, v0 = views[0], CE = CUT_OCC.cell, R = reach / 2 + 3.5, x0 = (v0.cx + P.x) / 2 - R, z0 = (v0.cz + P.z) / 2 - R, N = Math.ceil((2 * R) / CE);
+    const cells = new Uint8Array(N * N), near = []; // 1 有东西，2 挡着的
+    const at = (t) => Math.max(0, Math.min(N - 1, Math.floor(t / CE)));
+    let hit = false;
+    zoneGroup.traverseVisible((o) => {
+      const g = o.geometry, m = o.material;
+      if (!o.isMesh || o.isInstancedMesh || !m || Array.isArray(m) || m.transparent || !g.attributes.position || g.attributes.position.isInterleavedBufferAttribute) return;
+      const B = boxArr(g), id = o.matrixWorld.equals(_cid);
+      if (id && (B[0] > x0 + 2 * R || B[3] < x0 || B[2] > z0 + 2 * R || B[5] < z0 || B[4] < CUT_OCC.flat)) return;
+      const A = g.attributes.position.array, S = g.attributes.position.itemSize, I = g.index ? g.index.array : null, n = (I ? I.length : A.length / S) / 3, M = o.matrixWorld.elements, two = m.side === T.DoubleSide, flip = m.side === T.BackSide ? -1 : 1, T3 = _csv, tris = [];
+      for (let t = 0; t < n; t++) {
+        for (let k = 0; k < 3; k++) {
+          const q = (I ? I[t * 3 + k] : t * 3 + k) * S, x = A[q], y = A[q + 1], z = A[q + 2];
+          if (id) (T3[k * 3] = x), (T3[k * 3 + 1] = y), (T3[k * 3 + 2] = z);
+          else (T3[k * 3] = M[0] * x + M[4] * y + M[8] * z + M[12]), (T3[k * 3 + 1] = M[1] * x + M[5] * y + M[9] * z + M[13]), (T3[k * 3 + 2] = M[2] * x + M[6] * y + M[10] * z + M[14]);
+        }
+        const ax = Math.min(T3[0], T3[3], T3[6]) - x0, bx = Math.max(T3[0], T3[3], T3[6]) - x0, az = Math.min(T3[2], T3[5], T3[8]) - z0, bz = Math.max(T3[2], T3[5], T3[8]) - z0;
+        if (bx < 0 || ax > 2 * R || bz < 0 || az > 2 * R || Math.max(T3[1], T3[4], T3[7]) < CUT_OCC.flat) continue; // 远处的、贴地的不管
+        const s = cutTri(views, T3, two, flip);
+        hit = hit || s;
+        for (let j = at(az), j1 = at(bz); j <= j1; j++) for (let i = at(ax), i1 = at(bx); i <= i1; i++) cells[j * N + i] |= s ? 3 : 1;
+        tris.push(t, at((bz + az) / 2) * N + at((bx + ax) / 2));
+      }
+      if (tris.length) near.push({ o, g, I, n, tris });
+    });
+    if (!hit) return;
+    for (let k = 0; k < CUT_OCC.grow; k++) {
+      const add = [];
+      for (let j = 1; j < N - 1; j++) for (let i = 1; i < N - 1; i++) {
+        const c = j * N + i;
+        if (cells[c] === 1 && (cells[c - 1] | cells[c + 1] | cells[c - N] | cells[c + N]) & 2) add.push(c);
+      }
+      for (const c of add) cells[c] = 3;
+    }
+    for (const { o, g, I, n, tris } of near) {
+      const drop = new Set(), A = g.attributes.position.array, S = g.attributes.position.itemSize;
+      for (let k = 0; k < tris.length; k += 2) if (cells[tris[k + 1]] & 2) drop.add(tris[k]);
+      if (!drop.size) continue;
+      const gone = new Float32Array(drop.size * 9), J = I ? new I.constructor((n - drop.size) * 3) : new Uint32Array((n - drop.size) * 3);
+      for (let t = 0, f = 0, d9 = 0; t < n; t++) {
+        const d = drop.has(t);
+        for (let k = 0; k < 3; k++) {
+          const q = I ? I[t * 3 + k] : t * 3 + k;
+          if (!d) J[f++] = q;
+          else _v.fromArray(A, q * S).applyMatrix4(o.matrixWorld).toArray(gone, d9), (d9 += 3);
+        }
+      }
+      const g2 = new T.BufferGeometry(); // 一次性的：放回时只删它自己的索引，共用的顶点数据留着
+      for (const name in g.attributes) g2.setAttribute(name, g.attributes[name]);
+      g2.setIndex(new T.BufferAttribute(J, 1));
+      g2.boundingBox = g.boundingBox;
+      g2.boundingSphere = g.boundingSphere;
+      o.geometry = g2;
+      const two = o.material.side === T.DoubleSide, flip = o.material.side === T.BackSide ? -1 : 1;
+      cutHide('part', o, () => {
+        if (o.geometry === g2) o.geometry = g;
+        for (const name in g2.attributes) g2.deleteAttribute(name); // 先摘掉共用的顶点数据，dispose 只删它自己的索引
+        g2.dispose();
+      }, (vs) => {
+        for (let i = 0; i < gone.length; i += 9) if (cutTri(vs, gone.subarray(i, i + 9), two, flip)) return true;
+        return false;
+      });
+    }
+  }
+  // 一个三角形（p：三个顶点的世界坐标）在主角前面、朝着镜头、画面上压住主角的头和上半身（任何一个机位）
+  function cutTri(views, p, two, flip) {
+    const ux = p[3] - p[0], uy = p[4] - p[1], uz = p[5] - p[2], wx = p[6] - p[0], wy = p[7] - p[1], wz = p[8] - p[2];
+    const nx = (uy * wz - uz * wy) * flip, ny = (uz * wx - ux * wz) * flip, nz = (ux * wy - uy * wx) * flip;
+    for (const v of views) {
+      if (!two && nx * (v.cx - p[0]) + ny * (v.cy - p[1]) + nz * (v.cz - p[2]) <= 0) continue;
+      const E = v.E, far = v.hd - CUT_OCC.front;
+      let x0 = 9e9, y0 = 9e9, x1 = -9e9, y1 = -9e9;
+      for (let i = 0; i < 10; i++) {
+        // 三个顶点、边上 / 中间的点（重心坐标每 1/3 一格）：离镜头太近、在主角后面的点不算
+        const a = CUT_BARY[i * 3], b = CUT_BARY[i * 3 + 1], c = CUT_BARY[i * 3 + 2], x = p[0] * a + p[3] * b + p[6] * c, y = p[1] * a + p[4] * b + p[7] * c, z = p[2] * a + p[5] * b + p[8] * c;
+        const w = E[3] * x + E[7] * y + E[11] * z + E[15];
+        if (w < 0.1 || w > far) continue;
+        const sx = (E[0] * x + E[4] * y + E[8] * z + E[12]) / w, sy = (E[1] * x + E[5] * y + E[9] * z + E[13]) / w;
+        if (sx < x0) x0 = sx;
+        if (sx > x1) x1 = sx;
+        if (sy < y0) y0 = sy;
+        if (sy > y1) y1 = sy;
+      }
+      if (x0 < v.x1 && x1 > v.x0 && y0 < v.y1 && y1 > v.y0) return true;
+    }
+    return false;
+  }
+  // 演出第一帧（js/ult.js）：shots 是推近这一段的机位（最后一个也是拉回的起点）
+  W.cutinPath = function (shots) {
+    const P = G.player;
+    if (!P || !shots.length) return;
+    const t0 = performance.now();
+    cutSave();
+    cut.gameP.copy(camera.position);
+    for (const h of cutHid) h.show();
+    cutHid.length = 0;
+    _ccam.aspect = camera.aspect;
+    _ccam.near = 0.1;
+    _ccam.far = camera.far;
+    const views = [];
+    for (const s of shots) {
+      _ccam.position.set(s.px, s.py, s.pz);
+      _ccam.lookAt(s.lx, s.ly, s.lz);
+      _ccam.fov = s.fov;
+      views.push(cutView(_ccam));
+    }
+    const e = shots[shots.length - 1];
+    for (const f of [CUT_SWITCH / 2, CUT_SWITCH]) {
+      cutBlendAt(_ccam, e.px, e.py, e.pz, e.lx, e.ly, e.lz, e.fov, f);
+      views.push(cutView(_ccam, true));
+    }
+    let reach = 0; // 机位离主角最远多少：更远的东西不可能挡在中间
+    for (const v of views) reach = Math.max(reach, Math.hypot(v.cx - P.x, v.cz - P.z));
+    for (const root of [scene, corpseRoot]) {
+      for (const g of root.children) {
+        const ent = entOf.get(g);
+        if (!ent || ent.kind === 'player' || !g.visible) continue;
+        const bs = ent.meshBody.geometry.boundingSphere, r = (bs ? bs.radius + bs.center.y : 4) * ent.k * g.scale.y;
+        if (Math.hypot(g.position.x - P.x, g.position.z - P.z) < reach + r) cutObj(views, g, 'ent', ent);
+      }
+    }
+    if (encGroup) for (const g of encGroup.children) cutObj(views, g, 'enc');
+    cutObj(views, towIM, 'tower');
+    cutObj(views, portalObj, 'portal');
+    if (zoneGroup) zoneGroup.traverseVisible((o) => o.isInstancedMesh && cutInst(views, o, reach / 2 + 0.5));
+    cutStatic(views, reach);
+    cutStat.ms = performance.now() - t0;
+  };
+  // 换回游戏画面以后（镜头正在往上抬）：不挡了的先放回；拉到 40% 还挡着的也放回（这时镜头动得最快，看不出来；再晚镜头快停了，会看到它凭空冒出来）
+  function cutRelease(f) {
+    if (!cutHid.length) return;
+    const vs = [cutView(camera, true)];
+    for (let i = cutHid.length - 1; i >= 0; i--) {
+      const h = cutHid[i];
+      if (f < CUT_OCC.rel && h.blocks(vs)) continue;
+      h.show();
+      cutHid.splice(i, 1);
+    }
+  }
+  // 残刃的小刀圈跟着它的主人一起藏（updateMarks 每帧会重新打开它）
+  function cutMarks() {
+    for (const m of markPool) if (m.ent && !m.ent.group.visible) m.grp.visible = false;
+  }
+  W.cutinHid = () => ({ ms: cutStat.ms, list: cutHid.map((h) => ({ kind: h.kind, what: h.what })) }); // 测试 / 实验用
+  // 机位 (px, py, pz) 看向 (lx, ly, lz)；fov 缺省不变
   W.cutinCam = function (px, py, pz, lx, ly, lz, fov) {
     cutSave();
     cut.raw = true; // 特写这一段像素画面按原分辨率画、不量化（见 W.cutinRaw）
@@ -39137,7 +39433,7 @@
     if (fov > 0) camera.fov = fov;
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
-    cutOcclude();
+    cutMarks();
   };
   // 镜头在演出机位和游戏机位之间插值（f = 0 演出机位，1 游戏机位）：W.update 刚摆好的游戏机位当终点。
   // 位置和注视点一起插（不插朝向）：主角一直在画面里，不会甩出一段空地
@@ -39145,21 +39441,26 @@
   W.cutinBlend = function (px, py, pz, lx, ly, lz, fov, f) {
     cutSave();
     // 拉回游戏视角：镜头先抬高（头几帧就离开特写），抬到 12% 时换回像素画面，换的那一帧镜头在快速移动，看不出跳变（在拉回的第一帧换，会有一帧像素化的特写）
-    cut.raw = f < 0.12;
+    cut.raw = f < CUT_SWITCH;
     cut.gameP.copy(camera.position);
+    const s = cutBlendAt(camera, px, py, pz, lx, ly, lz, fov, f);
+    camera.near = s >= 1 ? cut.near : 0.1;
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+    if (!cut.raw) cutRelease(f);
+    cutMarks();
+  };
+  function cutBlendAt(cam, px, py, pz, lx, ly, lz, fov, f) {
     const s = f >= 1 ? 1 : f * f * (3 - 2 * f);
     _ucl.copy(cut.gameP).sub(CAM_OFF);
     _ucl.y += CAMERA.lookY;
     _ucp.set(lx, ly, lz).lerp(_ucl, s);
-    camera.position.set(px, py, pz).lerp(cut.gameP, s);
-    if (s < 1) camera.position.y = py + (cut.gameP.y - py) * (1 - (1 - f) * (1 - f) * (1 - f)); // 先抬高再拉远：从低机位往上越过身边的敌人
-    camera.lookAt(_ucp);
-    camera.near = s >= 1 ? cut.near : 0.1;
-    camera.fov = fov + (fovNow - fov) * s;
-    camera.updateProjectionMatrix();
-    camera.updateMatrixWorld();
-    cutOcclude();
-  };
+    cam.position.set(px, py, pz).lerp(cut.gameP, s);
+    if (s < 1) cam.position.y = py + (cut.gameP.y - py) * (1 - (1 - f) * (1 - f) * (1 - f)); // 先抬高再拉远：从低机位往上越过身边的敌人
+    cam.lookAt(_ucp);
+    cam.fov = fov + (fovNow - fov) * s;
+    return s;
+  }
   // 轮廓光：k 0..1（演出的进度包络），hex 职业色；(hx, hz) 主角位置，(cx, cz) 镜头位置
   const _urc = new T.Color();
   W.cutinLight = function (k, hex, hx, hz, cx, cz) {
@@ -39183,7 +39484,7 @@
     if (!cut.on) return;
     cut.on = false;
     cut.raw = false;
-    for (const g of cutHid) g.visible = true;
+    for (const h of cutHid) h.show();
     cutHid.length = 0;
     camera.near = cut.near;
     camAim(); // 朝向复位（游戏里镜头只平移），FOV 回到基准；camAim 把位置摆到原点附近，这一帧还没渲染，放回游戏机位
