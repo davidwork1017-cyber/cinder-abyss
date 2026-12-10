@@ -28,6 +28,7 @@
     '翻': 'Roll',
     '翻滚': 'Roll',
     '破绽': 'Opening',
+    '免疫': 'Immune',
     '处决': 'Execute',
     '空格': 'Space',
     '你倒下了': 'You fell',

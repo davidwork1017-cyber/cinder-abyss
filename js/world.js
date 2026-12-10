@@ -30841,6 +30841,52 @@
     W.thinRing(x, z, R, h, mixHex(h, 0x000000, 0.55), dur || 0.4);
     vsFoe = 0;
   };
+  // ---------- 首领转阶段（boss-phase）：一道往外推的细环 + 脚下一圈短划的封印，一划一划地顺着灭掉（灭完 = 免疫结束，当倒计时看）----------
+  // 冷钢色：不是敌方招式的红边，也不是玩家的颜色；只画线、不铺面，身形看得清（试过一圈竖棱的笼子：像调试用的包围盒，去掉）。
+  // 全画进形状批，不新增网格 / 材质；低画质的划数减半
+  const WARD = [0xa6bccf, 0x4c5c6c], wardR = (r) => r + 0.9;
+  const wardBar = (x, z, R, a, w, life, th) => { // 圆周上从 a 起、占 w 弧度的一划
+    const x0 = x + Math.sin(a) * R, z0 = z + Math.cos(a) * R;
+    vsEmit(x0, 0.09, z0, x + Math.sin(a + w) * R - x0, 0, z + Math.cos(a + w) * R - z0, life, th);
+  };
+  W.bossGate = function (x, z, r, dur) {
+    if (!PF.vShape) return;
+    const lo = qualId === 'low', R = wardR(r), n = lo ? 12 : 24; // 每一划活到自己寿命的七成左右就看不见了，所以最长的给到 1.4 倍：差不多正好在免疫结束时灭完
+    W.foeRing(x, z, r + 4, WARD[0], 0.6);
+    vsFoe = 1;
+    vsBrush(VSH.bar, 4, 3, WARD[0], WARD[1], 0.1, 0.1, 0.85);
+    for (let i = 0; i < n; i++) wardBar(x, z, R, (i / n) * TAU, (TAU / n) * 0.72, dur * (0.35 + (1.05 * (i + 1)) / n), 0.13);
+    if (!lo) {
+      // 六个朝外的短刻：从外沿指进来
+      for (let i = 0; i < 6; i++) {
+        const a = ((i + 0.5) / 6) * TAU, q = Math.sin(a), c = Math.cos(a);
+        vsEmit(x + q * (R + 0.75), 0.09, z + c * (R + 0.75), -q * 0.5, 0, -c * 0.5, dur * (0.35 + (1.05 * (i + 1)) / 6), 0.1);
+      }
+    }
+    vsFoe = 0;
+  };
+  // 免疫的时候挨了一下（game.js 每 0.3 秒最多一次）：朝你那一面的封印亮一小段
+  W.bossWardHit = function (x, z, r, ang) {
+    if (!PF.vShape) return;
+    const R = wardR(r) + 0.22;
+    vsFoe = 1;
+    vsBrush(VSH.bar, 4, 2, 0xd8e6f2, WARD[0], 0.4, 0.3, 0.4);
+    for (let k = -2; k < 2; k++) wardBar(x, z, R, ang + k * 0.17, 0.17, 0.2, 0.12);
+    vsFoe = 0;
+  };
+  // 免疫的时候整个身形的轮廓光提成钢色，轻轻起伏，最后 0.3 秒收掉。left：还剩几秒（0 = 收掉）。只加在这一只自己的 uRim 上，加了多少记着、原样扣回
+  W.bossWard = function (ent, left) {
+    if (!ent || !ent.uRim) return;
+    let w = ent.ward;
+    if (!w) {
+      if (!(left > 0)) return;
+      w = ent.ward = { r: 0, g: 0, b: 0 };
+    }
+    const u = ent.uRim.value, k = left > 0 && !fxMute ? Math.min(1, left / 0.3) * (0.8 + 0.2 * Math.sin(left * 12)) : 0;
+    u.r = Math.max(0, u.r - w.r) + (w.r = 0.55 * k);
+    u.g = Math.max(0, u.g - w.g) + (w.g = 0.78 * k);
+    u.b = Math.max(0, u.b - w.b) + (w.b = 1.0 * k);
+  };
   W.foeHit = function (x, z, r, elem, o) {
     if (!PF.vShape) return;
     o = o || {};

@@ -187,6 +187,9 @@ kbd {
   inset: 0;
   background: repeating-linear-gradient(90deg, transparent 0, transparent calc(10% - 1px), rgba(0, 0, 0, 0.45) calc(10% - 1px), rgba(0, 0, 0, 0.45) 10%);
 }
+.boss-gates i { position: absolute; top: 0; bottom: 0; width: 3px; margin-left: -1.5px; background: #f0dcb0; box-shadow: 0 0 0 1px rgba(10, 5, 4, 0.85); } /* 转阶段的门槛（boss-phase），位置由 ui.js 按 G.GATE 放 */
+.boss-gates i.past { background: #7a6a50; }
+#boss-box.ward #boss-fill { background: linear-gradient(180deg, #b4c4d4 0%, #74879a 55%, #3c4854 100%); }
 #boss-num {
   position: absolute;
   inset: 0;
@@ -208,7 +211,7 @@ html.touch-ui #boss-box.has-ep #boss-ep { display: none; } /* 触屏不写名号
 #boss-box.mini #boss-name::before, #boss-box.mini #boss-name::after { width: 36px; }
 #boss-box.mini #boss-name .bt { flex: none; font-family: var(--sans, inherit); font-style: normal; font-weight: 400; font-size: 11px; line-height: 15px; letter-spacing: 1px; text-indent: 0; padding: 0 5px; color: #e8c88e; border: 1px solid rgba(224, 180, 104, 0.6); border-radius: 2px; background: rgba(30, 18, 8, 0.7); text-shadow: none; }
 #boss-box.mini .boss-bar { height: 11px; margin-top: 4px; border-color: #8a6a3e; }
-#boss-box.mini .boss-ticks { display: none; }
+#boss-box.mini .boss-ticks, #boss-box.mini .boss-gates { display: none; }
 #boss-box.mini #boss-num { font-size: 9.5px; line-height: 9px; }
 #boss-box.mini .boss-poise { height: 5px; margin-top: 2px; }
 #boss-box.mini .boss-bu { height: 3px; margin-top: 2px; }
