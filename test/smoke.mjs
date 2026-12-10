@@ -30017,7 +30017,7 @@ async function ultSteps() {
     return '一个敌人 ' + r.dealt + ' / ' + r.tot + '（×' + r.k.toFixed(3) + '）；首领 ×' + r.bossK + '，75% 时停在 ' + r.boss2.gate * 100 + '%；终式返还 ' + r.fin.v + '；换区 90→' + r.carry;
   });
 
-  await step('首领转阶段：一击打穿 70% 停在 70%（打穿的不算、返回值是真正扣掉的），随后 1.5 秒免疫：打不掉血、不攒异常值 / 架势 / 烬魄、打不出破绽、手上的招作废，流血停住、过后接着流；35% 再来一次并狂暴；两道都过了能正常打死；重生满血门槛重来；残影没有门槛', async () => {
+  await step('首领转阶段：一击打穿 70% 停在 70%（打穿的不算、返回值是真正扣掉的），随后 1.5 秒免疫：打不掉血、不攒异常值 / 架势 / 烬魄、打不出破绽、手上的招作废，流血停住、过后接着流；35% 再来一次并狂暴，打断了破绽时架势只补回 50%、免疫里不回复；两道都过了能正常打死；重生满血门槛重来；残影没有门槛', async () => {
     await loadRaw(12);
     const r = await ev(() => {
       U.arena('off');
@@ -30069,6 +30069,10 @@ async function ultSteps() {
         out.at35 = b.hp === b.maxHp * G.GATE.at[1] && b.gate === 2 && b.gateT > 0 && b.brokenT === 0;
         U.run(0.1);
         out.rage1 = b.enraged;
+        const po2 = b.poise / b.poiseMax;
+        U.run(1.3);
+        out.refill = [po2, b.poise / b.poiseMax].join();
+        U.run(0.1);
         U.run(1.6);
         hit(b, 0.5);
         out.dead = b.dead;
@@ -30091,6 +30095,15 @@ async function ultSteps() {
         U.run(0.2);
         hit(d, 0.5);
         out.echo = [d.hp < d.maxHp * 0.6, d.gateT].join();
+        // 生命总旋钮：现在全是 1；层级按最后一格取、kind 单给的代替 tier、熄烛者不吃 tier
+        const BH = G.BOSS_HP, keep = JSON.stringify(BH), T0 = S.tier, hpOf = (k, t) => { S.tier = t; G.clearEnemies(); return G.spawnBoss(k, P.x, P.z + 3.5, 30).maxHp; };
+        const a = [hpOf('golem', 0), hpOf('golem', 1), hpOf('warden', 1)];
+        out.knob0 = Object.keys(G.BOSSES).every((k) => [0, 1, 2, 5].every((t) => G.bossHpK(k, t) === 1));
+        BH.tier = [1, 2];
+        BH.kind = { warden: [1, 3] };
+        out.knob = [hpOf('golem', 0) / a[0], hpOf('golem', 1) / a[1], hpOf('warden', 1) / a[2], G.bossHpK('golem', 7), G.bossHpK('snuffer', 2)].map((v) => +v.toFixed(3)).join();
+        Object.assign(BH, JSON.parse(keep));
+        S.tier = T0;
         G.clearEnemies();
         return out;
       } finally {
@@ -30101,8 +30114,9 @@ async function ultSteps() {
     assert(r.block === 0 && !r.brk && r.dry === 'true,true,0,0,0,0,0,0', '转阶段里该什么都吃不进：' + JSON.stringify(r));
     assert(r.hold === 'true,true,0,0,1' && r.over === 0 && r.bleeds, '1.5 秒里该站着不动、流血停住，过后接着流：' + JSON.stringify(r));
     assert(r.hud === 'true,1,70%', '血条的门槛 / 免疫样子不对：' + JSON.stringify(r));
-    assert(!r.rage0 && r.brk2 && r.at35 && r.rage1 && r.dead, '35%：破绽中照样停住、狂暴，之后能打死：' + JSON.stringify(r));
+    assert(!r.rage0 && r.brk2 && r.at35 && r.rage1 && r.refill === '0.5,0.5' && r.dead, '35%：破绽中照样停住、狂暴、架势补回一半，之后能打死：' + JSON.stringify(r));
     assert(r.exec === '0.7,1,0' && r.back === 'true,0,0' && r.echo === 'true,0', '处决 / 重生 / 残影不对：' + JSON.stringify(r));
+    assert(r.knob0 && r.knob === '1,2,3,2,1', '首领生命的旋钮不对：' + JSON.stringify(r));
     return '72% 挨一记 50%：扣 ' + (r.got * 100).toFixed(1) + '%；处决 71% → 70%；残影不转';
   });
 

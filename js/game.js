@@ -12568,6 +12568,7 @@
     const mult = (share * u.tot) / u.avg, hp0 = e.hp;
     if (mult > 0) G.hitEnemy(e, u.ctx, mult, { ang, w, kb: w >= 2 ? 2.4 : 0.4, poise: 0, quiet: true, noImpact: w < 2 });
     const got = Math.max(0, hp0 - Math.max(0, e.hp));
+    if (e.gateT > 0) u.poised.add(e); // 这一招碰到了转阶段：余下的刀也不再削架势（免得无敌一过就又破一次）
     // 削架势：一次削掉上限的 poiseCut（不足的直接破绽），每个敌人一次
     if (poiseCut && !e.dead && e.poiseMax > 0 && !(e.brokenT > 0) && !(e.gateT > 0) && !u.poised.has(e)) {
       u.poised.add(e);

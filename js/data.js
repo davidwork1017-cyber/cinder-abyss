@@ -2954,7 +2954,15 @@
   // 所有首领（spawnBoss 刷的；异兆「残影」不算，按小首领待）统一的防秒杀：生命打到 at 里的每一道门槛就停在门槛上，打穿的部分不算，
   // 随后转阶段 t 秒：免疫伤害、不能被打出破绽，手上的招作废；身上的流血、异常值这些停住不走。每道门槛一场只有一次，重生满血时重来。
   // 最后一道门槛同时是狂暴线；熄烛者的二 / 三阶段用同一组门槛（G.PIN.phase）。技能不再各自对首领封顶
-  G.GATE = { at: [0.7, 0.35], t: 1.5 };
+  // poise：门槛打断了破绽（处决落空）时，架势只补回这么多（转阶段里和之后 G.POISE.delay 秒内不回复），再破一次的机会来得更快
+  G.GATE = { at: [0.7, 0.35], t: 1.5, poise: 0.5 };
+  // 首领生命的总旋钮（enemies.js spawnBoss）：tier[轮回层级] 倍，层级超出数组按最后一格；kind 可单给某个首领一条（格式同 tier，代替而不是叠乘）。
+  // 熄烛者不吃 tier 这条（它有自己的生命），要调就写 kind.snuffer。现在全是 1 = 不改
+  G.BOSS_HP = { tier: [1], kind: {} };
+  G.bossHpK = (kind, tier) => {
+    const a = G.BOSS_HP.kind[kind] || (G.BOSSES[kind] && G.BOSSES[kind].pin ? null : G.BOSS_HP.tier);
+    return a ? a[Math.min(Math.max(0, tier | 0), a.length - 1)] : 1;
+  };
 
   G.PIN = {
     minTier: 2, levelAdd: 5,
