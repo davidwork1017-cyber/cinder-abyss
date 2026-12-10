@@ -29967,8 +29967,7 @@ async function ultSteps() {
         const hits = U.combo(e2, 3).length;
         const v1 = G.save.ult;
         // 首领
-        G.clearEnemies();
-        T.tp(P.x, P.z);
+        U.arena('off'); // 前几刀冲到了墙边：回到空场地（不然首领隔着墙，冲斩和砸地打不到）
         const bk = Object.keys(G.BOSSES)[0];
         const b = G.spawnBoss(bk, P.x, P.z + 3.5, G.save.level);
         b.awake = true; // 睡着的首领不吃伤害（开场前）
