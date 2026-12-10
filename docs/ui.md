@@ -69,12 +69,16 @@
 
 ## 铁匠页（forge-core，`?smith=1`）
 
-还没上线：`G.SMITH_ON`（网址带 `?smith=1`）时才有页签、快捷键 B、物品卡上的「去找铁匠」和 `G.smith`；不带时什么都没有，存档也不多写任何键。火星现在只在内存里，开机给 `G.SMITH.lab`。
+还没上线，网址带 `?smith=1`（`G.SMITH_ON`）才有：页签、快捷键 B、物品卡上的「去找铁匠」和 `G.smith`。不带参数时这些都不存在，存档也不多写任何键。火星现在只在内存里，开机给 `G.SMITH.lab` 个。
 
-- 规则在 `js/items.js`：`G.smithCost(op, ilvl)`、`G.smithVariantCost(lvl)`、`G.smithBlock(item, op, idx)`（用不了的原因，能用是 null）、`G.smithPreview(item, op, idx)`（可能出现的词缀和范围，不掷随机数）、`G.smithOp(item, op, idx)`（只改装备）。`op` 是 `rare / add / swap / val`，底价在 `G.SMITH`（data.js）。
+- 规则在 `js/items.js`，`op` 是 `rare / add / swap / val`，底价在 `G.SMITH`（`js/data.js`）：
+  - `G.smithCost(op, ilvl)`、`G.smithVariantCost(lvl)`：价钱。
+  - `G.smithBlock(item, op, idx)`：用不了的原因，能用时是 null。
+  - `G.smithPreview(item, op, idx)`：可能出现的词缀和数值范围，不掷随机数。
+  - `G.smithOp(item, op, idx)`：只改装备，不管付钱。
 - 付账在 `js/game.js`：`G.smith.sparks()`、`add(n)`、`can(item, op, idx)`、`craft(item, op, idx)`。
-- 打开：`G.ui.open('smith')`；`G.ui.open('smith', uid)` 选中那一件；`G.ui.open('smith', enc)` 是路上碰到的铁匠，`enc.free` 是还能免费改几次，按钮写「免费改这一次」，改成了才减 1。免费次数到用完或换区为止，不进存档。
-- 桌面三列：装备（身上、背包）｜物品卡｜改法、预览、付账（≤ 1180 宽不放物品卡）。窄屏是一整页格子，点一件从旁边（竖屏从下面）出卡片。改完并排写「原来 / 现在」，变了的几行亮一下。
+- 打开用 `G.ui.open('smith')`，第二个参数传 uid 就选中那一件。路上碰到的铁匠传异兆对象：`enc.free` 是还能免费改几次，这时按钮写「免费改这一次」，改成了才减 1。免费次数用完或换区就没了，不进存档。
+- 桌面分三列：装备（身上、背包）、物品卡、改法（含预览和付账），宽度 ≤ 1180 时不放物品卡。窄屏是一整页格子，点一件出卡片，横屏从右边出，竖屏从下面出。改完并排写「原来」和「现在」，变了的几行亮一下。
 - 样式都在 style.css 的 `.smith-` 一段，像素界面的样子以后另加。
 
 ## 提示的摆放（msg-layout）

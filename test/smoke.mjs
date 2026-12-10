@@ -32198,8 +32198,8 @@ async function smithSteps() {
     await smithKit();
     await page.keyboard.press('KeyB');
     await frames(2);
-    const tabs = await ev(() => ({ open: G.ui.isOpen() && G.ui.tab(), tabs: [...document.querySelectorAll('#tabs .tab')].map((t) => t.dataset.tab).join(), pay: !!document.querySelector('.smith-pay'), bal: document.querySelector('.smith-bal').textContent }));
-    assert(tabs.tabs === 'inv,stash,smith,char,skills,tree,map,help' && !tabs.pay && tabs.bal === '火星 2,000', 'B 应打开铁匠页、还没选装备：' + JSON.stringify(tabs));
+    const tabs = await ev(() => ({ open: G.ui.isOpen() && document.getElementById('panel-body').dataset.tab, tabs: [...document.querySelectorAll('#tabs .tab')].map((t) => t.dataset.tab).join(), pay: !!document.querySelector('.smith-pay'), bal: document.querySelector('.smith-bal').textContent }));
+    assert(tabs.open === 'smith' && tabs.tabs === 'inv,stash,smith,char,skills,tree,map,help' && !tabs.pay && tabs.bal === '火星 2,000', 'B 应打开铁匠页、还没选装备：' + JSON.stringify(tabs));
     const cell = (k) => ev((k) => '.smith .cell[data-item="' + SM[k] + '"]', k);
     const read = () =>
       ev(() => ({
@@ -32351,14 +32351,13 @@ async function smithSteps() {
     const run = await ev(() => {
       const S = G.save;
       S.bag.length = 0;
-      G.enterZone(0, 0, null, 2);
-      const kills0 = S.kills || 0;
-      for (let k = 0; k < 4; k++) {
-        G.debug.tpBoss();
-        G.debug.step(1);
-        G.debug.killAll();
-        G.debug.step(1);
-      }
+      G.enterZone(0, 0, undefined, 'boss'); // 首领那一片：清完小怪再杀首领
+      G.debug.tpBoss();
+      G.debug.step(1);
+      G.debug.killAll();
+      const boss = G.state.enemies.find((e) => e.isBoss && !e.dead);
+      if (boss) G.killEnemy(boss);
+      G.debug.step(2);
       for (const l of G.state.loot.slice()) G.pickup(l);
       for (const b of S.bag.slice()) if (!b.lk) G.salvage(b);
       const r = { cleared: S.cleared.ash !== undefined, cur: Object.values(S.cur).reduce((a, b) => a + b, 0) };
