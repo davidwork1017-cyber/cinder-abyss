@@ -14560,7 +14560,8 @@ async function mainBody() {
         for (const p of out.pats) {
           T.lane();
           G.debug.god(true);
-          const b = G.spawnBoss(kind, P.x + 4, P.z, 1);
+          const b = G.spawnBoss(kind, P.x + 4, P.z, 1), hp0 = b.maxHp;
+          b.hp = b.maxHp = 1e9; // 神盾反伤、召唤物会打到它：血不够厚就碰到转阶段的门槛，手上的招作废、没有接触帧可对
           if (C.sn) {
             // 熄烛者：火盆在首领前后左右 7 m（引芯冲向离玩家最近的那个）；不让 AI 自己出招，这一招直接起（在第一帧之前起：计帧从 1 开始）
             G.state.pin = { lit: [1, 1, 1, 1], br: [[7, 0], [0, 7], [-7, 0], [0, -7]].map(([dx, dz]) => ({ x: b.x + dx, z: b.z + dz })), phase: 0, tideK: 0 };
@@ -14612,7 +14613,7 @@ async function mainBody() {
             pose = { atVal: +w[at].toFixed(3), best: +best.toFixed(3), bestAt: w.indexOf(best) - at, near: w[at] >= best - 0.06 };
           }
           const cp = b.ent.rig.clips[p];
-          out[p] = Object.assign({ has: !!(cp && b.ent.rig.clips[p + '_w']), wind: WIND[p], k0: cp ? cp.k0 : null, model: b.ent.rig.bossModel, pose }, ev0);
+          out[p] = Object.assign({ has: !!(cp && b.ent.rig.clips[p + '_w']), wind: WIND[p], k0: cp ? cp.k0 : null, model: b.ent.rig.bossModel, pose, hurt: +((b.maxHp - b.hp) / hp0).toFixed(2), gate: b.gate }, ev0);
           G.clearEnemies();
         }
         // 蓄力时挨打：和没挨打的另一只一模一样（boss-flinch 起蓄力 / 出手里一点不动，只闪白；原来 hitJ 会抖一下 ≤ 0.12 弧度）。两只同时起同一个蓄力，只打其中一只
@@ -14639,12 +14640,13 @@ async function mainBody() {
     for (const p of r.pats) {
       const x = r[p];
       assert(x.has && x.model === kind, p + '：缺蓄力或出手动作：' + JSON.stringify(x));
+      assert(x.gate === 0, p + '：这一段不该碰到转阶段的门槛：' + JSON.stringify(x));
       assert(x.lead > 0.05 && x.lead < x.wind, p + '：出手提前量 ' + x.lead + ' 应比蓄力 ' + x.wind + ' 短');
       assert(x.same && Math.abs(x.cT - x.contact) <= 1 / 60 + 1e-6 && Math.abs(x.contact - x.lead) < 1e-6, p + '：' + x.kind + '的那一帧应正好是出手动作的接触帧：' + JSON.stringify(x));
       assert(x.pose && x.pose.near, p + '：接触帧应是接触的姿势（' + C.m[p] + ' 到了极值），差了 ' + (x.pose && x.pose.bestAt) + ' 帧：' + JSON.stringify(x.pose));
     }
     assert(r.steady.root < 1e-6 && r.steady.hitJ < 1e-6, '蓄力时挨打，姿势应一点不动（boss-flinch：只闪白）：' + JSON.stringify(r.steady));
-    return r.pats.map((p) => p + ' 提前 ' + r[p].lead.toFixed(2) + ' s，' + r[p].kind + '时 cT − 接触 = ' + ((r[p].cT - r[p].contact) * 1000).toFixed(1) + ' ms').join('；');
+    return r.pats.map((p) => p + ' 提前 ' + r[p].lead.toFixed(2) + ' s，' + r[p].kind + '时 cT − 接触 = ' + ((r[p].cT - r[p].contact) * 1000).toFixed(1) + ' ms').join('；') + '；这期间挨的伤害（按原来的血算）最多 ' + Math.max(...r.pats.map((p) => r[p].hurt));
   });
   await bossClipStep('golem');
   await bossClipStep('lord');
@@ -15310,7 +15312,7 @@ async function mainBody() {
         G.enterZone(zi, 3, undefined, 'boss'); // 区域重做（P2）：分片的区首领在最后一片
         const b = G.state.boss;
         let n = 0;
-        while (!b.dead && n < 50) { G.hitEnemy(b, G.skillCtx('basic_blade'), 1e6); n++; }
+        while (!b.dead && n < 50) { b.gateT = 0; G.hitEnemy(b, G.skillCtx('basic_blade'), 1e6); n++; } // 一击过不了门槛：免疫直接跳过，接着打
         return G.save.maxTier;
       };
       out.afterAbyss = kill(3);
