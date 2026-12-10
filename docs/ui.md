@@ -92,6 +92,8 @@
 
 检查（`test/msg-layout.mjs`）：`msgFill` 把各种提示同时摆到最坏的样子，`msgSettle` 等动画走完，`msgProbe` 量两两交叠，`msgJudge` 判哪些不合格。smoke 里有「触屏：提示不压 HUD」和「桌面：提示不压 HUD」两步，test:webkit 里有一步，覆盖旋转横屏的主屏幕 App。
 
+角色技演出（`#cutin`）放着时，HUD 和提示由 `css/style.css` 里 `html.cutin-on …` 那一组统一淡掉，只改 `filter: opacity(var(--ci-hud))`，计时和进出场照走。新加一个直接挂在 `body` 下的 HUD，要写进那一组；入场动画里用了 `filter` 的（例如大字提示）另写一条带 `!important` 的，不然动画会把淡出盖掉。载入遮罩 `#zone-loading` 不淡。smoke 的「焚心断·特写里没有 HUD 字」会查定格里还剩什么。
+
 ### 互动提示（trader-v2）
 
 走近能用 F 互动的东西时，它头上浮一张小签：桌面写「[F] 交易」，触屏把键帽换成互动键的手形图标。现在挂了三种异兆：拾烬客「交易」、缚匣「崩开锁链」、烬核「开始落烬」。掉落和宝箱有自己的名牌，不挂。
