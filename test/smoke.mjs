@@ -12567,7 +12567,7 @@ async function mainBody() {
     return '区 ' + r.zone + ' · ' + hashes[0].n + ' 个网格 · 指纹 ' + hashes[0].hash;
   });
 
-  await step('特效贴图库（vf-vfx）：贴图包载入、五张贴图解码完成；每个区域在高 / 低画质下施放六个旗舰技能（掷焰、陨火、链雷、霜环、黑洞、黑旋风）并渲染，特效着色器编译无报错，画出序列帧和地面瞬时痕迹', async () => {
+  await step('特效贴图库（vf-vfx）：贴图包载入、六张贴图解码完成；每个区域在高 / 低画质下施放六个旗舰技能（掷焰、陨火、链雷、霜环、黑洞、黑旋风）并渲染，特效着色器编译无报错，画出序列帧和地面瞬时痕迹', async () => {
     const r = await ev(async () => {
       const W = G.world, V = G.vfx, S = G.state, P = G.player, save = G.save;
       const out = { ok: !!(V && V.ok), bytes: V ? V.bytes() : 0, rows: [], faceMin: 9, flatMin: 9 };
@@ -12966,6 +12966,7 @@ async function mainBody() {
         o.d1 = draws();
         G.debug.step(0.4); // 斩线落下（鬼影：网格不画）
         o.d2 = draws();
+        o.ov2 = W.vfx4Info ? W.vfx4Info().over : 0; // vfx4：高画质斩线落下的头 0.15 秒画在斩弧上层（那一帧多一次 draw）
         W.clearFx();
         G.debug.step(0.02);
         o.ash = cnt(() => W.ashBurst(x + 1, z + 1, 2, 0.6, 4, 0));
@@ -12996,7 +12997,7 @@ async function mainBody() {
       return out;
     });
     const H = r.high, L = r.low;
-    assert(H.d1 <= H.d0 && L.d1 <= L.d0 && H.d2 <= H.d0 && L.d2 <= L.d0, '爆燃 / 冻结 / 瞬断斩线 / 万魂降临不该多出 draw：' + JSON.stringify(r));
+    assert(H.d1 <= H.d0 && L.d1 <= L.d0 && H.d2 <= H.d0 + (H.ov2 > 0 ? 1 : 0) && L.d2 <= L.d0 && !L.ov2, '爆燃 / 冻结 / 瞬断斩线 / 万魂降临不该多出 draw（高画质斩线压在怪上的那一帧只多斩弧上层一次）：' + JSON.stringify(r));
     assert(H.ghost.ghostStreaks >= 1 && H.ghost.ghostSummons === 6 && L.ghost.ghostSummons === 6, '瞬断的斩线、万魂降临的法阵（池子 6 个）应走鬼影：' + JSON.stringify(r));
     for (const o of [H, L]) {
       assert(o.cut === 0 && o.host === 0 && o.champ === 0 && o.ash === 0 && o.dash === 0 && o.shadow === 0 && o.blast === 0 && o.freeze === 0, '这些特效不该取 Math.random（画面随机数是 G.vr）：' + JSON.stringify(r));
@@ -13164,7 +13165,7 @@ async function mainBody() {
     return 'draw 高 ' + r.high.d0 + '→' + r.high.d1 + ' / ' + r.high.d2 + '→' + r.high.d3 + '，低 ' + r.low.d0 + '→' + r.low.d1 + ' / ' + r.low.d2 + '→' + r.low.d3 + '，齐爆斩痕 ' + r.high.ash + '，Math.random 取数全 0';
   });
 
-  await step('vfx4 原型（vfx-audit）：高画质的伴随光晕 / 地面光 / 余烬带每帧有上限（64 团 / 8 盏 / 24 条），一大群同时炸开也不超；中、低画质一团光晕、一盏地面光、一条余烬带都不画，影步连斩的新件和残影一件不发、draw 不多；高画质只多光晕、斩弧上层各一次和影步的残影；这些特效一次 Math.random 都不取', async () => {
+  await step('vfx4 原型（vfx-audit）：K5 软形状图集解码；高画质的伴随光晕 / 地面光 / 余烬带每帧有上限（64 团 / 8 盏 / 24 条），一大群同时炸开也不超；中、低画质一团光晕、一盏地面光、一条余烬带都不画，影步连斩的新件和残影一件不发、draw 不多；高画质只多光晕、斩弧上层各一次和影步的残影；这些特效一次 Math.random 都不取', async () => {
     const r = await ev(() => {
       const W = G.world, P = G.player, R = W.renderer, out = {}, q0 = W.quality();
       G.clearEnemies();
@@ -13204,9 +13205,12 @@ async function mainBody() {
       }
       W.setQuality(q0);
       W.clearFx();
+      const sa = G.vfx.tex.softA && G.vfx.tex.softA.image;
+      out.softA = sa ? sa.width + '×' + sa.height : null; // K5 软形状图集
       return out;
     });
     const H = r.high, M = r.mid, L = r.low;
+    assert(r.softA === '128×128', 'K5 软形状图集（soft-a.png）应解码成 128×128：' + r.softA);
     assert(H.hi && H.uHi === 1 && H.glowCap === 64 && H.lightCap === 8 && H.bedCap === 24 && H.glowMax === 64 && H.lightMax === 8 && H.bedMax === 24 && H.shadeN > 0 && H.ghosts >= 3 && H.ghosts <= 6, '高画质：光晕 / 地面光 / 余烬带应该画满到上限、不超（64 / 8 / 24），影步连斩应该发件、留 3–6 个残影：' + JSON.stringify(r));
     assert([M, L].every((o) => !o.hi && o.uHi === 0 && o.glowMax === 0 && o.lightMax === 0 && o.bedMax === 0 && o.shadeN === 0 && o.ghosts === 0), '中、低画质不该画光晕 / 地面光 / 余烬带，影步连斩不该多发件、不留残影：' + JSON.stringify(r));
     assert(M.d1 <= M.d0 && L.d1 <= L.d0 && H.d1 <= H.d0 + 2 + H.ghosts, '中、低画质不该多 draw，高画质最多多光晕那一次 + 斩弧上层那一次 + 每个残影一次：' + JSON.stringify(r));

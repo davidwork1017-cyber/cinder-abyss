@@ -434,8 +434,21 @@ def _fc_prop(k, P, spec, px, uvs_src, me_src, me_lod, mats, log, prov, lod, src_
         hi_uv.append(t)
     low = np.array([[tuple(me_lod.vertices[i].co) for i in p.vertices] for p in me_lod.polygons if len(p.vertices) == 3], dtype=np.float64)
     cols = pieces._face_colors(low, hb, hi_uv, px)
-    hb.free()
     FC = spec['face_colors']
+    # face_colors.glow_mask = {file, min, k}：源目录里的发光遮罩（ai3d 随模型给的 glow_mask.png，白 = 发光）。低模每个面按同样的 4 个点取遮罩，
+    # 平均值 ≥ min 的面标成余烬面（glow = k，写进 COLOR_0 的 α，游戏端是 aGlow），比如绊雷的黄铜压帽；不给时和原来完全一样
+    gmask = None
+    GM = FC.get('glow_mask')
+    if GM:
+        im = bpy.data.images.load(os.path.join(os.path.dirname(source_path(dict(prov=prov))), GM['file']))
+        w, h = im.size
+        a = np.empty(w * h * 4, dtype=np.float32)
+        im.pixels.foreach_get(a)
+        a = np.ascontiguousarray(a.reshape(h, w, 4)[::-1, :, :3])
+        bpy.data.images.remove(im)
+        gmask = pieces._face_colors(low, hb, hi_uv, a).max(axis=1) >= GM.get('min', 0.3)
+        log['glow_faces'] = int(gmask.sum())
+    hb.free()
 
     def grade(c, G):
         lum = c @ np.array([0.2126, 0.7152, 0.0722])
@@ -471,7 +484,7 @@ def _fc_prop(k, P, spec, px, uvs_src, me_src, me_lod, mats, log, prov, lod, src_
             f = kb.faces.new([vs[j] for j in p.vertices])
         except ValueError:
             continue
-        k.tag([f], 'iron', tone=0.5, jitter=0.0, glow=0.0, dust=0)
+        k.tag([f], 'iron', tone=0.5, jitter=0.0, glow=float(GM.get('k', 1.0)) if gmask is not None and gmask[i - 1] else 0.0, dust=0)
         f[L_r], f[L_g], f[L_b] = (float(x) for x in c)
         nf += 1
     if top:

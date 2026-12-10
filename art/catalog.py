@@ -188,6 +188,9 @@ CATALOG = [
     #      bake=dict(ao=0.3, grad=0.2, wear=0.45, grime=0.25), finish=dict(dust=0.0), cues=dict(second=False, val=0.14, lichen=0)),
     dict(id='ca/gear_mine', gen='ai', seed=233, cat='prop', zone='gear', ship=True, replaces=None, args=dict(prov='assets/ai/gear_mine/provenance.json', lod='hi', mode='vc'),
          bake=dict(ao=0.1, grad=0.15, wear=0.35, grime=0.05), finish=dict(dust=0.0, cues=False)),
+    # vfx-audit WP2：高画质的绊雷换成 AI 生成的圆盘地雷（trip-mine-01，外观 fc + 发光遮罩：黄铜压帽是余烬面，上膛后一明一暗），中、低画质还画上面的 ca/gear_mine
+    dict(id='ca/gear_trip_mine', gen='ai', seed=5515, cat='aiprop', zone='gear', ship=True, replaces=None, args=dict(prov='assets/ai/trip_mine/provenance.json', lod='hi', mode='fc'),
+         finish=dict(dust=0.0, cues=False)),
     # ---- 首领（boss-design）：带骨架、蒙皮和动作，assets/ca/boss/<kind>.glb；id = ca/boss_<kind>，zone 写 boss，home = 打进哪一区的首领包（js/assets/boss-<kind>.js）。
     # 生成器在 art/ca/boss/<kind>.py（造型 + 骨架 + 软接缝），动作表在 art/ca/boss/<kind>_clips.py ----
     # 熔渣巨像（ai3d-golem，用户 2026-11-26 批准）：外观换成 AI 生成的 golem-a-01（文生图 → 图生 3D，源文件不进仓库），art/ai/golem_rig.py 对到同一副骨架、
