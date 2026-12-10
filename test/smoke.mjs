@@ -30935,12 +30935,14 @@ async function ultSteps() {
             T.aim(P.x, P.z + 5);
             G.input.mouse.b[2] = true;
             G.press('KeyV');
-            const t0 = S.time;
-            let n = 0, cut = 0, dual = false, rDone = false;
-            while (S.time - t0 < 5 && n++ < 1200) {
+            // 按模拟真正走过的帧数算（300 帧 = 5 秒，第 120 帧后放武器技）：拿 S.time - t0 比，时间累加的浮点误差会让某一遍多 / 少走一帧
+            let n = 0, k = 0, cut = 0, dual = false, rDone = false;
+            while (k < 300 && n++ < 1200) {
               T.aim(P.x, P.z + 5);
-              if (S.time - t0 > 2 && !rDone) { G.input.tap[4] = 0.2; rDone = !P.overload; }
+              if (k > 120 && !rDone) { G.input.tap[4] = 0.2; rDone = !P.overload; }
+              const tb = S.time;
               G.tick(1 / 60);
+              if (S.time !== tb) k++;
               if (n % 6 === 0) W.update(1 / 60);
               if (G.cutin.on()) cut = Math.max(cut, G.cutin.time());
               dual = dual || !!P.ent.dual;
