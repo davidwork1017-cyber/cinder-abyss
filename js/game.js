@@ -3078,6 +3078,10 @@
         e.blN = 0;
         continue;
       }
+      if (e.gateT > 0) {
+        bleeders[j++] = e; // 首领转阶段：停住，过后接着流
+        continue;
+      }
       e.blTT -= dt;
       if (e.blTT <= 0) {
         e.blTT += BL.tick;
@@ -3154,7 +3158,7 @@
   // 冻着 / 感电中的锁定、回落计时、灌满触发都在这一处。满了就把触发记进 procs，返回是否触发
   function fillMeter(e, t, frac, procs) {
     if (!e.bu) G.initBuildUp(e);
-    if (!(frac > 0)) return false;
+    if (!(frac > 0) || e.gateT > 0) return false; // 转阶段中的首领：不累积
     if (t === 'cold' && (e.freeze > 0 || e.bossChill > 0 || e.brokenT > 0)) return false; // 冻着 / 重度冰缓 / 破绽中不再累积
     if (t === 'light' && e.shockT > 0) return false;
     if (t === 'chaos' && (e.bindT > 0 || e.bossBind > 0 || e.brokenT > 0)) return false; // 渊缚中 / 破绽中不再累积
@@ -3336,7 +3340,7 @@
     const hit = [];
     const trig = [];
     for (const o of state.enemies) {
-      if (o.dead || dist(o.x, o.z, x0, z0) - o.r > R) continue;
+      if (o.dead || o.gateT > 0 || dist(o.x, o.z, x0, z0) - o.r > R) continue;
       if (!o.bu) G.initBuildUp(o);
       let any = false;
       for (const u of others) {
@@ -3730,6 +3734,7 @@
         RQ.twinQ.delete(e);
         continue;
       }
+      if (e.gateT > 0) continue; // 首领转阶段：余响等它过去再落
       e.twin.t -= dt;
       if (e.twin.t <= 0) {
         RQ.twinQ.delete(e);
@@ -3751,11 +3756,11 @@
   }
   const PST_TWIN = { src: 'shuangsheng' }, PST_EXEC = { src: 'exec' };
   function twinStrike(e) {
-    const q = e.twin, dmg = q.v, W = G.world;
+    const q = e.twin, W = G.world, hp0 = e.hp;
+    let dmg = q.v;
     q.v = 0;
     if (!(dmg > 0)) return;
-    const hp0 = e.hp;
-    e.hp -= dmg;
+    dmg = G.hurtHp(e, dmg);
     if (PST.on) PST.hit(e, PST_TWIN, hp0 - Math.max(0, e.hp));
     e.hurtAt = state.time;
     combat.dealt = state.time;
@@ -4318,9 +4323,8 @@
     if (!tgts.length || !(v > 0)) return;
     const y = Math.min(1.4, (e.height || 2) * 0.5);
     for (const o of tgts) {
-      const dmg = o.isBoss ? Math.min(v, o.maxHp * S.bossCap) : v;
       W.gunTracer(e.x, e.z, o.x, o.z, y, 0xbfe8ff);
-      G.hitEnemy(o, procCtx('cold', dmg, 'shuangxiao'), 1, { ang: Math.atan2(o.x - e.x, o.z - e.z), w: 0, kb: 0.3, poise: 0, quiet: true, proc: true, faint: true });
+      G.hitEnemy(o, procCtx('cold', v, 'shuangxiao'), 1, { ang: Math.atan2(o.x - e.x, o.z - e.z), w: 0, kb: 0.3, poise: 0, quiet: true, proc: true, faint: true });
     }
     state.stats.relicShards = (state.stats.relicShards || 0) + tgts.length;
   }
@@ -4535,8 +4539,25 @@
   const FAINT_GAP = 0.3;
   // vf-vfx3：飘字用的伤害类型色，压在同一亮度带（灰度 65–75 %）：黑描边上一眼分得出类型，又不和暴击的金白字心、终结技的纯白抢
   const NUM_COLOR = { phys: '#c6bcaa', fire: '#ff9a50', cold: '#78c6f2', light: '#e2be40', chaos: '#ff86dc' };
+  // 打在转阶段的首领身上：不结算（不暴击、不累积、不吸血、不攒烬魄和连击），只冒一个「免疫」；枪的热度、弓的专注当作还在打，不因此回落
+  function gateBlock(e, ctx, inf) {
+    const W = G.world, sk = ctx.sk;
+    e.hurtAt = combat.dealt = state.time;
+    lastHit.crit = lastHit.killed = false;
+    lastHit.type = 'phys';
+    lastHit.total = 0;
+    if (sk.basic && sk.rtype && !inf.extra) P.gun.hitT = P.gauge.focusIdle = 0;
+    if (!(state.time - e.immAt < 0.3)) {
+      e.immAt = state.time;
+      W.text(e.x, e.z, G.T('免疫'), '#b4c4d4', 22, { kind: 'tag', y: Math.min(3.4, e.height || 2) + 0.3, py: -30 });
+      if (W.bossWardHit) W.bossWardHit(e.x, e.z, e.r, Math.atan2(P.x - e.x, P.z - e.z));
+      G.sfx('impact', { type: 'phys', w: 0, crit: false });
+    }
+    return 0;
+  }
   G.hitEnemy = function (e, ctx, mult, info) {
     if (!e || e.dead) return 0;
+    if (e.gateT > 0) return gateBlock(e, ctx, info || NO_INFO);
     const W = G.world;
     const sk = ctx.sk;
     const inf = info || NO_INFO;
@@ -4576,7 +4597,16 @@
       hit.total += a;
     }
     if (!ctx.proc) G.applyResist(e, hit, (ctx.pen || 0) + (inf.minion || ctx.minion || ctx.asMinion ? 0 : P.S.elemPen || 0));
-    e.hp -= hit.total;
+    if (e.gate >= 0) {
+      // 首领：碰到转阶段的门槛就停住。往下的数字、烬魄、吸血、异常值都按真正扣掉的算
+      const raw = hit.total, got = G.hurtHp(e, raw);
+      if (got < raw) {
+        const k = got / raw;
+        for (const t in hit.parts) hit.parts[t] *= k;
+        if (hit.flame > 0) hit.flame *= k;
+        hit.total = got;
+      }
+    } else e.hp -= hit.total;
     if (PST.on) PST.hit(e, ctx, hp0 - Math.max(0, e.hp));
     if (ctx.bleed > 0 && !ctx.proc && hit.parts.phys > 0 && e.hp > 0) addBleed(e, (hit.parts.phys * ctx.bleed) / 100, ctx.sk.bleedCap); // 流血：这一击的物理部分（剜创：它打中的最多叠 bleedCap 层）
     if (ctx.x && ctx.x !== NO_X) {
@@ -4714,7 +4744,7 @@
       // over：溢出的伤害相当于几倍最大生命——越多，尸体飞得越远、碎得越快
       G.killEnemy(e, { ang, type: top, w, over: Math.min(2, (hit.total - hp0) / e.maxHp) });
       if (P.heart) G.heartHit(e, ctx, inf, true); // 心火（class-d2b2）：打死的炸成余烬
-    } else if (e.poiseMax > 0 && !broken) {
+    } else if (e.poiseMax > 0 && !broken && !(e.gateT > 0)) {
       // 削架势：打空即破绽
       // 「架势削减提高」（战锤的隐含属性）只算你亲手的命中
       const own = !inf.minion && !inf.proc && !inf.aura ? 1 + Math.max(-100, P.S.poiseDmg || 0) / 100 : 1;
@@ -6046,11 +6076,13 @@
     if (!hits.length) return;
     let crit = false;
     let top = 'phys';
+    const ward = e.gateT > 0; // 砍在转阶段的首领身上（免疫）：这一刀不耗层
     for (const o of hits) {
       G.hitEnemy(o, ctx, o === e ? 1 : sk.splash || 1, { ang: Math.atan2(o.x - P.x, o.z - P.z), w: 0, kb: sk.kb, poise: sk.poise, quiet: true, back: o === e && c.back });
       crit = crit || lastHit.crit;
       top = lastHit.type;
-      if (o === e && lastHit.crit) {
+      if (o === e && ward) fkGain(1);
+      else if (o === e && lastHit.crit) {
         fkGain(1); // 暴击不耗层：只看闪过去砍的那个目标，波及到的不算
         state.stats.flickFree = (state.stats.flickFree || 0) + 1;
       }
@@ -8753,7 +8785,7 @@
         dotOff(e);
         continue;
       }
-      d.tt -= dt;
+      if (!(e.gateT > 0)) d.tt -= dt; // 首领转阶段：黑焰停住，过后接着烧
       const h = e.height || 2, f = d.fx;
       f.x = e.x + Math.sin(state.time * 7) * 0.12;
       f.z = e.z + e.r * 0.5;
@@ -11348,11 +11380,12 @@
   // ---------- 千刃归烬：连闪 → 收刀 → 斩痕齐爆 ----------
   // 落点：穿过目标、落在它身后（从你这边看过去的另一侧）；身后站不住就在它身边找（flickerSpot）
   const CUT_TRY = [0, 0.45, -0.45, 0.9, -0.9, 1.4, -1.4];
-  function cutSpot(e, out) {
+  const CUT_STAR = [Math.PI / 4, -Math.PI / 4, 0, 0.45, -0.45, 1.2, -1.2]; // 千影再砍同一个目标时：偏 45° 穿过去。只有一个目标时八个落点连成一颗八角星，不在一条线上来回
+  function cutSpot(e, out, star) {
     const W = G.world;
     const ab = Math.atan2(e.x - P.x, e.z - P.z);
     const gap = e.r + 1.1;
-    for (const da of CUT_TRY) {
+    for (const da of star ? CUT_STAR : CUT_TRY) {
       const a = ab + da;
       const x = e.x + Math.sin(a) * gap;
       const z = e.z + Math.cos(a) * gap;
@@ -11996,6 +12029,17 @@
     if (!best) for (const id in save.skills) best = Math.max(best, execHitOf(id));
     return best;
   }
+  // 处决的回复：生命、魔力、药剂充能。转阶段把还没处决的破绽打断时（enemies.js gateStart）也给这一份——只有回复，没有伤害和烬魄
+  G.execSustain = function (e) {
+    const W = G.world, PO = G.POISE;
+    G.healPlayer(P.maxLife * (e.isBoss ? PO.execLifeBoss : PO.execLife));
+    P.mana = Math.min(P.maxMana, P.mana + P.maxMana * PO.execMana);
+    const fl = e.isBoss ? PO.execFlaskBoss : PO.execFlaskElite;
+    P.flask.life = Math.min(3, P.flask.life + fl);
+    P.flask.mana = Math.min(3, P.flask.mana + fl);
+    W.burst(P.x, 1.1, P.z, 0xff6a5a, 10, 2.5, 0.6);
+    W.burst(P.x, 1.1, P.z, 0x6a9cff, 10, 2.5, 0.6);
+  };
   G.execBase = execBase; // 处决伤害的基数（测试与技能页用）
 
   // 对一个破绽中的敌人发动处决：短暂慢动作、冲到身前、一记重击；全程无敌。成功开始返回 true
@@ -12059,8 +12103,8 @@
       dmg = Math.max(base * PO.execHits, e.maxHp * PO.execEliteHp);
       if (e.hp - dmg <= e.maxHp * PO.execEliteKill) dmg = Math.max(dmg, e.hp);
     }
-    const hp0 = e.hp;
-    e.hp -= dmg;
+    e.executed = true; // 先记上：这一下自己打到门槛时，转阶段不再另给一份回复
+    const hp0 = e.hp, got = G.hurtHp(e, dmg);
     if (PST.on) {
       PST.cast('exec');
       PST.hit(e, PST_EXEC, hp0 - Math.max(0, e.hp));
@@ -12068,14 +12112,14 @@
     combat.dealt = state.time;
     e.awake = true;
     e.execLock = false;
-    e.executed = true; // 一次破绽只能处决一次
+    e.executed = e.brokenT > 0; // 一次破绽只能处决一次；这一下打到门槛的话破绽已经收掉，不留标记（不然影步连斩、猎印、终式会一直跳过它）
 
     const h = e.height || 2;
     const sn = Math.sin(ang);
     const cs = Math.cos(ang);
     const hx = e.x - sn * e.r * 0.6;
     const hz = e.z - cs * e.r * 0.6;
-    W.text(e.x, e.z, Math.round(dmg) + '!', '#ffd75e', 40, { kind: 'big', y: Math.min(3.8, h * 0.8 + 0.7) });
+    W.text(e.x, e.z, Math.round(got) + '!', '#ffd75e', 40, { kind: 'big', y: Math.min(3.8, h * 0.8 + 0.7) });
     W.flash(e.ent, 3);
     W.hitReact(e.ent, ang, 2.2);
     W.impact(hx, h * 0.5, hz, ang, 'phys', 3, true);
@@ -12092,14 +12136,7 @@
     G.hitStop(130);
     G.sfx('execute');
 
-    // 奖励：生命、魔力、药剂充能
-    G.healPlayer(P.maxLife * (e.isBoss ? PO.execLifeBoss : PO.execLife));
-    P.mana = Math.min(P.maxMana, P.mana + P.maxMana * PO.execMana);
-    const fl = e.isBoss ? PO.execFlaskBoss : PO.execFlaskElite;
-    P.flask.life = Math.min(3, P.flask.life + fl);
-    P.flask.mana = Math.min(3, P.flask.mana + fl);
-    W.burst(P.x, 1.1, P.z, 0xff6a5a, 10, 2.5, 0.6);
-    W.burst(P.x, 1.1, P.z, 0x6a9cff, 10, 2.5, 0.6);
+    G.execSustain(e); // 奖励：生命、魔力、药剂充能
 
     const st = state.stats;
     st.execs++;
@@ -12492,8 +12529,9 @@
     const e0 = list[0];
     const ang = Math.atan2(e0.x - P.x, e0.z - P.z);
     P.ult = {
-      kind: 'hunt', t: 0, ang, x0: P.x, z0: P.z, fin, ctx, avg, tot: ultTotal() / huntCritK(relicAtkCtx(1, 1, 0, 0)), dealt: new Map(), poised: new Set(),
-      list, plan, cuts, hitN: new Map(), k: 0, next: U.t.lead, pend: null, marked: new Set(), hit: 0, endT: U.t.lead + U.hops * U.t.hop + U.t.end, done: false,
+      kind: 'hunt', t: 0, ang, x0: P.x, z0: P.z, fin, gate0: fin ? fin.gate : 0, ctx, avg, tot: ultTotal() / huntCritK(relicAtkCtx(1, 1, 0, 0)), poised: new Set(),
+      list, plan, cuts, hitN: new Map(), k: 0, next: U.t.lead, pend: null, marked: new Set(), hit: 0, endT: U.t.lead + U.hops * U.t.hop + U.t.fin + U.t.end, done: false,
+      mv: null, // 正在穿过去的那一段（起点、落点、从几秒起）
     };
     P.face = P.drawFace = ang;
     P.moving = false;
@@ -12508,12 +12546,12 @@
   function huntHop(u, U) {
     let e = u.plan[u.k];
     const share = 1 / (u.cuts.get(e) || 1);
-    if (!e || e.dead || e.executed) {
+    if (!e || e.dead || e.executed || e.gateT > 0) {
       e = null;
       let bn = Infinity;
       for (const o of u.list) {
         if (o.dead || o.executed) continue;
-        const n = u.hitN.get(o) || 0;
+        const n = (u.hitN.get(o) || 0) + (o.gateT > 0 ? 1e3 : 0); // 转阶段的首领（免疫）排最后：有别的目标就砍别的，只剩它时照砍
         if (n < bn) {
           bn = n;
           e = o;
@@ -12524,18 +12562,20 @@
     if (!e) return false;
     const W = G.world;
     const x0 = P.x, z0 = P.z;
-    if (!cutSpot(e, _hs)) {
+    // 落点在目标身后（cutSpot：能站、整段路走得通才算）；再砍同一个目标时换个角度穿
+    if (!cutSpot(e, _hs, u.hitN.get(e) > 0)) {
       _hs.x = P.x;
       _hs.z = P.z;
     }
-    P.x = _hs.x;
-    P.z = _hs.z;
-    const a = Math.atan2(e.x - P.x, e.z - P.z);
+    // 穿过去：cut 秒里从起点滑到落点（整段路上面已经查过走得通；途中无敌），脸一直朝前，刀在穿到身后的那一刻落下
+    const dx = _hs.x - x0, dz = _hs.z - z0;
+    const a = dx * dx + dz * dz > 0.04 ? Math.atan2(dx, dz) : Math.atan2(e.x - x0, e.z - z0);
+    u.mv = { x0, z0, dx, dz, t0: u.t };
     P.face = P.drawFace = a;
     u.pend = { e, share, at: u.t + U.t.cut, a };
-    W.play(P.ent, u.k % 2 ? 'flicker' : 'flicker2', { dur: U.t.cut + 0.14, contact: U.t.cut });
-    if (W.huntHop) W.huntHop(x0, z0, P.x, P.z, u.k, U.hops);
-    G.sfx('roll');
+    W.play(P.ent, u.k % 2 ? 'ult_hunt_cut' : 'ult_hunt_cut2', { dur: U.t.cut + 0.16, contact: U.t.cut });
+    if (W.huntHop) W.huntHop(x0, z0, _hs.x, _hs.z, u.k, U.hops);
+    G.sfx('ulthop', { k: u.k });
     return true;
   }
   function huntCut(u, U) {
@@ -12552,26 +12592,36 @@
     }
     u.hit++;
     u.hitN.set(e, (u.hitN.get(e) || 0) + 1);
-    if (G.world.huntCut) G.world.huntCut(e.x, e.z, e.height || 2, e.r || 0.6, a, u.k, extra);
-    G.hitStop(u.k >= U.hops ? 90 : 35);
-    G.world.shake(u.k >= U.hops ? 0.4 : 0.14);
-    G.sfx('ultcut', { k: u.k });
+    const last = u.k >= U.hops;
+    if (G.world.huntCut) G.world.huntCut(e.x, e.z, e.height || 2, e.r || 0.6, c.a, u.k, extra, last); // c.a：穿过去的方向，刀线顺着它贯穿目标
+    // 刀更密了：前七刀的顿帧、震动减半，不糊成一片；最后一刀最重
+    G.hitStop(last ? 110 : 20);
+    G.world.shake(last ? 0.45 : 0.08);
+    if (last && G.world.punch) G.world.punch(c.a, 0.45);
+    G.sfx('ultcut', { k: u.k, last });
   }
   function updateHunt(u, U, dt) {
     u.t += dt;
-    if (u.pend && u.t >= u.pend.at) huntCut(u, U);
-    while (!u.done && !u.pend && u.k < U.hops && u.t >= u.next) {
-      u.next += U.t.hop;
+    if (u.mv) {
+      const f = Math.min(1, (u.t - u.mv.t0) / U.t.cut + 1e-6);
+      P.x = u.mv.x0 + u.mv.dx * f;
+      P.z = u.mv.z0 + u.mv.dz * f;
+      if (f >= 1) u.mv = null;
+    }
+    if (u.pend && u.t >= u.pend.at - 1e-6) huntCut(u, U);
+    while (!u.done && !u.pend && !u.mv && u.k < U.hops && u.t >= u.next) {
+      u.next += U.t.hop + (u.k === U.hops - 2 ? U.t.fin : 0); // 最后一刀前多停一拍
       if (!huntHop(u, U)) u.done = true;
     }
     if (!u.pend && (u.k >= U.hops || u.done) && !u.landed) {
       u.landed = true;
-      u.endT = Math.min(u.endT, u.t + U.t.end);
+      u.endT = u.t + U.t.end;
+      P.iframe = Math.max(P.iframe, U.t.end + 0.2); // 帧率低、打得比时间表慢时也一路无敌到收势
       G.world.play(P.ent, 'ult_hunt_land', { dur: 0.5, contact: 0.1 });
       if (G.world.huntUltEnd) G.world.huntUltEnd(P.x, P.z, u.hit);
       G.sfx('ultland');
     }
-    if (u.t >= u.endT) endUlt(false);
+    if (u.landed && u.t >= u.endT) endUlt(false);
   }
   function startUlt() {
     if (!canUlt()) return false;
@@ -12616,7 +12666,7 @@
     const avg = Math.max(1e-6, G.avgHit(ctx));
     P.ult = {
       t: 0, ang, x0: P.x, z0: P.z, x1: P.x + Math.sin(ang) * len, z1: P.z + Math.cos(ang) * len, len,
-      fin, slamR, ctx, avg, tot: ultTotal(), dealt: new Map(), poised: new Set(), dash: false, slam: false, ashN: ASH.n,
+      fin, gate0: fin ? fin.gate : 0, slamR, ctx, avg, tot: ultTotal(), poised: new Set(), dash: false, slam: false, ashN: ASH.n,
     };
     P.face = P.drawFace = ang;
     P.moving = false;
@@ -12630,37 +12680,15 @@
     return true;
   };
   G.ultTryStart = startUlt; // 测试用
-  // 打一下：share 是总伤害的哪一份；对首领累计封顶在 bossCap × 最大生命
+  // 打一下：share 是总伤害的哪一份。对首领不另封顶：由转阶段的门槛（G.GATE）兜着
   function ultStrike(u, e, share, ang, w, poiseCut) {
     if (!e || e.dead) return 0;
-    const U = CP.ult;
-    let mult = (share * u.tot) / u.avg;
-    const hp0 = e.hp;
-    if (e.isBoss) {
-      // 首领一次最多打掉 bossCap：超出的部分事后还回去；但这一下不能直接把还剩一大截的首领打死（来不及还），
-      // 所以按最坏情况（暴击、破绽）估一个上限，会打穿剩余生命时先把倍率压下来
-      const room = e.maxHp * U.bossCap - (u.dealt.get(e) || 0);
-      if (room <= 0) mult = 0;
-      else if (room < e.hp) {
-        const hi = mult * u.avg * 3 * (u.kind === 'hunt' ? Math.max(1, u.ctx.critMulti / 150) : 1) * (e.brokenT > 0 ? G.POISE.taken : 1); // 千影刀刀暴击：暴击倍率高的按比例多留余量
-        if (hi >= e.hp) mult *= (e.hp * 0.9) / hi;
-      }
-    }
+    const mult = (share * u.tot) / u.avg, hp0 = e.hp;
     if (mult > 0) G.hitEnemy(e, u.ctx, mult, { ang, w, kb: w >= 2 ? 2.4 : 0.4, poise: 0, quiet: true, noImpact: w < 2 });
-    let got = Math.max(0, hp0 - Math.max(0, e.hp));
-    if (e.isBoss && !e.dead) {
-      const cap = e.maxHp * U.bossCap;
-      const prev = u.dealt.get(e) || 0;
-      const over = prev + got - cap;
-      if (over > 0) {
-        if (PST.on) PST.giveBack(e, 'ult', Math.min(over, got));
-        e.hp += Math.min(over, got); // 超出封顶的部分还回去（首领只在这一下之前就剩不到封顶时才会被打死）
-        got -= Math.min(over, got);
-      }
-      u.dealt.set(e, prev + got);
-    }
+    const got = Math.max(0, hp0 - Math.max(0, e.hp));
+    if (e.gateT > 0) u.poised.add(e); // 这一招碰到了转阶段：余下的刀也不再削架势（免得无敌一过就又破一次）
     // 削架势：一次削掉上限的 poiseCut（不足的直接破绽），每个敌人一次
-    if (poiseCut && !e.dead && e.poiseMax > 0 && !(e.brokenT > 0) && !u.poised.has(e)) {
+    if (poiseCut && !e.dead && e.poiseMax > 0 && !(e.brokenT > 0) && !(e.gateT > 0) && !u.poised.has(e)) {
       u.poised.add(e);
       e.poise -= e.poiseMax * poiseCut;
       e.poiseT = G.POISE.delay;
@@ -12738,7 +12766,7 @@
       ultGain(CP.ult.refund, true); // 终式：返还
       state.stats.ultFin = (state.stats.ultFin || 0) + 1;
       G.execute(e); // 够不着（隔墙）就算了，返还照给
-    }
+    } else if (e && !e.dead && e.gate > u.gate0) ultGain(CP.ult.refund, true); // 终式途中首领转了阶段、破绽没了：处决落空，返还照给
   }
   // 火圈余烧：每跳 parts.burn，圈里的都吃（不再削架势）
   function ultFieldTick(dt) {
@@ -14709,7 +14737,8 @@
   // 余烬打到怪：直接扣血（不算玩家的命中，不触发技能效果）
   function encHurt(e, dmg) {
     if (!e || e.dead) return;
-    e.hp -= dmg;
+    dmg = G.hurtHp(e, dmg);
+    if (!(dmg > 0)) return;
     e.awake = true;
     G.world.flash(e.ent, 0.6);
     G.world.text(e.x, e.z, '-' + Math.round(dmg), '#ff8a3c', 14);
@@ -15189,7 +15218,7 @@
     const boss = G.spawnBoss('snuffer', bp.x, bp.z, level);
     boss.leash = true;
     boss.pin = true;
-    boss.noRage = true; // 40% 狂暴由三阶段代替
+    boss.noRage = true; // 狂暴由三阶段代替
     boss.phase = 0;
     boss.encNoLoot = true; // 掉落走 pinKill（§6.6），不走区域首领的那一套
     boss.xpW = 60; // 经验：首领权重 20 × 3

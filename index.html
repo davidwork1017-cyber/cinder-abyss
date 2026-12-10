@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>烬渊</title>
 <link rel="stylesheet" href="css/style.css">
+<!-- 像素风界面（ui-px-base）：平色底（从 style.css 生成）、边框贴图（脚本生成）、手写的部分；都只在 html.ui-px 下生效 -->
+<link rel="stylesheet" href="css/ui-px-flat.css">
+<link rel="stylesheet" href="css/ui-px-art.css">
+<link rel="stylesheet" href="css/ui-px.css">
 <!-- 没有站点图标：给一个空的，免得浏览器去请求 /favicon.ico（HTTP 下 404 会在控制台报错） -->
 <link rel="icon" href="data:,">
 <!-- 手机「添加到主屏幕」：全屏打开、主屏图标（清单 manifest.json 由 js/touch.js 在触屏模式下挂上；这几行桌面浏览器不读） -->
@@ -30,6 +34,14 @@
     } catch (e) {
       /* 存储不可用就不盖 */
     }
+  })();
+  // 像素画面 / 开放式荒原这一次开不开（说明见下面加载 js/pixel.js 的地方）。像素画面开着，界面也用像素风（html.ui-px，css/ui-px*.css、js/uipx.js）
+  (function () {
+    var q = location.search, o = {};
+    try { o = JSON.parse(localStorage.getItem('cinder-abyss-lab') || 'null') || {}; } catch (e) {}
+    var p0 = /[?&]proto=0\b/.test(q), p1 = /[?&]proto=1\b/.test(q), m0 = /[?&]openmap=0\b/.test(q), m1 = /[?&]openmap=1\b/.test(q);
+    var L = (window.CA_LAB = { px: p1 || /[?&]px=(?!0(&|$))/.test(q) || (!p0 && !/[?&]px=0(&|$)/.test(q) && o.px !== false), map: p1 || m1 || (!m0 && o.map !== false), url: p0 || p1 || m0 || m1 || /[?&]px=/.test(q) });
+    if (L.px) document.documentElement.classList.add('ui-px');
   })();
   // 界面语言（lang-en，docs/i18n.md「怎么选语言」）：
   //   1. ?lang=en|zh 只管这一次，什么也不写；
@@ -99,6 +111,7 @@
       <div id="boss-trail"></div>
       <div id="boss-fill"></div>
       <div class="boss-ticks"></div>
+      <div class="boss-gates"><i></i><i></i></div>
       <div id="boss-num"></div>
     </div>
     <!-- 架势条：打空即破绽，可处决 -->
@@ -322,12 +335,9 @@
      设置存在这台设备上（localStorage 'cinder-abyss-lab'：只记和默认不一样的，px: false = 像素关，map: false = 开放式荒原关；两个都是默认时没有这个键；不进存档。
      老设备上的 { px: true } / { map: true } 就是默认）。网址（这一次，不改设置）：?px=0 关像素、?px=a|b|c|d 选预设；?openmap=0 / ?openmap=1 关 / 开开放式荒原；
      ?proto=1 两个都开（第 1 区固定种子 808）；?proto=0 关像素。
-     window.CA_LAB 记着这一次实际加载了哪个（url：这一次由网址决定） -->
+     window.CA_LAB 记着这一次实际加载了哪个（url：这一次由网址决定），在 head 里就定好（像素风界面的 html.ui-px 第一帧就要） -->
 <script>(function () {
-  var q = location.search, o = {};
-  try { o = JSON.parse(localStorage.getItem('cinder-abyss-lab') || 'null') || {}; } catch (e) {}
-  var p0 = /[?&]proto=0\b/.test(q), p1 = /[?&]proto=1\b/.test(q), m0 = /[?&]openmap=0\b/.test(q), m1 = /[?&]openmap=1\b/.test(q);
-  var L = (window.CA_LAB = { px: p1 || /[?&]px=(?!0(&|$))/.test(q) || (!p0 && !/[?&]px=0(&|$)/.test(q) && o.px !== false), map: p1 || m1 || (!m0 && o.map !== false), url: p0 || p1 || m0 || m1 || /[?&]px=/.test(q) });
+  var L = window.CA_LAB;
   if (L.px) document.write('<script src="js/pixel.js"><\/script>');
   if (L.map) document.write('<script src="js/openmap.js"><\/script>');
 })();</script>
@@ -348,5 +358,7 @@
 <script src="js/main.js"></script>
 <!-- 触屏操作：只在触屏模式下生效（自动判定或设置里打开），关着时什么都不做 -->
 <script src="js/touch.js"></script>
+<!-- 像素风界面（ui-px-base）：html 上有 ui-px 时才做事，见文件开头 -->
+<script src="js/uipx.js"></script>
 </body>
 </html>

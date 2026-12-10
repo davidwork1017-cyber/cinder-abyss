@@ -255,6 +255,11 @@
     hud.xp = { fill: $('xp-fill'), lv: $('xp-lv'), pct: $('xp-pct'), level: -1, need: 1, q: -1 };
     hud.zone = { name: $('zone-name'), sub: $('zone-sub'), seal: $('seal-chips'), ref: null, tier: -1 };
     hud.boss = { box: $('boss-box'), name: $('boss-name'), ep: $('boss-ep'), fill: $('boss-fill'), trail: $('boss-trail'), num: $('boss-num'), ail: $('boss-ail'), ailSig: '', on: false, ref: null, q: -1, hp: -1, poise: $('boss-poise-fill'), pq: -1, brk: false, far: false, brkTxt: $('boss-break-txt') };
+    // 血条上的两道转阶段门槛（G.GATE）；过了的变暗
+    hud.boss.gates = Array.from(document.querySelectorAll('.boss-gates i'));
+    hud.boss.gates.forEach((el, i) => (el.style.left = G.GATE.at[i] * 100 + '%'));
+    hud.boss.gate = -1;
+    hud.boss.ward = false;
     // 首领的元素异常值三小段
     hud.boss.bu = {};
     for (const t of G.ELEMS) {
@@ -913,6 +918,16 @@
       if (enr !== hb.enr) {
         hb.enr = enr;
         hb.box.classList.toggle('enraged', enr);
+      }
+      // 转阶段（boss-phase）：过了的门槛变暗；免疫的时候血条是钢色
+      const gn = b.gate > 0 ? b.gate : 0, wd = b.gateT > 0;
+      if (gn !== hb.gate) {
+        hb.gate = gn;
+        hb.gates.forEach((el, i) => el.classList.toggle('past', i < gn));
+      }
+      if (wd !== hb.ward) {
+        hb.ward = wd;
+        hb.box.classList.toggle('ward', wd);
       }
       const asig = ailSig(b);
       if (asig !== hb.ailSig) {
@@ -4980,6 +4995,7 @@
       G.T('<p>动作中的按键会被记住，能出手时立刻放出。<b>翻滚可以取消挥砍</b>。</p>') +
       G.T('<p><b>架势</b>：精英和首领血条下的白条，命中削减，几秒不挨打回复。打空后露出<b class="c-gold">破绽</b>：停止出招，受到的伤害 +25%。</p>') +
       G.T('<p><b>处决</b>：对破绽中的敌人按 <kbd>F</kbd>，无敌重创，回复生命、魔力和药剂。首领每被击破一次，架势更难打空。</p>') +
+      G.TF('<p><b>首领转阶段</b>：生命打到 {a} 和 {b} 时，首领各停手约 {t} 秒，期间<b>免疫</b>伤害，也打不出破绽。打穿门槛的那部分伤害不算。</p>', { a: Math.round(G.GATE.at[0] * 100) + '%', b: Math.round(G.GATE.at[1] * 100) + '%', t: G.GATE.t }) +
       helpPassives()
     ],
     ['skill', G.T('技能'), () =>
@@ -7863,15 +7879,17 @@
       else localStorage.removeItem(LAB_KEY);
     } catch (e) {}
   }
-  function labNote(cur, loaded) {
+  function labNote(cur, loaded, px) {
     const L = window.CA_LAB || {};
     if (L.url) return G.T('<div class="m-row lab-note"><span class="opt-text"><b>这次由网址决定</b><span>网址里带了 proto / px / openmap 参数，开关下次打开游戏时生效</span></span></div>');
+    // 像素画面：界面已经当场换了（G.uipx），只有 3D 画面要重新载入
+    if (cur !== !!loaded && px) return G.T('<div class="m-row lab-note"><span class="opt-text"><b>画面重新载入后生效</b><span>界面已经换好，进度会先存好</span></span><button type="button" tabindex="-1" class="btn" data-tact="labreload">重新载入</button></div>');
     if (cur !== !!loaded) return G.T('<div class="m-row lab-note"><span class="opt-text"><b>重新载入后生效</b><span>进度会先存好</span></span><button type="button" tabindex="-1" class="btn" data-tact="labreload">重新载入</button></div>');
     return '';
   }
   function setPxRows() {
     const cur = labGet();
-    return setSw(G.T('像素画面'), G.T('像素风画面，暗处靠火光照亮；关掉回到原来的立体画面'), cur.px, 'data-tact="labpx"') + labNote(cur.px, (window.CA_LAB || {}).px);
+    return setSw(G.T('像素画面'), G.T('像素风画面，暗处靠火光照亮；关掉回到原来的立体画面'), cur.px, 'data-tact="labpx"') + labNote(cur.px, (window.CA_LAB || {}).px, true);
   }
   // 设置 → 语言（lang-en）：存在这台设备上（localStorage 'cinder-abyss-lang'），不进存档；换了重新载入。所有人都看得到（lang-launch）。
   // 两种语言的名字各用自己的文字写，不翻译
@@ -8212,6 +8230,7 @@
     // 设置 → 画面「像素画面」/ 地图「开放式荒原」：存在这台设备上（见 labGet），不改存档
     labpx() {
       labFlip('px');
+      if (!(window.CA_LAB || {}).url) G.uipx.set(labGet().px); // 界面当场换；3D 画面要重新载入（labNote）
       G.sfx('click');
       renderMenu();
     },
