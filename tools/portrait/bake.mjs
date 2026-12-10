@@ -39,7 +39,8 @@ try {
       const C = G.CLASSES[cls], bi = G.BASES.weapon.findIndex((b) => b.type === C.start.type);
       W.setPlayerGear({ weapon: { slot: 'weapon', baseIdx: bi, rarity: 0 } });
       W.stop(P.ent, 0);
-      for (let i = 0; i < 30; i++) W.update(1 / 60);
+      // 模拟也要走（G.tick）：收起没拿的武器、弦上的箭、左手的匕首是按模拟时间摆姿势时做的，只走 W.update 会全露在外面
+      for (let i = 0; i < 30; i++) { G.tick(1 / 60); W.update(1 / 60); }
       await wait(50);
       // 半身像：从主角的右前方、胸口高度往里看（主角面朝 group 的 +z）
       const g = P.ent.group, yw = g.rotation.y, a = yw + 0.42, x = g.position.x, z = g.position.z, y0 = g.position.y;
