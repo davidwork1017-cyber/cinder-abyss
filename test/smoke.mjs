@@ -30083,6 +30083,9 @@ async function ultSteps() {
 
   await step('焚心断·特写里没有 HUD 字：区域卡亮着时放（完整 / 简短 / 跳过）、放到一半到点，定格里区域卡、提示、叠加层（名牌、血条、小地图底）、存档条、悬浮提示全淡没，载入遮罩不淡；演出完区域卡还没到点就接着亮（不重播入场）、到点了就不再出来', async () => {
     await loadRaw(12);
+    // 这一段开的是新浏览器，「基本操作」卡片还盖着：盖着时区域卡先藏着不放，先关掉
+    if (await ev(() => T.introOpen())) await page.keyboard.press('Enter');
+    await until(() => !T.introOpen(), null, 10000);
     const r = await ev(async () => {
       const root = document.documentElement, $ = (id) => document.getElementById(id), N = $('narr');
       const now0 = performance.now, story0 = window.__noStory, seen0 = G.save.seen;
@@ -30097,7 +30100,7 @@ async function ultSteps() {
         }
       };
       // 不跑实时循环的这一刻，过渡直接走到头
-      const fin = () => { for (const e of [N, $('big-toast')]) if (e) for (const a of e.getAnimations({ subtree: true })) a.finish(); };
+      const fin = () => { for (const e of [N, $('big-toast'), $('zone-loading')]) if (e) for (const a of e.getAnimations({ subtree: true })) a.finish(); };
       const fade = (e) => { const m = /opacity\(([\d.]+)\)/.exec(getComputedStyle(e).filter); return m ? +m[1] : 1; };
       // 页面里直接挂在 body 下、这会儿看得见的东西（3D 画布和演出自己不算）
       const left = () => Array.from(document.body.children).filter((e) => {
@@ -30136,7 +30139,7 @@ async function ultSteps() {
             show('save-bar', '存档（样例）');
             show('tip', '悬浮提示（样例）');
             show('zone-loading', '载入（样例）');
-            fin(); // 大字提示的入场动画走完（收尾停在 filter: none，淡出要压得过它）
+            fin(); // 大字提示的入场动画走完（收尾停在 filter: none，淡出要压得过它）；载入遮罩晚 0.25 秒才淡入，也直接走完
           }
           const v = (out[name] = { pre: card(), preLeft: left() });
           G.save.ult = 100;
