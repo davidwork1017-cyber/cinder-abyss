@@ -105,7 +105,21 @@ export function report(o, opt = {}) {
   out.push('# 战斗数据', '', '导出时间 ' + new Date(o.at * 1000).toISOString().slice(0, 16) + 'Z。首领战 ' + F.length + ' 场，进区 ' + A.length + ' 次。', '');
   out.push(table(['栏', '职业', '等级', '首领战', '进区', '满了丢掉的'], o.slots.map((s) => [s.slot + (s.cur ? '（在玩）' : ''), N.cls(s.cls), s.level, s.d.f.length, s.d.a.length, (s.d.lost || [0, 0]).join(' / ')])), '');
   const B = group(F.concat(A), (x) => x.b);
-  if (B.size) out.push('版本：' + [...B].map(([b, l]) => b + (commitOf(b) ? '（main ' + commitOf(b) + '）' : '') + ' × ' + l.length).join('；'), '');
+  if (B.size) {
+    const day = (s) => new Date(s * 1000).toISOString().slice(0, 10);
+    out.push(
+      '## 游戏版本', '',
+      table(
+        ['上线时间（UTC）', 'main 提交', '数值指纹', '记录条数', '记录日期'],
+        [...B].map(([b, l]) => {
+          const [t, h] = String(b).split('/'), at = l.map((x) => x.at), d0 = day(Math.min(...at)), d1 = day(Math.max(...at));
+          // 服务器没给 Last-Modified（本地打开的）：页面不知道自己什么时候上线，看记录日期
+          return [t === '?' ? '不明（不是从线上打开的）' : t.replace('T', ' ').replace('Z', ''), commitOf(b) || '–', h || '–', l.length, d0 === d1 ? d0 : d0 + ' 到 ' + d1];
+        })
+      ),
+      ''
+    );
+  }
 
   // ---------- 首领用时 ----------
   out.push('## 首领用时（从首领醒来到倒下，游戏秒）', '', '「实际」是含顿帧、慢动作的真实秒数。「残影」是异兆里的缩水版，单独一行。', '');

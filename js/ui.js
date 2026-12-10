@@ -7631,7 +7631,7 @@
       '<div class="m-row pst"><span class="opt-text"><b>' + G.T('导出战斗数据') + '</b><span class="pst-note">' + note + '</span></span>' +
       (has ? '<span class="m-dacts"><button type="button" tabindex="-1" class="btn primary" data-tact="st-copy">' + G.T('复制') + '</button><button type="button" tabindex="-1" class="btn" data-tact="st-file">' + G.T('下载文件') + '</button></span>' : '') +
       '</div>' +
-      (menu.stTxt ? '<textarea class="pst-txt" readonly rows="4" aria-label="' + G.T('导出战斗数据') + '">' + esc(menu.stTxt) + '</textarea>' : '') +
+      (menu.stTxt ? '<textarea class="pst-txt" readonly rows="4" data-tact="st-sel" aria-label="' + G.T('导出战斗数据') + '">' + esc(menu.stTxt) + '</textarea>' : '') +
       (!has
         ? ''
         : menu.stAsk
@@ -7947,6 +7947,14 @@
       location.reload();
     },
     // 设置 → 战斗数据（play-stats）
+    // 全选摆出来的那段文字（点一下它也会再全选）；iOS 上只读的文本框光 select() 不一定选得上，要再给一次范围
+    'st-sel'() {
+      const a = document.querySelector('.pst-txt');
+      if (!a) return;
+      a.focus({ preventScroll: true });
+      a.select();
+      a.setSelectionRange(0, a.value.length);
+    },
     'st-copy'() {
       G.sfx('click');
       const done = (t, msg, txt) => {
@@ -7954,8 +7962,7 @@
         menu.stMsg = msg;
         menu.stTxt = txt;
         renderMenu();
-        const a = txt && document.querySelector('.pst-txt');
-        if (a) a.focus(), a.select();
+        if (txt) MENU_ACT['st-sel']();
       };
       const p = G.pstats.pack();
       const ok = (t) => done(t, G.TF('已复制（约 {n} KB）', { n: Math.max(1, Math.round(t.length / 1024)) }), '');

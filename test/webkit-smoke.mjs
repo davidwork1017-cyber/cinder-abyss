@@ -925,6 +925,66 @@ await step('M2：iPhone 没有震动接口，设置里不显示「震动」；�
   return 'vibrate ' + r.vib + '，设置 ' + rows.length + ' 项（无震动）；长按详情留着';
 });
 
+// ---------- 战斗数据（play-stats）：复制、下载、复制被拦时的退路 ----------
+await step('战斗数据（play-stats）：设置里点「复制」，剪贴板写得进去就说已复制，被拦时把文字全选摆出来、写明要手动复制，点一下再全选；「下载文件」拿到的 .json 解得开', async () => {
+  const { decode } = await import('../tools/stats/report.mjs');
+  const c = await browser.newContext(Object.assign({}, dev, { acceptDownloads: true }));
+  try {
+    await c.addInitScript(() => { window.__noStory = window.__skipTitle = true; });
+    const p = await c.newPage(), bad = [];
+    p.on('pageerror', (e) => bad.push(String(e && e.message ? e.message : e)));
+    await p.goto(GAME_URL, { timeout: 120000 });
+    await p.waitForFunction(() => window.G && G.debug && G.state && G.state.zone && G.player && G.player.ent && G.pstats, null, { timeout: 120000 });
+    const want = await p.evaluate(() => {
+      G.debug.hold(true);
+      G.save.seenHelp = G.save.seenStory = true;
+      G.ui.close();
+      G.pstats.enable(true);
+      const P = G.player, e = G.spawnMob('husk', P.x + 2, P.z, 1, { awake: true });
+      G.killEnemy(e);
+      G.enterZone(0, 0);
+      G.persist();
+      G.ui.pause();
+      return G.pstats.data().slots[0].d;
+    });
+    const same = (o) => JSON.stringify(o.slots[0].d) === JSON.stringify(want);
+    await p.locator('#p-menu [data-tact="settings"]').tap();
+    const btn = (k) => p.locator('#p-view [data-tact="' + k + '"]');
+    const copy = async () => {
+      await btn('st-copy').tap();
+      await p.waitForFunction(() => /已复制（约 \d+ KB）|浏览器不让复制/.test(document.querySelector('#p-view').innerText), null, { timeout: 20000 });
+      return p.evaluate(() => {
+        const a = document.querySelector('.pst-txt');
+        return { ok: document.querySelector('#p-view').innerText.includes('已复制'), txt: a ? a.value : '', sel: a ? [a.selectionStart, a.selectionEnd, document.activeElement === a] : null };
+      });
+    };
+    const full = (r) => r.txt && r.sel[0] === 0 && r.sel[1] === r.txt.length && r.sel[2] && same(decode(r.txt));
+    // 原样点一次：写进去了就该说已复制，没写进去就该走退路
+    const a = await copy();
+    assert(a.ok ? !a.txt : full(a), '点「复制」之后的样子不对：' + JSON.stringify({ ok: a.ok, n: a.txt.length, sel: a.sel }));
+    // 剪贴板被拦：两种写法都拒绝
+    await p.evaluate(() => {
+      const no = () => Promise.reject(new DOMException('blocked', 'NotAllowedError'));
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { write: no, writeText: no } });
+    });
+    const b = await copy();
+    assert(!b.ok && full(b), '被拦时应把整段文字全选摆出来：' + JSON.stringify({ ok: b.ok, n: b.txt.length, sel: b.sel }));
+    await p.evaluate(() => { const t = document.querySelector('.pst-txt'); t.setSelectionRange(3, 3); t.blur(); });
+    await p.locator('.pst-txt').tap();
+    await p.waitForTimeout(200);
+    const s = await p.evaluate(() => { const t = document.querySelector('.pst-txt'); return [t.selectionStart, t.selectionEnd, t.value.length]; });
+    assert(s[0] === 0 && s[1] === s[2], '点一下文字应再全选：' + s.join());
+    const dl = p.waitForEvent('download', { timeout: 20000 });
+    await btn('st-file').tap();
+    const f = await dl;
+    assert(/^cinder-stats-\d{4}-\d\d-\d\d\.json$/.test(f.suggestedFilename()) && same(decode(readFileSync(await f.path(), 'utf8'))), '下载的文件不对：' + f.suggestedFilename());
+    assert(!bad.length, '页面报错：' + bad.join(' | '));
+    return '直接复制：' + (a.ok ? '写进剪贴板' : '被拦，走退路') + '；拦住以后全选 ' + b.txt.length + ' 字；下载 ' + f.suggestedFilename();
+  } finally {
+    await c.close();
+  }
+}, { own: true });
+
 // ---------- 卸载放音频（webkit-crash）：WebKit 重载时不回收还在放声音的 AudioContext，js/audio.js 在 pagehide 里自己放掉整张音频图 ----------
 await step('卸载放音频（webkit-crash）：高 / 低画质各重载一次——重载后卷积的后台线程不留在 WebProcess 里，pagehide 时写的存档完好（标记的通货、等级、职业、区域、画质）；音频图放掉以后页面又显示时，下一次点按重建声音、音乐接着放', async () => {
   const titleReady = () => until(() => window.G && G.ui && G.ui.titleOn && G.ui.titleOn() && document.getElementById('title').classList.contains('ready'), null, 120000);
