@@ -5074,7 +5074,7 @@
     // 画面上从武器的出手点（枪口 / 弓把 / 杖头 / 投掷的手）出来再并到弹道上，只影响画面
     const ex = p.x - P.x, ez = p.z - P.z, along = ex * p.dx + ez * p.dz;
     const emit = p.owner === 'p' && !p.forked && !p.minion && !p.aura && along >= 0 && along <= 1 && Math.abs(ex * p.dz - ez * p.dx) < 1e-6;
-    const look = { kind: p.vk, dx: p.dx, dz: p.dz, tint: p.tint, emit, src: (p.minion && p.minion.ent) || null };
+    const look = { kind: p.vk, dx: p.dx, dz: p.dz, tint: p.tint, emit, src: (p.minion && p.minion.ent) || null, rtype: p.rtype };
     p.mesh =
       p.wisp && W0.makeWisp ? W0.makeWisp(p.color, look)
       : (p.seeker || p.wisp) && W0.makeSeeker ? W0.makeSeeker(p.color, look)
@@ -7072,8 +7072,10 @@
         // 卡通版：一弯竖起来的月牙从头顶劈到身前的地上（tilt π/2 竖起、pitch 把弧的中线抬高 30°，dir -1 从上往下扫），
         // 落点一圈实心的尘团 + 碎石尖片 + 一颗大星（W.smashFx），地裂是硬边的
         W.slash(P.x, P.z, a.ang, st.reach * k + 0.4, 130, hex, { dur: 0.22, inner: 0.62, y: 1.1, tilt: Math.PI / 2, pitch: -0.52, dir: -1 });
-        W.ring(cx, cz, R, hex, 0.34);
-        if (!st.wave) W.ring(cx, cz, R * 0.55, 0xffe2b0, 0.2); // 带冲击波的（战锤普攻的终结）外面还要荡一圈：里面这圈省掉，场上同时的环（各占一次 draw call）不多出来
+        if (!(W.v4Smash && W.v4Smash(cx, cz, R))) { // vfx4（高画质）：细环 + 有边界的暖光，不铺实心淡环
+          W.ring(cx, cz, R, hex, 0.34);
+          if (!st.wave) W.ring(cx, cz, R * 0.55, 0xffe2b0, 0.2);
+        } // 带冲击波的（战锤普攻的终结）外面还要荡一圈：里面这圈省掉，场上同时的环（各占一次 draw call）不多出来
         W.decal(5, cx, cz, R * 0.95, G.vr() * TAU, 0xffb050, 2.6);
         W.smashFx(cx, cz, R, a.ang);
         W.shake(0.24);
@@ -7118,8 +7120,10 @@
         if (st.fx && fxOpt(st.fx, P.x, P.z, a.ang, R, st.arc, hex, st.dir)) {
           // 换了画法
         } else if (!(st.cross && sk.btype === 'daggers' && fxOpt('daggerCross', P.x, P.z, a.ang, R, st.arc, st.dir))) {
-          W.slash(P.x, P.z, a.ang, R, st.arc, hex, { dir: st.dir, inner: 0.8, dur: 0.2, tilt: st.dir === -1 ? -0.3 : 0.12 }); // phase 3：inner 0.74 → 0.8，月牙带子窄约 23%
-          if (st.cross) W.slash(P.x, P.z, a.ang, R * 0.94, st.arc, hex, { dir: -st.dir, inner: 0.8, dur: 0.2, tilt: st.dir === -1 ? 0.3 : -0.3 });
+          const v4p = W.v4SlashPal ? W.v4SlashPal() : null; // vfx4（高画质）：月牙和上层斩弧、拖尾一个色系
+          W.slash(P.x, P.z, a.ang, R, st.arc, hex, { dir: st.dir, inner: 0.8, dur: 0.2, tilt: st.dir === -1 ? -0.3 : 0.12, pal: v4p || undefined }); // phase 3：inner 0.74 → 0.8，月牙带子窄约 23%
+          if (st.cross) W.slash(P.x, P.z, a.ang, R * 0.94, st.arc, hex, { dir: -st.dir, inner: 0.8, dur: 0.2, tilt: st.dir === -1 ? 0.3 : -0.3, pal: v4p || undefined });
+          fxOpt('v4Cut', P.x, P.z, a.ang, R, st.dir, !!st.cross); // vfx4（只在高画质）：暗影弧 + 余烬色亮弧，前 0.15 秒压在怪上；交叉斩交两道
         }
       }
       // 砸地之后荡开的冲击波（战锤普攻的终结）：砸中的不再吃，墙后的不吃
@@ -7364,7 +7368,8 @@
       const rk = sk.mech === 'tide' ? G.relicSpinPulse(ctx) : 1; // 渊式「蓄潮」：每跳打得轻、攒层
       if (sk.mech === 'pull') whirlPull(ctx); // 刻式「旋涡斩」：先把一圈敌人往身边吸
       // skill-b3b：360° 的刀光只留外沿一道细边（原来内沿 0.6 / 旋涡斩 0.35：一整圈 1 米多宽的奶油色实心带）
-      W.slash(P.x, P.z, G.vr() * TAU, R, 360, hex, sk.mech === 'pull' ? { dur: 0.2, inner: 0.86, y: 0.6, dir: -1 } : { dur: 0.2, inner: 0.9, y: 0.9 });
+      const wpal = W.v4SlashPal ? W.v4SlashPal() : null; // vfx4（高画质）：一圈的刀光也换成余烬钢色（和风刃一个色系，不再是灰的纸片）
+      W.slash(P.x, P.z, G.vr() * TAU, R, 360, hex, sk.mech === 'pull' ? { dur: 0.2, inner: 0.86, y: 0.6, dir: -1, pal: wpal || undefined } : { dur: 0.2, inner: 0.9, y: 0.9, pal: wpal || undefined });
       if (W.spinPulse) W.spinPulse(P.ent, R, hex, ctx.time * 1.6, n === 1, sk.mech === 'pull' ? -1 : 1); // vf-vfx2：绕身的风刃、脚下的风纹、起手的尘环；刻式「旋涡斩」风刃反着转、往里收
       if (n % 2 === 1) W.burst(P.x, 0.25, P.z, 0xbfb3a0, 4, R * 0.9, 0.3); // 脚下扬起的尘
       G.sfx('swing', { step: n % 2 });
@@ -7376,6 +7381,7 @@
       }
       let crit = false;
       let top = 'phys';
+      for (let i = 0; i < hits.length && i < 6; i++) fxOpt('v4SpinHit', P.x, P.z, hits[i].x, hits[i].z); // vfx4（只在高画质）：打中的怪身上往外甩火星
       for (const e of hits) {
         const ang = Math.atan2(e.x - P.x, e.z - P.z) + 1.15; // 旋转是逆时针（俯视），切向偏一点向外
         G.hitEnemy(e, ctx, rk, { ang, w: 0, kb: sk.kb, poise: sk.poise, quiet: true });
@@ -7406,6 +7412,7 @@
         P.z = oz + a.dz * d;
         if (W.blinkBand) W.blinkBand(ox, oz, P.x, P.z, hex);
         else W.bolt([{ x: ox, z: oz }, { x: P.x, z: P.z }], hex, false);
+        fxOpt('v4Blink', ox, oz, P.x, P.z, hex); // vfx4（只在高画质）：一路三个残影，落点一团紫光
       }
       P.roll.t = 0;
       P.iframe = Math.max(P.iframe, 0.2);

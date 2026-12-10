@@ -7,6 +7,7 @@
 //   ramps.png    64×8  每行一条色带（左暗右亮，sRGB），行号见 RAMPS；着色器按 (亮度, 行) 取色
 //   flip-a.png   256²  4×4 帧、每帧 64²：R 火舌 / G 烟团 / B 火花（星芒）
 //   flip-b.png   256²  4×4 帧、每帧 64²：R 冲击环 / G 斩击弧 / B 电弧
+//   soft-a.png   128²  2×2 格、每格 64²（vfx4 的 K5 软形状图集）：R 噪声边的柔光斑 / G 一缕烟 / B 拉长的火星条，每格一种变体
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
@@ -350,6 +351,40 @@ function packRGB(S, chans) {
   return rgb;
 }
 
+// ---------- vfx4 软形状图集（K5）：2×2 格、每格 64²，四格是同一种东西的四个变体（光晕 / 地面光按种子挑一格） ----------
+// R 柔光斑：中心最亮、往外按 (1 − r)^1.6 落，边缘被噪声啃得不圆（伴随光晕不再是完美的圆）
+// G 一缕烟：斜着拉长、被流纹扭弯的一缕，两头收淡
+// B 火星条：一头亮一头散的拉长条（沿 u），带一点抖动
+function softAtlas(S) {
+  const C = S / 2, rgb = Buffer.alloc(S * S * 3);
+  const nA = makeFbm(4, 4, 211), nB = makeFbm(2, 3, 223), nC = makeFbm(8, 2, 227);
+  for (let cell = 0; cell < 4; cell++) {
+    const ox = (cell % 2) * C, oy = Math.floor(cell / 2) * C, k = cell * 0.37;
+    for (let y = 0; y < C; y++) for (let x = 0; x < C; x++) {
+      const edge = x === 0 || y === 0 || x === C - 1 || y === C - 1;
+      const u = (x + 0.5) / C, v = (y + 0.5) / C, px = u * 2 - 1, py = v * 2 - 1, r = Math.hypot(px, py);
+      // 柔光斑
+      const th = Math.atan2(py, px), lobe = 0.08 * Math.sin(3 * th + cell * 1.7) + 0.05 * Math.sin(5 * th - cell);
+      const wob = nA(u + k, v + k * 1.3) * 0.5 + 0.5;
+      const rq = r * (0.88 + 0.4 * wob + lobe);
+      const glow = Math.pow(clamp01(1 - rq), 1.6);
+      // 一缕烟：沿一条被扭弯的斜线，横向高斯落
+      const ang = 0.6 + cell * 0.7, ca = Math.cos(ang), sa = Math.sin(ang);
+      const al = px * ca + py * sa, ac = -px * sa + py * ca + 0.35 * nB(u + k, v - k) ;
+      const wisp = Math.exp(-(ac * ac) / 0.05) * smooth(1.0, 0.4, Math.abs(al)) * (0.6 + 0.4 * (nC(u * 2 + k, v * 2) * 0.5 + 0.5));
+      // 火星条：沿 u 从左亮到右散，宽度往右变窄
+      const jy = py - 0.12 * Math.sin(u * 6 + cell);
+      const wd = 0.22 * (1 - 0.7 * u);
+      const streak = Math.exp(-(jy * jy) / (wd * wd + 1e-4)) * smooth(0.0, 0.15, u) * Math.pow(1 - u, 0.7);
+      const o = ((oy + y) * S + ox + x) * 3;
+      rgb[o] = edge ? 0 : Math.round(clamp01(glow) * 255);
+      rgb[o + 1] = edge ? 0 : Math.round(clamp01(wisp) * 255);
+      rgb[o + 2] = edge ? 0 : Math.round(clamp01(streak) * 255);
+    }
+  }
+  return rgb;
+}
+
 // ---------- 输出 ----------
 const files = [];
 function out(name, w, h, rgb) {
@@ -364,6 +399,7 @@ out('noise-b.png', NS, NS, packRGB(NS, noiseB(NS)));
 out('ramps.png', 64, RAMPS.length, ramps(64));
 out('flip-a.png', F * 4, F * 4, atlas(F, [fireLick(), smokePuff(), sparkBurst()]));
 out('flip-b.png', F * 4, F * 4, atlas(F, [shockRing(), slashArc(), electricArc()]));
+out('soft-a.png', 128, 128, softAtlas(128));
 let tot = 0;
 for (const f of files) {
   tot += f.bytes;

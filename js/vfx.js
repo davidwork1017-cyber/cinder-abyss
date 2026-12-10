@@ -80,6 +80,8 @@
     ramps: load('ramps', { wrap: CW, mip: false, fb: 200 }),
     flipA: load('flipA', { wrap: CW, mip: true, fb: 0 }),
     flipB: load('flipB', { wrap: CW, mip: true, fb: 0 }),
+    // vfx4 的 K5 软形状图集（2×2 格：R 柔光斑 / G 一缕烟 / B 火星条）：伴随光晕按种子挑一格，不再是完美的圆
+    softA: load('softA', { wrap: CW, mip: true, fb: 0 }),
   }));
   V.ok = !!(PACK && PACK.img);
   let readyFlag = false;
@@ -100,6 +102,7 @@
     tRamp: { value: V.tex.ramps },
     tFlipA: { value: V.tex.flipA },
     tFlipB: { value: V.tex.flipB },
+    tSoftA: { value: V.tex.softA },
   };
   // 把共用 uniform 合进一个材质自己的 uniforms（同一批对象，不复制）
   V.uni = function (own) {
@@ -115,7 +118,7 @@
   //   vfxErode(v, th, w)：噪声门限消融：x = 硬边不透明度（v 过 th），y = 门限上方宽 w 的一道亮边
   //   vfxSteps(a)：不透明度按卡通的三档跳（1 / 0.62 / 0.3）
   V.GLSL = [
-    'uniform float uTime; uniform float uLo; uniform float uVfxHi; uniform sampler2D tNoiseA; uniform sampler2D tNoiseB; uniform sampler2D tRamp; uniform sampler2D tFlipA; uniform sampler2D tFlipB;',
+    'uniform float uTime; uniform float uLo; uniform float uVfxHi; uniform sampler2D tNoiseA; uniform sampler2D tNoiseB; uniform sampler2D tRamp; uniform sampler2D tFlipA; uniform sampler2D tFlipB; uniform sampler2D tSoftA;',
     'vec3 vfxNA(vec2 p){ return texture2D(tNoiseA, p).rgb; }',
     'vec3 vfxNB(vec2 p){ return texture2D(tNoiseB, p).rgb; }',
     'vec3 vfxRamp(float t, float row){ return texture2D(tRamp, vec2(clamp(t, 0.008, 0.992), (row + 0.5) / 8.0)).rgb; }',
@@ -371,7 +374,7 @@
     '    float r = length(vUv - 0.5) * 2.0;',
     '    a = r < 0.25 ? mix(1.0, 0.55, r / 0.25) : (r < 0.6 ? mix(0.55, 0.14, (r - 0.25) / 0.35) : mix(0.14, 0.0, clamp((r - 0.6) / 0.4, 0.0, 1.0)));',
     // vfx4 的伴随光晕（种子 ≥ 2，只在高画质发）：没有亮芯的一团软光，外沿按噪声起伏（不是正圆），慢慢翻涌
-    '    if (seed > 1.5) { float gn = vfxNA(vUv * 0.5 + (seed - 2.0) * 3.7 + vec2(0.0, -uTime * 0.25)).r; float rq = r * (0.82 + 0.4 * gn); a = pow(clamp(1.0 - rq, 0.0, 1.0), 1.7) * 0.8; }',
+    '    if (seed > 1.5) { float gn = vfxNA(vUv * 0.5 + (seed - 2.0) * 3.7 + vec2(0.0, -uTime * 0.25)).r; float cl = floor(fract(seed) * 3.999); vec2 co = vec2(mod(cl, 2.0), floor(cl * 0.5)) * 0.5; a = texture2D(tSoftA, co + (0.02 + 0.96 * vUv) * 0.5).r * (0.8 + 0.35 * gn) * 0.85; }', // vfx4：K5 软形状图集的柔光斑（按种子挑一格）× 慢慢流动的噪声
     '  } else if (kind < 3.5) {',
     '    vec3 ch = kind < 1.5 ? vec3(1.0, 0.0, 0.0) : (kind < 2.5 ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));',
     '    float s = vfxFlip(tFlipA, ch, k * 15.99, vUv);',
