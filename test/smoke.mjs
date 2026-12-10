@@ -8048,11 +8048,11 @@ async function mainBody() {
       for (const e of document.querySelectorAll('.ico')) {
         const b = e.getBoundingClientRect();
         if (!b.width || !e.checkVisibility() || !/\bico-(?!ui-)/.test(e.className)) continue; // 空格子没有图标；按钮图标（翻滚）另有一步
-        const D = Math.min(b.width, b.height) * devicePixelRatio, c = getComputedStyle(e, '::before'), m = getComputedStyle(e), w = parseFloat(c.width) * u.kd, k = T.ico(e), f = G.icons.px.pick(Math.floor(D + 0.3), u.P);
+        const D = Math.min(b.width, b.height) * devicePixelRatio, c = getComputedStyle(e, '::before'), m = getComputedStyle(e), w = parseFloat(c.width) * u.kd, k = T.ico(e), f = G.icons.px.fit(D, u.P);
         const off = Math.max(Math.abs(parseFloat(c.marginLeft) * 2 + parseFloat(c.width) - parseFloat(m.width)), Math.abs(parseFloat(c.marginTop) * 2 + parseFloat(c.height) - parseFloat(m.height))); // 居中
         out.n++;
         out.sig.push(k + '@' + Math.round(w));
-        if (!k.startsWith('px ') || Math.abs(w - f[0] * f[1]) > 0.05 || w > D + 0.5 || !(off < 0.5)) out.bad.push(e.className + ' ' + D.toFixed(1) + ' → ' + w.toFixed(2) + '（应 ' + f.join('×') + '，偏 ' + off.toFixed(2) + '）' + k);
+        if (!k.startsWith('px ') || Math.abs(w - f[0] * f[1]) > 0.05 || w > D + (f[1] > 1 ? 1.02 : 0.5) || !(off < 0.5)) out.bad.push(e.className + ' ' + D.toFixed(1) + ' → ' + w.toFixed(2) + '（应 ' + f.join('×') + '，偏 ' + off.toFixed(2) + '）' + k);
       }
       return out;
     });

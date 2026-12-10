@@ -2682,6 +2682,12 @@
       while (q > 1 && Math.floor(D / q) < NS[0]) q--;
       return [NS.filter((n) => n <= D / q).pop() || NS[0], q];
     };
+    // 宽 D（可以带小数）的格子用哪一档：一格图标放大到 2 个屏幕像素以上时，允许整张图比格子多出不到 1 px（每边半个像素，看不出来），
+    // 不然 1440p 的背包格 65.5 px 差半个像素放不下 22 格，掉到 20 格，图标小一圈
+    const fit = (D, P) => {
+      const f = pick(Math.floor(D + 1), P);
+      return f[1] > 1 ? f : pick(Math.floor(D + 0.25), P);
+    };
     // 一半宽是多少 cqw：本来就是 50；界面缩放（body 的 zoom）下 WebKit 把容器单位多乘了一遍缩放，量出来除掉
     function half() {
       const a = document.createElement('div');
@@ -2699,8 +2705,8 @@
       const px = (v) => +(v / u.kd).toFixed(5) + 'px';
       // 用 float 摆、不用定位：和原来的背景图一样画在文字底下，也不用管 .ico 自己是不是定位元素（float 的外边距不会和外面合并）
       const face = ([n, q]) => {
-        const o = A.at[n], S = n * q;
-        return '{width:' + px(S) + ';height:' + px(S) + ';margin:calc(' + hf + 'cqh - ' + px(S / 2) + ') 0 0 calc(' + hf + 'cqw - ' + px(S / 2) + ');background-size:' + px(A.w * q) + ' ' + px(A.h * q) +
+        const o = A.at[n], S = n * q, H = px(S / 2);
+        return '{width:' + px(S) + ';height:' + px(S) + ';margin:calc(' + hf + 'cqh - ' + H + ') 0 0 calc(' + hf + 'cqw - ' + H + ');background-size:' + px(A.w * q) + ' ' + px(A.h * q) +
           ';background-position:calc(' + px(-o[0] * q) + ' - var(--ix)*' + px(S) + ') calc(' + px(-o[1] * q) + ' - var(--iy)*' + px(S) + ')}';
       };
       let css = '.ico{--ix:0;--iy:0;container:pxi/size}' +
@@ -2710,7 +2716,7 @@
         const f = pick(D, u.P), k = f.join();
         if (k === last) continue;
         last = k;
-        const m = px(D - 0.25); // 界面缩放下格子常差零点几个像素，放宽一点
+        const m = px(D - (f[1] > 1 ? 1 : 0.25)); // 和 fit 一致；界面缩放下格子常差零点几个像素，放宽一点
         css += '@container pxi (min-width:' + m + ') and (min-height:' + m + '){.ico::before' + face(f) + '}';
       }
       for (const k in at) css += '.ico-' + k + '{--ix:' + (at[k] % A.cols) + ';--iy:' + Math.floor(at[k] / A.cols) + '}';
@@ -2762,6 +2768,7 @@
       dead: false,
       at,
       pick,
+      fit,
       cls(key) {
         if (!at[key] && !extra.has(key)) { // 图集里没有：照旧画，规则写在像素这张表里
           const u = url(key), r = u ? '.ico-' + key + '{background-image:url(' + u + ') !important}' : '';
