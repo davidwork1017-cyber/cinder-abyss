@@ -32257,7 +32257,16 @@
     pfPart('ringF', geo('fxRingThin', () => new T.TorusGeometry(1, 0.035, 3, 40)), add(null, T.DoubleSide), 24, 4);
   }
   // 枪械超载（炉匠角色技）的角色特效。game.js 开 / 关时调 W.overload；画在 drawOverload（rangedPfDraw 里）
-  const OV = { on: false, type: null, born: -9, hex: 0x5ab0ff, acc: 0 };
+  const OV = { on: false, type: null, born: -9, hex: 0x5ab0ff, acc: 0, rim: null };
+  // 整个人的轮廓染一道冰蓝（加在自己的轮廓光上，不加 draw；加多少扣多少）。换了骨架（换画质 / 模型包刚到）时补到新的上面
+  const OV_RIM = [0.12, 0.42, 1.0];
+  function ovRim(ent) {
+    if (OV.rim === ent) return;
+    const add = (e, k) => { const u = e.uRim.value; u.setRGB(Math.max(0, u.r + OV_RIM[0] * k), Math.max(0, u.g + OV_RIM[1] * k), Math.max(0, u.b + OV_RIM[2] * k)); };
+    if (OV.rim && !OV.rim.removed) add(OV.rim, -1);
+    OV.rim = ent;
+    if (ent) add(ent, 1);
+  }
   W.overload = function (on, a) {
     const P = G.player, lo = qualId === 'low';
     OV.on = !!on;
@@ -32280,7 +32289,11 @@
   // 每帧：脚下一圈细环 + 12 个刻度一格一格熄灭（剩余时间），枪管发蓝白的热光，枪身上跳短电弧，背上两道热气口喷短火舌
   function drawOverload(ent, dt) {
     const P = G.player, O = P && P.overload;
-    if (!O || !ent) return;
+    if (!O || !ent) {
+      if (OV.rim) ovRim(null);
+      return;
+    }
+    ovRim(ent);
     const lo = qualId === 'low', kl = lo ? 0.85 : 1, x = P.x, z = P.z, f = O.t / O.dur, age = wtime - OV.born, pop = Math.min(1, age / 0.2);
     if (PF.vShape) {
       tuPose(x, 0.06, z, -HALF_PI, 0, 0, 0.95 * pop, 0.95 * pop, 1);
@@ -32289,7 +32302,7 @@
       for (let i = 0; i < n; i++) {
         if (i / n >= f) continue;
         const a = -(i / n) * TAU + Math.PI, r = 1.14 * pop;
-        tuPose(x + Math.sin(a) * r, 0.1, z + Math.cos(a) * r, HALF_PI, a, 0, 0.1, 0.22, 0.1);
+        tuPose(x + Math.sin(a) * r, 0.1, z + Math.cos(a) * r, HALF_PI, a, 0, 0.17, 0.32, 0.12);
         vsNow(VSH.crystal, 0.16 * kl, 0.55 * kl, 1.0 * kl, 0.6, 0.1, 0);
       }
     }
@@ -32308,16 +32321,23 @@
     };
     barrel('weapon');
     if (ent.dual && ent.sock.weaponL) barrel('weaponL');
+    // 身上窜的短电弧：肩 → 腰，每秒换 10 次位置
+    if (PF.vShape) for (let k = 0; k < (lo ? 1 : 2); k++) {
+      const fr = Math.floor(wtime * 10) + k * 31, h1 = hash2(fr, 3), h2 = hash2(fr, 8);
+      if (h1 < 0.25) continue;
+      const a = h2 * TAU, b = a + (h1 - 0.5) * 2.4, r0 = 0.34;
+      ovArc(x + Math.sin(a) * r0, 1.35, z + Math.cos(a) * r0, x + Math.sin(b) * 0.5, 0.45 + h1 * 0.4, z + Math.cos(b) * 0.5, 3, 0.14, 0.05, 60 + k * 7);
+    }
     // 背上的热气口：两条往后上方的短火舌，根蓝尖橙。炉匠的模型有管口挂点（vent0 / vent1，gunner-hero），没有时按背后的位置估
     const fx = Math.sin(P.face || 0), fz = Math.cos(P.face || 0);
     for (const sd of [1, -1]) {
-      let bx = x - fx * 0.3 + fz * 0.17 * sd, bz = z - fz * 0.3 - fx * 0.17 * sd, y = 1.45;
+      let bx = x - fx * 0.3 + fz * 0.17 * sd, bz = z - fz * 0.3 - fx * 0.17 * sd, y = 1.25;
       const vn = sd > 0 ? 'vent0' : 'vent1';
       if (ent.rig.sockets[vn]) { W.entSocket(ent, vn, _rs2); bx = _rs2.x; y = _rs2.y; bz = _rs2.z; }
       const fl = 0.8 + 0.25 * Math.sin(wtime * 29 + sd * 2);
-      mStretch(bx - fx * 0.16, y + 0.2, bz - fz * 0.16, fx * 0.6, -0.8, fz * 0.6, 0.17, 0.55 * fl);
+      mStretch(bx - fx * 0.14, y + 0.1, bz - fz * 0.14, fx * 0.8, -0.6, fz * 0.8, 0.2, 0.42 * fl);
       pfPut('flameN', 1.0 * kl, 0.42 * kl, 0.07 * kl);
-      mStretch(bx - fx * 0.07, y + 0.07, bz - fz * 0.07, fx * 0.6, -0.8, fz * 0.6, 0.13, 0.3 * fl);
+      mStretch(bx - fx * 0.06, y + 0.03, bz - fz * 0.06, fx * 0.8, -0.6, fz * 0.8, 0.15, 0.24 * fl);
       pfPut('flame', 0.15 * kl, 0.5 * kl, 1.1 * kl);
     }
     OV.acc += dt * (lo ? 8 : 18);
@@ -32421,8 +32441,14 @@
   W.fireNova = function (x, z, R, blue) {
     RF.novaSet = wtime;
     R = R || 5.5;
-    W.ring(x, z, R, blue ? 0x2f7ae8 : 0xff7a2c, 0.5);
-    W.ring(x, z, R * 0.6, blue ? 0x7ac0ff : 0xffd08a, 0.35);
+    if (blue && PF.vShape) {
+      // 蓝焰炎爆的圈更大：环件按半径放大会成一条粗带，改用细环（一小段一小段拼的）
+      W.thinRing(x, z, R, 0x3f8cf0, 0x10264a, 0.5);
+      W.thinRing(x, z, R * 0.6, 0x9ad0ff, 0x1c3f78, 0.35);
+    } else {
+      W.ring(x, z, R, 0xff7a2c, 0.5);
+      W.ring(x, z, R * 0.6, 0xffd08a, 0.35);
+    }
     W.decal(1, x, z, R * 0.9, rand(0, TAU), 0x2a1408, 5);
     const n = 48;
     for (let i = 0; i < n; i++) {
@@ -32929,7 +32955,7 @@
   };
   const JC0 = [1.0, 0.5, 0.12], JC1 = [0.92, 0.32, 0.05], JC2 = [0.62, 0.12, 0.025], JC3 = [0.16, 0.035, 0.015];
   // 火身的颜色（线性）：寿命进度 f 处
-  const JB0 = [0.16, 0.56, 1.05], JB1 = [0.07, 0.36, 0.98], JB2 = [0.04, 0.15, 0.68], JB3 = [0.02, 0.04, 0.2];
+  const JB0 = [0.1, 0.42, 1.05], JB1 = [0.03, 0.2, 0.95], JB2 = [0.03, 0.08, 0.6], JB3 = [0.02, 0.03, 0.18];
   function jetCol(f, blue) {
     if (blue) return f < 0.25 ? jmix(JB0, JB1, f / 0.25, _jc) : f < 0.6 ? jmix(JB1, JB2, (f - 0.25) / 0.35, _jc) : jmix(JB2, JB3, Math.min(1, (f - 0.6) / 0.4), _jc);
     if (f < 0.25) return jmix(JC0, JC1, f / 0.25, _jc);
@@ -33013,7 +33039,7 @@
         if (hh < 0.3) continue;
         const lat = (h2 - 0.5) * r * 1.4, s = 0.28 + 0.16 * hh, fl = 0.85 + 0.25 * Math.sin(wtime * 31 + q * 3.1 + k);
         mStretch(e.x - ux * r * 0.75 - uz * lat, 0.25 + h2 * hgt * 0.5, e.z - uz * r * 0.75 + ux * lat, 0, -1, 0, s * 0.6, s * 1.35 * fl);
-        if (G.player.overload) pfPut('flameN', 0.1, 0.45, 1.0);
+        if (G.player.overload) pfPut('flameN', 0.05, 0.28, 1.0);
         else pfPut('flameN', 1.0, 0.42, 0.07);
       }
     }
@@ -33043,7 +33069,7 @@
       if (f < 0.2) {
         const k = 1 - f / 0.2, ws = 0.12 + 0.6 * f;
         mStretch(x, y, z, vx, vy, vz, ws, ws * (1 + sp * 0.1));
-        if (jB[i]) pfPut('flame', (t < 0.06 ? 0.6 : 0.12) * k, (t < 0.06 ? 0.9 : 0.5) * k, 1.1 * k);
+        if (jB[i]) pfPut('flame', (t < 0.06 ? 0.5 : 0.05) * k, (t < 0.06 ? 0.8 : 0.3) * k, 1.0 * k);
         else if (t < 0.06) pfPut('flame', 1.1 * k, 0.85 * k, 0.5 * k);
         else pfPut('flame', 1.0 * k, 0.5 * k, 0.1 * k);
       }
@@ -33069,14 +33095,14 @@
         tx /= tl; ty /= tl; tz /= tl;
         const k = f < 0.38 ? (f - 0.3) / 0.08 : f > 0.7 ? (0.8 - f) / 0.1 : 1;
         mStretch(x + px * sd * w * 0.35, y + w * 0.12, z + pz * sd * w * 0.35, -tx, -ty, -tz, w * 0.3 * k, w * 0.6 * fl * k);
-        if (jB[i]) pfPut('flameN', 0.12, 0.55 - 0.2 * u, 1.05 - 0.15 * u);
+        if (jB[i]) pfPut('flameN', 0.06, 0.34 - 0.14 * u, 1.05 - 0.15 * u);
         else pfPut('flameN', 1.0 - 0.15 * u, 0.45 - 0.2 * u, 0.08 - 0.03 * u);
       }
       // 火身最低的地方贴地舔几条小火舌
       if (f > 0.5 && f < 0.9 && y < 0.9 && jfr(h * 17.9) < 0.3) {
         const k = Math.sin(((f - 0.5) / 0.4) * Math.PI), s = (0.32 + 0.2 * jfr(h * 19.1)) * k, fl = 0.8 + 0.3 * Math.sin(wtime * 27 + h * 60);
         mStretch(x + px * (jfr(h * 23.3) - 0.5) * w, 0.04, z + pz * (jfr(h * 23.3) - 0.5) * w, 0, -1, 0, s * 0.7, s * 1.4 * fl);
-        if (jB[i]) pfPut('flameN', 0.08, 0.4, 0.95);
+        if (jB[i]) pfPut('flameN', 0.03, 0.22, 0.95);
         else pfPut('flameN', 0.95, 0.36, 0.06);
       }
     }
@@ -33132,10 +33158,10 @@
         const jx = RF.jet.x, jz = RF.jet.z, fl = 0.9 + 0.1 * Math.sin(wtime * 41), L = 1.6;
         const ax = _rs.x + jx * L, ay = _rs.y - 0.2, az = _rs.z + jz * L;
         mStretch(ax, ay, az, jx, -0.125, jz, 0.3 * fl, L * 1.05);
-        if (P.overload) pfPut('flameN', 0.12, 0.52, 1.05);
+        if (P.overload) pfPut('flameN', 0.06, 0.34, 1.05);
         else pfPut('flameN', 1.0, 0.46, 0.09);
         mStretch(ax, ay + 0.02, az, jx, -0.125, jz, 0.17 * fl, L);
-        if (P.overload) pfPut('flame', 0.15, 0.5, 1.0);
+        if (P.overload) pfPut('flame', 0.08, 0.34, 0.9);
         else pfPut('flame', 0.95, 0.5, 0.12);
       }
       jetLicks(P.x, P.z, RF.jet.x, RF.jet.z, flameRange(), qualId === 'low');
@@ -33218,12 +33244,12 @@
       const r = 1, g = a < 0.25 ? 0.75 - a : 0.5 - a * 0.4, b = a < 0.2 ? 0.3 : 0.06, kk = a < 0.75 ? 1 : (1 - a) * 4;
       const vl = Math.hypot(f.vx, f.vz) || 1;
       mStretch(f.x, f.y, f.z, f.vx / vl, 0.15, f.vz / vl, s * 0.9 * fl, s * 1.5);
-      if (f.blue) pfPut('flameN', b * kk, g * 0.72 * kk, r * kk * (1 - a * 0.3)); // 蓝火：红蓝对调、绿压一点
+      if (f.blue) pfPut('flameN', b * 0.5 * kk, g * 0.5 * kk, r * kk * (1 - a * 0.3)); // 蓝火：红蓝对调、绿压一点
       else pfPut('flameN', r * kk * (1 - a * 0.4), g * kk, b * kk);
       if (a < 0.6) {
         const hk = f.wave ? 0.45 : 0.9;
         mStretch(f.x, f.y + 0.05, f.z, f.vx / vl, 0.2, f.vz / vl, s * 0.55, s * 0.9 * fl);
-        if (f.blue) pfPut('flame', 0.2 * hk * kk, 0.5 * hk * kk, hk * kk);
+        if (f.blue) pfPut('flame', 0.06 * hk * kk, 0.34 * hk * kk, hk * kk);
         else pfPut('flame', hk * kk, 0.66 * hk * kk, 0.28 * hk * kk);
       }
     }
@@ -33268,7 +33294,7 @@
   }
   function drawFire(F, dt) {
     const fin = Math.min(1, F.t / 0.18), fout = Math.min(1, (F.dur - F.t) / 0.7), a = fin * fout;
-    const bl = F.blue, put = bl ? (k, r, g, b) => pfPut(k, b, g * 0.95 + r * 0.12, r) : pfPut; // 蓝火：红蓝对调
+    const bl = F.blue, put = bl ? (k, r, g, b) => pfPut(k, b * 0.6, g * 0.72, r) : pfPut; // 蓝火：红蓝对调，绿压低（不然像素调色板会配成青绿）
     const n = Math.max(3, Math.min(F.big ? 26 : 10, Math.round(F.r * F.r * 1.6)));
     // 一地发红的余烬：贴地的小光斑，一明一暗地跳（火的范围靠它连成一片，火舌只是点缀）
     const ne = Math.max(5, Math.min(F.big ? 90 : 18, Math.round(F.r * F.r * 5)));
@@ -33280,7 +33306,8 @@
     }
     // 底下一层暗红的地光
     mPose(F.x, 0.07, F.z, _qFlat, F.r * 1.9, F.r * 1.9, 1);
-    put('glow', 0.42 * a, 0.1 * a, 0.015 * a);
+    if (bl) pfPut('glow', 0.004 * a, 0.03 * a, 0.14 * a); // 蓝火的范围大：底光压得很暗，靠余烬和火舌撑起范围，不铺成一块实心蓝
+    else pfPut('glow', 0.42 * a, 0.1 * a, 0.015 * a);
     for (let k = 0; k < n; k++) {
       const h1 = hash2(k * 7 + 1, Math.floor(F.seed)), h2 = hash2(k * 13 + 5, Math.floor(F.seed) + 3);
       const ang = h1 * TAU, d = Math.sqrt(h2) * F.r * 0.92;

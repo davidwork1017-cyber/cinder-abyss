@@ -30770,6 +30770,200 @@ async function ultSteps() {
     return occlLine(r);
   });
 
+  // ---------------------------------------------------------------- 炉匠「枪械超载」（gunner-ult）
+  await step('枪械超载·解锁和放不出的时候：8 级没有、9 级有、50 级加强化；手里不是枪时按 V 不放、烬魄不扣；拿枪按 V：烬魄清零、热度立刻满、圆钮倒数，5 秒后自己结束、热度还是满的；期间和结束后 3 秒内不攒烬魄；换下枪、倒下都会结束', async () => {
+    const ids = {};
+    for (const L of [8, 9, 50]) {
+      await loadRaw(L, null, 'forge');
+      ids[L] = await ev(() => { G.tick(1 / 60); return G.clsPassives('forge').map((p) => p.id).join() + ':' + G.ultState().on; });
+    }
+    assert(ids[8] === ':false' && ids[9] === 'ult:true' && ids[50] === 'ult,ult2:true', '炉匠被动：' + JSON.stringify(ids));
+    await loadRaw(12, null, 'forge');
+    const r = await ev(() => {
+      U.arena('off');
+      const P = G.player, S = G.state, gg = P.gauge;
+      const press = () => { G.save.ult = 100; G.press('KeyV'); U.run(0.1); return !!P.overload; };
+      U.wpn('blade');
+      const deny = { on: press(), v: G.save.ult, n: S.stats.ults };
+      G.input.tapUlt = 0;
+      U.wpn('gatling');
+      gg.heat = 10;
+      const on = press(), first = { heat: gg.heat, v: G.save.ult, spin: P.gun.spin, t: P.overload && P.overload.t, act: G.ultState().act, n: S.stats.ults };
+      G.ui.update && G.ui.update(1 / 60);
+      let t = 0, low = 100;
+      const ml = U.mob('brute', 0, 4);
+      ml.hp = ml.maxHp = 1e7;
+      for (let i = 0; i < 12; i++) U.hit(ml); // 超载期间打中敌人也不攒烬魄
+      while (P.overload && t < 8) { G.tick(1 / 60); t += 1 / 60; if (P.overload) low = Math.min(low, gg.heat); }
+      const end = { t: +t.toFixed(2), heat: gg.heat, low, v: G.save.ult, lock: G.ultState().lock };
+      U.run(3.1);
+      const lock2 = G.ultState().lock;
+      press();
+      U.wpn('blade');
+      U.run(0.1);
+      const swap = !P.overload;
+      U.wpn('revolver');
+      press();
+      const dual = P.gun.ammo;
+      G.debug.god(false);
+      P.life = 1;
+      G.hurtPlayer(1e9, 'phys', {});
+      U.run(0.1);
+      const dead = { dead: P.dead, ov: !!P.overload };
+      G.respawn();
+      G.debug.god(true);
+      return { deny, on, first, end, lock2, swap, dual, dead };
+    });
+    assert(!r.deny.on && r.deny.v === 100 && !r.deny.n, '不是枪：不放、不扣：' + JSON.stringify(r));
+    assert(r.on && r.first.heat === 100 && r.first.v === 0 && r.first.spin === 1 && r.first.act && r.first.n === 1, '按 V：热度满、烬魄清零、转速满：' + JSON.stringify(r));
+    assert(r.end.t > 4.7 && r.end.t < 5.05 && r.end.low === 100 && r.end.heat > 99 && r.end.v === 0 && r.end.lock > 2.9 && r.lock2 === 0, '5 秒到点结束、热度留着、3 秒冷静期：' + JSON.stringify(r));
+    assert(r.swap && r.dual === 12 && r.dead.dead && !r.dead.ov, '换下枪、倒下结束；左轮双持 12 发：' + JSON.stringify(r));
+    return '持续 ' + r.end.t + ' 秒；结束时热度 ' + Math.round(r.end.heat);
+  });
+
+  await step('枪械超载·三把枪和武器技：机炮射速按表加快、子弹跳电打到旁边的敌人；喷枪烧得到 7 米外（平常够不着）；左轮发发暴击；超载中的武器技更强、放出去超载就结束：巨型炮台只有一座、焚天炎爆打得到 9.5 米外、双枪齐射 12 发全暴击再装填；50 级放完热度回满', async () => {
+    await loadRaw(12, null, 'forge');
+    const run = () => ev(() => {
+      const P = G.player, S = G.state, F = G.ULT.forge, out = {}, heat = (v) => { P.gauge.heat = v; };
+      U.arena('off');
+      U.fix(0.99); // 0.99：只有必定暴击的才暴
+      const h0 = G.hitEnemy;
+      let log = [];
+      G.hitEnemy = function (e, ctx, m, inf) { const a = e.hp, r = h0.apply(this, arguments); log.push({ e, d: a - e.hp, crit: ctx.crit, id: ctx.id, ov: !!ctx.ov }); return r; };
+      const V = () => { G.save.ult = 100; G.state.stats.ults = 0; let n = 0; G.press('KeyV'); while (!P.overload && n++ < 60) G.tick(1 / 60); return !!P.overload; };
+      const fire = (sec, x, z) => { G.input.mouse.b[2] = true; for (let i = 0; i < sec * 60; i++) { T.aim(x, z); G.tick(1 / 60); } G.input.mouse.b[2] = false; };
+      const big = (dx, dz) => { const e = U.mob('brute', dx, dz); e.hp = e.maxHp = 1e7; e.poise = e.poiseMax = 1e12; e.buTh = 1e15; return e; };
+      const rel = () => { let n = 0; while (P.overload && n++ < 120) { G.input.tap[4] = 0.2; G.tick(1 / 60); } G.input.tap[4] = 0; return !P.overload; };
+      const stop = () => { G.input.mouse.b[2] = false; U.run(0.4); G.clearEnemies(); if (G.resetRanged) G.resetRanged(); log = []; };
+      try {
+        // 机炮
+        U.wpn('gatling');
+        let a = big(0, 5), b = big(1.5, 6.2);
+        P.x = P.x; fire(3, a.x, a.z); log = [];
+        fire(1.5, a.x, a.z);
+        const n0 = log.filter((l) => l.e === a).length, s0 = log.filter((l) => l.e === b).length;
+        V(); log = [];
+        fire(1.5, a.x, a.z);
+        out.gat = { n0, s0, n1: log.filter((l) => l.e === a).length, s1: log.filter((l) => l.e === b).length, light: G.skillCtx(G.weaponBasic()).extra.light || 0 };
+        out.gatR = rel();
+        U.run(0.1);
+        out.tur = G.turretList().length;
+        out.heatG = P.gauge.heat;
+        stop();
+        // 喷枪
+        U.wpn('flamer');
+        a = big(0, 7);
+        fire(1, a.x, a.z);
+        const f0 = log.filter((l) => l.e === a && l.id === 'basic_flamer').length;
+        V(); log = [];
+        fire(1, a.x, a.z);
+        out.fl = { f0, f1: log.filter((l) => l.e === a && l.id === 'basic_flamer').length };
+        a.x = P.x; a.z = P.z + 9.5;
+        log = [];
+        rel(); U.run(0.6);
+        out.fl.nova = log.filter((l) => l.e === a && l.id === G.weaponSkill()).length;
+        stop();
+        // 左轮
+        U.wpn('revolver');
+        a = big(0, 5);
+        V(); log = [];
+        fire(1.2, a.x, a.z);
+        const shots = log.filter((l) => l.id === 'basic_revolver');
+        out.rev = { n: shots.length, crit: shots.every((l) => l.crit === 100), ammo: P.gun.ammo };
+        log = [];
+        T.aim(a.x, a.z);
+        rel();
+        let vol = 0;
+        for (let i = 0; i < 60 && (P.rstate || i < 4); i++) { G.tick(1 / 60); vol++; }
+        U.run(0.5);
+        const rs = log.filter((l) => l.id === G.weaponSkill() && l.e === a);
+        out.revR = { n: rs.length, crit: rs.every((l) => l.crit === 100), ticks: vol, reload: P.gun.reloadT > 0 || P.gun.ammo === 6, heat: P.gauge.heat };
+        stop();
+        return Object.assign(out, { turN: F.r.gatling.turret.n, arcN: F.gun.gatling.arc.n, rate: F.gun.gatling.rate });
+      } finally {
+        G.hitEnemy = h0;
+        U.unfix();
+        G.input.mouse.b[2] = false;
+      }
+    });
+    const r = await run();
+    assert(r.gat.n0 > 3 && r.gat.n1 / r.gat.n0 > r.rate * 0.85 && r.gat.n1 / r.gat.n0 < r.rate * 1.25 && r.gat.s1 > r.gat.s0 && r.gat.light > 0, '机炮：射速、跳电、闪电伤害：' + JSON.stringify(r));
+    assert(r.gatR && r.tur === 1 && r.heatG < 30, '机炮：武器技放完超载结束、只有一座炮台、热度清空：' + JSON.stringify(r));
+    assert(r.fl.f0 === 0 && r.fl.f1 > 3 && r.fl.nova >= 1, '喷枪：7 米外烧得到、炎爆 9.5 米：' + JSON.stringify(r));
+    assert(r.rev.n >= 3 && r.rev.crit && r.revR.n >= 10 && r.revR.n <= 12 && r.revR.crit && r.revR.ticks < 30 && r.revR.reload, '左轮：发发暴击、12 发齐射、打空装填：' + JSON.stringify(r));
+    await loadRaw(50, null, 'forge');
+    const u2 = await ev(() => {
+      U.arena('off');
+      const P = G.player;
+      U.wpn('gatling');
+      G.save.ult = 100; G.press('KeyV'); U.run(0.1);
+      let n = 0;
+      while (P.overload && n++ < 120) { G.input.tap[4] = 0.2; G.tick(1 / 60); }
+      G.input.tap[4] = 0;
+      return { heat: P.gauge.heat, ready: G.gaugeReady(), ov: !!P.overload };
+    });
+    assert(!u2.ov && u2.heat > 99 && u2.ready, '超载强化：武器技放完热度回满：' + JSON.stringify(u2));
+    return '机炮 ' + r.gat.n0 + ' → ' + r.gat.n1 + ' 发 / 1.5 秒；旁边的 ' + r.gat.s0 + ' → ' + r.gat.s1 + '；齐射 ' + r.revR.n + ' 发';
+  });
+
+  await step('枪械超载·演出三档和画面：关 / 完整 / 简短 / 关 各打一遍同一场（固定随机数），5 秒后的局面和取随机数次数逐位一样；双持的第二把左轮只在超载里显示；结束后轮廓光、镜头、HUD 复原', async () => {
+    await loadRaw(12, null, 'forge');
+    for (const gun of ['gatling', 'flamer', 'revolver']) {
+      const out = [];
+      for (const mode of ['off', 'full', 'short', 'off']) {
+        out.push(await ev(([mode, gun]) => {
+          const P = G.player, S = G.state, W = G.world;
+          U.arena(mode);
+          G.clearEnemies();
+          T.tp(P.x, P.z);
+          P.face = 0;
+          P.life = P.maxLife;
+          P.mana = P.maxMana;
+          U.wpn(gun);
+          if (G.resetRanged) G.resetRanged();
+          P.gauge.heat = 0;
+          U.run(0.5);
+          const rim0 = P.ent.uRim.value.toArray().map((v) => v.toFixed(4)).join();
+          const base = Math.random;
+          let seed = 12345, calls = 0;
+          Math.random = function () { calls++; seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; return seed / 4294967296; };
+          try {
+            const es = [U.mob('brute', 0.4, 4, { elite: true, awake: true }), U.mob('husk', -2, 4.5, { awake: true }), U.mob('husk', 2.2, 5, { awake: true })];
+            for (const e of es) { e.hp = e.maxHp = e.maxHp * 60; e.speed = e.speedBase = 2; }
+            G.save.ult = 100;
+            T.aim(P.x, P.z + 5);
+            G.input.mouse.b[2] = true;
+            G.press('KeyV');
+            const t0 = S.time;
+            let n = 0, cut = 0, dual = false, rDone = false;
+            while (S.time - t0 < 5 && n++ < 1200) {
+              T.aim(P.x, P.z + 5);
+              if (S.time - t0 > 2 && !rDone) { G.input.tap[4] = 0.2; rDone = !P.overload; }
+              G.tick(1 / 60);
+              if (n % 6 === 0) W.update(1 / 60);
+              if (G.cutin.on()) cut = Math.max(cut, G.cutin.time());
+              dual = dual || !!P.ent.dual;
+            }
+            G.input.mouse.b[2] = false;
+            const f = (v) => (typeof v === 'number' ? (Number.isFinite(v) ? v.toFixed(4) : String(v)) : v === undefined || v === null ? '-' : String(v));
+            const parts = ['P:' + [P.x, P.z, P.face, P.life, P.gauge.heat, P.gun.ammo, G.save.ult].map(f).join(',')];
+            for (const e of S.enemies) parts.push('E:' + e.type + ':' + [e.x, e.z, e.hp, e.dead ? 1 : 0, e.state, e.poise].map(f).join(','));
+            const str = parts.join('|') + '|R:' + calls;
+            let h = 2166136261;
+            for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619);
+            W.update(1 / 60);
+            return { mode, hash: (h >>> 0).toString(16), calls, cut: +cut.toFixed(2), dual, dualEnd: !!P.ent.dual, rDone, rim: P.ent.uRim.value.toArray().map((v) => v.toFixed(4)).join() === rim0, html: document.documentElement.classList.contains('cutin-on') };
+          } finally {
+            Math.random = base;
+            G.input.mouse.b[2] = false;
+          }
+        }, [mode, gun]));
+      }
+      assert(out.every((o) => o.hash === out[0].hash), gun + '：三档的局面应逐位一样：' + JSON.stringify(out));
+      assert(out.every((o) => o.rDone && o.rim && !o.html && o.dual === (gun === 'revolver') && !o.dualEnd) && out[1].cut > 1.5 && out[2].cut < 0.5 && out[0].cut === 0, gun + '：武器技结束超载、双持只有左轮、画面复原：' + JSON.stringify(out));
+    }
+  });
+
   await step('索命印：朝准星附近的敌人射出，留下印 12 秒，打它的伤害 ×1.20；同一时间只有 1 个（再放换目标）；它死了印跳给 8 米内最近的；连索：增伤 ×1.14、跳走时原地炸开；定命：增伤 ×1.30、不跳；只有双匕和猎弓能用', async () => {
     await loadRaw(14, null, 'hunt'); // 刻式要 13 级以上
     const r = await ev(() => {
