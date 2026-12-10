@@ -169,6 +169,7 @@ def _blend(d, band):
 def _rule_hit(rules, p, a):
     """spec.regions.rules（可选，按顺序，第一条命中的算）：按位置（游戏坐标，米）圈出的布片，换一套固定的分区权重。
     每条 {name, box: [x0, x1, y0, y1, z0, z1]（x 按 |x| 量，左右对称）, arm: 手臂分量里的点也算（缺省只看手臂以外的）,
+    side: 'l' / 'r'（可选：只在这一侧）, cross: 米（可选：_S 的权重在中线两侧这么宽的一条里左右渐变，整片的围裙不在 x = 0 处裂开）,
     coat: true（按后摆的办法：区域 coat_<侧>、同侧 thigh 和 pelvis 按 coat_band 渐变；减面时在 x = 0 切开）, w: {骨骼: 权重},
     grad: {axis: 'x'（|x|）/ 'y' / 'z', at: [v0, v1], a: {骨骼: 权重}（v0 处）, b: {…}（v1 处）}, kind: force（缺省）/ region}。
     骨骼名里的 S 换成这一侧（l / r）。没写 rules 时和原来逐字节一样"""
@@ -177,6 +178,8 @@ def _rule_hit(rules, p, a):
         if (a != 0) and not r.get('arm'):
             continue
         b = r['box']
+        if r.get('side') and (p[0] > 0) != (r['side'] == 'l'):
+            continue
         if b[0] <= ax <= b[1] and b[2] <= p[1] <= b[3] and b[4] <= p[2] <= b[5]:
             return r
     return None
@@ -185,6 +188,15 @@ def _rule_hit(rules, p, a):
 def _rule_weights(r, p, S, o):
     s = 'l' if p[0] > 0 else 'r'
     sub = lambda d: {k.replace('_S', '_' + s): v for k, v in d.items()}
+    if r.get('cross'):
+        c = float(_blend(p[0], r['cross']))  # 左侧的占比
+
+        def sub(d):
+            out = {}
+            for k, v in d.items():
+                for kk, vv in (((k.replace('_S', '_l'), v * c), (k.replace('_S', '_r'), v * (1 - c))) if '_S' in k else ((k, v),)):
+                    out[kk] = out.get(kk, 0.0) + vv
+            return out
     if r.get('coat'):
         c = float(_blend(S['thigh_' + s][1] - p[1], o.get('coat_band', 0.12)))
         return 'coat_' + s, {'thigh_' + s: c, 'pelvis': 1 - c}, 'force'
@@ -417,6 +429,65 @@ def quant4(w):
     d = 255 - sum(v for _, v in q)
     q[0] = (q[0][0], q[0][1] + d)
     return q
+
+
+def smooth_weights(Fd, VF, VR, o, VW):
+    """spec.weights.smooth（可选）：{iters, mix, skip: [区域名或前缀*…]}：减面后的网格上，相邻顶点的权重往一起靠几遍（每遍和邻点的平均按 mix 混）。
+    自动蒙皮和区域渐变拼在一起的地方（腋下、腰线）相邻两点可能各归各的骨骼，胳膊一抬短边就被拉长好几倍。skip 里的区域（头、腰间的锤子）自己不动"""
+    n = len(VF)
+    nb = [set() for _ in range(n)]
+    for t in Fd:
+        for a, b in ((0, 1), (1, 2), (2, 0)):
+            nb[int(t[a])].add(int(t[b]))
+            nb[int(t[b])].add(int(t[a]))
+    fixed = [_rmatch(VR[i], o.get('skip', [])) for i in range(n)]
+    W = []
+    for w in VF:
+        s_ = sum(w.values()) or 1.0
+        W.append({k: w[k] / s_ for k in sorted(w)})
+    m = o.get('mix', 0.5)
+    for _ in range(int(o.get('iters', 3))):
+        N = []
+        for i in range(n):
+            if fixed[i] or not nb[i]:
+                N.append(W[i])
+                continue
+            q = {k: v * (1 - m) for k, v in W[i].items()}
+            for j in sorted(nb[i]):
+                for k, v in W[j].items():
+                    q[k] = q.get(k, 0.0) + v * m / len(nb[i])
+            N.append({k: q[k] for k in sorted(q) if q[k] > 1e-4})
+        W = N
+    return [VW[i] if fixed[i] else quant4(W[i]) for i in range(n)]
+
+
+def drop_inner(W, F, spec, log):
+    """spec.inner（可选）：{y: [y0, y1], x: 半宽, not: [[x0, x1, y0, y1, z0, z1], …]}（修形以后的米）：这一段高度里被外面一层完全罩住的面减面前去掉
+    （围裙里面的大腿、围裙的里衬）。低档的围裙只有几块大三角形，里面的腿离它两三厘米，一动就从布里穿出来；去掉以后开口由减面那一步补上。
+    判断：从面重心沿水平方向背离身子中线打一条射线，还能打到别的面就是里面的。not：外面挂着的件（腰间的锤子）不算遮挡，自己也不去掉"""
+    o = spec.get('inner')
+    if not o:
+        return F
+    c = W[F].mean(axis=1)
+
+    def inb(b):
+        return (c[:, 0] >= b[0]) & (c[:, 0] <= b[1]) & (c[:, 1] >= b[2]) & (c[:, 1] <= b[3]) & (c[:, 2] >= b[4]) & (c[:, 2] <= b[5])
+
+    hang = np.zeros(len(F), dtype=bool)
+    for b in o.get('not', []):
+        hang |= inb(b)
+    cand = (c[:, 1] > o['y'][0]) & (c[:, 1] < o['y'][1]) & (np.abs(c[:, 0]) < o['x']) & ~hang
+    tree = BVHTree.FromPolygons([tuple(p) for p in W.tolist()], [tuple(t) for t in F[~hang].tolist()], all_triangles=True)
+    cz = 0.5 * (c[cand, 2].min() + c[cand, 2].max())
+    keep = np.ones(len(F), dtype=bool)
+    for i in np.where(cand)[0]:
+        d = np.array([c[i, 0], 0.0, c[i, 2] - cz])
+        d /= np.linalg.norm(d) + 1e-9
+        hit = tree.ray_cast(Vector(c[i] + d * 0.004), Vector(d))
+        if hit[0] is not None:
+            keep[i] = False
+    log['inner'] = dict(candidates=int(cand.sum()), dropped=int((~keep).sum()))
+    return F[keep]
 
 
 # ---------------------------------------------------------------- decimate
@@ -798,6 +869,33 @@ def glow_faces(Vd, Fd, cc, FR, spec, log, key, smp=None):
     return mask
 
 
+# ---------------------------------------------------------------- bars（parts[].bars）
+def bar_mesh(b, shift):
+    """一根脚本化的方棱柱折杆：{pts: [[x, y, z], …]（件自己的源坐标）, r: [每个点的半宽], rz: 前后的半厚（缺省同 r）, col: sRGB}。杆在 xy 平面里弯，两头封口。返回 (V, F, col)"""
+    P = np.array(b['pts'], dtype=np.float64)
+    n = len(P)
+    V, F = [], []
+    for i in range(n):
+        d = P[min(n - 1, i + 1)] - P[max(0, i - 1)]
+        s = np.array([d[1], -d[0], 0.0])
+        s /= np.linalg.norm(s) + 1e-12
+        r = b['r'][i] if isinstance(b['r'], list) else b['r']
+        rz = b.get('rz', r)
+        for a, c in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+            V.append(P[i] + s * a * r + np.array([0.0, 0.0, c * rz]) + shift[0])
+    for i in range(n - 1):
+        for k in range(4):
+            a, c = i * 4 + k, i * 4 + (k + 1) % 4
+            F += [[a, c, c + 4], [a, c + 4, a + 4]]
+    e = (n - 1) * 4
+    F += [[0, 2, 1], [0, 3, 2], [e, e + 1, e + 2], [e, e + 2, e + 3]]
+    V, F = np.array(V), np.array(F, dtype=np.int64)
+    # 朝外：有符号体积为正
+    if np.einsum('ij,ij->i', V[F[:, 0]], np.cross(V[F[:, 1]], V[F[:, 2]])).sum() < 0:
+        F = F[:, ::-1].copy()
+    return V, F, b['col']
+
+
 # ---------------------------------------------------------------- coat split / fist
 def coat_split(Vd, Fd, Wsrc, WF, bvh, regs, spec, log, key):
     """后摆在 x = 0 切开（只切后摆的面）：跨过 x = 0 的后摆三角形按平面切开，缝上的边拆开，两半各跟各的腿。
@@ -969,7 +1067,7 @@ def face_fix(Vd, Fd, cc, VW, spec, log, key):
 def build_lod(key, target, Wsrc, WF, f, regs, bands, kinds, auto_src, mode, smp, spec, out, name, log, pgeo=()):
     # 刚性件各自的三角形预算：parts[i].tris = {hi, lo}；身子拿剩下的
     ptg = [int(p_['tris'][key]) for p_, _, _ in pgeo]
-    Vd, Fd = decimate(Wsrc, WF, target - sum(ptg), log, key, fill=bool(pgeo))
+    Vd, Fd = decimate(Wsrc, drop_inner(Wsrc, WF, spec, log), target - sum(ptg), log, key, fill=bool(pgeo))
     bvh0 = BVHTree.FromPolygons([tuple(p) for p in Wsrc.tolist()], [tuple(t) for t in WF.tolist()], all_triangles=True)
     Vd, Fd, vside = coat_split(Vd, Fd, Wsrc, WF, bvh0, regs, spec, log, key)
     # 减面后的每个顶点：源网格上最近点所在三角形，区域取重心最大的那个角，权重按重心插值（区域渐变 / 自动蒙皮各插各的）
@@ -980,6 +1078,8 @@ def build_lod(key, target, Wsrc, WF, f, regs, bands, kinds, auto_src, mode, smp,
     st = dict(band=0, force=0, mismatch=0, kept=0)
     VW = []
     VR = []
+    VF = []  # 量化前的权重（weights.smooth 用）
+    SM = spec.get('weights', {}).get('smooth')
     RE = spec.get('weights', {}).get('reassign')
     if RE:
         # 单位化坐标（hf.unit_frame）：焊接后的源网格是源 GLB 等比缩放、平移过来的，按它的包围盒算和按源 GLB 算是同一套
@@ -1026,7 +1126,8 @@ def build_lod(key, target, Wsrc, WF, f, regs, bands, kinds, auto_src, mode, smp,
             sd = 'l' if vside[vi] > 0 else 'r'
             reg = 'coat_' + sd
             c = float(_blend(f['src']['thigh_' + sd][1] - p[1], spec.get('regions', {}).get('coat_band', 0.12)))
-            VW.append(quant4({'thigh_' + sd: c, 'pelvis': 1 - c}))
+            VF.append({'thigh_' + sd: c, 'pelvis': 1 - c})
+            VW.append(quant4(VF[-1]))
             st['force'] += 1
         else:
             w = combine(reg, band, kind, auto, mode, st)
@@ -1035,13 +1136,22 @@ def build_lod(key, target, Wsrc, WF, f, regs, bands, kinds, auto_src, mode, smp,
                 if mv > 0:
                     rst['verts'] += 1
                     rst['weight'] += mv
+            VF.append(w)
             VW.append(quant4(w))
         VR.append(reg)
+    if SM:
+        VW = smooth_weights(Fd, VF, VR, SM, VW)
     log.setdefault('weights', {})[key] = st
     if RE:
         log.setdefault('reassign', {})[key] = dict(verts=rst['verts'], weight=round(rst['weight'], 3))
+    barcol = []  # [(起始面, 结束面, sRGB)]
     for (p_, Gp, Fp), tg in zip(pgeo, ptg):
-        Vp, Fq = decimate(Gp, Fp, tg, log, key + '_' + p_['name'], p_.get('remesh'), fill=True)
+        tb_ = sum(len(Fb) for _, Fb, _ in p_.get('_bars', []))  # 补的棱柱算进这件的预算
+        Vp, Fq = decimate(Gp, Fp, tg - tb_, log, key + '_' + p_['name'], p_.get('remesh'), fill=True)
+        for Vb, Fb, col in p_.get('_bars', []):
+            barcol.append((len(Fd) + len(Fq), len(Fd) + len(Fq) + len(Fb), col))
+            Fq = np.vstack([Fq, Fb + len(Vp)])
+            Vp = np.vstack([Vp, Vb])
         base = len(Vd)
         Vd = np.vstack([Vd, Vp])
         Fd = np.vstack([Fd, Fq + base])
@@ -1054,6 +1164,9 @@ def build_lod(key, target, Wsrc, WF, f, regs, bands, kinds, auto_src, mode, smp,
     if spec.get('colour', {}).get('paint'):
         cc = paint_out(Vd, Fd, cc, Wsrc, spec['colour']['paint'], log, key)
     gmask = glow_faces(Vd, Fd, cc, FR, spec, log, key, smp)
+    for a_, b_, col in barcol:
+        cc[a_:b_] = s2l(np.array(col, dtype=np.float64) / 255)
+        gmask[a_:b_] = False
     # 刚性件的摆放修正（parts[i].turn：{pivot: 骨骼名或 [x, y, z] 米, rx, ry（度）, scale}）：颜色按原位置取好以后再挪，
     # 背篓往后仰、缩一点，兜帽在游戏镜头里才露得出来
     for p_, _, _ in pgeo:
@@ -1069,6 +1182,19 @@ def build_lod(key, target, Wsrc, WF, f, regs, bands, kinds, auto_src, mode, smp,
         Vd = Vd.copy()
         Vd[sel] = (Vd[sel] - pv) @ R.T * t.get('scale', 1.0) + pv + np.array([0.0, t.get('dy', 0.0), t.get('dz', 0.0)])
         log.setdefault('turn', {})[key + '_' + p_['name']] = dict(verts=int(sel.sum()), **t)
+    # parts[].glow_flat（可选，[k, at, xz]）：这件的发光面压扁到原来高度的 k 倍，压到最低点和最高点之间 at（0–1）的地方，水平方向以中心放大 xz 倍（铺满炭盆）。炭堆的小尖在游戏镜头下只有一两个像素，会被描成几个黑点
+    for p_, _, _ in pgeo:
+        if p_.get('glow_flat') is None or not gmask.any():
+            continue
+        vs = np.unique(Fd[gmask])
+        vs = vs[np.array([VR[v] == 'part_' + p_['name'] for v in vs])]
+        Vd = Vd.copy()
+        k_, at_, xz_ = p_['glow_flat']
+        y0 = Vd[vs, 1].min() + (Vd[vs, 1].max() - Vd[vs, 1].min()) * at_
+        Vd[vs, 1] = y0 + (Vd[vs, 1] - y0) * k_
+        mid = 0.5 * (Vd[vs].min(axis=0) + Vd[vs].max(axis=0))
+        Vd[np.ix_(vs, [0, 2])] = mid[[0, 2]] + (Vd[np.ix_(vs, [0, 2])] - mid[[0, 2]]) * xz_
+        log.setdefault('glow_flat', {})[key + '_' + p_['name']] = int(len(vs))
     face_geo = face_fix(Vd, Fd, cc, VW, spec, log, key)
     # 保边低通（spec.colour.smooth，可选）：在 face_fix 之后（暗条按原色找，眼睛位置不变），发光面不动
     cc = colour_smooth(Fd, cc, FR, spec, log, key, gmask)
@@ -1187,13 +1313,35 @@ def run(o):
     d['V'] = V2
     if shape_log:
         log['shape'] = shape_log
+    # fit_shaped（可选）：修形以后的对骨架覆盖值。spec.fit 里按位置给的值（elbow / hip_y / pivots……）是在原网格上量的，拉腿、缩头以后要换成修形后的位置
+    if spec.get('fit_shaped'):
+        spec_in = dict(spec)  # 来源记录里写原样的 spec
+        spec['fit'] = dict(spec.get('fit', {}), **spec['fit_shaped'])
     name = spec.get('prefix', 'hero') + '_' + spec['name']
     rig = spec.get('rig', 'hero')
     # 刚性件（spec.parts：背篓、盾牌……）：从身子上切下来，单独减面、整件绑一根骨骼；对骨架、权重、UniRig 都只用身子。
     # 取色仍在整个源网格上取（full）
     full = d
     parts = []
-    bodym, pm = hf.split_parts(d['V'], d['F'], spec)
+    # parts[].glb（可选）：这件在源目录里有自己的 GLB（和身子同一坐标系、同一张贴图、同一套 UV，npc-smith-01 的背架），不用从身子上切。
+    # 修形时整件只平移（按身子上 shift_y 那一高度的位移，单位化高度，缺省 0.72 = 胸口），不跟着拉伸；取色的源网格把它接在后面
+    # drop：[[x0, x1, y0, y1, z0, z1], …]（这个 GLB 自己的坐标）重心落在里面的面不要；bars：减面后补上的脚本化棱柱（见 bar_mesh），换掉读不出来的细件
+    ext = []
+    bars, bars_shift = {}, {}
+    for p_ in [q for q in spec.get('parts', []) if 'glb' in q]:
+        gp_ = os.path.join(os.path.dirname(src), p_['glb'])
+        e = load(gp_)
+        if e['kind'] != 'tex' or full['kind'] != 'tex' or not np.array_equal(e['img'], full['img']):
+            raise RuntimeError('parts.%s：%s 的贴图和身子的不是同一张' % (p_['name'], p_['glb']))
+        ref = np.array([[0.0, V0[:, 1].min() + p_.get('shift_y', 0.72) * (V0[:, 1].max() - V0[:, 1].min()), 0.0]])
+        sh_ = shape_fn(ref) - ref
+        Ve = e['V'] + sh_
+        ext.append((p_, Ve, e['F'], e['UV']))
+        bars_shift[p_['name']] = sh_
+        if p_.get('bars'):
+            bars[p_['name']] = [bar_mesh(b, sh_) for b in p_['bars']]
+        log.setdefault('part_files', {})[p_['name']] = dict(file=p_['glb'], sha256=sha256(gp_), source_tris=int(len(e['F'])))
+    bodym, pm = hf.split_parts(d['V'], d['F'], dict(spec, parts=[q for q in spec.get('parts', []) if 'glb' not in q]))
     if pm:
         used = np.unique(d['F'][bodym])
         remap = -np.ones(len(d['V']), dtype=np.int64)
@@ -1212,6 +1360,17 @@ def run(o):
             parts.append((p_, full['V'][pu], pr_[full['F'][m]]))
         log['parts'] = {p_['name']: dict(bone=p_['bone'], source_tris=int(m.sum())) for p_, m in pm}
         log['parts_body_tris'] = int(bodym.sum())
+    if ext:
+        full = dict(full)
+        for p_, Ve, Fe, UVe in ext:
+            full['F'] = np.vstack([full['F'], Fe + len(full['V'])])
+            full['V'] = np.vstack([full['V'], Ve])
+            full['UV'] = np.concatenate([full['UV'], UVe])
+            Cb = (Ve[Fe].mean(axis=1) - bars_shift[p_['name']])
+            keep = np.ones(len(Fe), dtype=bool)
+            for b in p_.get('drop', []):
+                keep &= ~((Cb[:, 0] >= b[0]) & (Cb[:, 0] <= b[1]) & (Cb[:, 1] >= b[2]) & (Cb[:, 1] <= b[3]) & (Cb[:, 2] >= b[4]) & (Cb[:, 2] <= b[5]))
+            parts.append((p_, Ve, Fe[keep]))
     f = hf.fit(d['V'], d['F'], spec)
     with open(os.path.join(out, spec['name'] + '-skeleton.txt'), 'w') as fh:
         fh.write(hf.skeleton_txt(f, spec['name'], rig=rig))
@@ -1230,6 +1389,8 @@ def run(o):
         bad = p_['bone'] not in RBN
         if bad:
             raise RuntimeError('parts.%s：骨骼 %s 不在这套骨架里' % (p_['name'], p_['bone']))
+        if p_['name'] in bars:
+            p_ = dict(p_, _bars=[(Vb * f['scale'] + f['offset'], Fb, col) for Vb, Fb, col in bars[p_['name']]])
         pgeo.append((p_, Vp * f['scale'] + f['offset'], Fp))
     mode = o.get('mode') or spec.get('weights', {}).get('mode', 'band')
     auto_src = None
@@ -1246,7 +1407,7 @@ def run(o):
     for key, tgt in (('hi', tr.get('hi', 10000)), ('lo', tr.get('lo', 7600))):
         paths.append(build_lod(key, tgt, Wsrc, WF, f, regs, bands, kinds, auto_src, mode, smp, spec, out, name, log, pgeo))
         print('AI_HERO_LOD', key, log['decimate'][key], flush=True)
-    write_provenance(out, spec, src, mode, log, auto_src is not None and (o.get('weights') or spec.get('weights', {}).get('glb')))
+    write_provenance(out, spec_in if spec.get('fit_shaped') else spec, src, mode, log, auto_src is not None and (o.get('weights') or spec.get('weights', {}).get('glb')))
     if o.get('ship'):
         # 上线的那一份：高 / 低两档复制成 <ship>/hero.glb、hero_lo.glb（tools/asset-sources.json 的 chars 包打成 aihero_hi / aihero_lo），来源记录一起放
         import shutil
@@ -1293,6 +1454,8 @@ def write_provenance(out, spec, src, mode, log, wsrc):
         'source': dict(name=spec.get('source', {}).get('name'), file='models/%s/%s' % (spec.get('source', {}).get('name'), spec.get('source', {}).get('file', 'model.glb')),
                        sha256=log['source_sha256'], committed=False,
                        concept_image=dict(file='models/%s/concept.png' % spec.get('source', {}).get('name'), sha256=sha256(cpath) if os.path.exists(cpath) else None, committed=False, use='没有用（只用源 GLB 的反照率）')),
+        # parts[].glb：单独一个文件的刚性件，只记 sha256，不进仓库
+        **({'part_files': [dict(file='models/%s/%s' % (spec['source']['name'], v['file']), part=k, sha256=v['sha256'], committed=False) for k, v in sorted(log['part_files'].items())]} if log.get('part_files') else {}),
         # glow.mask：ai3d 随模型给的发光遮罩（同 UV 的灰度图），只记 sha256，不进仓库
         **({'glow_masks': [dict(file='models/%s/%s' % (spec['source']['name'], r['mask']), sha256=sha256(os.path.join(os.path.dirname(src), r['mask'])), committed=False,
                                 use='发光面：面上采样点在遮罩里的平均值 ≥ %s' % r.get('thr', 0.5)) for r in (spec.get('glow') or []) if 'mask' in r]} if any('mask' in r for r in (spec.get('glow') or [])) else {}),

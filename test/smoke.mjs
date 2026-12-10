@@ -23318,6 +23318,87 @@ async function mainBody() {
     return '高 / 低 ' + i.hi.tris + ' / ' + i.lo.tris + ' 面；借外观 ' + H0.model + ' → ' + H1.model + '；灯笼高 ' + r.lamp.y + ' m';
   });
 
+  // smith-model：铁匠 NPC 的 AI 外观（npc-smith-01，art/ai/npc/smith01.json）。只有 W.smithMake 会建他；模型在 mob-smith 包，第一次要用才加载
+  await step('铁匠的 AI 外观（smith-model）：W.smithMake 摆一个站着的铁匠；mob-smith 包按需加载（不在启动包里、不算新怪），两档面数在预算内、骨骼和游魂一样；包没到先借游魂外观加兜帽，到了原地换；背架整件刚性跟着上胸，炭盆里的炭发光、火光贴片跟着它；名牌、提示高度、打招呼、收掉都对，不取 Math.random', async () => {
+    await encKit();
+    const r = await ev(async () => {
+      const W = G.world, A = G.assets, P = G.player, out = {};
+      const charsModels = Object.keys(((window.CA_ASSETS || {}).chars || {}).models || {});
+      out.pack = { known: A.known('mob-smith'), inChars: charsModels.some((k) => /^aismith_/.test(k)), mobKind: W.mobKinds().indexOf('smith') >= 0 };
+      await W.mobNeed(['smith']);
+      out.info = W.mobModelInfo('smith');
+      out.huskBones = (W.mobModelInfo('husk').hi || {}).bones;
+      const mr = Math.random;
+      let draws = 0;
+      Math.random = () => (draws++, mr());
+      let H = null;
+      try {
+        W.mobHold('smith', true);
+        H = W.smithMake({ x: P.x + 3, z: P.z - 1, face: 0.6 });
+        out.draws = draws; // 建的时候不取模拟的随机数（后面 EK.step 会跑整个区域，不算）
+        EK.step(0.2);
+        const e = H.ent;
+        const look = () => ({ model: e.rig.cModel, h: +(e.rig.height * e.k).toFixed(2), headY: +H.headY.toFixed(2), ai: H.ai, hood: !!(H.hood && H.hood.parent === e.body), ember: H.ember.visible, pool: H.pool.visible });
+        out.held = look();
+        W.mobHold('smith', false);
+        await W.mobNeed(['smith']);
+        EK.step(0.1);
+        out.swapped = look();
+        out.rq = W.rigQual('smith');
+        out.face = +e.group.rotation.y.toFixed(2);
+        out.enemies = G.state.enemies.some((q) => q.ent === e);
+        // 背架：绑在它那根关节上的顶点只有一根骨骼、权重 1（不拉伸）；发光层（炭）也整块跟着同一根
+        const rig = e.rig, g = rig.geoBody.attributes, S = g.aSkin.array, Wt = g.aSkinW.array, sp = rig.sockets.lamp;
+        let rigid = 0, soft = 0;
+        for (let i = 0; i < g.position.count; i++) {
+          // 横梁两头（离身子中线 0.5 m 以外、肩膀以上）只有背架
+          if (Math.abs(g.position.getX(i)) < 0.5 || g.position.getY(i) < 1.75) continue;
+          if (Math.round(S[i * 4]) === sp.j && Wt[i * 4] > 0.999) rigid++;
+          else soft++;
+        }
+        const gl = rig.geoGlow && rig.geoGlow.attributes;
+        let gOff = 0;
+        if (gl) for (let i = 0; i < gl.position.count; i++) if (Math.round(gl.aSkin.array[i * 4]) !== sp.j || gl.aSkinW.array[i * 4] < 0.999) gOff++;
+        out.frame = { joint: Object.keys(rig.JI).find((k) => rig.JI[k] === sp.j), rigid, soft, glow: gl ? gl.position.count : 0, gOff };
+        const s = W.entSocket(e, 'lamp');
+        out.ember = { d: +H.ember.position.distanceTo(new THREE.Vector3(s.x, s.y, s.z)).toFixed(3), y: +s.y.toFixed(2) };
+        // 打招呼：右手抬起来，放完回到站姿
+        const i0 = rig.JI.faR * 12, hy = () => e.mdl[i0 + 7];
+        const y0 = hy();
+        out.greet = W.smithGreet(H);
+        let up = 0;
+        for (let i = 0; i < 24; i++) (EK.step(1 / 20), (up = Math.max(up, Math.abs(hy() - y0))));
+        out.up = +up.toFixed(3);
+        EK.step(1.2);
+        out.back = e.clip === null;
+        out.nan = Array.from(e.out).some((v) => !Number.isFinite(v));
+        W.render();
+        out.tag = H.tagAt;
+        out.name = H.name;
+        out.n = W.smiths().length;
+        W.smithRemove(H);
+        out.gone = W.smiths().length === 0 && !H.ent.group.parent && !H.ember.parent && !H.pool.parent;
+      } finally {
+        Math.random = mr;
+        W.mobHold('smith', false);
+        W.smithClear();
+        EK.done();
+      }
+      return out;
+    });
+    const i = r.info, H0 = r.held, H1 = r.swapped;
+    assert(r.pack.known && !r.pack.inChars && !r.pack.mobKind, 'mob-smith 包应当登记了、不在 chars 包里、也不算新怪：' + JSON.stringify(r.pack));
+    assert(i.hi && i.lo && i.hi.tris <= 3000 && i.lo.tris <= 2000 && i.lo.tris < i.hi.tris && i.hi.bones.join() === i.lo.bones.join(), '两档模型的面数 / 骨骼不对：' + JSON.stringify([i.hi && i.hi.tris, i.lo && i.lo.tris]));
+    assert(r.huskBones && i.hi.bones.slice().sort().join() === r.huskBones.slice().sort().join(), '骨骼集合应和游魂一样');
+    assert(/^aihusk_/.test(H0.model) && H0.hood && !H0.ai && !H0.ember && !H0.pool, '包没到时应借游魂外观、罩兜帽、没有炭火：' + JSON.stringify(H0));
+    assert(H1.model === 'aismith' + (r.rq === 'low' ? '_lo' : '_hi') && H1.ai && !H1.hood && H1.ember && H1.pool && H1.h === 2.4 && H1.headY === 2.55, '包到了应原地换成新模型、收掉兜帽、身高 2.4 m、亮起炭火：' + JSON.stringify(H1) + ' rq ' + r.rq);
+    assert(r.frame.rigid > 20 && r.frame.soft === 0 && r.frame.glow > 0 && r.frame.gOff === 0, '背架和炭应整件刚性跟着一根关节：' + JSON.stringify(r.frame));
+    assert(r.ember.d < 0.05 && r.ember.y > 1.7 && r.ember.y < 2.4, '火光贴片应在炭盆上：' + JSON.stringify(r.ember));
+    assert(r.greet && r.up > 0.1 && r.back && !r.nan, '打招呼的手势不对：' + JSON.stringify([r.greet, r.up, r.back, r.nan]));
+    assert(r.face === 0.6 && !r.enemies && r.n === 1 && r.gone && r.draws === 0 && r.name === '铁匠' && r.tag, '朝向 / 名牌 / 收掉 / 随机数不对：' + JSON.stringify([r.face, r.enemies, r.n, r.gone, r.draws, r.name, r.tag]));
+    return '高 / 低 ' + i.hi.tris + ' / ' + i.lo.tris + ' 面；借外观 ' + H0.model + ' → ' + H1.model + '；炭盆高 ' + r.ember.y + ' m，抬手 ' + r.up + ' m';
+  });
+
   // trader-v2：走近能用 F 互动的异兆（拾烬客、缚匣、烬核），它头上浮一张「[F] 交易 / 崩开锁链 / 开始落烬」的小签。
   // 只在 F 真会做这件事时亮（G.fTarget 指着它）；进 3.1 m 亮、出 3.5 m（F 的距离）才灭；面板开着、倒下时不亮
   await step('互动提示（trader-v2）：走近拾烬客 / 缚匣 / 烬核时头上浮「F 交易 / 崩开锁链 / 开始落烬」；进 3.1 m 亮、出 3.5 m 灭（边上不闪）；F 先捡掉落时不亮；面板开着、倒下时不亮', async () => {

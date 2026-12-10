@@ -416,6 +416,7 @@
     "祈坛：碰一下拿一段增益": "Shrine: touch it for a timed boon",
     "异兆：紫色六边形，里面是这件事的样子": "Omen: a violet hexagon showing what it is",
     "灰色六边形：还没走近的异兆": "Grey hexagon: an Omen you haven’t reached",
+    "铁匠": "Blacksmith",
     "主线：金圈；目标在框外时，框边有金色三角指过去": "Main Path: a gold ring; when the goal is off-frame, a gold triangle on the edge points to it",
   },
 });
