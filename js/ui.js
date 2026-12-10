@@ -7489,6 +7489,9 @@
     view: null, // 菜单里打开的子页：settings / help / credits / chars
     del: null, // 角色页里正在删的栏位 { k, step: 1 | 2 }（确认两次）
     delSelf: 0, // 暂停菜单的设置里删当前角色：0 没在删 / 1 第一次确认 / 2 第二次确认
+    stAsk: false, // 设置里清空战斗数据：行里正在问确认（play-stats）
+    stMsg: '', // 战斗数据那一行刚做完的事（已复制……），换页就清
+    stTxt: '', // 剪贴板不让写时，把文字摆出来自己复制
     offAsk: false, // 设置里第一次打开「自动分解其他职业武器」：行里正在问确认（T36）
     devInfo: false, // 设置里的「设备信息」点开了没有（rot-safe）
     hidden: [], // 标题画面期间藏起来的敌人 / 召唤物模型
@@ -7898,6 +7901,23 @@
     const note = p === 'auto' ? G.TF('自动：按屏幕高度放大，现在 {n}%', { n: now }) : now !== p ? G.TF('窗口放不下，现在按 {n}% 显示', { n: now }) : G.T('HUD、面板、浮窗的文字和按钮一起放大');
     return setRow(G.T('界面缩放'), note, setSeg(SET_UIK, String(p), 'uiscale', 'v')).replace('<div class="m-row">', '<div class="m-row uik">');
   }
+  // 设置 → 战斗数据（play-stats，js/stats.js）：只存在这台设备上。导出 = 所有角色的一段文字（复制）或 .json 文件（下载）
+  function setStatsRow() {
+    const n = G.pstats.count(), has = n.f + n.a > 0;
+    const note = menu.stMsg || (has ? G.TF('记了 {f} 场首领战、{a} 次进区。只存在本机，导出后可以发给开发者分析平衡', { f: n.f, a: n.a }) : G.T('打过首领、清过地图就有了。只存在本机，导出后可以发给开发者分析平衡'));
+    return (
+      '<div class="m-row pst"><span class="opt-text"><b>' + G.T('导出战斗数据') + '</b><span class="pst-note">' + note + '</span></span>' +
+      (has ? '<span class="m-dacts"><button type="button" tabindex="-1" class="btn primary" data-tact="st-copy">' + G.T('复制') + '</button><button type="button" tabindex="-1" class="btn" data-tact="st-file">' + G.T('下载文件') + '</button></span>' : '') +
+      '</div>' +
+      (menu.stTxt ? '<textarea class="pst-txt" readonly rows="4" data-tact="st-sel" aria-label="' + G.T('导出战斗数据') + '">' + esc(menu.stTxt) + '</textarea>' : '') +
+      (!has
+        ? ''
+        : menu.stAsk
+        ? '<div class="m-row ask pst"><span class="opt-text"><b>' + G.T('清空战斗数据？') + '</b><span>' + G.T('所有角色的记录都会清掉，找不回来。存档不受影响') + '</span></span><span class="m-dacts"><button type="button" tabindex="-1" class="btn danger" data-tact="st-clear-yes">' +
+          G.T('确认清空') + '</button><button type="button" tabindex="-1" class="btn" data-tact="st-clear-no">' + G.T('取消') + '</button></span></div>'
+        : '<div class="m-row pst"><span class="opt-text"><b>' + G.T('清空数据') + '</b><span>' + G.T('从头记，存档不受影响') + '</span></span><button type="button" tabindex="-1" class="btn ghost" data-tact="st-clear">' + G.T('清空') + '</button></div>')
+    );
+  }
   function menuSettings() {
     const S = G.save, o = S.opts, Q = S.quest;
     const q = G.world.quality ? G.world.quality() : o.quality;
@@ -7935,6 +7955,7 @@
       // sfx-synth：声音。滑条拖动时立即生效（onMenuInput），松手才存档
       setGrp(G.T('声音'), setSw(G.T('静音'), G.T('关掉所有声音'), !!o.mute, 'data-tact="opt" data-opt="mute"') + SET_VOL.map((v) => setRow(v[1], v[2], volSlider(v[0]))).join('') +
         setRow(G.T('音乐来源'), o.musicSrc === 'gen' ? G.T('游戏实时生成的音乐') : G.T('做好的乐曲，没加载好时先用实时生成的'), setSeg(SET_MSRC, o.musicSrc === 'gen' ? 'gen' : 'rec', 'musicsrc', 'v'))) +
+      setGrp(G.T('战斗数据'), setStatsRow()) +
       (menu.title ? '' : setGrp(G.T('角色'), setDelRow())) +
       '</div>' +
       (touchOn() ? G.T('<p class="m-note">设置会存进存档；触屏的几项只存在这台设备上。</p>') + setDevRow() : G.T('<p class="m-note">设置会存进存档。</p>'))
@@ -8133,7 +8154,8 @@
     menu.pause = false;
     menu.view = null;
     menu.delSelf = 0;
-    menu.offAsk = false;
+    menu.offAsk = menu.stAsk = false;
+    menu.stMsg = menu.stTxt = '';
     el.pause.classList.remove('on', 'sub');
     document.body.classList.remove('paused');
     el.pView.innerHTML = '';
@@ -8201,6 +8223,66 @@
     labreload() {
       G.persist();
       location.reload();
+    },
+    // 设置 → 战斗数据（play-stats）
+    // 全选摆出来的那段文字（点一下它也会再全选）；iOS 上只读的文本框光 select() 不一定选得上，要再给一次范围
+    'st-sel'() {
+      const a = document.querySelector('.pst-txt');
+      if (!a) return;
+      a.focus({ preventScroll: true });
+      a.select();
+      a.setSelectionRange(0, a.value.length);
+    },
+    'st-copy'() {
+      G.sfx('click');
+      const done = (t, msg, txt) => {
+        if (menu.view !== 'settings') return; // 等压缩的时候已经换页了
+        menu.stMsg = msg;
+        menu.stTxt = txt;
+        renderMenu();
+        if (txt) MENU_ACT['st-sel']();
+      };
+      const p = G.pstats.pack();
+      const ok = (t) => done(t, G.TF('已复制（约 {n} KB）', { n: Math.max(1, Math.round(t.length / 1024)) }), '');
+      const no = (t) => done(t, G.T('浏览器不让复制，请手动复制下面这段文字'), t);
+      // Safari 只认点击当下的写入：把还没压好的文字当 Promise 交给剪贴板；没有 ClipboardItem 的浏览器等压好再写
+      const late = () => p.then((t) => (canCopy() ? navigator.clipboard.writeText(t).then(() => ok(t), () => no(t)) : no(t)));
+      let w = null;
+      try {
+        if (canCopy() && navigator.clipboard.write && window.ClipboardItem) w = navigator.clipboard.write([new ClipboardItem({ 'text/plain': p.then((t) => new Blob([t], { type: 'text/plain' })) })]);
+      } catch (e) {
+        w = null;
+      }
+      return w ? w.then(() => p.then(ok), late) : late();
+    },
+    'st-file'() {
+      G.sfx('click');
+      const t = G.pstats.json(), a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([t], { type: 'application/json' }));
+      a.download = 'cinder-stats-' + new Date().toISOString().slice(0, 10) + '.json';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+      menu.stMsg = G.TF('已下载（约 {n} KB）', { n: Math.max(1, Math.round(t.length / 1024)) });
+      menu.stTxt = '';
+      renderMenu();
+    },
+    'st-clear'() {
+      menu.stAsk = true;
+      G.sfx('click');
+      renderMenu();
+    },
+    'st-clear-no'() {
+      menu.stAsk = false;
+      G.sfx('click');
+      renderMenu();
+    },
+    'st-clear-yes'() {
+      G.pstats.clear();
+      menu.stAsk = false;
+      menu.stMsg = G.T('已清空');
+      menu.stTxt = '';
+      G.sfx('click');
+      renderMenu();
     },
     devinfo() {
       menu.devInfo = !menu.devInfo;
@@ -8381,6 +8463,7 @@
     },
     back() {
       if (menu.offAsk) menu.offAsk = false;
+      else if (menu.stAsk) menu.stAsk = false;
       else if (menu.delSelf) menu.delSelf = 0;
       else if (menu.del) menu.del = null;
       else if (menu.view === 'cls') {
@@ -8408,7 +8491,8 @@
       menu.view = k;
       menu.del = null;
       menu.delSelf = 0;
-      menu.offAsk = false;
+      menu.offAsk = menu.stAsk = false;
+      menu.stMsg = menu.stTxt = '';
       menu.devInfo = false;
       G.sfx('click');
       renderMenu();

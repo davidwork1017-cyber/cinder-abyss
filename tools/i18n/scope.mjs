@@ -6,7 +6,7 @@ export const DONE = {
     'renderMenu', 'MENU_ACT', 'MENU_VIEW', 'menuHelp', 'menuCredits', 'CREDITS', 'menuChars', 'charCard', 'saveLine', 'agoText', 'renderConfirm',
     'delFinalText', 'TABS', 'initHud', 'update', 'updateGauge', 'GAUGE_TXT', 'KEY_LABEL', 'TOUCH_TXT', 'TOUCH_PANEL', 'SLOT_TOUCH', 'altBox',
     'altFold', 'SAVE_BAR', 'levelToast', 'resetBtn', 'btStackRender', 'updateWorldUi', 'onPanelContext', 'helpBtn', 'coachBanner', 'setLangRow',
-    'setPxRows', 'setMapRows', 'labNote', 'saveBar', 'charLabel', 'HELP_KEYS', 'HELP_TOUCH', 'helpKey', 'helpKeyCap',
+    'setPxRows', 'setMapRows', 'setStatsRow', 'labNote', 'saveBar', 'charLabel', 'HELP_KEYS', 'HELP_TOUCH', 'helpKey', 'helpKeyCap',
     'initQuestHud', 'popHtml', 'sheetHtml', 'sheetHead', 'filterBtn', 'touchPanel', 'DEL_ALT', 'plateFor', 'feedOffCls', 'onPickup', 'lvlNote',
     // —— items (train 2) ——
     'verdict', 'VD_HEAD', 'verdictBlock', 'tierRange', 'maxTierFor', 'itemCard', 'lockText', 'weaponBlock', 'itemTip', 'bagCell', 'bulkCap', 'bulkKeep',

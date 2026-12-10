@@ -5581,6 +5581,9 @@ button.m-row:hover .switch { border-color: var(--ember-2); }
 .m-row.ask .opt-text { flex: 1 1 240px; }
 .m-row.ask .opt-text span { color: var(--dim); }
 /* 界面缩放（pc-ui）：六个选项一行太宽，说明占满一行，选项放到下一行靠右 */
+.m-row.pst { flex-wrap: wrap; row-gap: 6px; } /* 战斗数据（play-stats）：说明占满一行，按钮靠右 */
+.m-row.pst .opt-text { flex: 1 1 200px; }
+.pst-txt { display: block; width: 100%; box-sizing: border-box; margin: 6px 0; padding: 6px 8px; font: 11px/15px ui-monospace, Menlo, monospace; color: var(--dim); background: rgba(0, 0, 0, 0.35); border: 1px solid #2a1f17; border-radius: 3px; resize: none; word-break: break-all; user-select: text; -webkit-user-select: text; }
 .m-row.uik { flex-wrap: wrap; row-gap: 6px; }
 .m-row.uik .opt-text { flex: 1 1 100%; }
 .m-row.uik .seg { margin-left: auto; }
