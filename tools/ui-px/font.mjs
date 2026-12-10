@@ -23,6 +23,7 @@ export function raster(ch, H, W, pen) {
       for (let k = 1; k <= n; k++) dot(Math.round(x0 + ((x1 - x0) * k) / n), Math.round(y0 + ((y1 - y0) * k) / n));
     }
   }
+  if (ch === '.' && pen === 1) for (const y of [H - 2, H - 1]) b[y][0] = b[y][1] = 1; // 小数点：细体也要 2 × 2，一个像素的点看不见（74.4 会读成 744）
   return b;
 }
 // 裁掉左右空列（数字保持等宽），返回 { rows, w }
@@ -38,7 +39,7 @@ export const FACES = [{ H: 7, W: 5, pen: 1, gap: 1 }, { H: 8, W: 5, pen: 1, gap:
 const famOf = (f) => 'CinderPx' + f.H + (f.pen > 1 ? 'b' : '');
 
 function ttf(face) {
-  const U = 100, { H, gap } = face, em = H + 4, asc = H + 2, desc = 2;
+  const U = 100, { H, gap } = face, em = H + (face.pen > 1 ? 5 : 4), asc = H + 2, desc = em - asc;
   const list = [['.notdef', { b: [], w: 4 }]];
   const cmap = {};
   for (const ch of Object.keys(G)) {

@@ -39,7 +39,8 @@
   function face(fs) {
     const want = fs * 0.73 * st.kd;
     let best = null;
-    for (const [H, b] of fs >= 15 ? BOLD : THIN) for (let m = 1; m < 8; m++) { const e = Math.abs(H * m - want) + (m > 1 && m !== st.P ? 0.6 : 0); if (!best || e < best.e) best = { H, f: 'CinderPx' + H + b, m, e }; }
+    // 放大 1.25–2 倍（1440p）时小字也用粗体：细体的一笔只有 1 个屏幕像素，太淡
+    for (const [H, b] of fs >= 15 || (st.kd >= 1.25 && st.kd < 2) ? BOLD : THIN) for (let m = 1; m < 8; m++) { const e = Math.abs(H * m - want) + (m > 1 && m !== st.P ? 0.6 : 0); if (!best || e < best.e) best = { em: H + (b ? 5 : 4), f: 'CinderPx' + H + b, m, e }; }
     return best;
   }
   function metrics() {
@@ -51,7 +52,7 @@
     s.setProperty('--bw', (art ? p : d1) + 0.004 + 'px');
     s.setProperty('--tp', d1 + 'px');
     s.setProperty('--sh', (art ? p : 2 * d1) + 'px');
-    for (const fs of [10, 11, 12, 13, 15, 17, 19, 24]) { const f = face(fs); s.setProperty('--nf' + fs, "'" + f.f + "'"); s.setProperty('--ns' + fs, ((f.H + 4) * f.m) / st.kd + 'px'); }
+    for (const fs of [10, 11, 12, 13, 15, 17, 19, 24]) { const f = face(fs); s.setProperty('--nf' + fs, "'" + f.f + "'"); s.setProperty('--ns' + fs, (f.em * f.m) / st.kd + 'px'); }
   }
   // 界面缩放：transform → zoom（同样的尺寸，按屏幕像素排版）
   const apply0 = G.uiScaleApply;
@@ -280,7 +281,7 @@
   function numSprite(t, H, b, col) {
     const id = t + H + b + col;
     if (tc[id]) return tc[id];
-    const F = H + 4, font = F + "px 'CinderPx" + H + b + "'", m = cnv(8, 8).getContext('2d', CTX);
+    const F = H + (b ? 5 : 4), font = F + "px 'CinderPx" + H + b + "'", m = cnv(8, 8).getContext('2d', CTX);
     m.font = font;
     const w = Math.ceil(m.measureText(t).width) + 2, c = cnv(w, F + 2), g = c.getContext('2d', CTX);
     g.font = font; g.fillStyle = '#fff'; g.textBaseline = 'alphabetic';
@@ -350,7 +351,7 @@
       de.classList.toggle('ui-px', !!mode);
       de.classList.toggle('ui-pxf', art);
       de.classList.toggle('ui-pxn', mode === 'b');
-      if (mode === 'b') { await Promise.all(FACES.map(([h, b]) => document.fonts.load(h + 4 + "px 'CinderPx" + h + b + "'", '0A'))); wrapNums(); }
+      if (mode === 'b') { await Promise.all(FACES.map(([h, b]) => document.fonts.load(h + (b ? 5 : 4) + "px 'CinderPx" + h + b + "'", '0A'))); wrapNums(); }
       G.uiScaleApply();
       if (!art) { iconsOff(); mmBox(false); const t = document.querySelector('.uipx-tree'); if (t) t.remove(); treeKey = ''; return; }
       for (const e of document.querySelectorAll('i.ico')) e.__px = '';
