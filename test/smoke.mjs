@@ -13203,6 +13203,18 @@ async function mainBody() {
         W.clearFx();
         out[q] = o;
       }
+      // 绊雷的裂缝（hunt-fx-polish）：裂到爆炸半径为止，一条都不伸出去（v4Bed 的 len 是半长，传成全长会裂到 1.5 倍远）；高画质才有
+      out.crack = {};
+      for (const q of ['high', 'low']) {
+        W.setQuality(q);
+        W.clearFx();
+        for (const icy of [true, false]) {
+          W.mineBoom(P.x, P.z, 3.2, false, icy);
+          const tip = W.v4Beds().map((b) => Math.max(...[1, -1].map((s) => Math.hypot(b.x + s * Math.sin(b.ang) * b.len - P.x, b.z + s * Math.cos(b.ang) * b.len - P.z))));
+          out.crack[q + (icy ? '冰' : '火')] = { n: tip.length, max: tip.length ? +Math.max(...tip).toFixed(3) : 0, far: tip.filter((d) => d > 3.2 * 0.94).length };
+          W.clearFx();
+        }
+      }
       W.setQuality(q0);
       W.clearFx();
       const sa = G.vfx.tex.softA && G.vfx.tex.softA.image;
@@ -13214,6 +13226,8 @@ async function mainBody() {
     assert(H.hi && H.uHi === 1 && H.glowCap === 64 && H.lightCap === 8 && H.bedCap === 24 && H.glowMax === 64 && H.lightMax === 8 && H.bedMax === 24 && H.shadeN > 0 && H.ghosts >= 3 && H.ghosts <= 6, '高画质：光晕 / 地面光 / 余烬带应该画满到上限、不超（64 / 8 / 24），影步连斩应该发件、留 3–6 个残影：' + JSON.stringify(r));
     assert([M, L].every((o) => !o.hi && o.uHi === 0 && o.glowMax === 0 && o.lightMax === 0 && o.bedMax === 0 && o.shadeN === 0 && o.ghosts === 0), '中、低画质不该画光晕 / 地面光 / 余烬带，影步连斩不该多发件、不留残影：' + JSON.stringify(r));
     assert(M.d1 <= M.d0 && L.d1 <= L.d0 && H.d1 <= H.d0 + 2 + H.ghosts, '中、低画质不该多 draw，高画质最多多光晕那一次 + 斩弧上层那一次 + 每个残影一次：' + JSON.stringify(r));
+    const C = r.crack;
+    assert([C['high冰'], C['high火']].every((o) => o.n === 14 && o.max <= 3.2 + 1e-3 && o.far >= 7) && C['low冰'].n === 0 && C['low火'].n === 0, '高画质绊雷 7 道裂缝都裂到爆炸半径（3.2 米）附近、连分叉一共 14 条都不超出，低画质没有：' + JSON.stringify(C));
     assert([H, M, L].every((o) => o.shade === 0 && o.crowd === 0), '这些特效不该取 Math.random（画面随机数是 G.vr）：' + JSON.stringify(r));
     return '光晕 / 地面光 / 余烬带 高 ' + H.glowMax + ' / ' + H.lightMax + ' / ' + H.bedMax + '（上限 ' + H.glowCap + ' / ' + H.lightCap + ' / ' + H.bedCap + '），残影 ' + H.ghosts + '，中 ' + M.glowMax + ' / ' + M.lightMax + '，低 ' + L.glowMax + ' / ' + L.lightMax + '；draw 高 ' + H.d0 + '→' + H.d1 + ' / 中 ' + M.d0 + '→' + M.d1 + ' / 低 ' + L.d0 + '→' + L.d1 + '；影步新件 高 ' + H.shadeN;
   });
@@ -31081,7 +31095,7 @@ async function labSteps() {
 // 刷新进游戏，按 PC 上的路子走一遍（进区 → 打几群怪、捡掉落 → 进首领区 → 打首领），最后关掉模拟、刷新回来
 async function gateSteps() {
   const FAKE_MS = 120;
-  await step('编译闸（模拟并行编译 ' + FAKE_MS + ' ms）：进区、打怪、进首领区打首领，角色 / 预警圈 / 弹道 / 掉落的 draw 一次都不等编译、阴影里也不现编深度程序（hitch-depth），区域外观跳过不超过 250 ms', async () => {
+  await step('编译闸（模拟并行编译 ' + FAKE_MS + ' ms）：进区、打怪、进首领区打首领，角色 / 预警圈 / 弹道 / 掉落的 draw 一次都不等编译、阴影里也不现编深度程序（hitch-depth），区域外观跳过不超过 250 ms；夜猎的第一个猎印 / 索命印不现编', async () => {
     await page.addInitScript(() => {
       let ms = 0;
       try {
@@ -31125,7 +31139,10 @@ async function gateSteps() {
         };
         const on = W.compileGate().on;
         G.debug.god(true);
+        G.debug.hold(false); // install() 停着实时模拟：不放开的话下面几仗一帧都没打，什么也没查到
+        let fightT = 0; // 打架时模拟走了多少秒
         const fight = async (ms) => {
+          const t0 = G.state.time;
           let near = null, nd = 1e9;
           for (const e of G.state.enemies) {
             if (e.dead) continue;
@@ -31140,6 +31157,7 @@ async function gateSteps() {
             inp.mouse.b[0] = inp.mouse.b[2] = false;
           }
           inp.aim = null;
+          fightT += G.state.time - t0;
           G.debug.killAll();
           await sleep(1200); // 死亡特效、掉落落地
         };
@@ -31164,8 +31182,33 @@ async function gateSteps() {
         await sleep(800);
         await fight(4800);
         ph.boss = W.compileGate(true);
+        const fought = +fightT.toFixed(1);
+        // 夜猎的第一个猎印 / 索命印（hunt-fx-polish）：主角换成夜猎时程序就先在后台编好，真打上印的时候一个新程序都不链接
+        const progs = () => W.renderer.info.programs.length;
+        const ringOf = (drawn) => { let n = 0; W.scene.traverse((o) => { if (o.isInstancedMesh && o.geometry.type === 'RingGeometry' && (!drawn || (o.visible && o.count === 1))) n++; }); return n; };
+        const hunt = {};
+        G.clearEnemies();
+        await W.setPlayerClass('hunt');
+        await W.heroNeed('hunt');
+        await settle();
+        hunt.r1 = ringOf();
+        const e = T.mob('husk', 3, 0);
+        e.hp = e.maxHp = 1e7;
+        await sleep(1500);
+        const p0 = progs();
+        W.compileGate(true);
+        e.hMark = e.dMark = 5;
+        W.huntMark(e, true);
+        W.dmark(e, true);
+        await sleep(800);
+        hunt.shown = W.huntMarkCount();
+        hunt.drawn = ringOf(true);
+        hunt.r2 = ringOf(); // 打印之前网格就建好了：打完不多
+        hunt.links = progs() - p0;
+        hunt.wait = W.compileGate(true).wait.other || 0;
+        G.debug.hold(true);
         G.debug.god(false);
-        return { on, ph };
+        return { on, ph, hunt, fought };
       });
     } finally {
       await ev(() => sessionStorage.removeItem('cinder-test-fakeext')).catch(() => {});
@@ -31181,11 +31224,13 @@ async function gateSteps() {
       if (g.maxMs > 250) bad.push(k + ' 区域外观连续跳过 ' + g.maxMs + ' ms');
     }
     assert(r.on && !off, '模拟扩展时编译闸应装上、关掉模拟后不装：' + JSON.stringify({ on: r.on, off }));
+    assert(r.fought > 0, '这几仗应该真的在打（模拟在走）：' + r.fought + ' 秒');
     assert(r.ph.packs.n > 0, '应找到开放地图的怪群：' + JSON.stringify(r.ph.packs));
     assert(bad.length === 0, bad.join('；') + '：' + JSON.stringify(r.ph));
+    assert(r.hunt.r1 > 0 && r.hunt.r2 === r.hunt.r1 && r.hunt.shown === 1 && r.hunt.drawn === 1 && r.hunt.links === 0 && r.hunt.wait === 0, '夜猎的第一个猎印 / 索命印不该当场链接程序（换成夜猎时先编好）：' + JSON.stringify(r.hunt));
     return Object.entries(r.ph)
       .map(([k, g]) => k + ' 跳过 ' + g.skip + '（' + g.skipObj + ' 个物体，最长 ' + g.maxRun + ' 帧 / ' + g.maxMs + ' ms，到顶 ' + g.capped + '）其他等 ' + (g.wait.other || 0) + '，深度预编 ' + (g.depth || 0))
-      .join('；');
+      .join('；') + '；打架 ' + r.fought + ' 秒';
   });
 }
 

@@ -51,6 +51,7 @@ three 加载后、游戏脚本之前，入口里改了几处默认行为（源�
   - `compile(root, camera, scene)` 的 `root` 不是真物体，只用到它的 `traverse` / `traverseVisible`（灯光从第三个参数 `scene` 取）。
 - **没有扩展时**（软件渲染的 Chrome，也就是 devbox 上的测试和 bench）不装，渲染和原来一样。
 - **阴影的深度程序**（hitch-depth）：阴影 pass 给每个投影的网格换深度材质画（`WebGLShadowMap.getDepthMaterial`：有 `customDepthMaterial` 用它，没有用共用的 `MeshDepthMaterial`，按本体材质设 side / map / alphaTest），`compile` / `compileAsync` 不编它们。`warmDepth` 照 `getDepthMaterial` 配好深度材质，挂到网格上 `compile` 一次再换回来。要和阴影 pass 的程序键一样，有两处：绑一个普通渲染目标（色彩空间、色调映射）；编的时候把 `scene.fog` 拿掉（阴影 pass 的 `scene` 是 null，three 换成没有雾的空场景，键里的 fog / fogExp2 两项不同就是另一个程序）。进区（`W.precompile`）、启动预热、首领模型预热、新建 / 换模型的实体（下一帧开头）都会编。
+- **夜猎的印记**（hunt-fx-polish）：猎印和索命印的网格平时第一次打上印才建，程序会在战斗里现链接。闸开着、主角是夜猎时，`huntMarkWarm` 在第一帧就把网格建好（藏着），用 `compileAsync` 先编。func「编译闸」一步查打上第一个印时新链接的程序是 0 个。
 - **wait 的口径**（hitch-depth）：只有这次 draw 里真的链接了新程序、或者照用一个还没编完的程序才记。新建的材质第一次画时也没有程序，但多半直接拿到缓存里同一个编好的程序，不等，不记。`wait.shadow` = 阴影 pass 里现链接的程序数。
 - **已知的空子**：同一个材质换了一种程序变体（实例化 / 蒙皮不同、`needsUpdate`），而这个变体还没编过时，还是在 draw 里现编。three 判断「要不要换程序」的条件太多，闸里不照抄。
 - **升级时查**：
