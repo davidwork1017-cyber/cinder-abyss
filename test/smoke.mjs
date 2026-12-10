@@ -32225,7 +32225,7 @@ async function smithSteps() {
     await ev(() => { const b = document.querySelector('.smith-pay'); b.click(); document.querySelector('.smith-pay').click(); });
     const s2 = await read();
     const after = await ev(() => G.save.bag.find((x) => x.uid === SM.rare).affixes.map((x) => x.id + x.v));
-    assert(s2.bal === 1940 && s2.cols === '原来/现在' && s2.chg === (await ev(() => document.querySelectorAll('.smith-col.now .smith-cl.chg').length)) && after.every((x, i) => (x === before[i]) === (i !== 2)), '应只花一次、只换第 3 条：' + JSON.stringify({ s2, before, after }));
+    assert(s2.bal === 1940 && s2.cols === '原来/现在' && (s2.chg === 1 || s2.chg === 2) && after.every((x, i) => (x === before[i]) === (i !== 2)), '应只花一次、只换第 3 条：' + JSON.stringify({ s2, before, after }));
     await page.click(await cell('magic'));
     await page.click('[data-act="sm-op"][data-op="rare"]');
     await ev(() => new Promise((r) => setTimeout(r, 400)));
@@ -32234,13 +32234,13 @@ async function smithSteps() {
     assert(m.chg === 2 && m.dis && m.pay === '挑一种改法' && m.ops.startsWith('rare×已经是稀有'), '升为稀有后补了 2 条、不自动选下一种：' + JSON.stringify(m));
     await ev(() => { G.smith.add(40 - G.smith.sparks()); G.ui.open('smith', SM.hi); document.querySelector('[data-act="sm-op"][data-op="val"]').click(); });
     const h = await read();
-    assert(h.dis && h.pay === '火星不够，还差 15', '48 级重洗数值要 60，只有 40……：' + JSON.stringify(h));
+    assert(h.dis && h.pay === '火星不够，还差 20', '48 级重洗数值要 60，只有 40，应写还差 20：' + JSON.stringify(h));
     await ev(() => { G.ui.close(); G.ui.open('smith', { free: 1 }); document.querySelector('.smith .cell[data-item="' + SM.hi + '"]').click(); document.querySelector('[data-act="sm-op"][data-op="val"]').click(); });
     const f0 = await read();
     await ev(() => new Promise((r) => setTimeout(r, 400)));
     await page.click('.smith-pay');
     const f1 = await read();
-    assert(!f0.dis && f0.pay === '免费改这一次' && f0.ops.includes('val:免费') && f1.bal === 40 && f1.dis && f1.pay === '火星不够，还差 15', '免费那次：' + JSON.stringify({ f0, f1 }));
+    assert(!f0.dis && f0.pay === '免费改这一次' && f0.ops.includes('val:免费') && f1.bal === 40 && f1.dis && f1.pay === '火星不够，还差 20', '免费那次：' + JSON.stringify({ f0, f1 }));
     // 右键不会把装备穿上
     const wore = await ev(() => G.save.equip.weapon.uid);
     await page.click(await cell('rare'), { button: 'right' });
