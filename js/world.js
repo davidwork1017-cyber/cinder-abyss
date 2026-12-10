@@ -30654,16 +30654,16 @@
   };
   W.bossGate = function (x, z, r, dur) {
     if (!PF.vShape) return;
-    const lo = qualId === 'low', R = wardR(r), n = lo ? 12 : 24; // 每一划在自己寿命的最后四分之一里蚀没，所以最长的给到 1.18 倍：差不多正好在免疫结束时灭完
+    const lo = qualId === 'low', R = wardR(r), n = lo ? 12 : 24; // 每一划活到自己寿命的七成左右就看不见了，所以最长的给到 1.4 倍：差不多正好在免疫结束时灭完
     W.foeRing(x, z, r + 4, WARD[0], 0.6);
     vsFoe = 1;
     vsBrush(VSH.bar, 4, 3, WARD[0], WARD[1], 0.1, 0.1, 0.85);
-    for (let i = 0; i < n; i++) wardBar(x, z, R, (i / n) * TAU, (TAU / n) * 0.72, dur * (0.3 + (0.88 * (i + 1)) / n), 0.13);
+    for (let i = 0; i < n; i++) wardBar(x, z, R, (i / n) * TAU, (TAU / n) * 0.72, dur * (0.35 + (1.05 * (i + 1)) / n), 0.13);
     if (!lo) {
       // 六个朝外的短刻：从外沿指进来
       for (let i = 0; i < 6; i++) {
         const a = ((i + 0.5) / 6) * TAU, q = Math.sin(a), c = Math.cos(a);
-        vsEmit(x + q * (R + 0.75), 0.09, z + c * (R + 0.75), -q * 0.5, 0, -c * 0.5, dur * (0.3 + (0.88 * (i + 1)) / 6), 0.1);
+        vsEmit(x + q * (R + 0.75), 0.09, z + c * (R + 0.75), -q * 0.5, 0, -c * 0.5, dur * (0.35 + (1.05 * (i + 1)) / 6), 0.1);
       }
     }
     vsFoe = 0;
