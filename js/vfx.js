@@ -282,6 +282,12 @@
     '    float gn = vfxNA(vUv * 0.55 + seed * 3.7 + vec2(uTime * 0.04, 0.0)).r;',
     '    float f = pow(clamp(1.0 - l * (0.88 + 0.3 * (gn - 0.5)), 0.0, 1.0), 1.8) * vFx.z;',
     '    if (f < 0.004) discard;',
+    // hunt-fx-polish：k = 盖住地面的程度（v4Bed 的 cov，夜猎绊雷的冰缝用）：越往尖上越暗的冰蓝，不和暖褐的地面叠成灰
+    '    if (k > 0.0) {',
+    '      float ia = k * smoothstep(0.0, 0.04, f);',
+    '      vec3 ic = vCol * mix(0.25, 1.15, smoothstep(0.03, 0.3, f));',
+    '      gl_FragColor = vec4(linearToOutputTexel(vec4(ic, 1.0)).rgb * ia, ia); return;',
+    '    }',
     '    vec3 c = vCol * (1.0 + 0.4 * (1.0 - l) * (1.0 - l));',
     '    gl_FragColor = vec4(linearToOutputTexel(vec4(c, 1.0)).rgb * f, 0.0); return;',
     '  }',

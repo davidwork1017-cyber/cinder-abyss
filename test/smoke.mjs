@@ -5315,10 +5315,11 @@ async function mainBody() {
       const sx = P.x, sz = P.z; // 起点：后面几段都从这里开始，免得撞上场地本来的墙
       G.bindSkill(0, 'shadestep');
       T.fix(0.5);
-      // 推进 n 帧，记下每一次闪现（落点、目标）
+      // 推进 n 帧，记下每一次闪现（落点、目标）。这一步只看闪砍本身：层数一直补满（层数的规则在下一步测）
       let jumps = [], lastS = -1;
       const hold = (n, every) => {
         for (let i = 0; i < n; i++) {
+          P.cds = {};
           G.tick(1 / 60);
           const c = P.cast;
           if (c && c.flicker && c.pend && c.strikeT !== lastS) {
@@ -5465,6 +5466,114 @@ async function mainBody() {
     assert(r.wall2.jumps >= 3 && r.wall2.front > 0 && r.wall2.behind === 0 && r.wall2.side > 0.4, '有墙时只砍墙这边、人不过墙：' + JSON.stringify(r.wall2));
     assert(r.exec.at >= 0 && r.exec.target && r.exec.firstHusk && r.exec.done === 1 && r.exec.dmg > 0, '连斩选中破绽中的精英应直接处决：' + JSON.stringify(r.exec));
     return '一秒连跳 ' + r.jumps + ' 下，落单之后 ' + r.next.join('→') + '，八秒内落单的再挨 ' + r.loneAgain + ' 刀；单体 ' + r.solo.n + ' 刀';
+  });
+
+  await step('影步连斩·层数：满 8 层，每刀耗 1 层、砍目标暴击不耗，用完就停、0 层起不了手（不扣魔力、飘「层数不足」）；每 2 秒 +1 层、到 8 封顶，普攻一下打中几个都只 +1、挥空不加；和普攻一起按着时攒到 4 层才接着闪；技能格上 8 个小格，没层数时变暗', async () => {
+    const r = await ev(() => {
+      T.arena();
+      G.debug.god(true);
+      const P = G.player, S = G.state, inp = G.input, out = {}, D = G.SKILLS.shadestep.stack;
+      const bar0 = G.save.bar.slice(), txt0 = G.world.text, crit0 = P.S.crit;
+      G.bindSkill(0, 'shadestep');
+      const n = () => G.flickStacks().n;
+      const st = () => [S.stats.flicks || 0, S.stats.flickFree || 0];
+      const run = (k, fn) => { for (let i = 0; i < k; i++) { P.mana = P.maxMana; G.tick(1 / 60); if (fn && fn(i)) return i; } return -1; };
+      const pips = () => {
+        G.ui.update();
+        const e = document.querySelector('.slot.stk');
+        return e ? [e.querySelectorAll('.s-combo i:not(.x)').length, e.querySelectorAll('.s-combo i.on').length, e.classList.contains('na')] : null;
+      };
+      const says = [];
+      G.world.text = function (x, z, t) { says.push(String(t)); return txt0.apply(this, arguments); };
+      try {
+        T.fix(0.99); // 不暴击
+        const mobs = [T.mob('husk', 2, 0), T.mob('husk', 2.4, 1), T.mob('husk', 2.4, -1)];
+        for (const e of mobs) e.hp = e.maxHp = 1e9;
+        T.aim(mobs[0].x, mobs[0].z);
+        P.cds = {};
+        out.full = [n(), G.flickStacks().max, pips()];
+        // 按到第一次停下：8 层加上这期间随时间攒的
+        let a = st();
+        inp.mouse.b[0] = true;
+        const at = run(600, (i) => i > 10 && !P.cast);
+        out.use = { cuts: st()[0] - a[0], free: st()[1] - a[1], sec: +(at / 60).toFixed(2), left: n() };
+        out.empty = pips();
+        // 0 层轻点：不出手、不扣魔力、提示一句
+        inp.mouse.b[0] = false;
+        run(2);
+        says.length = 0;
+        a = st();
+        const m0 = P.mana;
+        inp.tap[0] = 0.1;
+        G.tick(1 / 60);
+        out.deny = { cast: !!P.cast, cuts: st()[0] - a[0], spent: m0 - P.mana > 0.01, says: says.filter((t) => t === G.T('层数不足')).length };
+        // 随时间：2 秒 1 层，到 8 封顶
+        P.cds = {};
+        inp.mouse.b[0] = true;
+        run(600, (i) => i > 10 && !P.cast);
+        inp.mouse.b[0] = false;
+        const t0 = n();
+        run(Math.round(60 * D.every * 3) + 2);
+        out.regen = n() - t0;
+        run(Math.round(60 * D.every * 8));
+        out.cap = n();
+        // 普攻：一下打中三个也只 +1；挥空不加
+        const swing = () => { const b = n(); inp.tap[1] = 0.1; let top = b; run(30, () => { top = Math.max(top, n()); return false; }); return top - b; };
+        const drain = () => { inp.mouse.b[0] = true; run(600, (i) => i > 10 && !P.cast); inp.mouse.b[0] = false; run(10); };
+        const every0 = D.every;
+        D.every = 1e9; // 只看普攻
+        drain();
+        for (const e of mobs) { e.x = P.x + 1.1; e.z = P.z + (mobs.indexOf(e) - 1) * 0.4; }
+        G.debug.step(0);
+        T.aim(P.x + 1.1, P.z);
+        out.hit = swing();
+        T.tp(P.x - 6, P.z);
+        T.aim(P.x - 2, P.z);
+        out.miss = swing();
+        // 两个键一起按着：从 0 层开始，攒到 resume 层才闪
+        T.tp(mobs[0].x - 1.1, mobs[0].z);
+        drain();
+        T.aim(mobs[0].x, mobs[0].z);
+        inp.mouse.b[0] = inp.mouse.b[2] = true;
+        a = st();
+        let pre = n();
+        const go = run(900, () => { if (st()[0] > a[0]) return true; pre = n(); return false; });
+        out.both = { at: pre, go: go >= 0 };
+        inp.mouse.b[0] = inp.mouse.b[2] = false;
+        run(40);
+        // 暴击不耗：刀刀暴击时一直连着
+        P.cds = {};
+        P.S.crit = 1e5;
+        a = st();
+        T.aim(mobs[0].x, mobs[0].z);
+        inp.mouse.b[0] = true;
+        run(240);
+        const b = st();
+        out.crit = { cuts: b[0] - a[0], free: b[1] - a[1], n: n(), cast: !!P.cast };
+        inp.mouse.b[0] = false;
+        D.every = every0;
+        for (const e of mobs) (e.hp = 0), G.killEnemy(e);
+        G.debug.step(0);
+      } finally {
+        D.every = 2;
+        P.S.crit = crit0;
+        G.world.text = txt0;
+        T.unfix();
+        inp.mouse.b[0] = inp.mouse.b[2] = false;
+        bar0.forEach((id, i) => G.bindSkill(i, id));
+      }
+      T.arena();
+      return out;
+    });
+    assert(r.full[0] === 8 && r.full[1] === 8 && r.full[2] && r.full[2].join() === '8,8,false', '开场应满 8 层、8 个小格全亮：' + JSON.stringify(r.full));
+    assert(r.use.free === 0 && r.use.left === 0 && r.use.cuts === 8 + Math.floor(r.use.sec / 2 + 1e-6), '不暴击时每刀耗 1 层，用完就停：' + JSON.stringify(r.use));
+    assert(r.empty && r.empty.join() === '8,0,true', '没层数时小格全灭、技能格变暗：' + JSON.stringify(r.empty));
+    assert(!r.deny.cast && r.deny.cuts === 0 && !r.deny.spent && r.deny.says === 1, '0 层不应起手、应提示一句：' + JSON.stringify(r.deny));
+    assert(r.regen === 3 && r.cap === 8, '应每 2 秒 1 层、8 层封顶：' + JSON.stringify(r));
+    assert(r.hit === 1 && r.miss === 0, '普攻打中一下 +1、挥空不加：' + JSON.stringify(r));
+    assert(r.both.go && r.both.at >= 3 && r.both.at <= 4, '一起按着时应攒到 4 层才闪：' + JSON.stringify(r.both));
+    assert(r.crit.cuts >= 8 && r.crit.free >= r.crit.cuts - 1 && r.crit.n >= 7 && r.crit.cast, '暴击不应耗层：' + JSON.stringify(r.crit));
+    return '满层连砍 ' + r.use.cuts + ' 刀（' + r.use.sec + ' 秒）；6 秒攒 ' + r.regen + ' 层；刀刀暴击 4 秒 ' + r.crit.cuts + ' 刀不掉层';
   });
 
   await step('技能细节：魔力不足不能施放，冷却中不能再放，投射物会消失', async () => {
@@ -13204,6 +13313,18 @@ async function mainBody() {
         W.clearFx();
         out[q] = o;
       }
+      // 绊雷的裂缝（hunt-fx-polish）：裂到爆炸半径为止，一条都不伸出去（v4Bed 的 len 是半长，传成全长会裂到 1.5 倍远）；高画质才有
+      out.crack = {};
+      for (const q of ['high', 'low']) {
+        W.setQuality(q);
+        W.clearFx();
+        for (const icy of [true, false]) {
+          W.mineBoom(P.x, P.z, 3.2, false, icy);
+          const tip = W.v4Beds().map((b) => Math.max(...[1, -1].map((s) => Math.hypot(b.x + s * Math.sin(b.ang) * b.len - P.x, b.z + s * Math.cos(b.ang) * b.len - P.z))));
+          out.crack[q + (icy ? '冰' : '火')] = { n: tip.length, max: tip.length ? +Math.max(...tip).toFixed(3) : 0, far: tip.filter((d) => d > 3.2 * 0.94).length };
+          W.clearFx();
+        }
+      }
       W.setQuality(q0);
       W.clearFx();
       const sa = G.vfx.tex.softA && G.vfx.tex.softA.image;
@@ -13215,6 +13336,8 @@ async function mainBody() {
     assert(H.hi && H.uHi === 1 && H.glowCap === 64 && H.lightCap === 8 && H.bedCap === 24 && H.glowMax === 64 && H.lightMax === 8 && H.bedMax === 24 && H.shadeN > 0 && H.ghosts >= 3 && H.ghosts <= 6, '高画质：光晕 / 地面光 / 余烬带应该画满到上限、不超（64 / 8 / 24），影步连斩应该发件、留 3–6 个残影：' + JSON.stringify(r));
     assert([M, L].every((o) => !o.hi && o.uHi === 0 && o.glowMax === 0 && o.lightMax === 0 && o.bedMax === 0 && o.shadeN === 0 && o.ghosts === 0), '中、低画质不该画光晕 / 地面光 / 余烬带，影步连斩不该多发件、不留残影：' + JSON.stringify(r));
     assert(M.d1 <= M.d0 && L.d1 <= L.d0 && H.d1 <= H.d0 + 2 + H.ghosts, '中、低画质不该多 draw，高画质最多多光晕那一次 + 斩弧上层那一次 + 每个残影一次：' + JSON.stringify(r));
+    const C = r.crack;
+    assert([C['high冰'], C['high火']].every((o) => o.n === 14 && o.max <= 3.2 + 1e-3 && o.far >= 7) && C['low冰'].n === 0 && C['low火'].n === 0, '高画质绊雷 7 道裂缝都裂到爆炸半径（3.2 米）附近、连分叉一共 14 条都不超出，低画质没有：' + JSON.stringify(C));
     assert([H, M, L].every((o) => o.shade === 0 && o.crowd === 0), '这些特效不该取 Math.random（画面随机数是 G.vr）：' + JSON.stringify(r));
     return '光晕 / 地面光 / 余烬带 高 ' + H.glowMax + ' / ' + H.lightMax + ' / ' + H.bedMax + '（上限 ' + H.glowCap + ' / ' + H.lightCap + ' / ' + H.bedCap + '），残影 ' + H.ghosts + '，中 ' + M.glowMax + ' / ' + M.lightMax + '，低 ' + L.glowMax + ' / ' + L.lightMax + '；draw 高 ' + H.d0 + '→' + H.d1 + ' / 中 ' + M.d0 + '→' + M.d1 + ' / 低 ' + L.d0 + '→' + L.d1 + '；影步新件 高 ' + H.shadeN;
   });
@@ -30082,6 +30205,119 @@ async function ultSteps() {
     return occlLine(r);
   });
 
+  await step('焚心断·特写里没有 HUD 字：区域卡亮着时放（完整 / 简短 / 跳过）、放到一半到点，定格里区域卡、提示、叠加层（名牌、血条、小地图底）、存档条、悬浮提示全淡没，载入遮罩不淡；演出完区域卡还没到点就接着亮（不重播入场）、到点了就不再出来', async () => {
+    await loadRaw(12);
+    // 这一段开的是新浏览器，「基本操作」卡片还盖着：盖着时区域卡先藏着不放，先关掉
+    if (await ev(() => T.introOpen())) await page.keyboard.press('Enter');
+    await until(() => !T.introOpen(), null, 10000);
+    const r = await ev(async () => {
+      const root = document.documentElement, $ = (id) => document.getElementById(id), N = $('narr');
+      const now0 = performance.now, story0 = window.__noStory, seen0 = G.save.seen;
+      // 区域卡按 performance.now 计时：这一步换成跟着 G.tick 走的钟，机器慢也落在同一刻
+      let now = performance.now();
+      performance.now = () => now;
+      const adv = (sec) => {
+        for (let i = 0, n = Math.round(sec * 60); i < n; i++) {
+          now += 1000 / 60;
+          G.tick(1 / 60);
+          if (i % 3 === 2 || i === n - 1) G.ui.update();
+        }
+      };
+      // 不跑实时循环的这一刻，过渡直接走到头
+      const fin = () => { for (const e of [N, $('big-toast'), $('zone-loading')]) if (e) for (const a of e.getAnimations({ subtree: true })) a.finish(); };
+      const fade = (e) => { const m = /opacity\(([\d.]+)\)/.exec(getComputedStyle(e).filter); return m ? +m[1] : 1; };
+      // 页面里直接挂在 body 下、这会儿看得见的东西（3D 画布和演出自己不算）
+      const left = () => Array.from(document.body.children).filter((e) => {
+        if (/^(SCRIPT|STYLE)$/.test(e.tagName) || e.id === 'gl' || e.id === 'cutin' || !e.getClientRects().length) return false;
+        const c = getComputedStyle(e);
+        return c.visibility !== 'hidden' && +c.opacity * fade(e) > 0.01 && (e.tagName === 'CANVAS' || !!e.innerText.trim());
+      }).map((e) => e.id || e.tagName).sort().join();
+      const card = () => { const v = G.ui.narr(); return { on: v.on, out: v.out, t: +v.t.toFixed(2), cls: N.className, op: +getComputedStyle(N).opacity, fade: fade(N), anim: N.getAnimations({ subtree: true }).length }; };
+      const tmp = [];
+      const show = (id, txt) => { // 平时不常出来的几样：临时亮出来
+        let e = $(id);
+        if (!e) { e = document.createElement('div'); e.id = id; document.body.appendChild(e); tmp.push(() => e.remove()); }
+        const h = e.innerHTML, c = e.className;
+        if (!e.textContent.trim()) e.textContent = txt;
+        e.classList.add('on');
+        tmp.push(() => { e.innerHTML = h; e.className = c; });
+      };
+      const out = {};
+      try {
+        window.__noStory = false;
+        for (const [name, mode, at, stop] of [['full', 'full', 1, 0], ['short', 'short', 1, 0], ['skip', 'full', 1, 0.7], ['late', 'full', 2.9, 0]]) {
+          G.save.seen = {};
+          G.enterZone(0, 0, undefined, 1);
+          G.debug.hold(true);
+          G.clearEnemies();
+          for (const t0 = Date.now(); G.world.assetsPending() && Date.now() - t0 < 60000; ) await new Promise((res) => setTimeout(res, 100));
+          for (let i = 0; i < 200 && !G.ui.narr().on; i++) { G.clearEnemies(); adv(1 / 20); }
+          U.arena(mode);
+          G.clearEnemies();
+          U.mob('brute', 2.5, -2, { elite: true, awake: true });
+          adv(at);
+          fin();
+          if (name === 'full') {
+            G.ui.toast('提示（样例）');
+            G.ui.passiveToast('guard', { name: '大字（样例）', line: '一行字' });
+            show('save-bar', '存档（样例）');
+            show('tip', '悬浮提示（样例）');
+            show('zone-loading', '载入（样例）');
+            fin(); // 大字提示的入场动画走完（收尾停在 filter: none，淡出要压得过它）；载入遮罩晚 0.25 秒才淡入，也直接走完
+          }
+          const v = (out[name] = { pre: card(), preLeft: left() });
+          G.save.ult = 100;
+          G.press('KeyV');
+          for (let i = 0; i < 30 && !G.cutin.on(); i++) adv(1 / 60);
+          v.on = G.cutin.on();
+          while (G.cutin.on() && G.cutin.time() < (mode === 'short' ? 0.2 : 0.6)) adv(1 / 60);
+          fin();
+          v.hold = left().split(',').filter((id) => id !== 'zone-loading').join(); // 载入遮罩本来就不淡，下面单独查
+          v.holdCard = card();
+          if (name === 'full') v.load = fade($('zone-loading'));
+          while (G.cutin.on() && !(stop && G.cutin.time() > stop)) adv(1 / 60);
+          if (stop) G.cutin.skip();
+          G.ui.update();
+          v.end = card();
+          v.endLeft = left();
+          v.root = root.classList.contains('cutin-on') + '|' + root.style.getPropertyValue('--ci-hud');
+          while (tmp.length) tmp.pop()();
+          adv(3.2);
+          fin();
+          adv(0.2);
+          v.gone = card();
+          U.run(3);
+        }
+      } finally {
+        while (tmp.length) tmp.pop()();
+        performance.now = now0;
+        window.__noStory = story0;
+        if (seen0 === undefined) delete G.save.seen;
+        else G.save.seen = seen0;
+        G.cutin.skip();
+        G.ui.toastReset();
+        G.ui.narrSkip();
+      }
+      return out;
+    });
+    const j = JSON.stringify(r);
+    const has = (s, id) => s.split(',').includes(id);
+    for (const k of ['full', 'short', 'skip', 'late']) {
+      const v = r[k];
+      assert(v.on && v.pre.on && v.pre.op === 1 && has(v.preLeft, 'narr') && has(v.preLeft, 'overlay'), '放之前区域卡应亮着（' + k + '）：' + j);
+      assert(v.hold === '', '定格里不该还有 HUD（' + k + '）：' + v.hold + ' ' + j);
+      assert(v.holdCard.fade === 0 && v.end.fade === 1 && v.root === 'false|', '演出里淡没、演出完复原（' + k + '）：' + j);
+      assert(!v.gone.on && v.gone.cls === '', '到点后区域卡照常收掉（' + k + '）：' + j);
+    }
+    assert(['save-bar', 'tip', 'toasts', 'big-toast', 'zone-loading'].every((id) => has(r.full.preLeft, id)) && r.full.load === 1, '样例应都亮着、载入遮罩不淡：' + j);
+    for (const k of ['full', 'short', 'skip']) {
+      const e = r[k].end;
+      assert(e.on && !e.out && e.cls === 'show on l2' && e.op === 1 && e.anim === 0 && e.t > r[k].pre.t && has(r[k].endLeft, 'narr'), '演出完区域卡接着亮、不重播入场（' + k + '）：' + j);
+    }
+    assert(!r.late.end.on && r.late.end.cls === '' && !has(r.late.endLeft, 'narr'), '演出里到点的区域卡不该再出来：' + j);
+    return '演出完区域卡计时 完整 ' + r.full.end.t + ' / 简短 ' + r.short.end.t + ' / 跳过 ' + r.skip.end.t + ' 秒，照常接着亮';
+  });
+
   await step('焚心断·按键：面板开着按 V 不放、关掉面板也不补放；处决途中按 V 记着，处决完立刻放；演出中按空格跳过、空格不变成翻滚；烬魄不满按 V，圆钮抖一下写「烬魄未满」', async () => {
     await loadRaw(12);
     const key = (code) => ev((code) => { window.dispatchEvent(new KeyboardEvent('keydown', { code, key: code === 'Space' ? ' ' : code.slice(-1).toLowerCase(), bubbles: true })); window.dispatchEvent(new KeyboardEvent('keyup', { code, key: code === 'Space' ? ' ' : code.slice(-1).toLowerCase(), bubbles: true })); }, code);
@@ -30151,11 +30387,50 @@ async function ultSteps() {
     assert(r0 && r0.segs === '*完整 简短 关' && r0.opt === '-' && r1.segs === '完整 *简短 关' && r1.opt === 'short' && r2.opt === '-', '设置「大招演出」：' + JSON.stringify([r0, r1, r2]));
     return '余火 ' + a.lit + ' 格；属性页 ' + a.rows.length + ' 行；设置 ' + r0.segs;
   });
+
+  await step('职业被动·天赋页：盘面左边一列本职业的被动和角色技，解锁了的亮着、没到等级的灰着写「N 级解锁」；悬停出的说明卡和属性页那一行一样；不盖天赋点、不盖缩放按钮；没有被动的职业不画', async () => {
+    const look = () => ev(() => {
+      G.ui.open('tree');
+      const box = (e) => e.getBoundingClientRect();
+      const hit = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+      const cp = document.querySelector('#panel .tree-view .tree-cp');
+      if (!cp) return { none: true };
+      const c = box(cp), v = box(document.querySelector('#panel .tree-view'));
+      const rows = Array.from(cp.querySelectorAll('.cp-row'));
+      const tipOf = (el) => { el.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })); return document.getElementById('tip').innerHTML; };
+      const tips = rows.map(tipOf);
+      const out = {
+        rows: rows.map((r) => (r.classList.contains('off') ? '-' : '+') + r.textContent),
+        nodes: Array.from(document.querySelectorAll('#panel .tree-view [data-act="node"]')).filter((n) => hit(c, box(n))).length,
+        zoom: hit(c, box(document.querySelector('#panel .tree-zoom'))),
+        inside: c.left >= v.left && c.top >= v.top && c.bottom <= v.bottom,
+        tips: tips.map((t) => t.length),
+      };
+      G.ui.open('char');
+      out.same = Array.from(document.querySelectorAll('#panel .cp-row')).map(tipOf).every((t, i) => t === tips[i] && t.length > 50);
+      G.ui.close();
+      return out;
+    });
+    await loadRaw(5, null, 'hunt');
+    const want = await ev(() => G.CLASS_PASSIVES.hunt.map((p) => (G.save.level >= p.lv ? '+' : '-') + p.name + '|' + p.lv));
+    const a = await look();
+    assert(!a.none && a.rows.length === want.length && want.every((w, i) => { const [nm, lv] = w.split('|'); return a.rows[i].startsWith(nm[0]) && a.rows[i].includes(nm.slice(1)) && (nm[0] === '+' ? !/解锁/.test(a.rows[i]) : a.rows[i].includes(lv + ' 级解锁')); }), '夜猎 5 级：每条被动一行，没到的写几级解锁：' + JSON.stringify([want, a.rows]));
+    assert(a.rows.some((x) => x[0] === '+') && a.rows.some((x) => x[0] === '-') && a.same, '说明卡应和属性页一样：' + JSON.stringify(a));
+    assert(a.inside && a.nodes === 0 && !a.zoom, '全览时不盖天赋点和按钮：' + JSON.stringify(a));
+    const cls0 = await ev(() => G.CLASS_IDS.find((c) => !(G.CLASS_PASSIVES[c] || []).length) || null);
+    let z = { none: true };
+    if (cls0) {
+      await loadRaw(12, null, cls0);
+      z = await look();
+    }
+    assert(z.none, '没有被动的职业不应画这一列：' + JSON.stringify(z));
+    return '夜猎 ' + a.rows.length + ' 行：' + a.rows.join(' ');
+  });
   if (browser) await browser.close().catch(() => {});
   browser = page = errors = null;
 
   // 触屏：手机模拟里角色技的圆钮在画面内、不压别的按钮；真触摸轻点放出焚心断（关演出，免得定格挡住判断）。
-  // 最后一步：之后的 langSteps 自己重开桌面窗口
+  // 最后两步（触屏）：之后的 langSteps 自己重开桌面窗口
   await step('焚心断·触屏：手机模拟（844×390）里烬魄圆钮在画面里、不和别的触屏按钮重叠；轻点一下放出焚心断', async () => {
     await touchPage();
     await ev(() => {
@@ -30201,6 +30476,36 @@ async function ultSteps() {
     });
     assert(r.ult && r.v === 0 && r.md === 0, '轻点圆钮应放出焚心断（不出兼容鼠标事件）：' + JSON.stringify(r));
     return '圆钮 ' + Math.round(L.me.r - L.me.l) + ' px，在 (' + Math.round(x) + ', ' + Math.round(y) + ')；轻点放出';
+  });
+
+  // 接着用上一步的手机页面（烬卫 12 级，被动 3 条都解锁了；换成 5 级看锁着的）
+  await step('职业被动·触屏天赋页：盘面上不铺那一列，「n 点可用」旁边一个「被动 n/m」按钮；轻点打开列表（每条一行、至少 44 px 高），轻点一行看这一条的详情', async () => {
+    await ev(() => {
+      G.input.mouse.b[0] = G.input.mouse.b[2] = false;
+      for (let i = 0; i < 400 && (G.player.ult || G.cutin.on()); i++) G.debug.step(1 / 60);
+      G.save.level = 5;
+      G.computeStats();
+      G.ui.open('tree');
+    });
+    await frames(3);
+    const at = (sel, k) => ev(([sel, k]) => {
+      const e = document.querySelectorAll(sel)[k || 0];
+      if (!e) return null;
+      const r = e.getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2, h: Math.round(r.height), r: r.right, t: e.textContent };
+    }, [sel, k]);
+    const strip = await at('#panel .tree-cp'), chip = await at('#panel .cp-chip');
+    assert(!strip && chip && chip.h >= 44 && /2\/3/.test(chip.t), '触屏应只有一个「被动 2/3」按钮：' + JSON.stringify([strip, chip]));
+    await touch.tap(chip.x, chip.y);
+    await frames(3);
+    const rows = await ev(() => Array.from(document.querySelectorAll('#panel .sheet.tcpas .cp-row')).map((r) => (r.classList.contains('off') ? '-' : '+') + Math.round(r.getBoundingClientRect().height) + r.textContent));
+    assert(rows.length === 3 && rows[0][0] === '+' && rows[2][0] === '-' && /9 级解锁/.test(rows[2]) && rows.every((r) => parseInt(r.slice(1), 10) >= 44), '列表应三行、锁着的写几级解锁：' + JSON.stringify(rows));
+    const row = await at('#panel .sheet.tcpas .cp-row', 2);
+    await touch.tap(row.x, row.y);
+    await frames(3);
+    const card = await ev(() => { const e = document.querySelector('#panel .sheet.tcpas'); const t = e ? e.textContent : ''; G.ui.close(); return t; });
+    assert(/焚心断/.test(card) && /9 级解锁/.test(card) && /冲斩/.test(card) && /架势/.test(card), '轻点一行应出这一条的说明和详情：' + card);
+    return chip.t + '；' + rows.length + ' 行';
   });
 
   // ---------------------------------------------------------------- 夜猎（hunter-kit）：6 条被动、千影猎杀、索命印、冰弓连跳
@@ -30969,7 +31274,7 @@ async function labSteps() {
 // 刷新进游戏，按 PC 上的路子走一遍（进区 → 打几群怪、捡掉落 → 进首领区 → 打首领），最后关掉模拟、刷新回来
 async function gateSteps() {
   const FAKE_MS = 120;
-  await step('编译闸（模拟并行编译 ' + FAKE_MS + ' ms）：进区、打怪、进首领区打首领，角色 / 预警圈 / 弹道 / 掉落的 draw 一次都不等编译、阴影里也不现编深度程序（hitch-depth），区域外观跳过不超过 250 ms', async () => {
+  await step('编译闸（模拟并行编译 ' + FAKE_MS + ' ms）：进区、打怪、进首领区打首领，角色 / 预警圈 / 弹道 / 掉落的 draw 一次都不等编译、阴影里也不现编深度程序（hitch-depth），区域外观跳过不超过 250 ms；夜猎的第一个猎印 / 索命印不现编', async () => {
     await page.addInitScript(() => {
       let ms = 0;
       try {
@@ -31013,7 +31318,10 @@ async function gateSteps() {
         };
         const on = W.compileGate().on;
         G.debug.god(true);
+        G.debug.hold(false); // install() 停着实时模拟：不放开的话下面几仗一帧都没打，什么也没查到
+        let fightT = 0; // 打架时模拟走了多少秒
         const fight = async (ms) => {
+          const t0 = G.state.time;
           let near = null, nd = 1e9;
           for (const e of G.state.enemies) {
             if (e.dead) continue;
@@ -31028,6 +31336,7 @@ async function gateSteps() {
             inp.mouse.b[0] = inp.mouse.b[2] = false;
           }
           inp.aim = null;
+          fightT += G.state.time - t0;
           G.debug.killAll();
           await sleep(1200); // 死亡特效、掉落落地
         };
@@ -31052,8 +31361,33 @@ async function gateSteps() {
         await sleep(800);
         await fight(4800);
         ph.boss = W.compileGate(true);
+        const fought = +fightT.toFixed(1);
+        // 夜猎的第一个猎印 / 索命印（hunt-fx-polish）：主角换成夜猎时程序就先在后台编好，真打上印的时候一个新程序都不链接
+        const progs = () => W.renderer.info.programs.length;
+        const ringOf = (drawn) => { let n = 0; W.scene.traverse((o) => { if (o.isInstancedMesh && o.geometry.type === 'RingGeometry' && (!drawn || (o.visible && o.count === 1))) n++; }); return n; };
+        const hunt = {};
+        G.clearEnemies();
+        await W.setPlayerClass('hunt');
+        await W.heroNeed('hunt');
+        await settle();
+        hunt.r1 = ringOf();
+        const e = T.mob('husk', 3, 0);
+        e.hp = e.maxHp = 1e7;
+        await sleep(1500);
+        const p0 = progs();
+        W.compileGate(true);
+        e.hMark = e.dMark = 5;
+        W.huntMark(e, true);
+        W.dmark(e, true);
+        await sleep(800);
+        hunt.shown = W.huntMarkCount();
+        hunt.drawn = ringOf(true);
+        hunt.r2 = ringOf(); // 打印之前网格就建好了：打完不多
+        hunt.links = progs() - p0;
+        hunt.wait = W.compileGate(true).wait.other || 0;
+        G.debug.hold(true);
         G.debug.god(false);
-        return { on, ph };
+        return { on, ph, hunt, fought };
       });
     } finally {
       await ev(() => sessionStorage.removeItem('cinder-test-fakeext')).catch(() => {});
@@ -31069,11 +31403,13 @@ async function gateSteps() {
       if (g.maxMs > 250) bad.push(k + ' 区域外观连续跳过 ' + g.maxMs + ' ms');
     }
     assert(r.on && !off, '模拟扩展时编译闸应装上、关掉模拟后不装：' + JSON.stringify({ on: r.on, off }));
+    assert(r.fought > 0, '这几仗应该真的在打（模拟在走）：' + r.fought + ' 秒');
     assert(r.ph.packs.n > 0, '应找到开放地图的怪群：' + JSON.stringify(r.ph.packs));
     assert(bad.length === 0, bad.join('；') + '：' + JSON.stringify(r.ph));
+    assert(r.hunt.r1 > 0 && r.hunt.r2 === r.hunt.r1 && r.hunt.shown === 1 && r.hunt.drawn === 1 && r.hunt.links === 0 && r.hunt.wait === 0, '夜猎的第一个猎印 / 索命印不该当场链接程序（换成夜猎时先编好）：' + JSON.stringify(r.hunt));
     return Object.entries(r.ph)
       .map(([k, g]) => k + ' 跳过 ' + g.skip + '（' + g.skipObj + ' 个物体，最长 ' + g.maxRun + ' 帧 / ' + g.maxMs + ' ms，到顶 ' + g.capped + '）其他等 ' + (g.wait.other || 0) + '，深度预编 ' + (g.depth || 0))
-      .join('；');
+      .join('；') + '；打架 ' + r.fought + ' 秒';
   });
 }
 
