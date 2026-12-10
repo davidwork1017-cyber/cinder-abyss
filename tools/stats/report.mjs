@@ -40,10 +40,11 @@ function names() {
   try {
     vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/data.js'), 'utf8'), vm.createContext(w));
   } catch (e) {
-    return { boss: (k) => k, skill: (k) => k, cls: (k) => k, area: (z, a) => z + (a ? '#' + (a + 1) : '') };
+    return { boss: (k) => k, skill: (k) => k, cls: (k) => k, area: (z, a) => z + (a ? '#' + (a + 1) : ''), weapon: (k) => k, mini: (k) => k, by: (k) => k };
   }
   const G = w.G;
   const SRC = { ult: '角色技', exec: '处决', bleed: '流血', blast: '爆燃 / 尸爆', arc: '感电电弧', soulfire: '魂火轮回', relic: '渊契（其它）', other: '其它' };
+  const mini = (k) => (Object.values(G.MINI_BOSS).find((m) => m.model === k) || G.MOBS[k] || { name: k }).name || k;
   return {
     boss: (k) => (G.BOSSES[k] ? G.BOSSES[k].name : k),
     skill: (k) => SRC[k] || (G.SKILLS[k] ? G.SKILLS[k].name + (/^basic_/.test(k) ? '（普攻）' : '') : G.RELICS[k] ? G.RELICS[k].name + '（渊契）' : k),
@@ -51,9 +52,13 @@ function names() {
     area(z, a) {
       const Z = G.ZONES.find((x) => x.id === z);
       if (!Z) return z === G.PINNACLE.id ? G.PINNACLE.name : z;
-      const L = G.areasOf(Z);
+      const L = (G.OPEN_ZONES[z] || {}).areas || [];
       return Z.name + (L.length > 1 && L[a] && L[a].name ? ' · ' + L[a].name : a ? ' #' + (a + 1) : '');
     },
+    weapon: (k) => G.WTYPE_LABEL[k] || k,
+    mini,
+    // 被谁打倒：首领 / 小怪的种类，mini:<底子>，env:<伤害类型>
+    by: (k) => (/^env:/.test(k) ? '环境（' + (G.TYPE_NAME[k.slice(4)] || k.slice(4)) + '）' : /^mini:/.test(k) ? '小首领（' + mini(k.slice(5)) + '）' : (G.BOSSES[k] || G.MOBS[k] || { name: k }).name || k),
   };
 }
 // 记录里的版本「上线时刻/数值指纹」→ 提交：main 上这个时刻之前最近的一次合并（不在仓库里、没有 git 就只写时刻）
@@ -127,8 +132,8 @@ export function report(o, opt = {}) {
     table(
       ['时间', '首领', '层级', '职业 等级', '武器（装等）', '技能栏', '结果', '用时', '挨打', '药剂', '角色技', '破绽', '转阶段'],
       F.slice(-60).map((x) => [
-        new Date(x.at * 1000).toISOString().slice(5, 16).replace('T', ' '), N.boss(x.k) + (x.ec ? '·残影' : '') + ' ' + x.lv, x.ti, N.cls(x.c) + ' ' + x.L, (x.g.w ? x.g.w[0] : '空手') + '（' + f1(x.g.il) + '）',
-        x.g.bar.map((q) => N.skill(q[0]) + (q[2] ? ':' + q[2] : '')).join('、'), OUT[x.o] + (x.o === 'kill' ? '' : ' 剩 ' + Math.round(x.h1 * 100) + '%') + (x.by ? '（' + x.by + '）' : ''), f1(x.t),
+        new Date(x.at * 1000).toISOString().slice(5, 16).replace('T', ' '), N.boss(x.k) + (x.ec ? '·残影' : '') + ' ' + x.lv, x.ti, N.cls(x.c) + ' ' + x.L, (x.g.w ? N.weapon(x.g.w[0]) : '空手') + '（' + f1(x.g.il) + '）',
+        x.g.bar.map((q) => N.skill(q[0]) + (q[2] ? ':' + q[2] : '')).join('、'), OUT[x.o] + (x.o === 'kill' ? '' : ' 剩 ' + Math.round(x.h1 * 100) + '%') + (x.by ? '（' + N.by(x.by) + '）' : ''), f1(x.t),
         pct(x.tk[0], x.g.hp) + '（' + pct(x.tk[2], x.g.hp) + '）', x.fl.join(' / '), (x.sk.ult && x.sk.ult[0]) || 0, x.br[0] + ' 次 ' + f1(x.br[1]) + 's', (x.phases || []).map((p) => Math.round(p.at * 100) + '%@' + f1(p.t)).join(' ') || '–',
       ])
     ),
@@ -183,10 +188,10 @@ export function report(o, opt = {}) {
     ''
   );
   const M = A.flatMap((x) => (x.m || []).map((m) => ({ id: m[0], t: m[1], c: x.c, ti: x.ti })));
-  if (M.length) out.push('### 小首领', '', table(['小首领', '层级', '职业', '次数', '中位用时（从它醒来）'], [...group(M, (m) => [m.id, m.ti, m.c].join('|')).values()].map((l) => [l[0].id, l[0].ti, N.cls(l[0].c), l.length, f1(quant(l.map((m) => m.t), 0.5))])), '');
+  if (M.length) out.push('### 小首领', '', table(['小首领', '层级', '职业', '次数', '中位用时（从它醒来）'], [...group(M, (m) => [m.id, m.ti, m.c].join('|')).values()].map((l) => [N.mini(l[0].id), l[0].ti, N.cls(l[0].c), l.length, f1(quant(l.map((m) => m.t), 0.5))])), '');
   const D = A.flatMap((x) => (x.d || []).map((d) => ({ by: d[1], z: x.z, a: x.a, ti: x.ti, c: x.c })));
   out.push('## 倒下 ' + D.length + ' 次', '');
-  if (D.length) out.push(table(['被谁打倒', '哪里', '层级', '职业', '次数'], [...group(D, (d) => [d.by, d.z, d.a, d.ti, d.c].join('|')).values()].sort((a, b) => b.length - a.length).map((l) => [l[0].by, N.area(l[0].z, l[0].a), l[0].ti, N.cls(l[0].c), l.length])), '');
+  if (D.length) out.push(table(['被谁打倒', '哪里', '层级', '职业', '次数'], [...group(D, (d) => [d.by, d.z, d.a, d.ti, d.c].join('|')).values()].sort((a, b) => b.length - a.length).map((l) => [N.by(l[0].by), N.area(l[0].z, l[0].a), l[0].ti, N.cls(l[0].c), l.length])), '');
   return out.join('\n');
 }
 
