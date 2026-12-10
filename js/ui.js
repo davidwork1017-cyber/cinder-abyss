@@ -9587,7 +9587,7 @@
     }
     ui.hoverEnemy = enemy;
     syncLabels(loot, live, now);
-    if (live) groundTip(loot);
+    if (live) groundTip(G.status.over(ui.tipEl) ? null : loot); // 鼠标停在状态栏的格子上：后面正好有掉落也不换掉它的说明
     // 刚命中过也算「正在打」
     if (G.state.stats.hits !== wui.hits) {
       if (wui.hits >= 0 && G.state.stats.hits > wui.hits) wui.busyAt = now;

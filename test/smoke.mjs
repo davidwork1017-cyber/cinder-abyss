@@ -29315,8 +29315,6 @@ async function d2b2Steps() {
       S.bar[2] = 'nova';
       G.computeStats();
       STV();
-      const b = document.querySelector('#status-row [data-st="aura-nova"]').getBoundingClientRect();
-      out.at = [b.left + b.width / 2, b.top + b.height / 2];
       window.__stBack = () => {
         S.bar = bar0;
         S.skills = JSON.parse(sk0);
@@ -29329,25 +29327,41 @@ async function d2b2Steps() {
       };
       return out;
     });
-    let m;
+    let m, title0 = false;
     try {
-      await ev(() => {
-        G.save.seenHelp = true;
-        const it = document.getElementById('intro');
-        if (it) it.classList.remove('on');
+      // 前面的职业步骤把标题画面留在那儿（分片的 tail 块）：鼠标这几下要在游戏里做，做完摆回去
+      title0 = await ev(() => {
+        const on = G.ui.titleOn();
+        if (on) G.ui.hideTitle();
         G.ui.close();
+        return on;
       });
       await frames(2);
-      await page.mouse.move(r.at[0], r.at[1]);
+      // 位置等标题画面走了再量（它盖着时 HUD 不显示，量出来是 0,0）
+      const at = await ev(() => {
+        STV();
+        const b = document.querySelector('#status-row [data-st="aura-nova"]').getBoundingClientRect();
+        // 格子后面正好压着一件掉落的名牌：说明不该被它换掉
+        const la = G.world.lootLabelAt, l = { kind: 'cur', data: 'augment', x: G.player.x, z: G.player.z };
+        window.__stLoot = [0, () => (G.world.lootLabelAt = la)];
+        G.world.lootLabelAt = () => (window.__stLoot[0]++, l);
+        return [b.left + b.width / 2, b.top + b.height / 2];
+      });
+      await page.mouse.move(at[0], at[1]);
       await frames(4);
       await page.mouse.down({ button: 'right' });
-      m = await ev(() => ({ tip: document.getElementById('tip').classList.contains('on') ? document.getElementById('tip').textContent : '', held: G.input.mouse.b[2], ret: document.getElementById('reticle').className, open: G.ui.isOpen() }));
+      m = await ev(() => ({ tip: document.getElementById('tip').classList.contains('on') ? document.getElementById('tip').textContent : '', held: G.input.mouse.b[2], ret: document.getElementById('reticle').className, open: G.ui.isOpen(), loot: window.__stLoot[0] }));
       await page.mouse.up({ button: 'right' });
+      await ev(() => window.__stLoot[1]());
       await page.mouse.move(400, 300);
       await frames(3);
       m.gone = await ev(() => !document.getElementById('tip').classList.contains('on'));
     } finally {
-      await ev(() => window.__stBack());
+      await ev((t) => {
+        if (window.__stLoot) window.__stLoot[1]();
+        window.__stBack();
+        if (t) G.ui.showTitle(true);
+      }, title0);
     }
     assert(r.a0 && r.a1[0] === '常驻' && r.a1[1] === 'st-l' && r.a1[2] && r.a1[3], '光环应在技能栏上就出一格「常驻」：' + JSON.stringify(r));
     assert(r.a2[0] && !r.a2[1], '保留放不下的光环不该出：' + JSON.stringify(r.a2));
@@ -29356,8 +29370,9 @@ async function d2b2Steps() {
     assert(!r.w[0] && r.w[1], '祈坛增益换一种应换一格：' + JSON.stringify(r.w));
     assert(JSON.stringify(r.slow) === JSON.stringify(['st-r', '−35%', false, 'st-r', true, false, false]), '减速 / 灼烧应在减益那一边、走开就收：' + JSON.stringify(r.slow));
     assert(m.tip.includes('霜环') && m.tip.includes('常驻') && m.gone, '鼠标停在格子上应出说明、移开收起：' + JSON.stringify(m));
+    assert(m.loot > 0, '格子后面的掉落没被问到，这一条白测了：' + JSON.stringify(m));
     assert(m.held && m.ret !== 'off', '鼠标在格子上照样能出手、准星还在：' + JSON.stringify(m));
-    return '减益 ' + r.slow[1];
+    return '减益 ' + r.slow[1] + (title0 ? '，先离开标题画面' : '');
   });
   await step('D2b-2·燎地（scorch-wave 熔岩浪）：砸地放出一道熔岩浪，人不动；浪 0.5 秒推到 11 米、宽 2 米多，每个敌人只挨一次浪，浪外的挨不到、超出长度的挨不到；挨了浪的敌人各炸一次（半径 2 米），同一个敌人一次施放最多被炸 2 次；燎原三道扇形浪共用「只挨一次」、身后留 3 秒火沟（叠着只烧一份）；熔涌推到准星那一处喷发（半径 3.5 米）', lvlFree(async () => {
     const r = await withCls('guard', () =>
