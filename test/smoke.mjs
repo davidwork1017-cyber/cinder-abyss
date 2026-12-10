@@ -31717,6 +31717,7 @@ async function statsSteps() {
           const was = G.pstats.on;
           if (on) G.pstats.enable(true);
           const r = T.fingerprint('golem');
+          G.save.equip.weapon.uid = 'std'; // 测试自己造的那把标准刃，uid 里带着现实时间，每次都不同（不记的两遍之间也不同）
           G.holdSave(false);
           G.persist();
           const n = G.pstats.count();
@@ -31807,7 +31808,7 @@ async function statsSteps() {
     const sum = (x) => Object.values(x.sk).reduce((t, v) => t + v[3], 0);
     assert(w.v === 1 && /\/[0-9a-z]+$/.test(w.b) && w.k === 'golem' && w.z === 'ash' && w.a === 0 && w.ti === 0 && w.lv === 1 && w.c === 'guard' && w.L === 1, '首领战的字段不对：' + JSON.stringify(w));
     assert(w.g.w && w.g.w.length === 3 && w.g.n > 0 && w.g.hp > 0 && Array.isArray(w.g.bar), '装备和技能栏没记全：' + JSON.stringify(w.g));
-    assert(w.h1 === 0 && Math.abs(sum(w) - 600) <= Object.keys(w.sk).length && Math.abs(w.t - r.ticks / 60) < 0.2, '打赢那场：各来源伤害合计应等于首领的 600 点生命，用时对得上：' + JSON.stringify({ sum: sum(w), t: w.t, ticks: r.ticks, h1: w.h1, sk: w.sk }));
+    assert(w.h1 === 0 && Math.abs(sum(w) - 600) <= Object.keys(w.sk).length && Math.abs(w.r - r.ticks / 60) < 0.2 && w.t > 0 && w.t <= w.r, '打赢那场：各来源伤害合计应等于首领的 600 点生命，真实用时对得上推进的帧数，游戏秒（不含顿帧）不会更长：' + JSON.stringify({ sum: sum(w), t: w.t, r: w.r, ticks: r.ticks, h1: w.h1, sk: w.sk }));
     assert(Object.values(w.sk).some((v) => v[0] > 0 && v[1] > 0 && v[2] > 0), '应有出手、秒数、命中：' + JSON.stringify(w.sk));
     assert(l.by === 'golem' && l.fl[0] === 1 && l.tk[2] > l.g.hp * 0.5 && l.h1 > 0, '倒下那场：谁打的、药剂、最重一下：' + JSON.stringify({ by: l.by, fl: l.fl, tk: l.tk, hp: l.g.hp, h1: l.h1 }));
     assert(q.h1 > 0 && !q.by, '走了那场：' + JSON.stringify({ h1: q.h1, by: q.by }));
@@ -31840,11 +31841,11 @@ async function statsSteps() {
     const r = await ev((K) => {
       const out = {}, P = G.player, get = (k) => localStorage.getItem(k);
       P.god = true;
-      // 造 500 次进区、150 场首领战（远超上限）
+      // 造 1500 次进区、150 场首领战（远超上限）
       const o = JSON.parse(JSON.stringify(G.pstats.data().slots[0].d));
       const big = { v: 1, f: [], a: [], t: o.t, lost: [0, 0] };
       for (let i = 0; i < 150; i++) big.f.push(Object.assign({}, o.f[0], { at: i }));
-      for (let i = 0; i < 500; i++) big.a.push(Object.assign({}, o.a[0], { at: i }));
+      for (let i = 0; i < 1500; i++) big.a.push(Object.assign({}, o.a[0], { at: i }));
       G.persist();
       localStorage.setItem(K.SK1, JSON.stringify(big));
       out.big = get(K.SK1).length;
@@ -31887,7 +31888,7 @@ async function statsSteps() {
       return out;
     }, { KEY, SK1, STRASH });
     assert(r.big > 400 * 1024 && r.ok && r.cap.len <= 300 * 1024 && r.cap.len > 200 * 1024, '超过上限应裁到 300 KB 以内：' + JSON.stringify(r));
-    assert(r.cap.lost[1] > 0 && r.cap.a === 501 - r.cap.lost[1] && r.cap.f === 150 - r.cap.lost[0] && r.cap.f0 === r.cap.lost[0] && r.cap.f1 === 149 && r.cap.now, '应先丢最早的，最新的都在：' + JSON.stringify(r.cap));
+    assert(r.cap.lost[1] > 0 && r.cap.a === 1501 - r.cap.lost[1] && r.cap.f === 150 - r.cap.lost[0] && r.cap.f0 === r.cap.lost[0] && r.cap.f1 === 149 && r.cap.now, '应先丢最早的，最新的都在：' + JSON.stringify(r.cap));
     assert(r.full.ok && r.full.same && r.full.bar === null && r.full.len < r.cap.len, '存储满了应让战斗数据让位、存档照常写成：' + JSON.stringify(r.full));
     assert(r.made && r.rm && r.back, '删除 / 恢复别的角色，战斗数据应跟着走：' + JSON.stringify(r));
     assert(r.reset.trash && r.reset.now === 0 && r.restored.k === 1 && r.restored.n && r.restored.trash === null, '删掉正在玩的角色、再恢复：' + JSON.stringify({ a: r.reset, b: r.restored }));
