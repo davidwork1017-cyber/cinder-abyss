@@ -39834,11 +39834,12 @@
     vsBrush(VSH.bar, 5, 3, HU_C, HU_C, 0, 0.45, 0.5);
     vsEmit(x0, 0.1, z0, dx, 0, dz, life * 0.95, 0.1);
   };
-  // 一刀：刀线顺着穿过去的方向 dir 贯穿目标，两头都伸出身子外面，左右换着斜。整条往镜头方向挪出一个身位（屏幕上的位置不变），不会被目标自己的身子挡住，不用另开一层；出口那边甩出几片碎屑，
+  // 一刀：刀线顺着穿过去的方向 dir 贯穿目标，两头都伸出身子外面，左右换着斜。整条以镜头为中心缩着往前挪几米（屏幕上的位置和粗细不变），画在目标和挡在前面的大怪上面，不用另开一层；出口那边甩出几片碎屑，
   // 中间一颗短命的小亮芯。带猎印多挨的那一刀交叉成 X；最后一刀更长更粗、再交一道，脚下一圈细环
   function huntLine(x, y, z, r, dir, len, dy, w, hexA, hexB, life) {
-    const cx = camera.position.x - x, cy = camera.position.y - y, cz = camera.position.z - z, c = (r * 1.6 + 0.9) / Math.max(1, Math.hypot(cx, cy, cz));
+    const cx = camera.position.x - x, cy = camera.position.y - y, cz = camera.position.z - z, c = Math.min(0.5, (r * 1.6 + 4.5) / Math.max(1, Math.hypot(cx, cy, cz)));
     x += cx * c; y += cy * c; z += cz * c;
+    len *= 1 - c; dy *= 1 - c; w *= 1 - c;
     const vx = Math.sin(dir) * len, vz = Math.cos(dir) * len, f = 0.42; // 目标后面伸出去的比前面长一点
     vsBrush(VSH.bar, 4, 3, HU_INK, HU_INK, 0, 0.4, 1);
     vsEmit(x - vx * f, y - dy * f, z - vz * f, vx, dy, vz, life * 0.9, w * 1.8);
