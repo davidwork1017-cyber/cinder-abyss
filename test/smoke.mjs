@@ -1114,6 +1114,7 @@ const FUNC_BLOCKS = [
       await ultSteps(); // 职业被动 / 角色技（ult-slice）
       await langSteps(); // 界面语言（lang-en 第 1 列火车，docs/i18n.md）
       await gateSteps(); // 编译闸（pc-hitch）：模拟并行编译扩展，打一仗查跟玩法有关的 draw 从没等过、区域外观跳过有上限
+      await statsSteps(); // 战斗数据（play-stats）：自己开浏览器
       await heroSteps(); // 职业主角的外观（hunter-model）：自己开浏览器，放在最后
     },
   },
@@ -31679,6 +31680,251 @@ async function imbueSteps() {
     assert(r.tipOn !== false, '长按应弹出详情：' + JSON.stringify(r));
     return r.tip.slice(0, 40) + '…';
   }));
+}
+
+// 战斗数据（play-stats，js/stats.js、tools/stats/report.mjs、docs/stats.md）。自动测试里默认不记，这几步用 G.pstats.enable(true) 打开
+async function statsSteps() {
+  const KEY = 'cinder-abyss-save-v1', SK1 = 'cinder-abyss-stats-1', STRASH = 'cinder-abyss-stats-trash';
+  const statKeys = () => ev(() => Object.keys(localStorage).filter((k) => k.startsWith('cinder-abyss-stats')).sort().join());
+  if (browser) await browser.close().catch(() => {});
+  ({ browser, page, errors } = await launch({ width: 1280, height: 800 }));
+  await install();
+
+  await step('战斗数据·只读：自动测试里默认不记、一个键都不写；同一个种子和熔渣巨像打 15 秒，记和不记的局面、取随机数次数、存档一字不差', async () => {
+    const canon = await ev(() => {
+      window.__testRand.seed('战斗数据·存档');
+      const s = G.newClassSave('guard');
+      s.seenHelp = s.seenStory = true;
+      for (const id of G.ui.hints().all) s.tut[id] = 1;
+      return JSON.stringify(s);
+    });
+    const run = async (on) => {
+      await ev(
+        ([KEY, s]) => {
+          window.__testRand.seed('战斗数据·启动');
+          G.holdSave(true);
+          localStorage.clear();
+          localStorage.setItem(KEY, s);
+          sessionStorage.setItem('cinder-test-hold', '1');
+        },
+        [KEY, canon]
+      );
+      await page.reload({ timeout: 90000 });
+      await install();
+      await until(() => !G.world.assetsPending(), null, 60000);
+      return ev(
+        ([KEY, on]) => {
+          const was = G.pstats.on;
+          if (on) G.pstats.enable(true);
+          const r = T.fingerprint('golem');
+          G.holdSave(false);
+          G.persist();
+          const n = G.pstats.count();
+          return { was, hash: r.hash, calls: r.calls, dmg: r.dmg, save: localStorage.getItem(KEY), n, keys: Object.keys(localStorage).filter((k) => k.startsWith('cinder-abyss-stats')).join() };
+        },
+        [KEY, on]
+      );
+    };
+    let off, on;
+    try {
+      off = await run(false);
+      on = await run(true);
+    } finally {
+      await ev(() => sessionStorage.removeItem('cinder-test-hold'));
+    }
+    assert(!off.was && !on.was && off.keys === '', '自动测试里默认不该记、不该有战斗数据的键：' + JSON.stringify({ was: [off.was, on.was], keys: off.keys }));
+    assert(on.n.f === 1 && on.n.a === 1 && on.dmg > 0, '打开以后应记着正在打的这一场：' + JSON.stringify({ n: on.n, dmg: on.dmg }));
+    assert(on.hash === off.hash && on.calls === off.calls, '记战斗数据不该动到模拟：' + JSON.stringify({ off: [off.hash, off.calls], on: [on.hash, on.calls] }));
+    assert(on.save === off.save, '存档应一字不差');
+    return '指纹 ' + on.hash + '，取随机数 ' + on.calls + ' 次，两遍一样；存档 ' + on.save.length + ' 字';
+  });
+
+  await step('战斗数据·记录：首领战打赢 / 倒下 / 走了各一场，字段、伤害合计、倒下原因、药剂对得上；进区记录和累计对得上；导出的文字解码后和页面里的一样，截断、改过的认得出来', async () => {
+    const r = await ev(async () => {
+      window.__testRand.seed('战斗数据·记录');
+      G.holdSave(true);
+      G.debug.hold(true);
+      localStorage.clear();
+      localStorage.setItem('cinder-abyss-save-v1', JSON.stringify(G.newClassSave('guard')));
+      G.loadSave();
+      G.computeStats();
+      T.hintsSeen();
+      G.holdSave(false);
+      const P = G.player, out = {};
+      G.enterZone(0, 0);
+      G.pstats.enable(true);
+      const boss = () => {
+        T.lane();
+        const b = G.spawnBoss('golem', P.x + 3, P.z, 1);
+        b.awake = true;
+        G.tick(1 / 60);
+        return b;
+      };
+      const hit = (b, n, stop) => {
+        let i = 0;
+        for (; i < n && !stop(b); i++) {
+          T.aim(b.x, b.z);
+          P.mana = P.maxMana;
+          G.input.mouse.b[2] = true;
+          G.tick(1 / 60);
+        }
+        G.input.mouse.b[2] = false;
+        return i;
+      };
+      // 1 打赢：无敌站桩，血量调小
+      P.god = true;
+      const a = boss();
+      a.hp = a.maxHp = 600;
+      out.ticks = hit(a, 60 * 60, (b) => b.dead);
+      out.dead = a.dead;
+      // 2 倒下
+      const b = boss();
+      hit(b, 60, () => false);
+      P.god = false;
+      P.iframe = 0;
+      P.life = P.maxLife * 0.5;
+      P.flask.life = 3;
+      G.useFlask('life');
+      P.iframe = 0;
+      G.hurtPlayer(1e6, 'fire', b);
+      out.pdead = P.dead;
+      for (let i = 0; i < 300 && P.dead; i++) G.tick(1 / 60);
+      out.back = !P.dead;
+      // 3 走了
+      P.god = true;
+      const c = boss();
+      hit(c, 60, () => false);
+      G.enterZone(0, 0);
+      out.data = G.pstats.data();
+      out.txt = await G.pstats.pack();
+      out.json = G.pstats.json();
+      P.god = false;
+      return out;
+    });
+    assert(r.dead && r.pdead && r.back, '三场没打成：' + JSON.stringify({ dead: r.dead, ticks: r.ticks, pdead: r.pdead, back: r.back }));
+    const d = r.data.slots[0].d, [w, l, q] = d.f;
+    assert(r.data.slots.length === 1 && d.f.length === 3 && d.a.length === 1 && d.f.map((x) => x.o).join() === 'kill,death,leave', '应有三场首领战（打赢、倒下、走了）和一次进区：' + JSON.stringify(d.f.map((x) => x.o)) + ' ' + d.a.length);
+    const sum = (x) => Object.values(x.sk).reduce((t, v) => t + v[3], 0);
+    assert(w.v === 1 && /\/[0-9a-z]+$/.test(w.b) && w.k === 'golem' && w.z === 'ash' && w.a === 0 && w.ti === 0 && w.lv === 1 && w.c === 'guard' && w.L === 1, '首领战的字段不对：' + JSON.stringify(w));
+    assert(w.g.w && w.g.w.length === 3 && w.g.n > 0 && w.g.hp > 0 && Array.isArray(w.g.bar), '装备和技能栏没记全：' + JSON.stringify(w.g));
+    assert(w.h1 === 0 && Math.abs(sum(w) - 600) <= Object.keys(w.sk).length && Math.abs(w.t - r.ticks / 60) < 0.2, '打赢那场：各来源伤害合计应等于首领的 600 点生命，用时对得上：' + JSON.stringify({ sum: sum(w), t: w.t, ticks: r.ticks, h1: w.h1, sk: w.sk }));
+    assert(Object.values(w.sk).some((v) => v[0] > 0 && v[1] > 0 && v[2] > 0), '应有出手、秒数、命中：' + JSON.stringify(w.sk));
+    assert(l.by === 'golem' && l.fl[0] === 1 && l.tk[2] > l.g.hp * 0.5 && l.h1 > 0, '倒下那场：谁打的、药剂、最重一下：' + JSON.stringify({ by: l.by, fl: l.fl, tk: l.tk, hp: l.g.hp, h1: l.h1 }));
+    assert(q.h1 > 0 && !q.by, '走了那场：' + JSON.stringify({ h1: q.h1, by: q.by }));
+    const v = d.a[0];
+    assert(v.k[2] === 1 && v.d.length === 1 && v.d[0][1] === 'golem' && v.fl[0] === 1 && v.t > w.t, '进区记录不对：' + JSON.stringify({ k: v.k, d: v.d, fl: v.fl, t: v.t }));
+    for (const id in v.sk) {
+      const t = d.t.guard[id], s = v.sk[id];
+      assert(t && t[0] === s[0] && t[2] === s[2] + s[3] + s[4] && Math.abs(t[3] - (s[5] + s[6] + s[7])) <= 2, '累计和进区记录对不上 ' + id + '：' + JSON.stringify({ t, s }));
+    }
+    const { decode, report } = await import('../tools/stats/report.mjs');
+    const noAt = (o) => JSON.stringify(Object.assign({}, o, { at: 0 }));
+    const back = decode('你好\n' + r.txt.replace(/(.{76})/g, '$1\n') + '\n发完了');
+    assert(noAt(back) === noAt(r.data) && noAt(decode(r.json)) === noAt(r.data), '导出的文字 / 文件解码后应和页面里的一样');
+    const bad = (t) => {
+      try {
+        decode(t);
+        return '';
+      } catch (e) {
+        return e.message;
+      }
+    };
+    const m = r.txt.length >> 1;
+    assert(bad(r.txt.slice(0, m)).includes('不完整') && bad(r.txt.slice(0, m) + (r.txt[m] === 'A' ? 'B' : 'A') + r.txt.slice(m + 1)).includes('校验'), '截断 / 改过的文字应报错');
+    const md = report(back);
+    assert(md.includes('熔渣巨像') && md.includes('烬卫') && md.includes('1 / 3') && !md.includes('undefined') && !md.includes('NaN'), '报告不对：' + md.slice(0, 1500));
+    return '打赢 ' + w.t + ' 秒，' + Object.keys(w.sk).length + ' 个来源合计 ' + sum(w) + '；文字 ' + r.txt.length + ' 字';
+  });
+
+  await step('战斗数据·存储：超过上限先丢最早的；存储满了让存档先写；删除角色跟进回收位、恢复时一起回来；重载后还在；清空只清战斗数据', async () => {
+    const r = await ev((K) => {
+      const out = {}, P = G.player, get = (k) => localStorage.getItem(k);
+      P.god = true;
+      // 造 500 次进区、150 场首领战（远超上限）
+      const o = JSON.parse(JSON.stringify(G.pstats.data().slots[0].d));
+      const big = { v: 1, f: [], a: [], t: o.t, lost: [0, 0] };
+      for (let i = 0; i < 150; i++) big.f.push(Object.assign({}, o.f[0], { at: i }));
+      for (let i = 0; i < 500; i++) big.a.push(Object.assign({}, o.a[0], { at: i }));
+      G.persist();
+      localStorage.setItem(K.SK1, JSON.stringify(big));
+      out.big = get(K.SK1).length;
+      G.pstats.enable(true);
+      T.lane();
+      const e = G.spawnMob('husk', P.x + 2, P.z, 1, { awake: true });
+      G.killEnemy(e);
+      G.enterZone(0, 0);
+      const save = () => JSON.stringify(G.save);
+      out.ok = G.persist() && get(K.KEY) === save();
+      const c = JSON.parse(get(K.SK1));
+      out.cap = { len: get(K.SK1).length, f: c.f.length, a: c.a.length, lost: c.lost, f0: c.f[0].at, f1: c.f[c.f.length - 1].at, now: c.a[c.a.length - 1].at > 1e9 };
+      // 存储满了：总字数封在现在的位置，存档要变大
+      const total = () => Object.keys(localStorage).reduce((n, k) => n + k.length + get(k).length, 0);
+      const orig = Storage.prototype.setItem, lim = total() + 10;
+      Storage.prototype.setItem = function (k, v) {
+        if (this === localStorage && total() - (get(k) === null ? 0 : k.length + get(k).length) + k.length + String(v).length > lim) throw new DOMException('quota', 'QuotaExceededError');
+        return orig.call(this, k, v);
+      };
+      try {
+        for (let i = 0; i < 8; i++) G.save.bag.push(G.rollItem(3, 1));
+        out.full = { ok: G.persist(), same: get(K.KEY) === save(), bar: G.ui.saveBarKind(), len: (get(K.SK1) || '').length };
+      } finally {
+        Storage.prototype.setItem = orig;
+      }
+      // 别的栏：删除 → 回收位 → 恢复
+      out.made = G.slots.create(1);
+      const st = JSON.stringify({ v: 1, f: [o.f[0]], a: [], t: {}, lost: [0, 0] });
+      localStorage.setItem('cinder-abyss-stats-2', st);
+      out.rm = G.slots.remove(1) && get('cinder-abyss-stats-2') === null && get(K.STRASH) === st;
+      out.back = G.slots.restore() === 1 && get('cinder-abyss-stats-2') === st && get(K.STRASH) === null;
+      G.slots.remove(1);
+      // 正在玩的：删掉换成新角色，数据进回收位、新角色从头记；恢复到空栏时一起回来
+      const n0 = JSON.parse(get(K.SK1)).f.length;
+      G.resetSave();
+      out.reset = { trash: JSON.parse(get(K.STRASH)).f.length === n0, now: G.pstats.data().slots.filter((s) => s.cur && s.d.f.length).length };
+      const k = G.slots.restore();
+      out.restored = { k, n: JSON.parse(get('cinder-abyss-stats-' + (k + 1))).f.length === n0, trash: get(K.STRASH) };
+      P.god = false;
+      return out;
+    }, { KEY, SK1, STRASH });
+    assert(r.big > 400 * 1024 && r.ok && r.cap.len <= 300 * 1024 && r.cap.len > 200 * 1024, '超过上限应裁到 300 KB 以内：' + JSON.stringify(r));
+    assert(r.cap.lost[1] > 0 && r.cap.a === 501 - r.cap.lost[1] && r.cap.f === 150 - r.cap.lost[0] && r.cap.f0 === r.cap.lost[0] && r.cap.f1 === 149 && r.cap.now, '应先丢最早的，最新的都在：' + JSON.stringify(r.cap));
+    assert(r.full.ok && r.full.same && r.full.bar === null && r.full.len < r.cap.len, '存储满了应让战斗数据让位、存档照常写成：' + JSON.stringify(r.full));
+    assert(r.made && r.rm && r.back, '删除 / 恢复别的角色，战斗数据应跟着走：' + JSON.stringify(r));
+    assert(r.reset.trash && r.reset.now === 0 && r.restored.k === 1 && r.restored.n && r.restored.trash === null, '删掉正在玩的角色、再恢复：' + JSON.stringify({ a: r.reset, b: r.restored }));
+    // 重载：恢复回来的角色的数据还在
+    await ev(() => G.slots.select(1));
+    await ev(() => G.holdSave(true));
+    await page.reload({ timeout: 90000 });
+    await install();
+    const re = await ev(() => {
+      const n = JSON.parse(localStorage.getItem('cinder-abyss-stats-2')).f.length;
+      G.pstats.enable(true);
+      const c = G.pstats.data().slots.find((s) => s.cur);
+      return { n, slot: c && c.slot, f: c && c.d.f.length };
+    });
+    assert(re.n > 0 && re.slot === 2 && re.f === re.n, '重载后应读回第 2 栏的数据：' + JSON.stringify(re));
+    // 设置：复制、清空（先问一次）
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    await openSettings();
+    await page.click('#p-view [data-tact="st-copy"]');
+    await until(() => /已复制（约 \d+ KB）|浏览器不让复制/.test(document.querySelector('#p-view').innerText), null, 20000);
+    const ui = await ev(async () => ({ txt: document.querySelector('#p-view').innerText, clip: await navigator.clipboard.readText().catch((e) => String(e)) }));
+    const { decode } = await import('../tools/stats/report.mjs');
+    const got = decode(ui.clip);
+    assert(ui.txt.includes('已复制') && got.slots.find((s) => s.slot === 2).d.f.length === re.n, '「复制」应把文字放进剪贴板：' + ui.clip.slice(0, 80));
+    const others = () => ev(() => JSON.stringify(Object.keys(localStorage).filter((k) => !k.startsWith('cinder-abyss-stats')).sort().map((k) => [k, localStorage.getItem(k)])));
+    const before = await others(), k0 = await statKeys();
+    await page.click('#p-view [data-tact="st-clear"]');
+    assert((await statKeys()) === k0 && (await ev(() => document.querySelector('#p-view').innerText)).includes('找不回来'), '「清空」应先问一次');
+    await page.click('#p-view [data-tact="st-clear-no"]');
+    assert((await statKeys()) === k0, '取消后什么都不该动');
+    await page.click('#p-view [data-tact="st-clear"]');
+    await page.click('#p-view [data-tact="st-clear-yes"]');
+    assert((await statKeys()) === '' && (await others()) === before, '清空应只清战斗数据：' + (await statKeys()));
+    await closeSettings();
+    await ev(() => { G.pstats.enable(false); localStorage.clear(); });
+    return Math.round(r.big / 1024) + ' KB → ' + Math.round(r.cap.len / 1024) + ' KB（首领战 ' + r.cap.f + '、进区 ' + r.cap.a + '）；存储满时让到 ' + Math.round(r.full.len / 1024) + ' KB';
+  });
 }
 
 // 职业主角的外观（hunter-model）：没有职业的存档照旧是烬卫的 aihero；夜猎的存档（包已经在缓存里）进区画第一帧时就是夜猎的模型，
