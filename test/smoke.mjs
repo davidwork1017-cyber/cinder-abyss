@@ -32937,7 +32937,7 @@ async function smithSteps() {
 const G4 = (n) => ['rare', 'add', 'swap', 'val'].every((k) => n[k] >= 100);
 
 async function heroSteps() {
-  await step('职业外观（hunter-model / lamp-model）：没有职业是烬卫的 aihero；夜猎、掌灯人存档（包在缓存里）第一帧就是自己的模型、没走晚到的路；预览原地换来换去；按住 / 包坏了退回 aihero，不报错', async () => {
+  await step('职业外观（hunter-model / lamp-model / gunner-hero）：没有职业是烬卫的 aihero；夜猎、掌灯人、炉匠存档（包在缓存里）第一帧就是自己的模型、没走晚到的路；预览原地换来换去；按住 / 包坏了退回 aihero，不报错', async () => {
     if (browser) await browser.close().catch(() => {});
     ({ browser, page, errors } = await launch({ width: 1280, height: 800 }));
     await install();
@@ -32959,7 +32959,7 @@ async function heroSteps() {
     const ready = () => until(() => window.G && G.state && G.state.zone && G.player && G.player.ent && window.__heroFirst, null, 90000);
     const v0 = await ev(() => Object.assign(G.world.heroInfo(), { kits: G.world.heroKits().join(), q: G.world.quality() }));
     assert(v0.cls === 'guard' && v0.rigCls === 'guard' && /^aihero_(hi|lo)$/.test(v0.model) && v0.pack === null && v0.swaps === 0 && v0.preloadMs === -1, '没有职业的存档应是烬卫的 aihero、不要职业包、没换过：' + JSON.stringify(v0));
-    assert(v0.kits === 'guard,hunt,lamp', '有外观的职业：' + v0.kits);
+    assert(v0.kits === 'guard,hunt,lamp,forge', '有外观的职业：' + v0.kits);
     // 先把夜猎的包要一次（进 HTTP 缓存），再写一个夜猎的存档重载
     const warm = await ev(() => G.world.heroNeed('hunt'));
     assert(warm === true, '夜猎的模型包应能加载');
@@ -33050,11 +33050,56 @@ async function heroSteps() {
     const lb = await ev(() => ({ first: window.__heroFirst, now: G.world.heroInfo(), cls: G.save.cls, kit: !!G.player.ent.rig.kitSim }));
     await page.unroute('**/js/assets/hero-lamp-*.js');
     assert(lb.cls === 'lamp' && lb.now.rigCls === 'guard' && /^aihero_(hi|lo)$/.test(lb.now.model) && lb.now.preloadOk === false && lb.first.rigCls === 'guard' && !lb.kit, '掌灯人的包坏了应退回烬卫的 aihero 进区：' + JSON.stringify(lb));
+    // gunner-hero：炉匠（第一帧就是炉匠的模型；三角形不超过同一档的烬卫；散热口的亮度跟着热度走、过载的只读状态能顶掉它；包坏了退回 aihero）
+    assert((await ev(() => G.world.heroNeed('forge'))) === true, '炉匠的模型包应能加载');
+    await ev(() => {
+      G.save.cls = 'forge';
+      G.persist();
+      G.holdSave(true);
+    });
+    await page.reload({ timeout: 90000 });
+    await ready();
+    await install();
+    const gf = await ev(() => {
+      G.debug.god(true);
+      const W = G.world, P = G.player, e = P.ent, out = { first: window.__heroFirst, now: W.heroInfo(), socks: ['vent0', 'vent1', 'handL'].filter((k) => e.rig.sockets[k]) };
+      // 亮度 = 自发光材质的 ei0（受击闪白不改它）；每档先走 1 秒让它跟上
+      const at = (heat, hv) => {
+        if (hv) G.state.heatVent = hv; else delete G.state.heatVent;
+        for (let i = 0; i < 60; i++) {
+          P.gauge.heat = heat;
+          P.gauge.heatIdle = 0;
+          G.debug.step(1 / 60);
+        }
+        return e.glowMat.userData.ei0;
+      };
+      out.cold = at(0);
+      out.half = at(50);
+      out.hot = at(100);
+      out.over = at(0, { k: 1 });
+      out.off = at(0);
+      W.setPlayerClass('guard');
+      out.guardTris = W.heroInfo().tris;
+      W.setPlayerClass('forge');
+      out.back = W.heroInfo();
+      return out;
+    });
+    assert(gf.first.rigCls === 'forge' && gf.first.model === 'aihero_forge_' + lo && gf.first.late === 0 && gf.first.preloadOk === true && gf.first.pack === 'hero-forge-' + lo, '炉匠存档（包在缓存里）第一帧就应是炉匠的模型：' + JSON.stringify(gf));
+    assert(gf.socks.length === 3, '炉匠应有两个管口和左手的挂点：' + gf.socks);
+    assert(gf.cold > 0 && gf.half > gf.cold * 1.5 && gf.hot > gf.half * 1.2 && Math.abs(gf.over - gf.hot) < gf.hot * 0.02 && Math.abs(gf.off - gf.cold) < gf.hot * 0.02, '散热口应随热度变亮，G.state.heatVent 能顶掉热度、删掉就还原：' + JSON.stringify(gf));
+    assert(gf.now.tris <= gf.guardTris && gf.back.rigCls === 'forge', '炉匠整副骨架（含散热口）的三角形不应超过同一档的烬卫：' + JSON.stringify({ forge: gf.now.tris, guard: gf.guardTris }));
+    await page.route('**/js/assets/hero-forge-*.js', (r) => r.fulfill({ status: 200, contentType: 'application/javascript', body: '/* blocked */' }));
+    await page.reload({ timeout: 90000 });
+    await ready();
+    await install();
+    const gb = await ev(() => ({ first: window.__heroFirst, now: G.world.heroInfo(), cls: G.save.cls }));
+    await page.unroute('**/js/assets/hero-forge-*.js');
+    assert(gb.cls === 'forge' && gb.now.rigCls === 'guard' && /^aihero_(hi|lo)$/.test(gb.now.model) && gb.now.preloadOk === false && gb.first.rigCls === 'guard', '炉匠的包坏了应退回烬卫的 aihero 进区：' + JSON.stringify(gb));
     await ev(() => {
       delete G.save.cls;
       G.persist();
     });
-    return '第一帧 ' + f.first.model + ' / ' + lf.first.model + '（等包 ' + f.first.preloadMs + ' / ' + lf.first.preloadMs + ' ms；掌灯人 ' + lf.now.tris + ' ≤ 烬卫 ' + lf.guardTris + ' 三角形）；包坏了 ' + b.now.model + ' / ' + lb.now.model;
+    return '炉匠 ' + gf.first.model + ' ' + gf.now.tris + ' ≤ ' + gf.guardTris + '，散热口 ' + [gf.cold, gf.half, gf.hot].map((x) => x.toFixed(2)).join(' / ') + '；第一帧 ' + f.first.model + ' / ' + lf.first.model + '（等包 ' + f.first.preloadMs + ' / ' + lf.first.preloadMs + ' ms；掌灯人 ' + lf.now.tris + ' ≤ 烬卫 ' + lf.guardTris + ' 三角形）；包坏了 ' + b.now.model + ' / ' + lb.now.model;
   });
 }
 
