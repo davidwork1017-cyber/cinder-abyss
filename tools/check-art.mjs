@@ -370,9 +370,9 @@ export function checkMmAtlas(bad) {
   for (const k of need) if (!A.map[k]) bad(id, '图集里缺 ' + k);
 }
 
-// 像素风界面（ui-px-base）：css/ui-px-flat.css 是从 css/style.css 生成的，css/ui-px-art.css 是脚本画的；改了 style.css / 生成脚本忘了重跑会在这里报，报错里写着要跑哪条命令
+// 像素风界面（ui-px-base / ui-px-icons）：css/ui-px-flat.css 是从 css/style.css 生成的，css/ui-px-art.css 是脚本画的，assets/ui/icons-px.png 是从 js/icons.js 重画的；改了 style.css / 图标 / 生成脚本忘了重跑会在这里报，报错里写着要跑哪条命令
 export function checkUiPx(bad) {
-  for (const f of ['tools/ui-px/flatten.mjs', 'tools/ui-px/gen.mjs']) {
+  for (const f of ['tools/ui-px/flatten.mjs', 'tools/ui-px/gen.mjs', 'tools/ui-px/icons.mjs']) {
     try {
       execFileSync(process.execPath, [path.join(root, f), '--check'], { stdio: ['ignore', 'pipe', 'pipe'] });
     } catch (e) {

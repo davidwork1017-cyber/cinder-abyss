@@ -36,11 +36,12 @@ const crescent = (p, r, a0, a1, t) => { // 新月：外弧半径 r，中间厚 t
 };
 
 // ---------- 技能 ----------
-// 霜环：一圈霜环，四长四短的冰刺
+// 霜环：八角的冰冠套成一圈，中间空着
 on('sk-nova', (g, P) => {
-  for (let i = 0; i < 8; i++) P.solid(g, (p) => p.P([0, i % 2 ? -23 : -30, 3.6, -13, -3.6, -13]), i % 2 ? ICE : '#c8ecff', { m: P.rot(i * 45), lw: 0, hi: 0.3, lo: 0.2 });
-  P.tube(g, (p) => p.E(0, 0, 13.5), '#58b4ec', 4.6);
-  P.spark(g, 0, 0, 5.4, ICE);
+  const star = (p, a, b) => { const q = []; for (let i = 0; i < 16; i++) { const r = i % 2 ? b : a, t = (i / 16) * P.TAU - P.TAU / 4; q.push(Math.cos(t) * r, Math.sin(t) * r); } return p.P(q); };
+  P.solid(g, (p) => star(p, 30, 18), '#a4dcff', { hi: 0.55, lo: 0.45 });
+  P.solid(g, (p) => p.E(0, 0, 12, 12), '#1c3a5c', { lw: 0, hi: 0, lo: 0 });
+  P.spark(g, 0, 0, 7, '#c8ecff');
 });
 // 影步连斩：一把亮剑在前，两道影子剑错开跟在后面
 on('sk-shadestep', (g, P) => {
@@ -277,3 +278,16 @@ function revolver(g, P, barrel, body, grip, hot) {
 on('it-weapon-12-0', (g, P) => revolver(g, P, '#d8a44c', '#a0703e', '#5c3a24'));
 on('it-weapon-12-1', (g, P) => revolver(g, P, '#b8bec8', '#82889a', '#7c4a2a'));
 on('it-weapon-12-2', (g, P) => revolver(g, P, '#6e6474', '#544a5a', '#5a1a12', '#f6863a'));
+
+// ---------- 第二遍：进游戏看了以后补的 ----------
+// 飞刃：三片宽刃的回旋镖，绕着中间的轴
+on('sk-blade', (g, P) => {
+  for (let i = 0; i < 3; i++) P.solid(g, (p) => p.M(-3, 2).C(-9, -10, -5, -26, 14, -28).C(6, -20, 6, -12, 8, -3).Z(), '#cfd6e4', { m: P.rot(i * 120), hi: 0.55, lo: 0.45 });
+  P.solid(g, (p) => p.E(0, 0, 5.6), '#4a5468', { hi: 0.3, lo: 0.3 });
+});
+// 翻滚：一道粗箭头翻过去，后面两道风
+on('ui-roll', (g, P) => {
+  P.tube(g, (p) => p.M(-17, 10).C(-15, -17, 13, -19, 17, 2), '#ffb54a', 6.4);
+  P.solid(g, (p) => p.P([6, 1, 28, 1, 17, 17]), '#ffb54a', { hi: 0.4, lo: 0.3 });
+  P.line(g, (p) => p.M(-28, 1).L(-21, 1).M(-29, 10).L(-22, 10).M(-27, 19).L(-9, 19), '#e8702a', 3);
+});

@@ -256,6 +256,13 @@ async function install() {
         P.roll.t = 0;
         W.setEnt(P.ent, x, z, P.face);
       },
+      // 这个 .ico 上画着什么（ui-px-icons）：像素风界面开着时图画在 ::before 上（图集里的第几格），关着时是 js/icons.js 画的 data URL；什么都没画 → ''
+      ico(n) {
+        if (!n) return '';
+        const c = getComputedStyle(n), b = getComputedStyle(n, '::before'), i = c.getPropertyValue('--ix').trim() + ',' + c.getPropertyValue('--iy').trim();
+        if (b.content !== 'none' && b.backgroundImage.includes('assets/ui/icons-px.png') && i !== '0,0' && parseFloat(b.width) >= 10) return 'px ' + i;
+        return /^url\("?data:image\/png/.test(c.backgroundImage) ? c.backgroundImage : '';
+      },
       // 只推进镜头与特效，不推进 AI
       settle() {
         for (let i = 0; i < 120; i++) W.update(1 / 60);
@@ -1344,7 +1351,7 @@ async function mainBody() {
         sub: document.getElementById('zone-sub').textContent,
         slots: document.querySelectorAll('#slots .slot').length,
         bar: T.hudBar(),
-        icons: Array.from(document.querySelectorAll('#slots .slot .s-img')).map((n) => getComputedStyle(n).backgroundImage.startsWith('url("data:image/png')).join(),
+        icons: Array.from(document.querySelectorAll('#slots .slot .s-img')).map((n) => !!T.ico(n)).join(),
         life: document.getElementById('life-num').textContent,
         mana: document.getElementById('mana-num').textContent,
         lv: document.getElementById('xp-lv').textContent,
@@ -7227,7 +7234,7 @@ async function mainBody() {
     const card = await ev(() => {
       const c = T.skCard(Object.keys(G.SKILLS).find((id) => G.SKILLS[id].name === '焚骨祭司'));
       const ico = c && c.querySelector('.ico');
-      return { txt: c ? c.textContent : '', ico: ico ? getComputedStyle(ico).backgroundImage.length > 30 : false };
+      return { txt: c ? c.textContent : '', ico: !!T.ico(ico) };
     });
     await closePanel();
     assert(/火弹爆炸半径/.test(card.txt) && /焰蓄 7 点/.test(card.txt) && /坠焰/.test(card.txt) && /灼链/.test(card.txt) && /数量/.test(card.txt) && card.ico, '祭司的技能卡应写出火弹半径、焰蓄与大招，并有图标：' + card.txt.slice(0, 200));
@@ -7984,7 +7991,7 @@ async function mainBody() {
     const r = await ev(() => {
       const keys = G.icons.keys();
       const urls = keys.map((k) => G.icons.url(k));
-      const bg = (n) => getComputedStyle(n).backgroundImage;
+      const bg = T.ico;
       const cells = Array.from(document.querySelectorAll('.cell[data-item] > .ico'));
       const sizes = cells.map((n) => n.getBoundingClientRect().width);
       return {
@@ -7993,11 +8000,11 @@ async function mainBody() {
         // 应有的数量：每个装备基底的每一档名字、每个技能（含武器技、烬铸技、远程普攻与量表技）
         // 混沌流：异常图标多了渊缚（6 个），星蚀有自己的物品图标（it-uq-xingshi，算在装备那一类里）
         want: [G.SLOTS.reduce((n, sl) => n + G.BASES[sl].reduce((m, b) => m + b.names.length, 0), 0) + (G.icons.uqIcons ? G.icons.uqIcons().length : 0), G.CUR_IDS.length, Object.keys(G.SKILLS).length, Object.keys(G.SUPPORTS).length, 7, 1].join(), // 异常小签 6 → 7：skill-expand 加了流血
-        cellIcons: cells.length, cellOk: cells.every((n) => bg(n).startsWith('url("data:image/png')), minSize: Math.min.apply(null, sizes), maxSize: Math.max.apply(null, sizes),
+        cellIcons: cells.length, cellOk: cells.every((n) => !!bg(n)), minSize: Math.min.apply(null, sizes), maxSize: Math.max.apply(null, sizes),
         distinct: new Set(cells.map(bg)).size,
-        eq: Array.from(document.querySelectorAll('.eq > .ico')).filter((n) => bg(n).startsWith('url("data:image/png')).length,
-        cur: Array.from(document.querySelectorAll('.cur > .ico')).filter((n) => bg(n).startsWith('url("data:image/png')).length,
-        craft: Array.from(document.querySelectorAll('.craft-btn > .ico')).filter((n) => bg(n).startsWith('url("data:image/png')).length,
+        eq: Array.from(document.querySelectorAll('.eq > .ico')).filter((n) => !!bg(n)).length,
+        cur: Array.from(document.querySelectorAll('.cur > .ico')).filter((n) => !!bg(n)).length,
+        craft: Array.from(document.querySelectorAll('.craft-btn > .ico')).filter((n) => !!bg(n)).length,
         head: !!document.querySelector('.sheet .sh-head .ibox > .ico'),
         glyphLeft: document.querySelectorAll('.c-glyph, .s-glyph').length,
       };
@@ -8032,6 +8039,58 @@ async function mainBody() {
     assert(px.n === r.n && px.thin.length === 0, '有图标解码后几乎是空的：' + JSON.stringify(px));
     await closePanel();
     return r.n + ' 个图标（每张不透明像素 ≥ ' + px.min + '）';
+  });
+
+  // ui-px-icons：像素风界面的图标（「像素画面」开着）。图集里每个图标都有；每个图标像素正好是整数个屏幕像素；拨开关当场换、来回一样
+  await step('像素图标：全部图标在图集里都有像素版；背包、技能页里每个图标像素都是整数个屏幕像素、不超出格子；关掉「像素画面」换回原来的图标（先画好再换，中间不空）、预热照常画完；再打开和原来一样', async () => {
+    const read = () => ev(() => {
+      const u = G.uipx.st, out = { n: 0, bad: [], sig: [] };
+      for (const e of document.querySelectorAll('.ico')) {
+        const b = e.getBoundingClientRect();
+        if (!b.width || !e.checkVisibility()) continue;
+        const D = Math.min(b.width, b.height) * devicePixelRatio, w = parseFloat(getComputedStyle(e, '::before').width) * u.kd, k = T.ico(e), f = G.icons.px.pick(Math.floor(D + 0.3), u.P);
+        out.n++;
+        out.sig.push(k + '@' + Math.round(w));
+        if (!k.startsWith('px ') || Math.abs(w - f[0] * f[1]) > 0.05 || w > D + 0.5) out.bad.push(e.className + ' ' + D.toFixed(1) + ' → ' + w.toFixed(2) + '（应 ' + f.join('×') + '）' + k);
+      }
+      return out;
+    });
+    const cov = await ev(() => {
+      const at = G.icons.px.at, all = G.icons.keys().concat(G.icons.fragIcons(), G.icons.uiIcons().map((k) => 'ui-' + k), G.icons.rqIcons().map((k) => 'it-rq-' + k), 'basicnone');
+      return { n: new Set(all).size, miss: [...new Set(all)].filter((k) => !at[k]), pick: [48, 40, 36, 30, 26, 20, 16].map((D) => G.icons.px.pick(D, 2).join('×')).join(' ') };
+    });
+    assert(!cov.miss.length, '图集里没有这些图标（重跑 node tools/ui-px/icons.mjs）：' + cov.miss.join('、'));
+    assert(cov.pick === '24×2 20×2 18×2 28×1 26×1 20×1 16×1', '格数挑得不对：' + cov.pick);
+    const rs = [];
+    for (const tab of ['skills', 'inv']) {
+      await ev((t) => { G.ui.close(); G.ui.open(t); }, tab);
+      await panelSettled();
+      const r = await read();
+      assert(r.n > 12 && !r.bad.length, tab + ' 页的像素图标不对：' + r.bad.length + '/' + r.n + ' ' + r.bad.slice(0, 5).join(' ｜ '));
+      rs.push(r);
+    }
+    // 关掉：换过去之前一直显示像素图标，换的那一刻页面上的图标都已经画好
+    const gap = await ev(async () => {
+      let hole = 0;
+      const shown = () => [...document.querySelectorAll('.ico')].filter((e) => e.getClientRects().length && /\bico-/.test(e.className));
+      G.uipx.set(false);
+      for (const t0 = performance.now(); performance.now() - t0 < 60000; ) {
+        hole += shown().filter((e) => !T.ico(e)).length;
+        if (!G.icons.px.on) break;
+        await new Promise((f) => setTimeout(f, 30));
+      }
+      return { hole, on: G.icons.px.on, off: document.getElementById('icon-rules-px').disabled, data: shown().every((e) => T.ico(e).startsWith('url(')), n: shown().length };
+    });
+    assert(!gap.hole && !gap.on && gap.off && gap.data && gap.n > 12, '关掉后应换回原来的图标、中间不空：' + JSON.stringify(gap));
+    await until(() => G.icons.ready(), null, 300000).catch(() => {
+      throw new Error('关掉「像素画面」后图标没有在空闲时画完');
+    });
+    await ev(() => G.uipx.set(true));
+    await until(() => G.icons.px.on && G.icons.ready(), null, 30000);
+    const back = await read();
+    assert(JSON.stringify(back) === JSON.stringify(rs[1]), '再打开应和关掉之前一样：' + JSON.stringify([rs[1].sig.slice(0, 6), back.sig.slice(0, 6), back.bad.slice(0, 3)]));
+    await ev(() => G.ui.close());
+    return cov.n + ' 个都有；技能页 ' + rs[0].n + '、背包 ' + rs[1].n + ' 个图标都落在整像素上';
   });
 
   await uiStep('拖拽：背包 → 装备栏（高亮可放的格子）/ 互换 / 放错格子 / 装备栏 → 背包 / 背包内换位并存档 / Esc 取消', async () => {
@@ -8984,7 +9043,7 @@ async function mainBody() {
           G.save.equip.weapon = G.rollItem(5, 0, 'weapon', b);
           G.computeStats();
           await wait(2);
-          out.follow.push(ws().dataset.skill === G.BASES.weapon[b].wskill && !ws().classList.contains('empty') && getComputedStyle(ws().querySelector('.s-img')).backgroundImage.startsWith('url("data:image/png'));
+          out.follow.push(ws().dataset.skill === G.BASES.weapon[b].wskill && !ws().classList.contains('empty') && !!T.ico(ws().querySelector('.s-img')));
         }
         // 冷却：R 格上出现读秒与转圈
         const id = G.weaponSkill();
@@ -9588,7 +9647,7 @@ async function mainBody() {
       learn: Array.from(document.querySelectorAll('.sm-learn')).map((b) => b.dataset.skill).sort().join(),
       learnTxt: (document.querySelector('.sm-learn') || {}).innerText || '',
       more: (document.querySelector('.skill-more .sm-title') || {}).innerText || '',
-      icon: getComputedStyle(document.querySelector('.blank-bar .ico')).backgroundImage.startsWith('url("data:image/png'),
+      icon: !!T.ico(document.querySelector('.blank-bar .ico')),
       rows: Array.from(document.querySelectorAll('.sk-row')).map((n) => n.innerText).join(' | '),
       // UI-R B2：一次一张卡，每张学会的技能卡各看一遍
       ups: T.skCards((c) => c.querySelectorAll('.blank-up').length).reduce((x, y) => x + y, 0),
@@ -36467,7 +36526,7 @@ async function touchSteps() {
 
   await step('触屏：按钮是图标（touch-icons）——顶栏 7 个、翻滚键、F 键画着 G.icons.ui 的图标、不写字，中文名在 aria-label；首领条里 F 的角标换成图标；帮助页的操作说明画出图标、写着中文名', async () => {
     const r = await ev(() => {
-      const img = (e) => !!e && /^url\("?data:image\/png/.test(getComputedStyle(e).backgroundImage);
+      const img = (e) => !!T.ico(e);
       const shown = (e) => !!e && getComputedStyle(e).display !== 'none' && e.getClientRects().length > 0;
       const top = Array.from(document.querySelectorAll('#t-top [data-tt]')).map((b) => ({ k: b.dataset.tt, txt: b.textContent.trim(), aria: b.getAttribute('aria-label') || '', img: img(b.querySelector('.t-ico')), w: Math.round(b.getBoundingClientRect().width), on: shown(b) }));
       const d = document.getElementById('dodge'), ui = d.querySelector('.d-ui'), glyph = d.querySelector('.d-icon > span');
@@ -38507,7 +38566,7 @@ async function touchSteps() {
             aim: G.input.aim,
             go: go.top >= 0 && go.bottom <= innerHeight && go.left >= 0 && go.right <= innerWidth,
             // touch-icons：翻滚键桌面也画图标（「翻」字藏起来、键名「空格」照旧）；首领条的 F 照旧是按键，手的图标不画
-            roll: /^url\("?data:image\/png/.test(getComputedStyle(document.querySelector('#dodge .d-ui')).backgroundImage) && getComputedStyle(document.querySelector('#dodge .d-icon > span')).display === 'none' && document.querySelector('#dodge .s-key').textContent === '空格',
+            roll: !!T.ico(document.querySelector('#dodge .d-ui')) && getComputedStyle(document.querySelector('#dodge .d-icon > span')).display === 'none' && document.querySelector('#dodge .s-key').textContent === '空格',
             fk: getComputedStyle(document.querySelector('#boss-break .t-fk')).display === 'none' && getComputedStyle(document.querySelector('#boss-break kbd')).display !== 'none',
           };
         })
