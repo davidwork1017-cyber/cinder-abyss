@@ -1,0 +1,149 @@
+/* ui-px（ui-pixel-study）：像素风界面的手写部分。成片的平色 / 直角 / 硬投影在 ui-px-flat.css（从 style.css 生成），
+   边框和小件在 ui-px-art.css、像素字体在 ui-px-font.css（都由 tools/ui-px/gen.mjs 生成）。
+   html.ui-px 三个方向共用；html.ui-pxf 有像素边框（A、B）；html.ui-pxn 用像素数字（B）。
+   --p 一个界面像素的长度（js/uipx.js 算，永远是整数个屏幕像素）；九宫格：slice N、宽 N × --p */
+html.ui-px { --line-2: #5c3a24; --bronze: #a0703e; }
+html.ui-px #hud, html.ui-px #panel, html.ui-px #pause, html.ui-px #tip { image-rendering: pixelated; }
+html.ui-px .tn .halo { display: none; }
+html.ui-px #tree-svg .te, html.ui-px #tree-svg .shape, html.ui-px #tree-svg .inner, html.ui-px .tdeco circle { shape-rendering: crispEdges; filter: none; }
+html.ui-px .sec-title::after { background: var(--line-2); }
+html.ui-px #panel, html.ui-px #pause { background: rgba(7, 6, 10, 0.72); }
+
+/* ---------- 共用：九宫格边框 ---------- */
+html.ui-pxf .uipx-orb, html.ui-pxf .uipx-tree, html.ui-pxf .uipx-h, html.ui-pxf .ico { image-rendering: pixelated; }
+html.ui-pxf #panel-win, html.ui-pxf .pause-card {
+  background: var(--a-grain) 0 0 / calc(64 * var(--p)) calc(64 * var(--p)) #120e16; border: none; box-shadow: none;
+  border-image: var(--a-win) 12 fill / calc(12 * var(--p)) / calc(4 * var(--p)) stretch; border-style: solid; border-width: 0.01px; border-color: transparent;
+}
+html.ui-pxf #panel-win::before, html.ui-pxf #panel-win::after { display: none; }
+html.ui-pxf #panel-head { background: none; border-bottom: none; box-shadow: 0 var(--p) 0 #07060a, 0 calc(2 * var(--p)) 0 #5c3a24; }
+html.ui-pxf .brand i, html.ui-pxf .sec-title::before { width: calc(5 * var(--p)); height: calc(5 * var(--p)); transform: none; box-shadow: none; background: var(--a-gem) 0 0 / 100% 100% no-repeat; }
+html.ui-pxf #zone-sub i { width: calc(5 * var(--p)); height: calc(5 * var(--p)); margin: 0 7px; transform: none; background: var(--a-gemb) 0 0 / 100% 100% no-repeat; vertical-align: 0; }
+html.ui-pxf .tab { isolation: isolate; }
+html.ui-pxf .tab.on::before { background: #2a1a14; z-index: -1; }
+html.ui-pxf .tab::after { left: 0; right: 0; bottom: 0; height: calc(2 * var(--p)); background: #e8702a; border-top: var(--bw) solid #ffd37a; }
+
+/* 浮窗、卡片：颜色跟着稀有度 */
+html.ui-pxf .icard, html.ui-pxf .tcard, html.ui-pxf #confirm, html.ui-pxf #coach {
+  --fr: var(--a-card-n);
+  background: none; box-shadow: none; border: calc(3 * var(--p)) solid transparent;
+  border-image: var(--fr) 6 fill / calc(6 * var(--p)) / 0 stretch;
+}
+html.ui-pxf .icard.r0 { --fr: var(--a-card-r0); }
+html.ui-pxf .icard.r1 { --fr: var(--a-card-r1); }
+html.ui-pxf .icard.r2 { --fr: var(--a-card-r2); }
+html.ui-pxf .icard.r3 { --fr: var(--a-card-r3); }
+html.ui-pxf .icard.r4 { --fr: var(--a-card-r4); }
+html.ui-pxf #confirm { --fr: var(--a-card-red); }
+html.ui-pxf .ic-head { background: color-mix(in srgb, var(--rc) 14%, #1c1722); border-bottom: var(--bw) solid color-mix(in srgb, var(--rc) 40%, #07060a); }
+html.ui-pxf .ic-sep { height: var(--p); background: #3a3340; }
+html.ui-pxf .ic-vd, html.ui-pxf .ic-wsk, html.ui-pxf .tc-state, html.ui-pxf .side-coach { border-width: var(--bw); }
+
+/* 按钮、分段、开关、键帽 */
+html.ui-pxf .btn, html.ui-pxf .seg-b, html.ui-pxf .chk, html.ui-pxf .m-btn, html.ui-pxf .tree-zoom button, html.ui-pxf #pp-remind, html.ui-pxf .kh {
+  --fr: var(--a-btn);
+  background: none; box-shadow: none; border-color: transparent; border-image: var(--fr) 4 fill / calc(4 * var(--p)) / 0 stretch;
+}
+html.ui-pxf .btn:hover:not(:disabled), html.ui-pxf .chk:hover, html.ui-pxf .m-btn:hover, html.ui-pxf .kh:hover, html.ui-pxf .tree-zoom button:hover { --fr: var(--a-btn-hi); background: none; box-shadow: none; }
+html.ui-pxf .btn.primary, html.ui-pxf .m-btn.primary { --fr: var(--a-btn-pri); background: none; }
+html.ui-pxf #pp-remind { --fr: var(--a-btn-hi); animation: none; }
+html.ui-pxf .btn.primary:hover:not(:disabled), html.ui-pxf .m-btn.primary:hover, html.ui-pxf #pp-remind:hover { --fr: var(--a-btn-prihi); background: none; }
+html.ui-pxf .btn.danger { --fr: var(--a-btn-red); background: none; }
+html.ui-pxf .btn.ghost, html.ui-pxf .chk, html.ui-pxf .kh, html.ui-pxf .tree-zoom button { --fr: var(--a-btn-gh); }
+html.ui-pxf .tree-zoom button.on { --fr: var(--a-seg-on); background: none; }
+html.ui-pxf .seg-b { --fr: var(--a-seg); margin-left: calc(-1 * var(--p)); }
+html.ui-pxf .seg-b:first-child { margin-left: 0; }
+html.ui-pxf .seg-b.on { --fr: var(--a-seg-on); background: none; }
+html.ui-pxf .chk i { width: calc(6 * var(--p)); height: calc(6 * var(--p)); border: var(--bw) solid #7c5232; background: #07060a; }
+html.ui-pxf .chk.on i { background: #6a94c4; border-color: #a8d0f0; box-shadow: none; }
+html.ui-pxf .chk.on i::after { display: none; }
+html.ui-pxf kbd, html.ui-pxf .s-key {
+  background: none; border: calc(1.5 * var(--p)) solid transparent; border-width: var(--p) calc(1.5 * var(--p)) calc(2 * var(--p));
+  border-image: var(--a-key) 3 fill / calc(3 * var(--p)) / 0 stretch; padding: 0 3px; color: #ffd37a;
+}
+html.ui-pxf .s-key { line-height: 14px; }
+html.ui-pxf .btn kbd { margin-left: 6px; border-image: none; border-color: transparent; background: #120e16; } /* 按钮里的键帽：不再套一层边框 */
+html.ui-pxf .switch { background: none; border: none; border-image: var(--a-well) 3 fill / calc(3 * var(--p)) / 0 stretch; border-style: solid; border-width: 0.01px; transition: none; }
+html.ui-pxf .switch i { left: calc(2 * var(--p)); top: calc(2 * var(--p)); width: 18px; height: calc(100% - 4 * var(--p)); background: #655c69; box-shadow: inset calc(-1 * var(--p)) calc(-1 * var(--p)) 0 #3a3340, inset var(--p) var(--p) 0 #82797f; transition: none; }
+html.ui-pxf .switch.on { background: none; }
+html.ui-pxf .switch.on i { transform: none; left: auto; right: calc(2 * var(--p)); background: #e8702a; box-shadow: inset calc(-1 * var(--p)) calc(-1 * var(--p)) 0 #8c2a16, inset var(--p) var(--p) 0 #ffd37a; }
+
+/* 格子：底色照旧，边换成凹进去的像素边 */
+html.ui-pxf .s-icon, html.ui-pxf .cell, html.ui-pxf .eq, html.ui-pxf .ibox, html.ui-pxf .bs-icon, html.ui-pxf .d-icon, html.ui-pxf .cur, html.ui-pxf .barslot, html.ui-pxf .wbarslot {
+  --fr: var(--a-cell-n);
+  border: calc(2 * var(--p)) solid transparent; box-shadow: none; border-radius: 0; background-clip: padding-box; background-origin: border-box;
+  border-image: var(--fr) 3 / calc(3 * var(--p)) / 0 stretch;
+}
+html.ui-pxf .cell.empty, html.ui-pxf .eq.empty, html.ui-pxf .cur, html.ui-pxf .barslot, html.ui-pxf .wbarslot { border-image: var(--a-well) 3 / calc(3 * var(--p)) / 0 stretch; background-color: #120e16; }
+html.ui-pxf .cell.r0:not(.empty), html.ui-pxf .eq.r0:not(.empty) { --fr: var(--a-cell-r0); background-color: #1c1722; }
+html.ui-pxf .cell.r1, html.ui-pxf .eq.r1, html.ui-pxf .ibox.r1 { --fr: var(--a-cell-r1); background-color: #14203a; }
+html.ui-pxf .cell.r2, html.ui-pxf .eq.r2, html.ui-pxf .ibox.r2 { --fr: var(--a-cell-r2); background-color: #2a1a14; }
+html.ui-pxf .cell.r3, html.ui-pxf .eq.r3, html.ui-pxf .ibox.r3 { --fr: var(--a-cell-r3); background-color: #2a1a14; }
+html.ui-pxf .cell.r4, html.ui-pxf .eq.r4, html.ui-pxf .ibox.r4 { --fr: var(--a-cell-r4); background-color: #163428; }
+html.ui-pxf .cell.r3, html.ui-pxf .eq.r3, html.ui-pxf .cell.r4, html.ui-pxf .eq.r4, html.ui-pxf .ibox.r3, html.ui-pxf .ibox.r4 { box-shadow: none; }
+html.ui-pxf .cell.sel, html.ui-pxf .eq.sel { box-shadow: 0 0 0 var(--bw) #ffd37a; }
+html.ui-pxf .c-aff i { width: var(--p); height: var(--p); border-radius: 0; opacity: 1; }
+html.ui-pxf .c-new { width: calc(3 * var(--p)); height: calc(3 * var(--p)); animation: none; box-shadow: 0 0 0 var(--bw) #07060a; background: #ffd37a; }
+html.ui-pxf .s-icon { background: color-mix(in srgb, var(--c) 30%, #120e16); }
+html.ui-pxf .s-icon > .s-img { inset: 0; background-position: center; }
+html.ui-pxf .wslot .s-icon { --fr: var(--a-cell-r2); }
+html.ui-pxf .slot.casting .s-icon { box-shadow: 0 0 0 var(--bw) #ffd37a; }
+html.ui-pxf .d-icon { background: #2a1a14; }
+
+/* 技能栏、经验条、首领条、药剂 */
+html.ui-pxf #bar { background: none; box-shadow: none; border: none; border-image: var(--a-bar) 5 fill / calc(5 * var(--p)) / 0 stretch; border-style: solid; border-width: 0.01px; padding: 12px 16px 10px; }
+html.ui-pxf .bar-sep { width: calc(2 * var(--p)); background: linear-gradient(90deg, #07060a 50%, #3a3340 50%); }
+html.ui-pxf .xp-track, html.ui-pxf .boss-bar { box-shadow: none; border: var(--bw) solid #07060a; outline: var(--bw) solid #7c5232; background: #120e16; }
+html.ui-pxf .xp-track { height: calc(5 * var(--p)); }
+html.ui-pxf #xp-fill { background: linear-gradient(180deg, #ffd37a 34%, #a0703e 34%); }
+html.ui-pxf .boss-bar { height: calc(10 * var(--p)); }
+html.ui-pxf #boss-fill { background: linear-gradient(180deg, #e0404a 25%, #a82230 25% 75%, #6e1420 75%); }
+html.ui-pxf #boss-box.mini .boss-bar { height: calc(6 * var(--p)); }
+html.ui-pxf .flask-body { background: #07060a; border: none; padding: calc(2 * var(--p)); box-shadow: 0 0 0 var(--bw) #7c5232, 0 0 0 calc(2 * var(--p)) #07060a; }
+html.ui-pxf .flask-body::before { top: calc(-6 * var(--p)); height: calc(4 * var(--p)); width: calc(6 * var(--p)); margin-left: calc(-3 * var(--p)); border: none; background: #7c5232; box-shadow: 0 0 0 var(--bw) #07060a; }
+html.ui-pxf .flask.life .pip i { background: linear-gradient(180deg, #f6a443 var(--p), #e0404a var(--p) 60%, #a82230 60%); }
+html.ui-pxf .flask.mana .pip i { background: linear-gradient(180deg, #a8d0f0 var(--p), #6a94c4 var(--p) 60%, #3a5c8a 60%); }
+
+/* 生命 / 魔力珠：画布画（js/uipx.js），原来的圆、光泽、阴影都不要 */
+html.ui-pxf .orb { background: none; box-shadow: none; border-radius: 0; overflow: visible; }
+html.ui-pxf .uipx-orb { position: absolute; left: -6px; top: -6px; display: block; }
+html.ui-pxf .orb-fill, html.ui-pxf .orb-gloss { display: none; }
+html.ui-pxf .orb-res { clip-path: circle(47% at 50% 64px); }
+html:not(.ui-pxf) .uipx-orb { display: none; }
+
+/* 角色技：圆环换成方环（进度照旧是锥形渐变） */
+html.ui-pxf #ult .u-ring { border-radius: 0; box-shadow: 0 0 0 var(--bw) #07060a; }
+html.ui-pxf #ult .u-core { border-radius: 0; inset: calc(3 * var(--p)); border: var(--bw) solid #07060a; background: #120e16; }
+
+/* 区域卡 / 旁白：羊皮纸 */
+html.ui-pxf #narr { background: none; box-shadow: none; border: calc(4 * var(--p)) solid transparent; border-image: var(--a-paper) 7 fill / calc(7 * var(--p)) / 0 stretch; }
+html.ui-pxf #narr .nw { border-width: var(--bw); }
+
+/* 小地图的框 */
+#uipx-mm { display: none; position: absolute; right: 14px; top: 14px; width: 172px; height: 172px; pointer-events: none; border: 0.01px solid transparent; border-image: var(--a-bar) 5 / calc(5 * var(--p)) / calc(3 * var(--p)) stretch; }
+html.ui-pxf.title-on #uipx-mm, html.ui-pxf body.panel-open #uipx-mm { display: none !important; }
+
+/* 滚动条 */
+html.ui-pxf .scroll { scrollbar-width: auto; scrollbar-color: auto; }
+html.ui-pxf .scroll::-webkit-scrollbar { width: calc(4 * var(--p)); }
+html.ui-pxf .scroll::-webkit-scrollbar-track { background: #120e16; }
+html.ui-pxf .scroll::-webkit-scrollbar-thumb { background: #5c3a24; border: var(--bw) solid #07060a; border-radius: 0; }
+
+/* 天赋盘：图形画在低分辨率画布上，SVG 只留文字和点击区 */
+html.ui-pxf .tree-view { background: #07060a; border: none; box-shadow: 0 0 0 var(--bw) #3a3340; }
+.uipx-tree { position: absolute; left: 0; top: 0; pointer-events: none; }
+html.ui-pxf #tree-svg .te, html.ui-pxf #tree-svg .shape, html.ui-pxf #tree-svg .inner, html.ui-pxf .tdeco { opacity: 0; } /* 不能用 visibility: hidden：触屏上点的就是这些形状 */
+
+/* ---------- B：像素数字 / 拉丁 ---------- */
+.uipx-h { display: inline-block; vertical-align: middle; background: 0 0 / 100% 100% no-repeat; }
+html.ui-pxn .orb-text b { font-family: var(--nf24), var(--sans); font-size: var(--ns24); font-weight: 400; line-height: 1.1; }
+html.ui-pxn .orb-text span { font-family: var(--nf12), var(--sans); font-size: var(--ns12); line-height: 1.3; color: #cfc6bb; }
+html.ui-pxn kbd, html.ui-pxn .s-key, html.ui-pxn .tab kbd { font-family: var(--nf11), var(--sans); font-size: var(--ns11); letter-spacing: 0; }
+html.ui-pxn .s-cdnum { font-family: var(--nf19), var(--sans); font-size: var(--ns19); font-weight: 400; }
+html.ui-pxn #boss-num, html.ui-pxn #xp, html.ui-pxn .c-ilvl, html.ui-pxn .ic-tier, html.ui-pxn #kh-new { font-family: var(--nf11), var(--sans); font-size: var(--ns11); font-weight: 400; }
+html.ui-pxn .cur b, html.ui-pxn .st-row b, html.ui-pxn .ic-line.wd b, html.ui-pxn .vd-line b, html.ui-pxn .vd-line em, html.ui-pxn .ic-line.wd em { font-family: var(--nf13), var(--sans); font-size: var(--ns13); font-weight: 400; }
+html.ui-pxn .pts > b { font-family: var(--nf24), var(--sans); font-weight: 400; }
+html.ui-pxn .arm em, html.ui-pxn .m-row .vol-n { font-family: var(--nf12), var(--sans); font-size: var(--ns12); }
+html.ui-pxn #ult .u-num, html.ui-pxn #pp-remind b { font-family: var(--nf15), var(--sans); font-size: var(--ns15); font-weight: 400; }
+html.ui-pxn #ult .u-num { font-family: var(--nf11), var(--sans); font-size: var(--ns11); }
+html.ui-pxn .m-gt { font-family: var(--sans); } /* 13 px 的小标题变成 1 位点阵会糊，用黑体 */

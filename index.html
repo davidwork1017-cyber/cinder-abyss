@@ -346,5 +346,7 @@
 <script src="js/main.js"></script>
 <!-- 触屏操作：只在触屏模式下生效（自动判定或设置里打开），关着时什么都不做 -->
 <script src="js/touch.js"></script>
+<!-- 像素风界面的原型（ui-pixel-study）：只有网址带 ?uipx=a|b|c|lab 时才加载，默认什么都不加载 -->
+<script>if (/[?&]uipx=(a|b|c|lab)\b/.test(location.search)) document.write('<script src="js/uipx.js"><\/script>');</script>
 </body>
 </html>
