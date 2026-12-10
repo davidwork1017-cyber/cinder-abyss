@@ -4638,10 +4638,15 @@
         // skill-b3a：召唤物（英灵、骸仆……）的重击命中也换成细斩线：一群召唤物一起砍时满屏的近白弯月（只换画法）
         const hv = (inf.minion || ctx.minion) && feel >= 1 && W.impactStyleNow && !W.impactStyleNow();
         const hg = !hv && ctx.ov && W.impactStyleNow && !W.impactStyleNow(); // 枪械超载：子弹又密又发发暴击，命中的大弯月叠成一团会盖住怪，换成冷色的细斩线
-        if (hv) W.impactStyle('heavy');
-        else if (hg) W.impactStyle('over');
-        W.impact(e.x - sn * e.r * 0.7, h * 0.5, e.z - cs * e.r * 0.7, ang, top, feel, hit.crit); // 溅击：一次溅射只给前 3 个敌人冒火花
-        if (hv || hg) W.impactStyle(null);
+        // 超载的机炮一秒几十下（子弹 + 跳电）：同一只怪的碎屑 0.1 秒最多一次，不然围上来时全是碎片（只省画面，伤害、闪白、数字照旧）
+        const skip = hg && sk.rtype === 'gatling' && e.ent && state.time - e.ent.ovChip < 0.1;
+        if (!skip) {
+          if (hg && e.ent) e.ent.ovChip = state.time;
+          if (hv) W.impactStyle('heavy');
+          else if (hg) W.impactStyle('over');
+          W.impact(e.x - sn * e.r * 0.7, h * 0.5, e.z - cs * e.r * 0.7, ang, top, feel, hit.crit); // 溅击：一次溅射只给前 3 个敌人冒火花
+          if (hv || hg) W.impactStyle(null);
+        }
       }
       if (ctx.flame > 0 && W.flameHit) W.flameHit(e.x, h * 0.55, e.z, e.r, ang); // 黑焰：命中点甩出几片品红的小火舌
     }
