@@ -629,7 +629,7 @@
     "影步连斩": "Shadestep Chain",
     "影@@icon": "SC",
     "按住自动闪到附近敌人身边斩击，逐个连闪，波及目标身边的敌人。最多 8 层，普攻命中和时间都能攒；每刀耗 1 层，暴击不耗。": "Hold to flash from enemy to enemy, slashing each one and those beside it. Up to 8 stacks, built by basic-attack hits and over time; each slash uses 1, crits use none.",
-    "普攻每打中一下攒 1 层，另外每 2 秒攒 1 层；暴击只看闪过去砍的那个敌人。普攻键也按着时，攒到 4 层再接着闪。闪现瞬间无敌，落地出刀时不无敌；遇到破绽敌人直接处决。优先砍准星附近、这一轮还没砍过的敌人。每刀消耗少量魔力。": "Each basic swing that hits adds 1 stack, plus 1 every 2s; only a crit on the enemy you flash to is free. If you also hold basic attack, it flashes again at 4 stacks. You are invulnerable while flashing, but not during the slash itself; enemies showing an Opening are executed outright. Prefers enemies near the crosshair that haven’t been hit this round. Each slash costs a little Mana.",
+    "普攻每打中一下攒 1 层，另外每 2 秒攒 1 层；暴击只看闪过去砍的那个敌人。普攻键也按着时，攒到 4 层再接着闪。闪现瞬间无敌，落地出刀时不无敌；遇到破绽敌人直接处决。优先砍准星附近、这一轮还没砍过的敌人；身边被波及的吃 80% 伤害。每刀消耗少量魔力。": "Each basic swing that hits adds 1 stack, plus 1 every 2s; only a crit on the enemy you flash to is free. If you also hold basic attack, it flashes again at 4 stacks. You are invulnerable while flashing, but not during the slash itself; enemies showing an Opening are executed outright. Prefers enemies near the crosshair that haven’t been hit this round; those beside the target take 80% damage. Each slash costs a little Mana.",
     "烬骸仆从": "Cinder Thrall",
     "骸@@icon": "CT",
     "召唤烬骸仆从：迅捷的骸骨剑士，横斩身前的敌人，优先攻击你最近打中的目标。上限 3 具。": "Summons Cinder Thralls: quick skeleton swordsmen that cleave enemies in front of them and go for whatever you hit last. Up to 3.",
