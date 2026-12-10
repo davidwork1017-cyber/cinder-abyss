@@ -443,11 +443,12 @@
     h.el.classList.add(kind);
     G.sfx(kind);
   }
-  // 职业被动的说明卡（属性页那一行、技能栏的圆钮、余火小格都用它）
-  function passiveTip(id) {
+  // 职业被动的说明卡（属性页那一行、天赋页左边那一列、技能栏的圆钮、余火小格都用它）
+  // 卡里的几块：passiveTip 拼成浮窗，passiveSheet 拼成窄屏 / 触屏轻点出来的卡片
+  function passiveParts(id) {
     const cls = G.save.cls;
     const p = ultPassives().find((x) => x.id === id);
-    if (!p) return '';
+    if (!p) return null;
     const C = G.CLASSES[cls];
     const got = (G.save.level | 0) >= p.lv;
     const kind = (p.ult ? G.TF('{cls}角色技', { cls: C.name }) : G.TF('{cls}职业被动', { cls: C.name })) + ' · ' + (got ? G.T('已解锁') : G.TF('{lv} 级解锁', { lv: p.lv }));
@@ -459,19 +460,62 @@
     } else if (p.id === 'ash' && got) {
       extra = '<div class="tc-hint">' + G.TF('现在 {n} / {max} 层', { n: G.ultState().ash, max: G.ASH.max }) + '</div>';
     }
-    return '<div class="tcard cpas' + (got ? '' : ' off') + '" style="--c:' + C.color + '">' + tcHead('<span class="cp-glyph">' + p.name.slice(0, 1) + '</span>', p.name, kind) +
-      '<div class="tc-desc">' + p.line + '</div>' + altBox(p.alt) + extra + '</div>';
+    return { p, C, got, kind, extra, glyph: '<span class="cp-glyph">' + p.name.slice(0, 1) + '</span>' };
   }
+  function passiveTip(id) {
+    const c = passiveParts(id);
+    if (!c) return '';
+    return '<div class="tcard cpas' + (c.got ? '' : ' off') + '" style="--c:' + c.C.color + '">' + tcHead(c.glyph, c.p.name, c.kind) +
+      '<div class="tc-desc">' + c.p.line + '</div>' + altBox(c.p.alt) + c.extra + '</div>';
+  }
+  // 天赋页（窄屏 / 触屏）：左上「被动 n/m」打开的卡片。没有 id = 整列（每行和属性页一样写一句话），点一行换成这一条的详情
+  function passiveSheet(id) {
+    const C = G.CLASSES[G.save.cls];
+    if (!id) {
+      const lv = G.save.level | 0;
+      let h = '';
+      for (const p of ultPassives()) h += passiveRow(p, lv, ' data-act="tree-cpas" data-id="' + p.id + '"');
+      return sheetHtml({ cls: 'tcpas', rc: C.color, head: '<div class="sh-ttl"><div class="sh-name">' + G.T('职业被动') + '</div><div class="sh-kind">' + C.name + '</div></div>', body: '<div class="st-cpas" style="--c:' + C.color + '">' + h + '</div>' });
+    }
+    const c = passiveParts(id);
+    if (!c) return '';
+    return sheetHtml({
+      cls: 'tcpas' + (c.got ? '' : ' off'),
+      rc: c.C.color,
+      head: c.glyph + '<div class="sh-ttl"><div class="sh-name" style="color:' + c.C.color + '">' + c.p.name + '</div><div class="sh-kind">' + c.kind + '</div></div>',
+      body: '<div class="tcpas-body"><div class="tc-desc">' + c.p.line + '</div>' + (c.p.alt ? '<div class="tcpas-alt">' + c.p.alt + '</div>' : '') + c.extra + '</div>',
+    });
+  }
+  // 天赋页盘面左边的一列（桌面）：本职业的被动和角色技，悬停出说明卡。解锁了的亮着，没到等级的灰着写「N 级解锁」；
+  // 放不下名字时（窗口窄、英文）只画圆标和「N 级」。没有被动的职业不画
+  function passiveStrip() {
+    const list = ultPassives();
+    if (!list.length) return '';
+    const lv = G.save.level | 0;
+    let h = '<div class="tree-cp" data-float style="--c:' + G.CLASSES[G.save.cls].color + '"><div class="tree-cp-t">' + G.T('职业被动') + '</div>';
+    for (const p of list) {
+      const got = lv >= p.lv;
+      h += '<div class="cp-row' + (got ? '' : ' off') + (p.ult ? ' ult' : '') + '" data-tip="cpas:' + p.id + '"><span class="cp-glyph">' + p.name.slice(0, 1) + '</span>' +
+        '<span class="cp-txt"><b>' + p.name + '</b>' + (got ? (p.ult ? '<span>' + G.T('角色技') + '</span>' : '') : '<span>' + G.TF('{lv} 级解锁', { lv: p.lv }) + '</span><i class="cp-lv">' + G.TF('{lv} 级', { lv: p.lv }) + '</i>') + '</span></div>';
+    }
+    return h + '</div>';
+  }
+  // 窄屏 / 触屏：一列放不下（会盖住天赋点），换成「n 点可用」旁边的一个按钮
+  function passiveChip() {
+    const list = ultPassives();
+    if (!list.length) return '';
+    const lv = G.save.level | 0;
+    return '<button type="button" tabindex="-1" class="tree-chip cp-chip" data-act="tree-cpas" style="--c:' + G.CLASSES[G.save.cls].color + '">' + G.T('被动') + ' <b>' + list.filter((p) => lv >= p.lv).length + '/' + list.length + '</b><i class="dd"></i></button>';
+  }
+  const passiveRow = (p, lv, attr) =>
+    '<div class="cp-row' + (lv >= p.lv ? '' : ' off') + (p.ult ? ' ult' : '') + '" data-tip="cpas:' + p.id + '"' + attr + '><span class="cp-glyph">' + p.name.slice(0, 1) + '</span><span class="cp-txt"><b>' + p.name + '</b><span>' + (lv >= p.lv ? p.line : G.TF('{lv} 级解锁', { lv: p.lv })) + '</span></span></div>';
   // 属性页最上面一组：本职业的被动和角色技，没到等级的灰着写「N 级解锁」
   function passiveRows() {
     const list = ultPassives();
     if (!list.length) return '';
     const lv = G.save.level | 0;
     let h = G.T('<div class="st-group">职业</div><div class="st-cpas">');
-    for (const p of list) {
-      const got = lv >= p.lv;
-      h += '<div class="cp-row' + (got ? '' : ' off') + (p.ult ? ' ult' : '') + '" data-tip="cpas:' + p.id + '"><span class="cp-glyph">' + p.name.slice(0, 1) + '</span><span class="cp-txt"><b>' + p.name + '</b><span>' + (got ? p.line : G.TF('{lv} 级解锁', { lv: p.lv })) + '</span></span></div>';
-    }
+    for (const p of list) h += passiveRow(p, lv, '');
     return h + '</div>';
   }
   function passiveToast(cls, p) {
@@ -649,6 +693,11 @@
         s.el.classList.toggle('has-combo', !!chg || !!(id && comboSteps(G.SKILLS[id])));
         s.el.classList.toggle('chg', !!chg); // 储能的小格：更大、亮着的是青色
       }
+      const stk = !!(chg && chg.stk); // 影步连斩的层数：格子多，画窄的
+      if (stk !== !!s.stk) {
+        s.stk = stk;
+        s.el.classList.toggle('stk', stk);
+      }
       while (nc > s.pips.length) s.pips.push(s.pips[0].parentNode.appendChild(document.createElement('i')));
       if (lit !== s.lit || nc !== s.nc) {
         s.lit = lit;
@@ -684,7 +733,7 @@
           numTxt = left >= 1 ? String(Math.ceil(left)) : left.toFixed(1);
         }
         const cost = hud.cost[id];
-        na = cost > 0 && (blood ? P.life <= cost : P.mana < cost);
+        na = (cost > 0 && (blood ? P.life <= cost : P.mana < cost)) || !!(chg && chg.stk && chg.n < 1);
       }
       // 职业（class-d2）：放不出来的宝石格子变灰，按下时说明原因（没有职业时不查）
       const blk = id && i !== W_SLOT && G.save.cls ? G.castBlock(id) : null;
@@ -704,6 +753,7 @@
           else if (sk.kind === 'summon' && !shift) slotFx(s, 'ready', '', now); // 召唤：按键是自动召唤的开关，不是施放
           else if (i === W_SLOT && rw && !rw.gauge.full) slotFx(s, 'deny', G.TF('{g}未满', { g: rw.gauge.name }), now); // 远程武器的 R 要量表灌满
           else if (left > 0.15) slotFx(s, 'deny', G.T('冷却中'), now);
+          else if (chg && chg.stk && chg.n < 1) slotFx(s, 'deny', G.T('层数不足'), now); // 影步连斩：层数用完了
           else if (na) slotFx(s, 'deny', blood ? G.T('生命不足') : G.T('魔力不足'), now);
         }
       } else if (i === W_SLOT && !P.dead && held && !s.held) {
@@ -3660,7 +3710,7 @@
       if (ui.card && ui.card.tree) ui.card = null;
       el.body.innerHTML =
         '<div class="tree">' +
-        '<div class="tree-view">' + svg + zoom + '</div>' +
+        '<div class="tree-view">' + svg + passiveStrip() + zoom + '</div>' +
         '<div class="col col-side tree-side">' +
         G.T('<div class="sec-title">天赋点</div>') +
         '<div class="pts' + (pts.free > 0 ? ' has' : '') + '"><b>' + pts.free + '</b>' + G.TF('<div><span>可用天赋点</span><em>已用 {used} · 共 {total}</em></div>', { used: pts.used, total: pts.total }) + '</div>' +
@@ -3687,9 +3737,9 @@
       '<div class="tree cpt' + (portrait ? ' por' : '') + '">' +
       '<div class="tree-view">' + svg +
       // 卡片开着时不放「n 点可用」：节点卡里写着剩几点，汇总卡就是它打开的那张（盘面让位以后也不会被它挡住）
-      '<div class="tree-top" data-float>' + (card ? '<i></i>' : chip) + (portrait ? helpBtn('in-page') : '') + '</div>' +
+      '<div class="tree-top" data-float>' + (card ? '<i></i>' : '<span class="tree-chips">' + chip + passiveChip() + '</span>') + (portrait ? helpBtn('in-page') : '') + '</div>' +
       zoom + note + '</div></div>' +
-      (card === 'sum' ? tsumSheet(pts, arms, sumHtml) : card === 'node' ? tnodeSheet(ui.card.id) : '') +
+      (card === 'sum' ? tsumSheet(pts, arms, sumHtml) : card === 'node' ? tnodeSheet(ui.card.id) : card === 'cpas' ? passiveSheet(ui.card.id) : '') +
       popHtml();
     treeDock();
   }
@@ -3974,7 +4024,7 @@
   function treePanDown(e) {
     if (e.button !== 0 || !ui.isOpen || ui.tab !== 'tree') return;
     const view = e.target.closest ? e.target.closest('.tree-view') : null;
-    if (!view || e.target.closest('.tree-zoom') || !ui.tv) return; // 全览时没有可平移的余地
+    if (!view || e.target.closest('.tree-zoom, .tree-cp') || !ui.tv) return; // 全览时没有可平移的余地
     tpan.armed = true;
     tpan.on = false;
     const p = G.toFrame(e.clientX, e.clientY);
@@ -4906,7 +4956,7 @@
   function helpPassives() {
     const list = ultPassives();
     if (!list.length) return '';
-    return G.TF('<p><b>{cls}的职业被动</b>：随角色等级解锁，属性页最上面能看到。</p>', { cls: G.clsDef().name }) +
+    return G.TF('<p><b>{cls}的职业被动</b>：随角色等级解锁，天赋页左边和属性页最上面能看到。</p>', { cls: G.clsDef().name }) +
       list.map((p) => '<p><b>' + p.name + '</b>' + G.TF('（{lv} 级）', { lv: p.lv }) + '：' + p.line + '</p>').join('');
   }
   const helpKey = (k, t) => '<div class="hk"><span class="hk-keys">' + k.map(helpKeyCap).join('') + '</span><span>' + t + '</span></div>';
@@ -6074,6 +6124,12 @@
     'tree-sum'() {
       if (ui.card && ui.card.tree === 'sum') closeCard();
       else treeCard('sum');
+      G.sfx('click');
+      render();
+    },
+    // 窄屏 / 触屏：「被动 n/m」打开职业被动那一列（没有 id），点一行看这一条的详情
+    'tree-cpas'(d) {
+      treeCard('cpas', d.id);
       G.sfx('click');
       render();
     },

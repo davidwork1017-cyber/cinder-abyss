@@ -2331,6 +2331,10 @@ body.dragging, body.dragging * { cursor: grabbing !important; }
 .slot.chg .s-combo { top: -20px; gap: 4px; }
 .slot.chg .s-combo i, .slot.chg .s-combo i.fin { width: 16px; height: 8px; background: #10181a; border-color: #4a7a7e; }
 .slot.chg .s-combo i.on, .slot.chg .s-combo i.fin.on { background: #7ff0f6; border-color: #e8fdff; box-shadow: 0 0 8px rgba(95, 224, 232, 0.95); }
+/* 影步连斩的层数（最多 8 格）：同一排、每格窄，整排不比技能格宽 */
+.slot.chg.stk .s-combo { gap: 2px; }
+.slot.chg.stk .s-combo i, .slot.chg.stk .s-combo i.fin { width: 5px; height: 8px; box-sizing: border-box; border-color: #5d6a9a; transform: skewX(-12deg); }
+.slot.chg.stk .s-combo i.on, .slot.chg.stk .s-combo i.fin.on { background: #b9c6ff; border-color: #e8edff; box-shadow: 0 0 5px rgba(143, 164, 255, 0.9); }
 /* 光环保留放不下（超过 90%）：格子变暗、不呼吸，角标借用 s-auto 写「保留不足」 */
 .slot.aoff .s-icon { animation: none; filter: grayscale(0.85) brightness(0.55); }
 .slot.aoff .s-auto {
@@ -4606,6 +4610,7 @@ html.touch-ui .slot[data-tb] .s-combo i:not(.on) { background: rgba(16, 10, 6, 0
 html.touch-ui .slot.chg[data-tb] .s-combo i:not(.on) { border-color: #8fd6da; }
 html.touch-ui .slot[data-tb] .s-combo i.on { box-shadow: 0 0 0 1px rgba(10, 6, 4, 0.9), 0 0 6px rgba(255, 150, 70, 0.9); } /* 浅色按钮面上也分得开 */
 html.touch-ui .slot.chg[data-tb] .s-combo i.on { box-shadow: 0 0 0 1px rgba(4, 10, 12, 0.9), 0 0 6px rgba(95, 224, 232, 0.9); }
+html.touch-ui .slot.stk[data-tb] .s-combo i, html.touch-ui .slot.stk[data-tb] .s-combo i.fin { width: calc(var(--sz) * 0.4 * var(--l, 20) * 0.01745); height: 7px; transform: translate(-50%, -50%) rotate(calc(var(--a, 0deg) + var(--q))) translateY(calc(var(--sz) * -0.4)); }
 html.touch-ui .slot[data-tb="s1"] { --s: 58; --x: 86; }
 html.touch-ui .slot[data-tb="s2"] { --x: 80; --y: 70; }
 html.touch-ui .slot[data-tb="s3"] { --x: 11; --y: 86; }
@@ -5637,6 +5642,35 @@ html.touch-ui #pause .m-head { padding-bottom: 4px; }
 .cp-row.off .cp-glyph { filter: grayscale(1); }
 .cp-txt { display: flex; flex-direction: column; min-width: 0; font-size: 12px; line-height: 1.35; color: var(--dim); }
 .cp-txt b { color: var(--text); font-weight: 700; font-size: 13px; }
+/* 天赋页：盘面左边空着的那一条里竖排一列（全览时盘面是方的，左右各空出一百多像素），不占侧栏 */
+.tree-cp { position: absolute; left: 10px; top: 10px; z-index: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 134px; }
+.tree-cp-t { margin: 0 0 3px 2px; font-size: 12px; letter-spacing: 2px; color: var(--c); white-space: nowrap; }
+.tree-cp .cp-row { gap: 7px; width: 100%; box-sizing: border-box; padding: 2px 6px 2px 4px; background: rgba(13, 9, 7, 0.86); cursor: default; transition: border-color 0.1s; }
+.tree-cp .cp-row:hover { border-color: var(--c); }
+.tree-cp .cp-row.ult { border-color: color-mix(in srgb, var(--c) 55%, var(--line)); }
+.tree-cp .cp-row.off { opacity: 1; background: rgba(13, 9, 7, 0.7); }
+.tree-cp .cp-glyph, .tcpas .cp-glyph { background: radial-gradient(circle at 50% 32%, color-mix(in srgb, var(--c, var(--rc)) 55%, #1a100a), #14100b 92%); border-color: color-mix(in srgb, var(--c, var(--rc)) 75%, #000); }
+.tree-cp .off .cp-glyph, .tcpas .off .cp-glyph, .tcpas.off .sh-head .cp-glyph { color: #a08f78; background: #17110c; border-color: #43352a; filter: none; }
+.tree-cp .cp-txt { font-size: 11px; line-height: 1.25; white-space: nowrap; }
+.tree-cp .cp-txt b { font-size: 12.5px; }
+.tree-cp .cp-txt .cp-lv { display: none; font-style: normal; }
+.tree-cp .off .cp-txt b, .tree-cp .off .cp-txt span, .tree-cp .off .cp-txt .cp-lv { color: #a08f78; font-weight: 600; }
+/* 窗口窄，盘面左边放不下名字：只留圆标，等级写在圆标下面（英文界面一直是这样，见 i18n-en.css） */
+@media (max-width: 1320px) {
+  .tree-cp { width: 48px; }
+  .tree-cp-t, .tree-cp .cp-txt b, .tree-cp .cp-txt span { display: none; }
+  .tree-cp .cp-row { flex-direction: column; gap: 0; padding: 3px 2px; }
+  .tree-cp .cp-txt .cp-lv { display: block; }
+}
+/* 窄屏 / 触屏：「被动 n/m」按钮（style.css 的 .tree-chip），点开的卡片里每条一行 */
+.tree-chips { display: flex; gap: 6px; }
+.tree-chip.cp-chip b { font-size: 15px; color: var(--c); }
+.tcpas .st-cpas { margin: 0; padding: 8px 10px 10px; }
+.tcpas .st-cpas .cp-row { min-height: 44px; box-sizing: border-box; cursor: pointer; }
+.tcpas .cp-glyph { width: 32px; height: 32px; margin: 0 4px 0 6px; font-size: 18px; }
+.tcpas-body { padding: 8px 12px 10px; }
+.tcpas-body .tc-desc { font-size: var(--fs-base); line-height: 20px; }
+.tcpas-alt { margin-top: 6px; font-size: var(--fs-sm); line-height: 18px; color: #c9b48e; }
 .tcard.cpas .cp-glyph { width: 38px; height: 38px; font-size: 20px; }
 .tcard.cpas.off .cp-glyph { filter: grayscale(1); }
 /* 触屏：角色技钮放在按钮簇左上（技能 4 上面），按钮里只留环和字 */
@@ -5651,7 +5685,11 @@ html.touch-ui .ult-sep { display: none !important; }
 #cutin { --bh: max(30vh, 160px); position: fixed; inset: 0; z-index: 40; display: none; overflow: hidden; pointer-events: none; } /* --bh：斜带高度，立绘按它缩放 */
 #cutin.on { display: block; pointer-events: auto; }
 html.cutin-on #hud, html.cutin-on #wui, html.cutin-on #mm-icons, html.cutin-on #toasts, html.cutin-on #coach, html.cutin-on #reticle,
-html.cutin-on #big-toast, html.cutin-on #big-toast-stack, html.cutin-on #touch, html.cutin-on #lowlife, html.cutin-on #vignette { filter: opacity(var(--ci-hud, 1)); } /* 乘在它们自己的 opacity 上（受伤闪红、濒死这些平时 opacity 0 的不会被顶亮） */
+html.cutin-on #big-toast, html.cutin-on #big-toast-stack, html.cutin-on #touch, html.cutin-on #lowlife, html.cutin-on #vignette,
+html.cutin-on #narr, html.cutin-on #overlay, html.cutin-on #save-bar, html.cutin-on #tip { filter: opacity(var(--ci-hud, 1)); } /* 乘在它们自己的 opacity 上（受伤闪红、濒死这些平时 opacity 0 的不会被顶亮）。
+   旁白卡 / 区域卡（#narr）只淡不停：计时、进出场照走，演出完还没到点就接着亮着，到点了就已经收了。#overlay 是敌人名牌、血条、飘字、掉落标签和小地图底。
+   载入遮罩（#zone-loading）不在这里：盖着的时候不能被演出淡掉 */
+html.cutin-on #big-toast { filter: opacity(var(--ci-hud, 1)) !important; } /* 大字提示的入场动画（bt-in，both）收尾停在 filter: none，动画压过普通规则，上面那条对它不起作用；!important 压得过动画 */
 #cutin .ci-grade {
   position: absolute;
   inset: 0;

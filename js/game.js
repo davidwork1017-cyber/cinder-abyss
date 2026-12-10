@@ -2428,6 +2428,7 @@
       cost,
       // 烬断（残刃）：瞬断的冷却减半
       cd: sk.cd * (1 - Math.min(80, cdr) / 100),
+      cdr: Math.min(80, cdr), // 影步连斩攒层的间隔也吃它
       leech, stun, ailment, echo: isAura ? 0 : echo,
       // 绵延：持续效果存在的时间倍率；有同时存在数量上限的效果，上限再加 durCap
       durK: Math.max(0.1, 1 + durPct / 100), durCap,
@@ -2838,11 +2839,51 @@
   }
   // 技能栏上的小格：这个技能最多存几次、现在存着几次；没镶储能时 null
   G.chargeInfo = function (id) {
+    if (id && G.SKILLS[id] && G.SKILLS[id].stack) return G.flickStacks();
     const socks = id && G.save.sockets && G.save.sockets[id];
     if (!socks || socks.indexOf('charge') < 0 || !G.supportFits(id, 'charge')) return null;
     chgSync();
     const max = 1 + G.SUPPORTS.charge.eff.charges, c = CHG[id];
     return { n: c ? c.n : max, max: c ? c.max : max };
+  };
+  // 影步连斩的层数（data.js 的 stack）：只在内存里，不存档。P.cds 被整个换掉（进区、重生）时补满。
+  // 闪出去时扣 1 层，落刀时目标挨的是暴击就还回来；普攻每一下打中人 +hit 层，另外每 every 秒 +1 层（吃冷却缩短）
+  const FK = { n: 0, t: 0, k: 1, ref: null };
+  const fkDef = () => G.SKILLS.shadestep.stack;
+  function fkSync() {
+    if (FK.ref === P.cds) return;
+    FK.ref = P.cds;
+    FK.n = fkDef().max;
+    FK.t = 0;
+    FK.k = 1;
+  }
+  function fkGain(v) {
+    fkSync();
+    FK.n = Math.min(fkDef().max, FK.n + v);
+  }
+  function fkTick(dt) {
+    fkSync();
+    const D = fkDef();
+    if (FK.n >= D.max) {
+      FK.t = 0;
+      return;
+    }
+    FK.t += dt;
+    if (FK.t >= D.every * FK.k) {
+      FK.t -= D.every * FK.k;
+      FK.n = Math.min(D.max, FK.n + 1);
+    }
+  }
+  // 能不能起手：至少 1 层。普攻键也一直按着时攒到 resume 层再闪（不然打一下普攻闪一下，连招永远打不到终结）；轻点不受这条限制
+  function fkReady(slot) {
+    fkSync();
+    return FK.n >= 1 && (FK.n >= fkDef().resume || G.input.tap[slot] > 0 || !slotHeld(1));
+  }
+  // 界面读：已经闪出去、还没落刀的那一层先算着（暴击会还回来，小格不来回闪）
+  G.flickStacks = function () {
+    fkSync();
+    const D = fkDef();
+    return { n: Math.min(D.max, Math.floor(FK.n + 1e-6) + (P.cast && P.cast.flicker && P.cast.pend ? 1 : 0)), max: D.max, stk: true };
   };
   // 施放进冷却的那一刻（P.cds 已按 ctx.cd 设好）：有储能就扣一次存货，冷却改由存货决定
   G.useCharge = function (id, ctx) {
@@ -5587,6 +5628,7 @@
       if (id === 'meteor' && G.relicNoCast(slot, id)) continue; // 渊式「星雨」：陨火只能自动落下
       if (!isWs && !G.SKILLS[id].basic && save.cls && classNoCast(slot, id)) continue; // 职业（class-d2）：变灰的宝石放不出来
       if (chan && chan.slot === slot) continue; // 还按着正在转的那个键：接着转，不从头起
+      if (slot === 1 && !(G.input.tap[1] > 0) && ((chan && chan.flicker) || fkFirst())) continue; // 影步连斩和普攻一起按着：连斩先把层数用完 / 攒够了先闪
       // 刻式：坍缩的黑洞还在时再按引爆、掷旋飞出去时再按召回（不看冷却、不扣消耗）；掷旋飞着时按住不放也不再掷
       const rc = vRecast(slot, id);
       if (rc === 1) return true;
@@ -5648,6 +5690,12 @@
         continue;
       }
       if (sk.kind === 'flicker') {
+        // 没有层数：不起手（不扣魔力），轻点时提示一句
+        if (!fkReady(slot)) {
+          if (G.input.tap[slot] > 0 && hintDue('noStack', 1.2)) G.world.text(P.x, P.z, G.T('层数不足'), '#c9c2b4', 14);
+          G.input.tap[slot] = 0;
+          continue;
+        }
         // 影步连斩：附近没有够得着的敌人就不起手（不扣魔力、原地不动）；选中的第一个目标露出破绽则直接处决
         if (!flickerPick(sk, null, _fs)) {
           flickerNoTarget();
@@ -5814,6 +5862,12 @@
   const FLICK_TRY = [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8, 2.5, -2.5, Math.PI]; // 落点从首选方位往两边依次偏开
   const FLICK_TURN = 2.4; // 反复砍同一个目标时，每次落点绕着它转过的角度（约 137°，几刀下来落点散在四周）
 
+  // 左键上的影步连斩排在普攻后面（CAST_ORDER）：两个键一起按着、层数攒够了而且附近有目标时让它先出手
+  function fkFirst() {
+    if (!G.input.mouse.b[0]) return false;
+    const sk = G.SKILLS[G.slotSkill(0)];
+    return !!(sk && sk.kind === 'flicker' && G.save.skills[G.slotSkill(0)] && !(G.save.cls && G.castBlock(G.slotSkill(0))) && fkReady(0) && G.canAfford(G.skillCtx(G.slotSkill(0)).cost) && flickerPick(sk, null, _fs));
+  }
   function flickerNoTarget() {
     if (hintDue('noTarget', 1.2)) {
       G.world.text(P.x, P.z, G.T('没有目标'), '#c9c2b4', 14);
@@ -5926,6 +5980,11 @@
       endChannel();
       return;
     }
+    fkSync();
+    if (FK.n < 1) {
+      endChannel(); // 层数用完：和没有目标一样停下
+      return;
+    }
     if (!flickerPick(sk, c.last ? c : null, _fs, sk.radius * Math.sqrt(ctx.area))) {
       flickerNoTarget();
       endChannel();
@@ -5934,6 +5993,9 @@
     const e = _fs.e;
     if (e.brokenT > 0 && G.execute(e)) return; // 处决接管（P.cast 已清掉）；还按着的话处决完接着连斩
     payCost(ctx.cost);
+    FK.n -= 1;
+    FK.k = 1 - ctx.cdr / 100;
+    state.stats.flicks = (state.stats.flicks || 0) + 1;
     // 闪过去：原地留下一团散开的影子，路上一串往后飘的光屑
     const W = G.world;
     const hex = hexOf(sk.color);
@@ -5994,9 +6056,13 @@
     let crit = false;
     let top = 'phys';
     for (const o of hits) {
-      G.hitEnemy(o, ctx, 1, { ang: Math.atan2(o.x - P.x, o.z - P.z), w: 0, kb: sk.kb, poise: sk.poise, quiet: true, back: o === e && c.back });
+      G.hitEnemy(o, ctx, o === e ? 1 : sk.splash || 1, { ang: Math.atan2(o.x - P.x, o.z - P.z), w: 0, kb: sk.kb, poise: sk.poise, quiet: true, back: o === e && c.back });
       crit = crit || lastHit.crit;
       top = lastHit.type;
+      if (o === e && lastHit.crit) {
+        fkGain(1); // 暴击不耗层：只看闪过去砍的那个目标，波及到的不算
+        state.stats.flickFree = (state.stats.flickFree || 0) + 1;
+      }
       if (sk.mech === 'mark' && !o.dead) {
         // 刻式「影印」：烙一层；已经烙满的当场引爆它身上的（这一刀不再烙）
         if ((o.vMark || 0) >= sk.mark.max) markPop(o, ctx, sk.mark);
@@ -7196,6 +7262,7 @@
       }
       } finally { if (heavy) W.impactStyle(null); }
       if (cpf) cpSwingEnd(cpf);
+      if (sk.basic) fkGain(fkDef().hit); // 普攻打中人（不管几个）：影步连斩攒层
       // 这一刀砍中了：顿帧、镜头顺势一顶、一声闷响；终结技再加一记推近
       const stop = (st.stop + (crit ? 25 : 0)) * ctx.stopK;
       G.hitStop(stop);
@@ -12857,6 +12924,7 @@
     // 各种计时
     for (const id in P.cds) if (P.cds[id] > 0) P.cds[id] = Math.max(0, P.cds[id] - dt);
     tickCharges(dt); // 储能：补存货
+    fkTick(dt); // 影步连斩：随时间攒层
     tickRanged(dt);
     updateChaos(dt);
     if (VS.n) updateVariants(dt); // 刻式第二版：留在场上的东西
