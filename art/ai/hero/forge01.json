@@ -1,0 +1,702 @@
+{
+ "name": "forge01",
+ "source": {
+  "name": "hero-forge-01",
+  "file": "model.glb",
+  "sha256": "a0dc0909a16f76fae45b473536565f28ca0a546005e495d6790924cd7539404e"
+ },
+ "fit": {
+  "crotch": 0.415,
+  "hip_probe": 0.285,
+  "hip_x": 0.0605,
+  "ankle_frac": 0.17,
+  "gap_l": [
+   0.104,
+   0.144
+  ],
+  "gap_r": [
+   0.104,
+   0.144
+  ],
+  "shoulder_y": 0.762,
+  "shoulder_inset": 0.004,
+  "wrist_t": 0.71,
+  "palm_hint_l": [
+   -1,
+   -0.5,
+   0
+  ],
+  "palm_hint_r": [
+   1,
+   -0.5,
+   0
+  ],
+  "seg_thick": 0.036,
+  "thumb_t1": 0.72,
+  "finger_band": [
+   0.75,
+   0.97
+  ],
+  "thumb_chain": [
+   0.35,
+   0.65,
+   0.85
+  ]
+ },
+ "tris": {
+  "hi": 9800,
+  "lo": 7400
+ },
+ "weights": {
+  "mode": "hybrid",
+  "glb": "rigtest/unirig/hero-forge-01/model_rigged.glb",
+  "sha256": "fd70887b6deb326cb0bb73fe2c34a459ffe4455fe43f07853d9e620c75ce2f3c"
+ },
+ "shape": {
+  "leg_stretch": 1.1,
+  "head_scale": 0.95,
+  "head_band": 0.05,
+  "head_x": 0.135,
+  "head_xband": 0.02
+ },
+ "fit_shaped": {
+  "crotch": 0.4345,
+  "shoulder_y": 0.777,
+  "hip_probe": 0.295,
+  "ankle_frac": 0.16
+ },
+ "regions": {
+  "coat": false,
+  "coat_band": 0.16,
+  "head_above_neck": 0.07,
+  "head_band": 0.05,
+  "rules": [
+   {
+    "name": "pelvis:pouch",
+    "box": [
+     0.2,
+     0.34,
+     0.88,
+     1.12,
+     -0.4,
+     0.4
+    ],
+    "w": {
+     "pelvis": 1
+    }
+   },
+   {
+    "name": "pelvis:pouch",
+    "box": [
+     0.218,
+     0.34,
+     0.78,
+     0.88,
+     -0.4,
+     0.4
+    ],
+    "w": {
+     "pelvis": 1
+    }
+   },
+   {
+    "name": "pelvis:crotch",
+    "box": [
+     0,
+     0.06,
+     0.8,
+     0.97,
+     -0.11,
+     0.1
+    ],
+    "grad": {
+     "axis": "y",
+     "at": [
+      0.8,
+      0.92
+     ],
+     "a": {
+      "thigh_S": 0.8,
+      "pelvis": 0.2
+     },
+     "b": {
+      "pelvis": 1
+     }
+    }
+   },
+   {
+    "name": "coat_apron",
+    "box": [
+     0,
+     0.3,
+     0.585,
+     1.0,
+     -0.4,
+     0.4
+    ],
+    "coat": true
+   },
+   {
+    "name": "upperarm_S:pad",
+    "box": [
+     0.155,
+     0.36,
+     1.445,
+     1.66,
+     -0.25,
+     0.25
+    ],
+    "arm": true,
+    "grad": {
+     "axis": "x",
+     "at": [
+      0.155,
+      0.19
+     ],
+     "a": {
+      "spine_03": 0.5,
+      "clavicle_S": 0.5
+     },
+     "b": {
+      "upperarm_S": 0.5,
+      "clavicle_S": 0.5
+     }
+    }
+   },
+   {
+    "name": "spine_03:yoke",
+    "box": [
+     0.085,
+     0.155,
+     1.5,
+     1.66,
+     -0.25,
+     0.25
+    ],
+    "arm": true,
+    "grad": {
+     "axis": "x",
+     "at": [
+      0.09,
+      0.155
+     ],
+     "a": {
+      "spine_03": 1
+     },
+     "b": {
+      "spine_03": 0.5,
+      "clavicle_S": 0.5
+     }
+    }
+   },
+   {
+    "name": "calf_S:shaft",
+    "box": [
+     0,
+     0.4,
+     0.1,
+     0.33,
+     -0.3,
+     0.3
+    ],
+    "grad": {
+     "axis": "y",
+     "at": [
+      0.1,
+      0.2
+     ],
+     "a": {
+      "foot_S": 1
+     },
+     "b": {
+      "calf_S": 1
+     }
+    }
+   }
+  ]
+ },
+ "colour": {
+  "grade": {
+   "sat": 1.0,
+   "remap": [
+    {
+     "src": [
+      202,
+      138,
+      119
+     ],
+     "dst": [
+      200,
+      152,
+      128
+     ],
+     "r": 45
+    },
+    {
+     "src": [
+      196,
+      122,
+      98
+     ],
+     "dst": [
+      194,
+      144,
+      118
+     ],
+     "r": 30,
+     "y": [
+      0.7,
+      1.25
+     ]
+    },
+    {
+     "src": [
+      125,
+      97,
+      49
+     ],
+     "dst": [
+      166,
+      138,
+      92
+     ],
+     "r": 34,
+     "y": [
+      1.42,
+      2.0
+     ]
+    },
+    {
+     "src": [
+      130,
+      95,
+      51
+     ],
+     "dst": [
+      190,
+      166,
+      136
+     ],
+     "r": 38,
+     "y": [
+      0.7,
+      1.2
+     ]
+    },
+    {
+     "src": [
+      98,
+      53,
+      27
+     ],
+     "dst": [
+      124,
+      83,
+      62
+     ],
+     "r": 34,
+     "y": [
+      0.5,
+      1.65
+     ]
+    },
+    {
+     "src": [
+      160,
+      50,
+      30
+     ],
+     "dst": [
+      96,
+      64,
+      52
+     ],
+     "r": 40,
+     "y": [
+      1.2,
+      1.4
+     ]
+    },
+    {
+     "src": [
+      114,
+      114,
+      116
+     ],
+     "dst": [
+      150,
+      148,
+      150
+     ],
+     "r": 34,
+     "y": [
+      1.1,
+      1.7
+     ]
+    },
+    {
+     "src": [
+      74,
+      76,
+      79
+     ],
+     "dst": [
+      138,
+      136,
+      140
+     ],
+     "r": 26,
+     "y": [
+      1.1,
+      1.7
+     ]
+    },
+    {
+     "src": [
+      61,
+      63,
+      65
+     ],
+     "dst": [
+      132,
+      130,
+      136
+     ],
+     "r": 18,
+     "y": [
+      1.1,
+      1.7
+     ]
+    },
+    {
+     "src": [
+      16,
+      26,
+      39
+     ],
+     "dst": [
+      66,
+      78,
+      100
+     ],
+     "r": 24,
+     "y": [
+      0.1,
+      0.95
+     ]
+    },
+    {
+     "src": [
+      51,
+      37,
+      31
+     ],
+     "dst": [
+      98,
+      74,
+      60
+     ],
+     "r": 20,
+     "y": [
+      0.0,
+      0.4
+     ]
+    },
+    {
+     "src": [
+      63,
+      60,
+      55
+     ],
+     "dst": [
+      124,
+      128,
+      134
+     ],
+     "r": 22,
+     "y": [
+      0.0,
+      0.2
+     ]
+    },
+    {
+     "src": [
+      8,
+      8,
+      4
+     ],
+     "dst": [
+      52,
+      46,
+      44
+     ],
+     "r": 14,
+     "y": [
+      0.0,
+      0.15
+     ]
+    },
+    {
+     "src": [
+      51,
+      35,
+      20
+     ],
+     "dst": [
+      88,
+      62,
+      44
+     ],
+     "r": 20,
+     "y": [
+      0.9,
+      1.2
+     ]
+    },
+    {
+     "src": [
+      27,
+      22,
+      17
+     ],
+     "dst": [
+      76,
+      60,
+      50
+     ],
+     "r": 14,
+     "y": [
+      0.7,
+      1.2
+     ]
+    },
+    {
+     "src": [
+      10,
+      9,
+      7
+     ],
+     "dst": [
+      64,
+      52,
+      46
+     ],
+     "r": 14,
+     "y": [
+      0.7,
+      1.2
+     ]
+    }
+   ]
+  },
+  "smooth": {
+   "iters": 20,
+   "sc": 0.09,
+   "sy": 0.45,
+   "regions": {
+    "Head*": false
+   }
+  }
+ },
+ "pack": {
+  "weld": 8
+ },
+ "face": {
+  "band": [
+   1.746,
+   1.79
+  ],
+  "dark": 0.06,
+  "xmax": 0.068,
+  "depth": 0.06,
+  "skin": [
+   200,
+   152,
+   128
+  ],
+  "eye_r": [
+   0.0095,
+   0.0055
+  ],
+  "eye_col": [
+   34,
+   26,
+   26
+  ],
+  "eye_x": 0.038,
+  "brow_dy": 0.0125,
+  "brow_r": [
+   0.0185,
+   0.0042
+  ],
+  "brow_col": [
+   64,
+   42,
+   34
+  ],
+  "brow_tilt": -0.14,
+  "force": true,
+  "eye_y": 1.762,
+  "discs": [
+   {
+    "x": -0.036,
+    "y": 1.8137,
+    "r": [
+     0.019,
+     0.0195
+    ],
+    "col": [
+     240,
+     184,
+     98
+    ],
+    "n": 10
+   },
+   {
+    "x": 0.028,
+    "y": 1.8137,
+    "r": [
+     0.019,
+     0.0195
+    ],
+    "col": [
+     240,
+     184,
+     98
+    ],
+    "n": 10
+   }
+  ]
+ },
+ "ship": {
+  "files": {
+   "hi": "hero.glb",
+   "lo": "hero_lo.glb"
+  },
+  "ids": [
+   "hero-forge-hi/aihero_forge_hi",
+   "hero-forge-lo/aihero_forge_lo"
+  ],
+  "provenance": "provenance.json",
+  "comment": "炉匠主角的 AI 生成外观（gunner-hero，forge01 = hero-forge-01）的来源记录。源 GLB、概念图、UniRig 的权重 GLB 都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/hero_rig.py 按 art/ai/hero/forge01.json 生成 hero.glb（高 / 中画质）和 hero_lo.glb（低画质的减面版），pack-assets 打成两个按需加载的包 js/assets/hero-forge-hi.js / hero-forge-lo.js（aihero_forge_hi / aihero_forge_lo），炉匠存档按画质只加载其中一个；没有源文件的机器上保留已提交的 GLB。围裙在中线切开，两半各跟一条腿；背后的散热口由游戏加（js/world.js HERO_KIT.forge），不在模型里。"
+ },
+ "resemblance": "a generic man around forty: short dark hair, full short beard, round brass goggles pushed up on the forehead, rust-brown leather apron over a smoke-grey work shirt with rolled sleeves, square riveted brass shoulder plates, tan gauntlets, charcoal-blue trousers, brown boots with steel toe caps. The prompt names no game or IP; no match seen to a known game character's design, colours or emblems.",
+ "head": {
+  "zone": {
+   "y": 1.628,
+   "x": 0.135
+  },
+  "snap": [
+   {
+    "src": [
+     202,
+     138,
+     119
+    ],
+    "dst": [
+     200,
+     152,
+     128
+    ],
+    "name": "skin"
+   },
+   {
+    "src": [
+     38,
+     15,
+     6
+    ],
+    "dst": [
+     84,
+     56,
+     44
+    ],
+    "name": "dark"
+   },
+   {
+    "src": [
+     103,
+     60,
+     31
+    ],
+    "dst": [
+     112,
+     78,
+     58
+    ],
+    "name": "side"
+   },
+   {
+    "src": [
+     133,
+     102,
+     52
+    ],
+    "dst": [
+     178,
+     140,
+     82
+    ],
+    "name": "brass"
+   },
+   {
+    "src": [
+     126,
+     121,
+     110
+    ],
+    "dst": [
+     150,
+     118,
+     76
+    ],
+    "name": "strap"
+   },
+   {
+    "src": [
+     114,
+     114,
+     116
+    ],
+    "dst": null,
+    "name": "collar"
+   },
+   {
+    "src": [
+     222,
+     228,
+     244
+    ],
+    "dst": [
+     178,
+     140,
+     82
+    ],
+    "name": "lens"
+   }
+  ],
+  "plain": [
+   [
+    0,
+    0.066,
+    1.706,
+    1.79,
+    0.045,
+    0.3
+   ],
+   [
+    0,
+    0.1,
+    1.63,
+    1.706,
+    0.02,
+    0.3,
+    "dark"
+   ]
+  ]
+ },
+ "fist_thumb": [
+  -0.8,
+  0.75
+ ]
+}

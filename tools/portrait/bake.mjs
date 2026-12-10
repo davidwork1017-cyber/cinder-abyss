@@ -1,7 +1,7 @@
 // 烘焙选职业卡上的主角头像（hunter-model）：node tools/portrait/bake.mjs [--cls guard,hunt] [--w 240 --h 300] [--q 0.82] [--debug 目录]
 // 不是手画的：用游戏自己的引擎和这个职业在游戏里的主角模型（高画质那一档，手里拿起手武器）拍一张半身像。
 // 只画主角（场景里别的东西藏掉、不要雾、不走后期处理），黑底一张、白底一张，两张一减得到透明度，存成带透明通道的 WebP（assets/ui/portrait-<职业>.webp）。
-// 同一份代码 + 同一个种子出同一张图。只给有自己外观的职业拍（W.heroKits()：烬卫、夜猎、掌灯人），别的职业的卡上没有头像。
+// 同一份代码 + 同一个种子出同一张图。只给有自己外观的职业拍（W.heroKits()：烬卫、夜猎、掌灯人、炉匠），别的职业的卡上没有头像。
 // 会起 Chrome：必须经由 cc-slot pool 跑，例如
 //   cc-slot pool <名字> shots -- node tools/portrait/bake.mjs
 import path from 'node:path';

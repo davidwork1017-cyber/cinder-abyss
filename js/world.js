@@ -15826,7 +15826,7 @@
   //   guard：烬卫，也是没有职业的存档（老存档、测试 harness、bench）用的 = chars 包里的 aihero_hi / aihero_lo，和原来逐字节一样；
   //   有自己模型的职业：model = 模型 key 前缀（_hi / _lo 按画质），pack = 按需加载的包名前缀（-hi / -lo：一局只加载当前画质那一个，不进启动包），
   //   spec = 叠在 CSPEC.playerAI 上的差异（keep 留哪些程序化零件、pivot 尾巴挂点、extra 后加部件），elem = 自发光件（招牌光点）的颜色。
-  // 还没有模型的职业（引星人 / 掌灯人 / 炉匠）先用 guard。回退链：本职业模型 → aihero → Adventurer → 程序化（cSpec / cTry），哪一步失败都不报页面错误
+  // 还没有模型的职业（引星人）先用 guard。回退链：本职业模型 → aihero → Adventurer → 程序化（cSpec / cTry），哪一步失败都不报页面错误
   const SF_J = { sfL1: 1, sfL2: 1, sfL3: 1, sfR1: 1, sfR2: 1, sfR3: 1 };
   // 夜猎：围巾尾巴换成斗篷后摆的两片短尾（沿用尾巴的 3 节链、只挂前 2 节，共约 0.45 米），挂在斗篷背后的下沿；不要护肩、不要掌心余烬（左手握弓会穿模）；
   // 斗篷扣左侧一颗猎印光点（职业绿，亮度见 huntDotK）。挂点和光点按模型的骨骼枢轴算（模型上量过：斗篷背后下沿在 spine_03 下 0.05、z ≈ −0.165）
@@ -15900,6 +15900,27 @@
       b.pd(gPlate('lp/fu' + k, [[-w, 0.006], [w, 0.006], [w, -l + 0.016], [0, -l], [-w, -l + 0.016]], 0.004, 0.0015), [0x8e8470, 0xb0a68c], 0x7a7262, f[0] + dx, f[1], f[2], 0, 0, 0);
     }
   }
+  // gunner-hero：炉匠（设计稿 A.4）。不要围巾尾巴、不加护肩（模型自带黄铜肩甲）、不要掌心余烬；招牌 = 背后的散热口：
+  // 一个小铁箱贴在后背偏右，两根短管从右肩后面斜着伸出来，管口和箱背的两道缝按热度发光（亮度见 forgeVentK）。
+  // 位置相对 spine_03 的枢轴（模型上量过：后背在这一高度 z ≈ −0.18）；pipes = [管底 x, 管底 y, 长, 往右歪的角]
+  const VENT = { x: -0.075, y: 0.02, z: -0.222, w: 0.19, h: 0.2, d: 0.085, r: 0.036, tilt: 0.24, pipes: [[-0.045, 0.1, 0.17, 0.06], [-0.13, 0.08, 0.16, 0.22]] };
+  // 管口中心（相对 spine_03）
+  const ventTip = (q) => [q[0] - Math.sin(q[3]) * q[2], q[1] + Math.cos(q[3]) * Math.cos(VENT.tilt) * q[2], VENT.z - Math.cos(q[3]) * Math.sin(VENT.tilt) * q[2]];
+  function forgeExtra(b, pos, lo) {
+    const s = pos('spine_03'), V = VENT, N = lo ? 6 : 8, IR = 0x565c66, IR2 = 0x7a828c, BR = 0xb48c48;
+    const X = s[0] + V.x, Y = s[1] + V.y, Z = s[2] + V.z;
+    b.at('chest').surf(SURF.metal);
+    b.p(gBox(V.w, V.h, V.d), [IR, IR2], X, Y, Z);
+    b.p(gBox(V.w + 0.016, 0.02, V.d + 0.016), BR, X, Y + V.h / 2, Z).p(gBox(V.w + 0.016, 0.02, V.d + 0.016), BR, X, Y - V.h / 2, Z);
+    for (const dy of [0.035, -0.03]) b.g(gBox(V.w * 0.66, 0.02, 0.006), 0.7, X, Y + dy, Z - V.d / 2 - 0.002);
+    for (const q of V.pipes) {
+      // 管子先往后倒（rx < 0：+y 转向 −z），再往右歪（rz > 0：+y 转向 −x）
+      const t = ventTip(q), bx = s[0] + q[0], by = s[1] + q[1], bz = Z, tx = s[0] + t[0], ty = s[1] + t[1], tz = s[2] + t[2];
+      b.p(gCyl(V.r, V.r, q[2], N), [IR, IR2], (bx + tx) / 2, (by + ty) / 2, (bz + tz) / 2, -V.tilt, 0, q[3]);
+      b.p(gCyl(V.r + 0.009, V.r + 0.009, 0.028, N), BR, tx, ty - 0.006, tz, -V.tilt, 0, q[3]);
+      b.g(gCyl(V.r - 0.004, V.r - 0.004, 0.012, N), 1.15, tx, ty + 0.009, tz, -V.tilt, 0, q[3]);
+    }
+  }
   // 布片（HERO_KIT 的 panels，通用：掌灯人的两片坎肩，以后引星人的四片长摆）：每片按 panelLay 分节，各节挂在 panelPool 里依次分到的关节上
   // （AI 主角身上没有零件的程序化关节：前襟 tab、马尾 hp1..3，再加挂件链 hang 没用上的围巾尾巴节），第一节挂在 root 上，后一节挂在前一节上。
   // 运行时 kitSprings 按摆锤算，再按腿的位置夹住（前片不进腿的后面、后片不进腿的前面）
@@ -15964,8 +15985,10 @@
   function heroSpec(hc, mc) {
     const ks = HERO_KIT[hc].spec;
     const sp = Object.assign({}, CSPEC.playerAI, ks, { pivot: Object.assign({}, CSPEC.playerAI.pivot, ks.pivot), model: mc, aiHero: true, heroCls: hc });
+    const lo = /_lo$/.test(mc);
+    if (ks.extra) sp.extra = (b, pos) => ks.extra(b, pos, lo);
     if (ks.panels) {
-      const lo = /_lo$/.test(mc), pool = panelPool(ks);
+      const pool = panelPool(ks);
       let n = 0;
       for (let pi = 0; pi < ks.panels.length; pi++)
         for (let si = 0; si < ks.panels[pi].segs.length; si++, n++) {
@@ -16015,6 +16038,14 @@
         panels: LAMP_PANELS,
         hang: LAMP_HANG,
         extra: lampExtra,
+      },
+    },
+    forge: {
+      model: 'aihero_forge', pack: 'hero-forge', elem: 0xffb35a,
+      spec: {
+        keep: (j) => !PL_BODY[j] && !SF_J[j],
+        extra: forgeExtra,
+        sock: { head: ['head', 0, 0.2, 0.02], chest: ['chest', 0, 0.06, 0.12], handL: ['hL', 0, -0.06, 0.03], vent0: ['chest', ...ventTip(VENT.pipes[0])], vent1: ['chest', ...ventTip(VENT.pipes[1])] },
       },
     },
   };
@@ -16769,7 +16800,8 @@
         return cShade(out, out, y, 1.9, AI_SHADE);
       },
       surf: () => SURF.cloth,
-      sock: { head: ['head', 0, 0.2, 0.02], chest: ['chest', 0, 0.06, 0.12] },
+      // handL：左手拳心的握点（和右手火器的挂点 wF 左右对称；gunner-hero 加，给炉匠角色技的第二把左轮用）
+      sock: { head: ['head', 0, 0.2, 0.02], chest: ['chest', 0, 0.06, 0.12], handL: ['hL', 0, -0.06, 0.03] },
       ankle: (rig) => rig.joints[rig.JI.ftL].py,
     },
     // 游魂：Zombie（Animated Zombie）。贴图调色板的颜色去饱和、压向灰烬的灰褐；驼背、双臂前伸（对齐程序化游魂的静止姿态）；眼窝两点元素火
@@ -17542,7 +17574,7 @@
     else if (nk === 1) a = 1;
     o[J.wA + 6] = o[J.wA + 7] = o[J.wA + 8] = a;
     const hc = ent.rig.heroCls;
-    setGlow(ent, hc === 'hunt' ? huntDotK() : hc === 'lamp' ? lampWickK(t) : 1 + Math.sin(t * 5) * 0.12);
+    setGlow(ent, hc === 'hunt' ? huntDotK() : hc === 'lamp' ? lampWickK(t) : hc === 'forge' ? forgeVentK(ent, sdt || 0) : 1 + Math.sin(t * 5) * 0.12);
   }
   // 夜猎的猎印光点（hunter-model）：平时淡淡亮着；猎印被动生效（场上有带印的敌人）时亮一点，跳印时闪一下。
   // 只读状态 G.state.huntMark = { n: 带印的敌人数, t: 上一次跳印的模拟时间 }（职业被动那一批写它；没有就是平时的亮度），不取随机数
@@ -18404,12 +18436,37 @@
     return (0.95 + 0.45 * k) * (1 + Math.sin(t * 3.1) * 0.05 + Math.sin(t * 7.7) * 0.025);
   }
 
+  // 炉匠的散热口（gunner-hero）：亮度跟着热度（0–100）走，热度跳变时约 0.15 秒跟上；
+  // 只读状态 G.state.heatVent = { k: 0–1 }（炉匠角色技的过载写它：有就用它代替热度，用完删掉 / 置空）。不取随机数
+  function heatVentK() {
+    const S = G.state, hv = S && S.heatVent, gg = G.player && G.player.gauge;
+    return G.clamp(hv ? +hv.k || 0 : gg ? (gg.heat || 0) / G.RANGED.max : 0, 0, 1);
+  }
+  function forgeVentK(ent, sdt) {
+    const k = heatVentK();
+    if (ent.ventK === undefined) ent.ventK = k;
+    ent.ventK += (k - ent.ventK) * Math.min(1, sdt * 9);
+    return 0.55 + 1.15 * ent.ventK;
+  }
+  // 热度满了：两根管口轮流冒一小口热气（沿用烟的粒子池，视觉随机；低画质减半）。只有真正的玩家冒
+  function forgeVentPuff(ent, sdt) {
+    if (ent !== trail.ent || ent.dying || !(sdt > 0) || heatVentK() < 0.995) return void (ent.ventT = 0);
+    ent.ventT = (ent.ventT || 0) - sdt;
+    if (ent.ventT > 0) return;
+    ent.ventT += qualId === 'low' ? 0.36 : 0.18;
+    ent.ventN = (ent.ventN | 0) ^ 1;
+    W.entSocket(ent, ent.ventN ? 'vent1' : 'vent0', _sk);
+    spawnS(_sk.x, _sk.y + 0.04, _sk.z, rand(-0.12, 0.12), rand(0.7, 1.1), rand(-0.12, 0.12), rand(0.45, 0.7), rand(0.2, 0.3), 0.34, 0.29, 0.25, 0.4);
+    smokeLive = 1.2;
+  }
+
   function playerLate(ent, sdt) {
     const ks = ent.rig.kitSim;
     if (!ks) tailSprings(ent, sdt || 0);
     playerIK(ent, sdt || 0);
     if (ks) kitSprings(ent, sdt || 0); // 布片要按腿最后的位置（腿 IK 之后）夹
     bannerSway(ent, sdt || 0);
+    if (ent.rig.heroCls === 'forge') forgeVentPuff(ent, sdt || 0);
     // 挥砍的出手段：武器拖出一道刀光
     const c = ent.clip, tb = TRAIL_BASE[ent.gearType];
     if (c && c.trail && tb !== undefined && ent === trail.ent && !ent.dying && ent.cK >= c.trail[0] && ent.cK <= c.trail[1]) {
