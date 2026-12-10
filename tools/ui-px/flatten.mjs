@@ -129,11 +129,14 @@ function textShadow(v) {
 }
 const px = (v) => v.replace(/(^|[\s(])(\d*\.?\d+)px/g, (a, s, n) => (+n === 0 || +n > 3 ? a : s + (+n <= 1.5 ? 'var(--bw, 1px)' : 'calc(' + Math.round(+n) + ' * var(--bw, 1px))')));
 const ROUND = /orb|stick|spin/;
+// 没有框、看不见的点按区：圆角只是按得到的范围（避开 iPhone 的屏幕圆角，test/corner-mask.mjs），照 style.css 的来
+const HITAREA = /(#t-stick|#panel-close)$/;
 // 不碰的：3D 画布和叠加层、开场故事（自己就是硬边漫画格）、屏幕边缘的红晕 / 暗角和标题的压暗（手写成抖动的贴图，见 css/ui-px.css）
 const SKIP = /#vignette|#lowlife|#death(?![\w-])|t-shade|t-veil|#story|\.st-(?!row)|\.ci-grade|\.ci-cover|#gl|#overlay|#rot|probe/;
 function decl(d, sel) {
   const i = d.indexOf(':'), k = d.slice(0, i).trim(), v = d.slice(i + 1).trim().replace(/\s+/g, ' ');
   if (k.startsWith('--')) return null;
+  if (/radius/.test(k) && HITAREA.test(sel)) return null;
   if (/radius/.test(k)) return [k, v === '50%' && ROUND.test(sel) ? v : '0'];
   if (k === 'box-shadow') return [k, boxShadow(v)];
   if (k === 'text-shadow') return [k, textShadow(v)];
