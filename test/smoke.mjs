@@ -36480,16 +36480,19 @@ async function titleSteps() {
       await until(() => G.ui.narr().on, null, 15000);
       await until(() => getComputedStyle(document.querySelector('#narr p + p')).opacity === '1' && getComputedStyle(document.getElementById('narr')).opacity === '1', null, 5000);
       const d = await ev(() => {
-        const r = document.getElementById('narr'), bb = r.getBoundingClientRect(), cs = getComputedStyle(r);
+        const r = document.getElementById('narr'), bb = r.getBoundingClientRect(), pxFrame = getComputedStyle(r).borderImageSource.slice(0, 20);
+        G.uipx.set(false); // 样子（底色、边）在像素风界面关着时量，和原来一样
+        const c0 = getComputedStyle(r), cs = { opacity: c0.opacity, backgroundColor: c0.backgroundColor, borderTopWidth: c0.borderTopWidth, borderTopColor: c0.borderTopColor };
+        G.uipx.set(true);
         return {
-          v: G.ui.narr(), nl: window.__nl.slice(), told: G.questTold('ash_boss'), raw: JSON.parse(localStorage.getItem('cinder-abyss-save-v1')).quest.told,
+          pxFrame, v: G.ui.narr(), nl: window.__nl.slice(), told: G.questTold('ash_boss'), raw: JSON.parse(localStorage.getItem('cinder-abyss-save-v1')).quest.told,
           box: [bb.left, bb.top, bb.width, bb.height], vw: innerWidth, vh: innerHeight, op: cs.opacity, bg: cs.backgroundColor, bw: parseFloat(cs.borderTopWidth), bc: cs.borderTopColor, l2: getComputedStyle(r.children[1]).opacity,
         };
       });
       assert(d.v.id === 'ash_boss' && JSON.stringify(d.v.lines) === JSON.stringify(NARR.ash_boss), '应放熔渣巨像的两行：' + JSON.stringify(d.v));
       assert(d.nl.length === 1 && d.nl[0].t - t0 >= 1000, '预警圈没了之后至少平静 1 秒才放：' + JSON.stringify({ nl: d.nl, t0 }));
       assert(d.told && d.raw.ash_boss === true, '开始放就应记进 told 并存档：' + JSON.stringify(d));
-      assert(d.op === '1' && d.l2 === '1' && d.bg === 'rgb(242, 232, 210)' && d.bw >= 2 && d.bc === 'rgb(18, 11, 8)', '卡片应是开场字幕框的样子、两行都出来：' + JSON.stringify(d));
+      assert(d.op === '1' && d.l2 === '1' && d.bg === 'rgb(242, 232, 210)' && d.bw >= 2 && d.bc === 'rgb(18, 11, 8)' && d.pxFrame.startsWith('url("data:image/png'), '卡片应是开场字幕框的样子（像素风界面下是羊皮纸的像素边框）、两行都出来：' + JSON.stringify(d));
       assert(Math.abs(d.box[0] + d.box[2] / 2 - d.vw / 2) < 2 && d.box[0] > 0 && d.box[0] + d.box[2] < d.vw && d.box[1] > d.vh / 2 && d.box[1] + d.box[3] < d.vh - 150, '卡片应在屏幕中下方居中：' + JSON.stringify(d.box));
       // 面板盖着：藏起来、计时停住；关掉接着放
       const h1 = await ev(async () => {
@@ -40200,6 +40203,8 @@ async function uiFixture() {
   }, TOUCH_HINT_KEY);
 }
 // 桌面样式不变：1366×768 下页头、页签、小标题、格子、通货、按钮、属性行的计算样式和 main 逐项相等（表在 test/ui-layout.mjs）
+// ui-px-base：几张样式表都在像素风界面关着（设置「像素画面」关）时量——关着就是原来的界面，一项都不许变。量完换回开着
+const pxUi = (on) => ev((on) => G.uipx.set(on), on);
 async function uiDeskStyleStep() {
   await step('界面布局·桌面样式：1366×768 下页头 50 px、品牌字、页签 17 px、小标题 15.5 px、装备格 / 背包格 / 通货的尺寸和颜色、属性行和 main 逐项相等（有意改动的只有 .c-ilvl 10.5 → 11 px）', async () => {
     assert(uiPages && uiPages.desk, '要先跑「界面布局·背包（桌面）」');
@@ -40208,23 +40213,62 @@ async function uiDeskStyleStep() {
     await ev(() => {
       G.ui.close();
       localStorage.removeItem('cinder-abyss-ui-seen'); // 和在 main 上量的一样：第一次打开，底部那一行是一次性提示（main 上是常驻的操作说明）
-      G.ui.open('inv');
     });
-    await panelSettled();
-    const got = await ev(uiStyleRead, DESK_STYLE_SPEC);
-    await ev(() => G.ui.open('char', 'stats'));
-    await frames(2);
-    const got2 = await ev(uiStyleRead, DESK_STYLE_SPEC);
-    await ev(() => G.ui.close());
+    const read = async () => {
+      await ev(() => {
+        localStorage.removeItem('cinder-abyss-ui-seen');
+        G.ui.close();
+        G.ui.open('inv');
+      });
+      await panelSettled();
+      const got = await ev(uiStyleRead, DESK_STYLE_SPEC);
+      await ev(() => G.ui.open('char', 'stats'));
+      await frames(2);
+      const got2 = await ev(uiStyleRead, DESK_STYLE_SPEC);
+      await ev(() => G.ui.close());
+      return Object.fromEntries(Object.keys(DESK_STYLE_MAIN).map((k) => [k, k.startsWith('char ') ? got2[k] : got[k]]));
+    };
+    await pxUi(false);
+    const got = await read();
+    await pxUi(true);
     const bad = [];
-    for (const k in DESK_STYLE_MAIN) {
-      const v = k.startsWith('char ') ? got2[k] : got[k];
-      if (v !== DESK_STYLE_MAIN[k]) bad.push(k + '：main ' + DESK_STYLE_MAIN[k] + '，现在 ' + v);
-    }
+    for (const k in DESK_STYLE_MAIN) if (got[k] !== DESK_STYLE_MAIN[k]) bad.push(k + '：main ' + DESK_STYLE_MAIN[k] + '，现在 ' + got[k]);
     assert(!bad.length, bad.length + ' 项和 main 不一样：' + bad.slice(0, 8).join(' ｜ '));
+    uiDeskRead = read;
     return Object.keys(DESK_STYLE_MAIN).length + ' 项相等';
   });
+  // ui-px-base：设置里拨「像素画面」，界面当场换（不重新载入）；关着时和 main 一样、不留东西；再打开和拨之前一样
+  await step('设置·像素画面：点一下开关，界面当场从像素风换成原来的样子（同一张样式表逐项和 main 相等，画布、变量都收走，提示只有 3D 画面要重新载入）；再点一下换回来，样式和拨之前逐项一样', async () => {
+    assert(uiDeskRead, '要先跑「界面布局·桌面样式」');
+    const st = () => ev(() => ({ cls: document.documentElement.classList.contains('ui-px'), on: G.uipx.on, vars: ['--p', '--bw', '--tp', '--sh'].filter((v) => document.documentElement.style.getPropertyValue(v)).join(), canvas: [...document.querySelectorAll('[class^="uipx-"]')].map((n) => n.className).join(), pxJs: !!document.querySelector('script[src$="js/pixel.js"]'), lab: localStorage.getItem('cinder-abyss-lab') }));
+    const flip = async () => {
+      await ev(() => {
+        G.ui.close();
+        G.ui.pause();
+        document.querySelector('#p-menu [data-tact="settings"]').click();
+      });
+      await page.click('#pause [data-tact="labpx"]');
+      const note = await ev(() => [...document.querySelectorAll('#pause .lab-note')].map((n) => n.innerText).join(' | '));
+      await ev(() => G.ui.close());
+      return note;
+    };
+    const a0 = await st(), on0 = await uiDeskRead();
+    assert(a0.cls && a0.on && a0.vars === '--p,--bw,--tp,--sh' && a0.canvas.split(',').filter((c) => c === 'uipx-orb').length === 2 && a0.canvas.includes('uipx-arc') && a0.lab === null, '默认开着「像素画面」：界面应是像素风：' + JSON.stringify(a0));
+    const n1 = await flip();
+    const a1 = await st(), off = await uiDeskRead();
+    assert(!a1.cls && !a1.on && !a1.vars && !a1.canvas && a1.pxJs && a1.lab === '{"px":false}', '关掉后界面应当场换回原来的样子、不留画布和变量：' + JSON.stringify(a1));
+    assert(n1.includes('画面重新载入后生效') && n1.includes('界面已经换好'), '应提示界面已换好、画面要重新载入：' + n1);
+    const bad = Object.keys(DESK_STYLE_MAIN).filter((k) => off[k] !== DESK_STYLE_MAIN[k]);
+    assert(!bad.length, '关着时应和 main 逐项相等：' + bad.slice(0, 6).map((k) => k + '：main ' + DESK_STYLE_MAIN[k] + '，现在 ' + off[k]).join(' ｜ '));
+    const n2 = await flip();
+    const a2 = await st(), on1 = await uiDeskRead();
+    const bad2 = Object.keys(on0).filter((k) => on1[k] !== on0[k]), diff = Object.keys(on0).filter((k) => on0[k] !== off[k]);
+    assert(JSON.stringify(a2) === JSON.stringify(a0) && !n2 && !bad2.length, '再打开应和拨之前一样、不再提示：' + JSON.stringify({ a2, n2, bad2: bad2.slice(0, 6).map((k) => k + '：' + on0[k] + ' → ' + on1[k]) }));
+    assert(diff.length > 10 && diff.includes('#panel-win|background-image') && !/gradient/.test(on0['#panel-win|background-image']), '像素风的界面应是另一套样式（平色、没有渐变）：' + JSON.stringify(diff.slice(0, 12)));
+    return diff.length + ' 项样式当场换、换回后逐项一样；关着时 ' + Object.keys(DESK_STYLE_MAIN).length + ' 项和 main 相等';
+  });
 }
+let uiDeskRead = null;
 // UI-R B2：技能页的桌面样式不变：1366×768 下技能栏格、技能卡、辅助宝石卡、小标题的计算样式和 main 4484d08 逐项相等（表在 test/ui-layout.mjs）
 async function uiDeskStyleSkillsStep() {
   await step('界面布局·桌面样式（技能页）：1366×768 下技能栏格、技能卡（卡框、卡名、标签、按键标签、说明、数值、辅助槽）、辅助宝石卡、小标题和 main 逐项相等（有意改动的只有 .sk-num span 10.5 → 11 px）', async () => {
@@ -40233,8 +40277,10 @@ async function uiDeskStyleSkillsStep() {
     await page.setViewportSize({ width: 1366, height: 768 });
     await skOpen({ open: (tab, sub) => ev(([tab, sub]) => { G.ui.close(); localStorage.removeItem('cinder-abyss-ui-seen'); G.ui.open(tab, sub); }, [tab, sub]) }, 'skills');
     await ev(() => G.ui.open('skills', G.save.bar[0])); // 和在 main 上量的一样：中间是技能栏第一格的卡（main 上是列表里第一张技能卡）
+    await pxUi(false);
     await panelSettled();
     const got = await ev(uiStyleRead, DESK_STYLE_SK_SPEC);
+    await pxUi(true);
     await ev(() => G.ui.close());
     const bad = [];
     for (const k in DESK_STYLE_SK_MAIN) if (got[k] !== DESK_STYLE_SK_MAIN[k]) bad.push(k + '：main ' + DESK_STYLE_SK_MAIN[k] + '，现在 ' + got[k]);
@@ -40459,6 +40505,7 @@ async function uiDeskStyleB4aStep() {
     await page.setViewportSize({ width: 1366, height: 768 });
     const settle = () => ev(async () => { for (const n of document.querySelectorAll('#panel-win, #panel-win *, #pause, #pause *')) for (const a of n.getAnimations()) await a.finished.catch(() => {}); });
     const pick = (pre) => Object.fromEntries(Object.entries(DESK_STYLE_B4A_SPEC).filter(([k]) => k.startsWith(pre + ' ')));
+    await pxUi(false);
     // 和 main 一样的地图：轮回 0、没有余烛殿（布局步骤里改过的进度先放回去）
     const keep = await ev(() => JSON.stringify({ maxTier: G.save.maxTier, cleared: G.save.cleared }));
     await ev(() => {
@@ -40482,6 +40529,7 @@ async function uiDeskStyleB4aStep() {
     });
     await settle();
     Object.assign(got, await ev(uiStyleRead, pick('set')));
+    await pxUi(true);
     await ev((k) => {
       G.ui.close();
       Object.assign(G.save, JSON.parse(k));
@@ -40503,6 +40551,7 @@ async function uiDeskStyleB4b() {
       for (const n of document.querySelectorAll('#panel-win, #panel-win *, #title, #title *')) for (const a of n.getAnimations()) if (a.effect && a.effect.getTiming().iterations !== Infinity) await a.finished.catch(() => {});
     });
     const got = {};
+    await pxUi(false);
     const read = async (st) => {
       await settle();
       const r = await ev(uiStyleRead, B4B_STYLE_SPEC[st]);
@@ -40528,6 +40577,7 @@ async function uiDeskStyleB4b() {
       else G.traderOpen({ level: 28 });
     });
     await read('trader');
+    await pxUi(true);
     await ev(() => {
       G.ui.close();
       G.state.tier = window.__uiTier;
@@ -40562,6 +40612,7 @@ async function uiTreeStyleStep() {
       G.resetPassives();
       G.allocPassive('sm0');
       localStorage.setItem('cinder-abyss-ui-seen', JSON.stringify({ tree: 1 })); // 和在 main 上量的一样：侧栏结果那一行是空的
+      G.uipx.set(false);
       G.ui.open('tree');
     });
     await panelSettled();
@@ -40575,6 +40626,7 @@ async function uiTreeStyleStep() {
       G.ui.close();
       G.resetPassives();
       G.debug.hold(false);
+      G.uipx.set(true);
     });
     const bad = [];
     for (const k in TREE_STYLE_MAIN) if (got[k] !== TREE_STYLE_MAIN[k]) bad.push(k + '：main ' + TREE_STYLE_MAIN[k] + '，现在 ' + got[k]);

@@ -88,9 +88,10 @@
     if (k === 1) {
       if (was) {
         de.classList.remove('ui-k');
-        for (const p of ['position', 'left', 'top', 'width', 'height', 'transform', 'transformOrigin']) b.style[p] = '';
+        for (const p of ['position', 'left', 'top', 'width', 'height', 'transform', 'transformOrigin', 'zoom']) b.style[p] = '';
         for (const v of ['--vw', '--vh', '--dvh', '--ui-ik']) de.style.removeProperty(v);
       }
+      if (G.onUiScale) G.onUiScale();
       return k;
     }
     const w = window.innerWidth / k, h = window.innerHeight / k;
@@ -100,13 +101,29 @@
     b.style.width = w + 'px';
     b.style.height = h + 'px';
     b.style.transformOrigin = '0 0';
-    b.style.transform = 'scale(' + k + ')';
+    // 像素风界面（html.ui-px，js/uipx.js）换成 zoom：尺寸一样，但按屏幕像素排版，边框和贴图落在整像素上、不会糊
+    const z = de.classList.contains('ui-px') && zoomOk();
+    b.style.transform = z ? '' : 'scale(' + k + ')';
+    b.style.zoom = z ? k : '';
     de.style.setProperty('--vw', w / 100 + 'px');
     de.style.setProperty('--vh', h / 100 + 'px');
     de.style.setProperty('--dvh', h / 100 + 'px');
     de.style.setProperty('--ui-ik', String(1 / k));
+    if (G.onUiScale) G.onUiScale();
     return k;
   };
+  // 老的 zoom 语义（Chrome 128 以前、老 WebKit）：getBoundingClientRect 给的是缩放前的数，和 transform 不一样，量位置会全错。量一次，不合就照旧用 transform
+  let zok = null;
+  function zoomOk() {
+    if (zok !== null) return zok;
+    const d = document.createElement('div');
+    d.style.cssText = 'position:fixed;left:0;top:0;width:100px;height:1px;zoom:2;visibility:hidden';
+    document.documentElement.appendChild(d);
+    zok = Math.abs(d.getBoundingClientRect().width - 200) < 1;
+    d.remove();
+    return zok;
+  }
+  G.uiZoomOk = zoomOk;
   window.addEventListener('resize', () => G.uiScaleApply());
   G.uiScaleApply();
   // 世界层的 rand 是画面随机数（data.js 的 G.vrand）：特效 / 画面用它；建外观期间它照旧取换过的 Math.random（布景摆放不变）。
@@ -37011,6 +37028,22 @@
     return o;
   };
 
+  // 像素风界面的名牌边：四条边不碰角（切掉一格），里面左上一格亮角；烬铸 / 渊契外面再套一圈。q：一个界面像素有多大（画面坐标）
+  function pxPlate(g, x, y, w, h, c, q, dbl) {
+    g.fillStyle = c;
+    g.fillRect(x + q, y, w - 2 * q, q);
+    g.fillRect(x + q, y + h - q, w - 2 * q, q);
+    g.fillRect(x, y + q, q, h - 2 * q);
+    g.fillRect(x + w - q, y + q, q, h - 2 * q);
+    if (!dbl) return;
+    for (const [i, j] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+      // 四角各一个 L：一眼看得出不是普通的名牌
+      const cx = i < 0 ? x - 2 * q : x + w + q, cy = j < 0 ? y - 2 * q : y + h + q;
+      g.fillRect(i < 0 ? cx : cx - 4 * q, cy, 5 * q, q);
+      g.fillRect(cx, j < 0 ? cy : cy - 4 * q, q, 5 * q);
+    }
+  }
+
   // 敌人头顶血条下的异常值三小段；返回下一行的 y
   const BU_CSS = { fire: '#ff8a3c', cold: '#86d8ff', light: '#ffe45e', chaos: '#ff6ad2' };
   const BU_DIM = { fire: 'rgba(255,138,60,0.22)', cold: 'rgba(134,216,255,0.22)', light: 'rgba(255,228,94,0.22)', chaos: 'rgba(255,106,210,0.22)' };
@@ -37415,6 +37448,7 @@
 
     // --- 掉落标签：互相避让，矩形留给 lootLabelAt 做点击判定 ---
     const loot = st.loot;
+    const pxq = G.uipx && G.uipx.on ? Math.max(1, Math.round((G.uipx.st.P / (window.devicePixelRatio || 1)) * dpr)) / dpr : 0; // 像素风界面（js/uipx.js）：名牌的边按界面像素画，0 = 原来的样子
     labelCount = 0;
     g.font = '13px ' + FONT;
     g.textBaseline = 'middle';
@@ -37457,14 +37491,15 @@
       g.strokeStyle = l.color;
       g.globalAlpha = 0.85;
       const uqL = l.kind === 'item' && l.data && l.data.rarity >= 3;
-      if (uqL) {
+      if (uqL && !pxq) {
         // 烬铸 / 渊契：名牌外面再描一圈发光的边
         g.shadowColor = l.color;
         g.shadowBlur = 10;
         g.strokeRect(x - 1.5, y - 1.5, w + 3, h + 3);
         g.shadowBlur = 0;
       }
-      g.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+      if (pxq) pxPlate(g, x, y, w, h, l.color, pxq, uqL);
+      else g.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
       g.globalAlpha = 1;
       g.fillStyle = l.color;
       if (cw.badge) {
@@ -37514,10 +37549,11 @@
         if (G.uiK !== 1) y = Math.max(34 * G.uiK, y);
         g.fillStyle = 'rgba(14,10,8,0.8)';
         g.beginPath();
-        if (g.roundRect) g.roundRect(x - pw / 2, y - ph / 2, pw, ph, ph * 0.3);
+        if (pxq) g.rect(Math.round((x - pw / 2) * dpr) / dpr, Math.round((y - ph / 2) * dpr) / dpr, Math.round(pw * dpr) / dpr, Math.round(ph * dpr) / dpr);
+        else if (g.roundRect) g.roundRect(x - pw / 2, y - ph / 2, pw, ph, ph * 0.3);
         else g.rect(x - pw / 2, y - ph / 2, pw, ph); // 老浏览器没有 roundRect：方角
         g.fill();
-        g.lineWidth = 1.5;
+        g.lineWidth = pxq || 1.5;
         g.strokeStyle = o.color;
         const a0 = g.globalAlpha;
         g.globalAlpha = a0 * 0.55;
