@@ -101,6 +101,7 @@
   const TABS = [
     ['inv', G.T('背包'), 'I', G.T('包', 'tab')],
     ['stash', G.T('仓库'), '', G.T('仓', 'tab')],
+    ...(G.SMITH_ON ? [['smith', G.T('铁匠'), 'B', G.T('铁', 'tab')]] : []), // forge-core：还没上线，?smith=1 才有
     ['char', G.T('属性'), 'C', G.T('属', 'tab')],
     ['skills', G.T('技能'), 'G', G.T('技', 'tab')],
     ['tree', G.T('天赋'), 'P', G.T('赋', 'tab')],
@@ -174,6 +175,7 @@
     skSub: 'skills', // 技能页（窄屏）的子页签：'skills' / 'sup' / 'learn'
     skSel: null, // 技能页（桌面）中间那张卡片是哪一行：技能 id / 武器普攻卡 / 'wskill'
     foldAlt: false, // 正在画窄屏的技能卡：Alt 详情做成折叠
+    sm: { uid: null, op: null, idx: -1, res: null, t: 0 }, // 铁匠页（forge-core）：选中的装备、改法、要换的那条、上一次改完的结果和时刻
   };
 
   const el = {}; // 常用 DOM 引用
@@ -438,11 +440,12 @@
     h.el.classList.add(kind);
     G.sfx(kind);
   }
-  // 职业被动的说明卡（属性页那一行、技能栏的圆钮、余火小格都用它）
-  function passiveTip(id) {
+  // 职业被动的说明卡（属性页那一行、天赋页左边那一列、技能栏的圆钮、余火小格都用它）
+  // 卡里的几块：passiveTip 拼成浮窗，passiveSheet 拼成窄屏 / 触屏轻点出来的卡片
+  function passiveParts(id) {
     const cls = G.save.cls;
     const p = ultPassives().find((x) => x.id === id);
-    if (!p) return '';
+    if (!p) return null;
     const C = G.CLASSES[cls];
     const got = (G.save.level | 0) >= p.lv;
     const kind = (p.ult ? G.TF('{cls}角色技', { cls: C.name }) : G.TF('{cls}职业被动', { cls: C.name })) + ' · ' + (got ? G.T('已解锁') : G.TF('{lv} 级解锁', { lv: p.lv }));
@@ -454,19 +457,62 @@
     } else if (p.id === 'ash' && got) {
       extra = '<div class="tc-hint">' + G.TF('现在 {n} / {max} 层', { n: G.ultState().ash, max: G.ASH.max }) + '</div>';
     }
-    return '<div class="tcard cpas' + (got ? '' : ' off') + '" style="--c:' + C.color + '">' + tcHead('<span class="cp-glyph">' + p.name.slice(0, 1) + '</span>', p.name, kind) +
-      '<div class="tc-desc">' + p.line + '</div>' + altBox(p.alt) + extra + '</div>';
+    return { p, C, got, kind, extra, glyph: '<span class="cp-glyph">' + p.name.slice(0, 1) + '</span>' };
   }
+  function passiveTip(id) {
+    const c = passiveParts(id);
+    if (!c) return '';
+    return '<div class="tcard cpas' + (c.got ? '' : ' off') + '" style="--c:' + c.C.color + '">' + tcHead(c.glyph, c.p.name, c.kind) +
+      '<div class="tc-desc">' + c.p.line + '</div>' + altBox(c.p.alt) + c.extra + '</div>';
+  }
+  // 天赋页（窄屏 / 触屏）：左上「被动 n/m」打开的卡片。没有 id = 整列（每行和属性页一样写一句话），点一行换成这一条的详情
+  function passiveSheet(id) {
+    const C = G.CLASSES[G.save.cls];
+    if (!id) {
+      const lv = G.save.level | 0;
+      let h = '';
+      for (const p of ultPassives()) h += passiveRow(p, lv, ' data-act="tree-cpas" data-id="' + p.id + '"');
+      return sheetHtml({ cls: 'tcpas', rc: C.color, head: '<div class="sh-ttl"><div class="sh-name">' + G.T('职业被动') + '</div><div class="sh-kind">' + C.name + '</div></div>', body: '<div class="st-cpas" style="--c:' + C.color + '">' + h + '</div>' });
+    }
+    const c = passiveParts(id);
+    if (!c) return '';
+    return sheetHtml({
+      cls: 'tcpas' + (c.got ? '' : ' off'),
+      rc: c.C.color,
+      head: c.glyph + '<div class="sh-ttl"><div class="sh-name" style="color:' + c.C.color + '">' + c.p.name + '</div><div class="sh-kind">' + c.kind + '</div></div>',
+      body: '<div class="tcpas-body"><div class="tc-desc">' + c.p.line + '</div>' + (c.p.alt ? '<div class="tcpas-alt">' + c.p.alt + '</div>' : '') + c.extra + '</div>',
+    });
+  }
+  // 天赋页盘面左边的一列（桌面）：本职业的被动和角色技，悬停出说明卡。解锁了的亮着，没到等级的灰着写「N 级解锁」；
+  // 放不下名字时（窗口窄、英文）只画圆标和「N 级」。没有被动的职业不画
+  function passiveStrip() {
+    const list = ultPassives();
+    if (!list.length) return '';
+    const lv = G.save.level | 0;
+    let h = '<div class="tree-cp" data-float style="--c:' + G.CLASSES[G.save.cls].color + '"><div class="tree-cp-t">' + G.T('职业被动') + '</div>';
+    for (const p of list) {
+      const got = lv >= p.lv;
+      h += '<div class="cp-row' + (got ? '' : ' off') + (p.ult ? ' ult' : '') + '" data-tip="cpas:' + p.id + '"><span class="cp-glyph">' + p.name.slice(0, 1) + '</span>' +
+        '<span class="cp-txt"><b>' + p.name + '</b>' + (got ? (p.ult ? '<span>' + G.T('角色技') + '</span>' : '') : '<span>' + G.TF('{lv} 级解锁', { lv: p.lv }) + '</span><i class="cp-lv">' + G.TF('{lv} 级', { lv: p.lv }) + '</i>') + '</span></div>';
+    }
+    return h + '</div>';
+  }
+  // 窄屏 / 触屏：一列放不下（会盖住天赋点），换成「n 点可用」旁边的一个按钮
+  function passiveChip() {
+    const list = ultPassives();
+    if (!list.length) return '';
+    const lv = G.save.level | 0;
+    return '<button type="button" tabindex="-1" class="tree-chip cp-chip" data-act="tree-cpas" style="--c:' + G.CLASSES[G.save.cls].color + '">' + G.T('被动') + ' <b>' + list.filter((p) => lv >= p.lv).length + '/' + list.length + '</b><i class="dd"></i></button>';
+  }
+  const passiveRow = (p, lv, attr) =>
+    '<div class="cp-row' + (lv >= p.lv ? '' : ' off') + (p.ult ? ' ult' : '') + '" data-tip="cpas:' + p.id + '"' + attr + '><span class="cp-glyph">' + p.name.slice(0, 1) + '</span><span class="cp-txt"><b>' + p.name + '</b><span>' + (lv >= p.lv ? p.line : G.TF('{lv} 级解锁', { lv: p.lv })) + '</span></span></div>';
   // 属性页最上面一组：本职业的被动和角色技，没到等级的灰着写「N 级解锁」
   function passiveRows() {
     const list = ultPassives();
     if (!list.length) return '';
     const lv = G.save.level | 0;
     let h = G.T('<div class="st-group">职业</div><div class="st-cpas">');
-    for (const p of list) {
-      const got = lv >= p.lv;
-      h += '<div class="cp-row' + (got ? '' : ' off') + (p.ult ? ' ult' : '') + '" data-tip="cpas:' + p.id + '"><span class="cp-glyph">' + p.name.slice(0, 1) + '</span><span class="cp-txt"><b>' + p.name + '</b><span>' + (got ? p.line : G.TF('{lv} 级解锁', { lv: p.lv })) + '</span></span></div>';
-    }
+    for (const p of list) h += passiveRow(p, lv, '');
     return h + '</div>';
   }
   function passiveToast(cls, p) {
@@ -644,6 +690,11 @@
         s.el.classList.toggle('has-combo', !!chg || !!(id && comboSteps(G.SKILLS[id])));
         s.el.classList.toggle('chg', !!chg); // 储能的小格：更大、亮着的是青色
       }
+      const stk = !!(chg && chg.stk); // 影步连斩的层数：格子多，画窄的
+      if (stk !== !!s.stk) {
+        s.stk = stk;
+        s.el.classList.toggle('stk', stk);
+      }
       while (nc > s.pips.length) s.pips.push(s.pips[0].parentNode.appendChild(document.createElement('i')));
       if (lit !== s.lit || nc !== s.nc) {
         s.lit = lit;
@@ -679,7 +730,7 @@
           numTxt = left >= 1 ? String(Math.ceil(left)) : left.toFixed(1);
         }
         const cost = hud.cost[id];
-        na = cost > 0 && (blood ? P.life <= cost : P.mana < cost);
+        na = (cost > 0 && (blood ? P.life <= cost : P.mana < cost)) || !!(chg && chg.stk && chg.n < 1);
       }
       // 职业（class-d2）：放不出来的宝石格子变灰，按下时说明原因（没有职业时不查）
       const blk = id && i !== W_SLOT && G.save.cls ? G.castBlock(id) : null;
@@ -699,6 +750,7 @@
           else if (sk.kind === 'summon' && !shift) slotFx(s, 'ready', '', now); // 召唤：按键是自动召唤的开关，不是施放
           else if (i === W_SLOT && rw && !rw.gauge.full) slotFx(s, 'deny', G.TF('{g}未满', { g: rw.gauge.name }), now); // 远程武器的 R 要量表灌满
           else if (left > 0.15) slotFx(s, 'deny', G.T('冷却中'), now);
+          else if (chg && chg.stk && chg.n < 1) slotFx(s, 'deny', G.T('层数不足'), now); // 影步连斩：层数用完了
           else if (na) slotFx(s, 'deny', blood ? G.T('生命不足') : G.T('魔力不足'), now);
         }
       } else if (i === W_SLOT && !P.dead && held && !s.held) {
@@ -1989,6 +2041,12 @@
       touch: { once: G.T('点地点看详情，再点「进入」或「传送」'), list: [G.T('点地图上的地点：怪物等级、首领和「进入」'), G.T('亮着的地点去过，可以直接传送'), G.T('按住地点：看浮窗'), G.T('轮回层级越高，怪物和物品等级越高'), G.T('<i class="sc mob">戾</i> 怪物侧词缀，强化怪物'), G.T('<i class="sc player">竭</i> 玩家侧词缀，削弱你'), G.T('<i class="lg-ring"></i> 小地图上的领头怪'), G.T('拾取、画质、删除角色：菜单 → 设置')] },
       desk: { once: G.T('选好轮回层级，点地点，再点右边的「进入」'), list: [G.T('选好轮回层级，点地图上的地点，再点右边的「进入」'), G.T('亮着的地点去过，可以直接传送'), G.T('轮回层级越高，怪物和物品等级越高'), G.T('<i class="sc mob">戾</i> 怪物侧词缀，强化怪物'), G.T('<i class="sc player">竭</i> 玩家侧词缀，削弱你'), G.T('<i class="lg-ring"></i> 小地图上的领头怪'), G.T('拾取、画质、删除角色：Esc → 设置')] },
     },
+    ...(G.SMITH_ON ? {
+      smith: {
+        touch: { once: G.T('点一件装备，再挑一种改法'), list: [G.T('点装备：出四种改法和价钱'), G.T('挑一种改法，下面写着可能变成什么样'), G.T('价钱看物品等级，越高越贵'), G.T('变灰的改法现在用不了，原因写在下面'), G.T('烬铸和渊契不能改')] },
+        desk: { once: G.T('点左边一件装备，再挑一种改法'), list: [G.T('点左边的装备：右边出四种改法和价钱'), G.T('挑一种改法，下面写着可能变成什么样'), G.T('价钱看物品等级，越高越贵'), G.T('变灰的改法现在用不了，原因写在下面'), G.T('烬铸和渊契不能改')] },
+      },
+    } : {}),
     help: {
       touch: { once: G.T('选一个话题看说明'), list: [G.T('选一个话题，旁边只显示这一节'), G.T('「操作」最下面可以重新显示新手提示')] },
       desk: { once: G.T('选一个话题看说明'), list: [G.T('选一个话题，右边只显示这一节'), G.T('「操作」最下面可以重新显示新手提示')] },
@@ -2123,6 +2181,7 @@
       body =
         '<div class="detail-card' + (ui.flash ? ' flash' : '') + '" data-item="' + it.uid + '">' +
         itemCard(it, { noHead: true, vd: f.equipped || f.stash ? null : verdict(it), affTips: !touch, compact: true, dock, cmp: f.equipped || f.stash ? null : eqOf }) + '</div>';
+      if (G.smith && !f.stash && it.rarity < 3) body += '<button type="button" tabindex="-1" class="smith-go" data-act="smith-go">' + G.T('去找铁匠') + '</button>'; // forge-core
       // 桌面：通货改造直接放在卡片里（点击，或把通货拖到物品上）
       if (!dock && !f.stash) body += craftGrid(it);
     }
@@ -3645,7 +3704,7 @@
       if (ui.card && ui.card.tree) ui.card = null;
       el.body.innerHTML =
         '<div class="tree">' +
-        '<div class="tree-view">' + svg + zoom + '</div>' +
+        '<div class="tree-view">' + svg + passiveStrip() + zoom + '</div>' +
         '<div class="col col-side tree-side">' +
         G.T('<div class="sec-title">天赋点</div>') +
         '<div class="pts' + (pts.free > 0 ? ' has' : '') + '"><b>' + pts.free + '</b>' + G.TF('<div><span>可用天赋点</span><em>已用 {used} · 共 {total}</em></div>', { used: pts.used, total: pts.total }) + '</div>' +
@@ -3672,9 +3731,9 @@
       '<div class="tree cpt' + (portrait ? ' por' : '') + '">' +
       '<div class="tree-view">' + svg +
       // 卡片开着时不放「n 点可用」：节点卡里写着剩几点，汇总卡就是它打开的那张（盘面让位以后也不会被它挡住）
-      '<div class="tree-top" data-float>' + (card ? '<i></i>' : chip) + (portrait ? helpBtn('in-page') : '') + '</div>' +
+      '<div class="tree-top" data-float>' + (card ? '<i></i>' : '<span class="tree-chips">' + chip + passiveChip() + '</span>') + (portrait ? helpBtn('in-page') : '') + '</div>' +
       zoom + note + '</div></div>' +
-      (card === 'sum' ? tsumSheet(pts, arms, sumHtml) : card === 'node' ? tnodeSheet(ui.card.id) : '') +
+      (card === 'sum' ? tsumSheet(pts, arms, sumHtml) : card === 'node' ? tnodeSheet(ui.card.id) : card === 'cpas' ? passiveSheet(ui.card.id) : '') +
       popHtml();
     treeDock();
   }
@@ -3959,7 +4018,7 @@
   function treePanDown(e) {
     if (e.button !== 0 || !ui.isOpen || ui.tab !== 'tree') return;
     const view = e.target.closest ? e.target.closest('.tree-view') : null;
-    if (!view || e.target.closest('.tree-zoom') || !ui.tv) return; // 全览时没有可平移的余地
+    if (!view || e.target.closest('.tree-zoom, .tree-cp') || !ui.tv) return; // 全览时没有可平移的余地
     tpan.armed = true;
     tpan.on = false;
     const p = G.toFrame(e.clientX, e.clientY);
@@ -4891,7 +4950,7 @@
   function helpPassives() {
     const list = ultPassives();
     if (!list.length) return '';
-    return G.TF('<p><b>{cls}的职业被动</b>：随角色等级解锁，属性页最上面能看到。</p>', { cls: G.clsDef().name }) +
+    return G.TF('<p><b>{cls}的职业被动</b>：随角色等级解锁，天赋页左边和属性页最上面能看到。</p>', { cls: G.clsDef().name }) +
       list.map((p) => '<p><b>' + p.name + '</b>' + G.TF('（{lv} 级）', { lv: p.lv }) + '：' + p.line + '</p>').join('');
   }
   const helpKey = (k, t) => '<div class="hk"><span class="hk-keys">' + k.map(helpKeyCap).join('') + '</span><span>' + t + '</span></div>';
@@ -5001,6 +5060,7 @@
   // 渲染调度
   // ============================================================
   const RENDER = { inv: renderInv, stash: renderStash, char: renderChar, skills: renderSkills, tree: renderTree, map: renderMap, help: renderHelp, trader: renderTrader }; // trader：异兆「拾烬客」，不在页签里
+  if (G.SMITH_ON) RENDER.smith = renderSmith;
 
   let openFresh = false, shutScroll = null; // 面板刚打开 / 关面板时记下的各列表滚动位置（pc-hitch，见 render）
   function scrollsNow() {
@@ -5032,6 +5092,7 @@
       t.classList.toggle('on', t.dataset.tab === ui.tab);
       if (t.dataset.tab === 'stash') t.classList.toggle('dim', !(G.stash && G.stash.ok())); // 仓库不能用时页签变灰（点进去看原因）
     }
+    if (G.SMITH_ON) smTabsShow();
     el.q.hidden = !PAGE_HINTS[ui.tab];
     el.q.classList.toggle('on', !!(ui.pop && ui.pop.kind === 'hint'));
     placeCard();
@@ -5186,6 +5247,10 @@
     if (kind === 'trd') {
       const o = G.state.trader && G.state.trader.stock && G.state.trader.stock[+id];
       return o && o.kind === 'item' ? itemTip(o.item, false, G.T('拾烬客的货架 · 点「买下」')) : '';
+    }
+    if (kind === 'smi') {
+      const f = findItem(id);
+      return f ? itemTip(f.item, f.equipped, G.T('点击 选中')) : '';
     }
     if (kind === 'var') return variantTip(id);
     if (kind === 'seal') return sealTip(id);
@@ -5536,6 +5601,51 @@
     tab(d) {
       G.sfx('click');
       open(d.tab);
+    },
+    // ---- 铁匠（forge-core）----
+    'smith-go'() {
+      const f = cardItem();
+      if (!f || f.stash) return;
+      G.sfx('click');
+      open('smith', f.item.uid);
+    },
+    'sm-pick'(d) {
+      const same = !!ui.card && ui.card.uid === d.item; // 窄屏：再点一次同一件收起卡片
+      closeCard();
+      ui.pop = null;
+      if (ui.sm.uid !== d.item) smReset(d.item);
+      if (compactUi() && !same) ui.card = smCard(d.item);
+      G.sfx('click');
+      render();
+    },
+    'sm-op'(d) {
+      const S = ui.sm;
+      if (S.op !== d.op) S.idx = -1;
+      S.op = d.op;
+      S.res = null;
+      G.sfx('click');
+      render();
+    },
+    'sm-line'(d) {
+      ui.sm.op = 'swap';
+      ui.sm.idx = +d.idx;
+      ui.sm.res = null;
+      G.sfx('click');
+      render();
+    },
+    'sm-pay'() {
+      const S = ui.sm, f = findItem(S.uid), op = f && smOp(f.item);
+      if (!op || performance.now() - S.t < SM_PAY_GAP) return; // 手快双击：不连着花两次
+      const r = G.smith.craft(f.item, op, op === 'swap' ? S.idx : undefined);
+      S.t = performance.now();
+      if (r.ok) {
+        S.op = op;
+        S.res = { uid: f.item.uid, op, before: r.before, after: r.after, changed: r.changed };
+        G.sfx('craft');
+      } else G.sfx('deny');
+      render();
+      const b = el.body.querySelector('.smith-pv, .sheet.smith-sh .sh-body');
+      if (r.ok && b) b.scrollTop = 0; // 结果写在最上面
     },
     close() {
       G.sfx('click');
@@ -6061,6 +6171,12 @@
       G.sfx('click');
       render();
     },
+    // 窄屏 / 触屏：「被动 n/m」打开职业被动那一列（没有 id），点一行看这一条的详情
+    'tree-cpas'(d) {
+      treeCard('cpas', d.id);
+      G.sfx('click');
+      render();
+    },
     'tree-zoom'(d) {
       if (d.z === 'fit') ui.tv = null;
       else treeZoom(d.z === 'in' ? 0.7 : 1 / 0.7);
@@ -6197,7 +6313,7 @@
       ui.pop = null;
       shut = true;
     }
-    if (ui.card && !e.target.closest('.sheet') && !e.target.closest('.ui-pop') && act !== 'sel' && act !== 'sk-sel' && act !== 'sup-sel' && act !== 'trd-card' && !(act === 'stash-take' && a.classList.contains('cell')) && !(ui.card.tree && (act === 'node' || act === 'tree-sum' || act === 'tree-zoom')) && !e.target.closest('#confirm')) {
+    if (ui.card && !e.target.closest('.sheet') && !e.target.closest('.ui-pop') && act !== 'sel' && act !== 'sk-sel' && act !== 'sup-sel' && act !== 'trd-card' && act !== 'sm-pick' && !(act === 'stash-take' && a.classList.contains('cell')) && !(ui.card.tree && (act === 'node' || act === 'tree-sum' || act === 'tree-zoom')) && !e.target.closest('#confirm')) {
       closeCard();
       shut = true;
     }
@@ -6232,7 +6348,7 @@
     ui.cardTimer = 0;
     if (drag.on) return cancelDrag();
     const c = e.target.closest('[data-item]');
-    if (!c || !c.dataset.act) return;
+    if (!c || !c.dataset.act || c.dataset.act === 'sm-pick') return; // 铁匠页右键不穿不卸
     const f = findItem(c.dataset.item);
     if (!f) return;
     if (e.ctrlKey && e.button === 0) return toggleLock(f.item); // Mac：Ctrl+左键会变成右键菜单，这里当锁定 / 解锁
@@ -7061,6 +7177,167 @@
   }
 
   // ============================================================
+  // 铁匠页（forge-core，?smith=1）：左边身上和背包里的装备，右边四种改法、预览、付火星的按钮，改完并排写原来和现在。
+  // 规则和价钱在 items.js（G.smithBlock / smithCost / smithPreview / smithOp），付账和免费次数在 game.js（G.smith）
+  // 窄屏：一整页格子，点一件从旁边出卡片
+  // ============================================================
+  const SM_PAY_GAP = 350; // 毫秒：两次付账至少隔这么久
+  const SMITH_TXT = {
+    rare: { n: G.T('升为稀有'), d: G.T('原有词缀保留，补到 4 条') },
+    add: { n: G.T('加一条词缀'), d: G.T('随机多 1 条，最多 6 条') },
+    swap: { n: G.T('换一条词缀'), d: G.T('你挑一条换掉，其余不动') },
+    val: { n: G.T('重洗数值'), d: G.T('词缀不变，数值重新掷') },
+  };
+  const smCard = (uid) => ({ uid, stash: false, view: 'info', ovf: false });
+  function smReset(uid) {
+    const S = ui.sm;
+    S.uid = uid;
+    S.idx = -1;
+    S.res = null;
+  }
+  // G.ui.open('smith', x)：x 是物品 uid（选中它），或一次异兆（enc.free：还能免费改几次）
+  function smOpen(x) {
+    if (x && typeof x === 'object') G.smith.visit(x);
+    const uid = typeof x === 'string' ? x : null;
+    smReset(uid || ui.sm.uid);
+    if (uid && compactUi()) ui.card = smCard(uid);
+  }
+  // 窄屏页签一排放不下时横着滑：让现在这一页的页签露出来
+  function smTabsShow() {
+    const t = el.tabBtns.find((b) => b.dataset.tab === ui.tab), box = t && t.parentNode;
+    if (!box || box.scrollWidth <= box.clientWidth) return;
+    const a = t.offsetLeft - box.offsetLeft, b = a + t.offsetWidth;
+    if (a < box.scrollLeft) box.scrollLeft = a;
+    else if (b > box.scrollLeft + box.clientWidth) box.scrollLeft = b - box.clientWidth;
+  }
+  // 现在选着哪种改法：上次选的还能用就接着用；刚改完、原来那种用不了了就先不选；否则第一种能用的
+  function smOp(it) {
+    const S = ui.sm;
+    const ok = (op) => G.smithBlock(it, op) === null;
+    if (S.op && ok(S.op)) return S.op;
+    if (S.res) return null;
+    return G.SMITH_OPS.find(ok) || null;
+  }
+  // 数值范围写进属性那句话里：「+12–18 最大生命」「附加 3–5 到 4–7 物理伤害」。only：只要数字那一段
+  function smRange(stat, lo, hi, only) {
+    const N = /\d+(?:\.\d+)?(?:–\d+(?:\.\d+)?)?/g;
+    const a = G.fmtStat(stat, lo), hs = G.fmtStat(stat, hi).match(N) || [];
+    let k = 0, nums = '';
+    const s = a.replace(N, (x) => {
+      const y = hs[k++];
+      const z = y === undefined || y === x ? x : x.indexOf('–') >= 0 ? G.TF('{a} 到 {b}', { a: x, b: y }) : x + '–' + y;
+      if (!nums || z !== x) nums = z;
+      return z;
+    });
+    return only ? nums : s;
+  }
+  const smSpark = '<i class="smith-sp" aria-hidden="true"></i>';
+  const smBal = () => '<span class="smith-bal">' + smSpark + G.T('火星') + ' <b>' + fmtInt(G.smith.sparks()) + '</b></span>';
+  function smCells() {
+    const S = G.save;
+    const cell = (it) =>
+      '<div class="cell r' + it.rarity + (ui.sm.uid === it.uid ? ' sel' : '') + (it.rarity >= 3 ? ' smith-no' : '') + '" data-act="sm-pick" data-item="' + it.uid + '" data-tip="smi:' + it.uid + '">' + IC.item(it) +
+      '<span class="c-ilvl">' + it.ilvl + '</span>' + (it.affixes.length ? '<span class="c-aff">' + '<i></i>'.repeat(it.affixes.length) + '</span>' : '') + (it.lk ? '<span class="c-lk"><i class="lk-ico"></i></span>' : '') + '</div>';
+    const worn = G.SLOTS.map((s) => S.equip[s]).filter(Boolean);
+    const grid = (a, none) => (a.length ? '<div class="smith-cells">' + a.map(cell).join('') + '</div>' : '<p class="smith-none">' + none + '</p>');
+    return (
+      '<div class="sec-title">' + G.T('身上') + '</div>' + grid(worn, G.T('身上没有装备')) +
+      '<div class="sec-title">' + G.T('背包') + '<span class="sec-note">' + S.bag.length + ' / ' + G.BAG_SIZE + '</span></div>' + grid(S.bag, G.T('背包是空的'))
+    );
+  }
+  // 四种改法：名字、做什么（用不了就写原因）、价钱
+  function smOps(it, cur) {
+    const free = G.smith.free() > 0;
+    return '<div class="smith-ops">' + G.SMITH_OPS.map((op) => {
+      const c = G.smith.can(it, op), T = SMITH_TXT[op];
+      return (
+        '<button type="button" tabindex="-1" class="smith-op' + (op === cur ? ' on' : '') + '" data-act="sm-op" data-op="' + op + '"' + (c.why !== null ? ' disabled' : '') + '>' +
+        '<span class="smith-nm">' + T.n + '</span>' +
+        (c.why !== null ? '<em class="smith-why">' + c.why + '</em>' : '<em class="smith-d">' + T.d + '</em>') +
+        (c.why !== null ? '' : '<b class="smith-pr' + (c.short ? ' short' : '') + '">' + (free ? G.T('免费') : smSpark + c.cost) + '</b>') + '</button>'
+      );
+    }).join('') + '</div>';
+  }
+  // 可能出现的词缀，前缀一组、后缀一组
+  function smPool(title, pool) {
+    const grp = (type, name) => {
+      const a = pool.filter((p) => p.type === type);
+      return a.length ? '<div class="smith-grp"><span class="smith-gt">' + name + '</span>' + a.map((p) => '<span class="smith-pl">' + esc(smRange(p.stat, p.lo, p.hi)) + '</span>').join('') + '</div>' : '';
+    };
+    return '<div class="smith-t">' + title + '<em>' + G.TF('{n} 种', { n: pool.length }) + '</em></div>' + grp('prefix', G.T('前缀')) + grp('suffix', G.T('后缀'));
+  }
+  // 选中的改法会变成什么样（不掷随机数）
+  function smPreview(it, op) {
+    if (!op) return '';
+    const P = G.smithPreview(it, op, op === 'swap' ? ui.sm.idx : undefined), k = it.affixes.length;
+    if (op === 'rare') return '<p class="smith-lead">' + (k ? G.TF('原有 {k} 条保留，再补 {n} 条', { k, n: P.n }) : G.TF('补 {n} 条词缀', { n: P.n })) + '</p>' + smPool(G.T('可能出现'), P.pool);
+    if (op === 'add') return '<p class="smith-lead">' + G.TF('随机多 1 条，现在 {k} / 6 条', { k }) + '</p>' + smPool(G.T('可能出现'), P.pool);
+    if (op === 'val')
+      return '<p class="smith-lead">' + G.T('每条在括号里的范围内重新掷') + '</p>' + P.lines.map((l) => '<div class="smith-ln"><span>' + esc(G.fmtStat(l.stat, l.v)) + '</span><em>' + (l.ok ? G.TF('（{r}）', { r: smRange(l.stat, l.lo, l.hi, true) }) : G.T('固定')) + '</em></div>').join('');
+    return (
+      '<p class="smith-lead">' + G.T('点要换掉的那条') + '</p>' +
+      P.lines.map((l, i) => '<button type="button" tabindex="-1" class="smith-ln pick' + (i === ui.sm.idx ? ' on' : '') + '" data-act="sm-line" data-idx="' + i + '"' + (l.ok ? '' : ' disabled') + '><span>' + esc(G.fmtStat(l.stat, l.v)) + '</span><em>' + (l.ok ? (l.type === 'prefix' ? G.T('前缀') : G.T('后缀')) : G.T('换不了')) + '</em></button>').join('') +
+      (P.n ? smPool(G.T('可能换成'), P.pool) : '')
+    );
+  }
+  // 改完：原来 | 现在，变了的那几行亮一下；武器的伤害变了也写
+  function smResult(it) {
+    const r = ui.sm.res;
+    if (!r || r.uid !== it.uid) return '';
+    const dmg = it.slot === 'weapon' && r.before.dmg && r.before.dmg.join() !== r.after.dmg.join();
+    const col = (x, title, now) => {
+      const other = now ? r.before : r.after;
+      const keep = (a) => other.affixes.some((b) => b.id === a.id && b.tier === a.tier && b.v === a.v);
+      return (
+        '<div class="smith-col' + (now ? ' now' : '') + '"><div class="smith-ct">' + title + '</div><div class="smith-cn" style="color:' + G.RARITY_COLOR[x.rarity] + '">' + esc(G.itemName(x)) + '</div>' +
+        (dmg ? '<div class="smith-cl' + (now ? ' chg' : ' old') + '">' + G.TF('伤害 {a}–{b}', { a: x.dmg[0], b: x.dmg[1] }) + '</div>' : '') +
+        (x.affixes.length ? x.affixes.map((a, i) => '<div class="smith-cl' + (now ? (r.changed.indexOf(i) >= 0 ? ' chg' : '') : keep(a) ? '' : ' old') + '">' + esc(G.fmtStat(G.AFFIX_BY_ID[a.id].stat, a.v)) + '</div>').join('') : '<div class="smith-cl old">' + G.T('没有词缀') + '</div>') + '</div>'
+      );
+    };
+    return '<div class="smith-res">' + col(r.before, G.T('原来'), false) + col(r.after, G.T('现在'), true) + '</div>';
+  }
+  function smPay(it, op) {
+    const c = op ? G.smith.can(it, op, op === 'swap' ? ui.sm.idx : undefined) : null;
+    const pick = op === 'swap' && ui.sm.idx < 0;
+    const txt = !op ? G.T('挑一种改法') : pick || c.why !== null ? G.T('先点要换掉的那条') : c.short ? G.TF('火星不够，还差 {n}', { n: c.short }) : c.free ? G.T('免费改这一次') : G.TF('花 {n} 火星', { n: c.cost });
+    return '<button type="button" tabindex="-1" class="btn primary smith-pay" data-act="sm-pay"' + (op && !pick && c.ok ? '' : ' disabled') + '>' + txt + '</button>';
+  }
+  function smithSheet() {
+    const f = ui.card && findItem(ui.card.uid);
+    if (!f) {
+      ui.card = null;
+      return '';
+    }
+    const it = f.item;
+    if (it.rarity >= 3) return sheetHtml({ head: sheetHead(it), body: '<div class="cl-none">' + lockText(it) + '</div>', cls: 'smith-sh', rc: G.RARITY_COLOR[it.rarity] });
+    const op = smOp(it);
+    return sheetHtml({ head: sheetHead(it), body: '<div class="smith-sb">' + smResult(it) + smOps(it, op) + '<div class="smith-pb">' + smPreview(it, op) + '</div></div>', acts: smPay(it, op), cls: 'smith-sh', rc: G.RARITY_COLOR[it.rarity] });
+  }
+  function renderSmith() {
+    const S = ui.sm;
+    if (S.uid && !findItem(S.uid)) smReset(null);
+    const f = S.uid ? findItem(S.uid) : null, it = f && f.item;
+    if (compactUi()) {
+      el.body.innerHTML =
+        '<div class="smith cpt' + (portraitUi() ? ' por' : '') + '"><div class="smith-top">' + smBal() + (portraitUi() ? helpBtn('in-page') : '') + '</div>' +
+        '<div class="smith-list scroll" data-list data-scroll="smith-list">' + smCells() + '</div>' + pageNote('smith', '', '', true) + '</div>' + smithSheet() + popHtml();
+      return;
+    }
+    const op = it && it.rarity < 3 ? smOp(it) : null;
+    const right = !it
+      ? '<p class="smith-none">' + G.T('点左边一件装备') + '</p>'
+      : it.rarity >= 3
+        ? '<p class="smith-none">' + lockText(it) + '</p>'
+        : smOps(it, op) + '<div class="smith-pv scroll" data-list data-scroll="smith-' + op + '">' + smResult(it) + smPreview(it, op) + '</div>' + smPay(it, op);
+    el.body.innerHTML =
+      '<div class="smith wide">' +
+      '<div class="col smith-l scroll" data-list data-scroll="smith-list">' + smCells() + '</div>' +
+      '<div class="col smith-m">' + (it ? '<div class="sh-head">' + sheetHead(it) + '</div><div class="smith-card scroll" data-list data-scroll="smith-card"><div class="detail-card">' + itemCard(it, { noHead: true, affTips: true, compact: true }) + '</div></div>' : '') + '</div>' +
+      '<div class="col smith-r"><div class="sec-title">' + G.T('改法') + smBal() + '</div>' + right + '</div>' +
+      pageNote('smith', '') + '</div>' + popHtml();
+  }
+
+  // ============================================================
   // 打开 / 关闭
   // ============================================================
   // sub：属性页的子页签（'stats' / 'codex' / 'lore'）
@@ -7098,6 +7375,7 @@
       if (tab === 'map') ui.mapTier = G.clamp(G.state.tier || 0, 0, G.save.maxTier);
     }
     if (tab === 'skills' && sub) skOpen(sub);
+    if (tab === 'smith') smOpen(sub);
     if (tab !== 'map') wmBgFree();
     ui.tab = tab;
     ui.isOpen = true;
@@ -7211,6 +7489,9 @@
     view: null, // 菜单里打开的子页：settings / help / credits / chars
     del: null, // 角色页里正在删的栏位 { k, step: 1 | 2 }（确认两次）
     delSelf: 0, // 暂停菜单的设置里删当前角色：0 没在删 / 1 第一次确认 / 2 第二次确认
+    stAsk: false, // 设置里清空战斗数据：行里正在问确认（play-stats）
+    stMsg: '', // 战斗数据那一行刚做完的事（已复制……），换页就清
+    stTxt: '', // 剪贴板不让写时，把文字摆出来自己复制
     offAsk: false, // 设置里第一次打开「自动分解其他职业武器」：行里正在问确认（T36）
     devInfo: false, // 设置里的「设备信息」点开了没有（rot-safe）
     hidden: [], // 标题画面期间藏起来的敌人 / 召唤物模型
@@ -7620,6 +7901,23 @@
     const note = p === 'auto' ? G.TF('自动：按屏幕高度放大，现在 {n}%', { n: now }) : now !== p ? G.TF('窗口放不下，现在按 {n}% 显示', { n: now }) : G.T('HUD、面板、浮窗的文字和按钮一起放大');
     return setRow(G.T('界面缩放'), note, setSeg(SET_UIK, String(p), 'uiscale', 'v')).replace('<div class="m-row">', '<div class="m-row uik">');
   }
+  // 设置 → 战斗数据（play-stats，js/stats.js）：只存在这台设备上。导出 = 所有角色的一段文字（复制）或 .json 文件（下载）
+  function setStatsRow() {
+    const n = G.pstats.count(), has = n.f + n.a > 0;
+    const note = menu.stMsg || (has ? G.TF('记了 {f} 场首领战、{a} 次进区。只存在本机，导出后可以发给开发者分析平衡', { f: n.f, a: n.a }) : G.T('打过首领、清过地图就有了。只存在本机，导出后可以发给开发者分析平衡'));
+    return (
+      '<div class="m-row pst"><span class="opt-text"><b>' + G.T('导出战斗数据') + '</b><span class="pst-note">' + note + '</span></span>' +
+      (has ? '<span class="m-dacts"><button type="button" tabindex="-1" class="btn primary" data-tact="st-copy">' + G.T('复制') + '</button><button type="button" tabindex="-1" class="btn" data-tact="st-file">' + G.T('下载文件') + '</button></span>' : '') +
+      '</div>' +
+      (menu.stTxt ? '<textarea class="pst-txt" readonly rows="4" data-tact="st-sel" aria-label="' + G.T('导出战斗数据') + '">' + esc(menu.stTxt) + '</textarea>' : '') +
+      (!has
+        ? ''
+        : menu.stAsk
+        ? '<div class="m-row ask pst"><span class="opt-text"><b>' + G.T('清空战斗数据？') + '</b><span>' + G.T('所有角色的记录都会清掉，找不回来。存档不受影响') + '</span></span><span class="m-dacts"><button type="button" tabindex="-1" class="btn danger" data-tact="st-clear-yes">' +
+          G.T('确认清空') + '</button><button type="button" tabindex="-1" class="btn" data-tact="st-clear-no">' + G.T('取消') + '</button></span></div>'
+        : '<div class="m-row pst"><span class="opt-text"><b>' + G.T('清空数据') + '</b><span>' + G.T('从头记，存档不受影响') + '</span></span><button type="button" tabindex="-1" class="btn ghost" data-tact="st-clear">' + G.T('清空') + '</button></div>')
+    );
+  }
   function menuSettings() {
     const S = G.save, o = S.opts, Q = S.quest;
     const q = G.world.quality ? G.world.quality() : o.quality;
@@ -7657,6 +7955,7 @@
       // sfx-synth：声音。滑条拖动时立即生效（onMenuInput），松手才存档
       setGrp(G.T('声音'), setSw(G.T('静音'), G.T('关掉所有声音'), !!o.mute, 'data-tact="opt" data-opt="mute"') + SET_VOL.map((v) => setRow(v[1], v[2], volSlider(v[0]))).join('') +
         setRow(G.T('音乐来源'), o.musicSrc === 'gen' ? G.T('游戏实时生成的音乐') : G.T('做好的乐曲，没加载好时先用实时生成的'), setSeg(SET_MSRC, o.musicSrc === 'gen' ? 'gen' : 'rec', 'musicsrc', 'v'))) +
+      setGrp(G.T('战斗数据'), setStatsRow()) +
       (menu.title ? '' : setGrp(G.T('角色'), setDelRow())) +
       '</div>' +
       (touchOn() ? G.T('<p class="m-note">设置会存进存档；触屏的几项只存在这台设备上。</p>') + setDevRow() : G.T('<p class="m-note">设置会存进存档。</p>'))
@@ -7855,7 +8154,8 @@
     menu.pause = false;
     menu.view = null;
     menu.delSelf = 0;
-    menu.offAsk = false;
+    menu.offAsk = menu.stAsk = false;
+    menu.stMsg = menu.stTxt = '';
     el.pause.classList.remove('on', 'sub');
     document.body.classList.remove('paused');
     el.pView.innerHTML = '';
@@ -7923,6 +8223,66 @@
     labreload() {
       G.persist();
       location.reload();
+    },
+    // 设置 → 战斗数据（play-stats）
+    // 全选摆出来的那段文字（点一下它也会再全选）；iOS 上只读的文本框光 select() 不一定选得上，要再给一次范围
+    'st-sel'() {
+      const a = document.querySelector('.pst-txt');
+      if (!a) return;
+      a.focus({ preventScroll: true });
+      a.select();
+      a.setSelectionRange(0, a.value.length);
+    },
+    'st-copy'() {
+      G.sfx('click');
+      const done = (t, msg, txt) => {
+        if (menu.view !== 'settings') return; // 等压缩的时候已经换页了
+        menu.stMsg = msg;
+        menu.stTxt = txt;
+        renderMenu();
+        if (txt) MENU_ACT['st-sel']();
+      };
+      const p = G.pstats.pack();
+      const ok = (t) => done(t, G.TF('已复制（约 {n} KB）', { n: Math.max(1, Math.round(t.length / 1024)) }), '');
+      const no = (t) => done(t, G.T('浏览器不让复制，请手动复制下面这段文字'), t);
+      // Safari 只认点击当下的写入：把还没压好的文字当 Promise 交给剪贴板；没有 ClipboardItem 的浏览器等压好再写
+      const late = () => p.then((t) => (canCopy() ? navigator.clipboard.writeText(t).then(() => ok(t), () => no(t)) : no(t)));
+      let w = null;
+      try {
+        if (canCopy() && navigator.clipboard.write && window.ClipboardItem) w = navigator.clipboard.write([new ClipboardItem({ 'text/plain': p.then((t) => new Blob([t], { type: 'text/plain' })) })]);
+      } catch (e) {
+        w = null;
+      }
+      return w ? w.then(() => p.then(ok), late) : late();
+    },
+    'st-file'() {
+      G.sfx('click');
+      const t = G.pstats.json(), a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([t], { type: 'application/json' }));
+      a.download = 'cinder-stats-' + new Date().toISOString().slice(0, 10) + '.json';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+      menu.stMsg = G.TF('已下载（约 {n} KB）', { n: Math.max(1, Math.round(t.length / 1024)) });
+      menu.stTxt = '';
+      renderMenu();
+    },
+    'st-clear'() {
+      menu.stAsk = true;
+      G.sfx('click');
+      renderMenu();
+    },
+    'st-clear-no'() {
+      menu.stAsk = false;
+      G.sfx('click');
+      renderMenu();
+    },
+    'st-clear-yes'() {
+      G.pstats.clear();
+      menu.stAsk = false;
+      menu.stMsg = G.T('已清空');
+      menu.stTxt = '';
+      G.sfx('click');
+      renderMenu();
     },
     devinfo() {
       menu.devInfo = !menu.devInfo;
@@ -8103,6 +8463,7 @@
     },
     back() {
       if (menu.offAsk) menu.offAsk = false;
+      else if (menu.stAsk) menu.stAsk = false;
       else if (menu.delSelf) menu.delSelf = 0;
       else if (menu.del) menu.del = null;
       else if (menu.view === 'cls') {
@@ -8130,7 +8491,8 @@
       menu.view = k;
       menu.del = null;
       menu.delSelf = 0;
-      menu.offAsk = false;
+      menu.offAsk = menu.stAsk = false;
+      menu.stMsg = menu.stTxt = '';
       menu.devInfo = false;
       G.sfx('click');
       renderMenu();
@@ -10431,6 +10793,10 @@
       (t) => '<button type="button" tabindex="-1" class="tab" data-act="tab" data-tab="' + t[0] + '"><span class="tl2">' + t[1] + '</span><span class="tl1" aria-hidden="true">' + t[3] + '</span>' + (t[2] ? '<kbd>' + t[2] + '</kbd>' : '') + '</button>'
     ).join('');
     el.tabBtns = Array.from(tabs.children);
+    if (G.SMITH_ON) {
+      tabs.classList.add('smith-tabs'); // 八个页签：窄屏放不下时横着滑（forge-core）
+      tabs.setAttribute('data-list', '');
+    }
     el.q = $('panel-q');
 
     initHud();

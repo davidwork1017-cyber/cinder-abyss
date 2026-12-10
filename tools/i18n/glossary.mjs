@@ -90,6 +90,8 @@ export const TERMS = [
   ["仓库", ["Stash"]],
   ["背包", ["Bag"]],
   ["装备", ["Equip", "gear"]],
+  ["火星", ["Sparks", "Spark"]],
+  ["铁匠", ["Blacksmith", "Smith"]],
   ["卸下", ["Unequip", "unload"]],
   ["丢弃", ["Drop", "discard"]],
   ["打造", ["Craft"]],

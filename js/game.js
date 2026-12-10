@@ -971,6 +971,7 @@
   };
   let glob = null; // 内存里的全局那份（legacy / 存储不可用时为 null）
   let globTxt = null; // 上次写进去的全局原文：没变就不再写
+  const PST = G.pstats; // 战斗数据（js/stats.js）：只读地记数，钩子都是 if (PST.on) 一行
   const lsGet = (k) => {
     try {
       return window.localStorage.getItem(k);
@@ -983,7 +984,7 @@
       window.localStorage.setItem(k, v);
       return true;
     } catch (err) {
-      return false;
+      return PST.on && PST.room(k, v); // 满了：战斗数据让出地方，再写一次（js/stats.js）
     }
   };
   const lsDel = (k) => {
@@ -1133,6 +1134,7 @@
         if (!slot.legacy) {
           const built = syncIndex(null);
           if (writeIndex(built)) {
+            if (PST.on) PST.backup();
             idx = built;
             G.slotMigrated = true;
           } else slot.legacy = true;
@@ -1166,6 +1168,7 @@
       if (isObj(raw) && raw.seenHelp === true) glob.helpSeen = true;
     }
     setSave(sanitize(raw));
+    if (PST.on) PST.load(cur, !!txt, !!txt && cur === 0 && txt === lsGet(BAK_KEY));
     // 共享仓库：同一个 uid 既在仓库又在这个角色身上（存放 / 取出中途崩了）时留仓库那份。没有仓库（测试、bench）时什么也不做
     G.stashDeduped = !slot.legacy ? G.stash.dedupe() : 0;
     return G.save;
@@ -1198,6 +1201,7 @@
       if (!writeIndex(idx) || !writeGlobal()) return saveFailed('fail');
     }
     saveOk();
+    if (PST.on) PST.saved(slot.cur);
     return true;
   };
 
@@ -1209,7 +1213,9 @@
       return null;
     }
     slot.hash = null;
+    if (PST.on) PST.trash(slot.cur); // 战斗数据跟着进回收位
     setSave(G.newSave()); // 召唤物在 setSave 里一并散掉
+    if (PST.on) PST.enter();
     G.computeStats();
     G.persist();
     return G.save;
@@ -1254,6 +1260,7 @@
       const txt = JSON.stringify(G.newClassSave(cls)); // cls：选好的职业（class-d2）；不给就是职业之前的随机起手
       if (!lsSet(slotKey(k), txt)) return saveFailed('fail');
       const idx = syncIndex(readIndex());
+      if (PST.on) PST.fresh(k);
       idx.slots[k] = Object.assign(summaryOfText(txt), { t: Date.now(), h: hashStr(txt) });
       idx.active = k;
       if (!writeIndex(idx)) return saveFailed('fail');
@@ -1273,6 +1280,7 @@
       if (txt === null) return false;
       if (!trashPut(k, txt)) return saveFailed('fail');
       if (!lsDel(slotKey(k))) return false;
+      if (PST.on) PST.trash(k);
       if (k === slot.cur) slot.dead = true;
       const idx = syncIndex(readIndex());
       writeIndex(idx);
@@ -1292,6 +1300,7 @@
       }
       // 恢复进了当前（还没存过的新角色占着的）栏位：内存里那个不再写回，界面重载
       if (k === slot.cur) slot.dead = true;
+      if (PST.on) PST.untrash(k);
       const idx = syncIndex(readIndex());
       idx.slots[k] = Object.assign(tr.sum, { t: tr.played, h: hashStr(tr.text) });
       writeIndex(idx);
@@ -1302,6 +1311,7 @@
     claim(k) {
       if (slot.hash !== null || !(k >= 0 && k < SLOT_N) || lsGet(slotKey(k)) !== null) return false;
       slot.cur = k;
+      if (PST.on) PST.move(k);
       return true;
     },
   };
@@ -2428,6 +2438,7 @@
       cost,
       // 烬断（残刃）：瞬断的冷却减半
       cd: sk.cd * (1 - Math.min(80, cdr) / 100),
+      cdr: Math.min(80, cdr), // 影步连斩攒层的间隔也吃它
       leech, stun, ailment, echo: isAura ? 0 : echo,
       // 绵延：持续效果存在的时间倍率；有同时存在数量上限的效果，上限再加 durCap
       durK: Math.max(0.1, 1 + durPct / 100), durCap,
@@ -2838,11 +2849,51 @@
   }
   // 技能栏上的小格：这个技能最多存几次、现在存着几次；没镶储能时 null
   G.chargeInfo = function (id) {
+    if (id && G.SKILLS[id] && G.SKILLS[id].stack) return G.flickStacks();
     const socks = id && G.save.sockets && G.save.sockets[id];
     if (!socks || socks.indexOf('charge') < 0 || !G.supportFits(id, 'charge')) return null;
     chgSync();
     const max = 1 + G.SUPPORTS.charge.eff.charges, c = CHG[id];
     return { n: c ? c.n : max, max: c ? c.max : max };
+  };
+  // 影步连斩的层数（data.js 的 stack）：只在内存里，不存档。P.cds 被整个换掉（进区、重生）时补满。
+  // 闪出去时扣 1 层，落刀时目标挨的是暴击就还回来；普攻每一下打中人 +hit 层，另外每 every 秒 +1 层（吃冷却缩短）
+  const FK = { n: 0, t: 0, k: 1, ref: null };
+  const fkDef = () => G.SKILLS.shadestep.stack;
+  function fkSync() {
+    if (FK.ref === P.cds) return;
+    FK.ref = P.cds;
+    FK.n = fkDef().max;
+    FK.t = 0;
+    FK.k = 1;
+  }
+  function fkGain(v) {
+    fkSync();
+    FK.n = Math.min(fkDef().max, FK.n + v);
+  }
+  function fkTick(dt) {
+    fkSync();
+    const D = fkDef();
+    if (FK.n >= D.max) {
+      FK.t = 0;
+      return;
+    }
+    FK.t += dt;
+    if (FK.t >= D.every * FK.k) {
+      FK.t -= D.every * FK.k;
+      FK.n = Math.min(D.max, FK.n + 1);
+    }
+  }
+  // 能不能起手：至少 1 层。普攻键也一直按着时攒到 resume 层再闪（不然打一下普攻闪一下，连招永远打不到终结）；轻点不受这条限制
+  function fkReady(slot) {
+    fkSync();
+    return FK.n >= 1 && (FK.n >= fkDef().resume || G.input.tap[slot] > 0 || !slotHeld(1));
+  }
+  // 界面读：已经闪出去、还没落刀的那一层先算着（暴击会还回来，小格不来回闪）
+  G.flickStacks = function () {
+    fkSync();
+    const D = fkDef();
+    return { n: Math.min(D.max, Math.floor(FK.n + 1e-6) + (P.cast && P.cast.flicker && P.cast.pend ? 1 : 0)), max: D.max, stk: true };
   };
   // 施放进冷却的那一刻（P.cds 已按 ctx.cd 设好）：有储能就扣一次存货，冷却改由存货决定
   G.useCharge = function (id, ctx) {
@@ -2969,10 +3020,11 @@
   const BU = G.BUILDUP;
   // 爆燃 / 感电电弧这类「异常触发出来的伤害」：固定数值、不暴击、不吃任何加成（加成在算触发量时已经算过了）
   const PROC_SK = { w: 0, kb: 0, poise: 0 };
-  function procCtx(type, v) {
+  // src：伤害的来源（战斗数据 js/stats.js 按它归类，战斗里不读）
+  function procCtx(type, v, src) {
     const base = {};
     base[type] = [v, v];
-    return { sk: PROC_SK, base, inc: {}, moreType: {}, more: 1, extra: {}, crit: 0, critMulti: 100, ailment: 0, stun: 0, leech: 0, echo: 0, area: 1, proc: true };
+    return { src, sk: PROC_SK, base, inc: {}, moreType: {}, more: 1, extra: {}, crit: 0, critMulti: 100, ailment: 0, stun: 0, leech: 0, echo: 0, area: 1, proc: true };
   }
 
   // ---------- 流血（数值见 data.js 的 G.BLEED）----------
@@ -2981,7 +3033,7 @@
   const BL = G.BLEED;
   const bleeders = [];
   const BLEED_BASE = [0, 0];
-  const BLEED_CTX = Object.assign(procCtx('phys', 0), { base: { phys: BLEED_BASE }, bleedTick: true });
+  const BLEED_CTX = Object.assign(procCtx('phys', 0, 'bleed'), { base: { phys: BLEED_BASE }, bleedTick: true });
   const BLEED_INFO = { proc: true, quiet: true, faint: true, dot: true, bolt: true, noBuild: true, kb: 0, poise: 0, w: 0, ang: 0 };
   // cap：这一击允许叠到几层（缺省 BL.cap；刻式「剜创」更多，最多 BL.capMax）。层数已经超过 cap 时（剜创叠上去的）照样顶掉最弱的
   function addBleed(e, total, cap) {
@@ -3387,7 +3439,7 @@
     state.stats.soulBursts = (state.stats.soulBursts || 0) + 1;
     let n = 0;
     if (v > 0) {
-      const ctx = procCtx('fire', v);
+      const ctx = procCtx('fire', v, 'soulfire');
       for (const o of enemiesIn(x, z, R)) {
         G.hitEnemy(o, ctx, 1, { ang: Math.atan2(o.x - x, o.z - z), w: 1, kb: 1.0, poise: 10, quiet: true, proc: true, noBuild: true });
         n++;
@@ -3410,7 +3462,7 @@
   // 爆燃 / 尸爆的爆炸：半径 R 内的敌人各挨一下 dmg 的火焰伤害（不累积异常值，所以不会连锁出新的爆燃）
   function fireBlast(x, z, R, dmg) {
     if (!(dmg > 0)) return;
-    const ctx = procCtx('fire', dmg);
+    const ctx = procCtx('fire', dmg, 'blast');
     // skill-b3a：一圈挨炸的只有第一只放命中特效，其余静音只冒暗芯火星（原来每只都甩一把火星 + 余烬 + 烟团）
     const kb = P.relic.rongzhang ? 1.2 * RM.rongzhang.kb : 1.2; // 渊契「渣火」：熔渣黏住，爆燃不再把敌人炸开
     groupHit(enemiesIn(x, z, R), ctx, 1, (o) => ({ ang: Math.atan2(o.x - x, o.z - z), w: 1, kb, poise: 0, quiet: true, proc: true, noBuild: true }), true);
@@ -3430,7 +3482,7 @@
   // 从 e 身上向 tgts 各射一道 v 点闪电伤害的电弧（电弧不再放电弧、不累积异常值）
   function shootBolts(e, tgts, v) {
     const W = G.world;
-    const ctx = procCtx('light', v);
+    const ctx = procCtx('light', v, 'arc');
     const y0 = (e.height || 2) * 0.6;
     for (const o of tgts) {
       W.spark(e.x, y0, e.z, o.x, (o.height || 2) * 0.55, o.z, o === e);
@@ -3697,12 +3749,14 @@
       f.h.a = 1 - u;
     }
   }
+  const PST_TWIN = { src: 'shuangsheng' }, PST_EXEC = { src: 'exec' };
   function twinStrike(e) {
     const q = e.twin, dmg = q.v, W = G.world;
     q.v = 0;
     if (!(dmg > 0)) return;
     const hp0 = e.hp;
     e.hp -= dmg;
+    if (PST.on) PST.hit(e, PST_TWIN, hp0 - Math.max(0, e.hp));
     e.hurtAt = state.time;
     combat.dealt = state.time;
     const st = state.stats;
@@ -3809,6 +3863,7 @@
     const A = RM.panzhong;
     RQ.slamT = A.gap;
     const ctx = relicAtkCtx(A.mult, 1, A.kb, A.poise);
+    ctx.src = 'panzhong';
     const R = A.r * Math.sqrt(ctx.area);
     const W = G.world;
     let n = 0, crit = false;
@@ -3935,7 +3990,7 @@
   G.relicSweep = function (e, dmg) {
     const C = RM.duanyue;
     if (!(dmg > 0)) return 0;
-    const ctx = procCtx('phys', dmg * C.sweep);
+    const ctx = procCtx('phys', dmg * C.sweep, 'duanyue');
     let n = 0;
     for (const o of enemiesIn(e.x, e.z, C.sweepR)) {
       if (o === e || !(o.brokenT > 0 || o.rqBrk > 0)) continue;
@@ -4243,7 +4298,7 @@
     if (!list.length) return 0;
     list.sort((a, b) => dist(a.x, a.z, e.x, e.z) - dist(b.x, b.z, e.x, e.z));
     list.length = Math.min(list.length, U.max - 1);
-    const ctx = procCtx(G.TYPE_NAME[type] ? type : 'chaos', total * U.share);
+    const ctx = procCtx(G.TYPE_NAME[type] ? type : 'chaos', total * U.share, 'yuanfu');
     for (const o of list) G.hitEnemy(o, ctx, 1, { ang: Math.atan2(o.x - e.x, o.z - e.z), w: 0, kb: 0, poise: 0, quiet: true, faint: true, proc: true, noBuild: true, bolt: true });
     if (RQ.chainT <= 0) {
       RQ.chainT = 0.2;
@@ -4265,7 +4320,7 @@
     for (const o of tgts) {
       const dmg = o.isBoss ? Math.min(v, o.maxHp * S.bossCap) : v;
       W.gunTracer(e.x, e.z, o.x, o.z, y, 0xbfe8ff);
-      G.hitEnemy(o, procCtx('cold', dmg), 1, { ang: Math.atan2(o.x - e.x, o.z - e.z), w: 0, kb: 0.3, poise: 0, quiet: true, proc: true, faint: true });
+      G.hitEnemy(o, procCtx('cold', dmg, 'shuangxiao'), 1, { ang: Math.atan2(o.x - e.x, o.z - e.z), w: 0, kb: 0.3, poise: 0, quiet: true, proc: true, faint: true });
     }
     state.stats.relicShards = (state.stats.relicShards || 0) + tgts.length;
   }
@@ -4522,6 +4577,7 @@
     }
     if (!ctx.proc) G.applyResist(e, hit, (ctx.pen || 0) + (inf.minion || ctx.minion || ctx.asMinion ? 0 : P.S.elemPen || 0));
     e.hp -= hit.total;
+    if (PST.on) PST.hit(e, ctx, hp0 - Math.max(0, e.hp));
     if (ctx.bleed > 0 && !ctx.proc && hit.parts.phys > 0 && e.hp > 0) addBleed(e, (hit.parts.phys * ctx.bleed) / 100, ctx.sk.bleedCap); // 流血：这一击的物理部分（剜创：它打中的最多叠 bleedCap 层）
     if (ctx.x && ctx.x !== NO_X) {
       if (ctx.x.cull) cullCheck(e, ctx); // 断命
@@ -4701,6 +4757,7 @@
     const W = G.world;
     const save = G.save;
     const inf = info || NO_INFO;
+    if (PST.on) PST.kill(e);
     if (e.vDot && e.vDot.pool > 0) dotJump(e); // 刻式「传焰」：宿主死了，没烧完的黑焰跳出去
     if (CP.ult) ultKill(e); // 烬魄：打死敌人
     if (e.hMark > 0) huntKill(e); // 夜猎：猎印跳走、收割
@@ -4858,6 +4915,7 @@
     }
 
     P.life -= dmg;
+    if (PST.on) PST.took(dmg);
     if (CP.cls) cpHurt(dmg); // 承灰：余火 +1；烬魄按损失的生命加
     W.text(P.x + G.vrand(-0.3, 0.3), P.z, '-' + Math.round(dmg), '#ff5a4a', 17);
     W.shake(Math.min(0.6, 0.18 + (dmg / P.maxLife) * 1.6));
@@ -4873,6 +4931,7 @@
     if (P.life <= 0) {
       P.life = 0;
       P.dead = true;
+      if (PST.on) PST.died(src, dtype);
       P.deadT = 1.6;
       P.respawnAt = G.bossDoor(); // 倒在首领战里：重生在竞技场门外，不用再从入口空跑一遍
       resetAction(); // 缓冲着的输入、顿帧、慢动作都到此为止
@@ -4930,6 +4989,7 @@
   };
 
   G.respawn = function () {
+    if (PST.on) PST.respawn();
     if (state.pin && G.pinDeath()) return; // 余烛殿：熄一盏魂灯；第 3 次倒下失败退出（不在这里重生）
     const at = P.respawnAt || state.zone.start;
     P.respawnAt = null;
@@ -5557,6 +5617,7 @@
       if (id === 'meteor' && G.relicNoCast(slot, id)) continue; // 渊式「星雨」：陨火只能自动落下
       if (!isWs && !G.SKILLS[id].basic && save.cls && classNoCast(slot, id)) continue; // 职业（class-d2）：变灰的宝石放不出来
       if (chan && chan.slot === slot) continue; // 还按着正在转的那个键：接着转，不从头起
+      if (slot === 1 && !(G.input.tap[1] > 0) && ((chan && chan.flicker) || fkFirst())) continue; // 影步连斩和普攻一起按着：连斩先把层数用完 / 攒够了先闪
       // 刻式：坍缩的黑洞还在时再按引爆、掷旋飞出去时再按召回（不看冷却、不扣消耗）；掷旋飞着时按住不放也不再掷
       const rc = vRecast(slot, id);
       if (rc === 1) return true;
@@ -5618,6 +5679,12 @@
         continue;
       }
       if (sk.kind === 'flicker') {
+        // 没有层数：不起手（不扣魔力），轻点时提示一句
+        if (!fkReady(slot)) {
+          if (G.input.tap[slot] > 0 && hintDue('noStack', 1.2)) G.world.text(P.x, P.z, G.T('层数不足'), '#c9c2b4', 14);
+          G.input.tap[slot] = 0;
+          continue;
+        }
         // 影步连斩：附近没有够得着的敌人就不起手（不扣魔力、原地不动）；选中的第一个目标露出破绽则直接处决
         if (!flickerPick(sk, null, _fs)) {
           flickerNoTarget();
@@ -5770,6 +5837,7 @@
       return;
     }
     payCost(ctx.cost);
+    if (PST.on) PST.cast(c.id);
     c.fired = true;
     c.cancelT = 0;
     c.pulses++;
@@ -5784,6 +5852,12 @@
   const FLICK_TRY = [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8, 2.5, -2.5, Math.PI]; // 落点从首选方位往两边依次偏开
   const FLICK_TURN = 2.4; // 反复砍同一个目标时，每次落点绕着它转过的角度（约 137°，几刀下来落点散在四周）
 
+  // 左键上的影步连斩排在普攻后面（CAST_ORDER）：两个键一起按着、层数攒够了而且附近有目标时让它先出手
+  function fkFirst() {
+    if (!G.input.mouse.b[0]) return false;
+    const sk = G.SKILLS[G.slotSkill(0)];
+    return !!(sk && sk.kind === 'flicker' && G.save.skills[G.slotSkill(0)] && !(G.save.cls && G.castBlock(G.slotSkill(0))) && fkReady(0) && G.canAfford(G.skillCtx(G.slotSkill(0)).cost) && flickerPick(sk, null, _fs));
+  }
   function flickerNoTarget() {
     if (hintDue('noTarget', 1.2)) {
       G.world.text(P.x, P.z, G.T('没有目标'), '#c9c2b4', 14);
@@ -5896,6 +5970,11 @@
       endChannel();
       return;
     }
+    fkSync();
+    if (FK.n < 1) {
+      endChannel(); // 层数用完：和没有目标一样停下
+      return;
+    }
     if (!flickerPick(sk, c.last ? c : null, _fs, sk.radius * Math.sqrt(ctx.area))) {
       flickerNoTarget();
       endChannel();
@@ -5904,6 +5983,10 @@
     const e = _fs.e;
     if (e.brokenT > 0 && G.execute(e)) return; // 处决接管（P.cast 已清掉）；还按着的话处决完接着连斩
     payCost(ctx.cost);
+    if (PST.on) PST.cast(c.id);
+    FK.n -= 1;
+    FK.k = 1 - ctx.cdr / 100;
+    state.stats.flicks = (state.stats.flicks || 0) + 1;
     // 闪过去：原地留下一团散开的影子，路上一串往后飘的光屑
     const W = G.world;
     const hex = hexOf(sk.color);
@@ -5964,9 +6047,13 @@
     let crit = false;
     let top = 'phys';
     for (const o of hits) {
-      G.hitEnemy(o, ctx, 1, { ang: Math.atan2(o.x - P.x, o.z - P.z), w: 0, kb: sk.kb, poise: sk.poise, quiet: true, back: o === e && c.back });
+      G.hitEnemy(o, ctx, o === e ? 1 : sk.splash || 1, { ang: Math.atan2(o.x - P.x, o.z - P.z), w: 0, kb: sk.kb, poise: sk.poise, quiet: true, back: o === e && c.back });
       crit = crit || lastHit.crit;
       top = lastHit.type;
+      if (o === e && lastHit.crit) {
+        fkGain(1); // 暴击不耗层：只看闪过去砍的那个目标，波及到的不算
+        state.stats.flickFree = (state.stats.flickFree || 0) + 1;
+      }
       if (sk.mech === 'mark' && !o.dead) {
         // 刻式「影印」：烙一层；已经烙满的当场引爆它身上的（这一刀不再烙）
         if ((o.vMark || 0) >= sk.mark.max) markPop(o, ctx, sk.mark);
@@ -6005,6 +6092,7 @@
           return;
         }
         payCost(ctx.cost);
+        if (PST.on) PST.cast(c.id);
         if (ctx.cd > 0) {
           P.cds[c.id] = ctx.cd;
           P.cdMax[c.id] = ctx.cd;
@@ -6173,6 +6261,7 @@
   }
   // 打出了一发：之后随时可以接别的动作；记进统计（新手提示读）
   function shotDone(c) {
+    if (PST.on) PST.cast(c.id);
     c.fired = true;
     c.cancelT = 0;
     c.pulses++;
@@ -7166,6 +7255,7 @@
       }
       } finally { if (heavy) W.impactStyle(null); }
       if (cpf) cpSwingEnd(cpf);
+      if (sk.basic) fkGain(fkDef().hit); // 普攻打中人（不管几个）：影步连斩攒层
       // 这一刀砍中了：顿帧、镜头顺势一顶、一声闷响；终结技再加一记推近
       const stop = (st.stop + (crit ? 25 : 0)) * ctx.stopK;
       G.hitStop(stop);
@@ -8611,7 +8701,7 @@
     G.after(0, () => {
       if (e.dead && !(e.deathT > 0)) return;
       const W = G.world, R = B.r + e.r * 0.5;
-      const pc = procCtx('chaos', amt);
+      const pc = procCtx('chaos', amt, 'blackflame');
       if (!e.dead) G.hitEnemy(e, pc, 1, { proc: true, w: 1, kb: 0, poise: 6 });
       for (const o of enemiesIn(e.x, e.z, R)) if (o !== e) G.hitEnemy(o, pc, 0.5, { proc: true, quiet: true, kb: 0.3 });
       if (W.vShock) W.vShock(e.x, e.z, R, 0xe04cc0, 0.28, 0.6); // 细环 + 一闪的暗核（渊陷那圈实心的环会盖住怪）
@@ -8674,7 +8764,7 @@
       d.tt += 0.25;
       const v = Math.min(d.pool, Math.max(d.rate * 0.25, 0.5));
       d.pool -= v;
-      if (v > 0) G.hitEnemy(e, procCtx('chaos', v), 1, { proc: true, quiet: true, faint: true, tick: true, kb: 0, poise: 0, noBuild: false });
+      if (v > 0) G.hitEnemy(e, procCtx('chaos', v, 'blackflame'), 1, { proc: true, quiet: true, faint: true, tick: true, kb: 0, poise: 0, noBuild: false });
       if (d.pool <= 0.01) dotOff(e);
     }
     if (!VS.dots.size) vCount();
@@ -9300,6 +9390,7 @@
       const m = G.summonMinion(id, P.x + Math.sin(a) * r, P.z + Math.cos(a) * r, ctx);
       if (!m) continue;
       payCost(ctx.cost);
+      if (PST.on) PST.cast(id);
       if (ctx.cd > 0) {
         P.cds[id] = ctx.cd;
         P.cdMax[id] = ctx.cd;
@@ -9503,6 +9594,7 @@
           return;
         }
         payCost(ctx.cost);
+        if (PST.on) PST.cast(c.id);
         if (ctx.cd > 0) {
           P.cds[c.id] = ctx.cd;
           P.cdMax[c.id] = ctx.cd;
@@ -11970,6 +12062,10 @@
     }
     const hp0 = e.hp;
     e.hp -= dmg;
+    if (PST.on) {
+      PST.cast('exec');
+      PST.hit(e, PST_EXEC, hp0 - Math.max(0, e.hp));
+    }
     combat.dealt = state.time;
     e.awake = true;
     e.execLock = false;
@@ -12504,6 +12600,7 @@
     save.ult = 0;
     UG.lock = G.ULT.lock;
     UG.casts++;
+    if (PST.on) PST.cast('ult');
     state.stats.ults = (state.stats.ults || 0) + 1;
     P.cast = null;
     comboReset();
@@ -12570,6 +12667,7 @@
       const prev = u.dealt.get(e) || 0;
       const over = prev + got - cap;
       if (over > 0) {
+        if (PST.on) PST.giveBack(e, 'ult', Math.min(over, got));
         e.hp += Math.min(over, got); // 超出封顶的部分还回去（首领只在这一下之前就剩不到封顶时才会被打死）
         got -= Math.min(over, got);
       }
@@ -12700,6 +12798,7 @@
       return false;
     }
     P.flask[kind] -= 1;
+    if (PST.on) PST.flask(kind);
     const amount = max * (isLife ? 0.45 : 0.5);
     const left = (P.hot[kind] ? P.hot[kind].left : 0) + amount;
     P.hot[kind] = { left, rate: left / 1.2 };
@@ -12863,6 +12962,7 @@
     // 各种计时
     for (const id in P.cds) if (P.cds[id] > 0) P.cds[id] = Math.max(0, P.cds[id] - dt);
     tickCharges(dt); // 储能：补存货
+    fkTick(dt); // 影步连斩：随时间攒层
     tickRanged(dt);
     updateChaos(dt);
     if (VS.n) updateVariants(dt); // 刻式第二版：留在场上的东西
@@ -13588,6 +13688,53 @@
     return commit();
   };
 
+  // ---------- 铁匠（forge-core，只有 ?smith=1 时才有 G.smith） ----------
+  // 火星现在只放在内存里，绝不写进存档（写了 spark: 0，以后老存档就不会再换算）；正式上线时只改 sparks / add 这两处。
+  // 路上碰到的铁匠：G.smith.visit(enc) 记下这次异兆，enc.free 是还能免费改几次，用完为止；换区（clearEnc）就没了，刷新也没了（enc 不存档）
+  if (G.SMITH_ON) {
+    let spark = G.SMITH.lab;
+    G.smith = {
+      sparks: () => spark,
+      add(n) {
+        return (spark = Math.max(0, spark + Math.round(n || 0)));
+      },
+      visit(enc) {
+        state.smith = enc || null;
+      },
+      free: () => (state.smith && state.smith.free > 0 ? state.smith.free : 0),
+      // 这件现在能不能这样改：{ ok, why, cost, free, short }。cost 是原价；free 时不收；short：还差多少火星
+      can(item, op, idx) {
+        const why = G.smithBlock(item, op, idx);
+        const cost = item ? G.smithCost(op, item.ilvl) : 0;
+        const free = G.smith.free() > 0;
+        const short = free ? 0 : Math.max(0, cost - spark);
+        return { ok: why === null && !short, why, cost, free, short };
+      },
+      // 改一次：身上或背包里的都行。{ ok, msg, paid, free, before, after, changed: [现在变了的那几条的下标] }，没改成时只有 ok / msg，不扣火星也不用掉免费次数
+      craft(item, op, idx) {
+        const i = bagIndex(item);
+        const it = i >= 0 ? G.save.bag[i] : item && G.SLOTS.map((s) => G.save.equip[s]).find((e) => e && e.uid === item.uid);
+        if (!it) return { ok: false, msg: G.T('没有这件装备') };
+        if (op === 'swap' && !(idx >= 0)) return { ok: false, msg: G.T('先点要换掉的那条') };
+        const c = G.smith.can(it, op, idx);
+        if (c.why !== null) return { ok: false, msg: c.why };
+        if (c.short) return { ok: false, msg: G.TF('火星不够，还差 {n}', { n: c.short }) };
+        const before = JSON.parse(JSON.stringify(it));
+        const r = G.smithOp(it, op, idx);
+        if (!r.ok) return { ok: false, msg: r.msg };
+        if (c.free) state.smith.free--;
+        else spark -= c.cost;
+        const old = before.affixes.map((a) => a.id + ':' + a.tier + ':' + a.v);
+        const changed = [];
+        it.affixes.forEach((a, k) => {
+          if (op === 'swap' ? k === idx : old.indexOf(a.id + ':' + a.tier + ':' + a.v) < 0) changed.push(k);
+        });
+        commit();
+        return { ok: true, msg: '', paid: c.free ? 0 : c.cost, free: c.free, before, after: JSON.parse(JSON.stringify(it)), changed };
+      },
+    };
+  }
+
   // ---------- 背包整理（拖拽 / 排序 / 丢弃 / 批量分解） ----------
   // 把背包里的物品挪到第 toIdx 格：那一格有东西就互换，否则排到末尾（背包是紧凑数组，顺序即存档顺序）
   G.moveBagItem = function (item, toIdx) {
@@ -13997,6 +14144,7 @@
   function clearEnc() {
     state.enc.length = 0;
     state.trader = null;
+    if (state.smith) state.smith = null; // 没用掉的免费改造换区作废（forge-core）
   }
   // 掷这次进区的异兆。force（调试 / 测试）：按给的种类依次放，不掷个数、不看层级的池
   G.rollEncounters = function (zone, tier, force) {
@@ -15017,6 +15165,7 @@
   }
   // 进场。resume = 'resume'：读档接着存档里的魂灯数（首领满血、从头打）
   G.enterPinnacle = function (tier, resume) {
+    if (PST.on) PST.leave();
     P.graceT = 0;
     resetAction();
     const W = G.world, save = G.save;
@@ -15076,6 +15225,7 @@
     G.autoSummonDelay();
     if (W.precompile) W.precompile();
     if (W.crownBraziers) W.crownBraziers(state.pin.lit, -1, 0);
+    if (PST.on) PST.enter();
     G.persist();
     // 区名 / 等级：左上的区域信息常驻，进区时亮一下（toast-zero：不弹 toast）
     return state.zone;
@@ -15430,6 +15580,7 @@
     return Object.assign(Object.create(z), { area: ai, areaName: A.name, areaCfg: A.cfg || null, areaLv: A.lv || 0, areaBoss: !!A.boss, areaN: list.length });
   };
   G.enterZone = function (idx, tier, seal, area) {
+    if (PST.on) PST.leave();
     P.graceT = 0;
     resetAction(); // 顿帧 / 慢动作 / 处决 / 缓冲的输入都不带进下一个区域
     const W = G.world;
@@ -15501,6 +15652,7 @@
     // 去过的地点（世界地图上亮着、能传送）：进来就点亮这一片的路标石
     if (G.AREA_N(def) > 1) save.wp[def.id] = (save.wp[def.id] || 0) | (1 << ai);
     G.questSync(true); // 主线：进区步、进轮回层级（lastZone / tier 刚写入）
+    if (PST.on) PST.enter();
     G.persist();
     // 区名 / 怪物等级 / 轮回层级：左上的区域信息常驻，进区时亮一下（toast-zero：不弹 toast）
     return state.zone;
