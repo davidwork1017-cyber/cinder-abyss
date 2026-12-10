@@ -4505,6 +4505,50 @@
    "sha256": "132f17fe05a8d66c1fb15aa0b7a95ce131d4e1b37f4ff1cc10e7315a3805fe6f"
   },
   {
+   "id": "ca/gear_trip_mine",
+   "category": "aiprop",
+   "zone": "gear",
+   "file": "assets/ca/gear/gear_trip_mine.glb",
+   "ship": true,
+   "replaces": null,
+   "tris": 899,
+   "verts": 2697,
+   "materials": 1,
+   "textures": 0,
+   "bounds": {
+    "min": [
+     -0.295,
+     0,
+     -0.296
+    ],
+    "max": [
+     0.293,
+     0.229,
+     0.296
+    ]
+   },
+   "h": 0.229,
+   "r": 0.296,
+   "y0": 0,
+   "source": {
+    "script": "art/ai/importer.py",
+    "gen": "ai",
+    "catalog": "art/catalog.py",
+    "seed": 5515,
+    "args": {
+     "prov": "assets/ai/trip_mine/provenance.json",
+     "lod": "hi",
+     "mode": "fc"
+    },
+    "bake": {},
+    "provenance": "assets/ai/trip_mine/provenance.json",
+    "sourceSha256": "2d1b14efa13b9147dfdac3b05786d3b7fc2ce8e87f48d246451b6745730c01fe"
+   },
+   "lod": "hi",
+   "mode": "fc",
+   "sha256": "c83c292b0037ba9830ad6e96c5961307f64ab633f9034ca9fd75751c07533b60"
+  },
+  {
    "id": "ca/rift_boulder",
    "category": "prop",
    "zone": "rift",

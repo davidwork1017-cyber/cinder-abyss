@@ -12567,7 +12567,7 @@ async function mainBody() {
     return '区 ' + r.zone + ' · ' + hashes[0].n + ' 个网格 · 指纹 ' + hashes[0].hash;
   });
 
-  await step('特效贴图库（vf-vfx）：贴图包载入、五张贴图解码完成；每个区域在高 / 低画质下施放六个旗舰技能（掷焰、陨火、链雷、霜环、黑洞、黑旋风）并渲染，特效着色器编译无报错，画出序列帧和地面瞬时痕迹', async () => {
+  await step('特效贴图库（vf-vfx）：贴图包载入、六张贴图解码完成；每个区域在高 / 低画质下施放六个旗舰技能（掷焰、陨火、链雷、霜环、黑洞、黑旋风）并渲染，特效着色器编译无报错，画出序列帧和地面瞬时痕迹', async () => {
     const r = await ev(async () => {
       const W = G.world, V = G.vfx, S = G.state, P = G.player, save = G.save;
       const out = { ok: !!(V && V.ok), bytes: V ? V.bytes() : 0, rows: [], faceMin: 9, flatMin: 9 };
@@ -12966,6 +12966,7 @@ async function mainBody() {
         o.d1 = draws();
         G.debug.step(0.4); // 斩线落下（鬼影：网格不画）
         o.d2 = draws();
+        o.ov2 = W.vfx4Info ? W.vfx4Info().over : 0; // vfx4：高画质斩线落下的头 0.15 秒画在斩弧上层（那一帧多一次 draw）
         W.clearFx();
         G.debug.step(0.02);
         o.ash = cnt(() => W.ashBurst(x + 1, z + 1, 2, 0.6, 4, 0));
@@ -12996,7 +12997,7 @@ async function mainBody() {
       return out;
     });
     const H = r.high, L = r.low;
-    assert(H.d1 <= H.d0 && L.d1 <= L.d0 && H.d2 <= H.d0 && L.d2 <= L.d0, '爆燃 / 冻结 / 瞬断斩线 / 万魂降临不该多出 draw：' + JSON.stringify(r));
+    assert(H.d1 <= H.d0 && L.d1 <= L.d0 && H.d2 <= H.d0 + (H.ov2 > 0 ? 1 : 0) && L.d2 <= L.d0 && !L.ov2, '爆燃 / 冻结 / 瞬断斩线 / 万魂降临不该多出 draw（高画质斩线压在怪上的那一帧只多斩弧上层一次）：' + JSON.stringify(r));
     assert(H.ghost.ghostStreaks >= 1 && H.ghost.ghostSummons === 6 && L.ghost.ghostSummons === 6, '瞬断的斩线、万魂降临的法阵（池子 6 个）应走鬼影：' + JSON.stringify(r));
     for (const o of [H, L]) {
       assert(o.cut === 0 && o.host === 0 && o.champ === 0 && o.ash === 0 && o.dash === 0 && o.shadow === 0 && o.blast === 0 && o.freeze === 0, '这些特效不该取 Math.random（画面随机数是 G.vr）：' + JSON.stringify(r));
@@ -13164,7 +13165,7 @@ async function mainBody() {
     return 'draw 高 ' + r.high.d0 + '→' + r.high.d1 + ' / ' + r.high.d2 + '→' + r.high.d3 + '，低 ' + r.low.d0 + '→' + r.low.d1 + ' / ' + r.low.d2 + '→' + r.low.d3 + '，齐爆斩痕 ' + r.high.ash + '，Math.random 取数全 0';
   });
 
-  await step('vfx4 原型（vfx-audit）：高画质的伴随光晕 / 地面光 / 余烬带每帧有上限（64 团 / 8 盏 / 24 条），一大群同时炸开也不超；中、低画质一团光晕、一盏地面光、一条余烬带都不画，影步连斩的新件和残影一件不发、draw 不多；高画质只多光晕、斩弧上层各一次和影步的残影；这些特效一次 Math.random 都不取', async () => {
+  await step('vfx4 原型（vfx-audit）：K5 软形状图集解码；高画质的伴随光晕 / 地面光 / 余烬带每帧有上限（64 团 / 8 盏 / 24 条），一大群同时炸开也不超；中、低画质一团光晕、一盏地面光、一条余烬带都不画，影步连斩的新件和残影一件不发、draw 不多；高画质只多光晕、斩弧上层各一次和影步的残影；这些特效一次 Math.random 都不取', async () => {
     const r = await ev(() => {
       const W = G.world, P = G.player, R = W.renderer, out = {}, q0 = W.quality();
       G.clearEnemies();
@@ -13204,9 +13205,12 @@ async function mainBody() {
       }
       W.setQuality(q0);
       W.clearFx();
+      const sa = G.vfx.tex.softA && G.vfx.tex.softA.image;
+      out.softA = sa ? sa.width + '×' + sa.height : null; // K5 软形状图集
       return out;
     });
     const H = r.high, M = r.mid, L = r.low;
+    assert(r.softA === '128×128', 'K5 软形状图集（soft-a.png）应解码成 128×128：' + r.softA);
     assert(H.hi && H.uHi === 1 && H.glowCap === 64 && H.lightCap === 8 && H.bedCap === 24 && H.glowMax === 64 && H.lightMax === 8 && H.bedMax === 24 && H.shadeN > 0 && H.ghosts >= 3 && H.ghosts <= 6, '高画质：光晕 / 地面光 / 余烬带应该画满到上限、不超（64 / 8 / 24），影步连斩应该发件、留 3–6 个残影：' + JSON.stringify(r));
     assert([M, L].every((o) => !o.hi && o.uHi === 0 && o.glowMax === 0 && o.lightMax === 0 && o.bedMax === 0 && o.shadeN === 0 && o.ghosts === 0), '中、低画质不该画光晕 / 地面光 / 余烬带，影步连斩不该多发件、不留残影：' + JSON.stringify(r));
     assert(M.d1 <= M.d0 && L.d1 <= L.d0 && H.d1 <= H.d0 + 2 + H.ghosts, '中、低画质不该多 draw，高画质最多多光晕那一次 + 斩弧上层那一次 + 每个残影一次：' + JSON.stringify(r));
@@ -29623,6 +29627,112 @@ async function langSteps() {
 // 列车 2：webkit 内存一步（三圈后几何体数不比第一圈多 3 个以上）偶尔不过——追猎弓 / 冰弓 / 符文弓 / 提灯的掉落模型不在启动预热里，
 // 第一次掉落时才烘焙、从此一直留着，第几圈第一次掉到就在第几圈多出来。现在 warmEntities 把每一种掉落模型都建好画过一帧
 // 装备等级（item-level）：需要等级 = 物品等级 − 5（1–60 级）。自己开一个浏览器，从干净的存档开始
+// 角色技特写的遮挡（cutin-occluder，world.js 的 W.cutinPath）：在页面里跑。side：镜头在主角朝向的哪一边（弧度，js/ult.js 的 SHOTS）
+const occlRun = (side) => {
+  const P = G.player, S = G.state, W = G.world, out = { ways: {} };
+  const put = (line, lat) => [Math.sin(side) * line + Math.cos(side) * lat, Math.cos(side) * line - Math.sin(side) * lat]; // 主角 → 镜头方向 line 米，横着 lat 米（朝向固定 0）
+  const setup = () => {
+    U.arena('full');
+    G.clearEnemies();
+    T.tp(P.x, P.z);
+    P.face = 0;
+    const o = { awake: true };
+    const es = {
+      ahead: U.mob('husk', 0, side < 0 ? 4.5 : 1.5, o), // 夜猎朝最近的敌人放：正前方放一只最近的，朝向才是 0（它挥手时可能挡到，不数）
+      brute: U.mob('brute', ...put(2.2, 0), o), // 镜头线上
+      beside: U.mob('husk', ...put(0, side < 0 ? -1.9 : 1.9), o), // 主角旁边，和主角一样远
+      behind: U.mob('brute', ...put(-3.4, 0), o), // 主角身后
+    };
+    const b = put(3.2, 0.4);
+    es.boss = G.spawnBoss('golem', P.x + b[0], P.z + b[1], 1);
+    es.boss.ent.group.visible = true;
+    for (const k in es) { es[k].hp = es[k].maxHp = 1e7; es[k].speed = es[k].speedBase = 0; }
+    G.save.ult = 100;
+    T.aim(P.x, P.z + (side < 0 ? 4.5 : 1.5));
+    G.press('KeyV');
+    for (let i = 0; i < 60 && !G.cutin.on(); i++) G.tick(1 / 60);
+    return es;
+  };
+  const vis = (es) => Object.keys(es).filter((k) => k !== 'ahead' && es[k].ent.group.visible).sort().join();
+  const base = Math.random;
+  try {
+    let calls = 0;
+    for (const way of ['end', 'skip', 'abort']) {
+      const es = setup(), v = { on: G.cutin.on(), all: Object.keys(es).filter((k) => k !== 'ahead').sort().join(), hold: new Set(), back: '', ang: +(P.ult ? P.ult.ang : 9).toFixed(2) };
+      let t = 0, n = 0;
+      Math.random = () => (calls++, 0.5);
+      while (G.cutin.on() && n++ < 200) {
+        t = G.cutin.time();
+        if (W.cutinRaw()) v.hold.add(vis(es));
+        else v.back = v.back || vis(es);
+        if (t > 0.7 && way !== 'end') G.cutin[way]();
+        else G.tick(1 / 60);
+      }
+      Math.random = base;
+      out.ways[way] = { on: v.on, ang: v.ang, all: v.all, hold: [...v.hold], back: v.back, after: vis(es), left: W.cutinHid().list.length, near: W.camera.near, t: +t.toFixed(2), n };
+      out.ms = Math.max(out.ms || 0, +W.cutinHid().ms.toFixed(1));
+    }
+    out.calls = calls;
+    // 摆件：临时放三种进区域组，都有一根柱子正好在镜头线上、其余在 12 米外：归远处剔除管的实例化网格（14 个）、不归它管的（3 个）、
+    // 合并成一个几何体的两根。特写里只少挡着的那一根，放完缓冲区逐位一样 / 换回原来的几何体
+    let zg = null;
+    W.scene.traverse((o) => { if (!zg && o.isInstancedMesh && o.count >= 12 && o.parent && o.parent !== W.scene) zg = o.parent; });
+    U.arena('full');
+    G.clearEnemies();
+    U.mob('husk', 0, side < 0 ? 4.5 : 1.5, { awake: true });
+    const q = put(1.9, 0), pillar = () => new THREE.BoxGeometry(0.8, 2.4, 0.8).translate(0, 1.2, 0), mat = new THREE.MeshBasicMaterial(), M = new THREE.Matrix4();
+    const inst = (n) => {
+      const im = new THREE.InstancedMesh(pillar(), mat, n);
+      for (let i = 0; i < n; i++) im.setMatrixAt(i, i === 1 ? M.makeTranslation(P.x + q[0], 0, P.z + q[1]) : M.makeTranslation(P.x + 12 + i * 0.3, 0, P.z));
+      return im;
+    };
+    const A = inst(14), B = inst(3), box = (x, z) => Array.from(pillar().translate(x, 0, z).toNonIndexed().attributes.position.array);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(box(P.x + q[0], P.z + q[1]).concat(box(P.x + 12, P.z)), 3));
+    const C = new THREE.Mesh(g, mat), snap = (im) => im.count + '|' + Array.from(im.instanceMatrix.array).join();
+    zg.add(A, B, C);
+    try {
+      W.dressHash(); // 让远处剔除重新登记网格（把 A 算进去）
+      for (let i = 0; i < 30; i++) G.tick(1 / 60);
+      const a = snap(A), b = snap(B);
+      G.save.ult = 100;
+      T.aim(P.x, P.z + (side < 0 ? 4.5 : 1.5));
+      G.press('KeyV');
+      for (let i = 0; i < 60 && !G.cutin.on(); i++) G.tick(1 / 60);
+      const Bm = B.instanceMatrix.array, r = { on: G.cutin.on(), a0: +a.split('|')[0], a1: A.count, b: [0, 1, 2].map((i) => Bm[i * 16]).join(), c: C.geometry.index ? C.geometry.index.count / 3 : -1, shared: C.geometry.attributes.position === g.attributes.position };
+      let n = 0;
+      while (G.cutin.on() && n++ < 200) G.tick(1 / 60);
+      out.props = Object.assign(r, { back: snap(A) === a && snap(B) === b && C.geometry === g && !g.index && g.attributes.position.count === 72, left: W.cutinHid().list.length });
+    } finally {
+      zg.remove(A, B, C);
+      W.dressHash();
+      for (const o of [A, B, C]) o.geometry.dispose();
+      A.dispose();
+      B.dispose();
+      mat.dispose();
+    }
+  } finally {
+    Math.random = base;
+    G.clearEnemies();
+  }
+  return out;
+};
+const occlCheck = (r) => {
+  const j = JSON.stringify(r);
+  for (const way of ['end', 'skip', 'abort']) {
+    const v = r.ways[way];
+    assert(v.on && Math.abs(v.ang) < 0.05, '特写没放出来 / 朝向不对：' + j);
+    assert(v.hold.length === 1 && v.hold[0] === 'behind,beside', '特写里（' + way + '）应该从头到尾只藏镜头线上的岩甲兽和首领：' + j);
+    assert(v.after === v.all && v.left === 0 && v.near === 2, '特写结束（' + way + '）全部放回、近裁剪面复原：' + j);
+  }
+  assert(r.calls === 0, '特写期间不该取模拟随机数：' + j);
+  // 合并网格 24 个三角形：挡着的柱子少 10 个（贴地的底面两个不管）
+  const p = r.props;
+  assert(p.on && p.a0 === 14 && p.a1 === 13 && p.b === '1,0,1' && p.c === 14 && p.shared, '挡镜头的摆件：实例化的、合并的都只该少挡着的那一根：' + j);
+  assert(p.back && p.left === 0, '挡镜头的摆件放完应逐位复原：' + j);
+};
+const occlLine = (r) => '藏 岩甲兽 + 首领，放完 / 跳过 / 中断全部放回；摆件只少挡着的那根柱子；量一遍 ' + r.ms + ' ms';
+
 // ---------------------------------------------------------------- 职业被动 / 角色技（ult-slice）
 // 每步一个新浏览器读一份烬卫存档（G.newClassSave('guard')，等级按步骤给）。伤害比例都在「随机数固定 0.5」下量（不暴击、取中间值），
 // 结束时还原 Math.random
@@ -29962,6 +30072,13 @@ async function ultSteps() {
     assert(out.every((o) => o.ults === 1 && o.near === 2 && o.camOk && !o.html && !o.layer), '演出结束后镜头和 HUD 复原、每档放了一次：' + JSON.stringify(out));
     assert(full.art && !short.art && !a.art, '立绘只在完整演出里出现：' + JSON.stringify(out.map((o) => o.mode + ':' + o.art)));
     return '哈希 ' + a.hash + '（随机数 ' + a.calls + ' 次）；演出定格 简短 ' + fs + ' / 完整 ' + ff + ' 帧（顿帧 ' + a.frozen + '），最长 ' + full.maxCut + ' 秒';
+  });
+
+  await step('焚心断·特写不被挡：站在镜头和主角之间的岩甲兽、首领从特写第一帧就藏起来、一直到拉回游戏画面，放完 / 跳过 / 中断都放回；站在旁边、身后的照常显示；挡镜头的摆件（实例化的、合并成一张网格的）只藏挡着的那一件，放完逐位复原；特写期间不取模拟随机数', async () => {
+    await loadRaw(12);
+    const r = await ev((occl) => (0, eval)('(' + occl + ')')(-0.83), occlRun.toString());
+    occlCheck(r);
+    return occlLine(r);
   });
 
   await step('焚心断·按键：面板开着按 V 不放、关掉面板也不补放；处决途中按 V 记着，处决完立刻放；演出中按空格跳过、空格不变成翻滚；烬魄不满按 V，圆钮抖一下写「烬魄未满」', async () => {
@@ -30337,6 +30454,13 @@ async function ultSteps() {
     assert(out.every((o) => o.ults === 1 && o.near === 2 && o.camOk && !o.html && !o.layer), '演出结束后镜头和 HUD 复原、每档放了一次：' + JSON.stringify(out));
     assert(full.art && !short.art && !a.art, '立绘只在完整演出里出现：' + JSON.stringify(out.map((o) => o.mode + ':' + o.art)));
     return '哈希 ' + a.hash + '（随机数 ' + a.calls + ' 次）；演出定格 简短 ' + fs + ' / 完整 ' + ff + ' 帧（顿帧 ' + a.frozen + '）';
+  });
+
+  await step('千影猎杀·特写不被挡：镜头在左前方，挡着的岩甲兽、首领照样藏起来再放回；旁边、身后的照常显示；挡镜头的摆件只藏挡着的那一件', async () => {
+    await loadRaw(12, null, 'hunt');
+    const r = await ev((occl) => (0, eval)('(' + occl + ')')(0.85), occlRun.toString());
+    occlCheck(r);
+    return occlLine(r);
   });
 
   await step('索命印：朝准星附近的敌人射出，留下印 12 秒，打它的伤害 ×1.20；同一时间只有 1 个（再放换目标）；它死了印跳给 8 米内最近的；连索：增伤 ×1.14、跳走时原地炸开；定命：增伤 ×1.30、不跳；只有双匕和猎弓能用', async () => {

@@ -185,7 +185,7 @@
       if (a && p.fig.src !== a.img.src) p.fig.src = a.img.src;
       C.el.className = 'on ci-' + mode + (a ? ' art' : '');
       document.documentElement.classList.add('cutin-on');
-      C.posed = false;
+      C.posed = C.swept = false;
       if (mode === 'full' && W.play(P.ent, U.pose || 'ult_pose', { hold: true })) C.posed = true;
       G.sfx('cutin');
       paint();
@@ -200,6 +200,11 @@
       if (C.mode === 'full') {
         if (C.posed) W.cutinPose(P.ent, raw);
         const k = env(C.t, T.grade);
+        if (!C.swept) {
+          // 整段特写要走的机位先告诉画面：会挡住主角的敌人 / 摆件从第一帧就藏好，放完再放回（只算这一次）
+          C.swept = true;
+          W.cutinPath([T.shot[0], (T.shot[0] + T.back[0]) / 2, T.back[0]].map((t) => Object.assign({}, shotAt(t))));
+        }
         if (C.t < T.back[0]) {
           const s = shotAt(C.t);
           W.cutinCam(s.px, s.py, s.pz, s.lx, s.ly, s.lz, s.fov);
