@@ -5820,9 +5820,9 @@ html.touch-ui #cutin .ci-skip { display: none; }
 .st { position: relative; width: var(--sz); pointer-events: auto; cursor: none; }
 .st-i { position: relative; display: block; width: var(--sz); height: var(--ih, var(--sz)); box-sizing: border-box; background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--c) 46%, #0c0806), color-mix(in srgb, var(--c) 10%, #0a0706) 90%); border: 1px solid color-mix(in srgb, var(--c) 50%, #2a1d13); border-radius: 3px 3px 0 0; }
 .st-i .ico { position: absolute; inset: 2px; width: auto; height: auto; }
-.st-s { position: relative; display: block; height: 15px; box-sizing: border-box; overflow: hidden; background: #0b0706; border: 1px solid color-mix(in srgb, var(--c) 50%, #2a1d13); border-top: 0; border-radius: 0 0 3px 3px; }
+.st-s { position: relative; display: block; height: 15px; box-sizing: border-box; background: #0b0706; border: 1px solid color-mix(in srgb, var(--c) 50%, #2a1d13); border-top: 0; border-radius: 0 0 3px 3px; }
 .st-f { position: absolute; inset: 0; transform-origin: left center; background: color-mix(in srgb, var(--c) 46%, #1a100a); }
-.st-t { position: relative; display: block; font-size: 12px; line-height: 14px; font-weight: 700; text-align: center; white-space: nowrap; color: #fff6e6; text-shadow: 0 1px 1px #000, 0 0 2px #000; font-variant-numeric: tabular-nums; }
+.st-t { position: relative; display: block; margin: 0 -3px; font-size: 12px; line-height: 14px; font-weight: 700; text-align: center; white-space: nowrap; color: #fff6e6; text-shadow: 0 1px 1px #000, 0 0 2px #000; font-variant-numeric: tabular-nums; }
 .st.aura .st-f { opacity: 0.5; }
 .st.aura .st-t { font-size: 11px; font-weight: 400; color: #e6d8bf; }
 .st.debuff .st-t { font-size: 11px; letter-spacing: -0.2px; }
@@ -5852,7 +5852,7 @@ html.touch-ui #cutin .ci-skip { display: none; }
 #status-row.under { --sz: 32px; justify-content: flex-start; gap: 4px; width: max-content; margin-top: 7px; }
 .under > .st-l, .under > .st-r { gap: 4px; }
 .under > .st-l:empty, .under > .st-r:empty { display: none; }
-#status-row.under .debuff .st-t { letter-spacing: -0.7px; }
+#status-row.under :is(.debuff, .aura) .st-t { font-size: 10px; letter-spacing: -0.5px; } /* 格子只有 32 px 宽：「−35%」要放得下 */
 #status-row.under.squat { --ih: 25px; margin-top: 4px; min-height: 40px; } /* 矮手机：左手布局的按钮就在下面 */
 #status-row.yield { display: none; }
 html.touch-ui .st-t { font-size: 11.5px; }
