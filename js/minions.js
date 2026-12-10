@@ -352,6 +352,8 @@
   };
   // 狂热剩余秒数与当前倍率（界面 / 测试用）
   G.minionFrenzyState = () => ({ t: frenzyT, mult: frenzyMul() });
+  G.minionFrenzyT = () => frenzyT; // 状态栏每 0.2 秒读：不新建对象
+  G.minionFrenzyK = () => frenzyK;
 
   // 全部回到玩家身边重新现身（换区域、重生、离得太远）
   function regroup(m, i, n) {

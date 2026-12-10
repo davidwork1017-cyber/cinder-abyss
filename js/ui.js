@@ -595,6 +595,7 @@
     }
     if (!ml.mo) msgLayoutInit();
     updateEncHud();
+    if (G.status.tick(now)) stTipRefresh();
     updatePinHud();
     updateQuestHud(now);
     updateNarr(now);
@@ -5242,6 +5243,7 @@
 
   function tipHtml(kind, id) {
     if (kind === 'frag') return fragTip(id);
+    if (kind === 'st') return G.status.tipHtml(id);
     if (kind === 'cpas') return passiveTip(id);
     if (kind === 'zone') return zoneTip(id);
     if (kind === 'trd') {
@@ -5447,6 +5449,12 @@
       w *= k;
       h *= k;
     }
+    // 技能栏上面的状态栏：说明摆在这一行上面，不挡旁边几格
+    if (ui.tipEl && !touchOn() && G.status.over(ui.tipEl) && r.top - 10 - h >= 8) {
+      tip.style.left = Math.round(G.clamp((r.left + r.right) / 2 - w / 2, 8, Math.max(8, vw - w - 8))) + 'px';
+      tip.style.top = Math.round(r.top - 10 - h) + 'px';
+      return;
+    }
     let x = r.right + 12;
     if (x + w > vw - 8 || (preferLeft && r.left - 12 - w >= 8)) x = r.left - 12 - w;
     if (x < 8) x = G.clamp(r.left, 8, Math.max(8, vw - w - 8));
@@ -5469,7 +5477,7 @@
     if (!html) return hideTip();
     ui.tipEl = target;
     ui.groundLoot = null;
-    el.tip.innerHTML = html;
+    el.tip.innerHTML = ui.stTip = html;
     el.tip.classList.add('on');
     placeTip(G.rectToFrame(target.getBoundingClientRect()));
     // 看过了：去掉「新」标记
@@ -5477,6 +5485,16 @@
       const dot = target.querySelector('.c-new');
       if (dot) dot.remove();
     }
+  }
+  // 状态栏的说明卡开着时：剩几秒跟着走，状态没了就收起
+  function stTipRefresh() {
+    const key = (ui.tipEl && ui.tipEl.dataset.tip) || '';
+    if (key.slice(0, 3) !== 'st:') return;
+    const h = G.status.tipHtml(key.slice(3));
+    if (!h) return hideTip();
+    if (h === ui.stTip) return;
+    el.tip.innerHTML = ui.stTip = h;
+    if (ui.tipEl.isConnected) placeTip(G.rectToFrame(ui.tipEl.getBoundingClientRect()));
   }
   function hideTip() {
     if (!ui.tipEl && !el.tip.classList.contains('on')) return;
@@ -6869,9 +6887,9 @@
   }
 
   // ============================================================
-  // 异兆（D4）：计时条（守隙 / 缚匣 / 试锋 / 落烬）、祈坛增益小签、拾烬客面板、背包里的烛芯
+  // 异兆（D4）：计时条（守隙 / 缚匣 / 试锋 / 落烬）、拾烬客面板、背包里的烛芯
   // ============================================================
-  const encHud = { bar: null, fill: null, name: null, txt: null, buff: null, key: '', bkey: '', note: null, told: {}, on: false, notes: [], push: '' };
+  const encHud = { bar: null, fill: null, name: null, txt: null, key: '', note: null, told: {}, on: false, notes: [], push: '' };
   function initEncHud() {
     const b = document.createElement('div');
     b.id = 'enc-bar';
@@ -6881,10 +6899,6 @@
     encHud.name = b.querySelector('.eb-name');
     encHud.fill = b.querySelector('.eb-fill');
     encHud.txt = b.querySelector('.eb-txt');
-    const t = document.createElement('div');
-    t.id = 'enc-buff';
-    $('zone-box').appendChild(t);
-    encHud.buff = t;
   }
   // 事件条上的一句话（toast-zero：异兆不弹 toast，开始的目标、结果、祈坛增益、用法都写在这一条里）。
   // o：{ kind, txt, st: 'go' 开始（计时条前 ENC_GO_MS 毫秒先写目标句）| 'ok' / 'fail' 结果 | 'hint' 用法（once：同一种这次游戏只提示一次）, color }
@@ -6966,17 +6980,6 @@
     if (on && (!encHud.on || nat !== encHud.nat)) encPulse();
     encHud.on = on;
     encHud.nat = nat;
-    const B = P.encBuff, BD = B && G.SHRINE_BUFFS[B.id];
-    const bkey = BD ? B.id + Math.ceil(B.t) : '';
-    if (bkey !== encHud.bkey) {
-      encHud.bkey = bkey;
-      encHud.buff.classList.toggle('on', !!BD);
-      if (BD) {
-        encHud.buff.style.setProperty('--c', BD.color);
-        encHud.buff.innerHTML = '<b>' + BD.name + '</b><span>' + G.TF('{t} 秒', { t: Math.ceil(B.t) }) + '</span>';
-        encHud.buff.dataset.tip = 'txt:' + BD.desc;
-      }
-    }
   }
   function fragTip(id) {
     const f = G.FRAGS[id];
@@ -9002,7 +9005,7 @@
   const RET_IDLE = 2200; // 毫秒：鼠标停这么久后再动就提示一下
   const rx = { ping: null, pingAt: -1e9, pings: 0, moveAt: 0, live: false, zone: null, dead: false, want: false };
   function retOnCanvas(t) {
-    return !!t && (t === document.body || t === document.documentElement || t.tagName === 'CANVAS');
+    return !!t && (t === document.body || t === document.documentElement || t.tagName === 'CANVAS' || G.status.over(t));
   }
   function retPing(now) {
     if (now - rx.pingAt < 700 || !rx.ping || !rx.ping.animate) return;
@@ -9762,6 +9765,9 @@
     const box = (e) =>
       e.offsetParent === hudEl ? { l: e.offsetLeft, t: e.offsetTop, r: e.offsetLeft + e.offsetWidth, b: e.offsetTop + e.offsetHeight } : (({ left, top, right, bottom }) => ({ l: left, t: top, r: right, b: bottom }))(mlFrame(e));
     const info = { touch, lane: [], centre: [] };
+    // 矮手机（画面高不到 350）：大字提示亮着的那几秒，状态栏先让出来（道里放不下两样）
+    const stRow = document.getElementById('status-row');
+    if (stRow) stRow.classList.toggle('yield', touch && G.viewH() < 350 && !!((big && big.classList.contains('on')) || (bigS && bigS.classList.contains('on'))));
     if (touch) {
       const vw = G.viewW(), vh = G.viewH();
       const torso = mlTorso();
@@ -9989,8 +9995,8 @@
       let by = 0;
       let fl = fH() - 8;
       const con = document.getElementById('console');
-      const pp = document.getElementById('pp-remind');
-      for (const e of [con && con.querySelector('#bar'), pp && pp.classList.contains('on') ? pp : null]) if (e && e.getClientRects().length) fl = Math.min(fl, mlFrame(e).top - ML_GAP);
+      const pp = document.getElementById('pp-remind'), st = document.getElementById('status-row');
+      for (const e of [con && con.querySelector('#bar'), st && st.classList.contains('on') ? st : null, pp && pp.classList.contains('on') ? pp : null]) if (e && e.getClientRects().length) fl = Math.min(fl, mlFrame(e).top - ML_GAP);
       const torso = mlTorso();
       const bigOn = !!big && big.classList.contains('on');
       const stOn = !!bigS && bigS.classList.contains('on');
@@ -10086,9 +10092,9 @@
     watch(encHud.name, { childList: true, characterData: true, subtree: true });
     watch(hud.boss && hud.boss.box, cls);
     watch(document.getElementById('combo'), cls);
-    // 区域名那一列：区名、副标题、渊印小签换了字；异兆增益（每秒改倒计时的字）只看出现 / 收起
+    // 区域名那一列：区名、副标题、渊印小签换了字；状态栏（字一直在变）只看整行出现 / 收起
     for (const id of ['zone-name', 'zone-sub', 'seal-chips']) watch(document.getElementById(id), { childList: true, subtree: true, characterData: true });
-    watch(encHud.buff, cls);
+    watch(document.getElementById('status-row'), cls);
     // 主线追踪条（左手时道在它下面）：收成一行 / 展开 / 完成、换了一步
     const qe = document.getElementById('quest');
     watch(qe, cls);
@@ -10801,6 +10807,7 @@
 
     initHud();
     initEncHud();
+    G.status.init($('bar'), $('zone-box')); // 状态栏（js/status.js）：桌面在技能栏上面，触屏在区域名下面
     initPinHud();
     initQuestHud();
     initNarr();
@@ -10936,7 +10943,7 @@
       ui.mouseX = p.x;
       ui.mouseY = p.y;
       const t = e.target;
-      ui.overCanvas = !t || t === document.body || t === document.documentElement || t.tagName === 'CANVAS';
+      ui.overCanvas = !t || retOnCanvas(t);
       wui.ret.style.transform = 'translate(' + p.x + 'px,' + p.y + 'px)'; // 准星直接跟鼠标，不等下一帧
       const now = performance.now();
       if (now - rx.moveAt > RET_IDLE && wui.retState !== 'off') retPing(now); // 停了一阵再动：提示一下准星在哪

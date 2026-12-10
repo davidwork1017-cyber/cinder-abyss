@@ -3642,22 +3642,6 @@ html:not(.touch-ui) #big-toast { width: max-content; max-width: calc(calc(100 * 
   0% { color: #fff6e0; text-shadow: 0 0 12px color-mix(in srgb, var(--c) 90%, transparent), 0 1px 3px #000; }
   100% { text-shadow: 0 1px 3px #000, 0 0 6px #000; }
 }
-#enc-buff {
-  display: none;
-  margin-top: 6px;
-  width: max-content;
-  padding: 2px 10px 2px 8px;
-  font-size: 12.5px;
-  letter-spacing: 1px;
-  color: #e8dcc6;
-  background: rgba(12, 8, 6, 0.78);
-  border: 1px solid color-mix(in srgb, var(--c, #9fe7ff) 55%, #000);
-  border-left: 3px solid var(--c, #9fe7ff);
-  border-radius: 2px;
-  text-shadow: 0 1px 2px #000;
-}
-#enc-buff.on { display: block; }
-#enc-buff b { color: var(--c, #9fe7ff); font-weight: 700; margin-right: 8px; }
 .trader { height: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 26px; }
 .trader .col { padding-right: 6px; }
 .trd-row { display: flex; align-items: center; gap: 10px; padding: 5px 6px; margin-bottom: 5px; background: #100b08; border: 1px solid #2e2219; border-radius: 3px; }
@@ -5822,3 +5806,49 @@ html.cutin-on #big-toast { filter: opacity(var(--ci-hud, 1)) !important; } /* �
 #cutin .ci-skip { position: absolute; right: 28px; bottom: 26px; font-size: 12px; letter-spacing: 1px; color: #cdbb9e; opacity: 0; text-shadow: 0 1px 2px #000; }
 #cutin .ci-skip kbd { margin-right: 6px; }
 html.touch-ui #cutin .ci-skip { display: none; }
+
+/* ============================================================
+   状态栏（buff-bar，js/status.js）：光环 / 增益 / 层数 / 减益。桌面在技能栏上面一行，触屏在区域名下面
+   ============================================================ */
+#status-row { --sz: 36px; display: none; align-self: stretch; align-items: flex-end; justify-content: space-between; gap: 12px; min-height: calc(var(--sz) + 15px); }
+#status-row.on { display: flex; }
+#console > #status-row { margin: 0 2px 7px; } /* 普攻格的连段指示伸到技能栏上沿外面：让出来 */
+.st-l, .st-r { display: flex; gap: 5px; }
+.st { position: relative; width: var(--sz); pointer-events: auto; cursor: none; }
+.st-i { position: relative; display: block; width: var(--sz); height: var(--sz); box-sizing: border-box; background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--c) 46%, #0c0806), color-mix(in srgb, var(--c) 10%, #0a0706) 90%); border: 1px solid color-mix(in srgb, var(--c) 50%, #2a1d13); border-radius: 3px 3px 0 0; }
+.st-i .ico { position: absolute; inset: 2px; width: auto; height: auto; }
+.st-s { position: relative; display: block; height: 15px; box-sizing: border-box; overflow: hidden; background: #0b0706; border: 1px solid color-mix(in srgb, var(--c) 50%, #2a1d13); border-top: 0; border-radius: 0 0 3px 3px; }
+.st-f { position: absolute; inset: 0; transform-origin: left center; background: color-mix(in srgb, var(--c) 46%, #1a100a); }
+.st-t { position: relative; display: block; font-size: 12px; line-height: 14px; font-weight: 700; text-align: center; white-space: nowrap; color: #fff6e6; text-shadow: 0 1px 1px #000, 0 0 2px #000; font-variant-numeric: tabular-nums; }
+.st.aura .st-f { opacity: 0.5; }
+.st.aura .st-t { font-size: 11px; font-weight: 400; color: #e6d8bf; }
+.st.debuff .st-t { font-size: 11px; letter-spacing: -0.2px; }
+.st-n { position: absolute; right: -4px; top: -5px; min-width: 15px; height: 15px; box-sizing: border-box; padding: 0 3px; font-size: 11.5px; line-height: 14px; text-align: center; color: #fff3dc; background: #1a100a; border: 1px solid color-mix(in srgb, var(--c) 70%, #2a1d13); border-radius: 3px; }
+.st-n:empty { display: none; }
+.st.debuff .st-i, .st.debuff .st-s { border-color: #e0483c; }
+.st.debuff .st-i { box-shadow: inset 0 0 0 1px #6a1612; background: radial-gradient(circle at 50% 35%, #4a1a16, #140706 90%); }
+.st.debuff .st-f { background: #7a1f19; }
+.st.low .st-i, .st.low .st-s { animation: st-low 0.7s ease-in-out infinite; }
+@keyframes st-low { 50% { opacity: 0.45; } }
+.st.more { height: calc(var(--sz) + 15px); box-sizing: border-box; display: grid; place-items: center; font-size: 14px; font-weight: 700; color: #e6d8bf; background: rgba(12, 8, 6, 0.82); border: 1px solid #5e4329; border-radius: 3px; }
+.st-card .stc-h { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 3px; }
+.st-card .stc-h b { font-family: var(--serif); font-size: 15.5px; letter-spacing: 1px; color: var(--c); }
+.st-card .stc-h span { flex: none; font-size: 12px; color: #d8c8aa; font-variant-numeric: tabular-nums; }
+.st-card.all { width: 330px; }
+.st-card.two { width: 600px; display: grid; grid-template-columns: 1fr 1fr; column-gap: 18px; }
+.st-card.two .stc-r:nth-child(2) { border-top: 0; padding-top: 0; }
+.stc-r { display: flex; gap: 9px; padding: 5px 0; border-top: 1px solid #2e2219; }
+.stc-r:first-child { border-top: 0; padding-top: 0; }
+.stc-r:last-child { padding-bottom: 0; }
+.stc-r .ico { width: 26px; height: 26px; margin-top: 1px; }
+.stc-r > div { flex: 1; min-width: 0; }
+.stc-r .stc-h { margin-bottom: 0; }
+.stc-r .stc-h b { font-size: 14px; }
+.stc-d { font-size: 12px; line-height: 17px; }
+/* 排在区域名下面（触屏、矮窗口） */
+#status-row.zone { --sz: 32px; justify-content: flex-start; gap: 4px; width: max-content; margin-top: 7px; }
+.zone > .st-l, .zone > .st-r { gap: 4px; }
+.zone > .st-l:empty, .zone > .st-r:empty { display: none; }
+#status-row.yield { display: none; }
+html.touch-ui .st-t { font-size: 11.5px; }
+html.touch-ui.st-tip #tip { display: block !important; } /* 触屏点开的列表：平时轻点不出浮窗（上面 t-lp 那条） */

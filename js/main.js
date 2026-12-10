@@ -165,7 +165,7 @@
     // 只有落在画布上的按下才算游戏输入（HUD 上真正的按钮会自己接住事件）
     window.addEventListener('mousedown', (e) => {
       const t = e.target;
-      const onCanvas = !t || t === document.body || t === document.documentElement || t.tagName === 'CANVAS';
+      const onCanvas = !t || t === document.body || t === document.documentElement || t.tagName === 'CANVAS' || G.status.over(t); // 状态栏的格子只看说明，按下去照样是朝那儿出手
       if (!onCanvas || G.ui.isOpen()) return;
       e.preventDefault();
       const p = G.toView(e.clientX, e.clientY);

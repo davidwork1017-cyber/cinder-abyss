@@ -19,6 +19,7 @@ export const DONE = {
   'js/main.js': ['*'],
   'js/touch.js': ['*'],
   'js/mmicons.js': ['label'],
+  'js/status.js': ['*'], // 状态栏（buff-bar）
   // ui.js initQuestHud 只有一条「按住 Alt 查看详情」，和 altBox 同一个键
   'js/openmap.js': ['TXT', 'mzTick'],
   'js/world.js': ['showLoading', 'prefetchNext'],
