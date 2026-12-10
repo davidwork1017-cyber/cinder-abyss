@@ -17563,7 +17563,10 @@
     }
     if (!!ent.dual === on) return;
     ent.dual = on;
-    if (vm) for (const m of vm) m.visible = on;
+    if (vm) for (const m of vm) {
+      m.visible = on;
+      m.castShadow = qualId !== 'low'; // 低画质：左手这把不投影（省一次 draw，影子和右手那把几乎叠在一起）
+    }
   }
   // 夜猎的猎印光点（hunter-model）：平时淡淡亮着；猎印被动生效（场上有带印的敌人）时亮一点，跳印时闪一下。
   // 只读状态 G.state.huntMark = { n: 带印的敌人数, t: 上一次跳印的模拟时间 }（职业被动那一批写它；没有就是平时的亮度），不取随机数
@@ -32274,7 +32277,7 @@
   // 枪械超载（炉匠角色技）的角色特效。game.js 开 / 关时调 W.overload；画在 drawOverload（rangedPfDraw 里）
   const OV = { on: false, type: null, born: -9, hex: 0x5ab0ff, acc: 0, rim: null, burst: false };
   // 整个人的轮廓染一道冰蓝（加在自己的轮廓光上，不加 draw；加多少扣多少）。换了骨架（换画质 / 模型包刚到）时补到新的上面
-  const OV_RIM = [0.12, 0.42, 1.0];
+  const OV_RIM = [0.3, 0.8, 1.7];
   function ovRim(ent) {
     if (OV.rim === ent) return;
     const add = (e, k) => { const u = e.uRim.value; u.setRGB(Math.max(0, u.r + OV_RIM[0] * k), Math.max(0, u.g + OV_RIM[1] * k), Math.max(0, u.b + OV_RIM[2] * k)); };
@@ -32300,7 +32303,7 @@
       smokeLive = 1.2;
     }
   };
-  // 每帧：脚下一圈细环 + 12 个刻度一格一格熄灭（剩余时间），枪管发蓝白的热光，枪身上跳短电弧，背上两道热气口喷短火舌
+  // 每帧：脚下一圈电按剩余时间往回收，身上缠几道从脚窜到头的电，枪管发蓝白的热光，枪身上跳短电弧，背上两道热气口喷蓝白火舌
   function drawOverload(ent, dt) {
     const P = G.player, O = P && P.overload;
     if (!O || !ent) {
@@ -32317,14 +32320,18 @@
       for (let k = 0; k < (lo ? 3 : 6); k++) zig(x, 1.1, z, (k / 6) * TAU + vr(-0.3, 0.3), vr(-0.4, 0.1), 2, 0.45, 0.1);
     }
     if (PF.vShape) {
-      tuPose(x, 0.06, z, -HALF_PI, 0, 0, 0.95 * pop, 0.95 * pop, 1);
-      vsNow(VSH.ring, 0.75 * kl, 0.3 * kl, 0.06 * kl, 0.2, 0.2, 0.8);
-      const n = 12;
-      for (let i = 0; i < n; i++) {
-        if (i / n >= f) continue;
-        const a = -(i / n) * TAU + Math.PI, r = 1.14 * pop;
-        tuPose(x + Math.sin(a) * r, 0.1, z + Math.cos(a) * r, HALF_PI, a, 0, 0.17, 0.32, 0.12);
-        vsNow(VSH.crystal, 0.16 * kl, 0.55 * kl, 1.0 * kl, 0.6, 0.1, 0);
+      // 脚下一圈电：按剩余时间从满圈往回收（从正上方顺时针铺满，末端一路缩回来），末端那一小截最亮；一小段一小段的弦，半径带一点抖
+      const n = lo ? 18 : 26, left = f * n, fr = Math.floor(wtime * 14), R = 1.2 * pop;
+      let ax = 0, az = 0;
+      for (let i = 0; i <= Math.ceil(left); i++) {
+        const q = Math.min(i, left), a = -(q / n) * TAU + Math.PI, r = R * (1 + (hash2(fr + i * 5, 17) - 0.5) * 0.07), bx = x + Math.sin(a) * r, bz = z + Math.cos(a) * r;
+        if (i > 0) {
+          const head = i >= left - 1.2;
+          ovBar(ax, 0.08, az, bx, 0.08, bz, head ? 0.2 : 0.12);
+          if (head) vsNow(VSH.bar, 0.48 * kl, 0.84 * kl, 1.2 * kl, 0.85, 0, 0);
+          else vsNow(VSH.bar, 0.42 * kl, 0.84 * kl, 1.22 * kl, 0.78, 0, 0);
+        }
+        ax = bx; az = bz;
       }
     }
     const barrel = (sock) => {
@@ -32333,10 +32340,16 @@
       // 光沿着枪管真实的朝向贴（weaponFwd 压平到地面，特写里枪口斜着朝上，压平的那道光会飘在枪外面）
       const M = ent.mdl, mj = ent.sock[sock].j * 12 + 6, up = G.clamp(M[mj] / (Math.hypot(M[mj - 4], M[mj], M[mj + 4]) || 1), -0.95, 0.95), hr = Math.sqrt(1 - up * up);
       const L = OV.type === 'revolver' ? 0.32 : 0.62, pu = 0.85 + 0.15 * Math.sin(wtime * 23);
-      mSeg(_rs.x - _rf.x * hr * L, _rs.y - up * L, _rs.z - _rf.z * hr * L, _rs.x, _rs.y, _rs.z, 0.2);
-      pfPut('beam', 0.3 * pu * kl, 0.75 * pu * kl, 1.35 * pu * kl);
-      mBill(_rs.x, _rs.y, _rs.z, 0.36 * pu);
-      pfPut('glow', 0.3 * kl, 0.65 * kl, 1.1 * kl);
+      if (lo && PF.vShape) {
+        // 低画质：枪管的光和背后的火舌都画进形状批（电弧已经在用的那一次 draw），不另开发光片那几批
+        ovBar(_rs.x - _rf.x * hr * L * 0.6, _rs.y - up * L * 0.6, _rs.z - _rf.z * hr * L * 0.6, _rs.x + _rf.x * hr * 0.12, _rs.y + up * 0.12, _rs.z + _rf.z * hr * 0.12, 0.13 * pu);
+        vsNow(VSH.bar, 0.4, 0.8, 1.15, 0.9, 0, 0);
+      } else {
+        mSeg(_rs.x - _rf.x * hr * L, _rs.y - up * L, _rs.z - _rf.z * hr * L, _rs.x, _rs.y, _rs.z, 0.2);
+        pfPut('beam', 0.3 * pu * kl, 0.75 * pu * kl, 1.35 * pu * kl);
+        mBill(_rs.x, _rs.y, _rs.z, 0.36 * pu);
+        pfPut('glow', 0.3 * kl, 0.65 * kl, 1.1 * kl);
+      }
       if (PF.vShape && hash2(Math.floor(wtime * 12), sock.length) > 0.35) {
         const h = hash2(Math.floor(wtime * 12), 7 + sock.length) - 0.5;
         ovArc(_rs.x - _rf.x * hr * L * 1.2, _rs.y - up * L * 1.2 + 0.1, _rs.z - _rf.z * hr * L * 1.2, _rs.x + _rf.z * h * 0.4, _rs.y + 0.08 + h * 0.2, _rs.z - _rf.x * h * 0.4, 3, 0.12, 0.04 * thin, 5 + sock.length);
@@ -32344,30 +32357,48 @@
     };
     barrel('weapon');
     if (ent.dual && ent.sock.weaponL) barrel('weaponL');
-    // 身上窜的短电弧：肩 → 腰，每秒换 10 次位置
-    if (PF.vShape) for (let k = 0; k < (lo ? 1 : 2); k++) {
-      const fr = Math.floor(wtime * 10) + k * 31, h1 = hash2(fr, 3), h2 = hash2(fr, 8);
-      if (h1 < 0.25) continue;
-      const a = h2 * TAU, b = a + (h1 - 0.5) * 2.4, r0 = 0.34;
-      ovArc(x + Math.sin(a) * r0, 1.35, z + Math.cos(a) * r0, x + Math.sin(b) * 0.5, 0.45 + h1 * 0.4, z + Math.cos(b) * 0.5, 3, 0.14, 0.05 * thin, 60 + k * 7);
+    // 身上缠的电：几道从脚边窜到头顶的折线，贴着身形外缘，每秒换 9 次位置（游戏镜头下也看得见；细的几道在像素画面里会糊掉）。
+    // 左右各一道常亮，另外的时有时无，不挡脸
+    if (PF.vShape) for (let k = 0; k < (lo ? 3 : 4); k++) {
+      const fr = Math.floor(wtime * 9 + k * 0.37) + k * 31, h1 = hash2(fr, 3), h2 = hash2(fr, 8);
+      if (k > 1 && h1 < 0.35) continue;
+      const cs = k % 2 ? 1 : -1, cl = Math.hypot(camB.x, camB.z) || 1, sx = (camB.z / cl) * cs, sz = (-camB.x / cl) * cs; // 屏幕左右：垂直于镜头的水平方向
+      // 一节往外、一节往里地折（在屏幕平面里折才看得出是闪电；顺着镜头方向折看着就是一根直棍），越往两头越细
+      const n = 5, y0 = k > 1 ? 0.85 + h2 * 0.3 : 0.2 + h1 * 0.25, y1 = k > 1 ? 1.75 + h1 * 0.2 : 1.3 + h2 * 0.35, w = thin < 1 ? 0.035 : 0.075, fl = h2 < 0.5 ? 0 : 1;
+      let px = 0, py = 0, pz = 0;
+      for (let i = 0; i <= n; i++) {
+        const q = i / n, r = 0.27 + ((i + fl) % 2 ? 0.2 : 0) + (hash2(fr + i * 7, 21) - 0.5) * 0.14, y = y0 + (y1 - y0) * (q + (hash2(fr + i * 3, 33) - 0.5) * 0.12), bx = x + sx * r, bz = z + sz * r;
+        if (i > 0) {
+          ovBar(px, py, pz, bx, y, bz, w * (i === 1 || i === n ? 0.65 : 1));
+          vsNow(VSH.bar, 0.44 * kl, 0.84 * kl, 1.24 * kl, 0.85, 0, 0);
+        }
+        px = bx; py = y; pz = bz;
+      }
     }
-    // 背上的热气口：两条往后上方的短火舌，根蓝尖橙。炉匠的模型有管口挂点（vent0 / vent1，gunner-hero），没有时按背后的位置估
+    // 背上的热气口：两条往后上方喷的蓝白火舌（平常热度满了只冒烟）。炉匠的模型有管口挂点（vent0 / vent1，gunner-hero），没有时按背后的位置估
     const fx = Math.sin(P.face || 0), fz = Math.cos(P.face || 0);
     for (const sd of [1, -1]) {
       let bx = x - fx * 0.3 + fz * 0.17 * sd, bz = z - fz * 0.3 - fx * 0.17 * sd, y = 1.25;
       const vn = sd > 0 ? 'vent0' : 'vent1';
       if (ent.rig.sockets[vn]) { W.entSocket(ent, vn, _rs2); bx = _rs2.x; y = _rs2.y; bz = _rs2.z; }
       const fl = 0.8 + 0.25 * Math.sin(wtime * 29 + sd * 2);
-      mStretch(bx - fx * 0.14, y + 0.1, bz - fz * 0.14, fx * 0.8, -0.6, fz * 0.8, 0.2, 0.42 * fl);
-      pfPut('flameN', 1.0 * kl, 0.42 * kl, 0.07 * kl);
-      mStretch(bx - fx * 0.06, y + 0.03, bz - fz * 0.06, fx * 0.8, -0.6, fz * 0.8, 0.15, 0.24 * fl);
-      pfPut('flame', 0.15 * kl, 0.5 * kl, 1.1 * kl);
+      if (lo && PF.vShape) {
+        ovBar(bx, y, bz, bx - fx * 0.5 * fl, y + 0.6 * fl, bz - fz * 0.5 * fl, 0.24);
+        vsNow(VSH.tongue, 0.06, 0.2, 0.95, 0.35, 0, 0); // 绿压低：不然像素调色板会配成青绿
+        ovBar(bx, y, bz, bx - fx * 0.26 * fl, y + 0.32 * fl, bz - fz * 0.26 * fl, 0.17);
+        vsNow(VSH.tongue, 0.5, 0.86, 1.15, 0.95, 0, 0);
+        continue;
+      }
+      mStretch(bx - fx * 0.2, y + 0.2, bz - fz * 0.2, fx * 0.7, -0.75, fz * 0.7, 0.34, 0.85 * fl);
+      pfPut('flameN', 0.05 * kl, 0.36 * kl, 1.0 * kl);
+      mStretch(bx - fx * 0.1, y + 0.1, bz - fz * 0.1, fx * 0.7, -0.75, fz * 0.7, 0.22, 0.5 * fl);
+      pfPut('flame', 0.5 * kl, 0.85 * kl, 1.2 * kl);
     }
     OV.acc += dt * (lo ? 8 : 18);
     while (OV.acc >= 1) {
       OV.acc -= 1;
       const a = rand(0, TAU), blue = vrnd() < 0.5;
-      spawnP(x + Math.sin(a) * 0.35, rand(0.8, 1.6), z + Math.cos(a) * 0.35, Math.sin(a) * rand(0.3, 1), rand(0.8, 2.2), Math.cos(a) * rand(0.3, 1), rand(0.25, 0.5), rand(0.05, 0.09), blue ? 0.35 : 1, blue ? 0.75 : 0.55, blue ? 1 : 0.15, 1, 1);
+      spawnP(x + Math.sin(a) * 0.35, rand(0.8, 1.6), z + Math.cos(a) * 0.35, Math.sin(a) * rand(0.3, 1), rand(0.8, 2.2), Math.cos(a) * rand(0.3, 1), rand(0.25, 0.5), rand(0.05, 0.09), blue ? 0.35 : 0.75, blue ? 0.75 : 0.95, 1, 1, 1);
     }
   }
   const pEnt = () => {
