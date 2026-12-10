@@ -28,7 +28,7 @@ const get = (im, x, y) => im.d[y * im.w + x];
 
 // ---------- 颜色档：按色板的下标取 ----------
 const P = (i) => PAL[i];
-const INK = P(0), COAL = P(1), SLATE = P(2), STONE = P(3), STONE2 = P(4), ASH = P(6), BONE = P(9);
+const INK = P(0), COAL = P(1), SLATE = P(2), STONE = P(3), STONE2 = P(4), ASH = P(6), BONE = P(9), TAN = P(43);
 const SOIL = P(10), WOOD = P(11), RUST = P(12), BRONZE = P(13), BRASS = P(14), EMBER = P(18), FLAME = P(19), GLOW = P(20), HOT = P(21);
 // 稀有度 / 状态的三档：暗、本色、亮
 const TINT = {
@@ -56,7 +56,7 @@ const corners = (im, S, f) => { for (const [fx, fy] of [[0, 0], [1, 0], [0, 1], 
 // 面板大框：铁底、黄铜条、四角加厚的角片 + 一颗余烬铆钉
 const win = frame('win', {
   c: 12, cut: 3,
-  rings: [INK, [BRASS, BRONZE], [RUST, WOOD], INK, [SLATE, SLATE]], fill: -1,
+  rings: [INK, [BRASS, BRONZE], [RUST, WOOD], INK, [WOOD, WOOD]], fill: -1,
   deco(im, S, R) {
     corners(im, S, (put, tl) => {
       const L = 11; // 角片：两臂各 11 长、3 厚，末端斜切
@@ -71,7 +71,7 @@ const win = frame('win', {
   },
 });
 // 浮窗 / 卡片：按稀有度换色
-const card = (k) => { const t = TINT[k]; return frame('card-' + k, { c: 6, cut: 2, rings: [INK, [t[1], t[0]], INK], fill: COAL, deco(im, S) { corners(im, S, (put, tl) => { put(3, 3, t[tl ? 2 : 1]); put(4, 3, t[0]); put(3, 4, t[0]); }); } }); };
+const card = (k) => { const t = TINT[k]; return frame('card-' + k, { c: 6, cut: 2, rings: [INK, [t[1], t[0]], INK], fill: SOIL, deco(im, S) { corners(im, S, (put, tl) => { put(3, 3, t[tl ? 2 : 1]); put(4, 3, t[0]); put(3, 4, t[0]); }); } }); };
 // 按钮：上沿亮、下沿厚 2 格的暗边；按下时上下对调
 const button = (fill, lo, hi, edge) => {
   const im = frame('btn' + fill, { c: 4, cut: 1, rings: [INK, edge], fill });
@@ -81,14 +81,14 @@ const button = (fill, lo, hi, edge) => {
 };
 // 格子（技能格 / 物品格）：透明底，凹进去的边，底色由 CSS 给
 const cell = (k) => { const t = TINT[k]; return frame('cell-' + k, { c: 3, cut: 1, rings: [INK, [t[0], t[1]]] }); };
-const chip = frame('chip', { c: 3, cut: 1, rings: [INK, [RUST, WOOD]], fill: COAL });
-const well = frame('well', { c: 3, cut: 0, rings: [[INK, STONE], COAL], fill: INK });
-const bar = frame('bar', { c: 5, cut: 2, rings: [INK, [BRONZE, RUST], INK, [STONE, SLATE]], fill: COAL, deco(im, S) { corners(im, S, (put, tl) => { put(3, 3, tl ? FLAME : EMBER); }); } });
+const chip = frame('chip', { c: 3, cut: 1, rings: [INK, [RUST, WOOD]], fill: SOIL });
+const well = frame('well', { c: 3, cut: 0, rings: [[INK, WOOD], INK], fill: INK });
+const bar = frame('bar', { c: 5, cut: 2, rings: [INK, [BRONZE, RUST], INK, [RUST, WOOD]], fill: SOIL, deco(im, S) { corners(im, S, (put, tl) => { put(3, 3, tl ? FLAME : EMBER); }); } });
 // 键帽：下沿厚
 const key = frame('key', { c: 3, cut: 1, rings: [INK, [BRONZE, RUST]], fill: SOIL });
 for (let x = 1; x < key.w - 1; x++) set(key, x, key.h - 2, WOOD);
 // 羊皮纸卡（区域卡 / 旁白）
-const paper = frame('paper', { c: 7, cut: 2, rings: [INK, INK, [HOT, P(8)]], fill: BONE, deco(im, S) { corners(im, S, (put) => { put(4, 4, RUST); put(5, 4, BRASS); put(4, 5, BRASS); }); } });
+const paper = frame('paper', { c: 7, cut: 2, rings: [INK, INK, [TAN, TAN]], fill: HOT, deco(im, S) { corners(im, S, (put) => { put(4, 4, RUST); put(5, 4, BRASS); put(4, 5, BRASS); }); } });
 
 // 小件
 const glyph = (rows, map) => img(rows[0].length, rows.length, (x, y) => (rows[y][x] in map ? map[rows[y][x]] : -1));
@@ -100,8 +100,8 @@ const thumb = frame('thumb', { c: 2, cut: 0, rings: [[BRONZE, WOOD]], fill: RUST
 
 // 面板底纹：64 × 64 可以平铺，稀疏的横向短划（锻打的铁面），只比底色亮一档
 const grainR = rng('grain');
-const grain = img(64, 64, () => COAL);
-for (let k = 0; k < 18; k++) { const x = Math.floor(grainR() * 64), y = Math.floor(grainR() * 64), n = 1 + Math.floor(grainR() * 4); for (let i = 0; i < n; i++) set(grain, (x + i) % 64, y, SLATE); if (grainR() < 0.3) set(grain, (x + n) % 64, (y + 1) % 64, INK); }
+const grain = img(64, 64, () => SOIL);
+for (let k = 0; k < 12; k++) { const x = Math.floor(grainR() * 64), y = Math.floor(grainR() * 64), n = 1 + Math.floor(grainR() * 4); for (let i = 0; i < n; i++) set(grain, (x + i) % 64, y, WOOD); if (grainR() < 0.3) set(grain, (x + n) % 64, (y + 1) % 64, INK); }
 
 // ---------- 抖动的屏幕边缘（受伤红晕、濒死、倒下、标题左边的压暗）：一条边一张小图，沿边平铺。越靠边越密（4×4 有序抖动） ----------
 const BAY = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5], bay = (x, y) => (BAY[(y & 3) * 4 + (x & 3)] + 0.5) / 16;
@@ -176,8 +176,8 @@ Object.assign(ART, { btn: button(WOOD, SOIL, RUST, [BRONZE, RUST]), 'btn-hi': bu
 for (const [k, e] of [['hurt', hurt], ['dusk', dusk]]) for (const d in e) ART[k + '-' + d] = e[d];
 // 行（商人货架、图鉴、职业）：一格墨边 + 一格亮暗边，里面平的
 const row = (lit, lo, fill) => img(9, 9, (x, y) => { const e = Math.min(x, y, 8 - x, 8 - y), cor = (x === 0 || x === 8) && (y === 0 || y === 8); return cor ? -1 : e === 0 ? INK : e === 1 ? (x === 1 || y === 1 ? lit : lo) : fill; });
-Object.assign(ART, { row: row(P(12), P(10), P(1)), 'row-on': row(GLOW, EMBER, SOIL), 'row-rl': row(P(34), P(30), P(1)), 'row-red': row(P(23), P(15), P(1)) });
-Object.assign(ART, { shade, 'ring-n': ring(14, 1, BRASS, BRONZE, COAL), stick: ring(54, 1, P(9), P(7), A(INK, 0.3)), knob: ring(26, 2, GLOW, BRASS, P(13)), ret: reticle(HOT, ''), 'ret-en': reticle(P(24), 'enemy'), 'ret-loot': reticle(GLOW, 'loot'), emblem });
+Object.assign(ART, { row: row(RUST, WOOD, SOIL), 'row-on': row(GLOW, EMBER, SOIL), 'row-rl': row(P(34), P(30), SOIL), 'row-red': row(P(23), P(15), SOIL) });
+Object.assign(ART, { shade, 'ring-n': ring(14, 1, BRASS, BRONZE, SOIL), stick: ring(54, 1, P(9), P(7), A(INK, 0.3)), knob: ring(26, 2, GLOW, BRASS, P(13)), ret: reticle(HOT, ''), 'ret-en': reticle(P(24), 'enemy'), 'ret-loot': reticle(GLOW, 'loot'), emblem });
 let css = '/* 由 tools/ui-px/gen.mjs 生成，不要手改 */\nhtml.ui-px {\n';
 for (const k in ART) css += '  --a-' + k + ': url(data:image/png;base64,' + png(ART[k]).toString('base64') + ');\n';
 css += '}\n';

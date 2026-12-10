@@ -11,9 +11,10 @@
   const cnv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
   const CTX = { willReadFrequently: true };
   const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
-  function near(r, g, b) {
+  // warm：不落到 1–5 号那几档偏紫的深灰（界面的底是暖的褐色）
+  function near(r, g, b, warm) {
     let bi = 0, bd = 1e9;
-    for (const p of PAL) { const x = r - (p >> 16), y = g - ((p >> 8) & 255), z = b - (p & 255), d = x * x * 0.3 + y * y * 0.55 + z * z * 0.15; if (d < bd) (bd = d), (bi = p); }
+    for (let i = 0; i < PAL.length; i++) { if (warm && i && i < 6) continue; const p = PAL[i], x = r - (p >> 16), y = g - ((p >> 8) & 255), z = b - (p & 255), d = x * x * 0.3 + y * y * 0.55 + z * z * 0.15; if (d < bd) (bd = d), (bi = p); }
     return bi;
   }
   const put = (d, i, c, a) => { d[i] = c >> 16; d[i + 1] = (c >> 8) & 255; d[i + 2] = c & 255; d[i + 3] = a === undefined ? 255 : a; };
@@ -63,7 +64,7 @@
       if (r > R - 3) { put(d, i, r > R - 2 ? (lit > 0.75 ? 0xf6a443 : lit > -0.2 ? 0xa0703e : 0x7c5232) : lit > -0.2 ? 0x7c5232 : 0x40281c); continue; }
       if (r > R - 4) { put(d, i, INK); continue; }
       const wave = surf + Math.round(Math.sin(x * 0.42 + 1) * 0.8);
-      if (y < wave) { const v = r / rr + (by - 0.5) * 0.25; put(d, i, v > 0.86 ? 0x07060a : v > 0.5 ? 0x120e16 : 0x1c1722); continue; }
+      if (y < wave) { const v = r / rr + (by - 0.5) * 0.25; put(d, i, v > 0.86 ? 0x07060a : v > 0.5 ? 0x07060a : 0x2a1a14); continue; }
       if (y === wave) { put(d, i, o.id === 'life' ? 0xf6a443 : 0xa8d0f0); continue; }
       // 液体：越往下、越靠边越暗，四档色之间用有序抖动过渡
       const v = ((y - wave) / (2 * rr)) * 1.5 + Math.pow(r / rr, 4) * 1.5 - lit * 0.32 * (r / rr) + 0.25;
@@ -105,11 +106,11 @@
     const g = c.getContext('2d', CTX), X = (x) => Math.round((x * s + ox) * u), Y = (y) => Math.round((y * s + oy) * u), css = (n) => '#' + n.toString(16).padStart(6, '0'), sn = (r, gg, b) => css(near(r, gg, b));
     const dot = (x, y, t, col) => { g.fillStyle = col; g.fillRect(x - (t >> 1), y - (t >> 1), t, t); };
     // 底盘的刻度圈：隔几格一个点
-    for (const e of svg.querySelectorAll('.tdeco circle')) { const r = +e.getAttribute('r') * s * u, n = Math.round((r * 6.283) / 4); for (let i = 0; i < n; i++) dot(Math.round(X(0) + Math.cos((i / n) * 6.283) * r), Math.round(Y(0) + Math.sin((i / n) * 6.283) * r), 1, css(0x2a2430)); }
+    for (const e of svg.querySelectorAll('.tdeco circle')) { const r = +e.getAttribute('r') * s * u, n = Math.round((r * 6.283) / 4); for (let i = 0; i < n; i++) dot(Math.round(X(0) + Math.cos((i / n) * 6.283) * r), Math.round(Y(0) + Math.sin((i / n) * 6.283) * r), 1, css(0x2a1a14)); }
     const line = (x0, y0, x1, y1, t, col) => { const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) || 1; for (let i = 0; i <= n; i++) dot(Math.round(x0 + ((x1 - x0) * i) / n), Math.round(y0 + ((y1 - y0) * i) / n), t, col); };
     const E = [...svg.querySelectorAll('.te')].map((e) => ({ a: ['x1', 'y1', 'x2', 'y2'].map((k) => +e.getAttribute(k)), on: e.classList.contains('on'), near: e.classList.contains('near'), c: rgb(getComputedStyle(e).stroke) }));
     for (const e of E) line(X(e.a[0]), Y(e.a[1]), X(e.a[2]), Y(e.a[3]), e.on ? 4 : 3, css(INK));
-    for (const e of E) line(X(e.a[0]), Y(e.a[1]), X(e.a[2]), Y(e.a[3]), e.on ? 2 : 1, e.on || e.near ? sn(...e.c) : css(0x4e4654));
+    for (const e of E) line(X(e.a[0]), Y(e.a[1]), X(e.a[2]), Y(e.a[3]), e.on ? 2 : 1, e.on || e.near ? sn(...e.c) : css(0x5c3a24));
     for (const n of svg.querySelectorAll('.tn')) {
       const t = n.transform.baseVal[0].matrix, x = X(t.e), y = Y(t.f), r = Math.max(2, Math.round(+n.dataset.r * s * u)), cl = n.classList, raw = getComputedStyle(n).getPropertyValue('--c').trim();
       const v = parseInt(raw.slice(1), 16) || 0xffb066, col = [(v >> 16) & 255, (v >> 8) & 255, v & 255], al = cl.contains('alloc') || cl.contains('start'), av = cl.contains('avail');
@@ -119,7 +120,7 @@
       for (let j = -e; j <= e; j++) for (let i = -e; i <= e; i++) {
         const q = key ? Math.abs(i) + Math.abs(j) - Math.round(r * 1.3) + r : Math.hypot(i, j), lit = i + j < 0;
         if (q > r + 0.6) continue;
-        g.fillStyle = q > r - 0.4 ? css(INK) : q > r - 1.4 ? (al ? (lit ? css(0xfff1c8) : hi) : av ? (lit ? hi : mid) : lit ? css(0x655c69) : css(0x3a3340)) : al ? (big && q < r * 0.42 ? css(0xfff1c8) : lit ? mid : lo) : big && q < r * 0.42 ? (av ? mid : css(0x4e4654)) : css(av ? 0x2a1a14 : 0x120e16);
+        g.fillStyle = q > r - 0.4 ? css(INK) : q > r - 1.4 ? (al ? (lit ? css(0xfff1c8) : hi) : av ? (lit ? hi : mid) : lit ? css(0x7c5232) : css(0x40281c)) : al ? (big && q < r * 0.42 ? css(0xfff1c8) : lit ? mid : lo) : big && q < r * 0.42 ? (av ? mid : css(0x5c3a24)) : css(av ? 0x2a1a14 : INK);
         g.fillRect(x + i, y + j, 1, 1);
       }
     }
@@ -187,13 +188,13 @@
       const D = g.getImageData(0, 0, w, h), d = D.data;
       for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i += 4) {
         const t = (BAYER[(y & 3) * 4 + (x & 3)] - 7.5) * 1.5, q = (v) => Math.max(0, Math.min(31, (v + t) >> 3)), r = q(d[i]), a = q(d[i + 1]), b = q(d[i + 2]), k = (r << 10) | (a << 5) | b;
-        put(d, i, lut[k] < 0 ? (lut[k] = near(r * 8 + 4, a * 8 + 4, b * 8 + 4)) : lut[k]);
+        put(d, i, lut[k] < 0 ? (lut[k] = near(r * 8 + 4, a * 8 + 4, b * 8 + 4, b - r < 3)) : lut[k]);
       }
       g.putImageData(D, 0, 0);
       const dot = (x, y, t, col) => { g.fillStyle = css(col); g.fillRect(Math.round(x - t / 2), Math.round(y - t / 2), t, t); };
       for (const pass of [0, 1]) for (const e of ell) {
         if (e.pin) continue;
-        const n = Math.ceil((e.a + e.b) * 4), v = parseInt(e.c.slice(1), 16), col = e.lock ? 0x4e4654 : near(((v >> 16) & 255) * 0.62, ((v >> 8) & 255) * 0.62, (v & 255) * 0.62);
+        const n = Math.ceil((e.a + e.b) * 4), v = parseInt(e.c.slice(1), 16), col = e.lock ? 0x5c3a24 : near(((v >> 16) & 255) * 0.62, ((v >> 8) & 255) * 0.62, (v & 255) * 0.62);
         for (let i = 0; i < n; i++) { const q = (i / n) * 6.2832; dot(e.x + Math.cos(q) * e.a, e.y + Math.sin(q) * e.b, pass ? 1 : 3, pass ? col : INK); }
       }
       for (const e of svg.querySelectorAll('polyline')) {
@@ -201,7 +202,7 @@
         let k = 0;
         for (let i = 1; i < P.length; i++) {
           const x0 = P[i - 1][0] * sx, y0 = P[i - 1][1] * sy, dx = P[i][0] * sx - x0, dy = P[i][1] * sy - y0, n = Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)));
-          for (let j = 0; j < n; j++, k++) if (k % 5 < 3) { const x = x0 + (dx * j) / n, y = y0 + (dy * j) / n; dot(x, y + 1, 1, INK); dot(x, y, 1, lock ? 0x3a3340 : 0xa0703e); }
+          for (let j = 0; j < n; j++, k++) if (k % 5 < 3) { const x = x0 + (dx * j) / n, y = y0 + (dy * j) / n; dot(x, y + 1, 1, INK); dot(x, y, 1, lock ? 0x40281c : 0xa0703e); }
         }
       }
       wm.c = c;
