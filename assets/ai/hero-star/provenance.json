@@ -1,0 +1,720 @@
+{
+ "_comment": "引星人主角的 AI 生成外观（star-hero，star07 = hero-star-07）的来源记录。源 GLB、概念图、UniRig 的权重 GLB 都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/hero_rig.py 按 art/ai/hero/star07.json 生成 hero.glb（高 / 中画质）和 hero_lo.glb（低画质的减面版），pack-assets 打成两个按需加载的包 js/assets/hero-star-hi.js / hero-star-lo.js（aihero_star_hi / aihero_star_lo），引星人存档按画质只加载其中一个；没有源文件的机器上保留已提交的 GLB。腰下四片浅灰蓝长摆、左肩上方的浮星由游戏加（js/world.js HERO_KIT.star），不在模型里；额头的细银环是 hero_rig.py 按 spec.head 换上去的脚本件。",
+ "source": {
+  "name": "hero-star-07",
+  "file": "models/hero-star-07/model.glb",
+  "sha256": "acb9dcb4a629441d6107bd8cbb90aa9edbaf2c3caddb920fc9c4dd35e6db0e45",
+  "committed": false,
+  "concept_image": {
+   "file": "models/hero-star-07/concept.png",
+   "sha256": "4dc99ba49cec05f14adcd5597e8433415ad5de2717d35dc9f825a58292de5343",
+   "committed": false,
+   "use": "没有用（只用源 GLB 的反照率）"
+  }
+ },
+ "generation": {
+  "negative_prompt": null,
+  "seed": 4353,
+  "text_to_image": {
+   "model": "Z-Image Turbo",
+   "weights": [
+    "z_image_turbo_int8_convrot.safetensors",
+    "qwen_3_4b_fp8_mixed.safetensors",
+    "ae.safetensors"
+   ]
+  },
+  "image_to_3d": {
+   "model": "TRELLIS.2",
+   "weights": [
+    "birefnet.safetensors",
+    "dino_v3_L_naf_fp32.safetensors",
+    "moge_2_vitl_normal_fp16.safetensors",
+    "trellis_2_int8_convrot.safetensors",
+    "trellis_2_shape_vae_bf16.safetensors",
+    "trellis_2_texture_vae_bf16.safetensors"
+   ]
+  },
+  "target_faces": 40000,
+  "texture_size": 2048,
+  "comfyui_version": "0.43.0",
+  "generated_at": "2026-12-08T00:52:45-0800",
+  "comfyui": {
+   "repo": "https://github.com/Comfy-Org/ComfyUI",
+   "release": "v0.43.0 (windows portable, nvidia)",
+   "commit": "426f5eea52a7ece1dd599fff4cb6cd1f352ddd24",
+   "license": "GPL-3.0"
+  },
+  "nodes": "全部是 ComfyUI 内置节点（comfy_extras/nodes_trellis2.py、nodes_bg_removal.py、nodes_mesh_postprocess.py），没有自定义节点",
+  "nvdiffrast": "未安装、未使用",
+  "weight_sources": {
+   "birefnet.safetensors": {
+    "hf": "Comfy-Org/BiRefNet",
+    "rev": "884af709e9b795d89dafbf97f29c8d6a2386f5c6",
+    "base": "ZhengPeng7/BiRefNet",
+    "license": "MIT"
+   },
+   "dino_v3_L_naf_fp32.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "Meta DINOv3 ViT-L（Comfy-Org 转换）",
+    "license": "DINOv3 License (https://ai.meta.com/resources/models-and-libraries/dinov3-license/)"
+   },
+   "moge_2_vitl_normal_fp16.safetensors": {
+    "hf": "Comfy-Org/MoGe",
+    "rev": "1484985258ba7ef45c314144fcf0e90924ffbf44",
+    "base": "Ruicheng MoGe-2 ViT-L（normal 版）",
+    "license": "MIT"
+   },
+   "trellis_2_int8_convrot.safetensors": {
+    "hf": "Comfy-Org/TRELLIS.2",
+    "rev": "430a9d09b2416687018c8fe8edced2ad4858a439",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "trellis_2_shape_vae_bf16.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "trellis_2_texture_vae_bf16.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "z_image_turbo_int8_convrot.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Tongyi-MAI/Z-Image-Turbo",
+    "license": "Apache-2.0"
+   },
+   "qwen_3_4b_fp8_mixed.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Qwen3-4B (Z-Image Turbo 文本编码器)",
+    "license": "Apache-2.0"
+   },
+   "ae.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Z-Image Turbo VAE",
+    "license": "Apache-2.0"
+   }
+  }
+ },
+ "licences": {
+  "outputs": "组件的许可证都不限制生成物（见 cinder-ai-src/README.md 和 game-workspace notes/ai3d/licence-audit.md）；DINOv3 License 要求注明 Built with DINOv3",
+  "tools_only": "ComfyUI GPL-3.0、UniRig 内嵌的 michelangelo GPL-3.0 只在本地当工具跑，不随游戏分发"
+ },
+ "skinning": {
+  "file": "rigtest/unirig/hero-star-07/model_rigged.glb",
+  "sha256": "4a71d22b8ce735f4954404d3caa7a2931c30c99d104ccb2eb1e9a72c618a8afd",
+  "committed": false,
+  "tool": "UniRig（skin-only，使用 devbox 拟合的骨架）",
+  "unirig": {
+   "repo": "https://github.com/VAST-AI-Research/UniRig",
+   "commit": "6793c6640ff01c8fb389f3993434124bb43d2933",
+   "license": "MIT（内嵌 michelangelo 为 GPL-3.0，仅本地当工具运行）",
+   "windows_patch": "PR #70（HurtzDonutStudios，提交 bc95f6e，未合并）：flash_attn 换成 PyTorch SDPA、Windows DLL 路径、CPU 回退；全文见 scripts/unirig_pr70_windows.patch"
+  },
+  "weights": {
+   "hf": "VAST-AI/UniRig",
+   "revision": "36842e2b5947e9e60f89275b83208c8e74071c63",
+   "file": "skin/articulation-xl/model.ckpt",
+   "sha256": "9d40cf42fb9d4c10d8b373d9f4f557c6fbbc5ebacae7ae6b3dce5a0d8a18bc33",
+   "license": "MIT"
+  },
+  "params": {
+   "seed": 12345,
+   "faces_target_count": 50000,
+   "voxel_skin": {
+    "grid": 196,
+    "backend": "open3d（没装 pyrender）"
+   },
+   "precision": "bf16-mixed",
+   "note": "网格 39,992 面，不超过 5 万，UniRig 直接用原网格，没有简化（权重转移误差 0）"
+  }
+ },
+ "processing": {
+  "tool": "art/ai/hero_rig.py + art/ai/hero_fit.py + art/ai/glbw.py",
+  "blender": "5.2.4 LTS",
+  "numpy": "2.3.4",
+  "mode": "hybrid",
+  "spec": {
+   "name": "star07",
+   "source": {
+    "name": "hero-star-07",
+    "file": "model.glb",
+    "sha256": "acb9dcb4a629441d6107bd8cbb90aa9edbaf2c3caddb920fc9c4dd35e6db0e45"
+   },
+   "fit": {
+    "wrist_t": 0.74,
+    "thumb_t1": 0.5,
+    "finger_band": [
+     0.55,
+     0.97
+    ],
+    "palm_hint_l": [
+     -1,
+     -0.5,
+     0
+    ],
+    "palm_hint_r": [
+     1,
+     -0.5,
+     0
+    ]
+   },
+   "tris": {
+    "hi": 9400,
+    "lo": 7000
+   },
+   "weights": {
+    "mode": "hybrid",
+    "glb": "rigtest/unirig/hero-star-07/model_rigged.glb",
+    "sha256": "4a71d22b8ce735f4954404d3caa7a2931c30c99d104ccb2eb1e9a72c618a8afd",
+    "strict": [
+     "calf_l",
+     "calf_r",
+     "clavicle_l",
+     "clavicle_r"
+    ]
+   },
+   "shape": {
+    "leg_stretch": 1.06,
+    "head_scale": 0.93,
+    "head_band": 0.05
+   },
+   "regions": {
+    "coat": false,
+    "coat_band": 0.14,
+    "rules": [
+     {
+      "name": "coat_hem",
+      "box": [
+       0,
+       0.3,
+       0.78,
+       0.96,
+       -0.4,
+       0.4
+      ],
+      "coat": true
+     },
+     {
+      "name": "upperarm_S:inner",
+      "box": [
+       0.18,
+       0.34,
+       1.27,
+       1.47,
+       -0.13,
+       0.11
+      ],
+      "grad": {
+       "axis": "x",
+       "at": [
+        0.18,
+        0.22
+       ],
+       "a": {
+        "spine_03": 0.5,
+        "clavicle_S": 0.5
+       },
+       "b": {
+        "upperarm_S": 1
+       }
+      }
+     }
+    ]
+   },
+   "colour": {
+    "grade": {
+     "sat": 0.95,
+     "remap": [
+      {
+       "src": [
+        205,
+        140,
+        118
+       ],
+       "dst": [
+        214,
+        162,
+        136
+       ],
+       "r": 40
+      },
+      {
+       "src": [
+        67,
+        82,
+        101
+       ],
+       "dst": [
+        76,
+        94,
+        124
+       ],
+       "r": 22,
+       "y": [
+        0.82,
+        1.7
+       ]
+      },
+      {
+       "src": [
+        56,
+        73,
+        91
+       ],
+       "dst": [
+        64,
+        80,
+        106
+       ],
+       "r": 14,
+       "y": [
+        0.82,
+        1.7
+       ]
+      },
+      {
+       "src": [
+        114,
+        128,
+        147
+       ],
+       "dst": [
+        92,
+        114,
+        146
+       ],
+       "r": 20,
+       "y": [
+        0.82,
+        1.7
+       ]
+      },
+      {
+       "src": [
+        195,
+        199,
+        203
+       ],
+       "dst": [
+        166,
+        172,
+        180
+       ],
+       "r": 30,
+       "y": [
+        0.82,
+        1.7
+       ]
+      },
+      {
+       "src": [
+        30,
+        111,
+        172
+       ],
+       "dst": [
+        72,
+        142,
+        206
+       ],
+       "r": 36,
+       "y": [
+        1.05,
+        1.3
+       ]
+      },
+      {
+       "src": [
+        7,
+        14,
+        40
+       ],
+       "dst": [
+        44,
+        56,
+        96
+       ],
+       "r": 22,
+       "y": [
+        0.2,
+        0.98
+       ]
+      },
+      {
+       "src": [
+        19,
+        29,
+        52
+       ],
+       "dst": [
+        62,
+        70,
+        96
+       ],
+       "r": 18,
+       "y": [
+        0.6,
+        1.1
+       ]
+      },
+      {
+       "src": [
+        33,
+        39,
+        61
+       ],
+       "dst": [
+        74,
+        82,
+        108
+       ],
+       "r": 14,
+       "y": [
+        0.6,
+        1.1
+       ]
+      },
+      {
+       "src": [
+        51,
+        47,
+        44
+       ],
+       "dst": [
+        108,
+        108,
+        112
+       ],
+       "r": 20,
+       "y": [
+        0.0,
+        0.4
+       ]
+      },
+      {
+       "src": [
+        68,
+        67,
+        66
+       ],
+       "dst": [
+        124,
+        124,
+        128
+       ],
+       "r": 16,
+       "y": [
+        0.0,
+        0.4
+       ]
+      },
+      {
+       "src": [
+        18,
+        15,
+        10
+       ],
+       "dst": [
+        64,
+        60,
+        58
+       ],
+       "r": 16,
+       "y": [
+        0.0,
+        0.4
+       ]
+      },
+      {
+       "src": [
+        75,
+        37,
+        12
+       ],
+       "dst": [
+        86,
+        56,
+        40
+       ],
+       "r": 26,
+       "y": [
+        1.55,
+        2.0
+       ]
+      }
+     ]
+    },
+    "smooth": {
+     "iters": 20,
+     "sc": 0.09,
+     "sy": 0.45,
+     "regions": {
+      "Head*": false
+     }
+    }
+   },
+   "pack": {
+    "weld": 8
+   },
+   "ship": {
+    "files": {
+     "hi": "hero.glb",
+     "lo": "hero_lo.glb"
+    },
+    "ids": [
+     "hero-star-hi/aihero_star_hi",
+     "hero-star-lo/aihero_star_lo"
+    ],
+    "provenance": "provenance.json",
+    "comment": "引星人主角的 AI 生成外观（star-hero，star07 = hero-star-07）的来源记录。源 GLB、概念图、UniRig 的权重 GLB 都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/hero_rig.py 按 art/ai/hero/star07.json 生成 hero.glb（高 / 中画质）和 hero_lo.glb（低画质的减面版），pack-assets 打成两个按需加载的包 js/assets/hero-star-hi.js / hero-star-lo.js（aihero_star_hi / aihero_star_lo），引星人存档按画质只加载其中一个；没有源文件的机器上保留已提交的 GLB。腰下四片浅灰蓝长摆、左肩上方的浮星由游戏加（js/world.js HERO_KIT.star），不在模型里；额头的细银环是 hero_rig.py 按 spec.head 换上去的脚本件。"
+   },
+   "resemblance": "a generic man in his thirties: short dark-brown hair combed back, short beard, thin silver circlet, dusty blue-grey hip-length jacket with a tall standing collar and a row of silver clasps, sky-blue sash, navy trousers, grey knee boots. The prompt names no game or IP; no match seen to a known game character's design, colours or emblems.",
+   "head": {
+    "zone": {
+     "y": 1.62,
+     "x": 0.14
+    },
+    "snap": [
+     {
+      "src": [
+       205,
+       140,
+       118
+      ],
+      "dst": [
+       214,
+       162,
+       136
+      ],
+      "name": "skin"
+     },
+     {
+      "src": [
+       75,
+       37,
+       12
+      ],
+      "dst": [
+       86,
+       56,
+       40
+      ],
+      "name": "hairc"
+     },
+     {
+      "src": [
+       121,
+       69,
+       46
+      ],
+      "dst": [
+       86,
+       56,
+       40
+      ],
+      "name": "beard"
+     },
+     {
+      "src": [
+       181,
+       183,
+       187
+      ],
+      "dst": [
+       86,
+       56,
+       40
+      ],
+      "name": "band"
+     },
+     {
+      "src": [
+       133,
+       143,
+       151
+      ],
+      "dst": [
+       86,
+       56,
+       40
+      ],
+      "name": "band2"
+     },
+     {
+      "src": [
+       68,
+       83,
+       102
+      ],
+      "dst": null,
+      "name": "collar"
+     }
+    ],
+    "plain": [
+     [
+      0,
+      0.075,
+      1.78,
+      1.822,
+      0.04,
+      0.3
+     ]
+    ],
+    "band": {
+     "y": [
+      1.8,
+      1.802
+     ],
+     "h": 0.009,
+     "out": 0.004,
+     "n": 24,
+     "zc": 0.01,
+     "col": [
+      178,
+      186,
+      196
+     ]
+    }
+   },
+   "face": {
+    "band": [
+     1.74,
+     1.79
+    ],
+    "dark": 0.1,
+    "xmax": 0.07,
+    "depth": 0.06,
+    "skin": [
+     214,
+     162,
+     136
+    ],
+    "eye_r": [
+     0.0085,
+     0.006
+    ],
+    "eye_col": [
+     34,
+     26,
+     26
+    ],
+    "eye_x": 0.042,
+    "eye_y": 1.762,
+    "brow_dy": 0.014,
+    "brow_r": [
+     0.017,
+     0.0038
+    ],
+    "brow_col": [
+     70,
+     44,
+     32
+    ],
+    "brow_tilt": -0.1,
+    "force": true
+   }
+  },
+  "shape": {
+   "knee_r": {
+    "l": 0.0717,
+    "r": 0.0725
+   },
+   "shape": {
+    "leg_stretch": 1.06,
+    "head_scale": 0.93,
+    "head_band": 0.05
+   },
+   "height_before": 1.9,
+   "height_after_unscaled": 1.9211
+  },
+  "fit": {
+   "height": 1.9,
+   "scale": 1.877402,
+   "offset": [
+    -5.3e-05,
+    0.940039,
+    0.021689
+   ]
+  },
+  "decimate": {
+   "hi": {
+    "target": 9400,
+    "tris": 9400,
+    "ratio": 0.235047,
+    "source_tris": 39992
+   },
+   "lo": {
+    "target": 7000,
+    "tris": 6998,
+    "ratio": 0.175035,
+    "source_tris": 39992
+   }
+  },
+  "weights": {
+   "hi": {
+    "band": 0,
+    "force": 2500,
+    "mismatch": 61,
+    "kept": 1951,
+    "strict": 246
+   },
+   "lo": {
+    "band": 0,
+    "force": 1852,
+    "mismatch": 49,
+    "kept": 1464,
+    "strict": 182
+   }
+  },
+  "coat": {
+   "hi": {
+    "faces": 976,
+    "cut_faces": 30,
+    "seam_edges": 30,
+    "tris": 9462
+   },
+   "lo": {
+    "faces": 720,
+    "cut_faces": 25,
+    "seam_edges": 25,
+    "tris": 7050
+   }
+  },
+  "fist": {
+   "hi": {
+    "angles": [
+     1.25,
+     1.25,
+     0.35
+    ],
+    "verts": 113
+   },
+   "lo": {
+    "angles": [
+     1.25,
+     1.25,
+     0.35
+    ],
+    "verts": 78
+   }
+  }
+ },
+ "outputs": {
+  "hero.glb": "924454be77f646797769dcda1bec9308ae3614ae405d89abf3d9ff35bbd6e1f8",
+  "hero_lo.glb": "5ba9960b73bc4e2fd831f31de87aed5198c93f78b7ce2cc4604605f04462c154"
+ },
+ "resemblance": "a generic man in his thirties: short dark-brown hair combed back, short beard, thin silver circlet, dusty blue-grey hip-length jacket with a tall standing collar and a row of silver clasps, sky-blue sash, navy trousers, grey knee boots. The prompt names no game or IP; no match seen to a known game character's design, colours or emblems.",
+ "not_committed_note": "概念图 concept.png、源 GLB、UniRig 的权重 GLB 只在私有的 cinder-ai-src 里",
+ "ids": [
+  "hero-star-hi/aihero_star_hi",
+  "hero-star-lo/aihero_star_lo"
+ ]
+}
