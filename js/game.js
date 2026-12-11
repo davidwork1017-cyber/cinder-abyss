@@ -12833,10 +12833,13 @@
   // dt：游戏时间；adt（可选）：动作时间——不受慢动作影响（顿帧时照样为 0），输入缓冲和处决按它走
   // ---------- 地形危险区（每帧一次）：减速、灼烧、薄冰 ----------
   // 数值在 G.TERRAIN。legacy 布局没有危险区格子（hazAny = 0），直接返回，系数保持 1
-  const terr = { k: 1, roll: 1, burnT: 0, thinT: 0, thinId: -1, crack: {} };
+  const terr = { k: 1, roll: 1, fire: false, burnT: 0, thinT: 0, thinId: -1, crack: {} };
+  // 状态栏（buff-bar）读：脚下的地面此刻对你做什么。1 减速（地形 / 裂开的薄冰），2 灼烧（地形 / 余烬地 / 拖烬者的余烬）；两个都有就是 3
+  G.groundBad = () => (terr.k < 1 ? 1 : 0) | (terr.fire || cinderPT > 0 || P.encBurnT > 0 ? 2 : 0);
   function terrainTick(dt) {
     const zone = state.zone, W = G.world, TR = G.TERRAIN, H = W.HAZ;
     terr.k = terr.roll = 1;
+    terr.fire = false;
     const mask = zone && zone.map ? zone.map.hazAny : 0;
     if (!mask) {
       terr.burnT = terr.thinT = 0;
@@ -12873,6 +12876,7 @@
     // 灼烧：每 burnTick 秒一跳火焰伤害；召唤物也吃
     const burn = TR.burn * G.dmgScale(zone.level);
     if (hz & H.burn) {
+      terr.fire = true;
       terr.burnT += dt;
       if (terr.burnT >= TR.burnTick) {
         terr.burnT -= TR.burnTick;

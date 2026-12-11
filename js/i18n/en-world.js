@@ -320,7 +320,6 @@
     "走近按 F 交易": "Step up and press F to trade",
     "走近崩开锁链（会惊醒匣卫）": "Step up to snap the chains (it wakes the Casket Guards)",
     "{name}：{desc} · {t} 秒": "{name}: {desc} · {t}s",
-    "{t} 秒": "{t}s",
     "交易": "Trade",
     "崩开锁链": "Snap Chains",
     "开始落烬": "Start Emberfall",

@@ -59,6 +59,17 @@ export function msgFill(arg) {
   } else if (co.dataset.hint === 'msgtest') co.className = '';
   if (o.boss && !(G.state.boss && !G.state.boss.dead)) out.boss = !!G.spawnBoss('golem', P.x + 10, P.z - 10, 1);
   if (G.state.boss && !G.state.boss.dead) G.state.boss.awake = !!o.boss; // 首领条只在首领醒着时出来
+  // 状态栏摆到最满：3 个光环、8 个增益、2 个减益（测试用的状态，msgClear 收起）
+  if (!window.__stFill) {
+    window.__stFill = { n: 0 };
+    const on = (i) => () => window.__stFill.n > i;
+    for (let i = 0; i < 13; i++) {
+      const kind = i < 3 ? 'aura' : i < 11 ? 'buff' : 'debuff';
+      G.statusAdd({ id: 'test-' + i, kind, icon: 'sk-nova', color: '#86d8ff', name: '测试 ' + i, on: on(i), t: kind === 'buff' ? () => 20 + i : undefined, n: kind === 'buff' ? () => i : undefined, max: () => 12, desc: () => '测试' });
+    }
+  }
+  window.__stFill.n = o.status === false ? 0 : 13;
+  G.status.tick(performance.now(), true);
   if (o.enc) G.ui.encNote({ kind: 'trial', txt: '评级「上」：奖励多 2 件稀有物品', st: 'ok' }); // 结果句（不需要正在跑的异兆）
   if (o.combo) {
     P.chain.n = 137;
@@ -103,6 +114,8 @@ export function msgClear(all) {
     }
     if (G.state.boss && !G.state.boss.dead) G.state.boss.awake = false;
   }
+  if (window.__stFill) window.__stFill.n = 0;
+  G.status.tick(performance.now(), true);
   G.ui.feedClear();
   G.ui.toastReset();
   G.ui.bigToastReset();
@@ -158,7 +171,11 @@ export function msgProbe(arg) {
   one('顶栏', '#t-top');
   one('首领条', '#boss-box.on');
   one('事件条', '#enc-bar.on');
-  one('异兆增益', '#enc-buff.on');
+  // 状态栏（buff-bar）：增益、减益各量一块（中间空着的不算）
+  for (const [n, sel] of [['状态栏', '#status-row.on .st-l'], ['状态栏（减益）', '#status-row.on .st-r']]) {
+    const e = document.querySelector(sel);
+    if (e && e.children.length && vis(e)) add(n, e, uni([...e.children].map(box)));
+  }
   one('连击计数', '#combo.on');
   const qb = uni([...document.querySelectorAll('#quest.on .q-k, #quest.on .q-goal, #quest.on .q-how, #quest.on .q-alt')].filter(vis).map(box)); // 追踪条只量字（身后很淡的暗底不算）
   if (qb) add('追踪条', document.getElementById('quest'), qb);
@@ -241,9 +258,9 @@ export function msgProbe(arg) {
 }
 
 // 判：提示压固定 HUD（hud）、压别的提示（msg）、压玩家身体（player）、出画面（out）、盖住按钮中心（tap）都不合格；
-// fixed（固定 HUD 互相压）和 body（只压到头脚）只记下来
+// fixed（固定 HUD 互相压）和 body（只压到头脚）只记下来；状态栏（buff-bar）压到别的固定 HUD 也不合格
 // 例外：没在打的时候，提示卡 / 旁白卡哪儿都放不下（矮屏的长提示），照旧留在中间一格碰到玩家（msgLayout 记在 info.over 里，和原来一样几秒就收起）
 export function msgJudge(r, where) {
   const over = ((r.info && r.info.over) || []).map((id) => (id === 'coach' ? '提示卡' : id === 'narr' ? '旁白卡' : id));
-  return r.hits.filter((h) => ['hud', 'msg', 'player', 'out', 'tap'].includes(h.k) && !(h.k === 'player' && over.includes(h.a))).map((h) => where + '：' + h.a + ' [' + h.A + '] × ' + h.b + ' [' + h.B + '] ' + h.ov);
+  return r.hits.filter((h) => (['hud', 'msg', 'player', 'out', 'tap'].includes(h.k) || (h.k === 'fixed' && (h.a + h.b).includes('状态栏'))) && !(h.k === 'player' && over.includes(h.a))).map((h) => where + '：' + h.a + ' [' + h.A + '] × ' + h.b + ' [' + h.B + '] ' + h.ov);
 }
