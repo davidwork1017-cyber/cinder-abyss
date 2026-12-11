@@ -33949,7 +33949,7 @@ async function classSteps() {
         delete o.lvl;
         return o;
       };
-      for (const l of L.slice(l0)) loot.push({ k: l.kind, d: l.kind === 'item' ? strip(l.data) : noLvl(l.data) });
+      for (const l of L.slice(l0)) if (l.kind !== 'cur') loot.push({ k: l.kind, d: l.kind === 'item' ? strip(l.data) : noLvl(l.data) });
       const stock = [];
       for (let i = 0; i < 30; i++) stock.push(G.traderOpen({ level: 10 + i }).map((o) => ({ k: o.kind, d: o.item ? strip(o.item) : noLvl(o.data) })));
       if (G.ui && G.ui.close) G.ui.close();
@@ -33962,11 +33962,18 @@ async function classSteps() {
     return { json: JSON.stringify({ items, loot }), n, nLoot: loot.length };
   };
 
-  await step('职业·没有职业的存档：物品 / 怪物掉落 / 拾烬客货架的序列和职业之前的 main（' + CLASS_BASE_BUILD + '）一字不差，Math.random 调用次数一样（掉落模型的画面随机数两边都不算）', async () => {
+  await step('职业·没有职业的存档：物品 / 怪物掉落 / 拾烬客货架的序列和职业之前的 main（' + CLASS_BASE_BUILD + '）一字不差，Math.random 调用次数一样（掉落模型的画面随机数两边都不算；forge-live：旧版本选通货种类不取随机数、地上的通货不比）', async () => {
     if (process.env.CINDER_FILE) return 'file:// 下没有同源的旧版本，这一步要 HTTP（默认就是）';
     await fresh({ url: GAME_URL.replace(/index\.html$/, '__old/' + CLASS_BASE_BUILD + '/index.html') });
     await until(() => window.G && G.state && G.state.zone && G.player && G.player.ent && G.debug, null, 90000);
     await ev(() => G.debug.hold(true));
+    // forge-live：通货没了，掉通货的地方换成直接到账的火星（不取随机数，普通怪仍是一次几率）。旧版本那边选哪种通货（G.rollCurrency，一次随机数）
+    // 换成不取随机数的固定一种、通货不落地（落点也取随机数）：别的掉落、取随机数的顺序和次数就和现在逐位一样
+    await ev(() => {
+      G.rollCurrency = () => 'dust';
+      const sp = G.spawnLoot;
+      G.spawnLoot = function (k) { return k === 'cur' ? null : sp.apply(this, arguments); }; // 地上的通货（落点的随机数）也不生成
+    });
     const a = await ev(dropSeq);
     await page.goto(GAME_URL);
     await install();
