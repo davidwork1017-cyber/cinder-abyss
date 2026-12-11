@@ -255,6 +255,11 @@
     hud.xp = { fill: $('xp-fill'), lv: $('xp-lv'), pct: $('xp-pct'), level: -1, need: 1, q: -1 };
     hud.zone = { name: $('zone-name'), sub: $('zone-sub'), seal: $('seal-chips'), ref: null, tier: -1 };
     hud.boss = { box: $('boss-box'), name: $('boss-name'), ep: $('boss-ep'), fill: $('boss-fill'), trail: $('boss-trail'), num: $('boss-num'), ail: $('boss-ail'), ailSig: '', on: false, ref: null, q: -1, hp: -1, poise: $('boss-poise-fill'), pq: -1, brk: false, far: false, brkTxt: $('boss-break-txt') };
+    // 血条上的两道转阶段门槛（G.GATE）；过了的变暗
+    hud.boss.gates = Array.from(document.querySelectorAll('.boss-gates i'));
+    hud.boss.gates.forEach((el, i) => (el.style.left = G.GATE.at[i] * 100 + '%'));
+    hud.boss.gate = -1;
+    hud.boss.ward = false;
     // 首领的元素异常值三小段
     hud.boss.bu = {};
     for (const t of G.ELEMS) {
@@ -597,6 +602,7 @@
     }
     if (!ml.mo) msgLayoutInit();
     updateEncHud();
+    if (G.status.tick(now)) stTipRefresh();
     updatePinHud();
     updateQuestHud(now);
     updateNarr(now);
@@ -915,6 +921,16 @@
       if (enr !== hb.enr) {
         hb.enr = enr;
         hb.box.classList.toggle('enraged', enr);
+      }
+      // 转阶段（boss-phase）：过了的门槛变暗；免疫的时候血条是钢色
+      const gn = b.gate > 0 ? b.gate : 0, wd = b.gateT > 0;
+      if (gn !== hb.gate) {
+        hb.gate = gn;
+        hb.gates.forEach((el, i) => el.classList.toggle('past', i < gn));
+      }
+      if (wd !== hb.ward) {
+        hb.ward = wd;
+        hb.box.classList.toggle('ward', wd);
       }
       const asig = ailSig(b);
       if (asig !== hb.ailSig) {
@@ -4982,6 +4998,7 @@
       G.T('<p>动作中的按键会被记住，能出手时立刻放出。<b>翻滚可以取消挥砍</b>。</p>') +
       G.T('<p><b>架势</b>：精英和首领血条下的白条，命中削减，几秒不挨打回复。打空后露出<b class="c-gold">破绽</b>：停止出招，受到的伤害 +25%。</p>') +
       G.T('<p><b>处决</b>：对破绽中的敌人按 <kbd>F</kbd>，无敌重创，回复生命、魔力和药剂。首领每被击破一次，架势更难打空。</p>') +
+      G.TF('<p><b>首领转阶段</b>：生命打到 {a} 和 {b} 时，首领各停手约 {t} 秒，期间<b>免疫</b>伤害，也打不出破绽。打穿门槛的那部分伤害不算。</p>', { a: Math.round(G.GATE.at[0] * 100) + '%', b: Math.round(G.GATE.at[1] * 100) + '%', t: G.GATE.t }) +
       helpPassives()
     ],
     ['skill', G.T('技能'), () =>
@@ -5010,7 +5027,7 @@
     ],
     ['zone', G.T('区域', 'help'), () =>
       G.T('<div class="sec-title">区域与轮回</div>') +
-      G.T('<p>每个区域尽头有一名首领，击败后出现通往地图的传送门。</p>') +
+      touchText(G.T('<p>每个区域尽头有一名首领，击败后出现传送门，在门前按 <kbd>F</kbd> 打开地图。</p>')) +
       G.TF('<p>击败最后一个区域（{zone}）的首领开启<b>轮回层级</b>：每高一层，怪物等级 +{n}，物品等级随之提高。</p>', { zone: G.ZONES[G.ZONES.length - 1].name, n: G.TIER_LEVELS }) +
       G.TF('<p><b>渊印</b>：轮回 1 起，进区前选一枚印给这一区加词缀。词缀越多越凶（<b class="c-red">橙红</b>签强化怪物，<b style="color:#c49cff">紫色</b>签削弱你），物品数量、稀有度和经验加得越多。总权重 {w} 以上为<b>烈印</b>：击败区域首领时 {p}% 几率多掉一件这个首领的渊契（最晚第 {k} 次必掉，没拾到的先掉），择印卡上写着能掉哪几件。轮回 {t} 起，印还决定<b>烛芯</b>几率：{rates}。</p>', {
         w: G.SEAL.lieW, p: Math.round(G.RELIC_DROP.seal.chance * 100), k: G.RELIC_DROP.seal.pity + 1, t: G.FRAG_DROP.minTier, rates: fragRates(),
@@ -5244,6 +5261,7 @@
 
   function tipHtml(kind, id) {
     if (kind === 'frag') return fragTip(id);
+    if (kind === 'st') return G.status.tipHtml(id);
     if (kind === 'cpas') return passiveTip(id);
     if (kind === 'zone') return zoneTip(id);
     if (kind === 'trd') {
@@ -5449,6 +5467,12 @@
       w *= k;
       h *= k;
     }
+    // 状态栏：说明摆在这一行上面（矮窗口里这一行在左上，就摆在下面），不挡旁边几格
+    if (ui.tipEl && !touchOn() && G.status.over(ui.tipEl)) {
+      tip.style.left = Math.round(G.clamp((r.left + r.right) / 2 - w / 2, 8, Math.max(8, vw - w - 8))) + 'px';
+      tip.style.top = Math.round(r.top > vh / 2 ? Math.max(8, r.top - 10 - h) : r.bottom + 10) + 'px';
+      return;
+    }
     let x = r.right + 12;
     if (x + w > vw - 8 || (preferLeft && r.left - 12 - w >= 8)) x = r.left - 12 - w;
     if (x < 8) x = G.clamp(r.left, 8, Math.max(8, vw - w - 8));
@@ -5471,7 +5495,7 @@
     if (!html) return hideTip();
     ui.tipEl = target;
     ui.groundLoot = null;
-    el.tip.innerHTML = html;
+    el.tip.innerHTML = ui.stTip = html;
     el.tip.classList.add('on');
     placeTip(G.rectToFrame(target.getBoundingClientRect()));
     // 看过了：去掉「新」标记
@@ -5479,6 +5503,16 @@
       const dot = target.querySelector('.c-new');
       if (dot) dot.remove();
     }
+  }
+  // 状态栏的说明卡开着时：剩几秒跟着走，状态没了就收起
+  function stTipRefresh() {
+    const key = (ui.tipEl && ui.tipEl.dataset.tip) || '';
+    if (key.slice(0, 3) !== 'st:') return;
+    const h = G.status.tipHtml(key.slice(3));
+    if (!h) return hideTip();
+    if (h === ui.stTip) return;
+    el.tip.innerHTML = ui.stTip = h;
+    if (ui.tipEl.isConnected) placeTip(G.rectToFrame(ui.tipEl.getBoundingClientRect()));
   }
   function hideTip() {
     if (!ui.tipEl && !el.tip.classList.contains('on')) return;
@@ -6524,8 +6558,8 @@
       how = q.l2 || G.TF('首领 {lv} 级', { lv: Z.level + G.QUEST_BOSS_LV });
     } else if (q.kind === 'in') {
       goal = G.TF('去{zone}', { zone: Z.name });
-      // 本区首领倒下、传送门还在：指传送门；传送门没了（重进过区域）：按 M 开地图
-      how = st.portal && !st.pin ? G.T('走进传送门，在地图上选它') : q.l2 || G.T('按 M 打开地图选它');
+      // 本区首领倒下、传送门还在：指传送门（按 F 打开地图，portal-interact）；传送门没了（重进过区域）：按 M 开地图
+      how = st.portal && !st.pin ? G.T('走近传送门按 F，在地图上选它') : q.l2 || G.T('按 M 打开地图选它');
     }
     const det = [];
     if (Z) det.push(G.TF('怪物 {lv} 级 · 首领 {blv} 级（你 {plv} 级）', { lv: Z.level, blv: Z.level + G.QUEST_BOSS_LV, plv: S.level }));
@@ -6871,9 +6905,9 @@
   }
 
   // ============================================================
-  // 异兆（D4）：计时条（守隙 / 缚匣 / 试锋 / 落烬）、祈坛增益小签、拾烬客面板、背包里的烛芯
+  // 异兆（D4）：计时条（守隙 / 缚匣 / 试锋 / 落烬）、拾烬客面板、背包里的烛芯
   // ============================================================
-  const encHud = { bar: null, fill: null, name: null, txt: null, buff: null, key: '', bkey: '', note: null, told: {}, on: false, notes: [], push: '' };
+  const encHud = { bar: null, fill: null, name: null, txt: null, key: '', note: null, told: {}, on: false, notes: [], push: '' };
   function initEncHud() {
     const b = document.createElement('div');
     b.id = 'enc-bar';
@@ -6883,10 +6917,6 @@
     encHud.name = b.querySelector('.eb-name');
     encHud.fill = b.querySelector('.eb-fill');
     encHud.txt = b.querySelector('.eb-txt');
-    const t = document.createElement('div');
-    t.id = 'enc-buff';
-    $('zone-box').appendChild(t);
-    encHud.buff = t;
   }
   // 事件条上的一句话（toast-zero：异兆不弹 toast，开始的目标、结果、祈坛增益、用法都写在这一条里）。
   // o：{ kind, txt, st: 'go' 开始（计时条前 ENC_GO_MS 毫秒先写目标句）| 'ok' / 'fail' 结果 | 'hint' 用法（once：同一种这次游戏只提示一次）, color }
@@ -6968,17 +6998,6 @@
     if (on && (!encHud.on || nat !== encHud.nat)) encPulse();
     encHud.on = on;
     encHud.nat = nat;
-    const B = P.encBuff, BD = B && G.SHRINE_BUFFS[B.id];
-    const bkey = BD ? B.id + Math.ceil(B.t) : '';
-    if (bkey !== encHud.bkey) {
-      encHud.bkey = bkey;
-      encHud.buff.classList.toggle('on', !!BD);
-      if (BD) {
-        encHud.buff.style.setProperty('--c', BD.color);
-        encHud.buff.innerHTML = '<b>' + BD.name + '</b><span>' + G.TF('{t} 秒', { t: Math.ceil(B.t) }) + '</span>';
-        encHud.buff.dataset.tip = 'txt:' + BD.desc;
-      }
-    }
   }
   function fragTip(id) {
     const f = G.FRAGS[id];
@@ -7632,7 +7651,7 @@
   }
   // one：窄屏只显示选中的这一张（不是按钮，职业在上面那排标签里换）
   // 选中的职业卡右边的半身像（hunter-model）：只给有自己主角外观的职业（tools/portrait/bake.mjs 用游戏里的模型拍的，assets/ui/portrait-<职业>.webp）
-  const CLS_PIC = { guard: 1, hunt: 1, lamp: 1 };
+  const CLS_PIC = { guard: 1, hunt: 1, lamp: 1, forge: 1 };
   function clsCard(c, sel, rec, one) {
     const C = G.CLASSES[c], sk = G.SKILLS[C.start.skill];
     const cur = menu.cls.mode === 'repick' && c === G.save.cls;
@@ -7865,15 +7884,17 @@
       else localStorage.removeItem(LAB_KEY);
     } catch (e) {}
   }
-  function labNote(cur, loaded) {
+  function labNote(cur, loaded, px) {
     const L = window.CA_LAB || {};
     if (L.url) return G.T('<div class="m-row lab-note"><span class="opt-text"><b>这次由网址决定</b><span>网址里带了 proto / px / openmap 参数，开关下次打开游戏时生效</span></span></div>');
+    // 像素画面：界面已经当场换了（G.uipx），只有 3D 画面要重新载入
+    if (cur !== !!loaded && px) return G.T('<div class="m-row lab-note"><span class="opt-text"><b>画面重新载入后生效</b><span>界面已经换好，进度会先存好</span></span><button type="button" tabindex="-1" class="btn" data-tact="labreload">重新载入</button></div>');
     if (cur !== !!loaded) return G.T('<div class="m-row lab-note"><span class="opt-text"><b>重新载入后生效</b><span>进度会先存好</span></span><button type="button" tabindex="-1" class="btn" data-tact="labreload">重新载入</button></div>');
     return '';
   }
   function setPxRows() {
     const cur = labGet();
-    return setSw(G.T('像素画面'), G.T('像素风画面，暗处靠火光照亮；关掉回到原来的立体画面'), cur.px, 'data-tact="labpx"') + labNote(cur.px, (window.CA_LAB || {}).px);
+    return setSw(G.T('像素画面'), G.T('像素风画面，暗处靠火光照亮；关掉回到原来的立体画面'), cur.px, 'data-tact="labpx"') + labNote(cur.px, (window.CA_LAB || {}).px, true);
   }
   // 设置 → 语言（lang-en）：存在这台设备上（localStorage 'cinder-abyss-lang'），不进存档；换了重新载入。所有人都看得到（lang-launch）。
   // 两种语言的名字各用自己的文字写，不翻译
@@ -7928,7 +7949,7 @@
       setLangRow() +
       setGrp(G.T('画面'),
         // 像素画面下画质不管泛光 / 环境光遮蔽 / 抗锯齿（像素画面不走后期链），只调阴影、贴图和薄雾：说明行跟着改（style-pixel）
-        setRow(G.T('画质'), G.px && G.world.pxRender ? (o.quality === 'auto' ? G.T('自动选择，掉帧时自动调低；') : '') + G.T('像素画面下：调阴影、贴图和薄雾的细节') : o.quality === 'auto' ? G.T('自动选择，明显掉帧时会自动调低') : G.T('电脑吃力时调低'), setSeg(SET_Q, q, 'quality', 'q')) +
+        setRow(G.T('画质'), G.px && G.world.pxRender ? (o.quality === 'auto' ? G.T('自动选择，掉帧时调低阴影、贴图和薄雾') : G.T('像素画面下：调阴影、贴图和薄雾的细节')) : o.quality === 'auto' ? G.T('自动选择，明显掉帧时会自动调低') : G.T('电脑吃力时调低'), setSeg(SET_Q, q, 'quality', 'q')) +
         // vf-vfx3：区域氛围（飘雪、余烬、远处的雷……），默认开
         setSw(G.T('环境特效'), G.T('各区飘雪、余烬、远雷这类背景效果'), o.ambience !== false, 'data-tact="opt" data-opt="ambience"') +
         // pc-ui：界面缩放（只在桌面；存在这台设备上，见 world.js 的 G.uiScalePref）
@@ -7978,7 +7999,7 @@
   function menuHelp() {
     return (
       '<div class="m-keys">' + helpRows().map((k) => helpKey(k[0], k[1])).join('') + '</div>' +
-      '<p class="m-note">' + (G.openMap ? G.T('每片地图打倒出口的守关者，走进传送门；第三片里是首领。') : G.T('沿着路一直走，打倒尽头的首领。')) + G.T('战斗、宝石、天赋和通货的说明在游戏里按 <kbd>H</kbd> 查看。') + '</p>'
+      '<p class="m-note">' + (G.openMap ? touchText(G.T('每片地图打倒出口的守关者，在传送门前按 F；第三片里是首领。')) : G.T('沿着路一直走，打倒尽头的首领。')) + G.T('战斗、宝石、天赋和通货的说明在游戏里按 <kbd>H</kbd> 查看。') + '</p>'
     );
   }
   // 素材致谢：和 assets/README.md 的清单一致（全部 CC0）
@@ -8214,6 +8235,7 @@
     // 设置 → 画面「像素画面」/ 地图「开放式荒原」：存在这台设备上（见 labGet），不改存档
     labpx() {
       labFlip('px');
+      if (!(window.CA_LAB || {}).url) G.uipx.set(labGet().px); // 界面当场换；3D 画面要重新载入（labNote）
       G.sfx('click');
       renderMenu();
     },
@@ -9004,7 +9026,7 @@
   const RET_IDLE = 2200; // 毫秒：鼠标停这么久后再动就提示一下
   const rx = { ping: null, pingAt: -1e9, pings: 0, moveAt: 0, live: false, zone: null, dead: false, want: false };
   function retOnCanvas(t) {
-    return !!t && (t === document.body || t === document.documentElement || t.tagName === 'CANVAS');
+    return !!t && (t === document.body || t === document.documentElement || t.tagName === 'CANVAS' || G.status.over(t));
   }
   function retPing(now) {
     if (now - rx.pingAt < 700 || !rx.ping || !rx.ping.animate) return;
@@ -9532,6 +9554,28 @@
     });
   }
 
+  // 传送门（portal-interact）：走近不再自己传送，F 才走进去。首领的门打开地图，出口的门（portal.to）进下一片，写出那一片的名字。
+  // range = G.PORTAL_R（F 够得着的距离），走进 2.0 m 亮起
+  addPrompt({
+    id: 'portal',
+    range: G.PORTAL_R || 2.4,
+    hyst: 0.4,
+    label: (pt) => {
+      const to = pt.to, A = to && G.ZONES[to.zone] ? G.areasOf(G.ZONES[to.zone])[to.area] : null;
+      return to ? (A && A.name ? G.TF('前往{name}', { name: A.name }) : G.T('前往下一片')) : G.T('打开地图');
+    },
+    target: (ft) => (ft.kind === 'portal' ? ft.ref : null),
+    at: (pt) => ({ x: pt.x, y: 2.4, z: pt.z }),
+  });
+
+  // 宝箱：F 打开（3.5 m 内、没开过，和 F 的距离一样）。只在 F 真会打开这一个时亮（G.fTarget 指着它：近处的掉落、更近的传送门先占 F 时不亮）
+  addPrompt({
+    id: 'chest',
+    label: G.T('打开', 'chest'),
+    target: (ft) => (ft.kind === 'chest' ? ft.ref : null),
+    at: (c) => ({ x: c.x, y: 1.3, z: c.z }),
+  });
+
   // 安静的游魂（story-pack）：F 是听它说话
   addPrompt({
     id: 'soul',
@@ -9586,7 +9630,7 @@
     }
     ui.hoverEnemy = enemy;
     syncLabels(loot, live, now);
-    if (live) groundTip(loot);
+    if (live) groundTip(G.status.over(ui.tipEl) ? null : loot); // 鼠标停在状态栏的格子上：后面正好有掉落也不换掉它的说明
     // 刚命中过也算「正在打」
     if (G.state.stats.hits !== wui.hits) {
       if (wui.hits >= 0 && G.state.stats.hits > wui.hits) wui.busyAt = now;
@@ -9764,6 +9808,10 @@
     const box = (e) =>
       e.offsetParent === hudEl ? { l: e.offsetLeft, t: e.offsetTop, r: e.offsetLeft + e.offsetWidth, b: e.offsetTop + e.offsetHeight } : (({ left, top, right, bottom }) => ({ l: left, t: top, r: right, b: bottom }))(mlFrame(e));
     const info = { touch, lane: [], centre: [] };
+    // 矮手机（画面高不到 350）：格子矮一截；大字提示亮着的那几秒，状态栏先让出来（道里放不下两样）
+    const stRow = document.getElementById('status-row');
+    if (stRow) stRow.classList.toggle('squat', touch && G.viewH() < 350);
+    if (stRow) stRow.classList.toggle('yield', touch && G.viewH() < 350 && !!((big && big.classList.contains('on')) || (bigS && bigS.classList.contains('on'))));
     if (touch) {
       const vw = G.viewW(), vh = G.viewH();
       const torso = mlTorso();
@@ -9961,7 +10009,10 @@
       if (!panel && toasts.children.length) {
         // 窄窗口里 toast 伸到左上那一列（区域名、按键提示）下面：排到那一列下面
         const tw = toasts.offsetWidth;
-        if (zr && fW() / 2 - tw / 2 < zr.right + ML_GAP) y = Math.max(y, zr.bottom + ML_GAP);
+        // 矮窗口的状态栏排在这一列最下面，比按键提示窄：toast 碰不到它时只排到按键提示下面
+        const sr = stRow && zb.contains(stRow) && stRow.offsetHeight ? box(stRow) : null;
+        const tl = fW() / 2 - tw / 2 - ML_GAP;
+        if (zr && tl < zr.right) y = Math.max(y, (sr && tl >= sr.r ? sr.t - 7 : zr.bottom) + ML_GAP);
         if (y > 92) mlSet(toasts, 'top', Math.round(y) + 'px');
         else mlSet(toasts, 'top', '');
         y = Math.max(y, 92);
@@ -9991,8 +10042,8 @@
       let by = 0;
       let fl = fH() - 8;
       const con = document.getElementById('console');
-      const pp = document.getElementById('pp-remind');
-      for (const e of [con && con.querySelector('#bar'), pp && pp.classList.contains('on') ? pp : null]) if (e && e.getClientRects().length) fl = Math.min(fl, mlFrame(e).top - ML_GAP);
+      const pp = document.getElementById('pp-remind'), st = con && con.contains(stRow) ? stRow : null; // 状态栏在技能栏上面时（矮窗口在左上）
+      for (const e of [con && con.querySelector('#bar'), st && st.classList.contains('on') ? st : null, pp && pp.classList.contains('on') ? pp : null]) if (e && e.getClientRects().length) fl = Math.min(fl, mlFrame(e).top - ML_GAP);
       const torso = mlTorso();
       const bigOn = !!big && big.classList.contains('on');
       const stOn = !!bigS && bigS.classList.contains('on');
@@ -10088,9 +10139,9 @@
     watch(encHud.name, { childList: true, characterData: true, subtree: true });
     watch(hud.boss && hud.boss.box, cls);
     watch(document.getElementById('combo'), cls);
-    // 区域名那一列：区名、副标题、渊印小签换了字；异兆增益（每秒改倒计时的字）只看出现 / 收起
+    // 区域名那一列：区名、副标题、渊印小签换了字；状态栏（字一直在变）只看整行出现 / 收起
     for (const id of ['zone-name', 'zone-sub', 'seal-chips']) watch(document.getElementById(id), { childList: true, subtree: true, characterData: true });
-    watch(encHud.buff, cls);
+    watch(document.getElementById('status-row'), cls);
     // 主线追踪条（左手时道在它下面）：收成一行 / 展开 / 完成、换了一步
     const qe = document.getElementById('quest');
     watch(qe, cls);
@@ -10554,7 +10605,7 @@
     },
     {
       id: 'portal', calm: true, max: 40,
-      html: G.T('首领倒下了。捡完战利品走进<b>传送门</b>，在地图上选下一个区域'),
+      html: G.T('首领倒下了。捡完战利品，在<b>传送门</b>前按 <kbd>F</kbd>，在地图上选下一个区域'),
       when: () => !!G.state.portal,
       done: (b) => (ui.isOpen && ui.tab === 'map') || G.state.zone !== b.zone,
     },
@@ -10803,6 +10854,7 @@
 
     initHud();
     initEncHud();
+    G.status.init($('bar'), $('zone-box')); // 状态栏（js/status.js）：桌面在技能栏上面，触屏在区域名下面
     initPinHud();
     initQuestHud();
     initNarr();
@@ -10938,7 +10990,7 @@
       ui.mouseX = p.x;
       ui.mouseY = p.y;
       const t = e.target;
-      ui.overCanvas = !t || t === document.body || t === document.documentElement || t.tagName === 'CANVAS';
+      ui.overCanvas = !t || retOnCanvas(t);
       wui.ret.style.transform = 'translate(' + p.x + 'px,' + p.y + 'px)'; // 准星直接跟鼠标，不等下一帧
       const now = performance.now();
       if (now - rx.moveAt > RET_IDLE && wui.retState !== 'off') retPing(now); // 停了一阵再动：提示一下准星在哪

@@ -2455,6 +2455,62 @@
       return p.Z();
     }, col, { hi: 0.45, lo: 0.4, bevel: 1.6, lw: UI_LW });
   }
+  // 状态栏（js/status.js）里没有现成技能图标的几种：祈坛的四种增益、余火、借势、减速、灼烧。用到时才画，不进 keys()
+  const ST_DRAW = {
+    // 疾风：三道卷起来的风
+    gale(g) {
+      const c = '#9fe7ff';
+      tube(g, (p) => p.M(-25, -7).L(7, -7).C(19, -7, 19, -23, 7, -23).Q(0, -23, 1, -16), c, 5);
+      tube(g, (p) => p.M(-25, 4).L(15, 4).C(28, 4, 28, 20, 15, 20).Q(8, 20, 9, 13), lite(c, 0.25), 5);
+      tube(g, (p) => p.M(-19, 15).L(-5, 15).C(4, 15, 4, 25, -5, 25), dark(c, 0.15), 4.4);
+    },
+    // 坚壁：一面厚盾
+    ward(g) {
+      const c = '#e0a850';
+      solid(g, (p) => p.M(0, -26).Q(12, -19, 23, -19).L(22, 0).Q(19, 17, 0, 27).Q(-19, 17, -22, 0).L(-23, -19).Q(-12, -19, 0, -26).Z(), c, { hi: 0.4, lo: 0.5, bevel: 2, lw: UI_LW });
+      solid(g, (p) => p.M(0, -16).Q(7, -12, 14, -11).L(13, 0).Q(11, 10, 0, 17).Q(-11, 10, -13, 0).L(-14, -11).Q(-7, -12, 0, -16).Z(), dark(c, 0.45), { hi: 0.25, lo: 0.4, bevel: 1.4, lw: 2 });
+      glow(g, (p) => p.M(0, -9).L(0, 10).M(-8, -1).L(8, -1), '#ffd28a', { stroke: 3.4, blur: 5, core: '#fff1d0' });
+    },
+    // 丰饶：一摞金币
+    bounty(g) {
+      const c = '#f0c040';
+      for (const [x, y] of [[-9, 18], [-9, 10], [-9, 2], [12, 18], [12, 10]]) solid(g, (p) => p.E(x, y, 13, 6.4), c, { hi: 0.4, lo: 0.5, bevel: 1.2, lw: 2.4 });
+      solid(g, (p) => p.E(6, -14, 11, 11), lite(c, 0.15), { hi: 0.5, lo: 0.4, bevel: 1.8, lw: UI_LW });
+      solid(g, (p) => p.M(6, -20).L(11, -14).L(6, -8).L(1, -14).Z(), dark(c, 0.4), { hi: 0.2, lo: 0.3, bevel: 0.8, lw: 1.4 });
+    },
+    // 渊涌：一滴渊水，外面一圈转回来的箭头（冷却、消耗都少）
+    surge(g) {
+      const c = '#c48aff';
+      arcArrow(g, 0, 1, 23, -Math.PI * 0.2, Math.PI * 1.32, 3, 6.5, c, 11);
+      solid(g, (p) => p.M(0, -13).C(5, -4, 11, 2, 11, 8).C(11, 15, 6, 19, 0, 19).C(-6, 19, -11, 15, -11, 8).C(-11, 2, -5, -4, 0, -13).Z(), '#8f5ae0', { hi: 0.5, lo: 0.45, bevel: 1.8, lw: 2.6 });
+      glow(g, (p) => p.E(-3.6, 8, 2), '#e6d0ff', { blur: 3, core: '#ffffff' });
+    },
+    // 余火：一块裂开发亮的炭，上面一小朵火
+    ash(g) {
+      solid(g, (p) => p.M(-24, 12).L(-15, 0).L(2, -3).L(18, 2).L(25, 14).L(14, 25).L(-14, 25).Z(), '#5a3c30', { hi: 0.35, lo: 0.5, bevel: 1.8, lw: UI_LW });
+      glow(g, (p) => p.M(-16, 12).L(-6, 9).L(-2, 18).L(8, 12).L(17, 16), '#ff7a2c', { stroke: 3.4, blur: 6, core: '#ffd08a' });
+      solid(g, (p) => p.M(0, -27).C(9, -18, 12, -12, 8, -5).Q(4, 1, -2, 0).Q(-10, -2, -9, -10).Q(-7, -15, -3, -17).Q(0, -21, 0, -27).Z(), '#ff8a3c', { hi: 0.5, lo: 0.3, bevel: 1.4, lw: 2.6 });
+    },
+    // 借势：准星套着一点亮光（下一击必暴）
+    lean(g) {
+      const c = '#9fdcb0';
+      tube(g, (p) => p.E(0, 0, 16), c, 4.6);
+      for (const [x, y] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) tube(g, (p) => p.M(x * 12, y * 12).L(x * 26, y * 26), lite(c, 0.2), 4.6);
+      glow(g, (p) => p.M(0, -8).L(2.4, -2.4).L(8, 0).L(2.4, 2.4).L(0, 8).L(-2.4, 2.4).L(-8, 0).L(-2.4, -2.4).Z(), '#ffe9a0', { blur: 6, core: '#fffbe8' });
+    },
+    // 减速：陷在泥里的靴子
+    slow(g) {
+      solid(g, (p) => p.M(-13, -26).L(5, -26).L(5, -3).Q(8, 4, 19, 6).Q(24, 8, 23, 16).L(-13, 16).Z(), '#a8744a', { hi: 0.35, lo: 0.5, bevel: 2, lw: UI_LW });
+      solid(g, (p) => p.M(-15, -27).L(7, -27).L(7, -19).L(-15, -19).Z(), '#c99a68', { hi: 0.4, lo: 0.4, bevel: 1.2, lw: 2.4 });
+      solid(g, (p) => p.M(-28, 14).Q(-18, 8, -8, 13).Q(2, 18, 12, 12).Q(22, 8, 28, 14).L(26, 25).L(-26, 25).Z(), '#6a4d6e', { hi: 0.35, lo: 0.5, bevel: 1.6, lw: UI_LW });
+    },
+    // 灼烧：地缝里窜出来的火
+    burn(g) {
+      solid(g, (p) => p.M(1, -28).C(13, -17, 20, -6, 15, 6).Q(11, 16, 0, 16).Q(-14, 15, -15, 3).Q(-15, -6, -8, -12).Q(-7, -5, -3, -4).Q(-5, -17, 1, -28).Z(), '#f0562c', { hi: 0.4, lo: 0.4, bevel: 2, lw: UI_LW });
+      solid(g, (p) => p.M(1, -10).C(8, -3, 9, 4, 6, 9).Q(3, 13, -1, 12).Q(-8, 11, -7, 3).Q(-4, -2, 1, -10).Z(), '#ffc24a', { hi: 0.5, lo: 0.2, bevel: 1.2, lw: 1.2 });
+      solid(g, (p) => p.M(-27, 17).L(-12, 14).L(-3, 19).L(8, 14).L(27, 18).L(22, 26).L(-22, 26).Z(), '#4a342c', { hi: 0.3, lo: 0.5, bevel: 1.4, lw: UI_LW });
+    },
+  };
   const UI_DRAW = {
     // 翻滚：一道从左下跃起、落到右下的彗尾弧，尾后三道速度线
     roll(g) {
@@ -2566,6 +2622,7 @@
     if (k[0] === 'blank') return render((g) => { g.scale(1.08, 1.08); drawBlank(g); });
     if (k[0] === 'basicnone') return render((g) => drawBasicBlank(g));
     if (k[0] === 'ui') return UI_DRAW[k[1]] ? render((g) => { g.scale(1.1, 1.1); UI_DRAW[k[1]](g); }) : null;
+    if (k[0] === 'st') return ST_DRAW[k[1]] ? render((g) => ST_DRAW[k[1]](g)) : null;
     if (k[0] === 'ail') {
       const a = AIL[k[1]];
       return a ? render((g) => drawGlyph(g, a[0], a[1], rot(0, 2.5, 0, 0), 1.9)) : null;
@@ -2580,6 +2637,7 @@
 
   // 保证 .ico-<key> 这条规则存在，返回类名
   function cls(key) {
+    if (PXI && PXI.on) return PXI.cls(key);
     if (!ruled[key]) {
       ruled[key] = true;
       if (!sheet) {
@@ -2642,9 +2700,10 @@
   // 攒到第一次打开背包时会卡一下。启动后趁空闲分批画完：每一批只占几毫秒，不抢游戏的帧。
   let warming = false;
   function warm() {
+    if (PXI && PXI.on) return PXI.warm(); // 像素风界面：图标都在一张图里，没有要画的
     if (warming) return;
     warming = true;
-    const list = keys();
+    const list = PXI ? keys().concat(PXI.late()) : keys();
     let i = 0;
     const idle = window.requestIdleCallback
       ? (fn) => window.requestIdleCallback(fn, { timeout: 80 })
@@ -2662,13 +2721,146 @@
     idle(slice);
   }
 
+  // ---------- 像素风界面的图标（ui-px-icons） ----------
+  // 设置「像素画面」开着（html.ui-px）时，图标换成事先生成好的像素图：assets/ui/icons-px.png，一张图里八种格数（16–32 格），
+  // 键的顺序和位置在 js/assets/ui-icons.js（tools/ui-px/icons.mjs 生成；改了这个文件里的图标要重跑，npm test 会查）。
+  // 显示：.ico 自己当尺寸容器，::before 按格子大小挑一种格数（下面 rules() 里的 @container），每个图标像素正好是整数个屏幕像素，不缩放。
+  // 图集里没有的键照旧用上面的画法。关着时下面一条规则都不生效，和没有这一段时一样。
+  const PXI = (() => {
+    const A = window.CA_UI_ICONS, de = document.documentElement;
+    if (!A || !(window.CSS && CSS.supports && CSS.supports('container-type: size'))) return null; // 老浏览器没有尺寸容器：用原来的图标
+    const at = {};
+    A.keys.split(' ').forEach((k, i) => (at[k] = i + 1));
+    const NS = Object.keys(A.at).map(Number).sort((a, b) => a - b), want = new Set(), extra = new Map(); // want：像素风下要过的键（关掉时要把原来的图标补画出来）；extra：图集里没有、照旧画的键 → 规则
+    let st = null, img = null, okImg = false, sig = '', leave = 0;
+    // 格子 D 个屏幕像素见方：图标像素先取界面像素那么大（P 个屏幕像素），格子太小、放不下 16 格时再小一号；格数取放得下的最大一种
+    const pick = (D, P) => {
+      let q = Math.max(P, Math.floor(D / NS[NS.length - 1]));
+      while (q > 1 && Math.floor(D / q) < NS[0]) q--;
+      return [NS.filter((n) => n <= D / q).pop() || NS[0], q];
+    };
+    // 宽 D（可以带小数）的格子用哪一档：一格图标放大到 2 个屏幕像素以上时，允许整张图比格子多出不到 1 px（每边半个像素，看不出来），
+    // 不然 1440p 的背包格 65.5 px 差半个像素放不下 22 格，掉到 20 格，图标小一圈
+    const fit = (D, P) => {
+      const f = pick(Math.floor(D + 1), P);
+      return f[1] > 1 ? f : pick(Math.floor(D + 0.25), P);
+    };
+    // 一半宽是多少 cqw：本来就是 50；界面缩放（body 的 zoom）下 WebKit 把容器单位多乘了一遍缩放，量出来除掉。
+    // 量布局尺寸（offsetWidth），不量屏幕上的框：转屏时 body 带着 rotate(90deg)，getBoundingClientRect 量到的是转过去的框，
+    // 1 px 高的子块宽成了 1，一半算成 5000 cqw，图标被挤出去上千像素（分片跑 844×340 撞到的，f61e2d2）。1000 px 的块：取整误差不到千分之一
+    function half() {
+      const a = document.createElement('div');
+      a.style.cssText = 'position:absolute;left:0;top:0;width:1000px;height:10px;visibility:hidden;container-type:size';
+      a.innerHTML = '<div style="width:50cqw;height:1px"></div>';
+      document.body.appendChild(a);
+      const w = a.offsetWidth, c = a.firstChild.offsetWidth;
+      a.remove();
+      return w > 0 && c > 0 ? +((25 * w) / c).toFixed(3) : 50;
+    }
+    function rules() {
+      const u = G.uipx ? G.uipx.st : { P: 1, kd: 1 }, hf = half(), s = u.P + '|' + u.kd + '|' + hf;
+      if (st && s === sig) return;
+      sig = s;
+      const px = (v) => +(v / u.kd).toFixed(5) + 'px';
+      // 用 float 摆、不用定位：和原来的背景图一样画在文字底下，也不用管 .ico 自己是不是定位元素（float 的外边距不会和外面合并）
+      const face = ([n, q]) => {
+        const o = A.at[n], S = n * q, H = px(S / 2);
+        return '{width:' + px(S) + ';height:' + px(S) + ';margin:calc(' + hf + 'cqh - ' + H + ') 0 0 calc(' + hf + 'cqw - ' + H + ');background-size:' + px(A.w * q) + ' ' + px(A.h * q) +
+          ';background-position:calc(' + px(-o[0] * q) + ' - var(--ix)*' + px(S) + ') calc(' + px(-o[1] * q) + ' - var(--iy)*' + px(S) + ')}';
+      };
+      let css = '.ico{--ix:0;--iy:0;container:pxi/size}' +
+        '.ico::before{content:"";float:left;background:url(' + A.src + ') no-repeat;image-rendering:pixelated}.ico::before' + face([NS[0], 1]);
+      let last = '';
+      for (let D = NS[0]; D <= 640; D++) {
+        const f = pick(D, u.P), k = f.join();
+        if (k === last) continue;
+        last = k;
+        const m = px(D - (f[1] > 1 ? 1 : 0.25)); // 和 fit 一致；界面缩放下格子常差零点几个像素，放宽一点
+        css += '@container pxi (min-width:' + m + ') and (min-height:' + m + '){.ico::before' + face(f) + '}';
+      }
+      for (const k in at) css += '.ico-' + k + '{--ix:' + (at[k] % A.cols) + ';--iy:' + Math.floor(at[k] / A.cols) + '}';
+      css += [...extra.values()].join('');
+      if (!st) {
+        st = document.createElement('style');
+        st.id = 'icon-rules-px';
+        document.head.appendChild(st);
+      }
+      st.textContent = css;
+    }
+    function load() {
+      if (img) return;
+      img = new Image();
+      img.onload = () => (okImg = true);
+      img.onerror = () => { API.dead = true; swap(false); warm(); }; // 图没取到：用原来的图标
+      img.src = A.src;
+    }
+    function swap(on) {
+      API.on = on;
+      if (sheet) sheet.disabled = on;
+      if (on) rules();
+      if (st) st.disabled = !on;
+    }
+    // 关掉「像素画面」：页面上正用着的图标，原来的样子多半还没画过。先趁空闲一个一个画好（这期间照旧显示像素图标），再一次换过去，然后接着预热剩下的
+    function off() {
+      const id = ++leave;
+      const miss = () => {
+        const s = new Set();
+        for (const e of document.querySelectorAll('.ico')) for (const c of e.classList) if (c.startsWith('ico-') && at[c.slice(4)] && !(c.slice(4) in cache)) s.add(c.slice(4));
+        return s;
+      };
+      const step = () => {
+        if (id !== leave) return;
+        const t0 = performance.now();
+        for (const k of miss()) {
+          url(k);
+          if (performance.now() - t0 > 6) return void setTimeout(step, 0);
+        }
+        swap(false);
+        for (const e of document.querySelectorAll('.ico')) for (const c of e.classList) if (c.startsWith('ico-')) cls(c.slice(4)); // 画好了，这里登记成规则
+        warming = false;
+        warm();
+      };
+      setTimeout(step, 0);
+    }
+    const API = {
+      on: false,
+      dead: false,
+      at,
+      pick,
+      fit,
+      cls(key) {
+        if (!at[key] && !extra.has(key)) { // 图集里没有：照旧画，规则写在像素这张表里
+          const u = url(key), r = u ? '.ico-' + key + '{background-image:url(' + u + ') !important}' : '';
+          extra.set(key, r);
+          if (r) st.sheet.insertRule(r, st.sheet.cssRules.length);
+        }
+        want.add(key);
+        return 'ico-' + key;
+      },
+      warm: load,
+      ready: () => okImg,
+      late: () => [...want],
+    };
+    const sync = () => {
+      const on = de.classList.contains('ui-px') && !API.dead;
+      if (on) {
+        leave++;
+        swap(true);
+        load();
+      } else if (API.on) off();
+    };
+    if (de.classList.contains('ui-px')) swap(true);
+    window.addEventListener('uipx', sync);
+    return API;
+  })();
+
   G.icons = {
     url,
     cls,
     html,
     keys,
     warm,
-    ready: () => keys().every((k) => k in cache), // 是否全部画好了（测试用）
+    ready: () => (PXI && PXI.on ? PXI.ready() : keys().every((k) => k in cache)), // 是否全部画好了（测试用）
     itemKey,
     item: (item, extra) => html(itemKey(item), extra),
     slot: (slot, extra) => html('it-' + slot + '-0-0', extra), // 空装备栏的占位剪影
@@ -2681,6 +2873,7 @@
     fragIcons: () => Object.keys(FRAG_DRAW).map((id) => 'fr-' + id), // 测试用
     ui: (id, extra) => html('ui-' + id, extra), // 触屏按钮图标：用到时才画，不进 keys()（不加重图标预热）
     uiIcons: () => Object.keys(UI_DRAW), // 测试用
+    stIcons: () => Object.keys(ST_DRAW), // 状态图标（buff 条），像素图集要逐个收进去
     basicBlank: (extra) => html('basicnone', extra), // 武器普攻卡没拿远程武器时的空白图标
     wsk: (type, extra) => html('wsk-' + type, extra), // 按武器类型的武器技图标（技能数据还没有时的退路）
     weaponType, // 武器基底下标 → 'blade' | 'staff' | 'wand' | 'daggers' | 'hammer' | 'bow' | 'katana' | 'banner'
@@ -2691,5 +2884,6 @@
     rqWarm, // 此刻在预热列表里的渊契
     warmRelic,
     ally: ALLY,
+    px: PXI, // 像素风界面的图集（null：浏览器不支持）
   };
 })();

@@ -2189,7 +2189,7 @@
   // 锁链 yuanfu：同一时刻处于渊缚的敌人连成一串（最多 max 个），其中一个受到你的伤害，其余每个分到 share
   // 渣火 rongzhang：你和召唤物每一击的物理伤害 × conv 也灌进火焰异常值（并计入爆燃的平均每击）；伤害类型不变；爆燃的击退 × kb
   // 冰梭 shuangxiao：冻结中的敌人死亡时（死亡异常那一代），射出 n 枚冰梭打 r 米内最近的 n 个不同的敌人，每枚 = 死者最大生命 × k 的冰霜伤害
-  //   （会累积冰霜异常值；代数和死亡异常同一套，最多 BUILDUP.deathGen 代）；打首领每枚最多首领最大生命 × bossCap
+  //   （会累积冰霜异常值；代数和死亡异常同一套，最多 BUILDUP.deathGen 代）
   // 传雷 silei：感电放电弧时多 extra 道，没感电的敌人排在前面，每道再给目标灌满条 fill 的闪电异常值
   // 轮转 yuanlun：这一轮（上次吃满层以来）头一次用的技能攒 1 层（最多 max；同一个再用不攒，两个技能来回换攒不满）；满层后下一个技能（不是普攻、召唤、装填）伤害 × (1 + more)，
   //   持续施放的技能在 hold 秒内都算；然后清零
@@ -2211,7 +2211,7 @@
     zhaohun: { delay: 0.15, r: 1.6, mult: 1.5, multBig: 1.0, rollCd: 0.15 },
     yuanfu: { max: 6, share: 0.2 },
     rongzhang: { conv: 0.5, kb: 0.5, icd: 1.5 },
-    shuangxiao: { n: 3, r: 8, k: 0.2, bossCap: 0.05 },
+    shuangxiao: { n: 3, r: 8, k: 0.2 },
     silei: { extra: 1, fill: 0.3 },
     yuanlun: { max: 3, more: 0.7, hold: 1.5 },
     chenxing: { k: 0.7, min: 1.5, gap: 0.5, procK: 0.35 },
@@ -2255,7 +2255,7 @@
     R.rongzhang.mechDesc = G.TF('物理伤害也累积火焰异常值（按 {conv}），能打出爆燃。', { conv: pc(rz.conv) });
     R.rongzhang.mechAlt = G.TF('你和召唤物都算。伤害类型不变，物理照样吃物理加成；爆燃的伤害按灌进去的量算，戴着时爆燃炸开的力道减半（熔渣黏住）；同一个敌人爆燃后 {icd} 秒内不再灌。戴着异变时灌进混相条。', { icd: rz.icd });
     R.shuangxiao.mechDesc = G.TF('冻住的敌人死时碎成 {n} 枚冰梭，各打死者生命的 {k}。', { n: sx.n, k: pc(sx.k) });
-    R.shuangxiao.mechAlt = G.TF('冰梭射向 {r} 米内最近的 {n} 个敌人（一个一枚），是冰霜伤害，会累积冰霜异常值，能再冻住别的敌人；连锁最多 {gen} 代。不暴击、不触发命中效果。打首领每枚最多它最大生命的 {cap}。首领不会被冻结。', { r: sx.r, n: sx.n, gen: G.BUILDUP.deathGen, cap: pc(sx.bossCap) });
+    R.shuangxiao.mechAlt = G.TF('冰梭射向 {r} 米内最近的 {n} 个敌人（一个一枚），是冰霜伤害，会累积冰霜异常值，能再冻住别的敌人；连锁最多 {gen} 代。不暴击、不触发命中效果。首领不会被冻结。', { r: sx.r, n: sx.n, gen: G.BUILDUP.deathGen });
     R.silei.mechDesc = G.TF('感电的电弧多 {extra} 道，先找没感电的，每道灌 {fill} 闪电异常值。', { extra: sl.extra, fill: pc(sl.fill) });
     R.silei.mechAlt = G.TF('电弧伤害不变（这一击的 {bolt}）。正在感电的敌人不再累积。', { bolt: pc(G.BUILDUP.bolt) });
     R.yuanlun.mechDesc = G.TF('轮着用 {max} 种技能攒满层，下一个技能伤害 +{more}。', { max: yl.max, more: pc(yl.more) });
@@ -2960,11 +2960,25 @@
   // gloom：二阶段的变暗（雾起止、暖光半径，走 W.setGloom）；tide：暗潮（每 iv 秒、预警 warn、伤害 k 倍、火盆 safe 米内安全）；
   // relight：站在熄灭的火盆 r 米内 t 秒点燃；snuffIv：首领每隔几秒去掐灭一个（至少留 1 个亮着）；
   // thralls：召「烛奴」的生命阈值、每次几只、同场上限；burnIn / burnOut：三阶段外圈起火的范围，burnWarn 预警，灼烧同地形（G.TERRAIN.burn × dmgScale / burnTick 秒）
+  // ---------- 首领转阶段（boss-phase）----------
+  // 所有首领（spawnBoss 刷的；异兆「残影」不算，按小首领待）统一的防秒杀：生命打到 at 里的每一道门槛就停在门槛上，打穿的部分不算，
+  // 随后转阶段 t 秒：免疫伤害、不能被打出破绽，手上的招作废；身上的流血、异常值这些停住不走。每道门槛一场只有一次，重生满血时重来。
+  // 最后一道门槛同时是狂暴线；熄烛者的二 / 三阶段用同一组门槛（G.PIN.phase）。技能不再各自对首领封顶
+  // poise：门槛打断了破绽（处决落空）时，架势只补回这么多（转阶段里和之后 G.POISE.delay 秒内不回复），再破一次的机会来得更快
+  G.GATE = { at: [0.7, 0.35], t: 1.5, poise: 0.5 };
+  // 首领生命的总旋钮（enemies.js spawnBoss）：tier[轮回层级] 倍，层级超出数组按最后一格；kind 可单给某个首领一条（格式同 tier，代替而不是叠乘）。
+  // 熄烛者不吃 tier 这条（它有自己的生命），要调就写 kind.snuffer。现在全是 1 = 不改
+  G.BOSS_HP = { tier: [1], kind: {} };
+  G.bossHpK = (kind, tier) => {
+    const a = G.BOSS_HP.kind[kind] || (G.BOSSES[kind] && G.BOSSES[kind].pin ? null : G.BOSS_HP.tier);
+    return a ? a[Math.min(Math.max(0, tier | 0), a.length - 1)] : 1;
+  };
+
   G.PIN = {
     minTier: 2, levelAdd: 5,
     arena: { x: 0, z: -34, r: 17 }, bossR: 15,
     braziers: { r: 10.5, angs: [45, 135, 225, 315], wall: 0.9 },
-    phase: [0.7, 0.35], pause: [1.0, 0.85, 0.7],
+    phase: G.GATE.at, pause: [1.0, 0.85, 0.7],
     pats: [['brush', 'tears', 'wick'], ['brush', 'tears', 'wick'], ['spiral', 'crown', 'dbrush']],
     gloom: { near: 16, far: 34, lamp: 10, tag: 0 },
     tide: { iv: 9, warn: 1.6, k: 0.6, safe: 4 },
@@ -3356,13 +3370,13 @@
     guard: [
       { id: 'ash', lv: 1, name: '承灰', line: '挨打叠余火（最多 5 层），连招终结技每层 +10% 伤害', alt: '每次受到伤害叠 1 层，8 秒没挨打清空。终结技打出后清空。打中破绽中的敌人时，普攻也算终结技（破甲）。' },
       { id: 'pierce', lv: 4, name: '破甲', line: '终结技削架势 +40%；打破绽中的敌人，普攻也算终结技', alt: '算终结技的普攻也吃承灰的余火加成，打出后同样清空余火。' },
-      { id: 'ult', lv: 9, name: '焚心断', ult: true, line: '烬魄满时按 V：冲斩 6 米再回身砸地，约合 24 秒普攻的伤害', alt: '3 秒内打完，削掉架势上限的 60%，对首领一次最多打掉 12% 生命。目标正处于破绽时变成终式：伤害 ×1.25，打完直接处决，返还 30 点烬魄。余火越多，砸地的火圈越大（4 → 6 米）。' },
+      { id: 'ult', lv: 9, name: '焚心断', ult: true, line: '烬魄满时按 V：冲斩 6 米再回身砸地，约合 24 秒普攻的伤害', alt: '3 秒内打完，削掉架势上限的 60%。目标正处于破绽时变成终式：伤害 ×1.25，打完直接处决，返还 30 点烬魄。余火越多，砸地的火圈越大（4 → 6 米）。' },
     ],
     // hunter-kit：夜猎「猎印」（标记、背刺、翻滚换暴击），数值在 G.HUNT / G.ULT.hunt
     hunt: [
       { id: 'mark', lv: 1, name: '猎印', line: '先手一击给敌人留下猎印 6 秒：打它暴击率 +25%，它死了印跳给 6 米内最近的敌人', alt: '3 秒没被你打过的敌人，挨的第一下算先手。同一时间只有 1 个猎印（群猎：3 个）。印每跳一次，烬魄 +2。' },
       { id: 'lean', lv: 4, name: '借势', line: '翻滚后 1.2 秒内，下一击必定暴击', alt: '这一下打中的敌人都算暴击。' },
-      { id: 'ult', lv: 9, name: '千影猎杀', ult: true, line: '烬魄满时按 V：在 10 米内的敌人之间连闪 8 刀，刀刀暴击', alt: '最多 8 个目标，8 刀分给它们，每个都吃满一份；带猎印的多挨一刀。连闪时无敌。削掉架势上限的 60%，对首领一次最多打掉 12% 生命。有破绽中的目标时变成终式：伤害 ×1.25，打完直接处决，返还 30 点烬魄。10 米内没有敌人时放不出来。' },
+      { id: 'ult', lv: 9, name: '千影猎杀', ult: true, line: '烬魄满时按 V：在 10 米内的敌人之间连闪 8 刀，刀刀暴击', alt: '最多 8 个目标，8 刀分给它们，每个都吃满一份；带猎印的多挨一刀。连闪时无敌。削掉架势上限的 60%。有破绽中的目标时变成终式：伤害 ×1.25，打完直接处决，返还 30 点烬魄。10 米内没有敌人时放不出来。' },
       { id: 'far', lv: 15, name: '远近', line: '弓：打 8 米外的敌人伤害 +20%。双匕：从背后打伤害 +30%', alt: '影步连斩每一刀都闪到敌人背后。' },
       { id: 'harvest', lv: 24, name: '收割', line: '打死带猎印的敌人回 15 魔力；是精英时翻滚冷却立刻转好、专注 +20', alt: '首领也算精英。' },
       { id: 'pack', lv: 35, name: '群猎', line: '同时最多 3 个猎印' },
@@ -3393,7 +3407,7 @@
   // 烬魄量表与角色技（DESIGN §5.2）
   //   gain：造成伤害每秒最多 dmg（首领 boss）；打死 kill / 精英 elite；每损失 1% 最大生命 hurt（烬卫 ×hurtK）；处决 exec；职业动作 act
   //   carry：每次进区域最多带进去的量；lock：放完后这么多秒不加量表
-  //   sec：伤害 = 普攻秒伤 × sec；dur：打完用的时间；poise：削架势上限的比例；bossCap：对首领单次最多最大生命的比例
+  //   sec：伤害 = 普攻秒伤 × sec；dur：打完用的时间；poise：削架势上限的比例
   //   终式（目标在破绽中）：伤害照常吃破绽的 ×1.25（G.POISE.taken），打完直接处决；refund：终式返还；dash：冲斩距离；slam：砸地半径（按余火 0 → 满 插值）
   //   parts：伤害分成几段：冲斩、砸地、火圈余烧（每跳）× burnN 跳
   G.ULT = {
@@ -3402,18 +3416,19 @@
     //   打首领单独一条：每 1% 首领生命 dmgK × bossK（约每打掉 28% 满一次，和打得快慢无关），每秒最多 boss，不占普通的 dmg 份额
     gain: { dmg: 0.95, boss: 10, dmgK: 0.4, bossK: 9, kill: 0.55, elite: 5, hurt: 0.4, hurtK: 2, hurtCap: 0.6, exec: 10, act: 2 }, // hurtCap：挨打每秒最多加多少（烬卫 × hurtK），硬扛不能刷满
     guard: {
-      id: 'fenxin', name: '焚心断', color: '#e2705a', sec: 24, dur: 3, poise: 0.6, bossCap: 0.12, refund: 30,
+      id: 'fenxin', name: '焚心断', color: '#e2705a', sec: 24, dur: 3, poise: 0.6, refund: 30,
       dash: 6, width: 2.4, slam: [4, 6], parts: { dash: 0.35, slam: 0.45, burn: 0.05 }, burnN: 4,
       // 动作时间轴（秒）：冲斩出手 / 砸地落下 / 动作结束（之后火圈接着烧到 dur）
       t: { dash: 0.28, slam: 0.86, end: 1.2 },
     },
     // 千影猎杀（夜猎）：range 米内（量到敌人边缘、看得见）最多 hops 个目标，hops 刀轮流分给它们；每个目标在它分到的刀里吃满一份 sec 秒普攻，
     // 刀刀暴击（倍率按平常的暴击率折算，所以暴击伤害越高越痛）；带猎印的多挨一刀（markCut 份）。
-    // t：起手 lead 秒后第一闪，之后每 hop 秒一闪（闪到出刀 cut 秒），最后一刀后 end 秒收势
+    // t：起手 lead 秒后第一闪，之后每 hop 秒一闪（穿过目标 cut 秒，穿到身后那一刻出刀），最后一刀前多停 fin 秒，出刀后 end 秒收势。
+    // hunt-ult-fx：0.2 → 0.11 秒一刀，整套 1.9 → 1.2 秒；伤害、刀数、暴击都不变，只是打得更密
     hunt: {
-      id: 'qianying', name: '千影猎杀', color: '#7ed67a', sec: 17, dur: 2.2, poise: 0.6, bossCap: 0.12, refund: 30,
+      id: 'qianying', name: '千影猎杀', color: '#7ed67a', sec: 17, dur: 1.2, poise: 0.6, refund: 30,
       range: 10, hops: 8, markCut: 0.25, width: 1.2, pose: 'ult_pose_hunt',
-      t: { lead: 0.16, hop: 0.2, cut: 0.07, end: 0.3 },
+      t: { lead: 0.1, hop: 0.11, cut: 0.05, fin: 0.07, end: 0.22 },
     },
     // 枪械超载（炉匠）：不是一下打完的大招，是 dur 秒的强化状态（P.overload，见 game.js 的「枪械超载」一节）。放的那一刻热度直接满，期间不掉；
     //   普攻按手里的枪变强，照常走动、翻滚、放宝石技能。武器技 R 也变强，放出去超载就结束；一直不放 R，到点自己结束（热度还是满的，接着能放平常的 R）。

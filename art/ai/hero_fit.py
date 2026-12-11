@@ -293,8 +293,18 @@ def landmarks(W, WF, o):
             thumb = pz & (fz > fh + m_)
         fr = o.get('finger_frac', [0.45, 0.66, 0.84])
         seg = {}
+        sth = o.get('seg_thick')
         for k, f_ in enumerate(fr):
-            seg['k%d' % (k + 1)] = centre(t_wr + f_ * Lh, 0.006)
+            c_ = centre(t_wr + f_ * Lh, 0.006)
+            if sth:
+                # seg_thick：拇指和手掌隔着一道空、垂在四指旁边的手（hero-forge-01 的厚手套）：整个截面的中点被拇指拉到掌心外面；
+                # 只取从手背算起这么厚（单位化）的点，指节才落在四指里
+                sl = core & (np.abs(t_all - (t_wr + f_ * Lh)) < 0.006)
+                h_ = rel @ npalm
+                sl &= h_ < np.percentile(h_[sl], 2) + sth
+                p_ = _mid(W[sl])
+                c_ = p_ - ((p_ - ax0) @ d - (t_wr + f_ * Lh)) * d
+            seg['k%d' % (k + 1)] = c_
         if thumb.sum() >= 6:
             TP = W[thumb]
             tb = TP[np.argsort((TP - wr) @ d)][: max(3, len(TP) // 6)].mean(0)
@@ -334,8 +344,9 @@ def landmarks(W, WF, o):
             return np.array([0.5 * (xl + xh), yy, zf - r * o.get('leg_round', 1.0)])
 
         hy = o.get('hip_y', crotch + hip_up)
-        top = lcen(crotch - 0.03)
-        hip = np.array([top[0], hy, top[2]])
+        # hip_probe（单位化高度）：胯被围裙 / 裙摆整圈盖住的模型（hero-forge-01），裆下 0.03 的截面量到的是裙摆；改在裙摆下沿以下量
+        top = lcen(o.get('hip_probe', crotch - 0.03))
+        hip = np.array([sg * o['hip_x'] if 'hip_x' in o else top[0], hy, top[2]])  # hip_x：两腿叉开、胯又量不到时，胯离中线的距离直接给
         # 膝：截面取在护膝下面一点（护膝 / 后摆不拉偏 x、z），高度仍是膝
         ky = o.get('knee_frac', 0.55) * hy
         knee = lcen(ky - o.get('knee_probe', 0.035))

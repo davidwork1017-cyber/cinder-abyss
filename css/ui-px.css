@@ -1,0 +1,281 @@
+/* ui-px：像素风界面的手写部分。成片的平色 / 直角 / 硬投影在 ui-px-flat.css（tools/ui-px/flatten.mjs 从 style.css 生成），
+   边框和小件的贴图在 ui-px-art.css（tools/ui-px/gen.mjs 生成）。三个文件都只在 html.ui-px 下生效（「像素画面」开着），关着时界面和没有它们时一样。
+   --p 一个界面像素的长度（js/uipx.js 算，永远是整数个屏幕像素）；九宫格：slice N、宽 N × --p */
+html.ui-px { --p: 2px; --bw: 2px; --tp: 1px; --sh: 2px; }
+html.ui-px { --line-2: #5c3a24; --bronze: #a0703e; --faint: #968873; --dim: #a5967f; }
+html.ui-px .tn .halo { display: none; }
+html.ui-px #tree-svg .te, html.ui-px #tree-svg .shape, html.ui-px #tree-svg .inner, html.ui-px .tdeco circle { shape-rendering: crispEdges; filter: none; }
+html.ui-px .sec-title::after { background: var(--line-2); }
+html.ui-px #panel, html.ui-px #pause { background: rgba(7, 6, 10, 0.72); }
+
+/* ---------- 共用：九宫格边框 ---------- */
+html.ui-px body { image-rendering: pixelated; } /* 边框、底纹、抖动的贴图按整格放大；图标、插画另说（下一行），它们是平滑缩小的 */
+html.ui-px :where(img, canvas, .ico, .s-img, .t-ico, .ui-in) { image-rendering: auto; }
+html.ui-px :is(.uipx-orb, .uipx-tree, .uipx-arc, .uipx-wm) { image-rendering: pixelated; }
+html.ui-px #panel-win, html.ui-px .pause-card, html.ui-px .m-view {
+  background: var(--a-grain) 0 0 / calc(64 * var(--p)) calc(64 * var(--p)) #2a1a14; border: none; box-shadow: none;
+  border-image: var(--a-win) 12 fill / calc(12 * var(--p)) / calc(4 * var(--p)) stretch; border-style: solid; border-width: 0.01px; border-color: transparent;
+}
+html.ui-px #panel-win::before, html.ui-px #panel-win::after { display: none; }
+html.ui-px #panel-head { background: none; border-bottom: none; box-shadow: 0 var(--p) 0 #07060a, 0 calc(2 * var(--p)) 0 #5c3a24; }
+html.ui-px .brand i, html.ui-px .sec-title::before { width: calc(5 * var(--p)); height: calc(5 * var(--p)); transform: none; box-shadow: none; background: var(--a-gem) 0 0 / 100% 100% no-repeat; }
+html.ui-px #zone-sub i { width: calc(5 * var(--p)); height: calc(5 * var(--p)); margin: 0 6px; transform: none; background: var(--a-gemb) 0 0 / 100% 100% no-repeat; vertical-align: 0; }
+html.ui-px .tab { isolation: isolate; }
+html.ui-px .tab.on::before { background: #40281c; z-index: -1; }
+html.ui-px .tab::after { left: 0; right: 0; bottom: 0; height: calc(2 * var(--p)); background: #e8702a; border-top: var(--bw) solid #ffd37a; }
+
+/* 浮窗、卡片：颜色跟着稀有度 */
+html.ui-px .icard, html.ui-px .tcard, html.ui-px #confirm, html.ui-px #coach {
+  --fr: var(--a-card-n);
+  background: none; box-shadow: none; border: calc(3 * var(--p)) solid transparent;
+  border-image: var(--fr) 6 fill / calc(6 * var(--p)) / 0 stretch;
+}
+html.ui-px .icard.r0 { --fr: var(--a-card-r0); }
+html.ui-px .icard.r1 { --fr: var(--a-card-r1); }
+html.ui-px .icard.r2 { --fr: var(--a-card-r2); }
+html.ui-px .icard.r3 { --fr: var(--a-card-r3); }
+html.ui-px .icard.r4 { --fr: var(--a-card-r4); }
+html.ui-px #confirm { --fr: var(--a-card-red); }
+html.ui-px .ic-head { background: color-mix(in srgb, var(--rc) 14%, #2a1a14); border-bottom: var(--bw) solid color-mix(in srgb, var(--rc) 40%, #07060a); }
+html.ui-px .ic-sep { height: var(--p); background: #40281c; }
+html.ui-px .ic-vd, html.ui-px .ic-wsk, html.ui-px .tc-state, html.ui-px .side-coach { border-width: var(--bw); }
+
+/* 按钮、分段、开关、键帽 */
+html.ui-px .btn, html.ui-px .seg-b, html.ui-px .chk, html.ui-px .m-btn, html.ui-px .tree-zoom button, html.ui-px #pp-remind, html.ui-px .kh {
+  --fr: var(--a-btn);
+  background: none; box-shadow: none; border-color: transparent; border-image: var(--fr) 4 fill / calc(4 * var(--p)) / 0 stretch;
+}
+html.ui-px .btn:hover:not(:disabled), html.ui-px .chk:hover, html.ui-px .m-btn:hover, html.ui-px .kh:hover, html.ui-px .tree-zoom button:hover { --fr: var(--a-btn-hi); background: none; box-shadow: none; }
+html.ui-px .btn.primary, html.ui-px .m-btn.primary { --fr: var(--a-btn-pri); background: none; }
+html.ui-px #pp-remind { --fr: var(--a-btn-hi); animation: none; }
+html.ui-px .btn.primary:hover:not(:disabled), html.ui-px .m-btn.primary:hover, html.ui-px #pp-remind:hover { --fr: var(--a-btn-prihi); background: none; }
+html.ui-px .btn.danger { --fr: var(--a-btn-red); background: none; }
+html.ui-px .btn.ghost, html.ui-px .chk, html.ui-px .kh, html.ui-px .tree-zoom button { --fr: var(--a-btn-gh); }
+html.ui-px .tree-zoom button.on { --fr: var(--a-seg-on); background: none; }
+html.ui-px .seg-b { --fr: var(--a-seg); margin-left: calc(-1 * var(--p)); }
+html.ui-px .seg-b:first-child { margin-left: 0; }
+html.ui-px .seg-b.on { --fr: var(--a-seg-on); background: none; }
+html.ui-px .chk i { width: calc(6 * var(--p)); height: calc(6 * var(--p)); border: var(--bw) solid #7c5232; background: #07060a; }
+html.ui-px .chk.on i { background: #14203a; border-color: #a8d0f0; box-shadow: none; }
+html.ui-px .chk.on:disabled i::after { opacity: 0.55; }
+html.ui-px .chk.on i::after { left: calc(-1 * var(--p)); top: calc(-1.5 * var(--p)); width: calc(7 * var(--p)); height: calc(6 * var(--p)); border: none; transform: none; image-rendering: pixelated; background: var(--a-check) 0 0 / 100% 100% no-repeat; }
+html.ui-px kbd, html.ui-px .s-key {
+  background: none; border: calc(1.5 * var(--p)) solid transparent; border-width: var(--p) calc(1.5 * var(--p)) calc(2 * var(--p));
+  border-image: var(--a-key) 3 fill / calc(3 * var(--p)) / 0 stretch; padding: 0 3px; color: #ffd37a;
+}
+html.ui-px .s-key { line-height: 14px; }
+html.ui-px .btn kbd { margin: -2px 0 -2px 6px; padding: 0 4px; border: none; border-image: none; background: #07060a; line-height: 14px; min-width: 0; height: 14px; vertical-align: 0; } /* 按钮里的键帽：不再套一层边框 */
+html.ui-px .switch { background: none; border: none; border-image: var(--a-well) 3 fill / calc(3 * var(--p)) / 0 stretch; border-style: solid; border-width: 0.01px; transition: none; }
+html.ui-px .switch i { left: calc(2 * var(--p)); top: calc(2 * var(--p)); width: 18px; height: calc(100% - 4 * var(--p)); background: #655c69; box-shadow: inset calc(-1 * var(--p)) calc(-1 * var(--p)) 0 #3a3340, inset var(--p) var(--p) 0 #82797f; transition: none; }
+html.ui-px .switch.on { background: none; }
+html.ui-px .switch.on i { transform: none; left: auto; right: calc(2 * var(--p)); background: #e8702a; box-shadow: inset calc(-1 * var(--p)) calc(-1 * var(--p)) 0 #8c2a16, inset var(--p) var(--p) 0 #ffd37a; }
+
+/* 格子：底色照旧，边换成凹进去的像素边 */
+html.ui-px .s-icon, html.ui-px .cell, html.ui-px .eq, html.ui-px .ibox, html.ui-px .bs-icon, html.ui-px .d-icon, html.ui-px .cur, html.ui-px .barslot, html.ui-px .wbarslot {
+  --fr: var(--a-cell-n);
+  border: calc(2 * var(--p)) solid transparent; box-shadow: none; border-radius: 0; background-clip: padding-box; background-origin: border-box;
+  border-image: var(--fr) 3 / calc(3 * var(--p)) / 0 stretch;
+}
+html.ui-px .cell.empty, html.ui-px .eq.empty, html.ui-px .cur, html.ui-px .barslot, html.ui-px .wbarslot { border-image: var(--a-well) 3 / calc(3 * var(--p)) / 0 stretch; background-color: rgba(7, 6, 10, 0.5); }
+html.ui-px .cell.r0:not(.empty), html.ui-px .eq.r0:not(.empty) { --fr: var(--a-cell-r0); background-color: #2a1a14; }
+html.ui-px .cell.r1, html.ui-px .eq.r1, html.ui-px .ibox.r1 { --fr: var(--a-cell-r1); background-color: #14203a; }
+html.ui-px .cell.r2, html.ui-px .eq.r2, html.ui-px .ibox.r2 { --fr: var(--a-cell-r2); background-color: #2a1a14; }
+html.ui-px .cell.r3, html.ui-px .eq.r3, html.ui-px .ibox.r3 { --fr: var(--a-cell-r3); background-color: #2a1a14; }
+html.ui-px .cell.r4, html.ui-px .eq.r4, html.ui-px .ibox.r4 { --fr: var(--a-cell-r4); background-color: #163428; }
+html.ui-px .cell.r3, html.ui-px .eq.r3, html.ui-px .cell.r4, html.ui-px .eq.r4, html.ui-px .ibox.r3, html.ui-px .ibox.r4 { box-shadow: none; }
+html.ui-px .cell.sel, html.ui-px .eq.sel { box-shadow: 0 0 0 var(--bw) #ffd37a; }
+html.ui-px .c-aff i { width: var(--p); height: var(--p); border-radius: 0; opacity: 1; }
+html.ui-px .c-new { width: calc(3 * var(--p)); height: calc(3 * var(--p)); animation: none; box-shadow: 0 0 0 var(--bw) #07060a; background: #ffd37a; }
+html.ui-px .s-icon { background: color-mix(in srgb, var(--c) 30%, #2a1a14); }
+html.ui-px .s-icon > .s-img { inset: 0; background-position: center; }
+html.ui-px .wslot .s-icon { --fr: var(--a-cell-r2); }
+html.ui-px .slot.casting .s-icon { box-shadow: 0 0 0 var(--bw) #ffd37a; }
+html.ui-px .d-icon { background: #2a1a14; }
+
+/* 技能栏、经验条、首领条、药剂 */
+html.ui-px #bar { background: none; box-shadow: none; border: none; border-image: var(--a-bar) 5 fill / calc(5 * var(--p)) / 0 stretch; border-style: solid; border-width: 0.01px; padding: 12px 16px 10px; }
+/* 状态栏的格子：底色、边跟着每个状态自己的颜色走，flatten.mjs 换不了，写在这里。边框粗一格、直角、平色、硬描边的字 */
+html.ui-px .st-i, html.ui-px .st-s { border-width: var(--bw); border-radius: 0; border-color: color-mix(in srgb, var(--c) 55%, #2a1a14); }
+html.ui-px .st-s { border-top: 0; background: #07060a; }
+html.ui-px .st-i { background: color-mix(in srgb, var(--c) 30%, #2a1a14); }
+html.ui-px .st-f { background: color-mix(in srgb, var(--c) 46%, #2a1a14); }
+html.ui-px .st-t { line-height: calc(15px - var(--bw)); text-shadow: var(--tp) 0 0 #07060a, calc(-1 * var(--tp)) 0 0 #07060a, 0 var(--tp) 0 #07060a, 0 calc(-1 * var(--tp)) 0 #07060a; }
+html.ui-px .st-n { border-width: var(--tp); border-radius: 0; background: #07060a; }
+html.ui-px .st.debuff .st-i { background: #5a1a12; box-shadow: none; }
+html.ui-px .st.debuff .st-i, html.ui-px .st.debuff .st-s { border-color: #e0404a; }
+html.ui-px .st.debuff .st-f { background: #8c2a16; }
+html.ui-px .bar-sep { width: calc(2 * var(--p)); background: linear-gradient(90deg, #07060a 50%, #5c3a24 50%); }
+html.ui-px .xp-track, html.ui-px .boss-bar { box-shadow: none; border: var(--bw) solid #07060a; outline: var(--bw) solid #7c5232; background: #07060a; }
+html.ui-px .xp-track { height: calc(5 * var(--p)); }
+html.ui-px #xp-fill { background: linear-gradient(180deg, #ffd37a 34%, #a0703e 34%); }
+html.ui-px .boss-bar { height: calc(10 * var(--p)); }
+html.ui-px #boss-fill { background: linear-gradient(180deg, #e0404a 25%, #a82230 25% 75%, #6e1420 75%); }
+html.ui-px #boss-box.enraged #boss-fill { background: linear-gradient(180deg, #e8702a 25%, #c4441c 25% 75%, #8c2a16 75%); }
+html.ui-px #boss-box.ward #boss-fill { background: linear-gradient(180deg, #cfc6bb 25%, #82797f 25% 75%, #4e4654 75%); } /* 转阶段免疫：钢灰三档 */
+html.ui-px .slot.chg.stk .s-combo i, html.ui-px .slot.chg.stk .s-combo i.fin { border: none; background: #4e4654; box-shadow: 0 0 0 var(--tp) #07060a; } /* 影步连斩的层数：格子窄，不画框，亮的填实 */
+html.ui-px .slot.chg.stk .s-combo i.on, html.ui-px .slot.chg.stk .s-combo i.fin.on { background: #a8d0f0; box-shadow: 0 0 0 var(--tp) #07060a; }
+html.ui-px .boss-gates i { width: calc(2 * var(--p)); margin-left: calc(-1 * var(--p)); box-shadow: 0 0 0 var(--bw) #07060a; }
+html.ui-px #boss-box.mini .boss-bar { height: calc(6 * var(--p)); }
+html.ui-px .flask-body { background: #07060a; border: none; padding: calc(2 * var(--p)); box-shadow: 0 0 0 var(--bw) #7c5232, 0 0 0 calc(2 * var(--p)) #07060a; }
+html.ui-px .flask-body::before { top: calc(-6 * var(--p)); height: calc(4 * var(--p)); width: calc(6 * var(--p)); margin-left: calc(-3 * var(--p)); border: none; background: #7c5232; box-shadow: 0 0 0 var(--bw) #07060a; }
+html.ui-px .flask.life .pip i { background: linear-gradient(180deg, #f6a443 var(--p), #e0404a var(--p) 60%, #a82230 60%); }
+html.ui-px .flask.mana .pip i { background: linear-gradient(180deg, #a8d0f0 var(--p), #6a94c4 var(--p) 60%, #3a5c8a 60%); }
+
+/* 生命 / 魔力珠：画布画（js/uipx.js），原来的圆、光泽、阴影都不要 */
+html.ui-px .orb { background: none; box-shadow: none; border-radius: 0; overflow: visible; }
+html.ui-px .uipx-orb { position: absolute; left: -6px; top: -6px; display: block; }
+html.ui-px .orb-fill, html.ui-px .orb-gloss { display: none; }
+html.ui-px .orb-res { clip-path: circle(47% at 50% 64px); }
+
+/* 角色技：圆环换成方环（进度照旧是锥形渐变） */
+html.ui-px #ult .u-ring { border-radius: 0; box-shadow: 0 0 0 var(--bw) #07060a; }
+html.ui-px #ult .u-core { border-radius: 0; inset: calc(3 * var(--p)); border: var(--bw) solid #07060a; background: #07060a; }
+
+/* 区域卡 / 旁白：羊皮纸 */
+html.ui-px #narr { background: none; box-shadow: none; border: calc(4 * var(--p)) solid transparent; border-image: var(--a-paper) 7 fill / calc(7 * var(--p)) / 0 stretch; }
+html.ui-px #narr .nw { border-width: var(--bw); }
+
+/* 小地图的框 */
+html.ui-px:not(.touch-ui) #hud::after { content: ''; position: absolute; right: 14px; top: 14px; width: 172px; height: 172px; pointer-events: none; border: 0.01px solid transparent; border-image: var(--a-bar) 5 / calc(5 * var(--p)) / calc(3 * var(--p)) stretch; }
+
+/* 滚动条 */
+html.ui-px .scroll { scrollbar-width: auto; scrollbar-color: auto; }
+html.ui-px .scroll::-webkit-scrollbar { width: calc(4 * var(--p)); }
+html.ui-px .scroll::-webkit-scrollbar-track { background: #07060a; }
+html.ui-px .scroll::-webkit-scrollbar-thumb { background: #5c3a24; border: var(--bw) solid #07060a; border-radius: 0; }
+
+/* 天赋盘：图形画在低分辨率画布上，SVG 只留文字和点击区 */
+html.ui-px .tree-view { background: #07060a; border: none; box-shadow: 0 0 0 var(--bw) #40281c; }
+.uipx-tree { position: absolute; left: 0; top: 0; pointer-events: none; }
+html.ui-px #tree-svg .te, html.ui-px #tree-svg .shape, html.ui-px #tree-svg .inner, html.ui-px .tdeco { opacity: 0; } /* 不能用 visibility: hidden：触屏上点的就是这些形状 */
+
+
+/* ---------- 屏幕边缘（受伤、濒死、倒下）：四条抖动的边，沿边平铺 ---------- */
+html.ui-px #vignette, html.ui-px #lowlife, html.ui-px #death, html.ui-px .t-shade { image-rendering: pixelated; box-shadow: none; background-repeat: repeat-y, repeat-y, repeat-x, repeat-x; background-position: 0 0, 100% 0, 0 0, 0 100%; }
+html.ui-px #vignette, html.ui-px #lowlife {
+  background-image: var(--a-hurt-l), var(--a-hurt-r), var(--a-hurt-t), var(--a-hurt-b);
+  background-size: calc(56 * var(--p)) calc(4 * var(--p)), calc(56 * var(--p)) calc(4 * var(--p)), calc(4 * var(--p)) calc(56 * var(--p)), calc(4 * var(--p)) calc(56 * var(--p));
+}
+html.ui-px #death {
+  background-color: rgba(42, 26, 20, 0.74); background-image: var(--a-dusk-l), var(--a-dusk-r), var(--a-dusk-t), var(--a-dusk-b);
+  background-size: calc(96 * var(--p)) calc(4 * var(--p)), calc(96 * var(--p)) calc(4 * var(--p)), calc(4 * var(--p)) calc(96 * var(--p)), calc(4 * var(--p)) calc(96 * var(--p));
+}
+
+/* ---------- 脚下的弧线：画布画（js/uipx.js），SVG 藏起来 ---------- */
+html.ui-px #parc svg { visibility: hidden; } /* 只藏起来、不拿掉：位置还量得到 */
+.uipx-arc { position: absolute; left: -52px; top: -6px; display: block; }
+html.ui-px #parc.low .uipx-arc { animation: px-arc-low 0.5s steps(2, jump-none) infinite; }
+@keyframes px-arc-low { from { filter: none; } to { filter: brightness(1.6); } }
+
+/* ---------- 名牌、方向箭头、互动提示、准星 ---------- */
+html.ui-px #nameplate, html.ui-px #mplate { --fr: var(--a-card-n); background: none; box-shadow: none; border: calc(2 * var(--p)) solid transparent; border-image: var(--fr) 6 fill / calc(6 * var(--p)) / 0 stretch; padding-left: 12px; padding-right: 12px; }
+html.ui-px #nameplate.elite { --fr: var(--a-card-r2); }
+html.ui-px #nameplate.boss { --fr: var(--a-card-red); }
+html.ui-px #mplate { --fr: var(--a-card-r4); }
+html.ui-px #nameplate.mini { border: none; border-image: none; background: rgba(7, 6, 10, 0.78); }
+html.ui-px .arrow b { border: none; border-radius: 0; background: var(--a-ring-n) 50% 50% / calc(14 * var(--p)) calc(14 * var(--p)) no-repeat; image-rendering: pixelated; box-shadow: none; }
+html.ui-px .arrow.on b { animation: none; }
+html.ui-px .arrow i { left: -6px; top: -8px; width: 10px; height: 16px; border: none; filter: none; background: var(--ac); clip-path: polygon(0 0, 20% 0, 20% 12.5%, 40% 12.5%, 40% 25%, 60% 25%, 60% 37.5%, 80% 37.5%, 80% 43.75%, 100% 43.75%, 100% 56.25%, 80% 56.25%, 80% 62.5%, 60% 62.5%, 60% 75%, 40% 75%, 40% 87.5%, 20% 87.5%, 20% 100%, 0 100%); }
+html.ui-px #reticle .r-dot, html.ui-px #reticle .r-t { display: none; }
+html.ui-px #reticle .r-ring, html.ui-px #reticle.enemy .r-ring, html.ui-px #reticle.loot .r-ring, html.ui-px #reticle .r-ping {
+  left: calc(-12.5 * var(--p)); top: calc(-12.5 * var(--p)); width: calc(25 * var(--p)); height: calc(25 * var(--p)); margin: 0; border: none; border-radius: 0; box-shadow: none; transition: none; image-rendering: pixelated;
+  background: var(--a-ret) 0 0 / 100% 100% no-repeat;
+}
+html.ui-px #reticle.enemy .r-ring { background-image: var(--a-ret-en); }
+html.ui-px #reticle.loot .r-ring { background-image: var(--a-ret-loot); transform: none; }
+
+/* ---------- 标题画面 ---------- */
+html.ui-px .t-shade { background-color: rgba(7, 6, 10, 0.24); background-image: var(--a-shade); background-size: calc(400 * var(--p)) calc(4 * var(--p)); background-position: 0 0; background-repeat: repeat-y; }
+html.ui-px .t-emblem { width: calc(60 * var(--p)); height: calc(60 * var(--p)); filter: none; image-rendering: pixelated; background: var(--a-emblem) 0 0 / calc(240 * var(--p)) calc(60 * var(--p)) no-repeat; animation: px-emblem 0.72s steps(4) infinite; }
+html.ui-px .t-emblem > * { display: none; }
+@keyframes px-emblem { to { background-position: calc(-240 * var(--p)) 0; } }
+html.ui-px .lc-box i { width: calc(5 * var(--p)); height: calc(5 * var(--p)); border-radius: 0; background: var(--a-gem) 0 0 / 100% 100% no-repeat; image-rendering: pixelated; animation-timing-function: steps(4); }
+html.ui-px.touch-ui .t-emblem { width: calc(30 * var(--p)); height: calc(30 * var(--p)); background-size: calc(120 * var(--p)) calc(30 * var(--p)); animation-name: px-emblem-s; } /* 手机上一个界面像素有 6 个屏幕像素，徽记用半格 */
+@keyframes px-emblem-s { to { background-position: calc(-120 * var(--p)) 0; } }
+@media (prefers-reduced-motion: reduce) { html.ui-px .t-emblem { animation: none; } }
+.uipx-wm { position: absolute; left: 0; top: 0; pointer-events: none; image-rendering: pixelated; }
+
+/* ---------- 卡片、行：整圈换成像素边框（布局不动，只多画一层） ---------- */
+html.ui-px :is(.skill-card, .wm-card, .seal-card, .ch-card:not(.empty), .cl-card, .pin-node, .pts) { --fr: var(--a-card-n); background: none; box-shadow: none; border-color: transparent; border-image: var(--fr) 6 fill / calc(6 * var(--p)) / 0 stretch; }
+html.ui-px .seal-card.g2, html.ui-px .seal-card.lie { --fr: var(--a-card-red); }
+html.ui-px .seal-card:hover, html.ui-px .pts.has, html.ui-px .cl-card:hover, html.ui-px .ch-card.ch-on, html.ui-px .pin-node.ready { --fr: var(--a-card-r2); }
+html.ui-px .cl-card.on { --fr: var(--a-card-r2); box-shadow: none; }
+html.ui-px .cl-pic { --e: calc(3 * var(--p) - 0.5px); clip-path: inset(var(--e) var(--e) var(--e) 0); } /* 选中的职业立绘：上、右、下各裁掉边框那三格（立绘从 1 px 的边里面开始，再多半个像素：卡片常落在小数位置上），不盖住框线；不缩放 */
+html.ui-px .cl-card::before, html.ui-px .ch-card[data-cls]::before { content: ''; position: absolute; left: calc(2 * var(--p)); top: calc(3 * var(--p)); bottom: calc(3 * var(--p)); width: calc(2 * var(--p)); background: var(--cc, var(--c)); } /* 职业色：原来是左边那条粗边 */
+html.ui-px .ch-card { position: relative; }
+html.ui-px :is(.trd-row, .trd-frag, .cx-row, .cp-row, .gmb-o, .sk-num) { box-shadow: none; }
+html.ui-px :is(.trd-row, .trd-frag, .cx-row, .cp-row, .gmb-o) { --fr: var(--a-row); background: none; border-color: transparent; border-image: var(--fr) 3 fill / calc(3 * var(--p)) / 0 stretch; }
+html.ui-px .gmb-o.on, html.ui-px .gmb-o:hover { --fr: var(--a-row-on); }
+html.ui-px .cx-row.rq.found { --fr: var(--a-row-rl); }
+html.ui-px .cp-row.ult { --fr: var(--a-row-red); }
+html.ui-px .tree-cp .cp-row:hover { --fr: var(--a-row-on); }
+html.ui-px .tree-cp .cp-row.ult { --ec: color-mix(in srgb, var(--c) 60%, #07060a); border-image: none; background: #2a1a14; border-color: var(--ec); box-shadow: inset 0 0 0 calc(var(--p) - 1px) var(--ec); } /* 天赋页左边那一列：角色技的框用职业色，和原来一样 */
+html.ui-px .ibox > .ico { inset: calc(-1 * var(--p)); width: auto !important; height: auto !important; } /* 边框占掉两格，图标往边框底下伸一格，大小和原来差不多 */
+html.ui-px .seal-pick { background: var(--a-grain) 0 0 / calc(64 * var(--p)) calc(64 * var(--p)) #2a1a14; }
+
+/* ---------- 血珠见底、主线追踪条 ---------- */
+html.ui-px .orb.life.low { animation: none; }
+html.ui-px .orb.life.low .uipx-orb { animation: px-orb-blink 0.8s steps(2, jump-none) infinite; }
+@keyframes px-orb-blink { from { filter: none; } to { filter: brightness(1.45); } }
+html.ui-px #quest::before { width: calc(96 * var(--p)); border-radius: 0; background: var(--a-dusk-r) 100% 0 / calc(96 * var(--p)) calc(4 * var(--p)) repeat-y; opacity: 0.8; }
+
+/* ---------- 世界地图：圈和路线画在画布上 ---------- */
+html.ui-px .uipx-wm ~ .wm-svg { visibility: hidden; }
+
+/* ---------- 手机：药剂不再套两层框；经验条贴着屏幕底，只留一条（原来的描边有一半在屏幕外） ---------- */
+html.ui-px.touch-ui .flask[data-tb] { background: none; border-color: transparent; }
+html.ui-px.touch-ui #xp { height: 3px; }
+html.ui-px.touch-ui #xp .xp-track { height: 3px; border: none; outline: none; background: #07060a; }
+html.ui-px .t-btns button { --fr: var(--a-btn-gh); background: none; box-shadow: none; border-color: transparent; border-image: var(--fr) 4 fill / calc(4 * var(--p)) / 0 stretch; }
+html.ui-px .t-bar { border-color: #7c5232; background: #07060a; }
+
+/* ---------- 角色技演出 ---------- */
+/* 角色技特写：那一刻的 3D 不走像素画面，抖动点压在上面很花。改成上下两条平色黑边，中间压暗一层 */
+html.ui-px #cutin .ci-grade { --lb: calc(24 * var(--p)); background: linear-gradient(180deg, #07060a var(--lb), rgba(7, 6, 10, 0.34) var(--lb), rgba(7, 6, 10, 0.34) calc(100% - var(--lb)), #07060a calc(100% - var(--lb))); }
+html.ui-px #cutin .ci-band { background: rgba(7, 6, 10, 0.84); }
+html.ui-px #cutin .ci-cover { background: rgba(7, 6, 10, 0.94); }
+html.ui-px #cutin:not(.art) .ci-band { -webkit-mask-image: linear-gradient(90deg, transparent 42%, #000 42%); mask-image: linear-gradient(90deg, transparent 42%, #000 42%); }
+html.ui-px #cutin .ci-edge { height: calc(2 * var(--p)); left: 0; right: 0; background: linear-gradient(180deg, #ffd37a 50%, var(--ci-c) 50%); }
+
+/* ---------- 处决 / 互动小签 ---------- */
+html.ui-px #execp .ep { --fr: var(--a-card-r2); background: none; border-color: transparent; border-image: var(--fr) 6 fill / calc(6 * var(--p)) / 0 stretch; }
+html.ui-px #execp.far .ep { --fr: var(--a-card-n); }
+html.ui-px #execp:not(.far) .ep kbd { border: var(--bw) solid #fff1c8; border-image: none; }
+html.ui-px .ipr .ep kbd { border: var(--bw) solid #fff1c8; border-image: none; } /* 头顶互动提示（拾烬客、缚匣……以后的传送门）：金底深字的键帽。通用键帽的深色 border-image fill 会盖住金底，深字就看不见了 */
+html.ui-px.touch-ui #coach { padding-left: calc(12px - 2 * var(--bw)); padding-right: calc(11px - 3 * var(--p)); } /* 手机上的提示卡：像素边框比原来厚（左 2→2 格、右 1→3 格），左右内边距让回去，字的宽度和关着像素界面时一样，首领战里两行照样放得下 */
+html.ui-px #t-stick .t-base { width: calc(54 * var(--p)); height: calc(54 * var(--p)); margin: calc(-27 * var(--p)) 0 0 calc(-27 * var(--p)); border: none; border-radius: 0; background: var(--a-stick) 0 0 / 100% 100% no-repeat; }
+html.ui-px #t-stick .t-knob { width: calc(26 * var(--p)); height: calc(26 * var(--p)); margin: calc(-13 * var(--p)) 0 0 calc(-13 * var(--p)); border-radius: 0; box-shadow: none; background: var(--a-knob) 0 0 / 100% 100% no-repeat; }
+
+/* ---------- 剩下几处渐变 / 斜纹：换成硬档和棋盘格 ---------- */
+html.ui-px #gauge .g-fill { background: linear-gradient(90deg, var(--g0) var(--p), var(--g1) var(--p) 60%, var(--g2) 60%); }
+html.ui-px .orb-res { background: repeating-conic-gradient(rgba(106, 148, 196, 0.5) 0 25%, rgba(20, 32, 58, 0.7) 0 50%) 0 0 / calc(4 * var(--p)) calc(4 * var(--p)); }
+html.ui-px .bind.locked { background: #07060a; }
+
+/* 手机：一个界面像素是 2 px，屏幕只有 390 px 高，抖动的边和标题的压暗用半格，不然占掉大半个画面 */
+html.ui-px.touch-ui #cutin .ci-grade { --lb: calc(11 * var(--p)); }
+html.ui-px.touch-ui #death { background-size: calc(48 * var(--p)) calc(2 * var(--p)), calc(48 * var(--p)) calc(2 * var(--p)), calc(2 * var(--p)) calc(48 * var(--p)), calc(2 * var(--p)) calc(48 * var(--p)); }
+html.ui-px.touch-ui :is(#vignette, #lowlife) { background-size: calc(28 * var(--p)) calc(2 * var(--p)), calc(28 * var(--p)) calc(2 * var(--p)), calc(2 * var(--p)) calc(28 * var(--p)), calc(2 * var(--p)) calc(28 * var(--p)); }
+html.ui-px.touch-ui .t-shade { background-size: calc(200 * var(--p)) calc(2 * var(--p)); }
+html.ui-px .t-bar.life i { background: linear-gradient(180deg, #e0404a var(--p), #a82230 var(--p)); }
+html.ui-px .t-bar.mana i { background: linear-gradient(180deg, #6a94c4 var(--p), #3a5c8a var(--p)); }
+
+/* 择印横屏：左右两张印铺到屏幕底边，外下角按格子切成台阶，躲开 iPhone 的屏幕圆角（切掉的不比 8 格的圆角少） */
+@media (max-width: 900px), (max-height: 500px) {
+  html.ui-px.touch-ui .seal-pick.cpt:not(.por) .sp-cards > .seal-card:nth-child(2) { border-bottom-left-radius: calc(8 * var(--p)); clip-path: polygon(0 0, 100% 0, 100% 100%, calc(6 * var(--p)) 100%, calc(6 * var(--p)) calc(100% - var(--p)), calc(4 * var(--p)) calc(100% - var(--p)), calc(4 * var(--p)) calc(100% - 2 * var(--p)), calc(3 * var(--p)) calc(100% - 2 * var(--p)), calc(3 * var(--p)) calc(100% - 3 * var(--p)), calc(2 * var(--p)) calc(100% - 3 * var(--p)), calc(2 * var(--p)) calc(100% - 4 * var(--p)), var(--p) calc(100% - 4 * var(--p)), var(--p) calc(100% - 6 * var(--p)), 0 calc(100% - 6 * var(--p))); }
+  html.ui-px.touch-ui .seal-pick.cpt:not(.por) .sp-cards > .seal-card:nth-child(4) { border-bottom-right-radius: calc(8 * var(--p)); clip-path: polygon(0 0, 100% 0, 100% calc(100% - 6 * var(--p)), calc(100% - var(--p)) calc(100% - 6 * var(--p)), calc(100% - var(--p)) calc(100% - 4 * var(--p)), calc(100% - 2 * var(--p)) calc(100% - 4 * var(--p)), calc(100% - 2 * var(--p)) calc(100% - 3 * var(--p)), calc(100% - 3 * var(--p)) calc(100% - 3 * var(--p)), calc(100% - 3 * var(--p)) calc(100% - 2 * var(--p)), calc(100% - 4 * var(--p)) calc(100% - 2 * var(--p)), calc(100% - 4 * var(--p)) calc(100% - var(--p)), calc(100% - 6 * var(--p)) calc(100% - var(--p)), calc(100% - 6 * var(--p)) 100%, 0 100%); }
+}
+
+/* 顶部消息的上下两条线：画一个界面像素粗，排版上还是 1 px，不把消息撑高 */
+html.ui-px .toast { border-top-width: 1px; border-bottom-width: 1px; border-image-width: var(--p) 0; }
+html.ui-px.touch-ui #zone-sub i { margin: 0 2px; }
+
+/* 排版不变：边是贴图画的（border-image-width 另算），真正占位的边还按 style.css 的 1 px 来，开关像素界面时各页的尺寸一样、小屏不多挤 1–2 px */
+html.ui-px #pp-remind { border-width: 1px; }
+html.ui-px :is(.btn, .seg-b, .chk, .m-btn, .tree-zoom button, .kh, .skill-card, .wm-card, .seal-card, .pin-node, .pts, .trd-row, .trd-frag, .cx-row, .cp-row, .gmb-o, .t-btns button) { border-width: 1px; }
+html.ui-px body :is(.m-btn, .ch-card:not(.empty), .cl-card) { border-width: 1px 1px 1px 3px; }
+html.ui-px .wmap { border-width: 1px; box-shadow: 0 0 0 calc(var(--p) - 1px) #40281c; }
+html.ui-px .inv-tips { border-top-width: 1px; }
+html.ui-px :is(.m-row, .m-gt) { margin-bottom: calc(1px - var(--bw)); } /* 设置一列十几行，每行和每组标题的线粗出来的那一点不占排版，不然 1080p 下最后一行放不下 */
+html.ui-px:not(.touch-ui) .m-grp { margin-bottom: 8px; } /* 选了职业会多一行，组和组之间收一点才整个放得下 */
+:where(html.ui-px) kbd { line-height: calc(18px - 3 * var(--p)); } /* 键帽的边比原来厚，字行收窄，总高还是 18 px，不把行撑高。:where：各处自己写了行高的照旧 */
+html.ui-px:not(.touch-ui) .wm-card .sh-kind { letter-spacing: 0; white-space: normal; } /* 地图区域卡的小标题：放不下就折行，不截断 */

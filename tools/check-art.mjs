@@ -327,6 +327,7 @@ export function checkArt() {
   checkPieces(bad);
   checkMmAtlas(bad);
   checkMiniBase(bad);
+  checkUiPx(bad);
   checkRepoPrivacy(bad);
   return { fails, rows, count: man.assets.length };
 }
@@ -371,6 +372,17 @@ export function checkMmAtlas(bad) {
   const need = ['hero', 'chest', 'chest_open', 'portal', 'trader', 'shrine', 'shrine_dim', 'ev_unseen'].concat(['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw'].map((d) => 'chev_' + d));
   for (const k in spec.events) if (k !== 'echo') need.push('ev_' + k, 'ev_' + k + '_dim');
   for (const k of need) if (!A.map[k]) bad(id, '图集里缺 ' + k);
+}
+
+// 像素风界面（ui-px-base / ui-px-icons）：css/ui-px-flat.css 是从 css/style.css 生成的，css/ui-px-art.css 是脚本画的，assets/ui/icons-px.png 是从 js/icons.js 重画的；改了 style.css / 图标 / 生成脚本忘了重跑会在这里报，报错里写着要跑哪条命令
+export function checkUiPx(bad) {
+  for (const f of ['tools/ui-px/flatten.mjs', 'tools/ui-px/gen.mjs', 'tools/ui-px/icons.mjs']) {
+    try {
+      execFileSync(process.execPath, [path.join(root, f), '--check'], { stdio: ['ignore', 'pipe', 'pipe'] });
+    } catch (e) {
+      bad('(像素风界面)', String(e.stderr || e.message).trim().split('\n').pop() || '重跑 node ' + f);
+    }
+  }
 }
 
 // 小首领的 base（mini-anim）：每只 G.MINI_BOSS 的 base 必须在它那一区（id 前缀）的怪物表 G.ZONES[].mobs 里。
