@@ -3119,36 +3119,30 @@ html[lang='en'] .wsk-row { flex-wrap: wrap; gap: 2px 4px; }
 .help .c-ally, .tcard .c-ally, .co-body .c-ally { color: var(--ally); }
 
 /* ============================================================
-   无铭技能宝石：技能页顶部的持有条、「尚未获得」里可点的技能、技能卡上的升级按钮
-   珍珠色（--blank），和青色的技能宝石、白色的辅助宝石区分开
+   技能点（skillpt-live）：技能页顶上一行「技能点 N · 已学 a / b · 下一点 L 级」、「还没学的技能」里的「学会 · 1 点」、
+   技能卡底下的「遗忘」一行；青色（--skpt，和原来的技能宝石同色）
    ============================================================ */
-:root { --blank: #e2ccff; --blank-d: #6f5a99; }
-.c-blank, .help .c-blank, .tcard .c-blank, .co-body .c-blank { color: var(--blank); }
-.blank-bar {
+:root { --skpt: #3fe0c8; --skpt-d: #1d6f63; }
+.skpt-bar {
   flex: none;
-  display: flex;
-  align-items: center;
-  gap: 10px;
   margin: 0 0 10px;
-  padding: 7px 12px 7px 8px;
-  background:
-    radial-gradient(ellipse 50% 120% at 0% 50%, rgba(226, 204, 255, 0.12), transparent 70%),
-    linear-gradient(180deg, #17121c, #0e0b10);
-  border: 1px solid #3a3048;
-  border-left: 3px solid var(--blank);
+  padding: 7px 12px;
+  background: linear-gradient(180deg, #111816, #0b0f0e);
+  border: 1px solid #22332f;
+  border-left: 3px solid var(--skpt-d);
   border-radius: 3px;
 }
-.blank-bar .ibox { width: 40px; height: 40px; --rc: var(--blank-d); box-shadow: 0 0 10px rgba(226, 204, 255, 0.2), inset 0 0 8px rgba(0, 0, 0, 0.7); }
+.skpt-bar.has { border-left-color: var(--skpt); background: radial-gradient(ellipse 50% 120% at 0% 50%, rgba(63, 224, 200, 0.1), transparent 70%), linear-gradient(180deg, #111816, #0b0f0e); }
 .bk-txt { min-width: 0; }
-.bk-top { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
-.bk-top b { font-family: var(--serif); font-size: 15px; letter-spacing: 1px; color: var(--blank); }
-.bk-how, .bk-msg { margin-top: 2px; font-size: 12px; line-height: 17px; color: #a79cb5; }
-.bk-msg { color: #9fdc8a; }
+.bk-top { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; font-size: 12.5px; color: #a9b8b3; }
+.bk-top b { font-family: var(--serif); font-size: 15px; letter-spacing: 1px; color: #8fb8ae; }
+.skpt-bar.has .bk-top b { color: var(--skpt); }
+.bk-msg { margin-top: 2px; font-size: 12px; line-height: 17px; color: #9fdc8a; }
 .bk-msg .bad { color: #ff8a7a; }
 .bk-msg kbd { font-size: 11px; }
 
-.skill-more.can-learn { border-color: #4a3d5c; }
-.sm-title span { margin-left: 10px; letter-spacing: 0.5px; color: var(--blank); }
+.skill-more.can-learn { border-color: #24443e; }
+.sm-title span { margin-left: 10px; letter-spacing: 0.5px; color: var(--dim); }
 .sm-learn {
   display: inline-flex;
   align-items: center;
@@ -3157,16 +3151,31 @@ html[lang='en'] .wsk-row { flex-wrap: wrap; gap: 2px 4px; }
   font: inherit;
   font-size: 12.5px;
   color: #d8cfc0;
-  background: #120d10;
-  border: 1px solid #3d3148;
+  background: #0e1211;
+  border: 1px solid #263a35;
   border-radius: 3px;
   cursor: pointer;
 }
 .sm-learn .ico { filter: none; opacity: 1; }
-.sm-learn em { font-style: normal; font-size: 11.5px; color: var(--blank); }
-.sm-learn:hover { border-color: var(--blank); color: #fff; background: #1b1420; }
-.sm-learn.armed { border-color: var(--blank); background: #2a2036; box-shadow: 0 0 0 1px var(--blank), 0 0 12px rgba(226, 204, 255, 0.3); }
+.sm-learn .sml-t { display: flex; flex-direction: column; font-weight: 400; text-align: left; }
+.sm-learn .sm-need { font-size: 11px; line-height: 13px; color: #d8a070; }
+.sm-learn em { font-style: normal; font-size: 11.5px; color: var(--skpt); }
+.sm-learn:hover { border-color: var(--skpt); color: #fff; background: #13201d; }
+.sm-learn.armed { border-color: var(--skpt); background: #16302b; box-shadow: 0 0 0 1px var(--skpt), 0 0 12px rgba(63, 224, 200, 0.3); }
 .sm-learn.armed em { color: #fff; }
+.skill-more.no-pt .sm-learn { cursor: default; color: #8c8272; border-color: #261c14; background: #100b08; }
+.skill-more.no-pt .sm-learn .ico { filter: grayscale(0.8) brightness(0.7); opacity: 0.7; }
+.skill-more.no-pt .sm-learn em { color: var(--faint); }
+.skill-more.done .sm-note { margin-top: 6px; }
+.sk-fgt { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 10px 0 0; padding-top: 8px; border-top: 1px solid #261c14; font-size: 12px; color: var(--dim); }
+.sk-fgt .btn { flex: none; padding: 4px 12px; font-size: 12.5px; }
+.sk-fgt .btn.armed { color: #fff3dc; border-color: #ff8a5a; box-shadow: 0 0 0 1px #ff8a5a; }
+.sk-fgt .btn:disabled { opacity: 0.5; }
+.sk-fgt .bad { color: #e0907a; }
+#kh-sk { display: none; width: 7px; height: 7px; margin-left: 3px; border-radius: 50%; background: #ff9a3c; box-shadow: 0 0 6px #ff9a3c; }
+#kh-sk.on { display: inline-block; }
+.tab.dot .tl2::after, .tab.dot .tl1::after { content: ''; display: inline-block; width: 6px; height: 6px; margin-left: 3px; vertical-align: top; border-radius: 50%; background: #ff9a3c; box-shadow: 0 0 5px #ff9a3c; }
+.subtab .st-n { display: inline-block; min-width: 16px; margin-left: 4px; padding: 0 4px; font-size: 10.5px; line-height: 15px; text-align: center; color: #06201b; background: var(--skpt); border-radius: 8px; }
 
 /* ============================================================
    烬铸（稀有度 3）：偏暗的金红色，格子 / 卡片带一圈缓慢呼吸的余烬光
@@ -4401,10 +4410,6 @@ body.paused #reticle, body.paused #coach { display: none; }
 .sk-lock { display: flex; align-items: center; gap: 6px; margin: -2px 0 6px; font-size: 12px; color: #ffb08a; }
 .sk-lock i { width: 9px; height: 9px; border: 1.5px solid currentColor; border-radius: 2px; flex: none; }
 /* class-exclusive：别的职业的技能换无铭宝石（按钮 + 一行说明） */
-.sk-conv { display: flex; align-items: center; gap: 10px; margin: -2px 0 8px; font-size: 12px; color: #b9ac96; }
-.sk-conv .btn { flex: none; padding: 4px 12px; font-size: 12.5px; border-color: #b9a0e0; color: #e2ccff; }
-.sk-conv .btn:disabled { opacity: 0.5; }
-.sm-note.cls-conv { margin: 2px 0 6px; padding: 0 4px; }
 #confirm.conv { width: 340px; max-width: calc(calc(100 * var(--vw, 1vw)) - 16px); border-color: #b9a0e0; }
 #confirm.conv .cf-top span + span { margin-top: 6px; }
 .sm-title.cls-group { margin-top: 12px; }
@@ -5293,7 +5298,7 @@ html.touch-ui { --fs-md: 14px; --fs-lg: 16px; --head-h: 36px; --hit: 44px; }
 .skp.wide > .skb-top { flex: none; margin-bottom: 12px; }
 .skp.wide > .sk-cols { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: 360px minmax(0, 720px) 300px; justify-content: center; column-gap: 20px; }
 .skp.wide > .pg-note { flex: none; }
-.skp.wide .blank-bar { flex: none; margin-bottom: 10px; }
+.skp.wide .skpt-bar { flex: none; margin-bottom: 10px; }
 .sk-list, .sk-detail, .skp .sup-list { flex: 1 1 auto; min-height: 0; }
 .sk-list { padding-right: 4px; }
 .sk-detail { padding-right: 4px; }
@@ -5376,7 +5381,7 @@ html.touch-ui { --fs-md: 14px; --fs-lg: 16px; --head-h: 36px; --hit: 44px; }
 .spc-at { margin: 8px 0 10px; font-size: var(--fs-sm); color: var(--dim); }
 .sh-acts .sh-al { flex: none; align-self: center; font-size: var(--fs-sm); color: var(--dim); }
 .sh-acts .btn.sk-bind.on { color: #fff3dc; background: linear-gradient(180deg, #b4551c, #6f2c0b); border-color: #ffb066; }
-.sh-msg.bk-msg { font-size: var(--fs-sm); color: #d8c8ff; }
+.sh-msg.bk-msg { font-size: var(--fs-sm); color: #9fdc8a; }
 
 /* ---- 窄屏 / 触屏：技能栏一行 44 px，子页签，列表是唯一的滚动区；卡片侧滑 / 底部升起 ---- */
 @media (max-width: 900px), (max-height: 500px) {
@@ -5391,7 +5396,7 @@ html.touch-ui { --fs-md: 14px; --fs-lg: 16px; --head-h: 36px; --hit: 44px; }
   .skp.cpt .sk-list { margin-top: 8px; padding-right: 0; }
   .skp.cpt .skr-t b { font-size: var(--fs-base); }
   .skp.cpt > .pg-note { flex: none; min-height: 22px; margin: 4px 0 0; padding: 3px 4px 0; font-size: var(--fs-sm); line-height: 16px; }
-  .skp.cpt .blank-bar { margin: 0 0 8px; padding: 6px 8px; }
+  .skp.cpt .skpt-bar { margin: 0 0 8px; padding: 6px 8px; }
   .skp.cpt .bk-top b { font-size: var(--fs-md); }
   .skp.cpt .skill-more { padding: 0; border: none; }
   .skp.cpt .sm-list { flex-direction: column; gap: 2px; margin-top: 6px; }

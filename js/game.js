@@ -9,6 +9,7 @@
   // 宝石等级上限：成长下限 round(角色等级 × 0.75) 一直涨到满级 60 时的 45（改版前 20 级封顶，角色 27 级以后宝石就不再变强）
   const MAX_GEM_LEVEL = (G.MAX_GEM_LEVEL = 45);
   const BLANK_MAX = 99; // 无铭技能宝石最多攒这么多颗（存档读入时截断）
+  const SKPT_MAX = 200; // 读档迁移来的另给的技能点（save.skPt）最多这么多
   const PLAYER_PAD = 0.5; // 玩家与墙的距离
   const TAU = Math.PI * 2;
   const DEG = Math.PI / 180;
@@ -204,7 +205,8 @@
       seenHelp: false,
       seenStory: false, // 开场故事放过（或跳过）了；只有新角色（seenHelp 为假）才会放，老存档没有这一项也不会看到
       tut: {}, // 已经看过的新手提示：{ 提示 id: 1 }（界面层维护）
-      blankGems: [], // 手里的无铭技能宝石：每颗的等级，从高到低排
+      blankGems: [], // 手里的无铭技能宝石：每颗的等级，从高到低排。技能点上线（skillpt-live）以后只留给退回旧版本的人，谁也不再读写
+      skPt: 0, // 技能点（skillpt-live）：按等级推算的之外另给的点（读档迁移：多学了的技能 + 手里的无铭宝石，见 sanitize）。有这个键就是迁移过了
       autoSummon: autoSummonDefaults(), // 召唤技能的「自动召唤」开关：{ 技能 id: true / false }，默认关
       // 烬铸图鉴：found 拾到过的烬铸武器 { id: true }，best 见过的最高完美度 { id: 0..100 }，
       // pity 各首领（层级 1 起）连续多少次没掉它的武器 { 首领: 次数 }
@@ -835,6 +837,10 @@
     }
     // 职业（class-d2）：只有认识的职业才读，没有职业的存档一个新键都不加（JSON 和职业之前一字不差）
     if (typeof raw.cls === 'string' && G.CLASSES[raw.cls]) sanitizeClass(s, raw);
+    // 技能点（skillpt-live）：存档里有 skPt 就照用；没有（技能点之前的存档）就迁移一次：学会的技能一个不少，
+    // 比现在等级该有的多学了的不扣点（多出来的记成另给的点），手里的无铭宝石 1 颗换 1 点。不取随机数，重读多少次都一样。
+    // blankGems / clsConv 原样留着（谁也不再读写），退回旧版本时都在；旧版本丢掉 skPt，再回来又按它们迁移一次
+    s.skPt = Number.isInteger(raw.skPt) && raw.skPt >= 0 ? Math.min(raw.skPt, SKPT_MAX) : Math.min(SKPT_MAX, Math.max(0, skUsed(s) - skPtTotal(s, s.level, 0)) + s.blankGems.length);
     return s;
   }
   function sanitizeClass(s, raw) {
@@ -862,7 +868,7 @@
         }
       }
     }
-    // class-exclusive：换成过无铭宝石的技能（每个只换一次）；只认技能表里有的，没有就不加这个键
+    // class-exclusive：换成过无铭宝石的技能（每个只换一次）；只认技能表里有的，没有就不加这个键。技能点上线以后不再写，原样留给旧版本
     if (isObj(raw.clsConv)) {
       const cv = {};
       for (const id of Object.keys(raw.clsConv)) if (raw.clsConv[id] === 1 && G.SKILLS[id] && !G.SKILLS[id].weaponOnly) cv[id] = 1;
@@ -1362,7 +1368,7 @@
   //   clsReLv  新角色的那一次免费改选到几级为止（class-quickwins：10，即 10 级以前；老角色没有这一项 = 不限等级）。
   //            旧版本读到它直接丢掉，只剩 clsRe（不限等级），不丢东西
   //   clsLock  { 技能 id: 1 }：已学、但这个职业用不了的技能（还在已学列表上，变灰；读档、改选时从技能栏卸下，改选时按新职业重算）
-  //   clsConv  { 技能 id: 1 }：换成过无铭宝石的技能（class-exclusive，每个只换一次，G.convertLocked）
+  //   clsConv  { 技能 id: 1 }：换成过无铭宝石的技能（class-exclusive，每个只换一次）。技能点上线（skillpt-live）以后没有「换」了，只原样留给旧版本
   //   clsX     1：class-exclusive 退过一次 ownLess 的召唤基石（没有召唤技能的职业）；退过以后再点上就不再退
   //   clsFree  [天赋 id]：白送的起步天赋（不花天赋点）。改选时旧的那个能摘就摘，摘不了又没有空余点数时两个都算白送
   // 没有职业（或不认识）时：G.clsDef() 为 null，下面每个钩子都原样放行，掉落权重、Math.random 的调用次数都和职业之前一样
@@ -1879,6 +1885,88 @@
     const o = val('o'), x = val(v);
     G.SKILLS[id] = prev;
     return (ref + x) / Math.max(1e-9, ref + o);
+  };
+
+  // ---------- 技能点（skillpt-live，2026-12-11）----------
+  // 按等级推算（同天赋点）：2、3、4 级各 1 点，之后从 G.SKPT.from 级起每 G.SKPT.step 级 1 点；首次击败熄烛者另给 G.SKPT.pin 点。
+  // 起手技能白送（+1），按等级给的连起手一共最多 G.SKPT.cap 个；save.skPt 是读档迁移来的另给的点（加在上限之外）。别的职业的技能（学着、用不了）不占点
+  G.skillPtLevel = function (L) {
+    const K = G.SKPT;
+    let n = 0;
+    for (const x of K.early) if (L >= x) n++;
+    if (L >= K.from) n += Math.floor((L - K.from) / K.step) + 1;
+    return n;
+  };
+  // 这份存档在 L 级时一共能会几个技能（含起手）：按等级给的（连起手最多 G.SKPT.cap 个）+ bonus（另给的点，不受上限限制）
+  function skPtTotal(S, L, bonus) {
+    const K = G.SKPT;
+    return Math.min(K.cap, 1 + G.skillPtLevel(L) + (S.bossKills && S.bossKills.snuffer ? K.pin : 0)) + (bonus || 0);
+  }
+  G.skillPtTotal = (L) => skPtTotal(G.save, L === undefined ? G.save.level : L, G.save.skPt);
+  // 已经花掉的点：这个职业能用、学会了的技能（武器技不算，它跟着武器走）
+  function skUsed(S) {
+    let n = 0;
+    for (const id of G.GEM_SKILLS) if (S.skills[id] && G.classCanUse(S.cls, id)) n++;
+    return n;
+  }
+  // { total, used, free, next：下一点在几级（0 = 等级上不会再给了） }
+  G.skillPoints = function () {
+    const S = G.save;
+    const total = G.skillPtTotal();
+    const used = skUsed(S);
+    let next = 0;
+    if (skPtTotal(S, S.level, 0) < G.SKPT.cap) for (let L = S.level + 1; L <= MAX_LEVEL && !next; L++) if (G.skillPtLevel(L) > G.skillPtLevel(L - 1)) next = L;
+    return { total, used, free: Math.max(0, total - used), next };
+  };
+  // 能花点学的技能（技能页「还没学的技能」）：有职业时是这个职业能用的，没有职业时是职业之前的 20 个
+  G.skillPool = () => (G.clsDef() ? G.classGems(G.save.cls) : G.gemDropPool(null));
+  // 还有没学会、能学的技能
+  G.learnable = () => G.skillPool().filter((id) => !G.save.skills[id]);
+  // 学不了的原因：'none' 不在这个职业的池子里 / 'known' 已经学会 / 'pts' 没有技能点；能学返回 null
+  G.learnBlock = function (id) {
+    if (!G.SKILLS[id] || G.SKILLS[id].weaponOnly || G.skillPool().indexOf(id) < 0) return 'none';
+    if (G.save.skills[id]) return 'known';
+    if (G.skillPoints().free <= 0) return 'pts';
+    return null;
+  };
+  // 花 1 点学会：成功返回 { id, slot（放进的技能栏格子，-1 为没有空格） }，学不了返回 null
+  G.learnSkillPt = function (id) {
+    if (G.learnBlock(id)) return null;
+    const slot = learnSkill(id);
+    G.sfx('gem');
+    G.persist();
+    return { id, slot };
+  };
+  // 遗忘的价钱（火星）：和换一次刻式一样（G.smithVariantCost(角色等级)）
+  G.forgetCost = () => G.smithVariantCost(G.save.level);
+  // 不能遗忘的原因：'none' 没学会 / 'off' 别的职业的技能（不占点）/ 'last' 只剩这一个 / 'combat' 战斗中 / 'cost' 火星不够；能遗忘返回 null
+  G.forgetBlock = function (id) {
+    const S = G.save;
+    if (!G.SKILLS[id] || G.SKILLS[id].weaponOnly || !S.skills[id] || G.GEM_SKILLS.indexOf(id) < 0) return 'none';
+    if (!G.classCanUse(S.cls, id)) return 'off';
+    if (skUsed(S) <= 1) return 'last';
+    if (G.variantBusy()) return 'combat';
+    if ((S.spark || 0) < G.forgetCost()) return 'cost';
+    return null;
+  };
+  // 遗忘：付火星，技能不再算学会（退回 1 点），镶着的辅助回到辅助宝石栏（归属记在 save.supports，孔按技能记），
+  // 刻式选择和用过的免费那一次都留着（以后再学会照旧）。成功返回 { id, sups: 取下的辅助 id, cost }，不能遗忘返回 null
+  G.forgetSkill = function (id) {
+    const S = G.save;
+    if (G.forgetBlock(id)) return null;
+    const cost = G.forgetCost();
+    S.spark -= cost;
+    const sups = (S.sockets[id] || []).filter(Boolean);
+    delete S.skills[id];
+    delete S.sockets[id];
+    for (let i = 0; i < S.bar.length; i++) if (S.bar[i] === id) S.bar[i] = null;
+    if (S.rmbKeep === id) S.rmbKeep = null;
+    if (S.autoSummon && S.autoSummon[id]) S.autoSummon[id] = false;
+    G.computeStats();
+    if (G.refreshMinions) G.refreshMinions(); // 召唤技能忘掉了：它的召唤物马上解散
+    G.sfx('gem');
+    G.persist();
+    return { id, sups, cost };
   };
 
   G.passivePoints = function () {
@@ -13273,6 +13361,23 @@
     gemDraw();
     return {};
   }
+  // 技能点（skillpt-live）：技能宝石 / 无铭宝石不再掉落。原来掉它们的地方随机数照抽（几率、挑哪颗、等级、在地上找落点），
+  // 只是什么也不生成——每次击杀的随机数次数、其余掉落（物品、辅助、货架）和以前一样。
+  // 落点：G.spawnLoot 找空地时要避开地上已有的掉落；同一帧里「本来会掉」的宝石记在 ghosts，后面的掉落照样避开它（和以前同一次击杀的序列一样）
+  const ghosts = [];
+  let ghostT = -1;
+  function burnSkill(preferNew, x, z) {
+    pickSkillGem(preferNew);
+    burnSpot(x, z);
+  }
+  function burnBlank(x, z) {
+    blankData();
+    burnSpot(x, z);
+  }
+  function burnSpot(x, z) {
+    const at = lootSpot(x, z);
+    ghosts.push({ x: at[0], z: at[1] });
+  }
   // 无铭技能宝石的掉落几率（首领首杀另外必掉）：普通怪比随机技能宝石的 1.2% 略低
   const BLANK_DROP = (G.BLANK_DROP = { boss: 0.2, elite: 0.04, mob: 0.008 });
   // 辅助宝石的掉落：首领固定掉 boss 颗（第一颗必是还没有的），精英 elite、普通怪 mob 的几率各掉一颗。
@@ -13333,10 +13438,10 @@
       for (let i = 0, n = sealCount(LB.n); i < n; i++) G.spawnLoot('item', G.rollItem(ilvl, Math.max(1, G.rollRarity(rm * LB.rar))), x, z);
       // 火星：直接到账（不掉在地上）；首领第一次倒下另给 bossFirst
       killSpark(e, G.SPARK.boss + (e.bossKind && !save.bossKills[e.bossKind] ? G.SPARK.bossFirst : 0), qk);
-      G.spawnLoot('skill', pickSkillGem(1), x, z);
+      burnSkill(1, x, z); // 技能宝石不再掉（skillpt-live），随机数照抽
       for (let i = 0; i < SUPPORT_DROP.boss; i++) G.spawnLoot('support', pickSupportGem(i ? 0.7 : 1), x, z);
       // 无铭技能宝石：每个首领第一次倒下必掉一颗（第一个区域的首领就是新角色的保底），之后再打有小几率
-      if ((e.bossKind && !save.bossKills[e.bossKind]) || Math.random() < BLANK_DROP.boss) G.spawnLoot('blank', blankData(), x, z);
+      if ((e.bossKind && !save.bossKills[e.bossKind]) || Math.random() < BLANK_DROP.boss) burnBlank(x, z);
       uniqueDrop(e, ilvl);
       G.relicBossDrop(e, ilvl); // 渊契：和烬铸分开掷
       // 击杀区域首领：印烛芯（任何印下都掷，几率按这次进区的印，见 G.fragChance）
@@ -13351,8 +13456,8 @@
       // 还没有任何辅助宝石时，第一只精英必掉一颗
       const needFirst = save.supports.length === 0 && !state.loot.some((l) => l.kind === 'support');
       if (needFirst || Math.random() < SUPPORT_DROP.elite) G.spawnLoot('support', pickSupportGem(needFirst ? 1 : 0.7), x, z);
-      if (Math.random() < SKILL_DROP.elite * G.gemDropK(save.cls)) G.spawnLoot('skill', pickSkillGem(0.7), x, z);
-      if (Math.random() < BLANK_DROP.elite) G.spawnLoot('blank', blankData(), x, z);
+      if (Math.random() < SKILL_DROP.elite * G.gemDropK(save.cls)) burnSkill(0.7, x, z);
+      if (Math.random() < BLANK_DROP.elite) burnBlank(x, z);
       return;
     }
     // 区域刷的普通怪（horde）掉落几率按 G.BALANCE.loot 打折：怪多了一倍，一整区合计约 ×1.15
@@ -13362,9 +13467,9 @@
     const zk = L ? e.hordeK || 1 : 1, kItem = L ? L.item * zk : e.summoned && G.LOOT.summon ? G.BALANCE.loot.item : 1, kGem = L ? L.gem * zk : 1;
     if (Math.random() < G.LOOT.mob * kItem * qk) G.spawnLoot('item', G.rollItem(ilvl, G.rollRarity(rm, ilvl)), x, z);
     if (Math.random() < G.SPARK.mobP * zk) killSpark(e, G.SPARK.mob, qk);
-    if (Math.random() < SKILL_DROP.mob * kGem * G.gemDropK(save.cls)) G.spawnLoot('skill', pickSkillGem(0.7), x, z);
+    if (Math.random() < SKILL_DROP.mob * kGem * G.gemDropK(save.cls)) burnSkill(0.7, x, z);
     if (Math.random() < SUPPORT_DROP.mob * kGem) G.spawnLoot('support', pickSupportGem(0.7), x, z);
-    if (Math.random() < BLANK_DROP.mob * kGem) G.spawnLoot('blank', blankData(), x, z);
+    if (Math.random() < BLANK_DROP.mob * kGem) burnBlank(x, z);
   };
 
   // 击杀的火星：base × (1 + 怪的等级 / 10) × k，直接到账，尸体处飞几粒火星到身上
@@ -13425,14 +13530,13 @@
   }
   G.lampDrop = lampDrop; // 测试用
 
-  G.spawnLoot = function (kind, data, x, z) {
+  // 在落点周围找一个可走、且尽量不与其他掉落（含这一帧「本来会掉」的宝石，见 burnSpot）重叠的位置，返回 [x, z]
+  function lootSpot(x, z) {
     const W = G.world;
-    // 有职业时（class-d2）：这个职业用不上的技能宝石掉下来就是同等级的无铭技能宝石（不浪费）。没有职业时不动
-    if (kind === 'skill' && G.clsDef() && !G.classCanUse(G.save.cls, data.id)) {
-      kind = 'blank';
-      data = { from: data.id };
+    if (ghostT !== state.time) {
+      ghosts.length = 0;
+      ghostT = state.time;
     }
-    // 在落点周围找一个可走、且尽量不与其他掉落重叠的位置
     let bx = x;
     let bz = z;
     let bestScore = -1;
@@ -13444,6 +13548,7 @@
       if (!W.walkable(cx, cz, 0.4)) continue;
       let near = 4;
       for (const l of state.loot) near = Math.min(near, dist(l.x, l.z, cx, cz));
+      for (const l of ghosts) near = Math.min(near, dist(l.x, l.z, cx, cz));
       if (near > bestScore) {
         bestScore = near;
         bx = cx;
@@ -13451,6 +13556,13 @@
       }
       if (near >= 1.4) break;
     }
+    return [bx, bz];
+  }
+  G.spawnLoot = function (kind, data, x, z) {
+    const W = G.world;
+    const at = lootSpot(x, z);
+    const bx = at[0];
+    const bz = at[1];
 
     let label, color, beam;
     if (kind === 'item') {
@@ -13489,77 +13601,6 @@
     G.computeStats(); // 光环宝石自动绑上技能栏就立刻生效：保留魔力要马上算进去
     return free;
   }
-
-  // ---------- 无铭技能宝石 ----------
-  // 手里有几颗。宝石没有等级（gem-nolvl）；save.blankGems 还是一串数（从高到低），新捡到的记当时的下限，旧版本读档时照常是一颗颗有等级的宝石
-  G.blankCount = () => G.save.blankGems.length;
-  // 无铭宝石还有没有用处：还有能学、没学会的技能
-  G.blankUseful = function () {
-    const sk = G.save.skills;
-    return G.blankTargets().some((id) => !sk[id]);
-  };
-  // 收下一颗无铭宝石（满 BLANK_MAX 颗时不收），返回收没收下
-  function addBlank() {
-    const save = G.save;
-    if (save.blankGems.length >= BLANK_MAX) return false;
-    save.blankGems.push(G.gemFloor());
-    save.blankGems.sort((a, b) => b - a);
-    return true;
-  }
-  // 用不上的宝石（学会了的技能宝石、再也学不到新技能的无铭宝石）：还有能学的技能就化成一颗无铭宝石，否则化成火星（G.SPARK.gemDup）。
-  // 返回拾取记录用的 how：{ t: 'dup', blank: true } 或 { t: 'dup', spark: 火星数 }（拾取不弹 toast，pickup-feed）
-  function convertGem(allowBlank) {
-    if (allowBlank && G.blankUseful() && addBlank()) return { t: 'dup', blank: true };
-    return { t: 'dup', spark: G.addSpark(G.sparkAmt(G.SPARK.gemDup, sparkLvl()), 'gem') };
-  }
-  // 无铭宝石能学 / 能升的技能：有职业时只限这个职业能用的
-  G.blankTargets = () => (G.clsDef() ? G.classGems(G.save.cls) : G.GEM_SKILLS);
-  // 用一颗无铭宝石学会一个还没学会的技能（学会了的不能用）。用掉手里记的数最低的那颗（几颗都一样，高的留给可能读这份存档的旧版本）。
-  // 成功返回 { id, slot（放进的技能栏格子，-1 为没有空格） }
-  G.useBlankGem = function (id) {
-    const save = G.save;
-    const sk = G.SKILLS[id];
-    if (!sk || sk.weaponOnly || !save.blankGems.length || save.skills[id]) return null;
-    if (G.clsDef() && !G.classCanUse(save.cls, id)) return null; // 别的职业的技能：学不了
-    save.blankGems.pop();
-    const slot = learnSkill(id);
-    G.sfx('gem');
-    G.persist();
-    return { id, slot };
-  };
-
-  // ---------- 用不了的技能换成无铭宝石（class-exclusive，2026-12-08）----------
-  // 召唤只给掌灯人、装填只给炉匠以后，老角色身上学着、这个职业又用不了的技能：每个可以换一次，换成一颗无铭宝石去学能用的。
-  // 换掉后技能不再算学会，镶着的辅助宝石取下回到辅助宝石栏（宝石还在），刻式选择留着（以后再学会照旧）。
-  // save.clsConv { id: 1 } 记下换过的（只加不减，旧版本读档时丢掉这个键，别的都不受影响）。返回 null = 能换，否则是原因
-  G.convertBlock = function (id) {
-    const S = G.save;
-    if (!G.clsDef() || !G.SKILLS[id] || G.SKILLS[id].weaponOnly || !S.skills[id]) return 'none';
-    if (G.classCanUse(S.cls, id)) return 'usable';
-    if (S.clsConv && S.clsConv[id]) return 'done';
-    if (S.blankGems.length >= BLANK_MAX) return 'full';
-    return null;
-  };
-  // 能换的技能（技能页、换宝石的对话框用）
-  G.convertable = () => (G.clsDef() ? Object.keys(G.save.skills).filter((id) => !G.convertBlock(id)) : []);
-  // 换掉一个：成功返回 { id, sups: 取下的辅助宝石 id }，不能换返回 null
-  G.convertLocked = function (id) {
-    const S = G.save;
-    if (G.convertBlock(id)) return null;
-    const sups = (S.sockets[id] || []).filter(Boolean);
-    delete S.skills[id];
-    delete S.sockets[id];
-    if (S.clsLock) delete S.clsLock[id];
-    for (let i = 0; i < S.bar.length; i++) if (S.bar[i] === id) S.bar[i] = null;
-    if (S.rmbKeep === id) S.rmbKeep = null;
-    if (S.autoSummon && S.autoSummon[id]) S.autoSummon[id] = false;
-    (S.clsConv = S.clsConv || {})[id] = 1;
-    addBlank();
-    G.computeStats();
-    G.sfx('gem');
-    G.persist();
-    return { id, sups };
-  };
 
   // ---------- 火星（forge-live）----------
   // 唯一的入账口：n 是算好的整数（G.sparkAmt）。src 是来源（kill / enc / salvage / sell / gem / quest / soul …），交给拾取记录（G.ui.onSpark）；
@@ -13620,23 +13661,13 @@
         G.persist();
       }
       G.sfx('pickup', { r: loot.data.rarity });
-    } else if (loot.kind === 'skill') {
-      const id = loot.data.id;
-      if (!save.skills[id]) {
-        const free = learnSkill(id);
-        how = { t: 'new', bar: free >= 0 };
-      } else how = convertGem(true); // 学会了的：化成无铭宝石或火星（拾取记录看 how）
-      G.sfx('gem');
-      G.persist();
+    } else if (loot.kind === 'skill' || loot.kind === 'blank') {
+      // 技能点（skillpt-live）：技能宝石 / 无铭宝石不再掉落，也不再有用（掉落不跨读档，地上只会有测试造出来的）：捡起来什么也不给
+      how = { t: 'gone' };
     } else if (loot.kind === 'frag') {
       // 烛芯：按种类计数（熄烛者的开启材料，见 G.FRAGS）
       const F = save.frags;
       F[loot.data] = Math.min(G.FRAG_DROP.max, (F[loot.data] || 0) + 1);
-      G.sfx('gem');
-      G.persist();
-    } else if (loot.kind === 'blank') {
-      if (G.blankUseful() && addBlank()) how = { t: 'new', n: save.blankGems.length };
-      else how = convertGem(false); // 能学的技能都学会了（或已攒满）：化成火星
       G.sfx('gem');
       G.persist();
     } else {
@@ -14451,7 +14482,7 @@
     for (let i = 0, n = sealCount(LE.n); i < n; i++) G.spawnLoot('item', G.rollItem(lvl, G.rollRarity(rm * LE.rar)), x, z);
     G.addSpark(G.sparkAmt(G.SPARK.encOrb, lvl, 1 + G.runMods.qty), 'enc');
     if (Math.random() < SUPPORT_DROP.elite) G.spawnLoot('support', pickSupportGem(0.7), x, z);
-    if (Math.random() < BLANK_DROP.elite) G.spawnLoot('blank', blankData(), x, z);
+    if (Math.random() < BLANK_DROP.elite) burnBlank(x, z);
   }
   G.encReward = function (R, lvl, x, z) {
     const rm = encRm();
@@ -14461,7 +14492,8 @@
     for (let i = 0, n = R.magic ? sealCount(R.magic) : 0; i < n; i++) G.spawnLoot('item', G.rollItem(lvl, Math.max(1, G.rollRarity(rm * (R.magicRar || 1)))), x, z);
     if (R.spark) G.addSpark(G.sparkAmt(R.spark, lvl, 1 + G.runMods.qty), 'enc');
     if (R.gem) {
-      if (Math.random() < 0.5) G.spawnLoot('skill', pickSkillGem(0.7), x, z);
+      // 技能宝石那一半不再掉（skillpt-live），随机数照抽；辅助那一半照旧
+      if (Math.random() < 0.5) burnSkill(0.7, x, z);
       else G.spawnLoot('support', pickSupportGem(0.7), x, z);
     }
   };
@@ -15262,11 +15294,10 @@
       const item = G.rollItem(lvl, rar, want[i % want.length]);
       out.push({ kind: 'item', item, price: G.sparkPrice(item.rarity >= 2 ? T.price.rare : T.price.magic, lvl) });
     }
-    // 有职业时只摆能用的宝石；能用的技能都学会了（挑出来的是学会了的）就换成一颗辅助宝石，不摆没用的
+    // 宝石那一格总是辅助宝石（skillpt-live：技能靠技能点学，不再卖技能宝石）。原来「一半摆技能宝石」的那次随机数和挑宝石的随机数照抽
     const gp = G.sparkPrice(T.price.gem, lvl);
-    let gem = Math.random() < 0.5 ? { kind: 'skill', data: pickSkillGem(0.7, true), price: gp } : null;
-    if (!gem || save.skills[gem.data.id]) gem = { kind: 'support', data: pickSupportGem(0.7), price: gp };
-    out.push(gem);
+    if (Math.random() < 0.5) pickSkillGem(0.7, true);
+    out.push({ kind: 'support', data: pickSupportGem(0.7), price: gp });
     // 另外固定一格辅助宝石（辅助种类多了，support-expand）：和上一格不重样
     let sid = pickSupportGem(0.7);
     for (let k = 0; k < 6 && out[out.length - 1].data === sid; k++) sid = pickSupportGem(0.7);
@@ -15653,14 +15684,16 @@
     const save = G.save, W = G.world, S = state.pin, D = G.RELIC_DROP.pinnacle;
     const first = !save.bossKills.snuffer;
     if (first) {
+      const sk0 = G.skillPtTotal();
       save.bossKills.snuffer = true;
-      toast(G.TF('首次击败「{name}」：获得 2 点天赋点', { name: e.name }), '#ffd75e');
+      // 技能点（skillpt-live）：首杀另给 1 点（按等级给的到上限时不再给）
+      toast(G.skillPtTotal() > sk0 ? G.TF('首次击败「{name}」：获得 2 点天赋点、1 点技能点', { name: e.name }) : G.TF('首次击败「{name}」：获得 2 点天赋点', { name: e.name }), '#ffd75e');
     }
     const PK = save.pinnacle;
     const ilvl = Math.max(1, e.level), x = e.x, z = e.z;
     for (let i = 0; i < 3; i++) G.spawnLoot('item', G.rollItem(ilvl, 2), x, z);
     G.addSpark(G.sparkAmt(G.SPARK.pin, ilvl), 'kill', x, z);
-    G.spawnLoot('blank', blankData(), x, z);
+    burnBlank(x, z); // 无铭宝石不再掉（skillpt-live），随机数照抽
     for (let i = 0; i < 2; i++) G.spawnLoot('support', pickSupportGem(i ? 0.7 : 1), x, z);
     // 巅峰渊契：首杀必掉；之后 chance、连续 pity 次没掉下一次必掉。两件里还没拾到过的优先，都拾到过就各半
     let pid = null;

@@ -455,13 +455,19 @@ html.ui-px .wsl.on .ico { filter: none; }
 html.ui-px .wsk-slot { background: #07060a; border: var(--bw, 1px) dashed #40281c; border-radius: 0; }
 html.ui-px .tc-skico { border-radius: 0; background: color-mix(in srgb, color-mix(in srgb, var(--c) 58%, #000) 38%, color-mix(in srgb, var(--c) 13%, #0a0706)); border: var(--bw, 1px) solid color-mix(in srgb, var(--c) 62%, #000); }
 html.ui-px .tc-skico.sm { border-radius: 0; }
-html.ui-px .blank-bar { background: #120e16; border: var(--bw, 1px) solid #3a3340; border-left: calc(3 * var(--bw, 1px)) solid var(--blank); border-radius: 0; }
-html.ui-px .blank-bar .ibox { box-shadow: 0 0 0 var(--bw, 1px) rgba(207, 198, 187, 0.23); }
-html.ui-px .skill-more.can-learn { border-color: #4e4654; }
-html.ui-px .sm-learn { background: rgba(7, 6, 10, 0.5); border: var(--bw, 1px) solid #3a3340; border-radius: 0; }
+html.ui-px .skpt-bar { background: #120e16; border: var(--bw, 1px) solid #163428; border-left: calc(3 * var(--bw, 1px)) solid var(--skpt-d); border-radius: 0; }
+html.ui-px .skpt-bar.has { border-left-color: var(--skpt); background: #120e16; }
+html.ui-px .skill-more.can-learn { border-color: #23385c; }
+html.ui-px .sm-learn { background: #120e16; border: var(--bw, 1px) solid #163428; border-radius: 0; }
 html.ui-px .sm-learn .ico { filter: none; }
-html.ui-px .sm-learn:hover { border-color: var(--blank); background: #1c1722; }
-html.ui-px .sm-learn.armed { border-color: var(--blank); background: #2a2430; box-shadow: 0 0 0 1px var(--blank), 0 0 12px rgba(226, 204, 255, 0.3); }
+html.ui-px .sm-learn:hover { border-color: var(--skpt); background: #1c1722; }
+html.ui-px .sm-learn.armed { border-color: var(--skpt); background: #163428; box-shadow: 0 0 0 1px var(--skpt), 0 0 12px rgba(63, 224, 200, 0.3); }
+html.ui-px .skill-more.no-pt .sm-learn { border-color: #40281c; background: rgba(7, 6, 10, 0.5); }
+html.ui-px .skill-more.no-pt .sm-learn .ico { filter: grayscale(0.8) brightness(0.7); }
+html.ui-px .sk-fgt { border-top: var(--bw, 1px) solid #40281c; }
+html.ui-px .sk-fgt .btn.armed { border-color: #f6a443; box-shadow: 0 0 0 1px #ff8a5a; }
+html.ui-px #kh-sk { border-radius: 0; background: #f6a443; box-shadow: 0 0 0 var(--bw, 1px) #f6a443; }
+html.ui-px .tab.dot .tl2::after, html.ui-px .tab.dot .tl1::after { border-radius: 0; background: #f6a443; box-shadow: 0 0 0 var(--bw, 1px) #f6a443; }
 html.ui-px .icard.r3 { border-color: #c4441c; background: #2a1a14; box-shadow: var(--sh, 2px) var(--sh, 2px) 0 rgba(7, 6, 10, 0.6), 0 0 0 1px rgba(255, 140, 50, 0.25), 0 0 0 var(--bw, 1px) rgba(232, 112, 42, 0.29); }
 html.ui-px .icard.r3 .ic-name { text-shadow: var(--tp, 1px) 0 0 #07060a, calc(-1 * var(--tp, 1px)) 0 0 #07060a, 0 var(--tp, 1px) 0 #07060a, 0 calc(-1 * var(--tp, 1px)) 0 #07060a; }
 html.ui-px .cell.r3, html.ui-px .eq.r3 { border-color: #e8702a; background: #2a1a14; box-shadow: 0 0 0 var(--bw, 1px) rgba(232, 112, 42, 0.41); animation: px-uq-glow 2.6s ease-in-out infinite; }
@@ -667,7 +673,6 @@ html.ui-px .pause-title { text-shadow: var(--tp, 1px) 0 0 #07060a, calc(-1 * var
 html.ui-px #pause .m-view { box-shadow: none; border: none; background: none; animation: none; }
 html.ui-px .skill-card.cls-off { filter: grayscale(0.85); }
 html.ui-px .sk-lock i { border: var(--bw, 1px) solid currentColor; border-radius: 0; }
-html.ui-px .sk-conv .btn { border-color: #b08ae0; }
 html.ui-px #confirm.conv { border-color: #b08ae0; }
 html.ui-px .barslot.cls-off { filter: grayscale(0.9); }
 html.ui-px .cell.cls-off { filter: grayscale(0.6); }

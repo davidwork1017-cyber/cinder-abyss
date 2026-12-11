@@ -403,7 +403,11 @@ await step('面板布局（UI-R B2）：844×340 / 390×844 下技能页（列�
     G.debug.setLevel(30);
     G.debug.learnAll();
     for (const id of Object.keys(G.SUPPORTS).slice(0, 10)) if (!s.supports.includes(id)) s.supports.push(id);
-    s.blankGems = [22];
+    // skillpt-live：忘掉一个不在技能栏上的技能、给 1 点没花的技能点，「学习」里有东西可点（原来是一颗无铭宝石 [22]）
+    const kn = G.skillPool().filter((id) => s.skills[id] && s.bar.indexOf(id) < 0);
+    if (kn.length) { delete s.skills[kn[kn.length - 1]]; delete s.sockets[kn[kn.length - 1]]; }
+    s.skPt = 0;
+    s.skPt = Math.max(0, G.skillPoints().used - G.skillPtTotal()) + 1;
     const sup = s.supports.find((x) => G.supportFits(s.bar[0], x));
     if (sup && !Object.values(s.sockets).some((a) => a && a.includes(sup))) G.socketSupport(s.bar[0], 0, sup);
     G.computeStats();

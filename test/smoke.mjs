@@ -871,8 +871,8 @@ async function timedMain() {
     await ev(() => {
       T.arena();
       G.save.bag.length = 0;
-      G.save.blankGems = [];
-      G.save.tut = { move: 1, attack: 1, bag: 1, craft: 1, support: 1, passive: 1, combo: 1, poise: 1, wskill: 1 };
+      G.save.skPt = 0; // skillpt-live：没花的技能点的提示别插队（原来清的是无铭宝石）
+      G.save.tut = { move: 1, attack: 1, bag: 1, craft: 1, support: 1, passive: 1, combo: 1, poise: 1, wskill: 1, skpt: 1 }; // skillpt-live：skpt 同 support / passive（升级给技能点，别插队）
       G.save.opts.hints = true; // hint-once：开关打开（uiStep 收尾时拿掉）
       G.save.level = 3;
       G.computeStats();
@@ -897,10 +897,10 @@ async function timedMain() {
     await ev(() => {
       T.arena();
       G.save.bag.length = 0;
-      G.save.blankGems = [];
+      G.save.skPt = 0; // skillpt-live：没花的技能点的提示别插队（原来清的是无铭宝石）
       G.save.level = 5;
       G.computeStats();
-      G.save.tut = { move: 1, attack: 1, dodge: 1, combo: 1, poise: 1, loot: 1, bag: 1, craft: 1, support: 1, execute: 1, boss: 1, portal: 1, wskill: 1 };
+      G.save.tut = { move: 1, attack: 1, dodge: 1, combo: 1, poise: 1, loot: 1, bag: 1, craft: 1, support: 1, execute: 1, boss: 1, portal: 1, wskill: 1, skpt: 1 }; // skillpt-live：+ skpt（升级给技能点，别插队）
       G.save.opts.hints = true; // hint-once：开关打开（uiStep 收尾时拿掉）
       G.resetPassives();
       G.player.flask.life = 3;
@@ -2107,81 +2107,73 @@ async function mainBody() {
     assert(e.full && e.f2.includes('背包满了') && !e.t2.includes('背包') && e.warn === 2, '背包已满时应保留掉落，并在拾取记录里提示（不弹 toast）：' + JSON.stringify(e));
   });
 
-  await step('无铭技能宝石：首领首杀必掉（再打靠几率），精英 / 普通怪小几率；没有等级（名牌、提示、拾取记录都不写 Lv）；拾取进存档（记当时的成长下限），拾取记录写数量（不弹 toast）；能学的都学会了时化为火星（7 base，forge-live）；旧存档补默认值，畸形数据被修正', async () => {
+  await step('技能点·不掉技能宝石（skillpt-live）：首领（首杀 / 再打）、精英、宝箱、小首领、普通怪、区域刷的怪、首领召来的小怪、异兆精英和奖励都不掉技能宝石和无铭宝石（几率全中、全不中都一样），辅助宝石照旧掉；拾烬客的宝石格总是辅助；地上万一有旧的技能 / 无铭宝石，捡起来什么也不给（不学、不进存档、不写拾取记录）；旧存档的 blankGems 照旧读进来（畸形数据修正，留给旧版本），新存档还是 []', async () => {
     const r = await ev((KEY) => {
       const S = G.state, save = G.save, P = G.player;
       T.arena();
       const out = {};
-      const blanks = () => S.loot.filter((l) => l.kind === 'blank');
-      const fake = (o) => Object.assign({ level: 3, x: P.x + 6, z: P.z, name: '测试' }, o);
+      const fake = (o) => Object.assign({ level: 12, x: P.x + 6, z: P.z, name: '测试' }, o);
       const kind = Object.keys(G.BOSSES)[0];
       const rnd = Math.random;
       const bk = save.bossKills;
+      const count = () => {
+        const c = { skill: 0, blank: 0, support: 0 };
+        for (const l of S.loot) if (l.kind in c) c[l.kind]++;
+        T.clearLoot();
+        return c;
+      };
+      const sk0 = save.skills;
       try {
-        Math.random = () => 0.999; // 只看保底：靠几率的掉落一律不出
-        save.bossKills = {};
-        G.dropLoot(fake({ isBoss: true, bossKind: kind }));
-        out.first = blanks().map((l) => ({ lvl: 'lvl' in l.data, label: l.label, color: l.color }));
-        T.clearLoot();
-        save.bossKills = { [kind]: true };
-        G.dropLoot(fake({ isBoss: true, bossKind: kind }));
-        out.again = blanks().length;
-        T.clearLoot();
-        G.dropLoot(fake({ elite: true }));
-        G.dropLoot(fake({}));
-        out.unlucky = blanks().length;
-        T.clearLoot();
-        Math.random = () => 0.001; // 几率掉落全中
-        G.dropLoot(fake({ isBoss: true, bossKind: kind }));
-        out.bossLucky = blanks().length;
-        T.clearLoot();
-        G.dropLoot(fake({ elite: true }));
-        out.eliteLucky = blanks().length;
-        T.clearLoot();
-        G.dropLoot(fake({}));
-        out.mobLucky = blanks().length;
-        T.clearLoot();
+        save.skills = { ember: 1 }; // 一个都没学：以前技能宝石必挑没学会的，最容易掉
+        for (const v of [0.999, 0.001]) {
+          Math.random = () => v; // 0.999：靠几率的一律不中（只剩保底）；0.001：几率全中
+          const o = (out[v] = {});
+          save.bossKills = {};
+          G.dropLoot(fake({ isBoss: true, bossKind: kind }));
+          o.bossFirst = count();
+          save.bossKills = { [kind]: true };
+          G.dropLoot(fake({ isBoss: true, bossKind: kind }));
+          o.boss = count();
+          G.dropLoot(fake({ elite: true }));
+          o.elite = count();
+          G.dropLoot(fake({ elite: true, chest: true }));
+          o.chest = count();
+          G.dropLoot(fake({ elite: true, mini: true }));
+          o.mini = count();
+          G.dropLoot(fake({}));
+          o.mob = count();
+          G.dropLoot(fake({ horde: true, hordeK: 1 }));
+          o.horde = count();
+          G.dropLoot(fake({ summoned: true }));
+          o.summoned = count();
+          G.encReward({ elite: 1, gem: 1 }, 12, P.x + 6, P.z);
+          o.enc = count();
+        }
       } finally {
         Math.random = rnd;
         save.bossKills = bk;
       }
-      out.rates = Object.assign({}, G.BLANK_DROP);
-
-      // 拾取：走过去自动捡起，存进存档（记当时的成长下限：角色 8 级 → 6，旧版本读档照常是一颗 6 级的），提示与拾取记录里写数量
-      save.blankGems = [];
-      G.ui.feedClear(); // 前面步骤留下的拾取记录（比如「背包满了」）不算
-      const lv0 = save.level;
-      save.level = 8;
-      const curSum = () => save.spark;
-      const cur0 = curSum();
-      const pick = () => {
-        const l = G.spawnLoot('blank', {}, P.x, P.z);
+      // 拾烬客：30 次货架，宝石那一格总是辅助宝石（还有没学会的技能也一样）
+      const kinds = {};
+      for (let i = 0; i < 30; i++) for (const o of G.traderOpen({ level: 10 + i })) if (o.kind !== 'item') kinds[o.kind] = (kinds[o.kind] || 0) + 1;
+      if (G.ui && G.ui.close) G.ui.close();
+      out.trader = kinds;
+      // 地上万一有旧的技能 / 无铭宝石（掉落不跨读档，只有测试造得出来）：捡起来什么也不给
+      G.ui.feedClear();
+      const sk1 = JSON.stringify(save.skills), bg1 = JSON.stringify(save.blankGems), sp1 = save.spark;
+      const pick = (k, d) => {
+        const l = G.spawnLoot(k, d, P.x, P.z);
         T.tp(l.x, l.z);
-        G.debug.step(0.5);
-        return S.loot.indexOf(l) < 0;
+        return G.pickup(l) && S.loot.indexOf(l) < 0;
       };
-      out.picked = pick();
-      out.toast1 = T.toasts();
-      out.feed = document.getElementById('feed').innerText.replace(/\s+/g, ' ');
-      out.picked2 = pick() && pick();
-      out.gems = save.blankGems.join();
-      out.stored = (JSON.parse(localStorage.getItem(KEY)).blankGems || []).join();
-      // 能学的技能都学会了：用不上，化为火星（G.SPARK.gemDup，按所在地图的等级）
-      const sk0 = save.skills;
-      save.skills = {};
-      for (const id of G.GEM_SKILLS.slice(1)) save.skills[id] = 9; // 武器技跟着武器走，不算在内
-      out.usefulMissing1 = G.blankUseful();
-      save.skills[G.GEM_SKILLS[0]] = 9;
-      out.usefulAll = G.blankUseful();
-      const cur1 = curSum();
-      out.uselessPicked = pick();
-      out.useless = { gems: save.blankGems.join(), cur: curSum() - cur1, dup: G.sparkAmt(G.SPARK.gemDup, G.sparkLvl()), toast: T.toasts(), feed: document.getElementById('feed').innerText.replace(/\s+/g, ' '), want: '用不上的' + G.BLANK_GEM.short + ' → 火星' };
-      out.curPick = cur1 - cur0;
+      out.legacy = { a: pick('skill', { id: 'nova' }), b: pick('blank', {}) };
+      out.legacy.same = JSON.stringify(save.skills) === sk1 && JSON.stringify(save.blankGems) === bg1 && save.spark === sp1;
+      out.legacy.feed = document.getElementById('feed').innerText.replace(/\s+/g, ' ');
+      out.legacy.toast = T.toasts();
       save.skills = sk0;
-      save.level = lv0;
       G.persist();
 
-      // 旧存档没有这个字段：补成空数组；畸形数据被修正（取整、夹在 1–20、丢掉非数字、从高到低排）
+      // 旧存档没有 blankGems：补成空数组；畸形数据被修正（取整、夹在 1–45、丢掉非数字、从高到低排）。新版本谁也不读写它，只留给退回旧版本
       const keep = localStorage.getItem(KEY);
       const raw = JSON.parse(keep);
       delete raw.blankGems;
@@ -2199,25 +2191,20 @@ async function mainBody() {
       localStorage.setItem(KEY, keep);
       G.loadSave();
       G.computeStats();
-      out.back = G.save.blankGems.join();
       out.fresh = JSON.stringify(G.newSave().blankGems);
-      G.save.blankGems = []; // 不把宝石留给后面的步骤：技能页顶部多一条会改变布局
-      G.persist();
       return out;
     }, SAVE_KEY);
-    assert(r.first.length === 1 && r.first[0].lvl === false && r.first[0].label === '无铭技能宝石' && r.first[0].color !== '#3fe0c8', '首领首杀应必掉一颗无铭技能宝石（没有等级），名牌颜色和技能宝石不同：' + JSON.stringify(r.first));
-    assert(r.again === 0 && r.unlucky === 0, '首领再打 / 精英 / 普通怪没有中几率时不应掉：' + JSON.stringify(r));
-    assert(r.bossLucky === 1 && r.eliteLucky === 1 && r.mobLucky === 1, '几率掉落没有生效：' + JSON.stringify(r));
-    assert(r.rates.elite > 0 && r.rates.elite <= 0.1 && r.rates.mob > 0 && r.rates.mob < 0.012 && r.rates.boss < 1, '掉落几率不对：' + JSON.stringify(r.rates));
-    assert(r.picked && r.picked2 && r.gems === '6,6,6' && r.stored === '6,6,6' && r.curPick === 0, '拾取后应存进存档、记当时的成长下限（6）：' + JSON.stringify(r));
-    assert(!r.toast1.includes('无铭') && r.feed.includes('无铭技能宝石') && r.feed.includes('共 1 颗') && !/Lv/.test(r.feed), '拾取记录应写数量、不写等级，不弹 toast：' + r.toast1 + ' | ' + r.feed);
-    assert(r.usefulMissing1 === true && r.usefulAll === false, 'blankUseful 判断不对：' + JSON.stringify(r));
-    assert(r.uselessPicked && r.useless.gems === '6,6,6' && r.useless.cur === r.useless.dup && !r.useless.toast.includes('用不上') && r.useless.feed.includes(r.useless.want), '用不上的无铭宝石应化为 7 base 火星，拾取记录里写一行（不弹 toast）：' + JSON.stringify(r.useless));
-    assert(r.old === '[]' && r.bad === '45,5,3,1' && r.bad2 === '[]' && r.back === '6,6,6' && r.fresh === '[]', '旧存档 / 畸形存档没有修好：' + JSON.stringify(r));
-    return '首杀掉一颗（无等级），几率 ' + JSON.stringify(r.rates);
+    const none = (o) => Object.keys(o).filter((k) => o[k].skill || o[k].blank);
+    assert(!none(r[0.999]).length && !none(r[0.001]).length, '不应再掉技能宝石 / 无铭宝石：' + JSON.stringify(r));
+    assert(r[0.999].bossFirst.support === 3 && r[0.999].boss.support === 3 && r[0.999].enc.support === 1, '首领保底的 3 颗辅助、异兆奖励没中技能那一半时的辅助应照旧：' + JSON.stringify(r[0.999]));
+    assert(['elite', 'chest', 'mini', 'mob', 'horde', 'summoned'].every((k) => r[0.001][k].support === 1) && r[0.001].enc.support === 1 && r[0.001].boss.support === 3, '几率全中时辅助宝石应照旧掉：' + JSON.stringify(r[0.001]));
+    assert(!r.trader.skill && r.trader.support === 60, '拾烬客两格宝石应都是辅助宝石：' + JSON.stringify(r.trader));
+    assert(r.legacy.a && r.legacy.b && r.legacy.same && !/技能|无铭/.test(r.legacy.feed) && !/技能|无铭/.test(r.legacy.toast), '地上旧的技能 / 无铭宝石捡起来应什么也不给：' + JSON.stringify(r.legacy));
+    assert(r.old === '[]' && r.bad === '45,5,3,1' && r.bad2 === '[]' && r.fresh === '[]', '旧存档 / 畸形存档的 blankGems 没有修好：' + JSON.stringify(r));
+    return '技能 / 无铭宝石 0 颗；辅助照旧（全中 ' + r[0.001].boss.support + ' / 精英 1）；货架 ' + JSON.stringify(r.trader);
   });
 
-  await step('技能宝石没有等级（gem-nolvl）：已学技能的等级一律是成长下限（法术、召唤物、黑焰、刻式都按它）；存档里记的数只升不降（高于下限的旧值原样留着、读档往返不变，低于的抬到下限，升级时也只抬不压）；学会了的宝石再捡到：还有能学的就化成无铭宝石，否则化成火星（forge-live）；名牌 / 拾取记录 / 技能卡都不写等级；拾取不弹 toast（pickup-feed）', async () => {
+  await step('技能宝石没有等级（gem-nolvl）：已学技能的等级一律是成长下限（法术、召唤物、黑焰、刻式都按它）；存档里记的数只升不降（高于下限的旧值原样留着、读档往返不变，低于的抬到下限，升级时也只抬不压）；用技能点学会的记当时的下限（skillpt-live，原来是拾取宝石）；技能卡 / 技能列表都不写等级', async () => {
     const r = await ev((KEY) => {
       T.arena();
       const S = G.state, save = G.save, P = G.player, out = {};
@@ -2225,13 +2212,6 @@ async function mainBody() {
       const keep = localStorage.getItem(KEY);
       const lv0 = save.level;
       const avg = (o) => Object.values(o).reduce((a, v) => a + (v[0] + v[1]) / 2, 0);
-      const pick = (kind, data) => {
-        const l = G.spawnLoot(kind, data, P.x, P.z);
-        T.tp(l.x, l.z);
-        G.debug.step(0.5);
-        return S.loot.indexOf(l) < 0;
-      };
-      const curSum = () => save.spark;
       G.debug.pinGems(false);
       try {
         save.level = 20; // 成长下限 15
@@ -2259,28 +2239,12 @@ async function mainBody() {
         T.toasts();
         G.gainXp(G.xpNeed(save.level) - save.xp + 1);
         out.up = { level: save.level, floor: G.gemFloor(), nova: save.skills.nova, ember: save.skills.ember, lvl: G.skillLvl('ember'), toast: T.toasts() };
-        // 地上的技能宝石：名牌不写等级
-        S.loot.length = 0;
-        const l = G.spawnLoot('skill', { id: 'icefall' }, P.x + 3, P.z);
-        out.label = l.label;
-        out.data = JSON.stringify(l.data);
-        T.clearLoot();
-        // 学会了的再捡到：还有没学会的（坠凌）→ 化成一颗无铭宝石
-        save.blankGems = [];
-        const c0 = curSum();
-        G.ui.feedClear();
-        out.dup1 = { picked: pick('skill', { id: 'nova' }), gems: save.blankGems.join(), cur: curSum() - c0, toast: T.toasts(), feed: document.getElementById('feed').innerText };
-        // 全都学会了 → 化成火星（7 base），无铭宝石不动
-        save.skills.icefall = G.gemFloor();
-        const c1 = curSum();
-        G.ui.feedClear();
-        out.dup2 = { picked: pick('skill', { id: 'nova' }), gems: save.blankGems.join(), cur: curSum() - c1, toast: T.toasts(), feed: document.getElementById('feed').innerText.replace(/\s+/g, ' ') };
-        out.dup2.want = G.sparkAmt(G.SPARK.gemDup, G.sparkLvl());
-        out.dup2.name = '火星 +' + out.dup2.want;
-        // 没学会的照常学会，存档里记下限
-        delete save.skills.icefall;
-        G.ui.feedClear();
-        out.learn = { picked: pick('skill', { id: 'icefall' }), lvl: save.skills.icefall, floor: G.gemFloor(), toast: T.toasts(), feed: document.getElementById('feed').innerText.replace(/\s+/g, ' ') };
+        // 用技能点学会（skillpt-live）：存档里记当时的下限。一个技能都没学的存档里学，学完换回来
+        const skAll = save.skills;
+        save.skills = { ember: 1 };
+        const lr = G.learnSkillPt('icefall');
+        out.learn = { ok: !!lr, lvl: save.skills.icefall, floor: G.gemFloor(), toast: T.toasts() };
+        save.skills = skAll;
         // 技能页：宝石技能卡不写等级（武器技在上面单独一节，它的等级随武器，不算宝石）
         G.ui.open('skills');
         out.rows = Array.from(document.querySelectorAll('.sk-row')).map((n) => n.innerText).join(' || ');
@@ -2301,19 +2265,16 @@ async function mainBody() {
     assert(r.floor === 15 && r.lv === '15,15,15,15,0' && r.ember && r.thrall && r.open, '已学技能的等级应一律是成长下限 15（存档里记着 30 / 40 的也一样）：' + JSON.stringify(r));
     assert(r.stored === '30,30,40,15' && r.raw === '30,30,40,15', '存档里的数只升不降：高于下限的原样留着，低于的抬到下限：' + JSON.stringify(r));
     assert(r.up.level === 21 && r.up.floor === 16 && r.up.nova === 16 && r.up.ember === 30 && r.up.lvl === 16 && !r.up.toast.includes('技能宝石随之成长') && !/Lv 1[56]：/.test(r.up.toast), '升级：存的数只抬不压、不再提示宝石成长：' + JSON.stringify(r.up));
-    assert(r.label === '技能宝石：坠凌' && r.data === '{"id":"icefall"}', '地上的技能宝石不该有等级：' + JSON.stringify(r));
-    assert(r.dup1.picked && r.dup1.gems === '16' && r.dup1.cur === 0 && !r.dup1.toast.includes('霜环') && r.dup1.feed.includes('重复宝石 → 无铭宝石'), '学会了的宝石（还有能学的）应化成无铭宝石，拾取记录写「重复宝石 → 无铭宝石」（不弹 toast）：' + JSON.stringify(r.dup1));
-    assert(r.dup2.picked && r.dup2.gems === '16' && r.dup2.cur === r.dup2.want && !r.dup2.toast.includes('霜环') && r.dup2.feed.includes('重复宝石 → ' + r.dup2.name), '全都学会了：应化成 7 base 火星，拾取记录写「重复宝石 → 火星 +n」（不弹 toast）：' + JSON.stringify(r.dup2));
-    assert(r.learn.picked && r.learn.lvl === r.learn.floor && !r.learn.toast.includes('坠凌') && r.learn.feed.includes('新技能 · 坠凌') && !/坠凌 Lv/.test(r.learn.feed), '没学会的照常学会、记下限，拾取记录不写等级（不弹 toast）：' + JSON.stringify(r.learn));
+    assert(r.learn.ok && r.learn.lvl === r.learn.floor && !r.learn.toast.includes('坠凌'), '用技能点学会应记当时的下限（不弹 toast）：' + JSON.stringify(r.learn));
     assert(r.ncards > 10 && !/Lv\b|Lv /.test(r.cards + r.rows) && !r.cards.includes('升至') && r.rows, '技能卡 / 技能列表不该写等级：' + (r.cards + r.rows).slice(0, 300));
-    return '下限 ' + r.floor + ' · 存的 ' + r.stored + ' · 重复 → 无铭 / 火星';
+    return '下限 ' + r.floor + ' · 存的 ' + r.stored + ' · 学会记 ' + r.learn.lvl;
   });
 
-  await step('拾取记录（pickup-feed）：拾取不弹 toast；一条一行、桌面最多 4 行；火星并成一行「火星 +N」（forge-live）、没有 ▲ 的普通物品并成「普通物品 ×N」；重复的技能宝石写「重复宝石 → 无铭宝石 ×N」；行满了先挤掉火星，宝石留着', lvlFree(async () => {
+  await step('拾取记录（pickup-feed）：拾取不弹 toast；一条一行、桌面最多 4 行；火星并成一行「火星 +N」（forge-live）、没有 ▲ 的普通物品并成「普通物品 ×N」；重复的辅助宝石并成一行「重复辅助宝石 → 火星 +N」（skillpt-live：技能宝石不再掉，原来查的是「重复宝石 → 无铭宝石 ×N」）；行满了先挤掉火星，宝石留着', lvlFree(async () => {
     const r = await ev(() => {
       const S = G.state, save = G.save, P = G.player, out = {};
       T.arena();
-      const keep = { bag: save.bag.slice(), blanks: save.blankGems.slice(), spark: save.spark, skills: Object.assign({}, save.skills), supports: save.supports.slice(), bar: save.bar.slice(), boots: save.equip.boots };
+      const keep = { bag: save.bag.slice(), spark: save.spark, skills: Object.assign({}, save.skills), supports: save.supports.slice(), bar: save.bar.slice(), boots: save.equip.boots };
       const put = (kind, data) => { const l = G.spawnLoot(kind, data, P.x, P.z); l.x = P.x; l.z = P.z; return l; };
       const toasts = [];
       const mo = new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) toasts.push(n.textContent); });
@@ -2336,31 +2297,29 @@ async function mainBody() {
         out.merge = { lines: lines(), want: ['普通物品 ×3', '火星 +15'], whites: whites.length };
         const fd = document.querySelector('#feed .fd');
         out.style = { h: fd.getBoundingClientRect().height, font: getComputedStyle(fd).fontSize };
-        // 2）重复的技能宝石两颗：一行合计
+        // 2）重复的辅助宝石两颗：一行合计（化成火星，G.SPARK.gemDup）
         G.ui.feedClear();
-        const have = Object.keys(save.skills).find((id) => save.skills[id] > 0 && !G.SKILLS[id].weaponOnly);
-        save.blankGems = [];
-        out.useful = G.blankUseful(); // 还有能学的技能：重复的化成无铭宝石（gem-nolvl）
-        G.pickup(put('skill', { id: have }));
-        G.pickup(put('skill', { id: have }));
-        out.dup = { lines: lines(), want: '重复宝石 → ' + G.BLANK_GEM.short + ' ×2', blanks: save.blankGems.length };
-        // 3）四颗新的辅助宝石占满四行，再来一次火星：火星不挤掉宝石；再来一颗新技能宝石：挤掉最早的那颗辅助宝石
+        const have = Object.keys(G.SUPPORTS)[5];
+        if (save.supports.indexOf(have) < 0) save.supports.push(have);
+        G.pickup(put('support', have));
+        G.pickup(put('support', have));
+        out.dup = { lines: lines(), want: '重复辅助宝石 → 火星 +' + 2 * G.sparkAmt(G.SPARK.gemDup, G.sparkLvl()) };
+        // 3）四颗新的辅助宝石占满四行，再来一次火星：火星不挤掉宝石；再来第五颗新的辅助宝石：挤掉最早的那颗
         G.ui.feedClear();
         save.supports = [];
         const sids = Object.keys(G.SUPPORTS).slice(0, 4);
         for (const id of sids) G.pickup(put('support', id));
         G.addSpark(3, 'kill');
         out.full = lines();
-        const fresh = G.blankTargets().find((id) => !save.skills[id]);
+        const fresh = Object.keys(G.SUPPORTS)[4];
         out.fresh = !!fresh;
-        if (fresh) G.pickup(put('skill', { id: fresh }));
+        G.pickup(put('support', fresh));
         out.full2 = lines();
         out.names = sids.map((id) => '辅助宝石 · ' + G.SUPPORTS[id].name);
-        out.freshName = fresh ? '新技能 · ' + G.SKILLS[fresh].name : '';
+        out.freshName = '辅助宝石 · ' + G.SUPPORTS[fresh].name;
       } finally {
         mo.disconnect();
         save.bag = keep.bag;
-        save.blankGems = keep.blanks;
         save.spark = keep.spark;
         save.skills = keep.skills;
         save.supports = keep.supports;
@@ -2377,9 +2336,9 @@ async function mainBody() {
     });
     assert(r.merge.whites === 3 && JSON.stringify(r.merge.lines) === JSON.stringify(r.merge.want), '普通物品 / 火星应各并成一行：' + JSON.stringify(r.merge));
     assert(r.style.h <= 26 && r.style.font === '13px', '桌面上一行应在 26 px 以内、13 px 字：' + JSON.stringify(r.style));
-    assert(r.useful && r.dup.blanks === 2 && JSON.stringify(r.dup.lines) === JSON.stringify([r.dup.want]), '重复的技能宝石应并成一行「重复宝石 → 无铭宝石 ×2」：' + JSON.stringify(r.dup));
+    assert(JSON.stringify(r.dup.lines) === JSON.stringify([r.dup.want]), '重复的辅助宝石应并成一行「重复辅助宝石 → 火星 +N」：' + JSON.stringify(r.dup));
     assert(JSON.stringify(r.full) === JSON.stringify(r.names), '行满了时火星不应挤掉宝石：' + JSON.stringify(r.full));
-    assert(r.fresh && JSON.stringify(r.full2) === JSON.stringify(r.names.slice(1).concat([r.freshName])), '新技能宝石应挤掉最早的一行：' + JSON.stringify(r.full2) + ' / ' + r.freshName);
+    assert(r.fresh && JSON.stringify(r.full2) === JSON.stringify(r.names.slice(1).concat([r.freshName])), '第五颗新的辅助宝石应挤掉最早的一行：' + JSON.stringify(r.full2) + ' / ' + r.freshName);
     assert(!r.toasts.length, '拾取不应弹 toast：' + JSON.stringify(r.toasts));
     return r.merge.lines.join('、') + '；' + r.dup.lines[0];
   }));
@@ -3280,9 +3239,9 @@ async function mainBody() {
         delete save.skills.meteor;
         save.bar = ['blade', null, null, 'arc'];
         G.computeStats();
-        G.state.loot.length = 0;
-        const l = G.spawnLoot('skill', { id: 'meteor', lvl: 3 }, P.x, P.z);
-        G.pickup(l);
+        G.debug.give('skpt', 1); // skillpt-live：用技能点学（原来是捡技能宝石）
+        G.learnSkillPt('meteor');
+        G.debug.give('skpt', -1);
         out.learn = save.bar.join();
         // 按右键：放出的是普攻
         const tg = T.mob('brute', 6, 0);
@@ -3831,7 +3790,7 @@ async function mainBody() {
     return '0 只 ' + Math.round(r.base) + ' / 3 只 ×' + r.three.toFixed(2) + ' / 封顶 ×' + r.many.k.toFixed(2);
   }));
 
-  await step('存档迁移（武器普攻改版）：学过的裂石击退成同等级的无铭技能宝石，镶在它上面的辅助回到手里；右键上的技能带着辅助挪到第一个空格，三格都满时收进 rmbKeep；改版前拿远程武器时收起来的 rmbKeep 放回空格；不再提示（改版说明已删）', lvlFree(async () => {
+  await step('存档迁移（武器普攻改版）：学过的裂石击退成同等级的无铭技能宝石（留给旧版本；skillpt-live：技能点之前的存档读进来它算 1 点技能点），镶在它上面的辅助回到手里；右键上的技能带着辅助挪到第一个空格，三格都满时收进 rmbKeep；改版前拿远程武器时收起来的 rmbKeep 放回空格；不再提示（改版说明已删）', lvlFree(async () => {
     const r = await ev(() => {
       const KEY = 'cinder-abyss-save-v1';
       const keep = localStorage.getItem(KEY);
@@ -3843,13 +3802,13 @@ async function mainBody() {
         G.loadSave();
         G.computeStats();
         const s = G.save;
-        return { bar: s.bar.join(), keep: s.rmbKeep, skills: Object.keys(s.skills).sort().join(), blank: s.blankGems.join(), sups: s.supports.slice().sort().join(), sock: JSON.stringify(s.sockets), refund: G.cleaveRefund, moved: G.rmbMigrated, basic: G.slotSkill(1) };
+        return { bar: s.bar.join(), keep: s.rmbKeep, skills: Object.keys(s.skills).sort().join(), blank: s.blankGems.join(), skPt: s.skPt, sups: s.supports.slice().sort().join(), sock: JSON.stringify(s.sockets), refund: G.cleaveRefund, moved: G.rmbMigrated, basic: G.slotSkill(1) };
       };
       const out = {};
       try {
         const eq = { weapon: Object.assign({}, base.equip.weapon, { baseIdx: 0 }) };
         // 1) 改版前的新角色：裂石击（Lv 6，镶着蛮力 / 迅捷）在左键、掷焰（镶着多重）在右键
-        out.a = load({ equip: eq, skills: { cleave: 6, ember: 5 }, supports: ['brutal', 'haste', 'multi'], blankGems: [], rmbKeep: null,
+        out.a = load({ equip: eq, skills: { cleave: 6, ember: 5 }, supports: ['brutal', 'haste', 'multi'], blankGems: [], skPt: undefined, rmbKeep: null, // 改版前的存档没有 skPt
           sockets: { cleave: ['brutal', 'haste', null], ember: ['multi', null, null], wbasic: [null, null, null] }, bar: ['cleave', 'ember', null, null] });
         // 2) 右键上有技能（引雷，镶着连锁）、另外三格都满：收进 rmbKeep，技能和辅助都还在
         //    storm-tower：原来是链雷；链雷改成召唤雷塔后连锁镶不上了，换成同样镶得上连锁的引雷
@@ -3876,7 +3835,7 @@ async function mainBody() {
       return out;
     });
     const a = r.a;
-    assert(a.skills === 'ember' && a.blank === '6' && a.refund && a.refund.lvl === 6 && a.refund.sups.join() === 'brutal,haste', '裂石击应退成 Lv 6 无铭宝石、记下取下的辅助：' + JSON.stringify(a));
+    assert(a.skills === 'ember' && a.blank === '6' && a.skPt === 1 && a.refund && a.refund.lvl === 6 && a.refund.sups.join() === 'brutal,haste', '裂石击应退成 Lv 6 无铭宝石（读进来算 1 点技能点）、记下取下的辅助：' + JSON.stringify(a));
     assert(a.sups === 'brutal,haste,multi' && !/brutal|haste/.test(a.sock), '镶在裂石击上的辅助应回到手里（仍拥有、不在任何孔里）：' + JSON.stringify(a));
     assert(a.bar === 'ember,,,' && JSON.parse(a.sock).ember[0] === 'multi' && a.basic === 'basic_blade' && a.moved.length === 1 && a.moved[0].id === 'ember' && a.moved[0].to === 0, '右键上的掷焰应带着多重挪到空出来的左键：' + JSON.stringify(a));
     const b = r.b;
@@ -5208,32 +5167,36 @@ async function mainBody() {
     return '熔芯弹 ' + r.core.rounds + ' 发 · 余烬 ' + r.ember.jumps + ' 跳 · ' + m.name;
   }));
 
-  await step('攻击技能宝石的地面提示写的是武器伤害 × 倍率，不是「基础伤害 无」', async () => {
+  await step('「还没学的技能」里攻击技能的悬停写的是武器伤害 × 倍率，不是「基础伤害 无」（skillpt-live：技能宝石不再掉，原来查的是地上技能宝石的提示）', async () => {
     await ev(() => {
       T.arena();
-      T.clearLoot();
-      const l = G.spawnLoot('skill', { id: 'whirl', lvl: 3 }, G.player.x - 3, G.player.z + 1.5);
-      l.x = G.player.x - 3; l.z = G.player.z + 1.5; l.mesh.position.set(l.x, 0, l.z); l.t = 1; l.noAuto = true;
-      window.__G1 = l;
-      T.settle();
-      G.debug.hold(false);
+      window.__G1 = { had: G.save.skills.whirl, sock: G.save.sockets.whirl, bar: G.save.bar.slice() };
+      delete G.save.skills.whirl;
+      delete G.save.sockets.whirl;
+      for (let i = 0; i < G.save.bar.length; i++) if (G.save.bar[i] === 'whirl') G.save.bar[i] = null;
+      G.debug.give('skpt', 1);
+      G.ui.open('skills');
     });
-    await page.mouse.move(1000, 620);
-    await frames(3);
-    const pt = await ev(() => T.labelPt(window.__G1));
-    assert(pt, '旋风斩宝石的名牌不在画面里');
-    await page.mouse.move(pt.x, pt.y);
+    await frames(2);
+    await page.mouse.move(5, 5);
+    await page.hover('.sm-learn[data-skill="whirl"]');
     await until(() => document.getElementById('tip').classList.contains('on')).catch(() => {
-      throw new Error('悬停技能宝石没有出现提示');
+      throw new Error('悬停「还没学的技能」里的旋风斩没有出现提示');
     });
     const txt = await ev(() => document.getElementById('tip').innerText);
-    await page.mouse.move(1000, 620);
+    await page.mouse.move(5, 5);
     await ev(() => {
-      G.debug.hold(true);
-      T.clearLoot();
+      G.ui.close();
+      G.debug.give('skpt', -1);
+      const k = window.__G1;
+      if (k.had) G.save.skills.whirl = k.had;
+      if (k.sock) G.save.sockets.whirl = k.sock;
+      G.save.bar = k.bar;
+      G.computeStats();
+      G.persist();
     });
-    cleanText(txt, '攻击宝石的地面提示');
-    assert(txt.includes('旋风斩') && /武器伤害 × 8\d%/.test(txt) && txt.includes('当前武器') && !txt.includes('基础伤害 无'), '攻击宝石的地面提示应写武器伤害 × 倍率：' + txt.slice(0, 220));
+    cleanText(txt, '还没学的技能的悬停');
+    assert(txt.includes('旋风斩') && /武器伤害 × 8\d%/.test(txt) && txt.includes('当前武器') && !txt.includes('基础伤害 无') && txt.includes('花 1 点技能点学会'), '攻击技能的悬停应写武器伤害 × 倍率、写清花 1 点学会：' + txt.slice(0, 260));
     return txt.split('\n').find((s) => s.includes('武器伤害')) || '';
   });
 
@@ -5698,12 +5661,13 @@ async function mainBody() {
       const h1 = near.hp;
       G.debug.step(1);
       out.after = { res: P.reserved, max: P.maxMana, raw: P.maxManaRaw, on: G.auraOn('nova'), dmg: h1 - near.hp, ring: W.auraInfo().r, regen: P.manaRegen };
-      // 从地上捡起霜环：自动绑进空格，保留当场生效（不用等别的操作来重算属性）；保留的那部分魔力也不再回复
-      const lvl0 = G.save.skills.nova || 1;
+      // 学会霜环（skillpt-live：花技能点，原来是从地上捡起）：自动绑进空格，保留当场生效（不用等别的操作来重算属性）；保留的那部分魔力也不再回复
       delete G.save.skills.nova;
       G.save.bar = ['blade', null, null, 'ember'];
       G.computeStats();
-      G.pickup(G.spawnLoot('skill', { id: 'nova', lvl: lvl0 }, P.x, P.z));
+      G.debug.give('skpt', 1);
+      G.learnSkillPt('nova');
+      G.debug.give('skpt', -1);
       out.pick = { on: G.auraOn('nova'), bar: G.save.bar.slice(), res: P.reserved, max: P.maxMana, raw: P.maxManaRaw, regen: P.manaRegen };
       // 以血为引：光环改为保留生命，魔力不受影响
       const bm = Object.keys(G.TREE).find((id) => G.TREE[id].stats && G.TREE[id].stats.bloodMagic);
@@ -5727,7 +5691,7 @@ async function mainBody() {
     assert(r.ring.r > 4 && r.ring.visible, '脚下应有常驻的霜环：' + JSON.stringify(r.ring));
     assert(Math.abs(r.haste - r.time / 1.25) < 1e-9 && r.R[1] > r.R[0] * 1.1, '迅捷加快脉冲、扩域扩大半径：' + JSON.stringify(r));
     assert(!r.after.on && r.after.res === 0 && r.after.max === r.after.raw && r.after.dmg === 0 && r.after.ring === 0, '取下光环后应解除保留、停止脉冲：' + JSON.stringify(r.after));
-    assert(r.pick.on && r.pick.bar[2] === 'nova' && r.pick.res === Math.round(r.pick.raw * 0.18) && r.pick.max === r.pick.raw - r.pick.res, '捡起霜环自动绑上技能栏后应立刻保留魔力：' + JSON.stringify(r.pick));
+    assert(r.pick.on && r.pick.bar[2] === 'nova' && r.pick.res === Math.round(r.pick.raw * 0.18) && r.pick.max === r.pick.raw - r.pick.res, '学会霜环自动绑上技能栏后应立刻保留魔力：' + JSON.stringify(r.pick));
     assert(r.pick.regen < r.after.regen, '保留的魔力不应再回复（回复按保留后的上限算）：' + JSON.stringify([r.pick, r.after]));
     assert(r.blood.res === Math.round(r.blood.lifeRaw * 0.18) && r.blood.life === r.blood.lifeRaw - r.blood.res && r.blood.max === r.blood.raw && r.blood.card, '以血为引时光环应改为保留生命：' + JSON.stringify(r.blood));
     // 技能卡：保留、每跳伤害、秒伤
@@ -9557,8 +9521,9 @@ async function mainBody() {
     });
   });
 
-  await uiStep('无铭技能宝石：技能页顶部写数量（不写等级）；点两下才用掉；学会新技能自动上技能栏、等级是成长下限；已学的技能没有升级入口、接口也拒绝；第一次捡到有新手提示', async () => {
-    // 先让两个技能变回「没学会」，技能栏腾出一格
+  // skillpt-live：原来是「无铭技能宝石」这一步（顶部写数量、点两下用掉一颗、第一次捡到有提示）；无铭宝石不再有用，换成技能点
+  await uiStep('技能点：技能页顶部写「技能点 N · 已学 a / b · 下一点 L 级」；「还没学的技能」点两下才花 1 点；学会自动上技能栏、等级是成长下限；已学的没有升级入口、接口也拒绝；点用完了按钮变灰写下一点几级；遗忘点两下、退回 1 点、扣火星、辅助回辅助栏；有点可花时有新手提示', async () => {
+    // 先让两个技能变回「没学会」，技能栏腾出一格；没花的点正好 2 点
     await ev(() => {
       const s = G.save;
       for (const id of ['arc', 'meteor']) {
@@ -9570,93 +9535,120 @@ async function mainBody() {
       s.bar = ['ember', null, 'nova', null];
       s.skills.nova = 3;
       s.skills.blade = 8;
-      s.blankGems = [7, 5, 2];
+      s.skPt = 0;
+      const p = G.skillPoints();
+      s.skPt = Math.max(0, p.used - p.total) + 2;
       G.computeStats();
     });
     await page.keyboard.press('KeyG');
     let r = await ev(() => ({
-      bar: (document.querySelector('.blank-bar') || {}).innerText || '',
+      bar: (document.querySelector('.skpt-bar') || {}).innerText || '',
+      want: G.TF('已学 {a} / {b}', { a: G.skillPool().filter((id) => G.save.skills[id]).length, b: G.skillPool().length }),
+      next: G.skillPoints().next,
       learn: Array.from(document.querySelectorAll('.sm-learn')).map((b) => b.dataset.skill).sort().join(),
-      learnTxt: (document.querySelector('.sm-learn') || {}).innerText || '',
+      learnWant: G.learnable().slice().sort().join(),
+      learnTxt: (document.querySelector('.sm-learn[data-skill="arc"]') || {}).innerText || '',
       more: (document.querySelector('.skill-more .sm-title') || {}).innerText || '',
-      icon: !!T.ico(document.querySelector('.blank-bar .ico')),
       rows: Array.from(document.querySelectorAll('.sk-row')).map((n) => n.innerText).join(' | '),
       // UI-R B2：一次一张卡，每张学会的技能卡各看一遍
       ups: T.skCards((c) => c.querySelectorAll('.blank-up').length).reduce((x, y) => x + y, 0),
       names: T.skCards((c) => (c.querySelector('.sk-name') || {}).innerText || '').join(' | '),
+      blank: !!document.querySelector('.blank-bar'),
     }));
-    assert(r.bar.includes('无铭技能宝石') && r.bar.includes('×3') && !/Lv|最高/.test(r.bar) && r.icon, '技能页顶部应写数量、不写等级：' + JSON.stringify(r));
-    assert(r.learn === 'arc,meteor' && r.learnTxt.includes('学会') && !/Lv/.test(r.learnTxt + r.more), '「尚未获得」里每个技能都应能点、不写等级：' + JSON.stringify(r));
+    assert(r.bar.includes('技能点 2') && r.bar.includes(r.want) && (!r.next || r.bar.includes('下一点 ' + r.next + ' 级')) && !/Lv|无铭/.test(r.bar) && !r.blank, '技能页顶部应写「技能点 2 · 已学 a / b · 下一点 L 级」：' + JSON.stringify(r));
+    assert(r.learn === r.learnWant && /arc/.test(r.learn) && /meteor/.test(r.learn) && r.learnTxt.includes('学会 · 1 点') && r.more.includes('还没学的技能') && !/Lv/.test(r.learnTxt + r.more), '「还没学的技能」里每个能学的都应能点、写「学会 · 1 点」、不写等级：' + JSON.stringify(r));
     assert(r.ups === 0 && r.names && !/Lv/.test(r.names) && !/Lv /.test(r.rows), '已学技能卡 / 技能列表上不应有等级、也不应有升级入口：' + JSON.stringify(r));
-    cleanText(await ev(() => T.bodyText()), '带无铭宝石的技能页');
+    cleanText(await ev(() => T.bodyText()), '有技能点的技能页');
 
     // 防误点：点一下只是选中；点别的就换成选中别的；悬停写清楚会发生什么
     await page.locator('.sm-learn[data-skill="arc"]').scrollIntoViewIfNeeded();
     await page.click('.sm-learn[data-skill="arc"]');
-    r = await ev(() => ({ gems: G.save.blankGems.join(), arc: !!G.save.skills.arc, armed: document.querySelector('.sm-learn[data-skill="arc"]').classList.contains('armed'), txt: document.querySelector('.sm-learn[data-skill="arc"]').innerText, tip: document.getElementById('tip').innerText }));
-    assert(r.gems === '7,5,2' && !r.arc && r.armed && r.txt.includes('再点一次'), '点第一下不应用掉宝石，而是等着确认：' + JSON.stringify(r));
-    assert(r.tip.includes('用掉一颗') && r.tip.includes('雷塔') && r.tip.includes('技能随角色等级成长') && !/Lv|宝石等级/.test(r.tip), '悬停提示应写明用掉一颗学会雷塔、不写等级：' + r.tip);
+    r = await ev(() => ({ free: G.skillPoints().free, arc: !!G.save.skills.arc, armed: document.querySelector('.sm-learn[data-skill="arc"]').classList.contains('armed'), txt: document.querySelector('.sm-learn[data-skill="arc"]').innerText, tip: document.getElementById('tip').innerText }));
+    assert(r.free === 2 && !r.arc && r.armed && r.txt.includes('再点一次学会'), '点第一下不应花点，而是等着确认：' + JSON.stringify(r));
+    assert(r.tip.includes('花 1 点技能点学会') && r.tip.includes('雷塔') && r.tip.includes('技能随角色等级成长') && !/Lv|宝石等级/.test(r.tip), '悬停提示应写明花 1 点学会雷塔、不写等级：' + r.tip);
     await page.click('.sm-learn[data-skill="meteor"]');
-    r = await ev(() => ({ gems: G.save.blankGems.join(), arcArmed: document.querySelector('.sm-learn[data-skill="arc"]').classList.contains('armed'), metArmed: document.querySelector('.sm-learn[data-skill="meteor"]').classList.contains('armed') }));
-    assert(r.gems === '7,5,2' && !r.arcArmed && r.metArmed, '点另一个技能应改为选中它，仍不用掉宝石：' + JSON.stringify(r));
-    // 再点一次：学会（存档里记成长下限），用掉记的数最低的那颗（高的留给可能读档的旧版本），自动放进技能栏的空格
+    r = await ev(() => ({ free: G.skillPoints().free, arcArmed: document.querySelector('.sm-learn[data-skill="arc"]').classList.contains('armed'), metArmed: document.querySelector('.sm-learn[data-skill="meteor"]').classList.contains('armed') }));
+    assert(r.free === 2 && !r.arcArmed && r.metArmed, '点另一个技能应改为选中它，仍不花点：' + JSON.stringify(r));
+    // 再点一次：学会（存档里记成长下限），花 1 点，自动放进技能栏的空格
     await page.click('.sm-learn[data-skill="meteor"]');
-    r = await ev(() => ({ gems: G.save.blankGems.join(), lvl: G.save.skills.meteor, floor: G.gemFloor(), sock: JSON.stringify(G.save.sockets.meteor), bar: G.save.bar.join(), msg: (document.querySelector('.bk-msg') || {}).innerText || '', toast: T.toasts(), card: !!(T.skCard('meteor') && document.querySelector('.skill-card [data-act="bind"][data-skill="meteor"]')), stored: JSON.parse(localStorage.getItem('cinder-abyss-save-v1')).blankGems.join() }));
-    assert(r.lvl === r.floor && r.gems === '7,5' && r.stored === '7,5', '学会陨火应记成长下限、用掉最低的那颗：' + JSON.stringify(r));
+    r = await ev(() => ({ free: G.skillPoints().free, lvl: G.save.skills.meteor, floor: G.gemFloor(), sock: JSON.stringify(G.save.sockets.meteor), bar: G.save.bar.join(), msg: (document.querySelector('.skpt-bar .bk-msg') || {}).innerText || '', top: (document.querySelector('.skpt-bar .bk-top') || {}).innerText || '', toast: T.toasts(), card: !!(T.skCard('meteor') && document.querySelector('.skill-card [data-act="bind"][data-skill="meteor"]')), stored: !!JSON.parse(localStorage.getItem('cinder-abyss-save-v1')).skills.meteor }));
+    assert(r.lvl === r.floor && r.free === 1 && r.top.includes('技能点 1') && r.stored, '学会陨火应记成长下限、花 1 点、写进存档：' + JSON.stringify(r));
     assert(r.sock === '[null,null,null]' && r.bar === 'ember,,nova,meteor' && r.card, '学会后应开好辅助槽并自动放进技能栏的空格（右键不算空格）：' + JSON.stringify(r));
-    assert(r.msg.includes('陨火') && !/Lv/.test(r.msg) && !r.toast.includes('陨火'), '学会后应在技能页给出提示（不写等级、不弹 toast）：' + JSON.stringify(r));
+    assert(r.msg.includes('陨火') && r.msg.includes('学会了') && !/Lv/.test(r.msg) && !r.toast.includes('陨火'), '学会后应在技能页给出提示（不写等级、不弹 toast）：' + JSON.stringify(r));
     await until(() => document.querySelectorAll('#slots .slot')[3].dataset.skill === 'meteor').catch(() => {
       throw new Error('HUD 技能栏没有同步');
     });
 
-    // 已学的技能：接口拒绝，宝石不动
-    r = await ev(() => ({ api: G.useBlankGem('nova'), gems: G.save.blankGems.join(), lvl: G.save.skills.nova }));
-    assert(r.api === null && r.gems === '7,5' && r.lvl === 3, '已学会的技能不应能用无铭宝石：' + JSON.stringify(r));
-    // 用完最后一颗：顶部写「已用完」，「尚未获得」变回不可点的列表
-      r = await ev(() => {
-      G.save.blankGems = [];
-      G.ui.refresh();
-      return { bar: (document.querySelector('.blank-bar') || {}).innerText || '', learn: document.querySelectorAll('.sm-learn').length, api: G.useBlankGem('arc') };
-    });
-    assert(r.learn === 0 && r.api === null, '没有无铭宝石时不应有使用入口：' + JSON.stringify(r));
-    await closePanel();
-    r = await ev(() => { G.ui.open('skills'); const b = !!document.querySelector('.blank-bar'); G.ui.close(); return b; });
-    assert(!r, '手里没有无铭宝石时技能页顶部不应显示持有条');
+    // 已学的技能：接口拒绝，点数不动
+    r = await ev(() => ({ api: G.learnSkillPt('nova'), why: G.learnBlock('nova'), free: G.skillPoints().free, lvl: G.save.skills.nova }));
+    assert(r.api === null && r.why === 'known' && r.free === 1 && r.lvl === 3, '已学会的技能不应能再花点：' + JSON.stringify(r));
 
-    // 新手提示：第一次捡到时出现，告诉玩家到技能页去用；技能页里接着提示；用掉一颗就算做到了
+    // 遗忘陨火：点一下选中，再点一次才忘；退回 1 点、扣火星（和换刻式一样的价钱）、镶着的辅助回辅助栏、技能栏空出来
+    r = await ev(() => {
+      const s = G.save, sup = Object.keys(G.SUPPORTS).find((id) => G.supportFits('meteor', id));
+      if (s.supports.indexOf(sup) < 0) s.supports.push(sup);
+      for (const k of Object.keys(s.sockets)) s.sockets[k] = s.sockets[k].map((x) => (x === sup ? null : x));
+      s.sockets.meteor[0] = sup;
+      s.spark = G.forgetCost() + 5;
+      G.computeStats();
+      G.ui.open('skills', 'meteor'); // 桌面一次一张卡：选中陨火
+      return { sup, cost: G.forgetCost() };
+    });
+    const fcost = r.cost, fsup = r.sup;
+    await page.locator('.sk-fgt [data-act="forget"][data-skill="meteor"]').scrollIntoViewIfNeeded();
+    r = await ev(() => ((document.querySelector('.sk-fgt') || {}).innerText || ''));
+    assert(r.includes('遗忘 · 退回 1 点 · ' + fcost + ' 火星') && r.includes('镶着的辅助宝石退回，刻式留着'), '陨火卡上的遗忘一行不对：' + r);
+    await page.click('.sk-fgt [data-act="forget"][data-skill="meteor"]');
+    r = await ev(() => ({ met: !!G.save.skills.meteor, spark: G.save.spark, txt: (document.querySelector('.sk-fgt [data-act="forget"]') || {}).innerText || '' }));
+    assert(r.met && r.spark === fcost + 5 && r.txt.includes('再点一次遗忘'), '遗忘点第一下不应忘掉：' + JSON.stringify(r));
+    await page.click('.sk-fgt [data-act="forget"][data-skill="meteor"]');
+    r = await ev((sup) => ({ met: !!G.save.skills.meteor, sock: !!G.save.sockets.meteor, spark: G.save.spark, free: G.skillPoints().free, bar: G.save.bar.join(), sup: G.save.supports.indexOf(sup) >= 0, msg: (document.querySelector('.skpt-bar .bk-msg') || {}).innerText || '', back: Array.from(document.querySelectorAll('.sm-learn')).some((b) => b.dataset.skill === 'meteor') }), fsup);
+    assert(!r.met && !r.sock && r.spark === 5 && r.free === 2 && r.bar === 'ember,,nova,' && r.sup && r.back && /忘掉了「陨火」，退回 1 点技能点，1 颗辅助宝石/.test(r.msg), '遗忘陨火：退回 1 点、扣 ' + fcost + ' 火星、辅助回来、技能栏空出、回到「还没学的技能」：' + JSON.stringify(r));
+
+    // 点用完：「还没学的技能」变灰、写下一点几级（或没有了），接口拒绝
+    r = await ev(() => {
+      const s = G.save;
+      s.skPt = 0;
+      const p = G.skillPoints();
+      s.skPt = Math.max(0, p.used - p.total);
+      G.ui.refresh();
+      const nx = G.skillPoints().next;
+      return { free: G.skillPoints().free, nx, note: (document.querySelector('.skill-more.no-pt .sm-title') || {}).innerText || '', dis: Array.from(document.querySelectorAll('.sm-learn')).every((b) => b.getAttribute('aria-disabled') === 'true'), api: G.learnSkillPt('arc'), why: G.learnBlock('arc') };
+    });
+    r.dot = await until(() => !document.getElementById('kh-sk').classList.contains('on')).then(() => false, () => true); // HUD 按节流刷新
+    assert(r.free === 0 && r.dis && r.api === null && r.why === 'pts' && (r.nx ? r.note.includes('下一点：' + r.nx + ' 级') : r.note.includes('没有技能点了')) && !r.dot, '没有技能点时应变灰、写下一点几级、接口拒绝、HUD 没有红点：' + JSON.stringify(r));
+    await closePanel();
+
+    // 新手提示：有点可花时出现，告诉玩家到技能页去学；技能页里接着提示；花掉一点就算做到了
     await ev(() => {
       T.arena();
       T.hintsSeen();
-      delete G.save.tut.blank;
+      delete G.save.tut.skpt;
       G.save.opts.hints = true; // hint-once：开关打开（uiStep 收尾时拿掉）
       G.ui.hintsGap(0);
-      G.save.blankGems = [];
-      const P = G.player;
-      const l = G.spawnLoot('blank', {}, P.x, P.z);
-      T.tp(l.x, l.z);
+      G.debug.give('skpt', 1);
       G.debug.step(0.5);
       G.debug.hold(false);
     });
-    await until(() => G.ui.hints().current === 'blank' && G.ui.hints().state === 'show' && document.getElementById('coach').classList.contains('on')).catch(() => {
-      throw new Error('第一次捡到无铭宝石时没有出现新手提示');
+    await until(() => G.ui.hints().current === 'skpt' && G.ui.hints().state === 'show' && document.getElementById('coach').classList.contains('on')).catch(() => {
+      throw new Error('有技能点时没有出现新手提示');
     });
-    r = await ev(() => document.getElementById('coach').innerText);
-    assert(r.includes('无铭技能宝石') && r.includes('G') && r.includes('技能页') && !r.includes('升级'), '新手提示没有说清楚去技能页用：' + r);
+    r = await ev(() => ({ coach: document.getElementById('coach').innerText, dot: document.getElementById('kh-sk').classList.contains('on') }));
+    assert(r.coach.includes('技能点') && r.coach.includes('G') && r.coach.includes('技能页') && !r.coach.includes('升级') && r.dot, '新手提示没有说清楚去技能页学 / HUD 的技能键没有红点：' + JSON.stringify(r));
     await page.keyboard.press('KeyG');
     r = await ev(() => (document.querySelector('#panel-body .pg-note.coach') || {}).innerText || ''); // UI-R B2：新手提示在页面底部那一行
-    assert(r.includes('再点一次') && !/Lv/.test(r), '技能页里应接着提示怎么用：' + r);
+    assert(r.includes('再点一次') && !/Lv/.test(r), '技能页里应接着提示怎么学：' + r);
     await page.locator('.sm-learn[data-skill="arc"]').scrollIntoViewIfNeeded();
     await page.click('.sm-learn[data-skill="arc"]');
     await page.click('.sm-learn[data-skill="arc"]');
-    await until(() => !!G.save.tut.blank).catch(() => {
-      throw new Error('用掉一颗之后新手提示没有标记为看过');
+    await until(() => !!G.save.tut.skpt && G.ui.hints().current !== 'skpt').catch(() => {
+      throw new Error('花掉一点之后新手提示没有标记为看过 / 没有收起');
     });
     r = await ev(() => ({ arc: G.save.skills.arc, floor: G.gemFloor() }));
-    assert(r.arc === r.floor, '通过提示引导学会的链雷应记成长下限：' + JSON.stringify(r));
+    assert(r.arc === r.floor, '通过提示引导学会的雷塔应记成长下限：' + JSON.stringify(r));
     await closePanel();
     await ev(() => {
       G.debug.hold(true);
-      G.save.blankGems = [];
       G.save.skills.blade = 1;
       G.save.skills.nova = 1;
       G.persist();
@@ -9678,7 +9670,8 @@ async function mainBody() {
       G.save.level = 1;
       G.computeStats();
       G.save.bag.length = 0;
-      G.save.blankGems = []; // 前面的步骤里可能随机捡到过无铭宝石：它的提示会插队
+      G.save.skPt = 0; // skillpt-live：没花的技能点的提示会插队（原来是前面随机捡到的无铭宝石）
+      G.save.skPt = Math.max(0, G.skillPoints().used - G.skillPtTotal());
       G.save.tut = {};
       G.save.opts.hints = true; // hint-once：开关打开（uiStep 收尾时拿掉）
       G.ui.refresh();
@@ -9740,7 +9733,7 @@ async function mainBody() {
     await closePanel();
     // 本次从 1 级玩上来的角色中途升到 3 级：基础提示照出，不会被当成老角色悄悄跳过（回归：翻滚提示曾因此从不出现）
     await ev(() => {
-      G.save.tut = { move: 1, attack: 1, bag: 1, craft: 1, support: 1, passive: 1, combo: 1, poise: 1, wskill: 1 };
+      G.save.tut = { move: 1, attack: 1, bag: 1, craft: 1, support: 1, passive: 1, combo: 1, poise: 1, wskill: 1, skpt: 1 }; // skillpt-live：+ skpt（3 级有技能点，别插队）
       G.save.level = 3;
       T.mob('husk', 9, 0, { speed: 0, atkCd: 1e9 });
     });
@@ -9756,7 +9749,7 @@ async function mainBody() {
     await ev(() => { G.clearEnemies(); G.player.roll.cd = 0; });
     // 读档时已经 3 级以上的老角色：基础操作的提示直接跳过（只在读档那一刻判定）
     await ev(() => {
-      G.save.tut = { bag: 1, craft: 1, support: 1, passive: 1 };
+      G.save.tut = { bag: 1, craft: 1, support: 1, passive: 1, skpt: 1 }; // skillpt-live：+ skpt（5 级有技能点，别插队）
       G.save.level = 5;
       G.persist();
       G.loadSave();
@@ -9769,7 +9762,7 @@ async function mainBody() {
     assert(r.current === null && r.veteran, '老角色不应看到基础提示：' + JSON.stringify(r));
     // 要开面板才做得了的提示（天赋）亮着时生命见底：喝药的提示立刻顶上来；hint-once：被顶掉的那条也算看过，之后不再出
     await ev(() => {
-      G.save.tut = { move: 1, attack: 1, dodge: 1, combo: 1, poise: 1, loot: 1, bag: 1, craft: 1, support: 1, execute: 1, boss: 1, portal: 1, wskill: 1 };
+      G.save.tut = { move: 1, attack: 1, dodge: 1, combo: 1, poise: 1, loot: 1, bag: 1, craft: 1, support: 1, execute: 1, boss: 1, portal: 1, wskill: 1, skpt: 1 }; // skillpt-live：+ skpt（升级给技能点，别插队）
       G.resetPassives();
       G.player.flask.life = 3;
     });
@@ -9848,7 +9841,7 @@ async function mainBody() {
       G.save.level = 5;
       G.computeStats();
       G.save.bag.length = 0;
-      G.save.blankGems = [];
+      G.save.skPt = 0; // skillpt-live：没花的技能点的提示别插队（原来清的是无铭宝石）
       G.save.opts.hints = true;
       const tut = {};
       for (const id of G.ui.hints().all) if (id !== 'passive') tut[id] = 1;
@@ -11660,7 +11653,7 @@ async function mainBody() {
         const en1 = snap1.filter((d) => d === 'enemy').length;
         const clutter = () => {
           for (let i = 0; i < 6; i++) G.spawnLoot('item', G.rollItem(5, i % 3), 1, 1);
-          G.spawnLoot('skill', { id: 'nova', lvl: 3 }, 2, 0);
+          G.spawnLoot('support', Object.keys(G.SUPPORTS)[0], 2, 0); // skillpt-live：原来是一颗技能宝石（不再掉）
           G.spawnLoot('item', G.rollItem(5, 1), 2, 1); // forge-live：原来是一颗通货（地上不再有通货）
           G.spawnProjectile({ owner: 'e', x: 1, z: 1, dx: 1, dz: 0, dmg: 1, dtype: 'fire' });
           G.spawnProjectile({ owner: 'p', x: 1, z: 1, dx: 0, dz: 1, ctx: G.skillCtx('ember'), color: 0xff8a3c });
@@ -11823,9 +11816,8 @@ async function mainBody() {
         return out;
       });
       assert(r.dead && r.removed, '首领没有死亡或尸体没有移除');
-      // 技能宝石：本职业用不上的落地就是无铭技能宝石（class-d2），首杀另有保底的一颗无铭，所以「技能宝石或多出来的那颗无铭」算掉了
-      assert(r.kinds.item >= 2 && !r.kinds.cur && ((r.kinds.skill || 0) >= 1 || (r.kinds.blank || 0) >= (r.first ? 2 : 1)) && r.kinds.support >= 1, '首领掉落不对（loot-trim 起装备是保底 1 件稀有 + 1 件；技能宝石用不上的化为无铭）：' + JSON.stringify(r.kinds));
-      assert(!r.first || r.kinds.blank >= 1, '首领首杀应必掉一颗无铭技能宝石：' + JSON.stringify(r.kinds));
+      // skillpt-live：技能宝石 / 无铭宝石不再掉（原来查「技能宝石或首杀保底的无铭宝石掉了」）；辅助宝石照旧
+      assert(r.kinds.item >= 2 && !r.kinds.cur && !r.kinds.skill && !r.kinds.blank && r.kinds.support >= 1, '首领掉落不对（loot-trim 起装备是保底 1 件稀有 + 1 件；不再掉技能 / 无铭宝石，辅助照旧）：' + JSON.stringify(r.kinds));
       assert(r.spk.includes(r.sparkWant) && r.spark > 0, '首领的火星应直接进账 ' + r.sparkWant + '，实际 ' + JSON.stringify(r.spk) + '（共 ' + r.spark + '）');
       assert(r.rare && r.minRarity >= 1, '首领应至少掉 1 件稀有，其余至少魔法');
       assert(r.portal && r.portal.mesh && Math.abs(r.portal.x - r.bp.x) < 1e-6, '没有在场地中央生成传送门');
@@ -23098,7 +23090,7 @@ async function mainBody() {
     return '事件条 ' + r.go.txt + ' / ' + r.quit.txt + ' · 药剂 ' + r.feed[0] + ' · ' + r.lvl.cur;
   });
 
-  await step('异兆「拾烬客」：按 F 打开货架（至少 1 件稀有），买得起才能买、扣对价钱；卖东西按分解价、魔法以上多给一点火星；烛芯任意 2 换 1（层级 2 起）', async () => {
+  await step('异兆「拾烬客」：按 F 打开货架（至少 1 件稀有），买得起才能买、扣对价钱；卖东西按分解价、魔法以上多给一点火星；烛芯任意 2 换 1（层级 2 起）；两格宝石都是辅助（skillpt-live：不再卖技能宝石）', async () => {
     await encKit();
     const r = await ev(() => {
       const S = G.state, P = G.player, sv = G.save, out = {};
@@ -23112,8 +23104,8 @@ async function mainBody() {
         out.html = !!document.querySelector('#panel-body .trader .trd-row');
         const st = enc.stock;
         out.rare = st.filter((o) => o.kind === 'item' && o.item.rarity >= 2).length;
-        out.gem = st.some((o) => o.kind === 'skill' || o.kind === 'support');
-        out.sup = st.filter((o) => o.kind === 'support').length; // 另外固定一格辅助（support-expand）
+        out.gem = !st.some((o) => o.kind === 'skill'); // skillpt-live：宝石那一格总是辅助（不再卖技能宝石）
+        out.sup = st.filter((o) => o.kind === 'support').length; // 宝石格 + 另外固定一格辅助（support-expand）
         // forge-live：价钱是一个火星数（G.TRADER.price 按物品等级取整到 5），原来是几种通货
         const price = st[0].price;
         out.price = [typeof price, price % 5, price === G.sparkPrice(st[0].item.rarity >= 2 ? G.TRADER.price.rare : G.TRADER.price.magic, enc.level)];
@@ -23154,7 +23146,7 @@ async function mainBody() {
       }
       return out;
     });
-    assert(r.F && r.open && r.html && r.rare >= 1 && r.gem && r.sup >= 1, '拾烬客的货架不对：' + JSON.stringify(r));
+    assert(r.F && r.open && r.html && r.rare >= 1 && r.gem && r.sup === 2, '拾烬客的货架不对（skillpt-live：两格宝石都是辅助）：' + JSON.stringify(r));
     assert(r.price.join() === 'number,0,true', '货架上装备的价钱应是 G.TRADER.price 的份数（稀有 / 魔法）按物品等级折成火星、取整到 5：' + JSON.stringify(r.price));
     assert(r.poor === 'cost' && r.buy === true && r.left.join() === '7' && r.inBag && r.twice === 'none', '买东西不对（差 1 火星不卖，够了扣正好的价）：' + JSON.stringify(r));
     assert(r.sell, '卖东西应按分解价、魔法以上多给一点火星：' + JSON.stringify(r));
@@ -24315,7 +24307,7 @@ async function mainBody() {
     return '倒下 ' + r.d1 + ' · 退还 ' + r.refund;
   });
 
-  await step('余烛殿·掉落：首杀必掉一件巅峰渊契（熄烛冠 / 双生坠，没拾到过的优先）、记首杀和 2 点天赋；不记区域通关、不开下一层；之后 30%，连续 3 次没掉第 4 次必掉；另 20% 掉一件普通渊契；打完开传送门、读档不再回余烛殿', async () => {
+  await step('余烛殿·掉落：首杀必掉一件巅峰渊契（熄烛冠 / 双生坠，没拾到过的优先）、记首杀和 2 点天赋、1 点技能点（skillpt-live）；不再掉无铭宝石；不记区域通关、不开下一层；之后 30%，连续 3 次没掉第 4 次必掉；另 20% 掉一件普通渊契；打完开传送门、读档不再回余烛殿', async () => {
     const r = await ev(() => {
       const S = G.state, sv = G.save, out = {};
       const keep = { kills: JSON.stringify(sv.bossKills), cleared: JSON.stringify(sv.cleared), maxTier: sv.maxTier, pin: JSON.stringify(sv.pinnacle), found: JSON.stringify(sv.relic.found) };
@@ -24325,7 +24317,7 @@ async function mainBody() {
       sv.pinnacle = { kills: 0, pity: 0 };
       sv.relic.found.xizhu = true;
       delete sv.relic.found.shuangsheng;
-      const pts0 = G.passivePoints().total, lv0 = sv.level;
+      const pts0 = G.passivePoints().total, lv0 = sv.level, sk0 = G.skillPtTotal(lv0);
       const kill = (fix) => {
         G.enterPinnacle(2);
         T.clearLoot();
@@ -24339,6 +24331,8 @@ async function mainBody() {
       out.pinSpark = [sv.spark - sp0, G.sparkAmt(G.SPARK.pin, Math.max(1, S.boss.level))]; // forge-live：100 份火星直接到账（原来掉 6 颗通货）
       out.first = k1.join() + ' ' + JSON.stringify(S.pinLast);
       out.pts = G.passivePoints().total - pts0 - (sv.level - lv0); // 击杀的经验可能升级：只看首杀给的那 2 点
+      out.skpt = G.skillPtTotal(lv0) - sk0; // 技能点：首杀给 1 点（按击杀前的等级比，升级给的不算；按等级给的到上限时这 1 点也算在上限里）
+      out.skCap = 1 + G.skillPtLevel(lv0) >= G.SKPT.cap;
       out.noClear = JSON.stringify(sv.cleared) === keep.cleared && sv.maxTier === mt;
       out.portal = !!S.portal && !(sv.run && sv.run.pin);
       out.loot = S.loot.filter((l) => l.kind === 'item' && l.data.rarity === 2).length + '/' + (out.pinSpark[0] === out.pinSpark[1] && out.pinSpark[0] > 0 ? 'spark' : 'x' + out.pinSpark.join(':')) + '/' + S.loot.filter((l) => l.kind === 'blank').length + '/' + S.loot.filter((l) => l.kind === 'support').length;
@@ -24356,8 +24350,8 @@ async function mainBody() {
       sv.maxTier = keep.maxTier;
       return out;
     });
-    assert(/^shuangsheng /.test(r.first) && /"first":true/.test(r.first) && r.pts === 2 && r.noClear && r.portal, '首杀不对：' + JSON.stringify(r));
-    assert(r.loot === '3/spark/1/2', '必掉的件数不对（3 稀有、100 份火星、1 无铭、2 辅助）：' + r.loot);
+    assert(/^shuangsheng /.test(r.first) && /"first":true/.test(r.first) && r.pts === 2 && r.skpt === (r.skCap ? 0 : 1) && r.noClear && r.portal, '首杀不对（技能点 +1）：' + JSON.stringify(r));
+    assert(r.loot === '3/spark/0/2', '必掉的件数不对（3 稀有、100 份火星、不再掉无铭宝石（skillpt-live，原来 1 颗）、2 辅助）：' + r.loot);
     assert(r.pity === '0001 {"kills":5,"pity":0}' && r.chance === 1 && r.normal === '1+1', '保底 / 几率不对：' + JSON.stringify(r));
     return '首杀 ' + r.first.split(' ')[0] + ' · 保底 ' + r.pity.split(' ')[0];
   });
@@ -28944,9 +28938,9 @@ async function d2b2Steps() {
     return JSON.stringify(r.cnt) + ' · ' + r.who;
   });
 
-  await step('D2b-2·没有职业的存档：精英掉 600 多颗技能宝石都在职业之前的 20 种里（新宝石一颗不掉）；有职业时 30 种都掉得出来（hunter-kit：+ 索命印）', async () => {
+  await step('D2b-2·没有职业的存档：挑技能宝石的那一下（skillpt-live 起只抽随机数、不再掉落，原来查精英实际掉的）挑 6000 次都在职业之前的 20 种里（新宝石一颗不挑）；有职业时 30 种都挑得出来（hunter-kit：+ 索命印）', async () => {
     const r = await ev(() => {
-      const S = G.save, L = G.state.loot, l0 = L.length;
+      const S = G.save;
       const lvl0 = S.level;
       S.level = 30;
       // gem-nolvl：掉落总是先挑没学会的，这里又不拾取——要看池子里有哪些，就让全部技能都学会（挑到的是重复的，从整个池子里按职业加权挑）
@@ -28959,16 +28953,8 @@ async function d2b2Steps() {
         const got = new Set();
         let n = 0;
         for (let i = 0; i < 6000; i++) {
-          G.dropLoot({ x: G.player.x, z: G.player.z, level: 20, elite: true, horde: false, hordeK: 1 });
-          for (const l of L.splice(l0)) {
-            // 有职业时本职业用不了的宝石落地就是无铭宝石（data.from 记着原来是哪颗）
-            const id = l.kind === 'skill' ? l.data.id : l.kind === 'blank' && l.data.from ? l.data.from : null;
-            if (id) {
-              got.add(id);
-              n++;
-            }
-            G.world.removeMesh(l.mesh);
-          }
+          got.add(G.pickSkillGem(0.7).id);
+          n++;
         }
         return { n, ids: [...got].sort() };
       };
@@ -28981,9 +28967,9 @@ async function d2b2Steps() {
       const all = new Set([...b.ids, ...c.ids, ...d.ids]);
       return { n0: a.n, ids0: a.ids.length, bad0: a.ids.filter((id) => !old.has(id) || NEW.indexOf(id) >= 0), all: all.size, miss: G.GEM_SKILLS.filter((id) => !all.has(id)) };
     });
-    assert(r.n0 >= 600 && !r.bad0.length && r.ids0 === 20, '没有职业时掉了职业专属的宝石：' + JSON.stringify(r));
-    assert(r.all === 30 && !r.miss.length, '有职业时有的宝石掉不出来：' + JSON.stringify(r));
-    return '没有职业 ' + r.n0 + ' 颗（' + r.ids0 + ' 种）；有职业 30 种都掉过';
+    assert(r.n0 === 6000 && !r.bad0.length && r.ids0 === 20, '没有职业时挑到了职业专属的宝石：' + JSON.stringify(r));
+    assert(r.all === 30 && !r.miss.length, '有职业时有的宝石挑不出来：' + JSON.stringify(r));
+    return '没有职业 ' + r.ids0 + ' 种；有职业 30 种都挑过';
   });
 
   await step('D2b-2·绑定：烬卫拿重兵能放烬甲 / 燎地 / 心火；夜猎拿双匕能放烬甲，拿猎弓能放绊雷 / 跳射；炉匠拿枪能放绊雷；武器不对时放不出来', lvlFree(async () => {
@@ -30051,8 +30037,8 @@ async function langSteps() {
       await install();
     }
   });
-  // class-exclusive：老存档的引星人（雷塔 / 仆从学着、在技能栏上）在英文下读档——一样卸下、变灰；原因、卡上的说明和换无铭宝石的确认框都是英文（没有汉字），点「Keep It」不换
-  await step('职业·召唤 / 装填收归（英文）：老存档的引星人带着雷塔 / 仆从，?lang=en 读档不报错、从技能栏卸下、记进锁定；原因写「Lamplighter only」，技能卡和确认框里没有汉字；「Keep It」不换', async () => {
+  // class-exclusive：老存档的引星人（雷塔 / 仆从学着、在技能栏上）在英文下读档——一样卸下、变灰；原因、卡上的说明都是英文（没有汉字）；skillpt-live：换无铭宝石的确认框没了，改查技能点一行 / 还没学的技能 / 遗忘一行
+  await step('职业·召唤 / 装填收归（英文）：老存档的引星人带着雷塔 / 仆从，?lang=en 读档不报错、从技能栏卸下、记进锁定；原因写「Lamplighter only」，技能卡里没有汉字；skillpt-live：换无铭宝石的按钮和确认框没了，技能点那一行、「还没学的技能」、掷焰卡上的遗忘一行都是英文', async () => {
     const KEY = 'cinder-abyss-save-v1';
     const pre = await ev((KEY) => {
       const cur0 = G.slots ? G.slots.cur() : 0, key = cur0 ? KEY + '-s' + (cur0 + 1) : KEY;
@@ -30085,16 +30071,14 @@ async function langSteps() {
         G.ui.open('skills', 'arc');
         const card = document.querySelector('.skill-card.cls-off');
         out.card = card ? card.innerText.replace(/\s+/g, ' ') : '';
-        const btn = document.querySelector('[data-act="conv-ask"]');
-        out.btn = !!btn;
-        if (btn) btn.click();
-        await new Promise((r) => requestAnimationFrame(r));
-        const box = document.getElementById('confirm');
-        out.dlg = box.classList.contains('on') ? box.innerText.replace(/\s+/g, ' ') : '';
-        const no = box.querySelector('[data-act="drop-no"]');
-        if (no) no.click();
-        await new Promise((r) => requestAnimationFrame(r));
-        out.kept = !!G.save.skills.arc && !box.classList.contains('on') && G.save.blankGems.length === 0;
+        out.btn = !!document.querySelector('[data-act="conv-ask"]');
+        const txt = (q) => (document.querySelector(q) || {}).innerText || '';
+        out.ptbar = txt('.skpt-bar').replace(/\s+/g, ' ');
+        out.learn = txt('.skill-more').replace(/\s+/g, ' ');
+        G.ui.close();
+        G.ui.open('skills', 'ember');
+        out.fgt = txt('.sk-fgt').replace(/\s+/g, ' ');
+        out.kept = !!G.save.skills.arc;
         G.ui.close();
         return out;
       });
@@ -30102,9 +30086,9 @@ async function langSteps() {
       await load(pre.save0, '');
     }
     assert(en.lang === 'en' && en.cls === 'star' && en.bar === 'ember,,,' && en.lock === 'arc,thrall', '英文：老引星人读档一样卸下、记进锁定：' + JSON.stringify(en));
-    assert(/Lamplighter only/.test(en.why || '') && !han.test(en.why || '') && en.btn && en.card && !han.test(en.card), '英文：原因和技能卡没有汉字：' + JSON.stringify(en));
-    assert(en.dlg && !han.test(en.dlg) && en.kept, '英文：确认框没有汉字，「Keep It」不换：' + JSON.stringify(en));
-    return en.why + ' · ' + en.dlg.slice(0, 120);
+    assert(/Lamplighter only/.test(en.why || '') && !han.test(en.why || '') && !en.btn && en.card && !han.test(en.card) && en.kept, '英文：原因和技能卡没有汉字，没有换无铭宝石的按钮：' + JSON.stringify(en));
+    assert(/Skill Points/.test(en.ptbar) && /Not learned yet/.test(en.learn) && /Learn · 1 pt/.test(en.learn) && /Unlearn/.test(en.fgt) && !han.test(en.ptbar + en.learn + en.fgt), '英文：技能点一行、还没学的技能、遗忘一行没有汉字：' + JSON.stringify(en));
+    return en.why + ' · ' + en.ptbar + ' · ' + en.fgt;
   });
 }
 
@@ -33907,6 +33891,8 @@ async function classSteps() {
   // 没有职业的存档：一串物品、怪物掉落（精英 / 普通 / 区域刷的怪）、拾烬客的货架，去掉 uid（带时间戳）后的 JSON 和随机数调用次数。
   // gem-nolvl：技能宝石 / 无铭宝石没有等级了（掷等级的那次随机数照抽），比的时候两边都去掉 lvl；
   // 起手一个技能都没学：宝石总是挑没学会的（改版前怪物 70%），什么都没学时两边挑到的是同一颗，随机数次数也一样
+  // skillpt-live：技能 / 无铭宝石不再落地（挑宝石、落点的随机数照抽）：旧版本那边的技能 / 无铭宝石不比、只数件数，取随机数的次数照样逐次一样；
+  // 拾烬客的宝石格总是辅助：旧版本摆技能宝石的那几次新版本多抽一颗辅助，所以货架每次打开前两边重新播种，只比物品格和旧版本也是辅助的那几次
   const dropSeq = () => {
     window.__testRand.seed('class-nocls-drops');
     const S = G.save;
@@ -33949,20 +33935,28 @@ async function classSteps() {
         delete o.lvl;
         return o;
       };
-      for (const l of L.slice(l0)) if (l.kind !== 'cur') loot.push({ k: l.kind, d: l.kind === 'item' ? strip(l.data) : noLvl(l.data) });
-      const stock = [];
-      for (let i = 0; i < 30; i++) stock.push(G.traderOpen({ level: 10 + i }).map((o) => ({ k: o.kind, d: o.item ? strip(o.item) : noLvl(o.data) })));
+      var nDrop = n, gems = 0;
+      for (const l of L.slice(l0)) {
+        if (l.kind === 'skill' || l.kind === 'blank') gems++;
+        else if (l.kind !== 'cur') loot.push({ k: l.kind, d: l.kind === 'item' ? strip(l.data) : noLvl(l.data) });
+      }
+      var stock = [];
+      for (let i = 0; i < 30; i++) {
+        window.__testRand.seed('class-nocls-trader-' + i);
+        const n0 = n;
+        const rows = G.traderOpen({ level: 10 + i }).map((o) => JSON.stringify({ k: o.kind, d: o.item ? strip(o.item) : noLvl(o.data) }));
+        stock.push({ rows, n: n - n0 });
+      }
       if (G.ui && G.ui.close) G.ui.close();
-      items.push({ stock });
     } finally {
       Math.random = R;
       Wd.makeLoot = mk;
     }
     for (const l of L.splice(l0)) G.world.removeMesh(l.mesh);
-    return { json: JSON.stringify({ items, loot }), n, nLoot: loot.length };
+    return { json: JSON.stringify({ items, loot }), n: nDrop, gems, stock, nLoot: loot.length, items: (G.TRADER || {}).items };
   };
 
-  await step('职业·没有职业的存档：物品 / 怪物掉落 / 拾烬客货架的序列和职业之前的 main（' + CLASS_BASE_BUILD + '）一字不差，Math.random 调用次数一样（掉落模型的画面随机数两边都不算；forge-live：旧版本选通货种类不取随机数、地上的通货不比）', async () => {
+  await step('职业·没有职业的存档：物品 / 怪物掉落 / 拾烬客货架的序列和职业之前的 main（' + CLASS_BASE_BUILD + '）一字不差，Math.random 调用次数一样（掉落模型的画面随机数两边都不算；forge-live：旧版本选通货种类不取随机数、地上的通货不比；skillpt-live：旧版本的技能 / 无铭宝石不比、只看现在一颗不掉，货架每次重新播种、宝石格是辅助）', async () => {
     if (process.env.CINDER_FILE) return 'file:// 下没有同源的旧版本，这一步要 HTTP（默认就是）';
     await fresh({ url: GAME_URL.replace(/index\.html$/, '__old/' + CLASS_BASE_BUILD + '/index.html') });
     await until(() => window.G && G.state && G.state.zone && G.player && G.player.ent && G.debug, null, 90000);
@@ -33992,11 +33986,24 @@ async function classSteps() {
     }
     const cls = await ev(() => G.save.cls === undefined && !('clsLock' in G.save));
     assert(cls, '测试 harness 的存档不该有职业字段');
-    assert(a.n === b.n && a.n > 1000, 'Math.random 调用次数变了：main ' + a.n + ' / 现在 ' + b.n);
+    assert(a.n === b.n && a.n > 1000, '物品 + 掉落的 Math.random 调用次数变了：main ' + a.n + ' / 现在 ' + b.n);
+    assert(a.gems > 0 && b.gems === 0, '旧版本应掉过技能宝石、现在一颗不掉：' + a.gems + ' / ' + b.gems);
     // copy-pass 把稀有物品名的两个尾词改了名（挽歌 → 钩爪、低语 → 断刃，随机数取法和次数不变）：旧版本那边的物品名按新尾词换过再比
     const ren = (s) => s.replace(/("name":"[^"]*?)挽歌"/g, '$1钩爪"').replace(/("name":"[^"]*?)低语"/g, '$1断刃"');
     assert(ren(a.json) === b.json, '没有职业时掉落序列变了（长度 ' + a.json.length + ' / ' + b.json.length + '）');
-    return '物品 400 + 掉落 ' + b.nLoot + ' 件 + 货架 30 次，随机数 ' + b.n + ' 次';
+    // 货架：物品格逐件一样；宝石格现在都是辅助；旧版本也摆辅助的那几次整排一样、随机数次数一样
+    let same = 0, sk = 0;
+    for (let i = 0; i < 30; i++) {
+      const A = a.stock[i], B = b.stock[i], gi = b.items;
+      assert(ren(A.rows.slice(0, gi).join()) === B.rows.slice(0, gi).join(), '货架第 ' + i + ' 次的物品格变了');
+      assert(JSON.parse(B.rows[gi]).k === 'support', '货架第 ' + i + ' 次的宝石格应是辅助：' + B.rows[gi]);
+      if (JSON.parse(A.rows[gi]).k === 'support') {
+        assert(ren(A.rows.join('|')) === B.rows.join('|') && A.n === B.n, '货架第 ' + i + ' 次（旧版本也摆辅助）应整排一样：' + JSON.stringify({ A, B }));
+        same++;
+      } else sk++;
+    }
+    assert(same >= 5 && sk >= 5, '货架 30 次里两种情况都该有几次：' + same + ' / ' + sk);
+    return '物品 400 + 掉落 ' + b.nLoot + ' 件（旧版本另有 ' + a.gems + ' 颗技能宝石）+ 货架 30 次（' + same + ' 次整排一样），随机数 ' + b.n + ' 次';
   });
 
   await step('职业·新建：每个职业起手对（起手武器 1 级普通、只学起手技能、放在左键、白送的起步天赋点好且不花点），读档再存一字不差；各职业能用的宝石数', async () => {
@@ -34284,30 +34291,30 @@ async function classSteps() {
     return ['guard', 'hunt', 'star', 'lamp', 'forge'].map((c) => c + ' 武器 ' + r[c].w + '% 宝石 ' + r[c].g + '% M ' + r[c].M).join('；');
   });
 
-  await step('职业·无铭：有职业时用不上的技能宝石掉下来是无铭宝石（没有等级），能用的照旧；无铭宝石学不了别的职业的技能；没有职业时照旧掉技能宝石', async () => {
+  await step('职业·能学的技能（skillpt-live，原来是「职业·无铭」：用不上的技能宝石掉成无铭宝石、无铭宝石学不了别的职业的）：有职业时技能点只能学本职业能用的；没有职业时能学职业之前的 20 种；地上的技能宝石不再变成无铭宝石', async () => {
     const r = await ev(() => {
       localStorage.clear();
       localStorage.setItem('cinder-abyss-save-v1', JSON.stringify(G.newClassSave('guard')));
       G.loadSave();
       G.holdSave(true);
+      G.debug.give('skpt', 3);
       const L = G.state.loot, P = G.player, l0 = L.length;
       const a = G.spawnLoot('skill', { id: 'arc' }, P.x, P.z);
-      const b = G.spawnLoot('skill', { id: 'whirl' }, P.x, P.z);
-      G.save.blankGems = [9];
-      const learnArc = G.useBlankGem('arc'), learnWhirl = !!G.useBlankGem('whirl');
+      const pool = G.skillPool().slice().sort().join(), own = G.classGems('guard').slice().sort().join();
+      const learnArc = G.learnBlock('arc'), learnWhirl = !!G.learnSkillPt('whirl'), again = G.learnBlock('whirl');
       delete G.save.cls;
-      const c = G.spawnLoot('skill', { id: 'arc' }, P.x, P.z);
+      const pool0 = G.skillPool().join() === G.gemDropPool(undefined).join(), arc0 = G.learnBlock('arc');
       for (const l of L.splice(l0)) G.world.removeMesh(l.mesh);
       localStorage.clear();
-      return { a: a.kind + ':' + a.data.from + ':' + ('lvl' in a.data) + ':' + a.label, b: b.kind + ':' + b.data.id, learnArc, learnWhirl, c: c.kind + ':' + c.data.id };
+      return { a: a.kind + ':' + a.data.id, pool: pool === own, learnArc, learnWhirl, again, pool0, arc0 };
     });
-    assert(r.a === 'blank:arc:false:无铭技能宝石' && r.b === 'skill:whirl', '烬卫：链雷应掉成无铭宝石（没有等级）、旋风斩照旧：' + JSON.stringify(r));
-    assert(r.learnArc === null && r.learnWhirl, '无铭宝石不该学得了别的职业的技能：' + JSON.stringify(r));
-    assert(r.c === 'skill:arc', '没有职业时应照旧掉技能宝石：' + JSON.stringify(r));
+    assert(r.a === 'skill:arc', '地上的技能宝石不该再变成无铭宝石：' + JSON.stringify(r));
+    assert(r.pool && r.learnArc === 'none' && r.learnWhirl && r.again === 'known', '烬卫：只能学本职业能用的（链雷不行、旋风斩行、学会了不能再学）：' + JSON.stringify(r));
+    assert(r.pool0 && r.arc0 === null, '没有职业时能学职业之前的 20 种：' + JSON.stringify(r));
     return JSON.stringify(r);
   });
 
-  await step('职业·挑宝石（gem-nolvl）：掉落总是挑没学会的——先挑本职业能用的，都学会了再挑别的职业的（掉下来是无铭宝石），全学会了才重复；每次挑的随机数次数和改版前一样（没学完 3 次、全学完 2 次）', async () => {
+  await step('职业·挑宝石（gem-nolvl）：挑技能宝石的那一下（skillpt-live 起只抽随机数、不再掉落；原来还查掉下来的无铭宝石）总是挑没学会的——先挑本职业能用的，都学会了再挑别的职业的，全学会了才重复；每次挑的随机数次数和改版前一样（没学完 3 次、全学完 2 次）', async () => {
     const r = await ev(() => {
       localStorage.clear();
       localStorage.setItem('cinder-abyss-save-v1', JSON.stringify(G.newClassSave('hunt')));
@@ -34333,15 +34340,11 @@ async function classSteps() {
       learn(own.slice(1));
       out.lastOwn = picks(200);
       out.lastOwnWant = own[0];
-      // 本职业全学会了：挑别的职业没学会的，掉下来是无铭宝石
+      // 本职业全学会了：挑别的职业没学会的
       learn(own);
       out.other = picks(300);
       out.otherOk = out.other.ids.length > 1 && out.other.ids.every((id) => own.indexOf(id) < 0 && !G.save.skills[id]);
-      const L = G.state.loot, P = G.player, l0 = L.length;
-      const d = G.spawnLoot('skill', G.pickSkillGem(0.7), P.x, P.z);
-      out.otherDrop = d.kind + ':' + ('lvl' in d.data);
-      for (const l of L.splice(l0)) G.world.removeMesh(l.mesh);
-      // 全学会了：重复的（拾取时再换成无铭宝石 / 通货）
+      // 全学会了：重复的
       learn(all);
       out.dup = picks(200);
       out.dupOk = out.dup.ids.length > 5 && out.dup.ids.every((id) => G.save.skills[id]);
@@ -34354,7 +34357,7 @@ async function classSteps() {
       return out;
     });
     assert(r.lastOwn.ids.join() === r.lastOwnWant && r.lastOwn.draws === 3, '本职业还差一颗时应只挑它（随机数 3 次）：' + JSON.stringify(r.lastOwn));
-    assert(r.otherOk && r.other.draws === 3 && r.otherDrop === 'blank:false', '本职业都学会了：应挑别的职业没学会的、掉成无铭宝石：' + JSON.stringify(r));
+    assert(r.otherOk && r.other.draws === 3, '本职业都学会了：应挑别的职业没学会的：' + JSON.stringify(r));
     assert(r.dupOk && r.dup.draws === 2, '全学会了：挑到的是重复的（随机数 2 次）：' + JSON.stringify(r.dup));
     assert(r.nocls.ids.join() === r.noclsWant && r.nocls.draws === 3, '没有职业：应只挑没学会的那两颗：' + JSON.stringify(r.nocls));
     return '本职业 ' + r.own + ' / 池子 ' + r.all + ' · 别的职业挑到 ' + r.other.ids.length + ' 种';
@@ -34471,7 +34474,7 @@ async function classSteps() {
     cleanText(v.txt, '职业选择');
     await page.click('.cl-card[data-cls="star"]');
     v = await ev(() => ({ sel: G.ui.classView().sel, gear: G.player.ent.gearType, alt: document.querySelector('#title [data-view="cls"] .alt-d').innerText, stored: localStorage.getItem('cinder-abyss-save-v1') }));
-    assert(v.sel === 'star' && v.alt.includes('能用的技能宝石：') && v.alt.includes('陨火') && !v.alt.includes('雷塔') && v.alt.includes('引星人 · 望天'), '选中引星人后 Alt 详情不对（class-exclusive：雷塔只给掌灯人）：' + JSON.stringify(v));
+    assert(v.sel === 'star' && v.alt.includes('能学的技能：') && v.alt.includes('陨火') && !v.alt.includes('雷塔') && v.alt.includes('引星人 · 望天'), '选中引星人后 Alt 详情不对（class-exclusive：雷塔只给掌灯人；skillpt-live：「能用的技能宝石」改成「能学的技能」）：' + JSON.stringify(v));
     assert(v.stored === null, '选职业时还不该写存档');
     const gStaff = await ev(() => { const g = G.player.ent.gearType; G.world.setPlayerGear({ weapon: { slot: 'weapon', baseIdx: 1, rarity: 0 } }); return g === G.player.ent.gearType; });
     assert(gStaff, '选中引星人时主角手里应换成长杖');
@@ -34606,7 +34609,7 @@ async function classSteps() {
         out.g = {
           cls: S.cls, bar: S.bar.slice(1).join(), skills: Object.keys(S.skills).sort().join(), lock: Object.keys(S.clsLock).sort().join(),
           auto: G.autoSummonOn('thrall') && G.autoSummonOn('colossus'), why: (G.castBlock('thrall') || {}).text, whyC: (G.castBlock('colossus') || {}).why,
-          blank: G.blankTargets().filter((id) => SUM.indexOf(id) >= 0).length,
+          blank: G.skillPool().filter((id) => SUM.indexOf(id) >= 0).length, // skillpt-live：技能点能学的（原来是无铭宝石能学的 blankTargets）
         };
         run(180);
         out.g.n1 = cnt();
@@ -34678,7 +34681,7 @@ async function classSteps() {
     const g = r.g;
     // class-exclusive：用不了的技能读档时从技能栏卸下（原来留在栏上变灰），栏是空的；自动召唤的开关还留着
     assert(g.cls === 'guard' && g.bar === ',,' && /colossus/.test(g.skills) && /thrall/.test(g.skills) && g.lock === 'colossus,thrall' && g.auto, '老存档的烬卫：技能、自动召唤开关都留着，仆从 / 守像记进锁定并从技能栏卸下：' + JSON.stringify(g));
-    assert(/^烬卫用不了：只有掌灯人能用/.test(g.why || '') && g.whyC === 'cls' && g.blank === 0, '变灰的原因应是「烬卫用不了：只有掌灯人能用」，无铭宝石也学不了：' + JSON.stringify(g));
+    assert(/^烬卫用不了：只有掌灯人能用/.test(g.why || '') && g.whyC === 'cls' && g.blank === 0, '变灰的原因应是「烬卫用不了：只有掌灯人能用」，技能点也学不了：' + JSON.stringify(g));
     assert(g.n1 === 0 && g.autoRuns === 0 && !g.toggled && g.n2 === 0 && !g.spent, '烬卫：自动召唤 / 按键 / Shift 手动召唤都不该出召唤物、不耗魔力、按键不切开关：' + JSON.stringify(g));
     assert(!g.slot.id && !g.slot.off && !g.slot.auto && g.card.off && /烬卫用不了/.test(g.card.lock) && !g.card.autoBtn, '烬卫：技能栏格子空着，技能卡变灰写原因、没有自动召唤开关：' + JSON.stringify(g));
     assert(g.carried === 1 && !g.srcOn && g.afterRespawn === 0 && g.carriedC === 1 && g.afterZone === 0, '烬卫：带着的召唤物在重生 / 进区域时应解散、之后不再补：' + JSON.stringify(g));
@@ -34691,7 +34694,7 @@ async function classSteps() {
   // class-exclusive（2026-12-08 用户「改」）：召唤（雷塔 / 仆从 / 守像 / 祭司）只给掌灯人、装填只给炉匠。
   // 老存档的引星人 / 夜猎：学过的技能留着、变灰、从技能栏卸下，写「只有掌灯人 / 炉匠能用」；每个用不了的技能可以换一次无铭宝石（镶着的辅助回到辅助栏），
   // 换过的记在 clsConv，读回来还在；引星人点着的万骸之主（拿自己的伤害换召唤物）退掉。英文下读档见 langSteps 最后一步（要重载页面，放在最后）
-  await step('职业·召唤 / 装填收归：老存档的引星人（雷塔 / 仆从在技能栏上、镶着驭灵、点了万骸之主）和夜猎（铁水装填装着）读档——技能留着变灰、从技能栏卸下、写清哪个职业能用，万骸之主退掉；技能页换成无铭宝石一次（辅助回辅助栏、不能再换、读回来还记着）', async () => {
+  await step('职业·召唤 / 装填收归：老存档的引星人（雷塔 / 仆从在技能栏上、镶着驭灵、点了万骸之主）和夜猎（铁水装填装着）读档——技能留着变灰、从技能栏卸下、写清哪个职业能用，万骸之主退掉；skillpt-live：没有「换成无铭宝石」了（原来查换一次、辅助回来、得 1 颗无铭），变灰的技能不占技能点、也不能遗忘，用技能点学一个本职业的（读回来还在）', async () => {
     const KEY = 'cinder-abyss-save-v1';
     const pre = await ev((KEY) => {
       const LS0 = {};
@@ -34739,38 +34742,31 @@ async function classSteps() {
         let S = G.save;
         out.s = {
           cls: S.cls, bar: S.bar.join(), lock: Object.keys(S.clsLock).sort().join(), skills: Object.keys(S.skills).sort().join(), mk: S.passives.indexOf('mk') >= 0, clsX: S.clsX,
-          why: (G.castBlock('arc') || {}).text, whyT: (G.castBlock('thrall') || {}).text, auto: G.autoSummonOn('thrall'), conv: G.convertable().join(), bind: G.bindSkill(2, 'arc'), bar2: S.bar[2],
+          why: (G.castBlock('arc') || {}).text, whyT: (G.castBlock('thrall') || {}).text, auto: G.autoSummonOn('thrall'), conv: typeof G.convertable, bind: G.bindSkill(2, 'arc'), bar2: S.bar[2],
         };
-        // 技能页：雷塔在「其他职业」里变灰，卡上有「换成无铭宝石」，没有按键标签
+        // 技能页：雷塔在「其他职业」里变灰，没有「换成无铭宝石」、没有遗忘、没有按键标签
         G.ui.open('skills', 'arc');
         const card = document.querySelector('.skill-card.cls-off');
-        out.s.card = card ? { lock: (card.querySelector('.sk-lock') || {}).innerText || '', btn: !!card.querySelector('[data-act="conv-ask"]'), binds: card.querySelectorAll('[data-act="bind"]').length } : null;
+        out.s.card = card ? { lock: (card.querySelector('.sk-lock') || {}).innerText || '', btn: !!card.querySelector('[data-act="conv-ask"]'), fgt: !!card.querySelector('[data-act="forget"]'), binds: card.querySelectorAll('[data-act="bind"]').length } : null;
         out.s.hint = !!document.querySelector('.sm-note.cls-conv');
-        document.querySelector('[data-act="conv-ask"]').click();
-        await new Promise((r) => requestAnimationFrame(r));
-        const box = document.getElementById('confirm');
-        out.s.dlg = box.classList.contains('on') ? box.innerText.replace(/\s+/g, ' ') : '';
-        box.querySelector('[data-act="conv-yes"]').click();
-        await new Promise((r) => requestAnimationFrame(r));
+        G.ui.close();
+        // 变灰的不占点：40 级按等级 10 个（含起手），学着的本职业技能 = 掷焰 + 陨火
+        const pt = G.skillPoints();
         S = G.save;
         out.c = {
-          arc: !!S.skills.arc, sock: !!S.sockets.arc, sups: S.supports.slice().sort().join(), conv: JSON.stringify(S.clsConv), blanks: S.blankGems.length, open: box.classList.contains('on'),
-          msg: (document.querySelector('.blank-bar .bk-msg') || {}).innerText || '', again: G.convertLocked('arc'), left: G.convertable().join(),
-          learn: G.blankTargets().filter((id) => ['arc', 'thrall', 'colossus', 'pyre'].indexOf(id) >= 0).length,
+          total: pt.total, used: pt.used, want: G.skillPtTotal(40), own: Object.keys(S.skills).filter((id) => G.classCanUse('star', id)).length, fgtArc: G.forgetBlock('arc'),
+          learn: G.skillPool().filter((id) => ['arc', 'thrall', 'colossus', 'pyre'].indexOf(id) >= 0).length,
         };
-        // 用无铭宝石学一个引星人能用的技能；读回来 clsConv 还在
-        out.c.useOk = !!G.useBlankGem('icefall');
-        G.ui.close();
+        // 用技能点学一个引星人能用的技能；读回来还在，clsConv 一直没有
+        out.c.useOk = !!G.learnSkillPt('icefall');
         load(JSON.stringify(G.save));
         S = G.save;
-        out.r = { conv: JSON.stringify(S.clsConv), arc: !!S.skills.arc, ice: !!S.skills.icefall, left: G.convertable().join(), clsX: S.clsX, mk: S.passives.indexOf('mk') >= 0 };
+        out.r = { conv: JSON.stringify(S.clsConv), arc: !!S.skills.arc, ice: !!S.skills.icefall, used: G.skillPoints().used, clsX: S.clsX, mk: S.passives.indexOf('mk') >= 0 };
         // 夜猎：铁水装填装着、在技能栏上
         load(pre.hunt);
         S = G.save;
-        out.h = { bar: S.bar.join(), lock: Object.keys(S.clsLock).join(), why: (G.castBlock('molten') || {}).text, on: !!(G.imbueOn && G.imbueOn()), conv: G.convertable().join(), clsX: S.clsX === undefined };
-        const r = G.convertLocked('molten');
-        out.h.sups = r ? r.sups.join() : null;
-        out.h.after = { molten: !!G.save.skills.molten, frugal: G.save.supports.indexOf('frugal') >= 0, blanks: G.save.blankGems.length };
+        out.h = { bar: S.bar.join(), lock: Object.keys(S.clsLock).join(), why: (G.castBlock('molten') || {}).text, on: !!(G.imbueOn && G.imbueOn()), fgt: G.forgetBlock('molten'), clsX: S.clsX === undefined };
+        out.h.after = { molten: !!G.save.skills.molten, frugal: G.save.supports.indexOf('frugal') >= 0 };
         return out;
       }, pre);
     } finally {
@@ -34800,18 +34796,17 @@ async function classSteps() {
     assert(s.cls === 'star' && s.bar === 'ember,,,' && s.lock === 'arc,thrall' && /arc/.test(s.skills) && /thrall/.test(s.skills) && s.bind === false && !s.bar2, '老引星人：雷塔 / 仆从还学着、记进锁定、从技能栏卸下、绑不回去：' + JSON.stringify(s));
     assert(s.why === '引星人用不了：只有掌灯人能用' && s.whyT === s.why, '变灰原因应写「只有掌灯人能用」：' + JSON.stringify(s));
     assert(!s.mk && s.clsX === 1, '没有召唤技能的引星人：万骸之主应退掉一次：' + JSON.stringify(s));
-    assert(s.card && /只有掌灯人能用/.test(s.card.lock) && s.card.btn && s.card.binds === 0 && s.hint && s.conv === 'arc,thrall', '技能页：雷塔的卡变灰、有「换成无铭宝石」、没有按键标签：' + JSON.stringify(s.card));
-    assert(/把「雷塔」换成无铭技能宝石？/.test(s.dlg) && /2 颗辅助宝石回到辅助宝石栏/.test(s.dlg) && /每个技能只能换一次/.test(s.dlg), '确认框的文字：' + s.dlg);
-    assert(!c.arc && !c.sock && c.sups === 'dominion,expanse,frenzy' && c.conv === '{"arc":1}' && c.blanks === 1 && !c.open && /雷塔」换成了 1 颗无铭宝石，2 颗辅助宝石/.test(c.msg) && c.again === null && c.left === 'thrall' && c.learn === 0 && c.useOk, '换掉雷塔：技能不再学会、辅助回来、得 1 颗无铭宝石、只能换一次、无铭宝石学不了召唤：' + JSON.stringify(c));
-    assert(zh.r.conv === '{"arc":1}' && !zh.r.arc && zh.r.ice && zh.r.left === 'thrall' && zh.r.clsX === 1 && !zh.r.mk, '读回来：换过的记录、学会的坠凌都在：' + JSON.stringify(zh.r));
+    assert(s.card && /只有掌灯人能用/.test(s.card.lock) && !s.card.btn && !s.card.fgt && s.card.binds === 0 && !s.hint && s.conv === 'undefined', '技能页：雷塔的卡变灰、没有「换成无铭宝石」、没有遗忘、没有按键标签：' + JSON.stringify(s.card));
+    assert(c.total === c.want && c.used === c.own && c.fgtArc === 'off' && c.learn === 0 && c.useOk, '变灰的雷塔 / 仆从不占技能点、不能遗忘，技能点学不了召唤，能学坠凌：' + JSON.stringify(c));
+    assert(zh.r.conv === undefined && zh.r.arc && zh.r.ice && zh.r.used === c.used + 1 && zh.r.clsX === 1 && !zh.r.mk, '读回来：学会的坠凌在、雷塔还学着（变灰）、没有 clsConv：' + JSON.stringify(zh.r));
     const h = zh.h;
-    assert(h.bar.split(',')[2] === '' && h.lock === 'molten' && h.why === '夜猎用不了：只有炉匠能用' && !h.on && h.conv === 'molten' && h.clsX, '老夜猎：铁水装填卸下、不生效、写「只有炉匠能用」，没有召唤基石时不记 clsX：' + JSON.stringify(h));
-    assert(h.sups === 'frugal' && !h.after.molten && h.after.frugal && h.after.blanks === 1, '夜猎换掉铁水装填：节流回到辅助栏、得 1 颗无铭宝石：' + JSON.stringify(h));
+    assert(h.bar.split(',')[2] === '' && h.lock === 'molten' && h.why === '夜猎用不了：只有炉匠能用' && !h.on && h.fgt === 'off' && h.clsX, '老夜猎：铁水装填卸下、不生效、写「只有炉匠能用」、不能遗忘，没有召唤基石时不记 clsX：' + JSON.stringify(h));
+    assert(h.after.molten && h.after.frugal, '夜猎的铁水装填还学着、节流还在：' + JSON.stringify(h));
     assert(!back.length, '这一步结束时应原样放回开头的存档：' + JSON.stringify(back));
     return s.why + ' · ' + zh.h.why;
   });
 
-  await step('职业·召唤 / 装填收归·掉落：每个职业的技能宝石掉落、拾烬客货架、无铭宝石能学的都只有自己能用的（引星人见不到召唤、夜猎见不到装填）；只对召唤物有用的辅助只掉给掌灯人；没有职业时掉落池和顺序照旧', async () => {
+  await step('职业·召唤 / 装填收归·掉落：每个职业挑的技能宝石（skillpt-live 起只抽随机数）、拾烬客货架、技能点能学的（原来是无铭宝石能学的）都只有自己能用的（引星人见不到召唤、夜猎见不到装填）；只对召唤物有用的辅助只掉给掌灯人；没有职业时掉落池和顺序照旧', async () => {
     const r = await ev(() => {
       const LS0 = {};
       for (const k of Object.keys(localStorage)) LS0[k] = localStorage.getItem(k);
@@ -34836,7 +34831,7 @@ async function classSteps() {
           for (const l of L.splice(l0)) G.world.removeMesh(l.mesh);
           for (let i = 0; i < 300; i++) if (!G.classCanUse(c, G.pickSkillGem(0.7, true).id)) bad.trader++;
           for (let i = 0; i < 600; i++) { const s = G.pickSupportGem(0.7); seen.sup.add(s); if (c !== 'lamp' && MIN.indexOf(s) >= 0) bad.sup++; }
-          bad.blank = G.blankTargets().filter((id) => !G.classCanUse(c, id)).length;
+          bad.blank = G.skillPool().filter((id) => !G.classCanUse(c, id)).length; // skillpt-live：技能点能学的（原来 blankTargets）
           out[c] = { bad, minSup: MIN.filter((id) => seen.sup.has(id)).length, sum: SUM.filter((id) => seen.skill.has(id)).length, imb: IMB.filter((id) => seen.skill.has(id)).length };
         }
         out.none = G.supDropPool(undefined).join() === Object.keys(G.SUPPORTS).join() && G.gemDropPool(undefined).join() === G.GEM_SKILLS.filter((id) => !G.SKILL_BASE[id].clsOnly).join();
@@ -34860,7 +34855,7 @@ async function classSteps() {
     assert(JSON.stringify(r.cnt) === JSON.stringify({ guard: 10, hunt: 12, star: 11, lamp: 14, forge: 10 }), '各职业能用的技能宝石数：' + JSON.stringify(r.cnt));
     for (const c of ['star', 'hunt', 'lamp', 'forge']) {
       const x = r[c];
-      assert(!x.bad.drop && !x.bad.trader && !x.bad.sup && !x.bad.blank, c + '：掉落 / 货架 / 辅助 / 无铭宝石里出现了用不了的：' + JSON.stringify(x));
+      assert(!x.bad.drop && !x.bad.trader && !x.bad.sup && !x.bad.blank, c + '：挑的 / 货架 / 辅助 / 技能点能学的里出现了用不了的：' + JSON.stringify(x));
     }
     assert(r.star.sum === 0 && r.hunt.imb === 0 && r.lamp.sum > 0 && r.forge.imb > 0, '引星人掉不到召唤、夜猎掉不到装填（掌灯人 / 炉匠照常掉）：' + JSON.stringify(r));
     assert(r.star.minSup === 0 && r.hunt.minSup === 0 && r.forge.minSup === 0 && r.lamp.minSup === 4, '召唤类辅助只掉给掌灯人：' + JSON.stringify(r));
@@ -34878,6 +34873,8 @@ async function classSteps() {
 const OLD_SAVE_BUILD = '2c0ec73';
 // forge-live：火星上线前 main 的最后一版（forge-live 分支从这里开），退回测试用
 const FORGE_OLD = '798b43c';
+// skillpt-live：技能点之前的最后一版（skillpt-live 分支从 forge-live 的这一版开），退回测试用
+const SKPT_OLD = 'ffd826f';
 // 新代码的存档 a 和旧版本的存档 b（都是 JSON 文本）：{ ok：b 里每个字段在 a 里 JSON 相同，exact：整份一字不差，extra：a 多出的字段，bad：不同的字段 }
 // 改版说明删掉之后（copy-pass），「说明还没看过」的标记新代码一律写 false：旧版本里这几个键只比「新代码写的是 false」，
 // 整份一字不差也按旧版本的这几个键换成 false 之后比；别的字段照旧逐个相同
@@ -35156,6 +35153,225 @@ async function slotSteps() {
     const c = await ev(() => ({ spark: G.save.spark, smith: 'smith' in G.save, cur: JSON.stringify(G.save.cur), npc: !!G.state.smithNpc }));
     assert(c.spark === a.conv && !c.smith && c.cur === a.cur, '回到新代码应按旧通货重新换算（同一个数）、铁匠要重新认识：' + JSON.stringify({ c, conv: a.conv }));
     return '换算 ' + a.spark + ' 火星（' + a.level + ' 级）→ 上线前那一版旧通货原样 → 回来又是 ' + c.spark;
+  });
+
+  // ---------------------------------------------------------------- 技能点（skillpt-live，2026-12-11；设计稿 game-workspace/notes/skillpt-design，附录 §6 迁移 / 退回）
+  await step('技能点·按等级给：2、3、4 级各 1 点，8 级起每 6 级 1 点（8、14 … 56），首次击败熄烛者 +1；连起手最多 14 个；下一点几级；升级提示写「技能点 +1」', async () => {
+    await fresh();
+    await install();
+    const r = await ev(() => {
+      G.holdSave(true);
+      const S = G.save, keep = { level: S.level, kills: JSON.stringify(S.bossKills), skPt: S.skPt };
+      const out = {};
+      try {
+        S.skPt = 0;
+        delete S.bossKills.snuffer;
+        const at = (L) => G.skillPtTotal(L);
+        out.tot = [1, 2, 3, 4, 7, 8, 13, 14, 19, 20, 50, 55, 56, 60].map(at).join();
+        out.gain = [];
+        for (let L = 2; L <= 60; L++) if (at(L) > at(L - 1)) out.gain.push(L);
+        out.gain = out.gain.join();
+        S.level = 4; out.next4 = G.skillPoints().next;
+        S.level = 8; out.next8 = G.skillPoints().next;
+        S.level = 56; out.next56 = G.skillPoints().next;
+        S.bossKills.snuffer = true;
+        out.pin = [at(20), at(60)].join();
+        S.level = 60; out.next60 = G.skillPoints().next;
+        S.skPt = 3; // 另给的点（迁移来的）加在上限之外
+        out.bonus = at(60);
+        out.data = JSON.stringify(G.SKPT);
+      } finally {
+        S.level = keep.level;
+        S.bossKills = JSON.parse(keep.kills);
+        S.skPt = keep.skPt;
+      }
+      return out;
+    });
+    assert(r.data === '{"early":[2,3,4],"from":8,"step":6,"pin":1,"cap":14}', 'G.SKPT 不对：' + r.data);
+    assert(r.tot === '1,2,3,4,4,5,5,6,6,7,12,12,13,13' && r.gain === '2,3,4,8,14,20,26,32,38,44,50,56', '按等级给的点不对：' + JSON.stringify(r));
+    assert(r.next4 === 8 && r.next8 === 14 && r.next56 === 0, '「下一点几级」不对：' + JSON.stringify(r));
+    assert(r.pin === '8,14' && r.next60 === 0 && r.bonus === 17, '熄烛者 +1、上限 14（另给的点在上限之外）：' + JSON.stringify(r));
+    // 升级提示：7 → 8 级同时给天赋点和技能点
+    const t = await ev(async () => {
+      const S = G.save, keep = { level: S.level, xp: S.xp };
+      G.debug.setLevel(7);
+      G.gainXp(G.xpNeed(7) + 1);
+      await new Promise((r) => setTimeout(r, 200));
+      const o = { lv: S.level, toast: T.toasts() };
+      G.debug.setLevel(keep.level);
+      S.xp = keep.xp;
+      return o;
+    });
+    assert(t.lv === 8 && /等级提升：Lv 8（天赋点 \+1 · 技能点 \+1）/.test(t.toast), '7 → 8 级的升级提示应写「天赋点 +1 · 技能点 +1」：' + JSON.stringify(t));
+    return '给点的等级 ' + r.gain + ' · 熄烛者 +1 · 上限 14';
+  });
+
+  await step('技能点·学会 / 遗忘（接口）：学会花 1 点（学过的 / 别的职业的 / 没点时拒绝）；遗忘退回 1 点、扣 G.smithVariantCost(角色等级) 火星，镶着的辅助回辅助栏、刻式和用过的免费那次留着、技能栏空出来；战斗中 / 只剩一个 / 火星不够 / 别的职业的拒绝', async () => {
+    const r = await ev(() => {
+      G.holdSave(true);
+      localStorage.setItem(G.SAVE_KEYS.save, JSON.stringify(Object.assign(G.newClassSave('star'), { level: 20 })));
+      G.loadSave();
+      G.holdSave(true);
+      G.debug.hold(true);
+      const S = G.save, P = G.player, out = {};
+      const start = Object.keys(S.skills).find((id) => G.GEM_SKILLS.indexOf(id) >= 0);
+      out.p0 = G.skillPoints();
+      out.last = G.forgetBlock(start);
+      out.none = G.learnBlock('arc'); // 雷塔只给掌灯人
+      const own = G.learnable();
+      const a = own[0], b = own[1];
+      out.la = G.learnSkillPt(a);
+      out.known = G.learnBlock(a);
+      G.learnSkillPt(b);
+      out.p1 = G.skillPoints();
+      // 遗忘 a：镶一颗辅助、选一个刻式（用掉免费那次）
+      const sup = Object.keys(G.SUPPORTS).find((id) => G.supportFits(a, id));
+      S.supports.push(sup);
+      S.sockets[a][0] = sup;
+      S.variants[a] = 'a';
+      S.variantFree[a] = true;
+      const cost = G.forgetCost();
+      out.cost = [cost, G.smithVariantCost(20)];
+      S.spark = cost - 1;
+      out.poor = G.forgetBlock(a);
+      S.spark = cost + 10;
+      const e = G.spawnMob('brute', P.x + 3, P.z, 20, { awake: true });
+      e.atkCd = 1e9;
+      out.combat = G.forgetBlock(a);
+      e.awake = false;
+      e.hp = 0;
+      e.dead = true;
+      out.ok = G.forgetSkill(a);
+      out.after = { skill: !!S.skills[a], sock: !!S.sockets[a], bar: S.bar.indexOf(a), sup: S.supports.indexOf(sup) >= 0, inSock: Object.values(S.sockets).some((x) => x && x.indexOf(sup) >= 0), v: S.variants[a], vf: S.variantFree[a], spark: S.spark, p: G.skillPoints() };
+      out.again = G.forgetSkill(a);
+      out.relearn = G.learnSkillPt(a);
+      out.v2 = S.variants[a];
+      return Object.assign(out, { a, sup });
+    });
+    assert(r.p0.total === 7 && r.p0.used === 1 && r.p0.free === 6 && r.last === 'last' && r.none === 'none', '20 级新引星人：7 点（含起手）、只会起手时不能遗忘、雷塔学不了：' + JSON.stringify(r));
+    assert(r.la && r.la.id === r.a && r.known === 'known' && r.p1.used === 3 && r.p1.free === 4, '学会应花 1 点：' + JSON.stringify(r));
+    assert(r.cost[0] === r.cost[1] && r.cost[0] > 0 && r.poor === 'cost' && r.combat === 'combat', '遗忘的价钱 / 火星不够 / 战斗中：' + JSON.stringify(r));
+    const f = r.after;
+    assert(r.ok && r.ok.cost === r.cost[0] && r.ok.sups.join() === r.sup && !f.skill && !f.sock && f.bar < 0 && f.sup && !f.inSock && f.spark === 10 && f.p.free === 5, '遗忘：退回 1 点、扣火星、辅助回辅助栏、技能栏空出：' + JSON.stringify(r));
+    assert(f.v === 'a' && f.vf === true && r.again === null && r.relearn && r.v2 === 'a', '遗忘后刻式和免费那次留着，再学会照旧：' + JSON.stringify(r));
+    return '价钱 ' + r.cost[0] + ' 火星（20 级）';
+  });
+
+  await step('技能点·迁移（附录 §6）：没有 skPt 的存档按「已学的比等级给的多几个 + 每颗无铭宝石 1 点」算一次（掌灯人 12 级学全 14 个 + 3 颗 → 12 点、还能用 3 点；30 级 6 个 + 1 颗 → 1 点、能用 3 点；熄烛者 +1；别的职业的不算）；已有 skPt 原样；读两遍一字不差；blankGems / clsConv 原样；别的栏、回收位原文不动，换过去才算', async () => {
+    const r = await ev((K) => {
+      G.holdSave(true);
+      const sk = (ids) => { const o = {}; for (const id of ids) o[id] = 1; return o; };
+      const socks = (ids) => { const o = {}; for (const id of ids) o[id] = [null, null, null]; return o; };
+      const mk = (cls, o) => {
+        const x = Object.assign(cls ? G.newClassSave(cls) : G.newSave(), o);
+        if (x.skills) x.sockets = socks(Object.keys(x.skills));
+        delete x.skPt;
+        return x;
+      };
+      const pick = (cls, n) => {
+        const st = Object.keys(G.newClassSave(cls).skills).filter((id) => G.GEM_SKILLS.indexOf(id) >= 0);
+        return st.concat(G.classGems(cls).filter((id) => st.indexOf(id) < 0)).slice(0, n);
+      };
+      const load = (raw) => {
+        const txt = JSON.stringify(raw);
+        localStorage.setItem(K.s1, txt);
+        G.loadSave();
+        const s = G.save, p = G.skillPoints(), json = JSON.stringify(s);
+        localStorage.setItem(K.s1, json);
+        G.loadSave();
+        return { skPt: s.skPt, free: p.free, left: G.learnable().length, again: JSON.stringify(G.save) === json, bg: JSON.stringify(G.save.blankGems) === JSON.stringify(raw.blankGems), cv: JSON.stringify(G.save.clsConv) === JSON.stringify(raw.clsConv) };
+      };
+      const lamp = G.classGems('lamp');
+      const out = {};
+      out.lamp = load(mk('lamp', { level: 12, xp: 50, skills: sk(lamp), blankGems: [9, 5, 3] }));
+      out.l30 = load(mk('guard', { level: 30, skills: sk(pick('guard', 6)), blankGems: [12] }));
+      out.snuf = load(mk('hunt', { level: 20, skills: sk(pick('hunt', 9)), blankGems: [], bossKills: { snuffer: true } }));
+      out.star = load(mk('star', { level: 10, skills: sk(pick('star', 2).concat(['arc', 'thrall'])), blankGems: [], clsConv: { pyre: 1 } }));
+      out.keep = load(Object.assign(mk('guard', { level: 5, blankGems: [7, 7] }), { skPt: 4 }));
+      out.nocls = load(mk(null, { level: 8, skills: sk(G.gemDropPool(undefined).slice(0, 7)), blankGems: [2] }));
+      // 别的栏 / 回收位：原文原样（栏位之间搬原文，不经 sanitize）；换到第 2 栏重载后才算
+      const s2 = JSON.stringify(mk(null, { level: 8, skills: sk(G.gemDropPool(undefined).slice(0, 6)), blankGems: [4, 1] }));
+      localStorage.setItem(K.s1 + '-s2', s2);
+      const bak0 = localStorage.getItem(K.bak);
+      G.slots.remove(1);
+      const tr = JSON.parse(localStorage.getItem(K.trash) || 'null');
+      out.trash = !!tr && tr.text === s2;
+      out.restore = G.slots.restore();
+      out.s2same = localStorage.getItem(K.s1 + '-s2') === s2;
+      out.bak = localStorage.getItem(K.bak) === bak0;
+      out.sel = G.slots.select(1);
+      sessionStorage.setItem('cinder-skpt-s2', s2);
+      return out;
+    }, SK);
+    const L = (o) => JSON.stringify(o);
+    assert(r.lamp.skPt === 12 && r.lamp.free === 3 && r.lamp.left === 0, '掌灯人 12 级学全 14 个 + 3 颗无铭：12 点、能用 3 点、没有能学的：' + L(r.lamp));
+    assert(r.l30.skPt === 1 && r.l30.free === 3, '30 级 6 个 + 1 颗：1 点、能用 3 点：' + L(r.l30));
+    assert(r.snuf.skPt === 1 && r.snuf.free === 0, '20 级击败过熄烛者、学了 9 个：允许 8 个，多 1 个记 1 点：' + L(r.snuf));
+    assert(r.star.skPt === 0 && r.star.free === 3, '别的职业的技能（雷塔 / 仆从）不算：' + L(r.star));
+    assert(r.keep.skPt === 4, '已有 skPt 的存档原样：' + L(r.keep));
+    assert(r.nocls.skPt === 3 && r.nocls.free === 1, '没有职业 8 级 7 个 + 1 颗：3 点、能用 1 点：' + L(r.nocls));
+    for (const k of ['lamp', 'l30', 'snuf', 'star', 'keep', 'nocls']) assert(r[k].again && r[k].bg && r[k].cv, k + '：读两遍应一字不差、blankGems / clsConv 原样：' + L(r[k]));
+    assert(r.trash && r.restore === 1 && r.s2same && r.bak && r.sel, '别的栏 / 回收位 / 备份应搬原文、不迁移：' + L(r));
+    await Promise.all([page.waitForEvent('load', { timeout: 90000 }), ev(() => { sessionStorage.setItem(G.PLAY_ONCE_KEY, '1'); location.reload(); })]);
+    await install();
+    const b = await ev(() => ({ cur: G.slots.cur(), skPt: G.save.skPt, bg: JSON.stringify(G.save.blankGems), free: G.skillPoints().free }));
+    assert(b.cur === 1 && b.skPt === 3 && b.bg === '[4,1]' && b.free === 2, '换到第 2 栏：8 级 6 个 + 2 颗 → 1 + 2 = 3 点：' + JSON.stringify(b));
+    return '掌灯人 12 级 ' + r.lamp.skPt + ' 点 · 30 级 ' + r.l30.skPt + ' 点 · 第 2 栏 ' + b.skPt + ' 点';
+  });
+
+  // 退回：技能点之前的那一版（SKPT_OLD）读迁移过、花过点的存档——学会的都还在、无铭宝石原样、丢掉 skPt；回到新代码按附录 §6 再迁移一次
+  // （花掉的无铭宝石那几点会再算一次，设计稿接受的重复）。新存档只多 skPt 一个键
+  await step('技能点·退回技能点之前的代码（' + SKPT_OLD + '）：迁移过、用技能点学过的存档读得进来、技能都在、无铭宝石原样、没有 skPt、不报错 → 新代码再读重新迁移；新建存档只比旧版本多 skPt 一个键', async () => {
+    if (process.env.CINDER_FILE) return 'file:// 下没有同源的旧版本，这一步要 HTTP（默认就是）';
+    await fresh();
+    await install();
+    const a = await ev((K) => {
+      G.holdSave(true);
+      const raw = G.newSave();
+      delete raw.skPt;
+      raw.level = 10;
+      raw.skills = {};
+      raw.sockets = {};
+      for (const id of G.gemDropPool(undefined).slice(0, 7)) { raw.skills[id] = 1; raw.sockets[id] = [null, null, null]; }
+      raw.bar = [Object.keys(raw.skills)[0], null, null, null];
+      raw.blankGems = [6, 4];
+      localStorage.setItem(K.s1, JSON.stringify(raw));
+      G.loadSave();
+      const o = { skPt: G.save.skPt, free0: G.skillPoints().free };
+      o.learn = G.learnable()[0];
+      o.ok = !!G.learnSkillPt(o.learn);
+      o.free1 = G.skillPoints().free;
+      G.holdSave(false);
+      G.persist();
+      G.holdSave(true);
+      o.s1 = localStorage.getItem(K.s1);
+      o.keys = Object.keys(G.newSave()).sort().join();
+      o.ckeys = Object.keys(G.newClassSave('guard')).sort().join();
+      return o;
+    }, SK);
+    assert(a.skPt === 4 && a.free0 === 2 && a.ok && a.free1 === 1 && /"skPt":4/.test(a.s1) && /"blankGems":\[6,4\]/.test(a.s1), '新代码：10 级 7 个 + 2 颗 → 4 点，学一个后存下：' + JSON.stringify(a));
+    const err0 = errors.length;
+    await page.goto(GAME_URL.replace(/index\.html$/, '__old/' + SKPT_OLD + '/index.html'));
+    await until(() => window.G && G.state && G.state.zone && G.player && G.player.ent && G.debug, null, 90000);
+    const b = await ev(({ K, learn }) => {
+      const o = { skPt: 'skPt' in G.save, learned: !!G.save.skills[learn], n: Object.keys(G.save.skills).length, bg: JSON.stringify(G.save.blankGems), keys: Object.keys(G.newSave()).sort().join(), ckeys: Object.keys(G.newClassSave('guard')).sort().join() };
+      G.persist();
+      const raw = JSON.parse(localStorage.getItem(K.s1));
+      o.stored = 'skPt' in raw;
+      o.storedBg = JSON.stringify(raw.blankGems);
+      G.holdSave(true);
+      return o;
+    }, { K: SK, learn: a.learn });
+    const oldErr = errors.slice(err0);
+    assert(!b.skPt && b.learned && b.n >= 8 && b.bg === '[6,4]' && !b.stored && b.storedBg === '[6,4]', '技能点之前那一版：学会的都在、无铭宝石原样、丢掉 skPt：' + JSON.stringify(b));
+    assert(!oldErr.length, '技能点之前那一版读这份存档不该报错：' + oldErr.join(' | '));
+    const plus = (k) => k.split(',').concat(['skPt']).sort().join();
+    assert(a.keys === plus(b.keys) && a.ckeys === plus(b.ckeys), '新建存档应只比旧版本多 skPt：' + JSON.stringify({ now: a.keys, old: b.keys }));
+    await page.goto(GAME_URL);
+    await install();
+    const c = await ev(() => ({ skPt: G.save.skPt, bg: JSON.stringify(G.save.blankGems), used: G.skillPoints().used, free: G.skillPoints().free }));
+    assert(c.skPt === 5 && c.bg === '[6,4]' && c.used === 8 && c.free === 2, '回到新代码重新迁移：8 个比 10 级允许的 5 个多 3 + 2 颗 = 5 点（花掉的无铭再算一次，设计稿接受）：' + JSON.stringify(c));
+    return '新代码 ' + a.skPt + ' 点 → 旧版本学会的都在 → 回来 ' + c.skPt + ' 点';
   });
 
   await step('多存档·全局和每个角色：设置 / 新手提示 / 图鉴（拾到过、最高完美度）/ 开场卡片所有角色共用；等级、层级、通货、主线、保底、拾到过（巅峰掉落用）按角色；切换角色两边都不串', async () => {
@@ -38780,7 +38996,7 @@ async function touchSteps() {
       bad = bad.concat(await scan(tab + (sub ? '·' + sub : '') + (clicks.length ? '·' + clicks.join('') : '')));
     }
     // UI-R B2：技能页的子页签、技能卡 / 辅助卡 / 武器普攻卡 / 武器技卡、卡片里选辅助、[?] 说明（新加的提示文字也过一遍）
-    await ev(() => { for (const id of Object.keys(G.SUPPORTS).slice(0, 6)) if (!G.save.supports.includes(id)) G.save.supports.push(id); G.save.blankGems = [12]; });
+    await ev(() => { for (const id of Object.keys(G.SUPPORTS).slice(0, 6)) if (!G.save.supports.includes(id)) G.save.supports.push(id); G.save.skPt = 0; G.save.skPt = Math.max(0, G.skillPoints().used - G.skillPtTotal()) + 1; }); // skillpt-live：1 点没花的技能点（原来是一颗无铭宝石）
     for (const [sub, clicks] of [['skills', []], ['skills', ['#panel-q']], ['@bar0', []], ['@bar0', ['.sheet .sock:not(.full)']], ['@basic', []], ['wskill', []], ['sup', ['.sup-row']], ['learn', []]]) {
       await ev((sub) => {
         G.ui.close();
@@ -40927,7 +41143,7 @@ const UI_PANELS = {
       { id: '图鉴', go: async (D) => { await D.open('char', 'stats'); await D.tap('[data-act="sub"][data-sub="codex"]', '.char-codex'); } },
     ],
   },
-  // UI-R B2：技能页。skOpen 先补上技能页要的构筑（10 颗辅助、两颗无铭宝石、忘掉两个技能让「学习」有东西），再打开
+  // UI-R B2：技能页。skOpen 先补上技能页要的构筑（10 颗辅助、2 点技能点（原来两颗无铭宝石）、忘掉两个技能让「学习」有东西），再打开
   skills: {
     label: '技能',
     states: [
@@ -41047,7 +41263,7 @@ const UI_PANELS = {
     ],
   },
 };
-// 技能页布局检查用的构筑（只补一次）：10 颗辅助宝石，在技能栏第一、三格的技能上镶 4 颗；两颗无铭宝石；忘掉两个不在技能栏上的技能。
+// 技能页布局检查用的构筑（只补一次）：10 颗辅助宝石，在技能栏第一、三格的技能上镶 4 颗；2 点没花的技能点（skillpt-live，原来是两颗无铭宝石）；忘掉两个不在技能栏上的技能。
 // 打开技能页的子页签 sub，返回技能栏第一格的技能 id（它的卡片有空槽）
 async function skOpen(D, sub) {
   const k = await ev(() => {
@@ -41057,7 +41273,8 @@ async function skOpen(D, sub) {
       for (const id of Object.keys(G.SUPPORTS).slice(0, 10)) if (!s.supports.includes(id)) s.supports.push(id);
       const known = Object.keys(s.skills).filter((id) => s.skills[id] && G.SKILLS[id] && !G.SKILLS[id].weaponOnly && G.SKILLS[id].tags.indexOf('weapon') < 0 && (!s.cls || G.classCanUse(s.cls, id)));
       for (const id of known.filter((id) => s.bar.indexOf(id) < 0).slice(-2)) delete s.skills[id];
-      s.blankGems = [22, 18];
+      s.skPt = 0; // skillpt-live：没花的技能点正好 2 点（原来是两颗无铭宝石 [22, 18]）
+      s.skPt = Math.max(0, G.skillPoints().used - G.skillPtTotal()) + 2;
       let n = 0;
       for (const sid of [s.bar[0], s.bar[2]].filter(Boolean))
         for (const sup of s.supports) {
