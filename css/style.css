@@ -5735,6 +5735,10 @@ html.touch-ui #pause .m-head { padding-bottom: 4px; }
 }
 /* 窄屏 / 触屏：「被动 n/m」按钮（style.css 的 .tree-chip），点开的卡片里每条一行 */
 .tree-chips { display: flex; gap: 6px; }
+/* 横屏窄高（手机横拿）：盘面按高度放，左右有空，两个按钮竖着叠在左边；并排会伸到盘面上方压住外圈的天赋点 */
+@media (max-width: 900px) and (min-aspect-ratio: 3/2), (max-height: 500px) and (min-aspect-ratio: 3/2) {
+  .tree-chips { flex-direction: column; align-items: flex-start; }
+}
 .tree-chip.cp-chip b { font-size: 15px; color: var(--c); }
 .tcpas .st-cpas { margin: 0; padding: 8px 10px 10px; }
 .tcpas .st-cpas .cp-row { min-height: 44px; box-sizing: border-box; cursor: pointer; }
