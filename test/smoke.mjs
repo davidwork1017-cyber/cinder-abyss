@@ -23724,7 +23724,7 @@ async function mainBody() {
 
   // 线上 bug（e96f28b）：像素界面里通用键帽的深色 border-image fill 盖住了小签自己的金底，深色的「F」就看不见了。
   // 量画出来的样子，不量样式：同一帧把键帽截两张（一张字设透明），字的像素逐个和底下实际画出来的颜色比。所有 .ipr 共用一条规则（传送门之类以后的小签也一样）
-  await step('互动提示键帽：拾烬客、缚匣头上「F 交易 / 崩开锁链」的 F 键帽，像素界面开、关都看得清（有大小、看得见、写着 F，字和底下实际画出来的底色对比 ≥ 4.5，截图量）', async () => {
+  await step('互动提示键帽：拾烬客、缚匣、宝箱、传送门头上「F 交易 / 崩开锁链 / 打开 / 前往…」的 F 键帽，像素界面开、关都看得清（有大小、看得见、写着 F，字和底下实际画出来的底色对比 ≥ 4.5，截图量）', async () => {
     await encKit();
     const px0 = await ev(() => G.uipx.on);
     const L = (r, g, b) => [r, g, b].map((v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0);
@@ -23732,11 +23732,28 @@ async function mainBody() {
     try {
       for (const on of [true, false]) {
         await pxUi(on);
-        for (const kind of ['trader', 'box']) {
+        for (const kind of ['trader', 'box', 'chest', 'portal']) {
           await ev((kind) => {
             G.debug.hold(true);
-            const enc = EK.put(kind, 0, 2);
-            T.tp(enc.site.x, enc.site.z + 2.4);
+            if (kind === 'chest') {
+              // 宝箱、传送门的摆法同 portal-interact 的触屏两步
+              G.enterZone(0, 0);
+              T.clearLoot();
+              for (const e of G.state.enemies) e.awake = false;
+              const P = G.player;
+              G.debug.chest(P.x + 2.5, P.z);
+            } else if (kind === 'portal') {
+              const S = G.state;
+              G.enterZone(0, 0, undefined, 0);
+              T.clearLoot();
+              G.world.openExit();
+              T.tp(S.portal.x, S.portal.z);
+              EK.step(0.5);
+              T.clearLoot();
+            } else {
+              const enc = EK.put(kind, 0, 2);
+              T.tp(enc.site.x, enc.site.z + 2.4);
+            }
             EK.step(1 / 60);
             G.ui.update();
           }, kind);
@@ -23791,7 +23808,7 @@ async function mainBody() {
       await ev(() => (G.debug.hold(false), EK.done(), G.ui.update()));
     }
     const bad = res.filter((r) => !(r.shown && r.txt === 'F' && r.disp !== 'none' && r.vis === 'visible' && r.op >= 0.9 && r.box[2] >= 8 && r.box[3] >= 8 && r.glyph >= 6 && r.cr >= 4.5));
-    assert(res.length === 4 && !bad.length, 'F 键帽看不清（像素界面开 / 关 × 拾烬客 / 缚匣）：' + JSON.stringify(bad.length ? bad : res));
+    assert(res.length === 8 && !bad.length, 'F 键帽看不清（像素界面开 / 关 × 拾烬客 / 缚匣 / 宝箱 / 传送门）：' + JSON.stringify(bad.length ? bad : res));
     return res.map((r) => (r.on ? '像素' : '原样') + '·' + r.kind + ' 对比 ' + r.cr + '（' + r.glyph + ' 个字像素，' + r.box[2] + '×' + r.box[3] + ' px）').join('，');
   });
 
