@@ -156,7 +156,7 @@
     "按住小地图上的图标，看它是什么。": "Long-press an icon on the minimap to see what it is.",
     "鼠标停在小地图的图标上，看它是什么。": "Hover over an icon on the minimap to see what it is.",
     "<div class=\"sec-title\">区域与轮回</div>": "<div class=\"sec-title\">Zones and Cycles</div>",
-    "<p>每个区域尽头有一名首领，击败后出现通往地图的传送门。</p>": "<p>Each zone ends with a boss. Beat it and a portal to the map appears.</p>",
+    "<p>每个区域尽头有一名首领，击败后出现传送门，在门前按 <kbd>F</kbd> 打开地图。</p>": "<p>Each zone ends with a boss. Beat it and a portal appears; press <kbd>F</kbd> at it to open the map.</p>",
     "<p>击败最后一个区域（{zone}）的首领开启<b>轮回层级</b>：每高一层，怪物等级 +{n}，物品等级随之提高。</p>": "<p>Beating the boss of the last zone ({zone}) unlocks <b>Cycles</b>: each Cycle adds +{n} to monster level, and item level rises with it.</p>",
     "<p><b>渊印</b>：轮回 1 起，进区前选一枚印给这一区加词缀。词缀越多越凶（<b class=\"c-red\">橙红</b>签强化怪物，<b style=\"color:#c49cff\">紫色</b>签削弱你），物品数量、稀有度和经验加得越多。总权重 {w} 以上为<b>烈印</b>：击败区域首领时 {p}% 几率多掉一件这个首领的渊契（最晚第 {k} 次必掉，没拾到的先掉），择印卡上写着能掉哪几件。轮回 {t} 起，印还决定<b>烛芯</b>几率：{rates}。</p>": "<p><b>Abyss Seals</b>: from Cycle 1, pick a Seal before entering a zone to give it affixes. More affixes mean a harder zone (<b class=\"c-red\">orange-red</b> chips empower monsters, <b style=\"color:#c49cff\">purple</b> chips weaken you) and more item quantity, rarity and XP. A total weight of {w} or more makes a <b>Fierce Seal</b>: the zone boss has a {p}% chance to drop an extra Abyss Pact from its own set (guaranteed within {k} kills; ones you haven't found drop first). The Seal cards list which ones. From Cycle {t}, the Seal also sets the <b>Wick</b> chance: {rates}.</p>",
     "<p>游戏会自动存档。</p>": "<p>The game saves automatically.</p>",
@@ -239,7 +239,7 @@
     "有<b>天赋点</b>可用：按 <kbd>P</kbd> 打开天赋盘": "You have <b>talent points</b>: press <kbd>P</kbd> for the Talent Board",
     "从中央出发，点亮<b>相邻</b>的天赋，随时可退回": "Start at the centre and take <b>adjacent</b> talents. Refunds are free",
     "前方是<b>首领</b>竞技场。看清红色预警，留好翻滚和药剂": "<b>Boss</b> arena ahead. Read the red warnings; save a roll and a Draught",
-    "首领倒下了。捡完战利品走进<b>传送门</b>，在地图上选下一个区域": "Boss down. Grab the loot, take the <b>portal</b> and pick the next zone on the map",
+    "首领倒下了。捡完战利品，在<b>传送门</b>前按 <kbd>F</kbd>，在地图上选下一个区域": "Boss down. Grab the loot, press <kbd>F</kbd> at the <b>portal</b> and pick the next zone on the map",
     // ---------- js/ui.js：每页的说明（PAGE_HINTS，[?]） ----------
     "点物品看详情，点两下直接穿上": "Tap an item for details; double-tap to wear it",
     "点物品：看详情、装备、分解、改造": "Tap an item: details, equip, salvage, craft",

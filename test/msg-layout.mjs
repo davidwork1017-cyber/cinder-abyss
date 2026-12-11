@@ -53,7 +53,7 @@ export function msgFill(arg) {
   }
   const co = document.getElementById('coach');
   if (o.coach) {
-    co.querySelector('.co-body').textContent = typeof o.coach === 'string' ? o.coach : '首领倒下后会留下一道传送门：走进去打开地图，选下一个区域。地图上金色的角标是主线要去的地方，层级越高怪物越强、掉落越好。';
+    co.querySelector('.co-body').textContent = typeof o.coach === 'string' ? o.coach : '首领倒下后会留下一道传送门：按 F 打开地图，选下一个区域。地图上金色的角标是主线要去的地方，层级越高怪物越强、掉落越好。';
     co.dataset.hint = 'msgtest';
     co.className = 'on';
   } else if (co.dataset.hint === 'msgtest') co.className = '';
