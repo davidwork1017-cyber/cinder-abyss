@@ -6196,6 +6196,90 @@
   }
   W.soulProp = () => soulH; // 测试用
 
+  // ---------- 铁匠（smith-model）----------
+  // 管打造的 NPC：AI 生成的外观（AI_MOB.smith，mob-smith 包，npc-smith-01），背上一副木架子（铁砧、炭盆、铁钳，整件跟着 spine_03），炭盆里的炭按发光遮罩发光。
+  // 只管外观：W.smithMake({ x, z, face, name }) 建一个站在那里，返回 H；放在哪、按 F 做什么由调用的人（打造那一批）管：
+  //   H.ent 实体、H.headY 互动提示的高度（G.ui.addPrompt 的 at）、H.tagAt 名牌画出来的屏幕位置（addPrompt 的 tag）、H.x / H.z / H.face；
+  //   W.smithGreet(H) 打招呼的手势（打开面板时叫一次）、W.smithRemove(H) 收掉；换区时 W.smithClear() 全部收掉（W.buildZone 里叫）。
+  // 包没到：借游魂的骨架，罩拾烬客的旧兜帽；包到了原地换（mobSwap），smithLook 里收掉兜帽、炭火的光挂到炭盆上。
+  // 不取 Math.random；实体不进 state.enemies，没有碰撞。光是加色贴片，不加真灯（同拾烬客的灯笼）
+  const SMITH_POOL = 2.6, SMITH_EMBER = 0xff7a2a, SMITH_EMBER_S = 0.75, SMITH_GLOW = 2.4, SMITH_K = 1.2; // SMITH_K：借游魂外观时放大
+  const smiths = [];
+  const _smithQ = { x: 0, y: 0, z: 0 };
+  function smithLook(H) {
+    const ent = H.ent;
+    if (H.rig === ent.rig) return;
+    H.rig = ent.rig;
+    H.ai = /^aismith_/.test(ent.rig.cModel || '');
+    if (H.ai) {
+      if (H.hood) ent.body.remove(H.hood); // 几何体是缓存的（encHoodGeo），不释放
+      H.hood = null;
+      ent.k = 1;
+      ent.rig.height = AI_MOB.smith.height; // 借的游魂骨架身高记的是 2.1：名牌和互动提示按模型的真实身高放
+      if (!('lamp' in ent.rig.sockets)) ent.rig.sockets.lamp = traderLampSock(ent.rig); // 炭盆：发光层的平均位置
+    } else {
+      ent.k = SMITH_K;
+      H.hood = new T.Mesh(encHoodGeo(), encToon());
+      H.hood.castShadow = true;
+      ent.body.add(H.hood);
+    }
+    ent.body.scale.setScalar(ent.k);
+    if (ent.glowMat) (ent.glowK = H.ai ? SMITH_GLOW : 1), setGlow(ent, 1); // 炭是一整片平的：默认亮度只到橙色，提到亮黄才像烧着
+    H.ember.visible = H.pool.visible = H.ai && !!ent.rig.sockets.lamp;
+    H.headY = ent.rig.height * ent.k + 0.15;
+  }
+  W.smithMake = function (o) {
+    // 建外观期间 Math.random 换成画面的随机数：不吃模拟的随机序列（同 W.soulMake）
+    const mr = Math.random;
+    let ent;
+    Math.random = () => G.fxRand(0, 1);
+    try {
+      ent = W.makeMob('smith', SMITH_EMBER, false);
+    } finally {
+      Math.random = mr;
+    }
+    if (ent.glowMat) ent.glowMat.emissive.copy(lin(SMITH_EMBER));
+    ent.uRim.value.setRGB(0.34, 0.24, 0.12); // 轮廓光偏暖：背后有一盆炭
+    const ember = new T.Sprite(spriteMat(SMITH_EMBER));
+    const pool = new T.Mesh(gQuad(), encFlatMat('smithPool', glowTex(), 0x3c1e0c, true));
+    pool.position.set(o.x, 0.05, o.z);
+    pool.scale.set(SMITH_POOL, 1, SMITH_POOL);
+    pool.renderOrder = 2;
+    scene.add(ember, pool);
+    const H = { ent, ember, pool, x: o.x, z: o.z, face: o.face || 0, name: o.name || G.T('铁匠'), t: 0, rig: null, hood: null, ai: false, headY: 0, tagAt: null };
+    W.setEnt(ent, o.x, o.z, H.face);
+    smithLook(H);
+    smiths.push(H);
+    return H;
+  };
+  W.smithGreet = (H) => !!H && !H.ent.removed && W.play(H.ent, H.ent.rig.clips.greet ? 'greet' : 'cast');
+  W.smithRemove = function (H) {
+    const i = smiths.indexOf(H);
+    if (i < 0) return;
+    smiths.splice(i, 1);
+    scene.remove(H.ember, H.pool); // 几何体、材质都是缓存的，不释放
+    if (!H.ent.removed) W.removeEnt(H.ent);
+  };
+  W.smithClear = () => { while (smiths.length) W.smithRemove(smiths[smiths.length - 1]); };
+  W.smiths = () => smiths.slice(); // 测试用
+  function smithUpdate(dt) {
+    for (const H of smiths) {
+      const ent = H.ent;
+      if (ent.removed) continue;
+      H.t += dt;
+      W.animEnt(ent, dt, false, wtime);
+      smithLook(H);
+      if (!H.ember.visible) continue;
+      // 炭火：慢的明暗加一点快的跳动，只缩放（材质是共用的）
+      const f = 1 + 0.08 * Math.sin(H.t * 2.3) + 0.05 * Math.sin(H.t * 7.9 + 1.1);
+      const q = W.entSocket(ent, 'lamp', _smithQ);
+      H.ember.position.set(q.x, q.y - 0.16, q.z - 0.24); // 光晕放在炭盆背后（镜头朝 -z 往下看）：放在炭上会和炭面相交，像素描边在交线上画一道黑线
+      H.ember.scale.setScalar(SMITH_EMBER_S * f);
+      H.pool.position.set(q.x, 0.05, q.z); // 地上的暖光落在炭盆正下方，很淡：不能是一块实心的橙色
+      H.pool.scale.set(SMITH_POOL * (0.97 + 0.03 * f), 1, SMITH_POOL * (0.97 + 0.03 * f));
+    }
+  }
+
   // 祈坛的触发圈（感应时）：地上一圈青色的细虚线，半径 = 触发半径，越走近越清楚（挖洞渐隐退掉）、慢慢转。
   // 画进形状批（同一个实例网格、同一个着色器，不新增网格 / 材质；updateProjFx 的 pfBegin / pfEnd 之间调）；低画质段数减半
   const _shC = new T.Color(0x4fb8d0).convertSRGBToLinear();
@@ -13156,6 +13240,7 @@
   W.buildZone = function (def, level) {
     disposeZone();
     W.encClear(); // 异兆的道具随区域一起清掉
+    W.smithClear();
     W.soulClear(); // 安静的游魂也是
     W.clearFx();
     hideRiftFx();
@@ -17025,6 +17110,8 @@
     // 异兆「拾烬客」（trader-v2，npc-trader-02）：沙色兜帽斗篷、绿围巾，背包捆着铺盖，右手拄一根挂灯笼的弯杖（杖和灯笼整件跟着右手，背包跟着 spine_03）；
     // 灯笼按发光遮罩发光。npc：不是怪，不进 W.mobKinds（怪表 / 新怪测试只管怪），区里掷出拾烬客时才要包（game.js makeEnc）
     trader: { pack: 'mob-trader', rig: 'husk', height: 2.5, glow: 0.7, npc: true, double: true }, // double：兜帽口、腰带是单层的布，切件的口补不严（art/budgets.json 的 mob.double）
+    // 铁匠（smith-model，npc-smith-01）：管打造的 NPC，背上的木架子（铁砧、炭盆、铁钳）整件跟着 spine_03，炭按发光遮罩发光。只由 W.smithMake 建
+    smith: { pack: 'mob-smith', rig: 'husk', height: 2.4, glow: 1.2, glowHex: 0xff7a2a, npc: true },
   };
   // mini-anim：小首领自己的 AI 外观（G.MINI_BOSS[id].model = 这里的键，约定 mini_<id>）。和上面的新怪同一套：各自一个 mob-mini_<id> 包、
   // 按需加载（进它那一区就要，见 defMobKinds）、按画质挑档（ai<键>_hi / _lo）、包到了闲着的时候原地换。
@@ -20860,6 +20947,39 @@
     });
   }
 
+  // 铁匠（smith-model）：游魂的关节和蒙皮，站姿和手势是自己的：站直、两手垂在围裙边，不像游魂那样佝偻着往前够。包没到时就是共用的游魂骨架，不改它
+  function smithRig() {
+    const rig = huskRig('smith');
+    if (!/^aismith_/.test(rig.cModel || '') || rig.clips.greet) return rig;
+    rig.loco = function (ent, p, t) {
+      const J = rig.J, a = Math.sin(t * 1.3 + ent.phase), a2 = Math.sin(t * 0.47 + ent.phase * 2);
+      p[J.root + 2] = 0.012 * a2;
+      p[J.spine] = 0.03 + 0.02 * a; // 呼吸；背着架子，幅度小
+      p[J.spine + 1] = 0.04 * a2;
+      p[J.head] = -0.02 + 0.03 * a;
+      p[J.head + 1] = 0.22 * Math.sin(t * 0.31 + ent.phase) * Math.abs(a2); // 慢慢左右看看
+      p[J.uaL] = -0.12 + 0.03 * a;
+      p[J.uaR] = -0.12 - 0.03 * a;
+      p[J.uaL + 2] = 0.1;
+      p[J.uaR + 2] = -0.1;
+      p[J.faL] = -0.35 + 0.04 * a2;
+      p[J.faR] = -0.35 - 0.04 * a2;
+    };
+    // 打招呼：右手往身侧抬起来、手举到头边晃两下，同时点一下头。往侧上方抬，不往前伸：镜头从斜上方看，往前伸的手在画面上几乎不动
+    defClip(rig, 'greet', {
+      dur: 1.7, fade: 0.15, out: 0.3,
+      keys: {
+        'spine.rx': [0, 0.03, 0.3, 0.1, 0.7, 0.06, 1, 0.03],
+        'head.rx': [0, 0, 0.2, 0.05, 0.4, 0.28, 0.6, 0, 1, 0],
+        'uaR.rx': [0, -0.12, 0.25, -0.45, 0.75, -0.45, 1, -0.12],
+        'uaR.rz': [0, -0.1, 0.25, -0.85, 0.75, -0.85, 1, -0.1],
+        'faR.rx': [0, -0.35, 0.25, -0.5, 0.75, -0.5, 1, -0.35],
+        'faR.rz': [0, 0, 0.25, -1.25, 0.37, -0.75, 0.49, -1.3, 0.61, -0.75, 0.75, -1.2, 1, 0],
+      },
+    });
+    return rig;
+  }
+
   function huskRig(kind) {
     kind = kind || 'husk';
     // 新怪（AI_MOB）的包还没到：先借游魂的骨架（W.makeMob 记下这只，包到了原地换），不按这一种缓存
@@ -22003,6 +22123,7 @@
         if (!r.clips.broken) aliasClip(r, 'broken', 'stagger'); // 和 warmEntities 给现有小怪做的一样
         return r;
       };
+  MOB_RIG.smith = smithRig;
   MOB_RIG.bronzesentry = sentryRig;
   MOB_RIG.stormhyena = hyenaRig;
   MOB_RIG.icetoad = toadRig;
@@ -31548,6 +31669,20 @@
     vsBrush(VSH.ring, 2, 1, c, dk, 0.1, 0, 0.5);
     vsEmit(P.x, 0.1, P.z, 0, 0, 0, 0.3, 0.75);
   };
+  // forge-live：火星到账（击杀直接给，不掉在地上）。尸体处飞出两粒小火星落到脚下（低画质一粒），不画环；
+  // 一群一起倒下时同一步只飞一次（cluster-calm），火星的数交给界面的拾取记录
+  let sfT = -1;
+  W.sparkFly = function (x, z) {
+    if (!PF.vShape) return;
+    const P = G.player, t = G.state ? G.state.time : 0;
+    if (Math.abs(t - sfT) < 0.05) return;
+    sfT = t;
+    const lo = qualId === 'low', dx = P.x - x, dz = P.z - z;
+    vsBrush(VSH.crystal, 0, 0, 0xffa848, 0x8a4418, 0.15, 0.3, 0.6);
+    for (let i = 0, n = lo ? 1 : 2; i < n; i++) {
+      vsEmit(x + vr(-0.2, 0.2), 0.7, z + vr(-0.2, 0.2), dx * 4 + vr(-1, 1), vr(1.5, 2.5), dz * 4 + vr(-1, 1), 0.22, 0.06, 0.14, 0, 0, 6, 1);
+    }
+  };
   // vf-vfx3：升级。脚下一道金色的环由里往外画开（两道，一快一慢），六道竖直的细光痕往上收；不加点光、不闪屏
   W.levelUpFx = function (x, z) {
     if (!PF.vShape) return;
@@ -37173,6 +37308,7 @@
       if (fx.chests) updateChests(fx.chests, dt);
       if (encProps.length) encUpdate(dt); // 异兆的道具动画
       if (soulH) soulUpdate(dt); // 安静的游魂（story-pack）
+      if (smiths.length) smithUpdate(dt); // 铁匠（smith-model）
       if (fx.gU) fx.gU.uLavaM.value.y = wtime;
       fx.glowMat.opacity = 0.38 + Math.sin(wtime * 1.7) * 0.08;
       if (fx.bossSigil) {
@@ -37830,18 +37966,16 @@
 
     // --- 拾烬客（异兆）的名牌：和游荡者的名字同一种字，颜色用小地图上它的绿（不是敌人）；渊印「幽晦」时远处的不画。
     //     画出来的屏幕位置记在道具上（H.tagAt，测试用），没画时清掉 ---
-    for (let i = 0; i < encProps.length; i++) {
-      const H = encProps[i], ent = H.npc;
-      if (!ent) continue;
+    const npcTag = (H, ent, nm, col) => {
       H.tagAt = null;
-      if (ent.removed) continue;
+      if (ent.removed) return;
       const gp = ent.group.position;
-      if (gloomP && Math.hypot(gp.x - P.x, gp.z - P.z) > gloomP.tag) continue;
+      if (gloomP && Math.hypot(gp.x - P.x, gp.z - P.z) > gloomP.tag) return;
       // 镜头朝北，站在它南边几米时头顶出画：只要脚下还在画面里，名牌就压在画面上沿（不跟着出画）
       const f = projTo(gp.x, 0, gp.z);
-      if (!f.ok || f.x < -60 || f.x > vw + 60 || f.y < 0 || f.y > vh + 20) continue;
+      if (!f.ok || f.x < -60 || f.x > vw + 60 || f.y < 0 || f.y > vh + 20) return;
       const p = projTo(gp.x, ent.rig.height * ent.k + 0.75, gp.z);
-      if (!p.ok) continue;
+      if (!p.ok) return;
       let tx = p.x, ty = Math.max(p.y, 16);
       // 顶上的首领条 / 小首领条（G.topBarFloor，ui.js）：横向在条下面时名牌压到条的下沿以下（字的基线在下沿 + 13）
       const fl = tbFloor();
@@ -37849,12 +37983,13 @@
       g.font = '600 13px ' + FONT;
       g.lineWidth = 3;
       g.strokeStyle = 'rgba(0,0,0,0.85)';
-      const nm = G.ENCOUNTERS.trader.name;
       g.strokeText(nm, tx, ty);
-      g.fillStyle = '#a8ecb6';
+      g.fillStyle = col;
       g.fillText(nm, tx, ty);
       H.tagAt = [Math.round(tx), Math.round(ty)];
-    }
+    };
+    for (const H of encProps) if (H.npc) npcTag(H, H.npc, G.ENCOUNTERS.trader.name, '#a8ecb6');
+    for (const H of smiths) npcTag(H, H.ent, H.name, '#f2c48a'); // 铁匠（smith-model）：炭火的暖色
     // --- 安静的游魂（story-pack）的名牌：同一种字，冷白偏蓝（不是敌人、也不是商人）；听完以后不画 ---
     if (soulH) {
       const H = soulH, ent = H.ent;
@@ -40670,7 +40805,7 @@
   // 这些入口每调一次，画面随机数（rand / vrnd / vr / textRand）从（名字, 模拟第几步, 这一步里这个名字的第几次）起一路新的（data.js 的 G.fxFn），
   // 返回后接着走调用处那一路。同一个特效在 高 / 低、特效多的时候少的时候看起来一样，也不牵动玩法的随机序列。
   // 每帧的更新（updateFires、spawnAmbient、余辉闪烁……）不在这里：它们取这一步自己的一路
-  const FX_SEEDED = 'arrowRain b2Strand b3PinScar b3PloughStep b3PylonZig b3SkipLand b3StickBoom ashBurst ashDash ashMark ashSheathe bindFx bleedDrip blinkBand blinkLand bolt breakFx burst cancelMeteor cbBurst cbPop champFade champLand chaosTick chill coreBlast daggerCross daggerStab dashCut dashFx decal die dischargeFx elemBurst emberGround emberSpark encProp fireNova flameCone flameHit focusZap foeHit frostLineSeg frostSparkle fxFlip gaugeFull huntCut huntHop huntUltEnd huntUltStart iceRain iceRainFollow icicleLand icicleSlam impact lanceTip lootPick makeHole makeLoot makeProjectile makeVortex makeWisp markBurstFx markJumpFx meteorFall moltenSplash netWedge projImpact pyreBlast pyreCharge pyreMeteorLand relicBridgeOn relicStomp relicTideBurst removeHole rendWave riftBeam riftStrike riftWell rimeFan ring rvTideBurst scorchBlast scorchCast scorchErupt scorchStep seekerFx shadeCut shadeFx shadowStep shockwave slash smashFx smoke soulFireFx soulHeal soulHost soulTide spark spinBlades spinPulse summonFx sweepFx text thrustFx triFx triStrike updateVortex basicWave v4Blink v4Cut v4Smash v4SpinHit vDecal voidFx vortexBounce vSpikeRing vSuck wedgeStick wedgeZap wispBurst'.split(' ');
+  const FX_SEEDED = 'arrowRain b2Strand b3PinScar b3PloughStep b3PylonZig b3SkipLand b3StickBoom ashBurst ashDash ashMark ashSheathe bindFx bleedDrip blinkBand blinkLand bolt breakFx burst cancelMeteor cbBurst cbPop champFade champLand chaosTick chill coreBlast daggerCross daggerStab dashCut dashFx decal die dischargeFx elemBurst emberGround emberSpark encProp fireNova flameCone flameHit focusZap foeHit frostLineSeg frostSparkle fxFlip gaugeFull huntCut huntHop huntUltEnd huntUltStart iceRain iceRainFollow icicleLand icicleSlam impact lanceTip lootPick makeHole makeLoot makeProjectile makeVortex makeWisp markBurstFx markJumpFx meteorFall moltenSplash netWedge projImpact pyreBlast pyreCharge pyreMeteorLand relicBridgeOn relicStomp relicTideBurst removeHole rendWave riftBeam riftStrike riftWell rimeFan ring rvTideBurst scorchBlast scorchCast scorchErupt scorchStep seekerFx shadeCut shadeFx shadowStep shockwave slash smashFx smoke soulFireFx soulHeal soulHost soulTide spark sparkFly spinBlades spinPulse summonFx sweepFx text thrustFx triFx triStrike updateVortex basicWave v4Blink v4Cut v4Smash v4SpinHit vDecal voidFx vortexBounce vSpikeRing vSuck wedgeStick wedgeZap wispBurst'.split(' ');
   for (const k of FX_SEEDED) if (typeof W[k] === 'function') W[k] = G.fxFn(k, W[k]);
   W.fxSeeded = () => FX_SEEDED.filter((k) => typeof W[k] === 'function' && W[k].length >= 0); // 测试用
 })();
