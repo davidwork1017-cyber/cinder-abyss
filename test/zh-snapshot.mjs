@@ -103,6 +103,8 @@ async function snapAll(url, tag) {
       try {
         if (!COACH_PINNED.has(S.id)) await page.evaluate(() => (window.__coachPin = ''));
         await page.evaluate(S.go);
+        // 开场故事几屏之后的画面：等故事真的收完（G.ui.storyOn 变假）再拍，不然会拍到还在淡出的故事层（buff-bar 撞到过）。老版本没有这个钩子就不等
+        if (!S.id.startsWith('story-')) await page.waitForFunction(() => !(G.ui.storyOn && G.ui.storyOn()), null, { timeout: 60000 });
         if (S.id === 'hud') await pinHud(page);
         await frames(page, 4);
         await settleAnims(page);

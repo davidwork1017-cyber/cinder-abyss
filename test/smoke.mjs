@@ -7,6 +7,7 @@ import { cornerScenes, cornerHud, cornerCheck } from './corner-mask.mjs';
 import { execSync } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
 import { checkArt } from '../tools/check-art.mjs';
+import { decode as pngDecode } from '../tools/ui-px/png.mjs';
 import { checkThree } from '../tools/check-three.mjs';
 import { uiLayoutCheck, uiBlankPoint, UI_SIZES, DESK_STYLE_SPEC, DESK_STYLE_MAIN, DESK_STYLE_B4A_SPEC, DESK_STYLE_B4A_MAIN, uiStyleRead, B4B_STYLE_SPEC, B4B_STYLE_MAIN, DESK_STYLE_SK_SPEC, DESK_STYLE_SK_MAIN } from './ui-layout.mjs';
 import { TREE_STYLE_SPEC, TREE_STYLE_MAIN } from './ui-style-tree.mjs';
@@ -24,7 +25,7 @@ let passed = 0;
 // CSS 布局和鼠标坐标不变），CINDER_FULL=1 关掉；test:timed 一直按原样。下面这些步骤要看像素 / 画面数值 / 指定尺寸下的布局，临时改回 1
 const CHEAP_DPR = 0.5;
 let cheap = false;
-const FULL_RES = ['首屏：', '怪物：远处沉睡', '区域 ', '首领「', '画面：', '存档：刷新页面后', '技能卡版式：', '标题画面与暂停菜单在小窗口', '异兆小地图：', '宝箱：', '小地图：', '小地图图标', '特效贴图库'];
+const FULL_RES = ['首屏：', '像素图标：', '互动提示键帽：', '怪物：远处沉睡', '区域 ', '首领「', '画面：', '存档：刷新页面后', '技能卡版式：', '标题画面与暂停菜单在小窗口', '异兆小地图：', '宝箱：', '小地图：', '小地图图标', '特效贴图库'];
 // 随机数（test/README.md「随机数」）：每一步开始时按步骤名重新播种（step() 里），这一步里新开的浏览器也用这一步的名字当种子。
 // 这样每一步拿到的随机序列和前面跑过什么无关；CINDER_RANDOM=1 关掉（照旧用浏览器自己的随机数，找只在某些随机情况下才出的问题时用）
 // CINDER_SEED=<任意字符串>：换一套种子（每步的种子 = 它 + 步骤名），查某一步是不是只在这一套随机数下碰巧能过
@@ -255,6 +256,13 @@ async function install() {
         P.cast = null;
         P.roll.t = 0;
         W.setEnt(P.ent, x, z, P.face);
+      },
+      // 这个 .ico 上画着什么（ui-px-icons）：像素风界面开着时图画在 ::before 上（图集里的第几格），关着时是 js/icons.js 画的 data URL；什么都没画 → ''
+      ico(n) {
+        if (!n) return '';
+        const c = getComputedStyle(n), b = getComputedStyle(n, '::before'), i = c.getPropertyValue('--ix').trim() + ',' + c.getPropertyValue('--iy').trim();
+        if (b.content !== 'none' && b.backgroundImage.includes('assets/ui/icons-px.png') && i !== '0,0' && parseFloat(b.width) >= 10) return 'px ' + i;
+        return /^url\("?data:image\/png/.test(c.backgroundImage) ? c.backgroundImage : '';
       },
       // 只推进镜头与特效，不推进 AI
       settle() {
@@ -1361,7 +1369,7 @@ async function mainBody() {
         sub: document.getElementById('zone-sub').textContent,
         slots: document.querySelectorAll('#slots .slot').length,
         bar: T.hudBar(),
-        icons: Array.from(document.querySelectorAll('#slots .slot .s-img')).map((n) => getComputedStyle(n).backgroundImage.startsWith('url("data:image/png')).join(),
+        icons: Array.from(document.querySelectorAll('#slots .slot .s-img')).map((n) => !!T.ico(n)).join(),
         life: document.getElementById('life-num').textContent,
         mana: document.getElementById('mana-num').textContent,
         lv: document.getElementById('xp-lv').textContent,
@@ -7353,7 +7361,7 @@ async function mainBody() {
     const card = await ev(() => {
       const c = T.skCard(Object.keys(G.SKILLS).find((id) => G.SKILLS[id].name === '焚骨祭司'));
       const ico = c && c.querySelector('.ico');
-      return { txt: c ? c.textContent : '', ico: ico ? getComputedStyle(ico).backgroundImage.length > 30 : false };
+      return { txt: c ? c.textContent : '', ico: !!T.ico(ico) };
     });
     await closePanel();
     assert(/火弹爆炸半径/.test(card.txt) && /焰蓄 7 点/.test(card.txt) && /坠焰/.test(card.txt) && /灼链/.test(card.txt) && /数量/.test(card.txt) && card.ico, '祭司的技能卡应写出火弹半径、焰蓄与大招，并有图标：' + card.txt.slice(0, 200));
@@ -8110,7 +8118,7 @@ async function mainBody() {
     const r = await ev(() => {
       const keys = G.icons.keys();
       const urls = keys.map((k) => G.icons.url(k));
-      const bg = (n) => getComputedStyle(n).backgroundImage;
+      const bg = T.ico;
       const cells = Array.from(document.querySelectorAll('.cell[data-item] > .ico'));
       const sizes = cells.map((n) => n.getBoundingClientRect().width);
       return {
@@ -8119,11 +8127,11 @@ async function mainBody() {
         // 应有的数量：每个装备基底的每一档名字、每个技能（含武器技、烬铸技、远程普攻与量表技）
         // 混沌流：异常图标多了渊缚（6 个），星蚀有自己的物品图标（it-uq-xingshi，算在装备那一类里）
         want: [G.SLOTS.reduce((n, sl) => n + G.BASES[sl].reduce((m, b) => m + b.names.length, 0), 0) + (G.icons.uqIcons ? G.icons.uqIcons().length : 0), G.CUR_IDS.length, Object.keys(G.SKILLS).length, Object.keys(G.SUPPORTS).length, 7, 1].join(), // 异常小签 6 → 7：skill-expand 加了流血
-        cellIcons: cells.length, cellOk: cells.every((n) => bg(n).startsWith('url("data:image/png')), minSize: Math.min.apply(null, sizes), maxSize: Math.max.apply(null, sizes),
+        cellIcons: cells.length, cellOk: cells.every((n) => !!bg(n)), minSize: Math.min.apply(null, sizes), maxSize: Math.max.apply(null, sizes),
         distinct: new Set(cells.map(bg)).size,
-        eq: Array.from(document.querySelectorAll('.eq > .ico')).filter((n) => bg(n).startsWith('url("data:image/png')).length,
-        cur: Array.from(document.querySelectorAll('.cur > .ico')).filter((n) => bg(n).startsWith('url("data:image/png')).length,
-        craft: Array.from(document.querySelectorAll('.craft-btn > .ico')).filter((n) => bg(n).startsWith('url("data:image/png')).length,
+        eq: Array.from(document.querySelectorAll('.eq > .ico')).filter((n) => !!bg(n)).length,
+        cur: Array.from(document.querySelectorAll('.cur > .ico')).filter((n) => !!bg(n)).length,
+        craft: Array.from(document.querySelectorAll('.craft-btn > .ico')).filter((n) => !!bg(n)).length,
         head: !!document.querySelector('.sheet .sh-head .ibox > .ico'),
         glyphLeft: document.querySelectorAll('.c-glyph, .s-glyph').length,
       };
@@ -8158,6 +8166,71 @@ async function mainBody() {
     assert(px.n === r.n && px.thin.length === 0, '有图标解码后几乎是空的：' + JSON.stringify(px));
     await closePanel();
     return r.n + ' 个图标（每张不透明像素 ≥ ' + px.min + '）';
+  });
+
+  // ui-px-icons：像素风界面的图标（「像素画面」开着）。图集里每个图标都有；每个图标像素正好是整数个屏幕像素；拨开关当场换、来回一样
+  await step('像素图标：全部图标在图集里都有像素版；背包、技能页里每个图标像素都是整数个屏幕像素、不超出格子；关掉「像素画面」换回原来的图标（先画好再换，中间不空）、预热照常画完；再打开和原来一样', async () => {
+    const read = () => ev(() => {
+      const u = G.uipx.st, out = { n: 0, bad: [], sig: [] };
+      for (const e of document.querySelectorAll('.ico')) {
+        const b = e.getBoundingClientRect();
+        if (!b.width || !e.checkVisibility() || !/\bico-(?!ui-)/.test(e.className)) continue; // 空格子没有图标；按钮图标（翻滚）另有一步
+        const D = Math.min(b.width, b.height) * devicePixelRatio, c = getComputedStyle(e, '::before'), m = getComputedStyle(e), w = parseFloat(c.width) * u.kd, k = T.ico(e), f = G.icons.px.fit(D, u.P);
+        const off = Math.max(Math.abs(parseFloat(c.marginLeft) * 2 + parseFloat(c.width) - parseFloat(m.width)), Math.abs(parseFloat(c.marginTop) * 2 + parseFloat(c.height) - parseFloat(m.height))); // 居中
+        out.n++;
+        out.sig.push(k + '@' + Math.round(w));
+        if (!k.startsWith('px ') || Math.abs(w - f[0] * f[1]) > 0.05 || w > D + (f[1] > 1 ? 1.02 : 0.5) || !(off < 0.5)) out.bad.push(e.className + ' ' + D.toFixed(1) + ' → ' + w.toFixed(2) + '（应 ' + f.join('×') + '，偏 ' + off.toFixed(2) + '）' + k);
+      }
+      return out;
+    });
+    const cov = await ev(() => {
+      const at = G.icons.px.at, all = G.icons.keys().concat(G.icons.fragIcons(), G.icons.uiIcons().map((k) => 'ui-' + k), G.icons.stIcons().map((k) => 'st-' + k), G.icons.rqIcons().map((k) => 'it-rq-' + k), 'basicnone');
+      return { n: new Set(all).size, miss: [...new Set(all)].filter((k) => !at[k]), pick: [48, 40, 36, 30, 26, 20, 16].map((D) => G.icons.px.pick(D, 2).join('×')).join(' ') };
+    });
+    assert(!cov.miss.length, '图集里没有这些图标（重跑 node tools/ui-px/icons.mjs）：' + cov.miss.join('、'));
+    assert(cov.pick === '24×2 20×2 18×2 28×1 26×1 20×1 16×1', '格数挑得不对：' + cov.pick);
+    const rs = [];
+    for (const tab of ['skills', 'inv']) {
+      await ev((t) => { G.ui.close(); G.ui.open(t); }, tab);
+      await panelSettled();
+      const r = await read();
+      assert(r.n > 12 && !r.bad.length, tab + ' 页的像素图标不对：' + r.bad.length + '/' + r.n + ' ' + r.bad.slice(0, 5).join(' ｜ '));
+      rs.push(r);
+    }
+    // 关掉：换过去之前一直显示像素图标，换的那一刻页面上的图标都已经画好
+    const gap = await ev(async () => {
+      let hole = 0;
+      const shown = () => [...document.querySelectorAll('.ico')].filter((e) => e.getClientRects().length && /\bico-/.test(e.className));
+      G.uipx.set(false);
+      for (const t0 = performance.now(); performance.now() - t0 < 60000; ) {
+        hole += shown().filter((e) => !T.ico(e)).length;
+        if (!G.icons.px.on) break;
+        await new Promise((f) => setTimeout(f, 30));
+      }
+      return { hole, on: G.icons.px.on, off: document.getElementById('icon-rules-px').disabled, data: shown().every((e) => T.ico(e).startsWith('url(')), n: shown().length };
+    });
+    assert(!gap.hole && !gap.on && gap.off && gap.data && gap.n > 12, '关掉后应换回原来的图标、中间不空：' + JSON.stringify(gap));
+    await until(() => G.icons.ready(), null, 300000).catch(() => {
+      throw new Error('关掉「像素画面」后图标没有在空闲时画完');
+    });
+    await ev(() => G.uipx.set(true));
+    await until(() => G.icons.px.on && G.icons.ready(), null, 30000);
+    const back = await read();
+    assert(JSON.stringify(back) === JSON.stringify(rs[1]), '再打开应和关掉之前一样：' + JSON.stringify([rs[1].sig.slice(0, 6), back.sig.slice(0, 6), back.bad.slice(0, 3)]));
+    // 转屏时重建规则（t-rot 给 body 加 rotate(90deg)；窗口尺寸先变、转屏后收，中间重建一次）：量出来的格子大小不能被旋转带偏。
+    // 以前量屏幕上的框，旋转后一半算成 5000 cqw，图标挤出去上千像素，转回来也不重建（f61e2d2 分片跑 844×340 的两步）
+    const rot = await ev(() => {
+      const b = document.body.style;
+      b.transform = 'rotate(90deg)';
+      window.dispatchEvent(new Event('uipx'));
+      b.transform = '';
+      const r = document.getElementById('icon-rules-px').textContent.match(/margin:calc\(([\d.]+)cqh/);
+      return r ? +r[1] : -1;
+    });
+    const turned = await read();
+    assert(rot === 50 && JSON.stringify(turned) === JSON.stringify(rs[1]), '转屏时重建规则后图标应和之前一样（一半应是 50 cqw，量到 ' + rot + '）：' + JSON.stringify(turned.bad.slice(0, 3)));
+    await ev(() => G.ui.close());
+    return cov.n + ' 个都有；技能页 ' + rs[0].n + '、背包 ' + rs[1].n + ' 个图标都落在整像素上';
   });
 
   await uiStep('拖拽：背包 → 装备栏（高亮可放的格子）/ 互换 / 放错格子 / 装备栏 → 背包 / 背包内换位并存档 / Esc 取消', async () => {
@@ -9110,7 +9183,7 @@ async function mainBody() {
           G.save.equip.weapon = G.rollItem(5, 0, 'weapon', b);
           G.computeStats();
           await wait(2);
-          out.follow.push(ws().dataset.skill === G.BASES.weapon[b].wskill && !ws().classList.contains('empty') && getComputedStyle(ws().querySelector('.s-img')).backgroundImage.startsWith('url("data:image/png'));
+          out.follow.push(ws().dataset.skill === G.BASES.weapon[b].wskill && !ws().classList.contains('empty') && !!T.ico(ws().querySelector('.s-img')));
         }
         // 冷却：R 格上出现读秒与转圈
         const id = G.weaponSkill();
@@ -9714,7 +9787,7 @@ async function mainBody() {
       learn: Array.from(document.querySelectorAll('.sm-learn')).map((b) => b.dataset.skill).sort().join(),
       learnTxt: (document.querySelector('.sm-learn') || {}).innerText || '',
       more: (document.querySelector('.skill-more .sm-title') || {}).innerText || '',
-      icon: getComputedStyle(document.querySelector('.blank-bar .ico')).backgroundImage.startsWith('url("data:image/png'),
+      icon: !!T.ico(document.querySelector('.blank-bar .ico')),
       rows: Array.from(document.querySelectorAll('.sk-row')).map((n) => n.innerText).join(' | '),
       // UI-R B2：一次一张卡，每张学会的技能卡各看一遍
       ups: T.skCards((c) => c.querySelectorAll('.blank-up').length).reduce((x, y) => x + y, 0),
@@ -23649,6 +23722,96 @@ async function mainBody() {
     return '交易 / 崩开锁链 / 开始落烬，亮灭 ' + r.seq;
   });
 
+  // 线上 bug（e96f28b）：像素界面里通用键帽的深色 border-image fill 盖住了小签自己的金底，深色的「F」就看不见了。
+  // 量画出来的样子，不量样式：同一帧把键帽截两张（一张字设透明），字的像素逐个和底下实际画出来的颜色比。所有 .ipr 共用一条规则（传送门之类以后的小签也一样）
+  await step('互动提示键帽：拾烬客、缚匣、宝箱、传送门头上「F 交易 / 崩开锁链 / 打开 / 前往…」的 F 键帽，像素界面开、关都看得清（有大小、看得见、写着 F，字和底下实际画出来的底色对比 ≥ 4.5，截图量）', async () => {
+    await encKit();
+    const px0 = await ev(() => G.uipx.on);
+    const L = (r, g, b) => [r, g, b].map((v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0);
+    const res = [];
+    try {
+      for (const on of [true, false]) {
+        await pxUi(on);
+        for (const kind of ['trader', 'box', 'chest', 'portal']) {
+          await ev((kind) => {
+            G.debug.hold(true);
+            if (kind === 'chest') {
+              // 宝箱、传送门的摆法同 portal-interact 的触屏两步
+              G.enterZone(0, 0);
+              T.clearLoot();
+              for (const e of G.state.enemies) e.awake = false;
+              const P = G.player;
+              G.debug.chest(P.x + 2.5, P.z);
+            } else if (kind === 'portal') {
+              const S = G.state;
+              G.enterZone(0, 0, undefined, 0);
+              T.clearLoot();
+              G.world.openExit();
+              T.tp(S.portal.x, S.portal.z);
+              EK.step(0.5);
+              T.clearLoot();
+            } else {
+              const enc = EK.put(kind, 0, 2);
+              T.tp(enc.site.x, enc.site.z + 2.4);
+            }
+            EK.step(1 / 60);
+            G.ui.update();
+          }, kind);
+          // 拾烬客的小签要等名牌就位后挪到名牌上方：跑几帧，位置稳了再量、再截
+          const look = () =>
+            ev((kind) => {
+              const el = document.querySelector('.ipr[data-ip="' + kind + '"]');
+              if (!el) return { kind, miss: 1 };
+              for (const a of el.getAnimations({ subtree: true })) a.finish();
+              const kb = el.querySelector('kbd'), cs = getComputedStyle(kb), b = kb.getBoundingClientRect();
+              let op = 1;
+              for (let e = kb; e && e !== document.documentElement; e = e.parentElement) op *= +getComputedStyle(e).opacity;
+              return { kind, shown: el.classList.contains('on'), txt: kb.textContent, disp: cs.display, vis: cs.visibility, op: +op.toFixed(3), box: [b.x, b.y, b.width, b.height].map((v) => +v.toFixed(1)) };
+            }, kind);
+          let m = null;
+          for (let k = 0, prev = ''; k < 10; k++) {
+            await frames(2);
+            m = await look();
+            const key = JSON.stringify(m.box);
+            if (key === prev) break;
+            prev = key;
+          }
+          if (m.miss || !m.shown || m.disp === 'none' || !(m.box[2] >= 8 && m.box[3] >= 8)) {
+            res.push({ on, ...m, cr: 0 });
+            continue;
+          }
+          const clip = { x: m.box[0], y: m.box[1], width: m.box[2], height: m.box[3] };
+          const shot = async (hide) => {
+            await ev(([k, h]) => (document.querySelector('.ipr[data-ip="' + k + '"] kbd').style.color = h ? 'transparent' : ''), [kind, hide]);
+            return pngDecode(await page.screenshot({ clip, animations: 'disabled' }));
+          };
+          const A = await shot(false), B = await shot(true), m2 = await look();
+          if (JSON.stringify(m2.box) !== JSON.stringify(m.box)) {
+            res.push({ on, ...m, moved: m2.box, cr: 0 });
+            continue;
+          }
+          // 字的像素：两张差得多的。每个像素算字色和同一处底色的对比，取第 80 百分位（边上的抗锯齿像素不算数）
+          const cr = [];
+          for (let i = 0; i < A.px.length; i += 4) {
+            const d = Math.max(Math.abs(A.px[i] - B.px[i]), Math.abs(A.px[i + 1] - B.px[i + 1]), Math.abs(A.px[i + 2] - B.px[i + 2]));
+            if (d < 24) continue;
+            const a = L(A.px[i], A.px[i + 1], A.px[i + 2]), b = L(B.px[i], B.px[i + 1], B.px[i + 2]);
+            cr.push((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05));
+          }
+          cr.sort((x, y) => x - y);
+          res.push({ on, ...m, glyph: cr.length, cr: cr.length ? +cr[Math.floor(cr.length * 0.8)].toFixed(2) : 0 });
+        }
+      }
+    } finally {
+      await ev(() => document.querySelectorAll('.ipr kbd').forEach((k) => (k.style.color = '')));
+      await pxUi(px0);
+      await ev(() => (G.debug.hold(false), EK.done(), G.ui.update()));
+    }
+    const bad = res.filter((r) => !(r.shown && r.txt === 'F' && r.disp !== 'none' && r.vis === 'visible' && r.op >= 0.9 && r.box[2] >= 8 && r.box[3] >= 8 && r.glyph >= 6 && r.cr >= 4.5));
+    assert(res.length === 8 && !bad.length, 'F 键帽看不清（像素界面开 / 关 × 拾烬客 / 缚匣 / 宝箱 / 传送门）：' + JSON.stringify(bad.length ? bad : res));
+    return res.map((r) => (r.on ? '像素' : '原样') + '·' + r.kind + ' 对比 ' + r.cr + '（' + r.glyph + ' 个字像素，' + r.box[2] + '×' + r.box[3] + ' px）').join('，');
+  });
+
   await step('异兆「残影」的浮现点：玩家站在房间芯南边（芯在画面顶上、残影的头出画）时，浮现点挪到房间里画面看得见的地方（离玩家 5–9 m、脚下和头顶都在画面里），预警环和残影都在那里；芯本来就在画面里时不挪', async () => {
     await encKit();
     const r = await ev(() => {
@@ -31843,7 +32006,7 @@ async function labSteps() {
     const s0 = await st();
     assert(s0.sw && s0.sw.grp === '画面' && s0.sw.mgrp === '地图' && s0.sw.px && s0.sw.map && s0.sw.txt.includes('像素画面') && s0.sw.txt.includes('关掉回到原来的立体画面') && !s0.sw.txt.includes('（实验）') && !s0.sw.tip && !s0.sw.mtip && !s0.labGrp, '「画面」一组应有开着的「像素画面」、「地图」一组应有开着的「开放式荒原」，没有「实验」一组、没有「可能有显示问题」：' + JSON.stringify(s0.sw) + ' 实验组 ' + s0.labGrp);
     assert(s0.loaded.px && s0.loaded.map && s0.pxJs && s0.mapJs && s0.gpx && s0.pxr === 'function' && s0.open && s0.lab === null && !s0.note, '默认：两个脚本都加载、不该有 cinder-abyss-lab：' + JSON.stringify(s0));
-    assert(s0.qnote.includes('像素画面下：调阴影、贴图和薄雾的细节'), '像素画面开着时「画质」的说明应写明只调阴影、贴图和薄雾：' + JSON.stringify(s0.qnote));
+    assert(s0.qnote.includes('阴影、贴图和薄雾'), '像素画面开着时「画质」的说明应写明只调阴影、贴图和薄雾：' + JSON.stringify(s0.qnote));
     cleanText(s0.sw.txt, '像素画面 / 开放式荒原开关');
     await page.click(root + ' [data-tact="labpx"]');
     await page.click(root + ' [data-tact="labmap"]');
@@ -31854,7 +32017,7 @@ async function labSteps() {
     await openLab();
     const s2 = await st();
     assert(!s2.loaded.px && !s2.loaded.map && !s2.pxJs && !s2.mapJs && !s2.gpx && s2.pxr === 'undefined' && !s2.open && !s2.sw.px && !s2.sw.map && !s2.note, '载入后两个脚本都不该加载、开关照存的、不再提示：' + JSON.stringify(s2));
-    assert(!s2.qnote.includes('像素画面下') && (s2.qnote.includes('电脑吃力时调低') || s2.qnote.includes('明显掉帧时会自动调低')), '像素画面关着时「画质」的说明应是原来的：' + JSON.stringify(s2.qnote));
+    assert(!s2.qnote.includes('阴影、贴图和薄雾') && (s2.qnote.includes('电脑吃力时调低') || s2.qnote.includes('明显掉帧时会自动调低')), '像素画面关着时「画质」的说明应是原来的：' + JSON.stringify(s2.qnote));
     await page.click(root + ' [data-tact="labpx"]');
     await page.click(root + ' [data-tact="labmap"]');
     const s3 = await st();
@@ -38011,7 +38174,7 @@ async function touchSteps() {
 
   await step('触屏：按钮是图标（touch-icons）——顶栏 7 个、翻滚键、F 键画着 G.icons.ui 的图标、不写字，中文名在 aria-label；首领条里 F 的角标换成图标；帮助页的操作说明画出图标、写着中文名', async () => {
     const r = await ev(() => {
-      const img = (e) => !!e && /^url\("?data:image\/png/.test(getComputedStyle(e).backgroundImage);
+      const img = (e) => !!T.ico(e);
       const shown = (e) => !!e && getComputedStyle(e).display !== 'none' && e.getClientRects().length > 0;
       const top = Array.from(document.querySelectorAll('#t-top [data-tt]')).map((b) => ({ k: b.dataset.tt, txt: b.textContent.trim(), aria: b.getAttribute('aria-label') || '', img: img(b.querySelector('.t-ico')), w: Math.round(b.getBoundingClientRect().width), on: shown(b) }));
       const d = document.getElementById('dodge'), ui = d.querySelector('.d-ui'), glyph = d.querySelector('.d-icon > span');
@@ -40116,7 +40279,7 @@ async function touchSteps() {
             aim: G.input.aim,
             go: go.top >= 0 && go.bottom <= innerHeight && go.left >= 0 && go.right <= innerWidth,
             // touch-icons：翻滚键桌面也画图标（「翻」字藏起来、键名「空格」照旧）；首领条的 F 照旧是按键，手的图标不画
-            roll: /^url\("?data:image\/png/.test(getComputedStyle(document.querySelector('#dodge .d-ui')).backgroundImage) && getComputedStyle(document.querySelector('#dodge .d-icon > span')).display === 'none' && document.querySelector('#dodge .s-key').textContent === '空格',
+            roll: !!T.ico(document.querySelector('#dodge .d-ui')) && getComputedStyle(document.querySelector('#dodge .d-icon > span')).display === 'none' && document.querySelector('#dodge .s-key').textContent === '空格',
             fk: getComputedStyle(document.querySelector('#boss-break .t-fk')).display === 'none' && getComputedStyle(document.querySelector('#boss-break kbd')).display !== 'none',
           };
         })
@@ -40694,6 +40857,35 @@ async function uiDeskStyleStep() {
     assert(JSON.stringify(a2) === JSON.stringify(a0) && !n2 && !bad2.length, '再打开应和拨之前一样、不再提示：' + JSON.stringify({ a2, n2, bad2: bad2.slice(0, 6).map((k) => k + '：' + on0[k] + ' → ' + on1[k]) }));
     assert(diff.length > 10 && diff.includes('#panel-win|background-image') && !/gradient/.test(on0['#panel-win|background-image']), '像素风的界面应是另一套样式（平色、没有渐变）：' + JSON.stringify(diff.slice(0, 12)));
     return diff.length + ' 项样式当场换、换回后逐项一样；关着时 ' + Object.keys(DESK_STYLE_MAIN).length + ' 项和 main 相等';
+  });
+  await step('设置·像素画面：1920×1080 下设置页的每一行都整个在卡片里（选了职业、行最多的时候），最后的「删除」不用滚就看得全；画质「自动」和「高」两种说明都是；每行和关着像素界面时一样高', async () => {
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    const q0 = await ev(() => { const a = [G.save.opts.quality, G.save.cls]; G.save.cls = a[1] || 'hunt'; return a; }), got = {};
+    const read = () => ev(() => {
+      for (const a of document.querySelector('#pause').getAnimations({ subtree: true })) if (a.effect.getComputedTiming().endTime < 1e5) a.finish(); // 弹出来的缩放放完再量
+      const b = document.querySelector('#pause .m-body'), B = b.getBoundingClientRect(), L = [...b.querySelectorAll('.m-row')].map((n) => [n, n.getBoundingClientRect()]).filter((x) => x[1].height);
+      return { on: document.documentElement.classList.contains('ui-px'), h: B.height, del: !!L.find((x) => x[0].classList.contains('del')), off: !!L.find((x) => x[0].innerText.includes('自动分解其他职业武器')), low: +(B.bottom - Math.max(...L.map((x) => x[1].bottom))).toFixed(1), out: L.filter((x) => x[1].top < B.top - 0.5 || x[1].bottom > B.bottom + 0.5).map((x) => x[0].innerText.slice(0, 12)), pitch: L.map((x, i) => [x[0].querySelector('b').textContent, +(x[0].offsetHeight + parseFloat(getComputedStyle(x[0]).marginBottom)).toFixed(1)]) };
+    });
+    try {
+      for (const q of ['auto', 'high']) for (const on of [true, false]) {
+        await ev((q) => { G.ui.close(); G.save.opts.quality = q; }, q);
+        await pxUi(on);
+        await ev(() => { G.ui.pause(); document.querySelector('#p-menu [data-tact="settings"]').click(); });
+        await frames(2);
+        const r = (got[q + on] = await read());
+        assert(r.on === on && r.pitch.length > 15 && r.del && r.off, '设置页没打开、或者少了行：' + JSON.stringify(r));
+        assert(!on || !r.out.length, '像素界面、画质 ' + q + '：这几行没有整个在卡片里：' + JSON.stringify({ out: r.out, low: r.low }));
+      }
+      for (const q of ['auto', 'high']) {
+        const a = got[q + true].pitch, b = got[q + false].pitch, bad = a.filter((x, i) => Math.abs(x[1] - b[i][1]) > 0.6);
+        assert(a.length === b.length && !bad.length, '画质 ' + q + '：这几行开着像素界面时更高：' + JSON.stringify(bad));
+      }
+    } finally {
+      await ev(([q, c]) => { G.ui.close(); G.save.opts.quality = q; G.save.cls = c; }, q0);
+      await pxUi(true);
+      await page.setViewportSize({ width: 1366, height: 768 });
+    }
+    return got.autotrue.pitch.length + ' 行，最下面一行离卡片底 ' + got.autotrue.low + ' px（关着像素界面 ' + got.autofalse.low + '）';
   });
 }
 let uiDeskRead = null;
