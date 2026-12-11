@@ -240,8 +240,11 @@
   "A light grey shirt shows at the open collar.",
   "Close crop from the head to about the knees; the grey boots are out of frame.",
   "Coat lit side stays mid-tone (lit-side p99 0.70–0.73); near-white only in the star cores.",
-  "BiRefNet dropped both stars; they are keyed back in by the post step and the hand star is semi-transparent."
+  "BiRefNet dropped both stars; they are keyed back in by the post step and the hand star is semi-transparent.",
+  "No staff in hand (the brief asked for the staff slanted at the side); accepted for the cut-in, where the in-game body holds the staff."
  ],
  "generated_at": "2026-12-08",
- "status": "选用（devbox 选定）"
+ "status": "选用（devbox 选定）",
+ "resemblance_check": "2026-12-11 star-ult 审：画的是我们自己的引星人主角（hero-star-07 的外观：细额环、高立领、胸前搭扣、蓝腰带、长摆外套），一只手举向天上抓住一颗星；提示词不提任何游戏、动画、工作室或画师。是通用的观星法师形象，没有看出和现有角色或作品相像的地方。和概念图的差别：外套画成敞开的长外套配马甲（模型是合襟短外套加四片下摆），手里没有拿杖（要求里杖斜在身侧），记在 known_issues。",
+ "style_check": "和 ult-guard-04 / ult-hunter-02 / ult-forge-06 同一套多面体低模卡通渲染、同一侧朝向、同一尺寸和 WebP 参数；成人比例。职业蓝（#6fb2ff）只用在星和腰带，近白只有星芯一小块（人物上近白 0.2%）；亮面亮度 p99 0.71，在 0.55–0.75 里。"
 }
