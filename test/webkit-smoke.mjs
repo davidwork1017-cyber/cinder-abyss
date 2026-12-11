@@ -319,7 +319,7 @@ await step('面板布局（UI-R B1 + B4a）：844×340 / 390×844 下背包（�
     G.debug.hold(true);
     const s = G.save;
     G.debug.setLevel(30);
-    for (const id of G.CUR_IDS) s.cur[id] = 3;
+    s.spark = 12345; // forge-live：原来给每种通货 3 个
     const slots = ['boots', 'belt', 'gloves', 'body', 'amulet', 'helm', 'ring'];
     for (let i = 0; i < 20; i++) G.debug.giveItem(i % 3, slots[i % slots.length], undefined, 28);
     const rare = G.debug.giveItem(2, 'ring', undefined, 28).uid;
@@ -986,7 +986,7 @@ await step('战斗数据（play-stats）：设置里点「复制」，剪贴板�
 }, { own: true });
 
 // ---------- 卸载放音频（webkit-crash）：WebKit 重载时不回收还在放声音的 AudioContext，js/audio.js 在 pagehide 里自己放掉整张音频图 ----------
-await step('卸载放音频（webkit-crash）：高 / 低画质各重载一次——重载后卷积的后台线程不留在 WebProcess 里，pagehide 时写的存档完好（标记的通货、等级、职业、区域、画质）；音频图放掉以后页面又显示时，下一次点按重建声音、音乐接着放', async () => {
+await step('卸载放音频（webkit-crash）：高 / 低画质各重载一次——重载后卷积的后台线程不留在 WebProcess 里，pagehide 时写的存档完好（标记的火星、等级、职业、区域、画质）；音频图放掉以后页面又显示时，下一次点按重建声音、音乐接着放', async () => {
   const titleReady = () => until(() => window.G && G.ui && G.ui.titleOn && G.ui.titleOn() && document.getElementById('title').classList.contains('ready'), null, 120000);
   // 点一下标题画面的空白处（左上角下面一点，避开圆角和按钮）建好声音
   const wake = async () => {
@@ -1017,16 +1017,17 @@ await step('卸载放音频（webkit-crash）：高 / 低画质各重载一次�
     }
   };
   const out = [];
-  const orig = await ev(() => { const k = Object.keys(G.save.cur)[0]; return { k, v: G.save.cur[k], q: G.save.opts.quality }; });
+  // forge-live：标记写在火星上（原来写在第一种通货上）
+  const orig = await ev(() => ({ k: 'spark', v: G.save.spark, q: G.save.opts.quality }));
   for (const q of ['high', 'low']) {
     if (await ev(() => G.ui.titleOn && G.ui.titleOn())) await wake();
     const b = await ev((q) => {
       // 和设置里换画质一样记进存档，只是不自己存：要靠 pagehide 那一次写进去
       G.save.opts.quality = q;
       G.world.setQuality(q);
-      const k = Object.keys(G.save.cur)[0];
-      G.save.cur[k] = 9000 + (q === 'high' ? 11 : 22);
-      return { k, v: G.save.cur[k], level: G.save.level, cls: G.save.cls, zone: G.save.lastZone, q: G.world.quality(), audio: G.audio.ctx() ? G.audio.ctx().state : null };
+      const k = 'spark';
+      G.save.spark = 9000 + (q === 'high' ? 11 : 22);
+      return { k, v: G.save.spark, level: G.save.level, cls: G.save.cls, zone: G.save.lastZone, q: G.world.quality(), audio: G.audio.ctx() ? G.audio.ctx().state : null };
     }, q);
     await page.waitForTimeout(300);
     await musicSettled(q + ' 重载前');
@@ -1042,7 +1043,7 @@ await step('卸载放音频（webkit-crash）：高 / 低画质各重载一次�
     await titleReady();
     await page.waitForTimeout(500);
     const th1 = webProcConvThreads();
-    const a = await ev((k) => ({ v: G.save.cur[k], level: G.save.level, cls: G.save.cls, zone: G.save.lastZone, q: G.save.opts.quality === G.world.quality() ? G.world.quality() : 'opts ' + G.save.opts.quality + ' / world ' + G.world.quality() }), b.k);
+    const a = await ev((k) => ({ v: G.save.spark, level: G.save.level, cls: G.save.cls, zone: G.save.lastZone, q: G.save.opts.quality === G.world.quality() ? G.world.quality() : 'opts ' + G.save.opts.quality + ' / world ' + G.world.quality() }), b.k);
     assert(b.audio === 'running', '重载前声音应在放：' + JSON.stringify(b));
     assert(a.v === b.v && a.level === b.level && a.cls === b.cls && a.zone === b.zone && a.q === b.q, q + '：pagehide 写的存档不完整：' + JSON.stringify({ b, a }));
     if (th0 != null) assert(th0 >= 2 && th1 === 0, q + '：重载后卷积的后台线程还留在 WebProcess 里（音频图没放掉）：前 ' + th0 + ' 条 → 后 ' + th1 + ' 条');
@@ -1063,10 +1064,10 @@ await step('卸载放音频（webkit-crash）：高 / 低画质各重载一次�
   await until(() => G.audio.running() && G.audio.ctx() !== __acOld, null, 20000);
   await until(() => { const r = G.musicRec.state(); return r.owns && r.playing && Object.values(r.tracks).some((t) => t.playing); }, null, 60000);
   const r1 = await ev(() => ({ same: G.audio.ctx() === __acOld, st: G.audio.ctx().state, old: __acOld.state, music: G.music.state().started, rec: G.musicRec.state().cur }));
-  // 通货和画质设置放回原样（后面的步骤照旧）
+  // 火星和画质设置放回原样（后面的步骤照旧）
   await ev((o) => {
     delete window.__acOld;
-    G.save.cur[o.k] = o.v;
+    G.save.spark = o.v;
     G.save.opts.quality = o.q;
     G.world.setQuality(o.q);
     G.persist();
@@ -1206,7 +1207,8 @@ await step('竖屏（iPhone 竖着拿）：标题画面点「横屏开始」→ 
 });
 
 // hint-once：用户在旋转横屏里玩（主屏幕 App）。新手提示卡排在顶栏下面、不压画面中央、最多四行；一出现就记为看过；真手指点一下就收起（不放技能）
-await step('新手提示卡（hint-once）：旋转横屏里「捡到通货」那条排在顶栏下面、不压画面中央；出现即记为看过，点一下收起', async () => {
+// forge-live：「捡到通货」那条换成「铁匠能帮你改装备了」（认识铁匠以后出），位置 / 记看过 / 点一下收起照旧查
+await step('新手提示卡（hint-once）：旋转横屏里「铁匠能帮你改装备了」那条排在顶栏下面、不压画面中央；出现即记为看过，点一下收起', async () => {
   const rot = await ev(() => G.touch.state().rot);
   await ev(() => {
     const S = G.save;
@@ -1222,7 +1224,7 @@ await step('新手提示卡（hint-once）：旋转横屏里「捡到通货」�
     G.debug.hold(false);
   });
   await page.waitForTimeout(800);
-  await ev(() => { G.save.cur.dust = (G.save.cur.dust || 0) + 1; });
+  await ev(() => { G.save.smith = 1; }); // 认识了铁匠：这条提示出现的条件
   await until(() => G.ui.hints().current === 'craft' && document.getElementById('coach').classList.contains('on'), null, 30000);
   await page.waitForTimeout(400); // 淡入
   const r = await ev(() => {
@@ -1236,7 +1238,7 @@ await step('新手提示卡（hint-once）：旋转横屏里「捡到通货」�
       txt: co.innerText.replace(/\s+/g, ' '), seen: !!G.save.tut.craft, stored: Object.keys(localStorage).filter((k) => /"tut":\{[^}]*"craft":1/.test(localStorage.getItem(k) || '')).join(), vis: G.ui.hints().visFor,
     };
   });
-  assert(r.b.t >= r.topB - 1 && r.b.l >= 0 && r.b.r <= r.W && !r.centre && r.lines <= 4 && r.txt.includes('通货') && r.txt.includes('「背包」'), '提示卡应在顶栏下面、不压画面中央、最多四行：' + JSON.stringify(r));
+  assert(r.b.t >= r.topB - 1 && r.b.l >= 0 && r.b.r <= r.W && !r.centre && r.lines <= 4 && r.txt.includes('铁匠') && r.txt.includes('火星') && r.txt.includes('「背包」'), '提示卡应在顶栏下面、不压画面中央、最多四行：' + JSON.stringify(r));
   // 当前角色不一定在第 1 栏（这一页是转着新建的角色）；看过的提示也写进全局那份
   assert(r.seen && /cinder-abyss-global/.test(r.stored) && r.vis >= 6 && r.vis <= 8, '一出现就应记为看过（写进存档）、亮 6–8 秒：' + JSON.stringify(r));
   // 点之前在放的招（上一步按住主攻留下的）不算：只看点这一下有没有起新的招、有没有按下技能键

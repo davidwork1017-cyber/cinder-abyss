@@ -19,8 +19,8 @@
   });
   // 动作途中按下的输入会缓冲到「能出手」的那一刻：时长由 G.bufferTime 按手上的动作还剩多久来定
   const MOUSE_SLOT = { 0: 0, 2: 1 }; // 鼠标键 → 技能栏格子
-  const PANEL_KEYS = { KeyI: 'inv', KeyC: 'char', KeyG: 'skills', KeyP: 'tree', KeyM: 'map', KeyH: 'help' }; // C：属性（UI-R B1）
-  if (G.SMITH_ON) PANEL_KEYS.KeyB = 'smith'; // 铁匠（forge-core，?smith=1）
+  // C：属性（UI-R B1）；B：铁匠（forge-live，跟铁匠说过话以后才打得开，见 G.smith.met）
+  const PANEL_KEYS = { KeyI: 'inv', KeyC: 'char', KeyG: 'skills', KeyP: 'tree', KeyM: 'map', KeyH: 'help', KeyB: 'smith' };
   const NO_SCROLL = { Space: 1, ArrowUp: 1, ArrowDown: 1, ArrowLeft: 1, ArrowRight: 1, Tab: 1 };
 
   // keepAlt：面板开着时每帧都清一次输入，但 Alt 要留着（浮窗里「按住 Alt 查看详情」读它）
@@ -247,6 +247,7 @@
       G.updateTimers(dt);
       G.updateEncounters(dt); // 异兆：懒生成、波次、计时
       G.updateSoul(dt); // 安静的游魂（story-pack）：走近才建外观，听完散去（不取随机数）
+      G.updateSmithNpc(dt); // 铁匠的第一次见面（forge-live）：说完话打开铁匠页
       G.updateQuest(dt); // 主线：第 1 步「走到首领场地门口」每 0.5 秒查一次（只读）
     }
     W.update(dt, raw);
@@ -428,11 +429,12 @@
       G.player.god = on === undefined ? true : !!on;
       return G.player.god;
     },
-    give(curId, n) {
-      if (!G.CURRENCY[curId]) return false;
-      G.save.cur[curId] = (G.save.cur[curId] || 0) + (n === undefined ? 1 : n);
+    // 火星（forge-live）：give('spark', n)，n 可以是负数（不低于 0）；旧通货的 id 不再认（save.cur 只留给旧版本）
+    give(id, n) {
+      if (id !== 'spark') return false;
+      G.save.spark = Math.max(0, Math.round((G.save.spark || 0) + (n === undefined ? 1 : n)));
       refreshUi();
-      return G.save.cur[curId];
+      return G.save.spark;
     },
     // baseIdx（可选）：指定基底（武器 0..13 = 刃 / 长杖 / 短杖 / 双匕 / 战锤 / 鹰眼长弓 / 太刀 / 魂幡 / 转膛机炮 / 焚炉喷枪 / 追猎弓 / 符文弓 / 烬铸左轮 / 冰弓）；ilvl（可选）：指定物品等级
     // 烬铸武器：rarity 传 3，slot 传烬铸 id（jinduan / sanxiang / wanhun / rongxin / jinyu；不认识时按 baseIdx 找，再不行随机一把），
@@ -619,7 +621,8 @@
         timers: s.timers.length,
         portal: s.portal ? { x: r2(s.portal.x), z: r2(s.portal.z), to: s.portal.to ? s.portal.to.zone + ':' + s.portal.to.area : null } : null,
         bag: save.bag.length,
-        cur: Object.assign({}, save.cur),
+        spark: save.spark || 0,
+        cur: Object.assign({}, save.cur), // 旧通货：只读，留一个版本（forge-clean 去掉）
         skills: Object.assign({}, save.skills),
         supports: save.supports.slice(),
         bar: save.bar.slice(),

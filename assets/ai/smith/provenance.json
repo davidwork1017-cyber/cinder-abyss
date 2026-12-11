@@ -1,0 +1,1335 @@
+{
+ "_comment": "铁匠 NPC 的 AI 生成外观（smith-model，npc-smith-01）的来源记录。源 GLB（身子、背架各一个）、概念图、发光遮罩、UniRig 的权重 GLB 都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/hero_rig.py 按 art/ai/npc/smith01.json 生成 smith.glb（高 / 中画质）和 smith_lo.glb（低画质的减面版），骨骼集合同游魂（41 根，标准名），权重取 UniRig 算的蒙皮（hybrid；胡子归头、腰间的锤子整件归骨盆、围裙跟着骨盆并带一点大腿）；背架（横梁、铁砧、炭盆）整件跟着 spine_03，原来两根弯条的铁钳换成脚本化的一把；炭按 ai3d 的 glow_mask.png 发光；pack-assets 打进 js/assets/mob-smith.js（要用时才加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。",
+ "source": {
+  "name": "npc-smith-01",
+  "file": "models/npc-smith-01/body.glb",
+  "sha256": "2c50f238b88d56b485a778b7470321ad11a88da0481bcf4296df73cbc316743d",
+  "committed": false,
+  "concept_image": {
+   "file": "models/npc-smith-01/concept.png",
+   "sha256": "36fb93a0a0f20bcb5ae5e7f735045e989d86848bfbea1e73894d0b96ae797bce",
+   "committed": false,
+   "use": "没有用（只用源 GLB 的反照率）"
+  }
+ },
+ "part_files": [
+  {
+   "file": "models/npc-smith-01/back_frame.glb",
+   "part": "frame",
+   "sha256": "482781247df3d39010ef72cafac35b2e7492e83876a02e13989f822b11272072",
+   "committed": false
+  }
+ ],
+ "glow_masks": [
+  {
+   "file": "models/npc-smith-01/glow_mask.png",
+   "sha256": "9b327ccbb3aa0b6d89de518e3329907b0a0eb0eca06d15e559780dd5cd8e52b1",
+   "committed": false,
+   "use": "发光面：面上采样点在遮罩里的平均值 ≥ 0.25"
+  }
+ ],
+ "generation": {
+  "prompt": "3D game character render, full body front view, whole figure in frame. He faces straight toward the viewer in a symmetric stance. Strict A-pose: both arms straight, held diagonally down and out at 45 degrees from the body, wide gap between arms and torso, palms turned inward, hands open and empty, long straight legs slightly apart. Faceted low-poly 3D model with visible flat-shaded angular planes and gentle studio lighting, refined toon colours. Realistic heroic adult anatomy: the figure is eight heads tall, a small head on a long powerful body, very long legs, the hips at half of the total height, long thighs and long shins. Semi-realistic mature face with natural human eyes, eyelids, sculpted cheekbones and nose. A tall, burly, heavyset wandering blacksmith in his late sixties, about 195 cm, extremely broad shoulders nearly three heads wide, a massive barrel chest, a thick neck, a solid wide waist, very thick arms and thick powerful legs. Weathered old tanned face with many deep wrinkles and heavy eyelids, bushy grey eyebrows and a full square-cut ash-grey beard. Bare-headed, short thick swept-back ash-grey hair, with a narrow soot-dark charcoal cloth headband tied around his forehead, his grey hair fully visible above the band. A slate-grey soot-stained leather apron that ends just above the knees, with pale worn edges, over a faded ochre-tan work shirt with rolled sleeves, long straight dark olive work trousers, heavy dark-brown leather gloves that cover all the fingers and reach mid-forearm, sturdy worn ankle boots. A short forging hammer hangs from a loop on his belt at the hip. On his back he carries a wooden pack frame: two thick upright wooden posts rise behind his shoulders on the left and right of his head, up to the height of the top of his head; a straight wooden crossbar at shoulder height is lashed to both posts with rope and extends out past his shoulders on both sides; two wide brown leather straps come over the front of his shoulders and hold the frame on his back. On one end of the crossbar stands a compact steel-grey anvil, on the other end a wide round iron brazier bowl heaped with glowing orange coals. Long iron blacksmith tongs, shaped like giant pliers with two crossed handles and a gripping jaw, hang straight down from the crossbar under the anvil. Only the coals glow. Both legs are clearly visible and separate below the apron. Single person, plain white background, matte surfaces, mid-tone colours, original design, plain undecorated fabric and leather surfaces, the whole face visible, centered, even lighting.",
+  "negative_prompt": null,
+  "seed": 6206,
+  "text_to_image": {
+   "model": "Z-Image Turbo",
+   "weights": [
+    "z_image_turbo_int8_convrot.safetensors",
+    "qwen_3_4b_fp8_mixed.safetensors",
+    "ae.safetensors"
+   ]
+  },
+  "image_to_3d": {
+   "model": "TRELLIS.2",
+   "weights": [
+    "birefnet.safetensors",
+    "dino_v3_L_naf_fp32.safetensors",
+    "moge_2_vitl_normal_fp16.safetensors",
+    "trellis_2_int8_convrot.safetensors",
+    "trellis_2_shape_vae_bf16.safetensors",
+    "trellis_2_texture_vae_bf16.safetensors"
+   ]
+  },
+  "target_faces": 40000,
+  "texture_size": 2048,
+  "comfyui_version": "0.43.0",
+  "generated_at": "2026-12-10T00:40:41-0800",
+  "comfyui": {
+   "repo": "https://github.com/Comfy-Org/ComfyUI",
+   "release": "v0.43.0 (windows portable, nvidia)",
+   "commit": "426f5eea52a7ece1dd599fff4cb6cd1f352ddd24",
+   "license": "GPL-3.0"
+  },
+  "nodes": "全部是 ComfyUI 内置节点（comfy_extras/nodes_trellis2.py、nodes_bg_removal.py、nodes_mesh_postprocess.py），没有自定义节点",
+  "nvdiffrast": "未安装、未使用",
+  "weight_sources": {
+   "birefnet.safetensors": {
+    "hf": "Comfy-Org/BiRefNet",
+    "rev": "884af709e9b795d89dafbf97f29c8d6a2386f5c6",
+    "base": "ZhengPeng7/BiRefNet",
+    "license": "MIT"
+   },
+   "dino_v3_L_naf_fp32.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "Meta DINOv3 ViT-L（Comfy-Org 转换）",
+    "license": "DINOv3 License (https://ai.meta.com/resources/models-and-libraries/dinov3-license/)"
+   },
+   "moge_2_vitl_normal_fp16.safetensors": {
+    "hf": "Comfy-Org/MoGe",
+    "rev": "1484985258ba7ef45c314144fcf0e90924ffbf44",
+    "base": "Ruicheng MoGe-2 ViT-L（normal 版）",
+    "license": "MIT"
+   },
+   "trellis_2_int8_convrot.safetensors": {
+    "hf": "Comfy-Org/TRELLIS.2",
+    "rev": "430a9d09b2416687018c8fe8edced2ad4858a439",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "trellis_2_shape_vae_bf16.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "trellis_2_texture_vae_bf16.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "z_image_turbo_int8_convrot.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Tongyi-MAI/Z-Image-Turbo",
+    "license": "Apache-2.0"
+   },
+   "qwen_3_4b_fp8_mixed.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Qwen3-4B (Z-Image Turbo 文本编码器)",
+    "license": "Apache-2.0"
+   },
+   "ae.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Z-Image Turbo VAE",
+    "license": "Apache-2.0"
+   }
+  }
+ },
+ "licences": {
+  "outputs": "组件的许可证都不限制生成物（见 cinder-ai-src/README.md 和 game-workspace notes/ai3d/licence-audit.md）；DINOv3 License 要求注明 Built with DINOv3",
+  "tools_only": "ComfyUI GPL-3.0、UniRig 内嵌的 michelangelo GPL-3.0 只在本地当工具跑，不随游戏分发"
+ },
+ "skinning": {
+  "file": "rigtest/unirig/npc-smith-01/model_rigged.glb",
+  "sha256": "53a186ecb9993128a27bad04382fb60579586b133615bb77a471f973f67ab0e7",
+  "committed": false,
+  "tool": "UniRig（skin-only，使用 devbox 拟合的骨架）",
+  "unirig": {
+   "repo": "https://github.com/VAST-AI-Research/UniRig",
+   "commit": "6793c6640ff01c8fb389f3993434124bb43d2933",
+   "license": "MIT（内嵌 michelangelo 为 GPL-3.0，仅本地当工具运行）",
+   "windows_patch": "PR #70（HurtzDonutStudios，提交 bc95f6e，未合并）：flash_attn 换成 PyTorch SDPA、Windows DLL 路径、CPU 回退；全文见 scripts/unirig_pr70_windows.patch"
+  },
+  "weights": {
+   "hf": "VAST-AI/UniRig",
+   "revision": "36842e2b5947e9e60f89275b83208c8e74071c63",
+   "file": "skin/articulation-xl/model.ckpt",
+   "sha256": "9d40cf42fb9d4c10d8b373d9f4f557c6fbbc5ebacae7ae6b3dce5a0d8a18bc33",
+   "license": "MIT"
+  },
+  "params": {
+   "seed": 12345,
+   "faces_target_count": 50000,
+   "voxel_skin": {
+    "grid": 196,
+    "backend": "open3d（没装 pyrender）"
+   },
+   "precision": "bf16-mixed",
+   "note": "网格 29,496 面，低于 5 万，UniRig 直接用原网格，没有简化（权重转移误差 0）"
+  }
+ },
+ "processing": {
+  "tool": "art/ai/hero_rig.py + art/ai/hero_fit.py + art/ai/glbw.py",
+  "blender": "5.2.4 LTS",
+  "numpy": "2.3.4",
+  "mode": "hybrid",
+  "spec": {
+   "name": "smith01",
+   "source": {
+    "name": "npc-smith-01",
+    "file": "body.glb",
+    "sha256": "2c50f238b88d56b485a778b7470321ad11a88da0481bcf4296df73cbc316743d"
+   },
+   "rig": "husk",
+   "prefix": "smith",
+   "mat": "AIMob",
+   "glow_mat": "AIGlow",
+   "mesh": "ai_smith",
+   "lab": "cinder smith-model",
+   "tris": {
+    "hi": 2900,
+    "lo": 1890
+   },
+   "parts": [
+    {
+     "name": "frame",
+     "bone": "spine_03",
+     "glb": "back_frame.glb",
+     "tris": {
+      "hi": 820,
+      "lo": 560
+     },
+     "drop": [
+      [
+       -0.315,
+       -0.235,
+       0.16,
+       0.2975,
+       -0.1,
+       -0.045
+      ]
+     ],
+     "bars": [
+      {
+       "pts": [
+        [
+         -0.222,
+         0.312,
+         -0.084
+        ],
+        [
+         -0.24,
+         0.215,
+         -0.084
+        ],
+        [
+         -0.275,
+         0.145,
+         -0.084
+        ],
+        [
+         -0.308,
+         0.098,
+         -0.084
+        ],
+        [
+         -0.284,
+         0.055,
+         -0.084
+        ]
+       ],
+       "r": [
+        0.0095,
+        0.0105,
+        0.013,
+        0.0135,
+        0.009
+       ],
+       "rz": 0.0085,
+       "col": [
+        92,
+        97,
+        106
+       ]
+      },
+      {
+       "pts": [
+        [
+         -0.328,
+         0.312,
+         -0.07
+        ],
+        [
+         -0.31,
+         0.215,
+         -0.07
+        ],
+        [
+         -0.275,
+         0.145,
+         -0.07
+        ],
+        [
+         -0.242,
+         0.098,
+         -0.07
+        ],
+        [
+         -0.266,
+         0.055,
+         -0.07
+        ]
+       ],
+       "r": [
+        0.0095,
+        0.0105,
+        0.013,
+        0.0135,
+        0.009
+       ],
+       "rz": 0.0085,
+       "col": [
+        92,
+        97,
+        106
+       ]
+      }
+     ],
+     "glow_flat": [
+      0.0,
+      0.5,
+      1.45,
+      1.81
+     ]
+    }
+   ],
+   "regions": {
+    "coat": false,
+    "rules": [
+     {
+      "name": "pelvis:hammer",
+      "side": "r",
+      "box": [
+       0.245,
+       0.34,
+       0.72,
+       1.02,
+       -0.2,
+       0.2
+      ],
+      "w": {
+       "pelvis": 1
+      }
+     },
+     {
+      "name": "pelvis:hammer",
+      "side": "r",
+      "box": [
+       0.225,
+       0.34,
+       1.02,
+       1.19,
+       -0.2,
+       0.2
+      ],
+      "w": {
+       "pelvis": 1
+      }
+     },
+     {
+      "name": "Head:beard",
+      "box": [
+       0,
+       0.14,
+       1.655,
+       1.77,
+       0.05,
+       0.4
+      ],
+      "w": {
+       "Head": 1
+      }
+     },
+     {
+      "name": "pelvis:apron",
+      "box": [
+       0,
+       0.32,
+       0.54,
+       1.09,
+       -0.3,
+       0.3
+      ],
+      "cross": 0.16,
+      "grad": {
+       "axis": "y",
+       "at": [
+        1.0,
+        0.56
+       ],
+       "a": {
+        "pelvis": 1
+       },
+       "b": {
+        "pelvis": 0.6,
+        "thigh_S": 0.4
+       }
+      }
+     }
+    ]
+   },
+   "fist": false,
+   "pack": {
+    "weld": 8
+   },
+   "shape": {
+    "leg_stretch": 1.16,
+    "head_scale": 0.92,
+    "head_x": 0.17
+   },
+   "glow": [
+    {
+     "mask": "glow_mask.png",
+     "thr": 0.25
+    }
+   ],
+   "weights": {
+    "mode": "hybrid",
+    "glb": "rigtest/unirig/npc-smith-01/model_rigged.glb",
+    "sha256": "53a186ecb9993128a27bad04382fb60579586b133615bb77a471f973f67ab0e7",
+    "strict": [
+     "clavicle_l",
+     "clavicle_r",
+     "pelvis"
+    ],
+    "smooth": {
+     "iters": 4,
+     "mix": 0.6,
+     "skip": [
+      "Head",
+      "Head:beard",
+      "pelvis:hammer"
+     ]
+    }
+   },
+   "colour": {
+    "regions": {
+     "part_frame": {
+      "sat": 0.9,
+      "remap": [
+       {
+        "src": [
+         160,
+         127,
+         92
+        ],
+        "dst": [
+         112,
+         80,
+         54
+        ],
+        "r": 85
+       },
+       {
+        "src": [
+         155,
+         158,
+         164
+        ],
+        "dst": [
+         104,
+         110,
+         122
+        ],
+        "r": 55
+       },
+       {
+        "src": [
+         104,
+         100,
+         97
+        ],
+        "dst": [
+         62,
+         60,
+         66
+        ],
+        "r": 45
+       }
+      ]
+     }
+    },
+    "grade": {
+     "sat": 0.95,
+     "remap": [
+      {
+       "src": [
+        200,
+        178,
+        137
+       ],
+       "dst": [
+        92,
+        97,
+        108
+       ],
+       "r": 85,
+       "y": [
+        1.1,
+        1.78
+       ]
+      },
+      {
+       "src": [
+        188,
+        165,
+        146
+       ],
+       "dst": [
+        186,
+        186,
+        192
+       ],
+       "r": 24,
+       "y": [
+        1.6,
+        1.78
+       ]
+      },
+      {
+       "src": [
+        163,
+        161,
+        155
+       ],
+       "dst": [
+        176,
+        178,
+        186
+       ],
+       "r": 45,
+       "y": [
+        1.82,
+        2.05
+       ]
+      },
+      {
+       "src": [
+        198,
+        173,
+        151
+       ],
+       "dst": [
+        170,
+        170,
+        176
+       ],
+       "r": 26,
+       "y": [
+        1.9,
+        2.05
+       ]
+      }
+     ]
+    }
+   },
+   "ship": {
+    "files": {
+     "hi": "smith.glb",
+     "lo": "smith_lo.glb"
+    },
+    "ids": [
+     "mob-smith/aismith_hi",
+     "mob-smith/aismith_lo"
+    ],
+    "provenance": "provenance.json",
+    "comment": "铁匠 NPC 的 AI 生成外观（smith-model，npc-smith-01）的来源记录。源 GLB（身子、背架各一个）、概念图、发光遮罩、UniRig 的权重 GLB 都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/hero_rig.py 按 art/ai/npc/smith01.json 生成 smith.glb（高 / 中画质）和 smith_lo.glb（低画质的减面版），骨骼集合同游魂（41 根，标准名），权重取 UniRig 算的蒙皮（hybrid；胡子归头、腰间的锤子整件归骨盆、围裙跟着骨盆并带一点大腿）；背架（横梁、铁砧、炭盆）整件跟着 spine_03，原来两根弯条的铁钳换成脚本化的一把；炭按 ai3d 的 glow_mask.png 发光；pack-assets 打进 js/assets/mob-smith.js（要用时才加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。"
+   },
+   "resemblance": "a generic burly old blacksmith: bald crown with a grey tuft and beard, linen shirt, brown suspenders and gloves, long leather apron, a hammer on the belt and a wooden yoke on the back with an anvil, a brazier and tongs (a common craftsman archetype, not a specific character). The prompt names no game or IP; no match seen to a known game character design, colours or emblems.",
+   "inner": {
+    "y": [
+     0.6,
+     0.98
+    ],
+    "x": 0.28,
+    "not": [
+     [
+      -0.34,
+      -0.235,
+      0.6,
+      1.2,
+      -0.2,
+      0.2
+     ]
+    ]
+   },
+   "head": {
+    "zone": {
+     "y": 1.655,
+     "x": 0.15
+    },
+    "snap": [
+     {
+      "name": "skin",
+      "src": [
+       250,
+       186,
+       146
+      ],
+      "dst": [
+       226,
+       170,
+       138
+      ]
+     },
+     {
+      "name": "crown",
+      "src": [
+       230,
+       198,
+       176
+      ],
+      "dst": [
+       226,
+       170,
+       138
+      ]
+     },
+     {
+      "name": "beard",
+      "src": [
+       166,
+       156,
+       146
+      ],
+      "dst": [
+       146,
+       147,
+       152
+      ]
+     },
+     {
+      "name": "band",
+      "src": [
+       30,
+       34,
+       36
+      ],
+      "dst": [
+       226,
+       170,
+       138
+      ]
+     },
+     {
+      "name": "brow",
+      "src": [
+       140,
+       155,
+       168
+      ],
+      "dst": [
+       146,
+       147,
+       152
+      ]
+     },
+     {
+      "name": "shirt",
+      "src": [
+       214,
+       200,
+       150
+      ],
+      "dst": [
+       92,
+       97,
+       108
+      ]
+     },
+     {
+      "name": "strap",
+      "src": [
+       150,
+       62,
+       32
+      ],
+      "dst": null
+     }
+    ],
+    "hair": {
+     "of": "beard",
+     "y": 1.885,
+     "dst": [
+      112,
+      113,
+      119
+     ],
+     "y0": 1.94,
+     "ky": 0.35,
+     "z0": -0.06,
+     "kz": 0.4,
+     "back": -0.1,
+     "kx": 1.45,
+     "xmax": 0.085
+    },
+    "band": {
+     "y": [
+      1.912,
+      1.885
+     ],
+     "h": 0.03,
+     "out": 0.01,
+     "n": 14,
+     "zc": -0.02,
+     "col": [
+      44,
+      42,
+      50
+     ]
+    },
+    "plain": [
+     [
+      0,
+      0.078,
+      1.838,
+      1.96,
+      0.02,
+      0.3
+     ],
+     [
+      0,
+      0.05,
+      1.78,
+      1.838,
+      0.02,
+      0.3
+     ]
+    ],
+    "crown": {
+     "y0": 1.925,
+     "ky": 0.4
+    }
+   },
+   "face": {
+    "force": true,
+    "band": [
+     1.8,
+     1.85
+    ],
+    "dark": -1,
+    "depth": 0.05,
+    "zx": 0.05,
+    "eye_x": 0.037,
+    "eye_y": 1.832,
+    "eye_r": [
+     0.009,
+     0.0115
+    ],
+    "eye_col": [
+     30,
+     24,
+     28
+    ],
+    "brow_dy": 0.026,
+    "brow_r": [
+     0.021,
+     0.0062
+    ],
+    "brow_col": [
+     116,
+     117,
+     124
+    ],
+    "brow_tilt": 0.14
+   },
+   "fit": {
+    "height": 2.0,
+    "crotch": 0.385,
+    "hip_y": 0.475,
+    "tip_low": true,
+    "elbow_l": [
+     0.232,
+     0.632,
+     -0.025
+    ],
+    "elbow_r": [
+     -0.232,
+     0.632,
+     -0.025
+    ],
+    "arm_radius": 0.06,
+    "wrist_range": [
+     0.5,
+     0.66
+    ],
+    "ankle_frac": 0.155,
+    "knee_frac": 0.56,
+    "thumb_margin": 0.004,
+    "leg_x": [
+     0.03,
+     0.136
+    ],
+    "leg_z": [
+     -0.062,
+     0.056
+    ],
+    "pivots": {
+     "thumb_01_l": [
+      0.58636,
+      1.05656,
+      0.04385
+     ],
+     "thumb_01_r": [
+      -0.58636,
+      1.05656,
+      0.04385
+     ],
+     "thumb_02_l": [
+      0.56908,
+      1.02383,
+      0.08419
+     ],
+     "thumb_02_r": [
+      -0.56908,
+      1.02383,
+      0.08419
+     ],
+     "thumb_03_l": [
+      0.5609,
+      0.99929,
+      0.09315
+     ],
+     "thumb_03_r": [
+      -0.5609,
+      0.99929,
+      0.09315
+     ],
+     "thumb_04_l": [
+      0.55727,
+      0.97202,
+      0.09315
+     ],
+     "thumb_04_r": [
+      -0.55727,
+      0.97202,
+      0.09315
+     ],
+     "index_01_l": [
+      0.6409,
+      1.01292,
+      0.03805
+     ],
+     "index_01_r": [
+      -0.6409,
+      1.01292,
+      0.03805
+     ],
+     "index_02_l": [
+      0.66818,
+      0.96838,
+      0.04319
+     ],
+     "index_02_r": [
+      -0.66818,
+      0.96838,
+      0.04319
+     ],
+     "index_03_l": [
+      0.6709,
+      0.92474,
+      0.05832
+     ],
+     "index_03_r": [
+      -0.6709,
+      0.92474,
+      0.05832
+     ],
+     "index_04_l": [
+      0.66999,
+      0.88202,
+      0.07345
+     ],
+     "index_04_r": [
+      -0.66999,
+      0.88202,
+      0.07345
+     ],
+     "ball_l": [
+      0.19527,
+      0.026,
+      0.12276
+     ],
+     "ball_r": [
+      -0.19527,
+      0.026,
+      0.12276
+     ],
+     "ball_leaf_l": [
+      0.19527,
+      0.026,
+      0.21827
+     ],
+     "ball_leaf_r": [
+      -0.19527,
+      0.026,
+      0.21827
+     ],
+     "upperarm_l": [
+      0.23983,
+      1.55449,
+      -0.07694
+     ],
+     "upperarm_r": [
+      -0.23983,
+      1.55449,
+      -0.07694
+     ],
+     "lowerarm_l": [
+      0.464,
+      1.264,
+      -0.06259
+     ],
+     "lowerarm_r": [
+      -0.464,
+      1.264,
+      -0.06259
+     ],
+     "hand_l": [
+      0.59999,
+      1.09474,
+      0.00351
+     ],
+     "hand_r": [
+      -0.59999,
+      1.09474,
+      0.00351
+     ],
+     "clavicle_l": [
+      0.03,
+      1.51949,
+      0.01071
+     ],
+     "clavicle_r": [
+      -0.03,
+      1.51949,
+      0.01071
+     ],
+     "thigh_l": [
+      0.155,
+      0.95,
+      0.0
+     ],
+     "thigh_r": [
+      -0.155,
+      0.95,
+      0.0
+     ],
+     "calf_l": [
+      0.15957,
+      0.532,
+      -0.00201
+     ],
+     "calf_r": [
+      -0.15957,
+      0.532,
+      -0.00201
+     ],
+     "foot_l": [
+      0.19527,
+      0.14725,
+      -0.03306
+     ],
+     "foot_r": [
+      -0.19527,
+      0.14725,
+      -0.03306
+     ]
+    }
+   },
+   "fit_shaped": {
+    "crotch": 0.412,
+    "elbow_l": [
+     0.2216,
+     0.662,
+     -0.0291
+    ],
+    "elbow_r": [
+     -0.2221,
+     0.662,
+     -0.0291
+    ],
+    "hip_y": 0.5118,
+    "knee_frac": 0.547,
+    "ankle_frac": 0.1376,
+    "pivots": {
+     "pelvis": [
+      0.00267,
+      1.05232,
+      -0.0167
+     ],
+     "spine_01": [
+      0.00267,
+      1.1488,
+      -0.01632
+     ],
+     "spine_02": [
+      0.00267,
+      1.26671,
+      -0.0037
+     ],
+     "spine_03": [
+      0.00267,
+      1.53397,
+      -0.02332
+     ],
+     "neck_01": [
+      0.00267,
+      1.6812,
+      0.0002
+     ],
+     "Head": [
+      0.00267,
+      1.75165,
+      0.01736
+     ],
+     "head_leaf": [
+      0.00267,
+      2.0,
+      0.01736
+     ],
+     "upperarm_l": [
+      0.23202,
+      1.60169,
+      -0.08801
+     ],
+     "clavicle_l": [
+      0.03136,
+      1.56822,
+      -0.00419
+     ],
+     "lowerarm_l": [
+      0.44638,
+      1.3239,
+      -0.07429
+     ],
+     "hand_l": [
+      0.57643,
+      1.16204,
+      -0.01108
+     ],
+     "index_01_l": [
+      0.61555,
+      1.0838,
+      0.02195
+     ],
+     "index_02_l": [
+      0.64164,
+      1.04121,
+      0.02687
+     ],
+     "index_03_l": [
+      0.64424,
+      0.99561,
+      0.04134
+     ],
+     "middle_01_l": [
+      0.60182,
+      1.07182,
+      0.02151
+     ],
+     "middle_02_l": [
+      0.64367,
+      1.04403,
+      0.0281
+     ],
+     "middle_03_l": [
+      0.6428,
+      0.99855,
+      0.04114
+     ],
+     "ring_01_l": [
+      0.59906,
+      1.07472,
+      0.03826
+     ],
+     "ring_02_l": [
+      0.64092,
+      1.04693,
+      0.04484
+     ],
+     "ring_03_l": [
+      0.64004,
+      1.00191,
+      0.05788
+     ],
+     "pinky_01_l": [
+      0.5963,
+      1.07761,
+      0.055
+     ],
+     "pinky_02_l": [
+      0.63816,
+      1.04982,
+      0.06159
+     ],
+     "pinky_03_l": [
+      0.63728,
+      1.00527,
+      0.07462
+     ],
+     "thumb_01_l": [
+      0.56339,
+      1.12553,
+      0.0275
+     ],
+     "thumb_02_l": [
+      0.54687,
+      1.09424,
+      0.06608
+     ],
+     "thumb_03_l": [
+      0.53905,
+      1.07077,
+      0.07464
+     ],
+     "thigh_l": [
+      0.1509,
+      1.02363,
+      -0.01443
+     ],
+     "calf_l": [
+      0.15527,
+      0.55996,
+      -0.01635
+     ],
+     "foot_l": [
+      0.1894,
+      0.14081,
+      -0.04605
+     ],
+     "ball_l": [
+      0.1894,
+      0.02486,
+      0.10296
+     ],
+     "thumb_04_l": [
+      0.53558,
+      1.04469,
+      0.07464
+     ],
+     "index_04_l": [
+      0.64337,
+      0.94823,
+      0.05581
+     ],
+     "ball_leaf_l": [
+      0.1894,
+      0.02486,
+      0.19429
+     ],
+     "upperarm_r": [
+      -0.22667,
+      1.60169,
+      -0.08801
+     ],
+     "clavicle_r": [
+      -0.02601,
+      1.56822,
+      -0.00419
+     ],
+     "lowerarm_r": [
+      -0.44104,
+      1.3239,
+      -0.07429
+     ],
+     "hand_r": [
+      -0.57108,
+      1.16204,
+      -0.01108
+     ],
+     "index_01_r": [
+      -0.6102,
+      1.0838,
+      0.02195
+     ],
+     "index_02_r": [
+      -0.63629,
+      1.04121,
+      0.02687
+     ],
+     "index_03_r": [
+      -0.63889,
+      0.99561,
+      0.04134
+     ],
+     "middle_01_r": [
+      -0.59669,
+      1.07276,
+      0.02236
+     ],
+     "middle_02_r": [
+      -0.63907,
+      1.04448,
+      0.0256
+     ],
+     "middle_03_r": [
+      -0.63527,
+      0.99806,
+      0.0415
+     ],
+     "ring_01_r": [
+      -0.59912,
+      1.06979,
+      0.00558
+     ],
+     "ring_02_r": [
+      -0.64149,
+      1.0415,
+      0.00882
+     ],
+     "ring_03_r": [
+      -0.63769,
+      0.99461,
+      0.02472
+     ],
+     "pinky_01_r": [
+      -0.60154,
+      1.06682,
+      -0.0112
+     ],
+     "pinky_02_r": [
+      -0.64392,
+      1.03853,
+      -0.00796
+     ],
+     "pinky_03_r": [
+      -0.64011,
+      0.99116,
+      0.00794
+     ],
+     "thumb_01_r": [
+      -0.55805,
+      1.12553,
+      0.0275
+     ],
+     "thumb_02_r": [
+      -0.54152,
+      1.09424,
+      0.06608
+     ],
+     "thumb_03_r": [
+      -0.5337,
+      1.07077,
+      0.07464
+     ],
+     "thigh_r": [
+      -0.14555,
+      1.02363,
+      -0.01443
+     ],
+     "calf_r": [
+      -0.14992,
+      0.55996,
+      -0.01635
+     ],
+     "foot_r": [
+      -0.18406,
+      0.14081,
+      -0.04605
+     ],
+     "ball_r": [
+      -0.18406,
+      0.02486,
+      0.10296
+     ],
+     "thumb_04_r": [
+      -0.53023,
+      1.04469,
+      0.07464
+     ],
+     "index_04_r": [
+      -0.63802,
+      0.94823,
+      0.05581
+     ],
+     "ball_leaf_r": [
+      -0.18406,
+      0.02486,
+      0.19429
+     ]
+    }
+   }
+  },
+  "shape": {
+   "knee_r": {
+    "l": 0.1065,
+    "r": 0.1067
+   },
+   "shape": {
+    "leg_stretch": 1.16,
+    "head_scale": 0.92,
+    "head_x": 0.17
+   },
+   "height_before": 2.0,
+   "height_after_unscaled": 2.0915
+  },
+  "fit": {
+   "height": 2.0,
+   "scale": 1.923343,
+   "offset": [
+    0.003201,
+    0.962094,
+    -0.057022
+   ]
+  },
+  "decimate": {
+   "hi": {
+    "target": 2080,
+    "tris": 2060,
+    "ratio": 0.075728,
+    "source_tris": 26479
+   },
+   "hi_frame": {
+    "target": 748,
+    "tris": 740,
+    "ratio": 0.073487,
+    "source_tris": 10050
+   },
+   "lo": {
+    "target": 1330,
+    "tris": 1316,
+    "ratio": 0.048274,
+    "source_tris": 26479
+   },
+   "lo_frame": {
+    "target": 488,
+    "tris": 484,
+    "ratio": 0.047875,
+    "source_tris": 10050
+   }
+  },
+  "weights": {
+   "hi": {
+    "band": 0,
+    "force": 2027,
+    "mismatch": 36,
+    "kept": 334,
+    "strict": 85
+   },
+   "lo": {
+    "band": 0,
+    "force": 1836,
+    "mismatch": 24,
+    "kept": 198,
+    "strict": 53
+   }
+  },
+  "coat": {
+   "hi": {
+    "faces": 0,
+    "split": 0
+   },
+   "lo": {
+    "faces": 0,
+    "split": 0
+   }
+  },
+  "fist": null
+ },
+ "outputs": {
+  "smith.glb": "be80d18e517e3e38ebbb8e9cf9e96e70d426434448e92f4dbb5e308b14b274a3",
+  "smith_lo.glb": "dc0676347847098c0c43946e8f63db276e7f428e6f2439031d5cd2e48684e6b1"
+ },
+ "resemblance": "a generic burly old blacksmith: bald crown with a grey tuft and beard, linen shirt, brown suspenders and gloves, long leather apron, a hammer on the belt and a wooden yoke on the back with an anvil, a brazier and tongs (a common craftsman archetype, not a specific character). The prompt names no game or IP; no match seen to a known game character design, colours or emblems.",
+ "not_committed_note": "概念图 concept.png、源 GLB、UniRig 的权重 GLB 只在私有的 cinder-ai-src 里",
+ "ids": [
+  "mob-smith/aismith_hi",
+  "mob-smith/aismith_lo"
+ ]
+}
