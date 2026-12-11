@@ -31,7 +31,7 @@
   G.CUTIN_TL = TL; // 测试读总长
   // 立绘（AI 2D 插画，用户的出图流程；来源记录在图旁边的 provenance.json）：职业 → 图片路径。
   // 只在完整演出里用；没载好（第一次、或载失败）就照没有立绘放，不等它
-  G.CUTIN_ART = { guard: 'assets/ai/splash_ult_guard/ult-guard-04.webp', hunt: 'assets/ai/splash_ult_hunter/ult-hunter-02.webp', forge: 'assets/ai/splash_ult_forge/ult-forge-06.webp' };
+  G.CUTIN_ART = { guard: 'assets/ai/splash_ult_guard/ult-guard-04.webp', hunt: 'assets/ai/splash_ult_hunter/ult-hunter-02.webp', forge: 'assets/ai/splash_ult_forge/ult-forge-06.webp', star: 'assets/ai/splash_ult_star/ult-star-03.webp' };
   const artImg = {}; // 职业 → { img, ok }
   function prime(cls) {
     const src = G.CUTIN_ART[cls];
@@ -164,7 +164,26 @@
     shot.ly = 1.05;
     return shot;
   }
-  const SHOTS = { guard: shotGuard, hunt: shotHunt, forge: shotForge };
+  // 引星人（天裂坠星）：从主角左前方的低机位往上看，举起的左手和头顶那道天裂都在画面上半；主角落在画面右边，左边留给斜带。
+  // 机位低（0.55 米）、看点高（1.4–1.5 米，举起的手和头顶的天裂进画），推近的同时再往上抬一点
+  function shotStar(t) {
+    shot.fov = 44;
+    const T = TL.full;
+    const f = Math.min(1, Math.max(0, (t - T.shot[0]) / (T.shot[1] - T.shot[0])));
+    const e = ease(f);
+    const side = 0.7 - 0.12 * e; // 从主角朝向往左手边偏的角度（弧度）
+    const d = 5.0 - 0.5 * e;
+    const a = C.face + side;
+    shot.px = C.hx + Math.sin(a) * d;
+    shot.pz = C.hz + Math.cos(a) * d;
+    shot.py = 0.55 + 0.05 * e;
+    const rx = Math.cos(a), rz = -Math.sin(a);
+    shot.lx = C.hx - rx * 0.7;
+    shot.lz = C.hz - rz * 0.7;
+    shot.ly = 1.4 + 0.12 * e;
+    return shot;
+  }
+  const SHOTS = { guard: shotGuard, hunt: shotHunt, forge: shotForge, star: shotStar };
 
   const ctl = {
     on: () => C.on,
@@ -205,6 +224,7 @@
       document.documentElement.classList.add('cutin-on');
       C.posed = C.swept = false;
       if (mode === 'full' && W.play(P.ent, U.pose || 'ult_pose', { hold: true })) C.posed = true;
+      if (mode === 'full' && U.star && W.starCutRift) W.starCutRift(P.x, P.z); // 天裂坠星：特写里主角头顶一道天裂
       G.sfx('cutin');
       paint();
       return true;
@@ -253,7 +273,9 @@
     const P = G.player;
     // 定格前已经开始的冲斩动作接着播（模拟里焚心断才刚开始）
     const U = G.ULT[C.cls] || {};
-    if (C.posed && !aborted && P.ult) {
+    if (C.posed && U.star) {
+      if (!aborted) W.play(P.ent, 'ult_star_cast', { dur: 0.45, contact: 0.2, fade: 0.06 }); // 天裂坠星：举着的手往下一挥，星落下来
+    } else if (C.posed && !aborted && P.ult) {
       if (U.hops) W.play(P.ent, 'ult_hunt_rise', { dur: 0.3, contact: Math.max(0.05, U.t.lead - P.ult.t), fade: 0.05 }); // 千影：从伏低蹬起来，接第一闪
       else W.play(P.ent, 'ult_dash', { dur: 0.5, contact: Math.max(0.05, (U.t || { dash: 0.28 }).dash - P.ult.t), fade: 0.05 });
     }

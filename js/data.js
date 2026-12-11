@@ -3387,6 +3387,11 @@
       { id: 'ult', lv: 9, name: '枪械超载', ult: true, line: '', alt: '' },
       { id: 'ult2', lv: 50, name: '超载强化', line: '超载中放出武器技后，热度立刻回到一半', alt: '接着再放的是平常的武器技。' },
     ],
+    // star-ult：引星人「天裂坠星」，数值在 G.ULT.star；句子里的数字由下面 starText 按表填，别手写
+    star: [
+      { id: 'ult', lv: 9, name: '天裂坠星', ult: true, line: '', alt: '' },
+      { id: 'ult2', lv: 50, name: '天裂强化', line: '', alt: '' },
+    ],
   };
   // 夜猎（hunter-kit）：
   //   mark 猎印：fresh 秒没被你打过算先手，dur 印留多久，crit 打带印的暴击率 +%，jump 死后跳多远，cap 同时几个（群猎 capPack）；strongR 千影强化打印的半径
@@ -3455,12 +3460,31 @@
         revolver: { more: 3.3, n: 12, gap: 0.025, splash: 0.47 },
       },
     },
+    // 天裂坠星（引星人，star-ult）：在准星处（最远 range 米，撞墙截断）撕开天裂，fall 秒后一颗大星砸下，半径 radius 米内每个敌人都吃满一份；
+    //   伤害 = 普攻秒伤 × sec × wk[武器]（长杖的普攻秒伤只有两把弓的六成，wk 把它拉到和别的职业角色技相当；parts：砸下 hit，之后每 burnT 秒烧一跳 burn × burnN 跳）；砸下时削掉架势上限的 poise，
+    //   并把你加成最高的元素（火 / 冰 / 雷）的异常值直接灌满（火爆燃、冰冻结（首领重度冰缓）、雷感电；首领阈值照常变高，转阶段时灌不进去）。
+    //   lock：放的时候抬手定住几秒（之后照常走动、施法，星照样落）；kb：砸下的击退（轻，砸中的留在落点里吃余烧）；finR：准星 finR 米内有破绽中、看得见的敌人时星落在它身上（终式）。
+    //   small（天裂强化，ult2）：星落下后 dur 秒内，每次施法在目标处（准星 snap 米内最近的敌人，否则准星）再落一颗小星：
+    //     fall 秒后落地，半径 r 米，伤害 = 普攻一下的平均伤害 × mult，元素同大星；两颗之间至少隔 gap 秒
+    star: {
+      id: 'tianlie', name: '天裂坠星', color: '#6fb2ff', star: true, pose: 'ult_pose_star', sec: 22, wk: { staff: 1.8 }, poise: 0.6, refund: 30,
+      range: 14, radius: 5, fall: 0.55, lock: 0.35, kb: 0.6, finR: 6, parts: { hit: 0.8, burn: 0.05 }, burnN: 4, burnT: 1,
+      small: { dur: 8, fall: 0.3, r: 2, mult: 0.35, gap: 0.3, snap: 3, range: 14 },
+    },
   };
   // 枪械超载的说明：数字都从 G.ULT.forge 取
   {
     const U = G.ULT.forge, g = U.gun, r = U.r, p = G.CLASS_PASSIVES.forge[0];
     p.line = G.TF('烬魄满时按 V：热度立刻满，手里的枪强化 {dur} 秒。期间武器技也更强，但一放出去超载就结束，留到最后再放最划算', { dur: U.dur });
     p.alt = G.TF('机炮：射速 +{gr}%，不掉转速，子弹附加 {gl}% 闪电伤害，再跳向附近 {gn} 个敌人；武器技改放一座巨型炮台。喷枪：蓝火，伤害 +{fm}%，喷到 {fr} 米；焚天炎爆更大更痛。左轮：双持，{rc} 发装填一次，发发暴击，伤害 +{rm}%，每发多穿 {rp} 个敌人；乱射一口气打空两把枪。', { gr: Math.round((g.gatling.rate - 1) * 100), gl: g.gatling.light, gn: g.gatling.arc.n, fm: Math.round((g.flamer.more - 1) * 100), fr: g.flamer.range, rc: g.revolver.clip, rm: Math.round((g.revolver.more - 1) * 100), rp: g.revolver.pierce });
+  }
+  // 天裂坠星的说明：数字都从 G.ULT.star 取
+  {
+    const U = G.ULT.star, sm = U.small, L = G.CLASS_PASSIVES.star;
+    L[0].line = G.TF('烬魄满时按 V：天上砸下一颗星，半径 {r} 米，造成约 {sec} 秒普攻的伤害（长杖约 {ss} 秒），落点再烧 {burn} 秒', { r: U.radius, sec: U.sec, ss: Math.round(U.sec * U.wk.staff), burn: U.burnN * U.burnT });
+    L[0].alt = G.TF('星落在准星处。砸中的敌人直接灌满一种元素异常，取你火、冰、雷里加成最高的一种：火立刻爆燃，冰立刻冻结（首领改为重度冰缓），雷立刻感电。削掉架势上限的 {p}%。首领的异常阈值照常变高，转阶段时灌不进去。准星 {fin} 米内有破绽中的敌人时砸向它，变成终式：伤害 ×1.25，砸完直接处决，返还 {ref} 点烬魄。', { p: Math.round(U.poise * 100), fin: U.finR, ref: U.refund });
+    L[1].line = G.TF('大星落下后 {dur} 秒内，每次施法都在目标处再落一颗小星', { dur: sm.dur });
+    L[1].alt = G.TF('小星半径 {r} 米，伤害是普攻一下的 {m}%，元素和大星一样。普攻、射击也算施法；两颗小星至少隔 {gap} 秒。', { r: sm.r, m: Math.round(sm.mult * 100), gap: sm.gap });
   }
   // 一个职业到某个等级为止解锁了哪些被动（lvl 缺省取存档等级）
   G.clsPassives = function (cls, lvl) {

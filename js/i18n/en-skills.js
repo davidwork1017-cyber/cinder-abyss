@@ -1281,6 +1281,14 @@
     "烬魄满时按 V：热度立刻满，手里的枪强化 {dur} 秒。期间武器技也更强，但一放出去超载就结束，留到最后再放最划算": "With full Embersoul, press V: Heat fills at once and your gun is empowered for {dur}s. Your weapon skill is stronger too, but using it ends Overload, so save it for last",
     "机炮：射速 +{gr}%，不掉转速，子弹附加 {gl}% 闪电伤害，再跳向附近 {gn} 个敌人；武器技改放一座巨型炮台。喷枪：蓝火，伤害 +{fm}%，喷到 {fr} 米；焚天炎爆更大更痛。左轮：双持，{rc} 发装填一次，发发暴击，伤害 +{rm}%，每发多穿 {rp} 个敌人；乱射一口气打空两把枪。": "Gatling: +{gr}% fire rate, the spin never drops, and bullets add {gl}% lightning damage and jump to {gn} nearby enemies; the weapon skill drops one giant turret. Flamer: blue fire with +{fm}% damage and {fr}m reach; Skyburn Blast is bigger and hits harder. Revolver: one in each hand, {rc} shots per reload, every bullet crits for +{rm}% damage and pierces {rp} more enemies; Wild Shots empties both at once.",
     "要拿着枪": "Needs a gun",
+    // ---------- 引星人「天裂坠星」（star-ult）----------
+    "天裂坠星": "Skyrend Starfall",
+    "天裂强化": "Skyrend Starfall+",
+    "烬魄满时按 V：天上砸下一颗星，半径 {r} 米，造成约 {sec} 秒普攻的伤害（长杖约 {ss} 秒），落点再烧 {burn} 秒": "With full Embersoul, press V: a star falls from the sky, {r}m radius, dealing about {sec}s worth of basic-attack damage (about {ss}s with a staff). The impact area burns for {burn}s",
+    "星落在准星处。砸中的敌人直接灌满一种元素异常，取你火、冰、雷里加成最高的一种：火立刻爆燃，冰立刻冻结（首领改为重度冰缓），雷立刻感电。削掉架势上限的 {p}%。首领的异常阈值照常变高，转阶段时灌不进去。准星 {fin} 米内有破绽中的敌人时砸向它，变成终式：伤害 ×1.25，砸完直接处决，返还 {ref} 点烬魄。": "The star lands at your reticle. Enemies it hits have one elemental ailment filled at once, whichever of Fire, Cold and Lightning you have the most bonus for: Fire Combusts, Cold Freezes (heavy Chill on bosses), Lightning Jolts. Removes {p}% of max Stance. Boss ailment thresholds rise as usual, and nothing fills while a boss changes phase. If an enemy showing an Opening is within {fin}m of the reticle, the star hits it and becomes the Final Form: ×1.25 damage, an automatic Execute right after, and {ref} Embersoul back.",
+    "大星落下后 {dur} 秒内，每次施法都在目标处再落一颗小星": "For {dur}s after the great star lands, every cast drops a small star on its target",
+    "小星半径 {r} 米，伤害是普攻一下的 {m}%，元素和大星一样。普攻、射击也算施法；两颗小星至少隔 {gap} 秒。": "Small stars have a {r}m radius and deal {m}% of one basic hit, in the great star’s element. Basic attacks and shots count as casts; at least {gap}s between small stars.",
+    "每次施法都在目标处再落一颗小星：半径 {r} 米，伤害是普攻一下的 {m}%": "Every cast drops a small star on its target: {r}m radius, {m}% of one basic hit",
     // ---------- 夜猎被动 / 千影猎杀 / 索命印 / 冰弓（hunter-kit）----------
     "夜猎用时伤害 ×0.4，炸到的敌人冰缓 3 秒。": "As a Nighthunter: ×0.4 damage, and enemies caught in the blast are Chilled for 3s.",
     "猎印": "Quarry Mark",

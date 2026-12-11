@@ -1,0 +1,247 @@
+{
+ "_comment": "引星人角色技「天裂坠星」演出的立绘（AI 2D 插画，用户 2026-12-08 批准用于角色技演出）。概念图、img2img 中间图、遮罩和备选只放在私有的 cinder-ai-src（splash/ult-star-03/），这里只放处理好的 WebP；js/ult.js 的 G.CUTIN_ART.star 引用它，演出解锁后预载。",
+ "name": "ult-star-03",
+ "asset": "class ultimate cut-in splash, 引星人 角色技「天裂坠星」",
+ "file": {
+  "path": "ult-star-03.webp",
+  "size": [
+   1200,
+   1500
+  ],
+  "bytes": 120714,
+  "sha256": "7f13febe93fc1ccbc8fb0cb05a5de342dece372b5c25d360b65eaf1e037690c7",
+  "webp": {
+   "quality": 92,
+   "alpha_quality": 90,
+   "method": 6
+  }
+ },
+ "source": {
+  "repo": "cinder-ai-src (private)",
+  "commit": "82196e8",
+  "dir": "splash/ult-star-03/",
+  "png": "ult-star-03.png",
+  "png_size": [
+   1600,
+   2000
+  ],
+  "png_sha256": "2c638d79f56fea17edcaeffb5b977407574febd3e06cce234d2d84a9c0fba03f",
+  "committed": false
+ },
+ "processing_here": "Lanczos 1600×2000 → 1200×1500（和 ult-guard-04 同一尺寸、同一 WebP 参数），WebP q92 / alpha 90 / method 6（Pillow）",
+ "pipeline": [
+  {
+   "step": "text_to_image",
+   "model": "Z-Image Turbo",
+   "seed": 5316,
+   "width": 1024,
+   "height": 1280,
+   "steps": 8,
+   "sampler": "res_multistep",
+   "scheduler": "simple",
+   "cfg": 1.0,
+   "shift": 3,
+   "prompt_file": "prompts/ult-star_v2.txt"
+  },
+  {
+   "step": "background_mask",
+   "model": "BiRefNet (ComfyUI RemoveBackground node)"
+  },
+  {
+   "step": "crop",
+   "rule": "head top to a cut line at cutfrac of figure height, 4:5, 7% top margin; cut moved down until the arms / props fit within 94% of width (start 0.78)",
+   "cutfrac": 0.78,
+   "box_xyxy_in_concept": [
+    175,
+    -31,
+    973,
+    966
+   ],
+   "pad": "background median colour",
+   "resize": "Lanczos to 1600x2000"
+  },
+  {
+   "step": "img2img_refine",
+   "model": "Z-Image Turbo",
+   "seed": 21,
+   "denoise": 0.4,
+   "steps": 8,
+   "sampler": "res_multistep",
+   "scheduler": "simple",
+   "cfg": 1.0,
+   "shift": 3,
+   "prompt_file": "prompts/ult-star_refine.txt"
+  },
+  {
+   "step": "background_mask",
+   "model": "BiRefNet on the refined image"
+  },
+  {
+   "step": "post (scripts/splash_post2.py)",
+   "config": {
+    "rim": [
+     "#6fb2ff",
+     "#c4e0ff"
+    ],
+    "fill": "#5b4a8a",
+    "fill_k": 0.22,
+    "emis_hue": [
+     180,
+     240
+    ],
+    "emis_s": 0.3,
+    "emis_v": 0.7,
+    "emis_min_px": 30,
+    "emis_boxes": [
+     [
+      0,
+      20,
+      400,
+      420
+     ],
+     [
+      860,
+      600,
+      1180,
+      980
+     ]
+    ],
+    "blades": [],
+    "blade_width": 20,
+    "glow": [
+     "#6fb2ff",
+     "#e6f2ff"
+    ],
+    "spill": [
+     0.85,
+     1.0,
+     1.25
+    ],
+    "band_rgb": [
+     26,
+     34,
+     52
+    ],
+    "glow_boxes": [
+     [
+      0,
+      20,
+      400,
+      420
+     ],
+     [
+      860,
+      600,
+      1180,
+      980
+     ]
+    ],
+    "glow_hue": [
+     180,
+     240
+    ],
+    "glow_thr": 0.2
+   },
+   "ops": [
+    "alpha = mask remapped (a-0.03)/0.94, largest blob kept",
+    "colour decontamination against the flat background colour: F=(I-(1-a)B)/a, RGB zeroed where alpha=0",
+    "tone: F*(0.66+0.34*lum^3), dusk-violet #5b4a8a fill gradient from the left (22%)",
+    "class rim #6fb2ff→#c4e0ff on alpha edges facing right (60%)",
+    "emissive mark (hue 180–240, S>0.3, V>0.7, >30 px) kept at original brightness, slight class-colour spill around it",
+    "translucent glow that BiRefNet dropped (inside glow_boxes, outside the mask only) keyed back in: difference key against the flat background, alpha=((dist-t0)/(k-t0))^1.3 feathered 60 px to the box edge, colour kept as rendered (normalised 1.5 px blur), plus a soft class-colour halo (35%)",
+    "WebP: highest quality ≤300 KB"
+   ]
+  }
+ ],
+ "check_stats": {
+  "body_lum_p50": 0.176,
+  "body_lum_p90": 0.424,
+  "body_lum_p99_lit_side": 0.707,
+  "near_white_pct_of_figure": 0.0022250948314225774,
+  "note": "luminance of figure pixels excluding emissive mark and blades; target lit side 0.55-0.75"
+ },
+ "prompt_used": "Full body action shot. Stylized low-poly 3D character render, flat-shaded faceted planes, clean toon shading with 2-3 value steps, refined game key art poster of a game model, dim moody lighting. A tall slim man in his thirties, a star caller, realistic adult proportions, small head, long legs. Short dark-brown hair combed back, a neat short dark beard, angular low-poly face, light warm skin, an intense focused face, a very thin delicate pale-silver circlet, a wire-thin band across his forehead. A fitted medium dusty blue-grey jacket (mid-tone, clearly darker than white) with a tall stiff standing collar up to the jaw and a row of small silver clasps, a wide sky-blue sash at the waist; from the hip four separate long coat panels in the same blue-grey reach mid-calf and whip wildly backward and outward in a violent wind, flying to the right behind him. Dark blue-grey fingerless gloves. Mid-tone navy-blue trousers, soft grey boots up to just below the knee. A small glowing blue star-shaped crystal floats just above the shoulder on the right side of the image, flaring with light. He is in a wide braced stance, turned three-quarters toward the left edge of the image, head tilted far back, looking up toward the upper left. His arm on the left side of the image is raised high above his head with the hand wide open, the five fingers spread apart and bent like a claw, as if gripping a star in the sky and dragging it down. His arm on the right side of the image is low and swept back behind his hip. Low camera angle, medium-long lens. Bright sky-blue rim light from behind on the right, cool dusk-violet fill light from the front left, deep shadows, blue glow from the crystal on his face and shoulder, a few tiny blue sparks. Plain flat medium-grey studio background.",
+ "refine_prompt_used": "Close action shot from the head down to the knees. Stylized low-poly 3D character render, flat-shaded faceted planes, clean toon shading with 2-3 value steps, refined game key art poster of a game model, dim moody lighting. A tall slim man in his thirties, a star caller, realistic adult proportions, small head, long legs. Short dark-brown hair combed back, a neat short dark beard, angular low-poly face, light warm skin, an intense focused face, a very thin delicate pale-silver circlet, a wire-thin band across his forehead. A fitted medium dusty blue-grey jacket (mid-tone, clearly darker than white) with a tall stiff standing collar up to the jaw and a row of small silver clasps, a wide sky-blue sash at the waist; from the hip four separate long coat panels in the same blue-grey reach mid-calf and whip wildly backward and outward in a violent wind, flying to the right behind him. Dark blue-grey fingerless gloves. Mid-tone navy-blue trousers, soft grey boots up to just below the knee. A small glowing blue star-shaped crystal floats just above the shoulder on the right side of the image, flaring with light. He is in a wide braced stance, turned three-quarters toward the left edge of the image, head tilted far back, looking up toward the upper left. His arm on the left side of the image is raised high above his head with the hand wide open, the five fingers spread apart and bent like a claw, as if gripping a star in the sky and dragging it down. His arm on the right side of the image is low and swept back behind his hip. Low camera angle, medium-long lens. Bright sky-blue rim light from behind on the right, cool dusk-violet fill light from the front left, deep shadows, blue glow from the crystal on his face and shoulder, a few tiny blue sparks. Plain flat medium-grey studio background.",
+ "negative_prompt_used": null,
+ "negative_prompt_note": "Z-Image Turbo runs cfg 1 with ConditioningZeroOut, so negatives have no effect and negation words add the named thing. The brief's exclusions were written positively or left out: no weapon / text / trails are not mentioned; 'keep the coat out of near-white' → 'medium dusty blue-grey jacket (mid-tone, clearly darker than white)'.",
+ "brief_original": "Here are the remaining three splash briefs. Same format as ult-guard-04 / ult-hunter-02: 1600×2000 RGBA, WebP ≤300 KB, provenance, no text, faceted low-poly toon matching each chosen model, 3/4 facing **screen-left**, low camera, rim light from back-right in the class colour, dusk-violet fill (~#5b4a8a) from front-left, lit side 55–75%, near-white only in tiny cores, no trails / text / logos, original. 2–3 candidates each. Order: lamp → star → forge.\n\nB) splash/ult-star-NN: 引星人, 角色技「天裂坠星」 (he tears open the sky and pulls a great star down).\n- Match **hero-star-07**: a man in his thirties, tall and slim; short dark-brown hair combed back, a neat short beard; a **thin** pale-silver circlet; a dusty blue-grey hip-length coat with a tall standing collar and silver clasps; a sky-blue sash; **navy** trousers (mid-tone, not black); soft grey boots to below the knee; dark blue-grey fingerless gloves.\n- Add the game-added parts:\n  - four long coat panels from the hip to mid-calf, separate (front left / right, back left / right), flying;\n  - a small blue star crystal floating above his left shoulder.\n- Pose: the right arm raised high, the hand clawed as if gripping and pulling something down from above; the left arm low and back; the head tilted up to camera-left; the star crystal flaring; the coat panels whipping.\n- Class colour **#6fb2ff** for the rim and the crystal. No weapon. Keep the coat out of near-white (it's a light colour).",
+ "prompt_rounds": [
+  {
+   "file": "prompts/ult-star_v1.txt",
+   "seeds": "5301–5308",
+   "result": "raised hand became a closed fist, coat panels hang straight, upright stance, crystal large beside the head"
+  },
+  {
+   "file": "prompts/ult-star_v2.txt",
+   "seeds": "5311–5318",
+   "result": "wide braced stance, head tilted back, open spread clawed hand, coat skirts whipping to the right; Z-Image also adds a glowing star above the raised hand on every seed; 5313 / 5315 / 5316 picked"
+  }
+ ],
+ "reference": {
+  "model": "cinder-ai-src models/hero-star-07",
+  "model_glb_sha256": "acb9dcb4a629441d6107bd8cbb90aa9edbaf2c3caddb920fc9c4dd35e6db0e45",
+  "use": "concept and renders compared side by side for colours / outfit only; not fed to any model"
+ },
+ "text_to_image": {
+  "model": "Z-Image Turbo",
+  "weights": [
+   "z_image_turbo_int8_convrot.safetensors",
+   "qwen_3_4b_fp8_mixed.safetensors",
+   "ae.safetensors"
+  ]
+ },
+ "background_removal": {
+  "model": "BiRefNet",
+  "weights": [
+   "birefnet.safetensors"
+  ]
+ },
+ "comfyui": {
+  "repo": "https://github.com/Comfy-Org/ComfyUI",
+  "release": "v0.43.0 (windows portable, nvidia)",
+  "commit": "426f5eea52a7ece1dd599fff4cb6cd1f352ddd24",
+  "license": "GPL-3.0"
+ },
+ "nodes": "ComfyUI built-in nodes only (CLIPTextEncode, KSampler, VAEEncode/Decode, LoadBackgroundRemovalModel, RemoveBackground); no custom nodes",
+ "weight_sources": {
+  "z_image_turbo_int8_convrot.safetensors": {
+   "hf": "Comfy-Org/Z-Image-Turbo",
+   "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+   "base": "Tongyi-MAI/Z-Image-Turbo",
+   "license": "Apache-2.0"
+  },
+  "qwen_3_4b_fp8_mixed.safetensors": {
+   "hf": "Comfy-Org/Z-Image-Turbo",
+   "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+   "base": "Qwen3-4B (Z-Image Turbo text encoder)",
+   "license": "Apache-2.0"
+  },
+  "ae.safetensors": {
+   "hf": "Comfy-Org/Z-Image-Turbo",
+   "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+   "base": "Z-Image Turbo VAE",
+   "license": "Apache-2.0"
+  },
+  "birefnet.safetensors": {
+   "hf": "Comfy-Org/BiRefNet",
+   "rev": "884af709e9b795d89dafbf97f29c8d6a2386f5c6",
+   "base": "ZhengPeng7/BiRefNet",
+   "license": "MIT"
+  }
+ },
+ "licences": {
+  "outputs": "Z-Image Turbo / Qwen3-4B / VAE: Apache-2.0; BiRefNet: MIT; ComfyUI: GPL-3.0 (tool only, not distributed). Apache-2.0 places no restriction on generated images."
+ },
+ "originality": "Original design of our own hero; prompts name no game, anime, studio or artist and copy no existing ultimate-art layout.",
+ "known_issues": [
+  "The four separate coat panels render as one long coat whose skirts split and flare back to image-right, not four distinct panels.",
+  "The raised hand is open and reaching with bent fingers rather than a tight claw pulling down.",
+  "Z-Image adds a second glowing star above the raised hand (it reads as the star being pulled); left in, as it fits the ability.",
+  "A light grey shirt shows at the open collar.",
+  "Close crop from the head to about the knees; the grey boots are out of frame.",
+  "Coat lit side stays mid-tone (lit-side p99 0.70–0.73); near-white only in the star cores.",
+  "BiRefNet dropped both stars; they are keyed back in by the post step and the hand star is semi-transparent."
+ ],
+ "generated_at": "2026-12-08",
+ "status": "选用（devbox 选定）"
+}
