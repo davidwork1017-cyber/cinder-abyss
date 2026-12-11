@@ -94,6 +94,16 @@ html.ui-px .d-icon { background: #2a1a14; }
 
 /* 技能栏、经验条、首领条、药剂 */
 html.ui-px #bar { background: none; box-shadow: none; border: none; border-image: var(--a-bar) 5 fill / calc(5 * var(--p)) / 0 stretch; border-style: solid; border-width: 0.01px; padding: 12px 16px 10px; }
+/* 状态栏的格子：底色、边跟着每个状态自己的颜色走，flatten.mjs 换不了，写在这里。边框粗一格、直角、平色、硬描边的字 */
+html.ui-px .st-i, html.ui-px .st-s { border-width: var(--bw); border-radius: 0; border-color: color-mix(in srgb, var(--c) 55%, #2a1a14); }
+html.ui-px .st-s { border-top: 0; background: #07060a; }
+html.ui-px .st-i { background: color-mix(in srgb, var(--c) 30%, #2a1a14); }
+html.ui-px .st-f { background: color-mix(in srgb, var(--c) 46%, #2a1a14); }
+html.ui-px .st-t { line-height: calc(15px - var(--bw)); text-shadow: var(--tp) 0 0 #07060a, calc(-1 * var(--tp)) 0 0 #07060a, 0 var(--tp) 0 #07060a, 0 calc(-1 * var(--tp)) 0 #07060a; }
+html.ui-px .st-n { border-width: var(--tp); border-radius: 0; background: #07060a; }
+html.ui-px .st.debuff .st-i { background: #5a1a12; box-shadow: none; }
+html.ui-px .st.debuff .st-i, html.ui-px .st.debuff .st-s { border-color: #e0404a; }
+html.ui-px .st.debuff .st-f { background: #8c2a16; }
 html.ui-px .bar-sep { width: calc(2 * var(--p)); background: linear-gradient(90deg, #07060a 50%, #5c3a24 50%); }
 html.ui-px .xp-track, html.ui-px .boss-bar { box-shadow: none; border: var(--bw) solid #07060a; outline: var(--bw) solid #7c5232; background: #07060a; }
 html.ui-px .xp-track { height: calc(5 * var(--p)); }

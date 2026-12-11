@@ -1,7 +1,7 @@
 // 烘焙选职业卡上的主角头像（hunter-model）：node tools/portrait/bake.mjs [--cls guard,hunt] [--w 240 --h 300] [--q 0.82] [--debug 目录]
 // 不是手画的：用游戏自己的引擎和这个职业在游戏里的主角模型（高画质那一档，手里拿起手武器）拍一张半身像。
 // 只画主角（场景里别的东西藏掉、不要雾、不走后期处理），黑底一张、白底一张，两张一减得到透明度，存成带透明通道的 WebP（assets/ui/portrait-<职业>.webp）。
-// 同一份代码 + 同一个种子出同一张图。只给有自己外观的职业拍（W.heroKits()：烬卫、夜猎、掌灯人），别的职业的卡上没有头像。
+// 重烘不是逐字节相同（姿势会差一点点），拍完看一眼再提交。只给有自己外观的职业拍（W.heroKits()：烬卫、夜猎、掌灯人、炉匠），别的职业的卡上没有头像。
 // 会起 Chrome：必须经由 cc-slot pool 跑，例如
 //   cc-slot pool <名字> shots -- node tools/portrait/bake.mjs
 import path from 'node:path';
@@ -13,6 +13,11 @@ const dbg = arg('debug', '');
 const want = arg('cls', '');
 const CW = OW * 3, CH = OH * 3; // 拍的时候 3 倍大，再缩下来（边缘干净）
 
+// 每个职业的拍法（没写的用缺省：起手武器、右前方）。a = 从主角正面往他左手边转多少（弧度），负数是右手边；fov / ty = 视角 / 看向的高度；dx = 画面里往左右挪；
+// gun = 手里拿哪把；full = 这把枪用完整模型（手里平时用的是减面档，放大到半身像会糊成一团碎面）；clip / fr = 摆到这个动作的第几帧。
+// 炉匠：机炮横在身前会占掉画面左下角（选中的卡左边 45% 又是淡出的），改成举着左轮，枪在右边、不挡脸
+const SHOT = { forge: { a: -0.6, fov: 24.5, ty: 1.45, dx: -0.04, gun: 'revolver', full: true, clip: 'fire_revolver', fr: 8 } };
+
 const S = await open({ width: CW, height: CH, quality: 'high', dpr: 1 });
 try {
   // 主角的模型（和画质档）是建骨架的时候定的：存成高画质、重新载入一次，主角就是高画质那一档
@@ -21,31 +26,44 @@ try {
     G.persist();
     G.holdSave(true);
   });
+  // 武器的完整模型在开局建好以后就放掉了（dropGeo）：烘焙时留着，SHOT 里写了 full 的要用
+  await S.page.route('**/js/assets.js*', async (r) => {
+    const x = await r.fetch();
+    await r.fulfill({ response: x, body: (await x.text()) + '\n;G.assets.dropGeo = () => {};\n' });
+  });
   await S.page.reload();
   await S.page.waitForFunction(() => window.G && G.debug && G.state && G.state.zone && G.player && G.player.ent && !G.world.assetsPending(), null, { timeout: 180000 });
   await S.page.keyboard.press('Enter');
   const kits = await S.ev(() => G.world.heroKits());
   const list = want ? want.split(',').filter((c) => kits.includes(c)) : kits;
   for (const cls of list) {
-    const res = await S.ev(async ([cls, CW, CH, OW, OH, Q, dbg]) => {
+    const res = await S.ev(async ([cls, CW, CH, OW, OH, Q, dbg, sh]) => {
       const W = G.world, P = G.player, T = THREE, R = W.renderer, sc = W.scene;
       const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       G.debug.god(true);
       G.debug.hold(true);
       if (!(await W.heroNeed(cls))) return { err: cls + ' 的模型包没加载成' };
+      const geo0 = G.assets.geo, lo = 'ca/aiwpn_' + sh.gun + '_lo';
+      if (sh.full) G.assets.geo = (k) => geo0(k === lo ? lo.slice(0, -3) : k);
       W.setPlayerClass(cls);
+      G.assets.geo = geo0;
       if (W.heroInfo().rigCls !== cls) return { err: cls + ' 的外观没换上：' + JSON.stringify(W.heroInfo()) };
-      // 手里拿这个职业的起手武器（普通品质：没有稀有度光环）
-      const C = G.CLASSES[cls], bi = G.BASES.weapon.findIndex((b) => b.type === C.start.type);
+      // 手里拿这个职业的起手武器（或者 SHOT 里写的那把；普通品质：没有稀有度光环）
+      const C = G.CLASSES[cls], bi = G.BASES.weapon.findIndex((b) => b.type === (sh.gun || C.start.type));
       W.setPlayerGear({ weapon: { slot: 'weapon', baseIdx: bi, rarity: 0 } });
       W.stop(P.ent, 0);
-      for (let i = 0; i < 30; i++) W.update(1 / 60);
+      // 模拟也要走（G.tick）：收起没拿的武器、弦上的箭、左手的匕首是按模拟时间摆姿势时做的，只走 W.update 会全露在外面
+      for (let i = 0; i < 30; i++) { G.tick(1 / 60); W.update(1 / 60); }
+      if (sh.clip) {
+        W.play(P.ent, sh.clip);
+        for (let i = 0; i < sh.fr; i++) { G.tick(1 / 60); W.update(1 / 60); }
+      }
       await wait(50);
       // 半身像：从主角的右前方、胸口高度往里看（主角面朝 group 的 +z）
-      const g = P.ent.group, yw = g.rotation.y, a = yw + 0.42, x = g.position.x, z = g.position.z, y0 = g.position.y;
-      const cam = new T.PerspectiveCamera(22, CW / CH, 0.1, 40);
+      const g = P.ent.group, yw = g.rotation.y, a = yw + (sh.a === undefined ? 0.42 : sh.a), x = g.position.x, z = g.position.z, y0 = g.position.y;
+      const cam = new T.PerspectiveCamera(sh.fov || 22, CW / CH, 0.1, 40);
       cam.position.set(x + Math.sin(a) * 3.1, y0 + 1.62, z + Math.cos(a) * 3.1);
-      cam.lookAt(x, y0 + 1.42, z);
+      cam.lookAt(x + Math.cos(a) * (sh.dx || 0), y0 + (sh.ty || 1.42), z - Math.sin(a) * (sh.dx || 0));
       cam.updateMatrixWorld();
       // 只留主角和灯
       const hid = [];
@@ -100,7 +118,7 @@ try {
       W.setPlayerGear(G.save.equip);
       W.setPlayerClass();
       return { webp: cv.toDataURL('image/webp', Q), png: dbg ? cv.toDataURL('image/png') : null, cov: +(cov / n).toFixed(3), info: { w: B.width, h: B.height } };
-    }, [cls, CW, CH, OW, OH, Q, !!dbg]);
+    }, [cls, CW, CH, OW, OH, Q, !!dbg, SHOT[cls] || {}]);
     if (res.err) throw new Error(res.err);
     const buf = Buffer.from(res.webp.split(',')[1], 'base64');
     const out = path.join(ROOT, 'assets/ui/portrait-' + cls + '.webp');
