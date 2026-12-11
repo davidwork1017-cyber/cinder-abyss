@@ -25721,6 +25721,8 @@
     if (!(ent.flashT > 0)) bm.emissiveIntensity = bm.userData.ei0;
     if (on) ent.uRim.value.setRGB(0.18, 0.55, 0.48);
     ent.specRate = on ? (qualId === 'low' ? 3 : 6) : qualId === 'low' ? 8 : 16;
+    // 低画质：余灯英灵不画脚下的友方圈和它的暗底（窗口外常驻的 4 位每位省 2 个 draw call，只剩身子、阴影和灯 / 剑的光）
+    if (qualId === 'low') for (const q of [ent.ring, ent.ringShade]) if (q) q.visible = !on;
   };
   function updateSpectral(dt) {
     for (let i = spectralEnts.length - 1; i >= 0; i--) {
