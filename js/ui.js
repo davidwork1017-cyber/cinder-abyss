@@ -9563,6 +9563,14 @@
     at: (pt) => ({ x: pt.x, y: 2.4, z: pt.z }),
   });
 
+  // 宝箱：F 打开（3.5 m 内、没开过，和 F 的距离一样）。只在 F 真会打开这一个时亮（G.fTarget 指着它：近处的掉落、更近的传送门先占 F 时不亮）
+  addPrompt({
+    id: 'chest',
+    label: G.T('打开', 'chest'),
+    target: (ft) => (ft.kind === 'chest' ? ft.ref : null),
+    at: (c) => ({ x: c.x, y: 1.3, z: c.z }),
+  });
+
   // 安静的游魂（story-pack）：F 是听它说话
   addPrompt({
     id: 'soul',

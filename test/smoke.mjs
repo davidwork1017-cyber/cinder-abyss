@@ -25295,15 +25295,19 @@ async function mainBody() {
     const c = await ev(() => {
       const ch = G.state.zone.chests, far = ch[ch.length - 1];
       const r = { farOpen: far.open, toast: T.toasts().includes('走近一点'), feed: document.getElementById('feed').innerText.includes('走近一点') };
-      // F 键：清掉地上的掉落，站到远处那个宝箱 3 m 以内
+      // F 键：清掉地上的掉落，站到远处那个宝箱 3 m 以内。portal-interact：头上亮「F 打开」（G.fTarget 指着这个宝箱）
       T.clearLoot();
       T.tp(far.x - 2.4, far.z + 0.6);
+      G.ui.update();
+      const pr = G.ui.promptState().find((q) => q.id === 'chest'), el = document.querySelector('.ipr[data-ip="chest"]'), kb = el && el.querySelector('kbd'), ft = G.fTarget();
+      r.pr = { on: !!pr && pr.on && !!el && el.classList.contains('on'), label: pr && pr.label, kbd: kb ? kb.textContent : '', ft: !!ft && ft.kind === 'chest' && ft.ref === far };
       return r;
     });
     await page.keyboard.press('KeyF');
     const d = await ev(() => {
       const ch = G.state.zone.chests;
-      const r = { fOpen: ch[ch.length - 1].open, loot: G.state.loot.length };
+      G.ui.update();
+      const r = { fOpen: ch[ch.length - 1].open, loot: G.state.loot.length, prOff: !G.ui.promptState().find((q) => q.id === 'chest').on || G.fTarget().kind !== 'chest' };
       G.enterZone(0, 0);
       return r;
     });
@@ -25311,7 +25315,9 @@ async function mainBody() {
     assert(b.open && b.loot > 0, '点宝箱应当打开并掉东西：' + JSON.stringify(b));
     assert(!b.cast && !(b.tap > 0) && !b.held, '点宝箱时不应同时施法：' + JSON.stringify(b));
     assert(!c.farOpen && !c.toast && c.feed, '7 m 以外点宝箱不应打开，应在拾取记录里提示走近（不弹 toast）：' + JSON.stringify(c));
+    assert(c.pr.on && c.pr.label === '打开' && c.pr.kbd === 'F' && c.pr.ft, '站在没开的宝箱 2.5 m 处头上应亮「F 打开」：' + JSON.stringify(c.pr));
     assert(d.fOpen && d.loot > 0, '附近没有掉落时 F 键应打开 3.5 m 内的宝箱：' + JSON.stringify(d));
+    assert(d.prOff, '宝箱打开以后「F 打开」应收起（F 改指掉落）：' + JSON.stringify(d));
     return '点击打开 ✓、远处提示走近 ✓、F 键打开 ✓';
   });
 
@@ -39126,6 +39132,37 @@ async function touchSteps() {
       assert(o.panel === false, at + '：打开货架后小签应收起：' + JSON.stringify(o));
     }
     return out.map((o) => o.w + '×' + o.h + (o.rot ? ' ' + o.rot : '') + (o.side ? ' 名牌旁' : ' 名牌上') + ' ' + o.box).join(' · ');
+  });
+
+  // portal-interact：宝箱的互动提示在触屏上——走近没开的宝箱时右下的互动键亮、头上是「手形 打开」（不写 F），点互动键打开
+  await step('触屏：宝箱（portal-interact）——844×390：站在没开的宝箱 2.5 m 处，互动键亮、头上「手形 打开」（不写 F）；点互动键打开宝箱、小签收起', async () => {
+    await touchPage();
+    await ev(() => {
+      const P = G.player;
+      G.enterZone(0, 0);
+      T.clearLoot();
+      for (const e of G.state.enemies) e.awake = false;
+      window.__ch = G.debug.chest(P.x + 2.5, P.z);
+      G.debug.step(1 / 60);
+    });
+    await frames(3);
+    const b = await ev(() => {
+      const el = document.querySelector('.ipr[data-ip="chest"]'), p = G.ui.promptState().find((q) => q.id === 'chest');
+      const kb = el && el.querySelector('kbd'), hand = el && el.querySelector('.t-fk'), ft = G.fTarget();
+      return {
+        open: window.__ch.open, on: !!p && p.on && !!el && el.classList.contains('on'), label: p && p.label,
+        kbd: !!kb && getComputedStyle(kb).display !== 'none', hand: !!hand && getComputedStyle(hand).display !== 'none' && hand.getBoundingClientRect().width > 10,
+        fOn: document.getElementById('t-f').classList.contains('on'), ft: !!ft && ft.kind === 'chest' && ft.ref === window.__ch,
+      };
+    });
+    const F = await tbRect('F');
+    await touch.tap(F.x, F.y);
+    await frames(3);
+    const c = await ev(() => ({ open: window.__ch.open, loot: G.state.loot.length, pr: G.ui.promptState().find((q) => q.id === 'chest').on }));
+    await ev(() => (delete window.__ch, G.enterZone(0, 0), T.clearLoot()));
+    assert(!b.open && b.on && b.label === '打开' && !b.kbd && b.hand && b.fOn && b.ft, '触屏：站在宝箱 2.5 m 处应亮互动键、头上「手形 打开」（不写 F）：' + JSON.stringify(b));
+    assert(c.open && c.loot > 0 && !c.pr, '点互动键应打开宝箱、小签收起：' + JSON.stringify(c));
+    return '掉落 ' + c.loot + ' 件';
   });
 
   // portal-interact：触屏上传送门和拾烬客一样——走近时右下的互动键亮、头上是「手形 前往…」（不写 F）；站在门里不会自己传送，点互动键才走进去

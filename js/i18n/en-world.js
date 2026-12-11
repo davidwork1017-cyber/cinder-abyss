@@ -327,6 +327,7 @@
     "打开地图": "Open Map",
     "前往{name}": "Go to {name}",
     "前往下一片": "Next Area",
+    "打开@@chest": "Open",
     "誓灰图腾": "Ashoath Totem",
     "烬晶": "Ember Crystal",
     "疾风": "Gale",
