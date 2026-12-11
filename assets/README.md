@@ -75,6 +75,7 @@
 | 角色技演出的立绘（AI 2D 插画，用户 2026-12-08 批准用于角色技演出）：烬卫「焚心断」，主角持剑、左手托火，透明底 `ai/splash_ult_guard/ult-guard-04.webp`（1200×1500，140 KB） | 完整演出里跟着斜带划进来（`js/ult.js` 的 `G.CUTIN_ART`，演出解锁后预载）；简短 / 关不用 | `ai/splash_ult_guard/provenance.json` |
 | 角色技演出的立绘（AI 2D 插画，同上批准）：夜猎「千影猎杀」，主角低蹲蓄势、双手反握短匕，透明底 `ai/splash_ult_hunter/ult-hunter-02.webp`（1200×1500，117 KB；hunter-kit） | 同上：完整演出里跟着斜带划进来，简短 / 关不用 | `ai/splash_ult_hunter/provenance.json` |
 | 角色技演出的立绘（AI 2D 插画，同上批准）：炉匠「枪械超载」，主角端着铆钉铁和黄铜的转管机炮、炮口几道淡蓝电弧，透明底 `ai/splash_ult_forge/ult-forge-06.webp`（1200×1500，147 KB；gunner-ult） | 同上：完整演出里跟着斜带划进来，简短 / 关不用 | `ai/splash_ult_forge/provenance.json` |
+| 角色技演出的立绘（AI 2D 插画，同上批准）：掌灯人「万灯归魂」，主角左手高举一团魂火青的火、右胯挂着亮着的提灯，透明底 `ai/splash_ult_lamp/ult-lamp-01.webp`（1200×1500，102 KB；lamp-ult） | 同上：完整演出里跟着斜带划进来，简短 / 关不用 | `ai/splash_ult_lamp/provenance.json` |
 
 - **生成流程**：ComfyUI 0.43.0，只用内置节点。Z-Image Turbo 文生图，TRELLIS.2 图生 3D，另外用到 BiRefNet、DINOv3、MoGe-2。巨像、巨兽、主角、游魂和烬骸仆从的蒙皮用 UniRig（只算权重，骨架是我们自己拟合的骨架）；监察者全刚性，不用自动蒙皮。提示词、种子、每个组件的版本都在各自的来源记录里。
 - **处理**：

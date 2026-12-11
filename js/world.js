@@ -18972,6 +18972,47 @@
       },
       fn(ent, p, k, t) { if (k > 0.25) p[ent.rig.J.chest] += Math.sin(t * 71) * 0.012; }, // 枪身发抖
     });
+    // ---- 万灯归魂（lamp-ult）----
+    // 起手姿势：站稳、身子微微后仰，左手高高举过头顶、掌心朝上托着一团灯火，右手往身侧低低地张开，抬头看着举起的手
+    defClip(rig, 'ult_pose_lamp', {
+      dur: 1.3, k0: 0.3, hold: true, fade: 0.12, out: 0.2,
+      keys: {
+        'root.oy': [0, -0.03, 0.3, -0.08, 1, -0.09],
+        'root.ry': [0, 0, 0.3, 0.22, 1, 0.25],
+        'spine.rx': [0, 0, 0.3, -0.08, 1, -0.1],
+        'chest.rx': [0, 0, 0.3, -0.1, 1, -0.12],
+        'chest.ry': [0, 0, 0.3, 0.12, 1, 0.14],
+        'head.rx': [0, 0, 0.3, -0.32, 1, -0.36],
+        'head.ry': [0, 0, 0.3, 0.2, 1, 0.24],
+        'uaL.rx': [0, 0, 0.3, -2.55, 1, -2.65],
+        'uaL.rz': [0, 0.1, 0.3, 0.3, 1, 0.32],
+        'faL.rx': [0, -0.2, 0.3, -0.4, 1, -0.45],
+        'hL.rx': [0, 0, 0.3, 0.9, 1, 1.0],
+        'uaR.rx': [0, 0, 0.3, -0.25, 1, -0.28],
+        'uaR.rz': [0, -0.1, 0.3, -0.75, 1, -0.8],
+        'faR.rx': [0, -0.2, 0.3, -0.3, 1, -0.32],
+        'thL.rx': [0, 0, 0.3, -0.25, 1, -0.28], 'shL.rx': [0, 0, 0.3, 0.3, 1, 0.32], 'thL.rz': [0, 0, 0.3, 0.14, 1, 0.14],
+        'thR.rx': [0, 0, 0.3, 0.18, 1, 0.2], 'shR.rx': [0, 0, 0.3, 0.2, 1, 0.22], 'thR.rz': [0, 0, 0.3, -0.14, 1, -0.14],
+      },
+    });
+    // 放出去：左手从胸前往上、往外一扬（k0：灯圈亮起），停一下再收回
+    defClip(rig, 'ult_lamp', {
+      dur: 0.7, k0: 0.36, fade: 0.06, out: 0.2,
+      keys: {
+        'root.oy': [0, -0.06, 0.36, -0.02, 1, 0],
+        'spine.rx': [0, 0.06, 0.36, -0.1, 1, 0],
+        'chest.rx': [0, 0.08, 0.36, -0.12, 1, 0],
+        'head.rx': [0, 0.05, 0.36, -0.28, 1, 0],
+        'uaL.rx': [0, -1.1, 0.36, -2.6, 0.7, -2.5, 1, -0.2],
+        'uaL.rz': [0, 0.15, 0.36, 0.45, 1, 0.12],
+        'faL.rx': [0, -1.2, 0.36, -0.3, 1, -0.2],
+        'hL.rx': [0, 0.2, 0.36, 0.9, 1, 0.1],
+        'uaR.rz': [0, -0.2, 0.36, -0.7, 1, -0.15],
+        'faR.rx': [0, -0.3, 0.36, -0.25, 1, -0.2],
+        'thL.rx': [0, -0.2, 0.36, -0.3, 1, 0], 'shL.rx': [0, 0.3, 0.36, 0.35, 1, 0],
+        'thR.rx': [0, 0.15, 0.36, 0.2, 1, 0], 'shR.rx': [0, 0.2, 0.36, 0.25, 1, 0],
+      },
+    });
     // ---- 千影猎杀（hunter-kit）----
     // 一刀（hunt-ult-fx）：压低身子往前一蹿、穿过目标那一刻挥刀。出手的手臂照搬前两段连招，腿换成弓步、上身前压；
     // 不用影步的 flicker（开头把人收成一道竖线：这里要看得见人从目标身上穿过去，留下的墨影也要有人形）。按武器的版本在 gripClips 末尾补（huntCutClips）
@@ -24730,6 +24771,11 @@
   function thrallBowRig() {
     return thrallMake(true);
   }
+  // 持灯英灵（万灯归魂，lamp-ult）：同一副骷髅，左臂的盾换成左手提着的一盏灯（六角灯笼，笼里一团灯火金的光），右手照旧持剑
+  function lampSpiritRig() {
+    return thrallMake(false, true);
+  }
+  W.lampSpiritPrep = () => !!lampSpiritRig(); // 解锁万灯归魂时先建好骨架（第一次放时不现建几何体）
   // AI 生成的剑和盾（ai3d-enemies，kit-aithrall 包，index.html 同步引入）：几何体都在包里才用，缺一件就照旧建脚本件。
   // 武器坐标（长轴 +y、刃宽 / 盾面横向 +x、厚度 / 盾面朝向 +z，原点在握把 / 盾心）换算到仆从骨架的绑定坐标：
   //   剑：手（hR），和脚本件一样握把沿 +z、刃面竖着（刃宽沿 +y）；盾：前臂外侧（faL），盾面朝 +x
@@ -24746,19 +24792,34 @@
     return athSt === 1;
   }
   W.athState = () => (athSt === 1 ? 'on' : athSt === 2 ? 'fallback' : 'unused');
-  function athGear(b, WX, WY, WZ) {
+  function athGear(b, WX, WY, WZ, noShield) {
     const lo = qualId === 'low' ? '_lo' : '';
     const sw = aiwSplit('ca/aithrall_sword' + lo, (x, y, z, o) => { o[0] = WX + z; o[1] = WY + x; o[2] = WZ + 0.02 + y; }, true);
     b.at('hR');
     for (const nm of ['metal', 'gold', 'leather']) if (sw[nm]) b.surf(SURF[nm], true).p(sw[nm], null, 0, 0, 0);
     if (sw.glow) b.x(sw.glow, 1, 0, 0, 0); // 刃上那道光随元素变色（W.minionElem），和脚本件血槽里的光一样
+    if (noShield) return;
     const sh = aiwSplit('ca/aithrall_shield' + lo, (x, y, z, o) => { o[0] = 0.375 + z; o[1] = 1.03 + y; o[2] = -x; }, true);
     b.at('faL');
     for (const nm of ['metal', 'gold', 'leather']) if (sh[nm]) b.surf(SURF[nm], true).p(sh[nm], null, 0, 0, 0);
     if (sh.glow) b.g(sh.glow, 1.3, 0, 0, 0); // 盾心：魂火誓印
   }
-  function thrallMake(bow) {
-    return rigOf(bow ? 'thrallBow' : 'thrall', () => cTry('thrall', (cs) => {
+  // 持灯英灵的灯：挂在左手（hL）下面，绑定姿势里竖着垂下；走路时左手的姿势把它摆正（见下面 lamp 的步态）
+  function lampSpiritLantern(b, IRON, IRON_D, BRONZE) {
+    const X = 0.31, Y = 0.86, Z = 0.02;
+    b.at('hL').surf(SURF.metal).p(gTorus(0.035, 0.008, 3, 8), IRON_D, X, Y - 0.01, Z, 0, 0, HALF_PI);
+    b.p(gCyl(0.006, 0.006, 0.06, 3), IRON_D, X, Y - 0.06, Z);
+    b.p(gCone(0.1, 0.07, 6), [IRON_D, IRON], X, Y - 0.12, Z);
+    b.p(gCyl(0.1, 0.1, 0.02, 6), IRON_D, X, Y - 0.16, Z);
+    for (let k = 0; k < 6; k++) {
+      const a = (k / 6) * TAU + Math.PI / 6;
+      b.p(gBox(0.014, 0.2, 0.014), IRON_D, X + Math.sin(a) * 0.088, Y - 0.27, Z + Math.cos(a) * 0.088);
+    }
+    b.p(gCyl(0.105, 0.09, 0.03, 6), [IRON_D, IRON], X, Y - 0.385, Z);
+    b.g(gCyl(0.078, 0.078, 0.19, 6), 1.5, X, Y - 0.27, Z); // 笼里的灯火（点缀色：职业青，见 minions.js makeEnt）
+  }
+  function thrallMake(bow, lamp) {
+    return rigOf(bow ? 'thrallBow' : lamp ? 'lampspirit' : 'thrall', () => cTry('thrall', (cs) => {
       const BONE = 0xece3cc, BONE_D = 0xa69c86, IRON = 0x7a828e, IRON_D = 0x3d434d, BRONZE = 0xbb8e4c, BRONZE_D = 0x6f5329;
       const LEATHER = 0x5c4432, LEATHER_D = 0x35271c, WOOD = 0x6e5038, CLOTH = 0x2c4a47, CLOTH_L = 0x3f655f, CLOTH_IN = 0x132220, HOLE = 0x0a0c0c;
       const b = rigBuilder('thrall', NB_SMALL, cs);
@@ -24843,7 +24904,17 @@
       b.surf(SURF.leather).p(gCyl(0.038, 0.04, 0.04, 8), LEATHER_D, -0.3, 1.075, -0.02);
 
       b.tag('gear'); // 剑和盾 / 弓和箭袋：换成 C 模型时留下
-      if (!bow && athOn()) {
+      if (lamp) {
+        if (athOn()) athGear(b, -0.31, 0.85, 0.03, true);
+        else {
+          const WX = -0.31, WY = 0.85, WZ = 0.03;
+          b.at('hR').surf(SURF.leather).p(gCyl(0.021, 0.023, 0.2, 6), LEATHER_D, WX, WY, WZ + 0.02, HALF_PI);
+          b.surf(SURF.metal).p(gRBox(0.04, 0.2, 0.045, 0.012), [IRON_D, IRON], WX, WY, WZ + 0.13);
+          b.p(gPlate('th/blade', [[-0.045, 0], [0.045, 0], [0.05, 0.16], [0.03, 0.2], [0.052, 0.26], [0.055, 0.5], [0.034, 0.55], [0.05, 0.6], [0.042, 0.7], [0, 0.8], [-0.05, 0.68], [-0.056, 0.42], [-0.033, 0.37], [-0.054, 0.32], [-0.05, 0.1]], 0.012, 0.01), [0x6a7078, 0xb4b9be], WX, WY, WZ + 0.15, HALF_PI, HALF_PI, 0);
+          b.x(gBox(0.038, 0.014, 0.44), 1, WX, WY, WZ + 0.44);
+        }
+        lampSpiritLantern(b, IRON, IRON_D, BRONZE);
+      } else if (!bow && athOn()) {
         athGear(b, -0.31, 0.85, 0.03);
       } else if (!bow) {
         // --- 豁口剑：握把沿 +z，刃面竖着；血槽里一道光（随元素变色，见 W.minionElem） ---
@@ -24939,6 +25010,17 @@
           p[J.uaR + 2] = -0.12 - 0.04 * run;
           p[J.faR] = -(0.7 - 0.2 * s) * run - 0.3 * id;
           p[J.hR] = 0.2;
+        } else if (lamp) {
+          // 持灯英灵：左手把灯提在身前偏外，灯身一直竖着（手腕抵掉上臂、小臂的前倾），跑起来轻轻晃
+          p[J.uaL] = -0.3 - 0.2 * run + 0.03 * br;
+          p[J.uaL + 2] = 0.22 + 0.04 * run;
+          p[J.faL] = -0.45 - 0.1 * run;
+          p[J.hL] = -(p[J.uaL] + p[J.faL]) + 0.12 * s * run;
+          p[J.uaR] = -0.15 - 0.45 * s * run + 0.03 * br2;
+          p[J.uaR + 2] = -0.14 - 0.05 * run;
+          p[J.faR] = -0.75 - 0.25 * run;
+          p[J.hR] = 0.45 - 0.15 * run;
+          p[J.hR + 1] = 0.2;
         } else {
           // 左臂：小臂横在身前举着盾
           p[J.uaL] = -0.5 - 0.15 * run + 0.03 * br;
@@ -25549,24 +25631,25 @@
   // 召唤物实体。kind：'thrall' | 'colossus'。elemHex（可选）：剑刃血槽 / 拳上符石这些点缀的颜色，
   // 默认魂火青；魂火（眼、胸腔、誓印）、脚环与血条永远是魂火青。之后可用 W.minionElem 改点缀色。
   W.makeMinion = function (kind, elemHex) {
-    const k = MINION_RIG[kind] ? kind : 'thrall';
-    const ent = newEnt(k, MINION_RIG[k](), WH, ALLY_HEX, k === 'colossus' ? 1.3 : 1.2);
+    const k = kind === 'lampspirit' ? kind : MINION_RIG[kind] ? kind : 'thrall';
+    const ent = newEnt(k, k === 'lampspirit' ? lampSpiritRig() : MINION_RIG[k](), WH, ALLY_HEX, k === 'colossus' ? 1.3 : 1.2);
     ent.ally = true;
     ent.fxPrev = -1;
     ent.fxClip = null;
     ent.uRim.value.setRGB(0.05, 0.24, 0.19);
     if (kind === 'wraith') spectral(ent);
+    else if (kind === 'lampspirit') spectral(ent, true);
     {
       const sm = new T.MeshBasicMaterial({ map: allyShadeTex(), color: lin(0x02100d), transparent: true, opacity: 0.7, depthWrite: false, toneMapped: false });
       ent.own.push(sm);
       const sq = new T.Mesh(gQuad(), sm);
       sq.position.y = 0.05;
-      sq.scale.set(MINION_RING_R[k] * 1.04, 1, MINION_RING_R[k] * 1.04);
+      sq.scale.set((MINION_RING_R[k] || 0.82) * 1.04, 1, (MINION_RING_R[k] || 0.82) * 1.04);
       sq.renderOrder = 1;
       ent.group.add(sq);
       ent.ringShade = sq;
     }
-    ent.ring = groundDisc(ent, allyRingTex(), ALLY_HEX, MINION_RING_R[k], 0.95);
+    ent.ring = groundDisc(ent, allyRingTex(), ALLY_HEX, MINION_RING_R[k] || 0.82, 0.95);
     W.minionElem(ent, elemHex);
     return ent;
   };
@@ -25575,23 +25658,38 @@
   // 万魂降临的英灵：仆从的骨架换一身半透明的魂火躯壳——骨色压成淡青、自己发着幽光，轮廓光很亮，
   // 大一圈；剑刃血槽这些点缀是余烬橙（烬铸）；走动时身上不断飘出魂火屑（见 updateSpectral）
   const spectralEnts = [];
-  function spectral(ent) {
+  // lamp（持灯英灵，lamp-ult）：一样的半透明躯壳，换成掌灯人衣着的灰烬灰 + 暗梅红（中间调，不用金色）；
+  // 和万魂降临的魂火青分开靠的是暗色躯壳和提灯的剪影，不靠色相。只有轮廓光和魂火屑是职业青，魂火屑也少一些
+  function spectral(ent, lamp) {
     const bm = ent.bodyMat;
     bm.transparent = true;
-    bm.opacity = 0.62;
-    bm.color.copy(lin(0x9ff5e6));
-    bm.emissive.copy(lin(0x1f8f7a));
+    bm.opacity = lamp ? 0.84 : 0.62;
+    bm.color.copy(lin(lamp ? 0x8e7682 : 0x9ff5e6));
+    bm.emissive.copy(lin(lamp ? 0x301622 : 0x1f8f7a));
     bm.emissiveIntensity = 0.9;
     bm.userData.e0 = bm.emissive.clone();
     bm.userData.ei0 = 0.9;
     bm.needsUpdate = true;
-    ent.uRim.value.setRGB(0.35, 1.25, 1.0);
-    ent.k = 1.2;
-    ent.body.scale.setScalar(1.2);
+    if (lamp) ent.uRim.value.setRGB(0.3, 0.95, 0.8);
+    else ent.uRim.value.setRGB(0.35, 1.25, 1.0);
+    ent.k = lamp ? 1.15 : 1.2;
+    ent.body.scale.setScalar(ent.k);
     ent.spectral = true;
     ent.specAcc = 0;
+    ent.specLamp = !!lamp;
+    ent.specRate = lamp ? (qualId === 'low' ? 8 : 16) : 26;
     spectralEnts.push(ent);
   }
+  // 余灯英灵（万灯强化）：躯壳暗下去、更透，魂火屑更稀
+  W.lampSpiritDim = function (ent, on) {
+    if (!ent || ent.removed || !ent.spectral) return;
+    const bm = ent.bodyMat;
+    bm.opacity = on ? 0.62 : 0.84;
+    bm.userData.ei0 = on ? 0.5 : 0.9;
+    if (!(ent.flashT > 0)) bm.emissiveIntensity = bm.userData.ei0;
+    if (on) ent.uRim.value.setRGB(0.18, 0.55, 0.48);
+    ent.specRate = on ? (qualId === 'low' ? 3 : 6) : qualId === 'low' ? 8 : 16;
+  };
   function updateSpectral(dt) {
     for (let i = spectralEnts.length - 1; i >= 0; i--) {
       const e = spectralEnts[i];
@@ -25600,11 +25698,11 @@
         continue;
       }
       if (!e.group.visible) continue;
-      e.specAcc += dt * 26;
+      e.specAcc += dt * (e.specRate || 26);
       const g = e.group.position;
       while (e.specAcc > 1) {
         e.specAcc -= 1;
-        const warm = vrnd() < 0.22;
+        const warm = !e.specLamp && vrnd() < 0.22;
         const a = rand(0, TAU), d = rand(0.1, 0.45);
         spawnP(g.x + Math.sin(a) * d, rand(0.2, 2.4), g.z + Math.cos(a) * d, rand(-0.3, 0.3), rand(0.6, 1.8), rand(-0.3, 0.3), rand(0.4, 0.8), rand(0.1, 0.2),
           warm ? 1 : ALLY_RGB.r + 0.2, warm ? 0.62 : ALLY_RGB.g, warm ? 0.3 : ALLY_RGB.b, -0.5, 1.4);
@@ -38507,9 +38605,98 @@
       }
     }
   }
+  // ---------- 万灯归魂（lamp-ult）：灯圈、灯与灯之间的玩家色断续边线、英灵冲锋的两道细边 ----------
+  // 全部按 game.js 的 G.lampUlt（模拟状态，只读）每帧画进形状批（不新增 draw）；低画质灯减半、边线换成暗点
+  // 只用职业青（用户 2026-12-11：不要金色）：灯火 = 亮一点的青，边线 = 职业青
+  const LAMPULT_FLAME = 0x7af0d8, LAMPULT_EDGE = 0x4fe3c8;
+  function lampUltLamp(x, z, k, t, ph) {
+    _kvp.set(x, 0.26, z);
+    _kve.set(0, ph, 0, 'YXZ');
+    _kvq.setFromEuler(_kve);
+    _kvs.set(0.17, 0.34, 0.17);
+    _pm.compose(_kvp, _kvq, _kvs);
+    vsNow(VSH.chip, 0.1 * k + 0.03, 0.08 * k + 0.03, 0.05 * k + 0.03, 0, 0.45, 0);
+    const f = 1 + 0.14 * Math.sin(t * 11 + ph * 5) + 0.07 * Math.sin(t * 27 + ph);
+    const w = 0.2 * f, h = 0.42 * f;
+    mFlame(x, 0.55 + h * 0.3, z, w, h);
+    d2bLin(LAMPULT_FLAME, k);
+    vsNow(VSH.tongue, _dc.r, _dc.g, _dc.b, 0.8 * k, 0.15, 0.3);
+  }
+  function lampUltDraw(L, t, lo) {
+    const U = G.ULT.lamp, n = L.lamps.length, end = G.clamp((L.dur - L.t) / 0.45, 0, 1);
+    for (let k = 0; k < n; k++) {
+      if (lo && k & 1) continue;
+      const A = L.lamps[k], k1 = G.clamp((L.t - 0.03 * k) / 0.15, 0, 1) * end;
+      if (k1 <= 0) continue;
+      lampUltLamp(A.x, A.z, k1, t, k * 1.9);
+    }
+    // 灯与灯之间：玩家色的断续边线（每段两小截）；低画质每段一个暗点
+    const ek = G.clamp(L.t / 0.4, 0, 1) * end;
+    if (ek > 0) {
+      d2bLin(LAMPULT_EDGE, ek * (lo ? 0.45 : 0.55));
+      for (let k = 0; k < n; k++) {
+        const A = L.lamps[k], B = L.lamps[(k + 1) % n], dx = B.x - A.x, dz = B.z - A.z, len = Math.hypot(dx, dz), rot = Math.atan2(dx, dz);
+        if (len < 0.5) continue;
+        if (lo) {
+          _kvp.set(A.x + dx * 0.5, 0.05, A.z + dz * 0.5);
+          _kvq.identity();
+          _kvs.set(0.08, 0.03, 0.08);
+          _pm.compose(_kvp, _kvq, _kvs);
+          vsNow(VSH.chip, _dc.r, _dc.g, _dc.b, 0, 0.3, 0);
+        } else
+          for (let j = 0; j < 2; j++) {
+            const f0 = 0.14 + j * 0.42;
+            mFlat(A.x + dx * f0, 0.07, A.z + dz * f0, rot, 0.05, len * 0.3);
+            vsNow(VSH.bar, _dc.r, _dc.g, _dc.b, 0.05, 0.25, 0);
+          }
+      }
+    }
+    // 冲锋：冲过的那一段画两道细细的青边（不铺面，不像敌人的预警），冲完 0.3 秒淡掉
+    const half = U.charge.width / 2;
+    for (let i = 0; i < L.charges.length; i++) {
+      const c = L.charges[i];
+      if (c.st < 2 || !(c.d > 0.2)) continue;
+      const age = c.st === 3 ? L.t - (c.endT || 0) : 0;
+      if (age > 0.3) continue;
+      const k = 1 - age / 0.3, px = c.dz * half, pz = -c.dx * half;
+      d2bLin(LAMPULT_FLAME, 0.75 * k);
+      for (const sd of lo ? [0] : [1, -1]) {
+        mFlat(c.x0 + px * sd * 0.8, 0.08, c.z0 + pz * sd * 0.8, c.ang, 0.045, c.d);
+        vsNow(VSH.bar, _dc.r, _dc.g, _dc.b, 0.12 * k, 0.25, 0);
+      }
+    }
+  }
+  W.lampUltStart = function (L) {
+    if (!PF.vShape) return;
+    W.thinRing(L.x, L.z, G.ULT.lamp.r, LAMPULT_EDGE, 0x1a5a50, 0.45, 28);
+    b1Tongues(L.x, L.z, 0.7, qualId === 'low' ? 2 : 4, 0.4, 0.35, 0.5, 0x8af2dc, 0x1f7a6a);
+  };
+  W.lampSpiritRise = function (x, z) {
+    if (!PF.vShape) return;
+    b1Tongues(x, z, 0.5, qualId === 'low' ? 2 : 4, 0.45, 0.4, 0.5, 0x7af0d8, 0x1f6a5c);
+    W.thinRing(x, z, 1.0, LAMPULT_EDGE, 0x1a6a5a, 0.4);
+  };
+  W.lampCharge = function (x0, z0) {
+    if (!PF.vShape) return;
+    b1Chips(x0, 0.2, z0, qualId === 'low' ? 1 : 3, 0.2, 1.5, 3, 0x6a5a48, 0x2a2018, 0.04, 0.08);
+  };
+  W.lampChargeLand = function (x, z, ang, n) {
+    if (!PF.vShape) return;
+    W.thinRing(x, z, 1.2, LAMPULT_FLAME, 0x1a5a50, 0.3);
+    if (n) b1Chips(x, 0.3, z, qualId === 'low' ? 2 : 4, 0.3, 1.5, 3.5, 0x6a5a48, 0x2a2018, 0.04, 0.09);
+  };
+  W.lampUltEnd = function () {};
+  // 持灯英灵到点消散：青色的魂火屑往上飘
+  W.lampSpiritFade = function (x, z, h) {
+    for (let i = 0, n = qualId === 'low' ? 6 : 14; i < n; i++) {
+      const a = rand(0, TAU), d = rand(0.1, 0.5);
+      spawnP(x + Math.sin(a) * d, rand(0.3, h || 2.2), z + Math.cos(a) * d, Math.sin(a) * 0.5, rand(1.8, 3.6), Math.cos(a) * 0.5, rand(0.5, 0.9), rand(0.12, 0.2), 0.31, 0.89, 0.78, -1, 1);
+    }
+  };
   W.d2bDraw = function (dt) {
     if (!PF.vShape || !G.lampState) return;
     const t = G.state ? G.state.time : 0, lo = qualId === 'low';
+    if (G.lampUlt && G.lampUlt.on) lampUltDraw(G.lampUlt, t, lo);
     const L = G.lampState(), lamps = L.lamps, sea = L.sea, lend = !!L.lend;
     if (lamps.length || sea) {
       // 边线的总段数有上限：先给灯海，剩下的分给小灯

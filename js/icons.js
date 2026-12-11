@@ -2517,6 +2517,19 @@
       solid(g, (p) => p.M(4, -27).L(-11, 2).L(-1, 2).L(-6, 27).L(12, -5).L(2, -5).L(9, -27).Z(), '#6ab8ff', { hi: 0.5, lo: 0.35, bevel: 1.4, lw: UI_LW });
       glow(g, (p) => p.M(5, -20).L(-5, 0).M(1, 6).L(-2, 18), '#bfe4ff', { stroke: 2.2, blur: 4, core: '#ffffff' });
     },
+    // 万灯归魂：一盏六角提灯，笼里一团灯火，四周一圈小灯点
+    lampult(g) {
+      for (let k = 0; k < 8; k++) {
+        const a = (k / 8) * Math.PI * 2 + 0.39;
+        glow(g, (p) => p.E(Math.sin(a) * 24, Math.cos(a) * 24, 2.6), '#4fe3c8', { blur: 4, core: '#c8fff2' });
+      }
+      tube(g, (p) => p.M(-5, -21).C(-5, -28, 5, -28, 5, -21), '#5a4a3a', 3);
+      solid(g, (p) => p.M(-11, -15).L(0, -22).L(11, -15).Z(), '#5a4a3a', { hi: 0.35, lo: 0.45, bevel: 1.2, lw: UI_LW });
+      solid(g, (p) => p.M(-10, -14).L(10, -14).L(10, 11).L(-10, 11).Z(), '#ffc860', { hi: 0.5, lo: 0.3, bevel: 1.4, lw: UI_LW });
+      for (const x of [-10, 0, 10]) tube(g, (p) => p.M(x, -14).L(x, 11), '#4a3c30', 2.4);
+      glow(g, (p) => p.M(0, -8).C(5, -3, 5, 3, 0, 6).C(-5, 3, -5, -3, 0, -8).Z(), '#fff0c0', { blur: 5, core: '#ffffff' });
+      solid(g, (p) => p.M(-12, 11).L(12, 11).L(10, 16).L(-10, 16).Z(), '#6a5640', { hi: 0.35, lo: 0.45, bevel: 1.2, lw: UI_LW });
+    },
   };
   const UI_DRAW = {
     // 翻滚：一道从左下跃起、落到右下的彗尾弧，尾后三道速度线
