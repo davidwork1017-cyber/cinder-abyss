@@ -5025,7 +5025,7 @@
     ],
     ['zone', G.T('区域', 'help'), () =>
       G.T('<div class="sec-title">区域与轮回</div>') +
-      G.T('<p>每个区域尽头有一名首领，击败后出现通往地图的传送门。</p>') +
+      touchText(G.T('<p>每个区域尽头有一名首领，击败后出现传送门，在门前按 <kbd>F</kbd> 打开地图。</p>')) +
       G.TF('<p>击败最后一个区域（{zone}）的首领开启<b>轮回层级</b>：每高一层，怪物等级 +{n}，物品等级随之提高。</p>', { zone: G.ZONES[G.ZONES.length - 1].name, n: G.TIER_LEVELS }) +
       G.TF('<p><b>渊印</b>：轮回 1 起，进区前选一枚印给这一区加词缀。词缀越多越凶（<b class="c-red">橙红</b>签强化怪物，<b style="color:#c49cff">紫色</b>签削弱你），物品数量、稀有度和经验加得越多。总权重 {w} 以上为<b>烈印</b>：击败区域首领时 {p}% 几率多掉一件这个首领的渊契（最晚第 {k} 次必掉，没拾到的先掉），择印卡上写着能掉哪几件。轮回 {t} 起，印还决定<b>烛芯</b>几率：{rates}。</p>', {
         w: G.SEAL.lieW, p: Math.round(G.RELIC_DROP.seal.chance * 100), k: G.RELIC_DROP.seal.pity + 1, t: G.FRAG_DROP.minTier, rates: fragRates(),
@@ -6556,8 +6556,8 @@
       how = q.l2 || G.TF('首领 {lv} 级', { lv: Z.level + G.QUEST_BOSS_LV });
     } else if (q.kind === 'in') {
       goal = G.TF('去{zone}', { zone: Z.name });
-      // 本区首领倒下、传送门还在：指传送门；传送门没了（重进过区域）：按 M 开地图
-      how = st.portal && !st.pin ? G.T('走进传送门，在地图上选它') : q.l2 || G.T('按 M 打开地图选它');
+      // 本区首领倒下、传送门还在：指传送门（按 F 打开地图，portal-interact）；传送门没了（重进过区域）：按 M 开地图
+      how = st.portal && !st.pin ? G.T('走近传送门按 F，在地图上选它') : q.l2 || G.T('按 M 打开地图选它');
     }
     const det = [];
     if (Z) det.push(G.TF('怪物 {lv} 级 · 首领 {blv} 级（你 {plv} 级）', { lv: Z.level, blv: Z.level + G.QUEST_BOSS_LV, plv: S.level }));
@@ -7997,7 +7997,7 @@
   function menuHelp() {
     return (
       '<div class="m-keys">' + helpRows().map((k) => helpKey(k[0], k[1])).join('') + '</div>' +
-      '<p class="m-note">' + (G.openMap ? G.T('每片地图打倒出口的守关者，走进传送门；第三片里是首领。') : G.T('沿着路一直走，打倒尽头的首领。')) + G.T('战斗、宝石、天赋和通货的说明在游戏里按 <kbd>H</kbd> 查看。') + '</p>'
+      '<p class="m-note">' + (G.openMap ? touchText(G.T('每片地图打倒出口的守关者，在传送门前按 F；第三片里是首领。')) : G.T('沿着路一直走，打倒尽头的首领。')) + G.T('战斗、宝石、天赋和通货的说明在游戏里按 <kbd>H</kbd> 查看。') + '</p>'
     );
   }
   // 素材致谢：和 assets/README.md 的清单一致（全部 CC0）
@@ -9552,6 +9552,28 @@
     });
   }
 
+  // 传送门（portal-interact）：走近不再自己传送，F 才走进去。首领的门打开地图，出口的门（portal.to）进下一片，写出那一片的名字。
+  // range = G.PORTAL_R（F 够得着的距离），走进 2.0 m 亮起
+  addPrompt({
+    id: 'portal',
+    range: G.PORTAL_R || 2.4,
+    hyst: 0.4,
+    label: (pt) => {
+      const to = pt.to, A = to && G.ZONES[to.zone] ? G.areasOf(G.ZONES[to.zone])[to.area] : null;
+      return to ? (A && A.name ? G.TF('前往{name}', { name: A.name }) : G.T('前往下一片')) : G.T('打开地图');
+    },
+    target: (ft) => (ft.kind === 'portal' ? ft.ref : null),
+    at: (pt) => ({ x: pt.x, y: 2.4, z: pt.z }),
+  });
+
+  // 宝箱：F 打开（3.5 m 内、没开过，和 F 的距离一样）。只在 F 真会打开这一个时亮（G.fTarget 指着它：近处的掉落、更近的传送门先占 F 时不亮）
+  addPrompt({
+    id: 'chest',
+    label: G.T('打开', 'chest'),
+    target: (ft) => (ft.kind === 'chest' ? ft.ref : null),
+    at: (c) => ({ x: c.x, y: 1.3, z: c.z }),
+  });
+
   // 安静的游魂（story-pack）：F 是听它说话
   addPrompt({
     id: 'soul',
@@ -10581,7 +10603,7 @@
     },
     {
       id: 'portal', calm: true, max: 40,
-      html: G.T('首领倒下了。捡完战利品走进<b>传送门</b>，在地图上选下一个区域'),
+      html: G.T('首领倒下了。捡完战利品，在<b>传送门</b>前按 <kbd>F</kbd>，在地图上选下一个区域'),
       when: () => !!G.state.portal,
       done: (b) => (ui.isOpen && ui.tab === 'map') || G.state.zone !== b.zone,
     },
