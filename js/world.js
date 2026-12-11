@@ -32359,18 +32359,20 @@
     if (ent.dual && ent.sock.weaponL) barrel('weaponL');
     // 身上缠的电：几道从脚边窜到头顶的折线，贴着身形外缘，每秒换 9 次位置（游戏镜头下也看得见；细的几道在像素画面里会糊掉）。
     // 左右各一道常亮，另外的时有时无，不挡脸
-    if (PF.vShape) for (let k = 0; k < (lo ? 3 : 4); k++) {
+    // 特写里只留常亮的两道，贴身一点、颜色不往白走（特写镜头在侧面，按游戏镜头摆的折线会成一圈立在身外的白笼子）
+    const cx0 = camera.position.x - x, cz0 = camera.position.z - z, cl = Math.hypot(cx0, cz0) || 1, rk = thin < 1 ? 0.6 : 1, wk = thin < 1 ? 0.7 : 1;
+    if (PF.vShape) for (let k = 0; k < (thin < 1 ? 2 : lo ? 3 : 4); k++) {
       const fr = Math.floor(wtime * 9 + k * 0.37) + k * 31, h1 = hash2(fr, 3), h2 = hash2(fr, 8);
       if (k > 1 && h1 < 0.35) continue;
-      const cs = k % 2 ? 1 : -1, cl = Math.hypot(camB.x, camB.z) || 1, sx = (camB.z / cl) * cs, sz = (-camB.x / cl) * cs; // 屏幕左右：垂直于镜头的水平方向
+      const cs = k % 2 ? 1 : -1, sx = (cz0 / cl) * cs, sz = (-cx0 / cl) * cs; // 屏幕左右：垂直于（当前）镜头的水平方向
       // 一节往外、一节往里地折（在屏幕平面里折才看得出是闪电；顺着镜头方向折看着就是一根直棍），越往两头越细
       const n = 5, y0 = k > 1 ? 0.85 + h2 * 0.3 : 0.2 + h1 * 0.25, y1 = k > 1 ? 1.75 + h1 * 0.2 : 1.3 + h2 * 0.35, w = thin < 1 ? 0.035 : 0.075, fl = h2 < 0.5 ? 0 : 1;
       let px = 0, py = 0, pz = 0;
       for (let i = 0; i <= n; i++) {
-        const q = i / n, r = 0.27 + ((i + fl) % 2 ? 0.2 : 0) + (hash2(fr + i * 7, 21) - 0.5) * 0.14, y = y0 + (y1 - y0) * (q + (hash2(fr + i * 3, 33) - 0.5) * 0.12), bx = x + sx * r, bz = z + sz * r;
+        const q = i / n, r = (0.27 + ((i + fl) % 2 ? 0.2 : 0) + (hash2(fr + i * 7, 21) - 0.5) * 0.14) * rk, y = y0 + (y1 - y0) * (q + (hash2(fr + i * 3, 33) - 0.5) * 0.12), bx = x + sx * r, bz = z + sz * r;
         if (i > 0) {
           ovBar(px, py, pz, bx, y, bz, w * (i === 1 || i === n ? 0.65 : 1));
-          vsNow(VSH.bar, 0.44 * kl, 0.84 * kl, 1.24 * kl, 0.85, 0, 0);
+          vsNow(VSH.bar, 0.44 * kl * wk, 0.84 * kl * wk, 1.24 * kl, 0.85 * wk, 0, 0);
         }
         px = bx; py = y; pz = bz;
       }
