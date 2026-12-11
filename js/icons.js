@@ -2871,6 +2871,7 @@
     fragIcons: () => Object.keys(FRAG_DRAW).map((id) => 'fr-' + id), // 测试用
     ui: (id, extra) => html('ui-' + id, extra), // 触屏按钮图标：用到时才画，不进 keys()（不加重图标预热）
     uiIcons: () => Object.keys(UI_DRAW), // 测试用
+    stIcons: () => Object.keys(ST_DRAW), // 状态图标（buff 条），像素图集要逐个收进去
     basicBlank: (extra) => html('basicnone', extra), // 武器普攻卡没拿远程武器时的空白图标
     wsk: (type, extra) => html('wsk-' + type, extra), // 按武器类型的武器技图标（技能数据还没有时的退路）
     weaponType, // 武器基底下标 → 'blade' | 'staff' | 'wand' | 'daggers' | 'hammer' | 'bow' | 'katana' | 'banner'

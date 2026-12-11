@@ -81,7 +81,7 @@ export function load() {
   run('js/data.js');
   run('js/icons.js', HOOK);
   const G = win.G, I = G.icons;
-  const keys = [...new Set([...I.keys(), ...I.rqIcons().map((k) => 'it-rq-' + k), ...I.fragIcons(), ...I.uiIcons().map((k) => 'ui-' + k), 'basicnone'])];
+  const keys = [...new Set([...I.keys(), ...I.rqIcons().map((k) => 'it-rq-' + k), ...I.fragIcons(), ...I.uiIcons().map((k) => 'ui-' + k), ...I.stIcons().map((k) => 'st-' + k), 'basicnone'])];
   const parts = (key) => rec[I.url(key)] || null;
   return { G, keys, parts, P: G.__icon, draw: (fn) => { const g = new Rec2D(); fn(g); return g.parts; } };
 }

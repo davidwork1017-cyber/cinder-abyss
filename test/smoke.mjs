@@ -8169,7 +8169,7 @@ async function mainBody() {
       return out;
     });
     const cov = await ev(() => {
-      const at = G.icons.px.at, all = G.icons.keys().concat(G.icons.fragIcons(), G.icons.uiIcons().map((k) => 'ui-' + k), G.icons.rqIcons().map((k) => 'it-rq-' + k), 'basicnone');
+      const at = G.icons.px.at, all = G.icons.keys().concat(G.icons.fragIcons(), G.icons.uiIcons().map((k) => 'ui-' + k), G.icons.stIcons().map((k) => 'st-' + k), G.icons.rqIcons().map((k) => 'it-rq-' + k), 'basicnone');
       return { n: new Set(all).size, miss: [...new Set(all)].filter((k) => !at[k]), pick: [48, 40, 36, 30, 26, 20, 16].map((D) => G.icons.px.pick(D, 2).join('×')).join(' ') };
     });
     assert(!cov.miss.length, '图集里没有这些图标（重跑 node tools/ui-px/icons.mjs）：' + cov.miss.join('、'));
