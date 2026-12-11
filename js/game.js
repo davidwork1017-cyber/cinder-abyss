@@ -12973,7 +12973,18 @@
   // 按 V：在准星处撕开天裂，fall 秒后一颗大星砸下（radius 米内每个敌人都吃满一份），落点再烧 burnN 跳；砸下时把你加成最高的元素异常值直接灌满。
   // 抬手只定住 lock 秒（P.ult），之后照常走动、施法，星照样落：星落、余烧、天裂强化的小星都按模拟时间在 starTick 里走，没有随机数。
   // 自己的伤害 / 击杀不攒烬魄（SU.mute）：落点烧到 4.5 秒，比放完后的冷静期长
-  const SU = { falls: [], boost: 0, gap: 0, mute: false, el: 'fire', sn: 0, sp: [], casts: 0, smallHits: 0 };
+  const SU = { falls: [], boost: 0, gap: 0, mute: false, el: 'fire', sn: 0, sp: [], casts: 0, smallHits: 0, flare: { k: 1 }, fire0: null };
+  // 星晶（star-hero 的 G.state.starFire，只读给画面用）：从按下到星砸下，星晶亮到最亮（k 1 = 光 ×1.6），砸下 / 中断时还给原来的值
+  function starFlare(on) {
+    if (on) {
+      if (state.starFire !== SU.flare) SU.fire0 = state.starFire;
+      state.starFire = SU.flare;
+    } else if (state.starFire === SU.flare) {
+      if (SU.fire0) state.starFire = SU.fire0;
+      else delete state.starFire;
+      SU.fire0 = null;
+    }
+  }
   // 元素：火 / 冰 / 雷里伤害提高最高的那种；并列时取普攻自己的元素（长杖的灵弹是火），都没有时火
   function starElem() {
     const bid = G.weaponBasic(), sk = bid && G.SKILLS[bid];
@@ -13030,6 +13041,7 @@
     P.ult = u;
     SU.falls.push(u);
     SU.el = el;
+    starFlare(true);
     P.face = P.drawFace = ang;
     P.moving = false;
     P.iframe = Math.max(P.iframe, U.lock + 0.2);
@@ -13063,6 +13075,7 @@
   function starImpact(f, U) {
     const W = G.world;
     f.hit = true;
+    if (!SU.falls.some((o) => o !== f && !o.hit)) starFlare(false);
     f.next = f.ft + U.burnT;
     const fin = f.fin;
     if (fin) fin.execLock = false;
@@ -13185,6 +13198,7 @@
     SU.sn = 0;
     SU.boost = SU.gap = 0;
     SU.mute = false;
+    starFlare(false);
     if (G.world.starUltClear) G.world.starUltClear();
   }
   // 测试 / 实验用：此刻在落 / 在烧的大星、天裂强化还剩几秒、半空的小星

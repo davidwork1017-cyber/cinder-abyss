@@ -31872,7 +31872,7 @@ async function ultSteps() {
     };
   };
 
-  await step('天裂坠星·解锁和伤害：8 级没有、9 级有、50 级加天裂强化；按 V：烬魄清零、只定住 0.35 秒，0.55 秒后大星砸在准星处（最远 14 米）：5 米内每个敌人吃 G.ultTotal 的 0.8 倍、余烧 4 跳各 0.05 倍（合计 0.9–1.1）；5 米外的、隔墙的不挨；长杖按 1.8 倍算；自己打出的伤害不攒烬魄，放完 3 秒冷静期过后照常攒', async () => {
+  await step('天裂坠星·解锁和伤害：8 级没有、9 级有、50 级加天裂强化；按 V：烬魄清零、星晶亮到最亮（砸下后还原）、只定住 0.35 秒，0.55 秒后大星砸在准星处（最远 14 米）：5 米内每个敌人吃 G.ultTotal 的 0.8 倍、余烧 4 跳各 0.05 倍（合计 0.9–1.1）；5 米外的、隔墙的不挨；长杖按 1.8 倍算；自己打出的伤害不攒烬魄，放完 3 秒冷静期过后照常攒', async () => {
     const ids = {};
     for (const L of [8, 9, 50]) {
       await loadRaw(L, null, 'star');
@@ -31900,7 +31900,7 @@ async function ultSteps() {
         const hp0 = [a, b, out, hid].map((e) => e.hp);
         const tot = G.ultTotal();
         const on = SU1.press(0, 7);
-        const v0 = G.save.ult, st0 = G.starUltState();
+        const v0 = G.save.ult, st0 = G.starUltState(), fl0 = G.state.starFire ? G.state.starFire.k : 0;
         let k = 0, lockF = -1, hitF = -1;
         const ah = a.hp;
         while (k < 600) {
@@ -31912,7 +31912,7 @@ async function ultSteps() {
         }
         const d = [a, b, out, hid].map((e, i) => (hp0[i] - e.hp) / tot / q);
         hit1 /= q;
-        const vEnd = G.save.ult, lock = G.ultState().lock;
+        const vEnd = G.save.ult, lock = G.ultState().lock, fl1 = 'starFire' in G.state;
         unwall();
         unwall = null;
         // 最远 14 米
@@ -31924,7 +31924,7 @@ async function ultSteps() {
         // 冷静期过后照常攒
         const e2 = SU1.mob('brute', 0, 4);
         for (let i = 0; i < 6; i++) U.hit(e2);
-        return { len, q: +q.toFixed(3), on, v0, st0: st0.falls.length, lockF, hitF, hit1: +hit1.toFixed(3), d: d.map((v) => +v.toFixed(3)), vEnd, lock: +lock.toFixed(2), far: +far.toFixed(2), v1: G.save.ult, kStaff: +(tStaff / dStaff / (tBow / dBow)).toFixed(3) };
+        return { len, q: +q.toFixed(3), fl0, fl1, on, v0, st0: st0.falls.length, lockF, hitF, hit1: +hit1.toFixed(3), d: d.map((v) => +v.toFixed(3)), vEnd, lock: +lock.toFixed(2), far: +far.toFixed(2), v1: G.save.ult, kStaff: +(tStaff / dStaff / (tBow / dBow)).toFixed(3) };
       } finally {
         if (unwall) unwall();
         G.fillMeter = fm;
@@ -31934,6 +31934,7 @@ async function ultSteps() {
     });
     assert(r.len >= 15, '场地里要有 15 米以上的空地：' + JSON.stringify(r));
     assert(r.on && r.v0 === 0 && r.st0 === 1, '按 V：放出、烬魄清零：' + JSON.stringify(r));
+    assert(r.fl0 === 1 && !r.fl1, '星晶：落下之前最亮（G.state.starFire.k = 1），砸下后还原：' + JSON.stringify(r));
     assert(r.lockF >= 19 && r.lockF <= 23 && r.hitF >= 31 && r.hitF <= 35, '定住约 0.35 秒、约 0.55 秒砸下：' + JSON.stringify(r));
     assert(Math.abs(r.hit1 / r.d[0] - 0.8) < 0.02 && r.d[0] > 0.9 && r.d[0] < 1.1 && r.d[1] > 0.9 && r.d[1] < 1.1 && r.d[2] === 0 && r.d[3] === 0, '5 米内吃满一份（砸下 0.8 + 余烧 0.2），5 米外、隔墙不挨：' + JSON.stringify(r));
     assert(Math.abs(r.kStaff - 1.8) < 0.01, '长杖按 1.8 倍算：' + JSON.stringify(r));
