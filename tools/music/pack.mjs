@@ -7,7 +7,7 @@
 //   值写 "keep"：这一首不重做，assets/music 里现有的文件一个字节都不动，manifest / provenance 里它那一条照抄旧的
 //     （Ogg 每次编码的流序列号是随机的，重新打包会让没改的曲子也变字节，所以只换几首时其余的都写 keep）
 //   CC0 的曲子（build.mjs 用规格 JSON 做的，json 里 src.kind = "cc0"）在 provenance 里记 kind: "cc0"、标题、作者、页面、许可证、
-//     下载文件的 sha256、页面快照（审核仓库 licences/cc0-music/）和处理参数；AI 的记 kind: "ai"
+//     下载文件的 sha256、页面快照（审核仓库 licences/cc0-music/）和处理参数；没有 kind 的条目都是 AI 生成的
 // 游戏里的电平：文件都是 −17 LUFS，GAIN_DB 把它们放到生成音乐引擎输出的电平（探索 −23 LUFS，见 tools/score/README.md），
 //   于是同一个 OUT.music、同一条总线下，录制音乐和生成音乐一样响（探索比密集战斗音效低 12 LU 以上）。
 import fs from 'node:fs';
@@ -30,7 +30,7 @@ function keep(name) {
   const tr = OLD_MAN && OLD_MAN.tracks[name], pv = OLD_PROV && OLD_PROV.tracks.find((x) => x.track === name);
   if (!tr || !pv) throw new Error('keep ' + name + '：旧的 manifest / provenance 里没有这一首');
   for (const f in pv.files) if (sha(path.join(outDir, f)) !== pv.files[f]) throw new Error('keep ' + name + '：' + f + ' 和旧的 provenance 记的 sha256 不一样');
-  prov.push(pv.kind ? pv : { track: pv.track, kind: 'ai', ...pv });
+  prov.push(pv); // 照抄，一个字段都不加
   man.tracks[name] = tr;
 }
 function add(name, id, kind) {
@@ -62,7 +62,7 @@ function add(name, id, kind) {
   } else {
   const t = srcDir ? JSON.parse(fs.readFileSync(path.join(srcDir, m.slot, m.take + '.json'), 'utf8')) : {};
   prov.push({
-    track: name, kind: 'ai', files,
+    track: name, files,
     source: { take: m.slot + '/' + m.take, sha256: t.file_sha256 || m.src.sha256, review_repo_rev: (P.revs && P.revs[id]) || srcRev || null },
     generation: { model: t.model, checkpoint: t.checkpoint, checkpoint_source: t.checkpoint_source, checkpoint_sha256: t.checkpoint_sha256, workflow: t.workflow, prompt: t.prompt, lyrics: t.lyrics, seed: t.seed, steps: t.steps, cfg: t.cfg, sampler: t.sampler, scheduler: t.scheduler, model_sampling: t.model_sampling, text_encoder_settings: t.text_encoder_settings, duration_requested_s: t.duration_requested_s, bpm: t.bpm, key: t.key, meter: t.meter, date: t.date, gain_db_before_save: t.processing && t.processing.gain_db_before_save },
     processing: done,
@@ -94,7 +94,7 @@ const tot = { ogg: 0, m4a: 0 };
 for (const p of prov) for (const f in p.files) tot[f.endsWith('.ogg') ? 'ogg' : 'm4a'] += fs.statSync(path.join(outDir, f)).size;
 const totMB = { ogg: +(tot.ogg / 1e6).toFixed(2), m4a: +(tot.m4a / 1e6).toFixed(2) };
 const nCc0 = prov.filter((p) => p.kind === 'cc0').length;
-fs.writeFileSync(path.join(outDir, 'provenance.json'), JSON.stringify({ kind: nCc0 ? 'ai-music+cc0' : 'ai-music', components: LIC, licence_audit: '组件许可证都不限制生成的音频、不禁止商用；游戏只分发生成的音频，不分发模型。致谢页注明用了 AI 生成的音乐。' + (nCc0 ? 'kind 为 cc0 的几首是 OpenGameArt 上作者本人以 CC0 1.0 公开的曲子（页面写明 CC0，快照和 sha256 在审核仓库 licences/cc0-music/），许可证文本见 LICENSE-cc0-music.txt；致谢页列出作者。' : ''), total_mb: totMB, tracks: prov }, null, 1) + '\n');
+fs.writeFileSync(path.join(outDir, 'provenance.json'), JSON.stringify({ kind: nCc0 ? 'ai-music+cc0' : 'ai-music', components: LIC, licence_audit: '组件许可证都不限制生成的音频、不禁止商用；游戏只分发生成的音频，不分发模型。致谢页注明用了 AI 生成的音乐。' + (nCc0 ? 'tracks 里没有 kind 的是 AI 生成的；kind 为 cc0 的几首是 OpenGameArt 上作者本人以 CC0 1.0 公开的曲子（页面写明 CC0，快照和 sha256 在审核仓库 licences/cc0-music/），许可证文本见 LICENSE-cc0-music.txt；致谢页列出作者。' : ''), total_mb: totMB, tracks: prov }, null, 1) + '\n');
 const md = ['# 录制音乐的来源记录', '', '这里的音乐大多由 ACE-Step 1.5 根据我们写的文字描述生成（2026-12-01 用户批准 AI 生成音乐），' + (nCc0 ? '另有 ' + nCc0 + ' 首是 OpenGameArt 上以 CC0 公开的曲子（2026-12-11 用户同意 AI 和 CC0 混用，见下面「CC0 曲子」），' : '') + '都由 `tools/music/build.mjs` 剪成循环、统一响度、编码。机器可读的同一份在 `provenance.json`，循环点和对齐指纹在 `manifest.json`。', '',
   '提示词只写乐器、情绪、速度、调和拍号，不提任何游戏、作曲家、乐队或歌曲；全是纯音乐（歌词 `[Instrumental]`）。源 FLAC 和每个候选都在审核仓库里，不进这个仓库。', '',
   '## 组件和许可证', '', '| 组件 | 许可证 | 版本 |', '| --- | --- | --- |', ...LIC.map((c) => '| ' + c.name + ' | ' + c.licence + ' | `' + c.rev + '` |'), '',

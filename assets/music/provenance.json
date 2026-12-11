@@ -27,15 +27,14 @@
    "rev": "v0.43.0"
   }
  ],
- "licence_audit": "组件许可证都不限制生成的音频、不禁止商用；游戏只分发生成的音频，不分发模型。致谢页注明用了 AI 生成的音乐。kind 为 cc0 的几首是 OpenGameArt 上作者本人以 CC0 1.0 公开的曲子（页面写明 CC0，快照和 sha256 在审核仓库 licences/cc0-music/），许可证文本见 LICENSE-cc0-music.txt；致谢页列出作者。",
+ "licence_audit": "组件许可证都不限制生成的音频、不禁止商用；游戏只分发生成的音频，不分发模型。致谢页注明用了 AI 生成的音乐。tracks 里没有 kind 的是 AI 生成的；kind 为 cc0 的几首是 OpenGameArt 上作者本人以 CC0 1.0 公开的曲子（页面写明 CC0，快照和 sha256 在审核仓库 licences/cc0-music/），许可证文本见 LICENSE-cc0-music.txt；致谢页列出作者。",
  "total_mb": {
   "ogg": 10.96,
-  "m4a": 13.17
+  "m4a": 13.16
  },
  "tracks": [
   {
    "track": "title_explore",
-   "kind": "ai",
    "files": {
     "title_explore.ogg": "d61af5f7d732fb8ab3d502da1d6b8d07fc3cfc1dfcc74379226060696d9d8d2a",
     "title_explore.m4a": "03c5494a2d62fdd10e7187bc8e9aa2242ca4fefbf88001cdf5d9cac86c8aa9f1"
@@ -104,7 +103,6 @@
   },
   {
    "track": "ash_explore",
-   "kind": "ai",
    "files": {
     "ash_explore.ogg": "674633af90a4876bcf47adad60df207c85341294c1125e9e7b1c18bd2c250253",
     "ash_explore.m4a": "1db8fba88be81076d2c64431eead27b5b7f5ddcae77060e25a5937aded1e0ba1"
@@ -173,7 +171,6 @@
   },
   {
    "track": "ash_fight",
-   "kind": "ai",
    "files": {
     "ash_fight.ogg": "fc54ad36353bbe342195b226985cbdf09d5068db42751ca7c48412eec6cd764f",
     "ash_fight.m4a": "343ed378197195f2e355e9f5e198dc2ad97858507e5193bcfe541224a101a97e"
@@ -242,7 +239,6 @@
   },
   {
    "track": "ash_boss",
-   "kind": "ai",
    "files": {
     "ash_boss.ogg": "a3b97d8c1dac5c5987b109886287c10d117cd815772a07478c1199be6d0e04f8",
     "ash_boss.m4a": "0b01d077c9e4714728a31aed8129686276763d1ac5d29615bdec1debba9c4bb5"
@@ -387,7 +383,6 @@
   },
   {
    "track": "frost_fight",
-   "kind": "ai",
    "files": {
     "frost_fight.ogg": "15c862c206f843394aa3052b56016b0eadd7ad42879d257466d8fe681a205a23",
     "frost_fight.m4a": "b95c270bb02a50431b76753665902f83f6289477d3f5a91d4ce385ac883de60b"
@@ -456,7 +451,6 @@
   },
   {
    "track": "frost_boss",
-   "kind": "ai",
    "files": {
     "frost_boss.ogg": "852a7c4da98df00aed057d8c6ed9aee4f93e898f2bca49b6300755ffbac6098e",
     "frost_boss.m4a": "44997c56f5bdafaab8857fde817944de8be3ae14968d8b83c1a2c39c035b2ab5"
@@ -525,7 +519,6 @@
   },
   {
    "track": "storm_explore",
-   "kind": "ai",
    "files": {
     "storm_explore.ogg": "b7724112501f6c19a62f48b0aac6617ecab2f1347ee552eea7c7196a5ca80192",
     "storm_explore.m4a": "cae9a45f5b88f0ecbd6dc75ccb721213c173a8ca763ca0c5cee1bd73b05108f5"
@@ -602,7 +595,6 @@
   },
   {
    "track": "storm_fight",
-   "kind": "ai",
    "files": {
     "storm_fight.ogg": "0f4d1e0fc8d82d3cee0e20d2a40e17552d162d9328604179143454e467c21fc2",
     "storm_fight.m4a": "9a3901e0640b5fb7214a6a0af988dd67142f39077dea8426e7f9b0723fe618eb"
@@ -671,7 +663,6 @@
   },
   {
    "track": "storm_boss",
-   "kind": "ai",
    "files": {
     "storm_boss.ogg": "40ac90731164751b131126a18ea975883e339813cdfabb1376ae8fc42c95f5af",
     "storm_boss.m4a": "b7ea5d7097022d8e7593e379770648c46c81041567bd5dd71f20187f13986035"
@@ -807,7 +798,6 @@
   },
   {
    "track": "abyss_fight",
-   "kind": "ai",
    "files": {
     "abyss_fight.ogg": "5c404cfc973e1226696d7dfd72d93af01d1704e1db77fe6fd510d46188f007fc",
     "abyss_fight.m4a": "aee8730f34ef98c8f2ec827d8583cd4c9a8835c1c9f74f5030283aa132a587e6"
@@ -876,15 +866,14 @@
   },
   {
    "track": "abyss_boss",
-   "kind": "ai",
    "files": {
-    "abyss_boss.ogg": "8d2a293bb2fabaeab80889c68ecbe8d893df9cec1b2281472d9b5b94446a4152",
-    "abyss_boss.m4a": "3ff7e159d912e18a33ff3aae9905dd48146e988a413c3c101822b12bd8fa13f9"
+    "abyss_boss.ogg": "4fffc8ddf0ae39c996027965f50d1c7634da94434d4443aa41db09ab22322c51",
+    "abyss_boss.m4a": "1ef226b62d0d6870d1c2e34dedd05ebba94713c146a02e2a398628139d1c6278"
    },
    "source": {
-    "take": "abyss_boss/take04",
-    "sha256": "9d9516705b0c3ccdce701727852c7ffcd246198a84ed9cec99fa966999830c32",
-    "review_repo_rev": "4e5325d"
+    "take": "abyss_boss/take03",
+    "sha256": "24fa2af26a80b74629685783849ffc0e6f079fbcb4341c9f5bdba8e5da8248bd",
+    "review_repo_rev": "db4a345"
    },
    "generation": {
     "model": "ACE-Step 1.5 turbo (AIO, ComfyUI repack)",
@@ -892,9 +881,9 @@
     "checkpoint_source": "huggingface.co/Comfy-Org/ACE-Step-1.5 @ 371bb1680f8c88d8c1083f6ffb6330d3d55bff76",
     "checkpoint_sha256": "67b0f43aa5c51c840bd0228e6a935d8ff416ec87e5df2fc0637da17a561252bc",
     "workflow": "ComfyUI v0.43.0 built-in nodes only: CheckpointLoaderSimple, TextEncodeAceStepAudio1.5, ModelSamplingAuraFlow, EmptyAceStep1.5LatentAudio, ConditioningZeroOut, KSampler, VAEDecodeAudio, AudioAdjustVolume, SaveAudio",
-    "prompt": "instrumental dark fantasy game boss battle music, acoustic orchestral recording, live acoustic instruments only, 120 BPM, 4/4 time, C sharp phrygian, heavy dread, centred firmly on the root note C sharp with a constant low string drone, dissonant low brass, wordless low choir-like pad, grinding low cello and double bass ostinato, deep taiko drums on every beat, low register only, dark and warm, muffled heavy low end, no high strings, no bright brass, no high percussion, darker and heavier than the regular fight music, steady relentless pulse that never stops, mid-focused mix that leaves room for sound effects, no cymbal wash, no bright hi-hats, not dense, no electronic sounds, no synthesizer, no synth pads, no drum machine, no lo-fi, no chiptune, no trip-hop, no vocal chops, no sampled voice, not playful, not quirky, not whimsical, not cartoonish, no marimba, no kalimba, no music box, no intro build, no fade in, no fade out, no ending, no pauses, no silence, no breaks, no stops, no vocals, no lead singer, original composition",
+    "prompt": "instrumental dark fantasy game boss battle music, 120 BPM, 4/4 time, C sharp phrygian, heavy dread, centred firmly on the root note C sharp with a constant low drone, dissonant low brass, wordless low choir-like pad, grinding low strings, heavy deep drums, low register only, dark and warm, muffled heavy low end, no high strings, no bright brass, no high percussion, darker and heavier than the regular fight music, steady relentless pulse that never stops, mid-focused mix that leaves room for sound effects, no cymbal wash, no bright hi-hats, not dense, no intro build, no fade in, no fade out, no ending, no pauses, no silence, no breaks, no stops, no vocals, no lead singer, original composition",
     "lyrics": "[Instrumental]",
-    "seed": 45002,
+    "seed": 42057,
     "steps": 8,
     "cfg": 1,
     "sampler": "euler",
@@ -913,7 +902,7 @@
     "bpm": 120,
     "key": "C# phrygian",
     "meter": "4/4",
-    "date": "2026-12-10",
+    "date": "2026-11-30",
     "gain_db_before_save": -6
    },
    "processing": {
@@ -923,33 +912,28 @@
     "tempo": {
      "measured": 120,
      "errPct": 0,
-     "wobbleMs": 3
+     "wobbleMs": 4
     },
     "loop": {
-     "start_s": 45.4563,
+     "start_s": 6.9959,
      "bars": 16,
      "frames": 1536000,
      "fold_frames": 24000
     },
     "cut": null,
-    "gain_db": 1.1,
-    "limiter_db": 0,
-    "lufs": -17.1,
-    "true_peak_dbtp": -3.6,
-    "hf_above_4k_pct": 0.16,
+    "gain_db": 7.5,
+    "limiter_db": 1.74,
+    "lufs": -17.2,
+    "true_peak_dbtp": -2,
+    "hf_above_4k_pct": 0,
     "encode": {
      "ogg": "libopus 96k VBR",
      "m4a": "aac 128k"
-    },
-    "encoded_true_peak_dbtp": {
-     "ogg": -3.16,
-     "m4a": -3.52
     }
    }
   },
   {
    "track": "rift_explore",
-   "kind": "ai",
    "files": {
     "rift_explore.ogg": "e4b00ed4dc2233cfa66105b0295f1f57227099e0d0c9176df133ad25609d132b",
     "rift_explore.m4a": "f2ac5b8b171b6b7194ba49a6cb60646b90482855fed70a8dad11984e06b8d56f"
@@ -1018,7 +1002,6 @@
   },
   {
    "track": "rift_fight",
-   "kind": "ai",
    "files": {
     "rift_fight.ogg": "0502846e93cb2fa53a3874b09a85a94ef29b063fdd81c09cc525d19a6d84a0b7",
     "rift_fight.m4a": "955a4fd7f044970443f15e0871b32926f3df76fc4bd0042347b4579dc5f7f7a5"
@@ -1093,7 +1076,6 @@
   },
   {
    "track": "rift_boss",
-   "kind": "ai",
    "files": {
     "rift_boss.ogg": "24af60c6d00540576042e8f97ab53b55a6654c7d2e55299a1b38ce3f8649a708",
     "rift_boss.m4a": "7d757aefa3accf08ce9d4e4b89273a320d62495ee61e6e332ab9d666f7313d39"
@@ -1162,7 +1144,6 @@
   },
   {
    "track": "crown_explore",
-   "kind": "ai",
    "files": {
     "crown_explore.ogg": "23a73e305f5e3af1cf13ad66246f003ee62f671762be875e12534b504e392b6d",
     "crown_explore.m4a": "5bb2d15d9263639e7a1ee4aa36ac0effc290702b5a8fe11220bee2fc0a1a2045"
@@ -1231,7 +1212,6 @@
   },
   {
    "track": "crown_fight",
-   "kind": "ai",
    "files": {
     "crown_fight.ogg": "53142adc7526cb8ebfdb5cbd1e4f03fb58d744f36f14ecb2cebe0c5b0651ab45",
     "crown_fight.m4a": "dce9daf6fccf11e59fbd156dfed4cfe3576794f12e53bba7af5c824a075825c4"
@@ -1300,7 +1280,6 @@
   },
   {
    "track": "crown_boss",
-   "kind": "ai",
    "files": {
     "crown_boss.ogg": "431c5e505a438d7bd42e83f3a9e310a58bea1971a40b2923f50f3c8716d1064d",
     "crown_boss.m4a": "a99b0c8d191ce91d72170962adcf1848da0e6a9ee9a054708ad813b30c55283f"
@@ -1369,7 +1348,6 @@
   },
   {
    "track": "sting_bosskill",
-   "kind": "ai",
    "files": {
     "sting_bosskill.ogg": "015b19cdf11ca0f72802d4c8d738434f7fae2d01172d14267ff5adb01f25d3e3",
     "sting_bosskill.m4a": "cea2daaccdf55d39b244c3c4ce6668f527fc448364ee5efa5f49c6d1ab3b26b4"
@@ -1496,7 +1474,6 @@
   },
   {
    "track": "sting_victory",
-   "kind": "ai",
    "files": {
     "sting_victory.ogg": "3e523815f0150f59ba5d33b36adc9f02ee76fd452a818b32962d88659344744d",
     "sting_victory.m4a": "8c007ccbb9ecb77490f2c518dc173996c232f50ca6acb65bc7acfb28b9d45057"

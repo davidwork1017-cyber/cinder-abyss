@@ -20,7 +20,7 @@
 
 下面标「CC0」的几首来自 OpenGameArt，页面写明 CC0，上传者就是作者本人（2026-12-11 用户决定：页面快照和 sha256 存档、上传者是作曲者时，只有页面声明的 CC0 也算数）。页面快照在审核仓库 `licences/cc0-music/`，每首的页面原文、下载地址和 sha256 写在各自那一节；许可证文本在 `LICENSE-cc0-music.txt`。下载的原文件不进仓库，这里只放剪好的游戏文件。
 
-合计 10.96 MB（Ogg Opus）/ 13.17 MB（AAC），按区懒加载，每区一套不到 2.2 MB；客户端只下它能放的那一种。缺槽位时按 manifest.json 里各区的 alias 用同区另一首顶上（现在六个大区都齐了，没有 alias）。
+合计 10.96 MB（Ogg Opus）/ 13.16 MB（AAC），按区懒加载，每区一套不到 2.2 MB；客户端只下它能放的那一种。缺槽位时按 manifest.json 里各区的 alias 用同区另一首顶上（现在六个大区都齐了，没有 alias）。
 
 ## 每一首
 
@@ -110,10 +110,10 @@
 
 ### `abyss_boss`
 
-- 候选：`abyss_boss/take04`（种子 45002，源文件 sha256 `9d9516705b0c3ccdce701727852c7ffcd246198a84ed9cec99fa966999830c32`，审核仓库 4e5325d）
+- 候选：`abyss_boss/take03`（种子 42057，源文件 sha256 `24fa2af26a80b74629685783849ffc0e6f079fbcb4341c9f5bdba8e5da8248bd`，审核仓库 db4a345）
 - 生成：ACE-Step 1.5 turbo (AIO, ComfyUI repack)，8 步，cfg 1，euler / simple，120 BPM，C# phrygian，4/4；保存前固定 -6 dB
-- 提示词：instrumental dark fantasy game boss battle music, acoustic orchestral recording, live acoustic instruments only, 120 BPM, 4/4 time, C sharp phrygian, heavy dread, centred firmly on the root note C sharp with a constant low string drone, dissonant low brass, wordless low choir-like pad, grinding low cello and double bass ostinato, deep taiko drums on every beat, low register only, dark and warm, muffled heavy low end, no high strings, no bright brass, no high percussion, darker and heavier than the regular fight music, steady relentless pulse that never stops, mid-focused mix that leaves room for sound effects, no cymbal wash, no bright hi-hats, not dense, no electronic sounds, no synthesizer, no synth pads, no drum machine, no lo-fi, no chiptune, no trip-hop, no vocal chops, no sampled voice, not playful, not quirky, not whimsical, not cartoonish, no marimba, no kalimba, no music box, no intro build, no fade in, no fade out, no ending, no pauses, no silence, no breaks, no stops, no vocals, no lead singer, original composition
-- 处理：循环从 45.4563 s 起 16 小节（1536000 帧），首尾折叠 24000 帧；增益 1.1 dB，限幅 0 dB；-17.1 LUFS，真峰值 -3.6 dBTP；ffmpeg n8.1.3-1018-g945159fc5b-20261130
+- 提示词：instrumental dark fantasy game boss battle music, 120 BPM, 4/4 time, C sharp phrygian, heavy dread, centred firmly on the root note C sharp with a constant low drone, dissonant low brass, wordless low choir-like pad, grinding low strings, heavy deep drums, low register only, dark and warm, muffled heavy low end, no high strings, no bright brass, no high percussion, darker and heavier than the regular fight music, steady relentless pulse that never stops, mid-focused mix that leaves room for sound effects, no cymbal wash, no bright hi-hats, not dense, no intro build, no fade in, no fade out, no ending, no pauses, no silence, no breaks, no stops, no vocals, no lead singer, original composition
+- 处理：循环从 6.9959 s 起 16 小节（1536000 帧），首尾折叠 24000 帧；增益 7.5 dB，限幅 1.74 dB；-17.2 LUFS，真峰值 -2 dBTP；ffmpeg n8.1.3-1018-g945159fc5b-20261130
 
 ### `rift_explore`
 
