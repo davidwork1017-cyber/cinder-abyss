@@ -329,6 +329,10 @@ html.ui-px .slot.aoff .s-auto { background: #2a1a14; border: var(--bw, 1px) soli
 html.ui-px .ail { background: rgba(7, 6, 10, 0.89); border: var(--bw, 1px) solid color-mix(in srgb, var(--ac) 55%, #000); border-radius: 0; }
 html.ui-px #boss-ail .ail { border-radius: 0; }
 html.ui-px .fd { background: rgba(7, 6, 10, 0.82); border-left: calc(2 * var(--bw, 1px)) solid var(--c); text-shadow: var(--tp, 1px) 0 0 #07060a, calc(-1 * var(--tp, 1px)) 0 0 #07060a, 0 var(--tp, 1px) 0 #07060a, 0 calc(-1 * var(--tp, 1px)) 0 #07060a; animation: fd-in 0.25s ease-out both; }
+html.ui-px .fd.spark b.bump { animation: spark-bump 0.35s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  html.ui-px .fd.spark b.bump { animation: none; }
+}
 html.ui-px .fd.warn { background: rgba(42, 26, 20, 0.86); }
 html.ui-px .orb.life.low { animation: px-orb-low 0.8s ease-in-out infinite; }
 @keyframes px-orb-low { 0%, 100% { box-shadow: 0 0 0 2px #140d09, 0 0 0 4px #7d5c36, 0 0 0 5px #2a1c10, 0 0 0 6px #0c0705, var(--sh, 2px) var(--sh, 2px) 0 rgba(7, 6, 10, 0.6); } 50% { box-shadow: 0 0 0 2px #140d09, 0 0 0 4px #ff5a40, 0 0 0 5px #2a1c10, 0 0 0 6px #0c0705, 0 0 0 var(--bw, 1px) rgba(224, 64, 74, 0.87); } }
@@ -580,7 +584,6 @@ html.ui-px .gmb-go { background: rgba(7, 6, 10, 0.5); border: var(--bw, 1px) sol
 }
 html.ui-px .smith-go { background: #2a1a14; border: var(--bw, 1px) solid #5c3a24; border-radius: 0; }
 html.ui-px .smith-go:hover { border-color: var(--ember-2); }
-html.ui-px .smith-sp { background: #e8702a; box-shadow: 0 0 0 var(--bw, 1px) var(--ember); }
 html.ui-px .smith-m { border: var(--bw, 1px) solid #40281c; background: rgba(7, 6, 10, 0.42); }
 html.ui-px .smith-card .icard { border: none; box-shadow: none; background: none; }
 html.ui-px .smith-op { background: rgba(7, 6, 10, 0.5); border: var(--bw, 1px) solid #40281c; border-radius: 0; }

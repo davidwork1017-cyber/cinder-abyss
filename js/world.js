@@ -31669,6 +31669,20 @@
     vsBrush(VSH.ring, 2, 1, c, dk, 0.1, 0, 0.5);
     vsEmit(P.x, 0.1, P.z, 0, 0, 0, 0.3, 0.75);
   };
+  // forge-live：火星到账（击杀直接给，不掉在地上）。尸体处飞出两粒小火星落到脚下（低画质一粒），不画环；
+  // 一群一起倒下时同一步只飞一次（cluster-calm），火星的数交给界面的拾取记录
+  let sfT = -1;
+  W.sparkFly = function (x, z) {
+    if (!PF.vShape) return;
+    const P = G.player, t = G.state ? G.state.time : 0;
+    if (Math.abs(t - sfT) < 0.05) return;
+    sfT = t;
+    const lo = qualId === 'low', dx = P.x - x, dz = P.z - z;
+    vsBrush(VSH.crystal, 0, 0, 0xffa848, 0x8a4418, 0.15, 0.3, 0.6);
+    for (let i = 0, n = lo ? 1 : 2; i < n; i++) {
+      vsEmit(x + vr(-0.2, 0.2), 0.7, z + vr(-0.2, 0.2), dx * 4 + vr(-1, 1), vr(1.5, 2.5), dz * 4 + vr(-1, 1), 0.22, 0.06, 0.14, 0, 0, 6, 1);
+    }
+  };
   // vf-vfx3：升级。脚下一道金色的环由里往外画开（两道，一快一慢），六道竖直的细光痕往上收；不加点光、不闪屏
   W.levelUpFx = function (x, z) {
     if (!PF.vShape) return;
@@ -40791,7 +40805,7 @@
   // 这些入口每调一次，画面随机数（rand / vrnd / vr / textRand）从（名字, 模拟第几步, 这一步里这个名字的第几次）起一路新的（data.js 的 G.fxFn），
   // 返回后接着走调用处那一路。同一个特效在 高 / 低、特效多的时候少的时候看起来一样，也不牵动玩法的随机序列。
   // 每帧的更新（updateFires、spawnAmbient、余辉闪烁……）不在这里：它们取这一步自己的一路
-  const FX_SEEDED = 'arrowRain b2Strand b3PinScar b3PloughStep b3PylonZig b3SkipLand b3StickBoom ashBurst ashDash ashMark ashSheathe bindFx bleedDrip blinkBand blinkLand bolt breakFx burst cancelMeteor cbBurst cbPop champFade champLand chaosTick chill coreBlast daggerCross daggerStab dashCut dashFx decal die dischargeFx elemBurst emberGround emberSpark encProp fireNova flameCone flameHit focusZap foeHit frostLineSeg frostSparkle fxFlip gaugeFull huntCut huntHop huntUltEnd huntUltStart iceRain iceRainFollow icicleLand icicleSlam impact lanceTip lootPick makeHole makeLoot makeProjectile makeVortex makeWisp markBurstFx markJumpFx meteorFall moltenSplash netWedge projImpact pyreBlast pyreCharge pyreMeteorLand relicBridgeOn relicStomp relicTideBurst removeHole rendWave riftBeam riftStrike riftWell rimeFan ring rvTideBurst scorchBlast scorchCast scorchErupt scorchStep seekerFx shadeCut shadeFx shadowStep shockwave slash smashFx smoke soulFireFx soulHeal soulHost soulTide spark spinBlades spinPulse summonFx sweepFx text thrustFx triFx triStrike updateVortex basicWave v4Blink v4Cut v4Smash v4SpinHit vDecal voidFx vortexBounce vSpikeRing vSuck wedgeStick wedgeZap wispBurst'.split(' ');
+  const FX_SEEDED = 'arrowRain b2Strand b3PinScar b3PloughStep b3PylonZig b3SkipLand b3StickBoom ashBurst ashDash ashMark ashSheathe bindFx bleedDrip blinkBand blinkLand bolt breakFx burst cancelMeteor cbBurst cbPop champFade champLand chaosTick chill coreBlast daggerCross daggerStab dashCut dashFx decal die dischargeFx elemBurst emberGround emberSpark encProp fireNova flameCone flameHit focusZap foeHit frostLineSeg frostSparkle fxFlip gaugeFull huntCut huntHop huntUltEnd huntUltStart iceRain iceRainFollow icicleLand icicleSlam impact lanceTip lootPick makeHole makeLoot makeProjectile makeVortex makeWisp markBurstFx markJumpFx meteorFall moltenSplash netWedge projImpact pyreBlast pyreCharge pyreMeteorLand relicBridgeOn relicStomp relicTideBurst removeHole rendWave riftBeam riftStrike riftWell rimeFan ring rvTideBurst scorchBlast scorchCast scorchErupt scorchStep seekerFx shadeCut shadeFx shadowStep shockwave slash smashFx smoke soulFireFx soulHeal soulHost soulTide spark sparkFly spinBlades spinPulse summonFx sweepFx text thrustFx triFx triStrike updateVortex basicWave v4Blink v4Cut v4Smash v4SpinHit vDecal voidFx vortexBounce vSpikeRing vSuck wedgeStick wedgeZap wispBurst'.split(' ');
   for (const k of FX_SEEDED) if (typeof W[k] === 'function') W[k] = G.fxFn(k, W[k]);
   W.fxSeeded = () => FX_SEEDED.filter((k) => typeof W[k] === 'function' && W[k].length >= 0); // 测试用
 })();

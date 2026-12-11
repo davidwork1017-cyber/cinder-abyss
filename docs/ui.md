@@ -108,19 +108,23 @@
 
 拨开关：关掉时先趁空闲把页面上正用着的图标画好，再一次换过去；打开时当场换。
 
-## 铁匠页（forge-core，`?smith=1`）
+## 铁匠页和火星（forge-core 做页面，forge-live 上线）
 
-还没上线，网址带 `?smith=1`（`G.SMITH_ON`）才有：页签、快捷键 B、物品卡上的「去找铁匠」和 `G.smith`。不带参数时这些都不存在，存档也不多写任何键。火星现在只在内存里，开机给 `G.SMITH.lab` 个。
+火星是唯一的货币，存在 `save.spark`（整数）。打怪、精英、宝箱、首领、异兆、分解、卖东西、主线、游魂、重复宝石都只给火星，入口只有一个：`G.addSpark(n, src, x, z)`（`js/game.js`）。数额都是 base ×（1 + 等级 / 10）四舍五入，见 `G.SPARK`（`js/data.js`）和 `G.sparkAmt(base, lvl, k)`；花钱的价钱按 5 取整（`G.sparkPrice`）。怪物倒下直接到账：`W.sparkFly(x, z)` 飞两粒火星到玩家身上，拾取记录里并成一行「火星 +N」（`G.ui.onSpark`）。背包、拾烬客页顶上和属性页那一条写着现有多少（`.spark-n` / `.cs-c.spark`）。
+
+旧的 8 种通货（`G.CURRENCY`、`G.CUR_IDS`）只留作旧存档的说明：`save.cur` 除了读档时原样复制、第一次没有 `spark` 时按 `G.SPARK.conv` 换一次（`G.convertCur`），谁也不读不写。背包里没有改造了：不拖通货、没有琢刻石的对话框、物品卡不出改造格。
+
+铁匠页要先认识铁匠（`save.smith === 1`，`G.smith.met()`）：打完吞炉的巨像（`save.cleared.ash`）以后，他站在首领传送门旁 5 米（`G.smithAtPortal`），之后每进一片地图站在入口前方约 6 米（`G.smithPlace`，余烛殿不出），F「说话」：打招呼、两句旁白（`G.ui.smithMeet`，`STORY.smith.meet`，记进见闻 `m.smith`），旁白放完打开铁匠页，那一刻才写 `save.smith`。之前页签藏着（`smithTabs`），B 键和 `G.ui.open('smith')` 都不开，物品卡上没有「去找铁匠」。运行时的 NPC 在 `state.smithNpc`，不存档。
 
 - 规则在 `js/items.js`，`op` 是 `rare / add / swap / val`，底价在 `G.SMITH`（`js/data.js`）：
   - `G.smithCost(op, ilvl)`、`G.smithVariantCost(lvl)`：价钱。
   - `G.smithBlock(item, op, idx)`：用不了的原因，能用时是 null。
   - `G.smithPreview(item, op, idx)`：可能出现的词缀和数值范围，不掷随机数。
   - `G.smithOp(item, op, idx)`：只改装备，不管付钱。
-- 付账在 `js/game.js`：`G.smith.sparks()`、`add(n)`、`can(item, op, idx)`、`craft(item, op, idx)`。
+- 付账在 `js/game.js`：`G.smith.met()`、`sparks()`、`can(item, op, idx)`、`craft(item, op, idx)`。
 - 打开用 `G.ui.open('smith')`，第二个参数传 uid 就选中那一件。路上碰到的铁匠传异兆对象：`enc.free` 是还能免费改几次，这时按钮写「免费改这一次」，改成了才减 1。免费次数用完或换区就没了，不进存档。
 - 桌面分三列：装备（身上、背包）、物品卡、改法（含预览和付账），宽度 ≤ 1180 时不放物品卡。窄屏是一整页格子，点一件出卡片，横屏从右边出，竖屏从下面出。改完并排写「原来」和「现在」，变了的几行亮一下。
-- 样式都在 style.css 的 `.smith-` 一段，像素界面的样子以后另加。
+- 样式都在 style.css 的 `.smith-` 一段；像素界面在 ui-px.css 末尾（改法一行用货架的行框）。
 
 ## 提示的摆放（msg-layout）
 
@@ -171,7 +175,7 @@
 - **摆放**：头上有名牌的（拾烬客）叠在名牌上面；名牌被压到画面上沿、上面放不下时，挪到名牌右边。顶上让开固定 HUD（触屏的顶栏），也让开中间那一列的卡片（首领条、事件条、中间一格的旁白卡 / 提示卡、桌面的 toast），卡片的位置是重排时记下的（`ml.cards`），每帧不量布局。只改 transform 定位、只淡入淡出。
 - **和用法提示的关系**：小签亮起时，事件条上同一种的用法（「走近按 F 交易」）提前收起，不重复说。
 - **加一种**：`G.ui.addPrompt({ id, key, label, range, hyst, target(ft), at(c), tag?, onShow? })`，测试读 `G.ui.promptState()`。
-- **铁匠**（smith-model，还没放进游戏）：`const H = W.smithMake({ x, z, face, name })` 摆一个站着的铁匠，名牌自己画。挂小签时 `at` 用 `H.x / H.headY / H.z`，`tag` 用 `H.tagAt`；打开面板时叫一次 `W.smithGreet(H)`，收掉用 `W.smithRemove(H)`，换区自动收。没有碰撞，也不进 `state.enemies`；想提前加载外观就先 `W.mobNeed(['smith'])`。
+- **铁匠**（smith-model；forge-live 用它做第一次见面，见上面「铁匠页和火星」）：`const H = W.smithMake({ x, z, face, name })` 摆一个站着的铁匠，名牌自己画。挂小签时 `at` 用 `H.x / H.headY / H.z`，`tag` 用 `H.tagAt`；打开面板时叫一次 `W.smithGreet(H)`，收掉用 `W.smithRemove(H)`，换区自动收。没有碰撞，也不进 `state.enemies`；想提前加载外观就先 `W.mobNeed(['smith'])`。
 
 ### 故事卡（story-pack）
 

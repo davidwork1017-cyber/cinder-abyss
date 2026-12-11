@@ -16,7 +16,7 @@ import { msgFill, msgSettle, msgProbe, msgClear, msgJudge } from './msg-layout.m
 import { sealWorst, sealFitProbe, panelSettle } from './seal-fit.mjs';
 
 const SAVE_KEY = 'cinder-abyss-save-v1';
-let G_CUR_N = 8, G_UQ_COLOR = '#ff9b3d', G_SOUL_INH = 1.5, G_SOUL_K = 0.2;
+let G_UQ_COLOR = '#ff9b3d', G_SOUL_INH = 1.5, G_SOUL_K = 0.2;
 const G_USK = { jinduan: 'ashcuts', sanxiang: 'tristorm', wanhun: 'soulhost', rongxin: 'wildfire', jinyu: 'emberstorm' }; // 烬铸武器 → 它的烬铸技 // 烬铸步骤用到的数据（启动后从页面里读）
 let browser, page, errors;
 let failed = 0;
@@ -1137,7 +1137,7 @@ const FUNC_BLOCKS = [
       await ultSteps(); // 职业被动 / 角色技（ult-slice）
       await langSteps(); // 界面语言（lang-en 第 1 列火车，docs/i18n.md）
       await gateSteps(); // 编译闸（pc-hitch）：模拟并行编译扩展，打一仗查跟玩法有关的 draw 从没等过、区域外观跳过有上限
-      await smithSteps(); // 铁匠（forge-core，?smith=1）：自己开浏览器
+      await smithSteps(); // 铁匠（forge-core 的页面 + forge-live 的第一次见面）：自己开浏览器
       await statsSteps(); // 战斗数据（play-stats）：自己开浏览器
       await heroSteps(); // 职业主角的外观（hunter-model）：自己开浏览器，放在最后
     },
@@ -1247,7 +1247,7 @@ async function mainBody() {
     // map-big：新角色从灰烬荒原的第 1 片（熔岩原）开始，这一片没有首领（出口有守关的小首领），熔渣巨像在第 3 片（炉口关）
     assert(!s.sum.boss && s.area === 0 && s.areaName === '熔岩原' && s.exit, '新角色应从熔岩原（没有首领的第 1 片）开始：' + JSON.stringify({ boss: s.sum.boss, area: s.area, name: s.areaName }));
     assert(s.sum.player.level === 1 && s.sum.player.life === 100 && s.sum.player.mana === 60, '初始角色数值不对');
-    assert(s.sum.bar.join() === 'ember,,,' && Object.keys(s.sum.skills).join() === 'ember' && /^basic_(blade|staff|wand)$/.test(s.sum.basic) && s.sum.cur.dust === 2, '新存档内容不对：' + JSON.stringify({ bar: s.sum.bar, skills: s.sum.skills, basic: s.sum.basic }));
+    assert(s.sum.bar.join() === 'ember,,,' && Object.keys(s.sum.skills).join() === 'ember' && /^basic_(blade|staff|wand)$/.test(s.sum.basic) && s.sum.spark === 0 && Object.values(s.sum.cur).every((v) => v === 0), '新存档内容不对（forge-live：火星 0、旧通货全 0，原来送 2 个微光尘）：' + JSON.stringify({ bar: s.sum.bar, skills: s.sum.skills, basic: s.sum.basic, spark: s.sum.spark, cur: s.sum.cur }));
     assert(s.key, '启动后应已写入存档');
     const t0 = await ev(() => G.state.time);
     await frames(2);
@@ -1992,7 +1992,7 @@ async function mainBody() {
   });
 
   // ------------------------------------------------------------------ 击杀 / 掉落 / 拾取
-  await step('击杀：获得经验，精英必掉物品 + 通货 + 首颗辅助宝石', async () => {
+  await step('击杀：获得经验，精英必掉物品 + 首颗辅助宝石，火星直接到账（forge-live：地上不掉通货）', async () => {
     const r = await ev(() => {
       T.arena();
       const S = G.state;
@@ -2008,36 +2008,34 @@ async function mainBody() {
       const LE = G.LOOT.elite;
       G.LOOT.elite = Object.assign({}, LE, { n: 1 });
       let n;
+      const sp0 = G.save.spark;
       try { n = G.debug.killAll(); } finally { G.LOOT.elite = LE; }
+      const spark = G.save.spark - sp0;
       const kinds = {};
       for (const l of S.loot) kinds[l.kind] = (kinds[l.kind] || 0) + 1;
       const bad = S.loot.filter((l) => !l.label || /undefined|NaN/.test(l.label) || !/^#[0-9a-f]{6}$/i.test(l.color) || !l.mesh || !G.world.walkable(l.x, l.z, 0)).length;
-      const res = { n, xp: G.save.xp - xp0, level: G.save.level, kinds, bad, alive: S.enemies.filter((e) => !e.dead).length };
+      const res = { n, xp: G.save.xp - xp0, level: G.save.level, kinds, bad, alive: S.enemies.filter((e) => !e.dead).length, spark, elite: G.sparkAmt(G.SPARK.elite, 1), mob: G.sparkAmt(G.SPARK.mob, 1) };
       G.debug.step(0.4);
       res.left = S.enemies.length;
       return res;
     });
     assert(r.n === 4 && r.alive === 0, 'killAll 应杀掉 4 只');
     assert(r.level === 1 && Math.abs(r.xp - 60) < 1e-6, '经验应为 10×3（精英）+ 10×3 = 60，实际 ' + r.xp);
-    assert(r.kinds.item >= 1 && r.kinds.cur >= 1 && r.kinds.support >= 1, '精英掉落不对（装备件数定成 1 件）：' + JSON.stringify(r.kinds));
+    assert(r.kinds.item >= 1 && !r.kinds.cur && r.kinds.support >= 1, '精英掉落不对（装备件数定成 1 件；不该有通货）：' + JSON.stringify(r.kinds));
+    assert(r.spark >= r.elite && (r.spark - r.elite) % r.mob === 0 && r.spark <= r.elite + 3 * r.mob, '火星应是精英 8 base + 0–3 只普通怪各 2 base：' + JSON.stringify(r));
     assert(r.bad === 0, '有 ' + r.bad + ' 个掉落物数据不完整');
     assert(r.left === 0, '尸体没有被移除');
-    return '掉落 ' + JSON.stringify(r.kinds);
+    return '掉落 ' + JSON.stringify(r.kinds) + ' · 火星 +' + r.spark;
   });
 
-  await step('拾取：通货 / 宝石 / 魔法物品自动拾取，普通物品按 F 或点击名称', async () => {
+  await step('拾取：宝石 / 魔法物品自动拾取，普通物品按 F 或点击名称（forge-live：火星不在地上）', async () => {
     const a = await ev(() => {
       const S = G.state, P = G.player, save = G.save;
       const out = {};
       const sup = S.loot.find((l) => l.kind === 'support');
-      const cur = S.loot.find((l) => l.kind === 'cur');
-      const curN = save.cur[cur.data];
       T.tp(sup.x, sup.z);
       G.debug.step(0.1);
       out.sup = save.supports.indexOf(sup.data) >= 0 && S.loot.indexOf(sup) < 0; // 小怪也可能多掉一颗，只看捡起的这颗
-      T.tp(cur.x, cur.z);
-      G.debug.step(0.1);
-      out.cur = save.cur[cur.data] >= curN + 1 && S.loot.indexOf(cur) < 0; // 同类通货落得很近时会一起捡到
       T.clearLoot();
       T.tp(0, 0);
       save.bag.length = 0;
@@ -2055,7 +2053,6 @@ async function mainBody() {
       return out;
     });
     assert(a.sup, '辅助宝石没有自动拾取');
-    assert(a.cur, '通货没有自动拾取');
     assert(a.early, '刚落地的物品被立刻吸走了');
     assert(a.magic, '魔法物品没有自动拾取');
     assert(a.whiteStays, '普通物品不应自动拾取');
@@ -2110,7 +2107,7 @@ async function mainBody() {
     assert(e.full && e.f2.includes('背包满了') && !e.t2.includes('背包') && e.warn === 2, '背包已满时应保留掉落，并在拾取记录里提示（不弹 toast）：' + JSON.stringify(e));
   });
 
-  await step('无铭技能宝石：首领首杀必掉（再打靠几率），精英 / 普通怪小几率；没有等级（名牌、提示、拾取记录都不写 Lv）；拾取进存档（记当时的成长下限），拾取记录写数量（不弹 toast）；能学的都学会了时化为 1 个随机通货；旧存档补默认值，畸形数据被修正', async () => {
+  await step('无铭技能宝石：首领首杀必掉（再打靠几率），精英 / 普通怪小几率；没有等级（名牌、提示、拾取记录都不写 Lv）；拾取进存档（记当时的成长下限），拾取记录写数量（不弹 toast）；能学的都学会了时化为火星（7 base，forge-live）；旧存档补默认值，畸形数据被修正', async () => {
     const r = await ev((KEY) => {
       const S = G.state, save = G.save, P = G.player;
       T.arena();
@@ -2155,7 +2152,7 @@ async function mainBody() {
       G.ui.feedClear(); // 前面步骤留下的拾取记录（比如「背包满了」）不算
       const lv0 = save.level;
       save.level = 8;
-      const curSum = () => G.CUR_IDS.reduce((a, id) => a + (save.cur[id] || 0), 0);
+      const curSum = () => save.spark;
       const cur0 = curSum();
       const pick = () => {
         const l = G.spawnLoot('blank', {}, P.x, P.z);
@@ -2169,7 +2166,7 @@ async function mainBody() {
       out.picked2 = pick() && pick();
       out.gems = save.blankGems.join();
       out.stored = (JSON.parse(localStorage.getItem(KEY)).blankGems || []).join();
-      // 能学的技能都学会了：用不上，化为 1 个随机通货
+      // 能学的技能都学会了：用不上，化为火星（G.SPARK.gemDup，按所在地图的等级）
       const sk0 = save.skills;
       save.skills = {};
       for (const id of G.GEM_SKILLS.slice(1)) save.skills[id] = 9; // 武器技跟着武器走，不算在内
@@ -2178,7 +2175,7 @@ async function mainBody() {
       out.usefulAll = G.blankUseful();
       const cur1 = curSum();
       out.uselessPicked = pick();
-      out.useless = { gems: save.blankGems.join(), cur: curSum() - cur1, toast: T.toasts(), feed: document.getElementById('feed').innerText.replace(/\s+/g, ' '), want: '用不上的' + G.BLANK_GEM.short + ' → ' };
+      out.useless = { gems: save.blankGems.join(), cur: curSum() - cur1, dup: G.sparkAmt(G.SPARK.gemDup, G.sparkLvl()), toast: T.toasts(), feed: document.getElementById('feed').innerText.replace(/\s+/g, ' '), want: '用不上的' + G.BLANK_GEM.short + ' → 火星' };
       out.curPick = cur1 - cur0;
       save.skills = sk0;
       save.level = lv0;
@@ -2215,12 +2212,12 @@ async function mainBody() {
     assert(r.picked && r.picked2 && r.gems === '6,6,6' && r.stored === '6,6,6' && r.curPick === 0, '拾取后应存进存档、记当时的成长下限（6）：' + JSON.stringify(r));
     assert(!r.toast1.includes('无铭') && r.feed.includes('无铭技能宝石') && r.feed.includes('共 1 颗') && !/Lv/.test(r.feed), '拾取记录应写数量、不写等级，不弹 toast：' + r.toast1 + ' | ' + r.feed);
     assert(r.usefulMissing1 === true && r.usefulAll === false, 'blankUseful 判断不对：' + JSON.stringify(r));
-    assert(r.uselessPicked && r.useless.gems === '6,6,6' && r.useless.cur === 1 && !r.useless.toast.includes('用不上') && r.useless.feed.includes(r.useless.want), '用不上的无铭宝石应化为 1 个随机通货，拾取记录里写一行（不弹 toast）：' + JSON.stringify(r.useless));
+    assert(r.uselessPicked && r.useless.gems === '6,6,6' && r.useless.cur === r.useless.dup && !r.useless.toast.includes('用不上') && r.useless.feed.includes(r.useless.want), '用不上的无铭宝石应化为 7 base 火星，拾取记录里写一行（不弹 toast）：' + JSON.stringify(r.useless));
     assert(r.old === '[]' && r.bad === '45,5,3,1' && r.bad2 === '[]' && r.back === '6,6,6' && r.fresh === '[]', '旧存档 / 畸形存档没有修好：' + JSON.stringify(r));
     return '首杀掉一颗（无等级），几率 ' + JSON.stringify(r.rates);
   });
 
-  await step('技能宝石没有等级（gem-nolvl）：已学技能的等级一律是成长下限（法术、召唤物、黑焰、刻式都按它）；存档里记的数只升不降（高于下限的旧值原样留着、读档往返不变，低于的抬到下限，升级时也只抬不压）；学会了的宝石再捡到：还有能学的就化成无铭宝石，否则化成 1 个随机通货；名牌 / 拾取记录 / 技能卡都不写等级；拾取不弹 toast（pickup-feed）', async () => {
+  await step('技能宝石没有等级（gem-nolvl）：已学技能的等级一律是成长下限（法术、召唤物、黑焰、刻式都按它）；存档里记的数只升不降（高于下限的旧值原样留着、读档往返不变，低于的抬到下限，升级时也只抬不压）；学会了的宝石再捡到：还有能学的就化成无铭宝石，否则化成火星（forge-live）；名牌 / 拾取记录 / 技能卡都不写等级；拾取不弹 toast（pickup-feed）', async () => {
     const r = await ev((KEY) => {
       T.arena();
       const S = G.state, save = G.save, P = G.player, out = {};
@@ -2234,7 +2231,7 @@ async function mainBody() {
         G.debug.step(0.5);
         return S.loot.indexOf(l) < 0;
       };
-      const curSum = () => G.CUR_IDS.reduce((a, id) => a + (save.cur[id] || 0), 0);
+      const curSum = () => save.spark;
       G.debug.pinGems(false);
       try {
         save.level = 20; // 成长下限 15
@@ -2273,13 +2270,13 @@ async function mainBody() {
         const c0 = curSum();
         G.ui.feedClear();
         out.dup1 = { picked: pick('skill', { id: 'nova' }), gems: save.blankGems.join(), cur: curSum() - c0, toast: T.toasts(), feed: document.getElementById('feed').innerText };
-        // 全都学会了 → 化成 1 个随机通货，无铭宝石不动
+        // 全都学会了 → 化成火星（7 base），无铭宝石不动
         save.skills.icefall = G.gemFloor();
-        const c1 = curSum(), each = Object.assign({}, save.cur);
+        const c1 = curSum();
         G.ui.feedClear();
-        out.dup2 = { picked: pick('skill', { id: 'nova' }), gems: save.blankGems.join(), cur: curSum() - c1, toast: T.toasts(), feed: document.getElementById('feed').innerText };
-        const got = G.CUR_IDS.find((id) => (save.cur[id] || 0) > (each[id] || 0));
-        out.dup2.name = got ? G.CURRENCY[got].name : '';
+        out.dup2 = { picked: pick('skill', { id: 'nova' }), gems: save.blankGems.join(), cur: curSum() - c1, toast: T.toasts(), feed: document.getElementById('feed').innerText.replace(/\s+/g, ' ') };
+        out.dup2.want = G.sparkAmt(G.SPARK.gemDup, G.sparkLvl());
+        out.dup2.name = '火星 +' + out.dup2.want;
         // 没学会的照常学会，存档里记下限
         delete save.skills.icefall;
         G.ui.feedClear();
@@ -2306,17 +2303,17 @@ async function mainBody() {
     assert(r.up.level === 21 && r.up.floor === 16 && r.up.nova === 16 && r.up.ember === 30 && r.up.lvl === 16 && !r.up.toast.includes('技能宝石随之成长') && !/Lv 1[56]：/.test(r.up.toast), '升级：存的数只抬不压、不再提示宝石成长：' + JSON.stringify(r.up));
     assert(r.label === '技能宝石：坠凌' && r.data === '{"id":"icefall"}', '地上的技能宝石不该有等级：' + JSON.stringify(r));
     assert(r.dup1.picked && r.dup1.gems === '16' && r.dup1.cur === 0 && !r.dup1.toast.includes('霜环') && r.dup1.feed.includes('重复宝石 → 无铭宝石'), '学会了的宝石（还有能学的）应化成无铭宝石，拾取记录写「重复宝石 → 无铭宝石」（不弹 toast）：' + JSON.stringify(r.dup1));
-    assert(r.dup2.picked && r.dup2.gems === '16' && r.dup2.cur === 1 && r.dup2.name && !r.dup2.toast.includes('霜环') && r.dup2.feed.includes('重复宝石 → ' + r.dup2.name), '全都学会了：应化成 1 个随机通货，拾取记录写出是哪种（不弹 toast）：' + JSON.stringify(r.dup2));
+    assert(r.dup2.picked && r.dup2.gems === '16' && r.dup2.cur === r.dup2.want && !r.dup2.toast.includes('霜环') && r.dup2.feed.includes('重复宝石 → ' + r.dup2.name), '全都学会了：应化成 7 base 火星，拾取记录写「重复宝石 → 火星 +n」（不弹 toast）：' + JSON.stringify(r.dup2));
     assert(r.learn.picked && r.learn.lvl === r.learn.floor && !r.learn.toast.includes('坠凌') && r.learn.feed.includes('新技能 · 坠凌') && !/坠凌 Lv/.test(r.learn.feed), '没学会的照常学会、记下限，拾取记录不写等级（不弹 toast）：' + JSON.stringify(r.learn));
     assert(r.ncards > 10 && !/Lv\b|Lv /.test(r.cards + r.rows) && !r.cards.includes('升至') && r.rows, '技能卡 / 技能列表不该写等级：' + (r.cards + r.rows).slice(0, 300));
-    return '下限 ' + r.floor + ' · 存的 ' + r.stored + ' · 重复 → 无铭 / 通货';
+    return '下限 ' + r.floor + ' · 存的 ' + r.stored + ' · 重复 → 无铭 / 火星';
   });
 
-  await step('拾取记录（pickup-feed）：拾取不弹 toast；一条一行、桌面最多 4 行；同种通货合计、没有 ▲ 的普通物品并成「普通物品 ×N」；重复的技能宝石写「重复宝石 → 无铭宝石 ×N」；行满了先挤掉通货，宝石留着', lvlFree(async () => {
+  await step('拾取记录（pickup-feed）：拾取不弹 toast；一条一行、桌面最多 4 行；火星并成一行「火星 +N」（forge-live）、没有 ▲ 的普通物品并成「普通物品 ×N」；重复的技能宝石写「重复宝石 → 无铭宝石 ×N」；行满了先挤掉火星，宝石留着', lvlFree(async () => {
     const r = await ev(() => {
       const S = G.state, save = G.save, P = G.player, out = {};
       T.arena();
-      const keep = { bag: save.bag.slice(), blanks: save.blankGems.slice(), cur: Object.assign({}, save.cur), skills: Object.assign({}, save.skills), supports: save.supports.slice(), bar: save.bar.slice(), boots: save.equip.boots };
+      const keep = { bag: save.bag.slice(), blanks: save.blankGems.slice(), spark: save.spark, skills: Object.assign({}, save.skills), supports: save.supports.slice(), bar: save.bar.slice(), boots: save.equip.boots };
       const put = (kind, data) => { const l = G.spawnLoot(kind, data, P.x, P.z); l.x = P.x; l.z = P.z; return l; };
       const toasts = [];
       const mo = new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) toasts.push(n.textContent); });
@@ -2326,7 +2323,7 @@ async function mainBody() {
         save.bag.length = 0;
         save.equip.boots = G.rollItem(10, 2, 'boots'); // 脚上穿着一双稀有的：捡到的普通鞋子不是 ▲
         G.computeStats();
-        // 1）三件没有 ▲ 的普通物品 + 三个同种通货：两行
+        // 1）三件没有 ▲ 的普通物品 + 打怪得了三次火星：两行
         G.ui.feedClear();
         const whites = [];
         for (let i = 0; i < 60 && whites.length < 3; i++) {
@@ -2335,8 +2332,8 @@ async function mainBody() {
           if (!(v && v.badge === 'up')) whites.push(it);
         }
         for (const it of whites) G.pickup(put('item', it));
-        for (let i = 0; i < 3; i++) G.pickup(put('cur', 'dust'));
-        out.merge = { lines: lines(), want: ['普通物品 ×3', G.CURRENCY.dust.name + ' ×3'], whites: whites.length };
+        for (let i = 0; i < 3; i++) G.addSpark(5, 'kill');
+        out.merge = { lines: lines(), want: ['普通物品 ×3', '火星 +15'], whites: whites.length };
         const fd = document.querySelector('#feed .fd');
         out.style = { h: fd.getBoundingClientRect().height, font: getComputedStyle(fd).fontSize };
         // 2）重复的技能宝石两颗：一行合计
@@ -2347,12 +2344,12 @@ async function mainBody() {
         G.pickup(put('skill', { id: have }));
         G.pickup(put('skill', { id: have }));
         out.dup = { lines: lines(), want: '重复宝石 → ' + G.BLANK_GEM.short + ' ×2', blanks: save.blankGems.length };
-        // 3）四颗新的辅助宝石占满四行，再来一个通货：通货不挤掉宝石；再来一颗新技能宝石：挤掉最早的那颗辅助宝石
+        // 3）四颗新的辅助宝石占满四行，再来一次火星：火星不挤掉宝石；再来一颗新技能宝石：挤掉最早的那颗辅助宝石
         G.ui.feedClear();
         save.supports = [];
         const sids = Object.keys(G.SUPPORTS).slice(0, 4);
         for (const id of sids) G.pickup(put('support', id));
-        G.pickup(put('cur', 'augment'));
+        G.addSpark(3, 'kill');
         out.full = lines();
         const fresh = G.blankTargets().find((id) => !save.skills[id]);
         out.fresh = !!fresh;
@@ -2364,7 +2361,7 @@ async function mainBody() {
         mo.disconnect();
         save.bag = keep.bag;
         save.blankGems = keep.blanks;
-        save.cur = keep.cur;
+        save.spark = keep.spark;
         save.skills = keep.skills;
         save.supports = keep.supports;
         save.bar = keep.bar;
@@ -2378,78 +2375,74 @@ async function mainBody() {
       out.toasts = toasts;
       return out;
     });
-    assert(r.merge.whites === 3 && JSON.stringify(r.merge.lines) === JSON.stringify(r.merge.want), '普通物品 / 同种通货应各并成一行：' + JSON.stringify(r.merge));
+    assert(r.merge.whites === 3 && JSON.stringify(r.merge.lines) === JSON.stringify(r.merge.want), '普通物品 / 火星应各并成一行：' + JSON.stringify(r.merge));
     assert(r.style.h <= 26 && r.style.font === '13px', '桌面上一行应在 26 px 以内、13 px 字：' + JSON.stringify(r.style));
     assert(r.useful && r.dup.blanks === 2 && JSON.stringify(r.dup.lines) === JSON.stringify([r.dup.want]), '重复的技能宝石应并成一行「重复宝石 → 无铭宝石 ×2」：' + JSON.stringify(r.dup));
-    assert(JSON.stringify(r.full) === JSON.stringify(r.names), '行满了时通货不应挤掉宝石：' + JSON.stringify(r.full));
+    assert(JSON.stringify(r.full) === JSON.stringify(r.names), '行满了时火星不应挤掉宝石：' + JSON.stringify(r.full));
     assert(r.fresh && JSON.stringify(r.full2) === JSON.stringify(r.names.slice(1).concat([r.freshName])), '新技能宝石应挤掉最早的一行：' + JSON.stringify(r.full2) + ' / ' + r.freshName);
     assert(!r.toasts.length, '拾取不应弹 toast：' + JSON.stringify(r.toasts));
     return r.merge.lines.join('、') + '；' + r.dup.lines[0];
   }));
 
-  await step('掉落：升华石 / 乱流石 / 重铸石权重提高，琢刻石介于其间；首领首杀保底升华石和乱流石各一颗；分解稀有物品有几率给其一；辅助宝石掉率提高、首领掉三颗；重复的辅助宝石照旧化为增幅尘', async () => {
+  // forge-live：通货换成火星。原步骤「掉落：升华石 / 乱流石…」查的通货权重、首杀保底通货、分解稀有给升华石都没了；辅助宝石的掉率照旧查
+  await step('掉落（forge-live）：火星直接到账、地上不再掉通货——首领 40（首杀 +70）/ 精英 8 / 普通怪 15% 几率 2，都 ×（1 + 怪物等级 / 10）四舍五入；分解 1 / 2 / 5 / 120 按物品等级；辅助宝石掉率照旧、首领掉三颗；重复的辅助宝石化为 7 base 火星', async () => {
     const r = await ev(() => {
       const S = G.state, save = G.save, P = G.player;
       T.arena();
       const out = {};
-      const C = G.CURRENCY;
-      let tot = 0;
-      for (const id of G.CUR_IDS) tot += C[id].w;
-      out.w = { exalt: C.exalt.w, chaos: C.chaos.w, chisel: C.chisel.w, divine: C.divine.w, pExalt: C.exalt.w / tot, pDivine: C.divine.w / tot, tot };
-      // 真实抽样：rollCurrency 的分布
-      const cnt = {};
-      for (let i = 0; i < 20000; i++) { const id = G.rollCurrency(); cnt[id] = (cnt[id] || 0) + 1; }
-      out.roll = { exalt: cnt.exalt / 20000, chaos: cnt.chaos / 20000, chisel: (cnt.chisel || 0) / 20000, divine: cnt.divine / 20000 };
-
       const fake = (o) => Object.assign({ level: 5, x: P.x + 6, z: P.z, name: '测试' }, o);
       const kind = Object.keys(G.BOSSES)[1];
       const of = (k) => S.loot.filter((l) => l.kind === k).map((l) => l.data);
-      const rnd = Math.random, bk = save.bossKills, sup0 = save.supports;
+      const rnd = Math.random, bk = save.bossKills, sup0 = save.supports, sp0 = save.spark;
+      const got = (f) => { const a = save.spark; f(); return save.spark - a; };
       try {
         save.supports = ['multi']; // 不触发「第一只精英必掉辅助宝石」
-        Math.random = () => 0.999; // 靠几率的一律不出：只剩固定掉落和保底
+        Math.random = () => 0.999; // 靠几率的一律不出：只剩固定掉落
         save.bossKills = {};
-        G.dropLoot(fake({ isBoss: true, bossKind: kind }));
-        out.first = { cur: of('cur').sort().join(), sup: of('support').length };
+        out.first = { spark: got(() => G.dropLoot(fake({ isBoss: true, bossKind: kind }))), cur: of('cur').length, sup: of('support').length };
         T.clearLoot();
         save.bossKills = { [kind]: true };
-        G.dropLoot(fake({ isBoss: true, bossKind: kind }));
-        out.again = { cur: of('cur').sort().join(), sup: of('support').length };
+        out.again = { spark: got(() => G.dropLoot(fake({ isBoss: true, bossKind: kind }))), cur: of('cur').length, sup: of('support').length };
         T.clearLoot();
-        G.dropLoot(fake({ elite: true }));
-        G.dropLoot(fake({}));
+        out.elite = got(() => G.dropLoot(fake({ elite: true, level: 9 })));
+        out.chest = got(() => G.dropLoot(fake({ elite: true, chest: true, level: 9 })));
+        out.mini = got(() => G.dropLoot(fake({ elite: true, mini: true, level: 9 })));
+        out.mobMiss = got(() => G.dropLoot(fake({})));
         out.unlucky = of('support').length;
         T.clearLoot();
         Math.random = () => 0.001;
         G.dropLoot(fake({ elite: true }));
         out.eliteLucky = of('support').length;
         T.clearLoot();
-        G.dropLoot(fake({}));
+        out.mobHit = got(() => G.dropLoot(fake({ level: 13 })));
         out.mobLucky = of('support').length;
+        out.curAny = of('cur').length;
         T.clearLoot();
-        // 分解：稀有物品几率中了给升华石或乱流石，没中不给；魔法物品不给
-        const rare = G.rollItem(5, 2, 'ring'), magic = G.rollItem(5, 1, 'ring');
-        out.salvLucky = G.salvageResult(rare);
-        out.salvMagic = G.salvageResult(magic);
-        Math.random = () => 0.999;
-        out.salvUnlucky = G.salvageResult(rare);
+        // 分解：固定的数，按稀有度和物品等级（烬铸 / 渊契只看稀有度）
+        Math.random = rnd;
+        const it = (r) => Object.assign(G.rollItem(20, Math.min(r, 2), 'ring'), { rarity: r, ilvl: 20 });
+        out.salv = [0, 1, 2, 3, 4].map((r) => G.salvageSpark(it(r)));
       } finally {
         Math.random = rnd;
         save.bossKills = bk;
       }
-      // 抽样：分解稀有物品给出升华石 / 乱流石的比例
-      let hi = 0;
-      const rare = G.rollItem(5, 2, 'ring');
-      for (let i = 0; i < 4000; i++) { const o = G.salvageResult(rare); if (o.exalt || o.chaos) hi++; }
-      out.salvRate = hi / 4000;
-      // 抽样：普通怪 / 精英掉辅助宝石的实际几率（不真的生成掉落物）
+      { // salvageSpark 本身不取随机数
+        const it = G.rollItem(20, 2, 'ring');
+        let c = 0;
+        Math.random = () => (c++, 0.5);
+        try { G.salvageSpark(it); G.sellSpark(it); } finally { Math.random = rnd; }
+        out.salvRand = c;
+      }
+      // 抽样：普通怪 / 精英掉辅助宝石的实际几率（不真的生成掉落物）；普通怪拿到火星的比例
       const spawn = G.spawnLoot;
-      let mobSup = 0, eliteSup = 0;
+      let mobSup = 0, eliteSup = 0, mobSpark = 0;
       try {
         let n = 0;
         G.spawnLoot = (k) => { if (k === 'support') n++; return {}; };
+        const a = save.spark;
         for (let i = 0; i < 8000; i++) G.dropLoot(fake({}));
         mobSup = n / 8000;
+        mobSpark = (save.spark - a) / G.sparkAmt(G.SPARK.mob, 5) / 8000;
         n = 0;
         for (let i = 0; i < 3000; i++) G.dropLoot(fake({ elite: true }));
         eliteSup = n / 3000;
@@ -2457,33 +2450,32 @@ async function mainBody() {
         G.spawnLoot = spawn;
       }
       out.supRate = { mob: mobSup, elite: eliteSup, cfg: Object.assign({}, G.SUPPORT_DROP) };
-      // 重复的辅助宝石：拾取后化为 1 增幅尘（保持原样）
-      const aug0 = save.cur.augment;
+      out.mobSpark = mobSpark;
+      // 重复的辅助宝石：拾取后化为火星（G.SPARK.gemDup，按所在地图的等级）
+      save.spark = 0;
       const l = G.spawnLoot('support', 'multi', P.x, P.z);
       T.tp(l.x, l.z);
       G.debug.step(0.5);
-      out.dup = { picked: S.loot.indexOf(l) < 0, aug: save.cur.augment - aug0, n: save.supports.length, toast: T.toasts(), feed: document.getElementById('feed').innerText.replace(/\s+/g, ' '), want: '重复辅助宝石 → ' + G.CURRENCY.augment.name + ' ×1' };
+      const want = G.sparkAmt(G.SPARK.gemDup, G.sparkLvl());
+      out.dup = { picked: S.loot.indexOf(l) < 0, spark: save.spark, want, n: save.supports.length, toast: T.toasts(), feed: document.getElementById('feed').innerText.replace(/\s+/g, ' ') };
       save.supports = sup0;
+      save.spark = sp0;
       T.clearLoot();
       G.persist();
       return out;
     });
-    const w = r.w;
-    assert(w.exalt >= 12 && w.chaos >= 12 && w.chisel > w.divine && w.chisel < w.exalt && w.chisel < w.chaos && w.divine >= 5, '通货权重不对：' + JSON.stringify(w));
-    assert(w.pExalt > 0.1 && w.pDivine > 0.04, '升华石 / 重铸石的实际几率应比原来（9% / 4%）高：' + JSON.stringify(w));
-    assert(Math.abs(r.roll.exalt - w.pExalt) < 0.015 && Math.abs(r.roll.chisel - w.chisel / w.tot) < 0.012, 'rollCurrency 的分布和权重对不上：' + JSON.stringify(r.roll));
+    const A = (b, l) => Math.round((b * (10 + l)) / 10);
+    assert(r.first.spark === A(110, 5) && r.again.spark === A(40, 5), '首领应给 40 base 火星、首杀另加 70（5 级：' + A(110, 5) + ' / ' + A(40, 5) + '）：' + JSON.stringify(r));
+    assert(r.first.cur === 0 && r.again.cur === 0 && r.curAny === 0, '地上不应再掉通货：' + JSON.stringify(r));
     assert(r.first.sup === 3 && r.again.sup === 3, '首领应固定掉 3 颗辅助宝石：' + JSON.stringify(r));
-    const firstCur = r.first.cur.split(','), againCur = r.again.cur.split(',');
-    const n = (a, id) => a.filter((x) => x === id).length;
-    assert(firstCur.length === 6 && n(firstCur, 'exalt') === 1 && n(firstCur, 'chaos') === 1, '首领首杀应在 4 颗随机通货之外保底升华石、乱流石各一颗：' + r.first.cur);
-    assert(againCur.length === 4 && n(againCur, 'exalt') === 0 && n(againCur, 'chaos') === 0, '再打首领不应有保底：' + r.again.cur);
+    assert(r.elite === A(8, 9) && r.chest === A(8, 9) && r.mini === A(16, 9), '精英 / 宝箱 8 base、小首领 16 base（9 级）：' + JSON.stringify(r));
+    assert(r.mobMiss === 0 && r.mobHit === A(2, 13), '普通怪没中几率不给，中了给 2 base（13 级 ' + A(2, 13) + '）：' + JSON.stringify(r));
+    assert(Math.abs(r.mobSpark - 0.15) < 0.015, '普通怪拿到火星的比例应约 15%：' + r.mobSpark);
+    assert(JSON.stringify(r.salv) === JSON.stringify([A(1, 20), A(2, 20), A(5, 20), A(120, 20), A(120, 20)]) && r.salvRand === 0, '分解应固定给 1 / 2 / 5 / 120 base（20 级），不取随机数：' + JSON.stringify(r));
     assert(r.unlucky === 0 && r.eliteLucky === 1 && r.mobLucky === 1, '精英 / 普通怪的辅助宝石几率掉落不对：' + JSON.stringify(r));
-    assert(r.salvLucky.augment === 1 && (r.salvLucky.exalt === 1) !== (r.salvLucky.chaos === 1), '分解稀有物品几率中了应给升华石或乱流石之一：' + JSON.stringify(r.salvLucky));
-    assert(!r.salvUnlucky.exalt && !r.salvUnlucky.chaos && !r.salvMagic.exalt && !r.salvMagic.chaos, '没中几率 / 魔法物品不应给：' + JSON.stringify(r));
-    assert(r.salvRate > 0.12 && r.salvRate < 0.3, '分解稀有物品给升华石 / 乱流石的比例不对：' + r.salvRate);
     assert(r.supRate.mob > 0.027 && r.supRate.mob < 0.0525 && r.supRate.elite > 0.33 && r.supRate.elite < 0.6, '辅助宝石掉率应是普通 3.75%、精英 45%（辅助加到 33 种后 ×1.5，区间按原来的相对宽度）：' + JSON.stringify(r.supRate));
-    assert(r.dup.picked && r.dup.aug === 1 && r.dup.n === 1 && r.dup.feed.includes(r.dup.want) && !r.dup.toast.includes('重复'), '重复的辅助宝石应化为 1 增幅尘，拾取记录里写一行（不弹 toast）：' + JSON.stringify(r.dup));
-    return '升华石 ' + (w.pExalt * 100).toFixed(1) + '%，琢刻石 ' + ((w.chisel / w.tot) * 100).toFixed(1) + '%，辅助宝石 普通 ' + (r.supRate.mob * 100).toFixed(1) + '% / 精英 ' + (r.supRate.elite * 100).toFixed(0) + '%';
+    assert(r.dup.picked && r.dup.spark === r.dup.want && r.dup.n === 1 && r.dup.feed.includes('重复辅助宝石 → 火星 +' + r.dup.want) && !r.dup.toast.includes('重复'), '重复的辅助宝石应化为 7 base 火星，拾取记录里写一行（不弹 toast）：' + JSON.stringify(r.dup));
+    return '首领 ' + r.again.spark + '（首杀 ' + r.first.spark + '）· 精英 ' + r.elite + ' · 普通怪 ' + (r.mobSpark * 100).toFixed(1) + '% · 辅助宝石 普通 ' + (r.supRate.mob * 100).toFixed(1) + '% / 精英 ' + (r.supRate.elite * 100).toFixed(0) + '%';
   });
 
   await step('升级：经验满后升级、回满、得到天赋点并在 HUD 上提醒', async () => {
@@ -7854,8 +7846,8 @@ async function mainBody() {
       const b = G.debug.giveItem(2, 'helm');
       const c = G.debug.giveItem(2, 'boots');
       for (let i = 0; i < 3; i++) G.debug.giveItem(0);
-      G.save.cur.augment = 0;
-      return { a: a.uid, b: b.uid, c: c.uid, armour: G.player.armour };
+      G.save.spark = 0;
+      return { a: a.uid, b: b.uid, c: c.uid, armour: G.player.armour, cSpark: G.salvageSpark(c) };
     });
     await page.keyboard.press('KeyI');
     const cell = (uid) => '.cell[data-item="' + uid + '"]';
@@ -7888,8 +7880,8 @@ async function mainBody() {
 
     await clickCard(cell(ids.c));
     await page.click('[data-act="salvage"]');
-    r = await ev((ids) => ({ gone: !G.save.bag.some((it) => it.uid === ids.c), aug: G.save.cur.augment }), ids);
-    assert(r.gone && r.aug === 1, '分解稀有物品应移除物品并得到 1 增幅尘：' + JSON.stringify(r));
+    r = await ev((ids) => ({ gone: !G.save.bag.some((it) => it.uid === ids.c), aug: G.save.spark }), ids);
+    assert(r.gone && r.aug === ids.cSpark && r.aug > 0, '分解稀有物品应移除物品并得到 G.salvageSpark 的火星（forge-live，原来 1 增幅尘）：' + JSON.stringify(r));
 
     await page.click('[data-act="salvage-all"]');
     r = await ev(() => ({ normals: G.save.bag.filter((it) => it.rarity === 0).length, n: G.save.bag.length, dis: document.querySelector('[data-act="salvage-all"]').disabled }));
@@ -7898,223 +7890,54 @@ async function mainBody() {
     return '护甲 ' + ids.armour + ' → ' + armA;
   });
 
-  await step('通货：8 种通货都能通过背包界面改造合适的物品', async () => {
-    const uid = await ev(() => {
+  // forge-live：背包里的改造（8 种通货的按钮、琢刻石的词缀框、拖通货）整个拿掉了，改装备只在铁匠页（G.smith，见「铁匠·」几步）。
+  // 原来的三步（通货：8 种通货都能通过背包界面改造 / 琢刻石：只重洗选中的那一条 / 琢刻石：拖到物品上…）换成这一步
+  await uiStep('背包（forge-live）：没有通货栏、改造格和琢刻石框，拖不起通货；工具行写着火星；认识铁匠以前物品卡没有「去找铁匠」、B 键不开铁匠页，认识以后物品卡有「去找铁匠」、点了打开铁匠页并选中这一件', async () => {
+    const ids = await ev(() => {
       G.save.bag.length = 0;
-      for (const id of G.CUR_IDS) G.save.cur[id] = 1;
-      const it = G.debug.giveItem(0, 'ring');
-      const it2 = G.debug.giveItem(0, 'helm');
-      return { ring: it.uid, helm: it2.uid };
+      delete G.save.smith;
+      G.save.spark = 123;
+      return { ring: G.debug.giveItem(1, 'ring').uid, white: G.debug.giveItem(0, 'gloves').uid };
     });
-    const state = (u) => ev((u) => {
-      const it = G.save.bag.find((x) => x.uid === u);
-      const btn = {};
-      document.querySelectorAll('.craft-btn').forEach((b) => (btn[b.dataset.cur] = !b.disabled));
-      return { rarity: it.rarity, n: it.affixes.length, ids: it.affixes.map((a) => a.id).join(','), tiers: it.affixes.map((a) => a.tier).join(','), name: it.name, base: it.baseName, btn, cur: Object.assign({}, G.save.cur) };
-    }, u);
-    const use = async (cur) => {
-      const sel = '.craft-btn[data-cur="' + cur + '"]';
-      assert(await ev((s) => !document.querySelector(s).disabled, sel), cur + ' 按钮不可用');
-      await page.click(sel);
-    };
-    await clickCard('.cell[data-item="' + uid.ring + '"]');
-    let s = await state(uid.ring);
-    assert(s.btn.dust && s.btn.alch && !s.btn.augment && !s.btn.regal && !s.btn.exalt && !s.btn.chaos && !s.btn.chisel && !s.btn.divine, '普通物品的可用通货不对：' + JSON.stringify(s.btn));
-    await use('dust');
-    s = await state(uid.ring);
-    assert(s.rarity === 1 && s.n === 1 && s.cur.dust === 0 && s.name !== s.base, '微光尘：' + JSON.stringify(s));
-    assert(!s.btn.dust, '用完的通货按钮应禁用');
-    await use('augment');
-    s = await state(uid.ring);
-    assert(s.rarity === 1 && s.n === 2 && s.cur.augment === 0, '增幅尘：' + JSON.stringify(s));
-    await use('regal');
-    s = await state(uid.ring);
-    assert(s.rarity === 2 && s.n === 3 && s.cur.regal === 0, '冠冕石：' + JSON.stringify(s));
-    const rareName = s.name;
-    await use('exalt');
-    s = await state(uid.ring);
-    assert(s.rarity === 2 && s.n === 4 && s.cur.exalt === 0 && s.name === rareName, '升华石：' + JSON.stringify(s));
-    const before = s.ids;
-    await use('chaos');
-    s = await state(uid.ring);
-    assert(s.rarity === 2 && s.n === 4 && s.cur.chaos === 0 && s.ids !== before, '乱流石：' + JSON.stringify(s) + ' 之前 ' + before);
-    const ids = s.ids, tiers = s.tiers;
-    await use('divine');
-    s = await state(uid.ring);
-    assert(s.ids === ids && s.tiers === tiers && s.cur.divine === 0, '重铸石：' + JSON.stringify(s));
-    assert(new Set(s.ids.split(',')).size === 4, '出现了重复词缀：' + s.ids);
-    // 琢刻石：按钮先弹出词缀列表，点一条才真正使用
-    await use('chisel');
-    const pickIdx = await ev(() => { const b = document.querySelector('#confirm.on .cz-aff[data-act="chisel-pick"]'); return b ? +b.dataset.idx : -1; });
-    assert(pickIdx >= 0, '琢刻石按钮应弹出词缀选择框');
-    await page.click('#confirm .cz-aff[data-idx="' + pickIdx + '"]');
-    s = await state(uid.ring);
-    const a0 = ids.split(','), a1 = s.ids.split(',');
-    assert(s.cur.chisel === 0 && a1.length === 4 && a1.filter((x, i) => x !== a0[i]).length === 1 && a1[pickIdx] !== a0[pickIdx] && new Set(a1).size === 4, '琢刻石：' + JSON.stringify(s) + ' 之前 ' + ids);
-
-    await clickCard('.cell[data-item="' + uid.helm + '"]');
-    await use('alch');
-    s = await state(uid.helm);
-    assert(s.rarity === 2 && s.n === 4 && s.cur.alch === 0, '点金石：' + JSON.stringify(s));
-    assert(Object.values(s.btn).every((v) => !v), '通货用完后所有按钮都应禁用');
-    const refuse = await ev((u) => {
-      G.save.cur.dust = 1;
-      const it = G.save.bag.find((x) => x.uid === u);
-      const r = G.applyCurrency(it, 'dust');
-      const n = G.save.cur.dust;
-      G.save.cur.dust = 0;
-      return { r, n };
-    }, uid.helm);
-    assert(refuse.r === false && refuse.n === 1, '不适用的通货不应被消耗');
-    // 装备着的物品也能改造，属性立即生效
-    const eq = await ev(() => {
-      G.save.cur.dust = 1;
-      const w = G.save.equip.weapon;
-      const r = G.applyCurrency(w, 'dust');
-      return { r, rarity: w.rarity, n: w.affixes.length };
-    });
-    assert(eq.r && eq.rarity === 1 && eq.n === 1, '改造已装备的武器失败');
-    cleanText(await ev(() => T.bodyText()), '改造后的背包页');
-    await closePanel();
-  });
-
-  await step('琢刻石：只重洗选中的那一条（同为前缀 / 后缀、不重复、阶数不超过物品等级），其他词缀原样不动；普通物品、没选词缀时不能用且不消耗', async () => {
-    const r = await ev(() => {
-      const save = G.save;
-      const out = { bad: [], trials: 0, types: { prefix: 0, suffix: 0 } };
-      const snap = (it) => it.affixes.map((a) => a.id + ':' + a.tier + ':' + a.v);
-      const maxTier = (ilvl) => { let t = 0; G.TIER_ILVL.forEach((v, i) => { if (v <= ilvl) t = i; }); return t; };
-      save.cur.chisel = 0;
-      for (let k = 0; k < 160; k++) {
-        const slot = G.SLOTS[k % G.SLOTS.length];
-        const ilvl = 1 + (k * 7) % 22;
-        const it = G.rollItem(ilvl, k % 5 === 0 ? 1 : 2, slot);
-        if (it.rarity === 2) while (it.affixes.length < 6 && G.addAffix(it)) { /* 尽量填满，池子最紧的时候也要守规矩 */ }
-        const can = G.chiselable(it);
-        const idx = can.indexOf(true, k % Math.max(1, it.affixes.length)) >= 0 ? can.indexOf(true, k % Math.max(1, it.affixes.length)) : can.indexOf(true);
-        if (idx < 0) continue;
-        const b = snap(it), name = it.name;
-        const t0 = G.AFFIX_BY_ID[it.affixes[idx].id].type;
-        save.cur.chisel = 1;
-        const ok = G.applyCurrency(it, 'chisel', idx);
-        const a = snap(it);
-        const nw = it.affixes[idx], def = G.AFFIX_BY_ID[nw.id];
-        out.trials++;
-        out.types[t0]++;
-        const why = [];
-        if (!ok || save.cur.chisel !== 0) why.push('没有生效或没扣通货');
-        if (a.length !== b.length) why.push('词缀条数变了');
-        a.forEach((x, i) => { if (i !== idx && x !== b[i]) why.push('第 ' + i + ' 条被动了'); });
-        if (b[idx].split(':')[0] === nw.id) why.push('洗回了同一条');
-        if (def.type !== t0) why.push('类别变了 ' + t0 + ' → ' + def.type);
-        if (new Set(it.affixes.map((x) => x.id)).size !== it.affixes.length) why.push('出现重复词缀');
-        if (def.slots.indexOf(it.slot) < 0) why.push('不适用这个部位');
-        if (nw.tier > maxTier(it.ilvl) || (def.minIlvl && it.ilvl < def.minIlvl) || (def.rareOnly && it.rarity < 2)) why.push('阶数 / 物品等级限制不对');
-        if (it.rarity === 2 && it.name !== name) why.push('稀有物品的名字不该变');
-        if (why.length) out.bad.push(slot + ' ' + idx + ' ' + why.join('、') + ' ' + b.join('|') + ' → ' + a.join('|'));
-      }
-      // 普通物品：不能用，不消耗；没选词缀 / 选了不存在的下标：不消耗
-      const white = G.rollItem(5, 0, 'ring');
-      save.cur.chisel = 1;
-      out.white = { can: G.canCraft(white, 'chisel'), use: G.applyCurrency(white, 'chisel', 0), n: save.cur.chisel, msg: G.craft(white, 'chisel', 0).msg };
-      const rare = G.rollItem(10, 2, 'ring');
-      const before = snap(rare).join('|');
-      out.noIdx = { use: G.applyCurrency(rare, 'chisel'), use2: G.applyCurrency(rare, 'chisel', 99), n: save.cur.chisel, same: snap(rare).join('|') === before };
-      save.cur.chisel = 0;
-      out.none = { use: G.applyCurrency(rare, 'chisel', 0), same: snap(rare).join('|') === before };
-      // 魔法物品：前缀洗出来还是前缀，名字跟着词缀变
-      const magic = G.rollItem(8, 1, 'helm');
-      while (magic.affixes.length < 2 && G.addAffix(magic)) { /* 补满两条 */ }
-      save.cur.chisel = 1;
-      const mi = G.chiselable(magic).indexOf(true);
-      const mb = snap(magic);
-      out.magic = { ok: G.applyCurrency(magic, 'chisel', mi), n: magic.affixes.length, kept: snap(magic).filter((x, i) => i !== mi && x === mb[i]).length, nameOk: magic.name !== magic.baseName };
-      save.cur.chisel = 0;
-      return out;
-    });
-    assert(r.bad.length === 0, '琢刻石重洗出错：' + r.bad.slice(0, 4).join(' ｜ '));
-    assert(r.trials >= 140 && r.types.prefix > 20 && r.types.suffix > 20, '琢刻石试得太少：' + JSON.stringify({ trials: r.trials, types: r.types }));
-    assert(!r.white.can && r.white.use === false && r.white.n === 1 && r.white.msg.includes('魔法或稀有'), '普通物品不能用琢刻石，也不消耗：' + JSON.stringify(r.white));
-    assert(r.noIdx.use === false && r.noIdx.use2 === false && r.noIdx.n === 1 && r.noIdx.same, '没选词缀时不应使用：' + JSON.stringify(r.noIdx));
-    assert(r.none.use === false && r.none.same, '没有琢刻石时不能用：' + JSON.stringify(r.none));
-    assert(r.magic.ok && r.magic.n === 2 && r.magic.kept === 1 && r.magic.nameOk, '魔法物品用琢刻石不对：' + JSON.stringify(r.magic));
-    return r.trials + ' 次（前缀 ' + r.types.prefix + ' / 后缀 ' + r.types.suffix + '）';
-  });
-
-  await uiStep('琢刻石：拖到物品上 / 点改造按钮先弹出词缀列表（每条「重洗这一条」、取消、Esc），取消或 Esc 不消耗，点一条只换那一条', async () => {
-    const uid = await ev(() => {
-      G.save.bag.length = 0;
-      G.save.cur.chisel = 2;
-      const it = G.debug.giveItem(2, 'ring', undefined, 12);
-      while (it.affixes.length < 6 && G.addAffix(it)) { /* 填满 */ }
-      G.debug.giveItem(0, 'boots');
-      return it.uid;
-    });
-    const cell = '.cell[data-item="' + uid + '"]';
-    const st = () => ev((u) => {
-      const it = G.save.bag.find((x) => x.uid === u);
-      const box = document.getElementById('confirm');
-      return {
-        aff: it.affixes.map((a) => a.id + ':' + a.tier + ':' + a.v), n: G.save.cur.chisel, tab: T.tab(),
-        on: box.classList.contains('on') && box.classList.contains('chisel'),
-        picks: box.querySelectorAll('.cz-aff[data-act="chisel-pick"]').length,
-        labels: Array.from(box.querySelectorAll('.cz-aff[data-act="chisel-pick"] b')).map((b) => b.textContent),
-        cancel: !!box.querySelector('[data-act="drop-no"]'), text: box.innerText, rect: T.rect('#confirm'), w: innerWidth, h: innerHeight,
-        msg: (document.querySelector('.inv-msg.ok') || {}).textContent || '',
-      };
-    }, uid);
     await page.keyboard.press('KeyI');
-    // 拖到普通物品上：不适用（变暗）且没有选择框
-    let mid = null;
-    const white = await ev(() => G.save.bag.find((x) => x.rarity === 0).uid);
-    await dragTo('.cur[data-cur="chisel"]', '.cell[data-item="' + white + '"]', async () => {
-      mid = await ev((u) => ({ no: document.querySelector('.cell[data-item="' + u + '"]').classList.contains('drop-no'), cap: document.querySelector('#drag-ghost em').textContent }), white);
-    });
-    let s = await st();
-    assert(mid.no && !s.on && s.n === 2, '琢刻石拖到普通物品上应拒绝：' + JSON.stringify(mid));
-    // 拖到稀有物品上：弹出选择框，每条词缀一个「重洗这一条」
-    const a0 = (await st()).aff;
-    await dragTo('.cur[data-cur="chisel"]', cell, async () => {
-      mid = await ev(() => document.querySelector('#drag-ghost em').textContent);
-    });
-    s = await st();
-    assert(mid.includes('琢刻石') && s.on && s.picks === a0.length && s.labels.every((t) => t === '重洗这一条') && s.cancel && s.text.includes('Esc'), '拖放后应弹出词缀选择框：' + JSON.stringify(s));
-    assert(s.rect.l >= 0 && s.rect.r <= s.w && s.rect.t >= 0 && s.rect.b <= s.h, '选择框跑出了窗口：' + JSON.stringify(s.rect));
-    assert(s.n === 2 && s.aff.join() === a0.join(), '弹出选择框时还不该消耗：' + JSON.stringify(s));
-    // Esc：只关选择框，背包还开着，什么都没变
-    await page.keyboard.press('Escape');
-    s = await st();
-    assert(!s.on && s.tab === 'inv' && s.n === 2 && s.aff.join() === a0.join(), 'Esc 应只取消选择框且不消耗：' + JSON.stringify(s));
-    // 改造按钮 → 选择框 → 取消
-    await clickCard(cell);
-    await page.click('.craft-btn[data-cur="chisel"]');
-    s = await st();
-    assert(s.on && s.picks === a0.length, '点改造按钮应弹出选择框');
-    await page.click('#confirm [data-act="drop-no"]');
-    s = await st();
-    assert(!s.on && s.tab === 'inv' && s.n === 2 && s.aff.join() === a0.join(), '取消后不应消耗：' + JSON.stringify(s));
-    // 再开一次，点第一条后缀：只换这一条，类别不变
-    await page.click('.craft-btn[data-cur="chisel"]');
-    const idx = await ev(() => { const b = Array.from(document.querySelectorAll('#confirm .cz-aff.suffix[data-act="chisel-pick"]')); return b.length ? +b[0].dataset.idx : -1; });
-    assert(idx >= 0, '选择框里应能选后缀');
-    await page.click('#confirm .cz-aff[data-idx="' + idx + '"]');
-    s = await st();
-    const t = await ev((o) => G.AFFIX_BY_ID[o.id].type, { id: s.aff[idx].split(':')[0] });
-    assert(!s.on && s.n === 1 && s.aff.filter((x, i) => x !== a0[i]).length === 1 && s.aff[idx] !== a0[idx] && t === 'suffix', '点选后应只重洗那一条：' + JSON.stringify({ a0, a: s.aff, idx, t }));
-    assert(s.msg.includes('琢刻石') && s.msg.includes('→'), '应提示换掉了哪一条：' + s.msg);
-    cleanText(await ev(() => T.bodyText()), '用过琢刻石的背包页');
+    await clickCard('.cell[data-item="' + ids.ring + '"]');
+    const look = () => ev(() => ({
+      curRow: document.querySelectorAll('.cur-row, .cur[data-cur], [data-drag^="cur:"]').length,
+      craft: document.querySelectorAll('.craft-btn, [data-act="craft"], [data-act="craftview"], .craft-grid, .craft-list').length,
+      spark: (document.querySelector('#panel .spark-n b') || {}).textContent || '',
+      go: !!document.querySelector('.sheet [data-act="smith-go"]'),
+      tab: !document.querySelector('#tabs [data-tab="smith"]').hidden,
+    }));
+    let r = await look();
+    assert(r.curRow === 0 && r.craft === 0, '背包里不应再有通货栏 / 改造格：' + JSON.stringify(r));
+    assert(r.spark === '123', '背包工具行应写着现有的火星：' + JSON.stringify(r));
+    assert(!r.go && !r.tab, '认识铁匠以前：物品卡不应有「去找铁匠」、铁匠页签藏着：' + JSON.stringify(r));
     await closePanel();
-    return '第 ' + (idx + 1) + ' 条：' + s.msg;
+    await page.keyboard.press('KeyB');
+    r = await ev(() => ({ open: document.getElementById('panel').classList.contains('on'), tab: document.getElementById('panel-body').dataset.tab, api: G.ui.open('smith'), open2: document.getElementById('panel').classList.contains('on') }));
+    assert(!r.open && !r.open2, '认识铁匠以前 B 键 / G.ui.open(\'smith\') 不应打开铁匠页：' + JSON.stringify(r));
+    // 认识以后
+    await ev(() => { G.save.smith = 1; });
+    await page.keyboard.press('KeyI');
+    await clickCard('.cell[data-item="' + ids.ring + '"]');
+    r = await look();
+    assert(r.go && r.tab && r.craft === 0, '认识铁匠以后：物品卡有「去找铁匠」、页签露出来，背包里照样没有改造：' + JSON.stringify(r));
+    await page.click('.sheet [data-act="smith-go"]');
+    r = await ev((u) => ({ tab: document.getElementById('panel-body').dataset.tab, sel: !!document.querySelector('.smith [data-item="' + u + '"].sel, .smith .sel[data-item="' + u + '"]') }), ids.ring);
+    assert(r.tab === 'smith' && r.sel, '「去找铁匠」应打开铁匠页并选中这一件：' + JSON.stringify(r));
+    // 拖不起通货：没有 data-drag="cur:…" 的东西，拖物品照常
+    await closePanel();
+    await ev(() => { delete G.save.smith; G.save.spark = 0; G.save.bag.length = 0; G.persist(); });
+    return '背包没有改造 · 火星 123 · 认识以后「去找铁匠」→ 铁匠页';
   });
 
-  // ------------------------------------------------------------------ v2 界面：图标 / 拖拽 / 换装评估 / 背包整理
-  await uiStep('图标：装备各基底各档、通货、技能、辅助宝石都有各不相同的图标，并用在背包 / 装备栏 / 通货 / 改造按钮上', async () => {
+  await uiStep('图标：装备各基底各档、火星、技能、辅助宝石都有各不相同的图标，并用在背包 / 装备栏 / 火星的数上（forge-live：通货图标不再预热，背包没有改造按钮）', async () => {
     await ev(() => {
       G.save.bag.length = 0;
       for (const slot of G.SLOTS) G.debug.giveItem(1, slot);
       G.ui.open('inv');
     });
-    await clickCard('.cell[data-item]'); // 选中一件，弹出物品卡（详情与改造按钮）
+    await clickCard('.cell[data-item]'); // 选中一件，弹出物品卡
     const r = await ev(() => {
       const keys = G.icons.keys();
       const urls = keys.map((k) => G.icons.url(k));
@@ -8123,15 +7946,15 @@ async function mainBody() {
       const sizes = cells.map((n) => n.getBoundingClientRect().width);
       return {
         n: keys.length, bad: keys.filter((k, i) => !/^data:image\/png;base64,/.test(urls[i]) || urls[i].length < 1500), uniq: new Set(urls).size,
-        kinds: ['it-', 'cur-', 'sk-', 'sup-', 'ail-', 'blank'].map((p) => keys.filter((k) => k.startsWith(p)).length).join(),
+        kinds: ['it-', 'cur-', 'sk-', 'sup-', 'ail-', 'blank', 'spark'].map((p) => keys.filter((k) => k.startsWith(p)).length).join(),
         // 应有的数量：每个装备基底的每一档名字、每个技能（含武器技、烬铸技、远程普攻与量表技）
         // 混沌流：异常图标多了渊缚（6 个），星蚀有自己的物品图标（it-uq-xingshi，算在装备那一类里）
-        want: [G.SLOTS.reduce((n, sl) => n + G.BASES[sl].reduce((m, b) => m + b.names.length, 0), 0) + (G.icons.uqIcons ? G.icons.uqIcons().length : 0), G.CUR_IDS.length, Object.keys(G.SKILLS).length, Object.keys(G.SUPPORTS).length, 7, 1].join(), // 异常小签 6 → 7：skill-expand 加了流血
+        want: [G.SLOTS.reduce((n, sl) => n + G.BASES[sl].reduce((m, b) => m + b.names.length, 0), 0) + (G.icons.uqIcons ? G.icons.uqIcons().length : 0), 0, Object.keys(G.SKILLS).length, Object.keys(G.SUPPORTS).length, 7, 1, 1].join(), // 异常小签 6 → 7：skill-expand 加了流血；forge-live：通货 8 → 0，火星 1
         cellIcons: cells.length, cellOk: cells.every((n) => !!bg(n)), minSize: Math.min.apply(null, sizes), maxSize: Math.max.apply(null, sizes),
         distinct: new Set(cells.map(bg)).size,
         eq: Array.from(document.querySelectorAll('.eq > .ico')).filter((n) => !!bg(n)).length,
-        cur: Array.from(document.querySelectorAll('.cur > .ico')).filter((n) => !!bg(n)).length,
-        craft: Array.from(document.querySelectorAll('.craft-btn > .ico')).filter((n) => !!bg(n)).length,
+        cur: Array.from(document.querySelectorAll('.spark-n > .ico')).filter((n) => !!bg(n)).length,
+        craft: document.querySelectorAll('.craft-btn').length,
         head: !!document.querySelector('.sheet .sh-head .ibox > .ico'),
         glyphLeft: document.querySelectorAll('.c-glyph, .s-glyph').length,
       };
@@ -8141,7 +7964,7 @@ async function mainBody() {
     assert(r.kinds === r.want, '图标数量不对（应为 ' + r.want + '）：' + r.kinds);
     assert(r.cellIcons === 8 && r.cellOk && r.distinct === 8, '背包格图标不对：' + JSON.stringify(r));
     assert(r.minSize >= 44 && r.maxSize <= 64, '背包格图标应在 44–64 像素之间：' + r.minSize + '–' + r.maxSize);
-    assert(r.eq === 8 && r.cur === 8 && r.craft === 8 && r.head && r.glyphLeft === 0, '装备栏 / 通货 / 改造按钮 / 详情没有全部换成图标：' + JSON.stringify(r));
+    assert(r.eq === 8 && r.cur === 1 && r.craft === 0 && r.head && r.glyphLeft === 0, '装备栏 / 火星的数 / 详情没有全部换成图标（背包里不该有改造按钮）：' + JSON.stringify(r));
     // icon-prewarm（图标改用 CPU 画布）：每张图标解码出来都真有内容——128×128 里不透明（α > 8）的像素至少 2000（现在最少的约 3800）
     const px = await ev(async () => {
       const keys = G.icons.keys(), c = document.createElement('canvas');
@@ -8321,37 +8144,16 @@ async function mainBody() {
     await closePanel();
   });
 
-  await uiStep('拖拽：通货拖到物品上改造（不适用的变暗且不消耗），物品拖出窗口丢到脚边（稀有需确认），丢下的不会被立刻吸回', async () => {
+  // forge-live：拖通货改造那一半拿掉了（背包里没有通货），拖出窗口丢东西照旧
+  await uiStep('拖拽：物品拖出窗口丢到脚边（稀有需确认），丢下的不会被立刻吸回', async () => {
     const ids = await ev(() => {
       G.save.bag.length = 0;
-      for (const id of G.CUR_IDS) G.save.cur[id] = 2;
       T.clearLoot();
       return { boots: G.debug.giveItem(0, 'boots').uid, body: G.debug.giveItem(2, 'body').uid, belt: G.debug.giveItem(0, 'belt').uid, ring: G.debug.giveItem(0, 'ring').uid };
     });
     const cell = (u) => '.cell[data-item="' + u + '"]';
     await page.keyboard.press('KeyI');
-    let mid = null;
-    await dragTo('.cur[data-cur="dust"]', cell(ids.boots), async () => {
-      mid = await ev((ids) => ({
-        lit: document.querySelectorAll('.cell.drop-ok').length, rareDim: document.querySelector('.cell[data-item="' + ids.body + '"]').classList.contains('drop-no'),
-        cap: document.querySelector('#drag-ghost em').textContent,
-      }), ids);
-    });
-    assert(mid.lit === 3 && mid.rareDim && mid.cap.includes('使用微光尘'), '拖通货时可用 / 不可用的物品没有区分：' + JSON.stringify(mid));
-    let r = await ev((u) => { const i = G.save.bag.find((x) => x.uid === u); return { rarity: i.rarity, n: i.affixes.length, dust: G.save.cur.dust, sel: !!document.querySelector('.cell.sel[data-item="' + u + '"]') }; }, ids.boots);
-    assert(r.rarity === 1 && r.n === 1 && r.dust === 1 && r.sel, '通货拖到物品上没有生效：' + JSON.stringify(r));
-    await dragTo('.cur[data-cur="dust"]', cell(ids.body));
-    r = await ev(() => ({ dust: G.save.cur.dust, msg: (document.querySelector('.inv-msg') || {}).textContent || '' }));
-    assert(r.dust === 1 && r.msg.includes('只能用于普通物品'), '不适用的通货不应消耗，并说明原因：' + JSON.stringify(r));
-    await clickCard(cell(ids.ring));
-    await dragTo('.cur[data-cur="alch"]', '.detail-card');
-    r = await ev((u) => ({ rarity: G.save.bag.find((x) => x.uid === u).rarity, alch: G.save.cur.alch }), ids.ring);
-    assert(r.rarity === 2 && r.alch === 1, '通货拖到详情卡上没有生效：' + JSON.stringify(r));
-    await page.keyboard.press('Escape'); // 收起物品卡：桌面卡片放在格子外面、盖着装备栏（拖通货时卡片留着当落点）
-    await dragTo('.cur[data-cur="divine"]', '.eq[data-slot="weapon"]');
-    r = await ev(() => ({ divine: G.save.cur.divine, w: G.save.equip.weapon.rarity }));
-    assert(r.divine === (r.w >= 1 ? 1 : 2), '通货拖到装备栏的结果不对：' + JSON.stringify(r));
-
+    let mid = null, r;
     // 拖出窗口：普通物品直接丢，稀有物品先确认
     const vp = page.viewportSize();
     await dragTo(cell(ids.belt), { x: 10, y: vp.height / 2 }, async () => {
@@ -8397,20 +8199,16 @@ async function mainBody() {
     assert(r.back, '走开再回来应能重新自动拾取');
   });
 
-  await uiStep('拖拽：物品卡开着时（桌面卡片盖在装备栏上）从背包拖到装备栏照样穿上——开始拖就收起卡片；拖通货时卡片留着当落点', async () => {
+  // forge-live：「拖通货时卡片留着当落点」那一半拿掉了（背包里没有通货）
+  await uiStep('拖拽：物品卡开着时（桌面卡片盖在装备栏上）从背包拖到装备栏照样穿上——开始拖就收起卡片', async () => {
     const ids = await ev(() => {
       G.save.bag.length = 0;
       delete G.save.equip.boots;
-      G.save.cur.dust = 2;
       return { a: G.debug.giveItem(1, 'ring').uid, b: G.debug.giveItem(0, 'boots').uid, white: G.debug.giveItem(0, 'gloves').uid };
     });
     const cell = (u) => '.cell[data-item="' + u + '"]';
     await page.keyboard.press('KeyI');
-    // 通货拖到卡片上：卡片一直开着，改造生效
-    await clickCard(cell(ids.white));
-    await dragTo('.cur[data-cur="dust"]', '.sheet .detail-card');
-    let r = await ev((u) => ({ card: !!document.querySelector('#panel .sheet'), rarity: G.save.bag.find((x) => x.uid === u).rarity }), ids.white);
-    assert(r.card && r.rarity === 1, '拖通货到卡片上：卡片应留着、物品变成魔法：' + JSON.stringify(r));
+    let r;
     // 卡片开着（盖着装备栏），从背包把鞋子拖到鞋子格
     await clickCard(cell(ids.a));
     const covered = await ev(() => {
@@ -8523,7 +8321,7 @@ async function mainBody() {
     await ev(() => {
       G.save.bag.length = 0;
       for (let i = 0; i < 14; i++) G.debug.giveItem(i % 3, G.SLOTS[(i * 3) % 8]);
-      G.save.cur.dust = 0;
+      G.save.spark = 0;
     });
     await page.keyboard.press('KeyI');
     await openFilter();
@@ -8539,6 +8337,7 @@ async function mainBody() {
         sorted, dom: Array.from(document.querySelectorAll('.cell[data-item]')).map((n) => n.dataset.item).join() === uids,
         stored: JSON.parse(localStorage.getItem('cinder-abyss-save-v1')).bag.map((i) => i.uid).join() === uids,
         n0: b.filter((i) => i.rarity === 0).length, n1: b.filter((i) => i.rarity === 1).length, btn: document.querySelector('[data-act="salvage-all"]').textContent,
+        sp: b.filter((i) => i.rarity <= 1).reduce((a, i) => a + G.salvageSpark(i), 0), // forge-live：分解普通 + 魔法该得的火星（固定的数）
       };
     });
     assert(r.sorted && r.dom && r.stored, '排序不对或没有存档：' + JSON.stringify(r));
@@ -8548,9 +8347,9 @@ async function mainBody() {
     let r2 = await ev(() => ({ btn: document.querySelector('[data-act="salvage-all"]').textContent, opt: G.save.opts.salvageMagic }));
     assert(r2.opt && r2.btn.includes('（' + (r.n0 + r.n1) + '）'), '勾选「含魔法」后数量应包含魔法物品：' + r2.btn);
     await page.click('[data-act="salvage-all"]');
-    r2 = await ev(() => ({ left: G.save.bag.map((i) => i.rarity).join(''), msg: (document.querySelector('.inv-tips.res') || {}).innerText || '', dis: document.querySelector('[data-act="salvage-all"]').disabled, dust: G.save.cur.dust }));
+    r2 = await ev(() => ({ left: G.save.bag.map((i) => i.rarity).join(''), msg: (document.querySelector('.inv-tips.res') || {}).innerText || '', dis: document.querySelector('[data-act="salvage-all"]').disabled, spark: G.save.spark }));
     assert(/^2+$/.test(r2.left) && r2.dis, '一键分解后应只剩稀有物品：' + r2.left);
-    assert(r2.msg.includes('分解了 ' + (r.n0 + r.n1) + ' 件') && (r2.dust ? r2.msg.includes('微光尘 ×' + r2.dust) : r2.msg.includes('没有分解出通货')), '分解小结不对：' + r2.msg);
+    assert(r2.msg.includes('分解了 ' + (r.n0 + r.n1) + ' 件') && r2.spark === r.sp && r2.msg.includes(r.sp + ' 火星'), '分解小结不对（应得 ' + r.sp + ' 火星）：' + r2.msg + ' / ' + r2.spark);
     await clickCard('.cell[data-item]');
     await page.hover('.detail-card .ic-line.aff');
     r2 = await ev(() => ({ on: document.getElementById('tip').classList.contains('on'), rows: document.querySelectorAll('#tip .tr-row').length, now: document.querySelectorAll('#tip .tr-row.now').length, txt: document.getElementById('tip').innerText }));
@@ -8575,8 +8374,7 @@ async function mainBody() {
       const put = (kind, data, x) => { const l = G.spawnLoot(kind, data, 0, 0); l.x = x; l.z = 0; l.mesh.position.set(x, 0, 0); return l; };
       put('item', G.rollItem(1, 0, 'boots'), 0.3);
       put('item', G.rollItem(1, 1, 'ring'), -0.3);
-      put('cur', 'regal', 0.1);
-      put('cur', 'regal', -0.1);
+      G.ui.feedClear();
       G.debug.step(0.6);
       const out = { loot: G.state.loot.length, bag: G.save.bag.map((i) => i.rarity).join(), feed: document.getElementById('feed').innerText, icons: document.querySelectorAll('#feed .fd .ico').length };
       // 折叠普通名牌
@@ -8586,7 +8384,7 @@ async function mainBody() {
       return out;
     });
     assert(r2.loot === 0 && r2.bag === '1', '自动分解：普通物品不应进背包，魔法物品照常拾取：' + JSON.stringify(r2));
-    assert(r2.feed.includes('已丢弃') && r2.feed.includes('冠冕石') && r2.feed.includes('×2') && r2.icons >= 3, '拾取记录不对：' + JSON.stringify(r2));
+    assert(r2.feed.includes('已分解') && r2.feed.includes('火星') && r2.icons >= 3, '拾取记录不对（自动分解的普通物品写「已分解」，得的火星并进「火星 +N」）：' + JSON.stringify(r2));
     await page.mouse.move(1000, 620);
     await ev(() => G.debug.hold(false));
     await until(() => window.__pip.label === '·').catch(() => {
@@ -8606,7 +8404,7 @@ async function mainBody() {
     // 准备：头盔位空着（背包里的稀有头盔评估为 ▲），戒指位戴一枚高等级稀有戒指（背包里的低等级稀有戒指不是 ▲）
     let r = await ev(() => {
       const save = G.save;
-      window.__srKeep = { equip: Object.assign({}, save.equip), opts: Object.assign({}, save.opts), cur: Object.assign({}, save.cur) };
+      window.__srKeep = { equip: Object.assign({}, save.equip), opts: Object.assign({}, save.opts), spark: save.spark };
       save.bag.length = 0;
       delete save.equip.helm;
       save.equip.ring = G.rollItem(80, 2, 'ring');
@@ -8695,20 +8493,21 @@ async function mainBody() {
     await page.click('[data-act="opt"][data-opt="salvageMagic"]');
     await page.click('[data-act="opt"][data-opt="salvageRare"]');
 
-    // 两次确认：第一下只上膛（件数 + 预计收获），不动背包和通货，不掷骰子；超时作废
-    const snap = () => ev(() => ({ bag: G.save.bag.map((i) => i.uid).join(), cur: JSON.stringify(G.save.cur) }));
+    // 两次确认：第一下只上膛（件数 + 会得到多少火星），不动背包和火星，不掷骰子；超时作废
+    const snap = () => ev(() => ({ bag: G.save.bag.map((i) => i.uid).join(), cur: G.save.spark }));
     const s0 = await snap();
     await ev(() => { window.__srRnd = 0; const f = Math.random; window.__srRf = f; Math.random = function () { window.__srRnd++; return f.call(this); }; });
     await page.click('[data-act="salvage-all"]');
       r = await ev(() => {
       Math.random = window.__srRf;
-      const aug = document.querySelector('.inv-tips.res.bulk-on .bulk-c[data-tip="cur:augment"]');
+      const aug = document.querySelector('.inv-tips.res.bulk-on .res-cur.spark-c');
       return { n: window.__srRnd, foot: (document.querySelector('.inv-tips.res.bulk-on') || {}).innerText || '', aug: aug ? aug.textContent : '', tip: document.querySelector('[data-act="salvage-all"]').dataset.tip || '' };
     });
     b = await btn();
     let s1 = await snap();
     assert(b.armed && b.txt.includes('确认分解（8）') && s1.bag === s0.bag && s1.cur === s0.cur, '含稀有时第一下应只上膛：' + JSON.stringify({ b, same: s1.bag === s0.bag && s1.cur === s0.cur }));
-    assert(r.foot.includes('再点一次确认') && r.foot.includes('分解 8 件（稀有 3）') && r.foot.includes('预计') && r.aug === '×3', '上膛时应写件数和预计收获：' + JSON.stringify(r));
+    assert(r.foot.includes('再点一次确认') && r.foot.includes('分解 8 件（稀有 3）') && r.foot.includes('得到') && /^\d+ 火星$/.test(r.aug), '上膛时应写件数和会得到多少火星：' + JSON.stringify(r));
+    const armSpark = parseInt(r.aug, 10);
     assert(r.tip.includes('更强（▲）的稀有 1 件') && r.tip.includes('锁定的 2 件') && r.tip.includes('烬铸 / 渊契 2 件'), '上膛按钮的浮窗应写会留下什么：' + r.tip);
     assert(r.n === 0, '上膛预览不应调用 Math.random：' + r.n + ' 次');
     assert(!/undefined|NaN|\[object/.test(r.foot), '一键分解确认那一行有未格式化的文本：' + r.foot);
@@ -8731,13 +8530,13 @@ async function mainBody() {
         gone: Object.keys(ids).filter((k) => ![].concat(ids[k]).some(has)).sort().join(),
         n: G.save.bag.length, ring: G.save.equip.ring && G.save.equip.ring.uid,
         msg: (document.querySelector('.inv-tips.res') || {}).innerText || '', armed: document.querySelector('[data-act="salvage-all"]').classList.contains('armed'),
-        aug: G.save.cur.augment,
+        aug: G.save.spark,
       };
     }, ids);
     assert(r.left === 'nLock,rLock,rUp,rq,uq' && r.gone === 'm,n,rDown' && r.n === 5, '一键分解应跳过锁定 / ▲ 稀有 / 烬铸 / 渊契：' + JSON.stringify(r));
     const eqUid = await ev(() => window.__srKeep && G.save.equip.ring.uid);
     assert(r.ring === eqUid && !r.armed, '身上的装备不应被分解：' + JSON.stringify(r));
-    assert(r.msg.includes('分解了 8 件') && r.msg.includes('普通 3') && r.msg.includes('魔法 2') && r.msg.includes('稀有 3') && r.msg.includes('增幅尘 ×'), '分解小结不对：' + r.msg);
+    assert(r.msg.includes('分解了 8 件') && r.msg.includes('普通 3') && r.msg.includes('魔法 2') && r.msg.includes('稀有 3') && r.msg.includes(armSpark + ' 火星') && r.aug - s0.cur === armSpark, '分解小结不对（上膛时写的 ' + armSpark + ' 火星应正好到账）：' + r.msg + ' / ' + (r.aug - s0.cur));
     // 没有稀有时不用确认（照旧一下就分）
     await ev(() => { G.debug.giveItem(0, 'boots'); G.ui.refresh && G.ui.refresh(); });
     await closePanel();
@@ -8820,32 +8619,28 @@ async function mainBody() {
         save.bag = JSON.parse(items);
         // 先把评估算好（评估本身不该掷骰子，这里也不让它混进来）
         save.bag.forEach((it) => it.rarity === 2 && G.ui.verdict(it));
-        for (const k in save.cur) save.cur[k] = 0;
+        save.spark = 0;
         Math.random = seeded(4242);
         const got = G.salvageBulk(cap, keep);
         Math.random = rnd0;
-        const a = JSON.stringify(save.cur);
-        // 参照：原来的写法——按背包顺序，稀有度够的逐件 salvageResult
+        const a = save.spark;
+        // 参照：逐件 G.salvageSpark（forge-live：分解给的火星是固定的数）
         save.bag = JSON.parse(items);
         const plan = new Set(save.bag.filter((it) => it.rarity <= cap && !(keep(it))).map((it) => it.uid));
-        for (const k in save.cur) save.cur[k] = 0;
-        Math.random = seeded(4242);
-        const sum = {};
-        for (const it of save.bag) if (plan.has(it.uid)) { const res = G.salvageResult(it); for (const id in res) sum[id] = (sum[id] || 0) + res[id]; }
-        Math.random = rnd0;
-        for (const id in sum) save.cur[id] += sum[id];
-        out.push({ cap, same: a === JSON.stringify(save.cur), n: got ? got.n : 0, want: plan.size, cur: a });
+        let sum = 0;
+        for (const it of save.bag) if (plan.has(it.uid)) sum += G.salvageSpark(it);
+        out.push({ cap, same: a === sum && got.spark === sum, n: got ? got.n : 0, want: plan.size, cur: a });
       }
       save.bag.length = 0;
       return out;
     });
-    assert(r.every((x) => x.same && x.n === x.want && x.n > 0), '同种子下一键分解的收获和逐件结算不一样：' + JSON.stringify(r));
+    assert(r.every((x) => x.same && x.n === x.want && x.n > 0), '一键分解的火星和逐件 G.salvageSpark 加起来不一样：' + JSON.stringify(r));
     await ev(() => {
       const k = window.__srKeep, save = G.save;
       for (const s of G.SLOTS) delete save.equip[s];
       Object.assign(save.equip, k.equip);
       Object.assign(save.opts, k.opts);
-      save.cur = Object.assign({}, k.cur);
+      save.spark = k.spark;
       save.bag.length = 0;
       T.clearLoot();
       G.computeStats();
@@ -8856,7 +8651,7 @@ async function mainBody() {
     return '8 件（稀有 3）· 同种子 ' + r.map((x) => x.n).join(' / ') + ' 件一致';
   }));
 
-  await uiStep('自动分解其他职业武器（T36）：新存档 / 老存档默认关、开关随存档往返；没有职业时设置里不显示；第一次打开先在行里确认（取消不开、确认过以后再开不问）；开着时捡到别的职业的武器按 G.salvageResult 化成通货（同种子收获一样，拾取记录一件一行、几件并成一行按通货合计、背包满了也分），本职业的、锁定的、烬铸、自己丢下的、拾烬客买的照常进背包，仓库 / 身上 / 背包里已有的不动；关着时和原来一样（不调 salvageResult）', async () => {
+  await uiStep('自动分解其他职业武器（T36）：新存档 / 老存档默认关、开关随存档往返；没有职业时设置里不显示；第一次打开先在行里确认（取消不开、确认过以后再开不问）；开着时捡到别的职业的武器按 G.salvageSpark 化成火星（forge-live：和手动分解一样多，拾取记录一件一行、几件并成一行按火星合计、背包满了也分），本职业的、锁定的、烬铸、自己丢下的、拾烬客买的照常进背包，仓库 / 身上 / 背包里已有的不动；关着时和原来一样（不调 salvageSpark）', async () => {
     // 存档：新存档、有职业的新存档、老存档（没有这一项）都是关；存档里是开就读成开
     let r = await ev((KEY) => {
       // 关着时存档里没有这个键（从没打开过的存档和以前一字不差，见 game.js 的 opts）
@@ -8891,7 +8686,7 @@ async function mainBody() {
     await closeSettings();
     await ev(() => {
       const S = G.save;
-      window.__ocKeep = { cls: S.cls, lock: S.clsLock, seen: S.tut.ascls, uniq: JSON.stringify(S.uniq), opts: Object.assign({}, S.opts), equip: Object.assign({}, S.equip), cur: Object.assign({}, S.cur) };
+      window.__ocKeep = { cls: S.cls, lock: S.clsLock, seen: S.tut.ascls, uniq: JSON.stringify(S.uniq), opts: Object.assign({}, S.opts), equip: Object.assign({}, S.equip), spark: S.spark };
       S.cls = 'star'; // 引星人：长杖 / 符文弓 / 鹰眼长弓。烬铸「烬断」（太刀）对它是别的职业的武器，前面的步骤已经拾到过（图鉴不多出新的一项）
       S.clsLock = {};
       delete S.tut.ascls;
@@ -8939,11 +8734,11 @@ async function mainBody() {
       const bi = (t) => G.BASES.weapon.findIndex((b) => b.type === t);
       const W = (rar, t) => G.rollItem(5, rar, 'weapon', bi(t));
       const feed = () => Array.from(document.querySelectorAll('#feed .fd.offcls')).map((n) => n.innerText).join(' | ');
-      const curText = (sum) => Object.keys(sum).map((id) => G.CURRENCY[id].name + ' ×' + sum[id]).join('、');
+      const curText = (n) => (n ? n + ' 火星' : '');
       T.clearLoot();
       T.tp(0, 0);
       save.bag.length = 0;
-      for (const k in save.cur) save.cur[k] = 0;
+      save.spark = 0;
       // 身上：一把别的职业的武器（改选职业的老角色可能这样）+ 一枚戒指；背包里：一把别的职业的稀有武器；仓库里：一把别的职业的武器
       save.equip.weapon = W(2, 'hammer');
       save.equip.ring = G.rollItem(5, 2, 'ring');
@@ -8956,22 +8751,20 @@ async function mainBody() {
       const stash0 = JSON.stringify(G.stash.list());
       window.__ocStash = st.uid;
       const put = (data, x) => { const l = G.spawnLoot('item', data, 0, 0); l.x = x; l.z = 0; l.mesh.position.set(x, 0, 0); return l; };
-      // 1）同种子：拾取时分出来的和直接 G.salvageResult 一样；第一件一行「自动分解 · 名字 → …」，后面的并成「自动分解 N 件 → 合计」
+      // 1）拾取时分出来的和直接 G.salvageSpark 一样（固定的数）；第一件一行「自动分解 · 名字 → n 火星」，后面的并成「自动分解 N 件 → 合计」
       const seq = [W(2, 'daggers'), W(1, 'blade'), W(2, 'revolver'), W(1, 'lantern'), W(2, 'katana')];
-      const sum = {};
+      let sum = 0;
       out.seed = [];
       seq.forEach((it, i) => {
-        const before = Object.assign({}, save.cur);
+        const before = save.spark;
         const l = put(it, 0.2);
         Math.random = seeded(900 + i);
         const ok = G.pickup(l);
-        Math.random = seeded(900 + i);
-        const exp = G.salvageResult(JSON.parse(JSON.stringify(it)));
         Math.random = rnd0;
-        const got = {};
-        for (const k in save.cur) if ((save.cur[k] || 0) !== (before[k] || 0)) got[k] = save.cur[k] - (before[k] || 0);
-        for (const k in got) sum[k] = (sum[k] || 0) + got[k];
-        out.seed.push({ ok, same: JSON.stringify(got) === JSON.stringify(exp), got, inBag: save.bag.includes(it), onGround: G.state.loot.includes(l) });
+        const exp = G.salvageSpark(it);
+        const got = save.spark - before;
+        sum += got;
+        out.seed.push({ ok, same: got === exp && exp > 0, got, inBag: save.bag.includes(it), onGround: G.state.loot.includes(l) });
         if (i === 0) out.feed1 = { txt: feed(), want: '自动分解 · ' + it.name + (curText(exp) ? ' → ' + curText(exp) : '，没有分出东西') };
       });
       out.feedN = { txt: feed(), want: '自动分解 ' + seq.length + ' 件 → ' + curText(sum), lines: document.querySelectorAll('#feed .fd.offcls').length };
@@ -8982,10 +8775,10 @@ async function mainBody() {
       let x = -0.5;
       for (const k in keepers) put(keepers[k], (x += 0.15));
       for (const it of gone) put(it, (x += 0.15));
-      const cur1 = JSON.stringify(save.cur);
+      const cur1 = save.spark;
       let calls = 0;
-      const sr0 = G.salvageResult;
-      G.salvageResult = (it) => (calls++, sr0(it));
+      const sr0 = G.salvageSpark;
+      G.salvageSpark = (it) => (calls++, sr0(it));
       // pickup-feed：拾取记录最多 4 行，后面捡到的稀有 / 烬铸可能把这一行挤掉；这里看的是分解有没有并进上面那一行（没有另起一行）
       const ocEl = document.querySelector('#feed .fd.offcls');
       let ocNew = 0;
@@ -8993,9 +8786,9 @@ async function mainBody() {
       ocMo.observe(document.getElementById('feed'), { childList: true });
       G.debug.step(0.6);
       ocMo.disconnect();
-      G.salvageResult = sr0;
+      G.salvageSpark = sr0;
       out.auto = {
-        loot: G.state.loot.length, calls, curUp: JSON.stringify(save.cur) !== cur1,
+        loot: G.state.loot.length, calls, curUp: save.spark > cur1,
         keep: Object.keys(keepers).filter((k) => save.bag.includes(keepers[k])).join(), gone: gone.filter((it) => !save.bag.includes(it)).length,
         uqOff: G.offClassItem(keepers.uq), feed: ocEl ? ocEl.textContent : '', ocNew,
       };
@@ -9007,7 +8800,7 @@ async function mainBody() {
       // 4）拾烬客买的：进背包
       const hadTrader = G.state.trader;
       const ware = W(2, 'daggers');
-      G.state.trader = { stock: [{ kind: 'item', item: ware, price: {}, sold: false }] };
+      G.state.trader = { stock: [{ kind: 'item', item: ware, price: 0, sold: false }] };
       out.trader = G.traderBuy(0) === true && save.bag.includes(ware);
       G.state.trader = hadTrader;
       // 5）背包满了：别的职业的照样分掉，本职业的留在地上
@@ -9022,9 +8815,9 @@ async function mainBody() {
       save.bag.length = 0;
       return out;
     });
-    assert(r.seed.every((s) => s.ok && s.same && !s.inBag && !s.onGround), '开着时别的职业的武器应按 G.salvageResult 化成通货（同种子一样）：' + JSON.stringify(r.seed));
+    assert(r.seed.every((s) => s.ok && s.same && !s.inBag && !s.onGround), '开着时别的职业的武器应按 G.salvageSpark 化成火星（和手动分解一样）：' + JSON.stringify(r.seed));
     assert(r.feed1.txt === r.feed1.want, '第一件的拾取记录不对：' + JSON.stringify(r.feed1));
-    assert(r.feedN.txt === r.feedN.want && r.feedN.lines === 1, '几件应并成一行、按通货合计：' + JSON.stringify(r.feedN));
+    assert(r.feedN.txt === r.feedN.want && r.feedN.lines === 1, '几件应并成一行、按火星合计：' + JSON.stringify(r.feedN));
     assert(r.auto.loot === 0 && r.auto.keep === 'own,ownM,lock,uq' && r.rq === false && r.auto.gone === 3 && r.auto.calls === 3 && r.auto.curUp && r.auto.uqOff, '自动拾取：本职业 / 锁定 / 烬铸 / 渊契应进背包，别的职业的分掉：' + JSON.stringify(r.auto));
     assert(r.auto.ocNew === 0 && r.auto.feed.startsWith('自动分解 8 件'), '自动拾取的分解应接着并进同一行：' + JSON.stringify(r.auto));
     assert(r.own.flag && r.own.back, '自己丢下的应照常捡回来：' + JSON.stringify(r.own));
@@ -9032,7 +8825,7 @@ async function mainBody() {
     assert(r.full.off && r.full.own && r.full.n === r.full.max, '背包满了：别的职业的应照样分掉，本职业的留在地上：' + JSON.stringify(r.full));
     assert(r.still.equip && r.still.bag && r.still.stash, '身上 / 背包里已有的 / 仓库里的不该动：' + JSON.stringify(r.still) + ' stash ' + r.stashOk);
 
-    // 关着：别的职业的武器照常进背包，不调 salvageResult（Math.random 的调用和原来一样）
+    // 关着：别的职业的武器照常进背包，不调 salvageSpark（Math.random 的调用和原来一样）
       r = await ev(() => {
       const save = G.save;
       delete save.opts.salvageOffCls;
@@ -9042,14 +8835,14 @@ async function mainBody() {
       const its = [G.rollItem(5, 2, 'weapon', bi('hammer')), G.rollItem(5, 1, 'weapon', bi('gatling'))];
       for (const it of its) { const l = G.spawnLoot('item', it, 0, 0); l.x = 0.2; l.z = 0; l.mesh.position.set(0.2, 0, 0); }
       let calls = 0, rnd = 0;
-      const sr0 = G.salvageResult, r0 = Math.random;
-      G.salvageResult = (it) => (calls++, sr0(it));
+      const sr0 = G.salvageSpark, r0 = Math.random;
+      G.salvageSpark = (it) => (calls++, sr0(it));
       const l = G.state.loot[0];
       Math.random = () => (rnd++, r0());
       G.pickup(l);
       Math.random = r0;
       G.debug.step(0.6);
-      G.salvageResult = sr0;
+      G.salvageSpark = sr0;
       const out = { calls, rnd, bag: its.every((it) => save.bag.includes(it)), loot: G.state.loot.length };
       save.bag.length = 0;
       return out;
@@ -9067,7 +8860,7 @@ async function mainBody() {
       Object.assign(S.equip, k.equip);
       delete S.opts.salvageOffCls;
       Object.assign(S.opts, k.opts);
-      S.cur = Object.assign({}, k.cur);
+      S.spark = k.spark;
       S.uniq = JSON.parse(k.uniq);
       S.bag.length = 0;
       if (window.__ocStash && G.stash.ok()) {
@@ -9436,7 +9229,8 @@ async function mainBody() {
   });
 
   // ------------------------------------------------------------------ v2 界面：地面掉落 / 战斗信息 / 新手提示
-  await uiStep('地面掉落：悬停名牌显示完整属性与换装对比，通货 / 宝石有说明；升降标记；按住 Alt 展开概要且不影响操作', async () => {
+  // forge-live：地上不再有通货（火星直接到账），通货那一件拿掉，下面的名牌下标跟着前移
+  await uiStep('地面掉落：悬停名牌显示完整属性与换装对比，宝石有说明；升降标记；按住 Alt 展开概要且不影响操作', async () => {
     await ev(() => {
       T.arena();
       G.save.bag.length = 0;
@@ -9449,7 +9243,7 @@ async function mainBody() {
       const put = (kind, data, x, z) => { const l = G.spawnLoot(kind, data, x, z); l.x = x; l.z = z; l.mesh.position.set(x, 0, z); l.t = 1; l.noAuto = true; return l; };
       window.__L = {
         rare: put('item', G.rollItem(3, 2, 'belt'), -5, -3), white: put('item', G.rollItem(1, 0, 'helm'), 2.5, -3.5),
-        cur: put('cur', 'alch', 5, -1), skill: put('skill', { id: 'nova', lvl: 2 }, -4.5, 1.5), sup: put('support', 'multi', 4.5, 2.5),
+        skill: put('skill', { id: 'nova', lvl: 2 }, -4.5, 1.5), sup: put('support', 'multi', 4.5, 2.5),
       };
       T.settle();
       G.debug.hold(false);
@@ -9477,8 +9271,6 @@ async function mainBody() {
     assert(r.pair && r.vd && r.txt.includes('当前装备') && r.txt.includes('物品等级 3') && r.txt.includes('点击名牌拾取'), '稀有腰带的地面提示应与身上的腰带对比：' + r.txt.slice(0, 120));
     r = await hover('white');
     assert(!r.pair && r.vd && r.txt.includes('这个部位还空着') && r.txt.includes('护甲'), '空部位的评估不对：' + r.txt.slice(0, 120));
-    r = await hover('cur');
-    assert(r.txt.includes('点金石') && r.txt.includes('把普通物品升为稀有物品') && r.txt.includes('拖到一件物品上'), '通货的地面提示不对');
     r = await hover('skill');
     assert(r.txt.includes('霜环') && r.txt.includes('光环') && r.txt.includes('魔力保留 18%') && r.txt.includes('新技能') && r.txt.includes('每跳基础伤害') && r.txt.includes('技能随角色等级成长') && !/Lv|宝石等级/.test(r.txt), '技能宝石的地面提示应说明它做什么、不写等级：' + r.txt.slice(0, 200));
     r = await hover('sup');
@@ -9488,14 +9280,14 @@ async function mainBody() {
       throw new Error('鼠标移开后提示没有消失');
     });
     r = await ev(() => Object.keys(window.__L).map((k) => window.__L[k].label));
-    assert(/ ▲$/.test(r[0]) === (/▲/.test(r[0])) && r[1].endsWith(' ▲') && r[2] === '点金石' && r[3] === '技能宝石：霜环 ▲' && r[4].endsWith(' ▲'), '名牌上的升降标记不对（技能宝石不写等级）：' + JSON.stringify(r));
+    assert(/ ▲$/.test(r[0]) === (/▲/.test(r[0])) && r[1].endsWith(' ▲') && r[2] === '技能宝石：霜环 ▲' && r[3].endsWith(' ▲'), '名牌上的升降标记不对（技能宝石不写等级）：' + JSON.stringify(r));
     await page.keyboard.down('Alt');
     try {
       await until(() => /稀有 腰带 · 物品等级 3 · [▲▼＝]$/.test(window.__L.rare.label)).catch(() => {
         throw new Error('按住 Alt 没有展开名牌');
       });
       r = await ev(() => Object.keys(window.__L).map((k) => window.__L[k].label));
-      assert(r[1].includes('普通 头盔 · 物品等级 1 · ▲') && r[2].includes('通货 · 已有') && r[3].includes('新技能') && r[4].includes('新的辅助宝石'), 'Alt 概要不对：' + JSON.stringify(r));
+      assert(r[1].includes('普通 头盔 · 物品等级 1 · ▲') && r[2].includes('新技能') && r[3].includes('新的辅助宝石'), 'Alt 概要不对：' + JSON.stringify(r));
       // 按着 Alt 时移动键照常生效
       const x0 = await ev(() => G.player.x);
       await page.keyboard.down('KeyD');
@@ -11869,7 +11661,7 @@ async function mainBody() {
         const clutter = () => {
           for (let i = 0; i < 6; i++) G.spawnLoot('item', G.rollItem(5, i % 3), 1, 1);
           G.spawnLoot('skill', { id: 'nova', lvl: 3 }, 2, 0);
-          G.spawnLoot('cur', 'chaos', 2, 1);
+          G.spawnLoot('item', G.rollItem(5, 1), 2, 1); // forge-live：原来是一颗通货（地上不再有通货）
           G.spawnProjectile({ owner: 'e', x: 1, z: 1, dx: 1, dz: 0, dmg: 1, dtype: 'fire' });
           G.spawnProjectile({ owner: 'p', x: 1, z: 1, dx: 0, dz: 1, ctx: G.skillCtx('ember'), color: 0xff8a3c });
           G.telegraph({ shape: 'circle', x: 2, z: 2, r: 3, dur: 5 });
@@ -11993,10 +11785,15 @@ async function mainBody() {
         T.clearLoot();
         const pts0 = G.passivePoints().total;
         const first = !save.bossKills[b.bossKind];
-        const lvl0 = save.level;
+        const lvl0 = save.level, sp0 = save.spark, spk = [], addS = G.addSpark;
+        G.addSpark = function (n, how) { spk.push(how + ':' + n); return addS.apply(this, arguments); };
         // 用真实的技能上下文打出致命一击
         let n = 0;
-        while (!b.dead && n < 50) { G.hitEnemy(b, G.skillCtx('basic_blade'), 1e5); n++; }
+        try {
+          while (!b.dead && n < 50) { G.hitEnemy(b, G.skillCtx('basic_blade'), 1e5); n++; }
+        } finally {
+          G.addSpark = addS;
+        }
         const kinds = {};
         for (const l of S.loot) kinds[l.kind] = (kinds[l.kind] || 0) + 1;
         const out = {
@@ -12006,6 +11803,8 @@ async function mainBody() {
           bp: S.zone.bossPos, cleared: save.cleared[S.zone.def.id], kill: save.bossKills[b.bossKind],
           ptsGain: G.passivePoints().total - pts0 - (save.level - lvl0), first, eproj: S.projectiles.filter((p) => p.owner === 'e').length,
           maxTier: save.maxTier, toast: T.toasts(),
+          // forge-live：首领的火星直接进账（不落地）：40 基础，首杀再加 70，× (1 + 区域等级 / 10)
+          spark: save.spark - sp0, spk, sparkWant: 'kill:' + G.sparkAmt(G.SPARK.boss + (first ? G.SPARK.bossFirst : 0), b.level, 1 + ((G.runMods && G.runMods.qty) || 0)),
         };
         G.debug.step(1.2);
         out.removed = S.enemies.indexOf(b) < 0;
@@ -12025,8 +11824,9 @@ async function mainBody() {
       });
       assert(r.dead && r.removed, '首领没有死亡或尸体没有移除');
       // 技能宝石：本职业用不上的落地就是无铭技能宝石（class-d2），首杀另有保底的一颗无铭，所以「技能宝石或多出来的那颗无铭」算掉了
-      assert(r.kinds.item >= 2 && r.kinds.cur >= 4 && ((r.kinds.skill || 0) >= 1 || (r.kinds.blank || 0) >= (r.first ? 2 : 1)) && r.kinds.support >= 1, '首领掉落不对（loot-trim 起装备是保底 1 件稀有 + 1 件；技能宝石用不上的化为无铭）：' + JSON.stringify(r.kinds));
+      assert(r.kinds.item >= 2 && !r.kinds.cur && ((r.kinds.skill || 0) >= 1 || (r.kinds.blank || 0) >= (r.first ? 2 : 1)) && r.kinds.support >= 1, '首领掉落不对（loot-trim 起装备是保底 1 件稀有 + 1 件；技能宝石用不上的化为无铭）：' + JSON.stringify(r.kinds));
       assert(!r.first || r.kinds.blank >= 1, '首领首杀应必掉一颗无铭技能宝石：' + JSON.stringify(r.kinds));
+      assert(r.spk.includes(r.sparkWant) && r.spark > 0, '首领的火星应直接进账 ' + r.sparkWant + '，实际 ' + JSON.stringify(r.spk) + '（共 ' + r.spark + '）');
       assert(r.rare && r.minRarity >= 1, '首领应至少掉 1 件稀有，其余至少魔法');
       assert(r.portal && r.portal.mesh && Math.abs(r.portal.x - r.bp.x) < 1e-6, '没有在场地中央生成传送门');
       assert(r.cleared === 0 && r.kill === true, '通关记录没有写入');
@@ -12126,7 +11926,7 @@ async function mainBody() {
       G.hitEnemy(b, G.skillCtx('basic_blade'), 1); // 打一下
       b.hp = b.maxHp * 0.5;
       G.debug.step(2);
-      const before = { level: save.level, xp: save.xp, bag: save.bag.length, cur: JSON.stringify(save.cur) };
+      const before = { level: save.level, xp: save.xp, bag: save.bag.length, cur: save.spark };
       G.debug.god(false);
       P.life = 1;
       let dt = 0;
@@ -12160,7 +11960,7 @@ async function mainBody() {
         bossHp: boss.hp === boss.maxHp, bossAwake: boss.awake, bossHome: Math.hypot(boss.x - S.zone.bossPos.x, boss.z - S.zone.bossPos.z),
         awake: S.enemies.filter((e) => e.awake && Math.hypot(e.x - P.x, e.z - P.z) > 16).length, summoned: S.enemies.filter((e) => e.summoned).length,
         loose: S.projectiles.length + S.telegraphs.length,
-        after: { level: save.level, xp: save.xp, bag: save.bag.length, cur: JSON.stringify(save.cur) },
+        after: { level: save.level, xp: save.xp, bag: save.bag.length, cur: save.spark },
         god: G.debug.god(true), // 门外可能有没清掉的怪，检查期间别让它们把人打死
       };
     });
@@ -13004,13 +12804,13 @@ async function mainBody() {
       for (let i = 0; i < 3; i++) W.text(P.x, P.z, '爆燃', '#ffb070', 22, { kind: 'tag', y: 2 });
       W.text(P.x + 4, P.z, '爆燃', '#ffb070', 22, { kind: 'tag', y: 2 });
       out.tags = W.textInfo().filter((q) => q.kind === 'tag').length;
-      // 4. 掉落：一件稀有（4.5 米柱）+ 一件烬铸（7 米柱 + 菱形）+ 一颗通货（只有地面环）；掉落物自己只剩本体一个子节点
+      // 4. 掉落：一件稀有（4.5 米柱）+ 一件烬铸（7 米柱 + 菱形）+ 一件普通（只有地面环；forge-live：原来是一颗通货，地上不再有通货）；掉落物自己只剩本体一个子节点
       G.clearEnemies();
       W.clearFx();
       const rare = G.spawnLoot('item', G.rollItem(10, 2, 'ring'), P.x + 2, P.z);
       const uq = G.spawnLoot('item', G.rollUnique(Object.keys(G.UNIQUES)[0], 10), P.x - 2, P.z);
-      const cur = G.spawnLoot('cur', Object.keys(G.CURRENCY)[0], P.x, P.z + 2);
-      // 落点在 2.4 米内随机：通货落到离玩家 2.2 米以内会在这 0.5 秒里被自动捡走（少一圈地面环）。三件都先不自动拾取，结果不看落点
+      const cur = G.spawnLoot('item', G.rollItem(10, 0, 'belt'), P.x, P.z + 2);
+      // 落点在 2.4 米内随机：落到离玩家 2.2 米以内会在这 0.5 秒里被自动捡走（少一圈地面环）。三件都先不自动拾取，结果不看落点
       rare.noAuto = uq.noAuto = cur.noAuto = true;
       G.debug.step(0.5);
       W.render();
@@ -13814,9 +13614,9 @@ async function mainBody() {
     const auto = await ev(() => {
       G.debug.hold(true);
       G.debug.god(true);
-      G.save.cur.dust = 4321;
+      G.save.spark = 4321;
       G.debug.step(10.5);
-      return JSON.parse(localStorage.getItem('cinder-abyss-save-v1')).cur.dust;
+      return JSON.parse(localStorage.getItem('cinder-abyss-save-v1')).spark;
     });
     assert(auto === 4321, '10 秒自动存档没有生效');
     return '背包 + 装备 ' + (r.n - 5) + ' 件，层级 ' + r.zone.tier;
@@ -15049,13 +14849,13 @@ async function mainBody() {
       // 经验：普通怪 ×mobXp，精英 ×3、首领 ×20 不变
       out.xpZone = +(G.killXp(Object.assign({}, sm, { horde: true, hordeK: 1.13 }), 9) / G.mobXp(9)).toFixed(4);
       out.xp = { horde: +(G.killXp(sm.horde ? sm : Object.assign({}, sm, { horde: true }), 9) / G.mobXp(9)).toFixed(4), plain: +(G.killXp(sm, 9) / G.mobXp(9)).toFixed(4), elite: +(G.killXp(Object.assign({}, sm, { elite: true, horde: false }), 9) / G.mobXp(9)).toFixed(4) };
-      // 掉落几率：同一只怪带 / 不带 horde 各掷 N 次，比物品 / 通货 / 宝石的个数
+      // 掉落几率：同一只怪带 / 不带 horde 各掷 N 次，比物品 / 火星（forge-live：直接到账，数 G.addSpark 的次数）/ 宝石的个数
       const N = 40000, NH = 4, cnt = (horde, n = N) => {
-        const c = { item: 0, cur: 0, gem: 0 }, s0 = G.spawnLoot, r0 = G.rollItem, c0 = G.rollCurrency;
-        G.spawnLoot = (k) => { c[k === 'item' ? 'item' : k === 'cur' ? 'cur' : 'gem']++; return null; };
+        const c = { item: 0, cur: 0, gem: 0 }, s0 = G.spawnLoot, r0 = G.rollItem, c0 = G.addSpark;
+        G.spawnLoot = (k) => { c[k === 'item' ? 'item' : 'gem']++; return null; };
         G.rollItem = () => ({ rarity: 0 });
-        G.rollCurrency = () => 'dust';
-        try { for (let i = 0; i < n; i++) G.dropLoot({ level: 9, x: 0, z: 0, elite: false, isBoss: false, horde }); } finally { G.spawnLoot = s0; G.rollItem = r0; G.rollCurrency = c0; }
+        G.addSpark = () => (c.cur++, 0);
+        try { for (let i = 0; i < n; i++) G.dropLoot({ level: 9, x: 0, z: 0, elite: false, isBoss: false, horde }); } finally { G.spawnLoot = s0; G.rollItem = r0; G.addSpark = c0; }
         return c;
       };
       out.lootPlain = cnt(false);
@@ -15087,33 +14887,36 @@ async function mainBody() {
     assert(!r.summon.horde && r.summon.full, '召唤 / 直接刷的怪不该打折：' + JSON.stringify(r.summon));
     assert(Math.abs(r.xpZone - r.B.mobXp * 1.13) < 1e-3 && Object.values(r.B.zoneK).every((k) => k > 0.8 && k < 1.25), '经验应再乘本区系数（各区系数在 0.8–1.25 之间）：' + JSON.stringify({ xpZone: r.xpZone, zoneK: r.B.zoneK }));
     assert(Math.abs(r.xp.horde - r.B.mobXp) < 1e-9 && r.xp.plain === 1 && r.xp.elite === 3 && r.B.mobXp > 0.3 && r.B.mobXp < 1, '经验：普通怪 ×mobXp、直接刷的 ×1、精英 ×3：' + JSON.stringify(r.xp));
-    // 期望个数：物品 0.14·N、通货 0.09·N；打折后的比例和倍率差 15% 以内（N = 40000、horde 一边 4·N 时抽样误差约 2–3%）
-    const rel = (k) => r.lootHorde[k] / r.NH / r.lootPlain[k] / r.B.loot[k];
-    assert(r.lootPlain.item > 5000 && r.lootPlain.item < 6200 && r.lootPlain.cur > 3200 && r.lootPlain.cur < 4000, '不打折的掉落几率应和原来一样（物品 14%、通货 9%）：' + JSON.stringify(r.lootPlain));
-    assert(['item', 'cur', 'gem'].every((k) => Math.abs(rel(k) - 1) < 0.15) && r.B.loot.item < 1 && r.B.loot.cur < 1 && r.B.loot.gem < 1, '普通怪的掉落几率应按 G.BALANCE.loot 打折：' + JSON.stringify({ plain: r.lootPlain, horde: r.lootHorde, loot: r.B.loot }));
+    // 期望个数：物品 0.14·N、火星 0.15·N（forge-live，原来通货 0.09·N）；打折后的比例和倍率差 15% 以内（N = 40000、horde 一边 4·N 时抽样误差约 2–3%）
+    // 火星不按 G.BALANCE.loot 打折（只乘本区系数 hordeK，这里没给 = 1）：区域刷的普通怪和不打折的一样多
+    const rel = (k) => r.lootHorde[k] / r.NH / r.lootPlain[k] / (k === 'cur' ? 1 : r.B.loot[k]);
+    assert(r.lootPlain.item > 5000 && r.lootPlain.item < 6200 && r.lootPlain.cur > 5600 && r.lootPlain.cur < 6400, '不打折的掉落几率：物品 14%、火星 15%：' + JSON.stringify(r.lootPlain));
+    assert(['item', 'cur', 'gem'].every((k) => Math.abs(rel(k) - 1) < 0.15) && r.B.loot.item < 1 && r.B.loot.cur === undefined && r.B.loot.gem < 1, '普通怪的物品 / 宝石几率应按 G.BALANCE.loot 打折，火星不打折：' + JSON.stringify({ plain: r.lootPlain, horde: r.lootHorde, loot: r.B.loot }));
     // 同样的布局：怪群数不变，怪的总数约 ×1.25（随机取整的期望正好是倍率；站位半径跟着放大，几乎都摆得下）
     const kN = r.sizeK.n / r.size1.n;
     assert(r.sizeK.packs === r.size1.packs && kN > 1.15 && kN < 1.4, '同样的布局下怪群数应不变、怪的总数约 ×1.25：' + JSON.stringify({ size1: r.size1, sizeK: r.sizeK, kN }));
     // 多出来的人手只放轻怪：packSize = 1 时没有加出来的；1.25 时加出来的约占两成，其中一只巨躯 / 陨角兽 / 爆裂虫都没有
     assert(r.size1.extra === 0 && r.sizeK.extra >= r.sizeK.n * 0.12 && r.sizeK.heavy === 0, '怪群加人时多出来的应全是轻怪：' + JSON.stringify({ size1: r.size1, sizeK: r.sizeK }));
-    return '普通 ' + r.cnt.horde + ' 只 / 精英 ' + r.cnt.elite + ' 只 · 经验 ×' + r.B.mobXp + ' · 掉落 物品 ×' + rel('item').toFixed(2) + ' 通货 ×' + rel('cur').toFixed(2) + '（相对倍率）· 人数 ' + r.size1.n + ' → ' + r.sizeK.n + '（×' + kN.toFixed(2) + '）· 加出来的 ' + r.sizeK.extra + ' 只（重手 ' + r.sizeK.heavy + '）';
+    return '普通 ' + r.cnt.horde + ' 只 / 精英 ' + r.cnt.elite + ' 只 · 经验 ×' + r.B.mobXp + ' · 掉落 物品 ×' + rel('item').toFixed(2) + ' 火星 ×' + rel('cur').toFixed(2) + '（相对倍率）· 人数 ' + r.size1.n + ' → ' + r.sizeK.n + '（×' + kN.toFixed(2) + '）· 加出来的 ' + r.sizeK.extra + ' 只（重手 ' + r.sizeK.heavy + '）';
   });
 
   // loot-trim：装备掉落的件数。不开区、不建掉落物：把 G.spawnLoot / G.rollItem 换成计数，按实测的整片清怪数逐只调 G.dropLoot。
   // 击杀数是 loot-trim 在 map-big 合进来以后（main 3bcacd1）真实战斗清整片（层级 0，每片 3–6 个种子）量的均值：
   // 灰烬荒原三片（熔岩原 / 焦木村 / 炉口关，前两片各有守关和支路的小首领）+ 其余四区（还是一整片）
-  await step('装备掉落件数（G.LOOT）：按实测击杀数固定种子模拟——灰烬荒原一整个区域（三片 + 小首领 + 首领）13–19 件、稀有 8.5–12.5 件且占六成以上、普通不到 2.5 件；其余各区一整片 4–7 件；异兆奖励每次不超过 2.2 件；渊印 Q +50 % 件数约 ×1.5、R +50 % 稀有变多；宝箱 / 精英 / 小首领 / 异兆奖励每次至少 1 颗通货；分解稀有物品另给微光尘', async () => {
+  await step('装备掉落件数（G.LOOT）：按实测击杀数固定种子模拟——灰烬荒原一整个区域（三片 + 小首领 + 首领）13–19 件、稀有 8.5–12.5 件且占六成以上、普通不到 2.5 件；其余各区一整片 4–7 件；异兆奖励每次不超过 2.2 件；渊印 Q +50 % 件数约 ×1.5、R +50 % 稀有变多；宝箱 / 精英 / 小首领 / 异兆奖励每次都给火星（forge-live：原来是至少 1 颗通货）；分解稀有物品固定给 5 份火星', async () => {
     const r = await ev(() => {
       // [普通怪, 召唤小怪, 精英, 宝箱, 小首领, 首领]
       const ASH = [[124, 0, 4.7, 4.2, 1.7, 0], [124, 0, 4.8, 4.7, 1.7, 0], [74, 0, 3.7, 2.5, 0, 1]];
       const ZONE = { frost: [95, 11, 4.3, 3, 0, 1], storm: [89, 0, 5.3, 3, 0, 1], abyss: [88, 23, 5.3, 3, 0, 1], rift: [95, 0, 3.7, 3, 0, 1] };
-      const P = G.player, keep = { sp: G.spawnLoot, ri: G.rollItem, fr: G.fragSealDrop, rm: G.runMods, rar: P.S.rarity };
+      const P = G.player, keep = { sp: G.spawnLoot, ri: G.rollItem, fr: G.fragSealDrop, rm: G.runMods, rar: P.S.rarity, as: G.addSpark };
       const miniRew = G.MINI_BOSS[Object.keys(G.MINI_BOSS)[0]].rew;
       let bin = null;
       G.spawnLoot = (kind, data) => {
-        if (bin) { if (kind === 'item') bin.r[data.rarity]++; else if (kind === 'cur') bin.cur++; else bin.gem++; }
+        if (bin) { if (kind === 'item') bin.r[data.rarity]++; else bin.gem++; }
         return { kind, data };
       };
+      // forge-live：火星直接到账，数 G.addSpark 给了几次（大于 0 的）
+      G.addSpark = (n) => { if (bin && n > 0) bin.cur++; return 0; };
       G.rollItem = (il, rarity) => ({ rarity });
       G.fragSealDrop = null;
       P.S.rarity = 0;
@@ -15146,7 +14949,7 @@ async function mainBody() {
         out.q = avg(ashRegion, 200, 0.5, 0);
         out.rr = avg(ashRegion, 200, 0, 0.5);
         mods(0, 0);
-        // 每一次都至少 1 颗通货（装备掷空了也不空手）；异兆奖励的装备件数
+        // 每一次都给火星（装备掷空了也不空手）；异兆奖励的装备件数
         const cnt = (fn, n) => { let empty = 0, gear = 0; for (let i = 0; i < n; i++) { const b = (bin = { r: [0, 0, 0], cur: 0, gem: 0 }); fn(); bin = null; if (!b.cur) empty++; gear += b.r[0] + b.r[1] + b.r[2]; } return { empty, gear: +(gear / n).toFixed(2) }; };
         out.chest = cnt(() => G.dropLoot({ level: 9, x: 0, z: 0, elite: true, chest: true }), 400);
         out.elite = cnt(() => G.dropLoot({ level: 9, x: 0, z: 0, elite: true }), 400);
@@ -15161,9 +14964,10 @@ async function mainBody() {
         G.fragSealDrop = keep.fr;
         G.runMods = keep.rm;
         P.S.rarity = keep.rar;
+        G.addSpark = keep.as;
       }
       const rare = G.rollItem(9, 2, 'ring');
-      out.salv = { res: G.salvageResult(rare), exp: G.salvageExpect(rare), dust: G.SALVAGE_RARE_DUST };
+      out.salv = { got: G.salvageSpark(rare), want: G.sparkAmt(G.SPARK.salv[2], rare.ilvl, 1), base: G.SPARK.salv[2] };
       return out;
     });
     const A = r.ash;
@@ -15176,10 +14980,10 @@ async function mainBody() {
     assert(kq > 1.35 && kq < 1.65, '渊印 Q +50 % 时装备件数应约 ×1.5：' + JSON.stringify({ base: A, q: r.q, kq }));
     assert(kr > 1.2, '渊印 R +50 % 时稀有件数应明显变多：' + JSON.stringify({ base: A, rr: r.rr, kr }));
     const encBad = Object.entries(r.enc).filter(([, v]) => v.empty || v.gear > 2.2);
-    assert(!encBad.length, '异兆奖励每次至少 1 颗通货、装备不超过 2.2 件：' + JSON.stringify(r.enc));
-    assert(r.chest.empty === 0 && r.elite.empty === 0 && r.mini.empty === 0, '宝箱 / 精英 / 小首领每次都应至少给 1 颗通货：' + JSON.stringify({ chest: r.chest, elite: r.elite, mini: r.mini }));
+    assert(!encBad.length, '异兆奖励每次都给火星、装备不超过 2.2 件：' + JSON.stringify(r.enc));
+    assert(r.chest.empty === 0 && r.elite.empty === 0 && r.mini.empty === 0, '宝箱 / 精英 / 小首领每次都应给火星：' + JSON.stringify({ chest: r.chest, elite: r.elite, mini: r.mini }));
     assert(Math.abs(r.chest.gear - r.loot.chest.n) < 0.12 && Math.abs(r.elite.gear - r.loot.elite.n) < 0.12 && Math.abs(r.mini.gear - r.loot.mini.n) < 0.12, '宝箱 / 精英 / 小首领的装备件数应约等于 G.LOOT 的期望值：' + JSON.stringify({ chest: r.chest, elite: r.elite, mini: r.mini, loot: r.loot }));
-    assert(r.salv.dust >= 1 && r.salv.res.dust === r.salv.dust && r.salv.exp.dust === r.salv.dust && r.salv.res.augment === 1, '分解稀有物品应另给微光尘（结果和期望一致）：' + JSON.stringify(r.salv));
+    assert(r.salv.base === 5 && r.salv.got === r.salv.want && r.salv.got > 0, '分解稀有物品应固定给 5 份火星（按物品等级）：' + JSON.stringify(r.salv));
     return '灰烬荒原一整个区域 ' + A.n + ' 件（稀有 ' + A.R + '，普通 ' + A.N + '）· ' + Object.entries(r.zones).map(([id, z]) => id + ' ' + z.n).join(' / ') + ' · Q+50% ×' + kq.toFixed(2) + ' · R+50% 稀有 ×' + kr.toFixed(2) + ' · 异兆 ' + Object.entries(r.enc).map(([k, v]) => k + ' ' + v.gear).join(' ');
   });
 
@@ -15577,7 +15381,7 @@ async function mainBody() {
 
   // ---------------- 烬铸武器（稀有度 3）----------------
   await step('烬铸：固定名字 / 武器类型 / 词缀行，数值在区间里掷（区间随物品等级走），完美度是各行位置的平均；基础伤害按物品等级成长', async () => {
-    ({ n: G_CUR_N, c: G_UQ_COLOR, i: G_SOUL_INH, k: G_SOUL_K } = await ev(() => ({ n: G.CUR_IDS.length, c: G.RARITY_COLOR[3], i: G.SOULFIRE.inherit, k: G.SOULFIRE.k })));
+    ({ c: G_UQ_COLOR, i: G_SOUL_INH, k: G_SOUL_K } = await ev(() => ({ c: G.RARITY_COLOR[3], i: G.SOULFIRE.inherit, k: G.SOULFIRE.k })));
     const r = await ev(() => {
       const out = { bad: [] };
       for (const id of G.UNIQUE_IDS) {
@@ -15624,43 +15428,41 @@ async function mainBody() {
     return r.lines;
   });
 
-  await uiStep('烬铸：所有通货（含琢刻石、重铸石）都拒绝，提示「烬铸武器无法改造」（不弹 toast），拖上去时变暗；分解要点两次「分解」，固定给一把高阶通货；提示里有完美度和区间', lvlFree(async () => {
+  // forge-live：背包里的通货 / 琢刻石 / 拖通货没了，改成「铁匠的四种改法都拒绝」；分解给固定的火星（G.SPARK.salvHi 按物品等级），不再给 UNIQUE_SALVAGE
+  await uiStep('烬铸：铁匠的四种改法都拒绝，理由「烬铸武器无法改造」；分解要点两次「分解」，固定给 G.salvageSpark 的火星（不取随机数）；提示里有完美度和区间', lvlFree(async () => {
     const pre = await ev(() => {
       while (G.save.bag.length > 30) G.save.bag.pop();
       const it = G.debug.giveItem(3, 'jinduan', 0.6, 44);
-      for (const c of G.CUR_IDS) G.debug.give(c, 2);
+      G.save.spark = 100000;
       const before = T.canon(it);
-      const out = { uid: it.uid, can: G.CUR_IDS.filter((c) => G.canCraft(it, c)), msgs: G.CUR_IDS.map((c) => G.craft(it, c, 0).msg) };
-      out.applied = G.CUR_IDS.filter((c) => G.applyCurrency(it, c, 0));
+      const ops = Object.keys(G.SMITH.ops);
+      const out = { uid: it.uid, ops: ops.join(), can: ops.filter((op) => G.smith.can(it, op, 0).ok), why: ops.map((op) => G.smith.can(it, op, 0).why), done: ops.map((op) => G.smith.craft(it, op, 0)).filter((r) => r.ok).length };
       out.same = T.canon(it) === before;
-      out.cur = G.CUR_IDS.every((c) => G.save.cur[c] >= 2);
+      out.spark = G.save.spark;
       out.toast = T.toasts();
       out.chisel = G.chiselable(it).some(Boolean);
+      out.want = G.salvageSpark(it);
+      out.base = G.SPARK.salvHi;
       return out;
     });
-    assert(!pre.can.length && !pre.applied.length && pre.same && pre.cur && !pre.chisel, '烬铸武器被通货改动了：' + JSON.stringify(pre));
-    assert(pre.msgs.every((m) => m === '烬铸武器无法改造') && !/无法改造/.test(pre.toast), '拒绝的提示不对（写在背包红字里，不弹 toast）：' + JSON.stringify(pre.msgs) + ' ' + pre.toast);
-    // 界面：选中后详情里有完美度、区间、机制；拖琢刻石过去时这一格变暗并写明原因
+    assert(pre.ops === 'rare,add,swap,val' && !pre.can.length && !pre.done && pre.same && pre.spark === 100000 && !pre.chisel, '烬铸武器被铁匠改动了：' + JSON.stringify(pre));
+    assert(pre.why.every((m) => m === '烬铸武器无法改造') && !/无法改造/.test(pre.toast), '拒绝的理由不对（不弹 toast）：' + JSON.stringify(pre.why) + ' ' + pre.toast);
+    // 界面：选中后详情里有完美度、区间、机制
     await ev(() => G.ui.open('inv'));
     await clickCard('.cell[data-item="' + pre.uid + '"]');
     const card = await ev(() => document.querySelector('.detail-card').innerText + ' | ' + document.querySelector('.detail-card').parentElement.innerText);
-    assert(/完美度 \d+%/.test(card) && /（\d+–\d+）/.test(card) && /残刃/.test(card) && /烬铸武器无法改造/.test(card), '详情卡片缺内容：' + card.slice(0, 300));
-    let mid = null;
-    await dragTo('.cur[data-cur="chisel"]', '.cell[data-item="' + pre.uid + '"]', async () => {
-      mid = await ev((u) => ({ no: document.querySelector('.cell[data-item="' + u + '"]').classList.contains('drop-no'), cap: document.querySelector('#drag-ghost em') ? document.querySelector('#drag-ghost em').textContent : '' }), pre.uid);
-    });
-    assert(mid && mid.no && /烬铸武器无法改造/.test(mid.cap), '拖到烬铸武器上应变暗并写明原因：' + JSON.stringify(mid));
-    assert(await ev((u) => G.save.cur.chisel >= 2 && !!G.save.bag.find((b) => b.uid === u), pre.uid), '拖放后琢刻石被消耗了');
-    // 分解：第一次只上膛，第二次才分解，固定得到 UNIQUE_SALVAGE
+    assert(/完美度 \d+%/.test(card) && /（\d+–\d+）/.test(card) && /残刃/.test(card), '详情卡片缺内容：' + card.slice(0, 300));
+    // 分解：第一次只上膛（写着会得到多少火星），第二次才分解，正好给这么多
     await ensureCard('.cell[data-item="' + pre.uid + '"]');
-    const c0 = await ev(() => Object.assign({}, G.save.cur));
+    await ev(() => { window.__uqRnd = 0; const f = Math.random; window.__uqRf = f; Math.random = function () { window.__uqRnd++; return f.call(this); }; });
     await page.click('[data-act="salvage"]');
     const armed = await ev((u) => ({ still: !!G.save.bag.find((b) => b.uid === u), msg: document.querySelector('.inv-msg') ? document.querySelector('.inv-msg').textContent : '' }), pre.uid);
-    assert(armed.still && /再点一次/.test(armed.msg), '第一次点分解不应直接分解：' + JSON.stringify(armed));
+    assert(armed.still && /再点一次/.test(armed.msg) && armed.msg.includes(pre.want + ' 火星'), '第一次点分解不应直接分解，并写明会得到多少火星：' + JSON.stringify(armed));
     await page.click('[data-act="salvage"]');
-    const done = await ev((a) => ({ gone: !G.save.bag.find((b) => b.uid === a.u), d: Object.keys(G.UNIQUE_SALVAGE).every((k) => G.save.cur[k] - a.c0[k] === G.UNIQUE_SALVAGE[k]) }), { u: pre.uid, c0 });
-    assert(done.gone && done.d, '第二次点分解应分解并给出固定通货：' + JSON.stringify(done));
-    return '拒绝 ' + G_CUR_N + ' 种通货 · 分解得 ' + JSON.stringify(await ev(() => G.UNIQUE_SALVAGE));
+    const done = await ev((u) => { Math.random = window.__uqRf; return { gone: !G.save.bag.find((b) => b.uid === u), d: G.save.spark - 100000, rnd: window.__uqRnd }; }, pre.uid);
+    assert(done.gone && done.d === pre.want && pre.want > 0 && done.rnd === 0, '第二次点分解应分解并给出固定的火星：' + JSON.stringify({ done, want: pre.want }));
+    await ev(() => { G.save.spark = 0; delete window.__uqRf; delete window.__uqRnd; G.persist(); });
+    return '铁匠 4 种改法都拒绝 · 分解得 ' + pre.want + ' 火星（' + pre.base + ' 份）';
   }));
 
   await step('烬铸掉落：轮回层级 ≥ 1 的五个首领各掉各的那一把（巨像 → 熔芯、第五区首领 → 凛羽），层级 0 不掉；层级 1 约 15%、层级 2 起约 25%；连续 2 次没掉第 3 次必掉，掉了清零；带光柱、名牌颜色、大字提示', async () => {
@@ -15802,27 +15604,34 @@ async function mainBody() {
     return '本职业武器类型 ' + Object.keys(r.wtypes).map((c) => c + '：' + Object.keys(r.wtypes[c]).join('/')).join('，');
   });
 
-  await step('升级提示（prog-curve）：背包里有比身上那件高 2 级以上的普通 / 魔法装备、又有点金石 / 冠冕石时才挑它（差得最多的那件）；差 1 级、没有通货都不算', lvlFree(async () => {
+  // forge-live：改成「认识铁匠以后、火星够把它升为稀有时」才挑（原来是有点金石 / 冠冕石时）
+  await step('升级提示（prog-curve）：认识铁匠以后，背包里有比身上那件高 2 级以上的普通 / 魔法装备、火星又够铁匠把它升为稀有时才挑它（差得最多的那件）；差 1 级、没认识铁匠、火星不够都不算', lvlFree(async () => {
     const r = await ev(() => {
       const sv = G.save;
-      const keep = { bag: sv.bag.slice(), equip: Object.assign({}, sv.equip), cur: Object.assign({}, sv.cur), cls: sv.cls };
+      const keep = { bag: sv.bag.slice(), equip: Object.assign({}, sv.equip), spark: sv.spark, smith: sv.smith, cls: sv.cls };
       const out = {};
       try {
         delete sv.cls;
+        delete sv.smith;
         sv.bag.length = 0;
         sv.equip.helm = G.rollItem(5, 1, 'helm');
         sv.equip.boots = G.rollItem(5, 2, 'boots');
-        for (const k in sv.cur) sv.cur[k] = 0;
         const helmN = G.rollItem(9, 0, 'helm'), bootsM = G.rollItem(6, 1, 'boots'), helm1 = G.rollItem(6, 0, 'helm');
         sv.bag.push(helm1, helmN, bootsM);
-        out.none = G.ui.upgradePick(); // 没有通货
-        sv.cur.alch = 1;
-        out.alch = G.ui.upgradePick(); // 头盔高 4 级（另一件只高 1 级）
-        sv.cur.alch = 0;
-        sv.cur.regal = 2;
-        out.regal = G.ui.upgradePick(); // 鞋子只高 1 级：不算
+        const cost = G.smithCost('rare', helmN.ilvl);
+        sv.spark = 100000;
+        out.noSmith = G.ui.upgradePick(); // 还没认识铁匠
+        sv.smith = 1;
+        sv.spark = cost - 1;
+        out.short = G.ui.upgradePick(); // 火星差 1
+        sv.spark = cost;
+        out.helm = G.ui.upgradePick(); // 头盔高 4 级（另两件只高 1 级）
+        out.cost = cost;
+        sv.spark = 100000;
+        sv.bag.splice(sv.bag.indexOf(helmN), 1);
+        out.one = G.ui.upgradePick(); // 只剩高 1 级的：不算
         sv.bag.push(G.rollItem(8, 1, 'boots'));
-        out.regal2 = G.ui.upgradePick();
+        out.boots = G.ui.upgradePick();
         out.ids = { helmN: helmN.uid };
         out.text = (G.ui.hintTexts().find((h) => h.id === 'upgrade') || {}).html || '';
       } finally {
@@ -15830,15 +15639,18 @@ async function mainBody() {
         for (const it of keep.bag) sv.bag.push(it);
         for (const k of Object.keys(sv.equip)) delete sv.equip[k];
         Object.assign(sv.equip, keep.equip);
-        Object.assign(sv.cur, keep.cur);
+        sv.spark = keep.spark;
+        if (keep.smith === undefined) delete sv.smith;
+        else sv.smith = keep.smith;
         if (keep.cls !== undefined) sv.cls = keep.cls;
       }
       return out;
     });
-    assert(r.none === null, '没有通货时不该出：' + JSON.stringify(r.none));
-    assert(r.alch && r.alch.uid === r.ids.helmN && r.alch.cur === 'alch' && r.alch.d === 4, '点金石：应挑高 4 级的头盔：' + JSON.stringify(r));
-    assert(r.regal === null && r.regal2 && r.regal2.cur === 'regal' && r.regal2.d === 3, '冠冕石：只差 1 级不算，差 3 级的魔法鞋子才算：' + JSON.stringify(r));
-    assert(/背包里/.test(r.text) && /稀有/.test(r.text), '提示文字不对：' + r.text);
+    assert(r.noSmith === null, '没认识铁匠时不该出：' + JSON.stringify(r.noSmith));
+    assert(r.short === null, '火星不够时不该出：' + JSON.stringify(r.short));
+    assert(r.helm && r.helm.uid === r.ids.helmN && r.helm.cost === r.cost && r.helm.d === 4, '应挑高 4 级的头盔、价钱是铁匠升为稀有的价：' + JSON.stringify(r));
+    assert(r.one === null && r.boots && r.boots.d === 3, '只差 1 级不算，差 3 级的魔法鞋子才算：' + JSON.stringify(r));
+    assert(/背包里/.test(r.text) && /稀有/.test(r.text) && /火星/.test(r.text), '提示文字不对：' + r.text);
     return r.text.replace(/<[^>]*>/g, '');
   }));
 
@@ -16560,12 +16372,12 @@ async function mainBody() {
       G.ui.close();
       G.debug.step(1);
       return {
-        level: s.level, xp: s.xp, bag: s.bag.length, equip: Object.keys(s.equip).join(), dust: s.cur.dust, chaos: s.cur.chaos,
+        level: s.level, xp: s.xp, bag: s.bag.length, equip: Object.keys(s.equip).join(), dust: s.cur.dust, chaos: s.cur.chaos, spark: s.spark,
         skills: T.canon(s.skills), sups: s.supports.join(), sockets: T.canon(s.sockets), bar: s.bar.join(), passives: s.passives.join(),
         tier: s.tier, maxTier: s.maxTier, lastZone: s.lastZone, zone: G.state.zoneIdx, nz: G.ZONES.length, ok: !/undefined|NaN/.test(t1),
       };
     });
-    assert(r.level === 1 && r.xp === 0 && r.bag === 0 && r.dust === 0 && r.chaos === 0, '畸形数值没有被修正：' + JSON.stringify(r));
+    assert(r.level === 1 && r.xp === 0 && r.bag === 0 && r.dust === 0 && r.chaos === 0 && r.spark === 0, '畸形数值没有被修正（forge-live：旧通货修成 0，换算出的火星也是 0）：' + JSON.stringify(r));
     assert(r.skills === '{"ember":45}' && r.sups === 'multi' && r.sockets === '{"ember":["multi",null,null],"wbasic":[null,null,null]}' && r.bar === 'ember,,,', '畸形技能数据没有被修正：' + JSON.stringify(r));
     assert(r.passives === 'start' && r.tier === 2 && r.maxTier === 2 && r.lastZone === r.nz - 1 && r.zone === r.nz - 1 && r.ok, '畸形进度数据没有被修正：' + JSON.stringify(r));
   });
@@ -18012,7 +17824,7 @@ async function mainBody() {
   // ------------------------------------------------------------------ D1 刻式（设计稿 §10）
   // 五步共用：进来时把存档存一份，最后一步结束时原样放回（刻式、宝石等级、通货都不带进后面的步骤）
   let varKeep = null;
-  await step('刻式：裂石击以外的 20 个宝石技能都有 A / B（含第一批新技能，没有例外表）；角色 12 级不能选、13 级能选（技能宝石没有等级，存档里记着 30 级也不算）；第一次免费，第二次扣 1 乱流石、不够时拒绝；战斗中拒绝；技能页 13 级才有三个按钮', lvlFree(async () => {
+  await step('刻式：裂石击以外的 20 个宝石技能都有 A / B（含第一批新技能，没有例外表）；角色 12 级不能选、13 级能选（技能宝石没有等级，存档里记着 30 级也不算）；第一次免费，第二次扣火星（forge-live：20 份 × 角色等级，原来 1 乱流石）、不够时拒绝；战斗中拒绝；技能页 13 级才有三个按钮', lvlFree(async () => {
     varKeep = await ev(() => { G.persist(); return localStorage.getItem('cinder-abyss-save-v1'); });
     const r = await ev((NEW) => {
       T.arena();
@@ -18023,14 +17835,14 @@ async function mainBody() {
       // 第一批的 6 个新技能都在表里（第二批 skill-batch2 补齐），宝石技能一共 20 个
       out.pend = NEW.every((id) => G.GEM_SKILLS.indexOf(id) >= 0 && !!G.VARIANTS[id]) && G.GEM_SKILLS.length === 30; // hunter-kit：+ 索命印
       out.extra = Object.keys(G.VARIANTS).filter((id) => G.GEM_SKILLS.indexOf(id) < 0 || id === 'cleave');
-      out.price = G.VARIANT_LVL === 10 && G.VARIANT_CHAR_LVL === 13 && G.VARIANT_COST.cur === 'chaos' && G.VARIANT_COST.n === 1 && G.CURRENCY.chaos.name === '乱流石';
+      out.price = G.VARIANT_LVL === 10 && G.VARIANT_CHAR_LVL === 13 && G.SMITH.variant === 20 && G.smithVariantCost(13) === 45 && G.smithVariantCost(20) === 60; // 20 × (1 + 等级 / 10)，取整到 5
       G.debug.pinGems(false); // 真实规则：技能等级 = 成长下限
       const lv0 = s.level;
       s.variants = {};
       s.variantFree = {};
       s.skills.ember = 30; // 改版前捡到的 30 级宝石：存档里原样留着，但不算数
       s.level = 12;
-      s.cur.chaos = 0;
+      s.spark = 0;
       const r0 = G.setVariant('ember', 'a');
       out.lv9 = r0.ok;
       out.msg9 = r0.msg;
@@ -18041,16 +17853,16 @@ async function mainBody() {
       G.ui.close();
       s.level = 13;
       const r1 = G.setVariant('ember', 'a');
-      out.free = r1.ok && r1.cost === 0 && s.cur.chaos === 0 && G.SKILLS.ember.vname === '跳焰' && s.variants.ember === 'a';
+      out.free = r1.ok && r1.cost === 0 && s.spark === 0 && G.SKILLS.ember.vname === '跳焰' && s.variants.ember === 'a';
       const r2 = G.setVariant('ember', 'b');
-      out.refuse = !r2.ok && /乱流石/.test(r2.msg) && G.SKILLS.ember.vname === '跳焰';
-      s.cur.chaos = 2;
+      out.refuse = !r2.ok && r2.msg === '火星不够，还差 45' && G.SKILLS.ember.vname === '跳焰';
+      s.spark = 90;
       const r3 = G.setVariant('ember', 'b');
-      out.paid = r3.ok && r3.cost === 1 && s.cur.chaos === 1 && G.SKILLS.ember.vname === '黏焰';
+      out.paid = r3.ok && r3.cost === 45 && s.spark === 45 && G.SKILLS.ember.vname === '黏焰';
       // 战斗中：6 米外一只醒着的怪
       const e = T.mob('husk', 6, 0);
       const r4 = G.setVariant('ember', 'o');
-      out.combat = !r4.ok && /战斗中/.test(r4.msg) && s.cur.chaos === 1 && G.SKILLS.ember.vname === '黏焰';
+      out.combat = !r4.ok && /战斗中/.test(r4.msg) && s.spark === 45 && G.SKILLS.ember.vname === '黏焰';
       e.awake = false;
       out.asleep = G.variantBusy() === false; // 睡着的怪不算
       G.clearEnemies();
@@ -18060,7 +17872,7 @@ async function mainBody() {
       out.btn10 = btns.length;
       out.on = Array.from(btns).map((b) => (b.classList.contains('on') ? b.dataset.v : '')).join('');
       btns[0].click();
-      out.clicked = s.cur.chaos === 0 && !s.variants.ember && G.SKILLS.ember === G.SKILL_V.ember.o && /换成了「原版」/.test(T.bodyText());
+      out.clicked = s.spark === 0 && !s.variants.ember && G.SKILLS.ember === G.SKILL_V.ember.o && /换成了「原版」/.test(T.bodyText());
       G.ui.close();
       out.stored = s.skills.ember; // 存档里的 30 没被改写
       s.level = lv0;
@@ -18069,10 +17881,10 @@ async function mainBody() {
     }, NEW_SKILLS);
     assert(r.n === 30 && !r.missing.length && !r.extra.length && r.price && r.pend, '刻式表不全（class-d2b1 的四种特殊弹、class-d2b2 的 5 个、hunter-kit 的索命印也要有 A / B）：' + JSON.stringify(r));
     assert(!r.lv9 && r.msg9 === '角色 13 级才能选刻式' && r.btn9 === 0 && r.lock9 && r.stored === 30, '角色 12 级不该能选刻式（存档里记着 30 级也不算，且不被改写）：' + JSON.stringify(r));
-    assert(r.free && r.refuse && r.paid, '价格不对（第一次免费、之后 1 乱流石、不够拒绝）：' + JSON.stringify(r));
+    assert(r.free && r.refuse && r.paid, '价格不对（第一次免费、之后 13 级 45 火星、不够拒绝）：' + JSON.stringify(r));
     assert(r.combat && r.asleep, '战斗中应拒绝换刻式：' + JSON.stringify(r));
     assert(r.btn10 === 3 && r.on === 'b' && r.clicked, '技能页的刻式按钮不对：' + JSON.stringify(r));
-    return '20 个技能 × A / B；免费 → 拒绝 → 扣 1 → 战斗中拒绝 → 按钮换回原式';
+    return '20 个技能 × A / B；免费 → 拒绝 → 扣 45 火星 → 战斗中拒绝 → 按钮换回原式';
   }));
 
   await step('刻式：没选时 G.SKILLS 和 G.SKILL_BASE 深比较完全相同（40 个刻式各选一遍再改回原式也相同，对象就是原来那个）', async () => {
@@ -18081,7 +17893,7 @@ async function mainBody() {
       const s = G.save, eq = () => T.canon(G.SKILLS) === T.canon(G.SKILL_BASE);
       const out = { start: eq() };
       const same0 = Object.keys(G.SKILL_V).every((id) => G.SKILLS[id] === G.SKILL_V[id].o);
-      s.cur.chaos = 99;
+      s.spark = 100000;
       const diff = [];
       for (const id of Object.keys(G.VARIANTS)) {
         s.skills[id] = Math.max(10, s.skills[id] || 0);
@@ -19977,7 +19789,7 @@ async function mainBody() {
       const txt = T.bodyText();
       const selIt = cell && G.save.bag.find((x) => x.uid === cell.dataset.item);
       out.mech = !!selIt && txt.indexOf(G.RELICS[selIt.rq].mechName) >= 0 && txt.indexOf(G.RELICS[selIt.rq].mechDesc.slice(0, 12)) >= 0 && txt.indexOf('渊契无法改造') >= 0;
-      out.locked = !!document.querySelector('.craft-grid.locked');
+      out.locked = !!document.querySelector('.sheet .ic-lock') && !document.querySelector('.sheet .smith-go'); // forge-live：没有改造格了，卡片下面写「无法改造」、没有「去找铁匠」
       G.ui.close();
       G.save.bag.length = 0;
       RQT.end();
@@ -20376,12 +20188,12 @@ async function mainBody() {
       out.threadGone = G.world.rvCount('thread');
       // 退回原式（替下的是原式：免费），不再回旋
       G.clearEnemies();
-      const c0 = G.save.cur.chaos || 0;
+      const c0 = G.save.spark || 0;
       const sw = G.setVariant('blade', 'o');
       const pc = G.skillCtx('blade');
       G.execSkill(pc);
       const p2 = G.state.projectiles[G.state.projectiles.length - 1];
-      out.plain = [sw.ok, sw.cost, (G.save.cur.chaos || 0) - c0, p2.boom || 0, pc.sk.mech || ''];
+      out.plain = [sw.ok, sw.cost, (G.save.spark || 0) - c0, p2.boom || 0, pc.sk.mech || ''];
       G.debug.step(2);
       // 戴着回旋：弓的普攻照旧折返；机炮、掷焰不回旋
       const bow = G.spawnProjectile({ owner: 'p', ctx: G.skillCtx('basic_huntbow'), x: P.x, z: P.z, dx: 1, dz: 0, speed: 30, life: 0.5 });
@@ -21126,9 +20938,11 @@ async function mainBody() {
       s.rqAuto.blade = true; // 先不让「第一次戴上自动选」掺进来
       s.variants.blade = 'b';
       s.variantFree.blade = true;
-      s.cur.chaos = 10;
+      // forge-live：换刻式付火星（G.smithVariantCost(角色等级)），下面的价钱和余额都按「一次的价钱」K 折算，和原来按乱流石数一样
+      const K = G.smithVariantCost(s.level);
+      s.spark = 10 * K;
       G.applyVariants();
-      const chaos = () => s.cur.chaos;
+      const chaos = () => s.spark / K;
       const lock = G.setVariant('blade', 'c');
       out.lock = [lock.ok, lock.msg, s.variants.blade];
       s.equip.amulet = G.rollRelic('huixuan', 50, 0.5);
@@ -21145,16 +20959,16 @@ async function mainBody() {
       out.lockOff = lockOff.ok;
       // 没戴时点 A：改的是替下的那种，照常付钱
       const a = G.setVariant('blade', 'a');
-      out.offA = [a.ok, a.cost, chaos(), s.variants.blade, s.variantPrev.blade, G.SKILLS.blade.variant];
+      out.offA = [a.ok, a.cost / K, chaos(), s.variants.blade, s.variantPrev.blade, G.SKILLS.blade.variant];
       G.equip(it);
       out.on = [s.variants.blade, G.SKILLS.blade.variant];
       // 退回替下的那种（A）：免费
       const back = G.setVariant('blade', 'a');
-      out.back = [back.ok, back.cost, chaos(), s.variants.blade, s.variantPrev.blade === undefined];
+      out.back = [back.ok, back.cost / K, chaos(), s.variants.blade, s.variantPrev.blade === undefined];
       // 渊式 → 另一种（B）：照常付钱
       G.setVariant('blade', 'c');
       const other = G.setVariant('blade', 'b');
-      out.other = [other.ok, other.cost, chaos(), s.variants.blade];
+      out.other = [other.ok, other.cost / K, chaos(), s.variants.blade];
       // 战斗中不能选
       const e = T.mob('husk', 3, 0);
       const busy = G.setVariant('blade', 'c');
@@ -21185,7 +20999,7 @@ async function mainBody() {
     assert(r.busy.join() === 'false,true', '战斗中不该能换：' + JSON.stringify(r.busy));
     assert(r.auto.join() === 'c,b,true' && r.autoOnce === 'b', '第一次戴上应自动选一次：' + JSON.stringify(r));
     assert(r.sold[0] === 'c' && r.sold[1] === 'b' && r.sold[2] < 0, '分解后应退回替下的那种：' + JSON.stringify(r.sold));
-    return '选 / 退 / 摘 / 戴 / 卖 都对得上，乱流石 10 → ' + r.other[2];
+    return '选 / 退 / 摘 / 戴 / 卖 都对得上，火星 10 次 → ' + r.other[2] + ' 次';
   }));
 
   await step('渊式·只在选渊式时生效：六件渊契各戴着，技能选原式 / A / B 时照常是那一种的打法（钉刃钉住、环刃绕身、掷旋飞出、旋涡斩砸地、熔核 / 犁焰、雷塔 / 雷桩 / 浮塔、骸弓 / 骸爆、双极 / 坍缩），没有一点渊契的机制（不回旋、不攒潮势、不自动落星、不留桥、不变骸王、黑洞不跟着你）', lvlFree(async () => {
@@ -21309,7 +21123,7 @@ async function mainBody() {
       s.skills.blackhole = 20;
       delete s.rqAuto.blackhole;
       delete s.variants.blackhole;
-      s.cur.chaos = 5;
+      s.spark = 5 * G.smithVariantCost(s.level);
       G.applyVariants();
       s.equip.ring = G.rollRelic('yinli', 50, 0.5);
       G.computeStats();
@@ -22096,7 +21910,7 @@ async function mainBody() {
       const urls = ids.map((id) => G.icons.url('it-rq-' + id));
       const keys = G.icons.keys();
       const warm = G.icons.rqWarm();
-      const base = G.SLOTS.reduce((n, sl) => n + G.BASES[sl].reduce((m, b) => m + b.names.length, 0), 0) + G.icons.uqIcons().length + G.CUR_IDS.length + Object.keys(G.SKILLS).length + Object.keys(G.SUPPORTS).length + 7 + 1; // 异常小签 6 → 7（skill-expand 加了流血）
+      const base = G.SLOTS.reduce((n, sl) => n + G.BASES[sl].reduce((m, b) => m + b.names.length, 0), 0) + G.icons.uqIcons().length + 1 + Object.keys(G.SKILLS).length + Object.keys(G.SUPPORTS).length + 7 + 1; // 异常小签 6 → 7（skill-expand 加了流血）；forge-live：8 种通货 → 1 个火星
       // D5：18 件（含 seal-relics 的五件）+ 巅峰 2 件（G.RELIC_CODEX）
       return {
         n: ids.length, same: ids.slice().sort().join() === G.RELIC_CODEX.slice().sort().join(), bad: ids.filter((id, i) => !/^data:image\/png;base64,/.test(urls[i]) || urls[i].length < 1500), uniq: new Set(urls).size,
@@ -22250,21 +22064,23 @@ async function mainBody() {
     return '精英 ' + r.el.slice(0, 5).join(' ') + '…（平均 +' + r.more.toFixed(2) + '），领群 ' + r.packs + ' 群，殁爆一下 ' + Math.round(r.took) + ' / 一击 ' + Math.round(r.hit);
   });
 
-  await step('渊印·奖励：dropLoot 各掷 40000 次，物品 / 通货件数按 1 + Q、稀有占比按 1 + R 变化，宝石不变；击杀经验 × (1 + X)；三项都有上限', async () => {
+  // forge-live：通货件数 → 火星的数（Q 乘在每次给的火星上，不是次数上）
+  await step('渊印·奖励：dropLoot 各掷 40000 次，物品件数 / 火星的数按 1 + Q、稀有占比按 1 + R 变化，宝石不变；击杀经验 × (1 + X)；三项都有上限', async () => {
     const r = await ev(() => {
       const out = {}, St = G.state;
-      const keep = { zi: St.zoneIdx, tier: St.tier, maxTier: G.save.maxTier, sp: G.spawnLoot, gx: G.gainXp };
+      const keep = { zi: St.zoneIdx, tier: St.tier, maxTier: G.save.maxTier, sp: G.spawnLoot, gx: G.gainXp, as: G.addSpark };
       G.save.maxTier = Math.max(1, G.save.maxTier);
       const count = (e, n) => {
         const c = { item: 0, cur: 0, gem: 0, rare: 0 };
         G.spawnLoot = (kind, data) => {
           if (kind === 'item') { c.item++; if (data.rarity === 2) c.rare++; }
-          else if (kind === 'cur') c.cur++;
           else c.gem++;
           return null;
         };
+        G.addSpark = (v) => ((c.cur += v), 0);
         for (let i = 0; i < n; i++) G.dropLoot(e);
         G.spawnLoot = keep.sp;
+        G.addSpark = keep.as;
         return c;
       };
       const mob = { level: 30, x: 0, z: 0, def: G.MOBS.husk, horde: true, hordeK: 1 };
@@ -22302,8 +22118,8 @@ async function mainBody() {
     });
     const near = (a, b) => Math.abs(a / b - 1) <= 0.15;
     assert(r.W === 5 && r.mods.qty === 0.25 && Math.abs(r.mods.rar - 0.3) < 1e-9 && Math.abs(r.mods.xp - 0.2) < 1e-9, 'W 5 的奖励不对：' + JSON.stringify(r.mods));
-    assert(near(r.s.item / r.p.item, 1.25) && near(r.s.cur / r.p.cur, 1.25), '普通怪的物品 / 通货应 ×1.25：' + JSON.stringify({ p: r.p, s: r.s }));
-    assert(near(r.se.item / r.pe.item, 1.25) && near(r.se.cur / r.pe.cur, 1.25), '精英的件数应 ×1.25：' + JSON.stringify({ p: r.pe, s: r.se }));
+    assert(near(r.s.item / r.p.item, 1.25) && near(r.s.cur / r.p.cur, 1.25), '普通怪的物品 / 火星应 ×1.25：' + JSON.stringify({ p: r.p, s: r.s }));
+    assert(near(r.se.item / r.pe.item, 1.25) && near(r.se.cur / r.pe.cur, 1.25), '精英的件数 / 火星应 ×1.25：' + JSON.stringify({ p: r.pe, s: r.se }));
     assert(near(r.s.gem / r.p.gem, 1) && near(r.se.gem / r.pe.gem, 1), '宝石不该吃数量：' + JSON.stringify({ p: r.p.gem, s: r.s.gem, pe: r.pe.gem, se: r.se.gem }));
     assert(near(r.se.rare / r.se.item / (r.pe.rare / r.pe.item), 1.3), '稀有占比应 ×1.3：' + JSON.stringify({ p: r.pe, s: r.se }));
     assert(Math.abs(r.x0 - 1) < 1e-6 && Math.abs(r.x5 - 1.2) < 1e-6, '击杀经验应 × (1 + X)：' + JSON.stringify({ x0: r.x0, x5: r.x5 }));
@@ -23029,14 +22845,16 @@ async function mainBody() {
       G.encBuff('surge');
       const c1 = G.skillCtx(id);
       out.surge = [c0.cd > 0 ? +(c1.cd / c0.cd).toFixed(2) : 0.6, +(c1.cost / Math.max(1, c0.cost)).toFixed(2), c0.cost];
-      // 丰饶：普通怪的物品 / 通货掉落 ×1.5，宝石不变
+      // 丰饶：普通怪的物品掉落 ×1.5、火星的数 ×1.5（forge-live：火星按数算，不按次数），宝石不变
       const count = (n) => {
-        const c = {}, sp = G.spawnLoot;
+        const c = { spark: 0 }, sp = G.spawnLoot, as = G.addSpark;
         G.spawnLoot = (k) => ((c[k] = (c[k] || 0) + 1), null);
+        G.addSpark = (v) => ((c.spark += v), v);
         try {
           for (let i = 0; i < n; i++) G.encDropLoot({ level: 30, x: 0, z: 0, def: G.MOBS.husk, horde: true, hordeK: 1 });
         } finally {
           G.spawnLoot = sp;
+          G.addSpark = as;
         }
         return c;
       };
@@ -23044,7 +22862,7 @@ async function mainBody() {
       const a = count(100000);
       G.encBuff('bounty');
       const b = count(100000);
-      out.bounty = [+(b.item / a.item).toFixed(2), +(b.cur / a.cur).toFixed(2), a.skill + a.support + a.blank, b.skill + b.support + b.blank];
+      out.bounty = [+(b.item / a.item).toFixed(2), +(b.spark / a.spark).toFixed(2), a.skill + a.support + a.blank, b.skill + b.support + b.blank];
       // 到期
       G.encBuff('gale', 0.5);
       EK.step(0.6);
@@ -23056,7 +22874,7 @@ async function mainBody() {
     assert(r.gale[0] === 25 && r.gale[1] === 15 && r.gale[2], '疾风不对（移速 +25%、攻击 / 施法速度 +15%）：' + JSON.stringify(r));
     assert(r.ward[0] === 25 && r.ward[1] === true, '坚壁不对：' + JSON.stringify(r));
     assert(Math.abs(r.surge[0] - 0.6) < 0.02 && (r.surge[2] < 4 || Math.abs(r.surge[1] - 0.5) < 0.15), '渊涌不对：' + JSON.stringify(r));
-    assert(Math.abs(r.bounty[0] - 1.5) < 0.12 && Math.abs(r.bounty[1] - 1.5) < 0.12 && Math.abs(r.bounty[3] / r.bounty[2] - 1) < 0.15, '丰饶不对（物品 / 通货 ×1.5，宝石不变）：' + JSON.stringify(r));
+    assert(Math.abs(r.bounty[0] - 1.5) < 0.12 && Math.abs(r.bounty[1] - 1.5) < 0.12 && Math.abs(r.bounty[3] / r.bounty[2] - 1) < 0.15, '丰饶不对（物品 / 火星 ×1.5，宝石不变）：' + JSON.stringify(r));
     assert(r.expired, '增益到期没有恢复：' + JSON.stringify(r));
     return '丰饶 物品 ×' + r.bounty[0] + ' 通货 ×' + r.bounty[1];
   });
@@ -23280,11 +23098,11 @@ async function mainBody() {
     return '事件条 ' + r.go.txt + ' / ' + r.quit.txt + ' · 药剂 ' + r.feed[0] + ' · ' + r.lvl.cur;
   });
 
-  await step('异兆「拾烬客」：按 F 打开货架（至少 1 件稀有），买得起才能买、扣对价钱；卖东西按分解价 +1 微光尘；烛芯任意 2 换 1（层级 2 起）', async () => {
+  await step('异兆「拾烬客」：按 F 打开货架（至少 1 件稀有），买得起才能买、扣对价钱；卖东西按分解价、魔法以上多给一点火星；烛芯任意 2 换 1（层级 2 起）', async () => {
     await encKit();
     const r = await ev(() => {
       const S = G.state, P = G.player, sv = G.save, out = {};
-      const cur0 = JSON.stringify(sv.cur), bag0 = sv.bag.slice(), fr0 = JSON.stringify(sv.frags);
+      const cur0 = sv.spark, bag0 = sv.bag.slice(), fr0 = JSON.stringify(sv.frags);
       try {
         let enc = EK.put('trader', 3, 2);
         T.tp(enc.site.x + 1.5, enc.site.z);
@@ -23296,21 +23114,23 @@ async function mainBody() {
         out.rare = st.filter((o) => o.kind === 'item' && o.item.rarity >= 2).length;
         out.gem = st.some((o) => o.kind === 'skill' || o.kind === 'support');
         out.sup = st.filter((o) => o.kind === 'support').length; // 另外固定一格辅助（support-expand）
-        for (const k in sv.cur) sv.cur[k] = 0;
+        // forge-live：价钱是一个火星数（G.TRADER.price 按物品等级取整到 5），原来是几种通货
+        const price = st[0].price;
+        out.price = [typeof price, price % 5, price === G.sparkPrice(st[0].item.rarity >= 2 ? G.TRADER.price.rare : G.TRADER.price.magic, enc.level)];
+        sv.spark = price - 1;
         out.poor = G.traderBuy(0);
-        sv.cur.regal = 3;
-        sv.cur.exalt = 2;
+        sv.spark = price + 7;
         sv.bag.length = 0;
         out.buy = G.traderBuy(0);
-        out.left = [sv.cur.regal, sv.cur.exalt];
+        out.left = [sv.spark];
         out.inBag = sv.bag.length === 1 && sv.bag[0] === st[0].item;
         out.twice = G.traderBuy(0);
-        // 卖：按分解价，魔法以上 +1 微光尘
-        const it = sv.bag[0], exp = G.salvageResult(it);
-        const d0 = sv.cur.dust || 0;
+        // 卖：按分解价，魔法以上多给 G.SPARK.sellPlus 份
+        const it = sv.bag[0], exp = G.salvageSpark(it), plus = G.sparkAmt(G.SPARK.salv[2] + G.SPARK.sellPlus, it.ilvl) - exp;
+        const d0 = sv.spark;
         const got = G.traderSell(it);
-        out.sell = (got.dust || 0) === (exp.dust || 0) + 1 && sv.bag.length === 0 && (sv.cur.dust || 0) === d0 + (exp.dust || 0) + 1;
-        out.sellTxt = got.txt; // toast-zero：所得写在拾烬客面板（res.txt），不弹 toast
+        out.sell = got === G.sellSpark(it) && got === exp + plus && plus > 0 && sv.bag.length === 0 && sv.spark === d0 + got;
+        out.sellTxt = got; // toast-zero：所得写在拾烬客面板，不弹 toast
         out.sellToast = T.toasts();
         // 烛芯 2 换 1
         sv.frags = { seal: 3, rift: 0, vow: 1, box: 0 };
@@ -23327,7 +23147,7 @@ async function mainBody() {
         out.t1 = G.traderSwap('rift');
         G.ui.close();
       } finally {
-        sv.cur = JSON.parse(cur0);
+        sv.spark = cur0;
         sv.bag = bag0;
         sv.frags = JSON.parse(fr0);
         EK.done();
@@ -23335,21 +23155,22 @@ async function mainBody() {
       return out;
     });
     assert(r.F && r.open && r.html && r.rare >= 1 && r.gem && r.sup >= 1, '拾烬客的货架不对：' + JSON.stringify(r));
-    assert(r.poor === 'cost' && r.buy === true && r.left.join() === '1,1' && r.inBag && r.twice === 'none', '买东西不对：' + JSON.stringify(r));
-    assert(r.sell, '卖东西应按分解价 +1 微光尘：' + JSON.stringify(r));
-    assert(/微光尘 ×\d/.test(r.sellTxt) && !r.sellToast.includes('卖给'), '卖东西的所得应交给面板写、不弹 toast：' + JSON.stringify([r.sellTxt, r.sellToast]));
+    assert(r.price.join() === 'number,0,true', '货架上装备的价钱应是 G.TRADER.price 的份数（稀有 / 魔法）按物品等级折成火星、取整到 5：' + JSON.stringify(r.price));
+    assert(r.poor === 'cost' && r.buy === true && r.left.join() === '7' && r.inBag && r.twice === 'none', '买东西不对（差 1 火星不卖，够了扣正好的价）：' + JSON.stringify(r));
+    assert(r.sell, '卖东西应按分解价、魔法以上多给一点火星：' + JSON.stringify(r));
+    assert(r.sellTxt > 0 && !r.sellToast.includes('卖'), '卖东西的所得应交给面板写、不弹 toast：' + JSON.stringify([r.sellTxt, r.sellToast]));
     assert(r.swap === '{"seal":2}' && r.frags === '{"seal":1,"rift":1,"vow":1,"box":0}' && r.short === false && r.t1 === false, '烛芯 2 换 1 不对：' + JSON.stringify(r));
     return '货架 ' + r.rare + ' 件稀有，2 换 1：' + r.frags;
   });
 
-  // trader-gamble：拾烬客的「碰运气」。挑部位（武器按本职业的类型）付通货，拿一件拾烬客物品等级的随机装备；同一个拾烬客每碰一次涨价，换一个从原价起
-  await step('碰运气（trader-gamble）：只列本职业能用的武器类型 + 其余七个部位（没有职业时武器不分类型）；没钱 / 背包满 / 不能挑的种类不扣钱；扣对通货；物品的部位 / 武器类型 / 物品等级 / 装备等级对；同一个拾烬客每次涨价、换一个回原价；N = 4000 次（种子固定）稀有度合表（±3σ）；涨价不进存档、存档不多字段', async () => {
+  // trader-gamble：拾烬客的「碰运气」。挑部位（武器按本职业的类型）付火星，拿一件拾烬客物品等级的随机装备；同一个拾烬客每碰一次涨价，换一个从原价起
+  await step('碰运气（trader-gamble）：只列本职业能用的武器类型 + 其余七个部位（没有职业时武器不分类型）；没钱 / 背包满 / 不能挑的种类不扣钱；扣对火星（forge-live：原来是几种通货）；物品的部位 / 武器类型 / 物品等级 / 装备等级对；同一个拾烬客每次涨价、换一个回原价；N = 4000 次（种子固定）稀有度合表（±3σ）；涨价不进存档、存档不多字段', async () => {
     await encKit();
     const r = await ev(() => {
       const sv = G.save, g = G.GAMBLE, out = {};
-      const cur0 = JSON.stringify(sv.cur), bag0 = sv.bag.slice(), cls0 = sv.cls, rnd = Math.random, keys0 = Object.keys(sv).filter((k) => k !== 'cls').sort().join();
+      const cur0 = sv.spark, bag0 = sv.bag.slice(), cls0 = sv.cls, rnd = Math.random, keys0 = Object.keys(sv).filter((k) => k !== 'cls').sort().join();
       const seeded = (a) => () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-      const fill = (n) => { for (const id in g.price) sv.cur[id] = n; };
+      const fill = (n) => { sv.spark = n * 100; };
       try {
         sv.cls = 'hunt';
         out.opts = G.gambleOpts().join();
@@ -23364,35 +23185,36 @@ async function mainBody() {
         G.encUse(enc);
         out.level = enc.level;
         sv.bag.length = 0;
-        for (const k in sv.cur) sv.cur[k] = 0;
+        sv.spark = G.gamblePrice(enc) - 1;
         out.poor = G.traderGamble('w:huntbow');
         out.poorK = enc.gk | 0;
         fill(1000);
         out.wrong = [G.traderGamble('w:staff'), G.traderGamble('weapon'), G.traderGamble('nope')].join();
         out.p0 = JSON.stringify(G.gamblePrice(enc));
-        const before = JSON.stringify(sv.cur);
+        const before = sv.spark;
         const it = G.traderGamble('w:huntbow');
         out.item = it && { slot: it.slot, type: G.BASES.weapon[it.baseIdx].type, ilvl: it.ilvl, rar: it.rarity, need: G.itemNeedLvl(it), inBag: sv.bag.includes(it) };
-        out.paid = Object.keys(g.price).every((id) => JSON.parse(before)[id] - sv.cur[id] === g.price[id]);
-        out.others = G.CUR_IDS.filter((id) => !(id in g.price)).every((id) => sv.cur[id] === JSON.parse(before)[id]);
+        out.paid = before - sv.spark === G.sparkPrice(g.price, enc.level);
+        out.others = true;
         // 涨价：第 k 次（从 0 数）= ceil(原价 × (1 + step × k))
         const seq = [JSON.parse(out.p0)];
         for (let k = 1; k < 6; k++) {
           const p = G.gamblePrice(enc);
           seq.push(p);
-          const b = JSON.stringify(sv.cur);
+          const b = sv.spark;
           const got = G.traderGamble(k % 2 ? 'ring' : 'helm');
           out['slot' + k] = got.slot;
-          if (!Object.keys(p).every((id) => JSON.parse(b)[id] - sv.cur[id] === p[id])) out.badPay = k;
+          if (b - sv.spark !== p) out.badPay = k;
         }
-        out.seq = seq.map((p) => Object.keys(p).map((id) => p[id]).join('/')).join(' ');
-        out.seqOk = seq.every((p, k) => Object.keys(g.price).every((id) => p[id] === Math.ceil(g.price[id] * (1 + g.step * k) - 1e-9)));
+        out.seq = seq.join(' ');
+        // forge-live：第 k 次 = 原价 × (1 + step × k) 份，按物品等级折成火星、取整到 5
+        out.seqOk = seq.every((p, k) => p === G.sparkPrice(g.price * (1 + g.step * k), enc.level)) && seq.every((p, k) => !k || p >= seq[k - 1]) && seq[5] > seq[0];
         out.k = enc.gk;
         // 背包满：不扣钱、不涨价
         while (sv.bag.length < G.BAG_SIZE) sv.bag.push(G.rollItem(3, 0, 'belt'));
-        const bf = JSON.stringify(sv.cur);
+        const bf = sv.spark;
         out.full = G.traderGamble('boots');
-        out.fullSame = JSON.stringify(sv.cur) === bf && enc.gk === out.k;
+        out.fullSame = sv.spark === bf && enc.gk === out.k;
         sv.bag.length = 0;
         // 面板：桌面的「碰运气」一节有 10 个种类，点「碰一次」进背包
         out.chips = document.querySelectorAll('#panel-body .gmb .gmb-o').length;
@@ -23421,7 +23243,7 @@ async function mainBody() {
         G.ui.close();
       } finally {
         Math.random = rnd;
-        sv.cur = JSON.parse(cur0);
+        sv.spark = cur0;
         sv.bag = bag0;
         if (cls0 === undefined) delete sv.cls;
         else sv.cls = cls0;
@@ -23432,7 +23254,7 @@ async function mainBody() {
     assert(r.opts === 'w:daggers,w:huntbow,w:emberbow,helm,body,gloves,boots,belt,ring,amulet' && r.optsNone === 'weapon,helm,body,gloves,boots,belt,ring,amulet', '能挑的种类不对：' + JSON.stringify([r.opts, r.optsNone]));
     assert(r.noTrader === 'none' && r.poor === 'cost' && r.poorK === 0 && r.wrong === 'type,type,type', '不在拾烬客 / 没钱 / 不能挑的种类应拒绝：' + JSON.stringify(r));
     assert(r.item && r.item.slot === 'weapon' && r.item.type === 'huntbow' && r.item.ilvl === r.level && r.item.rar >= 0 && r.item.rar <= 2 && r.item.need === Math.max(1, r.level - 5) && r.item.inBag, '碰到的物品不对：' + JSON.stringify(r.item));
-    assert(r.paid && r.others && !r.badPay && r.slot1 === 'ring' && r.slot2 === 'helm', '扣的通货不对：' + JSON.stringify(r));
+    assert(r.paid && r.others && !r.badPay && r.slot1 === 'ring' && r.slot2 === 'helm', '扣的火星不对：' + JSON.stringify(r));
     assert(r.seqOk && r.k === 6, '涨价不对：' + r.seq);
     assert(r.full === 'bag' && r.fullSame, '背包满时不应扣钱、涨价：' + JSON.stringify(r));
     assert(r.chips === 10 && r.saveClean && r.reset, '面板 / 存档 / 换拾烬客回原价不对：' + JSON.stringify(r));
@@ -23535,7 +23357,7 @@ async function mainBody() {
   await step('传送门（portal-interact）：首领倒在脚下时门开在脚下，不按 F 不打开地图；1 m 内的掉落先占 F（按 F 逐件捡起），捡完 F 才指门；门比别的东西近时 F 归门；按 F 打开地图', async () => {
     const r = await ev(() => {
       const S = G.state, P = G.player, save = G.save, out = {};
-      const god0 = P.god, bag0 = save.bag.slice(), cur0 = JSON.stringify(save.cur);
+      const god0 = P.god, bag0 = save.bag.slice(), cur0 = save.spark;
       const near = (r) => S.loot.filter((l) => Math.hypot(l.x - P.x, l.z - P.z) <= r).length;
       const ftk = () => (G.fTarget() || {}).kind || '';
       // spawnLoot 会在落点 0.5–2.4 m 内找空位：放好以后挪到要的位置
@@ -23578,7 +23400,7 @@ async function mainBody() {
         out.wrong = wrong;
         out.left1 = near(1);
         out.open1 = G.ui.isOpen();
-        // 站在门里 1 秒（顺带自动捡走魔法以上的东西和通货）：不按 F 什么都不发生
+        // 站在门里 1 秒（顺带自动捡走魔法以上的东西）：不按 F 什么都不发生
         G.debug.step(1);
         out.open2 = G.ui.isOpen();
         out.same = S.zone === z0;
@@ -23586,7 +23408,7 @@ async function mainBody() {
         T.clearLoot();
         T.tp(S.portal.x + 0.4, S.portal.z);
         drop('item', G.rollItem(1, 0), P.x + 1.6, P.z); // 比门远（门 0.4 m、这件 1.6 m）
-        drop('cur', 'dust', P.x - 3, P.z + 0.5); // 远处的东西
+        drop('item', G.rollItem(1, 0), P.x - 3, P.z + 0.5); // 远处的东西（forge-live：原来是一颗通货，地上不再有通货）
         out.ft1 = ftk();
         G.ui.update();
         const pr = G.ui.promptState().find((q) => q.id === 'portal');
@@ -23598,9 +23420,7 @@ async function mainBody() {
       } finally {
         G.debug.god(god0);
         save.bag.splice(0, save.bag.length, ...bag0);
-        const c = JSON.parse(cur0);
-        for (const k in save.cur) delete save.cur[k];
-        Object.assign(save.cur, c);
+        save.spark = cur0;
       }
       return out;
     });
@@ -23676,13 +23496,16 @@ async function mainBody() {
         W.render();
         out.tag = H.tagAt;
         out.name = H.name;
-        out.n = W.smiths().length;
+        // forge-live：打过第一个首领、还没认识他的存档，区域入口本来就站着一个（第一次见面的那个，state.smithNpc），不算
+        const meetH = G.state.smithNpc && G.state.smithNpc.H, mine = () => W.smiths().filter((q) => q !== meetH).length;
+        out.n = mine();
         W.smithRemove(H);
-        out.gone = W.smiths().length === 0 && !H.ent.group.parent && !H.ember.parent && !H.pool.parent;
+        out.gone = mine() === 0 && !H.ent.group.parent && !H.ember.parent && !H.pool.parent;
       } finally {
         Math.random = mr;
         W.mobHold('smith', false);
-        W.smithClear();
+        const mH = G.state.smithNpc && G.state.smithNpc.H; // 第一次见面的那个留着
+        for (const q of W.smiths()) if (q !== mH) W.smithRemove(q);
         EK.done();
       }
       return out;
@@ -23747,7 +23570,7 @@ async function mainBody() {
         // F 会先捡 3.5 m 内的掉落：小签不亮（亮着就是说谎）
         at(2.4);
         look('trader');
-        G.spawnLoot('cur', 'dust', P.x + 1, P.z);
+        G.spawnLoot('item', G.rollItem(1, 0), P.x + 1, P.z); // forge-live：原来是一颗通货
         out.loot = look('trader').on;
         out.lootFt = G.fTarget() && G.fTarget().kind;
         T.clearLoot();
@@ -24511,12 +24334,14 @@ async function mainBody() {
         T.unfix();
         return S.loot.filter((l) => l.kind === 'item' && l.data.rarity === 4).map((l) => l.data.rq);
       };
+      const sp0 = sv.spark;
       const k1 = kill(0.999);
+      out.pinSpark = [sv.spark - sp0, G.sparkAmt(G.SPARK.pin, Math.max(1, S.boss.level))]; // forge-live：100 份火星直接到账（原来掉 6 颗通货）
       out.first = k1.join() + ' ' + JSON.stringify(S.pinLast);
       out.pts = G.passivePoints().total - pts0 - (sv.level - lv0); // 击杀的经验可能升级：只看首杀给的那 2 点
       out.noClear = JSON.stringify(sv.cleared) === keep.cleared && sv.maxTier === mt;
       out.portal = !!S.portal && !(sv.run && sv.run.pin);
-      out.loot = S.loot.filter((l) => l.kind === 'item' && l.data.rarity === 2).length + '/' + S.loot.filter((l) => l.kind === 'cur').length + '/' + S.loot.filter((l) => l.kind === 'blank').length + '/' + S.loot.filter((l) => l.kind === 'support').length;
+      out.loot = S.loot.filter((l) => l.kind === 'item' && l.data.rarity === 2).length + '/' + (out.pinSpark[0] === out.pinSpark[1] && out.pinSpark[0] > 0 ? 'spark' : 'x' + out.pinSpark.join(':')) + '/' + S.loot.filter((l) => l.kind === 'blank').length + '/' + S.loot.filter((l) => l.kind === 'support').length;
       const seq = [];
       for (let i = 0; i < 4; i++) seq.push(kill(0.999).length);
       out.pity = seq.join('') + ' ' + JSON.stringify(sv.pinnacle);
@@ -24532,7 +24357,7 @@ async function mainBody() {
       return out;
     });
     assert(/^shuangsheng /.test(r.first) && /"first":true/.test(r.first) && r.pts === 2 && r.noClear && r.portal, '首杀不对：' + JSON.stringify(r));
-    assert(r.loot === '3/6/1/2', '必掉的件数不对（3 稀有、6 通货、1 无铭、2 辅助）：' + r.loot);
+    assert(r.loot === '3/spark/1/2', '必掉的件数不对（3 稀有、100 份火星、1 无铭、2 辅助）：' + r.loot);
     assert(r.pity === '0001 {"kills":5,"pity":0}' && r.chance === 1 && r.normal === '1+1', '保底 / 几率不对：' + JSON.stringify(r));
     return '首杀 ' + r.first.split(' ')[0] + ' · 保底 ' + r.pity.split(' ')[0];
   });
@@ -25470,7 +25295,7 @@ async function mainBody() {
       const P = G.player, S = G.state, W = G.world;
       for (const l of S.loot) W.removeMesh(l.mesh);
       S.loot.length = 0;
-      const cur0 = Object.values(G.save.cur).reduce((a, b) => a + b, 0), bag0 = G.save.bag.length;
+      const cur0 = G.save.spark, bag0 = G.save.bag.length;
       const c = G.debug.chest(P.x + 8, P.z);
       P.face = -Math.PI / 2;
       W.render();
@@ -25492,8 +25317,8 @@ async function mainBody() {
       T.tp(c.x - 0.9, c.z);
       for (let i = 0; i < 30; i++) G.tick(1 / 60);
       const items = S.loot.filter((l) => l.kind === 'item').length + G.save.bag.length - bag0; // 普通物品可能被「自动拾取」直接收进背包
-      const curSum = () => Object.values(G.save.cur).reduce((a, b) => a + b, 0);
-      const cur = S.loot.filter((l) => l.kind === 'cur').length + curSum() - cur0;
+      const curSum = () => G.save.spark; // forge-live：火星直接到账
+      const cur = curSum() - cur0;
       const total = () => S.loot.length + curSum() - cur0 + G.save.bag.length - bag0; // 地上的 + 已经拾取的
       const n1 = total();
       T.tp(c.x - 3, c.z);
@@ -25508,10 +25333,10 @@ async function mainBody() {
       return { open0, still, open: c.open, items, cur, again, stats: S.stats.chests, before, after };
     });
     assert(!r.open0 && !r.still && r.open, '宝箱应在走到跟前时才打开：' + JSON.stringify(r));
-    assert(r.items === 1 && r.cur >= 1, '宝箱掉落：装备按 G.LOOT.chest（这一步定成 1 件）+ 至少 1 个通货：' + JSON.stringify(r));
+    assert(r.items === 1 && r.cur >= 8, '宝箱掉落：装备按 G.LOOT.chest（这一步定成 1 件）+ G.SPARK.chest（8 份）火星：' + JSON.stringify(r));
     assert(r.again && r.stats === 1, '打开过的宝箱不应再掉东西：' + JSON.stringify(r));
     assert(r.before.id === 'chest' && r.after.id === 'chest_open' && r.after.lum < r.before.lum * 0.8, '小地图上应是宝箱图标、打开后换成变暗的那个：' + JSON.stringify({ before: r.before, after: r.after }));
-    return '掉落 ' + r.items + ' 件装备 + ' + r.cur + ' 个通货';
+    return '掉落 ' + r.items + ' 件装备 + ' + r.cur + ' 火星';
   }));
 
   await step('宝箱：点一下也能打开（7 m 以内，不同时施法），远了提示走近；附近没有掉落时 F 键打开最近的宝箱', async () => {
@@ -33362,8 +33187,8 @@ async function statsSteps() {
 
 // 职业主角的外观（hunter-model）：没有职业的存档照旧是烬卫的 aihero；夜猎的存档（包已经在缓存里）进区画第一帧时就是夜猎的模型，
 // 不走「先烬卫、包到了再换」那条路；选职业页的预览 / 改选原地换；包坏了（这里让它返回一个什么都不定义的脚本）退回烬卫的 aihero，没有页面错误
-// ------------------------------------------------------------------ 铁匠（forge-core，?smith=1，还没上线）
-// 一套固定的装备：4 条词缀的太刀、2 条的戒指、普通手套、6 条的护符、烬铸、渊契、48 级胸甲；身上 8 件；角色 20 级。uid 记在 window.SM
+// ------------------------------------------------------------------ 铁匠（forge-core 做页面，forge-live 上线：打完第一个首领、跟他说过话以后才有）
+// 一套固定的装备：4 条词缀的太刀、2 条的戒指、普通手套、6 条的护符、烬铸、渊契、48 级胸甲；身上 8 件；角色 20 级；已经认识铁匠（save.smith = 1）。uid 记在 window.SM
 async function smithKit() {
   await install();
   await ev(() => {
@@ -33374,6 +33199,9 @@ async function smithKit() {
     G.debug.hold(true);
     G.debug.god(true);
     G.debug.setLevel(20);
+    S.smith = 1; // forge-live：认识铁匠以后才有铁匠页
+    S.spark = 2000; // forge-core 的 ?smith=1 实验时内存里起手 2000 火星（G.SMITH.lab），这几步的价钱 / 余额照旧按 2000 算
+    G.ui.smithTabs();
     const I = (window.SM = {});
     const find = (f, ok) => {
       for (let i = 0; i < 20000; i++) {
@@ -33401,21 +33229,24 @@ async function smithKit() {
     G.computeStats();
   });
 }
-// 存档里有没有火星 / 铁匠的键：看内存里的 G.save 和这个网站存下的每一份原文
+// 存档里有没有多出来的火星 / 铁匠的键：看内存里的 G.save 和这个网站存下的每一份 JSON。
+// forge-live：存档顶层的 spark（火星）和 smith（认识了铁匠）是正式的键，允许；别的地方（比如路上那次免费 enc.free、sparks）都不该进存档
 const smithKeys = () =>
   ev(() => {
     const out = [];
-    const walk = (o, p) => {
+    const walk = (o, p, top) => {
       if (o && typeof o === 'object') for (const k in o) {
-        if (/^(spark|sparks|smith)$/.test(k)) out.push(p + k);
-        walk(o[k], p + k + '.');
+        if (/^(spark|sparks|smith|free)$/.test(k) && !(top && (k === 'spark' || k === 'smith'))) out.push(p + k);
+        walk(o[k], p + k + '.', false);
       }
     };
-    walk(G.save, 'G.save.');
+    walk(G.save, 'G.save.', true);
     for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i), v = localStorage.getItem(k);
+      const k = localStorage.key(i);
       if (k === 'cinder-abyss-ui-seen') continue; // 这台设备看过哪些页的说明，不是存档
-      if (/"(spark|sparks|smith)\\?"/.test(v)) out.push('localStorage ' + k);
+      let v = null;
+      try { v = JSON.parse(localStorage.getItem(k)); } catch (e) { continue; }
+      walk(v, 'localStorage ' + k + ' ', !!(v && typeof v === 'object' && 'level' in v && 'bag' in v));
     }
     return out;
   });
@@ -33424,8 +33255,8 @@ async function smithSteps() {
     if (browser) await browser.close().catch(() => {});
     ({ browser, page, errors } = await launch(Object.assign({ width: 1366, height: 768, url: GAME_URL + q }, o || {})));
   };
-  await step('铁匠·规则（?smith=1）：价钱 = 底价 ×（1 + 物品等级 / 10）取整到 5（1 / 9 / 20 / 37 级四种改法和刻式都对得上设计表）；四种改法各自能用在哪、用不了的原因；烬铸 / 渊契一种都不行；各掷几百件，结果都在预览写的词缀和范围里、条数对、没动的词缀原样；预览不取随机数', async () => {
-    await open('?smith=1');
+  await step('铁匠·规则（认识了铁匠）：价钱 = 底价 ×（1 + 物品等级 / 10）取整到 5（1 / 9 / 20 / 37 级四种改法和刻式都对得上设计表）；四种改法各自能用在哪、用不了的原因；烬铸 / 渊契一种都不行；各掷几百件，结果都在预览写的词缀和范围里、条数对、没动的词缀原样；预览不取随机数', async () => {
+    await open('');
     await smithKit();
     const r = await ev(() => {
       const ops = G.SMITH_OPS;
@@ -33485,7 +33316,7 @@ async function smithSteps() {
     return r.price + '；掷了 ' + JSON.stringify(r.n);
   });
 
-  await step('铁匠·付账（?smith=1）：按价扣火星、改不成不扣；火星不够改不了；路上碰到的免费一次（enc.free）正好用掉一次、第二次照常付钱、改不成不用掉；换区作废；存一次再重载也没了；身上的装备也能改、属性马上重算；存档里没有 spark / smith', async () => {
+  await step('铁匠·付账（认识了铁匠）：按价扣火星、改不成不扣；火星不够改不了；路上碰到的免费一次（enc.free）正好用掉一次、第二次照常付钱、改不成不用掉；换区作废；存一次再重载也没了；身上的装备也能改、属性马上重算；存档里没有 spark / smith', async () => {
     const r = await ev(() => {
       const by = (k) => G.save.bag.find((x) => x.uid === SM[k]);
       const M = G.smith, out = {};
@@ -33502,10 +33333,10 @@ async function smithSteps() {
       const f1 = M.craft(by('rare'), 'swap', 1), left = enc.free, f2 = M.craft(by('rare'), 'swap', 1);
       out.free = [f1.ok, f1.free, f1.paid, f1.changed.join(), left, f2.free, f2.paid, enc.free, s1 - M.sparks()];
       const keep = M.sparks();
-      M.add(-keep + 5);
+      G.save.spark = 5;
       const c = M.craft(by('rare'), 'add');
       out.short = [c.ok, c.msg, M.sparks()];
-      M.add(keep - 5);
+      G.save.spark = keep;
       const ring = G.save.equip.ring;
       ring.affixes = [{ id: 'life', tier: 0, v: 8 }];
       G.computeStats();
@@ -33531,12 +33362,12 @@ async function smithSteps() {
     const back = await ev(() => ({ on: !!G.smith, free: G.smith.free(), lv: G.save.level }));
     const k2 = await smithKeys();
     assert(back.on && back.free === 0 && back.lv === 20, '重载后免费那次应没了、存档照读：' + JSON.stringify(back));
-    assert(!k1.length && !k2.length, '存档里不该有火星 / 铁匠的键：' + k1.concat(k2).join('，'));
+    assert(!k1.length && !k2.length, '存档里只该有顶层的 spark / smith，免费那次不进存档：' + k1.concat(k2).join('，'));
     return '付 30 / 免费 1 次 / 付 60；换区和重载后免费作废';
   });
 
-  await step('铁匠·界面（?smith=1）：B 打开铁匠页，页签在仓库后面；点装备出四种改法，用不了的变灰写原因；换一条先挑一条才能付；点「花 N 火星」直接改，原来 / 现在并排、变了的那行亮，连点两下只花一次；钱不够写还差多少；免费写「免费改这一次」；背包的物品卡点「去找铁匠」跳过来并选中那件；英文没有汉字', async () => {
-    await open('?smith=1');
+  await step('铁匠·界面（认识了铁匠）：B 打开铁匠页，页签在仓库后面；点装备出四种改法，用不了的变灰写原因；换一条先挑一条才能付；点「花 N 火星」直接改，原来 / 现在并排、变了的那行亮，连点两下只花一次；钱不够写还差多少；免费写「免费改这一次」；背包的物品卡点「去找铁匠」跳过来并选中那件；英文没有汉字', async () => {
+    await open('');
     await smithKit();
     await page.keyboard.press('KeyB');
     await frames(2);
@@ -33574,7 +33405,7 @@ async function smithSteps() {
     await page.click('.smith-pay');
     const m = await read();
     assert(m.chg === 2 && m.dis && m.pay === '挑一种改法' && m.ops.startsWith('rare×已经是稀有'), '升为稀有后补了 2 条、不自动选下一种：' + JSON.stringify(m));
-    await ev(() => { G.smith.add(40 - G.smith.sparks()); G.ui.open('smith', SM.hi); document.querySelector('[data-act="sm-op"][data-op="val"]').click(); });
+    await ev(() => { (G.save.spark += 40 - G.smith.sparks()); G.ui.open('smith', SM.hi); document.querySelector('[data-act="sm-op"][data-op="val"]').click(); });
     const h = await read();
     assert(h.dis && h.pay === '火星不够，还差 20', '48 级重洗数值要 60，只有 40，应写还差 20：' + JSON.stringify(h));
     await ev(() => { G.ui.close(); G.ui.open('smith', { free: 1 }); document.querySelector('.smith .cell[data-item="' + SM.hi + '"]').click(); document.querySelector('[data-act="sm-op"][data-op="val"]').click(); });
@@ -33594,7 +33425,7 @@ async function smithSteps() {
     assert(go.tab === 'smith' && go.sel, '「去找铁匠」应打开铁匠页并选中那件：' + JSON.stringify(go));
     await page.keyboard.press('KeyB');
     assert(!(await ev(() => G.ui.isOpen())), '再按 B 应关掉');
-    await page.goto(GAME_URL + '?smith=1&lang=en', { timeout: 90000 });
+    await page.goto(GAME_URL + '?lang=en', { timeout: 90000 });
     await smithKit();
     const en = await ev(() => {
       const out = [], see = (w) => { const t = document.getElementById('panel').innerText; if (/[㐀-鿿]/.test(t)) out.push(w + '：' + t.match(/.{0,12}[㐀-鿿]+.{0,12}/)[0]); };
@@ -33622,8 +33453,8 @@ async function smithSteps() {
 
   for (const isTouch of [false, true]) {
     const sizes = UI_SIZES.filter((z) => z[2] === isTouch);
-    await step('铁匠·布局（' + (isTouch ? '触屏' : '桌面') + '，?smith=1）：' + sizes.map((z) => z[0] + '×' + z[1]).filter((v, i, a) => a.indexOf(v) === i).join(' / ') + ' 下每个状态都在屏内、只有 data-list 滚动、按钮点得到' + (isTouch ? '、点按区 ≥ 44、横屏不碰圆角、点卡片外面能收起' : ''), async () => {
-      await open('?smith=1', isTouch ? { width: 844, height: 340, mobile: { scale: 2 }, dpr: null } : { width: 1366, height: 768, dpr: null });
+    await step('铁匠·布局（' + (isTouch ? '触屏' : '桌面') + '，认识了铁匠）：' + sizes.map((z) => z[0] + '×' + z[1]).filter((v, i, a) => a.indexOf(v) === i).join(' / ') + ' 下每个状态都在屏内、只有 data-list 滚动、按钮点得到' + (isTouch ? '、点按区 ≥ 44、横屏不碰圆角、点卡片外面能收起' : ''), async () => {
+      await open('', isTouch ? { width: 844, height: 340, mobile: { scale: 2 }, dpr: null } : { width: 1366, height: 768, dpr: null });
       await smithKit();
       if (isTouch) touch = await touchKit();
       const go = {
@@ -33649,7 +33480,7 @@ async function smithSteps() {
         for (const k in go) {
           const where = w + '×' + h + (sa ? '+' + sa : '') + (rot ? '（转）' : '') + ' ' + k;
           n++;
-          await ev(() => { G.ui.close(); localStorage.removeItem('cinder-abyss-ui-seen'); G.smith.add(2000 - G.smith.sparks()); });
+          await ev(() => { G.ui.close(); localStorage.removeItem('cinder-abyss-ui-seen'); (G.save.spark += 2000 - G.smith.sparks()); });
           await ev(go[k]);
           await frames(2);
           await ev(async () => { for (const m of document.querySelectorAll('#panel-win, #panel-win *, #panel .sheet')) for (const a of m.getAnimations()) if (a.effect && a.effect.getComputedTiming().iterations !== Infinity) await a.finished.catch(() => {}); });
@@ -33675,50 +33506,227 @@ async function smithSteps() {
     });
   }
 
-  await step('铁匠·没有 ?smith=1 时什么都没有：没有 G.smith、没有页签、按 B 不开面板、物品卡没有「去找铁匠」；清完一整片带首领的地图、捡光、换区、存档、重载以后，存档和内存里都没有 spark / smith', async () => {
+  // forge-live：原来这一步查「不带 ?smith=1 时什么都没有」。上线以后改成「打倒第一个首领、跟铁匠说上话以前什么都没有」，
+  // 再加第一次见面（门边 / 换区后在入口 / 余烛殿不出现 / F 的先后 / 说完话才写 save.smith）和老存档换算
+  await step('铁匠·认识以前（forge-live）：新存档有 spark 0、没有 smith、旧通货全 0；没有铁匠页签，B / G.ui.open(\'smith\') 不开面板，物品卡没有「去找铁匠」；还没打首领时清完第 1 片、捡光、换区、存档、重载：铁匠不出现，存档也不多 smith', async () => {
     await open('');
-    await smithKit();
+    await install();
+    const a = await ev(() => {
+      const S = G.save;
+      S.seenHelp = S.seenStory = true;
+      T.hintsSeen();
+      G.ui.close();
+      G.debug.hold(true);
+      G.debug.god(true);
+      G.persist();
+      const raw = JSON.parse(localStorage.getItem('cinder-abyss-save-v1'));
+      return { keys: Object.keys(raw).sort(), spark: raw.spark, smith: 'smith' in raw || 'smith' in S, cur: Object.values(raw.cur).every((v) => v === 0), npc: !!G.state.smithNpc, cleared: S.cleared.ash !== undefined };
+    });
+    assert(a.spark === 0 && !a.smith && a.cur && !a.npc && !a.cleared, '新存档应有 spark 0、没有 smith、旧通货全 0，铁匠不在：' + JSON.stringify(a));
     await page.keyboard.press('KeyB');
     const off = await ev(() => {
-      const r = { on: G.SMITH_ON, api: typeof G.smith, open: G.ui.isOpen(), tabs: [...document.querySelectorAll('#tabs .tab')].map((t) => t.dataset.tab).join(), cls: document.getElementById('tabs').className };
+      const panel = () => document.getElementById('panel').classList.contains('on');
+      const r = { b: panel(), hidden: document.querySelector('#tabs [data-tab="smith"]').hidden };
       G.ui.open('smith');
-      r.fall = document.getElementById('panel-body').dataset.tab;
-      document.querySelector('.cell[data-item="' + SM.rare + '"]').click();
-      r.card = !!document.querySelector('.sheet .craft-grid');
-      r.go = !!document.querySelector('.smith-go');
+      r.api = panel();
+      const it = G.debug.giveItem(2, 'ring');
+      G.ui.open('inv');
+      document.querySelector('.cell[data-item="' + it.uid + '"]').click();
+      r.go = !!document.querySelector('.sheet [data-act="smith-go"]');
+      r.inv = document.getElementById('panel-body').dataset.tab === 'inv';
       G.ui.close();
       return r;
     });
-    assert(off.on === false && off.api === 'undefined' && !off.open && off.tabs === 'inv,stash,char,skills,tree,map,help' && !off.cls && off.fall === 'inv' && off.card && !off.go, '不带参数时不该有铁匠：' + JSON.stringify(off));
+    assert(!off.b && !off.api && off.hidden && !off.go && off.inv, '认识铁匠以前：B 和 G.ui.open(\'smith\') 都不开面板、页签藏着、物品卡没有「去找铁匠」：' + JSON.stringify(off));
     const run = await ev(() => {
-      const S = G.save;
-      S.bag.length = 0;
-      G.enterZone(0, 0, undefined, 'boss'); // 首领那一片：清完小怪再杀首领
-      G.debug.tpBoss();
-      G.debug.step(1);
+      const S = G.save, St = G.state;
+      G.enterZone(0, 0, null, 0); // 第 1 片（熔岩原）没有区域首领
       G.debug.killAll();
-      const boss = G.state.enemies.find((e) => e.isBoss && !e.dead);
-      if (boss) G.killEnemy(boss);
-      G.debug.step(2);
-      for (const l of G.state.loot.slice()) G.pickup(l);
-      for (const b of S.bag.slice()) if (!b.lk) G.salvage(b);
-      const r = { cleared: S.cleared.ash !== undefined, cur: Object.values(S.cur).reduce((a, b) => a + b, 0) };
-      G.enterZone(1, 0, null, 0);
       G.debug.step(1);
+      for (const l of St.loot.slice()) G.pickup(l);
+      for (const b of S.bag.slice()) if (!b.lk) G.salvage(b);
+      const r = { spark: S.spark, cleared: S.cleared.ash !== undefined, npc0: !!St.smithNpc };
+      G.enterZone(0, 0, null, 1);
+      G.debug.step(1);
+      r.npc1 = !!St.smithNpc;
       G.persist();
       return r;
     });
-    assert(run.cleared && run.cur > 0, '应清掉首领、拿到通货：' + JSON.stringify(run));
-    const k1 = await smithKeys();
+    assert(!run.cleared && !run.npc0 && !run.npc1 && run.spark > 0, '没打首领时铁匠不该出现（火星照拿）：' + JSON.stringify(run));
     await page.reload({ timeout: 90000 });
     await install();
-    await ev(() => { G.loadSave(); G.persist(); });
-    const k2 = await smithKeys();
-    const back = await ev(() => G.save.cleared.ash !== undefined);
-    assert(back && !k1.length && !k2.length, '存档里不该有火星 / 铁匠的键：' + k1.concat(k2).join('，'));
-    return '通货合计 ' + run.cur + '，0 个新键';
+    const b = await ev(() => {
+      const raw = JSON.parse(localStorage.getItem('cinder-abyss-save-v1'));
+      return { keys: Object.keys(raw).sort(), smith: 'smith' in raw || 'smith' in G.save, npc: !!G.state.smithNpc, spark: G.save.spark };
+    });
+    const extra = b.keys.filter((k) => !a.keys.includes(k));
+    assert(!b.smith && !b.npc && b.spark === run.spark && !extra.some((k) => /spark|smith|forge/.test(k)), '首领以前存档不该多出 smith / 火星相关的键：' + JSON.stringify({ b, extra }));
+    return '新存档的键 ' + a.keys.length + ' 个（有 spark）；清完第 1 片得 ' + run.spark + ' 火星，铁匠没出现；之后多出的键：' + (extra.join(' / ') || '无');
+  });
+
+  await step('铁匠·第一次见面（forge-live）：打倒第一个首领、门开了，他站在门旁边约 5 米（能站的地方），还没写 save.smith；F：门比他近时归门、走到他身边归他（小签「说话」）；说话后打招呼 1 秒、旁白放完才打开铁匠页并写 save.smith，页签出现；之后 F 直接开铁匠页；余烛殿里不出现；重载后还认识', async () => {
+    const r = await ev(() => {
+      const S = G.save, St = G.state, P = G.player, out = {};
+      const ftk = () => (G.fTarget() || {}).kind || '';
+      G.enterZone(0, 0, undefined, 'boss');
+      out.before = !!St.smithNpc;
+      const b = St.boss, bp = St.zone.bossPos;
+      T.tp(bp.x + 1, bp.z);
+      G.killEnemy(b);
+      T.clearLoot();
+      const n = St.smithNpc, pt = St.portal;
+      out.cleared = S.cleared.ash !== undefined;
+      out.npc = !!n && !!pt;
+      if (!out.npc) return out;
+      out.d = +Math.hypot(n.x - pt.x, n.z - pt.z).toFixed(2);
+      out.walk = G.world.walkable(n.x, n.z, 0.5);
+      out.st0 = n.st;
+      out.smith0 = 'smith' in S;
+      // F 的先后：站在门里归门；离门不到 2 m、离他更远（门近）归门；离他 0.8 m 归他
+      const ux = (n.x - pt.x) / out.d, uz = (n.z - pt.z) / out.d, k1 = Math.min(2, out.d / 2 - 0.1);
+      T.tp(pt.x, pt.z);
+      out.f0 = ftk();
+      T.tp(pt.x + ux * k1, pt.z + uz * k1);
+      out.f1 = ftk();
+      T.tp(n.x - ux * 0.8, n.z - uz * 0.8);
+      out.f2 = ftk();
+      G.ui.update();
+      const pr = G.ui.promptState().find((q) => q.id === 'smith');
+      out.pr = pr && pr.on && pr.label;
+      out.press = G.pickupNearest();
+      out.st1 = n.st;
+      out.smith1 = 'smith' in S;
+      G.debug.step(0.5);
+      out.mid = [n.st, 'smith' in S, document.getElementById('panel').classList.contains('on')];
+      G.debug.step(1);
+      out.done = [n.st, S.smith, document.getElementById('panel-body').dataset.tab, document.getElementById('panel').classList.contains('on'), !document.querySelector('#tabs [data-tab="smith"]').hidden, G.seen('m.smith')];
+      G.ui.close();
+      out.again = [G.pickupNearest(), document.getElementById('panel-body').dataset.tab];
+      G.ui.close();
+      // 余烛殿：认识以后本来就不出现；这里把 smith 拿掉再进去，看余烛殿自己也不放他
+      delete S.smith;
+      const mt = S.maxTier;
+      S.maxTier = Math.max(S.maxTier, 2);
+      G.enterPinnacle(2);
+      out.pin = [!!St.pin, !!St.smithNpc];
+      S.maxTier = mt;
+      G.enterZone(1, 0, null, 0);
+      out.back = !!St.smithNpc; // 没认识：换区又站在入口
+      S.smith = 1;
+      G.enterZone(1, 0, null, 0);
+      out.after = !!St.smithNpc; // 认识了：不再出现
+      G.persist();
+      return out;
+    });
+    assert(!r.before && r.cleared && r.npc, '打倒首领以后门边应站着铁匠：' + JSON.stringify(r));
+    assert(r.d >= 3.5 && r.d <= 6.5 && r.walk && r.st0 === 'idle' && !r.smith0, '铁匠应站在门旁边约 5 米、能站的地方，还没写 save.smith：' + JSON.stringify(r));
+    assert(r.f0 === 'portal' && r.f1 === 'portal' && r.f2 === 'smith' && r.pr === '说话', 'F 的先后不对（门里 / 门近归门，走到他身边归他、小签「说话」）：' + JSON.stringify(r));
+    assert(r.press && r.st1 === 'talk' && !r.smith1 && r.mid.join() === 'talk,false,false', '说话时先打招呼，不立刻写 save.smith、不立刻开面板：' + JSON.stringify(r));
+    assert(r.done.join() === 'done,1,smith,true,true,true', '打完招呼（旁白关着）应打开铁匠页、写 save.smith = 1、页签出现、见闻记下：' + JSON.stringify(r.done));
+    assert(r.again[0] && r.again[1] === 'smith', '说过话以后 F 直接打开铁匠页：' + JSON.stringify(r.again));
+    assert(r.pin.join() === 'true,false', '余烛殿里铁匠不出现：' + JSON.stringify(r.pin));
+    assert(r.back && !r.after, '没说上话时换区站在入口，认识以后不再出现：' + JSON.stringify({ back: r.back, after: r.after }));
+    await page.reload({ timeout: 90000 });
+    await install();
+    const k = await ev(() => ({ smith: G.save.smith, tab: !document.querySelector('#tabs [data-tab="smith"]').hidden, npc: !!G.state.smithNpc }));
+    assert(k.smith === 1 && k.tab && !k.npc, '重载后应还认识铁匠（页签在、他不再站着）：' + JSON.stringify(k));
+    const keys = await smithKeys();
+    assert(!keys.length, '存档里只该有顶层的 spark / smith：' + keys.join('，'));
+    return '门边 ' + r.d + ' m；F 门 / 门 / 铁匠；说完话开铁匠页';
+  });
+
+  await step('铁匠·跳过见面（forge-live）：首领倒下后没理他就走，进下一片时他站在入口前方约 6 米；F 跟他说话以后才认识；旁白开着时等两句放完（最多 9 秒）再开铁匠页', async () => {
+    await open('');
+    await install();
+    const r = await ev(() => {
+      const S = G.save, St = G.state, out = {};
+      S.seenHelp = S.seenStory = true;
+      T.hintsSeen();
+      G.ui.close();
+      G.debug.hold(true);
+      G.debug.god(true);
+      G.enterZone(0, 0, undefined, 'boss');
+      T.tp(St.zone.bossPos.x + 1, St.zone.bossPos.z);
+      G.killEnemy(St.boss);
+      out.portal = !!St.smithNpc;
+      G.enterZone(1, 0, null, 0);
+      const n = St.smithNpc, st = St.zone.start;
+      out.npc = !!n;
+      if (!n) return out;
+      out.d = +Math.hypot(n.x - st.x, n.z - st.z).toFixed(2);
+      out.smith0 = 'smith' in S;
+      T.tp(n.x, n.z + 1);
+      window.__noStory = false; // 这一步看旁白：两句放完才开铁匠页
+      out.talk = G.pickupNearest();
+      out.narr = !!n.narr;
+      let t = 0;
+      while (n.st === 'talk' && t < 12) { G.debug.step(0.25); t += 0.25; }
+      window.__noStory = true;
+      out.t = t;
+      out.done = [n.st, S.smith, document.getElementById('panel-body').dataset.tab];
+      G.ui.close();
+      return out;
+    });
+    assert(r.portal && r.npc && r.d >= 4 && r.d <= 8 && !r.smith0, '没说话就走了：下一片入口前方约 6 米站着他，还没认识：' + JSON.stringify(r));
+    assert(r.talk && r.done.join() === 'done,1,smith', '跟他说话以后应认识、打开铁匠页：' + JSON.stringify(r));
+    assert(r.narr ? r.t > 1 && r.t <= 9.5 : r.t >= 1 && r.t <= 1.5, '旁白开着时应等它放完（最多 9 秒）再开铁匠页：' + JSON.stringify(r));
+    return '入口 ' + r.d + ' m；' + (r.narr ? '旁白 ' : '没有旁白 ') + r.t + ' 秒后开铁匠页';
+  });
+
+  await step('火星·老存档换算（forge-live）：没有 spark 的老存档按旧通货换算（20 级：会改的 965、攒着不用的 4860；1 级同一份按 1.1 倍），同一份读几次都一样，旧通货原样留着、存回去一字不差，不写 smith；有 spark 的照用（取整、0 – 10 亿），smith 只认 1', async () => {
+    await open('');
+    await install();
+    const r = await ev(() => {
+      const KEY = 'cinder-abyss-save-v1', out = {};
+      G.holdSave(false);
+      const base = JSON.parse(JSON.stringify(G.save));
+      delete base.spark;
+      delete base.smith;
+      base.level = 20;
+      base.xp = 0;
+      const mk = (cur, extra) => {
+        const s = JSON.parse(JSON.stringify(base));
+        s.cur = {};
+        for (const id of G.CUR_IDS) s.cur[id] = cur[id] || 0;
+        return Object.assign(s, extra || {});
+      };
+      const R = { exalt: 35, chisel: 15, chaos: 7, divine: 5, regal: 3, alch: 3, dust: 0.5, augment: 0.5 };
+      const want = (cur, lv) => Math.round(((10 + lv) / 10) * Object.keys(R).reduce((a, k) => a + (cur[k] || 0) * R[k], 0));
+      const crafter = { dust: 108, augment: 61, regal: 15, alch: 12, exalt: 3, chaos: 3, chisel: 2 };
+      const hoarder = { exalt: 20, chisel: 15, chaos: 40, divine: 20, regal: 60, alch: 45 };
+      const load = (obj) => {
+        const txt = typeof obj === 'string' ? obj : JSON.stringify(obj);
+        localStorage.clear();
+        localStorage.setItem(KEY, txt);
+        G.loadSave();
+        return G.save;
+      };
+      const old = mk(crafter);
+      let s = load(old);
+      out.crafter = [s.spark, want(crafter, 20), 'smith' in s, JSON.stringify(s.cur) === JSON.stringify(old.cur)];
+      G.persist();
+      const txt = localStorage.getItem(KEY);
+      out.stored = [JSON.parse(txt).spark, txt.includes('"cur":' + JSON.stringify(old.cur))];
+      out.again = [load(txt).spark, load(old).spark, load(old).spark];
+      out.hoarder = [load(mk(hoarder)).spark, want(hoarder, 20)];
+      out.lv1 = [load(Object.assign(mk(crafter), { level: 1 })).spark, want(crafter, 1)];
+      out.kept = [load(mk(crafter, { spark: 123.6 })).spark, load(mk(crafter, { spark: -5 })).spark, load(mk(crafter, { spark: 2e12 })).spark, load(mk(crafter, { spark: '50' })).spark];
+      out.smith = [load(mk(crafter, { smith: 1 })).smith, 'smith' in load(mk(crafter, { smith: 2 })), 'smith' in load(mk(crafter, { smith: '1' }))];
+      out.zero = load(mk({})).spark;
+      localStorage.clear();
+      G.holdSave(true);
+      return out;
+    });
+    assert(r.crafter[0] === 965 && r.crafter[1] === 965 && !r.crafter[2] && r.crafter[3], '会改的老存档（20 级）应换成 965 火星、旧通货原样、不写 smith：' + JSON.stringify(r.crafter));
+    assert(r.stored.join() === '965,true', '存回去：spark 965，旧通货一字不差：' + JSON.stringify(r.stored));
+    assert(r.again.join() === '965,965,965', '同一份读几次都一样（存过的按 spark，没存过的再换一次也一样）：' + JSON.stringify(r.again));
+    assert(r.hoarder[0] === r.hoarder[1] && r.hoarder[0] === 4860 && r.lv1[0] === r.lv1[1], '攒着不用的 4860 / 1 级按 1.1 倍：' + JSON.stringify([r.hoarder, r.lv1]));
+    assert(r.kept.join() === '123,0,1000000000,965', '有 spark 时照用（取整、0 – 10 亿），不是数字时按旧通货换：' + JSON.stringify(r.kept));
+    assert(r.smith.join() === '1,false,false' && r.zero === 0, 'smith 只认 1；什么都没有的老存档 0 火星：' + JSON.stringify([r.smith, r.zero]));
+    return '会改的 ' + r.crafter[0] + '，攒着的 ' + r.hoarder[0] + '，1 级 ' + r.lv1[0];
   });
 }
+
 // 每种改法都掷到 100 件以上
 const G4 = (n) => ['rare', 'add', 'swap', 'val'].every((k) => n[k] >= 100);
 
@@ -34861,6 +34869,8 @@ async function classSteps() {
 // 比的是旧版本存档里有的每个字段（逐个字段 JSON 相同）；新代码没有多出字段时整份 JSON 也必须一字不差（多存档 D1 就是这样）。
 // 以后的版本给存档加了字段（比如职业 cls），旧版本读档时会丢掉它们，这是退回旧代码时预期的，多出的字段在步骤结果里列出来
 const OLD_SAVE_BUILD = '2c0ec73';
+// forge-live：火星上线前 main 的最后一版（forge-live 分支从这里开），退回测试用
+const FORGE_OLD = '798b43c';
 // 新代码的存档 a 和旧版本的存档 b（都是 JSON 文本）：{ ok：b 里每个字段在 a 里 JSON 相同，exact：整份一字不差，extra：a 多出的字段，bad：不同的字段 }
 // 改版说明删掉之后（copy-pass），「说明还没看过」的标记新代码一律写 false：旧版本里这几个键只比「新代码写的是 false」，
 // 整份一字不差也按旧版本的这几个键换成 false 之后比；别的字段照旧逐个相同
@@ -35049,7 +35059,7 @@ async function slotSteps() {
       // 启动进区时游戏照常存一次档（和旧版本一样：存的是 sanitize 之后的存档）；迁移本身不写第 1 栏，上一步逐个样本查过
       const noTut = (o) => JSON.stringify(Object.assign({}, o, { tut: null })); // 新手提示开局就会在内存里记几条（没存档），不算
       const o = { mig: G.slotMigrated, slot1: noTut(JSON.parse(get(K.s1))) === noTut(G.save), bak: get(K.bak) === txt, cur: G.slots.cur(), level: G.save.level };
-      G.debug.give('dust', 7);
+      G.debug.give('spark', 7); // forge-live：新代码只认火星（旧通货原样留给旧版本）；原来这里给 7 个微光尘
       G.persist();
       const k = G.slots.firstEmpty();
       o.k = k;
@@ -35091,9 +35101,54 @@ async function slotSteps() {
       return o;
     }, { K: SK });
     assert(c.cur === 0 && !c.mig, '新代码再读应在第 1 栏、不再迁移：' + JSON.stringify({ cur: c.cur, mig: c.mig }));
-    assert(sameAsOld(c.save, b.after) && c.again === c.save && c.dust === a.dust + 5, '新代码再读应和旧版本存的结果一样：' + JSON.stringify({ vs: saveVsOld(c.save, b.after), again: c.again === c.save, dust: c.dust, want: a.dust + 5 }));
+    assert(sameAsOld(c.save, b.after) && c.again === c.save && c.dust === a.dust + 5, '新代码再读应和旧版本存的结果一样（旧版本加的 5 个微光尘还在旧通货里）：' + JSON.stringify({ vs: saveVsOld(c.save, b.after), again: c.again === c.save, dust: c.dust, want: a.dust + 5 }));
     assert(c.bak === S.end && c.s2 === a.s2 && c.idx.slots[1], '备份和第 2 栏应原样：' + JSON.stringify({ bak: c.bak === S.end, s2: c.s2 === a.s2 }));
     return '旧版本读到 ' + b.level + ' 级、通货 ' + b.dust + '，存回后新代码读到 ' + c.dust + '；旧版本看到的键 ' + b.keys.split(',').length + ' 个';
+  });
+
+  // forge-live：火星上线前的最后一版（FORGE_OLD）读换算过的存档：旧通货原样、丢掉 spark / smith、照常玩；回到新代码再按旧通货换一次（设计稿附录 §6「退回」）
+  await step('火星·退回上线前的代码：新代码换算过、认识了铁匠、花过火星的存档 → 上线前那一版（' + FORGE_OLD + '）读得进来、旧通货一个不少、没有 spark / smith、照常存档 → 新代码再读按旧通货重新换算（同一个数），铁匠要重新认识', async () => {
+    if (process.env.CINDER_FILE) return 'file:// 下没有同源的旧版本，这一步要 HTTP（默认就是）';
+    assert(SAMPLES, '前面没拼出样本');
+    const S = SAMPLES.S;
+    await ev(({ K, txt }) => {
+      G.holdSave(true);
+      localStorage.clear();
+      localStorage.setItem(K.s1, txt);
+    }, { K: SK, txt: S.end });
+    await page.reload({ timeout: 90000 });
+    await install();
+    const a = await ev(({ K }) => {
+      const o = { spark: G.save.spark, cur: JSON.stringify(G.save.cur), level: G.save.level, conv: G.convertCur(G.save.cur, G.save.level) };
+      G.save.smith = 1;
+      G.save.spark -= 5; // 花过一点
+      G.holdSave(false);
+      G.persist();
+      o.s1 = localStorage.getItem(K.s1);
+      G.holdSave(true);
+      return o;
+    }, { K: SK });
+    assert(a.spark === a.conv && a.spark > 0 && /"spark":/.test(a.s1) && /"smith":1/.test(a.s1), '新代码应换算并存下 spark / smith：' + JSON.stringify({ spark: a.spark, conv: a.conv }));
+    const err0 = errors.length;
+    await page.goto(GAME_URL.replace(/index\.html$/, '__old/' + FORGE_OLD + '/index.html'));
+    await until(() => window.G && G.state && G.state.zone && G.player && G.player.ent && G.debug, null, 90000);
+    const b = await ev(({ K }) => {
+      const o = { cur: JSON.stringify(G.save.cur), level: G.save.level, keys: ['spark', 'smith'].filter((k) => k in G.save) };
+      G.persist();
+      const raw = JSON.parse(localStorage.getItem(K.s1));
+      o.stored = ['spark', 'smith'].filter((k) => k in raw);
+      o.storedCur = JSON.stringify(raw.cur);
+      G.holdSave(true);
+      return o;
+    }, { K: SK });
+    const oldErr = errors.slice(err0);
+    assert(b.cur === a.cur && b.level === a.level && !b.keys.length && !b.stored.length && b.storedCur === a.cur, '上线前那一版应原样读旧通货、丢掉 spark / smith：' + JSON.stringify({ b, cur: a.cur }));
+    assert(!oldErr.length, '上线前那一版读这份存档不该报错：' + oldErr.join(' | '));
+    await page.goto(GAME_URL);
+    await install();
+    const c = await ev(() => ({ spark: G.save.spark, smith: 'smith' in G.save, cur: JSON.stringify(G.save.cur), npc: !!G.state.smithNpc }));
+    assert(c.spark === a.conv && !c.smith && c.cur === a.cur, '回到新代码应按旧通货重新换算（同一个数）、铁匠要重新认识：' + JSON.stringify({ c, conv: a.conv }));
+    return '换算 ' + a.spark + ' 火星（' + a.level + ' 级）→ 上线前那一版旧通货原样 → 回来又是 ' + c.spark;
   });
 
   await step('多存档·全局和每个角色：设置 / 新手提示 / 图鉴（拾到过、最高完美度）/ 开场卡片所有角色共用；等级、层级、通货、主线、保底、拾到过（巅峰掉落用）按角色；切换角色两边都不串', async () => {
@@ -35105,7 +35160,7 @@ async function slotSteps() {
       s.opts.volMusic = 33;
       s.opts.hideNormal = true;
       s.tut.ms_probe = 1;
-      s.cur.dust = 99;
+      s.spark = 99; // forge-live：按角色的钱换成火星（原来 99 个微光尘）
       s.tier = 1;
       s.maxTier = 2;
       s.quest.n = 3; // 主线（T32）按角色
@@ -35124,16 +35179,16 @@ async function slotSteps() {
     const b = await ev(() => {
       const s = G.save, cx = G.codexView();
       const o = {
-        cur: G.slots.cur(), level: s.level, dust: s.cur.dust, tier: s.tier, maxTier: s.maxTier, quest: s.quest.n, vol: s.opts.volMusic, hide: s.opts.hideNormal, tut: !!s.tut.ms_probe,
+        cur: G.slots.cur(), level: s.level, dust: s.spark, tier: s.tier, maxTier: s.maxTier, quest: s.quest.n, vol: s.opts.volMusic, hide: s.opts.hideNormal, tut: !!s.tut.ms_probe,
         cxFound: !!cx.uniq.found.jinyu, cxBest: cx.uniq.best.jinyu, ownFound: !!s.uniq.found.jinyu, pity: s.uniq.pity.behemoth || 0, intro: T.introOpen(), seenHelp: s.seenHelp,
       };
       s.opts.volMusic = 44;
-      s.cur.dust = 5;
+      s.spark = 5;
       G.persist();
       o.glob = JSON.parse(localStorage.getItem('cinder-abyss-global'));
       return o;
     });
-    assert(b.cur === 1 && b.level === 1 && b.dust === 2 && b.tier === 0 && b.maxTier === 0 && b.quest <= 1, '新角色的等级 / 通货 / 层级 / 主线应是新的：' + JSON.stringify(b));
+    assert(b.cur === 1 && b.level === 1 && b.dust === 0 && b.tier === 0 && b.maxTier === 0 && b.quest <= 1, '新角色的等级 / 火星（0，原来送 2 个微光尘）/ 层级 / 主线应是新的：' + JSON.stringify(b));
     assert(b.vol === 33 && b.hide === true && b.tut, '设置和新手提示应所有角色共用：' + JSON.stringify(b));
     assert(b.cxFound && b.cxBest === a.best && !b.ownFound && b.pity === 0, '图鉴显示应合并，拾到过（巅峰掉落用）和保底按角色：' + JSON.stringify(b));
     assert(!b.intro && b.seenHelp, '开场卡片别的角色看过了，新角色不该再弹：' + JSON.stringify(b));
@@ -35141,9 +35196,9 @@ async function slotSteps() {
     // 切回第 1 个角色：设置是刚改的，自己的东西都在
     await Promise.all([page.waitForEvent('load', { timeout: 90000 }), ev(() => { G.slots.select(0); sessionStorage.setItem(G.PLAY_ONCE_KEY, '1'); location.reload(); })]);
     await install();
-    const c = await ev(() => ({ cur: G.slots.cur(), level: G.save.level, dust: G.save.cur.dust, tier: G.save.tier, quest: G.save.quest.n, vol: G.save.opts.volMusic, own: !!G.save.uniq.found.jinyu, pity: G.save.uniq.pity.behemoth }));
+    const c = await ev(() => ({ cur: G.slots.cur(), level: G.save.level, dust: G.save.spark, tier: G.save.tier, quest: G.save.quest.n, vol: G.save.opts.volMusic, own: !!G.save.uniq.found.jinyu, pity: G.save.uniq.pity.behemoth }));
     assert(c.cur === 0 && c.level === 9 && c.dust >= 99 && c.tier === 1 && c.quest >= 3 && c.own && c.pity === 2 && c.vol === 44, '切回第 1 个角色应是它自己的进度、全局的设置：' + JSON.stringify(c));
-    return '第 2 个角色：音乐 ' + b.vol + '、通货 ' + b.dust + '；切回：等级 ' + c.level + '、音乐 ' + c.vol;
+    return '第 2 个角色：音乐 ' + b.vol + '、火星 ' + b.dust + '；切回：等级 ' + c.level + '、音乐 ' + c.vol;
   });
 
   await step('多存档·切换角色：召唤物、本次进区（渊印 run）、区域、计时器、刻式都不带到另一个角色；切回来是自己存的那份', async () => {
@@ -35178,7 +35233,7 @@ async function slotSteps() {
       };
       const o = {};
       try {
-        G.debug.give('dust', 3);
+        G.debug.give('spark', 3); // forge-live：原来给 3 个微光尘
         o.ok = G.persist();
         o.kind = G.ui.saveBarKind();
         const bar = document.getElementById('save-bar');
@@ -35194,7 +35249,7 @@ async function slotSteps() {
       }
       o.ok2 = G.persist();
       o.kind2 = G.ui.saveBarKind();
-      o.dust = JSON.parse(localStorage.getItem('cinder-abyss-save-v1')).cur.dust === G.save.cur.dust;
+      o.dust = JSON.parse(localStorage.getItem('cinder-abyss-save-v1')).spark === G.save.spark;
       o.same = before === o.after;
       return o;
     });
@@ -35230,10 +35285,10 @@ async function slotSteps() {
       const get = (k) => localStorage.getItem(k);
       const noTut = (o) => JSON.stringify(Object.assign({}, o, { tut: null }));
       const o = { legacy: G.slots.legacy(), keys: Object.keys(localStorage).join(), slot1: noTut(JSON.parse(get(K.s1))) === noTut(G.save), level: G.save.level, bar: G.ui.saveBarKind(), first: G.slots.firstEmpty() };
-      G.debug.give('dust', 2);
+      G.debug.give('spark', 2);
       o.ok = G.persist();
       o.keys2 = Object.keys(localStorage).join();
-      o.dust = JSON.parse(get(K.s1)).cur.dust === G.save.cur.dust;
+      o.dust = JSON.parse(get(K.s1)).spark === G.save.spark;
       o.made = G.slots.create(1);
       sessionStorage.removeItem('ms-bakfail');
       G.holdSave(true);
@@ -35271,7 +35326,7 @@ async function slotSteps() {
         const foreign = await other.evaluate((mode, localStorage) => {
           if (mode === 'slot') {
             const s = JSON.parse(localStorage.getItem('cinder-abyss-save-v1'));
-            s.cur.dust = 4321;
+            s.spark = 4321;
             localStorage.setItem('cinder-abyss-save-v1', JSON.stringify(s));
           } else {
             const idx = JSON.parse(localStorage.getItem('cinder-abyss-chars'));
@@ -35284,7 +35339,7 @@ async function slotSteps() {
         const r = await ev(() => {
           const bar = document.getElementById('save-bar');
           const o = { shown: getComputedStyle(bar).display !== 'none' && bar.innerText.includes('另一个标签页') && !!bar.querySelector('[data-sb="reload"]'), close: !!bar.querySelector('[data-sb="close"]') };
-          G.debug.give('dust', 1);
+          G.debug.give('spark', 1);
           o.ok = G.persist();
           G.debug.god(true);
           G.debug.step(12);
@@ -36524,15 +36579,13 @@ async function titleSteps() {
   });
 
   // ------------------------------------------------------------------ 主线（quest D1，设计稿 game-workspace/notes/quest-design §6 D1 的测试一栏）
-  // 只读现有进度推进；奖励直接加进 save.cur，不取随机数。这一组放在最后：会换存档、换区域，放前面会让后面步骤继承的布局和主分支不同
+  // 只读现有进度推进；奖励直接加进 save.spark（forge-live：原来是 save.cur），不取随机数。这一组放在最后：会换存档、换区域，放前面会让后面步骤继承的布局和主分支不同
+  // 奖励 = G.sparkAmt(这一步的 rw, 当时所在区的等级)
   let qKeep = null; // 这一组新开的浏览器里最初的那份存档：最后一步还原
-  const qCur = () => ev(() => Object.assign({}, G.save.cur));
-  const qDiff = (a, b) => {
-    const d = {};
-    for (const k of Object.keys(Object.assign({}, a, b))) if ((b[k] || 0) !== (a[k] || 0)) d[k] = (b[k] || 0) - (a[k] || 0);
-    return JSON.stringify(d);
-  };
-  await step('主线：新存档显示第 1 步「穿过荒原找到首领」，在小地图正下方；开场卡片 / 面板 / 暂停菜单时收起；走到首领场地门口 → 第 2 步，通货正好 微光尘 +2、增幅尘 +1', async () => {
+  const qCur = () => ev(() => G.save.spark);
+  const qDiff = (a, b) => b - a;
+  const qWant = (k) => ev((k) => G.sparkAmt(G.QUEST[k].rw, G.sparkLvl()), k);
+  await step('主线：新存档显示第 1 步「穿过荒原找到首领」，在小地图正下方；开场卡片 / 面板 / 暂停菜单时收起；走到首领场地门口 → 第 2 步，火星正好多 G.sparkAmt(15, 区等级)', async () => {
     // 新开一个浏览器：前面标题画面那几步是带标题画面开的（title: true），这一组里刷新页面会停在标题画面上
     if (browser) await browser.close().catch(() => {});
     ({ browser, page, errors } = await launch({ width: 1440, height: 900 }));
@@ -36595,25 +36648,26 @@ async function titleSteps() {
     const cur1 = await qCur();
     assert(g.before === 0 && g.near && g.after === 1, '走到门口前应还在第 1 步、走到后 0.5 秒内完成：' + JSON.stringify(g));
     assert(g.stored === 1, '完成一步应马上存档（门口这一步没有别的痕迹，关页面后不能再给一次）：' + JSON.stringify(g));
-    assert(qDiff(cur0, cur1) === '{"dust":2,"augment":1}', '第 1 步奖励应正好 微光尘 +2、增幅尘 +1：' + qDiff(cur0, cur1));
+    const want1 = await qWant(0);
+    assert(want1 > 0 && qDiff(cur0, cur1) === want1, '第 1 步奖励应正好 ' + want1 + ' 火星：' + qDiff(cur0, cur1));
     await until(() => G.ui.quest().done === '主线 1/11 完成', null, 20000);
     const vd = await ev(() => ({ q: G.ui.quest(), cls: document.getElementById('quest').classList.contains('done'), feed: document.getElementById('feed').innerText.replace(/\s+/g, ' ') }));
     await until(() => G.ui.quest().k === '主线 2/11', null, 20000);
     await frames(2);
     const v2 = await ev(() => Object.assign(G.ui.quest(), { toasts: window.__qToasts.slice() }));
-    assert(vd.cls && vd.q.on && vd.q.goal === '获得 微光尘 ×2、增幅尘 ×1' && vd.feed.includes('主线奖励 · 微光尘 ×2、增幅尘 ×1'), '完成时追踪条应亮「主线 1/11 完成 · 获得 …」，拾取记录记一行奖励：' + JSON.stringify(vd));
-    assert(v2.log.includes('主线 1/11 完成 · 微光尘 ×2、增幅尘 ×1') && !v2.toasts.some((t) => t.startsWith('主线')), '完成提示不对（不应弹 toast）：' + JSON.stringify(v2));
+    assert(vd.cls && vd.q.on && vd.q.goal === '获得 ' + want1 + ' 火星' && vd.feed.includes('主线奖励 · ' + want1 + ' 火星'), '完成时追踪条应亮「主线 1/11 完成 · 获得 …」，拾取记录记一行奖励：' + JSON.stringify(vd));
+    assert(v2.log.includes('主线 1/11 完成 · ' + want1 + ' 火星') && !v2.toasts.some((t) => t.startsWith('主线')), '完成提示不对（不应弹 toast）：' + JSON.stringify(v2));
     assert(v2.k === '主线 2/11' && v2.goal === '击败熔渣巨像' && v2.how === '首领 4 级', '应显示第 2 步：' + JSON.stringify(v2));
     // 再走一遍门口不再给
     const again = await ev(() => {
       G.debug.step(1.2);
       return G.questStep();
     });
-    assert(again === 1 && qDiff(cur1, await qCur()) === '{}', '同一步不应重复给');
-    return '第 1 步 → 门口 → 第 2 步，奖励 ' + qDiff(cur0, cur1);
+    assert(again === 1 && qDiff(cur1, await qCur()) === 0, '同一步不应重复给');
+    return '第 1 步 → 门口 → 第 2 步，奖励 ' + qDiff(cur0, cur1) + ' 火星';
   });
 
-  await step('主线：首领倒下 → 第 3 步「去霜骨沼泽」（传送门在时指传送门）、首领步不另给通货、D3 挂钩收到一次；进霜骨沼泽 → 第 4 步，微光尘 +1、冠冕石 +1；按住 Alt 显示等级 / 奖励 / 背景', async () => {
+  await step('主线：首领倒下 → 第 3 步「去霜骨沼泽」（传送门在时指传送门）、首领步不另给火星（首领本身照常给）、D3 挂钩收到一次；进霜骨沼泽 → 第 4 步，火星 +G.sparkAmt(20, 区等级)；按住 Alt 显示等级 / 奖励 / 背景', async () => {
     const cur0 = await qCur();
     const r = await ev(() => {
       window.__qEv = window.__qEv || [];
@@ -36623,11 +36677,13 @@ async function titleSteps() {
       }
       window.__qEv.length = 0;
       const b = G.state.boss;
+      const k0 = G.save.spark;
       G.killEnemy(b);
-      return { n: G.questStep(), ev: JSON.stringify(window.__qEv), portal: !!G.state.portal, cur: Object.assign({}, G.save.cur) };
+      // 首领自己给的火星（G.SPARK.boss + 第一次 bossFirst，按首领等级）照常到账，主线的首领步不另给
+      return { n: G.questStep(), ev: JSON.stringify(window.__qEv), portal: !!G.state.portal, cur: G.save.spark - (G.save.spark - k0 === G.sparkAmt(G.SPARK.boss + G.SPARK.bossFirst, b.level) ? G.save.spark - k0 : 0) };
     });
     assert(r.n === 2 && r.ev === '[{"step":2,"id":"ash_boss","zone":"ash","live":true}]' && r.portal, '首领倒下应完成第 2 步、挂钩收到一次（live）：' + JSON.stringify(r));
-    assert(qDiff(cur0, r.cur) === '{}', '首领步不应另给通货：' + qDiff(cur0, r.cur));
+    assert(qDiff(cur0, r.cur) === 0, '首领步不应另给火星（只有首领自己的那份）：' + qDiff(cur0, r.cur));
     await frames(3);
     await until(() => G.ui.quest().k === '主线 3/11', null, 10000);
     const v = await ev(() => G.ui.quest());
@@ -36639,11 +36695,12 @@ async function titleSteps() {
     });
     const cur2 = await qCur();
     assert(r2.n === 3 && r2.ev === 1, '进霜骨沼泽应完成第 3 步（进区步不触发首领挂钩）：' + JSON.stringify(r2));
-    assert(qDiff(cur1, cur2) === '{"dust":1,"regal":1}', '第 3 步奖励应正好 微光尘 +1、冠冕石 +1：' + qDiff(cur1, cur2));
+    const want3 = await qWant(2);
+    assert(want3 > 0 && qDiff(cur1, cur2) === want3, '第 3 步奖励应正好 ' + want3 + ' 火星：' + qDiff(cur1, cur2));
     await until(() => !G.world.assetsPending(), null, 60000); // D2 起素材载入时追踪条先不显示（第一次进霜骨沼泽）
     await until(() => G.ui.quest().k === '主线 4/11', null, 20000);
     const t = await ev(() => ({ log: G.ui.quest().log, toasts: window.__qToasts.slice() }));
-    assert(t.log.includes('主线 2/11 完成') && t.log.includes('主线 3/11 完成 · 微光尘 ×1、冠冕石 ×1'), '完成提示不对：' + JSON.stringify(t));
+    assert(t.log.includes('主线 2/11 完成') && t.log.includes('主线 3/11 完成 · ' + want3 + ' 火星'), '完成提示不对：' + JSON.stringify(t));
     // 区名、主线完成都不弹 toast（toast-zero）：区名写在左上的区域信息里
     assert(!t.toasts.some((s) => s.startsWith('霜骨沼泽') || s.startsWith('主线')), '进区 / 完成主线不应弹 toast：' + JSON.stringify(t.toasts));
     const a = await ev(async () => {
@@ -36676,9 +36733,9 @@ async function titleSteps() {
         localStorage.setItem('cinder-abyss-save-v1', JSON.stringify(raw));
         G.loadSave();
         G.computeStats();
-        const c0 = JSON.stringify(G.save.cur), n0 = G.questStep();
+        const c0 = G.save.spark, n0 = G.questStep(); // forge-live：奖励是火星，看 spark 不变（原来看 cur）
         if (enter) G.enterZone(G.save.lastZone, G.save.tier); // 读档后第一次进区（live）：推算过的不发
-        out[name] = { n: n0, n2: G.questStep(), cur: JSON.stringify(raw.cur) === c0 && c0 === JSON.stringify(G.save.cur) };
+        out[name] = { n: n0, n2: G.questStep(), cur: (typeof raw.spark === 'number' ? raw.spark === c0 : true) && c0 === G.save.spark };
       };
       load('vet', (s) => {
         s.maxTier = 3;
@@ -36775,10 +36832,10 @@ async function titleSteps() {
       await page.reload({ timeout: 90000 });
       await install();
       await frames(3);
-      out.push(await ev(() => ({ n: G.questStep(), cur: JSON.stringify(G.save.cur), zone: G.state.zoneIdx, k: G.ui.quest().k, stored: JSON.parse(localStorage.getItem('cinder-abyss-save-v1')).quest })));
+      out.push(await ev(() => ({ n: G.questStep(), cur: G.save.spark, zone: G.state.zoneIdx, k: G.ui.quest().k, stored: JSON.parse(localStorage.getItem('cinder-abyss-save-v1')).quest })));
     }
     await ev(() => G.debug.hold(true));
-    const c0 = JSON.stringify(s0.cur);
+    const c0 = s0.spark; // forge-live：看火星（原来看通货）
     assert(out[0].n === 3 && out[0].cur === c0 && out[0].zone === 1 && out[0].k === '主线 4/11', '去掉 quest 后刷新应推算回 n 3、通货不变：' + JSON.stringify(out[0]));
     assert(out[1].n === 3 && out[1].cur === c0, '带着 quest 刷新应一样：' + JSON.stringify(out[1]));
     assert(out[0].stored && out[0].stored.n === 3, '刷新后进区写回的存档应带上推算出来的 quest：' + JSON.stringify(out[0].stored));
@@ -36817,14 +36874,17 @@ async function titleSteps() {
         const rnd = Math.random;
         let calls = 0;
         Math.random = function () { calls++; return rnd.call(this); };
-        const n0 = G.questStep(), cur0 = JSON.stringify(G.save.cur);
+        const n0 = G.questStep(), cur0 = G.save.spark;
+        let lvB = 0, lvF = 0;
         try {
           P.god = true;
           G.debug.tpBoss();
+          lvB = S.zone.level;
           for (let i = 0; i < 360; i++) G.tick(1 / 60); // 6 秒：首领醒来、出招
           G.killEnemy(S.boss);
           for (let i = 0; i < 60; i++) G.tick(1 / 60);
           G.enterZone(1, 0);
+          lvF = S.zone.level;
           for (let i = 0; i < 120; i++) G.tick(1 / 60);
         } finally {
           Math.random = rnd;
@@ -36832,9 +36892,9 @@ async function titleSteps() {
         const st = JSON.stringify({ p: [P.x, P.z, P.life, P.mana], e: S.enemies.map((o) => [o.type, o.x, o.z, o.hp, o.dead]), loot: S.loot.length, t: S.time, xp: G.save.xp, calls });
         let h = 2166136261;
         for (let i = 0; i < st.length; i++) h = Math.imul(h ^ st.charCodeAt(i), 16777619);
-        const c0 = JSON.parse(cur0), dc = {};
-        for (const k of Object.keys(G.save.cur)) if ((G.save.cur[k] || 0) !== (c0[k] || 0)) dc[k] = (G.save.cur[k] || 0) - (c0[k] || 0);
-        return { hash: (h >>> 0).toString(16), calls, n0, n: G.questStep(), dcur: cur0 !== JSON.stringify(G.save.cur), dc };
+        // forge-live：主线奖励是火星（G.sparkAmt(rw, 当时所在区的等级)）：门口和首领步在首领那一片，进霜骨那一步在霜骨
+        const q = G.QUEST, wq = G.sparkAmt(q[0].rw || 0, lvB) + G.sparkAmt(q[1].rw || 0, lvB) + G.sparkAmt(q[2].rw || 0, lvF);
+        return { hash: (h >>> 0).toString(16), calls, n0, n: G.questStep(), dcur: cur0 !== G.save.spark, dc: G.save.spark - cur0, wq };
       });
     let A, B, C;
     try {
@@ -36851,13 +36911,9 @@ async function titleSteps() {
         G.debug.god(true);
       });
     }
-    // 通货：两遍掉落的随机数一样（指纹相同），捡到的掉落互相抵掉；A − B 正好是主线第 1–3 步的奖励（开放式地图的场地里首领死在拾取范围内，B 也会捡到掉落的通货，所以不再要求 B 不变）
-    const dq = {};
-    for (const k of new Set(Object.keys(A.dc).concat(Object.keys(B.dc)))) {
-      const v = (A.dc[k] || 0) - (B.dc[k] || 0);
-      if (v) dq[k] = v;
-    }
-    assert(A.n0 === 0 && A.n === 3 && B.n0 === 11 && B.n === 11 && JSON.stringify(dq) === JSON.stringify({ dust: 3, augment: 1, regal: 1 }), '这一仗里主线应从 0 走到 3、多出来的通货正好是第 1–3 步的奖励（微光尘 3、增幅尘 1、冠冕石 1），走完的那遍不动：' + JSON.stringify({ A, B, dq }));
+    // 火星：两遍掉落的随机数一样（指纹相同），击杀给的火星互相抵掉；A − B 正好是主线第 1–3 步的奖励（forge-live：原来比的是通货）
+    const dq = A.dc - B.dc;
+    assert(A.n0 === 0 && A.n === 3 && B.n0 === 11 && B.n === 11 && A.wq > 0 && dq === A.wq, '这一仗里主线应从 0 走到 3、多出来的火星正好是第 1–3 步的奖励（' + A.wq + '），走完的那遍不动：' + JSON.stringify({ A, B, dq }));
     assert(A.hash === C.hash && A.calls === C.calls, '同一份存档打两遍不一样（测试本身不确定）：' + JSON.stringify({ A, C }));
     assert(A.hash === B.hash && A.calls === B.calls, '主线改了模拟或取了随机数：' + JSON.stringify({ A, B }));
     return '哈希 ' + A.hash + '，取随机数 ' + A.calls + ' 次（两遍相同）';
@@ -37797,7 +37853,7 @@ async function titleSteps() {
     }
   });
 
-  await step('故事·游魂：每区第 2 片地图里有一个安静的游魂（游魂骨架，不进敌人 / 异兆列表）；走近亮「倾听」，F 听它说两句，通货直接加、记进 seen 并存档，散去后再进这一片不再出现', async () => {
+  await step('故事·游魂：每区第 2 片地图里有一个安静的游魂（游魂骨架，不进敌人 / 异兆列表）；走近亮「倾听」，F 听它说两句，火星直接加（forge-live，原来是通货）、记进 seen 并存档，散去后再进这一片不再出现', async () => {
     await storyOn(true);
     try {
       await qSet({ n: 1 });
@@ -37825,19 +37881,18 @@ async function titleSteps() {
       await frames(4);
       const b = await ev(() => {
         const H = G.world.soulProp(), ft = G.fTarget();
-        return { live: G.state.soul.live, kind: H && H.ent.kind, inEnemies: G.state.enemies.some((e) => e.ent === H.ent), ft: ft && ft.kind, pr: G.ui.promptState().find((p) => p.id === 'soul'), cur: Object.assign({}, G.save.cur) };
+        return { live: G.state.soul.live, kind: H && H.ent.kind, inEnemies: G.state.enemies.some((e) => e.ent === H.ent), ft: ft && ft.kind, pr: G.ui.promptState().find((p) => p.id === 'soul'), cur: G.save.spark, want: G.sparkAmt(G.STORY.souls.ash.rw, G.sparkLvl()) };
       });
       assert(b.live && b.kind === 'husk' && !b.inEnemies && b.ft === 'soul' && b.pr && b.pr.on && b.pr.label === '倾听', '走近应建外观（游魂骨架）、F 指着它、亮「倾听」：' + JSON.stringify(b));
       await page.keyboard.press('KeyF');
       await until(() => G.ui.narr().kind === 'soul', null, 5000);
       await narrShown();
       const c = await ev((c0) => {
-        const d = {};
-        for (const k of Object.keys(G.save.cur)) if ((G.save.cur[k] || 0) !== (c0[k] || 0)) d[k] = G.save.cur[k] - (c0[k] || 0);
+        const d = G.save.spark - c0;
         return { v: G.ui.narr(), st: G.state.soul.st, d, seen: G.save.seen, raw: JSON.parse(localStorage.getItem('cinder-abyss-save-v1')).seen };
       }, b.cur);
       assert(c.v.id === 's.ash' && c.v.who === '游魂' && JSON.stringify(c.v.lines) === JSON.stringify(['我在这村里打了一辈子铁。', '炉子灭了那天，我就再没暖和过。']) && c.st === 'talk', '应放游魂的两句：' + JSON.stringify(c));
-      assert(JSON.stringify(c.d) === '{"dust":3,"augment":1}' && c.seen['s.ash'] === 1 && c.raw['s.ash'] === 1, '通货直接加 3 微光尘 + 1 增幅尘、记进 seen 并存档：' + JSON.stringify(c));
+      assert(b.want > 0 && c.d === b.want && c.seen['s.ash'] === 1 && c.raw['s.ash'] === 1, '火星直接加 ' + b.want + '（20 份 × 区等级）、记进 seen 并存档：' + JSON.stringify(c));
       const d = await ev(() => {
         for (let i = 0; i < 8 * 60; i++) G.tick(1 / 60);
         return { soul: G.state.soul, prop: G.world.soulProp() };
@@ -37926,7 +37981,8 @@ async function titleSteps() {
         G.save.quest.told = keepTold;
       }
     });
-    assert(r.on === '见闻' && r.note === '已见 5 / 41' && r.n === 41 && r.dots === 36, '见闻页应列 41 条、看过 5 条：' + JSON.stringify(r));
+    // forge-live：多了一条「第一次见铁匠」（m.smith），41 → 42 条，没看过的 36 → 37
+    assert(r.on === '见闻' && r.note === '已见 5 / 42' && r.n === 42 && r.dots === 37, '见闻页应列 42 条、看过 5 条：' + JSON.stringify(r));
     const want = ['巨像倒了，吞下去的炉火散了一地。', '熔岩原', '熔渣巨像 · 吞炉的', '活人？少见。', '灰烬荒原 我在这村里打了一辈子铁。'];
     assert(want.every((w) => r.seen.some((s) => s.includes(w))), '看过的几条应写出来：' + JSON.stringify(r.seen));
     return r.note;
@@ -40844,7 +40900,7 @@ const UI_PANELS = {
       { id: '筛选', go: async (D) => { await D.open('inv'); await D.tap('[data-act="filter"]', '.ui-pop'); } },
       { id: '物品卡', card: true, go: async (D) => { await D.open('inv'); await D.tap(D.rare, '.sheet'); } },
       { id: '对比', card: true, only: 'compact', go: async (D) => { await D.open('inv'); await D.tap(D.rare, '.sheet'); await D.tap('.sheet [data-act="cmp"]', '.sheet .detail-card.cmp'); } },
-      { id: '改造', card: true, only: 'compact', go: async (D) => { await D.open('inv'); await D.tap(D.rare, '.sheet'); await D.tap('.sheet [data-act="craftview"]', '.sheet .cl-list'); } },
+      // forge-live：物品卡上的「改造」列表没了（改装备只在铁匠页，那一页的布局见「铁匠·布局」）
       { id: '身上的物品', card: true, go: async (D) => { await D.open('inv'); await D.tap(D.eqRing, '.sheet.eqd'); } },
     ],
   },
@@ -41095,7 +41151,9 @@ async function uiFixture() {
     if (!s.cls && G.CLASSES) s.cls = 'star';
     G.debug.setLevel(30);
     G.debug.learnAll();
-    for (const id of G.CUR_IDS) s.cur[id] = 3 + (id.length % 7);
+    s.spark = 12345; // forge-live：火星的数五位（原来给每种通货 3–9 个）
+    s.smith = 1; // 认识了铁匠：页签一排是八个（大多数玩家的样子）
+    G.ui.smithTabs();
     const slots = ['boots', 'belt', 'gloves', 'body', 'amulet', 'helm', 'ring'];
     s.bag.length = 0;
     for (let i = 0; i < 26; i++) G.debug.giveItem(i % 3, slots[i % slots.length], undefined, 28);
@@ -41129,7 +41187,12 @@ async function uiFixture() {
 // ui-px-base：几张样式表都在像素风界面关着（设置「像素画面」关）时量——关着就是原来的界面，一项都不许变。量完换回开着
 const pxUi = (on) => ev((on) => G.uipx.set(on), on);
 async function uiDeskStyleStep() {
-  await step('界面布局·桌面样式：1366×768 下页头 50 px、品牌字、页签 17 px、小标题 15.5 px、装备格 / 背包格 / 通货的尺寸和颜色、属性行和 main 逐项相等（有意改动的只有 .c-ilvl 10.5 → 11 px）', async () => {
+  // forge-live：背包里的通货栏（.cur）拿掉了：.cur / .cur b 那几项应量不到（null），其余照旧和 main 逐项相等
+  const curGone = (k) => /^\.cur( b)?\|/.test(k);
+  // forge-live：认识铁匠以后八个页签（布局夹具 smith = 1），桌面页签左右内边距 24 → 14 px（forge-core 的 .smith-tabs，main 上 ?smith=1 时同样）
+  const WANT8 = { '.tab|padding-left': '14px', '.tab|padding-right': '14px' };
+  const mainV = (k) => (k in WANT8 ? WANT8[k] : DESK_STYLE_MAIN[k]);
+  await step('界面布局·桌面样式：1366×768 下页头 50 px、品牌字、页签 17 px、小标题 15.5 px、装备格 / 背包格的尺寸和颜色、属性行和 main 逐项相等（有意改动的只有 .c-ilvl 10.5 → 11 px；forge-live：通货栏没了）', async () => {
     assert(uiPages && uiPages.desk, '要先跑「界面布局·背包（桌面）」');
     await uiUse('desk');
     await page.setViewportSize({ width: 1366, height: 768 });
@@ -41155,10 +41218,10 @@ async function uiDeskStyleStep() {
     const got = await read();
     await pxUi(true);
     const bad = [];
-    for (const k in DESK_STYLE_MAIN) if (got[k] !== DESK_STYLE_MAIN[k]) bad.push(k + '：main ' + DESK_STYLE_MAIN[k] + '，现在 ' + got[k]);
+    for (const k in DESK_STYLE_MAIN) if (curGone(k) ? got[k] !== null : got[k] !== mainV(k)) bad.push(k + '：main ' + (curGone(k) ? '（应量不到）' : mainV(k)) + '，现在 ' + got[k]);
     assert(!bad.length, bad.length + ' 项和 main 不一样：' + bad.slice(0, 8).join(' ｜ '));
     uiDeskRead = read;
-    return Object.keys(DESK_STYLE_MAIN).length + ' 项相等';
+    return Object.keys(DESK_STYLE_MAIN).filter((k) => !curGone(k)).length + ' 项相等，通货栏 ' + Object.keys(DESK_STYLE_MAIN).filter(curGone).length + ' 项量不到';
   });
   // ui-px-base：设置里拨「像素画面」，界面当场换（不重新载入）；关着时和 main 一样、不留东西；再打开和拨之前一样
   await step('设置·像素画面：点一下开关，界面当场从像素风换成原来的样子（同一张样式表逐项和 main 相等，画布、变量都收走，提示只有 3D 画面要重新载入）；再点一下换回来，样式和拨之前逐项一样', async () => {
@@ -41181,7 +41244,7 @@ async function uiDeskStyleStep() {
     const a1 = await st(), off = await uiDeskRead();
     assert(!a1.cls && !a1.on && !a1.vars && !a1.canvas && a1.pxJs && a1.lab === '{"px":false}', '关掉后界面应当场换回原来的样子、不留画布和变量：' + JSON.stringify(a1));
     assert(n1.includes('画面重新载入后生效') && n1.includes('界面已经换好'), '应提示界面已换好、画面要重新载入：' + n1);
-    const bad = Object.keys(DESK_STYLE_MAIN).filter((k) => off[k] !== DESK_STYLE_MAIN[k]);
+    const bad = Object.keys(DESK_STYLE_MAIN).filter((k) => (curGone(k) ? off[k] !== null : off[k] !== mainV(k)));
     assert(!bad.length, '关着时应和 main 逐项相等：' + bad.slice(0, 6).map((k) => k + '：main ' + DESK_STYLE_MAIN[k] + '，现在 ' + off[k]).join(' ｜ '));
     const n2 = await flip();
     const a2 = await st(), on1 = await uiDeskRead();

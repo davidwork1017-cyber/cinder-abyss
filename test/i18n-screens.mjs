@@ -91,7 +91,8 @@ export function pageInit() {
         if (G.stash && G.stash.ok()) for (const it of stash) G.stash.put(it);
         return k;
       });
-      for (const id of Object.keys(G.CURRENCY)) S.cur[id] = Math.max(S.cur[id] || 0, 3);
+      S.spark = Math.max(S.spark || 0, 1234); // forge-live：原来给每种通货至少 3 个
+      S.smith = 1; // 认识了铁匠：页签和物品卡的「去找铁匠」都在
       localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(Object.entries(kit).map(([k, it]) => [k, it ? it.uid : null]))));
       G.persist();
     }
@@ -193,10 +194,11 @@ export const SCREENS = [
     if (!G.state.loot.some((l) => l.data === kit.rareArm)) {
       G.spawnLoot('item', kit.rareArm, P.x + 2, P.z + 1);
       G.spawnLoot('item', kit.uq, P.x - 2, P.z + 1);
-      G.spawnLoot('cur', Object.keys(G.CURRENCY)[0], P.x, P.z + 2.5);
     }
   } },
   { id: 'help', roots: '#panel-win', head: '#panel-head', go: () => { __lr(true); G.ui.open('help'); } },
+  // forge-live：铁匠页（选中一件稀有，四种改法的价钱和预览）
+  { id: 'smith', roots: '#panel-win, #panel .ui-pop', head: '#panel-head', go: () => { __lr(true); const k = __itemKit(); G.ui.open('smith', k.rare.uid); } },
   // 第 2 列火车·技能：技能页（选中带刻式的霜环）、辅助宝石选择、触屏的辅助 / 学习两页、刻式 / 辅助 / 武器技提示、天赋盘和节点提示、职业选择
   { id: 'skills', roots: '#panel-win, #panel .ui-pop, #tip', head: '#panel-head', go: () => { __lr(true); __sk(); G.ui.open('skills'); __skSel('nova'); } },
   { id: 'skills-pick', roots: '#panel-win, #panel .ui-pop, #tip', head: '#panel-head', go: () => { __lr(true); __sk(); G.ui.open('skills'); __skSel('nova'); document.querySelector('#panel [data-act="socket"][data-skill="nova"]:not(.full)').click(); } },
@@ -230,7 +232,7 @@ SCREENS.push(
 // 第 3 列火车·故事 / 帮助（单独一块，和别的火车的 push 分开好合并；小地图话题 help-mm 归 lang-world）
 SCREENS.push(
   // 第 3 列火车·故事 / 帮助：帮助页每个话题、各页的 [?] 说明（leak：漏翻只看这一块，页面本身归别的火车）、新手提示卡、开场故事（放在最后：跳过后有 1 秒淡出）
-  ...['fight', 'combo', 'skill', 'weapon', 'tree', 'enc', 'zone', 'gear', 'cur', 'credits'].map((t) => ({ id: 'help-' + t, scroll: true, roots: '#panel-win, #panel .ui-pop', head: '#panel-head', go: new Function('__lr(true); __help(' + JSON.stringify(t) + ');') })),
+  ...['fight', 'combo', 'skill', 'weapon', 'tree', 'enc', 'zone', 'gear', 'smith', 'credits'].map((t) => ({ id: 'help-' + t, scroll: true, roots: '#panel-win, #panel .ui-pop', head: '#panel-head', go: new Function('__lr(true); __help(' + JSON.stringify(t) + ');') })),
   ...['help', 'inv', 'stash', 'skills', 'tree', 'char', 'map'].map((t) => ({ id: 'hint-' + t, leak: '#panel .ui-pop, #panel .pg-note.hint', roots: '#panel-win, #panel .ui-pop', head: '#panel-head', go: new Function('__lr(true); __hint(' + JSON.stringify(t) + ');') })),
   // 每页第一次打开时底部那一行（PAGE_HINTS 的 once）：清掉「看过」记录再开（need：这一行必须真的出来）。trader 要碰上拾烬客才开得了，只靠 i18n-check
   ...[['inv', 'inv'], ['stash', 'stash'], ['skills', 'skills'], ['tree', 'tree'], ['char', 'char'], ['map', 'map'], ['help', 'help']].map(([t, open]) => ({
