@@ -1,0 +1,314 @@
+{
+ "_comment": "炉匠角色技「枪械超载」演出的立绘（AI 2D 插画，用户 2026-12-08 批准用于角色技演出；2026-12-10 用户要主角端加特林）。概念图、img2img 中间图、遮罩和备选只放在私有的 cinder-ai-src（splash/ult-forge-06/），这里只放处理好的 WebP；js/ult.js 的 G.CUTIN_ART.forge 引用它，演出解锁后预载。",
+ "name": "ult-forge-06",
+ "asset": "class ultimate cut-in splash, 炉匠 角色技「枪械超载」",
+ "file": {
+  "path": "ult-forge-06.webp",
+  "size": [
+   1200,
+   1500
+  ],
+  "bytes": 150238,
+  "sha256": "f16c4b443f04b6c1698941586ba36506318c3738d3082556b3015cb9326b7d4a",
+  "webp": {
+   "quality": 92,
+   "alpha_quality": 90,
+   "method": 6
+  }
+ },
+ "source": {
+  "repo": "cinder-ai-src (private)",
+  "commit": "cbf59fb",
+  "dir": "splash/ult-forge-06/",
+  "png": "ult-forge-06.png",
+  "png_size": [
+   1600,
+   2000
+  ],
+  "png_sha256": "f6fbc8d137fc82316737754cd1824820fdb5a145977d0a971b3064467d32f496",
+  "committed": false
+ },
+ "processing_here": "Lanczos 1600×2000 → 1200×1500（和 ult-guard-04 同一尺寸、同一 WebP 参数），WebP q92 / alpha 90 / method 6（Pillow）",
+ "pipeline": [
+  {
+   "step": "text_to_image",
+   "model": "Z-Image Turbo",
+   "seed": 5516,
+   "width": 1024,
+   "height": 1280,
+   "steps": 8,
+   "sampler": "res_multistep",
+   "scheduler": "simple",
+   "cfg": 1.0,
+   "shift": 3,
+   "prompt_file": "prompts/ult-forge_g4.txt"
+  },
+  {
+   "step": "background_mask",
+   "model": "BiRefNet (ComfyUI RemoveBackground node)"
+  },
+  {
+   "step": "crop",
+   "rule": "head top to a cut line at cutfrac of figure height, 4:5, 7% top margin; cut moved down until the arms / props fit within 94% of width (start 0.91)",
+   "cutfrac": 0.95,
+   "box_xyxy_in_concept": [
+    49,
+    29,
+    963,
+    1172
+   ],
+   "pad": "background median colour",
+   "resize": "Lanczos to 1600x2000"
+  },
+  {
+   "step": "img2img_refine",
+   "model": "Z-Image Turbo",
+   "seed": 21,
+   "denoise": 0.4,
+   "steps": 8,
+   "sampler": "res_multistep",
+   "scheduler": "simple",
+   "cfg": 1.0,
+   "shift": 3,
+   "prompt_file": "prompts/ult-forge_g4_refine.txt"
+  },
+  {
+   "step": "background_mask",
+   "model": "BiRefNet on the refined image"
+  },
+  {
+   "step": "post (scripts/splash_post2.py)",
+   "config": {
+    "rim": [
+     "#ffb35a",
+     "#ffd9a0"
+    ],
+    "fill": "#5b4a8a",
+    "fill_k": 0.22,
+    "emis_hue": [
+     4,
+     80
+    ],
+    "emis_s": 0.25,
+    "emis_v": 0.72,
+    "emis_min_px": 30,
+    "emis_boxes": [
+     [
+      0,
+      860,
+      520,
+      1400
+     ],
+     [
+      1220,
+      260,
+      1580,
+      430
+     ]
+    ],
+    "blades": [],
+    "blade_width": 20,
+    "glow": [
+     "#ffb35a",
+     "#fff0d8"
+    ],
+    "spill": [
+     1.25,
+     1.05,
+     0.85
+    ],
+    "band_rgb": [
+     52,
+     38,
+     26
+    ],
+    "glow_boxes": [
+     [
+      0,
+      860,
+      520,
+      1400
+     ],
+     [
+      1220,
+      260,
+      1580,
+      430
+     ]
+    ],
+    "glow_hue": [
+     14,
+     60
+    ],
+    "glow_thr": 0.3
+   },
+   "ops": [
+    "alpha = mask remapped (a-0.03)/0.94, largest blob kept",
+    "colour decontamination against the flat background colour: F=(I-(1-a)B)/a, RGB zeroed where alpha=0",
+    "tone: F*(0.66+0.34*lum^3), dusk-violet #5b4a8a fill gradient from the left (22%)",
+    "class rim #ffb35a→#ffd9a0 on alpha edges facing right (60%)",
+    "emissive mark (hue 4–80, S>0.25, V>0.72, inside emis_boxes, >30 px) kept at original brightness, slight class-colour spill around it",
+    "translucent glow that BiRefNet dropped (inside glow_boxes, outside the mask only) keyed back in: difference key against the flat background, alpha=((dist-t0)/(k-t0))^1.3 feathered 60 px to the box edge, colour kept as rendered (normalised 1.5 px blur), plus a soft class-colour halo (35%)",
+    "WebP: highest quality ≤300 KB"
+   ]
+  },
+  {
+   "step": "arcs (scripts/arcs.py)",
+   "config": {
+    "seed": 11,
+    "bow": -10,
+    "opacity": 0.8,
+    "band_rgb": [
+     52,
+     38,
+     26
+    ],
+    "arcs": [
+     [
+      [
+       150,
+       940
+      ],
+      [
+       440,
+       888
+      ],
+      3.5,
+      9
+     ],
+     [
+      [
+       300,
+       955
+      ],
+      [
+       600,
+       905
+      ],
+      3,
+      8
+     ],
+     [
+      [
+       110,
+       1290
+      ],
+      [
+       96,
+       1170
+      ],
+      2.5,
+      7
+     ],
+     [
+      [
+       300,
+       1315
+      ],
+      [
+       560,
+       1285
+      ],
+      3.5,
+      9
+     ]
+    ]
+   },
+   "ops": [
+    "four thin jagged polylines with one side branch each, core #e6f7ff, blur halo #80ccff, alpha-composited over the finished RGBA at 80%"
+   ]
+  }
+ ],
+ "prompt_used": "Full body action shot. Stylized low-poly 3D character render, flat-shaded faceted planes, clean toon shading with 2-3 value steps, refined game key art poster of a game model, dim moody lighting. A tall man around forty, a forge smith, about 185 cm, broad shoulders and a thick chest, long straight legs, normal arm length, realistic adult proportions seven heads tall, small head. Short cropped dark hair, a short full dark beard, warm brown skin, steady narrowed eyes, a set determined face, round brass-rimmed goggles pushed up on his forehead. A heavy rust-brown leather work apron from the chest to the knees, a smoke-grey work shirt with the sleeves rolled up above the elbows, thick light-tan leather gauntlet gloves with small brass rivets, a wide dark-brown tool belt, one square riveted brass shoulder plate on each shoulder, sturdy charcoal-blue work trousers, brown work boots with steel-grey toe caps. On his back a small metal heat-vent box with two short exhaust pipes rising over the shoulder on the left side of the image, the pipe ends glowing amber. He holds a heavy two-handed gatling gun low at his waist, level with his belt, with BOTH gloved hands. The gatling gun is short, fat and massive, as wide as his chest: at the front a bundle of six separate short thick iron barrels in a circle around a central axle, the six round muzzle holes seen at an angle from the front, each muzzle tip glowing hot amber; a thick riveted brass ring clamps the barrels together near the tips; behind the barrels a large round riveted dark-iron drum with brass rims and a big arched iron carry handle standing up on top of the drum; at the back a short grip in his hand. Two or three very thin small pale blue electric sparks flicker between the brass ring and the barrels. Hand-forged old iron and brass, all metal. The gun barrels point forward toward the left edge of the image. He is turned three-quarters toward the left edge of the image in a wide planted stance, front knee bent, back leg straight, upper body leaning forward into the recoil, looking toward the left. Low camera angle, medium-long lens. Warm amber rim light from behind on the right, cool dusk-violet fill light from the front left, deep shadows, amber glow from the muzzles on his gloves and apron, a few tiny orange sparks near the muzzles. Plain flat medium-grey studio background.",
+ "refine_prompt_used": "Close action shot from the head down to the knees. Stylized low-poly 3D character render, flat-shaded faceted planes, clean toon shading with 2-3 value steps, refined game key art poster of a game model, dim moody lighting. A tall man around forty, a forge smith, about 185 cm, broad shoulders and a thick chest, long straight legs, normal arm length, realistic adult proportions seven heads tall, small head. Short cropped dark hair, a short full dark beard, warm brown skin, steady narrowed eyes, a set determined face, round brass-rimmed goggles pushed up on his forehead. A heavy rust-brown leather work apron from the chest to the knees, a smoke-grey work shirt with the sleeves rolled up above the elbows, thick light-tan leather gauntlet gloves with small brass rivets, a wide dark-brown tool belt, one square riveted brass shoulder plate on each shoulder, sturdy charcoal-blue work trousers, brown work boots with steel-grey toe caps. On his back a small metal heat-vent box with two short exhaust pipes rising over the shoulder on the left side of the image, the pipe ends glowing amber. He holds a heavy two-handed gatling gun low at his waist, level with his belt, with BOTH gloved hands. The gatling gun is short, fat and massive, as wide as his chest: at the front a bundle of six separate short thick iron barrels in a circle around a central axle, the six round muzzle holes seen at an angle from the front, each muzzle tip glowing hot amber; a thick riveted brass ring clamps the barrels together near the tips; behind the barrels a large round riveted dark-iron drum with brass rims and a big arched iron carry handle standing up on top of the drum; at the back a short grip in his hand. Two or three very thin small pale blue electric sparks flicker between the brass ring and the barrels. Hand-forged old iron and brass, all metal. The gun barrels point forward toward the left edge of the image. He is turned three-quarters toward the left edge of the image in a wide planted stance, front knee bent, back leg straight, upper body leaning forward into the recoil, looking toward the left. Low camera angle, medium-long lens. Warm amber rim light from behind on the right, cool dusk-violet fill light from the front left, deep shadows, amber glow from the muzzles on his gloves and apron, a few tiny orange sparks near the muzzles. Plain flat medium-grey studio background.",
+ "negative_prompt_note": "Z-Image Turbo runs cfg 1 with ConditioningZeroOut, so negatives have no effect; exclusions are written positively ('antique', 'hand-forged old iron and brass').",
+ "prompt_rounds": [
+  {
+   "file": "prompts/ult-forge_g1.txt",
+   "seeds": "5439, 5501–5507",
+   "result": "'rotary machine gun … antique hand-built': reads as a gatling, but several are long rifle-like guns held one-handed"
+  },
+  {
+   "file": "prompts/ult-forge_g2.txt",
+   "seeds": "5439, 5511–5517",
+   "result": "'gatling gun … short, fat and massive, as wide as his chest': two-handed and chunky; 5439 picked (05)"
+  },
+  {
+   "file": "prompts/ult-forge_g3.txt",
+   "seeds": "5439, 5512, 5513, 5516, 5531–5534",
+   "result": "lower hold and a big carry handle; in some images the drum or handle moved to his back; 5516 picked (04)"
+  },
+  {
+   "file": "prompts/ult-forge_g4.txt",
+   "seeds": "5439, 5512, 5513, 5516, 5541–5544",
+   "result": "g3 plus 'very thin small pale blue electric sparks': the model drew almost none, so arcs were added in post; 5516 picked (06)"
+  }
+ ],
+ "reference": {
+  "model": "cinder-ai-src models/hero-forge-01",
+  "model_glb_sha256": "a0dc0909a16f76fae45b473536565f28ca0a546005e495d6790924cd7539404e",
+  "use": "concept and renders compared side by side for colours / outfit only; not fed to any model"
+ },
+ "text_to_image": {
+  "model": "Z-Image Turbo",
+  "weights": [
+   "z_image_turbo_int8_convrot.safetensors",
+   "qwen_3_4b_fp8_mixed.safetensors",
+   "ae.safetensors"
+  ]
+ },
+ "background_removal": {
+  "model": "BiRefNet",
+  "weights": [
+   "birefnet.safetensors"
+  ]
+ },
+ "comfyui": {
+  "repo": "https://github.com/Comfy-Org/ComfyUI",
+  "release": "v0.43.0 (windows portable, nvidia)",
+  "commit": "426f5eea52a7ece1dd599fff4cb6cd1f352ddd24",
+  "license": "GPL-3.0"
+ },
+ "nodes": "ComfyUI built-in nodes only (CLIPTextEncode, KSampler, VAEEncode/Decode, LoadBackgroundRemovalModel, RemoveBackground); no custom nodes",
+ "weight_sources": {
+  "z_image_turbo_int8_convrot.safetensors": {
+   "hf": "Comfy-Org/Z-Image-Turbo",
+   "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+   "base": "Tongyi-MAI/Z-Image-Turbo",
+   "license": "Apache-2.0"
+  },
+  "qwen_3_4b_fp8_mixed.safetensors": {
+   "hf": "Comfy-Org/Z-Image-Turbo",
+   "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+   "base": "Qwen3-4B (Z-Image Turbo text encoder)",
+   "license": "Apache-2.0"
+  },
+  "ae.safetensors": {
+   "hf": "Comfy-Org/Z-Image-Turbo",
+   "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+   "base": "Z-Image Turbo VAE",
+   "license": "Apache-2.0"
+  },
+  "birefnet.safetensors": {
+   "hf": "Comfy-Org/BiRefNet",
+   "rev": "884af709e9b795d89dafbf97f29c8d6a2386f5c6",
+   "base": "ZhengPeng7/BiRefNet",
+   "license": "MIT"
+  }
+ },
+ "licences": {
+  "outputs": "Z-Image Turbo / Qwen3-4B / VAE: Apache-2.0; BiRefNet: MIT; ComfyUI: GPL-3.0 (tool only, not distributed). Apache-2.0 places no restriction on generated images."
+ },
+ "originality": "Original design of our own hero; prompts name no game, anime, studio or artist and copy no existing ultimate-art layout.",
+ "known_issues": [
+  "Stance is wide and planted but upright; he does not lean visibly into the recoil.",
+  "Body reads a bit heavier and the head larger than hero-forge-01's proportions.",
+  "The arcs are drawn in post (arcs.py), not by the image model; the version without them is one step earlier and can be exported on request.",
+  "A seventh, dimmer barrel sits in the centre.",
+  "A small blue glint near the trigger comes from the image model.",
+  "The exhaust pipe ends glow only dull copper-orange."
+ ],
+ "generated_at": "2026-12-10",
+ "resemblance_check": "2026-12-10 gunner-ult 审：画的是我们自己的炉匠主角（hero-forge-01 的外观：短发短胡子、额头上的铜边护目镜、锈棕皮围裙、灰衬衫卷袖、浅褐铆钉手套、两肩铆钉黄铜肩甲、背后两根排气管），端一把铆钉铁和黄铜的六管转管炮；提示词不提任何游戏、动画、工作室或画师。是通用的铁匠加转管炮形象，没有看出和现有角色或作品相像的地方。",
+ "style_check": "和 ult-guard-04 / ult-hunter-02 同一套多面体低模卡通渲染、同一侧朝向（看向画面左）、同一尺寸和参数；成人比例。枪口和排气管的余烬橙是主色，淡蓝电弧只有几道细线，对上超载的蓝白电。已知差异见 known_issues（头比游戏里略大、站姿偏直、电弧是后期画的）。"
+}

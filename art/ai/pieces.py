@@ -108,6 +108,10 @@ def _fit(bm, fit):
             out[:, i] = a0 + (P[:, i] - lo[i]) * sa
         else:
             out[:, i] = (P[:, i] - ctr[i]) * sr
+    if fit.get('pivot_y'):  # 原点放在底盘（y 低于总高这个比例的那一截）的中心，不是整件包围盒的中心（炮管往前伸的炮台要绕底盘转）
+        low = out[out[:, 1] < a0 + (a1 - a0) * fit['pivot_y']]
+        for i in oth:
+            out[:, i] -= (low[:, i].min() + low[:, i].max()) / 2
     for v, p in zip(vs, out):
         v.co = Vector(p.tolist())
     return dict(scale_long=round(float(sa), 5), scale_r=round(float(sr), 5))
@@ -271,6 +275,12 @@ def _presplit(o, hb, hi_uv, px, P, fitlog, log, out, stats):
         uv = sum(hi_uv[i]) / len(hi_uv[i])
         c = importer.s2l(importer._sample(px, uv[None, :])[0].astype(np.float64))
         warm_hi.append(bool(c[0] > ps.get('k', 1.6) * c[2] and c[0] > ps.get('min', 0.12)))
+    hue_hi = []
+    if ps.get('hue'):  # 按色相分四类：蓝光 / 铜 / 黄铜 / 暗铁（规则里用 hue 选）
+        for i, f in enumerate(hb.faces):
+            uv = sum(hi_uv[i]) / len(hi_uv[i])
+            c = importer.s2l(importer._sample(px, uv[None, :])[0].astype(np.float64))
+            hue_hi.append('blue' if c[2] > 1.5 * c[0] and c[2] > 0.25 else 'copper' if c[0] > 2.2 * c[2] and c[0] > 1.9 * c[1] and c[0] > 0.12 else 'brass' if c[0] > 1.9 * c[2] and c[0] > 0.09 else 'iron')
     # 体素重建整件
     mv = bpy.data.meshes.new('pc_vox')
     hb.to_mesh(mv)
@@ -299,6 +309,8 @@ def _presplit(o, hb, hi_uv, px, P, fitlog, log, out, stats):
     warm = [warm_hi[bvh.find_nearest(f.calc_center_median())[2]] for f in vb.faces]
     print('CA_PIECE_VOX', o['key'], 'faces', len(vb.faces), 'islands', len(isl), 'dropped', len(drop), 'warm', sum(warm), flush=True)
     if ps.get('parts'):
+        if hue_hi:
+            warm = _smooth_tags(vb, [hue_hi[bvh.find_nearest(f.calc_center_median())[2]] for f in vb.faces], 12)
         return _parts(o, ps, vb, warm, hb, hi_uv, px, P, fitlog, log, out, stats)
     # split_y：暗色那块再按高度拆成上下两块（各自一个形状、各自的预算：炮台的炮座 + 腿 / 炮头 + 炮管），面多一倍、棱更利落
     ymax = max(v.co.y for v in vb.verts)
@@ -336,9 +348,92 @@ def _presplit(o, hb, hi_uv, px, P, fitlog, log, out, stats):
     vb.free()
 
 
+def _smooth_tags(bm, tags, rounds):
+    """按相邻面多数票抹平零星的色相判错（贴图上的噪点会把一大块切出碎渣）；平票时保持原样。确定性：同步更新"""
+    bm.faces.index_update()
+    nb = [[g.index for e in f.edges for g in e.link_faces if g is not f] for f in bm.faces]
+    for _ in range(rounds):
+        new = list(tags)
+        for i, ns in enumerate(nb):
+            c = {}
+            for j in ns:
+                c[tags[j]] = c.get(tags[j], 0) + 1
+            for k in sorted(c):
+                if c[k] >= 2 and c[k] > c.get(tags[i], 0):
+                    new[i] = k
+                    break
+        tags = new
+    return tags
+
+
+def _island_hulls(pb, r, key):
+    """一块里每个连着的岛各取凸包，再按同一个角度合并棱面，二分到总面数不超预算（硬边机械件：直接减面会成一团疙瘩，凸包是利落的大平面）。
+    cut_y：先按这些高度把面分开（腿和盘子连着，要分成各自的凸包）；island_min：比最大的岛小这么多（比例）的碎渣不要；y_clip：高过这条线的点压到线上（铜边的盘面要低过暗铁台面）；
+    inset：往里收这么多米（被别的件包着的那一层，免得两层面重叠着闪）"""
+    if r.get('cut_y'):
+        for y in r['cut_y']:
+            geom = list(pb.verts) + list(pb.edges) + list(pb.faces)
+            res = bmesh.ops.bisect_plane(pb, geom=geom, plane_co=(0, y, 0), plane_no=(0, 1, 0))
+            bmesh.ops.split_edges(pb, edges=[e for e in res['geom_cut'] if isinstance(e, bmesh.types.BMEdge)])
+    isl = importer._islands(pb)
+    big = max(len(g) for g in isl)
+    sets = []
+    for g in isl:
+        if len(g) >= r.get('island_min', 0.05) * big:
+            yc = r.get('y_clip', 1e9)
+            sets.append(sorted({(round(v.co.x, 5), round(min(v.co.y, yc), 5), round(v.co.z, 5)) for f in g for v in f.verts}))
+    sets.sort()
+
+    def at(ang):
+        o = []
+        for pts in sets:
+            cb = bmesh.new()
+            for q in pts:
+                cb.verts.new(q)
+            res = bmesh.ops.convex_hull(cb, input=list(cb.verts), use_existing_faces=False)
+            keep = set(g for g in res['geom'] if isinstance(g, bmesh.types.BMFace))
+            bmesh.ops.delete(cb, geom=[f for f in cb.faces if f not in keep], context='FACES')
+            wire = [e for e in cb.edges if not e.link_faces]
+            if wire:
+                bmesh.ops.delete(cb, geom=wire, context='EDGES')
+            loose = [v for v in cb.verts if not v.link_faces]
+            if loose:
+                bmesh.ops.delete(cb, geom=loose, context='VERTS')
+            bmesh.ops.dissolve_limit(cb, angle_limit=ang, verts=list(cb.verts), edges=list(cb.edges))
+            if r.get('inset'):
+                cb.normal_update()
+                for v, n in [(v, v.normal.copy()) for v in cb.verts]:
+                    v.co -= n * r['inset']
+            bmesh.ops.triangulate(cb, faces=list(cb.faces), quad_method='BEAUTY', ngon_method='BEAUTY')
+            o.append(cb)
+        return o
+    a0, a1 = math.radians(0.5), math.radians(60)
+    for _ in range(18):
+        am = (a0 + a1) / 2
+        cbs = at(am)
+        n = sum(len(c.faces) for c in cbs)
+        for c in cbs:
+            c.free()
+        if n > r['tris']:
+            a0 = am
+        else:
+            a1 = am
+    V, F = [], []
+    for c in at(a1):
+        b = len(V)
+        c.verts.index_update()
+        V += [tuple(v.co) for v in c.verts]
+        F += [tuple(b + v.index for v in f.verts) for f in c.faces]
+        c.free()
+    me = bpy.data.meshes.new('pc_hulls')
+    me.from_pydata(V, [], F)
+    print('CA_PIECE_HULLS', key, 'islands', len(sets), 'tris', len(F), 'deg', round(math.degrees(a1), 2), flush=True)
+    return me, dict(hull_islands=len(sets), hull_deg=round(math.degrees(a1), 3))
+
+
 def _parts(o, ps, vb, warm, hb, hi_uv, px, P, fitlog, log, out, stats):
     """presplit.parts：按规则把体素重建后的外表面分成几块，每块一个形状、各自的预算。规则按顺序匹配，第一个对上的算数：
-    y_min / y_max（占总高的比例）、z_min / z_max（占最前端 z 的比例，炮管朝 +z）、ax_min / ax_max（|x| 占最宽处的比例）、warm（反照率偏暖 / 不暖）；
+    y_min / y_max（占总高的比例）、z_min / z_max（占最前端 z 的比例，炮管朝 +z）、ax_min / ax_max（|x| 占最宽处的比例）、warm（反照率偏暖 / 不暖）、hue（presplit.hue 打开时：blue / copper / brass / iron 里的哪几类）；
     key 为 null 的规则是删掉（炮头两侧的凸耳，免得读成耳朵）。fill：删过面的块补洞；muzzle：这一块最靠前的面中心记成炮口"""
     vb.faces.ensure_lookup_table()
     C = [f.calc_center_median() for f in vb.faces]
@@ -354,6 +449,8 @@ def _parts(o, ps, vb, warm, hb, hi_uv, px, P, fitlog, log, out, stats):
             if c.z < r.get('z_min', -9) * zmax or c.z > r.get('z_max', 9) * zmax or abs(c.x) > r.get('ax_max', 9) * axm or abs(c.x) < r.get('ax_min', -1) * axm:
                 continue
             if 'warm' in r and bool(r['warm']) != warm[i]:
+                continue
+            if 'hue' in r and warm[i] not in r['hue']:
                 continue
             k = r['key']
             break
@@ -372,8 +469,9 @@ def _parts(o, ps, vb, warm, hb, hi_uv, px, P, fitlog, log, out, stats):
         mp = bpy.data.meshes.new('pc_part')
         pb.to_mesh(mp)
         nhi = len(pb.faces)
+        hulls = _island_hulls(pb, r, key) if r.get('hulls') else None
         pb.free()
-        lm, dl = _decimate_to(mp, r['tris'], key)
+        lm, dl = hulls if hulls else _decimate_to(mp, r['tris'], key)
         low = np.array([[tuple(lm.vertices[i].co) for i in p.vertices] for p in lm.polygons if len(p.vertices) == 3], dtype=np.float64)
         low = low[_areas(low) > 1e-9]
         cols = _face_colors(low, hb, hi_uv, px)
