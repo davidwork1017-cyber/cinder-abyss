@@ -569,7 +569,6 @@ html.ui-px #enc-bar .eb-txt { text-shadow: var(--tp, 1px) 0 0 #07060a, calc(-1 *
 html.ui-px #enc-bar[data-mode='fail'] .eb-fill { background: #5e4a52; }
 html.ui-px #enc-bar.pulse .eb-name, html.ui-px #enc-bar.pulse .eb-txt { animation: px-eb-pulse 0.9s ease-out; }
 @keyframes px-eb-pulse { 0% { color: #fff6e0; text-shadow: var(--tp, 1px) 0 0 #07060a, calc(-1 * var(--tp, 1px)) 0 0 #07060a, 0 var(--tp, 1px) 0 #07060a, 0 calc(-1 * var(--tp, 1px)) 0 #07060a; } 100% { text-shadow: var(--tp, 1px) 0 0 #07060a, calc(-1 * var(--tp, 1px)) 0 0 #07060a, 0 var(--tp, 1px) 0 #07060a, 0 calc(-1 * var(--tp, 1px)) 0 #07060a; } }
-html.ui-px #enc-buff { background: rgba(7, 6, 10, 0.82); border: var(--bw, 1px) solid color-mix(in srgb, var(--c, #9fe7ff) 55%, #000); border-left: calc(3 * var(--bw, 1px)) solid var(--c, #9fe7ff); border-radius: 0; text-shadow: var(--tp, 1px) 0 0 #07060a, calc(-1 * var(--tp, 1px)) 0 0 #07060a, 0 var(--tp, 1px) 0 #07060a, 0 calc(-1 * var(--tp, 1px)) 0 #07060a; }
 html.ui-px .trd-row { background: rgba(7, 6, 10, 0.5); border: var(--bw, 1px) solid #40281c; border-radius: 0; }
 html.ui-px .trd-row.relic { border-color: color-mix(in srgb, var(--relic, #6fe0b0) 60%, #2e2219); }
 html.ui-px .trd-frag { background: rgba(7, 6, 10, 0.5); border: var(--bw, 1px) solid #40281c; border-radius: 0; }
@@ -868,3 +867,6 @@ html.ui-px #cutin .ci-mark i { border: calc(3 * var(--bw, 1px)) solid var(--ci-c
 html.ui-px #cutin .ci-cls { text-shadow: none; }
 html.ui-px #cutin .ci-name { text-shadow: var(--tp, 1px) 0 0 #07060a, calc(-1 * var(--tp, 1px)) 0 0 #07060a, 0 var(--tp, 1px) 0 #07060a, 0 calc(-1 * var(--tp, 1px)) 0 #07060a; }
 html.ui-px #cutin .ci-skip { text-shadow: var(--tp, 1px) 0 0 #07060a, calc(-1 * var(--tp, 1px)) 0 0 #07060a, 0 var(--tp, 1px) 0 #07060a, 0 calc(-1 * var(--tp, 1px)) 0 #07060a; }
+html.ui-px .st.more { background: rgba(7, 6, 10, 0.86); border: var(--bw, 1px) solid #5c3a24; border-radius: 0; }
+html.ui-px .stc-r { border-top: var(--bw, 1px) solid #40281c; }
+html.ui-px .stc-r:first-child { border-top: 0; }

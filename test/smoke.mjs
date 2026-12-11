@@ -29196,6 +29196,186 @@ async function d2b2Steps() {
     return '16 秒、转火 ' + r.fire + '、余烬 ' + r.bursts + ' 次、护火 ' + r.ward + ' 层（受伤 ×' + r.taken + '）、连烬 ' + r.chain + ' 次';
   }));
 
+
+  // buff-bar（js/status.js）：技能栏上面的状态栏。真的放技能 / 换技能栏 / 挨打 / 踩减速地面，看格子出没出、剩几秒、到点收没收
+  const ST_AT = () => {
+    window.STV = () => {
+      G.status.tick(performance.now(), true);
+      const o = {};
+      document.querySelectorAll('#status-row.on .st').forEach((e, i) => {
+        o[e.dataset.st || 'more'] = { i, r: e.parentNode.className, t: (e.querySelector('.st-t') || e).textContent, n: (e.querySelector('.st-n') || { textContent: '' }).textContent, low: e.classList.contains('low'), tip: e.dataset.tip, k: +((/scaleX\(([\d.]+)/.exec((e.querySelector('.st-f') || e).style.transform) || [])[1] || 0) };
+      });
+      return o;
+    };
+  };
+  await step('状态栏（buff-bar）：烬甲一披上就出一格，秒数跟着走（最后 3 秒带一位小数、闪），到点收掉；余火、护火的层数；再放一次换回 6 秒、位置不变；倒下全收', async () => {
+    const r = await withCls('guard', async () => {
+      await ev(ST_AT);
+      return ev(() => {
+        T.lane();
+        const P = G.player, out = {};
+        const cls0 = G.save.level;
+        G.save.level = Math.max(cls0, 9);
+        G.cpSync();
+        P.ash.n = P.ash.t = 0;
+        P.encBuff = null;
+        D2.wield('blade');
+        D2.v('brace', 'o');
+        G.debug.god(false);
+        P.god = false;
+        P.life = P.maxLife;
+        out.none = STV().guard === undefined;
+        D2.cast('brace', P.x + 3, P.z, 30);
+        const at = () => { const g = STV().guard, t = P.guard ? P.guard.t : 0; return g ? [g.t, t < 3 ? (Math.ceil(t * 10 - 1e-6) / 10).toFixed(1) : String(Math.ceil(t - 1e-6)), g.low, Math.abs(g.k - t / 6) < 0.04] : null; };
+        out.a = at();
+        D2.run(1.5);
+        out.b = at();
+        D2.run(2.5);
+        out.c = at();
+        // 再披一次：从头计时，格子不挪位置（先叠 3 层余火，排在它后面）
+        for (let i = 0; i < 3; i++) { P.iframe = 0; G.hurtPlayer(5, 'phys', null); P.life = P.maxLife; }
+        const v1 = STV();
+        out.ash = [v1.ash && v1.ash.n, v1.ash && v1.ash.t, P.ash.n];
+        D2.cast('brace', P.x + 3, P.z, 30);
+        const v2 = STV();
+        out.again = [v2.guard.t, v2.guard.i < v2.ash.i];
+        D2.run(6.2);
+        out.off = STV().guard === undefined && !P.guard;
+        D2.run(2.5);
+        out.ashOff = STV().ash === undefined && P.ash.n === 0;
+        // 护火：层数写在角标上（刻式要宝石先学会）
+        G.save.skills.heartfire = Math.max(20, G.save.skills.heartfire || 0);
+        D2.v('heartfire', 'a');
+        D2.cast('heartfire', P.x + 3, P.z, 40);
+        P.heart.ward = 5;
+        const v3 = STV();
+        out.ward = [v3.heart && v3.heart.n, v3.heart && v3.heart.t, G.status.tipHtml('heart').includes('5 / 8'), G.status.tipHtml('heart').includes('−15%')];
+        P.dead = true;
+        out.dead = Object.keys(STV()).length;
+        P.dead = false;
+        P.heart = null;
+        D2.v('heartfire', 'o');
+        P.ash.n = P.ash.t = 0;
+        P.cds = {};
+        G.save.level = cls0;
+        G.cpSync();
+        STV();
+        return out;
+      });
+    });
+    assert(r.none, '没放烬甲就有格子：' + JSON.stringify(r));
+    assert(r.a && r.a[0] === r.a[1] && /^[56]$/.test(r.a[0]) && !r.a[2] && r.a[3], '烬甲刚披上的秒数 / 条不对：' + JSON.stringify(r.a));
+    assert(r.b && r.b[0] === r.b[1] && !r.b[2] && r.b[3], '烬甲 1.5 秒后的秒数不对：' + JSON.stringify(r.b));
+    assert(r.c && r.c[0] === r.c[1] && /^\d\.\d$/.test(r.c[0]) && r.c[2], '最后 3 秒应带一位小数、会闪：' + JSON.stringify(r.c));
+    assert(r.ash[0] === '3' && r.ash[2] === 3 && +r.ash[1] >= 7, '余火应是 3 层、约 8 秒：' + JSON.stringify(r.ash));
+    assert(/^[56]$/.test(r.again[0]) && r.again[1], '再披一次应从头计时、不换位置：' + JSON.stringify(r.again));
+    assert(r.off && r.ashOff, '到点没收：' + JSON.stringify(r));
+    assert(r.ward[0] === '5' && +r.ward[1] >= 15 && r.ward[2] && r.ward[3], '护火的层数 / 说明不对：' + JSON.stringify(r.ward));
+    assert(r.dead === 0, '倒下后状态栏应清空：' + r.dead);
+    return '烬甲 ' + [r.a[0], r.b[0], r.c[0]].join(' → ') + ' 秒';
+  });
+  await step('状态栏（buff-bar）：光环在技能栏上就常驻、拿下就收，保留放不下的不出；祈坛增益换一种就换一格；踩减速 / 灼烧地面出在减益那一边（红框），走开就收；鼠标停在格子上出说明，照样能出手', async () => {
+    await ev(ST_AT);
+    const r = await ev(() => {
+      T.lane();
+      const P = G.player, S = G.save, W = G.world, out = {};
+      const bar0 = S.bar.slice(), sk0 = JSON.stringify(S.skills), so0 = JSON.stringify(S.sockets), lv0 = S.level;
+      P.encBuff = null;
+      for (const id of ['nova', 'blackflame']) { S.skills[id] = Math.max(20, S.skills[id] || 0); S.sockets[id] = [null, null, null]; }
+      S.bar = [bar0.find((b) => b && G.SKILLS[b].kind !== 'aura') || 'ember', null, null, null];
+      G.computeStats();
+      out.a0 = !STV()['aura-nova'];
+      S.bar[2] = 'nova';
+      S.bar[3] = 'blackflame';
+      G.computeStats();
+      const v = STV();
+      out.a1 = [v['aura-nova'] && v['aura-nova'].t, v['aura-nova'] && v['aura-nova'].r, !!v['aura-blackflame'], G.auraOn('nova')];
+      const fits = G.auraFits;
+      G.auraFits = (id) => id !== 'blackflame' && fits(id);
+      out.a2 = [!!STV()['aura-nova'], !!STV()['aura-blackflame']];
+      G.auraFits = fits;
+      S.bar[2] = null;
+      G.computeStats();
+      out.a3 = [!!STV()['aura-nova'], !!STV()['aura-blackflame']];
+      G.encBuff('gale', 12);
+      const g = STV()['shrine-gale'];
+      out.g = [g && g.t, G.status.tipHtml('shrine-gale').includes('+25%'), !!document.getElementById('enc-buff')];
+      G.encBuff('ward', 12);
+      out.w = [!!STV()['shrine-gale'], !!STV()['shrine-ward']];
+      P.encBuff = null;
+      // 地面：真的走 terrainTick，只把「脚下是什么」换掉
+      const map = G.state.zone.map, hz0 = map.hazAny, hf = W.hazardAt, H = W.HAZ;
+      let under = H.slow;
+      map.hazAny = H.slow | H.burn;
+      W.hazardAt = () => under;
+      P.god = true;
+      const go = (u) => { under = u; G.tick(1 / 60); return STV(); };
+      const b1 = go(H.slow), b2 = go(H.slow | H.burn), b3 = go(0);
+      out.slow = [b1.slow && b1.slow.r, b1.slow && b1.slow.t, !!b1.burn, b2.burn && b2.burn.r, !!b2.slow, !!b3.slow, !!b3.burn];
+      W.hazardAt = hf;
+      map.hazAny = hz0;
+      S.bar[2] = 'nova';
+      G.computeStats();
+      STV();
+      window.__stBack = () => {
+        S.bar = bar0;
+        S.skills = JSON.parse(sk0);
+        S.sockets = JSON.parse(so0);
+        S.level = lv0;
+        G.input.mouse.b[2] = false;
+        G.player.cast = null;
+        G.computeStats();
+        STV();
+      };
+      return out;
+    });
+    let m, title0 = false;
+    try {
+      // 前面的职业步骤把标题画面留在那儿（分片的 tail 块）：鼠标这几下要在游戏里做，做完摆回去
+      title0 = await ev(() => {
+        const on = G.ui.titleOn();
+        if (on) G.ui.hideTitle();
+        G.ui.close();
+        return on;
+      });
+      await frames(2);
+      // 位置等标题画面走了再量（它盖着时 HUD 不显示，量出来是 0,0）
+      const at = await ev(() => {
+        STV();
+        const b = document.querySelector('#status-row [data-st="aura-nova"]').getBoundingClientRect();
+        // 格子后面正好压着一件掉落的名牌：说明不该被它换掉
+        const la = G.world.lootLabelAt, l = { kind: 'cur', data: 'augment', x: G.player.x, z: G.player.z };
+        window.__stLoot = [0, () => (G.world.lootLabelAt = la)];
+        G.world.lootLabelAt = () => (window.__stLoot[0]++, l);
+        return [b.left + b.width / 2, b.top + b.height / 2];
+      });
+      await page.mouse.move(at[0], at[1]);
+      await frames(4);
+      await page.mouse.down({ button: 'right' });
+      m = await ev(() => ({ tip: document.getElementById('tip').classList.contains('on') ? document.getElementById('tip').textContent : '', held: G.input.mouse.b[2], ret: document.getElementById('reticle').className, open: G.ui.isOpen(), loot: window.__stLoot[0] }));
+      await page.mouse.up({ button: 'right' });
+      await ev(() => window.__stLoot[1]());
+      await page.mouse.move(400, 300);
+      await frames(3);
+      m.gone = await ev(() => !document.getElementById('tip').classList.contains('on'));
+    } finally {
+      await ev((t) => {
+        if (window.__stLoot) window.__stLoot[1]();
+        window.__stBack();
+        if (t) G.ui.showTitle(true);
+      }, title0);
+    }
+    assert(r.a0 && r.a1[0] === '常驻' && r.a1[1] === 'st-l' && r.a1[2] && r.a1[3], '光环应在技能栏上就出一格「常驻」：' + JSON.stringify(r));
+    assert(r.a2[0] && !r.a2[1], '保留放不下的光环不该出：' + JSON.stringify(r.a2));
+    assert(!r.a3[0] && r.a3[1], '拿下的光环没收：' + JSON.stringify(r.a3));
+    assert(r.g[0] === '12' && r.g[1] && !r.g[2], '祈坛增益的格子 / 说明不对（老的小签应没有了）：' + JSON.stringify(r.g));
+    assert(!r.w[0] && r.w[1], '祈坛增益换一种应换一格：' + JSON.stringify(r.w));
+    assert(JSON.stringify(r.slow) === JSON.stringify(['st-r', '−35%', false, 'st-r', true, false, false]), '减速 / 灼烧应在减益那一边、走开就收：' + JSON.stringify(r.slow));
+    assert(m.tip.includes('霜环') && m.tip.includes('常驻') && m.gone, '鼠标停在格子上应出说明、移开收起：' + JSON.stringify(m));
+    assert(m.loot > 0, '格子后面的掉落没被问到，这一条白测了：' + JSON.stringify(m));
+    assert(m.held && m.ret !== 'off', '鼠标在格子上照样能出手、准星还在：' + JSON.stringify(m));
+    return '减益 ' + r.slow[1] + (title0 ? '，先离开标题画面' : '');
+  });
   await step('D2b-2·燎地（scorch-wave 熔岩浪）：砸地放出一道熔岩浪，人不动；浪 0.5 秒推到 11 米、宽 2 米多，每个敌人只挨一次浪，浪外的挨不到、超出长度的挨不到；挨了浪的敌人各炸一次（半径 2 米），同一个敌人一次施放最多被炸 2 次；燎原三道扇形浪共用「只挨一次」、身后留 3 秒火沟（叠着只烧一份）；熔涌推到准星那一处喷发（半径 3.5 米）', lvlFree(async () => {
     const r = await withCls('guard', () =>
       ev(() => {
@@ -39823,6 +40003,33 @@ async function touchSteps() {
     await frames(3);
     assert(!bad.length, bad.length + ' 处不合格：' + bad.slice(0, 6).join(' ｜ '));
     return n + ' 个画面，' + seen.join('，');
+  });
+  await step('触屏：状态栏（buff-bar）在区域名下面，一行最多 5 格、多的收进「+N」（先收光环，减益一定留着）；点一下列出全部，点别处收起，不占桌面那一行', async () => {
+    await touchPage({ width: 844, height: 390, mobile: { scale: 3 } });
+    await ev(msgFill, { feed: 0, toast: false, coach: false, boss: false, enc: false, combo: false, quest: false, pill: false, seal: false });
+    await frames(3);
+    const at = await ev(() => {
+      const row = document.getElementById('status-row'), zb = document.getElementById('zone-box');
+      const t = [...row.querySelectorAll('.st')].map((e) => e.dataset.st || e.textContent);
+      const b = row.querySelector('.st.more').getBoundingClientRect(), d = row.querySelector('.st-r .st').getBoundingClientRect();
+      return { in: zb.contains(row), t, w: Math.round(d.right - b.left), sz: Math.round(b.width), at: [b.left + b.width / 2, b.top + b.height / 2], tip: getComputedStyle(document.getElementById('tip')).display };
+    });
+    await page.touchscreen.tap(at.at[0], at.at[1]);
+    await frames(3);
+    const on = await ev(() => {
+      const t = document.getElementById('tip'), b = t.getBoundingClientRect();
+      return { d: getComputedStyle(t).display, n: t.querySelectorAll('.stc-r').length, in: b.left >= 0 && b.top >= 0 && b.right <= innerWidth + 0.5 && b.bottom <= innerHeight + 0.5, box: [b.left, b.top, b.right, b.bottom].map(Math.round).join() };
+    });
+    await page.touchscreen.tap(520, 200);
+    await frames(3);
+    const off = await ev(() => getComputedStyle(document.getElementById('tip')).display);
+    await ev(msgClear, true);
+    await frames(2);
+    const gone = await ev(() => document.querySelectorAll('#status-row .st').length);
+    assert(at.in && at.tip === 'none' && at.t.length === 5 && at.t[0] === '+9' && at.t.slice(-2).join() === 'test-11,test-12' && at.w <= 180, '触屏的状态栏不对：' + JSON.stringify(at));
+    assert(on.d !== 'none' && on.n === 13 && on.in, '点一下应列出全部 13 个、在画面里：' + JSON.stringify(on));
+    assert(off === 'none' && gone === 0, '点别处应收起、状态没了应清空：' + off + ' / ' + gone);
+    return at.t.join(' ') + '，卡片 ' + on.box;
   });
   await step('触屏：祈坛走近自动激活（shrine-auto）——半径外感应时互动键 F 不出现，走进 2.2 m 激活一次，用过之后 F 也不出现', async () => {
     await touchPage();
