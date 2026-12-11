@@ -97,6 +97,7 @@
     gun: { spin: 0, ramp: 0, ammo: 6, reloadT: 0, cdT: 0, hitT: 99, cycle: 0, emberT: 0, keepT: 0, firing: false },
     rbuff: null, // 弓的专注技增益 { id, t, dur }
     rstate: null, // 乱射这类脱离施放系统、不会被打断的持续效果 { id, t, dur, nextT, i, ctx }
+    overload: null, // 枪械超载（炉匠角色技）：{ t 剩余秒数, dur }，null = 没开（见「枪械超载」一节）
     relic: {}, // 身上渊契的机制：{ 渊契 id: true, any: 至少一件 }（computeStats 里由 G.relicSync 汇总，见「渊契」一节）
   });
 
@@ -2472,6 +2473,7 @@
         if (b.ailment) ctx.ailment = (100 + ctx.ailment) * b.ailment - 100;
       }
     }
+    if (P.overload && fam === 'gun') overloadCtx(ctx); // 枪械超载：普攻和武器技都变强
     if (isMinion) {
       // 召唤物：生命随宝石等级成长（比伤害快一些，跟得上怪物的伤害成长）；攻速吃「召唤物速度」和迅捷，移动只吃前者
       const spdK = Math.max(0.2, 1 + ((S.minionSpeed || 0) + mSpeed) / 100);
@@ -4665,9 +4667,16 @@
       else if (inf.splash !== 2 && !inf.noImpact) { // noImpact：技能自己画命中（燎地的浪 / 爆炸），不再叠一道命中弯月
         // skill-b3a：召唤物（英灵、骸仆……）的重击命中也换成细斩线：一群召唤物一起砍时满屏的近白弯月（只换画法）
         const hv = (inf.minion || ctx.minion) && feel >= 1 && W.impactStyleNow && !W.impactStyleNow();
-        if (hv) W.impactStyle('heavy');
-        W.impact(e.x - sn * e.r * 0.7, h * 0.5, e.z - cs * e.r * 0.7, ang, top, feel, hit.crit); // 溅击：一次溅射只给前 3 个敌人冒火花
-        if (hv) W.impactStyle(null);
+        const hg = !hv && ctx.ov && W.impactStyleNow && !W.impactStyleNow(); // 枪械超载：子弹又密又发发暴击，命中的大弯月叠成一团会盖住怪，换成冷色的细斩线
+        // 超载的机炮一秒几十下（子弹 + 跳电）：同一只怪的碎屑 0.1 秒最多一次，不然围上来时全是碎片（只省画面，伤害、闪白、数字照旧）
+        const skip = hg && sk.rtype === 'gatling' && e.ent && state.time - e.ent.ovChip < 0.1;
+        if (!skip) {
+          if (hg && e.ent) e.ent.ovChip = state.time;
+          if (hv) W.impactStyle('heavy');
+          else if (hg) W.impactStyle('over');
+          W.impact(e.x - sn * e.r * 0.7, h * 0.5, e.z - cs * e.r * 0.7, ang, top, feel, hit.crit); // 溅击：一次溅射只给前 3 个敌人冒火花
+          if (hv || hg) W.impactStyle(null);
+        }
       }
       if (ctx.flame > 0 && W.flameHit) W.flameHit(e.x, h * 0.55, e.z, e.r, ang); // 黑焰：命中点甩出几片品红的小火舌
     }
@@ -5163,7 +5172,7 @@
     // 画面上从武器的出手点（枪口 / 弓把 / 杖头 / 投掷的手）出来再并到弹道上，只影响画面
     const ex = p.x - P.x, ez = p.z - P.z, along = ex * p.dx + ez * p.dz;
     const emit = p.owner === 'p' && !p.forked && !p.minion && !p.aura && along >= 0 && along <= 1 && Math.abs(ex * p.dz - ez * p.dx) < 1e-6;
-    const look = { kind: p.vk, dx: p.dx, dz: p.dz, tint: p.tint, emit, src: (p.minion && p.minion.ent) || null, rtype: p.rtype };
+    const look = { kind: p.vk, dx: p.dx, dz: p.dz, tint: p.tint, emit, src: (p.minion && p.minion.ent) || null, rtype: p.rtype, ov: p.ov, hand: p.hand };
     p.mesh =
       p.wisp && W0.makeWisp ? W0.makeWisp(p.color, look)
       : (p.seeker || p.wisp) && W0.makeSeeker ? W0.makeSeeker(p.color, look)
@@ -5654,6 +5663,7 @@
       if (P.cds[id] > 0) continue;
       // 雷塔（storm-tower）：按住不放不连着放（会一直顶掉刚立起来、还没劈过的塔）。自己的塔还在时只认轻点，塔没了按住照样会再放
       if (G.SKILLS[id].deploy && G.SKILLS[id].mech !== 'pylon' && !(G.input.tap[slot] > 0) && G.towerUp && G.towerUp(id)) continue;
+      if (isWs && P.rstate && P.rstate.ov) continue; // 双枪齐射（0.3 秒）打完之前不接下一次乱射（接得上的话会把没打完的子弹吞掉）
       if (isWs && G.SKILLS[id].rgauge && !G.gaugeReady()) {
         // 远程武器的 R：量表没满放不出来，轻点只提示一句
         if (G.input.tap[slot] > 0) {
@@ -6221,6 +6231,7 @@
   const speedK = (ctx) => Math.max(1, ctx.speed / ((ctx.weapon && ctx.weapon.aps) || 1));
   // 热度：开火时上涨（最近没打中东西时只涨 miss 倍），吃 heatGain
   function gainHeat(v) {
+    if (P.overload) return; // 超载：一直是满的
     const H = G.RANGED.heat;
     const k = (P.gun.hitT <= H.hitKeep ? 1 : H.miss) * Math.max(0, 1 + (P.S.heatGain || 0) / 100);
     P.gauge.heatIdle = 0;
@@ -6310,7 +6321,7 @@
       speed, r: o.r || sk.projR || 0.22, life: (o.range || sk.range || 20) / speed, color: o.color !== undefined ? o.color : hexOf(sk.color),
       ctx, pierce: o.pierce !== undefined ? o.pierce : ctx.pierce, chain: o.chain !== undefined ? o.chain : ctx.chain, explode: 0, hit: new Set(), cast: o.cast,
       vk: o.vk || VK[sk.rtype || sk.wtype], tint: o.tint, rtype: sk.rtype || sk.wtype, home: o.home || null, turn: o.turn || 0, reseek: o.reseek || 0,
-      mult: o.mult || 1, multFn: o.multFn || null, after: o.after || null, ranged: true,
+      mult: o.mult || 1, multFn: o.multFn || null, after: o.after || null, ranged: true, ov: !!ctx.ov, hand: ctx.ov ? (o.hand !== undefined ? o.hand : P.gun.hand | 0) : 0,
     });
   }
   function fireGatling(ctx, c) {
@@ -6322,13 +6333,35 @@
     const tint = infuseHex(ctx);
     for (let i = 0; i < n; i++) {
       const ang = c.aim + (n > 1 ? -fan / 2 + (fan * i) / (n - 1) : 0) + G.rand(-spr, spr);
-      shootProj(ctx, ang, { cast, vk: 'bullet', tint });
+      shootProj(ctx, ang, { cast, vk: 'bullet', tint, after: ctx.ov ? overloadZap : null });
     }
     G.sfx('shot', { type: 'gatling' });
   }
 
+  // 枪械超载的机炮子弹：命中后闪电跳向附近最近的 n 个敌人（算附加的一下，不触发命中类效果的叠加，和乱射的弹片一样）
+  function overloadZap(p, e) {
+    const A = G.ULT.forge.gun.gatling.arc, x = e.x, z = e.z;
+    const near = enemiesIn(x, z, A.r);
+    let n = 0;
+    while (n < A.n) {
+      let b = null, bd = 1e9;
+      for (const o of near) {
+        if (o === e || o.dead || o._zap === p) continue;
+        const d = dist(o.x, o.z, x, z);
+        if (d < bd) { bd = d; b = o; }
+      }
+      if (!b) break;
+      b._zap = p;
+      fxOpt('overloadZap', x, z, b.x, b.z, n);
+      G.hitEnemy(b, p.ctx, A.mult, { ang: Math.atan2(b.x - x, b.z - z), w: 0, kb: 0, poise: 1, quiet: true, faint: true, extra: true });
+      n++;
+    }
+    for (const o of near) o._zap = null;
+  }
+
   function fireRevolver(ctx, c) {
     const g = P.gun;
+    g.hand = ctx.ov ? 1 - (g.hand | 0) : 0; // 双持：左右手轮流开火（只有画面读它）
     const core = g.ammo <= 1 && P.uMech === 'core'; // 熔芯：一轮的最后一发是熔芯弹
     const use = core ? Object.assign({}, ctx, { crit: 100 }) : ctx;
     const n = Math.max(1, ctx.proj);
@@ -6337,12 +6370,14 @@
     const tint = core ? G.TYPE_HEX.fire : infuseHex(ctx);
     for (let i = 0; i < n; i++) {
       const ang = c.aim + (n > 1 ? -fan / 2 + (fan * i) / (n - 1) : 0);
-      shootProj(use, ang, { cast, vk: 'slug', tint, after: core ? coreBlast : null });
+      shootProj(use, ang, { cast, vk: 'slug', tint, after: core ? coreBlast : null, pierce: (ctx.pierce || 0) + (ctx.ov ? G.ULT.forge.gun.revolver.pierce : 0) });
     }
     G.sfx('shot', { type: 'revolver' });
     g.ammo--;
     if (g.ammo <= 0) startReload(ctx);
   }
+  // 左轮一轮几发：超载双持时是两把枪的
+  const revClip = () => (P.overload ? G.ULT.forge.gun.revolver.clip : G.SKILLS.basic_revolver.clip);
   function startReload(ctx) {
     const sk = G.SKILLS.basic_revolver;
     P.gun.ammo = 0;
@@ -6377,7 +6412,7 @@
   function fireFlamer(ctx, c) {
     const W = G.world;
     const sk = ctx.sk;
-    const R = rayLen(P.x, P.z, c.aim, sk.range * Math.sqrt(ctx.area), -0.3);
+    const R = rayLen(P.x, P.z, c.aim, (ctx.ovRange || sk.range) * Math.sqrt(ctx.area), -0.3);
     const half = (sk.arc / 2) * DEG;
     const hits = [];
     for (const e of enemiesIn(P.x, P.z, R)) {
@@ -6407,7 +6442,7 @@
       const d = Math.max(1, R * 0.85);
       const x = P.x + Math.sin(c.aim) * d;
       const z = P.z + Math.cos(c.aim) * d;
-      addField({ kind: 'ember', x, z, r: E.r * Math.sqrt(ctx.area), dur: E.dur, tick: E.tick, mult: E.mult, ctx, key: 'emberAt', hex: 0xff7a2c });
+      addField({ kind: 'ember', x, z, r: E.r * Math.sqrt(ctx.area), dur: E.dur, tick: E.tick, mult: E.mult, ctx, key: 'emberAt', hex: ctx.ov ? OV_BLUE : 0xff7a2c, blue: !!ctx.ov });
     }
   }
 
@@ -6417,7 +6452,7 @@
     f.tt = Math.min(0.15, f.tick);
     if (fields.length >= MAX_FIELDS) fields.shift();
     fields.push(f);
-    if (!fxOpt('emberGround', f.x, f.z, f.r, f.dur, f.kind === 'burn', !!f.noDecal)) G.world.decal(1, f.x, f.z, f.r * 0.9, G.vr() * TAU, f.hex || 0xff7a2c, f.dur);
+    if (!fxOpt('emberGround', f.x, f.z, f.r, f.dur, f.kind === 'burn', !!f.noDecal, !!f.blue)) G.world.decal(1, f.x, f.z, f.r * 0.9, G.vr() * TAU, f.hex || 0xff7a2c, f.dur);
     return f;
   }
   function updateFields(dt) {
@@ -7096,6 +7131,7 @@
     const g = P.gun;
     const gg = P.gauge;
     const RG = G.RANGED;
+    if (P.overload) overloadTick(dt); // 枪械超载：热度、转速按满的算
     g.hitT += dt;
     if (g.cdT > 0) g.cdT = Math.max(0, g.cdT - dt);
     const c = P.cast && P.cast.ranged ? P.cast : null;
@@ -7117,9 +7153,9 @@
       g.reloadT -= dt;
       if (g.reloadT <= 0) {
         g.reloadT = 0;
-        g.ammo = G.SKILLS.basic_revolver.clip;
+        g.ammo = revClip();
       }
-    } else if (g.ammo < G.SKILLS.basic_revolver.clip && !c && g.cdT <= 0 && gg.heatIdle > 1.5 && G.rangedWeapon() && G.rangedWeapon().type === 'revolver') {
+    } else if (g.ammo < revClip() && !c && g.cdT <= 0 && gg.heatIdle > 1.5 && G.rangedWeapon() && G.rangedWeapon().type === 'revolver') {
       startReload(null);
     }
     // 量表：满了就一直亮着等你放；没满时停火 / 没命中一阵子后慢慢回落
@@ -9639,6 +9675,7 @@
           if (rw) P.gauge[rw.gauge.kind] = 0;
           state.stats.rUses = (state.stats.rUses || 0) + 1;
         }
+        if (ctx.ov) overloadEnd('r'); // 超载中的武器技：这一招吃满强化，超载到此为止
         WS_FX[sk.kind](ctx, c, 0);
         c.phase = 1;
       }
@@ -11717,7 +11754,7 @@
       return;
     }
     for (let i = turrets.length - 1; i >= 0; i--) {
-      const tu = turrets[i], ctx = tu.ctx, sk = ctx.sk, T = sk.turret;
+      const tu = turrets[i], ctx = tu.ctx, sk = ctx.sk, T = tu.T;
       tu.t -= dt;
       if (tu.t <= 0) {
         turretOff(tu);
@@ -11758,6 +11795,7 @@
       info.kb = sk.kb;
       info.poise = sk.poise;
       for (const e of hits) G.hitEnemy(e, ctx, tu.k, info);
+      if (tu.arc && hits.length) turretArc(tu, hits);
       if (hits.length) {
         state.stats.turretHits = (state.stats.turretHits || 0) + hits.length;
         tu.sfxT = (tu.sfxT || 0) - T.tick;
@@ -11769,16 +11807,32 @@
       state.stats.turretTicks = (state.stats.turretTicks || 0) + 1;
     }
   }
+  // 巨型炮台的电弧：每一跳从射线打中的第一个敌人跳到 arc.r 米内最近的 arc.n 个别的敌人（射线已经扫到的不重复打）
+  function turretArc(tu, hits) {
+    const A = tu.arc, from = tu.tgt && hits.indexOf(tu.tgt) >= 0 ? tu.tgt : hits[0];
+    const near = enemiesIn(from.x, from.z, A.r).filter((e) => hits.indexOf(e) < 0);
+    near.sort((a, b) => dist(a.x, a.z, from.x, from.z) - dist(b.x, b.z, from.x, from.z));
+    for (let i = 0; i < near.length && i < A.n; i++) {
+      const e = near[i];
+      if (!losClear(from.x, from.z, e.x, e.z)) continue;
+      fxOpt('turretArc', from.x, from.z, e.x, e.z);
+      TURRET_INFO.ang = Math.atan2(e.x - from.x, e.z - from.z);
+      G.hitEnemy(e, tu.ctx, tu.k * A.mult, TURRET_INFO);
+    }
+  }
   WS_FX.rgatling = function (ctx, c) {
-    const sk = ctx.sk, T = sk.turret;
-    clearTurrets(); // 还在的旧炮台收起，换成这一对
+    const sk = ctx.sk, big = ctx.ov ? G.ULT.forge.r.gatling : null;
+    const T = big ? Object.assign({}, sk.turret, big.turret) : sk.turret;
+    // 还在的旧炮台收起，换成这一对；巨型炮台还立着时平常的这一对不顶掉它（超载强化退回一半热度，它还没收就可能又攒满了）
+    for (let i = turrets.length - 1; i >= 0; i--) if (big || !turrets[i].arc) turretOff(turrets[i]);
     // 每一跳 = 两座炮台活满全程合起来打一个敌人时，整招（ctx 一击）的 1 / (n × dur / tick)
     const ticks = T.n * Math.round(T.dur / T.tick);
     for (let i = 0; i < T.n; i++) {
-      const sd = i % 2 ? -1 : 1;
+      // 巨型炮台只有一座：落在身体两侧里离镜头远的那一边（z 小的一边），不挡住自己
+      const sd = big ? (Math.sin(P.face) > 0 ? 1 : -1) : i % 2 ? -1 : 1;
       const p = turretSpot(T, sd);
-      const tu = { x: p.x, z: p.z, ang: c.aim, t: T.dur, tt: T.tick * (0.5 + 0.25 * i), ctx, k: 1 / ticks, tgt: null, rt: 0, len: 0, fx: null };
-      tu.fx = G.world.turret ? G.world.turret(tu.x, tu.z, tu.ang, T.dur, { y: T.y, side: sd, half: T.width / 2 }) : null; // 只是画面句柄：模拟不读它
+      const tu = { x: p.x, z: p.z, ang: c.aim, t: T.dur, tt: T.tick * (0.5 + 0.25 * i), ctx, T, arc: big ? big.arc : null, k: 1 / ticks, tgt: null, rt: 0, len: 0, fx: null };
+      tu.fx = G.world.turret ? G.world.turret(tu.x, tu.z, tu.ang, T.dur, { y: T.y, side: sd, half: T.width / 2, big: !!big }) : null; // 只是画面句柄：模拟不读它
       turrets.push(tu);
     }
     G.sfx('cast', { id: ctx.id });
@@ -11791,11 +11845,11 @@
   WS_FX.rflamer = function (ctx) {
     const W = G.world;
     const sk = ctx.sk;
-    const k = Math.sqrt(ctx.area);
-    const R = sk.radius * k;
-    const hex = hexOf(sk.color);
+    const k = Math.sqrt(ctx.area), ov = ctx.ov ? G.ULT.forge.r.flamer : null;
+    const R = (ov ? ov.radius : sk.radius) * k;
+    const hex = ov ? OV_BLUE : hexOf(sk.color);
     const hits = enemiesIn(P.x, P.z, R).filter((e) => losClear(P.x, P.z, e.x, e.z));
-    if (!fxOpt('fireNova', P.x, P.z, R)) {
+    if (!fxOpt('fireNova', P.x, P.z, R, !!ov)) {
       W.ring(P.x, P.z, R, hex, 0.5);
       W.ring(P.x, P.z, R * 0.6, 0xffd28a, 0.3);
       W.burst(P.x, 0.6, P.z, hex, 60, R * 1.6, 0.7);
@@ -11807,13 +11861,14 @@
     // 每一跳按火浪那一击的倍数：按普攻折算时 = burn.sec / basicSec（ctx 的一击是喷射 basicSec 秒）；
     // 否则 burn.mult 是武器伤害的倍数，ctx 里已经乘了火浪的 wm，这里折回去
     const tickK = B.sec !== undefined && sk.basicSec ? B.sec / sk.basicSec : B.mult / (sk.wm || 1);
-    addField({ kind: 'burn', x: P.x, z: P.z, r: B.r * k, dur: B.dur, tick: B.tick, mult: tickK, ctx, key: 'burnAt', hex });
+    addField({ kind: 'burn', x: P.x, z: P.z, r: (ov ? ov.burn : B.r) * k, dur: B.dur, tick: B.tick, mult: tickK, ctx, key: 'burnAt', hex, blue: !!ov });
   };
 
   // 乱射：脱离施放系统的持续效果（P.rstate）——翻滚、走动、放别的技能都不打断它
   WS_FX.rrevolver = function (ctx) {
-    const sk = ctx.sk;
-    P.rstate = { id: ctx.id, t: sk.dur, dur: sk.dur, nextT: 0, i: 0, ctx };
+    const sk = ctx.sk, V = ctx.ov ? G.ULT.forge.r.revolver : null;
+    const dur = V ? V.n * V.gap : sk.dur; // 双枪齐射：两把枪的子弹一口气打光
+    P.rstate = { id: ctx.id, t: dur, dur, nextT: 0, i: 0, ctx, n: V ? V.n : Infinity, gap: V ? V.gap : sk.gap, ov: !!V };
     if (P.cast && P.cast.ranged) endRanged();
     G.world.text(P.x, P.z, sk.name, sk.color, 18);
     G.sfx('cast', { id: ctx.id });
@@ -11823,8 +11878,8 @@
     const sk = G.SKILLS[rs.id];
     rs.t -= dt;
     rs.nextT -= dt;
-    for (let n = 0; n < 4 && rs.nextT <= 0 && rs.t > -1e-6; n++) {
-      rs.nextT += sk.gap;
+    for (let n = 0; n < 4 && rs.nextT <= 0 && rs.i < rs.n && (rs.t > -1e-6 || rs.ov); n++) {
+      rs.nextT += rs.gap;
       // 身边看得见的敌人按距离排，在最近的 spread 个之间轮流点射；一个都没有就朝四周乱射
       const tg = [];
       for (const e of state.enemies) {
@@ -11839,23 +11894,26 @@
         ang = Math.atan2(e.x - P.x, e.z - P.z) + G.rand(-0.07, 0.07);
       } else ang = Math.random() * TAU;
       rs.i++;
-      shootProj(rs.ctx, ang, { vk: 'slug', range: sk.range + 4, pierce: (rs.ctx.pierce || 0) + (sk.pierce || 0), after: sk.splash ? wildSplash : null });
+      shootProj(rs.ctx, ang, { vk: 'slug', range: sk.range + 4, pierce: (rs.ctx.pierce || 0) + (sk.pierce || 0), after: sk.splash ? wildSplash : null, hand: rs.i % 2 });
       if (rs.i % 2) G.sfx('shot', { type: 'revolver' });
       state.stats.wildShots = (state.stats.wildShots || 0) + 1;
     }
-    if (rs.t <= 0) P.rstate = null;
+    if (rs.ov ? rs.i >= rs.n : rs.t <= 0) {
+      P.rstate = null;
+      if (rs.ov) startReload(null); // 两把枪都打空了：马上装填
+    }
   }
 
   // 乱射的弹片：命中处半径 splash.r 内的其他敌人挨 splash.mult 倍（不伤被打中的那个）
   function wildSplash(p, e) {
     const S = p.ctx.sk.splash;
     if (!S) return;
-    const R = S.r * Math.sqrt(p.ctx.area || 1);
+    const R = S.r * Math.sqrt(p.ctx.area || 1), mult = p.ctx.ov ? G.ULT.forge.r.revolver.splash : S.mult;
     const x = e.x, z = e.z;
     let n = 0;
     for (const o of enemiesIn(x, z, R)) {
       if (o === e) continue;
-      G.hitEnemy(o, p.ctx, S.mult, { ang: Math.atan2(o.x - x, o.z - z), w: 0, kb: 0.15, poise: 2, quiet: true, faint: true, extra: true });
+      G.hitEnemy(o, p.ctx, mult, { ang: Math.atan2(o.x - x, o.z - z), w: 0, kb: 0.15, poise: 2, quiet: true, faint: true, extra: true });
       n++;
     }
     if (n && G.vr() < 0.5) G.world.burst(x, 1.0, z, 0xffcf7a, 6, 4, 0.2);
@@ -12397,13 +12455,15 @@
   G.ultMax = () => G.ULT.max;
   G.ultVal = () => (CP.ult ? G.save.ult || 0 : 0);
   // 量表的状态（界面层读）：on 解锁了；v 当前值；ready 满了能放；lock 放完的冷静期还剩几秒；act 正在放
-  const ultSt = { on: false, v: 0, ready: false, lock: 0, act: false, ash: 0, ashOn: false };
+  const ultSt = { on: false, v: 0, ready: false, lock: 0, act: false, ash: 0, ashOn: false, over: 0, overT: 0 };
   G.ultState = function () {
     ultSt.on = !!CP.ult;
     ultSt.v = G.ultVal();
     ultSt.ready = ultSt.on && ultSt.v >= G.ULT.max;
     ultSt.lock = UG.lock;
-    ultSt.act = !!P.ult;
+    ultSt.act = !!P.ult || !!P.overload;
+    ultSt.over = P.overload ? P.overload.t / P.overload.dur : 0; // 超载还剩几成（技能栏的圆钮拿它画倒计时）
+    ultSt.overT = P.overload ? P.overload.t : 0;
     ultSt.ashOn = !!CP.has.ash;
     ultSt.ash = ASH.n;
     return ultSt;
@@ -12468,6 +12528,7 @@
   function ultTotal() {
     const bid = G.weaponBasic();
     if (!bid) return 0;
+    if (CP.ult.over) return overloadTotal(bid);
     return G.skillDps(G.skillCtx(bid)) * CP.ult.sec * (CP.ult.hops ? huntCritK(relicAtkCtx(1, 1, 0, 0)) : 1);
   }
   // 千影猎杀刀刀暴击：每刀按平常暴击率折算的份额，实际打出 暴击倍率 ÷ 平均暴击系数 倍
@@ -12491,7 +12552,7 @@
     return best;
   }
   function canUlt() {
-    if (!CP.ult || P.dead || P.exec || P.ult || P.roll.t > 0) return false;
+    if (!CP.ult || P.dead || P.exec || P.ult || P.overload || P.roll.t > 0) return false;
     if (G.ultVal() < G.ULT.max) return false;
     return !P.cast || (P.cast.fired && P.cast.t >= P.cast.cancelT);
   }
@@ -12632,15 +12693,28 @@
       flickerNoTarget();
       return false;
     }
+    if (U.over && !overloadType()) {
+      // 枪械超载：手里不是枪，不放（烬魄不扣）
+      inp.tapUlt = 0;
+      if (hintDue('noGun', 1.2)) W.text(P.x, P.z, G.T('要拿着枪'), '#c9c2b4', 14);
+      return false;
+    }
     save.ult = 0;
     UG.lock = G.ULT.lock;
     UG.casts++;
     if (PST.on) PST.cast('ult');
     state.stats.ults = (state.stats.ults || 0) + 1;
+    if (P.cast && P.cast.ranged) endRanged();
     P.cast = null;
     comboReset();
     inp.tap[0] = inp.tap[1] = inp.tap[2] = inp.tap[3] = inp.tap[4] = 0;
     inp.tapDodge = inp.tapExec = inp.tapUlt = 0;
+    if (U.over) {
+      overloadStart(U);
+      G.sfx('ultcast');
+      if (G.cutin) G.cutin.start(CP.cls, { ang: P.face }); // 演出：只管画面，模拟到下一帧起冻住
+      return true;
+    }
     // 朝准星；准星离得太近（贴着自己）就朝面向
     if (U.hops) {
       huntStart(U);
@@ -12787,8 +12861,91 @@
       if (f.n >= U.burnN) ultFields.splice(i, 1);
     }
   }
+  // ---------- 角色技：枪械超载（炉匠，gunner-ult）----------
+  // 一段 dur 秒的强化状态（P.overload），不占动作：照常走动、翻滚、放宝石技能。数值全在 G.ULT.forge：
+  //   skillCtx 末尾的 overloadCtx 改普攻和武器技的上下文（ctx.ov），出手的地方按 ctx.ov 换样子（蓝火、双持、巨型炮台）；
+  //   热度、机炮转速每帧按满的算；武器技出手的那一刻超载结束（updateWeaponCast），这一招的 ctx 已经带着强化。没放 R 就到点结束，热度留着
+  const OV_BLUE = 0x4aa8ff;
+  // 手里是哪种枪；不是枪时 null
+  function overloadType() {
+    const rw = G.rangedWeapon();
+    return rw && rw.family === 'gun' ? rw.type : null;
+  }
+  function overloadCtx(ctx) {
+    const sk = ctx.sk, U = G.ULT.forge;
+    const k = sk.basic ? U.gun[sk.rtype] : U.r[sk.wtype];
+    if (!k) return;
+    ctx.ov = true;
+    if (k.more) ctx.more *= k.more;
+    if (k.light) ctx.extra.light = (ctx.extra.light || 0) + k.light;
+    if (k.range) ctx.ovRange = k.range;
+    if (sk.basic && k.rate) ctx.time /= k.rate;
+    if ((sk.rtype || sk.wtype) === 'revolver') {
+      ctx.crit = 100; // 发发暴击
+      if (sk.basic) ctx.cycle = (k.clip * ctx.time + sk.reload / ctx.speed) / k.clip;
+    }
+  }
+  function overloadStart(U) {
+    const g = P.gun;
+    P.overload = { t: U.dur, dur: U.dur };
+    P.iframe = Math.max(P.iframe, 0.4); // 特写一放开不会马上挨打
+    G.addGauge('heat', G.RANGED.max);
+    g.spin = 1;
+    g.ramp = G.SKILLS.basic_gatling.ramp;
+    g.reloadT = g.cdT = 0;
+    g.ammo = revClip();
+    fxOpt('overload', true, overloadType(), U.dur);
+  }
+  // how：'r' 放了武器技 / 'time' 到点 / 'off' 倒下、换区、换下了枪
+  function overloadEnd(how) {
+    if (!P.overload) return;
+    P.overload = null;
+    UG.lock = G.ULT.lock; // 冷静期从结束那一刻算
+    const g = P.gun;
+    g.hand = 0;
+    g.ammo = Math.min(g.ammo, G.SKILLS.basic_revolver.clip);
+    if (how === 'r') {
+      state.stats.ovR = (state.stats.ovR || 0) + 1;
+      if (CP.has.ult2) P.gauge.heat = Math.max(P.gauge.heat || 0, G.ULT.forge.refill); // 超载强化：热度立刻回到一半
+    }
+    fxOpt('overload', false, how);
+  }
+  function overloadTick(dt) {
+    const O = P.overload, g = P.gun, type = overloadType();
+    if (!type || P.dead || !CP.ult) return overloadEnd('off');
+    UG.lock = G.ULT.lock; // 期间不攒烬魄
+    P.gauge.heat = G.RANGED.max;
+    P.gauge.heatIdle = 0;
+    if (type === 'gatling') {
+      g.spin = 1;
+      g.ramp = G.SKILLS.basic_gatling.ramp;
+    }
+    O.t -= dt;
+    // 武器技已经按下、还没出手（焚天炎爆要抬手）：等它出手，强化不会在半路没了
+    const c = P.cast;
+    if (O.t <= 0 && c && c.ws && !c.fired && G.SKILLS[c.id].rgauge) O.t = 1e-3;
+    if (O.t <= 0) overloadEnd('time');
+  }
+  // 说明卡上的「约 n 伤害」：对一个敌人打满 dur 秒普攻，再放一次强化过的武器技
+  function overloadTotal(bid) {
+    if (!overloadType()) return 0;
+    const O = P.overload, heat = P.gauge.heat;
+    P.overload = { t: 1, dur: 1 };
+    P.gauge.heat = G.RANGED.max;
+    try {
+      const rid = G.weaponSkill(), rc = G.skillCtx(rid), V = G.ULT.forge.r.revolver;
+      const one = G.avgHit(rc);
+      return G.skillDps(G.skillCtx(bid)) * CP.ult.dur + (rc.sk.kind === 'rrevolver' ? (one / rc.sk.useMult) * V.n : one);
+    } finally {
+      P.overload = O;
+      P.gauge.heat = heat;
+    }
+  }
+  G.overloadOn = () => !!P.overload;
+
   function cpReset() {
     if (P.ult) endUlt(true);
+    overloadEnd('off');
     huntClear();
     HM.lean = 0;
     dmarkOff();

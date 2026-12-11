@@ -67,7 +67,8 @@ function checkAi(a, bad) {
 // ai3d-skills：AI 技能件（js/assets/skill-pieces.js，art/ai/pieces.py 生成）：每件的三角形数在 art/budgets.json 的 pieces 预算内，
 // 形状批里的件不超过槽位（slot），雷桩两段合计不超过 pylonTotal；逐面数组和面数对得上、数都是有限数、色阶在 0–1；
 // 每件都能对上 art/ai/pieces.json 列的来源记录（字段齐全、没有个人信息、目录里不放 PNG / 概念图），清单里的件和来源记录的输出一一对应
-const SHAPE_PIECES = ['crystal', 'icicle', 'ichip', 'cluster', 'pylon', 'pylonBase', 'turret', 'turretHead', 'turretLens', 'turretBarrel', 'fissure', 'fissureEnd', 'slab', 'slabLava', 'lchunk', 'lchunkLava'];
+const BIG_PIECES = ['bigLegs', 'bigBase', 'bigRim', 'bigHouse', 'bigFin', 'bigTrim', 'bigCoil', 'bigBarrel', 'bigMuzzle', 'bigGlow']; // 枪械超载的巨型炮台
+const SHAPE_PIECES = ['crystal', 'icicle', 'ichip', 'cluster', 'pylon', 'pylonBase', 'turret', 'turretHead', 'turretLens', 'turretBarrel', 'fissure', 'fissureEnd', 'slab', 'slabLava', 'lchunk', 'lchunkLava', ...BIG_PIECES];
 function checkPieces(bad) {
   const B = rd('art/budgets.json').pieces || {};
   const f = path.join(root, 'js/assets/skill-pieces.js');
@@ -121,6 +122,9 @@ function checkPieces(bad) {
   if ((tri.pylon || 0) + (tri.pylonBase || 0) > (B.pylonTotal || 150)) bad('piece/pylon', '雷桩两段合计 ' + ((tri.pylon || 0) + (tri.pylonBase || 0)) + ' 个三角形，超过 ' + (B.pylonTotal || 150));
   if ((tri.turret || 0) + (tri.turretHead || 0) + (tri.turretLens || 0) + (tri.turretBarrel || 0) > (B.turretTotal || 400)) bad('piece/turret', '炮台各段合计超过 ' + (B.turretTotal || 400));
   if (D.turret && !(D.turretBarrel && Array.isArray(D.turretBarrel.muzzle) && D.turretBarrel.muzzle.length === 3)) bad('piece/turretBarrel', '缺炮口位置 muzzle（游戏端从这里起射线）');
+  const bt = BIG_PIECES.reduce((a, k) => a + (tri[k] || 0), 0);
+  if (bt > (B.bigTotal || 1200)) bad('piece/big', '巨型炮台各段合计 ' + bt + ' 个三角形，超过 ' + (B.bigTotal || 1200));
+  if (BIG_PIECES.some((k) => D[k]) && !(BIG_PIECES.every((k) => D[k]) && Array.isArray(D.bigMuzzle.muzzle) && D.bigMuzzle.muzzle.length === 3)) bad('piece/big', '巨型炮台的十段要齐，bigMuzzle 要有炮口位置 muzzle');
   return tri;
 }
 function jpegWidth(buf) {

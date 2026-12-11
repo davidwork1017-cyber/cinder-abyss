@@ -529,11 +529,13 @@
   // scorch-wave：燎地的件（都是 AI 件，art/ai/pieces.py）：fissure 一米长的熔缝岩沿（长轴 z，−0.5..0.5，中间一道凹槽；缝里的亮缝由 world.js 另画）/ fissureEnd 凹槽收尖的尽头；
   // slab 翘起的地壳板（中心在原点，薄的方向是 y）/ slabLava 被照亮的底面；lchunk 碎岩（凸包，半径约 0.5）/ lchunkLava 带裂纹的几面。岩和熔岩分成两个形状：
   // 形状批一个实例一种颜色，熔岩那块按冷却程度另上色（橙 → 暗红 → 灰），岩不动
+  // gunner-ult：big… 枪械超载的巨型炮台（AI 件 meltray-overcharge，按米做好、高 2.2 米，底盘中心在原点，炮管朝 +z；暗铁 / 铜 / 黄铜 / 蓝光各分开，一个实例一种颜色）
   // storm-tower：雷塔的件（AI 件，art/ai/pieces.py）：towerCrystal 双尖晶体（底在 y = 0、高 1，蓄力时实例颜色 / 亮芯往上提）/ towerSocket 托着它的四爪座 /
   // towerRing 浮环（环轴沿 y、中心在原点、外半径 1、环高约 0.4；符文钉减面后剩不下，游戏里另画小亮点）；退回合并几何体时画冰晶 / 碎石 / 细环
   V.SH = { tongue: 0, crescent: 1, bar: 2, chip: 3, ring: 4, blade: 5, crystal: 6, icicle: 7, ichip: 8, cluster: 9, pylon: 10, pylonBase: 11, turret: 12, turretLens: 13, turretHead: 14, turretBarrel: 15,
-    fissure: 16, fissureEnd: 17, slab: 18, slabLava: 19, lchunk: 20, lchunkLava: 21, towerCrystal: 22, towerSocket: 23, towerRing: 24 };
-  const SH_N = 25;
+    fissure: 16, fissureEnd: 17, slab: 18, slabLava: 19, lchunk: 20, lchunkLava: 21, towerCrystal: 22, towerSocket: 23, towerRing: 24,
+    bigLegs: 25, bigBase: 26, bigRim: 27, bigHouse: 28, bigFin: 29, bigTrim: 30, bigCoil: 31, bigBarrel: 32, bigMuzzle: 33, bigGlow: 34 };
+  const SH_N = 35;
   let shGeo = null, shMat = null, shTex = null, shSlot = 0;
   V.shapeSlots = false;
   V.shapeInfo = () => ({ slots: V.shapeSlots, slot: shSlot, tris: shGeo ? shGeo.getAttribute('position').count / 3 : 0 });
@@ -660,6 +662,7 @@
     ai(22, 'towerCrystal', 6);
     ai(23, 'towerSocket', 3);
     ai(24, 'towerRing', 4);
+    ['bigLegs', 'bigBase', 'bigRim', 'bigHouse', 'bigFin', 'bigTrim', 'bigCoil', 'bigBarrel', 'bigMuzzle', 'bigGlow'].forEach((k, i) => ai(25 + i, k, 3));
     return { L, old };
   }
   // 槽位布局能不能用：有顶点纹理单元、有 AI 件、网址没写 vshape=merged
@@ -688,7 +691,7 @@
   }
   function toMerged(why) {
     V.shapeSlots = false;
-    Object.assign(V.SH, { icicle: 6, ichip: 3, cluster: 6, pylon: 6, pylonBase: 3, turret: 6, turretLens: 3, turretHead: 6, turretBarrel: 6, fissure: 3, fissureEnd: 3, slab: 3, slabLava: 3, lchunk: 3, lchunkLava: 3, towerCrystal: 6, towerSocket: 3, towerRing: 4 }); // 燎地的件：退回时 world.js 改画原来的折线熔缝（看 G.vfx.shapeSlots）
+    Object.assign(V.SH, { icicle: 6, ichip: 3, cluster: 6, pylon: 6, pylonBase: 3, turret: 6, turretLens: 3, turretHead: 6, turretBarrel: 6, fissure: 3, fissureEnd: 3, slab: 3, slabLava: 3, lchunk: 3, lchunkLava: 3, towerCrystal: 6, towerSocket: 3, towerRing: 4, bigLegs: 3, bigBase: 3, bigRim: 3, bigHouse: 3, bigFin: 3, bigTrim: 3, bigCoil: 3, bigBarrel: 3, bigMuzzle: 3, bigGlow: 3 }); // 燎地的件：退回时 world.js 改画原来的折线熔缝（看 G.vfx.shapeSlots）
     if (!shLog) {
       shLog = true;
       console.warn('[vfx] 形状批退回合并几何体：' + why);

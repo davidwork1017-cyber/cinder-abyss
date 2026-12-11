@@ -110,8 +110,22 @@
   // 乱射
   G.statusAdd({
     id: 'wildfire', kind: 'buff', icon: 'sk-wildfire', color: SK.wildfire.color, sk: 'wildfire',
-    on: () => !!P.rstate && P.rstate.t > 0, t: () => P.rstate.t, dur: () => P.rstate.dur,
+    on: () => !!P.rstate && P.rstate.t > 0 && !P.rstate.ov, t: () => P.rstate.t, dur: () => P.rstate.dur, // 超载里的双枪齐射 0.3 秒就打完，不单出一格
     desc: () => G.T('自动朝身边的敌人轮流扫射，可以照常走动'),
+  });
+  // 枪械超载（炉匠的角色技）：按手里的枪说强化了什么
+  G.statusAdd({
+    id: 'overload', kind: 'buff', icon: 'st-overload', color: G.ULT.forge.color, name: G.T(G.ULT.forge.name),
+    on: () => !!P.overload, t: () => P.overload.t, dur: () => P.overload.dur,
+    desc: () => {
+      const U = G.ULT.forge, g = U.gun, w = G.rangedWeapon(), ty = w && w.type;
+      const pc = (k) => Math.round((k - 1) * 100);
+      const line = ty === 'gatling' ? G.TF('射速 +{r}%，不掉转速，子弹附加 {l}% 闪电伤害，再跳向附近 {n} 个敌人', { r: pc(g.gatling.rate), l: g.gatling.light, n: g.gatling.arc.n })
+        : ty === 'flamer' ? G.TF('蓝火：伤害 +{m}%，喷到 {r} 米', { m: pc(g.flamer.more), r: g.flamer.range })
+        : ty === 'revolver' ? G.TF('双持，发发暴击，伤害 +{m}%，每发多穿 {p} 个敌人', { m: pc(g.revolver.more), p: g.revolver.pierce })
+        : G.T('手里的枪强化');
+      return line + G.T('。热度不掉，放出武器技后超载结束');
+    },
   });
   // 召唤物狂热（魂潮 / 万魂降临）
   G.statusAdd({
