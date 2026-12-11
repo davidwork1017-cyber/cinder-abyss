@@ -338,9 +338,9 @@
         40
        ],
        "dst": [
-        44,
-        56,
-        96
+        50,
+        54,
+        68
        ],
        "r": 22,
        "y": [
@@ -708,8 +708,8 @@
   }
  },
  "outputs": {
-  "hero.glb": "924454be77f646797769dcda1bec9308ae3614ae405d89abf3d9ff35bbd6e1f8",
-  "hero_lo.glb": "5ba9960b73bc4e2fd831f31de87aed5198c93f78b7ce2cc4604605f04462c154"
+  "hero.glb": "67ca1e5d0dec7ad1a1cc2a25c60cef599507a5d0b623551c2e4e3a1447239e7d",
+  "hero_lo.glb": "db8a08f6d4c836bc486a352e0be0552d2c7d5ca6bae43156ec00780372579b7a"
  },
  "resemblance": "a generic man in his thirties: short dark-brown hair combed back, short beard, thin silver circlet, dusty blue-grey hip-length jacket with a tall standing collar and a row of silver clasps, sky-blue sash, navy trousers, grey knee boots. The prompt names no game or IP; no match seen to a known game character's design, colours or emblems.",
  "not_committed_note": "概念图 concept.png、源 GLB、UniRig 的权重 GLB 只在私有的 cinder-ai-src 里",
