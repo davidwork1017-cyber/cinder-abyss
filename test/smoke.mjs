@@ -36299,7 +36299,7 @@ async function titleSteps() {
     await frames(3);
     await until(() => G.ui.quest().k === '主线 3/11', null, 10000);
     const v = await ev(() => G.ui.quest());
-    assert(v.goal === '去霜骨沼泽' && v.how === '走进传送门，在地图上选它', '传送门在时第 3 步应指传送门：' + JSON.stringify(v));
+    assert(v.goal === '去霜骨沼泽' && v.how === '走近传送门按 F，在地图上选它', '传送门在时第 3 步应指传送门：' + JSON.stringify(v));
     const cur1 = await qCur();
     const r2 = await ev(() => {
       G.enterZone(1, 0);
