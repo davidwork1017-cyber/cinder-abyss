@@ -171,6 +171,7 @@
 - **摆放**：头上有名牌的（拾烬客）叠在名牌上面；名牌被压到画面上沿、上面放不下时，挪到名牌右边。顶上让开固定 HUD（触屏的顶栏），也让开中间那一列的卡片（首领条、事件条、中间一格的旁白卡 / 提示卡、桌面的 toast），卡片的位置是重排时记下的（`ml.cards`），每帧不量布局。只改 transform 定位、只淡入淡出。
 - **和用法提示的关系**：小签亮起时，事件条上同一种的用法（「走近按 F 交易」）提前收起，不重复说。
 - **加一种**：`G.ui.addPrompt({ id, key, label, range, hyst, target(ft), at(c), tag?, onShow? })`，测试读 `G.ui.promptState()`。
+- **铁匠**（smith-model，还没放进游戏）：`const H = W.smithMake({ x, z, face, name })` 摆一个站着的铁匠，名牌自己画。挂小签时 `at` 用 `H.x / H.headY / H.z`，`tag` 用 `H.tagAt`；打开面板时叫一次 `W.smithGreet(H)`，收掉用 `W.smithRemove(H)`，换区自动收。没有碰撞，也不进 `state.enemies`；想提前加载外观就先 `W.mobNeed(['smith'])`。
 
 ### 故事卡（story-pack）
 
