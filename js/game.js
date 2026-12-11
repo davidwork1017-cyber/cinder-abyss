@@ -12975,6 +12975,7 @@
       move: (mi.move * S.move) / H.move,
       reach: S.reach, cleave: S.cleave, arc: (S.arc * Math.PI) / 180, hold: 2,
     });
+    if (dim) Object.assign(ctx.minion, { reach: U.dimHit.reach, cleave: U.dimHit.cleave, arc: (U.dimHit.arc * Math.PI) / 180 });
     return ctx;
   }
   // 召唤物的来源（minions.js 的 sourceOn 问）：这一次的英灵在灯圈期间；余灯英灵要有万灯强化
@@ -13128,9 +13129,13 @@
       m.z = c.z0 + c.dz * c.d;
       m.ang = c.ang;
       m.moving = true;
-      // 冲过的这一段（半宽 width / 2，量到敌人边缘）：没挨过的都挨一下
-      for (const e of enemiesInLine(c.x0, c.z0, c.ang, c.d, U.charge.width / 2)) {
-        if (c.hit.has(e) || e.executed) continue;
+      // 冲过的这一段（半宽 width / 2，量到敌人边缘）：没挨过的都挨一下（逐个判断，不建数组：每帧都跑）
+      const half = U.charge.width / 2, en = state.enemies;
+      for (let k = en.length - 1; k >= 0; k--) {
+        const e = en[k];
+        if (!e || e.dead || e.executed || c.hit.has(e)) continue;
+        const dx = e.x - c.x0, dz = e.z - c.z0, along = dx * c.dx + dz * c.dz;
+        if (along < -e.r || along > c.d + e.r || Math.abs(dx * c.dz - dz * c.dx) > half + e.r) continue;
         c.hit.add(e);
         lampHit(c, e, U);
       }
@@ -13142,8 +13147,18 @@
         m.target = c.e && !c.e.dead ? c.e : null;
         m.atkT = 0.15;
         m.seekT = 0.1;
-        fxOpt('lampChargeLand', m.x, m.z, c.ang, c.hit.size);
-        if (c.hit.size) {
+        // 落点一震：br 米内的敌人都挨 burst 倍英灵一击（扎堆时冲锋的主要伤害）
+        let nb = 0;
+        if (U.charge.burst > 0) {
+          for (let k = state.enemies.length - 1; k >= 0; k--) {
+            const e = state.enemies[k];
+            if (!e || e.dead || e.executed || dist(e.x, e.z, m.x, m.z) - e.r > U.charge.br) continue;
+            G.hitEnemy(e, m.ctx, U.charge.burst, { ang: Math.atan2(e.x - m.x, e.z - m.z), w: 1, kb: 0.8, poise: 0, quiet: true, minion: m });
+            nb++;
+          }
+        }
+        fxOpt('lampChargeLand', m.x, m.z, c.ang, c.hit.size + nb);
+        if (c.hit.size || nb) {
           G.hitStop(30);
           W.shake(0.12);
           G.sfx('impact', { type: 'phys', w: 1, crit: false });
@@ -13204,7 +13219,7 @@
   // 说明卡上的「约 n 伤害」：n 位英灵对一个敌人，各冲一次再打满灯圈（狂热按满算）
   function lampTotal() {
     const U = G.ULT.lamp, ctx = lampSpiritCtx(false);
-    const per = U.charge.mult + ((U.dur - U.t.spawn - U.t.rise - 0.4) * (1 + U.frenzy.k)) / ctx.minion.interval;
+    const per = U.charge.mult + (U.charge.burst || 0) + ((U.dur - U.t.spawn - U.t.rise - 0.4) * (1 + U.frenzy.k)) / ctx.minion.interval;
     return U.n * per * G.avgHit(ctx);
   }
 

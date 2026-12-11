@@ -164,22 +164,23 @@
     shot.ly = 1.05;
     return shot;
   }
-  // 掌灯人（万灯归魂）：从主角左后方的低机位往上看，举过头顶的左手和身后亮起的第一圈灯都在画里；慢慢绕到侧面、推近一点，主角落在画面右边
+  // 掌灯人（万灯归魂）：左前方偏低的机位往上看，举过头顶的左手和那团火在画面上方；慢慢推近一点、往侧面绕
+  // （不从身后拍：她多半背靠着墙或布景，身后的机位容易钻进去）
   function shotLamp(t) {
     shot.fov = 42;
     const T = TL.full;
     const f = Math.min(1, Math.max(0, (t - T.shot[0]) / (T.shot[1] - T.shot[0])));
     const e = ease(f);
-    const side = 2.15 - 0.45 * e; // 从主角朝向往左手边偏的角度（弧度）：起手在左后方，绕到左侧
-    const d = 3.9 - 0.6 * e;
+    const side = 1.0 - 0.18 * e; // 从主角朝向往左手边偏的角度（弧度）
+    const d = 3.8 - 0.55 * e;
     const a = C.face + side;
     shot.px = C.hx + Math.sin(a) * d;
     shot.pz = C.hz + Math.cos(a) * d;
-    shot.py = 0.55 + 0.1 * e;
+    shot.py = 0.7 + 0.1 * e;
     const rx = Math.cos(a), rz = -Math.sin(a);
-    shot.lx = C.hx - rx * 0.8;
-    shot.lz = C.hz - rz * 0.8;
-    shot.ly = 1.45;
+    shot.lx = C.hx - rx * 0.7;
+    shot.lz = C.hz - rz * 0.7;
+    shot.ly = 1.4;
     return shot;
   }
   const SHOTS = { guard: shotGuard, hunt: shotHunt, forge: shotForge, lamp: shotLamp };

@@ -16,7 +16,7 @@ import { msgFill, msgSettle, msgProbe, msgClear, msgJudge } from './msg-layout.m
 import { sealWorst, sealFitProbe, panelSettle } from './seal-fit.mjs';
 
 const SAVE_KEY = 'cinder-abyss-save-v1';
-let G_LAMP_DIM = 0.35, G_CUR_N = 8, G_UQ_COLOR = '#ff9b3d', G_SOUL_INH = 1.5, G_SOUL_K = 0.2;
+let G_LAMP_DIM = 0.12, G_CUR_N = 8, G_UQ_COLOR = '#ff9b3d', G_SOUL_INH = 1.5, G_SOUL_K = 0.2;
 const G_USK = { jinduan: 'ashcuts', sanxiang: 'tristorm', wanhun: 'soulhost', rongxin: 'wildfire', jinyu: 'emberstorm' }; // 烬铸武器 → 它的烬铸技 // 烬铸步骤用到的数据（启动后从页面里读）
 let browser, page, errors;
 let failed = 0;
@@ -31874,7 +31874,7 @@ async function ultSteps() {
     return '持续 ' + r.t + ' 秒；架势 ' + r.poise.join('/');
   });
 
-  await step('万灯强化（50 级）：6 秒后 4 位变成余灯英灵（伤害 ×0.35、不再狂热），留到下次放；再放时换成新的一批（总数还是 4）；跟着进新区域；存档里没有它们、也没有新键；换职业就消散', async () => {
+  await step('万灯强化（50 级）：6 秒后 4 位变成余灯英灵（伤害 ×0.12、出手是普通的一挥、不再狂热），留到下次放；再放时换成新的一批（总数还是 4）；跟着进新区域；存档里没有它们、也没有新键；换职业就消散', async () => {
     await loadRaw(50, null, 'lamp');
     await ev(LAMPDEF);
     const r = await ev(() => {
@@ -32046,6 +32046,49 @@ async function ultSteps() {
     });
     assert(!r.before && r.on && r.tip.every(Boolean) && r.t > 5 && r.t < 6 && !r.after, '灯圈期间一格、到点收掉：' + JSON.stringify(r));
     return '剩 ' + r.t + ' 秒';
+  });
+
+  await step('万灯归魂·英灵模型（summon-lampspirit-01）：mob-lampspirit 包按需加载（不在启动包里、不算新怪），两档面数在预算内、骨骼和游魂一样；包到了召出的持灯英灵用 AI 身子（剑和灯照旧挂在手上），包没到（按住）用仆从的身子当替身', async () => {
+    await loadRaw(12, null, 'lamp');
+    await ev(LAMPDEF);
+    const r = await ev(async () => {
+      const W = G.world, A = G.assets, out = {};
+      const charsModels = Object.keys(((window.CA_ASSETS || {}).chars || {}).models || {});
+      out.pack = { known: A.known('mob-lampspirit'), inChars: charsModels.some((k) => /^ailampspirit_/.test(k)), mobKind: W.mobKinds().indexOf('lampspirit') >= 0 };
+      await W.mobNeed(['lampspirit']);
+      out.info = W.mobModelInfo('lampspirit');
+      out.huskBones = (W.mobModelInfo('husk').hi || {}).bones;
+      const look = () => LP.spirits().map((m) => {
+        const rg = m.ent.rig;
+        let nan = 0;
+        for (let i = 0; i < m.ent.out.length; i++) if (!Number.isFinite(m.ent.out[i])) nan++;
+        return { model: rg.cModel || null, ai: !!rg.aiLamp, h: +(rg.height * m.ent.k).toFixed(2), gear: !!(rg.sockets && rg.sockets.handL && rg.sockets.weapon), nan };
+      });
+      LP.setup(0);
+      try {
+        W.mobHold('lampspirit', true);
+        out.v1 = LP.V();
+        U.run(1.2);
+        out.held = look();
+        U.run(9.5);
+        W.mobHold('lampspirit', false);
+        out.v2 = LP.V();
+        U.run(1.2);
+        out.on = look();
+        out.rq = W.rigQual('lampspiritAI');
+      } finally {
+        W.mobHold('lampspirit', false);
+      }
+      return out;
+    });
+    const i = r.info, H0 = r.held, H1 = r.on;
+    assert(r.pack.known && !r.pack.inChars && !r.pack.mobKind, 'mob-lampspirit 包应当登记了、不在 chars 包里、也不算新怪（W.mobKinds）：' + JSON.stringify(r.pack));
+    assert(i.hi && i.lo && i.hi.tris <= 3000 && i.lo.tris <= 2000 && i.lo.tris < i.hi.tris && i.hi.bones.join() === i.lo.bones.join(), '两档模型的面数 / 骨骼不对：' + JSON.stringify([i.hi && i.hi.tris, i.lo && i.lo.tris]));
+    assert(r.huskBones && i.hi.bones.slice().sort().join() === r.huskBones.slice().sort().join(), '骨骼集合应和游魂一样（标准 41 根）');
+    assert(r.v1 && r.v2, '两次都应放得出来：' + JSON.stringify([r.v1, r.v2]));
+    assert(H0.length === 4 && H0.every((x) => !x.ai && !/^ailampspirit_/.test(x.model || '') && x.gear && x.nan === 0), '包没到（按住）时应是仆从身子的替身、剑和灯在：' + JSON.stringify(H0));
+    assert(H1.length === 4 && H1.every((x) => x.ai && x.model === 'ailampspirit' + (r.rq === 'low' ? '_lo' : '_hi') && x.gear && x.nan === 0 && x.h > 1.8 && x.h < 2.4), '包到了召出的应是 AI 身子（按建骨架时的画质挑档）、剑和灯在、身高 1.8–2.4 m：' + JSON.stringify(H1) + ' rq ' + r.rq);
+    return '高 / 低 ' + i.hi.tris + ' / ' + i.lo.tris + ' 面；替身 ' + (H0[0].model || '程序化') + ' → ' + H1[0].model + '，身高 ' + H1[0].h + ' m';
   });
 
   await step('万灯归魂·演出三档：关 / 完整 / 简短 / 关 各打一遍同一场（固定随机数），7 秒后的局面和取随机数次数逐位一样；结束后轮廓光、HUD 复原', async () => {

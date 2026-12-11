@@ -3463,6 +3463,7 @@
   };
   // 万灯归魂（掌灯人，lamp-ult）：在身边半径 r 米点起 lamps 盏灯（低画质画一半），召出 n 位持灯英灵，各从一盏灯下冲向一个目标（charge），
   //   冲过的直线上的敌人都挨一下（mult 倍英灵一击，削掉架势上限的 poise，每个敌人一次），之后照召唤物的规矩作战，dur 秒后消散。
+  //   落地再震一圈：半径 br 米内的敌人挨 burst 倍英灵一击（每个敌人一次）。
   //   现有的召唤物（不算英灵）回满血，狂热 frenzy.dur 秒（攻击、移动速度 +k）。
   //   英灵的数值走万魂降临那条英灵的路（G.skillCtx('soulhost')：等级 = 武器物品等级 × 0.75，吃召唤物伤害 / 生命 / 速度、继承、狂热；
   //   角色技没有宝石，不吃辅助），再按 spirit 的倍率改：dmg 伤害、life 生命、rate 出手间隔（秒）、dr 减伤、reach、cleave / arc 横斩、move 移速。不占任何召唤上限。
@@ -3471,16 +3472,16 @@
   //   万灯强化（ult2）：dur 秒后英灵不消散，变成余灯英灵（伤害 × dim、不再狂热），直到下一次放角色技（换一批新的，所以最多 n 位）；倒下不补
   G.ULT.lamp = {
     id: 'wandeng', name: '万灯归魂', color: '#4fe3c8', lamp: true, dur: 6, r: 8, lamps: 12, n: 4, range: 10, pose: 'ult_pose_lamp',
-    poise: 0.6, refund: 30, dim: 0.35,
+    poise: 0.6, refund: 30, dim: 0.12, dimHit: { reach: 1.1, cleave: 3, arc: 170 }, // 余灯英灵：伤害 × dim、出手回到普通的一挥
     t: { cast: 0.55, spawn: 0.12, gap: 0.07, rise: 0.25 },
-    charge: { len: 10, speed: 26, width: 1.6, mult: 3, past: 1.2 },
+    charge: { len: 10, speed: 26, width: 1.6, mult: 3, past: 1.2, burst: 7, br: 3.2 },
     frenzy: { dur: 6, k: 0.35 },
-    spirit: { dmg: 1.6, life: 1.75, rate: 0.55, dr: 30, reach: 1.1, cleave: 3, arc: 170, move: 9 },
+    spirit: { dmg: 1.9, life: 1.75, rate: 0.55, dr: 30, reach: 2.0, cleave: 8, arc: 360, move: 9 },
   };
   {
     const U = G.ULT.lamp, L = G.CLASS_PASSIVES.lamp;
     L[0].line = G.TF('烬魄满时按 V：点起一圈灯，召出 {n} 位持灯英灵冲杀 {dur} 秒；现有召唤物回满血、狂热 {dur} 秒', { n: U.n, dur: U.dur });
-    L[0].alt = G.TF('英灵按召唤物算伤害和生命，不占召唤上限。每位先冲一次，冲过的敌人都挨一下，削掉架势上限的 {p}%，再自己作战。{r} 米内有破绽中的敌人时，英灵一起冲它（终式）：伤害 ×1.25，冲完你直接处决它，返还 {rf} 点烬魄。狂热时召唤物攻击、移动速度 +{fk}%。', { p: Math.round(U.poise * 100), r: U.range, rf: U.refund, fk: Math.round(U.frenzy.k * 100) });
+    L[0].alt = G.TF('英灵按召唤物算伤害和生命，不占召唤上限。每位先冲一次，冲过的敌人都挨一下，落地再震一圈（{br} 米），削掉架势上限的 {p}%，再自己作战。{r} 米内有破绽中的敌人时，英灵一起冲它（终式）：伤害 ×1.25，冲完你直接处决它，返还 {rf} 点烬魄。狂热时召唤物攻击、移动速度 +{fk}%。', { p: Math.round(U.poise * 100), br: U.charge.br, r: U.range, rf: U.refund, fk: Math.round(U.frenzy.k * 100) });
     L[1].line = G.T('万灯归魂召出的英灵留下来，直到下一次放角色技');
     L[1].alt = G.TF('{dur} 秒后变成余灯英灵：伤害降到 {d}%，不再狂热，倒下不补。再放万灯归魂时换成新的一批。', { dur: U.dur, d: Math.round(U.dim * 100) });
   }
