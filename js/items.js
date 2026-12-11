@@ -501,6 +501,8 @@
   };
   G.smithCost = (op, ilvl) => (G.SMITH.ops[op] ? smithPrice(G.SMITH.ops[op], ilvl) : 0);
   G.smithVariantCost = (lvl) => smithPrice(G.SMITH.variant, lvl);
+  // 拾烬客的价（货架、碰运气）：同一套取整，按拾烬客所在地点的等级
+  G.sparkPrice = (base, lvl) => smithPrice(base, lvl);
 
   // 升为稀有还能补几条：差几条到 4，且不超过前缀 / 后缀各自剩的位置和能出的种类
   function rareAdds(item) {
@@ -578,37 +580,20 @@
   };
 
   // ---------- 分解与随机表 ----------
-  G.salvageResult = function (item) {
-    const out = {};
-    if (item.rarity === 3) {
-      Object.assign(out, G.UNIQUE_SALVAGE); // 固定的一把高阶通货（要确认两次才分得掉，见界面）
-    } else if (item.rarity === 4) {
-      Object.assign(out, G.RELIC_SALVAGE);
-    } else if (item.rarity === 1) {
-      if (Math.random() < 0.5) out.dust = 1;
-    } else if (item.rarity === 2) {
-      if (G.SALVAGE_RARE_DUST) out.dust = G.SALVAGE_RARE_DUST; // 先写微光尘：键的顺序和 G.CUR_IDS 一致（拾取记录 / 合计按这个顺序）
-      out.augment = 1;
-      if (Math.random() < 0.3) out.regal = 1;
-      if (Math.random() < G.SALVAGE_RARE_HI) out[Math.random() < 0.5 ? 'exalt' : 'chaos'] = 1;
-    }
-    return out;
+  // 火星的数：base ×（1 + 等级 / 10）× k，四舍五入到整数（先乘后除，1.1 × 5 这种不会舍错边）。k：渊印的 Q、祈坛「丰饶」
+  G.sparkAmt = function (base, lvl, k) {
+    const l = Math.max(1, Math.round(lvl) || 1), m = k > 0 ? k : 1;
+    return Math.max(0, Math.round((base * (G.SMITH.lvl + l) * m) / G.SMITH.lvl));
   };
-
-  // 分解的期望收获（和 G.salvageResult 同一套几率，但不掷骰子、不调 Math.random）：{ 通货 id: 期望数量 }。一键分解确认时预览用
-  G.salvageExpect = function (item) {
-    const out = {};
-    if (item.rarity === 3) Object.assign(out, G.UNIQUE_SALVAGE);
-    else if (item.rarity === 4) Object.assign(out, G.RELIC_SALVAGE);
-    else if (item.rarity === 1) out.dust = 0.5;
-    else if (item.rarity === 2) {
-      if (G.SALVAGE_RARE_DUST) out.dust = G.SALVAGE_RARE_DUST;
-      out.augment = 1;
-      out.regal = 0.3;
-      out.exalt = G.SALVAGE_RARE_HI * 0.5;
-      out.chaos = G.SALVAGE_RARE_HI * 0.5;
-    }
-    return out;
+  // 分解一件能得多少火星：固定的数，按稀有度（普通 / 魔法 / 稀有 G.SPARK.salv，烬铸 / 渊契 salvHi）和物品等级，不取随机数
+  G.salvageSpark = function (item) {
+    const S = G.SPARK, r = item ? item.rarity | 0 : 0;
+    return G.sparkAmt(r >= 3 ? S.salvHi : S.salv[r] || 0, item && item.ilvl);
+  };
+  // 卖给拾烬客：分解的数，魔法以上另加 sellPlus（同样按物品等级）
+  G.sellSpark = function (item) {
+    const S = G.SPARK, r = item ? item.rarity | 0 : 0;
+    return G.sparkAmt((r >= 3 ? S.salvHi : S.salv[r] || 0) + (r >= 1 ? S.sellPlus : 0), item && item.ilvl);
   };
 
   // ilvl（可选，只有普通怪的掉落传）：物品等级 > G.LOOT.normCut.il 时「普通」那一份 × k，其余算魔法。同一个随机数，不多取
@@ -618,9 +603,5 @@
     if (r < 0.4) return 1;
     const C = ilvl !== undefined && G.LOOT && G.LOOT.normCut;
     return C && ilvl > C.il && u < 1 - C.k * (1 - 0.4 * m) ? 1 : 0;
-  };
-
-  G.rollCurrency = function () {
-    return G.weighted(G.CUR_IDS, (id) => G.CURRENCY[id].w);
   };
 })();

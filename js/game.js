@@ -164,9 +164,9 @@
   // 存档
   // =====================================================================
   G.newSave = function () {
+    // save.cur：旧的 8 种通货，只留着给退回旧版本的人（新角色全是 0）；火星在 save.spark
     const cur = {};
     for (const id of G.CUR_IDS) cur[id] = 0;
-    cur.dust = 2;
     // 起手武器和改版前一样：刃 / 长杖 / 短杖随机一把普通的 1 级武器（只在原来的三种里挑）。
     // 武器伤害决定攻击技能（起手的裂石击）的伤害，所以起手这一把的基础伤害不看基底：按平均成色的 1 级刃（8–12）
     // 折成同样的武器秒伤（除以攻速），每个新角色的裂石击都和改版前一样，杖类起手也不会弱四成
@@ -177,7 +177,8 @@
     G.refreshWeapon(start);
     return {
       // gv：成长版本。2 = 宝石 / 武器 / 词缀阶不再在 20 / 27 / 24 封顶、天赋盘扩大之后的存档
-      v: 1, gv: 2, level: 1, xp: 0, bag: [], equip: { weapon: start }, cur,
+      v: 1, gv: 2, level: 1, xp: 0, bag: [], equip: { weapon: start }, cur, spark: 0,
+      // smith：跟铁匠说过话（打完第一个首领后第一次见面，forge-live）。新角色没有这个键，说过话才写 1
       // 裂石击删除之后：起手只学掷焰、放在左键；右键是手里武器的普攻（刃的连招 / 杖的灵弹 / 短杖的疾咒），技能栏的右键格（下标 1）一直空着
       skills: { ember: 1 }, supports: [],
       sockets: { ember: [null, null, null], [G.BASIC_CARD]: [null, null, null] },
@@ -476,6 +477,14 @@
     return seen;
   }
 
+  // 旧通货 → 火星：round(（1 + 等级 / 10）× Σ 数量 × G.SPARK.conv)
+  function convertCur(cur, level) {
+    let sum = 0;
+    for (const id of G.CUR_IDS) sum += (cur[id] || 0) * (G.SPARK.conv[id] || 0);
+    return toInt(Math.round((sum * (G.SMITH.lvl + level)) / G.SMITH.lvl), 0, 1e9, 0);
+  }
+  G.convertCur = convertCur; // 测试用
+
   // 把读到的存档修成合法形状（字段缺失、被改动、旧数据都不该让游戏崩掉）
   function sanitize(raw) {
     G.weaponMigrated = false;
@@ -510,6 +519,10 @@
     if (isObj(raw.cur)) {
       for (const id of G.CUR_IDS) s.cur[id] = toInt(raw.cur[id], 0, 1e9, 0);
     }
+    // 火星（forge-live）：存档里已经有 spark 就照用；还没有（火星上线前的存档）就把旧通货按 G.SPARK.conv 换一次，不取随机数，重读多少次都一样。
+    // save.cur 原样留着（谁也不再读写），退回旧版本时通货都在；再回来又按 cur 换一次
+    s.spark = typeof raw.spark === 'number' ? toInt(raw.spark, 0, 1e9, 0) : convertCur(s.cur, s.level);
+    if (raw.smith === 1) s.smith = 1;
 
     if (isObj(raw.skills)) {
       const skills = {};
@@ -1757,8 +1770,8 @@
     if (G.SKILL_V[id] && isVar(id, v)) G.SKILLS[id] = G.skillVariant(id, v);
     return prev;
   };
-  // 换刻式的价格：这个技能第一次选免费，之后每换一次 G.VARIANT_COST
-  G.variantCost = (id) => (G.save.variantFree && G.save.variantFree[id] ? G.VARIANT_COST.n : 0);
+  // 换刻式的价格（火星）：这个技能第一次选免费，之后每换一次 G.smithVariantCost(角色等级)
+  G.variantCost = (id) => (G.save.variantFree && G.save.variantFree[id] ? G.smithVariantCost(G.save.level) : 0);
   // 战斗中：G.VARIANT_SAFE_R 以内有醒着的敌人
   G.variantBusy = function () {
     const R = G.VARIANT_SAFE_R;
@@ -1768,7 +1781,7 @@
   // 渊式：戴着渊契才能选，选进去不花钱，替下的那种记在 variantPrev；退回替下的那种也不花钱（相当于没换过）。
   // 渊式选着、但渊契没戴（技能此刻用的是替下的那种）时点别的 A / B：改的是替下的那种（照常付钱），渊式仍记着，戴上就恢复
   G.setVariant = function (id, v) {
-    const save = G.save, VC = G.VARIANT_COST;
+    const save = G.save;
     if (!G.VARIANTS[id] || !isVar(id, v)) return { ok: false, msg: G.T('没有这种刻式') };
     const cur = save.variants[id] || 'o', prev = cur === 'c' ? save.variantPrev[id] || 'o' : cur;
     let cost = 0;
@@ -1789,8 +1802,8 @@
       if (cur !== 'c' && cur === v) return { ok: true, cost: 0, same: true };
       if (G.variantBusy()) return { ok: false, msg: G.TF('战斗中不能换刻式（{r} 米内还有醒着的敌人）', { r: G.VARIANT_SAFE_R }) };
       cost = G.variantCost(id);
-      if ((save.cur[VC.cur] || 0) < cost) return { ok: false, msg: G.TF('需要 {n} 颗{cur}', { n: cost, cur: G.CURRENCY[VC.cur].name }) };
-      save.cur[VC.cur] -= cost;
+      if ((save.spark || 0) < cost) return { ok: false, msg: G.TF('火星不够，还差 {n}', { n: cost - (save.spark || 0) }) };
+      save.spark -= cost;
       save.variantFree[id] = true;
       if (save.imbFree && save.imbFree[id]) {
         delete save.imbFree[id]; // 装填之前的存档还回来的那一次用掉了
@@ -4893,6 +4906,7 @@
         // 只开门：按 F 才打开地图（portal-interact），贴着场地中心打死首领也不会自己弹出来
         state.portal = { x: bp.x, z: bp.z, mesh: W.makePortal(bp.x, bp.z) };
       }
+      smithAtPortal(); // 铁匠（forge-live）：第一次见面，站到门旁边
       G.sfx('boss');
       G.persist();
     }
@@ -13587,7 +13601,7 @@
   G.dropLoot = function (e) {
     const save = G.save;
     const ilvl = Math.max(1, e.level);
-    // 渊印：稀有度 × (1 + R)；物品 / 通货的件数或几率 × (1 + Q)（sealCount）。技能宝石、辅助、无铭宝石都不吃 Q
+    // 渊印：稀有度 × (1 + R)；物品的件数或几率 × (1 + Q)（sealCount），火星的数 × (1 + Q)。技能宝石、辅助、无铭宝石都不吃 Q
     const RM = G.runMods;
     const rm = (1 + (P.S.rarity || 0) / 100) * (1 + RM.rar);
     const qk = 1 + RM.qty;
@@ -13601,9 +13615,8 @@
       const first = firstBossKill(e);
       G.spawnLoot('item', first ? G.rollItem(ilvl, 2, 'weapon', classWeaponBase()) : G.rollItem(ilvl, 2), x, z);
       for (let i = 0, n = sealCount(LB.n); i < n; i++) G.spawnLoot('item', G.rollItem(ilvl, Math.max(1, G.rollRarity(rm * LB.rar))), x, z);
-      for (let i = 0, n = sealCount(4); i < n; i++) G.spawnLoot('cur', G.rollCurrency(), x, z);
-      // 首领第一次倒下：另外保底升华石、乱流石各一颗
-      if (e.bossKind && !save.bossKills[e.bossKind]) for (const id of G.BOSS_FIRST_CUR) G.spawnLoot('cur', id, x, z);
+      // 火星：直接到账（不掉在地上）；首领第一次倒下另给 bossFirst
+      killSpark(e, G.SPARK.boss + (e.bossKind && !save.bossKills[e.bossKind] ? G.SPARK.bossFirst : 0), qk);
       G.spawnLoot('skill', pickSkillGem(1), x, z);
       for (let i = 0; i < SUPPORT_DROP.boss; i++) G.spawnLoot('support', pickSupportGem(i ? 0.7 : 1), x, z);
       // 无铭技能宝石：每个首领第一次倒下必掉一颗（第一个区域的首领就是新角色的保底），之后再打有小几率
@@ -13615,10 +13628,10 @@
       return;
     }
     if (e.elite) {
-      // 装备：精英 / 宝箱 / 小首领各按 G.LOOT 的期望件数和稀有度（loot-trim）；下面的通货、宝石不变，每次至少 1 颗通货
+      // 装备：精英 / 宝箱 / 小首领各按 G.LOOT 的期望件数和稀有度（loot-trim）；火星：精英 / 宝箱 / 小首领各按 G.SPARK，直接到账
       const LE = e.chest ? G.LOOT.chest : e.mini ? G.LOOT.mini : G.LOOT.elite;
       for (let i = 0, n = sealCount(LE.n); i < n; i++) G.spawnLoot('item', G.rollItem(ilvl, G.rollRarity(rm * LE.rar)), x, z);
-      for (let i = 0, n = sealCount(1); i < n; i++) G.spawnLoot('cur', G.rollCurrency(), x, z);
+      killSpark(e, e.chest ? G.SPARK.chest : e.mini ? G.SPARK.mini : G.SPARK.elite, qk);
       // 还没有任何辅助宝石时，第一只精英必掉一颗
       const needFirst = save.supports.length === 0 && !state.loot.some((l) => l.kind === 'support');
       if (needFirst || Math.random() < SUPPORT_DROP.elite) G.spawnLoot('support', pickSupportGem(needFirst ? 1 : 0.7), x, z);
@@ -13627,15 +13640,21 @@
       return;
     }
     // 区域刷的普通怪（horde）掉落几率按 G.BALANCE.loot 打折：怪多了一倍，一整区合计约 ×1.15
-    // 首领召来的普通小怪（summoned）：物品几率也按区域普通怪打折（G.LOOT.summon，loot-trim）；通货、宝石照旧
+    // 首领召来的普通小怪（summoned）：物品几率也按区域普通怪打折（G.LOOT.summon，loot-trim）；火星、宝石照旧
+    // 火星：每只取一次随机数（和以前的通货一样），G.SPARK.mobP 的几率（区域刷的普通怪再 × zoneK）给 G.SPARK.mob × (1 + Q)
     const L = e.horde ? G.BALANCE.loot : null;
-    const zk = L ? e.hordeK || 1 : 1, kItem = L ? L.item * zk : e.summoned && G.LOOT.summon ? G.BALANCE.loot.item : 1, kCur = L ? L.cur * zk : 1, kGem = L ? L.gem * zk : 1;
+    const zk = L ? e.hordeK || 1 : 1, kItem = L ? L.item * zk : e.summoned && G.LOOT.summon ? G.BALANCE.loot.item : 1, kGem = L ? L.gem * zk : 1;
     if (Math.random() < G.LOOT.mob * kItem * qk) G.spawnLoot('item', G.rollItem(ilvl, G.rollRarity(rm, ilvl)), x, z);
-    if (Math.random() < 0.09 * kCur * qk) G.spawnLoot('cur', G.rollCurrency(), x, z);
+    if (Math.random() < G.SPARK.mobP * zk) killSpark(e, G.SPARK.mob, qk);
     if (Math.random() < SKILL_DROP.mob * kGem * G.gemDropK(save.cls)) G.spawnLoot('skill', pickSkillGem(0.7), x, z);
     if (Math.random() < SUPPORT_DROP.mob * kGem) G.spawnLoot('support', pickSupportGem(0.7), x, z);
     if (Math.random() < BLANK_DROP.mob * kGem) G.spawnLoot('blank', blankData(), x, z);
   };
+
+  // 击杀的火星：base × (1 + 怪的等级 / 10) × k，直接到账，尸体处飞几粒火星到身上
+  function killSpark(e, base, k) {
+    return G.addSpark(G.sparkAmt(base, e.level, k), 'kill', e.x, e.z);
+  }
 
   // prog-curve：首领第一次倒下（有职业、区域首领、不是残影 / 巅峰首领）。没有职业的存档一切照旧（随机数次数不变）
   function firstBossKill(e) {
@@ -13722,10 +13741,6 @@
       label = G.itemName(data);
       color = G.RARITY_COLOR[data.rarity];
       beam = data.rarity >= 2;
-    } else if (kind === 'cur') {
-      label = G.CURRENCY[data].name;
-      color = G.CURRENCY[data].color;
-      beam = false;
     } else if (kind === 'skill') {
       label = G.TF('技能宝石：{name}', { name: G.SKILLS[data.id].name });
       color = GEM_COLOR;
@@ -13775,13 +13790,11 @@
     save.blankGems.sort((a, b) => b - a);
     return true;
   }
-  // 用不上的宝石（学会了的技能宝石、再也学不到新技能的无铭宝石）：还有能学的技能就化成一颗无铭宝石，否则化成一个随机通货（按普通通货的掉落权重）。
-  // 返回拾取记录用的 how：{ t: 'dup', blank: true } 或 { t: 'dup', cur: 通货 id, n: 1 }（拾取不弹 toast，pickup-feed）
+  // 用不上的宝石（学会了的技能宝石、再也学不到新技能的无铭宝石）：还有能学的技能就化成一颗无铭宝石，否则化成火星（G.SPARK.gemDup）。
+  // 返回拾取记录用的 how：{ t: 'dup', blank: true } 或 { t: 'dup', spark: 火星数 }（拾取不弹 toast，pickup-feed）
   function convertGem(allowBlank) {
     if (allowBlank && G.blankUseful() && addBlank()) return { t: 'dup', blank: true };
-    const cur = G.rollCurrency();
-    grantCurrency(cur, 1);
-    return { t: 'dup', cur, n: 1 };
+    return { t: 'dup', spark: G.addSpark(G.sparkAmt(G.SPARK.gemDup, sparkLvl()), 'gem') };
   }
   // 无铭宝石能学 / 能升的技能：有职业时只限这个职业能用的
   G.blankTargets = () => (G.clsDef() ? G.classGems(G.save.cls) : G.GEM_SKILLS);
@@ -13832,9 +13845,22 @@
     return { id, sups };
   };
 
-  function grantCurrency(id, n) {
-    G.save.cur[id] = (G.save.cur[id] || 0) + n;
+  // ---------- 火星（forge-live）----------
+  // 唯一的入账口：n 是算好的整数（G.sparkAmt）。src 是来源（kill / enc / salvage / sell / gem / quest / soul …），交给拾取记录（G.ui.onSpark）；
+  // x、z（可选）：击杀的位置，尸体处飞几粒火星到身上。返回到账的数
+  G.addSpark = function (n, src, x, z) {
+    n = Math.round(n) || 0;
+    if (n <= 0) return 0;
+    G.save.spark = Math.min(1e9, (G.save.spark || 0) + n);
+    if (x !== undefined && G.world.sparkFly) G.world.sparkFly(x, z);
+    if (G.ui && G.ui.onSpark) G.ui.onSpark(n, src);
+    return n;
+  };
+  // 主线、游魂、重复的宝石按当时所在地图的等级（没有地图时按角色等级）
+  function sparkLvl() {
+    return state.zone && state.zone.level ? state.zone.level : G.save.level;
   }
+  G.sparkLvl = sparkLvl;
 
   G.pickup = function (loot) {
     const W = G.world;
@@ -13846,20 +13872,19 @@
       return false;
     }
     // 拾取结果交给拾取记录（G.ui.onPickup 的 how）：拾取不弹 toast（pickup-feed）。
-    // how.t：'new' 新学会 / 新得到，'up' 升级，'dup' 重复的化成通货（cur、n）；技能宝石另有 lvl（学会后的等级）、bar（放进了技能栏）
+    // how.t：'new' 新学会 / 新得到，'up' 升级，'dup' 重复的化成火星（spark）；技能宝石另有 lvl（学会后的等级）、bar（放进了技能栏）
     let how = null;
 
-    // 选项「拾取时自动分解普通物品」：不进背包，直接化成通货（普通物品通常什么也分解不出）
+    // 选项「拾取时自动分解普通物品」：不进背包，直接化成火星
     const scrapped = loot.kind === 'item' && loot.data.rarity === 0 && !!save.opts.autoSalvage && !loot.data.lk; // 锁定的物品（丢出去又捡回来）照常进背包
-    // 选项「自动分解其他职业武器」（T36）：本职业用不了的武器不进背包，按手动分解的规则（G.salvageResult）化成通货。
-    // 玩家自己丢下的（loot.own）照常捡回来；背包满了也能分。开关关着时这里不调 G.salvageResult，Math.random 的调用次数不变
-    const offRes = !scrapped && loot.kind === 'item' && !!save.opts.salvageOffCls && !loot.own && G.offClsScrap(loot.data) ? G.salvageResult(loot.data) : null;
+    // 选项「自动分解其他职业武器」（T36）：本职业用不了的武器不进背包，按手动分解的规则（G.salvageSpark）化成火星。
+    // 玩家自己丢下的（loot.own）照常捡回来；背包满了也能分。offRes 是分到的火星数（没分是 null）
+    const offRes = !scrapped && loot.kind === 'item' && !!save.opts.salvageOffCls && !loot.own && G.offClsScrap(loot.data) ? G.salvageSpark(loot.data) : null;
     if (scrapped) {
-      const res = G.salvageResult(loot.data);
-      for (const id in res) grantCurrency(id, res[id]);
+      how = { t: 'scrap', spark: G.addSpark(G.salvageSpark(loot.data), 'auto') };
       G.sfx('pickup', { r: 0 });
-    } else if (offRes) {
-      for (const id in offRes) grantCurrency(id, offRes[id]);
+    } else if (offRes !== null) {
+      G.addSpark(offRes, 'scrap');
       G.sfx('pickup', { cur: 1 });
       G.persist();
     } else if (loot.kind === 'item') {
@@ -13879,16 +13904,12 @@
         G.persist();
       }
       G.sfx('pickup', { r: loot.data.rarity });
-    } else if (loot.kind === 'cur') {
-      grantCurrency(loot.data, 1);
-      W.text(P.x, P.z, '+1 ' + G.CURRENCY[loot.data].name, loot.color, 13);
-      G.sfx('pickup', { cur: 1 });
     } else if (loot.kind === 'skill') {
       const id = loot.data.id;
       if (!save.skills[id]) {
         const free = learnSkill(id);
         how = { t: 'new', bar: free >= 0 };
-      } else how = convertGem(true); // 学会了的：化成无铭宝石或通货（拾取记录看 how）
+      } else how = convertGem(true); // 学会了的：化成无铭宝石或火星（拾取记录看 how）
       G.sfx('gem');
       G.persist();
     } else if (loot.kind === 'frag') {
@@ -13899,7 +13920,7 @@
       G.persist();
     } else if (loot.kind === 'blank') {
       if (G.blankUseful() && addBlank()) how = { t: 'new', n: save.blankGems.length };
-      else how = convertGem(false); // 能学的技能都学会了（或已攒满）：化成通货
+      else how = convertGem(false); // 能学的技能都学会了（或已攒满）：化成火星
       G.sfx('gem');
       G.persist();
     } else {
@@ -13907,10 +13928,7 @@
       if (save.supports.indexOf(id) < 0) {
         save.supports.push(id);
         how = { t: 'new' };
-      } else {
-        grantCurrency('augment', 1);
-        how = { t: 'dup', cur: 'augment', n: 1 };
-      }
+      } else how = { t: 'dup', spark: G.addSpark(G.sparkAmt(G.SPARK.gemDup, sparkLvl()), 'gem') };
       G.sfx('gem');
       G.persist();
     }
@@ -13923,7 +13941,7 @@
   };
 
   // F 键（处决之后）：3.5 m 内最近的掉落 → 没打开的宝箱 → 能互动的异兆（缚匣、拾烬客、落烬的烬核；祈坛走近自动激活，不用 F）
-  // → 安静的游魂（story-pack），再和传送门比远近（portal-interact，见 fPick）
+  // → 安静的游魂（story-pack）→ 铁匠（forge-live），再和传送门比远近（portal-interact，见 fPick）
   // fRest：除传送门以外 F 会指着的那个，带距离。只读；同一个对象复用
   const _fr = { kind: '', ref: null, d: 0 };
   function fRest() {
@@ -13943,7 +13961,9 @@
     const en = G.encNearest && G.encNearest(3.5);
     if (en) return fr('enc', en, dist(en.site.x, en.site.z, P.x, P.z));
     const so = G.soulNear && G.soulNear(3.5);
-    return so ? fr('soul', so, dist(so.x, so.z, P.x, P.z)) : null;
+    if (so) return fr('soul', so, dist(so.x, so.z, P.x, P.z));
+    const sm = G.smithNear && G.smithNear(3.5);
+    return sm ? fr('smith', sm, dist(sm.x, sm.z, P.x, P.z)) : null;
   }
   // 传送门（portal-interact）：离门中心 PORTAL_R 以内按 F 才走进去（首领的门打开地图，出口的门进下一片）。
   // 和别的东西抢 F 时谁近归谁（一样近归别的）；脚下 PORTAL_FOOT 以内的东西（首领倒下时撒在门里的掉落）总是先捡
@@ -13973,6 +13993,7 @@
     if (r.kind === 'loot') return G.pickup(r.ref);
     if (r.kind === 'chest') return G.openChest(r.ref);
     if (r.kind === 'enc') return G.encUse(r.ref);
+    if (r.kind === 'smith') return G.smithTalk(r.ref);
     return G.soulTalk(r.ref);
   };
 
@@ -14080,12 +14101,7 @@
     return commit();
   };
 
-  function addResult(sum, res) {
-    for (const id in res) sum[id] = (sum[id] || 0) + res[id];
-  }
-  function resultText(sum) {
-    return G.list(Object.keys(sum).map((id) => G.CURRENCY[id].name + ' ×' + sum[id]));
-  }
+  const sparkText = (n) => G.TF('{n} 火星', { n });
 
   // 锁定：物品上的 lk: 1。锁定的物品不会被分解（单件 / 一键 / 拾取时自动）、不能卖给拾烬客；装备、丢弃、改造照常
   G.toggleLock = function (item) {
@@ -14107,21 +14123,18 @@
     const it = save.bag[i];
     if (it.lk) return false; // 锁定的物品：界面层提示先解锁
     save.bag.splice(i, 1);
-    const res = G.salvageResult(it);
-    for (const id in res) grantCurrency(id, res[id]);
-    const txt = resultText(res);
-    if (txt) salvNote(G.TF('分解获得：{list}', { list: txt }));
+    const n = G.addSpark(G.salvageSpark(it), 'salvage');
+    if (n) salvNote(G.TF('分解获得：{list}', { list: sparkText(n) }));
     return commit();
   };
 
   G.salvageAllNormal = function () {
     const save = G.save;
     const keep = [];
-    const sum = {};
-    let n = 0;
+    let n = 0, sum = 0;
     for (const it of save.bag) {
       if (it.rarity === 0 && !it.lk) {
-        addResult(sum, G.salvageResult(it));
+        sum += G.salvageSpark(it);
         n++;
       } else {
         keep.push(it);
@@ -14129,74 +14142,52 @@
     }
     if (!n) return false;
     save.bag = keep;
-    for (const id in sum) grantCurrency(id, sum[id]);
-    const txt = resultText(sum);
-    salvNote(txt ? G.TF('分解了 {n} 件普通物品，获得：{list}', { n, list: txt }) : G.TF('分解了 {n} 件普通物品', { n }));
+    sum = G.addSpark(sum, 'salvage');
+    salvNote(sum ? G.TF('分解了 {n} 件普通物品，获得：{list}', { n, list: sparkText(sum) }) : G.TF('分解了 {n} 件普通物品', { n }));
     return commit();
   };
 
-  // idx：琢刻石要重洗的词缀下标（其他通货不用）。没选或选了不能洗的那条：不消耗，返回 false
-  G.applyCurrency = function (item, curId, idx) {
-    const save = G.save;
-    if (!item || !G.CURRENCY[curId] || !(save.cur[curId] > 0)) return false;
-    G.craftMsg = ''; // 改造不成的原因（背包页的红字读它；toast-zero：不弹 toast）
-    if (item.rarity === 3 || item.rarity === 4) return false; // 烬铸 / 渊契：背包页写 lockText
-    if (!G.canCraft(item, curId)) return false;
-    const r = G.craft(item, curId, idx);
-    if (!r.ok) {
-      G.craftMsg = r.msg || '';
-      return false;
-    }
-    save.cur[curId]--;
-    return commit();
+  // ---------- 铁匠（forge-core / forge-live） ----------
+  // 火星在 save.spark。路上碰到的铁匠：G.smith.visit(enc) 记下这次异兆，enc.free 是还能免费改几次，用完为止；换区（clearEnc）就没了，刷新也没了（enc 不存档）
+  // met()：跟铁匠说过话（save.smith，打完第一个首领后第一次见面才有）；没说过话时铁匠页不开、背包里没有「去找铁匠」
+  G.smith = {
+    met: () => G.save.smith === 1,
+    sparks: () => G.save.spark || 0,
+    visit(enc) {
+      state.smith = enc || null;
+    },
+    free: () => (state.smith && state.smith.free > 0 ? state.smith.free : 0),
+    // 这件现在能不能这样改：{ ok, why, cost, free, short }。cost 是原价；free 时不收；short：还差多少火星
+    can(item, op, idx) {
+      const why = G.smithBlock(item, op, idx);
+      const cost = item ? G.smithCost(op, item.ilvl) : 0;
+      const free = G.smith.free() > 0;
+      const short = free ? 0 : Math.max(0, cost - G.smith.sparks());
+      return { ok: why === null && !short, why, cost, free, short };
+    },
+    // 改一次：身上或背包里的都行。{ ok, msg, paid, free, before, after, changed: [现在变了的那几条的下标] }，没改成时只有 ok / msg，不扣火星也不用掉免费次数
+    craft(item, op, idx) {
+      const i = bagIndex(item);
+      const it = i >= 0 ? G.save.bag[i] : item && G.SLOTS.map((s) => G.save.equip[s]).find((e) => e && e.uid === item.uid);
+      if (!it) return { ok: false, msg: G.T('没有这件装备') };
+      if (op === 'swap' && !(idx >= 0)) return { ok: false, msg: G.T('先点要换掉的那条') };
+      const c = G.smith.can(it, op, idx);
+      if (c.why !== null) return { ok: false, msg: c.why };
+      if (c.short) return { ok: false, msg: G.TF('火星不够，还差 {n}', { n: c.short }) };
+      const before = JSON.parse(JSON.stringify(it));
+      const r = G.smithOp(it, op, idx);
+      if (!r.ok) return { ok: false, msg: r.msg };
+      if (c.free) state.smith.free--;
+      else G.save.spark -= c.cost;
+      const old = before.affixes.map((a) => a.id + ':' + a.tier + ':' + a.v);
+      const changed = [];
+      it.affixes.forEach((a, k) => {
+        if (op === 'swap' ? k === idx : old.indexOf(a.id + ':' + a.tier + ':' + a.v) < 0) changed.push(k);
+      });
+      commit();
+      return { ok: true, msg: '', paid: c.free ? 0 : c.cost, free: c.free, before, after: JSON.parse(JSON.stringify(it)), changed };
+    },
   };
-
-  // ---------- 铁匠（forge-core，只有 ?smith=1 时才有 G.smith） ----------
-  // 火星现在只放在内存里，绝不写进存档（写了 spark: 0，以后老存档就不会再换算）；正式上线时只改 sparks / add 这两处。
-  // 路上碰到的铁匠：G.smith.visit(enc) 记下这次异兆，enc.free 是还能免费改几次，用完为止；换区（clearEnc）就没了，刷新也没了（enc 不存档）
-  if (G.SMITH_ON) {
-    let spark = G.SMITH.lab;
-    G.smith = {
-      sparks: () => spark,
-      add(n) {
-        return (spark = Math.max(0, spark + Math.round(n || 0)));
-      },
-      visit(enc) {
-        state.smith = enc || null;
-      },
-      free: () => (state.smith && state.smith.free > 0 ? state.smith.free : 0),
-      // 这件现在能不能这样改：{ ok, why, cost, free, short }。cost 是原价；free 时不收；short：还差多少火星
-      can(item, op, idx) {
-        const why = G.smithBlock(item, op, idx);
-        const cost = item ? G.smithCost(op, item.ilvl) : 0;
-        const free = G.smith.free() > 0;
-        const short = free ? 0 : Math.max(0, cost - spark);
-        return { ok: why === null && !short, why, cost, free, short };
-      },
-      // 改一次：身上或背包里的都行。{ ok, msg, paid, free, before, after, changed: [现在变了的那几条的下标] }，没改成时只有 ok / msg，不扣火星也不用掉免费次数
-      craft(item, op, idx) {
-        const i = bagIndex(item);
-        const it = i >= 0 ? G.save.bag[i] : item && G.SLOTS.map((s) => G.save.equip[s]).find((e) => e && e.uid === item.uid);
-        if (!it) return { ok: false, msg: G.T('没有这件装备') };
-        if (op === 'swap' && !(idx >= 0)) return { ok: false, msg: G.T('先点要换掉的那条') };
-        const c = G.smith.can(it, op, idx);
-        if (c.why !== null) return { ok: false, msg: c.why };
-        if (c.short) return { ok: false, msg: G.TF('火星不够，还差 {n}', { n: c.short }) };
-        const before = JSON.parse(JSON.stringify(it));
-        const r = G.smithOp(it, op, idx);
-        if (!r.ok) return { ok: false, msg: r.msg };
-        if (c.free) state.smith.free--;
-        else spark -= c.cost;
-        const old = before.affixes.map((a) => a.id + ':' + a.tier + ':' + a.v);
-        const changed = [];
-        it.affixes.forEach((a, k) => {
-          if (op === 'swap' ? k === idx : old.indexOf(a.id + ':' + a.tier + ':' + a.v) < 0) changed.push(k);
-        });
-        commit();
-        return { ok: true, msg: '', paid: c.free ? 0 : c.cost, free: c.free, before, after: JSON.parse(JSON.stringify(it)), changed };
-      },
-    };
-  }
 
   // ---------- 背包整理（拖拽 / 排序 / 丢弃 / 批量分解） ----------
   // 把背包里的物品挪到第 toIdx 格：那一格有东西就互换，否则排到末尾（背包是紧凑数组，顺序即存档顺序）
@@ -14244,15 +14235,15 @@
     return G.save.bag.filter((it) => it.rarity <= cap && !it.lk && !(keep && keep(it)));
   };
   // 一键分解：分掉 G.salvagePlan 里的物品（按背包顺序逐件结算，和以前一样）。
-  // 返回 { n, byRarity: [普通件数, 魔法件数, 稀有件数], gained: { 通货 id: 数量 } }，没有可分解的返回 null
+  // 返回 { n, byRarity: [普通件数, 魔法件数, 稀有件数], spark: 得到的火星 }，没有可分解的返回 null
   G.salvageBulk = function (maxRarity, keep) {
     const save = G.save;
     const go = new Set(G.salvagePlan(maxRarity, keep));
     const kept = [];
-    const out = { n: 0, byRarity: [0, 0, 0], gained: {} };
+    const out = { n: 0, byRarity: [0, 0, 0], spark: 0 };
     for (const it of save.bag) {
       if (go.has(it)) {
-        addResult(out.gained, G.salvageResult(it));
+        out.spark += G.salvageSpark(it);
         out.byRarity[it.rarity]++;
         out.n++;
       } else {
@@ -14261,7 +14252,7 @@
     }
     if (!out.n) return null;
     save.bag = kept;
-    for (const id in out.gained) grantCurrency(id, out.gained[id]);
+    out.spark = G.addSpark(out.spark, 'salvage');
     commit();
     return out;
   };
@@ -14740,9 +14731,9 @@
     return (1 + (P.S.rarity || 0) / 100) * (1 + G.runMods.rar);
   }
   function eliteRoll(lvl, x, z, rk) {
-    const rm = encRm() * (rk || 1), LE = G.LOOT.elite; // 装备件数 / 稀有度同精英（loot-trim）；通货照旧，每次至少 1 颗
+    const rm = encRm() * (rk || 1), LE = G.LOOT.elite; // 装备件数 / 稀有度同精英（loot-trim）；火星每次 G.SPARK.encOrb
     for (let i = 0, n = sealCount(LE.n); i < n; i++) G.spawnLoot('item', G.rollItem(lvl, G.rollRarity(rm * LE.rar)), x, z);
-    for (let i = 0, n = sealCount(1); i < n; i++) G.spawnLoot('cur', G.rollCurrency(), x, z);
+    G.addSpark(G.sparkAmt(G.SPARK.encOrb, lvl, 1 + G.runMods.qty), 'enc');
     if (Math.random() < SUPPORT_DROP.elite) G.spawnLoot('support', pickSupportGem(0.7), x, z);
     if (Math.random() < BLANK_DROP.elite) G.spawnLoot('blank', blankData(), x, z);
   }
@@ -14752,7 +14743,7 @@
     for (let i = 0, n = R.rare ? sealCount(R.rare) : 0; i < n; i++) G.spawnLoot('item', G.rollItem(lvl, 2), x, z);
     for (let i = 0, n = R.items ? sealCount(R.items) : 0; i < n; i++) G.spawnLoot('item', G.rollItem(lvl, G.rollRarity(rm)), x, z);
     for (let i = 0, n = R.magic ? sealCount(R.magic) : 0; i < n; i++) G.spawnLoot('item', G.rollItem(lvl, Math.max(1, G.rollRarity(rm * (R.magicRar || 1)))), x, z);
-    for (let i = 0, n = R.cur ? sealCount(R.cur) : 0; i < n; i++) G.spawnLoot('cur', G.rollCurrency(), x, z);
+    if (R.spark) G.addSpark(G.sparkAmt(R.spark, lvl, 1 + G.runMods.qty), 'enc');
     if (R.gem) {
       if (Math.random() < 0.5) G.spawnLoot('skill', pickSkillGem(0.7), x, z);
       else G.spawnLoot('support', pickSupportGem(0.7), x, z);
@@ -15358,7 +15349,7 @@
   // 每区第 G.STORY.soulArea 片地图里一个（这一片的开放式地图关掉、只有一片时放在那一片）：没听过（save.seen 没有 s.<区>）才出现，
   // 任何层级都有，余烛殿里没有，自动测试默认没有（G.storyOn）。
   // 不是敌人：不进 state.enemies / state.enc，不取 Math.random。站位按这一片已经建好的布局挑（见 soulSite），外观是画面层的事（world.js W.soulMake，
-  // 走到 G.ENC.lazy 以内才建）。F / 点它：听它说两句（旁白卡），通货直接加进 save.cur（不走掉落），然后散去（talk → fade → gone）
+  // 走到 G.ENC.lazy 以内才建）。F / 点它：听它说两句（旁白卡），火星直接到账（不走掉落），然后散去（talk → fade → gone）
   state.soul = null;
   const SOUL = { r: 3.5, talk: 6, fade: 1.6, startGap: 24, encGap: 10 };
   // 站位：死路旁支（openmap 的 spur）的房间芯优先，房间里怪群越少越好，离起点远一点；排除起点 / 首领场地 / 过道、
@@ -15437,17 +15428,101 @@
       feedWarn(G.T('走近一点'), 'far', 900);
       return false;
     }
-    const S = G.STORY.souls[s.zone], save = G.save, got = {};
+    const S = G.STORY.souls[s.zone];
     s.st = 'talk';
     s.t = 0;
-    for (const id in S.rw) {
-      save.cur[id] = (save.cur[id] || 0) + S.rw[id];
-      got[id] = S.rw[id];
-    }
+    const got = G.addSpark(G.sparkAmt(S.rw || 0, sparkLvl()), 'soul');
     G.see('s.' + s.zone);
     G.persist(); // 马上存：听过的不再出现，奖励不会再给一次
     if (G.ui && G.ui.soulTalk) G.ui.soulTalk(s, got);
     return true;
+  };
+
+  // =====================================================================
+  // 铁匠：第一次见面（forge-live）
+  // =====================================================================
+  // 打完第一个首领（save.cleared.ash 有了）、还没跟他说过话（没有 save.smith）时：首领倒下那一刻他站在传送门旁边 SMITH_MEET.portal 米，
+  // 之后每进一片地图（余烛殿除外）他站在入口前方约 SMITH_MEET.entry 米，直到说上话。F「说话」：打招呼、放两句旁白，旁白放完（或放不了）打开铁匠页，
+  // 那一刻才写 save.smith = 1（铁匠页签、背包里的「去找铁匠」从此出现）。说过话以后他还站在原地，F 直接打开铁匠页，换区就收走。
+  // 运行时 state.smithNpc = { H 外观, x, z, face, st: 'idle' 等你说话 / 'talk' 在说 / 'done' 说过了, t }，不存档；不取随机数
+  const SMITH_MEET = { portal: 5, entry: 6, r: 3.5, greet: 1.0, wait: 9, gap: 4 };
+  G.SMITH_MEET = SMITH_MEET;
+  const smithWant = () => !!(G.save.cleared && G.save.cleared.ash !== undefined && G.save.smith !== 1 && !state.pin && state.zone);
+  function smithClearNpc() {
+    const n = state.smithNpc;
+    if (n && n.H && G.world.smithRemove) G.world.smithRemove(n.H);
+    state.smithNpc = null;
+  }
+  // 从 (cx, cz) 往 a0 方向、离它 d 米的地方开始找一处能站的点：先试正对的方向，再左右各转 22.5° 一档，避开异兆和游魂
+  function smithSpot(cx, cz, d, a0) {
+    const W = G.world, far = (x, z) => state.enc.every((q) => dist(q.site.x, q.site.z, x, z) > SMITH_MEET.gap) && !(state.soul && dist(state.soul.x, state.soul.z, x, z) < SMITH_MEET.gap);
+    for (const dd of [d, d * 0.75, d * 1.25]) {
+      for (let k = 0; k < 16; k++) {
+        const a = a0 + (k & 1 ? -1 : 1) * Math.ceil(k / 2) * (Math.PI / 8);
+        const x = cx + Math.sin(a) * dd, z = cz + Math.cos(a) * dd;
+        if (W.walkable(x, z, 0.7) && W.walkable((x + cx) / 2, (z + cz) / 2, 0.4) && far(x, z)) return { x, z };
+      }
+    }
+    return null;
+  }
+  function smithPut(spot, faceX, faceZ) {
+    smithClearNpc();
+    if (!spot || !G.world.smithMake) return null;
+    const face = Math.atan2(faceX - spot.x, faceZ - spot.z);
+    const H = G.world.smithMake({ x: spot.x, z: spot.z, face, name: G.T('铁匠') });
+    return (state.smithNpc = { H, x: spot.x, z: spot.z, face, st: 'idle', t: 0 });
+  }
+  // 进区时：入口前方（屏幕上方，世界 −z）
+  function smithPlace() {
+    smithClearNpc();
+    if (!smithWant()) return null;
+    const st = state.zone.start;
+    return smithPut(smithSpot(st.x, st.z, SMITH_MEET.entry, Math.PI), st.x, st.z);
+  }
+  G.smithPlace = smithPlace; // 测试用
+  // 区域首领倒下、传送门刚开：站到门旁边（门和玩家连线的侧面），面朝门
+  function smithAtPortal() {
+    const pt = state.portal;
+    if (!pt || !smithWant()) return null;
+    const n = state.smithNpc;
+    if (n && n.st !== 'idle') return n;
+    const a = Math.atan2(P.x - pt.x, P.z - pt.z) + Math.PI / 2;
+    return smithPut(smithSpot(pt.x, pt.z, SMITH_MEET.portal, a), pt.x, pt.z);
+  }
+  G.smithAtPortal = smithAtPortal; // 测试用
+  // F 指着他：在 r 以内、没在说话（说过话的也算：F 打开铁匠页）
+  G.smithNear = function (r) {
+    const n = state.smithNpc;
+    return n && n.st !== 'talk' && !P.dead && dist(n.x, n.z, P.x, P.z) <= (r || SMITH_MEET.r) ? n : null;
+  };
+  G.smithTalk = function (n) {
+    if (!n || n !== state.smithNpc || n.st === 'talk' || P.dead) return false;
+    if (n.st === 'done') {
+      G.ui.open('smith');
+      return true;
+    }
+    n.st = 'talk';
+    n.t = 0;
+    n.narr = !!(G.ui && G.ui.smithMeet && G.ui.smithMeet());
+    if (G.world.smithGreet) G.world.smithGreet(n.H);
+    return true;
+  };
+  // 说话那几秒：打招呼的手势做完、两句旁白放完（最多等 SMITH_MEET.wait 秒）再开铁匠页，开了才记下 save.smith
+  G.updateSmithNpc = function (dt) {
+    const n = state.smithNpc;
+    if (!n || n.st !== 'talk') return;
+    n.t += dt;
+    if (P.dead) {
+      n.st = 'idle';
+      return;
+    }
+    if (n.t < SMITH_MEET.greet || (n.narr && n.t < SMITH_MEET.wait && G.ui.narrBusy && G.ui.narrBusy('m.smith'))) return;
+    G.ui.open('smith');
+    n.st = 'done';
+    G.save.smith = 1;
+    G.see('m.smith');
+    G.persist();
+    if (G.ui.smithTabs) G.ui.smithTabs();
   };
 
   // ---------- 拾烬客 ----------
@@ -15469,24 +15544,23 @@
     for (let i = 0; i < T.items; i++) {
       const rar = i === 0 ? 2 : Math.max(1, G.rollRarity(encRm()));
       const item = G.rollItem(lvl, rar, want[i % want.length]);
-      out.push({ kind: 'item', item, price: item.rarity >= 2 ? T.price.rare : T.price.magic });
+      out.push({ kind: 'item', item, price: G.sparkPrice(item.rarity >= 2 ? T.price.rare : T.price.magic, lvl) });
     }
     // 有职业时只摆能用的宝石；能用的技能都学会了（挑出来的是学会了的）就换成一颗辅助宝石，不摆没用的
-    let gem = Math.random() < 0.5 ? { kind: 'skill', data: pickSkillGem(0.7, true), price: T.price.gem } : null;
-    if (!gem || save.skills[gem.data.id]) gem = { kind: 'support', data: pickSupportGem(0.7), price: T.price.gem };
+    const gp = G.sparkPrice(T.price.gem, lvl);
+    let gem = Math.random() < 0.5 ? { kind: 'skill', data: pickSkillGem(0.7, true), price: gp } : null;
+    if (!gem || save.skills[gem.data.id]) gem = { kind: 'support', data: pickSupportGem(0.7), price: gp };
     out.push(gem);
     // 另外固定一格辅助宝石（辅助种类多了，support-expand）：和上一格不重样
     let sid = pickSupportGem(0.7);
     for (let k = 0; k < 6 && out[out.length - 1].data === sid; k++) sid = pickSupportGem(0.7);
-    out.push({ kind: 'support', data: sid, price: T.price.gem });
+    out.push({ kind: 'support', data: sid, price: gp });
     const rq = ENC_RELIC && typeof G.relicTraderPick === 'function' ? G.relicTraderPick() : null;
-    if (rq && G.rollRelic) out.push({ kind: 'item', item: G.rollRelic(rq, lvl), price: T.price.relic, relic: true });
+    if (rq && G.rollRelic) out.push({ kind: 'item', item: G.rollRelic(rq, lvl), price: G.sparkPrice(T.price.relic, lvl), relic: true });
     return out;
   }
-  G.traderCanPay = function (price) {
-    for (const id in price) if ((G.save.cur[id] || 0) < price[id]) return false;
-    return true;
-  };
+  // 价钱都是火星（整数）
+  G.traderCanPay = (price) => (G.save.spark || 0) >= price;
   // 买第 i 件：付钱、进背包（宝石照拾取的规则学会 / 升级 / 化尘）。返回 true / 失败原因
   G.traderBuy = function (i) {
     const enc = state.trader, save = G.save;
@@ -15494,7 +15568,7 @@
     if (!o || o.sold) return 'none';
     if (!G.traderCanPay(o.price)) return 'cost';
     if (o.kind === 'item' && save.bag.length >= BAG_SIZE) return 'bag';
-    for (const id in o.price) save.cur[id] -= o.price[id];
+    save.spark -= o.price;
     o.sold = true;
     if (o.kind === 'item') {
       save.bag.push(o.item);
@@ -15527,11 +15601,10 @@
     }
     return G.SLOTS.includes(id) ? { slot: id, baseIdx: undefined, label: G.SLOT_NAME[id] } : null;
   };
-  // 下一次的价：原价 × (1 + step × 这个拾烬客已经碰过的次数)，每种向上取整
+  // 下一次的价（火星）：原价 × (1 + step × 这个拾烬客已经碰过的次数)，按拾烬客所在地点的等级，四舍五入到 5
   G.gamblePrice = function (enc) {
-    const g = G.GAMBLE, k = (enc && enc.gk) | 0, out = {};
-    for (const id in g.price) out[id] = Math.ceil(g.price[id] * (1 + g.step * k) - 1e-9);
-    return out;
+    const g = G.GAMBLE, k = (enc && enc.gk) | 0;
+    return G.sparkPrice(g.price * (1 + g.step * k), enc ? enc.level : G.save.level);
   };
   // u ∈ [0, 1) → 稀有度（按 G.GAMBLE.odds）
   G.gambleRarity = function (u) {
@@ -15550,7 +15623,7 @@
     const price = G.gamblePrice(enc);
     if (!G.traderCanPay(price)) return 'cost';
     if (save.bag.length >= BAG_SIZE) return 'bag';
-    for (const c in price) save.cur[c] -= price[c];
+    save.spark -= price;
     enc.gk = (enc.gk | 0) + 1;
     const item = G.rollItem(enc.level, G.gambleRarity(Math.random()), opt.slot, opt.baseIdx);
     save.bag.push(item);
@@ -15559,19 +15632,15 @@
     G.persist();
     return item;
   };
-  // 卖：背包里的一件，按分解的价收（魔法以上再加 1 颗微光尘）
+  // 卖：背包里的一件，按分解的价收（魔法以上再加 G.SPARK.sellPlus，见 G.sellSpark）。返回得到的火星数（拾烬客面板写「卖掉了「X」，得到 …」），不能卖返回 false
   G.traderSell = function (item) {
     const save = G.save, i = save.bag.indexOf(item);
     if (!state.trader || i < 0 || item.lk) return false; // 锁定的不卖
     save.bag.splice(i, 1);
-    const res = G.salvageResult(item);
-    if (item.rarity >= 1) res.dust = (res.dust || 0) + 1;
-    for (const id in res) grantCurrency(id, res[id]);
-    const txt = resultText(res);
-    Object.defineProperty(res, 'txt', { value: txt }); // 拾烬客面板写「卖掉了「X」，得到 …」（toast-zero：不弹 toast；不可枚举，res 照旧只列通货）
+    const n = G.addSpark(G.sellSpark(item), 'sell');
     G.sfx('pickup');
     G.persist();
-    return res;
+    return n;
   };
   // 烛芯 2 换 1（层级 ≥ fragTier，不要钱）：从你最多的其它种类里扣 swap 个，换 1 个 want
   G.traderSwap = function (want) {
@@ -15655,6 +15724,7 @@
     const level = G.pinLevel(tier);
     state.zone = W.buildZone(G.PINNACLE, level);
     state.soul = null; // 余烛殿里没有安静的游魂（外观随 buildZone 清掉）
+    state.smithNpc = null; // 也没有铁匠（外观同样随 buildZone 清掉）
     if (W.setGloom) W.setGloom(null);
     state.tier = tier; // 掉落的层级判定按余烛殿的层级；state.zoneIdx 保持原值（G.ZONES 里没有余烛殿）
     const br = state.zone.feats.filter((f) => f.kind === 'brazier').sort((a, b) => a.i - b.i).map((f) => ({ x: f.x, z: f.z }));
@@ -15873,8 +15943,7 @@
     const PK = save.pinnacle;
     const ilvl = Math.max(1, e.level), x = e.x, z = e.z;
     for (let i = 0; i < 3; i++) G.spawnLoot('item', G.rollItem(ilvl, 2), x, z);
-    for (const id of ['exalt', 'exalt', 'divine']) G.spawnLoot('cur', id, x, z);
-    for (let i = 0; i < 3; i++) G.spawnLoot('cur', G.rollCurrency(), x, z);
+    G.addSpark(G.sparkAmt(G.SPARK.pin, ilvl), 'kill', x, z);
     G.spawnLoot('blank', blankData(), x, z);
     for (let i = 0; i < 2; i++) G.spawnLoot('support', pickSupportGem(i ? 0.7 : 1), x, z);
     // 巅峰渊契：首杀必掉；之后 chance、连续 pity 次没掉下一次必掉。两件里还没拾到过的优先，都拾到过就各半
@@ -15913,7 +15982,7 @@
   // 主线（quest D1，设计稿 game-workspace/notes/quest-design）
   // =====================================================================
   // 只读现有进度（cleared / lastZone / tier）和「走到首领场地门口」，不加新事件。推进时不取随机数、不改任何模拟用到的状态：
-  // 奖励直接加进 save.cur，提示交给界面层排队（G.ui.questDone）。固定种子的仗打出来和没有主线时逐位相同
+  // 奖励（火星）直接到账，提示交给界面层排队（G.ui.questDone）。固定种子的仗打出来和没有主线时逐位相同
   const questFns = [];
   // D3 的挂钩：首领步和进轮回层级 1 那一步在这次游戏里真正完成时（不是读档推算出来的）调 fn({ step, id, zone, live: true })
   // （层级步没有 zone）。界面层拿它排旁白卡（ui.js updateNarr）。
@@ -15955,19 +16024,11 @@
     if (n <= from) return 0;
     Q.n = n;
     if (!live) return 0;
-    const got = {};
-    let any = false;
-    for (let k = from; k < n; k++) {
-      const rw = G.QUEST[k].rw;
-      if (!rw) continue;
-      for (const id in rw) {
-        save.cur[id] = (save.cur[id] || 0) + rw[id];
-        got[id] = (got[id] || 0) + rw[id];
-        any = true;
-      }
-    }
+    let got = 0;
+    for (let k = from; k < n; k++) got += G.QUEST[k].rw ? G.sparkAmt(G.QUEST[k].rw, sparkLvl()) : 0;
+    got = G.addSpark(got, 'quest');
     G.persist(); // 马上存：走到门口这一步没有别的存档痕迹，不等 10 秒自动存档，关页面后不会再给一次
-    if (G.ui && G.ui.questDone) G.ui.questDone(n, any ? got : null);
+    if (G.ui && G.ui.questDone) G.ui.questDone(n, got || null);
     for (let k = from; k < n; k++) {
       const q = G.QUEST[k];
       if (q.kind !== 'boss' && q.kind !== 'tier') continue;
@@ -16092,6 +16153,7 @@
     G.rollEncounters(state.zone, tier); // 异兆：只选址（道具和怪都懒生成），刷完怪之后才掷，进区时的怪物列表不变
     state.zone.ms.enc = performance.now() - te;
     soulPlace(); // 安静的游魂（story-pack）：异兆的点位定了以后再挑，不和它们挤
+    smithPlace(); // 铁匠（forge-live）：打完第一个首领、还没说过话时站在入口前面
 
     G.computeStats();
     P.dead = false;
