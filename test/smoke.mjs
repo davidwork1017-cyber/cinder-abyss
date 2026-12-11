@@ -23606,21 +23606,33 @@ async function mainBody() {
       for (const on of [true, false]) {
         await pxUi(on);
         for (const kind of ['trader', 'box']) {
-          const m = await ev((kind) => {
+          await ev((kind) => {
             G.debug.hold(true);
             const enc = EK.put(kind, 0, 2);
             T.tp(enc.site.x, enc.site.z + 2.4);
             EK.step(1 / 60);
             G.ui.update();
-            const el = document.querySelector('.ipr[data-ip="' + kind + '"]');
-            if (!el) return { kind, miss: 1 };
-            for (const a of el.getAnimations({ subtree: true })) a.finish();
-            const kb = el.querySelector('kbd'), cs = getComputedStyle(kb), b = kb.getBoundingClientRect();
-            let op = 1;
-            for (let e = kb; e && e !== document.documentElement; e = e.parentElement) op *= +getComputedStyle(e).opacity;
-            return { kind, on: el.classList.contains('on'), txt: kb.textContent, disp: cs.display, vis: cs.visibility, op: +op.toFixed(3), box: [b.x, b.y, b.width, b.height].map((v) => +v.toFixed(1)) };
           }, kind);
-          if (m.miss || !m.on || m.disp === 'none' || !(m.box[2] >= 8 && m.box[3] >= 8)) {
+          // 拾烬客的小签要等名牌就位后挪到名牌上方：跑几帧，位置稳了再量、再截
+          const look = () =>
+            ev((kind) => {
+              const el = document.querySelector('.ipr[data-ip="' + kind + '"]');
+              if (!el) return { kind, miss: 1 };
+              for (const a of el.getAnimations({ subtree: true })) a.finish();
+              const kb = el.querySelector('kbd'), cs = getComputedStyle(kb), b = kb.getBoundingClientRect();
+              let op = 1;
+              for (let e = kb; e && e !== document.documentElement; e = e.parentElement) op *= +getComputedStyle(e).opacity;
+              return { kind, shown: el.classList.contains('on'), txt: kb.textContent, disp: cs.display, vis: cs.visibility, op: +op.toFixed(3), box: [b.x, b.y, b.width, b.height].map((v) => +v.toFixed(1)) };
+            }, kind);
+          let m = null;
+          for (let k = 0, prev = ''; k < 10; k++) {
+            await frames(2);
+            m = await look();
+            const key = JSON.stringify(m.box);
+            if (key === prev) break;
+            prev = key;
+          }
+          if (m.miss || !m.shown || m.disp === 'none' || !(m.box[2] >= 8 && m.box[3] >= 8)) {
             res.push({ on, ...m, cr: 0 });
             continue;
           }
@@ -23629,7 +23641,11 @@ async function mainBody() {
             await ev(([k, h]) => (document.querySelector('.ipr[data-ip="' + k + '"] kbd').style.color = h ? 'transparent' : ''), [kind, hide]);
             return pngDecode(await page.screenshot({ clip, animations: 'disabled' }));
           };
-          const A = await shot(false), B = await shot(true);
+          const A = await shot(false), B = await shot(true), m2 = await look();
+          if (JSON.stringify(m2.box) !== JSON.stringify(m.box)) {
+            res.push({ on, ...m, moved: m2.box, cr: 0 });
+            continue;
+          }
           // 字的像素：两张差得多的。每个像素算字色和同一处底色的对比，取第 80 百分位（边上的抗锯齿像素不算数）
           const cr = [];
           for (let i = 0; i < A.px.length; i += 4) {
@@ -23647,7 +23663,7 @@ async function mainBody() {
       await pxUi(px0);
       await ev(() => (G.debug.hold(false), EK.done(), G.ui.update()));
     }
-    const bad = res.filter((r) => !(r.on && r.txt === 'F' && r.disp !== 'none' && r.vis === 'visible' && r.op >= 0.9 && r.box[2] >= 8 && r.box[3] >= 8 && r.glyph >= 6 && r.cr >= 4.5));
+    const bad = res.filter((r) => !(r.shown && r.txt === 'F' && r.disp !== 'none' && r.vis === 'visible' && r.op >= 0.9 && r.box[2] >= 8 && r.box[3] >= 8 && r.glyph >= 6 && r.cr >= 4.5));
     assert(res.length === 4 && !bad.length, 'F 键帽看不清（像素界面开 / 关 × 拾烬客 / 缚匣）：' + JSON.stringify(bad.length ? bad : res));
     return res.map((r) => (r.on ? '像素' : '原样') + '·' + r.kind + ' 对比 ' + r.cr + '（' + r.glyph + ' 个字像素，' + r.box[2] + '×' + r.box[3] + ' px）').join('，');
   });
