@@ -30,7 +30,7 @@
  },
  "sting_death": {
   "sting": true,
-  "maxS": 6.5
+  "maxS": 7.6
  },
  "title_main": {
   "zone": "title",
@@ -126,7 +126,8 @@
   "bpm": 140,
   "beatsPerBar": 4,
   "bars": 18,
-  "frames": 1481143
+  "frames": 1481143,
+  "grMax": 5
  },
  "rift_boss": {
   "zone": "rift",

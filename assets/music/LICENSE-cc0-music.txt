@@ -1,0 +1,73 @@
+CC0 music used in this folder
+=============================
+
+Three of the music files in this folder are edited from tracks that their
+composers released on OpenGameArt.org under CC0 1.0. Every other music file
+here is AI-generated (see PROVENANCE.md). Each page below names the composer
+as the author/uploader and lists "License(s): CC0". A snapshot of each page
+(fetched 2026-12-11, 06:11-06:12 UTC) and its sha256 are kept in our review
+repository under licences/cc0-music/. The original downloads are not
+redistributed; only the edited game files are.
+
+frost_explore.ogg / frost_explore.m4a
+  Title:    Crystal Glades (crystalglade_1.ogg)
+  Author:   Tozan
+  URL:      https://opengameart.org/content/crystal-glades
+  Page:     "License(s): CC0"
+            "Copyright/Attribution Notice: CC0 Attribution Optional"
+  Download: https://opengameart.org/sites/default/files/crystalglade_1.ogg
+            sha256 81681729fb10d05715cb64850f4efc66cc7ce2ea44ae846be5cc9e479c77f9d3
+  Retrieved: 2026-12-11
+  Edits:    61 s loop cut from the 131-258 s section, gentle high shelf
+            (5 kHz, -2 dB), loudness normalised, re-encoded.
+
+abyss_explore.ogg / abyss_explore.m4a
+  Title:    The Deeper Caverns (the_deeper_caverns.flac)
+  Author:   Tsorthan Grove
+  URL:      https://opengameart.org/content/the-deeper-caverns
+  Page:     "License(s): CC0"
+            "Copyright/Attribution Notice: CC0 / Public Domain. No Rights
+            Reserved. Free to use, no attribution required."
+  Download: https://opengameart.org/sites/default/files/the_deeper_caverns.flac
+            sha256 895d2d438e0063ca688bbc6b3639c214d8e4a55e22b4b7b8b2a572bc7c947950
+  Retrieved: 2026-12-11
+  Edits:    pitched down one semitone by resampling, 64 s loop cut from the
+            90-187 s section, loudness normalised, re-encoded.
+
+sting_death.ogg / sting_death.m4a
+  Title:    Game Over Dark Short Music Clips (gameoverstrangesounding.wav)
+  Author:   Robin Lamb
+  URL:      https://opengameart.org/content/game-over-dark-short-music-clips
+  Page:     "License(s): CC0"
+            "Copyright/Attribution Notice: Robin Lamb"
+  Download: https://opengameart.org/sites/default/files/gameoverstrangesounding.wav
+            sha256 65592d858a0dee281c0546c4314fbc9674335c7105c2c37a0ac7ebffd15b3eb9
+  Retrieved: 2026-12-11
+  Edits:    first 7.6 s with a 0.15 s fade at the end, loudness normalised,
+            re-encoded.
+
+The exact processing parameters for each file are recorded in provenance.json.
+
+CC0 1.0 Universal (CC0 1.0) Public Domain Dedication - deed summary
+https://creativecommons.org/publicdomain/zero/1.0/
+
+  No Copyright
+  The person who associated a work with this deed has dedicated the work to
+  the public domain by waiving all of his or her rights to the work worldwide
+  under copyright law, including all related and neighboring rights, to the
+  extent allowed by law.
+  You can copy, modify, distribute and perform the work, even for commercial
+  purposes, all without asking permission.
+
+  Other Information
+  In no way are the patent or trademark rights of any person affected by CC0,
+  nor are the rights that other persons may have in the work or in how the
+  work is used, such as publicity or privacy rights.
+  Unless expressly stated otherwise, the person who associated a work with
+  this deed makes no warranties about the work, and disclaims liability for
+  all uses of the work, to the fullest extent permitted by applicable law.
+  When using or citing the work, you should not imply endorsement by the
+  author or the affirmer.
+
+We credit the three composers in the game's credits page even though none of
+them requires attribution.

@@ -1,6 +1,6 @@
 # 录制音乐的来源记录
 
-这里的音乐由 ACE-Step 1.5 根据我们写的文字描述生成（2026-12-01 用户批准 AI 生成音乐），再由 `tools/music/build.mjs` 剪成循环、统一响度、编码。机器可读的同一份在 `provenance.json`，循环点和对齐指纹在 `manifest.json`。
+这里的音乐大多由 ACE-Step 1.5 根据我们写的文字描述生成（2026-12-01 用户批准 AI 生成音乐），另有 3 首是 OpenGameArt 上以 CC0 公开的曲子（2026-12-11 用户同意 AI 和 CC0 混用，见下面「CC0 曲子」），都由 `tools/music/build.mjs` 剪成循环、统一响度、编码。机器可读的同一份在 `provenance.json`，循环点和对齐指纹在 `manifest.json`。
 
 提示词只写乐器、情绪、速度、调和拍号，不提任何游戏、作曲家、乐队或歌曲；全是纯音乐（歌词 `[Instrumental]`）。源 FLAC 和每个候选都在审核仓库里，不进这个仓库。
 
@@ -16,7 +16,11 @@
 
 这些组件都不限制生成的音频、不禁止商用。游戏只用生成的音频，不分发模型。
 
-合计 11.13 MB（Ogg Opus）/ 13.16 MB（AAC），按区懒加载，每区一套不到 2.2 MB；客户端只下它能放的那一种。缺槽位时按 manifest.json 里各区的 alias 用同区另一首顶上（现在六个大区都齐了，没有 alias）。
+## CC0 曲子
+
+下面标「CC0」的几首来自 OpenGameArt，页面写明 CC0，上传者就是作者本人（2026-12-11 用户决定：页面快照和 sha256 存档、上传者是作曲者时，只有页面声明的 CC0 也算数）。页面快照在审核仓库 `licences/cc0-music/`，每首的页面原文、下载地址和 sha256 写在各自那一节；许可证文本在 `LICENSE-cc0-music.txt`。下载的原文件不进仓库，这里只放剪好的游戏文件。
+
+合计 10.96 MB（Ogg Opus）/ 13.16 MB（AAC），按区懒加载，每区一套不到 2.2 MB；客户端只下它能放的那一种。缺槽位时按 manifest.json 里各区的 alias 用同区另一首顶上（现在六个大区都齐了，没有 alias）。
 
 ## 每一首
 
@@ -46,14 +50,14 @@
 - 候选：`ash_boss/take04`（种子 4367，源文件 sha256 `3176b4ce450b8d8a56d2cd033475a2ecc8f7bbd3b495a827f52bf7d8758d64b5`，审核仓库 db4a345）
 - 生成：ACE-Step 1.5 turbo (AIO, ComfyUI repack)，8 步，cfg 1，euler / simple，140 BPM，D minor (dorian)，4/4；保存前固定 -6 dB
 - 提示词：instrumental dark fantasy game boss battle music, 140 BPM, 4/4 time, D dorian minor, centred firmly on the root note D with a constant low D drone, low register only, dark and warm, muffled heavy low end, deep cellos and double basses playing a continuous driving ostinato on D, low trombones and tubas, deep war drums and low toms on every beat, no high strings, no bright brass, no high percussion, darker and heavier than the regular fight music, steady relentless pulse that never stops, mid-focused mix that leaves room for sound effects, no cymbal wash, no bright hi-hats, not dense, no intro build, no fade in, no fade out, no ending, no pauses, no silence, no breaks, no stops, no vocals, no lead singer, original composition
-- 处理：循环从 10.2725 s 起 16 小节（1316571 帧），首尾折叠 20571 帧；增益 6.1 dB，限幅 2.44 dB；-17.2 LUFS，真峰值 -1.7 dBTP；ffmpeg n8.1.3-1018-g945159fc5b-20261130
+- 处理：循环从 10.2725 s 起 16 小节（1316571 帧），首尾折叠 20571 帧；增益 5.87 dB，限幅 2.5 dB，母带真峰值压到 ≤ -1.79 dBTP（编码后两种格式都 ≤ −1 dBTP）；-17.4 LUFS，真峰值 -2 dBTP；ffmpeg n8.1.3-1018-g945159fc5b-20261130
 
-### `frost_explore`
+### `frost_explore`（CC0）
 
-- 候选：`frost_explore/take01`（种子 20006，源文件 sha256 `30e1301f7597b8428b43d4de157606c261a977a7e19e68f631ca4e710a02abc1`，审核仓库 db4a345）
-- 生成：ACE-Step 1.5 turbo (AIO, ComfyUI repack)，8 步，cfg 1，euler / simple，63 BPM，E minor (dorian), 12/8 feel，4/4；保存前固定 -6 dB
-- 提示词：instrumental dark fantasy game exploration music, 63 BPM, 12/8 time, E dorian minor, still, glassy, misty, melancholic, soft glass bells, celesta, felt piano, bowed string harmonics, gentle triplet lilt, centred on the root note E, continuous, unbroken, steady, no intro build, no fade in, no fade out, no ending, no pauses, no silence, no breaks, no stops, no vocals, no lead singer, original composition
-- 处理：循环从 30.5206 s 起 16 小节（2925714 帧），首尾折叠 45714 帧；增益 5 dB，限幅 2.27 dB；-17.2 LUFS，真峰值 -2 dBTP；ffmpeg n8.1.3-1018-g945159fc5b-20261130
+- 曲子：Crystal Glades (crystalglade_1.ogg)，作者 Tozan（https://opengameart.org/content/crystal-glades，页面日期 2019-07-23）
+- 许可证：CC0 1.0 (stated on the OpenGameArt page)；页面原文「License(s): CC0」「Copyright/Attribution Notice: CC0 Attribution Optional」；2026-12-11 下载
+- 下载文件：`crystalglade_1.ogg`（https://opengameart.org/sites/default/files/crystalglade_1.ogg），sha256 `81681729fb10d05715cb64850f4efc66cc7ce2ea44ae846be5cc9e479c77f9d3`；页面快照 cinder-ai-src `licences/cc0-music/pages/crystal-glades.html`（sha256 `9fcab6a947fb5a73bfd085a0cd2c73a8abbab1cdd199d695bde8eee46d691c23`，审核仓库 4e5325d）
+- 处理：源文件 131–258 s 里取循环，起点在源文件 156.7143 s，16 小节长（2925714 帧，按槽位的名义节拍算；曲子本身没有稳定拍子），首尾折叠 45714 帧；高架滤波 5000 Hz -2 dB；增益 6.1 dB，限幅 0 dB；-17 LUFS，真峰值 -3.7 dBTP；ffmpeg n8.1.3-1018-g945159fc5b-20261130
 
 ### `frost_fight`
 
@@ -71,10 +75,10 @@
 
 ### `storm_explore`
 
-- 候选：`storm_explore/take01`（种子 30030，源文件 sha256 `8da90afcac5e2d8e7b28df5860121ca0e04935e0f96e6088da08ec5b68b88d3b`，审核仓库 db4a345）
+- 候选：`storm_explore/take04`（种子 33006，源文件 sha256 `8d110f29d3ca03e43d0b99156f77d017289c68b3210d2edac76cf3f9a42e0166`，审核仓库 4e5325d）
 - 生成：ACE-Step 1.5 turbo (AIO, ComfyUI repack)，8 步，cfg 1，euler / simple，72 BPM，G phrygian dominant，4/4；保存前固定 -6 dB
-- 提示词：instrumental dark fantasy game exploration music, 72 BPM, 4/4 time, G phrygian dominant, charged, ominous, mechanical, low horns, soft tremolo strings, quiet clockwork-like ticking percussion, centred on the root note G, continuous, unbroken, steady, no intro build, no fade in, no fade out, no ending, no pauses, no silence, no breaks, no stops, no vocals, no lead singer, original composition
-- 处理：循环从 30.4159 s 起 16 小节（2560000 帧），首尾折叠 40000 帧；增益 5.43 dB，限幅 2.5 dB；-17.9 LUFS，真峰值 -1.8 dBTP；ffmpeg n8.1.3-1018-g945159fc5b-20261130
+- 提示词：instrumental dark fantasy game exploration music, acoustic orchestral recording, live acoustic instruments only, 72 BPM, 4/4 time, G phrygian dominant, charged, ominous, brooding, low horns and low brass swells, soft tremolo cellos and basses, steady clockwork ticking played on an acoustic woodblock and the rim of a frame drum, soft low frame drum pulse, wordless low choir-like pad, centred on the root note G, continuous, unbroken, steady, no electronic sounds, no synthesizer, no synth pads, no drum machine, no lo-fi, no chiptune, no trip-hop, no vocal chops, no sampled voice, not playful, not quirky, not whimsical, not cartoonish, no marimba, no kalimba, no music box, no intro build, no fade in, no fade out, no ending, no pauses, no silence, no breaks, no stops, no vocals, no lead singer, original composition
+- 处理：只在源文件 80–144.3 s 里找，循环从 83.3632 s 起 16 小节（2560000 帧），首尾折叠 40000 帧；增益 5.6 dB，限幅 1.03 dB；-17 LUFS，真峰值 -2 dBTP；ffmpeg n8.1.3-1018-g945159fc5b-20261130
 
 ### `storm_fight`
 
@@ -90,12 +94,12 @@
 - 提示词：instrumental dark fantasy game boss battle music, 144 BPM, 4/4 time, G phrygian dominant, grand and relentless, driving steady four-on-the-floor low drums, tight rhythm, locked tempo, string-led, a strong tight kick drum and a low taiko pulse on every beat, driving low string ostinato in steady eighth notes on G, cellos and basses, low brass accents, centred firmly on the root note G with a constant low G drone, low register only, dark and warm, muffled heavy low end, no high strings, no bright brass, no high percussion, darker and heavier than the regular fight music, steady relentless pulse that never stops, mid-focused mix that leaves room for sound effects, no cymbal wash, no bright hi-hats, not dense, no intro build, no fade in, no fade out, no ending, no pauses, no silence, no breaks, no stops, no vocals, no lead singer, original composition
 - 处理：循环从 37.4786 s 起 16 小节（1280000 帧），首尾折叠 20000 帧；增益 2.6 dB，限幅 0 dB；-16.9 LUFS，真峰值 -2.8 dBTP；ffmpeg n8.1.3-1018-g945159fc5b-20261130
 
-### `abyss_explore`
+### `abyss_explore`（CC0）
 
-- 候选：`abyss_explore/take02`（种子 40024，源文件 sha256 `52ea5df8608e025e515d9b698043a09649ca677e4700f43e912dd8990ae450a9`，审核仓库 db4a345）
-- 生成：ACE-Step 1.5 turbo (AIO, ComfyUI repack)，8 步，cfg 1，euler / simple，60 BPM，C# phrygian，4/4；保存前固定 -6 dB
-- 提示词：instrumental dark fantasy game exploration music, 60 BPM, 4/4 time, C sharp phrygian, hollow, smouldering, oppressive, vast, hollow low drones, low bells, soft sub pulse, breathy low wind instruments, centred on the root note C sharp, continuous, unbroken, steady, no intro build, no fade in, no fade out, no ending, no pauses, no silence, no breaks, no stops, no vocals, no lead singer, original composition
-- 处理：循环从 49.9913 s 起 16 小节（3072000 帧），首尾折叠 48000 帧；增益 10.9 dB，限幅 2.5 dB；-18.4 LUFS，真峰值 -2 dBTP；ffmpeg n8.1.3-1018-g945159fc5b-20261130
+- 曲子：The Deeper Caverns (the_deeper_caverns.flac)，作者 Tsorthan Grove（https://opengameart.org/content/the-deeper-caverns，页面日期 2021-12-12）
+- 许可证：CC0 1.0 (stated on the OpenGameArt page)；页面原文「License(s): CC0」「Copyright/Attribution Notice: CC0 / Public Domain. No Rights Reserved. Free to use, no attribution required.」；2026-12-11 下载
+- 下载文件：`the_deeper_caverns.flac`（https://opengameart.org/sites/default/files/the_deeper_caverns.flac），sha256 `895d2d438e0063ca688bbc6b3639c214d8e4a55e22b4b7b8b2a572bc7c947950`；页面快照 cinder-ai-src `licences/cc0-music/pages/the-deeper-caverns.html`（sha256 `a1a1a6fa812e0cfbd35eb6625cd6252e10628a9de8cb6f5c2b5c5293dc8a0493`，审核仓库 4e5325d）
+- 处理：源文件 90–187 s 里取循环，起点在源文件 102.9783 s，16 小节长（3072000 帧，按槽位的名义节拍算；曲子本身没有稳定拍子），首尾折叠 48000 帧；重采样移调 -1 半音（ffmpeg asetrate + aresample (soxr)，长度跟着变）；增益 8.4 dB，限幅 0 dB；-17 LUFS，真峰值 -3.1 dBTP；ffmpeg n8.1.3-1018-g945159fc5b-20261130
 
 ### `abyss_fight`
 
@@ -123,7 +127,7 @@
 - 候选：`rift_fight/take01`（种子 51003，源文件 sha256 `2811efeb819fcdcdb3fc7566c4e6d86bd999fdeb90c8cb44c2991f1ed5716aab`，审核仓库 db4a345）
 - 生成：ACE-Step 1.5 turbo (AIO, ComfyUI repack)，8 步，cfg 1，euler / simple，140 BPM，F minor，4/4；保存前固定 -9 dB
 - 提示词：instrumental dark fantasy game combat music, 140 BPM, 4/4 time, F minor, urgent, cosmic, darker not brighter, string ostinato on F, frame drums, airy pad underneath, centred on the root note F, steady, mid-focused mix that leaves room for sound effects, no cymbal wash, no bright hi-hats, not dense, no intro build, no fade in, no fade out, no ending, no pauses, no silence, no breaks, no stops, no vocals, no lead singer, original composition
-- 处理：循环从 29.1469 s 起 18 小节（1481143 帧），首尾折叠 20571 帧；增益 2.3 dB，限幅 0 dB；-21.4 LUFS，真峰值 -1.6 dBTP；ffmpeg n8.1.3-1018-g945159fc5b-20261130
+- 处理：循环从 29.1469 s 起 18 小节（1481143 帧），首尾折叠 20571 帧；增益 6.7 dB，限幅 4.8 dB（按真峰值检测，最多 5 dB）；-17.1 LUFS，真峰值 -2 dBTP；ffmpeg n8.1.3-1018-g945159fc5b-20261130
 
 ### `rift_boss`
 
@@ -160,12 +164,12 @@
 - 提示词：instrumental short triumphant musical sting for a dark fantasy game, about 5 seconds of music, rising swell of low brass and strings with a frame drum hit, resolving on an open fifth chord of D and A, then natural decay ring-out to silence, 70 BPM, 4/4 time, D, no vocals, original composition
 - 处理：短音乐，取 0–5.15 s；增益 4.7 dB，限幅 0 dB；-17 LUFS，真峰值 -5.1 dBTP；ffmpeg n8.1.3-1018-g945159fc5b-20261130
 
-### `sting_death`
+### `sting_death`（CC0）
 
-- 候选：`sting_death/take03`（种子 4502，源文件 sha256 `182bd4364d29e37a19c19479ca2d74e5de1477b79ac871c09b9958d57b00330a`，审核仓库 db4a345）
-- 生成：ACE-Step 1.5 turbo (AIO, ComfyUI repack)，8 步，cfg 1，euler / simple，70 BPM，D minor，4/4；保存前固定 -6 dB
-- 提示词：instrumental short dark musical sting for a dark fantasy game, about 3 to 4 seconds of music, low descending phrase of low strings and low horn, falling, mournful and dark, then natural decay ring-out to silence, 70 BPM, 4/4 time, D minor, no vocals, original composition
-- 处理：短音乐，取 0–6.5 s；增益 12.8 dB，限幅 2.5 dB；-20.4 LUFS，真峰值 -2 dBTP；ffmpeg n8.1.3-1018-g945159fc5b-20261130
+- 曲子：Game Over Dark Short Music Clips (gameoverstrangesounding.wav)，作者 Robin Lamb（https://opengameart.org/content/game-over-dark-short-music-clips，页面日期 2022-12-31）
+- 许可证：CC0 1.0 (stated on the OpenGameArt page)；页面原文「License(s): CC0」「Copyright/Attribution Notice: Robin Lamb」；2026-12-11 下载
+- 下载文件：`gameoverstrangesounding.wav`（https://opengameart.org/sites/default/files/gameoverstrangesounding.wav），sha256 `65592d858a0dee281c0546c4314fbc9674335c7105c2c37a0ac7ebffd15b3eb9`；页面快照 cinder-ai-src `licences/cc0-music/pages/game-over-dark-short-music-clips.html`（sha256 `933f408177cd928cafeb0f6edd09adeb6662cb30c2b47416b9ac4be025d79173`，审核仓库 4e5325d）
+- 处理：短音乐，取源文件 0–7.6 s，结尾 0.15 s 淡出；增益 10.4 dB，限幅 0 dB；-17 LUFS，真峰值 -3.6 dBTP；ffmpeg n8.1.3-1018-g945159fc5b-20261130
 
 ### `sting_victory`
 
