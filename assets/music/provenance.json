@@ -1,5 +1,5 @@
 {
- "kind": "ai-music",
+ "kind": "ai-music+cc0",
  "components": [
   {
    "name": "ACE-Step 1.5（上游代码）",
@@ -27,9 +27,9 @@
    "rev": "v0.43.0"
   }
  ],
- "licence_audit": "组件许可证都不限制生成的音频、不禁止商用；游戏只分发生成的音频，不分发模型。致谢页注明用了 AI 生成的音乐。",
+ "licence_audit": "组件许可证都不限制生成的音频、不禁止商用；游戏只分发生成的音频，不分发模型。致谢页注明用了 AI 生成的音乐。tracks 里没有 kind 的是 AI 生成的；kind 为 cc0 的几首是 OpenGameArt 上作者本人以 CC0 1.0 公开的曲子（页面写明 CC0，快照和 sha256 在审核仓库 licences/cc0-music/），许可证文本见 LICENSE-cc0-music.txt；致谢页列出作者。",
  "total_mb": {
-  "ogg": 11.13,
+  "ogg": 10.96,
   "m4a": 13.16
  },
  "tracks": [
@@ -240,8 +240,8 @@
   {
    "track": "ash_boss",
    "files": {
-    "ash_boss.ogg": "5aeab65b786118464de69d6c787d386a0f9125a714b6ae2b0a1f7c2d061865ff",
-    "ash_boss.m4a": "b3a2acec66ac74ef2fef2ecd91eb9dcf89bfce5861521aa614b528dbe56e4f92"
+    "ash_boss.ogg": "a3b97d8c1dac5c5987b109886287c10d117cd815772a07478c1199be6d0e04f8",
+    "ash_boss.m4a": "0b01d077c9e4714728a31aed8129686276763d1ac5d29615bdec1debba9c4bb5"
    },
    "source": {
     "take": "ash_boss/take04",
@@ -294,83 +294,91 @@
      "fold_frames": 20571
     },
     "cut": null,
-    "gain_db": 6.1,
-    "limiter_db": 2.44,
-    "lufs": -17.2,
-    "true_peak_dbtp": -1.7,
+    "gain_db": 5.87,
+    "limiter_db": 2.5,
+    "lufs": -17.4,
+    "true_peak_dbtp": -2,
     "hf_above_4k_pct": 0.34,
     "encode": {
      "ogg": "libopus 96k VBR",
      "m4a": "aac 128k"
+    },
+    "master_tp_max_dbtp": -1.79,
+    "encoded_true_peak_dbtp": {
+     "ogg": -1.64,
+     "m4a": -1.37
     }
    }
   },
   {
    "track": "frost_explore",
+   "kind": "cc0",
    "files": {
-    "frost_explore.ogg": "8f1fa5ba69676e4786f0c7fa1fb8b7f766a5d6629abf188d9b9fa871dcb569aa",
-    "frost_explore.m4a": "0549b582c0fa8961f421e741a770f80bfb42a57059db361a20e111173b92d08b"
+    "frost_explore.ogg": "437bc7b1e8a3922d306d23750474917eb9c19b46ef60ef1054b7e1e26d561104",
+    "frost_explore.m4a": "3ac55647b5a2d217fdec7a7753c991e468ef7adc4f6dba675b038bed35973337"
    },
    "source": {
-    "take": "frost_explore/take01",
-    "sha256": "30e1301f7597b8428b43d4de157606c261a977a7e19e68f631ca4e710a02abc1",
-    "review_repo_rev": "db4a345"
-   },
-   "generation": {
-    "model": "ACE-Step 1.5 turbo (AIO, ComfyUI repack)",
-    "checkpoint": "ace_step_1.5_turbo_aio.safetensors",
-    "checkpoint_source": "huggingface.co/Comfy-Org/ACE-Step-1.5 @ 371bb1680f8c88d8c1083f6ffb6330d3d55bff76",
-    "checkpoint_sha256": "67b0f43aa5c51c840bd0228e6a935d8ff416ec87e5df2fc0637da17a561252bc",
-    "workflow": "ComfyUI v0.43.0 built-in nodes only: CheckpointLoaderSimple, TextEncodeAceStepAudio1.5, ModelSamplingAuraFlow, EmptyAceStep1.5LatentAudio, ConditioningZeroOut, KSampler, VAEDecodeAudio, AudioAdjustVolume, SaveAudio",
-    "prompt": "instrumental dark fantasy game exploration music, 63 BPM, 12/8 time, E dorian minor, still, glassy, misty, melancholic, soft glass bells, celesta, felt piano, bowed string harmonics, gentle triplet lilt, centred on the root note E, continuous, unbroken, steady, no intro build, no fade in, no fade out, no ending, no pauses, no silence, no breaks, no stops, no vocals, no lead singer, original composition",
-    "lyrics": "[Instrumental]",
-    "seed": 20006,
-    "steps": 8,
-    "cfg": 1,
-    "sampler": "euler",
-    "scheduler": "simple",
-    "model_sampling": "AuraFlow shift 3",
-    "text_encoder_settings": {
-     "cfg_scale": 2,
-     "temperature": 0.7,
-     "top_p": 0.9,
-     "top_k": 0,
-     "min_p": 0,
-     "generate_audio_codes": true,
-     "language": "en"
-    },
-    "duration_requested_s": 150,
-    "bpm": 63,
-    "key": "E minor (dorian), 12/8 feel",
-    "meter": "4/4",
-    "date": "2026-11-30",
-    "gain_db_before_save": -6
+    "title": "Crystal Glades (crystalglade_1.ogg)",
+    "author": "Tozan",
+    "page": "https://opengameart.org/content/crystal-glades",
+    "download_url": "https://opengameart.org/sites/default/files/crystalglade_1.ogg",
+    "file": "crystalglade_1.ogg",
+    "sha256": "81681729fb10d05715cb64850f4efc66cc7ce2ea44ae846be5cc9e479c77f9d3",
+    "licence": "CC0 1.0 (stated on the OpenGameArt page)",
+    "page_licence_line": "License(s): CC0",
+    "page_attribution_line": "Copyright/Attribution Notice: CC0 Attribution Optional",
+    "page_date": "2019-07-23",
+    "retrieved": "2026-12-11",
+    "snapshot": {
+     "repo": "cinder-ai-src",
+     "path": "licences/cc0-music/pages/crystal-glades.html",
+     "sha256": "9fcab6a947fb5a73bfd085a0cd2c73a8abbab1cdd199d695bde8eee46d691c23",
+     "review_repo_rev": "4e5325d",
+     "fetched_utc": "2026-12-11 06:11–06:12"
+    }
    },
    "processing": {
     "tool": "tools/music/build.mjs",
     "ffmpeg": "n8.1.3-1018-g945159fc5b-20261130",
     "libopus": "libopus unknown",
     "tempo": {
-     "measured": 63.013,
-     "errPct": 0.02,
-     "wobbleMs": 315
+     "beatless": true
     },
     "loop": {
-     "start_s": 30.5206,
+     "start_s": 156.7143,
      "bars": 16,
      "frames": 2925714,
-     "fold_frames": 45714
+     "fold_frames": 45714,
+     "source_start_s": 156.7143
     },
     "cut": null,
-    "gain_db": 5,
-    "limiter_db": 2.27,
-    "lufs": -17.2,
-    "true_peak_dbtp": -2,
-    "hf_above_4k_pct": 0.01,
+    "gain_db": 6.1,
+    "limiter_db": 0,
+    "lufs": -17,
+    "true_peak_dbtp": -3.7,
+    "hf_above_4k_pct": 2.79,
     "encode": {
      "ogg": "libopus 96k VBR",
      "m4a": "aac 128k"
-    }
+    },
+    "encoded_true_peak_dbtp": {
+     "ogg": -3.55,
+     "m4a": -3.67
+    },
+    "source_window_s": [
+     131,
+     258
+    ],
+    "resample_semitones": 0,
+    "resampler": null,
+    "high_shelf": {
+     "f": 5000,
+     "g": -2,
+     "w": 0.6
+    },
+    "beatless": true,
+    "sting_cut": null,
+    "ffmpeg_filter": "aresample=48000:resampler=soxr,highshelf=f=5000:g=-2:t=q:w=0.6"
    }
   },
   {
@@ -512,13 +520,13 @@
   {
    "track": "storm_explore",
    "files": {
-    "storm_explore.ogg": "8fedc0d19c948621d24a42d42fb3e5cf7d621ada8cc48a7909c9bda1c2c7b524",
-    "storm_explore.m4a": "93907f0b7f0c59d011c8509a030ec3b57dd60df0b59aa0077e8922af7ef93d94"
+    "storm_explore.ogg": "b7724112501f6c19a62f48b0aac6617ecab2f1347ee552eea7c7196a5ca80192",
+    "storm_explore.m4a": "cae9a45f5b88f0ecbd6dc75ccb721213c173a8ca763ca0c5cee1bd73b05108f5"
    },
    "source": {
-    "take": "storm_explore/take01",
-    "sha256": "8da90afcac5e2d8e7b28df5860121ca0e04935e0f96e6088da08ec5b68b88d3b",
-    "review_repo_rev": "db4a345"
+    "take": "storm_explore/take04",
+    "sha256": "8d110f29d3ca03e43d0b99156f77d017289c68b3210d2edac76cf3f9a42e0166",
+    "review_repo_rev": "4e5325d"
    },
    "generation": {
     "model": "ACE-Step 1.5 turbo (AIO, ComfyUI repack)",
@@ -526,9 +534,9 @@
     "checkpoint_source": "huggingface.co/Comfy-Org/ACE-Step-1.5 @ 371bb1680f8c88d8c1083f6ffb6330d3d55bff76",
     "checkpoint_sha256": "67b0f43aa5c51c840bd0228e6a935d8ff416ec87e5df2fc0637da17a561252bc",
     "workflow": "ComfyUI v0.43.0 built-in nodes only: CheckpointLoaderSimple, TextEncodeAceStepAudio1.5, ModelSamplingAuraFlow, EmptyAceStep1.5LatentAudio, ConditioningZeroOut, KSampler, VAEDecodeAudio, AudioAdjustVolume, SaveAudio",
-    "prompt": "instrumental dark fantasy game exploration music, 72 BPM, 4/4 time, G phrygian dominant, charged, ominous, mechanical, low horns, soft tremolo strings, quiet clockwork-like ticking percussion, centred on the root note G, continuous, unbroken, steady, no intro build, no fade in, no fade out, no ending, no pauses, no silence, no breaks, no stops, no vocals, no lead singer, original composition",
+    "prompt": "instrumental dark fantasy game exploration music, acoustic orchestral recording, live acoustic instruments only, 72 BPM, 4/4 time, G phrygian dominant, charged, ominous, brooding, low horns and low brass swells, soft tremolo cellos and basses, steady clockwork ticking played on an acoustic woodblock and the rim of a frame drum, soft low frame drum pulse, wordless low choir-like pad, centred on the root note G, continuous, unbroken, steady, no electronic sounds, no synthesizer, no synth pads, no drum machine, no lo-fi, no chiptune, no trip-hop, no vocal chops, no sampled voice, not playful, not quirky, not whimsical, not cartoonish, no marimba, no kalimba, no music box, no intro build, no fade in, no fade out, no ending, no pauses, no silence, no breaks, no stops, no vocals, no lead singer, original composition",
     "lyrics": "[Instrumental]",
-    "seed": 30030,
+    "seed": 33006,
     "steps": 8,
     "cfg": 1,
     "sampler": "euler",
@@ -547,7 +555,7 @@
     "bpm": 72,
     "key": "G phrygian dominant",
     "meter": "4/4",
-    "date": "2026-11-30",
+    "date": "2026-12-10",
     "gain_db_before_save": -6
    },
    "processing": {
@@ -557,23 +565,31 @@
     "tempo": {
      "measured": 72,
      "errPct": 0,
-     "wobbleMs": 406
+     "wobbleMs": 418
     },
     "loop": {
-     "start_s": 30.4159,
+     "start_s": 83.3632,
      "bars": 16,
      "frames": 2560000,
      "fold_frames": 40000
     },
     "cut": null,
-    "gain_db": 5.43,
-    "limiter_db": 2.5,
-    "lufs": -17.9,
-    "true_peak_dbtp": -1.8,
-    "hf_above_4k_pct": 0.14,
+    "gain_db": 5.6,
+    "limiter_db": 1.03,
+    "lufs": -17,
+    "true_peak_dbtp": -2,
+    "hf_above_4k_pct": 0,
     "encode": {
      "ogg": "libopus 96k VBR",
      "m4a": "aac 128k"
+    },
+    "source_window_s": [
+     80,
+     144.3
+    ],
+    "encoded_true_peak_dbtp": {
+     "ogg": -1.8,
+     "m4a": -2
     }
    }
   },
@@ -715,70 +731,69 @@
   },
   {
    "track": "abyss_explore",
+   "kind": "cc0",
    "files": {
-    "abyss_explore.ogg": "18421338f3897983914f62bd44c9bbbaa0be0deec4e66cd024551f3f554519b9",
-    "abyss_explore.m4a": "196844d01a87937bd4f84047a49fbb523aa5be7ab82b77d94393872df4b64455"
+    "abyss_explore.ogg": "bc619d8c5eac25b3f5c2a9a887e39259954b5962fecd512305a909f3a5cf0310",
+    "abyss_explore.m4a": "6743679b2de78298679f7fae2effb0f72365fd483a97bb3aab589024658e41c1"
    },
    "source": {
-    "take": "abyss_explore/take02",
-    "sha256": "52ea5df8608e025e515d9b698043a09649ca677e4700f43e912dd8990ae450a9",
-    "review_repo_rev": "db4a345"
-   },
-   "generation": {
-    "model": "ACE-Step 1.5 turbo (AIO, ComfyUI repack)",
-    "checkpoint": "ace_step_1.5_turbo_aio.safetensors",
-    "checkpoint_source": "huggingface.co/Comfy-Org/ACE-Step-1.5 @ 371bb1680f8c88d8c1083f6ffb6330d3d55bff76",
-    "checkpoint_sha256": "67b0f43aa5c51c840bd0228e6a935d8ff416ec87e5df2fc0637da17a561252bc",
-    "workflow": "ComfyUI v0.43.0 built-in nodes only: CheckpointLoaderSimple, TextEncodeAceStepAudio1.5, ModelSamplingAuraFlow, EmptyAceStep1.5LatentAudio, ConditioningZeroOut, KSampler, VAEDecodeAudio, AudioAdjustVolume, SaveAudio",
-    "prompt": "instrumental dark fantasy game exploration music, 60 BPM, 4/4 time, C sharp phrygian, hollow, smouldering, oppressive, vast, hollow low drones, low bells, soft sub pulse, breathy low wind instruments, centred on the root note C sharp, continuous, unbroken, steady, no intro build, no fade in, no fade out, no ending, no pauses, no silence, no breaks, no stops, no vocals, no lead singer, original composition",
-    "lyrics": "[Instrumental]",
-    "seed": 40024,
-    "steps": 8,
-    "cfg": 1,
-    "sampler": "euler",
-    "scheduler": "simple",
-    "model_sampling": "AuraFlow shift 3",
-    "text_encoder_settings": {
-     "cfg_scale": 2,
-     "temperature": 0.7,
-     "top_p": 0.9,
-     "top_k": 0,
-     "min_p": 0,
-     "generate_audio_codes": true,
-     "language": "en"
-    },
-    "duration_requested_s": 150,
-    "bpm": 60,
-    "key": "C# phrygian",
-    "meter": "4/4",
-    "date": "2026-11-30",
-    "gain_db_before_save": -6
+    "title": "The Deeper Caverns (the_deeper_caverns.flac)",
+    "author": "Tsorthan Grove",
+    "page": "https://opengameart.org/content/the-deeper-caverns",
+    "download_url": "https://opengameart.org/sites/default/files/the_deeper_caverns.flac",
+    "file": "the_deeper_caverns.flac",
+    "sha256": "895d2d438e0063ca688bbc6b3639c214d8e4a55e22b4b7b8b2a572bc7c947950",
+    "licence": "CC0 1.0 (stated on the OpenGameArt page)",
+    "page_licence_line": "License(s): CC0",
+    "page_attribution_line": "Copyright/Attribution Notice: CC0 / Public Domain. No Rights Reserved. Free to use, no attribution required.",
+    "page_date": "2021-12-12",
+    "retrieved": "2026-12-11",
+    "snapshot": {
+     "repo": "cinder-ai-src",
+     "path": "licences/cc0-music/pages/the-deeper-caverns.html",
+     "sha256": "a1a1a6fa812e0cfbd35eb6625cd6252e10628a9de8cb6f5c2b5c5293dc8a0493",
+     "review_repo_rev": "4e5325d",
+     "fetched_utc": "2026-12-11 06:11–06:12"
+    }
    },
    "processing": {
     "tool": "tools/music/build.mjs",
     "ffmpeg": "n8.1.3-1018-g945159fc5b-20261130",
     "libopus": "libopus unknown",
     "tempo": {
-     "measured": 60,
-     "errPct": 0,
-     "wobbleMs": 1
+     "beatless": true
     },
     "loop": {
-     "start_s": 49.9913,
+     "start_s": 109.1017,
      "bars": 16,
      "frames": 3072000,
-     "fold_frames": 48000
+     "fold_frames": 48000,
+     "source_start_s": 102.9783
     },
     "cut": null,
-    "gain_db": 10.9,
-    "limiter_db": 2.5,
-    "lufs": -18.4,
-    "true_peak_dbtp": -2,
+    "gain_db": 8.4,
+    "limiter_db": 0,
+    "lufs": -17,
+    "true_peak_dbtp": -3.1,
     "hf_above_4k_pct": 0,
     "encode": {
      "ogg": "libopus 96k VBR",
      "m4a": "aac 128k"
-    }
+    },
+    "encoded_true_peak_dbtp": {
+     "ogg": -3.18,
+     "m4a": -3.08
+    },
+    "source_window_s": [
+     90,
+     187
+    ],
+    "resample_semitones": -1,
+    "resampler": "ffmpeg asetrate + aresample (soxr)",
+    "high_shelf": null,
+    "beatless": true,
+    "sting_cut": null,
+    "ffmpeg_filter": "aresample=48000:resampler=soxr,asetrate=45305.967009,aresample=48000:resampler=soxr"
    }
   },
   {
@@ -988,8 +1003,8 @@
   {
    "track": "rift_fight",
    "files": {
-    "rift_fight.ogg": "e3eca31bb06445640ed4e21dc372e1e6ecb855f32949a3da124b351800eceeff",
-    "rift_fight.m4a": "f79121960ddac52b4ce4e4a3cd611a5f582332cfdb39536fab2603ab01fb0f29"
+    "rift_fight.ogg": "0502846e93cb2fa53a3874b09a85a94ef29b063fdd81c09cc525d19a6d84a0b7",
+    "rift_fight.m4a": "955a4fd7f044970443f15e0871b32926f3df76fc4bd0042347b4579dc5f7f7a5"
    },
    "source": {
     "take": "rift_fight/take01",
@@ -1042,14 +1057,20 @@
      "fold_frames": 20571
     },
     "cut": null,
-    "gain_db": 2.3,
-    "limiter_db": 0,
-    "lufs": -21.4,
-    "true_peak_dbtp": -1.6,
-    "hf_above_4k_pct": 2.97,
+    "gain_db": 6.7,
+    "limiter_db": 4.8,
+    "lufs": -17.1,
+    "true_peak_dbtp": -2,
+    "hf_above_4k_pct": 2.95,
     "encode": {
      "ogg": "libopus 96k VBR",
      "m4a": "aac 128k"
+    },
+    "limiter_detector": "truePeak",
+    "limiter_max_db": 5,
+    "encoded_true_peak_dbtp": {
+     "ogg": -1.55,
+     "m4a": -1.37
     }
    }
   },
@@ -1390,44 +1411,30 @@
   },
   {
    "track": "sting_death",
+   "kind": "cc0",
    "files": {
-    "sting_death.ogg": "0d5fff5561e5ce3c052b252d5e8ddf7c027b9bbfe5e777fb8ac2ed1dd72ca3f7",
-    "sting_death.m4a": "c12df6b858f4632d92cbd33de5acaf7e0044c1a22c7b03fa4d7ba38efcc85c17"
+    "sting_death.ogg": "80948c60d41beff6f4d57731e518ed7a02c9480a77f600f45fd083ed0402a641",
+    "sting_death.m4a": "59483bc24f2523b79f528ac63e97e105a375d98510845f67c4820d2a3bee373b"
    },
    "source": {
-    "take": "sting_death/take03",
-    "sha256": "182bd4364d29e37a19c19479ca2d74e5de1477b79ac871c09b9958d57b00330a",
-    "review_repo_rev": "db4a345"
-   },
-   "generation": {
-    "model": "ACE-Step 1.5 turbo (AIO, ComfyUI repack)",
-    "checkpoint": "ace_step_1.5_turbo_aio.safetensors",
-    "checkpoint_source": "huggingface.co/Comfy-Org/ACE-Step-1.5 @ 371bb1680f8c88d8c1083f6ffb6330d3d55bff76",
-    "checkpoint_sha256": "67b0f43aa5c51c840bd0228e6a935d8ff416ec87e5df2fc0637da17a561252bc",
-    "workflow": "ComfyUI v0.43.0 built-in nodes only: CheckpointLoaderSimple, TextEncodeAceStepAudio1.5, ModelSamplingAuraFlow, EmptyAceStep1.5LatentAudio, ConditioningZeroOut, KSampler, VAEDecodeAudio, AudioAdjustVolume, SaveAudio",
-    "prompt": "instrumental short dark musical sting for a dark fantasy game, about 3 to 4 seconds of music, low descending phrase of low strings and low horn, falling, mournful and dark, then natural decay ring-out to silence, 70 BPM, 4/4 time, D minor, no vocals, original composition",
-    "lyrics": "[Instrumental]",
-    "seed": 4502,
-    "steps": 8,
-    "cfg": 1,
-    "sampler": "euler",
-    "scheduler": "simple",
-    "model_sampling": "AuraFlow shift 3",
-    "text_encoder_settings": {
-     "cfg_scale": 2,
-     "temperature": 0.85,
-     "top_p": 0.9,
-     "top_k": 0,
-     "min_p": 0,
-     "generate_audio_codes": true,
-     "language": "en"
-    },
-    "duration_requested_s": 8,
-    "bpm": 70,
-    "key": "D minor",
-    "meter": "4/4",
-    "date": "2026-11-30",
-    "gain_db_before_save": -6
+    "title": "Game Over Dark Short Music Clips (gameoverstrangesounding.wav)",
+    "author": "Robin Lamb",
+    "page": "https://opengameart.org/content/game-over-dark-short-music-clips",
+    "download_url": "https://opengameart.org/sites/default/files/gameoverstrangesounding.wav",
+    "file": "gameoverstrangesounding.wav",
+    "sha256": "65592d858a0dee281c0546c4314fbc9674335c7105c2c37a0ac7ebffd15b3eb9",
+    "licence": "CC0 1.0 (stated on the OpenGameArt page)",
+    "page_licence_line": "License(s): CC0",
+    "page_attribution_line": "Copyright/Attribution Notice: Robin Lamb",
+    "page_date": "2022-12-31",
+    "retrieved": "2026-12-11",
+    "snapshot": {
+     "repo": "cinder-ai-src",
+     "path": "licences/cc0-music/pages/game-over-dark-short-music-clips.html",
+     "sha256": "933f408177cd928cafeb0f6edd09adeb6662cb30c2b47416b9ac4be025d79173",
+     "review_repo_rev": "4e5325d",
+     "fetched_utc": "2026-12-11 06:11–06:12"
+    }
    },
    "processing": {
     "tool": "tools/music/build.mjs",
@@ -1437,18 +1444,32 @@
     "loop": null,
     "cut": {
      "startS": 0,
-     "endS": 6.5,
-     "lenS": 6.5
+     "endS": 7.6,
+     "lenS": 7.6
     },
-    "gain_db": 12.8,
-    "limiter_db": 2.5,
-    "lufs": -20.4,
-    "true_peak_dbtp": -2,
-    "hf_above_4k_pct": 0,
+    "gain_db": 10.4,
+    "limiter_db": 0,
+    "lufs": -17,
+    "true_peak_dbtp": -3.6,
+    "hf_above_4k_pct": 1.36,
     "encode": {
      "ogg": "libopus 96k VBR",
      "m4a": "aac 128k"
-    }
+    },
+    "encoded_true_peak_dbtp": {
+     "ogg": -3.16,
+     "m4a": -3.12
+    },
+    "source_window_s": null,
+    "resample_semitones": 0,
+    "resampler": null,
+    "high_shelf": null,
+    "beatless": false,
+    "sting_cut": {
+     "endS": 7.6,
+     "fadeS": 0.15
+    },
+    "ffmpeg_filter": "aresample=48000:resampler=soxr"
    }
   },
   {

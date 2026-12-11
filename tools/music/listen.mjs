@@ -7,6 +7,7 @@
 //   x3/<id>_x3.m4a             推荐的那几首连放 3 遍（两个接缝）
 //   demo/lockstep.m4a          探索 → 战斗 → 首领 → 打死首领 → 回到探索，按游戏里的规则在拍点 / 小节线上切（和 js/music-rec.js 同样的斜坡）
 //   demo/death.m4a             探索 → 战斗 → 倒下 → 复活回到探索
+//   demo/switch.m4a            探索 ↔ 战斗 ↔ 首领来回切
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -26,7 +27,8 @@ const load = (id) => ({ meta: JSON.parse(fs.readFileSync(path.join(dir, id + '.j
 const loopOf = (t) => (t.meta.loopEnd ? t.chs.map((c) => c.subarray(t.meta.loopStart, t.meta.loopEnd)) : t.chs);
 console.log('ffmpeg', ffmpegInfo().version);
 
-const ids = fs.readdirSync(dir).filter((f) => /_take\d+\.json$/.test(f) && (!only || only.some((p) => f.startsWith(p)))).map((f) => f.replace('.json', '')).sort();
+// take 的 id：<slot>_takeNN（AI）或 <slot>_cc0_<名字>（CC0 规格做的）
+const ids = fs.readdirSync(dir).filter((f) => /_(take\d+|cc0_[a-z0-9_]+)\.json$/.test(f) && (!only || only.some((p) => f.startsWith(p)))).map((f) => f.replace('.json', '')).sort();
 for (const id of ids) {
   const t = load(id), L = loopOf(t);
   m4a(L, path.join(out, 'previews', id + '.m4a'), 112);
@@ -87,5 +89,7 @@ function demo(file, events, dur) {
 }
 const logA = demo(path.join(out, 'demo', 'lockstep.m4a'), [{ t: 18, to: 'fight' }, { t: 40, to: 'boss' }, { t: 62, sting: 'bosskill' }, { t: 62 + 0.3 + (picks.stingLen || 5.2) + 2, to: 'explore' }], 84);
 const logB = demo(path.join(out, 'demo', 'death.m4a'), [{ t: 16, to: 'fight' }, { t: 34, sting: 'death' }, { t: 44, to: 'explore' }], 62);
-fs.writeFileSync(path.join(out, 'demo', 'timeline.txt'), 'lockstep.m4a\n' + logA.join('\n') + '\n\ndeath.m4a\n' + logB.join('\n') + '\n');
-console.log(logA.join('\n') + '\n' + logB.join('\n'));
+// 来回切：探索 ↔ 战斗 ↔ 首领（往上在拍点、往下在小节线）
+const logC = demo(path.join(out, 'demo', 'switch.m4a'), [{ t: 14, to: 'fight' }, { t: 28, to: 'explore' }, { t: 42, to: 'fight' }, { t: 54, to: 'boss' }, { t: 70, to: 'fight' }, { t: 84, to: 'explore' }], 100);
+fs.writeFileSync(path.join(out, 'demo', 'timeline.txt'), 'lockstep.m4a\n' + logA.join('\n') + '\n\ndeath.m4a\n' + logB.join('\n') + '\n\nswitch.m4a\n' + logC.join('\n') + '\n');
+console.log(logA.join('\n') + '\n' + logB.join('\n') + '\n' + logC.join('\n'));
