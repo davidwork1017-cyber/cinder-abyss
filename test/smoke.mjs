@@ -7,6 +7,7 @@ import { cornerScenes, cornerHud, cornerCheck } from './corner-mask.mjs';
 import { execSync } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
 import { checkArt } from '../tools/check-art.mjs';
+import { decode as pngDecode } from '../tools/ui-px/png.mjs';
 import { checkThree } from '../tools/check-three.mjs';
 import { uiLayoutCheck, uiBlankPoint, UI_SIZES, DESK_STYLE_SPEC, DESK_STYLE_MAIN, DESK_STYLE_B4A_SPEC, DESK_STYLE_B4A_MAIN, uiStyleRead, B4B_STYLE_SPEC, B4B_STYLE_MAIN, DESK_STYLE_SK_SPEC, DESK_STYLE_SK_MAIN } from './ui-layout.mjs';
 import { TREE_STYLE_SPEC, TREE_STYLE_MAIN } from './ui-style-tree.mjs';
@@ -24,7 +25,7 @@ let passed = 0;
 // CSS 布局和鼠标坐标不变），CINDER_FULL=1 关掉；test:timed 一直按原样。下面这些步骤要看像素 / 画面数值 / 指定尺寸下的布局，临时改回 1
 const CHEAP_DPR = 0.5;
 let cheap = false;
-const FULL_RES = ['首屏：', '像素图标：', '怪物：远处沉睡', '区域 ', '首领「', '画面：', '存档：刷新页面后', '技能卡版式：', '标题画面与暂停菜单在小窗口', '异兆小地图：', '宝箱：', '小地图：', '小地图图标', '特效贴图库'];
+const FULL_RES = ['首屏：', '像素图标：', '互动提示键帽：', '怪物：远处沉睡', '区域 ', '首领「', '画面：', '存档：刷新页面后', '技能卡版式：', '标题画面与暂停菜单在小窗口', '异兆小地图：', '宝箱：', '小地图：', '小地图图标', '特效贴图库'];
 // 随机数（test/README.md「随机数」）：每一步开始时按步骤名重新播种（step() 里），这一步里新开的浏览器也用这一步的名字当种子。
 // 这样每一步拿到的随机序列和前面跑过什么无关；CINDER_RANDOM=1 关掉（照旧用浏览器自己的随机数，找只在某些随机情况下才出的问题时用）
 // CINDER_SEED=<任意字符串>：换一套种子（每步的种子 = 它 + 步骤名），查某一步是不是只在这一套随机数下碰巧能过
@@ -23592,6 +23593,63 @@ async function mainBody() {
     assert(!r.emberSleep && r.emberSt === 'open' && r.ember.on && r.ember.label === '开始落烬' && r.ember.key === 'F', '烬核张开后应亮「F 开始落烬」，没张开时不亮：' + JSON.stringify(r));
     assert(r.after === '', '收尾后不该留着亮的小签：' + JSON.stringify(r));
     return '交易 / 崩开锁链 / 开始落烬，亮灭 ' + r.seq;
+  });
+
+  // 线上 bug（e96f28b）：像素界面里通用键帽的深色 border-image fill 盖住了小签自己的金底，深色的「F」就看不见了。
+  // 量画出来的样子，不量样式：同一帧把键帽截两张（一张字设透明），字的像素逐个和底下实际画出来的颜色比。所有 .ipr 共用一条规则（传送门之类以后的小签也一样）
+  await step('互动提示键帽：拾烬客、缚匣头上「F 交易 / 崩开锁链」的 F 键帽，像素界面开、关都看得清（有大小、看得见、写着 F，字和底下实际画出来的底色对比 ≥ 4.5，截图量）', async () => {
+    await encKit();
+    const px0 = await ev(() => G.uipx.on);
+    const L = (r, g, b) => [r, g, b].map((v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0);
+    const res = [];
+    try {
+      for (const on of [true, false]) {
+        await pxUi(on);
+        for (const kind of ['trader', 'box']) {
+          const m = await ev((kind) => {
+            G.debug.hold(true);
+            const enc = EK.put(kind, 0, 2);
+            T.tp(enc.site.x, enc.site.z + 2.4);
+            EK.step(1 / 60);
+            G.ui.update();
+            const el = document.querySelector('.ipr[data-ip="' + kind + '"]');
+            if (!el) return { kind, miss: 1 };
+            for (const a of el.getAnimations({ subtree: true })) a.finish();
+            const kb = el.querySelector('kbd'), cs = getComputedStyle(kb), b = kb.getBoundingClientRect();
+            let op = 1;
+            for (let e = kb; e && e !== document.documentElement; e = e.parentElement) op *= +getComputedStyle(e).opacity;
+            return { kind, on: el.classList.contains('on'), txt: kb.textContent, disp: cs.display, vis: cs.visibility, op: +op.toFixed(3), box: [b.x, b.y, b.width, b.height].map((v) => +v.toFixed(1)) };
+          }, kind);
+          if (m.miss || !m.on || m.disp === 'none' || !(m.box[2] >= 8 && m.box[3] >= 8)) {
+            res.push({ on, ...m, cr: 0 });
+            continue;
+          }
+          const clip = { x: m.box[0], y: m.box[1], width: m.box[2], height: m.box[3] };
+          const shot = async (hide) => {
+            await ev(([k, h]) => (document.querySelector('.ipr[data-ip="' + k + '"] kbd').style.color = h ? 'transparent' : ''), [kind, hide]);
+            return pngDecode(await page.screenshot({ clip, animations: 'disabled' }));
+          };
+          const A = await shot(false), B = await shot(true);
+          // 字的像素：两张差得多的。每个像素算字色和同一处底色的对比，取第 80 百分位（边上的抗锯齿像素不算数）
+          const cr = [];
+          for (let i = 0; i < A.px.length; i += 4) {
+            const d = Math.max(Math.abs(A.px[i] - B.px[i]), Math.abs(A.px[i + 1] - B.px[i + 1]), Math.abs(A.px[i + 2] - B.px[i + 2]));
+            if (d < 24) continue;
+            const a = L(A.px[i], A.px[i + 1], A.px[i + 2]), b = L(B.px[i], B.px[i + 1], B.px[i + 2]);
+            cr.push((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05));
+          }
+          cr.sort((x, y) => x - y);
+          res.push({ on, ...m, glyph: cr.length, cr: cr.length ? +cr[Math.floor(cr.length * 0.8)].toFixed(2) : 0 });
+        }
+      }
+    } finally {
+      await ev(() => document.querySelectorAll('.ipr kbd').forEach((k) => (k.style.color = '')));
+      await pxUi(px0);
+      await ev(() => (G.debug.hold(false), EK.done(), G.ui.update()));
+    }
+    const bad = res.filter((r) => !(r.on && r.txt === 'F' && r.disp !== 'none' && r.vis === 'visible' && r.op >= 0.9 && r.box[2] >= 8 && r.box[3] >= 8 && r.glyph >= 6 && r.cr >= 4.5));
+    assert(res.length === 4 && !bad.length, 'F 键帽看不清（像素界面开 / 关 × 拾烬客 / 缚匣）：' + JSON.stringify(bad.length ? bad : res));
+    return res.map((r) => (r.on ? '像素' : '原样') + '·' + r.kind + ' 对比 ' + r.cr + '（' + r.glyph + ' 个字像素，' + r.box[2] + '×' + r.box[3] + ' px）').join('，');
   });
 
   await step('异兆「残影」的浮现点：玩家站在房间芯南边（芯在画面顶上、残影的头出画）时，浮现点挪到房间里画面看得见的地方（离玩家 5–9 m、脚下和头顶都在画面里），预警环和残影都在那里；芯本来就在画面里时不挪', async () => {
