@@ -400,7 +400,7 @@
       '<span class="opt-text"><b>Delete this character</b><span>It goes to the recycle slot first and can be restored on the Characters page</span></span><button type="button" tabindex="-1" class="btn ghost" data-tact="del-save">Delete</button>',
 
     // ---------- 帮助（暂停菜单的「操作说明」开头）和致谢 ----------
-    '每片地图打倒出口的守关者，走进传送门；第三片里是首领。': 'In each map, defeat the gatekeeper at the exit and step through the portal; the boss waits in the third.',
+    '每片地图打倒出口的守关者，在传送门前按 F；第三片里是首领。': 'In each map, defeat the gatekeeper at the exit, then press F at the portal; the boss waits in the third.',
     '战斗、宝石、天赋和通货的说明在游戏里按 <kbd>H</kbd> 查看。': 'For combat, gems, talents and currency, press <kbd>H</kbd> in game.',
     '地面与岩壁贴图': 'Ground and rock textures',
     '布景模型': 'Scenery models',

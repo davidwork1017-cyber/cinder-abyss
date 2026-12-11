@@ -617,7 +617,7 @@
         projectiles: s.projectiles.length,
         telegraphs: s.telegraphs.length,
         timers: s.timers.length,
-        portal: s.portal ? { x: r2(s.portal.x), z: r2(s.portal.z), armed: s.portal.armed } : null,
+        portal: s.portal ? { x: r2(s.portal.x), z: r2(s.portal.z), to: s.portal.to ? s.portal.to.zone + ':' + s.portal.to.area : null } : null,
         bag: save.bag.length,
         cur: Object.assign({}, save.cur),
         skills: Object.assign({}, save.skills),

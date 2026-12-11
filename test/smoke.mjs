@@ -264,6 +264,21 @@ async function install() {
         for (const l of S.loot) W.removeMesh(l.mesh);
         S.loot.length = 0;
       },
+      // portal-interact：站进传送门（门中心）走 10 帧——不该换区、不该开地图；再清掉脚下的掉落（守关的掉在门边，会先占 F），
+      // 读头上的小签（字、键帽），按 F（同键盘 F 的那条路：G.press）走进去。返回 { stay, ft, label, kbd }
+      portalWalk() {
+        const z0 = S.zone;
+        T.tp(S.portal.x, S.portal.z);
+        for (let i = 0; i < 10; i++) G.tick(1 / 60);
+        const stay = S.zone === z0 && !G.ui.isOpen();
+        T.clearLoot();
+        G.ui.update();
+        const p = G.ui.promptState().find((q) => q.id === 'portal'), el = document.querySelector('.ipr[data-ip="portal"]'), kb = el && el.querySelector('kbd');
+        const out = { stay, ft: (G.fTarget() || {}).kind || '', label: p && p.on ? p.label : '', kbd: kb ? kb.textContent : '' };
+        G.press('KeyF');
+        G.tick(1 / 60);
+        return out;
+      },
       // 清空当前区域的敌人和杂物，玩家回到起点、满状态。
       // 手里换回同一把标准的刃（普通、物品等级 = 角色等级、平均成色、没有隐含属性）：攻击技能的伤害和出手速度跟着武器走，
       // 前面的背包步骤会随机换装甚至卸下武器，战斗步骤的数值得有个固定的起点
@@ -9581,7 +9596,7 @@ async function mainBody() {
       const b = G.state.boss;
       b.x = G.player.x - 45;
       b.z = G.player.z + 2;
-      G.state.portal = { x: G.player.x + 3, z: G.player.z + 60, mesh: G.world.makePortal(G.player.x + 3, G.player.z + 60), armed: false };
+      G.state.portal = { x: G.player.x + 3, z: G.player.z + 60, mesh: G.world.makePortal(G.player.x + 3, G.player.z + 60) };
     });
     await until(() => document.querySelector('.arrow.on.boss') && document.querySelector('.arrow.on.portal')).catch(() => {
       throw new Error('画面外的首领 / 传送门没有箭头');
@@ -11787,7 +11802,7 @@ async function mainBody() {
           G.telegraph({ shape: 'circle', x: 2, z: 2, r: 3, dur: 5 });
           G.telegraph({ shape: 'rect', x: 2, z: 2, len: 8, w: 2, ang: 1, dur: 5 });
           G.after(1, () => { throw new Error('换区后旧计时器仍然触发'); });
-          S.portal = { x: 3, z: 3, mesh: W.makePortal(3, 3), armed: true };
+          S.portal = { x: 3, z: 3, mesh: W.makePortal(3, 3) };
         };
         clutter();
         out.cluttered = count() - n1;
@@ -11931,7 +11946,8 @@ async function mainBody() {
         out.left = S.loot.length;
         T.tp(S.portal.x + 6, S.portal.z);
         G.debug.step(0.2);
-        G.ui.close(); // 捡东西时可能踩到传送门
+        out.mapOpen = G.ui.isOpen(); // portal-interact：捡东西时踩到传送门也不会打开地图
+        G.ui.close();
         return out;
       });
       assert(r.dead && r.removed, '首领没有死亡或尸体没有移除');
@@ -11944,36 +11960,46 @@ async function mainBody() {
       assert(r.first && r.ptsGain === 2, '首杀应获得 2 点天赋点，实际 ' + r.ptsGain);
       assert(r.eproj === 0 && r.tele === 0, '首领死后仍有敌方弹幕 / 预警');
       assert(r.left === 0, '走过首领掉落后还剩 ' + r.left + ' 个没捡起来');
+      assert(!r.mapOpen, '走过首领掉落时踩到传送门不该打开地图（要按 F）');
       if (zi === ZONES.length - 1) assert(r.maxTier === 1 && r.toast.includes('轮回层级'), '击败最终首领应解锁轮回层级 1');
       else assert(r.maxTier === 0, '不应提前解锁轮回层级');
       return '掉落 ' + JSON.stringify(r.kinds);
     });
 
-    await step('传送门：走近后打开地图' + (zi < ZONES.length - 1 ? '，下一个区域已解锁' : '，轮回层级 1 已解锁'), async () => {
-      const r = await ev(() => {
-        const S = G.state, P = G.player;
+    // portal-interact：走近只亮「[F] 打开地图」的小签，站在门里不会自己打开；按 F 才打开，关掉以后站着不动再按 F 照样打开（不用走开再回来）
+    await step('传送门：走进去不打开地图，头上亮「F 打开地图」，按 F 打开' + (zi < ZONES.length - 1 ? '，下一个区域已解锁' : '，轮回层级 1 已解锁'), async () => {
+      const look = () => ev(() => {
+        G.ui.update();
+        const p = G.ui.promptState().find((q) => q.id === 'portal'), el = document.querySelector('.ipr[data-ip="portal"]'), kb = el && el.querySelector('kbd'), ft = G.fTarget();
+        return { open: G.ui.isOpen(), tab: T.tab(), on: !!p && p.on && !!el && el.classList.contains('on'), label: p && p.label, kbd: kb ? kb.textContent : '', ft: ft && ft.kind };
+      });
+      await ev(() => {
+        const S = G.state;
+        T.clearLoot(); // 上一步走过的掉落都捡了；白装（不自动捡）留在门里会先占 F
         T.tp(S.portal.x + 6, S.portal.z);
         G.debug.step(0.2);
-        const far = G.ui.isOpen();
+      });
+      const far = await look();
+      await ev(() => {
+        const S = G.state;
         T.tp(S.portal.x + 1, S.portal.z);
         G.debug.step(0.5);
-        return { far, open: G.ui.isOpen(), tab: T.tab(), armed: S.portal.armed };
       });
-      assert(!r.far, '离传送门还远时不应打开地图');
-      assert(r.open && r.tab === 'map' && r.armed === false, '走近传送门没有打开地图：' + JSON.stringify(r));
-      // 关掉地图后站在原地不会反复弹出，走开再回来才会
+      const near = await look();
+      assert(!far.open && !far.on && far.ft !== 'portal', '离传送门还远时不应打开地图、不该亮小签：' + JSON.stringify(far));
+      assert(!near.open && near.on && near.label === '打开地图' && near.kbd === 'F' && near.ft === 'portal', '站进传送门不该自己打开地图，头上应亮「F 打开地图」：' + JSON.stringify(near));
+      await page.keyboard.press('KeyF');
+      const f1 = await look();
+      assert(f1.open && f1.tab === 'map', '在传送门里按 F 应打开地图：' + JSON.stringify(f1));
+      // 关掉地图后站在原地不会再弹出；再按 F 又打开（不用走开再回来）
       await page.keyboard.press('Escape');
       const again = await ev(() => {
-        const S = G.state;
         G.debug.step(0.5);
-        const a = G.ui.isOpen();
-        T.tp(S.portal.x + 5, S.portal.z);
-        G.debug.step(0.2);
-        T.tp(S.portal.x + 1, S.portal.z);
-        G.debug.step(0.2);
-        return { a, b: G.ui.isOpen() };
+        return G.ui.isOpen();
       });
-      assert(!again.a && again.b, '传送门的重新待命逻辑不对：' + JSON.stringify(again));
+      await page.keyboard.press('KeyF');
+      const f2 = await look();
+      assert(!again && f2.open && f2.tab === 'map', '关掉地图后站着不该再弹出，再按 F 应再打开：' + JSON.stringify({ again, f2 }));
       // map-big：世界地图上数「已通关」的区域名、选下一个区域的第 1 片看卡片里有没有「进入」
       const m = await ev(() => ({ cleared: Array.from(document.querySelectorAll('.wm-rname em')).length, tiers: document.querySelectorAll('[data-act="tier"]').length }));
       if (zi < ZONES.length - 1) m.next = (await mapCard(zi + 1 + ':0')).enter;
@@ -23431,6 +23457,95 @@ async function mainBody() {
     return '高 / 低 ' + i.hi.tris + ' / ' + i.lo.tris + ' 面；借外观 ' + H0.model + ' → ' + H1.model + '；灯笼高 ' + r.lamp.y + ' m';
   });
 
+  // portal-interact：站在首领身边把它打死，传送门就开在脚下。没按 F 什么都不发生；撒在脚下（1 m 内）的掉落先占 F，
+  // 一件件捡完以后 F 才指着门；门比远处的掉落近时 F 归门（不输给远处的东西）；按 F 打开地图
+  await step('传送门（portal-interact）：首领倒在脚下时门开在脚下，不按 F 不打开地图；1 m 内的掉落先占 F（按 F 逐件捡起），捡完 F 才指门；门比别的东西近时 F 归门；按 F 打开地图', async () => {
+    const r = await ev(() => {
+      const S = G.state, P = G.player, save = G.save, out = {};
+      const god0 = P.god, bag0 = save.bag.slice(), cur0 = JSON.stringify(save.cur);
+      const near = (r) => S.loot.filter((l) => Math.hypot(l.x - P.x, l.z - P.z) <= r).length;
+      const ftk = () => (G.fTarget() || {}).kind || '';
+      // spawnLoot 会在落点 0.5–2.4 m 内找空位：放好以后挪到要的位置
+      const drop = (kind, data, x, z) => {
+        G.spawnLoot(kind, data, x, z);
+        const l = S.loot[S.loot.length - 1];
+        l.x = x;
+        l.z = z;
+        l.mesh.position.x = x;
+        l.mesh.position.z = z;
+        return l;
+      };
+      try {
+        G.ui.close();
+        G.debug.god(true);
+        save.bag.length = 0; // 背包满了 F 捡不起装备：这一步里先腾空，最后放回去
+        G.enterZone(0, 0, undefined, 'boss');
+        T.clearLoot();
+        const b = S.boss, bp = S.zone.bossPos;
+        T.tp(bp.x, bp.z);
+        G.killEnemy(b);
+        out.dead = b.dead;
+        out.portal = !!S.portal && Math.hypot(S.portal.x - P.x, S.portal.z - P.z) < 1;
+        out.burst = S.loot.length;
+        out.open0 = G.ui.isOpen();
+        // 首领掉落散在四周、不一定有一件正好在 1 m 内：补一件普通装备在脚边（普通的不会自动捡），保证「脚下有东西」
+        if (!near(1)) drop('item', G.rollItem(1, 0), P.x + 0.6, P.z);
+        out.under = near(1);
+        out.ft0 = ftk();
+        // 1 m 内有东西时：F 逐件捡起，不开地图、不换区
+        const z0 = S.zone;
+        let n = 0, wrong = '';
+        while (near(1) && n < 20) {
+          if (ftk() !== 'loot') wrong = wrong || ftk();
+          G.press('KeyF');
+          n++;
+          if (G.ui.isOpen() || S.zone !== z0) break;
+        }
+        out.picked = n;
+        out.wrong = wrong;
+        out.left1 = near(1);
+        out.open1 = G.ui.isOpen();
+        // 站在门里 1 秒（顺带自动捡走魔法以上的东西和通货）：不按 F 什么都不发生
+        G.debug.step(1);
+        out.open2 = G.ui.isOpen();
+        out.same = S.zone === z0;
+        // 脚下没东西了：门比剩下的东西都近 → F 归门，小签亮
+        T.clearLoot();
+        T.tp(S.portal.x + 0.4, S.portal.z);
+        drop('item', G.rollItem(1, 0), P.x + 1.6, P.z); // 比门远（门 0.4 m、这件 1.6 m）
+        drop('cur', 'dust', P.x - 3, P.z + 0.5); // 远处的东西
+        out.ft1 = ftk();
+        G.ui.update();
+        const pr = G.ui.promptState().find((q) => q.id === 'portal');
+        out.pr = pr && pr.on && pr.label;
+        // 走到那件装备旁边（它 0.3 m、门 1.3 m）：F 归装备
+        T.tp(S.portal.x + 1.7, S.portal.z);
+        out.ft2 = ftk();
+        T.tp(S.portal.x + 0.4, S.portal.z);
+      } finally {
+        G.debug.god(god0);
+        save.bag.splice(0, save.bag.length, ...bag0);
+        const c = JSON.parse(cur0);
+        for (const k in save.cur) delete save.cur[k];
+        Object.assign(save.cur, c);
+      }
+      return out;
+    });
+    await page.keyboard.press('KeyF');
+    const m = await ev(() => ({ open: G.ui.isOpen(), tab: T.tab() }));
+    await ev(() => {
+      G.ui.close();
+      G.enterZone(0, 0);
+      T.clearLoot();
+    });
+    assert(r.dead && r.portal && !r.open0, '首领倒在脚下时传送门应开在脚下，不该打开地图：' + JSON.stringify(r));
+    assert(r.under >= 1 && r.ft0 === 'loot' && !r.wrong && r.left1 === 0 && !r.open1, '脚下 1 m 内有掉落时 F 应先逐件捡起，不开地图：' + JSON.stringify(r));
+    assert(!r.open2 && r.same, '站在门里不按 F 不该打开地图、不该换区：' + JSON.stringify(r));
+    assert(r.ft1 === 'portal' && r.pr === '打开地图' && r.ft2 === 'loot', '门比别的东西近时 F 应归门（小签亮「打开地图」），走到装备旁边 F 归装备：' + JSON.stringify(r));
+    assert(m.open && m.tab === 'map', '按 F 应打开地图：' + JSON.stringify(m));
+    return '掉落 ' + r.burst + ' 件，脚下 ' + r.under + ' 件，按 F ' + r.picked + ' 次捡完';
+  });
+
   // trader-v2：走近能用 F 互动的异兆（拾烬客、缚匣、烬核），它头上浮一张「[F] 交易 / 崩开锁链 / 开始落烬」的小签。
   // 只在 F 真会做这件事时亮（G.fTarget 指着它）；进 3.1 m 亮、出 3.5 m（F 的距离）才灭；面板开着、倒下时不亮
   await step('互动提示（trader-v2）：走近拾烬客 / 缚匣 / 烬核时头上浮「F 交易 / 崩开锁链 / 开始落烬」；进 3.1 m 亮、出 3.5 m 灭（边上不闪）；F 先捡掉落时不亮；面板开着、倒下时不亮', async () => {
@@ -26242,10 +26357,7 @@ async function mainBody() {
         out.open = !!S.portal && !!S.portal.to && S.portal.to.area === 1;
         out.at = S.portal ? Math.round(Math.hypot(S.portal.x - z.arena.x, S.portal.z - z.arena.z) * 10) / 10 : -1;
         const run0 = G.save.run && G.save.run.seq;
-        T.tp(S.portal.x + 4, S.portal.z);
-        G.tick(1 / 60);
-        T.tp(S.portal.x, S.portal.z);
-        G.tick(1 / 60);
+        out.pw = T.portalWalk();
         out.next = [S.zoneIdx, S.area, S.zone.def.areaName, G.save.wp.ash, G.save.lastArea];
         out.sameRun = !!G.save.run && G.save.run.seq === run0;
         out.boss2 = !!S.boss;
@@ -26267,7 +26379,8 @@ async function mainBody() {
     assert(r.name === '熔岩原' && r.exit && !r.boss && r.closed, '熔岩原应是没有首领的出口地图，出口一开始封着：' + JSON.stringify(r));
     assert(r.respawn <= 1, '倒下应回这一片的入口：' + JSON.stringify(r));
     assert(r.open && r.at <= 0.5, '守关的倒下后出口广场中间应开去第 2 片的传送门：' + JSON.stringify(r));
-    assert(r.next[0] === 0 && r.next[1] === 1 && r.next[2] === '焦木村' && r.next[3] === 3 && r.next[4] === 1 && r.sameRun && !r.boss2, '走进传送门应到焦木村（同一次的印），去过的地点记上：' + JSON.stringify(r));
+    assert(r.next[0] === 0 && r.next[1] === 1 && r.next[2] === '焦木村' && r.next[3] === 3 && r.next[4] === 1 && r.sameRun && !r.boss2, '按 F 走进传送门应到焦木村（同一次的印），去过的地点记上：' + JSON.stringify(r));
+    assert(r.pw.stay && r.pw.ft === 'portal' && r.pw.label === '前往' + r.next[2] && r.pw.kbd === 'F', '站进出口的传送门不该自己传送，头上应亮「F 前往焦木村」：' + JSON.stringify(r.pw));
     assert(r.openAgain, '焦木村去过以后再进熔岩原，出口应直接开着：' + JSON.stringify(r));
     return '守关「' + r.gateName + '」倒下 → 传送门 → ' + r.next[2] + '；去过的地点 ' + r.next[3];
   });
@@ -26587,10 +26700,7 @@ async function mainBody() {
         out.open = !!S.portal && !!S.portal.to && S.portal.to.area === 1;
         out.at = S.portal ? Math.round(Math.hypot(S.portal.x - z.arena.x, S.portal.z - z.arena.z) * 10) / 10 : -1;
         const run0 = G.save.run && G.save.run.seq;
-        T.tp(S.portal.x + 2, S.portal.z);
-        G.tick(1 / 60);
-        T.tp(S.portal.x, S.portal.z);
-        G.tick(1 / 60);
+        out.pw = T.portalWalk();
         out.next = [S.zoneIdx, S.area, S.zone.def.areaName, G.save.wp.frost, G.save.lastArea];
         out.sameRun = !!G.save.run && G.save.run.seq === run0;
         out.boss2 = !!S.boss;
@@ -26612,7 +26722,8 @@ async function mainBody() {
     assert(r.name === '冰泥滩' && r.exit && !r.boss && r.closed, '冰泥滩应是没有首领的出口地图，出口一开始封着：' + JSON.stringify(r));
     assert(r.respawn <= 1, '倒下应回这一片的入口：' + JSON.stringify(r));
     assert(r.open && r.at <= 0.5, '守关的倒下后出口广场中间应开去第 2 片的传送门：' + JSON.stringify(r));
-    assert(r.next[1] === 1 && r.next[2] === '骨脊湖' && r.next[3] === 3 && r.next[4] === 1 && r.sameRun && !r.boss2, '走进传送门应到骨脊湖（同一次的印），去过的地点记上：' + JSON.stringify(r));
+    assert(r.next[1] === 1 && r.next[2] === '骨脊湖' && r.next[3] === 3 && r.next[4] === 1 && r.sameRun && !r.boss2, '按 F 走进传送门应到骨脊湖（同一次的印），去过的地点记上：' + JSON.stringify(r));
+    assert(r.pw.stay && r.pw.ft === 'portal' && r.pw.label === '前往' + r.next[2] && r.pw.kbd === 'F', '站进出口的传送门不该自己传送，头上应亮「F 前往骨脊湖」：' + JSON.stringify(r.pw));
     assert(r.openAgain, '骨脊湖去过以后再进冰泥滩，出口应直接开着：' + JSON.stringify(r));
     return '守关「' + r.gateName + '」倒下 → 传送门 → ' + r.next[2] + '；去过的地点 ' + r.next[3];
   });
@@ -26852,10 +26963,7 @@ async function mainBody() {
           G.killEnemy(q.e);
           G.debug.step(0.2);
           h.portal = !!S.portal && !!S.portal.to && S.portal.to.area === a + 1;
-          T.tp(S.portal.x + 4, S.portal.z);
-          G.tick(1 / 60);
-          T.tp(S.portal.x, S.portal.z);
-          G.tick(1 / 60);
+          h.pw = T.portalWalk();
           h.to = [S.zoneIdx, S.area, S.zone.def.areaName, G.save.wp.storm, G.save.lastArea];
           out.hops.push(h);
         }
@@ -26878,6 +26986,7 @@ async function mainBody() {
     const [h1, h2] = r.hops;
     assert(h1.portal && h1.to.join() === '2,1,机关廊,3,1', '外廷守关的倒下后应开传送门到机关廊：' + JSON.stringify(h1));
     assert(h2.portal && h2.to.join() === '2,2,监察厅,7,2' && r.sameRun && r.boss, '机关廊守关的倒下后应开传送门到监察厅（同一次的印，有首领）：' + JSON.stringify(r));
+    for (const h of [h1, h2]) assert(h.pw.stay && h.pw.ft === 'portal' && h.pw.label === '前往' + h.to[2] && h.pw.kbd === 'F', '站进出口的传送门不该自己传送，头上应亮「F 前往' + h.to[2] + '」：' + JSON.stringify(h.pw));
     return h1.guard + ' → ' + h1.to[2] + '，' + h2.guard + ' → ' + h2.to[2] + '；去过的地点 ' + h2.to[3];
   });
   // p2-storm：雷枢（开放图里由 ZONE_TERRAIN.storm.openSpec 摆，原来的 stormTick 照旧按 feat node 工作）：玩家走近先长条预警，到点同时打到站在雷线里的小怪；
@@ -27204,10 +27313,7 @@ async function mainBody() {
         out.open = !!S.portal && !!S.portal.to && S.portal.to.area === 1;
         out.at = S.portal ? Math.round(Math.hypot(S.portal.x - z.arena.x, S.portal.z - z.arena.z) * 10) / 10 : -1;
         const run0 = G.save.run && G.save.run.seq;
-        T.tp(S.portal.x + 4, S.portal.z);
-        G.tick(1 / 60);
-        T.tp(S.portal.x, S.portal.z);
-        G.tick(1 / 60);
+        out.pw = T.portalWalk();
         out.next = [S.zoneIdx, S.area, S.zone.def.areaName, G.save.wp.abyss, G.save.lastArea];
         out.sameRun = !!G.save.run && G.save.run.seq === run0;
         out.boss2 = !!S.boss;
@@ -27228,7 +27334,8 @@ async function mainBody() {
     assert(r.name === '崖路' && r.exit && !r.boss && r.closed, '崖路应是没有首领的出口地图，出口一开始封着：' + JSON.stringify(r));
     assert(r.respawn <= 1, '倒下应回这一片的入口：' + JSON.stringify(r));
     assert(r.open && r.at <= 0.5, '守关的倒下后出口广场中间应开去第 2 片的传送门：' + JSON.stringify(r));
-    assert(r.next[0] === 3 && r.next[1] === 1 && r.next[2] === '余烬口' && r.next[3] === 3 && r.next[4] === 1 && r.sameRun && !r.boss2, '走进传送门应到余烬口（同一次的印），去过的地点记上：' + JSON.stringify(r));
+    assert(r.next[0] === 3 && r.next[1] === 1 && r.next[2] === '余烬口' && r.next[3] === 3 && r.next[4] === 1 && r.sameRun && !r.boss2, '按 F 走进传送门应到余烬口（同一次的印），去过的地点记上：' + JSON.stringify(r));
+    assert(r.pw.stay && r.pw.ft === 'portal' && r.pw.label === '前往' + r.next[2] && r.pw.kbd === 'F', '站进出口的传送门不该自己传送，头上应亮「F 前往余烬口」：' + JSON.stringify(r.pw));
     assert(r.openAgain, '余烬口去过以后再进崖路，出口应直接开着：' + JSON.stringify(r));
     return '守关「' + r.gateName + '」倒下 → 传送门 → ' + r.next[2] + '；去过的地点 ' + r.next[3];
   });
@@ -27534,10 +27641,7 @@ async function mainBody() {
         out.open = !!S.portal && !!S.portal.to && S.portal.to.area === 1;
         out.at = S.portal ? Math.round(Math.hypot(S.portal.x - z.arena.x, S.portal.z - z.arena.z) * 10) / 10 : -1;
         const run0 = G.save.run && G.save.run.seq;
-        T.tp(S.portal.x + 4, S.portal.z);
-        G.tick(1 / 60);
-        T.tp(S.portal.x, S.portal.z);
-        G.tick(1 / 60);
+        out.pw = T.portalWalk();
         out.next = [S.zoneIdx, S.area, S.zone.def.areaName, G.save.wp.rift, G.save.lastArea];
         out.sameRun = !!G.save.run && G.save.run.seq === run0;
         out.boss2 = !!S.boss;
@@ -27558,7 +27662,8 @@ async function mainBody() {
     assert(r.name === '坑沿' && r.exit && !r.boss && r.closed, '坑沿应是没有首领的出口地图，出口一开始封着：' + JSON.stringify(r));
     assert(r.respawn <= 1, '倒下应回这一片的入口：' + JSON.stringify(r));
     assert(r.open && r.at <= 0.5, '守关的倒下后出口广场中间应开去第 2 片的传送门：' + JSON.stringify(r));
-    assert(r.next[0] === 4 && r.next[1] === 1 && r.next[2] === '晶簇谷' && r.next[3] === 3 && r.next[4] === 1 && r.sameRun && !r.boss2, '走进传送门应到晶簇谷（同一次的印），去过的地点记上：' + JSON.stringify(r));
+    assert(r.next[0] === 4 && r.next[1] === 1 && r.next[2] === '晶簇谷' && r.next[3] === 3 && r.next[4] === 1 && r.sameRun && !r.boss2, '按 F 走进传送门应到晶簇谷（同一次的印），去过的地点记上：' + JSON.stringify(r));
+    assert(r.pw.stay && r.pw.ft === 'portal' && r.pw.label === '前往' + r.next[2] && r.pw.kbd === 'F', '站进出口的传送门不该自己传送，头上应亮「F 前往晶簇谷」：' + JSON.stringify(r.pw));
     assert(r.openAgain, '晶簇谷去过以后再进坑沿，出口应直接开着：' + JSON.stringify(r));
     return '守关「' + r.gateName + '」倒下 → 传送门 → ' + r.next[2] + '；去过的地点 ' + r.next[3];
   });
@@ -39021,6 +39126,40 @@ async function touchSteps() {
       assert(o.panel === false, at + '：打开货架后小签应收起：' + JSON.stringify(o));
     }
     return out.map((o) => o.w + '×' + o.h + (o.rot ? ' ' + o.rot : '') + (o.side ? ' 名牌旁' : ' 名牌上') + ' ' + o.box).join(' · ');
+  });
+
+  // portal-interact：触屏上传送门和拾烬客一样——走近时右下的互动键亮、头上是「手形 前往…」（不写 F）；站在门里不会自己传送，点互动键才走进去
+  await step('触屏：传送门（portal-interact）——844×390：站进熔岩原出口的传送门不自己传送；互动键亮、头上「手形 前往焦木村」（不写 F）；点互动键到焦木村', async () => {
+    await touchPage();
+    const a = await ev(() => {
+      const S = G.state;
+      G.enterZone(0, 0, undefined, 0);
+      T.clearLoot();
+      const open = G.world.openExit();
+      T.tp(S.portal.x, S.portal.z);
+      G.debug.step(0.5);
+      T.clearLoot();
+      return { open, area: S.area, to: S.portal && S.portal.to && S.portal.to.area, map: G.ui.isOpen() };
+    });
+    await frames(3);
+    const b = await ev(() => {
+      const el = document.querySelector('.ipr[data-ip="portal"]'), p = G.ui.promptState().find((q) => q.id === 'portal');
+      const kb = el && el.querySelector('kbd'), hand = el && el.querySelector('.t-fk');
+      return {
+        on: !!p && p.on && !!el && el.classList.contains('on'), label: p && p.label,
+        kbd: !!kb && getComputedStyle(kb).display !== 'none', hand: !!hand && getComputedStyle(hand).display !== 'none' && hand.getBoundingClientRect().width > 10,
+        f: G.touch.state().f, fOn: document.getElementById('t-f').classList.contains('on'), ft: (G.fTarget() || {}).kind,
+      };
+    });
+    const F = await tbRect('F');
+    await touch.tap(F.x, F.y);
+    await frames(2);
+    const c = await ev(() => ({ area: G.state.area, name: G.state.zone.def.areaName, map: G.ui.isOpen() }));
+    await ev(() => (G.enterZone(0, 0), T.clearLoot()));
+    assert(a.open && a.area === 0 && a.to === 1 && !a.map, '站进出口的传送门不该自己传送：' + JSON.stringify(a));
+    assert(b.on && b.label === '前往焦木村' && !b.kbd && b.hand && b.f && b.fOn && b.ft === 'portal', '触屏：站在传送门里应亮互动键、头上「手形 前往焦木村」（不写 F）：' + JSON.stringify(b));
+    assert(c.area === 1 && c.name === '焦木村' && !c.map, '点互动键应走进传送门到焦木村：' + JSON.stringify(c));
+    return '互动键 ' + Math.round(F.w) + ' px → ' + c.name;
   });
 
   await step('触屏：顶上挂着小首领条 / 首领条时，头上的浮签不压条（mini-presence）——667×375 和旋转横屏 402×874 cw：小首领交上手、拾烬客近在头顶时「手形 交易」小签和拾烬客名牌、小首领露出破绽时的「处决」签，上沿都不高过条的下沿（连同条下面的抗性 / 异常小签、破绽处决签），区域首领的条同样；交上手时收起的提示卡淡出时不压条', async () => {

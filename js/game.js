@@ -4879,8 +4879,8 @@
       }
       if (!state.portal) {
         const bp = zone.bossPos;
-        // 贴着场地中心打死首领时，传送门先不待命：走开再回来才打开地图，不打断击杀后的那一刻
-        state.portal = { x: bp.x, z: bp.z, mesh: W.makePortal(bp.x, bp.z), armed: dist(P.x, P.z, bp.x, bp.z) > 3.5 };
+        // 只开门：按 F 才打开地图（portal-interact），贴着场地中心打死首领也不会自己弹出来
+        state.portal = { x: bp.x, z: bp.z, mesh: W.makePortal(bp.x, bp.z) };
       }
       G.sfx('boss');
       G.persist();
@@ -5043,7 +5043,6 @@
     G.resetEnemies();
     if (G.regroupMinions) G.regroupMinions(); // 召唤物回到重生点身边
     G.autoSummonDelay(); // 倒下的那些等它们现身之后再补
-    if (state.portal) state.portal.armed = true;
   };
 
   // ---------- 预警圈 ----------
@@ -13076,21 +13075,7 @@
       if (W.clipOf(P.ent) === 'spin') W.stop(P.ent, 0.16);
     }
 
-    // 传送门：走近打开地图，离开后重新待命；出口的传送门（portal.to）直接进下一片
-    const portal = state.portal;
-    if (portal) {
-      const d = dist(P.x, P.z, portal.x, portal.z);
-      if (portal.armed && d < 1.8 && portal.to) {
-        portal.armed = false;
-        G.enterZone(portal.to.zone, state.tier, 'resume', portal.to.area);
-        return;
-      } else if (portal.armed && d < 1.8) {
-        portal.armed = false;
-        G.ui.open('map');
-      } else if (!portal.armed && d > 3.5) {
-        portal.armed = true;
-      }
-    }
+    // 传送门（portal-interact）：走近只亮互动提示，按 F 才打开地图 / 进下一片（G.usePortal，F 的先后见 G.fTarget）
 
     // 朝向做一点平滑，逻辑朝向仍是即时的。拉弓时转得快一些（约 3 帧转过来）；这次出手的方向交给动画，
     // 身子还没转过来的那几帧由上身先转向准星（world 的 bowLead，只对带 draw 的拉弓动作生效）
@@ -13492,38 +13477,61 @@
     return true;
   };
 
-  // F 键：拾取 3.5 以内最近的掉落
-  G.pickupNearest = function () {
-    let best = null;
-    let bd = 3.5;
+  // F 键（处决之后）：3.5 m 内最近的掉落 → 没打开的宝箱 → 能互动的异兆（缚匣、拾烬客、落烬的烬核；祈坛走近自动激活，不用 F）
+  // → 安静的游魂（story-pack），再和传送门比远近（portal-interact，见 fPick）
+  // fRest：除传送门以外 F 会指着的那个，带距离。只读；同一个对象复用
+  const _fr = { kind: '', ref: null, d: 0 };
+  function fRest() {
+    const fr = (kind, ref, d) => ((_fr.kind = kind), (_fr.ref = ref), (_fr.d = d), _fr);
+    let best = null, bd = 3.5;
     for (const l of state.loot) {
       const d = dist(l.x, l.z, P.x, P.z);
-      if (d <= bd) {
-        bd = d;
-        best = l;
-      }
+      if (d <= bd) (bd = d), (best = l);
     }
-    if (best) return G.pickup(best);
-    // 附近没有掉落：打开 3.5 以内最近的宝箱（zones-polish）
+    if (best) return fr('loot', best, bd);
     const list = state.zone && state.zone.chests;
-    let bc = null, cd = 3.5;
     if (list) for (const c of list) {
       const d = dist(c.x, c.z, P.x, P.z);
-      if (!c.open && d <= cd) {
-        cd = d;
-        bc = c;
-      }
+      if (!c.open && d <= bd) (bd = d), (best = c);
     }
-    if (bc) return G.openChest(bc);
-    // 再没有宝箱：3.5 m 内能互动的异兆（缚匣、拾烬客、落烬的烬核；祈坛走近自动激活，不用 F）
+    if (best) return fr('chest', best, bd);
     const en = G.encNearest && G.encNearest(3.5);
-    if (en) return G.encUse(en);
-    // 再没有：3.5 m 内安静的游魂（story-pack），听它说话
+    if (en) return fr('enc', en, dist(en.site.x, en.site.z, P.x, P.z));
     const so = G.soulNear && G.soulNear(3.5);
-    return so ? G.soulTalk(so) : false;
+    return so ? fr('soul', so, dist(so.x, so.z, P.x, P.z)) : null;
+  }
+  // 传送门（portal-interact）：离门中心 PORTAL_R 以内按 F 才走进去（首领的门打开地图，出口的门进下一片）。
+  // 和别的东西抢 F 时谁近归谁（一样近归别的）；脚下 PORTAL_FOOT 以内的东西（首领倒下时撒在门里的掉落）总是先捡
+  const PORTAL_R = (G.PORTAL_R = 2.4), PORTAL_FOOT = 1.0;
+  function portalDist() {
+    const pt = state.portal;
+    if (!pt || P.dead) return -1;
+    const d = dist(pt.x, pt.z, P.x, P.z);
+    return d <= PORTAL_R ? d : -1;
+  }
+  function fPick() {
+    const r = fRest(), dp = portalDist();
+    if (dp >= 0 && (!r || (r.d > PORTAL_FOOT && r.d > dp))) return 'portal';
+    return r;
+  }
+  G.usePortal = function () {
+    const pt = state.portal;
+    if (!pt || portalDist() < 0) return false;
+    if (pt.to) G.enterZone(pt.to.zone, state.tier, 'resume', pt.to.area);
+    else G.ui.open('map');
+    return true;
+  };
+  G.pickupNearest = function () {
+    const r = fPick();
+    if (!r) return false;
+    if (r === 'portal') return G.usePortal();
+    if (r.kind === 'loot') return G.pickup(r.ref);
+    if (r.kind === 'chest') return G.openChest(r.ref);
+    if (r.kind === 'enc') return G.encUse(r.ref);
+    return G.soulTalk(r.ref);
   };
 
-  // F 现在按下去会做什么（先后同 main.js 的 press('KeyF')：处决 → 3.5 m 内的掉落 → 没打开的宝箱 → 能互动的异兆）。
+  // F 现在按下去会做什么（先后同 main.js 的 press('KeyF')：处决 → 上面的 fPick）。
   // 只读，不改状态；触屏互动键的显隐和头上的互动提示都按它，所以和真按下去的结果一致。返回 { kind, ref }（复用同一个对象）或 null
   const _ft = { kind: '', ref: null };
   G.fTarget = function () {
@@ -13531,13 +13539,9 @@
     const ft = (kind, ref) => ((_ft.kind = kind), (_ft.ref = ref), _ft);
     const ex = G.execTarget(G.POISE.execRange);
     if (ex) return ft('exec', ex);
-    for (const l of state.loot) if (dist(l.x, l.z, P.x, P.z) <= 3.5) return ft('loot', l);
-    const list = state.zone.chests;
-    if (list) for (const c of list) if (!c.open && dist(c.x, c.z, P.x, P.z) <= 3.5) return ft('chest', c);
-    const en = G.encNearest && G.encNearest(3.5);
-    if (en) return ft('enc', en);
-    const so = G.soulNear && G.soulNear(3.5);
-    return so ? ft('soul', so) : null;
+    const r = fPick();
+    if (!r) return null;
+    return r === 'portal' ? ft('portal', state.portal) : ft(r.kind, r.ref);
   };
 
   G.updateLoot = function (dt) {
@@ -15454,7 +15458,7 @@
     for (let i = state.projectiles.length - 1; i >= 0; i--) if (state.projectiles[i].owner === 'e') removeProjectile(i);
     if (!state.portal) {
       const bp = state.zone.bossPos;
-      state.portal = { x: bp.x, z: bp.z, mesh: W.makePortal(bp.x, bp.z), armed: dist(P.x, P.z, bp.x, bp.z) > 3.5 };
+      state.portal = { x: bp.x, z: bp.z, mesh: W.makePortal(bp.x, bp.z) };
     }
     G.sfx('boss');
     G.persist();

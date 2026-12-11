@@ -2409,12 +2409,12 @@
     if (self) miniStrikes(e, pickClip(e, 'slam_w', 'windup'), pickClip(e, 'slam', 'attack'), [t], 0);
     else miniStrikes(e, pickClip(e, 'cast_w', 'windup'), pickClip(e, 'cast', 'attack'), [t], 0);
   }
-  // 出口（spec.exit）：守关的小首领倒下后在出口广场中间开传送门，走进去进下一片。这个区域打通过、或者下一片已经去过（路标石亮着），进来就开着
+  // 出口（spec.exit）：守关的小首领倒下后在出口广场中间开传送门，走近按 F 进下一片。这个区域打通过、或者下一片已经去过（路标石亮着），进来就开着
   function exitOpen(zone) {
     const S = G.state;
     if (!zone || !zone.spec || !zone.spec.exit || S.zone !== zone || S.portal) return false;
     const a = zone.arena;
-    S.portal = { x: a.x, z: a.z, mesh: W.makePortal(a.x, a.z), armed: true, to: { zone: S.zoneIdx, area: (S.area | 0) + 1 } };
+    S.portal = { x: a.x, z: a.z, mesh: W.makePortal(a.x, a.z), to: { zone: S.zoneIdx, area: (S.area | 0) + 1 } };
     MZ.exitOpen = true;
     return true;
   }
