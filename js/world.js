@@ -40450,23 +40450,25 @@
     return suPos;
   }
   // 一道锯齿的天裂：沿镜头的水平方向展开 len 米，中间宽两头尖；外层亮蓝边、里面一道很细的近白线（短命）
-  function suRift(x, y, z, len, life, lo) {
+  // ws：宽度和锯齿的倍数（特写里镜头贴得近，用细一些、齐一些、更蓝的）
+  function suRift(x, y, z, len, life, lo, ws) {
+    const k = ws || 1;
     _sr.set(1, 0, 0).applyQuaternion(camera.quaternion);
     _sr.y = 0;
     _sr.normalize();
     const n = lo ? 5 : 9;
     let px = x - _sr.x * len * 0.5, py = y, pz = z - _sr.z * len * 0.5;
     for (let pass = 0; pass < 2; pass++) {
-      if (pass === 0) vsBrush(VSH.bar, 4, 3, SU_A, SU_B, 0.25, 0.35, 0.55);
+      if (pass === 0) vsBrush(VSH.bar, 4, 3, k < 1 ? SU_C : SU_A, SU_B, 0.4, 0.2, 0.9); // 亮蓝一直留到星落地（sw 0.9），最后才转暗
       else vsBrush(VSH.bar, 4, 3, SU_CORE, SU_A, 0.6, 0, 0.4);
       px = x - _sr.x * len * 0.5;
       py = y;
       pz = z - _sr.z * len * 0.5;
       for (let i = 0; i < n; i++) {
         const f1 = (i + 1) / n, mid = 1 - Math.abs(f1 * 2 - 1);
-        const jy = i === n - 1 ? 0 : vr(-0.32, 0.32) * (0.4 + mid);
+        const jy = i === n - 1 ? 0 : vr(-0.32, 0.32) * (0.4 + mid) * k;
         const nx = x + _sr.x * len * (f1 - 0.5), ny = y + jy, nz = z + _sr.z * len * (f1 - 0.5);
-        const w = (pass === 0 ? 0.12 : 0.035) * (0.45 + 0.55 * (1 - Math.abs(((i + 0.5) / n) * 2 - 1)));
+        const w = (pass === 0 ? 0.15 : 0.035) * k * (0.45 + 0.55 * (1 - Math.abs(((i + 0.5) / n) * 2 - 1)));
         vsEmit(px, py, pz, nx - px, ny - py, nz - pz, pass === 0 ? life : life * 0.7, w);
         px = nx;
         py = ny;
@@ -40488,13 +40490,13 @@
       }
     }
     // 星：陨石池里的那颗（着色器开局就预热过），大一圈，从天裂直线落下；光晕小（2.4 米），近白只在拖尾的头上
-    const tok = W.meteorFall(x, z, fall, 0x5a9ae8, false, true, { sx: rx, sy: y, sz: rz, sc: lo ? 0.8 : 0.95, glow: 1.3 });
+    const tok = W.meteorFall(x, z, fall, 0x5a9ae8, false, true, { sx: rx, sy: y, sz: rz, sc: lo ? 0.8 : 0.95, glow: 1.0 });
     suToks.push(tok);
   };
   // 演出里的特写：主角头顶 3 米一道短的天裂（形状批在定格期间不走，放开后很快收掉）
-  W.starCutRift = function (x, z) {
+  W.starCutRift = function (x, z, y) {
     if (!PF.vShape) return;
-    suRift(x, 3.1, z, 1.8, 0.3, qualId === 'low');
+    suRift(x, y === undefined ? 3.1 : y, z, 2.2, 0.3, qualId === 'low', 0.4);
   };
   W.starUltImpact = function (x, z, R, el, n) {
     for (let i = suToks.length - 1; i >= 0; i--) if (!suToks[i].m.on || suToks[i].m.gen !== suToks[i].gen) suToks.splice(i, 1);

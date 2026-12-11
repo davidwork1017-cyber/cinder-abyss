@@ -42,7 +42,7 @@
     a.img.decode().then(() => { a.ok = true; }, () => {});
   }
 
-  const C = { on: false, mode: 'off', t: 0, cls: null, hex: '#e2705a', hx: 0, hz: 0, face: 0, el: null, parts: null, posed: false };
+  const C = { on: false, mode: 'off', t: 0, cls: null, hex: '#e2705a', hx: 0, hz: 0, face: 0, el: null, parts: null, posed: false, rift: true };
 
   // 包络：[入开始, 入结束, 出开始, 出结束] → 0..1
   function env(t, a) {
@@ -224,7 +224,7 @@
       document.documentElement.classList.add('cutin-on');
       C.posed = C.swept = false;
       if (mode === 'full' && W.play(P.ent, U.pose || 'ult_pose', { hold: true })) C.posed = true;
-      if (mode === 'full' && U.star && W.starCutRift) W.starCutRift(P.x, P.z); // 天裂坠星：特写里主角头顶一道天裂
+      C.rift = !(mode === 'full' && U.star && W.starCutRift); // 天裂坠星：特写里举起的左手上方一道天裂（姿势摆好后在 frame 里放）
       G.sfx('cutin');
       paint();
       return true;
@@ -237,6 +237,13 @@
       const P = G.player;
       if (C.mode === 'full') {
         if (C.posed) W.cutinPose(P.ent, raw);
+        if (!C.rift && C.t >= 0.15) {
+          // 左手（handL 挂点，默认身体和 AI 主角都有）举起来以后取它的位置，天裂开在手上方 1.2 米；没有挂点时在头顶 3.1 米
+          C.rift = true;
+          const hs = P.ent && P.ent.rig && P.ent.rig.sockets.handL ? W.entSocket(P.ent, 'handL') : null;
+          if (hs) W.starCutRift(hs.x, hs.z, hs.y + 1.2);
+          else W.starCutRift(P.x, P.z);
+        }
         const k = env(C.t, T.grade);
         if (!C.swept) {
           // 整段特写要走的机位先告诉画面：会挡住主角的敌人 / 摆件从第一帧就藏好，放完再放回（只算这一次）
