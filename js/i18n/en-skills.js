@@ -1270,6 +1270,11 @@
     "<kbd>空格</kbd>跳过": "<kbd>Space</kbd> skip",
     // ---------- 炉匠「枪械超载」（gunner-ult）----------
     "枪械超载": "Gun Overload",
+    "射速 +{r}%，不掉转速，子弹附加 {l}% 闪电伤害，再跳向附近 {n} 个敌人": "+{r}% fire rate, spin never drops, bullets add {l}% lightning damage and jump to {n} nearby enemies",
+    "蓝火：伤害 +{m}%，喷到 {r} 米": "Blue flame: +{m}% damage, reaches {r} m",
+    "双持，发发暴击，伤害 +{m}%，每发多穿 {p} 个敌人": "Dual-wield, every shot crits, +{m}% damage, each shot pierces {p} more enemies",
+    "手里的枪强化": "Your gun is empowered",
+    "。热度不掉，放出武器技后超载结束": ". Heat stays full; using your weapon skill ends the overload",
     "超载强化": "Gun Overload+",
     "超载中放出武器技后，热度立刻回到一半": "After you use your weapon skill during Overload, Heat goes straight back to half",
     "接着再放的是平常的武器技。": "The next use is the normal, unempowered skill.",

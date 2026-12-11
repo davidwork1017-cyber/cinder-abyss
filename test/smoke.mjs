@@ -31669,6 +31669,60 @@ async function ultSteps() {
     return '机炮 ' + r.gat.n0 + ' → ' + r.gat.n1 + ' 发 / 1.5 秒；旁边的 ' + r.gat.s0 + ' → ' + r.gat.s1 + '；齐射 ' + r.revR.n + ' 发';
   });
 
+  await step('枪械超载·状态栏：超载期间有一格（按手里的枪写强化了什么，倒计时 5 秒）；超载里的双枪齐射不另出「乱射」；放出武器技、到点、换下枪都收掉', async () => {
+    await loadRaw(12, null, 'forge');
+    const r = await ev(() => {
+      const P = G.player, out = {};
+      U.arena('off');
+      const view = () => { G.status.tick(performance.now(), true); return G.status.view(); };
+      const V = () => { G.save.ult = 100; let n = 0; G.press('KeyV'); while (!P.overload && n++ < 60) G.tick(1 / 60); return !!P.overload; };
+      try {
+        U.mob('brute', 0, 5).hp = 1e7;
+        // 左轮：放超载 → 有一格；放武器技（双枪齐射）期间看「乱射」那一格
+        U.wpn('revolver');
+        out.before = view().includes('overload');
+        out.v = V();
+        U.run(0.5);
+        out.on = view().includes('overload');
+        const tip = G.status.tipHtml('overload');
+        out.tip = [tip.includes('发发暴击'), tip.includes(String(G.ULT.forge.gun.revolver.pierce)), tip.includes('武器技')];
+        out.t = G.status.by.overload.d.t();
+        let n = 0, vol = 0, wild = 0;
+        G.input.tap[4] = 0.2;
+        while ((P.overload || (P.rstate && P.rstate.t > 0)) && n++ < 120) {
+          G.tick(1 / 60);
+          if (P.rstate && P.rstate.ov && P.rstate.t > 0) { vol++; if (view().includes('wildfire')) wild++; }
+        }
+        G.input.tap[4] = 0;
+        out.vol = vol; out.wild = wild;
+        out.afterR = view().includes('overload');
+        // 机炮：不放武器技，5 秒到点自己收
+        U.wpn('gatling');
+        U.run(0.3);
+        V();
+        out.gOn = view().includes('overload');
+        U.run(G.ULT.forge.dur + 0.3);
+        out.afterTime = view().includes('overload');
+        // 喷枪：超载中换下枪
+        U.wpn('flamer');
+        U.run(0.3);
+        V();
+        out.fOn = view().includes('overload') && G.status.tipHtml('overload').includes(String(G.ULT.forge.gun.flamer.range));
+        U.wpn('blade');
+        U.run(0.2);
+        out.afterSwap = view().includes('overload');
+      } finally {
+        G.input.tap[4] = 0;
+        G.clearEnemies();
+      }
+      return out;
+    });
+    assert(!r.before && r.v && r.on && r.tip.every(Boolean) && r.t > 4 && r.t < 5, '放了超载应出一格、写左轮的强化、剩 4–5 秒：' + JSON.stringify(r));
+    assert(r.vol > 0 && r.wild === 0, '超载里的双枪齐射不该另出「乱射」：' + JSON.stringify(r));
+    assert(!r.afterR && r.gOn && !r.afterTime && r.fOn && !r.afterSwap, '放出武器技、到点、换下枪都该收掉：' + JSON.stringify(r));
+    return '剩 ' + r.t.toFixed(1) + ' 秒、齐射 ' + r.vol + ' 帧没有乱射';
+  });
+
   await step('枪械超载·演出三档和画面：关 / 完整 / 简短 / 关 各打一遍同一场（固定随机数），5 秒后的局面和取随机数次数逐位一样；双持的第二把左轮只在超载里显示；结束后轮廓光、镜头、HUD 复原', async () => {
     await loadRaw(12, null, 'forge');
     for (const gun of ['gatling', 'flamer', 'revolver']) {
