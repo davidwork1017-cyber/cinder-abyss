@@ -26,7 +26,8 @@ const load = (id) => ({ meta: JSON.parse(fs.readFileSync(path.join(dir, id + '.j
 const loopOf = (t) => (t.meta.loopEnd ? t.chs.map((c) => c.subarray(t.meta.loopStart, t.meta.loopEnd)) : t.chs);
 console.log('ffmpeg', ffmpegInfo().version);
 
-const ids = fs.readdirSync(dir).filter((f) => /_take\d+\.json$/.test(f) && (!only || only.some((p) => f.startsWith(p)))).map((f) => f.replace('.json', '')).sort();
+// take 的 id：<slot>_takeNN（AI）或 <slot>_cc0_<名字>（CC0 规格做的）
+const ids = fs.readdirSync(dir).filter((f) => /_(take\d+|cc0_[a-z0-9_]+)\.json$/.test(f) && (!only || only.some((p) => f.startsWith(p)))).map((f) => f.replace('.json', '')).sort();
 for (const id of ids) {
   const t = load(id), L = loopOf(t);
   m4a(L, path.join(out, 'previews', id + '.m4a'), 112);

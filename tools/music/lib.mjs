@@ -32,9 +32,9 @@ export function ffmpegInfo() {
   return ffInfo;
 }
 
-// 解码成 48 kHz 立体声 float32（任何 ffmpeg 读得了的格式）
-export function decode(file, sr = SR) {
-  const buf = execFileSync(FF, ['-v', 'error', '-i', file, '-f', 'f32le', '-ac', '2', '-ar', String(sr), '-'], { maxBuffer: 1 << 30 });
+// 解码成 48 kHz 立体声 float32（任何 ffmpeg 读得了的格式）；af = 可选的 ffmpeg 滤镜链（CC0 源的重采样移调、高架滤波用）
+export function decode(file, sr = SR, af = null) {
+  const buf = execFileSync(FF, ['-v', 'error', '-i', file, ...(af ? ['-af', af] : []), '-f', 'f32le', '-ac', '2', '-ar', String(sr), '-'], { maxBuffer: 1 << 30 });
   const n = buf.length / 8;
   const f = new Float32Array(buf.buffer, buf.byteOffset, n * 2);
   const L = new Float32Array(n), R = new Float32Array(n);
@@ -229,4 +229,44 @@ export function stretch(chs, ratio) {
     }
     return y;
   });
+}
+
+// 真峰值（dBTP）：4 倍过采样（48 抽头加窗 sinc 多相插值，和 BS.1770-4 附录 2 同一思路），取原采样和 3 个插值点里绝对值最大的。
+// ffmpeg ebur128 的摘要只打一位小数，判 −1.0 dBTP 这种线要用这里的数。返回 { db, lin }；perSample = true 时另给每个采样位置的过采样峰（限幅器用）
+const TP_TAPS = 48, TP_UP = 4;
+let tpKern = null;
+function tpKernel() {
+  if (tpKern) return tpKern;
+  tpKern = [];
+  for (let ph = 1; ph < TP_UP; ph++) {
+    const k = new Float64Array(TP_TAPS), frac = ph / TP_UP;
+    for (let j = 0; j < TP_TAPS; j++) {
+      const t = j - TP_TAPS / 2 + 1 - frac; // 采样 i + j − 23 相对插值点的距离
+      const sinc = t === 0 ? 1 : Math.sin(Math.PI * t) / (Math.PI * t);
+      const w = 0.5 + 0.5 * Math.cos((Math.PI * t) / (TP_TAPS / 2 + 1)); // Hann 窗
+      k[j] = sinc * w;
+    }
+    tpKern.push(k);
+  }
+  return tpKern;
+}
+export function truePeak(chs, perSample = false, circular = false) {
+  const K = tpKernel(), n = chs[0].length, H = TP_TAPS / 2 - 1;
+  const per = perSample ? new Float32Array(n) : null;
+  let mx = 0;
+  for (const x of chs) {
+    const at = circular ? (i) => x[((i % n) + n) % n] : (i) => (i < 0 || i >= n ? 0 : x[i]);
+    for (let i = 0; i < n; i++) {
+      let p = Math.abs(x[i]);
+      for (const k of K) {
+        let s = 0;
+        if (i - H >= 0 && i - H + TP_TAPS <= n) for (let j = 0; j < TP_TAPS; j++) s += x[i - H + j] * k[j];
+        else for (let j = 0; j < TP_TAPS; j++) s += at(i - H + j) * k[j];
+        if (Math.abs(s) > p) p = Math.abs(s);
+      }
+      if (per && p > per[i]) per[i] = p;
+      if (p > mx) mx = p;
+    }
+  }
+  return { db: 20 * Math.log10(mx + 1e-12), lin: mx, per };
 }

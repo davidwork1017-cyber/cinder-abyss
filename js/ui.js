@@ -8008,11 +8008,12 @@
     ['Kenney Nature Kit', G.T('布景模型')],
     ['Quaternius Ultimate Modular Men', G.T('主角模型')],
     ['Quaternius Animated Zombie、Animated Monster、Easy Enemy', G.T('游魂、烬骸仆从、喷吐者等角色模型')],
+    [G.T('Tozan、Tsorthan Grove、Robin Lamb（OpenGameArt）'), G.T('霜骨沼泽、烬渊深处的探索音乐，倒下时的短音乐')],
   ];
   function menuCredits() {
     return (
       '<div class="m-credits">' + CREDITS.map((c) => '<div class="m-cr"><b>' + c[0] + '</b><span>' + c[1] + ' · CC0</span></div>').join('') + '</div>' +
-      G.T('<p class="m-note">以上素材均以 CC0 授权公开，在此致谢。渲染用 three.js r186（MIT 许可）。部分场景模型由 AI 根据我们的文字描述生成，经脚本处理后使用。标题画面和各区的背景音乐由 AI（ACE-Step 1.5）根据我们的文字描述生成，经剪辑后使用；没加载好时先用游戏实时生成的音乐。其余美术、音乐、音效与玩法均为原创。</p>')
+      G.T('<p class="m-note">以上素材均以 CC0 授权公开，在此致谢。渲染用 three.js r186（MIT 许可）。部分场景模型由 AI 根据我们的文字描述生成，经脚本处理后使用。标题画面和各区的其余背景音乐由 AI（ACE-Step 1.5）根据我们的文字描述生成，经剪辑后使用；没加载好时先用游戏实时生成的音乐。其余美术、音乐、音效与玩法均为原创。</p>')
     );
   }
   const MENU_VIEW = {
