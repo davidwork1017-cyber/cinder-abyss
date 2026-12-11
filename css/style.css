@@ -1875,6 +1875,7 @@ html.touch-ui .tn .hit, html.touch-ui .tn .halo { pointer-events: none; }
 .hc .ico { align-self: center; width: 24px; height: 24px; margin: -2px 0; }
 .hc b { flex: none; width: 48px; font-weight: 600; color: color-mix(in srgb, var(--c) 75%, #fff); }
 .hc span { color: #b9ac96; }
+.hc.hc-sm b { width: auto; min-width: 4.5em; white-space: nowrap; } /* forge-live：铁匠的四种改法名字比辅助宝石长（英文更长），不折行 */
 
 /* ============================================================
    图标（js/icons.js 画好后按需注册 .ico-<key> 的背景图）

@@ -4984,7 +4984,7 @@
     ],
     // 火星与铁匠（forge-live）：价钱按这个角色现在的等级写
     ['smith', G.T('火星', 'help'), () => {
-      const lv = Math.max(1, G.save.level), ops = G.SMITH_OPS.map((op) => '<div class="hc">' + IC.spark() + '<b>' + SMITH_TXT[op].n + '</b><span>' + G.TF('{n} 火星 · {d}', { n: G.smithCost(op, lv), d: SMITH_TXT[op].d }) + '</span></div>').join('');
+      const lv = Math.max(1, G.save.level), ops = G.SMITH_OPS.map((op) => '<div class="hc hc-sm">' + IC.spark() + '<b>' + SMITH_TXT[op].n + '</b><span>' + G.TF('{n} 火星 · {d}', { n: G.smithCost(op, lv), d: SMITH_TXT[op].d }) + '</span></div>').join('');
       return (
       G.T('<div class="sec-title">火星与铁匠</div>') +
       G.T('<p><b class="c-spark">火星</b>：怪物倒下直接到账，不用捡。精英、宝箱、首领给得多，怪物等级越高给得越多；分解装备、异兆、主线和游魂也给。</p>') +
