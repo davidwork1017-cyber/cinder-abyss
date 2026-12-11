@@ -15461,6 +15461,7 @@
     clearTelegraphs();
     for (const l of state.loot) W.removeMesh(l.mesh);
     state.loot.length = 0;
+    ghosts.length = 0; // 不再掉的宝石的落点（skillpt-live）跟着地上的掉落一起清
     state.timers.length = 0;
     if (state.portal) W.removeMesh(state.portal.mesh);
     state.portal = null;
@@ -15883,6 +15884,7 @@
     clearTelegraphs();
     for (const l of state.loot) W.removeMesh(l.mesh);
     state.loot.length = 0;
+    ghosts.length = 0; // 不再掉的宝石的落点（skillpt-live）跟着地上的掉落一起清
     state.timers.length = 0;
     if (state.portal) W.removeMesh(state.portal.mesh);
     state.portal = null;
