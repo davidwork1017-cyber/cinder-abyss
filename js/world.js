@@ -15953,7 +15953,7 @@
   // 位置按模型的骨骼枢轴量过：外套下沿在 y ≈ 0.92（胯枢轴下 0.025），下沿外扩到 x ±0.168、z 0.128 / −0.148；下沿以下只有腿（x ±0.15、z −0.10..0.07）
   const STAR_PANELS = [];
   for (const [x, z, legs] of [[0.074, 0.112, 'L'], [-0.074, 0.112, 'R'], [0.074, -0.122, 'L'], [-0.074, -0.122, 'R']])
-    STAR_PANELS.push({ x, z, w: [0.066, 0.084], top: 0.005, bot: 0.24, segs: [0.5, 0.5], legs, k: [75, 55], c: [0x4e6488, 0x5a7094], ci: 0x34405a, hem: 0x8c95a2, hemH: 0.022, tip: 0.018, folds: 3, dep: 0.02 });
+    STAR_PANELS.push({ x, z, w: [0.066, 0.084], top: 0.005, bot: 0.24, segs: [0.5, 0.5], legs, k: [75, 55], c: [0x4e6488, 0x5a7094], ci: 0x34405a, hem: 0xb4bcc6, hemH: 0.03, tip: 0.018, folds: 3, dep: 0.02 });
   const STAR_J = 'sfR3'; // 星晶的关节（四片长摆用掉布片池的前 8 个，剩 sfR2 / sfR3）
   const STAR_AT = [-0.03, 0.25, -0.035]; // 星晶相对 upperarm_l 的枢轴（往里、往后一点：不挡脸，拉弓时也不碰弓梢）
   const starAt = (pos) => {
