@@ -8202,6 +8202,18 @@ async function mainBody() {
     await until(() => G.icons.px.on && G.icons.ready(), null, 30000);
     const back = await read();
     assert(JSON.stringify(back) === JSON.stringify(rs[1]), '再打开应和关掉之前一样：' + JSON.stringify([rs[1].sig.slice(0, 6), back.sig.slice(0, 6), back.bad.slice(0, 3)]));
+    // 转屏时重建规则（t-rot 给 body 加 rotate(90deg)；窗口尺寸先变、转屏后收，中间重建一次）：量出来的格子大小不能被旋转带偏。
+    // 以前量屏幕上的框，旋转后一半算成 5000 cqw，图标挤出去上千像素，转回来也不重建（f61e2d2 分片跑 844×340 的两步）
+    const rot = await ev(() => {
+      const b = document.body.style;
+      b.transform = 'rotate(90deg)';
+      window.dispatchEvent(new Event('uipx'));
+      b.transform = '';
+      const r = document.getElementById('icon-rules-px').textContent.match(/margin:calc\(([\d.]+)cqh/);
+      return r ? +r[1] : -1;
+    });
+    const turned = await read();
+    assert(rot === 50 && JSON.stringify(turned) === JSON.stringify(rs[1]), '转屏时重建规则后图标应和之前一样（一半应是 50 cqw，量到 ' + rot + '）：' + JSON.stringify(turned.bad.slice(0, 3)));
     await ev(() => G.ui.close());
     return cov.n + ' 个都有；技能页 ' + rs[0].n + '、背包 ' + rs[1].n + ' 个图标都落在整像素上';
   });

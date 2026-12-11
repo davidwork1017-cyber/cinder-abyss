@@ -2745,13 +2745,15 @@
       const f = pick(Math.floor(D + 1), P);
       return f[1] > 1 ? f : pick(Math.floor(D + 0.25), P);
     };
-    // 一半宽是多少 cqw：本来就是 50；界面缩放（body 的 zoom）下 WebKit 把容器单位多乘了一遍缩放，量出来除掉
+    // 一半宽是多少 cqw：本来就是 50；界面缩放（body 的 zoom）下 WebKit 把容器单位多乘了一遍缩放，量出来除掉。
+    // 量布局尺寸（offsetWidth），不量屏幕上的框：转屏时 body 带着 rotate(90deg)，getBoundingClientRect 量到的是转过去的框，
+    // 1 px 高的子块宽成了 1，一半算成 5000 cqw，图标被挤出去上千像素（分片跑 844×340 撞到的，f61e2d2）。1000 px 的块：取整误差不到千分之一
     function half() {
       const a = document.createElement('div');
-      a.style.cssText = 'position:absolute;left:0;top:0;width:200px;height:200px;visibility:hidden;container-type:size';
+      a.style.cssText = 'position:absolute;left:0;top:0;width:1000px;height:10px;visibility:hidden;container-type:size';
       a.innerHTML = '<div style="width:50cqw;height:1px"></div>';
       document.body.appendChild(a);
-      const w = a.getBoundingClientRect().width, c = a.firstChild.getBoundingClientRect().width;
+      const w = a.offsetWidth, c = a.firstChild.offsetWidth;
       a.remove();
       return w > 0 && c > 0 ? +((25 * w) / c).toFixed(3) : 50;
     }
