@@ -2404,10 +2404,11 @@
     }
     if (S.encCdr) cdr += S.encCdr; // 异兆：祈坛「渊涌」的冷却缩短
 
-    // 魂幡的普攻：每只活着的召唤物让这一下的伤害提高 perMinion%（最多 maxMinion 只）
+    // 魂幡的普攻：每只活着的召唤物让这一下的伤害提高 perMinion%（最多 maxMinion 只）。
+    // 角色技召出的身子（m.ult：持灯英灵、余灯英灵）不算：它们不是你搭出来的召唤物，按召唤物数量给的加成都不算它们
     if (sk.perMinion) {
       let n = 0;
-      for (const m of state.minions) if (!m.dead) n++;
+      for (const m of state.minions) if (!m.dead && !m.ult) n++;
       more *= 1 + (sk.perMinion * Math.min(sk.maxMinion || 0, n)) / 100;
     }
     // 远程武器：热度越高枪械普攻越痛（heatDmg），热度技吃 rDmg

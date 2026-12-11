@@ -31935,6 +31935,33 @@ async function ultSteps() {
     return '余灯 ×' + r.k;
   });
 
+  await step('万灯归魂·不算召唤物数量：魂引「每有一只召唤物伤害 +8%」不算持灯英灵和余灯英灵（角色技的身子不是你搭的召唤物）；仆从照算', async () => {
+    await loadRaw(50, null, 'lamp');
+    await ev(LAMPDEF);
+    const r = await ev(() => {
+      const out = {};
+      const more = () => +G.skillCtx('basic_banner').more.toFixed(4);
+      LP.setup(3);
+      out.thr = LP.thralls().length;
+      out.base = more();
+      out.v = LP.V();
+      U.run(1.2);
+      out.win = { sp: LP.spirits().length, more: more() };
+      U.run(6.5);
+      out.dim = { sp: LP.spirits().filter((m) => m.dim).length, more: more() };
+      const th = LP.thralls();
+      G.dismissMinion ? G.dismissMinion(th[0], true) : (th[0].hp = 0);
+      U.run(0.6);
+      out.two = { thr: LP.thralls().length, more: more() };
+      return out;
+    });
+    assert(r.thr === 3 && r.v, '应有 3 个仆从、放得出来：' + JSON.stringify(r));
+    assert(r.win.sp === 4 && r.win.more === r.base, '灯圈期间 4 位持灯英灵不该提高魂引的加成：' + JSON.stringify(r));
+    assert(r.dim.sp === 4 && r.dim.more === r.base, '4 位余灯英灵不该提高魂引的加成：' + JSON.stringify(r));
+    assert(r.two.thr === 2 && r.two.more < r.base, '少一个仆从时魂引的加成应变小（仆从照算）：' + JSON.stringify(r));
+    return '3 个仆从 ×' + r.base + '，加 4 位英灵 / 余灯仍 ×' + r.dim.more + '，2 个仆从 ×' + r.two.more;
+  });
+
   await step('万灯归魂·烬魄：掌灯人的召唤物打中敌人也攒烬魄（和自己打中同一个每秒上限）；别的职业带召唤物时不攒（和以前一样）；攒满的时间（怪群 / 首领）和其他职业放在一起报', async () => {
     const res = {};
     for (const cls of ['lamp', 'guard', 'star']) {
