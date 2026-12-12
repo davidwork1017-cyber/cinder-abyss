@@ -1832,7 +1832,7 @@
   // 召唤按满编的 skillDps，光环按脉冲。技能页的刻式悬停和测试用
   G.variantDps = function (id) {
     const ctx = G.skillCtx(id);
-    if (ctx.minion) return G.skillDps(ctx);
+    if (ctx.minion || ctx.totem) return G.skillDps(ctx);
     const T = Math.max((ctx.cycle || ctx.time) + ctx.stopAvg, 0.01) + (ctx.cd > 0 ? ctx.cd : 0);
     return (G.avgHit(ctx) * G.durDpsK(ctx)) / T + G.bleedDps(ctx, G.bleedHps(ctx, 1 / T)); // 流血（放血和它的刻式）也算进去
   };
@@ -2303,7 +2303,7 @@
       out.phys = [wp.min * k, wp.max * k];
       return convertBase(sk, out);
     }
-    const scale = sk.kind === 'summon' || sk.asMinion || sk.champ || sk.deploy ? G.minionDmgK(lvl) : 1 + 0.2 * (lvl - 1);
+    const scale = sk.kind === 'summon' || sk.asMinion || sk.champ ? G.minionDmgK(lvl) : 1 + 0.2 * (lvl - 1); // 雷塔（deploy）tower-star 起按法术成长
     if (sk.edmg) {
       // 星蚀（渊口）：拿着它时短杖的秘弹连射固定为混沌
       // 施法武器的普攻（灵弹 / 疾咒）也只取火 / 冰 / 雷里加成最高的那种，不取混沌（编排者定：混沌吃三种元素各自的伤害提高，
@@ -2326,8 +2326,9 @@
     const isWs = !!sk.weaponOnly;
     const lvl = isWs ? G.weaponSkillLevel(id) : G.skillLvl(id) || 1;
     // champ：万魂降临的英灵——数值按召唤物算（ctx.minion），但它是武器技，不吃辅助宝石
-    // deploy：施放放下的召唤物（雷塔，storm-tower）：数值同样按召唤物算，吃辅助宝石
-    const isMinion = sk.kind === 'summon' || !!sk.champ || !!sk.deploy;
+    // deploy：施放放下的雷塔（storm-tower）。tower-star（2026-12-12）起是法术图腾：伤害按法术算（吃你的法术 / 闪电 / 元素加成和法术辅助），
+    // 塔自己的数值在 ctx.totem（见下）
+    const isMinion = sk.kind === 'summon' || !!sk.champ;
     // mScale：伤害按召唤物算（召唤技能，以及魂潮这种 asMinion 的武器技）——只吃召唤物类属性
     const mScale = isMinion || !!sk.asMinion;
     // 攻击技能：伤害 = 武器伤害 × wm × (1 + ATTACK_GEM_LVL × (等级 − 1))，出手速度再乘武器攻速（武器技的节奏是按各自的武器定好的，不再乘）
@@ -2527,6 +2528,10 @@
         mi.beam = sk.beam;
       }
     }
+    if (sk.deploy && sk.mech !== 'pylon') {
+      // 雷塔（tower-star）：固定 1 座；每 rate 秒一道雷，吃出手速度和迅捷（法术的施放速度），不吃召唤物速度
+      ctx.totem = { cap: sk.cap || 1, interval: sk.rate / Math.max(0.05, speed), reach: sk.reach || 9, mech: sk.mech };
+    }
     G.supXCtx(ctx, sups, isAura); // 取舍型 / 改玩法的辅助（support-expand）：ctx.x、冷却、穿透、光环效果
     if (P.heart) G.heartCtx(ctx); // 心火（class-d2b2）：火不到 40% 的补到 40%（和化元不叠加）
     if (G.save.imbue) G.imbueCtx(ctx); // 装填（imbue）：物理投射物多带一份元素伤害
@@ -2618,9 +2623,11 @@
       const cyc = mi.charge.max * mi.interval + mi.beam.dur;
       return (G.avgHit(ctx) * mi.cap * (mi.charge.max + ticks * mi.beam.mult)) / cyc;
     }
-    if (mi) {
-      const hv = mi.kind === 'tower' && ctx.sk.tower && ctx.sk.tower.heavy, hk = hv ? (hv.every - 1 + hv.k) / hv.every : 1; // 雷塔：每第 every 道是 k 倍的重雷
-      return ((G.avgHit(ctx) * hk * mi.cap) / Math.max(0.05, mi.interval) + G.bleedDps(ctx, mi.cap / Math.max(0.05, mi.interval))) * twinDpsK(ctx);
+    if (mi) return ((G.avgHit(ctx) * mi.cap) / Math.max(0.05, mi.interval) + G.bleedDps(ctx, mi.cap / Math.max(0.05, mi.interval))) * twinDpsK(ctx);
+    if (ctx.totem) {
+      // 雷塔（法术图腾）：一座，每 interval 秒一道；每第 every 道是 k 倍的重雷
+      const tt = ctx.totem, hv = ctx.sk.tower && ctx.sk.tower.heavy, hk = hv ? (hv.every - 1 + hv.k) / hv.every : 1;
+      return ((G.avgHit(ctx) * hk * tt.cap) / Math.max(0.05, tt.interval) + G.bleedDps(ctx, tt.cap / Math.max(0.05, tt.interval))) * twinDpsK(ctx);
     }
     const rate = G.skillRate(ctx);
     return (G.avgHit(ctx) * rate * G.durDpsK(ctx) + G.bleedDps(ctx, G.bleedHps(ctx, rate))) * twinDpsK(ctx);

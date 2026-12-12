@@ -18189,7 +18189,9 @@ async function mainBody() {
     return '电击 ' + r.zaps + ' 次，电弧扫中 ' + r.linkHits + ' 次';
   });
   // storm-tower：链雷改成召唤雷塔（原式立塔 / A 雷桩 / B 浮塔）。原来这里是刻式「过载」的一步（B 改成了浮塔）
-  await step('雷塔·原式：在准星处立起一座塔（召唤物、有生命、按召唤物算伤害），每秒劈一道雷连锁 3 次、每第 3 道是 2 倍的重雷、累积闪电异常；按住不连放、轻点替换旧塔；会嘲讽；12 秒后散掉', async () => {
+  // tower-star（2026-12-12 用户「雷塔给引星人吧，不要给召唤了」）：雷塔改成法术图腾——伤害按法术算（ctx.totem，不是 ctx.minion），
+  // 不在召唤物名单里（G.towers()），没有生命、不挨打、不嘲讽。原来这一步断言的是召唤物（minionDmgK、带生命、会嘲讽）
+  await step('雷塔·原式：在准星处立起一座塔（法术图腾：按法术算伤害、不进召唤物名单、没有生命、不嘲讽），每秒劈一道雷连锁 3 次、每第 3 道是 2 倍的重雷、累积闪电异常；按住不连放、轻点替换旧塔；12 秒后散掉', async () => {
     await ev(TVDEF);
     const r = await ev(() => {
       TV.setup('arc');
@@ -18202,13 +18204,15 @@ async function mainBody() {
         e.buTh = 1e15; // 异常值照样累积，但不触发感电（感电降抗，会让后面几道的伤害比对不准）
       }
       const ctx = G.skillCtx('arc');
-      const out = { minion: !!ctx.minion, kind: ctx.minion && ctx.minion.kind, levelK: +ctx.levelK.toFixed(3), mk: +G.minionDmgK(ctx.lvl).toFixed(3), cap: ctx.minion && ctx.minion.cap, interval: ctx.minion && +ctx.minion.interval.toFixed(2) };
+      const out = { minion: !!ctx.minion, totem: !!ctx.totem, levelK: +ctx.levelK.toFixed(3), sk: +(1 + 0.2 * (ctx.lvl - 1)).toFixed(3), cap: ctx.totem && ctx.totem.cap, interval: ctx.totem && +ctx.totem.interval.toFixed(2) };
+      const m0 = G.state.minions.length;
       TV.cast('arc', TV.at(6), 0.6);
-      const tw = () => G.state.minions.filter((m) => !m.dead && m.kind === 'tower');
+      const tw = () => G.towers();
       const t0 = tw()[0];
       out.towers = tw().length;
-      out.life = t0 ? t0.maxHp : 0;
-      out.lifeK = t0 ? +(t0.maxHp / ctx.minion.life).toFixed(2) : 0;
+      out.inMinions = G.state.minions.length - m0;
+      out.count = G.minionCount('arc');
+      out.life = t0 ? t0.maxHp || 0 : -1;
       out.at = t0 ? +Math.hypot(t0.x - TV.at(6).x, t0.z - TV.at(6).z).toFixed(2) : -1;
       const dmgs = [];
       for (let i = 0; i < 252; i++) { const s0 = TV.st('towerStrikes'), d0 = TV.dmg(a); TV.run(1 / 60); if (TV.st('towerStrikes') > s0) dmgs.push(Math.round(TV.dmg(a) - d0)); }
@@ -18217,7 +18221,7 @@ async function mainBody() {
       out.heavy = dmgs.length >= 3 ? +(dmgs[2] / dmgs[0]).toFixed(2) : 0; // 第 3 道 / 第 1 道（随机数钉在 0.5，同一个目标）
       out.na = TV.n(a); out.nd = TV.n(d); out.far = TV.n(far);
       out.shock = a.bu && a.bu.light > 0 ? 1 : 0; // 异常值是占阈值的比例（阈值放得很大，数很小），有就算
-      out.taunt = !!(a.tauntT > 0 || a.taunter === t0) || !!(t0 && t0.taunted > 0);
+      out.taunt = [a, b, c, d].some((e) => e.tauntT > 0 || (t0 && e.taunter === t0));
       // 按住技能键 1.5 秒：塔还在时不再连着放
       const c0 = TV.st('towers');
       TV.hold(0, TV.at(6, 3), 1.5);
@@ -18232,39 +18236,57 @@ async function mainBody() {
       TV.done();
       return out;
     });
-    assert(r.minion && r.kind === 'tower' && r.levelK === r.mk && r.cap === 1 && r.interval === 1, '雷塔应按召唤物算（minionDmgK）、上限 1、每秒一道：' + JSON.stringify(r));
-    assert(r.towers === 1 && r.life > 0 && r.lifeK === 1 && r.at < 0.6, '雷塔应立在准星处、带召唤物的生命：' + JSON.stringify(r));
+    assert(!r.minion && r.totem && r.levelK === r.sk && r.cap === 1 && r.interval === 1, '雷塔应按法术算（法术的等级成长、没有 ctx.minion）、上限 1、每秒一道：' + JSON.stringify(r));
+    assert(r.towers === 1 && r.inMinions === 0 && r.count === 0 && r.life === 0 && r.at < 0.6, '雷塔应立在准星处、不进召唤物名单、没有生命：' + JSON.stringify(r));
     assert(r.strikes >= 3 && r.hits === r.strikes * 4 && r.na >= 3 && r.nd >= 3 && r.far === 0 && r.heavy === 2, '每道雷应劈 4 个（连锁 3 次）、第 3 道是 2 倍的重雷、够不着的不中：' + JSON.stringify(r));
-    assert(r.shock > 0 && r.taunt, '雷塔应累积闪电异常、嘲讽身边的怪：' + JSON.stringify(r));
+    assert(r.shock > 0 && !r.taunt, '雷塔应累积闪电异常、不嘲讽：' + JSON.stringify(r));
     assert(r.heldCasts === 0 && r.same && r.afterTap === 1 && r.replaced && r.left === 0, '按住不连放、轻点替换、12 秒后散掉：' + JSON.stringify(r));
-    return '劈 ' + r.strikes + ' 道、每道 4 个；生命 ' + r.life + '；按住放了 ' + r.heldCasts + ' 次';
+    return '劈 ' + r.strikes + ' 道、每道 4 个；召唤物名单 +' + r.inMinions + '；按住放了 ' + r.heldCasts + ' 次';
   });
-  await step('雷塔·上限：固定 1 座——群聚镶不上（和守像一样），绵延只让塔活 12 → 15.6 秒、上限不加；连放两次场上还是 1 座', async () => {
+  // tower-star：原来是「群聚镶不上（同守像）」；雷塔不是召唤物以后召唤物辅助（驭灵 / 坚骨 / 群聚 / 狂怒）全都镶不上，回响也不行；
+  // 法术辅助照常：绵延只让塔活 12 → 15.6 秒、上限不加；连锁让每道多跳 2 次；迅捷让雷劈得更勤；闪电伤害提高算进去、召唤物伤害不算
+  await step('雷塔·辅助与成长：召唤物辅助和回响镶不上；绵延只延长到 15.6 秒、上限还是 1 座；连锁每道多跳 2 次；迅捷 → 间隔 0.8 秒；闪电伤害提高生效、召唤物伤害不算', async () => {
     await ev(TVDEF);
     const r = await ev(() => {
       TV.setup('arc');
-      const s = G.save;
-      for (const k of ['horde', 'lasting']) if (s.supports.indexOf(k) < 0) s.supports.push(k);
-      const out = { horde: G.supportFits('arc', 'horde'), hordeB: G.supportFits('arc', 'horde') || (G.useVariant('arc', 'b'), G.supportFits('arc', 'horde')), lastingFit: G.supportFits('arc', 'lasting') };
+      const s = G.save, S = G.player.S;
+      for (const k of ['horde', 'lasting', 'chain', 'haste']) if (s.supports.indexOf(k) < 0) s.supports.push(k);
+      const fit = (k) => G.supportFits('arc', k);
+      const out = { minionSups: ['dominion', 'ossify', 'horde', 'frenzy'].filter(fit), echo: fit('echo'), lasting: fit('lasting'), chain: fit('chain'), haste: fit('haste') };
+      G.useVariant('arc', 'b');
+      out.minionSupsB = ['dominion', 'ossify', 'horde', 'frenzy'].filter(fit);
+      G.useVariant('arc', 'a');
+      out.minionSupsA = ['dominion', 'ossify', 'horde', 'frenzy'].filter(fit);
+      s.variants = {};
       G.applyVariants();
-      out.sock = G.socketSupport('arc', 0, 'lasting');
+      const avg0 = G.avgHit(G.skillCtx('arc'));
+      S.minionDmg = (S.minionDmg || 0) + 100;
+      out.minionK = +(G.avgHit(G.skillCtx('arc')) / avg0).toFixed(3);
+      S.minionDmg -= 100;
+      S.incLight = (S.incLight || 0) + 100;
+      out.lightK = +(G.avgHit(G.skillCtx('arc')) / avg0).toFixed(3);
+      S.incLight -= 100;
+      out.sock = G.socketSupport('arc', 0, 'lasting') && G.socketSupport('arc', 1, 'chain') && G.socketSupport('arc', 2, 'haste');
       const ctx = G.skillCtx('arc');
-      out.cap = ctx.minion.cap;
+      out.cap = ctx.totem.cap;
       out.durK = ctx.durK;
+      out.chainN = ctx.chain;
+      out.interval = +ctx.totem.interval.toFixed(2);
       TV.cast('arc', TV.at(6), 0.6);
       TV.cast('arc', TV.at(6, 3), 0.6);
-      const tw = G.state.minions.filter((m) => !m.dead && m.kind === 'tower');
+      const tw = G.towers();
       out.towers = tw.length;
       out.life = tw[0] ? +(tw[0].expire - G.state.time + 0.6).toFixed(1) : 0;
       s.sockets.arc = [null, null, null];
       TV.done();
       return out;
     });
-    assert(r.horde === false && r.hordeB === false && r.lastingFit && r.sock, '群聚应镶不上雷塔（原式 / 浮塔），绵延镶得上：' + JSON.stringify(r));
-    assert(r.cap === 1 && r.durK === 1.3 && r.towers === 1 && Math.abs(r.life - 15.6) < 0.05, '绵延不加上限、只延长到 15.6 秒：' + JSON.stringify(r));
-    return '上限 ' + r.cap + ' 座，塔活 ' + r.life + ' 秒';
+    assert(r.minionSups.length === 0 && r.minionSupsA.length === 0 && r.minionSupsB.length === 0 && r.echo === false && r.lasting && r.chain && r.haste && r.sock, '召唤物辅助和回响应镶不上雷塔（原式 / 雷桩 / 浮塔），绵延、连锁、迅捷镶得上：' + JSON.stringify(r));
+    assert(r.minionK === 1 && r.lightK > 1.3, '召唤物伤害不应算进雷塔，闪电伤害提高应算：' + JSON.stringify(r));
+    assert(r.cap === 1 && r.durK === 1.3 && r.towers === 1 && Math.abs(r.life - 15.6) < 0.05 && r.chainN === 5 && r.interval === 0.8, '绵延不加上限、只延长到 15.6 秒；连锁 5 次；迅捷间隔 0.8 秒：' + JSON.stringify(r));
+    return '上限 ' + r.cap + ' 座，塔活 ' + r.life + ' 秒，连锁 ' + r.chainN + ' 次，间隔 ' + r.interval + ' 秒';
   });
-  await step('雷塔·浮塔：跟着你飘（右后方 2 米内），敌人不选它、不挨打、不嘲讽；每 0.55 秒放一道电连锁 3 次', async () => {
+  await step('雷塔·浮塔：跟着你飘（右后方 2 米内），不在召唤物名单里、不嘲讽；每 0.55 秒放一道电连锁 3 次', async () => {
     await ev(TVDEF);
     const r = await ev(() => {
       TV.setup('arc', 'b');
@@ -18272,11 +18294,11 @@ async function mainBody() {
       const P = G.player;
       const a = TV.mob(5, 0), b = TV.mob(7, 0);
       TV.pin(a); TV.pin(b);
+      const m0 = G.state.minions.length;
       TV.cast('arc', TV.at(5), 0.6);
-      const m = G.state.minions.find((q) => !q.dead && q.kind === 'tower');
-      const out = { follow: !!(m && m.follow && m.noFoe), interval: +G.skillCtx('arc').minion.interval.toFixed(2), taunt: !!G.skillCtx('arc').minion.taunt };
-      out.hurt = m ? G.hurtMinion(m, 999, 'phys', a) : null;
-      out.hp = m ? m.hp : -1;
+      const m = G.towers()[0];
+      const ctx = G.skillCtx('arc');
+      const out = { follow: !!(m && m.follow), inMinions: G.state.minions.length - m0, interval: +ctx.totem.interval.toFixed(2), minion: !!ctx.minion };
       // 你往旁边走 4 米：浮塔跟过来
       const d = TV.d, x0 = P.x, z0 = P.z;
       for (let i = 0; i < 80; i++) { P.x = x0 - d.z * 4 * (i / 79); P.z = z0 + d.x * 4 * (i / 79); TV.run(1 / 60); }
@@ -18289,8 +18311,8 @@ async function mainBody() {
       TV.done();
       return out;
     });
-    assert(r.follow && r.interval === 0.55 && !r.taunt, '浮塔应跟着你、不是攻击对象、每 0.55 秒一道、不嘲讽：' + JSON.stringify(r));
-    assert(r.hurt === false && r.dist > 0.5 && r.dist < 2.2, '浮塔应不挨打、跟在身边 2 米内：' + JSON.stringify(r));
+    assert(r.follow && r.inMinions === 0 && !r.minion && r.interval === 0.55, '浮塔应跟着你、不在召唤物名单里、按法术算、每 0.55 秒一道：' + JSON.stringify(r));
+    assert(r.dist > 0.5 && r.dist < 2.2, '浮塔应跟在身边 2 米内：' + JSON.stringify(r));
     assert(r.strikes >= 6 && r.hits >= r.strikes * 2 && !r.tauntA, '浮塔应一秒快两道、连锁、不嘲讽：' + JSON.stringify(r));
     return '跟在 ' + r.dist + ' 米，劈 ' + r.strikes + ' 道';
   });
@@ -18916,7 +18938,7 @@ async function mainBody() {
     return '合并 ' + r.merges + ' 次，最高 ' + r.top + ' 层';
   });
   // ---- 绵延（持续辅助，dur-support）：适配哪些技能 / 刻式、真的更久、上限 +1、换刻式不生效、读档 ----
-  await step('绵延：只镶得上带「持续」的技能 / 刻式（黑洞全部、黑旋风原式、雷塔全部、环刃、焰田；汇涡不带）；回响只对黑洞排除（黑旋风照旧能镶；雷塔整个算召唤物，回响镶不上）；说明里的数字按数据拼', async () => {
+  await step('绵延：只镶得上带「持续」的技能 / 刻式（黑洞全部、黑旋风原式、雷塔全部、环刃、焰田；汇涡不带）；回响只对黑洞排除（黑旋风照旧能镶；雷塔整个镶不上回响）；说明里的数字按数据拼', async () => {
     const r = await ev(() => {
       const s = G.save, L = G.SUPPORTS.lasting;
       if (s.supports.indexOf('lasting') < 0) s.supports.push('lasting');
@@ -18934,7 +18956,7 @@ async function mainBody() {
           const fit = G.supportFits(id, 'lasting');
           if (fit !== (want[id] || '').indexOf(v) >= 0) bad.push(id + '.' + v + (fit ? '+' : '-'));
           const e = G.supportFits(id, 'echo');
-          const eWant = id === 'blackhole' || id === 'arc' ? false : id === 'vortex' && !(v === 'a' && huwoAura) ? true : null; // storm-tower：雷塔是召唤物，回响镶不上（原来链雷各种刻式都镶得上）
+          const eWant = id === 'blackhole' || id === 'arc' ? false : id === 'vortex' && !(v === 'a' && huwoAura) ? true : null; // storm-tower：雷塔是召唤物，回响镶不上（原来链雷各种刻式都镶得上）；tower-star：雷塔改成法术图腾以后自己排除回响（noSup，再放一次只会替换刚立的塔）
           if (eWant !== null && e !== eWant) echoBad.push(id + '.' + v + (e ? '+' : '-'));
         }
         G.SKILLS[id] = keep[id];
@@ -20291,9 +20313,9 @@ async function mainBody() {
       const strikes = (n) => { const s0 = G.state.stats.towerStrikes || 0; for (let i = 0; i < 600 && (G.state.stats.towerStrikes || 0) - s0 < n; i++) { G.debug.step(1 / 60); for (const [k, m] of ms.entries()) { m.x = P.x + d.x * [4, 7, 10, 13][k]; m.z = P.z + d.z * [4, 7, 10, 13][k]; } } };
       G.execSkill(ctx);
       strikes(1);
-      const out = { n1: [G.relicState.bridges.length, G.world.relicBridgeCount()], tower: G.state.minions.filter((m) => !m.dead && m.kind === 'tower').length };
+      const out = { n1: [G.relicState.bridges.length, G.world.relicBridgeCount()], tower: G.towers().length }; // tower-star：塔不在召唤物名单里了
       // 上限：同一条路径再铺两遍（12 道 → 留最新的 9 道）
-      const tw = G.state.minions.find((m) => !m.dead && m.kind === 'tower');
+      const tw = G.towers()[0];
       const path = [{ x: tw.x, z: tw.z }].concat(ms.map((m) => ({ x: m.x, z: m.z })));
       G.relicBridges(path, ctx);
       G.relicBridges(path, ctx);
@@ -21081,7 +21103,7 @@ async function mainBody() {
             const ms = [mob(5, 0), mob(7, 0), mob(9, 0)];
             cast(at(4));
             G.debug.step(v === 'a' ? 0.4 : 2.4);
-            const tw = G.state.minions.filter((m) => !m.dead && m.kind === 'tower');
+            const tw = G.towers(); // tower-star：塔不在召唤物名单里了
             sig = v === 'o' ? tw.length === 1 && !tw[0].follow && dS('towerStrikes') >= 1 && ms.every((e) => e.hp < e.maxHp) : v === 'a' ? dS('vPylons') >= 1 : tw.length === 1 && tw[0].follow && dS('towerStrikes') >= 1;
             free = G.relicState.bridges.length === 0 && G.world.relicBridgeCount() === 0;
             info = G.relicState.bridges.length + '';
@@ -30052,17 +30074,19 @@ async function langSteps() {
     }
   });
   // class-exclusive：老存档的引星人（雷塔 / 仆从学着、在技能栏上）在英文下读档——一样卸下、变灰；原因、卡上的说明和换无铭宝石的确认框都是英文（没有汉字），点「Keep It」不换
-  await step('职业·召唤 / 装填收归（英文）：老存档的引星人带着雷塔 / 仆从，?lang=en 读档不报错、从技能栏卸下、记进锁定；原因写「Lamplighter only」，技能卡和确认框里没有汉字；「Keep It」不换', async () => {
+  // tower-star（2026-12-12）：雷塔改给引星人以后，引星人带雷塔不再是用不了的例子。改成老存档的烬卫带着雷塔 / 仆从：两个都卸下，
+  // 雷塔的原因写「Stardrawer only」（原来是引星人带着、写「Lamplighter only」）；镶在雷塔上的驭灵镶不上了，读档时取下回到辅助宝石栏
+  await step('职业·收归（英文）：老存档的烬卫带着雷塔 / 仆从，?lang=en 读档不报错、从技能栏卸下、记进锁定；雷塔的原因写「Stardrawer only」，技能卡和确认框里没有汉字；「Keep It」不换；驭灵从雷塔上取下', async () => {
     const KEY = 'cinder-abyss-save-v1';
     const pre = await ev((KEY) => {
       const cur0 = G.slots ? G.slots.cur() : 0, key = cur0 ? KEY + '-s' + (cur0 + 1) : KEY;
-      const star = G.newClassSave('star');
+      const star = G.newClassSave('guard');
       star.level = 40;
       star.skills.arc = 5;
       star.skills.thrall = 5;
       star.supports = ['dominion'];
       star.sockets.arc = ['dominion', null, null];
-      star.bar = ['ember', null, 'arc', 'thrall'];
+      star.bar = ['rend', null, 'arc', 'thrall'];
       return { key, save0: localStorage.getItem(key), star: JSON.stringify(star) };
     }, KEY);
     const load = async (txt, q) => {
@@ -30081,7 +30105,7 @@ async function langSteps() {
       en = await ev(async () => {
         G.holdSave(true);
         if (G.ui.titleOn && G.ui.titleOn()) G.ui.hideTitle(); // 标题画面挡着 G.ui.open
-        const S = G.save, out = { lang: G.lang, cls: S.cls, bar: S.bar.join(), lock: Object.keys(S.clsLock || {}).sort().join(), why: (G.castBlock('arc') || {}).text };
+        const S = G.save, out = { lang: G.lang, cls: S.cls, bar: S.bar.join(), lock: Object.keys(S.clsLock || {}).sort().join(), why: (G.castBlock('arc') || {}).text, sock: (S.sockets.arc || []).filter(Boolean).join(), sup: S.supports.indexOf('dominion') >= 0 };
         G.ui.open('skills', 'arc');
         const card = document.querySelector('.skill-card.cls-off');
         out.card = card ? card.innerText.replace(/\s+/g, ' ') : '';
@@ -30101,8 +30125,8 @@ async function langSteps() {
     } finally {
       await load(pre.save0, '');
     }
-    assert(en.lang === 'en' && en.cls === 'star' && en.bar === 'ember,,,' && en.lock === 'arc,thrall', '英文：老引星人读档一样卸下、记进锁定：' + JSON.stringify(en));
-    assert(/Lamplighter only/.test(en.why || '') && !han.test(en.why || '') && en.btn && en.card && !han.test(en.card), '英文：原因和技能卡没有汉字：' + JSON.stringify(en));
+    assert(en.lang === 'en' && en.cls === 'guard' && en.bar === 'rend,,,' && en.lock === 'arc,thrall' && en.sock === '' && en.sup, '英文：老烬卫读档一样卸下、记进锁定，驭灵回到辅助宝石栏：' + JSON.stringify(en));
+    assert(/Stardrawer only/.test(en.why || '') && !han.test(en.why || '') && en.btn && en.card && !han.test(en.card), '英文：原因和技能卡没有汉字：' + JSON.stringify(en));
     assert(en.dlg && !han.test(en.dlg) && en.kept, '英文：确认框没有汉字，「Keep It」不换：' + JSON.stringify(en));
     return en.why + ' · ' + en.dlg.slice(0, 120);
   });
@@ -34917,7 +34941,7 @@ async function classSteps() {
     return v.view.rec.why;
   });
 
-  await step('职业·界面：技能页「其他职业」一组变灰、悬停写明原因；天赋页的起步天赋按职业起名、白送摘不掉；角色页改选一次（改选掌灯人，变灰的雷塔恢复），用掉后按钮消失', async () => {
+  await step('职业·界面：技能页「其他职业」一组变灰、悬停写明原因；天赋页的起步天赋按职业起名、白送摘不掉；角色页改选一次（改选引星人，变灰的雷塔恢复），用掉后按钮消失', async () => {
     await ev(() => G.debug.hold(true));
     await ev(() => G.ui.open('skills', 'arc')); // UI-R B2：雷塔那张卡要先选中
     const sk = await ev(() => ({ grp: !!document.querySelector('.sm-title.cls-group'), off: [...document.querySelectorAll('.sk-list .sk-row.cls-off .skr-t b')].map((n) => n.innerText), lock: (document.querySelector('.skill-card.cls-off .sk-lock') || {}).innerText }));
@@ -34932,10 +34956,10 @@ async function classSteps() {
     await ev(() => G.ui.showTitle(true));
     await page.click('#t-chars');
     await page.click('[data-tact="cl-re"]');
-    await page.click('.cl-card[data-cls="lamp"]'); // class-exclusive：雷塔只给掌灯人了，改选到掌灯人才恢复（原来改选引星人）
+    await page.click('.cl-card[data-cls="star"]'); // class-exclusive：雷塔只给掌灯人时改选到掌灯人才恢复；tower-star（2026-12-12）起雷塔只给引星人，改回改选引星人
     await page.click('[data-tact="cl-ok"]');
     const re = await ev(() => ({ cls: G.save.cls, re: G.save.clsRe, lock: Object.keys(G.save.clsLock).join(), btn: !!document.querySelector('[data-tact="cl-re"]'), view: (document.querySelector('#title .m-view') || { dataset: {} }).dataset.view, skills: Object.keys(G.save.skills).sort().join() }));
-    assert(re.cls === 'lamp' && re.re === false && re.lock === 'whirl' && re.skills === 'arc,ember,whirl' && !re.btn && re.view === 'chars', '改选成掌灯人后雷塔应恢复、旋风斩变灰，按钮消失：' + JSON.stringify(re));
+    assert(re.cls === 'star' && re.re === false && re.lock === 'whirl' && re.skills === 'arc,ember,whirl' && !re.btn && re.view === 'chars', '改选成引星人后雷塔应恢复、旋风斩变灰，按钮消失：' + JSON.stringify(re));
     return tip.replace(/\s+/g, ' ').slice(0, 80);
   });
 
@@ -35074,10 +35098,12 @@ async function classSteps() {
     return g.why + ' · 掌灯人自动召唤 仆从 ' + r.l.thrall + ' / 守像 ' + r.l.colossus;
   });
 
-  // class-exclusive（2026-12-08 用户「改」）：召唤（雷塔 / 仆从 / 守像 / 祭司）只给掌灯人、装填只给炉匠。
+  // class-exclusive（2026-12-08 用户「改」）：召唤（仆从 / 守像 / 祭司）只给掌灯人、装填只给炉匠。
+  // tower-star（2026-12-12）：雷塔改给引星人以后，这一步用不了的例子从雷塔换成石誓守像（同样镶着驭灵 / 狂怒、在技能栏上），断言照旧，只是名字和 id 换了；
+  // 无铭宝石学不了的名单去掉雷塔（引星人现在能学）。掌灯人带着雷塔的存档见「职业·雷塔改给引星人」
   // 老存档的引星人 / 夜猎：学过的技能留着、变灰、从技能栏卸下，写「只有掌灯人 / 炉匠能用」；每个用不了的技能可以换一次无铭宝石（镶着的辅助回到辅助栏），
   // 换过的记在 clsConv，读回来还在；引星人点着的万骸之主（拿自己的伤害换召唤物）退掉。英文下读档见 langSteps 最后一步（要重载页面，放在最后）
-  await step('职业·召唤 / 装填收归：老存档的引星人（雷塔 / 仆从在技能栏上、镶着驭灵、点了万骸之主）和夜猎（铁水装填装着）读档——技能留着变灰、从技能栏卸下、写清哪个职业能用，万骸之主退掉；技能页换成无铭宝石一次（辅助回辅助栏、不能再换、读回来还记着）', async () => {
+  await step('职业·召唤 / 装填收归：老存档的引星人（守像 / 仆从在技能栏上、镶着驭灵、点了万骸之主）和夜猎（铁水装填装着）读档——技能留着变灰、从技能栏卸下、写清哪个职业能用，万骸之主退掉；技能页换成无铭宝石一次（辅助回辅助栏、不能再换、读回来还记着）', async () => {
     const KEY = 'cinder-abyss-save-v1';
     const pre = await ev((KEY) => {
       const LS0 = {};
@@ -35088,14 +35114,14 @@ async function classSteps() {
       sessionStorage.setItem('cinder-cx-keep', JSON.stringify({ LS0, save0: JSON.stringify(G.save), cur0, god0: G.player.god, held0: G.saveHeld(), title0 })); // 中途要换页（英文），记在 sessionStorage
       const star = G.newClassSave('star');
       star.level = 40;
-      star.skills.arc = 5;
+      star.skills.colossus = 5;
       star.skills.thrall = 5;
       star.skills.meteor = 5;
       star.supports = ['dominion', 'frenzy', 'expanse'];
-      star.sockets.arc = ['dominion', 'frenzy', null];
+      star.sockets.colossus = ['dominion', 'frenzy', null];
       star.sockets.thrall = [null, null, null];
       star.sockets.meteor = ['expanse', null, null];
-      star.bar = ['ember', null, 'arc', 'thrall'];
+      star.bar = ['ember', null, 'colossus', 'thrall'];
       star.autoSummon = { thrall: true, colossus: false, pyre: false };
       const prev = { start: null }, q = ['start']; // 万骸之主：起点到它的最短路径全点上
       while (q.length) { const a = q.shift(); for (const l of G.TREE[a].links) if (!(l in prev)) { prev[l] = a; q.push(l); } }
@@ -35125,10 +35151,10 @@ async function classSteps() {
         let S = G.save;
         out.s = {
           cls: S.cls, bar: S.bar.join(), lock: Object.keys(S.clsLock).sort().join(), skills: Object.keys(S.skills).sort().join(), mk: S.passives.indexOf('mk') >= 0, clsX: S.clsX,
-          why: (G.castBlock('arc') || {}).text, whyT: (G.castBlock('thrall') || {}).text, auto: G.autoSummonOn('thrall'), conv: G.convertable().join(), bind: G.bindSkill(2, 'arc'), bar2: S.bar[2],
+          why: (G.castBlock('colossus') || {}).text, whyT: (G.castBlock('thrall') || {}).text, auto: G.autoSummonOn('thrall'), conv: G.convertable().join(), bind: G.bindSkill(2, 'colossus'), bar2: S.bar[2],
         };
-        // 技能页：雷塔在「其他职业」里变灰，卡上有「换成无铭宝石」，没有按键标签
-        G.ui.open('skills', 'arc');
+        // 技能页：守像在「其他职业」里变灰，卡上有「换成无铭宝石」，没有按键标签
+        G.ui.open('skills', 'colossus');
         const card = document.querySelector('.skill-card.cls-off');
         out.s.card = card ? { lock: (card.querySelector('.sk-lock') || {}).innerText || '', btn: !!card.querySelector('[data-act="conv-ask"]'), binds: card.querySelectorAll('[data-act="bind"]').length } : null;
         out.s.hint = !!document.querySelector('.sm-note.cls-conv');
@@ -35140,16 +35166,16 @@ async function classSteps() {
         await new Promise((r) => requestAnimationFrame(r));
         S = G.save;
         out.c = {
-          arc: !!S.skills.arc, sock: !!S.sockets.arc, sups: S.supports.slice().sort().join(), conv: JSON.stringify(S.clsConv), blanks: S.blankGems.length, open: box.classList.contains('on'),
-          msg: (document.querySelector('.blank-bar .bk-msg') || {}).innerText || '', again: G.convertLocked('arc'), left: G.convertable().join(),
-          learn: G.blankTargets().filter((id) => ['arc', 'thrall', 'colossus', 'pyre'].indexOf(id) >= 0).length,
+          arc: !!S.skills.colossus, sock: !!S.sockets.colossus, sups: S.supports.slice().sort().join(), conv: JSON.stringify(S.clsConv), blanks: S.blankGems.length, open: box.classList.contains('on'),
+          msg: (document.querySelector('.blank-bar .bk-msg') || {}).innerText || '', again: G.convertLocked('colossus'), left: G.convertable().join(),
+          learn: G.blankTargets().filter((id) => ['thrall', 'colossus', 'pyre'].indexOf(id) >= 0).length,
         };
         // 用无铭宝石学一个引星人能用的技能；读回来 clsConv 还在
         out.c.useOk = !!G.useBlankGem('icefall');
         G.ui.close();
         load(JSON.stringify(G.save));
         S = G.save;
-        out.r = { conv: JSON.stringify(S.clsConv), arc: !!S.skills.arc, ice: !!S.skills.icefall, left: G.convertable().join(), clsX: S.clsX, mk: S.passives.indexOf('mk') >= 0 };
+        out.r = { conv: JSON.stringify(S.clsConv), arc: !!S.skills.colossus, ice: !!S.skills.icefall, left: G.convertable().join(), clsX: S.clsX, mk: S.passives.indexOf('mk') >= 0 };
         // 夜猎：铁水装填装着、在技能栏上
         load(pre.hunt);
         S = G.save;
@@ -35183,13 +35209,13 @@ async function classSteps() {
       }, [pre.key]);
     }
     const s = zh.s, c = zh.c;
-    assert(s.cls === 'star' && s.bar === 'ember,,,' && s.lock === 'arc,thrall' && /arc/.test(s.skills) && /thrall/.test(s.skills) && s.bind === false && !s.bar2, '老引星人：雷塔 / 仆从还学着、记进锁定、从技能栏卸下、绑不回去：' + JSON.stringify(s));
+    assert(s.cls === 'star' && s.bar === 'ember,,,' && s.lock === 'colossus,thrall' && /colossus/.test(s.skills) && /thrall/.test(s.skills) && s.bind === false && !s.bar2, '老引星人：守像 / 仆从还学着、记进锁定、从技能栏卸下、绑不回去：' + JSON.stringify(s));
     assert(s.why === '引星人用不了：只有掌灯人能用' && s.whyT === s.why, '变灰原因应写「只有掌灯人能用」：' + JSON.stringify(s));
     assert(!s.mk && s.clsX === 1, '没有召唤技能的引星人：万骸之主应退掉一次：' + JSON.stringify(s));
-    assert(s.card && /只有掌灯人能用/.test(s.card.lock) && s.card.btn && s.card.binds === 0 && s.hint && s.conv === 'arc,thrall', '技能页：雷塔的卡变灰、有「换成无铭宝石」、没有按键标签：' + JSON.stringify(s.card));
-    assert(/把「雷塔」换成无铭技能宝石？/.test(s.dlg) && /2 颗辅助宝石回到辅助宝石栏/.test(s.dlg) && /每个技能只能换一次/.test(s.dlg), '确认框的文字：' + s.dlg);
-    assert(!c.arc && !c.sock && c.sups === 'dominion,expanse,frenzy' && c.conv === '{"arc":1}' && c.blanks === 1 && !c.open && /雷塔」换成了 1 颗无铭宝石，2 颗辅助宝石/.test(c.msg) && c.again === null && c.left === 'thrall' && c.learn === 0 && c.useOk, '换掉雷塔：技能不再学会、辅助回来、得 1 颗无铭宝石、只能换一次、无铭宝石学不了召唤：' + JSON.stringify(c));
-    assert(zh.r.conv === '{"arc":1}' && !zh.r.arc && zh.r.ice && zh.r.left === 'thrall' && zh.r.clsX === 1 && !zh.r.mk, '读回来：换过的记录、学会的坠凌都在：' + JSON.stringify(zh.r));
+    assert(s.card && /只有掌灯人能用/.test(s.card.lock) && s.card.btn && s.card.binds === 0 && s.hint && s.conv === 'colossus,thrall', '技能页：守像的卡变灰、有「换成无铭宝石」、没有按键标签：' + JSON.stringify(s.card));
+    assert(/把「石誓守像」换成无铭技能宝石？/.test(s.dlg) && /2 颗辅助宝石回到辅助宝石栏/.test(s.dlg) && /每个技能只能换一次/.test(s.dlg), '确认框的文字：' + s.dlg);
+    assert(!c.arc && !c.sock && c.sups === 'dominion,expanse,frenzy' && c.conv === '{"colossus":1}' && c.blanks === 1 && !c.open && /石誓守像」换成了 1 颗无铭宝石，2 颗辅助宝石/.test(c.msg) && c.again === null && c.left === 'thrall' && c.learn === 0 && c.useOk, '换掉守像：技能不再学会、辅助回来、得 1 颗无铭宝石、只能换一次、无铭宝石学不了召唤：' + JSON.stringify(c));
+    assert(zh.r.conv === '{"colossus":1}' && !zh.r.arc && zh.r.ice && zh.r.left === 'thrall' && zh.r.clsX === 1 && !zh.r.mk, '读回来：换过的记录、学会的坠凌都在：' + JSON.stringify(zh.r));
     const h = zh.h;
     assert(h.bar.split(',')[2] === '' && h.lock === 'molten' && h.why === '夜猎用不了：只有炉匠能用' && !h.on && h.conv === 'molten' && h.clsX, '老夜猎：铁水装填卸下、不生效、写「只有炉匠能用」，没有召唤基石时不记 clsX：' + JSON.stringify(h));
     assert(h.sups === 'frugal' && !h.after.molten && h.after.frugal && h.after.blanks === 1, '夜猎换掉铁水装填：节流回到辅助栏、得 1 颗无铭宝石：' + JSON.stringify(h));
@@ -35203,10 +35229,12 @@ async function classSteps() {
       for (const k of Object.keys(localStorage)) LS0[k] = localStorage.getItem(k);
       const save0 = JSON.stringify(G.save), cur0 = G.slots ? G.slots.cur() : 0, held0 = G.saveHeld();
       const KEY = 'cinder-abyss-save-v1', key = cur0 ? KEY + '-s' + (cur0 + 1) : KEY;
-      const SUM = ['arc', 'thrall', 'colossus', 'pyre'], IMB = ['molten', 'wedge', 'rime'], MIN = ['dominion', 'ossify', 'horde', 'frenzy'];
+      // tower-star：雷塔改给引星人（不再是召唤），召唤名单去掉雷塔，另查雷塔只给引星人
+      const SUM = ['thrall', 'colossus', 'pyre'], IMB = ['molten', 'wedge', 'rime'], MIN = ['dominion', 'ossify', 'horde', 'frenzy'];
       const out = { cnt: {}, who: {} };
       try {
         for (const id of SUM.concat(IMB)) out.who[id] = G.gemOwners(id).join('/');
+        out.arcWho = G.gemOwners('arc').join('/');
         for (const c of G.CLASS_IDS) out.cnt[c] = G.classGems(c).length;
         const P = G.player, L = G.state.loot;
         for (const c of ['star', 'hunt', 'lamp', 'forge']) {
@@ -35223,7 +35251,7 @@ async function classSteps() {
           for (let i = 0; i < 300; i++) if (!G.classCanUse(c, G.pickSkillGem(0.7, true).id)) bad.trader++;
           for (let i = 0; i < 600; i++) { const s = G.pickSupportGem(0.7); seen.sup.add(s); if (c !== 'lamp' && MIN.indexOf(s) >= 0) bad.sup++; }
           bad.blank = G.blankTargets().filter((id) => !G.classCanUse(c, id)).length;
-          out[c] = { bad, minSup: MIN.filter((id) => seen.sup.has(id)).length, sum: SUM.filter((id) => seen.skill.has(id)).length, imb: IMB.filter((id) => seen.skill.has(id)).length };
+          out[c] = { bad, minSup: MIN.filter((id) => seen.sup.has(id)).length, sum: SUM.filter((id) => seen.skill.has(id)).length, imb: IMB.filter((id) => seen.skill.has(id)).length, arc: seen.skill.has('arc') };
         }
         out.none = G.supDropPool(undefined).join() === Object.keys(G.SUPPORTS).join() && G.gemDropPool(undefined).join() === G.GEM_SKILLS.filter((id) => !G.SKILL_BASE[id].clsOnly).join();
       } finally {
@@ -35242,13 +35270,14 @@ async function classSteps() {
       }
       return out;
     });
-    assert(Object.values(r.who).slice(0, 4).every((w) => w === 'lamp') && Object.values(r.who).slice(4).every((w) => w === 'forge'), '召唤只给掌灯人、装填只给炉匠：' + JSON.stringify(r.who));
-    assert(JSON.stringify(r.cnt) === JSON.stringify({ guard: 10, hunt: 12, star: 11, lamp: 14, forge: 10 }), '各职业能用的技能宝石数：' + JSON.stringify(r.cnt));
+    assert(Object.values(r.who).slice(0, 3).every((w) => w === 'lamp') && Object.values(r.who).slice(3).every((w) => w === 'forge') && r.arcWho === 'star', '召唤只给掌灯人、装填只给炉匠、雷塔只给引星人：' + JSON.stringify([r.who, r.arcWho]));
+    // tower-star：引星人 11 → 12、掌灯人 14 → 13（雷塔换了职业）
+    assert(JSON.stringify(r.cnt) === JSON.stringify({ guard: 10, hunt: 12, star: 12, lamp: 13, forge: 10 }), '各职业能用的技能宝石数：' + JSON.stringify(r.cnt));
     for (const c of ['star', 'hunt', 'lamp', 'forge']) {
       const x = r[c];
       assert(!x.bad.drop && !x.bad.trader && !x.bad.sup && !x.bad.blank, c + '：掉落 / 货架 / 辅助 / 无铭宝石里出现了用不了的：' + JSON.stringify(x));
     }
-    assert(r.star.sum === 0 && r.hunt.imb === 0 && r.lamp.sum > 0 && r.forge.imb > 0, '引星人掉不到召唤、夜猎掉不到装填（掌灯人 / 炉匠照常掉）：' + JSON.stringify(r));
+    assert(r.star.sum === 0 && r.hunt.imb === 0 && r.lamp.sum > 0 && r.forge.imb > 0 && r.star.arc && !r.lamp.arc, '引星人掉不到召唤、夜猎掉不到装填（掌灯人 / 炉匠照常掉）；雷塔掉给引星人、不掉给掌灯人：' + JSON.stringify(r));
     assert(r.star.minSup === 0 && r.hunt.minSup === 0 && r.forge.minSup === 0 && r.lamp.minSup === 4, '召唤类辅助只掉给掌灯人：' + JSON.stringify(r));
     assert(r.none, '没有职业时掉落池和顺序应照旧');
     assert(!r.backDiff.length, '这一步结束时应原样放回开头的存档：' + JSON.stringify(r.backDiff));
@@ -35264,6 +35293,7 @@ async function classSteps() {
 const OLD_SAVE_BUILD = '2c0ec73';
 // forge-live：火星上线前 main 的最后一版（forge-live 分支从这里开），退回测试用
 const FORGE_OLD = '798b43c';
+const TOWER_OLD = 'c49e425'; // tower-star：雷塔改给引星人之前的 main
 // 新代码的存档 a 和旧版本的存档 b（都是 JSON 文本）：{ ok：b 里每个字段在 a 里 JSON 相同，exact：整份一字不差，extra：a 多出的字段，bad：不同的字段 }
 // 改版说明删掉之后（copy-pass），「说明还没看过」的标记新代码一律写 false：旧版本里这几个键只比「新代码写的是 false」，
 // 整份一字不差也按旧版本的这几个键换成 false 之后比；别的字段照旧逐个相同
@@ -35542,6 +35572,100 @@ async function slotSteps() {
     const c = await ev(() => ({ spark: G.save.spark, smith: 'smith' in G.save, cur: JSON.stringify(G.save.cur), npc: !!G.state.smithNpc }));
     assert(c.spark === a.conv && !c.smith && c.cur === a.cur, '回到新代码应按旧通货重新换算（同一个数）、铁匠要重新认识：' + JSON.stringify({ c, conv: a.conv }));
     return '换算 ' + a.spark + ' 火星（' + a.level + ' 级）→ 上线前那一版旧通货原样 → 回来又是 ' + c.spark;
+  });
+
+  // tower-star（2026-12-12 用户「雷塔给引星人吧，不要给召唤了」）：雷塔只给引星人、不再是召唤物。存档不改格式、不提示：
+  // 掌灯人带着雷塔（学着 / 在技能栏上 / 镶着驭灵和绵延）读档 → 走职业收归的老路子（变灰、卸下、记进锁定、能换一次无铭宝石），驭灵镶不上了回到辅助宝石栏，绵延还镶着；
+  // 引星人带着雷塔（老版本记过锁定）→ 解开、能放；换过无铭宝石的引星人 → 记录还在，无铭宝石能学雷塔。
+  // 退回改之前的 main（TOWER_OLD）：新代码存过的这两份存档读得进来、不报错，技能 / 辅助一个不少；再回到新代码照样读
+  await step('职业·雷塔改给引星人（存档）：掌灯人带着雷塔读档变灰、卸下、驭灵回辅助宝石栏、绵延留着、能换无铭宝石；引星人带着雷塔解开锁定、能放；换过的记录留着、无铭宝石能学雷塔；退回改之前的代码（' + TOWER_OLD + '）读得进来不报错、技能和辅助一个不少', async () => {
+    if (process.env.CINDER_FILE) return 'file:// 下没有同源的旧版本，这一步要 HTTP（默认就是）';
+    await ev(() => {
+      G.holdSave(true);
+      localStorage.clear(); // 和上一步一样从空的 localStorage 起（只用第 1 栏）
+    });
+    await page.reload({ timeout: 90000 });
+    await install();
+    const a = await ev(({ K }) => {
+      G.holdSave(true);
+      if (G.ui.titleOn && G.ui.titleOn()) G.ui.hideTitle();
+      if (G.slots && G.slots.cur() !== 0) throw new Error('应在第 1 栏：' + G.slots.cur());
+      const load = (sv) => {
+        localStorage.setItem(K.s1, JSON.stringify(sv));
+        G.loadSave();
+        G.holdSave(true);
+        G.ui.close();
+        G.clearMinions();
+        G.computeStats();
+        return G.save;
+      };
+      const o = {};
+      // 掌灯人：雷塔学着、在技能栏上、镶着驭灵 + 绵延，选着浮塔
+      const lamp = G.newClassSave('lamp');
+      lamp.level = 30;
+      lamp.skills.arc = 20;
+      lamp.supports = ['dominion', 'lasting'];
+      lamp.sockets.arc = ['dominion', 'lasting', null];
+      lamp.bar = [lamp.bar[0], null, 'arc', null];
+      lamp.variants = { arc: 'b' };
+      let S = load(lamp);
+      o.lamp = {
+        lock: Object.keys(S.clsLock).join(), bar2: S.bar[2], learned: !!S.skills.arc, sock: (S.sockets.arc || []).join(), sups: S.supports.slice().sort().join(), v: S.variants.arc,
+        why: (G.castBlock('arc') || {}).text, can: G.canCast('arc'), conv: G.convertable().join(), bind: G.bindSkill(2, 'arc'),
+      };
+      G.persist();
+      o.lampSaved = localStorage.getItem(K.s1);
+      // 引星人：雷塔学着（老版本记成锁定、不在技能栏上），镶着绵延
+      const star = G.newClassSave('star');
+      star.level = 30;
+      star.skills.arc = 20;
+      star.supports = ['lasting'];
+      star.sockets.arc = ['lasting', null, null];
+      star.clsLock = { arc: 1 };
+      S = load(star);
+      o.star = { lock: Object.keys(S.clsLock).join(), bind: G.bindSkill(2, 'arc'), can: G.canCast('arc'), conv: G.convertable().join(), sock: S.sockets.arc.join(), totem: !!G.skillCtx('arc').totem };
+      G.persist();
+      o.starSaved = localStorage.getItem(K.s1);
+      // 引星人：雷塔换过无铭宝石（clsConv），现在没学
+      const conv = G.newClassSave('star');
+      conv.level = 30;
+      conv.clsConv = { arc: 1 };
+      conv.blankGems = [12];
+      S = load(conv);
+      o.conv = { rec: JSON.stringify(S.clsConv), learn: G.blankTargets().indexOf('arc') >= 0, use: !!G.useBlankGem('arc'), has: !!G.save.skills.arc };
+      return o;
+    }, { K: SK });
+    const L = a.lamp, St = a.star, C = a.conv;
+    assert(L.lock === 'arc' && !L.bar2 && L.learned && L.sock === ',lasting,' && L.sups === 'dominion,lasting' && L.v === 'b', '掌灯人：雷塔还学着、记进锁定、从技能栏卸下，驭灵取下回辅助宝石栏、绵延留着、刻式留着：' + JSON.stringify(L));
+    assert(L.why === '掌灯人用不了：只有引星人能用' && L.can === false && L.conv === 'arc' && L.bind === false, '掌灯人：雷塔变灰、写「只有引星人能用」、能换无铭宝石、绑不上技能栏：' + JSON.stringify(L));
+    assert(St.lock === '' && St.bind === true && St.can === true && St.conv === '' && St.sock === 'lasting,,' && St.totem, '引星人：雷塔解开锁定、能上技能栏、能放（法术图腾）：' + JSON.stringify(St));
+    assert(C.rec === '{"arc":1}' && C.learn && C.use && C.has, '换过无铭宝石的引星人：记录还在，无铭宝石能学回雷塔：' + JSON.stringify(C));
+    // 退回改之前的代码：两份存档都读得进来、不报错，技能 / 辅助 / 刻式一个不少（老代码按老规则：掌灯人的雷塔解开、引星人的锁上）
+    const back = [];
+    for (const [nm, txt] of [['lamp', a.lampSaved], ['star', a.starSaved]]) {
+      await ev(({ K, txt }) => {
+        G.holdSave(true);
+        localStorage.setItem(K.s1, txt);
+      }, { K: SK, txt });
+      const err0 = errors.length;
+      await page.goto(GAME_URL.replace(/index\.html$/, '__old/' + TOWER_OLD + '/index.html'));
+      await until(() => window.G && G.state && G.state.zone && G.player && G.player.ent && G.debug, null, 90000);
+      const b = await ev(() => {
+        G.holdSave(true);
+        const S = G.save;
+        return { cls: S.cls, arc: S.skills.arc, sock: (S.sockets.arc || []).join(), sups: S.supports.slice().sort().join(), lock: Object.keys(S.clsLock || {}).join(), v: (S.variants || {}).arc || '' };
+      });
+      back.push(Object.assign({ nm, err: errors.slice(err0).join(' | ') }, b));
+    }
+    await page.goto(GAME_URL);
+    await install();
+    const c = await ev(() => ({ cls: G.save.cls, arc: G.save.skills.arc, lock: Object.keys(G.save.clsLock || {}).join() }));
+    const [bl, bs] = back;
+    assert(!bl.err && !bs.err, '改之前的代码读这两份存档不该报错：' + JSON.stringify(back));
+    assert(bl.cls === 'lamp' && bl.arc === 20 && bl.sock === ',lasting,' && bl.sups === 'dominion,lasting' && bl.lock === '' && bl.v === 'b', '改之前的代码读掌灯人：雷塔、辅助、刻式都在（老规则下解开）：' + JSON.stringify(bl));
+    assert(bs.cls === 'star' && bs.arc === 20 && bs.sock === 'lasting,,' && bs.sups === 'lasting' && bs.lock === 'arc', '改之前的代码读引星人：雷塔和绵延都在（老规则下锁上）：' + JSON.stringify(bs));
+    assert(c.cls === 'star' && c.arc === 20 && c.lock === '', '回到新代码：引星人的雷塔又解开：' + JSON.stringify(c));
+    return L.why + ' · 改之前的代码读得进来';
   });
 
   await step('多存档·全局和每个角色：设置 / 新手提示 / 图鉴（拾到过、最高完美度）/ 开场卡片所有角色共用；等级、层级、通货、主线、保底、拾到过（巅峰掉落用）按角色；切换角色两边都不串', async () => {
