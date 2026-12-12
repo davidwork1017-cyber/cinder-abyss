@@ -14874,7 +14874,6 @@ async function mainBody() {
         let n = 0, packs = 0, heavy = 0, extra = 0;
         for (const seed of [11, 22, 33]) for (let z = 0; z < G.ZONES.length; z++) {
           G.debug.zoneSeed(seed + z);
-          if (window.__testRand) window.__testRand.seed('balance-packs-' + seed + '-' + z); // skillpt-live：两遍各区从同一个随机数起点刷（原来接着前面掉落计数用掉的随机数，怪群数对不对靠运气）
           G.enterZone(z, 0);
           const ids = new Set();
           for (const e of G.state.enemies) if (!e.isBoss) { n++; ids.add(e.pack); if (e.packExtra) { extra++; if (!e.elite && G.MOBS[e.type] && G.MOBS[e.type].heavy) heavy++; /* region-roster：按 heavy 标记（区域专属的重型 / 自爆怪也算），原来只认巨躯 / 陨角兽 / 爆裂虫三种 */ } }
@@ -22867,7 +22866,7 @@ async function mainBody() {
       const a = count(100000);
       G.encBuff('bounty');
       const b = count(100000);
-      out.bounty = [+(b.item / a.item).toFixed(2), +(b.spark / a.spark).toFixed(2), (a.skill || 0) + (a.support || 0) + (a.blank || 0), (b.skill || 0) + (b.support || 0) + (b.blank || 0)]; // skillpt-live：技能 / 无铭宝石不再掉，没有这两个键
+      out.bounty = [+(b.item / a.item).toFixed(2), +(b.spark / a.spark).toFixed(2), a.skill + a.support + a.blank, b.skill + b.support + b.blank];
       // 到期
       G.encBuff('gale', 0.5);
       EK.step(0.6);

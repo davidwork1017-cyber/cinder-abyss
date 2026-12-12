@@ -13366,17 +13366,13 @@
   // 落点：G.spawnLoot 找空地时要避开地上已有的掉落；同一帧里「本来会掉」的宝石记在 ghosts，后面的掉落照样避开它（和以前同一次击杀的序列一样）
   const ghosts = [];
   let ghostT = -1;
+  // 走 G.spawnLoot（带 GHOST）：找落点、记进 ghosts，不生成东西、返回 null。和以前一样经过 G.spawnLoot，测试里换掉它的地方取随机数的次数也和以前一样
+  const GHOST = 'ghost';
   function burnSkill(preferNew, x, z) {
-    pickSkillGem(preferNew);
-    burnSpot(x, z);
+    G.spawnLoot('skill', pickSkillGem(preferNew), x, z, GHOST);
   }
   function burnBlank(x, z) {
-    blankData();
-    burnSpot(x, z);
-  }
-  function burnSpot(x, z) {
-    const at = lootSpot(x, z);
-    ghosts.push({ x: at[0], z: at[1] });
+    G.spawnLoot('blank', blankData(), x, z, GHOST);
   }
   // 无铭技能宝石的掉落几率（首领首杀另外必掉）：普通怪比随机技能宝石的 1.2% 略低
   const BLANK_DROP = (G.BLANK_DROP = { boss: 0.2, elite: 0.04, mob: 0.008 });
@@ -13530,7 +13526,7 @@
   }
   G.lampDrop = lampDrop; // 测试用
 
-  // 在落点周围找一个可走、且尽量不与其他掉落（含这一帧「本来会掉」的宝石，见 burnSpot）重叠的位置，返回 [x, z]
+  // 在落点周围找一个可走、且尽量不与其他掉落（含这一帧「本来会掉」的宝石，见 burnSkill）重叠的位置，返回 [x, z]
   function lootSpot(x, z) {
     const W = G.world;
     if (ghostT !== state.time) {
@@ -13558,11 +13554,15 @@
     }
     return [bx, bz];
   }
-  G.spawnLoot = function (kind, data, x, z) {
+  G.spawnLoot = function (kind, data, x, z, ghost) {
     const W = G.world;
     const at = lootSpot(x, z);
     const bx = at[0];
     const bz = at[1];
+    if (ghost === GHOST) {
+      ghosts.push({ x: bx, z: bz }); // 不再掉的技能 / 无铭宝石（skillpt-live）：只占落点
+      return null;
+    }
 
     let label, color, beam;
     if (kind === 'item') {
