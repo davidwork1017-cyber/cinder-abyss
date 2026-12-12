@@ -139,8 +139,11 @@ export function pageInit() {
     for (const id of ['multi', 'lasting', 'breach', 'fork', 'cull', 'convert', 'swell']) if (G.SUPPORTS[id] && !S.supports.includes(id)) S.supports.push(id);
     if (!S.sockets.nova.includes('swell')) S.sockets.nova[0] = 'swell';
     S.bar[2] = 'nova';
-    S.skPt = 0; // skillpt-live：2 点没花的技能点（原来是两颗无铭宝石 [12, 6]）
-    S.skPt = Math.max(0, G.skillPoints().used - G.skillPtTotal()) + 2;
+    // skillpt-live：2 点没花的技能点；技能点之前的代码（zh-snapshot 的 main 一边）照旧是两颗无铭宝石
+    if (G.skillPoints) {
+      S.skPt = 0;
+      S.skPt = Math.max(0, G.skillPoints().used - G.skillPtTotal()) + 2;
+    } else S.blankGems = [12, 6];
     if (G.ui.hideTip) G.ui.hideTip();
   };
   // 技能页里选中一个技能（桌面是中间那栏，触屏打开卡片）
