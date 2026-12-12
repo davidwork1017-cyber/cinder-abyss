@@ -468,6 +468,7 @@ html.ui-px .sk-fgt { border-top: var(--bw, 1px) solid #40281c; }
 html.ui-px .sk-fgt .btn.armed { border-color: #f6a443; box-shadow: 0 0 0 1px #ff8a5a; }
 html.ui-px #kh-sk { border-radius: 0; background: #f6a443; box-shadow: 0 0 0 var(--bw, 1px) #f6a443; }
 html.ui-px .tab.dot .tl2::after, html.ui-px .tab.dot .tl1::after { border-radius: 0; background: #f6a443; box-shadow: 0 0 0 var(--bw, 1px) #f6a443; }
+html.ui-px .subtab .sk-ptn { background: var(--skpt); border-radius: 0; }
 html.ui-px .icard.r3 { border-color: #c4441c; background: #2a1a14; box-shadow: var(--sh, 2px) var(--sh, 2px) 0 rgba(7, 6, 10, 0.6), 0 0 0 1px rgba(255, 140, 50, 0.25), 0 0 0 var(--bw, 1px) rgba(232, 112, 42, 0.29); }
 html.ui-px .icard.r3 .ic-name { text-shadow: var(--tp, 1px) 0 0 #07060a, calc(-1 * var(--tp, 1px)) 0 0 #07060a, 0 var(--tp, 1px) 0 #07060a, 0 calc(-1 * var(--tp, 1px)) 0 #07060a; }
 html.ui-px .cell.r3, html.ui-px .eq.r3 { border-color: #e8702a; background: #2a1a14; box-shadow: 0 0 0 var(--bw, 1px) rgba(232, 112, 42, 0.41); animation: px-uq-glow 2.6s ease-in-out infinite; }

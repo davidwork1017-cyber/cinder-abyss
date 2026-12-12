@@ -3175,7 +3175,7 @@ html[lang='en'] .wsk-row { flex-wrap: wrap; gap: 2px 4px; }
 #kh-sk { display: none; width: 7px; height: 7px; margin-left: 3px; border-radius: 50%; background: #ff9a3c; box-shadow: 0 0 6px #ff9a3c; }
 #kh-sk.on { display: inline-block; }
 .tab.dot .tl2::after, .tab.dot .tl1::after { content: ''; display: inline-block; width: 6px; height: 6px; margin-left: 3px; vertical-align: top; border-radius: 50%; background: #ff9a3c; box-shadow: 0 0 5px #ff9a3c; }
-.subtab .st-n { display: inline-block; min-width: 16px; margin-left: 4px; padding: 0 4px; font-size: 11px; line-height: 15px; text-align: center; color: #06201b; background: var(--skpt); border-radius: 8px; }
+.subtab .sk-ptn { display: inline-block; min-width: 16px; margin-left: 4px; padding: 0 4px; font-size: 11px; line-height: 15px; text-align: center; color: #06201b; background: var(--skpt); border-radius: 8px; }
 
 /* ============================================================
    烬铸（稀有度 3）：偏暗的金红色，格子 / 卡片带一圈缓慢呼吸的余烬光

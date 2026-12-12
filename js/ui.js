@@ -3480,7 +3480,7 @@
       const subNote = sub === 'sup' ? G.TF('辅助宝石 {n} / {max}', { n: S.supports.length, max: Object.keys(G.SUPPORTS).length }) :
  sub === 'learn' ? G.TF('技能点 {n}', { n: pt.free }) : '';
       const subs =
-        '<div class="subtabs">' + st('skills', G.T('技能')) + st('sup', G.T('辅助')) + st('learn', G.T('学习') + (canL ? '<b class="st-n">' + pt.free + '</b>' : ''), canL ? '' : 'dim') +
+        '<div class="subtabs">' + st('skills', G.T('技能')) + st('sup', G.T('辅助')) + st('learn', G.T('学习') + (canL ? '<b class="sk-ptn">' + pt.free + '</b>' : ''), canL ? '' : 'dim') +
         (subNote ? '<span class="sub-note">' + subNote + '</span>' : '') + (portrait ? helpBtn('in-page') : '') + '</div>';
       const list =
         sub === 'sup'
