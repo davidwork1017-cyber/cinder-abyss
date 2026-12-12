@@ -41265,7 +41265,71 @@ const UI_PANEL_ORDER = ['bag', 'stash', 'map', 'help', 'settings', 'char', 'skil
 async function uiTouchSteps(a, b, keep) {
   const PANELS = UI_PANEL_ORDER;
   for (let i = a; i < b; i++) await uiLayoutSteps(PANELS[i], 'touch', i ? uiStepName(PANELS[i - 1], 'desk') : null);
+  if (b === PANELS.length && uiPages && uiPages.touch) await treeChipClassStep();
   if (!keep) await uiLayoutClose('touch');
+}
+// star-ult：布局用的角色是引星人；它有了职业被动以后，触屏天赋盘多出「被动 n/m」按钮，横屏全览时和「n 点可用」并排会压住外圈的天赋点。
+// 烬卫 / 夜猎 / 炉匠早就有这个按钮，只是布局步骤没用它们测过：这里换成烬卫再查一遍全览（横屏两个按钮竖着叠、竖屏并排），查完换回来
+async function treeChipClassStep() {
+  await step('天赋盘的「被动」按钮（烬卫，触屏）：667×320+59 / 844×340+59 / 734×338 / 390×844 全览下「n 点可用」和「被动 n/m」都在，不压任何天赋点；横屏两个竖着叠在左边、竖屏并排', async () => {
+    await uiUse('touch');
+    const cls0 = await ev(() => {
+      const c = G.save.cls;
+      G.ui.close();
+      G.save.cls = 'guard';
+      G.resetPassives();
+      G.computeStats();
+      return c;
+    });
+    const bad = [];
+    const seen = [];
+    try {
+      for (const [w, h, sa] of [[667, 320, 59], [844, 340, 59], [734, 338, 0], [390, 844, 0]]) {
+        await page.setViewportSize({ width: w, height: h });
+        await ev((sa) => {
+          const st = document.documentElement.style;
+          for (const k of ['l', 'r', 't', 'b']) st.removeProperty('--t-safe-' + k);
+          if (sa) for (const k of innerWidth > innerHeight ? ['l', 'r'] : ['t', 'b']) st.setProperty('--t-safe-' + k, sa + 'px');
+        }, sa);
+        await ev(() => {
+          localStorage.removeItem('cinder-abyss-ui-seen');
+          G.ui.open('tree');
+        });
+        await frames(2);
+        await ev(() => {
+          const f = document.querySelector('[data-act="tree-zoom"][data-z="fit"]');
+          if (f && !f.classList.contains('on')) f.click();
+        });
+        await frames(2);
+        const where = w + '×' + h + (sa ? '+' + sa : '');
+        const r = await ev(() => {
+          const sum = document.querySelector('.tree-chips [data-act="tree-sum"]'), cp = document.querySelector('.tree-chips .cp-chip');
+          if (!sum || !cp) return { miss: !sum ? 'n 点可用' : '被动' };
+          const a = sum.getBoundingClientRect(), b = cp.getBoundingClientRect();
+          return { col: b.top >= a.bottom - 1, row: Math.abs(b.top - a.top) < 2 && b.left >= a.right - 1, txt: cp.textContent.replace(/\s+/g, '') };
+        });
+        if (!r.miss) r.fit = await ev(treeFitCheck);
+        if (r.miss) { bad.push(where + ' 没有「' + r.miss + '」按钮'); continue; }
+        const land = w > h;
+        if (land ? !r.col : !r.row) bad.push(where + (land ? ' 横屏应竖着叠' : ' 竖屏应并排'));
+        bad.push(...r.fit.map((x) => where + ' ' + x));
+        seen.push(where + ' ' + (r.col ? '叠' : r.row ? '并排' : '?') + ' ' + r.txt);
+      }
+    } finally {
+      await ev((c) => {
+        G.ui.close();
+        const st = document.documentElement.style;
+        for (const k of ['l', 'r', 't', 'b']) st.removeProperty('--t-safe-' + k);
+        G.save.cls = c;
+        G.resetPassives();
+        G.computeStats();
+      }, cls0);
+      await page.setViewportSize({ width: 844, height: 340 });
+      await frames(2);
+    }
+    assert(!bad.length, bad.length + ' 处不合格：' + bad.slice(0, 6).join(' ｜ '));
+    return seen.join('，');
+  });
 }
 // 桌面布局、桌面样式，以及界面布局那一组最后自己开浏览器的几步
 // msg-layout（2026-11-29）：桌面上 toast（top 92）正压在事件条上，1024 宽时还伸进区域名 / 按键提示和提示卡；提示卡压按键提示 10 px；大字提示（34%）盖在角色身上。
