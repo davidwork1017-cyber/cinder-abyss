@@ -2239,12 +2239,11 @@ async function mainBody() {
         T.toasts();
         G.gainXp(G.xpNeed(save.level) - save.xp + 1);
         out.up = { level: save.level, floor: G.gemFloor(), nova: save.skills.nova, ember: save.skills.ember, lvl: G.skillLvl('ember'), toast: T.toasts() };
-        // 用技能点学会（skillpt-live）：存档里记当时的下限。一个技能都没学的存档里学，学完换回来
-        const skAll = save.skills;
-        save.skills = { ember: 1 };
+        // 用技能点学会（skillpt-live，原来是捡起坠凌宝石）：存档里记当时的下限；学会的留着（后面的步骤按 30 张技能卡算）
+        delete save.skills.icefall;
+        G.debug.give('skpt', 1);
         const lr = G.learnSkillPt('icefall');
         out.learn = { ok: !!lr, lvl: save.skills.icefall, floor: G.gemFloor(), toast: T.toasts() };
-        save.skills = skAll;
         // 技能页：宝石技能卡不写等级（武器技在上面单独一节，它的等级随武器，不算宝石）
         G.ui.open('skills');
         out.rows = Array.from(document.querySelectorAll('.sk-row')).map((n) => n.innerText).join(' || ');
@@ -5179,9 +5178,24 @@ async function mainBody() {
     });
     await frames(2);
     await page.mouse.move(5, 5);
-    await page.hover('.sm-learn[data-skill="whirl"]');
-    await until(() => document.getElementById('tip').classList.contains('on')).catch(() => {
-      throw new Error('悬停「还没学的技能」里的旋风斩没有出现提示');
+    const lp = await ev(() => {
+      const el = document.querySelector('.sm-learn[data-skill="whirl"]');
+      if (!el) return null;
+      el.scrollIntoView({ block: 'center' });
+      const b = el.getBoundingClientRect();
+      return { x: Math.round(b.x + b.width / 2), y: Math.round(b.y + b.height / 2) };
+    });
+    assert(lp, '「还没学的技能」里没有旋风斩：' + JSON.stringify(await ev(() => ({ open: G.ui.openName && G.ui.openName(), learnable: G.learnable && G.learnable().join() }))));
+    await frames(2);
+    await page.mouse.move(lp.x - 6, lp.y);
+    await frames(2);
+    await page.mouse.move(lp.x, lp.y);
+    await until(() => document.getElementById('tip').classList.contains('on')).catch(async () => {
+      const d = await ev((lp) => {
+        const at = document.elementFromPoint(lp.x, lp.y);
+        return { at: at ? at.tagName + '.' + at.className + (at.closest('[data-tip]') ? ' tip=' + at.closest('[data-tip]').dataset.tip : '') : null, tip: document.getElementById('tip').className, alt: G.input && G.input.keys && G.input.keys.AltLeft, panel: document.querySelector('#panel') && document.querySelector('#panel').className };
+      }, lp);
+      throw new Error('悬停「还没学的技能」里的旋风斩没有出现提示：' + JSON.stringify(d));
     });
     const txt = await ev(() => document.getElementById('tip').innerText);
     await page.mouse.move(5, 5);
@@ -9207,7 +9221,7 @@ async function mainBody() {
       const put = (kind, data, x, z) => { const l = G.spawnLoot(kind, data, x, z); l.x = x; l.z = z; l.mesh.position.set(x, 0, z); l.t = 1; l.noAuto = true; return l; };
       window.__L = {
         rare: put('item', G.rollItem(3, 2, 'belt'), -5, -3), white: put('item', G.rollItem(1, 0, 'helm'), 2.5, -3.5),
-        skill: put('skill', { id: 'nova', lvl: 2 }, -4.5, 1.5), sup: put('support', 'multi', 4.5, 2.5),
+        sup: put('support', 'multi', 4.5, 2.5), // skillpt-live：技能宝石不再掉，地上的技能宝石（只有旧调试 / 旧代码会放）不再查说明
       };
       T.settle();
       G.debug.hold(false);
@@ -9235,8 +9249,6 @@ async function mainBody() {
     assert(r.pair && r.vd && r.txt.includes('当前装备') && r.txt.includes('物品等级 3') && r.txt.includes('点击名牌拾取'), '稀有腰带的地面提示应与身上的腰带对比：' + r.txt.slice(0, 120));
     r = await hover('white');
     assert(!r.pair && r.vd && r.txt.includes('这个部位还空着') && r.txt.includes('护甲'), '空部位的评估不对：' + r.txt.slice(0, 120));
-    r = await hover('skill');
-    assert(r.txt.includes('霜环') && r.txt.includes('光环') && r.txt.includes('魔力保留 18%') && r.txt.includes('新技能') && r.txt.includes('每跳基础伤害') && r.txt.includes('技能随角色等级成长') && !/Lv|宝石等级/.test(r.txt), '技能宝石的地面提示应说明它做什么、不写等级：' + r.txt.slice(0, 200));
     r = await hover('sup');
     assert(r.txt.includes('多重投射') && r.txt.includes('额外发射 2 个投射物') && r.txt.includes('可镶嵌') && r.txt.includes('掷焰'), '辅助宝石的地面提示应说明它做什么');
     await page.mouse.move(1000, 620);
@@ -9244,14 +9256,14 @@ async function mainBody() {
       throw new Error('鼠标移开后提示没有消失');
     });
     r = await ev(() => Object.keys(window.__L).map((k) => window.__L[k].label));
-    assert(/ ▲$/.test(r[0]) === (/▲/.test(r[0])) && r[1].endsWith(' ▲') && r[2] === '技能宝石：霜环 ▲' && r[3].endsWith(' ▲'), '名牌上的升降标记不对（技能宝石不写等级）：' + JSON.stringify(r));
+    assert(/ ▲$/.test(r[0]) === (/▲/.test(r[0])) && r[1].endsWith(' ▲') && r[2].endsWith(' ▲'), '名牌上的升降标记不对：' + JSON.stringify(r));
     await page.keyboard.down('Alt');
     try {
       await until(() => /稀有 腰带 · 物品等级 3 · [▲▼＝]$/.test(window.__L.rare.label)).catch(() => {
         throw new Error('按住 Alt 没有展开名牌');
       });
       r = await ev(() => Object.keys(window.__L).map((k) => window.__L[k].label));
-      assert(r[1].includes('普通 头盔 · 物品等级 1 · ▲') && r[2].includes('新技能') && r[3].includes('新的辅助宝石'), 'Alt 概要不对：' + JSON.stringify(r));
+      assert(r[1].includes('普通 头盔 · 物品等级 1 · ▲') && r[2].includes('新的辅助宝石'), 'Alt 概要不对：' + JSON.stringify(r));
       // 按着 Alt 时移动键照常生效
       const x0 = await ev(() => G.player.x);
       await page.keyboard.down('KeyD');
@@ -14862,6 +14874,7 @@ async function mainBody() {
         let n = 0, packs = 0, heavy = 0, extra = 0;
         for (const seed of [11, 22, 33]) for (let z = 0; z < G.ZONES.length; z++) {
           G.debug.zoneSeed(seed + z);
+          if (window.__testRand) window.__testRand.seed('balance-packs-' + seed + '-' + z); // skillpt-live：两遍各区从同一个随机数起点刷（原来接着前面掉落计数用掉的随机数，怪群数对不对靠运气）
           G.enterZone(z, 0);
           const ids = new Set();
           for (const e of G.state.enemies) if (!e.isBoss) { n++; ids.add(e.pack); if (e.packExtra) { extra++; if (!e.elite && G.MOBS[e.type] && G.MOBS[e.type].heavy) heavy++; /* region-roster：按 heavy 标记（区域专属的重型 / 自爆怪也算），原来只认巨躯 / 陨角兽 / 爆裂虫三种 */ } }
@@ -22854,7 +22867,7 @@ async function mainBody() {
       const a = count(100000);
       G.encBuff('bounty');
       const b = count(100000);
-      out.bounty = [+(b.item / a.item).toFixed(2), +(b.spark / a.spark).toFixed(2), a.skill + a.support + a.blank, b.skill + b.support + b.blank];
+      out.bounty = [+(b.item / a.item).toFixed(2), +(b.spark / a.spark).toFixed(2), (a.skill || 0) + (a.support || 0) + (a.blank || 0), (b.skill || 0) + (b.support || 0) + (b.blank || 0)]; // skillpt-live：技能 / 无铭宝石不再掉，没有这两个键
       // 到期
       G.encBuff('gale', 0.5);
       EK.step(0.6);
@@ -25360,6 +25373,7 @@ async function mainBody() {
       const r = { farOpen: far.open, toast: T.toasts().includes('走近一点'), feed: document.getElementById('feed').innerText.includes('走近一点') };
       // F 键：清掉地上的掉落，站到远处那个宝箱 3 m 以内。portal-interact：头上亮「F 打开」（G.fTarget 指着这个宝箱）
       T.clearLoot();
+      window.__chestSp = G.save.spark; // skillpt-live：宝箱必给火星（直接到账）；地上的件数随机，原来常靠技能宝石凑数
       T.tp(far.x - 2.4, far.z + 0.6);
       G.ui.update();
       const pr = G.ui.promptState().find((q) => q.id === 'chest'), el = document.querySelector('.ipr[data-ip="chest"]'), kb = el && el.querySelector('kbd'), ft = G.fTarget();
@@ -25370,7 +25384,7 @@ async function mainBody() {
     const d = await ev(() => {
       const ch = G.state.zone.chests;
       G.ui.update();
-      const r = { fOpen: ch[ch.length - 1].open, loot: G.state.loot.length, prOff: !G.ui.promptState().find((q) => q.id === 'chest').on || G.fTarget().kind !== 'chest' };
+      const r = { fOpen: ch[ch.length - 1].open, loot: G.state.loot.length, spark: G.save.spark - window.__chestSp, prOff: !G.ui.promptState().find((q) => q.id === 'chest').on || G.fTarget().kind !== 'chest' };
       G.enterZone(0, 0);
       return r;
     });
@@ -25379,7 +25393,7 @@ async function mainBody() {
     assert(!b.cast && !(b.tap > 0) && !b.held, '点宝箱时不应同时施法：' + JSON.stringify(b));
     assert(!c.farOpen && !c.toast && c.feed, '7 m 以外点宝箱不应打开，应在拾取记录里提示走近（不弹 toast）：' + JSON.stringify(c));
     assert(c.pr.on && c.pr.label === '打开' && c.pr.kbd === 'F' && c.pr.ft, '站在没开的宝箱 2.5 m 处头上应亮「F 打开」：' + JSON.stringify(c.pr));
-    assert(d.fOpen && d.loot > 0, '附近没有掉落时 F 键应打开 3.5 m 内的宝箱：' + JSON.stringify(d));
+    assert(d.fOpen && (d.loot > 0 || d.spark > 0), '附近没有掉落时 F 键应打开 3.5 m 内的宝箱（掉东西或给火星）：' + JSON.stringify(d));
     assert(d.prOff, '宝箱打开以后「F 打开」应收起（F 改指掉落）：' + JSON.stringify(d));
     return '点击打开 ✓、远处提示走近 ✓、F 键打开 ✓';
   });
