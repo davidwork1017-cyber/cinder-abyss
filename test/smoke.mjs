@@ -28610,51 +28610,144 @@ async function d2bSteps() {
     return '保底 001001，没有职业时随机数 0 次';
   });
 
-  await step('D2b-1·特殊弹（imbue 批起只剩反冲弹）：形状跟着枪走（机炮连发 3 枚 ×0.4、左轮 1 发 ×1.1 可以边走边打、喷枪近程扇面 3 枚 ×0.4），每发加热度，伤害按这把枪的右键折算', lvlFree(async () => {
+  // recoil-shotgun（2026-12-12）：反冲弹改成霰弹，原来「形状跟着枪走」那一步换成这一步
+  await step('反冲弹·霰弹（recoil-shotgun）：三把枪都是 7 粒铺满 40°、射程 9 米，伤害按这把枪的右键折算、施放时走速 0.4、加热度；贴脸 7 粒全中一个；6 米外中得少、每粒变弱；每粒击退、架势只削一次；背后 / 墙后的不打；不再命中炸开；压膛 10° / 14 米 / 穿 1 个、不后退；震膛照样后退', lvlFree(async () => {
     const r = await withCls('forge', () =>
       ev(() => {
-        T.arena();
-        const P = G.player, S = G.state;
-        const out = {};
-        for (const [t, bi] of [['gatling', 8], ['revolver', 12], ['flamer', 9]]) {
-          const w = G.rollItem(20, 0, 'weapon', bi);
-          w.wbase = G.weaponBaseDmg(bi, 20);
-          w.imp = null;
-          G.save.equip.weapon = G.refreshWeapon(w);
-          G.computeStats();
-          G.save.skills.recoil = 20;
-          G.save.bar[0] = 'recoil';
+        T.lane();
+        const P = G.player, St = G.state.stats, out = { gun: {} };
+        const od = T.openDir(16), A = Math.atan2(od.x, od.z);
+        const x0 = P.x, z0 = P.z;
+        // 记下反冲弹每一下的倍率 / 击退 / 架势
+        const log = [];
+        const h0 = G.hitEnemy;
+        G.hitEnemy = function (e, ctx, m, inf) {
+          if (ctx && ctx.sk && ctx.sk.round === 'recoil') log.push({ e, m, kb: inf && inf.kb, po: inf && inf.poise });
+          return h0.apply(this, arguments);
+        };
+        const stake = (d, side) => {
+          const e = T.mob('brute', od.x * d + od.z * (side || 0), od.z * d - od.x * (side || 0), { hp: 1e9 });
+          e.buTh = 1e15;
+          e.poiseMax = 0;
+          return e;
+        };
+        const cast = (aimAt) => {
+          T.tp(x0, z0);
           P.cds = {};
-          P.gauge.heat = 0;
-          P.gun.hitT = 99;
-          const n0 = S.projectiles.length;
-          T.aim(P.x + 6, P.z);
-          G.input.mouse.b[0] = true;
-          let mv = null, k = 0, seen = 0;
-          for (; k < 60; k++) {
+          P.mana = P.maxMana;
+          G.lastShotgun = null;
+          log.length = 0;
+          T.aim(aimAt.x, aimAt.z);
+          G.save.bar[0] = 'recoil';
+          G.input.tap[0] = 1;
+          let mv = null;
+          for (let i = 0; i < 45; i++) {
             G.tick(1 / 60);
             if (P.cast && P.cast.id === 'recoil' && mv === null) mv = P.cast.mv === undefined ? 0.4 : P.cast.mv;
-            G.input.mouse.b[0] = false;
-            seen = Math.max(seen, S.projectiles.filter((p) => p.vk === 'rd_recoil').length);
+            G.input.tap[0] = 0;
           }
-          const ctx = G.skillCtx('recoil'), b = G.SKILLS['basic_' + t];
-          const want = b.wm * ((G.SKILLS.recoil.basicSec * P.speedMult * G.weaponStats(G.save.equip.weapon).aps) / b.time);
-          out[t] = { n: seen, mv, heat: +P.gauge.heat.toFixed(2), wm: +ctx.wm.toFixed(3), want: +want.toFixed(3), sh: G.roundShape() };
-          for (let i = S.projectiles.length - 1; i >= 0; i--) if (S.projectiles[i].vk === 'rd_recoil') G.world.removeMesh(S.projectiles.splice(i, 1)[0].mesh);
-          G.debug.step(3.2);
-          P.cds = {};
+          return { S: G.lastShotgun, mv, moved: +Math.hypot(P.x - x0, P.z - z0).toFixed(2) };
+        };
+        const b0 = St.recoilBlast || 0;
+        try {
+          for (const [t, bi] of [['gatling', 8], ['revolver', 12], ['flamer', 9]]) {
+            const w = G.rollItem(20, 0, 'weapon', bi);
+            w.wbase = G.weaponBaseDmg(bi, 20);
+            w.imp = null;
+            G.save.equip.weapon = G.refreshWeapon(w);
+            G.computeStats();
+            G.save.skills.recoil = 20;
+            P.gauge.heat = 0;
+            G.clearEnemies();
+            const e = stake(1.2);
+            const c = cast(e);
+            const ctx = G.skillCtx('recoil'), b = G.SKILLS['basic_' + t];
+            const want = b.wm * ((G.SKILLS.recoil.basicSec * P.speedMult * G.weaponStats(G.save.equip.weapon).aps) / b.time);
+            out.gun[t] = { n: c.S && c.S.n, cone: c.S && c.S.cone, pb: !!(c.S && c.S.pb === e), on: c.S ? c.S.hits.get(e) || 0 : 0, mv: c.mv, heat: +P.gauge.heat.toFixed(2), wm: +ctx.wm.toFixed(3), want: +want.toFixed(3), moved: c.moved };
+          }
+          const S0 = G.SKILLS.recoil.pellet;
+          // 贴脸：7 粒全中、每粒都是满额，每粒击退 kb，架势只第一粒削
+          G.clearEnemies();
+          let e = stake(1.2);
+          cast(e);
+          out.pbM = log.map((l) => +l.m.toFixed(3)).join();
+          out.pbKb = log.every((l) => l.kb === S0.kb);
+          out.pbPo = log.map((l) => l.po).join();
+          // 6 米外：中得少，每粒按 3 米外的衰减变弱
+          G.clearEnemies();
+          e = stake(6);
+          cast(e);
+          out.far = log.length;
+          const dd = Math.hypot(e.x - x0, e.z - z0) - e.r, fall = S0.far + (1 - S0.far) * (1 - (dd - S0.near) / (S0.range - S0.near));
+          out.farM = log.map((l) => +(l.m / (S0.k * fall)).toFixed(2)).join();
+          // 10 米外：打不到
+          G.clearEnemies();
+          e = stake(10);
+          cast(e);
+          out.out = log.length;
+          // 背后贴身的不打（朝前面开枪）
+          G.clearEnemies();
+          e = stake(-1.1);
+          cast({ x: x0 + od.x * 5, z: z0 + od.z * 5 });
+          out.behind = log.length;
+          // 墙后：找一个 4 米内撞墙的方向，敌人放在墙后，朝它开枪
+          G.clearEnemies();
+          out.wall = null;
+          for (let k = 0; k < 72 && !out.wall; k++) {
+            const a = (k / 72) * Math.PI * 2, sn = Math.sin(a), cs = Math.cos(a), L = G.shotLen(x0, z0, sn, cs, 9);
+            if (L < 1 || L > 4) continue;
+            const ex = x0 + sn * (L + 1.2), ez = z0 + cs * (L + 1.2);
+            const f = T.mob('brute', ex - x0, ez - z0, { hp: 1e9 });
+            f.buTh = 1e15;
+            f.x = ex;
+            f.z = ez;
+            cast({ x: ex, z: ez });
+            out.wall = { L: +L.toFixed(2), hits: log.length };
+            G.clearEnemies();
+          }
+          // 怪群：贴脸的那只全中（7 粒），后面的不挨
+          G.clearEnemies();
+          const pk = [stake(1.2), stake(2.6, 0.7), stake(2.6, -0.7)];
+          cast(pk[0]);
+          out.pack = pk.map((q) => G.lastShotgun.hits.get(q) || 0).join();
+          out.blast = (St.recoilBlast || 0) - b0;
+          // 压膛：10°、14 米、穿 1 个，不后退
+          G.save.variants.recoil = 'a';
+          G.applyVariants();
+          G.clearEnemies();
+          const l1 = stake(8), l2 = stake(10);
+          const ca = cast(l1);
+          out.a = { cone: ca.S.cone, on1: ca.S.hits.get(l1) || 0, on2: ca.S.hits.get(l2) || 0, moved: ca.moved, push: G.SKILLS.recoil.push };
+          // 震膛：照样后退
+          G.save.variants.recoil = 'b';
+          G.applyVariants();
+          G.clearEnemies();
+          const cb = cast(stake(1.5));
+          out.b = { moved: cb.moved, mech: G.SKILLS.recoil.mech, on: cb.S.landed };
+        } finally {
+          G.hitEnemy = h0;
+          delete G.save.variants.recoil;
+          G.applyVariants();
+          G.clearEnemies();
         }
         return out;
       })
     );
     for (const t of ['gatling', 'revolver', 'flamer']) {
-      const o = r[t];
-      assert(o.n === (t === 'revolver' ? 1 : 3), t + '：一次施放的弹数不对：' + JSON.stringify(o));
+      const o = r.gun[t];
+      assert(o.n === 7 && o.cone === 40 && o.pb && o.on === 7, t + '：7 粒、40°，贴脸 7 粒全中：' + JSON.stringify(o));
       assert(o.heat > 0 && Math.abs(o.wm - o.want) < 1e-3, t + '：应加热度、伤害按右键折算：' + JSON.stringify(o));
-      assert(o.mv === (t === 'revolver' ? 0.8 : 0.4), t + '：施放时的移动速度不对：' + JSON.stringify(o));
+      assert(o.mv === 0.4, t + '：施放时的移动速度都是 0.4（左轮也不再边走边打）：' + JSON.stringify(o));
+      assert(Math.abs(o.moved - 3.5) < 0.15, t + '：后坐力往后推 3.5 米：' + JSON.stringify(o));
     }
-    assert(r.gatling.sh.k === 0.4 && r.revolver.sh.k === 1.1 && r.flamer.sh.k === 0.4 && r.flamer.sh.rangeK === 0.6, '形状参数不对：' + JSON.stringify(r));
-    return '机炮 3 / 左轮 1（移动 0.8）/ 喷枪 3 枚，热度 ' + r.gatling.heat + ' / ' + r.revolver.heat + ' / ' + r.flamer.heat;
+    assert(r.pbM === '0.65,0.65,0.65,0.65,0.65,0.65,0.65' && r.pbKb && r.pbPo === '45,0,0,0,0,0,0', '贴脸：7 粒各 ×0.65、每粒击退、架势只第一粒削：' + JSON.stringify(r));
+    assert(r.far >= 1 && r.far <= 3 && r.farM.split(',').every((v) => Math.abs(+v - 1) < 0.04), '6 米外只中 1–3 粒、每粒按衰减变弱：' + JSON.stringify(r));
+    assert(r.out === 0 && r.behind === 0, '射程外、背后的不打：' + JSON.stringify(r));
+    assert(r.wall && r.wall.hits === 0, '墙后的不打（弹丸不穿墙、贴脸也不拐过墙）：' + JSON.stringify(r.wall));
+    assert(r.pack === '7,0,0' && r.blast === 0, '贴脸打怪群：贴着的那只吃满 7 粒，不再命中炸开：' + JSON.stringify(r));
+    assert(r.a.cone === 10 && r.a.on1 >= 5 && r.a.on2 >= 1 && r.a.moved < 0.05 && r.a.push === null, '压膛：10°、8 米外大部分中、穿过去打后面的、不后退：' + JSON.stringify(r.a));
+    assert(r.b.mech === 'shock' && Math.abs(r.b.moved - 3.5) < 0.15 && r.b.on === 7, '震膛：照样后退、贴脸全中：' + JSON.stringify(r.b));
+    return '7 粒 / 40°，贴脸 7 中，6 米 ' + r.far + ' 中，墙 ' + r.wall.L + ' 米，压膛 ' + r.a.on1 + '+' + r.a.on2;
   }));
 
   await step('D2b-1·同时存在的上限：小灯 3 盏（多的顶掉最早的）、续火的骸骨 4 具（不占仆从上限）（铁水、雷网 imbue 批改成装填后没有了）', lvlFree(async () => {
@@ -33180,7 +33273,7 @@ async function imbueSteps() {
     return JSON.stringify(r);
   });
 
-  await step('imbue 批·散钉 / 反冲弹 / 绊雷：散钉 7 枚、拿枪一枚 = 右键连射 0.225 秒；反冲弹命中炸开一次（2.5 米，四周的都挨到）；绊雷连爆（同一串每个敌人额外最多 +50%）、到时半径里有敌人就炸（没有就熄）', lvlFree(async () => {
+  await step('imbue 批·散钉 / 反冲弹 / 绊雷：散钉 7 枚、拿枪一枚 = 右键连射 0.225 秒；反冲弹（recoil-shotgun 起是霰弹）不再命中炸开、装填每把只触发一次；绊雷连爆（同一串每个敌人额外最多 +50%）、到时半径里有敌人就炸（没有就熄）', lvlFree(async () => {
     const r = await withImb('forge', () =>
       ev(() => {
         const P = G.player, S = G.save, St = G.state.stats, out = {};
@@ -33198,7 +33291,7 @@ async function imbueSteps() {
         out.wm = +G.skillWm(G.SKILLS.nails).toFixed(4);
         out.want = +(b.wm * ((0.225 * P.speedMult * G.weaponStats(S.equip.weapon).aps) / b.time)).toFixed(4);
         G.debug.step(1);
-        // 反冲弹：一发打进一小堆，命中处炸一次
+        // 反冲弹（recoil-shotgun 起是霰弹）：一把打进 6 米外的一小堆，不再命中炸开；装着雷楔时 7 粒贴脸全中一只，这一把只钉 1 枚雷楔
         G.clearEnemies();
         const es = [[6, 0], [6.8, 1], [6.8, -1], [7.6, 0]].map(([dx, dz]) => T.mob('husk', dx, dz));
         const b0 = St.recoilBlast || 0;
@@ -33209,6 +33302,20 @@ async function imbueSteps() {
         IM.ticks(40);
         out.blast = (St.recoilBlast || 0) - b0;
         out.hitAll = es.filter((e) => e.hp < e.maxHp).length;
+        G.clearEnemies();
+        S.skills.wedge = 20;
+        S.bar = ['recoil', null, 'wedge', null];
+        G.imbueSet('wedge');
+        const w1 = T.mob('brute', 1.2, 0, { hp: 1e9 });
+        w1.buTh = 1e15;
+        P.cds = {};
+        T.aim(P.x + 6, P.z);
+        IM.tap(0);
+        IM.ticks(40);
+        out.wedge = { on: G.lastShotgun && G.lastShotgun.hits.get(w1), n: w1.imbW ? w1.imbW.n : 0 };
+        G.imbueSet(null);
+        S.bar = ['recoil', null, null, null];
+        G.clearEnemies();
         // 绊雷：三枚挨着，一只首领级的靶子站在三枚的半径里，连爆只多 50%
         G.clearEnemies();
         G.resetRanged();
@@ -33251,10 +33358,11 @@ async function imbueSteps() {
       })
     );
     assert(Math.abs(r.wm - r.want) < 1e-3, '散钉拿枪：一枚按右键连射 0.225 秒折算：' + JSON.stringify(r));
-    assert(r.blast === 1 && r.hitAll === 4, '反冲弹命中炸开一次，四周的都挨到：' + JSON.stringify(r));
+    assert(r.blast === 0 && r.hitAll >= 2 && r.hitAll <= 3, '反冲弹（霰弹）：6 米外的一小堆中 2–3 只，不再命中炸开：' + JSON.stringify(r));
+    assert(r.wedge.on === 7 && r.wedge.n === 1, '反冲弹 + 雷楔：7 粒全中一只，这一把只钉 1 枚雷楔：' + JSON.stringify(r.wedge));
     assert(r.chain === 2 && r.mines === 0 && r.k > 1.45 && r.k < 1.55, '三枚挨着的绊雷一起连爆，同一个敌人一共 1.5 枚的伤害：' + JSON.stringify(r));
     assert(r.expire === 1 && r.expHit && r.fizzle === 1, '到时半径里有敌人就炸，没有就熄：' + JSON.stringify(r));
-    return '散钉 wm ' + r.wm + '，反冲弹炸 ' + r.blast + ' 次打到 ' + r.hitAll + ' 只，绊雷连爆 ' + r.chain + ' 枚 = ' + r.k + ' 枚，到时炸 ' + r.expire;
+    return '散钉 wm ' + r.wm + '，反冲弹打到 ' + r.hitAll + ' 只（不炸）、雷楔 ' + r.wedge.n + ' 枚，绊雷连爆 ' + r.chain + ' 枚 = ' + r.k + ' 枚，到时炸 ' + r.expire;
   }));
 
   await step('imbue 批·画面：散钉的出手动作按武器换（机炮 / 喷枪 / 左轮从枪口、猎弓从右手侧甩，时长和出手帧照搬投掷）；装填的格子亮边、拖尾 / 枪口焰按装填的颜色；装填的图标和声音；绊雷的自产模型（kit-gear 包，高 / 低画质都画同一个）；新特效一次 Math.random 都不取', lvlFree(async () => {
@@ -33276,7 +33384,7 @@ async function imbueSteps() {
         // 新特效不取 Math.random
         const cnt = (f) => { const r0 = Math.random; let n = 0; Math.random = function () { n++; return r0.apply(this, arguments); }; try { f(); } finally { Math.random = r0; } return n; };
         const e = T.mob('husk', 3, 0);
-        out.rnd = cnt(() => { W.imbSplash(P.x + 3, P.z, 1.6); W.imbZap(e, []); W.imbShards(P.x + 3, P.z, 0, 50, 3.2); W.recoilBlast(P.x + 3, P.z, 2.5, 0); W.mineBoom(P.x + 3, P.z, 3.2, false); W.mineBoom(P.x + 3, P.z, 3.2, true); W.imbueOn(P.ent, 'fire'); });
+        out.rnd = cnt(() => { W.imbSplash(P.x + 3, P.z, 1.6); W.imbZap(e, []); W.imbShards(P.x + 3, P.z, 0, 50, 3.2); W.shotgunBlast(P.x, P.z, 0, [0, 3, e, true, 0.2, 9, null, false], [e, 3], 40); W.mineBoom(P.x + 3, P.z, 3.2, false); W.mineBoom(P.x + 3, P.z, 3.2, true); W.imbueOn(P.ent, 'fire'); });
         // 绊雷模型
         W.mineNeed();
         for (let i = 0; i < 80 && W.mineModelState() < 2; i++) await new Promise((res) => setTimeout(res, 100));
