@@ -9344,7 +9344,7 @@
       if (tag) {
         qx = tag[0];
         qy = tag[1] - 11;
-        if (qy - 12 - PR_H < top) (side = true), (qx = tag[0] + (p.tagHalf || 24) + 6), (qy = Math.max(tag[1], top + PR_H / 2));
+        if (qy - 12 - PR_H < top) (side = true), (qx = tag[0] + Math.max(p.tagHalf || 24, (p.tagHalfOf && p.tagHalfOf(c)) || 0) + 6), (qy = Math.max(tag[1], top + PR_H / 2)); // tagHalfOf：名牌实际的半宽（world.js 量的）
       } else {
         const q = wproj(at.x, at.y, at.z);
         qx = q.x;
@@ -9397,6 +9397,7 @@
     at: (enc) => ({ x: enc.site.x, y: (enc.npc && enc.npc.headY) || 2.3, z: enc.site.z }),
     tag: (enc) => (enc.npc && enc.npc.tagAt ? (G.uiK || 1) === 1 ? enc.npc.tagAt : enc.npc.tagAt.map((v) => v / G.uiK) : null),
     tagHalf: 16,
+    tagHalfOf: (enc) => enc.npc && enc.npc.tagHalf && enc.npc.tagHalf / (G.uiK || 1),
     onShow: (enc) => {
       const N = encHud.note;
       if (N && N.st === 'hint' && N.kind === enc.kind) N.until = performance.now();
@@ -9443,6 +9444,7 @@
     at: (n) => ({ x: n.x, y: (n.H && n.H.headY) || 2.3, z: n.z }),
     tag: (n) => (n.H && n.H.tagAt ? (G.uiK || 1) === 1 ? n.H.tagAt : n.H.tagAt.map((v) => v / G.uiK) : null),
     tagHalf: 16,
+    tagHalfOf: (n) => n.H && n.H.tagHalf && n.H.tagHalf / (G.uiK || 1), // 英文「Blacksmith」比 2×16 宽：并排时按实际宽度让开
   });
 
   function updateWorldUi(now) {

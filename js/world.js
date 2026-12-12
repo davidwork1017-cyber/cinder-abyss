@@ -37988,6 +37988,7 @@
       g.fillStyle = col;
       g.fillText(nm, tx, ty);
       H.tagAt = [Math.round(tx), Math.round(ty)];
+      if (H.tagNm !== nm) (H.tagNm = nm), (H.tagHalf = Math.ceil(g.measureText(nm).width / 2)); // 名牌半宽（互动小签并排时让开它；英文名比中文宽）
     };
     for (const H of encProps) if (H.npc) npcTag(H, H.npc, G.ENCOUNTERS.trader.name, '#a8ecb6');
     for (const H of smiths) npcTag(H, H.ent, H.name, '#f2c48a'); // 铁匠（smith-model）：炭火的暖色
