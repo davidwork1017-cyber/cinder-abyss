@@ -32,6 +32,8 @@
     "hero-lamp-lo": { "mobs": { "aihero_lamp_lo": "ai/hero-lamp/hero_lo.glb" }, "_comment": "掌灯人主角的低画质减面版（lamp-model），用法同 hero-lamp-hi" },
     "hero-forge-hi": { "mobs": { "aihero_forge_hi": "ai/hero-forge/hero.glb" }, "_comment": "炉匠主角的 AI 生成外观（gunner-hero）高 / 中画质：炉匠存档建主角之前才加载（world.js 的 HERO_KIT / heroNeed），不在启动包里；没到或加载失败时用 chars 包里的 aihero（烬卫的模型）" },
     "hero-forge-lo": { "mobs": { "aihero_forge_lo": "ai/hero-forge/hero_lo.glb" }, "_comment": "炉匠主角的低画质减面版（gunner-hero），用法同 hero-forge-hi" },
+    "hero-star-hi": { "mobs": { "aihero_star_hi": "ai/hero-star/hero.glb" }, "_comment": "引星人主角的 AI 生成外观（star-hero）高 / 中画质：引星人存档建主角之前才加载（world.js 的 HERO_KIT / heroNeed），不在启动包里；没到或加载失败时用 chars 包里的 aihero（烬卫的模型）" },
+    "hero-star-lo": { "mobs": { "aihero_star_lo": "ai/hero-star/hero_lo.glb" }, "_comment": "引星人主角的低画质减面版（star-hero），用法同 hero-star-hi" },
     "ground": { "textures": ["g_decals"] },
     "kit-ash": { "kit": "ash" },
     "boss-golem": { "boss": "golem", "lo": "golem_lo" },

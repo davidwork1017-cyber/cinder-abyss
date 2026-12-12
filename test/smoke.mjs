@@ -34430,7 +34430,7 @@ async function heroSteps() {
     const ready = () => until(() => window.G && G.state && G.state.zone && G.player && G.player.ent && window.__heroFirst, null, 90000);
     const v0 = await ev(() => Object.assign(G.world.heroInfo(), { kits: G.world.heroKits().join(), q: G.world.quality() }));
     assert(v0.cls === 'guard' && v0.rigCls === 'guard' && /^aihero_(hi|lo)$/.test(v0.model) && v0.pack === null && v0.swaps === 0 && v0.preloadMs === -1, '没有职业的存档应是烬卫的 aihero、不要职业包、没换过：' + JSON.stringify(v0));
-    assert(v0.kits === 'guard,hunt,lamp,forge', '有外观的职业：' + v0.kits);
+    assert(v0.kits === 'guard,hunt,lamp,forge,star', '有外观的职业：' + v0.kits);
     // 先把夜猎的包要一次（进 HTTP 缓存），再写一个夜猎的存档重载
     const warm = await ev(() => G.world.heroNeed('hunt'));
     assert(warm === true, '夜猎的模型包应能加载');
@@ -34566,11 +34566,68 @@ async function heroSteps() {
     const gb = await ev(() => ({ first: window.__heroFirst, now: G.world.heroInfo(), cls: G.save.cls }));
     await page.unroute('**/js/assets/hero-forge-*.js');
     assert(gb.cls === 'forge' && gb.now.rigCls === 'guard' && /^aihero_(hi|lo)$/.test(gb.now.model) && gb.now.preloadOk === false && gb.first.rigCls === 'guard', '炉匠的包坏了应退回烬卫的 aihero 进区：' + JSON.stringify(gb));
+    // star-hero：引星人（第一帧就是引星人的模型；四片长摆各两节，跑 + 翻滚不出非有限数；星晶挂点在左肩上方、按动作时钟转和浮；
+    // 亮度跟着 G.state.starFire 走、删掉就还原；三角形不超过同一档的烬卫；包坏了退回 aihero）
+    assert((await ev(() => G.world.heroNeed('star'))) === true, '引星人的模型包应能加载');
+    await ev(() => {
+      G.save.cls = 'star';
+      G.persist();
+      G.holdSave(true);
+    });
+    await page.reload({ timeout: 90000 });
+    await ready();
+    await install();
+    const sf = await ev(() => {
+      G.debug.god(true);
+      const W = G.world, P = G.player, e = P.ent, out = { first: window.__heroFirst, now: W.heroInfo() };
+      const ks = e.rig.kitSim;
+      out.kit = ks ? { panels: ks.panels.length, segs: ks.panels.reduce((n, p) => n + p.js.length, 0), hang: ks.hang.length } : null;
+      const sp = (k) => { const v = W.entSocket(e, k); return v ? [v.x, v.y, v.z] : null; };
+      const gp = e.group.position, rel = () => { const s = sp('star'), h = sp('head'); return s && h ? [s[0] - gp.x, s[1] - gp.y, s[2] - gp.z, h[1] - gp.y] : null; };
+      out.s0 = rel();
+      const ji = e.rig.J.sfR3, ry0 = e.out[ji + 1];
+      let bad = 0;
+      for (let i = 0; i < 120; i++) {
+        G.input.move = { x: i < 60 ? 1 : -1, z: 0 };
+        if (i === 40 || i === 90) G.dodge();
+        G.debug.step(1 / 60);
+        for (const p of ks.panels) for (const j of p.js) for (let c = 0; c < 3; c++) if (!Number.isFinite(e.out[j * 9 + c])) bad++;
+      }
+      G.input.move = null;
+      out.bad = bad;
+      out.spin = Math.abs(e.out[ji + 1] - ry0);
+      const at = (k) => {
+        if (k === null) delete G.state.starFire; else G.state.starFire = { k };
+        G.debug.step(1 / 60);
+        return e.glowMat.userData.ei0;
+      };
+      out.calm = at(null);
+      out.full = at(1);
+      out.off = at(null);
+      W.setPlayerClass('guard');
+      out.guardTris = W.heroInfo().tris;
+      W.setPlayerClass('star');
+      out.back = W.heroInfo();
+      return out;
+    });
+    assert(sf.first.rigCls === 'star' && sf.first.model === 'aihero_star_' + lo && sf.first.late === 0 && sf.first.preloadOk === true && sf.first.pack === 'hero-star-' + lo, '引星人存档（包在缓存里）第一帧就应是引星人的模型：' + JSON.stringify(sf));
+    assert(sf.kit && sf.kit.panels === 4 && sf.kit.segs === 8 && sf.kit.hang === 0, '引星人应有四片长摆（各两节）：' + JSON.stringify(sf.kit));
+    assert(sf.bad === 0, '长摆跑起来出了非有限数：' + sf.bad);
+    assert(sf.s0 && sf.s0[1] > sf.s0[3] - 0.2 && sf.spin > 0.05, '星晶应在左肩上方（不低于头下 0.2 米）并且在转：' + JSON.stringify({ s0: sf.s0, spin: sf.spin }));
+    assert(sf.calm > 0 && sf.full > sf.calm * 1.6 && Math.abs(sf.off - sf.calm) < sf.calm * 0.15, '星晶应随 G.state.starFire 变亮、删掉就还原：' + JSON.stringify(sf));
+    assert(sf.now.tris <= sf.guardTris && sf.back.rigCls === 'star', '引星人整副骨架（含长摆、星晶）的三角形不应超过同一档的烬卫：' + JSON.stringify({ star: sf.now.tris, guard: sf.guardTris }));
+    await page.route('**/js/assets/hero-star-*.js', (r) => r.fulfill({ status: 200, contentType: 'application/javascript', body: '/* blocked */' }));
+    await page.reload({ timeout: 90000 });
+    await ready();
+    await install();
+    const sb = await ev(() => ({ first: window.__heroFirst, now: G.world.heroInfo(), cls: G.save.cls, kit: !!G.player.ent.rig.kitSim }));
+    await page.unroute('**/js/assets/hero-star-*.js');
+    assert(sb.cls === 'star' && sb.now.rigCls === 'guard' && /^aihero_(hi|lo)$/.test(sb.now.model) && sb.now.preloadOk === false && sb.first.rigCls === 'guard' && !sb.kit, '引星人的包坏了应退回烬卫的 aihero 进区：' + JSON.stringify(sb));
     await ev(() => {
       delete G.save.cls;
       G.persist();
     });
-    return '炉匠 ' + gf.first.model + ' ' + gf.now.tris + ' ≤ ' + gf.guardTris + '，散热口 ' + [gf.cold, gf.half, gf.hot].map((x) => x.toFixed(2)).join(' / ') + '；第一帧 ' + f.first.model + ' / ' + lf.first.model + '（等包 ' + f.first.preloadMs + ' / ' + lf.first.preloadMs + ' ms；掌灯人 ' + lf.now.tris + ' ≤ 烬卫 ' + lf.guardTris + ' 三角形）；包坏了 ' + b.now.model + ' / ' + lb.now.model;
+    return '引星人 ' + sf.first.model + ' ' + sf.now.tris + ' ≤ ' + sf.guardTris + '，星晶 ' + sf.calm.toFixed(2) + ' → ' + sf.full.toFixed(2) + '；炉匠 ' + gf.first.model + ' ' + gf.now.tris + ' ≤ ' + gf.guardTris + '，散热口 ' + [gf.cold, gf.half, gf.hot].map((x) => x.toFixed(2)).join(' / ') + '；第一帧 ' + f.first.model + ' / ' + lf.first.model + '（等包 ' + f.first.preloadMs + ' / ' + lf.first.preloadMs + ' ms；掌灯人 ' + lf.now.tris + ' ≤ 烬卫 ' + lf.guardTris + ' 三角形）；包坏了 ' + b.now.model + ' / ' + lb.now.model;
   });
 }
 
