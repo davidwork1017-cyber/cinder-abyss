@@ -144,9 +144,10 @@
     treeMsgBad: false,
     resetArmed: false,
     resetTimer: 0,
-    blankArm: null, // 无铭技能宝石：点了第一下、等着确认的技能 id（再点一次才真的用掉）
-    blankTimer: 0,
-    blankMsg: '', // 技能页顶部的一行结果（刚用无铭宝石学会 / 升级了什么）
+    learnArm: null, // 技能点（skillpt-live）：点了「学会」第一下、等着确认的技能 id（再点一次才真的学会）
+    forgetArm: null, // 遗忘：点了第一下、等着确认的技能 id
+    learnTimer: 0,
+    learnMsg: '', // 技能页顶部的一行结果（刚学会 / 遗忘了什么）
     mapTier: 0,
     zcard: null, // 地图页（窄屏）开着的区域卡：区域序号的字符串，或 'pin'（余烛殿）
     helpTopic: 'keys', // 帮助页当前的话题
@@ -270,11 +271,13 @@
     hud.low = { el: $('lowlife'), orb: document.querySelector('.orb.life'), on: false, beatT: -1e9 };
     hud.bagN = { el: $('kh-new'), n: -1 };
     hud.remind = { el: $('pp-remind'), n: -1 };
+    hud.skDot = { el: $('kh-sk'), on: null }; // 没花的技能点（skillpt-live）：技能键旁一个点
     hud.vig = { el: $('vignette'), q: 0, hurtAt: -1e9 };
     hud.death = { el: $('death'), sub: $('death').querySelector('.death-sub'), on: false };
     hud.cost = {};
     hud.costT = -1e9;
     hud.free = 0;
+    hud.skFree = false;
     // 召唤物条：生命球右边、技能栏左边的一小条，每只召唤物一个图标 + 血条；守像另有嘲讽冷却
     const mn = document.createElement('div');
     mn.id = 'minions';
@@ -630,6 +633,7 @@
       const wid = curWSkill();
       if (wid) hud.cost[wid] = skillCost(wid);
       hud.free = G.passivePoints().free;
+      hud.skFree = skPtDot();
       // 「新」标记只对还在背包里的物品有意义（装备、分解、丢弃之后就不算了）
       if (ui.fresh.size) {
         for (const uid of Array.from(ui.fresh)) if (!S.bag.some((it) => it.uid === uid)) ui.fresh.delete(uid);
@@ -1026,6 +1030,13 @@
       bn.n = ui.fresh.size;
       bn.el.textContent = bn.n ? String(bn.n) : '';
       bn.el.classList.toggle('on', bn.n > 0);
+    }
+
+    // 没花的技能点（还有能学的技能）：技能键旁一个点；触屏顶栏的技能键跟着它（touch.js）
+    const sd = hud.skDot;
+    if (sd.el && sd.on !== hud.skFree) {
+      sd.on = hud.skFree;
+      sd.el.classList.toggle('on', sd.on);
     }
 
     // 未分配天赋点提醒
@@ -1439,26 +1450,37 @@
   function toastReset() {
     lvlToast.at = -1e9;
     lvlToast.pend = 0;
+    lvlToast.skPend = 0;
     clearTimeout(toastT);
     toastQueue.length = 0;
     if (toastCur && toastCur.el.parentNode) toastCur.el.parentNode.removeChild(toastCur.el);
     toastCur = null;
     for (const k in toastKeyAt) delete toastKeyAt[k];
   }
+  // 有没花的技能点、还有能学的技能（HUD 技能键、面板页签上的点）
+  const skPtDot = () => !!(G.save && G.skillPoints && G.skillPoints().free > 0 && G.learnable().length > 0);
   // 升级（game.js）：这条还亮着或排着时又升了：改写成最新的等级、天赋点加在一起，不另弹一条。
   // 上一条升级提示出来不到 60 秒又升了：不再弹（金环、经验条、「有 N 点天赋尚未分配」照常在），点数记着，算进下一条升级提示
-  const lvlToast = { pts: 0, at: -1e9, pend: 0 };
+  const lvlToast = { pts: 0, sk: 0, at: -1e9, pend: 0, skPend: 0 };
   function levelToast(level, gained) {
     const now = performance.now();
     const live = (toastCur && toastCur.key === 'lvl' && !toastCur.out) || toastQueue.some((o) => o.key === 'lvl');
+    // 技能点（skillpt-live）：跨过的这几级给了几点（按等级推算，到上限就不再给）
+    const sk = G.skillPtTotal ? G.skillPtTotal(level) - G.skillPtTotal(level - gained) : 0;
     if (!live && now - lvlToast.at < TOAST_GAP) {
       lvlToast.pend += gained;
+      lvlToast.skPend += sk;
       return;
     }
     lvlToast.pts = live ? lvlToast.pts + gained : gained + lvlToast.pend;
+    lvlToast.sk = live ? lvlToast.sk + sk : sk + lvlToast.skPend;
     lvlToast.pend = 0;
+    lvlToast.skPend = 0;
     if (!live) lvlToast.at = now;
-    toast(G.TF('等级提升：Lv {lv}（获得 {n} 点天赋点）', { lv: level, n: lvlToast.pts }), '#ffd75e', null, { key: 'lvl', replace: true });
+    const msg = lvlToast.sk > 0
+      ? G.TF('等级提升：Lv {lv}（天赋点 +{n} · 技能点 +{k}）', { lv: level, n: lvlToast.pts, k: lvlToast.sk })
+      : G.TF('等级提升：Lv {lv}（获得 {n} 点天赋点）', { lv: level, n: lvlToast.pts });
+    toast(msg, '#ffd75e', null, { key: 'lvl', replace: true });
   }
 
 
@@ -2024,7 +2046,7 @@
       desk: { once: G.T('点仓库物品取进背包，点背包物品放进仓库'), list: [G.T('仓库所有角色共用，4 页共 160 格'), G.T('点仓库里的物品：取进背包'), G.T('点背包里的物品：选「放进仓库」'), G.T('Shift+点击背包物品：直接放进仓库'), G.T('拖动：背包物品拖进仓库，仓库物品拖回背包'), G.T('只放物品，宝石不进仓库')] },
     },
     skills: {
-      touch: { once: G.T('点技能看详情、放到技能键上、镶辅助'), list: [G.T('点技能：看数值，放到技能键上，镶辅助宝石'), G.T('卡片里点空的辅助槽：选一颗镶上；点镶着的：取下'), G.T('辅助：看每颗辅助宝石镶在哪，点它换个技能镶'), G.T('学习：用无铭宝石学新技能'), G.T('最上面一排是技能键上现在放的技能')] },
+      touch: { once: G.T('点技能看详情、放到技能键上、镶辅助'), list: [G.T('点技能：看数值，放到技能键上，镶辅助宝石'), G.T('卡片里点空的辅助槽：选一颗镶上；点镶着的：取下'), G.T('辅助：看每颗辅助宝石镶在哪，点它换个技能镶'), G.T('学习：用技能点学新技能'), G.T('最上面一排是技能键上现在放的技能')] },
       desk: { once: G.T('点技能看详情，把图标拖进技能栏'), list: [G.T('点列表里的技能：中间显示它的卡片'), G.T('把技能图标拖进技能栏，或点卡上的按键标签'), G.T('点空的辅助槽选宝石，或把右边的辅助宝石拖进槽里'), G.T('点镶着的辅助宝石：取下'), G.T('按住 Alt：看详细说明')] },
     },
     trader: {
@@ -3112,7 +3134,7 @@
       // 攻击技能：伤害取自手里的武器
       if (ctx.attack) note = attackNote(ctx) + note;
     }
-    const lockLine = blk ? '<div class="sk-lock"><i></i>' + blk.text + '</div>' + convRow(id, blk) : '';
+    const lockLine = blk ? '<div class="sk-lock"><i></i>' + blk.text + '</div>' : '';
     const vn = sk.vname ? '<i class="sk-vn">' + sk.vname + '</i>' : '';
     const P = {
       cls: 'skill-card' + (blk ? ' cls-off' : ''),
@@ -3130,37 +3152,29 @@
         (sk.combo ? '<div class="sk-combo">' + sk.combo.map((c, i) => '<span' + (c.w >= 2 ? ' class="fin"' : '') + '>' + (c.w >= 2 ? G.T('终结 ') : G.TF('第 {n} 段 ', { n: i + 1 })) + '×' + c.mult + '</span>').join('<i></i>') + '</div>' : '') +
         '<div class="sk-nums' + (mi ? ' ally' : '') + '">' + nums + '</div>' + note,
       socks: G.T('<div class="sk-socks"><span class="sk-socks-label">辅助</span>') + sockets + '</div>',
+      forget: forgetRow(id),
     };
     return parts ? P : cardFull(P, id);
   }
-  // class-exclusive：别的职业的技能（学着、用不了）可以换一次无铭宝石，按钮放在变灰原因下面，点了弹确认框
-  function convRow(id, blk) {
-    if (!blk || blk.why !== 'cls' || !G.convertBlock) return '';
-    const why = G.convertBlock(id);
-    if (why === 'full') return '<div class="sk-conv"><button type="button" tabindex="-1" class="btn" disabled>' + G.T('换成无铭宝石') + '</button><span>' + G.T('无铭宝石已攒满') + '</span></div>';
-    if (why) return '';
+  // 遗忘（skillpt-live）：学会了的、这个职业能用的技能卡底下一行。点一下选中（按钮变成「再点一次遗忘」），几秒内再点才真的遗忘；
+  // 不能遗忘时按钮变灰，旁边写原因（战斗中 / 只剩这一个 / 火星不够）
+  function forgetRow(id) {
+    if (!G.forgetBlock || !G.SKILLS[id] || G.SKILLS[id].weaponOnly) return '';
+    const why = G.forgetBlock(id);
+    if (why === 'none' || why === 'off') return '';
+    const cost = G.forgetCost(), armed = !why && ui.forgetArm === id;
+    const note = why === 'combat' ? G.T('战斗中不能遗忘') : why === 'last' ? G.T('只剩这一个技能') : why === 'cost' ? G.TF('火星不够，还差 {n}', { n: cost - (G.save.spark || 0) }) : G.T('镶着的辅助宝石退回，刻式留着');
     return (
-      '<div class="sk-conv"><button type="button" tabindex="-1" class="btn" data-act="conv-ask" data-skill="' + id + '">' + G.T('换成无铭宝石') + '</button>' +
-      '<span>' + G.TF('换 1 颗{gem}，去学这个职业能用的技能', { gem: G.BLANK_GEM.short }) + '</span></div>'
+      '<div class="sk-fgt' + (why ? ' off' : '') + '"><button type="button" tabindex="-1" class="btn sm' + (armed ? ' armed' : '') + '" data-act="forget" data-skill="' + id + '"' + (why ? ' disabled' : '') + '>' +
+      (armed ? G.T('再点一次遗忘') : G.TF('遗忘 · 退回 1 点 · {n} 火星', { n: cost })) + '</button><span' + (why ? ' class="bad"' : '') + '>' + note + '</span></div>'
     );
-  }
-  // 换无铭宝石的确认框（#confirm，和丢弃确认同一个框）
-  function convBox(box, id) {
-    const sk = G.SKILLS[id], B = G.BLANK_GEM;
-    const n = (G.save.sockets[id] || []).filter(Boolean).length;
-    box.innerHTML =
-      '<div class="cf-top">' + ibox(IC.skill(id), 'gemb') + '<div><b style="color:' + sk.color + '">' + G.TF('把「{name}」换成{gem}？', { name: sk.name, gem: B.name }) + '</b>' +
-      '<span>' + G.TF('得到 1 颗{gem}，可以学一个{cls}能用的技能。', { gem: B.short, cls: G.clsDef().name }) + '</span>' +
-      '<span>' + (n ? G.TF('这个技能不再算学会，镶着的 {n} 颗辅助宝石回到辅助宝石栏。', { n }) : G.T('这个技能不再算学会。')) + G.T('每个技能只能换一次。') + '</span></div></div>' +
-      '<div class="cf-row"><button type="button" tabindex="-1" class="btn danger" data-act="conv-yes" data-skill="' + id + '">' + G.T('换掉') + '</button>' +
-      '<button type="button" tabindex="-1" class="btn" data-act="drop-no">' + G.T('先不换') + '</button></div>';
   }
   // 桌面上的大卡片（技能页中间那一栏，一次一张）。正在给它选辅助时，说明以下那一段换成辅助宝石列表
   function cardFull(P, id) {
     return (
       '<div class="' + P.cls + '" style="--c:' + P.c + '">' + P.lock +
       '<div class="sk-top">' + P.icon + '<div class="sk-title">' + P.title + '</div>' + (P.binds ? '<div class="sk-binds">' + P.binds + '</div>' : '') + '</div>' +
-      (ui.picker && ui.picker.skill === id ? pickerHtml() : P.body + (P.socks || '')) +
+      (ui.picker && ui.picker.skill === id ? pickerHtml() : P.body + (P.socks || '') + (P.forget || '')) +
       '</div>'
     );
   }
@@ -3246,39 +3260,42 @@
   }
   function skListHtml(k, g) {
     let h = skRow(BASIC_KEY(), k === BASIC_KEY()) + skRow(SK_W, k === SK_W) + g.known.map((id) => skRow(id, id === k)).join('');
-    if (g.off.length) h += G.TF('<div class="sm-title cls-group">其他职业<span>{cls}用不了</span></div>', { cls: g.C.name }) + g.off.map((id) => skRow(id, id === k)).join('') + (G.convertable && G.convertable().length ? '<div class="sm-note cls-conv">' + G.TF('每个可以换 1 颗{gem}', { gem: G.BLANK_GEM.short }) + '</div>' : '');
+    if (g.off.length) h += G.TF('<div class="sm-title cls-group">其他职业<span>{cls}用不了</span></div>', { cls: g.C.name }) + g.off.map((id) => skRow(id, id === k)).join('');
     return h;
   }
-  // 没学会的技能宝石：有无铭宝石时每个都能点（第一下选中，再点一次才用掉）
+  // 还没学的技能（skillpt-live）：这个职业能学、还没学会的每一个，各带「学会 · 1 点」（第一下选中，再点一次才学会）。
+  // 手里的武器用不了的写「需要 X」，照样能学；没有技能点时按钮变灰，写下一点在几级
   function learnHtml(g) {
-    const B = G.BLANK_GEM;
-    const best = G.blankCount();
-    const C = g.C;
-    if (!g.unknown.length) return compactUi() ? G.T('<div class="sup-none">这个职业能用的技能都学会了。</div>') : '';
+    const pt = G.skillPoints();
+    const left = G.learnable();
+    if (!left.length) return '<div class="skill-more done"><div class="sm-title">' + G.T('还没学的技能') + '</div><div class="sm-note">' + G.T('能学的都学会了') + '</div></div>';
+    const can = pt.free > 0;
     const item = (id) => {
       const c = G.SKILLS[id];
-      if (!best) return '<span style="--c:' + c.color + '">' + IC.skill(id) + c.name + '</span>';
-      const armed = ui.blankArm === id;
+      const armed = can && ui.learnArm === id;
+      const blk = G.castBlock ? G.castBlock(id) : null;
+      const need = blk && blk.why === 'weapon' ? '<small class="sm-need">' + blk.text + '</small>' : '';
       return (
-        '<button type="button" tabindex="-1" class="sm-learn' + (armed ? ' armed' : '') + '" style="--c:' + c.color + '" data-act="blank" data-skill="' + id + '" data-tip="blank:' + id + '">' +
-        IC.skill(id) + c.name + '<em>' + (armed ? G.T('确认学会？再点一次') : G.T('学会')) + '</em></button>'
+        '<button type="button" tabindex="-1" class="sm-learn' + (armed ? ' armed' : '') + '" style="--c:' + c.color + '" data-act="learn" data-skill="' + id + '" data-tip="learn:' + id + '"' + (can ? '' : ' aria-disabled="true"') + '>' +
+        IC.skill(id) + '<b class="sml-t">' + c.name + need + '</b><em>' + (armed ? G.T('再点一次学会') : G.T('学会 · 1 点')) + '</em></button>'
       );
     };
     return (
-      '<div class="skill-more' + (best ? ' can-learn' : '') + '"><div class="sm-title">' + G.T('尚未获得的技能宝石') + (best ? G.TF('<span>点一个技能，用一颗{gem}学会它</span>', { gem: B.short }) : '') + '</div>' +
-      '<div class="sm-list">' + g.unknown.map(item).join('') + '</div>' +
-      '<div class="sm-note">' + (C ? G.TF('怪物掉落技能宝石，首领必掉一颗。{gem}可在这里换成任意技能（{cls}能用的）。掉下来用不上的技能宝石会变成{gem}。', { gem: B.name, cls: C.name }) : G.TF('怪物掉落技能宝石，首领必掉一颗。{gem}可在这里换成任意技能。', { gem: B.name })) + '</div></div>'
+      '<div class="skill-more' + (can ? ' can-learn' : ' no-pt') + '"><div class="sm-title">' + G.T('还没学的技能') +
+      (can ? '' : '<span>' + (pt.next ? G.TF('下一点：{lv} 级', { lv: pt.next }) : G.T('没有技能点了')) + '</span>') + '</div>' +
+      '<div class="sm-list">' + left.map(item).join('') + '</div></div>'
     );
   }
-  // 手里的无铭宝石（数量、怎么用），以及刚才用掉一颗的结果。宝石没有等级（gem-nolvl）
-  function blankBarHtml() {
-    const S = G.save, B = G.BLANK_GEM, gems = S.blankGems;
-    if (!gems.length && !ui.blankMsg) return '';
-    const lv = gems.length ? '<b>' + B.name + ' ×' + gems.length + '</b>' : G.TF('<b>{gem}已用完</b>', { gem: B.name });
-    const how = !gems.length ? '' : !G.blankUseful() ? G.T('技能都学会了，用不上') : compactUi() ? G.T('点下面的技能学会它，点两下确认') : G.T('点「尚未获得」里的技能学会它，点两下确认');
+  // 技能页顶上一行：技能点 N · 已学 a / b · 下一点 L 级，下面是刚才学会 / 遗忘的结果
+  function ptBarHtml() {
+    const pt = G.skillPoints(), pool = G.skillPool();
+    const known = pool.filter((id) => G.save.skills[id]).length;
+    const top =
+      G.TF('<b>技能点 {n}</b>', { n: pt.free }) + '<span>' + G.TF('已学 {a} / {b}', { a: known, b: pool.length }) + '</span>' +
+      (pt.next ? '<span>' + G.TF('下一点 {lv} 级', { lv: pt.next }) + '</span>' : '');
     return (
-      '<div class="blank-bar" style="--c:' + B.color + '">' + ibox(IC.blank(), 'gemb') + '<div class="bk-txt"><div class="bk-top">' + lv + '</div>' +
-      (ui.blankMsg ? '<div class="bk-msg">' + ui.blankMsg + '</div>' : how ? '<div class="bk-how">' + how + '</div>' : '') + '</div></div>'
+      '<div class="skpt-bar' + (pt.free > 0 && known < pool.length ? ' has' : '') + '"><div class="bk-txt"><div class="bk-top">' + top + '</div>' +
+      (ui.learnMsg ? '<div class="bk-msg">' + ui.learnMsg + '</div>' : '') + '</div></div>'
     );
   }
   // 技能栏：四个格子（技能图标可以拖进来）+ 第五格武器技。点一格看它的卡片
@@ -3392,7 +3409,7 @@
     if (pick) body = pickerHtml();
     else {
       const keep = S.rmbKeep === k ? G.TF('<div class="sk-anote"><i></i><span>没绑按键：放到{a} / {b} / {c}就能用</span></div>', { a: slotName(0), b: slotName(2), c: slotName(3) }) : '';
-      body = P.lock + (P.up ? '<div class="sk-up">' + P.up + '</div>' : '') + keep + P.socks + P.body;
+      body = P.lock + (P.up ? '<div class="sk-up">' + P.up + '</div>' : '') + keep + P.socks + P.body + (P.forget || '');
     }
     ui.foldAlt = false;
     let acts = '';
@@ -3402,7 +3419,7 @@
       }
       acts = G.T('<span class="sh-al">放到</span>') + acts;
     }
-    const msg = ui.blankMsg ? '<div class="sh-msg bk-msg">' + ui.blankMsg + '</div>' : '';
+    const msg = ui.learnMsg ? '<div class="sh-msg bk-msg">' + ui.learnMsg + '</div>' : '';
     return sheetHtml({ head, body: '<div class="skc-in ' + P.cls + '">' + body + '</div>', acts, msg, cls: 'skc', rc: P.c });
   }
   // 窄屏的辅助宝石卡：说明、镶在哪；「镶到」列出用得上它、还有空槽的技能；镶着时操作条是「取下」
@@ -3452,24 +3469,24 @@
     const coach = coachBanner('skills');
     const keep = compact && !portrait; // 横屏底部那一行一直占着（列表不贴到 iPhone 的圆角上，内容换了页面不跳）
     const note = () =>
-      ui.blankMsg && compact && !ui.card && ui.skSub !== 'learn'
-        ? pageNote('skills', '<span class="bk-msg">' + ui.blankMsg + '</span>', 'res', keep)
+      ui.learnMsg && compact && !ui.card && ui.skSub !== 'learn'
+        ? pageNote('skills', '<span class="bk-msg">' + ui.learnMsg + '</span>', 'res', keep)
         : coach ? pageNote('skills', coach, 'coach', keep) : pageNote('skills', '', '', keep);
     let html;
     if (compact) {
       const sub = ui.skSub === 'sup' || ui.skSub === 'learn' ? ui.skSub : 'skills';
-      const best = G.blankCount();
+      const pt = G.skillPoints(), canL = pt.free > 0 && G.learnable().length > 0;
       const st = (id, label, cls) => '<button type="button" tabindex="-1" class="subtab' + (sub === id ? ' on' : '') + (cls ? ' ' + cls : '') + '" data-act="sub" data-sub="' + id + '">' + label + '</button>';
       const subNote = sub === 'sup' ? G.TF('辅助宝石 {n} / {max}', { n: S.supports.length, max: Object.keys(G.SUPPORTS).length }) :
- sub === 'learn' ? (best ? G.BLANK_GEM.short + ' ×' + S.blankGems.length : '') : '';
+ sub === 'learn' ? G.TF('技能点 {n}', { n: pt.free }) : '';
       const subs =
-        '<div class="subtabs">' + st('skills', G.T('技能')) + st('sup', G.T('辅助')) + st('learn', G.T('学习'), best ? '' : 'dim') +
+        '<div class="subtabs">' + st('skills', G.T('技能')) + st('sup', G.T('辅助')) + st('learn', G.T('学习') + (canL ? '<b class="sk-ptn">' + pt.free + '</b>' : ''), canL ? '' : 'dim') +
         (subNote ? '<span class="sub-note">' + subNote + '</span>' : '') + (portrait ? helpBtn('in-page') : '') + '</div>';
       const list =
         sub === 'sup'
           ? '<div class="sk-list sup-rows scroll" data-list data-scroll="sups">' + supRows() + '</div>'
           : sub === 'learn'
-            ? '<div class="sk-list learn scroll" data-list data-scroll="learn">' + blankBarHtml() + learnHtml(g) + '</div>'
+            ? '<div class="sk-list learn scroll" data-list data-scroll="learn">' + ptBarHtml() + learnHtml(g) + '</div>'
             : '<div class="sk-list scroll" data-list data-scroll="skills">' + skListHtml(shown, g) + '</div>';
       html = '<div class="skp cpt' + (portrait ? ' por' : '') + '">' + barStripHtml() + subs + list + note() + '</div>';
       const sheet = ui.card ? (ui.card.sk ? skSheet(ui.card.sk) : supSheet(ui.card.sup)) : '';
@@ -3480,7 +3497,7 @@
     html =
       '<div class="skills skp wide">' +
       G.T('<div class="skb-top"><div class="sec-title">技能栏<span class="sec-note">拖进格子，或点卡上的按键标签</span></div>') + barStripHtml() + '</div>' +
-      '<div class="sk-cols"><div class="col sk-l">' + blankBarHtml() + G.T('<div class="sec-title">技能<span class="sec-note">点一个看详情，拖图标进技能栏</span></div>') +
+      '<div class="sk-cols"><div class="col sk-l">' + ptBarHtml() + G.T('<div class="sec-title">技能<span class="sec-note">点一个看详情，拖图标进技能栏</span></div>') +
       '<div class="sk-list scroll" data-list data-scroll="skills">' + skListHtml(shown, g) + learnHtml(g) + '</div></div>' +
       G.T('<div class="col sk-m"><div class="sec-title">详情<span class="sec-note">') + (shown === SK_W ? G.T('<kbd>R</kbd> 随武器更换') : G.T('点辅助槽，或把宝石拖进来')) + '</span></div>' +
       '<div class="sk-detail scroll" data-list data-scroll="skcard">' + card + '</div></div>' +
@@ -4943,8 +4960,8 @@
     ],
     ['skill', G.T('技能'), () =>
       G.T('<div class="sec-title">技能与辅助宝石</div>') +
-      G.T('<p>怪物掉落<b class="c-teal">技能宝石</b>，捡起来就学会。技能随角色等级成长，学会了的宝石再捡到会化成无铭宝石或火星。在技能页把技能拖到技能栏。</p>') +
-      G.T('<p><b class="c-blank">无铭技能宝石</b>可学会任一还没学会的技能。每个首领首次倒下必掉一颗。</p>') +
+      G.T('<p>升级得<b class="c-teal">技能点</b>：2、3、4 级各 1 点，之后从 8 级起每 6 级 1 点，首次击败熄烛者再给 1 点。在技能页（<kbd>G</kbd>）花 1 点学会 1 个技能，再把它拖到技能栏。技能随角色等级成长。</p>') +
+      G.TF('<p><b>遗忘</b>：在技能卡上把学会的技能退掉，退回 1 点技能点，镶着的辅助宝石回到辅助宝石栏，选过的刻式留着。价钱和换一次刻式一样（现在 {n} 火星）；战斗中、只剩一个技能时不能遗忘。</p>', { n: G.smithVariantCost(G.save.level) }) +
       G.T('<p>每个技能有 3 个辅助槽。<b>辅助宝石</b>会改变镶着它的技能，魔力消耗也会变高。一颗只能镶一个技能，技能要带它要求的标签。</p>') +
       G.TF('<p><b>刻式</b>：技能的 A / B 两种改法，各加一条新规则，角色 {lv} 级起可选。首次免费，之后每换一次 {n} 火星（价钱随角色等级涨）；{r} 米内有醒着的敌人时不能换。</p>', {
         lv: G.VARIANT_CHAR_LVL, n: G.smithVariantCost(G.save.level), r: G.VARIANT_SAFE_R,
@@ -5046,6 +5063,7 @@
     for (const t of el.tabBtns) {
       t.classList.toggle('on', t.dataset.tab === ui.tab);
       if (t.dataset.tab === 'stash') t.classList.toggle('dim', !(G.stash && G.stash.ok())); // 仓库不能用时页签变灰（点进去看原因）
+      if (t.dataset.tab === 'skills') t.classList.toggle('dot', skPtDot()); // 没花的技能点（skillpt-live）
     }
     smithTabs();
     smTabsShow();
@@ -5064,27 +5082,20 @@
   const tcHead = (icon, name, kind) =>
     '<div class="tc-head">' + icon + '<div><div class="tc-name">' + name + '</div>' + (kind ? '<div class="tc-kind">' + kind + '</div>' : '') + '</div></div>';
 
-  // 无铭技能宝石的说明卡；skillId 给出时说清楚对这个技能会发生什么。宝石没有等级（gem-nolvl）
-  function blankTip(skillId, onGround) {
-    const B = G.BLANK_GEM;
-    const S = G.save;
-    const gems = S.blankGems;
-    let state = '';
-    if (skillId && G.SKILLS[skillId]) {
-      const sk = G.SKILLS[skillId];
-      state = !gems.length
-        ? G.TF('<div class="tc-state dup">手里没有{gem}</div>', { gem: B.short })
-        : !S.skills[skillId]
-          ? G.TF('<div class="tc-state new">用掉一颗，学会「{name}」', { name: sk.name }) + (S.bar.indexOf(null) >= 0 ? G.T('，并放进技能栏的空格') : '') + '</div>'
-          : G.T('<div class="tc-state dup">已经学会了</div>');
-      state += G.T('<div class="tc-hint">点一下选中，再点一次确认</div>');
-    }
-    const kind = (onGround ? G.T('技能宝石 · ') : '') + G.TF('持有 {n} 颗', { n: gems.length });
-    return (
-      '<div class="tcard" style="--c:' + B.color + '">' + tcHead(ibox(IC.blank(), 'gemb'), B.name, kind) +
-      '<div class="tc-desc">' + B.desc + '。</div>' +
-      G.T('<div class="tc-foot">技能随角色等级成长</div>') + state + '</div>'
-    );
+  // 「还没学的技能」里一个技能的说明卡（skillpt-live）：同地上技能宝石的卡（名字、标签、说明、基础数值），下面写学会它会怎样
+  function learnTip(id) {
+    const sk = G.SKILLS[id];
+    if (!sk) return '';
+    const S = G.save, pt = G.skillPoints();
+    const blk = G.castBlock ? G.castBlock(id) : null;
+    let state = S.skills[id]
+      ? G.T('<div class="tc-state dup">已经学会了</div>')
+      : pt.free > 0
+        ? '<div class="tc-state new">' + (G.freeBarSlot() >= 0 ? G.T('花 1 点技能点学会，并放进技能栏的空格') : G.T('花 1 点技能点学会，在技能页绑定按键')) + '</div>'
+        : '<div class="tc-state dup">' + (pt.next ? G.TF('没有技能点 · 下一点 {lv} 级', { lv: pt.next }) : G.T('没有技能点了')) + '</div>';
+    if (blk && blk.why === 'weapon') state += '<div class="tc-state warn">' + G.TF('手里的武器用不了：{why}', { why: blk.text }) + '</div>';
+    if (!S.skills[id] && pt.free > 0) state += G.T('<div class="tc-hint">点一下选中，再点一次学会</div>');
+    return skillInfoTip(id, G.T('还没学会'), state);
   }
 
   // ---------- 刻式 ----------
@@ -5256,7 +5267,7 @@
         '<div class="tc-foot">' + G.TF('这件物品（等级 {lv}）最高可出现第 {t} 阶', { lv: f.item.ilvl, t: top + 1 }) + '</div></div>'
       );
     }
-    if (kind === 'blank') return blankTip(id);
+    if (kind === 'learn') return learnTip(id);
     if (kind === 'txt') return '<div class="tcard slim"><div class="tc-desc">' + esc(id) + '</div></div>';
     if (kind === 'wsk') {
       // 武器技说明：名字、来自哪种武器、描述、冷却；正拿着这把武器时说清楚在 R 上
@@ -5921,26 +5932,6 @@
       if (f && !f.equipped) dropToGround(f.item);
       render();
     },
-    'conv-ask'(d) {
-      if (G.convertBlock(d.skill)) return;
-      const p = cardPoint();
-      ui.confirm = { kind: 'conv', id: d.skill, x: p.x, y: p.y };
-      G.sfx('click');
-      render();
-    },
-    'conv-yes'(d) {
-      const c = ui.confirm;
-      ui.confirm = null;
-      const id = c && c.kind === 'conv' ? c.id : null;
-      const r = id && id === d.skill ? G.convertLocked(id) : null;
-      if (r) {
-        const nm = G.SKILLS[id].name;
-        ui.blankMsg = (r.sups.length ? G.TF('「{name}」换成了 1 颗{gem}，{n} 颗辅助宝石回到了辅助宝石栏', { name: nm, gem: G.BLANK_GEM.short, n: r.sups.length }) : G.TF('「{name}」换成了 1 颗{gem}', { name: nm, gem: G.BLANK_GEM.short }));
-        if (ui.skSel === id) ui.skSel = null;
-        if (ui.card && ui.card.sk === id) closeCard();
-      }
-      render();
-    },
     'drop-no'() {
       // 丢弃确认、换宝石确认共用的「取消」：什么都不做
       ui.confirm = null;
@@ -6039,7 +6030,6 @@
       G.sfx('click');
       render();
     },
-    // 无铭技能宝石：第一下选中（按钮变成「再点一次」），几秒内再点同一个才真的用掉
     // 换刻式：点哪个换哪个（扣费、战斗中拒绝都在 G.setVariant 里），结果写在这张卡下面
     variant(d) {
       const id = d.skill;
@@ -6054,26 +6044,64 @@
       render();
       retip();
     },
-    blank(d) {
+    // 技能点（skillpt-live）：「学会 · 1 点」第一下选中（按钮变成「再点一次学会」），几秒内再点同一个才真的学会
+    learn(d) {
       const id = d.skill;
       const sk = G.SKILLS[id];
       if (!sk) return;
-      clearTimeout(ui.blankTimer);
-      if (ui.blankArm !== id) {
-        ui.blankArm = id;
-        ui.blankMsg = '';
-        ui.blankTimer = setTimeout(() => {
-          ui.blankArm = null;
+      clearTimeout(ui.learnTimer);
+      ui.forgetArm = null;
+      const why = G.learnBlock(id);
+      if (why) {
+        ui.learnArm = null;
+        ui.learnMsg = '<span class="bad">' + (why === 'known' ? G.TF('「{name}」已经学会了', { name: sk.name }) : why === 'pts' ? G.T('没有技能点') : G.TF('学不了「{name}」', { name: sk.name })) + '</span>';
+        G.sfx('deny');
+        render();
+        return;
+      }
+      if (ui.learnArm !== id) {
+        ui.learnArm = id;
+        ui.learnMsg = '';
+        ui.learnTimer = setTimeout(() => {
+          ui.learnArm = null;
           if (ui.isOpen && ui.tab === 'skills') render();
-        }, BLANK_ARM_MS);
+        }, ARM_MS);
         G.sfx('click');
         render();
         return;
       }
-      ui.blankArm = null;
-      const r = G.useBlankGem(id);
-      if (!r) ui.blankMsg = '<span class="bad">' + G.TF('{name}已经学会了，不用{gem}', { name: sk.name, gem: G.BLANK_GEM.short }) + '</span>';
-      else ui.blankMsg = G.TF('学会了「{name}」', { name: sk.name }) + (r.slot >= 0 ? G.TF('，已放进技能栏的 <kbd>{key}</kbd>', { key: KEY_LABEL[r.slot] }) : G.T('，技能栏满了：点它卡片上的按键标签绑定'));
+      ui.learnArm = null;
+      const r = G.learnSkillPt(id);
+      if (r && isSummon(id)) summonPing(); // 学会召唤技能：等着出召唤提示（原来是捡到召唤宝石时）
+      ui.learnMsg = !r ? '<span class="bad">' + G.TF('学不了「{name}」', { name: sk.name }) + '</span>' :
+        G.TF('学会了「{name}」', { name: sk.name }) + (r.slot >= 0 ? G.TF('，已放进技能栏的 <kbd>{key}</kbd>', { key: KEY_LABEL[r.slot] }) : G.T('，技能栏满了：点它卡片上的按键标签绑定'));
+      render();
+      retip();
+    },
+    // 遗忘：同上，两下确认。忘掉以后列表跳回默认的那一行
+    forget(d) {
+      const id = d.skill;
+      const sk = G.SKILLS[id];
+      if (!sk || G.forgetBlock(id)) return;
+      clearTimeout(ui.learnTimer);
+      ui.learnArm = null;
+      if (ui.forgetArm !== id) {
+        ui.forgetArm = id;
+        ui.learnTimer = setTimeout(() => {
+          ui.forgetArm = null;
+          if (ui.isOpen && ui.tab === 'skills') render();
+        }, ARM_MS);
+        G.sfx('click');
+        render();
+        return;
+      }
+      ui.forgetArm = null;
+      const r = G.forgetSkill(id);
+      if (r) {
+        ui.learnMsg = G.TF('忘掉了「{name}」，退回 1 点技能点', { name: sk.name }) + (r.sups.length ? G.TF('，{n} 颗辅助宝石回到了辅助宝石栏', { n: r.sups.length }) : '');
+        if (ui.skSel === id) ui.skSel = null;
+        if (ui.card && ui.card.sk === id) closeCard();
+      }
       render();
     },
     pick(d) {
@@ -6227,12 +6255,13 @@
     },
   };
 
-  const BLANK_ARM_MS = 4000; // 无铭宝石的「再点一次确认」保持多久
+  const ARM_MS = 4000; // 学会 / 遗忘的「再点一次确认」保持多久
   function disarmReset() {
     ui.resetArmed = false;
     clearTimeout(ui.resetTimer);
-    ui.blankArm = null;
-    clearTimeout(ui.blankTimer);
+    ui.learnArm = null;
+    ui.forgetArm = null;
+    clearTimeout(ui.learnTimer);
   }
 
   function onPanelClick(e) {
@@ -6346,22 +6375,6 @@
   function renderConfirm() {
     const box = el.confirm;
     const c = ui.confirm;
-    if (c && c.kind === 'conv') {
-      if (!ui.isOpen || ui.tab !== 'skills' || G.convertBlock(c.id)) {
-        ui.confirm = null;
-        box.classList.remove('on', 'conv');
-        return;
-      }
-      box.classList.add('conv');
-      convBox(box, c.id);
-      box.classList.add('on');
-      const x = c.x >= 0 ? c.x : G.viewW() / 2;
-      const y = c.y >= 0 ? c.y : G.viewH() / 2 + box.offsetHeight / 2;
-      box.style.left = Math.round(G.clamp(x - box.offsetWidth / 2, 8, G.viewW() - box.offsetWidth - 8)) + 'px';
-      box.style.top = Math.round(G.clamp(y - box.offsetHeight - 12, 8, G.viewH() - box.offsetHeight - 8)) + 'px';
-      return;
-    }
-    box.classList.remove('conv');
     const f = c && ui.isOpen && ui.tab === 'inv' ? findItem(c.uid) : null;
     if (!f || f.equipped) {
       ui.confirm = null;
@@ -7255,7 +7268,7 @@
       ui.tutMsg = '';
       ui.treeMsg = '';
       ui.treeMsgBad = false;
-      ui.blankMsg = '';
+      ui.learnMsg = '';
       ui.trdMsg = '';
       ui.trdArm = null;
       ui.trdView = 'stock'; // 拾烬客每次打开先看货架
@@ -7588,9 +7601,9 @@
     }).filter(Boolean);
     return (
       G.TF('R（武器技）：{note}<br>', { note: C.rNote }) + rl.map((t) => '· ' + t + '<br>').join('') +
-      G.TF('能用的技能宝石：{list}。<br>', { list: G.list(gems) }) +
+      G.TF('能学的技能：{list}。<br>', { list: G.list(gems) }) +
       G.TF('自带的起步天赋：{node}（{stats}），不花天赋点。<br>', { node: C.node.name, stats: st }) +
-      G.TF('掉落：武器多半是{cls}的，技能宝石多半是能用的；用不上的技能宝石掉下来是无铭宝石。别的职业的武器可以放进共享仓库给别的角色。', { cls: C.name }) +
+      G.TF('掉落：武器多半是{cls}的。别的职业的武器可以放进共享仓库给别的角色。', { cls: C.name }) +
       (menu.cls.mode === 'new' ? G.T('<br>10 级以前可以在角色页免费改选一次，东西一件不删。') : menu.cls.mode === 'pick' ? G.T('<br>东西一件不删。之后能在角色页免费改选一次。') : G.T('<br>这是唯一一次免费改选，改完就不能再改。'))
     );
   }
@@ -9003,14 +9016,10 @@
       u.badge = v ? VD_GLYPH[v.badge] : '';
       u.alt = G.TF('{r} {slot} · 物品等级 {lv}', { r: G.RARITY_NAME[l.data.rarity], slot: G.SLOT_NAME[l.data.slot], lv: l.data.ilvl });
       u.normal = l.data.rarity === 0;
-    } else if (l.kind === 'skill') {
-      const have = save.skills[l.data.id];
-      u.badge = !have ? '▲' : '';
-      u.alt = !have ? G.T('新技能') : G.blankUseful() ? G.T('已学会 · 化为无铭宝石') : G.T('已学会 · 化为火星');
-    } else if (l.kind === 'blank') {
-      const ok = G.blankUseful();
-      u.badge = ok ? '▲' : '';
-      u.alt = ok ? G.TF('学会一个新技能 · 已有 {n} 颗', { n: save.blankGems.length }) : G.T('用不上 · 化为火星');
+    } else if (l.kind === 'skill' || l.kind === 'blank') {
+      // 技能宝石 / 无铭宝石不再掉落（skillpt-live），地上只会有测试造出来的：没有角标、没有说明
+      u.badge = '';
+      u.alt = '';
     } else {
       const have = save.supports.indexOf(l.data) >= 0;
       u.badge = have ? '' : '▲';
@@ -9034,8 +9043,43 @@
     }
   }
 
-  // 重复的宝石化成多少火星（和 game.js convertGem 同一个算法）
+  // 重复的辅助宝石化成多少火星（和 game.js G.pickup 同一个算法）
   const dupSpark = () => G.sparkAmt(G.SPARK.gemDup, G.sparkLvl());
+  // 一个技能的说明卡（名字、标签、说明、基础数值；按角色此刻的技能等级算），kind 写在名字下面，state 接在最后（「还没学的技能」的悬停用）
+  function skillInfoTip(id, kind, state) {
+    const sk = G.SKILLS[id];
+    const lv = G.gemFloor(); // 学会了就是这个等级（技能随角色等级成长，gem-nolvl）
+    const k = (sk.kind === 'summon' || sk.deploy ? G.minionDmgK(lv) : 1 + 0.2 * (lv - 1)) * (sk.chaosEarly && G.chaosEarlyK ? G.chaosEarlyK(lv) : 1);
+    const dmgs = sk.dmg || {};
+    let dmg = Object.keys(dmgs).map((t) => '<b style="color:' + G.TYPE_COLOR[t] + '">' + Math.round(dmgs[t][0] * k) + '–' + Math.round(dmgs[t][1] * k) + ' ' + G.TYPE_NAME[t] + '</b>').join(' + ') || G.T('无');
+    if (sk.wm && sk.kind !== 'summon') {
+      // 攻击技能：伤害取自武器，写倍率和按当前武器算出的数
+      const wb = (G.skillBase && G.skillBase(id, lv).phys) || null;
+      // 有冷却的攻击技能（闪袭）把武器攻速折进每一击（G.cdAps）：倍率后面也写上，和括号里的数对得上
+      const cdA = !!(G.cdAps && G.cdAps(sk));
+      const aps = cdA ? G.weaponStats(G.liveWeapon()).aps : 1;
+      dmg = G.TF('武器伤害 × {p}%', { p: Math.round(sk.wm * (1 + (G.ATTACK_GEM_LVL || 0.03) * (lv - 1)) * 100) }) +
+        (cdA ? G.TF(' × 攻速 {aps}', { aps: aps.toFixed(2) }) : '') +
+        (wb ? G.TF('（当前武器 {dmg}）', { dmg: '<b style="color:' + G.TYPE_COLOR.phys + '">' + Math.round(wb[0]) + '–' + Math.round(wb[1]) + ' ' + G.TYPE_NAME.phys + '</b>' }) : '');
+    }
+    if (sk.kind === 'summon' || (sk.deploy && sk.mech !== 'pylon')) {
+      // 召唤宝石：写召唤物自己的基础数值（还没算召唤物属性和辅助）
+      dmg = G.TF('<span class="c-ally">召唤物</span>每击 {dmg}', { dmg }) + (sk.life ? G.TF('<br>召唤物生命 {n}', { n: Math.round(sk.life * G.minionLifeK(lv)) }) : '') + (sk.cap ? (sk.cap > 1 ? G.TF(' · 基础上限 {n} 具', { n: sk.cap }) : G.T(' · 只有 1 尊')) : '');
+    }
+    return (
+      '<div class="tcard" style="--c:' + sk.color + '">' + tcHead('<span class="ibox sk" style="--c:' + sk.color + '">' + IC.skill(id) + '</span>', sk.name, kind) +
+      '<div class="tc-tags">' + cardTags(sk).map((t) => '<span>' + G.TAG_NAME[t] + '</span>').join('') + '</div>' +
+      '<div class="tc-desc">' + sk.desc + clsNote(sk) + '</div>' + altBox(sk.alt) +
+      '<div class="tc-foot">' + (sk.buff ? G.TF('额外混沌 {p}%（每一击）', { p: fmt1(Math.min(sk.flame.cap, sk.flame.k0 + sk.flame.k1 * (lv - 1))) }) : (sk.kind === 'summon' ? '' : sk.kind === 'aura' ? G.T('每跳基础伤害 ') : sk.useMult > 1 && !sk.weaponOnly ? G.T('每跳基础伤害 ') : G.T('基础伤害 ')) + dmg) + '<br>' +
+      (sk.buff
+        ? G.TF('魔力保留 {p}%', { p: sk.reserve })
+        : sk.kind === 'aura'
+        ? G.TF('魔力保留 {p}%', { p: sk.reserve }) + ' · ' + (sk.mech === 'guard' ? G.TF('旋风绕身 · 每 {t} 秒一跳', { t: sk.tick }) : G.TF('每 {t} 秒一跳 · 半径 {r}', { t: sk.time, r: sk.radius }))
+        : G.TF('魔力 {n}', { n: sk.mana ? Math.round(sk.mana * (1 + 0.05 * (lv - 1))) : G.T('无') }) + G.TF(' · 施放 {t} 秒', { t: sk.time }) + (sk.cd ? G.TF(' · 冷却 {t} 秒', { t: sk.cd }) : '')) +
+      G.T('<br>技能随角色等级成长</div>') +
+      state + '</div>'
+    );
+  }
   function groundTipHtml(l) {
     const save = G.save;
     const P = G.player;
@@ -9045,52 +9089,9 @@
       return itemTip(l.data, false, hint);
     }
     const foot = '<div class="tc-hint">' + (far ? G.T('太远了，走近一些') : G.T('走过去自动拾取 · 或点击名牌')) + '</div>';
-    if (l.kind === 'skill') {
-      const id = l.data.id;
-      const sk = G.SKILLS[id];
-      const have = save.skills[id];
-      const lv = G.gemFloor(); // 学会了就是这个等级（技能随角色等级成长，gem-nolvl）
-      const k = (sk.kind === 'summon' || sk.deploy ? G.minionDmgK(lv) : 1 + 0.2 * (lv - 1)) * (sk.chaosEarly && G.chaosEarlyK ? G.chaosEarlyK(lv) : 1);
-      const dmgs = sk.dmg || {};
-      let dmg = Object.keys(dmgs).map((t) => '<b style="color:' + G.TYPE_COLOR[t] + '">' + Math.round(dmgs[t][0] * k) + '–' + Math.round(dmgs[t][1] * k) + ' ' + G.TYPE_NAME[t] + '</b>').join(' + ') || G.T('无');
-      if (sk.wm && sk.kind !== 'summon') {
-        // 攻击技能：伤害取自武器，写倍率和按当前武器算出的数
-        const wb = (G.skillBase && G.skillBase(id, lv).phys) || null;
-        // 有冷却的攻击技能（闪袭）把武器攻速折进每一击（G.cdAps）：倍率后面也写上，和括号里的数对得上
-        const cdA = !!(G.cdAps && G.cdAps(sk));
-        const aps = cdA ? G.weaponStats(G.liveWeapon()).aps : 1;
-        dmg = G.TF('武器伤害 × {p}%', { p: Math.round(sk.wm * (1 + (G.ATTACK_GEM_LVL || 0.03) * (lv - 1)) * 100) }) +
-          (cdA ? G.TF(' × 攻速 {aps}', { aps: aps.toFixed(2) }) : '') +
-          (wb ? G.TF('（当前武器 {dmg}）', { dmg: '<b style="color:' + G.TYPE_COLOR.phys + '">' + Math.round(wb[0]) + '–' + Math.round(wb[1]) + ' ' + G.TYPE_NAME.phys + '</b>' }) : '');
-      }
-      if (sk.kind === 'summon' || (sk.deploy && sk.mech !== 'pylon')) {
-        // 召唤宝石：写召唤物自己的基础数值（还没算召唤物属性和辅助）
-        dmg = G.TF('<span class="c-ally">召唤物</span>每击 {dmg}', { dmg }) + (sk.life ? G.TF('<br>召唤物生命 {n}', { n: Math.round(sk.life * G.minionLifeK(lv)) }) : '') + (sk.cap ? (sk.cap > 1 ? G.TF(' · 基础上限 {n} 具', { n: sk.cap }) : G.T(' · 只有 1 尊')) : '');
-      }
-      const state = !have
-        ? '<div class="tc-state new">' + (save.bar.indexOf(null) >= 0 ? G.T('新技能 · 拾取后学会，并放进技能栏的空格') : G.T('新技能 · 拾取后学会，在技能页绑定按键')) + '</div>'
-        : '<div class="tc-state dup">' + (G.blankUseful() ? G.TF('已学会 · 拾取后化为 1 颗{gem}', { gem: G.BLANK_GEM.short }) : G.TF('已学会 · 拾取后化为 {n} 火星', { n: dupSpark() })) + '</div>';
-      return (
-        '<div class="tcard" style="--c:' + sk.color + '">' + tcHead('<span class="ibox sk" style="--c:' + sk.color + '">' + IC.skill(id) + '</span>', sk.name, G.T('技能宝石')) +
-        '<div class="tc-tags">' + cardTags(sk).map((t) => '<span>' + G.TAG_NAME[t] + '</span>').join('') + '</div>' +
-        '<div class="tc-desc">' + sk.desc + clsNote(sk) + '</div>' + altBox(sk.alt) +
-        '<div class="tc-foot">' + (sk.buff ? G.TF('额外混沌 {p}%（每一击）', { p: fmt1(Math.min(sk.flame.cap, sk.flame.k0 + sk.flame.k1 * (lv - 1))) }) : (sk.kind === 'summon' ? '' : sk.kind === 'aura' ? G.T('每跳基础伤害 ') : sk.useMult > 1 && !sk.weaponOnly ? G.T('每跳基础伤害 ') : G.T('基础伤害 ')) + dmg) + '<br>' +
-        (sk.buff
-          ? G.TF('魔力保留 {p}%', { p: sk.reserve })
-          : sk.kind === 'aura'
-          ? G.TF('魔力保留 {p}%', { p: sk.reserve }) + ' · ' + (sk.mech === 'guard' ? G.TF('旋风绕身 · 每 {t} 秒一跳', { t: sk.tick }) : G.TF('每 {t} 秒一跳 · 半径 {r}', { t: sk.time, r: sk.radius }))
-          : G.TF('魔力 {n}', { n: sk.mana ? Math.round(sk.mana * (1 + 0.05 * (lv - 1))) : G.T('无') }) + G.TF(' · 施放 {t} 秒', { t: sk.time }) + (sk.cd ? G.TF(' · 冷却 {t} 秒', { t: sk.cd }) : '')) +
-        G.T('<br>技能随角色等级成长</div>') +
-        state + foot + '</div>'
-      );
-    }
-    if (l.kind === 'blank') {
-      const ok = G.blankUseful();
-      return blankTip(null, true).replace(/<\/div>$/, '') +
-        (ok
-          ? G.T('<div class="tc-state new">到技能页（<kbd>G</kbd>）学会任一还没学会的技能</div>')
-          : G.TF('<div class="tc-state dup">能学的技能都学会了 · 拾取后化为 {n} 火星</div>', { n: dupSpark() })) +
-        foot + '</div>';
+    if (l.kind === 'skill' || l.kind === 'blank') {
+      // 技能宝石 / 无铭宝石不再掉落（skillpt-live），地上只会有测试造出来的：只写名字
+      return '<div class="tcard"><div class="tc-name">' + esc(l.label) + '</div>' + foot + '</div>';
     }
     const sp = G.SUPPORTS[l.data];
     const have = save.supports.indexOf(l.data) >= 0;
@@ -9112,7 +9113,7 @@
       if (ui.groundLoot) hideTip();
       return;
     }
-    const sig = l.kind + '|' + (l.kind === 'item' ? l.data.uid + '|' + ((G.save.equip[l.data.slot] || {}).uid || '') : l.kind === 'blank' ? G.save.blankGems.length : '') +
+    const sig = l.kind + '|' + (l.kind === 'item' ? l.data.uid + '|' + ((G.save.equip[l.data.slot] || {}).uid || '') : '') +
       '|' + (Math.hypot(l.x - G.player.x, l.z - G.player.z) > 7 ? 1 : 0) + '|' + G.save.bag.length;
     const tip = el.tip;
     if (l !== ui.groundLoot || sig !== ui.groundSig) {
@@ -10157,12 +10158,8 @@
     f.el.dataset.n = f.n;
     feedLife(f, now);
   }
-  // 重复的宝石化成了火星或无铭宝石（how.blank）：「重复宝石 → 火星 +n」，同一种并成一行合计
+  // 重复的辅助宝石化成了火星：「重复辅助宝石 → 火星 +n」，同一种并成一行合计
   function feedDup(key, what, how) {
-    if (how.blank) {
-      const B = G.BLANK_GEM;
-      return feedPush({ key: key + ':blank', icon: ibox(IC.blank(), 'gemb'), name: what + ' → ' + B.short, color: B.color, n: 1, showN: true, pr: 3 });
-    }
     feedPush({ key: key + ':spark', icon: ibox(IC.spark(), 'curb'), name: what + G.T(' → 火星'), color: IC.sparkColor, n: how.spark || 0, plus: true, pr: 2 });
   }
   // game.js 每成功拾取一件掉落就调一次；how 见 G.pickup（宝石的结果：新学会 / 升级 / 重复化成火星；自动分解的普通物品 t 'scrap'）
@@ -10182,19 +10179,11 @@
       const up = !!(v && v.badge === 'up');
       if (it.rarity >= 2 || up) feedPush({ key: 'i' + it.uid, icon: itemIcon(it), name: G.itemName(it), color: G.RARITY_COLOR[it.rarity], up, pr: it.rarity >= 3 ? 4 : 3 });
       else feedPush({ key: 'r' + it.rarity, icon: itemIcon(it), name: G.itemName(it), group: it.rarity ? G.T('魔法物品') : G.T('普通物品'), color: G.RARITY_COLOR[it.rarity] });
-    } else if (loot.kind === 'skill') {
-      const sk = G.SKILLS[loot.data.id];
-      if (isSummon(loot.data.id)) summonPing();
-      if (how && how.t === 'dup') return feedDup('dup', G.T('重复宝石'), how);
-      const icon = '<span class="ibox sk" style="--c:' + sk.color + '">' + IC.skill(loot.data.id) + '</span>';
-      feedPush({ key: 'sn' + loot.data.id, icon, name: G.TF('新技能 · {name}', { name: sk.name }), color: '#3fe0c8', note: how && !how.bar ? G.T('技能栏满了') : '', pr: 4 });
+    } else if (loot.kind === 'skill' || loot.kind === 'blank') {
+      return; // 技能宝石 / 无铭宝石不再掉落（skillpt-live），捡起来什么也不给，也不记
     } else if (loot.kind === 'frag') {
       const F = G.FRAGS[loot.data];
       feedPush({ key: 'f' + loot.data, icon: ibox(IC.frag(loot.data), 'curb'), name: F.name, color: F.color, pr: 2 });
-    } else if (loot.kind === 'blank') {
-      const B = G.BLANK_GEM;
-      if (how && how.t === 'dup') return feedDup('dupb', G.TF('用不上的{name}', { name: B.short }), how);
-      feedPush({ key: 'b' + G.save.blankGems.length, icon: ibox(IC.blank(), 'gemb'), name: B.name, note: G.TF('共 {n} 颗', { n: G.save.blankGems.length }), color: B.color, pr: 4 });
     } else {
       if (how && how.t === 'dup') return feedDup('dupsup', G.T('重复辅助宝石'), how);
       feedPush({ key: 'p' + loot.data, icon: ibox(IC.sup(loot.data), 'gemb'), name: G.TF('辅助宝石 · {name}', { name: G.SUPPORTS[loot.data].name }), color: '#f0f0f4', pr: 4 });
@@ -10459,11 +10448,12 @@
       panel: { tab: 'skills', html: G.T('把宝石<b>拖进</b>技能的辅助槽（技能要有它要求的标签）') },
     },
     {
-      id: 'blank', calm: true, max: 45,
-      html: G.T('捡到<b class="c-blank">无铭技能宝石</b>：按 <kbd>G</kbd> 在技能页<b>任选一个技能</b>学会'),
-      when: () => G.save.blankGems.length > 0,
-      done: (b) => G.save.blankGems.length < b.blank,
-      panel: { tab: 'skills', html: G.T('点「尚未获得」里的技能，<b>再点一次</b>确认') },
+      // skillpt-live：有没花的技能点、还有能学的技能
+      id: 'skpt', calm: true, max: 45,
+      html: G.T('有<b>技能点</b>可用：按 <kbd>G</kbd> 在技能页学一个新技能'),
+      when: () => G.skillPoints().free > 0 && G.learnable().length > 0,
+      done: (b) => G.skillPoints().free < b.skfree || !G.learnable().length,
+      panel: { tab: 'skills', html: G.T('点「还没学的技能」里的「学会」，<b>再点一次</b>确认') },
     },
     {
       id: 'passive', calm: true, max: 45,
@@ -10522,7 +10512,7 @@
     const cs = G.state.stats;
     coach.base = {
       bag: G.save.bag.length, spark: G.save.spark || 0, equip: equipSig(), passives: G.save.passives.length, flask: P.flask.life, zone: G.state.zone,
-      finishers: cs.finishers, breaks: cs.breaks, execs: cs.execs, blank: G.save.blankGems.length,
+      finishers: cs.finishers, breaks: cs.breaks, execs: cs.execs, skfree: G.skillPoints().free,
     };
     el.coachBody.innerHTML = touchText(h.html);
     el.coach.dataset.hint = h.id;

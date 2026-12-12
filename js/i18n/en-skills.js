@@ -468,6 +468,9 @@
     "学过的技能都能用": "All learned skills usable",
     "，": ", ",
     "能用的技能宝石：{list}。<br>": "Usable Skill Gems: {list}.<br>",
+    // 技能点（skillpt-live）：职业卡
+    "能学的技能：{list}。<br>": "Skills to learn: {list}.<br>",
+    "掉落：武器多半是{cls}的。别的职业的武器可以放进共享仓库给别的角色。": "Drops: mostly {cls} weapons. Other classes’ weapons can go into the shared stash for your other characters.",
     "自带的起步天赋：{node}（{stats}），不花天赋点。<br>": "Starting talent: {node} ({stats}), costs no points.<br>",
     "掉落：武器多半是{cls}的，技能宝石多半是能用的；用不上的技能宝石掉下来是无铭宝石。别的职业的武器可以放进共享仓库给别的角色。": "Drops: mostly {cls} weapons and usable Skill Gems; Skill Gems you can’t use drop as Blank Gems. Other classes’ weapons can go in the shared stash for your other characters.",
     "<br>10 级以前可以在角色页免费改选一次，东西一件不删。": "<br>You can change class once for free on the Characters page before level 10. Nothing is lost.",

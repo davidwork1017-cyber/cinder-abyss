@@ -265,6 +265,12 @@
     "点技能：看数值，放到技能键上，镶辅助宝石": "Tap a skill: see its numbers, put it on a button, socket Assist Gems",
     "卡片里点空的辅助槽：选一颗镶上；点镶着的：取下": "On the card, tap an empty Assist socket to pick a gem; tap a socketed one to remove it",
     "辅助：看每颗辅助宝石镶在哪，点它换个技能镶": "Assist: see where each Assist Gem sits; tap one to move it to another skill",
+    // 技能点（skillpt-live）：帮助、触屏说明、新手提示
+    "<p>升级得<b class=\"c-teal\">技能点</b>：2、3、4 级各 1 点，之后从 8 级起每 6 级 1 点，首次击败熄烛者再给 1 点。在技能页（<kbd>G</kbd>）花 1 点学会 1 个技能，再把它拖到技能栏。技能随角色等级成长。</p>": "<p>Levelling up gives <b class=\"c-teal\">skill points</b>: 1 each at levels 2, 3 and 4, then 1 every 6 levels from level 8, plus 1 the first time you defeat the Snuffer. On the Skills page (<kbd>G</kbd>), spend 1 point to learn 1 skill, then drag it onto your bar. Skills grow with your character level.</p>",
+    "<p><b>遗忘</b>：在技能卡上把学会的技能退掉，退回 1 点技能点，镶着的辅助宝石回到辅助宝石栏，选过的刻式留着。价钱和换一次刻式一样（现在 {n} 火星）；战斗中、只剩一个技能时不能遗忘。</p>": "<p><b>Unlearn</b>: on a skill’s card you can drop a learned skill. You get the skill point back, socketed Assist Gems return to your Assist Gems, and the Etching you picked is kept. It costs the same as one Etching switch (now {n} {n|Spark}); not in combat, and not your last skill.</p>",
+    "学习：用技能点学新技能": "Learn: spend skill points on new skills",
+    "有<b>技能点</b>可用：按 <kbd>G</kbd> 在技能页学一个新技能": "You have a <b>skill point</b>: press <kbd>G</kbd> and learn a new skill",
+    "点「还没学的技能」里的「学会」，<b>再点一次</b>确认": "Click “Learn” under “Not learned yet”, then <b>click again</b> to confirm",
     "学习：用无铭宝石学新技能": "Learn: use Blank Gems to learn new skills",
     "最上面一排是技能键上现在放的技能": "The top row is what’s on your skill buttons now",
     "点技能看详情，把图标拖进技能栏": "Click a skill for details; drag its icon onto the skill bar",

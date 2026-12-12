@@ -124,7 +124,7 @@ export function pageInit() {
     if (G.touch && G.touch.on) c.click();
     else G.ui.tipAt(c);
   };
-  // 第 2 列火车·技能画面的存档状态（只改内存里的 G.save）：学会几样技能并到刻式等级、选一个刻式、几颗辅助宝石（镶一颗）、两颗无铭宝石
+  // 第 2 列火车·技能画面的存档状态（只改内存里的 G.save）：学会几样技能并到刻式等级、选一个刻式、几颗辅助宝石（镶一颗）、2 点没花的技能点
   window.__sk = () => {
     if (G.holdSave) G.holdSave(true); // 不写进存档：下一种语言重载后读到的还是原来那个 7 级角色（HUD 两边才可比）
     const S = G.save;
@@ -139,7 +139,11 @@ export function pageInit() {
     for (const id of ['multi', 'lasting', 'breach', 'fork', 'cull', 'convert', 'swell']) if (G.SUPPORTS[id] && !S.supports.includes(id)) S.supports.push(id);
     if (!S.sockets.nova.includes('swell')) S.sockets.nova[0] = 'swell';
     S.bar[2] = 'nova';
-    S.blankGems = [12, 6];
+    // skillpt-live：2 点没花的技能点；技能点之前的代码（zh-snapshot 的 main 一边）照旧是两颗无铭宝石
+    if (G.skillPoints) {
+      S.skPt = 0;
+      S.skPt = Math.max(0, G.skillPoints().used - G.skillPtTotal()) + 2;
+    } else S.blankGems = [12, 6];
     if (G.ui.hideTip) G.ui.hideTip();
   };
   // 技能页里选中一个技能（桌面是中间那栏，触屏打开卡片）
