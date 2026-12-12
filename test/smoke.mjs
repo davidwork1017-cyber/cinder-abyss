@@ -33014,8 +33014,16 @@ async function imbueSteps() {
         // 换元素（技能页的刻式）：装着的照样装着，附带的元素跟着换；第一次免费，第二次付火星
         G.clearEnemies();
         S.spark = 1e6;
+        G.ui.update(); // 先让技能栏 / 状态栏按铁水画一遍（换元素后要重画）
+        G.status.tick(0, true);
         const sv = G.setVariant('imbue', 'a'), ctx = G.skillCtx('basic_gatling');
         out.sw = [sv.ok, sv.cost || 0, G.imbueOn(), G.SKILLS.imbue.elem, ctx.extra.light > 0, !ctx.extra.fire].join();
+        // 技能栏格子、状态栏那一格的图标跟着元素换（同一个 id；imbue-merge）
+        G.ui.update();
+        G.status.tick(0, true);
+        const slotImg = document.querySelectorAll('#slots .slot')[2].querySelector('.s-img').className;
+        const stTile = document.querySelector('#status-row .st[data-st="imbue-imbue"] .st-i');
+        out.hudIc = [slotImg.indexOf(G.icons.cls('sk-wedge')) >= 0, slotImg.indexOf(G.icons.cls('sk-molten')) < 0, !!stTile && stTile.innerHTML === G.icons.html('sk-wedge')].join();
         const sv2 = G.setVariant('imbue', 'b');
         out.sw2 = [sv2.ok, sv2.cost === G.smithVariantCost(S.level), S.spark === 1e6 - sv2.cost, G.SKILLS.imbue.elem, G.SKILLS.imbue.full].join();
         G.setVariant('imbue', 'a');
@@ -33058,6 +33066,7 @@ async function imbueSteps() {
     );
     assert(r.r0 === 0 && r.cast && r.on1 === 'imbue,fire' && r.r1 === 15, '轻点装上（原式铁水，火焰）：0.3 秒出手、保留 15%：' + JSON.stringify(r));
     assert(r.lock === 'true' && r.locked === 'imbue', '装上后锁 1 秒，锁着时卸不下：' + JSON.stringify(r));
+    assert(r.hudIc === 'true,true,true', '换成雷楔后技能栏格子和状态栏的图标应换成雷楔：' + r.hudIc);
     assert(r.sw === 'true,0,imbue,light,true,true' && r.json1, '换成雷楔（第一次免费）：装着的照样装着，附带的换成闪电，存档里记着：' + JSON.stringify(r));
     assert(r.sw2 === 'true,true,true,cold,霜霰装填' && r.poor === 'false,light', '再换（霜霰）按刻式的价付火星，火星不够换不了：' + JSON.stringify(r));
     assert(r.offNow === 'null,false,false' && r.json0, '再点一下当场卸下、不出手、不锁，存档里没有 imbue：' + JSON.stringify(r));

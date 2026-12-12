@@ -652,8 +652,11 @@
         s.wpn = wpn;
         s.el.classList.toggle('nowpn', !wpn); // 空手：格子里写「无武器」
       }
-      if (id !== s.id) {
+      // 装填（G.VARIANT_O）：刻式就是元素，换元素时图标 / 颜色跟着换（同一个 id）
+      const sv = id && G.VARIANT_O[id] ? G.SKILLS[id].variant || 'o' : '';
+      if (id !== s.id || sv !== (s.sv || '')) {
         s.id = id;
+        s.sv = sv;
         s.el.classList.toggle('empty', !id);
         s.el.dataset.skill = id || '';
         s.left = 0;
@@ -776,8 +779,9 @@
       }
       // 装填（imbue）开着：格子亮一圈元素色的边（开关的状态；世界里看投射物的拖尾）
       const ion = !!(id && G.SKILLS[id] && G.SKILLS[id].kind === 'imbue' && G.imbueOn && G.imbueOn() === id);
-      if (ion !== !!s.ion) {
+      if (ion !== !!s.ion || (ion && s.imbC !== G.SKILLS[id].color)) {
         s.ion = ion;
+        s.imbC = ion ? G.SKILLS[id].color : '';
         s.el.classList.toggle('imb-on', ion);
         if (ion) s.el.style.setProperty('--imb', G.SKILLS[id].color);
       }

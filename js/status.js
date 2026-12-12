@@ -280,7 +280,16 @@
       show = all.filter((s) => !hide.has(s));
     }
     const more = all.length - show.length;
-    for (const s of show) if (!s.el) tile(s);
+    for (const s of show) {
+      // 装填（G.VARIANT_O）：同一个状态换了元素，图标 / 颜色跟着换（重做这一格）
+      const vk = s.d.sk && G.VARIANT_O[s.d.sk] ? SK[s.d.sk].variant || 'o' : '';
+      if (s.el && vk !== (s.vk || '')) {
+        if (s.el.parentNode) s.el.parentNode.removeChild(s.el);
+        s.el = null;
+      }
+      s.vk = vk;
+      if (!s.el) tile(s);
+    }
     const put = (host, els) => {
       for (let i = 0; i < els.length; i++) if (host.childNodes[i] !== els[i]) host.insertBefore(els[i], host.childNodes[i] || null);
       while (host.childNodes.length > els.length) host.removeChild(host.lastChild);
@@ -335,6 +344,7 @@
     let ch = ui.n < 0;
     for (let i = 0; i < LIST.length; i++) {
       const s = LIST[i], on = live && s.d.on();
+      if (on && s.el && s.d.sk && G.VARIANT_O[s.d.sk] && (SK[s.d.sk].variant || 'o') !== (s.vk || '')) ch = true; // 装填换了元素：layout 里重做这一格
       if (on === s.on) continue;
       s.on = on;
       ch = true;
