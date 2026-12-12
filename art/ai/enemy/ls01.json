@@ -1,0 +1,47 @@
+{
+ "name": "ls01",
+ "source": {
+  "name": "summon-lampspirit-01",
+  "file": "model.glb",
+  "sha256": "c862a17399c1e488dd720f96a5b44d0abf9bfe02e56a408ab24834180e7715c5"
+ },
+ "rig": "husk",
+ "prefix": "lampspirit",
+ "mat": "AIMob",
+ "mesh": "ai_lampspirit",
+ "lab": "cinder lamp-ult",
+ "tris": {
+  "hi": 2400,
+  "lo": 1600
+ },
+ "regions": {
+  "coat": false
+ },
+ "fist": false,
+ "pack": {
+  "weld": 8
+ },
+ "weights": {
+  "mode": "band",
+  "strict": [
+   "clavicle_l",
+   "clavicle_r"
+  ]
+ },
+ "shape": {
+  "head_scale": 0.9
+ },
+ "resemblance": "a generic hooded elder in a long ash-grey coat with a short shoulder mantle, a plum sash and plum hem band, calm bearded face. The prompt names no game or IP; no match seen to a known game design.",
+ "ship": {
+  "files": {
+   "hi": "lampspirit.glb",
+   "lo": "lampspirit_lo.glb"
+  },
+  "ids": [
+   "mob-lampspirit/ailampspirit_hi",
+   "mob-lampspirit/ailampspirit_lo"
+  ],
+  "provenance": "provenance.json",
+  "comment": "持灯英灵（掌灯人角色技「万灯归魂」召出的召唤物，lamp-ult，ls01）的 AI 生成外观的来源记录。源 GLB、概念图都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/hero_rig.py 按 art/ai/enemy/ls01.json 生成 lampspirit.glb（高 / 中画质）和 lampspirit_lo.glb（低画质的减面版），骨骼集合同游魂（41 根，标准名），权重按区域渐变；没有发光面（左手的提灯、右手的剑和半透明的魂体都是游戏里加的，见 world.js 的 AI_MOB.lampspirit）；pack-assets 打进 js/assets/mob-lampspirit.js（ailampspirit_hi / ailampspirit_lo，解锁万灯归魂时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。"
+ }
+}
