@@ -6435,6 +6435,7 @@
       }
       const dim = e.st === 'done' || e.st === 'fail', sfx = dim ? '_dim' : '';
       if (e.kind === 'trader') mmPush('trader', px, pz, 'trader', null);
+      else if (e.kind === 'smith') mmPush(e.free > 0 ? 'smith' : 'smith_dim', px, pz, 'smith', e.free > 0 ? null : MM_DIM); // 路上的铁匠（forge-wander）：免费的用掉了变暗
       else if (e.kind === 'shrine') mmPush(dim ? 'shrine_dim' : 'shrine', px, pz, 'shrine', dim ? MM_DIM : null);
       else {
         const ea = MM_EV[e.kind] || (MM_EV[e.kind] = [{ kind: e.kind, dim: false }, { kind: e.kind, dim: true }]);
@@ -38163,6 +38164,7 @@
       g.fillStyle = col;
       g.fillText(nm, tx, ty);
       H.tagAt = [Math.round(tx), Math.round(ty)];
+      if (H.tagNm !== nm) (H.tagNm = nm), (H.tagHalf = Math.ceil(g.measureText(nm).width / 2)); // 名牌半宽（互动小签并排时让开它；英文名比中文宽）
     };
     for (const H of encProps) if (H.npc) npcTag(H, H.npc, G.ENCOUNTERS.trader.name, '#a8ecb6');
     for (const H of smiths) npcTag(H, H.ent, H.name, '#f2c48a'); // 铁匠（smith-model）：炭火的暖色

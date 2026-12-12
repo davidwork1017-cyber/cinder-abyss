@@ -503,6 +503,8 @@
     '传送门': 'Portal',
     '{name} · 买卖': '{name} · trade',
     '{name} · 用过了': '{name} · used',
+    '{name} · 免费改一次': '{name} · one free craft',
+    '{name} · 免费的用过了': '{name} · free craft used',
     '穿过荒原找到首领': 'Find the boss',
     '打倒出口的守关者，首领在炉口关': 'Defeat the gatekeeper at each exit; the boss is at the Furnace Gate',
     '打倒每片地图出口的守关者，一路走到炉口关，击败那里的首领。': 'Defeat the gatekeeper at the exit of each map, make your way to the Furnace Gate and defeat the boss there.',

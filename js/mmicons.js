@@ -164,6 +164,17 @@
       g.closePath();
       inkFill(g, '#5fe07a', 2.2);
     },
+    // 路上的铁匠（forge-wander）：同拾烬客的人形，炭火的暖色
+    smith(g, x, y, a) {
+      g.beginPath();
+      g.arc(x, y - 3.6, 2.6, 0, TAU);
+      g.moveTo(x - 4.5, y + 5.5);
+      g.lineTo(x - 3, y - 0.5);
+      g.lineTo(x + 3, y - 0.5);
+      g.lineTo(x + 4.5, y + 5.5);
+      g.closePath();
+      inkFill(g, a && a.dim ? '#8a7a6a' : '#f2c48a', 2.2);
+    },
     event(g, x, y, a) {
       const kind = a && a.kind, dim = a && a.dim;
       hexP(g, x, y, 6.5);
@@ -230,7 +241,7 @@
     if ((m = /^ev_echo_/.exec(id))) return G.TF('异兆 · {name}', { name: G.ENCOUNTERS.echo.name });
     if (id === 'ev_unseen') return G.T('异兆 · 还没走近');
     if ((m = /^ev_([a-z]+)/.exec(id))) return G.TF('异兆 · {name}', { name: (G.ENCOUNTERS[m[1]] && G.ENCOUNTERS[m[1]].name) || '' });
-    return { chest: G.T('宝箱'), chest_open: G.T('宝箱 · 开过了'), portal: G.T('传送门'), trader: G.TF('{name} · 买卖', { name: G.ENCOUNTERS.trader.name }), shrine: G.ENCOUNTERS.shrine.name, shrine_dim: G.TF('{name} · 用过了', { name: G.ENCOUNTERS.shrine.name }) }[id] || '';
+    return { chest: G.T('宝箱'), chest_open: G.T('宝箱 · 开过了'), portal: G.T('传送门'), trader: G.TF('{name} · 买卖', { name: G.ENCOUNTERS.trader.name }), smith: G.TF('{name} · 免费改一次', { name: G.ENCOUNTERS.smith.name }), smith_dim: G.TF('{name} · 免费的用过了', { name: G.ENCOUNTERS.smith.name }), shrine: G.ENCOUNTERS.shrine.name, shrine_dim: G.TF('{name} · 用过了', { name: G.ENCOUNTERS.shrine.name }) }[id] || '';
   }
 
   // ---------- 图例（帮助里的「小地图」一页）----------
@@ -257,6 +268,7 @@
     ['chest', G.T('宝箱：暗铜色细边的小箱子，开过的变暗')],
     ['portal', G.T('传送门')],
     ['trader', G.T('拾烬客：买卖装备')],
+    ['smith', G.T('铁匠：免费改一次装备')], // 认识铁匠以后才列（legendHtml）
     ['shrine', G.T('祈坛：碰一下拿一段增益')],
     ['ev_box', G.T('异兆：紫色六边形，里面是这件事的样子')],
     ['ev_unseen', G.T('灰色六边形：还没走近的异兆')],
@@ -265,7 +277,7 @@
   function legendHtml() {
     return (
       '<div class="mm-legend">' +
-      LEGEND.map((r) => {
+      LEGEND.filter((r) => r[0] !== 'smith' || (G.smith && G.smith.met())).map((r) => {
         const ico = r[0] === 'dot' ? '<i class="mm-dot"></i>' : r[0] === 'quest' ? '<i class="mm-qring"></i>' : icoHtml(r[0]);
         return '<div class="mm-row"><span class="mm-ic">' + ico + '</span><span>' + r[1] + '</span></div>';
       }).join('') +

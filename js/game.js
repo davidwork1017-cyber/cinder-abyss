@@ -14596,10 +14596,13 @@
     return zone.level + (rm && rm.lv !== undefined ? rm.lv : Math.floor((rm ? rm.order : 0) / 2));
   }
   function clearEnc() {
+    for (const e of state.enc) if (e.npc && G.world.smithRemove) G.world.smithRemove(e.npc); // 路上的铁匠（forge-wander）：外观不在异兆道具表里，自己收
     state.enc.length = 0;
     state.trader = null;
     if (state.smith) state.smith = null; // 没用掉的免费改造换区作废（forge-core）
   }
+  // 这一种在层级 wi（0 / 1）的权重。铁匠（forge-wander）没说过话（save.smith）、在余烛殿时按 0 算：不进池子，掷的随机数和加他之前一模一样
+  G.encW = (id, wi) => (id === 'smith' && (G.save.smith !== 1 || state.pin) ? 0 : G.ENCOUNTERS[id].w[wi]);
   // 掷这次进区的异兆。force（调试 / 测试）：按给的种类依次放，不掷个数、不看层级的池
   G.rollEncounters = function (zone, tier, force) {
     clearEnc();
@@ -14608,10 +14611,10 @@
     const E = G.ENC, t0 = !((tier | 0) >= 1), wi = t0 ? 0 : 1;
     let n = force ? force.length : t0 ? (Math.random() < E.t0Chance ? 1 : 0) : 1 + (Math.random() < E.second ? 1 : 0);
     if (!n) return state.enc;
-    const pool = force ? force.slice() : G.ENC_IDS.filter((id) => G.ENCOUNTERS[id].w[wi] > 0);
+    const pool = force ? force.slice() : G.ENC_IDS.filter((id) => G.encW(id, wi) > 0);
     const taken = [];
     while (n > 0 && pool.length) {
-      const id = force ? pool[0] : G.weighted(pool, (k) => G.ENCOUNTERS[k].w[wi]);
+      const id = force ? pool[0] : G.weighted(pool, (k) => G.encW(k, wi));
       pool.splice(pool.indexOf(id), 1);
       const D = G.ENCOUNTERS[id];
       const site = W.encSite(D.site, taken, id === 'guard' ? (s) => s.nodeD >= 14 : null); // 雷枢 14 m 内不放守隙
@@ -14640,6 +14643,12 @@
       if (G.world.mobNeed) G.world.mobNeed(['trader']);
     }
     if (kind === 'wanderer') enc.title = G.pick(G.WANDERER_TITLES);
+    if (kind === 'smith') {
+      // 路上的铁匠（forge-wander）：面朝区域入口，这一次进区免费改 free 次（enc 不存档：换区、读档都没了）。外观在 mob-smith 包里，掷出来就开始要
+      site.face = Math.atan2(zone.start.x - site.x, zone.start.z - site.z);
+      enc.free = G.ENCOUNTERS.smith.p.free;
+      if (G.world.mobNeed) G.world.mobNeed(['smith']);
+    }
     return enc;
   }
   const roomClear = (enc) => !enc.roomMobs || enc.roomMobs.every((e) => e.dead);
@@ -15065,6 +15074,34 @@
         return true;
       },
     },
+    // 路上的铁匠（forge-wander）：醒来时站出来（W.smithMake，同第一次见面的外观）。F 说话：打招呼、说一句，说完打开铁匠页
+    // （带上这次异兆：G.smith.visit 记下免费次数）；同一次进区再按 F 直接打开。不取 Math.random
+    smith: {
+      wake(enc) {
+        enc.st = 'idle';
+        const s = enc.site;
+        enc.npc = G.world.smithMake ? G.world.smithMake({ x: s.x, z: s.z, face: s.face || 0, name: G.T('铁匠') }) : null;
+        enc.prop = enc.npc; // 互动提示挂的高度和名牌（headY / tagAt）
+      },
+      tick(enc, dt) {
+        if (enc.st !== 'talk') return;
+        enc.t += dt;
+        if (P.dead) return void (enc.st = 'idle');
+        const M = G.SMITH_MEET; // 同第一次见面：手势做完、那句话放完（最多等 M.wait 秒；面板盖着时旁白卡会停住，所以先放完再开）
+        if (enc.t < M.greet || (enc.narr && enc.t < M.wait && G.ui.narrBusy && G.ui.narrBusy('m.smithw'))) return;
+        enc.st = 'done';
+        G.ui.open('smith', enc);
+      },
+      use(enc) {
+        if (enc.st === 'talk') return false;
+        if (enc.st === 'done') return G.ui.open('smith', enc), true;
+        enc.st = 'talk';
+        enc.t = 0;
+        enc.narr = !!(G.ui && G.ui.smithWander && G.ui.smithWander());
+        if (enc.npc && G.world.smithGreet) G.world.smithGreet(enc.npc);
+        return true;
+      },
+    },
     echo: {
       wake() {},
       tick(enc, dt, d, pr) {
@@ -15274,7 +15311,7 @@
         enc.live = true;
         ENC_RUN[enc.kind].wake(enc);
         // 能互动的几种：醒来时提示一句怎么用（同一种只在这次进区提示一次）
-        const HINT = { shrine: G.T('走近即可获得一种增益'), trader: G.T('走近按 F 交易'), box: G.T('走近崩开锁链（会惊醒匣卫）') };
+        const HINT = { shrine: G.T('走近即可获得一种增益'), trader: G.T('走近按 F 交易'), box: G.T('走近崩开锁链（会惊醒匣卫）'), smith: G.T('走近按 F 说话，免费改一次装备') };
         if (HINT[enc.kind]) encNote({ kind: enc.kind, txt: HINT[enc.kind], st: 'hint', once: true }); // 同一种这次游戏只提示一次
       }
       if (enc.pend.length) tickPend(enc, dt);
@@ -15295,6 +15332,7 @@
     if (!enc.live) return false;
     if (enc.kind === 'box') return enc.st === 'idle';
     if (enc.kind === 'trader') return true;
+    if (enc.kind === 'smith') return enc.st !== 'talk' && !!enc.npc;
     if (enc.kind === 'ember') return enc.st === 'open';
     return false;
   }

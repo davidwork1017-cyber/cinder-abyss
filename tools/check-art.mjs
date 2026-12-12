@@ -369,7 +369,7 @@ export function checkMmAtlas(bad) {
     if (!spec.bosses[k]) bad(id, '首领 ' + k + ' 不在 tools/mm-atlas/kinds.json 的 bosses 里');
     else if (!A.map['boss_' + k] || !A.map['ev_echo_' + k]) bad(id, '图集里没有首领 ' + k + ' 的图标（重新生成）');
   }
-  const need = ['hero', 'chest', 'chest_open', 'portal', 'trader', 'shrine', 'shrine_dim', 'ev_unseen'].concat(['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw'].map((d) => 'chev_' + d));
+  const need = ['hero', 'chest', 'chest_open', 'portal', 'trader', 'smith', 'smith_dim', 'shrine', 'shrine_dim', 'ev_unseen'].concat(['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw'].map((d) => 'chev_' + d));
   for (const k in spec.events) if (k !== 'echo') need.push('ev_' + k, 'ev_' + k + '_dim');
   for (const k of need) if (!A.map[k]) bad(id, '图集里缺 ' + k);
 }
