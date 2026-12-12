@@ -1,0 +1,233 @@
+{
+ "_comment": "持灯英灵（掌灯人角色技「万灯归魂」召出的召唤物，lamp-ult，ls01）的 AI 生成外观的来源记录。源 GLB、概念图都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/hero_rig.py 按 art/ai/enemy/ls01.json 生成 lampspirit.glb（高 / 中画质）和 lampspirit_lo.glb（低画质的减面版），骨骼集合同游魂（41 根，标准名），权重按区域渐变；没有发光面（左手的提灯、右手的剑和半透明的魂体都是游戏里加的，见 world.js 的 AI_MOB.lampspirit）；pack-assets 打进 js/assets/mob-lampspirit.js（ailampspirit_hi / ailampspirit_lo，解锁万灯归魂时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。",
+ "source": {
+  "name": "summon-lampspirit-01",
+  "file": "models/summon-lampspirit-01/model.glb",
+  "sha256": "c862a17399c1e488dd720f96a5b44d0abf9bfe02e56a408ab24834180e7715c5",
+  "committed": false,
+  "concept_image": {
+   "file": "models/summon-lampspirit-01/concept.png",
+   "sha256": "864760ff583c3399ab7d7533f22452713b9e0c873100a148d082a7ae81a898bc",
+   "committed": false,
+   "use": "没有用（只用源 GLB 的反照率）"
+  }
+ },
+ "generation": {
+  "negative_prompt": null,
+  "seed": 5126,
+  "text_to_image": {
+   "model": "Z-Image Turbo",
+   "weights": [
+    "z_image_turbo_int8_convrot.safetensors",
+    "qwen_3_4b_fp8_mixed.safetensors",
+    "ae.safetensors"
+   ]
+  },
+  "image_to_3d": {
+   "model": "TRELLIS.2",
+   "weights": [
+    "birefnet.safetensors",
+    "dino_v3_L_naf_fp32.safetensors",
+    "moge_2_vitl_normal_fp16.safetensors",
+    "trellis_2_int8_convrot.safetensors",
+    "trellis_2_shape_vae_bf16.safetensors",
+    "trellis_2_texture_vae_bf16.safetensors"
+   ]
+  },
+  "target_faces": 40000,
+  "texture_size": 2048,
+  "comfyui_version": "0.43.0",
+  "generated_at": "2026-12-11T10:13:49-0800",
+  "comfyui": {
+   "repo": "https://github.com/Comfy-Org/ComfyUI",
+   "release": "v0.43.0 (windows portable, nvidia)",
+   "commit": "426f5eea52a7ece1dd599fff4cb6cd1f352ddd24",
+   "license": "GPL-3.0"
+  },
+  "nodes": "全部是 ComfyUI 内置节点（comfy_extras/nodes_trellis2.py、nodes_bg_removal.py、nodes_mesh_postprocess.py），没有自定义节点",
+  "nvdiffrast": "未安装、未使用",
+  "weight_sources": {
+   "birefnet.safetensors": {
+    "hf": "Comfy-Org/BiRefNet",
+    "rev": "884af709e9b795d89dafbf97f29c8d6a2386f5c6",
+    "base": "ZhengPeng7/BiRefNet",
+    "license": "MIT"
+   },
+   "dino_v3_L_naf_fp32.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "Meta DINOv3 ViT-L（Comfy-Org 转换）",
+    "license": "DINOv3 License (https://ai.meta.com/resources/models-and-libraries/dinov3-license/)"
+   },
+   "moge_2_vitl_normal_fp16.safetensors": {
+    "hf": "Comfy-Org/MoGe",
+    "rev": "1484985258ba7ef45c314144fcf0e90924ffbf44",
+    "base": "Ruicheng MoGe-2 ViT-L（normal 版）",
+    "license": "MIT"
+   },
+   "trellis_2_int8_convrot.safetensors": {
+    "hf": "Comfy-Org/TRELLIS.2",
+    "rev": "430a9d09b2416687018c8fe8edced2ad4858a439",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "trellis_2_shape_vae_bf16.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "trellis_2_texture_vae_bf16.safetensors": {
+    "hf": "Comfy-Org/Pixal3D",
+    "rev": "f37641be376725d324c56626007cc477f1249a69",
+    "base": "microsoft/TRELLIS.2-4B",
+    "license": "MIT"
+   },
+   "z_image_turbo_int8_convrot.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Tongyi-MAI/Z-Image-Turbo",
+    "license": "Apache-2.0"
+   },
+   "qwen_3_4b_fp8_mixed.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Qwen3-4B (Z-Image Turbo 文本编码器)",
+    "license": "Apache-2.0"
+   },
+   "ae.safetensors": {
+    "hf": "Comfy-Org/Z-Image-Turbo",
+    "rev": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "base": "Z-Image Turbo VAE",
+    "license": "Apache-2.0"
+   }
+  }
+ },
+ "licences": {
+  "outputs": "组件的许可证都不限制生成物（见 cinder-ai-src/README.md 和 game-workspace notes/ai3d/licence-audit.md）；DINOv3 License 要求注明 Built with DINOv3",
+  "tools_only": "ComfyUI GPL-3.0、UniRig 内嵌的 michelangelo GPL-3.0 只在本地当工具跑，不随游戏分发"
+ },
+ "skinning": null,
+ "processing": {
+  "tool": "art/ai/hero_rig.py + art/ai/hero_fit.py + art/ai/glbw.py",
+  "blender": "5.2.4 LTS",
+  "numpy": "2.3.4",
+  "mode": "band",
+  "spec": {
+   "name": "ls01",
+   "source": {
+    "name": "summon-lampspirit-01",
+    "file": "model.glb",
+    "sha256": "c862a17399c1e488dd720f96a5b44d0abf9bfe02e56a408ab24834180e7715c5"
+   },
+   "rig": "husk",
+   "prefix": "lampspirit",
+   "mat": "AIMob",
+   "mesh": "ai_lampspirit",
+   "lab": "cinder lamp-ult",
+   "tris": {
+    "hi": 2400,
+    "lo": 1600
+   },
+   "regions": {
+    "coat": false
+   },
+   "fist": false,
+   "pack": {
+    "weld": 8
+   },
+   "weights": {
+    "mode": "band",
+    "strict": [
+     "clavicle_l",
+     "clavicle_r"
+    ]
+   },
+   "shape": {
+    "head_scale": 0.9
+   },
+   "resemblance": "a generic hooded elder in a long ash-grey coat with a short shoulder mantle, a plum sash and plum hem band, calm bearded face. The prompt names no game or IP; no match seen to a known game design.",
+   "ship": {
+    "files": {
+     "hi": "lampspirit.glb",
+     "lo": "lampspirit_lo.glb"
+    },
+    "ids": [
+     "mob-lampspirit/ailampspirit_hi",
+     "mob-lampspirit/ailampspirit_lo"
+    ],
+    "provenance": "provenance.json",
+    "comment": "持灯英灵（掌灯人角色技「万灯归魂」召出的召唤物，lamp-ult，ls01）的 AI 生成外观的来源记录。源 GLB、概念图都不进仓库，只记 sha256（存放在私有的 cinder-ai-src）；art/ai/hero_rig.py 按 art/ai/enemy/ls01.json 生成 lampspirit.glb（高 / 中画质）和 lampspirit_lo.glb（低画质的减面版），骨骼集合同游魂（41 根，标准名），权重按区域渐变；没有发光面（左手的提灯、右手的剑和半透明的魂体都是游戏里加的，见 world.js 的 AI_MOB.lampspirit）；pack-assets 打进 js/assets/mob-lampspirit.js（ailampspirit_hi / ailampspirit_lo，解锁万灯归魂时按需加载，不在启动包里）；没有源文件的机器上保留已提交的 GLB。"
+   }
+  },
+  "shape": {
+   "knee_r": {
+    "l": 0.0849,
+    "r": 0.0892
+   },
+   "shape": {
+    "head_scale": 0.9
+   },
+   "height_before": 1.9,
+   "height_after_unscaled": 1.8667
+  },
+  "fit": {
+   "height": 1.9,
+   "scale": 1.933934,
+   "offset": [
+    -6.6e-05,
+    0.96838,
+    -0.057563
+   ]
+  },
+  "decimate": {
+   "hi": {
+    "target": 2400,
+    "tris": 2400,
+    "ratio": 0.06,
+    "source_tris": 40000
+   },
+   "lo": {
+    "target": 1600,
+    "tris": 1600,
+    "ratio": 0.04,
+    "source_tris": 40000
+   }
+  },
+  "weights": {
+   "hi": {
+    "band": 1193,
+    "force": 0,
+    "mismatch": 0,
+    "kept": 0
+   },
+   "lo": {
+    "band": 793,
+    "force": 0,
+    "mismatch": 0,
+    "kept": 0
+   }
+  },
+  "coat": {
+   "hi": {
+    "faces": 0,
+    "split": 0
+   },
+   "lo": {
+    "faces": 0,
+    "split": 0
+   }
+  },
+  "fist": null
+ },
+ "outputs": {
+  "lampspirit.glb": "f81ca8e0f1987feea02350a893570b472cef0c3c8e6002394e17e3be9317df6f",
+  "lampspirit_lo.glb": "c0cee33feb25322d83f1957dd7f8c5529f2671f8a91d84197807ffdd49f57d18"
+ },
+ "resemblance": "a generic hooded elder in a long ash-grey coat with a short shoulder mantle, a plum sash and plum hem band, calm bearded face. The prompt names no game or IP; no match seen to a known game design.",
+ "not_committed_note": "概念图 concept.png、源 GLB、UniRig 的权重 GLB 只在私有的 cinder-ai-src 里",
+ "ids": [
+  "mob-lampspirit/ailampspirit_hi",
+  "mob-lampspirit/ailampspirit_lo"
+ ]
+}

@@ -2505,10 +2505,11 @@
     }
     if (S.encCdr) cdr += S.encCdr; // 异兆：祈坛「渊涌」的冷却缩短
 
-    // 魂幡的普攻：每只活着的召唤物让这一下的伤害提高 perMinion%（最多 maxMinion 只）
+    // 魂幡的普攻：每只活着的召唤物让这一下的伤害提高 perMinion%（最多 maxMinion 只）。
+    // 角色技召出的身子（m.ult：持灯英灵、余灯英灵）不算：它们不是你搭出来的召唤物，按召唤物数量给的加成都不算它们
     if (sk.perMinion) {
       let n = 0;
-      for (const m of state.minions) if (!m.dead) n++;
+      for (const m of state.minions) if (!m.dead && !m.ult) n++;
       more *= 1 + (sk.perMinion * Math.min(sk.maxMinion || 0, n)) / 100;
     }
     // 远程武器：热度越高枪械普攻越痛（heatDmg），热度技吃 rDmg
@@ -4793,6 +4794,7 @@
     const st = state.stats;
     if (inf.minion) {
       st.minionHits = (st.minionHits || 0) + 1;
+      if (CP.ult && CP.cls === 'lamp') ultHit(e, hit.total); // 烬魄（lamp-ult）：掌灯人的召唤物打出的伤害也算，和你亲手的一样受每秒上限管
     } else if (inf.aura || inf.proc) {
       // 光环脉冲与异常触发的伤害不算你的连击，也不改召唤物的集火目标
     } else {
@@ -12376,6 +12378,7 @@
     for (const p of cls ? G.clsPassives(cls) : []) has[p.id] = true;
     CP.has = has;
     CP.ult = has.ult && G.ULT[cls] ? G.ULT[cls] : null;
+    if (CP.ult && CP.ult.lamp && G.world && G.world.lampSpiritPrep) G.world.lampSpiritPrep(); // 万灯归魂：持灯英灵的骨架先建好
     if (!has.ash) ASH.n = ASH.t = 0;
     if (!has.mark) huntClear();
     if (!has.lean) HM.lean = 0;
@@ -12563,9 +12566,9 @@
     ultSt.v = G.ultVal();
     ultSt.ready = ultSt.on && ultSt.v >= G.ULT.max;
     ultSt.lock = UG.lock;
-    ultSt.act = !!P.ult || !!P.overload;
-    ultSt.over = P.overload ? P.overload.t / P.overload.dur : 0; // 超载还剩几成（技能栏的圆钮拿它画倒计时）
-    ultSt.overT = P.overload ? P.overload.t : 0;
+    ultSt.act = !!P.ult || !!P.overload || LU.on;
+    ultSt.over = P.overload ? P.overload.t / P.overload.dur : LU.on ? Math.max(0, 1 - LU.t / LU.dur) : 0; // 超载 / 灯圈还剩几成（技能栏的圆钮拿它画倒计时）
+    ultSt.overT = P.overload ? P.overload.t : LU.on ? Math.max(0, LU.dur - LU.t) : 0;
     ultSt.ashOn = !!CP.has.ash;
     ultSt.ash = ASH.n;
     return ultSt;
@@ -12630,6 +12633,7 @@
   function ultTotal() {
     const bid = G.weaponBasic();
     if (!bid) return 0;
+    if (CP.ult.lamp) return lampTotal();
     if (CP.ult.over) return overloadTotal(bid);
     return G.skillDps(G.skillCtx(bid)) * CP.ult.sec * (CP.ult.hops ? huntCritK(relicAtkCtx(1, 1, 0, 0)) : 1);
   }
@@ -12654,7 +12658,7 @@
     return best;
   }
   function canUlt() {
-    if (!CP.ult || P.dead || P.exec || P.ult || P.overload || P.roll.t > 0) return false;
+    if (!CP.ult || P.dead || P.exec || P.ult || P.overload || LU.on || P.roll.t > 0) return false;
     if (G.ultVal() < G.ULT.max) return false;
     return !P.cast || (P.cast.fired && P.cast.t >= P.cast.cancelT);
   }
@@ -12811,6 +12815,12 @@
     comboReset();
     inp.tap[0] = inp.tap[1] = inp.tap[2] = inp.tap[3] = inp.tap[4] = 0;
     inp.tapDodge = inp.tapExec = inp.tapUlt = 0;
+    if (U.lamp) {
+      lampStart(U);
+      G.sfx('ultcast');
+      if (G.cutin) G.cutin.start(CP.cls, P.ult); // 演出：只管画面，模拟到下一帧起冻住
+      return true;
+    }
     if (U.over) {
       overloadStart(U);
       G.sfx('ultcast');
@@ -12875,6 +12885,7 @@
     const u = P.ult, U = CP.ult, W = G.world;
     if (!U) return endUlt(true);
     if (u.kind === 'hunt') return updateHunt(u, U, dt);
+    if (u.kind === 'lamp') return updateLampCast(u, U, dt);
     u.t += dt;
     const T = U.t;
     // 冲斩：起手蹲身（0 → 0.12），冲过去（0.12 → dash），撞墙截断
@@ -13045,9 +13056,281 @@
   }
   G.overloadOn = () => !!P.overload;
 
+  // ---------- 角色技：万灯归魂（掌灯人，lamp-ult）----------
+  // 两层：P.ult（kind 'lamp'）只管你的起手（t.cast 秒，不能动；有终式时等英灵冲完、接处决）；
+  // LU 是整段 dur 秒的灯圈（不存档）：灯的位置、英灵和它们的冲锋、剩余时间。期间不攒烬魄（和枪械超载一样每帧压着冷静期）。
+  // 英灵是 state.minions 里的召唤物（m.ult = 第几次施放），召唤物的伤害规矩全照旧；冲锋由这里推（m.ext 在时 minions.js 不管它的走位和出手）。
+  // 到点：英灵消散；万灯强化（ult2）时变成余灯英灵（伤害 × dim），留到下一次放角色技。模拟里没有随机数（目标、灯位全按位置排）
+  const LU = (G.lampUlt = { on: false, t: 0, dur: 0, x: 0, z: 0, a0: 0, lamps: [], charges: [], casts: 0, poised: null, lit: 0 });
+  // 英灵的上下文：万魂降临那条英灵的路（召唤物伤害 / 生命 / 速度、继承），按 spirit 的倍率改；dim：余灯英灵
+  function lampSpiritCtx(dim) {
+    const U = G.ULT.lamp, S = U.spirit, H = G.SKILLS.soulhost;
+    const base = G.skillCtx('soulhost');
+    const ctx = Object.assign({}, base);
+    ctx.id = 'lampult';
+    ctx.more = base.more * S.dmg * (dim ? U.dim : 1);
+    const mi = base.minion;
+    ctx.minion = Object.assign({}, mi, {
+      kind: 'lampspirit', cap: U.n,
+      life: Math.max(1, Math.round(mi.life * S.life)),
+      dr: Math.min(75, mi.dr - (H.dr || 0) + S.dr),
+      interval: (mi.interval * S.rate) / H.rate,
+      move: (mi.move * S.move) / H.move,
+      reach: S.reach, cleave: S.cleave, arc: (S.arc * Math.PI) / 180, hold: 2,
+    });
+    if (dim) Object.assign(ctx.minion, { reach: U.dimHit.reach, cleave: U.dimHit.cleave, arc: (U.dimHit.arc * Math.PI) / 180 });
+    return ctx;
+  }
+  // 召唤物的来源（minions.js 的 sourceOn 问）：这一次的英灵在灯圈期间；余灯英灵要有万灯强化
+  G.lampSpiritOn = (m) => CP.cls === 'lamp' && !!CP.ult && CP.ult.lamp && (LU.on && m.ult === LU.casts ? true : !!m.dim && !!CP.has.ult2);
+  // 冲锋的目标：range 米内（量到边缘）、看得见的敌人；破绽中的排最前（终式），再是精英 / 首领、扎堆的、近的
+  function lampTargets(U) {
+    const out = [];
+    for (const e of state.enemies) {
+      if (e.dead || e.executed || !e.ent) continue;
+      const d = dist(e.x, e.z, P.x, P.z);
+      if (d - (e.r || 0) > U.range) continue;
+      if (!losClear(P.x, P.z, e.x, e.z)) continue;
+      let n = 0;
+      for (const o of state.enemies) if (o !== e && !o.dead && dist(o.x, o.z, e.x, e.z) < 2.5) n++;
+      out.push({ e, s: (e.brokenT > 0 ? -1e4 : 0) + (e.isBoss || e.elite ? -100 : 0) - n * 3 + d });
+    }
+    out.sort((a, b) => a.s - b.s);
+    return out.map((it) => it.e);
+  }
+  function lampStart(U) {
+    const W = G.world;
+    // 上一批（余灯英灵）先散掉
+    for (let i = state.minions.length - 1; i >= 0; i--) {
+      const m = state.minions[i];
+      if (m && !m.dead && m.ult) G.dismissMinion(m);
+    }
+    LU.casts++;
+    LU.on = true;
+    LU.t = 0;
+    LU.dur = U.dur;
+    LU.x = P.x;
+    LU.z = P.z;
+    LU.a0 = P.face;
+    LU.lit = 0;
+    LU.poised = new Set();
+    // 灯：一圈 lamps 盏，碰到墙往里收
+    LU.lamps = [];
+    for (let k = 0; k < U.lamps; k++) {
+      const a = LU.a0 + (k / U.lamps) * TAU;
+      const r = Math.max(1.2, rayLen(P.x, P.z, a, U.r, 0.3));
+      LU.lamps.push({ a, r, x: P.x + Math.sin(a) * r, z: P.z + Math.cos(a) * r, used: false });
+    }
+    // 现有的召唤物回满血、狂热（英灵还没来，不算）
+    let healed = 0;
+    for (const m of state.minions) {
+      if (m.dead) continue;
+      m.hp = m.maxHp;
+      healed++;
+      fxOpt('soulHeal', m.ent, m.x, m.z, m.height || 2);
+    }
+    if (G.minionFrenzy) G.minionFrenzy(U.frenzy.dur, U.frenzy.k);
+    if (healed) W.text(P.x, P.z, G.T('治疗 · 狂热'), '#4fe3c8', 16);
+    // 每位英灵的目标和出身的灯
+    const list = lampTargets(U);
+    const fin = list.length && list[0].brokenT > 0 ? list[0] : null;
+    if (fin) fin.execLock = true; // 演出和冲锋途中破绽不会到点结束
+    const ctx = lampSpiritCtx(false);
+    LU.charges = [];
+    for (let i = 0; i < U.n; i++) {
+      const e = fin || (list.length ? list[i % list.length] : null);
+      let li = -1;
+      if (e) {
+        // 离「你 → 目标」方向最近、还没用过的那盏灯
+        const ae = Math.atan2(e.x - P.x, e.z - P.z);
+        let bd = Infinity;
+        for (let k = 0; k < LU.lamps.length; k++) {
+          const L = LU.lamps[k];
+          if (L.used) continue;
+          let d = Math.abs(((L.a - ae) % TAU + TAU + Math.PI) % TAU - Math.PI);
+          if (fin && !losClear(L.x, L.z, fin.x, fin.z)) d += 10; // 终式：冲锋不能穿墙
+          if (d < bd) {
+            bd = d;
+            li = k;
+          }
+        }
+      } else li = (i * Math.round(U.lamps / U.n)) % U.lamps;
+      const L = LU.lamps[li];
+      L.used = true;
+      // 没有目标的英灵落在你身边（不跑到 8 米外的灯下干站着）
+      const rr = e ? L.r : Math.min(2.2, L.r);
+      LU.charges.push({ i, e, li, x: P.x + Math.sin(L.a) * rr, z: P.z + Math.cos(L.a) * rr, at: U.t.spawn + i * U.t.gap, m: null, st: 0, x0: 0, z0: 0, dx: 0, dz: 0, len: 0, d: 0, ang: 0, hit: null, ctx });
+    }
+    P.ult = { kind: 'lamp', t: 0, ang: P.face, x0: P.x, z0: P.z, fin, gate0: fin ? fin.gate : 0, endT: U.t.cast };
+    P.moving = false;
+    P.iframe = Math.max(P.iframe, 0.4); // 特写一放开不会马上挨打
+    W.play(P.ent, 'ult_lamp', { dur: U.t.cast + 0.15, contact: 0.25 });
+    fxOpt('lampUltStart', LU);
+    W.shake(0.25);
+    state.stats.lampUlts = (state.stats.lampUlts || 0) + 1;
+  }
+  // 冲锋打到一个敌人：mult 倍英灵一击；削掉架势上限的 poise（每个敌人每次施放一次）
+  function lampHit(c, e, U) {
+    const m = c.m;
+    if (!e || e.dead) return;
+    G.hitEnemy(e, m.ctx, U.charge.mult, { ang: c.ang, w: 1, kb: 1.2, poise: 0, quiet: true, minion: m });
+    if (!e.dead && e.poiseMax > 0 && !(e.brokenT > 0) && !(e.gateT > 0) && !LU.poised.has(e)) {
+      LU.poised.add(e);
+      e.poise -= e.poiseMax * U.poise;
+      e.poiseT = G.POISE.delay;
+      if (e.poise <= 0 && G.breakEnemy(e, c.ang) && P.relic.duanyue) G.relicSpread(e);
+    } else if (e.gateT > 0) LU.poised.add(e);
+  }
+  function lampChargeTick(c, U, dt) {
+    const W = G.world;
+    if (c.st === 0) {
+      if (LU.t < c.at) return;
+      c.st = 1;
+      c.m = G.summonLampSpirit ? G.summonLampSpirit(c.x, c.z, c.ctx, LU.casts, U.t.rise) : null;
+      if (!c.m) {
+        c.st = 3;
+        return;
+      }
+      c.m.ext = c; // 冲完之前走位、出手由这里管
+      fxOpt('lampSpiritRise', c.m.x, c.m.z, LU.lamps[c.li]);
+      return;
+    }
+    const m = c.m;
+    if (m.dead) {
+      c.st = 3;
+      return;
+    }
+    if (c.st === 1) {
+      if (m.rising > 0) return;
+      const e = c.e;
+      // 冲向目标、穿过去 past 米；目标没了 / 隔着墙就不冲，直接作战
+      if (!e || e.dead || e.executed || !losClear(m.x, m.z, e.x, e.z)) {
+        m.ext = null;
+        c.st = 3;
+        return;
+      }
+      const ang = Math.atan2(e.x - m.x, e.z - m.z);
+      const want = Math.min(U.charge.len, dist(e.x, e.z, m.x, m.z) + U.charge.past);
+      c.len = Math.max(0.5, rayLen(m.x, m.z, ang, want, m.r * 0.8));
+      c.ang = ang;
+      c.x0 = m.x;
+      c.z0 = m.z;
+      c.dx = Math.sin(ang);
+      c.dz = Math.cos(ang);
+      c.d = 0;
+      c.hit = new Set();
+      c.st = 2;
+      m.ang = ang;
+      W.play(m.ent, 'attack', { dur: c.len / U.charge.speed + 0.2, contact: 0.9 });
+      fxOpt('lampCharge', c.x0, c.z0, ang, c.len);
+      G.sfx('ultdash');
+      return;
+    }
+    if (c.st === 2) {
+      c.d = Math.min(c.len, c.d + U.charge.speed * dt);
+      m.x = c.x0 + c.dx * c.d;
+      m.z = c.z0 + c.dz * c.d;
+      m.ang = c.ang;
+      m.moving = true;
+      // 冲过的这一段（半宽 width / 2，量到敌人边缘）：没挨过的都挨一下（逐个判断，不建数组：每帧都跑）
+      const half = U.charge.width / 2, en = state.enemies;
+      for (let k = en.length - 1; k >= 0; k--) {
+        const e = en[k];
+        if (!e || e.dead || e.executed || c.hit.has(e)) continue;
+        const dx = e.x - c.x0, dz = e.z - c.z0, along = dx * c.dx + dz * c.dz;
+        if (along < -e.r || along > c.d + e.r || Math.abs(dx * c.dz - dz * c.dx) > half + e.r) continue;
+        c.hit.add(e);
+        lampHit(c, e, U);
+      }
+      if (c.d >= c.len - 1e-6) {
+        c.st = 3;
+        c.endT = LU.t;
+        m.ext = null;
+        m.moving = false;
+        m.target = c.e && !c.e.dead ? c.e : null;
+        m.atkT = 0.15;
+        m.seekT = 0.1;
+        // 落点一震：br 米内的敌人都挨 burst 倍英灵一击（扎堆时冲锋的主要伤害）
+        let nb = 0;
+        if (U.charge.burst > 0) {
+          for (let k = state.enemies.length - 1; k >= 0; k--) {
+            const e = state.enemies[k];
+            if (!e || e.dead || e.executed || dist(e.x, e.z, m.x, m.z) - e.r > U.charge.br) continue;
+            G.hitEnemy(e, m.ctx, U.charge.burst, { ang: Math.atan2(e.x - m.x, e.z - m.z), w: 1, kb: 0.8, poise: 0, quiet: true, minion: m });
+            nb++;
+          }
+        }
+        fxOpt('lampChargeLand', m.x, m.z, c.ang, c.hit.size + nb);
+        if (c.hit.size || nb) {
+          G.hitStop(30);
+          W.shake(0.12);
+          G.sfx('impact', { type: 'phys', w: 1, crit: false });
+        }
+      }
+    }
+  }
+  // 灯圈：每帧（模拟时间）。英灵冲锋、灯慢慢点亮、到点收
+  function lampTick(dt) {
+    const U = G.ULT.lamp;
+    if (!CP.ult || !CP.ult.lamp) return lampEnd('off');
+    UG.lock = G.ULT.lock; // 期间不攒烬魄
+    LU.t += dt;
+    LU.lit = Math.min(1, LU.t / 0.4);
+    let busy = false;
+    for (const c of LU.charges) {
+      if (c.st < 3) lampChargeTick(c, U, dt);
+      if (c.st < 3) busy = true;
+    }
+    LU.busy = busy;
+    if (LU.t >= LU.dur) lampEnd('time');
+  }
+  // how：'time' 到点 / 'off' 换区、倒下重生、职业或等级变了
+  function lampEnd(how) {
+    if (!LU.on) return;
+    LU.on = false;
+    LU.busy = false;
+    UG.lock = G.ULT.lock;
+    const keep = how === 'time' || how === 'off' ? !!(CP.has.ult2 && CP.cls === 'lamp') : false;
+    const dimCtx = keep ? lampSpiritCtx(true) : null;
+    for (let i = state.minions.length - 1; i >= 0; i--) {
+      const m = state.minions[i];
+      if (!m || m.dead || m.ult !== LU.casts) continue;
+      m.ext = null;
+      if (keep) {
+        // 余灯英灵：伤害 × dim，数值定在这一刻；生命比例不变
+        const f = m.hp / m.maxHp;
+        m.ctx = dimCtx;
+        m.maxHp = dimCtx.minion.life;
+        m.hp = Math.max(1, f * m.maxHp);
+        m.dim = true;
+        fxOpt('lampSpiritDim', m.ent, true);
+      } else if (G.expireLampSpirit) G.expireLampSpirit(m, how === 'off');
+    }
+    for (const c of LU.charges) c.m = c.e = null;
+    LU.charges = [];
+    LU.poised = null;
+    fxOpt('lampUltEnd', LU, how);
+  }
+  function updateLampCast(u, U, dt) {
+    u.t += dt;
+    P.moving = false;
+    // 有终式：等英灵冲完再收手（冲锋最长约 1 秒）
+    const wait = u.fin && LU.on && LU.busy && u.t < 2;
+    if (u.t >= u.endT && !wait) endUlt(false);
+  }
+  G.lampUltOn = () => LU.on;
+  // 说明卡上的「约 n 伤害」：n 位英灵对一个敌人，各冲一次再打满灯圈（狂热按满算）
+  function lampTotal() {
+    const U = G.ULT.lamp, ctx = lampSpiritCtx(false);
+    const per = U.charge.mult + (U.charge.burst || 0) + ((U.dur - U.t.spawn - U.t.rise - 0.4) * (1 + U.frenzy.k)) / ctx.minion.interval;
+    return U.n * per * G.avgHit(ctx);
+  }
+
+
   function cpReset() {
     if (P.ult) endUlt(true);
     overloadEnd('off');
+    lampEnd('off');
     huntClear();
     HM.lean = 0;
     dmarkOff();
@@ -13255,6 +13538,7 @@
     if (CP.cls) {
       ashTick(dt);
       if (CP.ult) ultTick(dt);
+      if (LU.on) lampTick(dt); // 万灯归魂的灯圈和英灵冲锋
       if (HM.list.length || HM.lean > 0 || HM.leanHit) huntTick(dt);
     }
     if (DM.e) dmTick(dt);
@@ -14343,10 +14627,13 @@
     return zone.level + (rm && rm.lv !== undefined ? rm.lv : Math.floor((rm ? rm.order : 0) / 2));
   }
   function clearEnc() {
+    for (const e of state.enc) if (e.npc && G.world.smithRemove) G.world.smithRemove(e.npc); // 路上的铁匠（forge-wander）：外观不在异兆道具表里，自己收
     state.enc.length = 0;
     state.trader = null;
     if (state.smith) state.smith = null; // 没用掉的免费改造换区作废（forge-core）
   }
+  // 这一种在层级 wi（0 / 1）的权重。铁匠（forge-wander）没说过话（save.smith）、在余烛殿时按 0 算：不进池子，掷的随机数和加他之前一模一样
+  G.encW = (id, wi) => (id === 'smith' && (G.save.smith !== 1 || state.pin) ? 0 : G.ENCOUNTERS[id].w[wi]);
   // 掷这次进区的异兆。force（调试 / 测试）：按给的种类依次放，不掷个数、不看层级的池
   G.rollEncounters = function (zone, tier, force) {
     clearEnc();
@@ -14355,10 +14642,10 @@
     const E = G.ENC, t0 = !((tier | 0) >= 1), wi = t0 ? 0 : 1;
     let n = force ? force.length : t0 ? (Math.random() < E.t0Chance ? 1 : 0) : 1 + (Math.random() < E.second ? 1 : 0);
     if (!n) return state.enc;
-    const pool = force ? force.slice() : G.ENC_IDS.filter((id) => G.ENCOUNTERS[id].w[wi] > 0);
+    const pool = force ? force.slice() : G.ENC_IDS.filter((id) => G.encW(id, wi) > 0);
     const taken = [];
     while (n > 0 && pool.length) {
-      const id = force ? pool[0] : G.weighted(pool, (k) => G.ENCOUNTERS[k].w[wi]);
+      const id = force ? pool[0] : G.weighted(pool, (k) => G.encW(k, wi));
       pool.splice(pool.indexOf(id), 1);
       const D = G.ENCOUNTERS[id];
       const site = W.encSite(D.site, taken, id === 'guard' ? (s) => s.nodeD >= 14 : null); // 雷枢 14 m 内不放守隙
@@ -14387,6 +14674,12 @@
       if (G.world.mobNeed) G.world.mobNeed(['trader']);
     }
     if (kind === 'wanderer') enc.title = G.pick(G.WANDERER_TITLES);
+    if (kind === 'smith') {
+      // 路上的铁匠（forge-wander）：面朝区域入口，这一次进区免费改 free 次（enc 不存档：换区、读档都没了）。外观在 mob-smith 包里，掷出来就开始要
+      site.face = Math.atan2(zone.start.x - site.x, zone.start.z - site.z);
+      enc.free = G.ENCOUNTERS.smith.p.free;
+      if (G.world.mobNeed) G.world.mobNeed(['smith']);
+    }
     return enc;
   }
   const roomClear = (enc) => !enc.roomMobs || enc.roomMobs.every((e) => e.dead);
@@ -14813,6 +15106,34 @@
         return true;
       },
     },
+    // 路上的铁匠（forge-wander）：醒来时站出来（W.smithMake，同第一次见面的外观）。F 说话：打招呼、说一句，说完打开铁匠页
+    // （带上这次异兆：G.smith.visit 记下免费次数）；同一次进区再按 F 直接打开。不取 Math.random
+    smith: {
+      wake(enc) {
+        enc.st = 'idle';
+        const s = enc.site;
+        enc.npc = G.world.smithMake ? G.world.smithMake({ x: s.x, z: s.z, face: s.face || 0, name: G.T('铁匠') }) : null;
+        enc.prop = enc.npc; // 互动提示挂的高度和名牌（headY / tagAt）
+      },
+      tick(enc, dt) {
+        if (enc.st !== 'talk') return;
+        enc.t += dt;
+        if (P.dead) return void (enc.st = 'idle');
+        const M = G.SMITH_MEET; // 同第一次见面：手势做完、那句话放完（最多等 M.wait 秒；面板盖着时旁白卡会停住，所以先放完再开）
+        if (enc.t < M.greet || (enc.narr && enc.t < M.wait && G.ui.narrBusy && G.ui.narrBusy('m.smithw'))) return;
+        enc.st = 'done';
+        G.ui.open('smith', enc);
+      },
+      use(enc) {
+        if (enc.st === 'talk') return false;
+        if (enc.st === 'done') return G.ui.open('smith', enc), true;
+        enc.st = 'talk';
+        enc.t = 0;
+        enc.narr = !!(G.ui && G.ui.smithWander && G.ui.smithWander());
+        if (enc.npc && G.world.smithGreet) G.world.smithGreet(enc.npc);
+        return true;
+      },
+    },
     echo: {
       wake() {},
       tick(enc, dt, d, pr) {
@@ -15022,7 +15343,7 @@
         enc.live = true;
         ENC_RUN[enc.kind].wake(enc);
         // 能互动的几种：醒来时提示一句怎么用（同一种只在这次进区提示一次）
-        const HINT = { shrine: G.T('走近即可获得一种增益'), trader: G.T('走近按 F 交易'), box: G.T('走近崩开锁链（会惊醒匣卫）') };
+        const HINT = { shrine: G.T('走近即可获得一种增益'), trader: G.T('走近按 F 交易'), box: G.T('走近崩开锁链（会惊醒匣卫）'), smith: G.T('走近按 F 说话，免费改一次装备') };
         if (HINT[enc.kind]) encNote({ kind: enc.kind, txt: HINT[enc.kind], st: 'hint', once: true }); // 同一种这次游戏只提示一次
       }
       if (enc.pend.length) tickPend(enc, dt);
@@ -15043,6 +15364,7 @@
     if (!enc.live) return false;
     if (enc.kind === 'box') return enc.st === 'idle';
     if (enc.kind === 'trader') return true;
+    if (enc.kind === 'smith') return enc.st !== 'talk' && !!enc.npc;
     if (enc.kind === 'ember') return enc.st === 'open';
     return false;
   }

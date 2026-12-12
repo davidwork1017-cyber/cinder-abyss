@@ -2931,9 +2931,10 @@
     },
     soulArea: 1, // 第几片地图（0 起）：每区中间那一片
     // 铁匠（forge-live）：打完吞炉的巨像后第一次见面说的两句（旁白卡，说话的人写「铁匠」）
-    smith: { meet: ['这大家伙吞的，是我师父的炉火。', '火我拿回来了。往后装备拿来，我替你改。'] },
+    // wander：认识以后在路上碰到（异兆 smith），F 说话时说的一句
+    smith: { meet: ['这大家伙吞的，是我师父的炉火。', '火我拿回来了。往后装备拿来，我替你改。'], wander: '又碰上了。这回不收你火星。' },
   };
-  // 看过的条目的键（save.seen 只认这些）：a.<区>.<片> 区域卡、b.<首领> 开场白、tg.<区> / ta.<区> 拾烬客、s.<区> 游魂、m.smith 第一次见铁匠
+  // 看过的条目的键（save.seen 只认这些）：a.<区>.<片> 区域卡、b.<首领> 开场白、tg.<区> / ta.<区> 拾烬客、s.<区> 游魂、m.smith 第一次见铁匠、m.smithw 路上碰到铁匠
   G.STORY_KEYS = (() => {
     const out = [];
     for (const z of G.ZONES) {
@@ -2943,7 +2944,7 @@
     for (const k in G.STORY.boss) out.push('b.' + k);
     for (const z of G.ZONES) out.push('tg.' + z.id, 'ta.' + z.id);
     for (const z of G.ZONES) out.push('s.' + z.id);
-    out.push('m.smith');
+    out.push('m.smith', 'm.smithw'); // m.smithw：路上第一次碰到铁匠说的那句（forge-wander）
     return out;
   })();
 
@@ -3261,6 +3262,12 @@
       rew: { elite: 2, rar: 1.5, spark: 7 },
       desc: '清空房间后触碰中心的烬核：25 秒内打碎四块烬晶。',
     },
+    // 铁匠（forge-wander）：跟他说过话（save.smith）以后才会掷到（之前权重按 0 算，掷异兆的随机数和以前一样，见 game.js G.encW）；余烛殿里没有异兆。
+    // F 说话：打招呼、说一句（G.STORY.smith.wander），然后打开铁匠页，这一次进区免费改 free 次（不存档，换区作废）；刻式照常收火星。放在最后：前 8 种的掷法不变
+    smith: {
+      name: '铁匠', site: 'nook', w: [12, 9], p: { touch: 3.5, free: 1 },
+      desc: '路上碰到铁匠：免费改一次装备。',
+    },
   };
   G.ENC_IDS = Object.keys(G.ENCOUNTERS);
   // 游荡者：本区最结实的那种怪（按 types 的顺序在区域怪物表里找），体型 × size，生命 = 精英 × hp，伤害 × dmg（同精英），架势 = 精英 × poise，
@@ -3396,6 +3403,11 @@
       { id: 'ult', lv: 9, name: '枪械超载', ult: true, line: '', alt: '' },
       { id: 'ult2', lv: 50, name: '超载强化', line: '超载中放出武器技后，热度立刻回到一半', alt: '接着再放的是平常的武器技。' },
     ],
+    // lamp-ult：掌灯人「万灯归魂」，数值在 G.ULT.lamp；句子里的数字由下面按表填，别手写
+    lamp: [
+      { id: 'ult', lv: 9, name: '万灯归魂', ult: true, line: '', alt: '' },
+      { id: 'ult2', lv: 50, name: '万灯强化', line: '', alt: '' },
+    ],
   };
   // 夜猎（hunter-kit）：
   //   mark 猎印：fresh 秒没被你打过算先手，dur 印留多久，crit 打带印的暴击率 +%，jump 死后跳多远，cap 同时几个（群猎 capPack）；strongR 千影强化打印的半径
@@ -3465,6 +3477,30 @@
       },
     },
   };
+  // 万灯归魂（掌灯人，lamp-ult）：在身边半径 r 米点起 lamps 盏灯（低画质画一半），召出 n 位持灯英灵，各从一盏灯下冲向一个目标（charge），
+  //   冲过的直线上的敌人都挨一下（mult 倍英灵一击，削掉架势上限的 poise，每个敌人一次），之后照召唤物的规矩作战，dur 秒后消散。
+  //   落地再震一圈：半径 br 米内的敌人挨 burst 倍英灵一击（每个敌人一次）。
+  //   现有的召唤物（不算英灵）回满血，狂热 frenzy.dur 秒（攻击、移动速度 +k）。
+  //   英灵的数值走万魂降临那条英灵的路（G.skillCtx('soulhost')：等级 = 武器物品等级 × 0.75，吃召唤物伤害 / 生命 / 速度、继承、狂热；
+  //   角色技没有宝石，不吃辅助），再按 spirit 的倍率改：dmg 伤害、life 生命、rate 出手间隔（秒）、dr 减伤、reach、cleave / arc 横斩、move 移速。不占任何召唤上限。
+  //   终式：range 米内有破绽中的敌人（看得见）时，n 位英灵都冲它；冲完你直接处决它，返还 refund。
+  //   t：cast 你的起手（期间不能动）；spawn 第一位英灵现身的时刻，gap 之后每位的间隔；rise 现身用时；之后冲锋 len 米以内、每秒 speed 米
+  //   万灯强化（ult2）：dur 秒后英灵不消散，变成余灯英灵（伤害 × dim、不再狂热），直到下一次放角色技（换一批新的，所以最多 n 位）；倒下不补
+  G.ULT.lamp = {
+    id: 'wandeng', name: '万灯归魂', color: '#4fe3c8', lamp: true, dur: 6, r: 8, lamps: 12, n: 4, range: 10, pose: 'ult_pose_lamp',
+    poise: 0.6, refund: 30, dim: 0.12, dimHit: { reach: 1.1, cleave: 3, arc: 170 }, // 余灯英灵：伤害 × dim、出手回到普通的一挥
+    t: { cast: 0.55, spawn: 0.12, gap: 0.07, rise: 0.25 },
+    charge: { len: 10, speed: 26, width: 1.6, mult: 3, past: 1.2, burst: 7, br: 3.2 },
+    frenzy: { dur: 6, k: 0.35 },
+    spirit: { dmg: 1.9, life: 1.75, rate: 0.55, dr: 30, reach: 2.0, cleave: 8, arc: 360, move: 9 },
+  };
+  {
+    const U = G.ULT.lamp, L = G.CLASS_PASSIVES.lamp;
+    L[0].line = G.TF('烬魄满时按 V：点起一圈灯，召出 {n} 位持灯英灵冲杀 {dur} 秒；现有召唤物回满血、狂热 {dur} 秒', { n: U.n, dur: U.dur });
+    L[0].alt = G.TF('英灵按召唤物算伤害和生命，不占召唤上限。每位先冲一次，冲过的敌人都挨一下，落地再震一圈（{br} 米），削掉架势上限的 {p}%，再自己作战。{r} 米内有破绽中的敌人时，英灵一起冲它（终式）：伤害 ×1.25，冲完你直接处决它，返还 {rf} 点烬魄。狂热时召唤物攻击、移动速度 +{fk}%。', { p: Math.round(U.poise * 100), br: U.charge.br, r: U.range, rf: U.refund, fk: Math.round(U.frenzy.k * 100) });
+    L[1].line = G.T('万灯归魂召出的英灵留下来，直到下一次放角色技');
+    L[1].alt = G.TF('{dur} 秒后变成余灯英灵：伤害降到 {d}%，不再狂热，倒下不补。再放万灯归魂时换成新的一批。', { dur: U.dur, d: Math.round(U.dim * 100) });
+  }
   // 枪械超载的说明：数字都从 G.ULT.forge 取
   {
     const U = G.ULT.forge, g = U.gun, r = U.r, p = G.CLASS_PASSIVES.forge[0];
