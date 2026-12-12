@@ -32886,7 +32886,9 @@
     }
     ovRim(ent);
     const thin = G.cutin && G.cutin.on() ? 0.4 : 1; // 特写离得近：电弧按游戏镜头的粗细画会像一截截玻璃管
-    const lo = qualId === 'low', kl = lo ? 0.85 : 1, x = P.x, z = P.z, f = O.t / O.dur, age = wtime - OV.born, pop = Math.min(1, age / 0.2);
+    // 最后 1 秒（到点结束那条路；放出武器技是当场结束）：整套特效闪着暗下去，提示快完了（G.fxEndPulse，按模拟时间）
+    const pk = G.fxEndPulse ? G.fxEndPulse(O.t, 1) : 1;
+    const lo = qualId === 'low', kl = (lo ? 0.85 : 1) * pk, x = P.x, z = P.z, f = O.t / O.dur, age = wtime - OV.born, pop = Math.min(1, age / 0.2);
     if (OV.burst && !(G.cutin && G.cutin.on())) {
       OV.burst = false;
       vsBrush(VSH.bar, 4, 2, 0xb8e4ff, 0x3a8cf0, 0.5, 0.35, 0.6);
@@ -32916,7 +32918,7 @@
       if (lo && PF.vShape) {
         // 低画质：枪管的光和背后的火舌都画进形状批（电弧已经在用的那一次 draw），不另开发光片那几批
         ovBar(_rs.x - _rf.x * hr * L * 0.6, _rs.y - up * L * 0.6, _rs.z - _rf.z * hr * L * 0.6, _rs.x + _rf.x * hr * 0.12, _rs.y + up * 0.12, _rs.z + _rf.z * hr * 0.12, 0.13 * pu);
-        vsNow(VSH.bar, 0.4, 0.8, 1.15, 0.9, 0, 0);
+        vsNow(VSH.bar, 0.4 * pk, 0.8 * pk, 1.15 * pk, 0.9, 0, 0);
       } else {
         mSeg(_rs.x - _rf.x * hr * L, _rs.y - up * L, _rs.z - _rf.z * hr * L, _rs.x, _rs.y, _rs.z, 0.2);
         pfPut('beam', 0.3 * pu * kl, 0.75 * pu * kl, 1.35 * pu * kl);
@@ -32925,7 +32927,7 @@
       }
       if (PF.vShape && hash2(Math.floor(wtime * 12), sock.length) > 0.35) {
         const h = hash2(Math.floor(wtime * 12), 7 + sock.length) - 0.5;
-        ovArc(_rs.x - _rf.x * hr * L * 1.2, _rs.y - up * L * 1.2 + 0.1, _rs.z - _rf.z * hr * L * 1.2, _rs.x + _rf.z * h * 0.4, _rs.y + 0.08 + h * 0.2, _rs.z - _rf.x * h * 0.4, 3, 0.12, 0.04 * thin, 5 + sock.length);
+        ovArc(_rs.x - _rf.x * hr * L * 1.2, _rs.y - up * L * 1.2 + 0.1, _rs.z - _rf.z * hr * L * 1.2, _rs.x + _rf.z * h * 0.4, _rs.y + 0.08 + h * 0.2, _rs.z - _rf.x * h * 0.4, 3, 0.12, 0.04 * thin, 5 + sock.length, pk);
       }
     };
     barrel('weapon');
@@ -32959,9 +32961,9 @@
       const fl = 0.8 + 0.25 * Math.sin(wtime * 29 + sd * 2);
       if (lo && PF.vShape) {
         ovBar(bx, y, bz, bx - fx * 0.5 * fl, y + 0.6 * fl, bz - fz * 0.5 * fl, 0.24);
-        vsNow(VSH.tongue, 0.06, 0.2, 0.95, 0.35, 0, 0); // 绿压低：不然像素调色板会配成青绿
+        vsNow(VSH.tongue, 0.06 * pk, 0.2 * pk, 0.95 * pk, 0.35, 0, 0); // 绿压低：不然像素调色板会配成青绿
         ovBar(bx, y, bz, bx - fx * 0.26 * fl, y + 0.32 * fl, bz - fz * 0.26 * fl, 0.17);
-        vsNow(VSH.tongue, 0.5, 0.86, 1.15, 0.95, 0, 0);
+        vsNow(VSH.tongue, 0.5 * pk, 0.86 * pk, 1.15 * pk, 0.95, 0, 0);
         continue;
       }
       mStretch(bx - fx * 0.2, y + 0.2, bz - fz * 0.2, fx * 0.7, -0.75, fz * 0.7, 0.34, 0.85 * fl);
@@ -32969,7 +32971,7 @@
       mStretch(bx - fx * 0.1, y + 0.1, bz - fz * 0.1, fx * 0.7, -0.75, fz * 0.7, 0.22, 0.5 * fl);
       pfPut('flame', 0.5 * kl, 0.85 * kl, 1.2 * kl);
     }
-    OV.acc += dt * (lo ? 8 : 18);
+    OV.acc += dt * (lo ? 8 : 18) * pk; // 快结束时闪暗：火星也跟着稀
     while (OV.acc >= 1) {
       OV.acc -= 1;
       const a = rand(0, TAU), blue = vrnd() < 0.5;
@@ -33369,8 +33371,8 @@
     if (PF.vShape) ovArc(x, y, z, x - u.dx * L, y, z - u.dz * L, qualId === 'low' ? 2 : 3, 0.16, 0.035, u.ph * 13);
   }
   // 一根跳动的电折线（每秒换 24 次形状）：从 a 到 b，n 段，横向偏 amp，粗 w。只能在 pfBegin / pfEnd 之间调
-  function ovArc(x0, y0, z0, x1, y1, z1, n, amp, w, seed) {
-    const fr = Math.floor(wtime * 24), k = qualId === 'low' ? 0.8 : 1;
+  function ovArc(x0, y0, z0, x1, y1, z1, n, amp, w, seed, kk) {
+    const fr = Math.floor(wtime * 24), k = (qualId === 'low' ? 0.8 : 1) * (kk === undefined ? 1 : kk); // kk：亮度倍数（超载快结束时闪暗）
     let px = x0, py = y0, pz = z0;
     const dx = x1 - x0, dz = z1 - z0, l = Math.hypot(dx, dz) || 1;
     for (let i = 1; i <= n; i++) {

@@ -32052,6 +32052,45 @@ async function ultSteps() {
     return '穿透 +1、火舌 ×' + r.flamer.r5;
   });
 
+  await step('枪械超载·快结束闪暗：最后 1 秒特效的亮度倍数（G.fxEndPulse，按剩余的模拟时间）暗下去 3 次、最暗 35%、一次比一次快，其余时候都是 1；到点结束的超载里只在最后 1 秒小于 1', async () => {
+    await loadRaw(12, null, 'forge');
+    const r = await ev(() => {
+      const P = G.player, out = { curve: [] };
+      for (let i = 0; i <= 30; i++) out.curve.push(+G.fxEndPulse(1.5 - i * 0.05, 1).toFixed(3));
+      // 最暗的几个点（局部最小）出现的剩余时间
+      const mins = [];
+      let prev = 2, down = false;
+      for (let i = 0; i <= 2000; i++) {
+        const left = 1 - i / 2000, v = G.fxEndPulse(left, 1);
+        if (v > prev && down) mins.push([+(left + 1 / 2000).toFixed(3), +prev.toFixed(3)]);
+        down = v < prev;
+        prev = v;
+      }
+      out.mins = mins;
+      U.arena('off');
+      U.wpn('gatling');
+      G.save.ult = 100;
+      G.press('KeyV');
+      let n = 0, early = 1, late = 1;
+      while (!P.overload && n++ < 60) G.tick(1 / 60);
+      while (P.overload && n++ < 600) {
+        const k = G.fxEndPulse(P.overload.t, 1);
+        if (P.overload.t > 1) early = Math.min(early, k);
+        else late = Math.min(late, k);
+        G.tick(1 / 60);
+      }
+      out.early = early;
+      out.late = +late.toFixed(3);
+      return out;
+    });
+    const c = r.curve;
+    assert(c.slice(0, 11).every((v) => v === 1) && c[30] === 1, '剩 1 秒以前和结束那一刻都是 1：' + JSON.stringify(c));
+    assert(r.mins.length === 3 && r.mins.every((m) => Math.abs(m[1] - 0.35) < 0.01), '暗下去 3 次、每次到 35%：' + JSON.stringify(r.mins));
+    assert(r.mins[0][0] - r.mins[1][0] > r.mins[1][0] - r.mins[2][0], '一次比一次快：' + JSON.stringify(r.mins));
+    assert(r.early === 1 && r.late < 0.4, '超载里只在最后 1 秒变暗：' + JSON.stringify(r));
+    return '最暗处在剩 ' + r.mins.map((m) => m[0]).join(' / ') + ' 秒';
+  });
+
   // ---------- 万灯归魂（掌灯人的角色技，lamp-ult）----------
   // 页面里的小工具：掌灯人 + 魂幡 + 技能栏上的烬骸仆从；LS() 读灯圈状态；spirits() 现存的持灯英灵
   const LAMPDEF = () => {

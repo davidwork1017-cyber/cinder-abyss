@@ -12978,6 +12978,15 @@
     }
   }
   G.overloadOn = () => !!P.overload;
+  // 有时限的状态快结束时的提示（用户 2026-12-12：「快要结束的时候特效闪烁暗淡来提示」）：最后 win 秒里给特效一个亮度倍数，
+  // 暗下去 n 次（每次暗到 low），一次比一次快，到 0 时回到 1；别的时候都是 1。按剩余的模拟时间算（不看墙上时钟），画面层乘到颜色上，不加 draw。
+  // 枪械超载用它；以后万灯归魂、天裂强化、憋火 / 过热这类有时限的也走这里
+  G.fxEndPulse = function (left, win, n, low) {
+    const w = win || 1;
+    if (!(left > 0) || left >= w) return 1;
+    const x = 1 - left / w, ph = (n || 3) * Math.pow(x, 1.6); // 指数 > 1：后面的几次更密
+    return 1 - (1 - (low === undefined ? 0.35 : low)) * (0.5 - 0.5 * Math.cos(ph * Math.PI * 2));
+  };
 
   // ---------- 炉匠被动（forge-passives）：憋火 / 余热 / 弹药匠 / 熔流；稳膛见 tickRanged 的 steadyOn ----------
   // 全是运行时状态（P.vent），存档不记；没有这几条被动时都不进来，模拟和 Math.random 的调用次数不变
