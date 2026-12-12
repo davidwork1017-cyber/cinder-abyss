@@ -16031,6 +16031,25 @@
       b.g(gCyl(V.r + 0.002, V.r + 0.002, 0.012, N), 0.62, tx, ty + 0.009, tz, -V.tilt, 0, q[3]);
     }
   }
+  // star-hero：引星人（设计稿 A.2）。不要围巾尾巴、护肩、掌心余烬（两张弓都是左手握）；模型的外套到胯为止，腰下四片浅灰蓝长摆由游戏加
+  // （panels：左前、右前、左后、右后，各两节，左边两片只让左腿推、右边两片只让右腿推，前后中线和两侧都开衩，长到小腿中间）；
+  // 招牌 = 左肩上方约 0.25 米一颗慢慢自转、上下浮动的小星晶（职业蓝，挂在剩下的一个布片关节 sfR3 上，改挂到 chest，跟着上身走；
+  // 转和浮按动作时钟走，不取随机数；亮度见 starGlowK）。
+  // 位置按模型的骨骼枢轴量过：外套下沿在 y ≈ 0.92（胯枢轴下 0.025），下沿外扩到 x ±0.168、z 0.128 / −0.148；下沿以下只有腿（x ±0.15、z −0.10..0.07）
+  const STAR_PANELS = [];
+  for (const [x, z, legs] of [[0.074, 0.112, 'L'], [-0.074, 0.112, 'R'], [0.074, -0.122, 'L'], [-0.074, -0.122, 'R']])
+    STAR_PANELS.push({ x, z, w: [0.066, 0.084], top: 0.005, bot: 0.24, segs: [0.5, 0.5], legs, k: [75, 55], c: [0x4e6488, 0x5a7094], ci: 0x34405a, hem: 0xb4bcc6, hemH: 0.03, tip: 0.018, folds: 3, dep: 0.02 });
+  const STAR_J = 'sfR3'; // 星晶的关节（四片长摆用掉布片池的前 8 个，剩 sfR2 / sfR3）
+  const STAR_AT = [-0.03, 0.25, -0.035]; // 星晶相对 upperarm_l 的枢轴（往里、往后一点：不挡脸，拉弓时也不碰弓梢）
+  const starAt = (pos) => {
+    const u = pos('upperarm_l');
+    return [u[0] + STAR_AT[0], u[1] + STAR_AT[1], u[2] + STAR_AT[2]];
+  };
+  function starExtra(b, pos) {
+    const c = starAt(pos);
+    // 星晶：一颗拉长的小八面体（亮芯）+ 外面一层淡的（不画光环、不铺面：游戏镜头下只有几个像素，不能像掉落物或特效）
+    b.at(STAR_J).g(gOct(0.02), 1.25, c[0], c[1], c[2], 0, 0, 0, 1, 1.7, 1).g(gOct(0.032), 0.38, c[0], c[1], c[2], 0, 0.4, 0, 1, 1.55, 1);
+  }
   // 布片（HERO_KIT 的 panels，通用：掌灯人的两片坎肩，以后引星人的四片长摆）：每片按 panelLay 分节，各节挂在 panelPool 里依次分到的关节上
   // （AI 主角身上没有零件的程序化关节：前襟 tab、马尾 hp1..3，再加挂件链 hang 没用上的围巾尾巴节），第一节挂在 root 上，后一节挂在前一节上。
   // 运行时 kitSprings 按摆锤算，再按腿的位置夹住（前片不进腿的后面、后片不进腿的前面）
@@ -16156,6 +16175,17 @@
         keep: (j) => !PL_BODY[j] && !SF_J[j],
         extra: forgeExtra,
         sock: { head: ['head', 0, 0.2, 0.02], chest: ['chest', 0, 0.06, 0.12], handL: ['hL', 0, -0.06, 0.03], vent0: ['chest', ...ventTip(VENT.pipes[0])], vent1: ['chest', ...ventTip(VENT.pipes[1])] },
+      },
+    },
+    star: {
+      model: 'aihero_star', pack: 'hero-star', elem: 0x6fb2ff,
+      spec: {
+        keep: (j) => !PL_BODY[j] && !SF_J[j],
+        pivot: { [STAR_J]: starAt },
+        jpar: { [STAR_J]: 'chest' },
+        panels: STAR_PANELS,
+        extra: starExtra,
+        sock: { head: ['head', 0, 0.2, 0.02], chest: ['chest', 0, 0.06, 0.12], handL: ['hL', 0, -0.06, 0.03], star: [STAR_J, 0, 0, 0] },
       },
     },
   };
@@ -17267,7 +17297,7 @@
       if (pnl) {
         let k = 0;
         for (const p of pnl) p.segs.forEach((_, i) => { b.j(pool[k], i ? pool[k - 1] : 'root', 0, 1.0 - 0.3 * i, p.z > 0 ? 0.19 : -0.19); k++; });
-        for (; k < pool.length; k++) b.j(pool[k], 'root', 0, 1.0, 0);
+        for (; k < pool.length; k++) b.j(pool[k], (cs.jpar && cs.jpar[pool[k]]) || 'root', 0, 1.0, 0); // jpar：剩下的关节挂到别处（引星人的星晶挂 chest）
       } else b.j('tab', 'root', 0, 1.0, 0.19);
       const sfPar = (side) => (cs && cs.hang && cs.hang.some((h) => h.j[0] === 'sf' + side + '1') ? 'root' : 'chest');
       // 围巾两条尾巴（各三节，挂在胸口）+ 马尾（三节，挂在头上）
@@ -17702,7 +17732,8 @@
     else if (nk === 1) a = 1;
     o[J.wA + 6] = o[J.wA + 7] = o[J.wA + 8] = a;
     const hc = ent.rig.heroCls;
-    setGlow(ent, hc === 'hunt' ? huntDotK() : hc === 'lamp' ? lampWickK(t) : hc === 'forge' ? forgeVentK(ent, sdt || 0) : 1 + Math.sin(t * 5) * 0.12);
+    if (hc === 'star') starPost(ent, o, t);
+    setGlow(ent, hc === 'hunt' ? huntDotK() : hc === 'lamp' ? lampWickK(t) : hc === 'forge' ? forgeVentK(ent, sdt || 0) : hc === 'star' ? starGlowK(t) : 1 + Math.sin(t * 5) * 0.12);
   }
   // 枪械超载的双持左轮：超载期间、以及超载里放出的双枪齐射打完之前，左手多一把左轮
   function dualOn(ent) {
@@ -18593,6 +18624,19 @@
     return (0.95 + 0.45 * k) * (1 + Math.sin(t * 3.1) * 0.05 + Math.sin(t * 7.7) * 0.025);
   }
 
+  // 引星人的星晶（star-hero）：绕自己的竖轴慢慢转（约 7 秒一圈），上下浮 ±1.8 厘米，都按动作时钟走（不取随机数）
+  function starPost(ent, o, t) {
+    const i = ent.rig.J[STAR_J];
+    if (i === undefined) return;
+    o[i + 1] = (t * 0.9) % (Math.PI * 2);
+    o[i + 4] = Math.sin(t * 1.7) * 0.018;
+  }
+  // 亮度：只读状态 G.state.starFire = { k: 0–1 }（被动「星火」攒的进度，职业被动那一批写它；1 = 攒满，下一次施法落小坠星，星晶最亮）。
+  // 没有就是平时的亮度；轻轻呼吸一下
+  function starGlowK(t) {
+    const S = G.state, sf = S && S.starFire, k = sf ? G.clamp(+sf.k || 0, 0, 1) : 0;
+    return (0.75 + 0.85 * k * k) * (1 + Math.sin(t * 2.2) * 0.06);
+  }
   // 炉匠的散热口（gunner-hero）：亮度跟着热度（0–100）走，热度跳变时约 0.15 秒跟上；
   // 只读状态 G.state.heatVent = { k: 0–1 }（炉匠角色技的过载写它：有就用它代替热度，用完删掉 / 置空）。不取随机数
   function heatVentK() {
