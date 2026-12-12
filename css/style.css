@@ -5409,6 +5409,7 @@ html.touch-ui { --fs-md: 14px; --fs-lg: 16px; --head-h: 36px; --hit: 44px; }
   .sheet.skc .sv-btn { min-height: 44px; padding: 0 10px; }
   .sheet.skc .sk-var { gap: 4px; }
   .sheet.skc .sk-auto-btn { min-height: 44px; }
+  .sheet.skc .sk-fgt .btn { min-height: 44px; }
   .sheet.skc .alt-fold summary { min-height: 44px; }
   .sheet.skc .pk-row { min-height: 44px; }
   .sheet.skc .pk-back { min-width: 64px; height: 44px; font-size: var(--fs-base); }
