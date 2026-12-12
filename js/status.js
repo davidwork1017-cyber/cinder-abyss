@@ -54,7 +54,8 @@
   for (const id of Object.keys(SK)) {
     if (SK[id].kind !== 'imbue') continue;
     G.statusAdd({
-      id: 'imbue-' + id, kind: 'aura', icon: 'sk-' + id, color: SK[id].color, sk: id,
+      id: 'imbue-' + id, kind: 'aura', icon: 'sk-' + id, sk: id,
+      get color() { return SK[id].color; }, // 装填的颜色跟着元素（刻式）走（imbue-merge）
       on: () => G.save.imbue === id && G.imbueOn() === id,
       desc: () => {
         const I = SK[id].imbue;

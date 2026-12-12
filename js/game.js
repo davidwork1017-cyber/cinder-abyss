@@ -248,6 +248,7 @@
     if (G.save && G.save !== s) {
       for (const k of Object.keys(G.save)) delete G.save[k];
       Object.assign(G.save, s);
+      Object.defineProperty(G.save, '_imbLeg', { value: s._imbLeg || null, writable: true, configurable: true, enumerable: false }); // 老装填字段（不可枚举，见 imbMerge）
     } else {
       G.save = s;
     }
@@ -273,7 +274,8 @@
     return G.gemPin ? v : G.gemFloor();
   };
   // 刻式（A / B）要技能到 G.VARIANT_LVL 级，也就是角色到 G.VARIANT_CHAR_LVL 级（data.js；界面一律按角色等级说）
-  G.variantOpen = (id) => G.skillLvl(id) >= G.VARIANT_LVL;
+  // G.VARIANT_LEARN 里的技能（装填：刻式就是元素）学会就能选
+  G.variantOpen = (id) => (G.VARIANT_LEARN[id] ? G.skillLvl(id) > 0 : G.skillLvl(id) >= G.VARIANT_LVL);
   // 存档里记的等级抬到下限（只升不降）。返回这次被抬高的技能 id 列表
   G.syncGemLevels = function () {
     const save = G.save;
@@ -485,6 +487,114 @@
   }
   G.convertCur = convertCur; // 测试用
 
+  // ---------- 装填合并（imbue-merge，2026-12-12）----------
+  // 铁水装填 / 雷楔装填 / 霜霰装填（molten / wedge / rime）并成一个「装填」（imbue），元素由刻式选：原式铁水 / A 雷楔 / B 霜霰。
+  // 读档时（sanitize 一开头）把老字段换成新字段：没有 skills.imbue、学过其中任何一个的存档学会装填一次；
+  //   元素 = 装着的那一种，没装就是技能栏上最后学的那一种，都不在技能栏上就是最后学的那一种（raw.skills 的键序）；
+  //   孔里的辅助跟着选中的那一种走，另外两种的辅助回到辅助宝石栏（归属在 save.supports，不丢）；
+  //   技能栏：选中那一种的格子，它不在栏上就取三种里最左的一格，其余格子空出来；装着的照样装着；换元素的免费那一次还给玩家（variantFree.imbue 不写）。
+  // 老字段原样留着、谁也不再读（只在读档时用来迁移）：skills / sockets / variants / variantFree 里的 molten、wedge、rime，和 imbFree。
+  //   它们挂在存档对象上不可枚举的 _imbLeg 里，存档时（G.saveText）原样写回原来的位置；技能栏和 save.imbue 写的是当前元素对应的老 id（老技能没学过就是学过的最后一个），
+  //   新代码读回时再换成 imbue。旧版本读到的就是合并前的技能、刻式、孔、技能栏和装着的那一种（不认识的 imbue 键它会丢掉），再回到新版本又按老字段迁移一次，结果一样
+  const IMB_LEG = ['molten', 'wedge', 'rime'];
+  const IMB_VAR = { molten: 'o', wedge: 'a', rime: 'b' };
+  const IMB_OF = { o: 'molten', a: 'wedge', b: 'rime' };
+  G.IMB_LEG = IMB_LEG; // 测试用
+  const hasOwn = (o, k) => isObj(o) && Object.prototype.hasOwnProperty.call(o, k);
+  const omitLeg = (o) => {
+    const r = {};
+    if (isObj(o)) for (const k of Object.keys(o)) if (IMB_LEG.indexOf(k) < 0) r[k] = o[k];
+    return r;
+  };
+  // 写回技能栏 / 装着的那一种时代表装填的老 id：当前元素对应的那个（老存档学过的话），不然是学过的最后一个
+  function imbLegId(variant, legSkills) {
+    const want = IMB_OF[variant || 'o'];
+    if (hasOwn(legSkills, want)) return want;
+    const ks = Object.keys(legSkills || {});
+    return ks.length ? ks[ks.length - 1] : null;
+  }
+  function imbMerge(raw) {
+    if (!isObj(raw)) return { raw, leg: null, had: [] };
+    const rs = isObj(raw.skills) ? raw.skills : {};
+    const had = Object.keys(rs).filter((k) => IMB_LEG.indexOf(k) >= 0); // 学过的老装填（按学会的先后）
+    const isLeg = (id) => IMB_LEG.indexOf(id) >= 0;
+    const rawBar = Array.isArray(raw.bar) ? raw.bar : null;
+    let leg = { skills: {}, sockets: {}, variants: {}, variantFree: {}, bar: null }, any = false;
+    for (const f of ['skills', 'sockets', 'variants', 'variantFree']) {
+      const src = raw[f];
+      if (!isObj(src)) continue;
+      for (const k of Object.keys(src)) if (isLeg(k)) (leg[f][k] = src[k]), (any = true);
+    }
+    if (isObj(raw.imbFree)) (leg.imbFree = raw.imbFree), (any = true);
+    // 技能栏上老装填的格子：新代码里只有装填本身占一格，别的格子空着；空着的时候存档照样写回老 id（旧版本读到的技能栏和合并前一样）
+    if (rawBar && had.length) leg.bar = rawBar.slice(0, 4).map((b) => (had.indexOf(b) >= 0 ? b : null));
+    if (!any) leg = null;
+    const r = Object.assign({}, raw);
+    delete r.imbFree;
+    r.variantFree = omitLeg(raw.variantFree);
+    r.variants = omitLeg(raw.variants);
+    r.sockets = omitLeg(raw.sockets);
+    let at = -1; // 装填在技能栏的第几格
+    if (!hasOwn(rs, 'imbue') && had.length) {
+      // 迁移
+      let pick = typeof raw.imbue === 'string' && had.indexOf(raw.imbue) >= 0 ? raw.imbue : null;
+      if (!pick) {
+        const onBar = rawBar ? had.filter((id) => rawBar.indexOf(id) >= 0) : [];
+        pick = onBar.length ? onBar[onBar.length - 1] : had[had.length - 1];
+      }
+      const sk = {};
+      for (const k of Object.keys(rs)) {
+        if (!isLeg(k)) sk[k] = rs[k];
+        else if (!hasOwn(sk, 'imbue')) sk.imbue = rs[pick]; // 放在第一种老装填的位置上
+      }
+      r.skills = sk;
+      if (IMB_VAR[pick] !== 'o') r.variants.imbue = IMB_VAR[pick];
+      if (isObj(raw.sockets) && Array.isArray(raw.sockets[pick])) r.sockets.imbue = raw.sockets[pick];
+      at = rawBar ? rawBar.indexOf(pick) : -1;
+      if (at < 0 && rawBar) at = rawBar.findIndex((b) => had.indexOf(b) >= 0);
+      if (isLeg(raw.imbue)) r.imbue = had.indexOf(raw.imbue) >= 0 ? 'imbue' : undefined;
+    } else {
+      // 新代码写的（或没学过老装填的）：技能栏上代表装填的老 id（见 imbLegId）换回 imbue，别的老 id 空着
+      r.skills = omitLeg(rs);
+      const ok = hasOwn(rs, 'imbue');
+      const rep = ok && leg ? imbLegId(raw.variants && raw.variants.imbue, leg.skills) : null;
+      at = rep && rawBar ? rawBar.indexOf(rep) : -1;
+      if (isLeg(raw.imbue)) r.imbue = ok ? 'imbue' : undefined;
+    }
+    if (rawBar) r.bar = rawBar.map((b, i) => (isLeg(b) ? (i === at ? 'imbue' : null) : b));
+    if (isLeg(raw.rmbKeep)) r.rmbKeep = at < 0 && hasOwn(r.skills, 'imbue') ? 'imbue' : null;
+    return { raw: r, leg, had };
+  }
+  // 写存档的文本：老装填的字段（见上面 imbMerge）原样写回原来的位置
+  G.saveText = function (S) {
+    const L = S && S._imbLeg;
+    if (!L) return JSON.stringify(S);
+    // 装填在新代码里不再学着（遗忘 / 换成无铭宝石）：老技能、孔、技能栏不再写回（不然退回旧版本时又冒出来）；刻式和免费的那一次照旧留着
+    if (!hasOwn(S.skills, 'imbue')) (L.skills = {}), (L.sockets = {}), (L.bar = null);
+    const o = Object.assign({}, S);
+    const put = (cur, add) => {
+      const out = {};
+      let done = false;
+      for (const k of Object.keys(cur || {})) {
+        out[k] = cur[k];
+        if (k === 'imbue' && !done) (done = true), Object.assign(out, add);
+      }
+      if (!done) Object.assign(out, add);
+      return out;
+    };
+    for (const f of ['skills', 'sockets', 'variants', 'variantFree']) if (Object.keys(L[f]).length) o[f] = put(S[f], L[f]);
+    if (L.imbFree) o.imbFree = L.imbFree;
+    const id = imbLegId(S.variants && S.variants.imbue, L.skills);
+    if (id && Array.isArray(S.bar)) {
+      const bar = S.bar.map((b) => (b === 'imbue' ? id : b));
+      if (L.bar) for (let i = 0; i < bar.length; i++) if (bar[i] === null && L.bar[i] && L.bar[i] !== id && bar.indexOf(L.bar[i]) < 0) bar[i] = L.bar[i]; // 代表装填的那个 id 只跟着装填走（拿下了就不写回去）
+      o.bar = bar;
+    }
+    if (id && S.rmbKeep === 'imbue') o.rmbKeep = id;
+    if (id && S.imbue === 'imbue') o.imbue = id;
+    return JSON.stringify(o);
+  };
+
   // 把读到的存档修成合法形状（字段缺失、被改动、旧数据都不该让游戏崩掉）
   function sanitize(raw) {
     G.weaponMigrated = false;
@@ -498,6 +608,8 @@
     G.sockDropped = []; // 读档时取下的辅助（技能的哪种刻式都用不上了）：{ sup, id }
     G.newZoneNotice = G.zoneNoticeFor(raw); // 第五区上线前打通过烬渊深处的老存档：界面层提示一次新区域
     const d = G.newSave();
+    const imb = imbMerge(raw); // 装填合并：老字段换成新字段，老字段另外留着（见上面）
+    raw = imb.raw;
     if (!isObj(raw) || raw.v !== 1) return d;
     if (raw.wv !== undefined && raw.wv !== 2) return d; // 世界结构版本不认识（以后的版本 / 坏的）：和坏档一样，新角色
     const s = d;
@@ -704,7 +816,8 @@
     const oldGen = !(isNum(raw.variantGen) && raw.variantGen >= G.VARIANT_GEN);
     for (const id of Object.keys(G.VARIANTS)) {
       if (rv[id] === 'a' || rv[id] === 'b' || (rv[id] === 'c' && G.VARIANTS[id].c)) s.variants[id] = rv[id];
-      if (!oldGen && (rvf[id] === true || (s.variants[id] && s.variants[id] !== 'c'))) s.variantFree[id] = true;
+      // 学会就选的刻式（G.VARIANT_LEARN：装填的元素）只认 variantFree：迁移来的元素不算选过，第一次换照样免费
+      if (!oldGen && (rvf[id] === true || (s.variants[id] && s.variants[id] !== 'c' && !G.VARIANT_LEARN[id]))) s.variantFree[id] = true;
     }
     // 渊式：替下的那种只认 a / b（而且只在选着渊式时留着）；rqAuto 只认有渊式的技能。
     // 渊式之前的存档（没有 rqVar）：身上戴着的这六件渊契原来直接改技能打法——迁移成选上它的渊式，原来的 A / B 记成替下的那种，提示一次（rqNote）
@@ -744,16 +857,9 @@
     s.hxNote = !s.tut.hxnerf && ((raw.hxCap === undefined && s.variants.blade === 'c') || raw.hxNote === true);
     s.hxCap = 1;
     G.boomNerfed = s.hxNote ? 1 : 0;
-    // 装填（imbue，2026-11-25）之前的存档（没有 imbGen）：铁水弹 / 雷楔 / 霜霰弹改成了装填。学过其中任何一个的提示一次（tut.imbnote 看过就不再提示）；
-    // 宝石、等级、选过的刻式都按原样留着（a 还是 a、b 还是 b），这三个技能免费换刻式的那一次还给玩家
-    // imbFree（可选字段）：还回来的那一次还没用（选着刻式的技能，上面会按「选过就算用过」把它记成用过，所以要单独记着，读档往返不丢）
-    const rif = isObj(raw.imbFree) ? raw.imbFree : {};
-    for (const id of ['molten', 'wedge', 'rime']) {
-      if (raw.imbGen !== undefined && rif[id] !== true) continue;
-      delete s.variantFree[id];
-      if (s.variants[id]) (s.imbFree || (s.imbFree = {}))[id] = true;
-    }
-    s.imbNote = !s.tut.imbnote && ((raw.imbGen === undefined && ['molten', 'wedge', 'rime'].some((id) => s.skills[id] > 0)) || raw.imbNote === true);
+    // 装填（imbue，2026-11-25）之前的存档（没有 imbGen）：铁水弹 / 雷楔 / 霜霰弹改成了装填，当时提示一次（提示已删，见下面 copy-pass）。
+    // imbFree（那时还回来的免费换刻式）只属于三个老装填：imbue-merge 起跟着老字段原样留着（见 imbMerge），新代码不再读
+    s.imbNote = !s.tut.imbnote && ((raw.imbGen === undefined && !!imb.had && imb.had.length > 0) || raw.imbNote === true);
     s.imbGen = 1;
     G.imbueRedone = s.imbNote ? 1 : 0;
     s.variantGen = G.VARIANT_GEN;
@@ -835,6 +941,7 @@
     }
     // 职业（class-d2）：只有认识的职业才读，没有职业的存档一个新键都不加（JSON 和职业之前一字不差）
     if (typeof raw.cls === 'string' && G.CLASSES[raw.cls]) sanitizeClass(s, raw);
+    Object.defineProperty(s, '_imbLeg', { value: imb.leg, writable: true, configurable: true, enumerable: false });
     return s;
   }
   function sanitizeClass(s, raw) {
@@ -1201,7 +1308,7 @@
 
   G.persist = function () {
     if (slot.stale || slot.dead || !G.save) return false;
-    const txt = JSON.stringify(G.save);
+    const txt = G.saveText(G.save);
     if (!lsSet(slotKey(slot.cur), txt)) return saveFailed('fail');
     slot.hash = hashStr(txt);
     if (!slot.legacy) {
@@ -1805,10 +1912,6 @@
       if ((save.spark || 0) < cost) return { ok: false, msg: G.TF('火星不够，还差 {n}', { n: cost - (save.spark || 0) }) };
       save.spark -= cost;
       save.variantFree[id] = true;
-      if (save.imbFree && save.imbFree[id]) {
-        delete save.imbFree[id]; // 装填之前的存档还回来的那一次用掉了
-        if (!Object.keys(save.imbFree).length) delete save.imbFree;
-      }
       if (cur === 'c' && !G.variantRelicOn(id)) {
         if (v === 'o') delete save.variantPrev[id];
         else save.variantPrev[id] = v;
@@ -10043,7 +10146,7 @@
     const r = G.imbueSet(ctx.id);
     const sk = ctx.sk;
     if (!r.ok) G.world.text(P.x, P.z, r.msg, '#c9c2b4', 14);
-    else G.world.text(P.x, P.z, r.on ? G.TF('装上{name}', { name: sk.name }) : G.TF('卸下{name}', { name: sk.name }), sk.color, 15);
+    else G.world.text(P.x, P.z, r.on ? G.TF('装上{name}', { name: sk.full || sk.name }) : G.TF('卸下{name}', { name: sk.full || sk.name }), sk.color, 15); // 带元素的全名（铁水装填 / 雷楔装填 / 霜霰装填）
     fxOpt('imbueOn', P.ent, G.imbueOn() ? G.SKILLS[G.imbueOn()].elem : null);
     G.sfx('imbue', { type: r.ok && r.on ? 'on' : 'off', elem: sk.elem });
     state.stats.imbueSets = (state.stats.imbueSets || 0) + 1;

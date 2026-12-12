@@ -470,31 +470,21 @@
     // 装着时你打出的每一枚物理投射物（枪 / 弓的普攻、散钉、飞刃、跳射、反冲弹、乱射……，见 G.imbueFits）都带上这种元素：
     //   add：额外造成这一击（暴击前）add% 的元素伤害（和注入同一条 ctx.extra），每级 +addLv，ailment：这一枚的异常值累积提高；
     //   各自的效果见下（触发都有上限：同一次出手（散钉 5 枚 / 多重投射算一次出手）、同一个敌人、每秒）
-    molten: {
-      name: '铁水装填', icon: '铁', color: '#ff7a3a', tags: ['imbue', 'fire'], kind: 'imbue', elem: 'fire', clsOnly: true,
+    // imbue-merge（2026-12-12 用户：「装填技能是不是没必要一个元素一个，一个就行了，通过刻式来换元素」）：三个装填并成一个「装填」，
+    // 元素由刻式选：原式（o）铁水 / A 雷楔 / B 霜霰（见 G.VARIANTS.imbue），数值就是原来三个装填各自的原式。老存档的迁移见 game.js「装填合并」
+    imbue: {
+      name: '装填', vname: '铁水', icon: '铁', color: '#ff7a3a', tags: ['imbue', 'fire'], kind: 'imbue', elem: 'fire', clsOnly: true, full: '铁水装填',
       mana: 0, reserve: 15, cd: 0, time: 0.3, lock: 1, w: 0, kb: 0, poise: 0,
       // splash：装填的投射物打死敌人时，在它身上炸开一小摊铁水（半径 r，k 份这一枚的伤害，全部火焰）；每次出手最多 1 摊，每秒最多 perSec 摊；铁水炸死的不再炸
-      imbue: { add: 11, addLv: 0.27, ailment: 15, splash: { r: 1.6, k: 0.9, perSec: 3 } },
-      desc: '开关：装上后，你的子弹、钉子都附带火焰伤害，容易点燃；打死敌人时炸开一小摊铁水（半径 1.6 米）。保留 15% 魔力。',
-      alt: '铁水造成那一枚 90% 的火焰伤害。一次出手最多炸 1 摊，每秒最多 3 摊，铁水炸死的不再炸。同一时间只能装一种装填，切换后 1 秒内不能再换。',
-    },
-    wedge: {
-      name: '雷楔装填', icon: '楔', color: '#a69cff', tags: ['imbue', 'light'], kind: 'imbue', elem: 'light', clsOnly: true,
-      mana: 0, reserve: 15, cd: 0, time: 0.3, lock: 1, w: 0, kb: 0, poise: 0,
-      // wedge：每一击在敌人身上钉一枚雷楔（同一次出手对同一个敌人只钉 1 枚），钉满 n 枚当场放电：它挨 zap × 这几枚的伤害之和（闪电），
+      // wedge（雷楔）：每一击在敌人身上钉一枚雷楔（同一次出手对同一个敌人只钉 1 枚），钉满 n 枚当场放电：它挨 zap × 这几枚的伤害之和（闪电），
       //   再连到 r 米内最近的 chain 个敌人（各 chainK 份），然后清零；keep 秒没再钉就散掉
-      imbue: { add: 6, addLv: 0.15, ailment: 20, wedge: { n: 3, zap: 0.2, r: 4, chain: 2, chainK: 0.1, keep: 4 } },
-      desc: '开关：装上后，你的子弹、钉子都附带闪电伤害，每一击在敌人身上钉一枚雷楔，钉满 3 枚就放电，再连到附近 2 个敌人。保留 15% 魔力。',
-      alt: '放电造成这 3 枚伤害之和的 20%，连到的敌人各受放电的 10%。一次出手对同一个敌人只钉 1 枚、最多放 1 次电，4 秒没再钉就散掉。同一时间只能装一种装填，切换后 1 秒内不能再换。',
-    },
-    rime: {
-      name: '霜霰装填', icon: '霰', color: '#a8e4ff', tags: ['imbue', 'cold'], kind: 'imbue', elem: 'cold', clsOnly: true,
-      mana: 0, reserve: 15, cd: 0, time: 0.3, lock: 1, w: 0, kb: 0, poise: 0,
-      // chilled：打中正被冰缓 / 冻住的敌人，这一击的伤害 ×(1 + chilled%)；shard：穿过或打死敌人时，从它背后炸出 arc° × len 米的冰屑（各 k 份），
+      // chilled（霜霰）：打中正被冰缓 / 冻住的敌人，这一击的伤害 ×(1 + chilled%)；shard：穿过或打死敌人时，从它背后炸出 arc° × len 米的冰屑（各 k 份），
       //   每次出手最多 1 次，每秒最多 perSec 次
-      imbue: { add: 8, addLv: 0.2, ailment: 60, chilled: 4, shard: { arc: 50, len: 3.2, k: 0.3, perSec: 4 } },
-      desc: '开关：装上后，你的子弹、钉子都附带冰霜伤害，大幅累积冰缓，打被冰缓的敌人伤害 +4%；穿过或打死敌人时从它背后炸出冰屑。保留 15% 魔力。',
-      alt: '冰屑是 50° 扇面、3.2 米，每个敌人受到那一枚 30% 的伤害。「穿过」只算贯穿，弹开（连锁）不算。一次出手最多炸 1 次，每秒最多 4 次。同一时间只能装一种装填，切换后 1 秒内不能再换。',
+      imbue: { add: 11, addLv: 0.27, ailment: 15, splash: { r: 1.6, k: 0.9, perSec: 3 } },
+      // 原式就是铁水：说明写铁水的（刻式那一行列出三种元素）
+      desc: '开关：装上后，你的子弹、钉子都附带火焰伤害，容易点燃；打死敌人时炸开一小摊铁水（半径 1.6 米）。保留 15% 魔力。',
+      alt: '铁水造成那一枚 90% 的火焰伤害。一次出手最多炸 1 摊，每秒最多 3 摊，铁水炸死的不再炸。装上后 1 秒内不能卸下。',
+      // 元素在技能页的刻式里换（G.VARIANTS.imbue）：第一次免费，之后按刻式的价付火星
     },
     recoil: {
       name: '反冲弹', icon: '冲', color: '#e0c8a0', tags: ['attack', 'projectile', 'phys', 'movement'], kind: 'round', round: 'recoil', elem: 'phys', clsOnly: true,
@@ -1333,44 +1323,23 @@
       },
     },
     // ---------- 特殊弹的刻式（class-d2b1）----------
-    // ---------- 装填的刻式（imbue，2026-11-25）：老存档里选过的 A / B 按位置留着（a 还是 a、b 还是 b），免费换一次还给玩家（G.IMBUE_VAR_FREE）----------
-    // 铁水 A 余温：不炸铁水，点燃累积 ×3（打单体 / 精英靠烧）；B 连溅：铁水炸死的也接着炸（一次出手最多 2 摊）
-    molten: {
+    // ---------- 装填的刻式 = 元素（imbue-merge，2026-12-12）：原式铁水 / A 雷楔 / B 霜霰 ----------
+    // 学会就能选（G.VARIANT_LEARN，不等 G.VARIANT_LVL）；原式也有自己的名字和说明（G.VARIANT_O），刻式那一行三个按钮写元素名，不写「原版」/ A / B。
+    // 原来六种 A / B（余温 / 连溅 / 速放 / 重钉 / 冰环 / 凝寒）去掉；每种元素就是原来那个装填的原式
+    imbue: {
       a: {
-        name: '余温', pack: '不炸铁水；烧得更快',
-        desc: '开关：装上后，你的子弹、钉子都附带火焰伤害，非常容易点燃。不炸铁水。保留 15% 魔力。', alt: '同一时间只能装一种装填，切换后 1 秒内不能再换。',
-        set: { imbue: { add: 11, addLv: 0.27, ailment: 140, splash: null } },
+        name: '雷楔', pack: '闪电；钉满 3 枚放电',
+        desc: '开关：装上后，你的子弹、钉子都附带闪电伤害，每一击在敌人身上钉一枚雷楔，钉满 3 枚就放电，再连到附近 2 个敌人。保留 15% 魔力。',
+        alt: '放电造成这 3 枚伤害之和的 20%，连到的敌人各受放电的 10%。一次出手对同一个敌人只钉 1 枚、最多放 1 次电，4 秒没再钉就散掉。装上后 1 秒内不能卸下。',
+        set: { icon: '楔', color: '#a69cff', tags: ['imbue', 'light'], elem: 'light', full: '雷楔装填',
+          imbue: { add: 6, addLv: 0.15, ailment: 20, splash: null, wedge: { n: 3, zap: 0.2, r: 4, chain: 2, chainK: 0.1, keep: 4 } } },
       },
       b: {
-        name: '连溅', pack: '铁水炸死的接着炸',
-        desc: '开关：装上后，你的子弹、钉子都附带火焰伤害；打死敌人时炸开一小摊铁水，铁水炸死的也接着炸。保留 15% 魔力。', alt: '一次出手最多炸 2 摊，每秒最多 3 摊。铁水造成那一枚 70% 的火焰伤害。同一时间只能装一种装填，切换后 1 秒内不能再换。',
-        set: { imbue: { add: 11, addLv: 0.27, ailment: 15, splash: { r: 1.6, k: 0.7, perSec: 3, chain: 2 } } },
-      },
-    },
-    // 雷楔 A 速放：钉满 2 枚就放电，不连锁（放得勤）；B 重钉：钉满 4 枚才放电，更痛，连到 3 个
-    wedge: {
-      a: {
-        name: '速放', pack: '2 枚就放电；不连锁',
-        desc: '开关：装上后，你的子弹、钉子都附带闪电伤害，每一击钉一枚雷楔，钉满 2 枚就放电。保留 15% 魔力。', alt: '放电造成这 2 枚伤害之和的 16%，不连锁。一次出手最多放 1 次电。同一时间只能装一种装填，切换后 1 秒内不能再换。',
-        set: { imbue: { add: 6, addLv: 0.15, ailment: 20, wedge: { n: 2, zap: 0.16, r: 0, chain: 0, chainK: 0, keep: 4 } } },
-      },
-      b: {
-        name: '重钉', pack: '4 枚才放电；连到 3 个',
-        desc: '开关：装上后，你的子弹、钉子都附带闪电伤害，每一击钉一枚雷楔，钉满 4 枚放电，再连到附近 3 个敌人。保留 15% 魔力。', alt: '放电造成这 4 枚伤害之和的 15%，连到的敌人各受放电的 15%。一次出手最多放 1 次电。同一时间只能装一种装填，切换后 1 秒内不能再换。',
-        set: { imbue: { add: 6, addLv: 0.15, ailment: 20, wedge: { n: 4, zap: 0.15, r: 4, chain: 3, chainK: 0.15, keep: 5 } } },
-      },
-    },
-    // 霜霰 A 冰环：冰屑朝四周炸开一圈；B 凝寒：不出冰屑，冰缓更快，被冰缓的敌人受到的伤害 +25%
-    rime: {
-      a: {
-        name: '冰环', pack: '冰屑炸一圈；贴脸打群',
-        desc: '开关：装上后，你的子弹、钉子都附带冰霜伤害，穿过或打死敌人时冰屑朝四周炸开一圈（半径 2.2 米）。保留 15% 魔力。', alt: '每个敌人受到那一枚 28% 的伤害。一次出手最多炸 1 次，每秒最多 4 次。同一时间只能装一种装填，切换后 1 秒内不能再换。',
-        set: { imbue: { add: 8, addLv: 0.2, ailment: 60, chilled: 4, shard: { r: 2.2, k: 0.28, perSec: 4 } } },
-      },
-      b: {
-        name: '凝寒', pack: '不出冰屑；冰缓的更痛',
-        desc: '开关：装上后，你的子弹、钉子都附带少量冰霜伤害，冰缓累积很快，打被冰缓的敌人伤害 +10%。不出冰屑。保留 15% 魔力。', alt: '同一时间只能装一种装填，切换后 1 秒内不能再换。',
-        set: { imbue: { add: 5, addLv: 0.1, ailment: 140, chilled: 10, shard: null } },
+        name: '霜霰', pack: '冰霜；冰屑穿过身后',
+        desc: '开关：装上后，你的子弹、钉子都附带冰霜伤害，大幅累积冰缓，打被冰缓的敌人伤害 +4%；穿过或打死敌人时从它背后炸出冰屑。保留 15% 魔力。',
+        alt: '冰屑是 50° 扇面、3.2 米，每个敌人受到那一枚 30% 的伤害。「穿过」只算贯穿，弹开（连锁）不算。一次出手最多炸 1 次，每秒最多 4 次。装上后 1 秒内不能卸下。',
+        set: { icon: '霰', color: '#a8e4ff', tags: ['imbue', 'cold'], elem: 'cold', full: '霜霰装填',
+          imbue: { add: 8, addLv: 0.2, ailment: 60, chilled: 4, splash: null, shard: { arc: 50, len: 3.2, k: 0.3, perSec: 4 } } },
       },
     },
     // 反冲弹 A 压膛：不后退，蓄 0.5 秒（time 1.0 的一半，出手在 time × 0.5）后贯穿一条直线（len × width，撞墙截断），一发 ×2.0
@@ -1532,6 +1501,10 @@
       set: { mech: 'follow', useMult: 19.56, cap: 9, follow: { dur: 1, radius: 1.1, pull: 1.2, dmg: 1.63, wave: { iv: 0.75, k: 2.6, step: 2.5 } } },
     },
   });
+  // 原式有自己名字的技能（imbue-merge：装填的原式是「铁水」，说明就是技能本身的）：{ 技能 id: { name, pack } }，刻式按钮、悬停用它代替「原版」
+  G.VARIANT_O = { imbue: { name: '铁水', pack: '火焰；打死炸铁水' } };
+  // 学会就能选刻式的技能（不等 G.VARIANT_LVL；装填的刻式就是元素，学会时就要能挑）
+  G.VARIANT_LEARN = { imbue: true };
   G.VARIANT_RELIC = {}; // 渊契 id → 它解锁渊式的技能 id
   for (const id of Object.keys(G.VARIANTS)) if (G.VARIANTS[id].c) G.VARIANT_RELIC[G.VARIANTS[id].c.relic] = id;
 
@@ -3526,7 +3499,7 @@
   G.GEM_NEED = {
     whirl: 'heavy', rend: 'melee', blink: 'melee', shadestep: 'daggers', // skill-rework（2026-11-28 用户）：旋风斩不给双匕、影步连斩只给双匕
     blade: 'shot', nails: 'huntgun',
-    molten: 'gun', wedge: 'gun', rime: 'gun', recoil: 'gun', // 装填（imbue）只给枪（class-exclusive，2026-12-08 用户「改」：装填只留给炉匠；原来是枪 + 猎弓）/ 反冲弹（class-d2b1）
+    imbue: 'gun', recoil: 'gun', // 装填（imbue；imbue-merge 起三个并成一个）只给枪（class-exclusive，2026-12-08 用户「改」：装填只留给炉匠；原来是枪 + 猎弓）/ 反冲弹（class-d2b1）
     snare: 'huntgun', brace: 'melee', scorch: 'heavy', heartfire: 'heavy', leapshot: 'hunt', // class-d2b2
     deathmark: 'hunter', // hunter-kit：索命印只给双匕和猎弓
     // class-exclusive（2026-12-08 用户「改」）：召唤（仆从 / 守像 / 祭司 / 雷塔）只给掌灯人的法器。雷塔也是召唤物（minion 'tower'），镶驭灵 / 坚骨 / 狂怒
