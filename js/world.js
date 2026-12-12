@@ -34108,7 +34108,7 @@
   }
 
   // ---------- 雷塔（storm-tower） ----------
-  // 链雷改成的召唤物（minions.js 的 kind 'tower'）。画法分两层：
+  // 引星人的法术图腾（minions.js 的 totems，kind 'tower'；没有实体、不挨打，tower-star）。画法分两层：
   //   塔座 + 塔身：一个共用的实例化网格（所有活着的塔一共一次 draw + 它的影子；场上没有塔时不画，+0）。现在是程序化的占位几何体，
   //     AI 模型到了以后换成导入的网格（反照率贴图 512 高 / 256 低）；
   //   塔顶的晶体、绕着它转的环、脚下一圈细环：形状批（每座几个实例，不加 draw），逐帧转、上下浮、蓄力时亮起来。
@@ -34123,17 +34123,6 @@
     if (G.assets && G.assets.known && G.assets.known(TOW_PACK)) G.assets.need([TOW_PACK]);
   };
   W.towerAi = () => towAiReady();
-  W.makeTowerEnt = function () {
-    // 召唤物的共用逻辑（血条、受击、嘲讽、被选为攻击对象）要一个实体：借守像的骨架，网格全藏起来（不画、不投影）
-    const ent = W.makeMinion('colossus', 0xffe45e);
-    ent.group.traverse((o) => {
-      if (o.isMesh || o.isSprite) o.visible = false;
-    });
-    ent.barH = TOW_TOP + 0.95; // 血条画在晶体上方
-    ent.tower = true;
-    W.towerPrefetch();
-    return ent;
-  };
   let towIM = null, towKey = '';
   const _twM = new T.Matrix4(), _twC = new T.Color(), _twCol = new T.Color();
   function towerGeo(lo) {

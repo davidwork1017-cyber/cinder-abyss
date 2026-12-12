@@ -3921,7 +3921,7 @@
       let d = P.roll.t > 0 ? P.moveSpeed * 2.6 * P.roll.t : 0;
       while (d > 0 && !W.walkable(P.x + P.roll.dx * d, P.z + P.roll.dz * d, 0.6)) d -= 0.4;
       const lx = P.x + P.roll.dx * Math.max(0, d), lz = P.z + P.roll.dz * Math.max(0, d);
-      const ms = state.minions.filter((m) => !m.dead && !(m.rising > 0) && !m.anchor); // 雷塔立在原地不跟着闪
+      const ms = state.minions.filter((m) => !m.dead && !(m.rising > 0)); // 雷塔不在召唤物名单里，本来就不跟着闪（tower-star）
       const n = ms.length;
       ms.forEach((m, i) => {
         const a = P.face + Math.PI + (i - (n - 1) / 2) * (TAU / Math.max(3, n + 1));
