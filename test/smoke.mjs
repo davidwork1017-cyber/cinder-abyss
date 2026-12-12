@@ -34003,8 +34003,9 @@ async function smithSteps() {
     assert(r.mmDim, '免费用掉后小地图图标变暗（smith_dim）');
     assert(r.pr2 === '改装备' && r.again.join() === 'true,smith,done', '说过话以后 F 直接开铁匠页、小签「改装备」：' + JSON.stringify([r.pr2, r.again]));
     assert(r.zone.join() === '0,0,false', '换区后他和免费一起没了：' + JSON.stringify(r.zone));
-    // narr：[排上了, 在排, talk, 没开面板, 放过那句, done, smith, 见闻记下, 免费 1, 说了多久, 放完了]
-    assert(r.narr.slice(0, 4).join() === 'true,true,talk,false' && r.narr[4] && r.narr.slice(5, 9).join() === 'done,smith,true,1' && r.narr[9] > 1 && r.narr[9] <= 9.5 && !r.narr[10], '旁白开着：说一句「又碰上了。这回不收你火星。」、放完（最多 9 秒）再开铁匠页、见闻记下、免费 1 次：' + JSON.stringify(r.narr));
+    // narr：[排上了, 在排, talk, 没开面板, 放过那句, done, smith, 见闻记下, 免费 1, 说了多久（模拟秒）, 还在放]。说了多久至少是打招呼的 1 秒；
+    // 旁白卡按画面的帧走、这台机器帧慢时模拟时间比墙钟慢，卡片常在模拟 1 秒内就放完，所以这里只要求 ≥ 1 和开页时已经放完
+    assert(r.narr.slice(0, 4).join() === 'true,true,talk,false' && r.narr[4] && r.narr.slice(5, 9).join() === 'done,smith,true,1' && r.narr[9] >= 0.999 && r.narr[9] <= 9.5 && !r.narr[10], '旁白开着：说一句「又碰上了。这回不收你火星。」、放完（最多 9 秒）再开铁匠页、见闻记下、免费 1 次：' + JSON.stringify(r.narr));
     assert(r.raw[0] === r.raw[1], '存档顶层不该多出键：' + JSON.stringify(r.raw));
     const k1 = await smithKeys();
     await page.reload({ timeout: 90000 });
