@@ -155,6 +155,20 @@
     n: () => P.ash.n, max: () => G.ASH.max,
     desc: () => G.TF('{n} / {max} 层：下一次终结技伤害 +{v}%。挨打叠层，{t} 秒没挨打就清空', { n: P.ash.n, max: G.ASH.max, v: Math.round(P.ash.n * G.ASH.per * 100), t: G.ASH.keep }),
   });
+  // 炉匠（forge-passives）：憋火的层数；满层是过热（熔流解锁后另有穿透 / 火舌加长）。超载期间停住，这一行跟着收起来
+  const FV = () => G.FORGE.vent;
+  G.statusAdd({
+    id: 'vent', kind: 'stack', icon: 'st-vent', color: '#ff9a40', name: G.T('憋火'),
+    on: () => P.vent.n > 0 && P.vent.n < FV().max && !P.overload && G.cpHas('vent'),
+    n: () => P.vent.n, max: () => FV().max,
+    desc: () => G.TF('{n} / {max} 层：普攻伤害 +{b}%，放武器技 +{r}%。每秒烧掉 {burn}% 最大生命（到 {f}% 停）', { n: P.vent.n, max: FV().max, b: Math.round(P.vent.n * FV().per * 100), r: Math.round(P.vent.n * FV().rPer * 100), burn: Math.round(FV().burn * 100), f: Math.round(FV().floor * 100) }),
+  });
+  G.statusAdd({
+    id: 'overheat', kind: 'stack', icon: 'st-overheat', color: '#ff6a3a', name: G.T('过热'),
+    on: () => P.vent.n >= FV().max && !P.overload && G.cpHas('vent'),
+    n: () => P.vent.n, max: () => FV().max,
+    desc: () => G.TF('普攻伤害 +{b}%，放武器技 +{r}%', { b: Math.round(FV().max * FV().per * 100), r: Math.round(FV().max * FV().rPer * 100) }) + (G.cpHas('flow') ? G.TF('；熔流：子弹多穿 {p} 个，喷枪火舌长 {g}%', { p: G.FORGE.flow.pierce, g: Math.round(G.FORGE.flow.range * 100) }) : '') + G.TF('。每秒烧掉 {burn}% 最大生命（到 {f}% 停）', { burn: Math.round(FV().burn * 100), f: Math.round(FV().floor * 100) }),
+  });
   G.statusAdd({
     id: 'lean', kind: 'buff', icon: 'st-lean', color: '#9fdcb0', name: G.T('借势'),
     on: () => P.hm.lean > 0, t: () => P.hm.lean, dur: () => G.HUNT.lean.t,

@@ -32976,6 +32976,38 @@
       spawnP(x + Math.sin(a) * 0.35, rand(0.8, 1.6), z + Math.cos(a) * 0.35, Math.sin(a) * rand(0.3, 1), rand(0.8, 2.2), Math.cos(a) * rand(0.3, 1), rand(0.25, 0.5), rand(0.05, 0.09), blue ? 0.35 : 0.75, blue ? 0.75 : 0.95, 1, 1, 1);
     }
   }
+  // 憋火（炉匠被动，forge-passives）：脚下五小段橙色弧，一层亮一段（只画边、不铺地）；满层（过热）再在外面跳一圈短虚线。
+  // 都画进形状批（枪械超载的电圈用的那一次 draw）：没有层数时一笔不画，不多 draw。超载期间不画（憋火停着，超载有自己的电圈）。
+  // 低画质每段弧少一半的小节、不画没亮的那几段、外圈虚线减半。只读层数和 wtime，没有随机数
+  function drawVent(ent) {
+    const P = G.player, V = P && P.vent;
+    if (!V || !(V.n > 0) || !ent || P.overload || !PF.vShape || !G.FORGE) return;
+    const lo = qualId === 'low', N = G.FORGE.vent.max, full = V.n >= N, x = P.x, z = P.z, R = 0.95;
+    const seg = lo ? 2 : 4, span = ((Math.PI * 2) / N) * 0.62, pulse = full ? 0.85 + 0.15 * Math.sin(wtime * 11) : 1;
+    for (let k = 0; k < N; k++) {
+      const lit = k < V.n;
+      if (!lit && lo) continue;
+      const a0 = Math.PI - (k / N) * Math.PI * 2 - span / 2; // 从镜头远端（正上方）顺时针一段段亮起来，和超载的电圈同一个起点
+      let ax = x + Math.sin(a0) * R, az = z + Math.cos(a0) * R;
+      for (let i = 1; i <= seg; i++) {
+        const a = a0 + (span * i) / seg, bx = x + Math.sin(a) * R, bz = z + Math.cos(a) * R;
+        ovBar(ax, 0.07, az, bx, 0.07, bz, lit ? 0.13 : 0.06);
+        if (lit) vsNow(VSH.bar, 1.25 * pulse, 0.5 * pulse, 0.12, full ? 0.75 : 0.6, 0, 0);
+        else vsNow(VSH.bar, 0.32, 0.13, 0.04, 0.2, 0, 0);
+        ax = bx;
+        az = bz;
+      }
+    }
+    if (!full) return;
+    // 过热：外圈一圈短虚线，每 0.1 秒换一批亮的（按时间的散列，不是随机数）
+    const n = lo ? 6 : 12, R2 = 1.18, fr = Math.floor(wtime * 10);
+    for (let i = 0; i < n; i++) {
+      if (hash2(fr + i * 7, 41) < 0.3) continue;
+      const a = (i / n) * Math.PI * 2 + wtime * 0.8, b = a + 0.22;
+      ovBar(x + Math.sin(a) * R2, 0.09, z + Math.cos(a) * R2, x + Math.sin(b) * R2, 0.09, z + Math.cos(b) * R2, 0.07);
+      vsNow(VSH.bar, 1.3, 0.62, 0.18, 0.7, 0, 0);
+    }
+  }
   const pEnt = () => {
     const e = G.player && G.player.ent;
     return e && !e.removed && !e.dying ? e : null;
@@ -33913,6 +33945,7 @@
     // --- 弓的 R 增益光环 ---
     drawBuff(ent, dt);
     drawOverload(ent, dt); // 枪械超载（炉匠角色技）
+    drawVent(ent); // 憋火（炉匠被动）的层数圈
     // --- 热度 / 专注灌满：武器上的稀有度光一呼一吸（「R 可以放了」）；热度很高时枪口冒烟 ---
     gaugeFx(ent, dt);
   }
