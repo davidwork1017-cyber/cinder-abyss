@@ -16,7 +16,7 @@ import { msgFill, msgSettle, msgProbe, msgClear, msgJudge } from './msg-layout.m
 import { sealWorst, sealFitProbe, panelSettle } from './seal-fit.mjs';
 
 const SAVE_KEY = 'cinder-abyss-save-v1';
-let G_UQ_COLOR = '#ff9b3d', G_SOUL_INH = 1.5, G_SOUL_K = 0.2;
+let G_LAMP_DIM = 0.12, G_UQ_COLOR = '#ff9b3d', G_SOUL_INH = 1.5, G_SOUL_K = 0.2;
 const G_USK = { jinduan: 'ashcuts', sanxiang: 'tristorm', wanhun: 'soulhost', rongxin: 'wildfire', jinyu: 'emberstorm' }; // 烬铸武器 → 它的烬铸技 // 烬铸步骤用到的数据（启动后从页面里读）
 let browser, page, errors;
 let failed = 0;
@@ -31687,6 +31687,392 @@ async function ultSteps() {
       assert(out.every((o) => o.hash === out[0].hash), gun + '：三档的局面应逐位一样：' + JSON.stringify(out));
       assert(out.every((o) => o.rDone && o.rim && !o.html && o.dual === (gun === 'revolver') && !o.dualEnd) && out[1].cut > 1.5 && out[2].cut < 0.5 && out[0].cut === 0, gun + '：武器技结束超载、双持只有左轮、画面复原：' + JSON.stringify(out));
     }
+  });
+
+  // ---------- 万灯归魂（掌灯人的角色技，lamp-ult）----------
+  // 页面里的小工具：掌灯人 + 魂幡 + 技能栏上的烬骸仆从；LS() 读灯圈状态；spirits() 现存的持灯英灵
+  const LAMPDEF = () => {
+    const P = G.player, S = G.state;
+    window.LP = {
+      setup(thr) {
+        U.arena('off');
+        U.wpn('banner');
+        G.save.skills.thrall = G.save.skills.thrall || 1;
+        G.save.sockets = G.save.sockets || {};
+        G.save.sockets.thrall = [null, null, null];
+        G.save.bar[2] = 'thrall';
+        G.computeStats();
+        for (let i = 0; i < (thr || 0); i++) G.summonMinion('thrall', P.x - 1 + i, P.z - 1);
+        U.run(0.6);
+      },
+      spirits: () => S.minions.filter((m) => !m.dead && m.ult),
+      thralls: () => S.minions.filter((m) => !m.dead && m.skill === 'thrall'),
+      V() { G.save.ult = 100; G.press('KeyV'); let n = 0; while (!G.lampUlt.on && n++ < 60) G.tick(1 / 60); return G.lampUlt.on; },
+      big(dx, dz, o) { const e = U.mob(o && o.k || 'brute', dx, dz, o); e.hp = e.maxHp = 1e7; e.buTh = 1e15; return e; },
+    };
+  };
+
+  await step('万灯归魂·解锁和放出：8 级没有、9 级有、50 级加强化；按 V：烬魄清零、灯圈 12 盏、4 位持灯英灵各冲一次（冲过的敌人都挨一下、削架势），不占召唤上限；现有召唤物回满血、狂热 6 秒；6 秒后英灵消散；期间和结束后 3 秒内不攒烬魄；倒下也结束', async () => {
+    const ids = {};
+    for (const L of [8, 9, 50]) {
+      await loadRaw(L, null, 'lamp');
+      ids[L] = await ev(() => { G.tick(1 / 60); return G.clsPassives('lamp').map((p) => p.id).join() + ':' + G.ultState().on; });
+    }
+    assert(ids[8] === ':false' && ids[9] === 'ult:true' && ids[50] === 'ult,ult2:true', '掌灯人被动：' + JSON.stringify(ids));
+    await loadRaw(12, null, 'lamp');
+    await ev(LAMPDEF);
+    const r = await ev(() => {
+      const P = G.player, S = G.state, L = G.lampUlt, out = {};
+      LP.setup(2);
+      try {
+        const th = LP.thralls();
+        for (const m of th) m.hp = 1;
+        const es = [LP.big(0, 5), LP.big(1.2, 5.8), LP.big(-1.2, 5.8)];
+        for (const e of es) { e.poise = e.poiseMax = 1000; }
+        T.aim(P.x, P.z + 5);
+        out.cap = G.minionCount('thrall');
+        out.on = LP.V();
+        out.v = G.save.ult;
+        out.lamps = L.lamps.length;
+        U.run(1.4);
+        out.sp = LP.spirits().length;
+        out.ch = L.charges.map((c) => c.st).join('');
+        out.hit = es.filter((e) => e.hp < e.maxHp).length;
+        out.poise = es.map((e) => Math.round(e.poise));
+        out.heal = LP.thralls().map((m) => +(m.hp / m.maxHp).toFixed(2));
+        out.capAfter = G.minionCount('thrall');
+        out.fz = +G.minionFrenzyT().toFixed(1);
+        const m0 = es[0].hp;
+        for (let i = 0; i < 6; i++) U.hit(es[0]);
+        out.gain = G.save.ult;
+        out.hp = Math.round(m0 - es[0].hp) > 0;
+        let t = 1.4 + 1 / 60;
+        while (L.on && t < 8) { G.tick(1 / 60); t += 1 / 60; }
+        out.t = +t.toFixed(2);
+        U.run(0.6);
+        out.spEnd = LP.spirits().length;
+        out.lock = +G.ultState().lock.toFixed(2);
+        U.run(2.6);
+        out.lock2 = G.ultState().lock;
+        // 倒下：灯圈和英灵都收掉
+        LP.V();
+        U.run(0.8);
+        out.spDie0 = LP.spirits().length;
+        G.debug.god(false);
+        P.iframe = 0;
+        G.hurtPlayer(1e9, 'phys');
+        U.run(0.1);
+        out.dead = { dead: P.dead, on: L.on, sp: LP.spirits().length };
+        G.respawn();
+        G.debug.god(true);
+      } finally {
+        G.clearEnemies();
+        G.clearMinions();
+      }
+      return out;
+    });
+    assert(r.on && r.v === 0 && r.lamps === 12 && r.cap === 2, '按 V：放出、烬魄清零、12 盏灯：' + JSON.stringify(r));
+    assert(r.sp === 4 && r.ch === '3333' && r.hit === 3 && r.poise.every((p) => p <= 400) && r.capAfter === 2, '4 位英灵冲完、3 个敌人都挨到、架势削掉 6 成、仆从还是 2 只：' + JSON.stringify(r));
+    assert(r.heal.every((f) => f === 1) && r.fz > 4.4 && r.fz <= 6, '现有召唤物回满血、狂热 6 秒：' + JSON.stringify(r));
+    assert(r.gain === 0 && r.hp, '灯圈期间不攒烬魄：' + JSON.stringify(r));
+    assert(r.t > 5.9 && r.t < 6.3 && r.spEnd === 0 && r.lock > 2.3 && r.lock2 === 0, '6 秒到点、英灵消散、3 秒冷静期：' + JSON.stringify(r));
+    assert(r.spDie0 === 4 && r.dead.dead && !r.dead.on && r.dead.sp === 0, '倒下：灯圈和英灵都收掉：' + JSON.stringify(r));
+    return '持续 ' + r.t + ' 秒；架势 ' + r.poise.join('/');
+  });
+
+  await step('万灯强化（50 级）：6 秒后 4 位变成余灯英灵（伤害 ×0.12、出手是普通的一挥、不再狂热），留到下次放；再放时换成新的一批（总数还是 4）；跟着进新区域；存档里没有它们、也没有新键；换职业就消散', async () => {
+    await loadRaw(50, null, 'lamp');
+    await ev(LAMPDEF);
+    const r = await ev(() => {
+      const P = G.player, S = G.state, L = G.lampUlt, out = {};
+      LP.setup(1);
+      try {
+        G.persist();
+        const keys0 = Object.keys(JSON.parse(localStorage.getItem('cinder-abyss-save-v1'))).sort().join();
+        const e = LP.big(0, 5);
+        T.aim(P.x, P.z + 5);
+        LP.V();
+        U.run(1.4);
+        const live = LP.spirits()[0];
+        out.more = live && live.ctx.more;
+        U.run(5);
+        const sp = LP.spirits();
+        out.n = sp.length;
+        out.dim = sp.every((m) => m.dim);
+        out.k = sp.length ? +(sp[0].ctx.more / out.more).toFixed(3) : 0;
+        U.run(10);
+        out.n10 = LP.spirits().length;
+        // 再放：旧的散掉，换 4 位新的
+        const old = new Set(LP.spirits());
+        U.run(3.2);
+        LP.V();
+        U.run(1.4);
+        const now = LP.spirits();
+        out.again = { n: now.length, fresh: now.every((m) => !old.has(m) && !m.dim) };
+        U.run(5);
+        // 存档：没有新键、不提英灵
+        G.persist();
+        const raw = localStorage.getItem('cinder-abyss-save-v1');
+        out.keys = Object.keys(JSON.parse(raw)).sort().join() === keys0;
+        out.noMention = !/lampspirit|lampult|wandeng/.test(raw);
+        // 换区：跟着走
+        const zi = S.zoneIdx === undefined ? 0 : S.zoneIdx;
+        G.clearEnemies();
+        G.enterZone(zi, 0);
+        U.run(0.5);
+        out.zone = LP.spirits().length;
+        // 换职业：消散
+        G.save.cls = 'guard';
+        G.cpSync();
+        U.run(0.3);
+        out.swap = LP.spirits().length;
+      } finally {
+        G.save.cls = 'lamp';
+        G.cpSync();
+        G.clearEnemies();
+        G.clearMinions();
+      }
+      return out;
+    });
+    assert(r.n === 4 && r.dim && r.k === G_LAMP_DIM && r.n10 === 4, '6 秒后留下 4 位余灯英灵，伤害 ×' + G_LAMP_DIM + '：' + JSON.stringify(r));
+    assert(r.again.n === 4 && r.again.fresh, '再放：换成新的一批、总数 4：' + JSON.stringify(r));
+    assert(r.keys && r.noMention, '存档没有新键、不存英灵：' + JSON.stringify(r));
+    assert(r.zone === 4 && r.swap === 0, '跟着换区、换职业消散：' + JSON.stringify(r));
+    return '余灯 ×' + r.k;
+  });
+
+  await step('万灯归魂·不算召唤物数量：魂引「每有一只召唤物伤害 +8%」不算持灯英灵和余灯英灵（角色技的身子不是你搭的召唤物）；仆从照算', async () => {
+    await loadRaw(50, null, 'lamp');
+    await ev(LAMPDEF);
+    const r = await ev(() => {
+      const out = {};
+      const more = () => +G.skillCtx('basic_banner').more.toFixed(4);
+      LP.setup(3);
+      out.thr = LP.thralls().length;
+      out.base = more();
+      out.v = LP.V();
+      U.run(1.2);
+      out.win = { sp: LP.spirits().length, more: more() };
+      U.run(6.5);
+      out.dim = { sp: LP.spirits().filter((m) => m.dim).length, more: more() };
+      const th = LP.thralls();
+      G.dismissMinion ? G.dismissMinion(th[0], true) : (th[0].hp = 0);
+      U.run(0.6);
+      out.two = { thr: LP.thralls().length, more: more() };
+      return out;
+    });
+    assert(r.thr === 3 && r.v, '应有 3 个仆从、放得出来：' + JSON.stringify(r));
+    assert(r.win.sp === 4 && r.win.more === r.base, '灯圈期间 4 位持灯英灵不该提高魂引的加成：' + JSON.stringify(r));
+    assert(r.dim.sp === 4 && r.dim.more === r.base, '4 位余灯英灵不该提高魂引的加成：' + JSON.stringify(r));
+    assert(r.two.thr === 2 && r.two.more < r.base, '少一个仆从时魂引的加成应变小（仆从照算）：' + JSON.stringify(r));
+    return '3 个仆从 ×' + r.base + '，加 4 位英灵 / 余灯仍 ×' + r.dim.more + '，2 个仆从 ×' + r.two.more;
+  });
+
+  await step('万灯归魂·烬魄：掌灯人的召唤物打中敌人也攒烬魄（和自己打中同一个每秒上限）；别的职业带召唤物时不攒（和以前一样）；攒满的时间（怪群 / 首领）和其他职业放在一起报', async () => {
+    const res = {};
+    for (const cls of ['lamp', 'guard', 'star']) {
+      await loadRaw(20, null, cls);
+      res[cls] = await ev(() => {
+        const P = G.player, S = G.state;
+        U.arena('off');
+        try {
+          const e = U.mob('brute', 0, 4);
+          e.hp = e.maxHp = 3000;
+          const m = { kind: 'thrall', skill: 'thrall', ctx: G.skillCtx('soulhost'), x: P.x, z: P.z + 3, dead: false };
+          G.save.ult = 0;
+          for (let i = 0; i < 30; i++) { e.hp = e.maxHp; G.hitEnemy(e, m.ctx, 1, { ang: 0, w: 0, kb: 0, poise: 0, minion: m }); G.tick(1 / 60); }
+          return +G.save.ult.toFixed(2);
+        } finally {
+          G.clearEnemies();
+        }
+      });
+    }
+    assert(res.lamp > 0 && res.guard === 0 && res.star === 0, '召唤物的伤害只给掌灯人攒烬魄：' + JSON.stringify(res));
+    // 真打：掌灯人 3 只仆从打木桩 6 秒，攒到的不超过每秒上限 × 6
+    await loadRaw(20, null, 'lamp');
+    await ev(LAMPDEF);
+    const r = await ev(() => {
+      const P = G.player;
+      LP.setup(3);
+      try {
+        const e = LP.big(0, 3);
+        e.hp = e.maxHp = 3000;
+        G.save.ult = 0;
+        for (let i = 0; i < 360; i++) { e.hp = e.maxHp; G.tick(1 / 60); }
+        return { v: +G.save.ult.toFixed(2), cap: G.ULT.capPerSec || null };
+      } finally {
+        G.clearEnemies();
+        G.clearMinions();
+      }
+    });
+    assert(r.v > 0 && r.v <= 100, '仆从打木桩攒烬魄：' + JSON.stringify(r));
+    return '掌灯人 ' + res.lamp + '，烬卫 / 星' + res.guard + ' / ' + res.star + '；仆从 6 秒攒 ' + r.v;
+  });
+
+  await step('万灯归魂·终式：8 米内有破绽中的敌人时 4 位都冲它、冲完你处决它、返还 30 点烬魄；它隔着墙时不冲（冲锋不穿墙），也不处决', async () => {
+    await loadRaw(20, null, 'lamp');
+    await ev(LAMPDEF);
+    const r = await ev(() => {
+      const P = G.player, W = G.world, L = G.lampUlt, out = {};
+      const run1 = (wall) => {
+        LP.setup(0);
+        const ow = W.shotFree, ow2 = W.walkable, wz = P.z + 2.5;
+        if (wall) {
+          W.shotFree = function (x, z, pad) { return Math.abs(z - wz) < 0.4 ? false : ow.call(W, x, z, pad); };
+          W.walkable = function (x, z, pad) { return Math.abs(z - wz) < 0.4 ? false : ow2.call(W, x, z, pad); };
+        }
+        try {
+          const b = U.mob('brute', 0, 5, { elite: true });
+          b.hp = b.maxHp = 1e6;
+          const o = U.mob('husk', 4, -1);
+          o.hp = o.maxHp = 1e6;
+          U.run(0.1);
+          G.breakEnemy(b);
+          T.aim(b.x, b.z);
+          LP.V();
+          const fin = !!(P.ult && P.ult.fin);
+          const tgt = L.charges.map((c) => (c.e === b ? 'b' : c.e === o ? 'o' : '-')).join('');
+          let n = 0;
+          while (P.ult && n++ < 240) G.tick(1 / 60);
+          U.run(0.5);
+          return { fin, tgt, exec: !!b.executed || b.dead, v: G.save.ult, n };
+        } finally {
+          W.shotFree = ow;
+          W.walkable = ow2;
+          G.clearEnemies();
+          G.clearMinions();
+          U.run(3.2);
+        }
+      };
+      out.open = run1(false);
+      out.wall = run1(true);
+      return out;
+    });
+    assert(r.open.fin && r.open.tgt === 'bbbb' && r.open.exec && r.open.v >= 30, '终式：4 位都冲破绽中的敌人、处决、返还 30：' + JSON.stringify(r));
+    assert(!r.wall.fin && !r.wall.tgt.includes('b') && !r.wall.exec, '隔着墙：不冲、不处决：' + JSON.stringify(r));
+    return '处决后烬魄 ' + Math.round(r.open.v);
+  });
+
+  await step('万灯归魂·状态栏：灯圈期间有一格（写几位英灵、倒计时 6 秒，50 级写余灯）；到点收掉', async () => {
+    await loadRaw(50, null, 'lamp');
+    await ev(LAMPDEF);
+    const r = await ev(() => {
+      const out = {};
+      LP.setup(0);
+      const view = () => { G.status.tick(performance.now(), true); return G.status.view(); };
+      try {
+        LP.big(0, 5);
+        out.before = view().includes('lampult');
+        LP.V();
+        U.run(0.5);
+        out.on = view().includes('lampult');
+        const tip = G.status.tipHtml('lampult');
+        out.tip = [tip.includes('4'), tip.includes('余灯')];
+        out.t = +G.status.by.lampult.d.t().toFixed(2);
+        U.run(G.ULT.lamp.dur);
+        out.after = view().includes('lampult');
+      } finally {
+        G.clearEnemies();
+        G.clearMinions();
+      }
+      return out;
+    });
+    assert(!r.before && r.on && r.tip.every(Boolean) && r.t > 5 && r.t < 6 && !r.after, '灯圈期间一格、到点收掉：' + JSON.stringify(r));
+    return '剩 ' + r.t + ' 秒';
+  });
+
+  await step('万灯归魂·英灵模型（summon-lampspirit-01）：mob-lampspirit 包按需加载（不在启动包里、不算新怪），两档面数在预算内、骨骼和游魂一样；包到了召出的持灯英灵用 AI 身子（剑和灯照旧挂在手上），包没到（按住）用仆从的身子当替身', async () => {
+    await loadRaw(12, null, 'lamp');
+    await ev(LAMPDEF);
+    const r = await ev(async () => {
+      const W = G.world, A = G.assets, out = {};
+      const charsModels = Object.keys(((window.CA_ASSETS || {}).chars || {}).models || {});
+      out.pack = { known: A.known('mob-lampspirit'), inChars: charsModels.some((k) => /^ailampspirit_/.test(k)), mobKind: W.mobKinds().indexOf('lampspirit') >= 0 };
+      await W.mobNeed(['lampspirit']);
+      out.info = W.mobModelInfo('lampspirit');
+      out.huskBones = (W.mobModelInfo('husk').hi || {}).bones;
+      const look = () => LP.spirits().map((m) => {
+        const rg = m.ent.rig;
+        let nan = 0;
+        for (let i = 0; i < m.ent.out.length; i++) if (!Number.isFinite(m.ent.out[i])) nan++;
+        return { model: rg.cModel || null, ai: !!rg.aiLamp, h: +(rg.height * m.ent.k).toFixed(2), gear: !!(rg.sockets && rg.sockets.handL && rg.sockets.weapon), nan };
+      });
+      LP.setup(0);
+      try {
+        W.mobHold('lampspirit', true);
+        out.v1 = LP.V();
+        U.run(1.2);
+        out.held = look();
+        U.run(9.5);
+        W.mobHold('lampspirit', false);
+        out.v2 = LP.V();
+        U.run(1.2);
+        out.on = look();
+        out.rq = W.rigQual('lampspiritAI');
+      } finally {
+        W.mobHold('lampspirit', false);
+      }
+      return out;
+    });
+    const i = r.info, H0 = r.held, H1 = r.on;
+    assert(r.pack.known && !r.pack.inChars && !r.pack.mobKind, 'mob-lampspirit 包应当登记了、不在 chars 包里、也不算新怪（W.mobKinds）：' + JSON.stringify(r.pack));
+    assert(i.hi && i.lo && i.hi.tris <= 3000 && i.lo.tris <= 2000 && i.lo.tris < i.hi.tris && i.hi.bones.join() === i.lo.bones.join(), '两档模型的面数 / 骨骼不对：' + JSON.stringify([i.hi && i.hi.tris, i.lo && i.lo.tris]));
+    assert(r.huskBones && i.hi.bones.slice().sort().join() === r.huskBones.slice().sort().join(), '骨骼集合应和游魂一样（标准 41 根）');
+    assert(r.v1 && r.v2, '两次都应放得出来：' + JSON.stringify([r.v1, r.v2]));
+    assert(H0.length === 4 && H0.every((x) => !x.ai && !/^ailampspirit_/.test(x.model || '') && x.gear && x.nan === 0), '包没到（按住）时应是仆从身子的替身、剑和灯在：' + JSON.stringify(H0));
+    assert(H1.length === 4 && H1.every((x) => x.ai && x.model === 'ailampspirit' + (r.rq === 'low' ? '_lo' : '_hi') && x.gear && x.nan === 0 && x.h > 1.8 && x.h < 2.4), '包到了召出的应是 AI 身子（按建骨架时的画质挑档）、剑和灯在、身高 1.8–2.4 m：' + JSON.stringify(H1) + ' rq ' + r.rq);
+    return '高 / 低 ' + i.hi.tris + ' / ' + i.lo.tris + ' 面；替身 ' + (H0[0].model || '程序化') + ' → ' + H1[0].model + '，身高 ' + H1[0].h + ' m';
+  });
+
+  await step('万灯归魂·演出三档：关 / 完整 / 简短 / 关 各打一遍同一场（固定随机数），7 秒后的局面和取随机数次数逐位一样；结束后轮廓光、HUD 复原', async () => {
+    await loadRaw(12, null, 'lamp');
+    await ev(LAMPDEF);
+    const out = [];
+    for (const mode of ['off', 'full', 'short', 'off']) {
+      out.push(await ev((mode) => {
+        const P = G.player, S = G.state, W = G.world;
+        LP.setup(0);
+        G.setCutinMode(mode);
+        T.tp(P.x, P.z);
+        P.face = 0;
+        U.run(0.3);
+        const rim0 = P.ent.uRim.value.toArray().map((v) => v.toFixed(4)).join();
+        const base = Math.random;
+        let seed = 4242, calls = 0;
+        Math.random = function () { calls++; seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; return seed / 4294967296; };
+        try {
+          G.summonMinion('thrall', P.x - 1, P.z - 1);
+          const es = [U.mob('brute', 0.4, 5, { elite: true, awake: true }), U.mob('husk', -2, 5.5, { awake: true }), U.mob('husk', 2.2, 6, { awake: true })];
+          for (const e of es) { e.hp = e.maxHp = e.maxHp * 60; e.speed = e.speedBase = 2; }
+          G.save.ult = 100;
+          T.aim(P.x, P.z + 5);
+          G.press('KeyV');
+          let n = 0, k = 0, cut = 0;
+          while (k < 420 && n++ < 1600) {
+            const tb = S.time;
+            G.tick(1 / 60);
+            if (S.time !== tb) k++;
+            if (n % 6 === 0) W.update(1 / 60);
+            if (G.cutin.on()) cut = Math.max(cut, G.cutin.time());
+          }
+          const f = (v) => (typeof v === 'number' ? (Number.isFinite(v) ? v.toFixed(4) : String(v)) : v === undefined || v === null ? '-' : String(v));
+          const parts = ['P:' + [P.x, P.z, P.face, P.life, G.save.ult].map(f).join(',')];
+          for (const e of S.enemies) parts.push('E:' + e.type + ':' + [e.x, e.z, e.hp, e.dead ? 1 : 0, e.state, e.poise].map(f).join(','));
+          for (const m of S.minions) parts.push('M:' + m.kind + ':' + [m.x, m.z, m.hp, m.dead ? 1 : 0].map(f).join(','));
+          const str = parts.join('|') + '|R:' + calls;
+          let h = 2166136261;
+          for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619);
+          W.update(1 / 60);
+          return { mode, hash: (h >>> 0).toString(16), calls, cut: +cut.toFixed(2), rim: P.ent.uRim.value.toArray().map((v) => v.toFixed(4)).join() === rim0, html: document.documentElement.classList.contains('cutin-on') };
+        } finally {
+          Math.random = base;
+          G.clearEnemies();
+          G.clearMinions();
+        }
+      }, mode));
+    }
+    assert(out.every((o) => o.hash === out[0].hash), '三档的局面应逐位一样：' + JSON.stringify(out));
+    assert(out.every((o) => o.rim && !o.html) && out[1].cut > 1.5 && out[2].cut < 0.5 && out[0].cut === 0, '画面复原、演出长短：' + JSON.stringify(out));
   });
 
   await step('索命印：朝准星附近的敌人射出，留下印 12 秒，打它的伤害 ×1.20；同一时间只有 1 个（再放换目标）；它死了印跳给 8 米内最近的；连索：增伤 ×1.14、跳走时原地炸开；定命：增伤 ×1.30、不跳；只有双匕和猎弓能用', async () => {
