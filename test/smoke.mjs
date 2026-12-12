@@ -22408,7 +22408,7 @@ async function mainBody() {
       };
     });
 
-  await step('异兆选址：5 区 × 20 个种子 × 8 种，点位都合规（离起点 ≥ 12 m、不进场地、离场地门 ≥ 18 m、不在灼烧 / 薄冰上、彼此 ≥ 25 m）；找不到点位时换下一种、不报错', async () => {
+  await step('异兆选址：5 区 × 20 个种子 × 9 种，点位都合规（离起点 ≥ 12 m、不进场地、离场地门 ≥ 18 m、不在灼烧 / 薄冰上、彼此 ≥ 25 m）；找不到点位时换下一种、不报错', async () => {
     await encKit();
     const r = await ev(() => {
       const W = G.world, S = G.state, E = G.ENC, bad = [], n = {};
@@ -22419,7 +22419,7 @@ async function mainBody() {
           G.enterZone(z, 1);
           msMax = Math.max(msMax, S.zone.ms.enc); // 正常进区（掷 1–2 个）的选址耗时
           const zone = S.zone, a = zone.arena;
-          // 每种单独放一次（数能不能放上），再 8 种一起放（间距约束最紧；大房间点位被前几种占掉时后面的换不到，属正常）
+          // 每种单独放一次（数能不能放上），再 9 种一起放（forge-wander 加了铁匠；间距约束最紧；大房间点位被前几种占掉时后面的换不到，属正常）
           const lists = G.ENC_IDS.map((k) => {
             const l = G.rollEncounters(zone, 1, [k]).slice();
             if (l.length) n[k] = (n[k] || 0) + 1;
@@ -22459,7 +22459,7 @@ async function mainBody() {
       return { bad: bad.slice(0, 6), nBad: bad.length, placed, n, msMax: +msMax.toFixed(2), fb, none };
     });
     assert(!r.nBad, '有不合规的点位：' + JSON.stringify(r.bad));
-    for (const k of ['guard', 'box', 'wanderer', 'shrine', 'trial', 'trader', 'echo', 'ember']) assert(r.n[k] >= 60, k + ' 在 100 个布局里单独放能放上的次数太少：' + JSON.stringify(r.n));
+    for (const k of ['guard', 'box', 'wanderer', 'shrine', 'trial', 'trader', 'echo', 'ember', 'smith']) assert(r.n[k] >= 60, k + ' 在 100 个布局里单独放能放上的次数太少：' + JSON.stringify(r.n));
     assert(r.fb === 'shrine' && r.none === 0, '找不到点位时应换下一种 / 一个都不放：' + JSON.stringify(r));
     // 「选址单次不到 5 ms」是游戏用 performance.now 量的耗时，在 test:timed 里（计时｜异兆选址）
     return '放上 ' + r.placed + ' 个，各种 ' + JSON.stringify(r.n) + '，选址最慢 ' + r.msMax + ' ms';
@@ -33725,6 +33725,296 @@ async function smithSteps() {
     assert(r.smith.join() === '1,false,false' && r.zero === 0, 'smith 只认 1；什么都没有的老存档 0 火星：' + JSON.stringify([r.smith, r.zero]));
     return '会改的 ' + r.crafter[0] + '，攒着的 ' + r.hoarder[0] + '，1 级 ' + r.lv1[0];
   });
+
+  // ---------------- 路上的铁匠（forge-wander）：异兆 smith ----------------
+  await step('铁匠·路上·掷法（forge-wander）：没认识铁匠时掷异兆和加他之前一模一样（5 区 × 层级 0 / 1 × 6 个种子：种类、点位、Math.random 次数都相同），一次都没掷到他；认识以后才进池子（层级 0 权重 12、层级 1 为 9）、确实掷得到；余烛殿里是 0', async () => {
+    await open('');
+    await install();
+    const r = await ev(() => {
+      const S = G.save, St = G.state, out = { n: 0, same: 0, diff: [], unmet: 0, met: 0, metDiff: 0, open: 0, rnd: 0 };
+      S.seenHelp = S.seenStory = true;
+      T.hintsSeen();
+      G.ui.close();
+      G.debug.hold(true);
+      G.debug.god(true);
+      delete S.smith;
+      const mul = (a) => () => {
+        a = (a + 0x6d2b79f5) >>> 0;
+        let t = a;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+      const R0 = Math.random;
+      const roll = (t, seed) => {
+        const f = mul(seed);
+        let n = 0;
+        Math.random = () => (n++, f());
+        try {
+          G.rollEncounters(St.zone, t);
+        } finally {
+          Math.random = R0;
+        }
+        return { k: St.enc.map((e) => e.kind + '@' + e.site.x.toFixed(2) + ',' + e.site.z.toFixed(2)).join(' '), n, smith: St.enc.some((e) => e.kind === 'smith') };
+      };
+      // 加铁匠之前（main 01dcdff）的掷法：表里没有 smith 这一行，ENC_IDS 8 种，权重就是表里的数
+      const ids = G.ENC_IDS, encW = G.encW, D = G.ENCOUNTERS.smith;
+      const old = (t, seed) => {
+        G.ENC_IDS = ids.filter((k) => k !== 'smith');
+        delete G.ENCOUNTERS.smith;
+        G.encW = (id, wi) => G.ENCOUNTERS[id].w[wi];
+        try {
+          return roll(t, seed);
+        } finally {
+          G.ENC_IDS = ids;
+          G.ENCOUNTERS.smith = D;
+          G.encW = encW;
+        }
+      };
+      for (let z = 0; z < 5; z++)
+        for (let t = 0; t < 2; t++)
+          for (let s = 0; s < 6; s++) {
+            G.debug.zoneSeed(5100 + z * 37 + t * 11 + s);
+            G.enterZone(z, t, null, s % 3);
+            const seed = 77 + z * 100 + t * 10 + s;
+            // 选址的候选点按种类第一次用到时才算（W.encCands，会取随机数）、算完存在 zone 上：先把四种都算好，两边比的都是「已经算好」的状态
+            G.rollEncounters(St.zone, t, G.ENC_IDS.slice());
+            const a = old(t, seed), b = roll(t, seed), b2 = roll(t, seed), a2 = old(t, seed); // 两种先后各比一次
+            out.n++;
+            if (St.zone.spec && St.zone.spec.open) out.open++;
+            out.rnd += a.n;
+            if (a.k === b.k && a.n === b.n && a2.k === b2.k && a2.n === b2.n && a.k === a2.k) out.same++;
+            else if (out.diff.length < 4) out.diff.push([z, t, s, a, b, a2, b2]);
+            if (b.smith) out.unmet++;
+            S.smith = 1;
+            const c = roll(t, seed);
+            delete S.smith;
+            if (c.smith) out.met++;
+            if (c.k !== b.k) out.metDiff++;
+          }
+      G.debug.zoneSeed(null);
+      out.w = [G.encW('smith', 0), G.encW('smith', 1)];
+      S.smith = 1;
+      out.wMet = [G.encW('smith', 0), G.encW('smith', 1), G.encW('trader', 0), G.encW('trader', 1)];
+      const mt = S.maxTier;
+      S.maxTier = Math.max(S.maxTier, 2);
+      G.enterPinnacle(2);
+      out.pin = [!!St.pin, G.encW('smith', 0), G.encW('smith', 1), St.enc.length];
+      S.maxTier = mt;
+      delete S.smith;
+      G.enterZone(0, 0);
+      return out;
+    });
+    assert(r.same === r.n && !r.diff.length, '没认识铁匠时掷异兆应和加他之前一模一样（种类、点位、随机数次数）：' + r.same + ' / ' + r.n + ' ' + JSON.stringify(r.diff));
+    assert(r.unmet === 0, '没认识铁匠时不该掷到他：' + r.unmet);
+    assert(r.w.join() === '0,0' && r.wMet.join() === '12,9,20,8', '权重：没认识 0 / 0，认识以后 12 / 9（拾烬客 20 / 8 不变）：' + JSON.stringify([r.w, r.wMet]));
+    assert(r.met >= 8 && r.metDiff >= r.met, '认识以后应掷得到他（' + r.n + ' 次进区里至少 8 次）：' + JSON.stringify({ met: r.met, metDiff: r.metDiff }));
+    assert(r.pin.join() === 'true,0,0,0', '余烛殿里铁匠的权重是 0、没有异兆：' + JSON.stringify(r.pin));
+    return r.n + ' 次进区（开放式 ' + r.open + '）掷法相同，随机数共 ' + r.rnd + ' 次；认识以后 ' + r.met + ' 次掷到他';
+  });
+
+  await step('铁匠·路上·几率（forge-wander，认识了铁匠）：固定种子在 3 区第 1 片各掷 240 次，掷到铁匠 / 拾烬客的比例和按权重不放回抽 3 个（层级 0）/ 4 个（层级 1）算出来的差不到 0.07', async () => {
+    const r = await ev(() => {
+      const S = G.save, St = G.state, out = {};
+      S.smith = 1;
+      const R0 = Math.random;
+      let a = 4242;
+      const f = () => {
+        a = (a + 0x6d2b79f5) >>> 0;
+        let t = a;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+      // 按权重不放回抽 k 个，各种被抽到的几率
+      const incl = (W, k) => {
+        const p = {};
+        for (const id in W) p[id] = 0;
+        const rec = (pool, k, pr) => {
+          if (!k) return;
+          const s = Object.values(pool).reduce((x, y) => x + y, 0);
+          for (const id in pool) {
+            const q = (pr * pool[id]) / s;
+            p[id] += q;
+            const r2 = Object.assign({}, pool);
+            delete r2[id];
+            rec(r2, k - 1, q);
+          }
+        };
+        rec(W, k, 1);
+        return p;
+      };
+      for (const t of [0, 1]) {
+        const W = {};
+        for (const id of G.ENC_IDS) if (G.encW(id, t) > 0) W[id] = G.encW(id, t);
+        const cnt = { smith: 0, trader: 0 }, lens = {};
+        let n = 0;
+        for (let z = 0; z < 3; z++) {
+          G.debug.zoneSeed(6200 + z * 13 + t);
+          G.enterZone(z, t, null, 0);
+          Math.random = f;
+          try {
+            for (let i = 0; i < 80; i++) {
+              G.rollEncounters(St.zone, t);
+              n++;
+              lens[St.enc.length] = (lens[St.enc.length] || 0) + 1;
+              for (const e of St.enc) if (e.kind in cnt) cnt[e.kind]++;
+            }
+          } finally {
+            Math.random = R0;
+          }
+        }
+        const k = +Object.keys(lens).sort((x, y) => lens[y] - lens[x])[0];
+        const p = incl(W, k);
+        out[t] = { k, lens, smith: +(cnt.smith / n).toFixed(3), smithP: +p.smith.toFixed(3), trader: +(cnt.trader / n).toFixed(3), traderP: +p.trader.toFixed(3) };
+      }
+      G.debug.zoneSeed(null);
+      delete S.smith;
+      G.enterZone(0, 0);
+      return out;
+    });
+    for (const t of [0, 1]) {
+      const o = r[t];
+      assert(o.k === (t ? 4 : 3), '层级 ' + t + ' 每次进区应掷 ' + (t ? 4 : 3) + ' 个：' + JSON.stringify(o));
+      assert(Math.abs(o.smith - o.smithP) < 0.07 && Math.abs(o.trader - o.traderP) < 0.07, '层级 ' + t + ' 掷到的比例应接近按权重算的：' + JSON.stringify(o));
+    }
+    return '层级 0 铁匠 ' + r[0].smith + '（算 ' + r[0].smithP + '）拾烬客 ' + r[0].trader + '（' + r[0].traderP + '）；层级 1 铁匠 ' + r[1].smith + '（' + r[1].smithP + '）拾烬客 ' + r[1].trader + '（' + r[1].traderP + '）';
+  });
+
+  await step('铁匠·路上·说话（forge-wander，认识了铁匠）：走近他醒来站出来、小地图上是铁匠的图标；F 指着他（小签「说话」），说话后打招呼 1 秒再开铁匠页、按钮写「免费改这一次」；改不成不用掉，改成一次后免费没了、第二次照常付钱、图标变暗；刻式不免费；之后 F 直接开铁匠页（小签「改装备」）；换区他和免费一起没了；旁白开着时说一句、放完再开；存档不多键，重载后没有免费', async () => {
+    await open('');
+    await smithKit();
+    const r = await ev(() => {
+      const S = G.save, St = G.state, W = G.world, M = G.smith, out = {};
+      const by = (k) => S.bag.find((x) => x.uid === SM[k]);
+      const panel = () => document.getElementById('panel').classList.contains('on') && document.getElementById('panel-body').dataset.tab;
+      const put = () => {
+        let enc = null;
+        for (let k = 0; k < 8 && !enc; k++) {
+          G.debug.zoneSeed(7300 + k);
+          G.enterZone(1, 1, null, 0);
+          T.clearLoot();
+          G.rollEncounters(St.zone, 1, ['smith']);
+          enc = St.enc[0] || null;
+        }
+        G.debug.zoneSeed(null);
+        return enc;
+      };
+      G.persist();
+      const raw0 = Object.keys(JSON.parse(localStorage.getItem('cinder-abyss-save-v1') || '{}')).sort().join();
+      const enc = put();
+      out.put = !!enc && enc.kind === 'smith' && enc.site.type === 'nook';
+      if (!out.put) return out;
+      out.sleep = [enc.live, !!enc.npc, enc.free, W.smiths().length];
+      const s = enc.site;
+      T.tp(s.x, s.z + 1.2);
+      G.debug.step(0.1);
+      out.wake = [enc.live, !!enc.npc, W.smiths().length, enc.st];
+      // 小地图：图标是 smith（免费还在），图集里有 smith / smith_dim
+      const hide = W.mmHide;
+      W.mmHide = null;
+      W.render();
+      out.mm = [W.minimapIcons().list.some((d) => d.id === 'smith'), G.mmIcons.has('smith'), G.mmIcons.has('smith_dim'), G.mmIcons.label('smith')];
+      const ft = G.fTarget();
+      out.f = [ft && ft.kind, ft && ft.ref === enc];
+      G.ui.update();
+      const pr = G.ui.promptState().find((q) => q.id === 'encsmith');
+      out.pr = pr && pr.on && pr.label;
+      out.press = G.pickupNearest();
+      out.talk = [enc.st, panel(), M.free()];
+      G.debug.step(0.5);
+      out.mid = [enc.st, panel()];
+      G.debug.step(0.7);
+      out.open = [enc.st, panel(), M.free(), enc.free];
+      // 点一件装备、一种改法，看付钱按钮的字（同「铁匠·界面」）
+      G.ui.open('smith', SM.rare);
+      const opt = document.querySelector('[data-act="sm-op"][data-op="val"]');
+      if (opt) opt.click();
+      out.btn = (document.querySelector('.smith-pay') || {}).textContent;
+      const s0 = M.sparks();
+      const f0 = M.craft(by('full'), 'add');
+      out.fail = [f0.ok, M.free(), enc.free, s0 - M.sparks()];
+      const f1 = M.craft(by('rare'), 'swap', 1);
+      out.used = [f1.ok, f1.free, f1.paid, M.free(), enc.free, s0 - M.sparks()];
+      const f2 = M.craft(by('rare'), 'swap', 1);
+      out.paid = [f2.ok, f2.free, f2.paid, s0 - M.sparks()];
+      // 刻式：路上的铁匠不管换刻式，照常收火星（第一次选过的技能，换一次 = 刻式价）
+      enc.free = 1;
+      const sk = Object.keys(G.SKILLS).find((id) => G.SKILLS[id].variants);
+      const vf = S.variantFree;
+      S.variantFree = Object.assign({}, vf || {}, { [sk]: 1 });
+      out.variant = [M.free(), G.variantCost(sk), G.smithVariantCost(S.level)];
+      S.variantFree = vf;
+      enc.free = 0;
+      G.ui.close();
+      W.render();
+      out.mmDim = W.minimapIcons().list.some((d) => d.id === 'smith_dim');
+      W.mmHide = hide;
+      G.ui.update();
+      const pr2 = G.ui.promptState().find((q) => q.id === 'encsmith');
+      out.pr2 = pr2 && pr2.on && pr2.label;
+      out.again = [G.pickupNearest(), panel(), enc.st];
+      G.ui.close();
+      // 换区：铁匠的外观和免费一起没了
+      G.enterZone(1, 1, null, 1);
+      out.zone = [W.smiths().length, M.free(), St.enc.some((e) => e.kind === 'smith' && e === enc)];
+      G.persist();
+      out.raw = [raw0, Object.keys(JSON.parse(localStorage.getItem('cinder-abyss-save-v1'))).sort().join()];
+      // 旁白开着（下面让真的帧跑：旁白卡跟着画面的帧走，G.debug.step 里不放）：再放一个，F 说话
+      const e2 = put();
+      T.tp(e2.site.x, e2.site.z + 1.2);
+      G.debug.step(0.1);
+      window.__noStory = false;
+      window.__fwE2 = e2;
+      G.pickupNearest();
+      out.narr0 = [!!e2.narr, G.ui.narrBusy('m.smithw'), e2.st, panel()];
+      for (const e of St.enemies) e.awake = false;
+      G.debug.hold(false);
+      return out;
+    });
+    // 旁白放完（最多 9 秒，加上卡片自己的淡入淡出）才开铁匠页：等面板开，最多 15 秒
+    let seenLine = false;
+    for (let i = 0; i < 60; i++) {
+      const s = await ev(() => ({ line: document.getElementById('narr').textContent, open: document.getElementById('panel').classList.contains('on') }));
+      if (/又碰上了。这回不收你火星。/.test(s.line)) seenLine = true;
+      if (s.open) break;
+      await sleep(250);
+    }
+    const nb = await ev(() => {
+      const e2 = window.__fwE2, out = [e2.st, document.getElementById('panel').classList.contains('on') && document.getElementById('panel-body').dataset.tab, G.seen('m.smithw'), G.smith.free(), +e2.t.toFixed(2), G.ui.narrBusy('m.smithw')];
+      window.__noStory = true;
+      G.debug.hold(true);
+      G.ui.close();
+      G.persist();
+      return out;
+    });
+    r.narr = r.narr0.concat([seenLine], nb);
+    assert(r.put, '强制放一个铁匠异兆（nook）：' + JSON.stringify(r));
+    assert(r.sleep.join() === 'false,false,1,0' && r.wake.join() === 'true,true,1,idle', '掷到时还没站出来（free 1），走近醒来站出来：' + JSON.stringify([r.sleep, r.wake]));
+    assert(r.mm[0] && r.mm[1] && r.mm[2] && r.mm[3] === '铁匠 · 免费改一次', '小地图上应是铁匠的图标（图集有 smith / smith_dim）：' + JSON.stringify(r.mm));
+    assert(r.f.join() === 'enc,true' && r.pr === '说话', 'F 应指着他、小签「说话」：' + JSON.stringify([r.f, r.pr]));
+    assert(r.press && r.talk.join() === 'talk,false,0' && r.mid.join() === 'talk,false', '说话时先打招呼，不立刻开面板：' + JSON.stringify([r.talk, r.mid]));
+    assert(r.open.join() === 'done,smith,1,1', '打完招呼打开铁匠页，免费 1 次：' + JSON.stringify(r.open));
+    assert(r.btn === '免费改这一次', '付钱按钮应写「免费改这一次」：' + JSON.stringify(r.btn));
+    assert(r.fail.join() === 'false,1,1,0', '改不成不用掉免费、不扣火星：' + JSON.stringify(r.fail));
+    assert(r.used.join() === 'true,true,0,0,0,0', '免费改一次：不扣火星，免费用掉：' + JSON.stringify(r.used));
+    assert(r.paid[0] && !r.paid[1] && r.paid[2] === 60 && r.paid[3] === 60, '第二次照常付钱（20 级换一条 60）：' + JSON.stringify(r.paid));
+    assert(r.variant[0] === 1 && r.variant[1] === r.variant[2] && r.variant[1] > 0, '路上的铁匠不管刻式：免费还在时换刻式照常收火星：' + JSON.stringify(r.variant));
+    assert(r.mmDim, '免费用掉后小地图图标变暗（smith_dim）');
+    assert(r.pr2 === '改装备' && r.again.join() === 'true,smith,done', '说过话以后 F 直接开铁匠页、小签「改装备」：' + JSON.stringify([r.pr2, r.again]));
+    assert(r.zone.join() === '0,0,false', '换区后他和免费一起没了：' + JSON.stringify(r.zone));
+    // narr：[排上了, 在排, talk, 没开面板, 放过那句, done, smith, 见闻记下, 免费 1, 说了多久, 放完了]
+    assert(r.narr.slice(0, 4).join() === 'true,true,talk,false' && r.narr[4] && r.narr.slice(5, 9).join() === 'done,smith,true,1' && r.narr[9] > 1 && r.narr[9] <= 9.5 && !r.narr[10], '旁白开着：说一句「又碰上了。这回不收你火星。」、放完（最多 9 秒）再开铁匠页、见闻记下、免费 1 次：' + JSON.stringify(r.narr));
+    assert(r.raw[0] === r.raw[1], '存档顶层不该多出键：' + JSON.stringify(r.raw));
+    const k1 = await smithKeys();
+    await page.reload({ timeout: 90000 });
+    await install();
+    const back = await ev(() => ({ free: G.smith.free(), smiths: G.world.smiths().length, enc: G.state.enc.filter((e) => e.free > 0).length, seen: G.seen('m.smithw') }));
+    const k2 = await smithKeys();
+    assert(back.free === 0 && back.seen, '重载后没有免费（见闻还记着）：' + JSON.stringify(back));
+    assert(!k1.length && !k2.length, '存档里只该有顶层的 spark / smith，免费那次不进存档：' + k1.concat(k2).join('，'));
+    return '醒来 / 说话 1.2 s 开页 / 改不成不用 / 免费 1 次 / 第二次付 60 / 旁白开着 ' + r.narr[9] + ' s 后开页';
+  });
 }
 
 // 每种改法都掷到 100 件以上
@@ -37988,8 +38278,8 @@ async function titleSteps() {
         G.save.quest.told = keepTold;
       }
     });
-    // forge-live：多了一条「第一次见铁匠」（m.smith），41 → 42 条，没看过的 36 → 37
-    assert(r.on === '见闻' && r.note === '已见 5 / 42' && r.n === 42 && r.dots === 37, '见闻页应列 42 条、看过 5 条：' + JSON.stringify(r));
+    // forge-live：多了一条「第一次见铁匠」（m.smith），41 → 42 条，没看过的 36 → 37；forge-wander：再多一条「路上碰到铁匠」（m.smithw），→ 43 / 38
+    assert(r.on === '见闻' && r.note === '已见 5 / 43' && r.n === 43 && r.dots === 38, '见闻页应列 43 条、看过 5 条：' + JSON.stringify(r));
     const want = ['巨像倒了，吞下去的炉火散了一地。', '熔岩原', '熔渣巨像 · 吞炉的', '活人？少见。', '灰烬荒原 我在这村里打了一辈子铁。'];
     assert(want.every((w) => r.seen.some((s) => s.includes(w))), '看过的几条应写出来：' + JSON.stringify(r.seen));
     return r.note;

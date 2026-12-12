@@ -6435,6 +6435,7 @@
       }
       const dim = e.st === 'done' || e.st === 'fail', sfx = dim ? '_dim' : '';
       if (e.kind === 'trader') mmPush('trader', px, pz, 'trader', null);
+      else if (e.kind === 'smith') mmPush(e.free > 0 ? 'smith' : 'smith_dim', px, pz, 'smith', e.free > 0 ? null : MM_DIM); // 路上的铁匠（forge-wander）：免费的用掉了变暗
       else if (e.kind === 'shrine') mmPush(dim ? 'shrine_dim' : 'shrine', px, pz, 'shrine', dim ? MM_DIM : null);
       else {
         const ea = MM_EV[e.kind] || (MM_EV[e.kind] = [{ kind: e.kind, dim: false }, { kind: e.kind, dim: true }]);

@@ -2497,7 +2497,7 @@
     }
     let soul = '';
     for (const z of G.ZONES) if (ST.souls[z.id]) soul += row(G.seen('s.' + z.id), G.seen('s.' + z.id) ? z.name : '', ST.souls[z.id].lines);
-    const smith = row(G.seen('m.smith'), '', ST.smith.meet); // forge-live：第一次见铁匠
+    const smith = row(G.seen('m.smith'), '', ST.smith.meet) + row(G.seen('m.smithw'), '', [ST.smith.wander]); // forge-live：第一次见铁匠；forge-wander：路上碰到
     const body = sec(G.T('旁白'), nar) + sec(G.T('各地'), areas) + sec(G.T('首领'), boss) + sec(G.ENCOUNTERS.trader.name, trd) + sec(G.T('游魂'), soul) + sec(G.T('铁匠'), smith);
     return '<div class="sec-title sm codex-t">' + G.T('见闻') + '<span class="sec-note">' + G.TF('已见 {n} / {total}', { n: seen, total }) + '</span></div><div class="lore">' + body + '</div>';
   }
@@ -6607,6 +6607,11 @@
     if (!G.storyOn()) return false;
     return narrPush({ id: 'm.smith', kind: 'smith', lines: G.STORY.smith.meet, who: G.T('铁匠') }, true);
   }
+  // game.js 路上碰到的铁匠（异兆 smith，forge-wander）说话时调：一句，马上放。关掉故事时不放，返回 false（铁匠页照样打开）
+  function smithWander() {
+    if (!G.storyOn()) return false;
+    return narrPush({ id: 'm.smithw', kind: 'smith', lines: [G.STORY.smith.wander], who: G.T('铁匠') }, true);
+  }
   // 这张卡还在放 / 在排（game.js 等铁匠的话说完再开铁匠页）
   const narrBusy = (id) => !!((nc.cur && nc.cur.id === id) || nc.q.some((x) => x.id === id));
   // 战斗结束了没有：玩家活着、在区域里、素材载好了，没有醒着的敌人，也没有敌方的预警圈
@@ -6884,6 +6889,7 @@
       G.T('<b style="color:#ff9a3c">游荡者</b>：带名号的精英。<b style="color:#5fe0f0">祈坛</b>：走近即可获得一种增益。') +
       G.T('<b style="color:#ff5a4a">试锋</b>：跨过符文开始限时试炼。<b style="color:#5fe07a">拾烬客</b>：按 <kbd>F</kbd> 交易。') +
       G.T('<b style="color:#ff9a9a">残影</b>：清空房间后首领残影浮现。<b style="color:#ff8a3c">落烬</b>：触碰烬核，打碎四块烬晶。</p>') +
+      (G.smith.met() ? G.T('<p><b style="color:#f2c48a">铁匠</b>：认识他以后偶尔在路上碰到，按 <kbd>F</kbd> 说话，免费改一次装备，离开这片地图就作废。</p>') : '') +
       G.TF('<p>轮回 {t} 起，区域首领和异兆（守隙、游荡者、缚匣、试锋、落烬）会掉<b>烛芯</b>，用来开启巅峰首领。几率看这次进区选的印：{rates}，没有保底。</p>', { t: G.FRAG_DROP.minTier, rates: fragRates() }) +
       // 余烛殿（D5）
       G.T('<div class="sec-title">余烛殿</div>') +
@@ -9383,6 +9389,20 @@
     });
   }
 
+  // 路上的铁匠（异兆 smith，forge-wander）：F 先说话，说过以后 F 打开铁匠页（这次进区还有免费改的话照样免费）
+  addPrompt({
+    id: 'encsmith',
+    label: (enc) => (enc.st === 'done' ? G.T('改装备') : G.T('说话')),
+    target: (ft) => (ft.kind === 'enc' && ft.ref.kind === 'smith' ? ft.ref : null),
+    at: (enc) => ({ x: enc.site.x, y: (enc.npc && enc.npc.headY) || 2.3, z: enc.site.z }),
+    tag: (enc) => (enc.npc && enc.npc.tagAt ? (G.uiK || 1) === 1 ? enc.npc.tagAt : enc.npc.tagAt.map((v) => v / G.uiK) : null),
+    tagHalf: 16,
+    onShow: (enc) => {
+      const N = encHud.note;
+      if (N && N.st === 'hint' && N.kind === enc.kind) N.until = performance.now();
+    },
+  });
+
   // 传送门（portal-interact）：走近不再自己传送，F 才走进去。首领的门打开地图，出口的门（portal.to）进下一片，写出那一片的名字。
   // range = G.PORTAL_R（F 够得着的距离），走进 2.0 m 亮起
   addPrompt({
@@ -10930,6 +10950,7 @@
     onPickup,
     onSpark, // 加了火星（game.js G.addSpark）
     smithMeet, // 第一次跟铁匠说话：两句旁白（game.js）
+    smithWander, // 路上碰到铁匠说话：一句（game.js 异兆 smith）
     narrBusy, // 某张旁白卡还在放 / 在排
     smithTabs, // 铁匠页签露不露（game.js 写了 save.smith 以后）
     feedWarn, // 拾取时的警告（game.js）
