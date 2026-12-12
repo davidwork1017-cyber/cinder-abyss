@@ -32,6 +32,11 @@ export const DONE = {
 for (const [f, secs] of Object.entries({
   'js/ui.js': ['SMITH_TXT', 'smRange', 'smBal', 'smCells', 'smOps', 'smPool', 'smPreview', 'smResult', 'smPay', 'smithSheet', 'renderSmith', 'tipHtml'],
 })) DONE[f] = (DONE[f] || []).concat(secs);
+// —— 火星 + 铁匠上线（forge-live）——
+for (const [f, secs] of Object.entries({
+  'js/ui.js': ['sparkChip', 'sparkRes', 'onSpark', 'smithMeet', 'trdPrice', 'trdGot', 'dupSpark', 'feedDup', 'questDone'],
+  'js/game.js': ['smithPut', 'killSpark'],
+})) DONE[f] = (DONE[f] || []).concat(secs);
 // —— skills (train 2) ——
 for (const [f, secs] of Object.entries({
   'js/ui.js': [

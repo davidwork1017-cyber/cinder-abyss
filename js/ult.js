@@ -31,7 +31,7 @@
   G.CUTIN_TL = TL; // 测试读总长
   // 立绘（AI 2D 插画，用户的出图流程；来源记录在图旁边的 provenance.json）：职业 → 图片路径。
   // 只在完整演出里用；没载好（第一次、或载失败）就照没有立绘放，不等它
-  G.CUTIN_ART = { guard: 'assets/ai/splash_ult_guard/ult-guard-04.webp', hunt: 'assets/ai/splash_ult_hunter/ult-hunter-02.webp', forge: 'assets/ai/splash_ult_forge/ult-forge-06.webp' };
+  G.CUTIN_ART = { guard: 'assets/ai/splash_ult_guard/ult-guard-04.webp', hunt: 'assets/ai/splash_ult_hunter/ult-hunter-02.webp', forge: 'assets/ai/splash_ult_forge/ult-forge-06.webp', lamp: 'assets/ai/splash_ult_lamp/ult-lamp-01.webp' };
   const artImg = {}; // 职业 → { img, ok }
   function prime(cls) {
     const src = G.CUTIN_ART[cls];
@@ -164,7 +164,26 @@
     shot.ly = 1.05;
     return shot;
   }
-  const SHOTS = { guard: shotGuard, hunt: shotHunt, forge: shotForge };
+  // 掌灯人（万灯归魂）：左前方偏低的机位往上看，举过头顶的左手和那团火在画面上方；慢慢推近一点、往侧面绕
+  // （不从身后拍：她多半背靠着墙或布景，身后的机位容易钻进去）
+  function shotLamp(t) {
+    shot.fov = 42;
+    const T = TL.full;
+    const f = Math.min(1, Math.max(0, (t - T.shot[0]) / (T.shot[1] - T.shot[0])));
+    const e = ease(f);
+    const side = 1.0 - 0.18 * e; // 从主角朝向往左手边偏的角度（弧度）
+    const d = 3.8 - 0.55 * e;
+    const a = C.face + side;
+    shot.px = C.hx + Math.sin(a) * d;
+    shot.pz = C.hz + Math.cos(a) * d;
+    shot.py = 0.7 + 0.1 * e;
+    const rx = Math.cos(a), rz = -Math.sin(a);
+    shot.lx = C.hx - rx * 0.7;
+    shot.lz = C.hz - rz * 0.7;
+    shot.ly = 1.4;
+    return shot;
+  }
+  const SHOTS = { guard: shotGuard, hunt: shotHunt, forge: shotForge, lamp: shotLamp };
 
   const ctl = {
     on: () => C.on,
@@ -255,6 +274,7 @@
     const U = G.ULT[C.cls] || {};
     if (C.posed && !aborted && P.ult) {
       if (U.hops) W.play(P.ent, 'ult_hunt_rise', { dur: 0.3, contact: Math.max(0.05, U.t.lead - P.ult.t), fade: 0.05 }); // 千影：从伏低蹬起来，接第一闪
+      else if (U.lamp) W.play(P.ent, 'ult_lamp', { dur: Math.max(0.2, U.t.cast + 0.15 - P.ult.t), contact: 0.05, fade: 0.05 }); // 万灯归魂：举灯的那一下接着放完
       else W.play(P.ent, 'ult_dash', { dur: 0.5, contact: Math.max(0.05, (U.t || { dash: 0.28 }).dash - P.ult.t), fade: 0.05 });
     }
     else if (C.posed && U.over) W.stop(P.ent, 0.15); // 枪械超载：没有后续动作，直接放开姿势接着开火

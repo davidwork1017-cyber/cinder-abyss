@@ -279,3 +279,10 @@ html.ui-px :is(.m-row, .m-gt) { margin-bottom: calc(1px - var(--bw)); } /* 设�
 html.ui-px:not(.touch-ui) .m-grp { margin-bottom: 8px; } /* 选了职业会多一行，组和组之间收一点才整个放得下 */
 :where(html.ui-px) kbd { line-height: calc(18px - 3 * var(--p)); } /* 键帽的边比原来厚，字行收窄，总高还是 18 px，不把行撑高。:where：各处自己写了行高的照旧 */
 html.ui-px:not(.touch-ui) .wm-card .sh-kind { letter-spacing: 0; white-space: normal; } /* 地图区域卡的小标题：放不下就折行，不截断 */
+
+/* ---------- 铁匠页、火星（forge-live）：改法一行用货架那种行框，选中 / 悬停换亮框；火星的数不要发光 ---------- */
+html.ui-px .smith-op { --fr: var(--a-row); background: none; border-color: transparent; border-image: var(--fr) 3 fill / calc(3 * var(--p)) / 0 stretch; border-width: 1px; box-shadow: none; }
+html.ui-px .smith-op:hover:not(:disabled), html.ui-px .smith-op.on { --fr: var(--a-row-on); }
+html.ui-px .smith-op:disabled { --fr: var(--a-row); opacity: 0.7; }
+html.ui-px .smith-sp .ico, html.ui-px .spark-n .ico, html.ui-px .fd.spark .ico { filter: none; }
+html.ui-px .fd.spark b.bump { animation-timing-function: steps(3, end); }

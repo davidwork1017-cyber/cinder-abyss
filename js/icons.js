@@ -828,6 +828,17 @@
   // =====================================================================
   // 通货：两种尘是一小堆，五种石各有轮廓与刻纹
   // =====================================================================
+  // 火星（forge-live）：一团往上窜的火苗，里头一层亮的芯，右上和左边各飘一粒小火星
+  const SPARK_COL = '#ff9a3c';
+  function drawSpark(g) {
+    const fl = (p) => p.M(0, -26).Q(5, -13, 12, -5).Q(20, 5, 13, 16).Q(7, 23, 0, 23).Q(-7, 23, -13, 16).Q(-20, 5, -12, -5).Q(-6, -12, -2, -18).Q(1, -12, 0, -26).Z();
+    glow(g, fl, SPARK_COL, { blur: 8, core: SPARK_COL });
+    solid(g, fl, SPARK_COL, { hi: 0.45, lo: 0.4 });
+    solid(g, (p) => p.M(0, -6).Q(5, 2, 7, 9).Q(8, 18, 0, 19).Q(-8, 18, -7, 9).Q(-5, 2, 0, -6).Z(), '#ffd27a', { hi: 0.35 });
+    spark(g, 14, -18, 5, '#ffd27a');
+    spark(g, -15, -13, 3.6, SPARK_COL);
+  }
+
   const CUR_DRAW = {
     dust(g, col) {
       solid(g, (p) => p.M(-23, 18).Q(-16, 1, -4, 0).Q(2, -6, 9, 1).Q(19, 4, 23, 18).Z(), col, { hi: 0.4 });
@@ -2517,6 +2528,19 @@
       solid(g, (p) => p.M(4, -27).L(-11, 2).L(-1, 2).L(-6, 27).L(12, -5).L(2, -5).L(9, -27).Z(), '#6ab8ff', { hi: 0.5, lo: 0.35, bevel: 1.4, lw: UI_LW });
       glow(g, (p) => p.M(5, -20).L(-5, 0).M(1, 6).L(-2, 18), '#bfe4ff', { stroke: 2.2, blur: 4, core: '#ffffff' });
     },
+    // 万灯归魂：一盏六角提灯，笼里一团灯火，四周一圈小灯点
+    lampult(g) {
+      for (let k = 0; k < 8; k++) {
+        const a = (k / 8) * Math.PI * 2 + 0.39;
+        glow(g, (p) => p.E(Math.sin(a) * 24, Math.cos(a) * 24, 2.6), '#4fe3c8', { blur: 4, core: '#c8fff2' });
+      }
+      tube(g, (p) => p.M(-5, -21).C(-5, -28, 5, -28, 5, -21), '#5a4a3a', 3);
+      solid(g, (p) => p.M(-11, -15).L(0, -22).L(11, -15).Z(), '#5a4a3a', { hi: 0.35, lo: 0.45, bevel: 1.2, lw: UI_LW });
+      solid(g, (p) => p.M(-10, -14).L(10, -14).L(10, 11).L(-10, 11).Z(), '#ffc860', { hi: 0.5, lo: 0.3, bevel: 1.4, lw: UI_LW });
+      for (const x of [-10, 0, 10]) tube(g, (p) => p.M(x, -14).L(x, 11), '#4a3c30', 2.4);
+      glow(g, (p) => p.M(0, -8).C(5, -3, 5, 3, 0, 6).C(-5, 3, -5, -3, 0, -8).Z(), '#fff0c0', { blur: 5, core: '#ffffff' });
+      solid(g, (p) => p.M(-12, 11).L(12, 11).L(10, 16).L(-10, 16).Z(), '#6a5640', { hi: 0.35, lo: 0.45, bevel: 1.2, lw: UI_LW });
+    },
   };
   const UI_DRAW = {
     // 翻滚：一道从左下跃起、落到右下的彗尾弧，尾后三道速度线
@@ -2610,6 +2634,7 @@
       const s = ITEM_SCALE[k[1]] || 1;
       return fn ? render((g) => { g.scale(s, s); fn(g, +k[2] || 0, +k[3] || 0); }) : null;
     }
+    if (k[0] === 'spark') return render((g) => { g.scale(1.1, 1.1); drawSpark(g); });
     if (k[0] === 'cur') {
       const c = G.CURRENCY[k[1]];
       return c && CUR_DRAW[k[1]] ? render((g) => { g.scale(1.1, 1.1); CUR_DRAW[k[1]](g, c.color); }) : null;
@@ -2681,7 +2706,7 @@
     for (const id of Object.keys(UQ_DRAW)) out.push('it-uq-' + id);
     // 渊契只算拾到过的（低画质图标预热不为没见过的渊契多画画布，见设计稿的图标预热一节）；没拾到过的在图鉴里用基底的暗剪影
     for (const id of rqWarm()) out.push('it-rq-' + id);
-    for (const id of G.CUR_IDS) out.push('cur-' + id);
+    out.push('spark'); // 火星（forge-live）；旧通货的 8 个图标不再预热（forge-clean 再删画法）
     for (const id of Object.keys(G.SKILLS)) out.push('sk-' + id);
     for (const id of Object.keys(G.SUPPORTS)) out.push('sup-' + id);
     for (const id of Object.keys(AIL)) out.push('ail-' + id);
@@ -2872,6 +2897,8 @@
     item: (item, extra) => html(itemKey(item), extra),
     slot: (slot, extra) => html('it-' + slot + '-0-0', extra), // 空装备栏的占位剪影
     cur: (id, extra) => html('cur-' + id, extra),
+    spark: (extra) => html('spark', extra), // 火星
+    sparkColor: SPARK_COL,
     skill: (id, extra) => html('sk-' + id, extra),
     sup: (id, extra) => html('sup-' + id, extra),
     ail: (id, extra) => html('ail-' + id, extra),

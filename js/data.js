@@ -1052,7 +1052,7 @@
     while (Math.round(L * 0.75) < G.VARIANT_LVL) L++;
     return L;
   })();
-  G.VARIANT_COST = { cur: 'chaos', n: 1 }; // 每个技能第一次选免费，之后每换一次（含改回原式）付 1 颗乱流石
+  // 每个技能第一次选免费，之后每换一次（含改回原式）付火星：G.smithVariantCost(角色等级)（见 G.SMITH.variant）
   G.VARIANT_SAFE_R = 25; // 这么远以内有醒着的怪就算在战斗中，不能换
   G.VARIANT_NAME = { o: '原版', a: 'A', b: 'B' };
   G.VARIANT_GEN = 2; // 刻式的版本：存档里记着的比它小，读档时清空免费那一次并提示一次（第二版整个重做了，旧的选择意思变了）
@@ -2018,8 +2018,7 @@
   G.RELIGHT = { chance: 0.3, near: 4, dur: 6, cap: 4, drop: 0.25, pity: 2 };
   G.UNIQUES.changming.mechDesc = G.TF('死在你灯光里的普通怪有 {chance} 几率被重新点燃，替你打 {dur} 秒，最多同时 {cap} 具。', { chance: pc(G.RELIGHT.chance), dur: G.RELIGHT.dur, cap: G.RELIGHT.cap });
   G.UNIQUES.changming.mechAlt = G.TF('灯光：小灯照到的地方，或你身边 {near} 米内。点燃的骸骨算烬骸仆从，不占数量上限。死在灯海里的必定点燃。', { near: G.RELIGHT.near });
-  // 分解烬铸武器固定得到的通货
-  G.UNIQUE_SALVAGE = { exalt: 2, chaos: 2, divine: 1, chisel: 1 };
+  // 分解烬铸武器：固定 G.SPARK.salvHi 火星（按物品等级涨，要确认两次）
 
   // ---------- 渊契（稀有度 4）----------
   // 只出在非武器的 7 个部位，和烬铸武器是两条线（不进 G.UNIQUES：syncUniqueBosses 不会把它们挂到首领的烬铸掉落上）。
@@ -2270,8 +2269,7 @@
     R.shuangsheng.mechAlt = G.TF('角色 {lvl} 级起算刻式技能（原版也算）。召唤物、光环的命中和黑焰都算，和辅助宝石「回响」叠加。余响不暴击、不累积异常值、不触发命中效果、不攒层数；同一目标同时只挂一次，期间的命中累加进去。', { lvl: G.VARIANT_CHAR_LVL });
   };
   G.relicDescs();
-  // 分解渊契固定得到的通货（同烬铸）
-  G.RELIC_SALVAGE = { exalt: 2, chaos: 2, divine: 1, chisel: 1 };
+  // 分解渊契：同烬铸（G.SPARK.salvHi）
 
   G.RARE_A = ['灰烬', '霜骨', '雷鸣', '渊影', '残月', '裂魂', '荆棘', '苍白', '余烬', '暮光', '锈蚀', '血誓'];
   G.RARE_B = ['之握', '之誓', '之眼', '壁垒', '钩爪', '獠牙', '回响', '枷锁', '之冠', '断刃', '印记', '之怒'];
@@ -2289,20 +2287,24 @@
     chisel: { name: '琢刻石', color: '#a6e36a', w: 7, desc: '魔法或稀有物品：挑一条词缀重洗成同类的另一条，其余不变' },
     divine: { name: '重铸石', color: '#ff8fa8', w: 6, desc: '重新随机物品所有词缀的数值' },
   };
-  // 首领第一次倒下时，在随机通货之外保底给的通货
-  G.BOSS_FIRST_CUR = ['exalt', 'chaos'];
-  // 分解稀有物品时额外给出升华石或乱流石（各占一半）的几率
-  G.SALVAGE_RARE_HI = 0.2;
-  // 分解稀有物品另给的微光尘（loot-trim：魔法物品掉得少了，分解得到的微光尘少了约四成，补在稀有物品上，补完每区约 −10 %）
-  G.SALVAGE_RARE_DUST = 1;
+  // 8 种通货的 id（forge-live 起只是旧存档里 save.cur 的键：读档换算成火星，之后谁也不读不写；名字、颜色、图标等 forge-clean 再删）
   G.CUR_IDS = Object.keys(G.CURRENCY);
 
-  // ---------- 火星和铁匠（forge-core） ----------
-  // 还没上线：网址带 ?smith=1 才有铁匠那一页（实验用）。火星只记在内存里，不写存档；不带这个参数时游戏和以前完全一样。
-  // 价钱 = base ×（1 + 物品等级 / 10），四舍五入到 step 的倍数；variant 是换一次刻式的底价，按角色等级算（这里先只有公式，技能页照旧收乱流石）
-  G.SMITH_ON = typeof location !== 'undefined' && /[?&]smith=1(&|$)/.test(location.search);
-  G.SMITH = { ops: { rare: 40, add: 50, swap: 20, val: 10 }, variant: 20, lvl: 10, step: 5, rareN: 4, lab: 2000 }; // rareN：升为稀有补到几条；lab：实验时一开始有多少火星
+  // ---------- 火星和铁匠（forge-core / forge-live） ----------
+  // 价钱 = base ×（1 + 物品等级 / 10），四舍五入到 step 的倍数；variant 是换一次刻式的底价，按角色等级算
+  G.SMITH = { ops: { rare: 40, add: 50, swap: 20, val: 10 }, variant: 20, lvl: 10, step: 5, rareN: 4 }; // rareN：升为稀有补到几条
   G.SMITH_OPS = Object.keys(G.SMITH.ops);
+  // 火星的进账（forge-live，设计稿 notes/forge-design §3）：都是 base ×（1 + 等级 / 10），四舍五入到整数，再乘渊印的 Q 和祈坛「丰饶」。
+  // 掉落按怪的等级，分解 / 卖按物品等级，拾烬客按它所在地点的等级，主线 / 游魂 / 重复的宝石按当时所在地图的等级。
+  //   mob：普通怪 mobP 的几率给 mob（区域刷的普通怪几率再 × G.BALANCE.zoneK）；elite / chest / mini / boss：精英、宝箱、小首领、区域首领，bossFirst 首领第一次倒下另给；
+  //   pin：熄烛者；encOrb：异兆里每掷一次精英掉落给的（异兆自己的奖励写在 G.ENCOUNTERS 的 rew.spark）；gemDup：重复的技能宝石 / 辅助宝石、用不上的无铭宝石；
+  //   salv：分解普通 / 魔法 / 稀有，salvHi：烬铸 / 渊契；sellPlus：卖给拾烬客的魔法以上装备比分解多给的
+  //   conv：旧存档换算（每颗通货值多少 base，再 ×（1 + 角色等级 / 10）），只在存档里还没有 spark 时换一次
+  G.SPARK = {
+    mob: 2, mobP: 0.15, elite: 8, chest: 8, mini: 16, boss: 40, bossFirst: 70, pin: 100, encOrb: 7, gemDup: 7,
+    salv: [1, 2, 5], salvHi: 120, sellPlus: 1,
+    conv: { exalt: 35, chisel: 15, chaos: 7, divine: 5, regal: 3, alch: 3, dust: 0.5, augment: 0.5 },
+  };
 
   // ---------- 无铭技能宝石：没有刻下技能的空白宝石；在技能页挑一个还没学会的技能学会它（宝石没有等级，gem-nolvl） ----------
   // color 是名牌 / 界面里的珍珠色（和青色的技能宝石、白色的辅助宝石区分开）；crystal 是地上那枚晶体本身的素银色
@@ -2735,19 +2737,19 @@
       name: '炉心督工', base: 'brute', model: 'mini_ash_smith', lv: 1, title: 'cinder', hp: 2.4, dmg: 1.15, poise: 2, xpW: 6,
       slam: { every: 5.5, r: 3.2, warn: 1.1, dmg: 1.4, on: 'self', off: 2.2, reach: 7 },
       combo: { at: [0.3], n: 3, r: 2.4, warn: 1.0, gap: 0.35, step: 2.8, dmg: 0.9 },
-      rew: { rare: 1, cur: 1 }, line: '拖着火走，隔一会儿砸地；半血放一圈火，三成血连砸三下。',
+      rew: { rare: 1 }, line: '拖着火走，隔一会儿砸地；半血放一圈火，三成血连砸三下。',
     },
     ash_sac: {
       name: '烬囊母虫', base: 'bomber', lv: 1, title: 'mirror', hp: 6.6, dmg: 0.55, poise: 2.5, xpW: 6, defOver: { ai: 'melee', range: 2.2, windup: 0.6, cd: 1.8 }, model: 'mini_ash_sac',
       slam: { every: 6, r: 3.0, warn: 1.1, dmg: 1.2, on: 'target', reach: 10 },
       combo: { at: [0.45], n: 3, r: 2.2, warn: 1.0, gap: 0.35, step: 2.6, dmg: 0.8 },
-      rew: { rare: 1, cur: 1 }, line: '往人脚下吐火团；掉血会分出会自爆的小虫。',
+      rew: { rare: 1 }, line: '往人脚下吐火团；掉血会分出会自爆的小虫。',
     },
     ash_oath: {
       name: '灰焰祭司', base: 'emberthrower', model: 'mini_ash_oath', lv: 1, title: 'oath', hp: 3.0, dmg: 1.0, poise: 1.6, xpW: 6,
       slam: { every: 6, r: 2.6, warn: 1.2, dmg: 1.2, on: 'target', reach: 14 },
       combo: { at: [0.6, 0.3], n: 3, r: 2.2, warn: 1.1, gap: 0.4, step: 2.5, dmg: 0.8 },
-      rew: { rare: 1, cur: 1 }, line: '立图腾护身回血，往人脚下落火。',
+      rew: { rare: 1 }, line: '立图腾护身回血，往人脚下落火。',
     },
     // 别的区域的小首领（P2）各写在自己那一行（<区>_<名>: { … }，至少 3 只），别的行不动
     // 霜骨沼泽（p2-frost）：沼母（沼蛛 + 立誓，冰茧当图腾）、溺骨船夫（溺骨者 + 钩链）、老冰蟾（冰壳蟾 + 连砸，没有名号）
@@ -2755,57 +2757,57 @@
       name: '沼母', base: 'spitter', model: 'mini_frost_mother', lv: 1, title: 'oath', hp: 3.0, dmg: 1.0, poise: 1.6, xpW: 6,
       slam: { every: 6, r: 2.6, warn: 1.2, dmg: 1.2, on: 'target', reach: 14 },
       combo: { at: [0.6, 0.3], n: 3, r: 2.2, warn: 1.1, gap: 0.4, step: 2.5, dmg: 0.8 },
-      rew: { rare: 1, cur: 1 }, line: '立冰茧护身回血，往人脚下吐冰泥。',
+      rew: { rare: 1 }, line: '立冰茧护身回血，往人脚下吐冰泥。',
     },
     frost_ferry: {
       name: '溺骨船夫', base: 'drownbone', model: 'mini_frost_ferry', lv: 1, title: 'chain', hp: 3.0, dmg: 1.1, poise: 2.6, xpW: 6,
       slam: { every: 5.5, r: 3.0, warn: 1.1, dmg: 1.3, on: 'self', off: 2.0, reach: 7 },
       combo: { at: [0.35], n: 3, r: 2.4, warn: 1.0, gap: 0.35, step: 2.8, dmg: 0.9 },
-      rew: { rare: 1, cur: 1 }, line: '甩钩链把人拽到跟前，隔一会儿砸地；三成血连砸三下。',
+      rew: { rare: 1 }, line: '甩钩链把人拽到跟前，隔一会儿砸地；三成血连砸三下。',
     },
     frost_toad: {
       name: '老冰蟾', base: 'icetoad', lv: 1, title: null, hp: 2.6, dmg: 1.0, poise: 2, xpW: 6, model: 'mini_frost_toad',
       slam: { every: 6.5, r: 3.4, warn: 1.2, dmg: 1.3, on: 'target', reach: 9 },
       combo: { at: [0.7, 0.4], n: 3, r: 2.6, warn: 1.1, gap: 0.4, step: 2.8, dmg: 0.85 },
-      rew: { rare: 1, cur: 1 }, line: '跳起来砸人脚下；七成、四成血各连砸三下。',
+      rew: { rare: 1 }, line: '跳起来砸人脚下；七成、四成血各连砸三下。',
     },
     // 雷鸣遗迹（p2-storm）
     storm_keeper: {
       name: '守枢人', base: 'stoneguard', lv: 1, title: 'chain', hp: 0.8, dmg: 0.75, poise: 1.6, xpW: 6, model: 'mini_storm_keeper',
       slam: { every: 5.5, r: 3.2, warn: 1.1, dmg: 1.3, on: 'self', off: 2.2, reach: 7 },
       combo: { at: [0.4], n: 3, r: 2.4, warn: 1.0, gap: 0.35, step: 2.8, dmg: 0.9 },
-      rew: { rare: 1, cur: 1 }, line: '甩钩链把人拽到跟前，隔一会儿砸地；四成血连砸三下。',
+      rew: { rare: 1 }, line: '甩钩链把人拽到跟前，隔一会儿砸地；四成血连砸三下。',
     },
     storm_alpha: {
       name: '雷鬣头狼', base: 'stormhyena', lv: 1, title: 'mirror', hp: 5.0, dmg: 0.9, poise: 3, xpW: 6, model: 'mini_storm_alpha',
       slam: { every: 6, r: 2.8, warn: 1.1, dmg: 1.2, on: 'target', reach: 10 },
       combo: { at: [0.5], n: 3, r: 2.2, warn: 1.0, gap: 0.35, step: 2.6, dmg: 0.8 },
-      rew: { rare: 1, cur: 1 }, line: '扑得快，往人脚下落雷；掉血会分出幻影。',
+      rew: { rare: 1 }, line: '扑得快，往人脚下落雷；掉血会分出幻影。',
     },
     storm_captain: {
       name: '哨兵长', base: 'bronzesentry', lv: 1, title: 'chain', hp: 2.6, dmg: 0.9, poise: 2, xpW: 6, model: 'mini_storm_captain',
       slam: { every: 5, r: 2.6, warn: 1.2, dmg: 1.3, on: 'target', reach: 14 },
       combo: { at: [0.6, 0.3], n: 3, r: 2.2, warn: 1.1, gap: 0.4, step: 2.5, dmg: 0.8 },
-      rew: { rare: 1, cur: 1 }, line: '站着不动打电弹，甩钩链拽人；隔一会儿往人脚下落雷。',
+      rew: { rare: 1 }, line: '站着不动打电弹，甩钩链拽人；隔一会儿往人脚下落雷。',
     },
     // 烬渊深处（p2-abyss）：渊口看守（渊铠卫 + 拖烬）、影焰祭（影焰鬼 = 隙影 + 镜影）、老蠕虫（熔岩蠕虫 + 钩链 + 连砸）
     abyss_warden: {
       name: '渊口看守', base: 'abyssguard', lv: 1, title: 'cinder', hp: 2.6, dmg: 1.0, poise: 2, xpW: 6, model: 'mini_abyss_warden',
       slam: { every: 5.5, r: 3.2, warn: 1.1, dmg: 1.4, on: 'self', off: 2.2, reach: 7 },
       combo: { at: [0.3], n: 3, r: 2.4, warn: 1.0, gap: 0.35, step: 2.8, dmg: 0.9 },
-      rew: { rare: 1, cur: 1 }, line: '举盾砸地，走过的地方留火；半血放一圈火，三成血连砸三下。',
+      rew: { rare: 1 }, line: '举盾砸地，走过的地方留火；半血放一圈火，三成血连砸三下。',
     },
     abyss_flame: {
       name: '影焰祭', base: 'shadeflame', lv: 1, title: 'mirror', hp: 4.3, dmg: 0.7, poise: 2.05, model: 'mini_abyss_flame', xpW: 6,
       slam: { every: 6, r: 2.6, warn: 1.2, dmg: 1.2, on: 'target', reach: 14 },
       combo: { at: [0.45], n: 3, r: 2.2, warn: 1.1, gap: 0.4, step: 2.5, dmg: 0.8 },
-      rew: { rare: 1, cur: 1 }, line: '闪身放火弹，往人脚下落火；六成、三成血时各分出一个残影。',
+      rew: { rare: 1 }, line: '闪身放火弹，往人脚下落火；六成、三成血时各分出一个残影。',
     },
     abyss_worm: {
       name: '老蠕虫', base: 'lavaworm', lv: 1, title: 'chain', hp: 2.0, dmg: 0.9, poise: 2, xpW: 6, model: 'mini_abyss_worm',
       slam: { every: 6, r: 3.0, warn: 1.1, dmg: 1.15, on: 'target', reach: 12 },
       combo: { at: [0.6, 0.3], n: 3, r: 2.4, warn: 1.0, gap: 0.35, step: 2.6, dmg: 0.85 },
-      rew: { rare: 1, cur: 1 }, line: '钻地换位，冒头喷火；不时甩尾把人拽到身前，六成、三成血时各连砸三下。',
+      rew: { rare: 1 }, line: '钻地换位，冒头喷火；不时甩尾把人拽到身前，六成、三成血时各连砸三下。',
     },
     // 坠星裂谷（p2-rift）：坠星猎手（陨角兽 + 钩链）、碎镜隙影（隙影 + 镜影）、晶背蛮王（region-roster 前叫晶背巨躯王；本体晶背巨躯，不带称号，两轮连砸）。
     // 这一区怪物等级高，同样的倍率打得更疼：伤害倍率压到 0.7 / 0.7 / 0.62（minilab：单下最多 37% 生命，击杀 13–28 秒）；巨躯王原来带立誓，图腾减伤 + 回血拖到 50–77 秒，换成两轮连砸（同老蠕虫）
@@ -2813,20 +2815,20 @@
       name: '坠星猎手', base: 'charger', lv: 1, title: 'chain', hp: 2.4, dmg: 0.7, poise: 2.2, xpW: 6, model: 'mini_rift_hunter',
       slam: { every: 5.5, r: 3.0, warn: 1.1, dmg: 1.3, on: 'self', off: 2.2, reach: 7 },
       combo: { at: [0.4], n: 3, r: 2.4, warn: 1.0, gap: 0.35, step: 2.8, dmg: 0.9 },
-      rew: { rare: 1, cur: 1 }, line: '低头冲撞，甩钩链把人拽到跟前；隔一会儿砸地，四成血连砸三下。',
+      rew: { rare: 1 }, line: '低头冲撞，甩钩链把人拽到跟前；隔一会儿砸地，四成血连砸三下。',
     },
     rift_mirror: {
       name: '碎镜隙影', base: 'phaser', lv: 1, title: 'mirror', hp: 4.5, dmg: 0.7, poise: 1.6, xpW: 6, model: 'mini_rift_mirror',
       slam: { every: 6, r: 2.6, warn: 1.2, dmg: 1.2, on: 'target', reach: 14 },
       combo: { at: [0.45], n: 3, r: 2.2, warn: 1.1, gap: 0.4, step: 2.5, dmg: 0.8 },
-      rew: { rare: 1, cur: 1 }, line: '闪身换位，往人脚下落星；六成、三成血时各分出一个残影。',
+      rew: { rare: 1 }, line: '闪身换位，往人脚下落星；六成、三成血时各分出一个残影。',
     },
     rift_king: {
       // sizeOf：体型规则拿谁的尺寸当「本体」。晶背蛮王的模型是放大的巨躯，本体为了留在裂谷名册里换成了晶壳巨蟹（矮的蟹，1.5 m），照蟹算只有 2.5 m、比裂谷的精英还矮
       name: '晶背蛮王', base: 'glasscrab', sizeOf: 'brute', lv: 1, title: null, hp: 0.92, dmg: 0.62, poise: 2, xpW: 6, model: 'mini_rift_king',
       slam: { every: 5.5, r: 3.2, warn: 1.1, dmg: 1.0, on: 'self', off: 2.2, reach: 7 },
       combo: { at: [0.7, 0.4], n: 3, r: 2.4, warn: 1.1, gap: 0.4, step: 2.8, dmg: 0.7 },
-      rew: { rare: 1, cur: 1 }, line: '隔一会儿砸地；七成、四成血各连砸三下。',
+      rew: { rare: 1 }, line: '隔一会儿砸地；七成、四成血各连砸三下。',
     },
   };
   // ---------- 小首领的体型（mini-presence）----------
@@ -2871,27 +2873,27 @@
   // kind：gate 走到首领场地门口（只在灰烬荒原）/ boss 该区首领倒下（save.cleared）/ in 进入该区 / tier 在层级 ≥ 1 进区。
   // l1 追踪条第 2 行（这一步做什么）；l2 第 3 行（怎么做）。boss 步的 l1、l2 按首领名、区域等级现算，进区步的 l2 看传送门在不在（见 ui.js）。
   // nar：这一步在这次游戏里真正完成时放一次的旁白卡（quest D3，两行，见 ui.js updateNarr）；读档推算出来的步骤不放。
-  // lore：按住 Alt 时最后一行的灰字。rw：完成时直接加进 save.cur 的通货（不走掉落、不取随机数）；首领步不另给
+  // lore：按住 Alt 时最后一行的灰字。rw：完成时直接加的火星（base，按当时所在地图的等级涨，不走掉落、不取随机数）；首领步不另给
   G.QUEST_BOSS_LV = 3; // 首领等级 = 区域等级 + 3（enemies.js spawnZoneMobs）
   G.QUEST = [
-    { id: 'ash_gate', kind: 'gate', zone: 'ash', l1: '沿路走到荒原尽头', l2: '首领在路的尽头', lore: '烧光了的荒地。', rw: { dust: 2, augment: 1 } },
+    { id: 'ash_gate', kind: 'gate', zone: 'ash', l1: '沿路走到荒原尽头', l2: '首领在路的尽头', lore: '烧光了的荒地。', rw: 15 },
     { id: 'ash_boss', kind: 'boss', zone: 'ash', lore: '灰里的火，聚到了最凶的东西身上。', nar: ['巨像倒了，吞下去的炉火散了一地。', '灰是从地底下冒上来的，接着往下走。'] },
-    { id: 'frost_in', kind: 'in', zone: 'frost', lore: '冰下全是骨头。', rw: { dust: 1, regal: 1 } },
+    { id: 'frost_in', kind: 'in', zone: 'frost', lore: '冰下全是骨头。', rw: 20 },
     { id: 'frost_boss', kind: 'boss', zone: 'frost', lore: '轮回里再遇上它们，它们的火才铸得成兵器。', nar: ['网断了，冻在里面的魂一个个飘走了。', '再往下是老遗迹，那里的雷一直没停。'] },
-    { id: 'storm_in', kind: 'in', zone: 'storm', lore: '老机关还在转，雷没停过。', rw: { dust: 1, regal: 1 } },
+    { id: 'storm_in', kind: 'in', zone: 'storm', lore: '老机关还在转，雷没停过。', rw: 20 },
     { id: 'storm_boss', kind: 'boss', zone: 'storm', lore: '熄烛者还在一盏一盏掐灭剩下的火。', nar: ['监察者倒了，它守的那道门开了。', '门后的路一直往下，灰也越来越厚。'] },
-    { id: 'abyss_in', kind: 'in', zone: 'abyss', lore: '灰烬从这里来。', rw: { dust: 1, regal: 1 } },
+    { id: 'abyss_in', kind: 'in', zone: 'abyss', lore: '灰烬从这里来。', rw: 20 },
     { id: 'abyss_boss', kind: 'boss', zone: 'abyss', lore: '裂口底下压着一颗烧着的星星。', nar: ['烬渊之主倒了，可灰还在往上冒。', '裂口底下压着一颗还在烧的星星。是谁拖下来的？'] },
-    { id: 'rift_in', kind: 'in', zone: 'rift', l2: '烬渊深处后面还有一区', lore: '天裂了，星星往下掉。', rw: { dust: 1, regal: 1 } },
+    { id: 'rift_in', kind: 'in', zone: 'rift', l2: '烬渊深处后面还有一区', lore: '天裂了，星星往下掉。', rw: 20 },
     { id: 'rift_boss', kind: 'boss', zone: 'rift', l2: '打赢开启轮回层级 1', lore: '有东西把落下的星星往烬渊里拖。', nar: ['巨兽倒了，再没有谁往裂口里拖星星。', '可底下那颗还在烧。灰，就是它冒的烟。'] },
-    { id: 'tier_one', kind: 'tier', l1: '进轮回层级 1', l2: '按 M，在地图上选层级 1', lore: '星星还会落下来，灰还会再冒出来。', rw: { alch: 2 }, nar: ['天上又掉下来一颗星。', '灰比上回更厚了，再走一遍。'] },
+    { id: 'tier_one', kind: 'tier', l1: '进轮回层级 1', l2: '按 M，在地图上选层级 1', lore: '星星还会落下来，灰还会再冒出来。', rw: 60, nar: ['天上又掉下来一颗星。', '灰比上回更厚了，再走一遍。'] },
   ];
   G.QUEST_N = G.QUEST.length;
 
   // 故事（story-pack，设计稿 notes/design-progression §4「灰是星火的烟」）：区域卡、首领开场白和名号、拾烬客的话、安静的游魂。
   // 都走 ui.js 的旁白卡队列（一次只放一张）；看过的记进 save.seen（G.see / G.seen，键见 G.STORY_KEYS），「见闻」页按它列。
   // boss：首领醒来时放一句（ep 名号写在血条下面，一直显示）。trader：拾烬客醒来时说一句，greet 每区一句，after 该区首领第一次倒下以后的话（先放）。
-  // souls：每区第 2 片地图里一个不扑人的游魂（游魂的骨架，安静的配色，胸口一点火），F 听它说两句，给 rw 的通货（直接加，不取随机数），然后散去
+  // souls：每区第 2 片地图里一个不扑人的游魂（游魂的骨架，安静的配色，胸口一点火），F 听它说两句，给 rw 的火星（base，按所在地图的等级涨，直接加，不取随机数），然后散去
   G.STORY = {
     boss: {
       golem: { ep: '吞炉的', line: '焦木村的炉火，全进了它肚子。' },
@@ -2917,15 +2919,17 @@
       },
     },
     souls: {
-      ash: { lines: ['我在这村里打了一辈子铁。', '炉子灭了那天，我就再没暖和过。'], rw: { dust: 3, augment: 1 }, tint: 0xd8b48c },
-      frost: { lines: ['我跑得不够快，灰在冰面上追上了我。', '湖底下那些，都是跟我一起跑的人。'], rw: { dust: 2, regal: 1 }, tint: 0xa8c8dc },
-      storm: { lines: ['这些机关是我们修的，修到了最后一天。', '这个给你，我用不上了。'], rw: { alch: 1, augment: 2 }, tint: 0xc4bce0 },
-      abyss: { lines: ['我心口还剩一点火，一直不敢让它灭。', '看见你，我就放心了。'], rw: { regal: 1, alch: 1 }, tint: 0xc8a8b4 },
-      rift: { lines: ['那颗星掉下来的时候，我就在这儿看着。', '真亮啊。亮到最后，只剩灰了。'], rw: { exalt: 1 }, tint: 0xa8d8c8 },
+      ash: { lines: ['我在这村里打了一辈子铁。', '炉子灭了那天，我就再没暖和过。'], rw: 20, tint: 0xd8b48c },
+      frost: { lines: ['我跑得不够快，灰在冰面上追上了我。', '湖底下那些，都是跟我一起跑的人。'], rw: 20, tint: 0xa8c8dc },
+      storm: { lines: ['这些机关是我们修的，修到了最后一天。', '这个给你，我用不上了。'], rw: 50, tint: 0xc4bce0 },
+      abyss: { lines: ['我心口还剩一点火，一直不敢让它灭。', '看见你，我就放心了。'], rw: 50, tint: 0xc8a8b4 },
+      rift: { lines: ['那颗星掉下来的时候，我就在这儿看着。', '真亮啊。亮到最后，只剩灰了。'], rw: 50, tint: 0xa8d8c8 },
     },
     soulArea: 1, // 第几片地图（0 起）：每区中间那一片
+    // 铁匠（forge-live）：打完吞炉的巨像后第一次见面说的两句（旁白卡，说话的人写「铁匠」）
+    smith: { meet: ['这大家伙吞的，是我师父的炉火。', '火我拿回来了。往后装备拿来，我替你改。'] },
   };
-  // 看过的条目的键（save.seen 只认这些）：a.<区>.<片> 区域卡、b.<首领> 开场白、tg.<区> / ta.<区> 拾烬客、s.<区> 游魂
+  // 看过的条目的键（save.seen 只认这些）：a.<区>.<片> 区域卡、b.<首领> 开场白、tg.<区> / ta.<区> 拾烬客、s.<区> 游魂、m.smith 第一次见铁匠
   G.STORY_KEYS = (() => {
     const out = [];
     for (const z of G.ZONES) {
@@ -2935,6 +2939,7 @@
     for (const k in G.STORY.boss) out.push('b.' + k);
     for (const z of G.ZONES) out.push('tg.' + z.id, 'ta.' + z.id);
     for (const z of G.ZONES) out.push('s.' + z.id);
+    out.push('m.smith');
     return out;
   })();
 
@@ -3062,11 +3067,11 @@
   // 精英、首领、首领召唤的小怪、宝箱都不打折（loot-trim 起召唤小怪的物品几率例外，见 G.LOOT.summon）；怪物伤害不变。
   //   mobHp：普通怪生命倍率；packSize：生成器怪群人数的倍率（随机取整，期望值正好 ×packSize），站位半径 ×√packSize；
   //   多出来的人手只放轻怪（游魂 / 喷吐者 / 隙影），巨躯、陨角兽、爆裂虫的数量和以前一样（见 enemies.js 的 populatePack）；
-  //   mobXp：普通怪经验倍率；loot：普通怪掉落几率的倍率（item 物品、cur 通货、gem 技能 / 辅助 / 无铭宝石）
+  //   mobXp：普通怪经验倍率；loot：普通怪掉落几率的倍率（item 物品、gem 技能 / 辅助 / 无铭宝石；火星的几率见 G.SPARK.mobP）
   //   zoneK：各区普通怪的经验 / 掉落再乘一个系数，补各区布局加长后普通怪 / 精英涨得不一样多（普通怪灰烬、霜骨约 ×2.2，雷鸣、烬渊、裂谷约 ×1.9），
   //   让每区合计都落在 ×1.15 附近
   //   loot.item：loot-trim 起从 0.38 降到 0.04（物品见下面的 G.LOOT；通货、宝石的倍率不变）
-  G.BALANCE = { mobHp: 0.55, packSize: 1.25, mobXp: 0.6, loot: { item: 0.04, cur: 0.5, gem: 0.57 }, zoneK: { ash: 1, frost: 0.97, storm: 1.08, abyss: 1.15, rift: 1.15 } };
+  G.BALANCE = { mobHp: 0.55, packSize: 1.25, mobXp: 0.6, loot: { item: 0.04, gem: 0.57 }, zoneK: { ash: 1, frost: 0.97, storm: 1.08, abyss: 1.15, rift: 1.15 } };
 
   // ---------- 装备掉落的件数（loot-trim）----------
   // 改之前清一整区掉 22–32 件装备（精英 / 宝箱各 2 件占六成），背包（40 格）一区就快满；map-big 把灰烬荒原拆成三片地图以后
@@ -3199,26 +3204,26 @@
   G.ENC = { t0Chance: 0.4, second: 0.4, reveal: 24, lazy: 28, gap: 25, startGap: 12, chestGap: 8, doorGap: 18, warn: 0.8, t0Xp: 0.5 };
   // 8 种异兆。w：[层级 0, 层级 ≥ 1] 的权重；site：点位类型（core 大房间中心 / side 死路旁支 / nook 偏离主线的空地 / patrol 巡逻段）；
   // frag：成功时掉哪种烛芯（层级 ≥ 2）；relic：成功时掷哪件渊契（G.RELIC_BY_ENC 的键，层级 ≥ 1）；p：机制数值；rew：奖励
-  //   rew.elite 按精英掉落表掷几次、rar 那几次的稀有度倍率、cur 另给几颗通货、rare 另给几件必定稀有、magic 另给几件至少魔法（稀有度 × magicRar）、gem 另给 1 颗技能宝石或辅助
+  //   rew.elite 按精英掉落表掷几次、rar 那几次的稀有度倍率、spark 另给多少火星（base，按异兆等级涨）、rare 另给几件必定稀有、magic 另给几件至少魔法（稀有度 × magicRar）、gem 另给 1 颗技能宝石或辅助
   G.ENCOUNTERS = {
     // 守隙：房间清空后张开裂隙，走进 r 的圈开始坚守 hold 秒；离圈超过 grace 秒计时每秒倒退 back；退回 0 后 failT 秒内没回圈（或倒下）算失败。
     // 波次在坚守计时的 waves 秒刷出 n 只本区轻怪，最后一波另加精英（层级 1 为 elite[0]、≥ 2 为 elite[1]）；刷怪点 pts 个，在 ring 环上；同场 ≤ cap，超了排队，场上 ≤ resume 再刷
     guard: {
       name: '守隙', site: 'core', w: [0, 18], frag: 'rift', relic: 'guard',
       p: { r: 5, hold: 30, grace: 5, back: 0.5, failT: 6, waves: [0, 8, 16, 24], n: [4, 5, 6, 6], elite: [1, 2], ring: [9, 12], pts: 3, cap: 8, resume: 4 },
-      rew: { elite: 2, rare: 1, cur: 2 },
+      rew: { elite: 2, rare: 1, spark: 14 },
       desc: '清空房间后裂隙张开：站在圈里坚守 30 秒，挡住四波怪物。',
     },
     // 缚匣：走到 touch 以内或点击，锁链崩开，n 个锚点各刷 1 只匣卫（生命 = 普通怪 × hp、伤害 × dmg、经验权重 xpW）；time 秒内全杀是解缚，否则残缚
     box: {
       name: '缚匣', site: 'nook', w: [25, 14], frag: 'box', relic: 'box',
       p: { touch: 1.4, n: 3, hp: 2.2, dmg: 1.15, xpW: 1.5, time: 25, anchor: 3 },
-      rew: { elite: 2, rar: 2, cur: 1 }, rewFail: { elite: 1 },
+      rew: { elite: 2, rar: 2, spark: 7 }, rewFail: { elite: 1 },
       desc: '锁链宝箱：打开后 25 秒内打倒三只匣卫，才能拿到全部奖励。',
     },
     wanderer: {
       name: '游荡者', site: 'patrol', w: [15, 16], frag: 'vow', relic: 'wanderer',
-      rew: { magic: 1, magicRar: 9, cur: 2 }, // loot-trim：3 件 × 3 → 1 件 × 9（稀有 72 %）
+      rew: { magic: 1, magicRar: 9, spark: 14 }, // loot-trim：3 件 × 3 → 1 件 × 9（稀有 72 %）
       desc: '带名号的精英，在两个房间之间游荡，每个都有自己的招。',
     },
     // 祈坛：走到 touch 以内自动激活（不用按键）；near 以内开始「感应」（坛顶的光变亮、地上现出触发圈）
@@ -3230,18 +3235,18 @@
     trial: {
       name: '试锋', site: 'side', w: [0, 12], frag: 'box', relic: 'trial',
       p: { time: 45, n: [5, 6, 6], elite: 2, leave: 4, good: 15, door: 3, rune: 1.6 },
-      rew: { rare: 1, cur: 3, gem: 1 }, rewMid: { rare: 1, cur: 2 }, rewFail: { cur: 1 }, // loot-trim：上 2 件稀有 → 1 件（上比中多通货和宝石）
+      rew: { rare: 1, spark: 21, gem: 1 }, rewMid: { rare: 1, spark: 14 }, rewFail: { spark: 7 }, // loot-trim：上 2 件稀有 → 1 件（上比中多火星和宝石）
       desc: '跨过符文开始限时试炼，剩余时间越多奖励越好。',
     },
     trader: {
       name: '拾烬客', site: 'nook', w: [20, 8], p: { touch: 3.5 },
-      desc: '用通货换货架上的东西，也收你用不上的装备。',
+      desc: '用火星买货架上的东西，也收你用不上的装备。',
     },
     // 残影：房间清空后浮现本区首领的残影。等级 = 房间等级 + lv，生命 = 首领 × hp，只用前 pats 种招式，不狂暴、拴在房间里；经验权重 xpW
     echo: {
       name: '残影', site: 'core', w: [0, 10], relic: 'echo',
       p: { lv: 2, hp: 0.35, pats: 2, xpW: 4 },
-      rew: { rare: 1, cur: 3 }, // loot-trim：去掉另给的 1 件随机物品
+      rew: { rare: 1, spark: 21 }, // loot-trim：去掉另给的 1 件随机物品
       desc: '清空房间后，房间中间会出现本区首领的残影。',
     },
     // 落烬：房间清空后摸一下中心的烬核开始。time 秒内每 every 秒落一团余烬（预警 r、warn 秒，落点在 area 内随机，aim 的几率瞄着玩家），
@@ -3249,7 +3254,7 @@
     ember: {
       name: '落烬', site: 'core', w: [10, 12], frag: 'box', relic: 'ember',
       p: { touch: 1.4, time: 25, every: 0.6, r: 2.0, warn: 1.1, area: 10, aim: 0.4, hitK: 0.5, mobK: 3, max: 3, n: 4, ring: [6, 8], hp: 3 },
-      rew: { elite: 2, rar: 1.5, cur: 1 },
+      rew: { elite: 2, rar: 1.5, spark: 7 },
       desc: '清空房间后触碰中心的烬核：25 秒内打碎四块烬晶。',
     },
   };
@@ -3272,7 +3277,7 @@
   };
   G.WANDERER_TITLES = Object.keys(G.WANDERER.titles);
   // 祈坛的四种增益：dur 秒；stats 加进 computeStats（moveSpeed / speed / lessTaken / costReduce 都是现成的属性，encCdr 是技能冷却缩短 %）；
-  // noKb：不会被击退；loot：期间击杀的物品 / 通货掉落 × loot（宝石不算）
+  // noKb：不会被击退；loot：期间击杀的物品掉落几率和火星 × loot（宝石不算）
   // 游荡者的名字：名号 + 两个单字（zh）；英文取同样的两个下标，从英文表 rules.wanderer 的音节里拼（下标由 game.js 掷，两种语言一样多的随机数）
   G.wandererName = function (title, a, b) {
     const N = G.WANDERER.names, syl = (G.i18n && G.i18n.rules && G.i18n.rules.wanderer) || null;
@@ -3282,7 +3287,7 @@
   G.SHRINE_BUFFS = {
     gale: { name: '疾风', dur: 45, color: '#9fe7ff', stats: { moveSpeed: 25, speed: 15 }, desc: '移动速度 +25%，攻击 / 施法速度 +15%' },
     ward: { name: '坚壁', dur: 45, color: '#ffd28a', stats: { lessTaken: 25 }, noKb: true, desc: '受到的伤害 −25%，不会被击退' },
-    bounty: { name: '丰饶', dur: 60, color: '#ffe36a', loot: 1.5, desc: '掉落物品 / 通货的几率 ×1.5（宝石不算）' },
+    bounty: { name: '丰饶', dur: 60, color: '#ffe36a', loot: 1.5, desc: '物品掉落几率、火星 ×1.5（宝石不算）' },
     surge: { name: '渊涌', dur: 30, color: '#d9a0ff', stats: { encCdr: 40, costReduce: 50 }, desc: '技能冷却 −40%，技能消耗 −50%' },
   };
   G.SHRINE_IDS = Object.keys(G.SHRINE_BUFFS);
@@ -3302,18 +3307,18 @@
     if (!((tier | 0) >= D.minTier)) return 0;
     return seal ? D.bySeal[G.clamp(seal.g | 0, 0, D.bySeal.length - 1)] : D.plain;
   };
-  // 拾烬客的货架（进店时掷一次）：items 件当前物品等级的装备（至少 1 件稀有），1 颗技能宝石或辅助；价格按 price；
+  // 拾烬客的货架（进店时掷一次）：items 件当前物品等级的装备（至少 1 件稀有），1 颗技能宝石或辅助；价格按 price（火星 base，按拾烬客所在地点的等级涨，四舍五入到 5）；
   // swap：任意 swap 个烛芯换 1 个指定种类（层级 ≥ fragTier，不要钱）；渊契（层级 ≥ 2，几率和开关见 G.RELIC_DROP.trader）
   G.TRADER = {
     items: 3, fragTier: 2, swap: 2,
-    price: { rare: { regal: 2, exalt: 1 }, magic: { dust: 3 }, gem: { augment: 2 }, relic: { exalt: 4, chaos: 4, divine: 2 } },
+    price: { rare: 40, magic: 10, gem: 10, relic: 300 },
   };
-  // 拾烬客「碰运气」（trader-gamble）：挑一个部位（武器按本职业的武器类型），付通货，拿一件拾烬客所在地点物品等级的随机装备。
-  // odds：普通 / 魔法 / 稀有的几率（不出烬铸 / 渊契）；price：第一次的价；同一个拾烬客每碰一次，价格 × (1 + step × 已碰次数)，向上取整。
-  // 涨价记在这次遭遇的拾烬客身上（enc.gk，不存档），换一个拾烬客从原价起。价格只用堆着用不掉的通货（见 trader-gamble 的测量）
+  // 拾烬客「碰运气」（trader-gamble）：挑一个部位（武器按本职业的武器类型），付火星，拿一件拾烬客所在地点物品等级的随机装备。
+  // odds：普通 / 魔法 / 稀有的几率（不出烬铸 / 渊契）；price：第一次的价（火星 base，同货架）；同一个拾烬客每碰一次，价格 × (1 + step × 已碰次数)，四舍五入到 5。
+  // 涨价记在这次遭遇的拾烬客身上（enc.gk，不存档），换一个拾烬客从原价起
   G.GAMBLE = {
     odds: [0.2, 0.55, 0.25],
-    price: { dust: 6, augment: 3 },
+    price: 15,
     step: 0.25,
   };
 
@@ -3387,6 +3392,11 @@
       { id: 'ult', lv: 9, name: '枪械超载', ult: true, line: '', alt: '' },
       { id: 'ult2', lv: 50, name: '超载强化', line: '超载中放出武器技后，热度立刻回到一半', alt: '接着再放的是平常的武器技。' },
     ],
+    // lamp-ult：掌灯人「万灯归魂」，数值在 G.ULT.lamp；句子里的数字由下面按表填，别手写
+    lamp: [
+      { id: 'ult', lv: 9, name: '万灯归魂', ult: true, line: '', alt: '' },
+      { id: 'ult2', lv: 50, name: '万灯强化', line: '', alt: '' },
+    ],
   };
   // 夜猎（hunter-kit）：
   //   mark 猎印：fresh 秒没被你打过算先手，dur 印留多久，crit 打带印的暴击率 +%，jump 死后跳多远，cap 同时几个（群猎 capPack）；strongR 千影强化打印的半径
@@ -3456,6 +3466,30 @@
       },
     },
   };
+  // 万灯归魂（掌灯人，lamp-ult）：在身边半径 r 米点起 lamps 盏灯（低画质画一半），召出 n 位持灯英灵，各从一盏灯下冲向一个目标（charge），
+  //   冲过的直线上的敌人都挨一下（mult 倍英灵一击，削掉架势上限的 poise，每个敌人一次），之后照召唤物的规矩作战，dur 秒后消散。
+  //   落地再震一圈：半径 br 米内的敌人挨 burst 倍英灵一击（每个敌人一次）。
+  //   现有的召唤物（不算英灵）回满血，狂热 frenzy.dur 秒（攻击、移动速度 +k）。
+  //   英灵的数值走万魂降临那条英灵的路（G.skillCtx('soulhost')：等级 = 武器物品等级 × 0.75，吃召唤物伤害 / 生命 / 速度、继承、狂热；
+  //   角色技没有宝石，不吃辅助），再按 spirit 的倍率改：dmg 伤害、life 生命、rate 出手间隔（秒）、dr 减伤、reach、cleave / arc 横斩、move 移速。不占任何召唤上限。
+  //   终式：range 米内有破绽中的敌人（看得见）时，n 位英灵都冲它；冲完你直接处决它，返还 refund。
+  //   t：cast 你的起手（期间不能动）；spawn 第一位英灵现身的时刻，gap 之后每位的间隔；rise 现身用时；之后冲锋 len 米以内、每秒 speed 米
+  //   万灯强化（ult2）：dur 秒后英灵不消散，变成余灯英灵（伤害 × dim、不再狂热），直到下一次放角色技（换一批新的，所以最多 n 位）；倒下不补
+  G.ULT.lamp = {
+    id: 'wandeng', name: '万灯归魂', color: '#4fe3c8', lamp: true, dur: 6, r: 8, lamps: 12, n: 4, range: 10, pose: 'ult_pose_lamp',
+    poise: 0.6, refund: 30, dim: 0.12, dimHit: { reach: 1.1, cleave: 3, arc: 170 }, // 余灯英灵：伤害 × dim、出手回到普通的一挥
+    t: { cast: 0.55, spawn: 0.12, gap: 0.07, rise: 0.25 },
+    charge: { len: 10, speed: 26, width: 1.6, mult: 3, past: 1.2, burst: 7, br: 3.2 },
+    frenzy: { dur: 6, k: 0.35 },
+    spirit: { dmg: 1.9, life: 1.75, rate: 0.55, dr: 30, reach: 2.0, cleave: 8, arc: 360, move: 9 },
+  };
+  {
+    const U = G.ULT.lamp, L = G.CLASS_PASSIVES.lamp;
+    L[0].line = G.TF('烬魄满时按 V：点起一圈灯，召出 {n} 位持灯英灵冲杀 {dur} 秒；现有召唤物回满血、狂热 {dur} 秒', { n: U.n, dur: U.dur });
+    L[0].alt = G.TF('英灵按召唤物算伤害和生命，不占召唤上限。每位先冲一次，冲过的敌人都挨一下，落地再震一圈（{br} 米），削掉架势上限的 {p}%，再自己作战。{r} 米内有破绽中的敌人时，英灵一起冲它（终式）：伤害 ×1.25，冲完你直接处决它，返还 {rf} 点烬魄。狂热时召唤物攻击、移动速度 +{fk}%。', { p: Math.round(U.poise * 100), br: U.charge.br, r: U.range, rf: U.refund, fk: Math.round(U.frenzy.k * 100) });
+    L[1].line = G.T('万灯归魂召出的英灵留下来，直到下一次放角色技');
+    L[1].alt = G.TF('{dur} 秒后变成余灯英灵：伤害降到 {d}%，不再狂热，倒下不补。再放万灯归魂时换成新的一批。', { dur: U.dur, d: Math.round(U.dim * 100) });
+  }
   // 枪械超载的说明：数字都从 G.ULT.forge 取
   {
     const U = G.ULT.forge, g = U.gun, r = U.r, p = G.CLASS_PASSIVES.forge[0];
