@@ -885,7 +885,8 @@
       desc: '排空热度，以你为中心炸开巨大火浪，震退周围敌人，留下 8 秒火场。总伤害约等于喷枪持续喷射 {basicSec} 秒。', alt: '伤害随武器、附加伤害与攻击速度成长。',
     },
     wildfire: {
-      name: '乱射', icon: '乱', color: '#ffcf7a', tags: ['weapon', 'attack', 'projectile', 'phys'], kind: 'rrevolver', weaponOnly: true, wtype: 'revolver', rgauge: true, uskill: true,
+      name: '乱射', icon: '乱', color: '#ffcf7a', tags: ['weapon', 'attack', 'projectile', 'phys'], kind: 'rrevolver', weaponOnly: true, wtype: 'revolver', rgauge: true, uskill: true, replaces: 'deadeye',
+      // class-wpn-fix：只有熔芯用（烬铸技，顶替普通左轮的神射）
       // dur 秒里每 gap 秒朝 range 米内的敌人开一枪：在最近的 spread 个敌人之间轮流点射，没有敌人时朝四周乱射；期间照常走动、不会被打断
       // 每发子弹贯穿 pierce 个敌人，命中处炸开半径 splash.r 的弹片，波及周围其他敌人（splash.mult 倍，不伤被打中的那个）
       // gun-gauge：R 来得勤了（约 2.3 倍），3 秒 / 每 0.07 秒一枪改成 2 秒 / 每 0.085 秒（43 → 24 枪）。不降 wm：装备附加伤害每枪照算，
@@ -896,6 +897,20 @@
       wt: { phases: [0.08], cancel: 0.15, dur: 0.2, clip: { dur: 2, at: 0.08 } },
       useMult: 10, // 单体整招：原来 43 枪按 18 计，现在 24 枪
       desc: '2 秒内朝身边最多 8 个敌人轮流扫射，每发贯穿 1 个，弹片波及周围。可边走边打，不会被打断。',
+    },
+    // 神射（普通左轮的武器技，class-wpn-fix，用户 2026-12-12）：瞄准 time 秒（准星一直跟着鼠标，走速 × move），然后朝准星打出一发重弹：
+    //   长 len、宽 width 的直线，贯穿路上所有敌人，撞墙截断（从你这里看过去墙后的打不到）。必定暴击（sureCrit，同影刺：按暴击伤害算，不按暴击率折算）。
+    //   伤害按左轮普攻折算（basicOf / basicSec，同熔光炮台）：一发 = 普攻连射 basicSec 秒（武器攻速、攻击速度算在内），吃「热度技伤害」。
+    //   枪械超载时（双持）两把枪各打一发，间隔 G.ULT.forge.r.deadeye.gap 秒，见那里
+    deadeye: {
+      name: '神射', icon: '神', color: '#ffe2a6', tags: ['weapon', 'attack', 'projectile', 'phys'], kind: 'rdeadeye', weaponOnly: true, wtype: 'revolver', rgauge: true, sureCrit: true,
+      wm: 1, basicOf: 'basic_revolver', basicSec: 1.6, time: 0.4, mana: 0, cd: 0, len: 22, width: 1.0,
+      w: 2, kb: 1.2, poise: 40, stop: 60, move: 0.3,
+      wclip: 'fire_revolver', // 举枪瞄准、到点一记后坐（双持时 world 换成双持的那一版）
+      wt: { phases: [0.4], cancel: 0.45, dur: 0.6, clip: { dur: 0.78, at: 0.4 } },
+      useMult: 1,
+      desc: '瞄准 0.4 秒，朝准星打出一发贯穿直线的重弹，必定暴击，约合左轮普攻 {basicSec} 秒的伤害。',
+      alt: '射程 22 米，打穿路上所有敌人，撞墙停下。削大量架势。伤害随武器、附加伤害与攻击速度成长。',
     },
     volley: {
       name: '万矢', icon: '矢', color: '#bfe8a0', tags: ['weapon', 'attack'], kind: 'rbuff', weaponOnly: true, wtype: 'huntbow', rgauge: true,
@@ -927,7 +942,8 @@
       desc: '8 秒内箭带上元素（火、冰、雷轮流），异常值累积翻倍，命中处炸开同元素的小爆炸。',
     },
     emberstorm: {
-      name: '凛冬', icon: '凛', color: '#9fd8ff', tags: ['weapon', 'attack', 'cold'], kind: 'rbuff', weaponOnly: true, wtype: 'emberbow', rgauge: true, uskill: true,
+      name: '凛冬', icon: '凛', color: '#9fd8ff', tags: ['weapon', 'attack', 'cold'], kind: 'rbuff', weaponOnly: true, wtype: 'emberbow', rgauge: true, uskill: true, replaces: 'frostbind',
+      // class-wpn-fix：只有凛羽用（烬铸技，顶替普通冰弓的霜结）
       // fan：每次射出几支箭（各 mult 倍伤害）；spark：冰晶改为跳 n 次、每跳 mult 倍；blast：被箭或冰晶打死的敌人碎成冰爆（半径 r、mult 倍冰霜伤害）
       buff: { dur: 8, fan: 3, mult: 0.75, spread: 16, spark: { n: 4, mult: 0.45 }, blast: { r: 3, mult: 0.6 } },
       time: 0.4, mana: 0, cd: 0, w: 0, kb: 0, poise: 0, move: 0.5,
@@ -935,6 +951,20 @@
       wt: { phases: [0.22], cancel: 0.4, dur: 0.5 },
       useMult: 0,
       desc: '8 秒内每次射出 3 支寒冰箭，冰晶连跳 4 次、伤害更高；被它们打死的敌人碎成一圈冰爆。',
+    },
+    // 霜结（普通冰弓的武器技，class-wpn-fix，用户 2026-12-12）：拉弓 time 秒后，给 range 米内（量到敌人边缘）、从你这里看得见的至多 n 个敌人各钉一枚冰晶
+    //   （离准星近的先挑）；fuse 秒后一起碎开：每枚对它钉着的敌人打一下（按冰弓普攻折算：basicOf / basicSec，全部冰霜，异常累积 + ailment%）。
+    //   冰晶还没碎、钉着的敌人先死了：冰晶跳到 hop 米内最近的、还没钉冰晶的敌人身上（看得见的），没有就碎在原地。首领照常吃阈值和免疫
+    frostbind: {
+      name: '霜结', icon: '结', color: '#a8dcff', tags: ['weapon', 'attack', 'cold'], kind: 'rfrostbind', weaponOnly: true, wtype: 'emberbow', rgauge: true,
+      wm: 1, basicOf: 'basic_emberbow', basicSec: 1.0, conv: { cold: 1 }, ailment: 100, time: 0.3, mana: 0, cd: 0,
+      n: 6, range: 12, fuse: 1.0, hop: 4,
+      w: 1, kb: 0.3, poise: 12, stop: 40, move: 0.5,
+      wclip: 'fire_emberbow',
+      wt: { phases: [0.3], cancel: 0.4, dur: 0.5, clip: { dur: 0.58, at: 0.3 } },
+      useMult: 1,
+      desc: '给 12 米内最多 6 个敌人各钉一枚冰晶，1 秒后一起碎开：每枚约合冰弓普攻 {basicSec} 秒的冰霜伤害，冻结累积翻倍。',
+      alt: '只挑看得见的敌人，离准星近的先挑。目标在碎开前死掉，冰晶跳到 4 米内另一个敌人身上。伤害随武器、附加伤害与攻击速度成长。',
     },
 
     // ---------- 烬铸技：拿着烬铸武器时，R 上的武器技换成它专属的这一招（G.weaponSkill 按 G.UNIQUES[..].uskill 换） ----------
@@ -1799,9 +1829,11 @@
       { names: ['铁皮喷枪', '焚炉喷枪', '熔岩喷枪'], type: 'flamer', ranged: 'gun', wskill: 'firestorm', dmg: [4, 7], aps: 1.0, hands: 2, imp: { stat: 'ailment', lo: 8, hi: 12 } },
       { names: ['桦木猎弓', '追猎弓', '影羽猎弓'], type: 'huntbow', ranged: 'bow', wskill: 'volley', dmg: [7, 12], aps: 1.1, hands: 2, imp: { stat: 'speed', lo: 4, hi: 7 } },
       { names: ['刻纹弓', '符文弓', '辉纹符文弓'], type: 'runebow', ranged: 'bow', wskill: 'overflow', dmg: [7, 12], aps: 1.0, hands: 2, imp: { stat: 'incElem', lo: 6, hi: 10 } },
-      // 下面两种只有烬铸武器用（drop 0：随机掉落不出）；烬铸武器的物品等级在 21 以上，实际只会用到第三阶的名字
-      { names: ['黄铜左轮', '铁芯左轮', '烬铸左轮'], type: 'revolver', ranged: 'gun', wskill: 'wildfire', dmg: [8, 12], aps: 1.0, hands: 1, drop: 0, imp: { stat: 'crit', lo: 10, hi: 16 } },
-      { names: ['霜木长弓', '寒羽长弓', '凛晶长弓'], type: 'emberbow', ranged: 'bow', wskill: 'emberstorm', dmg: [8, 14], aps: 1.05, hands: 2, drop: 0, imp: { stat: 'incCold', lo: 8, hi: 14 } },
+      // 下面两种原来只给烬铸武器用（熔芯 / 凛羽），后来成了炉匠 / 夜猎的职业武器。class-wpn-fix（用户 2026-12-12「平时打怪能掉落么」）：
+      //   drop 0 不动：没有职业的存档随机掉落不出（测试 harness、bench 的掉落序列和以前一样）；dropCls 1：有职业时和机炮 / 喷枪、猎弓 / 双匕一样多
+      //   （本职业武器还是占武器掉落的 65%，三种各三分之一）。普通的左轮 / 冰弓有自己的武器技（神射 / 霜结），乱射 / 凛冬留给熔芯 / 凛羽当烬铸技
+      { names: ['黄铜左轮', '铁芯左轮', '烬铸左轮'], type: 'revolver', ranged: 'gun', wskill: 'deadeye', dmg: [8, 12], aps: 1.0, hands: 1, drop: 0, dropCls: 1, imp: { stat: 'crit', lo: 10, hi: 16 } },
+      { names: ['霜木长弓', '寒羽长弓', '凛晶长弓'], type: 'emberbow', ranged: 'bow', wskill: 'frostbind', dmg: [8, 14], aps: 1.05, hands: 2, drop: 0, dropCls: 1, imp: { stat: 'incCold', lo: 8, hi: 14 } },
       // 下标 14：提灯（掌灯人的第三种武器，class-d2b1）。单手法器，隐含火焰伤害 + 同等数值的召唤物伤害（also 同魂幡的写法），不给 soul 继承倍率。
       // class-d2b2 调整（提灯只有魂幡 / 短杖的 0.57–0.92，明显弱的新武器没人用）：召唤物伤害一半 → 同等、小灯里召唤物攻速 +15% → +25%、借火附带火焰 15% → 25%；
       // 「仆从 + 普攻 + R」打单体从 0.74–0.82 到 0.85–0.97（÷ 好的那把），怪堆 0.91–1.01 → 1.03–1.15
@@ -3449,7 +3481,8 @@
     //   r（武器技，都按整招的伤害倍率 more 算在原来那一招上）：
     //     gatling 巨型炮台：一座，turret 覆盖原来的炮台参数；light 附加闪电；arc：每一跳从射线打中的目标向 r 米内另外 n 个敌人跳电弧，mult 倍
     //     flamer 蓝焰炎爆：radius 火浪、burn 火场半径
-    //     revolver 双枪齐射：n 发在 n × gap 秒里全部打出去，每发必定暴击；splash 弹片的倍率（平常 0.45）
+    //     revolver 双枪齐射（熔芯的乱射）：n 发在 n × gap 秒里全部打出去，每发必定暴击；splash 弹片的倍率（平常 0.45）
+    //     deadeye 神射（普通左轮）：两把枪各打一发
     //   节奏和数值按「从按下 V 起 5 秒内的总伤害」对齐焚心断 + 旋风斩、千影 + 影步连斩（gunner-ult 实验）
     forge: {
       id: 'chaozai', name: '枪械超载', color: '#ffb35a', over: true, dur: 5, pose: 'ult_pose_forge',
@@ -3462,7 +3495,9 @@
       r: {
         gatling: { more: 3.5, light: 40, turret: { n: 1, dur: 4, side: 2.2, back: 0.6, len: 16, width: 2, range: 16, turn: 4, y: 1.75 }, arc: { n: 2, r: 4.5, mult: 0.35 } },
         flamer: { more: 5, radius: 10.5, burn: 9.3 },
-        revolver: { more: 3.3, n: 12, gap: 0.025, splash: 0.47 },
+        revolver: { more: 3.3, n: 12, gap: 0.025, splash: 0.47 }, // 熔芯的乱射
+        // class-wpn-fix：普通左轮的神射（按技能 id 查，先于 wtype）：两把枪各打一发 n 发、间隔 gap 秒，每发 × more（本来就必定暴击）
+        deadeye: { more: 1.6, n: 2, gap: 0.12 },
       },
     },
   };
@@ -3494,7 +3529,7 @@
   {
     const U = G.ULT.forge, g = U.gun, r = U.r, p = G.CLASS_PASSIVES.forge[0];
     p.line = G.TF('烬魄满时按 V：热度立刻满，手里的枪强化 {dur} 秒。期间武器技也更强，但一放出去超载就结束，留到最后再放最划算', { dur: U.dur });
-    p.alt = G.TF('机炮：射速 +{gr}%，不掉转速，子弹附加 {gl}% 闪电伤害，再跳向附近 {gn} 个敌人；武器技改放一座巨型炮台。喷枪：蓝火，伤害 +{fm}%，喷到 {fr} 米；焚天炎爆更大更痛。左轮：双持，{rc} 发装填一次，发发暴击，伤害 +{rm}%，每发多穿 {rp} 个敌人；乱射一口气打空两把枪。', { gr: Math.round((g.gatling.rate - 1) * 100), gl: g.gatling.light, gn: g.gatling.arc.n, fm: Math.round((g.flamer.more - 1) * 100), fr: g.flamer.range, rc: g.revolver.clip, rm: Math.round((g.revolver.more - 1) * 100), rp: g.revolver.pierce });
+    p.alt = G.TF('机炮：射速 +{gr}%，不掉转速，子弹附加 {gl}% 闪电伤害，再跳向附近 {gn} 个敌人；武器技改放一座巨型炮台。喷枪：蓝火，伤害 +{fm}%，喷到 {fr} 米；焚天炎爆更大更痛。左轮：双持，{rc} 发装填一次，发发暴击，伤害 +{rm}%，每发多穿 {rp} 个敌人；神射两把枪各打一发（熔芯的乱射一口气打空两把枪）。', { gr: Math.round((g.gatling.rate - 1) * 100), gl: g.gatling.light, gn: g.gatling.arc.n, fm: Math.round((g.flamer.more - 1) * 100), fr: g.flamer.range, rc: g.revolver.clip, rm: Math.round((g.revolver.more - 1) * 100), rp: g.revolver.pierce });
   }
   // 一个职业到某个等级为止解锁了哪些被动（lvl 缺省取存档等级）
   G.clsPassives = function (cls, lvl) {
