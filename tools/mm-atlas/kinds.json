@@ -143,6 +143,10 @@
       "n": 11,
       "rim": "green"
     },
+    "smith": {
+      "n": 11,
+      "rim": "smith"
+    },
     "shrine": {
       "n": 11,
       "rim": "cyan",

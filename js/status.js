@@ -127,6 +127,12 @@
       return line + G.T('。热度不掉，放出武器技后超载结束');
     },
   });
+  // 天裂强化（引星人角色技的 50 级强化）：大星落下后几秒内，每次施法都在目标处再落一颗小星
+  G.statusAdd({
+    id: 'starboost', kind: 'buff', icon: 'sk-meteor', color: G.ULT.star.color, name: G.T('天裂强化'),
+    on: () => !!G.starBoost && G.starBoost() > 0, t: () => G.starBoost(), dur: () => G.ULT.star.small.dur,
+    desc: () => G.TF('每次施法都在目标处再落一颗小星：半径 {r} 米，伤害是普攻一下的 {m}%', { r: G.ULT.star.small.r, m: Math.round(G.ULT.star.small.mult * 100) }),
+  });
   // 万灯归魂（掌灯人的角色技，lamp-ult）：灯圈还亮着的几秒
   G.statusAdd({
     id: 'lampult', kind: 'buff', icon: 'st-lampult', color: G.ULT.lamp.color, name: G.T(G.ULT.lamp.name),
