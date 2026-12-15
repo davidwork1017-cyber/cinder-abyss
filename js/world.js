@@ -19181,6 +19181,49 @@
       },
       fn(ent, p, k, t) { if (k > 0.25) p[ent.rig.J.chest] += Math.sin(t * 71) * 0.012; }, // 枪身发抖
     });
+    // ---- 天裂坠星（star-ult）----
+    // 起手姿势：左手高高举向天（指尖朝那道天裂），右手的长杖斜在身侧，上身微微后仰、抬头望天，左脚在前站稳
+    defClip(rig, 'ult_pose_star', {
+      dur: 1.3, k0: 0.3, hold: true, fade: 0.12, out: 0.2,
+      keys: {
+        'root.oy': [0, -0.03, 0.3, -0.08, 1, -0.09],
+        'root.ry': [0, 0, 0.3, 0.22, 1, 0.25],
+        'spine.rx': [0, 0, 0.3, -0.08, 1, -0.1],
+        'chest.rx': [0, 0, 0.3, -0.16, 1, -0.19],
+        'chest.ry': [0, 0, 0.3, 0.12, 1, 0.14],
+        'head.rx': [0, 0, 0.3, -0.42, 1, -0.48],
+        'head.ry': [0, 0, 0.3, 0.12, 1, 0.14],
+        'uaL.rx': [0, 0, 0.3, -2.6, 1, -2.72],
+        'uaL.rz': [0, 0.1, 0.3, 0.32, 1, 0.36],
+        'faL.rx': [0, -0.2, 0.3, -0.18, 1, -0.12],
+        'uaR.rx': [0, 0, 0.3, 0.12, 1, 0.14],
+        'uaR.rz': [0, -0.1, 0.3, -0.38, 1, -0.42],
+        'faR.rx': [0, -0.2, 0.3, -0.4, 1, -0.42],
+        'hR.rz': [0, 0, 0.3, -0.35, 1, -0.38],
+        'thL.rx': [0, 0, 0.3, -0.32, 1, -0.34], 'shL.rx': [0, 0, 0.3, 0.32, 1, 0.34], 'thL.rz': [0, 0, 0.3, 0.1, 1, 0.1],
+        'thR.rx': [0, 0, 0.3, 0.22, 1, 0.24], 'shR.rx': [0, 0, 0.3, 0.2, 1, 0.22], 'ftR.rx': [0, 0, 0.3, -0.12, 1, -0.12], 'thR.rz': [0, 0, 0.3, -0.12, 1, -0.12],
+        'cape1.rx': [0, 0.1, 0.3, 0.32, 0.7, 0.26, 1, 0.34],
+        'cape2.rx': [0, 0.1, 0.3, 0.28, 0.75, 0.22, 1, 0.3],
+        'cape3.rx': [0, 0.1, 0.3, 0.24, 0.8, 0.2, 1, 0.26],
+      },
+      fn(ent, p, k, t) { if (k > 0.3) p[ent.rig.J.uaL] += Math.sin(t * 9) * 0.015; }, // 举着的手微微发颤（在引那颗星）
+    });
+    // 放出：举起的左手往准星方向一挥（命中帧 k0 = 星从天裂里出来的那一刻），长杖跟着往前一点
+    defClip(rig, 'ult_star_cast', {
+      dur: 0.45, k0: 0.45, fade: 0.06, out: 0.15,
+      keys: {
+        'root.oy': [0, -0.05, 0.45, -0.1, 1, -0.04],
+        'chest.rx': [0, -0.15, 0.45, 0.08, 1, 0.02],
+        'head.rx': [0, -0.35, 0.45, 0.05, 1, 0],
+        'uaL.rx': [0, -2.6, 0.45, -1.35, 1, -0.6],
+        'uaL.rz': [0, 0.35, 0.45, 0.22, 1, 0.15],
+        'faL.rx': [0, -0.15, 0.45, -0.25, 1, -0.3],
+        'uaR.rx': [0, 0.14, 0.45, -0.25, 1, -0.1],
+        'uaR.rz': [0, -0.4, 0.45, -0.25, 1, -0.15],
+        'thL.rx': [0, -0.3, 0.45, -0.45, 1, -0.2], 'shL.rx': [0, 0.3, 0.45, 0.5, 1, 0.2],
+        'thR.rx': [0, 0.2, 0.45, 0.3, 1, 0.1], 'shR.rx': [0, 0.2, 0.45, 0.35, 1, 0.1],
+      },
+    });
     // ---- 万灯归魂（lamp-ult）----
     // 起手姿势：站稳、身子微微后仰，左手高高举过头顶、掌心朝上托着一团灯火，右手往身侧低低地张开，抬头看着举起的手
     defClip(rig, 'ult_pose_lamp', {
@@ -27635,7 +27678,8 @@
   }
   const meteors = [];
   // hostile（可选）：首领召来的落石
-  W.meteorFall = function (x, z, delay, hex, hostile, quiet) { // quiet：落地不放大火团 / 闪光 / 焦痕（渊式「星雨」的落点特效自己画）
+  // o（可选，star-ult）：{ sx, sy, sz 从哪里落下（天裂），sc 石头大小，glow 光晕大小 }：从这一点直线落向落点，越落越快
+  W.meteorFall = function (x, z, delay, hex, hostile, quiet, o) { // quiet：落地不放大火团 / 闪光 / 焦痕（渊式「星雨」的落点特效自己画）
     let m = null;
     for (let i = 0; i < meteors.length; i++) if (!meteors[i].on) { m = meteors[i]; break; }
     if (!m && meteors.length >= 12) {
@@ -27649,7 +27693,7 @@
       mesh.add(glow);
       mesh.scale.setScalar(0.78);
       scene.add(mesh);
-      m = { mesh, glow, on: false, t: 0, dur: 1, x: 0, z: 0, r: 1, g: 1, b: 1, lr: 1, lg: 1, lb: 1, hex: 0, gen: 0, rib: -1, sm: 0, hostile: false };
+      m = { mesh, glow, on: false, t: 0, dur: 1, x: 0, z: 0, r: 1, g: 1, b: 1, lr: 1, lg: 1, lb: 1, hex: 0, gen: 0, rib: -1, sm: 0, hostile: false, from: false, sx: 0, sy: 0, sz: 0, sc: 0 };
       meteors.push(m);
     }
     m.gen++;
@@ -27668,13 +27712,19 @@
     m.hostile = !!hostile;
     m.quiet = !!quiet;
     m.oldRng = 0;
-    m.glow.scale.setScalar(m.hostile ? 2 : 5); // vf-vfx3：敌方落石的光晕小一圈（加色的 5 米光晕在落点上空是一团白）
+    m.glow.scale.setScalar(m.hostile ? 2 : o && o.glow ? o.glow : 5); // vf-vfx3：敌方落石的光晕小一圈（加色的 5 米光晕在落点上空是一团白）
+    m.from = !!o;
+    if (o) {
+      m.sx = o.sx; m.sy = o.sy; m.sz = o.sz; m.sc = o.sc || 0.78;
+      m.mesh.scale.setScalar(m.sc * 0.3);
+    }
     m.sm = 0;
     ribRelease(m.rib);
     const rw = m.hostile ? 0 : 0.55; // vf-vfx3：敌方落石的拖尾不往白混（一道道浅色的竖线）
     m.rib = ribGet(0.6, m.hostile ? 0.1 : 0.14, m.r * (1 - rw) + rw, m.g * (1 - rw) + rw, m.b * (1 - rw) + rw, m.r * 0.55, m.g * 0.4, m.b * 0.35);
     m.mesh.visible = true;
-    m.mesh.position.set(x - 6, 26, z - 9);
+    if (m.from) m.mesh.position.set(m.sx, m.sy, m.sz); // 天裂坠星：拖尾从天裂起，不从默认的高处拉过来
+    else m.mesh.position.set(x - 6, 26, z - 9);
     m.mesh.rotation.set(rand(0, TAU), rand(0, TAU), 0);
     return { m, gen: m.gen };
   };
@@ -27706,9 +27756,16 @@
       const k = Math.min(1, m.t / m.dur);
       // vfx4（高画质，玩家的陨火）：从三分之一的高度落下来（同一个方向、同样的落地时刻），越落越快的曲线放缓一点，整段下落都在画面里；石头大一圈
       const v4m = m.fxR > 0 && !m.hostile && qualId === 'high', e = v4m ? Math.pow(k, 1.25) : k * k, ks = v4m ? 0.32 : 1; // 越落越快
-      const px = m.x - 6 * ks * (1 - e), py = 0.5 + 25.5 * ks * (1 - e), pz = m.z - 9 * ks * (1 - e);
+      let px = m.x - 6 * ks * (1 - e), py = 0.5 + 25.5 * ks * (1 - e), pz = m.z - 9 * ks * (1 - e);
+      if (m.from) {
+        // 天裂坠星：从天裂直线落向落点（越落越快）
+        const q = k * k;
+        px = m.sx + (m.x - m.sx) * q;
+        py = m.sy + (0.5 - m.sy) * q;
+        pz = m.sz + (m.z - m.sz) * q;
+      }
       m.mesh.position.set(px, py, pz);
-      m.mesh.scale.setScalar(v4m ? 1.05 : 0.78);
+      m.mesh.scale.setScalar(m.from ? m.sc * (0.3 + 0.7 * k) : v4m ? 1.05 : 0.78); // 天裂坠星：刚从天裂里出来时小（离镜头近），越落越大
       m.mesh.rotation.x += dt * 5;
       m.mesh.rotation.z += dt * 3;
       // vf-vfx3：敌方的落石（首领的落点轰炸、烛泪、坠冕）尾迹压暗、变小、两粒（原来每帧 3 粒、最多混四成白的大光点，七颗一起落就是一列列白球）
@@ -40846,6 +40903,160 @@
   W.ashSpend = function (x, z, n) {
     if (!PF.vShape) return;
     b1Tongues(x, z, 0.5, Math.min(5, n) >> (qualId === 'low' ? 1 : 0), 0.3, 0.3, 0.4, ULT_A, ULT_B);
+  };
+
+  // ----- 天裂坠星（star-ult）的特效：都画进形状批 / 现成的陨石池（不新增 draw、不新增着色器程序），低画质件数减半，随机数一律 vr -----
+  // 配色：职业色（引星人星蓝）的亮边 + 深蓝暗面；近白只给落点那一颗 ≤ 0.9 米、80 毫秒的芯和天裂中间一道 0.05 米的细线。
+  // 落点的余烧按元素换颜色（火琥珀、冰青、雷紫——敌方的雷是黄，玩家这边用紫，和敌人的预警分开）；落点只画边，圈里不填
+  const SU_A = 0x9fd2ff, SU_B = 0x1c3a78, SU_C = 0x6fb2ff, SU_CORE = 0xe8f4ff;
+  const SU_EL = { fire: [0xffb050, 0x7a4a14], cold: [0x9fe6ff, 0x1a4a6a], light: [0xc8a8ff, 0x3a2470] }; // 火的暗色用深琥珀，不用暗红（红是敌人的）
+  const _sv = new T.Vector3(), _sr = new T.Vector3();
+  const suToks = []; // 在半空的大星 / 小星（换区、倒下时一起收）
+  // 天裂在哪：默认落点正上方 9 米。落点在画面上方时，9 米高的天裂会出画（或藏在小地图后面）：先往下压（最低 4.5 米），
+  // 还不够就把天裂往镜头这边挪（沿地面朝镜头的方向，最多 12 米），星斜着落下来，天裂和整段下落都在画面里。结果写进 suPos
+  const suPos = { x: 0, y: 9, z: 0 };
+  const suNdc = (x, y, z) => _sv.set(x, y, z).project(camera).y;
+  function suRiftAt(x, z) {
+    const top = 0.55; // 画面上方 22% 留给小地图和任务栏
+    suPos.x = x; suPos.z = z; suPos.y = 9;
+    const n0 = suNdc(x, 0, z), n9 = suNdc(x, 9, z);
+    if (n9 <= top) return suPos;
+    if (n9 > n0 + 1e-4) suPos.y = Math.max(4.5, (9 * (top - n0)) / (n9 - n0));
+    if (suNdc(x, suPos.y, z) <= top) return suPos;
+    // 朝镜头挪：镜头在地面上的投影方向
+    let dx = camera.position.x - x, dz = camera.position.z - z;
+    const L = Math.hypot(dx, dz) || 1;
+    dx /= L; dz /= L;
+    let lo = 0, hi = 12;
+    for (let i = 0; i < 10; i++) {
+      const m = (lo + hi) / 2;
+      if (suNdc(x + dx * m, suPos.y, z + dz * m) > top) lo = m; else hi = m;
+    }
+    suPos.x = x + dx * hi;
+    suPos.z = z + dz * hi;
+    return suPos;
+  }
+  // 一道锯齿的天裂：沿镜头的水平方向展开 len 米，中间宽两头尖；外层亮蓝边、里面一道很细的近白线（短命）
+  // ws：宽度和锯齿的倍数（特写里镜头贴得近，用细一些、齐一些、更蓝的）
+  function suRift(x, y, z, len, life, lo, ws) {
+    const k = ws || 1;
+    _sr.set(1, 0, 0).applyQuaternion(camera.quaternion);
+    _sr.y = 0;
+    _sr.normalize();
+    const n = lo ? 5 : 9;
+    let px = x - _sr.x * len * 0.5, py = y, pz = z - _sr.z * len * 0.5;
+    for (let pass = 0; pass < 2; pass++) {
+      if (pass === 0) vsBrush(VSH.bar, 4, 3, k < 1 ? SU_C : SU_A, SU_B, 0.4, 0.2, 0.9); // 亮蓝一直留到星落地（sw 0.9），最后才转暗
+      else vsBrush(VSH.bar, 4, 3, SU_CORE, SU_A, 0.6, 0, 0.4);
+      px = x - _sr.x * len * 0.5;
+      py = y;
+      pz = z - _sr.z * len * 0.5;
+      for (let i = 0; i < n; i++) {
+        const f1 = (i + 1) / n, mid = 1 - Math.abs(f1 * 2 - 1);
+        const jy = i === n - 1 ? 0 : vr(-0.32, 0.32) * (0.4 + mid) * k;
+        const nx = x + _sr.x * len * (f1 - 0.5), ny = y + jy, nz = z + _sr.z * len * (f1 - 0.5);
+        const w = (pass === 0 ? 0.15 : 0.035) * k * (0.45 + 0.55 * (1 - Math.abs(((i + 0.5) / n) * 2 - 1)));
+        vsEmit(px, py, pz, nx - px, ny - py, nz - pz, pass === 0 ? life : life * 0.7, w);
+        px = nx;
+        py = ny;
+        pz = nz;
+      }
+    }
+  }
+  // 放出：天裂在落点上空撕开；地上一圈很淡的虚线标出落点（玩家看得见，只画边、颜色压暗，落下之前不像已经在打的范围）；星从天裂里落下
+  W.starUltStart = function (x, z, R, el, fall) {
+    const lo = qualId === 'low', rp = suRiftAt(x, z), rx = rp.x, y = rp.y, rz = rp.z;
+    if (PF.vShape) {
+      suRift(rx, y, rz, lo ? 3.2 : 3.8, fall + 0.45, lo);
+      vsBrush(VSH.bar, 5, 3, 0x4a78b0, 0x22406a, 0, 0.3, 0.8);
+      const n = lo ? 14 : 28, a0 = vr(0, TAU);
+      for (let i = 0; i < n; i++) {
+        const a = a0 + (i / n) * TAU, b = a0 + ((i + 0.55) / n) * TAU;
+        const x0 = x + Math.sin(a) * R, z0 = z + Math.cos(a) * R;
+        vsEmit(x0, 0.07, z0, x + Math.sin(b) * R - x0, 0, z + Math.cos(b) * R - z0, fall + 0.05, 0.07);
+      }
+    }
+    // 星：陨石池里的那颗（着色器开局就预热过），大一圈，从天裂直线落下；光晕小（2.4 米），近白只在拖尾的头上
+    const tok = W.meteorFall(x, z, fall, 0x5a9ae8, false, true, { sx: rx, sy: y, sz: rz, sc: lo ? 0.8 : 0.95, glow: 1.0 });
+    suToks.push(tok);
+  };
+  // 演出里的特写：主角头顶 3 米一道短的天裂（形状批在定格期间不走，放开后很快收掉）
+  W.starCutRift = function (x, z, y) {
+    if (!PF.vShape) return;
+    suRift(x, y === undefined ? 3.1 : y, z, 2.2, 0.3, qualId === 'low', 0.4);
+  };
+  W.starUltImpact = function (x, z, R, el, n) {
+    for (let i = suToks.length - 1; i >= 0; i--) if (!suToks[i].m.on || suToks[i].m.gen !== suToks[i].gen) suToks.splice(i, 1);
+    flashLight(x, 1.4, z, SU_C, 2.8);
+    if (!PF.vShape) {
+      W.ring(x, z, R, SU_C, 0.4);
+      return;
+    }
+    const lo = qualId === 'low', pal = SU_EL[el] || SU_EL.fire;
+    vsBrush(VSH.ring, 0, 0, SU_CORE, SU_A, 1, 0, 0.3);
+    vsEmit(x, 0.6, z, 0, 0, 0, 0.08, 0.9);
+    W.thinRing(x, z, R, SU_A, SU_B, 0.55, lo ? 40 : 56);
+    // 星芒：从落点往外的几道贴地亮线（先亮蓝后暗），像一颗星的尖
+    vsBrush(VSH.bar, 5, 3, SU_A, 0x16284a, 0.15, 0.35, 0.2);
+    const a0 = vr(0, TAU), m = lo ? 5 : 10;
+    for (let i = 0; i < m; i++) {
+      const a = a0 + (i / m) * TAU + vr(-0.12, 0.12), l = R * (i & 1 ? vr(0.45, 0.6) : vr(0.78, 0.92)), r0 = R * 0.1;
+      vsEmit(x + Math.sin(a) * r0, 0.068, z + Math.cos(a) * r0, Math.sin(a) * l, 0, Math.cos(a) * l, vr(1.3, 1.7), i & 1 ? 0.08 : 0.12);
+    }
+    // 余烧的边：贴地一圈弦，元素色，留到烧完（4.5 秒）
+    ultRim(x, z, R, lo ? 16 : 28, 4.6, 0.12, pal[0], pal[1], 0.12);
+    suRimPieces(x, z, R, el, lo ? 6 : 12, 1);
+    vsBrush(VSH.chip, 3, 0, 0x5a7ab0, 0x1a2238, 0.1, 0.5, 0.4);
+    for (let i = 0, k = lo ? 3 : 7; i < k; i++) {
+      const a = vr(0, TAU), v = vr(1.5, 3.5);
+      vsEmit(x + Math.sin(a) * 0.4, 0.5, z + Math.cos(a) * 0.4, Math.sin(a) * v, vr(2, 4), Math.cos(a) * v, vr(0.55, 0.8), vr(0.06, 0.11), undefined, vr(0, TAU), vr(-10, 10), 18);
+    }
+  };
+  // 长在外沿上的件，按元素：火 = 矮火舌，冰 = 斜插的小冰晶，雷 = 竖着跳的短电线；h 高度倍率
+  function suRimPieces(x, z, R, el, n, h) {
+    const pal = SU_EL[el] || SU_EL.fire, a0 = vr(0, TAU);
+    if (el === 'cold') vsBrush(VSH.crystal, 6, 0, pal[0], pal[1], 0.1, 0.5, 0.45);
+    else if (el === 'light') vsBrush(VSH.bar, 4, 2, pal[0], pal[1], 0.2, 0.2, 0.5);
+    else vsBrush(VSH.tongue, 6, 0, pal[0], pal[1], 0.1, 0.6, 0.4);
+    for (let i = 0; i < n; i++) {
+      const a = a0 + (i / n) * TAU + vr(-0.15, 0.15), d = R * vr(0.93, 1), px = x + Math.sin(a) * d, pz = z + Math.cos(a) * d;
+      if (el === 'light') {
+        const hh = vr(0.35, 0.7) * h;
+        vsEmit(px, 0.05, pz, vr(-0.15, 0.15), hh, vr(-0.15, 0.15), vr(0.25, 0.4), 0.05);
+      } else if (el === 'cold') vsEmit(px, 0.05, pz, Math.sin(a) * 0.01, 0, Math.cos(a) * 0.01, vr(0.8, 1.1), vr(0.16, 0.24) * h, vr(0.35, 0.5) * h, vr(0.35, 0.6));
+      else vsEmit(px, 0.05, pz, Math.sin(a) * 0.01, 0, Math.cos(a) * 0.01, vr(0.6, 0.8), vr(0.3, 0.4) * h, vr(0.6, 0.85) * h, vr(0.3, 0.5));
+    }
+  }
+  // 余烧的一跳：外沿上一圈元素的件，越往后越少、越矮
+  W.starUltBurn = function (x, z, R, el, k) {
+    if (!PF.vShape) return;
+    const lo = qualId === 'low';
+    suRimPieces(x, z, R, el, Math.max(3, ((lo ? 6 : 12) * (5 - k)) >> 2), 1 - 0.12 * k);
+  };
+  // 天裂强化的小星：同一个陨石池（小一号、光晕更小），落地只画一圈细环 + 几粒碎屑
+  W.starSmall = function (x, z, r, fall, el) {
+    const rp = suRiftAt(x, z), y = Math.min(6, rp.y), rx = rp.x, rz = rp.z;
+    if (PF.vShape) {
+      vsBrush(VSH.bar, 4, 3, SU_A, SU_B, 0.2, 0.3, 0.6);
+      _sr.set(1, 0, 0).applyQuaternion(camera.quaternion);
+      vsEmit(rx - _sr.x * 0.5, y, rz - _sr.z * 0.5, _sr.x, vr(-0.15, 0.15), _sr.z, fall + 0.1, 0.08);
+    }
+    suToks.push(W.meteorFall(x, z, fall, 0x5a9ae8, false, true, { sx: rx, sy: y, sz: rz, sc: 0.42, glow: 1.0 }));
+  };
+  W.starSmallLand = function (x, z, r, el) {
+    for (let i = suToks.length - 1; i >= 0; i--) if (!suToks[i].m.on || suToks[i].m.gen !== suToks[i].gen) suToks.splice(i, 1);
+    if (!PF.vShape) return;
+    const lo = qualId === 'low', pal = SU_EL[el] || SU_EL.fire;
+    W.thinRing(x, z, r, SU_A, pal[1], 0.35, lo ? 6 : 12);
+    vsBrush(VSH.chip, 3, 0, pal[0], 0x1a2238, 0.1, 0.5, 0.4);
+    for (let i = 0, k = lo ? 2 : 4; i < k; i++) {
+      const a = vr(0, TAU), v = vr(1, 2.4);
+      vsEmit(x, 0.4, z, Math.sin(a) * v, vr(1.5, 3), Math.cos(a) * v, vr(0.4, 0.6), vr(0.05, 0.08), undefined, vr(0, TAU), vr(-10, 10), 18);
+    }
+  };
+  W.starUltClear = function () {
+    for (const t of suToks) W.cancelMeteor(t);
+    suToks.length = 0;
   };
 
   // ----- 千影猎杀（hunter-kit）的特效：每个函数各管一件，换成 vfx4 的画法时逐个替换 -----
