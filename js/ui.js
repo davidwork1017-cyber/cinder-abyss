@@ -371,6 +371,14 @@
     });
     hud.ult = { el: u, sep, ring: u.querySelector('.u-ring'), glyph: u.querySelector('.u-glyph'), num: u.querySelector('.u-num'), ash: Array.from(u.querySelectorAll('.u-ash > i')), ashBox: u.querySelector('.u-ash'), bubble: u.querySelector('.s-bubble'), cls: null, on: null, q: -1, ready: null, lock: null, ashN: -1, ashOn: null, act: null, fx: '', fxT: -1e9 };
   }
+  // 职业被动 / 角色技的圆标（bugs-1215）：有图标画图标（js/icons.js 的 cpKey），没有的照旧写名字的第一个字
+  function cpIco(p, cls) {
+    return G.icons && G.icons.cpKey ? G.icons.cpKey(cls || G.save.cls, p.id) : '';
+  }
+  function cpGlyph(p) {
+    const k = cpIco(p);
+    return k ? '<span class="cp-glyph cp-ico">' + G.icons.html(k) + '</span>' : '<span class="cp-glyph">' + p.name.slice(0, 1) + '</span>';
+  }
   function ultPassives() {
     const cls = G.save && G.save.cls;
     return cls && G.CLASS_PASSIVES ? G.CLASS_PASSIVES[cls] || [] : [];
@@ -387,7 +395,10 @@
       if (cls) {
         const up = list.find((p) => p.ult);
         h.el.style.setProperty('--c', (G.ULT[cls] && G.ULT[cls].color) || G.CLASSES[cls].color);
-        h.glyph.textContent = up ? up.name.slice(0, 1) : '';
+        const k = up ? cpIco(up, cls) : '';
+        h.glyph.classList.toggle('cp-ico', !!k);
+        if (k) h.glyph.innerHTML = G.icons.html(k);
+        else h.glyph.textContent = up ? up.name.slice(0, 1) : '';
         h.ulv = up ? up.lv : 0;
       }
       h.on = h.q = h.ready = h.lock = h.ashOn = h.act = null;
@@ -467,7 +478,7 @@
     } else if (p.id === 'ash' && got) {
       extra = '<div class="tc-hint">' + G.TF('现在 {n} / {max} 层', { n: G.ultState().ash, max: G.ASH.max }) + '</div>';
     }
-    return { p, C, got, kind, extra, glyph: '<span class="cp-glyph">' + p.name.slice(0, 1) + '</span>' };
+    return { p, C, got, kind, extra, glyph: cpGlyph(p) };
   }
   function passiveTip(id) {
     const c = passiveParts(id);
@@ -502,7 +513,7 @@
     let h = '<div class="tree-cp" data-float style="--c:' + G.CLASSES[G.save.cls].color + '"><div class="tree-cp-t">' + G.T('职业被动') + '</div>';
     for (const p of list) {
       const got = lv >= p.lv;
-      h += '<div class="cp-row' + (got ? '' : ' off') + (p.ult ? ' ult' : '') + '" data-tip="cpas:' + p.id + '"><span class="cp-glyph">' + p.name.slice(0, 1) + '</span>' +
+      h += '<div class="cp-row' + (got ? '' : ' off') + (p.ult ? ' ult' : '') + '" data-tip="cpas:' + p.id + '">' + cpGlyph(p) +
         '<span class="cp-txt"><b>' + p.name + '</b>' + (got ? (p.ult ? '<span>' + G.T('角色技') + '</span>' : '') : '<span>' + G.TF('{lv} 级解锁', { lv: p.lv }) + '</span><i class="cp-lv">' + G.TF('{lv} 级', { lv: p.lv }) + '</i>') + '</span></div>';
     }
     return h + '</div>';
@@ -515,7 +526,7 @@
     return '<button type="button" tabindex="-1" class="tree-chip cp-chip" data-act="tree-cpas" style="--c:' + G.CLASSES[G.save.cls].color + '">' + G.T('被动') + ' <b>' + list.filter((p) => lv >= p.lv).length + '/' + list.length + '</b><i class="dd"></i></button>';
   }
   const passiveRow = (p, lv, attr) =>
-    '<div class="cp-row' + (lv >= p.lv ? '' : ' off') + (p.ult ? ' ult' : '') + '" data-tip="cpas:' + p.id + '"' + attr + '><span class="cp-glyph">' + p.name.slice(0, 1) + '</span><span class="cp-txt"><b>' + p.name + '</b><span>' + (lv >= p.lv ? p.line : G.TF('{lv} 级解锁', { lv: p.lv })) + '</span></span></div>';
+    '<div class="cp-row' + (lv >= p.lv ? '' : ' off') + (p.ult ? ' ult' : '') + '" data-tip="cpas:' + p.id + '"' + attr + '>' + cpGlyph(p) + '<span class="cp-txt"><b>' + p.name + '</b><span>' + (lv >= p.lv ? p.line : G.TF('{lv} 级解锁', { lv: p.lv })) + '</span></span></div>';
   // 属性页最上面一组：本职业的被动和角色技，没到等级的灰着写「N 级解锁」
   function passiveRows() {
     const list = ultPassives();
