@@ -4441,8 +4441,11 @@
   // 沿 sd = 0 的边按弧长每 spacing 取一个点，往外偏 off：cb(x, z, kind, nx, nz, s)，kind = 外侧材质，s = 沿这条边的弧长；
   // opt.kinds 只取这几种材质的边；opt.jitter（0..0.5）：每条边的起点随机、每个点沿边随机挪 ±jitter·spacing（用 Math.random，
   // 建外观时它是按布局取种子的伪随机，见 withVisualRandom）
+  // 营地帐篷（openmap 的 tent 件）的碰撞圆也是 ROCK 边：这一圈不取点，帐篷脚下不长岩块、碎石带、墙段（bugs-1215）
   W.edgeSamples = function (spacing, off, cb, opt) {
     const kinds = opt && opt.kinds, jit = (opt && opt.jitter) || 0;
+    const tents = ((W.zone && W.zone.feats) || []).filter((f) => f.kind === 'tent');
+    const onTent = (x, z) => tents.some((f) => Math.hypot(f.x - x, f.z - z) < f.r + 0.35);
     for (const L of edgeLines(W.zone.map)) {
       const P = L.pts, n = P.length / 4;
       let acc = jit ? spacing * Math.random() : spacing * 0.5, run = 0;
@@ -4452,7 +4455,7 @@
         while (acc <= sl) {
           const j = jit ? (Math.random() * 2 - 1) * jit * spacing : 0;
           const k = sl > 0 ? Math.min(1, Math.max(0, (acc + j) / sl)) : 0, kind = L.mats[i];
-          if (!kinds || kinds.indexOf(kind) >= 0) {
+          if ((!kinds || kinds.indexOf(kind) >= 0) && !(tents.length && onTent(P[a] + (P[b] - P[a]) * k, P[a + 1] + (P[b + 1] - P[a + 1]) * k))) {
             let nx = P[a + 2] + (P[b + 2] - P[a + 2]) * k, nz = P[a + 3] + (P[b + 3] - P[a + 3]) * k;
             const l = Math.hypot(nx, nz) || 1;
             nx /= l;
@@ -7497,6 +7500,8 @@
         for (let i = 0; i + 1 < q.pts.length; i++) if (segD(x, z, q.pts[i][0], q.pts[i][1], q.pts[i + 1][0], q.pts[i + 1][1]) < q.hw[i] * 1.25 + m * 0.6) return true;
       } else if (q.kind === 'pool') {
         if (Math.hypot(q.x - x, q.z - z) < q.r * 1.2 + m * 0.6) return true;
+      } else if (q.kind === 'tent') {
+        if (Math.hypot(q.x - x, q.z - z) < q.r + 0.5 + m) return true;
       } else if (q.kind === 'trunk' || q.kind === 'tree' || q.kind === 'chimney') {
         if (Math.hypot(q.x - x, q.z - z) < (q.r || 0.9) + m + 0.4) return true;
       }
