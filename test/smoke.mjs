@@ -28624,6 +28624,9 @@ async function d2bSteps() {
         T.lane();
         const P = G.player, St = G.state.stats, out = { gun: {} };
         const od = T.openDir(16), A = Math.atan2(od.x, od.z);
+        // 场地边上（墙后那一项要 4 米内有墙）；其余的往空的方向走 4 米再打：后坐力往后推 3.5 米，背后要空着（原来贴着场地边，只推得出 2.6–3 米）
+        const w0 = { x: P.x, z: P.z };
+        T.tp(P.x + od.x * 4, P.z + od.z * 4);
         const x0 = P.x, z0 = P.z;
         // 记下反冲弹每一下的倍率 / 击退 / 架势
         const log = [];
@@ -28633,13 +28636,15 @@ async function d2bSteps() {
           return h0.apply(this, arguments);
         };
         const stake = (d, side) => {
-          const e = T.mob('brute', od.x * d + od.z * (side || 0), od.z * d - od.x * (side || 0), { hp: 1e9 });
+          // 从起点量（上一次施放把你推开了，T.mob 是从你脚下量的）
+          const e = T.mob('brute', x0 - P.x + od.x * d + od.z * (side || 0), z0 - P.z + od.z * d - od.x * (side || 0), { hp: 1e9 });
           e.buTh = 1e15;
           e.poiseMax = 0;
           return e;
         };
-        const cast = (aimAt) => {
-          T.tp(x0, z0);
+        const cast = (aimAt, from) => {
+          const sx = from ? from.x : x0, sz = from ? from.z : z0;
+          T.tp(sx, sz);
           P.cds = {};
           P.mana = P.maxMana;
           G.lastShotgun = null;
@@ -28653,7 +28658,7 @@ async function d2bSteps() {
             if (P.cast && P.cast.id === 'recoil' && mv === null) mv = P.cast.mv === undefined ? 0.4 : P.cast.mv;
             G.input.tap[0] = 0;
           }
-          return { S: G.lastShotgun, mv, moved: +Math.hypot(P.x - x0, P.z - z0).toFixed(2) };
+          return { S: G.lastShotgun, mv, moved: +Math.hypot(P.x - sx, P.z - sz).toFixed(2) };
         };
         const b0 = St.recoilBlast || 0;
         try {
@@ -28683,9 +28688,10 @@ async function d2bSteps() {
           // 6 米外：中得少，每粒按 3 米外的衰减变弱
           G.clearEnemies();
           e = stake(6);
+          const dd = Math.hypot(e.x - x0, e.z - z0) - e.r; // 开枪前量：每粒的击退会把它推远
           cast(e);
           out.far = log.length;
-          const dd = Math.hypot(e.x - x0, e.z - z0) - e.r, fall = S0.far + (1 - S0.far) * (1 - (dd - S0.near) / (S0.range - S0.near));
+          const fall = S0.far + (1 - S0.far) * (1 - (dd - S0.near) / (S0.range - S0.near));
           out.farM = log.map((l) => +(l.m / (S0.k * fall)).toFixed(2)).join();
           // 10 米外：打不到
           G.clearEnemies();
@@ -28701,14 +28707,22 @@ async function d2bSteps() {
           G.clearEnemies();
           out.wall = null;
           for (let k = 0; k < 72 && !out.wall; k++) {
-            const a = (k / 72) * Math.PI * 2, sn = Math.sin(a), cs = Math.cos(a), L = G.shotLen(x0, z0, sn, cs, 9);
-            if (L < 1 || L > 4) continue;
-            const ex = x0 + sn * (L + 1.2), ez = z0 + cs * (L + 1.2);
-            const f = T.mob('brute', ex - x0, ez - z0, { hp: 1e9 });
+            // 要墙挡住整个锥面（7 粒的射线都在 4.5 米内撞墙），不然边上那粒从墙头绕过去打中它是对的
+            const a = (k / 72) * Math.PI * 2, sn = Math.sin(a), cs = Math.cos(a);
+            let L = 0, ok = true;
+            for (let i = 0; i < 7 && ok; i++) {
+              const b = a + ((-20 + (40 * i) / 6) * Math.PI) / 180, Li = G.shotLen(w0.x, w0.z, Math.sin(b), Math.cos(b), 9);
+              if (Li < 1 || Li > 4.5) ok = false;
+              L = Math.max(L, Li);
+            }
+            if (!ok) continue;
+            const ex = w0.x + sn * (L + 1.6), ez = w0.z + cs * (L + 1.6);
+            T.tp(w0.x, w0.z);
+            const f = T.mob('brute', ex - w0.x, ez - w0.z, { hp: 1e9 });
             f.buTh = 1e15;
             f.x = ex;
             f.z = ez;
-            cast({ x: ex, z: ez });
+            cast({ x: ex, z: ez }, w0);
             out.wall = { L: +L.toFixed(2), hits: log.length };
             G.clearEnemies();
           }
