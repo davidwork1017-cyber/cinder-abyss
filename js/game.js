@@ -6390,7 +6390,7 @@
       tgt = dx * dx + dz * dz > 0.0025 ? Math.atan2(dx, dz) : P.face;
       let body = P.drawFace + GA.off;
       body += angDiff(tgt, body) * Math.min(1, dt * GUN_AIM.body);
-      const d = angDiff(tgt, body), lim = G.world.GUN_LEAD + GUN_AIM.drag;
+      const d = angDiff(tgt, body), lim = G.world.GUN_LEAD + (firing ? 0 : GUN_AIM.drag); // 正在开火时不留 drag：子弹出膛那一帧枪口就对着准星
       if (d > lim) body += d - lim;
       else if (d < -lim) body += d + lim;
       GA.off = angDiff(body, P.drawFace);
