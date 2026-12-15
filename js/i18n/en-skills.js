@@ -149,7 +149,7 @@
     "数量": "Count",
     "施放 {s} 秒": "Cast {s}s",
     "射程 {r} 米 · 连锁 {n} 次": "Range {r}m · Chains {n}",
-    "每第 {n} 道是 {k} 倍的重雷": "Every {n}th bolt is a heavy strike (×{k})",
+    "每第 {n} 道是 {k} 倍的重雷": "Every {n} bolts, one is a heavy strike (×{k})",
     "减伤 {v}%": "−{v}% damage taken",
     "命中嘲讽 {s} 秒": "Taunts on hit for {s}s",
     "护域 {r} 米：减伤 {dr}% · 敌人减速 {sl}%": "Ward {r}m: −{dr}% damage taken · enemies slowed {sl}%",
