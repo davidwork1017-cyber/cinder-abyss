@@ -9646,7 +9646,9 @@ async function mainBody() {
     await until(() => G.ui.hints().current === 'skpt' && G.ui.hints().state === 'show' && document.getElementById('coach').classList.contains('on')).catch(() => {
       throw new Error('有技能点时没有出现新手提示');
     });
-    r = await ev(() => ({ coach: document.getElementById('coach').innerText, dot: document.getElementById('kh-sk').classList.contains('on') }));
+    r = await ev(() => ({ coach: document.getElementById('coach').innerText }));
+    // HUD 的红点按节流刷新（同上面「没有点时红点消失」那句）：提示卡可能先出来，等它亮（bugs-1215 的整轮里撞上过一次）
+    r.dot = await until(() => document.getElementById('kh-sk').classList.contains('on')).then(() => true, () => false);
     assert(r.coach.includes('技能点') && r.coach.includes('G') && r.coach.includes('技能页') && !r.coach.includes('升级') && r.dot, '新手提示没有说清楚去技能页学 / HUD 的技能键没有红点：' + JSON.stringify(r));
     await page.keyboard.press('KeyG');
     r = await ev(() => (document.querySelector('#panel-body .pg-note.coach') || {}).innerText || ''); // UI-R B2：新手提示在页面底部那一行
@@ -12369,6 +12371,9 @@ async function mainBody() {
     const enter = async (zi, seed) => {
       await ev(([zi, seed]) => {
         G.debug.hold(true);
+        // 区外基线（第 2 区）每次从同一个随机数种子进：那里刷不刷异兆（醒来的道具也是布景对象）取决于前面开放式地图取了多少随机数，
+        // 布局一变（bugs-1215 的帐篷挪了怪群）就会在起点边上多刷一个异兆、多 3 个对象，那不是没释放
+        if (zi === 1) window.__testRand.seed('资源（开放式地图）·区外基线');
         G.debug.zoneSeed(seed);
         G.enterZone(zi, 0);
         G.debug.zoneSeed(null);
@@ -37363,13 +37368,15 @@ async function titleSteps() {
     }
     await ev(() => {
       const St = G.state;
-      window.__mrKeep = { zi: St.zoneIdx, pin: St.pin, god: G.player.god, save: T.canon(G.save) };
+      window.__mrKeep = { zi: St.zoneIdx, pin: St.pin, god: G.player.god };
       G.debug.hold(true);
       G.debug.god(true);
       St.pin = null;
       St.zoneIdx = 0; // 灰烬荒原（只改区域编号，不真的建区）
       G.debug.killAll();
       G.debug.step(8);
+      // 「不改存档」从这里量：上面清怪那一下有怪在场时会给经验、捡火星（开机那一区附近有没有醒着的怪看布局，bugs-1215 的帐篷挪了怪群），那不是录制音乐改的
+      window.__mrKeep.save = T.canon(G.save);
     });
     const recReady = () => until(() => { const r = G.musicRec.state(); return r.owns && r.cur === 'explore' && r.tracks.fight && r.tracks.fight.state === 'ready'; }, null, 90000);
     let out;
@@ -41035,14 +41042,16 @@ async function touchSteps() {
       // 进区并强制放一个拾烬客（同主块的 EK.put；触屏这几步在主块外面，没有 encKit）
       await ev(() => {
         const S = G.state;
-        for (let k = 0; k < 8 && !S.enc.length; k++) {
+        // 找拾烬客，不看「有没有异兆」：开机那一区自己可能就掷出一个别的（布局一变随机数跟着变，bugs-1215 时是一个落烬），原来会瞬移到它旁边
+        const tr = () => S.enc.find((e) => e.kind === 'trader');
+        for (let k = 0; k < 8 && !tr(); k++) {
           G.debug.zoneSeed(900 + k * 13);
           G.enterZone(0, 2);
           G.rollEncounters(S.zone, 2, ['trader']);
         }
         G.debug.zoneSeed(null);
         T.clearLoot();
-        const enc = S.enc[0];
+        const enc = tr();
         T.tp(enc.site.x, enc.site.z + 2.4);
         G.debug.step(1 / 60);
       });
