@@ -5981,6 +5981,7 @@
     }
     payCost(ctx.cost);
     if (PST.on) PST.cast(c.id);
+    if (SU.boost > 0) starCastNote(c.id); // 天裂强化：每次施法落一颗小星
     c.fired = true;
     c.cancelT = 0;
     c.pulses++;
@@ -6238,6 +6239,7 @@
         }
         payCost(ctx.cost);
         if (PST.on) PST.cast(c.id);
+        if (SU.boost > 0) starCastNote(c.id); // 天裂强化
         if (ctx.cd > 0) {
           P.cds[c.id] = ctx.cd;
           P.cdMax[c.id] = ctx.cd;
@@ -6408,6 +6410,7 @@
   // 打出了一发：之后随时可以接别的动作；记进统计（新手提示读）
   function shotDone(c) {
     if (PST.on) PST.cast(c.id);
+    if (SU.boost > 0) starCastNote(c.id); // 天裂强化：射击也算施法
     c.fired = true;
     c.cancelT = 0;
     c.pulses++;
@@ -9766,6 +9769,7 @@
         }
         payCost(ctx.cost);
         if (PST.on) PST.cast(c.id);
+        if (SU.boost > 0) starCastNote(c.id); // 天裂强化：武器技也算施法
         if (ctx.cd > 0) {
           P.cds[c.id] = ctx.cd;
           P.cdMax[c.id] = ctx.cd;
@@ -12670,7 +12674,7 @@
   // free：不受放完后的冷静期限制（终式返还）
   function ultGain(v, free) {
     if (!CP.ult || !(v > 0) || P.dead) return;
-    if (!free && (UG.lock > 0 || P.ult)) return;
+    if (!free && (UG.lock > 0 || P.ult || SU.mute)) return; // SU.mute：天裂坠星自己的伤害、击杀不攒（落点余烧会烧过冷静期）
     const s = G.save;
     const was = s.ult || 0;
     s.ult = Math.min(G.ULT.max, was + v);
@@ -12729,7 +12733,8 @@
     if (!bid) return 0;
     if (CP.ult.lamp) return lampTotal();
     if (CP.ult.over) return overloadTotal(bid);
-    return G.skillDps(G.skillCtx(bid)) * CP.ult.sec * (CP.ult.hops ? huntCritK(relicAtkCtx(1, 1, 0, 0)) : 1);
+    const wk = CP.ult.wk ? CP.ult.wk[bid.slice(6)] || 1 : 1; // 按武器再乘一下（天裂坠星：长杖的普攻偏弱）
+    return G.skillDps(G.skillCtx(bid)) * CP.ult.sec * wk * (CP.ult.hops ? huntCritK(relicAtkCtx(1, 1, 0, 0)) : 1);
   }
   // 千影猎杀刀刀暴击：每刀按平常暴击率折算的份额，实际打出 暴击倍率 ÷ 平均暴击系数 倍
   const huntCritK = (c) => c.critMulti / 100 / (1 + (c.crit / 100) * (c.critMulti / 100 - 1));
@@ -12921,6 +12926,12 @@
       if (G.cutin) G.cutin.start(CP.cls, { ang: P.face }); // 演出：只管画面，模拟到下一帧起冻住
       return true;
     }
+    if (U.star) {
+      const u = starStart(U);
+      G.sfx('ultcast');
+      if (G.cutin) G.cutin.start(CP.cls, u); // 演出：只管画面，模拟到下一帧起冻住
+      return true;
+    }
     // 朝准星；准星离得太近（贴着自己）就朝面向
     if (U.hops) {
       huntStart(U);
@@ -12960,10 +12971,11 @@
   };
   G.ultTryStart = startUlt; // 测试用
   // 打一下：share 是总伤害的哪一份。对首领不另封顶：由转阶段的门槛（G.GATE）兜着
-  function ultStrike(u, e, share, ang, w, poiseCut) {
+  // nb（可选，天裂坠星）：这一下不累积元素异常值（异常值另外直接灌满）
+  function ultStrike(u, e, share, ang, w, poiseCut, nb, kbo) {
     if (!e || e.dead) return 0;
-    const mult = (share * u.tot) / u.avg, hp0 = e.hp;
-    if (mult > 0) G.hitEnemy(e, u.ctx, mult, { ang, w, kb: w >= 2 ? 2.4 : 0.4, poise: 0, quiet: true, noImpact: w < 2 });
+    const mult = (share * u.tot) / u.avg, hp0 = e.hp, kb = kbo === undefined ? (w >= 2 ? 2.4 : 0.4) : kbo;
+    if (mult > 0) G.hitEnemy(e, u.ctx, mult, nb ? { ang, w, kb, poise: 0, quiet: true, noImpact: w < 2, noBuild: true } : { ang, w, kb, poise: 0, quiet: true, noImpact: w < 2 });
     const got = Math.max(0, hp0 - Math.max(0, e.hp));
     if (e.gateT > 0) u.poised.add(e); // 这一招碰到了转阶段：余下的刀也不再削架势（免得无敌一过就又破一次）
     // 削架势：一次削掉上限的 poiseCut（不足的直接破绽），每个敌人一次
@@ -12979,6 +12991,12 @@
     const u = P.ult, U = CP.ult, W = G.world;
     if (!U) return endUlt(true);
     if (u.kind === 'hunt') return updateHunt(u, U, dt);
+    if (u.kind === 'star') {
+      // 天裂坠星：只是抬手定住的那一小段，星落、余烧在 starTick 里按自己的时钟走
+      u.t += dt;
+      if (u.t >= u.endT) endUlt(false);
+      return;
+    }
     if (u.kind === 'lamp') return updateLampCast(u, U, dt);
     u.t += dt;
     const T = U.t;
@@ -13031,6 +13049,14 @@
     if (!u) return;
     P.ult = null;
     UG.lock = G.ULT.lock; // 冷静期从打完那一刻算 3 秒（期间不攒烬魄；终式返还不受限）
+    if (u.kind === 'star') {
+      // 天裂坠星：终式在星落下的那一刻结（starImpact）；倒下 / 换区收手时星也一起收
+      if (aborted) {
+        G.world.stop(P.ent, 0.1);
+        starReset();
+      }
+      return;
+    }
     const e = u.fin;
     if (e) e.execLock = false;
     if (aborted) {
@@ -13150,6 +13176,242 @@
   }
   G.overloadOn = () => !!P.overload;
 
+  // ---------- 角色技：天裂坠星（引星人，star-ult）----------
+  // 按 V：在准星处撕开天裂，fall 秒后一颗大星砸下（radius 米内每个敌人都吃满一份），落点再烧 burnN 跳；砸下时把你加成最高的元素异常值直接灌满。
+  // 抬手只定住 lock 秒（P.ult），之后照常走动、施法，星照样落：星落、余烧、天裂强化的小星都按模拟时间在 starTick 里走，没有随机数。
+  // 自己的伤害 / 击杀不攒烬魄（SU.mute）：落点烧到 4.5 秒，比放完后的冷静期长
+  const SU = { falls: [], boost: 0, gap: 0, mute: false, el: 'fire', sn: 0, sp: [], casts: 0, smallHits: 0, flare: { k: 1 }, fire0: null };
+  // 星晶（star-hero 的 G.state.starFire，只读给画面用）：从按下到星砸下，星晶亮到最亮（k 1 = 光 ×1.6），砸下 / 中断时还给原来的值
+  function starFlare(on) {
+    if (on) {
+      if (state.starFire !== SU.flare) SU.fire0 = state.starFire;
+      state.starFire = SU.flare;
+    } else if (state.starFire === SU.flare) {
+      if (SU.fire0) state.starFire = SU.fire0;
+      else delete state.starFire;
+      SU.fire0 = null;
+    }
+  }
+  // 元素：火 / 冰 / 雷里伤害提高最高的那种；并列时取普攻自己的元素（长杖的灵弹是火），都没有时火
+  function starElem() {
+    const bid = G.weaponBasic(), sk = bid && G.SKILLS[bid];
+    return G.topElem(sk && G.ELEMS.indexOf(sk.elem) >= 0 ? sk.elem : 'fire');
+  }
+  // 大星 / 小星的伤害上下文：一种元素（总伤害由 ultStrike 按 tot / avg 折算，这里只定伤害类型、暴击、异常累积速度）；暴击用普攻的
+  function starCtx(el, w) {
+    const bid = G.weaponBasic(), b = bid ? G.skillCtx(bid) : null;
+    const ctx = relicAtkCtx(1, w, w >= 2 ? 2.4 : 0.4, 0);
+    ctx.id = 'ult';
+    ctx.base = {};
+    ctx.base[el] = [0.9, 1.1];
+    ctx.sk = { w, kb: w >= 2 ? 2.4 : 0.4, poise: 0, tags: ['spell', 'area', el] };
+    ctx.attack = false;
+    if (b) {
+      ctx.crit = b.crit;
+      ctx.critMulti = b.critMulti;
+      ctx.ailment = b.ailment;
+    }
+    return ctx;
+  }
+  // 普攻一下的平均伤害（爆燃的「平均每击」垫底、小星的伤害都按它）
+  function starBasicHit() {
+    const bid = G.weaponBasic();
+    return bid ? G.avgHit(G.skillCtx(bid)) : 0;
+  }
+  function starStart(U) {
+    const m = G.input.mouse, W = G.world;
+    const ax = m.wx - P.x, az = m.wz - P.z, d0 = Math.hypot(ax, az);
+    let ang = d0 > 0.4 ? Math.atan2(ax, az) : P.face;
+    const d = d0 > 0.4 ? rayLen(P.x, P.z, ang, Math.min(U.range, d0), PLAYER_PAD) : 0; // 准星贴着自己：落在脚下
+    let x = P.x + Math.sin(ang) * d, z = P.z + Math.cos(ang) * d;
+    // 终式：准星 finR 米内破绽中、从你这里看得见（不隔墙）的敌人，取离准星最近的，星落在它身上
+    let fin = null, bd = Infinity;
+    for (const e of state.enemies) {
+      if (e.dead || e.executed || !(e.brokenT > 0)) continue;
+      const q = dist(e.x, e.z, m.wx, m.wz) - (e.r || 0);
+      if (q > U.finR || q >= bd || dist(e.x, e.z, P.x, P.z) > U.range + U.finR) continue;
+      if (!losClear(P.x, P.z, e.x, e.z)) continue;
+      fin = e;
+      bd = q;
+    }
+    if (fin) {
+      x = fin.x;
+      z = fin.z;
+      if (dist(x, z, P.x, P.z) > 0.4) ang = Math.atan2(x - P.x, z - P.z);
+      fin.execLock = true; // 演出和下落途中破绽不会到点结束
+    }
+    const el = starElem(), ctx = starCtx(el, 3);
+    const u = {
+      kind: 'star', t: 0, ft: 0, endT: U.lock, ang, x, z, R: U.radius * Math.sqrt(ctx.area), el, fin, gate0: fin ? fin.gate : 0,
+      ctx, avg: Math.max(1e-6, G.avgHit(ctx)), tot: ultTotal(), poised: new Set(), hit: false, n: 0, next: 0, nHit: 0,
+    };
+    P.ult = u;
+    SU.falls.push(u);
+    SU.el = el;
+    starFlare(true);
+    P.face = P.drawFace = ang;
+    P.moving = false;
+    P.iframe = Math.max(P.iframe, U.lock + 0.2);
+    W.play(P.ent, 'ult_star_cast', { dur: U.lock + 0.25, contact: U.lock * 0.6 });
+    if (W.starUltStart) W.starUltStart(x, z, u.R, el, U.fall);
+    return u;
+  }
+  // 灌满 el 的异常值（转阶段中的首领灌不进去）。已经冻着 / 重度冰缓 / 感电的：不再灌，只把时间续满
+  function starFill(e, el) {
+    if (!e.bu) G.initBuildUp(e);
+    if (e.gateT > 0) return false;
+    const BU = G.BUILDUP;
+    if (el === 'cold' && (e.freeze > 0 || e.bossChill > 0)) {
+      if (e.freeze > 0) e.freeze = Math.max(e.freeze, e.elite ? BU.freezeElite : BU.freeze);
+      else e.bossChill = Math.max(e.bossChill, BU.bossChill);
+      return false;
+    }
+    if (el === 'light' && e.shockT > 0) {
+      e.shockT = Math.max(e.shockT, BU.shock);
+      return false;
+    }
+    if (el === 'fire' && !(e.buFireN > 0)) {
+      // 爆燃按「灌进去的平均每击」算：之前没挨过火的，垫一下普攻大小的（不拿大星这一下当平均，爆燃还是平常那么大）
+      e.buFire = starBasicHit() * Math.max(0, 1 + (SU.ailK || 0) / 100);
+      e.buFireN = 1;
+    }
+    const before = e.buTrig[el];
+    G.fillMeter(e, el, 1 - (e.bu[el] || 0) + 1e-6);
+    return e.buTrig[el] > before;
+  }
+  function starImpact(f, U) {
+    const W = G.world;
+    f.hit = true;
+    if (!SU.falls.some((o) => o !== f && !o.hit)) starFlare(false);
+    f.next = f.ft + U.burnT;
+    const fin = f.fin;
+    if (fin) fin.execLock = false;
+    const hits = [];
+    for (const e of enemiesIn(f.x, f.z, f.R)) if (losClear(f.x, f.z, e.x, e.z)) hits.push(e);
+    SU.mute = true;
+    SU.ailK = f.ctx.ailment || 0;
+    let filled = 0;
+    for (const e of hits) {
+      ultStrike(f, e, U.parts.hit, Math.atan2(e.x - f.x, e.z - f.z), 3, U.poise, true, U.kb); // 击退轻：砸中的留在落点里吃余烧
+      if (!e.dead && starFill(e, f.el)) filled++;
+    }
+    SU.mute = false;
+    f.nHit = hits.length;
+    state.stats.starFills = (state.stats.starFills || 0) + filled;
+    if (CP.has.ult2) {
+      SU.boost = U.small.dur; // 天裂强化：从落下这一刻起
+      SU.gap = 0;
+    }
+    if (W.starUltImpact) W.starUltImpact(f.x, f.z, f.R, f.el, hits.length);
+    G.hitStop(110);
+    W.shake(0.75);
+    W.fovKick(4);
+    G.sfx('ultslam');
+    // 终式：砸完直接处决（够不着就算了，返还照给）；途中首领转了阶段、破绽没了，处决落空，返还照给
+    if (fin && !fin.dead && fin.brokenT > 0 && !fin.executed) {
+      ultGain(U.refund, true);
+      state.stats.ultFin = (state.stats.ultFin || 0) + 1;
+      G.execute(fin);
+    } else if (fin && !fin.dead && fin.gate > f.gate0) ultGain(U.refund, true);
+  }
+  function starBurn(f, U) {
+    SU.mute = true;
+    for (const e of enemiesIn(f.x, f.z, f.R)) if (losClear(f.x, f.z, e.x, e.z)) ultStrike(f, e, U.parts.burn, Math.atan2(e.x - f.x, e.z - f.z), 0, 0); // 和砸下一样：墙后的烧不到
+    SU.mute = false;
+    if (G.world.starUltBurn) G.world.starUltBurn(f.x, f.z, f.R, f.el, f.n);
+  }
+  // 天裂强化：施法的那一刻（各处 PST.cast 旁边）。普攻 / 射击 / 法术 / 武器技都算；光环、召唤不算
+  function starCastNote(id) {
+    if (!CP.has.ult2 || CP.cls !== 'star' || SU.gap > 0) return;
+    const sk = G.SKILLS[id];
+    if (!sk || sk.kind === 'aura' || sk.kind === 'summon') return;
+    if (!(sk.basic || (sk.tags && sk.tags.indexOf('spell') >= 0) || G.weaponSkill() === id)) return;
+    const S = G.ULT.star.small, m = G.input.mouse;
+    // 落点：准星 snap 米内、看得见的敌人里离准星最近的；没有就落在准星上（离你最远 range 米）
+    let x = m.wx, z = m.wz, bd = S.snap;
+    const d = dist(x, z, P.x, P.z);
+    if (d > S.range) {
+      x = P.x + ((x - P.x) / d) * S.range;
+      z = P.z + ((z - P.z) / d) * S.range;
+    }
+    let tx = x, tz = z;
+    for (const e of state.enemies) {
+      if (e.dead || e.executed) continue;
+      const q = dist(e.x, e.z, x, z);
+      if (q >= bd || !losClear(P.x, P.z, e.x, e.z)) continue;
+      bd = q;
+      tx = e.x;
+      tz = e.z;
+    }
+    SU.gap = S.gap;
+    SU.casts++;
+    // 对象池：同时在半空的小星不多（gap 0.25、fall 0.3），用完的槽位复用，不按次分配
+    let s = null;
+    for (let i = 0; i < SU.sn; i++) if (!SU.sp[i].on) { s = SU.sp[i]; break; }
+    if (!s) {
+      if (SU.sn >= SU.sp.length) SU.sp.push({ on: false, x: 0, z: 0, t: 0, dmg: 0 });
+      s = SU.sp[SU.sn++];
+    }
+    s.on = true;
+    s.x = tx;
+    s.z = tz;
+    s.t = S.fall;
+    s.dmg = starBasicHit() * S.mult;
+    if (G.world.starSmall) G.world.starSmall(tx, tz, S.r, S.fall, SU.el);
+  }
+  function starSmallLand(s) {
+    const S = G.ULT.star.small;
+    s.on = false;
+    if (!(s.dmg > 0)) return;
+    const ctx = starCtx(SU.el, 1), mult = s.dmg / Math.max(1e-6, G.avgHit(ctx));
+    SU.mute = true;
+    for (const e of enemiesIn(s.x, s.z, S.r)) {
+      if (!losClear(s.x, s.z, e.x, e.z)) continue;
+      G.hitEnemy(e, ctx, mult, { ang: Math.atan2(e.x - s.x, e.z - s.z), w: 1, kb: 0.4, poise: 0, quiet: true, noImpact: true });
+      SU.smallHits++;
+    }
+    SU.mute = false;
+    if (G.world.starSmallLand) G.world.starSmallLand(s.x, s.z, S.r, SU.el);
+  }
+  function starTick(dt) {
+    const U = G.ULT.star;
+    if (SU.boost > 0) SU.boost = Math.max(0, SU.boost - dt);
+    if (SU.gap > 0) SU.gap = Math.max(0, SU.gap - dt);
+    for (let i = SU.falls.length - 1; i >= 0; i--) {
+      const f = SU.falls[i];
+      f.ft += dt;
+      if (!f.hit && f.ft >= U.fall - 1e-6) starImpact(f, U);
+      while (f.hit && f.n < U.burnN && f.ft >= f.next - 1e-6) {
+        f.n++;
+        f.next += U.burnT;
+        starBurn(f, U);
+      }
+      if (f.hit && f.n >= U.burnN) SU.falls.splice(i, 1);
+    }
+    let live = 0;
+    for (let i = 0; i < SU.sn; i++) {
+      const s = SU.sp[i];
+      if (!s.on) continue;
+      s.t -= dt;
+      if (s.t <= 1e-6) starSmallLand(s);
+      else live++;
+    }
+    if (!live) SU.sn = 0;
+  }
+  function starReset() {
+    for (const f of SU.falls) if (f.fin) f.fin.execLock = false;
+    SU.falls.length = 0;
+    for (let i = 0; i < SU.sn; i++) SU.sp[i].on = false;
+    SU.sn = 0;
+    SU.boost = SU.gap = 0;
+    SU.mute = false;
+    starFlare(false);
+    if (G.world.starUltClear) G.world.starUltClear();
+  }
+  // 测试 / 实验用：此刻在落 / 在烧的大星、天裂强化还剩几秒、半空的小星
+  G.starUltState = () => ({ falls: SU.falls.map((f) => ({ x: +f.x.toFixed(2), z: +f.z.toFixed(2), R: +f.R.toFixed(2), el: f.el, hit: f.hit, n: f.n, t: +f.ft.toFixed(3), fin: !!f.fin, nHit: f.nHit })), boost: +SU.boost.toFixed(3), el: SU.el, smalls: SU.sp.slice(0, SU.sn).filter((s) => s.on).length, casts: SU.casts, smallHits: SU.smallHits });
+  G.starElem = starElem;
+  G.starBoost = () => SU.boost; // 天裂强化还剩几秒（状态栏读）
   // ---------- 角色技：万灯归魂（掌灯人，lamp-ult）----------
   // 两层：P.ult（kind 'lamp'）只管你的起手（t.cast 秒，不能动；有终式时等英灵冲完、接处决）；
   // LU 是整段 dur 秒的灯圈（不存档）：灯的位置、英灵和它们的冲锋、剩余时间。期间不攒烬魄（和枪械超载一样每帧压着冷静期）。
@@ -13420,7 +13682,6 @@
     return U.n * per * G.avgHit(ctx);
   }
 
-
   function cpReset() {
     if (P.ult) endUlt(true);
     overloadEnd('off');
@@ -13429,6 +13690,7 @@
     HM.lean = 0;
     dmarkOff();
     ultFields = [];
+    starReset();
     UG.lock = 0;
     if (G.input) G.input.tapUlt = 0;
     if (G.cutin) G.cutin.abort();
@@ -13637,6 +13899,7 @@
     }
     if (DM.e) dmTick(dt);
     if (ultFields.length) ultFieldTick(dt);
+    if (SU.falls.length || SU.sn || SU.boost > 0) starTick(dt); // 天裂坠星：星落、余烧、天裂强化的小星
     if (inp.tapUlt > 0 && !P.exec) inp.tapUlt -= adt; // 处决途中按下的 V 一直留着，处决完立刻放
     for (let i = 0; i < 5; i++) if (inp.tap[i] > 0) inp.tap[i] -= adt;
     if (inp.tapDodge > 0) inp.tapDodge -= adt;
