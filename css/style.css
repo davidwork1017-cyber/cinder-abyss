@@ -5767,6 +5767,12 @@ html.touch-ui #pause .m-head { padding-bottom: 4px; }
 .tcpas-alt { margin-top: 6px; font-size: var(--fs-sm); line-height: 18px; color: #c9b48e; }
 .tcard.cpas .cp-glyph { width: 38px; height: 38px; font-size: 20px; }
 .tcard.cpas.off .cp-glyph { filter: grayscale(1); }
+/* 有图标的圆标（bugs-1215）：图标占圆的八成；没解锁的灰掉、压暗 */
+.cp-glyph.cp-ico .ico { width: 80%; height: 80%; }
+.tree-cp .off .cp-glyph.cp-ico .ico, .tcpas .off .cp-glyph.cp-ico .ico, .tcpas.off .sh-head .cp-glyph.cp-ico .ico { filter: grayscale(1) brightness(0.75); }
+/* 图标靠上，底下留给烬魄数字（数字压在图标上读不清） */
+#ult .u-glyph.cp-ico { display: grid; place-items: center; width: 60%; height: 60%; align-self: start; justify-self: center; margin-top: 8%; }
+#ult .u-glyph.cp-ico .ico { width: 100%; height: 100%; }
 /* 触屏：角色技钮放在按钮簇左上（技能 4 上面），按钮里只留环和字 */
 html.touch-ui #ult.on[data-tb] { position: absolute; --x: 214; --y: 70; /* R 的左边、药瓶上面：叠在 R 上面（y 132）时矮屏旋转横屏会伸进右上的连击计数 */ --sz: calc(54px * var(--tk)); width: var(--sz); gap: 0; } /* #ult.on 的 position: relative 比通用的 [data-tb] 优先，这里要写回 absolute */
 html.touch-ui #ult[data-tb] .u-ring { width: var(--sz); height: var(--sz); }

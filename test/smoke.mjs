@@ -33822,6 +33822,69 @@ async function bugSteps() {
     assert(r.walk && r.walk.moved > 1 && r.walk.d > r.walk.r + 0.3, '朝帐篷走应被挡在碰撞圈外：' + JSON.stringify(r.walk));
     return r.n + ' 张图，营地 ' + r.camps + '、帐篷 ' + r.tents + '、宝箱 ' + r.chests + '；走到帐篷边停在 ' + r.walk.d + ' m（碰撞 ' + r.walk.r + ' m）';
   });
+
+  // bugs-1215（用户 12-12：「角色技能没有技能图标」）：每个职业的职业被动 / 角色技在天赋页、属性页、提示框、V 键 HUD 都画图标（js/icons.js 的 cpKey），
+  // 不再写名字的第一个字；天裂坠星（star-ult 还没合进来）的图标键先备好
+  await step('角色技 / 职业被动有图标：天赋页、属性页、提示框、V 键 HUD（每个职业满级、没解锁的灰图标）', async () => {
+    await fresh();
+    const r = await ev(() => {
+      const out = { bad: [], rows: 0, cls: [] };
+      const load = (cls, lv) => {
+        G.ui.close();
+        const raw = JSON.parse(JSON.stringify(G.newClassSave(cls)));
+        raw.level = lv;
+        raw.xp = 0;
+        localStorage.setItem('cinder-abyss-save-v1', JSON.stringify(raw));
+        G.loadSave();
+        G.holdSave(true);
+        G.computeStats();
+        G.ui.update();
+      };
+      for (const cls of Object.keys(G.CLASS_PASSIVES || {})) {
+        const list = G.CLASS_PASSIVES[cls] || [];
+        if (!list.length) continue;
+        out.cls.push(cls);
+        for (const p of list) if (!G.icons.cpKey(cls, p.id)) out.bad.push(cls + '/' + p.id + ' 没有图标键');
+        for (const lv of [60, 1]) {
+          load(cls, lv);
+          const u = document.querySelector('#ult .u-glyph');
+          if (list.some((p) => p.ult) && !(u && u.querySelector('.ico'))) out.bad.push(cls + ' lv' + lv + ' V 键 HUD 没有图标：' + (u ? u.textContent : '无'));
+          for (const [panel, sel] of [['tree', '.tree-cp .cp-row'], ['char', '#panel .cp-row']]) {
+            G.ui.open(panel);
+            const rows = [...document.querySelectorAll(sel)];
+            if (rows.length !== list.length) out.bad.push(cls + ' ' + panel + ' 行数 ' + rows.length + ' ≠ ' + list.length);
+            for (const row of rows) {
+              out.rows++;
+              if (!row.querySelector('.cp-glyph .ico')) out.bad.push(cls + ' ' + panel + ' 「' + row.textContent.slice(0, 8) + '」没有图标');
+            }
+            G.ui.close();
+          }
+        }
+      }
+      out.star = [G.icons.cpKey('star', 'ult'), G.icons.cpKey('star', 'ult2')];
+      return out;
+    });
+    assert(r.cls.length >= 4 && !r.bad.length, '图标：' + JSON.stringify(r.bad.slice(0, 8)));
+    assert(r.star[0] && r.star[1], '天裂坠星 / 天裂强化 的图标键应先备好：' + JSON.stringify(r.star));
+    // 提示框：满级烬卫，天赋页悬停角色技那一行
+    await ev(() => {
+      G.ui.close();
+      const raw = JSON.parse(JSON.stringify(G.newClassSave('guard')));
+      raw.level = 60;
+      localStorage.setItem('cinder-abyss-save-v1', JSON.stringify(raw));
+      G.loadSave();
+      G.holdSave(true);
+      G.computeStats();
+      G.ui.open('tree');
+    });
+    await page.locator('.tree-cp .cp-row.ult').first().hover();
+    await frames(4);
+    const tip = await ev(() => { const t = document.querySelector('#tip'); return { on: !!(t && t.offsetWidth), ico: !!(t && t.querySelector('.cp-glyph .ico')) }; });
+    await page.mouse.move(5, 5);
+    await ev(() => G.ui.close());
+    assert(tip.on && tip.ico, '角色技提示框应有图标：' + JSON.stringify(tip));
+    return r.cls.join(' / ') + '，' + r.rows + ' 行都有图标';
+  });
 }
 
 async function smithSteps() {
