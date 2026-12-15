@@ -15375,7 +15375,7 @@
     revolver: { hand: [0, -0.015, 0.0], loot: { s: 0.8, y: -0.1, gun: true } },
     flamer: { hand: [0, -0.01, 0.035], loot: { s: 0.75, y: -0.1, gun: true }, fore: [0.22, 0.06] },
     // 反冲弹的霰弹枪（recoil-shotgun）：只有手里（施放时拔出来），左手托在护木 fore = [z, y 偏移]
-    shotgun: { hand: [0, 0, 0], fore: [0.26, 0.0] },
+    shotgun: { hand: [0, 0, 0], fore: [0.26, 0.07] },
     // 弓：手里按弓梢对到弦的挂点（aiwBowMap），掉落按脚本件的弓（弓梢 ±0.54、弦在 +z）
     huntbow: { bow: true, loot: { s: 0.76, y: 0, gun: true } },
     runebow: { bow: true, loot: { s: 0.76, y: 0, gun: true } },
@@ -18135,7 +18135,7 @@
       // 反冲弹的霰弹枪（sgPost）：拿什么武器都按双手握，左手托护木（SG_GRIP），权重跟着动作的 ikL
       const sg = !!(c && c.sg && ent.sgShow), two = TWO_HAND[g] || sg;
       const tw = two ? (c ? (c.hand ? (c.ikL === undefined ? 1 : typeof c.ikL === 'number' ? c.ikL : kf(c.ikL, ent.cK)) : 0) : g === G_GAT || g === G_FLM ? 1 : 1 - ent.mv) : 0;
-      ik.lw += (tw - ik.lw) * Math.min(1, sdt * 14);
+      ik.lw += (tw - ik.lw) * Math.min(1, sdt * (sg ? 26 : 14)); // 霰弹枪整段动作只有半秒多：左手跟得快一点，开火时已经托住护木
       if (ik.lw > 0.002 && two) {
         // 柄上离左肩最近、又不和右手挤在一起的那一点
         const wj = rig.gearJ[sg ? G_GAT : g] / CH, m = wj * 12, gr = sg ? SG_GRIP : GRIP_2H[g];
@@ -20210,7 +20210,7 @@
           d: [hd, backD, overD, hd, hd, kd, hd, backD, hd],
           e: [he, backE, overE, he, he, he, he, backE, he],
         },
-        ikL: [0, 0, 0.34, 0, 0.44, 1, 0.74, 1, 0.8, 0, 1, 0],
+        ikL: [0, 0, 0.26, 0, 0.38, 1, 0.74, 1, 0.8, 0, 1, 0], // 左手在枪甩到腰前的路上就去托护木，开火（k0）时已经托住
         keys: {
           'spine.ry': [0, 0, 0.16, -0.2, 0.44, GUN_TWIST * 0.55, 0.78, GUN_TWIST * 0.55, 0.86, -0.2, 1, GUN_TWIST * 0.3],
           'chest.ry': [0, 0, 0.16, -0.25, 0.44, GUN_TWIST * 0.55, 0.78, GUN_TWIST * 0.55, 0.86, -0.25, 1, GUN_TWIST * 0.3],
