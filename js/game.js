@@ -6338,7 +6338,7 @@
   // 差得比 上身封顶 + drag 还多时胯被拖着走，枪口落后准星不超过 drag。不在瞄准时偏移按 back 收回，回到 drawFace。
   // P.face / P.drawFace 一点不碰（随从的跟随站位读 drawFace，属于模拟），这里不抽随机数、不改任何模拟状态
   const GUN_AIM = { hold: 0.6, body: 11, drag: 0.45, back: 14, cast: 24 };
-  const GA = { off: 0, t: 0 };
+  const GA = { off: 0, t: 0, lead: 0 }; // lead：上一帧上身补了多少（和 world 的 bowLead 一样按 GUN_LEAD 封顶）
   // 乱射（P.rstate）每一发的方向和开火的手，只给画面读：画面上的身子每一发都直接转到这一发的方向，开火的那只手平举（world 的 wildAim），
   // 转过去的那一下在原地留一道上一个姿势的残影（W.wildGhost），看起来连贯。模拟一个字都不读它；记的时候不抽随机数
   const WILD_TAIL = 0.15;
@@ -6381,6 +6381,7 @@
     P.ent.wild = wild ? WV : null;
     if (wild) {
       GA.t = 0;
+      GA.lead = 0;
       P.ent.gunAim = false;
       P.ent.aimYaw = null;
       return P.drawFace + GA.off;
@@ -6401,7 +6402,13 @@
       if (d > lim) body += d - lim;
       else if (d < -lim) body += d + lim;
       GA.off = angDiff(body, P.drawFace);
+      const ld = angDiff(tgt, body), LM = G.world.GUN_LEAD;
+      GA.lead = ld > LM ? LM : ld < -LM ? -LM : ld;
     } else {
+      // 刚停下端枪瞄准（换成别的招，或停手过了 hold 秒）：上身补角马上没了，先把它并进身子，上身停在原处，
+      // 再整个转回去（放招时按出手的转身速度，否则按 back）
+      if (GA.lead) GA.off = angDiff(P.drawFace + GA.off + GA.lead, P.drawFace);
+      GA.lead = 0;
       if (!gun) GA.t = 0;
       GA.off *= Math.max(0, 1 - dt * (c && !c.ranged ? GUN_AIM.cast : GUN_AIM.back)); // 放别的技能时按出手的转身速度（和 drawFace 一样快）收回
       if (Math.abs(GA.off) < 1e-3) GA.off = 0;
