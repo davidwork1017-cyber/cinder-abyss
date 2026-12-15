@@ -6337,16 +6337,17 @@
   // 剩下的角度由上身补（world 的 aimLead，封顶 W.GUN_LEAD）：枪口马上对准准星，点射之间、边走边打时身子也不会先甩回走的方向再甩回来。
   // 差得比 上身封顶 + drag 还多时胯被拖着走，枪口落后准星不超过 drag。不在瞄准时偏移按 back 收回，回到 drawFace。
   // P.face / P.drawFace 一点不碰（随从的跟随站位读 drawFace，属于模拟），这里不抽随机数、不改任何模拟状态
-  const GUN_AIM = { hold: 0.6, body: 11, drag: 0.45, back: 14 };
+  const GUN_AIM = { hold: 0.6, body: 11, drag: 0.45, back: 14, cast: 24 };
   const GA = { off: 0, t: 0 };
   // 乱射（P.rstate）每一发的方向和开火的手，只给画面读：画面上的身子每一发都直接转到这一发的方向，开火的那只手平举（world 的 wildAim），
   // 转过去的那一下在原地留一道上一个姿势的残影（W.wildGhost），看起来连贯。模拟一个字都不读它；记的时候不抽随机数
   const WILD_TAIL = 0.15;
-  const WV = { rs: null, n: 0, age: [9, 9], ang: [0, 0], last: 0, on: false, dual: false }; // ang：两只手各自最近一发的方向（双枪一帧连出两发时各指各的）
+  const WV = { rs: null, n: 0, age: [9, 9], ang: [0, 0], last: 0, on: false, dual: false, lost: false }; // ang：两只手各自最近一发的方向（双枪一帧连出两发时各指各的）
   function wildShotVis(rs, ang, hand) {
     if (WV.rs !== rs) {
       WV.rs = rs;
       WV.n = 0;
+      WV.lost = false;
       WV.age[0] = WV.age[1] = 9;
     }
     const W = G.world;
@@ -6364,7 +6365,11 @@
     // 最后一发出手的那一 tick 模拟就清掉了 P.rstate：画面再停 WILD_TAIL 秒，让这一发也画在它的方向上（期间放了别的技能就马上收）
     const tail = !rs && !!WV.rs && !P.cast && Math.min(WV.age[0], WV.age[1]) < WILD_TAIL;
     if (!rs && !tail) WV.rs = null;
-    WV.on = (tail || (!!rs && WV.rs === rs)) && WV.n > 0 && !P.dead && !P.exec && !P.ult && !G.world.aimTurnOff;
+    // 乱射期间放了别的技能（反冲弹、绊雷……）：那一招的出手动作优先，身子照旧转向那一招（drawFace）
+    // 乱射的动作被别的招换掉以后（这一轮不会再播回来）也不再转身，和改版前一样（WV.lost，下一轮乱射清掉）
+    const other = !!P.cast && !P.cast.ranged && !!WV.rs && P.cast.id !== WV.rs.id; // 按住普攻不算（乱射期间普攻当帧就收）
+    if (other) WV.lost = true;
+    WV.on = (tail || (!!rs && WV.rs === rs)) && WV.n > 0 && !WV.lost && !P.dead && !P.exec && !P.ult && !G.world.aimTurnOff;
     WV.age[0] += dt;
     WV.age[1] += dt;
     if (!WV.on) return false;
@@ -6398,7 +6403,7 @@
       GA.off = angDiff(body, P.drawFace);
     } else {
       if (!gun) GA.t = 0;
-      GA.off *= Math.max(0, 1 - dt * GUN_AIM.back);
+      GA.off *= Math.max(0, 1 - dt * (c && !c.ranged ? GUN_AIM.cast : GUN_AIM.back)); // 放别的技能时按出手的转身速度（和 drawFace 一样快）收回
       if (Math.abs(GA.off) < 1e-3) GA.off = 0;
     }
     P.ent.gunAim = tgt !== null;
