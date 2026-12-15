@@ -332,6 +332,8 @@ export const TERMS = [
   ["天赋", ["Talents", "talent"]],
   ["天赋盘", ["Talent Board"]],
   ["天赋点", ["Talent Point", "talent point"]],
+  ["技能点", ["Skill Point", "skill point"]],
+  ["遗忘", ["Unlearn", "unlearn"]],
   ["地图", ["Map"]],
   ["帮助", ["Help"]],
   ["操作说明", ["Controls"]],
