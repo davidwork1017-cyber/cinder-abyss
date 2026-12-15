@@ -133,6 +133,12 @@
     on: () => !!G.starBoost && G.starBoost() > 0, t: () => G.starBoost(), dur: () => G.ULT.star.small.dur,
     desc: () => G.TF('每次施法都在目标处再落一颗小星：半径 {r} 米，伤害是普攻一下的 {m}%', { r: G.ULT.star.small.r, m: Math.round(G.ULT.star.small.mult * 100) }),
   });
+  // 万灯归魂（掌灯人的角色技，lamp-ult）：灯圈还亮着的几秒
+  G.statusAdd({
+    id: 'lampult', kind: 'buff', icon: 'st-lampult', color: G.ULT.lamp.color, name: G.T(G.ULT.lamp.name),
+    on: () => !!G.lampUlt && G.lampUlt.on, t: () => Math.max(0, G.lampUlt.dur - G.lampUlt.t), dur: () => G.lampUlt.dur,
+    desc: () => G.TF('{n} 位持灯英灵替你作战，灯熄了就消散', { n: G.ULT.lamp.n }) + (G.cpHas && G.cpHas('ult2') ? G.T('（万灯强化：留下来变成余灯英灵）') : ''),
+  });
   // 召唤物狂热（魂潮 / 万魂降临）
   G.statusAdd({
     id: 'frenzy', kind: 'buff', icon: 'sk-soultide', color: SK.soultide.color, name: G.T('召唤物狂热'),

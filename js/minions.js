@@ -27,13 +27,15 @@
     colossus: { r: 0.95, height: 3.0, rise: 1.0, atkDur: 1.0, atkHit: 0.55, tauntDur: 0.8, tauntHit: 0.35, name: G.T('石誓守像'), fallback: 'brute', acq: 13, chase: 17 },
     // 万魂降临的英灵（烬铸技）：借仆从的骨架，world 给它一身半透明的魂火躯壳，大一圈；有时限（m.expire），不占仆从的上限
     wraith: { r: 0.55, height: 2.4, rise: 0.4, atkDur: 0.42, atkHit: 0.19, name: G.T('万魂英灵'), fallback: 'husk', scale: 1.2, acq: 13, chase: 17 },
+    // 万灯归魂的持灯英灵（掌灯人角色技，lamp-ult）：同一副仆从骨架，盾换成左手提的一盏灯，一身灯火金的半透明躯壳；不占任何上限，冲锋由 game.js 推（m.ext）
+    lampspirit: { r: 0.55, height: 2.3, rise: 0.25, atkDur: 0.42, atkHit: 0.19, name: G.T('持灯英灵'), fallback: 'husk', scale: 1.15, acq: 13, chase: 17 },
     // 焚骨祭司：atk 掷一枚火弹；big 坠焰的起手（举杖召星），chan 灼链的引导（时长由技能数据定）。后排施法，寻敌范围大一些
     pyre: { r: 0.45, height: 2.1, rise: 0.8, atkDur: 0.62, atkHit: 0.36, bigDur: 0.9, bigHit: 0.55, name: G.T('焚骨祭司'), fallback: 'spitter', acq: 15, chase: 18 },
     // 雷塔（storm-tower）：施放放下的召唤物，不走动（刻式「浮塔」跟着你飘）。实体只拿来挂血条、受击、嘲讽这些召唤物的共用逻辑，
     // 身体不画（world 的 W.towerOn 在形状批 / 塔座的实例化网格里画），所以借守像的骨架、把网格藏起来。height：血条的高度
     tower: { r: 0.7, height: 2.5, rise: 0.45, name: G.T('雷塔'), fallback: 'brute', acq: 13, chase: 17 },
   };
-  const blade = (m) => m.kind === 'thrall' || m.kind === 'wraith'; // 仆从与英灵：近战横斩
+  const blade = (m) => m.kind === 'thrall' || m.kind === 'wraith' || m.kind === 'lampspirit'; // 仆从与英灵：近战横斩
   const dodger = (m) => m.kind !== 'colossus'; // 仆从、英灵、祭司都会躲小怪的预警圈（守像太慢不躲）
 
   const list = S.minions;
@@ -59,7 +61,7 @@
     const W = G.world;
     if (kind === 'tower' && typeof W.makeTowerEnt === 'function') return W.makeTowerEnt();
     // 点缀色：英灵是烬铸的余烬橙，祭司的杖头 / 掌心 / 袍角是焚火橙，其余是魂火青
-    if (typeof W.makeMinion === 'function') return W.makeMinion(kind === 'thrall' && bow ? 'thrallBow' : kind, kind === 'wraith' ? 0xffa050 : kind === 'pyre' ? 0xff8a3c : ALLY_HEX);
+    if (typeof W.makeMinion === 'function') return W.makeMinion(kind === 'thrall' && bow ? 'thrallBow' : kind, kind === 'wraith' ? 0xffa050 : kind === 'pyre' ? 0xff8a3c : kind === 'lampspirit' ? 0x4fe3c8 : ALLY_HEX);
     return W.makeMob(KIND[kind].fallback, ALLY_HEX, false);
   }
   function riseFx(x, z, big) {
@@ -84,7 +86,7 @@
     else if (m.size) G.world.setEntScale(m.ent, m.size); // 体型倍率（召唤物数据里的 size，目前没有技能用到）
     G.world.setEnt(m.ent, m.x, m.z, m.ang);
     if (m.kind === 'wraith' && typeof G.world.champFx === 'function') G.world.champFx(m.x, m.z);
-    else riseFx(m.x, m.z, m.kind === 'colossus');
+    else if (m.kind !== 'lampspirit') riseFx(m.x, m.z, m.kind === 'colossus'); // 持灯英灵的现身由 game.js 的 lampSpiritRise 画
   }
 
   // ---------- 落点 ----------
@@ -182,6 +184,7 @@
     return !!(save && save.skills[id] && Array.isArray(save.bar) && save.bar.indexOf(id) >= 0 && !(save.cls && G.CLASSES[save.cls] && !G.classCanUse(save.cls, id)));
   }
   function sourceOn(m) {
+    if (m.ult) return !!(G.lampSpiritOn && G.lampSpiritOn(m)); // 持灯英灵：灯圈期间这一批；余灯英灵要有万灯强化（game.js）
     if (m.relit) return P.uMech === 'relight'; // 续火的骸骨：手里还拿着长明（class-d2b1）
     if (m.kind === 'tower') return skillOn(m.skill); // 雷塔：技能还在技能栏上（有时限，但不是武器技）
     if (m.expire) return !!G.save && G.weaponSkill() === m.skill;
@@ -304,6 +307,40 @@
     list.push(m);
     startRise(m);
     return m;
+  };
+  // 万灯归魂：一位持灯英灵在 (x, z)（不能站就挪到附近）现身，rise 秒长出来。ctx 是 game.js 的 lampSpiritCtx（数值定在这一刻），
+  // cast 第几次施放（m.ult）。不占任何召唤上限（skill 'lampult' 不是 G.SKILLS 里的技能，aliveOf 数不到）；没有到期时刻，由 game.js 收
+  G.summonLampSpirit = function (x, z, ctx, cast, rise) {
+    if (!S.zone || !ctx || !ctx.minion) return null;
+    const mi = ctx.minion;
+    const K = KIND.lampspirit;
+    const W = G.world;
+    let at = { x, z };
+    if (!W.walkable(x, z, K.r + 0.1)) at = spotToward(x, z, 12, K.r + 0.1);
+    const m = {
+      kind: 'lampspirit', skill: 'lampult', ult: cast, name: K.name, ent: makeEnt('lampspirit'),
+      x: at.x, z: at.z, ang: Math.atan2(P.x - at.x, P.z - at.z), r: K.r, height: K.height,
+      hp: mi.life, maxHp: mi.life, dr: mi.dr, armour: mi.armour || 0, res: mi.res || null, dead: false,
+      target: null, atkT: 0.1, tauntCd: 0, tauntCdMax: 0,
+      state: 'idle', stateT: 0, strikeT: -1, rising: 0, riseMax: K.rise, riseClip: true,
+      moving: false, stuckT: 0, seekT: 0, hurtT: 0, volley: null, ignore: null, ignoreT: 0,
+      navT: 0, navWp: false, navX: 0, navZ: 0, navTx: 0, navTz: 0,
+      spX: 0, spZ: 0, spBest: Infinity, spT: 0,
+      born: S.time, ctx, expire: Infinity, ext: null, dim: false,
+    };
+    list.push(m);
+    startRise(m);
+    if (rise > 0) m.rising = m.riseMax = rise;
+    return m;
+  };
+  // 灯圈到点：持灯英灵消散（quiet：换区 / 职业变了，直接消失）
+  G.expireLampSpirit = function (m, quiet) {
+    if (!m || m.dead) return;
+    if (quiet) return void dismissMinion(m, true);
+    // 站着原地化作灯火金的碎屑淡掉（和解散一样不演倒地、不触发倒下才有的效果）
+    G.world.die(m.ent, { stand: true, linger: 0, fade: 0.5, color: 0x4fe3c8 });
+    if (G.world.lampSpiritFade) G.world.lampSpiritFade(m.x, m.z, m.height);
+    removeMinion(m, undefined, undefined, true);
   };
   // 时间到了：消散（魂火轮回照常炸开）
   function expireMinion(m) {
@@ -1789,6 +1826,8 @@
           m.rising = 0;
           if (!m.riseClip) W.setEntScale(m.ent, m.size || 1);
         }
+      } else if (!P.dead && m.ext) {
+        m.moving = m.ext.st === 2; // 万灯归魂的冲锋途中：走位和出手由 game.js 推
       } else if (!P.dead) {
         if (dist(m.x, m.z, P.x, P.z) > LEASH) {
           regroup(m, i, list.length);

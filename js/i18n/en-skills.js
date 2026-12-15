@@ -468,6 +468,9 @@
     "学过的技能都能用": "All learned skills usable",
     "，": ", ",
     "能用的技能宝石：{list}。<br>": "Usable Skill Gems: {list}.<br>",
+    // 技能点（skillpt-live）：职业卡
+    "能学的技能：{list}。<br>": "Skills to learn: {list}.<br>",
+    "掉落：武器多半是{cls}的。别的职业的武器可以放进共享仓库给别的角色。": "Drops: mostly {cls} weapons. Other classes’ weapons can go into the shared stash for your other characters.",
     "自带的起步天赋：{node}（{stats}），不花天赋点。<br>": "Starting talent: {node} ({stats}), costs no points.<br>",
     "掉落：武器多半是{cls}的，技能宝石多半是能用的；用不上的技能宝石掉下来是无铭宝石。别的职业的武器可以放进共享仓库给别的角色。": "Drops: mostly {cls} weapons and usable Skill Gems; Skill Gems you can’t use drop as Blank Gems. Other classes’ weapons can go in the shared stash for your other characters.",
     "<br>10 级以前可以在角色页免费改选一次，东西一件不删。": "<br>You can change class once for free on the Characters page before level 10. Nothing is lost.",
@@ -1288,6 +1291,16 @@
     "大星落下后 {dur} 秒内，每次施法都在目标处再落一颗小星": "For {dur}s after the great star lands, every cast drops a small star on its target",
     "小星半径 {r} 米，伤害是普攻一下的 {m}%，元素和大星一样。普攻、射击也算施法；两颗小星至少隔 {gap} 秒。": "Small stars have a {r}m radius and deal {m}% of one basic hit, in the great star’s element. Basic attacks and shots count as casts; at least {gap}s between small stars.",
     "每次施法都在目标处再落一颗小星：半径 {r} 米，伤害是普攻一下的 {m}%": "Every cast drops a small star on its target: {r}m radius, {m}% of one basic hit",
+    // ---------- 掌灯人「万灯归魂」（lamp-ult）----------
+    "万灯归魂": "Thousand Lanterns",
+    "万灯强化": "Thousand Lanterns+",
+    "持灯英灵": "Lantern Champion",
+    "烬魄满时按 V：点起一圈灯，召出 {n} 位持灯英灵冲杀 {dur} 秒；现有召唤物回满血、狂热 {dur} 秒": "With full Embersoul, press V: light a ring of lanterns and call {n} Lantern Champions to charge in and fight for {dur}s; your minions heal to full and gain Zeal for {dur}s",
+    "英灵按召唤物算伤害和生命，不占召唤上限。每位先冲一次，冲过的敌人都挨一下，落地再震一圈（{br} 米），削掉架势上限的 {p}%，再自己作战。{r} 米内有破绽中的敌人时，英灵一起冲它（终式）：伤害 ×1.25，冲完你直接处决它，返还 {rf} 点烬魄。狂热时召唤物攻击、移动速度 +{fk}%。": "Champions use minion damage and life and don't count toward any minion limit. Each one charges once, hitting every enemy in its path, then lands with a {br}m shockwave and removes {p}% of max Stance, then fights on its own. If an enemy within {r}m shows an Opening, all of them charge it (Final Form): ×1.25 damage, then you Execute it automatically and get {rf} Embersoul back. Zeal gives minions +{fk}% attack and move speed.",
+    "万灯归魂召出的英灵留下来，直到下一次放角色技": "Champions from Thousand Lanterns stay until you use your signature skill again",
+    "{dur} 秒后变成余灯英灵：伤害降到 {d}%，不再狂热，倒下不补。再放万灯归魂时换成新的一批。": "After {dur}s they become Afterglow Champions: damage drops to {d}%, no Zeal, and fallen ones aren't replaced. Casting Thousand Lanterns again brings a fresh set.",
+    "{n} 位持灯英灵替你作战，灯熄了就消散": "{n} Lantern Champions fight for you and fade when the lanterns go out",
+    "（万灯强化：留下来变成余灯英灵）": " (Thousand Lanterns+: they stay as Afterglow Champions)",
     // ---------- 夜猎被动 / 千影猎杀 / 索命印 / 冰弓（hunter-kit）----------
     "夜猎用时伤害 ×0.4，炸到的敌人冰缓 3 秒。": "As a Nighthunter: ×0.4 damage, and enemies caught in the blast are Chilled for 3s.",
     "猎印": "Quarry Mark",
