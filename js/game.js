@@ -6339,7 +6339,8 @@
   const GA = { off: 0, t: 0 };
   // 乱射（P.rstate）每一发的方向和开火的手，只给画面读：画面上的身子每一发都直接转到这一发的方向，开火的那只手平举（world 的 wildAim），
   // 转过去的那一下在原地留一道上一个姿势的残影（W.wildGhost），看起来连贯。模拟一个字都不读它；记的时候不抽随机数
-  const WV = { rs: null, n: 0, age: [9, 9], last: 0, on: false, dual: false };
+  const WILD_TAIL = 0.15;
+  const WV = { rs: null, n: 0, age: [9, 9], ang: [0, 0], last: 0, on: false, dual: false }; // ang：两只手各自最近一发的方向（双枪一帧连出两发时各指各的）
   function wildShotVis(rs, ang, hand) {
     if (WV.rs !== rs) {
       WV.rs = rs;
@@ -6351,12 +6352,17 @@
     if (WV.n > 0 && P.ent && !W.aimTurnOff && Math.abs(angDiff(ang, P.ent.group.rotation.y)) > 0.2 && W.wildGhost) W.wildGhost(P.ent, (G.clsDef() || {}).color || '#e8a060');
     WV.n++;
     WV.age[hand] = 0;
+    if (WV.n === 1) WV.ang[0] = WV.ang[1] = ang;
+    WV.ang[hand] = ang;
     WV.last = ang;
     WV.dual = !!rs.ov;
   }
   function wildVis(dt) {
     const rs = P.rstate;
-    WV.on = !!rs && WV.rs === rs && WV.n > 0 && !P.dead && !P.exec && !P.ult && !G.world.aimTurnOff;
+    // 最后一发出手的那一 tick 模拟就清掉了 P.rstate：画面再停 WILD_TAIL 秒，让这一发也画在它的方向上（期间放了别的技能就马上收）
+    const tail = !rs && !!WV.rs && !P.cast && Math.min(WV.age[0], WV.age[1]) < WILD_TAIL;
+    if (!rs && !tail) WV.rs = null;
+    WV.on = (tail || (!!rs && WV.rs === rs)) && WV.n > 0 && !P.dead && !P.exec && !P.ult && !G.world.aimTurnOff;
     WV.age[0] += dt;
     WV.age[1] += dt;
     if (!WV.on) return false;

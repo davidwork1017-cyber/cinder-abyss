@@ -33397,7 +33397,7 @@ async function aimTurnSteps() {
           const j = P.ent.rig.JI.hR * 12, m = M();
           return [m[j], m[j + 4], m[j + 8], m[j + 2], m[j + 6], m[j + 10]];
         };
-        const out = { between: [], held: [], gripOn: 0, wrist: 0, track: 0, wFace: [], wGun: [], wN: [0, 0], ghosts: 0 };
+        const out = { between: [], held: [], gripOn: 0, wrist: 0, track: 0, wFace: [], wGun: [], wN: [0, 0], wMulti: 0, ghosts: 0 };
         const sk = { x: 0, y: 0, z: 0 }, sh = { x: 0, y: 0, z: 0 }, sm = { x: 0, y: 0, z: 0 };
         let ph = null;
         const tick = (ax, az, tag, two) => {
@@ -33473,9 +33473,11 @@ async function aimTurnSteps() {
               pend = [];
               tick(P.x, P.z + 5);
               out.ghosts = Math.max(out.ghosts, W.ghostsOn());
-              for (const q of pend) {
-                out.wN[ov ? 1 : 0]++;
-                out.wFace.push(Math.abs(wrap(P.ent.group.rotation.y - q.a)));
+              // 一帧里可能连出几发（攻速快时 gap 小于一帧）：画面朝向对着这一帧的最后一发，枪口按手对着那只手的最后一发
+              out.wN[ov ? 1 : 0] += pend.length;
+              if (pend.length > 1) out.wMulti++;
+              if (pend.length) out.wFace.push(Math.abs(wrap(P.ent.group.rotation.y - pend[pend.length - 1].a)));
+              for (const q of pend.filter((q, i) => !pend.slice(i + 1).some((r) => r.h === q.h))) {
                 W.emitWorld(P.ent, sm, q.h);
                 W.entSocket(P.ent, q.h && P.ent.dual ? 'handL' : 'hand', sh);
                 out.wGun.push(Math.abs(wrap(Math.atan2(sm.x - sh.x, sm.z - sh.z) - q.a)));
@@ -33505,7 +33507,7 @@ async function aimTurnSteps() {
           between: { n: out.between.length, med: med(out.between), max: mx(out.between) },
           held: { n: out.held.length, med: med(out.held), max: mx(out.held) },
           grip: +out.gripOn.toFixed(3), wrist: deg(out.wrist), track: out.track,
-          wild: { n: out.wN, face: mx(out.wFace), gun: mx(out.wGun), gunMed: med(out.wGun), ghosts: out.ghosts },
+          wild: { n: out.wN, multi: out.wMulti, face: mx(out.wFace), gun: mx(out.wGun), gunMed: med(out.wGun), ghosts: out.ghosts },
         };
       }, off);
     };
@@ -33523,11 +33525,11 @@ async function aimTurnSteps() {
     assert(on.held.n >= 250 && on.held.max <= 3, '按住开火时画面朝向 + 上身补角应对着准星（最多差 3°）：' + JSON.stringify({ on: on.held, off: off.held }));
     assert(off.between.max >= 15, '对照（关着 = 改版前）点射之间朝向应落后准星：' + JSON.stringify(off.between));
     assert(on.wild.n[0] >= 15 && on.wild.n[1] >= 8, '乱射没打出来（普通 / 双枪各几发）：' + JSON.stringify(on.wild.n));
-    assert(on.wild.face <= 1 && on.wild.gun <= 20, '乱射每一发出手那一帧画面朝向应对着这一发（≤ 1°）、开火那只手的枪口朝着它（≤ 20°）：' + JSON.stringify({ on: on.wild, off: off.wild }));
+    assert(on.wild.face <= 1 && on.wild.gun <= 20, '乱射出手那一帧画面朝向应对着这一帧最后一发（≤ 1°）、开火那只手的枪口朝着它（≤ 20°）：' + JSON.stringify({ on: on.wild, off: off.wild }));
     assert(off.wild.ghosts === 0 && on.wild.ghosts >= 1 && on.wild.ghosts <= 3, '乱射转身的残影：开着时 1–3 道、关着时没有：' + JSON.stringify({ on: on.wild.ghosts, off: off.wild.ghosts }));
     assert(on.grip <= off.grip + 0.03, '上身补角时左手离开了枪柄：' + JSON.stringify({ on: on.grip, off: off.grip }));
     assert(on.wrist <= Math.max(25, off.wrist + 5), '右手腕某一帧翻了（每帧转过 ' + on.wrist + '°，关着时 ' + off.wrist + '°）');
-    return '哈希 ' + on.hash + '，取随机数 ' + on.calls + ' 次，弹丸 ' + on.shots + ' 发（方向一样），P.face / drawFace 每帧一样；朝向 + 补角差准星：点射之间 ' + on.between.med + '° / 最多 ' + on.between.max + '°（关着 ' + off.between.med + '° / ' + off.between.max + '°），按住 ' + on.held.med + '° / ' + on.held.max + '°（关着 ' + off.held.med + '° / ' + off.held.max + '°）；乱射 ' + on.wild.n.join(' + ') + ' 发：出手那一帧朝向最多差 ' + on.wild.face + '°、枪口差 ' + on.wild.gunMed + '° / 最多 ' + on.wild.gun + '°（关着 ' + off.wild.face + '° / ' + off.wild.gun + '°），残影最多 ' + on.wild.ghosts + ' 道；左手离枪身 ' + on.grip + ' 米（关着 ' + off.grip + '），手腕每帧最多转 ' + on.wrist + '°（关着 ' + off.wrist + '°）';
+    return '哈希 ' + on.hash + '，取随机数 ' + on.calls + ' 次，弹丸 ' + on.shots + ' 发（方向一样），P.face / drawFace 每帧一样；朝向 + 补角差准星：点射之间 ' + on.between.med + '° / 最多 ' + on.between.max + '°（关着 ' + off.between.med + '° / ' + off.between.max + '°），按住 ' + on.held.med + '° / ' + on.held.max + '°（关着 ' + off.held.med + '° / ' + off.held.max + '°）；乱射 ' + on.wild.n.join(' + ') + ' 发（' + on.wild.multi + ' 帧一帧连出几发）：出手那一帧朝向最多差 ' + on.wild.face + '°、枪口差 ' + on.wild.gunMed + '° / 最多 ' + on.wild.gun + '°（关着 ' + off.wild.face + '° / ' + off.wild.gun + '°），残影最多 ' + on.wild.ghosts + ' 道；左手离枪身 ' + on.grip + ' 米（关着 ' + off.grip + '），手腕每帧最多转 ' + on.wrist + '°（关着 ' + off.wrist + '°）';
   });
 }
 

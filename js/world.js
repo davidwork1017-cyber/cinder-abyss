@@ -17998,7 +17998,7 @@
   }
   // 乱射（gun-aim-turn）：game 每一发都把画面上的身子直接转到这一发的方向（ent.wild 记着两只手各自多久前开过火，只是画面），
   // 这里把枪手平举朝前：左轮平举瞄准的姿势（fire_revolver 的 mP / mD / aimE，左手镜像），刚开过火的那只手枪口上跳一下（WILD_KICK 秒收回）
-  const WILD_CLIP = { r_revolver: 1, r_revolverD: 1 }, WILD_KICK = 0.11;
+  const WILD_CLIP = { r_revolver: 1, r_revolverD: 1 }, WILD_KICK = 0.11, WILD_SPLIT = 0.9;
   const W_AIM = { p: [-0.2, 1.45, 0.64], d: [0.04, 0, 1], e: [0, -1, 0], kp: [0, 0.07, -0.06], kd: [0.04, 0.55, 0.83], ke: [0, -0.83, 0.55] };
   const _wR = new Float32Array(9);
   function wildAim(ent, A, h, wv, T) {
@@ -18011,6 +18011,21 @@
       T[6 + i] = (W_AIM.e[i] + (W_AIM.ke[i] - W_AIM.e[i]) * kw) * fx;
     }
     remapHand(A, 'model', T);
+    // 双枪：身子对着最新一发，另一只手这一帧要是也开了火（各打各的目标），绕着自己的肩把枪转过去指着它那一发（封顶 WILD_SPLIT，够得着）
+    let dl = wv.ang[h] - wv.last;
+    dl -= Math.round(dl / 6.283185307179586) * 6.283185307179586;
+    dl = Math.max(-WILD_SPLIT, Math.min(WILD_SPLIT, dl));
+    if (Math.abs(dl) > 1e-4) {
+      const M = ent.mdl, m = A.uaI * 12, px = M[m + 3], pz = M[m + 11], c = Math.cos(dl), s = Math.sin(dl);
+      const x = T[0] - px, z = T[2] - pz;
+      T[0] = px + x * c + z * s;
+      T[2] = pz - x * s + z * c;
+      for (let i = 3; i < 9; i += 3) {
+        const vx = T[i], vz = T[i + 2];
+        T[i] = vx * c + vz * s;
+        T[i + 2] = -vx * s + vz * c;
+      }
+    }
   }
   // 单枪乱射的左手：搭在右手那把枪的击锤后面来回拨（跟着右手转）；够不着就松开（返回权重）
   function wildFan(ent, A, T) {
