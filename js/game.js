@@ -2817,7 +2817,7 @@
     // ——必定暴击的（影刺）按暴击伤害算，不按暴击率折算
     const sk = ctx.sk;
     // 特殊弹（class-d2b1）：ctx 是一份，一次施放按枪的形状打出 n 枚 × k 份（useMult 是在这之上的倍数：铁水、放电、重弹）
-    const rk = sk.round ? G.roundShape().n * G.roundShape().k : 1;
+    const rk = sk.round && !sk.pellet ? G.roundShape().n * G.roundShape().k : 1;
     return pre * (1 + extraPct / 100) * ctx.more * (sk.sureCrit ? ctx.critMulti / 100 : critK) * (sk.comboAvg || sk.useMult || 1) * rk;
   };
 
@@ -5922,7 +5922,7 @@
       // 出手动作：连击三段各有各的挥法，其余按技能类型；命中帧对在生效的时刻
       const kind = sk.kind;
       const clip = st ? st.clip : cs ? cs.clip : sk.bclip || (kind === 'proj' || sk.mech === 'throw' ? 'throw' : kind === 'blink' ? 'blink' : kind === 'melee' ? 'attack1' : 'cast'); // 召唤也用施法动作；bclip：武器普攻自己的出手动作
-      if (kind === 'round' && G.roundShape().move) c.mv = G.roundShape().move;
+      if (kind === 'round' && !sk.pellet && G.roundShape().move) c.mv = G.roundShape().move;
       if (kind === 'leap') {
         c.mv = 0; // 跳射（class-d2b2）：位移由技能自己推
         c.dur = c.cancelT = c.fireT + sk.leap.dur; // 跳完才收招
@@ -10348,6 +10348,14 @@
     const rctx = sk.elem && sk.elem !== 'phys' ? elemCtx(ctx, sk.elem) : ctx;
     const aim = P.cast && P.cast.id === ctx.id ? P.cast.aim : aimInfo().ang;
     const x0 = P.x, z0 = P.z;
+    if (sk.pellet) {
+      // 反冲弹（recoil-shotgun）：从背后拔出霰弹枪轰一片霰弹，形状不跟手里的枪走（伤害照样按这把枪的右键折算）
+      shotgunBlast(rctx, sk, gun, aim);
+      if (sk.mech === 'shock') recoilShock(rctx, x0, z0);
+      if (sk.push) recoilPush(sk, aim);
+      G.sfx('round', { type: sk.round, gun: gun || 'revolver' });
+      return;
+    }
     const vol = { shown: false, n: 0 }; // 这一次施放的几枚弹共用：只有第一处命中放全套命中特效（铁水弹，见 molten 的 vol）
     const fire = (i) => {
       if (P.dead) return;
@@ -10364,6 +10372,109 @@
     }
     G.sfx('round', { type: sk.round, gun: gun || 'revolver' });
   }
+  // 霰弹（recoil-shotgun）：sk.pellet = { n, cone, range, near, far, pb, k, kb, cap, r, pierce }
+  //   n 粒按固定角度均匀铺满 cone°（不取随机数），每粒是一条射线：撞墙截断（shotFree，同 losClear），打中射线上的第一个敌人（贯穿再往后打）。
+  //   伤害 k 份 × 衰减：离你（敌人表面）near 米以内 ×1，到 range 米降到 ×far。
+  //   贴脸：锥面里最近的敌人离你不到 pb 米、中间没有墙，所有弹丸都先打它（弹道拐过去）。同一个敌人一次最多中 cap 粒，中满了后面的弹丸穿过去（同散钉）。
+  //   多重投射：每多 1 加 2 粒、锥面宽 8°（最多 coneMax°）；单体上限 cap 不变。
+  //   每粒各自结算（暴击、轻微击退 kb；装填按这次出手共用一份上限）；架势 sk.poise 每个敌人每次出手只削一次（第一粒）。
+  function shotLen(x0, z0, sn, cs, len) {
+    const W = G.world;
+    let d = 0;
+    while (d + 0.3 <= len) {
+      if (!W.shotFree(x0 + sn * (d + 0.3), z0 + cs * (d + 0.3), -0.3)) return d;
+      d += 0.3;
+    }
+    return W.shotFree(x0 + sn * len, z0 + cs * len, -0.3) ? len : d;
+  }
+  G.shotLen = shotLen;
+  const sgCand = [];
+  function shotgunBlast(ctx, sk, gun, aim) {
+    const S0 = sk.pellet;
+    const extra = Math.max(0, (ctx.proj || 1) - 1);
+    const n = S0.n + 2 * extra;
+    const cone = Math.min(S0.coneMax || 70, S0.cone + 8 * extra) * DEG;
+    const x0 = P.x, z0 = P.z, cap = S0.cap || S0.n, PR = S0.r || 0.12;
+    const pierce = (S0.pierce || 0) + (ctx.pierce || 0);
+    const span = Math.max(0.01, S0.range - S0.near);
+    const fall = (d) => (d <= S0.near ? 1 : S0.far + (1 - S0.far) * Math.max(0, 1 - (d - S0.near) / span));
+    // 贴脸的目标：锥面里（算上它的半径，最多再偏 60°，背后的不算）、表面离你不到 pb 米、中间没墙，取最近的
+    let pb = null, pbD = 1e9;
+    for (const e of state.enemies) {
+      if (e.dead) continue;
+      const d = dist(e.x, e.z, x0, z0), s = Math.max(0, d - e.r);
+      if (s > S0.pb || s >= pbD) continue;
+      const off = Math.abs(angDiff(Math.atan2(e.x - x0, e.z - z0), aim));
+      if (off > cone / 2 + Math.min(60 * DEG, Math.asin(Math.min(1, e.r / Math.max(0.01, d))))) continue;
+      if (!losClear(x0, z0, e.x, e.z)) continue;
+      pb = e;
+      pbD = s;
+    }
+    const hits = new Map(); // 敌人 → 这次中了几粒
+    const key = {}; // 装填：这一次出手（所有弹丸共用一份触发上限）
+    const tr = []; // 弹道（只给画面）：[角度, 长度, 打中的第一个敌人或 null, 是不是拐向贴脸的目标]
+    let landed = 0;
+    const strike = (e, a, d, pass) => {
+      const first = !hits.has(e);
+      hits.set(e, (hits.get(e) || 0) + 1);
+      let m = S0.k * fall(d);
+      const IM = ctx.imb;
+      if (IM) m = imbueMult(ctx, e, m);
+      // 每粒都出数字（同一只怪 0.25 秒内并成一个），命中火花由霰弹自己画（W.shotgunBlast）；只有第一粒闪白、削架势
+      G.hitEnemy(e, ctx, m, { ang: a, w: 1, kb: S0.kb, poise: first ? sk.poise || 0 : 0, quiet: true, noImpact: true, noFlash: !first });
+      const killed = lastHit.killed;
+      landed++;
+      if (IM) imbueAfter(ctx, key, e, m, killed, pass, a);
+    };
+    for (let i = 0; i < n; i++) {
+      const a = aim + (n > 1 ? -cone / 2 + (cone * i) / (n - 1) : 0);
+      const sn = Math.sin(a), cs = Math.cos(a);
+      const L = shotLen(x0, z0, sn, cs, S0.range);
+      sgCand.length = 0;
+      for (const e of state.enemies) {
+        if (e.dead || e === pb) continue;
+        const dx = e.x - x0, dz = e.z - z0;
+        const along = dx * sn + dz * cs;
+        if (along <= 0 || along - e.r > L) continue;
+        if (Math.abs(dx * cs - dz * sn) > e.r + PR) continue;
+        sgCand.push(e, along);
+      }
+      const order = [];
+      for (let j = 0; j < sgCand.length; j += 2) order.push(j);
+      order.sort((u, v) => sgCand[u + 1] - sgCand[v + 1]);
+      let left = 1 + pierce, end = L, first = null, bend = false;
+      // 贴脸：先打它（还能中的话），弹道拐过去
+      if (pb && !pb.dead && (hits.get(pb) || 0) < cap) {
+        strike(pb, a, pbD, left > 1);
+        first = pb;
+        bend = true;
+        end = dist(pb.x, pb.z, x0, z0);
+        left--;
+      }
+      for (const j of order) {
+        if (left <= 0) break;
+        const e = sgCand[j];
+        if (e.dead || (hits.get(e) || 0) >= cap) continue;
+        const along = sgCand[j + 1];
+        if (bend && along < end) continue; // 拐向贴脸目标的那一粒不再打它前面的
+        strike(e, a, Math.max(0, along - e.r), left > 1);
+        if (!first) first = e;
+        end = along;
+        left--;
+      }
+      if (left > 0) end = L;
+      tr.push(a, end, first, bend);
+    }
+    if (landed) P.gun.hitT = 0; // 打中过东西：热度按全额涨
+    roundHeat(sk, gun, 1.1);
+    const tg = [];
+    for (const [e, c] of hits) tg.push(e, c);
+    G.lastShotgun = { n, cone: cone / DEG, pb: pb, landed, hits, x0, z0, aim };
+    state.stats.pellets = (state.stats.pellets || 0) + n;
+    state.stats.pelletHits = (state.stats.pelletHits || 0) + landed;
+    fxOpt('shotgunBlast', x0, z0, aim, tr, tg, cone);
+    if (landed) G.sfx('impact', { type: 'phys', w: 2, crit: false, id: ctx.id });
+  }
   function roundShell(ctx, sk, gun, sh, i, aim, vol) {
     const n = Math.max(1, ctx.proj);
     let a0 = aim;
@@ -10376,7 +10487,6 @@
     const range = (line ? line.len : sk.range) * (sh.rangeK || 1);
     const pk = sh.k / 1.1; // 击退、架势按这一枚的份数摊（机炮三枚加起来和左轮一发差不多）
     const W0 = sk.wedge;
-    const rcb = vol ? vol.rcb || (vol.rcb = { done: false }) : { done: false }; // 反冲弹：一次出手只炸一次（机炮一次出手打三枚弹壳，共用 vol）
     for (let j = 0; j < n; j++) {
       const ang = a0 + (n > 1 ? -fan / 2 + (fan * j) / (n - 1) : 0);
       const p = shootProj(ctx, ang, { cast, vk: 'rd_' + sk.round, mult: W0 ? k * W0.hit : k, range, speed: line ? 70 : sk.speed, r: sk.projR, after: roundAfter });
@@ -10399,8 +10509,7 @@
           p.multFn = (q) => q.rk * (1 + Math.min(B.max, B.step * Math.max(0, q.hit.size - 1)));
         }
       } else if (line) p.pierce = 999;
-      if (sk.round === 'recoil' && sk.blast) p.rcBlast = rcb; // 反冲弹（imbue 批）：命中炸开，一次出手只炸一次
-      else if (sk.round === 'wedge' && sk.mech === 'net') {
+      if (sk.round === 'wedge' && sk.mech === 'net') {
         const ai = aimInfo();
         p.life = Math.max(0.05, (G.clamp(ai.dist + 1.5, 2, range) - 0.8) / p.speed); // 打空的楔子钉在准星稍过去一点（准星上站着的敌人照样打得到）
         p.onEnd = netEnd;
@@ -10424,10 +10533,6 @@
       if (sk.mech === 'splash') moltenSplash(p, e);
       else if (sk.pool) moltenPool(p.ctx, e.x, e.z);
     } else if (sk.round === 'wedge') wedgeStick(p, e);
-    else if (sk.round === 'recoil' && p.rcBlast && !p.rcBlast.done) {
-      p.rcBlast.done = true;
-      recoilBlast(p, e);
-    }
     else if (sk.round === 'rime') {
       if (sk.mech === 'deep') {
         if (p.frz) {
@@ -10437,17 +10542,6 @@
         }
       } else rimeShards(p, e);
     }
-  }
-  // 反冲弹：命中处炸开（半径 r，k 份这一发的伤害，物理），把四周的敌人往外推；被直击的那个也在里面
-  function recoilBlast(p, e) {
-    const B = p.ctx.sk.blast, R = B.r * Math.sqrt(p.ctx.area), x = e.x, z = e.z;
-    for (const o of enemiesIn(x, z, R)) {
-      G.world.fxMute(true);
-      G.hitEnemy(o, p.ctx, p.rk * B.k, { ang: o === e ? Math.atan2(p.dx, p.dz) : Math.atan2(o.x - x, o.z - z), w: 1, kb: B.kb, poise: B.poise || 10, quiet: true });
-      G.world.fxMute(false);
-    }
-    fxOpt('recoilBlast', x, z, R, Math.atan2(p.dx, p.dz));
-    state.stats.recoilBlast = (state.stats.recoilBlast || 0) + 1;
   }
   // 铁水弹没打中敌人（撞墙 / 飞到尽头炸开）：照样留一摊铁水
   function moltenEnd(p) {

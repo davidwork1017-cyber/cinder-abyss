@@ -497,15 +497,18 @@
       alt: '冰屑是 50° 扇面、3.2 米，每个敌人受到那一枚 30% 的伤害。「穿过」只算贯穿，弹开（连锁）不算。一次出手最多炸 1 次，每秒最多 4 次。同一时间只能装一种装填，切换后 1 秒内不能再换。',
     },
     recoil: {
-      name: '反冲弹', icon: '冲', color: '#e0c8a0', tags: ['attack', 'projectile', 'phys', 'movement'], kind: 'round', round: 'recoil', elem: 'phys', clsOnly: true,
-      wm: 1.0, basicSec: 0.36, time: 0.5, mana: 8, cd: 3, speed: 40, projR: 0.3, range: 18, heavy: 1.8, w: 2, kb: 2.6, poise: 45, stop: 60,
-      // heavy：这一发的倍率（× 每份）；push：后坐力把你往后推的距离（米，dur 秒推完，撞墙即停，不出首领场地）
+      name: '反冲弹', icon: '冲', color: '#e0c8a0', tags: ['attack', 'projectile', 'phys', 'movement'], kind: 'round', round: 'recoil', elem: 'phys', clsOnly: true, noSup: ['chain'], bclip: 'shotgun',
+      wm: 1.0, basicSec: 0.36, time: 0.5, mana: 8, cd: 3, range: 9, w: 2, kb: 0.5, poise: 45, stop: 60,
+      // recoil-shotgun（2026-12-12 用户：「反冲弹能改为打出霰弹不」）：从背后拔出霰弹枪轰一片霰弹（game.js 的 shotgunBlast），不再跟手里的枪换形状、不再命中炸开。
+      //   pellet：n 粒铺满 cone°（固定角度，不取随机数），射程 range 米；离你 near 米以内 ×1，到 range 米降到 ×far；贴脸（pb 米内）全部打最近的那个，同一个敌人一次最多中 cap 粒。
+      //   每粒 k 份、击退 kb；架势 poise 每个敌人每次出手只削一次。多重投射：每多 1 加 2 粒、锥面宽 8°（最多 coneMax°）。
+      //   7 × 0.65 = 4.55：贴脸全中和原来左轮重弹 + 命中爆炸打单体（1.98 + 2.57）一样多
+      pellet: { n: 7, cone: 40, coneMax: 70, range: 9, near: 3, far: 0.5, pb: 1.6, k: 0.65, kb: 0.5, cap: 7, r: 0.12, pierce: 0 },
+      // push：后坐力把你往后推的距离（米，dur 秒推完，撞墙即停，不出首领场地）
       push: { d: 3.5, dur: 0.22 },
-      // blast（imbue 批，用户：「反冲弹能不能命中就炸」）：命中处炸开，半径 r、k 份这一发的伤害（物理），把四周的敌人往外推 kb；一次出手只炸一次
-      blast: { r: 3.5, k: 1.3, kb: 2.2, poise: 12 }, // class-quickwins Q7：r 2.5 → 3.5、k 0.6 → 1.3（左轮打怪群 0.68 → 约 0.9 倍）
-      useMult: 1.8,
-      desc: '打出一发重弹（×1.8，强力击退、大量削架势），后坐力把你往后推 3.5 米。冷却 3 秒。',
-      alt: '伤害按手里枪的右键开火折算，保持物理。往后推遇墙就停，不会推出首领场地，途中不无敌。',
+      useMult: 4.55, // 技能卡 / 秒伤按贴脸全中算（n × k）
+      desc: '朝准星轰出一片霰弹（7 粒，贴脸全中），后坐力把你往后推 3.5 米。冷却 3 秒。',
+      alt: '射程 9 米，3 米外越远越弱。每粒都会击退，第一粒大量削架势。伤害按手里枪的右键开火折算，保持物理。往后推遇墙就停，不会推出首领场地，途中不无敌。',
     },
 
     // ---------- D2b-2（class-d2b2）：绊雷 / 硬接 / 燎地 / 心火 / 跳射 ----------
@@ -1377,18 +1380,18 @@
         set: { imbue: { add: 5, addLv: 0.1, ailment: 140, chilled: 10, shard: null } },
       },
     },
-    // 反冲弹 A 压膛：不后退，蓄 0.5 秒（time 1.0 的一半，出手在 time × 0.5）后贯穿一条直线（len × width，撞墙截断），一发 ×2.0
-    //        B 震膛：照样后退，起跳的地方震出一圈冲击（半径 r、k 份，把贴身的怪推开 kb）
+    // 反冲弹 A 压膛（recoil-shotgun 改成收束的霰弹）：不后退，端稳 0.3 秒（time 0.6，出手在 time × 0.5），锥面收到 10°、射程 14 米、6 米内不减弱，每粒还能再穿 1 个敌人
+    //        B 震膛：照样后退，起跳的地方震出一圈冲击（半径 r、k 份，把贴身的怪推开 kb）；霰弹每粒 ×1.7 / 1.8（和原来的重弹 ×1.7 对 ×1.8 一样）
     recoil: {
       a: {
-        name: '压膛', pack: '不后退；贯穿一条线',
-        desc: '不后退，蓄 0.5 秒后打出一发贯穿弹，打穿一条直线上的所有敌人。', alt: '直线长 16 米、宽 1.4 米，撞墙截断。',
-        set: { mech: 'bore', push: null, time: 1.0, line: { len: 16, width: 1.4 }, heavy: 2.0, useMult: 2.0, tags: ['attack', 'projectile', 'phys'] },
+        name: '压膛', pack: '不后退；收束的霰弹打得远、能穿',
+        desc: '不后退，端稳 0.3 秒，打出一束收紧的霰弹（7 粒），射程 14 米，每粒能多穿 1 个敌人。', alt: '锥面 10°，6 米外越远越弱。冷却 3 秒。',
+        set: { mech: 'choke', push: null, time: 0.6, range: 14, pellet: { cone: 10, coneMax: 40, range: 14, near: 6, far: 0.6, pb: 1.2, pierce: 1 }, tags: ['attack', 'projectile', 'phys'] },
       },
       b: {
         name: '震膛', pack: '退开时把贴身的怪推开',
-        desc: '照样后退 3.5 米，起跳的地方震出一圈冲击（半径 2.5 米），把贴身的怪推开。重弹 ×1.7。', alt: '冲击受到 60% 伤害。遇墙就停，不会推出首领场地。',
-        set: { mech: 'shock', heavy: 1.7, shock: { r: 2.5, k: 0.6, kb: 2.2 }, useMult: 1.7, tags: ['attack', 'projectile', 'area', 'phys', 'movement'] },
+        desc: '照样后退 3.5 米，起跳的地方震出一圈冲击（半径 2.5 米），把贴身的怪推开。霰弹伤害 −6%。', alt: '冲击受到 60% 伤害。遇墙就停，不会推出首领场地。',
+        set: { mech: 'shock', pellet: { k: 0.614 }, shock: { r: 2.5, k: 0.6, kb: 2.2 }, useMult: 4.3, tags: ['attack', 'projectile', 'area', 'phys', 'movement'] },
       },
     },
     // ---------- D2b-2 的刻式（class-d2b2）----------
