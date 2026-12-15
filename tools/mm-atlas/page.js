@@ -17,7 +17,7 @@
     0x5e4a52, 0x8c7472,
   ].map((h) => [(h >> 16) & 255, (h >> 8) & 255, h & 255]);
   const INK = [21, 13, 9];
-  const RIM = { bronze: [92, 62, 40], white: [255, 246, 228], red: [224, 64, 74], gold: [255, 204, 77], green: [95, 224, 122], cyan: [95, 224, 240], purple: [176, 138, 224], grey: [184, 184, 184] };
+  const RIM = { bronze: [92, 62, 40], white: [255, 246, 228], red: [224, 64, 74], gold: [255, 204, 77], green: [95, 224, 122], cyan: [95, 224, 240], purple: [176, 138, 224], grey: [184, 184, 184], smith: [242, 196, 138] }; // smith：铁匠（名牌同色，炭火的暖色）
   const DIMRIM = [110, 104, 112];
   const BACK = [28, 23, 34];
   const hex = (s) => [parseInt(s.slice(1, 3), 16), parseInt(s.slice(3, 5), 16), parseInt(s.slice(5, 7), 16)];
@@ -113,6 +113,7 @@
     const need = Object.keys(spec.mobs || {});
     for (const k in spec.minis || {}) if (k[0] !== '_' && G.MINI_BOSS[k]) need.push(G.MINI_BOSS[k].model || G.MINI_BOSS[k].base); // model：小首领自己的外观（mini-anim）
     for (const k in spec.events || {}) { const e = spec.events[k]; if (/^mob:/.test(e.src || '')) need.push(e.src.slice(4)); } // 异兆借用的怪（游荡者 = mob:husk）
+    if (spec.props && spec.props.smith) need.push('smith'); // 铁匠（forge-wander）：mob-smith 包
     if (W.mobNeed && need.length) await W.mobNeed(need);
     const raf0 = window.requestAnimationFrame, held = [];
     window.requestAnimationFrame = (cb) => held.push(cb);
@@ -208,6 +209,11 @@
       const g = W.makePortal(X0, Z0), o = g.group || g;
       objs.push(o);
       cleanup = () => o.parent && o.parent.remove(o);
+    } else if (kind === 'npc' && key === 'smith') {
+      // 铁匠（forge-wander）：W.smithMake 建（同游戏里路上碰到的那个），炭火贴片和脚下光圈不进画面
+      const H = W.smithMake({ x: X0, z: Z0, face: 0 });
+      ent = H.ent;
+      cleanup = () => W.smithRemove(H);
     } else if (kind === 'enc') {
       const enc = { kind: key, id: key, st: 'go', site: { x: X0, z: Z0, ang: 0.5, face: 0, rune: { x: X0, z: Z0, ang: 0 } }, anchors: [0, 2.1, 4.2] };
       const H = W.encProp(enc);
@@ -281,7 +287,7 @@
     sc.fog = fog;
     for (const [x, m] of saved) x.layers.mask = m;
     for (const x of hid) x.visible = true;
-    if (ent && kind !== 'enc') W.removeEnt(ent);
+    if (ent && kind !== 'enc' && kind !== 'npc') W.removeEnt(ent);
     cleanup();
     const out = new Uint8ClampedArray(RES * RES * 4);
     for (let j = 0; j < RES; j++) out.set(BUF.subarray((RES - 1 - j) * RES * 4, (RES - j) * RES * 4), j * RES * 4);
@@ -560,7 +566,7 @@
     if (spec.props && spec.props.shrine && spec.props.shrine.yaw !== undefined) YAW['enc:shrine'] = spec.props.shrine.yaw;
     const shot = (src, el) => {
       const k = src + '@' + el;
-      if (!cache[k]) cache[k] = render(src, RES, { face: /^(player|mob|boss|mini)/.test(src) || src === 'enc:trader' ? 0.6 : 0, el });
+      if (!cache[k]) cache[k] = render(src, RES, { face: /^(player|mob|boss|mini|npc)/.test(src) || src === 'enc:trader' ? 0.6 : 0, el });
       return cache[k];
     };
     const make = (id, src, n, o) => {
@@ -598,6 +604,11 @@
     make('chest_open', 'enc:box', PR.chest.n, { rim: PR.chest.rim, mute: PR.chest.mute, dim: true });
     make('portal', 'portal', PR.portal.n, { rim: 'purple', frame: 'sq', N: PR.portal.N, el: 40 });
     make('trader', 'enc:trader', PR.trader.n, { rim: 'green' });
+    if (PR.smith) {
+      // 路上的铁匠（forge-wander）：免费的那一次用掉以后变暗
+      make('smith', 'npc:smith', PR.smith.n, { rim: 'smith' });
+      make('smith_dim', 'npc:smith', PR.smith.n, { rim: 'smith', dim: true });
+    }
     make('shrine', 'enc:shrine', PR.shrine.n, { rim: 'cyan' });
     make('shrine_dim', 'enc:shrine', PR.shrine.n, { rim: 'cyan', dim: true });
     const EV = spec.events, HEX = { rim: 'purple', frame: 'hex', N: 15 };

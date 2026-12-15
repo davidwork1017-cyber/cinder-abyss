@@ -1053,6 +1053,10 @@
     return L;
   })();
   // 每个技能第一次选免费，之后每换一次（含改回原式）付火星：G.smithVariantCost(角色等级)（见 G.SMITH.variant）
+  // 技能点（skillpt-live，2026-12-11 用户定）：技能不再靠技能宝石，升级给技能点，在技能页花 1 点学会 1 个技能（和天赋点分开算）。
+  // 2、3、4 级各 1 点（early），之后从 from 级起每 step 级 1 点（8、14、…、56），首次击败熄烛者再给 pin 点；起手技能白送，不花点。
+  // 连起手一共最多 cap 个（= 技能最多的掌灯人的池子）。按等级推算，存档里只记读档迁移来的 skPt（见 game.js 的 G.skillPoints）
+  G.SKPT = { early: [2, 3, 4], from: 8, step: 6, pin: 1, cap: 14 };
   G.VARIANT_SAFE_R = 25; // 这么远以内有醒着的怪就算在战斗中，不能换
   G.VARIANT_NAME = { o: '原版', a: 'A', b: 'B' };
   G.VARIANT_GEN = 2; // 刻式的版本：存档里记着的比它小，读档时清空免费那一次并提示一次（第二版整个重做了，旧的选择意思变了）
@@ -2927,9 +2931,10 @@
     },
     soulArea: 1, // 第几片地图（0 起）：每区中间那一片
     // 铁匠（forge-live）：打完吞炉的巨像后第一次见面说的两句（旁白卡，说话的人写「铁匠」）
-    smith: { meet: ['这大家伙吞的，是我师父的炉火。', '火我拿回来了。往后装备拿来，我替你改。'] },
+    // wander：认识以后在路上碰到（异兆 smith），F 说话时说的一句
+    smith: { meet: ['这大家伙吞的，是我师父的炉火。', '火我拿回来了。往后装备拿来，我替你改。'], wander: '又碰上了。这回不收你火星。' },
   };
-  // 看过的条目的键（save.seen 只认这些）：a.<区>.<片> 区域卡、b.<首领> 开场白、tg.<区> / ta.<区> 拾烬客、s.<区> 游魂、m.smith 第一次见铁匠
+  // 看过的条目的键（save.seen 只认这些）：a.<区>.<片> 区域卡、b.<首领> 开场白、tg.<区> / ta.<区> 拾烬客、s.<区> 游魂、m.smith 第一次见铁匠、m.smithw 路上碰到铁匠
   G.STORY_KEYS = (() => {
     const out = [];
     for (const z of G.ZONES) {
@@ -2939,7 +2944,7 @@
     for (const k in G.STORY.boss) out.push('b.' + k);
     for (const z of G.ZONES) out.push('tg.' + z.id, 'ta.' + z.id);
     for (const z of G.ZONES) out.push('s.' + z.id);
-    out.push('m.smith');
+    out.push('m.smith', 'm.smithw'); // m.smithw：路上第一次碰到铁匠说的那句（forge-wander）
     return out;
   })();
 
@@ -3256,6 +3261,12 @@
       p: { touch: 1.4, time: 25, every: 0.6, r: 2.0, warn: 1.1, area: 10, aim: 0.4, hitK: 0.5, mobK: 3, max: 3, n: 4, ring: [6, 8], hp: 3 },
       rew: { elite: 2, rar: 1.5, spark: 7 },
       desc: '清空房间后触碰中心的烬核：25 秒内打碎四块烬晶。',
+    },
+    // 铁匠（forge-wander）：跟他说过话（save.smith）以后才会掷到（之前权重按 0 算，掷异兆的随机数和以前一样，见 game.js G.encW）；余烛殿里没有异兆。
+    // F 说话：打招呼、说一句（G.STORY.smith.wander），然后打开铁匠页，这一次进区免费改 free 次（不存档，换区作废）；刻式照常收火星。放在最后：前 8 种的掷法不变
+    smith: {
+      name: '铁匠', site: 'nook', w: [12, 9], p: { touch: 3.5, free: 1 },
+      desc: '路上碰到铁匠：免费改一次装备。',
     },
   };
   G.ENC_IDS = Object.keys(G.ENCOUNTERS);
