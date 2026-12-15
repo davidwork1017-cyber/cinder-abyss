@@ -496,15 +496,18 @@
       alt: '冰屑是 50° 扇面、3.2 米，每个敌人受到那一枚 30% 的伤害。「穿过」只算贯穿，弹开（连锁）不算。一次出手最多炸 1 次，每秒最多 4 次。同一时间只能装一种装填，切换后 1 秒内不能再换。',
     },
     recoil: {
-      name: '反冲弹', icon: '冲', color: '#e0c8a0', tags: ['attack', 'projectile', 'phys', 'movement'], kind: 'round', round: 'recoil', elem: 'phys', clsOnly: true,
-      wm: 1.0, basicSec: 0.36, time: 0.5, mana: 8, cd: 3, speed: 40, projR: 0.3, range: 18, heavy: 1.8, w: 2, kb: 2.6, poise: 45, stop: 60,
-      // heavy：这一发的倍率（× 每份）；push：后坐力把你往后推的距离（米，dur 秒推完，撞墙即停，不出首领场地）
+      name: '反冲弹', icon: '冲', color: '#e0c8a0', tags: ['attack', 'projectile', 'phys', 'movement'], kind: 'round', round: 'recoil', elem: 'phys', clsOnly: true, noSup: ['chain'], bclip: 'shotgun',
+      wm: 1.0, basicSec: 0.36, time: 0.5, mana: 8, cd: 3, range: 9, w: 2, kb: 0.5, poise: 45, stop: 60,
+      // recoil-shotgun（2026-12-12 用户：「反冲弹能改为打出霰弹不」）：从背后拔出霰弹枪轰一片霰弹（game.js 的 shotgunBlast），不再跟手里的枪换形状、不再命中炸开。
+      //   pellet：n 粒铺满 cone°（固定角度，不取随机数），射程 range 米；离你 near 米以内 ×1，到 range 米降到 ×far；贴脸（pb 米内）全部打最近的那个，同一个敌人一次最多中 cap 粒。
+      //   每粒 k 份、击退 kb；架势 poise 每个敌人每次出手只削一次。多重投射：每多 1 加 2 粒、锥面宽 8°（最多 coneMax°）。
+      //   7 × 0.65 = 4.55：贴脸全中和原来左轮重弹 + 命中爆炸打单体（1.98 + 2.57）一样多
+      pellet: { n: 7, cone: 40, coneMax: 70, range: 9, near: 3, far: 0.5, pb: 1.6, k: 0.65, kb: 0.5, cap: 7, r: 0.12, pierce: 0 },
+      // push：后坐力把你往后推的距离（米，dur 秒推完，撞墙即停，不出首领场地）
       push: { d: 3.5, dur: 0.22 },
-      // blast（imbue 批，用户：「反冲弹能不能命中就炸」）：命中处炸开，半径 r、k 份这一发的伤害（物理），把四周的敌人往外推 kb；一次出手只炸一次
-      blast: { r: 3.5, k: 1.3, kb: 2.2, poise: 12 }, // class-quickwins Q7：r 2.5 → 3.5、k 0.6 → 1.3（左轮打怪群 0.68 → 约 0.9 倍）
-      useMult: 1.8,
-      desc: '打出一发重弹（×1.8，强力击退、大量削架势），后坐力把你往后推 3.5 米。冷却 3 秒。',
-      alt: '伤害按手里枪的右键开火折算，保持物理。往后推遇墙就停，不会推出首领场地，途中不无敌。',
+      useMult: 4.55, // 技能卡 / 秒伤按贴脸全中算（n × k）
+      desc: '朝准星轰出一片霰弹（7 粒，贴脸全中），后坐力把你往后推 3.5 米。冷却 3 秒。',
+      alt: '射程 9 米，3 米外越远越弱。每粒都会击退，第一粒大量削架势。伤害按手里枪的右键开火折算，保持物理。往后推遇墙就停，不会推出首领场地，途中不无敌。',
     },
 
     // ---------- D2b-2（class-d2b2）：绊雷 / 硬接 / 燎地 / 心火 / 跳射 ----------
@@ -1052,6 +1055,10 @@
     return L;
   })();
   // 每个技能第一次选免费，之后每换一次（含改回原式）付火星：G.smithVariantCost(角色等级)（见 G.SMITH.variant）
+  // 技能点（skillpt-live，2026-12-11 用户定）：技能不再靠技能宝石，升级给技能点，在技能页花 1 点学会 1 个技能（和天赋点分开算）。
+  // 2、3、4 级各 1 点（early），之后从 from 级起每 step 级 1 点（8、14、…、56），首次击败熄烛者再给 pin 点；起手技能白送，不花点。
+  // 连起手一共最多 cap 个（定的时候 = 技能最多的掌灯人的池子；tower-star 把雷塔改给引星人以后池子最多 13 个，cap 不动、够学全）。按等级推算，存档里只记读档迁移来的 skPt（见 game.js 的 G.skillPoints）
+  G.SKPT = { early: [2, 3, 4], from: 8, step: 6, pin: 1, cap: 14 };
   G.VARIANT_SAFE_R = 25; // 这么远以内有醒着的怪就算在战斗中，不能换
   G.VARIANT_NAME = { o: '原版', a: 'A', b: 'B' };
   G.VARIANT_GEN = 2; // 刻式的版本：存档里记着的比它小，读档时清空免费那一次并提示一次（第二版整个重做了，旧的选择意思变了）
@@ -1372,18 +1379,18 @@
         set: { imbue: { add: 5, addLv: 0.1, ailment: 140, chilled: 10, shard: null } },
       },
     },
-    // 反冲弹 A 压膛：不后退，蓄 0.5 秒（time 1.0 的一半，出手在 time × 0.5）后贯穿一条直线（len × width，撞墙截断），一发 ×2.0
-    //        B 震膛：照样后退，起跳的地方震出一圈冲击（半径 r、k 份，把贴身的怪推开 kb）
+    // 反冲弹 A 压膛（recoil-shotgun 改成收束的霰弹）：不后退，端稳 0.3 秒（time 0.6，出手在 time × 0.5），锥面收到 10°、射程 14 米、6 米内不减弱，每粒还能再穿 1 个敌人
+    //        B 震膛：照样后退，起跳的地方震出一圈冲击（半径 r、k 份，把贴身的怪推开 kb）；霰弹每粒 ×1.7 / 1.8（和原来的重弹 ×1.7 对 ×1.8 一样）
     recoil: {
       a: {
-        name: '压膛', pack: '不后退；贯穿一条线',
-        desc: '不后退，蓄 0.5 秒后打出一发贯穿弹，打穿一条直线上的所有敌人。', alt: '直线长 16 米、宽 1.4 米，撞墙截断。',
-        set: { mech: 'bore', push: null, time: 1.0, line: { len: 16, width: 1.4 }, heavy: 2.0, useMult: 2.0, tags: ['attack', 'projectile', 'phys'] },
+        name: '压膛', pack: '不后退；收束的霰弹打得远、能穿',
+        desc: '不后退，端稳 0.3 秒，打出一束收紧的霰弹（7 粒），射程 14 米，每粒能多穿 1 个敌人。', alt: '锥面 10°，6 米外越远越弱。冷却 3 秒。',
+        set: { mech: 'choke', push: null, time: 0.6, range: 14, pellet: { cone: 10, coneMax: 40, range: 14, near: 6, far: 0.6, pb: 1.2, pierce: 1 }, tags: ['attack', 'projectile', 'phys'] },
       },
       b: {
         name: '震膛', pack: '退开时把贴身的怪推开',
-        desc: '照样后退 3.5 米，起跳的地方震出一圈冲击（半径 2.5 米），把贴身的怪推开。重弹 ×1.7。', alt: '冲击受到 60% 伤害。遇墙就停，不会推出首领场地。',
-        set: { mech: 'shock', heavy: 1.7, shock: { r: 2.5, k: 0.6, kb: 2.2 }, useMult: 1.7, tags: ['attack', 'projectile', 'area', 'phys', 'movement'] },
+        desc: '照样后退 3.5 米，起跳的地方震出一圈冲击（半径 2.5 米），把贴身的怪推开。霰弹伤害 −6%。', alt: '冲击受到 60% 伤害。遇墙就停，不会推出首领场地。',
+        set: { mech: 'shock', pellet: { k: 0.614 }, shock: { r: 2.5, k: 0.6, kb: 2.2 }, useMult: 4.3, tags: ['attack', 'projectile', 'area', 'phys', 'movement'] },
       },
     },
     // ---------- D2b-2 的刻式（class-d2b2）----------
@@ -2926,9 +2933,10 @@
     },
     soulArea: 1, // 第几片地图（0 起）：每区中间那一片
     // 铁匠（forge-live）：打完吞炉的巨像后第一次见面说的两句（旁白卡，说话的人写「铁匠」）
-    smith: { meet: ['这大家伙吞的，是我师父的炉火。', '火我拿回来了。往后装备拿来，我替你改。'] },
+    // wander：认识以后在路上碰到（异兆 smith），F 说话时说的一句
+    smith: { meet: ['这大家伙吞的，是我师父的炉火。', '火我拿回来了。往后装备拿来，我替你改。'], wander: '又碰上了。这回不收你火星。' },
   };
-  // 看过的条目的键（save.seen 只认这些）：a.<区>.<片> 区域卡、b.<首领> 开场白、tg.<区> / ta.<区> 拾烬客、s.<区> 游魂、m.smith 第一次见铁匠
+  // 看过的条目的键（save.seen 只认这些）：a.<区>.<片> 区域卡、b.<首领> 开场白、tg.<区> / ta.<区> 拾烬客、s.<区> 游魂、m.smith 第一次见铁匠、m.smithw 路上碰到铁匠
   G.STORY_KEYS = (() => {
     const out = [];
     for (const z of G.ZONES) {
@@ -2938,7 +2946,7 @@
     for (const k in G.STORY.boss) out.push('b.' + k);
     for (const z of G.ZONES) out.push('tg.' + z.id, 'ta.' + z.id);
     for (const z of G.ZONES) out.push('s.' + z.id);
-    out.push('m.smith');
+    out.push('m.smith', 'm.smithw'); // m.smithw：路上第一次碰到铁匠说的那句（forge-wander）
     return out;
   })();
 
@@ -3256,6 +3264,12 @@
       rew: { elite: 2, rar: 1.5, spark: 7 },
       desc: '清空房间后触碰中心的烬核：25 秒内打碎四块烬晶。',
     },
+    // 铁匠（forge-wander）：跟他说过话（save.smith）以后才会掷到（之前权重按 0 算，掷异兆的随机数和以前一样，见 game.js G.encW）；余烛殿里没有异兆。
+    // F 说话：打招呼、说一句（G.STORY.smith.wander），然后打开铁匠页，这一次进区免费改 free 次（不存档，换区作废）；刻式照常收火星。放在最后：前 8 种的掷法不变
+    smith: {
+      name: '铁匠', site: 'nook', w: [12, 9], p: { touch: 3.5, free: 1 },
+      desc: '路上碰到铁匠：免费改一次装备。',
+    },
   };
   G.ENC_IDS = Object.keys(G.ENCOUNTERS);
   // 游荡者：本区最结实的那种怪（按 types 的顺序在区域怪物表里找），体型 × size，生命 = 精英 × hp，伤害 × dmg（同精英），架势 = 精英 × poise，
@@ -3391,6 +3405,11 @@
       { id: 'ult', lv: 9, name: '枪械超载', ult: true, line: '', alt: '' },
       { id: 'ult2', lv: 50, name: '超载强化', line: '超载中放出武器技后，热度立刻回到一半', alt: '接着再放的是平常的武器技。' },
     ],
+    // star-ult：引星人「天裂坠星」，数值在 G.ULT.star；句子里的数字由下面 starText 按表填，别手写
+    star: [
+      { id: 'ult', lv: 9, name: '天裂坠星', ult: true, line: '', alt: '' },
+      { id: 'ult2', lv: 50, name: '天裂强化', line: '', alt: '' },
+    ],
     // lamp-ult：掌灯人「万灯归魂」，数值在 G.ULT.lamp；句子里的数字由下面按表填，别手写
     lamp: [
       { id: 'ult', lv: 9, name: '万灯归魂', ult: true, line: '', alt: '' },
@@ -3464,6 +3483,17 @@
         revolver: { more: 3.3, n: 12, gap: 0.025, splash: 0.47 },
       },
     },
+    // 天裂坠星（引星人，star-ult）：在准星处（最远 range 米，撞墙截断）撕开天裂，fall 秒后一颗大星砸下，半径 radius 米内每个敌人都吃满一份；
+    //   伤害 = 普攻秒伤 × sec × wk[武器]（长杖的普攻秒伤只有两把弓的六成，wk 把它拉到和别的职业角色技相当；parts：砸下 hit，之后每 burnT 秒烧一跳 burn × burnN 跳）；砸下时削掉架势上限的 poise，
+    //   并把你加成最高的元素（火 / 冰 / 雷）的异常值直接灌满（火爆燃、冰冻结（首领重度冰缓）、雷感电；首领阈值照常变高，转阶段时灌不进去）。
+    //   lock：放的时候抬手定住几秒（之后照常走动、施法，星照样落）；kb：砸下的击退（轻，砸中的留在落点里吃余烧）；finR：准星 finR 米内有破绽中、看得见的敌人时星落在它身上（终式）。
+    //   small（天裂强化，ult2）：星落下后 dur 秒内，每次施法在目标处（准星 snap 米内最近的敌人，否则准星）再落一颗小星：
+    //     fall 秒后落地，半径 r 米，伤害 = 普攻一下的平均伤害 × mult，元素同大星；两颗之间至少隔 gap 秒
+    star: {
+      id: 'tianlie', name: '天裂坠星', color: '#6fb2ff', star: true, pose: 'ult_pose_star', sec: 22, wk: { staff: 1.8 }, poise: 0.6, refund: 30,
+      range: 14, radius: 5, fall: 0.55, lock: 0.35, kb: 0.6, finR: 6, parts: { hit: 0.8, burn: 0.05 }, burnN: 4, burnT: 1,
+      small: { dur: 8, fall: 0.3, r: 2, mult: 0.35, gap: 0.3, snap: 3, range: 14 },
+    },
   };
   // 万灯归魂（掌灯人，lamp-ult）：在身边半径 r 米点起 lamps 盏灯（低画质画一半），召出 n 位持灯英灵，各从一盏灯下冲向一个目标（charge），
   //   冲过的直线上的敌人都挨一下（mult 倍英灵一击，削掉架势上限的 poise，每个敌人一次），之后照召唤物的规矩作战，dur 秒后消散。
@@ -3494,6 +3524,14 @@
     const U = G.ULT.forge, g = U.gun, r = U.r, p = G.CLASS_PASSIVES.forge[0];
     p.line = G.TF('烬魄满时按 V：热度立刻满，手里的枪强化 {dur} 秒。期间武器技也更强，但一放出去超载就结束，留到最后再放最划算', { dur: U.dur });
     p.alt = G.TF('机炮：射速 +{gr}%，不掉转速，子弹附加 {gl}% 闪电伤害，再跳向附近 {gn} 个敌人；武器技改放一座巨型炮台。喷枪：蓝火，伤害 +{fm}%，喷到 {fr} 米；焚天炎爆更大更痛。左轮：双持，{rc} 发装填一次，发发暴击，伤害 +{rm}%，每发多穿 {rp} 个敌人；乱射一口气打空两把枪。', { gr: Math.round((g.gatling.rate - 1) * 100), gl: g.gatling.light, gn: g.gatling.arc.n, fm: Math.round((g.flamer.more - 1) * 100), fr: g.flamer.range, rc: g.revolver.clip, rm: Math.round((g.revolver.more - 1) * 100), rp: g.revolver.pierce });
+  }
+  // 天裂坠星的说明：数字都从 G.ULT.star 取
+  {
+    const U = G.ULT.star, sm = U.small, L = G.CLASS_PASSIVES.star;
+    L[0].line = G.TF('烬魄满时按 V：天上砸下一颗星，半径 {r} 米，造成约 {sec} 秒普攻的伤害（长杖约 {ss} 秒），落点再烧 {burn} 秒', { r: U.radius, sec: U.sec, ss: Math.round(U.sec * U.wk.staff), burn: U.burnN * U.burnT });
+    L[0].alt = G.TF('星落在准星处。砸中的敌人直接灌满一种元素异常，取你火、冰、雷里加成最高的一种：火立刻爆燃，冰立刻冻结（首领改为重度冰缓），雷立刻感电。削掉架势上限的 {p}%。首领的异常阈值照常变高，转阶段时灌不进去。准星 {fin} 米内有破绽中的敌人时砸向它，变成终式：伤害 ×1.25，砸完直接处决，返还 {ref} 点烬魄。', { p: Math.round(U.poise * 100), fin: U.finR, ref: U.refund });
+    L[1].line = G.TF('大星落下后 {dur} 秒内，每次施法都在目标处再落一颗小星', { dur: sm.dur });
+    L[1].alt = G.TF('小星半径 {r} 米，伤害是普攻一下的 {m}%，元素和大星一样。普攻、射击也算施法；两颗小星至少隔 {gap} 秒。', { r: sm.r, m: Math.round(sm.mult * 100), gap: sm.gap });
   }
   // 一个职业到某个等级为止解锁了哪些被动（lvl 缺省取存档等级）
   G.clsPassives = function (cls, lvl) {

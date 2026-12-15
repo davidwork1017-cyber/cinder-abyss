@@ -274,6 +274,8 @@
     for (const c of keep) c.T = c.T.map((t) => (t >= 0 ? (remap.has(t) ? remap.get(t) : -5) : t <= -5 ? -5 : t));
     return { cells: keep, th };
   }
+  // 帐篷（bugs-1215）：四棱锥底边半宽 1.34、角上 1.9（× 缩放 s）；碰撞圆 r 取 1.55（边上贴得住，角上略穿一点），离营地芯 d 米
+  const TENT = { r: 1.55, d: [4.2, 5.4], try: [0, 0.3, -0.3, 0.6, -0.6, 0.9, -0.9] };
   function openTry(R, def) {
     const rnd = (a, b) => a + R() * (b - a);
     const fail = (why) => ({ ok: false, why });
@@ -1043,6 +1045,32 @@
       chests.push(ch);
       return ch;
     };
+    // 14a. 营地的帐篷（bugs-1215）：原来只是外观（openDress 按外观随机数摆、没有碰撞），能走进去，宝箱有时整个被它盖住（用户 12-12：「土堆没有体积」）。
+    //      改在布局里摆：每座营地 2–3 顶，离营地芯 4.2–5.4 m，避开门、门到营地芯的连线、起点、格子边和已有的障碍；每顶一个圆形碰撞（ROCK，不算 small，小首领的场子不搬它）。
+    //      用自己的随机数（种子由营地芯的位置算），不从布局的 R 里取：后面宝箱 / 怪群照旧按 R 取数，宝箱（离障碍 ≥ 2.2 m）、异兆（≥ 3 m）自然避开帐篷
+    for (const rm of camps) {
+      const c = cells[rm.cell], ds = doorsOf(c.id);
+      const tr = mulberry32((Math.imul(Math.round(rm.core.x * 64), 0x9e3779b1) ^ Math.imul(Math.round(rm.core.z * 64), 0x85ebca77) ^ 0x74656e74) >>> 0), tf = (a, b) => a + (b - a) * tr();
+      const nt = 2 + Math.floor(tr() * 2), a0 = tr() * TAU;
+      const ok = (x, z, tr0) => {
+        if (!inPoly(c.P, x, z) || cutSd(x, z) < tr0 + 1.4) return false;
+        for (let k = 0, j = c.P.length - 1; k < c.P.length; j = k++) if (segDist(x, z, c.P[j], c.P[k]) < tr0 + 1) return false;
+        if (ds.some((q) => Math.hypot(q.x - x, q.z - z) < tr0 + 4 || segDist(x, z, rm.core, q) < tr0 + 1.2)) return false;
+        return Math.hypot(x - start.x, z - start.z) >= 14 + tr0;
+      };
+      for (let i = 0; i < nt; i++) {
+        const a1 = a0 + (i / nt) * TAU + tf(-0.3, 0.3), d1 = tf(TENT.d[0], TENT.d[1]), s = tf(0.9, 1.1), sy = tf(0.9, 1.1), ang = tr() * TAU, tr0 = TENT.r * s;
+        // 首选的方位不行（挡门、挡路、贴着岩块）：往两边每 0.3 弧度、远近两档再找，取数固定，不吃别的随机数
+        let put = false;
+        for (let t = 0; t < TENT.try.length * 2 && !put; t++) {
+          const a = a1 + TENT.try[t >> 1], d = Math.max(TENT.d[0], d1 - (t & 1) * 1.1), x = rm.core.x + Math.sin(a) * d, z = rm.core.z + Math.cos(a) * d;
+          if (!ok(x, z, tr0) || feats.some((f) => f.kind === 'tent' && f.room === rm.id && Math.hypot(f.x - x, f.z - z) < f.r + tr0 + 1.6)) continue;
+          cuts.push({ prim: { t: 'circle', x, z, r: tr0 }, mat: MAT.ROCK, tent: true });
+          feats.push({ kind: 'tent', x, z, r: tr0, ang, s, sy, room: rm.id });
+          put = true;
+        }
+      }
+    }
     for (const rm of camps) {
       chestIn(rm);
       POI.push({ kind: 'camp', x: rm.core.x, z: rm.core.z, room: rm.id });
@@ -1447,15 +1475,12 @@
       }
       else if (f.kind === 'waystone') {
         parts.push([waystoneGeo(), f.x, 0, f.z, 0, r(0, TAU), 0, 1, 1, 1, 1]);
+      } else if (f.kind === 'tent') {
+        // 帐篷：位置、朝向、大小都在布局里定好（有碰撞，见 openTry 的 14a）
+        parts.push([tentGeo(), f.x, 0, f.z, 0, f.ang, 0, f.s, f.sy, f.s, 1]);
       } else if (f.kind === 'camp') {
-        // 营地：火堆 + 2–3 顶帐篷 + 一圈木桩
+        // 营地：火堆 + 一圈木桩（帐篷是单独的 tent 件）
         glow.push([fireGeo(), f.x, 0, f.z, 0, 0, 0, 1, 1, 1, 1]);
-        const nt = 2 + Math.floor(rnd() * 2), a0 = r(0, TAU);
-        for (let i = 0; i < nt; i++) {
-          const a = a0 + (i / nt) * TAU + r(-0.3, 0.3), d = r(4.2, 5.4), x = f.x + Math.sin(a) * d, z = f.z + Math.cos(a) * d;
-          if (W.sdAt(x, z) < 1.6) continue;
-          parts.push([tentGeo(), x, 0, z, 0, r(0, TAU), 0, r(0.9, 1.1), r(0.9, 1.1), r(0.9, 1.1), 1]);
-        }
         for (let i = 0; i < 14; i++) {
           const a = (i / 14) * TAU + r(-0.1, 0.1), d = r(7.5, 8.5), x = f.x + Math.sin(a) * d, z = f.z + Math.cos(a) * d;
           if (W.sdAt(x, z) < 0.6 || rnd() < 0.35) continue;
@@ -1872,10 +1897,10 @@
       let out;
       if (force || !zone || !zone.spec || !zone.spec.open || (G.debug && G.debug.noEnc)) out = rollEnc0.call(this, zone, tier, force);
       else {
-        const wi = (tier | 0) >= 1 ? 1 : 0, pool = G.ENC_IDS.filter((id) => G.ENCOUNTERS[id].w[wi] > 0), list = [];
+        const wi = (tier | 0) >= 1 ? 1 : 0, pool = G.ENC_IDS.filter((id) => G.encW(id, wi) > 0), list = []; // G.encW：没认识铁匠时他的权重按 0 算（game.js）
         const ne = cfgFor(zone.def).enc;
         for (let n = ne ? ne[wi] : wi ? 4 : 3; n > 0 && pool.length; n--) {
-          const id = G.weighted(pool, (k) => G.ENCOUNTERS[k].w[wi]);
+          const id = G.weighted(pool, (k) => G.encW(k, wi));
           pool.splice(pool.indexOf(id), 1);
           list.push(id);
         }

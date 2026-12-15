@@ -750,6 +750,7 @@
       hint: q('#t-hint'),
       intro: document.getElementById('intro'),
       tree: q('[data-tt="tree"]'),
+      skills: q('[data-tt="skills"]'),
       labels: q('[data-tt="labels"]'),
       fOn: null,
     };
@@ -1299,6 +1300,8 @@
     }
     const pp = document.getElementById('pp-remind');
     dom.tree.classList.toggle('dot', !!(pp && pp.classList.contains('on')));
+    const ks = document.getElementById('kh-sk'); // 没花的技能点（skillpt-live，ui.js 的 HUD 点）
+    dom.skills.classList.toggle('dot', !!(ks && ks.classList.contains('on')));
     // 主线追踪条（UI-R B4b）：画面矮（< 360）又用 L 档按钮，或者打起来了，收成一行（只留目标，不压按钮簇）；
     // 点一下展开 3 秒；目标换成新的一步时也先展开 3 秒（打着也一样），再收起。打完停 2 秒才展开回来
     const qe = document.getElementById('quest');

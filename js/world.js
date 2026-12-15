@@ -4441,8 +4441,11 @@
   // 沿 sd = 0 的边按弧长每 spacing 取一个点，往外偏 off：cb(x, z, kind, nx, nz, s)，kind = 外侧材质，s = 沿这条边的弧长；
   // opt.kinds 只取这几种材质的边；opt.jitter（0..0.5）：每条边的起点随机、每个点沿边随机挪 ±jitter·spacing（用 Math.random，
   // 建外观时它是按布局取种子的伪随机，见 withVisualRandom）
+  // 营地帐篷（openmap 的 tent 件）的碰撞圆也是 ROCK 边：这一圈不取点，帐篷脚下不长岩块、碎石带、墙段（bugs-1215）
   W.edgeSamples = function (spacing, off, cb, opt) {
     const kinds = opt && opt.kinds, jit = (opt && opt.jitter) || 0;
+    const tents = ((W.zone && W.zone.feats) || []).filter((f) => f.kind === 'tent');
+    const onTent = (x, z) => tents.some((f) => Math.hypot(f.x - x, f.z - z) < f.r + 0.35);
     for (const L of edgeLines(W.zone.map)) {
       const P = L.pts, n = P.length / 4;
       let acc = jit ? spacing * Math.random() : spacing * 0.5, run = 0;
@@ -4452,7 +4455,7 @@
         while (acc <= sl) {
           const j = jit ? (Math.random() * 2 - 1) * jit * spacing : 0;
           const k = sl > 0 ? Math.min(1, Math.max(0, (acc + j) / sl)) : 0, kind = L.mats[i];
-          if (!kinds || kinds.indexOf(kind) >= 0) {
+          if ((!kinds || kinds.indexOf(kind) >= 0) && !(tents.length && onTent(P[a] + (P[b] - P[a]) * k, P[a + 1] + (P[b + 1] - P[a + 1]) * k))) {
             let nx = P[a + 2] + (P[b + 2] - P[a + 2]) * k, nz = P[a + 3] + (P[b + 3] - P[a + 3]) * k;
             const l = Math.hypot(nx, nz) || 1;
             nx /= l;
@@ -6435,6 +6438,7 @@
       }
       const dim = e.st === 'done' || e.st === 'fail', sfx = dim ? '_dim' : '';
       if (e.kind === 'trader') mmPush('trader', px, pz, 'trader', null);
+      else if (e.kind === 'smith') mmPush(e.free > 0 ? 'smith' : 'smith_dim', px, pz, 'smith', e.free > 0 ? null : MM_DIM); // 路上的铁匠（forge-wander）：免费的用掉了变暗
       else if (e.kind === 'shrine') mmPush(dim ? 'shrine_dim' : 'shrine', px, pz, 'shrine', dim ? MM_DIM : null);
       else {
         const ea = MM_EV[e.kind] || (MM_EV[e.kind] = [{ kind: e.kind, dim: false }, { kind: e.kind, dim: true }]);
@@ -7496,6 +7500,8 @@
         for (let i = 0; i + 1 < q.pts.length; i++) if (segD(x, z, q.pts[i][0], q.pts[i][1], q.pts[i + 1][0], q.pts[i + 1][1]) < q.hw[i] * 1.25 + m * 0.6) return true;
       } else if (q.kind === 'pool') {
         if (Math.hypot(q.x - x, q.z - z) < q.r * 1.2 + m * 0.6) return true;
+      } else if (q.kind === 'tent') {
+        if (Math.hypot(q.x - x, q.z - z) < q.r + 0.5 + m) return true;
       } else if (q.kind === 'trunk' || q.kind === 'tree' || q.kind === 'chimney') {
         if (Math.hypot(q.x - x, q.z - z) < (q.r || 0.9) + m + 0.4) return true;
       }
@@ -13719,6 +13725,7 @@
       fade: spec.fade === undefined ? 0.09 : spec.fade, out: spec.out === undefined ? 0.18 : spec.out,
       base: spec.base || 'loco', air: spec.air || false, ci, cK, cLow, fn: spec.fn || null,
       trail: spec.trail || null,
+      sg: !!spec.sg, // 反冲弹的霰弹枪（sgPost）
       clear: spec.clear
         ? spec.clear.map((c) => {
           if (rig.JI[c[0]] === undefined) throw new Error('rig ' + rig.key + ' / ' + name + ': 未定义的关节 ' + c[0]);
@@ -15372,6 +15379,8 @@
     katana: { hand: [0, 0, -0.04], loot: { s: 0.74, y: -0.25 } },
     revolver: { hand: [0, -0.015, 0.0], loot: { s: 0.8, y: -0.1, gun: true } },
     flamer: { hand: [0, -0.01, 0.035], loot: { s: 0.75, y: -0.1, gun: true }, fore: [0.22, 0.06] },
+    // 反冲弹的霰弹枪（recoil-shotgun）：只有手里（施放时拔出来），左手托在护木 fore = [z, y 偏移]
+    shotgun: { hand: [0, 0, 0], fore: [0.26, 0.07] },
     // 弓：手里按弓梢对到弦的挂点（aiwBowMap），掉落按脚本件的弓（弓梢 ±0.54、弦在 +z）
     huntbow: { bow: true, loot: { s: 0.76, y: 0, gun: true } },
     runebow: { bow: true, loot: { s: 0.76, y: 0, gun: true } },
@@ -15776,6 +15785,45 @@
     };
     revolver('revolver', 'wF', 'wGb', WX);
     revolver('revolverL', 'wBo', 'wBo', -WX);
+    shotgunParts(b, WX, WY, BRASS);
+  }
+  // ----- 反冲弹的霰弹枪（recoil-shotgun）：变体零件 shotgun，挂 wF，只在施放反冲弹时从背后拔出来（见 sgPost），平时不显示、不画 -----
+  // 脚本件（AI 模型到了以后换掉）：双管、黄铜机匣 + 铆钉、暗铁枪管、枪口前一道烧蓝的箍、短木托 + 黄铜托底板、管下木护木（左手托在 SG_GRIP）、
+  // 枪管顶上一道余烬散热槽（稀有度色，和三把枪的发光一样）。握点（右手）在枪托腕部 z≈0.03，枪管轴线比握点高 SG_AX
+  let SG_AX = 0.07, SG_MUZ = 0.67;
+  // 左手托护木的范围（同 GRIP_2H：沿 z 的 [最近, 最远, 和右手的间隔, y 偏移]）
+  const SG_GRIP = [0.24, 0.34, 0.1, 0.03];
+  // AI 模型（kit-aiwpn 包里的 aiwpn_shotgun_lo，只有手里这一档、没有掉落模型）：包到了就用它，枪口挂点按模型算；没到就用下面的脚本件
+  function shotgunParts(b, WX, WY, BRASS) {
+    const key = 'ca/aiwpn_shotgun_lo';
+    if (!window.__sgScripted && aiwOn() && G.assets.geo(key)) {
+      aiwRig(b.variant('shotgun').at('wF'), key, 'shotgun');
+      const m = aiwMuzzle('shotgun', key), F = AIW_FIT.shotgun.fore;
+      SG_AX = m[1] - WY;
+      SG_MUZ = m[2];
+      SG_GRIP[0] = SG_GRIP[1] = F[0];
+      SG_GRIP[3] = F[1];
+      return;
+    }
+    const AY = WY + SG_AX, IRON = 0x2a2c32, IRON2 = 0x44464e, BLUE = 0x34466a, BLUE2 = 0x4e6694, WOOD = 0x5a3a24, WOOD2 = 0x7c5536, WRAP = 0x2a1e18;
+    b.variant('shotgun').at('wF').surf(SURF.leather);
+    // 枪托：腕部（右手握着，缠皮）往后一截木托、略往下沉，末端黄铜托底板
+    b.p(gRBox(0.046, 0.075, 0.12, 0.014), WRAP, WX, WY + 0.02, 0.0, -0.12);
+    b.p(gRBox(0.056, 0.105, 0.24, 0.02), [WOOD, WOOD2], WX, WY - 0.0, -0.17, -0.16);
+    b.surf(SURF.gold).p(gBox(0.06, 0.115, 0.018), BRASS, WX, WY - 0.02, -0.29, -0.16);
+    // 机匣：方正的黄铜块，两侧各两颗大铆钉；下面扳机护圈
+    b.p(gRBox(0.078, 0.082, 0.14, 0.016), [0x9a6c2a, BRASS], WX, AY - 0.005, 0.1);
+    for (const sx of [-1, 1]) for (const zz of [0.06, 0.14]) b.p(gOct(0.012), 0xe0b860, WX + sx * 0.041, AY + 0.012, zz);
+    b.surf(SURF.metal).p(gTorus(0.026, 0.006, 4, 8), IRON, WX, WY + 0.03, 0.06, 0, HALF_PI, 0);
+    // 两根暗铁枪管（并排）+ 枪口前一道烧蓝的箍 + 枪口端面
+    for (const sx of [-1, 1]) b.p(gCyl(0.024, 0.024, 0.5, 8), [IRON, IRON2], WX + sx * 0.026, AY + 0.006, 0.42, HALF_PI);
+    b.p(gRBox(0.108, 0.056, 0.05, 0.012), [BLUE, BLUE2], WX, AY + 0.006, SG_MUZ - 0.06);
+    b.p(gRBox(0.11, 0.058, 0.014, 0.006), IRON, WX, AY + 0.006, SG_MUZ - 0.004);
+    // 管下的木护木（左手托这里）
+    b.surf(SURF.leather).p(gRBox(0.07, 0.046, 0.17, 0.016), [WOOD, WOOD2], WX, AY - 0.04, 0.3);
+    // 稀有度光：枪管顶上一道散热槽 + 机匣上一点
+    b.x(gBox(0.012, 0.01, 0.3), 1, WX, AY + 0.033, 0.4);
+    b.x(gBox(0.03, 0.01, 0.03), 1, WX, AY + 0.038, 0.1);
   }
   // 四种弓：弓臂从握把（LX, WY, GZ）弯到弓梢（相对握把 tx, ty, ±tz），弓梢位置一样（弓弦挂在本体的 bsU / bsL 上）
   function rangedBows(b, LX, WY, GZ, tx, ty, tz, GOLD) {
@@ -16031,6 +16079,25 @@
       b.g(gCyl(V.r + 0.002, V.r + 0.002, 0.012, N), 0.62, tx, ty + 0.009, tz, -V.tilt, 0, q[3]);
     }
   }
+  // star-hero：引星人（设计稿 A.2）。不要围巾尾巴、护肩、掌心余烬（两张弓都是左手握）；模型的外套到胯为止，腰下四片浅灰蓝长摆由游戏加
+  // （panels：左前、右前、左后、右后，各两节，左边两片只让左腿推、右边两片只让右腿推，前后中线和两侧都开衩，长到小腿中间）；
+  // 招牌 = 左肩上方约 0.25 米一颗慢慢自转、上下浮动的小星晶（职业蓝，挂在剩下的一个布片关节 sfR3 上，改挂到 chest，跟着上身走；
+  // 转和浮按动作时钟走，不取随机数；亮度见 starGlowK）。
+  // 位置按模型的骨骼枢轴量过：外套下沿在 y ≈ 0.92（胯枢轴下 0.025），下沿外扩到 x ±0.168、z 0.128 / −0.148；下沿以下只有腿（x ±0.15、z −0.10..0.07）
+  const STAR_PANELS = [];
+  for (const [x, z, legs] of [[0.074, 0.112, 'L'], [-0.074, 0.112, 'R'], [0.074, -0.122, 'L'], [-0.074, -0.122, 'R']])
+    STAR_PANELS.push({ x, z, w: [0.066, 0.084], top: 0.005, bot: 0.24, segs: [0.5, 0.5], legs, k: [75, 55], c: [0x4e6488, 0x5a7094], ci: 0x34405a, hem: 0xb4bcc6, hemH: 0.03, tip: 0.018, folds: 3, dep: 0.02 });
+  const STAR_J = 'sfR3'; // 星晶的关节（四片长摆用掉布片池的前 8 个，剩 sfR2 / sfR3）
+  const STAR_AT = [-0.03, 0.25, -0.035]; // 星晶相对 upperarm_l 的枢轴（往里、往后一点：不挡脸，拉弓时也不碰弓梢）
+  const starAt = (pos) => {
+    const u = pos('upperarm_l');
+    return [u[0] + STAR_AT[0], u[1] + STAR_AT[1], u[2] + STAR_AT[2]];
+  };
+  function starExtra(b, pos) {
+    const c = starAt(pos);
+    // 星晶：一颗拉长的小八面体（亮芯）+ 外面一层淡的（不画光环、不铺面：游戏镜头下只有几个像素，不能像掉落物或特效）
+    b.at(STAR_J).g(gOct(0.02), 1.25, c[0], c[1], c[2], 0, 0, 0, 1, 1.7, 1).g(gOct(0.032), 0.38, c[0], c[1], c[2], 0, 0.4, 0, 1, 1.55, 1);
+  }
   // 布片（HERO_KIT 的 panels，通用：掌灯人的两片坎肩，以后引星人的四片长摆）：每片按 panelLay 分节，各节挂在 panelPool 里依次分到的关节上
   // （AI 主角身上没有零件的程序化关节：前襟 tab、马尾 hp1..3，再加挂件链 hang 没用上的围巾尾巴节），第一节挂在 root 上，后一节挂在前一节上。
   // 运行时 kitSprings 按摆锤算，再按腿的位置夹住（前片不进腿的后面、后片不进腿的前面）
@@ -16156,6 +16223,17 @@
         keep: (j) => !PL_BODY[j] && !SF_J[j],
         extra: forgeExtra,
         sock: { head: ['head', 0, 0.2, 0.02], chest: ['chest', 0, 0.06, 0.12], handL: ['hL', 0, -0.06, 0.03], vent0: ['chest', ...ventTip(VENT.pipes[0])], vent1: ['chest', ...ventTip(VENT.pipes[1])] },
+      },
+    },
+    star: {
+      model: 'aihero_star', pack: 'hero-star', elem: 0x6fb2ff,
+      spec: {
+        keep: (j) => !PL_BODY[j] && !SF_J[j],
+        pivot: { [STAR_J]: starAt },
+        jpar: { [STAR_J]: 'chest' },
+        panels: STAR_PANELS,
+        extra: starExtra,
+        sock: { head: ['head', 0, 0.2, 0.02], chest: ['chest', 0, 0.06, 0.12], handL: ['hL', 0, -0.06, 0.03], star: [STAR_J, 0, 0, 0] },
       },
     },
   };
@@ -17267,7 +17345,7 @@
       if (pnl) {
         let k = 0;
         for (const p of pnl) p.segs.forEach((_, i) => { b.j(pool[k], i ? pool[k - 1] : 'root', 0, 1.0 - 0.3 * i, p.z > 0 ? 0.19 : -0.19); k++; });
-        for (; k < pool.length; k++) b.j(pool[k], 'root', 0, 1.0, 0);
+        for (; k < pool.length; k++) b.j(pool[k], (cs.jpar && cs.jpar[pool[k]]) || 'root', 0, 1.0, 0); // jpar：剩下的关节挂到别处（引星人的星晶挂 chest）
       } else b.j('tab', 'root', 0, 1.0, 0.19);
       const sfPar = (side) => (cs && cs.hang && cs.hang.some((h) => h.j[0] === 'sf' + side + '1') ? 'root' : 'chest');
       // 围巾两条尾巴（各三节，挂在胸口）+ 马尾（三节，挂在头上）
@@ -17693,6 +17771,7 @@
     gunSpinPost(ent, o, sdt || 0);
     o[J.wDL + 6] = o[J.wDL + 7] = o[J.wDL + 8] = g === G_DAG ? GEAR_K : 0;
     dualPost(ent, o, J);
+    sgPost(ent, o, J, gw);
     const c = ent.clip;
     let a = g === G_BOW && c && c.arrow ? o[J.wA + 6] : 0;
     // 普攻拉弓（fire_<弓>）：弦上的箭跟着真正出手的那一箭走——这一箭出去了就不在弦上；拉满之后还没出手就一直搭着；
@@ -17702,7 +17781,8 @@
     else if (nk === 1) a = 1;
     o[J.wA + 6] = o[J.wA + 7] = o[J.wA + 8] = a;
     const hc = ent.rig.heroCls;
-    setGlow(ent, hc === 'hunt' ? huntDotK() : hc === 'lamp' ? lampWickK(t) : hc === 'forge' ? forgeVentK(ent, sdt || 0) : 1 + Math.sin(t * 5) * 0.12);
+    if (hc === 'star') starPost(ent, o, t);
+    setGlow(ent, hc === 'hunt' ? huntDotK() : hc === 'lamp' ? lampWickK(t) : hc === 'forge' ? forgeVentK(ent, sdt || 0) : hc === 'star' ? starGlowK(t) : 1 + Math.sin(t * 5) * 0.12);
   }
   // 枪械超载的双持左轮：超载期间、以及超载里放出的双枪齐射打完之前，左手多一把左轮
   function dualOn(ent) {
@@ -17722,6 +17802,30 @@
       m.castShadow = qualId !== 'low'; // 低画质：左手这把不投影（省一次 draw，影子和右手那把几乎叠在一起）
     }
   }
+  // 反冲弹的霰弹枪（recoil-shotgun）：只跟着动作 shotgun 走（ent.cK，纯外观，不读模拟）。
+  //   k 0.06–0.12 手里的武器缩没（手往肩后伸）→ 0.13–0.19 霰弹枪在肩后长出来 → 端枪、开火（k0）、后坐 → 0.84–0.9 收到肩后缩没 → 0.9–0.96 手里的武器回来。
+  //   两样挂在同一个 wF 上时（拿着枪）共用这个关节的缩放：两段不重叠，哪一段在显示就按哪一段缩
+  const SG_SHOW = [0.13, 0.19, 0.84, 0.9], SG_HIDE = [0.06, 0.12, 0.9, 0.96];
+  const sgRamp = (k, a, b, c, d) => (k <= a || k >= d ? 0 : k < b ? (k - a) / (b - a) : k <= c ? 1 : (d - k) / (d - c));
+  function sgPost(ent, o, J, gw) {
+    const c = ent.clip, on = !!(c && c.sg && ent.vMesh && ent.vMesh.shotgun);
+    const k = on ? ent.cK : 0;
+    const sk = on ? sgRamp(k, ...SG_SHOW) : 0, hk = on ? 1 - sgRamp(k, ...SG_HIDE) : 1;
+    const show = sk > 0;
+    if (on) {
+      const wf = J.wF;
+      if (gw >= 0 && gw !== wf) o[gw + 6] = o[gw + 7] = o[gw + 8] = GEAR_K * hk; // 手里不是枪（只有没有职业的存档）：那把武器照样缩没
+      const s = show ? sk : gw === wf ? hk : 0;
+      o[wf + 6] = o[wf + 7] = o[wf + 8] = GEAR_K * s;
+      if (ent.dual) o[J.wBo + 6] = o[J.wBo + 7] = o[J.wBo + 8] = GEAR_K * hk; // 双持左轮：左手那把也收起来
+    }
+    if (!!ent.sgShow === show) return;
+    ent.sgShow = show;
+    for (const m of ent.vMesh.shotgun) m.visible = show;
+    const held = ent.gearVar && ent.vMesh[ent.gearVar];
+    if (held) for (const m of held) m.visible = !show;
+  }
+  W.sgState = (ent) => ({ show: !!(ent && ent.sgShow), k: ent && ent.clip && ent.clip.sg ? ent.cK : -1 });
   // 夜猎的猎印光点（hunter-model）：平时淡淡亮着；猎印被动生效（场上有带印的敌人）时亮一点，跳印时闪一下。
   // 只读状态 G.state.huntMark = { n: 带印的敌人数, t: 上一次跳印的模拟时间 }（职业被动那一批写它；没有就是平时的亮度），不取随机数
   function huntDotK() {
@@ -18033,11 +18137,13 @@
       re = true;
     } else {
       // ikL：动作里左手握柄的权重，数字或关键帧（skill-5a：施法 / 投掷时左手先松开柄去出手，收招再握回去）
-      const tw = TWO_HAND[g] ? (c ? (c.hand ? (c.ikL === undefined ? 1 : typeof c.ikL === 'number' ? c.ikL : kf(c.ikL, ent.cK)) : 0) : g === G_GAT || g === G_FLM ? 1 : 1 - ent.mv) : 0;
-      ik.lw += (tw - ik.lw) * Math.min(1, sdt * 14);
-      if (ik.lw > 0.002 && TWO_HAND[g]) {
+      // 反冲弹的霰弹枪（sgPost）：拿什么武器都按双手握，左手托护木（SG_GRIP），权重跟着动作的 ikL
+      const sg = !!(c && c.sg && ent.sgShow), two = TWO_HAND[g] || sg;
+      const tw = two ? (c ? (c.hand ? (c.ikL === undefined ? 1 : typeof c.ikL === 'number' ? c.ikL : kf(c.ikL, ent.cK)) : 0) : g === G_GAT || g === G_FLM ? 1 : 1 - ent.mv) : 0;
+      ik.lw += (tw - ik.lw) * Math.min(1, sdt * (sg ? 26 : 14)); // 霰弹枪整段动作只有半秒多：左手跟得快一点，开火时已经托住护木
+      if (ik.lw > 0.002 && two) {
         // 柄上离左肩最近、又不和右手挤在一起的那一点
-        const wj = rig.gearJ[g] / CH, m = wj * 12, gr = GRIP_2H[g];
+        const wj = rig.gearJ[sg ? G_GAT : g] / CH, m = wj * 12, gr = sg ? SG_GRIP : GRIP_2H[g];
         rotOf(M, wj, _Rh);
         const pj = rig.joints[wj];
         const ox = -0.39 - pj.px0, oy = 0.84 + (gr[3] || 0) - pj.py0, oz = -pj.pz0;
@@ -18593,6 +18699,19 @@
     return (0.95 + 0.45 * k) * (1 + Math.sin(t * 3.1) * 0.05 + Math.sin(t * 7.7) * 0.025);
   }
 
+  // 引星人的星晶（star-hero）：绕自己的竖轴慢慢转（约 7 秒一圈），上下浮 ±1.8 厘米，都按动作时钟走（不取随机数）
+  function starPost(ent, o, t) {
+    const i = ent.rig.J[STAR_J];
+    if (i === undefined) return;
+    o[i + 1] = (t * 0.9) % (Math.PI * 2);
+    o[i + 4] = Math.sin(t * 1.7) * 0.018;
+  }
+  // 亮度：只读状态 G.state.starFire = { k: 0–1 }（被动「星火」攒的进度，职业被动那一批写它；1 = 攒满，下一次施法落小坠星，星晶最亮）。
+  // 没有就是平时的亮度；轻轻呼吸一下
+  function starGlowK(t) {
+    const S = G.state, sf = S && S.starFire, k = sf ? G.clamp(+sf.k || 0, 0, 1) : 0;
+    return (0.75 + 0.85 * k * k) * (1 + Math.sin(t * 2.2) * 0.06);
+  }
   // 炉匠的散热口（gunner-hero）：亮度跟着热度（0–100）走，热度跳变时约 0.15 秒跟上；
   // 只读状态 G.state.heatVent = { k: 0–1 }（炉匠角色技的过载写它：有就用它代替热度，用完删掉 / 置空）。不取随机数
   function heatVentK() {
@@ -19072,6 +19191,49 @@
         'thR.rx': [0, 0, 0.3, 0.2, 1, 0.22], 'shR.rx': [0, 0, 0.3, 0.5, 1, 0.52], 'ftR.rx': [0, 0, 0.3, -0.3, 1, -0.3], 'thR.rz': [0, 0, 0.3, -0.26, 1, -0.26],
       },
       fn(ent, p, k, t) { if (k > 0.25) p[ent.rig.J.chest] += Math.sin(t * 71) * 0.012; }, // 枪身发抖
+    });
+    // ---- 天裂坠星（star-ult）----
+    // 起手姿势：左手高高举向天（指尖朝那道天裂），右手的长杖斜在身侧，上身微微后仰、抬头望天，左脚在前站稳
+    defClip(rig, 'ult_pose_star', {
+      dur: 1.3, k0: 0.3, hold: true, fade: 0.12, out: 0.2,
+      keys: {
+        'root.oy': [0, -0.03, 0.3, -0.08, 1, -0.09],
+        'root.ry': [0, 0, 0.3, 0.22, 1, 0.25],
+        'spine.rx': [0, 0, 0.3, -0.08, 1, -0.1],
+        'chest.rx': [0, 0, 0.3, -0.16, 1, -0.19],
+        'chest.ry': [0, 0, 0.3, 0.12, 1, 0.14],
+        'head.rx': [0, 0, 0.3, -0.42, 1, -0.48],
+        'head.ry': [0, 0, 0.3, 0.12, 1, 0.14],
+        'uaL.rx': [0, 0, 0.3, -2.6, 1, -2.72],
+        'uaL.rz': [0, 0.1, 0.3, 0.32, 1, 0.36],
+        'faL.rx': [0, -0.2, 0.3, -0.18, 1, -0.12],
+        'uaR.rx': [0, 0, 0.3, 0.12, 1, 0.14],
+        'uaR.rz': [0, -0.1, 0.3, -0.38, 1, -0.42],
+        'faR.rx': [0, -0.2, 0.3, -0.4, 1, -0.42],
+        'hR.rz': [0, 0, 0.3, -0.35, 1, -0.38],
+        'thL.rx': [0, 0, 0.3, -0.32, 1, -0.34], 'shL.rx': [0, 0, 0.3, 0.32, 1, 0.34], 'thL.rz': [0, 0, 0.3, 0.1, 1, 0.1],
+        'thR.rx': [0, 0, 0.3, 0.22, 1, 0.24], 'shR.rx': [0, 0, 0.3, 0.2, 1, 0.22], 'ftR.rx': [0, 0, 0.3, -0.12, 1, -0.12], 'thR.rz': [0, 0, 0.3, -0.12, 1, -0.12],
+        'cape1.rx': [0, 0.1, 0.3, 0.32, 0.7, 0.26, 1, 0.34],
+        'cape2.rx': [0, 0.1, 0.3, 0.28, 0.75, 0.22, 1, 0.3],
+        'cape3.rx': [0, 0.1, 0.3, 0.24, 0.8, 0.2, 1, 0.26],
+      },
+      fn(ent, p, k, t) { if (k > 0.3) p[ent.rig.J.uaL] += Math.sin(t * 9) * 0.015; }, // 举着的手微微发颤（在引那颗星）
+    });
+    // 放出：举起的左手往准星方向一挥（命中帧 k0 = 星从天裂里出来的那一刻），长杖跟着往前一点
+    defClip(rig, 'ult_star_cast', {
+      dur: 0.45, k0: 0.45, fade: 0.06, out: 0.15,
+      keys: {
+        'root.oy': [0, -0.05, 0.45, -0.1, 1, -0.04],
+        'chest.rx': [0, -0.15, 0.45, 0.08, 1, 0.02],
+        'head.rx': [0, -0.35, 0.45, 0.05, 1, 0],
+        'uaL.rx': [0, -2.6, 0.45, -1.35, 1, -0.6],
+        'uaL.rz': [0, 0.35, 0.45, 0.22, 1, 0.15],
+        'faL.rx': [0, -0.15, 0.45, -0.25, 1, -0.3],
+        'uaR.rx': [0, 0.14, 0.45, -0.25, 1, -0.1],
+        'uaR.rz': [0, -0.4, 0.45, -0.25, 1, -0.15],
+        'thL.rx': [0, -0.3, 0.45, -0.45, 1, -0.2], 'shL.rx': [0, 0.3, 0.45, 0.5, 1, 0.2],
+        'thR.rx': [0, 0.2, 0.45, 0.3, 1, 0.1], 'shR.rx': [0, 0.2, 0.45, 0.35, 1, 0.1],
+      },
     });
     // ---- 万灯归魂（lamp-ult）----
     // 起手姿势：站稳、身子微微后仰，左手高高举过头顶、掌心朝上托着一团灯火，右手往身侧低低地张开，抬头看着举起的手
@@ -20082,6 +20244,30 @@
         },
       });
     }
+    // 反冲弹（recoil-shotgun）：右手伸到右肩后拔出霰弹枪（sgPost：手里的武器缩没、霰弹枪在肩后长出来）→ 越过肩头甩到腰前、左手托住护木 →
+    // 开火（k0）枪口上跳、上身一顶 → 端住 → 收回肩后（霰弹枪缩没、手里的武器回来）。胸口坐标；腿交给步态（后坐力往后推时照常滑步）
+    {
+      const back = [-0.2, 0.3, -0.14], backD = [0.52, -0.62, -0.58], backE = [0.4, -0.42, 0.81];
+      const over = [-0.22, 0.12, 0.22], overD = [0.38, 0.32, 0.87], overE = [0.06, -0.95, 0.31];
+      const kp = kick(hp, 0.07, 0.05), kd = [hd[0], hd[1] + 0.3, hd[2]];
+      defClip(rig, 'shotgun', {
+        dur: 0.65, k0: 0.5, lower: LEGS, fade: 0.06, out: 0.22, sg: true,
+        hand: {
+          k: [0, 0.16, 0.3, 0.44, 0.5, -0.56, 0.7, 0.86, 1],
+          p: [hp, back, over, hp, hp, kp, hp, back, hp],
+          d: [hd, backD, overD, hd, hd, kd, hd, backD, hd],
+          e: [he, backE, overE, he, he, he, he, backE, he],
+        },
+        ikL: [0, 0, 0.26, 0, 0.38, 1, 0.74, 1, 0.8, 0, 1, 0], // 左手在枪甩到腰前的路上就去托护木，开火（k0）时已经托住
+        keys: {
+          'spine.ry': [0, 0, 0.16, -0.2, 0.44, GUN_TWIST * 0.55, 0.78, GUN_TWIST * 0.55, 0.86, -0.2, 1, GUN_TWIST * 0.3],
+          'chest.ry': [0, 0, 0.16, -0.25, 0.44, GUN_TWIST * 0.55, 0.78, GUN_TWIST * 0.55, 0.86, -0.25, 1, GUN_TWIST * 0.3],
+          'head.ry': [0, 0, 0.16, 0.3, 0.44, -GUN_TWIST * 0.9, 0.78, -GUN_TWIST * 0.9, 0.86, 0.3, 1, -GUN_TWIST * 0.4],
+          'chest.rx': [0, 0, 0.16, 0.06, 0.44, -0.04, 0.5, -0.04, 0.56, -0.16, 0.7, -0.06, 1, 0],
+          'root.rx': [0, 0, 0.44, -0.04, 0.56, -0.1, 0.7, -0.04, 1, 0],
+        },
+      });
+    }
     // 弓：侧身举弓平射——左手把弓推到肩前，右手从弦上拉到下巴边（k = 0.15→0.42 拉满）→ 撒放（k0）→ 回身
     // 侧身（root + chest 共转约 −1.2）之后胸口朝角色的右前方（−x），箭线要落在两肩连线的胸口一侧、贴着右下颌：
     // 握把在 x = −0.11（原来 +0.08 在肩线背后，右手是往后背拉的），拉距 0.71（C 模型里约 0.5，左臂差不多伸直）
@@ -20366,6 +20552,8 @@
     ent.gearRar = rar;
     ent.gearVar = vn || (type === G_BOW ? 'eagle' : type >= G_GAT ? GEAR_KEYS[type] : null);
     if (ent.vMesh) for (const k in ent.vMesh) for (const m of ent.vMesh[k]) m.visible = k === ent.gearVar;
+    ent.sgShow = false; // 霰弹枪（sgPost）下一帧按动作重新判断
+    if (ent.rig.JI.wF !== undefined) ent.sock.shotgun = { j: ent.rig.JI.wF, x: 0, y: SG_AX, z: SG_MUZ - 0.05 };
     const sw = ent.sock.weapon, tip = type < 0 ? null : GEAR_TIP[type];
     sw.j = ent.rig.JI[type < 0 ? 'hR' : GEAR_JOINT[type]];
     sw.x = tip ? tip[0] : 0;
@@ -27523,7 +27711,8 @@
   }
   const meteors = [];
   // hostile（可选）：首领召来的落石
-  W.meteorFall = function (x, z, delay, hex, hostile, quiet) { // quiet：落地不放大火团 / 闪光 / 焦痕（渊式「星雨」的落点特效自己画）
+  // o（可选，star-ult）：{ sx, sy, sz 从哪里落下（天裂），sc 石头大小，glow 光晕大小 }：从这一点直线落向落点，越落越快
+  W.meteorFall = function (x, z, delay, hex, hostile, quiet, o) { // quiet：落地不放大火团 / 闪光 / 焦痕（渊式「星雨」的落点特效自己画）
     let m = null;
     for (let i = 0; i < meteors.length; i++) if (!meteors[i].on) { m = meteors[i]; break; }
     if (!m && meteors.length >= 12) {
@@ -27537,7 +27726,7 @@
       mesh.add(glow);
       mesh.scale.setScalar(0.78);
       scene.add(mesh);
-      m = { mesh, glow, on: false, t: 0, dur: 1, x: 0, z: 0, r: 1, g: 1, b: 1, lr: 1, lg: 1, lb: 1, hex: 0, gen: 0, rib: -1, sm: 0, hostile: false };
+      m = { mesh, glow, on: false, t: 0, dur: 1, x: 0, z: 0, r: 1, g: 1, b: 1, lr: 1, lg: 1, lb: 1, hex: 0, gen: 0, rib: -1, sm: 0, hostile: false, from: false, sx: 0, sy: 0, sz: 0, sc: 0 };
       meteors.push(m);
     }
     m.gen++;
@@ -27556,13 +27745,19 @@
     m.hostile = !!hostile;
     m.quiet = !!quiet;
     m.oldRng = 0;
-    m.glow.scale.setScalar(m.hostile ? 2 : 5); // vf-vfx3：敌方落石的光晕小一圈（加色的 5 米光晕在落点上空是一团白）
+    m.glow.scale.setScalar(m.hostile ? 2 : o && o.glow ? o.glow : 5); // vf-vfx3：敌方落石的光晕小一圈（加色的 5 米光晕在落点上空是一团白）
+    m.from = !!o;
+    if (o) {
+      m.sx = o.sx; m.sy = o.sy; m.sz = o.sz; m.sc = o.sc || 0.78;
+      m.mesh.scale.setScalar(m.sc * 0.3);
+    }
     m.sm = 0;
     ribRelease(m.rib);
     const rw = m.hostile ? 0 : 0.55; // vf-vfx3：敌方落石的拖尾不往白混（一道道浅色的竖线）
     m.rib = ribGet(0.6, m.hostile ? 0.1 : 0.14, m.r * (1 - rw) + rw, m.g * (1 - rw) + rw, m.b * (1 - rw) + rw, m.r * 0.55, m.g * 0.4, m.b * 0.35);
     m.mesh.visible = true;
-    m.mesh.position.set(x - 6, 26, z - 9);
+    if (m.from) m.mesh.position.set(m.sx, m.sy, m.sz); // 天裂坠星：拖尾从天裂起，不从默认的高处拉过来
+    else m.mesh.position.set(x - 6, 26, z - 9);
     m.mesh.rotation.set(rand(0, TAU), rand(0, TAU), 0);
     return { m, gen: m.gen };
   };
@@ -27594,9 +27789,16 @@
       const k = Math.min(1, m.t / m.dur);
       // vfx4（高画质，玩家的陨火）：从三分之一的高度落下来（同一个方向、同样的落地时刻），越落越快的曲线放缓一点，整段下落都在画面里；石头大一圈
       const v4m = m.fxR > 0 && !m.hostile && qualId === 'high', e = v4m ? Math.pow(k, 1.25) : k * k, ks = v4m ? 0.32 : 1; // 越落越快
-      const px = m.x - 6 * ks * (1 - e), py = 0.5 + 25.5 * ks * (1 - e), pz = m.z - 9 * ks * (1 - e);
+      let px = m.x - 6 * ks * (1 - e), py = 0.5 + 25.5 * ks * (1 - e), pz = m.z - 9 * ks * (1 - e);
+      if (m.from) {
+        // 天裂坠星：从天裂直线落向落点（越落越快）
+        const q = k * k;
+        px = m.sx + (m.x - m.sx) * q;
+        py = m.sy + (0.5 - m.sy) * q;
+        pz = m.sz + (m.z - m.sz) * q;
+      }
       m.mesh.position.set(px, py, pz);
-      m.mesh.scale.setScalar(v4m ? 1.05 : 0.78);
+      m.mesh.scale.setScalar(m.from ? m.sc * (0.3 + 0.7 * k) : v4m ? 1.05 : 0.78); // 天裂坠星：刚从天裂里出来时小（离镜头近），越落越大
       m.mesh.rotation.x += dt * 5;
       m.mesh.rotation.z += dt * 3;
       // vf-vfx3：敌方的落石（首领的落点轰炸、烛泪、坠冕）尾迹压暗、变小、两粒（原来每帧 3 粒、最多混四成白的大光点，七颗一起落就是一列列白球）
@@ -38108,6 +38310,7 @@
       g.fillStyle = col;
       g.fillText(nm, tx, ty);
       H.tagAt = [Math.round(tx), Math.round(ty)];
+      if (H.tagNm !== nm) (H.tagNm = nm), (H.tagHalf = Math.ceil(g.measureText(nm).width / 2)); // 名牌半宽（互动小签并排时让开它；英文名比中文宽）
     };
     for (const H of encProps) if (H.npc) npcTag(H, H.npc, G.ENCOUNTERS.trader.name, '#a8ecb6');
     for (const H of smiths) npcTag(H, H.ent, H.name, '#f2c48a'); // 铁匠（smith-model）：炭火的暖色
@@ -39051,10 +39254,58 @@
     const bx = -Math.sin(aim) * 3.4, bz = -Math.cos(aim) * 3.4, sx = Math.cos(aim) * 0.16, sz = -Math.sin(aim) * 0.16;
     vsBrush(VSH.bar, 5, 3, 0x2a241e, 0x1a1612, 0, 0.3, 1);
     for (const s of [-1, 1]) vsEmit(x + sx * s, 0.05, z + sz * s, bx, 0, bz, 1.4, 0.07);
-    const ent = G.player && G.player.ent, mz = ent ? W.muzzleWorld(ent, _rs) : { x: x + Math.sin(aim) * 0.9, y: 1.1, z: z + Math.cos(aim) * 0.9 };
-    vsBrush(VSH.ring, 0, 0, 0xfff2d0, 0xffb060, 1, 0, 0.3);
-    vsEmit(mz.x, mz.y, mz.z, 0, 0, 0, 0.06, 0.35); // 枪口一下亮芯（出手点）
     b1Chips(x, 0.1, z, qualId === 'low' ? 2 : 4, 0.2, 1, 2.2, 0x6a5a48, 0x2a241e, 0.05, 0.09);
+  };
+  // 反冲弹的霰弹（recoil-shotgun）：枪口一团暖色枪口焰 + 一缕灰烟；每粒一道细细的曳光线（暖橙的边，亮芯压低），贴脸的那几粒在半路拐向目标；
+  // 打中的敌人身上冒几颗火星（按中了几粒，封顶 4）、胸口一点很小的亮芯。低画质曳光、火星、烟都减半。只取视觉随机数（vr）
+  // tr：[角度, 长度, 打中的第一个敌人或 null, 拐没拐]×n（从你脚下量）；tg：[敌人, 中了几粒]×m
+  const _sg = { x: 0, y: 0, z: 0 };
+  W.shotgunBlast = function (x0, z0, aim, tr, tg, cone) {
+    if (!PF.vShape) return;
+    const lo = qualId === 'low', ent = G.player && G.player.ent;
+    const sn = Math.sin(aim), cs = Math.cos(aim);
+    let mx = x0 + sn * 0.9, my = 1.1, mzz = z0 + cs * 0.9;
+    if (ent && ent.sock && ent.sock.shotgun) {
+      W.entSocket(ent, 'shotgun', _sg);
+      mx = _sg.x; my = _sg.y; mzz = _sg.z;
+    }
+    muzzleAdd(mx, my, mzz, sn, cs, 1.5, 0xffb050);
+    // 曳光：细线段（固定线段，收窄后渐隐）。低画质隔一粒画一粒
+    vsBrush(VSH.bar, 4, 3, 0xffd498, 0xc0682a, 0.22, 0.35, 0.35);
+    const nT = tr.length / 4;
+    for (let i = 0; i < nT; i++) {
+      if (lo && i % 2) continue;
+      const a = tr[i * 4], L = tr[i * 4 + 1], e = tr[i * 4 + 2], bend = tr[i * 4 + 3];
+      const life = vr(0.07, 0.1), y1 = e ? Math.min(1.4, (e.height || 2) * 0.5) : 1.0;
+      if (bend && e) {
+        // 拐向贴脸的目标：先顺着这粒的方向出去一小段，再折到它身上
+        const d0 = Math.max(0.25, Math.min(0.6, L * 0.4)), bx = mx + Math.sin(a) * d0, bz = mzz + Math.cos(a) * d0, by = my + (y1 - my) * 0.3;
+        vsEmit(mx, my, mzz, bx - mx, by - my, bz - mzz, life, 0.032);
+        vsEmit(bx, by, bz, e.x - bx, y1 - by, e.z - bz, life, 0.032);
+      } else {
+        const ex = x0 + Math.sin(a) * L, ez = z0 + Math.cos(a) * L;
+        vsEmit(mx, my, mzz, ex - mx, y1 - my, ez - mzz, life, 0.03);
+      }
+    }
+    // 打中的：几颗火星 + 一点小亮芯
+    for (let j = 0; j < tg.length; j += 2) {
+      const e = tg[j], c = tg[j + 1], y = Math.min(1.4, (e.height || 2) * 0.5), a = Math.atan2(e.x - x0, e.z - z0);
+      const hx = e.x - Math.sin(a) * (e.r || 0.5) * 0.7, hz = e.z - Math.cos(a) * (e.r || 0.5) * 0.7;
+      vsBrush(VSH.chip, 0, 0, 0xffd080, 0x8a3a12, 0.3, 0.35, 0.4);
+      for (let i = 0, n = lo ? Math.ceil(Math.min(4, c) / 2) : Math.min(4, c); i < n; i++) {
+        const b = a + vr(-0.9, 0.9), v = vr(2.5, 4.5);
+        vsEmit(hx, y + vr(-0.15, 0.15), hz, Math.sin(b) * v, vr(0.5, 2), Math.cos(b) * v, vr(0.14, 0.2), vr(0.035, 0.055), undefined, 0, 0, 9);
+      }
+      vsBrush(VSH.ring, 0, 0, 0xfff0d0, 0xffa050, 1, 0, 0.3);
+      vsEmit(hx, y, hz, 0, 0, 0, 0.05, 0.12 + 0.02 * Math.min(4, c)); // 亮芯 ≤ 0.2 米、50 毫秒
+    }
+    // 一缕灰烟：顺着枪口往前慢慢散开、往上飘
+    vsBrush(VSH.chip, 0, 0, 0x8a847a, 0x3a3632, 0, 0.3, 0.6);
+    for (let i = 0, n = lo ? 1 : 3; i < n; i++) {
+      const b = aim + vr(-0.5, 0.5), v = vr(0.5, 1.2);
+      vsEmit(mx + sn * 0.15, my, mzz + cs * 0.15, Math.sin(b) * v, vr(0.3, 0.7), Math.cos(b) * v, vr(0.5, 0.7), vr(0.14, 0.22), undefined, vr(0, TAU), 0, 0, 2);
+    }
+    W.punch(aim, 0.14);
   };
   W.recoilShock = function (x, z, R) {
     if (!PF.vShape) return;
@@ -39130,27 +39381,6 @@
         vsEmit(x, 0.08, z, Math.sin(a) * L, 0, Math.cos(a) * L, 0.25, 0.04);
       }
     }
-  };
-  // 反冲弹命中炸开：一圈往外崩的尘土和弹片（暗芯，不发白），中间一小块暗色焦痕
-  W.recoilBlast = function (x, z, R, ang) {
-    if (!PF.vShape) return;
-    const lo = qualId === 'low';
-    W.thinRing(x, z, R, 0xffc070, 0xe07a30, 0.26, 18); // 暖橙的贴地细边推到真正的半径（2.5 米）；后半段也保持橙色，暗地上看得见
-    vsBrush(VSH.ring, 0, 0, 0xffe0b0, 0xff8a3a, 1, 0, 0.3);
-    vsEmit(x, 0.5, z, 0, 0, 0, 0.05, 0.4); // 亮芯 0.4 米、50 毫秒
-    // 弹片：暗铁色的碎块往外平着崩
-    vsBrush(VSH.chip, 3, 0, 0x7a6a58, 0x2a221c, 0.05, 0.5, 0.5);
-    for (let i = 0, n = lo ? 4 : 8; i < n; i++) {
-      const a = vr(0, TAU), v = vr(R * 1.2, R * 2.4);
-      vsEmit(x, 0.6, z, Math.sin(a) * v, vr(1, 2.5), Math.cos(a) * v, vr(0.45, 0.65), vr(0.05, 0.09), undefined, vr(0, TAU), vr(-10, 10), 14, 1.5);
-    }
-    // 尘土：几团暗土色的大块慢慢散开
-    vsBrush(VSH.chip, 0, 0, 0x6a5a48, 0x2a241e, 0, 0.3, 0.6);
-    for (let i = 0, n = lo ? 2 : 5; i < n; i++) {
-      const a = vr(0, TAU), v = vr(0.6, 1.4);
-      vsEmit(x + Math.sin(a) * 0.4, 0.35, z + Math.cos(a) * 0.4, Math.sin(a) * v, vr(0.2, 0.6), Math.cos(a) * v, vr(0.6, 0.8), vr(0.25, 0.4), undefined, vr(0, TAU), 0, 0, 2);
-    }
-    W.vDecal('scorch', x, z, R * 0.35, 2.5, 0x1e1a16, { a: 0.85 });
   };
   // 装上 / 卸下装填：脚下一道这种装填颜色的细环（elem 为空 = 卸下，什么都不放）
   W.imbueOn = function (ent, elem) {
@@ -40706,6 +40936,160 @@
   W.ashSpend = function (x, z, n) {
     if (!PF.vShape) return;
     b1Tongues(x, z, 0.5, Math.min(5, n) >> (qualId === 'low' ? 1 : 0), 0.3, 0.3, 0.4, ULT_A, ULT_B);
+  };
+
+  // ----- 天裂坠星（star-ult）的特效：都画进形状批 / 现成的陨石池（不新增 draw、不新增着色器程序），低画质件数减半，随机数一律 vr -----
+  // 配色：职业色（引星人星蓝）的亮边 + 深蓝暗面；近白只给落点那一颗 ≤ 0.9 米、80 毫秒的芯和天裂中间一道 0.05 米的细线。
+  // 落点的余烧按元素换颜色（火琥珀、冰青、雷紫——敌方的雷是黄，玩家这边用紫，和敌人的预警分开）；落点只画边，圈里不填
+  const SU_A = 0x9fd2ff, SU_B = 0x1c3a78, SU_C = 0x6fb2ff, SU_CORE = 0xe8f4ff;
+  const SU_EL = { fire: [0xffb050, 0x7a4a14], cold: [0x9fe6ff, 0x1a4a6a], light: [0xc8a8ff, 0x3a2470] }; // 火的暗色用深琥珀，不用暗红（红是敌人的）
+  const _sv = new T.Vector3(), _sr = new T.Vector3();
+  const suToks = []; // 在半空的大星 / 小星（换区、倒下时一起收）
+  // 天裂在哪：默认落点正上方 9 米。落点在画面上方时，9 米高的天裂会出画（或藏在小地图后面）：先往下压（最低 4.5 米），
+  // 还不够就把天裂往镜头这边挪（沿地面朝镜头的方向，最多 12 米），星斜着落下来，天裂和整段下落都在画面里。结果写进 suPos
+  const suPos = { x: 0, y: 9, z: 0 };
+  const suNdc = (x, y, z) => _sv.set(x, y, z).project(camera).y;
+  function suRiftAt(x, z) {
+    const top = 0.55; // 画面上方 22% 留给小地图和任务栏
+    suPos.x = x; suPos.z = z; suPos.y = 9;
+    const n0 = suNdc(x, 0, z), n9 = suNdc(x, 9, z);
+    if (n9 <= top) return suPos;
+    if (n9 > n0 + 1e-4) suPos.y = Math.max(4.5, (9 * (top - n0)) / (n9 - n0));
+    if (suNdc(x, suPos.y, z) <= top) return suPos;
+    // 朝镜头挪：镜头在地面上的投影方向
+    let dx = camera.position.x - x, dz = camera.position.z - z;
+    const L = Math.hypot(dx, dz) || 1;
+    dx /= L; dz /= L;
+    let lo = 0, hi = 12;
+    for (let i = 0; i < 10; i++) {
+      const m = (lo + hi) / 2;
+      if (suNdc(x + dx * m, suPos.y, z + dz * m) > top) lo = m; else hi = m;
+    }
+    suPos.x = x + dx * hi;
+    suPos.z = z + dz * hi;
+    return suPos;
+  }
+  // 一道锯齿的天裂：沿镜头的水平方向展开 len 米，中间宽两头尖；外层亮蓝边、里面一道很细的近白线（短命）
+  // ws：宽度和锯齿的倍数（特写里镜头贴得近，用细一些、齐一些、更蓝的）
+  function suRift(x, y, z, len, life, lo, ws) {
+    const k = ws || 1;
+    _sr.set(1, 0, 0).applyQuaternion(camera.quaternion);
+    _sr.y = 0;
+    _sr.normalize();
+    const n = lo ? 5 : 9;
+    let px = x - _sr.x * len * 0.5, py = y, pz = z - _sr.z * len * 0.5;
+    for (let pass = 0; pass < 2; pass++) {
+      if (pass === 0) vsBrush(VSH.bar, 4, 3, k < 1 ? SU_C : SU_A, SU_B, 0.4, 0.2, 0.9); // 亮蓝一直留到星落地（sw 0.9），最后才转暗
+      else vsBrush(VSH.bar, 4, 3, SU_CORE, SU_A, 0.6, 0, 0.4);
+      px = x - _sr.x * len * 0.5;
+      py = y;
+      pz = z - _sr.z * len * 0.5;
+      for (let i = 0; i < n; i++) {
+        const f1 = (i + 1) / n, mid = 1 - Math.abs(f1 * 2 - 1);
+        const jy = i === n - 1 ? 0 : vr(-0.32, 0.32) * (0.4 + mid) * k;
+        const nx = x + _sr.x * len * (f1 - 0.5), ny = y + jy, nz = z + _sr.z * len * (f1 - 0.5);
+        const w = (pass === 0 ? 0.15 : 0.035) * k * (0.45 + 0.55 * (1 - Math.abs(((i + 0.5) / n) * 2 - 1)));
+        vsEmit(px, py, pz, nx - px, ny - py, nz - pz, pass === 0 ? life : life * 0.7, w);
+        px = nx;
+        py = ny;
+        pz = nz;
+      }
+    }
+  }
+  // 放出：天裂在落点上空撕开；地上一圈很淡的虚线标出落点（玩家看得见，只画边、颜色压暗，落下之前不像已经在打的范围）；星从天裂里落下
+  W.starUltStart = function (x, z, R, el, fall) {
+    const lo = qualId === 'low', rp = suRiftAt(x, z), rx = rp.x, y = rp.y, rz = rp.z;
+    if (PF.vShape) {
+      suRift(rx, y, rz, lo ? 3.2 : 3.8, fall + 0.45, lo);
+      vsBrush(VSH.bar, 5, 3, 0x4a78b0, 0x22406a, 0, 0.3, 0.8);
+      const n = lo ? 14 : 28, a0 = vr(0, TAU);
+      for (let i = 0; i < n; i++) {
+        const a = a0 + (i / n) * TAU, b = a0 + ((i + 0.55) / n) * TAU;
+        const x0 = x + Math.sin(a) * R, z0 = z + Math.cos(a) * R;
+        vsEmit(x0, 0.07, z0, x + Math.sin(b) * R - x0, 0, z + Math.cos(b) * R - z0, fall + 0.05, 0.07);
+      }
+    }
+    // 星：陨石池里的那颗（着色器开局就预热过），大一圈，从天裂直线落下；光晕小（2.4 米），近白只在拖尾的头上
+    const tok = W.meteorFall(x, z, fall, 0x5a9ae8, false, true, { sx: rx, sy: y, sz: rz, sc: lo ? 0.8 : 0.95, glow: 1.0 });
+    suToks.push(tok);
+  };
+  // 演出里的特写：主角头顶 3 米一道短的天裂（形状批在定格期间不走，放开后很快收掉）
+  W.starCutRift = function (x, z, y) {
+    if (!PF.vShape) return;
+    suRift(x, y === undefined ? 3.1 : y, z, 2.2, 0.3, qualId === 'low', 0.4);
+  };
+  W.starUltImpact = function (x, z, R, el, n) {
+    for (let i = suToks.length - 1; i >= 0; i--) if (!suToks[i].m.on || suToks[i].m.gen !== suToks[i].gen) suToks.splice(i, 1);
+    flashLight(x, 1.4, z, SU_C, 2.8);
+    if (!PF.vShape) {
+      W.ring(x, z, R, SU_C, 0.4);
+      return;
+    }
+    const lo = qualId === 'low', pal = SU_EL[el] || SU_EL.fire;
+    vsBrush(VSH.ring, 0, 0, SU_CORE, SU_A, 1, 0, 0.3);
+    vsEmit(x, 0.6, z, 0, 0, 0, 0.08, 0.9);
+    W.thinRing(x, z, R, SU_A, SU_B, 0.55, lo ? 40 : 56);
+    // 星芒：从落点往外的几道贴地亮线（先亮蓝后暗），像一颗星的尖
+    vsBrush(VSH.bar, 5, 3, SU_A, 0x16284a, 0.15, 0.35, 0.2);
+    const a0 = vr(0, TAU), m = lo ? 5 : 10;
+    for (let i = 0; i < m; i++) {
+      const a = a0 + (i / m) * TAU + vr(-0.12, 0.12), l = R * (i & 1 ? vr(0.45, 0.6) : vr(0.78, 0.92)), r0 = R * 0.1;
+      vsEmit(x + Math.sin(a) * r0, 0.068, z + Math.cos(a) * r0, Math.sin(a) * l, 0, Math.cos(a) * l, vr(1.3, 1.7), i & 1 ? 0.08 : 0.12);
+    }
+    // 余烧的边：贴地一圈弦，元素色，留到烧完（4.5 秒）
+    ultRim(x, z, R, lo ? 16 : 28, 4.6, 0.12, pal[0], pal[1], 0.12);
+    suRimPieces(x, z, R, el, lo ? 6 : 12, 1);
+    vsBrush(VSH.chip, 3, 0, 0x5a7ab0, 0x1a2238, 0.1, 0.5, 0.4);
+    for (let i = 0, k = lo ? 3 : 7; i < k; i++) {
+      const a = vr(0, TAU), v = vr(1.5, 3.5);
+      vsEmit(x + Math.sin(a) * 0.4, 0.5, z + Math.cos(a) * 0.4, Math.sin(a) * v, vr(2, 4), Math.cos(a) * v, vr(0.55, 0.8), vr(0.06, 0.11), undefined, vr(0, TAU), vr(-10, 10), 18);
+    }
+  };
+  // 长在外沿上的件，按元素：火 = 矮火舌，冰 = 斜插的小冰晶，雷 = 竖着跳的短电线；h 高度倍率
+  function suRimPieces(x, z, R, el, n, h) {
+    const pal = SU_EL[el] || SU_EL.fire, a0 = vr(0, TAU);
+    if (el === 'cold') vsBrush(VSH.crystal, 6, 0, pal[0], pal[1], 0.1, 0.5, 0.45);
+    else if (el === 'light') vsBrush(VSH.bar, 4, 2, pal[0], pal[1], 0.2, 0.2, 0.5);
+    else vsBrush(VSH.tongue, 6, 0, pal[0], pal[1], 0.1, 0.6, 0.4);
+    for (let i = 0; i < n; i++) {
+      const a = a0 + (i / n) * TAU + vr(-0.15, 0.15), d = R * vr(0.93, 1), px = x + Math.sin(a) * d, pz = z + Math.cos(a) * d;
+      if (el === 'light') {
+        const hh = vr(0.35, 0.7) * h;
+        vsEmit(px, 0.05, pz, vr(-0.15, 0.15), hh, vr(-0.15, 0.15), vr(0.25, 0.4), 0.05);
+      } else if (el === 'cold') vsEmit(px, 0.05, pz, Math.sin(a) * 0.01, 0, Math.cos(a) * 0.01, vr(0.8, 1.1), vr(0.16, 0.24) * h, vr(0.35, 0.5) * h, vr(0.35, 0.6));
+      else vsEmit(px, 0.05, pz, Math.sin(a) * 0.01, 0, Math.cos(a) * 0.01, vr(0.6, 0.8), vr(0.3, 0.4) * h, vr(0.6, 0.85) * h, vr(0.3, 0.5));
+    }
+  }
+  // 余烧的一跳：外沿上一圈元素的件，越往后越少、越矮
+  W.starUltBurn = function (x, z, R, el, k) {
+    if (!PF.vShape) return;
+    const lo = qualId === 'low';
+    suRimPieces(x, z, R, el, Math.max(3, ((lo ? 6 : 12) * (5 - k)) >> 2), 1 - 0.12 * k);
+  };
+  // 天裂强化的小星：同一个陨石池（小一号、光晕更小），落地只画一圈细环 + 几粒碎屑
+  W.starSmall = function (x, z, r, fall, el) {
+    const rp = suRiftAt(x, z), y = Math.min(6, rp.y), rx = rp.x, rz = rp.z;
+    if (PF.vShape) {
+      vsBrush(VSH.bar, 4, 3, SU_A, SU_B, 0.2, 0.3, 0.6);
+      _sr.set(1, 0, 0).applyQuaternion(camera.quaternion);
+      vsEmit(rx - _sr.x * 0.5, y, rz - _sr.z * 0.5, _sr.x, vr(-0.15, 0.15), _sr.z, fall + 0.1, 0.08);
+    }
+    suToks.push(W.meteorFall(x, z, fall, 0x5a9ae8, false, true, { sx: rx, sy: y, sz: rz, sc: 0.42, glow: 1.0 }));
+  };
+  W.starSmallLand = function (x, z, r, el) {
+    for (let i = suToks.length - 1; i >= 0; i--) if (!suToks[i].m.on || suToks[i].m.gen !== suToks[i].gen) suToks.splice(i, 1);
+    if (!PF.vShape) return;
+    const lo = qualId === 'low', pal = SU_EL[el] || SU_EL.fire;
+    W.thinRing(x, z, r, SU_A, pal[1], 0.35, lo ? 6 : 12);
+    vsBrush(VSH.chip, 3, 0, pal[0], 0x1a2238, 0.1, 0.5, 0.4);
+    for (let i = 0, k = lo ? 2 : 4; i < k; i++) {
+      const a = vr(0, TAU), v = vr(1, 2.4);
+      vsEmit(x, 0.4, z, Math.sin(a) * v, vr(1.5, 3), Math.cos(a) * v, vr(0.4, 0.6), vr(0.05, 0.08), undefined, vr(0, TAU), vr(-10, 10), 18);
+    }
+  };
+  W.starUltClear = function () {
+    for (const t of suToks) W.cancelMeteor(t);
+    suToks.length = 0;
   };
 
   // ----- 千影猎杀（hunter-kit）的特效：每个函数各管一件，换成 vfx4 的画法时逐个替换 -----
