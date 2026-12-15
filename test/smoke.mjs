@@ -24756,7 +24756,9 @@ async function mainBody() {
     try {
       for (let i = 0; i < N; i++) {
         const t = i * dt;
-        const tgt = smalls.find((e) => e && !e.dead) || elite;
+        // 反冲弹（recoil-shotgun）：霰弹一发打死瞄着的小怪，挂在死怪身上的余响作废；压膛的 10° 锥面（穿 1 个）够不到侧面的精英，
+        // 拿着高等级的枪 20 秒里一记余响也落不下（前面步骤留下的武器决定）。反冲弹这几格瞄打不死的精英，小怪走过来照样挨
+        const tgt = id === 'recoil' ? elite : smalls.find((e) => e && !e.dead) || elite;
         G.input.mouse.wx = tgt.x;
         G.input.mouse.wz = tgt.z;
         G.input.mouse.b[0] = true;
@@ -28703,27 +28705,24 @@ async function d2bSteps() {
           e = stake(-1.1);
           cast({ x: x0 + od.x * 5, z: z0 + od.z * 5 });
           out.behind = log.length;
-          // 墙后：找一个 4 米内撞墙的方向，敌人放在墙后，朝它开枪
+          // 墙后：在空的方向 3 米处立一堵假墙（换掉 W.shotFree，弹丸和贴脸判定都经它查墙；横在整个锥面前），敌人放在墙后 4.6 米，朝它开枪。
+          // 原来在场地边上找一堵真墙，要看前面步骤留下的区域：开放地图（第 2 区）出生点附近没有挡住整个锥面的墙，这一项拿到 null
           G.clearEnemies();
           out.wall = null;
-          for (let k = 0; k < 72 && !out.wall; k++) {
-            // 要墙挡住整个锥面（7 粒的射线都在 4.5 米内撞墙），不然边上那粒从墙头绕过去打中它是对的
-            const a = (k / 72) * Math.PI * 2, sn = Math.sin(a), cs = Math.cos(a);
-            let L = 0, ok = true;
-            for (let i = 0; i < 7 && ok; i++) {
-              const b = a + ((-20 + (40 * i) / 6) * Math.PI) / 180, Li = G.shotLen(w0.x, w0.z, Math.sin(b), Math.cos(b), 9);
-              if (Li < 1 || Li > 4.5) ok = false;
-              L = Math.max(L, Li);
+          {
+            const Wd = G.world, osf = Wd.shotFree, hadSf = Object.prototype.hasOwnProperty.call(Wd, 'shotFree');
+            const wx = x0 + od.x * 3, wz = z0 + od.z * 3;
+            Wd.shotFree = function (x, z, pad) { return Math.abs((x - wx) * od.x + (z - wz) * od.z) < 0.4 ? false : osf.call(Wd, x, z, pad); };
+            try {
+              const L = G.shotLen(x0, z0, od.x, od.z, 9);
+              const f = stake(4.6);
+              f.buTh = 1e15;
+              cast(f);
+              out.wall = { L: +L.toFixed(2), hits: log.length };
+            } finally {
+              if (hadSf) Wd.shotFree = osf;
+              else delete Wd.shotFree;
             }
-            if (!ok) continue;
-            const ex = w0.x + sn * (L + 1.6), ez = w0.z + cs * (L + 1.6);
-            T.tp(w0.x, w0.z);
-            const f = T.mob('brute', ex - w0.x, ez - w0.z, { hp: 1e9 });
-            f.buTh = 1e15;
-            f.x = ex;
-            f.z = ez;
-            cast({ x: ex, z: ez }, w0);
-            out.wall = { L: +L.toFixed(2), hits: log.length };
             G.clearEnemies();
           }
           // 怪群：贴脸的那只全中（7 粒），后面的不挨
