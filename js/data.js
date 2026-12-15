@@ -1053,6 +1053,10 @@
     return L;
   })();
   // 每个技能第一次选免费，之后每换一次（含改回原式）付火星：G.smithVariantCost(角色等级)（见 G.SMITH.variant）
+  // 技能点（skillpt-live，2026-12-11 用户定）：技能不再靠技能宝石，升级给技能点，在技能页花 1 点学会 1 个技能（和天赋点分开算）。
+  // 2、3、4 级各 1 点（early），之后从 from 级起每 step 级 1 点（8、14、…、56），首次击败熄烛者再给 pin 点；起手技能白送，不花点。
+  // 连起手一共最多 cap 个（= 技能最多的掌灯人的池子）。按等级推算，存档里只记读档迁移来的 skPt（见 game.js 的 G.skillPoints）
+  G.SKPT = { early: [2, 3, 4], from: 8, step: 6, pin: 1, cap: 14 };
   G.VARIANT_SAFE_R = 25; // 这么远以内有醒着的怪就算在战斗中，不能换
   G.VARIANT_NAME = { o: '原版', a: 'A', b: 'B' };
   G.VARIANT_GEN = 2; // 刻式的版本：存档里记着的比它小，读档时清空免费那一次并提示一次（第二版整个重做了，旧的选择意思变了）
@@ -2927,9 +2931,10 @@
     },
     soulArea: 1, // 第几片地图（0 起）：每区中间那一片
     // 铁匠（forge-live）：打完吞炉的巨像后第一次见面说的两句（旁白卡，说话的人写「铁匠」）
-    smith: { meet: ['这大家伙吞的，是我师父的炉火。', '火我拿回来了。往后装备拿来，我替你改。'] },
+    // wander：认识以后在路上碰到（异兆 smith），F 说话时说的一句
+    smith: { meet: ['这大家伙吞的，是我师父的炉火。', '火我拿回来了。往后装备拿来，我替你改。'], wander: '又碰上了。这回不收你火星。' },
   };
-  // 看过的条目的键（save.seen 只认这些）：a.<区>.<片> 区域卡、b.<首领> 开场白、tg.<区> / ta.<区> 拾烬客、s.<区> 游魂、m.smith 第一次见铁匠
+  // 看过的条目的键（save.seen 只认这些）：a.<区>.<片> 区域卡、b.<首领> 开场白、tg.<区> / ta.<区> 拾烬客、s.<区> 游魂、m.smith 第一次见铁匠、m.smithw 路上碰到铁匠
   G.STORY_KEYS = (() => {
     const out = [];
     for (const z of G.ZONES) {
@@ -2939,7 +2944,7 @@
     for (const k in G.STORY.boss) out.push('b.' + k);
     for (const z of G.ZONES) out.push('tg.' + z.id, 'ta.' + z.id);
     for (const z of G.ZONES) out.push('s.' + z.id);
-    out.push('m.smith');
+    out.push('m.smith', 'm.smithw'); // m.smithw：路上第一次碰到铁匠说的那句（forge-wander）
     return out;
   })();
 
@@ -3257,6 +3262,12 @@
       rew: { elite: 2, rar: 1.5, spark: 7 },
       desc: '清空房间后触碰中心的烬核：25 秒内打碎四块烬晶。',
     },
+    // 铁匠（forge-wander）：跟他说过话（save.smith）以后才会掷到（之前权重按 0 算，掷异兆的随机数和以前一样，见 game.js G.encW）；余烛殿里没有异兆。
+    // F 说话：打招呼、说一句（G.STORY.smith.wander），然后打开铁匠页，这一次进区免费改 free 次（不存档，换区作废）；刻式照常收火星。放在最后：前 8 种的掷法不变
+    smith: {
+      name: '铁匠', site: 'nook', w: [12, 9], p: { touch: 3.5, free: 1 },
+      desc: '路上碰到铁匠：免费改一次装备。',
+    },
   };
   G.ENC_IDS = Object.keys(G.ENCOUNTERS);
   // 游荡者：本区最结实的那种怪（按 types 的顺序在区域怪物表里找），体型 × size，生命 = 精英 × hp，伤害 × dmg（同精英），架势 = 精英 × poise，
@@ -3398,6 +3409,11 @@
       { id: 'flow', lv: 35, name: '熔流', line: '', alt: '' },
       { id: 'ult2', lv: 50, name: '超载强化', line: '超载中放出武器技后，热度立刻回到一半', alt: '接着再放的是平常的武器技。' },
     ],
+    // star-ult：引星人「天裂坠星」，数值在 G.ULT.star；句子里的数字由下面 starText 按表填，别手写
+    star: [
+      { id: 'ult', lv: 9, name: '天裂坠星', ult: true, line: '', alt: '' },
+      { id: 'ult2', lv: 50, name: '天裂强化', line: '', alt: '' },
+    ],
     // lamp-ult：掌灯人「万灯归魂」，数值在 G.ULT.lamp；句子里的数字由下面按表填，别手写
     lamp: [
       { id: 'ult', lv: 9, name: '万灯归魂', ult: true, line: '', alt: '' },
@@ -3485,6 +3501,17 @@
         revolver: { more: 3.3, n: 12, gap: 0.025, splash: 0.47 },
       },
     },
+    // 天裂坠星（引星人，star-ult）：在准星处（最远 range 米，撞墙截断）撕开天裂，fall 秒后一颗大星砸下，半径 radius 米内每个敌人都吃满一份；
+    //   伤害 = 普攻秒伤 × sec × wk[武器]（长杖的普攻秒伤只有两把弓的六成，wk 把它拉到和别的职业角色技相当；parts：砸下 hit，之后每 burnT 秒烧一跳 burn × burnN 跳）；砸下时削掉架势上限的 poise，
+    //   并把你加成最高的元素（火 / 冰 / 雷）的异常值直接灌满（火爆燃、冰冻结（首领重度冰缓）、雷感电；首领阈值照常变高，转阶段时灌不进去）。
+    //   lock：放的时候抬手定住几秒（之后照常走动、施法，星照样落）；kb：砸下的击退（轻，砸中的留在落点里吃余烧）；finR：准星 finR 米内有破绽中、看得见的敌人时星落在它身上（终式）。
+    //   small（天裂强化，ult2）：星落下后 dur 秒内，每次施法在目标处（准星 snap 米内最近的敌人，否则准星）再落一颗小星：
+    //     fall 秒后落地，半径 r 米，伤害 = 普攻一下的平均伤害 × mult，元素同大星；两颗之间至少隔 gap 秒
+    star: {
+      id: 'tianlie', name: '天裂坠星', color: '#6fb2ff', star: true, pose: 'ult_pose_star', sec: 22, wk: { staff: 1.8 }, poise: 0.6, refund: 30,
+      range: 14, radius: 5, fall: 0.55, lock: 0.35, kb: 0.6, finR: 6, parts: { hit: 0.8, burn: 0.05 }, burnN: 4, burnT: 1,
+      small: { dur: 8, fall: 0.3, r: 2, mult: 0.35, gap: 0.3, snap: 3, range: 14 },
+    },
   };
   // 万灯归魂（掌灯人，lamp-ult）：在身边半径 r 米点起 lamps 盏灯（低画质画一半），召出 n 位持灯英灵，各从一盏灯下冲向一个目标（charge），
   //   冲过的直线上的敌人都挨一下（mult 倍英灵一击，削掉架势上限的 poise，每个敌人一次），之后照召唤物的规矩作战，dur 秒后消散。
@@ -3530,6 +3557,14 @@
     by('armory').alt = G.T('技能页上武器技右边的那一格：把装填拖进去就装上，点一下卸下。原来放在技能栏上的装填挪进装填槽，装着的照样装着。');
     by('flow').line = G.TF('过热时机炮、左轮的子弹多穿 {p} 个敌人，喷枪火舌长 {r}%', { p: F.flow.pierce, r: pc(F.flow.range) });
     by('flow').alt = G.T('只管普攻。枪械超载期间憋火停着，熔流也不生效。');
+  }
+  // 天裂坠星的说明：数字都从 G.ULT.star 取
+  {
+    const U = G.ULT.star, sm = U.small, L = G.CLASS_PASSIVES.star;
+    L[0].line = G.TF('烬魄满时按 V：天上砸下一颗星，半径 {r} 米，造成约 {sec} 秒普攻的伤害（长杖约 {ss} 秒），落点再烧 {burn} 秒', { r: U.radius, sec: U.sec, ss: Math.round(U.sec * U.wk.staff), burn: U.burnN * U.burnT });
+    L[0].alt = G.TF('星落在准星处。砸中的敌人直接灌满一种元素异常，取你火、冰、雷里加成最高的一种：火立刻爆燃，冰立刻冻结（首领改为重度冰缓），雷立刻感电。削掉架势上限的 {p}%。首领的异常阈值照常变高，转阶段时灌不进去。准星 {fin} 米内有破绽中的敌人时砸向它，变成终式：伤害 ×1.25，砸完直接处决，返还 {ref} 点烬魄。', { p: Math.round(U.poise * 100), fin: U.finR, ref: U.refund });
+    L[1].line = G.TF('大星落下后 {dur} 秒内，每次施法都在目标处再落一颗小星', { dur: sm.dur });
+    L[1].alt = G.TF('小星半径 {r} 米，伤害是普攻一下的 {m}%，元素和大星一样。普攻、射击也算施法；两颗小星至少隔 {gap} 秒。', { r: sm.r, m: Math.round(sm.mult * 100), gap: sm.gap });
   }
   // 一个职业到某个等级为止解锁了哪些被动（lvl 缺省取存档等级）
   G.clsPassives = function (cls, lvl) {

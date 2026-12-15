@@ -429,8 +429,15 @@
       G.player.god = on === undefined ? true : !!on;
       return G.player.god;
     },
-    // 火星（forge-live）：give('spark', n)，n 可以是负数（不低于 0）；旧通货的 id 不再认（save.cur 只留给旧版本）
+    // 火星（forge-live）：give('spark', n)，n 可以是负数（不低于 0）；旧通货的 id 不再认（save.cur 只留给旧版本）。
+    // 技能点（skillpt-live）：give('skpt', n) 让没花的点数多 n（学的比点数多的老存档先补齐差额；n 为负时从另给的点里扣，不低于 0），返回此刻没花的点数
     give(id, n) {
+      if (id === 'skpt') {
+        const k = n === undefined ? 1 : Math.round(n), p = G.skillPoints();
+        G.save.skPt = G.clamp((G.save.skPt || 0) + k + (k > 0 ? Math.max(0, p.used - p.total) : 0), 0, 200);
+        refreshUi();
+        return G.skillPoints().free;
+      }
       if (id !== 'spark') return false;
       G.save.spark = Math.max(0, Math.round((G.save.spark || 0) + (n === undefined ? 1 : n)));
       refreshUi();

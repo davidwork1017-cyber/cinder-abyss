@@ -9,6 +9,7 @@
   // 宝石等级上限：成长下限 round(角色等级 × 0.75) 一直涨到满级 60 时的 45（改版前 20 级封顶，角色 27 级以后宝石就不再变强）
   const MAX_GEM_LEVEL = (G.MAX_GEM_LEVEL = 45);
   const BLANK_MAX = 99; // 无铭技能宝石最多攒这么多颗（存档读入时截断）
+  const SKPT_MAX = 200; // 读档迁移来的另给的技能点（save.skPt）最多这么多
   const PLAYER_PAD = 0.5; // 玩家与墙的距离
   const TAU = Math.PI * 2;
   const DEG = Math.PI / 180;
@@ -204,7 +205,8 @@
       seenHelp: false,
       seenStory: false, // 开场故事放过（或跳过）了；只有新角色（seenHelp 为假）才会放，老存档没有这一项也不会看到
       tut: {}, // 已经看过的新手提示：{ 提示 id: 1 }（界面层维护）
-      blankGems: [], // 手里的无铭技能宝石：每颗的等级，从高到低排
+      blankGems: [], // 手里的无铭技能宝石：每颗的等级，从高到低排。技能点上线（skillpt-live）以后只留给退回旧版本的人，谁也不再读写
+      skPt: 0, // 技能点（skillpt-live）：按等级推算的之外另给的点（读档迁移：多学了的技能 + 手里的无铭宝石，见 sanitize）。有这个键就是迁移过了
       autoSummon: autoSummonDefaults(), // 召唤技能的「自动召唤」开关：{ 技能 id: true / false }，默认关
       // 烬铸图鉴：found 拾到过的烬铸武器 { id: true }，best 见过的最高完美度 { id: 0..100 }，
       // pity 各首领（层级 1 起）连续多少次没掉它的武器 { 首领: 次数 }
@@ -835,6 +837,10 @@
     }
     // 职业（class-d2）：只有认识的职业才读，没有职业的存档一个新键都不加（JSON 和职业之前一字不差）
     if (typeof raw.cls === 'string' && G.CLASSES[raw.cls]) sanitizeClass(s, raw);
+    // 技能点（skillpt-live）：存档里有 skPt 就照用；没有（技能点之前的存档）就迁移一次：学会的技能一个不少，
+    // 比现在等级该有的多学了的不扣点（多出来的记成另给的点），手里的无铭宝石 1 颗换 1 点。不取随机数，重读多少次都一样。
+    // blankGems / clsConv 原样留着（谁也不再读写），退回旧版本时都在；旧版本丢掉 skPt，再回来又按它们迁移一次
+    s.skPt = Number.isInteger(raw.skPt) && raw.skPt >= 0 ? Math.min(raw.skPt, SKPT_MAX) : Math.min(SKPT_MAX, Math.max(0, skUsed(s) - skPtTotal(s, s.level, 0)) + s.blankGems.length);
     return s;
   }
   function sanitizeClass(s, raw) {
@@ -862,7 +868,7 @@
         }
       }
     }
-    // class-exclusive：换成过无铭宝石的技能（每个只换一次）；只认技能表里有的，没有就不加这个键
+    // class-exclusive：换成过无铭宝石的技能（每个只换一次）；只认技能表里有的，没有就不加这个键。技能点上线以后不再写，原样留给旧版本
     if (isObj(raw.clsConv)) {
       const cv = {};
       for (const id of Object.keys(raw.clsConv)) if (raw.clsConv[id] === 1 && G.SKILLS[id] && !G.SKILLS[id].weaponOnly) cv[id] = 1;
@@ -1362,7 +1368,7 @@
   //   clsReLv  新角色的那一次免费改选到几级为止（class-quickwins：10，即 10 级以前；老角色没有这一项 = 不限等级）。
   //            旧版本读到它直接丢掉，只剩 clsRe（不限等级），不丢东西
   //   clsLock  { 技能 id: 1 }：已学、但这个职业用不了的技能（还在已学列表上，变灰；读档、改选时从技能栏卸下，改选时按新职业重算）
-  //   clsConv  { 技能 id: 1 }：换成过无铭宝石的技能（class-exclusive，每个只换一次，G.convertLocked）
+  //   clsConv  { 技能 id: 1 }：换成过无铭宝石的技能（class-exclusive，每个只换一次）。技能点上线（skillpt-live）以后没有「换」了，只原样留给旧版本
   //   clsX     1：class-exclusive 退过一次 ownLess 的召唤基石（没有召唤技能的职业）；退过以后再点上就不再退
   //   clsFree  [天赋 id]：白送的起步天赋（不花天赋点）。改选时旧的那个能摘就摘，摘不了又没有空余点数时两个都算白送
   // 没有职业（或不认识）时：G.clsDef() 为 null，下面每个钩子都原样放行，掉落权重、Math.random 的调用次数都和职业之前一样
@@ -1879,6 +1885,88 @@
     const o = val('o'), x = val(v);
     G.SKILLS[id] = prev;
     return (ref + x) / Math.max(1e-9, ref + o);
+  };
+
+  // ---------- 技能点（skillpt-live，2026-12-11）----------
+  // 按等级推算（同天赋点）：2、3、4 级各 1 点，之后从 G.SKPT.from 级起每 G.SKPT.step 级 1 点；首次击败熄烛者另给 G.SKPT.pin 点。
+  // 起手技能白送（+1），按等级给的连起手一共最多 G.SKPT.cap 个；save.skPt 是读档迁移来的另给的点（加在上限之外）。别的职业的技能（学着、用不了）不占点
+  G.skillPtLevel = function (L) {
+    const K = G.SKPT;
+    let n = 0;
+    for (const x of K.early) if (L >= x) n++;
+    if (L >= K.from) n += Math.floor((L - K.from) / K.step) + 1;
+    return n;
+  };
+  // 这份存档在 L 级时一共能会几个技能（含起手）：按等级给的（连起手最多 G.SKPT.cap 个）+ bonus（另给的点，不受上限限制）
+  function skPtTotal(S, L, bonus) {
+    const K = G.SKPT;
+    return Math.min(K.cap, 1 + G.skillPtLevel(L) + (S.bossKills && S.bossKills.snuffer ? K.pin : 0)) + (bonus || 0);
+  }
+  G.skillPtTotal = (L) => skPtTotal(G.save, L === undefined ? G.save.level : L, G.save.skPt);
+  // 已经花掉的点：这个职业能用、学会了的技能（武器技不算，它跟着武器走）
+  function skUsed(S) {
+    let n = 0;
+    for (const id of G.GEM_SKILLS) if (S.skills[id] && G.classCanUse(S.cls, id)) n++;
+    return n;
+  }
+  // { total, used, free, next：下一点在几级（0 = 等级上不会再给了） }
+  G.skillPoints = function () {
+    const S = G.save;
+    const total = G.skillPtTotal();
+    const used = skUsed(S);
+    let next = 0;
+    if (skPtTotal(S, S.level, 0) < G.SKPT.cap) for (let L = S.level + 1; L <= MAX_LEVEL && !next; L++) if (G.skillPtLevel(L) > G.skillPtLevel(L - 1)) next = L;
+    return { total, used, free: Math.max(0, total - used), next };
+  };
+  // 能花点学的技能（技能页「还没学的技能」）：有职业时是这个职业能用的，没有职业时是职业之前的 20 个
+  G.skillPool = () => (G.clsDef() ? G.classGems(G.save.cls) : G.gemDropPool(null));
+  // 还有没学会、能学的技能
+  G.learnable = () => G.skillPool().filter((id) => !G.save.skills[id]);
+  // 学不了的原因：'none' 不在这个职业的池子里 / 'known' 已经学会 / 'pts' 没有技能点；能学返回 null
+  G.learnBlock = function (id) {
+    if (!G.SKILLS[id] || G.SKILLS[id].weaponOnly || G.skillPool().indexOf(id) < 0) return 'none';
+    if (G.save.skills[id]) return 'known';
+    if (G.skillPoints().free <= 0) return 'pts';
+    return null;
+  };
+  // 花 1 点学会：成功返回 { id, slot（放进的技能栏格子，-1 为没有空格） }，学不了返回 null
+  G.learnSkillPt = function (id) {
+    if (G.learnBlock(id)) return null;
+    const slot = learnSkill(id);
+    G.sfx('gem');
+    G.persist();
+    return { id, slot };
+  };
+  // 遗忘的价钱（火星）：和换一次刻式一样（G.smithVariantCost(角色等级)）
+  G.forgetCost = () => G.smithVariantCost(G.save.level);
+  // 不能遗忘的原因：'none' 没学会 / 'off' 别的职业的技能（不占点）/ 'last' 只剩这一个 / 'combat' 战斗中 / 'cost' 火星不够；能遗忘返回 null
+  G.forgetBlock = function (id) {
+    const S = G.save;
+    if (!G.SKILLS[id] || G.SKILLS[id].weaponOnly || !S.skills[id] || G.GEM_SKILLS.indexOf(id) < 0) return 'none';
+    if (!G.classCanUse(S.cls, id)) return 'off';
+    if (skUsed(S) <= 1) return 'last';
+    if (G.variantBusy()) return 'combat';
+    if ((S.spark || 0) < G.forgetCost()) return 'cost';
+    return null;
+  };
+  // 遗忘：付火星，技能不再算学会（退回 1 点），镶着的辅助回到辅助宝石栏（归属记在 save.supports，孔按技能记），
+  // 刻式选择和用过的免费那一次都留着（以后再学会照旧）。成功返回 { id, sups: 取下的辅助 id, cost }，不能遗忘返回 null
+  G.forgetSkill = function (id) {
+    const S = G.save;
+    if (G.forgetBlock(id)) return null;
+    const cost = G.forgetCost();
+    S.spark -= cost;
+    const sups = (S.sockets[id] || []).filter(Boolean);
+    delete S.skills[id];
+    delete S.sockets[id];
+    for (let i = 0; i < S.bar.length; i++) if (S.bar[i] === id) S.bar[i] = null;
+    if (S.rmbKeep === id) S.rmbKeep = null;
+    if (S.autoSummon && S.autoSummon[id]) S.autoSummon[id] = false;
+    G.computeStats();
+    if (G.refreshMinions) G.refreshMinions(); // 召唤技能忘掉了：它的召唤物马上解散
+    G.sfx('gem');
+    G.persist();
+    return { id, sups, cost };
   };
 
   G.passivePoints = function () {
@@ -5898,6 +5986,7 @@
     }
     payCost(ctx.cost);
     if (PST.on) PST.cast(c.id);
+    if (SU.boost > 0) starCastNote(c.id); // 天裂强化：每次施法落一颗小星
     c.fired = true;
     c.cancelT = 0;
     c.pulses++;
@@ -6155,6 +6244,7 @@
         }
         payCost(ctx.cost);
         if (PST.on) PST.cast(c.id);
+        if (SU.boost > 0) starCastNote(c.id); // 天裂强化
         if (ctx.cd > 0) {
           P.cds[c.id] = ctx.cd;
           P.cdMax[c.id] = ctx.cd;
@@ -6325,6 +6415,7 @@
   // 打出了一发：之后随时可以接别的动作；记进统计（新手提示读）
   function shotDone(c) {
     if (PST.on) PST.cast(c.id);
+    if (SU.boost > 0) starCastNote(c.id); // 天裂强化：射击也算施法
     c.fired = true;
     c.cancelT = 0;
     c.pulses++;
@@ -9685,6 +9776,7 @@
         }
         payCost(ctx.cost);
         if (PST.on) PST.cast(c.id);
+        if (SU.boost > 0) starCastNote(c.id); // 天裂强化：武器技也算施法
         if (ctx.cd > 0) {
           P.cds[c.id] = ctx.cd;
           P.cdMax[c.id] = ctx.cd;
@@ -12499,7 +12591,7 @@
   // free：不受放完后的冷静期限制（终式返还）
   function ultGain(v, free) {
     if (!CP.ult || !(v > 0) || P.dead) return;
-    if (!free && (UG.lock > 0 || P.ult)) return;
+    if (!free && (UG.lock > 0 || P.ult || SU.mute)) return; // SU.mute：天裂坠星自己的伤害、击杀不攒（落点余烧会烧过冷静期）
     const s = G.save;
     const was = s.ult || 0;
     s.ult = Math.min(G.ULT.max, was + v);
@@ -12558,7 +12650,8 @@
     if (!bid) return 0;
     if (CP.ult.lamp) return lampTotal();
     if (CP.ult.over) return overloadTotal(bid);
-    return G.skillDps(G.skillCtx(bid)) * CP.ult.sec * (CP.ult.hops ? huntCritK(relicAtkCtx(1, 1, 0, 0)) : 1);
+    const wk = CP.ult.wk ? CP.ult.wk[bid.slice(6)] || 1 : 1; // 按武器再乘一下（天裂坠星：长杖的普攻偏弱）
+    return G.skillDps(G.skillCtx(bid)) * CP.ult.sec * wk * (CP.ult.hops ? huntCritK(relicAtkCtx(1, 1, 0, 0)) : 1);
   }
   // 千影猎杀刀刀暴击：每刀按平常暴击率折算的份额，实际打出 暴击倍率 ÷ 平均暴击系数 倍
   const huntCritK = (c) => c.critMulti / 100 / (1 + (c.crit / 100) * (c.critMulti / 100 - 1));
@@ -12750,6 +12843,12 @@
       if (G.cutin) G.cutin.start(CP.cls, { ang: P.face }); // 演出：只管画面，模拟到下一帧起冻住
       return true;
     }
+    if (U.star) {
+      const u = starStart(U);
+      G.sfx('ultcast');
+      if (G.cutin) G.cutin.start(CP.cls, u); // 演出：只管画面，模拟到下一帧起冻住
+      return true;
+    }
     // 朝准星；准星离得太近（贴着自己）就朝面向
     if (U.hops) {
       huntStart(U);
@@ -12789,10 +12888,11 @@
   };
   G.ultTryStart = startUlt; // 测试用
   // 打一下：share 是总伤害的哪一份。对首领不另封顶：由转阶段的门槛（G.GATE）兜着
-  function ultStrike(u, e, share, ang, w, poiseCut) {
+  // nb（可选，天裂坠星）：这一下不累积元素异常值（异常值另外直接灌满）
+  function ultStrike(u, e, share, ang, w, poiseCut, nb, kbo) {
     if (!e || e.dead) return 0;
-    const mult = (share * u.tot) / u.avg, hp0 = e.hp;
-    if (mult > 0) G.hitEnemy(e, u.ctx, mult, { ang, w, kb: w >= 2 ? 2.4 : 0.4, poise: 0, quiet: true, noImpact: w < 2 });
+    const mult = (share * u.tot) / u.avg, hp0 = e.hp, kb = kbo === undefined ? (w >= 2 ? 2.4 : 0.4) : kbo;
+    if (mult > 0) G.hitEnemy(e, u.ctx, mult, nb ? { ang, w, kb, poise: 0, quiet: true, noImpact: w < 2, noBuild: true } : { ang, w, kb, poise: 0, quiet: true, noImpact: w < 2 });
     const got = Math.max(0, hp0 - Math.max(0, e.hp));
     if (e.gateT > 0) u.poised.add(e); // 这一招碰到了转阶段：余下的刀也不再削架势（免得无敌一过就又破一次）
     // 削架势：一次削掉上限的 poiseCut（不足的直接破绽），每个敌人一次
@@ -12808,6 +12908,12 @@
     const u = P.ult, U = CP.ult, W = G.world;
     if (!U) return endUlt(true);
     if (u.kind === 'hunt') return updateHunt(u, U, dt);
+    if (u.kind === 'star') {
+      // 天裂坠星：只是抬手定住的那一小段，星落、余烧在 starTick 里按自己的时钟走
+      u.t += dt;
+      if (u.t >= u.endT) endUlt(false);
+      return;
+    }
     if (u.kind === 'lamp') return updateLampCast(u, U, dt);
     u.t += dt;
     const T = U.t;
@@ -12860,6 +12966,14 @@
     if (!u) return;
     P.ult = null;
     UG.lock = G.ULT.lock; // 冷静期从打完那一刻算 3 秒（期间不攒烬魄；终式返还不受限）
+    if (u.kind === 'star') {
+      // 天裂坠星：终式在星落下的那一刻结（starImpact）；倒下 / 换区收手时星也一起收
+      if (aborted) {
+        G.world.stop(P.ent, 0.1);
+        starReset();
+      }
+      return;
+    }
     const e = u.fin;
     if (e) e.execLock = false;
     if (aborted) {
@@ -13074,6 +13188,242 @@
     return true;
   };
 
+  // ---------- 角色技：天裂坠星（引星人，star-ult）----------
+  // 按 V：在准星处撕开天裂，fall 秒后一颗大星砸下（radius 米内每个敌人都吃满一份），落点再烧 burnN 跳；砸下时把你加成最高的元素异常值直接灌满。
+  // 抬手只定住 lock 秒（P.ult），之后照常走动、施法，星照样落：星落、余烧、天裂强化的小星都按模拟时间在 starTick 里走，没有随机数。
+  // 自己的伤害 / 击杀不攒烬魄（SU.mute）：落点烧到 4.5 秒，比放完后的冷静期长
+  const SU = { falls: [], boost: 0, gap: 0, mute: false, el: 'fire', sn: 0, sp: [], casts: 0, smallHits: 0, flare: { k: 1 }, fire0: null };
+  // 星晶（star-hero 的 G.state.starFire，只读给画面用）：从按下到星砸下，星晶亮到最亮（k 1 = 光 ×1.6），砸下 / 中断时还给原来的值
+  function starFlare(on) {
+    if (on) {
+      if (state.starFire !== SU.flare) SU.fire0 = state.starFire;
+      state.starFire = SU.flare;
+    } else if (state.starFire === SU.flare) {
+      if (SU.fire0) state.starFire = SU.fire0;
+      else delete state.starFire;
+      SU.fire0 = null;
+    }
+  }
+  // 元素：火 / 冰 / 雷里伤害提高最高的那种；并列时取普攻自己的元素（长杖的灵弹是火），都没有时火
+  function starElem() {
+    const bid = G.weaponBasic(), sk = bid && G.SKILLS[bid];
+    return G.topElem(sk && G.ELEMS.indexOf(sk.elem) >= 0 ? sk.elem : 'fire');
+  }
+  // 大星 / 小星的伤害上下文：一种元素（总伤害由 ultStrike 按 tot / avg 折算，这里只定伤害类型、暴击、异常累积速度）；暴击用普攻的
+  function starCtx(el, w) {
+    const bid = G.weaponBasic(), b = bid ? G.skillCtx(bid) : null;
+    const ctx = relicAtkCtx(1, w, w >= 2 ? 2.4 : 0.4, 0);
+    ctx.id = 'ult';
+    ctx.base = {};
+    ctx.base[el] = [0.9, 1.1];
+    ctx.sk = { w, kb: w >= 2 ? 2.4 : 0.4, poise: 0, tags: ['spell', 'area', el] };
+    ctx.attack = false;
+    if (b) {
+      ctx.crit = b.crit;
+      ctx.critMulti = b.critMulti;
+      ctx.ailment = b.ailment;
+    }
+    return ctx;
+  }
+  // 普攻一下的平均伤害（爆燃的「平均每击」垫底、小星的伤害都按它）
+  function starBasicHit() {
+    const bid = G.weaponBasic();
+    return bid ? G.avgHit(G.skillCtx(bid)) : 0;
+  }
+  function starStart(U) {
+    const m = G.input.mouse, W = G.world;
+    const ax = m.wx - P.x, az = m.wz - P.z, d0 = Math.hypot(ax, az);
+    let ang = d0 > 0.4 ? Math.atan2(ax, az) : P.face;
+    const d = d0 > 0.4 ? rayLen(P.x, P.z, ang, Math.min(U.range, d0), PLAYER_PAD) : 0; // 准星贴着自己：落在脚下
+    let x = P.x + Math.sin(ang) * d, z = P.z + Math.cos(ang) * d;
+    // 终式：准星 finR 米内破绽中、从你这里看得见（不隔墙）的敌人，取离准星最近的，星落在它身上
+    let fin = null, bd = Infinity;
+    for (const e of state.enemies) {
+      if (e.dead || e.executed || !(e.brokenT > 0)) continue;
+      const q = dist(e.x, e.z, m.wx, m.wz) - (e.r || 0);
+      if (q > U.finR || q >= bd || dist(e.x, e.z, P.x, P.z) > U.range + U.finR) continue;
+      if (!losClear(P.x, P.z, e.x, e.z)) continue;
+      fin = e;
+      bd = q;
+    }
+    if (fin) {
+      x = fin.x;
+      z = fin.z;
+      if (dist(x, z, P.x, P.z) > 0.4) ang = Math.atan2(x - P.x, z - P.z);
+      fin.execLock = true; // 演出和下落途中破绽不会到点结束
+    }
+    const el = starElem(), ctx = starCtx(el, 3);
+    const u = {
+      kind: 'star', t: 0, ft: 0, endT: U.lock, ang, x, z, R: U.radius * Math.sqrt(ctx.area), el, fin, gate0: fin ? fin.gate : 0,
+      ctx, avg: Math.max(1e-6, G.avgHit(ctx)), tot: ultTotal(), poised: new Set(), hit: false, n: 0, next: 0, nHit: 0,
+    };
+    P.ult = u;
+    SU.falls.push(u);
+    SU.el = el;
+    starFlare(true);
+    P.face = P.drawFace = ang;
+    P.moving = false;
+    P.iframe = Math.max(P.iframe, U.lock + 0.2);
+    W.play(P.ent, 'ult_star_cast', { dur: U.lock + 0.25, contact: U.lock * 0.6 });
+    if (W.starUltStart) W.starUltStart(x, z, u.R, el, U.fall);
+    return u;
+  }
+  // 灌满 el 的异常值（转阶段中的首领灌不进去）。已经冻着 / 重度冰缓 / 感电的：不再灌，只把时间续满
+  function starFill(e, el) {
+    if (!e.bu) G.initBuildUp(e);
+    if (e.gateT > 0) return false;
+    const BU = G.BUILDUP;
+    if (el === 'cold' && (e.freeze > 0 || e.bossChill > 0)) {
+      if (e.freeze > 0) e.freeze = Math.max(e.freeze, e.elite ? BU.freezeElite : BU.freeze);
+      else e.bossChill = Math.max(e.bossChill, BU.bossChill);
+      return false;
+    }
+    if (el === 'light' && e.shockT > 0) {
+      e.shockT = Math.max(e.shockT, BU.shock);
+      return false;
+    }
+    if (el === 'fire' && !(e.buFireN > 0)) {
+      // 爆燃按「灌进去的平均每击」算：之前没挨过火的，垫一下普攻大小的（不拿大星这一下当平均，爆燃还是平常那么大）
+      e.buFire = starBasicHit() * Math.max(0, 1 + (SU.ailK || 0) / 100);
+      e.buFireN = 1;
+    }
+    const before = e.buTrig[el];
+    G.fillMeter(e, el, 1 - (e.bu[el] || 0) + 1e-6);
+    return e.buTrig[el] > before;
+  }
+  function starImpact(f, U) {
+    const W = G.world;
+    f.hit = true;
+    if (!SU.falls.some((o) => o !== f && !o.hit)) starFlare(false);
+    f.next = f.ft + U.burnT;
+    const fin = f.fin;
+    if (fin) fin.execLock = false;
+    const hits = [];
+    for (const e of enemiesIn(f.x, f.z, f.R)) if (losClear(f.x, f.z, e.x, e.z)) hits.push(e);
+    SU.mute = true;
+    SU.ailK = f.ctx.ailment || 0;
+    let filled = 0;
+    for (const e of hits) {
+      ultStrike(f, e, U.parts.hit, Math.atan2(e.x - f.x, e.z - f.z), 3, U.poise, true, U.kb); // 击退轻：砸中的留在落点里吃余烧
+      if (!e.dead && starFill(e, f.el)) filled++;
+    }
+    SU.mute = false;
+    f.nHit = hits.length;
+    state.stats.starFills = (state.stats.starFills || 0) + filled;
+    if (CP.has.ult2) {
+      SU.boost = U.small.dur; // 天裂强化：从落下这一刻起
+      SU.gap = 0;
+    }
+    if (W.starUltImpact) W.starUltImpact(f.x, f.z, f.R, f.el, hits.length);
+    G.hitStop(110);
+    W.shake(0.75);
+    W.fovKick(4);
+    G.sfx('ultslam');
+    // 终式：砸完直接处决（够不着就算了，返还照给）；途中首领转了阶段、破绽没了，处决落空，返还照给
+    if (fin && !fin.dead && fin.brokenT > 0 && !fin.executed) {
+      ultGain(U.refund, true);
+      state.stats.ultFin = (state.stats.ultFin || 0) + 1;
+      G.execute(fin);
+    } else if (fin && !fin.dead && fin.gate > f.gate0) ultGain(U.refund, true);
+  }
+  function starBurn(f, U) {
+    SU.mute = true;
+    for (const e of enemiesIn(f.x, f.z, f.R)) if (losClear(f.x, f.z, e.x, e.z)) ultStrike(f, e, U.parts.burn, Math.atan2(e.x - f.x, e.z - f.z), 0, 0); // 和砸下一样：墙后的烧不到
+    SU.mute = false;
+    if (G.world.starUltBurn) G.world.starUltBurn(f.x, f.z, f.R, f.el, f.n);
+  }
+  // 天裂强化：施法的那一刻（各处 PST.cast 旁边）。普攻 / 射击 / 法术 / 武器技都算；光环、召唤不算
+  function starCastNote(id) {
+    if (!CP.has.ult2 || CP.cls !== 'star' || SU.gap > 0) return;
+    const sk = G.SKILLS[id];
+    if (!sk || sk.kind === 'aura' || sk.kind === 'summon') return;
+    if (!(sk.basic || (sk.tags && sk.tags.indexOf('spell') >= 0) || G.weaponSkill() === id)) return;
+    const S = G.ULT.star.small, m = G.input.mouse;
+    // 落点：准星 snap 米内、看得见的敌人里离准星最近的；没有就落在准星上（离你最远 range 米）
+    let x = m.wx, z = m.wz, bd = S.snap;
+    const d = dist(x, z, P.x, P.z);
+    if (d > S.range) {
+      x = P.x + ((x - P.x) / d) * S.range;
+      z = P.z + ((z - P.z) / d) * S.range;
+    }
+    let tx = x, tz = z;
+    for (const e of state.enemies) {
+      if (e.dead || e.executed) continue;
+      const q = dist(e.x, e.z, x, z);
+      if (q >= bd || !losClear(P.x, P.z, e.x, e.z)) continue;
+      bd = q;
+      tx = e.x;
+      tz = e.z;
+    }
+    SU.gap = S.gap;
+    SU.casts++;
+    // 对象池：同时在半空的小星不多（gap 0.25、fall 0.3），用完的槽位复用，不按次分配
+    let s = null;
+    for (let i = 0; i < SU.sn; i++) if (!SU.sp[i].on) { s = SU.sp[i]; break; }
+    if (!s) {
+      if (SU.sn >= SU.sp.length) SU.sp.push({ on: false, x: 0, z: 0, t: 0, dmg: 0 });
+      s = SU.sp[SU.sn++];
+    }
+    s.on = true;
+    s.x = tx;
+    s.z = tz;
+    s.t = S.fall;
+    s.dmg = starBasicHit() * S.mult;
+    if (G.world.starSmall) G.world.starSmall(tx, tz, S.r, S.fall, SU.el);
+  }
+  function starSmallLand(s) {
+    const S = G.ULT.star.small;
+    s.on = false;
+    if (!(s.dmg > 0)) return;
+    const ctx = starCtx(SU.el, 1), mult = s.dmg / Math.max(1e-6, G.avgHit(ctx));
+    SU.mute = true;
+    for (const e of enemiesIn(s.x, s.z, S.r)) {
+      if (!losClear(s.x, s.z, e.x, e.z)) continue;
+      G.hitEnemy(e, ctx, mult, { ang: Math.atan2(e.x - s.x, e.z - s.z), w: 1, kb: 0.4, poise: 0, quiet: true, noImpact: true });
+      SU.smallHits++;
+    }
+    SU.mute = false;
+    if (G.world.starSmallLand) G.world.starSmallLand(s.x, s.z, S.r, SU.el);
+  }
+  function starTick(dt) {
+    const U = G.ULT.star;
+    if (SU.boost > 0) SU.boost = Math.max(0, SU.boost - dt);
+    if (SU.gap > 0) SU.gap = Math.max(0, SU.gap - dt);
+    for (let i = SU.falls.length - 1; i >= 0; i--) {
+      const f = SU.falls[i];
+      f.ft += dt;
+      if (!f.hit && f.ft >= U.fall - 1e-6) starImpact(f, U);
+      while (f.hit && f.n < U.burnN && f.ft >= f.next - 1e-6) {
+        f.n++;
+        f.next += U.burnT;
+        starBurn(f, U);
+      }
+      if (f.hit && f.n >= U.burnN) SU.falls.splice(i, 1);
+    }
+    let live = 0;
+    for (let i = 0; i < SU.sn; i++) {
+      const s = SU.sp[i];
+      if (!s.on) continue;
+      s.t -= dt;
+      if (s.t <= 1e-6) starSmallLand(s);
+      else live++;
+    }
+    if (!live) SU.sn = 0;
+  }
+  function starReset() {
+    for (const f of SU.falls) if (f.fin) f.fin.execLock = false;
+    SU.falls.length = 0;
+    for (let i = 0; i < SU.sn; i++) SU.sp[i].on = false;
+    SU.sn = 0;
+    SU.boost = SU.gap = 0;
+    SU.mute = false;
+    starFlare(false);
+    if (G.world.starUltClear) G.world.starUltClear();
+  }
+  // 测试 / 实验用：此刻在落 / 在烧的大星、天裂强化还剩几秒、半空的小星
+  G.starUltState = () => ({ falls: SU.falls.map((f) => ({ x: +f.x.toFixed(2), z: +f.z.toFixed(2), R: +f.R.toFixed(2), el: f.el, hit: f.hit, n: f.n, t: +f.ft.toFixed(3), fin: !!f.fin, nHit: f.nHit })), boost: +SU.boost.toFixed(3), el: SU.el, smalls: SU.sp.slice(0, SU.sn).filter((s) => s.on).length, casts: SU.casts, smallHits: SU.smallHits });
+  G.starElem = starElem;
+  G.starBoost = () => SU.boost; // 天裂强化还剩几秒（状态栏读）
   // ---------- 角色技：万灯归魂（掌灯人，lamp-ult）----------
   // 两层：P.ult（kind 'lamp'）只管你的起手（t.cast 秒，不能动；有终式时等英灵冲完、接处决）；
   // LU 是整段 dur 秒的灯圈（不存档）：灯的位置、英灵和它们的冲锋、剩余时间。期间不攒烬魄（和枪械超载一样每帧压着冷静期）。
@@ -13344,7 +13694,6 @@
     return U.n * per * G.avgHit(ctx);
   }
 
-
   function cpReset() {
     if (P.ult) endUlt(true);
     overloadEnd('off');
@@ -13353,6 +13702,7 @@
     HM.lean = 0;
     dmarkOff();
     ultFields = [];
+    starReset();
     UG.lock = 0;
     if (G.input) G.input.tapUlt = 0;
     if (G.cutin) G.cutin.abort();
@@ -13561,6 +13911,7 @@
     }
     if (DM.e) dmTick(dt);
     if (ultFields.length) ultFieldTick(dt);
+    if (SU.falls.length || SU.sn || SU.boost > 0) starTick(dt); // 天裂坠星：星落、余烧、天裂强化的小星
     if (inp.tapUlt > 0 && !P.exec) inp.tapUlt -= adt; // 处决途中按下的 V 一直留着，处决完立刻放
     for (let i = 0; i < 5; i++) if (inp.tap[i] > 0) inp.tap[i] -= adt;
     if (inp.tapDodge > 0) inp.tapDodge -= adt;
@@ -13663,6 +14014,19 @@
     gemDraw();
     return {};
   }
+  // 技能点（skillpt-live）：技能宝石 / 无铭宝石不再掉落。原来掉它们的地方随机数照抽（几率、挑哪颗、等级、在地上找落点），
+  // 只是什么也不生成——每次击杀的随机数次数、其余掉落（物品、辅助、货架）和以前一样。
+  // 落点：G.spawnLoot 找空地时要避开地上已有的掉落；同一帧里「本来会掉」的宝石记在 ghosts，后面的掉落照样避开它（和以前同一次击杀的序列一样）
+  const ghosts = [];
+  let ghostT = -1;
+  // 走 G.spawnLoot（带 GHOST）：找落点、记进 ghosts，不生成东西、返回 null。和以前一样经过 G.spawnLoot，测试里换掉它的地方取随机数的次数也和以前一样
+  const GHOST = 'ghost';
+  function burnSkill(preferNew, x, z) {
+    G.spawnLoot('skill', pickSkillGem(preferNew), x, z, GHOST);
+  }
+  function burnBlank(x, z) {
+    G.spawnLoot('blank', blankData(), x, z, GHOST);
+  }
   // 无铭技能宝石的掉落几率（首领首杀另外必掉）：普通怪比随机技能宝石的 1.2% 略低
   const BLANK_DROP = (G.BLANK_DROP = { boss: 0.2, elite: 0.04, mob: 0.008 });
   // 辅助宝石的掉落：首领固定掉 boss 颗（第一颗必是还没有的），精英 elite、普通怪 mob 的几率各掉一颗。
@@ -13723,10 +14087,10 @@
       for (let i = 0, n = sealCount(LB.n); i < n; i++) G.spawnLoot('item', G.rollItem(ilvl, Math.max(1, G.rollRarity(rm * LB.rar))), x, z);
       // 火星：直接到账（不掉在地上）；首领第一次倒下另给 bossFirst
       killSpark(e, G.SPARK.boss + (e.bossKind && !save.bossKills[e.bossKind] ? G.SPARK.bossFirst : 0), qk);
-      G.spawnLoot('skill', pickSkillGem(1), x, z);
+      burnSkill(1, x, z); // 技能宝石不再掉（skillpt-live），随机数照抽
       for (let i = 0; i < SUPPORT_DROP.boss; i++) G.spawnLoot('support', pickSupportGem(i ? 0.7 : 1), x, z);
       // 无铭技能宝石：每个首领第一次倒下必掉一颗（第一个区域的首领就是新角色的保底），之后再打有小几率
-      if ((e.bossKind && !save.bossKills[e.bossKind]) || Math.random() < BLANK_DROP.boss) G.spawnLoot('blank', blankData(), x, z);
+      if ((e.bossKind && !save.bossKills[e.bossKind]) || Math.random() < BLANK_DROP.boss) burnBlank(x, z);
       uniqueDrop(e, ilvl);
       G.relicBossDrop(e, ilvl); // 渊契：和烬铸分开掷
       // 击杀区域首领：印烛芯（任何印下都掷，几率按这次进区的印，见 G.fragChance）
@@ -13741,8 +14105,8 @@
       // 还没有任何辅助宝石时，第一只精英必掉一颗
       const needFirst = save.supports.length === 0 && !state.loot.some((l) => l.kind === 'support');
       if (needFirst || Math.random() < SUPPORT_DROP.elite) G.spawnLoot('support', pickSupportGem(needFirst ? 1 : 0.7), x, z);
-      if (Math.random() < SKILL_DROP.elite * G.gemDropK(save.cls)) G.spawnLoot('skill', pickSkillGem(0.7), x, z);
-      if (Math.random() < BLANK_DROP.elite) G.spawnLoot('blank', blankData(), x, z);
+      if (Math.random() < SKILL_DROP.elite * G.gemDropK(save.cls)) burnSkill(0.7, x, z);
+      if (Math.random() < BLANK_DROP.elite) burnBlank(x, z);
       return;
     }
     // 区域刷的普通怪（horde）掉落几率按 G.BALANCE.loot 打折：怪多了一倍，一整区合计约 ×1.15
@@ -13752,9 +14116,9 @@
     const zk = L ? e.hordeK || 1 : 1, kItem = L ? L.item * zk : e.summoned && G.LOOT.summon ? G.BALANCE.loot.item : 1, kGem = L ? L.gem * zk : 1;
     if (Math.random() < G.LOOT.mob * kItem * qk) G.spawnLoot('item', G.rollItem(ilvl, G.rollRarity(rm, ilvl)), x, z);
     if (Math.random() < G.SPARK.mobP * zk) killSpark(e, G.SPARK.mob, qk);
-    if (Math.random() < SKILL_DROP.mob * kGem * G.gemDropK(save.cls)) G.spawnLoot('skill', pickSkillGem(0.7), x, z);
+    if (Math.random() < SKILL_DROP.mob * kGem * G.gemDropK(save.cls)) burnSkill(0.7, x, z);
     if (Math.random() < SUPPORT_DROP.mob * kGem) G.spawnLoot('support', pickSupportGem(0.7), x, z);
-    if (Math.random() < BLANK_DROP.mob * kGem) G.spawnLoot('blank', blankData(), x, z);
+    if (Math.random() < BLANK_DROP.mob * kGem) burnBlank(x, z);
   };
 
   // 击杀的火星：base × (1 + 怪的等级 / 10) × k，直接到账，尸体处飞几粒火星到身上
@@ -13815,14 +14179,13 @@
   }
   G.lampDrop = lampDrop; // 测试用
 
-  G.spawnLoot = function (kind, data, x, z) {
+  // 在落点周围找一个可走、且尽量不与其他掉落（含这一帧「本来会掉」的宝石，见 burnSkill）重叠的位置，返回 [x, z]
+  function lootSpot(x, z) {
     const W = G.world;
-    // 有职业时（class-d2）：这个职业用不上的技能宝石掉下来就是同等级的无铭技能宝石（不浪费）。没有职业时不动
-    if (kind === 'skill' && G.clsDef() && !G.classCanUse(G.save.cls, data.id)) {
-      kind = 'blank';
-      data = { from: data.id };
+    if (ghostT !== state.time) {
+      ghosts.length = 0;
+      ghostT = state.time;
     }
-    // 在落点周围找一个可走、且尽量不与其他掉落重叠的位置
     let bx = x;
     let bz = z;
     let bestScore = -1;
@@ -13834,12 +14197,24 @@
       if (!W.walkable(cx, cz, 0.4)) continue;
       let near = 4;
       for (const l of state.loot) near = Math.min(near, dist(l.x, l.z, cx, cz));
+      for (const l of ghosts) near = Math.min(near, dist(l.x, l.z, cx, cz));
       if (near > bestScore) {
         bestScore = near;
         bx = cx;
         bz = cz;
       }
       if (near >= 1.4) break;
+    }
+    return [bx, bz];
+  }
+  G.spawnLoot = function (kind, data, x, z, ghost) {
+    const W = G.world;
+    const at = lootSpot(x, z);
+    const bx = at[0];
+    const bz = at[1];
+    if (ghost === GHOST) {
+      ghosts.push({ x: bx, z: bz }); // 不再掉的技能 / 无铭宝石（skillpt-live）：只占落点
+      return null;
     }
 
     let label, color, beam;
@@ -13879,77 +14254,6 @@
     G.computeStats(); // 光环宝石自动绑上技能栏就立刻生效：保留魔力要马上算进去
     return free;
   }
-
-  // ---------- 无铭技能宝石 ----------
-  // 手里有几颗。宝石没有等级（gem-nolvl）；save.blankGems 还是一串数（从高到低），新捡到的记当时的下限，旧版本读档时照常是一颗颗有等级的宝石
-  G.blankCount = () => G.save.blankGems.length;
-  // 无铭宝石还有没有用处：还有能学、没学会的技能
-  G.blankUseful = function () {
-    const sk = G.save.skills;
-    return G.blankTargets().some((id) => !sk[id]);
-  };
-  // 收下一颗无铭宝石（满 BLANK_MAX 颗时不收），返回收没收下
-  function addBlank() {
-    const save = G.save;
-    if (save.blankGems.length >= BLANK_MAX) return false;
-    save.blankGems.push(G.gemFloor());
-    save.blankGems.sort((a, b) => b - a);
-    return true;
-  }
-  // 用不上的宝石（学会了的技能宝石、再也学不到新技能的无铭宝石）：还有能学的技能就化成一颗无铭宝石，否则化成火星（G.SPARK.gemDup）。
-  // 返回拾取记录用的 how：{ t: 'dup', blank: true } 或 { t: 'dup', spark: 火星数 }（拾取不弹 toast，pickup-feed）
-  function convertGem(allowBlank) {
-    if (allowBlank && G.blankUseful() && addBlank()) return { t: 'dup', blank: true };
-    return { t: 'dup', spark: G.addSpark(G.sparkAmt(G.SPARK.gemDup, sparkLvl()), 'gem') };
-  }
-  // 无铭宝石能学 / 能升的技能：有职业时只限这个职业能用的
-  G.blankTargets = () => (G.clsDef() ? G.classGems(G.save.cls) : G.GEM_SKILLS);
-  // 用一颗无铭宝石学会一个还没学会的技能（学会了的不能用）。用掉手里记的数最低的那颗（几颗都一样，高的留给可能读这份存档的旧版本）。
-  // 成功返回 { id, slot（放进的技能栏格子，-1 为没有空格） }
-  G.useBlankGem = function (id) {
-    const save = G.save;
-    const sk = G.SKILLS[id];
-    if (!sk || sk.weaponOnly || !save.blankGems.length || save.skills[id]) return null;
-    if (G.clsDef() && !G.classCanUse(save.cls, id)) return null; // 别的职业的技能：学不了
-    save.blankGems.pop();
-    const slot = learnSkill(id);
-    G.sfx('gem');
-    G.persist();
-    return { id, slot };
-  };
-
-  // ---------- 用不了的技能换成无铭宝石（class-exclusive，2026-12-08）----------
-  // 召唤只给掌灯人、装填只给炉匠以后，老角色身上学着、这个职业又用不了的技能：每个可以换一次，换成一颗无铭宝石去学能用的。
-  // 换掉后技能不再算学会，镶着的辅助宝石取下回到辅助宝石栏（宝石还在），刻式选择留着（以后再学会照旧）。
-  // save.clsConv { id: 1 } 记下换过的（只加不减，旧版本读档时丢掉这个键，别的都不受影响）。返回 null = 能换，否则是原因
-  G.convertBlock = function (id) {
-    const S = G.save;
-    if (!G.clsDef() || !G.SKILLS[id] || G.SKILLS[id].weaponOnly || !S.skills[id]) return 'none';
-    if (G.classCanUse(S.cls, id)) return 'usable';
-    if (S.clsConv && S.clsConv[id]) return 'done';
-    if (S.blankGems.length >= BLANK_MAX) return 'full';
-    return null;
-  };
-  // 能换的技能（技能页、换宝石的对话框用）
-  G.convertable = () => (G.clsDef() ? Object.keys(G.save.skills).filter((id) => !G.convertBlock(id)) : []);
-  // 换掉一个：成功返回 { id, sups: 取下的辅助宝石 id }，不能换返回 null
-  G.convertLocked = function (id) {
-    const S = G.save;
-    if (G.convertBlock(id)) return null;
-    const sups = (S.sockets[id] || []).filter(Boolean);
-    delete S.skills[id];
-    delete S.sockets[id];
-    if (S.clsLock) delete S.clsLock[id];
-    for (let i = 0; i < S.bar.length; i++) if (S.bar[i] === id) S.bar[i] = null;
-    if (S.rmbKeep === id) S.rmbKeep = null;
-    if (S.autoSummon && S.autoSummon[id]) S.autoSummon[id] = false;
-    (S.clsConv = S.clsConv || {})[id] = 1;
-    addBlank();
-    G.computeStats();
-    G.sfx('gem');
-    G.persist();
-    return { id, sups };
-  };
 
   // ---------- 火星（forge-live）----------
   // 唯一的入账口：n 是算好的整数（G.sparkAmt）。src 是来源（kill / enc / salvage / sell / gem / quest / soul …），交给拾取记录（G.ui.onSpark）；
@@ -14010,23 +14314,13 @@
         G.persist();
       }
       G.sfx('pickup', { r: loot.data.rarity });
-    } else if (loot.kind === 'skill') {
-      const id = loot.data.id;
-      if (!save.skills[id]) {
-        const free = learnSkill(id);
-        how = { t: 'new', bar: free >= 0 };
-      } else how = convertGem(true); // 学会了的：化成无铭宝石或火星（拾取记录看 how）
-      G.sfx('gem');
-      G.persist();
+    } else if (loot.kind === 'skill' || loot.kind === 'blank') {
+      // 技能点（skillpt-live）：技能宝石 / 无铭宝石不再掉落，也不再有用（掉落不跨读档，地上只会有测试造出来的）：捡起来什么也不给
+      how = { t: 'gone' };
     } else if (loot.kind === 'frag') {
       // 烛芯：按种类计数（熄烛者的开启材料，见 G.FRAGS）
       const F = save.frags;
       F[loot.data] = Math.min(G.FRAG_DROP.max, (F[loot.data] || 0) + 1);
-      G.sfx('gem');
-      G.persist();
-    } else if (loot.kind === 'blank') {
-      if (G.blankUseful() && addBlank()) how = { t: 'new', n: save.blankGems.length };
-      else how = convertGem(false); // 能学的技能都学会了（或已攒满）：化成火星
       G.sfx('gem');
       G.persist();
     } else {
@@ -14703,10 +14997,13 @@
     return zone.level + (rm && rm.lv !== undefined ? rm.lv : Math.floor((rm ? rm.order : 0) / 2));
   }
   function clearEnc() {
+    for (const e of state.enc) if (e.npc && G.world.smithRemove) G.world.smithRemove(e.npc); // 路上的铁匠（forge-wander）：外观不在异兆道具表里，自己收
     state.enc.length = 0;
     state.trader = null;
     if (state.smith) state.smith = null; // 没用掉的免费改造换区作废（forge-core）
   }
+  // 这一种在层级 wi（0 / 1）的权重。铁匠（forge-wander）没说过话（save.smith）、在余烛殿时按 0 算：不进池子，掷的随机数和加他之前一模一样
+  G.encW = (id, wi) => (id === 'smith' && (G.save.smith !== 1 || state.pin) ? 0 : G.ENCOUNTERS[id].w[wi]);
   // 掷这次进区的异兆。force（调试 / 测试）：按给的种类依次放，不掷个数、不看层级的池
   G.rollEncounters = function (zone, tier, force) {
     clearEnc();
@@ -14715,10 +15012,10 @@
     const E = G.ENC, t0 = !((tier | 0) >= 1), wi = t0 ? 0 : 1;
     let n = force ? force.length : t0 ? (Math.random() < E.t0Chance ? 1 : 0) : 1 + (Math.random() < E.second ? 1 : 0);
     if (!n) return state.enc;
-    const pool = force ? force.slice() : G.ENC_IDS.filter((id) => G.ENCOUNTERS[id].w[wi] > 0);
+    const pool = force ? force.slice() : G.ENC_IDS.filter((id) => G.encW(id, wi) > 0);
     const taken = [];
     while (n > 0 && pool.length) {
-      const id = force ? pool[0] : G.weighted(pool, (k) => G.ENCOUNTERS[k].w[wi]);
+      const id = force ? pool[0] : G.weighted(pool, (k) => G.encW(k, wi));
       pool.splice(pool.indexOf(id), 1);
       const D = G.ENCOUNTERS[id];
       const site = W.encSite(D.site, taken, id === 'guard' ? (s) => s.nodeD >= 14 : null); // 雷枢 14 m 内不放守隙
@@ -14747,6 +15044,12 @@
       if (G.world.mobNeed) G.world.mobNeed(['trader']);
     }
     if (kind === 'wanderer') enc.title = G.pick(G.WANDERER_TITLES);
+    if (kind === 'smith') {
+      // 路上的铁匠（forge-wander）：面朝区域入口，这一次进区免费改 free 次（enc 不存档：换区、读档都没了）。外观在 mob-smith 包里，掷出来就开始要
+      site.face = Math.atan2(zone.start.x - site.x, zone.start.z - site.z);
+      enc.free = G.ENCOUNTERS.smith.p.free;
+      if (G.world.mobNeed) G.world.mobNeed(['smith']);
+    }
     return enc;
   }
   const roomClear = (enc) => !enc.roomMobs || enc.roomMobs.every((e) => e.dead);
@@ -14842,7 +15145,7 @@
     for (let i = 0, n = sealCount(LE.n); i < n; i++) G.spawnLoot('item', G.rollItem(lvl, G.rollRarity(rm * LE.rar)), x, z);
     G.addSpark(G.sparkAmt(G.SPARK.encOrb, lvl, 1 + G.runMods.qty), 'enc');
     if (Math.random() < SUPPORT_DROP.elite) G.spawnLoot('support', pickSupportGem(0.7), x, z);
-    if (Math.random() < BLANK_DROP.elite) G.spawnLoot('blank', blankData(), x, z);
+    if (Math.random() < BLANK_DROP.elite) burnBlank(x, z);
   }
   G.encReward = function (R, lvl, x, z) {
     const rm = encRm();
@@ -14852,7 +15155,8 @@
     for (let i = 0, n = R.magic ? sealCount(R.magic) : 0; i < n; i++) G.spawnLoot('item', G.rollItem(lvl, Math.max(1, G.rollRarity(rm * (R.magicRar || 1)))), x, z);
     if (R.spark) G.addSpark(G.sparkAmt(R.spark, lvl, 1 + G.runMods.qty), 'enc');
     if (R.gem) {
-      if (Math.random() < 0.5) G.spawnLoot('skill', pickSkillGem(0.7), x, z);
+      // 技能宝石那一半不再掉（skillpt-live），随机数照抽；辅助那一半照旧
+      if (Math.random() < 0.5) burnSkill(0.7, x, z);
       else G.spawnLoot('support', pickSupportGem(0.7), x, z);
     }
   };
@@ -15172,6 +15476,34 @@
         return true;
       },
     },
+    // 路上的铁匠（forge-wander）：醒来时站出来（W.smithMake，同第一次见面的外观）。F 说话：打招呼、说一句，说完打开铁匠页
+    // （带上这次异兆：G.smith.visit 记下免费次数）；同一次进区再按 F 直接打开。不取 Math.random
+    smith: {
+      wake(enc) {
+        enc.st = 'idle';
+        const s = enc.site;
+        enc.npc = G.world.smithMake ? G.world.smithMake({ x: s.x, z: s.z, face: s.face || 0, name: G.T('铁匠') }) : null;
+        enc.prop = enc.npc; // 互动提示挂的高度和名牌（headY / tagAt）
+      },
+      tick(enc, dt) {
+        if (enc.st !== 'talk') return;
+        enc.t += dt;
+        if (P.dead) return void (enc.st = 'idle');
+        const M = G.SMITH_MEET; // 同第一次见面：手势做完、那句话放完（最多等 M.wait 秒；面板盖着时旁白卡会停住，所以先放完再开）
+        if (enc.t < M.greet || (enc.narr && enc.t < M.wait && G.ui.narrBusy && G.ui.narrBusy('m.smithw'))) return;
+        enc.st = 'done';
+        G.ui.open('smith', enc);
+      },
+      use(enc) {
+        if (enc.st === 'talk') return false;
+        if (enc.st === 'done') return G.ui.open('smith', enc), true;
+        enc.st = 'talk';
+        enc.t = 0;
+        enc.narr = !!(G.ui && G.ui.smithWander && G.ui.smithWander());
+        if (enc.npc && G.world.smithGreet) G.world.smithGreet(enc.npc);
+        return true;
+      },
+    },
     echo: {
       wake() {},
       tick(enc, dt, d, pr) {
@@ -15381,7 +15713,7 @@
         enc.live = true;
         ENC_RUN[enc.kind].wake(enc);
         // 能互动的几种：醒来时提示一句怎么用（同一种只在这次进区提示一次）
-        const HINT = { shrine: G.T('走近即可获得一种增益'), trader: G.T('走近按 F 交易'), box: G.T('走近崩开锁链（会惊醒匣卫）') };
+        const HINT = { shrine: G.T('走近即可获得一种增益'), trader: G.T('走近按 F 交易'), box: G.T('走近崩开锁链（会惊醒匣卫）'), smith: G.T('走近按 F 说话，免费改一次装备') };
         if (HINT[enc.kind]) encNote({ kind: enc.kind, txt: HINT[enc.kind], st: 'hint', once: true }); // 同一种这次游戏只提示一次
       }
       if (enc.pend.length) tickPend(enc, dt);
@@ -15402,6 +15734,7 @@
     if (!enc.live) return false;
     if (enc.kind === 'box') return enc.st === 'idle';
     if (enc.kind === 'trader') return true;
+    if (enc.kind === 'smith') return enc.st !== 'talk' && !!enc.npc;
     if (enc.kind === 'ember') return enc.st === 'open';
     return false;
   }
@@ -15653,11 +15986,10 @@
       const item = G.rollItem(lvl, rar, want[i % want.length]);
       out.push({ kind: 'item', item, price: G.sparkPrice(item.rarity >= 2 ? T.price.rare : T.price.magic, lvl) });
     }
-    // 有职业时只摆能用的宝石；能用的技能都学会了（挑出来的是学会了的）就换成一颗辅助宝石，不摆没用的
+    // 宝石那一格总是辅助宝石（skillpt-live：技能靠技能点学，不再卖技能宝石）。原来「一半摆技能宝石」的那次随机数和挑宝石的随机数照抽
     const gp = G.sparkPrice(T.price.gem, lvl);
-    let gem = Math.random() < 0.5 ? { kind: 'skill', data: pickSkillGem(0.7, true), price: gp } : null;
-    if (!gem || save.skills[gem.data.id]) gem = { kind: 'support', data: pickSupportGem(0.7), price: gp };
-    out.push(gem);
+    if (Math.random() < 0.5) pickSkillGem(0.7, true);
+    out.push({ kind: 'support', data: pickSupportGem(0.7), price: gp });
     // 另外固定一格辅助宝石（辅助种类多了，support-expand）：和上一格不重样
     let sid = pickSupportGem(0.7);
     for (let k = 0; k < 6 && out[out.length - 1].data === sid; k++) sid = pickSupportGem(0.7);
@@ -15821,6 +16153,7 @@
     clearTelegraphs();
     for (const l of state.loot) W.removeMesh(l.mesh);
     state.loot.length = 0;
+    ghosts.length = 0; // 不再掉的宝石的落点（skillpt-live）跟着地上的掉落一起清
     state.timers.length = 0;
     if (state.portal) W.removeMesh(state.portal.mesh);
     state.portal = null;
@@ -16044,14 +16377,16 @@
     const save = G.save, W = G.world, S = state.pin, D = G.RELIC_DROP.pinnacle;
     const first = !save.bossKills.snuffer;
     if (first) {
+      const sk0 = G.skillPtTotal();
       save.bossKills.snuffer = true;
-      toast(G.TF('首次击败「{name}」：获得 2 点天赋点', { name: e.name }), '#ffd75e');
+      // 技能点（skillpt-live）：首杀另给 1 点（按等级给的到上限时不再给）
+      toast(G.skillPtTotal() > sk0 ? G.TF('首次击败「{name}」：获得 2 点天赋点、1 点技能点', { name: e.name }) : G.TF('首次击败「{name}」：获得 2 点天赋点', { name: e.name }), '#ffd75e');
     }
     const PK = save.pinnacle;
     const ilvl = Math.max(1, e.level), x = e.x, z = e.z;
     for (let i = 0; i < 3; i++) G.spawnLoot('item', G.rollItem(ilvl, 2), x, z);
     G.addSpark(G.sparkAmt(G.SPARK.pin, ilvl), 'kill', x, z);
-    G.spawnLoot('blank', blankData(), x, z);
+    burnBlank(x, z); // 无铭宝石不再掉（skillpt-live），随机数照抽
     for (let i = 0; i < 2; i++) G.spawnLoot('support', pickSupportGem(i ? 0.7 : 1), x, z);
     // 巅峰渊契：首杀必掉；之后 chance、连续 pity 次没掉下一次必掉。两件里还没拾到过的优先，都拾到过就各半
     let pid = null;
@@ -16241,6 +16576,7 @@
     clearTelegraphs();
     for (const l of state.loot) W.removeMesh(l.mesh);
     state.loot.length = 0;
+    ghosts.length = 0; // 不再掉的宝石的落点（skillpt-live）跟着地上的掉落一起清
     state.timers.length = 0;
     if (state.portal) W.removeMesh(state.portal.mesh);
     state.portal = null;

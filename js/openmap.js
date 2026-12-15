@@ -1872,10 +1872,10 @@
       let out;
       if (force || !zone || !zone.spec || !zone.spec.open || (G.debug && G.debug.noEnc)) out = rollEnc0.call(this, zone, tier, force);
       else {
-        const wi = (tier | 0) >= 1 ? 1 : 0, pool = G.ENC_IDS.filter((id) => G.ENCOUNTERS[id].w[wi] > 0), list = [];
+        const wi = (tier | 0) >= 1 ? 1 : 0, pool = G.ENC_IDS.filter((id) => G.encW(id, wi) > 0), list = []; // G.encW：没认识铁匠时他的权重按 0 算（game.js）
         const ne = cfgFor(zone.def).enc;
         for (let n = ne ? ne[wi] : wi ? 4 : 3; n > 0 && pool.length; n--) {
-          const id = G.weighted(pool, (k) => G.ENCOUNTERS[k].w[wi]);
+          const id = G.weighted(pool, (k) => G.encW(k, wi));
           pool.splice(pool.indexOf(id), 1);
           list.push(id);
         }
