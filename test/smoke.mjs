@@ -37404,7 +37404,11 @@ async function titleSteps() {
         G.debug.step(0.5);
         P.god = false;
         P.iframe = 0;
+        // 挨打会攒烬魄（save.ult）：这一下只为了让音乐进战斗，攒的还原掉。原来没满时就被算成「录制音乐改了存档」（main 上这里碰巧是满的）
+        const ult0 = G.save.ult;
         G.hurtPlayer(1, 'phys', null);
+        if (ult0 === undefined) delete G.save.ult;
+        else G.save.ult = ult0;
         P.god = true;
         o.ctxNow = G.audio.ctx().currentTime;
         step();
