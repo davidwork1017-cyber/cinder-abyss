@@ -5737,6 +5737,15 @@
     }
     return true;
   }
+  // 持续施放的节奏跨施放保留（bugs-1215）：旋风斩 / 引雷 / 影步连斩每出一下，记下按住不放时下一下该在什么时候（CH.due，按模拟时间）。
+  // 松手再按（连点）时第一下不早于这个时刻，连点不会比按住打得快；停手超过一个间隔就和原来一样，第一下很快出手。
+  // CH.t 每帧在 updatePlayer 里先于施放加上 dt；起手那一帧 updateCast 也会给 c.t 加上这一帧的 dt，所以等待里补回一个 CH.dt
+  const CH = { t: 0, dt: 0, due: {} };
+  // 多等 1 微秒：两边的时间是不同顺序累加的浮点数，正好落在帧边上时连点不该因为舍入早一帧
+  const chanWait = (id) => (CH.due[id] === undefined ? 0 : CH.due[id] - CH.t + CH.dt + 1e-6);
+  const chanMark = (c) => {
+    CH.due[c.id] = CH.t + c.nextT - c.t;
+  };
   // 开始一次施放。只在「能出手」的时刻被调用：手上没有动作，或者上一个动作已经过了可取消的时刻
   function tryStartCast() {
     const save = G.save;
@@ -5835,11 +5844,13 @@
         }
         G.input.tap[slot] = 0;
         if (_fs.e.brokenT > 0 && G.execute(_fs.e)) return true;
-        // 持续施放：第一下当帧闪过去（nextT = 0），lead 秒后落地出刀；之后每 time 秒一刀
+        // 持续施放：第一下当帧闪过去（nextT = 0），lead 秒后落地出刀；之后每 time 秒一刀。
+        // 刚砍过一刀又按（连点）：等到按住时下一刀该闪的时刻，落地也按之后每一刀的 lead 算（cont）
         comboReset();
+        const fw = chanWait(id);
         P.cast = {
-          slot, id, t: 0, fired: false, aim: ang, step: -1, st: null, channel: true, flicker: true,
-          nextT: 0, strikeT: Infinity, pend: null, last: null, lastAng: 0, alt: false, hit: new Map(), // hit：这一轮每个敌人被砍过几次
+          slot, id, t: 0, fired: false, aim: ang, step: -1, st: null, channel: true, flicker: true, cont: fw > 0,
+          nextT: Math.max(0, fw), strikeT: Infinity, pend: null, last: null, lastAng: 0, alt: false, hit: new Map(), // hit：这一轮每个敌人被砍过几次
           cancelT: Infinity, dur: Infinity, pulses: 0, move: sk.move || 0,
         };
         P.face = ang;
@@ -5855,12 +5866,14 @@
       }
       G.input.tap[slot] = 0;
       if (sk.kind === 'spin' && sk.mech !== 'throw') {
-        // 持续施放：没有固定时长，按住就一直转。第一下很快出手，之后每 iv 秒一下；出手之后随时可以接别的动作（刻式「掷旋」是一次普通的掷出）
+        // 持续施放：没有固定时长，按住就一直转。第一下很快出手，之后每 iv 秒一下；出手之后随时可以接别的动作（刻式「掷旋」是一次普通的掷出）。
+        // 连点：第一下不早于按住时的下一下（chanWait）
         comboReset();
         const iv = ctx.time;
+        const f0 = Math.max(Math.min(0.12, iv * 0.4), chanWait(id));
         P.cast = {
           slot, id, t: 0, fired: false, aim: ang, step: -1, st: null, channel: true,
-          fireT: Math.min(0.12, iv * 0.4), nextT: Math.min(0.12, iv * 0.4), cancelT: Infinity, dur: Infinity, pulses: 0, move: sk.move || 0.6,
+          fireT: f0, nextT: f0, cancelT: Infinity, dur: Infinity, pulses: 0, move: sk.move || 0.6,
         };
         G.world.play(P.ent, 'spin', { loop: true, dur: iv * 1.2 });
         G.world.setTrail(G.TYPE_HEX[mainType(ctx)]);
@@ -5869,11 +5882,12 @@
         return true;
       }
       if (sk.kind === 'tether') {
-        // 引雷：持续施放，按住就一直引。第一跳很快出手，之后每 time 秒一跳；加成状态记在这次施放上（停手 / 换技能就从零开始）
+        // 引雷：持续施放，按住就一直引。第一跳很快出手，之后每 time 秒一跳；加成状态记在这次施放上（停手 / 换技能就从零开始）。连点同旋风斩
         comboReset();
+        const f0 = Math.max(Math.min(0.08, ctx.time * 0.4), chanWait(id));
         P.cast = {
           slot, id, t: 0, fired: false, aim: ang, step: -1, st: null, channel: true, tether: true,
-          fireT: Math.min(0.08, ctx.time * 0.4), nextT: Math.min(0.08, ctx.time * 0.4), cancelT: Infinity, dur: Infinity, pulses: 0, move: sk.move || 0.4,
+          fireT: f0, nextT: f0, cancelT: Infinity, dur: Infinity, pulses: 0, move: sk.move || 0.4,
           rampT: 0, rampK: 1, lastZap: -1, lastHit: -1, tgt: null, tgtOn: false, lx: P.x, lz: P.z,
         };
         G.world.play(P.ent, 'cast', { loop: true, dur: 0.5 });
@@ -5985,7 +5999,9 @@
     c.fired = true;
     c.cancelT = 0;
     c.pulses++;
+    state.stats.chanP = (state.stats.chanP || 0) + 1; // 测试用：持续施放一共出了几下（连点 / 按住对比）
     c.nextT += ctx.time; // 出手速度中途变了（迅捷、天赋）也按新的间隔走
+    chanMark(c);
     G.execSkill(ctx);
     if (ctx.sk.mech === 'pull' && c.pulses >= ctx.sk.pull.max && P.cast === c) whirlSlam(c); // 旋涡斩：转满就砸
   }
@@ -6096,6 +6112,7 @@
       if (c.t < c.strikeT) return;
       c.pend = null;
       c.pulses++;
+      state.stats.chanP = (state.stats.chanP || 0) + 1;
       flickerStrike(c, e);
       return;
     }
@@ -6147,7 +6164,7 @@
     }
     W.burst(P.x, 1.0, P.z, hex, 8, 2.4, 0.22);
     W.shadeFx(ox, oz, P.x, P.z); // vfx4：高画质的影子残像 / 擦痕（只是画面）
-    const lead = Math.min(sk.lead[c.last ? 1 : 0], ctx.time * 0.55);
+    const lead = Math.min(sk.lead[c.last || c.cont ? 1 : 0], ctx.time * 0.55);
     const leadNext = Math.min(sk.lead[1], ctx.time * 0.55);
     P.iframe = Math.max(P.iframe, lead * 0.95); // 到出刀那一刻已经过期
     c.fired = true;
@@ -6159,6 +6176,7 @@
     c.alt = !c.alt;
     c.strikeT = c.t + lead;
     c.nextT = c.strikeT + ctx.time - leadNext; // 两刀之间隔 time 秒（出手速度中途变了也按新的走）
+    chanMark(c);
     P.face = c.aim = Math.atan2(e.x - P.x, e.z - P.z);
     W.play(P.ent, c.alt ? 'flicker' : 'flicker2', { dur: lead + 0.17, contact: lead });
     W.setTrail(G.TYPE_HEX[mainType(ctx)]);
@@ -6306,9 +6324,10 @@
     comboReset();
     let first = 0;
     if (sk.rtype === 'flamer') first = 0.04;
-    else if (sk.rtype === 'revolver') first = g.reloadT > 0 ? g.reloadT : 0.03;
+    else if (sk.rtype === 'revolver') first = g.reloadT > 0 ? g.reloadT + CH.dt + 1e-6 : 0.03; // 装填中：装完那一帧才开火（和按住一样；起手这一帧 c.t 也加了 dt）
     else if (sk.draw) first = sk.draw / ctx.speed;
-    first = Math.max(first, g.cdT);
+    // 上一发的间隔还没走完（连点）：等它走完。cdT 这一帧已经减过 dt，起手这一帧 updateRanged 又给 c.t 加上 dt，补回一个 CH.dt（bugs-1215：原来连点每发早一帧）
+    if (g.cdT > 0) first = Math.max(first, g.cdT + CH.dt + 1e-6);
     P.cast = {
       slot, id: ctx.id, t: 0, fired: false, aim: ang, step: -1, st: null, channel: true, ranged: true, rtype: sk.rtype,
       nextT: first, cancelT: Infinity, dur: Infinity, pulses: 0, move: sk.move, emberT: 0,
@@ -8400,8 +8419,9 @@
     if (VS.disc) discOff();
     const flight = len / S.speed;
     VS.disc = {
+      fl: flight,
       x: P.x + ai.dx * 0.8, z: P.z + ai.dz * 0.8, tx: P.x + ai.dx * len, tz: P.z + ai.dz * len, ph: 'out', t: 0,
-      hover: Math.max(S.hover, S.trip - 2 * flight), ctx, hits: new Map(),
+      hover: Math.max(S.hover, S.trip - 2 * flight), ctx, hits: new Map(), t0: CH.t, // t0：掷出的时刻（召回后的冷却按它算，见 vRecast）
       // skill-b3b：扔出去的是共用的「旋转刃」件（大一号、偏武器的铜色）；脚下原来的奶油色圈 → 一圈很淡的暗色尘痕虚线
       fx: W.kv('blade', { hex: 0xe8c9a0, tint: 0xc8a478, s: 1.3, rx: Math.PI / 2, y: 1.0 }), ring: W.kv('glyph', { hex: 0x4a4038, s: S.r * Math.sqrt(ctx.area) * 2, y: 0.05, k: 1, edge: 1, dash: 14, ew: 0.07 }),
     };
@@ -8440,8 +8460,15 @@
           c.ph = 'hover';
           c.t = 0;
         } else {
-          // 回到手里
+          // 回到手里。提前召回的（rc）：下一次掷出不早于整趟飞完的时刻（bugs-1215：原来召回再掷，连点比按住打得快七成多），技能栏照常显示冷却
           W.burst(P.x, 1.0, P.z, 0xe8c9a0, 6, 2, 0.2);
+          if (c.rc) {
+            const trip = 2 * c.fl + c.hover, left = c.t0 + trip - CH.t;
+            if (left > 0 && !(P.cds.whirl >= left)) {
+              P.cds.whirl = left;
+              P.cdMax.whirl = trip;
+            }
+          }
           return discOff();
         }
       } else {
@@ -8702,6 +8729,7 @@
       if (VS.disc.ph !== 'back') {
         VS.disc.ph = 'back';
         VS.disc.t = 0;
+        VS.disc.rc = true;
       }
       return 1;
     }
@@ -13876,6 +13904,8 @@
 
     // 各种计时
     for (const id in P.cds) if (P.cds[id] > 0) P.cds[id] = Math.max(0, P.cds[id] - dt);
+    CH.t += dt; // 持续施放跨施放的节奏（chanWait）
+    CH.dt = dt;
     tickCharges(dt); // 储能：补存货
     fkTick(dt); // 影步连斩：随时间攒层
     tickRanged(dt);
