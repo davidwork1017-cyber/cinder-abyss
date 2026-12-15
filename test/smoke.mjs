@@ -32084,43 +32084,47 @@ async function ultSteps() {
     return '穿透 +1、火舌 ×' + r.flamer.r5;
   });
 
-  await step('枪械超载·快结束闪暗：最后 1 秒特效的亮度倍数（G.fxEndPulse，按剩余的模拟时间）暗下去 3 次、最暗 35%、一次比一次快，其余时候都是 1；到点结束的超载里只在最后 1 秒小于 1', async () => {
+  await step('枪械超载·快结束闪烁：最后 1 秒特效的亮度倍数（G.fxEndPulse，按剩余的模拟时间）先短短亮一下（1.6），再亮（1.3）灭（0.25）地闪 3 次、一次比一次快，最后一次灭正好灭到结束；其余时候都是 1；到点结束的超载里只在最后 1 秒不是 1', async () => {
     await loadRaw(12, null, 'forge');
     const r = await ev(() => {
       const P = G.player, out = { curve: [] };
       for (let i = 0; i <= 30; i++) out.curve.push(+G.fxEndPulse(1.5 - i * 0.05, 1).toFixed(3));
-      // 最暗的几个点（局部最小）出现的剩余时间
-      const mins = [];
-      let prev = 2, down = false;
-      for (let i = 0; i <= 2000; i++) {
-        const left = 1 - i / 2000, v = G.fxEndPulse(left, 1);
-        if (v > prev && down) mins.push([+(left + 1 / 2000).toFixed(3), +prev.toFixed(3)]);
-        down = v < prev;
-        prev = v;
+      // 最后 1 秒按 1/2000 秒扫一遍：一段一段记下来 [值, 开始时的剩余时间, 时长]
+      const segs = [];
+      const vals = new Set();
+      for (let i = 1; i < 2000; i++) {
+        const left = 1 - i / 2000, v = G.fxEndPulse(left, 1), last = segs[segs.length - 1];
+        vals.add(v);
+        if (last && last[0] === v) last[2] = +(last[1] - left + 1 / 2000).toFixed(4);
+        else segs.push([v, +left.toFixed(4), 1 / 2000]);
       }
-      out.mins = mins;
+      out.segs = segs;
+      out.vals = [...vals].sort();
       U.arena('off');
       U.wpn('gatling');
       G.save.ult = 100;
       G.press('KeyV');
-      let n = 0, early = 1, late = 1;
+      let n = 0, early = [1, 1], lateSeen = new Set(), lastK = null;
       while (!P.overload && n++ < 60) G.tick(1 / 60);
       while (P.overload && n++ < 600) {
         const k = G.fxEndPulse(P.overload.t, 1);
-        if (P.overload.t > 1) early = Math.min(early, k);
-        else late = Math.min(late, k);
+        if (P.overload.t > 1) early = [Math.min(early[0], k), Math.max(early[1], k)];
+        else { lateSeen.add(k); lastK = k; }
         G.tick(1 / 60);
       }
       out.early = early;
-      out.late = +late.toFixed(3);
+      out.late = [...lateSeen].sort();
+      out.lastK = lastK;
       return out;
     });
-    const c = r.curve;
+    const c = r.curve, sg = r.segs, offs = sg.filter((q) => q[0] === 0.25);
     assert(c.slice(0, 11).every((v) => v === 1) && c[30] === 1, '剩 1 秒以前和结束那一刻都是 1：' + JSON.stringify(c));
-    assert(r.mins.length === 3 && r.mins.every((m) => Math.abs(m[1] - 0.35) < 0.01), '暗下去 3 次、每次到 35%：' + JSON.stringify(r.mins));
-    assert(r.mins[0][0] - r.mins[1][0] > r.mins[1][0] - r.mins[2][0], '一次比一次快：' + JSON.stringify(r.mins));
-    assert(r.early === 1 && r.late < 0.4, '超载里只在最后 1 秒变暗：' + JSON.stringify(r));
-    return '最暗处在剩 ' + r.mins.map((m) => m[0]).join(' / ') + ' 秒';
+    assert(JSON.stringify(r.vals) === '[0.25,1.3,1.6]', '只有三个值：灭 0.25、亮 1.3、开头亮一下 1.6（方波，不是慢慢暗）：' + JSON.stringify(r.vals));
+    assert(JSON.stringify(sg.map((q) => q[0])) === '[1.6,1.3,0.25,1.3,0.25,1.3,0.25]', '亮一下 → 亮灭 3 次，最后是灭：' + JSON.stringify(sg));
+    assert(sg[0][2] < 0.09 && offs.every((q) => q[2] >= 0.1 && q[2] <= 0.22) && offs[0][2] > offs[1][2] && offs[1][2] > offs[2][2], '开头那一下不到 0.09 秒；每次灭 0.1–0.22 秒、一次比一次短：' + JSON.stringify(sg));
+    assert(Math.abs(offs[2][1] - offs[2][2]) < 0.002, '最后一次灭正好灭到结束：' + JSON.stringify(offs[2]));
+    assert(r.early[0] === 1 && r.early[1] === 1 && JSON.stringify(r.late) === '[0.25,1.3,1.6]' && r.lastK === 0.25, '超载里只在最后 1 秒闪，结束前最后一帧是灭的：' + JSON.stringify(r));
+    return '灭在剩 ' + offs.map((q) => q[1] + '（' + q[2] + ' 秒）').join(' / ');
   });
 
   // ---------- 天裂坠星（引星人，star-ult）----------
