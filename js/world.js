@@ -40376,18 +40376,19 @@
       _kvp.set(b.x, y + 0.06 * Math.sin(t * 7 + i), b.z);
       _kve.set(0.15, t * 2.4 + i * 1.7, 0, 'YXZ');
       _kvq.setFromEuler(_kve);
-      _kvs.set(0.1, 0.26, 0.1);
+      _kvs.set(0.15, 0.4, 0.15); // 玩法镜头下要看得出是一枚冰晶（0.1 × 0.26 时像素画面里只剩两三个像素）
       _pm.compose(_kvp, _kvq, _kvs);
       d2bLin(0x9fd8f2, 1);
       vsNow(VSH.crystal, _dc.r, _dc.g, _dc.b, 0.25 + 0.25 * (1 - f), 0.55, 0);
       // 引信：脚下一圈断续的冰蓝细边，从大往小收，收到身边就碎（不是敌方预警的红边）
       if (!e) continue;
-      const R = (e.r || 0.5) + 0.3 + 0.9 * f, n = lo ? 5 : 10, seg = ((TAU * R) / n) * 0.5;
-      d2bLin(0x8fd0f8, 0.7);
+      // 圈贴着身子（半径 +0.65 → +0.15 米）：怪挤在一起时各是各的一圈，不搅成一片碎线；线段盖住六成圆周、宽 0.07 米
+      const R = (e.r || 0.5) + 0.15 + 0.5 * f, n = lo ? 8 : 14, seg = ((TAU * R) / n) * 0.6;
+      d2bLin(0x9fdcff, 0.9);
       for (let k = 0; k < n; k++) {
         const a = (k / n) * TAU + i;
-        mFlat(b.x + Math.sin(a) * R, 0.07, b.z + Math.cos(a) * R, a + Math.PI / 2, 0.045, seg);
-        vsNow(VSH.bar, _dc.r, _dc.g, _dc.b, 0.08, 0.3, 0);
+        mFlat(b.x + Math.sin(a) * R, 0.07, b.z + Math.cos(a) * R, a + Math.PI / 2, 0.07, seg);
+        vsNow(VSH.bar, _dc.r, _dc.g, _dc.b, 0.12, 0.3, 0);
       }
     }
   }
