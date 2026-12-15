@@ -989,6 +989,29 @@ await step('战斗数据（play-stats）：设置里点「复制」，剪贴板�
   }
 }, { own: true });
 
+// 重载前等录制音乐没有在拉的文件（卸载放音频、竖屏两步用）：换画质会让 music-rec 按新的采样率重新拉标题曲（门 0.5 秒后开），
+// 重载要是正好切断这次 fetch，WebKit 会报「Fetch API cannot load … due to access control checks」（代码里已经 catch，WebKit 照样报页面错误）。
+// 先等 G.music 走完两拍（music-rec 的 step 处理过新画质），再等标题曲 ready / err、没有 loading 的曲子和短音乐（最多 60 秒，等不到就报出状态）
+const musicSettled = async (why) => {
+  const t0 = await ev(() => G.music.state().ticks);
+  const settled = () => {
+    const r = G.musicRec.state(), ts = Object.values(r.tracks || {}), ss = Object.values(r.stings || {});
+    if (ts.some((t) => t.state === 'loading') || ss.some((t) => t.state === 'loading')) return false;
+    if (r.src !== 'rec' || !G.audio.running()) return true;
+    if (!r.manifest) return !!r.err; // 清单还在拉
+    if (!r.zone || r.none) return true;
+    const ex = r.tracks.explore;
+    return !ex || ex.state === 'ready' || ex.state === 'err';
+  };
+  try {
+    await until((t0) => G.music.state().ticks >= t0 + 2, t0, 10000);
+    await until(settled, null, 60000);
+  } catch (e) {
+    const st = await ev(() => { const r = G.musicRec.state(); return { src: r.src, manifest: r.manifest, zone: r.zone, err: r.err, lite: r.lite, tracks: r.tracks, stings: r.stings, ticks: G.music.state().ticks, running: G.audio.running() }; });
+    throw new Error(why + '：录制音乐 60 秒内没停下拉文件：' + JSON.stringify(st));
+  }
+};
+
 // ---------- 卸载放音频（webkit-crash）：WebKit 重载时不回收还在放声音的 AudioContext，js/audio.js 在 pagehide 里自己放掉整张音频图 ----------
 await step('卸载放音频（webkit-crash）：高 / 低画质各重载一次——重载后卷积的后台线程不留在 WebProcess 里，pagehide 时写的存档完好（标记的火星、等级、职业、区域、画质）；音频图放掉以后页面又显示时，下一次点按重建声音、音乐接着放', async () => {
   const titleReady = () => until(() => window.G && G.ui && G.ui.titleOn && G.ui.titleOn() && document.getElementById('title').classList.contains('ready'), null, 120000);
@@ -997,28 +1020,6 @@ await step('卸载放音频（webkit-crash）：高 / 低画质各重载一次�
     if (await ev(() => G.audio.running())) return;
     await page.touchscreen.tap(24, Math.round(dev.viewport.height * 0.55));
     await until(() => G.audio.running(), null, 20000);
-  };
-  // 重载前等录制音乐没有在拉的文件：换画质会让 music-rec 按新的采样率重新拉标题曲（门 0.5 秒后开），
-  // 重载要是正好切断这次 fetch，WebKit 会报「Fetch API cannot load … due to access control checks」（代码里已经 catch，WebKit 照样报页面错误）。
-  // 先等 G.music 走完两拍（music-rec 的 step 处理过新画质），再等标题曲 ready / err、没有 loading 的曲子和短音乐（最多 60 秒，等不到就报出状态）
-  const musicSettled = async (why) => {
-    const t0 = await ev(() => G.music.state().ticks);
-    const settled = () => {
-      const r = G.musicRec.state(), ts = Object.values(r.tracks || {}), ss = Object.values(r.stings || {});
-      if (ts.some((t) => t.state === 'loading') || ss.some((t) => t.state === 'loading')) return false;
-      if (r.src !== 'rec' || !G.audio.running()) return true;
-      if (!r.manifest) return !!r.err; // 清单还在拉
-      if (!r.zone || r.none) return true;
-      const ex = r.tracks.explore;
-      return !ex || ex.state === 'ready' || ex.state === 'err';
-    };
-    try {
-      await until((t0) => G.music.state().ticks >= t0 + 2, t0, 10000);
-      await until(settled, null, 60000);
-    } catch (e) {
-      const st = await ev(() => { const r = G.musicRec.state(); return { src: r.src, manifest: r.manifest, zone: r.zone, err: r.err, lite: r.lite, tracks: r.tracks, stings: r.stings, ticks: G.music.state().ticks, running: G.audio.running() }; });
-      throw new Error(why + '：录制音乐 60 秒内没停下拉文件：' + JSON.stringify(st));
-    }
   };
   const out = [];
   // forge-live：标记写在火星上（原来写在第一种通货上）
@@ -1083,6 +1084,7 @@ await step('卸载放音频（webkit-crash）：高 / 低画质各重载一次�
 
 // ---------- 竖着拿 iPhone：「横屏开始」→ 旋转横屏（iPhone 没有 screen.orientation.lock），在转过的画面里新游戏、走、打、开背包 ----------
 await step('竖屏（iPhone 竖着拿）：标题画面点「横屏开始」→ 画面转 90°；转着新建角色（选职业、重载后接着转）、摇杆往画面右边走、按住主攻放技能、顶栏开背包', async () => {
+  await musicSettled('竖屏 第一次重载前'); // 前一步留下的标题曲还在拉时重载会切断它（WebKit 报 access control checks）
   await page.setViewportSize({ width: 390, height: 664 });
   await page.reload();
   await until(() => window.G && G.ui && G.ui.titleOn && G.ui.titleOn() && document.getElementById('title').classList.contains('ready'), null, 120000);
@@ -1099,6 +1101,8 @@ await step('竖屏（iPhone 竖着拿）：标题画面点「横屏开始」→ 
   await until(() => G.ui.classView && G.ui.classView());
   await tap('[data-tact="cl-sel"][data-cls]'); // B4b：窄屏的职业在一排标签里（.cl-tab）
   // 点「确定」会重载页面：先等着导航再点（只等 load 的话，旧页面本来就 load 完了，接下来的读取可能落在重载途中）
+  // 点「横屏开始」是第一下手势：声音打开、录制音乐开始拉标题曲；紧接着确定职业就重载，会切断这次 fetch。先等它拉完
+  await musicSettled('竖屏 选职业重载前');
   const nav = page.waitForNavigation({ timeout: 120000 }).catch(() => {});
   await tap('[data-tact="cl-ok"]');
   await nav;

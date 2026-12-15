@@ -3103,6 +3103,11 @@
           (sk.mech === 'lance' ? G.T('扎中第一个敌人就停') : sk.mech === 'fork' ? G.TF('前 {n} 个敌人脚下各刺出两道 {l} 米的岔脊（伤害 {pct}%）', { n: sk.fork.max, l: fmt1(sk.fork.len * k), pct: Math.round(sk.fork.k * 100) }) : G.T('同一次施放每个敌人只中一下')) + '</div>';
       } else if (sk.kind === 'burst' && sk.focus) {
         note += G.TF('<div class="sk-anote"><i></i>只打身边 {r} 米内最近的 1 个 · 连着第 {n} 下过载 ×{k}（平均击中已按这个折算）</div>', { r: fmt1(sk.radius * Math.sqrt(ctx.area)), n: sk.focus.n, k: sk.focus.k });
+      } else if (sk.kind === 'round' && sk.pellet) {
+        // 反冲弹（recoil-shotgun）：霰弹，形状不跟手里的枪走
+        const S0 = sk.pellet, ex = Math.max(0, ctx.proj - 1);
+        note += G.TF('<div class="sk-anote"><i></i>{n} 粒，每粒 {pct}% · 锥面 {c}° · 射程 {r} 米（{near} 米外越远越弱）· 同一个敌人最多中 {cap} 粒', { n: S0.n + 2 * ex, pct: Math.round(S0.k * 100), c: Math.round(Math.min(S0.coneMax || 70, S0.cone + 8 * ex)), r: fmt1(S0.range), near: fmt1(S0.near), cap: S0.cap || S0.n }) +
+          (G.roundGun() ? G.TF(' · 伤害按右键连射 {s} 秒算', { s: sk.basicSec }) : '') + '</div>';
       } else if (sk.kind === 'round') {
         // 特殊弹（class-d2b1）：弹的形状跟手里的枪走
         const sh = G.roundShape(), gun = G.roundGun();
