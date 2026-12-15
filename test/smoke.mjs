@@ -28589,7 +28589,7 @@ async function d2bSteps() {
     assert(r.gems === 30 && r.pool0 === 20 && r.old && r.poolC === 30 && r.k0 === 1 && Math.abs(r.kC - 1.5) < 1e-9, '宝石池 / 掉率不对（hunter-kit：+ 索命印，30 / 20）：' + JSON.stringify(r));
     assert(r.need === 'gun,gun,gun,gun' && r.clsOnly, '装填（铁水 / 雷楔 / 霜霰）只能装在枪上（class-exclusive：原来枪 + 猎弓）、反冲弹只能装在枪上，都只在有职业时掉：' + JSON.stringify(r));
     assert(JSON.stringify(r.cnt) === JSON.stringify({ guard: 10, hunt: 12, star: 12, lamp: 13, forge: 10 }), '各职业能用的宝石数不对（imbue 批：装填给枪 + 猎弓，夜猎 +3；skill-rework：影步连斩只给双匕、旋风斩只给重兵，烬卫 −1、夜猎 −1；summon-casters：三个召唤只给法器，烬卫 / 夜猎 / 炉匠各 −3；class-exclusive：召唤只给掌灯人、装填只给炉匠，引星人 −4、夜猎 −3；hunter-kit：索命印，夜猎 +1）：' + JSON.stringify(r.cnt));
-    assert(r.per.lamp === 'banner:14,wand:14,lantern:14' && r.per.forge === 'gatling:10,flamer:10,revolver:10', '每把武器能用的宝石数不对：' + JSON.stringify(r.per));
+    assert(r.per.lamp === 'banner:13,wand:13,lantern:13' && r.per.forge === 'gatling:10,flamer:10,revolver:10', '每把武器能用的宝石数不对：' + JSON.stringify(r.per));
     return JSON.stringify(r.cnt) + ' · 掌灯人 ' + r.per.lamp;
   });
 
@@ -28622,7 +28622,7 @@ async function d2bSteps() {
       })
     );
     assert(r.lampEq && !r.guard && !r.hunt && !r.star && !r.forge, '只有掌灯人能装提灯：' + JSON.stringify(r));
-    assert(r.basic === 'basic_lantern' && r.ws === 'lendfire' && r.spells === 14 && r.round, '提灯：普攻点灯、R 借火，8 个法术 + 6 个通用都能放，特殊弹不行：' + JSON.stringify(r));
+    assert(r.basic === 'basic_lantern' && r.ws === 'lendfire' && r.spells === 13 && r.round, '提灯：普攻点灯、R 借火，7 个法术 + 6 个通用都能放（tower-star：雷塔改给引星人，14 → 13），特殊弹不行：' + JSON.stringify(r));
     assert(r.gatling && r.flamer && r.revolver && r.none === 'weapon,weapon,weapon,weapon' && r.blade === 'weapon,weapon,weapon,weapon', '特殊弹要拿着枪：' + JSON.stringify(r));
     return '提灯 14 个宝石，特殊弹 3 种枪都能放';
   }));
@@ -36010,7 +36010,7 @@ async function classSteps() {
     cleanText(v.txt, '职业选择');
     await page.click('.cl-card[data-cls="star"]');
     v = await ev(() => ({ sel: G.ui.classView().sel, gear: G.player.ent.gearType, alt: document.querySelector('#title [data-view="cls"] .alt-d').innerText, stored: localStorage.getItem('cinder-abyss-save-v1') }));
-    assert(v.sel === 'star' && v.alt.includes('能学的技能：') && v.alt.includes('陨火') && !v.alt.includes('雷塔') && v.alt.includes('引星人 · 望天'), '选中引星人后 Alt 详情不对（class-exclusive：雷塔只给掌灯人；skillpt-live：「能用的技能宝石」改成「能学的技能」）：' + JSON.stringify(v));
+    assert(v.sel === 'star' && v.alt.includes('能学的技能：') && v.alt.includes('陨火') && v.alt.includes('雷塔') && !v.alt.includes('仆从') && v.alt.includes('引星人 · 望天'), '选中引星人后 Alt 详情不对（class-exclusive：召唤只给掌灯人；tower-star：雷塔改给引星人，列表里有雷塔；skillpt-live：「能用的技能宝石」改成「能学的技能」）：' + JSON.stringify(v));
     assert(v.stored === null, '选职业时还不该写存档');
     const gStaff = await ev(() => { const g = G.player.ent.gearType; G.world.setPlayerGear({ weapon: { slot: 'weapon', baseIdx: 1, rarity: 0 } }); return g === G.player.ent.gearType; });
     assert(gStaff, '选中引星人时主角手里应换成长杖');
@@ -36759,7 +36759,7 @@ async function slotSteps() {
       const start = Object.keys(S.skills).find((id) => G.GEM_SKILLS.indexOf(id) >= 0);
       out.p0 = G.skillPoints();
       out.last = G.forgetBlock(start);
-      out.none = G.learnBlock('arc'); // 雷塔只给掌灯人
+      out.none = G.learnBlock('thrall'); // 召唤只给掌灯人（tower-star：原来拿雷塔当例子，雷塔现在引星人能学）
       const own = G.learnable();
       const a = own[0], b = own[1];
       out.la = G.learnSkillPt(a);
@@ -36790,7 +36790,7 @@ async function slotSteps() {
       out.v2 = S.variants[a];
       return Object.assign(out, { a, sup });
     });
-    assert(r.p0.total === 7 && r.p0.used === 1 && r.p0.free === 6 && r.last === 'last' && r.none === 'none', '20 级新引星人：7 点（含起手）、只会起手时不能遗忘、雷塔学不了：' + JSON.stringify(r));
+    assert(r.p0.total === 7 && r.p0.used === 1 && r.p0.free === 6 && r.last === 'last' && r.none === 'none', '20 级新引星人：7 点（含起手）、只会起手时不能遗忘、烬骸仆从学不了：' + JSON.stringify(r));
     assert(r.la && r.la.id === r.a && r.known === 'known' && r.p1.used === 3 && r.p1.free === 4, '学会应花 1 点：' + JSON.stringify(r));
     assert(r.cost[0] === r.cost[1] && r.cost[0] > 0 && r.poor === 'cost' && r.combat === 'combat', '遗忘的价钱 / 火星不够 / 战斗中：' + JSON.stringify(r));
     const f = r.after;
