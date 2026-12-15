@@ -960,7 +960,7 @@
     //   冰晶还没碎、钉着的敌人先死了：冰晶跳到 hop 米内最近的、还没钉冰晶的敌人身上（看得见的），没有就碎在原地。首领照常吃阈值和免疫
     frostbind: {
       name: '霜结', icon: '结', color: '#a8dcff', tags: ['weapon', 'attack', 'cold'], kind: 'rfrostbind', weaponOnly: true, wtype: 'emberbow', rgauge: true,
-      wm: 1, basicOf: 'basic_emberbow', basicSec: 1.0, conv: { cold: 1 }, ailment: 100, time: 0.3, mana: 0, cd: 0,
+      wm: 1, basicOf: 'basic_emberbow', basicSec: 3.5, conv: { cold: 1 }, ailment: 100, time: 0.3, mana: 0, cd: 0,
       n: 6, range: 12, fuse: 1.0, hop: 4,
       w: 1, kb: 0.3, poise: 12, stop: 40, move: 0.5,
       wclip: 'fire_emberbow',
