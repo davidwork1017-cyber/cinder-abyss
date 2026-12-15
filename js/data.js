@@ -279,7 +279,8 @@
     //   没有生命、不挨打、不嘲讽，不算召唤物数量。回响镶不上（再放一次只会替换刚立的塔）
     arc: {
       name: '雷塔', icon: '塔', color: '#ffe45e', tags: ['spell', 'chaining', 'light', 'duration'], kind: 'chain', deploy: true, noSup: ['echo'],
-      dmg: { light: [13.7, 31.9] }, time: 0.5, mana: 18, cd: 0, range: 12,
+      // tower-star 定数（引星人同装备，规则 (a)）：塔和主力法术同时打，所以按「副手技能」定——单放和陨火 / 坠凌一档，掷焰 + 雷塔不超过掷焰 + 别的副手的 1.2 倍
+      dmg: { light: [8.9, 20.7] }, time: 0.5, mana: 18, cd: 0, range: 12,
       cap: 1, rate: 1.0, reach: 9, chain: 3, ailment: 60, w: 1, kb: 0.4, poise: 14, // cap 固定 1：绵延只让它活得久，不加上限
       tower: { dur: 12, charge: 0.3, jump: 6, heavy: { every: 3, k: 2, charge: 0.7 } },
       desc: '在准星处立起一座雷塔，持续 12 秒，每秒劈下一道雷，连锁 3 次；每第 3 道是重雷，伤害翻倍。大幅累积闪电异常值。',
@@ -1113,7 +1114,7 @@
       b: {
         name: '浮塔', pack: '跟着你走；每下轻一些',
         desc: '放出一座浮塔跟着你飘，持续 12 秒，每 0.55 秒放一道电，连锁 3 次。', alt: '只能有 1 座，再放替换旧的。施法速度越快，放电越勤。',
-        set: { mech: 'follow', rate: 0.55, dmg: { light: [9.0, 21.1] }, tower: { charge: 0.12, heavy: null }, follow: { side: 1.4, back: 0.7, lift: 1.1, lag: 6 } },
+        set: { mech: 'follow', rate: 0.55, dmg: { light: [5.9, 13.7] }, tower: { charge: 0.12, heavy: null }, follow: { side: 1.4, back: 0.7, lift: 1.1, lag: 6 } },
       },
     },
     meteor: {

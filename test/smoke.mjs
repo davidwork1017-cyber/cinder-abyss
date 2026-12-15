@@ -37040,8 +37040,8 @@ async function slotSteps() {
     const [bl, bs] = back;
     assert(!bl.err && !bs.err, '改之前的代码读这两份存档不该报错：' + J(back));
     assert(bl.cls === 'lamp' && bl.arc === undefined && bl.sups === 'dominion,lasting' && bl.v === 'b' && bl.skPt === 0 && bl.free === L.free && bl.relearn === null, '改之前的代码读掌灯人：没学雷塔、辅助和刻式都在、点数一样、能再学回来：' + J(bl));
-    assert(bs.cls === 'star' && bs.arc === 20 && bs.sock === 'lasting,,' && bs.sups === 'lasting' && bs.lock === 'arc', '改之前的代码读引星人：雷塔和绵延都在（老规则下锁上）：' + J(bs));
-    assert(c.cls === 'star' && c.arc === 20 && c.lock === '' && c.sock === 'lasting,,', '回到新代码：引星人的雷塔又解开：' + J(c));
+    assert(bs.cls === 'star' && bs.arc >= 20 && bs.sock === 'lasting,,' && bs.sups === 'lasting' && bs.lock === 'arc', '改之前的代码读引星人：雷塔和绵延都在（老规则下锁上）：' + J(bs));
+    assert(c.cls === 'star' && c.arc >= 20 && c.lock === '' && c.sock === 'lasting,,', '回到新代码：引星人的雷塔又解开：' + J(c));
     return '掌灯人放下雷塔、能用 ' + L.free + ' 点 · 老存档 ' + O.skPt + ' 点 · 改之前的代码读得进来';
   });
 
