@@ -14921,6 +14921,7 @@
   }
   W.emitWorld = emitWorld;
   W.grip5Off = false; // 测试用：true 时不用 skill-5a 按握法加的动作版本 / 持枪找平 / 左轮提前抬枪，用来证明它们只动画面
+  W.aimTurnOff = false; // 测试用：true 时端枪不追准星、上身不补角（gun-aim-turn），用来证明它只动画面
   W.emitOff = false; // 测试用：true 时弹丸画面不从出手点出来（直接画在弹道上），用来证明出手点只动画面
   // 模拟这一步里（还没摆这一帧的姿势）要出手点时：上一帧的姿势 + 玩家这一帧已经走开的那一段
   function emitEst(ent, out, hand) {
@@ -18004,14 +18005,20 @@
   const _ikT = new Float32Array(9);
   // 拉弓时上身先转向这一箭（ent.aimYaw：这次出手的世界朝向，game 里设）。朝向（drawFace）还在追准星的那几帧，差的角度（封顶 LEAD_MAX）
   // 加在脊柱的 ry 上，模型空间里两只手的轨迹也绕同一根轴转同样的角度：箭始终顺着准星拉，右手不会跟着还没转过来的身子往背后拉
-  const LEAD_MAX = 1.2, _lead = { a: 0, x: 0, y: 0, z: 0, ax: 0, ay: 1, az: 0 };
-  function bowLead(ent) {
+  // 端枪瞄准（gun-aim-turn，ent.gunAim 由 game 的 gunAimVis 设）也走这一套：开火 / 站 / 跑的上身转向准星，封顶 GUN_LEAD，胯慢一点跟上。
+  // 机炮 / 喷枪的手在胸口坐标系里，自然跟着脊柱转；左轮的手在模型空间，由 leadRot 绕同一根轴转过去
+  const LEAD_MAX = 1.2, GUN_LEAD = 1.0, _lead = { a: 0, x: 0, y: 0, z: 0, ax: 0, ay: 1, az: 0 };
+  W.GUN_LEAD = GUN_LEAD;
+  // 端枪时上身补角的动作：站 / 跑（没有动作）和普攻的开火动作；技能自己的动作（R、投掷……）照旧
+  const GUN_LEAD_CLIP = { fire_gatling: 1, fire_flamer: 1, fire_revolver: 1, fire_revolverD0: 1, fire_revolverD1: 1 };
+  function bowLead(ent, max) {
     const L = _lead, y = ent.aimYaw;
     L.a = 0;
+    ent.leadA = 0;
     if (y === null || y === undefined) return;
     let d = y - ent.group.rotation.y;
     d -= Math.round(d / TAU) * TAU;
-    d = d > LEAD_MAX ? LEAD_MAX : d < -LEAD_MAX ? -LEAD_MAX : d;
+    d = d > max ? max : d < -max ? -max : d;
     if (Math.abs(d) < 1e-4) return;
     const J = ent.rig.J, JI = ent.rig.JI, M = ent.mdl, o = ent.out;
     o[J.spine + 1] += d;
@@ -18019,7 +18026,7 @@
     // 转轴：过脊柱枢轴，方向是骨盆的 y 轴再绕脊柱自己的 rx 倾一下（XYZ 欧拉里 ry 的轴）
     const s = JI.spine * 12, p = ent.rig.joints[JI.spine].parent * 12, ca = Math.cos(o[J.spine]), sa = Math.sin(o[J.spine]);
     const ax = M[p + 1] * ca + M[p + 2] * sa, ay = M[p + 5] * ca + M[p + 6] * sa, az = M[p + 9] * ca + M[p + 10] * sa, l = Math.hypot(ax, ay, az) || 1;
-    L.a = d; L.x = M[s + 3]; L.y = M[s + 7]; L.z = M[s + 11];
+    L.a = ent.leadA = d; L.x = M[s + 3]; L.y = M[s + 7]; L.z = M[s + 11];
     L.ax = ax / l; L.ay = ay / l; L.az = az / l;
   }
   // 把模型空间的手轨迹值（位置、指向、刃口）绕 bowLead 的轴转过去
@@ -18061,6 +18068,49 @@
     T[3] = dx; T[4] = dy; T[5] = dz;
     T[6] = ex / le; T[7] = ey / le; T[8] = ez / le;
   }
+  // 乱射（gun-aim-turn）：game 每一发都把画面上的身子直接转到这一发的方向（ent.wild 记着两只手各自多久前开过火，只是画面），
+  // 这里把枪手平举朝前：左轮平举瞄准的姿势（fire_revolver 的 mP / mD / aimE，左手镜像），刚开过火的那只手枪口上跳一下（WILD_KICK 秒收回）
+  const WILD_CLIP = { r_revolver: 1, r_revolverD: 1 }, WILD_KICK = 0.11, WILD_SPLIT = 0.9;
+  const W_AIM = { p: [-0.2, 1.45, 0.64], d: [0.04, 0, 1], e: [0, -1, 0], kp: [0, 0.07, -0.06], kd: [0.04, 0.55, 0.83], ke: [0, -0.83, 0.55] };
+  const _wR = new Float32Array(9);
+  function wildAim(ent, A, h, wv, T) {
+    const sd = h ? -1 : 1, age = wv.age[h];
+    const kw = age < 0.03 ? age / 0.03 : Math.max(0, 1 - (age - 0.03) / WILD_KICK);
+    for (let i = 0; i < 3; i++) {
+      const fx = i === 0 ? sd : 1;
+      T[i] = (W_AIM.p[i] + W_AIM.kp[i] * kw) * fx;
+      T[3 + i] = (W_AIM.d[i] + (W_AIM.kd[i] - W_AIM.d[i]) * kw) * fx;
+      T[6 + i] = (W_AIM.e[i] + (W_AIM.ke[i] - W_AIM.e[i]) * kw) * fx;
+    }
+    remapHand(A, 'model', T);
+    // 双枪：身子对着最新一发，另一只手这一帧要是也开了火（各打各的目标），绕着自己的肩把枪转过去指着它那一发（封顶 WILD_SPLIT，够得着）
+    let dl = wv.ang[h] - wv.last;
+    dl -= Math.round(dl / 6.283185307179586) * 6.283185307179586;
+    dl = Math.max(-WILD_SPLIT, Math.min(WILD_SPLIT, dl));
+    if (Math.abs(dl) > 1e-4) {
+      const M = ent.mdl, m = A.uaI * 12, px = M[m + 3], pz = M[m + 11], c = Math.cos(dl), s = Math.sin(dl);
+      const x = T[0] - px, z = T[2] - pz;
+      T[0] = px + x * c + z * s;
+      T[2] = pz - x * s + z * c;
+      for (let i = 3; i < 9; i += 3) {
+        const vx = T[i], vz = T[i + 2];
+        T[i] = vx * c + vz * s;
+        T[i + 2] = -vx * s + vz * c;
+      }
+    }
+  }
+  // 单枪乱射的左手：搭在右手那把枪的击锤后面来回拨（跟着右手转）；够不着就松开（返回权重）
+  function wildFan(ent, A, T) {
+    const R = _wR, M = ent.mdl, m = A.uaI * 12;
+    const dl = Math.hypot(R[3], R[4], R[5]) || 1, dx = R[3] / dl, dz = R[5] / dl;
+    // 枪的水平左侧（朝身子中线那一边）
+    const lx = dz, lz = -dx;
+    T[0] = R[0] - dx * 0.1 + lx * 0.05; T[1] = R[1] + 0.06; T[2] = R[2] - dz * 0.1 + lz * 0.05;
+    T[3] = dx; T[4] = 0.3; T[5] = dz;
+    T[6] = dx * 0.3; T[7] = -1; T[8] = dz * 0.3;
+    const dd = Math.hypot(T[0] - M[m + 3], T[1] - M[m + 7], T[2] - M[m + 11]);
+    return 1 - smooth01((dd - 0.6 * A.k) / (0.22 * A.k));
+  }
   // 撒放后弦往弓背那边弹过头、来回颤两下（0.16 秒内收住）：弓的绑定坐标里，弦中点 → 握把的方向
   const SNAP_X = 0.256, SNAP_Y = -0.967, SNAP_A = 0.035;
   function playerIK(ent, sdt) {
@@ -18070,8 +18120,16 @@
     let re = false;
     // 拉弓（动作带 draw）：两手按两肩中点换算，上身先转向这一箭
     const bow = !!(c && c.draw);
-    _lead.a = 0;
-    if (bow) bowLead(ent);
+    _lead.a = ent.leadA = 0;
+    if (bow) bowLead(ent, LEAD_MAX);
+    else if (ent.gunAim && (!c || GUN_LEAD_CLIP[c.name])) bowLead(ent, GUN_LEAD);
+    const wv = ent.wild && c && WILD_CLIP[c.name] ? ent.wild : null;
+    if (wv) {
+      // 乱射：身子已经转到这一发（game），上身不再按动作的固定曲线拧
+      const J = rig.J, o = ent.out;
+      o[J.spine + 1] = o[J.chest + 1] = 0;
+      solveRig(ent);
+    }
     // ---- 右手：动作给的轨迹，或双手武器的站立 / 跑动姿势 ----
     let src = null, want = 0;
     if (c && c.hand) {
@@ -18081,6 +18139,10 @@
       handToModel(ent, c.hand.f, _hk, _ikT);
       if (_lead.a && c.hand.f === 'model') leadRot(_ikT);
       want = c.hand.W ? kf(c.hand.W, ent.cK) : 1;
+      if (wv) {
+        wildAim(ent, rig.armR, 0, wv, _ikT);
+        _wR.set(_ikT);
+      }
     } else if (!c && LOCO_2H[g]) {
       src = 'loco';
       const L = LOCO_2H[g], mv = ent.mv, br = Math.sin(ent.clock * 1.9) * 0.012 * (1 - mv);
@@ -18119,7 +18181,8 @@
       remapHand(rig.armL, c.handL.f, _hk, bow);
       handToModel(ent, c.handL.f, _hk, _ikT);
       if (_lead.a && c.handL.f === 'model') leadRot(_ikT);
-      const wl = c.handL.W ? kf(c.handL.W, ent.cK) : 1;
+      let wl = c.handL.W ? kf(c.handL.W, ent.cK) : 1;
+      if (wv) wl *= wv.dual ? (wildAim(ent, rig.armL, 1, wv, _ikT), 1) : wildFan(ent, rig.armL, _ikT);
       ik.lw = wl;
       armTo(ent, rig.armL, _ikT, wl * (ent.fadeT < ent.fadeDur ? smooth01(ent.fadeT / ent.fadeDur) : 1), 0.8);
       solveRig(ent);
@@ -20237,6 +20300,10 @@
         fn(ent, p, k, t) {
           // 上身绕着转：乱射是「朝四面八方」，靠躯干的扭动 + 手臂摆角把枪口甩向各个方向
           const J = ent.rig.J, a = t * 9.5;
+          if (ent.wild) { // gun-aim-turn：每一发由 playerIK 的 wildAim 指过去，上身不再按固定的正弦甩
+            p[J.root + 4] += Math.abs(Math.sin(t * 31)) * 0.015;
+            return;
+          }
           p[J.spine + 1] = Math.sin(a) * 0.7;
           p[J.chest + 1] = Math.sin(a + 0.6) * 0.55;
           p[J.chest] = -0.05 + Math.sin(a * 2.3) * 0.06;
@@ -28219,6 +28286,22 @@
     g.mesh.rotation.set(0, ry === undefined ? ent.group.rotation.y : ry, 0);
     g.mesh.scale.setScalar(ent.group.scale.x * ent.k);
     g.mesh.visible = g.wait <= 0;
+  };
+  // 乱射每一发转身时留下的上一个姿势（gun-aim-turn）：压暗的职业色（不近白），0.12 秒淡掉；高 / 中最多同时 3 道、低 1 道，两道之间至少隔 0.05 秒。
+  // 只在乱射里调（game 的 wildShotVis），不取随机数
+  const WG = { at: -1, list: [] };
+  const _wgc = new T.Color();
+  W.wildGhost = function (ent, hex) {
+    if (wtime - WG.at < 0.05) return;
+    const cap = qualId === 'low' ? 1 : 3;
+    WG.list = WG.list.filter((g) => g.on);
+    if (WG.list.length >= cap) return;
+    WG.at = wtime;
+    _wgc.set(hex).multiplyScalar(0.55);
+    const before = ghosts.filter((g) => g.on);
+    W.afterimage(ent, ent.group.position.x, ent.group.position.z, _wgc.getHex(), 0.55, 0.12, 0);
+    const g = ghosts.find((q) => q.on && !before.includes(q));
+    if (g && !WG.list.includes(g)) WG.list.push(g);
   };
   W.ghostsOn = () => ghosts.reduce((n, g) => n + (g.on && g.mesh.visible ? 1 : 0), 0); // 测试用：此刻画着的残影数（每个一次 draw）
   function updateGhosts(dt) {

@@ -1137,6 +1137,7 @@ const FUNC_BLOCKS = [
       await ultSteps(); // 职业被动 / 角色技（ult-slice）
       await langSteps(); // 界面语言（lang-en 第 1 列火车，docs/i18n.md）
       await gateSteps(); // 编译闸（pc-hitch）：模拟并行编译扩展，打一仗查跟玩法有关的 draw 从没等过、区域外观跳过有上限
+      await aimTurnSteps(); // 端枪追准星（gun-aim-turn）：只动画面；自己开浏览器
       await smithSteps(); // 铁匠（forge-core 的页面 + forge-live 的第一次见面）：自己开浏览器
       await statsSteps(); // 战斗数据（play-stats）：自己开浏览器
       await bugSteps(); // 用户报的 bug（bugs-1215）：连点持续施放、营地帐篷碰撞、角色技图标
@@ -33834,6 +33835,283 @@ async function imbueSteps() {
 }
 
 // 战斗数据（play-stats，js/stats.js、tools/stats/report.mjs、docs/stats.md）。自动测试里默认不记，这几步用 G.pstats.enable(true) 打开
+// 端枪追准星（gun-aim-turn）：画面上的朝向 + 上身补角追准星，只动画面。自己开浏览器
+async function aimTurnSteps() {
+  const KEY = 'cinder-abyss-save-v1';
+  if (browser) await browser.close().catch(() => {});
+  ({ browser, page, errors } = await launch({ width: 1280, height: 800 }));
+  await install();
+
+  await step('端枪追准星（gun-aim-turn）：只动画面——炉匠拿左轮点射（准星在两发之间挪开、后一半边走边打）、拿机炮 / 喷枪按住开火（准星绕着转一圈、中途边走边打）、放乱射（普通 / 枪械超载双枪），追准星开着和关着打出来一模一样（局面哈希、随机数次数、弹丸数和方向、每帧的 P.face / drawFace）；开着时画面朝向 + 上身补角每帧对着准星（点射之间也是），乱射每一发转到这一发的方向、枪口朝着它、留 1–3 道残影，左手握在枪柄上、右手腕不翻', async () => {
+    const canon = await ev(() => {
+      window.__testRand.seed('端枪追准星·存档');
+      const s = G.newClassSave('forge');
+      s.level = 20;
+      s.seenHelp = s.seenStory = true;
+      for (const id of G.ui.hints().all) s.tut[id] = 1;
+      return JSON.stringify(s);
+    });
+    const run = async (off) => {
+      await ev(
+        ([KEY, s]) => {
+          window.__testRand.seed('端枪追准星·启动');
+          G.holdSave(true);
+          localStorage.setItem(KEY, s);
+          sessionStorage.setItem('cinder-test-hold', '1');
+        },
+        [KEY, canon]
+      );
+      await page.reload({ timeout: 90000 });
+      await install();
+      await until(() => !G.world.assetsPending(), null, 60000);
+      await ev(() => {
+        G.debug.zoneSeed(4242);
+        G.enterZone(0, 0);
+      });
+      await until(() => !G.world.assetsPending(), null, 60000);
+      return ev((off) => {
+        const P = G.player, S = G.state, W = G.world, TAU = Math.PI * 2;
+        const wrap = (a) => a - Math.round(a / TAU) * TAU;
+        window.__testRand.seed('端枪追准星');
+        T.arena();
+        P.god = true;
+        W.aimTurnOff = off;
+        const base = Math.random;
+        let calls = 0, shots = 0, dirs = '', pend = [];
+        Math.random = function () { calls++; return base.call(this); };
+        const sp0 = G.spawnProjectile;
+        G.spawnProjectile = function (p) {
+          shots++;
+          if (p) dirs += [p.dx, p.dz, p.x, p.z].map((v) => (typeof v === 'number' ? v.toFixed(5) : '-')).join(',') + ';';
+          if (p && P.rstate && p.owner === 'p') pend.push({ a: Math.atan2(p.dx, p.dz), h: p.hand | 0 });
+          return sp0.apply(this, arguments);
+        };
+        const es = [0, 1.1, 2.3, -2.6, -1.3, 3.1].map((a) => {
+          const p = T.spotNear(P.x, P.z, 5.5, a);
+          const e = G.spawnMob('husk', p.x, p.z, 1, { awake: true });
+          e.wasAwake = true;
+          e.hp = e.maxHp = 1e6;
+          e.speed = 0;
+          return e;
+        });
+        const arm = (type) => {
+          const b = G.BASES.weapon.findIndex((o) => o.type === type);
+          const it = G.rollItem(10, 0, 'weapon', b);
+          it.wbase = G.weaponBaseDmg(b, 10);
+          it.imp = null;
+          G.refreshWeapon(it);
+          G.save.equip.weapon = it;
+          G.computeStats();
+          for (let i = 0; i < 20; i++) G.tick(1 / 60);
+        };
+        let face = '';
+        const M = () => P.ent.mdl, hand = () => {
+          const j = P.ent.rig.JI.hR * 12, m = M();
+          return [m[j], m[j + 4], m[j + 8], m[j + 2], m[j + 6], m[j + 10]];
+        };
+        const out = { between: [], held: [], gripOn: 0, wrist: 0, track: 0, wFace: [], wGun: [], wN: [0, 0], wMulti: 0, wCast: 0, wCastErr: 0, wInCast: 0, ghosts: 0, sgPx: false, sgN: 0, sgStep: 0, sgStill: 0, sgDrift: 0, sgBarrel: 0, sgDrawn: 0, sgAim: 0 };
+        const sk = { x: 0, y: 0, z: 0 }, sh = { x: 0, y: 0, z: 0 }, sm = { x: 0, y: 0, z: 0 };
+        let ph = null;
+        const tick = (ax, az, tag, two) => {
+          T.aim(ax, az);
+          P.mana = P.maxMana;
+          G.tick(1 / 60);
+          face += P.face.toFixed(6) + ',' + P.drawFace.toFixed(6) + ';';
+          const cur = Math.atan2(ax - P.x, az - P.z), err = Math.abs(wrap(P.ent.group.rotation.y + (P.ent.leadA || 0) - cur));
+          if (tag) out[tag].push(err);
+          if (P.ent.gunAim) out.track++;
+          // 右手腕：手的 x / z 轴每帧转过的角度
+          const h = hand();
+          if (ph && tag) {
+            const a = Math.acos(Math.max(-1, Math.min(1, (h[0] * ph[0] + h[1] * ph[1] + h[2] * ph[2]) / (Math.hypot(h[0], h[1], h[2]) * Math.hypot(ph[0], ph[1], ph[2]) || 1))));
+            const b = Math.acos(Math.max(-1, Math.min(1, (h[3] * ph[3] + h[4] * ph[4] + h[5] * ph[5]) / (Math.hypot(h[3], h[4], h[5]) * Math.hypot(ph[3], ph[4], ph[5]) || 1))));
+            out.wrist = Math.max(out.wrist, a, b);
+          }
+          ph = h;
+          // 双手枪：左手离枪身（右手 → 枪口那条线）多远
+          if (two && tag) {
+            W.entSocket(P.ent, 'handL', sk);
+            W.entSocket(P.ent, 'hand', sh);
+            W.muzzleWorld(P.ent, sm);
+            const vx = sm.x - sh.x, vy = sm.y - sh.y, vz = sm.z - sh.z, l = Math.hypot(vx, vy, vz) || 1;
+            const qx = sk.x - sh.x, qy = sk.y - sh.y, qz = sk.z - sh.z, t = (qx * vx + qy * vy + qz * vz) / l;
+            out.gripOn = Math.max(out.gripOn, Math.sqrt(Math.max(0, qx * qx + qy * qy + qz * qz - t * t)));
+          }
+        };
+        try {
+          // 左轮点射：准星挪到下一个目标（8 帧），按一下右键，松开后准星继续慢慢挪 24 帧；后一半边走边打
+          arm('revolver');
+          let a = Math.atan2(es[0].x - P.x, es[0].z - P.z);
+          for (let k = 0; k < 8; k++) {
+            const e = es[(k + 1) % es.length], a1 = a + wrap(Math.atan2(e.x - P.x, e.z - P.z) - a);
+            G.input.keys.KeyD = k >= 4;
+            for (let i = 1; i <= 8; i++) { const t = a + ((a1 - a) * i) / 8; tick(P.x + Math.sin(t) * 5, P.z + Math.cos(t) * 5); }
+            a = a1;
+            G.input.tap[1] = 0.3;
+            G.input.mouse.b[2] = true;
+            for (let i = 0; i < 3; i++) tick(P.x + Math.sin(a) * 5, P.z + Math.cos(a) * 5);
+            G.input.mouse.b[2] = false;
+            for (let i = 0; i < 24; i++) { a += 0.02; tick(P.x + Math.sin(a) * 5, P.z + Math.cos(a) * 5, i >= 10 && !P.cast ? 'between' : null); }
+          }
+          G.input.keys.KeyD = false;
+          for (let i = 0; i < 60; i++) tick(P.x + Math.sin(a) * 5, P.z + Math.cos(a) * 5);
+          // 机炮 / 喷枪按住：准星绕一圈（2.5 秒），中间一段边走边打
+          for (const g of ['gatling', 'flamer']) {
+            arm(g);
+            ph = null;
+            G.input.mouse.b[2] = true;
+            for (let i = 0; i < 150; i++) {
+              const t = (i / 150) * TAU;
+              G.input.keys.KeyD = i >= 60 && i < 110;
+              tick(P.x + Math.sin(t) * 5, P.z + Math.cos(t) * 5, i >= 20 ? 'held' : null, true);
+            }
+            G.input.mouse.b[2] = false;
+            G.input.keys.KeyD = false;
+            for (let i = 0; i < 60; i++) tick(P.x, P.z + 5);
+          }
+          // 乱射（普通 / 枪械超载的双枪）：每一发出手的那一帧，画面朝向对着这一发，开火那只手的枪口（手 → 枪口）朝着它
+          arm('revolver');
+          // 第三遍（cast）：普通乱射打到一半放一次绊雷（朝 -x）：施法那几帧画面朝向跟着这一招（drawFace），不再指着乱射那一发；
+          // 绊雷换掉了乱射的动作，之后这一轮乱射照 main 的样子画（不转身），这一遍的弹丸不量
+          for (const md of ['plain', 'ov', 'cast']) {
+            const ov = md === 'ov', cs = md === 'cast';
+            if (ov) {
+              G.save.ult = 100;
+              G.ultPress();
+              for (let i = 0; i < 30; i++) tick(P.x, P.z + 5);
+            }
+            P.gauge.heat = G.RANGED.max;
+            G.input.keys.KeyR = true;
+            G.input.tap[4] = 0.3;
+            for (let i = 0; i < 150; i++) {
+              if (i === 3) G.input.keys.KeyR = false;
+              if (cs && i === 30) G.input.tap[0] = 0.3;
+              pend = [];
+              const toX = cs && i >= 30 && (i < 33 || (P.cast && !P.cast.ranged && P.rstate && P.cast.id !== P.rstate.id));
+              tick(toX ? P.x - 5 : P.x, P.z + (toX ? 0 : 5));
+              out.ghosts = Math.max(out.ghosts, W.ghostsOn());
+              if (cs) {
+                if (P.cast && !P.cast.ranged && P.rstate && P.cast.id !== P.rstate.id && P.cast.t > 0.15) { out.wCast++; out.wCastErr = Math.max(out.wCastErr, Math.abs(wrap(P.ent.group.rotation.y - P.drawFace))); }
+                if (P.cast && !P.cast.ranged && P.rstate && P.cast.id !== P.rstate.id) out.wInCast += pend.length;
+                continue;
+              }
+              // 一帧里可能连出几发（攻速快时 gap 小于一帧）：画面朝向对着这一帧的最后一发，枪口按手对着那只手的最后一发
+              out.wN[ov ? 1 : 0] += pend.length;
+              if (pend.length > 1) out.wMulti++;
+              if (pend.length) out.wFace.push(Math.abs(wrap(P.ent.group.rotation.y - pend[pend.length - 1].a)));
+              for (const q of pend.filter((q, i) => !pend.slice(i + 1).some((r) => r.h === q.h))) {
+                W.emitWorld(P.ent, sm, q.h);
+                W.entSocket(P.ent, q.h && P.ent.dual ? 'handL' : 'hand', sh);
+                out.wGun.push(Math.abs(wrap(Math.atan2(sm.x - sh.x, sm.z - sh.z) - q.a)));
+              }
+            }
+            G.input.keys.KeyR = false;
+            for (let i = 0; i < 900 && (P.overload || P.rstate); i++) tick(P.x, P.z + 5);
+          }
+          // 反冲弹（recoil-shotgun 的霰弹枪）朝四个方向（像素画面开着，每帧真画一次）：先端着机炮按住开火追准星，松手、准星转 90° 当帧放反冲弹；
+          // 画出来的朝向（像素画面量化 / 取样之后）每帧转多少，开火那一帧霰弹枪管（手 → 枪口）对着这一发
+          if (G.SKILLS.recoil && G.SKILLS.recoil.pellet) {
+            G.save.skills.recoil = 20;
+            G.save.bar[0] = 'recoil';
+            G.computeStats();
+            const R = W.renderer, r0 = R.render, sk2 = { x: 0, y: 0, z: 0 };
+            let dy = null;
+            R.render = function () { if (dy === null) dy = P.ent.group.rotation.y; return r0.apply(this, arguments); };
+            const draw = () => { dy = null; W.render(); const h = P.ent._pxH; return (dy === null ? P.ent.group.rotation.y : dy) + ((h && W.pxRender ? h.lead : P.ent.leadA) || 0); }; // 画出来的上身朝向：身子 + 补角（像素画面按取样那一帧）
+            out.sgPx = !!W.pxRender;
+            try {
+              for (let k = 0; k < 4; k++) {
+                // 偶数：机炮按住追准星，松手、准星转 90° 当帧放；奇数：左轮点一发，准星慢慢挪开 40°（身子追着准星、P.face 还停在那一发），朝准星放
+                const a0 = (k * Math.PI) / 2 + Math.PI / 4, a1 = a0 + (k % 2 ? 0.7 : Math.PI / 2), at = (a) => [P.x + Math.sin(a) * 5, P.z + Math.cos(a) * 5];
+                arm(k % 2 ? 'revolver' : 'gatling');
+                if (k % 2) {
+                  for (let i = 0; i < 10; i++) { tick(...at(a0)); draw(); }
+                  G.input.tap[1] = 0.3;
+                  G.input.mouse.b[2] = true;
+                  for (let i = 0; i < 3; i++) { tick(...at(a0)); draw(); }
+                  G.input.mouse.b[2] = false;
+                  let p0 = draw();
+                  for (let i = 1; i <= 20; i++) { tick(...at(a0 + (0.7 * i) / 20)); const y = draw(); if (i > 1) out.sgDrift = Math.max(out.sgDrift, Math.abs(wrap(y - p0))); p0 = y; } // 光瞄着时画出来的上身每帧走多少（像素画面按 12 帧 / 秒取样）
+                } else {
+                  G.input.mouse.b[2] = true;
+                  for (let i = 0; i < 30; i++) { tick(...at(a0)); draw(); }
+                  G.input.mouse.b[2] = false;
+                }
+                G.lastShotgun = null;
+                if (P.cds) P.cds.recoil = 0;
+                P.mana = P.maxMana;
+                G.input.tap[0] = 0.3;
+                let prev = draw(), fired = false;
+                for (let i = 0; i < 60; i++) {
+                  tick(...at(a1));
+                  const y = draw();
+                  if (P.cast && P.cast.id === 'recoil') { if (k % 2) out.sgStill = Math.max(out.sgStill, Math.abs(wrap(y - prev))); else out.sgStep = Math.max(out.sgStep, Math.abs(wrap(y - prev))); }
+                  prev = y;
+                  if (!fired && G.lastShotgun) {
+                    fired = true;
+                    out.sgN++;
+                    W.entSocket(P.ent, 'shotgun', sm);
+                    W.entSocket(P.ent, 'hand', sh);
+                    out.sgBarrel = Math.max(out.sgBarrel, Math.abs(wrap(Math.atan2(sm.x - sh.x, sm.z - sh.z) - G.lastShotgun.aim)));
+                    out.sgDrawn = Math.max(out.sgDrawn, Math.abs(wrap(y - G.lastShotgun.aim)));
+                    out.sgAim = Math.max(out.sgAim, Math.abs(wrap(G.lastShotgun.aim - a1)));
+                  }
+                }
+                G.input.tap[0] = 0;
+              }
+            } finally {
+              R.render = r0;
+            }
+          }
+        } finally {
+          G.input.mouse.b[2] = false;
+          G.input.keys.KeyD = false;
+          G.input.tap.fill(0);
+          Math.random = base;
+          G.spawnProjectile = sp0;
+          W.aimTurnOff = false;
+        }
+        const h32 = (st) => {
+          let h = 2166136261;
+          for (let i = 0; i < st.length; i++) h = Math.imul(h ^ st.charCodeAt(i), 16777619);
+          return (h >>> 0).toString(16);
+        };
+        const st = JSON.stringify({ p: [P.x, P.z, P.life, P.mana], e: S.enemies.map((o) => [o.x, o.z, o.hp, o.dead]), proj: S.projectiles.map((q) => [q.x, q.z]), calls, shots });
+        const deg = (v) => +((v * 180) / Math.PI).toFixed(1), mx = (v) => deg(v.length ? Math.max(...v) : 0), med = (v) => deg(v.length ? v.slice().sort((x, y) => x - y)[v.length >> 1] : 0);
+        return {
+          hash: h32(st), face: h32(face), dirs: h32(dirs), calls, shots,
+          dmg: Math.round(es.reduce((s, e) => s + (e.maxHp - e.hp), 0)),
+          between: { n: out.between.length, med: med(out.between), max: mx(out.between) },
+          held: { n: out.held.length, med: med(out.held), max: mx(out.held) },
+          sg: { px: out.sgPx, n: out.sgN, step: deg(out.sgStep), still: deg(out.sgStill), drift: deg(out.sgDrift), barrel: deg(out.sgBarrel), drawn: deg(out.sgDrawn), aim: deg(out.sgAim) }, grip: +out.gripOn.toFixed(3), wrist: deg(out.wrist), track: out.track,
+          wild: { n: out.wN, multi: out.wMulti, cast: out.wCast, castErr: deg(out.wCastErr), inCast: out.wInCast, face: mx(out.wFace), gun: mx(out.wGun), gunMed: med(out.wGun), ghosts: out.ghosts },
+        };
+      }, off);
+    };
+    let on, off;
+    try {
+      on = await run(false);
+      off = await run(true);
+    } finally {
+      await ev(() => sessionStorage.removeItem('cinder-test-hold'));
+    }
+    assert(on.hash === off.hash && on.calls === off.calls && on.shots === off.shots && on.dirs === off.dirs && on.face === off.face, '追准星开着 / 关着打出来不一样：' + JSON.stringify({ on, off }));
+    assert(on.shots >= 40 && on.dmg > 0, '没打起来：' + JSON.stringify(on));
+    assert(off.track === 0 && on.track > 300, '关着时不该进瞄准、开着时应一直在瞄准：' + JSON.stringify({ on: on.track, off: off.track }));
+    assert(on.between.n >= 60 && on.between.max <= 3, '点射之间画面朝向 + 上身补角应对着准星（最多差 3°）：' + JSON.stringify({ on: on.between, off: off.between }));
+    assert(on.held.n >= 250 && on.held.max <= 3, '按住开火时画面朝向 + 上身补角应对着准星（最多差 3°）：' + JSON.stringify({ on: on.held, off: off.held }));
+    assert(off.between.max >= 15, '对照（关着 = 改版前）点射之间朝向应落后准星：' + JSON.stringify(off.between));
+    assert(on.wild.n[0] >= 15 && on.wild.n[1] >= 8, '乱射没打出来（普通 / 双枪各几发）：' + JSON.stringify(on.wild.n));
+    assert(on.wild.face <= 1 && on.wild.gun <= 20, '乱射出手那一帧画面朝向应对着这一帧最后一发（≤ 1°）、开火那只手的枪口朝着它（≤ 20°）：' + JSON.stringify({ on: on.wild, off: off.wild }));
+    assert(on.wild.cast >= 5 && on.wild.castErr <= 3, '乱射期间放绊雷：施法时画面朝向应跟着这一招（drawFace，最多差 3°）：' + JSON.stringify({ on: [on.wild.cast, on.wild.castErr], off: [off.wild.cast, off.wild.castErr] }));
+    if (on.sg.n || off.sg.n) assert(on.sg.px && on.sg.n === 4 && on.sg.aim <= 1 && on.sg.drawn <= 3 && on.sg.barrel <= 12 && on.sg.step <= off.sg.step + 1 && on.sg.still <= on.sg.drift + 1, '反冲弹朝四个方向（像素画面）：开火那一帧画出来的朝向对着这一发（≤ 3°）、枪管对着它（≤ 12°）；准星转 90° 时转身每帧不比改版前猛，点射后身子已经追着准星时朝准星放、画出来的上身每帧不比光瞄着时走得多：' + JSON.stringify({ on: on.sg, off: off.sg }));
+    assert(off.wild.ghosts === 0 && on.wild.ghosts >= 1 && on.wild.ghosts <= 3, '乱射转身的残影：开着时 1–3 道、关着时没有：' + JSON.stringify({ on: on.wild.ghosts, off: off.wild.ghosts }));
+    assert(on.grip <= off.grip + 0.03, '上身补角时左手离开了枪柄：' + JSON.stringify({ on: on.grip, off: off.grip }));
+    assert(on.wrist <= Math.max(25, off.wrist + 5), '右手腕某一帧翻了（每帧转过 ' + on.wrist + '°，关着时 ' + off.wrist + '°）');
+    return '哈希 ' + on.hash + '，取随机数 ' + on.calls + ' 次，弹丸 ' + on.shots + ' 发（方向一样），P.face / drawFace 每帧一样；朝向 + 补角差准星：点射之间 ' + on.between.med + '° / 最多 ' + on.between.max + '°（关着 ' + off.between.med + '° / ' + off.between.max + '°），按住 ' + on.held.med + '° / ' + on.held.max + '°（关着 ' + off.held.med + '° / ' + off.held.max + '°）；乱射 ' + on.wild.n.join(' + ') + ' 发（' + on.wild.multi + ' 帧一帧连出几发，' + on.wild.inCast + ' 发在中途放的绊雷期间）：出手那一帧朝向最多差 ' + on.wild.face + '°、枪口差 ' + on.wild.gunMed + '° / 最多 ' + on.wild.gun + '°（关着 ' + off.wild.face + '° / ' + off.wild.gun + '°），残影最多 ' + on.wild.ghosts + ' 道；乱射中途放绊雷时画面朝向跟着绊雷（最多差 ' + on.wild.castErr + '°）；' + (on.sg.n ? '反冲弹四个方向：开火那一帧朝向差 ' + on.sg.drawn + '°、枪管差 ' + on.sg.barrel + '°（关着 ' + off.sg.barrel + '°），准星转 90° 时每帧最多转 ' + on.sg.step + '°（关着 ' + off.sg.step + '°）、点射后身子追着准星时朝准星放 ' + on.sg.still + '°（光瞄着 ' + on.sg.drift + '°；关着 ' + off.sg.still + '°）；' : '') + '左手离枪身 ' + on.grip + ' 米（关着 ' + off.grip + '），手腕每帧最多转 ' + on.wrist + '°（关着 ' + off.wrist + '°）';
+  });
+}
+
 async function statsSteps() {
   const KEY = 'cinder-abyss-save-v1', SK1 = 'cinder-abyss-stats-1', STRASH = 'cinder-abyss-stats-trash';
   const statKeys = () => ev(() => Object.keys(localStorage).filter((k) => k.startsWith('cinder-abyss-stats')).sort().join());
