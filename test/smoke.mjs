@@ -5298,6 +5298,115 @@ async function mainBody() {
     return '一秒转出 ' + r.pulses + ' 下，四周各受 ' + r.ringHit.join('/') + ' 伤害';
   });
 
+  // bugs-1215（用户 12-12：「旋风斩可以连续释放，比按住攻击频率还高」）：每个持续施放的技能（旋风斩 / 引雷 / 影步连斩和它们的刻式、渊式，掷旋，远程武器的普攻）
+  // 按住 4 秒和每隔 k 帧轻点一下（k = 7 / 9 / 12 / 16，按下一帧就松开）比：连点的第 n 下不早于按住的第 n 下、一共出手的次数不多于按住；
+  // 近战的还比总伤害（松手后多走半秒，砸地 / 潮涌 / 影印这类松手才打出来的都算进去）不高于按住。顿帧关掉（两边顿帧的长短不一样，会把出手往后推）
+  await step('持续施放：连点不比按住快（旋风斩 / 引雷 / 影步连斩含刻式，掷旋，远程普攻）', async () => {
+    const r = await ev(() => {
+      const P = G.player, inp = G.input, st = G.state.stats, out = { rows: [] };
+      const bar0 = G.save.bar.slice(), cls0 = G.save.cls, hs0 = G.save.opts.hitStop, var0 = JSON.stringify(G.save.variants || {}), w0 = G.save.equip.weapon;
+      if (G.debug.pinGems) G.debug.pinGems(true);
+      G.save.cls = null;
+      G.save.opts.hitStop = false;
+      G.debug.god(true);
+      const bi = (t) => G.BASES.weapon.findIndex((b) => b.type === t);
+      const cases = [];
+      try {
+        for (const id of Object.keys(G.SKILLS)) {
+          const sk = G.SKILLS[id];
+          if (sk.weaponOnly || sk.basic || ['spin', 'tether', 'flicker'].indexOf(sk.kind) < 0) continue;
+          cases.push({ id, slot: 0, w: 'blade', v: 'o' });
+          for (const v of Object.keys((G.VARIANTS && G.VARIANTS[id]) || {})) cases.push({ id, slot: 0, w: 'blade', v });
+        }
+        T.fix(0.5);
+        for (const t of [...new Set(G.BASES.weapon.map((b) => b.type))]) {
+          G.save.equip.weapon = G.rollItem(20, 0, 'weapon', bi(t));
+          G.computeStats();
+          const b = G.weaponBasic();
+          if (b && G.SKILLS[b] && G.SKILLS[b].kind === 'rbasic') cases.push({ id: b, slot: 1, w: t, v: 'o' });
+        }
+        const N = 240;
+        const sim = (c, k) => {
+          T.arena();
+          T.fix(0.5);
+          G.debug.god(true);
+          G.save.equip.weapon = G.rollItem(20, 0, 'weapon', bi(c.w));
+          G.save.variants = G.save.variants || {};
+          delete G.save.variants[c.id];
+          G.applyVariants();
+          if (c.slot === 0) {
+            G.save.skills[c.id] = 20;
+            G.bindSkill(0, c.id);
+          }
+          G.computeStats();
+          if (c.v !== 'o') G.useVariant(c.id, c.v);
+          if (P.gun) P.gun.cycle = 0;
+          P.mana = P.maxMana;
+          const mobs = [];
+          for (let i = 0; i < 5; i++) {
+            const a = (i * 2 * Math.PI) / 5, d = c.slot === 1 ? 6 : 2.2;
+            mobs.push(T.mob('brute', Math.sin(a) * d, Math.cos(a) * d, { hp: 1e8 }));
+          }
+          T.aim(mobs[0].x, mobs[0].z);
+          const btn = c.slot === 0 ? 0 : 2, throwV = c.id === 'whirl' && G.SKILLS.whirl.mech === 'throw';
+          const evN = () => (c.slot === 1 ? st.rShots || 0 : throwV ? st.vThrows || 0 : st.chanP || 0);
+          const evs = [];
+          for (let i = 0; i < N; i++) {
+            const on = k ? i % k === 0 : true;
+            inp.mouse.b[btn] = on;
+            if (on && (k || i === 0)) inp.tap[c.slot] = G.bufferTime('cast');
+            P.mana = P.maxMana;
+            const e0 = evN();
+            G.tick(1 / 60);
+            for (let q = e0; q < evN(); q++) evs.push(i);
+          }
+          inp.mouse.b[0] = inp.mouse.b[2] = false;
+          inp.tap[0] = inp.tap[1] = 0;
+          for (let i = 0; i < 30; i++) G.tick(1 / 60);
+          let dmg = 0;
+          for (const e of mobs) dmg += e.maxHp - e.hp;
+          const mech = G.SKILLS[c.id].mech || 'o';
+          return { evs, dmg: Math.round(dmg), mech };
+        };
+        for (const c of cases) {
+          const h = sim(c, 0), row = { id: c.id + (c.v !== 'o' ? '·' + c.v : c.slot === 1 ? '·' + c.w : ''), mech: h.mech, hold: h.evs.length, holdDmg: h.dmg, bad: [] };
+          if (c.v !== 'o' && h.mech === 'o') row.bad.push('刻式没换上');
+          for (const k of [7, 9, 12, 16]) {
+            const t = sim(c, k);
+            if (t.evs.length > h.evs.length) row.bad.push('k' + k + ' 出手 ' + t.evs.length + ' > 按住 ' + h.evs.length);
+            for (let q = 0; q < Math.min(t.evs.length, h.evs.length); q++)
+              if (t.evs[q] < h.evs[q]) {
+                row.bad.push('k' + k + ' 第 ' + (q + 1) + ' 下在第 ' + t.evs[q] + ' 帧，按住在第 ' + h.evs[q] + ' 帧');
+                break;
+              }
+            if (c.slot === 0 && t.dmg > h.dmg * 1.001) row.bad.push('k' + k + ' 伤害 ' + t.dmg + ' > 按住 ' + h.dmg);
+            row['k' + k] = t.evs.length + '/' + t.dmg;
+          }
+          out.rows.push(row);
+        }
+      } finally {
+        T.unfix();
+        inp.mouse.b[0] = inp.mouse.b[2] = false;
+        inp.tap[0] = inp.tap[1] = 0;
+        G.save.cls = cls0;
+        G.save.opts.hitStop = hs0;
+        G.save.variants = JSON.parse(var0);
+        G.save.equip.weapon = w0;
+        bar0.forEach((id, i) => G.bindSkill(i, id));
+        G.applyVariants();
+        G.computeStats();
+      }
+      T.arena();
+      return out;
+    });
+    const bad = r.rows.filter((x) => x.bad.length);
+    assert(r.rows.length >= 17 && r.rows.some((x) => x.id === 'whirl') && r.rows.some((x) => x.id === 'tether') && r.rows.some((x) => x.id === 'shadestep'), '应覆盖旋风斩 / 引雷 / 影步连斩和远程普攻：' + JSON.stringify(r.rows.map((x) => x.id)));
+    assert(!bad.length, '连点不应比按住快：' + JSON.stringify(bad));
+    const w = r.rows.find((x) => x.id === 'whirl');
+    assert(w.hold === 13, '按住 4 秒旋风斩应出 13 下（和改之前一样）：' + JSON.stringify(w));
+    return r.rows.map((x) => x.id + ' ' + x.hold + '/' + x.holdDmg + ' ' + [7, 9, 12, 16].map((k) => x['k' + k]).join(' ')).join('；');
+  });
+
   await step('影步连斩：按住自动往怪堆里闪砍、落单的也轮得到、落点不穿墙、单体换方位反复砍；没目标不出手；松手 / 翻滚 / 魔力耗尽即停；破绽精英直接处决', async () => {
     const r = await ev(() => {
       T.arena();
