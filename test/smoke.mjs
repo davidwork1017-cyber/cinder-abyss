@@ -33502,9 +33502,10 @@ async function wpnFixSteps() {
   await step('旧存档：身上 / 背包里的普通左轮、霜木长弓读档后 R 是神射 / 霜结（HUD 的 R 格跟着换，不带余烬框），熔芯 / 凛羽仍是乱射 / 凛冬（带余烬框）', lvlFree(async () => {
     const r = await ev(() => {
       const save = G.save, out = {};
-      const KEY = 'cinder-abyss-save-v1';
-      const keep = localStorage.getItem(KEY);
-      const raw = JSON.parse(keep);
+      const KEY = G.slotKey(G.slots.cur()); // 存档分栏以后当前栏不一定是第 1 栏（前面的步骤可能换过栏）
+      G.persist(); // 先把内存里的存档写下去：结束时从这一份读回来，前后一致
+      const keep0 = localStorage.getItem(KEY);
+      const keep = keep0 || JSON.stringify(G.save);
       const rev = { uid: 'oldrev1', slot: 'weapon', baseIdx: 12, baseName: '铁芯左轮', name: '铁芯左轮', rarity: 0, ilvl: 14, imp: { stat: 'crit', v: 13 }, affixes: [], wbase: [12, 18] };
       const bow = { uid: 'oldbow1', slot: 'weapon', baseIdx: 13, baseName: '寒羽长弓', name: '锋锐的寒羽长弓', rarity: 1, ilvl: 14, imp: { stat: 'incCold', v: 11 }, affixes: [{ id: 'incPhys', tier: 1, v: 9 }], wbase: [12, 20] };
       const slotR = () => {
@@ -33535,8 +33536,9 @@ async function wpnFixSteps() {
         G.computeStats();
         out.u2 = slotR();
       } finally {
-        localStorage.setItem(KEY, keep);
-        G.loadSave();
+        if (keep0 === null) localStorage.removeItem(KEY);
+        else localStorage.setItem(KEY, keep0);
+        if (keep0 !== null) G.loadSave();
         G.computeStats();
         G.world.setPlayerGear(G.save.equip);
       }

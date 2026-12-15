@@ -12139,20 +12139,11 @@
   // ---------- 神射（普通左轮的武器技，class-wpn-fix）----------
   // 一发：从你这里朝 aim 一条长 len、宽 width 的直线，撞墙截断（W.shotFree，同 losClear：虚空 / 深水不挡），打穿线上所有看得见的敌人。
   // 必定暴击（sureCrit：按暴击伤害算，同影刺）。枪械超载时两把枪各一发：第一发在出手那一刻，后面的由 P.dshot 每 gap 秒补上（G.ULT.forge.r.deadeye）
-  function shotLen(x0, z0, ang, len) {
-    const W = G.world, sn = Math.sin(ang), cs = Math.cos(ang), step = 0.3;
-    let d = 0;
-    while (d + step <= len) {
-      if (!W.shotFree(x0 + sn * (d + step), z0 + cs * (d + step), -0.3)) return d;
-      d += step;
-    }
-    return len;
-  }
   function deadeyeShot(ctx, aim, hand) {
     if (P.dead) return;
     const sk = ctx.sk;
     const sure = Object.assign({}, ctx, { crit: 100 });
-    const len = shotLen(P.x, P.z, aim, sk.len);
+    const len = shotLen(P.x, P.z, Math.sin(aim), Math.cos(aim), sk.len); // 霰弹那一个（recoil-shotgun）：撞墙截断
     const hits = enemiesInLine(P.x, P.z, aim, len, (sk.width / 2) * Math.sqrt(ctx.area)).filter((e) => !e.executed && losClear(P.x, P.z, e.x, e.z));
     hits.sort((a, b) => dist(a.x, a.z, P.x, P.z) - dist(b.x, b.z, P.x, P.z));
     const pts = hits.map((e) => [e.x, e.z]);
