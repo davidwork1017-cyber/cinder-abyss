@@ -2672,6 +2672,50 @@
    "sha256": "2b977491a5b6a9fa1d720d0662a2c035e0290ad2e04fef18d25eadd83a9b91b5"
   },
   {
+   "id": "ca/aiwpn_shotgun_lo",
+   "category": "aiweapon",
+   "zone": "aiwpn",
+   "file": "assets/ca/aiwpn/aiwpn_shotgun_lo.glb",
+   "ship": true,
+   "replaces": null,
+   "tris": 380,
+   "verts": 1140,
+   "materials": 1,
+   "textures": 0,
+   "bounds": {
+    "min": [
+     -0.232,
+     -0.28,
+     -0.155
+    ],
+    "max": [
+     0.229,
+     0.545,
+     0.161
+    ]
+   },
+   "h": 0.825,
+   "r": 0.232,
+   "y0": -0.28,
+   "source": {
+    "script": "art/ai/importer.py",
+    "gen": "ai",
+    "catalog": "art/catalog.py",
+    "seed": 0,
+    "args": {
+     "prov": "assets/ai/wpn_shotgun/provenance.json",
+     "lod": "lo",
+     "mode": "fc"
+    },
+    "bake": {},
+    "provenance": "assets/ai/wpn_shotgun/provenance.json",
+    "sourceSha256": "e8ceffd5bdbd65fd4d519989d412cb63061185cfc9f7aab80973d9febd1035de"
+   },
+   "lod": "lo",
+   "mode": "fc",
+   "sha256": "87c96a254b4aa738fea2f56779486cfc61be92e2aaa6ac5fde62481eb38f5c91"
+  },
+  {
    "id": "ca/aiwpn_staff",
    "category": "aiweapon",
    "zone": "aiwpn",
