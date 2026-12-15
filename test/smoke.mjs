@@ -31681,6 +31681,7 @@ async function ultSteps() {
         out.dead.one = { n: d1.length, crit: d1.every((l) => l.crit === 100), dmg: d1.length ? Math.round(d1[0].d) : 0 };
         stop();
         // 熔芯：烬铸技乱射，超载时双枪齐射 12 发
+        G.debug.lvlFree(true); // 12 级的存档用不了 21 级的熔芯（会换成替身左轮）
         G.save.equip.weapon = G.rollUnique('rongxin', Math.max(21, G.save.level), 0.5);
         G.computeStats();
         a = big(0, 5);
@@ -31697,6 +31698,7 @@ async function ultSteps() {
         stop();
         return Object.assign(out, { turN: F.r.gatling.turret.n, arcN: F.gun.gatling.arc.n, rate: F.gun.gatling.rate, dMore: F.r.deadeye.more, dN: F.r.deadeye.n });
       } finally {
+        G.debug.lvlFree(false);
         G.hitEnemy = h0;
         U.unfix();
         G.input.mouse.b[2] = false;
@@ -31736,6 +31738,7 @@ async function ultSteps() {
       try {
         U.mob('brute', 0, 5).hp = 1e7;
         // 左轮：放超载 → 有一格；放武器技（双枪齐射）期间看「乱射」那一格。class-wpn-fix：双枪齐射只有熔芯有（普通左轮是神射）
+        G.debug.lvlFree(true); // 12 级的存档用不了 21 级的熔芯（会换成替身左轮）
         G.save.equip.weapon = G.rollUnique('rongxin', Math.max(21, G.save.level), 0.5);
         G.computeStats();
         out.before = view().includes('overload');
@@ -31770,6 +31773,7 @@ async function ultSteps() {
         U.run(0.2);
         out.afterSwap = view().includes('overload');
       } finally {
+        G.debug.lvlFree(false);
         G.input.tap[4] = 0;
         G.clearEnemies();
       }
@@ -33337,15 +33341,18 @@ async function wpnFixSteps() {
         let bad = 0;
         for (let i = 0; i < 2000; i++) { const t = ws[G.rollItem(10, 0, 'weapon').baseIdx].type; if (t === 'revolver' || t === 'emberbow') bad++; }
         out.noneBad = bad;
-        // 拾烬客（炉匠）：40 次进店，货架齐全，武器里摆得出左轮
+        // 拾烬客（炉匠）：120 次进店，货架齐全，武器里摆得出左轮。货架先补物品等级最低的部位：把武器摘掉，武器才排得进前几格
         G.save.cls = 'forge';
         window.__testRand.seed('wpnfix-trader');
         let rev = 0, wpn = 0, len = [];
-        for (let i = 0; i < 40; i++) {
+        const wKeep = G.save.equip.weapon;
+        G.save.equip.weapon = null;
+        for (let i = 0; i < 120; i++) {
           const st = G.traderOpen({ level: 10 + (i % 20) });
           len.push(st.length);
           for (const o of st) if (o.kind === 'item' && o.item.slot === 'weapon') { wpn++; if (ws[o.item.baseIdx].type === 'revolver') rev++; }
         }
+        G.save.equip.weapon = wKeep;
         if (G.ui && G.ui.close) G.ui.close();
         out.trader = { rev, wpn, len: [...new Set(len)].join() };
         out.ws = { rev: ws[12].wskill, bow: ws[13].wskill };
@@ -33373,7 +33380,7 @@ async function wpnFixSteps() {
         G.BUILDUP.th = 1e9; // 不让异常的连带伤害混进统计
         const h0 = G.hitEnemy;
         let log = [];
-        G.hitEnemy = function (e, ctx, m, inf) { const a = e.hp, rr = h0.apply(this, arguments); log.push({ e, d: a - e.hp, crit: G.lastHit.crit, id: ctx.id }); return rr; };
+        G.hitEnemy = function (e, ctx, m, inf) { const a = e.hp, pa = e.poise, rr = h0.apply(this, arguments); log.push({ e, d: a - e.hp, crit: G.lastHit.crit, id: ctx.id, pz: pa - e.poise, br: e.brokenT > 0 }); return rr; };
         try {
           WF.wield('revolver', 20);
           out.ws = G.weaponSkill();
@@ -33381,7 +33388,7 @@ async function wpnFixSteps() {
           out.len = od.len;
           const at = (d, side) => T.mob('brute', od.x * d + od.z * (side || 0), od.z * d - od.x * (side || 0));
           let line = [at(4), at(8), at(12)], wide = at(8, 3);
-          const pz0 = line[0].poise;
+          line[0].poise = line[0].poiseMax = 1000; // 普通怪没有架势条：给第一只一条，看这一发削了多少
           // 热度不满：不起手
           P.gauge.heat = 50;
           G.input.tap[4] = 0.2;
@@ -33395,7 +33402,7 @@ async function wpnFixSteps() {
           out.early = { hit: log.length, cast: !!(P.cast && P.cast.id === 'deadeye'), mv: G.SKILLS.deadeye.move };
           WF.run(30, line[2]);
           G.input.tap[4] = 0;
-          out.fire = { hit: line.map(WF.dmg), wide: WF.dmg(wide), crit: log.filter((l) => l.id === 'deadeye').every((l) => l.crit), n: log.filter((l) => l.id === 'deadeye').length, heat: Math.round(P.gauge.heat), shots: S.stats.deadeyeShots || 0, poise: line[0].poise < pz0 || line[0].brokenT > 0 };
+          out.fire = { hit: line.map(WF.dmg), wide: WF.dmg(wide), crit: log.filter((l) => l.id === 'deadeye').every((l) => l.crit), n: log.filter((l) => l.id === 'deadeye').length, heat: Math.round(P.gauge.heat), shots: S.stats.deadeyeShots || 0, poise: log.some((l) => l.e === line[0] && (l.pz > 0 || l.br)), pz: log.filter((l) => l.id === 'deadeye').map((l) => [Math.round(l.pz), l.br]) };
           G.clearEnemies();
           // 墙：6 米处一道墙，4 米的挨打，8 / 12 米的不挨
           log = [];
@@ -33429,7 +33436,7 @@ async function wpnFixSteps() {
     assert(r.ws === 'deadeye', '普通左轮的 R 应是神射：' + r.ws);
     assert(!r.notFull.cast && r.notFull.hit === 0, '热度不满时不起手：' + JSON.stringify(r.notFull));
     assert(r.early.hit === 0 && r.early.cast, '瞄准的 0.4 秒里不出伤害：' + JSON.stringify(r.early));
-    assert(r.fire.hit.every((v) => v > 0) && r.fire.wide === 0 && r.fire.n === 3 && r.fire.crit && r.fire.heat === 0 && r.fire.shots === 1 && r.fire.poise, '一发贯穿整条线（线外的不挨）、必定暴击、削架势、热度清零：' + JSON.stringify(r.fire));
+    assert(r.fire.hit.every((v) => v > 0) && r.fire.wide === 0 && r.fire.n === 3 && r.fire.crit && r.fire.heat === 0 && r.fire.shots === 1 && r.fire.poise && r.fire.pz[0][0] >= 40, '一发贯穿整条线（线外的不挨）、必定暴击、削架势、热度清零：' + JSON.stringify(r.fire));
     assert(r.wall[0] > 0 && r.wall[1] === 0 && r.wall[2] === 0, '墙后的打不到：' + JSON.stringify(r.wall));
     assert(r.u1 === 'wildfire:true:deadeye' && r.u2 === 'emberstorm:true:frostbind' && r.bow === 'frostbind', '熔芯 / 凛羽仍是乱射 / 凛冬（烬铸技，顶替神射 / 霜结）：' + JSON.stringify([r.u1, r.u2, r.bow]));
     return '线上 ' + r.fire.hit.join('/') + '，墙 ' + r.wall.join('/');
