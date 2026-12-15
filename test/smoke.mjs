@@ -31771,7 +31771,9 @@ async function ultSteps() {
       out[L] = await ev(() => {
         const s = G.save, raw = JSON.parse(localStorage.getItem('cinder-abyss-save-v1'));
         G.tick(1 / 60);
+        G.holdSave(false); // loadRaw 按住了存档：这里要真写回去看
         G.persist();
+        G.holdSave(true);
         const back = JSON.parse(localStorage.getItem('cinder-abyss-save-v1'));
         const extra = Object.keys(back).filter((k) => !(k in raw));
         return { bar: s.bar.slice(), imbue: s.imbue || null, on: G.imbueOn(), skills: !!(s.skills.molten && s.skills.rime), socks: !!(s.sockets.molten && s.sockets.rime), extra, savedImbue: back.imbue || null, savedBar: back.bar };
@@ -31839,6 +31841,10 @@ async function ultSteps() {
         out.n = P.vent.n;
         out.kB = +(G.skillCtx(b).more / m0).toFixed(3);
         out.kR = +(G.skillCtx(rid).more / r0).toFixed(3);
+        // 12 秒只烧掉两成多：把生命放到 33% 再打 3 秒，看它停在 30%
+        P.life = P.maxLife * 0.33;
+        FP.fire(foes, 3);
+        out.nFloor = P.vent.n;
         out.life = +(P.life / P.maxLife).toFixed(3);
         // 放绊雷（右键松开）：层数不掉、不清空
         G.input.tap[2] = 0.15;
@@ -31866,13 +31872,13 @@ async function ultSteps() {
     });
     await loadRaw(3, null, 'forge');
     const r3 = await run();
-    assert(r3.n === 0 && r3.life === 1 && r3.kB === 1, '3 级没有憋火：' + JSON.stringify(r3));
+    assert(r3.n === 0 && r3.tr.every((t) => t[1] === 1) && r3.life === 0.33 && r3.kB === 1, '3 级没有憋火（不叠层、不灼烧）：' + JSON.stringify(r3));
     await loadRaw(12, null, 'forge');
     const r = await run();
     const at = (k) => r.tr[k][0]; // 第 k + 0.5 秒
     assert(at(0) === 0 && at(1) === 1 && at(3) === 3 && at(5) === 5 && at(11) === 5, '每秒 +1 层、最多 5 层：' + JSON.stringify(r.tr));
     assert(Math.abs(r.kB - 1.4) < 0.005 && Math.abs(r.kR - 1.5) < 0.005, '5 层：普攻 ×1.4、武器技 ×1.5：' + JSON.stringify(r));
-    assert(Math.abs(r.tr[4][1] - 0.91) < 0.02 && r.life === 0.3, '每秒烧 2%、停在 30%：' + JSON.stringify(r.tr));
+    assert(Math.abs(r.tr[4][1] - 0.91) < 0.02 && r.life === 0.3 && r.nFloor === 5, '每秒烧 2%、停在 30%（层数照留）：' + JSON.stringify([r.tr, r.life, r.nFloor]));
     assert(r.row3 && r.row3[0] && !r.row3[1] && !r.row5[0] && r.row5[1] && r.rowGone, '状态栏：3 层是「憋火」、满层是「过热」、清空后收掉：' + JSON.stringify(r));
     assert(r.afterGem === 5 && r.afterStop === 0, '放宝石不算停火；停火 2 秒清空：' + JSON.stringify(r));
     assert(r.n2 === 5 && r.fired && r.ult === r.act && r.afterR === 0, '满层放武器技：烬魄 +2、层数清空：' + JSON.stringify(r));
@@ -31992,6 +31998,8 @@ async function ultSteps() {
       G.ui.open('skills');
       const cell = document.querySelector('#panel-win .imbslot');
       out.cell = cell ? [cell.textContent.includes('装填槽'), cell.textContent.includes(G.SKILLS.molten.name)] : null;
+      const row = document.querySelector('#panel-win .sk-row[data-act="sk-sel"][data-skill="wedge"]');
+      if (row) row.click(); // 技能卡只画选中的那一个
       const btn = document.querySelector('#panel-win [data-act="imbslot"][data-skill="wedge"]');
       out.btn = !!btn;
       out.bindBtns = document.querySelectorAll('#panel-win [data-act="bind"][data-skill="wedge"]').length;
@@ -32008,7 +32016,9 @@ async function ultSteps() {
       out.reserve = +G.auraReserve('molten').toFixed(2);
       out.reserved = P.reservePct;
       // 存档往返
+      G.holdSave(false);
       G.persist();
+      G.holdSave(true);
       const back = JSON.parse(localStorage.getItem('cinder-abyss-save-v1'));
       out.saved = { imbue: back.imbue, inBar: back.bar.indexOf('molten') >= 0 };
       // 忘掉（没学）：自动卸下
@@ -32016,6 +32026,13 @@ async function ultSteps() {
       G.tick(1 / 60);
       out.forgot = { imbue: s.imbue || null, on: G.imbueOn() };
       s.skills.molten = 3;
+      // 用技能点学会一个装填（skillpt-live）：不上技能栏，等着进装填槽
+      const pt0 = s.skPt;
+      s.skPt = 50;
+      s.bar = ['snare', null, null, null];
+      const lr = G.learnSkillPt('rime');
+      out.learn = { ok: !!lr, slot: lr ? lr.slot : null, inBar: s.bar.indexOf('rime') >= 0, known: !!s.skills.rime };
+      s.skPt = pt0;
       return out;
     });
     assert(!r23, '23 级技能页没有装填槽');
@@ -32024,6 +32041,7 @@ async function ultSteps() {
     assert(r.afterClick.imbue === 'wedge' && r.afterClick.on === 'wedge' && r.afterClick.bar.indexOf('wedge') < 0 && r.afterUnload.imbue === null && !r.afterUnload.on, '点「装填槽」换成雷楔、再点卸下：' + JSON.stringify(r));
     assert(r.ctx && r.reserve > 0 && r.reserved >= r.reserve - 0.01, '装填槽里的照样生效、照样保留：' + JSON.stringify(r));
     assert(r.saved.imbue === 'molten' && !r.saved.inBar && r.forgot.imbue === null && !r.forgot.on, '存档原样；忘掉自动卸下：' + JSON.stringify(r));
+    assert(r.learn.ok && r.learn.known && r.learn.slot === -1 && !r.learn.inBar, '用技能点学会的装填不上技能栏：' + JSON.stringify(r.learn));
     return '保留 ' + r.reserve + '%';
   });
 
@@ -32041,9 +32059,9 @@ async function ultSteps() {
           const c5 = G.skillCtx(b);
           out[w] = { p4: c4.pierce, p5: c5.pierce, r4: c4.ovRange || sk.range, r5: +((c5.ovRange || sk.range) / sk.range).toFixed(3) };
         }
-        // 喷枪真打：木桩在 6.6 米外（平常 5.5 米）
+        // 喷枪真打：木桩在 7.6 米外。平常火舌 5.5 米（加木桩半径 0.95 够不着），火舌尽头的余烬（4.7 米处、半径 1.5）也够不着；×1.3 = 7.15 米够得着
         U.wpn('flamer');
-        const foes = FP.stakes([[0, 0]], 6.6);
+        const foes = FP.stakes([[0, 0]], 7.6);
         const h0 = foes[0].hp;
         P.gauge.heat = 100;
         FP.fire(foes, 6.5, () => { P.gauge.heatIdle = 0; });
@@ -32062,7 +32080,7 @@ async function ultSteps() {
       assert(r34[w].p5 === r34[w].p4 && r[w].p4 === r34[w].p4 && r[w].p5 === r[w].p4 + 1, w + '：35 级满层多穿 1 个：' + JSON.stringify({ r34, r }));
     }
     assert(r34.flamer.r5 === 1 && r.flamer.r5 === 1.3, '喷枪：35 级满层火舌 ×1.3：' + JSON.stringify({ r34, r }));
-    assert(r34.far.dmg === 0 && r.far.n === 5 && r.far.dmg > 0, '喷枪：满层烧得到 6.6 米外的木桩（34 级够不着）：' + JSON.stringify({ a: r34.far, b: r.far }));
+    assert(r34.far.dmg === 0 && r.far.n === 5 && r.far.dmg > 0, '喷枪：满层烧得到 7.6 米外的木桩（34 级够不着）：' + JSON.stringify({ a: r34.far, b: r.far }));
     return '穿透 +1、火舌 ×' + r.flamer.r5;
   });
 

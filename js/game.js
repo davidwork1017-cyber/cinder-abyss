@@ -14249,7 +14249,7 @@
     const save = G.save;
     save.skills[id] = G.gemFloor(); // 存档里记下限（技能等级一律按 G.skillLvl 算，这个数只当「学会了」，旧版本读档时也是这个等级）
     save.sockets[id] = [null, null, null];
-    const free = G.freeBarSlot();
+    const free = G.cpHas('armory') && G.SKILLS[id] && G.SKILLS[id].kind === 'imbue' ? -1 : G.freeBarSlot(); // 弹药匠：装填不上技能栏，学会后到装填槽里装
     if (free >= 0) save.bar[free] = id;
     G.computeStats(); // 光环宝石自动绑上技能栏就立刻生效：保留魔力要马上算进去
     return free;
