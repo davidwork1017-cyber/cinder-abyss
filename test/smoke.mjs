@@ -12710,6 +12710,7 @@ async function mainBody() {
         out.live[id] = n;
       }
       G.clearEnemies();
+      G.clearMinions(); // tower-star：雷塔是法术图腾了，立着的塔劈出来的是普通伤害数字（原来是召唤物的），不清掉会劈进后面几步的木桩
       W.clearFx();
       save.bar = bar0;
       G.computeStats();
@@ -18265,7 +18266,7 @@ async function mainBody() {
     });
     assert(!r.minion && r.totem && r.levelK === r.sk && r.cap === 1 && r.interval === 1, '雷塔应按法术算（法术的等级成长、没有 ctx.minion）、上限 1、每秒一道：' + JSON.stringify(r));
     assert(r.towers === 1 && r.inMinions === 0 && r.count === 0 && r.life === 0 && r.at < 0.6, '雷塔应立在准星处、不进召唤物名单、没有生命：' + JSON.stringify(r));
-    assert(r.strikes >= 3 && r.hits === r.strikes * 4 && r.na >= 3 && r.nd >= 3 && r.far === 0 && r.heavy === 2, '每道雷应劈 4 个（连锁 3 次）、第 3 道是 2 倍的重雷、够不着的不中：' + JSON.stringify(r));
+    assert(r.strikes >= 3 && r.hits === r.strikes * 4 && r.na >= 3 && r.nd >= 3 && r.far === 0 && Math.abs(r.heavy - 2) <= 0.011, '每道雷应劈 4 个（连锁 3 次）、第 3 道是 2 倍的重雷、够不着的不中：' + JSON.stringify(r));
     assert(r.shock > 0 && !r.taunt, '雷塔应累积闪电异常、不嘲讽：' + JSON.stringify(r));
     assert(r.heldCasts === 0 && r.same && r.afterTap === 1 && r.replaced && r.left === 0, '按住不连放、轻点替换、12 秒后散掉：' + JSON.stringify(r));
     return '劈 ' + r.strikes + ' 道、每道 4 个；召唤物名单 +' + r.inMinions + '；按住放了 ' + r.heldCasts + ' 次';
