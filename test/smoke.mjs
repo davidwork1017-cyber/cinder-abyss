@@ -14027,7 +14027,7 @@ async function mainBody() {
   // 高 / 低画质、以及高画质下特效全部静音（W.fxMute 钉死在开）+ 爆燃上限压到 0（全部走超出上限的路）+ 火把只留 1 盏，
   // 局面哈希和 Math.random 次数逐位相同；画面随机数取的次数各遍不一样（说明特效确实多了 / 少了）。
   // 反面对照：开打前多取一次 Math.random，哈希就变（这一步测得出差别）
-  await step('确定性（fx-rng）：画质 高 / 低、特效静音 + 爆燃上限压到 0 + 火把只留 1 盏，同一个种子打机炮 + 铁水装填 / 雷塔 / 三相天灾 / 机炮 + 熔光炮台 / 燎地 / 影步连斩 / 陨火，局面和 Math.random 次数逐位相同；画面随机数不取 Math.random', async () => {
+  await step('确定性（fx-rng）：画质 高 / 低、特效静音 + 爆燃上限压到 0 + 火把只留 1 盏，同一个种子打机炮 + 铁水装填 / 雷塔 / 三相天灾 / 机炮 + 熔光炮台 / 燎地 / 影步连斩 / 陨火 / 天裂坠星（50 级，带小星），局面和 Math.random 次数逐位相同；画面随机数不取 Math.random', async () => {
     const KEY = 'cinder-abyss-save-v1';
     const save0 = await ev((KEY) => localStorage.getItem(KEY), KEY);
     const god0 = await ev(() => !!G.player.god);
@@ -14066,7 +14066,7 @@ async function mainBody() {
           W.fxMute = () => {}; // 游戏里每次放完会关掉：钉死在开
           W.b1Cap(0);
         }
-        const base = Math.random, v0 = G.fxInfo().n;
+        const base = Math.random, v0 = G.fxInfo().n, lv0 = save.level;
         let calls = 0;
         Math.random = function () { calls++; return base.call(this); };
         const out = [];
@@ -14081,7 +14081,7 @@ async function mainBody() {
         });
         const st = () => JSON.stringify({ p: [P.x, P.z, P.life, P.mana], e: S.enemies.map((e) => [e.x, e.z, e.hp, e.dead]), proj: S.projectiles.map((q) => [q.x, q.z]), calls });
         try {
-          for (const id of ['molten', 'arc', 'tristorm', 'meltray', 'scorch', 'shadestep', 'meteor']) {
+          for (const id of ['molten', 'arc', 'tristorm', 'meltray', 'scorch', 'shadestep', 'meteor', 'starult']) {
             G.clearEnemies();
             P.cds = {};
             save.bar = [null, null, null, null];
@@ -14106,6 +14106,18 @@ async function mainBody() {
               delete save.imbue;
               const w = G.rollItem(20, 0, 'weapon', 8);
               w.wbase = G.weaponBaseDmg(8, 20);
+              w.imp = null;
+              save.equip.weapon = G.refreshWeapon(w);
+            } else if (id === 'starult') {
+              // star-ult：引星人 50 级放天裂坠星（演出关），之后按住普攻落小星——天裂、星、余烧、小星的画面只取画面随机数
+              delete save.imbue;
+              save.cls = 'star';
+              save.clsLock = {};
+              save.level = 50;
+              G.setCutinMode('off');
+              const bi = G.BASES.weapon.findIndex((b) => b.type === 'staff');
+              const w = G.rollItem(20, 0, 'weapon', bi);
+              w.wbase = G.weaponBaseDmg(bi, 20);
               w.imp = null;
               save.equip.weapon = G.refreshWeapon(w);
             } else if (id === 'scorch' || id === 'shadestep' || id === 'meteor') {
@@ -14135,6 +14147,10 @@ async function mainBody() {
               }
               else if (id === 'scorch' || id === 'meteor') { if (i === 0 || i === 70) G.input.tap[2] = 0.25; }
               else if (id === 'shadestep') G.input.keys.KeyQ = i < 90;
+              else if (id === 'starult') {
+                if (i === 0) { save.ult = 100; G.press('KeyV'); }
+                G.input.mouse.b[2] = i > 40;
+              }
               else if (id === 'arc') { if (i === 0) G.input.tap[2] = 0.25; } // storm-tower：链雷改成雷塔——放一座塔、让它劈（原来每 20 帧点一次链雷；再点会把还没劈的塔顶掉）
               else if (i === 0) G.input.tap[4] = 0.25;
               G.tick(1 / 60);
@@ -14155,6 +14171,7 @@ async function mainBody() {
           W.b1Cap(null);
           delete save.cls;
           delete save.imbue;
+          save.level = lv0;
         }
         const all = out.map((x) => x.st).join('|');
         let h = 2166136261;
@@ -14179,7 +14196,7 @@ async function mainBody() {
     assert(H.hash === C.hash && H.calls === C.calls, '特效静音 / 爆燃上限 / 火把少了打出来不一样：' + JSON.stringify(R));
     assert(X.hash !== H.hash, '反面对照没有测出差别（多取一次 Math.random 哈希应该变）：' + JSON.stringify(R));
     assert(H.vis !== L.vis && H.vis !== C.vis && H.vis > 0, '画面随机数取的次数各遍应该不一样（特效多了 / 少了）：' + JSON.stringify(R));
-    assert(C.torches > 1 && /molten [1-9]/.test(H.dmg) && /arc [1-9]/.test(H.dmg) && /tristorm [1-9]/.test(H.dmg) && /meltray [1-9]/.test(H.dmg) && /scorch [1-9]/.test(H.dmg) && /shadestep [1-9]/.test(H.dmg) && /meteor [1-9]/.test(H.dmg) && H.turrets === 2, '七场都应打中（熔光炮台放出两座）、区里应有不止 1 盏火把：' + JSON.stringify(R));
+    assert(C.torches > 1 && /molten [1-9]/.test(H.dmg) && /arc [1-9]/.test(H.dmg) && /tristorm [1-9]/.test(H.dmg) && /meltray [1-9]/.test(H.dmg) && /scorch [1-9]/.test(H.dmg) && /shadestep [1-9]/.test(H.dmg) && /meteor [1-9]/.test(H.dmg) && /starult [1-9]/.test(H.dmg) && H.turrets === 2, '八场都应打中（熔光炮台放出两座）、区里应有不止 1 盏火把：' + JSON.stringify(R));
     return '哈希 ' + H.hash + '，Math.random ' + H.calls + ' 次（三遍一样），伤害 ' + H.dmg + '；画面随机数 高 ' + H.vis + ' / 低 ' + L.vis + ' / 静音 ' + C.vis + '（火把 ' + C.torches + ' → 1）';
   });
 
@@ -31692,6 +31709,374 @@ async function ultSteps() {
     }
   });
 
+  // ---------- 天裂坠星（引星人，star-ult）----------
+  // 放一次天裂坠星：按 V 到星砸下、余烧烧完（tail 秒）；返回是否放出
+  const STAR_DEF = () => {
+    const P = G.player;
+    // 场地里最空的方向当「前方」（布局随机，正前方可能几米就是墙）：(s, f) = 往右 s 米、往前 f 米
+    window.SU1 = {
+      od: { x: 0, z: 1 },
+      frame() {
+        SU1.od = T.openDir(20);
+        return SU1.od.len;
+      },
+      p(s, f) {
+        const o = SU1.od;
+        return { x: P.x + o.x * f + o.z * s, z: P.z + o.z * f - o.x * s };
+      },
+      mob(k, s, f, o) {
+        const q = SU1.p(s, f);
+        return U.mob(k, q.x - P.x, q.z - P.z, o);
+      },
+      aim(s, f) {
+        const q = SU1.p(s, f);
+        T.aim(q.x, q.z);
+      },
+      // 落点相对玩家：(s, f)
+      rel(x, z) {
+        const o = SU1.od, dx = x - P.x, dz = z - P.z;
+        return [+(dx * o.z - dz * o.x).toFixed(2), +(dx * o.x + dz * o.z).toFixed(2)];
+      },
+      big(s, f, o) {
+        const e = SU1.mob((o && o.kind) || 'brute', s, f, o);
+        e.hp = e.maxHp = 1e8;
+        e.poise = e.poiseMax = 1e12;
+        e.buTh = 1e15; // 只量伤害：余烧灌的火不出爆燃
+        return e;
+      },
+      // 暴击率清零：普攻 ctx 的平均伤害 = 不暴击的一下（U.fix 让暴击永远不出，长杖的暴击率高，平均和实际差 17%）
+      // 敌人的元素抗性：用只带大星那种元素的普攻打一下同样的靶子，实际伤害 / 平均伤害（按它折算）
+      resist() {
+        const el = G.starElem(), base = {};
+        base[el] = [0.9, 1.1]; // 和大星一样只有一种元素（普攻本身带物理，抗性不一样）
+        const e = SU1.big(0, 3), ctx = Object.assign({}, G.skillCtx(G.weaponBasic()), { base }), h = e.hp;
+        G.hitEnemy(e, ctx, 1, { ang: 0, w: 0, kb: 0, poise: 0, quiet: true, noBuild: true });
+        const q = (h - e.hp) / G.avgHit(ctx);
+        e.dead = true;
+        G.clearEnemies();
+        return q;
+      },
+      noCrit() {
+        const sc = G.skillCtx;
+        G.skillCtx = function () { const c = sc.apply(this, arguments); if (c) c.crit = 0; return c; };
+        return () => { G.skillCtx = sc; };
+      },
+      press(s, f) {
+        G.save.ult = 100;
+        SU1.aim(s, f);
+        G.input.mouse.b[2] = false;
+        G.press('KeyV');
+        for (let i = 0; i < 60 && !P.ult; i++) G.tick(1 / 60);
+        return !!P.ult;
+      },
+      // 假墙：往右 s0 ± 0.3、往前 f0 以外的地方挡视线（losClear 走 W.shotFree）
+      wall(s0, f0) {
+        const W = G.world, sf = W.shotFree, o = SU1.od, x0 = P.x, z0 = P.z;
+        W.shotFree = function (x, z) {
+          const dx = x - x0, dz = z - z0, s = dx * o.z - dz * o.x, f = dx * o.x + dz * o.z;
+          return Math.abs(s - s0) < 0.3 && f > f0 ? false : sf.apply(W, arguments);
+        };
+        return () => { W.shotFree = sf; };
+      },
+    };
+  };
+
+  await step('天裂坠星·解锁和伤害：8 级没有、9 级有、50 级加天裂强化；按 V：烬魄清零、星晶亮到最亮（砸下后还原）、只定住 0.35 秒，0.55 秒后大星砸在准星处（最远 14 米）：5 米内每个敌人吃 G.ultTotal 的 0.8 倍、余烧 4 跳各 0.05 倍（合计 0.9–1.1）；5 米外的、隔墙的不挨；长杖按 1.8 倍算；自己打出的伤害不攒烬魄，放完 3 秒冷静期过后照常攒', async () => {
+    const ids = {};
+    for (const L of [8, 9, 50]) {
+      await loadRaw(L, null, 'star');
+      ids[L] = await ev(() => { G.tick(1 / 60); return G.clsPassives('star').map((p) => p.id).join() + ':' + G.ultState().on; });
+    }
+    assert(ids[8] === ':false' && ids[9] === 'ult:true' && ids[50] === 'ult,ult2:true', '引星人被动：' + JSON.stringify(ids));
+    await loadRaw(12, null, 'star');
+    await ev(STAR_DEF);
+    const r = await ev(() => {
+      U.arena('off');
+      const P = G.player, len = SU1.frame(), unc = SU1.noCrit();
+      U.wpn('runebow');
+      const tBow = G.ultTotal(), dBow = G.skillDps(G.skillCtx(G.weaponBasic()));
+      U.wpn('staff');
+      const tStaff = G.ultTotal(), dStaff = G.skillDps(G.skillCtx(G.weaponBasic()));
+      U.fix();
+      const fm = G.fillMeter;
+      G.fillMeter = () => false; // 只量伤害：灌异常（爆燃）另有一步
+      let unwall = null;
+      try {
+        const q = SU1.resist();
+        // 前方的空地只保证两边各 1 米宽：都摆在中线附近
+        const a = SU1.big(0, 7), b = SU1.big(0.8, 10.5), out = SU1.big(0, 13), hid = SU1.big(-1.2, 9.5);
+        unwall = SU1.wall(-0.6, 5);
+        const hp0 = [a, b, out, hid].map((e) => e.hp);
+        const tot = G.ultTotal();
+        const on = SU1.press(0, 7);
+        const v0 = G.save.ult, st0 = G.starUltState(), fl0 = G.state.starFire ? G.state.starFire.k : 0;
+        let k = 0, lockF = -1, hitF = -1;
+        const ah = a.hp;
+        while (k < 600) {
+          G.tick(1 / 60);
+          k++;
+          if (lockF < 0 && !P.ult) lockF = k;
+          if (hitF < 0 && a.hp < ah) { hitF = k; var hit1 = (ah - a.hp) / tot; }
+          if (hitF > 0 && !G.starUltState().falls.length) break;
+        }
+        const d = [a, b, out, hid].map((e, i) => (hp0[i] - e.hp) / tot / q);
+        hit1 /= q;
+        const vEnd = G.save.ult, lock = G.ultState().lock, fl1 = 'starFire' in G.state;
+        unwall();
+        unwall = null;
+        // 最远 14 米
+        U.run(3.5);
+        G.clearEnemies();
+        SU1.press(0, 40);
+        const f = G.starUltState().falls[0], far = f ? Math.hypot(f.x - P.x, f.z - P.z) : -1;
+        U.run(5);
+        // 冷静期过后照常攒
+        const e2 = SU1.mob('brute', 0, 4);
+        for (let i = 0; i < 6; i++) U.hit(e2);
+        return { len, q: +q.toFixed(3), fl0, fl1, on, v0, st0: st0.falls.length, lockF, hitF, hit1: +hit1.toFixed(3), d: d.map((v) => +v.toFixed(3)), vEnd, lock: +lock.toFixed(2), far: +far.toFixed(2), v1: G.save.ult, kStaff: +(tStaff / dStaff / (tBow / dBow)).toFixed(3) };
+      } finally {
+        if (unwall) unwall();
+        G.fillMeter = fm;
+        unc();
+        U.unfix();
+      }
+    });
+    assert(r.len >= 15, '场地里要有 15 米以上的空地：' + JSON.stringify(r));
+    assert(r.on && r.v0 === 0 && r.st0 === 1, '按 V：放出、烬魄清零：' + JSON.stringify(r));
+    assert(r.fl0 === 1 && !r.fl1, '星晶：落下之前最亮（G.state.starFire.k = 1），砸下后还原：' + JSON.stringify(r));
+    assert(r.lockF >= 19 && r.lockF <= 23 && r.hitF >= 31 && r.hitF <= 35, '定住约 0.35 秒、约 0.55 秒砸下：' + JSON.stringify(r));
+    assert(Math.abs(r.hit1 / r.d[0] - 0.8) < 0.02 && r.d[0] > 0.9 && r.d[0] < 1.1 && r.d[1] > 0.9 && r.d[1] < 1.1 && r.d[2] === 0 && r.d[3] === 0, '5 米内吃满一份（砸下 0.8 + 余烧 0.2），5 米外、隔墙不挨：' + JSON.stringify(r));
+    assert(Math.abs(r.kStaff - 1.8) < 0.01, '长杖按 1.8 倍算：' + JSON.stringify(r));
+    assert(r.vEnd === 0 && r.far > 13.5 && r.far <= 14.01 && r.v1 > 0, '自己的伤害不攒、最远 14 米、冷静期过后照常攒：' + JSON.stringify(r));
+    return '砸下 ×' + r.hit1 + '，合计 ×' + r.d[0] + ' / ×' + r.d[1] + '（5 米外 / 隔墙 0）；定住 ' + r.lockF + ' 帧、第 ' + r.hitF + ' 帧砸下；最远 ' + r.far + ' 米';
+  });
+
+  await step('天裂坠星·灌满异常：火 / 冰 / 雷里加成最高的那种灌满：火爆燃、冰冻结（精英 1 秒、首领改成重度冰缓 3 秒）、雷感电 4 秒；首领灌完阈值照常 ×1.5；转阶段（免疫）中的首领灌不进去；已经冻着的只把时间续满', async () => {
+    await loadRaw(12, null, 'star');
+    await ev(STAR_DEF);
+    const r = await ev(() => {
+      const P = G.player, BU = G.BUILDUP, CAP = G.CAP, out = {};
+      U.fix();
+      try {
+        const cast = (el) => {
+          G.computeStats();
+          P.S['inc' + CAP[el]] = (P.S['inc' + CAP[el]] || 0) + 200; // 这一种加成最高
+          SU1.press(0, 7);
+          for (let i = 0; i < 40; i++) G.tick(1 / 60);
+          return G.starUltState().el;
+        };
+        for (const el of ['fire', 'cold', 'light']) {
+          U.arena('off');
+          SU1.frame();
+          U.wpn('staff');
+          const n = SU1.mob('husk', 0, 7), el2 = SU1.mob('brute', 1.5, 7.5, { elite: true });
+          for (const e of [n, el2]) { e.hp = e.maxHp = 1e8; e.poise = e.poiseMax = 1e12; }
+          const got = cast(el);
+          out[el] = { got, trig: n.buTrig ? n.buTrig[el] : 0, freeze: +(n.freeze || 0).toFixed(2), fz2: +(el2.freeze || 0).toFixed(2), shock: +(n.shockT || 0).toFixed(2), bu: +(n.bu[el] || 0).toFixed(3) };
+          U.run(5);
+        }
+        // 首领：冰 → 重度冰缓、阈值 ×1.5；转阶段中灌不进去；已经冻着的续满
+        U.arena('off');
+        SU1.frame();
+        U.wpn('staff');
+        const bp = SU1.p(0, 7), b = G.spawnBoss('golem', bp.x, bp.z, G.save.level);
+        b.awake = true; b.speed = b.speedBase = 0; b.cd = 1e9;
+        b.hp = b.maxHp = 1e8; b.poise = b.poiseMax = 1e12;
+        U.run(0.5);
+        G.initBuildUp(b);
+        const th0 = G.buThreshold(b, 'cold');
+        cast('cold');
+        out.boss = { chill: +(b.bossChill || 0).toFixed(2), freeze: b.freeze || 0, grow: +(G.buThreshold(b, 'cold') / th0).toFixed(3) };
+        U.run(5);
+        b.bossChill = 0;
+        b.hp = b.maxHp * 0.705;
+        const bc = G.skillCtx(G.weaponBasic());
+        G.hitEnemy(b, bc, (b.maxHp * 0.02) / G.avgHit(bc), { quiet: true, poise: 0, w: 0, noBuild: true }); // 打穿 70%：进转阶段
+        const g = { gateT: +(b.gateT || 0).toFixed(2), trig0: b.buTrig.fire };
+        G.state.stats.starFills = 0;
+        cast('fire');
+        g.trig1 = b.buTrig.fire;
+        g.bu = b.bu.fire;
+        g.fills = G.state.stats.starFills;
+        out.gate = g;
+        U.run(5);
+        // 已经冻着的：续满，不算灌
+        U.arena('off');
+        SU1.frame();
+        U.wpn('staff');
+        const fz = SU1.mob('husk', 0, 7);
+        fz.hp = fz.maxHp = 1e8;
+        G.initBuildUp(fz);
+        fz.freeze = 0.8; // 星砸下（0.55 秒后）时还冻着
+        const tr = fz.buTrig.cold;
+        cast('cold');
+        out.refz = { freeze: +fz.freeze.toFixed(2), trig: fz.buTrig.cold - tr };
+        out.BU = [BU.freeze, BU.freezeElite, BU.bossChill, BU.shock];
+        return out;
+      } finally {
+        U.unfix();
+      }
+    });
+    const [FZ, FE, BC, SH] = r.BU;
+    assert(r.fire.got === 'fire' && r.fire.trig === 1 && r.cold.got === 'cold' && r.light.got === 'light', '取加成最高的元素、火爆燃：' + JSON.stringify(r));
+    assert(r.cold.freeze > FZ - 0.7 && r.cold.freeze <= FZ && r.cold.fz2 > FE - 0.7 && r.cold.fz2 <= FE, '冰：冻结（精英短一些）：' + JSON.stringify(r));
+    assert(r.light.shock > SH - 0.7 && r.light.shock <= SH, '雷：感电：' + JSON.stringify(r));
+    assert(r.boss.chill > BC - 0.7 && !r.boss.freeze && Math.abs(r.boss.grow - 1.5) < 0.01, '首领：重度冰缓、阈值 ×1.5：' + JSON.stringify(r));
+    assert(r.gate.gateT > 0 && r.gate.trig1 === r.gate.trig0 && !r.gate.bu && r.gate.fills === 0, '转阶段中的首领灌不进去：' + JSON.stringify(r));
+    assert(r.refz.freeze > FZ - 0.7 && r.refz.trig === 0, '已经冻着的只续满：' + JSON.stringify(r));
+    return '冻结 ' + r.cold.freeze + ' / 精英 ' + r.cold.fz2 + ' 秒，感电 ' + r.light.shock + ' 秒；首领冰缓 ' + r.boss.chill + ' 秒、阈值 ×' + r.boss.grow + '；转阶段 ' + r.gate.gateT + ' 秒里不灌';
+  });
+
+  await step('天裂坠星·终式：准星 6 米内有破绽中、看得见的精英时星落在它身上，砸完直接处决、返还 30 点；隔着墙的破绽精英不吸（星落在准星上、精英不被处决）', async () => {
+    await loadRaw(12, null, 'star');
+    await ev(STAR_DEF);
+    const r = await ev(() => {
+      const P = G.player;
+      U.fix();
+      let unwall = null;
+      try {
+        const one = (walled) => {
+          U.arena('off');
+          SU1.frame();
+          U.wpn('staff');
+          const el = SU1.mob('brute', -1, 11, { elite: true }); // 离准星 (0, 7) 约 4.1 米
+          G.breakEnemy(el);
+          el.execLock = true; // 放之前破绽不到点
+          if (walled) unwall = SU1.wall(-0.5, 1); // 挡在你和精英之间（准星那边不挡）
+          G.state.stats.ultFin = 0;
+          SU1.press(0, 7);
+          const f = G.starUltState().falls[0];
+          const pos = f ? SU1.rel(f.x, f.z).concat([f.fin]) : null;
+          for (let i = 0; i < 60; i++) G.tick(1 / 60);
+          const o = { pos, fin: G.state.stats.ultFin, v: G.save.ult, exec: !!P.exec || el.dead || el.executed };
+          U.run(2.5);
+          o.dead = el.dead;
+          if (unwall) { unwall(); unwall = null; }
+          U.run(3);
+          return o;
+        };
+        return { open: one(false), wall: one(true) };
+      } finally {
+        if (unwall) unwall();
+        U.unfix();
+      }
+    });
+    const near = (q, s, f) => q && Math.abs(q[0] - s) < 0.05 && Math.abs(q[1] - f) < 0.05;
+    assert(near(r.open.pos, -1, 11) && r.open.pos[2] && r.open.fin === 1 && r.open.v === 30 && r.open.exec, '终式：星落在破绽精英身上、处决、返还 30：' + JSON.stringify(r));
+    assert(near(r.wall.pos, 0, 7) && !r.wall.pos[2] && r.wall.fin === 0 && !r.wall.exec, '隔墙的破绽精英不吸：' + JSON.stringify(r));
+    return '看得见：落在 (' + r.open.pos.slice(0, 2) + ')、处决、返还 ' + r.open.v + '；隔墙：落在准星 (' + r.wall.pos.slice(0, 2) + ')';
+  });
+
+  await step('天裂强化（50 级）：大星落下后 8 秒内，每次施法（按住普攻）在准星 3 米内最近的敌人身上再落一颗小星，每颗打普攻一下的 35%、两颗至少隔 0.3 秒；状态栏有「天裂强化」一格，到点收掉；49 级没有；小星不攒烬魄（攒的和 49 级只按普攻一样多）', async () => {
+    const res = {};
+    for (const L of [49, 50]) {
+      await loadRaw(L, null, 'star');
+      await ev(STAR_DEF);
+      res[L] = await ev(() => {
+        const P = G.player, S = G.ULT.star.small;
+        U.arena('off');
+        SU1.frame();
+        U.wpn('staff');
+        U.fix();
+        const h0 = G.hitEnemy, log = [], unc = SU1.noCrit();
+        try {
+          const q = SU1.resist();
+          const t = SU1.big(0.8, 7.6), tp = SU1.p(0.8, 7.6); // 准星 (0, 7) 旁 1 米：小星吸到它身上（钉住，不被砸开）
+          SU1.press(0, 7);
+          for (let i = 0; i < 40; i++) G.tick(1 / 60);
+          const view = () => { G.status.tick(performance.now(), true); return G.status.view(); };
+          const row = view().includes('starboost'), tip = G.status.tipHtml('starboost') || '';
+          const boost0 = G.starBoost();
+          G.hitEnemy = function (e, ctx, m, inf) { const a = e.hp, r = h0.apply(this, arguments); if (ctx && ctx.id === 'ult' && inf && inf.w === 1 && e === t) log.push({ d: a - e.hp, k: G.state.time }); return r; };
+          const v0 = G.save.ult, st0 = G.starUltState().casts;
+          G.input.mouse.b[2] = true;
+          let n = 0;
+          while (n++ < 600) { SU1.aim(0, 7); P.mana = P.maxMana; G.tick(1 / 60); t.x = tp.x; t.z = tp.z; }
+          G.input.mouse.b[2] = false;
+          U.run(0.5);
+          const rowEnd = view().includes('starboost');
+          let gapMin = 9;
+          for (let i = 1; i < log.length; i++) gapMin = Math.min(gapMin, log[i].k - log[i - 1].k);
+          const basic = G.avgHit(G.skillCtx(G.weaponBasic()));
+          const avg = log.length ? log.reduce((a, x) => a + x.d, 0) / log.length / q : 0;
+          return { boost0: +boost0.toFixed(2), row, rowEnd, tip: row ? /35%/.test(tip) && /2 米/.test(tip) : false, n: log.length, casts: G.starUltState().casts - st0, k: +(avg / basic).toFixed(3), gapMin: +gapMin.toFixed(3), v: G.save.ult - v0, end: G.starBoost(), mult: S.mult, gap: S.gap, dur: S.dur };
+        } finally {
+          G.hitEnemy = h0;
+          G.input.mouse.b[2] = false;
+          unc();
+          U.unfix();
+        }
+      });
+    }
+    const a = res[49], b = res[50];
+    assert(a.boost0 === 0 && !a.row && a.n === 0, '49 级没有天裂强化：' + JSON.stringify(res));
+    assert(b.boost0 > b.dur - 0.3 && b.row && b.tip && !b.rowEnd && b.end === 0, '50 级：8 秒，状态栏一格、到点收掉：' + JSON.stringify(res));
+    assert(b.n >= 6 && b.n === b.casts && Math.abs(b.k - b.mult) < 0.03 && b.gapMin >= b.gap - 1e-6, '每次施法一颗小星、普攻一下的 35%、至少隔 0.3 秒：' + JSON.stringify(res));
+    assert(Math.abs(b.v - a.v) <= a.v * 0.1 + 1e-9, '小星不攒烬魄（和 49 级攒的一样多，都是冷静期后普攻攒的）：' + JSON.stringify(res));
+    return '小星 ' + b.n + ' 颗，每颗 ×' + b.k + '（普攻一下），最短间隔 ' + b.gapMin + ' 秒';
+  });
+
+  await step('天裂坠星·演出三档：关 / 完整 / 简短 / 关 各打一遍同一场（固定随机数），模拟推进 5 秒后的局面和取随机数次数逐位一样；完整定格约 1.8 秒（≤ 2.5）、简短 0.45 秒、关不定格；镜头和 HUD 复原；立绘只在完整演出里出现', async () => {
+    await loadRaw(50, null, 'star');
+    await ev(STAR_DEF);
+    const art = await ev(async () => {
+      G.cutin.prime('star');
+      for (let i = 0; i < 100 && !G.cutin.artReady('star'); i++) await new Promise((r) => setTimeout(r, 50));
+      return G.cutin.artReady('star');
+    });
+    assert(art, '立绘 assets/ai/splash_ult_star/ 没有载好');
+    const out = [];
+    for (const mode of ['off', 'full', 'short', 'off']) {
+      out.push(await ev((mode) => {
+        const P = G.player, S = G.state, W = G.world;
+        U.arena(mode);
+        SU1.frame();
+        U.wpn('staff');
+        G.clearEnemies();
+        T.tp(P.x, P.z);
+        P.face = Math.atan2(SU1.od.x, SU1.od.z);
+        P.life = P.maxLife;
+        P.mana = P.maxMana;
+        U.run(0.5);
+        const base = Math.random;
+        let seed = 12345, calls = 0;
+        Math.random = function () { calls++; seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; return seed / 4294967296; };
+        try {
+          const es = [SU1.mob('brute', 0.4, 7, { elite: true, awake: true }), SU1.mob('husk', -2, 7.5, { awake: true }), SU1.mob('husk', 2.2, 8, { awake: true })];
+          for (const e of es) { e.hp = e.maxHp = e.maxHp * 60; e.speed = e.speedBase = 2; }
+          G.save.ult = 100;
+          SU1.aim(0, 7);
+          G.press('KeyV');
+          let n = 0, k = 0, cut = 0, art = false;
+          while (k < 300 && n++ < 1200) {
+            SU1.aim(0, 7);
+            G.input.mouse.b[2] = k > 40;
+            const tb = S.time;
+            G.tick(1 / 60);
+            if (S.time !== tb) k++;
+            if (n % 6 === 0) W.update(1 / 60);
+            if (G.cutin.on()) { cut = Math.max(cut, G.cutin.time()); art = art || G.cutin.art(); }
+          }
+          G.input.mouse.b[2] = false;
+          const f = (v) => (typeof v === 'number' ? (Number.isFinite(v) ? v.toFixed(4) : String(v)) : v === undefined || v === null ? '-' : String(v));
+          const parts = ['P:' + [P.x, P.z, P.face, P.life, P.mana, G.save.ult].map(f).join(',')];
+          for (const e of S.enemies) parts.push('E:' + e.type + ':' + [e.x, e.z, e.hp, e.dead ? 1 : 0, e.state, e.poise, e.freeze, e.shockT].map(f).join(','));
+          const str = parts.join('|') + '|R:' + calls;
+          let h = 2166136261;
+          for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619);
+          W.update(1 / 60);
+          return { mode, hash: (h >>> 0).toString(16), calls, cut: +cut.toFixed(2), art, html: document.documentElement.classList.contains('cutin-on'), smalls: G.starUltState().casts };
+        } finally {
+          Math.random = base;
+          G.input.mouse.b[2] = false;
+        }
+      }, mode));
+    }
+    assert(out.every((o) => o.hash === out[0].hash), '三档的局面应逐位一样：' + JSON.stringify(out));
+    assert(out.every((o) => !o.html && o.smalls > 0) && out[1].art && !out[0].art && !out[2].art && !out[3].art && out[1].cut > 1.5 && out[1].cut <= 2.5 && out[2].cut > 0 && out[2].cut < 0.5 && out[0].cut === 0 && out[3].cut === 0, '定格长度、HUD 复原、小星照落：' + JSON.stringify(out));
+    return '哈希 ' + out[0].hash + '（四遍一样），Math.random ' + out[0].calls + ' 次；完整 ' + out[1].cut + ' 秒 / 简短 ' + out[2].cut + ' 秒';
+  });
+
   // ---------- 万灯归魂（掌灯人的角色技，lamp-ult）----------
   // 页面里的小工具：掌灯人 + 魂幡 + 技能栏上的烬骸仆从；LS() 读灯圈状态；spirits() 现存的持灯英灵
   const LAMPDEF = () => {
@@ -42053,7 +42438,71 @@ const UI_PANEL_ORDER = ['bag', 'stash', 'map', 'help', 'settings', 'char', 'skil
 async function uiTouchSteps(a, b, keep) {
   const PANELS = UI_PANEL_ORDER;
   for (let i = a; i < b; i++) await uiLayoutSteps(PANELS[i], 'touch', i ? uiStepName(PANELS[i - 1], 'desk') : null);
+  if (b === PANELS.length && uiPages && uiPages.touch) await treeChipClassStep();
   if (!keep) await uiLayoutClose('touch');
+}
+// star-ult：布局用的角色是引星人；它有了职业被动以后，触屏天赋盘多出「被动 n/m」按钮，横屏全览时和「n 点可用」并排会压住外圈的天赋点。
+// 烬卫 / 夜猎 / 炉匠早就有这个按钮，只是布局步骤没用它们测过：这里换成烬卫再查一遍全览（横屏两个按钮竖着叠、竖屏并排），查完换回来
+async function treeChipClassStep() {
+  await step('天赋盘的「被动」按钮（烬卫，触屏）：667×320+59 / 844×340+59 / 734×338 / 390×844 全览下「n 点可用」和「被动 n/m」都在，不压任何天赋点；横屏两个竖着叠在左边、竖屏并排', async () => {
+    await uiUse('touch');
+    const cls0 = await ev(() => {
+      const c = G.save.cls;
+      G.ui.close();
+      G.save.cls = 'guard';
+      G.resetPassives();
+      G.computeStats();
+      return c;
+    });
+    const bad = [];
+    const seen = [];
+    try {
+      for (const [w, h, sa] of [[667, 320, 59], [844, 340, 59], [734, 338, 0], [390, 844, 0]]) {
+        await page.setViewportSize({ width: w, height: h });
+        await ev((sa) => {
+          const st = document.documentElement.style;
+          for (const k of ['l', 'r', 't', 'b']) st.removeProperty('--t-safe-' + k);
+          if (sa) for (const k of innerWidth > innerHeight ? ['l', 'r'] : ['t', 'b']) st.setProperty('--t-safe-' + k, sa + 'px');
+        }, sa);
+        await ev(() => {
+          localStorage.removeItem('cinder-abyss-ui-seen');
+          G.ui.open('tree');
+        });
+        await frames(2);
+        await ev(() => {
+          const f = document.querySelector('[data-act="tree-zoom"][data-z="fit"]');
+          if (f && !f.classList.contains('on')) f.click();
+        });
+        await frames(2);
+        const where = w + '×' + h + (sa ? '+' + sa : '');
+        const r = await ev(() => {
+          const sum = document.querySelector('.tree-chips [data-act="tree-sum"]'), cp = document.querySelector('.tree-chips .cp-chip');
+          if (!sum || !cp) return { miss: !sum ? 'n 点可用' : '被动' };
+          const a = sum.getBoundingClientRect(), b = cp.getBoundingClientRect();
+          return { col: b.top >= a.bottom - 1, row: Math.abs(b.top - a.top) < 2 && b.left >= a.right - 1, txt: cp.textContent.replace(/\s+/g, '') };
+        });
+        if (!r.miss) r.fit = await ev(treeFitCheck);
+        if (r.miss) { bad.push(where + ' 没有「' + r.miss + '」按钮'); continue; }
+        const land = w > h;
+        if (land ? !r.col : !r.row) bad.push(where + (land ? ' 横屏应竖着叠' : ' 竖屏应并排'));
+        bad.push(...r.fit.map((x) => where + ' ' + x));
+        seen.push(where + ' ' + (r.col ? '叠' : r.row ? '并排' : '?') + ' ' + r.txt);
+      }
+    } finally {
+      await ev((c) => {
+        G.ui.close();
+        const st = document.documentElement.style;
+        for (const k of ['l', 'r', 't', 'b']) st.removeProperty('--t-safe-' + k);
+        G.save.cls = c;
+        G.resetPassives();
+        G.computeStats();
+      }, cls0);
+      await page.setViewportSize({ width: 844, height: 340 });
+      await frames(2);
+    }
+    assert(!bad.length, bad.length + ' 处不合格：' + bad.slice(0, 6).join(' ｜ '));
+    return seen.join('，');
+  });
 }
 // 桌面布局、桌面样式，以及界面布局那一组最后自己开浏览器的几步
 // msg-layout（2026-11-29）：桌面上 toast（top 92）正压在事件条上，1024 宽时还伸进区域名 / 按键提示和提示卡；提示卡压按键提示 10 px；大字提示（34%）盖在角色身上。
