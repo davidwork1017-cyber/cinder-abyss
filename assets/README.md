@@ -45,6 +45,7 @@
 | `ca/boss_behemoth`（衔星巨兽：石墨灰的四足巨兽，背上一排岩甲，两只青色晶角，嘴里含着一颗星）、`ca/boss_behemoth_lo`（低画质的减面版） | 坠星裂谷首领，`js/assets/boss-behemoth.js`；低画质用减面版 | `ca/boss/behemoth.provenance.json` |
 | `ca/aiwpn_<种>`、`_lo`：剑、长杖、短杖、战锤、太刀、机炮（另有枪管束 `_barrel`）、左轮、焚炉喷枪、鹰眼长弓、追猎弓、符文弓、冰弓 | 手里（lo，烘进主角骨架）和掉落（高 / 中 hi、低 lo），默认开，`&aiwpn=0` 关掉 | `ai/wpn_<种>/provenance.json` |
 | `ca/aiwpn_daggers`、`ca/aiwpn_lantern`、`ca/aiwpn_banner`（各带 `_lo`）：双匕、提灯、魂幡 | 只做掉落模型（手里照旧是脚本件；提灯的低画质掉落也是） | `ai/wpn_<种>/provenance.json` |
+| `ca/aiwpn_shotgun_lo`：炉匠的霰弹枪（2026-12-15 起，三个候选里挑的 02） | 只在反冲弹施放时从背后拔出来（烘进主角骨架，只有 lo 一档、不掉落）；`&aiwpn=0` 时用脚本件 | `ai/wpn_shotgun/provenance.json` |
 | `ca/aiwpn_helm`、`body`、`gloves`、`boots`、`belt`、`ring`、`amulet`（各带 `_lo`）：头盔、胸甲、手套、靴子、腰带、戒指、护身符 | 装备的掉落模型 | `ai/gear_<栏位>/provenance.json` |
 | 技能件：冰晶、冰凌、冰碴、冰簇、雷桩（晶柱 + 底座）、冰棱（刻式件、投射物零件各一份，投射物另有低画质减面版） | 冰系技能（冰脊、坠凌、冰棱、冰爆、冰系命中和碎块、冰片 / 冰棱投射物）、雷桩；`js/assets/skill-pieces.js`，几十到一百多个三角形、一面一色、没有贴图 | `ai/skill-ice-spike`、`skill-ice-icicle`、`skill-ice-chunk`、`skill-ice-cluster`、`skill-ice-shard`、`skill-pylon` 下的 `provenance.json` |
 | 技能件：熔光炮台（铁灰的炮座、三条腿和炮头 + 余烬色的炮管） | 熔光射线放下的炮台；`js/assets/skill-pieces.js`（炮座 150 + 炮头 150 + 炮管 99 个三角形、一面一色、没有贴图） | `ai/skill-turret/provenance.json` |

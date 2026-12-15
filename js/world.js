@@ -15788,11 +15788,10 @@
   let SG_AX = 0.07, SG_MUZ = 0.67;
   // 左手托护木的范围（同 GRIP_2H：沿 z 的 [最近, 最远, 和右手的间隔, y 偏移]）
   const SG_GRIP = [0.24, 0.34, 0.1, 0.03];
-  // AI 模型（kit-aiwpn 包里的 aiwpn_shotgun<N>_lo，只有手里这一档、没有掉落模型）：包到了就用它，枪口挂点按模型算
-  let SG_CAND = 2;
+  // AI 模型（kit-aiwpn 包里的 aiwpn_shotgun_lo，只有手里这一档、没有掉落模型）：包到了就用它，枪口挂点按模型算；没到就用下面的脚本件
   function shotgunParts(b, WX, WY, BRASS) {
-    const n = window.__sgCand !== undefined ? window.__sgCand : SG_CAND, key = 'ca/aiwpn_shotgun' + n + '_lo';
-    if (n && aiwOn() && G.assets.geo(key)) {
+    const key = 'ca/aiwpn_shotgun_lo';
+    if (!window.__sgScripted && aiwOn() && G.assets.geo(key)) {
       aiwRig(b.variant('shotgun').at('wF'), key, 'shotgun');
       const m = aiwMuzzle('shotgun', key), F = AIW_FIT.shotgun.fore;
       SG_AX = m[1] - WY;

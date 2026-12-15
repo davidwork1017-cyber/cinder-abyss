@@ -172,6 +172,7 @@ CATALOG = [
     dict(id='ca/aiwpn_ring_lo', gen='ai', seed=0, cat='aiweapon', zone='aiwpn', ship=True, replaces=None, args=dict(prov='assets/ai/gear_ring/provenance.json', lod='lo', mode='fc'), finish=dict(dust=0.0, cues=False)),
     dict(id='ca/aiwpn_amulet', gen='ai', seed=0, cat='aiweapon', zone='aiwpn', ship=True, replaces=None, args=dict(prov='assets/ai/gear_amulet/provenance.json', lod='hi', mode='fc'), finish=dict(dust=0.0, cues=False)),
     dict(id='ca/aiwpn_amulet_lo', gen='ai', seed=0, cat='aiweapon', zone='aiwpn', ship=True, replaces=None, args=dict(prov='assets/ai/gear_amulet/provenance.json', lod='lo', mode='fc'), finish=dict(dust=0.0, cues=False)),
+    dict(id='ca/aiwpn_shotgun_lo', gen='ai', seed=0, cat='aiweapon', zone='aiwpn', ship=True, replaces=None, args=dict(prov='assets/ai/wpn_shotgun/provenance.json', lod='lo', mode='fc'), finish=dict(dust=0.0, cues=False)),
     # ---- 余烛殿：4 个火盆台（玩法件），尺寸逐项照原来的程序化 crown/brazier，火苗另一个网格、碰撞不变 ----
     dict(id='ca/crown_brazier', gen='crown_brazier', seed=173, cat='prop', zone='crown', ship=True, replaces=None,
          bake=dict(ao=0.25, grad=0.4, wear=0.4), finish=dict(dust=0.0), cues=dict(second=False, val=0.2, lichen=0)),
