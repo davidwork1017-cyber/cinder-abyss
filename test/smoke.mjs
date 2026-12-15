@@ -33448,6 +33448,57 @@ async function wpnFixSteps() {
     return '线上 ' + r.fire.hit.join('/') + '，墙 ' + r.wall.join('/');
   }));
 
+  await step('神射·按住（bugs-1215 的连点节奏之后）：按住开火又按住 R 打 8 秒：神射只在热度满时起手、一次满热度只放一发，两发神射之间至少隔一个瞄准时间；普攻的最短间隔不比只按住开火时短（神射收招不让下一枪提前）', lvlFree(async () => {
+    const r = await withCls('forge', () =>
+      ev(() => {
+        const P = G.player, out = {};
+        const h0 = G.hitEnemy;
+        let log = [], tk = 0;
+        G.hitEnemy = function (e, ctx) { const rr = h0.apply(this, arguments); log.push({ id: ctx.id, t: tk }); return rr; };
+        try {
+          WF.wield('revolver', 20);
+          const od = T.openDir(12);
+          const mk = () => { const e = T.mob('brute', od.x * 6, od.z * 6); e.hp = e.maxHp = 1e9; e.buTh = 1e15; return e; };
+          const gaps = (id) => { const ts = [...new Set(log.filter((l) => l.id === id).map((l) => l.t))]; let m = 1e9; for (let i = 1; i < ts.length; i++) m = Math.min(m, ts[i] - ts[i - 1]); return { n: ts.length, min: m }; };
+          const go = (holdR) => {
+            G.clearEnemies(); G.resetRanged(); P.cast = null; P.cds = {}; P.gauge.heat = 0;
+            const a = mk();
+            log = []; tk = 0;
+            const starts = [];
+            let was = false;
+            G.input.mouse.b[2] = true;
+            for (let i = 0; i < 480; i++) {
+              T.aim(a.x, a.z);
+              G.input.tap[4] = holdR ? 0.2 : 0;
+              const h = P.gauge.heat;
+              G.tick(1 / 60); tk++;
+              const on = !!(P.cast && P.cast.id === 'deadeye');
+              if (on && !was) starts.push({ t: tk, heat: Math.round(h) });
+              was = on;
+            }
+            G.input.mouse.b[2] = false; G.input.tap[4] = 0;
+            for (let i = 0; i < 60; i++) G.tick(1 / 60);
+            return { basic: gaps(G.weaponBasic()), dead: gaps('deadeye'), starts };
+          };
+          out.base = go(false);
+          out.both = go(true);
+          out.max = G.RANGED && G.RANGED.heat ? G.RANGED.heat.max : 100;
+          out.aim = Math.round(G.SKILLS.deadeye.time * 60);
+        } finally {
+          G.hitEnemy = h0;
+          G.input.mouse.b[2] = false;
+          G.input.tap[4] = 0;
+        }
+        return out;
+      })
+    );
+    assert(r.base.dead.n === 0 && r.base.basic.n >= 6, '只按住开火：没有神射、普攻照常：' + JSON.stringify(r.base));
+    assert(r.both.dead.n >= 1 && r.both.dead.n === r.both.starts.length && r.both.starts.every((s) => s.heat >= 100), '按住 R：神射只在热度满时起手，每次起手正好一发：' + JSON.stringify(r.both));
+    assert(r.both.dead.n < 2 || r.both.dead.min >= r.aim, '两发神射之间至少隔一个瞄准时间（' + r.aim + ' 帧）：' + JSON.stringify(r.both));
+    assert(r.both.basic.min >= r.base.basic.min, '夹着神射时普攻的最短间隔不该比只按住开火短：' + JSON.stringify([r.base.basic, r.both.basic]));
+    return '8 秒：神射 ' + r.both.dead.n + ' 发（起手热度 ' + r.both.starts.map((s) => s.heat).join('/') + '），普攻最短间隔 ' + r.both.basic.min + ' 帧（只开火 ' + r.base.basic.min + ' 帧）';
+  }));
+
   await step('霜结：专注满时 R，给 12 米内看得见的至多 6 个敌人各钉一枚冰晶（离准星近的先挑，墙后的 / 太远的不挑），1 秒后一起碎开（之前不出伤害），冰霜伤害、累积冰霜异常；目标先死了冰晶跳到 4 米内另一个；附近没敌人时不起手', lvlFree(async () => {
     const r = await withCls('hunt', () =>
       ev(() => {
