@@ -3433,9 +3433,15 @@
       { id: 'pack', lv: 35, name: '群猎', line: '同时最多 3 个猎印' },
       { id: 'ult2', lv: 50, name: '千影强化', line: '千影猎杀打完，给周围所有敌人打上猎印', alt: '20 米内的敌人都算，不受群猎的上限。' },
     ],
-    // gunner-ult：炉匠「枪械超载」，数值在 G.ULT.forge；句子里的数字由下面 ovText 按表填，别手写
+    // gunner-ult：炉匠「枪械超载」，数值在 G.ULT.forge；forge-passives：稳膛 / 憋火 / 余热 / 弹药匠 / 熔流，数值在 G.FORGE。
+    // 句子里的数字都由下面按表填，别手写
     forge: [
+      { id: 'steady', lv: 1, name: '稳膛', line: '', alt: '' },
+      { id: 'vent', lv: 4, name: '憋火', line: '', alt: '' },
       { id: 'ult', lv: 9, name: '枪械超载', ult: true, line: '', alt: '' },
+      { id: 'residual', lv: 15, name: '余热', line: '', alt: '' },
+      { id: 'armory', lv: 24, name: '弹药匠', line: '', alt: '' },
+      { id: 'flow', lv: 35, name: '熔流', line: '', alt: '' },
       { id: 'ult2', lv: 50, name: '超载强化', line: '超载中放出武器技后，热度立刻回到一半', alt: '接着再放的是平常的武器技。' },
     ],
     // star-ult：引星人「天裂坠星」，数值在 G.ULT.star；句子里的数字由下面 starText 按表填，别手写
@@ -3460,6 +3466,20 @@
     // 夜猎用绊雷（缺口 #9，规则 (a)）：伤害 ×dmg（只做控场，炉匠不变）；炸到的敌人灌 chill 的冰缓（保持 3 秒，喂冰弓连跳的 +15%）
     // 怪群里的秒伤是台阶式的（一炸能不能清掉一群）：0.43–0.48 都是不带绊雷那套的 1.23 倍，0.40 是 1.16 倍；冰缓本身不改秒伤（hunter-kit 实验）
     snare: { dmg: 0.4, chill: 0.12 },
+  };
+  // 炉匠（forge-passives）：
+  //   steady 稳膛：放宝石技能时机炮枪管照转、放完再留 keep 秒；热度的回落计时停住（原来的 class-quickwins 速赢 Q2，没有职业的测试角色照旧生效）
+  //   vent 憋火：热度满着还在开火（距上一次涨热度不到 idle 秒；放宝石技能不算停火）时每秒 +1 层，最多 max 层（满层 = 过热）。
+  //     每层普攻伤害 +per，放武器技时每层 +rPer，放完清空；开火期间每秒烧掉 burn 的最大生命，烧到 floor 就停（层数照攒）；停火 clear 秒清空。
+  //     枪械超载期间停住：不叠层、不灼烧、不加伤害，层数留着；超载里的武器技不吃加成，放完照样清空
+  //   residual 余热：放完武器技热度留 keep；这一招打中第 n 个不同的敌人时补到 many。和超载强化（G.ULT.forge.refill）取高的那个
+  //   armory 弹药匠：装填不占技能栏，单独一个装填槽（就是存档里原来的 save.imbue）
+  //   flow 熔流：过热时机炮 / 左轮的普攻子弹多穿 pierce 个，喷枪火舌长 range
+  G.FORGE = {
+    steady: { keep: 0.25 },
+    vent: { idle: 0.5, max: 5, per: 0.08, rPer: 0.1, burn: 0.02, floor: 0.3, clear: 2 },
+    residual: { keep: 25, many: 50, n: 5 },
+    flow: { pierce: 1, range: 0.3 },
   };
   // 承灰：余火层数
   G.ASH = { max: 5, keep: 8, per: 0.1 };
@@ -3557,9 +3577,24 @@
   }
   // 枪械超载的说明：数字都从 G.ULT.forge 取
   {
-    const U = G.ULT.forge, g = U.gun, r = U.r, p = G.CLASS_PASSIVES.forge[0];
+    const U = G.ULT.forge, g = U.gun, r = U.r, L = G.CLASS_PASSIVES.forge, p = L.find((q) => q.id === 'ult');
     p.line = G.TF('烬魄满时按 V：热度立刻满，手里的枪强化 {dur} 秒。期间武器技也更强，但一放出去超载就结束，留到最后再放最划算', { dur: U.dur });
     p.alt = G.TF('机炮：射速 +{gr}%，不掉转速，子弹附加 {gl}% 闪电伤害，再跳向附近 {gn} 个敌人；武器技改放一座巨型炮台。喷枪：蓝火，伤害 +{fm}%，喷到 {fr} 米；焚天炎爆更大更痛。左轮：双持，{rc} 发装填一次，发发暴击，伤害 +{rm}%，每发多穿 {rp} 个敌人；神射两把枪各打一发（熔芯的乱射一口气打空两把枪）。', { gr: Math.round((g.gatling.rate - 1) * 100), gl: g.gatling.light, gn: g.gatling.arc.n, fm: Math.round((g.flamer.more - 1) * 100), fr: g.flamer.range, rc: g.revolver.clip, rm: Math.round((g.revolver.more - 1) * 100), rp: g.revolver.pierce });
+  }
+  // 炉匠的五条被动（forge-passives）：数字都从 G.FORGE / G.ULT.forge 取
+  {
+    const F = G.FORGE, V = F.vent, R = F.residual, U = G.ULT.forge, L = G.CLASS_PASSIVES.forge, by = (id) => L.find((q) => q.id === id);
+    const pc = (k) => Math.round(k * 100);
+    by('steady').line = G.T('放宝石技能时照样算在开火：机炮枪管不停转，热度不往下掉');
+    by('steady').alt = G.TF('放完还有 {k} 秒接回右键，枪管转速和射速都接着来。', { k: F.steady.keep });
+    by('vent').line = G.TF('热度满了接着开火：每秒 +1 层，每层普攻伤害 +{p}%（最多 {n} 层），但每秒烧掉 {b}% 最大生命。放武器技时每层 +{r}% 伤害', { p: pc(V.per), n: V.max, b: pc(V.burn), r: pc(V.rPer) });
+    by('vent').alt = G.TF('满 {n} 层就是过热。灼烧到 {f}% 生命就停，层数照攒。放完武器技、停火 {c} 秒，层数清空；放宝石技能不算停火。枪械超载期间不叠层、不灼烧、不加伤害，层数留着；超载里的武器技不吃这份加成。过热时放武器技，烬魄 +{a}。', { n: V.max, f: pc(V.floor), c: V.clear, a: G.ULT.gain.act });
+    by('residual').line = G.TF('放完武器技热度留 {k}%；这一招打中 {n} 个以上敌人时留 {m}%', { k: R.keep, n: R.n, m: R.many });
+    by('residual').alt = G.TF('炮台、火场、连射打到的都算，同一个敌人只算一次。和超载强化不叠加，取高的那个（{u}%）。', { u: U.refill });
+    by('armory').line = G.T('装填不再占技能栏：另给一个装填槽，只能放装填');
+    by('armory').alt = G.T('技能页上武器技右边的那一格：把装填拖进去就装上，点一下卸下。原来放在技能栏上的装填挪进装填槽，装着的照样装着。');
+    by('flow').line = G.TF('过热时机炮、左轮的子弹多穿 {p} 个敌人，喷枪火舌长 {r}%', { p: F.flow.pierce, r: pc(F.flow.range) });
+    by('flow').alt = G.T('只管普攻。枪械超载期间憋火停着，熔流也不生效。');
   }
   // 天裂坠星的说明：数字都从 G.ULT.star 取
   {

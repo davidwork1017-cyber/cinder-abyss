@@ -2177,6 +2177,9 @@
       if (b === id) return true;
       pct += r;
     }
+    // 弹药匠：装填槽里的装填不在技能栏上，排在技能栏的光环后面
+    const im = G.save.imbue;
+    if (im && im === id && G.SKILLS[im] && G.SKILLS[im].kind === 'imbue' && G.cpHas('armory') && bar.indexOf(im) < 0) return pct + G.auraReserve(im) <= RESERVE_CAP + 1e-9;
     return true;
   };
   // 某个光环保留的魔力百分比：辅助宝石的消耗倍率照样乘在保留上——节流（×0.6）降低保留，迅捷、扩域这类（×1.2 上下）抬高保留
@@ -2579,6 +2582,7 @@
       }
     }
     if (P.overload && fam === 'gun') overloadCtx(ctx); // 枪械超载：普攻和武器技都变强
+    else if (VT.n > 0 && fam === 'gun') ventCtx(ctx); // 憋火 / 熔流（炉匠被动）：超载期间停住
     if (isMinion) {
       // 召唤物：生命随宝石等级成长（比伤害快一些，跟得上怪物的伤害成长）；攻速吃「召唤物速度」和迅捷，移动只吃前者
       const spdK = Math.max(0.2, 1 + ((S.minionSpeed || 0) + mSpeed) / 100);
@@ -4665,6 +4669,7 @@
   G.hitEnemy = function (e, ctx, mult, info) {
     if (!e || e.dead) return 0;
     if (e.gateT > 0) return gateBlock(e, ctx, info || NO_INFO);
+    if (ctx.yr && !ctx.yr.done) residualHit(ctx.yr, e); // 余热：这一招武器技打中了几个不同的敌人
     const W = G.world;
     const sk = ctx.sk;
     const inf = info || NO_INFO;
@@ -6356,6 +6361,91 @@
     stopFireClip();
   }
 
+  // 端枪瞄准时画面上的身子朝向（gun-aim-turn，只动画面）：枪的普攻在放、或刚开过枪 hold 秒内，身子每帧转向准星（胯按 body 的速度慢一点转），
+  // 剩下的角度由上身补（world 的 aimLead，封顶 W.GUN_LEAD）：枪口马上对准准星，点射之间、边走边打时身子也不会先甩回走的方向再甩回来。
+  // 差得比 上身封顶 + drag 还多时胯被拖着走，枪口落后准星不超过 drag。不在瞄准时偏移按 back 收回，回到 drawFace。
+  // P.face / P.drawFace 一点不碰（随从的跟随站位读 drawFace，属于模拟），这里不抽随机数、不改任何模拟状态
+  const GUN_AIM = { hold: 0.6, body: 11, drag: 0.45, back: 14, cast: 24 };
+  const GA = { off: 0, t: 0, lead: 0 }; // lead：上一帧上身补了多少（和 world 的 bowLead 一样按 GUN_LEAD 封顶）
+  // 乱射（P.rstate）每一发的方向和开火的手，只给画面读：画面上的身子每一发都直接转到这一发的方向，开火的那只手平举（world 的 wildAim），
+  // 转过去的那一下在原地留一道上一个姿势的残影（W.wildGhost），看起来连贯。模拟一个字都不读它；记的时候不抽随机数
+  const WILD_TAIL = 0.15;
+  const WV = { rs: null, n: 0, age: [9, 9], ang: [0, 0], last: 0, on: false, dual: false, lost: false }; // ang：两只手各自最近一发的方向（双枪一帧连出两发时各指各的）
+  function wildShotVis(rs, ang, hand) {
+    if (WV.rs !== rs) {
+      WV.rs = rs;
+      WV.n = 0;
+      WV.lost = false;
+      WV.age[0] = WV.age[1] = 9;
+    }
+    const W = G.world;
+    // 转身前的姿势留一道残影（转的角度很小时不留；world 里按画质限量、限频）
+    if (WV.n > 0 && P.ent && !W.aimTurnOff && Math.abs(angDiff(ang, P.ent.group.rotation.y)) > 0.2 && W.wildGhost) W.wildGhost(P.ent, (G.clsDef() || {}).color || '#e8a060');
+    WV.n++;
+    WV.age[hand] = 0;
+    if (WV.n === 1) WV.ang[0] = WV.ang[1] = ang;
+    WV.ang[hand] = ang;
+    WV.last = ang;
+    WV.dual = !!rs.ov;
+  }
+  function wildVis(dt) {
+    const rs = P.rstate;
+    // 最后一发出手的那一 tick 模拟就清掉了 P.rstate：画面再停 WILD_TAIL 秒，让这一发也画在它的方向上（期间放了别的技能就马上收）
+    const tail = !rs && !!WV.rs && !P.cast && Math.min(WV.age[0], WV.age[1]) < WILD_TAIL;
+    if (!rs && !tail) WV.rs = null;
+    // 乱射期间放了别的技能（反冲弹、绊雷……）：那一招的出手动作优先，身子照旧转向那一招（drawFace）
+    // 乱射的动作被别的招换掉以后（这一轮不会再播回来）也不再转身，和改版前一样（WV.lost，下一轮乱射清掉）
+    const other = !!P.cast && !P.cast.ranged && !!WV.rs && P.cast.id !== WV.rs.id; // 按住普攻不算（乱射期间普攻当帧就收）
+    if (other) WV.lost = true;
+    WV.on = (tail || (!!rs && WV.rs === rs)) && WV.n > 0 && !WV.lost && !P.dead && !P.exec && !P.ult && !G.world.aimTurnOff;
+    WV.age[0] += dt;
+    WV.age[1] += dt;
+    if (!WV.on) return false;
+    GA.off = angDiff(WV.last, P.drawFace); // 直接转到最新这一发
+    return true;
+  }
+  function gunAimVis(dt) {
+    const wild = wildVis(dt);
+    P.ent.wild = wild ? WV : null;
+    if (wild) {
+      GA.t = 0;
+      GA.lead = 0;
+      P.ent.gunAim = false;
+      P.ent.aimYaw = null;
+      return P.drawFace + GA.off;
+    }
+    const c = P.cast;
+    const base = G.rangedOf(G.save.equip && G.save.equip.weapon);
+    const gun = !!base && base.ranged === 'gun' && !P.dead && !P.exec && !P.ult && !P.rstate && P.roll.t <= 0 && !G.world.aimTurnOff;
+    const firing = gun && !!c && !!c.ranged && RFAM[c.rtype] === 'gun';
+    if (firing) GA.t = GUN_AIM.hold;
+    else if (GA.t > 0) GA.t -= dt;
+    let tgt = null;
+    if (gun && (firing || (GA.t > 0 && !c))) {
+      const m = G.input.mouse, dx = m.wx - P.x, dz = m.wz - P.z;
+      tgt = dx * dx + dz * dz > 0.0025 ? Math.atan2(dx, dz) : P.face;
+      let body = P.drawFace + GA.off;
+      body += angDiff(tgt, body) * Math.min(1, dt * GUN_AIM.body);
+      const d = angDiff(tgt, body), lim = G.world.GUN_LEAD + (firing ? 0 : GUN_AIM.drag); // 正在开火时不留 drag：子弹出膛那一帧枪口就对着准星
+      if (d > lim) body += d - lim;
+      else if (d < -lim) body += d + lim;
+      GA.off = angDiff(body, P.drawFace);
+      const ld = angDiff(tgt, body), LM = G.world.GUN_LEAD;
+      GA.lead = ld > LM ? LM : ld < -LM ? -LM : ld;
+    } else {
+      // 刚停下端枪瞄准（换成别的招，或停手过了 hold 秒）：上身补角马上没了，先把它并进身子，上身停在原处，
+      // 再整个转回去（放招时按出手的转身速度，否则按 back）
+      if (GA.lead) GA.off = angDiff(P.drawFace + GA.off + GA.lead, P.drawFace);
+      GA.lead = 0;
+      if (!gun) GA.t = 0;
+      GA.off *= Math.max(0, 1 - dt * (c && !c.ranged ? GUN_AIM.cast : GUN_AIM.back)); // 放别的技能时按出手的转身速度（和 drawFace 一样快）收回
+      if (Math.abs(GA.off) < 1e-3) GA.off = 0;
+    }
+    P.ent.gunAim = tgt !== null;
+    P.ent.aimYaw = tgt !== null ? tgt : c && c.aim !== undefined ? c.aim : null;
+    return P.drawFace + GA.off;
+  }
+
   // 普攻的出手速度倍率（迅捷、攻速词缀 / 天赋，不含武器本身的攻速）：按发积攒的量表除以它，射得快不等于 R 来得快
   const speedK = (ctx) => Math.max(1, ctx.speed / ((ctx.weapon && ctx.weapon.aps) || 1));
   // 热度：开火时上涨（最近没打中东西时只涨 miss 倍），吃 heatGain
@@ -7255,7 +7345,8 @@
     G.addGauge('focus', v);
   }
 
-  const GUN_GEM_KEEP = 0.25; // 宝石技能放完后枪管还保持转速的秒数（和翻滚的 GUN_ROLL_KEEP 一样，来得及重新按住右键）
+  // 稳膛（炉匠 1 级被动，forge-passives）管下面这两条：放宝石技能不打断枪管空转、热度的回落计时停住。没有职业的测试角色照旧生效（bench、harness 的战斗不变）
+  const steadyOn = () => !CP.cls || !!CP.has.steady;
   // 每帧：机炮的转速回落、左轮装填、量表回落、增益 / 乱射计时、地上的火
   function tickRanged(dt) {
     const g = P.gun;
@@ -7267,11 +7358,11 @@
     const c = P.cast && P.cast.ranged ? P.cast : null;
     if (!c) g.firing = false;
     // 放熔光炮台的那一帧（武器技 meltray）不算停火、扫射中翻滚（keepT）也不算：机炮的转速照旧
-    // class-quickwins：拿着机炮放宝石技能（绊雷、反冲弹……）也不算停火：施放期间枪管照转，放完再留 GUN_GEM_KEEP 秒接回右键
+    // class-quickwins：拿着机炮放宝石技能（绊雷、反冲弹……）也不算停火：施放期间枪管照转，放完再留 G.FORGE.steady.keep 秒接回右键
     // （原来每放一次宝石枪管就慢下来、射速从头涨，机炮带宝石单体反而掉 38%）
     if (c === null && P.cast && !P.cast.ranged && g.spin > 0) {
       const rw = G.rangedWeapon();
-      if (rw && rw.type === 'gatling') g.keepT = Math.max(g.keepT, GUN_GEM_KEEP + dt);
+      if (rw && rw.type === 'gatling' && steadyOn()) g.keepT = Math.max(g.keepT, G.FORGE.steady.keep + dt);
     }
     if (g.keepT > 0) g.keepT = Math.max(0, g.keepT - dt);
     if (!(c && c.rtype === 'gatling') && !(P.cast && P.cast.id === 'meltray') && !(g.keepT > 0)) {
@@ -7290,10 +7381,11 @@
     }
     // 量表：满了就一直亮着等你放；没满时停火 / 没命中一阵子后慢慢回落
     // class-quickwins：施放宝石技能的那一会儿不算停火（热度的回落计时停住，放完接着算）
-    if (!(c === null && P.cast && !P.cast.ranged)) gg.heatIdle += dt;
+    if (!(c === null && P.cast && !P.cast.ranged && steadyOn())) gg.heatIdle += dt;
     gg.focusIdle += dt;
     if (gg.heat < RG.max && gg.heatIdle > RG.heat.hold) gg.heat = Math.max(0, gg.heat - RG.heat.decay * dt);
     if (gg.focus < RG.max && gg.focusIdle > RG.focus.hold) gg.focus = Math.max(0, gg.focus - RG.focus.decay * dt);
+    if (VT.n > 0 || VT.acc > 0 || CP.has.vent) ventTick(dt); // 憋火（炉匠 4 级被动）
     // 弓的增益：到点，或者换下了那把弓，就结束
     if (P.rbuff) {
       P.rbuff.t -= dt;
@@ -9824,6 +9916,7 @@
           const rw = G.rangedWeapon();
           if (rw) P.gauge[rw.gauge.kind] = 0;
           state.stats.rUses = (state.stats.rUses || 0) + 1;
+          if (rw && rw.family === 'gun' && CP.cls === 'forge') forgeR(ctx); // 憋火清层、余热留热度（炉匠被动）
         }
         if (ctx.ov) overloadEnd('r'); // 超载中的武器技：这一招吃满强化，超载到此为止
         WS_FX[sk.kind](ctx, c, 0);
@@ -10151,7 +10244,7 @@
     const s = G.save, id = s && s.imbue;
     if (!id) return null;
     const sk = G.SKILLS[id];
-    if (!sk || sk.kind !== 'imbue' || !s.skills || !s.skills[id] || !s.bar || s.bar.indexOf(id) < 0 || G.castBlock(id)) return null;
+    if (!sk || sk.kind !== 'imbue' || !s.skills || !s.skills[id] || !s.bar || !(s.bar.indexOf(id) >= 0 || CP.has.armory) || G.castBlock(id)) return null; // 弹药匠：装在装填槽里，不在技能栏上
     return G.auraFits(id) ? id : null;
   };
   // 装填的物理投射物：攻击 + 投射物（机炮 / 左轮 / 弓的普攻、散钉、飞刃、跳射、反冲弹、乱射）。喷枪的火舌不是投射物（本来就是火、打怪群已经最强），不算；绊雷（埋地）、召唤物、法术不算
@@ -10187,7 +10280,7 @@
     const s = G.save, id = s && s.imbue;
     if (!id) return;
     const sk = G.SKILLS[id];
-    if (!sk || sk.kind !== 'imbue' || !s.skills[id] || !s.bar || s.bar.indexOf(id) < 0) {
+    if (!sk || sk.kind !== 'imbue' || !s.skills[id] || !s.bar || !(s.bar.indexOf(id) >= 0 || CP.has.armory)) {
       delete s.imbue;
       G.computeStats();
       fxOpt('imbueOn', P.ent, null);
@@ -12139,6 +12232,7 @@
       } else ang = Math.random() * TAU;
       rs.i++;
       shootProj(rs.ctx, ang, { vk: 'slug', range: sk.range + 4, pierce: (rs.ctx.pierce || 0) + (sk.pierce || 0), after: sk.splash ? wildSplash : null, hand: rs.i % 2 });
+      wildShotVis(rs, ang, rs.ov ? rs.i % 2 : 0); // 只记给画面（gun-aim-turn）：这一发的方向和开火的手
       if (rs.i % 2) G.sfx('shot', { type: 'revolver' });
       state.stats.wildShots = (state.stats.wildShots || 0) + 1;
     }
@@ -12626,6 +12720,7 @@
   // 大招演出（js/ult.js 的 G.cutin）只管画面：定格期间主循环不推进模拟，所以三档设置的模拟结果完全一样。
   const CP = (P.cp = { has: {}, ult: null, cls: null });
   const ASH = (P.ash = { n: 0, t: 0 }); // 承灰：余火层数、离清空还有几秒
+  const VT = (P.vent = { n: 0, acc: 0 }); // 憋火（炉匠）：层数、这一层攒了几秒（不存档）
   const UG = (G.ultRt = { lock: 0, bank: 0, bossBank: 0, hurtBank: 0, full: false, casts: 0 }); // 量表的运行时（不存档）
   let ultFields = []; // 焚心断砸地后留下的火圈（接着烧到 dur）
   G.cpSync = function () {
@@ -12640,6 +12735,8 @@
     if (!has.ash) ASH.n = ASH.t = 0;
     if (!has.mark) huntClear();
     if (!has.lean) HM.lean = 0;
+    if (!has.vent) VT.n = VT.acc = 0;
+    if (has.armory) armoryMove();
   };
   G.cpHas = (id) => !!CP.has[id];
 
@@ -13336,6 +13433,103 @@
     }
   }
   G.overloadOn = () => !!P.overload;
+  // 有时限的状态快结束时的提示（用户 2026-12-12：「快要结束的时候特效闪烁暗淡来提示…这样不用一直盯着状态栏」）：最后 win 秒里给特效一个亮度倍数。
+  // 进最后一段的那一下短短亮一下（1.6），然后亮（1.3，比平常亮一截，和灭拉开）、灭（low，默认 0.25）地闪 n 次，一次比一次快，最后一次灭正好灭到结束；别的时候都是 1。
+  // 亮灭是方波（不是慢慢暗下去）：像素画面里慢慢变暗会被调色板吃掉。按剩余的模拟时间算（不看墙上时钟、没有随机数），画面层自己决定灭的时候哪些不画。
+  // 枪械超载用它；以后万灯归魂、天裂强化、憋火 / 过热这类有时限的也走这里
+  G.fxEndPulse = function (left, win, n, low) {
+    const w = win || 1;
+    if (!(left > 0) || left >= w) return 1;
+    const x = 1 - left / w;
+    if (x < 0.07) return 1.6;
+    return ((n || 3) * Math.pow(x, 1.3)) % 1 < 0.5 ? 1.3 : low === undefined ? 0.25 : low;
+  };
+
+  // ---------- 炉匠被动（forge-passives）：憋火 / 余热 / 弹药匠 / 熔流；稳膛见 tickRanged 的 steadyOn ----------
+  // 全是运行时状态（P.vent），存档不记；没有这几条被动时都不进来，模拟和 Math.random 的调用次数不变
+  // 憋火：热度满着、还在开火（距上一次涨热度不到 idle 秒，放宝石技能时这个计时停住）每满 1 秒 +1 层，同时一直灼烧；停火 clear 秒清空
+  function ventTick(dt) {
+    const V = G.FORGE.vent, gg = P.gauge, rw = G.rangedWeapon();
+    if (!CP.has.vent || P.dead || !rw || rw.family !== 'gun') {
+      VT.n = VT.acc = 0;
+      return;
+    }
+    if (P.overload) return; // 枪械超载：停住，层数留着
+    if (gg.heat < G.RANGED.max - 1e-6 || gg.heatIdle > V.clear) {
+      VT.n = VT.acc = 0;
+      return;
+    }
+    if (gg.heatIdle > V.idle) return; // 刚停火：不叠层、不烧，再等一会儿就清空
+    VT.acc += dt;
+    while (VT.acc >= 1) {
+      VT.acc -= 1;
+      if (VT.n < V.max) VT.n++;
+    }
+    if (VT.n >= V.max) VT.acc = Math.min(VT.acc, 0.999);
+    // 灼烧：不是挨打（不加烬魄、不触发受击效果），烧到 floor 就停
+    const fl = P.maxLife * V.floor;
+    if (!P.god && P.life > fl) P.life = Math.max(fl, P.life - P.maxLife * V.burn * dt);
+  }
+  G.ventState = () => VT;
+  // skillCtx 末尾（不在超载时）：普攻每层 +per、武器技每层 +rPer；过热（满层）且有熔流：机炮 / 左轮普攻多穿、喷枪火舌更长
+  function ventCtx(ctx) {
+    if (!CP.has.vent) return;
+    const sk = ctx.sk, V = G.FORGE.vent;
+    if (sk.basic) ctx.more *= 1 + V.per * VT.n;
+    else if (sk.rgauge) ctx.more *= 1 + V.rPer * VT.n;
+    if (sk.basic && VT.n >= V.max && CP.has.flow) {
+      const F = G.FORGE.flow;
+      if (sk.rtype === 'flamer') ctx.ovRange = (ctx.ovRange || sk.range) * (1 + F.range);
+      else ctx.pierce += F.pierce;
+    }
+  }
+  // 枪的武器技出手那一刻（热度刚清零，ctx 已经按此刻的层数算好）：过热时放出加烬魄，层数清空；余热留下一截热度，开始数这一招打中的敌人
+  function forgeR(ctx) {
+    if (CP.has.vent) {
+      if (VT.n >= G.FORGE.vent.max && !ctx.ov) ultGain(G.ULT.gain.act);
+      VT.n = VT.acc = 0;
+    }
+    if (CP.has.residual) {
+      const R = G.FORGE.residual;
+      ctx.yr = { s: new Set(), done: false };
+      P.gauge.heat = Math.max(P.gauge.heat || 0, R.keep);
+    }
+  }
+  function residualHit(yr, e) {
+    yr.s.add(e);
+    if (yr.s.size < G.FORGE.residual.n) return;
+    yr.done = true;
+    yr.s = null;
+    const rw = G.rangedWeapon();
+    if (CP.has.residual && rw && rw.family === 'gun' && !P.overload) P.gauge.heat = Math.max(P.gauge.heat || 0, G.FORGE.residual.many);
+  }
+  // 弹药匠：技能栏上的装填挪进装填槽（就是 save.imbue：装着的照样装着，没装着的留在已学里，辅助照镶）。读档、升到 24 级时都走这里
+  function armoryMove() {
+    const s = G.save;
+    if (!s || !Array.isArray(s.bar)) return;
+    for (let i = 0; i < s.bar.length; i++) {
+      const b = s.bar[i];
+      if (b && G.SKILLS[b] && G.SKILLS[b].kind === 'imbue') {
+        s.bar[i] = null;
+        if (P.cast && P.cast.slot === i && !P.cast.fired) P.cast = null;
+      }
+    }
+  }
+  // 装填槽（弹药匠）：装上 id（已经装着就不动），id 为空 = 卸下。和以前把宝石绑上技能栏一样，在技能页上装卸不花出手时间、不锁；
+  // 保留放不下时装不上（G.imbueSet 退回原来那一种）。返回装上 / 卸下了没有
+  G.imbueSlot = function (id) {
+    const s = G.save;
+    if (!CP.has.armory) return false;
+    if (id && (!G.SKILLS[id] || G.SKILLS[id].kind !== 'imbue' || !s.skills[id])) return false;
+    if ((id || null) === (s.imbue || null)) return true;
+    const prev = s.imbue || null;
+    const r = id ? G.imbueSet(id) : G.imbueSet(prev);
+    if (!r.ok) return false;
+    for (const k in G.SKILLS) if (G.SKILLS[k].kind === 'imbue' && P.cds[k] > 0) P.cds[k] = 0; // 技能页上装的不锁
+    fxOpt('imbueOn', P.ent, G.imbueOn() ? G.SKILLS[G.imbueOn()].elem : null);
+    commit();
+    return true;
+  };
 
   // ---------- 角色技：天裂坠星（引星人，star-ult）----------
   // 按 V：在准星处撕开天裂，fall 秒后一颗大星砸下（radius 米内每个敌人都吃满一份），落点再烧 burnN 跳；砸下时把你加成最高的元素异常值直接灌满。
@@ -14148,8 +14342,7 @@
     // 身子还没转过来的那几帧由上身先转向准星（world 的 bowLead，只对带 draw 的拉弓动作生效）
     const bowDraw = !!(P.cast && P.cast.ranged && RFAM[P.cast.rtype] === 'bow');
     P.drawFace += angDiff(P.face, P.drawFace) * Math.min(1, (P.exec ? adt : dt) * (bowDraw ? 40 : 24));
-    P.ent.aimYaw = P.cast && P.cast.aim !== undefined ? P.cast.aim : null;
-    W.setEnt(P.ent, P.x, P.z, P.drawFace);
+    W.setEnt(P.ent, P.x, P.z, gunAimVis(dt));
     W.animEnt(P.ent, P.exec ? adt : dt, P.moving, state.time); // 处决的动作按动作时间播，世界放慢时这一击照常利落
   };
 
@@ -14400,7 +14593,7 @@
     const save = G.save;
     save.skills[id] = G.gemFloor(); // 存档里记下限（技能等级一律按 G.skillLvl 算，这个数只当「学会了」，旧版本读档时也是这个等级）
     save.sockets[id] = [null, null, null];
-    const free = G.freeBarSlot();
+    const free = G.cpHas('armory') && G.SKILLS[id] && G.SKILLS[id].kind === 'imbue' ? -1 : G.freeBarSlot(); // 弹药匠：装填不上技能栏，学会后到装填槽里装
     if (free >= 0) save.bar[free] = id;
     G.computeStats(); // 光环宝石自动绑上技能栏就立刻生效：保留魔力要马上算进去
     return free;
@@ -14818,6 +15011,7 @@
     }
     if (!save.skills[skillId]) return false;
     if (G.clsDef() && save.clsLock && save.clsLock[skillId]) return false; // class-exclusive：这个职业用不了的技能不上技能栏
+    if (G.cpHas('armory') && G.SKILLS[skillId] && G.SKILLS[skillId].kind === 'imbue') return G.imbueSlot(skillId); // 弹药匠：装填进装填槽，不上技能栏
     // 一个技能只占一格：如果它原来在别的格子，就和目标格互换
     const from = save.bar.indexOf(skillId);
     if (from === slot) return true;
