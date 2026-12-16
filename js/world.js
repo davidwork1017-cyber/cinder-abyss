@@ -17788,7 +17788,7 @@
   // 枪械超载的双持左轮：超载期间、以及超载里放出的双枪齐射打完之前，左手多一把左轮
   function dualOn(ent) {
     const P = G.player;
-    return ent.gearType === G_REV && ent === (P && P.ent) && !ent.dying && !!(P.overload || (P.rstate && P.rstate.ov));
+    return ent.gearType === G_REV && ent === (P && P.ent) && !ent.dying && !!(P.overload || (P.rstate && P.rstate.ov) || (P.dshot && P.dshot.ov)); // 神射超载的第二发（class-wpn-fix）也还是双持
   }
   function dualPost(ent, o, J) {
     const on = dualOn(ent), vm = ent.vMesh && ent.vMesh.revolverL;
@@ -40410,6 +40410,134 @@
     W.d2bDraw = function (dt) {
       d2bDraw1(dt);
       W.d2b2Draw(dt);
+    };
+  }
+  // =====================================================================
+  // class-wpn-fix：普通左轮的「神射」、普通冰弓的「霜结」。全画进形状批（不新增 draw / 着色器），随机数都是 vr，低画质件数减半
+  // =====================================================================
+  const DEQ = []; // 神射的瞄准闪光：{ ent, at }（到点在枪口亮一下）
+  // 瞄准：起手后 fireT 秒出手，出手前 0.12 秒枪口一粒小亮星
+  W.deadeyeAim = function (ent, fireT) {
+    if (!PF.vShape || !ent) return;
+    if (DEQ.length > 4) DEQ.shift();
+    DEQ.push({ ent, at: wtime + Math.max(0, fireT - 0.12) });
+  };
+  // 一发神射：枪口 → 线尾一道细的金色弹道（只画线，亮芯又细又短，只在枪口这一截），线上打中的每个敌人一小撮火星，
+  // 只有第一处放一颗小亮星（一串怪不炸成一片白）；线尾一点尘
+  W.deadeyeShot = function (x, z, aim, len, pts, hand, ov) {
+    if (!PF.vShape) return;
+    const lo = qualId === 'low', ent = G.player && G.player.ent, sn = Math.sin(aim), cs = Math.cos(aim);
+    const mz = ent ? emitEst(ent, _bs, hand) : { x: x + sn * 0.8, y: 1.15, z: z + cs * 0.8 };
+    const ex = x + sn * Math.max(1, len), ez = z + cs * Math.max(1, len), ey = 1.05;
+    vsBrush(VSH.bar, 4, 3, 0xffd890, 0x9a5a22, 0.15, 0.35, 0.45);
+    vsEmit(mz.x, mz.y, mz.z, ex - mz.x, ey - mz.y, ez - mz.z, 0.18, 0.07);
+    const cl = Math.min(1, 6 / Math.max(1, len)); // 亮芯：枪口往前最多 6 米、60 毫秒
+    vsBrush(VSH.bar, 4, 3, 0xfff6e4, 0xffd890, 0.9, 0, 0.5);
+    vsEmit(mz.x, mz.y, mz.z, (ex - mz.x) * cl, (ey - mz.y) * cl, (ez - mz.z) * cl, 0.06, 0.025);
+    vsBrush(VSH.ring, 0, 0, 0xfff2d0, 0xffb060, 1, 0, 0.3);
+    vsEmit(mz.x, mz.y, mz.z, 0, 0, 0, 0.06, ov ? 0.3 : 0.25); // 枪口亮芯
+    for (let i = 0; i < pts.length; i++) {
+      const px = pts[i][0], pz = pts[i][1];
+      vsBrush(VSH.chip, 3, 0, 0xffc870, 0x6a3a18, 0.25, 0.5, 0.4);
+      for (let k = 0, n = lo ? 1 : i ? 2 : 4; k < n; k++) {
+        const a = aim + vr(-0.9, 0.9), v = vr(2, 5);
+        vsEmit(px, 1.05, pz, Math.sin(a) * v, vr(0.5, 2.5), Math.cos(a) * v, vr(0.25, 0.4), vr(0.04, 0.07), undefined, vr(0, TAU), vr(-8, 8), 14);
+      }
+      if (!i) {
+        vsBrush(VSH.ring, 0, 0, 0xfff2d0, 0xffb060, 1, 0, 0.3);
+        vsEmit(px, 1.05, pz, 0, 0, 0, 0.05, 0.3); // 第一处命中：0.3 米、50 毫秒
+      }
+    }
+    b1Chips(ex, 0.4, ez, lo ? 1 : 3, 0.15, 1, 2, 0x8a7a64, 0x3a3028, 0.04, 0.08);
+  };
+  // 霜结：op 'cast' 弓口到每个目标一道冰蓝细线、目标身上迸一点冰屑；'hop' 冰晶从死掉的目标跳到下一个；'burst' 一起碎开；'clear' 换区
+  // 钉着的冰晶和缩小的细边圈每帧画（W.d2bDraw 里的 frostBindDraw）
+  W.frostBind = function (op, a, b, c) {
+    if (!PF.vShape) return;
+    const lo = qualId === 'low';
+    if (op === 'cast') {
+      const ent = G.player && G.player.ent, mz = ent ? emitEst(ent, _bs, 0) : { x: b, y: 1.3, z: c };
+      vsBrush(VSH.bar, 4, 3, 0xd8f2ff, 0x5a9ac8, 0.2, 0.3, 0.4);
+      for (const q of a) {
+        const y = bindY(q.e);
+        vsEmit(mz.x, mz.y, mz.z, q.x - mz.x, y - mz.y, q.z - mz.z, 0.14, 0.035);
+      }
+      vsBrush(VSH.crystal, 6, 0, 0xcfeeff, 0x4a8ab8, 0.2, 0.5, 0.5);
+      for (const q of a) for (let k = 0, n = lo ? 1 : 2; k < n; k++) {
+        const t = vr(0, TAU);
+        vsEmit(q.x, bindY(q.e), q.z, Math.sin(t) * 1.2, vr(0.5, 1.5), Math.cos(t) * 1.2, 0.3, 0.04, 0.1, vr(0.3, 0.6), 0, 6, 2.5);
+      }
+    } else if (op === 'hop') {
+      if (!b) return;
+      vsBrush(VSH.bar, 4, 3, 0xcfeeff, 0x4a8ab8, 0.2, 0.3, 0.4);
+      vsEmit(a.x, 1.3, a.z, b.x - a.x, bindY(b) - 1.3, b.z - a.z, 0.16, 0.035);
+    } else if (op === 'burst') {
+      for (let i = 0; i < a.length; i++) {
+        const q = a[i];
+        b1Crystals(q.x, q.z, Math.max(0.45, ((q.e && q.e.r) || 0.5) * 0.9), lo ? 2 : i < 2 ? 5 : 3, 0.35, 0.4);
+        b1Shards(q.x, bindY(q.e) - 0.3, q.z, lo ? 1 : 3, 0.15, 2.2);
+        if (i < 2) {
+          vsBrush(VSH.ring, 0, 0, 0xf0faff, 0x9fd8ff, 1, 0, 0.3);
+          vsEmit(q.x, bindY(q.e) - 0.3, q.z, 0, 0, 0, 0.05, 0.3); // 亮芯只给前两枚
+        }
+      }
+      // 冰链：按碎开的顺序把目标连起来，细细的一道淡蓝边线，闪 0.2 秒
+      vsBrush(VSH.bar, 4, 3, 0xbfe8ff, 0x3a6a90, 0.15, 0.35, 0.5);
+      for (let i = 1; i < a.length; i++) {
+        if (lo && !(i & 1)) continue;
+        const p0 = a[i - 1], p1 = a[i], y0 = bindY(p0.e) - 0.3, y1 = bindY(p1.e) - 0.3;
+        vsEmit(p0.x, y0, p0.z, p1.x - p0.x, y1 - y0, p1.z - p0.z, 0.2, 0.035);
+      }
+    }
+  };
+  // 冰晶钉在头顶上方一点：不被身体挡住，玩家镜头下看得见
+  function bindY(e) {
+    return e ? (e.height || 2) * 0.62 + 0.35 : 1.3;
+  }
+  function frostBindDraw() {
+    const L = G.frostBinds ? G.frostBinds() : null;
+    if (!L || !L.length) return;
+    const lo = qualId === 'low', t = G.state ? G.state.time : 0;
+    for (let i = 0; i < L.length; i++) {
+      const b = L[i], e = b.e, f = G.clamp(b.t / (b.fuse || 1), 0, 1), y = bindY(e);
+      // 冰晶：竖着的一枚，慢慢转，暗描边 + 一点冷光芯
+      _kvp.set(b.x, y + 0.06 * Math.sin(t * 7 + i), b.z);
+      _kve.set(0.15, t * 2.4 + i * 1.7, 0, 'YXZ');
+      _kvq.setFromEuler(_kve);
+      _kvs.set(0.15, 0.4, 0.15); // 玩法镜头下要看得出是一枚冰晶（0.1 × 0.26 时像素画面里只剩两三个像素）
+      _pm.compose(_kvp, _kvq, _kvs);
+      d2bLin(0x9fd8f2, 1);
+      vsNow(VSH.crystal, _dc.r, _dc.g, _dc.b, 0.25 + 0.25 * (1 - f), 0.55, 0);
+      // 引信：脚下一圈断续的冰蓝细边，从大往小收，收到身边就碎（不是敌方预警的红边）
+      if (!e) continue;
+      // 圈贴着身子（半径 +0.65 → +0.15 米）：怪挤在一起时各是各的一圈，不搅成一片碎线；线段盖住六成圆周、宽 0.07 米
+      const R = (e.r || 0.5) + 0.15 + 0.5 * f, n = lo ? 8 : 14, seg = ((TAU * R) / n) * 0.6;
+      d2bLin(0x9fdcff, 0.9);
+      for (let k = 0; k < n; k++) {
+        const a = (k / n) * TAU + i;
+        mFlat(b.x + Math.sin(a) * R, 0.07, b.z + Math.cos(a) * R, a + Math.PI / 2, 0.07, seg);
+        vsNow(VSH.bar, _dc.r, _dc.g, _dc.b, 0.12, 0.3, 0);
+      }
+    }
+  }
+  function deadeyeDraw() {
+    for (let i = DEQ.length - 1; i >= 0; i--) {
+      const q = DEQ[i];
+      if (wtime < q.at) continue;
+      DEQ.splice(i, 1);
+      if (!q.ent || !q.ent.group) continue;
+      const mz = emitWorld(q.ent, _bs, 0);
+      vsBrush(VSH.ring, 0, 2, 0xfff4dc, 0xffc060, 0.9, 0, 0.5);
+      vsEmit(mz.x, mz.y + 0.02, mz.z, 0, 0, 0, 0.12, 0.2); // 瞄准闪光：0.2 米、0.12 秒
+    }
+  }
+  {
+    const d2bDraw2 = W.d2bDraw;
+    W.d2bDraw = function (dt) {
+      d2bDraw2(dt);
+      if (!PF.vShape) return;
+      if (DEQ.length) deadeyeDraw();
+      frostBindDraw();
     };
   }
   // ---------- 一次性的件（vsEmit，走环形缓冲） ----------

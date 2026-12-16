@@ -1212,6 +1212,33 @@
       spark(g, 15, -19, 4.4, '#ffffff');
     },
     // 散钉：五枚铁钉从左下扇形飞向右上，尾后各一道短速度线
+    // 神射（普通左轮，class-wpn-fix）：左下一把左轮，一道笔直的细弹道穿过右上的准星圈，准星中心一记暴击星芒
+    deadeye(g, col) {
+      const tx = 14, ty = -14;
+      line(g, (p) => p.E(tx, ty, 9.5), rgba(lite(col, 0.2), 0.9), 1.5);
+      line(g, (p) => p.M(tx, ty - 14).L(tx, ty - 6).M(tx, ty + 6).L(tx, ty + 14).M(tx - 14, ty).L(tx - 6, ty).M(tx + 6, ty).L(tx + 14, ty), lite(col, 0.3), 1.3);
+      glow(g, (p) => p.M(-9, 9).L(27, -27), col, { stroke: 1.8, blur: 5, core: lite(col, 0.6) });
+      const m = rot(45, 0.82, -15, 15);
+      solid(g, (p) => p.R(-2.4, -20, 4.8, 15, 1), '#2e2628', { m, hi: 0.35, lw: 2.2 });
+      solid(g, (p) => p.R(-6, -6, 12, 9, 2.4), '#3a2e2a', { m, hi: 0.4, lw: 2.2 });
+      solid(g, (p) => p.M(-3.6, 3).L(2.4, 3).L(7, 16).Q(3.4, 18.4, 0.6, 16.6).Z(), '#5a3a22', { m, bevel: 1.1, lw: 2.2 });
+      glow(g, (p) => p.E(-8, 8, 3.2), '#ffb050', { blur: 6, core: '#fff0c8' });
+      spark(g, tx, ty, 6.4, '#ffffff');
+    },
+    // 霜结（普通冰弓，class-wpn-fix）：三枚冰晶钉在三处，各自脚下一圈收拢的细边，之间连着淡蓝的冰链
+    frostbind(g, col) {
+      const P3 = [[-15, 12], [15, 10], [0, -16]];
+      for (let i = 0; i < 3; i++) {
+        const [x0, y0] = P3[i], [x1, y1] = P3[(i + 1) % 3];
+        line(g, (p) => p.M(x0, y0 - 6).L(x1, y1 - 6), rgba(lite(col, 0.3), 0.85), 1.3, null, [2.6, 2]);
+      }
+      for (const [x, y] of P3) {
+        line(g, (p) => p.E(x, y + 5, 8, 3.2), rgba(col, 0.85), 1.3, null, [2.2, 1.8]);
+        glow(g, (p) => p.P([x, y - 15, x + 4, y - 6, x, y + 3, x - 4, y - 6]), '#4aa8e8', { blur: 6, core: rgba('#dff4ff', 0.9) });
+        solid(g, (p) => p.P([x, y - 13, x + 2.6, y - 6, x, y + 1, x - 2.6, y - 6]), lite(col, 0.45), { hi: 0.7, lo: 0.3, lw: 1.3, bevel: 0.7 });
+      }
+      spark(g, 0, -16, 5, '#ffffff');
+    },
     nails(g, col) {
       for (let i = 0; i < 5; i++) {
         const m = rot(18 + i * 13.5, 1.08, -17, 19);

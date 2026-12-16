@@ -628,7 +628,7 @@
     frostline: 'frost', icefall: 'frost', emberstorm: 'frost', discharge: 'surge', tether: 'surge', meltray: 'surge',
     blackhole: 'void', vortex: 'void', blackflame: 'void', soultide: 'void',
     thrall: 'summon', colossus: 'summon', pyre: 'summon', quake: 'quake', leyburst: 'quake',
-    nails: 'volley', volley: 'volley', wildfire: 'volley', rend: 'steel', riposte: 'steel', pierceheart: 'steel',
+    nails: 'volley', volley: 'volley', wildfire: 'volley', deadeye: 'steel', frostbind: 'frost', rend: 'steel', riposte: 'steel', pierceheart: 'steel',
     nova: 'aura',
   };
   // 各施法声的电平（dB 换算后的倍数），让它们都落在「轻命中 − 5 LU」附近

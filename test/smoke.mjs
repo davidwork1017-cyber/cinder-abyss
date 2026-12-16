@@ -1131,6 +1131,7 @@ const FUNC_BLOCKS = [
       await d2b2Steps(); // 职业 D2b-2（class-d2b2）
       await imbueSteps(); // 装填 / 散钉 / 反冲弹 / 绊雷（imbue 批）
       await qwSteps(); // 职业速赢（class-quickwins）：地脉涌在准星处炸开、机炮放宝石不停转、借火加自己的火焰伤害
+      await wpnFixSteps(); // 左轮 / 霜木长弓（class-wpn-fix）：有职业时掉落、普通版的神射 / 霜结
       await lootWarmStep(); // 掉落模型都在启动预热里建好（列车 2）
       await labSteps(); // 设置 → 实验：像素画面 / 开放式荒原（style-pixel / map-open）
       await itemLevelSteps(); // 装备等级（item-level）
@@ -31616,7 +31617,7 @@ async function ultSteps() {
     return '持续 ' + r.end.t + ' 秒；结束时热度 ' + Math.round(r.end.heat);
   });
 
-  await step('枪械超载·三把枪和武器技：机炮射速按表加快、子弹跳电打到旁边的敌人；喷枪烧得到 7.8 米外（平常够不着）；左轮发发暴击；超载中的武器技更强、放出去超载就结束：巨型炮台只有一座、焚天炎爆打得到 9.5 米外、双枪齐射 12 发全暴击再装填；50 级放完热度回到一半', async () => {
+  await step('枪械超载·三把枪和武器技：机炮射速按表加快、子弹跳电打到旁边的敌人；喷枪烧得到 7.8 米外（平常够不着）；左轮发发暴击；超载中的武器技更强、放出去超载就结束：巨型炮台只有一座、焚天炎爆打得到 9.5 米外、普通左轮的神射两把枪各一发（必定暴击、按表加成）、熔芯的双枪齐射 12 发全暴击再装填；50 级放完热度回到一半', async () => {
     await loadRaw(12, null, 'forge');
     const run = () => ev(() => {
       const P = G.player, S = G.state, F = G.ULT.forge, out = {}, heat = (v) => { P.gauge.heat = v; };
@@ -31666,8 +31667,35 @@ async function ultSteps() {
         fire(1.2, a.x, a.z);
         const shots = log.filter((l) => l.id === 'basic_revolver');
         out.rev = { n: shots.length, crit: shots.every((l) => l.crit === 100), ammo: P.gun.ammo };
+        // 普通左轮（class-wpn-fix）：武器技是神射，超载时两把枪各打一发（每发 × F.r.deadeye.more，必定暴击）
         log = [];
         T.aim(a.x, a.z);
+        out.revWs = G.weaponSkill();
+        rel();
+        const hands = [];
+        for (let i = 0; i < 40; i++) { T.aim(a.x, a.z); G.tick(1 / 60); if (P.dshot) hands.push(P.gun.hand); }
+        const ds = log.filter((l) => l.id === 'deadeye' && l.e === a);
+        out.dead = { n: ds.length, crit: ds.every((l) => l.crit === 100), dmg: ds.map((l) => Math.round(l.d)), dshot: !!P.dshot };
+        stop();
+        // 同一把左轮不超载放一次神射：一发，超载那两发每发是它的 more 倍
+        a = big(0, 5);
+        G.debug.gauge();
+        log = [];
+        G.input.tap[4] = 0.2;
+        for (let i = 0; i < 50; i++) { T.aim(a.x, a.z); G.tick(1 / 60); }
+        G.input.tap[4] = 0;
+        const d1 = log.filter((l) => l.id === 'deadeye' && l.e === a);
+        out.dead.one = { n: d1.length, crit: d1.every((l) => l.crit === 100), dmg: d1.length ? Math.round(d1[0].d) : 0 };
+        stop();
+        // 熔芯：烬铸技乱射，超载时双枪齐射 12 发
+        G.debug.lvlFree(true); // 12 级的存档用不了 21 级的熔芯（会换成替身左轮）
+        G.save.equip.weapon = G.rollUnique('rongxin', Math.max(21, G.save.level), 0.5);
+        G.computeStats();
+        a = big(0, 5);
+        V();
+        log = [];
+        T.aim(a.x, a.z);
+        out.uWs = G.weaponSkill();
         rel();
         let vol = 0;
         for (let i = 0; i < 60 && (P.rstate || i < 4); i++) { G.tick(1 / 60); vol++; }
@@ -31675,8 +31703,9 @@ async function ultSteps() {
         const rs = log.filter((l) => l.id === G.weaponSkill() && l.e === a);
         out.revR = { n: rs.length, crit: rs.every((l) => l.crit === 100), ticks: vol, reload: P.gun.reloadT > 0 || P.gun.ammo === 6, heat: P.gauge.heat };
         stop();
-        return Object.assign(out, { turN: F.r.gatling.turret.n, arcN: F.gun.gatling.arc.n, rate: F.gun.gatling.rate });
+        return Object.assign(out, { turN: F.r.gatling.turret.n, arcN: F.gun.gatling.arc.n, rate: F.gun.gatling.rate, dMore: F.r.deadeye.more, dN: F.r.deadeye.n });
       } finally {
+        G.debug.lvlFree(false);
         G.hitEnemy = h0;
         U.unfix();
         G.input.mouse.b[2] = false;
@@ -31686,7 +31715,11 @@ async function ultSteps() {
     assert(r.gat.n0 > 3 && r.gat.n1 / r.gat.n0 > r.rate * 0.85 && r.gat.n1 / r.gat.n0 < r.rate * 1.25 && r.gat.s1 > r.gat.s0 && r.gat.light > 0, '机炮：射速、跳电、闪电伤害：' + JSON.stringify(r));
     assert(r.gatR && r.tur === 1 && r.heatG < 30, '机炮：武器技放完超载结束、只有一座炮台、热度清空：' + JSON.stringify(r));
     assert(r.fl.f0 === 0 && r.fl.f1 > 3 && r.fl.nova >= 1, '喷枪：7.8 米外烧得到、炎爆 9.5 米：' + JSON.stringify(r));
-    assert(r.rev.n >= 3 && r.rev.crit && r.revR.n >= 10 && r.revR.n <= 12 && r.revR.crit && r.revR.ticks < 30 && r.revR.reload, '左轮：发发暴击、12 发齐射、打空装填：' + JSON.stringify(r));
+    assert(r.rev.n >= 3 && r.rev.crit, '左轮：发发暴击：' + JSON.stringify(r));
+    // class-wpn-fix：普通左轮超载的武器技是神射 × 2（原来是双枪齐射，现在只有熔芯是）
+    const dk = r.dead.one.dmg > 0 ? r.dead.dmg.map((d) => d / r.dead.one.dmg) : [];
+    assert(r.revWs === 'deadeye' && r.dead.n === r.dN && r.dead.crit && !r.dead.dshot && r.dead.one.n === 1 && r.dead.one.crit && dk.every((k) => Math.abs(k - r.dMore) < 0.03 * r.dMore), '普通左轮：超载里的神射两把枪各一发、必定暴击、每发 × ' + r.dMore + '：' + JSON.stringify([r.dead, dk]));
+    assert(r.uWs === 'wildfire' && r.revR.n >= 10 && r.revR.n <= 12 && r.revR.crit && r.revR.ticks < 30 && r.revR.reload, '熔芯：12 发齐射、全暴击、打空装填：' + JSON.stringify(r));
     await loadRaw(50, null, 'forge');
     const u2 = await ev(() => {
       U.arena('off');
@@ -31699,10 +31732,10 @@ async function ultSteps() {
       return { heat: P.gauge.heat, ready: G.gaugeReady(), ov: !!P.overload };
     });
     assert(!u2.ov && u2.heat >= 50 && u2.heat < 60 && !u2.ready, '超载强化：武器技放完热度回到一半：' + JSON.stringify(u2));
-    return '机炮 ' + r.gat.n0 + ' → ' + r.gat.n1 + ' 发 / 1.5 秒；旁边的 ' + r.gat.s0 + ' → ' + r.gat.s1 + '；齐射 ' + r.revR.n + ' 发';
+    return '机炮 ' + r.gat.n0 + ' → ' + r.gat.n1 + ' 发 / 1.5 秒；旁边的 ' + r.gat.s0 + ' → ' + r.gat.s1 + '；神射 ' + r.dead.dmg.join('/') + '（平常 ' + r.dead.one.dmg + '）；齐射 ' + r.revR.n + ' 发';
   });
 
-  await step('枪械超载·状态栏：超载期间有一格（按手里的枪写强化了什么，倒计时 5 秒）；超载里的双枪齐射不另出「乱射」；放出武器技、到点、换下枪都收掉', async () => {
+  await step('枪械超载·状态栏：超载期间有一格（按手里的枪写强化了什么，倒计时 5 秒）；超载里（熔芯）的双枪齐射不另出「乱射」；放出武器技、到点、换下枪都收掉', async () => {
     await loadRaw(12, null, 'forge');
     const r = await ev(() => {
       const P = G.player, out = {};
@@ -31711,8 +31744,10 @@ async function ultSteps() {
       const V = () => { G.save.ult = 100; let n = 0; G.press('KeyV'); while (!P.overload && n++ < 60) G.tick(1 / 60); return !!P.overload; };
       try {
         U.mob('brute', 0, 5).hp = 1e7;
-        // 左轮：放超载 → 有一格；放武器技（双枪齐射）期间看「乱射」那一格
-        U.wpn('revolver');
+        // 左轮：放超载 → 有一格；放武器技（双枪齐射）期间看「乱射」那一格。class-wpn-fix：双枪齐射只有熔芯有（普通左轮是神射）
+        G.debug.lvlFree(true); // 12 级的存档用不了 21 级的熔芯（会换成替身左轮）
+        G.save.equip.weapon = G.rollUnique('rongxin', Math.max(21, G.save.level), 0.5);
+        G.computeStats();
         out.before = view().includes('overload');
         out.v = V();
         U.run(0.5);
@@ -31745,6 +31780,7 @@ async function ultSteps() {
         U.run(0.2);
         out.afterSwap = view().includes('overload');
       } finally {
+        G.debug.lvlFree(false);
         G.input.tap[4] = 0;
         G.clearEnemies();
       }
@@ -32051,38 +32087,109 @@ async function ultSteps() {
     return '超载前 ' + r.before + ' 层，期间原样；到点后 ' + r.timeout.k0 + ' → ' + r.timeout.k2;
   });
 
-  await step('炉匠被动·余热：14 级放完武器技热度清零；15 级起留 25%；这一招打中 5 个以上不同的敌人时留 50%（机炮炮台 / 喷枪炎爆 / 左轮乱射都算）', async () => {
-    const run = () => ev((PACK) => {
+  // class-wpn-fix：普通左轮的武器技是神射（一条贯穿直线），乱射只在烬铸左轮（熔芯）上。神射要木桩排成一线才打得中 5 个
+  const FP_LINE = [[0, 0], [1.4, 0], [2.8, 0], [4.2, 0], [5.6, 0], [7, 0]];
+  await step('炉匠被动·余热：14 级放完武器技热度清零；15 级起留 25%；这一招打中 5 个以上不同的敌人时留 50%（机炮炮台 / 喷枪炎爆 / 左轮神射一线穿 / 熔芯乱射都算）', async () => {
+    const run = () => ev(([PACK, LINE]) => {
       const P = G.player, out = {};
       U.arena('off');
+      G.debug.lvlFree(true); // 熔芯是 21 级的烬铸，这里的存档只有 14 / 20 级
       try {
-        for (const w of ['gatling', 'flamer', 'revolver']) for (const scen of ['one', 'pack']) {
-          U.wpn(w);
-          const foes = FP.stakes(scen === 'one' ? [[0, 0]] : PACK, w === 'flamer' ? 3 : 6);
+        for (const w of ['gatling', 'flamer', 'revolver', 'rongxin']) for (const scen of ['one', 'pack']) {
+          U.wpn(w === 'rongxin' ? 'revolver' : w);
+          if (w === 'rongxin') {
+            G.save.equip.weapon = G.rollUnique('rongxin', 21, 0.5);
+            G.computeStats();
+          }
+          const foes = FP.stakes(scen === 'one' ? [[0, 0]] : w === 'revolver' ? LINE : PACK, w === 'flamer' ? 3 : 6);
           P.gauge.heat = 100;
           P.vent.n = 0;
+          const ws = G.weaponSkill();
           const fired = FP.R(foes);
           const h = [];
           FP.wait(foes, 2.5, (i) => { if (i % 15 === 0) h.push(Math.round(P.gauge.heat)); });
-          out[w + ':' + scen] = { fired, h0: h[0], max: Math.max(...h) };
+          out[w + ':' + scen] = { ws, fired, h0: h[0], max: Math.max(...h) };
           G.clearEnemies();
           G.resetRanged();
         }
       } finally {
+        G.debug.lvlFree(false);
         G.clearEnemies();
       }
       return out;
-    }, FP_PACK);
+    }, [FP_PACK, FP_LINE]);
     await loadRaw(14, null, 'forge');
     const r14 = await run();
     await loadRaw(20, null, 'forge');
     const r = await run();
+    assert(r['revolver:one'].ws === 'deadeye' && r['rongxin:one'].ws === 'wildfire', '普通左轮是神射、熔芯是乱射：' + JSON.stringify(r));
     for (const k in r14) assert(r14[k].fired && r14[k].max === 0, '14 级 ' + k + '：热度清零：' + JSON.stringify(r14));
-    for (const w of ['gatling', 'flamer', 'revolver']) {
+    for (const w of ['gatling', 'flamer', 'revolver', 'rongxin']) {
       assert(r[w + ':one'].fired && r[w + ':one'].h0 === 25 && r[w + ':one'].max === 25, w + ' 打一个：留 25%：' + JSON.stringify(r));
       assert(r[w + ':pack'].fired && r[w + ':pack'].max === 50, w + ' 打一群：补到 50%：' + JSON.stringify(r));
     }
-    return '单体 25%、一群 50%（三把枪）';
+    return '单体 25%、一群 50%（三把枪 + 熔芯；神射要一线穿 5 个）';
+  });
+
+  await step('炉匠被动·神射（class-wpn-fix）：憋火 5 层时神射 ×1.5（实际打出的伤害也是）、放完层数清空、烬魄 +2；弹药匠装填槽里的装填给神射加一份元素伤害', async () => {
+    await loadRaw(24, null, 'forge');
+    const r = await ev((LINE) => {
+      const P = G.player, out = {};
+      U.arena('off');
+      const h0 = G.hitEnemy;
+      let log = [];
+      G.hitEnemy = function (e, ctx) { const hp = e.hp; const rr = h0.apply(this, arguments); if (ctx && ctx.id === 'deadeye') log.push(Math.round(hp - e.hp)); return rr; };
+      const R0 = Math.random;
+      try {
+        U.wpn('revolver');
+        out.ws = G.weaponSkill();
+        out.armory = G.cpHas('armory');
+        const shot = (n, pre) => {
+          G.clearEnemies(); G.resetRanged(); P.cast = null;
+          const foes = FP.stakes([[0, 0]], 6);
+          if (pre) pre();
+          P.gauge.heat = 100;
+          P.vent.n = n; P.vent.acc = 0;
+          P.gauge.heatIdle = 0; // 刚开过火：憋火的层数在瞄准的 0.4 秒里留着（停火 2 秒才清空）
+          log = [];
+          G.save.ult = 10;
+          let seed = 7;
+          Math.random = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646; // 两次出手同一串随机数（伤害浮动一样）
+          const k = G.skillCtx('deadeye').more;
+          const fired = FP.R(foes);
+          FP.wait(foes, 0.6);
+          Math.random = R0;
+          return { fired, k, dmg: log[0] || 0, hits: log.length, n: P.vent.n, ult: +(G.save.ult - 10).toFixed(2) };
+        };
+        out.a = shot(0);
+        out.b = shot(5);
+        out.act = G.ULT.gain.act;
+        // 装填槽：学一个装填、装进装填槽，神射的 ctx 多带一份元素伤害
+        const im = Object.keys(G.SKILLS).find((k) => G.SKILLS[k].kind === 'imbue');
+        G.save.skills[im] = Math.max(1, G.save.skills[im] || 0);
+        const c0 = G.skillCtx('deadeye');
+        out.fits = G.imbueFits(G.SKILLS.deadeye);
+        out.slot = G.imbueSlot(im);
+        out.on = G.imbueOn() === im;
+        out.bar = G.save.bar.indexOf(im);
+        out.c = shot(0);
+        out.imK = +(out.c.dmg / out.a.dmg).toFixed(3);
+        G.imbueSlot(null);
+        out.off = !G.imbueOn();
+        void c0;
+      } finally {
+        Math.random = R0;
+        G.hitEnemy = h0;
+        if (G.imbueOn()) G.imbueSlot(null);
+        G.clearEnemies();
+      }
+      return out;
+    }, FP_LINE);
+    assert(r.ws === 'deadeye' && r.a.fired && r.b.fired && r.a.hits === 1 && r.b.hits === 1, '两次神射都出手、各打中一下：' + JSON.stringify(r));
+    assert(Math.abs(r.b.k / r.a.k - 1.5) < 0.005 && Math.abs(r.b.dmg / r.a.dmg - 1.5) < 0.02, '憋火 5 层：神射 ×1.5（ctx 和实际伤害）：' + JSON.stringify(r));
+    assert(r.b.n === 0 && r.b.ult === r.act && r.a.ult === 0, '满层放神射：层数清空、烬魄 +' + r.act + '；0 层不加：' + JSON.stringify(r));
+    assert(r.armory && r.fits && r.slot && r.on && r.bar < 0 && r.imK > 1.02 && r.off, '弹药匠：装填进装填槽（不上技能栏），神射多带一份元素伤害：' + JSON.stringify(r));
+    return '神射 0 层 ' + r.a.dmg + ' → 5 层 ' + r.b.dmg + '；装填 ×' + r.imK;
   });
 
   await step('炉匠被动·弹药匠：24 级起技能页武器技右边多一格「装填槽」（23 级没有）；装填绑不上技能栏（点技能栏的按键或拖上去都进装填槽）、点「装填槽」装上 / 再点卸下；装填槽里的装填照样生效、和光环一起排保留；忘掉 / 没学的装填自动卸下；读档后原样', async () => {
@@ -33639,6 +33746,364 @@ async function gateSteps() {
 }
 
 // 职业速赢（class-quickwins，玩法评审 design-classes 的 Q1 / Q2 / Q4）。进来时没有职业；出去时把职业、技能栏、武器、施放状态都还原
+// =====================================================================
+// class-wpn-fix（2026-12-12）：左轮 / 霜木长弓有职业时随机掉落；普通左轮的武器技神射、普通冰弓的霜结（乱射 / 凛冬只留给熔芯 / 凛羽）
+// =====================================================================
+async function wpnFixSteps() {
+  const on = (c) => ev((c) => {
+    window.__wfSave = { cls: G.save.cls, lock: G.save.clsLock, w: G.save.equip.weapon };
+    G.save.cls = c;
+    G.save.clsLock = {};
+    T.lane();
+    const P = G.player;
+    P.god = true;
+    P.cds = {};
+    window.WF = {
+      wield(t, ilvl) {
+        const bi = G.BASES.weapon.findIndex((b) => b.type === t);
+        const w = G.rollItem(ilvl || 20, 0, 'weapon', bi);
+        w.wbase = G.weaponBaseDmg(bi, ilvl || 20);
+        w.imp = null;
+        G.save.equip.weapon = G.refreshWeapon(w);
+        G.computeStats();
+        return w;
+      },
+      run(n, aim) { for (let i = 0; i < n; i++) { if (aim) T.aim(aim.x, aim.z); G.tick(1 / 60); } },
+      dmg: (e) => Math.round(e.maxHp - e.hp),
+      // 假墙：离玩家 d 米、垂直于 od 的一道墙（只挡子弹 / 视线，W.shotFree）
+      wall(od, d) {
+        const W = G.world, x0 = P.x, z0 = P.z, sf = W.shotFree;
+        W.__sf = sf;
+        W.shotFree = function (x, z, pad) { const a = (x - x0) * od.x + (z - z0) * od.z; return Math.abs(a - d) < 0.3 ? false : sf.call(W, x, z, pad); };
+      },
+      unwall() { const W = G.world; if (W.__sf) { W.shotFree = W.__sf; W.__sf = null; } },
+    };
+  }, c);
+  const off = () => ev(() => {
+    const o = window.__wfSave || {};
+    WF.unwall();
+    if (o.cls === undefined) delete G.save.cls;
+    else G.save.cls = o.cls;
+    if (o.lock === undefined) delete G.save.clsLock;
+    else G.save.clsLock = o.lock;
+    const P = G.player;
+    P.god = false;
+    P.cast = null;
+    P.cds = {};
+    G.input.mouse.b[0] = G.input.mouse.b[2] = false;
+    G.input.tap.fill(0);
+    G.resetRanged();
+    G.clearEnemies();
+    T.unfix();
+    G.save.equip.weapon = o.w || T.std;
+    G.computeStats();
+    G.world.setPlayerGear(G.save.equip);
+  });
+  const withCls = async (c, fn) => {
+    await on(c);
+    try {
+      return await fn();
+    } finally {
+      await off();
+    }
+  };
+
+  await step('左轮 / 霜木长弓·掉落：没有职业时权重还是 0（序列不变）；炉匠 / 夜猎时和本职业另外两种一样多（三种各占本职业武器的三分之一，本职业武器仍占 65%）；拾烬客的货架照样摆得出来', lvlFree(async () => {
+    const r = await withCls('forge', () =>
+      ev(() => {
+        const ws = G.BASES.weapon, out = {};
+        out.none = ws.map((b) => G.baseDropW(b, null)).join();
+        const share = (c) => {
+          let own = 0, all = 0;
+          const by = {};
+          for (const b of ws) {
+            const w = G.baseDropW(b, c) * (G.WTYPE_CLS[b.type] === c ? G.CLASS_WM[c] : 1);
+            all += w;
+            if (G.WTYPE_CLS[b.type] === c) { own += w; by[b.type] = w; }
+          }
+          const o = { own: +(own / all).toFixed(4) };
+          for (const t in by) o[t] = +(by[t] / own).toFixed(4);
+          return o;
+        };
+        out.forge = share('forge');
+        out.hunt = share('hunt');
+        // 实际掷：炉匠 / 夜猎各 3000 件武器
+        const count = (c) => {
+          G.save.cls = c;
+          window.__testRand.seed('wpnfix-drops-' + c);
+          const n = {};
+          for (let i = 0; i < 3000; i++) { const t = ws[G.rollItem(10, 0, 'weapon').baseIdx].type; n[t] = (n[t] || 0) + 1; }
+          return n;
+        };
+        out.nForge = count('forge');
+        out.nHunt = count('hunt');
+        // 没有职业：2000 件里一把左轮 / 冰弓都没有
+        delete G.save.cls;
+        window.__testRand.seed('wpnfix-drops-none');
+        let bad = 0;
+        for (let i = 0; i < 2000; i++) { const t = ws[G.rollItem(10, 0, 'weapon').baseIdx].type; if (t === 'revolver' || t === 'emberbow') bad++; }
+        out.noneBad = bad;
+        // 拾烬客（炉匠）：120 次进店，货架齐全，武器里摆得出左轮。货架先补物品等级最低的部位：把武器摘掉，武器才排得进前几格
+        G.save.cls = 'forge';
+        window.__testRand.seed('wpnfix-trader');
+        let rev = 0, wpn = 0, len = [];
+        const wKeep = G.save.equip.weapon;
+        G.save.equip.weapon = null;
+        for (let i = 0; i < 120; i++) {
+          const st = G.traderOpen({ level: 10 + (i % 20) });
+          len.push(st.length);
+          for (const o of st) if (o.kind === 'item' && o.item.slot === 'weapon') { wpn++; if (ws[o.item.baseIdx].type === 'revolver') rev++; }
+        }
+        G.save.equip.weapon = wKeep;
+        if (G.ui && G.ui.close) G.ui.close();
+        out.trader = { rev, wpn, len: [...new Set(len)].join() };
+        out.ws = { rev: ws[12].wskill, bow: ws[13].wskill };
+        return out;
+      })
+    );
+    assert(r.none === '1,1,1,1,1,1,1,0.8,1,1,1,1,0,0,0', '没有职业时的基底权重应和以前一样（左轮 / 冰弓 / 提灯 0）：' + r.none);
+    for (const [c, ts] of [['forge', ['gatling', 'flamer', 'revolver']], ['hunt', ['daggers', 'huntbow', 'emberbow']]]) {
+      const s = r[c];
+      assert(Math.abs(s.own - 0.65) < 0.001 && ts.every((t) => Math.abs(s[t] - 1 / 3) < 0.001), c + '：本职业武器占 65%，三种各三分之一：' + JSON.stringify(s));
+      const n = c === 'forge' ? r.nForge : r.nHunt;
+      assert(ts.every((t) => n[t] > 3000 * 0.65 / 3 * 0.85 && n[t] < 3000 * 0.65 / 3 * 1.15), c + '：掷 3000 件，三种各约 650 件：' + JSON.stringify(n));
+    }
+    assert(r.noneBad === 0, '没有职业时不该掉左轮 / 冰弓：' + r.noneBad);
+    assert(r.trader.rev > 0 && r.trader.wpn > r.trader.rev, '炉匠进店，货架上应摆得出左轮（也有别的武器）：' + JSON.stringify(r.trader));
+    assert(r.ws.rev === 'deadeye' && r.ws.bow === 'frostbind', '普通左轮 / 冰弓的武器技应是神射 / 霜结：' + JSON.stringify(r.ws));
+    return '炉匠 ' + JSON.stringify(r.nForge) + ' · 夜猎 ' + JSON.stringify(r.nHunt) + ' · 货架左轮 ' + r.trader.rev + '/' + r.trader.wpn;
+  }));
+
+  await step('神射：热度满时 R，瞄准 0.4 秒（期间不出伤害）后朝准星一发贯穿直线：线上的都挨打、线外的不挨、必定暴击、削架势、热度清零；墙后的打不到；熔芯 / 凛羽仍是乱射 / 凛冬', lvlFree(async () => {
+    const r = await withCls('forge', () =>
+      ev(() => {
+        const P = G.player, S = G.state, out = {};
+        const th0 = G.BUILDUP.th;
+        G.BUILDUP.th = 1e9; // 不让异常的连带伤害混进统计
+        const h0 = G.hitEnemy;
+        let log = [];
+        G.hitEnemy = function (e, ctx, m, inf) { const a = e.hp, pa = e.poise, rr = h0.apply(this, arguments); log.push({ e, d: a - e.hp, crit: G.lastHit.crit, id: ctx.id, pz: pa - e.poise, br: e.brokenT > 0 }); return rr; };
+        try {
+          WF.wield('revolver', 20);
+          out.ws = G.weaponSkill();
+          const od = T.openDir(16);
+          out.len = od.len;
+          const at = (d, side) => T.mob('brute', od.x * d + od.z * (side || 0), od.z * d - od.x * (side || 0));
+          let line = [at(4), at(8), at(12)], wide = at(8, 3);
+          line[0].poise = line[0].poiseMax = 1000; // 普通怪没有架势条：给第一只一条，看这一发削了多少
+          // 热度不满：不起手
+          P.gauge.heat = 50;
+          G.input.tap[4] = 0.2;
+          WF.run(10, line[2]);
+          out.notFull = { cast: !!P.cast, hit: log.length };
+          G.input.tap[4] = 0;
+          // 满了：0.2 秒时还没出手，0.7 秒时出了
+          G.debug.gauge();
+          G.input.tap[4] = 0.2;
+          WF.run(12, line[2]);
+          out.early = { hit: log.length, cast: !!(P.cast && P.cast.id === 'deadeye'), mv: G.SKILLS.deadeye.move };
+          WF.run(30, line[2]);
+          G.input.tap[4] = 0;
+          out.fire = { hit: line.map(WF.dmg), wide: WF.dmg(wide), crit: log.filter((l) => l.id === 'deadeye').every((l) => l.crit), n: log.filter((l) => l.id === 'deadeye').length, heat: Math.round(P.gauge.heat), keep: G.cpHas('residual') ? G.FORGE.residual.keep : 0, shots: S.stats.deadeyeShots || 0, poise: log.some((l) => l.e === line[0] && (l.pz > 0 || l.br)), pz: log.filter((l) => l.id === 'deadeye').map((l) => [Math.round(l.pz), l.br]) };
+          G.clearEnemies();
+          // 墙：6 米处一道墙，4 米的挨打，8 / 12 米的不挨
+          log = [];
+          line = [at(4), at(8), at(12)];
+          WF.wall(od, 6);
+          G.debug.gauge();
+          G.input.tap[4] = 0.2;
+          WF.run(45, line[2]);
+          G.input.tap[4] = 0;
+          WF.unwall();
+          out.wall = line.map(WF.dmg);
+          G.clearEnemies();
+          // 烬铸：熔芯 → 乱射，凛羽 → 凛冬；普通冰弓 → 霜结
+          G.save.equip.weapon = G.rollUnique('rongxin', 30, 0.5);
+          G.computeStats();
+          out.u1 = G.weaponSkill() + ':' + !!G.SKILLS[G.weaponSkill()].uskill + ':' + G.SKILLS[G.weaponSkill()].replaces;
+          G.save.cls = 'hunt';
+          G.save.equip.weapon = G.rollUnique('jinyu', 30, 0.5);
+          G.computeStats();
+          out.u2 = G.weaponSkill() + ':' + !!G.SKILLS[G.weaponSkill()].uskill + ':' + G.SKILLS[G.weaponSkill()].replaces;
+          WF.wield('emberbow', 20);
+          out.bow = G.weaponSkill();
+        } finally {
+          G.hitEnemy = h0;
+          G.BUILDUP.th = th0;
+        }
+        return out;
+      })
+    );
+    assert(r.len >= 14, '实验场地不够开阔（要 14 米）：' + r.len);
+    assert(r.ws === 'deadeye', '普通左轮的 R 应是神射：' + r.ws);
+    assert(!r.notFull.cast && r.notFull.hit === 0, '热度不满时不起手：' + JSON.stringify(r.notFull));
+    assert(r.early.hit === 0 && r.early.cast, '瞄准的 0.4 秒里不出伤害：' + JSON.stringify(r.early));
+    assert(r.fire.hit.every((v) => v > 0) && r.fire.wide === 0 && r.fire.n === 3 && r.fire.crit && r.fire.heat <= r.fire.keep && r.fire.shots === 1 && r.fire.poise && r.fire.pz[0][0] >= 40, '一发贯穿整条线（线外的不挨）、必定暴击、削架势、热度清零（15 级以上有余热时留 25%）：' + JSON.stringify(r.fire));
+    assert(r.wall[0] > 0 && r.wall[1] === 0 && r.wall[2] === 0, '墙后的打不到：' + JSON.stringify(r.wall));
+    assert(r.u1 === 'wildfire:true:deadeye' && r.u2 === 'emberstorm:true:frostbind' && r.bow === 'frostbind', '熔芯 / 凛羽仍是乱射 / 凛冬（烬铸技，顶替神射 / 霜结）：' + JSON.stringify([r.u1, r.u2, r.bow]));
+    return '线上 ' + r.fire.hit.join('/') + '，墙 ' + r.wall.join('/');
+  }));
+
+  await step('神射·按住（bugs-1215 的连点节奏之后）：按住开火又按住 R 打 8 秒：神射只在热度满时起手、一次满热度只放一发，两发神射之间至少隔一个瞄准时间；普攻的最短间隔不比只按住开火时短（神射收招不让下一枪提前）', lvlFree(async () => {
+    const r = await withCls('forge', () =>
+      ev(() => {
+        const P = G.player, out = {};
+        const h0 = G.hitEnemy;
+        let log = [], tk = 0;
+        G.hitEnemy = function (e, ctx) { const rr = h0.apply(this, arguments); log.push({ id: ctx.id, t: tk }); return rr; };
+        try {
+          WF.wield('revolver', 20);
+          const od = T.openDir(12);
+          const mk = () => { const e = T.mob('brute', od.x * 6, od.z * 6); e.hp = e.maxHp = 1e9; e.buTh = 1e15; return e; };
+          const gaps = (id) => { const ts = [...new Set(log.filter((l) => l.id === id).map((l) => l.t))]; let m = 1e9; for (let i = 1; i < ts.length; i++) m = Math.min(m, ts[i] - ts[i - 1]); return { n: ts.length, min: m }; };
+          const go = (holdR) => {
+            G.clearEnemies(); G.resetRanged(); P.cast = null; P.cds = {}; P.gauge.heat = 0;
+            const a = mk();
+            log = []; tk = 0;
+            const starts = [];
+            let was = false;
+            G.input.mouse.b[2] = true;
+            for (let i = 0; i < 480; i++) {
+              T.aim(a.x, a.z);
+              G.input.tap[4] = holdR ? 0.2 : 0;
+              const h = P.gauge.heat;
+              G.tick(1 / 60); tk++;
+              const on = !!(P.cast && P.cast.id === 'deadeye');
+              if (on && !was) starts.push({ t: tk, heat: Math.round(h) });
+              was = on;
+            }
+            G.input.mouse.b[2] = false; G.input.tap[4] = 0;
+            for (let i = 0; i < 60; i++) G.tick(1 / 60);
+            return { basic: gaps(G.weaponBasic()), dead: gaps('deadeye'), starts };
+          };
+          out.base = go(false);
+          out.both = go(true);
+          out.max = G.RANGED && G.RANGED.heat ? G.RANGED.heat.max : 100;
+          out.aim = Math.round(G.SKILLS.deadeye.time * 60);
+        } finally {
+          G.hitEnemy = h0;
+          G.input.mouse.b[2] = false;
+          G.input.tap[4] = 0;
+        }
+        return out;
+      })
+    );
+    assert(r.base.dead.n === 0 && r.base.basic.n >= 6, '只按住开火：没有神射、普攻照常：' + JSON.stringify(r.base));
+    assert(r.both.dead.n >= 1 && r.both.dead.n === r.both.starts.length && r.both.starts.every((s) => s.heat >= 100), '按住 R：神射只在热度满时起手，每次起手正好一发：' + JSON.stringify(r.both));
+    assert(r.both.dead.n < 2 || r.both.dead.min >= r.aim, '两发神射之间至少隔一个瞄准时间（' + r.aim + ' 帧）：' + JSON.stringify(r.both));
+    assert(r.both.basic.min >= r.base.basic.min, '夹着神射时普攻的最短间隔不该比只按住开火短：' + JSON.stringify([r.base.basic, r.both.basic]));
+    return '8 秒：神射 ' + r.both.dead.n + ' 发（起手热度 ' + r.both.starts.map((s) => s.heat).join('/') + '），普攻最短间隔 ' + r.both.basic.min + ' 帧（只开火 ' + r.base.basic.min + ' 帧）';
+  }));
+
+  await step('霜结：专注满时 R，给 12 米内看得见的至多 6 个敌人各钉一枚冰晶（离准星近的先挑，墙后的 / 太远的不挑），1 秒后一起碎开（之前不出伤害），冰霜伤害、累积冰霜异常；目标先死了冰晶跳到 4 米内另一个；附近没敌人时不起手', lvlFree(async () => {
+    const r = await withCls('hunt', () =>
+      ev(() => {
+        const P = G.player, S = G.state, out = {};
+        const th0 = G.BUILDUP.th;
+        G.BUILDUP.th = 1e9; // 异常只累积不触发：看 bu.cold
+        const h0 = G.hitEnemy;
+        let log = [];
+        G.hitEnemy = function (e, ctx, m, inf) { const a = e.hp, rr = h0.apply(this, arguments); log.push({ e, d: a - e.hp, id: ctx.id, t: G.lastHit.type }); return rr; };
+        try {
+          WF.wield('emberbow', 20);
+          out.ws = G.weaponSkill();
+          // 没有敌人：不起手，专注不清零
+          G.debug.gauge();
+          G.input.tap[4] = 0.2;
+          WF.run(30);
+          G.input.tap[4] = 0;
+          out.none = { cast: S.stats.bindCasts || 0, full: G.gaugeReady() };
+          const od = T.openDir(14);
+          const at = (d, side) => T.mob('brute', od.x * d + od.z * (side || 0), od.z * d - od.x * (side || 0));
+          // 准星在 6 米处；7 只在 12 米内、看得见（第 7 只离准星最远），1 只在墙后（假墙在 9.5 米，它在 10.5 米），1 只在 14 米外
+          const near = [at(6), at(6, 1.5), at(6, -1.5), at(5, 2.5), at(5, -2.5), at(7.5, 0.8), at(4, 3.8)];
+          const far = at(13.5, 0);
+          const hid = at(10.5, -1);
+          WF.wall(od, 9.5);
+          const aim = { x: P.x + od.x * 6, z: P.z + od.z * 6 };
+          G.debug.gauge();
+          G.input.tap[4] = 0.2;
+          WF.run(30, aim);
+          G.input.tap[4] = 0;
+          const B = G.frostBinds();
+          out.planted = { n: B.length, on: near.map((e) => B.some((b) => b.e === e) ? 1 : 0).join(''), far: B.some((b) => b.e === far), hid: B.some((b) => b.e === hid), heat: Math.round(P.gauge.focus), dmg: log.filter((l) => l.id === 'frostbind').length };
+          // 被钉的第 4 只（5, 2.5）提前死掉：冰晶跳到 4 米内没钉的第 7 只（4, 3.8）身上
+          const victim = near[3];
+          victim.hp = 1;
+          h0(victim, G.skillCtx(G.weaponBasic()), 1, { ang: 0, w: 0, kb: 0, poise: 0, quiet: true });
+          WF.run(2, aim);
+          out.hop = { dead: victim.dead, to7: B.some((b) => b.e === near[6]), hops: S.stats.bindHops || 0 };
+          WF.run(50, aim);
+          const fb = log.filter((l) => l.id === 'frostbind');
+          out.burst = { n: fb.length, left: G.frostBinds().length, types: [...new Set(fb.map((l) => l.t))].join(), hit: near.map((e) => (e === victim ? 'x' : WF.dmg(e) > 0 ? 1 : 0)).join(''), far: WF.dmg(far), hid: WF.dmg(hid), cold: near.filter((e) => e !== victim && e.bu && e.bu.cold > 0).length };
+        } finally {
+          WF.unwall();
+          G.hitEnemy = h0;
+          G.BUILDUP.th = th0;
+        }
+        return out;
+      })
+    );
+    assert(r.ws === 'frostbind', '普通冰弓的 R 应是霜结：' + r.ws);
+    assert(r.none.cast === 0 && r.none.full, '附近没有敌人时不起手、专注不清零：' + JSON.stringify(r.none));
+    assert(r.planted.n === 6 && r.planted.on === '1111110' && !r.planted.far && !r.planted.hid && r.planted.dmg === 0 && r.planted.heat === 0, '钉 6 枚：离准星近的 6 只、不挑墙后和太远的、碎开前不出伤害、专注清零：' + JSON.stringify(r.planted));
+    assert(r.hop.dead && r.hop.to7 && r.hop.hops === 1, '目标先死了，冰晶应跳到 4 米内没钉的那只：' + JSON.stringify(r.hop));
+    assert(r.burst.n === 6 && r.burst.left === 0 && r.burst.types === 'cold' && r.burst.hit === '111x111' && r.burst.far === 0 && r.burst.hid === 0 && r.burst.cold >= 6, '1 秒后一起碎开：6 下冰霜伤害（跳过去的那只也挨）、累积冰霜异常：' + JSON.stringify(r.burst));
+    return '钉 ' + r.planted.n + ' 枚、跳 ' + r.hop.hops + ' 次、碎开 ' + r.burst.n + ' 下';
+  }));
+
+  await step('旧存档：身上 / 背包里的普通左轮、霜木长弓读档后 R 是神射 / 霜结（HUD 的 R 格跟着换，不带余烬框），熔芯 / 凛羽仍是乱射 / 凛冬（带余烬框）', lvlFree(async () => {
+    const r = await ev(() => {
+      const save = G.save, out = {};
+      const KEY = G.slotKey(G.slots.cur()); // 存档分栏以后当前栏不一定是第 1 栏（前面的步骤可能换过栏）
+      G.persist(); // 先把内存里的存档写下去：结束时从这一份读回来，前后一致
+      const keep0 = localStorage.getItem(KEY);
+      const keep = keep0 || JSON.stringify(G.save);
+      const rev = { uid: 'oldrev1', slot: 'weapon', baseIdx: 12, baseName: '铁芯左轮', name: '铁芯左轮', rarity: 0, ilvl: 14, imp: { stat: 'crit', v: 13 }, affixes: [], wbase: [12, 18] };
+      const bow = { uid: 'oldbow1', slot: 'weapon', baseIdx: 13, baseName: '寒羽长弓', name: '锋锐的寒羽长弓', rarity: 1, ilvl: 14, imp: { stat: 'incCold', v: 11 }, affixes: [{ id: 'incPhys', tier: 1, v: 9 }], wbase: [12, 20] };
+      const slotR = () => {
+        G.ui.update && G.ui.update(1 / 60);
+        const el = document.querySelector('#hud [data-skill="' + G.weaponSkill() + '"]') || document.querySelector('[data-skill="' + G.weaponSkill() + '"]');
+        return G.weaponSkill() + ':' + G.slotSkill(4) + ':' + (el ? (el.classList.contains('uskill') ? 'u' : 'n') : '-');
+      };
+      try {
+        // 炉匠的存档拿着左轮、夜猎的存档拿着霜木长弓（别的职业的武器读档时会被卸进背包）
+        const load = (cls, w) => {
+          const o = JSON.parse(keep);
+          o.cls = cls;
+          delete o.clsLock;
+          o.equip = Object.assign({}, o.equip, { weapon: w });
+          localStorage.setItem(KEY, JSON.stringify(o));
+          G.loadSave();
+          G.computeStats();
+          return save.equip.weapon && save.equip.weapon.uid === w.uid;
+        };
+        out.on = [load('forge', rev)];
+        out.rev = slotR();
+        save.equip.weapon = G.rollUnique('rongxin', 30, 0.5);
+        G.computeStats();
+        out.u1 = slotR();
+        out.on.push(load('hunt', bow));
+        out.bow = slotR();
+        save.equip.weapon = G.rollUnique('jinyu', 30, 0.5);
+        G.computeStats();
+        out.u2 = slotR();
+      } finally {
+        if (keep0 === null) localStorage.removeItem(KEY);
+        else localStorage.setItem(KEY, keep0);
+        if (keep0 !== null) G.loadSave();
+        G.computeStats();
+        G.world.setPlayerGear(G.save.equip);
+      }
+      return out;
+    });
+    assert(r.on.every(Boolean), '读档后武器应还拿在手上：' + JSON.stringify(r));
+    assert(r.rev === 'deadeye:deadeye:n' && r.bow === 'frostbind:frostbind:n', '旧存档的普通左轮 / 霜木长弓：R 是神射 / 霜结（普通武器技的框）：' + JSON.stringify(r));
+    assert(r.u1 === 'wildfire:wildfire:u' && r.u2 === 'emberstorm:emberstorm:u', '熔芯 / 凛羽：R 是乱射 / 凛冬（余烬框）：' + JSON.stringify(r));
+    return [r.rev, r.bow, r.u1, r.u2].join(' · ');
+  }));
+}
+
 async function qwSteps() {
   const on = (c) => ev((c) => {
     window.__qwSave = { cls: G.save.cls, lock: G.save.clsLock, bar: G.save.bar.slice(), skills: JSON.stringify(G.save.skills), sockets: JSON.stringify(G.save.sockets) };
@@ -34394,7 +34859,12 @@ async function aimTurnSteps() {
             for (let i = 0; i < 60; i++) tick(P.x, P.z + 5);
           }
           // 乱射（普通 / 枪械超载的双枪）：每一发出手的那一帧，画面朝向对着这一发，开火那只手的枪口（手 → 枪口）朝着它
+          // class-wpn-fix：乱射只在烬铸左轮（熔芯）上，普通左轮的武器技是神射。熔芯是 21 级的烬铸，这个存档 20 级：放开物品等级
           arm('revolver');
+          G.debug.lvlFree(true);
+          G.save.equip.weapon = G.rollUnique('rongxin', 21, 0.5);
+          G.computeStats();
+          for (let i = 0; i < 20; i++) G.tick(1 / 60);
           // 第三遍（cast）：普通乱射打到一半放一次绊雷（朝 -x）：施法那几帧画面朝向跟着这一招（drawFace），不再指着乱射那一发；
           // 绊雷换掉了乱射的动作，之后这一轮乱射照 main 的样子画（不转身），这一遍的弹丸不量
           for (const md of ['plain', 'ov', 'cast']) {
@@ -34432,6 +34902,7 @@ async function aimTurnSteps() {
             G.input.keys.KeyR = false;
             for (let i = 0; i < 900 && (P.overload || P.rstate); i++) tick(P.x, P.z + 5);
           }
+          G.debug.lvlFree(false);
           // 反冲弹（recoil-shotgun 的霰弹枪）朝四个方向（像素画面开着，每帧真画一次）：先端着机炮按住开火追准星，松手、准星转 90° 当帧放反冲弹；
           // 画出来的朝向（像素画面量化 / 取样之后）每帧转多少，开火那一帧霰弹枪管（手 → 枪口）对着这一发
           if (G.SKILLS.recoil && G.SKILLS.recoil.pellet) {
@@ -34494,6 +34965,7 @@ async function aimTurnSteps() {
           Math.random = base;
           G.spawnProjectile = sp0;
           W.aimTurnOff = false;
+          G.debug.lvlFree(false);
         }
         const h32 = (st) => {
           let h = 2166136261;

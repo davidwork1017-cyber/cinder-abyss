@@ -77,6 +77,8 @@
     stats: { hits: 0, crits: 0, finishers: 0, breaks: 0, execs: 0, kills: 0 },
   });
 
+  const binds = []; // 霜结钉着的冰晶 { e, t, ctx, x, z, id }（class-wpn-fix，见「霜结」一节）
+  let bindCast = 0;
   const P = (G.player = {
     x: 0, z: 0, face: 0, drawFace: 0,
     life: 100, mana: 60, maxLife: 100, maxMana: 60, armour: 0,
@@ -98,6 +100,7 @@
     gun: { spin: 0, ramp: 0, ammo: 6, reloadT: 0, cdT: 0, hitT: 99, cycle: 0, emberT: 0, keepT: 0, firing: false },
     rbuff: null, // 弓的专注技增益 { id, t, dur }
     rstate: null, // 乱射这类脱离施放系统、不会被打断的持续效果 { id, t, dur, nextT, i, ctx }
+    dshot: null, // 神射在枪械超载时的第二发（class-wpn-fix）：{ ctx, aim, i, n, gap, t, ov }
     overload: null, // 枪械超载（炉匠角色技）：{ t 剩余秒数, dur }，null = 没开（见「枪械超载」一节）
     relic: {}, // 身上渊契的机制：{ 渊契 id: true, any: 至少一件 }（computeStats 里由 G.relicSync 汇总，见「渊契」一节）
   });
@@ -5015,6 +5018,7 @@
     P.exec = null;
     P.cast = null;
     P.rstate = null; // 乱射不会被打断，但倒下 / 换区 / 重生时到此为止
+    P.dshot = null;
     P.roll.t = 0;
     P.combo.step = 0;
     P.combo.t = 0;
@@ -7389,6 +7393,8 @@
       if (P.rbuff.t <= 0 || !rw || rw.type !== G.SKILLS[P.rbuff.id].wtype) endBuff();
     }
     if (P.rstate) updateWildfire(dt);
+    if (P.dshot) tickDshot(dt); // 神射（超载的第二发）
+    if (binds.length) tickBinds(dt); // 霜结的冰晶
     if (turrets.length) tickTurrets(dt);
     updateFields(dt);
     tickD2b(dt); // 特殊弹 / 提灯（class-d2b1）
@@ -7410,6 +7416,8 @@
     g.firing = false;
     endBuff();
     P.rstate = null;
+    P.dshot = null;
+    clearBinds(); // 霜结
     clearTurrets(); // 熔光炮台
     fields.length = 0;
     rainsLive.length = 0; // 冰凌雨的同场计数
@@ -9713,7 +9721,7 @@
     wblade: ['attack1', 'attack2'], wstaff: ['cast'], wwand: ['cast'], wdaggers: ['blink', 'flicker'],
     whammer: ['attack3'], wkatana: ['blink'], wbanner: ['cast'], wlantern: ['cast'],
     ukatana: ['flicker'], ustaff: ['cast'], ubanner: ['cast'], ulantern: ['cast'],
-    rgatling: ['cast'], rflamer: ['cast'], rrevolver: ['throw'], rbuff: ['cast'],
+    rgatling: ['cast'], rflamer: ['cast'], rrevolver: ['throw'], rbuff: ['cast'], rdeadeye: ['throw'], rfrostbind: ['cast'],
   };
   function fxOpt(name) {
     const W = G.world;
@@ -9845,6 +9853,11 @@
       }
       c.aim = Math.atan2(c.data.e.x - P.x, c.data.e.z - P.z);
     }
+    if (sk.kind === 'rfrostbind' && !bindCands(sk).length) {
+      // 霜结：附近没有看得见的敌人就不起手（量表不清零）
+      flickerNoTarget();
+      return false;
+    }
     if (sk.kind === 'ukatana') {
       // 千刃归烬：附近没有闪得过去的敌人就不起手（不扣魔力、不进冷却）
       if (!cutPick(sk, null, _cs)) {
@@ -9868,6 +9881,7 @@
       W.play(P.ent, WS_FALLBACK[sk.kind][0], { dur: Math.max(c.fireT * 2.2, 0.3), contact: c.fireT });
     }
     if (sk.tags.indexOf('melee') >= 0) W.setTrail(hexOf(sk.color));
+    if (sk.kind === 'rdeadeye') fxOpt('deadeyeAim', P.ent, c.fireT); // 神射：出手前枪口一粒瞄准闪光
     return true;
   }
 
@@ -12244,6 +12258,124 @@
     state.stats.wildSplash = (state.stats.wildSplash || 0) + n;
   }
 
+  // ---------- 神射（普通左轮的武器技，class-wpn-fix）----------
+  // 一发：从你这里朝 aim 一条长 len、宽 width 的直线，撞墙截断（W.shotFree，同 losClear：虚空 / 深水不挡），打穿线上所有看得见的敌人。
+  // 必定暴击（sureCrit：按暴击伤害算，同影刺）。枪械超载时两把枪各一发：第一发在出手那一刻，后面的由 P.dshot 每 gap 秒补上（G.ULT.forge.r.deadeye）
+  function deadeyeShot(ctx, aim, hand) {
+    if (P.dead) return;
+    const sk = ctx.sk;
+    const sure = Object.assign({}, ctx, { crit: 100 });
+    const len = shotLen(P.x, P.z, Math.sin(aim), Math.cos(aim), sk.len); // 霰弹那一个（recoil-shotgun）：撞墙截断
+    const hits = enemiesInLine(P.x, P.z, aim, len, (sk.width / 2) * Math.sqrt(ctx.area)).filter((e) => !e.executed && losClear(P.x, P.z, e.x, e.z));
+    hits.sort((a, b) => dist(a.x, a.z, P.x, P.z) - dist(b.x, b.z, P.x, P.z));
+    const pts = hits.map((e) => [e.x, e.z]);
+    fxOpt('muzzle', P.ent, 1.6, sk.color);
+    fxOpt('deadeyeShot', P.x, P.z, aim, len, pts, hand | 0, !!ctx.ov);
+    G.sfx('shot', { type: 'revolver' });
+    wsStrike(ctx, hits, 1, { ang: aim, w: sk.w, kb: sk.kb, poise: sk.poise, stop: sk.stop, dir: aim, ctx: sure });
+    state.stats.deadeyeShots = (state.stats.deadeyeShots || 0) + 1;
+    state.stats.deadeyeHits = (state.stats.deadeyeHits || 0) + hits.length;
+  }
+  WS_FX.rdeadeye = function (ctx, c) {
+    const V = ctx.ov ? G.ULT.forge.r.deadeye : null;
+    deadeyeShot(ctx, c.aim, 0);
+    if (V && V.n > 1) P.dshot = { ctx, aim: c.aim, i: 1, n: V.n, gap: V.gap, t: V.gap, ov: true };
+    G.world.text(P.x, P.z, ctx.sk.name, ctx.sk.color, 18);
+  };
+  function tickDshot(dt) {
+    const D = P.dshot;
+    D.t -= dt;
+    while (P.dshot === D && D.t <= 0 && D.i < D.n) {
+      P.gun.hand = D.i & 1; // 换另一只手（双持的动作按它挑）
+      playFire('revolver', { dur: 0.36, contact: 0.02 });
+      deadeyeShot(D.ctx, D.aim, D.i & 1);
+      D.i++;
+      D.t += D.gap;
+    }
+    if (P.dshot === D && D.i >= D.n) {
+      P.dshot = null;
+      P.gun.hand = 0;
+    }
+  }
+
+  // ---------- 霜结（普通冰弓的武器技，class-wpn-fix）----------
+  // 出手时给 range 米内（量到敌人边缘）、从你这里看得见的至多 n 个敌人各钉一枚冰晶，离准星近的先挑；fuse 秒后同一次钉下的一起碎开，
+  // 每枚对它钉着的敌人打一下（ctx 一击 × 1，冰霜）。钉着的敌人先死了：冰晶跳到 hop 米内最近的、没钉冰晶、看得见的敌人身上，没有就碎在原地
+  // binds / bindCast 声明在文件开头（resetRanged 可能更早被调到）
+  function bindCands(sk) {
+    const m = G.input.mouse, out = [];
+    for (const e of state.enemies) {
+      if (e.dead || e.executed || !e.ent) continue;
+      if (dist(e.x, e.z, P.x, P.z) - (e.r || 0) > sk.range) continue;
+      if (!losClear(P.x, P.z, e.x, e.z)) continue;
+      out.push({ e, d: dist(e.x, e.z, m.wx, m.wz) });
+    }
+    out.sort((a, b) => a.d - b.d);
+    return out;
+  }
+  WS_FX.rfrostbind = function (ctx) {
+    const sk = ctx.sk, id = ++bindCast, list = [];
+    const cand = bindCands(sk);
+    for (let i = 0; i < Math.min(sk.n, cand.length); i++) {
+      const e = cand[i].e;
+      const b = { e, t: sk.fuse, fuse: sk.fuse, ctx, x: e.x, z: e.z, id };
+      binds.push(b);
+      list.push(b);
+    }
+    fxOpt('frostBind', 'cast', list, P.x, P.z);
+    G.world.text(P.x, P.z, sk.name, sk.color, 18);
+    G.sfx('cast', { id: ctx.id });
+    state.stats.bindCasts = (state.stats.bindCasts || 0) + 1;
+    state.stats.bindPlanted = (state.stats.bindPlanted || 0) + list.length;
+  };
+  function tickBinds(dt) {
+    let burst = null;
+    for (let i = 0; i < binds.length; i++) {
+      const b = binds[i];
+      b.t -= dt;
+      if (b.e && b.e.dead) {
+        const hop = b.ctx.sk.hop;
+        b.x = b.e.x;
+        b.z = b.e.z;
+        let best = null, bd = Infinity;
+        for (const o of state.enemies) {
+          if (o.dead || o.executed || !o.ent) continue;
+          const d = dist(o.x, o.z, b.x, b.z) - (o.r || 0);
+          if (d > hop || d >= bd) continue;
+          if (binds.some((q) => q.e === o) || !losClear(b.x, b.z, o.x, o.z)) continue;
+          best = o;
+          bd = d;
+        }
+        fxOpt('frostBind', 'hop', b, best);
+        b.e = best;
+        if (best) state.stats.bindHops = (state.stats.bindHops || 0) + 1;
+      }
+      if (b.e) {
+        b.x = b.e.x;
+        b.z = b.e.z;
+      }
+      if (b.t <= 0) (burst || (burst = [])).push(b);
+    }
+    if (!burst) return;
+    for (const b of burst) binds.splice(binds.indexOf(b), 1);
+    let n = 0, stop = 0;
+    for (const b of burst) {
+      const e = b.e, sk = b.ctx.sk;
+      if (!e || e.dead) continue;
+      G.hitEnemy(e, b.ctx, 1, { ang: Math.atan2(e.x - P.x, e.z - P.z), w: sk.w, kb: sk.kb, poise: sk.poise, quiet: true });
+      stop = Math.max(stop, (sk.stop || 0) * b.ctx.stopK);
+      n++;
+    }
+    fxOpt('frostBind', 'burst', burst);
+    if (stop > 0 && n) G.hitStop(stop);
+    state.stats.bindHits = (state.stats.bindHits || 0) + n;
+  }
+  function clearBinds() {
+    binds.length = 0;
+    fxOpt('frostBind', 'clear');
+  }
+  G.frostBinds = () => binds; // 测试 / 实验台读
+
   // 弓的专注技：限时增益（P.rbuff），持续时间吃 buffDur
   WS_FX.rbuff = function (ctx) {
     const W = G.world;
@@ -13231,7 +13363,7 @@
   }
   function overloadCtx(ctx) {
     const sk = ctx.sk, U = G.ULT.forge;
-    const k = sk.basic ? U.gun[sk.rtype] : U.r[sk.wtype];
+    const k = sk.basic ? U.gun[sk.rtype] : U.r[ctx.id] || U.r[sk.wtype]; // 神射按技能 id（U.r.deadeye），别的按武器类型
     if (!k) return;
     ctx.ov = true;
     if (k.more) ctx.more *= k.more;
@@ -13293,7 +13425,8 @@
     try {
       const rid = G.weaponSkill(), rc = G.skillCtx(rid), V = G.ULT.forge.r.revolver;
       const one = G.avgHit(rc);
-      return G.skillDps(G.skillCtx(bid)) * CP.ult.dur + (rc.sk.kind === 'rrevolver' ? (one / rc.sk.useMult) * V.n : one);
+      // 乱射：双枪齐射 V.n 发；神射：两把枪各一发
+      return G.skillDps(G.skillCtx(bid)) * CP.ult.dur + (rc.sk.kind === 'rrevolver' ? (one / rc.sk.useMult) * V.n : rc.sk.kind === 'rdeadeye' ? one * G.ULT.forge.r.deadeye.n : one);
     } finally {
       P.overload = O;
       P.gauge.heat = heat;
