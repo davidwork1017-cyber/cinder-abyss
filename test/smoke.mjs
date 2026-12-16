@@ -31572,7 +31572,7 @@ async function ultSteps() {
       await loadRaw(L, null, 'forge');
       ids[L] = await ev(() => { G.tick(1 / 60); return G.clsPassives('forge').map((p) => p.id).join() + ':' + G.ultState().on; });
     }
-    assert(ids[8] === ':false' && ids[9] === 'ult:true' && ids[50] === 'ult,ult2:true', '炉匠被动：' + JSON.stringify(ids));
+    assert(ids[8] === 'steady,vent:false' && ids[9] === 'steady,vent,ult:true' && ids[50] === 'steady,vent,ult,residual,armory,flow,ult2:true', '炉匠被动：' + JSON.stringify(ids)); // forge-passives：前面多了稳膛 / 憋火，9–50 级之间多了余热 / 弹药匠 / 熔流
     await loadRaw(12, null, 'forge');
     const r = await ev(() => {
       U.arena('off');
@@ -31814,6 +31814,430 @@ async function ultSteps() {
       assert(out.every((o) => o.hash === out[0].hash), gun + '：三档的局面应逐位一样：' + JSON.stringify(out));
       assert(out.every((o) => o.rDone && o.rim && !o.html && o.dual === (gun === 'revolver') && !o.dualEnd) && out[1].cut > 1.5 && out[2].cut < 0.5 && out[0].cut === 0, gun + '：武器技结束超载、双持只有左轮、画面复原：' + JSON.stringify(out));
     }
+  });
+
+  // ---------- 炉匠的职业被动（forge-passives）：稳膛 / 憋火 / 余热 / 弹药匠 / 熔流 ----------
+  // 页面里的小工具（FP）：按住右键对着一个 / 一群木桩打 sec 秒；放武器技（按 R，等它出手）
+  const FPDEF = () => {
+    const P = G.player;
+    window.FP = {
+      stakes(lay, d) {
+        const od = T.openDir(30);
+        return lay.map(([f, s]) => {
+          const e = U.mob('brute', od.x * (d + f) + od.z * s, od.z * (d + f) - od.x * s);
+          e.hp = e.maxHp = 1e9;
+          e.buTh = 1e15;
+          e.poiseMax = 0;
+          e.pin0 = [e.x, e.z];
+          return e;
+        });
+      },
+      fire(foes, sec, each) {
+        G.input.mouse.b[2] = true;
+        for (let i = 0, n = Math.round(sec * 60); i < n; i++) {
+          T.aim(foes[0].x, foes[0].z);
+          if (each) each(i);
+          G.tick(1 / 60);
+          for (const e of foes) { e.x = e.pin0[0]; e.z = e.pin0[1]; }
+        }
+        G.input.mouse.b[2] = false;
+      },
+      R(foes) {
+        const u0 = G.state.stats.rUses || 0;
+        G.input.keys.KeyR = true;
+        G.input.tap[4] = 0.3;
+        for (let i = 0; i < 40 && (G.state.stats.rUses || 0) === u0; i++) { T.aim(foes[0].x, foes[0].z); G.tick(1 / 60); }
+        G.input.keys.KeyR = false;
+        G.input.tap[4] = 0;
+        return (G.state.stats.rUses || 0) > u0;
+      },
+      wait(foes, sec, each) {
+        for (let i = 0, n = Math.round(sec * 60); i < n; i++) {
+          if (each) each(i);
+          G.tick(1 / 60);
+          for (const e of foes) { e.x = e.pin0[0]; e.z = e.pin0[1]; }
+        }
+      },
+    };
+  };
+  await ev(FPDEF);
+  const FP_PACK = [[0, 0], [0.9, 0.9], [0.9, -0.9], [1.8, 0], [1.8, 1.6], [1.8, -1.6]];
+
+  await step('炉匠被动·解锁和老存档：1 级稳膛、4 级憋火、9 级枪械超载、15 级余热、24 级弹药匠、35 级熔流、50 级超载强化；每个解锁等级前后的老炉匠存档照常读、不多写存档键；24 级以上读档时技能栏上的装填挪进装填槽（装着的照样装着、没装的留在已学里），23 级的原样', async () => {
+    const ids = {};
+    for (const L of [1, 3, 4, 8, 9, 14, 15, 23, 24, 34, 35, 49, 50]) {
+      await loadRaw(L, null, 'forge');
+      ids[L] = await ev(() => { G.tick(1 / 60); return G.clsPassives('forge').map((p) => p.id).join(); });
+    }
+    const want = { 1: 'steady', 3: 'steady', 4: 'steady,vent', 8: 'steady,vent', 9: 'steady,vent,ult', 14: 'steady,vent,ult', 15: 'steady,vent,ult,residual', 23: 'steady,vent,ult,residual', 24: 'steady,vent,ult,residual,armory', 34: 'steady,vent,ult,residual,armory', 35: 'steady,vent,ult,residual,armory,flow', 49: 'steady,vent,ult,residual,armory,flow', 50: 'steady,vent,ult,residual,armory,flow,ult2' };
+    for (const L in want) assert(ids[L] === want[L], L + ' 级的炉匠被动：' + JSON.stringify(ids));
+    // 老存档：铁水装填装着、放在左键格；霜霰学了没装、放在 E 格
+    const mut = (raw) => {
+      raw.skills = Object.assign(raw.skills || {}, { molten: 3, rime: 2 });
+      raw.sockets = Object.assign(raw.sockets || {}, { molten: [null, null, null], rime: [null, null, null] });
+      raw.bar = ['molten', null, raw.bar[2] || null, 'rime'];
+      raw.imbue = 'molten';
+    };
+    const out = {};
+    for (const L of [23, 24, 25]) {
+      await loadRaw(L, mut, 'forge');
+      out[L] = await ev(() => {
+        const s = G.save, raw = JSON.parse(localStorage.getItem('cinder-abyss-save-v1'));
+        G.tick(1 / 60);
+        G.holdSave(false); // loadRaw 按住了存档：这里要真写回去看
+        G.persist();
+        G.holdSave(true);
+        const back = JSON.parse(localStorage.getItem('cinder-abyss-save-v1'));
+        const extra = Object.keys(back).filter((k) => !(k in raw));
+        return { bar: s.bar.slice(), imbue: s.imbue || null, on: G.imbueOn(), skills: !!(s.skills.molten && s.skills.rime), socks: !!(s.sockets.molten && s.sockets.rime), extra, savedImbue: back.imbue || null, savedBar: back.bar };
+      });
+    }
+    assert(out[23].bar[0] === 'molten' && out[23].bar[3] === 'rime' && out[23].on === 'molten', '23 级：装填照旧在技能栏上：' + JSON.stringify(out[23]));
+    for (const L of [24, 25]) {
+      const o = out[L];
+      assert(o.bar.indexOf('molten') < 0 && o.bar.indexOf('rime') < 0 && o.imbue === 'molten' && o.on === 'molten' && o.skills && o.socks, L + ' 级：装填挪进装填槽，铁水照样装着，两颗都还学着、辅助照镶：' + JSON.stringify(o));
+      assert(o.savedImbue === 'molten' && o.savedBar[0] === null && o.savedBar[3] === null, L + ' 级：存档里装填槽就是 imbue，技能栏那两格空出来：' + JSON.stringify(o));
+    }
+    for (const L of [23, 24, 25]) assert(out[L].extra.length === 0, L + ' 级：不该多写存档键：' + JSON.stringify(out[L].extra));
+    return '7 条按等级解锁；24 级起技能栏空出 ' + out[24].bar.filter((b) => !b).length + ' 格（含右键）';
+  });
+
+  await step('炉匠被动·稳膛：炉匠 1 级起放宝石技能不打断机炮空转（没有职业的测试角色照旧）；说明卡写着这条', async () => {
+    await loadRaw(1, null, 'forge');
+    const r = await ev(() => {
+      const P = G.player, out = {};
+      U.arena('off');
+      U.wpn('gatling');
+      G.save.skills.snare = 3;
+      G.save.sockets.snare = [null, null, null];
+      G.save.bar = [null, null, 'snare', null];
+      G.computeStats();
+      const foes = FP.stakes([[0, 0]], 6);
+      FP.fire(foes, 3);
+      out.s0 = P.gun.spin;
+      G.input.tap[2] = 0.15;
+      let low = 1, cast = false;
+      FP.wait(foes, 0.6, () => { low = Math.min(low, P.gun.spin); if (P.cast && P.cast.id === 'snare') cast = true; });
+      out.low = low;
+      out.cast = cast;
+      out.has = G.cpHas('steady');
+      G.clearEnemies();
+      return out;
+    });
+    assert(r.has && r.cast && r.s0 === 1 && r.low === 1, '1 级炉匠放绊雷期间枪管不减速：' + JSON.stringify(r));
+    return '放绊雷期间转速最低 ' + r.low;
+  });
+
+  await step('炉匠被动·憋火：3 级没有；4 级起热度满了接着开火每秒 +1 层（最多 5 层），每层普攻 +8%、武器技 +10%；开火期间每秒烧掉 2% 最大生命、烧到 30% 就停（层数照攒）；放宝石技能不算停火；停火 2 秒清空；满层放武器技烬魄 +2、层数清空；状态栏有「憋火」/「过热」一格', async () => {
+    const run = (lvl) => ev(() => {
+      const P = G.player, out = { tr: [] };
+      U.arena('off');
+      G.debug.god(false);
+      P.iframe = 0;
+      U.wpn('gatling');
+      G.save.skills.snare = 3;
+      G.save.sockets.snare = [null, null, null];
+      G.save.bar = [null, null, 'snare', null];
+      G.computeStats();
+      P.life = P.maxLife;
+      const view = () => { G.status.tick(performance.now(), true); return G.status.view(); };
+      try {
+        const foes = FP.stakes([[0, 0]], 6);
+        FP.fire(foes, 1.5);
+        P.gauge.heat = 100;
+        const b = G.weaponBasic(), rid = G.weaponSkill(), m0 = G.skillCtx(b).more, r0 = G.skillCtx(rid).more;
+        let row3 = null;
+        FP.fire(foes, 12, (i) => { if (i % 60 === 30) out.tr.push([P.vent.n, +(P.life / P.maxLife).toFixed(3)]); if (i === 200) row3 = view(); });
+        out.row3 = row3 ? [row3.includes('vent'), row3.includes('overheat')] : null;
+        const v5 = view();
+        out.row5 = [v5.includes('vent'), v5.includes('overheat')];
+        out.n = P.vent.n;
+        out.kB = +(G.skillCtx(b).more / m0).toFixed(3);
+        out.kR = +(G.skillCtx(rid).more / r0).toFixed(3);
+        // 12 秒只烧掉两成多：把生命放到 33% 再打 3 秒，看它停在 30%
+        P.life = P.maxLife * 0.33;
+        FP.fire(foes, 3);
+        out.nFloor = P.vent.n;
+        out.life = +(P.life / P.maxLife).toFixed(3);
+        // 放绊雷（右键松开）：层数不掉、不清空
+        G.input.tap[2] = 0.15;
+        FP.wait(foes, 1.0);
+        out.afterGem = P.vent.n;
+        // 停火 2.5 秒：清空
+        FP.wait(foes, 2.5);
+        out.afterStop = P.vent.n;
+        out.rowGone = !view().includes('vent') && !view().includes('overheat');
+        // 再攒满、放武器技：烬魄 +2、层数清空
+        P.gauge.heat = 100;
+        FP.fire(foes, 5.8);
+        out.n2 = P.vent.n;
+        G.save.ult = 10;
+        out.fired = FP.R(foes);
+        out.ult = +(G.save.ult - 10).toFixed(2);
+        out.act = G.ULT.gain.act;
+        out.afterR = P.vent.n;
+      } finally {
+        G.input.mouse.b[2] = false;
+        G.debug.god(true);
+        G.clearEnemies();
+      }
+      return out;
+    });
+    await loadRaw(3, null, 'forge');
+    const r3 = await run();
+    assert(r3.n === 0 && r3.tr.every((t) => t[1] === 1) && r3.life === 0.33 && r3.kB === 1, '3 级没有憋火（不叠层、不灼烧）：' + JSON.stringify(r3));
+    await loadRaw(12, null, 'forge');
+    const r = await run();
+    const at = (k) => r.tr[k][0]; // 第 k + 0.5 秒
+    assert(at(0) === 0 && at(1) === 1 && at(3) === 3 && at(5) === 5 && at(11) === 5, '每秒 +1 层、最多 5 层：' + JSON.stringify(r.tr));
+    assert(Math.abs(r.kB - 1.4) < 0.005 && Math.abs(r.kR - 1.5) < 0.005, '5 层：普攻 ×1.4、武器技 ×1.5：' + JSON.stringify(r));
+    assert(Math.abs(r.tr[4][1] - 0.91) < 0.02 && r.life === 0.3 && r.nFloor === 5, '每秒烧 2%、停在 30%（层数照留）：' + JSON.stringify([r.tr, r.life, r.nFloor]));
+    assert(r.row3 && r.row3[0] && !r.row3[1] && !r.row5[0] && r.row5[1] && r.rowGone, '状态栏：3 层是「憋火」、满层是「过热」、清空后收掉：' + JSON.stringify(r));
+    assert(r.afterGem === 5 && r.afterStop === 0, '放宝石不算停火；停火 2 秒清空：' + JSON.stringify(r));
+    assert(r.n2 === 5 && r.fired && r.ult === r.act && r.afterR === 0, '满层放武器技：烬魄 +2、层数清空：' + JSON.stringify(r));
+    return '5 层 ×' + r.kB + ' / 武器技 ×' + r.kR + '；生命停在 ' + r.life;
+  });
+
+  await step('炉匠被动·超载里的憋火：超载期间不叠层、不灼烧、不加伤害，层数留着；超载里的武器技不吃加成、放完层数清空，50 级热度回到一半（和余热取高的）；到点结束时接着从留着的层数攒', async () => {
+    await loadRaw(50, null, 'forge');
+    const r = await ev(() => {
+      const P = G.player, out = {};
+      U.arena('off');
+      G.debug.god(false);
+      U.wpn('gatling');
+      P.life = P.maxLife;
+      try {
+        const foes = FP.stakes([[0, 0]], 6);
+        FP.fire(foes, 1);
+        P.gauge.heat = 100;
+        FP.fire(foes, 3.5);
+        const b = G.weaponBasic(), rid = G.weaponSkill();
+        out.before = P.vent.n;
+        G.save.ult = 100;
+        G.press('KeyV');
+        FP.fire(foes, 0.1);
+        const vb = P.vent.n;
+        P.vent.n = 0;
+        const plain = { b: G.skillCtx(b).more, r: G.skillCtx(rid).more };
+        P.vent.n = vb;
+        out.k = { b: +(G.skillCtx(b).more / plain.b).toFixed(3), r: +(G.skillCtx(rid).more / plain.r).toFixed(3) };
+        const l0 = P.life;
+        FP.fire(foes, 2.5);
+        out.during = { on: !!P.overload, n: P.vent.n, burn: +((l0 - P.life) / P.maxLife).toFixed(4) };
+        out.fired = FP.R(foes);
+        FP.wait(foes, 0.2);
+        out.after = { ov: !!P.overload, n: P.vent.n, heat: Math.round(P.gauge.heat) };
+        // 到点：层数接着攒
+        P.gauge.heat = 100;
+        FP.fire(foes, 2.5);
+        const k0 = P.vent.n;
+        G.save.ult = 100;
+        G.press('KeyV');
+        FP.fire(foes, 4.6);
+        out.timeout = { k0, k1: P.vent.n, ov: !!P.overload };
+        FP.fire(foes, 1.6);
+        out.timeout.k2 = P.vent.n;
+        out.timeout.ov2 = !!P.overload;
+      } finally {
+        G.input.mouse.b[2] = false;
+        G.debug.god(true);
+        G.clearEnemies();
+      }
+      return out;
+    });
+    assert(r.before >= 3 && r.during.on && r.during.n === r.before && r.during.burn === 0 && r.k.b === 1 && r.k.r === 1, '超载期间憋火停住：' + JSON.stringify(r));
+    assert(r.fired && !r.after.ov && r.after.n === 0 && r.after.heat === 50, '超载里的武器技：层数清空、热度回到 50：' + JSON.stringify(r));
+    assert(r.timeout.k1 === r.timeout.k0 && r.timeout.ov && !r.timeout.ov2 && r.timeout.k2 > r.timeout.k0, '到点结束后从留着的层数接着攒：' + JSON.stringify(r));
+    return '超载前 ' + r.before + ' 层，期间原样；到点后 ' + r.timeout.k0 + ' → ' + r.timeout.k2;
+  });
+
+  await step('炉匠被动·余热：14 级放完武器技热度清零；15 级起留 25%；这一招打中 5 个以上不同的敌人时留 50%（机炮炮台 / 喷枪炎爆 / 左轮乱射都算）', async () => {
+    const run = () => ev((PACK) => {
+      const P = G.player, out = {};
+      U.arena('off');
+      try {
+        for (const w of ['gatling', 'flamer', 'revolver']) for (const scen of ['one', 'pack']) {
+          U.wpn(w);
+          const foes = FP.stakes(scen === 'one' ? [[0, 0]] : PACK, w === 'flamer' ? 3 : 6);
+          P.gauge.heat = 100;
+          P.vent.n = 0;
+          const fired = FP.R(foes);
+          const h = [];
+          FP.wait(foes, 2.5, (i) => { if (i % 15 === 0) h.push(Math.round(P.gauge.heat)); });
+          out[w + ':' + scen] = { fired, h0: h[0], max: Math.max(...h) };
+          G.clearEnemies();
+          G.resetRanged();
+        }
+      } finally {
+        G.clearEnemies();
+      }
+      return out;
+    }, FP_PACK);
+    await loadRaw(14, null, 'forge');
+    const r14 = await run();
+    await loadRaw(20, null, 'forge');
+    const r = await run();
+    for (const k in r14) assert(r14[k].fired && r14[k].max === 0, '14 级 ' + k + '：热度清零：' + JSON.stringify(r14));
+    for (const w of ['gatling', 'flamer', 'revolver']) {
+      assert(r[w + ':one'].fired && r[w + ':one'].h0 === 25 && r[w + ':one'].max === 25, w + ' 打一个：留 25%：' + JSON.stringify(r));
+      assert(r[w + ':pack'].fired && r[w + ':pack'].max === 50, w + ' 打一群：补到 50%：' + JSON.stringify(r));
+    }
+    return '单体 25%、一群 50%（三把枪）';
+  });
+
+  await step('炉匠被动·弹药匠：24 级起技能页武器技右边多一格「装填槽」（23 级没有）；装填绑不上技能栏（点技能栏的按键或拖上去都进装填槽）、点「装填槽」装上 / 再点卸下；装填槽里的装填照样生效、和光环一起排保留；忘掉 / 没学的装填自动卸下；读档后原样', async () => {
+    await loadRaw(23, null, 'forge');
+    const r23 = await ev(() => {
+      G.ui.hideTitle && G.ui.hideTitle();
+      G.ui.open('skills');
+      const has = !!document.querySelector('#panel-win .imbslot');
+      G.ui.close();
+      return has;
+    });
+    await loadRaw(30, null, 'forge');
+    const r = await ev(() => {
+      const P = G.player, s = G.save, out = {};
+      U.arena('off');
+      U.wpn('gatling');
+      s.skills.molten = 3;
+      s.skills.wedge = 3;
+      s.sockets.molten = [null, null, null];
+      s.sockets.wedge = [null, null, null];
+      G.computeStats();
+      out.bind = G.bindSkill(0, 'molten');
+      out.afterBind = { bar: s.bar.slice(), imbue: s.imbue || null, on: G.imbueOn() };
+      // 技能页：装填槽一格、技能行里装填只有「装填槽」一个按钮
+      G.ui.hideTitle && G.ui.hideTitle();
+      G.ui.open('skills');
+      const cell = document.querySelector('#panel-win .imbslot');
+      out.cell = cell ? [cell.textContent.includes('装填槽'), cell.textContent.includes(G.SKILLS.molten.name)] : null;
+      const row = document.querySelector('#panel-win .sk-row[data-act="sk-sel"][data-skill="wedge"]');
+      if (row) row.click(); // 技能卡只画选中的那一个
+      const btn = document.querySelector('#panel-win [data-act="imbslot"][data-skill="wedge"]');
+      out.btn = !!btn;
+      out.bindBtns = document.querySelectorAll('#panel-win [data-act="bind"][data-skill="wedge"]').length;
+      if (btn) btn.click();
+      out.afterClick = { imbue: s.imbue || null, on: G.imbueOn(), bar: s.bar.slice() };
+      const btn2 = document.querySelector('#panel-win [data-act="imbslot"][data-skill="wedge"]');
+      if (btn2) btn2.click();
+      out.afterUnload = { imbue: s.imbue || null, on: G.imbueOn() };
+      G.ui.close();
+      // 装上后放一枪：子弹带着装填的元素伤害
+      G.imbueSlot('molten');
+      const ctx = G.skillCtx(G.weaponBasic());
+      out.ctx = !!(ctx.imb && ctx.imb.id === 'molten' && ctx.extra.fire > 0);
+      out.reserve = +G.auraReserve('molten').toFixed(2);
+      out.reserved = P.reservePct;
+      // 存档往返
+      G.holdSave(false);
+      G.persist();
+      G.holdSave(true);
+      const back = JSON.parse(localStorage.getItem('cinder-abyss-save-v1'));
+      out.saved = { imbue: back.imbue, inBar: back.bar.indexOf('molten') >= 0 };
+      // 忘掉（没学）：自动卸下
+      delete s.skills.molten;
+      G.tick(1 / 60);
+      out.forgot = { imbue: s.imbue || null, on: G.imbueOn() };
+      s.skills.molten = 3;
+      // 用技能点学会一个装填（skillpt-live）：不上技能栏，等着进装填槽
+      const pt0 = s.skPt;
+      s.skPt = 50;
+      s.bar = ['snare', null, null, null];
+      const lr = G.learnSkillPt('rime');
+      out.learn = { ok: !!lr, slot: lr ? lr.slot : null, inBar: s.bar.indexOf('rime') >= 0, known: !!s.skills.rime };
+      s.skPt = pt0;
+      return out;
+    });
+    assert(!r23, '23 级技能页没有装填槽');
+    assert(r.bind && r.afterBind.bar.indexOf('molten') < 0 && r.afterBind.imbue === 'molten' && r.afterBind.on === 'molten', '绑技能栏 → 进装填槽、装上：' + JSON.stringify(r));
+    assert(r.cell && r.cell.every(Boolean) && r.btn && r.bindBtns === 0, '技能页：装填槽一格写着装着的那种；装填只有「装填槽」按钮：' + JSON.stringify(r));
+    assert(r.afterClick.imbue === 'wedge' && r.afterClick.on === 'wedge' && r.afterClick.bar.indexOf('wedge') < 0 && r.afterUnload.imbue === null && !r.afterUnload.on, '点「装填槽」换成雷楔、再点卸下：' + JSON.stringify(r));
+    assert(r.ctx && r.reserve > 0 && r.reserved >= r.reserve - 0.01, '装填槽里的照样生效、照样保留：' + JSON.stringify(r));
+    assert(r.saved.imbue === 'molten' && !r.saved.inBar && r.forgot.imbue === null && !r.forgot.on, '存档原样；忘掉自动卸下：' + JSON.stringify(r));
+    assert(r.learn.ok && r.learn.known && r.learn.slot === -1 && !r.learn.inBar, '用技能点学会的装填不上技能栏：' + JSON.stringify(r.learn));
+    return '保留 ' + r.reserve + '%';
+  });
+
+  await step('炉匠被动·熔流：35 级起过热（满 5 层）时机炮、左轮的普攻子弹多穿 1 个、喷枪火舌长 30%（打得到平常够不着的木桩）；34 级没有；没满层没有', async () => {
+    const run = () => ev(() => {
+      const P = G.player, out = {};
+      U.arena('off');
+      try {
+        for (const w of ['gatling', 'revolver', 'flamer']) {
+          U.wpn(w);
+          const b = G.weaponBasic(), sk = G.SKILLS[b];
+          P.vent.n = 4;
+          const c4 = G.skillCtx(b);
+          P.vent.n = 5;
+          const c5 = G.skillCtx(b);
+          out[w] = { p4: c4.pierce, p5: c5.pierce, r4: c4.ovRange || sk.range, r5: +((c5.ovRange || sk.range) / sk.range).toFixed(3) };
+        }
+        // 喷枪真打：木桩在 7.6 米外。平常火舌 5.5 米（加木桩半径 0.95 够不着），火舌尽头的余烬（4.7 米处、半径 1.5）也够不着；×1.3 = 7.15 米够得着
+        U.wpn('flamer');
+        const foes = FP.stakes([[0, 0]], 7.6);
+        const h0 = foes[0].hp;
+        P.gauge.heat = 100;
+        FP.fire(foes, 6.5, () => { P.gauge.heatIdle = 0; });
+        out.far = { n: P.vent.n, dmg: h0 - foes[0].hp };
+      } finally {
+        P.vent.n = 0;
+        G.clearEnemies();
+      }
+      return out;
+    });
+    await loadRaw(34, null, 'forge');
+    const r34 = await run();
+    await loadRaw(36, null, 'forge');
+    const r = await run();
+    for (const w of ['gatling', 'revolver']) {
+      assert(r34[w].p5 === r34[w].p4 && r[w].p4 === r34[w].p4 && r[w].p5 === r[w].p4 + 1, w + '：35 级满层多穿 1 个：' + JSON.stringify({ r34, r }));
+    }
+    assert(r34.flamer.r5 === 1 && r.flamer.r5 === 1.3, '喷枪：35 级满层火舌 ×1.3：' + JSON.stringify({ r34, r }));
+    assert(r34.far.dmg === 0 && r.far.n === 5 && r.far.dmg > 0, '喷枪：满层烧得到 7.6 米外的木桩（34 级够不着）：' + JSON.stringify({ a: r34.far, b: r.far }));
+    return '穿透 +1、火舌 ×' + r.flamer.r5;
+  });
+
+  await step('枪械超载·快结束闪烁：最后 1 秒特效的亮度倍数（G.fxEndPulse，按剩余的模拟时间）先短短亮一下（1.6），再亮（1.3）灭（0.25）地闪 3 次、一次比一次快，最后一次灭正好灭到结束；其余时候都是 1；到点结束的超载里只在最后 1 秒不是 1', async () => {
+    await loadRaw(12, null, 'forge');
+    const r = await ev(() => {
+      const P = G.player, out = { curve: [] };
+      for (let i = 0; i <= 30; i++) out.curve.push(+G.fxEndPulse(1.5 - i * 0.05, 1).toFixed(3));
+      // 最后 1 秒按 1/2000 秒扫一遍：一段一段记下来 [值, 开始时的剩余时间, 时长]
+      const segs = [];
+      const vals = new Set();
+      for (let i = 1; i < 2000; i++) {
+        const left = 1 - i / 2000, v = G.fxEndPulse(left, 1), last = segs[segs.length - 1];
+        vals.add(v);
+        if (last && last[0] === v) last[2] = +(last[1] - left + 1 / 2000).toFixed(4);
+        else segs.push([v, +left.toFixed(4), 1 / 2000]);
+      }
+      out.segs = segs;
+      out.vals = [...vals].sort();
+      U.arena('off');
+      U.wpn('gatling');
+      G.save.ult = 100;
+      G.press('KeyV');
+      let n = 0, early = [1, 1], lateSeen = new Set(), lastK = null;
+      while (!P.overload && n++ < 60) G.tick(1 / 60);
+      while (P.overload && n++ < 600) {
+        const k = G.fxEndPulse(P.overload.t, 1);
+        if (P.overload.t > 1) early = [Math.min(early[0], k), Math.max(early[1], k)];
+        else { lateSeen.add(k); lastK = k; }
+        G.tick(1 / 60);
+      }
+      out.early = early;
+      out.late = [...lateSeen].sort();
+      out.lastK = lastK;
+      return out;
+    });
+    const c = r.curve, sg = r.segs, offs = sg.filter((q) => q[0] === 0.25);
+    assert(c.slice(0, 11).every((v) => v === 1) && c[30] === 1, '剩 1 秒以前和结束那一刻都是 1：' + JSON.stringify(c));
+    assert(JSON.stringify(r.vals) === '[0.25,1.3,1.6]', '只有三个值：灭 0.25、亮 1.3、开头亮一下 1.6（方波，不是慢慢暗）：' + JSON.stringify(r.vals));
+    assert(JSON.stringify(sg.map((q) => q[0])) === '[1.6,1.3,0.25,1.3,0.25,1.3,0.25]', '亮一下 → 亮灭 3 次，最后是灭：' + JSON.stringify(sg));
+    assert(sg[0][2] < 0.09 && offs.every((q) => q[2] >= 0.1 && q[2] <= 0.22) && offs[0][2] > offs[1][2] && offs[1][2] > offs[2][2], '开头那一下不到 0.09 秒；每次灭 0.1–0.22 秒、一次比一次短：' + JSON.stringify(sg));
+    assert(Math.abs(offs[2][1] - offs[2][2]) < 0.002, '最后一次灭正好灭到结束：' + JSON.stringify(offs[2]));
+    assert(r.early[0] === 1 && r.early[1] === 1 && JSON.stringify(r.late) === '[0.25,1.3,1.6]' && r.lastK === 0.25, '超载里只在最后 1 秒闪，结束前最后一帧是灭的：' + JSON.stringify(r));
+    return '灭在剩 ' + offs.map((q) => q[1] + '（' + q[2] + ' 秒）').join(' / ');
   });
 
   // ---------- 天裂坠星（引星人，star-ult）----------

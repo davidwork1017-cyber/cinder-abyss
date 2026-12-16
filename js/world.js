@@ -33133,15 +33133,18 @@
     pfPart('ringF', geo('fxRingThin', () => new T.TorusGeometry(1, 0.035, 3, 40)), add(null, T.DoubleSide), 24, 4);
   }
   // 枪械超载（炉匠角色技）的角色特效。game.js 开 / 关时调 W.overload；画在 drawOverload（rangedPfDraw 里）
-  const OV = { on: false, type: null, born: -9, hex: 0x5ab0ff, acc: 0, rim: null, burst: false };
+  const OV = { on: false, type: null, born: -9, hex: 0x5ab0ff, acc: 0, rim: null, rimK: 0, burst: false };
   // 整个人的轮廓染一道冰蓝（加在自己的轮廓光上，不加 draw；加多少扣多少）。换了骨架（换画质 / 模型包刚到）时补到新的上面
   const OV_RIM = [0.3, 0.8, 1.7];
-  function ovRim(ent) {
-    if (OV.rim === ent) return;
-    const add = (e, k) => { const u = e.uRim.value; u.setRGB(Math.max(0, u.r + OV_RIM[0] * k), Math.max(0, u.g + OV_RIM[1] * k), Math.max(0, u.b + OV_RIM[2] * k)); };
-    if (OV.rim && !OV.rim.removed) add(OV.rim, -1);
+  // k：轮廓光的倍数（快结束时跟着 G.fxEndPulse 亮灭）。加上去多少记在 OV.rimK，换倍数、换人、收掉时按记下的数减回去
+  function ovRim(ent, k) {
+    k = ent ? (k === undefined ? 1 : k) : 0;
+    if (OV.rim === ent && OV.rimK === k) return;
+    const add = (e, q) => { const u = e.uRim.value; u.setRGB(Math.max(0, u.r + OV_RIM[0] * q), Math.max(0, u.g + OV_RIM[1] * q), Math.max(0, u.b + OV_RIM[2] * q)); };
+    if (OV.rim && !OV.rim.removed) add(OV.rim, -OV.rimK);
     OV.rim = ent;
-    if (ent) add(ent, 1);
+    OV.rimK = k;
+    if (ent) add(ent, k);
   }
   W.overload = function (on, a) {
     const P = G.player, lo = qualId === 'low';
@@ -33169,15 +33172,18 @@
       OV.burst = false;
       return;
     }
-    ovRim(ent);
     const thin = G.cutin && G.cutin.on() ? 0.4 : 1; // 特写离得近：电弧按游戏镜头的粗细画会像一截截玻璃管
-    const lo = qualId === 'low', kl = lo ? 0.85 : 1, x = P.x, z = P.z, f = O.t / O.dur, age = wtime - OV.born, pop = Math.min(1, age / 0.2);
+    // 最后 1 秒（到点结束那条路；放出武器技是当场结束）：整套特效一亮一灭地闪 3 次，提示快完了（G.fxEndPulse，按模拟时间）。
+    // 灭的那几下（off）：电圈、身上的电、枪上的电弧不画，发光片和轮廓光降到 pk（0.25）：像素画面里只调暗一点看不出来，要真的灭
+    const pk = G.fxEndPulse ? G.fxEndPulse(O.t, 1) : 1, off = pk < 0.5;
+    ovRim(ent, pk);
+    const lo = qualId === 'low', kl = (lo ? 0.85 : 1) * pk, x = P.x, z = P.z, f = O.t / O.dur, age = wtime - OV.born, pop = Math.min(1, age / 0.2);
     if (OV.burst && !(G.cutin && G.cutin.on())) {
       OV.burst = false;
       vsBrush(VSH.bar, 4, 2, 0xb8e4ff, 0x3a8cf0, 0.5, 0.35, 0.6);
       for (let k = 0; k < (lo ? 3 : 6); k++) zig(x, 1.1, z, (k / 6) * TAU + vr(-0.3, 0.3), vr(-0.4, 0.1), 2, 0.45, 0.1);
     }
-    if (PF.vShape) {
+    if (PF.vShape && !off) {
       // 脚下一圈电：按剩余时间从满圈往回收（从正上方顺时针铺满，末端一路缩回来），末端那一小截最亮；一小段一小段的弦，半径带一点抖
       const n = lo ? 18 : 26, left = f * n, fr = Math.floor(wtime * 14), R = 1.2 * pop;
       let ax = 0, az = 0;
@@ -33200,17 +33206,17 @@
       const L = OV.type === 'revolver' ? 0.32 : 0.62, pu = 0.85 + 0.15 * Math.sin(wtime * 23);
       if (lo && PF.vShape) {
         // 低画质：枪管的光和背后的火舌都画进形状批（电弧已经在用的那一次 draw），不另开发光片那几批
-        ovBar(_rs.x - _rf.x * hr * L * 0.6, _rs.y - up * L * 0.6, _rs.z - _rf.z * hr * L * 0.6, _rs.x + _rf.x * hr * 0.12, _rs.y + up * 0.12, _rs.z + _rf.z * hr * 0.12, 0.13 * pu);
-        vsNow(VSH.bar, 0.4, 0.8, 1.15, 0.9, 0, 0);
+        if (!off) ovBar(_rs.x - _rf.x * hr * L * 0.6, _rs.y - up * L * 0.6, _rs.z - _rf.z * hr * L * 0.6, _rs.x + _rf.x * hr * 0.12, _rs.y + up * 0.12, _rs.z + _rf.z * hr * 0.12, 0.13 * pu);
+        if (!off) vsNow(VSH.bar, 0.4 * pk, 0.8 * pk, 1.15 * pk, 0.9, 0, 0);
       } else {
         mSeg(_rs.x - _rf.x * hr * L, _rs.y - up * L, _rs.z - _rf.z * hr * L, _rs.x, _rs.y, _rs.z, 0.2);
         pfPut('beam', 0.3 * pu * kl, 0.75 * pu * kl, 1.35 * pu * kl);
         mBill(_rs.x, _rs.y, _rs.z, 0.36 * pu);
         pfPut('glow', 0.3 * kl, 0.65 * kl, 1.1 * kl);
       }
-      if (PF.vShape && hash2(Math.floor(wtime * 12), sock.length) > 0.35) {
+      if (PF.vShape && !off && hash2(Math.floor(wtime * 12), sock.length) > 0.35) {
         const h = hash2(Math.floor(wtime * 12), 7 + sock.length) - 0.5;
-        ovArc(_rs.x - _rf.x * hr * L * 1.2, _rs.y - up * L * 1.2 + 0.1, _rs.z - _rf.z * hr * L * 1.2, _rs.x + _rf.z * h * 0.4, _rs.y + 0.08 + h * 0.2, _rs.z - _rf.x * h * 0.4, 3, 0.12, 0.04 * thin, 5 + sock.length);
+        ovArc(_rs.x - _rf.x * hr * L * 1.2, _rs.y - up * L * 1.2 + 0.1, _rs.z - _rf.z * hr * L * 1.2, _rs.x + _rf.z * h * 0.4, _rs.y + 0.08 + h * 0.2, _rs.z - _rf.x * h * 0.4, 3, 0.12, 0.04 * thin, 5 + sock.length, pk);
       }
     };
     barrel('weapon');
@@ -33219,7 +33225,7 @@
     // 左右各一道常亮，另外的时有时无，不挡脸
     // 特写里只留常亮的两道，贴身一点、颜色不往白走（特写镜头在侧面，按游戏镜头摆的折线会成一圈立在身外的白笼子）
     const cx0 = camera.position.x - x, cz0 = camera.position.z - z, cl = Math.hypot(cx0, cz0) || 1, rk = thin < 1 ? 0.6 : 1, wk = thin < 1 ? 0.7 : 1;
-    if (PF.vShape) for (let k = 0; k < (thin < 1 ? 2 : lo ? 3 : 4); k++) {
+    if (PF.vShape && !off) for (let k = 0; k < (thin < 1 ? 2 : lo ? 3 : 4); k++) {
       const fr = Math.floor(wtime * 9 + k * 0.37) + k * 31, h1 = hash2(fr, 3), h2 = hash2(fr, 8);
       if (k > 1 && h1 < 0.35) continue;
       const cs = k % 2 ? 1 : -1, sx = (cz0 / cl) * cs, sz = (-cx0 / cl) * cs; // 屏幕左右：垂直于（当前）镜头的水平方向
@@ -33243,10 +33249,11 @@
       if (ent.rig.sockets[vn]) { W.entSocket(ent, vn, _rs2); bx = _rs2.x; y = _rs2.y; bz = _rs2.z; }
       const fl = 0.8 + 0.25 * Math.sin(wtime * 29 + sd * 2);
       if (lo && PF.vShape) {
+        if (off) continue;
         ovBar(bx, y, bz, bx - fx * 0.5 * fl, y + 0.6 * fl, bz - fz * 0.5 * fl, 0.24);
-        vsNow(VSH.tongue, 0.06, 0.2, 0.95, 0.35, 0, 0); // 绿压低：不然像素调色板会配成青绿
+        vsNow(VSH.tongue, 0.06 * pk, 0.2 * pk, 0.95 * pk, 0.35, 0, 0); // 绿压低：不然像素调色板会配成青绿
         ovBar(bx, y, bz, bx - fx * 0.26 * fl, y + 0.32 * fl, bz - fz * 0.26 * fl, 0.17);
-        vsNow(VSH.tongue, 0.5, 0.86, 1.15, 0.95, 0, 0);
+        vsNow(VSH.tongue, 0.5 * pk, 0.86 * pk, 1.15 * pk, 0.95, 0, 0);
         continue;
       }
       mStretch(bx - fx * 0.2, y + 0.2, bz - fz * 0.2, fx * 0.7, -0.75, fz * 0.7, 0.34, 0.85 * fl);
@@ -33254,11 +33261,43 @@
       mStretch(bx - fx * 0.1, y + 0.1, bz - fz * 0.1, fx * 0.7, -0.75, fz * 0.7, 0.22, 0.5 * fl);
       pfPut('flame', 0.5 * kl, 0.85 * kl, 1.2 * kl);
     }
-    OV.acc += dt * (lo ? 8 : 18);
+    OV.acc += dt * (lo ? 8 : 18) * Math.min(1, pk); // 快结束时灭的那几下：火星也跟着稀
     while (OV.acc >= 1) {
       OV.acc -= 1;
       const a = rand(0, TAU), blue = vrnd() < 0.5;
       spawnP(x + Math.sin(a) * 0.35, rand(0.8, 1.6), z + Math.cos(a) * 0.35, Math.sin(a) * rand(0.3, 1), rand(0.8, 2.2), Math.cos(a) * rand(0.3, 1), rand(0.25, 0.5), rand(0.05, 0.09), blue ? 0.35 : 0.75, blue ? 0.75 : 0.95, 1, 1, 1);
+    }
+  }
+  // 憋火（炉匠被动，forge-passives）：脚下五小段橙色弧，一层亮一段（只画边、不铺地）；满层（过热）再在外面跳一圈短虚线。
+  // 都画进形状批（枪械超载的电圈用的那一次 draw）：没有层数时一笔不画，不多 draw。超载期间不画（憋火停着，超载有自己的电圈）。
+  // 低画质每段弧少一半的小节、不画没亮的那几段、外圈虚线减半。只读层数和 wtime，没有随机数
+  function drawVent(ent) {
+    const P = G.player, V = P && P.vent;
+    if (!V || !(V.n > 0) || !ent || P.overload || !PF.vShape || !G.FORGE) return;
+    const lo = qualId === 'low', N = G.FORGE.vent.max, full = V.n >= N, x = P.x, z = P.z, R = 0.95;
+    const seg = lo ? 2 : 4, span = ((Math.PI * 2) / N) * 0.62, pulse = full ? 0.85 + 0.15 * Math.sin(wtime * 11) : 1;
+    for (let k = 0; k < N; k++) {
+      const lit = k < V.n;
+      if (!lit && lo) continue;
+      const a0 = Math.PI - (k / N) * Math.PI * 2 - span / 2; // 从镜头远端（正上方）顺时针一段段亮起来，和超载的电圈同一个起点
+      let ax = x + Math.sin(a0) * R, az = z + Math.cos(a0) * R;
+      for (let i = 1; i <= seg; i++) {
+        const a = a0 + (span * i) / seg, bx = x + Math.sin(a) * R, bz = z + Math.cos(a) * R;
+        ovBar(ax, 0.07, az, bx, 0.07, bz, lit ? 0.13 : 0.06);
+        if (lit) vsNow(VSH.bar, 1.25 * pulse, 0.5 * pulse, 0.12, full ? 0.75 : 0.6, 0, 0);
+        else vsNow(VSH.bar, 0.32, 0.13, 0.04, 0.2, 0, 0);
+        ax = bx;
+        az = bz;
+      }
+    }
+    if (!full) return;
+    // 过热：外圈一圈短虚线，每 0.1 秒换一批亮的（按时间的散列，不是随机数）
+    const n = lo ? 6 : 12, R2 = 1.18, fr = Math.floor(wtime * 10);
+    for (let i = 0; i < n; i++) {
+      if (hash2(fr + i * 7, 41) < 0.3) continue;
+      const a = (i / n) * Math.PI * 2 + wtime * 0.8, b = a + 0.22;
+      ovBar(x + Math.sin(a) * R2, 0.09, z + Math.cos(a) * R2, x + Math.sin(b) * R2, 0.09, z + Math.cos(b) * R2, 0.07);
+      vsNow(VSH.bar, 1.3, 0.62, 0.18, 0.7, 0, 0);
     }
   }
   const pEnt = () => {
@@ -33622,8 +33661,8 @@
     if (PF.vShape) ovArc(x, y, z, x - u.dx * L, y, z - u.dz * L, qualId === 'low' ? 2 : 3, 0.16, 0.035, u.ph * 13);
   }
   // 一根跳动的电折线（每秒换 24 次形状）：从 a 到 b，n 段，横向偏 amp，粗 w。只能在 pfBegin / pfEnd 之间调
-  function ovArc(x0, y0, z0, x1, y1, z1, n, amp, w, seed) {
-    const fr = Math.floor(wtime * 24), k = qualId === 'low' ? 0.8 : 1;
+  function ovArc(x0, y0, z0, x1, y1, z1, n, amp, w, seed, kk) {
+    const fr = Math.floor(wtime * 24), k = (qualId === 'low' ? 0.8 : 1) * (kk === undefined ? 1 : kk); // kk：亮度倍数（超载快结束时闪暗）
     let px = x0, py = y0, pz = z0;
     const dx = x1 - x0, dz = z1 - z0, l = Math.hypot(dx, dz) || 1;
     for (let i = 1; i <= n; i++) {
@@ -34198,6 +34237,7 @@
     // --- 弓的 R 增益光环 ---
     drawBuff(ent, dt);
     drawOverload(ent, dt); // 枪械超载（炉匠角色技）
+    drawVent(ent); // 憋火（炉匠被动）的层数圈
     // --- 热度 / 专注灌满：武器上的稀有度光一呼一吸（「R 可以放了」）；热度很高时枪口冒烟 ---
     gaugeFx(ent, dt);
   }
