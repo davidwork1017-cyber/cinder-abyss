@@ -36,8 +36,8 @@
   {
    "track": "title_explore",
    "files": {
-    "title_explore.ogg": "d61af5f7d732fb8ab3d502da1d6b8d07fc3cfc1dfcc74379226060696d9d8d2a",
-    "title_explore.m4a": "03c5494a2d62fdd10e7187bc8e9aa2242ca4fefbf88001cdf5d9cac86c8aa9f1"
+    "title_explore.ogg": "750cdf4f57fdb2c93392e33f00e91bbe54bcab43d4d5ea744f9dfdbc93f82644",
+    "title_explore.m4a": "8d3746fdfd56e4e97afad6791e4a306649db5d5bd7efbbc6be21b52e8a5d13f2"
    },
    "source": {
     "take": "title_main/take01",
@@ -91,13 +91,18 @@
     },
     "cut": null,
     "gain_db": 4,
-    "limiter_db": 0,
+    "limiter_db": 1.1,
     "lufs": -16.9,
-    "true_peak_dbtp": -1.7,
+    "true_peak_dbtp": -2.8,
     "hf_above_4k_pct": 0.09,
     "encode": {
      "ogg": "libopus 96k VBR",
      "m4a": "aac 128k"
+    },
+    "master_tp_max_dbtp": -2.3,
+    "encoded_true_peak_dbtp": {
+     "ogg": -2.1,
+     "m4a": -2.39
     }
    }
   },
