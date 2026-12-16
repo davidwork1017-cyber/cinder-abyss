@@ -33954,10 +33954,10 @@ async function imbueSteps() {
         G.setVariant('imbue', 'a');
         S.spark = 0;
         out.poor = G.setVariant('imbue', 'o').ok + ',' + G.SKILLS.imbue.elem; // 火星不够：换不了
-        out.json1 = JSON.stringify(S).indexOf('"imbue":"imbue"') >= 0;
+        out.json1 = JSON.parse(JSON.stringify(S)).imbue === 'imbue'; // 存档顶层的 imbue 键（装填的技能 id 也叫 imbue，不能按文本找）
         IM.tap(2); // 卸下：当场生效
         out.offNow = [String(G.imbueOn()), !!P.cast, P.cds.imbue > 0].join(); // String：[null].join() 是空串
-        out.json0 = JSON.stringify(S).indexOf('"imbue"') < 0;
+        out.json0 = !('imbue' in JSON.parse(JSON.stringify(S)));
         // 按住不放：只认轻点，不会来回切
         G.input.keys.KeyQ = true;
         IM.ticks(60);
@@ -34082,13 +34082,13 @@ async function imbueSteps() {
   }));
 
   // imbue-merge：三个装填（molten / wedge / rime）并成一个 imbue，元素是刻式。老存档读档时迁移（见 game.js「装填合并」），老字段原样写回
-  await step('装填合并·老存档：学过一种 / 三种老装填的存档学会装填一次；元素 = 装着的，没装就是技能栏上最后学的，都不在栏上就是最后学的；孔跟着选中的那种，另外两种的辅助回到辅助栏；技能栏占选中那种的格子；换元素的免费那一次还在；重读稳定；老字段（技能 / 孔 / 刻式 / 免费 / imbFree / 技能栏 / 装着的）原样写回', async () => {
+  await step('装填合并·老存档：学过一种 / 三种老装填的存档学会装填一次；元素 = 装着的，没装就是技能栏上最后学的，都不在栏上就是最后学的；孔跟着选中的那种，另外两种的辅助回到辅助栏；技能栏占选中那种的格子；换元素的免费那一次还在；重读稳定；老字段（技能 / 孔 / 刻式 / 免费 / imbFree / 技能栏 / 装着的）原样写回；技能点：学过几种就退回 n−1 点（技能点之前的存档按合并前的个数迁移）', async () => {
     const r = await ev(() => {
       const out = {};
       const key = G.slotKey(G.slots.cur());
-      const keep = localStorage.getItem(key);
-      G.persist();
-      const base = JSON.parse(localStorage.getItem(key));
+      const keep = localStorage.getItem(key), held0 = G.saveHeld(), save0 = G.saveText(G.save);
+      G.holdSave(false); // 要真读写存档（前面的步骤可能按住了存档、存档键也可能不在）
+      const base = JSON.parse(save0);
       const LEG = ['molten', 'wedge', 'rime'];
       // 老代码写的存档：skills 按学会的先后，bar / imbue / sockets / variants 都用老 id
       const mk = (o) => {
@@ -34141,13 +34141,15 @@ async function imbueSteps() {
       };
       // 单独一种
       run('molten', { skills: { molten: 10 }, sockets: { molten: ['frugal', null, null] }, bar: ['ember', null, 'molten', null], imbue: 'molten', variants: { molten: 'a' }, variantFree: { molten: true } });
-      run('wedge', { skills: { wedge: 10 }, sockets: { wedge: ['haste', null, null] }, bar: ['ember', null, null, 'wedge'] });
+      run('wedge', { skills: { wedge: 10 }, sockets: { wedge: [null, 'frugal', null] }, bar: ['ember', null, null, 'wedge'] });
       run('rime', { skills: { rime: 10 }, variants: { rime: 'b' }, imbFree: { rime: true } });
-      // 三种都学过：装着的优先（rime，在栏上）；没装：技能栏上最后学的（wedge）；都不在栏上：最后学的（rime）
-      const all = { skills: { molten: 10, wedge: 10, rime: 10 }, sockets: { molten: ['ailment', null, null], wedge: ['frugal', null, 'haste'], rime: ['fire', null, null] } };
+      // 三种都学过：装着的优先（rime，在栏上）；没装：技能栏上最后学的（wedge）；都不在栏上：最后学的（rime）。
+      // 装填只镶得上节流（一颗）：镶在没选中的铁水上时回到辅助栏，镶在选中的那种上时跟着走
+      const all = { skills: { molten: 10, wedge: 10, rime: 10 }, sockets: { molten: ['frugal', null, null] } };
       run('allOn', Object.assign({}, all, { bar: ['ember', null, 'rime', 'molten'], imbue: 'rime' }));
       run('allBar', Object.assign({}, all, { bar: ['ember', null, 'molten', 'wedge'] }));
       run('allOff', Object.assign({}, all, { bar: ['ember', null, null, null] }));
+      run('allSock', Object.assign({}, all, { sockets: { wedge: [null, null, 'frugal'] }, bar: ['ember', null, 'molten', 'wedge'] }));
       // 没学过的存档：一个键都不多
       localStorage.setItem(key, JSON.stringify(mk({ skills: {} })));
       G.loadSave();
@@ -34163,17 +34165,47 @@ async function imbueSteps() {
       const j2 = JSON.parse(localStorage.getItem(key));
       G.loadSave();
       out.swapped = [j2.bar.join('/'), j2.imbue, j2.variants.imbue, G.save.bar.join('/'), G.save.imbue, G.SKILLS.imbue.elem].join(' ');
-      localStorage.setItem(key, keep);
+      // 技能点（skillpt-live）：三种老装填各占过一点，并成一个后退回 2 点。lv = 等级给的点（含起手），pre = 技能点之前的存档（没有 skPt）
+      const pts = (name, o) => {
+        const raw = mk(o.m);
+        raw.level = o.level;
+        raw.blankGems = o.blanks || [];
+        if (o.skPt === undefined) delete raw.skPt;
+        else raw.skPt = o.skPt;
+        if (o.cls) raw.cls = o.cls;
+        raw.bossKills = Object.assign({}, raw.bossKills);
+        delete raw.bossKills.snuffer; // 熄烛者那 1 点不算进来（等级给的点就是 1 级 1 点）
+        localStorage.setItem(key, JSON.stringify(raw));
+        G.loadSave();
+        const p = G.skillPoints(), lv = p.total - G.save.skPt;
+        G.persist();
+        const t1 = localStorage.getItem(key);
+        G.loadSave();
+        const p2 = G.skillPoints();
+        G.persist();
+        out['pt_' + name] = { lv, skPt: G.save.skPt, used: p.used, free: p.free, stable: JSON.stringify(p) === JSON.stringify(p2) && t1 === localStorage.getItem(key), wrote: JSON.parse(t1).skPt };
+      };
+      const three = { skills: { molten: 10, wedge: 10, rime: 10 }, bar: ['ember', null, 'molten', 'wedge'], imbue: 'wedge' };
+      pts('pre1', { m: three, level: 1, blanks: [6, 4] }); // 1 级只给起手 1 点：合并前 4 个技能（多学 3 个）+ 2 颗无铭 = 5 点另给
+      pts('pre40', { m: three, level: 40 }); // 40 级给得够：合并前也没有另给的点
+      pts('post1', { m: three, level: 1, skPt: 3 }); // 技能点之后（旧版本按 4 个技能迁移过，skPt 3）：照用 3
+      pts('one1', { m: { skills: { rime: 10 } }, level: 1 }); // 只学过一种：没有可退的
+      pts('hunt1', { m: three, level: 1, cls: 'hunt' }); // 别的职业（职业专属之前学的）：老装填从来不占点
+      localStorage.setItem(key, save0);
       G.loadSave();
+      if (keep === null) localStorage.removeItem(key);
+      else localStorage.setItem(key, keep);
+      G.holdSave(held0);
       return out;
     });
     const want = {
       molten: 'imbue | o | fire | frugal | ailment+fire+haste | ember//imbue/ | imbue',
-      wedge: 'imbue | a | light | haste | ailment+fire+frugal | ember///imbue | -',
+      wedge: 'imbue | a | light | frugal | ailment+fire+haste | ember///imbue | -',
       rime: 'imbue | b | cold | - | ailment+fire+frugal+haste | ember/// | -',
-      allOn: 'imbue | b | cold | fire | ailment+frugal+haste | ember//imbue/ | imbue',
-      allBar: 'imbue | a | light | frugal+haste | ailment+fire | ember///imbue | -',
-      allOff: 'imbue | b | cold | fire | ailment+frugal+haste | ember/// | -',
+      allOn: 'imbue | b | cold | - | ailment+fire+frugal+haste | ember//imbue/ | imbue',
+      allBar: 'imbue | a | light | - | ailment+fire+frugal+haste | ember///imbue | -',
+      allOff: 'imbue | b | cold | - | ailment+fire+frugal+haste | ember/// | -',
+      allSock: 'imbue | a | light | frugal | ailment+fire+haste | ember///imbue | -',
     };
     for (const k of Object.keys(want)) {
       assert(r[k].s === want[k], '迁移「' + k + '」：' + r[k].s + '，应为 ' + want[k]);
@@ -34182,6 +34214,13 @@ async function imbueSteps() {
     }
     assert(r.none === 'true,true,true,true,true', '没学过老装填的存档不该多出装填的键：' + r.none);
     assert(r.swapped === 'ember//molten/ molten a ember//imbue/ imbue light', '换过元素后技能栏 / 装着的照样写老 id（旧版本认得），新代码读回是装填：' + r.swapped);
+    const P = (k) => { const x = r['pt_' + k]; return [x.lv, x.skPt, x.used, x.free, x.wrote].join('/'); };
+    for (const k of ['pre1', 'pre40', 'post1', 'one1', 'hunt1']) assert(r['pt_' + k].stable, '技能点「' + k + '」重读应稳定：' + JSON.stringify(r['pt_' + k]));
+    assert(P('pre1') === '1/5/2/4/5', '技能点之前的 1 级存档（起手 + 三种装填、2 颗无铭）：另给 5 点（按合并前 4 个技能算），用掉 2（起手 + 装填），空着 4：' + JSON.stringify(r.pt_pre1));
+    assert(r.pt_pre40.skPt === 0 && r.pt_pre40.used === 2 && r.pt_pre40.free === r.pt_pre40.lv - 2, '技能点之前的 40 级存档：不另给，用掉 2：' + JSON.stringify(r.pt_pre40));
+    assert(P('post1') === '1/3/2/2/3', '技能点之后的 1 级存档（skPt 3）：照用 3，用掉 2，退回的 2 点空着：' + JSON.stringify(r.pt_post1));
+    assert(P('one1') === '1/1/2/0/1', '只学过一种老装填：没有退的（另给 1 点 = 多学的那个）：' + JSON.stringify(r.pt_one1));
+    assert(r.pt_hunt1.skPt === Math.max(0, r.pt_hunt1.used - r.pt_hunt1.lv) && r.pt_hunt1.lv === 1, '夜猎学过的老装填不占点、不另给：' + JSON.stringify(r.pt_hunt1));
     return Object.keys(want).map((k) => k + '：' + r[k].s.split(' | ').slice(1, 3).join(' ')).join('；');
   });
 
@@ -37470,7 +37509,8 @@ async function slotSteps() {
       s.level = 20;
       s.skills = { ember: 15, molten: 15, nails: 15, wedge: 15, rime: 15 };
       s.supports = ['frugal', 'ailment', 'haste', 'fire'];
-      s.sockets = { ember: [null, null, null], molten: ['ailment', null, null], nails: [null, null, null], wedge: ['frugal', null, null], rime: ['fire', null, null] };
+      // 装填只镶得上节流（降低保留的）：节流镶在铁水上（没被选中的那种），迁移后回到辅助栏，退回旧版本时又在铁水上
+      s.sockets = { ember: [null, null, null], molten: ['frugal', null, null], nails: [null, null, null], wedge: [null, null, null], rime: [null, null, null] };
       s.sockets[G.BASIC_CARD] = [null, null, null];
       s.bar = ['ember', null, 'molten', 'wedge'];
       delete s.rmbKeep;
@@ -37487,7 +37527,8 @@ async function slotSteps() {
     await install();
     const sum = () => {
       const S = G.save;
-      return [Object.keys(S.skills).join(), S.variants.imbue || 'o', !!S.variantFree.imbue, JSON.stringify(S.sockets.imbue), S.bar.join(), S.imbue || '-', G.SKILLS.imbue.elem].join(' | ');
+      const used = new Set([].concat(...Object.values(S.sockets)).filter(Boolean));
+      return [Object.keys(S.skills).join(), S.variants.imbue || 'o', !!S.variantFree.imbue, JSON.stringify(S.sockets.imbue), S.bar.join(), S.imbue || '-', G.SKILLS.imbue.elem, S.supports.filter((x) => x === 'frugal' && !used.has(x)).join(), 'pt ' + S.skPt + '/' + G.skillPoints().free].join(' | ');
     };
     const a = await ev(({ K, sum }) => {
       const o = { sum: new Function('return (' + sum + ')()')() };
@@ -37497,27 +37538,31 @@ async function slotSteps() {
       G.holdSave(true);
       return o;
     }, { K: SK, sum: sum.toString() });
-    assert(a.sum === 'ember,imbue,nails | a | false | ["frugal",null,null] | ember,,,imbue | imbue | light', '新代码应迁移成装填（雷楔，装着、在原来雷楔的格子上、孔跟着雷楔）：' + a.sum);
+    assert(a.sum.replace(/ \| pt .*$/, '') === 'ember,imbue,nails | a | false | [null,null,null] | ember,,,imbue | imbue | light | frugal', '新代码应迁移成装填（雷楔，装着、在原来雷楔的格子上、孔跟着雷楔，铁水上的节流回到辅助栏）：' + a.sum);
     const err0 = errors.length;
-    await page.goto(GAME_URL.replace(/index\.html$/, '__old/' + IMB_OLD + '/index.html'));
-    await until(() => window.G && G.state && G.state.zone && G.player && G.player.ent && G.debug, null, 90000);
-    const b = await ev(({ K }) => {
-      const S = G.save, pick = (o, ks) => JSON.stringify(ks.map((k) => (o && k in o ? o[k] : null)));
-      const L = ['molten', 'wedge', 'rime'];
-      const out = { skills: pick(S.skills, L), sockets: pick(S.sockets, L), variants: pick(S.variants, L), free: pick(S.variantFree, L), bar: S.bar.join(), imbue: S.imbue || '-', newKey: 'imbue' in S.skills };
-      G.holdSave(false);
-      G.persist();
-      out.s1 = localStorage.getItem(K.s1);
-      G.holdSave(true);
-      return out;
-    }, { K: SK });
+    let b;
+    try {
+      await page.goto(GAME_URL.replace(/index\.html$/, '__old/' + IMB_OLD + '/index.html'));
+      await until(() => window.G && G.state && G.state.zone && G.player && G.player.ent && G.debug, null, 90000);
+      b = await ev(({ K }) => {
+        const S = G.save, pick = (o, ks) => JSON.stringify(ks.map((k) => (o && k in o ? o[k] : null)));
+        const L = ['molten', 'wedge', 'rime'];
+        const out = { skills: pick(S.skills, L), sockets: pick(S.sockets, L), variants: pick(S.variants, L), free: pick(S.variantFree, L), bar: S.bar.join(), imbue: S.imbue || '-', newKey: 'imbue' in S.skills, skPt: S.skPt };
+        G.holdSave(false);
+        G.persist();
+        out.s1 = localStorage.getItem(K.s1);
+        G.holdSave(true);
+        return out;
+      }, { K: SK });
+    } finally {
+      await page.goto(GAME_URL); // 断言没过也回到新代码（不然后面的步骤都跑在旧版本上）
+      await install();
+    }
     const oldErr = errors.slice(err0);
     const L0 = JSON.parse(legacy), pick = (o, ks) => JSON.stringify(ks.map((k) => (o && k in o ? o[k] : null))), LL = ['molten', 'wedge', 'rime'];
-    const want = { skills: pick(L0.skills, LL), sockets: pick(L0.sockets, LL), variants: pick(L0.variants, LL), free: pick(L0.variantFree, LL), bar: 'ember,,molten,wedge', imbue: 'wedge', newKey: false };
+    const want = { skills: pick(L0.skills, LL), sockets: pick(L0.sockets, LL), variants: pick(L0.variants, LL), free: pick(L0.variantFree, LL), bar: 'ember,,molten,wedge', imbue: 'wedge', newKey: false, skPt: +a.sum.split(' | pt ')[1].split('/')[0] }; // 技能点：旧版本照用新代码写的 skPt（多学的不扣，回来照样退回）
     for (const k of Object.keys(want)) assert(b[k] === want[k], '合并前那一版读到的「' + k + '」应和迁移前一样：' + b[k] + '，应为 ' + want[k]);
     assert(!oldErr.length, '合并前那一版读这份存档不该报错：' + oldErr.join(' | '));
-    await page.goto(GAME_URL);
-    await install();
     const c = await ev(({ sum }) => new Function('return (' + sum + ')()')(), { sum: sum.toString() });
     assert(c === a.sum, '回到新代码应又迁移成同样的结果：' + c + '，第一次 ' + a.sum);
     return '新代码 ' + a.sum + ' → 合并前那一版 技能栏 ' + b.bar + '、装着 ' + b.imbue + ' → 新代码 ' + c;
