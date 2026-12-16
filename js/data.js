@@ -271,20 +271,20 @@
       desc: '光环：身边一圈寒气定时冻伤所有敌人。伤害低，但一直累积冰霜异常值，让敌人冰缓、冻结。',
     },
     // 雷塔（storm-tower，2026-11-30 用户：雷系两个技能太像，链雷改成召唤雷塔；id 留着 arc，存档不动）。
-    //   在准星处（最远 range，落在可走的地面上）立起一座雷塔，活 tower.dur 秒；算召唤物（deploy：施放放下的召唤物，伤害 / 生命按召唤物算，
-    //   吃召唤物加成和召唤物辅助；按键就是施放，不是自动召唤的开关）。上限 cap 座（群聚 +1、绵延 +1），多了替换最老的那座。
-    //   每 rate 秒（吃召唤物速度）蓄满一次（最后 tower.charge 秒塔顶的晶体亮起来，提示要打了），朝 reach 米内（看得见的）离塔最近的敌人劈一道雷，
+    //   在准星处（最远 range，落在可走的地面上）立起一座雷塔，活 tower.dur 秒（deploy：按键就是施放）。只能有 cap = 1 座，再放替换旧的。
+    //   每 rate 秒（吃出手速度和迅捷）蓄满一次（最后 tower.charge 秒塔顶的晶体亮起来，提示要打了），朝 reach 米内（看得见的）离塔最近的敌人劈一道雷，
     //   再连锁 chain 次（每跳最远 tower.jump 米）；每第 heavy.every 道是重雷（heavy.k 倍，蓄的最后 heavy.charge 秒整个晶体亮满）；ailment：额外的闪电异常值累积。
-    //   有生命、会被打碎；不时嘲讽周围的敌人（taunt 同守像）。
     //   用户（看图后）：「攻击频率太低」→ 每 2 秒一道改成每秒一道、每道伤害 ×0.375、每第 3 道 ×2（3 秒里 0.375 + 0.375 + 0.75 = 原来的 1.5 道，秒伤和异常累积不变）
+    //   tower-star（2026-12-12 用户「雷塔给引星人吧，不要给召唤了」）：只给引星人；不再是召唤物，是法术图腾：伤害按法术算（法术 / 闪电 / 元素加成、法术辅助），
+    //   没有生命、不挨打、不嘲讽，不算召唤物数量。回响镶不上（再放一次只会替换刚立的塔）
     arc: {
-      name: '雷塔', icon: '塔', color: '#ffe45e', tags: ['spell', 'minion', 'summon', 'chaining', 'light', 'duration'], kind: 'chain', deploy: true, minion: 'tower',
-      dmg: { light: [21.4, 49.9] }, time: 0.5, mana: 18, cd: 0, range: 12,
-      cap: 1, life: 150, dr: 25, rate: 1.0, reach: 9, chain: 3, move: 0, hold: 4, inherit: 2, ailment: 60, w: 1, kb: 0.4, poise: 14, // cap 固定 1（群聚镶不上，绵延不加上限）
-      taunt: { cd: 7, r: 6, dur: 2.5, boss: 1.5 },
+      name: '雷塔', icon: '塔', color: '#ffe45e', tags: ['spell', 'chaining', 'light', 'duration'], kind: 'chain', deploy: true, noSup: ['echo'],
+      // tower-star 定数（引星人同装备，规则 (a)）：塔和主力法术同时打，所以按「副手技能」定——单放和陨火 / 坠凌一档，掷焰 + 雷塔不超过掷焰 + 别的副手的 1.2 倍
+      dmg: { light: [8.9, 20.7] }, time: 0.5, mana: 18, cd: 0, range: 12,
+      cap: 1, rate: 1.0, reach: 9, chain: 3, ailment: 60, w: 1, kb: 0.4, poise: 14, // cap 固定 1：绵延只让它活得久，不加上限
       tower: { dur: 12, charge: 0.3, jump: 6, heavy: { every: 3, k: 2, charge: 0.7 } },
       desc: '在准星处立起一座雷塔，持续 12 秒，每秒劈下一道雷，连锁 3 次；每第 3 道是重雷，伤害翻倍。大幅累积闪电异常值。',
-      alt: '雷塔算召唤物，吃召唤物伤害、生命加成和召唤物辅助。它会嘲讽周围的敌人，挨打掉血，打碎了就没了。只能有 1 座，再放替换旧的。',
+      alt: '只能有 1 座，再放替换旧的。雷塔不会挨打，敌人也不会去打它。施法速度越快，雷劈得越勤。',
     },
     meteor: {
       name: '陨火', icon: '陨', color: '#ff5a2c', tags: ['spell', 'area', 'fire'], kind: 'meteor',
@@ -1078,7 +1078,7 @@
   // 每个技能第一次选免费，之后每换一次（含改回原式）付火星：G.smithVariantCost(角色等级)（见 G.SMITH.variant）
   // 技能点（skillpt-live，2026-12-11 用户定）：技能不再靠技能宝石，升级给技能点，在技能页花 1 点学会 1 个技能（和天赋点分开算）。
   // 2、3、4 级各 1 点（early），之后从 from 级起每 step 级 1 点（8、14、…、56），首次击败熄烛者再给 pin 点；起手技能白送，不花点。
-  // 连起手一共最多 cap 个（= 技能最多的掌灯人的池子）。按等级推算，存档里只记读档迁移来的 skPt（见 game.js 的 G.skillPoints）
+  // 连起手一共最多 cap 个（定的时候 = 技能最多的掌灯人的池子；tower-star 把雷塔改给引星人以后池子最多 13 个，cap 不动、够学全）。按等级推算，存档里只记读档迁移来的 skPt（见 game.js 的 G.skillPoints）
   G.SKPT = { early: [2, 3, 4], from: 8, step: 6, pin: 1, cap: 14 };
   G.VARIANT_SAFE_R = 25; // 这么远以内有醒着的怪就算在战斗中，不能换
   G.VARIANT_NAME = { o: '原版', a: 'A', b: 'B' };
@@ -1121,20 +1121,20 @@
         set: { mech: 'burst', dmg: { cold: [2.88, 4.32] }, burst: { r: 2.5, mult: 1.0, fill: 0.25, cd: 2 } },
       },
     },
-    // 雷塔 A 雷桩：插下导雷桩（原来链雷的刻式，搬过来；伤害改按召唤物算：mult / lmult 按雷塔的基础伤害折算），不是召唤物实体，没有生命、不嘲讽
-    //      B 浮塔：一座小雷塔跟着你飘（只有晶体和环，没有塔座），不会被打、不嘲讽；每 0.55 秒放一道轻的电（连锁 3 次、几乎不蓄、没有重雷），
+    // 雷塔 A 雷桩：插下导雷桩（原来链雷的刻式，搬过来；mult / lmult 按雷塔的基础伤害折算；tower-star 起和雷塔一样按法术算）
+    //      B 浮塔：一座小雷塔跟着你飘（只有晶体和环，没有塔座）；每 0.55 秒放一道轻的电（连锁 3 次、几乎不蓄、没有重雷），
     //        站着打是原式的 0.85 倍左右，换来走到哪打到哪
     arc: {
       a: {
         // dur-tune：每根 6 → 12 秒（约 2 秒补一根 → 4 秒补一根）；满 3 根的秒伤不变；魔力 8 → 16（每根电 24 下，每点魔力的伤害不变）；useMult / cycle 同比 ×2
         name: '雷桩', pack: '定点输出；约四秒补一根',
-        desc: '在准星插下导雷桩（12 秒，最多 3 根），每 0.5 秒电击 6 米内最近的敌人；10 米内的桩连起电弧。', alt: '多了替换最旧的。穿过电弧的敌人也会挨电。导雷桩的伤害按召唤物算，吃召唤物加成。',
-        set: { mech: 'pylon', tags: ['spell', 'minion', 'summon', 'light', 'duration'], mana: 16, useMult: 5.38, cycle: 4, ailment: 0, pylon: { dur: 12, max: 3, r: 6, tick: 0.5, mult: 0.224, link: 10, lw: 0.9, lmult: 0.104 } },
+        desc: '在准星插下导雷桩（12 秒，最多 3 根），每 0.5 秒电击 6 米内最近的敌人；10 米内的桩连起电弧。', alt: '多了替换最旧的。穿过电弧的敌人也会挨电。电击范围吃范围加成。',
+        set: { mech: 'pylon', tags: ['spell', 'area', 'light', 'duration'], mana: 16, useMult: 5.38, cycle: 4, ailment: 0, pylon: { dur: 12, max: 3, r: 6, tick: 0.5, mult: 0.224, link: 10, lw: 0.9, lmult: 0.104 } },
       },
       b: {
         name: '浮塔', pack: '跟着你走；每下轻一些',
-        desc: '召出一座浮塔跟着你飘，持续 12 秒，每 0.55 秒放一道电，连锁 3 次。', alt: '浮塔不会被打，也不嘲讽。只能有 1 座，再放替换旧的。',
-        set: { mech: 'follow', life: 1, rate: 0.55, dmg: { light: [14.1, 33.0] }, taunt: null, tower: { charge: 0.12, heavy: null }, follow: { side: 1.4, back: 0.7, lift: 1.1, lag: 6 } },
+        desc: '放出一座浮塔跟着你飘，持续 12 秒，每 0.55 秒放一道电，连锁 3 次。', alt: '只能有 1 座，再放替换旧的。施法速度越快，放电越勤。',
+        set: { mech: 'follow', rate: 0.55, dmg: { light: [5.9, 13.7] }, tower: { charge: 0.12, heavy: null }, follow: { side: 1.4, back: 0.7, lift: 1.1, lag: 6 } },
       },
     },
     meteor: {
@@ -1523,7 +1523,7 @@
     c: {
       name: '电桥', relic: 'dianqiao', pack: '雷走过的地方都通电',
       desc: '雷塔劈下的雷照常连锁，经过的每一段（从塔到第一个目标、目标之间）都留下电桥，持续电击碰到的敌人。', alt: '同一个敌人同一时刻只吃一道电桥。电桥累积闪电异常值，但不引发感电电弧。最多 9 道，多了顶掉最老的。',
-      set: { mech: 'bridge', tags: ['spell', 'minion', 'summon', 'chaining', 'light', 'duration'], useMult: 1.36, bridge: { t: 1.5, w: 0.9, tick: 0.25, mult: 0.109, max: 9 } },
+      set: { mech: 'bridge', tags: ['spell', 'chaining', 'light', 'duration'], useMult: 1.36, bridge: { t: 1.5, w: 0.9, tick: 0.25, mult: 0.109, max: 9 } },
     },
   });
   Object.assign(G.VARIANTS.thrall, {
@@ -1650,8 +1650,8 @@
     // 召唤物专用
     dominion: { name: '驭灵', req: ['minion'], cost: 1.25, eff: { minionMore: 30 }, desc: '召唤物伤害额外提高 30%' },
     ossify: { name: '坚骨', req: ['minion'], cost: 1.15, eff: { minionLife: 40, minionDR: 15 }, desc: '召唤物最大生命 +40%，受到的伤害 −15%' },
-    // noKind：这些召唤物镶不上（守像只能有 1 尊；雷塔只能有 1 座，storm-tower）。镶在焚骨祭司上时是祭司 +1
-    horde: { name: '群聚', req: ['minion'], noKind: ['colossus', 'tower'], cost: 1.3, eff: { minionCap: 1, minionMore: -15 }, desc: '召唤数量上限 +1（仆从或祭司，守像、雷塔镶不上），召唤物伤害额外降低 15%' },
+    // noKind：这些召唤物镶不上（守像只能有 1 尊）。镶在焚骨祭司上时是祭司 +1
+    horde: { name: '群聚', req: ['minion'], noKind: ['colossus'], cost: 1.3, eff: { minionCap: 1, minionMore: -15 }, desc: '召唤数量上限 +1（仆从或祭司，守像镶不上），召唤物伤害额外降低 15%' },
     frenzy: { name: '狂怒', req: ['minion'], cost: 1.2, eff: { minionSpeed: 20 }, desc: '召唤物攻击与移动速度 +20%' },
 
     // ---------- 取舍型 / 改玩法的辅助（support-expand） ----------
@@ -3592,7 +3592,7 @@
   G.wTypeLabel = (t) => G.WTYPE_LABEL[t] || '武器';
   G.WTYPE_CLS = {};
   for (const c of G.CLASS_IDS) for (const t of G.CLASSES[c].weapons) G.WTYPE_CLS[t] = c;
-  // 技能宝石要什么武器（不写进 G.SKILLS：刻式会重拼那张表）。null = 通用（掷焰、光环等）。召唤（仆从 / 守像 / 祭司 / 雷塔）只给掌灯人的法器（class-exclusive，2026-12-08 用户；之前 summon-casters 是给两个法系）。
+  // 技能宝石要什么武器（不写进 G.SKILLS：刻式会重拼那张表）。null = 通用（掷焰、光环等）。召唤（仆从 / 守像 / 祭司）只给掌灯人的法器（class-exclusive，2026-12-08 用户；之前 summon-casters 是给两个法系）；雷塔只给引星人（tower-star）。
   // 武器分组：melee 近战（刃 / 战锤 / 太刀 / 双匕）；heavy 重兵（刃 / 战锤 / 太刀，class-d2b2）；daggers 双匕（skill-rework）；bow 弓（四种弓）；hunt 猎弓（追猎弓 / 冰弓）；gun 枪（机炮 / 喷枪 / 左轮）；
   // focus 法器（长杖 / 短杖 / 魂幡 / 提灯 + 引星人的符文弓 / 鹰眼长弓）
   G.WGROUPS = {
@@ -3604,6 +3604,7 @@
     gun: ['gatling', 'flamer', 'revolver'],
     focus: ['staff', 'wand', 'banner', 'lantern', 'runebow', 'eagle'],
     lamp: ['banner', 'wand', 'lantern'],
+    star: ['staff', 'runebow', 'eagle'], // tower-star：引星人的武器（雷塔只给引星人）
   };
   // need：宝石 → 能用它的武器分组（满足其一即可）；name：悬停里「需要 X」的说法
   G.GEM_NEED = {
@@ -3612,12 +3613,13 @@
     imbue: 'gun', recoil: 'gun', // 装填（imbue；imbue-merge 起三个并成一个）只给枪（class-exclusive，2026-12-08 用户「改」：装填只留给炉匠；原来是枪 + 猎弓）/ 反冲弹（class-d2b1）
     snare: 'huntgun', brace: 'melee', scorch: 'heavy', heartfire: 'heavy', leapshot: 'hunt', // class-d2b2
     deathmark: 'hunter', // hunter-kit：索命印只给双匕和猎弓
-    // class-exclusive（2026-12-08 用户「改」）：召唤（仆从 / 守像 / 祭司 / 雷塔）只给掌灯人的法器。雷塔也是召唤物（minion 'tower'），镶驭灵 / 坚骨 / 狂怒
-    thrall: 'lamp', colossus: 'lamp', pyre: 'lamp', arc: 'lamp',
+    // class-exclusive（2026-12-08 用户「改」）：召唤（仆从 / 守像 / 祭司）只给掌灯人的法器。
+    // tower-star（2026-12-12 用户「雷塔给引星人吧，不要给召唤了」）：雷塔不再是召唤物，只给引星人的武器（杖、符文弓、鹰眼长弓）
+    thrall: 'lamp', colossus: 'lamp', pyre: 'lamp', arc: 'star',
     meteor: 'focus', frostline: 'focus', icefall: 'focus', discharge: 'focus', tether: 'focus', blackhole: 'focus', vortex: 'focus',
   };
-  G.NEED_GROUPS = { gun: ['gun'], heavy: ['heavy'], daggers: ['daggers'], hunt: ['hunt'], melee: ['melee'], shot: ['melee', 'bow', 'gun'], huntgun: ['hunt', 'gun'], focus: ['focus'], lamp: ['lamp'], hunter: ['daggers', 'hunt'] };
-  G.NEED_NAME = { gun: '枪（机炮、喷枪、左轮）', heavy: '重兵（刃、战锤、太刀）', daggers: '双匕', hunt: '猎弓（追猎弓、冰弓）', melee: '近战武器', shot: '近战武器、弓或枪', huntgun: '猎弓或枪', focus: '法器（杖、魂幡、提灯、符文弓、鹰眼长弓）', lamp: '掌灯人的法器（魂幡、短杖、提灯）', hunter: '双匕或猎弓（追猎弓、冰弓）' };
+  G.NEED_GROUPS = { gun: ['gun'], heavy: ['heavy'], daggers: ['daggers'], hunt: ['hunt'], melee: ['melee'], shot: ['melee', 'bow', 'gun'], huntgun: ['hunt', 'gun'], focus: ['focus'], lamp: ['lamp'], star: ['star'], hunter: ['daggers', 'hunt'] };
+  G.NEED_NAME = { gun: '枪（机炮、喷枪、左轮）', heavy: '重兵（刃、战锤、太刀）', daggers: '双匕', hunt: '猎弓（追猎弓、冰弓）', melee: '近战武器', shot: '近战武器、弓或枪', huntgun: '猎弓或枪', focus: '法器（杖、魂幡、提灯、符文弓、鹰眼长弓）', lamp: '掌灯人的法器（魂幡、短杖、提灯）', star: '引星人的武器（杖、符文弓、鹰眼长弓）', hunter: '双匕或猎弓（追猎弓、冰弓）' };
   // 某种武器类型能不能放某个宝石
   G.typeFitsNeed = function (type, need) {
     if (!need) return true;

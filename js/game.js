@@ -950,13 +950,13 @@
       if (any) s.seen = sn;
     }
     // 职业（class-d2）：只有认识的职业才读，没有职业的存档一个新键都不加（JSON 和职业之前一字不差）
-    if (typeof raw.cls === 'string' && G.CLASSES[raw.cls]) sanitizeClass(s, raw);
+    const arcBack = typeof raw.cls === 'string' && G.CLASSES[raw.cls] ? sanitizeClass(s, raw) : 0; // 掌灯人读档时放下的雷塔（tower-star）：1 / 0
     Object.defineProperty(s, '_imbLeg', { value: imb.leg, writable: true, configurable: true, enumerable: false });
     // 技能点（skillpt-live）：存档里有 skPt 就照用；没有（技能点之前的存档）就迁移一次：学会的技能一个不少，
     // 比现在等级该有的多学了的不扣点（多出来的记成另给的点），手里的无铭宝石 1 颗换 1 点。不取随机数，重读多少次都一样。
     // blankGems / clsConv 原样留着（谁也不再读写），退回旧版本时都在；旧版本丢掉 skPt，再回来又按它们迁移一次
-    // 装填合并：按合并前学会的个数算（几个老装填都算），合并掉的 n−1 个点才真的退回来，不会被「多学了」吃掉
-    s.skPt = Number.isInteger(raw.skPt) && raw.skPt >= 0 ? Math.min(raw.skPt, SKPT_MAX) : Math.min(SKPT_MAX, Math.max(0, skUsed(s) + imbExtra(s, imb) - skPtTotal(s, s.level, 0)) + s.blankGems.length);
+    // 两笔照样算多学过的（点不丢）：刚放下的雷塔（掌灯人，tower-star）；装填合并掉的 n−1 个（炉匠，imbue-merge：按合并前学会的个数算）
+    s.skPt = Number.isInteger(raw.skPt) && raw.skPt >= 0 ? Math.min(raw.skPt, SKPT_MAX) : Math.min(SKPT_MAX, Math.max(0, skUsed(s) + arcBack + imbExtra(s, imb) - skPtTotal(s, s.level, 0)) + s.blankGems.length);
     return s;
   }
   function sanitizeClass(s, raw) {
@@ -965,6 +965,17 @@
     if (raw.clsRe === true) {
       s.clsRe = true;
       if (Number.isInteger(raw.clsReLv) && raw.clsReLv >= 2 && raw.clsReLv <= 100) s.clsReLv = raw.clsReLv; // 新角色那一次的等级上限
+    }
+    // tower-star（2026-12-12）：雷塔改给引星人。掌灯人学着的雷塔读档时当作遗忘了一次、不收火星：不再算学会（那 1 点技能点回来），
+    // 从技能栏卸下，镶着的辅助回到辅助宝石栏（归属在 save.supports），刻式选择和用过的免费那一次都留着。不提示；旧版本读这份存档只是没学雷塔
+    let back = 0;
+    if (cls === 'lamp' && s.skills.arc && !G.classCanUse('lamp', 'arc')) {
+      delete s.skills.arc;
+      delete s.sockets.arc;
+      for (let i = 0; i < s.bar.length; i++) if (s.bar[i] === 'arc') s.bar[i] = null;
+      if (s.rmbKeep === 'arc') s.rmbKeep = null;
+      if (s.autoSummon && s.autoSummon.arc) s.autoSummon.arc = false;
+      back = 1;
     }
     // 锁定：按职业重算（已学、用不了的）。学会的技能不会因此消失，改选到能用它的职业就解开
     s.clsLock = {};
@@ -1004,6 +1015,7 @@
       delete s.equip.weapon;
       s.bag.push(w);
     }
+    return back;
   }
   // class-exclusive（2026-12-08）：这个职业用不了的技能不留在技能栏上（读档、改选时都卸下）。技能照样学着、在列表里变灰，换到能用它的职业再放回去
   function unslotLocked(s) {
@@ -1950,7 +1962,7 @@
   // 召唤按满编的 skillDps，光环按脉冲。技能页的刻式悬停和测试用
   G.variantDps = function (id) {
     const ctx = G.skillCtx(id);
-    if (ctx.minion) return G.skillDps(ctx);
+    if (ctx.minion || ctx.totem) return G.skillDps(ctx);
     const T = Math.max((ctx.cycle || ctx.time) + ctx.stopAvg, 0.01) + (ctx.cd > 0 ? ctx.cd : 0);
     return (G.avgHit(ctx) * G.durDpsK(ctx)) / T + G.bleedDps(ctx, G.bleedHps(ctx, 1 / T)); // 流血（放血和它的刻式）也算进去
   };
@@ -2506,7 +2518,7 @@
       out.phys = [wp.min * k, wp.max * k];
       return convertBase(sk, out);
     }
-    const scale = sk.kind === 'summon' || sk.asMinion || sk.champ || sk.deploy ? G.minionDmgK(lvl) : 1 + 0.2 * (lvl - 1);
+    const scale = sk.kind === 'summon' || sk.asMinion || sk.champ ? G.minionDmgK(lvl) : 1 + 0.2 * (lvl - 1); // 雷塔（deploy）tower-star 起按法术成长
     if (sk.edmg) {
       // 星蚀（渊口）：拿着它时短杖的秘弹连射固定为混沌
       // 施法武器的普攻（灵弹 / 疾咒）也只取火 / 冰 / 雷里加成最高的那种，不取混沌（编排者定：混沌吃三种元素各自的伤害提高，
@@ -2529,8 +2541,9 @@
     const isWs = !!sk.weaponOnly;
     const lvl = isWs ? G.weaponSkillLevel(id) : G.skillLvl(id) || 1;
     // champ：万魂降临的英灵——数值按召唤物算（ctx.minion），但它是武器技，不吃辅助宝石
-    // deploy：施放放下的召唤物（雷塔，storm-tower）：数值同样按召唤物算，吃辅助宝石
-    const isMinion = sk.kind === 'summon' || !!sk.champ || !!sk.deploy;
+    // deploy：施放放下的雷塔（storm-tower）。tower-star（2026-12-12）起是法术图腾：伤害按法术算（吃你的法术 / 闪电 / 元素加成和法术辅助），
+    // 塔自己的数值在 ctx.totem（见下）
+    const isMinion = sk.kind === 'summon' || !!sk.champ;
     // mScale：伤害按召唤物算（召唤技能，以及魂潮这种 asMinion 的武器技）——只吃召唤物类属性
     const mScale = isMinion || !!sk.asMinion;
     // 攻击技能：伤害 = 武器伤害 × wm × (1 + ATTACK_GEM_LVL × (等级 − 1))，出手速度再乘武器攻速（武器技的节奏是按各自的武器定好的，不再乘）
@@ -2731,6 +2744,10 @@
         mi.beam = sk.beam;
       }
     }
+    if (sk.deploy && sk.mech !== 'pylon') {
+      // 雷塔（tower-star）：固定 1 座；每 rate 秒一道雷，吃出手速度和迅捷（法术的施放速度），不吃召唤物速度
+      ctx.totem = { cap: sk.cap || 1, interval: sk.rate / Math.max(0.05, speed), reach: sk.reach || 9, mech: sk.mech };
+    }
     G.supXCtx(ctx, sups, isAura); // 取舍型 / 改玩法的辅助（support-expand）：ctx.x、冷却、穿透、光环效果
     if (P.heart) G.heartCtx(ctx); // 心火（class-d2b2）：火不到 40% 的补到 40%（和化元不叠加）
     if (G.save.imbue) G.imbueCtx(ctx); // 装填（imbue）：物理投射物多带一份元素伤害
@@ -2822,9 +2839,11 @@
       const cyc = mi.charge.max * mi.interval + mi.beam.dur;
       return (G.avgHit(ctx) * mi.cap * (mi.charge.max + ticks * mi.beam.mult)) / cyc;
     }
-    if (mi) {
-      const hv = mi.kind === 'tower' && ctx.sk.tower && ctx.sk.tower.heavy, hk = hv ? (hv.every - 1 + hv.k) / hv.every : 1; // 雷塔：每第 every 道是 k 倍的重雷
-      return ((G.avgHit(ctx) * hk * mi.cap) / Math.max(0.05, mi.interval) + G.bleedDps(ctx, mi.cap / Math.max(0.05, mi.interval))) * twinDpsK(ctx);
+    if (mi) return ((G.avgHit(ctx) * mi.cap) / Math.max(0.05, mi.interval) + G.bleedDps(ctx, mi.cap / Math.max(0.05, mi.interval))) * twinDpsK(ctx);
+    if (ctx.totem) {
+      // 雷塔（法术图腾）：一座，每 interval 秒一道；每第 every 道是 k 倍的重雷
+      const tt = ctx.totem, hv = ctx.sk.tower && ctx.sk.tower.heavy, hk = hv ? (hv.every - 1 + hv.k) / hv.every : 1;
+      return ((G.avgHit(ctx) * hk * tt.cap) / Math.max(0.05, tt.interval) + G.bleedDps(ctx, tt.cap / Math.max(0.05, tt.interval))) * twinDpsK(ctx);
     }
     const rate = G.skillRate(ctx);
     return (G.avgHit(ctx) * rate * G.durDpsK(ctx) + G.bleedDps(ctx, G.bleedHps(ctx, rate))) * twinDpsK(ctx);
@@ -4118,7 +4137,7 @@
       let d = P.roll.t > 0 ? P.moveSpeed * 2.6 * P.roll.t : 0;
       while (d > 0 && !W.walkable(P.x + P.roll.dx * d, P.z + P.roll.dz * d, 0.6)) d -= 0.4;
       const lx = P.x + P.roll.dx * Math.max(0, d), lz = P.z + P.roll.dz * Math.max(0, d);
-      const ms = state.minions.filter((m) => !m.dead && !(m.rising > 0) && !m.anchor); // 雷塔立在原地不跟着闪
+      const ms = state.minions.filter((m) => !m.dead && !(m.rising > 0)); // 雷塔不在召唤物名单里，本来就不跟着闪（tower-star）
       const n = ms.length;
       ms.forEach((m, i) => {
         const a = P.face + Math.PI + (i - (n - 1) / 2) * (TAU / Math.max(3, n + 1));
