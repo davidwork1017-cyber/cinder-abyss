@@ -2469,7 +2469,7 @@ async function mainBody() {
       G.debug.learnAll();
       return { skills: Object.keys(G.save.skills).length, sups: G.save.supports.length, bar: G.save.bar.slice(), cleave: !!G.SKILLS.cleave || G.GEM_SKILLS.indexOf('cleave') >= 0 };
     });
-    assert(r.skills === 30 && r.sups === 34 && [0, 2, 3].every((i) => r.bar[i]) && r.bar[1] === null && !r.cleave, JSON.stringify(r));
+    assert(r.skills === 28 && r.sups === 34 && [0, 2, 3].every((i) => r.bar[i]) && r.bar[1] === null && !r.cleave, JSON.stringify(r)); // imbue-merge：三个装填并成一个，30 → 28
   });
 
   for (let i = 0; i < SKILL_IDS.length; i++) {
@@ -7930,7 +7930,8 @@ async function mainBody() {
         kinds: ['it-', 'cur-', 'sk-', 'sup-', 'ail-', 'blank', 'spark'].map((p) => keys.filter((k) => k.startsWith(p)).length).join(),
         // 应有的数量：每个装备基底的每一档名字、每个技能（含武器技、烬铸技、远程普攻与量表技）
         // 混沌流：异常图标多了渊缚（6 个），星蚀有自己的物品图标（it-uq-xingshi，算在装备那一类里）
-        want: [G.SLOTS.reduce((n, sl) => n + G.BASES[sl].reduce((m, b) => m + b.names.length, 0), 0) + (G.icons.uqIcons ? G.icons.uqIcons().length : 0), 0, Object.keys(G.SKILLS).length, Object.keys(G.SUPPORTS).length, 7, 1, 1].join(), // 异常小签 6 → 7：skill-expand 加了流血；forge-live：通货 8 → 0，火星 1
+        want: [G.SLOTS.reduce((n, sl) => n + G.BASES[sl].reduce((m, b) => m + b.names.length, 0), 0) + (G.icons.uqIcons ? G.icons.uqIcons().length : 0), 0, Object.keys(G.SKILLS).length + 2, Object.keys(G.SUPPORTS).length, 7, 1, 1].join(), // imbue-merge：装填一个技能三种元素，图标还是原来三个（sk-molten / sk-wedge / sk-rime）
+        // 异常小签 6 → 7：skill-expand 加了流血；forge-live：通货 8 → 0，火星 1
         cellIcons: cells.length, cellOk: cells.every((n) => !!bg(n)), minSize: Math.min.apply(null, sizes), maxSize: Math.max.apply(null, sizes),
         distinct: new Set(cells.map(bg)).size,
         eq: Array.from(document.querySelectorAll('.eq > .ico')).filter((n) => !!bg(n)).length,
@@ -9034,7 +9035,7 @@ async function mainBody() {
     cleanText(await ev(() => T.bodyText()), '技能页');
     // 武器普攻卡（.basic-card，拿着远程武器时才生效）另算
     const cards = await ev(() => ({ n: T.skCards(() => 1).length, ws: T.skCard('wskill') && document.querySelectorAll('.wsk-card').length })); // UI-R B2：一次一张卡，逐张选中来数
-    assert(cards.n === 30 && cards.ws === 1, '技能卡数量不对（30 张技能卡（裂石击已删除，skill-expand 加了 6 张，class-d2b1 加了 4 种特殊弹，class-d2b2 加了 5 张，hunter-kit 加了索命印）+ 1 张武器技卡）：' + JSON.stringify(cards));
+    assert(cards.n === 28 && cards.ws === 1, '技能卡数量不对（28 张技能卡（裂石击已删除，skill-expand 加了 6 张，class-d2b1 加了 4 种特殊弹，class-d2b2 加了 5 张，hunter-kit 加了索命印，imbue-merge 三个装填并成一个）+ 1 张武器技卡）：' + JSON.stringify(cards));
     await ev(() => G.ui.open('skills', 'nova'));
     await page.click('[data-act="bind"][data-skill="nova"][data-slot="2"]');
     let r = await ev(() => ({ bar: G.save.bar.slice(), on: document.querySelector('[data-act="bind"][data-skill="nova"][data-slot="2"]').classList.contains('on') }));
@@ -9167,7 +9168,8 @@ async function mainBody() {
     mid.dim = lit.dim;
     // skill-expand：20 个技能 60 个孔；散钉也是投射物（12 / 30 → 15 / 45）
     // hunter-kit：dim 66 → 69，多了索命印（3 个孔，不带「投射物」）
-    assert(mid.lit === 21 && mid.dim === 69 && mid.cap === '镶进 掷焰', '拖辅助宝石时只有带「投射物」标签的技能的槽应亮起（掷焰、飞刃、焚骨祭司、黑旋风、散钉，class-d2b1 的反冲弹，class-d2b2 的跳射；imbue 批起铁水 / 雷楔 / 霜霰是装填，不带「投射物」）：' + JSON.stringify(mid));
+    // imbue-merge：dim 69 → 63，三个装填并成一个（少 2 个技能 × 3 个孔）
+    assert(mid.lit === 21 && mid.dim === 63 && mid.cap === '镶进 掷焰', '拖辅助宝石时只有带「投射物」标签的技能的槽应亮起（掷焰、飞刃、焚骨祭司、黑旋风、散钉，class-d2b1 的反冲弹，class-d2b2 的跳射；imbue 批起铁水 / 雷楔 / 霜霰是装填，不带「投射物」）：' + JSON.stringify(mid));
     let r = await ev(() => ({ e: G.save.sockets.ember.slice(), proj: G.skillCtx('ember').proj }));
     assert(r.e[0] === 'multi' && r.proj === 3, '宝石没有镶上：' + JSON.stringify(r));
     await dragTo(sup('brutal'), sock('ember', 1), async () => {
@@ -14166,20 +14168,22 @@ async function mainBody() {
         });
         const st = () => JSON.stringify({ p: [P.x, P.z, P.life, P.mana], e: S.enemies.map((e) => [e.x, e.z, e.hp, e.dead]), proj: S.projectiles.map((q) => [q.x, q.z]), calls });
         try {
-          for (const id of ['molten', 'arc', 'tristorm', 'meltray', 'scorch', 'shadestep', 'meteor', 'starult']) {
+          for (const id of ['imbue', 'arc', 'tristorm', 'meltray', 'scorch', 'shadestep', 'meteor', 'starult']) {
             G.clearEnemies();
             P.cds = {};
             save.bar = [null, null, null, null];
-            if (id === 'molten') {
+            if (id === 'imbue') {
               save.cls = 'forge';
               save.clsLock = {};
               const w = G.rollItem(20, 0, 'weapon', 8);
               w.wbase = G.weaponBaseDmg(8, 20);
               w.imp = null;
               save.equip.weapon = G.refreshWeapon(w);
-              save.skills.molten = 20;
-              save.bar[2] = 'molten';
-              save.imbue = 'molten'; // imbue 批：铁水弹改成装填——开着铁水装填，按住右键用机炮打
+              save.skills.imbue = 20;
+              delete save.variants.imbue; // imbue-merge：装填的原式就是铁水
+              G.applyVariants();
+              save.bar[2] = 'imbue';
+              save.imbue = 'imbue'; // imbue 批：铁水弹改成装填——开着铁水装填，按住右键用机炮打
             } else if (id === 'arc') {
               delete save.imbue;
               delete save.cls;
@@ -14225,7 +14229,7 @@ async function mainBody() {
               const e = es[0];
               T.aim(e.x, e.z);
               P.mana = P.maxMana;
-              if (id === 'molten') G.input.mouse.b[2] = i < 100;
+              if (id === 'imbue') G.input.mouse.b[2] = i < 100;
               else if (id === 'meltray') {
                 G.input.mouse.b[2] = true;
                 if (i === 5) { G.debug.gauge(); G.input.tap[4] = 0.25; }
@@ -14281,7 +14285,7 @@ async function mainBody() {
     assert(H.hash === C.hash && H.calls === C.calls, '特效静音 / 爆燃上限 / 火把少了打出来不一样：' + JSON.stringify(R));
     assert(X.hash !== H.hash, '反面对照没有测出差别（多取一次 Math.random 哈希应该变）：' + JSON.stringify(R));
     assert(H.vis !== L.vis && H.vis !== C.vis && H.vis > 0, '画面随机数取的次数各遍应该不一样（特效多了 / 少了）：' + JSON.stringify(R));
-    assert(C.torches > 1 && /molten [1-9]/.test(H.dmg) && /arc [1-9]/.test(H.dmg) && /tristorm [1-9]/.test(H.dmg) && /meltray [1-9]/.test(H.dmg) && /scorch [1-9]/.test(H.dmg) && /shadestep [1-9]/.test(H.dmg) && /meteor [1-9]/.test(H.dmg) && /starult [1-9]/.test(H.dmg) && H.turrets === 2, '八场都应打中（熔光炮台放出两座）、区里应有不止 1 盏火把：' + JSON.stringify(R));
+    assert(C.torches > 1 && /imbue [1-9]/.test(H.dmg) && /arc [1-9]/.test(H.dmg) && /tristorm [1-9]/.test(H.dmg) && /meltray [1-9]/.test(H.dmg) && /scorch [1-9]/.test(H.dmg) && /shadestep [1-9]/.test(H.dmg) && /meteor [1-9]/.test(H.dmg) && /starult [1-9]/.test(H.dmg) && H.turrets === 2, '八场都应打中（熔光炮台放出两座）、区里应有不止 1 盏火把：' + JSON.stringify(R));
     return '哈希 ' + H.hash + '，Math.random ' + H.calls + ' 次（三遍一样），伤害 ' + H.dmg + '；画面随机数 高 ' + H.vis + ' / 低 ' + L.vis + ' / 静音 ' + C.vis + '（火把 ' + C.torches + ' → 1）';
   });
 
@@ -17544,7 +17548,7 @@ async function mainBody() {
         nails: !F('nails', 'chain') && F('nails', 'multi') && F('nails', 'pierce') && F('nails', 'farshot') && F('nails', 'serrate') && F('nails', 'brutal'),
         serrate: F('rend', 'serrate') && F('whirl', 'serrate') && F('blade', 'serrate') && F('thrall', 'serrate') && F('colossus', 'serrate') && F(G.BASIC_CARD, 'serrate') && !F('ember', 'serrate') && !F('nova', 'serrate') && !F('frostline', 'serrate'),
       };
-      out.drop = Math.abs(G.SKILL_DROP.elite - 0.075 * 20 / 14) < 1e-9 && Math.abs(G.SKILL_DROP.mob - 0.012 * 20 / 14) < 1e-9 && G.GEM_SKILLS.length === 30; // hunter-kit：+ 索命印；class-d2b1：+ 四种特殊弹；class-d2b2：+ 5 个（掉率常数不变，有职业时另乘 G.gemDropK）
+      out.drop = Math.abs(G.SKILL_DROP.elite - 0.075 * 20 / 14) < 1e-9 && Math.abs(G.SKILL_DROP.mob - 0.012 * 20 / 14) < 1e-9 && G.GEM_SKILLS.length === 28; // hunter-kit：+ 索命印；class-d2b1：+ 四种特殊弹；class-d2b2：+ 5 个（掉率常数不变，有职业时另乘 G.gemDropK）；imbue-merge：三个装填并成一个（−2）
       return out;
     }, NEW_SKILLS);
     assert(!r.bad.length && r.sup, '新技能 / 开刃的数据不全：' + JSON.stringify(r));
@@ -17945,7 +17949,7 @@ async function mainBody() {
       out.n = Object.keys(G.VARIANTS).length;
       out.missing = G.GEM_SKILLS.filter((id) => id !== 'cleave').filter((id) => !(G.VARIANTS[id] && G.VARIANTS[id].a && G.VARIANTS[id].b && G.VARIANTS[id].a.name && G.VARIANTS[id].b.name && G.VARIANTS[id].a.desc && G.VARIANTS[id].b.desc));
       // 第一批的 6 个新技能都在表里（第二批 skill-batch2 补齐），宝石技能一共 20 个
-      out.pend = NEW.every((id) => G.GEM_SKILLS.indexOf(id) >= 0 && !!G.VARIANTS[id]) && G.GEM_SKILLS.length === 30; // hunter-kit：+ 索命印
+      out.pend = NEW.every((id) => G.GEM_SKILLS.indexOf(id) >= 0 && !!G.VARIANTS[id]) && G.GEM_SKILLS.length === 28; // hunter-kit：+ 索命印；imbue-merge：三个装填并成一个（−2）
       out.extra = Object.keys(G.VARIANTS).filter((id) => G.GEM_SKILLS.indexOf(id) < 0 || id === 'cleave');
       out.price = G.VARIANT_LVL === 10 && G.VARIANT_CHAR_LVL === 13 && G.SMITH.variant === 20 && G.smithVariantCost(13) === 45 && G.smithVariantCost(20) === 60; // 20 × (1 + 等级 / 10)，取整到 5
       G.debug.pinGems(false); // 真实规则：技能等级 = 成长下限
@@ -17991,7 +17995,7 @@ async function mainBody() {
       G.debug.pinGems(true);
       return out;
     }, NEW_SKILLS);
-    assert(r.n === 30 && !r.missing.length && !r.extra.length && r.price && r.pend, '刻式表不全（class-d2b1 的四种特殊弹、class-d2b2 的 5 个、hunter-kit 的索命印也要有 A / B）：' + JSON.stringify(r));
+    assert(r.n === 28 && !r.missing.length && !r.extra.length && r.price && r.pend, '刻式表不全（class-d2b1 的四种特殊弹、class-d2b2 的 5 个、hunter-kit 的索命印也要有 A / B）：' + JSON.stringify(r));
     assert(!r.lv9 && r.msg9 === '角色 13 级才能选刻式' && r.btn9 === 0 && r.lock9 && r.stored === 30, '角色 12 级不该能选刻式（存档里记着 30 级也不算，且不被改写）：' + JSON.stringify(r));
     assert(r.free && r.refuse && r.paid, '价格不对（第一次免费、之后 13 级 45 火星、不够拒绝）：' + JSON.stringify(r));
     assert(r.combat && r.asleep, '战斗中应拒绝换刻式：' + JSON.stringify(r));
@@ -18053,7 +18057,7 @@ async function mainBody() {
     //   这里的公式按 avgHit / 间隔算是 0.90（实测 0.84：每 0.55 秒一道，开头和收尾少几道），范围 [0.8, 0.95]
     const follow = (x) => x.id === 'arc' && x.v === 'b';
     const bad = r.filter((x) => (tank(x) ? x.r !== 0 : follow(x) ? x.r < 0.8 || x.r > 0.95 : x.total ? x.r < 0.95 || x.r > 1.05 : x.r < 0.9 || x.r > 1.1));
-    assert(r.length === 60 && !bad.length, '比值超出范围：' + JSON.stringify(bad)); // class-d2b1：+ 四种特殊弹 × A / B；class-d2b2：+ 5 个 × A / B；hunter-kit：+ 索命印 × A / B
+    assert(r.length === 56 && !bad.length, '比值超出范围：' + JSON.stringify(bad)); // class-d2b1：+ 四种特殊弹 × A / B；class-d2b2：+ 5 个 × A / B；hunter-kit：+ 索命印 × A / B；imbue-merge：三个装填并成一个（−2 × A / B，装填的 A / B 是雷楔 / 霜霰对铁水）
     return r.map((x) => x.name + ' ' + x.r).join(' / ');
   });
 
@@ -22044,7 +22048,7 @@ async function mainBody() {
       const urls = ids.map((id) => G.icons.url('it-rq-' + id));
       const keys = G.icons.keys();
       const warm = G.icons.rqWarm();
-      const base = G.SLOTS.reduce((n, sl) => n + G.BASES[sl].reduce((m, b) => m + b.names.length, 0), 0) + G.icons.uqIcons().length + 1 + Object.keys(G.SKILLS).length + Object.keys(G.SUPPORTS).length + 7 + 1; // 异常小签 6 → 7（skill-expand 加了流血）；forge-live：8 种通货 → 1 个火星
+      const base = G.SLOTS.reduce((n, sl) => n + G.BASES[sl].reduce((m, b) => m + b.names.length, 0), 0) + G.icons.uqIcons().length + 1 + Object.keys(G.SKILLS).length + 2 + Object.keys(G.SUPPORTS).length + 7 + 1; // 技能 + 2：装填三种元素三个图标（imbue-merge）；异常小签 6 → 7（skill-expand 加了流血）；forge-live：8 种通货 → 1 个火星
       // D5：18 件（含 seal-relics 的五件）+ 巅峰 2 件（G.RELIC_CODEX）
       return {
         n: ids.length, same: ids.slice().sort().join() === G.RELIC_CODEX.slice().sort().join(), bad: ids.filter((id, i) => !/^data:image\/png;base64,/.test(urls[i]) || urls[i].length < 1500), uniq: new Set(urls).size,
@@ -28624,7 +28628,7 @@ async function mainBody() {
 // 职业 D2b-1（class-d2b1）：掌灯人的提灯（点灯 / 借火 / 长明 / 续火 / 灯海）、炉匠的四种特殊弹（铁水弹 / 雷楔 / 霜霰弹 / 反冲弹，各带刻式 A / B）
 // 每一步都只在这一步里给存档套上职业，结束时摘掉（后面的步骤照旧是没有职业的存档）
 // =====================================================================
-const D2B_ROUNDS = ['molten', 'wedge', 'rime', 'recoil'];
+const D2B_ROUNDS = ['imbue', 'recoil']; // imbue-merge：铁水 / 雷楔 / 霜霰三个装填并成一个 imbue
 async function d2bSteps() {
   // 进来时：没有职业；出去时还原
   const clsOn = (c) => ev((c) => {
@@ -28671,10 +28675,10 @@ async function d2bSteps() {
     assert(r.w0 === 0 && r.wC > 0 && r.imp === 'incFire/minionDmg', '提灯的掉落权重 / 隐含不对：' + JSON.stringify(r));
     assert(r.bw.every((s) => s.endsWith(':15')), '词缀 baseW 应补到 15 位：' + r.bw.join(' '));
     assert(r.lamp === 'banner,wand,lantern' && r.focus, '掌灯人应有三种武器、提灯算法器：' + JSON.stringify(r));
-    assert(r.gems === 30 && r.pool0 === 20 && r.old && r.poolC === 30 && r.k0 === 1 && Math.abs(r.kC - 1.5) < 1e-9, '宝石池 / 掉率不对（hunter-kit：+ 索命印，30 / 20）：' + JSON.stringify(r));
-    assert(r.need === 'gun,gun,gun,gun' && r.clsOnly, '装填（铁水 / 雷楔 / 霜霰）只能装在枪上（class-exclusive：原来枪 + 猎弓）、反冲弹只能装在枪上，都只在有职业时掉：' + JSON.stringify(r));
-    assert(JSON.stringify(r.cnt) === JSON.stringify({ guard: 10, hunt: 12, star: 12, lamp: 13, forge: 10 }), '各职业能用的宝石数不对（imbue 批：装填给枪 + 猎弓，夜猎 +3；skill-rework：影步连斩只给双匕、旋风斩只给重兵，烬卫 −1、夜猎 −1；summon-casters：三个召唤只给法器，烬卫 / 夜猎 / 炉匠各 −3；class-exclusive：召唤只给掌灯人、装填只给炉匠，引星人 −4、夜猎 −3；hunter-kit：索命印，夜猎 +1）：' + JSON.stringify(r.cnt));
-    assert(r.per.lamp === 'banner:13,wand:13,lantern:13' && r.per.forge === 'gatling:10,flamer:10,revolver:10', '每把武器能用的宝石数不对：' + JSON.stringify(r.per));
+    assert(r.gems === 28 && r.pool0 === 20 && r.old && r.poolC === 28 && r.k0 === 1 && Math.abs(r.kC - 1.4) < 1e-9, '宝石池 / 掉率不对（hunter-kit：+ 索命印；imbue-merge：三个装填并成一个，28 / 20）：' + JSON.stringify(r));
+    assert(r.need === 'gun,gun' && r.clsOnly, '装填（imbue-merge 起一个技能，元素是刻式）只能装在枪上（class-exclusive：原来枪 + 猎弓）、反冲弹只能装在枪上，都只在有职业时掉：' + JSON.stringify(r));
+    assert(JSON.stringify(r.cnt) === JSON.stringify({ guard: 10, hunt: 12, star: 12, lamp: 13, forge: 8 }), '各职业能用的宝石数不对（tower-star：雷塔改给引星人，引星人 11 → 12、掌灯人 14 → 13；imbue 批：装填给枪 + 猎弓，夜猎 +3；skill-rework：影步连斩只给双匕、旋风斩只给重兵，烬卫 −1、夜猎 −1；summon-casters：三个召唤只给法器，烬卫 / 夜猎 / 炉匠各 −3；class-exclusive：召唤只给掌灯人、装填只给炉匠，引星人 −4、夜猎 −3；hunter-kit：索命印，夜猎 +1）：' + JSON.stringify(r.cnt));
+    assert(r.per.lamp === 'banner:13,wand:13,lantern:13' && r.per.forge === 'gatling:8,flamer:8,revolver:8', '每把武器能用的宝石数不对：' + JSON.stringify(r.per));
     return JSON.stringify(r.cnt) + ' · 掌灯人 ' + r.per.lamp;
   });
 
@@ -28689,7 +28693,7 @@ async function d2bSteps() {
         out.basic = G.weaponBasic();
         out.ws = G.weaponSkill();
         out.spells = ['arc', 'meteor', 'frostline', 'icefall', 'discharge', 'tether', 'blackhole', 'vortex', 'ember', 'nova', 'blackflame', 'thrall', 'colossus', 'pyre'].filter((id) => G.canCast(id)).length;
-        out.round = !!G.castBlock('molten');
+        out.round = !!G.castBlock('imbue');
         for (const c of ['guard', 'hunt', 'star', 'forge']) {
           G.save.cls = c;
           out[c] = G.canEquip(L);
@@ -28697,19 +28701,19 @@ async function d2bSteps() {
         G.save.cls = 'forge';
         for (const [t, bi] of [['gatling', 8], ['flamer', 9], ['revolver', 12]]) {
           G.save.equip.weapon = G.rollItem(20, 1, 'weapon', bi);
-          out[t] = ['molten', 'wedge', 'rime', 'recoil'].every((id) => G.canCast(id));
+          out[t] = ['imbue', 'recoil'].every((id) => G.canCast(id));
         }
         delete G.save.equip.weapon;
-        out.none = ['molten', 'wedge', 'rime', 'recoil'].map((id) => (G.castBlock(id) || {}).why).join();
+        out.none = ['imbue', 'recoil'].map((id) => (G.castBlock(id) || {}).why).join();
         G.save.equip.weapon = T.stdBlade(20);
-        out.blade = ['molten', 'wedge', 'rime', 'recoil'].map((id) => (G.castBlock(id) || {}).why).join();
+        out.blade = ['imbue', 'recoil'].map((id) => (G.castBlock(id) || {}).why).join();
         return out;
       })
     );
     assert(r.lampEq && !r.guard && !r.hunt && !r.star && !r.forge, '只有掌灯人能装提灯：' + JSON.stringify(r));
     assert(r.basic === 'basic_lantern' && r.ws === 'lendfire' && r.spells === 13 && r.round, '提灯：普攻点灯、R 借火，7 个法术 + 6 个通用都能放（tower-star：雷塔改给引星人，14 → 13），特殊弹不行：' + JSON.stringify(r));
-    assert(r.gatling && r.flamer && r.revolver && r.none === 'weapon,weapon,weapon,weapon' && r.blade === 'weapon,weapon,weapon,weapon', '特殊弹要拿着枪：' + JSON.stringify(r));
-    return '提灯 14 个宝石，特殊弹 3 种枪都能放';
+    assert(r.gatling && r.flamer && r.revolver && r.none === 'weapon,weapon' && r.blade === 'weapon,weapon', '特殊弹要拿着枪：' + JSON.stringify(r));
+    return '提灯 13 个宝石，装填 / 反冲弹 3 种枪都能放';
   }));
 
   await step('D2b-1·长明：熄烛者掉（有职业的存档 25%，连续 2 次没掉下一次必掉，保底单独计）；没有职业的存档不掷，随机数一次都不取', async () => {
@@ -29178,10 +29182,10 @@ async function d2b2Steps() {
         dur: [G.SKILL_BASE.snare.mine.dur, G.SKILL_BASE.snare.mine.max, G.SKILL_BASE.heartfire.hbuff.dur].join(),
       };
     }, D2B2_GEMS);
-    assert(r.gems === 30 && r.pool0 === 20 && r.old && r.poolC === 30 && r.k0 === 1 && Math.abs(r.kC - 1.5) < 1e-9, '宝石池 / 掉率不对（hunter-kit：+ 索命印，30 / 20）：' + JSON.stringify(r));
+    assert(r.gems === 28 && r.pool0 === 20 && r.old && r.poolC === 28 && r.k0 === 1 && Math.abs(r.kC - 1.4) < 1e-9, '宝石池 / 掉率不对（hunter-kit：+ 索命印；imbue-merge：−2，28 / 20）：' + JSON.stringify(r));
     assert(r.cls && r.vars && r.need === 'huntgun,melee,heavy,heavy,hunt' && r.heavy === 'blade,hammer,katana', '新宝石应职业专属、带 A / B、按武器分组：' + JSON.stringify(r));
-    assert(JSON.stringify(r.cnt) === JSON.stringify({ guard: 10, hunt: 12, star: 12, lamp: 13, forge: 10 }), '各职业能用的宝石数不对（imbue 批：装填给枪 + 猎弓，夜猎 +3；skill-rework：影步连斩只给双匕、旋风斩只给重兵，烬卫 −1、夜猎 −1；summon-casters：三个召唤只给法器，烬卫 / 夜猎 / 炉匠各 −3；class-exclusive：召唤只给掌灯人、装填只给炉匠，引星人 −4、夜猎 −3；hunter-kit：索命印，夜猎 +1）：' + JSON.stringify(r.cnt));
-    assert(r.per.guard === 'blade:10,hammer:10,katana:10' && r.per.hunt === 'daggers:9,huntbow:8,emberbow:8' && r.per.forge === 'gatling:10,flamer:10,revolver:10', '每把武器能用的宝石数不对：' + JSON.stringify(r.per));
+    assert(JSON.stringify(r.cnt) === JSON.stringify({ guard: 10, hunt: 12, star: 12, lamp: 13, forge: 8 }), '各职业能用的宝石数不对（tower-star：雷塔改给引星人，引星人 11 → 12、掌灯人 14 → 13；imbue 批：装填给枪 + 猎弓，夜猎 +3；skill-rework：影步连斩只给双匕、旋风斩只给重兵，烬卫 −1、夜猎 −1；summon-casters：三个召唤只给法器，烬卫 / 夜猎 / 炉匠各 −3；class-exclusive：召唤只给掌灯人、装填只给炉匠，引星人 −4、夜猎 −3；hunter-kit：索命印，夜猎 +1）：' + JSON.stringify(r.cnt));
+    assert(r.per.guard === 'blade:10,hammer:10,katana:10' && r.per.hunt === 'daggers:9,huntbow:8,emberbow:8' && r.per.forge === 'gatling:8,flamer:8,revolver:8', '每把武器能用的宝石数不对：' + JSON.stringify(r.per));
     assert(r.who === 'snare:hunt/forge brace:guard/hunt scorch:guard heartfire:guard leapshot:hunt', '谁能用不对：' + r.who);
     assert(r.dur === '7,3,16', '持续时间不对（绊雷 7 秒最多 3 枚、心火 16 秒）：' + r.dur);
     return JSON.stringify(r.cnt) + ' · ' + r.who;
@@ -29212,13 +29216,13 @@ async function d2b2Steps() {
       S.level = lvl0;
       S.skills = sk0;
       const old = new Set(G.gemDropPool(undefined));
-      const NEW = ['molten', 'wedge', 'rime', 'recoil', 'snare', 'brace', 'scorch', 'heartfire', 'leapshot', 'deathmark'];
+      const NEW = ['imbue', 'recoil', 'snare', 'brace', 'scorch', 'heartfire', 'leapshot', 'deathmark'];
       const all = new Set([...b.ids, ...c.ids, ...d.ids]);
       return { n0: a.n, ids0: a.ids.length, bad0: a.ids.filter((id) => !old.has(id) || NEW.indexOf(id) >= 0), all: all.size, miss: G.GEM_SKILLS.filter((id) => !all.has(id)) };
     });
     assert(r.n0 === 6000 && !r.bad0.length && r.ids0 === 20, '没有职业时挑到了职业专属的宝石：' + JSON.stringify(r));
-    assert(r.all === 30 && !r.miss.length, '有职业时有的宝石挑不出来：' + JSON.stringify(r));
-    return '没有职业 ' + r.ids0 + ' 种；有职业 30 种都挑过';
+    assert(r.all === 28 && !r.miss.length, '有职业时有的宝石挑不出来：' + JSON.stringify(r));
+    return '没有职业 ' + r.ids0 + ' 种；有职业 28 种都挑过';
   });
 
   await step('D2b-2·绑定：烬卫拿重兵能放烬甲 / 燎地 / 心火；夜猎拿双匕能放烬甲，拿猎弓能放绊雷 / 跳射；炉匠拿枪能放绊雷；武器不对时放不出来', lvlFree(async () => {
@@ -29758,13 +29762,18 @@ async function d2b2Steps() {
       const at = await ev(() => {
         STV();
         const b = document.querySelector('#status-row [data-st="aura-nova"]').getBoundingClientRect();
-        // 格子后面正好压着一件掉落的名牌：说明不该被它换掉
-        const la = G.world.lootLabelAt, l = { kind: 'cur', data: 'augment', x: G.player.x, z: G.player.z };
-        window.__stLoot = [0, () => (G.world.lootLabelAt = la)];
-        G.world.lootLabelAt = () => (window.__stLoot[0]++, l);
         return [b.left + b.width / 2, b.top + b.height / 2];
       });
       await page.mouse.move(at[0], at[1]);
+      // 先等格子的说明出来，再在它后面摆掉落的名牌：名牌先摆、鼠标后到的话，中间跑过的那一帧鼠标还不在格子上，
+      // 地面提示照规矩出来（负载重时才有那一帧，这一步就偶尔挂）。名牌用真有的辅助宝石，万一被换掉也只是断言不过、不会页面报错
+      await until(() => document.getElementById('tip').classList.contains('on') && document.getElementById('tip').textContent.includes('霜环'), null, 10000);
+      await ev(() => {
+        // 格子后面正好压着一件掉落的名牌：说明不该被它换掉
+        const la = G.world.lootLabelAt, l = { kind: 'support', data: Object.keys(G.SUPPORTS)[0], x: G.player.x, z: G.player.z };
+        window.__stLoot = [0, () => (G.world.lootLabelAt = la)];
+        G.world.lootLabelAt = () => (window.__stLoot[0]++, l);
+      });
       await frames(4);
       await page.mouse.down({ button: 'right' });
       m = await ev(() => ({ tip: document.getElementById('tip').classList.contains('on') ? document.getElementById('tip').textContent : '', held: G.input.mouse.b[2], ret: document.getElementById('reticle').className, open: G.ui.isOpen(), loot: window.__stLoot[0] }));
@@ -32032,14 +32041,16 @@ async function ultSteps() {
         G.holdSave(true);
         const back = JSON.parse(localStorage.getItem('cinder-abyss-save-v1'));
         const extra = Object.keys(back).filter((k) => !(k in raw));
-        return { bar: s.bar.slice(), imbue: s.imbue || null, on: G.imbueOn(), skills: !!(s.skills.molten && s.skills.rime), socks: !!(s.sockets.molten && s.sockets.rime), extra, savedImbue: back.imbue || null, savedBar: back.bar };
+        return { bar: s.bar.slice(), imbue: s.imbue || null, on: G.imbueOn(), elem: G.SKILLS.imbue.elem, skills: !!s.skills.imbue, socks: !!s.sockets.imbue, extra, savedImbue: back.imbue || null, savedBar: back.bar, savedSk: !!(back.skills.molten && back.skills.rime) };
       });
     }
-    assert(out[23].bar[0] === 'molten' && out[23].bar[3] === 'rime' && out[23].on === 'molten', '23 级：装填照旧在技能栏上：' + JSON.stringify(out[23]));
+    // imbue-merge：两种老装填并成一个装填（铁水，装着的那种）；霜霰的格子在新代码里空着。存档照样把老装填写回去（退回旧版本用，见 game.js「装填合并」）：
+    // 装着的写回 molten，霜霰写回原来的 E 格（24 级起旧版本读档时弹药匠又把它挪进已学里）
+    assert(out[23].bar[0] === 'imbue' && out[23].bar[3] === null && out[23].on === 'imbue' && out[23].elem === 'fire', '23 级：装填（铁水）照旧在技能栏上：' + JSON.stringify(out[23]));
     for (const L of [24, 25]) {
       const o = out[L];
-      assert(o.bar.indexOf('molten') < 0 && o.bar.indexOf('rime') < 0 && o.imbue === 'molten' && o.on === 'molten' && o.skills && o.socks, L + ' 级：装填挪进装填槽，铁水照样装着，两颗都还学着、辅助照镶：' + JSON.stringify(o));
-      assert(o.savedImbue === 'molten' && o.savedBar[0] === null && o.savedBar[3] === null, L + ' 级：存档里装填槽就是 imbue，技能栏那两格空出来：' + JSON.stringify(o));
+      assert(o.bar.indexOf('imbue') < 0 && o.imbue === 'imbue' && o.on === 'imbue' && o.elem === 'fire' && o.skills && o.socks, L + ' 级：装填挪进装填槽，铁水照样装着、辅助照镶：' + JSON.stringify(o));
+      assert(o.savedImbue === 'molten' && o.savedBar[0] === null && o.savedBar[3] === 'rime' && o.savedSk, L + ' 级：存档里装填槽写回 molten，左键格空出来（霜霰的老格子照旧写回）：' + JSON.stringify(o));
     }
     for (const L of [23, 24, 25]) assert(out[L].extra.length === 0, L + ' 级：不该多写存档键：' + JSON.stringify(out[L].extra));
     return '7 条按等级解锁；24 级起技能栏空出 ' + out[24].bar.filter((b) => !b).length + ' 格（含右键）';
@@ -32299,7 +32310,7 @@ async function ultSteps() {
     return '神射 0 层 ' + r.a.dmg + ' → 5 层 ' + r.b.dmg + '；装填 ×' + r.imK;
   });
 
-  await step('炉匠被动·弹药匠：24 级起技能页武器技右边多一格「装填槽」（23 级没有）；装填绑不上技能栏（点技能栏的按键或拖上去都进装填槽）、点「装填槽」装上 / 再点卸下；装填槽里的装填照样生效、和光环一起排保留；忘掉 / 没学的装填自动卸下；读档后原样', async () => {
+  await step('炉匠被动·弹药匠：24 级起技能页武器技右边多一格「装填槽」（23 级没有）；装填绑不上技能栏（点技能栏的按键或拖上去都进装填槽）、点「装填槽」装上 / 再点卸下；装填槽里的装填照样生效、和光环一起排保留；忘掉 / 没学的装填自动卸下；装填槽里换元素（刻式）照样装着；读档后原样', async () => {
     await loadRaw(23, null, 'forge');
     const r23 = await ev(() => {
       G.ui.hideTitle && G.ui.hideTitle();
@@ -32313,61 +32324,65 @@ async function ultSteps() {
       const P = G.player, s = G.save, out = {};
       U.arena('off');
       U.wpn('gatling');
-      s.skills.molten = 3;
-      s.skills.wedge = 3;
-      s.sockets.molten = [null, null, null];
-      s.sockets.wedge = [null, null, null];
+      s.skills.imbue = 3; // imbue-merge：只有一个装填，元素是刻式
+      s.sockets.imbue = [null, null, null];
       G.computeStats();
-      out.bind = G.bindSkill(0, 'molten');
+      out.bind = G.bindSkill(0, 'imbue');
       out.afterBind = { bar: s.bar.slice(), imbue: s.imbue || null, on: G.imbueOn() };
-      // 技能页：装填槽一格、技能行里装填只有「装填槽」一个按钮
+      // 技能页：装填槽一格、技能行里装填只有一个按钮（装着时写「卸下」）
       G.ui.hideTitle && G.ui.hideTitle();
       G.ui.open('skills');
       const cell = document.querySelector('#panel-win .imbslot');
-      out.cell = cell ? [cell.textContent.includes('装填槽'), cell.textContent.includes(G.SKILLS.molten.name)] : null;
-      const row = document.querySelector('#panel-win .sk-row[data-act="sk-sel"][data-skill="wedge"]');
+      out.cell = cell ? [cell.textContent.includes('装填槽'), cell.getAttribute('data-skill') === 'imbue'] : null;
+      const row = document.querySelector('#panel-win .sk-row[data-act="sk-sel"][data-skill="imbue"]');
       if (row) row.click(); // 技能卡只画选中的那一个
-      const btn = document.querySelector('#panel-win [data-act="imbslot"][data-skill="wedge"]');
+      const btn = document.querySelector('#panel-win [data-act="imbslot"][data-skill="imbue"]');
       out.btn = !!btn;
-      out.bindBtns = document.querySelectorAll('#panel-win [data-act="bind"][data-skill="wedge"]').length;
+      out.bindBtns = document.querySelectorAll('#panel-win [data-act="bind"][data-skill="imbue"]').length;
       if (btn) btn.click();
-      out.afterClick = { imbue: s.imbue || null, on: G.imbueOn(), bar: s.bar.slice() };
-      const btn2 = document.querySelector('#panel-win [data-act="imbslot"][data-skill="wedge"]');
-      if (btn2) btn2.click();
       out.afterUnload = { imbue: s.imbue || null, on: G.imbueOn() };
+      const btn2 = document.querySelector('#panel-win [data-act="imbslot"][data-skill="imbue"]');
+      if (btn2) btn2.click();
+      out.afterClick = { imbue: s.imbue || null, on: G.imbueOn(), bar: s.bar.slice() };
       G.ui.close();
+      // 装着时换元素（刻式，第一次免费）：照样装在装填槽里，子弹换成雷楔
+      const sv = G.setVariant('imbue', 'a');
+      const ctxA = G.skillCtx(G.weaponBasic());
+      out.light = { ok: sv.ok, on: G.imbueOn(), elem: ctxA.imb && ctxA.imb.elem, light: ctxA.extra.light > 0 };
+      G.setVariant('imbue', 'o'); // 换回铁水（下面查火）；第二次要火星，钱不够就留在雷楔
+      if ((s.variants.imbue || 'o') !== 'o') (s.spark = (s.spark || 0) + G.variantCost('imbue')), G.setVariant('imbue', 'o');
       // 装上后放一枪：子弹带着装填的元素伤害
-      G.imbueSlot('molten');
+      G.imbueSlot('imbue');
       const ctx = G.skillCtx(G.weaponBasic());
-      out.ctx = !!(ctx.imb && ctx.imb.id === 'molten' && ctx.extra.fire > 0);
-      out.reserve = +G.auraReserve('molten').toFixed(2);
+      out.ctx = !!(ctx.imb && ctx.imb.id === 'imbue' && ctx.extra.fire > 0);
+      out.reserve = +G.auraReserve('imbue').toFixed(2);
       out.reserved = P.reservePct;
-      // 存档往返
+      // 存档往返（老装填的写回见「装填合并」：这份存档里没有老装填，就写 imbue）
       G.holdSave(false);
       G.persist();
       G.holdSave(true);
       const back = JSON.parse(localStorage.getItem('cinder-abyss-save-v1'));
-      out.saved = { imbue: back.imbue, inBar: back.bar.indexOf('molten') >= 0 };
+      out.saved = { imbue: back.imbue, inBar: back.bar.indexOf('imbue') >= 0 };
       // 忘掉（没学）：自动卸下
-      delete s.skills.molten;
+      delete s.skills.imbue;
       G.tick(1 / 60);
       out.forgot = { imbue: s.imbue || null, on: G.imbueOn() };
-      s.skills.molten = 3;
-      // 用技能点学会一个装填（skillpt-live）：不上技能栏，等着进装填槽
+      // 用技能点学会装填（skillpt-live）：不上技能栏，等着进装填槽
       const pt0 = s.skPt;
       s.skPt = 50;
       s.bar = ['snare', null, null, null];
-      const lr = G.learnSkillPt('rime');
-      out.learn = { ok: !!lr, slot: lr ? lr.slot : null, inBar: s.bar.indexOf('rime') >= 0, known: !!s.skills.rime };
+      const lr = G.learnSkillPt('imbue');
+      out.learn = { ok: !!lr, slot: lr ? lr.slot : null, inBar: s.bar.indexOf('imbue') >= 0, known: !!s.skills.imbue };
       s.skPt = pt0;
       return out;
     });
     assert(!r23, '23 级技能页没有装填槽');
-    assert(r.bind && r.afterBind.bar.indexOf('molten') < 0 && r.afterBind.imbue === 'molten' && r.afterBind.on === 'molten', '绑技能栏 → 进装填槽、装上：' + JSON.stringify(r));
-    assert(r.cell && r.cell.every(Boolean) && r.btn && r.bindBtns === 0, '技能页：装填槽一格写着装着的那种；装填只有「装填槽」按钮：' + JSON.stringify(r));
-    assert(r.afterClick.imbue === 'wedge' && r.afterClick.on === 'wedge' && r.afterClick.bar.indexOf('wedge') < 0 && r.afterUnload.imbue === null && !r.afterUnload.on, '点「装填槽」换成雷楔、再点卸下：' + JSON.stringify(r));
+    assert(r.bind && r.afterBind.bar.indexOf('imbue') < 0 && r.afterBind.imbue === 'imbue' && r.afterBind.on === 'imbue', '绑技能栏 → 进装填槽、装上：' + JSON.stringify(r));
+    assert(r.cell && r.cell.every(Boolean) && r.btn && r.bindBtns === 0, '技能页：装填槽一格写着装填；装填只有「装填槽 / 卸下」一个按钮：' + JSON.stringify(r));
+    assert(r.afterUnload.imbue === null && !r.afterUnload.on && r.afterClick.imbue === 'imbue' && r.afterClick.on === 'imbue' && r.afterClick.bar.indexOf('imbue') < 0, '点「卸下」卸下、再点「装填槽」装上：' + JSON.stringify(r));
+    assert(r.light.ok && r.light.on === 'imbue' && r.light.elem === 'light' && r.light.light, '装填槽里换元素（刻式）：照样装着、子弹带闪电：' + JSON.stringify(r.light));
     assert(r.ctx && r.reserve > 0 && r.reserved >= r.reserve - 0.01, '装填槽里的照样生效、照样保留：' + JSON.stringify(r));
-    assert(r.saved.imbue === 'molten' && !r.saved.inBar && r.forgot.imbue === null && !r.forgot.on, '存档原样；忘掉自动卸下：' + JSON.stringify(r));
+    assert(r.saved.imbue === 'imbue' && !r.saved.inBar && r.forgot.imbue === null && !r.forgot.on, '存档原样；忘掉自动卸下：' + JSON.stringify(r));
     assert(r.learn.ok && r.learn.known && r.learn.slot === -1 && !r.learn.inBar, '用技能点学会的装填不上技能栏：' + JSON.stringify(r.learn));
     return '保留 ' + r.reserve + '%';
   });
@@ -34415,9 +34430,8 @@ async function lootWarmStep() {
 }
 
 async function imbueSteps() {
-  const IMB = ['molten', 'wedge', 'rime'];
   const on = (c) => ev((c) => {
-    window.__imbSave = { cls: G.save.cls, lock: G.save.clsLock, bar: G.save.bar.slice(), variants: JSON.stringify(G.save.variants || {}), skills: JSON.stringify(G.save.skills) };
+    window.__imbSave = { cls: G.save.cls, lock: G.save.clsLock, bar: G.save.bar.slice(), variants: JSON.stringify(G.save.variants || {}), vfree: JSON.stringify(G.save.variantFree || {}), spark: G.save.spark, skills: JSON.stringify(G.save.skills) };
     G.save.cls = c;
     G.save.clsLock = {};
     delete G.save.imbue;
@@ -34437,6 +34451,13 @@ async function imbueSteps() {
       },
       ticks(n) { for (let i = 0; i < n; i++) G.tick(1 / 60); },
       tap(slot) { G.input.tap[slot] = 1; G.tick(1 / 60); G.input.tap[slot] = 0; },
+      // 装填的元素（imbue-merge：刻式 o 铁水 / a 雷楔 / b 霜霰），直接改存档、不走价钱
+      el(v) {
+        if (v === 'o') delete G.save.variants.imbue;
+        else G.save.variants.imbue = v;
+        G.applyVariants();
+        G.computeStats();
+      },
     };
   }, c);
   const off = () => ev(() => {
@@ -34448,6 +34469,8 @@ async function imbueSteps() {
     G.save.bar = o.bar || [null, null, null, null];
     G.save.skills = JSON.parse(o.skills || '{}');
     G.save.variants = JSON.parse(o.variants || '{}');
+    G.save.variantFree = JSON.parse(o.vfree || '{}');
+    if (o.spark !== undefined) G.save.spark = o.spark;
     delete G.save.imbue;
     G.applyVariants();
     const P = G.player;
@@ -34471,40 +34494,56 @@ async function imbueSteps() {
     }
   };
 
-  await step('装填·开关：轻点装上（0.3 秒出手）、再点卸下（当场、不锁）；装另一种直接换过去（同一时间只有一种），装上 / 换完三颗都锁 1 秒；保留 15% 魔力，和两个光环放得下；拿下技能栏就卸下；拿近战武器不生效也不占保留；存档里只在装着时有 imbue', lvlFree(async () => {
+  await step('装填·开关：轻点装上（0.3 秒出手）、再点卸下（当场、不锁），装上后锁 1 秒；元素是刻式（imbue-merge：铁水 / 雷楔 / 霜霰），装着时在技能页换元素照样装着、第一次免费；保留 15% 魔力，和两个光环放得下；拿下技能栏就卸下；拿近战武器不生效也不占保留；存档里只在装着时有 imbue', lvlFree(async () => {
     const r = await withImb('forge', () =>
       ev(() => {
         const P = G.player, S = G.save, out = {};
         IM.wield('gatling');
-        for (const id of ['molten', 'wedge', 'rime', 'blackflame', 'nova']) S.skills[id] = 20;
-        S.bar = [null, null, 'molten', 'wedge'];
+        for (const id of ['imbue', 'blackflame', 'nova']) S.skills[id] = 20;
+        IM.el('o');
+        delete S.variantFree.imbue;
+        S.bar = [null, null, 'imbue', null];
         G.computeStats();
         out.r0 = P.reservePct;
         IM.tap(2);
-        out.cast = !!(P.cast && P.cast.id === 'molten');
+        out.cast = !!(P.cast && P.cast.id === 'imbue');
         IM.ticks(30);
-        out.on1 = G.imbueOn();
+        out.on1 = [G.imbueOn(), G.SKILLS.imbue.elem].join();
         out.r1 = P.reservePct;
-        out.lock = [P.cds.molten > 0, P.cds.wedge > 0, P.cds.rime > 0].join();
-        IM.tap(3);
+        out.lock = String(P.cds.imbue > 0);
+        IM.tap(2);
         IM.ticks(10);
         out.locked = G.imbueOn();
         IM.ticks(70);
-        IM.tap(3);
-        IM.ticks(30);
-        out.sw = G.imbueOn();
-        out.json1 = JSON.stringify(S).indexOf('"imbue":"wedge"') >= 0;
-        IM.ticks(70);
-        IM.tap(3); // 卸下：当场生效
-        out.offNow = [String(G.imbueOn()), !!P.cast, P.cds.wedge > 0].join(); // String：[null].join() 是空串
-        out.json0 = JSON.stringify(S).indexOf('"imbue"') < 0;
+        // 换元素（技能页的刻式）：装着的照样装着，附带的元素跟着换；第一次免费，第二次付火星
+        G.clearEnemies();
+        S.spark = 1e6;
+        G.ui.update(); // 先让技能栏 / 状态栏按铁水画一遍（换元素后要重画）
+        G.status.tick(0, true);
+        const sv = G.setVariant('imbue', 'a'), ctx = G.skillCtx('basic_gatling');
+        out.sw = [sv.ok, sv.cost || 0, G.imbueOn(), G.SKILLS.imbue.elem, ctx.extra.light > 0, !ctx.extra.fire].join();
+        // 技能栏格子、状态栏那一格的图标跟着元素换（同一个 id；imbue-merge）
+        G.ui.update();
+        G.status.tick(0, true);
+        const slotImg = document.querySelectorAll('#slots .slot')[2].querySelector('.s-img').className;
+        const stTile = document.querySelector('#status-row .st[data-st="imbue-imbue"] .st-i');
+        out.hudIc = [slotImg.indexOf(G.icons.cls('sk-wedge')) >= 0, slotImg.indexOf(G.icons.cls('sk-molten')) < 0, !!stTile && stTile.innerHTML === G.icons.html('sk-wedge')].join();
+        const sv2 = G.setVariant('imbue', 'b');
+        out.sw2 = [sv2.ok, sv2.cost === G.smithVariantCost(S.level), S.spark === 1e6 - sv2.cost, G.SKILLS.imbue.elem, G.SKILLS.imbue.full].join();
+        G.setVariant('imbue', 'a');
+        S.spark = 0;
+        out.poor = G.setVariant('imbue', 'o').ok + ',' + G.SKILLS.imbue.elem; // 火星不够：换不了
+        out.json1 = JSON.parse(JSON.stringify(S)).imbue === 'imbue'; // 存档顶层的 imbue 键（装填的技能 id 也叫 imbue，不能按文本找）
+        IM.tap(2); // 卸下：当场生效
+        out.offNow = [String(G.imbueOn()), !!P.cast, P.cds.imbue > 0].join(); // String：[null].join() 是空串
+        out.json0 = !('imbue' in JSON.parse(JSON.stringify(S)));
         // 按住不放：只认轻点，不会来回切
         G.input.keys.KeyQ = true;
         IM.ticks(60);
         G.input.keys.KeyQ = false;
         out.hold = G.imbueOn();
         // 保留：黑焰 + 霜环 + 装填
-        S.bar = ['blackflame', 'nova', 'molten', null];
+        S.bar = ['blackflame', 'nova', 'imbue', null];
         P.cds = {};
         IM.tap(2);
         IM.ticks(30);
@@ -34521,37 +34560,40 @@ async function imbueSteps() {
         IM.ticks(2);
         out.unslot = [S.imbue === undefined, P.reservePct].join();
         // 喷枪的火舌、绊雷不装填；散钉、飞刃、机炮开火装填
-        S.bar = [null, null, 'rime', null];
-        S.imbue = 'rime';
-        G.computeStats();
+        S.bar = [null, null, 'imbue', null];
+        S.imbue = 'imbue';
+        IM.el('b');
         out.fits = ['basic_gatling', 'nails', 'blade', 'snare', 'recoil', 'basic_flamer', 'arc'].map((id) => id + ':' + (G.skillCtx(id).imb ? 1 : 0)).join(' ');
         delete S.imbue;
         return out;
       })
     );
-    assert(r.r0 === 0 && r.cast && r.on1 === 'molten' && r.r1 === 15, '轻点装上：0.3 秒出手、保留 15%：' + JSON.stringify(r));
-    assert(r.lock === 'true,true,true' && r.locked === 'molten', '装上后三颗装填一起锁 1 秒，锁着时换不了：' + JSON.stringify(r));
-    assert(r.sw === 'wedge' && r.json1, '装另一种直接换过去，存档里记着：' + JSON.stringify(r));
+    assert(r.r0 === 0 && r.cast && r.on1 === 'imbue,fire' && r.r1 === 15, '轻点装上（原式铁水，火焰）：0.3 秒出手、保留 15%：' + JSON.stringify(r));
+    assert(r.lock === 'true' && r.locked === 'imbue', '装上后锁 1 秒，锁着时卸不下：' + JSON.stringify(r));
+    assert(r.hudIc === 'true,true,true', '换成雷楔后技能栏格子和状态栏的图标应换成雷楔：' + r.hudIc);
+    assert(r.sw === 'true,0,imbue,light,true,true' && r.json1, '换成雷楔（第一次免费）：装着的照样装着，附带的换成闪电，存档里记着：' + JSON.stringify(r));
+    assert(r.sw2 === 'true,true,true,cold,霜霰装填' && r.poor === 'false,light', '再换（霜霰）按刻式的价付火星，火星不够换不了：' + JSON.stringify(r));
     assert(r.offNow === 'null,false,false' && r.json0, '再点一下当场卸下、不出手、不锁，存档里没有 imbue：' + JSON.stringify(r));
     assert(r.hold === null, '按住不放不该来回切：' + JSON.stringify(r));
-    assert(r.aura === '58,molten,true,true', '黑焰 25% + 霜环 18% + 装填 15% 放得下：' + JSON.stringify(r));
-    assert(r.melee === 'null,43,molten' && r.back === 'molten', '拿近战武器时不生效、不占保留（存档里还记着），换回枪恢复：' + JSON.stringify(r));
+    assert(r.aura === '58,imbue,true,true', '黑焰 25% + 霜环 18% + 装填 15% 放得下：' + JSON.stringify(r));
+    assert(r.melee === 'null,43,imbue' && r.back === 'imbue', '拿近战武器时不生效、不占保留（存档里还记着），换回枪恢复：' + JSON.stringify(r));
     assert(r.unslot === 'true,43', '从技能栏拿下就卸下：' + JSON.stringify(r));
     assert(r.fits === 'basic_gatling:1 nails:1 blade:1 snare:0 recoil:1 basic_flamer:0 arc:0', '物理投射物才装填（喷枪的火舌、绊雷、法术不算）：' + r.fits);
     return '装上 / 换 / 卸下 / 锁都对，保留 ' + r.aura + '，' + r.fits;
   }));
 
-  await step('装填·效果和上限：铁水打死炸铁水（一次出手 1 摊、每秒最多 3 摊）；雷楔钉满 3 枚放电（同一次出手对同一个敌人只钉 1 枚、最多放 1 次电）；霜霰穿过 / 打死炸冰屑（一次出手 1 次）、打冰缓的更痛；附带的伤害按等级；触发不再触发装填', lvlFree(async () => {
+  await step('装填·效果和上限（三种元素 = 装填的三种刻式）：铁水打死炸铁水（一次出手 1 摊、每秒最多 3 摊）；雷楔钉满 3 枚放电（同一次出手对同一个敌人只钉 1 枚、最多放 1 次电）；霜霰穿过 / 打死炸冰屑（一次出手 1 次）、打冰缓的更痛；附带的伤害按等级；触发不再触发装填', lvlFree(async () => {
     const r = await withImb('forge', () =>
       ev(() => {
         const P = G.player, S = G.save, St = G.state.stats, out = {};
         IM.wield('gatling');
-        for (const id of ['molten', 'wedge', 'rime']) S.skills[id] = 20;
-        const run = (id, mk, secs) => {
+        S.skills.imbue = 20;
+        const run = (v, mk, secs) => {
           G.clearEnemies();
           G.resetRanged();
-          S.bar = [null, null, id, null];
-          S.imbue = id;
+          IM.el(v);
+          S.bar = [null, null, 'imbue', null];
+          S.imbue = 'imbue';
           P.cds = {};
           G.computeStats();
           const es = mk();
@@ -34569,21 +34611,29 @@ async function imbueSteps() {
           return o;
         };
         const pack = (hp) => [[5, 0], [5.6, 0.8], [5.6, -0.8], [6.3, 0], [6.6, 0.9], [6.6, -0.9]].map(([dx, dz]) => T.mob('husk', dx, dz, { hp }));
-        out.molten = run('molten', () => pack(40), 2);
-        out.wedge = run('wedge', () => [T.mob('brute', 6, 0, { elite: true })], 2);
-        out.rime = run('rime', () => [0, 1, 2, 3].map((i) => T.mob('husk', 4 + i * 0.9, 0)), 2);
+        out.molten = run('o', () => pack(40), 2);
+        out.wedge = run('a', () => [T.mob('brute', 6, 0, { elite: true })], 2);
+        out.rime = run('b', () => [0, 1, 2, 3].map((i) => T.mob('husk', 4 + i * 0.9, 0)), 2);
+        // 别的元素的效果不跟着出（铁水不钉雷楔、雷楔不炸冰屑……）
+        out.only = [out.molten.zp + out.molten.sh, out.wedge.sp + out.wedge.sh, out.rime.sp + out.rime.zp].join();
         // 附带伤害按宝石等级
-        S.imbue = 'molten';
-        S.bar = [null, null, 'molten', null];
-        S.skills.molten = 1;
+        IM.el('o');
+        S.imbue = 'imbue';
+        S.bar = [null, null, 'imbue', null];
+        S.skills.imbue = 1;
         out.add1 = G.skillCtx('basic_gatling').extra.fire;
-        S.skills.molten = 20;
+        S.skills.imbue = 20;
         out.add20 = G.skillCtx('basic_gatling').extra.fire;
+        IM.el('a');
+        out.addL = +G.skillCtx('basic_gatling').extra.light.toFixed(4);
+        IM.el('b');
+        out.addC = +G.skillCtx('basic_gatling').extra.cold.toFixed(4);
         delete S.imbue;
         // 散钉一把钉进一群：最多放 1 次电
         S.skills.nails = 20;
-        S.bar = ['nails', null, 'wedge', null];
-        S.imbue = 'wedge';
+        IM.el('a');
+        S.bar = ['nails', null, 'imbue', null];
+        S.imbue = 'imbue';
         G.computeStats();
         G.clearEnemies();
         const es = [[3, 0], [3.3, 0.6], [3.3, -0.6], [3.7, 0.3], [3.7, -0.3]].map(([dx, dz]) => T.mob('husk', dx, dz));
@@ -34603,72 +34653,154 @@ async function imbueSteps() {
     assert(r.molten.sp >= 1 && r.molten.sp <= 6, '铁水：打死的怪炸开铁水，每秒最多 3 摊：' + JSON.stringify(r.molten));
     assert(r.wedge.zp >= 2 && r.wedge.dmg > 0, '雷楔：钉满 3 枚就放电：' + JSON.stringify(r.wedge));
     assert(r.rime.sh >= 2, '霜霰：机炮的子弹穿过第一只时炸冰屑：' + JSON.stringify(r.rime));
+    assert(r.only === '0,0,0', '每种元素只出自己的效果：' + JSON.stringify(r));
     assert(Math.abs(r.add1 - 11) < 1e-9 && Math.abs(r.add20 - 16.13) < 1e-9, '铁水附带的火焰 = 11% + 每级 0.27：' + JSON.stringify(r));
+    assert(r.addL === 8.85 && r.addC === 11.8, '雷楔附带闪电 6% + 每级 0.15、霜霰附带冰霜 8% + 每级 0.2（和合并前各自的原式一样）：' + JSON.stringify(r));
     assert(r.nailsZap === 1 && r.nailsGone === 1 && r.nailsLeft >= 2, '散钉一把钉进一群钉满的怪，只放 1 次电，别的留到下一把：' + JSON.stringify(r));
     return '铁水 ' + r.molten.sp + ' 摊 / 雷楔放电 ' + r.wedge.zp + ' 次 / 冰屑 ' + r.rime.sh + ' 次，散钉放电 ' + r.nailsZap + '（留着 ' + r.nailsLeft + '）';
   }));
 
-  await step('装填·老存档：学过铁水弹 / 雷楔 / 霜霰弹的老存档（没有 imbGen）照常迁移（不再提示，改版说明已删），免费换刻式还回来、刻式按位置留着；往返不再算迁移；存档里的 imbue 读回来照旧、不认识的值丢掉', async () => {
+  // imbue-merge：三个装填（molten / wedge / rime）并成一个 imbue，元素是刻式。老存档读档时迁移（见 game.js「装填合并」），老字段原样写回
+  await step('装填合并·老存档：学过一种 / 三种老装填的存档学会装填一次；元素 = 装着的，没装就是技能栏上最后学的，都不在栏上就是最后学的；孔跟着选中的那种，另外两种的辅助回到辅助栏；技能栏占选中那种的格子；换元素的免费那一次还在；重读稳定；老字段（技能 / 孔 / 刻式 / 免费 / imbFree / 技能栏 / 装着的）原样写回；技能点：学过几种就退回 n−1 点（技能点之前的存档按合并前的个数迁移）', async () => {
     const r = await ev(() => {
       const out = {};
-      const load = (mut) => {
-        G.persist();
-        const key = G.slotKey(G.slots.cur()); // 存档分栏以后当前栏不一定是第 1 栏
-        const raw = JSON.parse(localStorage.getItem(key));
-        mut(raw);
+      const key = G.slotKey(G.slots.cur());
+      const keep = localStorage.getItem(key), held0 = G.saveHeld(), save0 = G.saveText(G.save);
+      G.holdSave(false); // 要真读写存档（前面的步骤可能按住了存档、存档键也可能不在）
+      const base = JSON.parse(save0);
+      const LEG = ['molten', 'wedge', 'rime'];
+      // 老代码写的存档：skills 按学会的先后，bar / imbue / sockets / variants 都用老 id
+      const mk = (o) => {
+        const s = JSON.parse(JSON.stringify(base));
+        s.cls = 'forge';
+        delete s.clsLock;
+        s.skills = Object.assign({ ember: 10 }, o.skills);
+        s.supports = ['frugal', 'ailment', 'haste', 'fire']; // 都是不挑标签的辅助（装填哪种元素都镶得上）
+        s.sockets = { ember: [null, null, null] };
+        s.sockets[G.BASIC_CARD] = [null, null, null];
+        for (const k of Object.keys(o.skills)) s.sockets[k] = (o.sockets && o.sockets[k]) || [null, null, null];
+        s.bar = o.bar || ['ember', null, null, null];
+        delete s.rmbKeep;
+        if (o.imbue) s.imbue = o.imbue;
+        else delete s.imbue;
+        s.variants = Object.assign({}, o.variants || {});
+        s.variantFree = Object.assign({}, o.variantFree || {});
+        if (o.imbFree) s.imbFree = o.imbFree;
+        else delete s.imbFree;
+        return s;
+      };
+      const legOf = (t) => {
+        const j = JSON.parse(t), o = {};
+        for (const f of ['skills', 'sockets', 'variants', 'variantFree']) for (const k of LEG) if (j[f] && k in j[f]) o[f + '.' + k] = j[f][k];
+        o.imbFree = j.imbFree;
+        o.bar = j.bar;
+        o.imbue = j.imbue;
+        o.hasNew = !!(j.skills && 'imbue' in j.skills);
+        return o;
+      };
+      const sum = () => {
+        const S = G.save, used = new Set();
+        for (const k of Object.keys(S.sockets)) for (const x of S.sockets[k]) if (x) used.add(x);
+        return [Object.keys(S.skills).filter((k) => k === 'imbue' || LEG.indexOf(k) >= 0).join('+'), (S.variants.imbue || 'o') + (S.variantFree.imbue ? '$' : ''), G.SKILLS.imbue.elem, (S.sockets.imbue || []).filter(Boolean).join('+') || '-', S.supports.filter((x) => !used.has(x)).sort().join('+') || '-', S.bar.join('/'), S.imbue || '-'].join(' | ');
+      };
+      const run = (name, o) => {
+        const raw = mk(o);
         localStorage.setItem(key, JSON.stringify(raw));
         G.loadSave();
-        return [G.imbueRedone || 0, G.save.imbNote, G.save.imbGen, (G.save.variants || {}).wedge || '-', !!(G.save.variantFree || {}).wedge, G.save.imbue || '-'].join();
+        const a = sum();
+        G.persist();
+        const t1 = localStorage.getItem(key);
+        G.loadSave();
+        const b = sum();
+        G.persist();
+        const t2 = localStorage.getItem(key);
+        const L0 = legOf(JSON.stringify(raw)), L1 = legOf(t1);
+        L0.hasNew = true;
+        out[name] = { s: a, stable: a === b && t1 === t2, legacy: JSON.stringify(L0) === JSON.stringify(L1) ? 'same' : JSON.stringify({ was: L0, now: L1 }) };
       };
-      const keep = JSON.stringify({ skills: G.save.skills, variants: G.save.variants, variantFree: G.save.variantFree, tut: G.save.tut.imbnote });
-      const old = (raw, seen) => {
-        delete raw.imbGen;
-        delete raw.imbNote;
-        raw.skills = Object.assign({}, raw.skills, { wedge: 12 });
-        raw.variants = Object.assign({}, raw.variants, { wedge: 'a' });
-        raw.variantFree = Object.assign({}, raw.variantFree, { wedge: true });
-        if (raw.tut && !seen) delete raw.tut.imbnote;
-      };
-      out.old = load(old);
-      out.round = load(() => {});
-      // 用掉还回来的那一次（不花钱），之后读档算用过、imbFree 清掉
-      G.clearEnemies();
-      G.save.skills.wedge = Math.max(G.save.skills.wedge, G.VARIANT_LVL);
-      const sv = G.setVariant('wedge', 'b');
-      out.used = [sv.ok, sv.cost || 0, G.save.imbFree ? 1 : 0].join() + '|' + load(() => {});
-      G.save.tut.imbnote = 1;
-      G.save.imbNote = false;
-      out.seen = load((raw) => old(raw, true)); // 看过（tut.imbnote）的老存档
-      if (G.save.tut) delete G.save.tut.imbnote;
-      out.none = load((raw) => {
-        delete raw.imbGen;
-        delete raw.imbNote;
-        raw.skills = { ember: 3 };
-        raw.variants = {};
-      });
-      out.on = load((raw) => { raw.imbue = 'rime'; });
-      out.bad = load((raw) => { raw.imbue = 'arc'; });
-      const k = JSON.parse(keep);
-      G.save.skills = k.skills;
-      G.save.variants = k.variants || {};
-      G.save.variantFree = k.variantFree || {};
-      if (k.tut) G.save.tut.imbnote = k.tut;
-      else delete G.save.tut.imbnote;
-      G.save.imbNote = false;
-      G.imbueRedone = 0;
-      delete G.save.imbue;
-      G.applyVariants();
-      G.computeStats();
+      // 单独一种
+      run('molten', { skills: { molten: 10 }, sockets: { molten: ['frugal', null, null] }, bar: ['ember', null, 'molten', null], imbue: 'molten', variants: { molten: 'a' }, variantFree: { molten: true } });
+      run('wedge', { skills: { wedge: 10 }, sockets: { wedge: [null, 'frugal', null] }, bar: ['ember', null, null, 'wedge'] });
+      run('rime', { skills: { rime: 10 }, variants: { rime: 'b' }, imbFree: { rime: true } });
+      // 三种都学过：装着的优先（rime，在栏上）；没装：技能栏上最后学的（wedge）；都不在栏上：最后学的（rime）。
+      // 装填只镶得上节流（一颗）：镶在没选中的铁水上时回到辅助栏，镶在选中的那种上时跟着走
+      const all = { skills: { molten: 10, wedge: 10, rime: 10 }, sockets: { molten: ['frugal', null, null] } };
+      run('allOn', Object.assign({}, all, { bar: ['ember', null, 'rime', 'molten'], imbue: 'rime' }));
+      run('allBar', Object.assign({}, all, { bar: ['ember', null, 'molten', 'wedge'] }));
+      run('allOff', Object.assign({}, all, { bar: ['ember', null, null, null] }));
+      run('allSock', Object.assign({}, all, { sockets: { wedge: [null, null, 'frugal'] }, bar: ['ember', null, 'molten', 'wedge'] }));
+      // 没学过的存档：一个键都不多
+      localStorage.setItem(key, JSON.stringify(mk({ skills: {} })));
+      G.loadSave();
       G.persist();
+      const j = JSON.parse(localStorage.getItem(key));
+      out.none = [!('imbue' in j.skills), !('imbue' in j.variants), !('imbue' in (j.variantFree || {})), j.imbue === undefined, !LEG.some((k) => k in j.skills)].join();
+      // 新代码里换过元素（雷楔）、只学过铁水的老存档：技能栏写回的老 id 还是 molten（旧版本只认它）
+      localStorage.setItem(key, JSON.stringify(mk({ skills: { molten: 10 }, bar: ['ember', null, 'molten', null], imbue: 'molten' })));
+      G.loadSave();
+      G.save.variants.imbue = 'a';
+      G.applyVariants();
+      G.persist();
+      const j2 = JSON.parse(localStorage.getItem(key));
+      G.loadSave();
+      out.swapped = [j2.bar.join('/'), j2.imbue, j2.variants.imbue, G.save.bar.join('/'), G.save.imbue, G.SKILLS.imbue.elem].join(' ');
+      // 技能点（skillpt-live）：三种老装填各占过一点，并成一个后退回 2 点。lv = 等级给的点（含起手），pre = 技能点之前的存档（没有 skPt）
+      const pts = (name, o) => {
+        const raw = mk(o.m);
+        raw.level = o.level;
+        raw.blankGems = o.blanks || [];
+        if (o.skPt === undefined) delete raw.skPt;
+        else raw.skPt = o.skPt;
+        if (o.cls) raw.cls = o.cls;
+        raw.bossKills = Object.assign({}, raw.bossKills);
+        delete raw.bossKills.snuffer; // 熄烛者那 1 点不算进来（等级给的点就是 1 级 1 点）
+        localStorage.setItem(key, JSON.stringify(raw));
+        G.loadSave();
+        const p = G.skillPoints(), lv = p.total - G.save.skPt;
+        G.persist();
+        const t1 = localStorage.getItem(key);
+        G.loadSave();
+        const p2 = G.skillPoints();
+        G.persist();
+        out['pt_' + name] = { lv, skPt: G.save.skPt, used: p.used, free: p.free, stable: JSON.stringify(p) === JSON.stringify(p2) && t1 === localStorage.getItem(key), wrote: JSON.parse(t1).skPt };
+      };
+      const three = { skills: { molten: 10, wedge: 10, rime: 10 }, bar: ['ember', null, 'molten', 'wedge'], imbue: 'wedge' };
+      pts('pre1', { m: three, level: 1, blanks: [6, 4] }); // 1 级只给起手 1 点：合并前 4 个技能（多学 3 个）+ 2 颗无铭 = 5 点另给
+      pts('pre40', { m: three, level: 40 }); // 40 级给得够：合并前也没有另给的点
+      pts('post1', { m: three, level: 1, skPt: 3 }); // 技能点之后（旧版本按 4 个技能迁移过，skPt 3）：照用 3
+      pts('one1', { m: { skills: { rime: 10 } }, level: 1 }); // 只学过一种：没有可退的
+      pts('hunt1', { m: three, level: 1, cls: 'hunt' }); // 别的职业（职业专属之前学的）：老装填从来不占点
+      localStorage.setItem(key, save0);
+      G.loadSave();
+      if (keep === null) localStorage.removeItem(key);
+      else localStorage.setItem(key, keep);
+      G.holdSave(held0);
       return out;
     });
-    assert(r.old === '1,false,1,a,false,-', '学过雷楔的老存档：迁移照做（不留提示标记）、刻式留着、免费换刻式还回来：' + JSON.stringify(r));
-    assert(r.round === '0,false,1,a,false,-', '存档往返：不再算迁移，还回来的免费换刻式还在（imbFree）：' + JSON.stringify(r));
-    assert(r.used === 'true,0,0|0,false,1,b,true,-', '用掉还回来的那一次不花钱，之后读档算用过：' + JSON.stringify(r));
-    assert(r.seen.startsWith('0,false,1,a'), '看过就不再提示：' + JSON.stringify(r));
-    assert(r.none.startsWith('0,false,1'), '没学过的老存档不提示：' + JSON.stringify(r));
-    assert(r.on.endsWith(',rime') && r.bad.endsWith(',-'), '存档里的 imbue：认识的读回来、不认识的丢掉：' + JSON.stringify(r));
-    return JSON.stringify(r);
+    const want = {
+      molten: 'imbue | o | fire | frugal | ailment+fire+haste | ember//imbue/ | imbue',
+      wedge: 'imbue | a | light | frugal | ailment+fire+haste | ember///imbue | -',
+      rime: 'imbue | b | cold | - | ailment+fire+frugal+haste | ember/// | -',
+      allOn: 'imbue | b | cold | - | ailment+fire+frugal+haste | ember//imbue/ | imbue',
+      allBar: 'imbue | a | light | - | ailment+fire+frugal+haste | ember///imbue | -',
+      allOff: 'imbue | b | cold | - | ailment+fire+frugal+haste | ember/// | -',
+      allSock: 'imbue | a | light | frugal | ailment+fire+haste | ember///imbue | -',
+    };
+    for (const k of Object.keys(want)) {
+      assert(r[k].s === want[k], '迁移「' + k + '」：' + r[k].s + '，应为 ' + want[k]);
+      assert(r[k].stable, '迁移「' + k + '」重读应稳定（存档文本一字不差）：' + JSON.stringify(r[k]));
+      assert(r[k].legacy === 'same', '迁移「' + k + '」老字段应原样写回：' + r[k].legacy);
+    }
+    assert(r.none === 'true,true,true,true,true', '没学过老装填的存档不该多出装填的键：' + r.none);
+    assert(r.swapped === 'ember//molten/ molten a ember//imbue/ imbue light', '换过元素后技能栏 / 装着的照样写老 id（旧版本认得），新代码读回是装填：' + r.swapped);
+    const P = (k) => { const x = r['pt_' + k]; return [x.lv, x.skPt, x.used, x.free, x.wrote].join('/'); };
+    for (const k of ['pre1', 'pre40', 'post1', 'one1', 'hunt1']) assert(r['pt_' + k].stable, '技能点「' + k + '」重读应稳定：' + JSON.stringify(r['pt_' + k]));
+    assert(P('pre1') === '1/5/2/4/5', '技能点之前的 1 级存档（起手 + 三种装填、2 颗无铭）：另给 5 点（按合并前 4 个技能算），用掉 2（起手 + 装填），空着 4：' + JSON.stringify(r.pt_pre1));
+    assert(r.pt_pre40.skPt === 0 && r.pt_pre40.used === 2 && r.pt_pre40.free === r.pt_pre40.lv - 2, '技能点之前的 40 级存档：不另给，用掉 2：' + JSON.stringify(r.pt_pre40));
+    assert(P('post1') === '1/3/2/2/3', '技能点之后的 1 级存档（skPt 3）：照用 3，用掉 2，退回的 2 点空着：' + JSON.stringify(r.pt_post1));
+    assert(P('one1') === '1/1/2/0/1', '只学过一种老装填：没有退的（另给 1 点 = 多学的那个）：' + JSON.stringify(r.pt_one1));
+    assert(r.pt_hunt1.skPt === Math.max(0, r.pt_hunt1.used - r.pt_hunt1.lv) && r.pt_hunt1.lv === 1, '夜猎学过的老装填不占点、不另给：' + JSON.stringify(r.pt_hunt1));
+    return Object.keys(want).map((k) => k + '：' + r[k].s.split(' | ').slice(1, 3).join(' ')).join('；');
   });
 
   await step('imbue 批·散钉 / 反冲弹 / 绊雷：散钉 7 枚、拿枪一枚 = 右键连射 0.225 秒；反冲弹（recoil-shotgun 起是霰弹）不再命中炸开、装填每把只触发一次；绊雷连爆（同一串每个敌人额外最多 +50%）、到时半径里有敌人就炸（没有就熄）', lvlFree(async () => {
@@ -34701,9 +34833,10 @@ async function imbueSteps() {
         out.blast = (St.recoilBlast || 0) - b0;
         out.hitAll = es.filter((e) => e.hp < e.maxHp).length;
         G.clearEnemies();
-        S.skills.wedge = 20;
-        S.bar = ['recoil', null, 'wedge', null];
-        G.imbueSet('wedge');
+        S.skills.imbue = 20; // imbue-merge：装填的刻式 A = 雷楔
+        IM.el('a');
+        S.bar = ['recoil', null, 'imbue', null];
+        G.imbueSet('imbue');
         const w1 = T.mob('brute', 1.2, 0, { hp: 1e9 });
         w1.buTh = 1e15;
         P.cds = {};
@@ -34802,8 +34935,9 @@ async function imbueSteps() {
       ev(async () => {
         const S = G.save, P = G.player, out = {};
         IM.wield('gatling');
-        S.skills.rime = 20;
-        S.bar = [null, null, 'rime', null];
+        S.skills.imbue = 20;
+        IM.el('b');
+        S.bar = [null, null, 'imbue', null];
         G.computeStats();
         const slotEl = document.querySelectorAll('#slots > .slot')[2];
         G.ui.update && G.ui.update(0);
@@ -34824,7 +34958,7 @@ async function imbueSteps() {
       })
     );
     assert(/^txt:霜霰装填：/.test(r.tip), '装填的格子应有详情（悬停 / 长按）：' + JSON.stringify(r));
-    assert(r.tapOn === 'rime' && r.tapOff === null, '轻点装上、再点卸下：' + JSON.stringify(r));
+    assert(r.tapOn === 'imbue' && r.tapOff === null, '轻点装上、再点卸下：' + JSON.stringify(r));
     assert(r.tipOn !== false, '长按应弹出详情：' + JSON.stringify(r));
     return r.tip.slice(0, 40) + '…';
   }));
@@ -36830,7 +36964,7 @@ async function classSteps() {
       assert(o.stable, c + '：读档再读一遍存档变了');
       gems[c] = o.gems;
     }
-    assert(JSON.stringify(gems) === JSON.stringify({ guard: 10, hunt: 12, star: 12, lamp: 13, forge: 10 }), '各职业能用的宝石数不对（散钉不给引星人；class-d2b1：炉匠 + 四种特殊弹；class-d2b2：烬卫 + 3、夜猎 + 3、炉匠 + 绊雷；imbue：装填给猎弓，夜猎 + 3；skill-rework：烬卫 − 影步连斩、夜猎 − 旋风斩；summon-casters：烬卫 / 夜猎 / 炉匠 − 三个召唤；class-exclusive：引星人 − 四个召唤、夜猎 − 三个装填）：' + JSON.stringify(gems));
+    assert(JSON.stringify(gems) === JSON.stringify({ guard: 10, hunt: 12, star: 12, lamp: 13, forge: 8 }), '各职业能用的宝石数不对（tower-star：雷塔改给引星人，引星人 11 → 12、掌灯人 14 → 13；散钉不给引星人；class-d2b1：炉匠 + 四种特殊弹；class-d2b2：烬卫 + 3、夜猎 + 3、炉匠 + 绊雷；imbue：装填给猎弓，夜猎 + 3；skill-rework：烬卫 − 影步连斩、夜猎 − 旋风斩；summon-casters：烬卫 / 夜猎 / 炉匠 − 三个召唤；class-exclusive：引星人 − 四个召唤、夜猎 − 三个装填）：' + JSON.stringify(gems));
     return JSON.stringify(gems);
   });
 
@@ -37518,7 +37652,7 @@ async function classSteps() {
       hunt.sockets.molten = ['frugal', null, null];
       hunt.supports = ['frugal'];
       hunt.bar = [hunt.bar[0], null, 'molten', null];
-      hunt.imbue = 'molten';
+      hunt.imbue = 'molten'; // 老存档的写法（imbue-merge 起读档时并成 imbue）
       return { key: cur0 ? KEY + '-s' + (cur0 + 1) : KEY, star: JSON.stringify(star), hunt: JSON.stringify(hunt) };
     }, KEY);
     let zh, back;
@@ -37560,8 +37694,8 @@ async function classSteps() {
         // 夜猎：铁水装填装着、在技能栏上
         load(pre.hunt);
         S = G.save;
-        out.h = { bar: S.bar.join(), lock: Object.keys(S.clsLock).join(), why: (G.castBlock('molten') || {}).text, on: !!(G.imbueOn && G.imbueOn()), fgt: G.forgetBlock('molten'), clsX: S.clsX === undefined };
-        out.h.after = { molten: !!G.save.skills.molten, frugal: G.save.supports.indexOf('frugal') >= 0 };
+        out.h = { bar: S.bar.join(), lock: Object.keys(S.clsLock).join(), why: (G.castBlock('imbue') || {}).text, on: !!(G.imbueOn && G.imbueOn()), fgt: G.forgetBlock('imbue'), clsX: S.clsX === undefined };
+        out.h.after = { imbue: !!G.save.skills.imbue, frugal: G.save.supports.indexOf('frugal') >= 0 };
         return out;
       }, pre);
     } finally {
@@ -37595,8 +37729,8 @@ async function classSteps() {
     assert(c.total === c.want && c.used === c.own && c.fgtArc === 'off' && c.learn === 0 && c.useOk, '变灰的守像 / 仆从不占技能点、不能遗忘，技能点学不了召唤，能学坠凌：' + JSON.stringify(c));
     assert(zh.r.conv === undefined && zh.r.arc && zh.r.ice && zh.r.used === c.used + 1 && zh.r.clsX === 1 && !zh.r.mk, '读回来：学会的坠凌在、守像还学着（变灰）、没有 clsConv：' + JSON.stringify(zh.r));
     const h = zh.h;
-    assert(h.bar.split(',')[2] === '' && h.lock === 'molten' && h.why === '夜猎用不了：只有炉匠能用' && !h.on && h.fgt === 'off' && h.clsX, '老夜猎：铁水装填卸下、不生效、写「只有炉匠能用」、不能遗忘，没有召唤基石时不记 clsX：' + JSON.stringify(h));
-    assert(h.after.molten && h.after.frugal, '夜猎的铁水装填还学着、节流还在：' + JSON.stringify(h));
+    assert(h.bar.split(',')[2] === '' && h.lock === 'imbue' && h.why === '夜猎用不了：只有炉匠能用' && !h.on && h.fgt === 'off' && h.clsX, '老夜猎：铁水装填卸下、不生效、写「只有炉匠能用」、不能遗忘，没有召唤基石时不记 clsX：' + JSON.stringify(h));
+    assert(h.after.imbue && h.after.frugal, '夜猎的铁水装填还学着、节流还在：' + JSON.stringify(h));
     assert(!back.length, '这一步结束时应原样放回开头的存档：' + JSON.stringify(back));
     return s.why + ' · ' + zh.h.why;
   });
@@ -37608,7 +37742,7 @@ async function classSteps() {
       const save0 = JSON.stringify(G.save), cur0 = G.slots ? G.slots.cur() : 0, held0 = G.saveHeld();
       const KEY = 'cinder-abyss-save-v1', key = cur0 ? KEY + '-s' + (cur0 + 1) : KEY;
       // tower-star：雷塔改给引星人（不再是召唤），召唤名单去掉雷塔，另查雷塔只给引星人
-      const SUM = ['thrall', 'colossus', 'pyre'], IMB = ['molten', 'wedge', 'rime'], MIN = ['dominion', 'ossify', 'horde', 'frenzy'];
+      const SUM = ['thrall', 'colossus', 'pyre'], IMB = ['imbue'], MIN = ['dominion', 'ossify', 'horde', 'frenzy'];
       const out = { cnt: {}, who: {} };
       try {
         for (const id of SUM.concat(IMB)) out.who[id] = G.gemOwners(id).join('/');
@@ -37650,7 +37784,7 @@ async function classSteps() {
     });
     assert(Object.values(r.who).slice(0, 3).every((w) => w === 'lamp') && Object.values(r.who).slice(3).every((w) => w === 'forge') && r.arcWho === 'star', '召唤只给掌灯人、装填只给炉匠、雷塔只给引星人：' + JSON.stringify([r.who, r.arcWho]));
     // tower-star：引星人 11 → 12、掌灯人 14 → 13（雷塔换了职业）
-    assert(JSON.stringify(r.cnt) === JSON.stringify({ guard: 10, hunt: 12, star: 12, lamp: 13, forge: 10 }), '各职业能用的技能宝石数：' + JSON.stringify(r.cnt));
+    assert(JSON.stringify(r.cnt) === JSON.stringify({ guard: 10, hunt: 12, star: 12, lamp: 13, forge: 8 }), '各职业能用的技能宝石数：' + JSON.stringify(r.cnt));
     for (const c of ['star', 'hunt', 'lamp', 'forge']) {
       const x = r[c];
       assert(!x.bad.drop && !x.bad.trader && !x.bad.sup && !x.bad.blank, c + '：挑的 / 货架 / 辅助 / 技能点能学的里出现了用不了的：' + JSON.stringify(x));
@@ -37671,6 +37805,8 @@ async function classSteps() {
 const OLD_SAVE_BUILD = '2c0ec73';
 // forge-live：火星上线前 main 的最后一版（forge-live 分支从这里开），退回测试用
 const FORGE_OLD = '798b43c';
+// imbue-merge：三个装填并成一个之前的 main（imbue-merge 最后合进来的那版 main），退回测试用
+const IMB_OLD = '8662054';
 const TOWER_OLD = 'bc62034'; // tower-star：雷塔改给引星人之前的 main（技能点已经上线）
 // skillpt-live：技能点之前的最后一版（skillpt-live 分支从 forge-live 的这一版开），退回测试用
 const SKPT_OLD = 'ffd826f';
@@ -37952,6 +38088,76 @@ async function slotSteps() {
     const c = await ev(() => ({ spark: G.save.spark, smith: 'smith' in G.save, cur: JSON.stringify(G.save.cur), npc: !!G.state.smithNpc }));
     assert(c.spark === a.conv && !c.smith && c.cur === a.cur, '回到新代码应按旧通货重新换算（同一个数）、铁匠要重新认识：' + JSON.stringify({ c, conv: a.conv }));
     return '换算 ' + a.spark + ' 火星（' + a.level + ' 级）→ 上线前那一版旧通货原样 → 回来又是 ' + c.spark;
+  });
+
+  // imbue-merge：三个装填并成一个之前的 main（IMB_OLD）读新代码迁移过的存档：老装填的技能、刻式、孔、技能栏和装着的那一种都和迁移前一样；
+  // 旧版本存回去（丢掉 imbue 的键）再回到新代码，又按老字段迁移一次，结果和第一次一样
+  await step('装填合并·退回合并前的代码：老存档（三种装填，技能栏上两种、装着雷楔）→ 新代码迁移成装填（雷楔）并存档 → 合并前那一版（' + IMB_OLD + '）读到的老装填、刻式、孔、技能栏、装着的那一种和原来一样、不报错，照常存档 → 新代码再读又迁移成同样的结果', async () => {
+    if (process.env.CINDER_FILE) return 'file:// 下没有同源的旧版本，这一步要 HTTP（默认就是）';
+    const legacy = await ev(({ K }) => {
+      const s = JSON.parse(G.saveText(G.save));
+      s.cls = 'forge';
+      delete s.clsLock;
+      s.level = 20;
+      s.skills = { ember: 15, molten: 15, nails: 15, wedge: 15, rime: 15 };
+      s.supports = ['frugal', 'ailment', 'haste', 'fire'];
+      // 装填只镶得上节流（降低保留的）：节流镶在铁水上（没被选中的那种），迁移后回到辅助栏，退回旧版本时又在铁水上
+      s.sockets = { ember: [null, null, null], molten: ['frugal', null, null], nails: [null, null, null], wedge: [null, null, null], rime: [null, null, null] };
+      s.sockets[G.BASIC_CARD] = [null, null, null];
+      s.bar = ['ember', null, 'molten', 'wedge'];
+      delete s.rmbKeep;
+      s.imbue = 'wedge';
+      s.variants = { molten: 'a', rime: 'b' };
+      s.variantFree = { molten: true, rime: true };
+      const txt = JSON.stringify(s);
+      G.holdSave(true);
+      localStorage.clear();
+      localStorage.setItem(K.s1, txt);
+      return txt;
+    }, { K: SK });
+    await page.reload({ timeout: 90000 });
+    await install();
+    const sum = () => {
+      const S = G.save;
+      const used = new Set([].concat(...Object.values(S.sockets)).filter(Boolean));
+      return [Object.keys(S.skills).join(), S.variants.imbue || 'o', !!S.variantFree.imbue, JSON.stringify(S.sockets.imbue), S.bar.join(), S.imbue || '-', G.SKILLS.imbue.elem, S.supports.filter((x) => x === 'frugal' && !used.has(x)).join(), 'pt ' + S.skPt + '/' + G.skillPoints().free].join(' | ');
+    };
+    const a = await ev(({ K, sum }) => {
+      const o = { sum: new Function('return (' + sum + ')()')() };
+      G.holdSave(false);
+      G.persist();
+      o.s1 = localStorage.getItem(K.s1);
+      G.holdSave(true);
+      return o;
+    }, { K: SK, sum: sum.toString() });
+    assert(a.sum.replace(/ \| pt .*$/, '') === 'ember,imbue,nails | a | false | [null,null,null] | ember,,,imbue | imbue | light | frugal', '新代码应迁移成装填（雷楔，装着、在原来雷楔的格子上、孔跟着雷楔，铁水上的节流回到辅助栏）：' + a.sum);
+    const err0 = errors.length;
+    let b;
+    try {
+      await page.goto(GAME_URL.replace(/index\.html$/, '__old/' + IMB_OLD + '/index.html'));
+      await until(() => window.G && G.state && G.state.zone && G.player && G.player.ent && G.debug, null, 90000);
+      b = await ev(({ K }) => {
+        const S = G.save, pick = (o, ks) => JSON.stringify(ks.map((k) => (o && k in o ? o[k] : null)));
+        const L = ['molten', 'wedge', 'rime'];
+        const out = { skills: pick(S.skills, L), sockets: pick(S.sockets, L), variants: pick(S.variants, L), free: pick(S.variantFree, L), bar: S.bar.join(), imbue: S.imbue || '-', newKey: 'imbue' in S.skills, skPt: S.skPt };
+        G.holdSave(false);
+        G.persist();
+        out.s1 = localStorage.getItem(K.s1);
+        G.holdSave(true);
+        return out;
+      }, { K: SK });
+    } finally {
+      await page.goto(GAME_URL); // 断言没过也回到新代码（不然后面的步骤都跑在旧版本上）
+      await install();
+    }
+    const oldErr = errors.slice(err0);
+    const L0 = JSON.parse(legacy), pick = (o, ks) => JSON.stringify(ks.map((k) => (o && k in o ? o[k] : null))), LL = ['molten', 'wedge', 'rime'];
+    const want = { skills: pick(L0.skills, LL), sockets: pick(L0.sockets, LL), variants: pick(L0.variants, LL), free: pick(L0.variantFree, LL), bar: 'ember,,molten,wedge', imbue: 'wedge', newKey: false, skPt: +a.sum.split(' | pt ')[1].split('/')[0] }; // 技能点：旧版本照用新代码写的 skPt（多学的不扣，回来照样退回）
+    for (const k of Object.keys(want)) assert(b[k] === want[k], '合并前那一版读到的「' + k + '」应和迁移前一样：' + b[k] + '，应为 ' + want[k]);
+    assert(!oldErr.length, '合并前那一版读这份存档不该报错：' + oldErr.join(' | '));
+    const c = await ev(({ sum }) => new Function('return (' + sum + ')()')(), { sum: sum.toString() });
+    assert(c === a.sum, '回到新代码应又迁移成同样的结果：' + c + '，第一次 ' + a.sum);
+    return '新代码 ' + a.sum + ' → 合并前那一版 技能栏 ' + b.bar + '、装着 ' + b.imbue + ' → 新代码 ' + c;
   });
 
   // ---------------------------------------------------------------- 技能点（skillpt-live，2026-12-11；设计稿 game-workspace/notes/skillpt-design，附录 §6 迁移 / 退回）
