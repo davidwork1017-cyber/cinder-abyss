@@ -21942,7 +21942,7 @@ async function mainBody() {
       const urls = ids.map((id) => G.icons.url('it-rq-' + id));
       const keys = G.icons.keys();
       const warm = G.icons.rqWarm();
-      const base = G.SLOTS.reduce((n, sl) => n + G.BASES[sl].reduce((m, b) => m + b.names.length, 0), 0) + G.icons.uqIcons().length + 1 + Object.keys(G.SKILLS).length + Object.keys(G.SUPPORTS).length + 7 + 1; // 异常小签 6 → 7（skill-expand 加了流血）；forge-live：8 种通货 → 1 个火星
+      const base = G.SLOTS.reduce((n, sl) => n + G.BASES[sl].reduce((m, b) => m + b.names.length, 0), 0) + G.icons.uqIcons().length + 1 + Object.keys(G.SKILLS).length + 2 + Object.keys(G.SUPPORTS).length + 7 + 1; // 技能 + 2：装填三种元素三个图标（imbue-merge）；异常小签 6 → 7（skill-expand 加了流血）；forge-live：8 种通货 → 1 个火星
       // D5：18 件（含 seal-relics 的五件）+ 巅峰 2 件（G.RELIC_CODEX）
       return {
         n: ids.length, same: ids.slice().sort().join() === G.RELIC_CODEX.slice().sort().join(), bad: ids.filter((id, i) => !/^data:image\/png;base64,/.test(urls[i]) || urls[i].length < 1500), uniq: new Set(urls).size,
