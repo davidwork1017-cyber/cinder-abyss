@@ -129,7 +129,7 @@ export function pageInit() {
     if (G.holdSave) G.holdSave(true); // 不写进存档：下一种语言重载后读到的还是原来那个 7 级角色（HUD 两边才可比）
     const S = G.save;
     S.level = Math.max(S.level || 1, 20);
-    const ids = ['ember', 'nova', 'thrall', 'arc', 'molten', 'blackflame', 'leapshot', 'snare'].filter((id) => G.SKILLS[id]);
+    const ids = ['ember', 'nova', 'thrall', 'arc', 'molten', 'imbue', 'blackflame', 'leapshot', 'snare'].filter((id) => G.SKILLS[id]); // imbue-merge：铁水装填（molten）并进装填（imbue），新旧代码各认一个
     for (const id of ids) {
       S.skills[id] = Math.max(S.skills[id] || 0, G.VARIANT_LVL || 10);
       if (!S.sockets[id]) S.sockets[id] = [null, null, null];
@@ -220,6 +220,8 @@ export const SCREENS = [
   { id: 'skills-learn', touch: true, roots: '#panel-win, #panel .ui-pop, #tip', head: '#panel-head', go: () => { __lr(true); __sk(); G.ui.open('skills'); document.querySelector('#panel [data-act="sub"][data-sub="learn"]').click(); } },
   { id: 'skills-basic', roots: '#panel-win, #panel .ui-pop, #tip', head: '#panel-head', go: () => { __lr(true); __sk(); G.ui.open('skills'); __skSel(G.BASIC_CARD || 'wbasic'); } },
   { id: 'tip-variant', desk: true, roots: '#panel-win, #panel .ui-pop, #tip', head: '#panel-head', go: () => { __lr(true); __sk(); G.ui.open('skills'); __skSel('nova'); __tip('#panel [data-tip^="var:nova.b"]'); } },
+  // imbue-merge：装填的元素（刻式）按钮 + 雷楔的悬停卡（main 上没有装填这个技能：zh-snapshot 对 main 时这一屏不同是预期的）
+  { id: 'tip-imbue', desk: true, roots: '#panel-win, #panel .ui-pop, #tip', head: '#panel-head', go: () => { __lr(true); __sk(); G.ui.open('skills'); __skSel('imbue'); __tip('#panel [data-tip^="var:imbue.a"]'); } },
   { id: 'tip-support', desk: true, roots: '#panel-win, #panel .ui-pop, #tip', head: '#panel-head', go: () => { __lr(true); __sk(); G.ui.open('skills'); __skSel('nova'); __tip('#panel [data-tip^="sock:"]'); } },
   { id: 'tip-wskill', desk: true, roots: '#panel-win, #panel .ui-pop, #tip', head: '#panel-head', go: () => { __lr(true); __sk(); G.ui.open('skills'); __tip('#panel [data-tip^="wsk:"]'); } },
   { id: 'tree', roots: '#panel-win, #panel .ui-pop, #tip', head: '#panel-head', go: () => { __lr(true); __sk(); G.ui.open('tree'); } },

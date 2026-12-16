@@ -2821,7 +2821,7 @@
       return c && CUR_DRAW[k[1]] ? render((g) => { g.scale(1.1, 1.1); CUR_DRAW[k[1]](g, c.color); }) : null;
     }
     if (k[0] === 'sk') {
-      const s = G.SKILLS[k[1]];
+      const s = G.SKILLS[k[1]] || aliasSkill(k[1]);
       if (s && SKILL_DRAW[k[1]]) return render((g) => SKILL_DRAW[k[1]](g, s.color));
       if (s && USKILL_DRAW[k[1]]) return render((g) => USKILL_DRAW[k[1]](g, s.color));
       if (s && s.basic && BASIC_DRAW[s.rtype || s.btype]) return render((g) => BASIC_DRAW[s.rtype || s.btype](g, s.color));
@@ -2844,13 +2844,33 @@
     return null;
   }
 
+  // 装填（imbue-merge）：一个技能、三种元素，图标按此刻的刻式用原来三个装填的（sk-molten / sk-wedge / sk-rime）。
+  // 'sk-imbue' 换成当前元素的键，'sk-imbue.a' 指定刻式；图集、预热的键和合并之前一样
+  const SK_ALIAS = { imbue: { o: 'molten', a: 'wedge', b: 'rime' } };
+  const SK_ALIAS_V = { molten: ['imbue', 'o'], wedge: ['imbue', 'a'], rime: ['imbue', 'b'] }; // 反查：画图时取那种元素的颜色
+  function alias(key) {
+    if (key.charCodeAt(0) !== 115 || key.slice(0, 3) !== 'sk-') return key;
+    const dot = key.indexOf('.'), id = dot < 0 ? key.slice(3) : key.slice(3, dot), A = SK_ALIAS[id];
+    if (!A) return key;
+    const sk = G.SKILLS[id], v = dot < 0 ? (sk && sk.variant) || 'o' : key.slice(dot + 1);
+    return 'sk-' + (A[v] || A.o);
+  }
+  // 只取颜色（画法按老 id 找）：原来的数据 + 那种刻式改的颜色；不依赖拼好的刻式（图集生成脚本在 node 里跑，没有 G.applyVariants）
+  const aliasSkill = (k) => {
+    const a = SK_ALIAS_V[k], base = a && ((G.SKILL_BASE && G.SKILL_BASE[a[0]]) || G.SKILLS[a[0]]);
+    if (!base) return null;
+    const V = a[1] !== 'o' && G.VARIANTS && G.VARIANTS[a[0]] && G.VARIANTS[a[0]][a[1]];
+    return V && V.set && V.set.color ? Object.assign({}, base, { color: V.set.color }) : base;
+  };
   function url(key) {
+    key = alias(key);
     if (!(key in cache)) cache[key] = build(key) || '';
     return cache[key];
   }
 
   // 保证 .ico-<key> 这条规则存在，返回类名
   function cls(key) {
+    key = alias(key);
     if (PXI && PXI.on) return PXI.cls(key);
     if (!ruled[key]) {
       ruled[key] = true;
@@ -2889,7 +2909,7 @@
     // 渊契只算拾到过的（低画质图标预热不为没见过的渊契多画画布，见设计稿的图标预热一节）；没拾到过的在图鉴里用基底的暗剪影
     for (const id of rqWarm()) out.push('it-rq-' + id);
     out.push('spark'); // 火星（forge-live）；旧通货的 8 个图标不再预热（forge-clean 再删画法）
-    for (const id of Object.keys(G.SKILLS)) out.push('sk-' + id);
+    for (const id of Object.keys(G.SKILLS)) if (SK_ALIAS[id]) for (const v of ['o', 'a', 'b']) out.push('sk-' + SK_ALIAS[id][v]); else out.push('sk-' + id);
     for (const id of Object.keys(G.SUPPORTS)) out.push('sup-' + id);
     for (const id of Object.keys(AIL)) out.push('ail-' + id);
     out.push('blank');
@@ -3081,7 +3101,7 @@
     cur: (id, extra) => html('cur-' + id, extra),
     spark: (extra) => html('spark', extra), // 火星
     sparkColor: SPARK_COL,
-    skill: (id, extra) => html('sk-' + id, extra),
+    skill: (id, extra, v) => html('sk-' + id + (v ? '.' + v : ''), extra), // v：指定刻式（装填三种元素的图标不同，见 alias）
     sup: (id, extra) => html('sup-' + id, extra),
     ail: (id, extra) => html('ail-' + id, extra),
     blank: (extra) => html('blank', extra), // 无铭技能宝石
