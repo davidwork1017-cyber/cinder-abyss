@@ -32087,38 +32087,109 @@ async function ultSteps() {
     return '超载前 ' + r.before + ' 层，期间原样；到点后 ' + r.timeout.k0 + ' → ' + r.timeout.k2;
   });
 
-  await step('炉匠被动·余热：14 级放完武器技热度清零；15 级起留 25%；这一招打中 5 个以上不同的敌人时留 50%（机炮炮台 / 喷枪炎爆 / 左轮乱射都算）', async () => {
-    const run = () => ev((PACK) => {
+  // class-wpn-fix：普通左轮的武器技是神射（一条贯穿直线），乱射只在烬铸左轮（熔芯）上。神射要木桩排成一线才打得中 5 个
+  const FP_LINE = [[0, 0], [1.4, 0], [2.8, 0], [4.2, 0], [5.6, 0], [7, 0]];
+  await step('炉匠被动·余热：14 级放完武器技热度清零；15 级起留 25%；这一招打中 5 个以上不同的敌人时留 50%（机炮炮台 / 喷枪炎爆 / 左轮神射一线穿 / 熔芯乱射都算）', async () => {
+    const run = () => ev(([PACK, LINE]) => {
       const P = G.player, out = {};
       U.arena('off');
+      G.debug.lvlFree(true); // 熔芯是 21 级的烬铸，这里的存档只有 14 / 20 级
       try {
-        for (const w of ['gatling', 'flamer', 'revolver']) for (const scen of ['one', 'pack']) {
-          U.wpn(w);
-          const foes = FP.stakes(scen === 'one' ? [[0, 0]] : PACK, w === 'flamer' ? 3 : 6);
+        for (const w of ['gatling', 'flamer', 'revolver', 'rongxin']) for (const scen of ['one', 'pack']) {
+          U.wpn(w === 'rongxin' ? 'revolver' : w);
+          if (w === 'rongxin') {
+            G.save.equip.weapon = G.rollUnique('rongxin', 21, 0.5);
+            G.computeStats();
+          }
+          const foes = FP.stakes(scen === 'one' ? [[0, 0]] : w === 'revolver' ? LINE : PACK, w === 'flamer' ? 3 : 6);
           P.gauge.heat = 100;
           P.vent.n = 0;
+          const ws = G.weaponSkill();
           const fired = FP.R(foes);
           const h = [];
           FP.wait(foes, 2.5, (i) => { if (i % 15 === 0) h.push(Math.round(P.gauge.heat)); });
-          out[w + ':' + scen] = { fired, h0: h[0], max: Math.max(...h) };
+          out[w + ':' + scen] = { ws, fired, h0: h[0], max: Math.max(...h) };
           G.clearEnemies();
           G.resetRanged();
         }
       } finally {
+        G.debug.lvlFree(false);
         G.clearEnemies();
       }
       return out;
-    }, FP_PACK);
+    }, [FP_PACK, FP_LINE]);
     await loadRaw(14, null, 'forge');
     const r14 = await run();
     await loadRaw(20, null, 'forge');
     const r = await run();
+    assert(r['revolver:one'].ws === 'deadeye' && r['rongxin:one'].ws === 'wildfire', '普通左轮是神射、熔芯是乱射：' + JSON.stringify(r));
     for (const k in r14) assert(r14[k].fired && r14[k].max === 0, '14 级 ' + k + '：热度清零：' + JSON.stringify(r14));
-    for (const w of ['gatling', 'flamer', 'revolver']) {
+    for (const w of ['gatling', 'flamer', 'revolver', 'rongxin']) {
       assert(r[w + ':one'].fired && r[w + ':one'].h0 === 25 && r[w + ':one'].max === 25, w + ' 打一个：留 25%：' + JSON.stringify(r));
       assert(r[w + ':pack'].fired && r[w + ':pack'].max === 50, w + ' 打一群：补到 50%：' + JSON.stringify(r));
     }
-    return '单体 25%、一群 50%（三把枪）';
+    return '单体 25%、一群 50%（三把枪 + 熔芯；神射要一线穿 5 个）';
+  });
+
+  await step('炉匠被动·神射（class-wpn-fix）：憋火 5 层时神射 ×1.5（实际打出的伤害也是）、放完层数清空、烬魄 +2；弹药匠装填槽里的装填给神射加一份元素伤害', async () => {
+    await loadRaw(24, null, 'forge');
+    const r = await ev((LINE) => {
+      const P = G.player, out = {};
+      U.arena('off');
+      const h0 = G.hitEnemy;
+      let log = [];
+      G.hitEnemy = function (e, ctx) { const hp = e.hp; const rr = h0.apply(this, arguments); if (ctx && ctx.id === 'deadeye') log.push(Math.round(hp - e.hp)); return rr; };
+      const R0 = Math.random;
+      try {
+        U.wpn('revolver');
+        out.ws = G.weaponSkill();
+        out.armory = G.cpHas('armory');
+        const shot = (n, pre) => {
+          G.clearEnemies(); G.resetRanged(); P.cast = null;
+          const foes = FP.stakes([[0, 0]], 6);
+          if (pre) pre();
+          P.gauge.heat = 100;
+          P.vent.n = n; P.vent.acc = 0;
+          P.gauge.heatIdle = 0; // 刚开过火：憋火的层数在瞄准的 0.4 秒里留着（停火 2 秒才清空）
+          log = [];
+          G.save.ult = 10;
+          let seed = 7;
+          Math.random = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646; // 两次出手同一串随机数（伤害浮动一样）
+          const k = G.skillCtx('deadeye').more;
+          const fired = FP.R(foes);
+          FP.wait(foes, 0.6);
+          Math.random = R0;
+          return { fired, k, dmg: log[0] || 0, hits: log.length, n: P.vent.n, ult: +(G.save.ult - 10).toFixed(2) };
+        };
+        out.a = shot(0);
+        out.b = shot(5);
+        out.act = G.ULT.gain.act;
+        // 装填槽：学一个装填、装进装填槽，神射的 ctx 多带一份元素伤害
+        const im = Object.keys(G.SKILLS).find((k) => G.SKILLS[k].kind === 'imbue');
+        G.save.skills[im] = Math.max(1, G.save.skills[im] || 0);
+        const c0 = G.skillCtx('deadeye');
+        out.fits = G.imbueFits(G.SKILLS.deadeye);
+        out.slot = G.imbueSlot(im);
+        out.on = G.imbueOn() === im;
+        out.bar = G.save.bar.indexOf(im);
+        out.c = shot(0);
+        out.imK = +(out.c.dmg / out.a.dmg).toFixed(3);
+        G.imbueSlot(null);
+        out.off = !G.imbueOn();
+        void c0;
+      } finally {
+        Math.random = R0;
+        G.hitEnemy = h0;
+        if (G.imbueOn()) G.imbueSlot(null);
+        G.clearEnemies();
+      }
+      return out;
+    }, FP_LINE);
+    assert(r.ws === 'deadeye' && r.a.fired && r.b.fired && r.a.hits === 1 && r.b.hits === 1, '两次神射都出手、各打中一下：' + JSON.stringify(r));
+    assert(Math.abs(r.b.k / r.a.k - 1.5) < 0.005 && Math.abs(r.b.dmg / r.a.dmg - 1.5) < 0.02, '憋火 5 层：神射 ×1.5（ctx 和实际伤害）：' + JSON.stringify(r));
+    assert(r.b.n === 0 && r.b.ult === r.act && r.a.ult === 0, '满层放神射：层数清空、烬魄 +' + r.act + '；0 层不加：' + JSON.stringify(r));
+    assert(r.armory && r.fits && r.slot && r.on && r.bar < 0 && r.imK > 1.02 && r.off, '弹药匠：装填进装填槽（不上技能栏），神射多带一份元素伤害：' + JSON.stringify(r));
+    return '神射 0 层 ' + r.a.dmg + ' → 5 层 ' + r.b.dmg + '；装填 ×' + r.imK;
   });
 
   await step('炉匠被动·弹药匠：24 级起技能页武器技右边多一格「装填槽」（23 级没有）；装填绑不上技能栏（点技能栏的按键或拖上去都进装填槽）、点「装填槽」装上 / 再点卸下；装填槽里的装填照样生效、和光环一起排保留；忘掉 / 没学的装填自动卸下；读档后原样', async () => {
