@@ -31082,7 +31082,7 @@ async function ultSteps() {
       G.ui.close();
       return Object.assign(hud, { rows });
     });
-    assert(a.ash && a.lit === 3 && a.locked && a.rows.length === 3 && a.rows[0][0] === '+' && a.rows[1][0] === '+' && a.rows[2][0] === '-' && /9 级解锁/.test(a.rows[2]), '5 级：余火 3 格、圆钮锁着、属性页三行：' + JSON.stringify(a));
+    assert(a.ash && a.lit === 3 && a.locked && a.rows.length === 7 && a.rows[0][0] === '+' && a.rows[1][0] === '+' && a.rows.slice(2).every((r) => r[0] === '-') && /9 级解锁/.test(a.rows[2]) && /50 级解锁/.test(a.rows[6]), '5 级：余火 3 格、圆钮锁着、属性页七行（guard-passives：烬卫补齐到 7 条）：' + JSON.stringify(a));
     await loadRaw(12);
     const b = await ev(() => {
       U.arena();
@@ -31205,7 +31205,7 @@ async function ultSteps() {
     return '圆钮 ' + Math.round(L.me.r - L.me.l) + ' px，在 (' + Math.round(x) + ', ' + Math.round(y) + ')；轻点放出';
   });
 
-  // 接着用上一步的手机页面（烬卫 12 级，被动 3 条都解锁了；换成 5 级看锁着的）
+  // 接着用上一步的手机页面（烬卫 12 级，前 3 条解锁了；换成 5 级看锁着的）
   await step('职业被动·触屏天赋页：盘面上不铺那一列，「n 点可用」旁边一个「被动 n/m」按钮；轻点打开列表（每条一行、至少 44 px 高），轻点一行看这一条的详情', async () => {
     await ev(() => {
       G.input.mouse.b[0] = G.input.mouse.b[2] = false;
@@ -31222,11 +31222,11 @@ async function ultSteps() {
       return { x: r.left + r.width / 2, y: r.top + r.height / 2, h: Math.round(r.height), r: r.right, t: e.textContent };
     }, [sel, k]);
     const strip = await at('#panel .tree-cp'), chip = await at('#panel .cp-chip');
-    assert(!strip && chip && chip.h >= 44 && /2\/3/.test(chip.t), '触屏应只有一个「被动 2/3」按钮：' + JSON.stringify([strip, chip]));
+    assert(!strip && chip && chip.h >= 44 && /2\/7/.test(chip.t), '触屏应只有一个「被动 2/7」按钮（guard-passives：烬卫 7 条）：' + JSON.stringify([strip, chip]));
     await touch.tap(chip.x, chip.y);
     await frames(3);
     const rows = await ev(() => Array.from(document.querySelectorAll('#panel .sheet.tcpas .cp-row')).map((r) => (r.classList.contains('off') ? '-' : '+') + Math.round(r.getBoundingClientRect().height) + r.textContent));
-    assert(rows.length === 3 && rows[0][0] === '+' && rows[2][0] === '-' && /9 级解锁/.test(rows[2]) && rows.every((r) => parseInt(r.slice(1), 10) >= 44), '列表应三行、锁着的写几级解锁：' + JSON.stringify(rows));
+    assert(rows.length === 7 && rows[0][0] === '+' && rows.slice(2).every((r) => r[0] === '-') && /9 级解锁/.test(rows[2]) && /50 级解锁/.test(rows[6]) && rows.every((r) => parseInt(r.slice(1), 10) >= 44), '列表应七行（guard-passives）、锁着的写几级解锁：' + JSON.stringify(rows));
     const row = await at('#panel .sheet.tcpas .cp-row', 2);
     await touch.tap(row.x, row.y);
     await frames(3);
@@ -31898,7 +31898,7 @@ async function ultSteps() {
         G.persist();
         G.holdSave(true);
         const back = JSON.parse(localStorage.getItem('cinder-abyss-save-v1'));
-        return { ids: G.clsPassives('guard').map((p) => p.id).join(), extra: Object.keys(back).filter((k) => !(k in raw)), gd: JSON.stringify(G.guardState()) };
+        return { ids: G.clsPassives('guard').map((p) => p.id).join(), extra: Object.keys(back).filter((k) => !(k in raw)), gd: JSON.stringify(G.gpState()) };
       });
       ids[L] = o.ids;
       extra[L] = o.extra;
@@ -31927,7 +31927,7 @@ async function ultSteps() {
       hit(P.maxLife * 3, foe);
       out.dead1 = P.dead;
       out.life1 = P.life;
-      out.gd1 = G.guardState();
+      out.gd1 = G.gpState();
       out.v1 = view();
       if (P.dead) return out;
       // 窗口里：同样的一下只扣四成
@@ -31943,24 +31943,24 @@ async function ultSteps() {
       const l1 = P.life;
       hit(100);
       out.dOut = l1 - P.life;
-      out.cd2 = G.guardState().ubCd;
+      out.cd2 = G.gpState().ubCd;
       // 冷却里第二次致命：倒下，冷却清零
       hit(P.maxLife * 3);
       out.dead2 = P.dead;
-      out.gd2 = G.guardState();
+      out.gd2 = G.gpState();
       G.respawn();
-      out.gd3 = G.guardState();
+      out.gd3 = G.gpState();
       // god：不触发
       G.debug.god(true);
       P.life = 5;
-      const nG = G.guardState().nUb;
+      const nG = G.gpState().nUb;
       hit(P.maxLife * 3);
-      out.god = [P.dead, P.life, G.guardState().nUb - nG].join();
+      out.god = [P.dead, P.life, G.gpState().nUb - nG].join();
       // 没有来源（地形灼烧）也算
       G.debug.god(false);
       P.life = 3;
       hit(50);
-      out.terr = [P.dead, P.life, G.guardState().ubT > 0].join();
+      out.terr = [P.dead, P.life, G.gpState().ubT > 0].join();
       G.debug.god(true);
       G.clearEnemies();
       return out;
@@ -31996,15 +31996,15 @@ async function ultSteps() {
         G.debug.god(false);
         P.iframe = 0;
         P.life = P.maxLife;
-        const n0 = G.guardState().nUb; // 触发次数在同一个页面里累计
+        const n0 = G.gpState().nUb; // 触发次数在同一个页面里累计
         G.hurtPlayer(P.maxLife * 3, 'phys', b);
-        out.a = [P.dead, P.life, G.guardState().nUb - n0].join();
+        out.a = [P.dead, P.life, G.gpState().nUb - n0].join();
         const ctx = G.skillCtx(G.weaponBasic());
         G.hitEnemy(b, ctx, (b.maxHp * 0.4) / G.avgHit(ctx), { quiet: true, poise: 0, w: 0 });
         out.gate = [b.hp / b.maxHp, b.gateT > 0].join();
         U.run(1.0);
         b.cd = 1e9;
-        const g = G.guardState();
+        const g = G.gpState();
         out.mid = [g.ubT.toFixed(2), g.ubCd.toFixed(2), b.gateT > 0].join();
         P.life = P.maxLife;
         P.iframe = 0;
@@ -32012,7 +32012,7 @@ async function ultSteps() {
         G.hurtPlayer(100, 'fire', b);
         out.dWin = l0 - P.life;
         U.run(1.0);
-        out.end = [G.guardState().ubCd.toFixed(2), G.guardState().nUb - n0, b.gateT > 0].join();
+        out.end = [G.gpState().ubCd.toFixed(2), G.gpState().nUb - n0, b.gateT > 0].join();
         G.debug.god(true);
         G.clearEnemies();
         return out;
@@ -32042,7 +32042,7 @@ async function ultSteps() {
         out.exec = ok;
         out.ult = G.save.ult || 0;
         out.ash = P.ash.n;
-        out.nRf = G.guardState().nRf;
+        out.nRf = G.gpState().nRf;
         // 终式
         G.clearEnemies();
         U.run(3.5); // 冷静期过去
@@ -32158,7 +32158,7 @@ async function ultSteps() {
       U.fix();
       try {
         U.cast(0);
-        out.empT = +G.guardState().empT.toFixed(2);
+        out.empT = +G.gpState().empT.toFixed(2);
         G.status.tick(performance.now(), true);
         out.row = G.status.view().indexOf('guard-ult2') >= 0;
         // 火圈留在落点：换到 12 米外的木桩上打
@@ -32170,7 +32170,7 @@ async function ultSteps() {
         P.ash.n = P.ash.t = 0;
         const a = U.combo(st, 3);
         out.kIn = a.length === 3 ? a[2].d / a[0].d : 0;
-        out.left = +G.guardState().empT.toFixed(2);
+        out.left = +G.gpState().empT.toFixed(2);
         U.run(6);
         P.ash.n = P.ash.t = 0;
         const b = U.combo(st, 3);

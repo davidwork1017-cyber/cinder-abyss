@@ -12924,7 +12924,7 @@
     return !!f && f.hp !== undefined && f.maxHp !== undefined && !f.elite && !f.isBoss && !f.title; // title：游荡者的名号
   }
   G.guardBlaze = blazeOn;
-  G.guardState = () => ({ ubT: +GD.ubT.toFixed(3), ubCd: +GD.ubCd.toFixed(3), empT: +GD.empT.toFixed(3), nUb: GD.nUb, nRf: GD.nRf, blaze: blazeOn(), ash: ASH.n });
+  G.gpState = () => ({ ubT: +GD.ubT.toFixed(3), ubCd: +GD.ubCd.toFixed(3), empT: +GD.empT.toFixed(3), nUb: GD.nUb, nRf: GD.nRf, blaze: blazeOn(), ash: ASH.n });
   G.foeNormal = foeNormal; // 测试用
 
   // 挨了一下（hurtPlayer 里实际扣血之后）：余火 +1；量表按损失的生命加
