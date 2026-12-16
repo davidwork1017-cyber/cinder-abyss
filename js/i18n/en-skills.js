@@ -697,7 +697,7 @@
     "放电造成这 3 枚伤害之和的 20%，连到的敌人各受放电的 10%。一次出手对同一个敌人只钉 1 枚、最多放 1 次电，4 秒没再钉就散掉。装上后 1 秒内不能卸下。": "The overcharge deals 20% of the 3 hits’ combined damage; linked enemies take 10% of that each. One wedge and at most one overcharge per enemy per attack; wedges fade after 4s without a new one. Can’t be unloaded for 1s after loading.",
     "霜霰": "Sleet",
     "冰霜；冰屑穿过身后": "Frost; shards burst out behind",
-    "冰屑是 50° 扇面、3.2 米，每个敌人受到那一枚 30% 的伤害。「穿过」只算贯穿，弹开（连锁）不算。一次出手最多炸 1 次，每秒最多 4 次。装上后 1 秒内不能卸下。": "The shards spread in a 50° cone out to 3.2m and deal 30% of that shot’s damage to each enemy. Only piercing counts, not chaining. At most 1 burst per attack and 4 per second. Can’t be unloaded for 1s after loading.",
+    "冰屑是 90° 扇面、3.6 米，每个敌人受到那一枚 30% 的伤害。「穿过」只算贯穿，弹开（连锁）不算。一次出手最多炸 1 次，每秒最多 4 次。装上后 1 秒内不能卸下。": "The shards spread in a 90° cone out to 3.6m and deal 30% of that shot’s damage to each enemy. Only piercing counts, not chaining. At most 1 burst per attack and 4 per second. Can’t be unloaded for 1s after loading.",
     "<div class=\"sk-var\"><span class=\"sv-label\">元素</span>": "<div class=\"sk-var\"><span class=\"sv-label\">Element</span>",
     "元素": "Element",
     "反冲弹": "Recoil Round",
