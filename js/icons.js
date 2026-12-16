@@ -2828,10 +2828,12 @@
     const sk = G.SKILLS[id], v = dot < 0 ? (sk && sk.variant) || 'o' : key.slice(dot + 1);
     return 'sk-' + (A[v] || A.o);
   }
+  // 只取颜色（画法按老 id 找）：原来的数据 + 那种刻式改的颜色；不依赖拼好的刻式（图集生成脚本在 node 里跑，没有 G.applyVariants）
   const aliasSkill = (k) => {
-    const a = SK_ALIAS_V[k];
-    if (!a || !G.SKILL_V || !G.SKILL_V[a[0]]) return null;
-    return G.skillVariant(a[0], a[1]);
+    const a = SK_ALIAS_V[k], base = a && ((G.SKILL_BASE && G.SKILL_BASE[a[0]]) || G.SKILLS[a[0]]);
+    if (!base) return null;
+    const V = a[1] !== 'o' && G.VARIANTS && G.VARIANTS[a[0]] && G.VARIANTS[a[0]][a[1]];
+    return V && V.set && V.set.color ? Object.assign({}, base, { color: V.set.color }) : base;
   };
   function url(key) {
     key = alias(key);

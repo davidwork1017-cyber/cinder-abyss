@@ -2468,7 +2468,7 @@ async function mainBody() {
       G.debug.learnAll();
       return { skills: Object.keys(G.save.skills).length, sups: G.save.supports.length, bar: G.save.bar.slice(), cleave: !!G.SKILLS.cleave || G.GEM_SKILLS.indexOf('cleave') >= 0 };
     });
-    assert(r.skills === 30 && r.sups === 34 && [0, 2, 3].every((i) => r.bar[i]) && r.bar[1] === null && !r.cleave, JSON.stringify(r));
+    assert(r.skills === 28 && r.sups === 34 && [0, 2, 3].every((i) => r.bar[i]) && r.bar[1] === null && !r.cleave, JSON.stringify(r)); // imbue-merge：三个装填并成一个，30 → 28
   });
 
   for (let i = 0; i < SKILL_IDS.length; i++) {
@@ -7929,7 +7929,8 @@ async function mainBody() {
         kinds: ['it-', 'cur-', 'sk-', 'sup-', 'ail-', 'blank', 'spark'].map((p) => keys.filter((k) => k.startsWith(p)).length).join(),
         // 应有的数量：每个装备基底的每一档名字、每个技能（含武器技、烬铸技、远程普攻与量表技）
         // 混沌流：异常图标多了渊缚（6 个），星蚀有自己的物品图标（it-uq-xingshi，算在装备那一类里）
-        want: [G.SLOTS.reduce((n, sl) => n + G.BASES[sl].reduce((m, b) => m + b.names.length, 0), 0) + (G.icons.uqIcons ? G.icons.uqIcons().length : 0), 0, Object.keys(G.SKILLS).length, Object.keys(G.SUPPORTS).length, 7, 1, 1].join(), // 异常小签 6 → 7：skill-expand 加了流血；forge-live：通货 8 → 0，火星 1
+        want: [G.SLOTS.reduce((n, sl) => n + G.BASES[sl].reduce((m, b) => m + b.names.length, 0), 0) + (G.icons.uqIcons ? G.icons.uqIcons().length : 0), 0, Object.keys(G.SKILLS).length + 2, Object.keys(G.SUPPORTS).length, 7, 1, 1].join(), // imbue-merge：装填一个技能三种元素，图标还是原来三个（sk-molten / sk-wedge / sk-rime）
+        // 异常小签 6 → 7：skill-expand 加了流血；forge-live：通货 8 → 0，火星 1
         cellIcons: cells.length, cellOk: cells.every((n) => !!bg(n)), minSize: Math.min.apply(null, sizes), maxSize: Math.max.apply(null, sizes),
         distinct: new Set(cells.map(bg)).size,
         eq: Array.from(document.querySelectorAll('.eq > .ico')).filter((n) => !!bg(n)).length,
@@ -9033,7 +9034,7 @@ async function mainBody() {
     cleanText(await ev(() => T.bodyText()), '技能页');
     // 武器普攻卡（.basic-card，拿着远程武器时才生效）另算
     const cards = await ev(() => ({ n: T.skCards(() => 1).length, ws: T.skCard('wskill') && document.querySelectorAll('.wsk-card').length })); // UI-R B2：一次一张卡，逐张选中来数
-    assert(cards.n === 30 && cards.ws === 1, '技能卡数量不对（30 张技能卡（裂石击已删除，skill-expand 加了 6 张，class-d2b1 加了 4 种特殊弹，class-d2b2 加了 5 张，hunter-kit 加了索命印）+ 1 张武器技卡）：' + JSON.stringify(cards));
+    assert(cards.n === 28 && cards.ws === 1, '技能卡数量不对（28 张技能卡（裂石击已删除，skill-expand 加了 6 张，class-d2b1 加了 4 种特殊弹，class-d2b2 加了 5 张，hunter-kit 加了索命印，imbue-merge 三个装填并成一个）+ 1 张武器技卡）：' + JSON.stringify(cards));
     await ev(() => G.ui.open('skills', 'nova'));
     await page.click('[data-act="bind"][data-skill="nova"][data-slot="2"]');
     let r = await ev(() => ({ bar: G.save.bar.slice(), on: document.querySelector('[data-act="bind"][data-skill="nova"][data-slot="2"]').classList.contains('on') }));
@@ -9166,7 +9167,8 @@ async function mainBody() {
     mid.dim = lit.dim;
     // skill-expand：20 个技能 60 个孔；散钉也是投射物（12 / 30 → 15 / 45）
     // hunter-kit：dim 66 → 69，多了索命印（3 个孔，不带「投射物」）
-    assert(mid.lit === 21 && mid.dim === 69 && mid.cap === '镶进 掷焰', '拖辅助宝石时只有带「投射物」标签的技能的槽应亮起（掷焰、飞刃、焚骨祭司、黑旋风、散钉，class-d2b1 的反冲弹，class-d2b2 的跳射；imbue 批起铁水 / 雷楔 / 霜霰是装填，不带「投射物」）：' + JSON.stringify(mid));
+    // imbue-merge：dim 69 → 63，三个装填并成一个（少 2 个技能 × 3 个孔）
+    assert(mid.lit === 21 && mid.dim === 63 && mid.cap === '镶进 掷焰', '拖辅助宝石时只有带「投射物」标签的技能的槽应亮起（掷焰、飞刃、焚骨祭司、黑旋风、散钉，class-d2b1 的反冲弹，class-d2b2 的跳射；imbue 批起铁水 / 雷楔 / 霜霰是装填，不带「投射物」）：' + JSON.stringify(mid));
     let r = await ev(() => ({ e: G.save.sockets.ember.slice(), proj: G.skillCtx('ember').proj }));
     assert(r.e[0] === 'multi' && r.proj === 3, '宝石没有镶上：' + JSON.stringify(r));
     await dragTo(sup('brutal'), sock('ember', 1), async () => {
