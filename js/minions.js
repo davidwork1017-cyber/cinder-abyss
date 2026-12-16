@@ -31,14 +31,16 @@
     lampspirit: { r: 0.55, height: 2.3, rise: 0.25, atkDur: 0.42, atkHit: 0.19, name: G.T('持灯英灵'), fallback: 'husk', scale: 1.15, acq: 13, chase: 17 },
     // 焚骨祭司：atk 掷一枚火弹；big 坠焰的起手（举杖召星），chan 灼链的引导（时长由技能数据定）。后排施法，寻敌范围大一些
     pyre: { r: 0.45, height: 2.1, rise: 0.8, atkDur: 0.62, atkHit: 0.36, bigDur: 0.9, bigHit: 0.55, name: G.T('焚骨祭司'), fallback: 'spitter', acq: 15, chase: 18 },
-    // 雷塔（storm-tower）：施放放下的召唤物，不走动（刻式「浮塔」跟着你飘）。实体只拿来挂血条、受击、嘲讽这些召唤物的共用逻辑，
-    // 身体不画（world 的 W.towerOn 在形状批 / 塔座的实例化网格里画），所以借守像的骨架、把网格藏起来。height：血条的高度
+    // 雷塔（storm-tower；tower-star 起是法术图腾，不在召唤物名单里）：只用 r / height / rise / name，没有实体（world 的 W.towerOn 画）
     tower: { r: 0.7, height: 2.5, rise: 0.45, name: G.T('雷塔'), fallback: 'brute', acq: 13, chase: 17 },
   };
   const blade = (m) => m.kind === 'thrall' || m.kind === 'wraith' || m.kind === 'lampspirit'; // 仆从与英灵：近战横斩
   const dodger = (m) => m.kind !== 'colossus'; // 仆从、英灵、祭司都会躲小怪的预警圈（守像太慢不躲）
 
   const list = S.minions;
+  // 雷塔（tower-star，2026-12-12 用户「雷塔给引星人，不要给召唤了」）：法术图腾，不进召唤物名单——敌人不选它、不挨打、不嘲讽，
+  // 不算任何召唤物数量（魂引、上限、灯下、万灯……都不看这里）
+  const totems = [];
   let markShown = null; // 当前头顶有集火标记的敌人
   let refreshT = 0;
   // 狂热（魂潮）：剩余秒数与攻击 / 移动速度的加成比例。期间出手间隔、攻击动作与移动都快 (1 + frenzyK) 倍
@@ -59,7 +61,6 @@
   // bow：刻式「骸弓」的仆从换成持弓、背箭袋的那副骨架（world 的 thrallBow：同一副骷髅，剑盾换成弓）
   function makeEnt(kind, bow) {
     const W = G.world;
-    if (kind === 'tower' && typeof W.makeTowerEnt === 'function') return W.makeTowerEnt();
     // 点缀色：英灵是烬铸的余烬橙，祭司的杖头 / 掌心 / 袍角是焚火橙，其余是魂火青
     if (typeof W.makeMinion === 'function') return W.makeMinion(kind === 'thrall' && bow ? 'thrallBow' : kind, kind === 'wraith' ? 0xffa050 : kind === 'pyre' ? 0xff8a3c : kind === 'lampspirit' ? 0x4fe3c8 : ALLY_HEX);
     return W.makeMob(KIND[kind].fallback, ALLY_HEX, false);
@@ -160,7 +161,6 @@
     const W = G.world;
     if (m.dead) return;
     if (m.beamOn) endBeam(m);
-    if (m.kind === 'tower') return removeTower(m, quiet ? 'quiet' : m.hp <= 0 ? 'break' : 'fade');
     m.dead = true;
     m.hp = 0;
     m.target = null;
@@ -186,7 +186,6 @@
   function sourceOn(m) {
     if (m.ult) return !!(G.lampSpiritOn && G.lampSpiritOn(m)); // 持灯英灵：灯圈期间这一批；余灯英灵要有万灯强化（game.js）
     if (m.relit) return P.uMech === 'relight'; // 续火的骸骨：手里还拿着长明（class-d2b1）
-    if (m.kind === 'tower') return skillOn(m.skill); // 雷塔：技能还在技能栏上（有时限，但不是武器技）
     if (m.expire) return !!G.save && G.weaponSkill() === m.skill;
     return skillOn(m.skill);
   }
@@ -195,11 +194,6 @@
   // 不触发魂火轮回、同殇、骸爆这些倒下才有的效果（召唤物本来就不掉落、不给经验）。quiet：直接消失，不演（换区域时）
   function dismissMinion(m, quiet) {
     if (!m || m.dead) return false;
-    if (m.kind === 'tower') {
-      removeTower(m, quiet ? 'quiet' : 'fade');
-      S.stats.minionsDismissed = (S.stats.minionsDismissed || 0) + 1;
-      return true;
-    }
     if (!quiet) {
       G.world.die(m.ent, { stand: true, linger: 0, fade: 0.4, color: ALLY_HEX });
       G.world.burst(m.x, m.height * 0.55, m.z, ALLY_HEX, 8, 1.6, 0.45);
@@ -214,6 +208,8 @@
     let n = 0;
     for (let i = list.length - 1; i >= 0; i--) if (!list[i].dead && !sourceOn(list[i]) && dismissMinion(list[i], quiet)) n++;
     for (let i = boneQ.length - 1; i >= 0; i--) if (!skillOn(boneQ[i].sk)) boneQ.splice(i, 1);
+    // 雷塔：技能拿下技能栏 / 职业用不了时散掉（不算进解散的召唤物）
+    for (let i = totems.length - 1; i >= 0; i--) if (!totems[i].dead && !skillOn(totems[i].skill)) removeTower(totems[i], quiet ? 'quiet' : 'fade');
     return n;
   }
   G.checkMinionSources = checkSources;
@@ -345,7 +341,6 @@
   // 时间到了：消散（魂火轮回照常炸开）
   function expireMinion(m) {
     if (m.dead) return;
-    if (m.kind === 'tower') return removeTower(m, 'fade');
     if (G.soulFire) G.soulFire(m);
     if (G.world.champFade) G.world.champFade(m.x, m.z, m.height);
     removeMinion(m, m.ang + Math.PI, undefined);
@@ -367,6 +362,7 @@
       vfxOff(m);
     }
     list.length = 0;
+    for (let i = totems.length - 1; i >= 0; i--) removeTower(totems[i], 'quiet');
     S.focus = null;
     S.focusT = 0;
     frenzyT = 0;
@@ -403,7 +399,7 @@
   }
   G.regroupMinions = function () {
     checkSources(true); // 来源已经不在的不带进新区域
-    for (let i = list.length - 1; i >= 0; i--) if (list[i].kind === 'tower') removeTower(list[i], 'quiet'); // 雷塔放在原地，不跟着进新区域 / 重生点
+    for (let i = totems.length - 1; i >= 0; i--) removeTower(totems[i], 'quiet'); // 雷塔放在原地，不跟着进新区域 / 重生点
     for (let i = 0; i < list.length; i++) regroup(list[i], i, list.length);
     // 等着拼回来的骸爆仆从：换区域 / 重生时在你身边一起拼好
     for (const b of boneQ) {
@@ -433,12 +429,8 @@
     m.hurtT = 0.35;
     if (G.combat) G.combat.taken = S.time; // 召唤物挨打也算在打（音乐的战斗强度）
     const ang = src && dist(src.x, src.z, m.x, m.z) > 0.05 ? Math.atan2(m.x - src.x, m.z - src.z) : m.ang + Math.PI;
-    if (m.kind === 'tower') {
-      if (m.tfx) m.tfx.hurt = 1; // 塔身闪一下（world 画）
-    } else {
-      W.flash(m.ent, 0.8);
-      W.hitReact(m.ent, ang, m.kind === 'colossus' ? 0.5 : 0.9);
-    }
+    W.flash(m.ent, 0.8);
+    W.hitReact(m.ent, ang, m.kind === 'colossus' ? 0.5 : 0.9);
     if (m.hp <= 0) {
       if (G.soulFire) G.soulFire(m); // 万魂旗：倒下时化作魂火炸开（被替换、换区域时的消失不算）
       if (P.relic && P.relic.tongshang) G.relicMinionDown(m); // 渊契「同殇」：召唤物倒下时回血
@@ -468,7 +460,7 @@
   //   radius 砸地半径（守像）, taunt 嘲讽 { cd, r, dur }（守像）, kind }
   G.minionInfo = function (skillId) {
     const sk = G.SKILLS[skillId];
-    if (!sk || (sk.kind !== 'summon' && !(sk.deploy && sk.mech !== 'pylon')) || !G.save) return null;
+    if (!sk || sk.kind !== 'summon' || !G.save) return null;
     const ctx = G.skillCtx(skillId);
     const mi = ctx.minion;
     let lo = 0, hi = 0, extra = 0;
@@ -515,7 +507,7 @@
       }
     }
     for (const id in G.SKILLS) {
-      if ((G.SKILLS[id].kind !== 'summon' && !G.SKILLS[id].deploy) || !aliveOf(id)) continue;
+      if (G.SKILLS[id].kind !== 'summon' || !aliveOf(id)) continue;
       const cap = G.skillCtx(id).minion.cap;
       let guard = 0;
       while (aliveOf(id) > cap && guard++ < 20) dismissMinion(weakestOf(id)); // 上限降了：多出来的解散
@@ -1567,10 +1559,11 @@
   // ---------- 每帧 ----------
 
   // ---------- 雷塔（storm-tower） ----------
-  // 链雷改成的召唤技能（id 仍是 arc）：施放时在准星处放下一座雷塔（刻式「浮塔」跟着你飘），活 tower.dur 秒（吃绵延）。
-  // 数值在施放那一刻定下（同英灵：m.expire，refreshAll 不刷新）。每 interval 秒蓄满一次，朝塔 reach 米内看得见的、离塔最近的敌人劈一道雷，
+  // 链雷改成的技能（id 仍是 arc）：施放时在准星处放下一座雷塔（刻式「浮塔」跟着你飘），活 tower.dur 秒（吃绵延）。
+  // 数值在施放那一刻定下（ctx 存在塔上）。每 interval 秒（吃出手速度、迅捷）蓄满一次，朝塔 reach 米内看得见的、离塔最近的敌人劈一道雷，
   // 再连锁 chain 次（每跳 tower.jump 米内最近的、这一道还没劈过的）。蓄满时没有敌人就一直蓄着，敌人一进范围马上劈。
-  // 原式有生命、会被打碎、定时嘲讽（同守像）；浮塔不挨打（m.noFoe：敌人不选它、弹丸不撞它）、不嘲讽
+  // tower-star（2026-12-12）：改成引星人的法术图腾——伤害按法术算（ctx.totem，不是 ctx.minion），放在 totems 里、不进召唤物名单：
+  // 没有生命、不挨打、不嘲讽、没有实体（只有 world 的 W.towerOn 画的塔），敌人和召唤物的各种计数都看不到它
   function towerSpot(ctx, a, follow) {
     const W = G.world, sk = ctx.sk;
     if (follow) return followPoint(sk.follow, 1);
@@ -1595,17 +1588,18 @@
   }
   function towersOf(skill) {
     const out = [];
-    for (const m of list) if (!m.dead && m.kind === 'tower' && m.skill === skill) out.push(m);
+    for (const m of totems) if (!m.dead && m.skill === skill) out.push(m);
     return out;
   }
+  G.towers = () => totems.filter((m) => !m.dead); // 场上的雷塔（测试、实验室用）
   // 这个技能自己的塔还立着（离散掉还有 0.3 秒以上）：按住技能键时不再连着放（game.js）
   G.towerUp = function (skill) {
-    for (const m of list) if (!m.dead && m.kind === 'tower' && m.skill === skill && m.expire - S.time > 0.3) return true;
+    for (const m of totems) if (!m.dead && m.skill === skill && m.expire - S.time > 0.3) return true;
     return false;
   };
   G.castTower = function (ctx, a) {
-    if (!S.zone || !ctx.minion) return null;
-    const W = G.world, sk = ctx.sk, mi = ctx.minion, T = sk.tower, follow = mi.mech === 'follow';
+    if (!S.zone || !ctx.totem) return null;
+    const W = G.world, sk = ctx.sk, mi = ctx.totem, T = sk.tower, follow = mi.mech === 'follow';
     const at = towerSpot(ctx, a, follow);
     let old = towersOf(ctx.id), guard = 0;
     while (old.length >= mi.cap && guard++ < 20) {
@@ -1615,22 +1609,16 @@
     }
     const K = KIND.tower, dur = T.dur * ctx.durK;
     const m = {
-      kind: 'tower', skill: ctx.id, name: follow ? G.T('浮塔') : K.name, ent: makeEnt('tower'),
+      kind: 'tower', skill: ctx.id, name: follow ? G.T('浮塔') : K.name,
       x: at.x, z: at.z, ang: Math.atan2(at.x - P.x, at.z - P.z), r: follow ? 0.4 : K.r, height: follow ? 2.1 : K.height,
-      hp: mi.life, maxHp: follow ? 0 : mi.life, dr: mi.dr, armour: mi.armour || 0, res: mi.res || null, dead: false,
-      target: null, atkT: 0, tauntCd: mi.taunt ? 1.0 : 0, tauntCdMax: mi.taunt ? mi.taunt.cd : 0,
-      state: 'idle', stateT: 0, strikeT: -1, rising: K.rise, riseMax: K.rise, riseClip: true,
-      moving: false, stuckT: 0, seekT: 0, hurtT: 0, volley: null, ignore: null, ignoreT: 0,
-      navT: 0, navWp: false, navX: 0, navZ: 0, navTx: 0, navTz: 0,
-      spX: 0, spZ: 0, spBest: Infinity, spT: 0,
-      born: S.time, ctx, expire: S.time + dur, life: dur,
-      anchor: !follow, follow, noFoe: follow,
+      dead: false, target: null, rising: K.rise, riseMax: K.rise,
+      born: S.time, ctx, expire: S.time + dur, life: dur, follow,
       // 第一道雷：落地之后蓄一次的一半就劈（不当帧劈：连放也不会多劈）。strikeN：劈了几道（每第 heavy.every 道是重雷）
-      chargeT: Math.max(T.charge, mi.interval * 0.5), losT: 0, losOk: false, strikeN: 0,
+      chargeT: Math.max(T.charge, mi.interval * 0.5), losT: 0, strikeN: 0,
     };
+    if (W.towerPrefetch) W.towerPrefetch();
     m.tfx = W.towerOn ? W.towerOn(m.x, m.z, { follow, dur, y: follow ? sk.follow.lift : 0 }) : null;
-    W.setEnt(m.ent, m.x, m.z, m.ang);
-    list.push(m);
+    totems.push(m);
     if (!follow) {
       W.bolt([{ x: P.x, z: P.z }, { x: m.x, z: m.z }], 0xffe45e, true, { v2: true, emit: true }); // 从杖头引下来，落地成塔
       if (W.b3PylonZig) W.b3PylonZig(m.x, m.z, 0xffe45e, true);
@@ -1639,23 +1627,39 @@
     S.stats.towers = (S.stats.towers || 0) + 1;
     return m;
   };
-  // 拿掉一座塔。how：'fade' 时间到 / 被替换（塔身沉下去散掉）、'break' 被打碎（碎开）、'quiet' 换区域（直接消失）
+  // 拿掉一座塔。how：'fade' 时间到 / 被替换（塔身沉下去散掉）、'quiet' 换区域（直接消失）。塔不挨打，不会被打碎
   function removeTower(m, how) {
     const W = G.world;
     if (m.dead) return;
     m.dead = true;
-    m.hp = 0;
     m.target = null;
-    if (m.tfx && W.towerOff) W.towerOff(m.tfx, how);
+    if (m.tfx && W && W.towerOff) W.towerOff(m.tfx, how);
     m.tfx = null;
-    if (how !== 'quiet') W.burst(m.x, m.height * 0.8, m.z, 0xffe45e, how === 'break' ? 12 : 6, how === 'break' ? 4 : 2, 0.35);
-    W.removeEnt(m.ent);
-    const i = list.indexOf(m);
-    if (i >= 0) list.splice(i, 1);
+    if (how !== 'quiet' && W) W.burst(m.x, m.height * 0.8, m.z, 0xffe45e, 6, 2, 0.35);
+    const i = totems.indexOf(m);
+    if (i >= 0) totems.splice(i, 1);
+  }
+  function updateTotems(dt) {
+    for (let i = totems.length - 1; i >= 0; i--) {
+      const m = totems[i];
+      if (!m || m.dead) continue;
+      if (S.time >= m.expire) removeTower(m, 'fade');
+      else updateTower(m, dt);
+    }
+  }
+  // 塔劈出的雷：法术命中（不带 minion：不算召唤物打的）
+  const _tinfo = { ang: 0, w: 0, kb: 0, poise: 0, quiet: true };
+  function towerInfo(m, ang) {
+    const sk = m.ctx.sk;
+    _tinfo.ang = ang;
+    _tinfo.w = sk.w || 0;
+    _tinfo.kb = sk.kb || 0;
+    _tinfo.poise = sk.poise || 0;
+    return _tinfo;
   }
   // 塔要劈的目标：reach 米内看得见的、离塔最近的（集火目标在范围内时先劈它）
   function towerTarget(m) {
-    const mi = m.ctx.minion, R = mi.reach;
+    const mi = m.ctx.totem, R = mi.reach;
     const f = G.focusTarget();
     if (f && dist(f.x, f.z, m.x, m.z) - f.r <= R && los(m.x, m.z, f.x, f.z)) return f;
     let best = null, bd = R;
@@ -1685,7 +1689,7 @@
       hit.add(cur);
       pts.push({ x: cur.x, z: cur.z });
       const cx = cur.x, cz = cur.z;
-      G.hitEnemy(cur, ctx, mk, hitInfo(m, Math.atan2(cx - px, cz - pz)));
+      G.hitEnemy(cur, ctx, mk, towerInfo(m, Math.atan2(cx - px, cz - pz)));
       px = cx;
       pz = cz;
       cur = null;
@@ -1714,9 +1718,8 @@
     S.stats.towerStrikes = (S.stats.towerStrikes || 0) + 1;
     S.stats.towerHits = (S.stats.towerHits || 0) + hit.size;
   }
-  function updateTower(m, dt, fz) {
-    const W = G.world, mi = m.ctx.minion, T = m.ctx.sk.tower;
-    if (m.hurtT > 0) m.hurtT -= dt;
+  function updateTower(m, dt) {
+    const mi = m.ctx.totem, T = m.ctx.sk.tower;
     if (m.follow) {
       // 浮塔：平滑地追着你右后方的那个点（不碰撞、不寻路：它是飘着的）
       const F = m.ctx.sk.follow, fp = followPoint(F, 1), k = 1 - Math.exp(-F.lag * dt);
@@ -1727,12 +1730,7 @@
     if (m.rising > 0) {
       m.rising = Math.max(0, m.rising - dt);
     } else {
-      if (m.tauntCd > 0) m.tauntCd = Math.max(0, m.tauntCd - dt);
-      if (mi.taunt && canTaunt(m)) {
-        m.tauntCd = m.tauntCdMax;
-        taunt(m);
-      }
-      if (m.chargeT > 0) m.chargeT = Math.max(0, m.chargeT - dt * fz);
+      if (m.chargeT > 0) m.chargeT = Math.max(0, m.chargeT - dt);
       const cw = towerHeavyNext(m) ? T.heavy.charge : T.charge; // 蓄的最后这一段亮起来：重雷蓄得长、亮得满
       if (m.chargeT <= cw) {
         // 蓄的最后一段（和蓄满等着时）每 0.2 秒找一次目标；找到了而且蓄满了就劈
@@ -1759,9 +1757,8 @@
       // 蓄的最后 cw 秒从 0 亮起来（蓄满等着时一直亮着）；普通的一道只亮到 0.55，重雷亮满
       h.charge = m.rising > 0 ? 0 : G.clamp(1 - m.chargeT / cw, 0, 1) * (hv || !T.heavy ? 1 : 0.55);
       h.left = m.expire - S.time;
-      h.hp = m.maxHp > 0 ? m.hp / m.maxHp : 1;
+      h.hp = 1;
     }
-    W.setEnt(m.ent, m.x, m.z, m.ang);
   }
 
   G.updateMinions = function (dt) {
@@ -1772,6 +1769,7 @@
     if (frenzyT > 0) frenzyT = Math.max(0, frenzyT - dt);
     const fz = frenzyMul();
     const lampOn = !!(G.lampAny && G.lampAny()); // 场上有小灯 / 灯海（class-d2b1）
+    if (totems.length) updateTotems(dt); // 雷塔（法术图腾，不是召唤物）
     if (bolts.length) updateBolts(dt); // 祭司倒下了，飞在半路的火弹照样落地
     if (rocks.length) updateRocks(dt); // 守像倒下了，抛在半空的巨石照样落地
     if (boneQ.length) updateBones(dt);
@@ -1805,10 +1803,6 @@
       if (!m || m.dead) continue;
       if (m.expire && S.time >= m.expire) {
         expireMinion(m);
-        continue;
-      }
-      if (m.kind === 'tower') {
-        updateTower(m, dt, fz * (lampOn ? G.lampHaste(m) : 1));
         continue;
       }
       const K = KIND[m.kind];

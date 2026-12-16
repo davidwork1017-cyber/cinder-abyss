@@ -2966,21 +2966,33 @@
     const num = (label, val, cls) => '<div class="sk-num' + (cls ? ' ' + cls : '') + '"><span>' + label + '</span><b>' + val + '</b></div>';
     let nums;
     let note = '';
-    const tower = !!(sk.deploy && sk.mech !== 'pylon'); // 雷塔（storm-tower）：施放放下的召唤物，卡片同召唤技能，只是没有自动召唤
-    const mi = sk.kind === 'summon' || tower ? minionStats(id, ctx) : null;
-    if (mi) {
+    const tower = !!(sk.deploy && sk.mech !== 'pylon' && ctx.totem); // 雷塔（tower-star 起是法术图腾，不是召唤物）
+    const mi = sk.kind === 'summon' ? minionStats(id, ctx) : null;
+    if (tower) {
+      // 雷塔：每道雷的平均伤害、间隔、持续、秒伤（一座，重雷算进去）
+      const T = sk.tower, hv = T.heavy, dps = G.skillDps(ctx);
+      nums =
+        num(G.T('平均击中'), fmtInt(avg), 'hl') +
+        num(G.T('每道雷间隔'), uS(fmt1(ctx.totem.interval))) +
+        num(G.T('持续'), uS(fmt1(T.dur * ctx.durK))) +
+        num(G.T('估算秒伤'), fmtInt(dps)) +
+        num(blood ? G.T('生命消耗') : G.T('魔力消耗'), ctx.cost > 0 ? fmt1(ctx.cost) : G.T('无')) +
+        num(G.T('暴击率'), fmt1(ctx.crit) + '%');
+      const bits = [G.TF('施放 {s} 秒', { s: fmt1(ctx.time) }), G.TF('射程 {r} 米 · 连锁 {n} 次', { r: fmt1(ctx.totem.reach), n: ctx.chain })];
+      if (hv) bits.push(G.TF('每第 {n} 道是 {k} 倍的重雷', { n: hv.every, k: hv.k }));
+      note = '<div class="sk-anote"><i></i>' + bits.join(' · ') + '</div>';
+    } else if (mi) {
       // 召唤技能：卡片上是召唤物自己的数值（每一击、出手频率、生命、现存数量 / 上限）
       const tank = !!(ctx.minion && ctx.minion.mech === 'bastion'); // 刻式「磐垒」：只扛不打，卡片上不写伤害
       nums =
         (tank ? num(G.T('伤害'), G.T('无'), 'hl') : num(G.T('每击伤害'), mi.dmgMin === mi.dmgMax ? fmtInt(mi.dmgMin) : fmtInt(mi.dmgMin) + '–' + fmtInt(mi.dmgMax), 'hl')) +
-        (tower ? num(G.T('每道雷间隔'), uS(fmt1(1 / Math.max(0.01, mi.rate)))) : num(G.T('每秒攻击'), mi.rate > 0 && !tank ? mi.rate.toFixed(2) : '—')) +
-        (tower && ctx.minion.mech === 'follow' ? num(G.T('持续'), uS(fmt1(sk.tower.dur * ctx.durK))) : num(G.T('召唤物生命'), fmtInt(mi.life))) +
+        num(G.T('每秒攻击'), mi.rate > 0 && !tank ? mi.rate.toFixed(2) : '—') +
+        num(G.T('召唤物生命'), fmtInt(mi.life)) +
         num(G.T('数量'), mi.count + ' / ' + mi.cap, mi.count >= mi.cap ? 'full' : '') +
         num(blood ? G.T('生命消耗') : G.T('魔力消耗'), ctx.cost > 0 ? fmt1(ctx.cost) : G.T('无')) +
         num(G.T('冷却'), ctx.cd > 0 ? uS(fmt1(ctx.cd)) : G.T('无'));
       const bits = [G.TF('施放 {s} 秒', { s: fmt1(ctx.time) })];
-      if (tower) bits.push((ctx.minion.mech === 'follow' ? '' : G.TF('持续 {s} 秒 · ', { s: fmt1(sk.tower.dur * ctx.durK) })) + G.TF('射程 {r} 米 · 连锁 {n} 次', { r: fmt1(ctx.minion.reach), n: ctx.chain }));
-      if (mi.dr > 0 && !(tower && ctx.minion.mech === 'follow')) bits.push(G.TF('减伤 {v}%', { v: Math.round(mi.dr) }));
+      if (mi.dr > 0) bits.push(G.TF('减伤 {v}%', { v: Math.round(mi.dr) }));
       if (ctx.minion && ctx.minion.mech === 'boulder' && ctx.minion.vx.taunt > 0) bits.push(G.TF('命中嘲讽 {s} 秒', { s: fmt1(ctx.minion.vx.taunt) })); // 刻式「掷岩」：砸中就嘲讽
       if (tank) {
         const B = ctx.minion.vx;
@@ -2994,7 +3006,7 @@
         bits.push(G.TF('焰蓄 {n} 点：坠焰 {k} 倍 / 半径 {r}，灼链 {s} 秒 × 每跳 {k2} 倍', { n: pm.charge.max, k: fmt1(pm.meteor.mult), r: fmt1(pm.meteor.radius), s: fmt1(pm.beam.dur), k2: fmt1(pm.beam.mult) }));
       }
       if (mi.dps > 0) bits.push((mi.cap > 1 ? G.TF('满员秒伤约 {v}', { v: fmtInt(mi.dps) }) : G.TF('秒伤约 {v}', { v: fmtInt(mi.dps) })) + (pm ? G.T('（单体）') : ''));
-      note = '<div class="sk-mnote"><i></i>' + bits.join(' · ') + '</div>' + inheritNote(ctx) + (tower || blk ? '' : autoRow(id)); // 变灰的召唤宝石不给自动召唤开关
+      note = '<div class="sk-mnote"><i></i>' + bits.join(' · ') + '</div>' + inheritNote(ctx) + (blk ? '' : autoRow(id)); // 变灰的召唤宝石不给自动召唤开关
     } else if (sk.kind === 'imbue') {
       // 装填（imbue）：开关，不打人；卡片上是附带的元素伤害、保留和这种装填的效果
       const I = sk.imbue, add = I.add + I.addLv * ((G.skillLvl(id) || 1) - 1), on = G.imbueOn && G.imbueOn() === id;
