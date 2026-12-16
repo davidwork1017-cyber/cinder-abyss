@@ -2771,7 +2771,8 @@
     const item = S.equip.weapon;
     const src = item ? G.TF('来自 {item} · {type}', { item: esc(G.itemName(item)), type: wTypeName(item.baseIdx | 0) }) : G.T('空手');
     const P = {
-      cls: 'skill-card basic-card' + (sk ? '' : ' off') + (sk && /revolver|emberbow/.test(sk.rtype) ? ' uq' : ''),
+      // 左轮 / 冰弓原来只有烬铸（熔芯 / 凛羽）才有，普攻卡带余烬描边；class-wpn-fix 之后普通的也会掉，描边只留给烬铸那把
+      cls: 'skill-card basic-card' + (sk ? '' : ' off') + (sk && /revolver|emberbow/.test(sk.rtype) && S.equip.weapon && S.equip.weapon.rarity === 3 ? ' uq' : ''),
       c: sk ? sk.color : '#a08868',
       lock: '',
       icon: '<div class="sk-icon"' + (id ? ' data-tip="wsk:' + id + '"' : '') + '>' + (id ? IC.skill(id) : IC.basicBlank ? IC.basicBlank() : '') + '</div>',
