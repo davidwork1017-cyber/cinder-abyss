@@ -1137,8 +1137,10 @@ const FUNC_BLOCKS = [
       await ultSteps(); // 职业被动 / 角色技（ult-slice）
       await langSteps(); // 界面语言（lang-en 第 1 列火车，docs/i18n.md）
       await gateSteps(); // 编译闸（pc-hitch）：模拟并行编译扩展，打一仗查跟玩法有关的 draw 从没等过、区域外观跳过有上限
+      await aimTurnSteps(); // 端枪追准星（gun-aim-turn）：只动画面；自己开浏览器
       await smithSteps(); // 铁匠（forge-core 的页面 + forge-live 的第一次见面）：自己开浏览器
       await statsSteps(); // 战斗数据（play-stats）：自己开浏览器
+      await bugSteps(); // 用户报的 bug（bugs-1215）：连点持续施放、营地帐篷碰撞、角色技图标
       await heroSteps(); // 职业主角的外观（hunter-model）：自己开浏览器，放在最后
     },
   },
@@ -9645,7 +9647,9 @@ async function mainBody() {
     await until(() => G.ui.hints().current === 'skpt' && G.ui.hints().state === 'show' && document.getElementById('coach').classList.contains('on')).catch(() => {
       throw new Error('有技能点时没有出现新手提示');
     });
-    r = await ev(() => ({ coach: document.getElementById('coach').innerText, dot: document.getElementById('kh-sk').classList.contains('on') }));
+    r = await ev(() => ({ coach: document.getElementById('coach').innerText }));
+    // HUD 的红点按节流刷新（同上面「没有点时红点消失」那句）：提示卡可能先出来，等它亮（bugs-1215 的整轮里撞上过一次）
+    r.dot = await until(() => document.getElementById('kh-sk').classList.contains('on')).then(() => true, () => false);
     assert(r.coach.includes('技能点') && r.coach.includes('G') && r.coach.includes('技能页') && !r.coach.includes('升级') && r.dot, '新手提示没有说清楚去技能页学 / HUD 的技能键没有红点：' + JSON.stringify(r));
     await page.keyboard.press('KeyG');
     r = await ev(() => (document.querySelector('#panel-body .pg-note.coach') || {}).innerText || ''); // UI-R B2：新手提示在页面底部那一行
@@ -12368,6 +12372,9 @@ async function mainBody() {
     const enter = async (zi, seed) => {
       await ev(([zi, seed]) => {
         G.debug.hold(true);
+        // 区外基线（第 2 区）每次从同一个随机数种子进：那里刷不刷异兆（醒来的道具也是布景对象）取决于前面开放式地图取了多少随机数，
+        // 布局一变（bugs-1215 的帐篷挪了怪群）就会在起点边上多刷一个异兆、多 3 个对象，那不是没释放
+        if (zi === 1) window.__testRand.seed('资源（开放式地图）·区外基线');
         G.debug.zoneSeed(seed);
         G.enterZone(zi, 0);
         G.debug.zoneSeed(null);
@@ -14286,7 +14293,7 @@ async function mainBody() {
   // 开放式地图（第 1 区默认）的首领场地：熔渣巨像在区域自己的场地里打 15 秒（种子 808 / 1111 的布局），局面 + 取随机数次数的指纹逐位不变。
   // 和上面的指纹同一套哈希（玩家、敌人、弹幕、预警圈 + 取随机数次数）；场地边上懒生成出来的怪也算在局面里。期望值在 map-open 上量的，换外观不许动到模拟
   const OPEN_FP = {
-    808: { hash: '2e37b8b9', calls: 177, secs: '737c8f99,4f83daae,20203c19,aa3ea2c1,5a737ccc,d33a369a,69460cb8,87d922bc,4f0e996a,708c6e63,5e96992d,d7543bcb,bdcf1e59,aed50b62,ebea9133'.split(',') }, // map-big e173987 上量的：灰烬荒原的怪表把喷吐者换成余烬投手（emberthrower）以后，首领区里的怪种变了（只回退这一行就回到 5dcb589 的 3e252f5f / 177，二分确认）
+    808: { hash: 'c1dd8ccf', calls: 180, secs: '9bdeee59,6e7a6345,0bd305fe,7ed0e76d,be09f1f4,d7511d52,fea74446,90b467a5,e68172ba,5bf0cbc9,9a1caf09,1dce4acd,45d45f82,30591482,59f2fde7'.split(',') }, // bugs-1215：营地帐篷有了碰撞，这一片的营地多了一顶帐篷，首领场地附近的怪群换了位置（14 → 15 群，宝箱不变），从第 0 秒起就不同（原值 2e37b8b9 / 177，map-big e173987 上）
     1111: { hash: '0c2c519b', calls: 194, secs: '388b46c4,3c015867,bdcb3fc7,48e97810,b94864da,dc9188e6,7d131753,e820b893,fc630528,40e4f126,72c01cde,68c4d657,f40e0325,14a711b8,85e164f8'.split(',') }, // map-big e173987 上量的（同上；5dcb589 时 290cab7a / 194）
   };
   await step('首领指纹（开放式地图）：熔渣巨像在开放式地图的首领场地里（布局种子 808 / 1111）固定种子打 15 秒，局面和取随机数次数逐位不变', async () => {
@@ -34252,6 +34259,283 @@ async function imbueSteps() {
 }
 
 // 战斗数据（play-stats，js/stats.js、tools/stats/report.mjs、docs/stats.md）。自动测试里默认不记，这几步用 G.pstats.enable(true) 打开
+// 端枪追准星（gun-aim-turn）：画面上的朝向 + 上身补角追准星，只动画面。自己开浏览器
+async function aimTurnSteps() {
+  const KEY = 'cinder-abyss-save-v1';
+  if (browser) await browser.close().catch(() => {});
+  ({ browser, page, errors } = await launch({ width: 1280, height: 800 }));
+  await install();
+
+  await step('端枪追准星（gun-aim-turn）：只动画面——炉匠拿左轮点射（准星在两发之间挪开、后一半边走边打）、拿机炮 / 喷枪按住开火（准星绕着转一圈、中途边走边打）、放乱射（普通 / 枪械超载双枪），追准星开着和关着打出来一模一样（局面哈希、随机数次数、弹丸数和方向、每帧的 P.face / drawFace）；开着时画面朝向 + 上身补角每帧对着准星（点射之间也是），乱射每一发转到这一发的方向、枪口朝着它、留 1–3 道残影，左手握在枪柄上、右手腕不翻', async () => {
+    const canon = await ev(() => {
+      window.__testRand.seed('端枪追准星·存档');
+      const s = G.newClassSave('forge');
+      s.level = 20;
+      s.seenHelp = s.seenStory = true;
+      for (const id of G.ui.hints().all) s.tut[id] = 1;
+      return JSON.stringify(s);
+    });
+    const run = async (off) => {
+      await ev(
+        ([KEY, s]) => {
+          window.__testRand.seed('端枪追准星·启动');
+          G.holdSave(true);
+          localStorage.setItem(KEY, s);
+          sessionStorage.setItem('cinder-test-hold', '1');
+        },
+        [KEY, canon]
+      );
+      await page.reload({ timeout: 90000 });
+      await install();
+      await until(() => !G.world.assetsPending(), null, 60000);
+      await ev(() => {
+        G.debug.zoneSeed(4242);
+        G.enterZone(0, 0);
+      });
+      await until(() => !G.world.assetsPending(), null, 60000);
+      return ev((off) => {
+        const P = G.player, S = G.state, W = G.world, TAU = Math.PI * 2;
+        const wrap = (a) => a - Math.round(a / TAU) * TAU;
+        window.__testRand.seed('端枪追准星');
+        T.arena();
+        P.god = true;
+        W.aimTurnOff = off;
+        const base = Math.random;
+        let calls = 0, shots = 0, dirs = '', pend = [];
+        Math.random = function () { calls++; return base.call(this); };
+        const sp0 = G.spawnProjectile;
+        G.spawnProjectile = function (p) {
+          shots++;
+          if (p) dirs += [p.dx, p.dz, p.x, p.z].map((v) => (typeof v === 'number' ? v.toFixed(5) : '-')).join(',') + ';';
+          if (p && P.rstate && p.owner === 'p') pend.push({ a: Math.atan2(p.dx, p.dz), h: p.hand | 0 });
+          return sp0.apply(this, arguments);
+        };
+        const es = [0, 1.1, 2.3, -2.6, -1.3, 3.1].map((a) => {
+          const p = T.spotNear(P.x, P.z, 5.5, a);
+          const e = G.spawnMob('husk', p.x, p.z, 1, { awake: true });
+          e.wasAwake = true;
+          e.hp = e.maxHp = 1e6;
+          e.speed = 0;
+          return e;
+        });
+        const arm = (type) => {
+          const b = G.BASES.weapon.findIndex((o) => o.type === type);
+          const it = G.rollItem(10, 0, 'weapon', b);
+          it.wbase = G.weaponBaseDmg(b, 10);
+          it.imp = null;
+          G.refreshWeapon(it);
+          G.save.equip.weapon = it;
+          G.computeStats();
+          for (let i = 0; i < 20; i++) G.tick(1 / 60);
+        };
+        let face = '';
+        const M = () => P.ent.mdl, hand = () => {
+          const j = P.ent.rig.JI.hR * 12, m = M();
+          return [m[j], m[j + 4], m[j + 8], m[j + 2], m[j + 6], m[j + 10]];
+        };
+        const out = { between: [], held: [], gripOn: 0, wrist: 0, track: 0, wFace: [], wGun: [], wN: [0, 0], wMulti: 0, wCast: 0, wCastErr: 0, wInCast: 0, ghosts: 0, sgPx: false, sgN: 0, sgStep: 0, sgStill: 0, sgDrift: 0, sgBarrel: 0, sgDrawn: 0, sgAim: 0 };
+        const sk = { x: 0, y: 0, z: 0 }, sh = { x: 0, y: 0, z: 0 }, sm = { x: 0, y: 0, z: 0 };
+        let ph = null;
+        const tick = (ax, az, tag, two) => {
+          T.aim(ax, az);
+          P.mana = P.maxMana;
+          G.tick(1 / 60);
+          face += P.face.toFixed(6) + ',' + P.drawFace.toFixed(6) + ';';
+          const cur = Math.atan2(ax - P.x, az - P.z), err = Math.abs(wrap(P.ent.group.rotation.y + (P.ent.leadA || 0) - cur));
+          if (tag) out[tag].push(err);
+          if (P.ent.gunAim) out.track++;
+          // 右手腕：手的 x / z 轴每帧转过的角度
+          const h = hand();
+          if (ph && tag) {
+            const a = Math.acos(Math.max(-1, Math.min(1, (h[0] * ph[0] + h[1] * ph[1] + h[2] * ph[2]) / (Math.hypot(h[0], h[1], h[2]) * Math.hypot(ph[0], ph[1], ph[2]) || 1))));
+            const b = Math.acos(Math.max(-1, Math.min(1, (h[3] * ph[3] + h[4] * ph[4] + h[5] * ph[5]) / (Math.hypot(h[3], h[4], h[5]) * Math.hypot(ph[3], ph[4], ph[5]) || 1))));
+            out.wrist = Math.max(out.wrist, a, b);
+          }
+          ph = h;
+          // 双手枪：左手离枪身（右手 → 枪口那条线）多远
+          if (two && tag) {
+            W.entSocket(P.ent, 'handL', sk);
+            W.entSocket(P.ent, 'hand', sh);
+            W.muzzleWorld(P.ent, sm);
+            const vx = sm.x - sh.x, vy = sm.y - sh.y, vz = sm.z - sh.z, l = Math.hypot(vx, vy, vz) || 1;
+            const qx = sk.x - sh.x, qy = sk.y - sh.y, qz = sk.z - sh.z, t = (qx * vx + qy * vy + qz * vz) / l;
+            out.gripOn = Math.max(out.gripOn, Math.sqrt(Math.max(0, qx * qx + qy * qy + qz * qz - t * t)));
+          }
+        };
+        try {
+          // 左轮点射：准星挪到下一个目标（8 帧），按一下右键，松开后准星继续慢慢挪 24 帧；后一半边走边打
+          arm('revolver');
+          let a = Math.atan2(es[0].x - P.x, es[0].z - P.z);
+          for (let k = 0; k < 8; k++) {
+            const e = es[(k + 1) % es.length], a1 = a + wrap(Math.atan2(e.x - P.x, e.z - P.z) - a);
+            G.input.keys.KeyD = k >= 4;
+            for (let i = 1; i <= 8; i++) { const t = a + ((a1 - a) * i) / 8; tick(P.x + Math.sin(t) * 5, P.z + Math.cos(t) * 5); }
+            a = a1;
+            G.input.tap[1] = 0.3;
+            G.input.mouse.b[2] = true;
+            for (let i = 0; i < 3; i++) tick(P.x + Math.sin(a) * 5, P.z + Math.cos(a) * 5);
+            G.input.mouse.b[2] = false;
+            for (let i = 0; i < 24; i++) { a += 0.02; tick(P.x + Math.sin(a) * 5, P.z + Math.cos(a) * 5, i >= 10 && !P.cast ? 'between' : null); }
+          }
+          G.input.keys.KeyD = false;
+          for (let i = 0; i < 60; i++) tick(P.x + Math.sin(a) * 5, P.z + Math.cos(a) * 5);
+          // 机炮 / 喷枪按住：准星绕一圈（2.5 秒），中间一段边走边打
+          for (const g of ['gatling', 'flamer']) {
+            arm(g);
+            ph = null;
+            G.input.mouse.b[2] = true;
+            for (let i = 0; i < 150; i++) {
+              const t = (i / 150) * TAU;
+              G.input.keys.KeyD = i >= 60 && i < 110;
+              tick(P.x + Math.sin(t) * 5, P.z + Math.cos(t) * 5, i >= 20 ? 'held' : null, true);
+            }
+            G.input.mouse.b[2] = false;
+            G.input.keys.KeyD = false;
+            for (let i = 0; i < 60; i++) tick(P.x, P.z + 5);
+          }
+          // 乱射（普通 / 枪械超载的双枪）：每一发出手的那一帧，画面朝向对着这一发，开火那只手的枪口（手 → 枪口）朝着它
+          arm('revolver');
+          // 第三遍（cast）：普通乱射打到一半放一次绊雷（朝 -x）：施法那几帧画面朝向跟着这一招（drawFace），不再指着乱射那一发；
+          // 绊雷换掉了乱射的动作，之后这一轮乱射照 main 的样子画（不转身），这一遍的弹丸不量
+          for (const md of ['plain', 'ov', 'cast']) {
+            const ov = md === 'ov', cs = md === 'cast';
+            if (ov) {
+              G.save.ult = 100;
+              G.ultPress();
+              for (let i = 0; i < 30; i++) tick(P.x, P.z + 5);
+            }
+            P.gauge.heat = G.RANGED.max;
+            G.input.keys.KeyR = true;
+            G.input.tap[4] = 0.3;
+            for (let i = 0; i < 150; i++) {
+              if (i === 3) G.input.keys.KeyR = false;
+              if (cs && i === 30) G.input.tap[0] = 0.3;
+              pend = [];
+              const toX = cs && i >= 30 && (i < 33 || (P.cast && !P.cast.ranged && P.rstate && P.cast.id !== P.rstate.id));
+              tick(toX ? P.x - 5 : P.x, P.z + (toX ? 0 : 5));
+              out.ghosts = Math.max(out.ghosts, W.ghostsOn());
+              if (cs) {
+                if (P.cast && !P.cast.ranged && P.rstate && P.cast.id !== P.rstate.id && P.cast.t > 0.15) { out.wCast++; out.wCastErr = Math.max(out.wCastErr, Math.abs(wrap(P.ent.group.rotation.y - P.drawFace))); }
+                if (P.cast && !P.cast.ranged && P.rstate && P.cast.id !== P.rstate.id) out.wInCast += pend.length;
+                continue;
+              }
+              // 一帧里可能连出几发（攻速快时 gap 小于一帧）：画面朝向对着这一帧的最后一发，枪口按手对着那只手的最后一发
+              out.wN[ov ? 1 : 0] += pend.length;
+              if (pend.length > 1) out.wMulti++;
+              if (pend.length) out.wFace.push(Math.abs(wrap(P.ent.group.rotation.y - pend[pend.length - 1].a)));
+              for (const q of pend.filter((q, i) => !pend.slice(i + 1).some((r) => r.h === q.h))) {
+                W.emitWorld(P.ent, sm, q.h);
+                W.entSocket(P.ent, q.h && P.ent.dual ? 'handL' : 'hand', sh);
+                out.wGun.push(Math.abs(wrap(Math.atan2(sm.x - sh.x, sm.z - sh.z) - q.a)));
+              }
+            }
+            G.input.keys.KeyR = false;
+            for (let i = 0; i < 900 && (P.overload || P.rstate); i++) tick(P.x, P.z + 5);
+          }
+          // 反冲弹（recoil-shotgun 的霰弹枪）朝四个方向（像素画面开着，每帧真画一次）：先端着机炮按住开火追准星，松手、准星转 90° 当帧放反冲弹；
+          // 画出来的朝向（像素画面量化 / 取样之后）每帧转多少，开火那一帧霰弹枪管（手 → 枪口）对着这一发
+          if (G.SKILLS.recoil && G.SKILLS.recoil.pellet) {
+            G.save.skills.recoil = 20;
+            G.save.bar[0] = 'recoil';
+            G.computeStats();
+            const R = W.renderer, r0 = R.render, sk2 = { x: 0, y: 0, z: 0 };
+            let dy = null;
+            R.render = function () { if (dy === null) dy = P.ent.group.rotation.y; return r0.apply(this, arguments); };
+            const draw = () => { dy = null; W.render(); const h = P.ent._pxH; return (dy === null ? P.ent.group.rotation.y : dy) + ((h && W.pxRender ? h.lead : P.ent.leadA) || 0); }; // 画出来的上身朝向：身子 + 补角（像素画面按取样那一帧）
+            out.sgPx = !!W.pxRender;
+            try {
+              for (let k = 0; k < 4; k++) {
+                // 偶数：机炮按住追准星，松手、准星转 90° 当帧放；奇数：左轮点一发，准星慢慢挪开 40°（身子追着准星、P.face 还停在那一发），朝准星放
+                const a0 = (k * Math.PI) / 2 + Math.PI / 4, a1 = a0 + (k % 2 ? 0.7 : Math.PI / 2), at = (a) => [P.x + Math.sin(a) * 5, P.z + Math.cos(a) * 5];
+                arm(k % 2 ? 'revolver' : 'gatling');
+                if (k % 2) {
+                  for (let i = 0; i < 10; i++) { tick(...at(a0)); draw(); }
+                  G.input.tap[1] = 0.3;
+                  G.input.mouse.b[2] = true;
+                  for (let i = 0; i < 3; i++) { tick(...at(a0)); draw(); }
+                  G.input.mouse.b[2] = false;
+                  let p0 = draw();
+                  for (let i = 1; i <= 20; i++) { tick(...at(a0 + (0.7 * i) / 20)); const y = draw(); if (i > 1) out.sgDrift = Math.max(out.sgDrift, Math.abs(wrap(y - p0))); p0 = y; } // 光瞄着时画出来的上身每帧走多少（像素画面按 12 帧 / 秒取样）
+                } else {
+                  G.input.mouse.b[2] = true;
+                  for (let i = 0; i < 30; i++) { tick(...at(a0)); draw(); }
+                  G.input.mouse.b[2] = false;
+                }
+                G.lastShotgun = null;
+                if (P.cds) P.cds.recoil = 0;
+                P.mana = P.maxMana;
+                G.input.tap[0] = 0.3;
+                let prev = draw(), fired = false;
+                for (let i = 0; i < 60; i++) {
+                  tick(...at(a1));
+                  const y = draw();
+                  if (P.cast && P.cast.id === 'recoil') { if (k % 2) out.sgStill = Math.max(out.sgStill, Math.abs(wrap(y - prev))); else out.sgStep = Math.max(out.sgStep, Math.abs(wrap(y - prev))); }
+                  prev = y;
+                  if (!fired && G.lastShotgun) {
+                    fired = true;
+                    out.sgN++;
+                    W.entSocket(P.ent, 'shotgun', sm);
+                    W.entSocket(P.ent, 'hand', sh);
+                    out.sgBarrel = Math.max(out.sgBarrel, Math.abs(wrap(Math.atan2(sm.x - sh.x, sm.z - sh.z) - G.lastShotgun.aim)));
+                    out.sgDrawn = Math.max(out.sgDrawn, Math.abs(wrap(y - G.lastShotgun.aim)));
+                    out.sgAim = Math.max(out.sgAim, Math.abs(wrap(G.lastShotgun.aim - a1)));
+                  }
+                }
+                G.input.tap[0] = 0;
+              }
+            } finally {
+              R.render = r0;
+            }
+          }
+        } finally {
+          G.input.mouse.b[2] = false;
+          G.input.keys.KeyD = false;
+          G.input.tap.fill(0);
+          Math.random = base;
+          G.spawnProjectile = sp0;
+          W.aimTurnOff = false;
+        }
+        const h32 = (st) => {
+          let h = 2166136261;
+          for (let i = 0; i < st.length; i++) h = Math.imul(h ^ st.charCodeAt(i), 16777619);
+          return (h >>> 0).toString(16);
+        };
+        const st = JSON.stringify({ p: [P.x, P.z, P.life, P.mana], e: S.enemies.map((o) => [o.x, o.z, o.hp, o.dead]), proj: S.projectiles.map((q) => [q.x, q.z]), calls, shots });
+        const deg = (v) => +((v * 180) / Math.PI).toFixed(1), mx = (v) => deg(v.length ? Math.max(...v) : 0), med = (v) => deg(v.length ? v.slice().sort((x, y) => x - y)[v.length >> 1] : 0);
+        return {
+          hash: h32(st), face: h32(face), dirs: h32(dirs), calls, shots,
+          dmg: Math.round(es.reduce((s, e) => s + (e.maxHp - e.hp), 0)),
+          between: { n: out.between.length, med: med(out.between), max: mx(out.between) },
+          held: { n: out.held.length, med: med(out.held), max: mx(out.held) },
+          sg: { px: out.sgPx, n: out.sgN, step: deg(out.sgStep), still: deg(out.sgStill), drift: deg(out.sgDrift), barrel: deg(out.sgBarrel), drawn: deg(out.sgDrawn), aim: deg(out.sgAim) }, grip: +out.gripOn.toFixed(3), wrist: deg(out.wrist), track: out.track,
+          wild: { n: out.wN, multi: out.wMulti, cast: out.wCast, castErr: deg(out.wCastErr), inCast: out.wInCast, face: mx(out.wFace), gun: mx(out.wGun), gunMed: med(out.wGun), ghosts: out.ghosts },
+        };
+      }, off);
+    };
+    let on, off;
+    try {
+      on = await run(false);
+      off = await run(true);
+    } finally {
+      await ev(() => sessionStorage.removeItem('cinder-test-hold'));
+    }
+    assert(on.hash === off.hash && on.calls === off.calls && on.shots === off.shots && on.dirs === off.dirs && on.face === off.face, '追准星开着 / 关着打出来不一样：' + JSON.stringify({ on, off }));
+    assert(on.shots >= 40 && on.dmg > 0, '没打起来：' + JSON.stringify(on));
+    assert(off.track === 0 && on.track > 300, '关着时不该进瞄准、开着时应一直在瞄准：' + JSON.stringify({ on: on.track, off: off.track }));
+    assert(on.between.n >= 60 && on.between.max <= 3, '点射之间画面朝向 + 上身补角应对着准星（最多差 3°）：' + JSON.stringify({ on: on.between, off: off.between }));
+    assert(on.held.n >= 250 && on.held.max <= 3, '按住开火时画面朝向 + 上身补角应对着准星（最多差 3°）：' + JSON.stringify({ on: on.held, off: off.held }));
+    assert(off.between.max >= 15, '对照（关着 = 改版前）点射之间朝向应落后准星：' + JSON.stringify(off.between));
+    assert(on.wild.n[0] >= 15 && on.wild.n[1] >= 8, '乱射没打出来（普通 / 双枪各几发）：' + JSON.stringify(on.wild.n));
+    assert(on.wild.face <= 1 && on.wild.gun <= 20, '乱射出手那一帧画面朝向应对着这一帧最后一发（≤ 1°）、开火那只手的枪口朝着它（≤ 20°）：' + JSON.stringify({ on: on.wild, off: off.wild }));
+    assert(on.wild.cast >= 5 && on.wild.castErr <= 3, '乱射期间放绊雷：施法时画面朝向应跟着这一招（drawFace，最多差 3°）：' + JSON.stringify({ on: [on.wild.cast, on.wild.castErr], off: [off.wild.cast, off.wild.castErr] }));
+    if (on.sg.n || off.sg.n) assert(on.sg.px && on.sg.n === 4 && on.sg.aim <= 1 && on.sg.drawn <= 3 && on.sg.barrel <= 12 && on.sg.step <= off.sg.step + 1 && on.sg.still <= on.sg.drift + 1, '反冲弹朝四个方向（像素画面）：开火那一帧画出来的朝向对着这一发（≤ 3°）、枪管对着它（≤ 12°）；准星转 90° 时转身每帧不比改版前猛，点射后身子已经追着准星时朝准星放、画出来的上身每帧不比光瞄着时走得多：' + JSON.stringify({ on: on.sg, off: off.sg }));
+    assert(off.wild.ghosts === 0 && on.wild.ghosts >= 1 && on.wild.ghosts <= 3, '乱射转身的残影：开着时 1–3 道、关着时没有：' + JSON.stringify({ on: on.wild.ghosts, off: off.wild.ghosts }));
+    assert(on.grip <= off.grip + 0.03, '上身补角时左手离开了枪柄：' + JSON.stringify({ on: on.grip, off: off.grip }));
+    assert(on.wrist <= Math.max(25, off.wrist + 5), '右手腕某一帧翻了（每帧转过 ' + on.wrist + '°，关着时 ' + off.wrist + '°）');
+    return '哈希 ' + on.hash + '，取随机数 ' + on.calls + ' 次，弹丸 ' + on.shots + ' 发（方向一样），P.face / drawFace 每帧一样；朝向 + 补角差准星：点射之间 ' + on.between.med + '° / 最多 ' + on.between.max + '°（关着 ' + off.between.med + '° / ' + off.between.max + '°），按住 ' + on.held.med + '° / ' + on.held.max + '°（关着 ' + off.held.med + '° / ' + off.held.max + '°）；乱射 ' + on.wild.n.join(' + ') + ' 发（' + on.wild.multi + ' 帧一帧连出几发，' + on.wild.inCast + ' 发在中途放的绊雷期间）：出手那一帧朝向最多差 ' + on.wild.face + '°、枪口差 ' + on.wild.gunMed + '° / 最多 ' + on.wild.gun + '°（关着 ' + off.wild.face + '° / ' + off.wild.gun + '°），残影最多 ' + on.wild.ghosts + ' 道；乱射中途放绊雷时画面朝向跟着绊雷（最多差 ' + on.wild.castErr + '°）；' + (on.sg.n ? '反冲弹四个方向：开火那一帧朝向差 ' + on.sg.drawn + '°、枪管差 ' + on.sg.barrel + '°（关着 ' + off.sg.barrel + '°），准星转 90° 时每帧最多转 ' + on.sg.step + '°（关着 ' + off.sg.step + '°）、点射后身子追着准星时朝准星放 ' + on.sg.still + '°（光瞄着 ' + on.sg.drift + '°；关着 ' + off.sg.still + '°）；' : '') + '左手离枪身 ' + on.grip + ' 米（关着 ' + off.grip + '），手腕每帧最多转 ' + on.wrist + '°（关着 ' + off.wrist + '°）';
+  });
+}
+
 async function statsSteps() {
   const KEY = 'cinder-abyss-save-v1', SK1 = 'cinder-abyss-stats-1', STRASH = 'cinder-abyss-stats-trash';
   const statKeys = () => ev(() => Object.keys(localStorage).filter((k) => k.startsWith('cinder-abyss-stats')).sort().join());
@@ -34563,6 +34847,259 @@ const smithKeys = () =>
     }
     return out;
   });
+// 用户报的 bug（bugs-1215，2026-12-12）：放在 tail 里，不动 main 那一块的随机数 / 进区次数（确定性、画质一致的哈希依赖前面的步骤）
+async function bugSteps() {
+  const fresh = async () => {
+    if (browser) await browser.close().catch(() => {});
+    ({ browser, page, errors } = await launch({ width: 1280, height: 800 }));
+    await install();
+  };
+  // bugs-1215（用户 12-12：「旋风斩可以连续释放，比按住攻击频率还高」）：每个持续施放的技能（旋风斩 / 引雷 / 影步连斩和它们的刻式、渊式，掷旋，远程武器的普攻）
+  // 按住 4 秒和每隔 k 帧轻点一下（k = 7 / 9 / 12 / 16，按下一帧就松开）比：连点的第 n 下不早于按住的第 n 下、一共出手的次数不多于按住；
+  // 近战的还比总伤害（松手后多走半秒，砸地 / 潮涌 / 影印这类松手才打出来的都算进去）不高于按住。顿帧关掉（两边顿帧的长短不一样，会把出手往后推）
+  await step('持续施放：连点不比按住快（旋风斩 / 引雷 / 影步连斩含刻式，掷旋，远程普攻）', async () => {
+    await fresh();
+    const r = await ev(() => {
+      const P = G.player, inp = G.input, st = G.state.stats, out = { rows: [] };
+      const bar0 = G.save.bar.slice(), cls0 = G.save.cls, hs0 = G.save.opts.hitStop, var0 = JSON.stringify(G.save.variants || {}), w0 = G.save.equip.weapon;
+      if (G.debug.pinGems) G.debug.pinGems(true);
+      G.save.cls = null;
+      G.save.opts.hitStop = false;
+      G.debug.god(true);
+      const bi = (t) => G.BASES.weapon.findIndex((b) => b.type === t);
+      const cases = [];
+      try {
+        for (const id of Object.keys(G.SKILLS)) {
+          const sk = G.SKILLS[id];
+          if (sk.weaponOnly || sk.basic || ['spin', 'tether', 'flicker'].indexOf(sk.kind) < 0) continue;
+          cases.push({ id, slot: 0, w: 'blade', v: 'o' });
+          for (const v of Object.keys((G.VARIANTS && G.VARIANTS[id]) || {})) cases.push({ id, slot: 0, w: 'blade', v });
+        }
+        T.fix(0.5);
+        for (const t of [...new Set(G.BASES.weapon.map((b) => b.type))]) {
+          G.save.equip.weapon = G.rollItem(20, 0, 'weapon', bi(t));
+          G.computeStats();
+          const b = G.weaponBasic();
+          if (b && G.SKILLS[b] && G.SKILLS[b].kind === 'rbasic') cases.push({ id: b, slot: 1, w: t, v: 'o' });
+        }
+        const N = 240;
+        const sim = (c, k) => {
+          T.arena();
+          T.fix(0.5);
+          G.debug.god(true);
+          G.save.equip.weapon = G.rollItem(20, 0, 'weapon', bi(c.w));
+          G.save.variants = G.save.variants || {};
+          delete G.save.variants[c.id];
+          G.applyVariants();
+          if (c.slot === 0) {
+            G.save.skills[c.id] = 20;
+            G.bindSkill(0, c.id);
+          }
+          G.computeStats();
+          if (c.v !== 'o') G.useVariant(c.id, c.v);
+          if (P.gun) P.gun.cycle = 0;
+          P.mana = P.maxMana;
+          const mobs = [];
+          for (let i = 0; i < 5; i++) {
+            const a = (i * 2 * Math.PI) / 5, d = c.slot === 1 ? 6 : 2.2;
+            mobs.push(T.mob('brute', Math.sin(a) * d, Math.cos(a) * d, { hp: 1e8 }));
+          }
+          T.aim(mobs[0].x, mobs[0].z);
+          const btn = c.slot === 0 ? 0 : 2, throwV = c.id === 'whirl' && G.SKILLS.whirl.mech === 'throw';
+          const evN = () => (c.slot === 1 ? st.rShots || 0 : throwV ? st.vThrows || 0 : st.chanP || 0);
+          const evs = [];
+          for (let i = 0; i < N; i++) {
+            const on = k ? i % k === 0 : true;
+            inp.mouse.b[btn] = on;
+            if (on && (k || i === 0)) inp.tap[c.slot] = G.bufferTime('cast');
+            P.mana = P.maxMana;
+            const e0 = evN();
+            G.tick(1 / 60);
+            for (let q = e0; q < evN(); q++) evs.push(i);
+          }
+          inp.mouse.b[0] = inp.mouse.b[2] = false;
+          inp.tap[0] = inp.tap[1] = 0;
+          for (let i = 0; i < 30; i++) G.tick(1 / 60);
+          let dmg = 0;
+          for (const e of mobs) dmg += e.maxHp - e.hp;
+          const mech = G.SKILLS[c.id].mech || 'o';
+          return { evs, dmg: Math.round(dmg), mech };
+        };
+        for (const c of cases) {
+          const h = sim(c, 0), row = { id: c.id + (c.v !== 'o' ? '·' + c.v : c.slot === 1 ? '·' + c.w : ''), mech: h.mech, hold: h.evs.length, holdDmg: h.dmg, bad: [] };
+          if (c.v !== 'o' && h.mech === 'o') row.bad.push('刻式没换上');
+          for (const k of [7, 9, 12, 16]) {
+            const t = sim(c, k);
+            if (t.evs.length > h.evs.length) row.bad.push('k' + k + ' 出手 ' + t.evs.length + ' > 按住 ' + h.evs.length);
+            for (let q = 0; q < Math.min(t.evs.length, h.evs.length); q++)
+              if (t.evs[q] < h.evs[q]) {
+                row.bad.push('k' + k + ' 第 ' + (q + 1) + ' 下在第 ' + t.evs[q] + ' 帧，按住在第 ' + h.evs[q] + ' 帧');
+                break;
+              }
+            if (c.slot === 0 && t.dmg > h.dmg * 1.001) row.bad.push('k' + k + ' 伤害 ' + t.dmg + ' > 按住 ' + h.dmg);
+            row['k' + k] = t.evs.length + '/' + t.dmg;
+          }
+          out.rows.push(row);
+        }
+      } finally {
+        T.unfix();
+        inp.mouse.b[0] = inp.mouse.b[2] = false;
+        inp.tap[0] = inp.tap[1] = 0;
+        G.save.cls = cls0;
+        G.save.opts.hitStop = hs0;
+        G.save.variants = JSON.parse(var0);
+        G.save.equip.weapon = w0;
+        bar0.forEach((id, i) => G.bindSkill(i, id));
+        G.applyVariants();
+        G.computeStats();
+      }
+      T.arena();
+      return out;
+    });
+    const bad = r.rows.filter((x) => x.bad.length);
+    assert(r.rows.length >= 17 && r.rows.some((x) => x.id === 'whirl') && r.rows.some((x) => x.id === 'tether') && r.rows.some((x) => x.id === 'shadestep'), '应覆盖旋风斩 / 引雷 / 影步连斩和远程普攻：' + JSON.stringify(r.rows.map((x) => x.id)));
+    assert(!bad.length, '连点不应比按住快：' + JSON.stringify(bad));
+    const w = r.rows.find((x) => x.id === 'whirl');
+    assert(w.hold === 13, '按住 4 秒旋风斩应出 13 下（和改之前一样）：' + JSON.stringify(w));
+    return r.rows.map((x) => x.id + ' ' + x.hold + '/' + x.holdDmg + ' ' + [7, 9, 12, 16].map((k) => x['k' + k]).join(' ')).join('；');
+  });
+
+  // bugs-1215（用户 12-12：「宝箱有时会被地图中的土堆类的覆盖，土堆没有体积，能走到土堆里面」）：土堆是营地的帐篷，原来只是外观。
+  // 现在帐篷在布局里（feat tent + 圆形碰撞）：每个开放区每片 × 6 个种子，宝箱、异兆点位都不在帐篷脚下（角上 1.9·s 再留 0.5 m），每顶帐篷都有碰撞；
+  // 再建一张图：帐篷中心走不进去，从南边按住 W 朝帐篷走，停在碰撞圈外
+  await step('开放式地图：营地帐篷有碰撞，宝箱 / 异兆不会摆进帐篷里（每区每片 6 个种子），朝帐篷走会被挡住', async () => {
+    await fresh();
+    const r = await ev(() => {
+      const W = G.world, out = { bad: [], n: 0, tents: 0, camps: 0, chests: 0, walk: null };
+      const near = (ts, x, z, m) => ts.find((t) => Math.hypot(t.x - x, t.z - z) < 1.9 * t.s + m);
+      for (const zd of G.ZONES) {
+        if (!G.openOn(zd.id)) continue;
+        const na = G.areasOf(zd).length;
+        for (let a = 0; a < na; a++)
+          for (let s = 1; s <= 6; s++) {
+            // 个别种子摆不成（抛错）或校验不过（main 上就有：frost 第 3 片 6180 抛错、ash 第 2 片 24634 到不了宝箱，450 个种子里 3 个），
+            // 进区时游戏换 seed+1 重来，这里也一样
+            let g = null;
+            for (let k = 0; k < 4 && !g; k++) {
+              try {
+                g = W.genLayout(zd.id, s * 6151 + 29 + a + k, a);
+              } catch (e) {
+                g = null;
+              }
+              if (!g || !g.ok) {
+                g = null;
+                out.retry = (out.retry || 0) + 1;
+              }
+            }
+            if (!g) {
+              out.bad.push(zd.id + '/' + a + '/' + s + ' 连换 4 个种子都没生成出来');
+              continue;
+            }
+            const sp = g.spec, tag = zd.id + '/' + a + '/' + g.seed;
+            out.n++;
+            const ts = sp.feats.filter((f) => f.kind === 'tent');
+            out.tents += ts.length;
+            out.camps += sp.feats.filter((f) => f.kind === 'camp').length;
+            out.chests += sp.chests.length;
+            for (const c of sp.chests) if (near(ts, c.x, c.z, 0.5)) out.bad.push(tag + ' 宝箱在帐篷里 ' + c.x.toFixed(1) + ',' + c.z.toFixed(1));
+            for (const t of ts) if (!sp.cuts.some((c) => c.tent && c.prim.t === 'circle' && Math.hypot(c.prim.x - t.x, c.prim.z - t.z) < 1e-6 && c.prim.r >= 1.3 * t.s)) out.bad.push(tag + ' 帐篷没有碰撞');
+          }
+      }
+      // 建出来的图：帐篷中心不可走，异兆点位不在帐篷里，走过去被挡住
+      const P = G.player, zi = G.ZONES.findIndex((z) => G.openOn(z.id));
+      for (const sd of [4242, 808, 1111, 2026, 77]) {
+        G.debug.zoneSeed(sd);
+        G.enterZone(zi, 0, undefined, 0);
+        G.debug.zoneSeed(null);
+        const ts = W.zone.feats.filter((f) => f.kind === 'tent');
+        if (!ts.length) continue;
+        for (const t of ts) if (W.walkable(t.x, t.z, 0.1)) out.bad.push(sd + ' 帐篷中心可走');
+        const C = W.encCands();
+        for (const k of ['core', 'side', 'nook', 'patrol']) for (const q of C[k] || []) if (near(ts, q.x, q.z, 0.6)) out.bad.push(sd + ' 异兆点位（' + k + '）在帐篷里');
+        const t = ts.find((q) => W.walkable(q.x, q.z + q.r + 3.5, 0.6) && W.walkable(q.x, q.z + q.r + 1.2, 0.6));
+        if (!t || out.walk) continue;
+        G.debug.hold(true);
+        G.clearEnemies();
+        T.tp(t.x, t.z + t.r + 3.5);
+        const z0 = P.z;
+        G.input.keys.KeyW = true;
+        G.debug.step(2);
+        G.input.keys.KeyW = false;
+        out.walk = { seed: sd, moved: +(z0 - P.z).toFixed(2), d: +Math.hypot(P.x - t.x, P.z - t.z).toFixed(2), r: +t.r.toFixed(2) };
+      }
+      G.enterZone(0, 0);
+      return out;
+    });
+    assert(r.n >= 30 && !r.bad.length, '帐篷 / 宝箱：' + JSON.stringify(r.bad.slice(0, 8)));
+    assert(r.tents >= r.camps * 1.5, '帐篷太少（每座营地平均不到 1.5 顶）：' + r.tents + ' / ' + r.camps);
+    assert(r.walk && r.walk.moved > 1 && r.walk.d > r.walk.r + 0.3, '朝帐篷走应被挡在碰撞圈外：' + JSON.stringify(r.walk));
+    return r.n + ' 张图，营地 ' + r.camps + '、帐篷 ' + r.tents + '、宝箱 ' + r.chests + '；走到帐篷边停在 ' + r.walk.d + ' m（碰撞 ' + r.walk.r + ' m）';
+  });
+
+  // bugs-1215（用户 12-12：「角色技能没有技能图标」）：每个职业的职业被动 / 角色技在天赋页、属性页、提示框、V 键 HUD 都画图标（js/icons.js 的 cpKey），
+  // 不再写名字的第一个字；天裂坠星（star-ult 还没合进来）的图标键先备好
+  await step('角色技 / 职业被动有图标：天赋页、属性页、提示框、V 键 HUD（每个职业满级、没解锁的灰图标）', async () => {
+    await fresh();
+    const r = await ev(() => {
+      const out = { bad: [], rows: 0, cls: [] };
+      const load = (cls, lv) => {
+        G.ui.close();
+        const raw = JSON.parse(JSON.stringify(G.newClassSave(cls)));
+        raw.level = lv;
+        raw.xp = 0;
+        localStorage.setItem('cinder-abyss-save-v1', JSON.stringify(raw));
+        G.loadSave();
+        G.holdSave(true);
+        G.computeStats();
+        G.ui.update();
+      };
+      for (const cls of Object.keys(G.CLASS_PASSIVES || {})) {
+        const list = G.CLASS_PASSIVES[cls] || [];
+        if (!list.length) continue;
+        out.cls.push(cls);
+        for (const p of list) if (!G.icons.cpKey(cls, p.id)) out.bad.push(cls + '/' + p.id + ' 没有图标键');
+        for (const lv of [60, 1]) {
+          load(cls, lv);
+          const u = document.querySelector('#ult .u-glyph');
+          if (list.some((p) => p.ult) && !(u && u.querySelector('.ico'))) out.bad.push(cls + ' lv' + lv + ' V 键 HUD 没有图标：' + (u ? u.textContent : '无'));
+          for (const [panel, sel] of [['tree', '.tree-cp .cp-row'], ['char', '#panel .cp-row']]) {
+            G.ui.open(panel);
+            const rows = [...document.querySelectorAll(sel)];
+            if (rows.length !== list.length) out.bad.push(cls + ' ' + panel + ' 行数 ' + rows.length + ' ≠ ' + list.length);
+            for (const row of rows) {
+              out.rows++;
+              if (!row.querySelector('.cp-glyph .ico')) out.bad.push(cls + ' ' + panel + ' 「' + row.textContent.slice(0, 8) + '」没有图标');
+            }
+            G.ui.close();
+          }
+        }
+      }
+      out.star = [G.icons.cpKey('star', 'ult'), G.icons.cpKey('star', 'ult2')];
+      return out;
+    });
+    assert(r.cls.length >= 4 && !r.bad.length, '图标：' + JSON.stringify(r.bad.slice(0, 8)));
+    assert(r.star[0] && r.star[1], '天裂坠星 / 天裂强化 的图标键应先备好：' + JSON.stringify(r.star));
+    // 提示框：满级烬卫，天赋页悬停角色技那一行
+    await ev(() => {
+      G.ui.close();
+      const raw = JSON.parse(JSON.stringify(G.newClassSave('guard')));
+      raw.level = 60;
+      localStorage.setItem('cinder-abyss-save-v1', JSON.stringify(raw));
+      G.loadSave();
+      G.holdSave(true);
+      G.computeStats();
+      G.ui.open('tree');
+    });
+    await page.locator('.tree-cp .cp-row.ult').first().hover();
+    await frames(4);
+    const tip = await ev(() => { const t = document.querySelector('#tip'); return { on: !!(t && t.offsetWidth), ico: !!(t && t.querySelector('.cp-glyph .ico')) }; });
+    await page.mouse.move(5, 5);
+    await ev(() => G.ui.close());
+    assert(tip.on && tip.ico, '角色技提示框应有图标：' + JSON.stringify(tip));
+    return r.cls.join(' / ') + '，' + r.rows + ' 行都有图标';
+  });
+}
+
 async function smithSteps() {
   const open = async (q, o) => {
     if (browser) await browser.close().catch(() => {});
@@ -38039,13 +38576,15 @@ async function titleSteps() {
     }
     await ev(() => {
       const St = G.state;
-      window.__mrKeep = { zi: St.zoneIdx, pin: St.pin, god: G.player.god, save: T.canon(G.save) };
+      window.__mrKeep = { zi: St.zoneIdx, pin: St.pin, god: G.player.god };
       G.debug.hold(true);
       G.debug.god(true);
       St.pin = null;
       St.zoneIdx = 0; // 灰烬荒原（只改区域编号，不真的建区）
       G.debug.killAll();
       G.debug.step(8);
+      // 「不改存档」从这里量：上面清怪那一下有怪在场时会给经验、捡火星（开机那一区附近有没有醒着的怪看布局，bugs-1215 的帐篷挪了怪群），那不是录制音乐改的
+      window.__mrKeep.save = T.canon(G.save);
     });
     const recReady = () => until(() => { const r = G.musicRec.state(); return r.owns && r.cur === 'explore' && r.tracks.fight && r.tracks.fight.state === 'ready'; }, null, 90000);
     let out;
@@ -38073,7 +38612,11 @@ async function titleSteps() {
         G.debug.step(0.5);
         P.god = false;
         P.iframe = 0;
+        // 挨打会攒烬魄（save.ult）：这一下只为了让音乐进战斗，攒的还原掉。原来没满时就被算成「录制音乐改了存档」（main 上这里碰巧是满的）
+        const ult0 = G.save.ult;
         G.hurtPlayer(1, 'phys', null);
+        if (ult0 === undefined) delete G.save.ult;
+        else G.save.ult = ult0;
         P.god = true;
         o.ctxNow = G.audio.ctx().currentTime;
         step();
@@ -41711,14 +42254,16 @@ async function touchSteps() {
       // 进区并强制放一个拾烬客（同主块的 EK.put；触屏这几步在主块外面，没有 encKit）
       await ev(() => {
         const S = G.state;
-        for (let k = 0; k < 8 && !S.enc.length; k++) {
+        // 找拾烬客，不看「有没有异兆」：开机那一区自己可能就掷出一个别的（布局一变随机数跟着变，bugs-1215 时是一个落烬），原来会瞬移到它旁边
+        const tr = () => S.enc.find((e) => e.kind === 'trader');
+        for (let k = 0; k < 8 && !tr(); k++) {
           G.debug.zoneSeed(900 + k * 13);
           G.enterZone(0, 2);
           G.rollEncounters(S.zone, 2, ['trader']);
         }
         G.debug.zoneSeed(null);
         T.clearLoot();
-        const enc = S.enc[0];
+        const enc = tr();
         T.tp(enc.site.x, enc.site.z + 2.4);
         G.debug.step(1 / 60);
       });

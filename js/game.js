@@ -5742,6 +5742,15 @@
     }
     return true;
   }
+  // 持续施放的节奏跨施放保留（bugs-1215）：旋风斩 / 引雷 / 影步连斩每出一下，记下按住不放时下一下该在什么时候（CH.due，按模拟时间）。
+  // 松手再按（连点）时第一下不早于这个时刻，连点不会比按住打得快；停手超过一个间隔就和原来一样，第一下很快出手。
+  // CH.t 每帧在 updatePlayer 里先于施放加上 dt；起手那一帧 updateCast 也会给 c.t 加上这一帧的 dt，所以等待里补回一个 CH.dt
+  const CH = { t: 0, dt: 0, due: {} };
+  // 多等 1 微秒：两边的时间是不同顺序累加的浮点数，正好落在帧边上时连点不该因为舍入早一帧
+  const chanWait = (id) => (CH.due[id] === undefined ? 0 : CH.due[id] - CH.t + CH.dt + 1e-6);
+  const chanMark = (c) => {
+    CH.due[c.id] = CH.t + c.nextT - c.t;
+  };
   // 开始一次施放。只在「能出手」的时刻被调用：手上没有动作，或者上一个动作已经过了可取消的时刻
   function tryStartCast() {
     const save = G.save;
@@ -5840,11 +5849,13 @@
         }
         G.input.tap[slot] = 0;
         if (_fs.e.brokenT > 0 && G.execute(_fs.e)) return true;
-        // 持续施放：第一下当帧闪过去（nextT = 0），lead 秒后落地出刀；之后每 time 秒一刀
+        // 持续施放：第一下当帧闪过去（nextT = 0），lead 秒后落地出刀；之后每 time 秒一刀。
+        // 刚砍过一刀又按（连点）：等到按住时下一刀该闪的时刻，落地也按之后每一刀的 lead 算（cont）
         comboReset();
+        const fw = chanWait(id);
         P.cast = {
-          slot, id, t: 0, fired: false, aim: ang, step: -1, st: null, channel: true, flicker: true,
-          nextT: 0, strikeT: Infinity, pend: null, last: null, lastAng: 0, alt: false, hit: new Map(), // hit：这一轮每个敌人被砍过几次
+          slot, id, t: 0, fired: false, aim: ang, step: -1, st: null, channel: true, flicker: true, cont: fw > 0,
+          nextT: Math.max(0, fw), strikeT: Infinity, pend: null, last: null, lastAng: 0, alt: false, hit: new Map(), // hit：这一轮每个敌人被砍过几次
           cancelT: Infinity, dur: Infinity, pulses: 0, move: sk.move || 0,
         };
         P.face = ang;
@@ -5860,12 +5871,14 @@
       }
       G.input.tap[slot] = 0;
       if (sk.kind === 'spin' && sk.mech !== 'throw') {
-        // 持续施放：没有固定时长，按住就一直转。第一下很快出手，之后每 iv 秒一下；出手之后随时可以接别的动作（刻式「掷旋」是一次普通的掷出）
+        // 持续施放：没有固定时长，按住就一直转。第一下很快出手，之后每 iv 秒一下；出手之后随时可以接别的动作（刻式「掷旋」是一次普通的掷出）。
+        // 连点：第一下不早于按住时的下一下（chanWait）
         comboReset();
         const iv = ctx.time;
+        const f0 = Math.max(Math.min(0.12, iv * 0.4), chanWait(id));
         P.cast = {
           slot, id, t: 0, fired: false, aim: ang, step: -1, st: null, channel: true,
-          fireT: Math.min(0.12, iv * 0.4), nextT: Math.min(0.12, iv * 0.4), cancelT: Infinity, dur: Infinity, pulses: 0, move: sk.move || 0.6,
+          fireT: f0, nextT: f0, cancelT: Infinity, dur: Infinity, pulses: 0, move: sk.move || 0.6,
         };
         G.world.play(P.ent, 'spin', { loop: true, dur: iv * 1.2 });
         G.world.setTrail(G.TYPE_HEX[mainType(ctx)]);
@@ -5874,11 +5887,12 @@
         return true;
       }
       if (sk.kind === 'tether') {
-        // 引雷：持续施放，按住就一直引。第一跳很快出手，之后每 time 秒一跳；加成状态记在这次施放上（停手 / 换技能就从零开始）
+        // 引雷：持续施放，按住就一直引。第一跳很快出手，之后每 time 秒一跳；加成状态记在这次施放上（停手 / 换技能就从零开始）。连点同旋风斩
         comboReset();
+        const f0 = Math.max(Math.min(0.08, ctx.time * 0.4), chanWait(id));
         P.cast = {
           slot, id, t: 0, fired: false, aim: ang, step: -1, st: null, channel: true, tether: true,
-          fireT: Math.min(0.08, ctx.time * 0.4), nextT: Math.min(0.08, ctx.time * 0.4), cancelT: Infinity, dur: Infinity, pulses: 0, move: sk.move || 0.4,
+          fireT: f0, nextT: f0, cancelT: Infinity, dur: Infinity, pulses: 0, move: sk.move || 0.4,
           rampT: 0, rampK: 1, lastZap: -1, lastHit: -1, tgt: null, tgtOn: false, lx: P.x, lz: P.z,
         };
         G.world.play(P.ent, 'cast', { loop: true, dur: 0.5 });
@@ -5990,7 +6004,9 @@
     c.fired = true;
     c.cancelT = 0;
     c.pulses++;
+    state.stats.chanP = (state.stats.chanP || 0) + 1; // 测试用：持续施放一共出了几下（连点 / 按住对比）
     c.nextT += ctx.time; // 出手速度中途变了（迅捷、天赋）也按新的间隔走
+    chanMark(c);
     G.execSkill(ctx);
     if (ctx.sk.mech === 'pull' && c.pulses >= ctx.sk.pull.max && P.cast === c) whirlSlam(c); // 旋涡斩：转满就砸
   }
@@ -6101,6 +6117,7 @@
       if (c.t < c.strikeT) return;
       c.pend = null;
       c.pulses++;
+      state.stats.chanP = (state.stats.chanP || 0) + 1;
       flickerStrike(c, e);
       return;
     }
@@ -6152,7 +6169,7 @@
     }
     W.burst(P.x, 1.0, P.z, hex, 8, 2.4, 0.22);
     W.shadeFx(ox, oz, P.x, P.z); // vfx4：高画质的影子残像 / 擦痕（只是画面）
-    const lead = Math.min(sk.lead[c.last ? 1 : 0], ctx.time * 0.55);
+    const lead = Math.min(sk.lead[c.last || c.cont ? 1 : 0], ctx.time * 0.55);
     const leadNext = Math.min(sk.lead[1], ctx.time * 0.55);
     P.iframe = Math.max(P.iframe, lead * 0.95); // 到出刀那一刻已经过期
     c.fired = true;
@@ -6164,6 +6181,7 @@
     c.alt = !c.alt;
     c.strikeT = c.t + lead;
     c.nextT = c.strikeT + ctx.time - leadNext; // 两刀之间隔 time 秒（出手速度中途变了也按新的走）
+    chanMark(c);
     P.face = c.aim = Math.atan2(e.x - P.x, e.z - P.z);
     W.play(P.ent, c.alt ? 'flicker' : 'flicker2', { dur: lead + 0.17, contact: lead });
     W.setTrail(G.TYPE_HEX[mainType(ctx)]);
@@ -6311,9 +6329,10 @@
     comboReset();
     let first = 0;
     if (sk.rtype === 'flamer') first = 0.04;
-    else if (sk.rtype === 'revolver') first = g.reloadT > 0 ? g.reloadT : 0.03;
+    else if (sk.rtype === 'revolver') first = g.reloadT > 0 ? g.reloadT + CH.dt + 1e-6 : 0.03; // 装填中：装完那一帧才开火（和按住一样；起手这一帧 c.t 也加了 dt）
     else if (sk.draw) first = sk.draw / ctx.speed;
-    first = Math.max(first, g.cdT);
+    // 上一发的间隔还没走完（连点）：等它走完。cdT 这一帧已经减过 dt，起手这一帧 updateRanged 又给 c.t 加上 dt，补回一个 CH.dt（bugs-1215：原来连点每发早一帧）
+    if (g.cdT > 0) first = Math.max(first, g.cdT + CH.dt + 1e-6);
     P.cast = {
       slot, id: ctx.id, t: 0, fired: false, aim: ang, step: -1, st: null, channel: true, ranged: true, rtype: sk.rtype,
       nextT: first, cancelT: Infinity, dur: Infinity, pulses: 0, move: sk.move, emberT: 0,
@@ -6336,6 +6355,91 @@
     P.cast = null;
     P.gun.firing = false;
     stopFireClip();
+  }
+
+  // 端枪瞄准时画面上的身子朝向（gun-aim-turn，只动画面）：枪的普攻在放、或刚开过枪 hold 秒内，身子每帧转向准星（胯按 body 的速度慢一点转），
+  // 剩下的角度由上身补（world 的 aimLead，封顶 W.GUN_LEAD）：枪口马上对准准星，点射之间、边走边打时身子也不会先甩回走的方向再甩回来。
+  // 差得比 上身封顶 + drag 还多时胯被拖着走，枪口落后准星不超过 drag。不在瞄准时偏移按 back 收回，回到 drawFace。
+  // P.face / P.drawFace 一点不碰（随从的跟随站位读 drawFace，属于模拟），这里不抽随机数、不改任何模拟状态
+  const GUN_AIM = { hold: 0.6, body: 11, drag: 0.45, back: 14, cast: 24 };
+  const GA = { off: 0, t: 0, lead: 0 }; // lead：上一帧上身补了多少（和 world 的 bowLead 一样按 GUN_LEAD 封顶）
+  // 乱射（P.rstate）每一发的方向和开火的手，只给画面读：画面上的身子每一发都直接转到这一发的方向，开火的那只手平举（world 的 wildAim），
+  // 转过去的那一下在原地留一道上一个姿势的残影（W.wildGhost），看起来连贯。模拟一个字都不读它；记的时候不抽随机数
+  const WILD_TAIL = 0.15;
+  const WV = { rs: null, n: 0, age: [9, 9], ang: [0, 0], last: 0, on: false, dual: false, lost: false }; // ang：两只手各自最近一发的方向（双枪一帧连出两发时各指各的）
+  function wildShotVis(rs, ang, hand) {
+    if (WV.rs !== rs) {
+      WV.rs = rs;
+      WV.n = 0;
+      WV.lost = false;
+      WV.age[0] = WV.age[1] = 9;
+    }
+    const W = G.world;
+    // 转身前的姿势留一道残影（转的角度很小时不留；world 里按画质限量、限频）
+    if (WV.n > 0 && P.ent && !W.aimTurnOff && Math.abs(angDiff(ang, P.ent.group.rotation.y)) > 0.2 && W.wildGhost) W.wildGhost(P.ent, (G.clsDef() || {}).color || '#e8a060');
+    WV.n++;
+    WV.age[hand] = 0;
+    if (WV.n === 1) WV.ang[0] = WV.ang[1] = ang;
+    WV.ang[hand] = ang;
+    WV.last = ang;
+    WV.dual = !!rs.ov;
+  }
+  function wildVis(dt) {
+    const rs = P.rstate;
+    // 最后一发出手的那一 tick 模拟就清掉了 P.rstate：画面再停 WILD_TAIL 秒，让这一发也画在它的方向上（期间放了别的技能就马上收）
+    const tail = !rs && !!WV.rs && !P.cast && Math.min(WV.age[0], WV.age[1]) < WILD_TAIL;
+    if (!rs && !tail) WV.rs = null;
+    // 乱射期间放了别的技能（反冲弹、绊雷……）：那一招的出手动作优先，身子照旧转向那一招（drawFace）
+    // 乱射的动作被别的招换掉以后（这一轮不会再播回来）也不再转身，和改版前一样（WV.lost，下一轮乱射清掉）
+    const other = !!P.cast && !P.cast.ranged && !!WV.rs && P.cast.id !== WV.rs.id; // 按住普攻不算（乱射期间普攻当帧就收）
+    if (other) WV.lost = true;
+    WV.on = (tail || (!!rs && WV.rs === rs)) && WV.n > 0 && !WV.lost && !P.dead && !P.exec && !P.ult && !G.world.aimTurnOff;
+    WV.age[0] += dt;
+    WV.age[1] += dt;
+    if (!WV.on) return false;
+    GA.off = angDiff(WV.last, P.drawFace); // 直接转到最新这一发
+    return true;
+  }
+  function gunAimVis(dt) {
+    const wild = wildVis(dt);
+    P.ent.wild = wild ? WV : null;
+    if (wild) {
+      GA.t = 0;
+      GA.lead = 0;
+      P.ent.gunAim = false;
+      P.ent.aimYaw = null;
+      return P.drawFace + GA.off;
+    }
+    const c = P.cast;
+    const base = G.rangedOf(G.save.equip && G.save.equip.weapon);
+    const gun = !!base && base.ranged === 'gun' && !P.dead && !P.exec && !P.ult && !P.rstate && P.roll.t <= 0 && !G.world.aimTurnOff;
+    const firing = gun && !!c && !!c.ranged && RFAM[c.rtype] === 'gun';
+    if (firing) GA.t = GUN_AIM.hold;
+    else if (GA.t > 0) GA.t -= dt;
+    let tgt = null;
+    if (gun && (firing || (GA.t > 0 && !c))) {
+      const m = G.input.mouse, dx = m.wx - P.x, dz = m.wz - P.z;
+      tgt = dx * dx + dz * dz > 0.0025 ? Math.atan2(dx, dz) : P.face;
+      let body = P.drawFace + GA.off;
+      body += angDiff(tgt, body) * Math.min(1, dt * GUN_AIM.body);
+      const d = angDiff(tgt, body), lim = G.world.GUN_LEAD + (firing ? 0 : GUN_AIM.drag); // 正在开火时不留 drag：子弹出膛那一帧枪口就对着准星
+      if (d > lim) body += d - lim;
+      else if (d < -lim) body += d + lim;
+      GA.off = angDiff(body, P.drawFace);
+      const ld = angDiff(tgt, body), LM = G.world.GUN_LEAD;
+      GA.lead = ld > LM ? LM : ld < -LM ? -LM : ld;
+    } else {
+      // 刚停下端枪瞄准（换成别的招，或停手过了 hold 秒）：上身补角马上没了，先把它并进身子，上身停在原处，
+      // 再整个转回去（放招时按出手的转身速度，否则按 back）
+      if (GA.lead) GA.off = angDiff(P.drawFace + GA.off + GA.lead, P.drawFace);
+      GA.lead = 0;
+      if (!gun) GA.t = 0;
+      GA.off *= Math.max(0, 1 - dt * (c && !c.ranged ? GUN_AIM.cast : GUN_AIM.back)); // 放别的技能时按出手的转身速度（和 drawFace 一样快）收回
+      if (Math.abs(GA.off) < 1e-3) GA.off = 0;
+    }
+    P.ent.gunAim = tgt !== null;
+    P.ent.aimYaw = tgt !== null ? tgt : c && c.aim !== undefined ? c.aim : null;
+    return P.drawFace + GA.off;
   }
 
   // 普攻的出手速度倍率（迅捷、攻速词缀 / 天赋，不含武器本身的攻速）：按发积攒的量表除以它，射得快不等于 R 来得快
@@ -8407,8 +8511,9 @@
     if (VS.disc) discOff();
     const flight = len / S.speed;
     VS.disc = {
+      fl: flight,
       x: P.x + ai.dx * 0.8, z: P.z + ai.dz * 0.8, tx: P.x + ai.dx * len, tz: P.z + ai.dz * len, ph: 'out', t: 0,
-      hover: Math.max(S.hover, S.trip - 2 * flight), ctx, hits: new Map(),
+      hover: Math.max(S.hover, S.trip - 2 * flight), ctx, hits: new Map(), t0: CH.t, // t0：掷出的时刻（召回后的冷却按它算，见 vRecast）
       // skill-b3b：扔出去的是共用的「旋转刃」件（大一号、偏武器的铜色）；脚下原来的奶油色圈 → 一圈很淡的暗色尘痕虚线
       fx: W.kv('blade', { hex: 0xe8c9a0, tint: 0xc8a478, s: 1.3, rx: Math.PI / 2, y: 1.0 }), ring: W.kv('glyph', { hex: 0x4a4038, s: S.r * Math.sqrt(ctx.area) * 2, y: 0.05, k: 1, edge: 1, dash: 14, ew: 0.07 }),
     };
@@ -8447,8 +8552,15 @@
           c.ph = 'hover';
           c.t = 0;
         } else {
-          // 回到手里
+          // 回到手里。提前召回的（rc）：下一次掷出不早于整趟飞完的时刻（bugs-1215：原来召回再掷，连点比按住打得快七成多），技能栏照常显示冷却
           W.burst(P.x, 1.0, P.z, 0xe8c9a0, 6, 2, 0.2);
+          if (c.rc) {
+            const trip = 2 * c.fl + c.hover, left = c.t0 + trip - CH.t;
+            if (left > 0 && !(P.cds.whirl >= left)) {
+              P.cds.whirl = left;
+              P.cdMax.whirl = trip;
+            }
+          }
           return discOff();
         }
       } else {
@@ -8709,6 +8821,7 @@
       if (VS.disc.ph !== 'back') {
         VS.disc.ph = 'back';
         VS.disc.t = 0;
+        VS.disc.rc = true;
       }
       return 1;
     }
@@ -12105,6 +12218,7 @@
       } else ang = Math.random() * TAU;
       rs.i++;
       shootProj(rs.ctx, ang, { vk: 'slug', range: sk.range + 4, pierce: (rs.ctx.pierce || 0) + (sk.pierce || 0), after: sk.splash ? wildSplash : null, hand: rs.i % 2 });
+      wildShotVis(rs, ang, rs.ov ? rs.i % 2 : 0); // 只记给画面（gun-aim-turn）：这一发的方向和开火的手
       if (rs.i % 2) G.sfx('shot', { type: 'revolver' });
       state.stats.wildShots = (state.stats.wildShots || 0) + 1;
     }
@@ -13984,6 +14098,8 @@
 
     // 各种计时
     for (const id in P.cds) if (P.cds[id] > 0) P.cds[id] = Math.max(0, P.cds[id] - dt);
+    CH.t += dt; // 持续施放跨施放的节奏（chanWait）
+    CH.dt = dt;
     tickCharges(dt); // 储能：补存货
     fkTick(dt); // 影步连斩：随时间攒层
     tickRanged(dt);
@@ -14093,8 +14209,7 @@
     // 身子还没转过来的那几帧由上身先转向准星（world 的 bowLead，只对带 draw 的拉弓动作生效）
     const bowDraw = !!(P.cast && P.cast.ranged && RFAM[P.cast.rtype] === 'bow');
     P.drawFace += angDiff(P.face, P.drawFace) * Math.min(1, (P.exec ? adt : dt) * (bowDraw ? 40 : 24));
-    P.ent.aimYaw = P.cast && P.cast.aim !== undefined ? P.cast.aim : null;
-    W.setEnt(P.ent, P.x, P.z, P.drawFace);
+    W.setEnt(P.ent, P.x, P.z, gunAimVis(dt));
     W.animEnt(P.ent, P.exec ? adt : dt, P.moving, state.time); // 处决的动作按动作时间播，世界放慢时这一击照常利落
   };
 

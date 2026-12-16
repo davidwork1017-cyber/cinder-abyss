@@ -866,6 +866,7 @@ html.ui-px .tree-cp .cp-row.off { background: rgba(7, 6, 10, 0.73); }
 html.ui-px .tree-cp .cp-glyph, html.ui-px .tcpas .cp-glyph { background: color-mix(in srgb, color-mix(in srgb, var(--c, var(--rc)) 55%, #1a100a) 38%, #14100b); border-color: color-mix(in srgb, var(--c, var(--rc)) 75%, #000); }
 html.ui-px .tree-cp .off .cp-glyph, html.ui-px .tcpas .off .cp-glyph, html.ui-px .tcpas.off .sh-head .cp-glyph { background: #07060a; border-color: #40281c; filter: none; }
 html.ui-px .tcard.cpas.off .cp-glyph { filter: grayscale(1); }
+html.ui-px .tree-cp .off .cp-glyph.cp-ico .ico, html.ui-px .tcpas .off .cp-glyph.cp-ico .ico, html.ui-px .tcpas.off .sh-head .cp-glyph.cp-ico .ico { filter: grayscale(1) brightness(0.75); }
 html.ui-px.touch-ui #ult.t-down .u-ring { filter: brightness(1.35); }
 html.ui-px.cutin-on #big-toast { filter: opacity(var(--ci-hud, 1)) !important; }
 html.ui-px #cutin .ci-band { background: rgba(7, 6, 10, 0.95); }

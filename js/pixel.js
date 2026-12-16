@@ -18,6 +18,7 @@
 //   pxtel=0|1         敌方预警圈另画一层、不进调色板（边保持清楚、填充保持半透明）
 //   pxstep=0|12       角色动画按每秒几帧取样（只改画面：画的时候换成上一个取样点的骨骼，模拟照常）
 //   pxdir=0|8|16      角色朝向量化成几个方向（只在画的时候改 group.rotation.y，画完恢复）
+//   pxpdir=0|8|16     主角自己的朝向量化（默认 0 = 不量化、360° 连续转：端枪瞄准时上身直指准星，gun-aim-turn）
 //   没有 px= 时（?proto=1、设置 → 实验 →「像素画面」）取预设 d
 // 页面里：G.px.set({ h: 400, pal: 1, ... }) 现场改，G.px.cfg 当前配置，G.px.stats 最近一帧的 draw / 三角面数
 (function () {
@@ -32,7 +33,7 @@
     c: { h: 400, pal: 0, dith: 0, ol: 2, dark: 1, fog: 0.55, con: 1.18, sat: 1.1, tel: 1, step: 0, dir: 0 },
     // 抖动 0.15（px-stable，原来 0.3）：透视镜头下只有焦平面贴着像素网格，更近 / 更远的地面每帧相对网格漂零点几格，抖动越强颜色来回跳得越多；0.15 渐变照样是抖动过渡，走动闪烁少四成
     // D：折中（?proto=1 用这一套）：360 高、调色板（轻抖动）、角色描边 + 场景深度边、暗色光照、视野暗角、预警圈不量化、动画 12 帧 / 秒、朝向 8 方向
-    d: { h: 360, pal: 1, dith: 0.15, ol: 2, dark: 1, fog: 0.65, con: 1.1, sat: 1.05, tel: 1, step: 12, dir: 8 },
+    d: { h: 360, pal: 1, dith: 0.15, ol: 2, dark: 1, fog: 0.65, con: 1.1, sat: 1.05, tel: 1, step: 12, dir: 8, pdir: 0 },
   };
   let pid = (qs.get('px') || 'd').toLowerCase(); // 网址没给 px= 时（?proto=1、设置里的「像素画面」）用 d；px=1 = a
   if (!PRESET[pid]) pid = 'a';
@@ -42,7 +43,7 @@
   };
   num('pxh', 'h'); num('pxpal', 'pal'); num('pxdith', 'dith'); num('pxol', 'ol'); num('pxdark', 'dark');
   num('pxfog', 'fog'); num('pxcon', 'con'); num('pxsat', 'sat'); num('pxsnap', 'snap'); num('pxsmooth', 'smooth');
-  num('pxtel', 'tel'); num('pxstep', 'step'); num('pxdir', 'dir'); num('pxtorch', 'torch');
+  num('pxtel', 'tel'); num('pxstep', 'step'); num('pxdir', 'dir'); num('pxpdir', 'pdir'); num('pxtorch', 'torch');
 
   // ----- 色板：自己定的 48 色暗色地牢色板（冷紫灰的石头、暖褐的土、火 / 余烬、敌对的血红、冷色魔法、毒绿 / 青、奥术紫、腐肉粉、皮肤、黄绿） -----
   const PAL = [
@@ -298,6 +299,8 @@
       h.p.copy(e.body.position);
       h.q.copy(e.body.quaternion);
       h.s.copy(e.body.scale);
+      h.ry = e.group.rotation.y;
+      h.lead = e.leadA || 0;
     }
     h.lp.copy(e.body.position);
     h.lq.copy(e.body.quaternion);
@@ -398,13 +401,18 @@
       else if (ud.pxTele && o.visible && c.tel) teles.push(o);
     }
     const key = c.step > 0 ? Math.floor(vt * c.step) : 0;
-    const dq = c.dir > 0 ? (Math.PI * 2) / c.dir : 0;
+    const dq = c.dir > 0 ? (Math.PI * 2) / c.dir : 0, pq = c.pdir > 0 ? (Math.PI * 2) / c.pdir : 0, pe = G.player && G.player.ent;
     for (const e of ents) {
-      if (c.step > 0 && !e.dying) holdEnt(e, key);
-      if (dq) {
-        e._pxR = e.group.rotation.y;
-        e.group.rotation.y = Math.round(e._pxR / dq) * dq;
+      const r = (e._pxR = e.group.rotation.y);
+      let y = r;
+      if (c.step > 0 && !e.dying) {
+        holdEnt(e, key);
+        // 上身补角（拉弓 / 端枪瞄准）是骨骼里的：朝向跟着骨骼一起取样，不然取样之间身子照常转、补角停着，枪口来回甩
+        if (e._pxH.lead) y = e._pxH.ry;
       }
+      const q = e === pe ? pq : dq;
+      if (q) y = Math.round(y / q) * q;
+      e.group.rotation.y = y;
     }
     for (const m of teles) S.remove(m);
     // 镜头吸附到低分辨率像素网格（焦平面上 1 像素多少米）。ea / eb：真实镜头比吸附后的偏了几格（-0.5..0.5），平滑镜头在放大时平移回去；
@@ -458,7 +466,7 @@
     // 恢复
     for (const e of ents) {
       if (c.step > 0) unholdEnt(e);
-      if (dq) e.group.rotation.y = e._pxR;
+      e.group.rotation.y = e._pxR;
     }
     cam.position.copy(p0);
     cam.updateMatrixWorld();
