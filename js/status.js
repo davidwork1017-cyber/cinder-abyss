@@ -162,6 +162,28 @@
     n: () => P.ash.n, max: () => G.ASH.max,
     desc: () => G.TF('{n} / {max} 层：下一次终结技伤害 +{v}%。挨打叠层，{t} 秒没挨打就清空', { n: P.ash.n, max: G.ASH.max, v: Math.round(P.ash.n * G.ASH.per * 100), t: G.ASH.keep }),
   });
+  // 烬卫（guard-passives）：炽身（余火满层，没有时限）、不倒的减伤窗口和冷却、焚心断强化的窗口
+  const GU = () => G.GUARD;
+  G.statusAdd({
+    id: 'blaze', kind: 'buff', icon: 'st-blaze', color: '#ffa050', name: G.T('炽身'),
+    on: () => !!G.guardBlaze && G.guardBlaze(), tag: () => G.T('满层'),
+    desc: () => G.TF('地形不减速，出招时走速至少 {m}%，普通小怪打中不后仰。打出终结技、余火清空后结束', { m: Math.round(GU().blaze.move * 100) }),
+  });
+  G.statusAdd({
+    id: 'unbowed', kind: 'buff', icon: 'st-unbowed', color: '#ffb070', name: G.T('不倒'),
+    on: () => P.gd.ubT > 0, t: () => P.gd.ubT, dur: () => GU().unbowed.dur,
+    desc: () => G.TF('受到的伤害 −{p}%', { p: GU().unbowed.less }),
+  });
+  G.statusAdd({
+    id: 'unbowed-cd', kind: 'buff', icon: 'st-unbowed', color: '#8a7a70', name: G.T('不倒冷却'),
+    on: () => P.gd.ubCd > 0 && !(P.gd.ubT > 0), t: () => P.gd.ubCd, dur: () => GU().unbowed.cd,
+    desc: () => G.T('冷却结束前，致命伤害不会再留你 1 点生命'),
+  });
+  G.statusAdd({
+    id: 'guard-ult2', kind: 'buff', icon: 'cp-guard_ult2', color: '#ff8a4a', name: G.T('焚心断强化'),
+    on: () => P.gd.empT > 0, t: () => P.gd.empT, dur: () => GU().ult2.dur,
+    desc: () => G.TF('终结技按满层余火算：伤害 +{v}%', { v: Math.round(G.ASH.max * G.ASH.per * 100) }),
+  });
   // 炉匠（forge-passives）：憋火的层数；满层是过热（熔流解锁后另有穿透 / 火舌加长）。超载期间停住，这一行跟着收起来
   const FV = () => G.FORGE.vent;
   G.statusAdd({

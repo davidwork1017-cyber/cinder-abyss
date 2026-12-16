@@ -2529,6 +2529,22 @@
       glow(g, (p) => p.M(-16, 12).L(-6, 9).L(-2, 18).L(8, 12).L(17, 16), '#ff7a2c', { stroke: 3.4, blur: 6, core: '#ffd08a' });
       solid(g, (p) => p.M(0, -27).C(9, -18, 12, -12, 8, -5).Q(4, 1, -2, 0).Q(-10, -2, -9, -10).Q(-7, -15, -3, -17).Q(0, -21, 0, -27).Z(), '#ff8a3c', { hi: 0.5, lo: 0.3, bevel: 1.4, lw: 2.6 });
     },
+    // 不倒（烬卫被动）：一柄插进裂地里立着的大剑，护手上一小朵没灭的火
+    unbowed(g) {
+      solid(g, (p) => p.M(-27, 17).L(-12, 13).L(-3, 18).L(7, 13).L(27, 17).L(23, 27).L(-23, 27).Z(), '#4a342c', { hi: 0.3, lo: 0.5, bevel: 1.4, lw: UI_LW });
+      glow(g, (p) => p.M(-17, 20).L(-8, 18).L(-2, 23).M(5, 19).L(15, 21), '#ff7a2c', { stroke: 2.4, blur: 5, core: '#ffd08a' });
+      solid(g, (p) => p.P([-5, -10, 5, -10, 5, 14, 0, 20, -5, 14]), C.steel, { hi: 0.6, lo: 0.4, bevel: 1.4, lw: UI_LW });
+      solid(g, (p) => p.R(-14, -15, 28, 5.4, 1.8), C.gold, { hi: 0.5, lo: 0.4, bevel: 1.1, lw: 2.4 });
+      solid(g, (p) => p.R(-3, -25, 6, 10, 1.2), C.leatherD, { hi: 0.4, lo: 0.4, bevel: 1, lw: 2.2 });
+      solid(g, (p) => p.M(15, -29).C(21, -23, 23, -18, 20, -13).Q(17, -9, 13, -10).Q(8, -12, 9, -17).Q(10, -21, 13, -22).Q(13, -25, 15, -29).Z(), '#ff8a3c', { hi: 0.5, lo: 0.3, bevel: 1.2, lw: 2.2 });
+    },
+    // 炽身（烬卫被动）：一面铁肩甲，边上窜起三道火舌（满层余火时霸体）
+    blaze(g) {
+      for (const [x, h] of [[-15, 22], [0, 28], [15, 22]]) solid(g, (p) => p.M(x, -h).C(x + 8, -h + 9, x + 9, -h + 16, x + 6, -h + 22).L(x - 6, -h + 22).C(x - 9, -h + 16, x - 6, -h + 9, x, -h).Z(), '#ff8a3c', { hi: 0.5, lo: 0.3, bevel: 1.2, lw: 2.4 });
+      solid(g, (p) => p.M(-24, -2).Q(0, -12, 24, -2).L(22, 12).Q(12, 26, 0, 27).Q(-12, 26, -22, 12).Z(), C.iron, { hi: 0.45, lo: 0.5, bevel: 1.8, lw: UI_LW });
+      glow(g, (p) => p.M(-19, 1).Q(0, -7, 19, 1), '#ff9a40', { stroke: 2.4, blur: 5, core: '#ffd08a' });
+      solid(g, (p) => p.E(0, 11, 4.2), C.gold, { hi: 0.5, lo: 0.4, bevel: 1, lw: 2.2 });
+    },
     // 借势：准星套着一点亮光（下一击必暴）
     lean(g) {
       const c = '#9fdcb0';
@@ -2586,7 +2602,7 @@
   // 职业被动 / 角色技（bugs-1215）：天赋页左边那一列、属性页的「职业」组、说明卡、技能栏的角色技圆钮用。键是「职业_被动 id」；
   // 已经有状态图标的（承灰的余火、借势、枪械超载、万灯归魂）直接用那一张（CP_ALIAS），这里只画没有的。
   // 「强化」（ult2）= 角色技那一张缩小挪到左上，右下角叠两道金色的上箭头
-  const CP_ALIAS = { guard_ash: 'st-ash', hunt_lean: 'st-lean', forge_ult: 'st-overload', forge_vent: 'st-vent', lamp_ult: 'st-lampult' };
+  const CP_ALIAS = { guard_ash: 'st-ash', guard_unbowed: 'st-unbowed', guard_blaze: 'st-blaze', hunt_lean: 'st-lean', forge_ult: 'st-overload', forge_vent: 'st-vent', lamp_ult: 'st-lampult' };
   function cpBoost(g, base) {
     g.save();
     g.translate(-4, -4);
@@ -2629,6 +2645,15 @@
       solid(g, (p) => p.M(-28, 28).L(-20, 19).L(-11, 23).L(-3, 17).L(6, 28).Z(), '#4a2e26', { hi: 0.3, lo: 0.5, bevel: 1.2, lw: 2.4 });
       glow(g, (p) => p.M(-23, 25).L(-15, 22).L(-6, 25), '#ff8a3c', { stroke: 2.6, blur: 5, core: '#ffd08a' });
     },
+    // 回炉（guard-passives）：一块铁砧，上面一团火，一道转回来的箭头绕着它（处决后余火回满）
+    guard_reforge(g) {
+      const c = '#ff8a4a';
+      arcArrow(g, 0, -4, 24, Math.PI * 0.95, Math.PI * 2.25, 3, 7, c, 10);
+      solid(g, (p) => p.M(-22, 8).L(20, 8).Q(22, 12, 14, 14).L(9, 14).L(12, 22).L(17, 27).L(-15, 27).L(-10, 22).L(-7, 14).L(-14, 14).Q(-21, 13, -22, 8).Z(), C.iron, { hi: 0.45, lo: 0.5, bevel: 1.6, lw: UI_LW });
+      solid(g, (p) => p.M(1, -19).C(9, -11, 11, -5, 8, 1).Q(5, 5, 0, 5).Q(-7, 4, -7, -3).Q(-6, -8, -2, -10).Q(-1, -14, 1, -19).Z(), '#ff7a2c', { hi: 0.5, lo: 0.3, bevel: 1.3, lw: 2.4 });
+      glow(g, (p) => p.E(0, -2, 2.4), '#ffd08a', { blur: 4, core: '#fff1d0' });
+    },
+    guard_ult2: (g) => cpBoost(g, (h) => CP_DRAW.guard_ult(h)),
     // 猎印
     hunt_mark(g) {
       cpMark(g, 0, 0, 1.12, '#7ed67a');

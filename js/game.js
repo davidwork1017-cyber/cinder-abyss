@@ -5180,6 +5180,7 @@
     if (P.guard) dmg = guardHurt(dmg); // 烬甲（brace-buff）：所有伤害都减
     dmg *= 1 + Math.max(0, P.S.moreTaken || 0) / 100; // 基石「刃舞」的代价
     dmg *= G.bastionK(P.x, P.z); // 刻式「磐垒」：站在护域里少受伤
+    if (GD.ubT > 0) dmg *= 1 - G.GUARD.unbowed.less / 100; // 不倒（烬卫 15 级）：触发后的减伤窗口
     if (src && (src.pin || (src.owner && src.owner.pin))) dmg = Math.min(dmg, P.maxLife * G.PIN.hitCap); // 熄烛者：单次最多扣 hitCap（不会一下打空）
     dmg = Math.max(1, dmg);
     if (P.vShield && P.vShield.v > 0) {
@@ -5194,14 +5195,18 @@
       }
     }
 
+    const ub = CP.has.unbowed && P.life - dmg <= 0 && GD.ubCd <= 0; // 不倒：这一下会打死你、冷却好了
+    if (ub) dmg = Math.max(0, P.life - G.GUARD.unbowed.life);
+    const bz = blazeOn() && foeNormal(src); // 炽身按挨打前的余火算（这一下叠上的第 5 层不算）
     P.life -= dmg;
     if (PST.on) PST.took(dmg);
     if (CP.cls) cpHurt(dmg); // 承灰：余火 +1；烬魄按损失的生命加
+    if (ub) unbowedOn();
     W.text(P.x + G.vrand(-0.3, 0.3), P.z, '-' + Math.round(dmg), '#ff5a4a', 17);
     W.shake(Math.min(0.6, 0.18 + (dmg / P.maxLife) * 1.6));
     G.ui.hurt();
     const far = src && Math.hypot(P.x - src.x, P.z - src.z) > 0.05;
-    W.play(P.ent, 'hit', { strength: Math.min(1.6, 0.6 + (dmg / P.maxLife) * 4), ang: far ? Math.atan2(P.x - src.x, P.z - src.z) : undefined });
+    if (!bz) W.play(P.ent, 'hit', { strength: Math.min(1.6, 0.6 + (dmg / P.maxLife) * 4), ang: far ? Math.atan2(P.x - src.x, P.z - src.z) : undefined }); // 炽身：普通小怪打中不后仰
     G.sfx('hurt');
     P.chain.n = 0; // 挨打：连击中断
     P.chain.t = 0;
@@ -12783,6 +12788,7 @@
     st.execs++;
     st.hits++;
     if (CP.ult) ultGain(G.ULT.gain.exec); // 烬魄：处决（终式接的那一下在冷静期里，不另加）
+    if (CP.has.reforge) reforgeOn(); // 回炉（烬卫 24 级）：余火叠满，烬魄 +15（同样受冷静期限制）
     const ch = P.chain;
     ch.n++;
     ch.t = CHAIN_KEEP;
@@ -12848,6 +12854,8 @@
   // 大招演出（js/ult.js 的 G.cutin）只管画面：定格期间主循环不推进模拟，所以三档设置的模拟结果完全一样。
   const CP = (P.cp = { has: {}, ult: null, cls: null });
   const ASH = (P.ash = { n: 0, t: 0 }); // 承灰：余火层数、离清空还有几秒
+  // 烬卫（guard-passives）：ubT 不倒的减伤窗口还剩几秒、ubCd 不倒的冷却、empT 焚心断强化还剩几秒；n* 触发次数（测试 / 平衡实验读）。都不存档
+  const GD = (P.gd = { ubT: 0, ubCd: 0, empT: 0, nUb: 0, nRf: 0 });
   const VT = (P.vent = { n: 0, acc: 0 }); // 憋火（炉匠）：层数、这一层攒了几秒（不存档）
   const UG = (G.ultRt = { lock: 0, bank: 0, bossBank: 0, hurtBank: 0, full: false, casts: 0 }); // 量表的运行时（不存档）
   let ultFields = []; // 焚心断砸地后留下的火圈（接着烧到 dur）
@@ -12861,6 +12869,8 @@
     CP.ult = has.ult && G.ULT[cls] ? G.ULT[cls] : null;
     if (CP.ult && CP.ult.lamp && G.world && G.world.lampSpiritPrep) G.world.lampSpiritPrep(); // 万灯归魂：持灯英灵的骨架先建好
     if (!has.ash) ASH.n = ASH.t = 0;
+    if (!has.unbowed) GD.ubT = GD.ubCd = 0;
+    if (!(has.ult2 && cls === 'guard')) GD.empT = 0;
     if (!has.mark) huntClear();
     if (!has.lean) HM.lean = 0;
     if (!has.vent) VT.n = VT.acc = 0;
@@ -12875,6 +12885,48 @@
       if (ASH.t <= 0) ASH.n = ASH.t = 0;
     }
   }
+  // ---------- 烬卫：不倒 / 回炉 / 炽身 / 焚心断强化（guard-passives）----------
+  // 全按模拟时间，没有随机数；没有这些被动时 GD 的计时器一直是 0，钩子都不进
+  function guardTick(dt) {
+    if (GD.ubT > 0) GD.ubT = Math.max(0, GD.ubT - dt);
+    if (GD.ubCd > 0) GD.ubCd = Math.max(0, GD.ubCd - dt);
+    if (GD.empT > 0) GD.empT = Math.max(0, GD.empT - dt);
+  }
+  function ashFull() {
+    ASH.n = G.ASH.max;
+    ASH.t = G.ASH.keep;
+  }
+  // 不倒：hurtPlayer 已经把这一下压到只剩 life 点生命
+  function unbowedOn() {
+    const U = G.GUARD.unbowed;
+    GD.ubT = U.dur;
+    GD.ubCd = U.cd;
+    GD.nUb++;
+    if (CP.has.ash) ashFull();
+    const W = G.world;
+    W.text(P.x, P.z, G.T('不倒'), '#ffb070', 22, { kind: 'tag', y: 2.8 });
+    if (W.unbowedFx) W.unbowedFx(P.x, P.z);
+    G.sfx('finisher');
+  }
+  function reforgeOn() {
+    GD.nRf++;
+    if (CP.has.ash) ashFull();
+    if (CP.ult) ultGain(G.GUARD.reforge.gauge);
+  }
+  // 炽身：解锁了、余火满层
+  function blazeOn() {
+    return !!CP.has.blaze && ASH.n >= G.ASH.max;
+  }
+  // 伤害来源是不是普通小怪（不是精英、游荡者、首领）。预警圈 / 弹丸带着 owner；地形、余烬地没有来源，不算
+  function foeNormal(src) {
+    if (!src) return false;
+    const f = src.owner !== undefined ? src.owner : src;
+    return !!f && f.hp !== undefined && f.maxHp !== undefined && !f.elite && !f.isBoss && !f.title; // title：游荡者的名号
+  }
+  G.guardBlaze = blazeOn;
+  G.guardState = () => ({ ubT: +GD.ubT.toFixed(3), ubCd: +GD.ubCd.toFixed(3), empT: +GD.empT.toFixed(3), nUb: GD.nUb, nRf: GD.nRf, blaze: blazeOn(), ash: ASH.n });
+  G.foeNormal = foeNormal; // 测试用
+
   // 挨了一下（hurtPlayer 里实际扣血之后）：余火 +1；量表按损失的生命加
   function cpHurt(dmg) {
     if (CP.has.ash) {
@@ -12896,7 +12948,7 @@
     if (!(CP.has.ash || CP.has.pierce) || !sk.combo) return null;
     cpSw.fin = st.w >= 2;
     cpSw.n = CP.has.ash ? ASH.n : 0;
-    cpSw.k = 1 + G.ASH.per * cpSw.n;
+    cpSw.k = 1 + G.ASH.per * (GD.empT > 0 ? G.ASH.max : cpSw.n); // 焚心断强化：窗口里终结技按满层余火算（真实层数照常清空、照常判满层）
     cpSw.used = false;
     return cpSw;
   }
@@ -13449,6 +13501,7 @@
       ultFields = [];
       return;
     }
+    if (!u.kind && CP.cls === 'guard' && CP.has.ult2) GD.empT = G.GUARD.ult2.dur; // 焚心断强化：打完起算
     if (u.kind === 'hunt' && CP.has.ult2) {
       // 千影强化：周围所有敌人都打上猎印（不受群猎的上限）
       for (const o of state.enemies) if (!o.dead && !o.executed && dist(o.x, o.z, P.x, P.z) <= G.HUNT.mark.strongR) huntMarkOn(o);
@@ -14167,6 +14220,7 @@
 
   function cpReset() {
     if (P.ult) endUlt(true);
+    GD.ubT = GD.ubCd = GD.empT = 0; // 不倒的冷却、焚心断强化：倒下 / 重生 / 换区清零
     overloadEnd('off');
     lampEnd('off');
     huntClear();
@@ -14250,7 +14304,7 @@
       terr.thinId = -1;
       terr.thinT = 0;
     }
-    if (slow) {
+    if (slow && !blazeOn()) { // 炽身（烬卫 35 级）：余火满层时地形不减速
       terr.k = TR.slow;
       terr.roll = TR.slowRoll;
     }
@@ -14378,6 +14432,7 @@
     updateChests();
     if (CP.cls) {
       ashTick(dt);
+      if (GD.ubT > 0 || GD.ubCd > 0 || GD.empT > 0) guardTick(dt);
       if (CP.ult) ultTick(dt);
       if (LU.on) lampTick(dt); // 万灯归魂的灯圈和英灵冲锋
       if (HM.list.length || HM.lean > 0 || HM.leanHit) huntTick(dt);
@@ -14448,6 +14503,7 @@
             const c = P.cast;
             let k = !c ? 1 : c.channel || c.ws ? c.move : c.st ? (c.fired ? 0.55 : 0.25) : c.mv !== undefined ? c.mv : 0.4; // mv：特殊弹拿左轮时边走边打（class-d2b1）
             if (P.rstate) k = Math.max(k, G.SKILLS[P.rstate.id].move || 1); // 乱射期间照常走动
+            if (c && blazeOn()) k = Math.max(k, G.GUARD.blaze.move); // 炽身：出招 / 施法时走速有个下限
             let sp = P.moveSpeed * k * dt * terr.k;
             if (mv.k !== undefined) sp *= mv.k; // 触屏摇杆推得浅就走得慢（走 / 跑的动作按实际速度混合）
             movePlayer(mv.x * sp, mv.z * sp);
