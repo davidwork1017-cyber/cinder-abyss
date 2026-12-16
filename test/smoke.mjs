@@ -33904,7 +33904,7 @@ async function wpnFixSteps() {
           out.early = { hit: log.length, cast: !!(P.cast && P.cast.id === 'deadeye'), mv: G.SKILLS.deadeye.move };
           WF.run(30, line[2]);
           G.input.tap[4] = 0;
-          out.fire = { hit: line.map(WF.dmg), wide: WF.dmg(wide), crit: log.filter((l) => l.id === 'deadeye').every((l) => l.crit), n: log.filter((l) => l.id === 'deadeye').length, heat: Math.round(P.gauge.heat), shots: S.stats.deadeyeShots || 0, poise: log.some((l) => l.e === line[0] && (l.pz > 0 || l.br)), pz: log.filter((l) => l.id === 'deadeye').map((l) => [Math.round(l.pz), l.br]) };
+          out.fire = { hit: line.map(WF.dmg), wide: WF.dmg(wide), crit: log.filter((l) => l.id === 'deadeye').every((l) => l.crit), n: log.filter((l) => l.id === 'deadeye').length, heat: Math.round(P.gauge.heat), keep: G.cpHas('residual') ? G.FORGE.residual.keep : 0, shots: S.stats.deadeyeShots || 0, poise: log.some((l) => l.e === line[0] && (l.pz > 0 || l.br)), pz: log.filter((l) => l.id === 'deadeye').map((l) => [Math.round(l.pz), l.br]) };
           G.clearEnemies();
           // 墙：6 米处一道墙，4 米的挨打，8 / 12 米的不挨
           log = [];
@@ -33938,7 +33938,7 @@ async function wpnFixSteps() {
     assert(r.ws === 'deadeye', '普通左轮的 R 应是神射：' + r.ws);
     assert(!r.notFull.cast && r.notFull.hit === 0, '热度不满时不起手：' + JSON.stringify(r.notFull));
     assert(r.early.hit === 0 && r.early.cast, '瞄准的 0.4 秒里不出伤害：' + JSON.stringify(r.early));
-    assert(r.fire.hit.every((v) => v > 0) && r.fire.wide === 0 && r.fire.n === 3 && r.fire.crit && r.fire.heat === 0 && r.fire.shots === 1 && r.fire.poise && r.fire.pz[0][0] >= 40, '一发贯穿整条线（线外的不挨）、必定暴击、削架势、热度清零：' + JSON.stringify(r.fire));
+    assert(r.fire.hit.every((v) => v > 0) && r.fire.wide === 0 && r.fire.n === 3 && r.fire.crit && r.fire.heat <= r.fire.keep && r.fire.shots === 1 && r.fire.poise && r.fire.pz[0][0] >= 40, '一发贯穿整条线（线外的不挨）、必定暴击、削架势、热度清零（15 级以上有余热时留 25%）：' + JSON.stringify(r.fire));
     assert(r.wall[0] > 0 && r.wall[1] === 0 && r.wall[2] === 0, '墙后的打不到：' + JSON.stringify(r.wall));
     assert(r.u1 === 'wildfire:true:deadeye' && r.u2 === 'emberstorm:true:frostbind' && r.bow === 'frostbind', '熔芯 / 凛羽仍是乱射 / 凛冬（烬铸技，顶替神射 / 霜结）：' + JSON.stringify([r.u1, r.u2, r.bow]));
     return '线上 ' + r.fire.hit.join('/') + '，墙 ' + r.wall.join('/');
@@ -34859,7 +34859,12 @@ async function aimTurnSteps() {
             for (let i = 0; i < 60; i++) tick(P.x, P.z + 5);
           }
           // 乱射（普通 / 枪械超载的双枪）：每一发出手的那一帧，画面朝向对着这一发，开火那只手的枪口（手 → 枪口）朝着它
+          // class-wpn-fix：乱射只在烬铸左轮（熔芯）上，普通左轮的武器技是神射。熔芯是 21 级的烬铸，这个存档 20 级：放开物品等级
           arm('revolver');
+          G.debug.lvlFree(true);
+          G.save.equip.weapon = G.rollUnique('rongxin', 21, 0.5);
+          G.computeStats();
+          for (let i = 0; i < 20; i++) G.tick(1 / 60);
           // 第三遍（cast）：普通乱射打到一半放一次绊雷（朝 -x）：施法那几帧画面朝向跟着这一招（drawFace），不再指着乱射那一发；
           // 绊雷换掉了乱射的动作，之后这一轮乱射照 main 的样子画（不转身），这一遍的弹丸不量
           for (const md of ['plain', 'ov', 'cast']) {
@@ -34897,6 +34902,7 @@ async function aimTurnSteps() {
             G.input.keys.KeyR = false;
             for (let i = 0; i < 900 && (P.overload || P.rstate); i++) tick(P.x, P.z + 5);
           }
+          G.debug.lvlFree(false);
           // 反冲弹（recoil-shotgun 的霰弹枪）朝四个方向（像素画面开着，每帧真画一次）：先端着机炮按住开火追准星，松手、准星转 90° 当帧放反冲弹；
           // 画出来的朝向（像素画面量化 / 取样之后）每帧转多少，开火那一帧霰弹枪管（手 → 枪口）对着这一发
           if (G.SKILLS.recoil && G.SKILLS.recoil.pellet) {
@@ -34959,6 +34965,7 @@ async function aimTurnSteps() {
           Math.random = base;
           G.spawnProjectile = sp0;
           W.aimTurnOff = false;
+          G.debug.lvlFree(false);
         }
         const h32 = (st) => {
           let h = 2166136261;
