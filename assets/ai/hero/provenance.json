@@ -276,7 +276,10 @@
     ],
     "dark": 0.16,
     "xmax": 0.095,
-    "depth": 0.07
+    "depth": 0.07,
+    "eye_y": 1.708,
+    "eye_x": 0.044,
+    "brow_dy": 0.031
    },
    "pack": {
     "weld": 8
@@ -365,8 +368,8 @@
   }
  },
  "outputs": {
-  "hero.glb": "0c61a532e008aa8a73ecb4ecebfbc98831503b7d9b4d137a0bdeaa08ae1b2371",
-  "hero_lo.glb": "ffaaf67f2fea01b39b52963affa0264e58b815a36f8f729f0a35fb4ef71a846c"
+  "hero.glb": "f13e69eff6e7b5addfc69f2850e945536cf21ce5010a65658ec80d3395c14d7d",
+  "hero_lo.glb": "1971149f7ad5d8591addc8c60fdf607b0b96826089d9d4fa9b403da686732f65"
  },
  "resemblance": "a generic young adventurer: swept silver hair, teal scarf, open short-sleeve indigo-violet jacket with a long split back coattail, cream shirt, dark trousers with round knee pads, brown boots. The prompt names no game or IP; no match seen to a known game character's design, colours or emblems.",
  "not_committed_note": "概念图 concept.png、源 GLB、UniRig 的权重 GLB 只在私有的 cinder-ai-src 里",
