@@ -15,8 +15,10 @@ const CW = OW * 3, CH = OH * 3; // 拍的时候 3 倍大，再缩下来（边缘
 
 // 每个职业的拍法（没写的用缺省：起手武器、右前方）。a = 从主角正面往他左手边转多少（弧度），负数是右手边；fov / ty = 视角 / 看向的高度；dx = 画面里往左右挪；
 // gun = 手里拿哪把；full = 这把枪用完整模型（手里平时用的是减面档，放大到半身像会糊成一团碎面）；clip / fr = 摆到这个动作的第几帧。
+// bare = 空手（不拿武器）。
+// 烬卫（guard-face）：刃垂在身侧往左前方伸，半身像里只露出画框左下角一截橙色护手、看不出是什么，换动作又会挪头和上身，所以空手拍，构图和别的职业一样
 // 炉匠：机炮横在身前会占掉画面左下角（选中的卡左边 45% 又是淡出的），改成举着左轮，枪在右边、不挡脸
-const SHOT = { forge: { a: -0.6, fov: 24.5, ty: 1.45, dx: -0.04, gun: 'revolver', full: true, clip: 'fire_revolver', fr: 8 } };
+const SHOT = { forge: { a: -0.6, fov: 24.5, ty: 1.45, dx: -0.04, gun: 'revolver', full: true, clip: 'fire_revolver', fr: 8 }, guard: { bare: true } };
 
 const S = await open({ width: CW, height: CH, quality: 'high', dpr: 1 });
 try {
@@ -50,7 +52,7 @@ try {
       if (W.heroInfo().rigCls !== cls) return { err: cls + ' 的外观没换上：' + JSON.stringify(W.heroInfo()) };
       // 手里拿这个职业的起手武器（或者 SHOT 里写的那把；普通品质：没有稀有度光环）
       const C = G.CLASSES[cls], bi = G.BASES.weapon.findIndex((b) => b.type === (sh.gun || C.start.type));
-      W.setPlayerGear({ weapon: { slot: 'weapon', baseIdx: bi, rarity: 0 } });
+      W.setPlayerGear(sh.bare ? {} : { weapon: { slot: 'weapon', baseIdx: bi, rarity: 0 } });
       W.stop(P.ent, 0);
       // 模拟也要走（G.tick）：收起没拿的武器、弦上的箭、左手的匕首是按模拟时间摆姿势时做的，只走 W.update 会全露在外面
       for (let i = 0; i < 30; i++) { G.tick(1 / 60); W.update(1 / 60); }
