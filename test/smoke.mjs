@@ -9310,6 +9310,88 @@ async function mainBody() {
     });
   });
 
+  // frag-tip：悬停烛芯的名牌以前落进辅助宝石分支（G.SUPPORTS[烛芯] 是 undefined）抛错、不出说明，名牌还挂着辅助宝石的 ▲。
+  // 每种不是物品的地面掉落都走一遍真实的鼠标路线（world.js lootLabelAt → groundTip），不直接调 groundTipHtml。
+  // 先把鼠标停在空地上、再放掉落（放掉落时鼠标已经在位，后面只等提示换内容，不和帧赛跑）
+  await uiStep('地面掉落：悬停烛芯、技能 / 无铭宝石、查不到的辅助宝石的名牌不报错，提示写对名字；辅助宝石照常', async () => {
+    await ev(() => {
+      T.arena();
+      T.settle();
+      G.debug.hold(false);
+    });
+    await page.mouse.move(1000, 620);
+    await frames(3);
+    await until(() => !document.getElementById('tip').classList.contains('on') && document.getElementById('reticle').className === 'aim').catch(() => {
+      throw new Error('放掉落之前鼠标下面就有提示 / 目标');
+    });
+    const r0 = await ev(() => {
+      window.__fragTipSup = G.save.supports.slice();
+      G.save.supports = G.save.supports.filter((id) => id !== 'multi');
+      const put = (kind, data, x, z) => { const l = G.spawnLoot(kind, data, x, z); l.x = x; l.z = z; l.mesh.position.set(x, 0, z); l.t = 1; l.noAuto = true; return l; };
+      window.__L = {
+        frag: put('frag', 'seal', -5, -3), skill: put('skill', { id: 'arc' }, 2.5, -3.5), blank: put('blank', {}, -4.5, 3),
+        gone: put('support', 'multi', 5.5, -1), sup: put('support', 'multi', 4.5, 2.5),
+      };
+      window.__L.gone.data = 'no_such_support'; // 存档 / 数据对不上时的兜底：查不到的辅助宝石只写名字
+      T.settle();
+      return { frag: G.FRAGS.seal.name, held: (G.save.frags || {}).seal || 0, skill: window.__L.skill.label, blank: window.__L.blank.label, gone: null };
+    });
+    try {
+      // title = null：名字卡写的就是名牌此刻的字（查不到的辅助宝石名牌上照旧挂着 ▲）
+      const hover = async (k, title) => {
+        const pt = await ev((k) => T.labelPt(window.__L[k]), k);
+        assert(pt, k + ' 的名牌不在画面里');
+        const e0 = errors.length;
+        await page.mouse.move(pt.x, pt.y);
+        await until(([k, title]) => {
+          const n = document.querySelector('#tip.on .tc-name');
+          return !!n && n.textContent === (title || window.__L[k].label) && document.getElementById('reticle').className === 'loot';
+        }, [k, title], 20000).catch(async () => {
+          throw new Error('悬停 ' + k + ' 的名牌没有出现「' + (title || '名牌上的字') + '」的提示：' + (await ev(() => document.getElementById('tip').className + ' ' + document.getElementById('tip').innerText.slice(0, 80))) + (errors.length > e0 ? ' ｜页面报错：' + errors.slice(e0).join(' | ').slice(0, 300) : ''));
+        });
+        await frames(2);
+        assert(errors.length === e0, '悬停 ' + k + ' 的名牌页面报错：' + errors.slice(e0).join(' | ').slice(0, 300));
+        const r = await ev(() => ({ txt: document.getElementById('tip').innerText, box: T.rect('#tip'), w: innerWidth, h: innerHeight }));
+        // 名字卡（技能 / 无铭宝石、查不到的辅助宝石）本来就只有两行：不按「内容太少」判，只查有没有没格式化的文本
+        if (k === 'frag' || k === 'sup') cleanText(r.txt, k + ' 的地面提示');
+        else assert(!/undefined|NaN|\[object|\{[a-z]\}/.test(r.txt), k + ' 的名字卡里出现了未格式化的文本：' + r.txt.slice(0, 80));
+        assert(r.box.l >= 0 && r.box.t >= 0 && r.box.r <= r.w && r.box.b <= r.h, k + ' 的提示超出屏幕：' + JSON.stringify(r.box));
+        return r.txt;
+      };
+      let t = await hover('frag', r0.frag);
+      assert(t.includes('烛芯 · 持有 ' + r0.held) && t.includes('开启熄烛者用') && t.includes('走过去自动拾取 · 或点击名牌') && !t.includes('辅助宝石'), '烛芯的地面提示不对：' + t.slice(0, 160));
+      const lab = await ev(() => window.__L.frag.label);
+      assert(lab === r0.frag, '烛芯的名牌不该挂辅助宝石的 ▲：' + lab);
+      for (const k of ['skill', 'blank', 'gone']) {
+        t = await hover(k, r0[k]);
+        assert(t.includes('走过去自动拾取 · 或点击名牌'), k + ' 的名字卡少了拾取提示：' + t.slice(0, 120));
+      }
+      t = await hover('sup', await ev(() => G.SUPPORTS.multi.name));
+      assert(t.includes('辅助宝石') && t.includes('额外发射 2 个投射物') && t.includes('可镶嵌') && t.includes('新的辅助宝石'), '辅助宝石的地面提示应照常：' + t.slice(0, 160));
+      await page.keyboard.down('Alt');
+      try {
+        await until((held) => window.__L.frag.label.endsWith(' · 烛芯 · 持有 ' + held) && window.__L.sup.label.includes('新的辅助宝石'), r0.held).catch(async () => {
+          throw new Error('按住 Alt 时烛芯 / 辅助宝石的名牌概要不对：' + JSON.stringify(await ev(() => [window.__L.frag.label, window.__L.sup.label])));
+        });
+      } finally {
+        await page.keyboard.up('Alt');
+      }
+      await page.mouse.move(1000, 620);
+      await until(() => !document.getElementById('tip').classList.contains('on')).catch(() => {
+        throw new Error('鼠标移开后提示没有消失');
+      });
+    } finally {
+      await page.keyboard.up('Alt');
+      await ev(() => {
+        G.debug.hold(true);
+        T.clearLoot();
+        delete window.__L;
+        G.save.supports = window.__fragTipSup;
+        delete window.__fragTipSup;
+      });
+    }
+  });
+
   await uiStep('战斗信息：准星随目标变化、敌人名牌（等级 / 精英 / 异常）、脚下的生命魔力弧、濒死警告、放不出技能时的反馈、冷却转好闪光、画面外目标的箭头、首领异常图标', async () => {
     const bar0 = await ev(() => {
       T.arena();
