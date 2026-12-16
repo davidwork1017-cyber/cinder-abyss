@@ -667,8 +667,11 @@
         s.wpn = wpn;
         s.el.classList.toggle('nowpn', !wpn); // 空手：格子里写「无武器」
       }
-      if (id !== s.id) {
+      // 装填（G.VARIANT_O）：刻式就是元素，换元素时图标 / 颜色跟着换（同一个 id）
+      const sv = id && G.VARIANT_O[id] ? G.SKILLS[id].variant || 'o' : '';
+      if (id !== s.id || sv !== (s.sv || '')) {
         s.id = id;
+        s.sv = sv;
         s.el.classList.toggle('empty', !id);
         s.el.dataset.skill = id || '';
         s.left = 0;
@@ -791,13 +794,14 @@
       }
       // 装填（imbue）开着：格子亮一圈元素色的边（开关的状态；世界里看投射物的拖尾）
       const ion = !!(id && G.SKILLS[id] && G.SKILLS[id].kind === 'imbue' && G.imbueOn && G.imbueOn() === id);
-      if (ion !== !!s.ion) {
+      if (ion !== !!s.ion || (ion && s.imbC !== G.SKILLS[id].color)) {
         s.ion = ion;
+        s.imbC = ion ? G.SKILLS[id].color : '';
         s.el.classList.toggle('imb-on', ion);
         if (ion) s.el.style.setProperty('--imb', G.SKILLS[id].color);
       }
       // 装填的格子：悬停 / 触屏长按出详情（名字、做什么、Alt 里的细节）
-      const itip = id && G.SKILLS[id] && G.SKILLS[id].kind === 'imbue' ? 'txt:' + G.SKILLS[id].name + '：' + String(G.SKILLS[id].desc).replace(/<[^>]+>/g, '') + (G.SKILLS[id].alt ? ' ' + G.SKILLS[id].alt : '') : '';
+      const itip = id && G.SKILLS[id] && G.SKILLS[id].kind === 'imbue' ? 'txt:' + (G.SKILLS[id].full || G.SKILLS[id].name) + '：' + String(G.SKILLS[id].desc).replace(/<[^>]+>/g, '') + (G.SKILLS[id].alt ? ' ' + G.SKILLS[id].alt : '') : '';
       if (itip !== (s.itip || '')) {
         s.itip = itip;
         if (itip) s.el.dataset.tip = itip;
@@ -2581,7 +2585,7 @@
     const keep = G.SKILLS[skillId], out = [];
     for (const v of ['o'].concat(Object.keys(G.VARIANTS[skillId]))) {
       G.SKILLS[skillId] = G.skillVariant(skillId, v);
-      if (G.supportFits(skillId, supId)) out.push(v === 'o' ? G.VARIANT_NAME.o : G.VARIANTS[skillId][v].name);
+      if (G.supportFits(skillId, supId)) out.push(varName(skillId, v));
     }
     G.SKILLS[skillId] = keep;
     return out;
@@ -5140,6 +5144,8 @@
   }
 
   // ---------- 刻式 ----------
+  // 刻式名：原式有自己名字的（G.VARIANT_O：装填的「铁水」）用它，否则「原版」
+  const varName = (id, v) => (v === 'o' ? (G.VARIANT_O[id] ? G.VARIANT_O[id].name : G.T('原版')) : G.VARIANTS[id][v].name);
   // 技能卡上的刻式一行：角色到 G.VARIANT_CHAR_LVL 级（技能 ≥ G.VARIANT_LVL）时「原式 / A 名 / B 名」三个按钮 + 价格；没到时一行灰字。
   // 有渊式的技能下面再一行「渊式」按钮（不看宝石等级）：没戴渊契时灰着、写「装备某某解锁」；选着渊式时亮的是渊式，渊契没戴时亮替下的那种
   function variantRow(id) {
@@ -5147,19 +5153,21 @@
     if (!V) return '';
     const S = G.save;
     const m0 = ui.varMsg && ui.varMsg.id === id ? '<div class="sv-msg' + (ui.varMsg.bad ? ' bad' : '') + '">' + ui.varMsg.text + '</div>' : '';
+    if (!G.variantOpen(id) && G.VARIANT_LEARN[id]) return ''; // 学会就能选的（装填）：没学会时不显示
     if (!G.variantOpen(id)) return G.TF('<div class="sk-var lock"><span class="sv-label">刻式</span><span class="sv-lock">角色 {lv} 级解锁 A / B 两种刻式</span></div>', { lv: G.VARIANT_CHAR_LVL }) + (V.c ? rqRow(id) + m0 : '');
     const sel = S.variants[id] || 'o', cur = sel === 'c' ? (G.variantRelicOn(id) ? 'c' : S.variantPrev[id] || 'o') : sel;
     const cost = G.variantCost(id), have = S.spark || 0;
     let btns = '';
     for (const v of ['o', 'a', 'b']) {
+      // 装填（G.VARIANT_O）：三个按钮就是三种元素的名字，不写 A / B
       btns +=
         '<button type="button" tabindex="-1" class="sv-btn' + (cur === v ? ' on' : '') + '" data-act="variant" data-skill="' + id + '" data-v="' + v + '" data-tip="var:' + id + '.' + v + '">' +
-        (v === 'o' ? G.T('原版') : '<em>' + G.VARIANT_NAME[v] + '</em>' + V[v].name) + '</button>';
+        (G.VARIANT_O[id] ? varName(id, v) : v === 'o' ? G.T('原版') : '<em>' + G.VARIANT_NAME[v] + '</em>' + V[v].name) + '</button>';
     }
     const price = cost
       ? '<span class="sv-cost' + (have < cost ? ' bad' : '') + '">' + G.TF('换一次 {n} 火星（有 {have}）', { n: cost, have }) + '</span>'
       : G.T('<span class="sv-cost free">第一次选免费</span>');
-    return G.T('<div class="sk-var"><span class="sv-label">刻式</span>') + btns + price + '</div>' + (V.c ? rqRow(id) : '') + m0;
+    return (G.VARIANT_O[id] ? G.T('<div class="sk-var"><span class="sv-label">元素</span>') : G.T('<div class="sk-var"><span class="sv-label">刻式</span>')) + btns + price + '</div>' + (V.c ? rqRow(id) : '') + m0;
   }
   // 渊式那一行：按钮（渊式名）+ 右边一句状态（使用中 / 免费切换 / 装备某某解锁）
   function rqRow(id) {
@@ -5182,7 +5190,7 @@
     const id = key.slice(0, cut), v = key.slice(cut + 1);
     const V = G.VARIANTS[id];
     if (!V || !(v === 'o' || v === 'a' || v === 'b' || (v === 'c' && V.c))) return '';
-    const S = G.save, base = G.SKILL_BASE[id];
+    const S = G.save, base = G.SKILL_BASE[id], VO = G.VARIANT_O[id];
     // 数值按这一刻式临时拼好的定义算（宝石、辅助、装备都是现在的）
     const keep = G.useVariant(id, v);
     const sk = G.SKILLS[id], ctx = G.skillCtx(id);
@@ -5237,11 +5245,12 @@
         ? G.TF('<div class="tc-state dup">战斗中不能换（{r} 米内还有醒着的敌人）</div>', { r: G.VARIANT_SAFE_R })
         : G.T('<div class="tc-state new">点击换成它：') + (cost ? G.TF('{n} 火星（有 {have}）', { n: cost, have }) : v === 'c' || sel === 'c' ? G.T('免费（渊式切换不花钱）') : G.T('免费（这个技能第一次选）')) + '</div>';
     return (
-      '<div class="tcard" style="--c:' + base.color + '">' + tcHead('<div class="tc-skico">' + IC.skill(id) + '</div>', v === 'o' ? G.T('原版') : V[v].name, base.name + ' · ' + (v === 'o' ? G.T('不选刻式') : v === 'c' ? G.TF('渊式（{relic}解锁）', { relic: G.T(G.RELICS[V.c.relic].name, 'relic') }) : G.TF('刻式 {v}', { v: G.VARIANT_NAME[v] }))) +
+      '<div class="tcard" style="--c:' + (VO ? sk.color : base.color) + '">' + tcHead('<div class="tc-skico">' + IC.skill(id, '', VO ? v : '') + '</div>', varName(id, v), base.name + ' · ' + (VO ? G.T('元素') : v === 'o' ? G.T('不选刻式') : v === 'c' ? G.TF('渊式（{relic}解锁）', { relic: G.T(G.RELICS[V.c.relic].name, 'relic') }) : G.TF('刻式 {v}', { v: G.VARIANT_NAME[v] }))) +
       '<div class="tc-desc">' + (v === 'o' ? base.desc : V[v].desc) + '</div>' + altBox(v === 'o' ? base.alt : V[v].alt) +
       (rows.length ? '<div class="tc-foot">' + rows.join(' · ') + '</div>' : '') +
       '<div class="tc-stat">' + nums + '</div>' +
-      (v === 'o' || sk.kind === 'brace' ? '' : '<div class="tc-foot">' + G.TF('{what} <b>×{k}</b>（相对原版）', { what: total ? G.T('总秒伤') : G.T('单体秒伤'), k: r.toFixed(2) }) + (total ? ' · ' + (sk.buff ? G.T('按你自己每一击的黑焰比例') : G.T('按主力技能 + 霜环')) : toAura ? G.T(' · 光环常驻，不占出手') : '') + '</div>' +
+      (VO ? '<div class="tc-foot">' + (v === 'o' ? VO.pack : V[v].pack) + '</div>' : '') +
+      (v === 'o' || sk.kind === 'brace' || VO ? '' : '<div class="tc-foot">' + G.TF('{what} <b>×{k}</b>（相对原版）', { what: total ? G.T('总秒伤') : G.T('单体秒伤'), k: r.toFixed(2) }) + (total ? ' · ' + (sk.buff ? G.T('按你自己每一击的黑焰比例') : G.T('按主力技能 + 霜环')) : toAura ? G.T(' · 光环常驻，不占出手') : '') + '</div>' +
         G.TF('<div class="tc-foot">怪群：{pack}</div>', { pack: V[v].pack })) +
 
       state + '</div>'
@@ -6082,7 +6091,7 @@
       const id = d.skill;
       if (!G.VARIANTS[id]) return;
       const r = G.setVariant(id, d.v);
-      const nm = d.v === 'o' ? G.T('原版') : G.VARIANTS[id][d.v].name;
+      const nm = varName(id, d.v);
       const kept = r.ok && d.v !== 'c' && G.save.variants[id] === 'c'; // 渊式选着、渊契没戴：改的是替下的那种
       ui.varMsg = r.ok
         ? { id, text: r.same ? G.TF('已经是「{v}」', { v: nm }) : kept ? G.TF('渊契没戴时用「{v}」，戴上恢复渊式', { v: nm }) + (r.cost ? G.TF('（用掉 {n} 火星）', { n: r.cost }) : '') : G.TF('「{sk}」换成了「{v}」', { sk: G.SKILLS[id].name, v: nm }) + (r.cost ? G.TF('，用掉 {n} 火星', { n: r.cost }) : G.T('（免费）')) }
