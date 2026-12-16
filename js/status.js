@@ -128,6 +128,12 @@
       return line + G.T('。热度不掉，放出武器技后超载结束');
     },
   });
+  // 天裂强化（引星人角色技的 50 级强化）：大星落下后几秒内，每次施法都在目标处再落一颗小星
+  G.statusAdd({
+    id: 'starboost', kind: 'buff', icon: 'sk-meteor', color: G.ULT.star.color, name: G.T('天裂强化'),
+    on: () => !!G.starBoost && G.starBoost() > 0, t: () => G.starBoost(), dur: () => G.ULT.star.small.dur,
+    desc: () => G.TF('每次施法都在目标处再落一颗小星：半径 {r} 米，伤害是普攻一下的 {m}%', { r: G.ULT.star.small.r, m: Math.round(G.ULT.star.small.mult * 100) }),
+  });
   // 万灯归魂（掌灯人的角色技，lamp-ult）：灯圈还亮着的几秒
   G.statusAdd({
     id: 'lampult', kind: 'buff', icon: 'st-lampult', color: G.ULT.lamp.color, name: G.T(G.ULT.lamp.name),
@@ -155,6 +161,20 @@
     on: () => P.ash.n > 0 && G.cpHas('ash'), t: () => P.ash.t, dur: () => G.ASH.keep,
     n: () => P.ash.n, max: () => G.ASH.max,
     desc: () => G.TF('{n} / {max} 层：下一次终结技伤害 +{v}%。挨打叠层，{t} 秒没挨打就清空', { n: P.ash.n, max: G.ASH.max, v: Math.round(P.ash.n * G.ASH.per * 100), t: G.ASH.keep }),
+  });
+  // 炉匠（forge-passives）：憋火的层数；满层是过热（熔流解锁后另有穿透 / 火舌加长）。超载期间停住，这一行跟着收起来
+  const FV = () => G.FORGE.vent;
+  G.statusAdd({
+    id: 'vent', kind: 'stack', icon: 'st-vent', color: '#ff9a40', name: G.T('憋火'),
+    on: () => P.vent.n > 0 && P.vent.n < FV().max && !P.overload && G.cpHas('vent'),
+    n: () => P.vent.n, max: () => FV().max,
+    desc: () => G.TF('{n} / {max} 层：普攻伤害 +{b}%，放武器技 +{r}%。每秒烧掉 {burn}% 最大生命（到 {f}% 停）', { n: P.vent.n, max: FV().max, b: Math.round(P.vent.n * FV().per * 100), r: Math.round(P.vent.n * FV().rPer * 100), burn: Math.round(FV().burn * 100), f: Math.round(FV().floor * 100) }),
+  });
+  G.statusAdd({
+    id: 'overheat', kind: 'stack', icon: 'st-overheat', color: '#ff6a3a', name: G.T('过热'),
+    on: () => P.vent.n >= FV().max && !P.overload && G.cpHas('vent'),
+    n: () => P.vent.n, max: () => FV().max,
+    desc: () => G.TF('普攻伤害 +{b}%，放武器技 +{r}%', { b: Math.round(FV().max * FV().per * 100), r: Math.round(FV().max * FV().rPer * 100) }) + (G.cpHas('flow') ? G.TF('；熔流：子弹多穿 {p} 个，喷枪火舌长 {g}%', { p: G.FORGE.flow.pierce, g: Math.round(G.FORGE.flow.range * 100) }) : '') + G.TF('。每秒烧掉 {burn}% 最大生命（到 {f}% 停）', { burn: Math.round(FV().burn * 100), f: Math.round(FV().floor * 100) }),
   });
   G.statusAdd({
     id: 'lean', kind: 'buff', icon: 'st-lean', color: '#9fdcb0', name: G.T('借势'),

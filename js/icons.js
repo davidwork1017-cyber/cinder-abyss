@@ -2528,6 +2528,20 @@
       solid(g, (p) => p.M(4, -27).L(-11, 2).L(-1, 2).L(-6, 27).L(12, -5).L(2, -5).L(9, -27).Z(), '#6ab8ff', { hi: 0.5, lo: 0.35, bevel: 1.4, lw: UI_LW });
       glow(g, (p) => p.M(5, -20).L(-5, 0).M(1, 6).L(-2, 18), '#bfe4ff', { stroke: 2.2, blur: 4, core: '#ffffff' });
     },
+    // 憋火（炉匠被动）：烧满的热度表，下面五格层数，中间一朵压着的火
+    vent(g) {
+      const c = '#ff9a40';
+      tube(g, (p) => p.M(-20, 8).C(-26, -10, -14, -25, 0, -25).C(14, -25, 26, -10, 20, 8), c, 5.4);
+      for (let k = 0; k < 5; k++) solid(g, (p) => p.R(-23 + k * 9.6, 16, 7, 8, 1.2), k < 3 ? '#ffb35a' : '#6a4630', { hi: 0.4, lo: 0.45, bevel: 1, lw: 2 });
+      solid(g, (p) => p.M(0, -17).C(7, -10, 9, -3, 6, 3).Q(3, 8, -1, 8).Q(-8, 7, -7, 0).Q(-6, -6, -2, -8).Q(-2, -12, 0, -17).Z(), '#ff7a2c', { hi: 0.5, lo: 0.3, bevel: 1.3, lw: 2.4 });
+    },
+    // 过热（憋火满层）：烧红的枪管，上面三道热浪
+    overheat(g) {
+      solid(g, (p) => p.R(-26, 6, 46, 13, 2.5), '#c8442a', { hi: 0.45, lo: 0.4, bevel: 1.6, lw: UI_LW });
+      solid(g, (p) => p.R(18, 4, 8, 17, 1.5), '#5a3c30', { hi: 0.35, lo: 0.5, bevel: 1.2, lw: UI_LW });
+      glow(g, (p) => p.M(-20, 12.5).L(12, 12.5), '#ffb35a', { stroke: 3, blur: 5, core: '#ffe0a0' });
+      for (const x of [-15, -3, 9]) tube(g, (p) => p.M(x, 0).C(x - 5, -6, x + 5, -11, x, -17).C(x - 4, -21, x + 2, -24, x, -27), '#ff8a3c', 3.2);
+    },
     // 万灯归魂：一盏六角提灯，笼里一团灯火，四周一圈小灯点
     lampult(g) {
       for (let k = 0; k < 8; k++) {
@@ -2541,6 +2555,146 @@
       glow(g, (p) => p.M(0, -8).C(5, -3, 5, 3, 0, 6).C(-5, 3, -5, -3, 0, -8).Z(), '#fff0c0', { blur: 5, core: '#ffffff' });
       solid(g, (p) => p.M(-12, 11).L(12, 11).L(10, 16).L(-10, 16).Z(), '#6a5640', { hi: 0.35, lo: 0.45, bevel: 1.2, lw: UI_LW });
     },
+  };
+  // 职业被动 / 角色技（bugs-1215）：天赋页左边那一列、属性页的「职业」组、说明卡、技能栏的角色技圆钮用。键是「职业_被动 id」；
+  // 已经有状态图标的（承灰的余火、借势、枪械超载、万灯归魂）直接用那一张（CP_ALIAS），这里只画没有的。
+  // 「强化」（ult2）= 角色技那一张缩小挪到左上，右下角叠两道金色的上箭头
+  const CP_ALIAS = { guard_ash: 'st-ash', hunt_lean: 'st-lean', forge_ult: 'st-overload', forge_vent: 'st-vent', lamp_ult: 'st-lampult' };
+  function cpBoost(g, base) {
+    g.save();
+    g.translate(-4, -4);
+    g.scale(0.84, 0.84);
+    base(g);
+    g.restore();
+    for (const y of [24, 15]) solid(g, (p) => p.P([12, y, 20.5, y - 8.5, 29, y, 29, y + 4.6, 20.5, y - 3.9, 12, y + 4.6]), C.gold, { hi: 0.55, lo: 0.4, bevel: 0.9, lw: 2.2 });
+  }
+  // 猎印：一枚菱形的印，里面一个朝下的箭头（夜猎的绿）
+  function cpMark(g, x, y, k, col) {
+    const m = rot(0, k, x, y);
+    tube(g, (p) => p.P([0, -22, 20, 0, 0, 22, -20, 0]).Z(), col, 5, { m });
+    solid(g, (p) => p.P([-9, -7, 9, -7, 0, 11]), lite(col, 0.2), { m, hi: 0.55, lo: 0.35, bevel: 1.2, lw: 2.3 });
+    glow(g, (p) => p.E(0, -1.4, 2.4), '#eaffd8', { m, blur: 4, core: '#ffffff' });
+  }
+  const CP_DRAW = {
+    // 破甲：一面裂成两半的铁盾，一根烧红的尖刺从裂缝里穿出来
+    guard_pierce(g) {
+      const c = '#e2705a';
+      solid(g, (p) => p.M(-3, -25).L(-21, -18).L(-22, 2).Q(-18, 17, -4, 25).L(-7, 9).L(0, 0).L(-6, -10).Z(), C.iron, { hi: 0.4, lo: 0.5, bevel: 1.8, lw: UI_LW });
+      solid(g, (p) => p.M(4, -25).L(22, -18).L(23, 2).Q(19, 17, 5, 25).L(2, 11).L(9, 1).L(3, -10).Z(), C.ironD, { hi: 0.4, lo: 0.5, bevel: 1.8, lw: UI_LW });
+      const m = rot(-45, 1, 0, 0);
+      glow(g, (p) => p.P([0, -34, 6, -12, 4.4, 30, -4.4, 30, -6, -12]), c, { m, blur: 6, core: c });
+      solid(g, (p) => p.P([0, -34, 6, -12, 4.4, 30, -4.4, 30, -6, -12]), '#ff8a5a', { m, hi: 0.5, lo: 0.35, bevel: 1.4, lw: UI_LW });
+    },
+    // 焚心断：一柄刀尖朝左下劈落的大刀，右边一道从上往下扫过的烧红月牙，落点的地面裂开冒火
+    guard_ult(g) {
+      const c = '#e2705a';
+      const arcP = (p, r0, r1) => {
+        for (let i = 0; i <= 12; i++) { const a = -1.75 + (i / 12) * 2.9; p[i ? 'L' : 'M'](Math.cos(a) * r0, Math.sin(a) * r0); }
+        for (let i = 12; i >= 0; i--) { const a = -1.75 + (i / 12) * 2.9, r = r1 - 6 * Math.sin((i / 12) * Math.PI); p.L(Math.cos(a) * r, Math.sin(a) * r); }
+        return p.Z();
+      };
+      glow(g, (p) => arcP(p, 28, 22), '#ff6a3a', { blur: 8, core: '#ff8a4a' });
+      solid(g, (p) => arcP(p, 28, 22), '#ff7a3c', { hi: 0.55, lo: 0.15, bevel: 1, lw: 2 });
+      const m = rot(30, 1.1, -2, -1);
+      solid(g, (p) => p.P([-5.4, -12, 5.4, -12, 5.4, 14, 0, 23, -5.4, 14]), C.steel, { m, hi: 0.6, lo: 0.4, bevel: 1.4, lw: UI_LW });
+      solid(g, (p) => p.R(-11, -16, 22, 4.6, 1.6), C.gold, { m, hi: 0.5, lo: 0.4, bevel: 1, lw: 2.3 });
+      solid(g, (p) => p.R(-2.6, -25, 5.2, 9, 1.2), C.leatherD, { m, hi: 0.4, lo: 0.4, bevel: 1, lw: 2.2 });
+      solid(g, (p) => p.M(-28, 28).L(-20, 19).L(-11, 23).L(-3, 17).L(6, 28).Z(), '#4a2e26', { hi: 0.3, lo: 0.5, bevel: 1.2, lw: 2.4 });
+      glow(g, (p) => p.M(-23, 25).L(-15, 22).L(-6, 25), '#ff8a3c', { stroke: 2.6, blur: 5, core: '#ffd08a' });
+    },
+    // 猎印
+    hunt_mark(g) {
+      cpMark(g, 0, 0, 1.12, '#7ed67a');
+    },
+    // 千影猎杀：之字形连闪的三把短刃，前两把是影子，最后一把亮着
+    hunt_ult(g) {
+      const c = '#7ed67a';
+      line(g, (p) => p.M(-22, 22).L(-6, -4).L(6, 14).L(20, -14), rgba(lite(c, 0.35), 0.9), 2.6, null, [4, 3]);
+      const blade = (p) => p.P([0, -16, 4.2, -9, 4.2, 6, -4.2, 6, -4.2, -9]).R(-8, 6, 16, 4, 1.4);
+      for (const [x, y, a, k, al] of [[-19, 13, -35, 0.8, 0.55], [-3, -9, 35, 0.9, 0.8]]) {
+        g.save();
+        g.globalAlpha = al;
+        solid(g, blade, mix(c, '#141226', 0.5), { m: rot(a, k, x, y), hi: 0.35, lo: 0.3, bevel: 0, lw: 1.8 });
+        g.restore();
+      }
+      const m = rot(35, 1.15, 15, -6);
+      glow(g, blade, c, { m, blur: 8, core: c });
+      solid(g, blade, lite(c, 0.5), { m, hi: 0.7, lo: 0.3, bevel: 1.1, lw: 2.2 });
+      spark(g, 25, -20, 5.4, '#ffffff');
+    },
+    // 远近：一支斜着飞出去的箭，身后一串量距离的刻度
+    hunt_far(g) {
+      const c = '#bfe8a0';
+      for (let i = 0; i < 3; i++) tube(g, (p) => p.M(-26 + i * 8, 20 - i * 8).L(-20 + i * 8, 26 - i * 8), lite(c, 0.15), 3.2);
+      const m = rot(45, 1.05, 3, -3);
+      tube(g, (p) => p.M(0, 24).L(0, -14), C.wood, 4.6, { m });
+      solid(g, (p) => p.P([0, -31, 8, -14, 0, -17, -8, -14]), C.steel, { m, hi: 0.55, lo: 0.4, bevel: 1.1, lw: 2.4 });
+      solid(g, (p) => p.P([0, 12, 7, 17, 7, 27, 0, 22, -7, 27, -7, 17]), c, { m, hi: 0.5, lo: 0.4, bevel: 1, lw: 2.2 });
+    },
+    // 收割：一把绿色的弯镰，刃下滴下一滴蓝色的魔力
+    hunt_harvest(g) {
+      const c = '#7ed67a';
+      tube(g, (p) => p.M(-20, 26).L(4, -6), C.wood, 4.4);
+      solid(g, (p) => p.M(2, -4).C(-6, -20, 6, -30, 26, -24).C(12, -22, 6, -16, 10, -2).Z(), lite(c, 0.25), { hi: 0.6, lo: 0.35, bevel: 1.4, lw: UI_LW });
+      glow(g, (p) => p.M(5, -12).C(4, -20, 12, -25, 22, -24), c, { stroke: 1.6, blur: 4, core: '#eaffd8' });
+      solid(g, (p) => p.M(17, 4).C(21, 10, 25, 13, 25, 18).C(25, 23, 21, 26, 17, 26).C(13, 26, 9, 23, 9, 18).C(9, 13, 13, 10, 17, 4).Z(), '#5a8cff', { hi: 0.55, lo: 0.4, bevel: 1.4, lw: 2.4 });
+    },
+    // 群猎：三枚小猎印
+    hunt_pack(g) {
+      const c = '#7ed67a';
+      cpMark(g, -13, 11, 0.6, dark(c, 0.15));
+      cpMark(g, 14, 11, 0.6, dark(c, 0.15));
+      cpMark(g, 0, -11, 0.72, c);
+    },
+    hunt_ult2: (g) => cpBoost(g, (h) => CP_DRAW.hunt_ult(h)),
+    forge_ult2: (g) => cpBoost(g, (h) => ST_DRAW.overload(h)),
+    // 稳膛（forge-passives）：正对着你的一束枪管（外圈一环、六个膛口），旁边一道转着的弧形箭头：放别的技能时枪管照转
+    forge_steady(g) {
+      const c = '#ffb35a';
+      solid(g, (p) => p.E(-3, 3, 19), '#6a707c', { hi: 0.5, lo: 0.45, bevel: 1.8, lw: UI_LW });
+      for (let k = 0; k < 6; k++) {
+        const a = (k / 6) * Math.PI * 2;
+        solid(g, (p) => p.E(-3 + Math.sin(a) * 11, 3 + Math.cos(a) * 11, 4.2), '#1c1a26', { hi: 0.1, lo: 0.2, bevel: 0, lw: 1.6 });
+      }
+      solid(g, (p) => p.E(-3, 3, 3.4), c, { hi: 0.5, lo: 0.3, bevel: 0.8, lw: 1.6 });
+      tube(g, (p) => p.M(-14, -24).C(2, -31, 20, -22, 25, -6), c, 4.4);
+      solid(g, (p) => p.P([18, -6, 31, -8, 26, 6]), c, { hi: 0.5, lo: 0.35, bevel: 0.9, lw: 2.2 });
+    },
+    // 余热：一圈凉下去的热度表，底下还留着一段烧红的，表心一粒没灭的火星
+    forge_residual(g) {
+      tube(g, (p) => p.M(-17, 17).C(-29, 5, -26, -16, -10, -23).C(5, -29, 23, -20, 25, -3).C(26, 7, 22, 13, 17, 17), '#6a4630', 6);
+      tube(g, (p) => p.M(-17, 17).C(-25, 9, -27, -2, -23, -11), '#ff9a40', 6);
+      glow(g, (p) => p.M(0, -9).C(6, -3, 7, 3, 4, 8).Q(0, 12, -4, 8).Q(-7, 3, 0, -9).Z(), '#ff7a2c', { blur: 7, core: '#ffe0a0' });
+      for (const [x, y] of [[9, -14], [-9, -16]]) tube(g, (p) => p.M(x, y).C(x - 3, y - 3, x + 3, y - 6, x, y - 9), '#c9a890', 2.2);
+    },
+    // 弹药匠：一个专门的槽（两头的卡口）里竖着一枚装填弹
+    forge_armory(g) {
+      const c = '#e0c8a0';
+      tube(g, (p) => p.M(-14, -27).L(-24, -27).L(-24, 27).L(-14, 27), c, 4.4);
+      tube(g, (p) => p.M(14, -27).L(24, -27).L(24, 27).L(14, 27), c, 4.4);
+      solid(g, (p) => p.M(-8, -6).C(-8, -17, -3, -24, 0, -27).C(3, -24, 8, -17, 8, -6).Z(), '#ff9a40', { hi: 0.55, lo: 0.35, bevel: 1.3, lw: UI_LW });
+      solid(g, (p) => p.R(-8, -6, 16, 24, 1.5), C.gold, { hi: 0.5, lo: 0.45, bevel: 1.5, lw: UI_LW });
+      solid(g, (p) => p.R(-10, 18, 20, 6, 1.5), dark(C.gold, 0.25), { hi: 0.4, lo: 0.45, bevel: 1.1, lw: 2.4 });
+    },
+    // 熔流：一道烧红的铁水穿过两块挡着的铁板
+    forge_flow(g) {
+      for (const x of [-12, 9]) solid(g, (p) => p.P([x - 4, -25, x + 4, -27, x + 6, 25, x - 2, 27]), '#6a707c', { hi: 0.45, lo: 0.5, bevel: 1.4, lw: UI_LW });
+      glow(g, (p) => p.M(-28, 4).C(-18, -6, -8, 8, 2, 0).C(8, -4, 14, -2, 18, 0), '#ff7a2c', { stroke: 5.4, blur: 7, core: '#ffe0a0' });
+      solid(g, (p) => p.P([16, -10, 31, 0, 16, 10]), '#ffb35a', { hi: 0.55, lo: 0.3, bevel: 1.1, lw: 2.4 });
+    },
+    lamp_ult2: (g) => cpBoost(g, (h) => ST_DRAW.lampult(h)),
+    // 天裂坠星：天上裂开一道发亮的缝，一颗带蓝尾的星从缝里坠下来
+    star_ult(g) {
+      const c = '#6fb2ff';
+      glow(g, (p) => p.M(-28, -22).L(-16, -16).L(-8, -24).L(4, -15).L(14, -23).L(28, -17), c, { stroke: 2.6, blur: 7, core: '#e0f0ff' });
+      const tail = (p) => p.M(14, -18).C(10, -6, 0, 4, -10, 9).C(-4, 0, 2, -8, 6, -20).Z();
+      glow(g, tail, c, { blur: 8, core: c });
+      solid(g, tail, lite(c, 0.25), { hi: 0.5, lo: 0.25, bevel: 0, lw: 1.8 });
+      solid(g, (p) => p.P([-12, 1, -8, 9, 0, 12, -8, 15, -12, 24, -16, 15, -24, 12, -16, 9]), '#d8ecff', { hi: 0.6, lo: 0.35, bevel: 1.1, lw: 2.3 });
+      spark(g, -12, 12, 5.4, '#ffffff');
+      line(g, (p) => p.M(-28, 27).L(-18, 25).M(-6, 26).L(6, 27.4), rgba(c, 0.85), 1.6);
+    },
+    star_ult2: (g) => cpBoost(g, (h) => CP_DRAW.star_ult(h)),
   };
   const UI_DRAW = {
     // 翻滚：一道从左下跃起、落到右下的彗尾弧，尾后三道速度线
@@ -2655,6 +2809,7 @@
     if (k[0] === 'basicnone') return render((g) => drawBasicBlank(g));
     if (k[0] === 'ui') return UI_DRAW[k[1]] ? render((g) => { g.scale(1.1, 1.1); UI_DRAW[k[1]](g); }) : null;
     if (k[0] === 'st') return ST_DRAW[k[1]] ? render((g) => ST_DRAW[k[1]](g)) : null;
+    if (k[0] === 'cp') return CP_DRAW[k[1]] ? render((g) => CP_DRAW[k[1]](g)) : null;
     if (k[0] === 'ail') {
       const a = AIL[k[1]];
       return a ? render((g) => drawGlyph(g, a[0], a[1], rot(0, 2.5, 0, 0), 1.9)) : null;
@@ -2926,6 +3081,10 @@
     ui: (id, extra) => html('ui-' + id, extra), // 触屏按钮图标：用到时才画，不进 keys()（不加重图标预热）
     uiIcons: () => Object.keys(UI_DRAW), // 测试用
     stIcons: () => Object.keys(ST_DRAW), // 状态图标（buff 条），像素图集要逐个收进去
+    // 职业被动 / 角色技的图标键（bugs-1215）：没有画法的返回 ''（界面照旧写名字的第一个字）。用到时才画，不进 keys()（不加重图标预热）
+    cpKey: (cls, id) => { const k = cls + '_' + id; return CP_ALIAS[k] || (CP_DRAW[k] ? 'cp-' + k : ''); },
+    cpIcons: () => Object.keys(CP_DRAW), // 测试 / 像素图集用
+    cpAll: () => Object.keys(CP_ALIAS).concat(Object.keys(CP_DRAW)), // 有图标的「职业_被动 id」（测试用）
     basicBlank: (extra) => html('basicnone', extra), // 武器普攻卡没拿远程武器时的空白图标
     wsk: (type, extra) => html('wsk-' + type, extra), // 按武器类型的武器技图标（技能数据还没有时的退路）
     weaponType, // 武器基底下标 → 'blade' | 'staff' | 'wand' | 'daggers' | 'hammer' | 'bow' | 'katana' | 'banner'

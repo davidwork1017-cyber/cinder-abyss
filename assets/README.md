@@ -45,6 +45,7 @@
 | `ca/boss_behemoth`（衔星巨兽：石墨灰的四足巨兽，背上一排岩甲，两只青色晶角，嘴里含着一颗星）、`ca/boss_behemoth_lo`（低画质的减面版） | 坠星裂谷首领，`js/assets/boss-behemoth.js`；低画质用减面版 | `ca/boss/behemoth.provenance.json` |
 | `ca/aiwpn_<种>`、`_lo`：剑、长杖、短杖、战锤、太刀、机炮（另有枪管束 `_barrel`）、左轮、焚炉喷枪、鹰眼长弓、追猎弓、符文弓、冰弓 | 手里（lo，烘进主角骨架）和掉落（高 / 中 hi、低 lo），默认开，`&aiwpn=0` 关掉 | `ai/wpn_<种>/provenance.json` |
 | `ca/aiwpn_daggers`、`ca/aiwpn_lantern`、`ca/aiwpn_banner`（各带 `_lo`）：双匕、提灯、魂幡 | 只做掉落模型（手里照旧是脚本件；提灯的低画质掉落也是） | `ai/wpn_<种>/provenance.json` |
+| `ca/aiwpn_shotgun_lo`：炉匠的霰弹枪（2026-12-15 起，三个候选里挑的 02） | 只在反冲弹施放时从背后拔出来（烘进主角骨架，只有 lo 一档、不掉落）；`&aiwpn=0` 时用脚本件 | `ai/wpn_shotgun/provenance.json` |
 | `ca/aiwpn_helm`、`body`、`gloves`、`boots`、`belt`、`ring`、`amulet`（各带 `_lo`）：头盔、胸甲、手套、靴子、腰带、戒指、护身符 | 装备的掉落模型 | `ai/gear_<栏位>/provenance.json` |
 | 技能件：冰晶、冰凌、冰碴、冰簇、雷桩（晶柱 + 底座）、冰棱（刻式件、投射物零件各一份，投射物另有低画质减面版） | 冰系技能（冰脊、坠凌、冰棱、冰爆、冰系命中和碎块、冰片 / 冰棱投射物）、雷桩；`js/assets/skill-pieces.js`，几十到一百多个三角形、一面一色、没有贴图 | `ai/skill-ice-spike`、`skill-ice-icicle`、`skill-ice-chunk`、`skill-ice-cluster`、`skill-ice-shard`、`skill-pylon` 下的 `provenance.json` |
 | 技能件：熔光炮台（铁灰的炮座、三条腿和炮头 + 余烬色的炮管） | 熔光射线放下的炮台；`js/assets/skill-pieces.js`（炮座 150 + 炮头 150 + 炮管 99 个三角形、一面一色、没有贴图） | `ai/skill-turret/provenance.json` |
@@ -57,6 +58,7 @@
 | 夜猎的主角（苔绿兜帽短披肩、叶绿镶边，炭棕皮甲带短下摆，浅棕护腕和绑腿，暗橄榄长裤，棕靴）：`ai/hero-hunt/hero.glb`（高 / 中画质，10032 个三角形）、`ai/hero-hunt/hero_lo.glb`（低画质，7632） | 夜猎存档的主角外观（hunter-model），按需包 `js/assets/hero-hunt-hi.js` / `hero-hunt-lo.js`（`aihero_hunt_hi` / `aihero_hunt_lo`，只加载当前画质那一个，不进启动包）；包没到、加载失败或套用出错时用烬卫的 `aihero`（再往后同上） | `ai/hero-hunt/provenance.json` |
 | 掌灯人的主角（暗酒紫短上衣、深青腰封带青边，浅灰长裤，发髻插簪；游戏里另加前后两片暖灰长坎肩（带竖褶）、右胯一盏透光的小方灯、背后两条纸符，都是脚本零件）：`ai/hero-lamp/hero.glb`（高 / 中画质，9400 个三角形）、`ai/hero-lamp/hero_lo.glb`（低画质，7000） | 掌灯人存档的主角外观（lamp-model），按需包 `js/assets/hero-lamp-hi.js` / `hero-lamp-lo.js`（`aihero_lamp_hi` / `aihero_lamp_lo`，只加载当前画质那一个，不进启动包）；包没到、加载失败或套用出错时用烬卫的 `aihero`（再往后同上） | `ai/hero-lamp/provenance.json` |
 | 炉匠的主角（锈棕皮围裙、烟灰工作衫、黄铜肩甲、浅棕长手套、深蓝灰长裤、钢头靴，额头上一副护目镜、短胡子；围裙在中线切开，两半各跟一条腿；背后的散热口和两根短管是脚本零件）：`ai/hero-forge/hero.glb`（高 / 中画质，9960 个三角形）、`ai/hero-forge/hero_lo.glb`（低画质，7558） | 炉匠存档的主角外观（gunner-hero），按需包 `js/assets/hero-forge-hi.js` / `hero-forge-lo.js`（`aihero_forge_hi` / `aihero_forge_lo`，只加载当前画质那一个，不进启动包）；包没到、加载失败或套用出错时用烬卫的 `aihero`（再往后同上） | `ai/hero-forge/provenance.json` |
+| 引星人的主角（蓝灰短外套带高立领和一排银扣、天蓝腰封、炭灰长裤、灰色长靴、深棕短发和短胡子；额头的细银环、腰下四片钢蓝长摆（深蓝里子、银灰布边）、左肩上方慢慢转的小星晶是脚本零件）：`ai/hero-star/hero.glb`（高 / 中画质，9400 个三角形）、`ai/hero-star/hero_lo.glb`（低画质，6998） | 引星人存档的主角外观（star-hero），按需包 `js/assets/hero-star-hi.js` / `hero-star-lo.js`（`aihero_star_hi` / `aihero_star_lo`，只加载当前画质那一个，不进启动包）；包没到、加载失败或套用出错时用烬卫的 `aihero`（再往后同上） | `ai/hero-star/provenance.json` |
 | 游魂（灰白的瘦削尸鬼：光头、深眼窝、肩上一块破布、腰间破布裙、赤脚）：`ai/enemy/husk.glb`（高 / 中画质，2400 个三角形）、`ai/enemy/husk_lo.glb`（低画质，2100） | 游魂默认外观，打进 `js/assets/chars.js`（`aihusk_hi` / `aihusk_lo`）；包缺了、解析失败或套用出错时退回 Zombie | `ai/enemy/provenance-husk.json` |
 | 烬骸仆从（米白骨架、眼窝发橙光、锁骨一道横梁、深色破腰布、空手）：`ai/enemy/thrall.glb`（高 / 中画质，2400）、`ai/enemy/thrall_lo.glb`（低画质，1800） | 烬骸仆从默认外观，打进 `js/assets/chars.js`（`aithrall_hi` / `aithrall_lo`）；退路是 Skeleton | `ai/enemy/provenance-thrall.json` |
 | `ca/aithrall_sword`、`ca/aithrall_shield`（各带 `_lo`）：烬骸仆从的豁口短剑（骨头握把、青铜护手）和小圆盾（黑铁盾面、骨质包边、皮扣） | 烬骸仆从手里（高 / 中画质 hi、低画质 lo），`js/assets/kit-aithrall.js`，index.html 同步引入；刃上一道光随元素变色，盾心是魂火誓印；骸弓那一种照旧是脚本件 | `ai/thrall_sword/provenance.json`、`ai/thrall_shield/provenance.json` |
@@ -77,6 +79,7 @@
 | 角色技演出的立绘（AI 2D 插画，用户 2026-12-08 批准用于角色技演出）：烬卫「焚心断」，主角持剑、左手托火，透明底 `ai/splash_ult_guard/ult-guard-04.webp`（1200×1500，140 KB） | 完整演出里跟着斜带划进来（`js/ult.js` 的 `G.CUTIN_ART`，演出解锁后预载）；简短 / 关不用 | `ai/splash_ult_guard/provenance.json` |
 | 角色技演出的立绘（AI 2D 插画，同上批准）：夜猎「千影猎杀」，主角低蹲蓄势、双手反握短匕，透明底 `ai/splash_ult_hunter/ult-hunter-02.webp`（1200×1500，117 KB；hunter-kit） | 同上：完整演出里跟着斜带划进来，简短 / 关不用 | `ai/splash_ult_hunter/provenance.json` |
 | 角色技演出的立绘（AI 2D 插画，同上批准）：炉匠「枪械超载」，主角端着铆钉铁和黄铜的转管机炮、炮口几道淡蓝电弧，透明底 `ai/splash_ult_forge/ult-forge-06.webp`（1200×1500，147 KB；gunner-ult） | 同上：完整演出里跟着斜带划进来，简短 / 关不用 | `ai/splash_ult_forge/provenance.json` |
+| 角色技演出的立绘（AI 2D 插画，同上批准）：引星人「天裂坠星」，主角一手举向天、指尖托着一颗淡蓝星芒，长摆外套被风扬起，透明底 `ai/splash_ult_star/ult-star-03.webp`（1200×1500，118 KB；star-ult） | 同上：完整演出里跟着斜带划进来，简短 / 关不用 | `ai/splash_ult_star/provenance.json` |
 | 角色技演出的立绘（AI 2D 插画，同上批准）：掌灯人「万灯归魂」，主角左手高举一团魂火青的火、右胯挂着亮着的提灯，透明底 `ai/splash_ult_lamp/ult-lamp-01.webp`（1200×1500，102 KB；lamp-ult） | 同上：完整演出里跟着斜带划进来，简短 / 关不用 | `ai/splash_ult_lamp/provenance.json` |
 
 - **生成流程**：ComfyUI 0.43.0，只用内置节点。Z-Image Turbo 文生图，TRELLIS.2 图生 3D，另外用到 BiRefNet、DINOv3、MoGe-2。巨像、巨兽、主角、游魂和烬骸仆从的蒙皮用 UniRig（只算权重，骨架是我们自己拟合的骨架）；监察者全刚性，不用自动蒙皮。提示词、种子、每个组件的版本都在各自的来源记录里。
