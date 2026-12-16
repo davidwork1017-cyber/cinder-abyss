@@ -2767,7 +2767,8 @@
     const item = S.equip.weapon;
     const src = item ? G.TF('来自 {item} · {type}', { item: esc(G.itemName(item)), type: wTypeName(item.baseIdx | 0) }) : G.T('空手');
     const P = {
-      cls: 'skill-card basic-card' + (sk ? '' : ' off') + (sk && /revolver|emberbow/.test(sk.rtype) ? ' uq' : ''),
+      // 左轮 / 冰弓原来只有烬铸（熔芯 / 凛羽）才有，普攻卡带余烬描边；class-wpn-fix 之后普通的也会掉，描边只留给烬铸那把
+      cls: 'skill-card basic-card' + (sk ? '' : ' off') + (sk && /revolver|emberbow/.test(sk.rtype) && S.equip.weapon && S.equip.weapon.rarity === 3 ? ' uq' : ''),
       c: sk ? sk.color : '#a08868',
       lock: '',
       icon: '<div class="sk-icon"' + (id ? ' data-tip="wsk:' + id + '"' : '') + '>' + (id ? IC.skill(id) : IC.basicBlank ? IC.basicBlank() : '') + '</div>',
@@ -2937,7 +2938,8 @@
     const blk = G.castBlock ? G.castBlock(id) : null;
 
     let binds = '';
-    for (let i = 0; i < 4 && !(blk && blk.why === 'cls'); i++) { // 别的职业的技能不给按键标签（上不了技能栏）
+    if (armoryImb(id) && !blk) binds = '<button type="button" tabindex="-1" class="bind imb' + (S.imbue === id ? ' on' : '') + '" data-act="imbslot" data-skill="' + id + '">' + G.T('装填槽') + '</button>'; // 弹药匠：装填只进装填槽
+    for (let i = 0; i < 4 && !(blk && blk.why === 'cls') && !armoryImb(id); i++) { // 别的职业的技能不给按键标签（上不了技能栏）
       if (i === 1) {
         binds += G.T('<span class="bind locked" data-tip="txt:右键固定是武器普攻，不能绑别的技能">') + KEY_LABEL[i] + '</span>';
         // 右键改版时三格都满、被收起来的技能：标一下，点任意一个按键标签绑上就取出来
@@ -3016,7 +3018,7 @@
         (I.wedge ? num(G.T('放电'), G.TF('{n} 枚 · {pct}%', { n: I.wedge.n, pct: Math.round(I.wedge.zap * 100) })) : '') +
         (I.chilled ? num(G.T('打冰缓的敌人'), '+' + I.chilled + '%') : '') +
         (I.shard ? num(G.T('冰屑'), Math.round(I.shard.k * 100) + '%') : '');
-      note = '<div class="sk-anote"><i></i>' + (on ? G.T('装着') : S.imbue === id ? G.T('保留不足 / 武器不对，没生效') : G.T('按一下装上，再按卸下')) + G.T(' · 只对物理投射物（枪、散钉、飞刃、反冲弹）</div>');
+      note = '<div class="sk-anote"><i></i>' + (on ? G.T('装着') : S.imbue === id ? G.T('保留不足 / 武器不对，没生效') : armoryImb(id) ? G.T('放进装填槽就装上') : G.T('按一下装上，再按卸下')) + G.T(' · 只对物理投射物（枪、散钉、飞刃、反冲弹）</div>');
     } else if (sk.buff) {
       // 黑焰：不脉冲、自己没有伤害；卡片上是每一击额外的混沌伤害比例和保留
       const F = G.auraOn(id) ? G.flamePct() : Math.min(sk.flame.cap, sk.flame.k0 + sk.flame.k1 * ((G.skillLvl(id) || 1) - 1)) * (1 + Math.max(0, G.player.S.flameEff || 0) / 100);
@@ -3351,8 +3353,16 @@
     bar +=
       '<div class="wbarslot' + (wid ? '' : ' empty') + (isUSkill(wid) ? ' uskill' : '') + '" data-act="sk-sel" data-skill="' + SK_W + '"' + (wid ? ' data-tip="wsk:' + wid + '" style="--c:' + G.SKILLS[wid].color + '"' : ' data-tip="txt:' + (S.equip.weapon ? G.T('这把武器没有武器技') : G.T('装备武器后 R 是它的武器技')) + '"') + '>' +
       '<div class="bs-icon">' + (wid ? IC.skill(wid) : '') + '</div><div class="bs-txt"><span>' + (touchOn() ? slotName(4) : 'R · ' + (isUSkill(wid) ? G.T('烬铸技') : G.T('武器技'))) + '</span><b>' + (wid ? G.SKILLS[wid].name : S.equip.weapon ? G.T('无') : G.T('无武器')) + '</b></div></div>';
+    // 弹药匠（炉匠 24 级被动）：武器技右边多一格装填槽，只能放装填（就是 save.imbue：装着的那一种）
+    if (G.cpHas && G.cpHas('armory')) {
+      const im = S.imbue && G.SKILLS[S.imbue] && S.skills[S.imbue] ? S.imbue : null;
+      bar +=
+        '<div class="wbarslot imbslot' + (im ? '' : ' empty') + '"' + (im ? ' data-act="sk-sel" data-skill="' + im + '" data-drag="skill:' + im + '" data-tip="skdrag:' + im + '" style="--c:' + G.SKILLS[im].color + '"' : ' data-tip="txt:' + G.T('装填槽：把装填拖到这里就装上') + '"') + '>' +
+        '<div class="bs-icon">' + (im ? IC.skill(im) : '') + '</div><div class="bs-txt"><span>' + G.T('装填槽') + '</span><b>' + (im ? G.SKILLS[im].name : G.T('空')) + '</b></div></div>';
+    }
     return '<div class="barstrip">' + bar + '</div>';
   }
+  const armoryImb = (id) => !!(G.cpHas && G.cpHas('armory') && id && G.SKILLS[id] && G.SKILLS[id].kind === 'imbue');
   // 桌面右栏的辅助宝石卡（拖到槽里）
   function supCards() {
     const S = G.save;
@@ -3441,7 +3451,10 @@
     }
     ui.foldAlt = false;
     let acts = '';
-    if (G.SKILLS[k] && k !== SK_W) {
+    if (armoryImb(k)) {
+      acts = '<button type="button" tabindex="-1" class="btn sk-bind' + (S.imbue === k ? ' on' : '') + '" data-act="imbslot" data-skill="' + k + '">' + (S.imbue === k ? G.T('卸下') : G.T('装填槽')) + '</button>';
+      acts = G.T('<span class="sh-al">放到</span>') + acts;
+    } else if (G.SKILLS[k] && k !== SK_W) {
       for (const i of [0, 2, 3]) {
         acts += '<button type="button" tabindex="-1" class="btn sk-bind' + (S.bar[i] === k ? ' on' : '') + '" data-act="bind" data-skill="' + k + '" data-slot="' + i + '">' + slotName(i) + '</button>';
       }
@@ -6037,6 +6050,12 @@
       G.toggleAutoSummon(d.skill, undefined, true);
       render();
     },
+    // 弹药匠的装填槽：装上这一种 / 已经装着就卸下
+    imbslot(d) {
+      G.imbueSlot(G.save.imbue === d.skill ? null : d.skill);
+      G.sfx('click');
+      render();
+    },
     bind(d) {
       const slot = +d.slot;
       G.bindSkill(slot, G.save.bar[slot] === d.skill ? null : d.skill);
@@ -8535,6 +8554,7 @@
     drag.equipped = false;
     drag.from = null;
     drag.fromSlot = -1;
+    drag.fromImb = false;
     if (a.kind === 'item') {
       const f = findItem(a.id);
       if (!f) return;
@@ -8554,6 +8574,7 @@
     } else if (a.kind === 'skill') {
       if (!G.SKILLS[a.id] || !G.save.skills[a.id]) return;
       if (a.src.classList.contains('barslot')) drag.fromSlot = +a.src.dataset.slot;
+      else if (a.src.classList.contains('imbslot')) drag.fromImb = true; // 从装填槽拖出来
       icon = '<span class="ibox sk" style="--c:' + G.SKILLS[a.id].color + '">' + IC.skill(a.id) + '</span>';
     } else {
       return;
@@ -8610,7 +8631,9 @@
     } else if (drag.kind === 'sup') {
       body.querySelectorAll('.sock').forEach((n) => n.classList.add(G.supportFits(n.dataset.skill, drag.id) ? 'drop-ok' : 'drop-no'));
     } else if (drag.kind === 'skill') {
-      body.querySelectorAll('.barslot').forEach((n) => n.classList.add('drop-ok'));
+      const imb = armoryImb(drag.id);
+      body.querySelectorAll('.barslot').forEach((n) => n.classList.add(imb ? 'drop-no' : 'drop-ok'));
+      body.querySelectorAll('.imbslot').forEach((n) => n.classList.add(imb ? 'drop-ok' : 'drop-no'));
     }
   }
 
@@ -8749,6 +8772,15 @@
     if (drag.kind === 'skill') {
       const bs = inWin ? q('.barslot') : null;
       const id = drag.id;
+      // 弹药匠：装填只进装填槽；装填槽里的拖出去就卸下
+      const ib = inWin ? q('.imbslot') : null;
+      if (ib) {
+        if (!armoryImb(id)) return { el: ib, ok: false, label: G.T('只能放装填'), run: null };
+        if (drag.fromImb) return NO_DROP;
+        return { el: ib, ok: true, label: G.T('装进装填槽'), run: () => { G.imbueSlot(id); G.sfx('pickup'); } };
+      }
+      if (bs && armoryImb(id)) return { el: bs, ok: false, label: G.T('装填放进装填槽'), run: null };
+      if (drag.fromImb && inWin && !q('.barstrip')) return { el: null, ok: true, label: G.T('卸下'), run: () => { G.imbueSlot(null); G.sfx('click'); } };
       if (bs) {
         const slot = +bs.dataset.slot;
         if (slot === drag.fromSlot) return NO_DROP;

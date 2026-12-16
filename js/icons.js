@@ -1212,6 +1212,33 @@
       spark(g, 15, -19, 4.4, '#ffffff');
     },
     // 散钉：五枚铁钉从左下扇形飞向右上，尾后各一道短速度线
+    // 神射（普通左轮，class-wpn-fix）：左下一把左轮，一道笔直的细弹道穿过右上的准星圈，准星中心一记暴击星芒
+    deadeye(g, col) {
+      const tx = 14, ty = -14;
+      line(g, (p) => p.E(tx, ty, 9.5), rgba(lite(col, 0.2), 0.9), 1.5);
+      line(g, (p) => p.M(tx, ty - 14).L(tx, ty - 6).M(tx, ty + 6).L(tx, ty + 14).M(tx - 14, ty).L(tx - 6, ty).M(tx + 6, ty).L(tx + 14, ty), lite(col, 0.3), 1.3);
+      glow(g, (p) => p.M(-9, 9).L(27, -27), col, { stroke: 1.8, blur: 5, core: lite(col, 0.6) });
+      const m = rot(45, 0.82, -15, 15);
+      solid(g, (p) => p.R(-2.4, -20, 4.8, 15, 1), '#2e2628', { m, hi: 0.35, lw: 2.2 });
+      solid(g, (p) => p.R(-6, -6, 12, 9, 2.4), '#3a2e2a', { m, hi: 0.4, lw: 2.2 });
+      solid(g, (p) => p.M(-3.6, 3).L(2.4, 3).L(7, 16).Q(3.4, 18.4, 0.6, 16.6).Z(), '#5a3a22', { m, bevel: 1.1, lw: 2.2 });
+      glow(g, (p) => p.E(-8, 8, 3.2), '#ffb050', { blur: 6, core: '#fff0c8' });
+      spark(g, tx, ty, 6.4, '#ffffff');
+    },
+    // 霜结（普通冰弓，class-wpn-fix）：三枚冰晶钉在三处，各自脚下一圈收拢的细边，之间连着淡蓝的冰链
+    frostbind(g, col) {
+      const P3 = [[-15, 12], [15, 10], [0, -16]];
+      for (let i = 0; i < 3; i++) {
+        const [x0, y0] = P3[i], [x1, y1] = P3[(i + 1) % 3];
+        line(g, (p) => p.M(x0, y0 - 6).L(x1, y1 - 6), rgba(lite(col, 0.3), 0.85), 1.3, null, [2.6, 2]);
+      }
+      for (const [x, y] of P3) {
+        line(g, (p) => p.E(x, y + 5, 8, 3.2), rgba(col, 0.85), 1.3, null, [2.2, 1.8]);
+        glow(g, (p) => p.P([x, y - 15, x + 4, y - 6, x, y + 3, x - 4, y - 6]), '#4aa8e8', { blur: 6, core: rgba('#dff4ff', 0.9) });
+        solid(g, (p) => p.P([x, y - 13, x + 2.6, y - 6, x, y + 1, x - 2.6, y - 6]), lite(col, 0.45), { hi: 0.7, lo: 0.3, lw: 1.3, bevel: 0.7 });
+      }
+      spark(g, 0, -16, 5, '#ffffff');
+    },
     nails(g, col) {
       for (let i = 0; i < 5; i++) {
         const m = rot(18 + i * 13.5, 1.08, -17, 19);
@@ -2528,6 +2555,20 @@
       solid(g, (p) => p.M(4, -27).L(-11, 2).L(-1, 2).L(-6, 27).L(12, -5).L(2, -5).L(9, -27).Z(), '#6ab8ff', { hi: 0.5, lo: 0.35, bevel: 1.4, lw: UI_LW });
       glow(g, (p) => p.M(5, -20).L(-5, 0).M(1, 6).L(-2, 18), '#bfe4ff', { stroke: 2.2, blur: 4, core: '#ffffff' });
     },
+    // 憋火（炉匠被动）：烧满的热度表，下面五格层数，中间一朵压着的火
+    vent(g) {
+      const c = '#ff9a40';
+      tube(g, (p) => p.M(-20, 8).C(-26, -10, -14, -25, 0, -25).C(14, -25, 26, -10, 20, 8), c, 5.4);
+      for (let k = 0; k < 5; k++) solid(g, (p) => p.R(-23 + k * 9.6, 16, 7, 8, 1.2), k < 3 ? '#ffb35a' : '#6a4630', { hi: 0.4, lo: 0.45, bevel: 1, lw: 2 });
+      solid(g, (p) => p.M(0, -17).C(7, -10, 9, -3, 6, 3).Q(3, 8, -1, 8).Q(-8, 7, -7, 0).Q(-6, -6, -2, -8).Q(-2, -12, 0, -17).Z(), '#ff7a2c', { hi: 0.5, lo: 0.3, bevel: 1.3, lw: 2.4 });
+    },
+    // 过热（憋火满层）：烧红的枪管，上面三道热浪
+    overheat(g) {
+      solid(g, (p) => p.R(-26, 6, 46, 13, 2.5), '#c8442a', { hi: 0.45, lo: 0.4, bevel: 1.6, lw: UI_LW });
+      solid(g, (p) => p.R(18, 4, 8, 17, 1.5), '#5a3c30', { hi: 0.35, lo: 0.5, bevel: 1.2, lw: UI_LW });
+      glow(g, (p) => p.M(-20, 12.5).L(12, 12.5), '#ffb35a', { stroke: 3, blur: 5, core: '#ffe0a0' });
+      for (const x of [-15, -3, 9]) tube(g, (p) => p.M(x, 0).C(x - 5, -6, x + 5, -11, x, -17).C(x - 4, -21, x + 2, -24, x, -27), '#ff8a3c', 3.2);
+    },
     // 万灯归魂：一盏六角提灯，笼里一团灯火，四周一圈小灯点
     lampult(g) {
       for (let k = 0; k < 8; k++) {
@@ -2545,7 +2586,7 @@
   // 职业被动 / 角色技（bugs-1215）：天赋页左边那一列、属性页的「职业」组、说明卡、技能栏的角色技圆钮用。键是「职业_被动 id」；
   // 已经有状态图标的（承灰的余火、借势、枪械超载、万灯归魂）直接用那一张（CP_ALIAS），这里只画没有的。
   // 「强化」（ult2）= 角色技那一张缩小挪到左上，右下角叠两道金色的上箭头
-  const CP_ALIAS = { guard_ash: 'st-ash', hunt_lean: 'st-lean', forge_ult: 'st-overload', lamp_ult: 'st-lampult' };
+  const CP_ALIAS = { guard_ash: 'st-ash', hunt_lean: 'st-lean', forge_ult: 'st-overload', forge_vent: 'st-vent', lamp_ult: 'st-lampult' };
   function cpBoost(g, base) {
     g.save();
     g.translate(-4, -4);
@@ -2634,6 +2675,40 @@
     },
     hunt_ult2: (g) => cpBoost(g, (h) => CP_DRAW.hunt_ult(h)),
     forge_ult2: (g) => cpBoost(g, (h) => ST_DRAW.overload(h)),
+    // 稳膛（forge-passives）：正对着你的一束枪管（外圈一环、六个膛口），旁边一道转着的弧形箭头：放别的技能时枪管照转
+    forge_steady(g) {
+      const c = '#ffb35a';
+      solid(g, (p) => p.E(-3, 3, 19), '#6a707c', { hi: 0.5, lo: 0.45, bevel: 1.8, lw: UI_LW });
+      for (let k = 0; k < 6; k++) {
+        const a = (k / 6) * Math.PI * 2;
+        solid(g, (p) => p.E(-3 + Math.sin(a) * 11, 3 + Math.cos(a) * 11, 4.2), '#1c1a26', { hi: 0.1, lo: 0.2, bevel: 0, lw: 1.6 });
+      }
+      solid(g, (p) => p.E(-3, 3, 3.4), c, { hi: 0.5, lo: 0.3, bevel: 0.8, lw: 1.6 });
+      tube(g, (p) => p.M(-14, -24).C(2, -31, 20, -22, 25, -6), c, 4.4);
+      solid(g, (p) => p.P([18, -6, 31, -8, 26, 6]), c, { hi: 0.5, lo: 0.35, bevel: 0.9, lw: 2.2 });
+    },
+    // 余热：一圈凉下去的热度表，底下还留着一段烧红的，表心一粒没灭的火星
+    forge_residual(g) {
+      tube(g, (p) => p.M(-17, 17).C(-29, 5, -26, -16, -10, -23).C(5, -29, 23, -20, 25, -3).C(26, 7, 22, 13, 17, 17), '#6a4630', 6);
+      tube(g, (p) => p.M(-17, 17).C(-25, 9, -27, -2, -23, -11), '#ff9a40', 6);
+      glow(g, (p) => p.M(0, -9).C(6, -3, 7, 3, 4, 8).Q(0, 12, -4, 8).Q(-7, 3, 0, -9).Z(), '#ff7a2c', { blur: 7, core: '#ffe0a0' });
+      for (const [x, y] of [[9, -14], [-9, -16]]) tube(g, (p) => p.M(x, y).C(x - 3, y - 3, x + 3, y - 6, x, y - 9), '#c9a890', 2.2);
+    },
+    // 弹药匠：一个专门的槽（两头的卡口）里竖着一枚装填弹
+    forge_armory(g) {
+      const c = '#e0c8a0';
+      tube(g, (p) => p.M(-14, -27).L(-24, -27).L(-24, 27).L(-14, 27), c, 4.4);
+      tube(g, (p) => p.M(14, -27).L(24, -27).L(24, 27).L(14, 27), c, 4.4);
+      solid(g, (p) => p.M(-8, -6).C(-8, -17, -3, -24, 0, -27).C(3, -24, 8, -17, 8, -6).Z(), '#ff9a40', { hi: 0.55, lo: 0.35, bevel: 1.3, lw: UI_LW });
+      solid(g, (p) => p.R(-8, -6, 16, 24, 1.5), C.gold, { hi: 0.5, lo: 0.45, bevel: 1.5, lw: UI_LW });
+      solid(g, (p) => p.R(-10, 18, 20, 6, 1.5), dark(C.gold, 0.25), { hi: 0.4, lo: 0.45, bevel: 1.1, lw: 2.4 });
+    },
+    // 熔流：一道烧红的铁水穿过两块挡着的铁板
+    forge_flow(g) {
+      for (const x of [-12, 9]) solid(g, (p) => p.P([x - 4, -25, x + 4, -27, x + 6, 25, x - 2, 27]), '#6a707c', { hi: 0.45, lo: 0.5, bevel: 1.4, lw: UI_LW });
+      glow(g, (p) => p.M(-28, 4).C(-18, -6, -8, 8, 2, 0).C(8, -4, 14, -2, 18, 0), '#ff7a2c', { stroke: 5.4, blur: 7, core: '#ffe0a0' });
+      solid(g, (p) => p.P([16, -10, 31, 0, 16, 10]), '#ffb35a', { hi: 0.55, lo: 0.3, bevel: 1.1, lw: 2.4 });
+    },
     lamp_ult2: (g) => cpBoost(g, (h) => ST_DRAW.lampult(h)),
     // 天裂坠星：天上裂开一道发亮的缝，一颗带蓝尾的星从缝里坠下来
     star_ult(g) {
