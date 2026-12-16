@@ -29680,13 +29680,18 @@ async function d2b2Steps() {
       const at = await ev(() => {
         STV();
         const b = document.querySelector('#status-row [data-st="aura-nova"]').getBoundingClientRect();
-        // 格子后面正好压着一件掉落的名牌：说明不该被它换掉
-        const la = G.world.lootLabelAt, l = { kind: 'cur', data: 'augment', x: G.player.x, z: G.player.z };
-        window.__stLoot = [0, () => (G.world.lootLabelAt = la)];
-        G.world.lootLabelAt = () => (window.__stLoot[0]++, l);
         return [b.left + b.width / 2, b.top + b.height / 2];
       });
       await page.mouse.move(at[0], at[1]);
+      // 先等格子的说明出来，再在它后面摆掉落的名牌：名牌先摆、鼠标后到的话，中间跑过的那一帧鼠标还不在格子上，
+      // 地面提示照规矩出来（负载重时才有那一帧，这一步就偶尔挂）。名牌用真有的辅助宝石，万一被换掉也只是断言不过、不会页面报错
+      await until(() => document.getElementById('tip').classList.contains('on') && document.getElementById('tip').textContent.includes('霜环'), null, 10000);
+      await ev(() => {
+        // 格子后面正好压着一件掉落的名牌：说明不该被它换掉
+        const la = G.world.lootLabelAt, l = { kind: 'support', data: Object.keys(G.SUPPORTS)[0], x: G.player.x, z: G.player.z };
+        window.__stLoot = [0, () => (G.world.lootLabelAt = la)];
+        G.world.lootLabelAt = () => (window.__stLoot[0]++, l);
+      });
       await frames(4);
       await page.mouse.down({ button: 'right' });
       m = await ev(() => ({ tip: document.getElementById('tip').classList.contains('on') ? document.getElementById('tip').textContent : '', held: G.input.mouse.b[2], ret: document.getElementById('reticle').className, open: G.ui.isOpen(), loot: window.__stLoot[0] }));
