@@ -41449,6 +41449,46 @@
       vsEmit(x, 0.4, z, Math.sin(a) * v, vr(1.5, 3), Math.cos(a) * v, vr(0.4, 0.6), vr(0.05, 0.08), undefined, vr(0, TAU), vr(-10, 10), 18);
     }
   };
+  // ----- 引星人被动（star-passives）：都画进形状批，不新增 draw；低画质件数减半，随机数一律 vr -----
+  // 星轨：贴地一圈断续的星蓝虚线（只画边、颜色压暗，留 dur 秒，最后三成转暗）+ 外沿几粒竖着闪一下的星屑
+  W.starTrail = function (x, z, R, dur, el) {
+    if (!PF.vShape) return;
+    const lo = qualId === 'low', n = lo ? 8 : 16, a0 = vr(0, TAU);
+    vsBrush(VSH.bar, 5, 3, 0x5a8ed0, 0x1a3060, 0, 0.3, 0.7);
+    for (let i = 0; i < n; i++) {
+      const a = a0 + (i / n) * TAU, b = a0 + ((i + 0.5) / n) * TAU;
+      const x0 = x + Math.sin(a) * R, z0 = z + Math.cos(a) * R;
+      vsEmit(x0, 0.07, z0, x + Math.sin(b) * R - x0, 0, z + Math.cos(b) * R - z0, dur, 0.07);
+    }
+    vsBrush(VSH.bar, 4, 2, SU_A, SU_B, 0.25, 0.2, 0.5);
+    for (let i = 0, m = lo ? 3 : 6; i < m; i++) {
+      const a = a0 + ((i + 0.25) / m) * TAU, px = x + Math.sin(a) * R, pz = z + Math.cos(a) * R;
+      vsEmit(px, 0.05, pz, 0, vr(0.25, 0.45), 0, vr(0.35, 0.55), 0.045);
+    }
+  };
+  // 相激：敌人脚下一圈细环（新元素的亮色 → 旧元素的暗色）+ 两种元素颜色的碎屑各几粒
+  W.starClash = function (x, z, r, h, A, B) {
+    if (!PF.vShape) return;
+    const lo = qualId === 'low', pa = SU_EL[A] || SU_EL.fire, pb = SU_EL[B] || SU_EL.fire;
+    W.thinRing(x, z, r + 0.6, pb[0], pa[1], 0.3, lo ? 10 : 18);
+    for (const pal of [pa, pb]) {
+      vsBrush(VSH.chip, 3, 0, pal[0], 0x1a2238, 0.15, 0.5, 0.4);
+      for (let i = 0, k = lo ? 2 : 4; i < k; i++) {
+        const a = vr(0, TAU), v = vr(1.2, 2.6);
+        vsEmit(x, h * 0.55, z, Math.sin(a) * v, vr(1, 2.4), Math.cos(a) * v, vr(0.35, 0.5), vr(0.05, 0.08), undefined, vr(0, TAU), vr(-10, 10), 14);
+      }
+    }
+  };
+  // 引星：被拉的小怪脚下一道指向落点的短线（低画质隔一只画一道）
+  let spPullN = 0;
+  W.starPullFx = function (e, x, z) {
+    if (!PF.vShape || (qualId === 'low' && spPullN++ & 1)) return;
+    const dx = x - e.x, dz = z - e.z, L = Math.hypot(dx, dz);
+    if (L < 0.3) return;
+    const l = Math.min(1.2, L * 0.6);
+    vsBrush(VSH.bar, 5, 3, SU_A, SU_B, 0.1, 0.3, 0.5);
+    vsEmit(e.x, 0.08, e.z, (dx / L) * l, 0, (dz / L) * l, 0.3, 0.06);
+  };
   W.starUltClear = function () {
     for (const t of suToks) W.cancelMeteor(t);
     suToks.length = 0;

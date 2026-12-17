@@ -32853,7 +32853,7 @@ async function ultSteps() {
       await loadRaw(L, null, 'star');
       ids[L] = await ev(() => { G.tick(1 / 60); return G.clsPassives('star').map((p) => p.id).join() + ':' + G.ultState().on; });
     }
-    assert(ids[8] === ':false' && ids[9] === 'ult:true' && ids[50] === 'ult,ult2:true', '引星人被动：' + JSON.stringify(ids));
+    assert(ids[8] === 'spark,clash:false' && ids[9] === 'spark,clash,ult:true' && ids[50] === 'spark,clash,ult,trail,sky,pull,ult2:true', '引星人被动（star-passives 起 1 / 4 / 15 / 24 / 35 级另有五条）：' + JSON.stringify(ids));
     await loadRaw(12, null, 'star');
     await ev(STAR_DEF);
     const r = await ev(() => {
@@ -33053,7 +33053,7 @@ async function ultSteps() {
           const view = () => { G.status.tick(performance.now(), true); return G.status.view(); };
           const row = view().includes('starboost'), tip = G.status.tipHtml('starboost') || '';
           const boost0 = G.starBoost();
-          G.hitEnemy = function (e, ctx, m, inf) { const a = e.hp, r = h0.apply(this, arguments); if (ctx && ctx.id === 'ult' && inf && inf.w === 1 && e === t) log.push({ d: a - e.hp, k: G.state.time }); return r; };
+          G.hitEnemy = function (e, ctx, m, inf) { const a = e.hp, r = h0.apply(this, arguments); if (ctx && ctx.id === 'ult' && inf && inf.w === 1 && !inf.spark && e === t) log.push({ d: a - e.hp, k: G.state.time }); return r; }; // !inf.spark：引星人被动「星火」的坠星不算小星
           const v0 = G.save.ult, st0 = G.starUltState().casts;
           G.input.mouse.b[2] = true;
           let n = 0;
@@ -33080,6 +33080,256 @@ async function ultSteps() {
     assert(b.n >= 6 && b.n === b.casts && Math.abs(b.k - b.mult) < 0.03 && b.gapMin >= b.gap - 1e-6, '每次施法一颗小星、普攻一下的 35%、至少隔 0.3 秒：' + JSON.stringify(res));
     assert(Math.abs(b.v - a.v) <= a.v * 0.1 + 1e-9, '小星不攒烬魄（和 49 级攒的一样多，都是冷静期后普攻攒的）：' + JSON.stringify(res));
     return '小星 ' + b.n + ' 颗，每颗 ×' + b.k + '（普攻一下），最短间隔 ' + b.gapMin + ' 秒';
+  });
+
+  // ---------- 引星人被动（star-passives）：星火 / 相激 / 星轨 / 满天 / 引星 ----------
+  // 打一个靶子、按住普攻 sec 秒；记下星火坠星的每一下（ctx.id 'ult'、w 1、不是异常触发；1–49 级没有天裂强化的小星）和普攻打中 B 靶的次数
+  const SP_DEF = () => {
+  window.SPX = {};
+  SPX.run = (o) => {
+    const P = G.player, h0 = G.hitEnemy, log = { met: [], els: [], b: 0, clash: [] }, bid = G.weaponBasic();
+    G.hitEnemy = function (e, ctx, m, inf) {
+      const a = e.hp, r = h0.apply(this, arguments);
+      if (ctx && ctx.id === 'ult' && inf && inf.spark && !inf.proc) {
+        log.met.push({ k: +((m * G.avgHit(ctx)) / G.avgHit(G.skillCtx(bid))).toFixed(3), d: a - e.hp, e: e === o.t ? 'A' : 'o' });
+        if (e === o.t) log.els.push(Object.keys(ctx.base)[0]);
+      }
+      if (ctx && ctx.src === 'clash') log.clash.push({ v: +Object.values(ctx.base)[0][0].toFixed(2), e: e === o.t ? 'A' : 'o' });
+      if (o.b && e === o.b && ctx && ctx.id === bid) log.b++;
+      return r;
+    };
+    const st0 = G.starSpState(), sp0 = G.spawnProjectile;
+    let casts = 0;
+    G.spawnProjectile = function (p) { if (p && p.owner === 'p' && p.ctx && p.ctx.id === bid && !p.forked) casts++; return sp0.apply(this, arguments); };
+    try {
+      G.input.mouse.b[2] = true;
+      for (let i = 0, n = Math.round(o.sec * 60); i < n; i++) {
+        SU1.aim(o.s || 0, o.f || 7);
+        P.mana = P.maxMana;
+        G.tick(1 / 60);
+        for (const [e, q] of o.pin || []) { e.x = q.x; e.z = q.z; }
+        if (o.each) o.each(i);
+      }
+      G.input.mouse.b[2] = false;
+      U.run(0.6);
+    } finally {
+      G.hitEnemy = h0;
+      G.spawnProjectile = sp0;
+      G.input.mouse.b[2] = false;
+    }
+    const st = G.starSpState();
+    log.casts = casts;
+    log.nMet = st.nMet - st0.nMet;
+    log.st = st;
+    return log;
+  };
+  SPX.set = () => {
+    const P = G.player;
+    U.arena('off');
+    SU1.frame();
+    U.wpn('staff');
+    U.fix();
+    P.life = P.maxLife;
+  };
+  SPX.done = () => {
+    U.unfix();
+    G.clearEnemies();
+  };
+  };
+
+  await step('引星人被动·解锁和老存档：1 级星火、4 级相激、15 级星轨、24 级满天、35 级引星（9 / 50 级的角色技照旧）；每个解锁等级前后的老引星人存档照常读、不多写存档键；7 条说明的数字从 G.STAR 填、每条有图标；哪些技能算施法', async () => {
+    const ids = {}, extra = {};
+    for (const L of [1, 3, 4, 8, 9, 14, 15, 23, 24, 34, 35, 49, 50]) {
+      await loadRaw(L, null, 'star');
+      const o = await ev(() => {
+        const raw = JSON.parse(localStorage.getItem('cinder-abyss-save-v1'));
+        G.tick(1 / 60);
+        G.holdSave(false);
+        G.persist();
+        G.holdSave(true);
+        const back = JSON.parse(localStorage.getItem('cinder-abyss-save-v1'));
+        const s = G.starSpState();
+        return { ids: G.clsPassives('star').map((p) => p.id).join(), extra: Object.keys(back).filter((k) => !(k in raw)), st: [s.n, s.ei, s.mets, s.trails].join() };
+      });
+      ids[L] = o.ids;
+      extra[L] = o.extra;
+      assert(o.st === '0,0,0,0', L + ' 级读档后星火的计数、元素轮次、空中的坠星、星轨都该是 0：' + o.st);
+    }
+    const want = { 1: 'spark', 3: 'spark', 4: 'spark,clash', 8: 'spark,clash', 9: 'spark,clash,ult', 14: 'spark,clash,ult', 15: 'spark,clash,ult,trail', 23: 'spark,clash,ult,trail', 24: 'spark,clash,ult,trail,sky', 34: 'spark,clash,ult,trail,sky', 35: 'spark,clash,ult,trail,sky,pull', 49: 'spark,clash,ult,trail,sky,pull', 50: 'spark,clash,ult,trail,sky,pull,ult2' };
+    for (const L in want) assert(ids[L] === want[L], L + ' 级的引星人被动：' + JSON.stringify(ids));
+    for (const L in extra) assert(extra[L].length === 0, L + ' 级：不该多写存档键：' + JSON.stringify(extra));
+    const t = await ev(() => G.CLASS_PASSIVES.star.map((p) => [p.id, p.line, p.alt || '', G.icons.cpKey('star', p.id)]));
+    for (const [id, line, alt, ic] of t) assert(line && !/undefined|NaN|\{/.test(line + alt) && ic, '引星人「' + id + '」的说明 / 图标：' + JSON.stringify([line, alt, ic]));
+    const by = Object.fromEntries(t.map((x) => [x[0], x[1]]));
+    const byA = Object.fromEntries(t.map((x) => [x[0], x[2]]));
+    assert(/4 次/.test(by.spark) && /150%/.test(by.spark) && /2 米/.test(by.spark) && /25%/.test(by.clash) && /3 秒/.test(by.trail) && /1 次/.test(by.trail) && /3 次/.test(by.sky) && /2 米/.test(by.pull) && /0\.6 米/.test(by.pull) && /75%/.test(by.spark) && /25%/.test(byA.spark) && /精英/.test(by.clash) && /普通小怪不会相激/.test(byA.clash), '引星人说明里的数字：' + JSON.stringify(by));
+    const ok = await ev(() => ['basic_staff', 'basic_runebow', 'basic_eagle', 'meteor', 'arc', 'nova', 'thrall'].map((id) => id + ':' + (G.starSpCastOk(id) ? 1 : 0)).join());
+    assert(ok === 'basic_staff:1,basic_runebow:1,basic_eagle:1,meteor:1,arc:1,nova:0,thrall:0', '算施法的：普攻、射击、法术、放雷塔；光环、召唤不算：' + ok);
+    return '7 条按等级解锁；老存档 1–50 级读写不多键';
+  });
+
+  await step('引星人被动·星火：每施法 4 次落一颗小坠星（长杖普攻、符文弓射击都算），伤害 = 普攻一下 × 1.5（2 米内旁边的 × 0.75，普通小怪再 × 0.25），元素火 → 冰 → 雷轮流；状态栏「星火」n/4；夜猎（没有这条被动）不落；坠星照常攒烬魄', async () => {
+    const res = {};
+    for (const [cls, w] of [['star', 'staff'], ['star', 'runebow'], ['hunt', 'huntbow']]) {
+      await loadRaw(12, null, cls);
+      await ev(STAR_DEF);
+      await ev(SP_DEF);
+      res[cls + '-' + w] = await ev((w) => {
+        SPX.set();
+        U.wpn(w);
+        const t = SU1.big(0, 7), tp = SU1.p(0, 7), o = SU1.big(1.4, 7.2), op = SU1.p(1.4, 7.2), far = SU1.big(0, 10.5), fp = SU1.p(0, 10.5);
+        t.elite = true; // 目标是精英（整倍）；旁边的 o 是普通小怪（溅射 × 普通小怪折扣）
+        let row = '', tip = '';
+        const r = SPX.run({ t, sec: 9, pin: [[t, tp], [o, op], [far, fp]], each: (i) => {
+          if (i === 61) { G.status.tick(performance.now(), true); row = G.status.view().includes('starfire') ? 'on' : 'off'; tip = G.status.tipHtml('starfire') || ''; }
+        } });
+        const casts = r.casts;
+        SPX.done();
+        return { casts, nMet: r.nMet, met: r.met.slice(0, 6), els: r.els.slice(0, 6).join(), farHit: r.met.some((m) => m.e === 'o' && false), o: r.met.filter((m) => m.e === 'o').length, a: r.met.filter((m) => m.e === 'A').length, row, tip: tip.replace(/<[^>]+>/g, ''), every: r.st.every };
+      }, w);
+    }
+    const S = res['star-staff'], R = res['star-runebow'], H = res['hunt-huntbow'];
+    for (const [k, v] of [['长杖', S], ['符文弓', R]]) {
+      assert(v.casts >= 8 && v.nMet === Math.floor(v.casts / 4), k + '：每 4 次施法一颗：' + JSON.stringify(res));
+      assert(v.met.length && v.met.every((m) => Math.abs(m.k - (m.e === 'A' ? 1.5 : 0.75 * 0.25)) < 0.02), k + '：吸到的精英 = 普攻一下 × 1.5，旁边的普通小怪 × 0.75 × 0.25：' + JSON.stringify(v.met));
+      assert(v.els.startsWith('fire,cold,light'), k + '：元素火 → 冰 → 雷轮流：' + v.els);
+      assert(v.a >= v.nMet - 1 && v.o >= 1, k + '：2 米内的两个都挨（10.5 米外的不挨）：' + JSON.stringify(v));
+    }
+    assert(S.row === 'on' && /施法/.test(S.tip), '状态栏有「星火」一格：' + JSON.stringify(S));
+    assert(H.nMet === 0 && H.met.length === 0, '夜猎没有星火：' + JSON.stringify(H));
+    return '长杖 ' + S.casts + ' 次施法 ' + S.nMet + ' 颗、符文弓 ' + R.casts + ' 次 ' + R.nMet + ' 颗；×' + S.met[0].k;
+  });
+
+  await step('引星人被动·相激：4 级起，冰异常值 ≥ 25% 的精英挨了火：额外一下 = 普攻一下 × (1 + 2 × 两条之和)，冰、火异常值清零，1 秒内同一个敌人不再相激；同元素、不到 25%、3 级都不触发；9 级起每次相激烬魄 +2', async () => {
+    const res = {};
+    for (const L of [3, 4, 12]) {
+      await loadRaw(L, null, 'star');
+      await ev(STAR_DEF);
+      await ev(SP_DEF);
+      res[L] = await ev(() => {
+        SPX.set();
+        const P = G.player, h0 = G.hitEnemy, got = [];
+        const mk = (s) => { const e = SU1.big(s, 5); e.buTh = 1e15; G.initBuildUp(e); return e; };
+        const fireHit = (e) => { const ctx = Object.assign({}, G.skillCtx(G.weaponBasic()), { base: { fire: [10, 10] } }); G.hitEnemy(e, ctx, 1, { ang: 0, w: 0, kb: 0, poise: 0, quiet: true }); };
+        G.hitEnemy = function (e, ctx) { if (ctx && ctx.src === 'clash') got.push({ v: Object.values(ctx.base)[0][0], el: Object.keys(ctx.base)[0] }); return h0.apply(this, arguments); };
+        const basic = G.avgHit(G.skillCtx(G.weaponBasic()));
+        try {
+          const a = mk(-2); a.bu.cold = 0.5;
+          a.elite = true; // 精英：整倍（普通小怪身上 × G.STAR.clash.mob）
+          const g = mk(6); g.bu.cold = 0.5;
+          g.elite = true;
+          G.save.ult = 0;
+          const u0 = G.save.ult || 0;
+          fireHit(a);
+          const one = got.slice(), after = [+a.bu.cold.toFixed(3), +a.bu.fire.toFixed(3)], du = (G.save.ult || 0) - u0;
+          fireHit(g); // 所有敌人合起来 0.5 秒一次：紧接着打别的敌人不相激
+          const gapN = got.length - one.length;
+          a.bu.cold = 0.6;
+          fireHit(a); // 1 秒内：不再相激
+          const cdN = got.length;
+          U.run(1.05);
+          a.bu.cold = 0.6;
+          fireHit(a);
+          const cdAfter = got.length;
+          U.run(0.6);
+          const m = mk(4); m.bu.cold = 0.5;
+          fireHit(m); // 普通小怪：不相激，冰异常值不清
+          const mob = got.length - cdAfter, mobCold = +m.bu.cold.toFixed(2);
+          const n2 = got.length;
+          U.run(0.6);
+          const b = mk(0); b.bu.fire = 0.5; fireHit(b); // 同元素
+          const c = mk(2); c.bu.cold = 0.2; fireHit(c); // 不到 25%
+          const sameLow = got.length - n2;
+          return { one, after, du, cdN, cdAfter, gapN, mob, mobCold, sameLow, basic, ult: !!G.ULT && G.cpHas('ult') };
+        } finally {
+          G.hitEnemy = h0;
+          SPX.done();
+        }
+      });
+    }
+    assert(res[3].one.length === 0 && res[3].cdAfter === 0, '3 级没有相激：' + JSON.stringify(res[3]));
+    for (const L of [4, 12]) {
+      const r = res[L];
+      assert(r.one.length === 1 && r.one[0].el === 'fire' && Math.abs(r.one[0].v / r.basic - 2) < 0.02, L + ' 级：一下火打在 50% 冰的精英上，额外 ×2（这一下灌的火 ≈ 0）：' + JSON.stringify(r));
+      assert(r.after[0] === 0 && r.after[1] === 0, L + ' 级：冰、火异常值清零：' + JSON.stringify(r.after));
+      assert(r.cdN === 1 && r.cdAfter === 2 && r.sameLow === 0, L + ' 级：1 秒一次、同元素和不到 25% 不触发：' + JSON.stringify(r));
+      assert(r.gapN === 0 && r.mob === 0 && r.mobCold >= 0.5, L + ' 级：紧接着（0.5 秒内）打别的精英不相激；普通小怪不相激、异常值不清：' + JSON.stringify(r));
+    }
+    assert(res[4].du === 0 && Math.abs(res[12].du - 2) < 0.05, '9 级起每次相激烬魄 +2（4 级还没有烬魄）：' + JSON.stringify([res[4].du, res[12].du]));
+    return '精英 ×' + (res[4].one[0].v / res[4].basic).toFixed(2) + '（50% 冰 + 火）；普通小怪不相激';
+  });
+
+  await step('引星人被动·星轨：15 级起坠星落地留下 3 秒星轨，长杖的灵弹穿过它多弹跳 1 次，打到 4 米外的第二个靶子；射击的箭不加；14 级不弹；星轨 3 秒后收掉', async () => {
+    const res = {};
+    for (const [L, w] of [[14, 'staff'], [15, 'staff'], [15, 'runebow']]) {
+      await loadRaw(L, null, 'star');
+      await ev(STAR_DEF);
+      await ev(SP_DEF);
+      res[L + (w === 'staff' ? '' : w)] = await ev((w) => {
+        SPX.set();
+        U.wpn(w);
+        const t = SU1.big(0, 7), tp = SU1.p(0, 7), b = SU1.big(4, 7), bp = SU1.p(4, 7);
+        const c0 = G.starSpState().nChain;
+        const r = SPX.run({ t, b, sec: 5, pin: [[t, tp], [b, bp]] });
+        const tr0 = G.starSpState().trails;
+        U.run(3.2);
+        const tr1 = G.starSpState().trails;
+        SPX.done();
+        return { b: r.b, nChain: r.st.nChain - c0, nMet: r.nMet, tr0, tr1 };
+      }, w);
+    }
+    assert(res[14].b === 0 && res[14].nChain === 0, '14 级：灵弹不弹到第二个靶子：' + JSON.stringify(res));
+    assert(res[15].nMet >= 2 && res[15].b >= 2 && res[15].nChain >= res[15].b && res[15].tr1 === 0, '15 级：穿过星轨的灵弹弹到第二个靶子，星轨 3 秒后收掉：' + JSON.stringify(res));
+    assert(res['15runebow'].nMet >= 2 && res['15runebow'].nChain === 0, '15 级：射击的箭穿过星轨不加弹跳：' + JSON.stringify(res));
+    return '15 级弹到第二个靶子 ' + res[15].b + ' 次（加弹跳 ' + res[15].nChain + ' 次）；符文弓的箭 0 次';
+  });
+
+  await step('引星人被动·满天：24 级起每施法 3 次落一颗坠星（23 级 4 次）；状态栏写 n/3', async () => {
+    const res = {};
+    for (const L of [23, 24]) {
+      await loadRaw(L, null, 'star');
+      await ev(STAR_DEF);
+      await ev(SP_DEF);
+      res[L] = await ev(() => {
+        SPX.set();
+        const t = SU1.big(0, 7), tp = SU1.p(0, 7);
+        const r = SPX.run({ t, sec: 6, pin: [[t, tp]] });
+        const casts = r.casts;
+        SPX.done();
+        return { casts, nMet: r.nMet, every: r.st.every };
+      });
+    }
+    assert(res[23].every === 4 && res[23].nMet === Math.floor(res[23].casts / 4), '23 级每 4 次：' + JSON.stringify(res));
+    assert(res[24].every === 3 && res[24].nMet === Math.floor(res[24].casts / 3), '24 级每 3 次：' + JSON.stringify(res));
+    return '23 级 ' + res[23].casts + ' 次 → ' + res[23].nMet + ' 颗；24 级 ' + res[24].casts + ' 次 → ' + res[24].nMet + ' 颗';
+  });
+
+  await step('引星人被动·引星：35 级坠星把 2 米内的普通小怪往落点拉 0.6 米左右（之后 0.3 秒不被同一下施法的灵弹推开）；精英不拉；34 级不拉', async () => {
+    const res = {};
+    for (const L of [34, 35]) {
+      await loadRaw(L, null, 'star');
+      await ev(STAR_DEF);
+      await ev(SP_DEF);
+      res[L] = await ev(() => {
+        SPX.set();
+        const t = SU1.big(0, 7), tp = SU1.p(0, 7);
+        const m = SU1.mob('husk', 1.8, 7), e = SU1.mob('husk', -1.8, 7, { elite: true });
+        for (const x of [m, e]) { x.hp = x.maxHp = 1e8; x.buTh = 1e15; }
+        const d0 = [Math.hypot(m.x - tp.x, m.z - tp.z), Math.hypot(e.x - tp.x, e.z - tp.z)];
+        // 按到第一颗坠星落地为止（4 次施法约 2.2 秒 + 0.3 秒下落）
+        // 坠星一离手就松开普攻（之后的灵弹炸开会把拉进来的小怪再推出去，只量这一颗的拉）
+        const n0 = G.starSpState().nMet, p0 = G.starSpState().nPull;
+        const r = SPX.run({ t, sec: 2.8, pin: [[t, tp]], each: () => { if (G.starSpState().nMet > n0) G.input.mouse.b[2] = false; } });
+        const d2 = [Math.hypot(m.x - tp.x, m.z - tp.z), Math.hypot(e.x - tp.x, e.z - tp.z)];
+        const n = G.starSpState().nPull - p0;
+        SPX.done();
+        return { d0: d0.map((v) => +v.toFixed(2)), d2: d2.map((v) => +v.toFixed(2)), n, nMet: r.nMet, elite: e.elite };
+      });
+    }
+    const a = res[34], b = res[35];
+    assert(a.n === 0 && a.d2[0] >= a.d0[0] - 0.2, '34 级不拉：' + JSON.stringify(res));
+    assert(b.nMet === 1 && b.n >= 1 && b.d0[0] - b.d2[0] >= 0.35 && b.d0[0] - b.d2[0] <= 0.85 && b.d2[1] >= b.d0[1] - 0.2, '35 级拉普通小怪、不拉精英：' + JSON.stringify(res));
+    return '小怪离落点 ' + b.d0[0] + ' → ' + b.d2[0] + ' 米；精英 ' + b.d0[1] + ' → ' + b.d2[1];
   });
 
   await step('天裂坠星·演出三档：关 / 完整 / 简短 / 关 各打一遍同一场（固定随机数），模拟推进 5 秒后的局面和取随机数次数逐位一样；完整定格约 1.8 秒（≤ 2.5）、简短 0.45 秒、关不定格；镜头和 HUD 复原；立绘只在完整演出里出现', async () => {
