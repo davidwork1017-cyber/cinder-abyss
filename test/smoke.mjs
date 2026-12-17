@@ -33553,11 +33553,11 @@ async function ultSteps() {
     const t = await ev(() => G.CLASS_PASSIVES.lamp.map((p) => [p.id, p.line, p.alt || '', G.icons.cpKey('lamp', p.id)]));
     for (const [id, line, alt, ic] of t) assert(line && !/undefined|NaN|\{/.test(line + alt) && ic, '掌灯人「' + id + '」的说明 / 图标：' + JSON.stringify([line, alt, ic]));
     const by = (id) => t.find((x) => x[0] === id)[1];
-    assert(/6 米/.test(by('lit')) && /\+15%/.test(by('lit')) && /−15%/.test(by('lit')) && /5% 魔力/.test(by('wick')) && /12% /.test(by('soul')) && /36%/.test(by('soul')) && /\+40%/.test(by('coburn')) && /2 尊/.test(by('night')), '掌灯人说明里的数字：' + JSON.stringify(t.map((x) => x[1])));
+    assert(/6 米/.test(by('lit')) && !/攻速/.test(by('lit')) && /−15%/.test(by('lit')) && /5% 魔力/.test(by('wick')) && /12% /.test(by('soul')) && /36%/.test(by('soul')) && /\+25%/.test(by('coburn')) && /9 米/.test(by('night')) && /−10%/.test(by('night')), '掌灯人说明里的数字：' + JSON.stringify(t.map((x) => x[1])));
     return '7 条按等级解锁；老存档 1–50 级读写不多键';
   });
 
-  await step('掌灯人被动·灯下：6 米内的召唤物出手倒计时快 15%、受到的伤害 −15%，7 米外照旧；和提灯的小灯（+25%）不叠加，取高的；别的职业带召唤物没有', async () => {
+  await step('掌灯人被动·灯下：6 米内的召唤物受到的伤害 −15%，7 米外照旧；攻速按 G.LAMP.lit.haste（现在 0），和提灯的小灯（+25%）不叠加、取高的；没有职业的带召唤物没有', async () => {
     const run = () => ev(() => {
       const P = G.player, out = {};
       LP.setup(2);
@@ -33591,7 +33591,8 @@ async function ultSteps() {
     await ev(ULTDEF);
     await ev(LAMPDEF);
     const r = await run();
-    assert(Math.abs(r.k - 1.15) < 0.002 && Math.abs(r.dr - 0.85) < 0.002, '1 级灯下：攻速 ×1.15、受伤 ×0.85：' + JSON.stringify(r));
+    const hk = 1 + (await ev(() => G.LAMP.lit.haste));
+    assert(Math.abs(r.k - hk) < 0.002 && Math.abs(r.dr - 0.85) < 0.002, '1 级灯下：攻速 ×' + hk + '、受伤 ×0.85：' + JSON.stringify(r));
     assert(Math.abs(r.kLamp - 1) < 0.002, '有小灯照着时取高的那个（两只都 ×1.25）：' + JSON.stringify(r));
     // 没有职业的存档（测试 harness / bench 的角色）带着召唤物：没有灯下
     await loadRaw(50, (raw) => { delete raw.cls; }, 'lamp');
@@ -33712,7 +33713,7 @@ async function ultSteps() {
     return '普通 +12%、精英 +36%';
   });
 
-  await step('掌灯人被动·共燃：24 级起普攻打中敌人，灯下离它最近的一只召唤物攒 1 次（每 0.2 秒最多一只，灯下以外的不攒）；它下一击 ×1.40、用掉；4 秒不出手就散掉；状态栏「共燃 n/m」；23 级没有', async () => {
+  await step('掌灯人被动·共燃：24 级起普攻打中敌人，灯下离它最近的一只召唤物攒 1 次（每 0.2 秒最多一只，灯下以外的不攒）；它下一击 ×1.25、用掉；4 秒不出手就散掉；状态栏「共燃 n/m」；23 级没有', async () => {
     const run = () => ev(() => {
       const P = G.player, out = {};
       LP.setup(3);
@@ -33767,25 +33768,34 @@ async function ultSteps() {
     const r = await run();
     assert(r.n1 === 1 && r.who1 === 'a' && r.n2 === 1 && r.n3 === 2 && !r.cFar, '离目标最近的先攒、0.2 秒一只、灯下以外不攒：' + JSON.stringify(r));
     assert(r.view === 'lamp-coburn', '状态栏「共燃」：' + JSON.stringify(r));
-    assert(Math.abs(r.k - 1.4) < 0.005 && r.aUsed && r.n4 === 1 && r.n5 === 0, '下一击 ×1.4、用掉、4 秒散掉：' + JSON.stringify(r));
+    assert(Math.abs(r.k - 1.25) < 0.005 && r.aUsed && r.n4 === 1 && r.n5 === 0, '下一击 ×1.25、用掉、4 秒散掉：' + JSON.stringify(r));
     return '下一击 ×' + r.k;
   });
 
-  await step('掌灯人被动·长夜：35 级起石誓守像上限 2 尊（34 级 1 尊）；两尊都立着时手动召唤替换受伤重的那尊；天赋的仆从数量照旧不加守像', async () => {
+  await step('掌灯人被动·长夜：35 级起灯下扩到 9 米（34 级 6 米），灯下的召唤物受到的伤害共 −25%（34 级 −15%）；引魂也按 9 米算；石誓守像照旧 1 尊', async () => {
     const run = () => ev(() => {
       const P = G.player, out = {};
-      LP.setup(0);
+      LP.setup(2);
       try {
+        U.run(0.4);
+        const [a, b] = LP.thralls();
+        a.x = P.x + 8; a.z = P.z; b.x = P.x - 10; b.z = P.z;
+        a.hp = a.maxHp; b.hp = b.maxHp;
+        G.hurtMinion(a, 20, 'fire');
+        G.hurtMinion(b, 20, 'fire');
+        out.dr8 = +((a.maxHp - a.hp) / (b.maxHp - b.hp)).toFixed(3);
+        out.lit8 = G.lampLit(a);
+        out.r = G.lampR();
+        // 引魂：敌人死在 8 米
+        a.hp = a.maxHp * 0.5; b.hp = b.maxHp;
+        const e = U.mob('husk', 0, 8); e.hp = 1; G.killEnemy(e, {});
+        out.soul8 = +(a.hp / a.maxHp).toFixed(3);
         G.save.skills.colossus = 1;
         G.save.sockets.colossus = [null, null, null];
-        G.save.bar[3] = 'colossus';
         G.computeStats();
         out.cap = G.skillCtx('colossus').minion.cap;
-        for (let i = 0; i < 3; i++) { G.summonMinion('colossus', P.x + 3 * (i - 1), P.z + 3); U.run(0.1); }
-        U.run(0.6);
-        out.n = G.minionCount('colossus');
-        out.thr = G.skillCtx('thrall').minion.cap;
       } finally {
+        G.clearEnemies();
         G.clearMinions();
       }
       return out;
@@ -33798,8 +33808,10 @@ async function ultSteps() {
     await ev(ULTDEF);
     await ev(LAMPDEF);
     const r = await run();
-    assert(r34.cap === 1 && r34.n === 1 && r.cap === 2 && r.n === 2 && r.thr === r34.thr, '守像上限 34 级 1、35 级 2，仆从上限不变：' + JSON.stringify([r34, r]));
-    return '守像 ' + r34.n + ' → ' + r.n;
+    assert(r34.r === 6 && !r34.lit8 && r34.dr8 === 1 && r34.soul8 === 0.5, '34 级：灯下 6 米，8 米外不减伤、不引魂：' + JSON.stringify(r34));
+    assert(r.r === 9 && r.lit8 && Math.abs(r.dr8 - 0.75) < 0.002 && r.soul8 === 0.62, '35 级：9 米、减伤共 25%、8 米也引魂：' + JSON.stringify(r));
+    assert(r34.cap === 1 && r.cap === 1, '石誓守像照旧 1 尊：' + JSON.stringify([r34.cap, r.cap]));
+    return '灯下 ' + r34.r + ' → ' + r.r + ' 米，受伤 ×' + r.dr8;
   });
 
   await step('索命印：朝准星附近的敌人射出，留下印 12 秒，打它的伤害 ×1.20；同一时间只有 1 个（再放换目标）；它死了印跳给 8 米内最近的；连索：增伤 ×1.14、跳走时原地炸开；定命：增伤 ×1.30、不跳；只有双匕和猎弓能用', async () => {

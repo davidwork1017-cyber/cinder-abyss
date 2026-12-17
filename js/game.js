@@ -2713,7 +2713,7 @@
       // 数量上限：仆从吃天赋 / 护符的「仆从数量」和镶着的群聚；焚骨祭司只吃镶在它身上的群聚；守像固定 1 尊
       // 雷塔（storm-tower）：和守像一样固定 1 座（群聚镶不上，绵延只让它活得久，不加上限）：一座的上限翻倍等于秒伤翻倍，比给仆从 / 祭司 +1 狠得多
       // 长夜（掌灯人 35 级被动，lamp-passives）：守像 +1 尊
-      const cap = sk.cap + (sk.minion === 'thrall' ? Math.max(0, Math.round((S.minionCap || 0) + mCap)) : sk.minion === 'pyre' ? Math.max(0, Math.round(mCap)) : sk.minion === 'colossus' && P.cp && P.cp.has.night ? G.LAMP.night.colossus : 0);
+      const cap = sk.cap + (sk.minion === 'thrall' ? Math.max(0, Math.round((S.minionCap || 0) + mCap)) : sk.minion === 'pyre' ? Math.max(0, Math.round(mCap)) : 0);
       ctx.minion = {
         kind: sk.minion, cap,
         life: Math.max(1, Math.round((sk.life * G.minionLifeK(lvl) + inh.life) * Math.max(0.1, 1 + ((S.minionLife || 0) + mLife) / 100))),
@@ -12947,16 +12947,17 @@
 
   // ---------- 掌灯人：灯下 / 续烬 / 引魂 / 共燃 / 长夜（lamp-passives）----------
   // 数值在 G.LAMP。全按模拟时间；引魂、共燃挑召唤物按距离 / 生命比例，没有随机数。没有这些被动时钩子都不进。
-  // 灯芯、共燃、免费召唤都不存档（换区域时地上的灯芯散掉）。长夜在 skillCtx 的上限里，续烬的免费在 skillCtx 的消耗里
+  // 灯芯、共燃、免费召唤都不存档（换区域时地上的灯芯散掉）。长夜改的是灯下的半径（G.lampR）和减伤，续烬的免费在 skillCtx 的消耗里
   // （LP 定义在上面，和 CP / GD 放在一起）
   // 灯下：这只召唤物在不在你身边的灯光里
   function lampLit(m) {
-    return !!CP.has.lit && !P.dead && !m.dead && dist(m.x, m.z, P.x, P.z) <= G.LAMP.lit.r;
+    return !!CP.has.lit && !P.dead && !m.dead && dist(m.x, m.z, P.x, P.z) <= G.lampR();
   }
   G.lampLitOn = () => !!CP.has.lit && !P.dead;
   G.lampLit = lampLit;
+  G.lampR = () => (CP.has.night ? G.LAMP.night.r : G.LAMP.lit.r); // 灯下的半径（长夜扩大）
   G.lampLitHaste = (m) => (lampLit(m) ? 1 + G.LAMP.lit.haste : 1); // minions.js：和提灯的小灯 / 灯海取高的那个
-  G.lampLitK = (m) => (CP.has.lit && lampLit(m) ? 1 - G.LAMP.lit.less / 100 : 1); // hurtMinion：受到的伤害
+  G.lampLitK = (m) => (CP.has.lit && lampLit(m) ? 1 - (G.LAMP.lit.less + (CP.has.night ? G.LAMP.night.less : 0)) / 100 : 1); // hurtMinion：受到的伤害（长夜再减）
   // 续烬：召唤物倒下（minions.js 的 hurtMinion 里，只给召唤技能召出来的）
   G.lampWickDrop = function (m) {
     if (!CP.has.wick || !state.zone) return;
@@ -12982,7 +12983,7 @@
   }
   // 引魂：敌人死在灯下（谁打死的都算）
   function lampSoul(e) {
-    if (P.dead || dist(e.x, e.z, P.x, P.z) > G.LAMP.lit.r) return;
+    if (P.dead || dist(e.x, e.z, P.x, P.z) > G.lampR()) return;
     let best = null, bf = 1;
     for (const m of state.minions) {
       if (m.dead || !(m.maxHp > 0) || m.hp >= m.maxHp) continue;

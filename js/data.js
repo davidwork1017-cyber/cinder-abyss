@@ -3572,13 +3572,14 @@
   //   soul 引魂：离你 r（= 灯下的半径）米内有敌人死去（谁打死的都算），魂火飞向生命比例最低、没满血的召唤物，回复它 heal% 最大生命（精英、游荡者、首领 elite%）
   //   coburn 共燃：你的普攻打中敌人时，灯下离这个敌人最近、还没攒着的一只召唤物攒 1 次：它的下一击（打中的第一个敌人）伤害 +more；keep 秒不出手就散掉；
   //     每 gap 秒最多点燃一只（一下打中好几个敌人也只算一次）
-  //   night 长夜：石誓守像的上限 +colossus（原来固定 1 尊；天赋 / 护符的仆从数量照旧只加烬骸仆从）
+  //   night 长夜：灯下的半径 lit.r → r 米（引魂也按这个半径），灯下的召唤物受到的伤害再 −less%（和 lit.less 相加）。
+  //     原先是「石誓守像 2 尊」：平衡实验里单独就让最强的掌灯人单体 +10%（预算 +5%），改成只管生存的这一条
   G.LAMP = {
-    lit: { r: 6, haste: 0.15, less: 15 },
+    lit: { r: 6, haste: 0, less: 15 }, // haste：平衡实验里 +15% 让最强单体 +9%（预算 +5%），先关掉；代码和说明都按表走
     wick: { dur: 10, max: 4, pick: 1.2, mana: 5 },
     soul: { heal: 12, elite: 36 },
-    coburn: { more: 0.4, keep: 4, gap: 0.2 },
-    night: { colossus: 1 },
+    coburn: { more: 0.25, keep: 4, gap: 0.2 },
+    night: { r: 9, less: 10 },
   };
   {
     const U = G.ULT.lamp, L = G.CLASS_PASSIVES.lamp.filter((q) => q.id === 'ult' || q.id === 'ult2');
@@ -3591,16 +3592,21 @@
   {
     const M = G.LAMP, L = G.CLASS_PASSIVES.lamp, by = (id) => L.find((q) => q.id === id);
     const pc = (k) => Math.round(k * 100);
-    by('lit').line = G.TF('离你 {r} 米内的召唤物攻速 +{h}%，受到的伤害 −{p}%', { r: M.lit.r, h: pc(M.lit.haste), p: M.lit.less });
-    by('lit').alt = G.T('地上那圈虚线就是灯下。攻速和提灯的小灯、灯海不叠加，取高的那个；减伤照常叠加。持灯英灵和续火点燃的骸骨也算。');
+    if (M.lit.haste > 0) {
+      by('lit').line = G.TF('离你 {r} 米内的召唤物攻速 +{h}%，受到的伤害 −{p}%', { r: M.lit.r, h: pc(M.lit.haste), p: M.lit.less });
+      by('lit').alt = G.T('地上那圈虚线就是灯下。攻速和提灯的小灯、灯海不叠加，取高的那个；减伤照常叠加。持灯英灵和续火点燃的骸骨也算。');
+    } else {
+      by('lit').line = G.TF('离你 {r} 米内的召唤物受到的伤害 −{p}%', { r: M.lit.r, p: M.lit.less });
+      by('lit').alt = G.T('地上那圈虚线就是灯下。和其他减伤照常叠加。持灯英灵和续火点燃的骸骨也算。');
+    }
     by('wick').line = G.TF('召唤物倒下时留下一截灯芯，走过去捡起：回 {m}% 魔力，下一次召唤不耗魔力', { m: M.wick.mana });
     by('wick').alt = G.TF('灯芯留 {t} 秒，地上最多 {n} 截。捡起时烬魄 +{a}。自动召唤也算一次召唤。被替换、解散的召唤物不留灯芯，持灯英灵和续火的骸骨也不留。', { t: M.wick.dur, n: M.wick.max, a: G.ULT.gain.act });
     by('soul').line = G.TF('敌人死在灯下时，魂火飞向伤得最重的召唤物，回复它 {h}% 最大生命（精英、首领 {e}%）', { h: M.soul.heal, e: M.soul.elite });
-    by('soul').alt = G.TF('谁打死的都算，只看敌人死的时候离你不到 {r} 米。召唤物都满血时什么也不发生。游荡者按精英算。', { r: M.lit.r });
+    by('soul').alt = G.TF('谁打死的都算，只看敌人死的时候在不在灯下（{r} 米，长夜后 {r2} 米）。召唤物都满血时什么也不发生。游荡者按精英算。', { r: M.lit.r, r2: M.night.r });
     by('coburn').line = G.TF('普攻打中敌人时，灯下离它最近的一只召唤物下一击 +{m}%', { m: pc(M.coburn.more) });
     by('coburn').alt = G.TF('每只召唤物最多攒 1 次，{t} 秒内没出手就散掉。每 {g} 秒最多点燃一只，一下打中好几个敌人也只算一次。只加它下一下打中的第一个敌人。', { t: M.coburn.keep, g: M.coburn.gap });
-    by('night').line = G.TF('石誓守像可以同时立 {n} 尊', { n: 1 + M.night.colossus });
-    by('night').alt = G.T('原来只能有 1 尊。都立着时手动召唤，替换受伤最重的那尊。天赋和装备加的召唤数量照旧只给烬骸仆从。');
+    by('night').line = G.TF('灯下扩到 {r} 米，灯下的召唤物受到的伤害再 −{p}%', { r: M.night.r, p: M.night.less });
+    by('night').alt = G.TF('和灯下的减伤相加，共 −{t}%。引魂也按 {r} 米算。', { t: M.lit.less + M.night.less, r: M.night.r });
   }
   // 枪械超载的说明：数字都从 G.ULT.forge 取
   {
