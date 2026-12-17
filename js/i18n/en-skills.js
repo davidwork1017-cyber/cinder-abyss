@@ -1271,7 +1271,7 @@
     "回炉": "Reforge",
     "炽身": "Blazing Body",
     "焚心断强化": "Pyre Cleave+",
-    "受到致命伤害时不倒下，回复 {h}% 生命，{d} 秒内受到的伤害 −{p}%（{cd} 秒一次）": "A lethal hit doesn’t drop you: heal {h}% Life and take −{p}% damage for {d}s (once every {cd}s)",
+    "受到致命伤害时不倒下，回复 {h}% 生命，{d} 秒内受到的伤害 −{p}%（{cd} 秒一次）": "A lethal hit doesn’t drop you: heal {h}% Life and take −{p}% damage for {d}s (once every {cd}s)",
     "触发时余火叠满。地形、灼烧的伤害也算。冷却显示在状态栏上；倒下重生、换区域后冷却清零，首领转阶段不清。": "It also fills your Embers. Terrain and burn damage count too. The cooldown shows in the status bar; it resets when you respawn or change area, but not when a boss changes phase.",
     "处决时余火叠满，烬魄 +{g}": "Executing fills your Embers and gives +{g} Embersoul",
     "和处决本来给的烬魄叠加。放完焚心断后的冷静期里不加烬魄（终式自己接的那一下处决只叠余火）。": "Stacks with the Embersoul an Execute already gives. No Embersoul during the cooldown after Pyre Cleave (the Final Form’s own Execute only fills Embers).",

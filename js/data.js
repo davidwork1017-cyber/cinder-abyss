@@ -3590,7 +3590,7 @@
   // 烬卫的四条后续被动（guard-passives）：数字都从 G.GUARD / G.ASH / G.ULT 取
   {
     const D = G.GUARD, A = G.ASH, L = G.CLASS_PASSIVES.guard, by = (id) => L.find((q) => q.id === id);
-    by('unbowed').line = G.TF('受到致命伤害时不倒下，回复 {h}% 生命，{d} 秒内受到的伤害 −{p}%（{cd} 秒一次）', { h: D.unbowed.heal, d: D.unbowed.dur, p: D.unbowed.less, cd: D.unbowed.cd });
+    by('unbowed').line = G.TF('受到致命伤害时不倒下，回复 {h}% 生命，{d} 秒内受到的伤害 −{p}%（{cd} 秒一次）', { h: D.unbowed.heal, d: D.unbowed.dur, p: D.unbowed.less, cd: D.unbowed.cd });
     by('unbowed').alt = G.T('触发时余火叠满。地形、灼烧的伤害也算。冷却显示在状态栏上；倒下重生、换区域后冷却清零，首领转阶段不清。');
     by('reforge').line = G.TF('处决时余火叠满，烬魄 +{g}', { g: D.reforge.gauge });
     by('reforge').alt = G.T('和处决本来给的烬魄叠加。放完焚心断后的冷静期里不加烬魄（终式自己接的那一下处决只叠余火）。');
