@@ -3425,8 +3425,14 @@
       { id: 'ult2', lv: 50, name: '超载强化', line: '超载中放出武器技后，热度立刻回到一半', alt: '接着再放的是平常的武器技。' },
     ],
     // star-ult：引星人「天裂坠星」，数值在 G.ULT.star；句子里的数字由下面 starText 按表填，别手写
+    // star-passives：星火 / 相激 / 星轨 / 满天 / 引星，数值在 G.STAR；句子里的数字由下面按表填，别手写
     star: [
+      { id: 'spark', lv: 1, name: '星火', line: '', alt: '' },
+      { id: 'clash', lv: 4, name: '相激', line: '', alt: '' },
       { id: 'ult', lv: 9, name: '天裂坠星', ult: true, line: '', alt: '' },
+      { id: 'trail', lv: 15, name: '星轨', line: '', alt: '' },
+      { id: 'sky', lv: 24, name: '满天', line: '', alt: '' },
+      { id: 'pull', lv: 35, name: '引星', line: '', alt: '' },
       { id: 'ult2', lv: 50, name: '天裂强化', line: '', alt: '' },
     ],
     // lamp-ult：掌灯人「万灯归魂」，数值在 G.ULT.lamp；句子里的数字由下面按表填，别手写
@@ -3473,6 +3479,24 @@
     reforge: { gauge: 15 },
     blaze: { move: 0.6 },
     ult2: { dur: 6 },
+  };
+  // 引星人（star-passives）：
+  //   spark 星火：你亲手每施法 every 次（满天：sky 次），这一次额外在目标处（准星 snap 米内最近的、看得见的敌人，否则准星，离你最远 range 米）落下一颗小坠星：
+  //     fall 秒后落地，半径 r 米，伤害 = 普攻一下的平均伤害 × mult（吸到的那个目标；半径里的其他敌人再 × splash；普通小怪再 × mob）；元素按 els 轮流（每颗换一种），照常灌异常值。
+  //     施法 = 天裂强化那套：普攻、射击、宝石技能、武器技；光环、召唤不算；放下雷塔算一次，塔劈的雷不算
+  //   clash 相激：你（含雷塔）的一击带着元素 B 打中一个元素 A（A ≠ B，火 / 冰 / 雷）异常值 ≥ gate 的敌人：
+  //     额外一下 B 元素的伤害 = 普攻一下的平均伤害 × (base + per × (a + b))，a、b 是这一击之后两条异常值；之后两条都清零。只对精英、游荡者、首领（普通小怪不相激，异常照旧）。
+  //     同一个敌人 cd 秒一次，所有敌人合起来 gap 秒一次；异常触发的伤害（爆燃、电弧、流血……）不算；已经冻住 / 感电的状态不动。
+  //     相激给烬魄 +G.ULT.gain.act，每 actCd 秒最多一次
+  //   trail 星轨：星火的坠星落地留下 dur 秒星轨（半径 r 米）；你的法术投射物（带法术标签的；射击的箭、召唤物的不算）穿过它多连锁 chain 次，
+  //     每个投射物一次
+  //   pull 引星：星火的坠星落地时，r 米内的普通小怪（不含精英、游荡者、首领）往落点拉 d 米（走渊陷的牵引：体型大的拉得近，撞墙即停），
+  //     之后 hold 秒不被击退（同一下施法的灵弹紧跟着落地炸开，不然又推出去了）；坠星本身不推人
+  G.STAR = {
+    spark: { every: 4, sky: 3, mult: 1.5, splash: 0.5, mob: 0.25, r: 2, fall: 0.3, snap: 3, range: 14, els: ['fire', 'cold', 'light'] },
+    clash: { gate: 0.25, base: 1, per: 2, cd: 1, gap: 0.5, actCd: 8 },
+    trail: { dur: 3, r: 2, chain: 1 },
+    pull: { r: 2, d: 0.6, hold: 0.3 },
   };
   // 破甲：终结技削架势倍率
   G.PIERCE = { poise: 1.4 };
@@ -3601,11 +3625,25 @@
   }
   // 天裂坠星的说明：数字都从 G.ULT.star 取
   {
-    const U = G.ULT.star, sm = U.small, L = G.CLASS_PASSIVES.star;
-    L[0].line = G.TF('烬魄满时按 V：天上砸下一颗星，半径 {r} 米，造成约 {sec} 秒普攻的伤害（长杖约 {ss} 秒），落点再烧 {burn} 秒', { r: U.radius, sec: U.sec, ss: Math.round(U.sec * U.wk.staff), burn: U.burnN * U.burnT });
-    L[0].alt = G.TF('星落在准星处。砸中的敌人直接灌满一种元素异常，取你火、冰、雷里加成最高的一种：火立刻爆燃，冰立刻冻结（首领改为重度冰缓），雷立刻感电。削掉架势上限的 {p}%。首领的异常阈值照常变高，转阶段时灌不进去。准星 {fin} 米内有破绽中的敌人时砸向它，变成终式：伤害 ×1.25，砸完直接处决，返还 {ref} 点烬魄。', { p: Math.round(U.poise * 100), fin: U.finR, ref: U.refund });
-    L[1].line = G.TF('大星落下后 {dur} 秒内，每次施法都在目标处再落一颗小星', { dur: sm.dur });
-    L[1].alt = G.TF('小星半径 {r} 米，伤害是普攻一下的 {m}%，元素和大星一样。普攻、射击也算施法；两颗小星至少隔 {gap} 秒。', { r: sm.r, m: Math.round(sm.mult * 100), gap: sm.gap });
+    const U = G.ULT.star, sm = U.small, L = G.CLASS_PASSIVES.star, p0 = L.find((q) => q.id === 'ult'), p1 = L.find((q) => q.id === 'ult2');
+    p0.line = G.TF('烬魄满时按 V：天上砸下一颗星，半径 {r} 米，造成约 {sec} 秒普攻的伤害（长杖约 {ss} 秒），落点再烧 {burn} 秒', { r: U.radius, sec: U.sec, ss: Math.round(U.sec * U.wk.staff), burn: U.burnN * U.burnT });
+    p0.alt = G.TF('星落在准星处。砸中的敌人直接灌满一种元素异常，取你火、冰、雷里加成最高的一种：火立刻爆燃，冰立刻冻结（首领改为重度冰缓），雷立刻感电。削掉架势上限的 {p}%。首领的异常阈值照常变高，转阶段时灌不进去。准星 {fin} 米内有破绽中的敌人时砸向它，变成终式：伤害 ×1.25，砸完直接处决，返还 {ref} 点烬魄。', { p: Math.round(U.poise * 100), fin: U.finR, ref: U.refund });
+    p1.line = G.TF('大星落下后 {dur} 秒内，每次施法都在目标处再落一颗小星', { dur: sm.dur });
+    p1.alt = G.TF('小星半径 {r} 米，伤害是普攻一下的 {m}%，元素和大星一样。普攻、射击也算施法；两颗小星至少隔 {gap} 秒。', { r: sm.r, m: Math.round(sm.mult * 100), gap: sm.gap });
+  }
+  // 引星人的五条被动（star-passives）：数字都从 G.STAR / G.ULT 取
+  {
+    const S = G.STAR, K = S.spark, C = S.clash, L = G.CLASS_PASSIVES.star, by = (id) => L.find((q) => q.id === id);
+    by('spark').line = G.TF('每施法 {n} 次，那一次额外落下一颗小坠星，砸中目标造成普攻一下 {m}% 的伤害，周围 {r} 米内的敌人 {s}%', { n: K.every, r: K.r, m: Math.round(K.mult * 100), s: Math.round(K.mult * K.splash * 100) });
+    by('spark').alt = G.TF('坠星落在目标身上（准星 {s} 米内最近的敌人）。打普通小怪伤害只有 {mb}%。元素按火、冰、雷轮流，照常灌异常值。普攻、射击、宝石技能、武器技都算施法；光环、召唤不算，放下雷塔算一次，塔劈的雷不算。', { s: K.snap, mb: Math.round(K.mob * 100) });
+    by('clash').line = G.TF('对精英和首领：一种元素的异常值到 {g}% 时挨了另一种元素的一下，额外爆出一下伤害，两条异常值清零', { g: Math.round(C.gate * 100) });
+    by('clash').alt = G.TF('伤害是普攻一下的 {b}–{x} 倍，两条异常值越满越高。游荡者也算，普通小怪不会相激。同一个敌人 {cd} 秒最多一次。雷塔打的也算，爆燃、电弧这些异常触发的不算；已经冻住、感电的照旧。相激时烬魄 +{a}（{ac} 秒最多一次）。', { b: C.base, x: C.base + 2 * C.per, cd: C.cd, a: G.ULT.gain.act, ac: C.actCd });
+    by('trail').line = G.TF('星火的坠星落地留下 {d} 秒星轨，你的法术投射物穿过它多弹跳 {c} 次', { d: S.trail.dur, c: S.trail.chain });
+    by('trail').alt = G.TF('星轨半径 {r} 米。弹向 8 米内另一个还没打过的敌人，附近没有就不弹。每个投射物只加一次；射击的箭、召唤物的投射物不算。', { r: S.trail.r });
+    by('sky').line = G.TF('星火改为每施法 {n} 次落一颗坠星（原来 {o} 次）', { n: K.sky, o: K.every });
+    by('sky').alt = '';
+    by('pull').line = G.TF('星火的坠星把 {r} 米内的普通小怪往落点拉 {d} 米', { r: S.pull.r, d: S.pull.d });
+    by('pull').alt = G.TF('拉进来的 {h} 秒内不会被击退。精英、游荡者和首领不拉；块头大的拉得近一些，撞墙就停。', { h: S.pull.hold });
   }
   // 一个职业到某个等级为止解锁了哪些被动（lvl 缺省取存档等级）
   G.clsPassives = function (cls, lvl) {

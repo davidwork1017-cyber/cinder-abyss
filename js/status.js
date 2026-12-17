@@ -134,6 +134,16 @@
     on: () => !!G.starBoost && G.starBoost() > 0, t: () => G.starBoost(), dur: () => G.ULT.star.small.dur,
     desc: () => G.TF('每次施法都在目标处再落一颗小星：半径 {r} 米，伤害是普攻一下的 {m}%', { r: G.ULT.star.small.r, m: Math.round(G.ULT.star.small.mult * 100) }),
   });
+  // 星火（引星人，star-passives）：这一轮施法了几次；差一次时下一次施法落坠星
+  G.statusAdd({
+    id: 'starfire', kind: 'stack', icon: 'st-starfire', color: G.ULT.star.color, name: G.T('星火'),
+    on: () => !!G.starSpark && !!G.starSpark() && G.starSpark().n > 0,
+    n: () => G.starSpark().n, max: () => G.starSpark().every,
+    desc: () => {
+      const s = G.starSpark();
+      return s.n >= s.every - 1 ? G.T('下一次施法落下一颗小坠星') : G.TF('再施法 {k} 次落下一颗小坠星', { k: s.every - s.n });
+    },
+  });
   // 万灯归魂（掌灯人的角色技，lamp-ult）：灯圈还亮着的几秒
   G.statusAdd({
     id: 'lampult', kind: 'buff', icon: 'st-lampult', color: G.ULT.lamp.color, name: G.T(G.ULT.lamp.name),
