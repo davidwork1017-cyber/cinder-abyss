@@ -5628,7 +5628,7 @@
           break;
         }
         if (p.owner === 'p') {
-          if (SP.trails.length && !p.trailed && !p.minion && (G.STAR.trail.arrows || spellProj(p))) starTrailCross(p); // 星轨：穿过的法术投射物多连锁一次（star-passives）
+          if (SP.trails.length && !p.trailed && !p.minion && spellProj(p)) starTrailCross(p); // 星轨：穿过的法术投射物多连锁一次（star-passives）
           if (p.skip) continue; // 跳焰飞在半空：不碰敌人，落地才炸
           for (const e of state.enemies) {
             if (e.dead || p.hit.has(e)) continue;
@@ -13961,7 +13961,7 @@
   // ---------- 引星人：星火 / 相激 / 星轨 / 满天 / 引星（star-passives）----------
   // 数值在 G.STAR。全按模拟时间、没有随机数（元素按顺序轮流，落点按位置挑）；没有这些被动时 SP 一直是空的，钩子都不进。都不存档
   //   n 这一轮施法了几次；ei 下一颗坠星的元素序号；mets 半空的坠星（对象池，用完的槽位复用）；trails 地上的星轨；n* 次数（测试 / 平衡实验读）
-  const SP = (P.sp = { n: 0, ei: 0, mets: [], mn: 0, trails: [], cGap: 0, actAt: -1e9, mAt: -1e9, nMet: 0, nMetHit: 0, nClash: 0, clashDmg: 0, nChain: 0, nPull: 0 });
+  const SP = (P.sp = { n: 0, ei: 0, mets: [], mn: 0, trails: [], cGap: 0, actAt: -1e9, nMet: 0, nMetHit: 0, nClash: 0, clashDmg: 0, nChain: 0, nPull: 0 });
   const spEvery = () => (CP.has.sky ? G.STAR.spark.sky : G.STAR.spark.every);
   // 算不算施法：和天裂强化同一套（普攻 / 射击 / 法术 / 武器技；光环、召唤不算）。雷塔劈的雷不走施法，本来就进不来
   function spCastOk(id) {
@@ -13996,11 +13996,9 @@
   // 星火：施法的那一刻（各处 PST.cast 旁边）。数到第 every 次就落一颗
   function starSpark(id) {
     if (!spCastOk(id)) return;
-    if (SP.n + 1 >= spEvery() && state.time - SP.mAt < G.STAR.spark.gap) return; // 数满了但离上一颗不到 gap 秒：这一下不算，等着
     SP.n++;
     if (SP.n < spEvery()) return;
     SP.n = 0;
-    SP.mAt = state.time;
     const S = G.STAR.spark, at = spTarget(S), el = S.els[SP.ei % S.els.length];
     SP.ei = (SP.ei + 1) % S.els.length;
     let s = null;
@@ -14033,7 +14031,7 @@
     if (W.starSmallLand) W.starSmallLand(s.x, s.z, S.r, s.el);
     if (CP.has.trail) {
       const T = G.STAR.trail;
-      SP.trails.push({ x: s.x, z: s.z, t: T.dur, el: s.el, left: T.cap || Infinity });
+      SP.trails.push({ x: s.x, z: s.z, t: T.dur, el: s.el });
       if (W.starTrail) W.starTrail(s.x, s.z, T.r, T.dur, s.el);
     }
     if (CP.has.pull) starPull(s.x, s.z);
@@ -14060,20 +14058,14 @@
     const sk = p.ctx && p.ctx.sk;
     return !!(sk && sk.tags && sk.tags.indexOf('spell') >= 0);
   }
-  // 星轨：你的投射物穿过地上的星轨时多连锁一次（每个投射物一次）
+  // 星轨：你的法术投射物穿过地上的星轨时多连锁一次（每个投射物一次）
   function starTrailCross(p) {
     const r = G.STAR.trail.r;
-    for (let i = 0; i < SP.trails.length; i++) {
-      const t = SP.trails[i];
+    for (const t of SP.trails) {
       if (dist(p.x, p.z, t.x, t.z) > r) continue;
       p.trailed = true;
       p.chain = (p.chain || 0) + G.STAR.trail.chain;
       SP.nChain++;
-      if (--t.left <= 0) {
-        // 用完了：星轨散掉（画面上的虚线跟着收）
-        SP.trails.splice(i, 1);
-        if (G.world.starTrailEnd) G.world.starTrailEnd(t.x, t.z);
-      }
       return;
     }
   }
@@ -14134,7 +14126,7 @@
     SP.mn = 0;
     SP.trails.length = 0;
     SP.cGap = 0;
-    SP.actAt = SP.mAt = -1e9;
+    SP.actAt = -1e9;
     if (all) SP.n = SP.ei = 0;
   }
   // 测试 / 平衡实验 / 状态栏用
