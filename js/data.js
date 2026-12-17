@@ -3464,12 +3464,12 @@
   // 承灰：余火层数
   G.ASH = { max: 5, keep: 8, per: 0.1 };
   // 烬卫（guard-passives）：
-  //   unbowed 不倒：受到致命伤害时留 life 点生命，之后 dur 秒受到的伤害 −less%，余火叠满；cd 秒一次（模拟时间，倒下重生 / 换区清零，首领转阶段不清）
+  //   unbowed 不倒：受到致命伤害时留 life 点生命再回复 heal% 最大生命，之后 dur 秒受到的伤害 −less%，余火叠满；cd 秒一次（模拟时间，倒下重生 / 换区清零，首领转阶段不清）
   //   reforge 回炉：处决时余火叠满，烬魄 +gauge（受放完角色技后的冷静期限制：终式自己接的处决不另加）
   //   blaze 炽身：余火满层时，地形减速（走和翻滚）不生效；出招 / 施法时走速至少 ×move；普通小怪打中不再后仰（精英、游荡者、首领照旧，钩链和引力井照样拽）
   //   ult2 焚心断强化：焚心断打完后 dur 秒内，终结技一律按满层余火算伤害
   G.GUARD = {
-    unbowed: { life: 1, dur: 2, less: 60, cd: 60, floor: false, heal: 0 }, // floor：窗口里打不到 life 以下；heal：触发时回最大生命的这一份
+    unbowed: { life: 1, heal: 25, dur: 2, less: 60, cd: 60 },
     reforge: { gauge: 15 },
     blaze: { move: 0.6 },
     ult2: { dur: 6 },
@@ -3590,8 +3590,8 @@
   // 烬卫的四条后续被动（guard-passives）：数字都从 G.GUARD / G.ASH / G.ULT 取
   {
     const D = G.GUARD, A = G.ASH, L = G.CLASS_PASSIVES.guard, by = (id) => L.find((q) => q.id === id);
-    by('unbowed').line = G.TF('受到致命伤害时留 {l} 点生命，{d} 秒内受到的伤害 −{p}%，余火叠满（{cd} 秒一次）', { l: D.unbowed.life, d: D.unbowed.dur, p: D.unbowed.less, cd: D.unbowed.cd });
-    by('unbowed').alt = G.T('地形、灼烧的伤害也算。冷却显示在状态栏上；倒下重生、换区域后冷却清零，首领转阶段不清。生命药剂照常能喝。');
+    by('unbowed').line = G.TF('受到致命伤害时不倒下，回复 {h}% 生命，{d} 秒内受到的伤害 −{p}%（{cd} 秒一次）', { h: D.unbowed.heal, d: D.unbowed.dur, p: D.unbowed.less, cd: D.unbowed.cd });
+    by('unbowed').alt = G.T('触发时余火叠满。地形、灼烧的伤害也算。冷却显示在状态栏上；倒下重生、换区域后冷却清零，首领转阶段不清。');
     by('reforge').line = G.TF('处决时余火叠满，烬魄 +{g}', { g: D.reforge.gauge });
     by('reforge').alt = G.T('和处决本来给的烬魄叠加。放完焚心断后的冷静期里不加烬魄（终式自己接的那一下处决只叠余火）。');
     by('blaze').line = G.TF('余火满 {n} 层时：地形不再减速，出招时走速至少 {m}%，普通小怪打中你不会后仰', { n: A.max, m: Math.round(D.blaze.move * 100) });

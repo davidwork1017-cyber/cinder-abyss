@@ -177,7 +177,7 @@
   G.statusAdd({
     id: 'unbowed-cd', kind: 'buff', icon: 'st-unbowed', color: '#8a7a70', name: G.T('不倒冷却'),
     on: () => P.gd.ubCd > 0 && !(P.gd.ubT > 0), t: () => P.gd.ubCd, dur: () => GU().unbowed.cd,
-    desc: () => G.T('冷却结束前，致命伤害不会再留你 1 点生命'),
+    desc: () => G.T('冷却结束前，受到致命伤害会照常倒下'),
   });
   G.statusAdd({
     id: 'guard-ult2', kind: 'buff', icon: 'cp-guard_ult2', color: '#ff8a4a', name: G.T('焚心断强化'),

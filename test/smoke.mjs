@@ -31915,7 +31915,7 @@ async function ultSteps() {
     return '7 条按等级解锁；老存档 9–50 级读写不多键';
   });
 
-  await step('烬卫被动·不倒：14 级挨致命一击照常倒下；15 级起留 1 点生命、余火叠满、2 秒内受到的伤害 −60%（之后复原），60 秒内第二次致命一击照常倒下；无敌（god）时不触发；地形 / 灼烧（没有来源）的致命伤害也算；窗口里能喝生命药剂；状态栏先「不倒」后「不倒冷却」；倒下后冷却清零', async () => {
+  await step('烬卫被动·不倒：14 级挨致命一击照常倒下；15 级起不倒下、生命回到 1 点 + 25% 最大生命、余火叠满、2 秒内受到的伤害 −60%（之后复原），60 秒内第二次致命一击照常倒下；无敌（god）时不触发；地形 / 灼烧（没有来源）的致命伤害也算；窗口里能喝生命药剂；状态栏先「不倒」后「不倒冷却」；倒下后冷却清零', async () => {
     const run = (lvl) => ev(() => {
       const P = G.player, out = {};
       U.arena('off');
@@ -31927,6 +31927,7 @@ async function ultSteps() {
       hit(P.maxLife * 3, foe);
       out.dead1 = P.dead;
       out.life1 = P.life;
+      out.maxLife = P.maxLife;
       out.gd1 = G.gpState();
       out.v1 = view();
       if (P.dead) return out;
@@ -31960,7 +31961,7 @@ async function ultSteps() {
       G.debug.god(false);
       P.life = 3;
       hit(50);
-      out.terr = [P.dead, P.life, G.gpState().ubT > 0].join();
+      out.terr = [P.dead, +P.life.toFixed(6), G.gpState().ubT > 0].join();
       G.debug.god(true);
       G.clearEnemies();
       return out;
@@ -31970,15 +31971,15 @@ async function ultSteps() {
     assert(r14.dead1 && r14.gd1.nUb === 0, '14 级挨致命一击应倒下：' + JSON.stringify(r14));
     await loadRaw(15);
     const r = await run(15);
-    assert(!r.dead1 && r.life1 === 1 && r.gd1.nUb === 1 && r.gd1.ash === 5 && Math.abs(r.gd1.ubT - 2) < 1e-6 && Math.abs(r.gd1.ubCd - 60) < 1e-6, '15 级：留 1 点生命、余火 5、窗口 2 秒、冷却 60 秒：' + JSON.stringify(r));
+    assert(!r.dead1 && Math.abs(r.life1 - (1 + r.maxLife * 0.25)) < 1e-6 && r.gd1.nUb === 1 && r.gd1.ash === 5 && Math.abs(r.gd1.ubT - 2) < 1e-6 && Math.abs(r.gd1.ubCd - 60) < 1e-6, '15 级：生命 1 + 25%、余火 5、窗口 2 秒、冷却 60 秒：' + JSON.stringify(r));
     const k = r.dWin / r.dOut;
     assert(Math.abs(k - 0.4) < 0.01, '窗口里受到的伤害应是 0.4 倍：' + JSON.stringify(r) + ' k=' + k.toFixed(3));
     assert(r.flask, '窗口里能喝生命药剂：' + JSON.stringify(r));
     assert(r.v1 === 'unbowed' && r.v2 === 'unbowed-cd' && r.cd2 > 57 && r.cd2 < 58, '状态栏：先「不倒」、窗口过了换「不倒冷却」：' + JSON.stringify(r));
     assert(r.dead2 && r.gd2.nUb === 1 && r.gd2.ubCd === 0 && r.gd3.ubCd === 0, '冷却里第二次致命应倒下、冷却清零：' + JSON.stringify(r));
     assert(r.god === 'false,5,0', 'god 时不触发：' + JSON.stringify(r));
-    assert(r.terr === 'false,1,true', '没有来源的致命伤害也触发：' + JSON.stringify(r));
-    return '留 1 点、窗口伤害 ×' + k.toFixed(3) + '、冷却 60 秒';
+    assert(r.terr === 'false,' + (1 + r.maxLife * 0.25) + ',true', '没有来源的致命伤害也触发：' + JSON.stringify(r));
+    return '回到 1 + 25%、窗口伤害 ×' + k.toFixed(3) + '、冷却 60 秒';
   });
 
   await step('烬卫被动·不倒和首领转阶段：首领转阶段（1.5 秒免疫）期间冷却照走、不清零，窗口照样减伤；转阶段不会再触发一次', async () => {
@@ -31998,7 +31999,7 @@ async function ultSteps() {
         P.life = P.maxLife;
         const n0 = G.gpState().nUb; // 触发次数在同一个页面里累计
         G.hurtPlayer(P.maxLife * 3, 'phys', b);
-        out.a = [P.dead, P.life, G.gpState().nUb - n0].join();
+        out.a = [P.dead, +(P.life - P.maxLife * 0.25).toFixed(6), G.gpState().nUb - n0].join(); // 1 点 + 25% 最大生命
         const ctx = G.skillCtx(G.weaponBasic());
         G.hitEnemy(b, ctx, (b.maxHp * 0.4) / G.avgHit(ctx), { quiet: true, poise: 0, w: 0 });
         out.gate = [b.hp / b.maxHp, b.gateT > 0].join();

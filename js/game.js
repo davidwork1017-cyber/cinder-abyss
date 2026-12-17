@@ -5197,7 +5197,6 @@
 
     const ub = CP.has.unbowed && P.life - dmg <= 0 && GD.ubCd <= 0; // 不倒：这一下会打死你、冷却好了
     if (ub) dmg = Math.max(0, P.life - G.GUARD.unbowed.life);
-    else if (GD.ubT > 0 && G.GUARD.unbowed.floor) dmg = Math.min(dmg, Math.max(0, P.life - G.GUARD.unbowed.life)); // 不倒窗口里打不到 1 点以下
     const bz = blazeOn() && foeNormal(src); // 炽身按挨打前的余火算（这一下叠上的第 5 层不算）
     P.life -= dmg;
     if (PST.on) PST.took(dmg);
@@ -12903,7 +12902,7 @@
     GD.ubT = U.dur;
     GD.ubCd = U.cd;
     GD.nUb++;
-    if (U.heal) P.life = Math.min(P.maxLife, P.life + P.maxLife * U.heal); // 触发时回一截生命
+    P.life = Math.min(P.maxLife, P.life + (P.maxLife * U.heal) / 100); // 触发时回一截生命（留下的 1 点之上）
     if (CP.has.ash) ashFull();
     const W = G.world;
     W.text(P.x, P.z, G.T('不倒'), '#ffb070', 22, { kind: 'tag', y: 2.8 });
