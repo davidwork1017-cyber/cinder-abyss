@@ -3397,6 +3397,11 @@
       { id: 'ash', lv: 1, name: '承灰', line: '挨打叠余火（最多 5 层），连招终结技每层 +10% 伤害', alt: '每次受到伤害叠 1 层，8 秒没挨打清空。终结技打出后清空。打中破绽中的敌人时，普攻也算终结技（破甲）。' },
       { id: 'pierce', lv: 4, name: '破甲', line: '终结技削架势 +40%；打破绽中的敌人，普攻也算终结技', alt: '算终结技的普攻也吃承灰的余火加成，打出后同样清空余火。' },
       { id: 'ult', lv: 9, name: '焚心断', ult: true, line: '烬魄满时按 V：冲斩 6 米再回身砸地，约合 24 秒普攻的伤害', alt: '3 秒内打完，削掉架势上限的 60%。目标正处于破绽时变成终式：伤害 ×1.25，打完直接处决，返还 30 点烬魄。余火越多，砸地的火圈越大（4 → 6 米）。' },
+      // guard-passives：不倒 / 回炉 / 炽身 / 焚心断强化，数值在 G.GUARD；句子里的数字由下面按表填，别手写
+      { id: 'unbowed', lv: 15, name: '不倒', line: '', alt: '' },
+      { id: 'reforge', lv: 24, name: '回炉', line: '', alt: '' },
+      { id: 'blaze', lv: 35, name: '炽身', line: '', alt: '' },
+      { id: 'ult2', lv: 50, name: '焚心断强化', line: '', alt: '' },
     ],
     // hunter-kit：夜猎「猎印」（标记、背刺、翻滚换暴击），数值在 G.HUNT / G.ULT.hunt
     hunt: [
@@ -3458,6 +3463,17 @@
   };
   // 承灰：余火层数
   G.ASH = { max: 5, keep: 8, per: 0.1 };
+  // 烬卫（guard-passives）：
+  //   unbowed 不倒：受到致命伤害时留 life 点生命再回复 heal% 最大生命，之后 dur 秒受到的伤害 −less%，余火叠满；cd 秒一次（模拟时间，倒下重生 / 换区清零，首领转阶段不清）
+  //   reforge 回炉：处决时余火叠满，烬魄 +gauge（受放完角色技后的冷静期限制：终式自己接的处决不另加）
+  //   blaze 炽身：余火满层时，地形减速（走和翻滚）不生效；出招 / 施法时走速至少 ×move；普通小怪打中不再后仰（精英、游荡者、首领照旧，钩链和引力井照样拽）
+  //   ult2 焚心断强化：焚心断打完后 dur 秒内，终结技一律按满层余火算伤害
+  G.GUARD = {
+    unbowed: { life: 1, heal: 25, dur: 2, less: 60, cd: 60 },
+    reforge: { gauge: 15 },
+    blaze: { move: 0.6 },
+    ult2: { dur: 6 },
+  };
   // 破甲：终结技削架势倍率
   G.PIERCE = { poise: 1.4 };
   // 烬魄量表与角色技（DESIGN §5.2）
@@ -3570,6 +3586,18 @@
     by('armory').alt = G.T('技能页上武器技右边的那一格：把装填拖进去就装上，点一下卸下。原来放在技能栏上的装填挪进装填槽，装着的照样装着。');
     by('flow').line = G.TF('过热时机炮、左轮的子弹多穿 {p} 个敌人，喷枪火舌长 {r}%', { p: F.flow.pierce, r: pc(F.flow.range) });
     by('flow').alt = G.T('只管普攻。枪械超载期间憋火停着，熔流也不生效。');
+  }
+  // 烬卫的四条后续被动（guard-passives）：数字都从 G.GUARD / G.ASH / G.ULT 取
+  {
+    const D = G.GUARD, A = G.ASH, L = G.CLASS_PASSIVES.guard, by = (id) => L.find((q) => q.id === id);
+    by('unbowed').line = G.TF('受到致命伤害时不倒下，回复 {h}% 生命，{d} 秒内受到的伤害 −{p}%（{cd} 秒一次）', { h: D.unbowed.heal, d: D.unbowed.dur, p: D.unbowed.less, cd: D.unbowed.cd });
+    by('unbowed').alt = G.T('触发时余火叠满。地形、灼烧的伤害也算。冷却显示在状态栏上；倒下重生、换区域后冷却清零，首领转阶段不清。');
+    by('reforge').line = G.TF('处决时余火叠满，烬魄 +{g}', { g: D.reforge.gauge });
+    by('reforge').alt = G.T('和处决本来给的烬魄叠加。放完焚心断后的冷静期里不加烬魄（终式自己接的那一下处决只叠余火）。');
+    by('blaze').line = G.TF('余火满 {n} 层时：地形不再减速，出招时走速至少 {m}%，普通小怪打中你不会后仰', { n: A.max, m: Math.round(D.blaze.move * 100) });
+    by('blaze').alt = G.T('精英、游荡者和首领打中照样后仰；钩链和引力井照样能拽动你。打出终结技、余火清空后就没了。');
+    by('ult2').line = G.TF('焚心断打完后 {d} 秒内，每一次终结技都按满层余火算（+{v}% 伤害）', { d: D.ult2.dur, v: Math.round(A.max * A.per * 100) });
+    by('ult2').alt = G.T('身上实际的余火照常叠、照常清空。');
   }
   // 天裂坠星的说明：数字都从 G.ULT.star 取
   {

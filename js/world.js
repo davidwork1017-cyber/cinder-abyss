@@ -33300,6 +33300,41 @@
       vsNow(VSH.bar, 1.3, 0.62, 0.18, 0.7, 0, 0);
     }
   }
+  // 烬卫（guard-passives）：不倒的减伤窗口（脚下一圈转着的短弧，越到最后越淡）和炽身（余火满层：贴脚一圈跳动的短火边）。
+  // 都画进形状批：两种状态都不在时一笔不画、不多 draw。只画边不铺地；低画质件数减半。只读状态和 wtime，没有随机数
+  function drawGuard(ent) {
+    const P = G.player, D = P && P.gd;
+    if (!D || !ent || !PF.vShape || !G.GUARD) return;
+    const ub = D.ubT > 0, bz = !!G.guardBlaze && G.guardBlaze();
+    if (!ub && !bz) return;
+    const lo = qualId === 'low', x = P.x, z = P.z;
+    if (ub) {
+      const k = D.ubT / G.GUARD.unbowed.dur, n = lo ? 4 : 8, R = 1.15, span = ((Math.PI * 2) / n) * 0.55, a0 = wtime * 2.4;
+      for (let i = 0; i < n; i++) {
+        const a = a0 + (i / n) * Math.PI * 2, b = a + span, m = (a + b) / 2;
+        ovBar(x + Math.sin(a) * R, 0.08, z + Math.cos(a) * R, x + Math.sin(m) * (R + 0.04), 0.08, z + Math.cos(m) * (R + 0.04), 0.1);
+        vsNow(VSH.bar, 1.3 * (0.5 + 0.5 * k), 0.62 * (0.5 + 0.5 * k), 0.2, 0.45 + 0.4 * k, 0, 0);
+        ovBar(x + Math.sin(m) * (R + 0.04), 0.08, z + Math.cos(m) * (R + 0.04), x + Math.sin(b) * R, 0.08, z + Math.cos(b) * R, 0.1);
+        vsNow(VSH.bar, 1.3 * (0.5 + 0.5 * k), 0.62 * (0.5 + 0.5 * k), 0.2, 0.45 + 0.4 * k, 0, 0);
+      }
+    }
+    if (bz) {
+      // 炽身：0.78 米上一圈短竖火边，每 0.08 秒按时间散列换一批高矮（不是随机数）
+      const n = lo ? 6 : 12, R = 0.78, fr = Math.floor(wtime * 12);
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2 - wtime * 0.6, h = 0.16 + 0.2 * hash2(fr + i * 5, 23);
+        const sx = x + Math.sin(a) * R, sz = z + Math.cos(a) * R;
+        ovBar(sx, 0.05, sz, sx, 0.05 + h, sz, 0.07);
+        vsNow(VSH.bar, 1.25, 0.48, 0.12, 0.7, 0, 0);
+      }
+    }
+  }
+  // 不倒触发：一道往外推的职业色细环 + 一小撮很快灭掉的亮星（近白只这一点、0.3 秒）；低画质减半
+  W.unbowedFx = function (x, z) {
+    const lo = qualId === 'low';
+    W.thinRing(x, z, 2.2, 0xffa050, 0x8a2a12, 0.45, lo ? 24 : 40);
+    W.burst(x, 1.0, z, 0xffe0b0, lo ? 5 : 10, 3, 0.3);
+  };
   const pEnt = () => {
     const e = G.player && G.player.ent;
     return e && !e.removed && !e.dying ? e : null;
@@ -34238,6 +34273,7 @@
     drawBuff(ent, dt);
     drawOverload(ent, dt); // 枪械超载（炉匠角色技）
     drawVent(ent); // 憋火（炉匠被动）的层数圈
+    drawGuard(ent); // 不倒的窗口、炽身（烬卫被动）
     // --- 热度 / 专注灌满：武器上的稀有度光一呼一吸（「R 可以放了」）；热度很高时枪口冒烟 ---
     gaugeFx(ent, dt);
   }

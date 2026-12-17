@@ -31164,7 +31164,7 @@ async function ultSteps() {
       G.ui.close();
       return Object.assign(hud, { rows });
     });
-    assert(a.ash && a.lit === 3 && a.locked && a.rows.length === 3 && a.rows[0][0] === '+' && a.rows[1][0] === '+' && a.rows[2][0] === '-' && /9 级解锁/.test(a.rows[2]), '5 级：余火 3 格、圆钮锁着、属性页三行：' + JSON.stringify(a));
+    assert(a.ash && a.lit === 3 && a.locked && a.rows.length === 7 && a.rows[0][0] === '+' && a.rows[1][0] === '+' && a.rows.slice(2).every((r) => r[0] === '-') && /9 级解锁/.test(a.rows[2]) && /50 级解锁/.test(a.rows[6]), '5 级：余火 3 格、圆钮锁着、属性页七行（guard-passives：烬卫补齐到 7 条）：' + JSON.stringify(a));
     await loadRaw(12);
     const b = await ev(() => {
       U.arena();
@@ -31287,7 +31287,7 @@ async function ultSteps() {
     return '圆钮 ' + Math.round(L.me.r - L.me.l) + ' px，在 (' + Math.round(x) + ', ' + Math.round(y) + ')；轻点放出';
   });
 
-  // 接着用上一步的手机页面（烬卫 12 级，被动 3 条都解锁了；换成 5 级看锁着的）
+  // 接着用上一步的手机页面（烬卫 12 级，前 3 条解锁了；换成 5 级看锁着的）
   await step('职业被动·触屏天赋页：盘面上不铺那一列，「n 点可用」旁边一个「被动 n/m」按钮；轻点打开列表（每条一行、至少 44 px 高），轻点一行看这一条的详情', async () => {
     await ev(() => {
       G.input.mouse.b[0] = G.input.mouse.b[2] = false;
@@ -31304,11 +31304,11 @@ async function ultSteps() {
       return { x: r.left + r.width / 2, y: r.top + r.height / 2, h: Math.round(r.height), r: r.right, t: e.textContent };
     }, [sel, k]);
     const strip = await at('#panel .tree-cp'), chip = await at('#panel .cp-chip');
-    assert(!strip && chip && chip.h >= 44 && /2\/3/.test(chip.t), '触屏应只有一个「被动 2/3」按钮：' + JSON.stringify([strip, chip]));
+    assert(!strip && chip && chip.h >= 44 && /2\/7/.test(chip.t), '触屏应只有一个「被动 2/7」按钮（guard-passives：烬卫 7 条）：' + JSON.stringify([strip, chip]));
     await touch.tap(chip.x, chip.y);
     await frames(3);
     const rows = await ev(() => Array.from(document.querySelectorAll('#panel .sheet.tcpas .cp-row')).map((r) => (r.classList.contains('off') ? '-' : '+') + Math.round(r.getBoundingClientRect().height) + r.textContent));
-    assert(rows.length === 3 && rows[0][0] === '+' && rows[2][0] === '-' && /9 级解锁/.test(rows[2]) && rows.every((r) => parseInt(r.slice(1), 10) >= 44), '列表应三行、锁着的写几级解锁：' + JSON.stringify(rows));
+    assert(rows.length === 7 && rows[0][0] === '+' && rows.slice(2).every((r) => r[0] === '-') && /9 级解锁/.test(rows[2]) && /50 级解锁/.test(rows[6]) && rows.every((r) => parseInt(r.slice(1), 10) >= 44), '列表应七行（guard-passives）、锁着的写几级解锁：' + JSON.stringify(rows));
     const row = await at('#panel .sheet.tcpas .cp-row', 2);
     await touch.tap(row.x, row.y);
     await frames(3);
@@ -31966,6 +31966,312 @@ async function ultSteps() {
       assert(out.every((o) => o.hash === out[0].hash), gun + '：三档的局面应逐位一样：' + JSON.stringify(out));
       assert(out.every((o) => o.rDone && o.rim && !o.html && o.dual === (gun === 'revolver') && !o.dualEnd) && out[1].cut > 1.5 && out[2].cut < 0.5 && out[0].cut === 0, gun + '：武器技结束超载、双持只有左轮、画面复原：' + JSON.stringify(out));
     }
+  });
+
+  // ---------- 烬卫的后续被动（guard-passives）：不倒 / 回炉 / 炽身 / 焚心断强化 ----------
+  await step('烬卫被动·解锁和老存档：15 级不倒、24 级回炉、35 级炽身、50 级焚心断强化；每个解锁等级前后的老烬卫存档照常读、不多写存档键；天赋页左边一列 7 行、每行有图标', async () => {
+    const ids = {}, extra = {};
+    for (const L of [9, 14, 15, 23, 24, 34, 35, 49, 50]) {
+      await loadRaw(L);
+      const o = await ev(() => {
+        const raw = JSON.parse(localStorage.getItem('cinder-abyss-save-v1'));
+        G.tick(1 / 60);
+        G.holdSave(false); // loadRaw 按住了存档：这里要真写回去看
+        G.persist();
+        G.holdSave(true);
+        const back = JSON.parse(localStorage.getItem('cinder-abyss-save-v1'));
+        return { ids: G.clsPassives('guard').map((p) => p.id).join(), extra: Object.keys(back).filter((k) => !(k in raw)), gd: JSON.stringify(G.gpState()) };
+      });
+      ids[L] = o.ids;
+      extra[L] = o.extra;
+      assert(o.gd === JSON.stringify({ ubT: 0, ubCd: 0, empT: 0, nUb: 0, nRf: 0, blaze: false, ash: 0 }), L + ' 级读档后烬卫的计时器都该是 0：' + o.gd);
+    }
+    const b = 'ash,pierce,ult';
+    const want = { 9: b, 14: b, 15: b + ',unbowed', 23: b + ',unbowed', 24: b + ',unbowed,reforge', 34: b + ',unbowed,reforge', 35: b + ',unbowed,reforge,blaze', 49: b + ',unbowed,reforge,blaze', 50: b + ',unbowed,reforge,blaze,ult2' };
+    for (const L in want) assert(ids[L] === want[L], L + ' 级的烬卫被动：' + JSON.stringify(ids));
+    for (const L in extra) assert(extra[L].length === 0, L + ' 级：不该多写存档键：' + JSON.stringify(extra));
+    // 说明：数字由 G.GUARD 填，没有空行、没有 undefined / NaN；每条都有图标
+    const t = await ev(() => G.CLASS_PASSIVES.guard.map((p) => [p.id, p.line, p.alt || '', G.icons.cpKey('guard', p.id)]));
+    for (const [id, line, alt, ic] of t) assert(line && !/undefined|NaN|\{/.test(line + alt) && ic, '烬卫「' + id + '」的说明 / 图标：' + JSON.stringify([line, alt, ic]));
+    assert(/回复 25% 生命/.test(t[3][1]) && /−60%/.test(t[3][1]) && /60\u00a0秒一次/.test(t[3][1]) && /烬魄 \+15/.test(t[4][1]) && /60%/.test(t[5][1]) && /6 秒/.test(t[6][1]) && /\+50%/.test(t[6][1]), '烬卫说明里的数字：' + JSON.stringify(t.map((x) => x[1])));
+    return '7 条按等级解锁；老存档 9–50 级读写不多键';
+  });
+
+  await step('烬卫被动·不倒：14 级挨致命一击照常倒下；15 级起不倒下、生命回到 1 点 + 25% 最大生命、余火叠满、2 秒内受到的伤害 −60%（之后复原），60 秒内第二次致命一击照常倒下；无敌（god）时不触发；地形 / 灼烧（没有来源）的致命伤害也算；窗口里能喝生命药剂；状态栏先「不倒」后「不倒冷却」；倒下后冷却清零', async () => {
+    const run = (lvl) => ev(() => {
+      const P = G.player, out = {};
+      U.arena('off');
+      G.debug.god(false);
+      const hit = (v, src) => { P.iframe = 0; return G.hurtPlayer(v, 'fire', src || null); };
+      const view = () => { G.status.tick(performance.now(), true); return G.status.view().filter((id) => /unbowed|blaze|guard-ult2/.test(id)).join(); };
+      P.life = P.maxLife;
+      const foe = U.mob('brute', 0, 3);
+      hit(P.maxLife * 3, foe);
+      out.dead1 = P.dead;
+      out.life1 = P.life;
+      out.maxLife = P.maxLife;
+      out.gd1 = G.gpState();
+      out.v1 = view();
+      if (P.dead) return out;
+      // 窗口里：同样的一下只扣四成
+      P.life = P.maxLife;
+      const l0 = P.life;
+      hit(100);
+      out.dWin = l0 - P.life;
+      out.flask = G.useFlask('life') && !!P.hot.life;
+      U.run(2.1);
+      P.hot.life = null;
+      out.v2 = view();
+      P.life = P.maxLife;
+      const l1 = P.life;
+      hit(100);
+      out.dOut = l1 - P.life;
+      out.cd2 = G.gpState().ubCd;
+      // 冷却里第二次致命：倒下，冷却清零
+      hit(P.maxLife * 3);
+      out.dead2 = P.dead;
+      out.gd2 = G.gpState();
+      G.respawn();
+      out.gd3 = G.gpState();
+      // god：不触发
+      G.debug.god(true);
+      P.life = 5;
+      const nG = G.gpState().nUb;
+      hit(P.maxLife * 3);
+      out.god = [P.dead, P.life, G.gpState().nUb - nG].join();
+      // 没有来源（地形灼烧）也算
+      G.debug.god(false);
+      P.life = 3;
+      hit(50);
+      out.terr = [P.dead, +P.life.toFixed(6), G.gpState().ubT > 0].join();
+      G.debug.god(true);
+      G.clearEnemies();
+      return out;
+    });
+    await loadRaw(14);
+    const r14 = await run(14);
+    assert(r14.dead1 && r14.gd1.nUb === 0, '14 级挨致命一击应倒下：' + JSON.stringify(r14));
+    await loadRaw(15);
+    const r = await run(15);
+    assert(!r.dead1 && Math.abs(r.life1 - (1 + r.maxLife * 0.25)) < 1e-6 && r.gd1.nUb === 1 && r.gd1.ash === 5 && Math.abs(r.gd1.ubT - 2) < 1e-6 && Math.abs(r.gd1.ubCd - 60) < 1e-6, '15 级：生命 1 + 25%、余火 5、窗口 2 秒、冷却 60 秒：' + JSON.stringify(r));
+    const k = r.dWin / r.dOut;
+    assert(Math.abs(k - 0.4) < 0.01, '窗口里受到的伤害应是 0.4 倍：' + JSON.stringify(r) + ' k=' + k.toFixed(3));
+    assert(r.flask, '窗口里能喝生命药剂：' + JSON.stringify(r));
+    assert(r.v1 === 'unbowed' && r.v2 === 'unbowed-cd' && r.cd2 > 57 && r.cd2 < 58, '状态栏：先「不倒」、窗口过了换「不倒冷却」：' + JSON.stringify(r));
+    assert(r.dead2 && r.gd2.nUb === 1 && r.gd2.ubCd === 0 && r.gd3.ubCd === 0, '冷却里第二次致命应倒下、冷却清零：' + JSON.stringify(r));
+    assert(r.god === 'false,5,0', 'god 时不触发：' + JSON.stringify(r));
+    assert(r.terr === 'false,' + (1 + r.maxLife * 0.25) + ',true', '没有来源的致命伤害也触发：' + JSON.stringify(r));
+    return '回到 1 + 25%、窗口伤害 ×' + k.toFixed(3) + '、冷却 60 秒';
+  });
+
+  await step('烬卫被动·不倒和首领转阶段：首领转阶段（1.5 秒免疫）期间冷却照走、不清零，窗口照样减伤；转阶段不会再触发一次', async () => {
+    await loadRaw(15);
+    const r = await ev(() => {
+      const P = G.player, out = {};
+      U.arena('off');
+      U.fix();
+      try {
+        const b = G.spawnBoss('golem', P.x, P.z + 3.5, G.save.level);
+        b.awake = true; b.speed = b.speedBase = 0;
+        U.run(0.2);
+        b.hp = b.maxHp = 6000;
+        b.cd = 1e9;
+        G.debug.god(false);
+        P.iframe = 0;
+        P.life = P.maxLife;
+        const n0 = G.gpState().nUb; // 触发次数在同一个页面里累计
+        G.hurtPlayer(P.maxLife * 3, 'phys', b);
+        out.a = [P.dead, +(P.life - P.maxLife * 0.25).toFixed(6), G.gpState().nUb - n0].join(); // 1 点 + 25% 最大生命
+        const ctx = G.skillCtx(G.weaponBasic());
+        G.hitEnemy(b, ctx, (b.maxHp * 0.4) / G.avgHit(ctx), { quiet: true, poise: 0, w: 0 });
+        out.gate = [b.hp / b.maxHp, b.gateT > 0].join();
+        U.run(1.0);
+        b.cd = 1e9;
+        const g = G.gpState();
+        out.mid = [g.ubT.toFixed(2), g.ubCd.toFixed(2), b.gateT > 0].join();
+        P.life = P.maxLife;
+        P.iframe = 0;
+        const l0 = P.life;
+        G.hurtPlayer(100, 'fire', b);
+        out.dWin = l0 - P.life;
+        U.run(1.0);
+        out.end = [G.gpState().ubCd.toFixed(2), G.gpState().nUb - n0, b.gateT > 0].join();
+        G.debug.god(true);
+        G.clearEnemies();
+        return out;
+      } finally {
+        G.debug.god(true);
+        U.unfix();
+      }
+    });
+    assert(r.a === 'false,1,1' && r.gate === '0.7,true', '首领打出不倒、首领进转阶段：' + JSON.stringify(r));
+    assert(r.mid === '1.00,59.00,true' && r.end === '58.00,1,false' && Math.abs(r.dWin - 40) < 0.5, '转阶段期间窗口和冷却照走（1 秒后 1 / 59）、不清零、不另触发，窗口里 100 点火焰只扣 40：' + JSON.stringify(r));
+    return '转阶段里冷却 ' + r.mid.split(',')[1] + ' → ' + r.end.split(',')[0];
+  });
+
+  await step('烬卫被动·回炉：24 级起处决一个破绽中的精英，余火叠满、烬魄比 23 级多 15；终式自己接的处决只叠余火（冷静期里不加烬魄，返还照旧 30）', async () => {
+    const run = () => ev(() => {
+      const P = G.player, out = {};
+      U.arena('off');
+      U.fix();
+      try {
+        const el = U.mob('brute', 0, 2.2, { elite: true });
+        el.hp = el.maxHp = 1e6;
+        G.breakEnemy(el);
+        G.save.ult = 0;
+        P.ash.n = P.ash.t = 0;
+        const ok = G.execute(el);
+        for (let i = 0; i < 120 && P.exec; i++) G.tick(1 / 60);
+        out.exec = ok;
+        out.ult = G.save.ult || 0;
+        out.ash = P.ash.n;
+        out.nRf = G.gpState().nRf;
+        // 终式
+        G.clearEnemies();
+        U.run(3.5); // 冷静期过去
+        const e2 = U.mob('brute', 0, 3, { elite: true });
+        e2.hp = e2.maxHp = 1e6;
+        G.breakEnemy(e2);
+        U.cast(0);
+        for (let i = 0; i < 120 && P.exec; i++) G.tick(1 / 60);
+        out.fin = [G.save.ult, P.ash.n, G.state.stats.ultFin].join();
+        G.clearEnemies();
+        return out;
+      } finally {
+        U.unfix();
+      }
+    });
+    await loadRaw(23);
+    const a = await run();
+    await loadRaw(24);
+    const b = await run();
+    assert(a.exec && b.exec && a.ash === 0 && b.ash === 5 && a.nRf === 0 && b.nRf === 1, '回炉：处决后余火 23 级 0、24 级 5：' + JSON.stringify({ a, b }));
+    assert(Math.abs(b.ult - a.ult - 15) < 1e-6, '回炉：烬魄应多 15：' + JSON.stringify({ a, b }));
+    assert(a.fin === '30,0,1' && b.fin === '30,5,1', '终式：返还 30、不另加烬魄，24 级余火叠满：' + JSON.stringify({ a, b }));
+    return '处决烬魄 ' + a.ult.toFixed(1) + ' → ' + b.ult.toFixed(1) + '；终式返还 30';
+  });
+
+  await step('烬卫被动·炽身：35 级余火满 5 层时，地形不减速（状态栏没有「减速」）、出招时走速至少 60%、普通小怪打中不后仰，精英 / 首领照旧后仰、钩链照样拽；4 层或 34 级没有；打出终结技余火清空就没了', async () => {
+    const run = (n) => ev((n) => {
+      const P = G.player, W = G.world, out = {};
+      U.arena('off');
+      U.fix();
+      try {
+        P.ash.n = n;
+        P.ash.t = 8;
+        out.on = G.guardBlaze();
+        // 地形：真的走 terrainTick，只把「脚下是什么」换掉
+        const map = G.state.zone.map, hz0 = map.hazAny, hf = W.hazardAt, H = W.HAZ;
+        map.hazAny = H.slow;
+        W.hazardAt = () => H.slow;
+        G.tick(1 / 60);
+        out.slow = (G.groundBad() & 1) !== 0;
+        W.hazardAt = hf;
+        map.hazAny = hz0;
+        G.tick(1 / 60);
+        // 出招时走：按住右键挥空、同时往右走 1 秒（空挥打不中，余火不清）
+        const x0 = P.x;
+        G.input.mouse.b[2] = true;
+        G.input.keys.KeyD = true;
+        for (let i = 0; i < 60; i++) { P.ash.t = 8; G.tick(1 / 60); }
+        G.input.keys.KeyD = false;
+        G.input.mouse.b[2] = false;
+        out.walk = +(Math.abs(P.x - x0)).toFixed(3);
+        U.run(1.0);
+        // 受击后仰：数 W.play(P.ent, 'hit')
+        let hits = 0;
+        const play = W.play;
+        W.play = function (ent, name) { if (ent === P.ent && name === 'hit') hits++; return play.apply(this, arguments); };
+        G.debug.god(false);
+        const norm = U.mob('brute', 0, 3), eli = U.mob('brute', 2, 3, { elite: true });
+        P.life = P.maxLife;
+        const hurt = (src, ty) => { P.ash.n = n; P.ash.t = 8; P.iframe = 0; G.hurtPlayer(1, ty || 'phys', src); }; // 挨打会叠余火：每下之前放回 n 层
+        hurt(norm);
+        hurt({ x: norm.x, z: norm.z, owner: norm }); // 弹丸 / 预警圈带着 owner
+        out.flNorm = hits;
+        hurt(eli);
+        out.flElite = hits - out.flNorm;
+        hurt(null, 'fire');
+        out.flNone = hits - out.flNorm - out.flElite;
+        P.ash.n = n;
+        W.play = play;
+        G.debug.god(true);
+        out.after = G.guardBlaze();
+        // 钩链照样拽
+        const z0 = P.z;
+        out.hook = +G.encHookPlayer(P.x, P.z + 6, 2, 0).toFixed(2);
+        out.hz = +(P.z - z0).toFixed(2);
+        G.clearEnemies();
+        G.status.tick(performance.now(), true);
+        out.row = G.status.view().indexOf('blaze') >= 0;
+        // 终结技清空：打一套连招
+        const st = U.mob('brute', 0, 2.2);
+        st.hp = st.maxHp = 1e7;
+        P.ash.n = 5; P.ash.t = 8;
+        U.combo(st, 3);
+        out.clear = [P.ash.n, G.guardBlaze()].join();
+        G.clearEnemies();
+        return out;
+      } finally {
+        G.input.mouse.b[2] = false;
+        G.input.keys.KeyD = false;
+        U.unfix();
+      }
+    }, n);
+    await loadRaw(35);
+    const on = await run(5);
+    await loadRaw(35);
+    const n4 = await run(4);
+    await loadRaw(34);
+    const c34 = await run(5);
+    assert(on.on && !on.slow && on.row && on.after, '35 级满层：炽身在、地形不减速、状态栏有「炽身」：' + JSON.stringify(on));
+    assert(!n4.on && n4.slow && !n4.row && !c34.on && c34.slow, '4 层 / 34 级：没有炽身、照常减速：' + JSON.stringify({ n4, c34 }));
+    assert(on.flNorm === 0 && on.flElite === 1 && on.flNone === 1 && n4.flNorm === 2 && c34.flNorm === 2, '后仰：满层时普通小怪不让你后仰，精英 / 没有来源的照旧：' + JSON.stringify({ on, n4, c34 }));
+    const k = on.walk / n4.walk;
+    assert(k > 1.2 && Math.abs(n4.walk - c34.walk) < 0.02, '出招时走速：满层明显更快，4 层 = 34 级：' + JSON.stringify({ on: on.walk, n4: n4.walk, c34: c34.walk }));
+    assert(on.hook > 1.5 && on.hz > 1.5, '钩链照样拽：' + JSON.stringify(on));
+    assert(on.clear === '0,false', '终结技打出、余火清空后炽身就没了：' + JSON.stringify(on));
+    return '出招时 1 秒走 ' + on.walk + ' 米（4 层 ' + n4.walk + '，×' + k.toFixed(2) + '）';
+  });
+
+  await step('烬卫被动·焚心断强化：50 级放完焚心断 6 秒内，没有余火的终结技也按满层算（×1.5），过了 6 秒复原；49 级没有；状态栏有「焚心断强化」', async () => {
+    const run = () => ev(() => {
+      const P = G.player, out = {};
+      U.arena('off');
+      U.fix();
+      try {
+        U.cast(0);
+        out.empT = +G.gpState().empT.toFixed(2);
+        G.status.tick(performance.now(), true);
+        out.row = G.status.view().indexOf('guard-ult2') >= 0;
+        // 火圈留在落点：换到 12 米外的木桩上打
+        const od = T.openDir(16), go = Math.max(0, od.len - 3);
+        out.go = go;
+        T.tp(P.x + od.x * go, P.z + od.z * go);
+        const st = U.mob('brute', od.x * 2.2, od.z * 2.2);
+        st.hp = st.maxHp = 1e7;
+        P.ash.n = P.ash.t = 0;
+        const a = U.combo(st, 3);
+        out.kIn = a.length === 3 ? a[2].d / a[0].d : 0;
+        out.left = +G.gpState().empT.toFixed(2);
+        U.run(6);
+        P.ash.n = P.ash.t = 0;
+        const b = U.combo(st, 3);
+        out.kOut = b.length === 3 ? b[2].d / b[0].d : 0;
+        G.clearEnemies();
+        return out;
+      } finally {
+        U.unfix();
+      }
+    });
+    await loadRaw(49);
+    const a = await run();
+    await loadRaw(50);
+    const b = await run();
+    const k = b.kIn / a.kIn;
+    assert(a.empT === 0 && !a.row && b.empT > 5.9 && b.empT <= 6 && b.row && b.left > 0, '50 级放完焚心断有 6 秒窗口、状态栏一格：' + JSON.stringify({ a, b }));
+    assert(Math.abs(k - 1.5) < 0.02 && Math.abs(b.kOut / a.kOut - 1) < 0.01 && Math.abs(a.kIn / a.kOut - 1) < 0.01, '窗口里终结技 ×1.5、过后复原：' + JSON.stringify({ a, b }) + ' k=' + k.toFixed(3));
+    return '窗口里终结技 ×' + k.toFixed(3);
   });
 
   // ---------- 炉匠的职业被动（forge-passives）：稳膛 / 憋火 / 余热 / 弹药匠 / 熔流 ----------
