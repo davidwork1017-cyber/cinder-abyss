@@ -33344,11 +33344,12 @@
     if (!lit && !nw && !cb) return;
     const lo = qualId === 'low';
     if (lit) {
-      const n = lo ? 12 : 24, R = G.lampR(), span = ((Math.PI * 2) / n) * 0.42, a0 = wtime * 0.08;
+      // 一直开着的状态：暗的魂火青短虚线，不发亮（近白只给瞬间的反馈）；9 米的圈也只是地上一圈淡点
+      const n = lo ? 12 : 24, R = G.lampR(), span = ((Math.PI * 2) / n) * 0.22, a0 = wtime * 0.08;
       for (let i = 0; i < n; i++) {
         const a = a0 + (i / n) * Math.PI * 2, b = a + span;
-        ovBar(P.x + Math.sin(a) * R, 0.06, P.z + Math.cos(a) * R, P.x + Math.sin(b) * R, 0.06, P.z + Math.cos(b) * R, 0.07);
-        vsNow(VSH.bar, 0.95, 0.72, 0.32, 0.22, 0, 0);
+        ovBar(P.x + Math.sin(a) * R, 0.06, P.z + Math.cos(a) * R, P.x + Math.sin(b) * R, 0.06, P.z + Math.cos(b) * R, 0.06);
+        vsNow(VSH.bar, 0.16, 0.5, 0.44, 0, 0, 0);
       }
     }
     if (nw) {
@@ -33358,8 +33359,8 @@
         const blink = w.t < 2 && Math.floor(wtime * 6) % 2 === 1; // 快灭了：方波闪，灭的那几帧只留火芯
         const fn = lo ? 2 : 4;
         for (let i = 0; i < fn; i++) {
-          const a = (i / fn) * Math.PI * 2 + k, h = 0.14 + 0.16 * hash2(fr + i * 5 + k * 13, 37), sx = w.x + Math.sin(a) * 0.09, sz = w.z + Math.cos(a) * 0.09;
-          ovBar(sx, 0.05, sz, sx, 0.05 + (blink ? h * 0.4 : h), sz, 0.06);
+          const a = (i / fn) * Math.PI * 2 + k, h = 0.3 + 0.24 * hash2(fr + i * 5 + k * 13, 37), sx = w.x + Math.sin(a) * 0.12, sz = w.z + Math.cos(a) * 0.12;
+          ovBar(sx, 0.05, sz, sx, 0.05 + (blink ? h * 0.4 : h), sz, 0.09);
           vsNow(VSH.bar, 1.3, 0.78, 0.3, blink ? 0.3 : 0.75, 0, 0);
         }
         if (blink) continue;
@@ -33372,14 +33373,16 @@
       }
     }
     if (cb) {
-      const fr = Math.floor(wtime * 12), fn = lo ? 2 : 3;
+      // 共燃：攒着的召唤物脚下一圈短竖火边（橙，你的火点过去的；头顶是血条，不放那儿）
+      const fr = Math.floor(wtime * 12), fn = lo ? 3 : 6;
       for (const m of G.state.minions) {
         if (m.dead || !(m.cbT > 0)) continue;
-        const y0 = (m.height || 1.8) + 0.18;
+        const R = Math.min(0.9, (m.r || 0.45) + 0.15), sd = (m.born * 10) | 0;
         for (let i = 0; i < fn; i++) {
-          const ox = (i - (fn - 1) / 2) * 0.12, h = 0.12 + 0.12 * hash2(fr + i * 7, m.born * 10 | 0);
-          ovBar(m.x + ox, y0, m.z, m.x + ox * 0.6, y0 + h, m.z, 0.055);
-          vsNow(VSH.bar, 0.45, 1.15, 0.95, 0.6, 0, 0);
+          const a = (i / fn) * Math.PI * 2 + wtime * 0.9, h = 0.16 + 0.18 * hash2(fr + i * 7, sd);
+          const sx = m.x + Math.sin(a) * R, sz = m.z + Math.cos(a) * R;
+          ovBar(sx, 0.05, sz, sx, 0.05 + h, sz, 0.07);
+          vsNow(VSH.bar, 1.25, 0.55, 0.14, 0.6, 0, 0);
         }
       }
     }

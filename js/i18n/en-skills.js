@@ -1301,7 +1301,7 @@
     "谁打死的都算，只看敌人死的时候在不在灯下（{r} 米，长夜后 {r2} 米）。召唤物都满血时什么也不发生。游荡者按精英算。": "Any kill counts, as long as the enemy dies under the lamp ({r}m, {r2}m with Long Night). Nothing happens if every minion is at full Life. Wanderers count as elites.",
     "普攻打中敌人时，灯下离它最近的一只召唤物下一击 +{m}%": "When your Basic Attack hits, the minion under your lamp closest to that enemy deals +{m}% on its next hit",
     "每只召唤物最多攒 1 次，{t} 秒内没出手就散掉。每 {g} 秒最多点燃一只，一下打中好几个敌人也只算一次。只加它下一下打中的第一个敌人。": "Each minion holds 1 charge, lost if it doesn’t attack within {t}s. At most one minion every {g}s, even if one attack hits several enemies. Only the first enemy of its next hit gets the bonus.",
-    "灯下扩到 {r} 米，灯下的召唤物受到的伤害再 −{p}%": "Under the Lamp reaches {r}m; minions in it take a further −{p}% damage",
+    "灯下范围扩到 {r} 米，范围内的召唤物受到的伤害再 −{p}%": "Under the Lamp grows to {r}m; minions in range take a further −{p}% damage",
     "和灯下的减伤相加，共 −{t}%。引魂也按 {r} 米算。": "Adds to Under the Lamp's reduction for −{t}% in total. Soul Guide uses {r}m too.",
     "下一次召唤不耗魔力（手动或自动召唤都算）": "Your next summon costs no Mana (by hand or auto-summon)",
     "{n} 只召唤物攒着共燃：下一击 +{m}%": "{n} {n|minion} holding Shared Flame: +{m}% on the next hit",

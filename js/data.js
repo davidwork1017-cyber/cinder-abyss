@@ -3605,7 +3605,7 @@
     by('soul').alt = G.TF('谁打死的都算，只看敌人死的时候在不在灯下（{r} 米，长夜后 {r2} 米）。召唤物都满血时什么也不发生。游荡者按精英算。', { r: M.lit.r, r2: M.night.r });
     by('coburn').line = G.TF('普攻打中敌人时，灯下离它最近的一只召唤物下一击 +{m}%', { m: pc(M.coburn.more) });
     by('coburn').alt = G.TF('每只召唤物最多攒 1 次，{t} 秒内没出手就散掉。每 {g} 秒最多点燃一只，一下打中好几个敌人也只算一次。只加它下一下打中的第一个敌人。', { t: M.coburn.keep, g: M.coburn.gap });
-    by('night').line = G.TF('灯下扩到 {r} 米，灯下的召唤物受到的伤害再 −{p}%', { r: M.night.r, p: M.night.less });
+    by('night').line = G.TF('灯下范围扩到 {r} 米，范围内的召唤物受到的伤害再 −{p}%', { r: M.night.r, p: M.night.less });
     by('night').alt = G.TF('和灯下的减伤相加，共 −{t}%。引魂也按 {r} 米算。', { t: M.lit.less + M.night.less, r: M.night.r });
   }
   // 枪械超载的说明：数字都从 G.ULT.forge 取
