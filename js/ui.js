@@ -585,6 +585,14 @@
     void f.root.offsetWidth;
     f.root.classList.add('deny');
   }
+  // 首领过门槛补了一次生命药剂（enemies.js gateStart）：药剂图标亮一下、轻轻一跳（只动这个小图标，不出文字）
+  function flaskGain(kind) {
+    const f = kind === 'life' ? hud.flaskLife : hud.flaskMana;
+    if (!f || !f.root) return;
+    f.root.classList.remove('gain');
+    void f.root.offsetWidth;
+    f.root.classList.add('gain');
+  }
   function setFlask(f, charges) {
     for (let i = 0; i < 3; i++) {
       const q = Math.round(G.clamp(charges - i, 0, 1) * 20) / 20;
@@ -5000,7 +5008,7 @@
       G.T('<p>动作中的按键会被记住，能出手时立刻放出。<b>翻滚可以取消挥砍</b>。</p>') +
       G.T('<p><b>架势</b>：精英和首领血条下的白条，命中削减，几秒不挨打回复。打空后露出<b class="c-gold">破绽</b>：停止出招，受到的伤害 +25%。</p>') +
       G.T('<p><b>处决</b>：对破绽中的敌人按 <kbd>F</kbd>，无敌重创，回复生命、魔力和药剂。首领每被击破一次，架势更难打空。</p>') +
-      G.TF('<p><b>首领转阶段</b>：生命打到 {a} 和 {b} 时，首领各停手约 {t} 秒，期间<b>免疫</b>伤害，也打不出破绽。打穿门槛的那部分伤害不算。</p>', { a: Math.round(G.GATE.at[0] * 100) + '%', b: Math.round(G.GATE.at[1] * 100) + '%', t: G.GATE.t }) +
+      G.TF('<p><b>首领转阶段</b>：生命打到 {a} 和 {b} 时，首领各停手约 {t} 秒，期间<b>免疫</b>伤害，也打不出破绽。打穿门槛的那部分伤害不算。每过一道门槛补 1 次生命药剂。</p>', { a: Math.round(G.GATE.at[0] * 100) + '%', b: Math.round(G.GATE.at[1] * 100) + '%', t: G.GATE.t }) +
       helpPassives()
     ],
     ['skill', G.T('技能'), () =>
@@ -10989,6 +10997,7 @@
     ultReady,
     ultDeny,
     flaskDeny,
+    flaskGain,
     encNote,
     encNotes: () => encHud.notes.slice(),
     // 测试用：忘掉「这次游戏已经提示过哪几种异兆的用法」

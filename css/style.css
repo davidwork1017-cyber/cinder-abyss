@@ -312,6 +312,20 @@ html.touch-ui #boss-box.has-ep #boss-ep { display: none; } /* 触屏不写名号
 @media (prefers-reduced-motion: reduce) {
   .flask.deny .flask-body { animation: fl-deny-still 0.5s ease-out; }
 }
+/* 首领过门槛补了一次生命药剂（boss-hp）：小图标亮一下、轻轻一跳；减少动态效果时只亮 */
+.flask.gain .flask-body { animation: fl-gain 0.6s ease-out; }
+@keyframes fl-gain {
+  0%, 100% { transform: translateY(0); filter: brightness(1); }
+  25% { transform: translateY(-4px); filter: brightness(1.7); }
+  60% { transform: translateY(0); filter: brightness(1.35); }
+}
+@keyframes fl-gain-still {
+  0%, 100% { filter: brightness(1); }
+  30% { filter: brightness(1.7); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .flask.gain .flask-body { animation: fl-gain-still 0.6s ease-out; }
+}
 .flask-body {
   position: relative;
   display: flex;

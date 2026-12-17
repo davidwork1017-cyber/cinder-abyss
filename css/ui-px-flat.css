@@ -37,6 +37,12 @@ html.ui-px .flask.deny .flask-body { animation: px-fl-deny 0.36s ease-out; }
 @media (prefers-reduced-motion: reduce) {
   html.ui-px .flask.deny .flask-body { animation: px-fl-deny-still 0.5s ease-out; }
 }
+html.ui-px .flask.gain .flask-body { animation: px-fl-gain 0.6s ease-out; }
+@keyframes px-fl-gain { 0%, 100% { transform: translateY(0); filter: brightness(1); } 25% { transform: translateY(-4px); filter: brightness(1.7); } 60% { transform: translateY(0); filter: brightness(1.35); } }
+@keyframes px-fl-gain-still { 0%, 100% { filter: brightness(1); } 30% { filter: brightness(1.7); } }
+@media (prefers-reduced-motion: reduce) {
+  html.ui-px .flask.gain .flask-body { animation: px-fl-gain-still 0.6s ease-out; }
+}
 html.ui-px .flask-body { background: rgba(7, 6, 10, 0.95); border: var(--bw, 1px) solid #7c5232; border-radius: 0; box-shadow: var(--sh, 2px) var(--sh, 2px) 0 rgba(7, 6, 10, 0.6); }
 html.ui-px .flask-body::before { background: #40281c; border: var(--bw, 1px) solid #7c5232; border-bottom: none; border-radius: 0; }
 html.ui-px .pip { background: #07060a; }
