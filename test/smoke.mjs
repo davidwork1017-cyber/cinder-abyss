@@ -33162,13 +33162,13 @@ async function ultSteps() {
     for (const [id, line, alt, ic] of t) assert(line && !/undefined|NaN|\{/.test(line + alt) && ic, '引星人「' + id + '」的说明 / 图标：' + JSON.stringify([line, alt, ic]));
     const by = Object.fromEntries(t.map((x) => [x[0], x[1]]));
     const byA = Object.fromEntries(t.map((x) => [x[0], x[2]]));
-    assert(/4 次/.test(by.spark) && /150%/.test(by.spark) && /2 米/.test(by.spark) && /25%/.test(by.clash) && /3 秒/.test(by.trail) && /1 次/.test(by.trail) && /3 次/.test(by.sky) && /3 米/.test(by.pull) && /1 米/.test(by.pull) && /75%/.test(by.spark) && /减半/.test(byA.clash), '引星人说明里的数字：' + JSON.stringify(by));
+    assert(/4 次/.test(by.spark) && /150%/.test(by.spark) && /2 米/.test(by.spark) && /25%/.test(by.clash) && /3 秒/.test(by.trail) && /1 次/.test(by.trail) && /3 次/.test(by.sky) && /2 米/.test(by.pull) && /0\.6 米/.test(by.pull) && /75%/.test(by.spark) && /25%/.test(byA.spark) && /精英/.test(by.clash) && /普通小怪不会相激/.test(byA.clash), '引星人说明里的数字：' + JSON.stringify(by));
     const ok = await ev(() => ['basic_staff', 'basic_runebow', 'basic_eagle', 'meteor', 'arc', 'nova', 'thrall'].map((id) => id + ':' + (G.starSpCastOk(id) ? 1 : 0)).join());
     assert(ok === 'basic_staff:1,basic_runebow:1,basic_eagle:1,meteor:1,arc:1,nova:0,thrall:0', '算施法的：普攻、射击、法术、放雷塔；光环、召唤不算：' + ok);
     return '7 条按等级解锁；老存档 1–50 级读写不多键';
   });
 
-  await step('引星人被动·星火：每施法 4 次落一颗小坠星（长杖普攻、符文弓射击都算），伤害 = 普攻一下 × 1.5（2 米内旁边的 × 0.75），元素火 → 冰 → 雷轮流；状态栏「星火」n/4；夜猎（没有这条被动）不落；坠星照常攒烬魄', async () => {
+  await step('引星人被动·星火：每施法 4 次落一颗小坠星（长杖普攻、符文弓射击都算），伤害 = 普攻一下 × 1.5（2 米内旁边的 × 0.75，普通小怪再 × 0.25），元素火 → 冰 → 雷轮流；状态栏「星火」n/4；夜猎（没有这条被动）不落；坠星照常攒烬魄', async () => {
     const res = {};
     for (const [cls, w] of [['star', 'staff'], ['star', 'runebow'], ['hunt', 'huntbow']]) {
       await loadRaw(12, null, cls);
@@ -33178,6 +33178,7 @@ async function ultSteps() {
         SPX.set();
         U.wpn(w);
         const t = SU1.big(0, 7), tp = SU1.p(0, 7), o = SU1.big(1.4, 7.2), op = SU1.p(1.4, 7.2), far = SU1.big(0, 10.5), fp = SU1.p(0, 10.5);
+        t.elite = true; // 目标是精英（整倍）；旁边的 o 是普通小怪（溅射 × 普通小怪折扣）
         let row = '', tip = '';
         const r = SPX.run({ t, sec: 9, pin: [[t, tp], [o, op], [far, fp]], each: (i) => {
           if (i === 61) { G.status.tick(performance.now(), true); row = G.status.view().includes('starfire') ? 'on' : 'off'; tip = G.status.tipHtml('starfire') || ''; }
@@ -33190,7 +33191,7 @@ async function ultSteps() {
     const S = res['star-staff'], R = res['star-runebow'], H = res['hunt-huntbow'];
     for (const [k, v] of [['长杖', S], ['符文弓', R]]) {
       assert(v.casts >= 8 && v.nMet === Math.floor(v.casts / 4), k + '：每 4 次施法一颗：' + JSON.stringify(res));
-      assert(v.met.length && v.met.every((m) => Math.abs(m.k - (m.e === 'A' ? 1.5 : 0.75)) < 0.02), k + '：吸到的目标 = 普攻一下 × 1.5，旁边的 × 0.75：' + JSON.stringify(v.met));
+      assert(v.met.length && v.met.every((m) => Math.abs(m.k - (m.e === 'A' ? 1.5 : 0.75 * 0.25)) < 0.02), k + '：吸到的精英 = 普攻一下 × 1.5，旁边的普通小怪 × 0.75 × 0.25：' + JSON.stringify(v.met));
       assert(v.els.startsWith('fire,cold,light'), k + '：元素火 → 冰 → 雷轮流：' + v.els);
       assert(v.a >= v.nMet - 1 && v.o >= 1, k + '：2 米内的两个都挨（10.5 米外的不挨）：' + JSON.stringify(v));
     }
@@ -33199,7 +33200,7 @@ async function ultSteps() {
     return '长杖 ' + S.casts + ' 次施法 ' + S.nMet + ' 颗、符文弓 ' + R.casts + ' 次 ' + R.nMet + ' 颗；×' + S.met[0].k;
   });
 
-  await step('引星人被动·相激：4 级起，冰异常值 ≥ 25% 的敌人挨了火：额外一下 = 普攻一下 × (1 + 2 × 两条之和)，冰、火异常值清零，1 秒内同一个敌人不再相激；同元素、不到 25%、3 级都不触发；9 级起每次相激烬魄 +2', async () => {
+  await step('引星人被动·相激：4 级起，冰异常值 ≥ 25% 的精英挨了火：额外一下 = 普攻一下 × (1 + 2 × 两条之和)，冰、火异常值清零，1 秒内同一个敌人不再相激；同元素、不到 25%、3 级都不触发；9 级起每次相激烬魄 +2', async () => {
     const res = {};
     for (const L of [3, 4, 12]) {
       await loadRaw(L, null, 'star');
@@ -33216,6 +33217,7 @@ async function ultSteps() {
           const a = mk(-2); a.bu.cold = 0.5;
           a.elite = true; // 精英：整倍（普通小怪身上 × G.STAR.clash.mob）
           const g = mk(6); g.bu.cold = 0.5;
+          g.elite = true;
           G.save.ult = 0;
           const u0 = G.save.ult || 0;
           fireHit(a);
@@ -33230,15 +33232,15 @@ async function ultSteps() {
           fireHit(a);
           const cdAfter = got.length;
           U.run(0.6);
-          g.bu.cold = 0.5;
-          fireHit(g); // 普通小怪：× mob
-          const mob = got.length > cdAfter ? got[got.length - 1].v : 0;
+          const m = mk(4); m.bu.cold = 0.5;
+          fireHit(m); // 普通小怪：不相激，冰异常值不清
+          const mob = got.length - cdAfter, mobCold = +m.bu.cold.toFixed(2);
           const n2 = got.length;
           U.run(0.6);
           const b = mk(0); b.bu.fire = 0.5; fireHit(b); // 同元素
           const c = mk(2); c.bu.cold = 0.2; fireHit(c); // 不到 25%
           const sameLow = got.length - n2;
-          return { one, after, du, cdN, cdAfter, gapN, mob, sameLow, basic, ult: !!G.ULT && G.cpHas('ult') };
+          return { one, after, du, cdN, cdAfter, gapN, mob, mobCold, sameLow, basic, ult: !!G.ULT && G.cpHas('ult') };
         } finally {
           G.hitEnemy = h0;
           SPX.done();
@@ -33251,10 +33253,10 @@ async function ultSteps() {
       assert(r.one.length === 1 && r.one[0].el === 'fire' && Math.abs(r.one[0].v / r.basic - 2) < 0.02, L + ' 级：一下火打在 50% 冰的精英上，额外 ×2（这一下灌的火 ≈ 0）：' + JSON.stringify(r));
       assert(r.after[0] === 0 && r.after[1] === 0, L + ' 级：冰、火异常值清零：' + JSON.stringify(r.after));
       assert(r.cdN === 1 && r.cdAfter === 2 && r.sameLow === 0, L + ' 级：1 秒一次、同元素和不到 25% 不触发：' + JSON.stringify(r));
-      assert(r.gapN === 0 && Math.abs(r.mob / r.basic - 1) < 0.02, L + ' 级：紧接着（0.5 秒内）打别的敌人不相激；普通小怪身上减半（×1）：' + JSON.stringify(r));
+      assert(r.gapN === 0 && r.mob === 0 && r.mobCold >= 0.5, L + ' 级：紧接着（0.5 秒内）打别的精英不相激；普通小怪不相激、异常值不清：' + JSON.stringify(r));
     }
     assert(res[4].du === 0 && Math.abs(res[12].du - 2) < 0.05, '9 级起每次相激烬魄 +2（4 级还没有烬魄）：' + JSON.stringify([res[4].du, res[12].du]));
-    return '精英 ×' + (res[4].one[0].v / res[4].basic).toFixed(2) + '、小怪 ×' + (res[4].mob / res[4].basic).toFixed(2) + '（50% 冰 + 火）';
+    return '精英 ×' + (res[4].one[0].v / res[4].basic).toFixed(2) + '（50% 冰 + 火）；普通小怪不相激';
   });
 
   await step('引星人被动·星轨：15 级起坠星落地留下 3 秒星轨，长杖的灵弹穿过它多弹跳 1 次，打到 4 米外的第二个靶子；射击的箭不加；14 级不弹；星轨 3 秒后收掉', async () => {
@@ -33302,7 +33304,7 @@ async function ultSteps() {
     return '23 级 ' + res[23].casts + ' 次 → ' + res[23].nMet + ' 颗；24 级 ' + res[24].casts + ' 次 → ' + res[24].nMet + ' 颗';
   });
 
-  await step('引星人被动·引星：35 级坠星把 3 米内的普通小怪往落点拉 1 米左右（之后 0.3 秒不被同一下施法的灵弹推开）；精英不拉；34 级不拉', async () => {
+  await step('引星人被动·引星：35 级坠星把 2 米内的普通小怪往落点拉 0.6 米左右（之后 0.3 秒不被同一下施法的灵弹推开）；精英不拉；34 级不拉', async () => {
     const res = {};
     for (const L of [34, 35]) {
       await loadRaw(L, null, 'star');
@@ -33311,7 +33313,7 @@ async function ultSteps() {
       res[L] = await ev(() => {
         SPX.set();
         const t = SU1.big(0, 7), tp = SU1.p(0, 7);
-        const m = SU1.mob('husk', 2.6, 7), e = SU1.mob('husk', -2.6, 7, { elite: true });
+        const m = SU1.mob('husk', 1.8, 7), e = SU1.mob('husk', -1.8, 7, { elite: true });
         for (const x of [m, e]) { x.hp = x.maxHp = 1e8; x.buTh = 1e15; }
         const d0 = [Math.hypot(m.x - tp.x, m.z - tp.z), Math.hypot(e.x - tp.x, e.z - tp.z)];
         // 按到第一颗坠星落地为止（4 次施法约 2.2 秒 + 0.3 秒下落）
@@ -33326,7 +33328,7 @@ async function ultSteps() {
     }
     const a = res[34], b = res[35];
     assert(a.n === 0 && a.d2[0] >= a.d0[0] - 0.2, '34 级不拉：' + JSON.stringify(res));
-    assert(b.nMet === 1 && b.n >= 1 && b.d0[0] - b.d2[0] >= 0.7 && b.d0[0] - b.d2[0] <= 1.2 && b.d2[1] >= b.d0[1] - 0.2, '35 级拉普通小怪、不拉精英：' + JSON.stringify(res));
+    assert(b.nMet === 1 && b.n >= 1 && b.d0[0] - b.d2[0] >= 0.35 && b.d0[0] - b.d2[0] <= 0.85 && b.d2[1] >= b.d0[1] - 0.2, '35 级拉普通小怪、不拉精英：' + JSON.stringify(res));
     return '小怪离落点 ' + b.d0[0] + ' → ' + b.d2[0] + ' 米；精英 ' + b.d0[1] + ' → ' + b.d2[1];
   });
 

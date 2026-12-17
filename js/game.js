@@ -14026,7 +14026,7 @@
       const ctx = starCtx(s.el, 1), mult = s.dmg / Math.max(1e-6, G.avgHit(ctx));
       for (const e of enemiesIn(s.x, s.z, S.r)) {
         if (!losClear(s.x, s.z, e.x, e.z)) continue;
-        G.hitEnemy(e, ctx, e === s.tgt || !s.tgt ? mult : mult * S.splash, { ang: Math.atan2(e.x - s.x, e.z - s.z), w: 1, kb: CP.has.pull ? 0 : 0.4, poise: 0, quiet: true, noImpact: true }); // 引星：不往外推（往里拉）
+        G.hitEnemy(e, ctx, (e === s.tgt || !s.tgt ? mult : mult * S.splash) * (spBig(e) ? 1 : S.mob), { ang: Math.atan2(e.x - s.x, e.z - s.z), w: 1, kb: CP.has.pull ? 0 : 0.4, poise: 0, quiet: true, noImpact: true }); // 引星：不往外推（往里拉）
         SP.nMetHit++;
       }
     }
@@ -14078,8 +14078,10 @@
     }
   }
   // 相激：这一击带着元素 B（这一击里最多的那种元素），敌人另一种元素 A 的异常值 ≥ gate。排进触发队列（和爆燃一样在最外层结算）
+  // 精英、游荡者、首领（星火对普通小怪打折，相激只对这些）
+  const spBig = (e) => !!(e.elite || e.isBoss || e.title);
   function starClash(e, hit) {
-    if (e.clashT > state.time || SP.cGap > state.time || !e.bu) return;
+    if (!spBig(e) || e.clashT > state.time || SP.cGap > state.time || !e.bu) return;
     let B = null, bv = 0;
     for (const t of G.ELEMS) if (hit.parts[t] > bv) { bv = hit.parts[t]; B = t; }
     if (!B) return;
@@ -14092,7 +14094,7 @@
     if (A === 'fire' || B === 'fire') e.buFire = e.buFireN = 0; // 爆燃的平均每击跟着火焰异常值走
     e.clashT = state.time + C.cd;
     SP.cGap = state.time + C.gap; // 一群怪里接连相激：所有敌人合起来每 gap 秒最多一次
-    queueProc(procQ, { t: 'clash', e, A, B, v: starBasicHit() * (C.base + C.per * (av + b)) * (e.elite || e.isBoss || e.title ? 1 : C.mob) });
+    queueProc(procQ, { t: 'clash', e, A, B, v: starBasicHit() * (C.base + C.per * (av + b)) });
   }
   function clashBurst(p) {
     const e = p.e;
