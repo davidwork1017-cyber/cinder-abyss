@@ -33345,7 +33345,7 @@
     const lo = qualId === 'low';
     if (lit) {
       // 一直开着的状态：暗的魂火青短虚线，不发亮（近白只给瞬间的反馈）；9 米的圈也只是地上一圈淡点
-      const n = lo ? 12 : 24, R = G.lampR(), span = ((Math.PI * 2) / n) * 0.22, a0 = wtime * 0.08;
+      const n = lo ? 12 : 24, R = G.lampLitR(), span = ((Math.PI * 2) / n) * 0.22, a0 = wtime * 0.08;
       for (let i = 0; i < n; i++) {
         const a = a0 + (i / n) * Math.PI * 2, b = a + span;
         ovBar(P.x + Math.sin(a) * R, 0.06, P.z + Math.cos(a) * R, P.x + Math.sin(b) * R, 0.06, P.z + Math.cos(b) * R, 0.06);

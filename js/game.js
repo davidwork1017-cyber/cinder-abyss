@@ -12947,15 +12947,15 @@
 
   // ---------- 掌灯人：灯下 / 续烬 / 引魂 / 共燃 / 长夜（lamp-passives）----------
   // 数值在 G.LAMP。全按模拟时间；引魂、共燃挑召唤物按距离 / 生命比例，没有随机数。没有这些被动时钩子都不进。
-  // 灯芯、共燃、免费召唤都不存档（换区域时地上的灯芯散掉）。长夜改的是灯下的半径（G.lampR）和减伤，续烬的免费在 skillCtx 的消耗里
+  // 灯芯、共燃、免费召唤都不存档（换区域时地上的灯芯散掉）。长夜改的是灯下的半径（G.lampLitR）和减伤，续烬的免费在 skillCtx 的消耗里
   // （LP 定义在上面，和 CP / GD 放在一起）
   // 灯下：这只召唤物在不在你身边的灯光里
   function lampLit(m) {
-    return !!CP.has.lit && !P.dead && !m.dead && dist(m.x, m.z, P.x, P.z) <= G.lampR();
+    return !!CP.has.lit && !P.dead && !m.dead && dist(m.x, m.z, P.x, P.z) <= G.lampLitR();
   }
   G.lampLitOn = () => !!CP.has.lit && !P.dead;
   G.lampLit = lampLit;
-  G.lampR = () => (CP.has.night ? G.LAMP.night.r : G.LAMP.lit.r); // 灯下的半径（长夜扩大）
+  G.lampLitR = () => (CP.has.night ? G.LAMP.night.r : G.LAMP.lit.r); // 灯下的半径（长夜扩大）
   G.lampLitHaste = (m) => (lampLit(m) ? 1 + G.LAMP.lit.haste : 1); // minions.js：和提灯的小灯 / 灯海取高的那个
   G.lampLitK = (m) => (CP.has.lit && lampLit(m) ? 1 - (G.LAMP.lit.less + (CP.has.night ? G.LAMP.night.less : 0)) / 100 : 1); // hurtMinion：受到的伤害（长夜再减）
   // 续烬：召唤物倒下（minions.js 的 hurtMinion 里，只给召唤技能召出来的）
@@ -12983,7 +12983,7 @@
   }
   // 引魂：敌人死在灯下（谁打死的都算）
   function lampSoul(e) {
-    if (P.dead || dist(e.x, e.z, P.x, P.z) > G.lampR()) return;
+    if (P.dead || dist(e.x, e.z, P.x, P.z) > G.lampLitR()) return;
     let best = null, bf = 1;
     for (const m of state.minions) {
       if (m.dead || !(m.maxHp > 0) || m.hp >= m.maxHp) continue;

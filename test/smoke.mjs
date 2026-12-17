@@ -33785,7 +33785,7 @@ async function ultSteps() {
         G.hurtMinion(b, 20, 'fire');
         out.dr8 = +((a.maxHp - a.hp) / (b.maxHp - b.hp)).toFixed(3);
         out.lit8 = G.lampLit(a);
-        out.r = G.lampR();
+        out.r = G.lampLitR();
         // 引魂：敌人死在 8 米
         a.hp = a.maxHp * 0.5; b.hp = b.maxHp;
         const e = U.mob('husk', 0, 8); e.hp = 1; G.killEnemy(e, {});
