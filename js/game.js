@@ -5628,7 +5628,7 @@
           break;
         }
         if (p.owner === 'p') {
-          if (SP.trails.length && !p.trailed && !p.minion) starTrailCross(p); // 星轨：穿过的多连锁一次（star-passives）
+          if (SP.trails.length && !p.trailed && !p.minion && (G.STAR.trail.arrows || spellProj(p))) starTrailCross(p); // 星轨：穿过的法术投射物多连锁一次（star-passives）
           if (p.skip) continue; // 跳焰飞在半空：不碰敌人，落地才炸
           for (const e of state.enemies) {
             if (e.dead || p.hit.has(e)) continue;
@@ -13961,7 +13961,7 @@
   // ---------- 引星人：星火 / 相激 / 星轨 / 满天 / 引星（star-passives）----------
   // 数值在 G.STAR。全按模拟时间、没有随机数（元素按顺序轮流，落点按位置挑）；没有这些被动时 SP 一直是空的，钩子都不进。都不存档
   //   n 这一轮施法了几次；ei 下一颗坠星的元素序号；mets 半空的坠星（对象池，用完的槽位复用）；trails 地上的星轨；n* 次数（测试 / 平衡实验读）
-  const SP = (P.sp = { n: 0, ei: 0, mets: [], mn: 0, trails: [], nMet: 0, nMetHit: 0, nClash: 0, clashDmg: 0, nChain: 0, nPull: 0 });
+  const SP = (P.sp = { n: 0, ei: 0, mets: [], mn: 0, trails: [], cGap: 0, actAt: -1e9, mAt: -1e9, nMet: 0, nMetHit: 0, nClash: 0, clashDmg: 0, nChain: 0, nPull: 0 });
   const spEvery = () => (CP.has.sky ? G.STAR.spark.sky : G.STAR.spark.every);
   // 算不算施法：和天裂强化同一套（普攻 / 射击 / 法术 / 武器技；光环、召唤不算）。雷塔劈的雷不走施法，本来就进不来
   function spCastOk(id) {
@@ -13970,7 +13970,7 @@
     return !!(sk.basic || (sk.tags && sk.tags.indexOf('spell') >= 0) || G.weaponSkill() === id);
   }
   // 落点：准星 snap 米内、看得见的敌人里离准星最近的；没有就落在准星上（离你最远 range 米）
-  const _spAt = { x: 0, z: 0 };
+  const _spAt = { x: 0, z: 0, e: null };
   function spTarget(S) {
     const m = G.input.mouse;
     let x = m.wx, z = m.wz, bd = S.snap;
@@ -13981,6 +13981,7 @@
     }
     _spAt.x = x;
     _spAt.z = z;
+    _spAt.e = null;
     for (const e of state.enemies) {
       if (e.dead || e.executed) continue;
       const q = dist(e.x, e.z, x, z);
@@ -13988,21 +13989,24 @@
       bd = q;
       _spAt.x = e.x;
       _spAt.z = e.z;
+      _spAt.e = e;
     }
     return _spAt;
   }
   // 星火：施法的那一刻（各处 PST.cast 旁边）。数到第 every 次就落一颗
   function starSpark(id) {
     if (!spCastOk(id)) return;
+    if (SP.n + 1 >= spEvery() && state.time - SP.mAt < G.STAR.spark.gap) return; // 数满了但离上一颗不到 gap 秒：这一下不算，等着
     SP.n++;
     if (SP.n < spEvery()) return;
     SP.n = 0;
+    SP.mAt = state.time;
     const S = G.STAR.spark, at = spTarget(S), el = S.els[SP.ei % S.els.length];
     SP.ei = (SP.ei + 1) % S.els.length;
     let s = null;
     for (let i = 0; i < SP.mn; i++) if (!SP.mets[i].on) { s = SP.mets[i]; break; }
     if (!s) {
-      if (SP.mn >= SP.mets.length) SP.mets.push({ on: false, x: 0, z: 0, t: 0, dmg: 0, el: 'fire' });
+      if (SP.mn >= SP.mets.length) SP.mets.push({ on: false, x: 0, z: 0, t: 0, dmg: 0, el: 'fire', tgt: null });
       s = SP.mets[SP.mn++];
     }
     s.on = true;
@@ -14010,6 +14014,7 @@
     s.z = at.z;
     s.t = S.fall;
     s.el = el;
+    s.tgt = at.e;
     s.dmg = starBasicHit() * S.mult;
     SP.nMet++;
     if (G.world.starSmall) G.world.starSmall(s.x, s.z, S.r, S.fall, el);
@@ -14021,17 +14026,18 @@
       const ctx = starCtx(s.el, 1), mult = s.dmg / Math.max(1e-6, G.avgHit(ctx));
       for (const e of enemiesIn(s.x, s.z, S.r)) {
         if (!losClear(s.x, s.z, e.x, e.z)) continue;
-        G.hitEnemy(e, ctx, mult, { ang: Math.atan2(e.x - s.x, e.z - s.z), w: 1, kb: CP.has.pull ? 0 : 0.4, poise: 0, quiet: true, noImpact: true }); // 引星：不往外推（往里拉）
+        G.hitEnemy(e, ctx, e === s.tgt || !s.tgt ? mult : mult * S.splash, { ang: Math.atan2(e.x - s.x, e.z - s.z), w: 1, kb: CP.has.pull ? 0 : 0.4, poise: 0, quiet: true, noImpact: true }); // 引星：不往外推（往里拉）
         SP.nMetHit++;
       }
     }
     if (W.starSmallLand) W.starSmallLand(s.x, s.z, S.r, s.el);
     if (CP.has.trail) {
       const T = G.STAR.trail;
-      SP.trails.push({ x: s.x, z: s.z, t: T.dur, el: s.el });
+      SP.trails.push({ x: s.x, z: s.z, t: T.dur, el: s.el, left: T.cap || Infinity });
       if (W.starTrail) W.starTrail(s.x, s.z, T.r, T.dur, s.el);
     }
     if (CP.has.pull) starPull(s.x, s.z);
+    s.tgt = null;
   }
   // 引星：往落点拉普通小怪（渊陷的牵引：每秒 voidPull / √体重 米，拉 d / voidPull 秒；到落点 0.6 米以内就停）
   function starPull(x, z) {
@@ -14049,20 +14055,31 @@
     }
     SP.nPull += n;
   }
+  // 星轨：带法术标签的投射物（灵弹、法术宝石的）
+  function spellProj(p) {
+    const sk = p.ctx && p.ctx.sk;
+    return !!(sk && sk.tags && sk.tags.indexOf('spell') >= 0);
+  }
   // 星轨：你的投射物穿过地上的星轨时多连锁一次（每个投射物一次）
   function starTrailCross(p) {
     const r = G.STAR.trail.r;
-    for (const t of SP.trails) {
+    for (let i = 0; i < SP.trails.length; i++) {
+      const t = SP.trails[i];
       if (dist(p.x, p.z, t.x, t.z) > r) continue;
       p.trailed = true;
       p.chain = (p.chain || 0) + G.STAR.trail.chain;
       SP.nChain++;
+      if (--t.left <= 0) {
+        // 用完了：星轨散掉（画面上的虚线跟着收）
+        SP.trails.splice(i, 1);
+        if (G.world.starTrailEnd) G.world.starTrailEnd(t.x, t.z);
+      }
       return;
     }
   }
   // 相激：这一击带着元素 B（这一击里最多的那种元素），敌人另一种元素 A 的异常值 ≥ gate。排进触发队列（和爆燃一样在最外层结算）
   function starClash(e, hit) {
-    if (e.clashT > state.time || !e.bu) return;
+    if (e.clashT > state.time || SP.cGap > state.time || !e.bu) return;
     let B = null, bv = 0;
     for (const t of G.ELEMS) if (hit.parts[t] > bv) { bv = hit.parts[t]; B = t; }
     if (!B) return;
@@ -14074,7 +14091,8 @@
     e.bu[A] = e.bu[B] = 0;
     if (A === 'fire' || B === 'fire') e.buFire = e.buFireN = 0; // 爆燃的平均每击跟着火焰异常值走
     e.clashT = state.time + C.cd;
-    queueProc(procQ, { t: 'clash', e, A, B, v: starBasicHit() * (C.base + C.per * (av + b)) });
+    SP.cGap = state.time + C.gap; // 一群怪里接连相激：所有敌人合起来每 gap 秒最多一次
+    queueProc(procQ, { t: 'clash', e, A, B, v: starBasicHit() * (C.base + C.per * (av + b)) * (e.elite || e.isBoss || e.title ? 1 : C.mob) });
   }
   function clashBurst(p) {
     const e = p.e;
@@ -14087,7 +14105,11 @@
     if (W.starClash) W.starClash(e.x, e.z, e.r || 0.6, h, p.A, p.B);
     if (e.isBoss || e.elite || tagOk('clash', e.x, e.z)) W.text(e.x, e.z, G.T('相激'), '#b9d8ff', e.isBoss ? 24 : 20, { kind: 'tag', y: Math.min(3.4, h * (e.elite ? 1.3 : 1)) + 0.3, py: e.isBoss ? -30 : 0 });
     G.sfx('impact', { type: p.B, w: 1, crit: false });
-    if (CP.ult) ultGain(G.ULT.gain.act); // 职业动作（DESIGN §5.2）：和伤害一样受放完后的冷静期限制
+    // 职业动作（DESIGN §5.2）：和伤害一样受放完后的冷静期限制；每 actCd 秒最多给一次（怪群里接连相激不刷烬魄）
+    if (CP.ult && state.time - SP.actAt >= G.STAR.clash.actCd) {
+      SP.actAt = state.time;
+      ultGain(G.ULT.gain.act);
+    }
   }
   function spTick(dt) {
     let live = 0;
@@ -14109,6 +14131,8 @@
     for (let i = 0; i < SP.mn; i++) SP.mets[i].on = false;
     SP.mn = 0;
     SP.trails.length = 0;
+    SP.cGap = 0;
+    SP.actAt = SP.mAt = -1e9;
     if (all) SP.n = SP.ei = 0;
   }
   // 测试 / 平衡实验 / 状态栏用
