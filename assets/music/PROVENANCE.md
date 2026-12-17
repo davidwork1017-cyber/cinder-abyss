@@ -29,7 +29,7 @@
 - 候选：`title_main/take01`（种子 10036，源文件 sha256 `52c19c84dd6665fddf1f8242920c511068ec9156cdf8806e41b779a7b414f9e4`，审核仓库 db4a345）
 - 生成：ACE-Step 1.5 turbo (AIO, ComfyUI repack)，8 步，cfg 1，euler / simple，70 BPM，D minor (dorian)，4/4；保存前固定 -6 dB
 - 提示词：instrumental dark fantasy game title screen music, 70 BPM, 4/4 time, D dorian minor, ember-lit, solemn, quiet resolve, spacious, warm low plucked strings, soft sustained pad, distant frame drum, slow low horn swells, centred on the root note D, continuous, unbroken, steady, no intro build, no fade in, no fade out, no ending, no pauses, no silence, no breaks, no stops, no vocals, no lead singer, original composition
-- 处理：循环从 47.9768 s 起 16 小节（2633142 帧），首尾折叠 41143 帧；增益 4 dB，限幅 0 dB；-16.9 LUFS，真峰值 -1.7 dBTP；ffmpeg n8.1.3-1018-g945159fc5b-20261130
+- 处理：循环从 47.9768 s 起 16 小节（2633142 帧），首尾折叠 41143 帧；增益 4 dB，限幅 1.1 dB，母带真峰值压到 ≤ -2.3 dBTP（编码后两种格式都 ≤ −1 dBTP）；-16.9 LUFS，真峰值 -2.8 dBTP；ffmpeg n8.1.3-1018-g945159fc5b-20261130
 
 ### `ash_explore`
 
