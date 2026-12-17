@@ -245,6 +245,7 @@
     list.push(m);
     startRise(m);
     G.sfx('cast');
+    if (G.lampFreeUse) G.lampFreeUse(); // 续烬：这一次是免费的就用掉
     return m;
   };
 
@@ -418,6 +419,7 @@
     if (m.decoy) return true; // 刻式「残像」：诱饵挨打不掉血，时间到了自己炸开
     if (m.noFoe) return false; // 刻式「浮塔」：飘在你身边，不挨打
     if (P.relic && P.relic.xizhu) amount *= G.darkWeakK(src); // 渊契「暗域」：域内的敌人伤害降低
+    if (G.lampLitK) amount *= G.lampLitK(m); // 灯下（掌灯人被动）：你身边的召唤物少受伤
     const W = G.world;
     // 继承来的护甲 / 抗性和玩家受击同一套结算：护甲减物理（封顶 80%），抗性减对应元素；再乘自带的减伤
     let k = 1 - (m.dr || 0) / 100;
@@ -435,6 +437,7 @@
       if (G.soulFire) G.soulFire(m); // 万魂旗：倒下时化作魂火炸开（被替换、换区域时的消失不算）
       if (P.relic && P.relic.tongshang) G.relicMinionDown(m); // 渊契「同殇」：召唤物倒下时回血
       if (m.ctx.minion.mech === 'bone' && !m.relit) boneBurst(m); // 刻式「骸爆」：炸一圈骨片，过一会儿拼回来
+      if (G.lampWickDrop && !m.relit && !m.ult && !m.expire && G.SKILLS[m.skill] && G.SKILLS[m.skill].kind === 'summon') G.lampWickDrop(m); // 续烬（掌灯人被动）：留下一截灯芯
       removeMinion(m, ang, G.TYPE_NAME[dtype] ? dtype : 'phys');
     }
     return true;
@@ -1769,6 +1772,7 @@
     if (frenzyT > 0) frenzyT = Math.max(0, frenzyT - dt);
     const fz = frenzyMul();
     const lampOn = !!(G.lampAny && G.lampAny()); // 场上有小灯 / 灯海（class-d2b1）
+    const litOn = !!(G.lampLitOn && G.lampLitOn()); // 灯下（掌灯人 1 级被动，lamp-passives）
     if (totems.length) updateTotems(dt); // 雷塔（法术图腾，不是召唤物）
     if (bolts.length) updateBolts(dt); // 祭司倒下了，飞在半路的火弹照样落地
     if (rocks.length) updateRocks(dt); // 守像倒下了，抛在半空的巨石照样落地
@@ -1810,7 +1814,8 @@
       m.moving = false;
       if (m.hurtT > 0) m.hurtT -= dt;
       if (m.ignoreT > 0) m.ignoreT -= dt;
-      if (m.atkT > 0) m.atkT -= dt * fz * (lampOn ? G.lampHaste(m) : 1); // 提灯的小灯 / 灯海里攻速更快（class-d2b1）
+      // 提灯的小灯 / 灯海里攻速更快（class-d2b1）；灯下（lamp-passives）和它们不叠加，取高的那个
+      if (m.atkT > 0) m.atkT -= dt * fz * (lampOn || litOn ? Math.max(lampOn ? G.lampHaste(m) : 1, litOn ? G.lampLitHaste(m) : 1) : 1);
       if (m.tauntCd > 0) m.tauntCd = Math.max(0, m.tauntCd - dt);
 
       if (m.rising > 0) {

@@ -194,6 +194,17 @@
     on: () => P.gd.empT > 0, t: () => P.gd.empT, dur: () => GU().ult2.dur,
     desc: () => G.TF('终结技按满层余火算：伤害 +{v}%', { v: Math.round(G.ASH.max * G.ASH.per * 100) }),
   });
+  // 掌灯人（lamp-passives）：续烬捡到的免费召唤（用掉为止，没有时限）、共燃攒着的召唤物数（n / 场上的召唤物）
+  G.statusAdd({
+    id: 'lamp-wick', kind: 'buff', icon: 'st-wick', color: '#ffc46a', name: G.T('续烬'),
+    on: () => !!P.lp.free && G.cpHas('wick'), tag: () => G.T('免费'),
+    desc: () => G.T('下一次召唤不耗魔力（手动或自动召唤都算）'),
+  });
+  G.statusAdd({
+    id: 'lamp-coburn', kind: 'buff', icon: 'st-coburn', color: '#4fe3c8', name: G.T('共燃'),
+    on: () => G.cpHas('coburn') && G.lampCbN() > 0, n: () => G.lampCbN(), max: () => G.state.minions.length,
+    desc: () => G.TF('{n} 只召唤物攒着共燃：下一击 +{m}%', { n: G.lampCbN(), m: Math.round(G.LAMP.coburn.more * 100) }),
+  });
   // 炉匠（forge-passives）：憋火的层数；满层是过热（熔流解锁后另有穿透 / 火舌加长）。超载期间停住，这一行跟着收起来
   const FV = () => G.FORGE.vent;
   G.statusAdd({

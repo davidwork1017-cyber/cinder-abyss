@@ -2649,6 +2649,7 @@
     const speed = P.speedMult * (1 + speedPct / 100) * (isAttack && (!isWs || sk.basic) ? wp.aps : 1);
     let cost = sk.mana * (1 + 0.05 * (lvl - 1)) * costMult * (1 - Math.min(80, S.costReduce || 0) / 100);
     cost = sk.mana > 0 ? Math.max(1, Math.round(cost)) : 0;
+    if (sk.kind === 'summon' && P.lp && P.lp.free) cost = 0; // 续烬（掌灯人 4 级被动）：捡了灯芯，下一次召唤不耗魔力
     const isAura = sk.kind === 'aura';
 
     const ctx = {
@@ -2711,6 +2712,7 @@
       const atkK = spdK * (1 + speedPct / 100);
       // 数量上限：仆从吃天赋 / 护符的「仆从数量」和镶着的群聚；焚骨祭司只吃镶在它身上的群聚；守像固定 1 尊
       // 雷塔（storm-tower）：和守像一样固定 1 座（群聚镶不上，绵延只让它活得久，不加上限）：一座的上限翻倍等于秒伤翻倍，比给仆从 / 祭司 +1 狠得多
+      // 长夜（掌灯人 35 级被动，lamp-passives）：守像 +1 尊
       const cap = sk.cap + (sk.minion === 'thrall' ? Math.max(0, Math.round((S.minionCap || 0) + mCap)) : sk.minion === 'pyre' ? Math.max(0, Math.round(mCap)) : 0);
       ctx.minion = {
         kind: sk.minion, cap,
@@ -4819,6 +4821,12 @@
         ctx.crit = Math.min(100, hc0 + _hk.crit);
       }
     }
+    if (inf.minion && inf.minion.cbT > 0 && !inf.faint && !inf.splash) {
+      // 共燃（掌灯人 24 级被动）：攒着的这只召唤物，下一下打中的第一个敌人吃加成，用掉
+      hm *= 1 + G.LAMP.coburn.more;
+      inf.minion.cbT = 0;
+      LP.nCbUse++;
+    }
     const hit = P.relic.xizhu ? G.relicDarkHit(e, ctx, hm, !!(inf.minion || ctx.minion || ctx.asMinion)) : G.calcHit(ctx, hm); // 渊契「暗域」：增伤、没发现你时必暴
     if (hc0 >= 0) ctx.crit = hc0;
     if (hOwn) huntPost(e);
@@ -4938,6 +4946,7 @@
       st.hits++;
       if (hit.crit) st.crits++;
       if (CP.ult) ultHit(e, hit.total); // 烬魄：造成伤害
+      if (CP.has.coburn && !inf.tick && !inf.dot && ctx.id === G.weaponBasic()) lampCoburn(e); // 共燃：普攻打中，点燃灯下的一只召唤物
       const ch = P.chain;
       ch.n++;
       ch.t = CHAIN_KEEP;
@@ -5041,6 +5050,7 @@
     if (PST.on) PST.kill(e);
     if (e.vDot && e.vDot.pool > 0) dotJump(e); // 刻式「传焰」：宿主死了，没烧完的黑焰跳出去
     if (CP.ult) ultKill(e); // 烬魄：打死敌人
+    if (CP.has.soul) lampSoul(e); // 引魂（掌灯人 15 级被动）：死在灯下，魂火去补伤得最重的召唤物
     if (e.hMark > 0) huntKill(e); // 夜猎：猎印跳走、收割
     if (e.dMark > 0) dmarkDeath(e); // 索命印：跳走（连索：先炸开）
     e.dead = true;
@@ -12864,6 +12874,8 @@
   const ASH = (P.ash = { n: 0, t: 0 }); // 承灰：余火层数、离清空还有几秒
   // 烬卫（guard-passives）：ubT 不倒的减伤窗口还剩几秒、ubCd 不倒的冷却、empT 焚心断强化还剩几秒；n* 触发次数（测试 / 平衡实验读）。都不存档
   const GD = (P.gd = { ubT: 0, ubCd: 0, empT: 0, nUb: 0, nRf: 0 });
+  // 掌灯人（lamp-passives）：free 下一次召唤不耗魔力；wicks 地上的灯芯 { x, z, t }；cbGap 共燃的间隔；n* 触发次数（测试 / 平衡实验读）。都不存档
+  const LP = (P.lp = { free: false, wicks: [], cbGap: 0, nWick: 0, nPick: 0, nSoul: 0, nCb: 0, nCbUse: 0, nFree: 0 });
   const VT = (P.vent = { n: 0, acc: 0 }); // 憋火（炉匠）：层数、这一层攒了几秒（不存档）
   const UG = (G.ultRt = { lock: 0, bank: 0, bossBank: 0, hurtBank: 0, full: false, casts: 0 }); // 量表的运行时（不存档）
   let ultFields = []; // 焚心断砸地后留下的火圈（接着烧到 dur）
@@ -12885,6 +12897,11 @@
     if (!has.spark || SP.epoch !== G.saveEpoch) spReset(true); // 换了存档（读档 / 换角色，G.saveEpoch 加一）：星火计数、空中的坠星、星轨都清掉
     SP.epoch = G.saveEpoch;
     if (has.armory) armoryMove();
+    if (!has.wick) {
+      LP.wicks.length = 0;
+      LP.free = false;
+    }
+    if (!has.coburn) lampCbClear();
   };
   G.cpHas = (id) => !!CP.has[id];
 
@@ -12937,6 +12954,103 @@
   G.guardBlaze = blazeOn;
   G.gpState = () => ({ ubT: +GD.ubT.toFixed(3), ubCd: +GD.ubCd.toFixed(3), empT: +GD.empT.toFixed(3), nUb: GD.nUb, nRf: GD.nRf, blaze: blazeOn(), ash: ASH.n });
   G.foeNormal = foeNormal; // 测试用
+
+  // ---------- 掌灯人：灯下 / 续烬 / 引魂 / 共燃 / 长夜（lamp-passives）----------
+  // 数值在 G.LAMP。全按模拟时间；引魂、共燃挑召唤物按距离 / 生命比例，没有随机数。没有这些被动时钩子都不进。
+  // 灯芯、共燃、免费召唤都不存档（换区域时地上的灯芯散掉）。长夜改的是灯下的半径（G.lampLitR）和减伤，续烬的免费在 skillCtx 的消耗里
+  // （LP 定义在上面，和 CP / GD 放在一起）
+  // 灯下：这只召唤物在不在你身边的灯光里
+  function lampLit(m) {
+    return !!CP.has.lit && !P.dead && !m.dead && dist(m.x, m.z, P.x, P.z) <= G.lampLitR();
+  }
+  G.lampLitOn = () => !!CP.has.lit && !P.dead;
+  G.lampLit = lampLit;
+  G.lampLitR = () => (CP.has.night ? G.LAMP.night.r : G.LAMP.lit.r); // 灯下的半径（长夜扩大）
+  G.lampLitHaste = (m) => (lampLit(m) ? 1 + G.LAMP.lit.haste : 1); // minions.js：和提灯的小灯 / 灯海取高的那个
+  G.lampLitK = (m) => (CP.has.lit && lampLit(m) ? 1 - (G.LAMP.lit.less + (CP.has.night ? G.LAMP.night.less : 0)) / 100 : 1); // hurtMinion：受到的伤害（长夜再减）
+  // 续烬：召唤物倒下（minions.js 的 hurtMinion 里，只给召唤技能召出来的）
+  G.lampWickDrop = function (m) {
+    if (!CP.has.wick || !state.zone) return;
+    const W = G.LAMP.wick;
+    if (LP.wicks.length >= W.max) LP.wicks.shift();
+    LP.wicks.push({ x: m.x, z: m.z, t: W.dur, born: state.time });
+    LP.nWick++;
+  };
+  // 召唤成功（minions.js 的 summonMinion）：免费的那一次用掉
+  G.lampFreeUse = function () {
+    if (!LP.free) return;
+    LP.free = false;
+    LP.nFree++;
+  };
+  function wickPick(w) {
+    const W = G.LAMP.wick;
+    P.mana = Math.min(P.maxMana, P.mana + (P.maxMana * W.mana) / 100);
+    LP.free = true;
+    LP.nPick++;
+    if (CP.ult) ultGain(G.ULT.gain.act); // 掌灯人的职业动作（DESIGN §5.2），受放完角色技后的冷静期限制
+    if (G.world.lampWickPick) G.world.lampWickPick(w.x, w.z);
+    G.sfx('pickup');
+  }
+  // 引魂：敌人死在灯下（谁打死的都算）
+  function lampSoul(e) {
+    if (P.dead || dist(e.x, e.z, P.x, P.z) > G.lampLitR()) return;
+    let best = null, bf = 1;
+    for (const m of state.minions) {
+      if (m.dead || !(m.maxHp > 0) || m.hp >= m.maxHp) continue;
+      const f = m.hp / m.maxHp;
+      if (f < bf - 1e-9) {
+        bf = f;
+        best = m;
+      }
+    }
+    if (!best) return;
+    const S = G.LAMP.soul, k = e.elite || e.isBoss || e.title ? S.elite : S.heal;
+    best.hp = Math.min(best.maxHp, best.hp + (best.maxHp * k) / 100);
+    LP.nSoul++;
+    if (G.world.lampSoul) G.world.lampSoul(e.x, e.z, e.height || 1.6, best);
+  }
+  // 共燃：你的普攻打中 e，灯下离它最近、还没攒着的一只召唤物攒 1 次
+  function lampCoburn(e) {
+    if (LP.cbGap > 0) return;
+    let best = null, bd = Infinity;
+    for (const m of state.minions) {
+      if (m.dead || m.cbT > 0 || m.rising > 0 || m.decoy || m.noFoe || !lampLit(m)) continue;
+      const d = dist(m.x, m.z, e.x, e.z);
+      if (d < bd) {
+        bd = d;
+        best = m;
+      }
+    }
+    if (!best) return;
+    best.cbT = G.LAMP.coburn.keep;
+    LP.cbGap = G.LAMP.coburn.gap;
+    LP.nCb++;
+  }
+  function lampCbClear() {
+    for (const m of state.minions) m.cbT = 0;
+    LP.cbGap = 0;
+  }
+  G.lampCbN = function () {
+    let n = 0;
+    for (const m of state.minions) if (!m.dead && m.cbT > 0) n++;
+    return n;
+  };
+  function lampPassTick(dt) {
+    if (LP.cbGap > 0) LP.cbGap = Math.max(0, LP.cbGap - dt);
+    if (CP.has.coburn) for (const m of state.minions) if (m.cbT > 0) m.cbT = Math.max(0, m.cbT - dt);
+    if (LP.wicks.length) {
+      const R = G.LAMP.wick.pick + 0.3; // 量到人的边缘
+      for (let i = LP.wicks.length - 1; i >= 0; i--) {
+        const w = LP.wicks[i];
+        w.t -= dt;
+        if (!P.dead && dist(w.x, w.z, P.x, P.z) <= R) {
+          LP.wicks.splice(i, 1);
+          wickPick(w);
+        } else if (w.t <= 0) LP.wicks.splice(i, 1);
+      }
+    }
+  }
+  G.lpState = () => ({ free: LP.free, wicks: LP.wicks.length, cb: G.lampCbN(), nWick: LP.nWick, nPick: LP.nPick, nSoul: LP.nSoul, nCb: LP.nCb, nCbUse: LP.nCbUse, nFree: LP.nFree });
 
   // 挨了一下（hurtPlayer 里实际扣血之后）：余火 +1；量表按损失的生命加
   function cpHurt(dmg) {
@@ -14407,6 +14521,8 @@
   function cpReset() {
     if (P.ult) endUlt(true);
     GD.ubT = GD.ubCd = GD.empT = 0; // 不倒的冷却、焚心断强化：倒下 / 重生 / 换区清零
+    LP.wicks.length = 0; // 续烬：地上的灯芯不跟进新区域（已经捡到的免费召唤留着）
+    lampCbClear();
     overloadEnd('off');
     lampEnd('off');
     huntClear();
@@ -14622,6 +14738,7 @@
       if (GD.ubT > 0 || GD.ubCd > 0 || GD.empT > 0) guardTick(dt);
       if (CP.ult) ultTick(dt);
       if (LU.on) lampTick(dt); // 万灯归魂的灯圈和英灵冲锋
+      if (CP.cls === 'lamp') lampPassTick(dt); // 掌灯人被动：灯芯、共燃的计时
       if (HM.list.length || HM.lean > 0 || HM.leanHit) huntTick(dt);
     }
     if (DM.e) dmTick(dt);

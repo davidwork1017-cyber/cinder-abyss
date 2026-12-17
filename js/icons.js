@@ -2598,6 +2598,23 @@
       glow(g, (p) => p.M(0, -8).C(5, -3, 5, 3, 0, 6).C(-5, 3, -5, -3, 0, -8).Z(), '#fff0c0', { blur: 5, core: '#ffffff' });
       solid(g, (p) => p.M(-12, 11).L(12, 11).L(10, 16).L(-10, 16).Z(), '#6a5640', { hi: 0.35, lo: 0.45, bevel: 1.2, lw: UI_LW });
     },
+    // 续烬（掌灯人被动）：一截还亮着的灯芯（烧短的蜡座 + 一朵小火），旁边一滴蓝色的魔力
+    wick(g) {
+      solid(g, (p) => p.M(-17, 6).L(5, 6).L(7, 25).L(-19, 25).Z(), '#d8c8a8', { hi: 0.45, lo: 0.5, bevel: 1.4, lw: UI_LW });
+      solid(g, (p) => p.M(-21, 23).L(9, 23).L(11, 28).L(-23, 28).Z(), '#6a5640', { hi: 0.35, lo: 0.45, bevel: 1, lw: 2.2 });
+      tube(g, (p) => p.M(-6, 6).Q(-5, 0, -7, -4), '#3a2e26', 2.6);
+      solid(g, (p) => p.M(-7, -27).C(1, -19, 4, -12, 1, -6).Q(-2, -2, -7, -3).Q(-13, -4, -13, -11).Q(-12, -17, -9, -19).Q(-8, -23, -7, -27).Z(), '#ffb35a', { hi: 0.55, lo: 0.3, bevel: 1.2, lw: 2.4 });
+      glow(g, (p) => p.E(-7, -10, 2.4), '#fff0c0', { blur: 4, core: '#ffffff' });
+      solid(g, (p) => p.M(19, -6).C(23, 0, 27, 4, 27, 9).C(27, 14, 23, 17, 19, 17).C(15, 17, 11, 14, 11, 9).C(11, 4, 15, 0, 19, -6).Z(), '#5a8cff', { hi: 0.55, lo: 0.4, bevel: 1.3, lw: 2.4 });
+    },
+    // 共燃（掌灯人被动）：一朵小的灯火金的火，把火引到旁边一朵更大的魂火青的火上（一道细弧连着）
+    coburn(g) {
+      const fl = (p, x, y, k) => p.M(x, y - 22 * k).C(x + 9 * k, y - 12 * k, x + 12 * k, y - 4 * k, x + 8 * k, y + 4 * k).Q(x + 4 * k, y + 9 * k, x, y + 9 * k).Q(x - 9 * k, y + 8 * k, x - 9 * k, y).Q(x - 8 * k, y - 7 * k, x - 4 * k, y - 10 * k).Q(x - 3 * k, y - 15 * k, x, y - 22 * k).Z();
+      solid(g, (p) => fl(p, -15, 13, 0.72), '#ffb35a', { hi: 0.55, lo: 0.3, bevel: 1.2, lw: 2.4 });
+      glow(g, (p) => p.M(-10, 0).C(-4, -16, 4, -18, 8, -12), '#ffd08a', { stroke: 2.2, blur: 4, core: '#fff1d0' });
+      solid(g, (p) => fl(p, 11, 11, 1.08), '#4fe3c8', { hi: 0.55, lo: 0.35, bevel: 1.4, lw: UI_LW });
+      glow(g, (p) => p.E(11, 9, 3), '#c8fff2', { blur: 5, core: '#ffffff' });
+    },
   };
   // 引星人（star-passives）：一颗四角的小星（星火 / 星轨 / 满天 / 引星都用）
   function starPt(g, x, y, k, col, m) {
@@ -2618,7 +2635,7 @@
   // 职业被动 / 角色技（bugs-1215）：天赋页左边那一列、属性页的「职业」组、说明卡、技能栏的角色技圆钮用。键是「职业_被动 id」；
   // 已经有状态图标的（承灰的余火、借势、枪械超载、万灯归魂）直接用那一张（CP_ALIAS），这里只画没有的。
   // 「强化」（ult2）= 角色技那一张缩小挪到左上，右下角叠两道金色的上箭头
-  const CP_ALIAS = { guard_ash: 'st-ash', guard_unbowed: 'st-unbowed', guard_blaze: 'st-blaze', hunt_lean: 'st-lean', forge_ult: 'st-overload', forge_vent: 'st-vent', lamp_ult: 'st-lampult', star_spark: 'st-starfire' };
+  const CP_ALIAS = { guard_ash: 'st-ash', guard_unbowed: 'st-unbowed', guard_blaze: 'st-blaze', hunt_lean: 'st-lean', forge_ult: 'st-overload', forge_vent: 'st-vent', lamp_ult: 'st-lampult', lamp_wick: 'st-wick', lamp_coburn: 'st-coburn', star_spark: 'st-starfire' };
   function cpBoost(g, base) {
     g.save();
     g.translate(-4, -4);
@@ -2751,6 +2768,35 @@
       solid(g, (p) => p.P([16, -10, 31, 0, 16, 10]), '#ffb35a', { hi: 0.55, lo: 0.3, bevel: 1.1, lw: 2.4 });
     },
     lamp_ult2: (g) => cpBoost(g, (h) => ST_DRAW.lampult(h)),
+    // 灯下（lamp-passives）：一盏提灯悬在上面，地上一圈魂火青的虚线（灯光的范围），圈里两点召唤物的魂火
+    lamp_lit(g) {
+      line(g, (p) => p.E(0, 17, 26, 10), rgba('#4fe3c8', 0.95), 2.8, null, [5, 4]);
+      for (const x of [-13, 13]) glow(g, (p) => p.E(x, 17, 3.2), '#4fe3c8', { blur: 4, core: '#c8fff2' });
+      tube(g, (p) => p.M(-4, -27).C(-4, -32, 4, -32, 4, -27), '#5a4a3a', 2.6);
+      solid(g, (p) => p.M(-9, -22).L(0, -27).L(9, -22).Z(), '#5a4a3a', { hi: 0.35, lo: 0.45, bevel: 1, lw: 2.4 });
+      solid(g, (p) => p.R(-8, -22, 16, 19, 1), '#ffc860', { hi: 0.5, lo: 0.3, bevel: 1.2, lw: 2.6 });
+      for (const x of [-8, 0, 8]) tube(g, (p) => p.M(x, -22).L(x, -3), '#4a3c30', 2);
+      glow(g, (p) => p.M(0, -17).C(4, -13, 4, -9, 0, -7).C(-4, -9, -4, -13, 0, -17).Z(), '#fff0c0', { blur: 5, core: '#ffffff' });
+      solid(g, (p) => p.M(-10, -3).L(10, -3).L(8, 1).L(-8, 1).Z(), '#6a5640', { hi: 0.35, lo: 0.45, bevel: 1, lw: 2.4 });
+    },
+    // 引魂：一缕魂火青的魂从左下的地缝里飘起，弯成一道弧，落到右上一枚发亮的十字（回生命）上
+    lamp_soul(g) {
+      const c = '#4fe3c8';
+      solid(g, (p) => p.M(-28, 21).L(-16, 17).L(-8, 22).L(2, 18).L(4, 27).L(-26, 27).Z(), '#4a3c48', { hi: 0.3, lo: 0.5, bevel: 1.2, lw: 2.4 });
+      line(g, (p) => p.M(-16, 18).C(-22, 2, -6, -12, 8, -10), rgba(lite(c, 0.3), 0.9), 2.4, null, [4, 3]);
+      const tear = (p) => p.M(-15, 2).C(-20, -6, -16, -14, -9, -14).C(-3, -14, 0, -9, -2, -4).C(-4, 1, -10, 5, -15, 2).Z();
+      glow(g, tear, c, { blur: 6, core: c });
+      solid(g, tear, lite(c, 0.35), { hi: 0.6, lo: 0.3, bevel: 1, lw: 2.2 });
+      solid(g, (p) => p.P([11, -24, 19, -24, 19, -16, 27, -16, 27, -8, 19, -8, 19, 0, 11, 0, 11, -8, 3, -8, 3, -16, 11, -16]), '#7ef0b0', { hi: 0.55, lo: 0.35, bevel: 1.2, lw: UI_LW });
+    },
+    // 长夜：一弯残月，下面一大一小两圈魂火青的虚线（灯下的范围扩大），中间一枚盾形（召唤物更耐打）
+    lamp_night(g) {
+      solid(g, (p) => p.M(4, -29).C(-12, -27, -16, -6, -2, -2).C(-14, -9, -10, -25, 4, -29).Z(), '#d8dcf0', { hi: 0.6, lo: 0.3, bevel: 1, lw: 2.2 });
+      line(g, (p) => p.E(0, 16, 16, 6), rgba('#4fe3c8', 0.6), 2.2, null, [4, 4]);
+      line(g, (p) => p.E(0, 16, 29, 12), rgba('#4fe3c8', 0.95), 2.8, null, [5, 4]);
+      solid(g, (p) => p.M(0, 4).L(9, 7).C(9, 15, 6, 21, 0, 25).C(-6, 21, -9, 15, -9, 7).Z(), '#8a8494', { hi: 0.5, lo: 0.45, bevel: 1.4, lw: UI_LW });
+      glow(g, (p) => p.E(0, 13, 2.4), '#4fe3c8', { blur: 4, core: '#c8fff2' });
+    },
     // 天裂坠星：天上裂开一道发亮的缝，一颗带蓝尾的星从缝里坠下来
     star_ult(g) {
       const c = '#6fb2ff';
