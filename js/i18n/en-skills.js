@@ -1283,7 +1283,7 @@
     "地形不减速，出招时走速至少 {m}%，普通小怪打中不后仰。打出终结技、余火清空后结束": "No terrain slow, at least {m}% move speed while attacking, no flinch from normal enemies. Ends when a finisher spends your Embers",
     "受到的伤害 −{p}%": "−{p}% damage taken",
     "不倒冷却": "Last Stand cooldown",
-    "冷却结束前，受到致命伤害会照常倒下": "Until this ends, a lethal hit drops you as usual",
+    "冷却中受到致命伤害会照常倒下": "Until this ends, a lethal hit drops you as usual",
     "终结技按满层余火算：伤害 +{v}%": "Finishers count as full Embers: +{v}% damage",
     // ---------- 炉匠「枪械超载」（gunner-ult）----------
     "枪械超载": "Gun Overload",
