@@ -2599,10 +2599,26 @@
       solid(g, (p) => p.M(-12, 11).L(12, 11).L(10, 16).L(-10, 16).Z(), '#6a5640', { hi: 0.35, lo: 0.45, bevel: 1.2, lw: UI_LW });
     },
   };
+  // 引星人（star-passives）：一颗四角的小星（星火 / 星轨 / 满天 / 引星都用）
+  function starPt(g, x, y, k, col, m) {
+    const q = (p) => p.P([x, y - 12 * k, x + 3.4 * k, y - 3.4 * k, x + 12 * k, y, x + 3.4 * k, y + 3.4 * k, x, y + 12 * k, x - 3.4 * k, y + 3.4 * k, x - 12 * k, y, x - 3.4 * k, y - 3.4 * k]);
+    glow(g, q, col, { blur: 5 * k + 2, core: col });
+    solid(g, q, lite(col, 0.35), { hi: 0.6, lo: 0.3, bevel: 0.8, lw: 2 });
+  }
+  ST_DRAW.starfire = (g) => {
+    // 星火：一颗斜着落下的小坠星，身后四格刻度（数到第 4 次）
+    const c = '#6fb2ff';
+    for (let i = 0; i < 4; i++) solid(g, (p) => p.R(-26 + i * 9, 20, 6.4, 6.4, 1.4), i < 3 ? dark(c, 0.25) : lite(c, 0.2), { hi: 0.4, lo: 0.4, bevel: 0.8, lw: 1.8 });
+    const tail = (p) => p.M(24, -27).C(18, -18, 10, -10, 2, -5).C(6, -12, 12, -20, 18, -29).Z();
+    glow(g, tail, c, { blur: 6, core: c });
+    solid(g, tail, lite(c, 0.25), { hi: 0.5, lo: 0.25, bevel: 0, lw: 1.6 });
+    starPt(g, -2, -1, 1.05, '#d8ecff');
+    spark(g, -2, -1, 4, '#ffffff');
+  };
   // 职业被动 / 角色技（bugs-1215）：天赋页左边那一列、属性页的「职业」组、说明卡、技能栏的角色技圆钮用。键是「职业_被动 id」；
   // 已经有状态图标的（承灰的余火、借势、枪械超载、万灯归魂）直接用那一张（CP_ALIAS），这里只画没有的。
   // 「强化」（ult2）= 角色技那一张缩小挪到左上，右下角叠两道金色的上箭头
-  const CP_ALIAS = { guard_ash: 'st-ash', guard_unbowed: 'st-unbowed', guard_blaze: 'st-blaze', hunt_lean: 'st-lean', forge_ult: 'st-overload', forge_vent: 'st-vent', lamp_ult: 'st-lampult' };
+  const CP_ALIAS = { guard_ash: 'st-ash', guard_unbowed: 'st-unbowed', guard_blaze: 'st-blaze', hunt_lean: 'st-lean', forge_ult: 'st-overload', forge_vent: 'st-vent', lamp_ult: 'st-lampult', star_spark: 'st-starfire' };
   function cpBoost(g, base) {
     g.save();
     g.translate(-4, -4);
@@ -2747,6 +2763,45 @@
       line(g, (p) => p.M(-28, 27).L(-18, 25).M(-6, 26).L(6, 27.4), rgba(c, 0.85), 1.6);
     },
     star_ult2: (g) => cpBoost(g, (h) => CP_DRAW.star_ult(h)),
+    // 相激（star-passives）：琥珀和冰青两道元素从两边撞在一起，撞点炸开一圈
+    star_clash(g) {
+      const a = '#ffb050', b = '#9fe6ff';
+      glow(g, (p) => p.M(-28, 18).C(-18, 10, -12, 4, -5, 1), a, { stroke: 5, blur: 6, core: lite(a, 0.3) });
+      glow(g, (p) => p.M(28, 18).C(18, 10, 12, 4, 5, 1), b, { stroke: 5, blur: 6, core: lite(b, 0.3) });
+      tube(g, (p) => { for (let i = 0; i <= 16; i++) { const t = (i / 16) * Math.PI * 2; p[i ? 'L' : 'M'](Math.sin(t) * 15, -4 + Math.cos(t) * 15); } return p; }, '#b9d8ff', 3);
+      for (let k = 0; k < 6; k++) {
+        const t = (k / 6) * Math.PI * 2 + 0.3, c = k & 1 ? a : b;
+        tube(g, (p) => p.M(Math.sin(t) * 7, -4 + Math.cos(t) * 7).L(Math.sin(t) * 23, -4 + Math.cos(t) * 23), c, 2.6);
+      }
+      spark(g, 0, -4, 6, '#ffffff');
+    },
+    // 星轨：贴地一道虚线弧（星轨），一支法弹穿过去拐了个弯
+    star_trail(g) {
+      const c = '#6fb2ff';
+      line(g, (p) => p.M(-26, 22).C(-10, 10, 10, 10, 26, 22), rgba(lite(c, 0.25), 0.95), 3, null, [4, 3]);
+      for (const [x, y] of [[-16, 15], [0, 11.6], [16, 15]]) starPt(g, x, y, 0.42, '#d8ecff');
+      tube(g, (p) => p.M(-24, -24).L(0, 4).L(22, -16), lite(c, 0.1), 3.6);
+      solid(g, (p) => p.P([22, -16, 27, -26, 16, -22]), c, { hi: 0.5, lo: 0.35, bevel: 0.8, lw: 2 });
+      glow(g, (p) => p.E(0, 4, 4.6), c, { blur: 6, core: '#e0f0ff' });
+    },
+    // 满天：三颗一起落下的小坠星
+    star_sky(g) {
+      const c = '#6fb2ff';
+      for (const [x, y, k] of [[-14, -6, 0.62], [12, -16, 0.55], [6, 14, 0.8]]) {
+        tube(g, (p) => p.M(x + 18 * k, y - 18 * k).L(x + 4 * k, y - 4 * k), rgba(c, 0.85), 3.4 * k + 1);
+        starPt(g, x, y, k, '#d8ecff');
+      }
+    },
+    // 引星：中间一颗星，四个方向的小箭头往里收
+    star_pull(g) {
+      const c = '#6fb2ff';
+      starPt(g, 0, 0, 1.15, '#d8ecff');
+      for (let k = 0; k < 4; k++) {
+        const m = rot(45 + k * 90, 1, 0, 0);
+        tube(g, (p) => p.M(0, -29).L(0, -19), c, 3.6, { m });
+        solid(g, (p) => p.P([-5.4, -20, 5.4, -20, 0, -13]), lite(c, 0.2), { m, hi: 0.5, lo: 0.35, bevel: 0.8, lw: 2 });
+      }
+    },
   };
   const UI_DRAW = {
     // 翻滚：一道从左下跃起、落到右下的彗尾弧，尾后三道速度线
