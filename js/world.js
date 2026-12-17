@@ -33399,7 +33399,7 @@
     const tx = m.x, tz = m.z, ty = (m.height || 1.8) * 0.6, y0 = h * 0.5;
     for (let i = 0; i < n; i++) {
       const j = rand(-0.4, 0.4);
-      spawnP(x + j * 0.3, y0, z - j * 0.3, (tx - x) / T + j, (ty - y0) / T + rand(1.2, 2.2), (tz - z) / T - j, T * rand(0.9, 1.05), rand(0.06, 0.09), 0.35, 1.0, 0.82, 4, 0);
+      spawnP(x + j * 0.3, y0, z - j * 0.3, (tx - x) / T + j, (ty - y0) / T + rand(1.2, 2.2), (tz - z) / T - j, T * rand(0.9, 1.05), rand(0.16, 0.24), 0.35, 1.0, 0.82, 4, 0);
     }
     W.thinRing(tx, tz, 1.0, 0x7ef0b0, 0x1a6a50, 0.35);
   };
