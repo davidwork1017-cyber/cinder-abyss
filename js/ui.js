@@ -9089,6 +9089,10 @@
       // 技能宝石 / 无铭宝石不再掉落（skillpt-live），地上只会有测试造出来的：没有角标、没有说明
       u.badge = '';
       u.alt = '';
+    } else if (l.kind === 'frag') {
+      // 烛芯：没有升降角标，Alt 概要写持有几个（以前落进辅助宝石分支：名牌挂 ▲、Alt 写「新的辅助宝石」）
+      u.badge = '';
+      u.alt = G.TF('烛芯 · 持有 {n}', { n: (save.frags && save.frags[l.data]) || 0 });
     } else {
       const have = save.supports.indexOf(l.data) >= 0;
       u.badge = have ? '' : '▲';
@@ -9158,11 +9162,16 @@
       return itemTip(l.data, false, hint);
     }
     const foot = '<div class="tc-hint">' + (far ? G.T('太远了，走近一些') : G.T('走过去自动拾取 · 或点击名牌')) + '</div>';
-    if (l.kind === 'skill' || l.kind === 'blank') {
-      // 技能宝石 / 无铭宝石不再掉落（skillpt-live），地上只会有测试造出来的：只写名字
-      return '<div class="tcard"><div class="tc-name">' + esc(l.label) + '</div>' + foot + '</div>';
+    if (l.kind === 'frag') {
+      // 烛芯：和图鉴 / 余烛殿里同一张说明卡，最后接上拾取提示（frag-tip：以前落到下面的辅助宝石分支里抛错）
+      const ft = fragTip(l.data);
+      if (ft) return ft.slice(0, -'</div>'.length) + foot + '</div>';
     }
-    const sp = G.SUPPORTS[l.data];
+    const sp = l.kind === 'support' ? G.SUPPORTS[l.data] : null;
+    if (!sp) {
+      // 技能宝石 / 无铭宝石不再掉落（skillpt-live），地上只会有测试造出来的；不认识的种类、查不到的辅助宝石也一样：只写名字，不抛错
+      return '<div class="tcard"><div class="tc-name">' + esc(l.label || '') + '</div>' + foot + '</div>';
+    }
     const have = save.supports.indexOf(l.data) >= 0;
     const fits = Object.keys(save.skills).filter((id) => G.supportFits(id, l.data)).map((id) => G.SKILLS[id].name);
     return (
