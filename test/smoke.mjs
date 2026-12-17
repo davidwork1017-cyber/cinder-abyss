@@ -33172,7 +33172,7 @@ async function ultSteps() {
       await loadRaw(L, null, 'lamp');
       ids[L] = await ev(() => { G.tick(1 / 60); return G.clsPassives('lamp').map((p) => p.id).join() + ':' + G.ultState().on; });
     }
-    assert(ids[8] === ':false' && ids[9] === 'ult:true' && ids[50] === 'ult,ult2:true', '掌灯人被动：' + JSON.stringify(ids));
+    assert(ids[8] === 'lit,wick:false' && ids[9] === 'lit,wick,ult:true' && ids[50] === 'lit,wick,ult,soul,coburn,night,ult2:true', '掌灯人被动：' + JSON.stringify(ids));
     await loadRaw(12, null, 'lamp');
     await ev(LAMPDEF);
     const r = await ev(() => {
@@ -33527,6 +33527,279 @@ async function ultSteps() {
     }
     assert(out.every((o) => o.hash === out[0].hash), '三档的局面应逐位一样：' + JSON.stringify(out));
     assert(out.every((o) => o.rim && !o.html) && out[1].cut > 1.5 && out[2].cut < 0.5 && out[0].cut === 0, '画面复原、演出长短：' + JSON.stringify(out));
+  });
+
+  // ---------- 掌灯人的五条被动（lamp-passives）：灯下 / 续烬 / 引魂 / 共燃 / 长夜 ----------
+  await step('掌灯人被动·解锁和老存档：1 级灯下、4 级续烬、15 级引魂、24 级共燃、35 级长夜；每个解锁等级前后的老掌灯人存档照常读、不多写存档键；7 行说明的数字由表填、每行有图标', async () => {
+    const ids = {}, extra = {};
+    for (const L of [1, 3, 4, 14, 15, 23, 24, 34, 35, 49, 50]) {
+      await loadRaw(L, null, 'lamp');
+      const o = await ev(() => {
+        const raw = JSON.parse(localStorage.getItem('cinder-abyss-save-v1'));
+        G.tick(1 / 60);
+        G.holdSave(false);
+        G.persist();
+        G.holdSave(true);
+        const back = JSON.parse(localStorage.getItem('cinder-abyss-save-v1'));
+        return { ids: G.clsPassives('lamp').map((p) => p.id).join(), extra: Object.keys(back).filter((k) => !(k in raw)), lp: JSON.stringify(G.lpState()) };
+      });
+      ids[L] = o.ids;
+      extra[L] = o.extra;
+      assert(o.lp === JSON.stringify({ free: false, wicks: 0, cb: 0, nWick: 0, nPick: 0, nSoul: 0, nCb: 0, nCbUse: 0, nFree: 0 }), L + ' 级读档后掌灯人被动的状态都该是空的：' + o.lp);
+    }
+    const want = { 1: 'lit', 3: 'lit', 4: 'lit,wick', 14: 'lit,wick,ult', 15: 'lit,wick,ult,soul', 23: 'lit,wick,ult,soul', 24: 'lit,wick,ult,soul,coburn', 34: 'lit,wick,ult,soul,coburn', 35: 'lit,wick,ult,soul,coburn,night', 49: 'lit,wick,ult,soul,coburn,night', 50: 'lit,wick,ult,soul,coburn,night,ult2' };
+    for (const L in want) assert(ids[L] === want[L], L + ' 级的掌灯人被动：' + JSON.stringify(ids));
+    for (const L in extra) assert(extra[L].length === 0, L + ' 级：不该多写存档键：' + JSON.stringify(extra));
+    const t = await ev(() => G.CLASS_PASSIVES.lamp.map((p) => [p.id, p.line, p.alt || '', G.icons.cpKey('lamp', p.id)]));
+    for (const [id, line, alt, ic] of t) assert(line && !/undefined|NaN|\{/.test(line + alt) && ic, '掌灯人「' + id + '」的说明 / 图标：' + JSON.stringify([line, alt, ic]));
+    const by = (id) => t.find((x) => x[0] === id)[1];
+    assert(/6 米/.test(by('lit')) && /\+15%/.test(by('lit')) && /−15%/.test(by('lit')) && /5% 魔力/.test(by('wick')) && /12% /.test(by('soul')) && /36%/.test(by('soul')) && /\+40%/.test(by('coburn')) && /2 尊/.test(by('night')), '掌灯人说明里的数字：' + JSON.stringify(t.map((x) => x[1])));
+    return '7 条按等级解锁；老存档 1–50 级读写不多键';
+  });
+
+  await step('掌灯人被动·灯下：6 米内的召唤物出手倒计时快 15%、受到的伤害 −15%，7 米外照旧；和提灯的小灯（+25%）不叠加，取高的；别的职业带召唤物没有', async () => {
+    const run = () => ev(() => {
+      const P = G.player, out = {};
+      LP.setup(2);
+      try {
+        U.run(0.4);
+        const [a, b] = LP.thralls();
+        a.x = P.x + 5; a.z = P.z; b.x = P.x - 7; b.z = P.z;
+        const dec = () => { a.atkT = b.atkT = 1; G.tick(1 / 60); return [1 - a.atkT, 1 - b.atkT]; };
+        let d = dec();
+        out.k = +(d[0] / d[1]).toFixed(3);
+        // 提灯的小灯（模拟一盏照着两只的 +25% 灯）：灯下不再叠上去
+        const any0 = G.lampAny, h0 = G.lampHaste;
+        G.lampAny = () => true;
+        G.lampHaste = () => 1.25;
+        a.x = P.x + 5; a.z = P.z; b.x = P.x - 7; b.z = P.z;
+        d = dec();
+        G.lampAny = any0;
+        G.lampHaste = h0;
+        out.kLamp = +(d[0] / d[1]).toFixed(3);
+        a.x = P.x + 5; a.z = P.z; b.x = P.x - 7; b.z = P.z;
+        a.hp = a.maxHp; b.hp = b.maxHp;
+        G.hurtMinion(a, 20, 'fire');
+        G.hurtMinion(b, 20, 'fire');
+        out.dr = +((a.maxHp - a.hp) / (b.maxHp - b.hp)).toFixed(3);
+      } finally {
+        G.clearMinions();
+      }
+      return out;
+    });
+    await loadRaw(1, null, 'lamp');
+    await ev(ULTDEF);
+    await ev(LAMPDEF);
+    const r = await run();
+    assert(Math.abs(r.k - 1.15) < 0.002 && Math.abs(r.dr - 0.85) < 0.002, '1 级灯下：攻速 ×1.15、受伤 ×0.85：' + JSON.stringify(r));
+    assert(Math.abs(r.kLamp - 1) < 0.002, '有小灯照着时取高的那个（两只都 ×1.25）：' + JSON.stringify(r));
+    // 没有职业的存档（测试 harness / bench 的角色）带着召唤物：没有灯下
+    await loadRaw(50, (raw) => { delete raw.cls; }, 'lamp');
+    await ev(ULTDEF);
+    await ev(LAMPDEF);
+    const g = await run();
+    assert(Math.abs(g.k - 1) < 0.002 && Math.abs(g.dr - 1) < 0.002, '没有职业：没有灯下：' + JSON.stringify(g));
+    return '攻速 ×' + r.k + '，受伤 ×' + r.dr;
+  });
+
+  await step('掌灯人被动·续烬：4 级起召唤物倒下留下一截灯芯（解散的不留，最多 4 截、10 秒后散掉）；走过去捡起回 5% 魔力、烬魄 +2、状态栏「续烬」，下一次召唤（手动或自动）不耗魔力；3 级没有', async () => {
+    const run = (lvl) => ev((lvl) => {
+      const P = G.player, S = G.state, out = {};
+      LP.setup(3);
+      try {
+        U.run(0.4);
+        G.save.ult = 0;
+        const th = LP.thralls();
+        G.hurtMinion(th[0], 1e9, 'phys');
+        out.w1 = G.lpState().wicks;
+        G.dismissMinion(th[1]);
+        out.w2 = G.lpState().wicks;
+        if (!out.w1) return out;
+        const w = P.lp.wicks[0];
+        // 捡起：站上去
+        P.mana = P.maxMana * 0.5;
+        const m0 = P.mana;
+        T.tp(w.x, w.z);
+        G.tick(1 / 60);
+        out.mana = +((P.mana - m0) / P.maxMana).toFixed(4);
+        out.st = G.lpState();
+        out.ult = G.save.ult || 0;
+        G.status.tick(performance.now(), true);
+        out.view = G.status.view().filter((id) => /lamp-/.test(id)).join();
+        out.cost = G.skillCtx('thrall').cost;
+        P.mana = 0;
+        const m = G.summonMinion('thrall', P.x + 1, P.z + 1);
+        out.summoned = !!m;
+        out.after = [G.lpState().free, G.skillCtx('thrall').cost > 0, P.mana].join();
+        // 自动召唤也吃这一次
+        P.lp.free = true;
+        for (const x of LP.thralls()) G.dismissMinion(x, true);
+        G.save.autoSummon.thrall = true;
+        P.mana = 0;
+        const n0 = S.stats.autoSummons || 0;
+        G.autoSummonDelay(0);
+        U.run(0.1);
+        out.auto = [(S.stats.autoSummons || 0) - n0, G.lpState().free].join();
+        G.save.autoSummon.thrall = false;
+        // 最多 4 截，10 秒散掉
+        for (let i = 0; i < 6; i++) G.lampWickDrop({ x: P.x + 12, z: P.z });
+        out.cap = G.lpState().wicks;
+        U.run(10.1);
+        out.gone = G.lpState().wicks;
+      } finally {
+        G.clearMinions();
+        if (G.save.autoSummon) G.save.autoSummon.thrall = false;
+      }
+      return out;
+    }, lvl);
+    await loadRaw(3, null, 'lamp');
+    await ev(ULTDEF);
+    await ev(LAMPDEF);
+    const r3 = await run(3);
+    assert(r3.w1 === 0, '3 级没有续烬：' + JSON.stringify(r3));
+    await loadRaw(12, null, 'lamp');
+    await ev(ULTDEF);
+    await ev(LAMPDEF);
+    const r = await run(12);
+    assert(r.w1 === 1 && r.w2 === 1, '倒下留灯芯、解散不留：' + JSON.stringify(r));
+    assert(Math.abs(r.mana - 0.05) < 1e-3 && r.st.free && r.st.wicks === 0 && r.st.nPick === 1 && r.ult === 2 && r.view === 'lamp-wick', '捡起：回 5% 魔力、免费召唤、烬魄 +2、状态栏：' + JSON.stringify(r));
+    assert(r.cost === 0 && r.summoned && r.after === 'false,true,0', '下一次召唤不耗魔力，用掉后恢复：' + JSON.stringify(r));
+    assert(r.auto === '1,false', '自动召唤也用这一次（没魔力照样补一只）：' + JSON.stringify(r));
+    assert(r.cap === 4 && r.gone === 0, '最多 4 截、10 秒散掉：' + JSON.stringify(r));
+    return '回魔 ' + (r.mana * 100).toFixed(1) + '%，烬魄 +' + r.ult;
+  });
+
+  await step('掌灯人被动·引魂：15 级起敌人死在 6 米内，伤得最重的召唤物回 12% 最大生命（精英 36%）；死在 8 米外不回；召唤物都满血时什么也不做；14 级没有', async () => {
+    const run = () => ev(() => {
+      const P = G.player, out = {};
+      LP.setup(2);
+      try {
+        U.run(0.4);
+        const [a, b] = LP.thralls();
+        a.hp = a.maxHp * 0.5;
+        b.hp = b.maxHp * 0.3;
+        const kill = (dx, dz, o) => { const e = U.mob('husk', dx, dz, o); e.hp = 1; U.hit(e); return e.dead; };
+        out.k1 = kill(0, 3);
+        out.b1 = +(b.hp / b.maxHp).toFixed(3);
+        out.a1 = +(a.hp / a.maxHp).toFixed(3);
+        out.k2 = kill(0, 8.5);
+        out.b2 = +(b.hp / b.maxHp).toFixed(3);
+        out.k3 = kill(2, 2, { elite: true });
+        out.b3 = +(b.hp / b.maxHp).toFixed(3);
+        a.hp = a.maxHp; b.hp = b.maxHp;
+        const n0 = G.lpState().nSoul;
+        kill(1, 2);
+        out.full = G.lpState().nSoul - n0;
+      } finally {
+        G.clearEnemies();
+        G.clearMinions();
+      }
+      return out;
+    });
+    await loadRaw(14, null, 'lamp');
+    await ev(ULTDEF);
+    await ev(LAMPDEF);
+    const r14 = await run();
+    assert(r14.k1 && r14.b1 === 0.3, '14 级没有引魂：' + JSON.stringify(r14));
+    await loadRaw(15, null, 'lamp');
+    await ev(ULTDEF);
+    await ev(LAMPDEF);
+    const r = await run();
+    assert(r.k1 && r.b1 === 0.42 && r.a1 === 0.5, '死在 3 米：伤得最重的那只 +12%：' + JSON.stringify(r));
+    assert(r.k2 && r.b2 === 0.42, '死在 8.5 米：不回：' + JSON.stringify(r));
+    assert(r.k3 && r.b3 === 0.78, '精英：+36%：' + JSON.stringify(r));
+    assert(r.full === 0, '都满血：什么也不做：' + JSON.stringify(r));
+    return '普通 +12%、精英 +36%';
+  });
+
+  await step('掌灯人被动·共燃：24 级起普攻打中敌人，灯下离它最近的一只召唤物攒 1 次（每 0.2 秒最多一只，灯下以外的不攒）；它下一击 ×1.40、用掉；4 秒不出手就散掉；状态栏「共燃 n/m」；23 级没有', async () => {
+    const run = () => ev(() => {
+      const P = G.player, out = {};
+      LP.setup(3);
+      try {
+        U.run(0.4);
+        const [a, b, c] = LP.thralls();
+        for (const m of [a, b, c]) m.atkT = 1e9; // 这一步自己出手：别让它们自己去砍
+        const e = LP.big(0, 4);
+        e.poise = e.poiseMax = 1e9;
+        e.atkCd = 1e9;
+        a.x = P.x + 0.6; a.z = P.z + 3.4; b.x = P.x - 1.5; b.z = P.z + 1; c.x = P.x; c.z = P.z - 8;
+        U.hit(e);
+        out.n1 = G.lpState().cb;
+        out.who1 = a.cbT > 0 ? 'a' : b.cbT > 0 ? 'b' : c.cbT > 0 ? 'c' : '-';
+        U.hit(e);
+        out.n2 = G.lpState().cb;
+        U.run(0.25);
+        U.hit(e);
+        out.n3 = G.lpState().cb;
+        U.run(0.25);
+        c.x = P.x; c.z = P.z - 8;
+        U.hit(e);
+        out.cFar = c.cbT > 0;
+        G.status.tick(performance.now(), true);
+        out.view = G.status.view().filter((id) => /lamp-/.test(id)).join();
+        // 伤害：同一只、固定随机数，攒着的那一下对比没攒的
+        U.fix(0.5);
+        const hitBy = (m) => { const h0 = e.hp; G.hitEnemy(e, m.ctx, 1, { ang: 0, w: 0, kb: 0, poise: 0, quiet: true, minion: m }); return h0 - e.hp; };
+        const d1 = hitBy(a);
+        const d2 = hitBy(a);
+        U.unfix();
+        out.k = +(d1 / d2).toFixed(3);
+        out.aUsed = !(a.cbT > 0);
+        out.n4 = G.lpState().cb;
+        U.run(4.1);
+        out.n5 = G.lpState().cb;
+      } finally {
+        U.unfix();
+        G.clearEnemies();
+        G.clearMinions();
+      }
+      return out;
+    });
+    await loadRaw(23, null, 'lamp');
+    await ev(ULTDEF);
+    await ev(LAMPDEF);
+    const r23 = await run();
+    assert(r23.n1 === 0 && r23.n3 === 0, '23 级没有共燃：' + JSON.stringify(r23));
+    await loadRaw(24, null, 'lamp');
+    await ev(ULTDEF);
+    await ev(LAMPDEF);
+    const r = await run();
+    assert(r.n1 === 1 && r.who1 === 'a' && r.n2 === 1 && r.n3 === 2 && !r.cFar, '离目标最近的先攒、0.2 秒一只、灯下以外不攒：' + JSON.stringify(r));
+    assert(r.view === 'lamp-coburn', '状态栏「共燃」：' + JSON.stringify(r));
+    assert(Math.abs(r.k - 1.4) < 0.005 && r.aUsed && r.n4 === 1 && r.n5 === 0, '下一击 ×1.4、用掉、4 秒散掉：' + JSON.stringify(r));
+    return '下一击 ×' + r.k;
+  });
+
+  await step('掌灯人被动·长夜：35 级起石誓守像上限 2 尊（34 级 1 尊）；两尊都立着时手动召唤替换受伤重的那尊；天赋的仆从数量照旧不加守像', async () => {
+    const run = () => ev(() => {
+      const P = G.player, out = {};
+      LP.setup(0);
+      try {
+        G.save.skills.colossus = 1;
+        G.save.sockets.colossus = [null, null, null];
+        G.save.bar[3] = 'colossus';
+        G.computeStats();
+        out.cap = G.skillCtx('colossus').minion.cap;
+        for (let i = 0; i < 3; i++) { G.summonMinion('colossus', P.x + 3 * (i - 1), P.z + 3); U.run(0.1); }
+        U.run(0.6);
+        out.n = G.minionCount('colossus');
+        out.thr = G.skillCtx('thrall').minion.cap;
+      } finally {
+        G.clearMinions();
+      }
+      return out;
+    });
+    await loadRaw(34, null, 'lamp');
+    await ev(ULTDEF);
+    await ev(LAMPDEF);
+    const r34 = await run();
+    await loadRaw(35, null, 'lamp');
+    await ev(ULTDEF);
+    await ev(LAMPDEF);
+    const r = await run();
+    assert(r34.cap === 1 && r34.n === 1 && r.cap === 2 && r.n === 2 && r.thr === r34.thr, '守像上限 34 级 1、35 级 2，仆从上限不变：' + JSON.stringify([r34, r]));
+    return '守像 ' + r34.n + ' → ' + r.n;
   });
 
   await step('索命印：朝准星附近的敌人射出，留下印 12 秒，打它的伤害 ×1.20；同一时间只有 1 个（再放换目标）；它死了印跳给 8 米内最近的；连索：增伤 ×1.14、跳走时原地炸开；定命：增伤 ×1.30、不跳；只有双匕和猎弓能用', async () => {

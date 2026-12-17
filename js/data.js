@@ -3429,9 +3429,15 @@
       { id: 'ult', lv: 9, name: '天裂坠星', ult: true, line: '', alt: '' },
       { id: 'ult2', lv: 50, name: '天裂强化', line: '', alt: '' },
     ],
-    // lamp-ult：掌灯人「万灯归魂」，数值在 G.ULT.lamp；句子里的数字由下面按表填，别手写
+    // lamp-ult：掌灯人「万灯归魂」，数值在 G.ULT.lamp；lamp-passives：灯下 / 续烬 / 引魂 / 共燃 / 长夜，数值在 G.LAMP。
+    // 句子里的数字都由下面按表填，别手写
     lamp: [
+      { id: 'lit', lv: 1, name: '灯下', line: '', alt: '' },
+      { id: 'wick', lv: 4, name: '续烬', line: '', alt: '' },
       { id: 'ult', lv: 9, name: '万灯归魂', ult: true, line: '', alt: '' },
+      { id: 'soul', lv: 15, name: '引魂', line: '', alt: '' },
+      { id: 'coburn', lv: 24, name: '共燃', line: '', alt: '' },
+      { id: 'night', lv: 35, name: '长夜', line: '', alt: '' },
       { id: 'ult2', lv: 50, name: '万灯强化', line: '', alt: '' },
     ],
   };
@@ -3559,12 +3565,42 @@
     frenzy: { dur: 6, k: 0.35 },
     spirit: { dmg: 1.9, life: 1.75, rate: 0.55, dr: 30, reach: 2.0, cleave: 8, arc: 360, move: 9 },
   };
+  // 掌灯人（lamp-passives）：
+  //   lit 灯下：离你 r 米内的召唤物（持灯英灵、续火的骸骨也算）出手间隔按攻速 +haste 走（和提灯的小灯 / 灯海不叠加，取高的那个），受到的伤害 −less%
+  //   wick 续烬：召唤物倒下（被替换、解散、到时消散的不算；持灯英灵、续火的骸骨不掉）时留下一截灯芯，留 dur 秒，地上最多 max 截（多了顶掉最早那截）。
+  //     走到 pick 米内捡起：回 mana% 最大魔力，烬魄 +G.ULT.gain.act（掌灯人的职业动作），下一次召唤（手动或自动）不耗魔力
+  //   soul 引魂：离你 r（= 灯下的半径）米内有敌人死去（谁打死的都算），魂火飞向生命比例最低、没满血的召唤物，回复它 heal% 最大生命（精英、游荡者、首领 elite%）
+  //   coburn 共燃：你的普攻打中敌人时，灯下离这个敌人最近、还没攒着的一只召唤物攒 1 次：它的下一击（打中的第一个敌人）伤害 +more；keep 秒不出手就散掉；
+  //     每 gap 秒最多点燃一只（一下打中好几个敌人也只算一次）
+  //   night 长夜：石誓守像的上限 +colossus（原来固定 1 尊；天赋 / 护符的仆从数量照旧只加烬骸仆从）
+  G.LAMP = {
+    lit: { r: 6, haste: 0.15, less: 15 },
+    wick: { dur: 10, max: 4, pick: 1.2, mana: 5 },
+    soul: { heal: 12, elite: 36 },
+    coburn: { more: 0.4, keep: 4, gap: 0.2 },
+    night: { colossus: 1 },
+  };
   {
-    const U = G.ULT.lamp, L = G.CLASS_PASSIVES.lamp;
+    const U = G.ULT.lamp, L = G.CLASS_PASSIVES.lamp.filter((q) => q.id === 'ult' || q.id === 'ult2');
     L[0].line = G.TF('烬魄满时按 V：点起一圈灯，召出 {n} 位持灯英灵冲杀 {dur} 秒；现有召唤物回满血、狂热 {dur} 秒', { n: U.n, dur: U.dur });
     L[0].alt = G.TF('英灵按召唤物算伤害和生命，不占召唤上限。每位先冲一次，冲过的敌人都挨一下，落地再震一圈（{br} 米），削掉架势上限的 {p}%，再自己作战。{r} 米内有破绽中的敌人时，英灵一起冲它（终式）：伤害 ×1.25，冲完你直接处决它，返还 {rf} 点烬魄。狂热时召唤物攻击、移动速度 +{fk}%。', { p: Math.round(U.poise * 100), br: U.charge.br, r: U.range, rf: U.refund, fk: Math.round(U.frenzy.k * 100) });
     L[1].line = G.T('万灯归魂召出的英灵留下来，直到下一次放角色技');
     L[1].alt = G.TF('{dur} 秒后变成余灯英灵：伤害降到 {d}%，不再狂热，倒下不补。再放万灯归魂时换成新的一批。', { dur: U.dur, d: Math.round(U.dim * 100) });
+  }
+  // 掌灯人的五条被动（lamp-passives）：数字都从 G.LAMP / G.ULT 取
+  {
+    const M = G.LAMP, L = G.CLASS_PASSIVES.lamp, by = (id) => L.find((q) => q.id === id);
+    const pc = (k) => Math.round(k * 100);
+    by('lit').line = G.TF('离你 {r} 米内的召唤物攻速 +{h}%，受到的伤害 −{p}%', { r: M.lit.r, h: pc(M.lit.haste), p: M.lit.less });
+    by('lit').alt = G.T('地上那圈虚线就是灯下。攻速和提灯的小灯、灯海不叠加，取高的那个；减伤照常叠加。持灯英灵和续火点燃的骸骨也算。');
+    by('wick').line = G.TF('召唤物倒下时留下一截灯芯，走过去捡起：回 {m}% 魔力，下一次召唤不耗魔力', { m: M.wick.mana });
+    by('wick').alt = G.TF('灯芯留 {t} 秒，地上最多 {n} 截。捡起时烬魄 +{a}。自动召唤也算一次召唤。被替换、解散的召唤物不留灯芯，持灯英灵和续火的骸骨也不留。', { t: M.wick.dur, n: M.wick.max, a: G.ULT.gain.act });
+    by('soul').line = G.TF('敌人死在灯下时，魂火飞向伤得最重的召唤物，回复它 {h}% 最大生命（精英、首领 {e}%）', { h: M.soul.heal, e: M.soul.elite });
+    by('soul').alt = G.TF('谁打死的都算，只看敌人死的时候离你不到 {r} 米。召唤物都满血时什么也不发生。游荡者按精英算。', { r: M.lit.r });
+    by('coburn').line = G.TF('普攻打中敌人时，灯下离它最近的一只召唤物下一击 +{m}%', { m: pc(M.coburn.more) });
+    by('coburn').alt = G.TF('每只召唤物最多攒 1 次，{t} 秒内没出手就散掉。每 {g} 秒最多点燃一只，一下打中好几个敌人也只算一次。只加它下一下打中的第一个敌人。', { t: M.coburn.keep, g: M.coburn.gap });
+    by('night').line = G.TF('石誓守像可以同时立 {n} 尊', { n: 1 + M.night.colossus });
+    by('night').alt = G.T('原来只能有 1 尊。都立着时手动召唤，替换受伤最重的那尊。天赋和装备加的召唤数量照旧只给烬骸仆从。');
   }
   // 枪械超载的说明：数字都从 G.ULT.forge 取
   {

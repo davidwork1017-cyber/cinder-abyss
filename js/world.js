@@ -33329,6 +33329,77 @@
       }
     }
   }
+  // 掌灯人（lamp-passives）：都画进形状批，三样都没有时一笔不画、不多 draw；只画边不铺地；低画质件数减半。只读状态、wtime 和散列，没有随机数。
+  //   灯下：有召唤物在场时，脚下 6 米一圈慢慢转的灯火金短虚线（压得很暗，不抢敌人的预警圈）；
+  //   续烬：地上每截灯芯一小簇跳动的短火边 + 一圈拾取范围的短虚线，最后 2 秒按 G.fxEndPulse 的方式方波闪；
+  //   共燃：攒着的召唤物头顶一小撮魂火青的短火边
+  function lampAlive() {
+    for (const m of G.state.minions) if (!m.dead && !m.decoy && !m.noFoe) return true;
+    return false;
+  }
+  function drawLamp(ent) {
+    const P = G.player, L = P && P.lp;
+    if (!L || !ent || !PF.vShape || !G.LAMP || !G.cpHas || P.dead) return;
+    const lit = G.cpHas('lit') && lampAlive(), nw = L.wicks.length, cb = G.cpHas('coburn');
+    if (!lit && !nw && !cb) return;
+    const lo = qualId === 'low';
+    if (lit) {
+      const n = lo ? 12 : 24, R = G.LAMP.lit.r, span = ((Math.PI * 2) / n) * 0.42, a0 = wtime * 0.08;
+      for (let i = 0; i < n; i++) {
+        const a = a0 + (i / n) * Math.PI * 2, b = a + span;
+        ovBar(P.x + Math.sin(a) * R, 0.06, P.z + Math.cos(a) * R, P.x + Math.sin(b) * R, 0.06, P.z + Math.cos(b) * R, 0.07);
+        vsNow(VSH.bar, 0.95, 0.72, 0.32, 0.22, 0, 0);
+      }
+    }
+    if (nw) {
+      const fr = Math.floor(wtime * 12), W = G.LAMP.wick, R = W.pick;
+      for (let k = 0; k < nw; k++) {
+        const w = L.wicks[k];
+        const blink = w.t < 2 && Math.floor(wtime * 6) % 2 === 1; // 快灭了：方波闪，灭的那几帧只留火芯
+        const fn = lo ? 2 : 4;
+        for (let i = 0; i < fn; i++) {
+          const a = (i / fn) * Math.PI * 2 + k, h = 0.14 + 0.16 * hash2(fr + i * 5 + k * 13, 37), sx = w.x + Math.sin(a) * 0.09, sz = w.z + Math.cos(a) * 0.09;
+          ovBar(sx, 0.05, sz, sx, 0.05 + (blink ? h * 0.4 : h), sz, 0.06);
+          vsNow(VSH.bar, 1.3, 0.78, 0.3, blink ? 0.3 : 0.75, 0, 0);
+        }
+        if (blink) continue;
+        const rn = lo ? 4 : 8, sp = ((Math.PI * 2) / rn) * 0.45, ra = -wtime * 0.5;
+        for (let i = 0; i < rn; i++) {
+          const a = ra + (i / rn) * Math.PI * 2, b = a + sp;
+          ovBar(w.x + Math.sin(a) * R, 0.06, w.z + Math.cos(a) * R, w.x + Math.sin(b) * R, 0.06, w.z + Math.cos(b) * R, 0.06);
+          vsNow(VSH.bar, 1.0, 0.7, 0.3, 0.35, 0, 0);
+        }
+      }
+    }
+    if (cb) {
+      const fr = Math.floor(wtime * 12), fn = lo ? 2 : 3;
+      for (const m of G.state.minions) {
+        if (m.dead || !(m.cbT > 0)) continue;
+        const y0 = (m.height || 1.8) + 0.18;
+        for (let i = 0; i < fn; i++) {
+          const ox = (i - (fn - 1) / 2) * 0.12, h = 0.12 + 0.12 * hash2(fr + i * 7, m.born * 10 | 0);
+          ovBar(m.x + ox, y0, m.z, m.x + ox * 0.6, y0 + h, m.z, 0.055);
+          vsNow(VSH.bar, 0.45, 1.15, 0.95, 0.6, 0, 0);
+        }
+      }
+    }
+  }
+  // 续烬：捡起灯芯，一道很快收掉的灯火金细环 + 几颗火星（低画质减半）
+  W.lampWickPick = function (x, z) {
+    const lo = qualId === 'low';
+    W.thinRing(x, z, 1.4, 0xffc860, 0x8a5a20, 0.3);
+    W.burst(x, 0.5, z, 0xffd890, lo ? 3 : 6, 2.2, 0.3);
+  };
+  // 引魂：几缕魂火从尸体飘向那只召唤物（0.45 秒飞到），落到它身上时一小圈淡绿的环（低画质减半）
+  W.lampSoul = function (x, z, h, m) {
+    const lo = qualId === 'low', n = lo ? 3 : 6, T = 0.45;
+    const tx = m.x, tz = m.z, ty = (m.height || 1.8) * 0.6, y0 = h * 0.5;
+    for (let i = 0; i < n; i++) {
+      const j = rand(-0.4, 0.4);
+      spawnP(x + j * 0.3, y0, z - j * 0.3, (tx - x) / T + j, (ty - y0) / T + rand(1.2, 2.2), (tz - z) / T - j, T * rand(0.9, 1.05), rand(0.06, 0.09), 0.35, 1.0, 0.82, 4, 0);
+    }
+    W.thinRing(tx, tz, 1.0, 0x7ef0b0, 0x1a6a50, 0.35);
+  };
   // 不倒触发：一道往外推的职业色细环 + 一小撮很快灭掉的亮星（近白只这一点、0.3 秒）；低画质减半
   W.unbowedFx = function (x, z) {
     const lo = qualId === 'low';
@@ -34274,6 +34345,7 @@
     drawOverload(ent, dt); // 枪械超载（炉匠角色技）
     drawVent(ent); // 憋火（炉匠被动）的层数圈
     drawGuard(ent); // 不倒的窗口、炽身（烬卫被动）
+    drawLamp(ent); // 灯下的虚线圈、地上的灯芯、共燃（掌灯人被动）
     // --- 热度 / 专注灌满：武器上的稀有度光一呼一吸（「R 可以放了」）；热度很高时枪口冒烟 ---
     gaugeFx(ent, dt);
   }
