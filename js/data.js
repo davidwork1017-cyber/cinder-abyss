@@ -3469,7 +3469,7 @@
   //   blaze 炽身：余火满层时，地形减速（走和翻滚）不生效；出招 / 施法时走速至少 ×move；普通小怪打中不再后仰（精英、游荡者、首领照旧，钩链和引力井照样拽）
   //   ult2 焚心断强化：焚心断打完后 dur 秒内，终结技一律按满层余火算伤害
   G.GUARD = {
-    unbowed: { life: 1, dur: 2, less: 60, cd: 60 },
+    unbowed: { life: 1, dur: 2, less: 60, cd: 60, floor: false, heal: 0 }, // floor：窗口里打不到 life 以下；heal：触发时回最大生命的这一份
     reforge: { gauge: 15 },
     blaze: { move: 0.6 },
     ult2: { dur: 6 },
