@@ -12882,7 +12882,8 @@
     if (!has.mark) huntClear();
     if (!has.lean) HM.lean = 0;
     if (!has.vent) VT.n = VT.acc = 0;
-    if (!has.spark) spReset(true);
+    if (!has.spark || SP.epoch !== G.saveEpoch) spReset(true); // 换了存档（读档 / 换角色，G.saveEpoch 加一）：星火计数、空中的坠星、星轨都清掉
+    SP.epoch = G.saveEpoch;
     if (has.armory) armoryMove();
   };
   G.cpHas = (id) => !!CP.has[id];
@@ -14024,7 +14025,7 @@
       const ctx = starCtx(s.el, 1), mult = s.dmg / Math.max(1e-6, G.avgHit(ctx));
       for (const e of enemiesIn(s.x, s.z, S.r)) {
         if (!losClear(s.x, s.z, e.x, e.z)) continue;
-        G.hitEnemy(e, ctx, (e === s.tgt || !s.tgt ? mult : mult * S.splash) * (spBig(e) ? 1 : S.mob), { ang: Math.atan2(e.x - s.x, e.z - s.z), w: 1, kb: CP.has.pull ? 0 : 0.4, poise: 0, quiet: true, noImpact: true }); // 引星：不往外推（往里拉）
+        G.hitEnemy(e, ctx, (e === s.tgt || !s.tgt ? mult : mult * S.splash) * (spBig(e) ? 1 : S.mob), { ang: Math.atan2(e.x - s.x, e.z - s.z), w: 1, kb: CP.has.pull ? 0 : 0.4, poise: 0, quiet: true, noImpact: true, spark: true }); // 引星：不往外推（往里拉）
         SP.nMetHit++;
       }
     }

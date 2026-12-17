@@ -32853,7 +32853,7 @@ async function ultSteps() {
       await loadRaw(L, null, 'star');
       ids[L] = await ev(() => { G.tick(1 / 60); return G.clsPassives('star').map((p) => p.id).join() + ':' + G.ultState().on; });
     }
-    assert(ids[8] === ':false' && ids[9] === 'ult:true' && ids[50] === 'ult,ult2:true', '引星人被动：' + JSON.stringify(ids));
+    assert(ids[8] === 'spark,clash:false' && ids[9] === 'spark,clash,ult:true' && ids[50] === 'spark,clash,ult,trail,sky,pull,ult2:true', '引星人被动（star-passives 起 1 / 4 / 15 / 24 / 35 级另有五条）：' + JSON.stringify(ids));
     await loadRaw(12, null, 'star');
     await ev(STAR_DEF);
     const r = await ev(() => {
@@ -33053,7 +33053,7 @@ async function ultSteps() {
           const view = () => { G.status.tick(performance.now(), true); return G.status.view(); };
           const row = view().includes('starboost'), tip = G.status.tipHtml('starboost') || '';
           const boost0 = G.starBoost();
-          G.hitEnemy = function (e, ctx, m, inf) { const a = e.hp, r = h0.apply(this, arguments); if (ctx && ctx.id === 'ult' && inf && inf.w === 1 && e === t) log.push({ d: a - e.hp, k: G.state.time }); return r; };
+          G.hitEnemy = function (e, ctx, m, inf) { const a = e.hp, r = h0.apply(this, arguments); if (ctx && ctx.id === 'ult' && inf && inf.w === 1 && !inf.spark && e === t) log.push({ d: a - e.hp, k: G.state.time }); return r; }; // !inf.spark：引星人被动「星火」的坠星不算小星
           const v0 = G.save.ult, st0 = G.starUltState().casts;
           G.input.mouse.b[2] = true;
           let n = 0;
@@ -33090,7 +33090,7 @@ async function ultSteps() {
     const P = G.player, h0 = G.hitEnemy, log = { met: [], els: [], b: 0, clash: [] }, bid = G.weaponBasic();
     G.hitEnemy = function (e, ctx, m, inf) {
       const a = e.hp, r = h0.apply(this, arguments);
-      if (ctx && ctx.id === 'ult' && inf && inf.w === 1 && !inf.proc) {
+      if (ctx && ctx.id === 'ult' && inf && inf.spark && !inf.proc) {
         log.met.push({ k: +((m * G.avgHit(ctx)) / G.avgHit(G.skillCtx(bid))).toFixed(3), d: a - e.hp, e: e === o.t ? 'A' : 'o' });
         if (e === o.t) log.els.push(Object.keys(ctx.base)[0]);
       }
@@ -33149,11 +33149,11 @@ async function ultSteps() {
         G.holdSave(true);
         const back = JSON.parse(localStorage.getItem('cinder-abyss-save-v1'));
         const s = G.starSpState();
-        return { ids: G.clsPassives('star').map((p) => p.id).join(), extra: Object.keys(back).filter((k) => !(k in raw)), st: [s.n, s.mets, s.trails, s.nMet, s.nClash].join() };
+        return { ids: G.clsPassives('star').map((p) => p.id).join(), extra: Object.keys(back).filter((k) => !(k in raw)), st: [s.n, s.ei, s.mets, s.trails].join() };
       });
       ids[L] = o.ids;
       extra[L] = o.extra;
-      assert(o.st === '0,0,0,0,0', L + ' 级读档后星火的计数都该是 0：' + o.st);
+      assert(o.st === '0,0,0,0', L + ' 级读档后星火的计数、元素轮次、空中的坠星、星轨都该是 0：' + o.st);
     }
     const want = { 1: 'spark', 3: 'spark', 4: 'spark,clash', 8: 'spark,clash', 9: 'spark,clash,ult', 14: 'spark,clash,ult', 15: 'spark,clash,ult,trail', 23: 'spark,clash,ult,trail', 24: 'spark,clash,ult,trail,sky', 34: 'spark,clash,ult,trail,sky', 35: 'spark,clash,ult,trail,sky,pull', 49: 'spark,clash,ult,trail,sky,pull', 50: 'spark,clash,ult,trail,sky,pull,ult2' };
     for (const L in want) assert(ids[L] === want[L], L + ' 级的引星人被动：' + JSON.stringify(ids));
