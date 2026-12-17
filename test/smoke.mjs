@@ -31911,7 +31911,7 @@ async function ultSteps() {
     // 说明：数字由 G.GUARD 填，没有空行、没有 undefined / NaN；每条都有图标
     const t = await ev(() => G.CLASS_PASSIVES.guard.map((p) => [p.id, p.line, p.alt || '', G.icons.cpKey('guard', p.id)]));
     for (const [id, line, alt, ic] of t) assert(line && !/undefined|NaN|\{/.test(line + alt) && ic, '烬卫「' + id + '」的说明 / 图标：' + JSON.stringify([line, alt, ic]));
-    assert(/留 1 点生命/.test(t[3][1]) && /−60%/.test(t[3][1]) && /60 秒一次/.test(t[3][1]) && /烬魄 \+15/.test(t[4][1]) && /60%/.test(t[5][1]) && /6 秒/.test(t[6][1]) && /\+50%/.test(t[6][1]), '烬卫说明里的数字：' + JSON.stringify(t.map((x) => x[1])));
+    assert(/回复 25% 生命/.test(t[3][1]) && /−60%/.test(t[3][1]) && /60 秒一次/.test(t[3][1]) && /烬魄 \+15/.test(t[4][1]) && /60%/.test(t[5][1]) && /6 秒/.test(t[6][1]) && /\+50%/.test(t[6][1]), '烬卫说明里的数字：' + JSON.stringify(t.map((x) => x[1])));
     return '7 条按等级解锁；老存档 9–50 级读写不多键';
   });
 
