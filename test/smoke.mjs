@@ -34853,6 +34853,46 @@ async function gateSteps() {
       .map(([k, g]) => k + ' 跳过 ' + g.skip + '（' + g.skipObj + ' 个物体，最长 ' + g.maxRun + ' 帧 / ' + g.maxMs + ' ms，到顶 ' + g.capped + '）其他等 ' + (g.wait.other || 0) + '，深度预编 ' + (g.depth || 0))
       .join('；') + '；打架 ' + r.fought + ' 秒';
   });
+
+  // zone-rebuild-cover：并行编译那条路上的原地重建（iPhone 的 WebKit 有并行编译，这里用上面同一个模拟扩展装出来）。
+  // 建新外观那一段挡着主线程（画面冻住），要盖着压暗；建完马上淡回去——编译在后台跑，手机上可能要好几秒，玩家这期间还在打，不能一直暗着；
+  // 真正换外观的那一下再照原样压暗 + 淡入
+  await step('编译闸：并行编译时的原地重建——建外观这段盖着压暗，建完先淡回去，换外观那一下再压暗淡入', async () => {
+    await ev((ms) => sessionStorage.setItem('cinder-test-fakeext', String(ms)), FAKE_MS);
+    let r;
+    try {
+      await page.reload({ timeout: 90000 });
+      await install();
+      r = await ev(async () => {
+        const W = G.world, A = G.assets, i = 2, def = G.ZONES[i];
+        const wait = async (f, ms) => {
+          const t = performance.now();
+          while (!f() && performance.now() - t < ms) await new Promise((res) => setTimeout(res, 50));
+          return f();
+        };
+        await wait(() => !W.assetsPending(), 40000); // 防卡死的上限，不是计时断言
+        if (G.state.zoneIdx === i || G.state.zoneIdx === i - 1) { G.enterZone(0, 1); await wait(() => !W.assetsPending(), 40000); }
+        A.release(W.zonePacks(def.id)); // 放掉第 2 区的贴图：进去先是程序化外观，包到了再原地重建
+        G.enterZone(i, 0);
+        const hd = await wait(() => !W.assetsPending() && W.gfxInfo().hd, 40000);
+        const up = W.zoneUpInfo();
+        const op = W.renderer.domElement.style.opacity;
+        const ext = W.renderer.extensions.has('KHR_parallel_shader_compile');
+        G.enterZone(0, 1);
+        G.debug.god(true);
+        return { ext, hd, up, zone: def.id, op };
+      });
+    } finally {
+      await ev(() => sessionStorage.removeItem('cinder-test-fakeext')).catch(() => {});
+      await page.reload({ timeout: 90000 });
+      await install();
+    }
+    assert(r.ext && r.hd && r.up && r.up.zone === r.zone && r.up.async === true, '模拟并行编译时，原地重建应走后台编译那条路：' + JSON.stringify(r));
+    assert(r.up.dimOp === 0.25 && r.up.dimWhy === 'frame', '建新外观（挡着主线程）之前画布应已压暗：' + JSON.stringify(r.up));
+    assert(r.up.swapOp === 1, '建完应马上淡回去：后台编译这段画面不该一直暗着（换外观时 opacity 应是 1）：' + JSON.stringify(r.up));
+    assert(r.op === '1' && r.up.compileMs >= 0, '换完外观应淡回去：' + JSON.stringify(r));
+    return r.zone + '：建外观时压暗 ' + r.up.coverMs + ' ms → 淡回 → 后台编译 ' + r.up.compileMs + ' ms → 换外观那一下压暗淡入';
+  });
 }
 
 // 职业速赢（class-quickwins，玩法评审 design-classes 的 Q1 / Q2 / Q4）。进来时没有职业；出去时把职业、技能栏、武器、施放状态都还原

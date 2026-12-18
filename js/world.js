@@ -2892,7 +2892,7 @@
     const t0 = performance.now(), f0 = zoneFrames;
     // 换外观时画面先压暗一下再淡入，不是生硬地一跳。压暗要赶在重建（50–100 ms，这段时间画面冻住）之前就画到屏幕上：
     // 不然冻住的是一帧亮亮的画面，压暗反而是重建之后的事（zone-rebuild-cover；idleprobe 的 cover 字段原来一直报 covered: no）
-    let dimAt = 0, dimWhy = '';
+    let dimAt = 0, dimWhy = '', rec = null;
     const dim = () => {
       try {
         const cv = renderer.domElement;
@@ -2907,12 +2907,13 @@
         void cv.offsetWidth;
         cv.style.transition = 'opacity 0.45s ease-out';
         cv.style.opacity = '1';
+        if (rec && dimAt && rec.coverMs === undefined) rec.coverMs = Math.round(performance.now() - dimAt); // 这次压暗盖住了多久（测试 / 探针用）
       } catch (e) { /* 忽略 */ }
     };
     const go = () => {
       zone.upPending = false;
       if (!zoneUpgrade(zone, gx)) return void fade(); // 期间换了区 / 不用重建了：压暗的淡回去
-      upInfo = { zone: zone.def.id, frames: zoneFrames - (zone.frame0 || 0), waitMs: Math.round(performance.now() - t0), async: false,
+      rec = upInfo = { zone: zone.def.id, frames: zoneFrames - (zone.frame0 || 0), waitMs: Math.round(performance.now() - t0), async: false,
         // 重建开始时画布压暗了没有（测试 / idleprobe 用）：dimOp = 当时的 opacity，dimMs = 压暗到这会儿过了多久（一帧）
         dimOp: +renderer.domElement.style.opacity || 1, dimMs: dimAt ? Math.round(performance.now() - dimAt) : -1, dimWhy };
       // 有并行编译（KHR_parallel_shader_compile，iPhone 的 WebKit 有，软件渲染的 Chrome 没有）：新外观先藏着建好、旧外观照常显示，
@@ -2929,9 +2930,13 @@
         if (!g) return void (dropStale(), fade());
         g.visible = false;
         upInfo.async = true;
+        // 新外观藏着建好了：挡住主线程的活到此为止，先淡回去。编译在后台跑，手机上可能要好几秒，这期间玩家照样在打，不能一直暗着；
+        // 真正换外观的那一下（swap）再照原样压暗 + 淡入。画面上这会儿还是旧外观，淡回去不会看出破绽
+        fade();
         const ta = performance.now();
         const swap = () => {
-          if (zoneGroup !== g) return void fade(); // 期间又换了区 / 重建了：disposeZone 已经收掉旧外观
+          if (zoneGroup !== g) return; // 期间又换了区 / 重建了：disposeZone 已经收掉旧外观
+          if (rec) rec.swapOp = +renderer.domElement.style.opacity || 1; // 换外观之前画面应已淡回（= 1）：压暗只盖住了建外观那一段
           const seen = new Set();
           g.traverse((o) => {
             for (const m of o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []) {
@@ -2942,6 +2947,7 @@
           dropStale();
           g.visible = true;
           if (upInfo) upInfo.compileMs = Math.round(performance.now() - ta);
+          dim(); // 换外观的那一下：压暗一下再淡入，和原来一样（同一个任务里写两次，不单独占一帧）
           fade();
         };
         renderer.compileAsync(g, camera, scene).then(swap, swap);
