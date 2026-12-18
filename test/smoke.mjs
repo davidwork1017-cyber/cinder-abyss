@@ -14295,12 +14295,12 @@ async function mainBody() {
   // 每秒一个分段哈希，对不上时报出从第几秒开始分叉
   const BOSS_FP = {
     // fx-rng 重定：特效的随机数从 Math.random 分出去以后（画面随机数 G.vr），模拟这一路只剩 112 次。原来 main 691ef67（程序化外观）上量的是 12254fc1 / 24478 次
-    golem: { hash: 'd8c270b7', calls: 115, secs: '9e1090d0,a448b82d,d32dc0c0,cd636106,d1d75655,66e79a53,47bda2f4,c30ac709,6dd21054,23e9c1da,6bd81a07,15ba318a,8200aa67,80020848,49e8cd9b'.split(',') }, // boss-phase 重定：生命碰到 70% 起转阶段（第 8 秒开始分叉，之前逐位相同）。之前 4fc99b3d / 112 次
-    lord: { hash: '4833abd3', calls: 217, secs: '24815422,dbc510da,66317492,e4831930,19f3d83a,0c858683,29cafa81,21fe5a9f,7fefd875,c26a0684,d8ae24ea,c8f1cded,1a98702f,8e91570d,697b4a60'.split(',') }, // boss-phase 重定：生命碰到 70% 起转阶段（第 13 秒开始分叉，之前逐位相同）。之前 8de05120 / 206 次；prog-curve 重定：层级 0 的招式微调（扇形两轮、空隙更宽、螺旋 16 发、落点 5 个、砸地蓄力 1.35 秒、伤害 × 0.7），出招更密，取随机数 114 → 206 次。之前 6bcd5507 / 114 次；main 25e390e（fx-rng 之后，程序化外观）上量的；fx-rng 之前 main a2831c3 上是 5ed52b42 / 30070 次
-    behemoth: { hash: '831c2f61', calls: 122, secs: 'e18ee022,7352cd8d,5b43567a,a2cce81a,1519cee2,a56923c2,c5bd0ee2,e0e76dc3,feb8fd4d,1cb6dd7f,f4ae329e,716bf23b,87f57802,31f02c47,0d32e8b0'.split(',') }, // boss-phase 重定：生命碰到 70% 起转阶段（第 14 秒开始分叉，之前逐位相同）。之前 75fcdcfb / 123 次；prog-curve 重定：层级 0 伤害 × 0.7。之前 f5f43ce4 / 123 次；main 25e390e（程序化外观）上量的
-    weaver: { hash: 'eb0f8766', calls: 317, secs: 'cab2ac29,af18d545,17d1a7cf,d09b9e86,4d863d1b,4994ce98,6dbed34d,0fa5716c,791cefa7,22e46ee3,e4842f7c,872c6ffd,d6b67e32,510419ad,931df103'.split(',') }, // boss-phase 重定：生命碰到 70% 起转阶段（第 11 秒开始分叉，之前逐位相同）。之前 26146a4b / 331 次；prog-curve 重定：层级 0 生命 × 1.2、第一颗冰坠更重。之前 841c9cd7 / 331 次；region-roster 重录：首领召唤改从首领自己那一区的名册挑（G.bossRoster），指纹在启动区（灰烬荒原）里打，霜织者召来的从灰烬的怪换成霜骨的溺骨者 / 喷吐者 / 冰壳蟾（前 3 秒相同，第 3 秒第一次召唤起分叉）；在霜骨沼泽里打的真实首领战本来就从霜骨的名册挑，不变。之前 c7f6f87e / 242（map-big 5dcb589 重录，再之前 1109c818 / 238）
+    golem: { hash: '647b9958', calls: 110, secs: '92b1bd33,8e8fe405,dd102e57,2cb6c9fb,6241df54,3260c4e0,30390ff2,a69d6389,7e65e572,47ede1a9,965d96d2,12748d25,033e6741,003e6288,bc0a82c1'.split(',') }, // boss-hp 重定：层级 0 生命 × 1.65（生命从第 0 秒起就在指纹里）。之前 d8c270b7 / 115 次；boss-phase 重定：生命碰到 70% 起转阶段（第 8 秒开始分叉，之前逐位相同）。之前 4fc99b3d / 112 次
+    lord: { hash: '4d42bd13', calls: 206, secs: '99162116,8b215bba,95d566f5,22617e99,8b414ee6,6901ba72,fd3ef8e9,8795404a,01a318de,ed25b64d,36fa4e07,11b507a7,d3d6503f,e830b7b7,5675e06b'.split(',') }, // boss-hp 重定：层级 0 生命 × 1.55（生命从第 0 秒起就在指纹里）。之前 4833abd3 / 217 次；boss-phase 重定：生命碰到 70% 起转阶段（第 13 秒开始分叉，之前逐位相同）。之前 8de05120 / 206 次；prog-curve 重定：层级 0 的招式微调（扇形两轮、空隙更宽、螺旋 16 发、落点 5 个、砸地蓄力 1.35 秒、伤害 × 0.7），出招更密，取随机数 114 → 206 次。之前 6bcd5507 / 114 次；main 25e390e（fx-rng 之后，程序化外观）上量的；fx-rng 之前 main a2831c3 上是 5ed52b42 / 30070 次
+    behemoth: { hash: 'e76972c2', calls: 123, secs: '17958067,378fed92,bc6289ed,dc2305d3,7a4c33c9,89d5d3fb,aa456da5,c1588c6c,e5f6db10,f9bc599b,d265c482,dda7ad77,fa4fc196,876d25ad,8e85d0ee'.split(',') }, // boss-hp 重定：层级 0 生命 × 1.4（生命从第 0 秒起就在指纹里）。之前 831c2f61 / 122 次；boss-phase 重定：生命碰到 70% 起转阶段（第 14 秒开始分叉，之前逐位相同）。之前 75fcdcfb / 123 次；prog-curve 重定：层级 0 伤害 × 0.7。之前 f5f43ce4 / 123 次；main 25e390e（程序化外观）上量的
+    weaver: { hash: 'b786cb70', calls: 328, secs: '7cb3191b,fb1c2ce2,8742012b,383890a5,5992aa24,9a7bd3b3,64fc9c9c,120da8ed,121e3e25,a579b035,e60dd9d6,d185671e,e2b8b1a6,333197ac,0b10a59f'.split(',') }, // boss-hp 重定：层级 0 生命 × 1.6（生命从第 0 秒起就在指纹里）。之前 eb0f8766 / 317 次；boss-phase 重定：生命碰到 70% 起转阶段（第 11 秒开始分叉，之前逐位相同）。之前 26146a4b / 331 次；prog-curve 重定：层级 0 生命 × 1.2、第一颗冰坠更重。之前 841c9cd7 / 331 次；region-roster 重录：首领召唤改从首领自己那一区的名册挑（G.bossRoster），指纹在启动区（灰烬荒原）里打，霜织者召来的从灰烬的怪换成霜骨的溺骨者 / 喷吐者 / 冰壳蟾（前 3 秒相同，第 3 秒第一次召唤起分叉）；在霜骨沼泽里打的真实首领战本来就从霜骨的名册挑，不变。之前 c7f6f87e / 242（map-big 5dcb589 重录，再之前 1109c818 / 238）
     snuffer: { hash: '269b651b', calls: 132, secs: '320133f1,92477020,07f0ab2d,06c27abb,b0877336,f3698880,32c5cd91,8d29fd4b,660eb131,ed0b60af,db361c7a,103d7436,d1d2de83,ae2fe5c4,3d5167b0'.split(',') }, // main 78b6d09（程序化外观）上量的
-    warden: { hash: '22f30ec8', calls: 124, secs: '9718e9fb,e4e70ecd,5f5269fb,be32b128,f1a76b0b,88e6cd3e,f083ea31,139412ce,60975283,9da6d445,176c64de,10c48f0c,242c5a0e,28407158,23e4d417'.split(',') }, // boss-phase 重定：生命碰到 70% 起转阶段（第 12 秒开始分叉，之前逐位相同）。之前 1e8a693e / 124 次；prog-curve 重定：层级 0 生命 × 1.2。之前 1149e1ef / 124 次；main 37701d1（程序化外观）上量的
+    warden: { hash: '4ec4f982', calls: 122, secs: '7623a726,759f1e1c,f4577325,da44f7a8,fac01e8b,25df7e93,8e048571,b561ed2c,1c40a259,3748a120,471637e9,08bbcfff,39afb7cd,2aafa030,e07b6890'.split(',') }, // boss-hp 重定：层级 0 生命 × 1.2（生命从第 0 秒起就在指纹里）。之前 22f30ec8 / 124 次；boss-phase 重定：生命碰到 70% 起转阶段（第 12 秒开始分叉，之前逐位相同）。之前 1e8a693e / 124 次；prog-curve 重定：层级 0 生命 × 1.2。之前 1149e1ef / 124 次；main 37701d1（程序化外观）上量的
   };
   // tiers（boss-lord 起）：再按另一档画质打一遍，指纹也要一样（fx-rng 的「高 = 低」规则用在首领战上）
   const bossFpStep = (kind, CN, tiers) => step('首领指纹：' + CN + '固定种子打 15 秒，局面和取随机数次数和换模型之前逐位相同；首领包打到一半才到，也只在招式之间换模型、指纹不变' + (tiers ? '；换一档画质打出来也一样' : ''), async () => {
@@ -14381,8 +14381,8 @@ async function mainBody() {
   // 开放式地图（第 1 区默认）的首领场地：熔渣巨像在区域自己的场地里打 15 秒（种子 808 / 1111 的布局），局面 + 取随机数次数的指纹逐位不变。
   // 和上面的指纹同一套哈希（玩家、敌人、弹幕、预警圈 + 取随机数次数）；场地边上懒生成出来的怪也算在局面里。期望值在 map-open 上量的，换外观不许动到模拟
   const OPEN_FP = {
-    808: { hash: 'c1dd8ccf', calls: 180, secs: '9bdeee59,6e7a6345,0bd305fe,7ed0e76d,be09f1f4,d7511d52,fea74446,90b467a5,e68172ba,5bf0cbc9,9a1caf09,1dce4acd,45d45f82,30591482,59f2fde7'.split(',') }, // bugs-1215：营地帐篷有了碰撞，这一片的营地多了一顶帐篷，首领场地附近的怪群换了位置（14 → 15 群，宝箱不变），从第 0 秒起就不同（原值 2e37b8b9 / 177，map-big e173987 上）
-    1111: { hash: '0c2c519b', calls: 194, secs: '388b46c4,3c015867,bdcb3fc7,48e97810,b94864da,dc9188e6,7d131753,e820b893,fc630528,40e4f126,72c01cde,68c4d657,f40e0325,14a711b8,85e164f8'.split(',') }, // map-big e173987 上量的（同上；5dcb589 时 290cab7a / 194）
+    808: { hash: 'acbb31c4', calls: 177, secs: '06cc4686,114a2e4e,3003fb93,edc1a34e,7881b4ad,53fc60c4,6186e455,4818e2ea,46c713a9,2594d1da,ce0b406e,79046db0,083acabc,16ed23e0,532dfd65'.split(',') }, // boss-hp 重定：层级 0 生命 × 1.65（生命从第 0 秒起就在指纹里）。之前 c1dd8ccf / 180 次；bugs-1215：营地帐篷有了碰撞，这一片的营地多了一顶帐篷，首领场地附近的怪群换了位置（14 → 15 群，宝箱不变），从第 0 秒起就不同（原值 2e37b8b9 / 177，map-big e173987 上）
+    1111: { hash: 'e394c655', calls: 185, secs: '454a6511,a51519b0,c0e5b9d8,8fedbcc3,b9e58069,0daad19e,52fbefe4,f1ada126,e8036fcb,9546577b,4b93998a,757b0fb0,3bf99686,83b5108b,a54e0fe2'.split(',') }, // boss-hp 重定：层级 0 生命 × 1.65（生命从第 0 秒起就在指纹里）。之前 0c2c519b / 194 次；map-big e173987 上量的（同上；5dcb589 时 290cab7a / 194）
   };
   await step('首领指纹（开放式地图）：熔渣巨像在开放式地图的首领场地里（布局种子 808 / 1111）固定种子打 15 秒，局面和取随机数次数逐位不变', async () => {
     const KEY = 'cinder-abyss-save-v1';
@@ -30800,7 +30800,7 @@ async function ultSteps() {
         const got = () => [P.life / P.maxLife - 0.3, P.mana / P.maxMana, P.flask.life - 1, P.flask.mana - 1].map((v) => +v.toFixed(2)).join();
         low();
         hit(b, 0.5);
-        out.sus = [got(), [G.POISE.execLifeBoss, G.POISE.execMana, G.POISE.execFlaskBoss, G.POISE.execFlaskBoss].map((v) => +v.toFixed(2)).join()];
+        out.sus = [got(), [G.POISE.execLifeBoss, G.POISE.execMana, Math.min(2, G.POISE.execFlaskBoss + G.GATE.flask), G.POISE.execFlaskBoss].map((v) => +v.toFixed(2)).join()]; // boss-hp：门槛自己再补 G.GATE.flask 次生命药剂（上限 3）
         out.at35 = b.hp === b.maxHp * G.GATE.at[1] && b.gate === 2 && b.gateT > 0 && b.brokenT === 0;
         U.run(0.1);
         out.rage1 = b.enraged;
@@ -30822,7 +30822,7 @@ async function ultSteps() {
         const ex0 = S.stats.execs;
         P.flask.life = P.flask.mana = 1;
         for (let i = 0; i < 120 && S.stats.execs === ex0; i++) G.tick(1 / 60);
-        out.susX = +(P.flask.life - 1).toFixed(2) === +G.POISE.execFlaskBoss.toFixed(2); // 只给一份
+        out.susX = +(P.flask.life - 1).toFixed(2) === +Math.min(2, G.POISE.execFlaskBoss + G.GATE.flask).toFixed(2) && +(P.flask.mana - 1).toFixed(2) === +G.POISE.execFlaskBoss.toFixed(2); // 处决那份只给一份（魔力药剂看得出），生命药剂另加门槛补的 G.GATE.flask（boss-hp）
         for (let i = 0; i < 120 && P.exec; i++) G.tick(1 / 60);
         out.exec = [c.hp / c.maxHp, c.gate, c.brokenT, c.executed].join();
         // 影步连斩：砍免疫的首领不耗层
@@ -30867,10 +30867,13 @@ async function ultSteps() {
         U.run(0.2);
         hit(d, 0.5);
         out.echo = [d.hp < d.maxHp * 0.6, d.gateT].join();
-        // 生命总旋钮：现在全是 1；层级按最后一格取、kind 单给的代替 tier、熄烛者不吃 tier
+        // 生命总旋钮（boss-hp 起的现值写死在这里）：层级按最后一格取、kind 单给的代替 tier、熄烛者不吃 tier
         const BH = G.BOSS_HP, keep = JSON.stringify(BH), T0 = S.tier, hpOf = (k, t) => { S.tier = t; G.clearEnemies(); return G.spawnBoss(k, P.x, P.z + 3.5, 30).maxHp; };
-        const a = [hpOf('golem', 0), hpOf('golem', 1), hpOf('warden', 1)];
-        out.knob0 = Object.keys(G.BOSSES).every((k) => [0, 1, 2, 5].every((t) => G.bossHpK(k, t) === 1));
+        const ROWS = { golem: [1.65, 1.2, 1, 1], weaver: [1.6, 1.2, 1, 1], warden: [1.2, 1, 1, 1], lord: [1.55, 1, 1, 1], behemoth: [1.4, 1, 1, 1], snuffer: [1, 1, 1, 1] };
+        out.knob0 = Object.keys(G.BOSSES).length === 6 && Object.keys(G.BOSSES).every((k) => [0, 1, 2, 5].every((t, i) => G.bossHpK(k, t) === ROWS[k][i]));
+        BH.tier = [1];
+        BH.kind = {};
+        const a = [hpOf('golem', 0), hpOf('golem', 1), hpOf('warden', 1)]; // 全是 1 时的生命，下面的比值按它算
         BH.tier = [1, 2];
         BH.kind = { warden: [1, 3] };
         out.knob = [hpOf('golem', 0) / a[0], hpOf('golem', 1) / a[1], hpOf('warden', 1) / a[2], G.bossHpK('golem', 7), G.bossHpK('snuffer', 2)].map((v) => +v.toFixed(3)).join();
@@ -30919,6 +30922,7 @@ async function ultSteps() {
         U.run(0.3);
         const ctx = G.skillCtx(G.weaponBasic()), hit = (k) => G.hitEnemy(B, ctx, (B.maxHp * k) / G.avgHit(ctx), { quiet: true, poise: 0, w: 0 });
         const n0 = S.stats.gates || 0;
+        P.flask.life = 1;
         hit(0.9);
         out.a = [B.hp / B.maxHp, B.gate, B.phase].join();
         let im = 0;
@@ -30928,6 +30932,7 @@ async function ultSteps() {
         for (let i = 0; i < 300; i++) { G.tick(1 / 60); if (B.gateT > 0) im++; if (i === 1) out.b1 = [B.phase, Q.phase].join(); B.cd = 1e9; }
         out.im = +(im / 60).toFixed(2);
         out.n = (S.stats.gates || 0) - n0;
+        out.pinFl = P.flask.life; // boss-hp：熄烛者过门槛不补生命药剂（它有魂灯）
         out.rage = B.enraged;
         hit(0.9);
         out.dead = B.dead || B.hp <= 0;
@@ -30940,7 +30945,125 @@ async function ultSteps() {
     });
     assert(r.fin === '0.7,1,30,false,0,false', '终式碰到门槛：停在 70%、返还 30、不处决：' + JSON.stringify(r));
     assert(r.a === '0.7,1,0' && r.a1 === '1,1' && r.b === '0.35,2' && r.b1 === '2,2' && r.n === 2 && r.im > 2.9 && r.im < 3.05 && !r.rage && r.dead, '熄烛者该恰好转两次：' + JSON.stringify(r));
+    assert(r.pinFl === 1, '熄烛者过门槛不该补生命药剂：' + JSON.stringify(r));
     return '终式返还 30；熄烛者转 ' + r.n + ' 次、免疫共 ' + r.im + ' 秒';
+  });
+
+  // boss-hp：区域首领第一轮的生命加长（G.BOSS_HP 的 kind 行）；配套：每过一道门槛补 G.GATE.flask 次生命药剂（上限 3），
+  // 只有区域首领（熄烛者见上一步；残影、小首领没有门槛）。残影不吃 G.BOSS_HP，生命和以前逐点相同。六只偏短的小首领生命加长
+  await step('首领转阶段·补药（boss-hp）：区域首领每过一道门槛补 1 次生命药剂（每道只一次、上限 3、魔力药剂不动），补到了药剂图标亮一下、满了不亮；倒下重生后门槛重来、再过照补；残影、小首领打穿 70% 不补；残影生命在层级 0–2 和不带生命旋钮时逐点相同，首领生命 = 旋钮那一行；小首领生命抽查', async () => {
+    await loadRaw(12);
+    const r = await ev(() => {
+      U.arena('off');
+      U.fix();
+      const P = G.player, S = G.state, W = G.world, out = {}, T0 = S.tier, BH = G.BOSS_HP, keep = JSON.stringify(BH);
+      try {
+        const mk = (o) => { const b = G.spawnBoss('golem', P.x, P.z + 3.5, G.save.level, o); b.awake = true; b.speed = b.speedBase = 0; b.hp = b.maxHp = 1e5; b.cd = 1e9; return b; };
+        const ctx = G.skillCtx(G.weaponBasic());
+        const hit = (b, k) => G.hitEnemy(b, ctx, (b.maxHp * k) / G.avgHit(ctx), { quiet: true, poise: 0, w: 0 });
+        const fl = () => [P.flask.life, P.flask.mana].map((v) => +v.toFixed(2)).join('/');
+        const el = document.getElementById('flask-life'), em = document.getElementById('flask-mana');
+        const cue = () => [el.classList.contains('gain'), em.classList.contains('gain')].join('/');
+        const b = mk();
+        U.run(0.2);
+        b.cd = 1e9;
+        el.classList.remove('gain');
+        P.flask.life = P.flask.mana = 1;
+        b.hp = b.maxHp * 0.72;
+        hit(b, 0.5);
+        out.g1 = [b.gate, fl(), cue()].join(); // 70%：+1，图标亮
+        hit(b, 0.5);
+        U.run(G.GATE.t + 0.1);
+        b.hp = b.maxHp * 0.9; // 生命回到门槛以上再打下来：这道门槛已经过了，不再停、不再补
+        hit(b, 0.25);
+        out.once = [b.gate, b.gateT, fl()].join();
+        el.classList.remove('gain');
+        P.flask.life = 2.5;
+        b.hp = b.maxHp * 0.36;
+        hit(b, 0.5);
+        out.g2 = [b.gate, fl(), cue()].join(); // 35%：2.5 → 3（封顶），图标亮
+        // 满着过门槛：不亮
+        G.clearEnemies();
+        const c = mk();
+        U.run(0.2);
+        el.classList.remove('gain');
+        P.flask.life = 3; P.flask.mana = 1;
+        c.hp = c.maxHp * 0.72;
+        hit(c, 0.5);
+        out.full = [c.gate, fl(), cue()].join();
+        // 倒下重生：首领满血、门槛重来，再过照补
+        G.respawn();
+        out.back = [c.hp === c.maxHp, c.gate, c.gateT].join();
+        c.awake = true; c.cd = 1e9;
+        P.flask.life = P.flask.mana = 1;
+        c.hp = c.maxHp * 0.72;
+        hit(c, 0.5);
+        out.again = [c.gate, fl()].join();
+        // 残影：没有门槛，不补
+        G.clearEnemies();
+        const d = mk({ echo: true, hpK: 0.3 });
+        U.run(0.2);
+        el.classList.remove('gain');
+        P.flask.life = P.flask.mana = 1;
+        d.hp = d.maxHp * 0.72;
+        hit(d, 0.5);
+        out.echo = [d.hp < d.maxHp * 0.6, d.gate, d.gateT, fl(), cue()].join(); // 一记打过 70% 的线、没被停住
+        // 残影的生命：带着现在的旋钮 = 旋钮全是 1（层级 0–2，五个首领）；首领自己的生命 = 那一行的倍数
+        const KINDS = ['golem', 'weaver', 'warden', 'lord', 'behemoth'];
+        const hpOf = (k, t, o) => { S.tier = t; G.clearEnemies(); return G.spawnBoss(k, P.x, P.z + 3.5, 30, o).maxHp; };
+        const grid = (o) => KINDS.map((k) => [0, 1, 2].map((t) => hpOf(k, t, o)));
+        const eNow = grid({ echo: true, hpK: 0.3 }), bNow = grid();
+        const rows = KINDS.map((k) => [0, 1, 2].map((t) => G.bossHpK(k, t)));
+        BH.tier = [1];
+        BH.kind = {};
+        const eOld = grid({ echo: true, hpK: 0.3 }), bOld = grid();
+        Object.assign(BH, JSON.parse(keep));
+        S.tier = T0;
+        G.clearEnemies();
+        out.echoHp = JSON.stringify(eNow) === JSON.stringify(eOld) && eNow.every((q) => q.every((v) => v > 1));
+        out.bossHp = bNow.map((q, i) => q.map((v, j) => +(v / bOld[i][j]).toFixed(3)).join('/')).join();
+        out.rowHp = bNow.every((q, i) => q.every((v, j) => Math.abs(v - bOld[i][j] * rows[i][j]) <= 1));
+        // 小首领：表里的倍数，和刷出来的一只（烬囊母虫）= 同级精英本体 × 倍数；打穿 70% 不停、不补
+        const MB = G.MINI_BOSS;
+        out.miniK = ['frost_ferry', 'ash_sac', 'storm_keeper', 'frost_mother', 'abyss_worm', 'storm_captain'].map((id) => MB[id].hp).join();
+        const OZ = G.OPEN_ZONES.ash, ai = OZ.areas.findIndex((q) => q.cfg && q.cfg.minis && q.cfg.minis.roster.indexOf('ash_sac') >= 0);
+        G.debug.zoneSeed(20251202);
+        G.enterZone(0, 0, undefined, ai);
+        const L = W.openMinis.list, q = L[0];
+        q.m.pick = OZ.areas[ai].cfg.minis.roster.indexOf('ash_sac');
+        q.def = Object.assign({ id: 'ash_sac' }, MB.ash_sac);
+        for (const x of L) if (x !== q) x.done = true;
+        W.openSpawnMinis();
+        const e = q.e;
+        for (const x of S.enemies) if (x !== e && !x.dead) (x.freeze = 1e9), (x.awake = false);
+        const ref = G.spawnMob(e.type, e.x + 2, e.z, e.level, { elite: true, awake: false, pack: null, def: Object.assign({}, G.MOBS[e.type], MB.ash_sac.defOver) });
+        out.mini = [e.type, e.maxHp === Math.max(1, Math.round(ref.maxHp * 10.5)), +(e.maxHp / ref.maxHp).toFixed(2)].join();
+        ref.dead = true;
+        T.tp(e.x, e.z + 3);
+        e.awake = true; e.freeze = 1e9;
+        P.flask.life = P.flask.mana = 1;
+        const hp0 = e.hp;
+        G.hitEnemy(e, ctx, (e.maxHp * 0.5) / G.avgHit(ctx), { quiet: true, poise: 0, w: 0 });
+        out.miniHit = [e.hp < hp0 * 0.7, !(e.gateT > 0), fl()].join();
+        G.clearEnemies();
+        G.debug.zoneSeed(null);
+        G.enterZone(0, 0);
+        return out;
+      } finally {
+        Object.assign(BH, JSON.parse(keep));
+        S.tier = T0;
+        U.unfix();
+      }
+    });
+    assert(r.g1 === '1,2/1,true/false' && r.once === '1,0,2/1' && r.g2 === '2,3/1,true/false', '每道门槛该补 1 次生命药剂（只一次、上限 3、魔力药剂不动），图标亮一下：' + JSON.stringify(r));
+    assert(r.full === '1,3/1,false/false', '生命药剂满着过门槛：不该超过 3、图标不亮：' + JSON.stringify(r));
+    assert(r.back === 'true,0,0' && r.again === '1,2/1', '倒下重生后门槛重来，再过照补：' + JSON.stringify(r));
+    assert(r.echo === 'true,-1,0,1/1,false/false', '残影没有门槛、不补：' + JSON.stringify(r));
+    assert(r.echoHp, '残影的生命不该跟着 G.BOSS_HP 变：' + JSON.stringify(r));
+    assert(r.bossHp === '1.65/1.2/1,1.6/1.2/1,1.2/1/1,1.55/1/1,1.4/1/1' && r.rowHp, '首领生命该是旋钮那一行的倍数（层级 0 / 1 / 2）：' + JSON.stringify(r));
+    assert(r.miniK === '5.4,10.5,1.2,4.2,2.7,3.3', '六只小首领的生命倍数：' + JSON.stringify(r));
+    assert(/^bomber,true,10\.5\d?$/.test(r.mini) && r.miniHit === 'true,true,1/1', '烬囊母虫的生命该是同级精英本体 × 10.5，打穿 70% 不停、不补：' + JSON.stringify(r));
+    return '70% +1、35% 封顶到 3；残影生命不变；首领生命 ' + r.bossHp + '；烬囊母虫 × 10.5';
   });
 
   await step('焚心断·演出三档：关 / 完整 / 简短 / 关 各打一遍同一场（固定随机数），模拟推进 4 秒后的局面和取随机数次数逐位一样；完整定格约 1.8 秒（≤ 2.5）、简短 0.45 秒、关不定格；演出结束后镜头近裁剪面、朝向、HUD 都复原；立绘只在完整演出里出现', async () => {
@@ -31055,7 +31178,10 @@ async function ultSteps() {
       try {
         window.__noStory = false;
         for (const [name, mode, at, stop] of [['full', 'full', 1, 0], ['short', 'short', 1, 0], ['skip', 'full', 1, 0.7], ['late', 'full', 2.9, 0]]) {
+          // 只留区域卡没看过：这一片的布局每次进来都不一样，起点附近有拾烬客时他的招呼卡会先出来（敌人一醒就收），等到的就不是区域卡了
+          // （boss-hp 加的步骤多进了两次区、后面的布局跟着换了一批，撞到过一次）
           G.save.seen = {};
+          for (const k of G.STORY_KEYS) if (k.indexOf('a.') !== 0) G.save.seen[k] = 1;
           G.enterZone(0, 0, undefined, 1);
           G.debug.hold(true);
           G.clearEnemies();

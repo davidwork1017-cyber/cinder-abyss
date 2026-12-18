@@ -259,7 +259,7 @@
     const elem = zone.def.elem;
     const RM = G.runMods; // 渊印：首领的厚躯 / 凶戾用各自的 boss 数值
     const tune = def.tune && !(G.state.tier > 0) ? def.tune : null; // prog-curve：层级 0 的招式微调和生命倍率（见 data.js 的 G.BOSSES）
-    const hp = Math.max(1, Math.round(def.hp * (tune && tune.hpK ? tune.hpK : 1) * G.hpScale(level) * G.bossHpK(kind, G.state.tier) * (RM.tough ? 1 + RM.tough.boss : 1) * (o.echo ? o.hpK || 1 : 1))); // o.echo：异兆「残影」生命 × hpK
+    const hp = Math.max(1, Math.round(def.hp * (tune && tune.hpK ? tune.hpK : 1) * G.hpScale(level) * (o.echo ? 1 : G.bossHpK(kind, G.state.tier)) * (RM.tough ? 1 + RM.tough.boss : 1) * (o.echo ? o.hpK || 1 : 1))); // o.echo：异兆「残影」生命 × hpK
     const e = runtimeFields({
       type: kind, def, name: def.name, x, z, r: def.r, hp, maxHp: hp,
       dmg: def.dmg * (tune && tune.dmgK ? tune.dmgK : 1) * G.dmgScale(level) * (RM.fierce ? 1 + RM.fierce.boss : 1), level, speed: def.speed * (RM.haste ? 1 + RM.haste.speed : 1), elem, elite: false,
@@ -1849,6 +1849,12 @@
     e.busy = 0;
     e.dash = null;
     e.cd = 0.5;
+    if (!e.pin && GT.flask) {
+      // 区域首领每过一道门槛补生命药剂（熄烛者有魂灯，不补）；真补到了，药剂图标亮一下
+      const fl = G.player.flask, was = fl.life;
+      fl.life = Math.min(3, fl.life + GT.flask);
+      if (fl.life > was && G.ui && G.ui.flaskGain) G.ui.flaskGain('life');
+    }
     if (e.brokenT > 0) {
       if (!e.executed && !G.player.dead) G.execSustain(e); // 处决的机会被门槛收走了：处决那份回复照给
       recover(e); // 破绽到此为止（在途的处决收手）；架势只补回一部分，停到转阶段过后再开始回复

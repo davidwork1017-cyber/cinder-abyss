@@ -2754,7 +2754,7 @@
       rew: { rare: 1 }, line: '拖着火走，隔一会儿砸地；半血放一圈火，三成血连砸三下。',
     },
     ash_sac: {
-      name: '烬囊母虫', base: 'bomber', lv: 1, title: 'mirror', hp: 6.6, dmg: 0.55, poise: 2.5, xpW: 6, defOver: { ai: 'melee', range: 2.2, windup: 0.6, cd: 1.8 }, model: 'mini_ash_sac',
+      name: '烬囊母虫', base: 'bomber', lv: 1, title: 'mirror', hp: 10.5, dmg: 0.55, poise: 2.5, xpW: 6, defOver: { ai: 'melee', range: 2.2, windup: 0.6, cd: 1.8 }, model: 'mini_ash_sac',
       slam: { every: 6, r: 3.0, warn: 1.1, dmg: 1.2, on: 'target', reach: 10 },
       combo: { at: [0.45], n: 3, r: 2.2, warn: 1.0, gap: 0.35, step: 2.6, dmg: 0.8 },
       rew: { rare: 1 }, line: '往人脚下吐火团；掉血会分出会自爆的小虫。',
@@ -2768,13 +2768,13 @@
     // 别的区域的小首领（P2）各写在自己那一行（<区>_<名>: { … }，至少 3 只），别的行不动
     // 霜骨沼泽（p2-frost）：沼母（沼蛛 + 立誓，冰茧当图腾）、溺骨船夫（溺骨者 + 钩链）、老冰蟾（冰壳蟾 + 连砸，没有名号）
     frost_mother: {
-      name: '沼母', base: 'spitter', model: 'mini_frost_mother', lv: 1, title: 'oath', hp: 3.0, dmg: 1.0, poise: 1.6, xpW: 6,
+      name: '沼母', base: 'spitter', model: 'mini_frost_mother', lv: 1, title: 'oath', hp: 4.2, dmg: 1.0, poise: 1.6, xpW: 6,
       slam: { every: 6, r: 2.6, warn: 1.2, dmg: 1.2, on: 'target', reach: 14 },
       combo: { at: [0.6, 0.3], n: 3, r: 2.2, warn: 1.1, gap: 0.4, step: 2.5, dmg: 0.8 },
       rew: { rare: 1 }, line: '立冰茧护身回血，往人脚下吐冰泥。',
     },
     frost_ferry: {
-      name: '溺骨船夫', base: 'drownbone', model: 'mini_frost_ferry', lv: 1, title: 'chain', hp: 3.0, dmg: 1.1, poise: 2.6, xpW: 6,
+      name: '溺骨船夫', base: 'drownbone', model: 'mini_frost_ferry', lv: 1, title: 'chain', hp: 5.4, dmg: 1.1, poise: 2.6, xpW: 6,
       slam: { every: 5.5, r: 3.0, warn: 1.1, dmg: 1.3, on: 'self', off: 2.0, reach: 7 },
       combo: { at: [0.35], n: 3, r: 2.4, warn: 1.0, gap: 0.35, step: 2.8, dmg: 0.9 },
       rew: { rare: 1 }, line: '甩钩链把人拽到跟前，隔一会儿砸地；三成血连砸三下。',
@@ -2787,7 +2787,7 @@
     },
     // 雷鸣遗迹（p2-storm）
     storm_keeper: {
-      name: '守枢人', base: 'stoneguard', lv: 1, title: 'chain', hp: 0.8, dmg: 0.75, poise: 1.6, xpW: 6, model: 'mini_storm_keeper',
+      name: '守枢人', base: 'stoneguard', lv: 1, title: 'chain', hp: 1.2, dmg: 0.75, poise: 1.6, xpW: 6, model: 'mini_storm_keeper',
       slam: { every: 5.5, r: 3.2, warn: 1.1, dmg: 1.3, on: 'self', off: 2.2, reach: 7 },
       combo: { at: [0.4], n: 3, r: 2.4, warn: 1.0, gap: 0.35, step: 2.8, dmg: 0.9 },
       rew: { rare: 1 }, line: '甩钩链把人拽到跟前，隔一会儿砸地；四成血连砸三下。',
@@ -2799,7 +2799,7 @@
       rew: { rare: 1 }, line: '扑得快，往人脚下落雷；掉血会分出幻影。',
     },
     storm_captain: {
-      name: '哨兵长', base: 'bronzesentry', lv: 1, title: 'chain', hp: 2.6, dmg: 0.9, poise: 2, xpW: 6, model: 'mini_storm_captain',
+      name: '哨兵长', base: 'bronzesentry', lv: 1, title: 'chain', hp: 3.3, dmg: 0.9, poise: 2, xpW: 6, model: 'mini_storm_captain',
       slam: { every: 5, r: 2.6, warn: 1.2, dmg: 1.3, on: 'target', reach: 14 },
       combo: { at: [0.6, 0.3], n: 3, r: 2.2, warn: 1.1, gap: 0.4, step: 2.5, dmg: 0.8 },
       rew: { rare: 1 }, line: '站着不动打电弹，甩钩链拽人；隔一会儿往人脚下落雷。',
@@ -2818,7 +2818,7 @@
       rew: { rare: 1 }, line: '闪身放火弹，往人脚下落火；六成、三成血时各分出一个残影。',
     },
     abyss_worm: {
-      name: '老蠕虫', base: 'lavaworm', lv: 1, title: 'chain', hp: 2.0, dmg: 0.9, poise: 2, xpW: 6, model: 'mini_abyss_worm',
+      name: '老蠕虫', base: 'lavaworm', lv: 1, title: 'chain', hp: 2.7, dmg: 0.9, poise: 2, xpW: 6, model: 'mini_abyss_worm',
       slam: { every: 6, r: 3.0, warn: 1.1, dmg: 1.15, on: 'target', reach: 12 },
       combo: { at: [0.6, 0.3], n: 3, r: 2.4, warn: 1.0, gap: 0.35, step: 2.6, dmg: 0.85 },
       rew: { rare: 1 }, line: '钻地换位，冒头喷火；不时甩尾把人拽到身前，六成、三成血时各连砸三下。',
@@ -2985,10 +2985,12 @@
   // 随后转阶段 t 秒：免疫伤害、不能被打出破绽，手上的招作废；身上的流血、异常值这些停住不走。每道门槛一场只有一次，重生满血时重来。
   // 最后一道门槛同时是狂暴线；熄烛者的二 / 三阶段用同一组门槛（G.PIN.phase）。技能不再各自对首领封顶
   // poise：门槛打断了破绽（处决落空）时，架势只补回这么多（转阶段里和之后 G.POISE.delay 秒内不回复），再破一次的机会来得更快
-  G.GATE = { at: [0.7, 0.35], t: 1.5, poise: 0.5 };
+  // flask：区域首领每过一道门槛补的生命药剂次数（上限 3，同击杀和处决；熄烛者有魂灯，不补；残影、小首领没有门槛）
+  G.GATE = { at: [0.7, 0.35], t: 1.5, poise: 0.5, flask: 1 };
   // 首领生命的总旋钮（enemies.js spawnBoss）：tier[轮回层级] 倍，层级超出数组按最后一格；kind 可单给某个首领一条（格式同 tier，代替而不是叠乘）。
-  // 熄烛者不吃 tier 这条（它有自己的生命），要调就写 kind.snuffer。现在全是 1 = 不改
-  G.BOSS_HP = { tier: [1], kind: {} };
+  // 熄烛者不吃 tier 这条（它有自己的生命），要调就写 kind.snuffer。异兆「残影」不吃这张表（enemies.js spawnBoss）。
+  // 现在：区域首领在第一轮（层级 0）加长，傀儡、织者在层级 1 再留一点，层级 2 起都是 1；熄烛者没有条目 = 不改
+  G.BOSS_HP = { tier: [1], kind: { golem: [1.65, 1.2, 1], weaver: [1.6, 1.2, 1], warden: [1.2, 1], lord: [1.55, 1], behemoth: [1.4, 1] } };
   G.bossHpK = (kind, tier) => {
     const a = G.BOSS_HP.kind[kind] || (G.BOSSES[kind] && G.BOSSES[kind].pin ? null : G.BOSS_HP.tier);
     return a ? a[Math.min(Math.max(0, tier | 0), a.length - 1)] : 1;
