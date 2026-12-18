@@ -707,7 +707,7 @@
     '冰霜伤害提高 {v}%': '+{v}% Frost damage',
     '闪电伤害提高 {v}%': '+{v}% Lightning damage',
     '元素伤害提高 {v}%': '+{v}% elemental damage',
-    '伤害提高 {v}%': '+{v}% damage',
+    '你和召唤物的伤害提高 {v}%': '+{v}% damage for you and your minions',
     '附加 {a}–{b} 物理伤害': 'Adds {a}–{b} Physical damage',
     '附加 {a}–{b} 火焰伤害': 'Adds {a}–{b} Fire damage',
     '附加 {a}–{b} 冰霜伤害': 'Adds {a}–{b} Frost damage',

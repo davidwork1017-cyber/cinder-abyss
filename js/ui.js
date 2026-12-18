@@ -1891,7 +1891,7 @@
     const hasSummon = Object.keys(G.save.skills).some((id) => G.SKILLS[id] && G.SKILLS[id].kind === 'summon');
     if (hasSummon || MINION_STATS.some((k) => s(k)) || s('mWeapon') || s('mDef') || s('mLife')) {
       h += G.T('</div><div class="st-group ally">召唤物</div><div class="st-grid">');
-      h += row(G.T('召唤物伤害'), pct(s('minionDmg')), ALLY);
+      h += row(G.T('召唤物伤害'), pct(s('minionDmg') + s('incAll') * G.MINION_INC_ALL), ALLY);
       h += row(G.T('召唤物生命'), pct(s('minionLife')), ALLY);
       h += row(G.T('攻击与移动速度'), pct(s('minionSpeed')), ALLY);
       h += row(G.T('仆从数量上限'), '+' + fmt1(s('minionCap')), ALLY);
@@ -4767,7 +4767,7 @@
       G.TF('<p><b class="c-ally">{thrall}</b>满了再召唤会替换伤得最重的那具；<b class="c-ally">{colossus}</b>只有一尊，会<b>嘲讽</b>周围的敌人（含首领）。</p>', { thrall: name('thrall', G.T('烬骸仆从')), colossus: name('colossus', G.T('石誓守像')) }) +
       G.TF('<p><b class="c-ally">{pyre}</b>是清怪主力：在后排掷火弹、攒<b>焰蓄</b>放大招，很脆。上限 2 位，只有镶在它身上的群聚能多唤一位；多重投射让它分头掷；拿杖或魂幡时继承更多武器伤害。</p>', { pyre: name('pyre', G.T('焚骨祭司')) }) +
       G.T('<p>召唤物优先<b>集火</b>你<b>亲手打中</b>的敌人。仆从最多缠住两只怪、守像四只。</p>') +
-      G.T('<p>召唤物<b>不吃你自己的伤害属性</b>，只随角色等级、「召唤物」属性和辅助成长；<b class="c-ally">统御</b>外圈天赋让它们<b>继承武器伤害、护甲与抗性、装备生命</b>。</p>') +
+      G.T('<p>你的伤害属性里，召唤物<b>只吃不分类型的「伤害提高」</b>；其余随角色等级、「召唤物」属性和辅助成长；<b class="c-ally">统御</b>外圈天赋让它们<b>继承武器伤害、护甲与抗性、装备生命</b>。</p>') +
       (gems ? '<div class="hc-list">' + gems + '</div>' : '') +
       G.T('<p>通用辅助也能镶：迅捷、注入、蛮力、致命、震慑、蚀染作用于召唤物，扩域放大守像砸地和祭司火弹。') + (blocked.length ? G.TF('{list}镶不上召唤技能。', { list: G.list(blocked) }) : '') + '</p>'
     );

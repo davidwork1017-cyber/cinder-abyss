@@ -2902,13 +2902,16 @@ async function mainBody() {
         // 伤害按召唤物算：玩家的伤害加成、暴击不影响，召唤物伤害加成影响
         const base0 = G.avgHit(G.skillCtx('soultide'));
         P.S.incPhys = (P.S.incPhys || 0) + 100;
-        P.S.incAll = (P.S.incAll || 0) + 100;
         P.S.crit = (P.S.crit || 0) + 300;
         const own = G.avgHit(G.skillCtx('soultide'));
-        const m0 = P.S.minionDmg || 0; // 魂幡自己的隐含属性已经带着召唤物伤害
-        P.S.minionDmg = m0 + 100;
+        const m0 = (P.S.minionDmg || 0) + (P.S.incAll || 0) * G.MINION_INC_ALL; // 魂幡自己的隐含属性已经带着召唤物伤害
+        // ailment-band：不分类型的「伤害提高」（凶暴）召唤物也吃，和同样数值的「召唤物伤害」一样
+        P.S.incAll = (P.S.incAll || 0) + 100;
+        const all = G.avgHit(G.skillCtx('soultide'));
+        P.S.incAll -= 100;
+        P.S.minionDmg = (P.S.minionDmg || 0) + 100;
         const mdmg = G.avgHit(G.skillCtx('soultide'));
-        out.scale = { own: +(own / base0).toFixed(3), minion: +(mdmg / base0).toFixed(3), wantM: +((2 + m0 / 100) / (1 + m0 / 100)).toFixed(3), lvl: G.skillCtx('soultide').lvl, want: Math.round(ban.ilvl * 0.75) };
+        out.scale = { own: +(own / base0).toFixed(3), all: +(all / base0).toFixed(3), share: G.MINION_INC_ALL, minion: +(mdmg / base0).toFixed(3), wantM: +((2 + m0 / 100) / (1 + m0 / 100)).toFixed(3), lvl: G.skillCtx('soultide').lvl, want: Math.round(ban.ilvl * 0.75) };
         G.computeStats();
         // 没有召唤物：照样放、造成伤害、进冷却
         const c = S.zone.circles[0];
@@ -2996,7 +2999,7 @@ async function mainBody() {
       return out;
     });
     assert(r.ws === 'soultide' && /召唤物伤害提高 \d+%，召唤物最大生命提高 \d+%/.test(r.imp) && r.impStats, '魂幡的武器技 / 隐含属性不对：' + JSON.stringify(r));
-    assert(r.scale.own === 1 && r.scale.minion > 1.5 && Math.abs(r.scale.minion - r.scale.wantM) < 0.002 && r.scale.lvl === r.scale.want, '魂潮的伤害应只吃召唤物伤害、等级 = 物品等级 × 0.75：' + JSON.stringify(r.scale));
+    assert(r.scale.own === 1 && r.scale.minion > 1.5 && Math.abs(r.scale.minion - r.scale.wantM) < 0.002 && r.scale.share === 1 && r.scale.all === r.scale.minion && r.scale.lvl === r.scale.want, '魂潮的伤害应只吃召唤物伤害和不分类型的伤害提高、等级 = 物品等级 × 0.75：' + JSON.stringify(r.scale));
     assert(r.solo.dmg > 0 && r.solo.splash > 0 && r.solo.maxP === 4 && r.solo.cd > 0, '没有召唤物时魂潮也应放出 4 只魂火、命中并炸开：' + JSON.stringify(r.solo));
     assert(r.fizzle === 0, '打空的魂火应散掉：' + r.fizzle);
     assert(r.frenzy.n === 2 && r.frenzy.mult === 1.15 && r.frenzy.t > 11 && r.after === 1, '召唤物应狂热约 12 秒（×1.15）：' + JSON.stringify(r));
@@ -3752,6 +3755,9 @@ async function mainBody() {
         P.S.minionDmg = (P.S.minionDmg || 0) + 50;
         out.minionDmg = hit();
         P.S.minionDmg -= 50;
+        P.S.incAll = (P.S.incAll || 0) + 50; // 不分类型的「伤害提高」和「召唤物伤害」同样算
+        out.all = hit();
+        P.S.incAll -= 50;
         // 0 只召唤物：照样打中
         const tg = T.mob('brute', 7, 0, { hp: 1e7 });
         S.focus = null;
@@ -3785,7 +3791,7 @@ async function mainBody() {
       G.save.bar = bar0;
       return out;
     }, rangedSetup);
-    assert(Math.abs(r.phys / r.base - 1) < 1e-9 && r.minionDmg / r.base > 1.45, '魂引应吃召唤物伤害、不吃你的物理伤害提高：' + JSON.stringify(r));
+    assert(Math.abs(r.phys / r.base - 1) < 1e-9 && r.minionDmg / r.base > 1.45 && Math.abs(r.all / r.minionDmg - 1) < 1e-9, '魂引应吃召唤物伤害和不分类型的伤害提高、不吃你的物理伤害提高：' + JSON.stringify(r));
     assert(r.zero.dmg > 0 && r.zero.focus && r.zero.minions === 0, '没有召唤物时魂引照样打中、并标记集火目标：' + JSON.stringify(r.zero));
     assert(Math.abs(r.three - 1.24) < 0.005 && r.many.n === 7 && Math.abs(r.many.k - 1.4) < 0.005, '每只召唤物 +8%、最多 5 只：' + JSON.stringify(r));
     assert(r.dom && !r.oss && Math.abs(r.domK - 1.3) < 0.005, '驭灵应对魂引生效、坚骨不适配：' + JSON.stringify(r));
@@ -16217,6 +16223,13 @@ async function mainBody() {
       // 吃召唤物伤害加成
       G.player.S.minionDmg = (G.player.S.minionDmg || 0) + 100;
       out.ctx.hit2 = Math.round(G.avgHit(G.skillCtx('soulhost')));
+      G.player.S.minionDmg -= 100; G.player.S.incAll = (G.player.S.incAll || 0) + 100; // 不分类型的「伤害提高」同样算
+      out.ctx.hit3 = Math.round(G.avgHit(G.skillCtx('soulhost')));
+      const tA = G.avgHit(G.skillCtx('thrall')); // 普通召唤技能（烬骸仆从）也一样：伤害提高 +100 = 召唤物伤害 +100
+      G.player.S.incAll -= 100; G.player.S.minionDmg += 100;
+      out.ctx.thr = +(tA / G.avgHit(G.skillCtx('thrall'))).toFixed(6);
+      G.player.S.minionDmg -= 100;
+      out.ctx.thr0 = +(tA / G.avgHit(G.skillCtx('thrall'))).toFixed(3);
       G.computeStats();
       G.input.tap[4] = 0.3;
       for (let i = 0; i < 70; i++) G.tick(1 / 60);
@@ -16232,7 +16245,7 @@ async function mainBody() {
     });
     // +100% 召唤物伤害：倍率 = (200 + 原有加成) / (100 + 原有加成)（原有加成随前面步骤的装备而变）
     const want = (200 + r.ctx.m0) / (100 + r.ctx.m0);
-    assert(r.ctx.cap === 6 && Math.abs(r.ctx.hit2 / r.ctx.hit - want) < 0.03 * want + 1 / r.ctx.hit, '英灵应按召唤物计算（吃召唤物伤害加成）：' + JSON.stringify(r.ctx));
+    assert(r.ctx.cap === 6 && Math.abs(r.ctx.hit2 / r.ctx.hit - want) < 0.03 * want + 1 / r.ctx.hit && r.ctx.hit3 === r.ctx.hit2 && r.ctx.thr === 1 && r.ctx.thr0 > 1.2, '英灵应按召唤物计算（吃召唤物伤害加成和不分类型的伤害提高）：' + JSON.stringify(r.ctx));
     assert(r.spawn.n === 6 && r.spawn.champs === 6 && r.spawn.nearCursor && r.spawn.thrallCount === 2 && r.spawn.life === r.ctx.life, '应落下 6 位英灵（不占仆从）：' + JSON.stringify(r.spawn));
     assert(r.spawn.healed.every((f) => f > 0.98) && r.spawn.frenzy > 1, '现有召唤物应治疗到满并狂热：' + JSON.stringify(r.spawn));
     assert(Math.abs(r.spawn.cd - 15) < 1e-6 && r.spawn.dmg > 0, '冷却 15 秒、英灵落地应伤到敌人：' + JSON.stringify(r.spawn));
