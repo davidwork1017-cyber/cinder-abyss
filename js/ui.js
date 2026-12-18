@@ -2228,7 +2228,7 @@
       // 桌面：前缀 / 后缀各几条
       if (!dock && !f.stash) body += affCount(it);
       if (G.smith.met() && !f.stash && it.rarity < 3) body += '<button type="button" tabindex="-1" class="smith-go" data-act="smith-go">' + G.T('去找铁匠') + '</button>';
-      else if (it.rarity >= 3) body += '<div class="ic-lock">' + lockText(it) + '</div>'; // 烬铸 / 渊契：卡片里省掉的「无法改造」写在这儿（以前在通货栏）
+      else if (it.rarity >= 3) body += '<div class="ic-lock">' + lockText(it) + '</div>'; // 烬铸 / 渊契：卡片里省掉的「无法改造」写在这儿（火星上线前在通货栏）
     }
     ui.flash = false;
     const B = (act, label, cls, extra) => '<button type="button" tabindex="-1" class="btn' + (cls ? ' ' + cls : '') + '" data-act="' + act + '"' + (extra || '') + '>' + label + '</button>';
@@ -2277,7 +2277,7 @@
       sh.style.maxHeight = Math.max(160, Math.floor(br.height)) + 'px';
       const w = sh.offsetWidth, h = sh.offsetHeight;
       const r = src ? fRect(src.getBoundingClientRect()) : { left: vw / 2, right: vw / 2, top: vh / 2 - h / 2, bottom: vh / 2 };
-      // 背包格里的物品：卡片放在整块格子外面（先左后右），别的格子和下面的通货照样点得到、拖得到；放不下才贴着这一格
+      // 背包格里的物品：卡片放在整块格子外面（先左后右），别的格子照样点得到、拖得到；放不下才贴着这一格
       const grid = src && src.closest('.bag');
       const g = grid ? fRect(grid.getBoundingClientRect()) : r;
       let x = g.left - 12 - w;
@@ -5320,7 +5320,7 @@
         '<div class="tc-kind">' + (def.type === 'prefix' ? G.TF('前缀 · 第 {t} 阶 / 共 {n} 阶', { t: af.tier + 1, n: G.TIER_ILVL.length }) : G.TF('后缀 · 第 {t} 阶 / 共 {n} 阶', { t: af.tier + 1, n: G.TIER_ILVL.length })) + '</div>' +
         '<div class="tc-stat">' + esc(G.fmtStat(def.stat, af.v)) + '</div>' +
         '<div class="tr-bar"><i style="width:' + (span > 0 ? Math.round(((af.v - r[0]) / span) * 100) : 100) + '%"></i></div>' +
-        '<div class="tc-foot">' + G.TF('本阶范围 {a} – {b}', { a: r[0], b: r[1] }) + (span > 0 ? G.T(' · 重铸石可在范围内重掷') : '') + '</div>' +
+        '<div class="tc-foot">' + G.TF('本阶范围 {a} – {b}', { a: r[0], b: r[1] }) + (span > 0 ? G.T(' · 铁匠可在范围内重洗') : '') + '</div>' +
         '<div class="tr-list">' + rows + '</div>' +
         '<div class="tc-foot">' + G.TF('这件物品（等级 {lv}）最高可出现第 {t} 阶', { lv: f.item.ilvl, t: top + 1 }) + '</div></div>'
       );
@@ -10196,7 +10196,7 @@
     if (SPARK_QUIET[src] || !wui.feed) return;
     if (src === 'scrap') return; // 自动分解其他职业武器：那一行里写着得了多少
     feedPush({ key: 'spark', icon: ibox(IC.spark(), 'curb'), name: G.T('火星'), color: IC.sparkColor, n, plus: true, cls: 'spark' });
-    // 声音借以前捡通货的那两下（G.sfx 用自己的随机序列，不碰模拟）；一群怪同时倒下时 0.15 秒内只响一次
+    // 声音是两下清脆的小碰撞（G.sfx 用自己的随机序列，不碰模拟）；一群怪同时倒下时 0.15 秒内只响一次
     const now = performance.now();
     if (src !== 'auto' && now - sparkSfxT > 150) {
       sparkSfxT = now;

@@ -1241,7 +1241,7 @@ async function mainBody() {
     await install();
     await ev(() => G.debug.hold(false));
     await frames(3); // 着色器编译 + 首帧
-    const s = await ev(() => ({ open: G.ui.isOpen(), intro: T.introOpen(), tab: T.tab(), sum: G.debug.summary(), key: !!localStorage.getItem('cinder-abyss-save-v1'), txt: document.getElementById('intro').innerText, card: T.rect('.intro-card'), w: innerWidth, h: innerHeight, area: G.state.area, areaName: G.state.zone.def.areaName, exit: !!(G.state.zone.spec && G.state.zone.spec.exit) }));
+    const s = await ev(() => ({ open: G.ui.isOpen(), intro: T.introOpen(), tab: T.tab(), sum: G.debug.summary(), cur: Object.assign({}, G.save.cur), key: !!localStorage.getItem('cinder-abyss-save-v1'), txt: document.getElementById('intro').innerText, card: T.rect('.intro-card'), w: innerWidth, h: innerHeight, area: G.state.area, areaName: G.state.zone.def.areaName, exit: !!(G.state.zone.spec && G.state.zone.spec.exit) }));
     assert(s.open && s.intro && s.tab === null, '首次运行应弹出开场卡片而不是面板：' + JSON.stringify({ open: s.open, intro: s.intro, tab: s.tab }));
     assert(s.txt.includes('移动') && s.txt.includes('翻滚') && s.txt.length < 220, '开场卡片应当只有寥寥几句：' + s.txt.length + ' 字');
     assert(s.card.l >= 0 && s.card.t >= 0 && s.card.r <= s.w && s.card.b <= s.h, '开场卡片超出屏幕');
@@ -1250,7 +1250,7 @@ async function mainBody() {
     // map-big：新角色从灰烬荒原的第 1 片（熔岩原）开始，这一片没有首领（出口有守关的小首领），熔渣巨像在第 3 片（炉口关）
     assert(!s.sum.boss && s.area === 0 && s.areaName === '熔岩原' && s.exit, '新角色应从熔岩原（没有首领的第 1 片）开始：' + JSON.stringify({ boss: s.sum.boss, area: s.area, name: s.areaName }));
     assert(s.sum.player.level === 1 && s.sum.player.life === 100 && s.sum.player.mana === 60, '初始角色数值不对');
-    assert(s.sum.bar.join() === 'ember,,,' && Object.keys(s.sum.skills).join() === 'ember' && /^basic_(blade|staff|wand)$/.test(s.sum.basic) && s.sum.spark === 0 && Object.values(s.sum.cur).every((v) => v === 0), '新存档内容不对（forge-live：火星 0、旧通货全 0，原来送 2 个微光尘）：' + JSON.stringify({ bar: s.sum.bar, skills: s.sum.skills, basic: s.sum.basic, spark: s.sum.spark, cur: s.sum.cur }));
+    assert(s.sum.bar.join() === 'ember,,,' && Object.keys(s.sum.skills).join() === 'ember' && /^basic_(blade|staff|wand)$/.test(s.sum.basic) && s.sum.spark === 0 && Object.keys(s.cur).join() === 'dust,augment,alch,regal,exalt,chaos,chisel,divine' && Object.values(s.cur).every((v) => v === 0), '新存档内容不对（forge-live：火星 0、旧存档的 8 个键全 0，原来送 2 个微光尘）：' + JSON.stringify({ bar: s.sum.bar, skills: s.sum.skills, basic: s.sum.basic, spark: s.sum.spark, cur: s.cur }));
     assert(s.key, '启动后应已写入存档');
     const t0 = await ev(() => G.state.time);
     await frames(2);
@@ -35437,7 +35437,7 @@ async function lootWarmStep() {
         const g0 = R.info.memory.geometries;
         const ms = types.map((t) => W.makeLoot('item', 0xffffff, false, P.x + 2, P.z, { slot: 'weapon', type: t }));
         for (const sl of G.SLOTS) ms.push(W.makeLoot('item', 0xffffff, false, P.x + 2, P.z, sl));
-        for (const k of ['cur', 'skill', 'blank', 'support']) ms.push(W.makeLoot(k, 0xffffff, false, P.x + 2, P.z));
+        for (const k of ['skill', 'blank', 'support']) ms.push(W.makeLoot(k, 0xffffff, false, P.x + 2, P.z));
         W.render();
         const g1 = R.info.memory.geometries;
         for (const m of ms) W.removeMesh(m);

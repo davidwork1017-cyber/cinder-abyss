@@ -168,7 +168,7 @@
   // 存档
   // =====================================================================
   G.newSave = function () {
-    // save.cur：旧的 8 种通货，只留着给退回旧版本的人（新角色全是 0）；火星在 save.spark
+    // save.cur：火星上线前那 8 种通货的键，只留着给退回旧版本的人（新角色全是 0）；火星在 save.spark
     const cur = {};
     for (const id of G.CUR_IDS) cur[id] = 0;
     // 起手武器和改版前一样：刃 / 长杖 / 短杖随机一把普通的 1 级武器（只在原来的三种里挑）。
@@ -484,7 +484,7 @@
     return seen;
   }
 
-  // 旧通货 → 火星：round(（1 + 等级 / 10）× Σ 数量 × G.SPARK.conv)
+  // save.cur → 火星：round(（1 + 等级 / 10）× Σ 数量 × G.SPARK.conv)
   function convertCur(cur, level) {
     let sum = 0;
     for (const id of G.CUR_IDS) sum += (cur[id] || 0) * (G.SPARK.conv[id] || 0);
@@ -641,8 +641,8 @@
     if (isObj(raw.cur)) {
       for (const id of G.CUR_IDS) s.cur[id] = toInt(raw.cur[id], 0, 1e9, 0);
     }
-    // 火星（forge-live）：存档里已经有 spark 就照用；还没有（火星上线前的存档）就把旧通货按 G.SPARK.conv 换一次，不取随机数，重读多少次都一样。
-    // save.cur 原样留着（谁也不再读写），退回旧版本时通货都在；再回来又按 cur 换一次
+    // 火星（forge-live）：存档里已经有 spark 就照用；还没有（火星上线前的存档）就把 save.cur 按 G.SPARK.conv 换一次，不取随机数，重读多少次都一样。
+    // save.cur 原样留着（谁也不再读写），退回旧版本时那 8 个键都在；再回来又按 cur 换一次
     s.spark = typeof raw.spark === 'number' ? toInt(raw.spark, 0, 1e9, 0) : convertCur(s.cur, s.level);
     if (raw.smith === 1) s.smith = 1;
 
@@ -1752,7 +1752,7 @@
   };
 
   // ---------- 共享仓库（cinder-abyss-stash，所有角色共用）----------
-  // { v: 1, items: [物品 × 最多 160] }，4 页 × 40 格。只放物品（通货、宝石不进）。
+  // { v: 1, items: [物品 × 最多 160] }，4 页 × 40 格。只放物品（火星、宝石不进）。
   // 存放和取出都先写「收的那一边」再写「给的那一边」：中途崩了最坏是两边各一份，不会丢；读档时同一个 uid 既在仓库又在角色身上的，
   // 只留仓库那份（G.stash.dedupe），崩溃不会变成复制的手段。另一个标签页让这边停写（stale）、角色刚删掉（dead）、存档层没迁移成（legacy）时一律不写
   const STASH_KEY = (G.SAVE_KEYS.stash = 'cinder-abyss-stash');
@@ -5110,7 +5110,7 @@
       if (e.elite) W.ring(e.x, e.z, 2.6, hex, 0.35);
     }
 
-    if (!e.encNoLoot) G.encDropLoot(e); // 异兆：游荡者 / 残影 / 静物的奖励走异兆自己的结算；祈坛「丰饶」放大物品 / 通货
+    if (!e.encNoLoot) G.encDropLoot(e); // 异兆：游荡者 / 残影 / 静物的奖励走异兆自己的结算；祈坛「丰饶」放大物品件数和火星
     G.gainXp(xp);
     sealOnKill(e);
     if (e.enc || e.encClones) G.encOnKill(e);
@@ -14648,7 +14648,7 @@
   };
 
   // ---------- 宝箱 ----------
-  // 走到 CHEST_R 以内自动打开；通货 / 宝石按精英的掉落表掷一次，装备按 G.LOOT.chest（物品等级 = 宝箱所在房间的怪物等级）。
+  // 走到 CHEST_R 以内自动打开；宝石按精英的掉落表掷一次、火星直接到账，装备按 G.LOOT.chest（物品等级 = 宝箱所在房间的怪物等级）。
   // 只对这次进区有效（布局不存档）
   const CHEST_R = 1.4;
   G.openChest = function (c) {
@@ -14841,7 +14841,7 @@
   // 掉落与拾取
   // =====================================================================
   // 技能宝石 / 无铭宝石没有等级（gem-nolvl）。改版前这里掷等级（round(区域等级 × 0.75) + 0 或 1）要抽一次随机数：
-  // 照抽不用，掉落序列的其余部分（物品、通货、拾烬客货架）和战斗指纹都和改版前一字不差
+  // 照抽不用，掉落序列的其余部分（物品、拾烬客货架）和战斗指纹都和改版前一字不差
   function gemDraw() {
     Math.random();
   }
@@ -14946,7 +14946,7 @@
     }
     // 区域刷的普通怪（horde）掉落几率按 G.BALANCE.loot 打折：怪多了一倍，一整区合计约 ×1.15
     // 首领召来的普通小怪（summoned）：物品几率也按区域普通怪打折（G.LOOT.summon，loot-trim）；火星、宝石照旧
-    // 火星：每只取一次随机数（和以前的通货一样），G.SPARK.mobP 的几率（区域刷的普通怪再 × zoneK）给 G.SPARK.mob × (1 + Q)
+    // 火星：每只取一次随机数（和火星上线前掉通货时一样），G.SPARK.mobP 的几率（区域刷的普通怪再 × zoneK）给 G.SPARK.mob × (1 + Q)
     const L = e.horde ? G.BALANCE.loot : null;
     const zk = L ? e.hordeK || 1 : 1, kItem = L ? L.item * zk : e.summoned && G.LOOT.summon ? G.BALANCE.loot.item : 1, kGem = L ? L.gem * zk : 1;
     if (Math.random() < G.LOOT.mob * kItem * qk) G.spawnLoot('item', G.rollItem(ilvl, G.rollRarity(rm, ilvl)), x, z);
@@ -16291,7 +16291,7 @@
           finish(enc, true, how === 'top' ? G.TF('「上」（剩 {t} 秒）', { t: Math.floor(enc.t) }) : G.T('「中」'));
           encWin(enc, how === 'top' ? T.rew : T.rewMid, s.x, s.z);
         } else {
-          // 超时 / 弃权：没清掉的怪淡出消失，给 1 颗通货
+          // 超时 / 弃权：没清掉的怪淡出消失，给 rewFail 那一份火星
           for (const e of enc.mobs) encVanish(e);
           finish(enc, false, how === 'quit' ? G.T('弃权') : G.T('超时'));
           G.encReward(T.rewFail, enc.level, s.x, s.z);
@@ -16605,7 +16605,7 @@
     }
     return G.encUse(enc);
   };
-  // 祈坛「丰饶」：期间击杀的物品 / 通货件数和几率 × loot（只临时放大渊印的 Q 传给 G.dropLoot，宝石不吃 Q 所以不变）
+  // 祈坛「丰饶」：期间击杀的物品件数 / 几率和火星 × loot（只临时放大渊印的 Q 传给 G.dropLoot，宝石不吃 Q 所以不变）
   G.encDropLoot = function (e) {
     const B = P.encBuff && G.SHRINE_BUFFS[P.encBuff.id];
     if (!B || !B.loot) return G.dropLoot(e);

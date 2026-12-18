@@ -26187,7 +26187,7 @@
     const loots = [];
     for (const s of G.SLOTS) loots.push(W.makeLoot('item', 0xffffff, s === 'weapon', 0, 2, s));
     for (let i = 1; i < GEAR_KEYS.length; i++) if (GEAR_KEYS[i] !== 'lantern') loots.push(W.makeLoot('item', 0xffffff, false, 0, 2, { slot: 'weapon', type: GEAR_KEYS[i] })); // 提灯只有掌灯人掉，不预热
-    for (const k of ['item', 'cur', 'skill', 'blank', 'support']) loots.push(W.makeLoot(k, 0xffffff, false, 0, 2));
+    for (const k of ['item', 'skill', 'blank', 'support']) loots.push(W.makeLoot(k, 0xffffff, false, 0, 2));
     loots.push(W.makeLoot('item', 0xff9b3d, true, 0, 2, { slot: 'weapon', type: 'katana', rarity: 3 })); // 烬铸的本体材质与双层光柱
     // 列车 2：GEAR_KEYS 之外后来加的掉落模型（追猎弓 / 冰弓 / 符文弓的 bowLoot，还有提灯）也在这里建好、画一帧。原来它们第一次掉落时才烘焙，
     // 几何体从此一直留着（缓存），哪一圈第一次掉到就在哪一圈多出来（webkit 内存一步按掉落顺序时过时不过）。提灯预热时不去要手持模型的包
@@ -26239,7 +26239,7 @@
 
   // ---------- 掉落物模型：一眼能认出是什么 ----------
   const LC = { steel: 0xaab2c0, steelD: 0x5a6274, gold: 0xe0b24a, leather: 0x7a5638, leatherD: 0x4a3324, wood: 0x6b4a32, bone: 0xd9cfb6, dark: 0x23252e };
-  // 每种模型两份几何体：body（顶点色的实体）+ glow（按稀有度 / 通货颜色发光的点缀）
+  // 每种模型两份几何体：body（顶点色的实体）+ glow（按稀有度颜色发光的点缀）
   const LOOT_MODEL = {
     blade: () => [
       bake('lt/blade', [[gPlate('lt/bl', [[-0.05, 0], [0.05, 0], [0.06, 0.42], [0, 0.6], [-0.06, 0.42]], 0.016, 0.012), LC.steel, 0, -0.12, 0], [gBox(0.26, 0.05, 0.06), LC.gold, 0, -0.13, 0], [gCyl(0.025, 0.028, 0.18, 6), LC.leatherD, 0, -0.24, 0], [gIco(0.04, 0), LC.gold, 0, -0.35, 0]]),
@@ -26370,13 +26370,12 @@
       bake('lt/sack', [[gIco(0.2, 1), LC.leather, 0, -0.06, 0, 0, 0, 0, 1, 0.9, 1], [gCyl(0.07, 0.11, 0.1, 6), LC.leatherD, 0, 0.14, 0], [gTorus(0.085, 0.02, 4, 8), LC.gold, 0, 0.11, 0, Math.PI / 2]]),
       bake('lt/sackG', [[gOct(0.045), WH, 0, -0.04, 0.2]]),
     ],
-    // 通货：一簇碎晶；技能宝石：竖长的六棱晶柱套着金箍；辅助宝石：扁圆的切面宝石嵌在金环里
+    // 技能宝石：竖长的六棱晶柱套着金箍；辅助宝石：扁圆的切面宝石嵌在金环里
     // 烛芯（异兆）：一截矮蜡烛头，烛芯上一团按种类着色的余火
     frag: () => [
       bake('lt/frag', [[gCyl(0.1, 0.11, 0.24, 8), 0xe8dcc4, 0, -0.08, 0], [gCyl(0.035, 0.05, 0.12, 5), 0xf2e8d4, 0.07, -0.02, 0.05, 0, 0, 0.2], [gCyl(0.008, 0.008, 0.06, 4), 0x2a2018, 0, 0.07, 0]]),
       bake('lt/fragG', [[gOct(0.06), WH, 0, 0.15, 0, 0, 0, 0, 0.8, 1.6, 0.8]]),
     ],
-    cur: () => [null, bake('lt/cur', [[gOct(0.17), WH, 0, 0.02, 0, 0, 0.4, 0, 0.7, 1.25, 0.7], [gOct(0.1), WH, 0.14, -0.08, 0.04, 0, 0, -0.5, 0.7, 1.2, 0.7], [gOct(0.09), WH, -0.12, -0.1, -0.05, 0.3, 0, 0.5, 0.7, 1.2, 0.7]])],
     skill: () => [
       bake('lt/skill', [[gTorus(0.15, 0.028, 4, 6), LC.gold, 0, 0, 0, Math.PI / 2], [gTorus(0.1, 0.022, 4, 6), LC.gold, 0, -0.22, 0, Math.PI / 2]]),
       bake('lt/skillG', [[gCyl(0.13, 0.13, 0.3, 6), WH, 0, 0, 0], [gCone(0.13, 0.2, 6), WH, 0, 0.25, 0], [gCone(0.13, 0.14, 6), WH, 0, -0.22, 0, Math.PI]]),
@@ -26501,7 +26500,7 @@
     u.bt = beam ? (big ? 2 : 1) : 0;
     u.ds = big ? 0.95 : beam ? 0.7 : 0.42;
     _c.set(h).convertSRGBToLinear();
-    const lk = beam ? 0.82 : 0.6; // 地面环比柱子暗一档；没有柱子的（普通 / 魔法 / 通货）再暗一些
+    const lk = beam ? 0.82 : 0.6; // 地面环比柱子暗一档；没有柱子的（普通 / 魔法）再暗一些
     u.lr = _c.r * lk;
     u.lg = _c.g * lk;
     u.lb = _c.b * lk;

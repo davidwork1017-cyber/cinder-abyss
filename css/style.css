@@ -1099,30 +1099,6 @@ body.alt-on .sk-desc .alt-h { display: block; visibility: hidden; }
 .st-row b { color: #ecdfc8; font-weight: 600; font-variant-numeric: tabular-nums; }
 
 .bag { flex: none; display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; }
-.cur-row { flex: none; display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; }
-.cur {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 1px;
-  height: 64px;
-  padding: 3px 2px 4px;
-  font-size: 11.5px;
-  color: color-mix(in srgb, var(--c) 70%, #fff);
-  background: #100b08;
-  border: 1px solid #2e2219;
-  border-radius: 3px;
-  white-space: nowrap;
-}
-.cur .ico { width: 36px; height: 36px; }
-.cur b { position: absolute; right: 5px; top: 2px; font-size: 12.5px; color: #fff; font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px #000; }
-.cur.zero { color: var(--faint); }
-.cur.zero b { color: var(--faint); }
-.cur.zero .ico { filter: grayscale(0.9) brightness(0.6); opacity: 0.5; }
-.cur:hover { border-color: color-mix(in srgb, var(--c) 55%, #2e2219); }
-
 .col-r { padding-right: 2px; }
 .detail-card { flex: none; }
 .detail-card .icard { width: 100%; box-shadow: none; }
@@ -1138,34 +1114,6 @@ body.alt-on .sk-desc .alt-h { display: block; visibility: hidden; }
 .act-row .btn { flex: 1; }
 .inv-msg { flex: none; margin-top: 8px; font-size: 12px; color: #ff8a7a; text-align: center; }
 .inv-msg.ok { color: #c9ec9e; }
-.craft-grid { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-.craft-btn {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 31px;
-  padding: 0 10px 0 9px;
-  font-size: 12.5px;
-  color: color-mix(in srgb, var(--c) 72%, #fff);
-  background: linear-gradient(180deg, #2a1e15, #17100b);
-  border: 1px solid color-mix(in srgb, var(--c) 45%, #2e2219);
-  border-radius: 3px;
-  cursor: pointer;
-  transition: box-shadow 0.12s, border-color 0.12s;
-}
-.craft-btn b { margin-left: auto; color: #fff; font-variant-numeric: tabular-nums; }
-.craft-btn:hover:not(:disabled) { border-color: var(--c); box-shadow: 0 0 12px color-mix(in srgb, var(--c) 45%, transparent); }
-.craft-btn:active:not(:disabled) { transform: translateY(1px); }
-.craft-btn:disabled {
-  color: var(--faint);
-  background: #100b08;
-  border-color: #251b13;
-  cursor: default;
-}
-.craft-btn:disabled b { color: var(--faint); }
-.craft-btn .ico { width: 22px; height: 22px; margin: 0 -3px 0 -4px; }
-.craft-btn:disabled .ico { filter: grayscale(0.9) brightness(0.6); opacity: 0.5; }
-
 .detail-empty {
   flex: 1;
   display: flex;
@@ -2152,36 +2100,6 @@ body.dragging, body.dragging * { cursor: grabbing !important; }
 .cf-top span { display: block; margin-top: 3px; font-size: 12px; line-height: 18px; color: #b9ac96; }
 .cf-row { display: flex; gap: 8px; margin-top: 10px; }
 .cf-row .btn { flex: 1; }
-
-/* 琢刻石：挑一条词缀重洗 */
-#confirm.chisel { width: 400px; max-width: calc(calc(100 * var(--vw, 1vw)) - 16px); border-color: #7fae52; }
-#confirm.chisel .cf-row .btn { flex: none; min-width: 96px; }
-.cz-list { display: flex; flex-direction: column; gap: 4px; margin-top: 10px; }
-.cz-aff {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  padding: 6px 8px;
-  font: inherit;
-  font-size: 13px;
-  text-align: left;
-  color: #a9b6ff;
-  background: #140e0a;
-  border: 1px solid #3a2c20;
-  border-radius: 3px;
-  cursor: pointer;
-}
-.cz-aff .ic-tier { flex: none; }
-.cz-aff .cz-txt { flex: 1; min-width: 0; }
-.cz-aff em { flex: none; font-style: normal; font-size: 11px; color: var(--faint); }
-.cz-aff b { flex: none; font-weight: 600; font-size: 12px; color: #c9ec9e; padding: 1px 6px; border: 1px solid #4f6b36; border-radius: 2px; }
-.cz-aff:hover { background: #1d1a10; border-color: #a6e36a; }
-.cz-aff:hover b { color: #10140a; background: #a6e36a; border-color: #a6e36a; }
-.cz-aff.off { cursor: default; opacity: 0.55; }
-.cz-aff.off b { color: var(--faint); border-color: #3a2c20; font-weight: 400; }
-.cz-esc { align-self: center; font-size: 12px; color: #9d917e; }
-.cz-esc kbd { margin-right: 4px; }
 
 /* ---- 技能页：技能栏与图标 ---- */
 .barstrip { flex: none; display: flex; gap: 10px; }
@@ -3235,7 +3153,7 @@ html[lang='en'] .wsk-row { flex-wrap: wrap; gap: 2px 4px; }
 .ic-lore { margin: 6px 12px 0; font-size: 11.5px; font-style: italic; color: #8f7860; }
 .ic-lock { margin: 6px 12px 0; font-size: 11px; letter-spacing: 1px; color: #c87a5a; text-align: right; }
 .act-row.top { margin: 0 0 8px; }
-/* 矮窗口（如 1280×720）：烬铸卡片省掉来历和「无法改造」一行（通货栏、拖拽提示里都写着），悬停提示不至于超出屏幕 */
+/* 矮窗口（如 1280×720）：烬铸卡片省掉来历和「无法改造」一行（物品卡里写着），悬停提示不至于超出屏幕 */
 @media (max-height: 780px) {
   .icard.r3 .ic-lore, .icard.r3 .ic-lock { display: none; }
 }
@@ -3243,7 +3161,6 @@ html[lang='en'] .wsk-row { flex-wrap: wrap; gap: 2px 4px; }
   :where(html.t-rh780) .icard.r3 .ic-lore, :where(html.t-rh780) .icard.r3 .ic-lock { display: none; }
 
 .act-row.top + .inv-msg { margin: -2px 0 8px; }
-.craft-grid.locked { opacity: 0.55; filter: saturate(0.4); }
 .btn.sm.uqb { margin-left: auto; color: #ffb066; border-color: #7a3a14; }
 .btn.sm.uqb.on { background: rgba(120, 50, 12, 0.35); }
 /* ============================================================
@@ -4634,7 +4551,7 @@ html.touch-ui #quest .q-how, html.touch-ui #quest .q-h, html.touch-ui #quest .q-
 html.touch-ui #quest.t-q1 { pointer-events: auto; }
 html.touch-ui #quest.t-q1::after { content: ''; position: absolute; left: -6px; right: 0; top: -13px; bottom: -13px; }
 html.touch-ui #quest.t-q1 .q-k { display: none; }
-/* 完成一步（toast-zero）：收成一行时留「主线 n/N 完成」那一行，得到的通货在拾取记录里 */
+/* 完成一步（toast-zero）：收成一行时留「主线 n/N 完成」那一行，得到的火星在拾取记录里 */
 html.touch-ui #quest.t-q1.done .q-k { display: block; }
 html.touch-ui #quest.t-q1.done .q-goal { display: none; }
 html.touch-ui #zone-loading { right: calc(var(--sa-r) + 8px); top: calc(var(--sa-t) + 122px); width: 110px; padding: 4px 6px; font-size: 11px; }
@@ -5038,7 +4955,7 @@ html.touch-ui { --fs-md: 14px; --fs-lg: 16px; --head-h: 36px; --hit: 44px; }
 .sh-body { flex: 1 1 auto; min-height: 0; padding: 0 0 6px; }
 .sh-body .detail-card .icard { width: 100%; border: none; box-shadow: none; background: none; }
 .sh-body .ic-base.sh { padding: 6px 12px 0; }
-.sh-body .aff-count, .sh-body > .sec-title, .sh-body .craft-grid { margin-left: 10px; margin-right: 10px; }
+.sh-body .aff-count, .sh-body > .sec-title { margin-left: 10px; margin-right: 10px; }
 .sh-body > .sec-title { margin-top: 10px; }
 .sh-msg { flex: none; margin: 0; padding: 4px 8px 0; }
 .sh-acts.act-row { flex: none; gap: 6px; margin: 0; padding: 8px; border-top: 1px solid #2e2219; }
@@ -5048,28 +4965,6 @@ html.touch-ui { --fs-md: 14px; --fs-lg: 16px; --head-h: 36px; --hit: 44px; }
 .sh-acts .btn.on:not(.lk-btn) { border-color: var(--ember-2); color: #ffe2b0; }
 .sheet .sh-head { background: linear-gradient(180deg, color-mix(in srgb, var(--rc, #6d675c) 16%, transparent), rgba(20, 13, 9, 0.2)); }
 .sheet.top .sh-name { text-shadow: 0 0 8px color-mix(in srgb, var(--rc) 55%, transparent), 0 1px 2px #000; }
-/* 触屏卡片的「改造」：通货一行 44 px */
-.sheet .cl-list { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px 0; }
-.sheet .cl-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 4px 10px 4px 6px;
-  text-align: left;
-  color: color-mix(in srgb, var(--c) 72%, #fff);
-  background: linear-gradient(180deg, #2a1e15, #17100b);
-  border: 1px solid color-mix(in srgb, var(--c) 45%, #2e2219);
-  border-radius: 3px;
-  cursor: pointer;
-}
-.sheet .cl-row .ico { flex: none; width: 28px; height: 28px; }
-.cl-name { flex: 1; min-width: 0; font-size: var(--fs-base); line-height: 17px; }
-.cl-name em { display: block; font-style: normal; font-size: var(--fs-xs); line-height: 15px; color: var(--dim); }
-.sheet .cl-row b { flex: none; color: #fff; font-variant-numeric: tabular-nums; }
-.sheet .cl-row:disabled { color: var(--faint); background: #100b08; border-color: #251b13; cursor: default; }
-.sheet .cl-row:disabled .ico { filter: grayscale(0.9) brightness(0.6); opacity: 0.5; }
-.sheet .cl-row:disabled b, .sheet .cl-row:disabled em { color: var(--faint); }
 .cl-none { padding: 18px 12px; text-align: center; color: var(--dim); }
 
 /* ---- 小菜单 ---- */
@@ -5117,7 +5012,7 @@ html.touch-ui { --fs-md: 14px; --fs-lg: 16px; --head-h: 36px; --hit: 44px; }
 .btn.flt.on { border-color: var(--ember-2); color: #ffe2b0; }
 .btn.bulk em { font-style: normal; }
 
-/* ---- 背包页（桌面）：装备 | 背包 + 通货，整块居中 ---- */
+/* ---- 背包页（桌面）：装备 | 背包，整块居中 ---- */
 .inv2.wide {
   --inv-w: min(582px, calc((min(736px, 92 * var(--vh, 1vh)) - 284px) * 1.6 + 42px));
   height: 100%;
@@ -5151,7 +5046,7 @@ html.touch-ui { --fs-md: 14px; --fs-lg: 16px; --head-h: 36px; --hit: 44px; }
 .stp-off { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; height: 100%; text-align: center; color: var(--dim); }
 .stp-off b { font-family: var(--serif); font-size: var(--fs-md); letter-spacing: 2px; color: var(--gold); }
 
-/* ---- 属性页：子页签 + 只读的通货 / 烛芯 + 内容（唯一滚动） ---- */
+/* ---- 属性页：子页签 + 只读的火星 / 烛芯 + 内容（唯一滚动） ---- */
 .charp { height: 100%; display: flex; flex-direction: column; min-height: 0; }
 .charp.wide { width: min(100%, 1000px); margin: 0 auto; }
 .subtabs { flex: none; display: flex; align-items: flex-end; gap: 4px; height: 32px; border-bottom: 1px solid var(--line-2); }
