@@ -1,5 +1,5 @@
 'use strict';
-// 静态数据：技能、辅助宝石、词缀、装备基底、通货、天赋盘、区域、怪物
+// 静态数据：技能、辅助宝石、词缀、装备基底、火星、天赋盘、区域、怪物
 (function () {
   const G = (window.G = {});
 
@@ -2290,19 +2290,10 @@
   // 改名前的尾词：存档里已有的稀有物品名照旧认作稀有名（不重新起名），新掉的只从上面那组里取
   G.RARE_B_OLD = ['挽歌', '低语'];
 
-  // ---------- 通货 ----------
-  G.CURRENCY = {
-    dust: { name: '微光尘', color: '#9fb4ff', w: 34, desc: '把普通物品升为魔法物品，带 1 条词缀' },
-    augment: { name: '增幅尘', color: '#7fe0c0', w: 22, desc: '给只有 1 条词缀的魔法物品追加 1 条词缀' },
-    alch: { name: '点金石', color: '#ffd75e', w: 10, desc: '把普通物品升为稀有物品，带 4 条词缀' },
-    regal: { name: '冠冕石', color: '#ffb46a', w: 12, desc: '把魔法物品升为稀有物品，并追加 1 条词缀' },
-    exalt: { name: '升华石', color: '#f2e6b0', w: 13, desc: '给稀有物品追加 1 条词缀（最多 6 条）' },
-    chaos: { name: '乱流石', color: '#d98cff', w: 13, desc: '移除稀有物品的 1 条随机词缀，再追加 1 条新词缀' },
-    chisel: { name: '琢刻石', color: '#a6e36a', w: 7, desc: '魔法或稀有物品：挑一条词缀重洗成同类的另一条，其余不变' },
-    divine: { name: '重铸石', color: '#ff8fa8', w: 6, desc: '重新随机物品所有词缀的数值' },
-  };
-  // 8 种通货的 id（forge-live 起只是旧存档里 save.cur 的键：读档换算成火星，之后谁也不读不写；名字、颜色、图标等 forge-clean 再删）
-  G.CUR_IDS = Object.keys(G.CURRENCY);
+  // ---------- 旧存档里的 8 个键 ----------
+  // 火星上线（forge-live）前的 8 种通货，如今只剩 save.cur 的键：读档时原样复制，第一次没有 spark 时按 G.SPARK.conv 换算一次，
+  // 之后谁也不读不写。名字、颜色、掉率、图标和界面在 forge-clean 里删掉了，顺序就是当年换算表的顺序
+  G.CUR_IDS = ['dust', 'augment', 'alch', 'regal', 'exalt', 'chaos', 'chisel', 'divine'];
 
   // ---------- 火星和铁匠（forge-core / forge-live） ----------
   // 价钱 = base ×（1 + 物品等级 / 10），四舍五入到 step 的倍数；variant 是换一次刻式的底价，按角色等级算
@@ -2313,7 +2304,7 @@
   //   mob：普通怪 mobP 的几率给 mob（区域刷的普通怪几率再 × G.BALANCE.zoneK）；elite / chest / mini / boss：精英、宝箱、小首领、区域首领，bossFirst 首领第一次倒下另给；
   //   pin：熄烛者；encOrb：异兆里每掷一次精英掉落给的（异兆自己的奖励写在 G.ENCOUNTERS 的 rew.spark）；gemDup：重复的技能宝石 / 辅助宝石、用不上的无铭宝石；
   //   salv：分解普通 / 魔法 / 稀有，salvHi：烬铸 / 渊契；sellPlus：卖给拾烬客的魔法以上装备比分解多给的
-  //   conv：旧存档换算（每颗通货值多少 base，再 ×（1 + 角色等级 / 10）），只在存档里还没有 spark 时换一次
+  //   conv：旧存档换算（save.cur 里每一颗值多少 base，再 ×（1 + 角色等级 / 10）），只在存档里还没有 spark 时换一次
   G.SPARK = {
     mob: 2, mobP: 0.15, elite: 8, chest: 8, mini: 16, boss: 40, bossFirst: 70, pin: 100, encOrb: 7, gemDup: 7,
     salv: [1, 2, 5], salvHi: 120, sellPlus: 1,
@@ -2745,7 +2736,7 @@
   // look：外观收一档（本体颜色 body、发光 glow、精英金边 rim 各乘的倍数；体型大的亮色怪在手机俯视下不盖过主角）；
   // title：借 G.WANDERER.titles 的名号机制（拖烬 / 钩链 / 立誓 / 镜影）；体型不在这里写，按 G.MINI_SIZE 的统一规则从模型尺寸算（G.miniSize）；hp / dmg / poise：× 精英的生命 / 伤害 / 架势；xpW 经验权重；
   // slam：重砸，每 every 秒一次，圆形预警 r、warn 秒，伤害 dmg × 它的普攻；on 'self' 砸在身前 off 米，'target' 砸在玩家脚下；reach 玩家在这么近才砸；
-  // defOver：本体换掉的怪物数值（如爆裂虫的小首领不自爆：ai 换成 melee）；model：自己的 AI 外观（world.js 的 MINI_MOB 键，按需加载；没到 / 没有就用 base 的外观，模拟始终按 base）；combo：生命降到 at 各连砸一轮，n 个圈往玩家方向一步 step 米、每个晚 gap 秒；rew：击败时在精英掉落表之外另给的（同异兆的写法：rare 件必定稀有，cur 颗通货）
+  // defOver：本体换掉的怪物数值（如爆裂虫的小首领不自爆：ai 换成 melee）；model：自己的 AI 外观（world.js 的 MINI_MOB 键，按需加载；没到 / 没有就用 base 的外观，模拟始终按 base）；combo：生命降到 at 各连砸一轮，n 个圈往玩家方向一步 step 米、每个晚 gap 秒；rew：击败时在精英掉落表之外另给的（同异兆的写法：rare 件必定稀有；火星按 G.SPARK.mini 直接到账）
   G.MINI_BOSS = {
     ash_smith: {
       name: '炉心督工', base: 'brute', model: 'mini_ash_smith', lv: 1, title: 'cinder', hp: 2.4, dmg: 1.15, poise: 2, xpW: 6,
@@ -3087,21 +3078,21 @@
   //   mobXp：普通怪经验倍率；loot：普通怪掉落几率的倍率（item 物品、gem 技能 / 辅助 / 无铭宝石；火星的几率见 G.SPARK.mobP）
   //   zoneK：各区普通怪的经验 / 掉落再乘一个系数，补各区布局加长后普通怪 / 精英涨得不一样多（普通怪灰烬、霜骨约 ×2.2，雷鸣、烬渊、裂谷约 ×1.9），
   //   让每区合计都落在 ×1.15 附近
-  //   loot.item：loot-trim 起从 0.38 降到 0.04（物品见下面的 G.LOOT；通货、宝石的倍率不变）
+  //   loot.item：loot-trim 起从 0.38 降到 0.04（物品见下面的 G.LOOT；宝石的倍率不变）
   G.BALANCE = { mobHp: 0.55, packSize: 1.25, mobXp: 0.6, loot: { item: 0.04, gem: 0.57 }, zoneK: { ash: 1, frost: 0.97, storm: 1.08, abyss: 1.15, rift: 1.15 } };
 
   // ---------- 装备掉落的件数（loot-trim）----------
   // 改之前清一整区掉 22–32 件装备（精英 / 宝箱各 2 件占六成），背包（40 格）一区就快满；map-big 把灰烬荒原拆成三片地图以后
   // 一整个区域（三片 + 小首领 + 异兆）按原来的数值要掉 97–109 件。改成件数少、稀有度高：一整个区域连异兆全做约 20–24 件，
   // 每片地图 5–10 件，稀有占六成以上，按战斗时间算的稀有件数和 map-big 之前一样（约每分钟 1.6 件），普通物品每区域 1–2 件。
-  // 通货、宝石、烬铸、渊契、烛芯都不变。
+  // 宝石、烬铸、渊契、烛芯都不变。
   //   mob：普通怪掉物品的底数（区域刷的普通怪再 × G.BALANCE.loot.item × 区域系数；直接刷的怪按底数）
-  //   summon：首领召来的普通小怪（e.summoned）物品几率也按区域普通怪打折（通货、宝石照旧）
+  //   summon：首领召来的普通小怪（e.summoned）物品几率也按区域普通怪打折（宝石照旧）
   //   normCut：普通怪掉的物品，物品等级 > il 时「普通」那一份 × k，其余算魔法（只多一个判断，不多取随机数）
   //   elite / chest：期望件数 n（走 sealCount：零头按几率补一件，渊印 Q 按比例放大），稀有度倍率 rar（× 渊印 R、物品稀有度）。
-  //     rar 8：稀有 64 %、魔法 36 %、没有普通（渊印 R 到 +56 % 时精英掉的全是稀有）。精英 / 宝箱的通货、宝石照旧（每次至少 1 颗通货，不会空着）
+  //     rar 8：稀有 64 %、魔法 36 %、没有普通（渊印 R 到 +56 % 时精英掉的全是稀有）。精英 / 宝箱的宝石照旧；火星直接到账（G.SPARK.elite / chest）
   //     异兆里「按精英掉落表掷」（缚匣 / 落烬 / 守隙）也走 elite
-  //   mini：小首领（开放式地图）走精英掉落表时的装备件数；它另有必定一件稀有（G.MINI_BOSS 的 rew），通货、宝石照旧
+  //   mini：小首领（开放式地图）走精英掉落表时的装备件数；它另有必定一件稀有（G.MINI_BOSS 的 rew），宝石照旧
   //   boss：保底 1 件稀有，另外 n 件至少魔法（稀有度 × rar）
   G.LOOT = {
     mob: 0.14,

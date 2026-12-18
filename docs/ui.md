@@ -113,7 +113,7 @@
 
 火星是唯一的货币，存在 `save.spark`（整数）。打怪、精英、宝箱、首领、异兆、分解、卖东西、主线、游魂、重复宝石都只给火星，入口只有一个：`G.addSpark(n, src, x, z)`（`js/game.js`）。数额都是 base ×（1 + 等级 / 10）四舍五入，见 `G.SPARK`（`js/data.js`）和 `G.sparkAmt(base, lvl, k)`；花钱的价钱按 5 取整（`G.sparkPrice`）。怪物倒下直接到账：`W.sparkFly(x, z)` 飞两粒火星到玩家身上，拾取记录里并成一行「火星 +N」（`G.ui.onSpark`）。背包、拾烬客页顶上和属性页那一条写着现有多少（`.spark-n` / `.cs-c.spark`）。
 
-旧的 8 种通货（`G.CURRENCY`、`G.CUR_IDS`）只留作旧存档的说明：`save.cur` 除了读档时原样复制、第一次没有 `spark` 时按 `G.SPARK.conv` 换一次（`G.convertCur`），谁也不读不写。背包里没有改造了：不拖通货、没有琢刻石的对话框、物品卡不出改造格。
+火星上线前那 8 种通货只剩 `save.cur` 的键（id 列在 `G.CUR_IDS`）：读档时原样复制，第一次没有 `spark` 时按 `G.SPARK.conv` 换算一次（`G.convertCur`），之后谁也不读不写。名字、颜色、掉率、图标、界面和样式在 forge-clean 里都删了。背包里没有改造：物品卡不出改造格，也没有挑词缀的对话框。
 
 铁匠页要先认识铁匠（`save.smith === 1`，`G.smith.met()`）：打完吞炉的巨像（`save.cleared.ash`）以后，他站在首领传送门旁 5 米（`G.smithAtPortal`），之后每进一片地图站在入口前方约 6 米（`G.smithPlace`，余烛殿不出），F「说话」：打招呼、两句旁白（`G.ui.smithMeet`，`STORY.smith.meet`，记进见闻 `m.smith`），旁白放完打开铁匠页，那一刻才写 `save.smith`。之前页签藏着（`smithTabs`），B 键和 `G.ui.open('smith')` 都不开，物品卡上没有「去找铁匠」。运行时的 NPC 在 `state.smithNpc`，不存档。
 

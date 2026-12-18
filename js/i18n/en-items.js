@@ -1,4 +1,4 @@
-// 英文表 · 物品（lang-en 第 2 列火车）：底材名、词缀、稀有度、物品名、物品提示 / 卡片、对比、仓库、商人（碰运气）、分解、通货 / 打造、烬铸和渊契。
+// 英文表 · 物品（lang-en 第 2 列火车）：底材名、词缀、稀有度、物品名、物品提示 / 卡片、对比、仓库、商人（碰运气）、分解、打造、烬铸和渊契。
 // 只在英文时由 index.html 载入（document.write）；中文界面不读这个文件。键的写法见 en-ui.js 开头和 docs/i18n.md。
 // 存档里认的名字（底材名、词缀名、稀有名、烬铸 / 渊契名）在存档里一直是中文，G.itemName 显示时按带上下文的键查：
 //   '铁刃@@base' 底材；'健壮@@prefix' 前缀写成形容词，'御火@@suffix' 后缀写成 of …（魔法物品：形容词 + 底材 + of …）；
@@ -169,24 +169,6 @@
     '冰霜': 'Frost',
     '闪电': 'Lightning',
     '混沌': 'Void',
-
-    // ---------- 通货 ----------
-    '微光尘': 'Glimmer Dust',
-    '增幅尘': 'Kindling Dust',
-    '点金石': 'Gildstone',
-    '冠冕石': 'Crownstone',
-    '升华石': 'Flarestone',
-    '乱流石': 'Driftstone',
-    '琢刻石': 'Facetstone',
-    '重铸石': 'Recaststone',
-    '把普通物品升为魔法物品，带 1 条词缀': 'Turns a Common item Magic, with 1 affix',
-    '给只有 1 条词缀的魔法物品追加 1 条词缀': 'Adds 1 affix to a Magic item that has only 1',
-    '把普通物品升为稀有物品，带 4 条词缀': 'Turns a Common item Rare, with 4 affixes',
-    '把魔法物品升为稀有物品，并追加 1 条词缀': 'Turns a Magic item Rare and adds 1 affix',
-    '给稀有物品追加 1 条词缀（最多 6 条）': 'Adds 1 affix to a Rare item (up to 6)',
-    '移除稀有物品的 1 条随机词缀，再追加 1 条新词缀': 'Removes 1 random affix from a Rare item, then adds 1 new affix',
-    '魔法或稀有物品：挑一条词缀重洗成同类的另一条，其余不变': 'Magic or Rare item: rerolls one affix you pick into another of its kind; the rest stay',
-    '重新随机物品所有词缀的数值': "Rerolls the values of all of an item's affixes",
 
     // ---------- 烬铸武器（UNIQUES）----------
     '烬断@@unique': 'Cinderbreak',
@@ -519,7 +501,7 @@
     '前缀 · 第 {t} 阶 / 共 {n} 阶': 'Prefix · tier {t} of {n}',
     '后缀 · 第 {t} 阶 / 共 {n} 阶': 'Suffix · tier {t} of {n}',
     '本阶范围 {a} – {b}': 'Tier range {a} – {b}',
-    ' · 重铸石可在范围内重掷': ' · Recaststone rerolls within it',
+    ' · 铁匠可在范围内重洗': ' · the Blacksmith can Reroll Values within it',
     '这件物品（等级 {lv}）最高可出现第 {t} 阶': 'This item (level {lv}) can roll up to tier {t}',
     '「{name}」是{cls}的武器，{me}装不上': "{name} is a {cls} weapon; {me} can't equip it",
     '无法装备这件物品': "Can't equip this item",

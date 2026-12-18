@@ -11,8 +11,8 @@ export const DONE = {
     // —— items (train 2) ——
     'verdict', 'VD_HEAD', 'verdictBlock', 'tierRange', 'maxTierFor', 'itemCard', 'lockText', 'weaponBlock', 'itemTip', 'bagCell', 'bulkCap', 'bulkKeep',
     'bulkPlan', 'bulkExpectHtml', 'bulkKeepText', 'bulkDisarm', 'statSheet', 'shareOf', 'codexHtml', 'relicCodexHtml', 'cardItem', 'openCard', 'closeCard',
-    'itemSheet', 'craftGrid', 'craftList', 'placeCard', 'clickItem', 'eqCell', 'bagGrid', 'bulkState', 'bulkBtn', 'renderInv', 'stashCells', 'stashTake',
-    'stashPut', 'renderStash', 'equipSel', 'toggleLock', 'dropToGround', 'askDrop', 'askChisel', 'useChisel', 'chiselBox', 'trdPrice', 'trdGot', 'trdWare',
+    'itemSheet', 'placeCard', 'clickItem', 'eqCell', 'bagGrid', 'bulkState', 'bulkBtn', 'renderInv', 'stashCells', 'stashTake',
+    'stashPut', 'renderStash', 'equipSel', 'toggleLock', 'dropToGround', 'askDrop', 'trdPrice', 'trdGot', 'trdWare',
     'gambleHtml', 'renderTrader', 'traderSheet', 'dropInfo', 'lootInfo', 'syncLabels', 'groundTipHtml', 'groundTip', 'unequipTo', 'renderChar', 'charStrip',
   ],
   'js/items.js': ['craftBlock', 'craft', 'smithBlock', 'smithOp'],
@@ -84,7 +84,7 @@ for (const [f, secs] of Object.entries({
 export const WALKED = {
   'js/data.js': [
     // —— items (train 2) ——
-    'BASES', 'AFFIXES', 'RARE_A', 'RARE_B', 'RARE_B_OLD', 'BOW_OLD_NAMES', 'EMBERBOW_OLD_NAMES', 'UNIQUES', 'RELICS', 'RELIC_ENC_NAME', 'CURRENCY',
+    'BASES', 'AFFIXES', 'RARE_A', 'RARE_B', 'RARE_B_OLD', 'BOW_OLD_NAMES', 'EMBERBOW_OLD_NAMES', 'UNIQUES', 'RELICS', 'RELIC_ENC_NAME',
     'SLOT_NAME', 'RARITY_NAME', 'RELIC_NAME', 'TYPE_NAME', 'STAT_FMT', 'FRAGS',
     'relicDescs', 'UNIQUES.jinduan.mechDesc', 'UNIQUES.jinduan.mechAlt', 'UNIQUES.sanxiang.mechDesc', 'UNIQUES.sanxiang.mechAlt', 'UNIQUES.wanhun.mechDesc',
     'UNIQUES.wanhun.mechAlt', 'UNIQUES.rongxin.mechDesc', 'UNIQUES.jinyu.mechDesc', 'UNIQUES.xingshi.mechDesc', 'UNIQUES.xingshi.mechAlt', 'UNIQUES.changming.mechDesc',
