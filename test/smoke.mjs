@@ -16532,7 +16532,8 @@ async function mainBody() {
       return out;
     });
     assert(r.chaos === 210 && Math.abs(r.more - 1.25) < 1e-9 && r.fire === 60 && Math.abs(r.fireMore - 1.3) < 1e-9, '混沌加成不对：' + JSON.stringify(r));
-    assert(r.mChaos === 70 && r.mMore === 1 && r.hasChaos && r.notElem, '召唤物 / 类型表不对：' + JSON.stringify(r));
+    // ailment-band：召唤物的提高 = 召唤物伤害 70 + 不分类型的伤害提高 10
+    assert(r.mChaos === 80 && r.mMore === 1 && r.hasChaos && r.notElem, '召唤物 / 类型表不对：' + JSON.stringify(r));
     assert(r.early.join() === '0.95,0.9,0.75,0.75' && r.emberEarly === 1, '混沌技能的前期补偿不对：' + JSON.stringify(r));
     return '混沌 +' + r.chaos + '% × ' + r.more + '（火 +' + r.fire + '% × ' + r.fireMore + '）';
   });
