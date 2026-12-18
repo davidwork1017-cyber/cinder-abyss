@@ -893,6 +893,11 @@ await step('内存：低档连走五个区三圈（每区打首领、清怪）�
   const ext = await ev(() => G.world.renderer.extensions.has('KHR_parallel_shader_compile'));
   const asyncUps = ups.filter((u) => u && u.async);
   if (ext) assert(asyncUps.length > 0, '有并行编译时原地重建应先在后台编好新材质再换：' + JSON.stringify(ups.filter(Boolean).slice(-3)));
+  // zone-rebuild-cover：建新外观那一段挡着主线程，之前要压暗（dimOp / dimWhy）；建完就淡回去，后台编译这几秒画面不暗（换外观时 swapOp = 1）
+  const doneUps = asyncUps.filter((u) => u.compileMs !== undefined);
+  if (ext)
+    assert(doneUps.length > 0 && doneUps.every((u) => u.dimOp === 0.25 && u.dimWhy === 'frame' && u.swapOp === 1),
+      '原地重建：建新外观前应压暗（压暗在一帧的回调里做），建完就淡回、后台编译时不暗着：' + JSON.stringify(doneUps.slice(-3)));
   // 贴图留 6 张余量：有些全局贴图第一次用到才建、建了就一直留着（异兆道具的环 / 符文这类随机出现的东西可能第二圈才第一次碰到）；漏掉整区的贴图一圈是几十张
   // 布景对象留 3 个，和 test:func 那一步一样（mem-step）：三圈按区播种、刷一样的东西；每次进区漏一个对象一圈就是 +7，整区没收掉一圈是几百个
   for (const l of [l2, l3]) assert(l.geo - l1.geo <= 3 && l.tex - l1.tex <= 6 && l.prog - l1.prog <= 3 && Math.abs(l.objs - l1.objs) <= 3, '后两圈没回到第一圈的水平：' + JSON.stringify(laps));
