@@ -14300,7 +14300,7 @@ async function mainBody() {
     behemoth: { hash: 'e76972c2', calls: 123, secs: '17958067,378fed92,bc6289ed,dc2305d3,7a4c33c9,89d5d3fb,aa456da5,c1588c6c,e5f6db10,f9bc599b,d265c482,dda7ad77,fa4fc196,876d25ad,8e85d0ee'.split(',') }, // boss-hp 重定：层级 0 生命 × 1.4（生命从第 0 秒起就在指纹里）。之前 831c2f61 / 122 次；boss-phase 重定：生命碰到 70% 起转阶段（第 14 秒开始分叉，之前逐位相同）。之前 75fcdcfb / 123 次；prog-curve 重定：层级 0 伤害 × 0.7。之前 f5f43ce4 / 123 次；main 25e390e（程序化外观）上量的
     weaver: { hash: 'b786cb70', calls: 328, secs: '7cb3191b,fb1c2ce2,8742012b,383890a5,5992aa24,9a7bd3b3,64fc9c9c,120da8ed,121e3e25,a579b035,e60dd9d6,d185671e,e2b8b1a6,333197ac,0b10a59f'.split(',') }, // boss-hp 重定：层级 0 生命 × 1.6（生命从第 0 秒起就在指纹里）。之前 eb0f8766 / 317 次；boss-phase 重定：生命碰到 70% 起转阶段（第 11 秒开始分叉，之前逐位相同）。之前 26146a4b / 331 次；prog-curve 重定：层级 0 生命 × 1.2、第一颗冰坠更重。之前 841c9cd7 / 331 次；region-roster 重录：首领召唤改从首领自己那一区的名册挑（G.bossRoster），指纹在启动区（灰烬荒原）里打，霜织者召来的从灰烬的怪换成霜骨的溺骨者 / 喷吐者 / 冰壳蟾（前 3 秒相同，第 3 秒第一次召唤起分叉）；在霜骨沼泽里打的真实首领战本来就从霜骨的名册挑，不变。之前 c7f6f87e / 242（map-big 5dcb589 重录，再之前 1109c818 / 238）
     snuffer: { hash: '269b651b', calls: 132, secs: '320133f1,92477020,07f0ab2d,06c27abb,b0877336,f3698880,32c5cd91,8d29fd4b,660eb131,ed0b60af,db361c7a,103d7436,d1d2de83,ae2fe5c4,3d5167b0'.split(',') }, // main 78b6d09（程序化外观）上量的
-    warden: { hash: '36fdff94', calls: 122, secs: '45f9fbc6,d913c477,e2e09557,4cf88caf,e37fdfc2,aae56294,39bd1e9e,2c2f59f0,c2f1a9d2,3b2447ad,1dbd0dbc,8681aa31,da052891,d3051d8c,d50e625c'.split(',') }, // boss-hp 重定：层级 0 生命 × 1.3（生命从第 0 秒起就在指纹里）。之前 22f30ec8 / 124 次；boss-phase 重定：生命碰到 70% 起转阶段（第 12 秒开始分叉，之前逐位相同）。之前 1e8a693e / 124 次；prog-curve 重定：层级 0 生命 × 1.2。之前 1149e1ef / 124 次；main 37701d1（程序化外观）上量的
+    warden: { hash: '4ec4f982', calls: 122, secs: '7623a726,759f1e1c,f4577325,da44f7a8,fac01e8b,25df7e93,8e048571,b561ed2c,1c40a259,3748a120,471637e9,08bbcfff,39afb7cd,2aafa030,e07b6890'.split(',') }, // boss-hp 重定：层级 0 生命 × 1.2（生命从第 0 秒起就在指纹里）。之前 22f30ec8 / 124 次；boss-phase 重定：生命碰到 70% 起转阶段（第 12 秒开始分叉，之前逐位相同）。之前 1e8a693e / 124 次；prog-curve 重定：层级 0 生命 × 1.2。之前 1149e1ef / 124 次；main 37701d1（程序化外观）上量的
   };
   // tiers（boss-lord 起）：再按另一档画质打一遍，指纹也要一样（fx-rng 的「高 = 低」规则用在首领战上）
   const bossFpStep = (kind, CN, tiers) => step('首领指纹：' + CN + '固定种子打 15 秒，局面和取随机数次数和换模型之前逐位相同；首领包打到一半才到，也只在招式之间换模型、指纹不变' + (tiers ? '；换一档画质打出来也一样' : ''), async () => {
@@ -30869,7 +30869,7 @@ async function ultSteps() {
         out.echo = [d.hp < d.maxHp * 0.6, d.gateT].join();
         // 生命总旋钮（boss-hp 起的现值写死在这里）：层级按最后一格取、kind 单给的代替 tier、熄烛者不吃 tier
         const BH = G.BOSS_HP, keep = JSON.stringify(BH), T0 = S.tier, hpOf = (k, t) => { S.tier = t; G.clearEnemies(); return G.spawnBoss(k, P.x, P.z + 3.5, 30).maxHp; };
-        const ROWS = { golem: [1.65, 1.2, 1, 1], weaver: [1.6, 1.2, 1, 1], warden: [1.3, 1, 1, 1], lord: [1.55, 1, 1, 1], behemoth: [1.4, 1, 1, 1], snuffer: [1, 1, 1, 1] };
+        const ROWS = { golem: [1.65, 1.2, 1, 1], weaver: [1.6, 1.2, 1, 1], warden: [1.2, 1, 1, 1], lord: [1.55, 1, 1, 1], behemoth: [1.4, 1, 1, 1], snuffer: [1, 1, 1, 1] };
         out.knob0 = Object.keys(G.BOSSES).length === 6 && Object.keys(G.BOSSES).every((k) => [0, 1, 2, 5].every((t, i) => G.bossHpK(k, t) === ROWS[k][i]));
         BH.tier = [1];
         BH.kind = {};
@@ -31060,7 +31060,7 @@ async function ultSteps() {
     assert(r.back === 'true,0,0' && r.again === '1,2/1', '倒下重生后门槛重来，再过照补：' + JSON.stringify(r));
     assert(r.echo === 'true,-1,0,1/1,false/false', '残影没有门槛、不补：' + JSON.stringify(r));
     assert(r.echoHp, '残影的生命不该跟着 G.BOSS_HP 变：' + JSON.stringify(r));
-    assert(r.bossHp === '1.65/1.2/1,1.6/1.2/1,1.3/1/1,1.55/1/1,1.4/1/1' && r.rowHp, '首领生命该是旋钮那一行的倍数（层级 0 / 1 / 2）：' + JSON.stringify(r));
+    assert(r.bossHp === '1.65/1.2/1,1.6/1.2/1,1.2/1/1,1.55/1/1,1.4/1/1' && r.rowHp, '首领生命该是旋钮那一行的倍数（层级 0 / 1 / 2）：' + JSON.stringify(r));
     assert(r.miniK === '5.4,10.5,1.2,4.2,2.7,3.3', '六只小首领的生命倍数：' + JSON.stringify(r));
     assert(/^bomber,true,10\.5\d?$/.test(r.mini) && r.miniHit === 'true,true,1/1', '烬囊母虫的生命该是同级精英本体 × 10.5，打穿 70% 不停、不补：' + JSON.stringify(r));
     return '70% +1、35% 封顶到 3；残影生命不变；首领生命 ' + r.bossHp + '；烬囊母虫 × 10.5';

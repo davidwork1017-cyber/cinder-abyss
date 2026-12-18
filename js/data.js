@@ -2990,7 +2990,7 @@
   // 首领生命的总旋钮（enemies.js spawnBoss）：tier[轮回层级] 倍，层级超出数组按最后一格；kind 可单给某个首领一条（格式同 tier，代替而不是叠乘）。
   // 熄烛者不吃 tier 这条（它有自己的生命），要调就写 kind.snuffer。异兆「残影」不吃这张表（enemies.js spawnBoss）。
   // 现在：区域首领在第一轮（层级 0）加长，傀儡、织者在层级 1 再留一点，层级 2 起都是 1；熄烛者没有条目 = 不改
-  G.BOSS_HP = { tier: [1], kind: { golem: [1.65, 1.2, 1], weaver: [1.6, 1.2, 1], warden: [1.3, 1], lord: [1.55, 1], behemoth: [1.4, 1] } };
+  G.BOSS_HP = { tier: [1], kind: { golem: [1.65, 1.2, 1], weaver: [1.6, 1.2, 1], warden: [1.2, 1], lord: [1.55, 1], behemoth: [1.4, 1] } };
   G.bossHpK = (kind, tier) => {
     const a = G.BOSS_HP.kind[kind] || (G.BOSSES[kind] && G.BOSSES[kind].pin ? null : G.BOSS_HP.tier);
     return a ? a[Math.min(Math.max(0, tier | 0), a.length - 1)] : 1;
