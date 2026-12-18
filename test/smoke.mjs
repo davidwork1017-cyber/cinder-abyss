@@ -1135,6 +1135,7 @@ const FUNC_BLOCKS = [
       await lootWarmStep(); // 掉落模型都在启动预热里建好（列车 2）
       await labSteps(); // 设置 → 实验：像素画面 / 开放式荒原（style-pixel / map-open）
       await itemLevelSteps(); // 装备等级（item-level）
+      await verdictSteps(); // 换装评估的总伤害（verdict-weight）：角标按各来源的真实占比算
       await ultSteps(); // 职业被动 / 角色技（ult-slice）
       await langSteps(); // 界面语言（lang-en 第 1 列火车，docs/i18n.md）
       await gateSteps(); // 编译闸（pc-hitch）：模拟并行编译扩展，打一仗查跟玩法有关的 draw 从没等过、区域外观跳过有上限
@@ -30488,6 +30489,164 @@ const occlLine = (r) => '藏 岩甲兽 + 首领，放完 / 跳过 / 中断全部
 // ---------------------------------------------------------------- 职业被动 / 角色技（ult-slice）
 // 每步一个新浏览器读一份烬卫存档（G.newClassSave('guard')，等级按步骤给）。伤害比例都在「随机数固定 0.5」下量（不暴击、取中间值），
 // 结束时还原 Math.random
+// 换装评估的总伤害（verdict-weight）：角标按每个伤害来源真正打出的那一份加权，不再把技能栏上的每个技能等同看待。
+// 这里的「真实总伤害」是另一套口径——技能栏上每个来源的秒伤直接相加——所以不是拿 ui.js 自己的算法自证
+async function verdictSteps() {
+  // 自己开一个浏览器：这一组只算数值，不依赖前面几步留下的页面状态
+  if (browser) await browser.close().catch(() => {});
+  ({ browser, page, errors } = await launch({ width: 1280, height: 800 }));
+  await install();
+  const vdLoad = (lvl, cls, mut) =>
+    ev(([lvl, cls, code]) => {
+      localStorage.clear();
+      const raw = JSON.parse(JSON.stringify(G.newClassSave(cls)));
+      raw.level = lvl;
+      raw.xp = 0;
+      // eslint-disable-next-line no-eval
+      if (code) (0, eval)('(' + code + ')')(raw);
+      localStorage.setItem('cinder-abyss-save-v1', JSON.stringify(raw));
+      G.loadSave();
+      G.holdSave(true);
+      G.computeStats();
+      T.hintsSeen();
+      return { lvl: G.save.level, cls: G.save.cls, bar: G.save.bar.slice() };
+    }, [lvl, cls, mut ? mut.toString() : null]);
+  // 页面里的小工具：造一件只带指定词缀的稀有装备，看它的评估，并按「各来源秒伤相加」算真实总伤害
+  const VDDEF = () => {
+    window.VD = {
+      // 真实总伤害：技能栏上每个来源（含召唤物、右键普攻）的单体秒伤直接相加
+      sum() {
+        const save = G.save;
+        const ids = [];
+        for (const i of [0, 2, 3]) {
+          const id = save.bar[i];
+          if (id && G.SKILLS[id] && (G.SKILLS[id].basic || save.skills[id]) && ids.indexOf(id) < 0) ids.push(id);
+        }
+        const r = G.slotSkill(1);
+        if (r && G.SKILLS[r] && ids.indexOf(r) < 0) ids.push(r);
+        let t = 0;
+        for (const id of ids) t += G.skillDps(G.skillCtx(id)) || 0;
+        return t;
+      },
+      each() {
+        const o = {};
+        for (const id of G.save.bar.concat([G.slotSkill(1)])) if (id && G.SKILLS[id]) o[id] = Math.round(G.skillDps(G.skillCtx(id)) || 0);
+        return o;
+      },
+      // slot 部位、ilvl 物品等级、afx [[词缀 id, 阶], …]：阶取该阶区间的中值，两件候选只差这一条词缀
+      mk(slot, ilvl, baseIdx, afx) {
+        const it = G.rollItem(ilvl, 0, slot, baseIdx);
+        it.affixes = afx.map(([id, tier]) => {
+          const d = G.AFFIX_BY_ID[id], r = G.affixRange(d, tier);
+          return { id, tier, v: Math.round((r[0] + r[1]) / 2) };
+        });
+        it.rarity = 2;
+        if (slot === 'weapon') G.refreshWeapon(it);
+        G.updateItemName(it);
+        return it;
+      },
+      // main 上的算法：技能栏（0/2/3 格）+ 右键每个技能的秒伤变化（%）取平均，再加四分之一的武器技变化（最多 ±10）。
+      // 两步里用它确认「按技能栏平均会排错」这个前提确实成立
+      oldOff(slot, it) {
+        const save = G.save;
+        const ids = [];
+        for (const i of [0, 2, 3]) {
+          const id = save.bar[i];
+          if (id && G.SKILLS[id] && (G.SKILLS[id].basic || save.skills[id]) && ids.indexOf(id) < 0) ids.push(id);
+        }
+        const r = G.slotSkill(1);
+        if (r && G.SKILLS[r] && ids.indexOf(r) < 0) ids.push(r);
+        const w = typeof G.weaponSkill === 'function' ? G.weaponSkill() : null;
+        const snap = () => {
+          const o = {};
+          for (const id of ids) o[id] = G.skillDps(G.skillCtx(id)) || 0;
+          if (w) o['#ws'] = G.skillDps(G.skillCtx(w)) || 0;
+          return o;
+        };
+        const a = snap(), b = G.statTrial(slot, it, snap);
+        let off = 0, n = 0;
+        for (const id of ids) if (a[id] > 0) { off += (b[id] / a[id] - 1) * 100; n++; }
+        const ws = w && a['#ws'] > 0 ? G.clamp((b['#ws'] / a['#ws'] - 1) * 100, -40, 40) * 0.25 : 0;
+        return +((n ? off / n : 0) + ws).toFixed(2);
+      },
+      look(slot, it) {
+        const a = this.sum();
+        const b = G.statTrial(slot, it, () => this.sum());
+        const v = G.ui.verdict(it);
+        const line = v.lines.find((l) => l.total);
+        return {
+          badge: v.badge, score: +v.score.toFixed(2), total: +v.total.toFixed(2),
+          line: line ? line.text : null,
+          trueSum: +((b / a - 1) * 100).toFixed(2),
+          afx: it.affixes.map((x) => x.id + ':' + x.v).join(' '),
+        };
+      },
+    };
+  };
+  const topTier = (ilvl) => ev((il) => { let t = 0; for (let i = 0; i < G.TIER_ILVL.length; i++) if (G.TIER_ILVL[i] <= il) t = i; return t; }, ilvl);
+
+  await step('换装评估的总伤害·召唤师：仆从占六七成输出时，同阶的「统御」戒指排在「炽燃」之前；角标、分数和「总伤害」那一行都跟着真实总伤害走', async () => {
+    await vdLoad(60, 'lamp', (raw) => {
+      raw.skills = { thrall: 1, vortex: 1, meteor: 1 };
+      raw.sockets = { thrall: [null, null, null], vortex: [null, null, null], meteor: [null, null, null] };
+      raw.bar = ['thrall', null, 'vortex', 'meteor'];
+    });
+    await ev(VDDEF);
+    const T2 = await topTier(56);
+    const r = await ev((t) => {
+      const save = G.save;
+      // 层级 2 的一套：魂幡 + 一枚只带「最大生命」的稀有戒指（两件候选在它之上只多一条伤害词缀）
+      save.equip.weapon = VD.mk('weapon', 56, 7, [['minionDmg', t], ['critMulti', t]]);
+      save.equip.ring = VD.mk('ring', 56, 0, [['life', t]]);
+      G.computeStats();
+      const base = VD.each();
+      const minionShare = +((base.thrall || 0) / Object.keys(base).reduce((a, k) => a + base[k], 0)).toFixed(3);
+      const dom = VD.mk('ring', 56, 0, [['life', t], ['minionDmg', t]]);
+      const fire = VD.mk('ring', 56, 0, [['life', t], ['incFire', t]]);
+      return { base, minionShare, dom: VD.look('ring', dom), fire: VD.look('ring', fire), oldDom: VD.oldOff('ring', dom), oldFire: VD.oldOff('ring', fire) };
+    }, T2);
+    // 前提：仆从确实占了一半以上的输出，而且「统御」的真实总伤害高于同阶「炽燃」
+    assert(r.minionShare > 0.5, '这一套里仆从应占一半以上的输出：' + JSON.stringify(r.base));
+    assert(r.dom.trueSum > r.fire.trueSum + 3, '前提不成立：统御的真实总伤害应明显高于炽燃：' + JSON.stringify([r.dom, r.fire]));
+    // 角标按总伤害判：统御排在炽燃之前（旧算法按技能栏平均，仆从只占四分之一，会把炽燃排在前面）
+    assert(r.oldFire > r.oldDom, '前提不成立：按技能栏平均应把炽燃排在前面（否则这一步守不住什么）：' + JSON.stringify([r.oldFire, r.oldDom]));
+    assert(r.dom.score > r.fire.score, '统御应排在炽燃之前（旧算法按技能栏平均，仆从只占四分之一，会把炽燃排在前面）：' + JSON.stringify([r.dom, r.fire]));
+    assert(r.dom.badge === 'up' && r.fire.badge === 'up', '两件都应是「装备后更强」：' + JSON.stringify([r.dom.badge, r.fire.badge]));
+    // 「总伤害」这一行就是角标依据的那个数
+    assert(Math.abs(r.dom.total - r.dom.trueSum) < Math.abs(r.dom.total) * 0.35 + 2, '总伤害与各来源相加的口径应接近：' + JSON.stringify(r.dom));
+    assert(r.dom.line === '+' + (r.dom.total < 9.95 ? r.dom.total.toFixed(1) : Math.round(r.dom.total)) + '%', '总伤害那一行应写出这个数：' + JSON.stringify(r.dom));
+    return '统御 ' + r.dom.total + '%（旧算法 ' + r.oldDom + '）vs 炽燃 ' + r.fire.total + '%（旧算法 ' + r.oldFire + '）· 仆从占 ' + Math.round(r.minionShare * 100) + '%';
+  });
+
+  await step('换装评估的总伤害·非召唤职业：雷塔（27% 输出）和右键普攻（五成输出）各吃一条同阶词缀时，按技能栏平均两者分数一模一样；按总伤害才分得出高下', async () => {
+    await vdLoad(60, 'star', (raw) => {
+      raw.skills = { arc: 1, meteor: 1, nova: 1 };
+      raw.sockets = { arc: [null, null, null], meteor: [null, null, null], nova: [null, null, null] };
+      raw.bar = ['arc', null, 'meteor', 'nova'];
+    });
+    await ev(VDDEF);
+    const T2 = await topTier(56);
+    const r = await ev((t) => {
+      const save = G.save;
+      save.equip.weapon = VD.mk('weapon', 56, 5, [['wInc', t], ['critMulti', t]]); // 鹰眼长弓：右键普攻是物理
+      save.equip.ring = VD.mk('ring', 56, 0, [['life', t]]);
+      G.computeStats();
+      const base = VD.each();
+      // 雷殛只给雷塔（法术图腾、闪电）加成，锋锐只给右键普攻（物理）加成，同一阶同一档数值：
+      // 两边都只影响技能栏上的一个来源，按技能栏平均算出来分数相同；按总伤害，普攻那一份厚得多
+      const light = VD.mk('ring', 56, 0, [['life', t], ['incLight', t]]);
+      const phys = VD.mk('ring', 56, 0, [['life', t], ['incPhys', t]]);
+      return { base, light: VD.look('ring', light), phys: VD.look('ring', phys), oldLight: VD.oldOff('ring', light), oldPhys: VD.oldOff('ring', phys) };
+    }, T2);
+    assert(Math.abs(r.oldLight - r.oldPhys) <= 1, '前提不成立：按技能栏平均，这两件应该分不出高下：' + JSON.stringify([r.oldLight, r.oldPhys]));
+    assert(r.phys.trueSum > r.light.trueSum + 5, '前提不成立：锋锐的真实总伤害应明显高于雷殛：' + JSON.stringify([r.phys, r.light]));
+    assert(r.phys.score > r.light.score + 2, '应按总伤害分出高下：' + JSON.stringify([r.phys, r.light]));
+    return '锋锐 ' + r.phys.total + '% vs 雷殛 ' + r.light.total + '%（旧算法都是 ' + r.oldPhys + ' / ' + r.oldLight + '）';
+  });
+  // 还原：后面的步骤各自重新建存档，这里只把持档关掉
+  await ev(() => { G.holdSave(false); });
+}
+
 async function ultSteps() {
   const fresh = async () => {
     if (browser) await browser.close().catch(() => {});

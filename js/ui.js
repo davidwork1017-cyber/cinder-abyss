@@ -1530,28 +1530,80 @@
   const VD_TTL = 700; // 毫秒；地面名牌每帧都会问，面板重渲染时整体清空
   const vdCache = new Map(); // uid → { t, v }
 
+  // 一个伤害来源在「总伤害」里怎么算（见 totalDps）：
+  //   hold 一直在打的（召唤物、法术图腾、光环）：和别的来源同时存在，直接相加；
+  //   cd   有冷却的技能：G.skillDps 已经把冷却摊进去了，所以也相加，但它出手的那段时间占掉主力技能的位置（busy）；
+  //   fill 没有冷却、能一直放的（主力技能、右键普攻）：它们互相替代，只有最强的那个真正在打
+  function srcKind(c) {
+    if (c.minion && c.sk.mech !== 'pylon') return 'hold'; // 雷桩不是实体，按施放折算
+    if (c.totem || c.reserve > 0) return 'hold';
+    return c.cd > castT(c) ? 'cd' : 'fill';
+  }
+  // 一直在打的那一类叫什么（写在「总伤害」那一行里）
+  const HOLD_NAME = { m: G.T('召唤物', 'vd'), t: G.T('图腾', 'vd'), a: G.T('光环', 'vd') };
+  const holdOf = (c) => (c.minion && c.sk.mech !== 'pylon' ? 'm' : c.totem ? 't' : 'a');
+  const castT = (c) => Math.max((c.cycle || c.time) + c.stopAvg, 0.01); // 一次出手占用的时间（含顿帧）
+
   function statSnap() {
     const P = G.player;
     const save = G.save;
     const dps = {};
+    const src = {}; // 技能 id → { dps, kind, busy, gauge }：算总伤害用
     // 武器普攻（basic）不是学会的技能，但它就是右键
     const usable = (id) => !!(id && G.SKILLS[id] && (G.SKILLS[id].basic || save.skills[id]));
+    const add = (id) => {
+      if (src[id]) return src[id].dps;
+      const c = G.skillCtx(id);
+      let d = G.skillDps(c) || 0;
+      const kind = srcKind(c);
+      // 魔力不够、开不起来的光环不算进总伤害（换上这件装备之后开得起来了，总伤害就该涨）
+      if (kind === 'hold' && c.reserve > 0 && G.auraOn && !G.auraOn(id)) d = 0;
+      src[id] = { dps: d, kind, busy: kind === 'cd' ? castT(c) / c.cd : kind === 'fill' ? 1 : 0, gauge: !!c.sk.rgauge, hk: kind === 'hold' ? holdOf(c) : null };
+      return d;
+    };
     for (const i of [0, 2, 3]) {
       const id = save.bar[i];
       if (!usable(id) || dps[id] !== undefined) continue;
-      dps[id] = G.skillDps(G.skillCtx(id));
+      dps[id] = add(id);
     }
     // 右键单独记：换武器会换掉右键的武器普攻（换了类型）或改变它的伤害
     const rid = G.slotSkill(1);
-    const rmb = usable(rid) ? { id: rid, dps: dps[rid] !== undefined ? dps[rid] : G.skillDps(G.skillCtx(rid)) } : null;
+    const rmb = usable(rid) ? { id: rid, dps: add(rid) } : null;
     // R 键的武器技：换武器会换掉它（换类型）或改变它的伤害（同类型，等级 / 武器伤害不同）
     const wid = typeof G.weaponSkill === 'function' ? G.weaponSkill() : null;
-    const ws = wid ? { id: wid, dps: G.skillDps(G.skillCtx(wid)) } : null;
+    const ws = wid ? { id: wid, dps: add(wid) } : null;
     return {
-      dps, rmb, ws, life: P.maxLife, mana: P.maxMana, armour: P.armour,
+      dps, rmb, ws, src, life: P.maxLife, mana: P.maxMana, armour: P.armour,
       rf: P.res.fire, rc: P.res.cold, rl: P.res.light, res: P.res.fire + P.res.cold + P.res.light,
       move: P.moveSpeed, regen: P.lifeRegen,
     };
+  }
+  // 这一套配置打单体的总伤害（估算）：一直在打的来源相加；冷却技能相加（秒伤已按冷却摊过），
+  // 它们出手占掉的时间从主力技能那一份里扣掉；剩下的时间归能一直放的那几个技能，按各自的秒伤分
+  // （Σd² / Σd：只有一个主力时就是它自己，有两个势均力敌的就取中间；秒伤低的副手技能拉不动这个数）。
+  // 这样每个来源按它真正打出的那一份算，召唤物、图腾、光环不会因为「只占技能栏一格」就被当成四分之一
+  function totalDps(s) {
+    let hold = 0, cdSum = 0, busy = 0, fSum = 0, fSq = 0, cap = 0;
+    const gauges = [];
+    const hk = {};
+    for (const id in s.src) {
+      const o = s.src[id];
+      if (o.kind === 'hold') { hold += o.dps; if (o.dps > 0) hk[o.hk] = 1; }
+      else if (o.kind === 'cd') { cdSum += o.dps; busy += o.busy; }
+      // R 键的量表技（熔光炮台、焚天炎爆……）没有冷却、攒满量表才放一次，G.skillDps 按「一直能放」折算，
+      // 高得没法持续：按最强的普通填充技能封顶，不让它一个人决定总伤害
+      else if (o.gauge) gauges.push(o.dps);
+      else { fSum += o.dps; fSq += o.dps * o.dps; cap = Math.max(cap, o.dps); }
+    }
+    for (const g of gauges) {
+      const d = Math.min(g, cap || g);
+      fSum += d;
+      fSq += d * d;
+    }
+    const fill = fSum > 0 ? fSq / fSum : 0;
+    const t = hold + cdSum + Math.max(0, 1 - busy) * fill;
+    // hold / t：一直在打的那几个来源占多少（召唤物按满编算，和技能卡、角色页一个口径）
+    return { t, holdPct: t > 0 ? (hold / t) * 100 : 0, kinds: ['m', 't', 'a'].filter((k) => hk[k]).map((k) => HOLD_NAME[k]) };
   }
   // 粗略的「有效生命」：一半按物理（护甲对一次典型攻击的减免），一半按三种元素平均
   function effLife(s) {
@@ -1579,8 +1631,6 @@
     const b = G.statTrial(slot, item, statSnap);
 
     const lines = [];
-    let off = 0;
-    let nOff = 0;
     let faint = false; // 有变化，但小到不值得单列一行
     // 两边右键是同一个技能时，和技能栏上的技能一起比；不是同一个时单独列一行「右键：A → B」，再比两边右键的秒伤
     if (a.rmb && b.rmb && a.rmb.id === b.rmb.id) {
@@ -1593,10 +1643,6 @@
       const rb = b.rmb ? b.rmb.dps || 0 : 0;
       const d = rb - ra;
       const pct = ra > 0 ? (d / ra) * 100 : null;
-      if (pct !== null) {
-        off += G.clamp(pct, -100, 100);
-        nOff++;
-      }
       if (Math.abs(d) >= 0.05 && (pct === null || Math.abs(pct) >= 0.5)) lines.push({ label: G.T('右键秒伤'), text: signed(d), pct, good: d > 0 });
       else if (Math.abs(d) > 1e-6) faint = true;
     }
@@ -1605,23 +1651,17 @@
       const bv = b.dps[id] || 0;
       const d = bv - av;
       const pct = av > 0 ? (d / av) * 100 : null;
-      if (pct !== null) {
-        off += pct;
-        nOff++;
-      }
       // 秒伤变化不到 0.5% 的不列出来（否则会出现「+0.1 +0%」这种噪音行）
       if (Math.abs(d) >= 0.05 && (pct === null || Math.abs(pct) >= 0.5)) {
         lines.push({ label: G.TF('{name} 秒伤', { name: G.SKILLS[id].name }), text: signed(d), pct, good: d > 0 });
       } else if (Math.abs(d) > 1e-6) faint = true;
     }
-    // 武器技：同一个技能时比秒伤，按四分之一计入评分（最多 ±10），不让它压过技能栏上的主力技能；换了另一类武器就只列出换成了什么
-    let wsScore = 0;
+    // 武器技：同一个技能时比秒伤（算进总伤害，见 totalDps）；换了另一类武器就只列出换成了什么
     if (a.ws && b.ws && a.ws.id === b.ws.id) {
       const d = b.ws.dps - a.ws.dps;
       const pct = a.ws.dps > 0 ? (d / a.ws.dps) * 100 : null;
       if (Math.abs(d) >= 0.05 && (pct === null || Math.abs(pct) >= 0.5)) {
         lines.push({ label: G.TF('武器技 {name} 秒伤', { name: G.SKILLS[a.ws.id].name }), text: signed(d), pct, good: d > 0 });
-        wsScore = pct === null ? 0 : G.clamp(pct, -40, 40) * 0.25;
       } else if (Math.abs(d) > 1e-6) faint = true;
     } else if (a.ws || b.ws) {
       const nm = (w) => (w ? G.TF('「{name}」', { name: G.SKILLS[w.id].name }) : G.T('无'));
@@ -1640,8 +1680,22 @@
     const ea = effLife(a);
     const def = ea > 0 ? (effLife(b) / ea - 1) * 100 : 0;
     const util = (a.mana > 0 ? (b.mana / a.mana - 1) * 15 : 0) + (b.move / a.move - 1) * 50 + (a.life > 0 ? ((b.regen - a.regen) / a.life) * 300 : 0);
-    const score = (nOff ? off / nOff : 0) + def + util + wsScore;
-    const v = { badge: score > 0.5 ? 'up' : score < -0.5 ? 'down' : 'eq', score, empty: !cur, lines, faint };
+    // 总伤害：每个来源按它真正打出的那一份加权（见 totalDps），而不是技能栏上每个技能各算四分之一。
+    // 召唤师的仆从占六七成输出，以前只占四分之一的分量，角标会把「统御」说成不如「炽燃」
+    const ta = totalDps(a);
+    const tot = ta.t > 0 ? (totalDps(b).t / ta.t - 1) * 100 : 0;
+    // 角标跟着总伤害走，所以把这个数直接写在第一行；变化不到 0.5% 的和技能行一样不写（噪音）。
+    // 召唤物 / 图腾 / 光环占了一成半以上时顺便写出占比：这个数解释了角标为什么这么判（它们按满编算）
+    if (Math.abs(tot) >= 0.5) {
+      const at = Math.abs(tot);
+      // 召唤物 / 图腾 / 光环占了一成半以上时在下面补一行占比：这个数解释了角标为什么这么判（它们按满编算）
+      if (ta.holdPct >= 15 && ta.kinds.length) {
+        lines.unshift({ label: G.TF('{what}占总伤害', { what: G.list(ta.kinds) }), text: Math.round(ta.holdPct) + '%', pct: null, neutral: true });
+      }
+      lines.unshift({ label: G.T('总伤害'), text: (tot >= 0 ? '+' : '-') + (at < 9.95 ? at.toFixed(1) : Math.round(at)) + '%', pct: null, good: tot > 0, total: true });
+    }
+    const score = tot + def + util;
+    const v = { badge: score > 0.5 ? 'up' : score < -0.5 ? 'down' : 'eq', score, total: tot, empty: !cur, lines, faint };
     vdCache.set(item.uid, { t: now, v });
     return v;
   }
