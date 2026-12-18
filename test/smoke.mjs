@@ -12629,14 +12629,21 @@ async function mainBody() {
       const hd0 = W.gfxInfo().hd;
       const hd = await wait(() => !W.assetsPending() && W.gfxInfo().hd, 40000); // 防卡死的上限，不是计时断言
       const up = W.zoneUpInfo();
+      const cv = W.renderer.domElement, cs = getComputedStyle(cv); // 重建完的淡回：opacity 回到 1，过渡 0.45 s
+      const op = cv.style.opacity, tr = cs.transitionDuration;
       G.enterZone(0, 1);
       G.debug.god(true);
-      return { hd0, hd, up, zone: def.id };
+      return { hd0, hd, up, zone: def.id, op, tr };
     });
     assert(r.hd0 === false, '放掉贴图以后进区应先是程序化外观（测试本身的前提）：' + JSON.stringify(r));
     assert(r.hd && r.up && r.up.zone === r.zone, '素材到了以后应换上 PBR 外观：' + JSON.stringify(r));
     assert(r.up.frames >= 2, '原地重建应在这个区画满 2 帧以后：' + JSON.stringify(r));
-    return r.zone + '：进区时程序化外观，画了 ' + r.up.frames + ' 帧、等了 ' + r.up.waitMs + ' ms 后换成 PBR';
+    // zone-rebuild-cover：重建本身要 50–100 ms，这期间画面是冻住的，所以压暗（画布 opacity 0.25）要在重建开始之前就画出来：
+    // 压暗在一帧的 rAF 回调里做（dimWhy = frame），紧接着的那个任务才重建（dimMs 只有一两毫秒），重建完再淡回去
+    assert(r.up.dimOp === 0.25 && r.up.dimWhy === 'frame', '原地重建开始时画布应已压暗，压暗应在一帧的回调里做：' + JSON.stringify(r.up));
+    assert(r.up.dimMs >= 0 && r.up.dimMs < 450, '压暗到重建开始之间不应超过一帧（idleprobe 把压暗算成 450 ms 的遮挡窗口）：' + JSON.stringify(r.up));
+    assert(r.op === '1' && r.tr === '0.45s', '重建完画布应淡回去：' + JSON.stringify(r));
+    return r.zone + '：进区时程序化外观，画了 ' + r.up.frames + ' 帧、等了 ' + r.up.waitMs + ' ms 后换成 PBR（重建前 ' + r.up.dimMs + ' ms 压暗，' + r.up.dimWhy + '，重建后淡回 ' + r.tr + '）';
   });
 
     // 步骤名里的 vendor/three.min.js 是 r128 时的文件名，保留原名：步骤名是这一步随机数的种子（test/README.md「随机数」）；现在补丁在 vendor/three.bundle.js 里（tools/build-three.mjs）

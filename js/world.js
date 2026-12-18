@@ -2890,12 +2890,20 @@
     if (zone.upPending) return;
     zone.upPending = true;
     const t0 = performance.now(), f0 = zoneFrames;
-    // 换外观时画面先压暗一下再淡入，不是生硬地一跳
-    const fade = () => {
+    // 换外观时画面先压暗一下再淡入，不是生硬地一跳。压暗要赶在重建（50–100 ms，这段时间画面冻住）之前就画到屏幕上：
+    // 不然冻住的是一帧亮亮的画面，压暗反而是重建之后的事（zone-rebuild-cover；idleprobe 的 cover 字段原来一直报 covered: no）
+    let dimAt = 0, dimWhy = '';
+    const dim = () => {
       try {
         const cv = renderer.domElement;
         cv.style.transition = 'none';
         cv.style.opacity = '0.25';
+        dimAt = performance.now();
+      } catch (e) { /* 忽略 */ }
+    };
+    const fade = () => {
+      try {
+        const cv = renderer.domElement;
         void cv.offsetWidth;
         cv.style.transition = 'opacity 0.45s ease-out';
         cv.style.opacity = '1';
@@ -2903,8 +2911,10 @@
     };
     const go = () => {
       zone.upPending = false;
-      if (!zoneUpgrade(zone, gx)) return;
-      upInfo = { zone: zone.def.id, frames: zoneFrames - (zone.frame0 || 0), waitMs: Math.round(performance.now() - t0), async: false };
+      if (!zoneUpgrade(zone, gx)) return void fade(); // 期间换了区 / 不用重建了：压暗的淡回去
+      upInfo = { zone: zone.def.id, frames: zoneFrames - (zone.frame0 || 0), waitMs: Math.round(performance.now() - t0), async: false,
+        // 重建开始时画布压暗了没有（测试 / idleprobe 用）：dimOp = 当时的 opacity，dimMs = 压暗到这会儿过了多久（一帧）
+        dimOp: +renderer.domElement.style.opacity || 1, dimMs: dimAt ? Math.round(performance.now() - dimAt) : -1, dimWhy };
       // 有并行编译（KHR_parallel_shader_compile，iPhone 的 WebKit 有，软件渲染的 Chrome 没有）：新外观先藏着建好、旧外观照常显示，
       // 新材质在后台编好（compileAsync）、贴图传上去以后再换，换的那一帧不用等编译。没有的话照原样当场换（第一帧现编）
       if (renderer.extensions.has('KHR_parallel_shader_compile') && renderer.compileAsync && zoneGroup) {
@@ -2916,12 +2926,12 @@
         zoneFx = null;
         safeBuildVisuals(zone);
         const g = zoneGroup;
-        if (!g) return void dropStale();
+        if (!g) return void (dropStale(), fade());
         g.visible = false;
         upInfo.async = true;
         const ta = performance.now();
         const swap = () => {
-          if (zoneGroup !== g) return; // 期间又换了区 / 重建了：disposeZone 已经收掉旧外观
+          if (zoneGroup !== g) return void fade(); // 期间又换了区 / 重建了：disposeZone 已经收掉旧外观
           const seen = new Set();
           g.traverse((o) => {
             for (const m of o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []) {
@@ -2941,12 +2951,28 @@
       safeBuildVisuals(zone);
       fade();
     };
+    // 先把压暗的那一帧画出来再重建：在一帧的 rAF 回调里压暗（这一帧的合成就带上它，合成线程照样送出去），
+    // 紧接着的那个任务（setTimeout 0）才重建。页面在后台（rAF 不来，屏幕上本来也不会有新的一帧）就直接重建；
+    // 兜底的定时器要比一帧长得多：软件渲染下一帧 0.1–0.6 秒，定时器太短会抢在 rAF 前面，那就又是「压暗和重建挤在同一帧里」没遮住
+    const cover = () => {
+      let started = false;
+      const run = (why) => {
+        if (started) return;
+        started = true;
+        dimWhy = why;
+        dim();
+        setTimeout(go, 0);
+      };
+      if (document.hidden) return void run('hidden');
+      requestAnimationFrame(() => run('frame'));
+      setTimeout(() => run('timeout'), 2000);
+    };
     const wait = () => {
       if (W.zone !== zone) return void (zone.upPending = false);
       if (zoneFrames - f0 < 2 && performance.now() - t0 < 1500) return void setTimeout(wait, 50);
-      // 空闲回调只拿来等「空闲了」，重建本身另起一个任务做：重建 50–70 ms，放在空闲回调里会超过它的时限（也算进图标预热的空闲切片）
-      if (window.requestIdleCallback) requestIdleCallback(() => setTimeout(go, 0), { timeout: 800 });
-      else setTimeout(go, 200);
+      // 空闲回调只拿来等「空闲了」，压暗和重建另起任务做：重建 50–100 ms，放在空闲回调里会超过它的时限（也算进图标预热的空闲切片）
+      if (window.requestIdleCallback) requestIdleCallback(cover, { timeout: 800 });
+      else setTimeout(cover, 200);
     };
     wait();
   }
