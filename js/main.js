@@ -429,7 +429,7 @@
       G.player.god = on === undefined ? true : !!on;
       return G.player.god;
     },
-    // 火星（forge-live）：give('spark', n)，n 可以是负数（不低于 0）；旧通货的 id 不再认（save.cur 只留给旧版本）。
+    // 火星（forge-live）：give('spark', n)，n 可以是负数（不低于 0）；save.cur 的 8 个旧键不认，它们只留给退回旧版本的人。
     // 技能点（skillpt-live）：give('skpt', n) 让没花的点数多 n（学的比点数多的老存档先补齐差额；n 为负时从另给的点里扣，不低于 0），返回此刻没花的点数
     give(id, n) {
       if (id === 'skpt') {
@@ -629,7 +629,6 @@
         portal: s.portal ? { x: r2(s.portal.x), z: r2(s.portal.z), to: s.portal.to ? s.portal.to.zone + ':' + s.portal.to.area : null } : null,
         bag: save.bag.length,
         spark: save.spark || 0,
-        cur: Object.assign({}, save.cur), // 旧通货：只读，留一个版本（forge-clean 去掉）
         skills: Object.assign({}, save.skills),
         supports: save.supports.slice(),
         bar: save.bar.slice(),

@@ -2890,21 +2890,32 @@
     if (zone.upPending) return;
     zone.upPending = true;
     const t0 = performance.now(), f0 = zoneFrames;
-    // 换外观时画面先压暗一下再淡入，不是生硬地一跳
-    const fade = () => {
+    // 换外观时画面先压暗一下再淡入，不是生硬地一跳。压暗要赶在重建（50–100 ms，这段时间画面冻住）之前就画到屏幕上：
+    // 不然冻住的是一帧亮亮的画面，压暗反而是重建之后的事（zone-rebuild-cover；idleprobe 的 cover 字段原来一直报 covered: no）
+    let dimAt = 0, dimWhy = '', rec = null;
+    const dim = () => {
       try {
         const cv = renderer.domElement;
         cv.style.transition = 'none';
         cv.style.opacity = '0.25';
+        dimAt = performance.now();
+      } catch (e) { /* 忽略 */ }
+    };
+    const fade = () => {
+      try {
+        const cv = renderer.domElement;
         void cv.offsetWidth;
         cv.style.transition = 'opacity 0.45s ease-out';
         cv.style.opacity = '1';
+        if (rec && dimAt && rec.coverMs === undefined) rec.coverMs = Math.round(performance.now() - dimAt); // 这次压暗盖住了多久（测试 / 探针用）
       } catch (e) { /* 忽略 */ }
     };
     const go = () => {
       zone.upPending = false;
-      if (!zoneUpgrade(zone, gx)) return;
-      upInfo = { zone: zone.def.id, frames: zoneFrames - (zone.frame0 || 0), waitMs: Math.round(performance.now() - t0), async: false };
+      if (!zoneUpgrade(zone, gx)) return void fade(); // 期间换了区 / 不用重建了：压暗的淡回去
+      rec = upInfo = { zone: zone.def.id, frames: zoneFrames - (zone.frame0 || 0), waitMs: Math.round(performance.now() - t0), async: false,
+        // 重建开始时画布压暗了没有（测试 / idleprobe 用）：dimOp = 当时的 opacity，dimMs = 压暗到这会儿过了多久（一帧）
+        dimOp: +renderer.domElement.style.opacity || 1, dimMs: dimAt ? Math.round(performance.now() - dimAt) : -1, dimWhy };
       // 有并行编译（KHR_parallel_shader_compile，iPhone 的 WebKit 有，软件渲染的 Chrome 没有）：新外观先藏着建好、旧外观照常显示，
       // 新材质在后台编好（compileAsync）、贴图传上去以后再换，换的那一帧不用等编译。没有的话照原样当场换（第一帧现编）
       if (renderer.extensions.has('KHR_parallel_shader_compile') && renderer.compileAsync && zoneGroup) {
@@ -2916,12 +2927,16 @@
         zoneFx = null;
         safeBuildVisuals(zone);
         const g = zoneGroup;
-        if (!g) return void dropStale();
+        if (!g) return void (dropStale(), fade());
         g.visible = false;
         upInfo.async = true;
+        // 新外观藏着建好了：挡住主线程的活到此为止，先淡回去。编译在后台跑，手机上可能要好几秒，这期间玩家照样在打，不能一直暗着；
+        // 真正换外观的那一下（swap）再照原样压暗 + 淡入。画面上这会儿还是旧外观，淡回去不会看出破绽
+        fade();
         const ta = performance.now();
         const swap = () => {
           if (zoneGroup !== g) return; // 期间又换了区 / 重建了：disposeZone 已经收掉旧外观
+          if (rec) rec.swapOp = +renderer.domElement.style.opacity || 1; // 换外观之前画面应已淡回（= 1）：压暗只盖住了建外观那一段
           const seen = new Set();
           g.traverse((o) => {
             for (const m of o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []) {
@@ -2932,6 +2947,7 @@
           dropStale();
           g.visible = true;
           if (upInfo) upInfo.compileMs = Math.round(performance.now() - ta);
+          dim(); // 换外观的那一下：压暗一下再淡入，和原来一样（同一个任务里写两次，不单独占一帧）
           fade();
         };
         renderer.compileAsync(g, camera, scene).then(swap, swap);
@@ -2941,12 +2957,28 @@
       safeBuildVisuals(zone);
       fade();
     };
+    // 先把压暗的那一帧画出来再重建：在一帧的 rAF 回调里压暗（这一帧的合成就带上它，合成线程照样送出去），
+    // 紧接着的那个任务（setTimeout 0）才重建。页面在后台（rAF 不来，屏幕上本来也不会有新的一帧）就直接重建；
+    // 兜底的定时器要比一帧长得多：软件渲染下一帧 0.1–0.6 秒，定时器太短会抢在 rAF 前面，那就又是「压暗和重建挤在同一帧里」没遮住
+    const cover = () => {
+      let started = false;
+      const run = (why) => {
+        if (started) return;
+        started = true;
+        dimWhy = why;
+        dim();
+        setTimeout(go, 0);
+      };
+      if (document.hidden) return void run('hidden');
+      requestAnimationFrame(() => run('frame'));
+      setTimeout(() => run('timeout'), 2000);
+    };
     const wait = () => {
       if (W.zone !== zone) return void (zone.upPending = false);
       if (zoneFrames - f0 < 2 && performance.now() - t0 < 1500) return void setTimeout(wait, 50);
-      // 空闲回调只拿来等「空闲了」，重建本身另起一个任务做：重建 50–70 ms，放在空闲回调里会超过它的时限（也算进图标预热的空闲切片）
-      if (window.requestIdleCallback) requestIdleCallback(() => setTimeout(go, 0), { timeout: 800 });
-      else setTimeout(go, 200);
+      // 空闲回调只拿来等「空闲了」，压暗和重建另起任务做：重建 50–100 ms，放在空闲回调里会超过它的时限（也算进图标预热的空闲切片）
+      if (window.requestIdleCallback) requestIdleCallback(cover, { timeout: 800 });
+      else setTimeout(cover, 200);
     };
     wait();
   }
@@ -26155,7 +26187,7 @@
     const loots = [];
     for (const s of G.SLOTS) loots.push(W.makeLoot('item', 0xffffff, s === 'weapon', 0, 2, s));
     for (let i = 1; i < GEAR_KEYS.length; i++) if (GEAR_KEYS[i] !== 'lantern') loots.push(W.makeLoot('item', 0xffffff, false, 0, 2, { slot: 'weapon', type: GEAR_KEYS[i] })); // 提灯只有掌灯人掉，不预热
-    for (const k of ['item', 'cur', 'skill', 'blank', 'support']) loots.push(W.makeLoot(k, 0xffffff, false, 0, 2));
+    for (const k of ['item', 'skill', 'blank', 'support']) loots.push(W.makeLoot(k, 0xffffff, false, 0, 2));
     loots.push(W.makeLoot('item', 0xff9b3d, true, 0, 2, { slot: 'weapon', type: 'katana', rarity: 3 })); // 烬铸的本体材质与双层光柱
     // 列车 2：GEAR_KEYS 之外后来加的掉落模型（追猎弓 / 冰弓 / 符文弓的 bowLoot，还有提灯）也在这里建好、画一帧。原来它们第一次掉落时才烘焙，
     // 几何体从此一直留着（缓存），哪一圈第一次掉到就在哪一圈多出来（webkit 内存一步按掉落顺序时过时不过）。提灯预热时不去要手持模型的包
@@ -26207,7 +26239,7 @@
 
   // ---------- 掉落物模型：一眼能认出是什么 ----------
   const LC = { steel: 0xaab2c0, steelD: 0x5a6274, gold: 0xe0b24a, leather: 0x7a5638, leatherD: 0x4a3324, wood: 0x6b4a32, bone: 0xd9cfb6, dark: 0x23252e };
-  // 每种模型两份几何体：body（顶点色的实体）+ glow（按稀有度 / 通货颜色发光的点缀）
+  // 每种模型两份几何体：body（顶点色的实体）+ glow（按稀有度颜色发光的点缀）
   const LOOT_MODEL = {
     blade: () => [
       bake('lt/blade', [[gPlate('lt/bl', [[-0.05, 0], [0.05, 0], [0.06, 0.42], [0, 0.6], [-0.06, 0.42]], 0.016, 0.012), LC.steel, 0, -0.12, 0], [gBox(0.26, 0.05, 0.06), LC.gold, 0, -0.13, 0], [gCyl(0.025, 0.028, 0.18, 6), LC.leatherD, 0, -0.24, 0], [gIco(0.04, 0), LC.gold, 0, -0.35, 0]]),
@@ -26338,13 +26370,12 @@
       bake('lt/sack', [[gIco(0.2, 1), LC.leather, 0, -0.06, 0, 0, 0, 0, 1, 0.9, 1], [gCyl(0.07, 0.11, 0.1, 6), LC.leatherD, 0, 0.14, 0], [gTorus(0.085, 0.02, 4, 8), LC.gold, 0, 0.11, 0, Math.PI / 2]]),
       bake('lt/sackG', [[gOct(0.045), WH, 0, -0.04, 0.2]]),
     ],
-    // 通货：一簇碎晶；技能宝石：竖长的六棱晶柱套着金箍；辅助宝石：扁圆的切面宝石嵌在金环里
+    // 技能宝石：竖长的六棱晶柱套着金箍；辅助宝石：扁圆的切面宝石嵌在金环里
     // 烛芯（异兆）：一截矮蜡烛头，烛芯上一团按种类着色的余火
     frag: () => [
       bake('lt/frag', [[gCyl(0.1, 0.11, 0.24, 8), 0xe8dcc4, 0, -0.08, 0], [gCyl(0.035, 0.05, 0.12, 5), 0xf2e8d4, 0.07, -0.02, 0.05, 0, 0, 0.2], [gCyl(0.008, 0.008, 0.06, 4), 0x2a2018, 0, 0.07, 0]]),
       bake('lt/fragG', [[gOct(0.06), WH, 0, 0.15, 0, 0, 0, 0, 0.8, 1.6, 0.8]]),
     ],
-    cur: () => [null, bake('lt/cur', [[gOct(0.17), WH, 0, 0.02, 0, 0, 0.4, 0, 0.7, 1.25, 0.7], [gOct(0.1), WH, 0.14, -0.08, 0.04, 0, 0, -0.5, 0.7, 1.2, 0.7], [gOct(0.09), WH, -0.12, -0.1, -0.05, 0.3, 0, 0.5, 0.7, 1.2, 0.7]])],
     skill: () => [
       bake('lt/skill', [[gTorus(0.15, 0.028, 4, 6), LC.gold, 0, 0, 0, Math.PI / 2], [gTorus(0.1, 0.022, 4, 6), LC.gold, 0, -0.22, 0, Math.PI / 2]]),
       bake('lt/skillG', [[gCyl(0.13, 0.13, 0.3, 6), WH, 0, 0, 0], [gCone(0.13, 0.2, 6), WH, 0, 0.25, 0], [gCone(0.13, 0.14, 6), WH, 0, -0.22, 0, Math.PI]]),
@@ -26469,7 +26500,7 @@
     u.bt = beam ? (big ? 2 : 1) : 0;
     u.ds = big ? 0.95 : beam ? 0.7 : 0.42;
     _c.set(h).convertSRGBToLinear();
-    const lk = beam ? 0.82 : 0.6; // 地面环比柱子暗一档；没有柱子的（普通 / 魔法 / 通货）再暗一些
+    const lk = beam ? 0.82 : 0.6; // 地面环比柱子暗一档；没有柱子的（普通 / 魔法）再暗一些
     u.lr = _c.r * lk;
     u.lg = _c.g * lk;
     u.lb = _c.b * lk;

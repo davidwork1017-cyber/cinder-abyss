@@ -1,7 +1,7 @@
 'use strict';
 // 图标：全部用 canvas 现画，缓存成 data URL，并按需注册成 CSS 类（.ico-<key>）。
 // 画法统一：左上来光、深色描边、两段明暗 + 内侧倒角、发光件单独叠一层，
-// 所以装备 / 通货 / 技能 / 辅助宝石放在一起是同一套东西。
+// 所以装备 / 火星 / 技能 / 辅助宝石放在一起是同一套东西。
 (function () {
   const G = window.G;
   const PX = 128; // 画布边长；界面里按 20–64 CSS 像素显示，2 倍屏也不糊
@@ -826,9 +826,8 @@
   };
 
   // =====================================================================
-  // 通货：两种尘是一小堆，五种石各有轮廓与刻纹
+  // 火星：一团往上窜的火苗，里头一层亮的芯，右上和左边各飘一粒小火星
   // =====================================================================
-  // 火星（forge-live）：一团往上窜的火苗，里头一层亮的芯，右上和左边各飘一粒小火星
   const SPARK_COL = '#ff9a3c';
   function drawSpark(g) {
     const fl = (p) => p.M(0, -26).Q(5, -13, 12, -5).Q(20, 5, 13, 16).Q(7, 23, 0, 23).Q(-7, 23, -13, 16).Q(-20, 5, -12, -5).Q(-6, -12, -2, -18).Q(1, -12, 0, -26).Z();
@@ -838,85 +837,6 @@
     spark(g, 14, -18, 5, '#ffd27a');
     spark(g, -15, -13, 3.6, SPARK_COL);
   }
-
-  const CUR_DRAW = {
-    dust(g, col) {
-      solid(g, (p) => p.M(-23, 18).Q(-16, 1, -4, 0).Q(2, -6, 9, 1).Q(19, 4, 23, 18).Z(), col, { hi: 0.4 });
-      line(g, (p) => p.M(-12, 11).L(-11, 11.4).M(-3, 8).L(-2, 8.4).M(5, 12).L(6, 12.4).M(12, 10).L(13, 10.4).M(-6, 14).L(-5, 14.2).M(0, 13).L(1, 13.2), rgba('#ffffff', 0.75), 1.5);
-      spark(g, -10, -13, 8, col);
-      spark(g, 9, -19, 5.4, col);
-      spark(g, 15, -7, 3.8, col);
-    },
-    augment(g, col) {
-      solid(g, (p) => p.M(-20, 19).Q(-12, 8, 0, 9).Q(13, 8, 20, 19).Z(), dark(col, 0.25), { hi: 0.3 });
-      // 一大一小两枚晶片
-      solid(g, (p) => p.P([8, -3, 15.5, 4, 12.6, 14.5, 5.2, 13]), dark(col, 0.1), { hi: 0.4 });
-      glow(g, (p) => p.P([-4, -25, 5, -12, 2.4, 13, -9, 13.5, -11.6, -11]), col, { blur: 7, core: col });
-      solid(g, (p) => p.P([-4, -25, 5, -12, 2.4, 13, -9, 13.5, -11.6, -11]), col, { hi: 0.55 });
-      line(g, (p) => p.M(-4, -25).L(-3, 13).M(-11.6, -11).L(-3.6, -8).L(5, -12), rgba('#ffffff', 0.5), 1);
-      spark(g, 13.5, -15, 5.4, col);
-    },
-    alch(g, col) {
-      glow(g, (p) => p.P([-16, -4, -6, -17, 9, -18, 19, -5, 16, 12, 2, 20, -14, 13]), col, { blur: 6, core: col });
-      solid(g, (p) => p.P([-16, -4, -6, -17, 9, -18, 19, -5, 16, 12, 2, 20, -14, 13]), col, { hi: 0.5 });
-      line(g, (p) => p.M(-6, -17).L(-2, -3).L(19, -5).M(-2, -3).L(-14, 13).M(-2, -3).L(2, 20).M(-16, -4).L(-2, -3), dark(col, 0.42), 1.2);
-      line(g, (p) => p.M(-4.6, -14.5).L(-1.2, -4.6).M(1, -4.4).L(15.4, -5.8), rgba('#ffffff', 0.6), 1);
-      spark(g, 10.5, -13, 6, '#fff3c0');
-    },
-    regal(g, col) {
-      // 石身 + 冠齿
-      solid(g, (p) => p.P([-17, -3, -18.5, -19, -9.5, -10, 0, -24, 9.5, -10, 18.5, -19, 17, -3, 14, 15, 0, 21, -14, 15]), col, { hi: 0.42 });
-      solid(g, (p) => p.M(-17.4, -3.4).L(17.4, -3.4).L(16.6, 2).L(-16.6, 2).Z(), dark(col, 0.25), { bevel: 1.1, lw: 1.7 });
-      for (const x of [-10, 0, 10]) gem(g, x, -0.7, 2.1, x ? '#fff0c4' : '#ff5a4a', 4, null, { glow: 3, lw: 1.1 });
-      line(g, (p) => p.M(-10, 6).L(-6, 15).M(10, 6).L(6, 15).M(0, 5).L(0, 18), dark(col, 0.4), 1.1);
-      spark(g, 0, -24, 4.4, '#fff3c0');
-    },
-    exalt(g, col) {
-      glow(g, (p) => p.P([0, -27, 10.5, -6, 6, 19, -6, 19, -10.5, -6]), col, { blur: 8, core: col });
-      solid(g, (p) => p.P([0, -27, 10.5, -6, 6, 19, -6, 19, -10.5, -6]), col, { hi: 0.6, lo: 0.4 });
-      line(g, (p) => p.M(0, -27).L(0, 19).M(-10.5, -6).L(0, -1).L(10.5, -6), dark(col, 0.45), 1.1);
-      // 向上的三道升势
-      line(g, (p) => p.M(-19, 4).L(-15, -2).L(-11.6, 3).M(11.6, 3).L(15, -2).L(19, 4).M(-20, 14).L(-15.6, 8).L(-12, 13).M(12, 13).L(15.6, 8).L(20, 14), lite(col, 0.3), 1.8);
-      spark(g, 0, -27, 5.4, '#ffffff');
-    },
-    chaos(g, col) {
-      solid(g, (p) => p.M(-17, -8).Q(-10, -22, 4, -20).Q(19, -17, 19, -2).Q(20, 13, 7, 19).Q(-9, 23, -17, 11).Q(-22, 2, -17, -8).Z(), dark(col, 0.2), { hi: 0.3 });
-      glow(g, (p) => p.M(1.4, 1).C(-4.6, -3, 0, -9.6, 6, -6.4).C(13, -2.6, 10.6, 9.4, 1, 10.4).C(-10.4, 11.6, -14, -3.6, -6, -11).C(-1, -15.6, 7, -15.6, 11.6, -12.4), col, { stroke: 1.9, blur: 5, core: lite(col, 0.6) });
-      line(g, (p) => p.M(13, 9).L(17, 13.4).M(-13, 10).L(-9, 16).M(-15, -5).L(-19, -1), dark(col, 0.6), 1.2);
-    },
-    divine(g, col) {
-      solid(g, (p) => p.P([-12, -19, 12, -19, 20, -6, 14, 17, -14, 17, -20, -6]), col, { hi: 0.42 });
-      solid(g, (p) => p.E(0, -1.4, 12.2), dark(col, 0.3), { bevel: 1.3, lw: 1.6 });
-      // 首尾相追的两道弧：重掷
-      const arr = (a0, m) => {
-        glow(g, (p) => { for (let i = 0; i <= 10; i++) { const a = a0 + (i / 10) * 2.2; p[i ? 'L' : 'M'](Math.cos(a) * 7.4, -1.4 + Math.sin(a) * 7.4); } }, col, { stroke: 1.9, blur: 4, core: '#fff2f5', m });
-        const a = a0 + 2.2, x = Math.cos(a) * 7.4, y = -1.4 + Math.sin(a) * 7.4, tx = -Math.sin(a), ty = Math.cos(a);
-        glow(g, (p) => p.P([x + tx * 4, y + ty * 4, x - ty * 3.2, y + tx * 3.2, x + ty * 3.2, y - tx * 3.2]), col, { blur: 3, core: '#fff2f5', m });
-      };
-      arr(-2.6);
-      arr(-2.6 + Math.PI);
-    },
-    // 琢刻石：一块削开一面的晶石，一把刻刀斜着抵在切口上，崩出一片碎晶
-    chisel(g, col) {
-      const stone = [-24, 4, -16, -9, -5, -13, 6, -5, 7, 12, -5, 22, -19, 18];
-      glow(g, (p) => p.P(stone), col, { blur: 6, core: col });
-      solid(g, (p) => p.P(stone), col, { hi: 0.45 });
-      line(g, (p) => p.M(-1, 0).L(-6, 21).M(-1, 0).L(-22, 7).M(-1, 0).L(6, 11).M(-12, -4).L(-16, -9), dark(col, 0.42), 1.1);
-      // 削开的那一面：更亮的平切面
-      solid(g, (p) => p.P([-5, -13, 6, -5, -1, 0, -12, -4]), lite(col, 0.55), { hi: 0.5, lo: 0.12, bevel: 1.1, lw: 1.6 });
-      line(g, (p) => p.M(-10.4, -4.6).L(-4.6, -11), rgba('#ffffff', 0.85), 1.2);
-      // 崩出去的碎晶
-      solid(g, (p) => p.P([9, -12, 14.5, -15, 13.4, -8.6]), lite(col, 0.25), { hi: 0.6, bevel: 0.8, lw: 1.4 });
-      // 刻刀：木柄、铁箍、扁刃，刃口落在切面的边上
-      const m = rot(45, 0.88, 8.6, -12.6);
-      tube(g, (p) => p.M(0, -19).L(0, -6.5), '#9a6a3e', 6.4, { m });
-      solid(g, (p) => p.R(-4.3, -7.6, 8.6, 3.8, 0.8), C.ironD, { m, hi: 0.5, bevel: 0.9, lw: 1.6 });
-      solid(g, (p) => p.P([-2.6, -3.8, 2.6, -3.8, 3.5, 8, 3.5, 10.6, -3.5, 10.6, -3.5, 8]), C.steel, { m, hi: 0.55, lo: 0.35, bevel: 1, lw: 1.7 });
-      line(g, (p) => p.M(-3.3, 8).L(3.3, 8), dark(C.steel, 0.35), 1, m);
-      line(g, (p) => p.M(-1, -3).L(-1.6, 7.4), rgba('#ffffff', 0.7), 1, m);
-      spark(g, 2.4, -5.4, 6.4, '#ffffff');
-    },
-  };
 
   // =====================================================================
   // 技能：亮色主体 + 元素色辉光，底板由界面的格子提供
@@ -2942,10 +2862,6 @@
       return fn ? render((g) => { g.scale(s, s); fn(g, +k[2] || 0, +k[3] || 0); }) : null;
     }
     if (k[0] === 'spark') return render((g) => { g.scale(1.1, 1.1); drawSpark(g); });
-    if (k[0] === 'cur') {
-      const c = G.CURRENCY[k[1]];
-      return c && CUR_DRAW[k[1]] ? render((g) => { g.scale(1.1, 1.1); CUR_DRAW[k[1]](g, c.color); }) : null;
-    }
     if (k[0] === 'sk') {
       const s = G.SKILLS[k[1]] || aliasSkill(k[1]);
       if (s && SKILL_DRAW[k[1]]) return render((g) => SKILL_DRAW[k[1]](g, s.color));
@@ -3034,7 +2950,7 @@
     for (const id of Object.keys(UQ_DRAW)) out.push('it-uq-' + id);
     // 渊契只算拾到过的（低画质图标预热不为没见过的渊契多画画布，见设计稿的图标预热一节）；没拾到过的在图鉴里用基底的暗剪影
     for (const id of rqWarm()) out.push('it-rq-' + id);
-    out.push('spark'); // 火星（forge-live）；旧通货的 8 个图标不再预热（forge-clean 再删画法）
+    out.push('spark'); // 火星（forge-live）
     for (const id of Object.keys(G.SKILLS)) if (SK_ALIAS[id]) for (const v of ['o', 'a', 'b']) out.push('sk-' + SK_ALIAS[id][v]); else out.push('sk-' + id);
     for (const id of Object.keys(G.SUPPORTS)) out.push('sup-' + id);
     for (const id of Object.keys(AIL)) out.push('ail-' + id);
@@ -3224,7 +3140,6 @@
     itemKey,
     item: (item, extra) => html(itemKey(item), extra),
     slot: (slot, extra) => html('it-' + slot + '-0-0', extra), // 空装备栏的占位剪影
-    cur: (id, extra) => html('cur-' + id, extra),
     spark: (extra) => html('spark', extra), // 火星
     sparkColor: SPARK_COL,
     skill: (id, extra, v) => html('sk-' + id + (v ? '.' + v : ''), extra), // v：指定刻式（装填三种元素的图标不同，见 alias）

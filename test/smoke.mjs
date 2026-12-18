@@ -1242,7 +1242,7 @@ async function mainBody() {
     await install();
     await ev(() => G.debug.hold(false));
     await frames(3); // 着色器编译 + 首帧
-    const s = await ev(() => ({ open: G.ui.isOpen(), intro: T.introOpen(), tab: T.tab(), sum: G.debug.summary(), key: !!localStorage.getItem('cinder-abyss-save-v1'), txt: document.getElementById('intro').innerText, card: T.rect('.intro-card'), w: innerWidth, h: innerHeight, area: G.state.area, areaName: G.state.zone.def.areaName, exit: !!(G.state.zone.spec && G.state.zone.spec.exit) }));
+    const s = await ev(() => ({ open: G.ui.isOpen(), intro: T.introOpen(), tab: T.tab(), sum: G.debug.summary(), cur: Object.assign({}, G.save.cur), key: !!localStorage.getItem('cinder-abyss-save-v1'), txt: document.getElementById('intro').innerText, card: T.rect('.intro-card'), w: innerWidth, h: innerHeight, area: G.state.area, areaName: G.state.zone.def.areaName, exit: !!(G.state.zone.spec && G.state.zone.spec.exit) }));
     assert(s.open && s.intro && s.tab === null, '首次运行应弹出开场卡片而不是面板：' + JSON.stringify({ open: s.open, intro: s.intro, tab: s.tab }));
     assert(s.txt.includes('移动') && s.txt.includes('翻滚') && s.txt.length < 220, '开场卡片应当只有寥寥几句：' + s.txt.length + ' 字');
     assert(s.card.l >= 0 && s.card.t >= 0 && s.card.r <= s.w && s.card.b <= s.h, '开场卡片超出屏幕');
@@ -1251,7 +1251,7 @@ async function mainBody() {
     // map-big：新角色从灰烬荒原的第 1 片（熔岩原）开始，这一片没有首领（出口有守关的小首领），熔渣巨像在第 3 片（炉口关）
     assert(!s.sum.boss && s.area === 0 && s.areaName === '熔岩原' && s.exit, '新角色应从熔岩原（没有首领的第 1 片）开始：' + JSON.stringify({ boss: s.sum.boss, area: s.area, name: s.areaName }));
     assert(s.sum.player.level === 1 && s.sum.player.life === 100 && s.sum.player.mana === 60, '初始角色数值不对');
-    assert(s.sum.bar.join() === 'ember,,,' && Object.keys(s.sum.skills).join() === 'ember' && /^basic_(blade|staff|wand)$/.test(s.sum.basic) && s.sum.spark === 0 && Object.values(s.sum.cur).every((v) => v === 0), '新存档内容不对（forge-live：火星 0、旧通货全 0，原来送 2 个微光尘）：' + JSON.stringify({ bar: s.sum.bar, skills: s.sum.skills, basic: s.sum.basic, spark: s.sum.spark, cur: s.sum.cur }));
+    assert(s.sum.bar.join() === 'ember,,,' && Object.keys(s.sum.skills).join() === 'ember' && /^basic_(blade|staff|wand)$/.test(s.sum.basic) && s.sum.spark === 0 && Object.keys(s.cur).join() === 'dust,augment,alch,regal,exalt,chaos,chisel,divine' && Object.values(s.cur).every((v) => v === 0), '新存档内容不对（forge-live：火星 0、旧存档的 8 个键全 0，原来送 2 个微光尘）：' + JSON.stringify({ bar: s.sum.bar, skills: s.sum.skills, basic: s.sum.basic, spark: s.sum.spark, cur: s.cur }));
     assert(s.key, '启动后应已写入存档');
     const t0 = await ev(() => G.state.time);
     await frames(2);
@@ -12630,14 +12630,21 @@ async function mainBody() {
       const hd0 = W.gfxInfo().hd;
       const hd = await wait(() => !W.assetsPending() && W.gfxInfo().hd, 40000); // 防卡死的上限，不是计时断言
       const up = W.zoneUpInfo();
+      const cv = W.renderer.domElement, cs = getComputedStyle(cv); // 重建完的淡回：opacity 回到 1，过渡 0.45 s
+      const op = cv.style.opacity, tr = cs.transitionDuration;
       G.enterZone(0, 1);
       G.debug.god(true);
-      return { hd0, hd, up, zone: def.id };
+      return { hd0, hd, up, zone: def.id, op, tr };
     });
     assert(r.hd0 === false, '放掉贴图以后进区应先是程序化外观（测试本身的前提）：' + JSON.stringify(r));
     assert(r.hd && r.up && r.up.zone === r.zone, '素材到了以后应换上 PBR 外观：' + JSON.stringify(r));
     assert(r.up.frames >= 2, '原地重建应在这个区画满 2 帧以后：' + JSON.stringify(r));
-    return r.zone + '：进区时程序化外观，画了 ' + r.up.frames + ' 帧、等了 ' + r.up.waitMs + ' ms 后换成 PBR';
+    // zone-rebuild-cover：重建本身要 50–100 ms，这期间画面是冻住的，所以压暗（画布 opacity 0.25）要在重建开始之前就画出来：
+    // 压暗在一帧的 rAF 回调里做（dimWhy = frame），紧接着的那个任务才重建（dimMs 只有一两毫秒），重建完再淡回去
+    assert(r.up.dimOp === 0.25 && r.up.dimWhy === 'frame', '原地重建开始时画布应已压暗，压暗应在一帧的回调里做：' + JSON.stringify(r.up));
+    assert(r.up.dimMs >= 0 && r.up.dimMs < 450, '压暗到重建开始之间不应超过一帧（idleprobe 把压暗算成 450 ms 的遮挡窗口）：' + JSON.stringify(r.up));
+    assert(r.op === '1' && r.tr === '0.45s', '重建完画布应淡回去：' + JSON.stringify(r));
+    return r.zone + '：进区时程序化外观，画了 ' + r.up.frames + ' 帧、等了 ' + r.up.waitMs + ' ms 后换成 PBR（重建前 ' + r.up.dimMs + ' ms 压暗，' + r.up.dimWhy + '，重建后淡回 ' + r.tr + '）';
   });
 
     // 步骤名里的 vendor/three.min.js 是 r128 时的文件名，保留原名：步骤名是这一步随机数的种子（test/README.md「随机数」）；现在补丁在 vendor/three.bundle.js 里（tools/build-three.mjs）
@@ -35005,6 +35012,46 @@ async function gateSteps() {
       .map(([k, g]) => k + ' 跳过 ' + g.skip + '（' + g.skipObj + ' 个物体，最长 ' + g.maxRun + ' 帧 / ' + g.maxMs + ' ms，到顶 ' + g.capped + '）其他等 ' + (g.wait.other || 0) + '，深度预编 ' + (g.depth || 0))
       .join('；') + '；打架 ' + r.fought + ' 秒';
   });
+
+  // zone-rebuild-cover：并行编译那条路上的原地重建（iPhone 的 WebKit 有并行编译，这里用上面同一个模拟扩展装出来）。
+  // 建新外观那一段挡着主线程（画面冻住），要盖着压暗；建完马上淡回去——编译在后台跑，手机上可能要好几秒，玩家这期间还在打，不能一直暗着；
+  // 真正换外观的那一下再照原样压暗 + 淡入
+  await step('编译闸：并行编译时的原地重建——建外观这段盖着压暗，建完先淡回去，换外观那一下再压暗淡入', async () => {
+    await ev((ms) => sessionStorage.setItem('cinder-test-fakeext', String(ms)), FAKE_MS);
+    let r;
+    try {
+      await page.reload({ timeout: 90000 });
+      await install();
+      r = await ev(async () => {
+        const W = G.world, A = G.assets, i = 2, def = G.ZONES[i];
+        const wait = async (f, ms) => {
+          const t = performance.now();
+          while (!f() && performance.now() - t < ms) await new Promise((res) => setTimeout(res, 50));
+          return f();
+        };
+        await wait(() => !W.assetsPending(), 40000); // 防卡死的上限，不是计时断言
+        if (G.state.zoneIdx === i || G.state.zoneIdx === i - 1) { G.enterZone(0, 1); await wait(() => !W.assetsPending(), 40000); }
+        A.release(W.zonePacks(def.id)); // 放掉第 2 区的贴图：进去先是程序化外观，包到了再原地重建
+        G.enterZone(i, 0);
+        const hd = await wait(() => !W.assetsPending() && W.gfxInfo().hd, 40000);
+        const up = W.zoneUpInfo();
+        const op = W.renderer.domElement.style.opacity;
+        const ext = W.renderer.extensions.has('KHR_parallel_shader_compile');
+        G.enterZone(0, 1);
+        G.debug.god(true);
+        return { ext, hd, up, zone: def.id, op };
+      });
+    } finally {
+      await ev(() => sessionStorage.removeItem('cinder-test-fakeext')).catch(() => {});
+      await page.reload({ timeout: 90000 });
+      await install();
+    }
+    assert(r.ext && r.hd && r.up && r.up.zone === r.zone && r.up.async === true, '模拟并行编译时，原地重建应走后台编译那条路：' + JSON.stringify(r));
+    assert(r.up.dimOp === 0.25 && r.up.dimWhy === 'frame', '建新外观（挡着主线程）之前画布应已压暗：' + JSON.stringify(r.up));
+    assert(r.up.swapOp === 1, '建完应马上淡回去：后台编译这段画面不该一直暗着（换外观时 opacity 应是 1）：' + JSON.stringify(r.up));
+    assert(r.op === '1' && r.up.compileMs >= 0, '换完外观应淡回去：' + JSON.stringify(r));
+    return r.zone + '：建外观时压暗 ' + r.up.coverMs + ' ms → 淡回 → 后台编译 ' + r.up.compileMs + ' ms → 换外观那一下压暗淡入';
+  });
 }
 
 // 职业速赢（class-quickwins，玩法评审 design-classes 的 Q1 / Q2 / Q4）。进来时没有职业；出去时把职业、技能栏、武器、施放状态都还原
@@ -35549,7 +35596,7 @@ async function lootWarmStep() {
         const g0 = R.info.memory.geometries;
         const ms = types.map((t) => W.makeLoot('item', 0xffffff, false, P.x + 2, P.z, { slot: 'weapon', type: t }));
         for (const sl of G.SLOTS) ms.push(W.makeLoot('item', 0xffffff, false, P.x + 2, P.z, sl));
-        for (const k of ['cur', 'skill', 'blank', 'support']) ms.push(W.makeLoot(k, 0xffffff, false, P.x + 2, P.z));
+        for (const k of ['skill', 'blank', 'support']) ms.push(W.makeLoot(k, 0xffffff, false, P.x + 2, P.z));
         W.render();
         const g1 = R.info.memory.geometries;
         for (const m of ms) W.removeMesh(m);

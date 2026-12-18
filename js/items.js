@@ -1,5 +1,5 @@
 'use strict';
-// 物品：生成、词缀、命名、属性汇总、通货打造、分解。纯逻辑，不碰 DOM / THREE。
+// 物品：生成、词缀、命名、属性汇总、打造、分解。纯逻辑，不碰 DOM / THREE。
 (function () {
   const G = window.G;
 
