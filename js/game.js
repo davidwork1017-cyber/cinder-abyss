@@ -2381,8 +2381,8 @@
   const STOP_K = (speed) => G.clamp(1 / (speed > 0 ? speed : 1), 0.6, 1);
 
   // 每次命中都要用到的技能上下文。
-  // 召唤技能（kind 'summon'）的伤害字段描述的是召唤物的每一击：不吃玩家自己的伤害属性（附加伤害、伤害提高、
-  // 总伤害、暴击、异常几率、范围），只吃 minionDmg / minionMore 与镶在这个技能上的辅助；ctx.minion 是召唤物的其余数值
+  // 召唤技能（kind 'summon'）的伤害字段描述的是召唤物的每一击：不吃玩家自己的伤害属性（附加伤害、分类型的伤害提高、
+  // 总伤害、暴击、异常几率、范围），只吃 minionDmg / minionMore、不分类型的「伤害提高」（incAll × G.MINION_INC_ALL）与镶在这个技能上的辅助；ctx.minion 是召唤物的其余数值
   // ---------- 武器技 ----------
   // 当前武器自带的武器技 id（没拿武器时 null）
   // 烬铸武器：换成它专属的烬铸技（G.UNIQUES[..].uskill），顶替这类武器的普通武器技
@@ -2576,7 +2576,7 @@
     const inc = {};
     const moreType = {};
     for (const t of TYPES) {
-      inc[t] = mScale ? S.minionDmg || 0 : (S.incAll || 0) + (t === 'phys' ? S.incPhys || 0 : (S.incElem || 0) + (S['inc' + G.CAP[t]] || 0));
+      inc[t] = mScale ? (S.minionDmg || 0) + (S.incAll || 0) * G.MINION_INC_ALL : (S.incAll || 0) + (t === 'phys' ? S.incPhys || 0 : (S.incElem || 0) + (S['inc' + G.CAP[t]] || 0));
       // 基石「元素过载」：你的元素伤害总额外提高（召唤物不吃）
       moreType[t] = !mScale && t !== 'phys' && t !== 'chaos' ? Math.max(0, 1 + (S.moreElem || 0) / 100) : 1;
     }
@@ -2813,6 +2813,8 @@
   // 宝石 20 级以上（轮回层级里）每级再多 MINION_LIFE_LATE：线性成长越往后占比越小，仆从会跟不上层级 2 的怪物伤害
   G.MINION_LIFE_LATE = 0.8;
   G.minionLifeK = (lvl) => 1 + G.MINION_LIFE_LVL * (lvl - 1) + G.MINION_LIFE_LATE * Math.max(0, lvl - 20);
+  // 「伤害提高」（凶暴、骨坠这类不分类型的）有多少算给召唤物：召唤物原先只吃「召唤物伤害」，没有那几条词缀的装备上只有别的职业一半的伤害
+  G.MINION_INC_ALL = 1;
   G.MINION_DMG_LVL = 0.11; // 召唤物伤害每级宝石的成长（其他技能是 0.2；召唤宝石的基础伤害相应高一截）
   G.MINION_DMG_LATE = 0.09; // 宝石 20 级以上每级再多这么多（和生命一样，层级 0 用不到；召唤物吃不到武器 / 词缀阶的成长，层级 2 靠它跟上）
   // 宝石 MINION_DMG_KNEE 级以上（层级 1 后段起）每级再乘 MINION_DMG_GROW：怪物生命是按等级指数成长的（每级 ×1.08–1.12），
