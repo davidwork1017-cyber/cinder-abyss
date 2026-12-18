@@ -31178,7 +31178,10 @@ async function ultSteps() {
       try {
         window.__noStory = false;
         for (const [name, mode, at, stop] of [['full', 'full', 1, 0], ['short', 'short', 1, 0], ['skip', 'full', 1, 0.7], ['late', 'full', 2.9, 0]]) {
+          // 只留区域卡没看过：这一片的布局每次进来都不一样，起点附近有拾烬客时他的招呼卡会先出来（敌人一醒就收），等到的就不是区域卡了
+          // （boss-hp 加的步骤多进了两次区、后面的布局跟着换了一批，撞到过一次）
           G.save.seen = {};
+          for (const k of G.STORY_KEYS) if (k.indexOf('a.') !== 0) G.save.seen[k] = 1;
           G.enterZone(0, 0, undefined, 1);
           G.debug.hold(true);
           G.clearEnemies();
