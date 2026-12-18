@@ -455,7 +455,7 @@
     '承受伤害': 'Damage taken',
     '元素抗性（上限后）': 'Elemental Resistance (after cap)',
     '总伤害': 'Total damage',
-    '总伤害（{what}占 {n}%）': 'Total damage ({what}: {n}%)',
+    '其中{what}': 'Of which {what}',
     '召唤物@@vd': 'minions',
     '图腾@@vd': 'totems',
     '光环@@vd': 'auras',

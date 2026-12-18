@@ -1688,10 +1688,11 @@
     // 召唤物 / 图腾 / 光环占了一成半以上时顺便写出占比：这个数解释了角标为什么这么判（它们按满编算）
     if (Math.abs(tot) >= 0.5) {
       const at = Math.abs(tot);
-      const label = ta.holdPct >= 15 && ta.kinds.length
-        ? G.TF('总伤害（{what}占 {n}%）', { what: G.list(ta.kinds), n: Math.round(ta.holdPct) })
-        : G.T('总伤害');
-      lines.unshift({ label, text: (tot >= 0 ? '+' : '-') + (at < 9.95 ? at.toFixed(1) : Math.round(at)) + '%', pct: null, good: tot > 0, total: true });
+      // 召唤物 / 图腾 / 光环占了一成半以上时在下面补一行占比：这个数解释了角标为什么这么判（它们按满编算）
+      if (ta.holdPct >= 15 && ta.kinds.length) {
+        lines.unshift({ label: G.TF('其中{what}', { what: G.list(ta.kinds) }), text: Math.round(ta.holdPct) + '%', pct: null, neutral: true });
+      }
+      lines.unshift({ label: G.T('总伤害'), text: (tot >= 0 ? '+' : '-') + (at < 9.95 ? at.toFixed(1) : Math.round(at)) + '%', pct: null, good: tot > 0, total: true });
     }
     const score = tot + def + util;
     const v = { badge: score > 0.5 ? 'up' : score < -0.5 ? 'down' : 'eq', score, total: tot, empty: !cur, lines, faint };
