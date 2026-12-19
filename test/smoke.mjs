@@ -2565,19 +2565,33 @@ async function mainBody() {
       w.affixes = [{ id: 'wInc', tier: 0, v: 50 }, { id: 'wAdd', tier: 0, v: 10 }];
       G.refreshWeapon(w);
       out.local = { d0, d1: w.dmg.slice(), want: [Math.round((w.wbase[0] + 7) * 1.5), Math.round((w.wbase[1] + 13) * 1.5)], stats: Object.keys(G.itemStats(w)).join(), lines: G.itemLines(w).affixes.map((l) => l.text + (l.local ? '*' : '')).join('|') };
-      // 打造后 dmg 跟着本地词缀走
+      // 铁匠改过以后 dmg 跟着本地词缀走（forge-clean2：原来用旧通货 alch / chaos 的 G.craft，改成铁匠的四种改法 G.smithOp）
       let craftOk = true;
+      const craft = { rare: 0, bad: [], moved: 0, ops: 0 };
+      const smith = (it, op, idx) => {
+        if (G.smithBlock(it, op, idx) !== null) return; // 这一件刚好不能这样改（比如没有能换的同类词缀）就跳过
+        const before = it.dmg.join();
+        const r = G.smithOp(it, op, idx);
+        craft.ops++;
+        if (!r.ok) craft.bad.push(op + ':' + r.msg);
+        if (it.dmg.join() !== before) craft.moved++;
+      };
       for (let n = 0; n < 40; n++) {
         const it = G.rollItem(14, 0, 'weapon');
-        G.craft(it, 'alch');
-        for (let k = 0; k < 4; k++) G.craft(it, 'chaos');
-        G.craft(it, 'divine');
+        if (G.smithOp(it, 'rare').ok && it.rarity === 2) craft.rare++;
+        for (let k = 0; k < 4; k++) {
+          const can = G.chiselable(it).map((c, i) => (c ? i : -1)).filter((i) => i >= 0);
+          if (can.length) smith(it, 'swap', can[k % can.length]);
+        }
+        smith(it, 'add');
+        smith(it, 'val');
         const copy = JSON.parse(JSON.stringify(it));
         delete copy.dmg;
         G.refreshWeapon(copy);
         if (copy.dmg.join() !== it.dmg.join()) craftOk = false;
       }
       out.craftOk = craftOk;
+      out.craft = craft;
       // 本地词缀只出在武器上，物理附加不再出在武器上（武器上的是本地的 wAdd）
       out.localSlots = G.AFFIX_BY_ID.wInc.slots.join() + '/' + G.AFFIX_BY_ID.wAdd.slots.join() + '/' + (G.AFFIX_BY_ID.addPhys.slots.indexOf('weapon') < 0);
       // 掉落池：12 种都会出（烬铸专用的 12 / 13 不出）；新存档的起手武器和改版前一样是刃 / 长杖 / 短杖随机一把普通 1 级武器，
@@ -2637,6 +2651,7 @@ async function mainBody() {
     assert(r.local.d1.join() === r.local.want.join() && r.local.d1[0] > r.local.d0[0], '本地词缀没有正确加到武器伤害上：' + JSON.stringify(r.local));
     assert(r.local.stats.indexOf('wInc') < 0 && r.local.stats.indexOf('wAdd') < 0 && /武器物理伤害提高 50%\*/.test(r.local.lines) && /附加 7–13 物理伤害\*/.test(r.local.lines), '本地词缀不应进角色属性、文本应标成本地：' + JSON.stringify(r.local));
     assert(r.craftOk, '打造之后武器伤害没有跟着本地词缀重算');
+    assert(r.craft.rare === 40 && r.craft.bad.length === 0 && r.craft.ops >= 120 && r.craft.moved > 0, '铁匠的改法（升为稀有 / 换一条 / 加一条 / 重洗数值）应都能改成、武器伤害应跟着词缀变：' + JSON.stringify(r.craft));
     assert(r.localSlots === 'weapon/weapon/true', '本地词缀的部位不对：' + r.localSlots);
     assert(r.pool === 12 && r.start === '0,1,2:true', '掉落池应有 12 种武器（烬铸左轮 / 烬铸长弓不随机掉）、起手是刃 / 长杖 / 短杖随机一把普通 1 级武器，武器秒伤约 10：' + JSON.stringify({ pool: r.pool, start: r.start }));
     assert(r.oldOk && r.stable, '旧存档的武器应按基底与 max(物品等级, 角色等级) 补齐伤害（不是 0）、越界基底修正、武器技不进技能：' + JSON.stringify(r.old));

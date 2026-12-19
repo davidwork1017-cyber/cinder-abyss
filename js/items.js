@@ -386,31 +386,17 @@
     return item && item.affixes ? item.affixes.map((a, i) => chiselPool(item, i).length > 0) : [];
   };
 
-  // 返回不能使用的原因（中文），可以使用时返回 null
+  // 铁匠加 / 换 / 重洗那三支（curId 只从下面的 SMITH_VIA 来：exalt / chisel / divine）。
+  // 返回不能改的原因（中文），能改时返回 null
   function craftBlock(item, curId) {
-    if (item.rarity === 3) return G.T('烬铸武器无法改造'); // 所有通货（含琢刻石、重铸石）都不认它
+    if (item.rarity === 3) return G.T('烬铸武器无法改造'); // 铁匠的哪种改法都不认它
     if (item.rarity === 4) return G.TF('{r}无法改造', { r: G.RELIC_NAME });
     const n = item.affixes.length;
     switch (curId) {
-      case 'dust':
-        if (item.rarity !== 0) return G.T('只能用于普通物品');
-        return eligibleAffixes(item, 1, null).length ? null : G.T('这件物品没有可用的词缀');
-      case 'augment':
-        if (item.rarity !== 1 || n !== 1) return G.T('只能用于只有 1 条词缀的魔法物品');
-        return eligibleAffixes(item, 1, null).length ? null : G.T('这件物品没有可追加的词缀');
-      case 'alch':
-        if (item.rarity !== 0) return G.T('只能用于普通物品');
-        return eligibleAffixes(item, 2, null).length ? null : G.T('这件物品没有可用的词缀');
-      case 'regal':
-        if (item.rarity !== 1) return G.T('只能用于魔法物品');
-        return eligibleAffixes(item, 2, null).length ? null : G.T('这件物品没有可追加的词缀');
       case 'exalt':
         if (item.rarity !== 2) return G.T('只能用于稀有物品');
         if (n >= LIMITS[2][2]) return G.T('词缀已满（最多 6 条）');
         return eligibleAffixes(item, 2, null).length ? null : G.T('这件物品没有可追加的词缀');
-      case 'chaos':
-        if (item.rarity !== 2) return G.T('只能用于稀有物品');
-        return n >= 1 ? null : G.T('这件物品没有可移除的词缀');
       case 'chisel':
         if (item.rarity < 1 || n < 1) return G.T('只能用于带有词缀的魔法或稀有物品');
         return G.chiselable(item).some(Boolean) ? null : G.T('这件物品的词缀都没有可换的同类词缀');
@@ -418,15 +404,11 @@
         if (item.rarity < 1 || n < 1) return G.T('只能用于带有词缀的魔法或稀有物品');
         return null;
       default:
-        return G.T('无法使用这种通货');
+        return G.T('没有这种改法');
     }
   }
 
-  G.canCraft = function (item, curId) {
-    return craftBlock(item, curId) === null;
-  };
-
-  // idx：琢刻石要重洗的那条词缀（item.affixes 的下标），其他通货不用
+  // idx：换一条词缀（chisel）时要换的那条（item.affixes 的下标），另两支不用
   G.craft = function (item, curId, idx) {
     const why = craftBlock(item, curId);
     if (why !== null) return { ok: false, msg: why };
@@ -436,38 +418,10 @@
     }
     let msg = '';
     switch (curId) {
-      case 'dust':
-        item.rarity = 1;
-        G.addAffix(item);
-        msg = G.T('已升为魔法物品');
-        break;
-      case 'augment':
-        G.addAffix(item);
-        msg = G.T('已追加 1 条词缀');
-        break;
-      case 'alch':
-        item.rarity = 2;
-        while (item.affixes.length < 4 && G.addAffix(item)) { /* 补到 4 条 */ }
-        msg = G.T('已升为稀有物品');
-        break;
-      case 'regal':
-        item.rarity = 2;
-        G.addAffix(item);
-        msg = G.T('已升为稀有物品，并追加 1 条词缀');
-        break;
       case 'exalt':
         G.addAffix(item);
         msg = G.T('已追加 1 条词缀');
         break;
-      case 'chaos': {
-        const gone = item.affixes.splice(Math.floor(Math.random() * item.affixes.length), 1)[0];
-        // 优先换成别的词缀；实在没有别的可选（如胸甲前缀池很小）才允许重新洗出同一条
-        let list = eligibleAffixes(item, 2, gone.id);
-        if (!list.length) list = eligibleAffixes(item, 2, null);
-        addFrom(item, list);
-        msg = G.T('已替换 1 条词缀');
-        break;
-      }
       case 'chisel': {
         // 原地换掉这一条：新词缀放在同一个位置，其他词缀的顺序、阶和数值都不动
         const def = G.weighted(chiselPool(item, idx), (d) => affixW(d, item));
@@ -566,7 +520,7 @@
     return out;
   };
 
-  // 真的改（只改物品，不管钱）：{ ok, msg }。加 / 换 / 重洗就是升华石 / 琢刻石 / 重铸石那几支；升为稀有 = 点金石那一支，魔法物品也能用，原有词缀保留
+  // 真的改（只改物品，不管钱）：{ ok, msg }。加 / 换 / 重洗走上面 G.craft 的三支；升为稀有在这里直接做，魔法物品也能用，原有词缀保留
   const SMITH_VIA = { add: 'exalt', swap: 'chisel', val: 'divine' };
   G.smithOp = function (item, op, idx) {
     const why = G.smithBlock(item, op, op === 'swap' ? (idx === undefined || idx === null ? -1 : idx) : undefined);
